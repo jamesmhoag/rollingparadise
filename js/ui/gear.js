@@ -32,6 +32,9 @@ function tuck(list, room, cls = '') {
 }
 // the notes in the cash slot: more of them the more ¢ there is (none: the slot shows empty)
 const notesFor = (cash) => (cash > 0 ? Math.min(4, 1 + Math.floor(Math.log10(cash) / 1.4)) : 0);
+// what a wallet is as a body (ui/gear3d.js), holding so much cash: the same wherever it is made (and made ahead: main.js)
+export function walletSpec(id, cash = 0) { const Wl = D.WALLETS[id] || {}, L = walletLook(id, Wl);
+  return { kind: 'wallet', look: L, notes: L.type === 'clip' ? notesFor(cash || 1) : notesFor(cash), slots: { cards: Math.max(1, Wl.slots || 1), passes: Math.max(1, Wl.passes || 1) } }; }
 const cashEl = (cash, cls = '') => h('span', { class: `gw-cash ${cls}` }, h('i', { class: 'gw-slot' }), Array.from({ length: notesFor(cash) }, (_, i) => finishOn(h('i', { class: 'gw-note', style: { '--i': i } }), { m: 'paper', color: ['#8fbf86', '#a5cf9a', '#7fb07a', '#b4d8a6'][i] })));
 // hold: { cards: [el], passes: [el], cash: ¢ } (what it shows inside once open; none: its pockets are empty)
 function walletFace(id, cls, hold) {
@@ -60,10 +63,9 @@ export function walletEl(id, cls = '', hold = {}) {
   // walletLook3d); a click there shuts it or opens it again; a right click puts a pulled card back, then puts the
   // wallet down; a click on another wallet brings that one up instead. (A click on something it holds is that thing's own.)
   el.classList.add('hold-up'); el.addEventListener('click', (ev) => { const t0 = ev.target.closest('.thing'); if (t0 && t0 !== el) return; ev.stopPropagation(); holdUp(el, { open: true }); });
-  const notes = clip ? notesFor(hold.cash || 1) : notesFor(hold.cash);
   // held up close (ui/gear3d.js heldIn): one slit for each card it can hold and each pass, and the very cards and passes in them
-  embody(el, face, { kind: 'wallet', look: L, notes, name: Wl.name || id, sub: WALLET_TYPES[L.type], pinned: () => face.classList.contains('pin'),
-    slots: { cards: Math.max(1, Wl.slots || 1), passes: Math.max(1, Wl.passes || 1) }, held: () => ({ cards: hold.cards || [], passes: hold.passes || [] }) });
+  embody(el, face, { ...walletSpec(id, hold.cash), name: Wl.name || id, sub: WALLET_TYPES[L.type], pinned: () => face.classList.contains('pin'),
+    held: () => ({ cards: hold.cards || [], passes: hold.passes || [] }) });
   return el;
 }
 

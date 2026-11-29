@@ -1268,3 +1268,28 @@ material. A sign's lettering is set and fitted in the room its edging leaves.
   duck tilt with the surface (the sign was the wrong way round). Things held up close rise from where they sit,
   growing from their size there, and go back slowly: an open wallet shuts first, then the thing settles upright and
   glides home, shrinking as it goes. A drink's three glasses in the Library come up in the same place.
+
+## Round 28: surfaces, wear, tape, zips, jacket lettering, preloading
+- **Every grain's relief agrees with itself.** A grain's height (worked out once a tile) gives its normal map (the
+  slope's sign along v was the wrong way round, so bumps read as dents in the light), and from the same height a
+  surface map: its roughness (polished where it stands up and is rubbed, duller down in its seams and pores) and its
+  hollows (the room's light reaches less into them). For the hides the colour is only a little deeper in the seams:
+  the relief does the rest. Each grain has its own depth (croc deepest), its own roughness top and bottom, and its own
+  hollows. Croc scales are each their own width, five to seven to a row, their seams wandering; snakeskin diamonds lap
+  over the ones below them.
+- **Wear** (a look's `wear`, beside glint and sparkle; on by default for worn wallets and the reading jacket): rubbed
+  pale and scuffed where a piece stands out and gets handled (its edges and seams, the tops of its swells: a wallet's
+  knees, a jacket's elbows), in blotches and fine scratches. Hide goes paler and duller, cloth fades toward grey.
+- **Zips**: the slider is shut at the end it closes to, and its pull hangs from the slider's bridge and swings with
+  gravity (as the piece is turned), lifting off the sheet and swaying, settling.
+- **Duct tape**: the Duct Tape wallet is a pouch whose closure is a strip of grey duct tape over the seam (any pouch or
+  clutch can have it: the `tape` clasp). Opened, the tape lifts away with the flap and leaves a film of grimy glue,
+  dirt and lint on the wall where it was stuck.
+- **Jackets**: leather (or any material) elbow patches down the back of each sleeve, stitched round; a letterman's
+  chest letter (up to three, raised chenille on a felt edge of a second colour); a biker's back patch (a rocker of
+  words over the top, a symbol in the middle, a rocker under it, embroidered on a patch with a rolled edge). All are
+  real relief, raised from a drawn shape by its distance in from the edge. Turn the jacket over to see its back. The
+  sports jacket wears an R, the leather jacket a Rolling Paradise patch, the reading jacket elbow patches.
+- **Preloading**: the title's idle time now makes every body as play will ask for it: each wallet with its slits and
+  its notes (none, and the saved run's), the jackets, every drink at every fill its sips leave it at, and every foil
+  pack; dice and every material (gems too) as before.

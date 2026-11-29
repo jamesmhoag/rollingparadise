@@ -1,6 +1,7 @@
 // Entry point: boots the stage, owns navigation between screens.
 import { h, fit, initTips, go as show, btn, toast, closePanel, openPanel, guided, watchText } from './ui/core.js';
-import { walletLook, jacketLook, drinkLook } from './content/finishes.js';
+import { jacketLook, drinkLook, packLook } from './content/finishes.js';
+import { walletSpec } from './ui/gear.js';
 import { app } from './ui/app.js';
 import { jacketTip } from './ui/parts.js';
 import { hubScene } from './ui/floor.js';
@@ -150,7 +151,12 @@ function warm() {
     // (the renderer itself, the one piece too big for an idle moment, starts here: as the title first appears, before its sign has lit)
     try { const [M3, G3] = await Promise.all([import('./ui/dice3d.js'), import('./ui/gear3d.js')]);
       await M3.preload(at(0, 0.6), { pace: P.pace }); warmth.line = 'boot.gear'; warmth.show?.();
-      await G3.prepare([...Object.entries(D.WALLETS).map(([id, W]) => ({ kind: 'wallet', look: walletLook(id, W) })), ...Object.entries(D.JACKETS).map(([id, J]) => ({ kind: 'jacket', look: jacketLook(id, J) })), ...D.DRINKS.map((d) => ({ kind: 'drink', look: drinkLook(d) }))], at(0.6, 0.4), P.pace);
+      // every body the game draws, as it will be asked for (so each is found made): the wallets as they are held (their
+      // slits, and the notes in them: none, and the saved run's cash), the jackets, every drink at every fill its sips
+      // leave it at (full ones first), and every foil pack
+      const cash = R.loadRun()?.cash || 0, ids = Object.keys(D.WALLETS), fills = (d) => { const n = Math.max(1, d.max || d.sips || 1); return [...new Set(Array.from({ length: n }, (_, i) => Math.round((100 * (n - i)) / n)))]; };
+      await G3.prepare([...ids.map((id) => walletSpec(id, cash)), ...Object.entries(D.JACKETS).map(([id, J]) => ({ kind: 'jacket', look: jacketLook(id, J) })), ...D.DRINKS.map((d) => ({ kind: 'drink', look: drinkLook(d), notes: 100 })),
+        ...D.PACKS.map((Pk, q) => (Pk ? { kind: 'pack', look: packLook(q, Pk) } : null)).filter(Boolean), ...ids.map((id) => walletSpec(id, 0)), ...D.DRINKS.flatMap((d) => fills(d).map((f) => ({ kind: 'drink', look: drinkLook(d), notes: f })))], at(0.6, 0.4), P.pace);
     } catch { /* no renderer: the drawn looks stand */ }
     warmth.done = true; warmth.x = 1; warmth.line = 'boot.ready'; warmth.show?.();
   })());

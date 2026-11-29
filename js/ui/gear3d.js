@@ -57,6 +57,8 @@ const mirrored = (pts, about = 0) => pts.map(([x, y]) => [2 * about - x, y]).rev
 // a surface from its points, their place in the grain, and its triangles
 const surface = (pos, uvs, idx) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
 const up = (pts) => pts.map(([x, y]) => [x, -y]);
+// every cell of a grid of points nx × ny cells, (nx + 1) to a row: its corners a, b (along), c, d (the next row)
+const quads = (nx, ny, f) => { for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, c = a + nx + 1; f(a, a + 1, c, c + 1); } };
 // how far inside an outline a point is (less than 0: outside it)
 const inside = (P) => (x, y) => { let inn = false, best = 1e9; for (let i = 0; i < P.length; i++) { const [ax, ay] = P[i], [bx, by] = P[(i + 1) % P.length];
   if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inn = !inn;
@@ -100,8 +102,8 @@ function sewn(panels, { depth = 3, puff = 2, bevel = 1, z = 0, face = 'front', r
   // one face of a panel: swelling, or flat (its edge rounded over either way)
   const dome = (side, on, swell) => { const pos = [], uvs = [], idx = [];
     for (let k = 0; k < n; k++) { const [x, y] = at(k), hgt = (swell || D[k] <= 0 ? H[k] : under * Math.min(1, D[k] / 6)) + 0.02; pos.push(x, y, side > 0 ? top + hgt : 2 * z - top - hgt); uvs.push(x * grain, y * grain); }
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; if (Math.min(D[a], D[b], D[c], D[d]) < 0) continue;
-      const here = ON[a] === ON[b] && ON[b] === ON[c] && ON[c] === ON[d] ? ON[a] : read((X[a] + X[d]) / 2, (Y[a] + Y[d]) / 2).on; if (here !== on) continue; /* (a cell on a seam: whichever panel its middle is on) */ if (side > 0) idx.push(a, b, d, a, d, c); else idx.push(a, d, b, a, c, d); }
+    quads(nx, ny, (a, b, c, d) => { if (Math.min(D[a], D[b], D[c], D[d]) < 0) return;
+      const here = ON[a] === ON[b] && ON[b] === ON[c] && ON[c] === ON[d] ? ON[a] : read((X[a] + X[d]) / 2, (Y[a] + Y[d]) / 2).on; if (here !== on) return; /* (a cell on a seam: whichever panel its middle is on) */ if (side > 0) idx.push(a, b, d, a, d, c); else idx.push(a, d, b, a, c, d); });
     if (!idx.length) return null;
     return surface(pos, uvs, idx); };
   // the body is closed all round: both faces, and a rounded rim along each panel's outline. Every part of it is made
@@ -113,8 +115,45 @@ function sewn(panels, { depth = 3, puff = 2, bevel = 1, z = 0, face = 'front', r
 }
 // one panel: a pillow
 const soft = (pts, o = {}) => { const S = sewn([{ pts }], o); return { geoms: S.parts[0], zAt: S.zAt, zBack: S.zBack }; };
-// a part: geometry made of a material in a colour
-const part = (S, mat, color) => { const g = new T.Group(); for (const geo of S.geoms || [S]) g.add(body(geo, mat, color)); return g; };
+// a part: geometry made of a material in a colour (worn, while a worn piece is being made: see wear)
+const part = (S, mat, color) => { const g = new T.Group(); for (const geo of S.geoms || [S]) { const b = body(geo, mat, color); if (WEAR.on) worn(b, geo, mat); g.add(b); } return g; };
+// ---------- wear ----------
+// A piece that has been used: rubbed pale and scuffed where it stands out and gets handled, its edges and seams (where
+// the surface turns away), the tops of its swells (a wallet's knees, where what it holds pushes it out; a jacket's
+// elbows and shoulders), fading in blotches and fine scratches rather than evenly. Worn hide goes paler and duller,
+// worn cloth fades toward grey and goes fuzzy-matte. How worn each point is (the vertex's `wear`) comes from the shape:
+// how far its surface turns from facing out, and how near it is to the top of its swell.
+const WEAR = { on: false };
+function wearOf(geo) {
+  const P = geo.attributes.position, N = geo.attributes.normal, n = P.count, w = new Float32Array(n); let lo = Infinity, hi = -Infinity, nz = 0;
+  for (let i = 0; i < n; i++) { const z = P.getZ(i); if (z < lo) lo = z; if (z > hi) hi = z; nz += N.getZ(i); }
+  const span = hi - lo || 1, out = nz >= 0;
+  for (let i = 0; i < n; i++) { const edge = 1 - Math.abs(N.getZ(i)), top = (out ? P.getZ(i) - lo : hi - P.getZ(i)) / span; w[i] = Math.min(1, Math.max(edge * 1.3, top ** 6 * 0.5)); }
+  geo.setAttribute('wear', new T.Float32BufferAttribute(w, 1)); return geo;
+}
+const HIDES = ['leather', 'suede', 'croc', 'snake', 'vinyl'];
+function worn(grp, geo, mat) {
+  if (!geo.attributes.normal || !geo.attributes.position) return; wearOf(geo); const hide = HIDES.includes(mat) ? 1 : 0;
+  grp.traverse((m) => { if (!m.isMesh || !m.material || m.material.userData.worn) return; const M = m.material, prev = M.onBeforeCompile, key = M.customProgramCacheKey?.() || '';
+    M.userData.worn = true;
+    M.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+      sh.vertexShader = 'attribute float wear;\nvarying float vWear;\nvarying vec3 vWearAt;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWear = wear; vWearAt = position;');
+      sh.fragmentShader = `varying float vWear;\nvarying vec3 vWearAt;
+        float wh(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+        float wn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(wh(i), wh(i + vec3(1, 0, 0)), f.x), mix(wh(i + vec3(0, 1, 0)), wh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(wh(i + vec3(0, 0, 1)), wh(i + vec3(1, 0, 1)), f.x), mix(wh(i + vec3(0, 1, 1)), wh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+        float wornHere() { float blot = wn(vWearAt * 0.11) * 0.55 + wn(vWearAt * 0.37) * 0.3 + wn(vWearAt * 1.3) * 0.15;
+          float scratch = smoothstep(0.93, 1.0, abs(sin(dot(vWearAt.xy, vec2(0.83, 0.55)) * 1.7 + wn(vWearAt * 0.2) * 9.0))) * step(0.55, wn(vWearAt * 0.05 + 3.0));
+          return clamp(smoothstep(0.3, 0.85, vWear + (blot - 0.5) * 0.9) + scratch * 0.5, 0.0, 1.0); }
+        ` + sh.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float wornK = wornHere(); float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          vec3 faded = ${hide ? 'mix(diffuseColor.rgb * 1.5 + vec3(0.05, 0.035, 0.02), vec3(lum) * 1.3 + vec3(0.06, 0.045, 0.03), 0.3)' : 'mix(diffuseColor.rgb, vec3(lum) * 1.2 + vec3(0.06), 0.6)'};
+          diffuseColor.rgb = mix(diffuseColor.rgb, faded, wornK * 0.75);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, min(1.0, roughnessFactor + 0.4), wornK);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n'); };
+    M.customProgramCacheKey = () => `${key}|worn${hide}`; M.needsUpdate = true; });
+}
 const lighter = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, '0')).join('');
 // the thread a colour is sewn with: darker on a light piece, lighter on a dark one
 const thread = (hex) => { if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return '#e9e2d0'; const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? shade(hex, 0.6) : lighter(hex, 0.5); };
@@ -184,8 +223,13 @@ function hardware(H) {
       const pitch = 1.2 * k, n = Math.floor(len / pitch);
       g.add(m(merged(Array.from({ length: n }, (_, i) => i % 2 === (odd ? 1 : 0) ? null : new T.BoxGeometry(0.95 * k, 1.7 * k, 1.0 * k).translate(i * pitch + 0.6, s * 0.55 * k, 0.6)).filter(Boolean))));
       for (const x of [0.5, len - 0.5]) g.add(m(new T.BoxGeometry(1.4 * k, 2.6 * k, 1.2 * k).translate(x, -s * 0.6 * k, 0.75)));
-      if (slider) { const sl = len * 0.72; g.add(m(new T.BoxGeometry(3.6 * k, 4.2 * k, 1.9 * k).translate(sl, s * 0.6 * k, 1.1)), m(new T.BoxGeometry(1.4 * k, 1.6 * k, 0.9 * k).translate(sl, -s * 1.6 * k, 2.1)));
-        const tab = new T.BoxGeometry(2.4 * k, 6.4 * k, 0.55).translate(sl, -s * 5 * k, 2.3); g.add(m(tab), dark(disc(0.55 * k, 0.8).translate(sl, -s * 6.6 * k, 2.2))); }
+      // (the slider shut at the end it closes to, against the stop; its pull hangs free from the bridge on its back
+      // (see pulls): a hidden mark of where that bridge is, which the folds carry, and the pull itself kept apart)
+      if (slider) { const sl = len - 3.2 * k; g.add(m(new T.BoxGeometry(3.6 * k, 4.2 * k, 1.9 * k).translate(sl, s * 0.6 * k, 1.1)), m(new T.BoxGeometry(1.4 * k, 1.6 * k, 0.9 * k).translate(sl, -s * 1.6 * k, 2.1)));
+        const hx = sl, hy = -s * 2.2 * k, hz = 2.3, mark = new T.BufferGeometry(); mark.setAttribute('position', new T.Float32BufferAttribute([hx, hy, hz, hx + 1, hy, hz, hx, hy - s, hz, hx, hy, hz + 1], 3)); mark.setAttribute('normal', new T.Float32BufferAttribute(new Float32Array(12), 3));
+        const markMesh = new T.Mesh(mark, new T.MeshBasicMaterial()); markMesh.visible = false; g.add(markMesh);
+        const tab = new T.Group(); tab.add(m(new T.BoxGeometry(2.4 * k, 6.4 * k, 0.55).translate(0, 3.4 * k, 0.3)), m(ring(0.75 * k, 0.32, 0).rotateY(Math.PI / 2).translate(0, 0.3 * k, 0.3)), dark(disc(0.55 * k, 0.8).translate(0, 5.2 * k, -0.1)));
+        tab.matrixAutoUpdate = false; g.userData.pull = { mark, tab }; }
       return place(g, x0, y, z, out); },
     // a turn-lock: a plate, its knob, the bar across it
     turnlock(x, y, z, out) { const g = new T.Group(); g.add(m(new T.BoxGeometry(12 * k, 8 * k, 0.8).translate(0, 0, 0.4)), m(ring(5.2 * k, 0.45, 0.8)), m(disc(2.6 * k, 1.8)), m(new T.BoxGeometry(6.4 * k, 1.4 * k, 1).translate(0, 0, 2.2)));
@@ -225,9 +269,11 @@ function layLinks(rope, nodes) {
 // A chain hangs: its ends held on their rings, its links fall with gravity (the room's down, as the piece is turned)
 // and swing when it moves, settling as a chain does. state: its nodes, where they were; turn: the picture's turn.
 const flipY = () => new T.Matrix4().makeScale(1, -1, 1);
+// the room's down, in a model's own axes, as the picture turns it
+const roomDown = (turn) => { const M = flipY().multiply(new T.Matrix4().fromArray((turn || new DOMMatrix()).toFloat64Array())).multiply(flipY()); return new T.Vector3(0, -1, 0).transformDirection(M.invert()); };
 function hang(rope, S, dt, turn) {
   const n = rope.nodes.length; if (!S.p) { S.p = rope.nodes.map((v) => v.clone()); S.q = rope.nodes.map((v) => v.clone()); }
-  const M = flipY().multiply(new T.Matrix4().fromArray((turn || new DOMMatrix()).toFloat64Array())).multiply(flipY()), down = new T.Vector3(0, -1, 0).transformDirection(M.clone().invert());
+  const down = roomDown(turn);
   const steps = Math.max(1, Math.min(4, Math.ceil(dt / 0.016))), h = Math.min(dt, 0.064) / steps, G = 1400, tmp = new T.Vector3();
   for (let k = 0; k < steps; k++) {
     for (let i = 1; i < n - 1; i++) { const p = S.p[i], q = S.q[i]; tmp.copy(p); p.addScaledVector(tmp.clone().sub(q), 0.985).addScaledVector(down, G * h * h); q.copy(tmp); }
@@ -244,6 +290,35 @@ function withRope(M) {
   return { ...M, live: true, state: () => ({}), frame: (S, dt, turn) => hang(rope, S, dt, turn) };
 }
 
+// A zip's pull hangs from its slider's bridge and swings: lifted off the sheet and round toward the room's down (as
+// the piece is turned), swaying a little side to side, settling. It is not folded with the sheet; it follows the mark
+// the folds carry (where the bridge is and which way the sheet faces there), after every pose.
+// state: each pull's lift (a: 0 lying on the sheet, away from the teeth) and sway (b), and how fast each is changing
+function swing(pulls, S, dt, turn) {
+  const down = roomDown(turn);
+  // (new: let it settle first, so it is first seen hanging as it would)
+  const fresh = !S.zip; S.zip ||= pulls.map(() => ({ a: 0.06, b: 0, va: 0, vb: 0 }));
+  const P = new T.Vector3(), EX = new T.Vector3(), EY = new T.Vector3(), EZ = new T.Vector3(), d = new T.Vector3(), da = new T.Vector3(), db = new T.Vector3(), side = new T.Vector3(), B = new T.Matrix4();
+  pulls.forEach((pl, i) => { const q = pl.mark.attributes.position.array, st = S.zip[i]; P.fromArray(q, 0); EX.fromArray(q, 3).sub(P).normalize(); EY.fromArray(q, 6).sub(P); EY.addScaledVector(EX, -EY.dot(EX)).normalize(); EZ.crossVectors(EX, EY);
+    if (EZ.dot(new T.Vector3().fromArray(q, 9).sub(P)) < 0) EZ.negate();
+    const steps = fresh ? 90 : Math.max(1, Math.min(6, Math.ceil(dt / 0.012))), h = fresh ? 0.02 : Math.min(dt, 0.08) / steps;
+    // (which way the pull points, lifted a and swayed b: and, a quarter on in each, which way it moves as each grows)
+    const dir = (out, a, b) => out.copy(EY).multiplyScalar(Math.cos(b)).addScaledVector(EX, Math.sin(b)).multiplyScalar(Math.cos(a)).addScaledVector(EZ, Math.sin(a));
+    for (let k = 0; k < steps; k++) { dir(da, st.a + Math.PI / 2, st.b); dir(db, 0, st.b + Math.PI / 2).multiplyScalar(Math.cos(st.a));
+      st.va += (38 * da.dot(down) - 2.2 * st.va) * h; st.vb += (30 * db.dot(down) - 9 * st.b - 2.6 * st.vb) * h; st.a += st.va * h; st.b += st.vb * h;
+      if (st.a < 0.06) { st.a = 0.06; st.va = Math.max(0, st.va) * 0.3; } if (st.a > Math.PI - 0.35) { st.a = Math.PI - 0.35; st.va = Math.min(0, st.va) * 0.3; }
+      if (Math.abs(st.b) > 0.85) { st.b = Math.sign(st.b) * 0.85; st.vb *= -0.3; } }
+    dir(d, st.a, st.b); dir(side, 0, st.b + Math.PI / 2);
+    B.makeBasis(side, d, new T.Vector3().crossVectors(side, d)); B.setPosition(P); pl.tab.matrix.copy(B); pl.tab.matrixWorldNeedsUpdate = true; });
+}
+// a model with a zip's pull: the pulls set apart from the folds (in a group at the same scale), and the model lives
+function withPulls(M) {
+  let all = null; M.root.traverse((o) => { if (o.userData?.pulls) all = o; }); if (!all) return M;
+  const pulls = all.userData.pulls, free = new T.Group(); free.scale.copy(all.scale); for (const pl of pulls) free.add(pl.tab); M.root.add(free);
+  const before = M.frame, state = M.state || (() => ({}));
+  return { ...M, live: true, state, frame: (S, dt, turn) => { if (before) before(S, dt, turn); swing(pulls, S, dt, turn); } };
+}
+
 // a closure: o: { x, flapY, flapOut (z of the outside it is on), flapIn (z of the inside under it), ontoY, ontoZ (where
 // it closes onto, its outside), zips: [[x0, x1, y, z, edge, odd, slider], …] (a zip's halves) }
 function closure(all, L, o) {
@@ -253,7 +328,49 @@ function closure(all, L, o) {
   else if (c === 'magnet') all.add(H.magnet(o.x, o.flapY, o.flapIn), H.magnet(o.x, o.ontoY, o.ontoZ, onto));
   else if (c === 'turnlock') all.add(H.turnlock(o.x, o.ontoY, o.ontoZ, onto), H.keeper(o.x, o.flapY, o.flapOut, true));
   // a zip in two halves, one on the edge of what closes and one on the edge it closes onto, meeting when it is shut
-  else if (c === 'zip') for (const [x0, x1, y, z, edge, odd, slider] of o.zips) all.add(H.zipHalf(x0, x1, y, z, true, edge, odd, slider));
+  else if (c === 'tape' && o.tape) tapeStrip(all, L, o.W, o.tape);
+  else if (c === 'zip') for (const [x0, x1, y, z, edge, odd, slider] of o.zips) { const half = H.zipHalf(x0, x1, y, z, true, edge, odd, slider); all.add(half); if (half.userData.pull) (all.userData.pulls ||= []).push(half.userData.pull); }
+}
+// A strip of tape over a seam: stuck on the outside along the edge of what closes (y, px), reaching `ext` px past it
+// (toward dir: -1 up, 1 down) where it lay stuck on what that closes onto. Past the edge it lies on that, at lie(x, o)
+// (o px past the edge, in the closing piece's own z: what it closes over, as it lies when shut), or, with `curl`, wraps over the edge and back down the far side, `curl`
+// px across. It is cloth tape: silver outside, its sticky side grey with grime and fluff. Its torn ends are ragged.
+const TAPE = { ext: 11, on: 9 };
+function grid(x0, x1, y0, y1, nx, ny, at, outward) {
+  const pos = [], uvs = [], idx = [];
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx, v = j / ny, [x, y, z] = at(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, u, v); pos.push(x, -y, z); uvs.push(x * 0.05, y * 0.05); }
+  quads(nx, ny, (a, b, c, d) => { if (outward) idx.push(a, b, d, a, d, c); else idx.push(a, d, b, a, c, d); });
+  return surface(pos, uvs, idx);
+}
+function tapeStrip(all, L, W, t) {
+  const tape = L.hardware.mat === 'metal' ? 'vinyl' : L.hardware.mat, color = L.hardware.color, grime = shade(color, 0.55), x0 = -W / 2 + 6, x1 = W / 2 - 6;
+  const rag = (y, side) => side * (1.6 * Math.sin(y * 1.7) + 1.1 * Math.sin(y * 4.3 + 1) + 0.8 * Math.sin(y * 9.1));
+  // (s: px along the strip from its far end on the closing piece; past the edge it bends as its kind says)
+  const along = (s, x, lift) => { const o = s - TAPE.on, z0 = t.z - 0.25 + lift;
+    if (o <= 0) return [x, t.y + t.dir * o, t.zAt(x, t.y + t.dir * o) - 0.25 + lift];
+    if (t.curl) { const r = t.curl / 2, half = Math.PI * r; if (o < half) { const a = o / r; return [x, t.y + t.dir * r * Math.sin(a), z0 + r * (1 - Math.cos(a))]; } return [x, t.y - t.dir * (o - half), z0 + 2 * r]; }
+    const k = Math.min(1, o / 4), z1 = t.lie(x, o) - 0.25 + lift; return [x, t.y + t.dir * o, z0 + (z1 - z0) * k * k * (3 - 2 * k)]; };
+  const span = TAPE.on + TAPE.ext + (t.curl ? Math.PI * t.curl / 2 : 0);
+  const at = (lift) => (x, s, u) => { const yy = s, ends = u < 0.5 ? rag(yy, -1) : rag(yy, 1); return along(s, x + ends * (u < 0.02 || u > 0.98 ? 1 : 0), lift); };
+  // (its rows run the way dir does: up the drawing, they run against the grid's, which turns its faces round)
+  const outer = grid(x0, x1, 0, span, 24, 28, at(0), t.dir > 0), inner = grid(x0, x1, 0, span, 24, 28, at(0.22), t.dir < 0);
+  all.add(body(outer, tape, color), body(inner, 'canvas', grime));
+  // where it lay: a film of grimy glue, in blotches, on what it was stuck to (seen when it is lifted)
+  const [r0, r1] = t.residue, g = grid(x0 - 1, x1 + 1, r0, r1, 20, 6, (x, y) => [x, y, t.ontoZ(x, y)], t.ontoOut), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (i % 21) / 20, Math.floor(i / 21) / 6); all.add(residue(g));
+}
+let GLUE = null;
+function residue(geo) {
+  if (!GLUE) { const W = 512, H = 96, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d'), img = cx.createImageData(W, H);
+    const rnd = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+    const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      return (rnd(i, j) * (1 - sx) + rnd(i + 1, j) * sx) * (1 - sy) + (rnd(i, j + 1) * (1 - sx) + rnd(i + 1, j + 1) * sx) * sy; };
+    // (the glue stays in patches, thinning out in streaks where the tape pulled; dirt and lint caught in it)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const n = noise(x / 22, y / 14) * 0.55 + noise(x / 7, y / 5) * 0.3 + noise(x / 2.5, y / 2.5) * 0.15, streak = noise(x / 3, y / 40), speck = rnd(x, y) > 0.985 ? 1 : 0, i = (y * W + x) * 4;
+      const a = Math.max(0, Math.min(1, (n - 0.38) * 3)) * (0.55 + 0.45 * streak), dirt = 0.7 + 0.3 * noise(x / 4, y / 4) - speck * 0.45;
+      img.data[i] = 128 * dirt; img.data[i + 1] = 112 * dirt; img.data[i + 2] = 84 * dirt; img.data[i + 3] = Math.max(a, speck * 0.9) * 225; }
+    cx.putImageData(img, 0, 0); GLUE = new T.CanvasTexture(cv); GLUE.colorSpace = T.SRGBColorSpace; }
+  const m = new T.Mesh(geo, new T.MeshPhysicalMaterial({ map: GLUE, transparent: true, depthWrite: false, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.25, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.renderOrder = 1; return m;
 }
 // what adorns it beside its closure: a chain from a ring at its side (o.x, from y0 to y1, hanging out on o.side), rivets
 // (after the folds are set: it hangs from the side that does not fold, and sags below it as far as its length says)
@@ -277,7 +394,9 @@ function clutchModel(L, HOLD, K) {
   leaf(-H / 2, H / 2, HOLD.passes, slits.passes, 0); leaf(H / 2 + F, H * 1.5 + F, HOLD.cards, slits.cards, 0);
   const far = H * 1.5 + F - 9, out = (y) => S.zBack(0, y) - 0.3;
   // (what it closes onto faces you on the back leaf's inside, above its slits: under the cap when it is shut)
-  closure(all, L, { x: 0, flapY: far, flapOut: out(far), flapIn: 4.5, ontoY: -H / 2 + 9, ontoZ: 2.2, ontoOut: false, zips: [[-W / 2 + 1.5, W / 2 - 1.5, -H / 2 + 0.4, out(-H / 2 + 2), -1, false, false], [-W / 2 + 1.5, W / 2 - 1.5, H * 1.5 + F - 0.4, out(H * 1.5 + F - 2), 1, true, true]] });
+  closure(all, L, { x: 0, flapY: far, flapOut: out(far), flapIn: 4.5, ontoY: -H / 2 + 9, ontoZ: 2.2, ontoOut: false, W,
+    tape: { y: H * 1.5 + F, dir: 1, z: out(H * 1.5 + F), zAt: (x, y) => S.zBack(x, y) - 0.3, curl: (2 * F) / Math.PI - 2 * out(H * 1.5 + F) + 0.5, residue: [-H / 2 + 0.5, -H / 2 + TAPE.ext + 1], ontoZ: (x, y) => S.zBack(x, y) - 0.12, ontoOut: true },
+    zips: [[-W / 2 + 1.5, W / 2 - 1.5, -H / 2 + 0.4, out(-H / 2 + 2), -1, false, false], [-W / 2 + 1.5, W / 2 - 1.5, H * 1.5 + F - 0.4, out(H * 1.5 + F - 2), 1, true, true]] });
   rivets(all, L, [[-W / 2 + 6, H / 2 + F + 6], [W / 2 - 6, H / 2 + F + 6], [-W / 2 + 6, H * 1.5 + F - 6], [W / 2 - 6, H * 1.5 + F - 6]], S.zBack);
   const fold = folding(all, [{ axis: 'y', from: -H / 2, len: F, sign: -1 }]);
   return hinged({ W, H, F, fold, chainY: [8, 30], box: [W + 18, H * 2 + F + 20], over: [[0, H / 2, W, H / 2], [0, H * 1.5 + F, W, H / 2]], rest: [14, -10] });
@@ -341,7 +460,7 @@ function walletModel(L, notes, HOLD = { cards: 3, passes: 1 }) {
   // (a flap that snaps, buttons, clings or locks shut comes down far enough to close low on the wall in front, below the
   // slits; a zipped one is square, its zip running the width of its edge from side to side)
   if (L.type === 'clasped') { const W = 138, H = 92, wall = 46, Fb = 12, Ft = 23, caps = ['snap', 'button', 'magnet', 'turnlock'].includes(L.clasp);
-    const fl = L.clasp === 'zip' ? H - wall : Math.max(L.flap * 1.5 + 30, caps ? H - wall * 0.45 + 10 : 0), yTop = -H / 2 - Ft - fl, yEnd = H / 2 + Fb + wall, tip = L.clasp === 'zip' ? 3 : Math.min(fl * 0.7, 34);
+    const square = L.clasp === 'zip' || L.clasp === 'tape', fl = square ? H - wall : Math.max(L.flap * 1.5 + 30, caps ? H - wall * 0.45 + 10 : 0), yTop = -H / 2 - Ft - fl, yEnd = H / 2 + Fb + wall, tip = square ? 3 : Math.min(fl * 0.7, 34);
     const S = sheet(rrect(-W / 2, yTop, W, yEnd - yTop, [tip, tip, 3, 3]), [['y', H / 2 + Fb / 2, 6], ['y', -H / 2 - Ft / 2, 8]]); all.add(skin(S));
     if (L.stitch) all.add(stitches(rrect(-W / 2 + 2.6, yTop + 2.6, W - 5.2, yEnd - yTop - 5.2, [tip - 2, tip - 2, 2, 2]), S.zBack, sew, { under: true }));
     // inside: lined from the flap's tip to the wall's top, a hemmed pocket across the back for the cash, and slots for cards
@@ -359,7 +478,9 @@ function walletModel(L, notes, HOLD = { cards: 3, passes: 1 }) {
     // (where the cap comes down, shut: on the wall folded up in front when the flap reaches it, its socket on the wall's
     // outside; else on the pocketed front inside, above what is in it)
     const out = (y) => S.zBack(0, y) - 0.3, tipY = yTop + 10, land = -H - tipY - Ft, onWall = land >= H / 2 - wall + 5, ontoY = onWall ? H + Fb - land : land;
-    closure(all, L, { x: 0, flapY: tipY, flapOut: out(tipY), flapIn: 0.5, ontoY, ontoZ: onWall ? out(ontoY) : 1.9 + (nP + nC) * 0.75, ontoOut: onWall, zips: [[-W / 2 + 1.5, W / 2 - 1.5, yTop + 0.4, out(yTop + 2), -1, false, false], [-W / 2 + 1.5, W / 2 - 1.5, yEnd - 0.4, out(yEnd - 2), 1, true, true]] });
+    closure(all, L, { x: 0, flapY: tipY, flapOut: out(tipY), flapIn: 0.5, ontoY, ontoZ: onWall ? out(ontoY) : 1.9 + (nP + nC) * 0.75, ontoOut: onWall, W,
+      tape: { y: yTop, dir: -1, z: out(yTop), zAt: (x, y) => S.zBack(x, y) - 0.3, lie: (x, o) => (2 * (Ft - Fb)) / Math.PI + S.zBack(x, yEnd - o) - 0.12, residue: [yEnd - TAPE.ext - 1, yEnd - 0.5], ontoZ: (x, y) => S.zBack(x, y) - 0.12, ontoOut: true },
+      zips: [[-W / 2 + 1.5, W / 2 - 1.5, yTop + 0.4, out(yTop + 2), -1, false, false], [-W / 2 + 1.5, W / 2 - 1.5, yEnd - 0.4, out(yEnd - 2), 1, true, true]] });
     rivets(all, L, [[-W / 2 + 6, yEnd - 6], [W / 2 - 6, yEnd - 6], [-W / 2 + 6, H / 2 + Fb + 6], [W / 2 - 6, H / 2 + Fb + 6]], S.zBack);
     const fold = folding(all, [{ axis: 'y', from: -H / 2, len: Fb, sign: -1 }, { axis: 'y', from: H / 2, len: Ft, sign: 1 }]);
     // the gussets: a pleat of the lining at each side, between the back and the wall folded up in front of it (set after the fold: they do not fold)
@@ -437,7 +558,82 @@ function jacketModel(L) {
     if (L.style === 'bomber') { const g = new T.BoxGeometry(7.6, 1, 0.5); g.rotateZ(s * 0.9); all.add(set(g, L.trim.mat, trimC, px(22) - CX, py + 1.4 - CY, z0(22, py + 1.4) + 0.2)); }
     else if (L.style === 'parka') { sewOn(R(19, py - 1, 8.4, 6.8, 1.2), { depth: 0.35, puff: 0.8, bevel: 0.25, z: z0(23, py + 2), round: 2.4 }, L.mat, L.color); sewOn(R(18.6, py - 1.6, 9.2, 2.6, 0.8), { depth: 0.3, puff: 0.45, bevel: 0.2, z: z0(23, py) + 0.9, round: 1.2 }, L.trim.mat, trimC); }
     else sewOn(R(19.2, py, 8.2, 2.6, 0.7), { depth: 0.3, puff: 0.45, bevel: 0.2, z: z0(23, py + 1), round: 1.2 }, L.trim.mat, trimC); }
+  jacketWork(all, L, F, B, CX, CY);
   return { root, pose() {}, w: 64, h: hem + 5, box: [-9, -9, 73, hem + 14], over: [], rest: [7, -16] };
+}
+
+// ---------- raised work: letters, patches, embroidery ----------
+// A shape drawn on a canvas (its mask: w × h texels, each 0 … 1) raised off a garment: each texel stands as high as
+// it is far in from the shape's edge, rounded over `r` texels to its full height `hgt`, so a letter is domed like
+// chenille and a patch is flat with a rolled edge. It is laid on the surface zAt(x, y) (px, y down, about the piece's
+// middle) with its top left at (x0, y0), k px a texel. back: on the back of the piece, facing away from you; mirror:
+// drawn the other way round (what is read from behind: the piece is turned over to see it).
+function maskOf(w, h, draw) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d'); draw(cx);
+  const d = cx.getImageData(0, 0, w, h).data, m = new Float32Array(w * h); for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] / 255; return m; }
+// how far each texel is from the other side of the mask's edge (inside: to the outside; outside, with out: to the inside)
+function distOf(m, w, h, out = false) {
+  const D = new Float32Array(w * h), big = 1e6, inn = (i) => (out ? m[i] <= 0.5 : m[i] > 0.5);
+  for (let i = 0; i < D.length; i++) D[i] = inn(i) ? big : 0;
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? (out ? big : 0) : D[y * w + x]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!D[i]) continue; D[i] = Math.min(D[i], at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.414, at(x + 1, y - 1) + 1.414); }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; if (!D[i]) continue; D[i] = Math.min(D[i], at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.414, at(x - 1, y + 1) + 1.414); }
+  return D;
+}
+// a mask grown out by e texels (the felt a chenille letter is sewn to, showing round it)
+const grown = (m, w, h, e) => { const D = distOf(m, w, h, true), g = new Float32Array(w * h); for (let i = 0; i < g.length; i++) g[i] = m[i] > 0.5 || D[i] <= e ? 1 : 0; return g; };
+function stamp(m, w, h, { x0, y0, k, zAt, hgt, r = 3, back = false, mirror = false, lift = 0.05 }) {
+  const D = distOf(m, w, h), inside = (i, j) => i >= 0 && j >= 0 && i < w && j < h && m[j * w + i] > 0.5, Dat = (i, j) => (i >= 0 && j >= 0 && i < w && j < h ? D[j * w + i] : 0);
+  const pos = [], uvs = [], idx = [], vid = new Int32Array((w + 1) * (h + 1)).fill(-1);
+  const vert = (i, j) => { const q = j * (w + 1) + i; if (vid[q] >= 0) return vid[q];
+    const d = (Dat(i - 1, j - 1) + Dat(i, j - 1) + Dat(i - 1, j) + Dat(i, j)) / 4, t = Math.min(1, d / r), up = hgt * Math.sqrt(t * (2 - t));
+    const x = x0 + (mirror ? w - i : i) * k, y = y0 + j * k, z = zAt(x, y); pos.push(x, -y, back ? z - lift - up : z + lift + up); uvs.push(x * 0.05, y * 0.05); return (vid[q] = pos.length / 3 - 1); };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (inside(i, j)) { const a = vert(i, j), b = vert(i + 1, j), c = vert(i, j + 1), d = vert(i + 1, j + 1); idx.push(a, d, b, a, c, d); }
+  if (!idx.length) return null; const g = surface(pos, uvs, idx), N = g.attributes.normal; let nz = 0; for (let i = 0; i < N.count; i++) nz += N.getZ(i);
+  // (facing the way it should: out of the front, or out of the back)
+  if (nz < 0 !== back) { const I = g.index.array; for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } g.computeVertexNormals(); }
+  return g;
+}
+// letters drawn round an arc (a rocker: arching up, or down), in a bold face
+function arcText(cx, text, X, Y, R, up, size) { cx.save(); cx.font = `900 ${size}px "Arial Black", Impact, "Helvetica Neue", sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  const chars = [...text], widths = chars.map((c) => cx.measureText(c).width + size * 0.06), total = widths.reduce((a, b) => a + b, 0); let a = -total / 2 / R;
+  for (let i = 0; i < chars.length; i++) { const da = widths[i] / R, mid = a + da / 2; cx.save(); if (up) { cx.translate(X + R * Math.sin(mid), Y - R * Math.cos(mid)); cx.rotate(mid); } else { cx.translate(X + R * Math.sin(mid), Y + R * Math.cos(mid)); cx.rotate(-mid); } cx.fillText(chars[i], 0, 0); cx.restore(); a += da; }
+  cx.restore(); }
+// a symbol (ui/symbols.js: a centreline in a 24 box, and its lamps) drawn bold at (x, y), `size` across
+function symbolAt(cx, id, x, y, size) { const S = SYMBOLS[id]; if (!S) return; cx.save(); cx.translate(x - size / 2, y - size / 2); cx.scale(size / 24, size / 24); cx.lineWidth = 2.6; cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = cx.fillStyle = '#000';
+  cx.stroke(new Path2D(S.d)); for (const [a, b] of S.dots || []) { cx.beginPath(); cx.arc(a, b, 1.7, 0, Math.PI * 2); cx.fill(); } cx.restore(); }
+// What a jacket can carry beside its cut: leather patches at the elbows (on the back of each sleeve); a letter on the
+// chest, chenille on a felt edge in a second colour, as a letterman's jacket has; and on the back a club's patch, a
+// rocker arching over the top with its words, its symbol in the middle and a rocker under it, embroidered on a patch
+// with a rolled edge, as a biker's jacket has (turn the jacket over to see the back).
+function jacketWork(all, L, F, B, CX, CY) {
+  const zF = (x, y) => F.zAt(x - CX, y - CY), zB = (x, y) => B.zBack(x - CX, y - CY), K = 8;
+  const lay = (m, w, h, o, mat, color) => { const g = stamp(m, w, h, { k: 1 / K, ...o }); if (g) all.add(part(g, mat, color)); };
+  // the elbows: an oval of leather down the back of each sleeve, leaning as the sleeve does, its edge stitched
+  if (L.elbows) for (const s of [1, -1]) { const w = 7 * K, h = 10 * K, cx0 = s > 0 ? 9.4 : 64 - 9.4, cy0 = 31.5, m = maskOf(w, h, (c) => { c.translate(w / 2, h / 2); c.rotate(s * 0.21); c.beginPath(); c.ellipse(0, 0, w * 0.36, h * 0.44, 0, 0, Math.PI * 2); c.fill(); });
+    const o = { x0: cx0 - w / K / 2 - CX, y0: cy0 - h / K / 2 - CY, zAt: (x, y) => zB(x + CX, y + CY), hgt: 0.45, r: 10, back: true };
+    lay(m, w, h, o, L.elbows.mat, L.elbows.color);
+    const ring = Array.from({ length: 30 }, (_, i) => { const a = (i / 30) * Math.PI * 2, ex = Math.cos(a) * w * 0.31 / K, ey = Math.sin(a) * h * 0.39 / K, c = Math.cos(s * 0.21), sn = Math.sin(s * 0.21); return [cx0 - CX + ex * c - ey * sn, cy0 - CY + ex * sn + ey * c]; });
+    all.add(stitches(ring, (x, y) => zB(x + CX, y + CY) - 0.6, thread(L.elbows.color), { gap: 1.2, long: 0.7, thick: 0.18, under: true })); }
+  // the letter: on the left of the chest (your right, facing it), on its felt
+  if (L.letter) { const w = 10 * K, h = 11 * K, cx0 = 40.2, cy0 = L.collar === 'lapel' ? 30.5 : 20.8, n = L.letter.text.length, size = h * (n > 1 ? 0.78 / Math.sqrt(n) : 0.92);
+    const m = maskOf(w, h, (c) => { c.font = `900 ${size}px Georgia, "Times New Roman", serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = size * 0.08; c.lineJoin = 'round'; c.fillText(L.letter.text, w / 2, h / 2 + size * 0.04); c.strokeText(L.letter.text, w / 2, h / 2 + size * 0.04); });
+    const o = { x0: cx0 - w / K / 2 - CX, y0: cy0 - h / K / 2 - CY, zAt: (x, y) => zF(x + CX, y + CY) };
+    lay(grown(m, w, h, 4.5), w, h, { ...o, hgt: 0.25, r: 2 }, 'wool', L.letter.edge); lay(m, w, h, { ...o, hgt: 0.7, r: 5, lift: 0.2 }, L.letter.mat, L.letter.color); }
+  // the back patch: rockers over and under, the symbol between, on a patch with a rolled edge; read from behind
+  if (L.patch) { const P = L.patch, w = 26 * K, h = 32 * K, cx0 = 32, top = 11.5, X = w / 2, R1 = 26 * K, R2 = 26 * K, yTop = 0.5 * K, band = 5.2 * K, a = 0.46;
+    const shapes = (c, kind) => { // kind: 'base' the patch cloth, 'edge' its rolled border, 'ink' the embroidery
+      const rocker = (up, y) => { const Rr = up ? R1 : R2, Cy = up ? y + Rr : y - Rr; c.beginPath();
+        if (up) { c.arc(X, Cy, Rr, -Math.PI / 2 - a, -Math.PI / 2 + a); c.arc(X, Cy, Rr - band, -Math.PI / 2 + a, -Math.PI / 2 - a, true); } else { c.arc(X, Cy, Rr, Math.PI / 2 + a, Math.PI / 2 - a, true); c.arc(X, Cy, Rr - band, Math.PI / 2 - a, Math.PI / 2 + a); }
+        c.closePath(); return { Cy, Rr }; };
+      const parts = [];
+      if (P.top) parts.push(['top', true, yTop]); if (P.bottom) parts.push(['bottom', false, h - K * 0.5]);
+      for (const [k, up, y] of parts) { const { Cy, Rr } = rocker(up, y); if (kind === 'base') c.fill(); else if (kind === 'edge') { c.lineWidth = 0.9 * K; c.stroke(); } else arcText(c, P[k], X, Cy, Rr - band / 2, up, Math.min(band * 0.62, (2 * (Rr - band / 2) * Math.sin(a) * 0.9) / Math.max(1, P[k].length * 0.74))); }
+      if (P.symbol) { const sy = h / 2 + (P.top ? 0 : -2 * K) + (P.bottom ? 0 : 2 * K), r = 7.2 * K; c.beginPath(); c.arc(X, sy, r, 0, Math.PI * 2);
+        if (kind === 'base') c.fill(); else if (kind === 'edge') { c.lineWidth = 0.9 * K; c.stroke(); } else symbolAt(c, P.symbol, X, sy, r * 1.45); } };
+    const o = { x0: cx0 - w / K / 2 - CX, y0: top - CY, zAt: (x, y) => zB(x + CX, y + CY), back: true, mirror: true };
+    lay(maskOf(w, h, (c) => shapes(c, 'base')), w, h, { ...o, hgt: 0.3, r: 2 }, 'canvas', P.color);
+    lay(maskOf(w, h, (c) => shapes(c, 'edge')), w, h, { ...o, hgt: 0.55, r: 3, lift: 0.1 }, 'silk', P.edge);
+    lay(maskOf(w, h, (c) => shapes(c, 'ink')), w, h, { ...o, hgt: 0.32, r: 1.5, lift: 0.32 }, 'silk', P.ink); }
 }
 
 // ---------- a drink ----------
@@ -520,13 +716,19 @@ export async function packStage(L, size) {
 
 // ---------- on the element ----------
 const MODELS = new Map(), queue = []; let busy = false;
-const modelOf = (spec) => { const key = `${spec.kind}|${JSON.stringify(spec.look)}|${spec.notes || 0}|${JSON.stringify(spec.slots || '')}`; if (!MODELS.has(key)) MODELS.set(key, spec.kind === 'wallet' ? withRope(walletModel(spec.look, spec.notes || 0, spec.slots)) : spec.kind === 'drink' ? drinkModel(spec.look, (spec.notes || 0) / 100) : jacketModel(spec.look)); return MODELS.get(key); };
+const keyOf = (spec) => `${spec.kind}|${JSON.stringify(spec.look)}|${spec.notes || 0}|${JSON.stringify(spec.slots || '')}`;
+const modelOf = (spec) => { const key = keyOf(spec); WEAR.on = spec.kind !== 'drink' && !!spec.look?.wear; if (!MODELS.has(key)) MODELS.set(key, spec.kind === 'wallet' ? withPulls(withRope(walletModel(spec.look, spec.notes || 0, spec.slots))) : spec.kind === 'drink' ? drinkModel(spec.look, (spec.notes || 0) / 100) : jacketModel(spec.look)); WEAR.on = false; return MODELS.get(key); };
 // make these ready ahead of being shown (specs as embody takes): each is built, and drawn once so its shaders are compiled
 // pace(ms, kind): what to wait on between pieces; each thing is made in two, built and then drawn (see dice3d.preload)
+// a model as embody makes it (made once for its spec, then the same one): for a look at it outside the page's own (tests)
+export async function modelFor(spec) { await load(); T = three(); return modelOf(spec); }
 export async function prepare(specs, onProgress = () => {}, pace = () => new Promise((r) => setTimeout(r, 0))) { await load(); T = three(); let done = 0, took;
   await pace(undefined, 'gear');
   for (const spec of specs) {
-    took = await inTwo(pace, 'gear', () => { const M = modelOf({ ...spec, notes: spec.notes ?? (spec.kind === 'drink' ? 100 : spec.look.type === 'clip' ? 1 : 0) }); M.pose(0); return { grp: M.root, flat: true }; }, (m) => renderGroup(m.grp, { w: 96, h: 96, view: [-3, -3, 3, 3] }));
+    // (a foil pack is made fresh each time it is shown, as it is torn: one is made and drawn here only so its shaders are ready;
+    // a model already made is skipped)
+    const key = keyOf({ ...spec, notes: spec.notes ?? (spec.kind === 'drink' ? 100 : spec.look.type === 'clip' ? 1 : 0) }); if (spec.kind !== 'pack' && MODELS.has(key)) { onProgress(++done / specs.length); continue; }
+    took = await inTwo(pace, 'gear', () => { const M = spec.kind === 'pack' ? packModel(spec.look) : modelOf({ ...spec, notes: spec.notes ?? (spec.kind === 'drink' ? 100 : spec.look.type === 'clip' ? 1 : 0) }); M.pose?.(0); if (M.frame) M.frame(M.state(), 0, null); return { grp: M.root, flat: true }; }, (m) => renderGroup(m.grp, { w: 96, h: 96, view: [-3, -3, 3, 3] }));
     onProgress(++done / specs.length); await pace(took, 'gear'); } }
 const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // spec: { kind: 'wallet' | 'jacket' | 'drink', look, notes (a wallet's cash notes; how full a drink is, of 100), name, sub,

@@ -44,11 +44,12 @@ export const finishOf = (f) => (f && FINISHES[f.m] ? { m: f.m, color: /^#[0-9a-f
 //   clasped   a pouch with a flap, held shut by its clasp; the flap lifts: cards and passes stand in it
 //   clutch    long and low, hinged along its bottom edge: it opens like a hot dog bun, passes in the back, cards in the front
 // Hardware adorns it rather than being what it is made of: its closure (a clasped pouch's or a clutch's: a snap with
-// its cap outside and its socket under it, a sewn button, a magnet, a zip, a turn-lock clasp), a chain hanging from a
+// its cap outside and its socket under it, a sewn button, a magnet, a zip, a strip of tape over the seam that lifts
+// away with the flap and leaves its glue behind, a turn-lock clasp), a chain hanging from a
 // ring at its side, and rivets at its corners, each of a material and colour (look.hardware, look.chain) and a size.
 //   clip      a band over the stack: everything it holds is in plain sight
 export const WALLET_TYPES = { billfold: 'Billfold', clasped: 'Clasped', clutch: 'Clutch', clip: 'Clip' };
-export const WALLET_CLASPS = { snap: 'Snap', button: 'Button', magnet: 'Magnet', zip: 'Zip', turnlock: 'Turn-lock clasp', none: 'None' };
+export const WALLET_CLASPS = { snap: 'Snap', button: 'Button', magnet: 'Magnet', zip: 'Zip', tape: 'Duct tape over the seam', turnlock: 'Turn-lock clasp', none: 'None' };
 export const JACKET_STYLES = { blazer: 'Blazer', bomber: 'Bomber', coat: 'Long coat', parka: 'Parka' };
 export const JACKET_COLLARS = { lapel: 'Lapels', stand: 'Stand collar', crew: 'Crew neck', hood: 'Hood' };
 export const JACKET_CLOSURES = { buttons: 'Buttons', zip: 'Zip', open: 'Worn open' };
@@ -67,21 +68,29 @@ const emblem = (L) => (L.symbol?.id ? { id: L.symbol.id, color: L.symbol.color |
 const part = (P, mat, color) => ({ mat: FINISHES[P?.mat] ? P.mat : mat, color: P?.color || color });
 export function walletLook(id, W = {}) {
   const L = W.look || {}, nm = `${id} ${W.name || ''}`.toLowerCase(), mat = FINISHES[L.mat] ? L.mat : guessMat(W.name, id), color = L.color || W.color || '#8d8478';
-  const type = WALLET_TYPES[L.type] ? L.type : /clutch/.test(nm) ? 'clutch' : /clip/.test(nm) || L.clasp === 'clip' ? 'clip' : /zip|snap|chain|magnet/.test(nm) || WALLET_CLASPS[L.clasp] ? 'clasped' : 'billfold';
-  return { type, mat, color, trim: L.trim || '', lining: L.lining || '', glint: !!L.glint, sparkle: !!L.sparkle, stitch: L.stitch ?? /leather|cloth/.test(nm),
-    clasp: WALLET_CLASPS[L.clasp] ? L.clasp : /zip/.test(nm) ? 'zip' : /magnet/.test(nm) ? 'magnet' : 'snap', // (a chain was once a clasp: it is a chain on a snap now)
-    hardware: { ...part(L.hardware, 'metal', '#d4dae4'), size: clamp('hwSize', L.hardware?.size, 1) },
+  const type = WALLET_TYPES[L.type] ? L.type : /clutch/.test(nm) ? 'clutch' : /clip/.test(nm) || L.clasp === 'clip' ? 'clip' : /zip|snap|chain|magnet|tape/.test(nm) || WALLET_CLASPS[L.clasp] ? 'clasped' : 'billfold';
+  return { type, mat, color, trim: L.trim || '', lining: L.lining || '', glint: !!L.glint, sparkle: !!L.sparkle, wear: L.wear ?? /worn/.test(nm), stitch: L.stitch ?? /leather|cloth/.test(nm),
+    clasp: WALLET_CLASPS[L.clasp] ? L.clasp : /zip/.test(nm) ? 'zip' : /tape/.test(nm) ? 'tape' : /magnet/.test(nm) ? 'magnet' : 'snap', // (a chain was once a clasp: it is a chain on a snap now)
+    // (a tape closure's strip is classic grey duct tape unless its colour is chosen)
+    hardware: { ...part(L.hardware, 'metal', (L.clasp || (/tape/.test(nm) ? 'tape' : '')) === 'tape' ? '#8f949c' : '#d4dae4'), size: clamp('hwSize', L.hardware?.size, 1) },
     chain: (L.chain?.on ?? (L.clasp === 'chain' || /chain/.test(nm))) ? { ...part(L.chain, FINISHES[L.hardware?.mat] ? L.hardware.mat : 'metal', L.hardware?.color || '#d4dae4'), links: clamp('links', L.chain?.links, 22) } : null,
     rivets: !!L.rivets,
     flap: clamp('flap', L.flap, 15), round: clamp('round', L.round, 6), pocket: part(L.pocket, mat, color), symbol: emblem(L),
     wad: L.wad?.on ? part(L.wad, 'paper', '#8fbf86') : null }; // a clip's wad under its arm: off unless the look turns it on (any material)
 }
+// words a piece carries: at most n characters (a default when none are given; '' left blank)
+const words = (v, n, d) => (typeof v === 'string' ? v : d).replace(/[\u0000-\u001f]/g, '').slice(0, n);
 export function jacketLook(id, J = {}) {
   const L = J.look || {}, nm = `${id} ${J.name || ''}`.toLowerCase(), mat = FINISHES[L.mat] ? L.mat : guessMat(J.name, id), color = L.color || J.color || '#5b6378';
   const style = JACKET_STYLES[L.style] ? L.style : /long|reading|regal/.test(nm) ? 'coat' : /bomber|down|sports|leather/.test(nm) ? 'bomber' : /rain/.test(nm) ? 'parka' : 'blazer', S = STYLE[style];
-  return { style, mat, color, lining: L.lining || '', glint: !!L.glint, sparkle: !!L.sparkle, ribbed: L.ribbed ?? S.ribbed,
+  return { style, mat, color, lining: L.lining || '', glint: !!L.glint, sparkle: !!L.sparkle, wear: L.wear ?? /worn|reading/.test(nm), ribbed: L.ribbed ?? S.ribbed,
     collar: JACKET_COLLARS[L.collar] ? L.collar : S.collar, closure: JACKET_CLOSURES[L.closure] ? L.closure : S.closure, buttons: clamp('buttons', L.buttons, S.buttons), buttonColor: L.buttonColor || '',
-    length: clamp('length', L.length, S.length), pockets: clamp('pockets', L.pockets, S.pockets), sleeves: part(L.sleeves, mat, color), trim: part(L.trim, mat, L.lining || ''), symbol: emblem(L) };
+    length: clamp('length', L.length, S.length), pockets: clamp('pockets', L.pockets, S.pockets), sleeves: part(L.sleeves, mat, color), trim: part(L.trim, mat, L.lining || ''), symbol: emblem(L),
+    // patches at the elbows (a reading jacket's, unless turned off), a letter on the chest (a sports jacket's), a club's patch on the back (a leather one's)
+    elbows: (L.elbows?.on ?? /reading/.test(nm)) ? part(L.elbows, 'suede', '#5e3d24') : null,
+    letter: (L.letter?.on ?? /sports/.test(nm)) ? { text: words(L.letter?.text, 3, 'R').toUpperCase(), mat: FINISHES[L.letter?.mat] ? L.letter.mat : 'wool', color: hex(L.letter?.color, '#f4efe2'), edge: hex(L.letter?.edge, '#c8102e') } : null,
+    patch: (L.patch?.on ?? /leather/.test(nm)) ? { top: words(L.patch?.top, 18, 'ROLLING').toUpperCase(), bottom: words(L.patch?.bottom, 18, 'PARADISE').toUpperCase(), symbol: L.patch && 'symbol' in L.patch ? (typeof L.patch.symbol === 'string' && L.patch.symbol ? L.patch.symbol : null) : 'skull',
+      color: hex(L.patch?.color, '#141414'), ink: hex(L.patch?.ink, '#f2f2f2'), edge: hex(L.patch?.edge, '#c9c9c9') } : null };
 }
 // a new wallet or jacket from the Gear maker starts as this
 export const NEW_WALLET = { name: 'New Wallet', color: '#7a4b2a', slots: 2, keep: 8, passes: 1, price: 1000, level: 0, look: { type: 'billfold', mat: 'leather', stitch: true } };

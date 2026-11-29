@@ -45,7 +45,8 @@ function pieceForm(F) {
   const mats = (ks, cur, col) => h('div', { class: 'row wrap fin-pick' }, ...Object.entries(FINISHES).map(([k, Fi]) => { const sw = finishOn(h('span', { class: 'fin-swatch' }), { m: k, color: col });
     const b = btn('', () => F.set(ks, k), `<b>${Fi.name}</b><p>${Fi.text}</p>`, `small fin-btn ${cur === k ? 'on' : ''}`); b.append(sw, h('small', { text: Fi.name })); return guided(b, 'build-option'); }));
   const made = (L, shine = true) => [h('span', { class: 'cap', text: t('gear.part.made') }), field('mat', mats(['look', 'mat'], L.mat, L.color), ['look', 'mat']), field('color', colour(['look', 'color'], L.color), ['look', 'color']),
-    ...(shine ? [field('glint', F.check(['look', 'glint'], L.glint), ['look', 'glint']), field('sparkle', F.check(['look', 'sparkle'], L.sparkle), ['look', 'sparkle'])] : [])];
+    ...(shine ? [field('glint', F.check(['look', 'glint'], L.glint), ['look', 'glint']), field('sparkle', F.check(['look', 'sparkle'], L.sparkle), ['look', 'sparkle']),
+      ...('wear' in L ? [field('wear', F.check(['look', 'wear'], L.wear), ['look', 'wear'])] : [])] : [])];
   // the emblem: a symbol, its colour (and, given `mats`, what it is made of)
   const emblem = (L, withMat) => [h('span', { class: 'cap', text: t('gear.part.emblem') }), field('symbol', F.select(['look', 'symbol', 'id'], syms, L.symbol?.id || null), ['look', 'symbol']),
     L.symbol ? field('symbolColor', colour(['look', 'symbol', 'color'], L.symbol.color), ['look', 'symbol', 'color']) : null,
@@ -86,7 +87,17 @@ export function gearMaker(key, redraw) {
         field('lining', colour(['look', 'lining'], L.lining || '#000000'), ['look', 'lining']), field('collar', select(['look', 'collar'], Object.entries(JACKET_COLLARS), L.collar), ['look', 'collar']),
         field('closure', select(['look', 'closure'], Object.entries(JACKET_CLOSURES), L.closure), ['look', 'closure']),
         ...(L.closure === 'buttons' ? [field('buttons', bounded(['look', 'buttons'], L.buttons, 'buttons'), ['look', 'buttons']), field('buttonColor', colour(['look', 'buttonColor'], L.buttonColor || '#f1e7c8'), ['look', 'buttonColor'])] : []),
-        field('ribbed', check(['look', 'ribbed'], L.ribbed), ['look', 'ribbed']), field('pockets', bounded(['look', 'pockets'], L.pockets, 'pockets'), ['look', 'pockets']), field('length', bounded(['look', 'length'], L.length, 'length'), ['look', 'length'])]),
+        field('ribbed', check(['look', 'ribbed'], L.ribbed), ['look', 'ribbed']), field('pockets', bounded(['look', 'pockets'], L.pockets, 'pockets'), ['look', 'pockets']), field('length', bounded(['look', 'length'], L.length, 'length'), ['look', 'length']),
+        // patches and lettering: at the elbows, a letter on the chest, a club's patch on the back
+        h('span', { class: 'cap', text: t('gear.part.work') }),
+        field('elbows', h('span', { class: 'row wrap' }, check(['look', 'elbows', 'on'], !!L.elbows), ...(L.elbows ? [select(['look', 'elbows', 'mat'], matList.slice(1), L.elbows.mat), colour(['look', 'elbows', 'color'], L.elbows.color)] : [])), ['look', 'elbows']),
+        field('letter', check(['look', 'letter', 'on'], !!L.letter), ['look', 'letter', 'on']),
+        ...(L.letter ? [field('letterText', text(['look', 'letter', 'text'], L.letter.text), ['look', 'letter', 'text']), field('letterColor', h('span', { class: 'row wrap' }, select(['look', 'letter', 'mat'], matList.slice(1), L.letter.mat), colour(['look', 'letter', 'color'], L.letter.color)), ['look', 'letter', 'color']),
+          field('letterEdge', colour(['look', 'letter', 'edge'], L.letter.edge), ['look', 'letter', 'edge'])] : []),
+        field('patch', check(['look', 'patch', 'on'], !!L.patch), ['look', 'patch', 'on']),
+        ...(L.patch ? [field('patchTop', text(['look', 'patch', 'top'], L.patch.top), ['look', 'patch', 'top']), field('patchSymbol', select(['look', 'patch', 'symbol'], [['', t('gear.symbol.none')], ...Object.keys(SYMBOLS).map((k) => [k, k])], L.patch.symbol || ''), ['look', 'patch', 'symbol']),
+          field('patchBottom', text(['look', 'patch', 'bottom'], L.patch.bottom), ['look', 'patch', 'bottom']),
+          field('patchColors', h('span', { class: 'row wrap' }, colour(['look', 'patch', 'color'], L.patch.color), colour(['look', 'patch', 'ink'], L.patch.ink), colour(['look', 'patch', 'edge'], L.patch.edge)), ['look', 'patch', 'color'])] : [])]),
     ...emblem(L, true)];
   const sold = [field('price', num(['price'], X.price), ['price']), field('level', num(['level'], X.level, 0, 4), ['level'])]; // what it costs, and the floor it is sold from
   const rules = wallet ? [
