@@ -1384,6 +1384,7 @@ export default {
   "music.fav": "<b>Favorite</b><p>{playing}</p><p>Click to heart {title}: favorites top the band's setlist.</p>",
   "music.unfav": "<b>Favorite</b><p>{playing}</p><p>{title} is a favorite. Click to unheart it.</p>",
   "music.request": "<b>Request</b><p>{playing}</p><p>Tip the band and they play any tune you pick from their setlist.</p>",
+  "music.otherTheme": "<b>The other theme</b><p>Have the band play {title}, in the style they are in.</p>",
   "music.skip": "<b>Skip</b><p>Tip the band on to the next one: {title}.</p>",
   "music.price": "<p>Costs {price}.</p>",
   "music.onBreak": "<p class=\"dim\">The band is on a break; pay them to start first.</p>",

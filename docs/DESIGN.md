@@ -442,16 +442,34 @@ The layers are levelled against the groove so each is heard arriving. The lounge
 and eases back in after it has died away. The floors' tempos: tables 138, 172, 116, 100, 120; High Rollers 112, 176,
 152, 108, 130.
 
-**The theme.** The title screen (and the choice of Roller after it) plays the game's own tune, "Rolling Paradise"
-(`tools/jazz/theme.py`, `js/content/theme.js`): a 32-bar AABA written by hand, arranged in each of the band's eight
-styles, each also on chips. Its hook is the first bar (a three-note pickup up to the 3rd, a stop, three notes back
-down), answered by a blue note sliding into the next chord; the bridge runs the cycle of fifths, traded bar for bar
-between the two voices. It is arranged to land: the answering voice calls the hook in the intro, the band stops on
-beat one of the last bar of each eight and the drums fill, the last eight is in harmony (a piano lead in octaves),
-the big band's shout chorus is the tune itself in four-part brass, and it ends in stop time on a hit and a stinger
-(a ritard in the ballad, the bossa and the smooth version). A different style opens the game each visit (the last
-one is remembered in the browser), and when a version ends the next style takes the tune up. Out front there is no
-purse, so the band's buttons are free: ▶ / ✕, ⇄ (chips, at the same place in the tune) and ⏭ (the next style).
+**The themes.** The title screen (and the choice of Roller after it) plays the game's own two tunes
+(`tools/jazz/theme.py`, `js/content/theme.js`), each a 32-bar AABA written by hand and arranged in fourteen styles,
+each also on chips:
+- **"Rolling Paradise"**, the jazz tune. Its hook is the first bar (a three-note pickup up to the 3rd, a stop, three
+  notes back down), answered by a blue note sliding into the next chord; the bridge runs the cycle of fifths, traded
+  bar for bar between the two voices.
+- **"Lucky Lagoon"**, the island tune: a calypso over a steel band's three chords (and a D7 to lift the bridge). Its
+  hook is the tresillo (3+3+2) across the bar and a tumble down the scale to answer; the bridge holds one long note
+  a bar and answers it with the tresillo.
+
+The styles are the lounge band's eight kinds of jazz and six from the tropics (`tools/jazz/tropics.py`):
+| Style | What it is | Lead and answer |
+|---|---|---|
+| exotica | 1950s tiki-lounge jazz ("paradise jazz": Denny, Lyman, Baxter): a beguine on marimba, bongos, congas and guiro, strings, bird calls, wind chimes and surf | vibraphone, flute |
+| calypso | Trinidad: strummed guitar, a tresillo bass, cowbell, maracas, congas and timbales | steel pans, marimba |
+| reggae | Jamaica: the piano's skank and the organ's bubble on the offbeats, a one-drop kit, a melodic bass | guitar, trombone |
+| hawaiian | hapa haole swing: ukulele strums, a two-beat bass, brushes | Hawaiian steel guitar, vibraphone |
+| mambo | 1950s Havana by way of New York: a piano montuno, a tumbao bass, cascara, clave, bell and congas, a brass section with a shout chorus | marimba, trumpets |
+| samba | Rio: a nylon guitar's partido alto, surdo, tamborim, agogo, cabasa and a whistle | piano, flute |
+
+A tune is arranged to land: the answering voice calls the hook in the intro, the band stops on beat one of the last
+bar of each eight and the drums fill (timbales, bongos or the whistle in the tropics; a bird in exotica), the last
+eight is in harmony (a piano lead in octaves; a marimba or steel pans roll their long notes), a brass section's shout
+chorus is the tune itself in four parts, and it ends in stop time on a hit and a stinger (a ritard in the gentler
+styles). A visit opens on the tune the last one did not, in a different style (remembered in the browser); when a
+version ends the next style takes the same tune up, jazz and the tropics by turns, and after its last style the other
+tune starts. Out front there is no purse, so the band's buttons are free: ▶ / ✕, ⇄ (chips, at the same place in the
+tune), ⏭ (the next style) and ♫ (the other tune, in the style that is playing).
 Until the page has been touched nothing can sound, so the switch shows ▶ and one press starts the band.
 
 ### Sound
