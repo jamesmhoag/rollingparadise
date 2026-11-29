@@ -163,7 +163,10 @@ const lighter = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.s
 const thread = (hex) => { if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return '#e9e2d0'; const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? shade(hex, 0.6) : lighter(hex, 0.5); };
 // A row of stitches along a line (px, y down), lying on a surface z(x, y): one geometry, each stitch a tiny bar.
 // closed: the line runs back to its start · gap: px from stitch to stitch · under: it lies on the back of the piece
+// (a garment is sewn finer than a wallet, at its own scale: STITCH.k scales every stitch while it is made; a tuxedo shows none)
+const STITCH = { k: 1, none: false };
 function stitches(pts, z, color, { closed = true, gap = 4.2, long = 2.3, thick = 0.5, under = false } = {}) {
+  if (STITCH.none) return new T.Group(); gap *= STITCH.k; long *= STITCH.k; thick *= STITCH.k;
   const box = new T.BoxGeometry(long, thick * 1.1, thick).toNonIndexed(), bp = box.attributes.position.array, bn = box.attributes.normal.array, pos = [], nor = [], n = closed ? pts.length : pts.length - 1;
   for (let i = 0; i < n; i++) { const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length], len = Math.hypot(bx - ax, by - ay), m = Math.floor(len / gap), a = Math.atan2(-(by - ay), bx - ax), c = Math.cos(a), s = Math.sin(a);
     for (let k = 0; k < m; k++) { const t = (k + 0.5) / m, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, zz = z(x, y) + (under ? -0.1 : 0.1);
@@ -539,7 +542,8 @@ export const JACKET_CUT = {
 };
 // One garment: its panels (fronts, sleeves, cuffs, hem band) sewn into one surface, front and back, with a seam where
 // each meets the next and a row of stitching beside it; the collar, the pockets and the fastenings are sewn on top.
-function jacketModel(L) {
+function jacketModel(L) { STITCH.k = 0.5; STITCH.none = L.style === 'tux'; try { return jacketBuild(L); } finally { STITCH.k = 1; STITCH.none = false; } }
+function jacketBuild(L) {
   const hem = 52 + L.length, CX = 32, CY = (hem + 5) / 2, root = new T.Group(), all = new T.Group(); all.scale.setScalar(U); root.add(all);
   const O = (d) => outline(d).map(([x, y]) => [x - CX, y - CY]), C = (x, y) => [x - CX, y - CY], G = { grain: 0.05 }, small = { ...G, cells: 18, smooth: 1 };
   const trimC = L.trim.color || shade(L.color, 0.55), lining = L.lining || shade(L.color, 0.28), sew = thread(L.color), trim = (S) => part(S, L.trim.mat, trimC), cuffed = L.ribbed || !!L.trim.color;
@@ -586,10 +590,44 @@ function jacketModel(L) {
     else if (L.style === 'parka') { sewOn(R(19, py - 1, 8.4, 6.8, 1.2), { depth: 0.35, puff: 0.8, bevel: 0.25, z: z0(23, py + 2), round: 2.4 }, L.mat, L.color); sewOn(R(18.6, py - 1.6, 9.2, 2.6, 0.8), { depth: 0.3, puff: 0.45, bevel: 0.2, z: z0(23, py) + 0.9, round: 1.2 }, L.trim.mat, trimC); }
     else sewOn(R(19.2, py, 8.2, 2.6, 0.7), { depth: 0.3, puff: 0.45, bevel: 0.2, z: z0(23, py + 1), round: 1.2 }, L.trim.mat, trimC); }
   dressed(all, L, { O, C, CX, CY, open, zF, small, hem });
+  // a tuxedo's tails: two long tapering pieces from the waist down behind, split up the middle, showing below the front
+  // and hanging the length of the back; and a cufflink at each cuff
+  const tail = L.style === 'tux' ? 22 : 0;
+  if (tail) { for (const s of [1, -1]) { const q = O(`M19.4 ${hem - 8}L31.3 ${hem - 6}L31.3 ${hem + tail - 8}L29 ${hem + tail}Q23.4 ${hem + tail * 0.5} 19.4 ${hem - 8}Z`), pts = s > 0 ? q : mirrored(q);
+      all.add(part(soft(pts, { ...G, cells: 34, depth: 0.45, puff: 0.55, bevel: 0.25, z: -1.6, face: 'both', round: 2 }), L.mat, L.color)); }
+    for (const s of [1, -1]) { const x = s > 0 ? 6.9 : 64 - 6.9, y = 43.6, g = new T.CylinderGeometry(0.95, 0.95, 0.5, 18); g.rotateX(Math.PI / 2); all.add(set(g, 'metal', '#e3c46a', x - CX, y - CY, zF(x, y) + 0.45)); } }
   jacketWork(all, L, F, B, CX, CY);
-  return { root, pose() {}, w: 64, h: hem + 5, box: [-9, -9, 73, hem + 14], over: [], rest: [7, -16] };
+  return { root, pose() {}, w: 64, h: hem + 5, box: [-9, -9, 73, hem + 14 + tail], over: [], rest: [7, -16], sway: hangs(root, (CY - 8) * U, (hem + tail - 8) * U) };
 }
 
+// ---------- cloth that hangs ----------
+// A garment hangs from its shoulders: turned or moved, what hangs below them lags behind and swings, then settles,
+// more the further down it is (its tails and a long tie most). Every mesh of the model bends by one offset (world x and z,
+// so it follows gravity however the piece is turned), scaled by how far below the shoulders the point is along the
+// garment (in the model's own frame), squared. → { set(x, z), offset }: the offset is set before each drawing.
+function hangs(root, top, len) {
+  const U2 = { uSway: { value: new T.Vector2() }, uSwayTop: { value: top }, uSwayLen: { value: Math.max(1e-3, len) }, uSwayInv: { value: new T.Matrix4() } };
+  root.traverse((m) => { if (!m.isMesh || !m.material) return; const base = m.material, mt = base.clone(), prev = base.onBeforeCompile, key = base.customProgramCacheKey?.bind(base);
+    mt.onBeforeCompile = (sh, r) => { prev?.call(mt, sh, r); Object.assign(sh.uniforms, U2);
+      sh.vertexShader = 'uniform vec2 uSway; uniform float uSwayTop; uniform float uSwayLen; uniform mat4 uSwayInv;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        { vec4 sw = modelMatrix * vec4(transformed, 1.0); float hang = clamp((uSwayTop - (uSwayInv * sw).y) / uSwayLen, 0.0, 1.0); hang *= hang;
+          transformed += inverse(mat3(modelMatrix)) * vec3(uSway.x, 0.0, uSway.y) * hang; }`); };
+    mt.customProgramCacheKey = () => `${key ? key() : ''}|sway`; m.material = mt;
+    m.onBeforeRender = () => U2.uSwayInv.value.copy(root.matrixWorld).invert(); });
+  return { set: (x, z) => U2.uSway.value.set(x, z), get offset() { return U2.uSway.value; } };
+}
+// The swing itself: a spring the hem hangs on. kick(turn): the piece was turned to this; the hem is left behind by as
+// far as the turn moved it (at the hem's depth below the shoulders), then springs back, overshoots and settles.
+// draw(): drawn again for each step until it is still. Reduced motion: no swing.
+function swinging(M, draw) {
+  if (!M.sway) return null; const p = { x: 0, z: 0, vx: 0, vz: 0, last: null, raf: 0, at: 0 }, hem = -(M.h * 0.55) * U;
+  const tick = (now) => { const dt = Math.min(0.05, (now - (p.at || now)) / 1000) || 0.016; p.at = now;
+    for (const k of ['x', 'z']) { const v = 'v' + k; p[v] += (-90 * p[k] - 7 * p[v]) * dt; p[k] += p[v] * dt; }
+    M.sway.set(p.x, p.z); draw(); if (Math.abs(p.x) + Math.abs(p.z) + Math.abs(p.vx) + Math.abs(p.vz) > 0.002) p.raf = requestAnimationFrame(tick); else { p.raf = 0; p.at = 0; M.sway.set(0, 0); draw(); } };
+  return { kick(turn) { if (still()) return; const at = (m) => { const q = new DOMPoint(0, -hem, 0).matrixTransform(m); return [q.x, q.z]; };
+      if (p.last) { const [ax, az] = at(p.last), [bx, bz] = at(turn); const cap = M.h * U * 0.25; p.x = Math.max(-cap, Math.min(cap, p.x - (bx - ax) * 0.8)); p.z = Math.max(-cap, Math.min(cap, p.z + (bz - az) * 0.8)); }
+      p.last = turn; if (!p.raf) { p.at = 0; p.raf = requestAnimationFrame(tick); } } };
+}
 // ---------- raised work: letters, patches, embroidery ----------
 // A shape drawn on a canvas (its mask: w × h texels, each 0 … 1) raised off a garment: each texel stands as high as
 // it is far in from the shape's edge, rounded over `r` texels to its full height `hgt`, so a letter is domed like
@@ -862,16 +900,19 @@ function dress(el, face, spec) {
   el.addEventListener('click', () => requestAnimationFrame(aim));
   // a jacket or a drink turns toward the pointer on it, as a card leans
   if (spec.kind !== 'wallet') el.addEventListener('pointermove', (ev) => { const r = el.getBoundingClientRect(); if (!r.width || still()) return; const x = (ev.clientX - r.left) / r.width - 0.5, y = (ev.clientY - r.top) / r.height - 0.5;
-    st.lean = [-y * 16, x * 24]; cancelAnimationFrame(st.raf); st.raf = requestAnimationFrame(draw); }, { passive: true });
+    st.lean = [-y * 16, x * 24]; swing?.kick(new DOMMatrix().rotateSelf(st.lean[0], st.lean[1], 0)); cancelAnimationFrame(st.raf); st.raf = requestAnimationFrame(draw); }, { passive: true });
+  const swing = spec.kind === 'jacket' ? swinging(M, draw) : null; // on its shelf too: leaning toward the pointer, it swings a little and settles
   // in the hand (ui/spin.js): the body itself, turned freely
   // (a wallet comes up larger: open, what it holds must be read in it)
-  el._look = (least) => { const size = Math.max(least, spec.kind === 'wallet' ? 400 : 250), px = Math.round(size * Math.min(2, devicePixelRatio || 1)), cv = document.createElement('canvas'); cv.width = cv.height = px; Object.assign(cv.style, { width: `${size}px`, height: `${size}px` });
+  // (a jacket comes up larger than it lies on its shelf, never smaller: half as big again, within the screen)
+  el._look = (least) => { const shelf = el.getBoundingClientRect?.().width || 0, room = Math.min(innerWidth || 1e4, innerHeight || 1e4) * 0.8, size = Math.round(Math.max(least, spec.kind === 'wallet' ? 400 : spec.kind === 'jacket' ? Math.min(room, Math.max(420, shelf * 1.5)) : 250)), px = Math.round(size * Math.min(2, devicePixelRatio || 1)), cv = document.createElement('canvas'); cv.width = cv.height = px; Object.assign(cv.style, { width: `${size}px`, height: `${size}px` });
     const cx = cv.getContext('2d'), wrap = document.createElement('div'); wrap.className = 'g3-look'; wrap.append(cv); let R = new DOMMatrix(), t = 0, want = 0, raf = 0, lifeUp = null, lastUp = 0;
     // shut, it fills the view; open, the view takes in all of it however it is turned
     // (a drink's view takes in its steam and its umbrella, over it)
     const near = (spec.kind === 'drink' ? Math.max(M.w / 2 - bx0, bx1 - M.w / 2, M.h / 2 - by0, by1 - M.h / 2) * 0.85 : Math.max(M.w, M.h) * 0.62 + 10) * u, far = Math.hypot(Math.max(M.w / 2 - bx0, bx1 - M.w / 2), Math.max(M.h / 2 - by0, by1 - M.h / 2)) * u;
     const paint = () => { const half = near + (far - near) * t; M.pose(t); if (M.frame) M.frame(lifeUp ||= M.state(), 0, R); cx.clearRect(0, 0, px, px); cx.drawImage(renderGroup(M.root, { w: px, h: px, view: [-half, -half, half, half], turn: R }), 0, 0); };
-    const look = { el: wrap, size, name: spec.name, sub: spec.sub, start: new DOMMatrix().rotateSelf(-10, 24, 0), upright: spec.kind === 'drink' ? new DOMMatrix().rotateSelf(-12, 0, 0) : null, tilt: spec.kind === 'drink' ? [[-24, 42], [-18, 18]] : null, get matrix() { return R; }, setRotation(m) { R = m; paint(); } };
+    const look = { el: wrap, size, name: spec.name, sub: spec.sub, start: new DOMMatrix().rotateSelf(-10, 24, 0), upright: spec.kind === 'drink' ? new DOMMatrix().rotateSelf(-12, 0, 0) : null, tilt: spec.kind === 'drink' ? [[-24, 42], [-18, 18]] : null, get matrix() { return R; }, setRotation(m) { R = m; swing?.kick(m); paint(); } };
+    const swing = spec.kind === 'jacket' ? swinging(M, () => paint()) : null; // cloth swings as it is turned in the hand, and settles
     if (spec.kind === 'wallet') return walletLook3d(look, M, spec, { wrap, cv, cx, size, u, near, bx0, by0, bx1, by1 });
     Object.assign(wrap.style, { width: `${size}px`, height: `${size}px` }); // (the view takes up its room, so its name is under it)
     if (M.live) alive(wrap, () => { if (M.frame) { const now = performance.now(); M.frame(lifeUp ||= M.state(), lastUp ? (now - lastUp) / 1000 : 0, R); lastUp = now; } paint(); });
@@ -904,7 +945,7 @@ function tickLive(now) {
 // its arm the same way. Point at one and it rises a little out of its slit, still on its side; click it and it comes
 // out, upright and larger, over the wallet (which stays where it is); a right click puts it back. When the wallet is
 // put down, each goes back where it was.
-const NUDGE = 0.32, PULLED = 0.4; // how far a card pointed at rises, of its height · how wide one pulled out is, of the view
+const NUDGE = 0.78, PULLED = 0.4; // how far a card pointed at pulls up out of its slit (at its own size, in its own place among the others), of its height · how wide one pulled out is, of the view
 const CARD_PX = [52, 72], SHOW = 0.34; // a card's size (as css/style.css .gcard draws it), and how much of one stands out of its slit
 function walletLook3d(look, M, spec, V) {
   const { wrap, cv, cx, size, u, near } = V, k = size / (2 * near), dpr = Math.min(2, devicePixelRatio || 1);
@@ -937,7 +978,7 @@ function walletLook3d(look, M, spec, V) {
       el.style.transform = `scale(${s2})`; return; } // out of its slit: upright, larger, over the wallet
     const [ax] = P(at.x0, 0), [bx] = P(at.x1, 0), cw = bx - ax, s1 = cw / long, ch = short * s1, rise = x === up ? ch * NUDGE : 0;
     const [, hem] = P(0, at.top + 2.2), y = hem - ch * SHOW - rise;
-    Object.assign(x.hold.style, { left: `${ax}px`, top: `${y}px`, width: `${cw}px`, height: `${at.loose ? ch : Math.max(2, hem - y)}px`, overflow: at.loose ? 'visible' : 'hidden', zIndex: x === up ? 400 : 200 + Math.round(at.top) });
+    Object.assign(x.hold.style, { left: `${ax}px`, top: `${y}px`, width: `${cw}px`, height: `${at.loose ? ch : Math.max(2, hem - y)}px`, overflow: at.loose ? 'visible' : 'hidden', zIndex: 200 + Math.round(at.top) });
     el.style.transform = side ? `translate(0px, ${ew * s1}px) rotate(-90deg) scale(${s1})` : `scale(${s1})`; }; // on its side, the long way across the slit
   const place = () => items.forEach(lay);
   const show = (on) => { showing = on; shelf.classList.toggle('on', on); if (!on) { out = up = null; return; }

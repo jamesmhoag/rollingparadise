@@ -93,11 +93,12 @@ export function walletLook(id, W = {}) {
 const words = (v, n, d) => (typeof v === 'string' ? v : d).replace(/[\u0000-\u001f]/g, '').slice(0, n);
 // journey: how many patches its wearer's journey has earned (ui/gear.js jacketSpec), when its patches follow it
 export function jacketLook(id, J = {}, journey = 0) {
-  const L = J.look || {}, nm = `${id} ${J.name || ''}`.toLowerCase(), mat = FINISHES[L.mat] ? L.mat : guessMat(J.name, id), color = L.color || J.color || '#5b6378';
+  const L = J.look || {}, nm = `${id} ${J.name || ''}`.toLowerCase(), color = L.color || J.color || '#5b6378';
+  const tux = L.style === 'tux' || (!JACKET_STYLES[L.style] && /tux/.test(nm)), mat = tux ? 'silk' : FINISHES[L.mat] ? L.mat : guessMat(J.name, id); // a tuxedo is silk, all of it, whatever it was set to
   const style = JACKET_STYLES[L.style] ? L.style : /tux/.test(nm) ? 'tux' : /long|reading|regal/.test(nm) ? 'coat' : /bomber|down|sports|leather/.test(nm) ? 'bomber' : /rain/.test(nm) ? 'parka' : 'blazer', S = STYLE[style];
   return { style, mat, color, lining: L.lining || '', glint: !!L.glint, sparkle: !!L.sparkle, wear: L.wear ?? /worn|reading/.test(nm), ribbed: L.ribbed ?? S.ribbed,
     collar: JACKET_COLLARS[L.collar] ? L.collar : S.collar, closure: JACKET_CLOSURES[L.closure] ? L.closure : S.closure, buttons: clamp('buttons', L.buttons, S.buttons), buttonColor: L.buttonColor || '',
-    length: clamp('length', L.length, S.length), pockets: clamp('pockets', L.pockets, S.pockets), sleeves: part(L.sleeves, mat, color), trim: style === 'tux' && !L.trim ? { mat: 'silk', color: '#0b0b0d' } : part(L.trim, mat, L.lining || ''), symbol: emblem(L),
+    length: clamp('length', L.length, S.length), pockets: clamp('pockets', L.pockets, S.pockets), sleeves: tux ? { mat: 'silk', color: L.sleeves?.color || color } : part(L.sleeves, mat, color), trim: tux ? { mat: 'silk', color: L.trim?.color || '#0b0b0d' } : part(L.trim, mat, L.lining || ''), symbol: emblem(L),
     // a tuxedo's shirt front, its tie and the square in its breast pocket (any jacket may have them)
     shirt: (L.shirtOn ?? (style === 'tux' || !!L.shirt)) ? hex(L.shirt, '#f7f5ef') : null, tie: JACKET_TIES[L.tie] ? L.tie : style === 'tux' ? 'bow' : 'none', tieColor: hex(L.tieColor, '#0b0b0d'), square: (L.squareOn ?? (style === 'tux' || !!L.square)) ? hex(L.square, '#f7f5ef') : null,
     tiePattern: SILK_PATTERNS[L.tiePattern] ? L.tiePattern : 'plain', tieInk: hex(L.tieInk, '#c8a24a'), squarePattern: SILK_PATTERNS[L.squarePattern] ? L.squarePattern : 'plain', squareInk: hex(L.squareInk, '#8a1c2b'),

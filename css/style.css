@@ -1596,6 +1596,7 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .g3-held.on { display: block; }
 .slit-hold { position: absolute; pointer-events: auto; cursor: var(--cur-pointer, pointer); transition: top .22s var(--ease), height .22s var(--ease), left .28s var(--ease), width .28s var(--ease); }
 .slit-hold > .in-slit { position: absolute; left: 0; top: 0; margin: 0 !important; transform-origin: 0 0; transition: transform .28s var(--ease); }
+.slit-hold > .in-slit.thing:hover > .th-body, .slit-hold > .in-slit .thing:hover > .th-body { transform: none !important; } /* in a slit a card pointed at pulls up out of it (gear3d lay), it does not grow */
 .slit-hold > .in-slit.pulled { filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .7)); }
 /* a wallet: pointed at, it opens where it lies and stands out; a click holds it up close, open */
 .th-wallet.hold-up { cursor: var(--cur-pointer, pointer); transition: filter .2s; }

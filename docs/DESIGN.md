@@ -1434,3 +1434,15 @@ its copies over (run.v 2).
 - **Scroll bars keep their distance**: every scrolling list keeps its bar's room whether or not it scrolls, with a
   buffer between its contents and the bar (12px on lists, 20px on a scrolling box, 30px on a panel). On the table,
   the open Book's cards, the Pouch's dice and names and the roll tray's dice stand 6–9px clear of their arrows.
+
+### Round 29d: cards in slits, held jackets, the tailcoat, hanging cloth
+- **A card pointed at in a wallet** pulls up out of its slit (most of its height), at its own size and in its own place
+  among the others; it no longer grows as a card on its own does.
+- **A jacket held up close** comes up half as big again as it lies on its shelf (at least 420px, within the screen),
+  never smaller.
+- **The tuxedo** is silk, all of it, whatever its look was set to; it has tails (two tapering pieces from the waist,
+  split up the middle, hanging behind), a cufflink at each cuff, and no visible stitching. **Every jacket's stitching is
+  half a wallet's** (gap, length and thickness): sewn at the garment's own scale (`STITCH.k`).
+- **Cloth hangs** (`hangs`, `swinging`): a jacket bends from its shoulders by one offset, more the further down (its
+  tails and a long tie most), following gravity however it is turned. Turned in the hand, or leaning toward the pointer
+  on its shelf, the hem is left behind by the turn, then springs back, overshoots and settles. Reduced motion: no swing.
