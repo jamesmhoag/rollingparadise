@@ -1470,3 +1470,14 @@ its copies over (run.v 2).
   use of its own for (letting go of your hand, putting down what is held up) switches Context and Guidance hovers.
 - **The clutch's front leaf** folds down toward you, so its cards lie on their sides in their slits turned the other
   way from the back leaf's (a slit marked `down`).
+
+## Round 32: jackets as cloth
+
+- **Material-thin edges.** A jacket's front and back meet round the sleeves and down the sides as thin as two layers of
+  what it is made of (`thick` × 0.32 px), not a slab between two swells. The lining and a tuxedo's tails sit by that
+  same thickness.
+- **Finer grain.** A jacket's material texture is drawn at 0.08 (was 0.05): smaller weave, pebble and scale.
+- **It hangs and sways like cloth.** A jacket swings on a softer spring the freer its material hangs (`drape`: cloth 1,
+  suede 0.9, leather and snakeskin 0.85, crocodile 0.75, dragonhide 0.7, vinyl 0.65, duct tape 0.55, anything hard
+  0.3): left further behind, swinging longer and slower. The swing bends across it in a wave (one side ahead of the
+  other, a ripple running down to the hem), so it never moves as one board.

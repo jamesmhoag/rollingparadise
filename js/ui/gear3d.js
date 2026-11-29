@@ -15,6 +15,7 @@ import { shade } from '../util.js';
 import { unfold } from './thing.js';
 import { SYMBOLS } from './symbols.js';
 import { drinkModel } from './drink3d.js';
+import { FINISHES } from '../content/finishes.js';
 
 let T = null;
 const U = 1 / 40; // scene units per px of a piece's own drawing: a wallet sits in the room about as large as a die
@@ -546,7 +547,7 @@ export const JACKET_CUT = {
 function jacketModel(L) { STITCH.k = 0.5; STITCH.none = L.style === 'tux'; try { return jacketBuild(L); } finally { STITCH.k = 1; STITCH.none = false; } }
 function jacketBuild(L) {
   const hem = 52 + L.length, CX = 32, CY = (hem + 5) / 2, root = new T.Group(), all = new T.Group(); all.scale.setScalar(U); root.add(all);
-  const O = (d) => outline(d).map(([x, y]) => [x - CX, y - CY]), C = (x, y) => [x - CX, y - CY], G = { grain: 0.05 }, small = { ...G, cells: 18, smooth: 1 };
+  const O = (d) => outline(d).map(([x, y]) => [x - CX, y - CY]), C = (x, y) => [x - CX, y - CY], G = { grain: 0.08 }, small = { ...G, cells: 18, smooth: 1 }; // (its material's grain finer than a wallet's: cloth at a garment's scale)
   const trimC = L.trim.color || shade(L.color, 0.55), lining = L.lining || shade(L.color, 0.28), sew = thread(L.color), trim = (S) => part(S, L.trim.mat, trimC), cuffed = L.ribbed || !!L.trim.color;
   // the panels. The front is cut away at the neck (down to where the collar lets it open), and down the middle if worn open
   const open = L.collar === 'lapel' ? 24 : L.collar === 'shawl' ? 28 : 9.8, gap = L.closure === 'open' ? 2.6 : 0;
@@ -558,12 +559,14 @@ function jacketBuild(L) {
     ...(cuffed ? [{ pts: cuff, ...rib, puff: 2.1, round: 3 }, { pts: mirrored(cuff), ...rib, puff: 2.1, round: 3 }] : []), ...(L.ribbed ? [{ pts: band, ...rib, puff: 1.9, round: 2.8 }] : [])];
   const folds = (x, y) => 0.26 * Math.sin(x * 0.85 + y * 0.1) * Math.max(0, Math.min(1, -y / 12)) + (L.ribbed && y < -(hem - 4.6 - CY) ? 0.28 * Math.sin(x * 2.6) : 0);
   const placket = gap || L.closure === 'zip' ? [] : [{ pts: [C(33.4, open), C(33.6, hem + 2)], depth: 0.9, width: 0.55 }];
-  const shape = { ...G, depth: 1.6, bevel: 0.8, puff: 2.3, seam: 0.35, cells: 66, smooth: 2, ripple: folds };
+  // front and back meet at their edges (round the sleeves, down the sides) as thin as what it is made of: two layers of
+  // it sewn together, not a slab between them
+  const ply = Math.max(0.4, (FINISHES[L.mat]?.thick || 1.6) * 0.32), shape = { ...G, depth: ply * 0.25, bevel: ply * 0.375, puff: 2.3, seam: 0.35, cells: 66, smooth: 2, ripple: folds };
   const F = sewn(panels(gap ? [front, mirrored(front)] : [front]), { ...shape, grooves: placket }), B = sewn(panels([torso]), { ...shape, face: 'back', slab: false });
   for (const S of [F, B]) S.parts.forEach((geoms, i) => { const p = (S === F ? panels(gap ? [front, mirrored(front)] : [front]) : panels([torso]))[i]; all.add(part({ geoms }, p.mat, p.color)); });
   const zF = (x, y) => F.zAt(x - CX, y - CY), run = (pts, o) => stitches(pts.map(([x, y]) => C(x, y)), F.zAt, sew, { gap: 1.5, long: 0.85, thick: 0.2, closed: false, ...o });
   // the lining, seen through the neck (and down the front, worn open), with its label
-  all.add(part(soft(torso.map(([x, y]) => [x * 0.9, y * 0.95]), { depth: 0.3, puff: 0, bevel: 0.1, z: -0.2, cells: 14, smooth: 0 }), L.mat, lining), part(soft(rrect(-1.8, 7.3 - CY, 3.6, 1.7, 0.3), { depth: 0.2, puff: 0, bevel: 0.08, z: 0.2, cells: 6, smooth: 0 }), 'paper', '#f1ede2'));
+  all.add(part(soft(torso.map(([x, y]) => [x * 0.9, y * 0.95]), { ...G, depth: 0.2, puff: 0, bevel: 0.08, z: -ply / 2 + 0.15, cells: 14, smooth: 0 }), L.mat, lining), part(soft(rrect(-1.8, 7.3 - CY, 3.6, 1.7, 0.3), { depth: 0.2, puff: 0, bevel: 0.08, z: 0.2, cells: 6, smooth: 0 }), 'paper', '#f1ede2'));
   // top-stitching: beside each armhole seam, round the hem, beside the front edge
   for (const s of [1, -1]) { const m = (pts) => (s > 0 ? pts : pts.map(([x, y]) => [64 - x, y]));
     all.add(run(m([[18.5, 12.6], [19.3, 17], [18.9, 22.4]])), run(m([[19, hem - (L.ribbed ? 5.4 : 1.6)], [25, hem - (L.ribbed ? 4.4 : 0.4)], [31, hem - (L.ribbed ? 3.9 : 0.1)]])));
@@ -595,10 +598,10 @@ function jacketBuild(L) {
   // and hanging the length of the back; and a cufflink at each cuff
   const tail = L.style === 'tux' ? 22 : 0;
   if (tail) { for (const s of [1, -1]) { const q = O(`M19.4 ${hem - 8}L31.3 ${hem - 6}L31.3 ${hem + tail - 8}L29 ${hem + tail}Q23.4 ${hem + tail * 0.5} 19.4 ${hem - 8}Z`), pts = s > 0 ? q : mirrored(q);
-      all.add(part(soft(pts, { ...G, cells: 34, depth: 0.45, puff: 0.55, bevel: 0.25, z: -1.6, face: 'both', round: 2 }), L.mat, L.color)); }
+      all.add(part(soft(pts, { ...G, cells: 34, depth: 0.45, puff: 0.55, bevel: 0.25, z: -ply / 2 - 0.5, face: 'both', round: 2 }), L.mat, L.color)); }
     for (const s of [1, -1]) { const x = s > 0 ? 6.9 : 64 - 6.9, y = 43.6, g = new T.CylinderGeometry(0.95, 0.95, 0.5, 18); g.rotateX(Math.PI / 2); all.add(set(g, 'metal', '#e3c46a', x - CX, y - CY, zF(x, y) + 0.45)); } }
   jacketWork(all, L, F, B, CX, CY);
-  return { root, pose() {}, w: 64, h: hem + 5, box: [-9, -9, 73, hem + 14 + tail], over: [], rest: [7, -16], sway: hangs(root, (CY - 8) * U, (hem + tail - 8) * U) };
+  return { root, pose() {}, w: 64, h: hem + 5, box: [-9, -9, 73, hem + 14 + tail], over: [], rest: [7, -16], sway: hangs(root, (CY - 8) * U, (hem + tail - 8) * U, 32 * U), drape: drapeOf(L.mat) };
 }
 
 // ---------- cloth that hangs ----------
@@ -606,27 +609,38 @@ function jacketBuild(L) {
 // more the further down it is (its tails and a long tie most). Every mesh of the model bends by one offset (world x and z,
 // so it follows gravity however the piece is turned), scaled by how far below the shoulders the point is along the
 // garment (in the model's own frame), squared. → { set(x, z), offset }: the offset is set before each drawing.
-function hangs(root, top, len) {
-  const U2 = { uSway: { value: new T.Vector2() }, uSwayTop: { value: top }, uSwayLen: { value: Math.max(1e-3, len) }, uSwayInv: { value: new T.Matrix4() } };
+// It is cloth, not a board: the swing bends across it in a soft wave (one side ahead of the other, the hem rippling as
+// it goes), the wave travelling as it swings (uPhase).
+// How freely a material hangs (a jacket of it): cloth most, hide a little stiffer, a coated or hard one hardly at all.
+const DRAPE = { leather: 0.85, croc: 0.75, snake: 0.85, dragon: 0.7, suede: 0.9, vinyl: 0.65, tape: 0.55 };
+const drapeOf = (mat) => (FINISHES[mat]?.kind === 'cloth' ? DRAPE[mat] ?? 1 : 0.3);
+function hangs(root, top, len, half = 1) {
+  const U2 = { uSway: { value: new T.Vector2() }, uSwayTop: { value: top }, uSwayLen: { value: Math.max(1e-3, len) }, uSwayInv: { value: new T.Matrix4() }, uSwayPhase: { value: 0 }, uSwayHalf: { value: half } };
   root.traverse((m) => { if (!m.isMesh || !m.material) return; const base = m.material, mt = base.clone(), prev = base.onBeforeCompile, key = base.customProgramCacheKey?.bind(base);
     mt.onBeforeCompile = (sh, r) => { prev?.call(mt, sh, r); Object.assign(sh.uniforms, U2);
-      sh.vertexShader = 'uniform vec2 uSway; uniform float uSwayTop; uniform float uSwayLen; uniform mat4 uSwayInv;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        { vec4 sw = modelMatrix * vec4(transformed, 1.0); float hang = clamp((uSwayTop - (uSwayInv * sw).y) / uSwayLen, 0.0, 1.0); hang *= hang;
-          transformed += inverse(mat3(modelMatrix)) * vec3(uSway.x, 0.0, uSway.y) * hang; }`); };
+      sh.vertexShader = 'uniform vec2 uSway; uniform float uSwayTop; uniform float uSwayLen; uniform mat4 uSwayInv; uniform float uSwayPhase; uniform float uSwayHalf;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        { vec4 sw = modelMatrix * vec4(transformed, 1.0); vec3 lp = (uSwayInv * sw).xyz; float hang = clamp((uSwayTop - lp.y) / uSwayLen, 0.0, 1.0); hang *= hang;
+          float across = lp.x / uSwayHalf, amt = length(uSway);
+          vec3 off = vec3(uSway.x, 0.0, uSway.y) * (1.0 + 0.35 * sin(across * 2.2 + uSwayPhase)); // one side ahead of the other
+          off.z += amt * 0.45 * sin(lp.y / uSwayLen * 7.0 - uSwayPhase * 1.3) * (0.6 + 0.4 * abs(across)); // a ripple running down through it
+          transformed += inverse(mat3(modelMatrix)) * off * hang; }`); };
     mt.customProgramCacheKey = () => `${key ? key() : ''}|sway`; m.material = mt;
     m.onBeforeRender = () => U2.uSwayInv.value.copy(root.matrixWorld).invert(); });
-  return { set: (x, z) => U2.uSway.value.set(x, z), get offset() { return U2.uSway.value; } };
+  return { set: (x, z, ph = 0) => { U2.uSway.value.set(x, z); U2.uSwayPhase.value = ph; }, get offset() { return U2.uSway.value; } };
 }
 // The swing itself: a spring the hem hangs on. kick(turn): the piece was turned to this; the hem is left behind by as
 // far as the turn moved it (at the hem's depth below the shoulders), then springs back, overshoots and settles.
 // draw(): drawn again for each step until it is still. Reduced motion: no swing.
 function swinging(M, draw) {
-  if (!M.sway) return null; const p = { x: 0, z: 0, vx: 0, vz: 0, last: null, raf: 0, at: 0 }, hem = -(M.h * 0.55) * U;
+  if (!M.sway) return null; const p = { x: 0, z: 0, vx: 0, vz: 0, ph: 0, last: null, raf: 0, at: 0 }, hem = -(M.h * 0.55) * U;
+  // (a freer material hangs on a softer spring: it is left further behind, swings longer and slower, and settles later)
+  const dr = M.drape ?? 1, spring = 44 + 70 * (1 - dr), damp = 3.6 + 5 * (1 - dr), gain = 0.5 + 1.1 * dr, cap = M.h * U * (0.12 + 0.26 * dr);
   const tick = (now) => { const dt = Math.min(0.05, (now - (p.at || now)) / 1000) || 0.016; p.at = now;
-    for (const k of ['x', 'z']) { const v = 'v' + k; p[v] += (-90 * p[k] - 7 * p[v]) * dt; p[k] += p[v] * dt; }
-    M.sway.set(p.x, p.z); draw(); if (Math.abs(p.x) + Math.abs(p.z) + Math.abs(p.vx) + Math.abs(p.vz) > 0.002) p.raf = requestAnimationFrame(tick); else { p.raf = 0; p.at = 0; M.sway.set(0, 0); draw(); } };
+    for (const k of ['x', 'z']) { const v = 'v' + k; p[v] += (-spring * p[k] - damp * p[v]) * dt; p[k] += p[v] * dt; }
+    p.ph += dt * (5 + 40 * Math.hypot(p.vx, p.vz));
+    M.sway.set(p.x, p.z, p.ph); draw(); if (Math.abs(p.x) + Math.abs(p.z) + Math.abs(p.vx) + Math.abs(p.vz) > 0.002) p.raf = requestAnimationFrame(tick); else { p.raf = 0; p.at = 0; M.sway.set(0, 0, p.ph); draw(); } };
   return { kick(turn) { if (still()) return; const at = (m) => { const q = new DOMPoint(0, -hem, 0).matrixTransform(m); return [q.x, q.z]; };
-      if (p.last) { const [ax, az] = at(p.last), [bx, bz] = at(turn); const cap = M.h * U * 0.25; p.x = Math.max(-cap, Math.min(cap, p.x - (bx - ax) * 0.8)); p.z = Math.max(-cap, Math.min(cap, p.z + (bz - az) * 0.8)); }
+      if (p.last) { const [ax, az] = at(p.last), [bx, bz] = at(turn); p.x = Math.max(-cap, Math.min(cap, p.x - (bx - ax) * gain)); p.z = Math.max(-cap, Math.min(cap, p.z + (bz - az) * gain)); }
       p.last = turn; if (!p.raf) { p.at = 0; p.raf = requestAnimationFrame(tick); } } };
 }
 // ---------- raised work: letters, patches, embroidery ----------
