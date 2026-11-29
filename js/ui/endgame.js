@@ -40,7 +40,7 @@ function walletList(onBuy) {
 export function suiteScene(root, penthouse) {
   const run = app.run, H = hud(t(penthouse ? 'suite.penthouse' : 'suite.title'), penthouse ? t('suite.penthouse.sub') : t('suite.sub', { floor: run.floor }));
   const offer = R.suiteOffer(run), dresser = h('div', { class: 'items list' });
-  const J = jacketList((id) => { run.jacket = id; J.render(); H.update(); toast(t('suite.changed', { name: D.JACKETS[id].name })); });
+  const J = jacketList((id) => { run.jacket = id; R.pocketMoney(run); J.render(); H.update(); toast(t('suite.changed', { name: D.JACKETS[id].name })); });
   function render() {
     syncList(dresser, offer.filter((x) => !x.taken), (x) => x.uid, (x) => { const def = D.TRICKS[x.id]; return h('div', { class: 'item', style: { '--tc': D.TYPES[def.type].color }, tip: () => trickTip(x, run.cls) }, h('div', { class: 'main' }, h('b', {}, trickItem(x)), h('small', { text: t('suite.dresser.line', { type: D.TYPES[def.type].name }) })), btn(t('suite.take'), () => { x.taken = true; run.tricks.push({ uid: x.uid, id: x.id, q: x.q, wear: x.wear, rar: x.rar, ...(x.foil ? { foil: x.foil } : {}) }); render(); H.update(); toast(t('suite.taken', { name: def.name })); }, null, 'small')); });
   }

@@ -15,6 +15,8 @@ import { MARK_HOWS, JACKET_BADGES, JACKET_TIES, FINISHES, JACKET_CLOSURES, JACKE
 import { packStage } from './gear3d.js';
 import { SYMBOLS } from './symbols.js';
 
+// the chips a jacket can give for unused draws, rolls or bids: value and shield chips, made chips that owe nothing, effect chips
+const rewardChips = () => ['std', 'opp', 'block', 'counter', ...Object.keys(D.MADE_CHIPS).filter((k) => !(D.MADE_CHIPS[k].value < 0)), ...Object.keys(D.SHOP_CHIPS)];
 const STATS = ['trickery', 'ingenuity', 'proficiency', 'charisma', 'cunning', 'conviction', 'balance', 'versatility', 'depth', 'vigor', 'tenacity'];
 export const gearKeys = () => [...Object.keys(D.WALLETS).map((k) => `w:${k}`), ...Object.keys(D.JACKETS).map((k) => `j:${k}`), ...packQs().map((q) => `p:${q}`), ...D.DRINKS.map((d, i) => `d:${i}`)];
 const packQs = () => D.PACKS.map((P, q) => (P ? q : 0)).filter(Boolean);
@@ -118,6 +120,11 @@ export function gearMaker(key, redraw) {
     : [field('name', text(['name'], X.name), ['name']), field('effect', text(['effect'], X.effect), ['effect']),
       field('mods', h('div', { class: 'row wrap' }, ...STATS.map((k) => h('label', { class: 'b-check' }, D.STATS[k]?.name || k, numIn(X.mods?.[k] ?? 0, (n) => { const m = { ...(X.mods || {}) }; if (n) m[k] = n; else delete m[k]; set(['mods'], m); }, { min: -3, max: 3, whole: true, blank: 0, w: '52px' })))), ['mods']),
       field('cls', select(['cls'], [[null, t('maker.anyClass')], ...Object.entries(D.CLASSES).map(([k, K]) => [k, K.name])], X.cls || null), ['cls']),
+      // what it brings to the table besides its stats: money in its pocket, a wager modifier, its own reward chips
+      field('purse', num(['purse'], X.purse ?? 0), ['purse']),
+      field('wager', F.number(['wager'], X.wager ?? 0, { min: -90, max: 200, whole: true, blank: 0, w: '70px' }), ['wager']),
+      field('reward', h('div', { class: 'col' }, ...['draw', 'roll', 'bid'].map((k) => h('label', { class: 'row' }, h('span', { class: 'dim', text: t(`gear.reward.${k}`) }),
+        F.select(['reward', k], [['', t('gear.reward.none')], ...rewardChips().map((id) => [id, D.layName(id)])], X.reward?.[k] || '', { parse: (x) => x || null })))), ['reward']),
       ...sold];
   // a wallet is shown holding a few things, as it will open in play: as many sample cards as it has slots (three at most) and a pass
   const sample = () => ({ cards: D.STARTER_CARDS.slice(0, Math.min(3, X.slots || 0)).map((c) => cardEl(c)), passes: [passEl(1)] });

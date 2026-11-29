@@ -392,7 +392,7 @@ function mkSide(b, spec, idx) {
   const d = spec.dims, rows = d.meterRows + d.barRows;
   const s = {
     idx, name: spec.name, cls: spec.cls, roller: spec.roller || null, crown: spec.crown || null, floor: spec.floor || null, roster: spec.roster || null, ai: !!spec.ai, traits: [].concat(spec.trait || []).filter((t) => BOSS_TRAITS[t]), get trait() { return this.traits[0] || null; }, boss: !!spec.boss, sign: spec.sign || null, title: spec.title || '', deploy: spec.deploy, why: spec.why || null,
-    tip: { ...spec.tip }, c: { ...spec.c }, keep: { vigor: 0, tenacity: 0, ...(spec.keep || {}) }, dims: { ...d }, rows,
+    tip: { ...spec.tip }, c: { ...spec.c }, reward: spec.reward || null, keep: { vigor: 0, tenacity: 0, ...(spec.keep || {}) }, dims: { ...d }, rows,
     grid: Array.from({ length: rows }, () => Array.from({ length: d.cols }, () => ({ chips: [], hole: false, hard: 0 }))),
     book: spec.tricks.map((t) => ({ ...t })), run: [], pouch: spec.dice.map(boutCopy), tapped: { tricks: [], dice: [] }, turnSrc: [], held: [],
     tray: [], used: { draw: 0, roll: 0, bid: 0 }, turnBonus: {}, rolled: {},
@@ -643,6 +643,9 @@ function* deployHeld(b, s, type) {
     const R = REWARD[x.phase], n = cOf(s, R.c) * x.unused; s.held.splice(s.held.indexOf(x), 1);
     const u = tx('feed.unused', { unused: x.unused, phase: x.phase });
     if (!n) { yield step(b, tx('feed.held-nothing', { name: s.name, u, what: R.what }), [], 'miss'); continue; }
+    const own = s.reward?.[x.phase]; // the chip their gear gives for it instead
+    if (own) { const chips = Array.from({ length: n }, () => chipFrom(b, layWhat(own), { by: s.idx, life: 1 })).filter(Boolean), { left, at } = toMeterAtRandom(b, s, chips);
+      yield step(b, `${s.name}: ${tx('feed.on-the-bet', { u, got: chips.length - left.length, what: layName(own) })}${left.length ? tx('feed.had-no-room-and', { leftN: left.length }) : ''}.`, at.map((y) => ref(s, y.r, y.c)), 'bonus'); continue; }
     if (R.what === 'Steal') { const stolen = recoup(b, s, n, true);
       yield step(b, tx('feed.s-steal', { name: s.name, stN: 1, v: stolen ? tx('feed.stolen-from-the-stage', { stolen }) : 'nothing on the Stage to steal', v2: stolen < n && stolen ? tx('feed.of', { want: n }) : '' }), [], 'bonus'); continue; }
     const chips = R.what === 'Power' ? Array.from({ length: n }, () => powerChip(b)) : Array.from({ length: n }, () => mkChip(b, 'opp', 1));
@@ -2216,18 +2219,22 @@ function* ticks(b) {
 // effect chip (lasting the bout) or a made chip. op is one of the chip painter's four (stackedit.js): 'add' on top,
 // 'insert' below the chip pointed at, 'change' that chip into it, 'remove' it. `at`: the id of the chip pointed at in
 // that stack; without it Change and Remove work on the top chip (hazards aside) and Insert goes under the stack.
+// a chip of any kind the game has, as layWhat names it ({ made } a made chip, { shop } an effect chip, { kind, value }
+// any other): null for one that owes (it is laid as Debt is). o.by: the Roller a made chip works for; o.life: an effect
+// chip's turns
+function chipFrom(b, what, o = {}) {
+  if (what.made && MADE_CHIPS[what.made]) { if (MADE_CHIPS[what.made].value < 0) return null; const mc = mkMade(b, what.made); if (o.by != null) mc.by = o.by; return mc; }
+  if (what.shop && SHOP_CHIPS[what.shop]) return mkChip(b, 'fx', 0, { shop: what.shop, resist: what.shop, life: o.life ?? 99, maker: null });
+  if (what.kind && HAZARD_LIFE[what.kind]) return mkHazard(b, what.kind);
+  if (what.kind === 'debt') return null;
+  return mkChip(b, what.kind || 'std', what.kind === 'block' || what.kind === 'counter' ? 0 : Math.max(1, what.value | 0 || 1));
+}
 export function sandboxChip(b, side, r, c, what, op = 'add', at = null, by = null) { // by: the Roller a made chip works for (the House's tilts: against you, or for you)
   const s = b.sides[side], cell = s.grid[r]?.[c]; if (!cell) return false;
   const atI = at == null ? -1 : cell.chips.findIndex((ch) => ch.id === at);
   const topI = (() => { for (let i = cell.chips.length - 1; i >= 0; i--) if (!isHazard(cell.chips[i])) return i; return cell.chips.length - 1; })();
   if (op === 'remove') { const e = stackEdit(cell.chips, 'remove', null, atI, topI); if (!e) return false; b.fx[e.old.id] = 'void'; if (e.old.kind === 'puddle') delete cell.puddle; return true; }
-  const make = () => {
-    if (what.made && MADE_CHIPS[what.made]) { if (MADE_CHIPS[what.made].value < 0) return null; const mc = mkMade(b, what.made); if (by != null) mc.by = by; return mc; }
-    if (what.shop && SHOP_CHIPS[what.shop]) return mkChip(b, 'fx', 0, { shop: what.shop, resist: what.shop, life: 99, maker: null });
-    if (what.kind && HAZARD_LIFE[what.kind]) return mkHazard(b, what.kind);
-    if (what.kind === 'debt') return null;
-    return mkChip(b, what.kind || 'std', what.kind === 'block' || what.kind === 'counter' ? 0 : Math.max(1, what.value | 0 || 1));
-  };
+  const make = () => chipFrom(b, what, { by, life: 99 });
   { const owes = what.made && MADE_CHIPS[what.made]?.value < 0 ? -MADE_CHIPS[what.made].value : what.kind === 'debt' ? Math.max(1, what.value | 0 || 1) : 0; // Debt, or a made chip of negative value
     if (owes) { if (!occupied(cell)) return false; setDebt(b, cell, debtOf(cell) + owes, null, what.made); markDue(cell, {}); return true; } }
   if (what.kind === 'puddle') { if (cell.link) return false; if (op === 'change' && cell.puddle) { delete cell.puddle; return true; } water(b, s, { cell, r, c }); return true; } // the Puddle chip goes under the stack

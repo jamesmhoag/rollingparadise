@@ -23,5 +23,18 @@ ok(!B.canPocket(bout, s, d.id) && B.pocket(bout, s, d.id) && s.pouch.some((x) =>
 s.tapped.dice = [{ die: s.pouch.shift(), at: 0, turn: 0 }]; s.keep.tenacity = 1; s.spare = {}; s.tray.push({ ...s.pouch[0], value: 2, t: 1 });
 ok(!!B.canPocket(bout, s, s.tray[0].id), 'with a die to bring back, Tenacity is not spare');
 ok(D.STATS.vigor && D.STATS.tenacity, 'Vigor and Tenacity are stats gear and drinks can raise');
+// ---------- a jacket's pocket money, wager modifier and reward chips ----------
+{ D.JACKETS.test_coat = { name: 'Test Coat', mods: { vigor: 1, tenacity: 2 }, purse: 40, wager: 50, reward: { bid: 'block' }, price: 0, level: 0 };
+  const r = R.newRun('hustler', 'test_coat', 3);
+  ok(r.jacket === 'test_coat' && r.purse === 40 && r.pocketed.includes('test_coat') && R.pocketMoney(r) === 0 && r.purse === 40, 'money in the pocket: paid the first time the jacket is worn in a run, once');
+  R.enterFloor(r, 1); const plain = { ...r, jacket: 'standard' };
+  ok(R.wagerOf(r, 'table', 0) === Math.round(R.wagerOf(plain, 'table', 0) * 1.5), 'the wager modifier puts a percent on the table wager');
+  r.purse = 3000; const { bout: b2 } = R.startTable(r, R.newPrep(r, 'table', 0)), me = b2.sides[0];
+  ok(me.keep.vigor === 1 && me.keep.tenacity === 2, 'its Vigor and Tenacity come to the table');
+  for (const row of me.grid.slice(0, me.dims.meterRows)) for (const cell of row) cell.chips = [];
+  const nb = () => me.grid.flat().flatMap((c) => c.chips).filter((c) => c.kind === 'block').length, b0 = nb(); me.held = [{ phase: 'bid', unused: 1, turn: 1 }]; me.c.cunning = 2; b2.phase = 'resolve';
+  for (const _ of B._test.deployHeld(b2, me, 'insurance')); // eslint-disable-line no-unused-vars
+  const blocks = nb() - b0;
+  ok(blocks === B.cOf(me, 'cunning') && blocks > 0, `its reward chip: a Block chip for each point of Cunning on an unused bid (${blocks})`); delete D.JACKETS.test_coat; }
 if (fails.length) { console.log('FAIL ' + fails.join('\nFAIL ')); process.exit(1); }
 console.log('ok, keep: tapped this turn waits a turn, Vigor and Tenacity, spare ones send things back');

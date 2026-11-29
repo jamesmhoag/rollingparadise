@@ -122,6 +122,7 @@ export function newRun(who, jacketReq = 'standard', seed = (Date.now() ^ (Math.r
   // cards kept from the last run are on the dresser; starters top the wallet up to two
   const slots = walletOf(run).slots; run.cards = (gear.kept || []).filter((id) => D.CARDS[id]).slice(0, slots);
   for (const id of run.rng.shuffle(D.STARTER_CARDS)) { if (run.cards.length >= Math.min(2, slots)) break; if (!run.cards.includes(id)) run.cards.push(id); }
+  pocketMoney(run); // a jacket worn in finds its money
   return run;
 }
 
@@ -256,10 +257,16 @@ export function wagerOf(run, kind, idx = 0) {
   if (allIn(kind)) return 0; // set by what is left off the table (startTable)
   const F = D.FLOORS[run.floor] || {}, entry = kind === 'boss' ? run.fs.boss : run.fs.tables[idx];
   const own = kind === 'boss' ? F.bossWager : Array.isArray(F.wager) ? F.wager[idx] : F.wager;
-  return Math.max(0, Math.round(own ?? (entry?.opp?.worth || 0) / 4));
+  return Math.max(0, Math.round((own ?? (entry?.opp?.worth || 0) / 4) * (1 + (D.JACKETS[run.jacket]?.wager || 0) / 100))); // a jacket's wager modifier, a percent up or down
 }
 // A table's Pit is sunk by its own Balance (FLOORS[floor].pit, by table; bossPit for the High Roller); unset, the tuner's
 export const pitBalanceOf = (run, kind, idx = 0) => { const F = D.FLOORS[run.floor] || {}, own = kind === 'boss' ? F.bossPit : Array.isArray(F.pit) ? F.pit[idx] : F.pit; return own ?? undefined; };
+// Money in the pocket: a jacket with a purse pays it the first time it is worn in a run (walking in wearing it, or
+// putting it on in the Suite), once per jacket per run. → what it paid
+export function pocketMoney(run) {
+  const J = D.JACKETS[run.jacket], n = Math.max(0, J?.purse | 0); run.pocketed = run.pocketed || [];
+  if (!n || run.pocketed.includes(run.jacket)) return 0; run.pocketed.push(run.jacket); run.purse += n; ledger(run, tx('run.pocket-money', { name: J.name }), n); return n;
+}
 // the least purse that gets you a seat: the wager, and something to put on the table
 export const buyIn = (run, kind, idx = 0) => wagerOf(run, kind, idx) + Math.max(1, W().minStake ?? 1);
 export const canAfford = (run, kind, idx = 0) => run.purse >= buyIn(run, kind, idx);
@@ -606,7 +613,7 @@ function planGroups(run, counts, resist) {
 // ---------- bouts ----------
 function playerSpec(run, counts, extra = {}, dimsOverride) {
   const st = rollerStats(run, extra), K = D.CLASSES[run.cls];
-  return { name: 'You', title: K.name, cls: run.cls, roller: run.roller || D.rollerOf(run.cls), trait: traitsOf(run), crown: crownWorn(run), sign: D.ROLLERS[run.roller]?.sign || null, tip: st.tip, c: st.c, keep: st.keep, dims: dimsOverride || st.dims, why: dimsOverride ? { note: tx('run.a-bar-table-one') } : dimsWhy(run, extra), deploy: K.deploy, tricks: run.tricks, dice: run.dice,
+  return { name: 'You', title: K.name, cls: run.cls, roller: run.roller || D.rollerOf(run.cls), trait: traitsOf(run), crown: crownWorn(run), sign: D.ROLLERS[run.roller]?.sign || null, tip: st.tip, c: st.c, keep: st.keep, reward: D.JACKETS[run.jacket]?.reward || null, dims: dimsOverride || st.dims, why: dimsOverride ? { note: tx('run.a-bar-table-one') } : dimsWhy(run, extra), deploy: K.deploy, tricks: run.tricks, dice: run.dice,
     plan: { chips: planGroups(run, counts, extra.resist), spacing: run.plan.spacing, stacking: run.plan.stacking, ...(validLayout(run, dimsOverride || st.dims) ? { layout: validLayout(run, dimsOverride || st.dims) } : {}), resistChips: run.cards.map((id) => D.CARDS[id]?.resist).filter(Boolean) }, drink: run.drink && run.drink.sips > 0 ? run.drink : null, ...extra.side };
 }
 const committed = (bout) => sum(bout.sides[0].grid.flat().flatMap((c) => c.chips).filter((ch) => ch.kind === 'std' && !ch.resist), (ch) => ch.value);

@@ -767,6 +767,9 @@ export const RACER_WORDS = ['Lucky Seven', 'Hard Eight', 'Loose Change', 'Double
   'Little Joe', 'Big Red', 'Yo Eleven', 'Easy Six', 'Midnight', 'Ace Deuce', 'House Edge', 'Bad Beat'];
 
 // ---------- Gear ----------
+// `purse`: ¢ found in its pocket the first time it is worn in a run; `wager`: a percent on every table wager (+ or -);
+// `reward`: the chip it gives for unused draws, rolls or bids ({ draw, roll, bid }: a chip id) in place of the Steal,
+// Power or Opportunity; `mods` may raise Vigor and Tenacity (tricks and dice restored each turn).
 // `cls`: a level 0 jacket is cut for one class: its drawback lands on that class's strongest Coin stat (2 → 1)
 // rather than zeroing a 1. Other classes cannot wear it.
 export const JACKETS = {
