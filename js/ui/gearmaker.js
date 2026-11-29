@@ -15,7 +15,7 @@ import { MARK_HOWS, JACKET_BADGES, JACKET_TIES, FINISHES, JACKET_CLOSURES, JACKE
 import { packStage } from './gear3d.js';
 import { SYMBOLS } from './symbols.js';
 
-const STATS = ['trickery', 'ingenuity', 'proficiency', 'charisma', 'cunning', 'conviction', 'balance', 'versatility', 'depth'];
+const STATS = ['trickery', 'ingenuity', 'proficiency', 'charisma', 'cunning', 'conviction', 'balance', 'versatility', 'depth', 'vigor', 'tenacity'];
 export const gearKeys = () => [...Object.keys(D.WALLETS).map((k) => `w:${k}`), ...Object.keys(D.JACKETS).map((k) => `j:${k}`), ...packQs().map((q) => `p:${q}`), ...D.DRINKS.map((d, i) => `d:${i}`)];
 const packQs = () => D.PACKS.map((P, q) => (P ? q : 0)).filter(Boolean);
 // the table and id a gear key names (w: a wallet, j: a jacket, p: a foil pack, by its quality, d: a drink, by its place on the menu)

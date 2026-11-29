@@ -2108,6 +2108,11 @@ export default {
   "feed.made-2": "{moved} made {moved|chip|chips}",
   "feed.in-s-position-2": "{name} {n|moves|move} in {name2}'s position.",
   "feed.takes-the-table": "{name} holds every stack {name2} has: the table is {name}'s.",
+  "feed.shelve-not-now": "Only while you plan a turn.",
+  "feed.shelve-only-shown": "Only a trick shown on your Run with no bid or dice on it.",
+  "feed.shelve-no-vigor": "No spare Vigor this turn: your restore needs it all.",
+  "feed.pocket-only-roll": "Only a die left in your roll.",
+  "feed.pocket-no-tenacity": "No spare Tenacity this turn: your restore needs it all.",
   "feed.chip-waits": "{name2} on {name}'s side waits: its way is not clear yet.",
   "feed.pit-debt": "Debt in {name}'s Pit settles {n}¢: what pays is laid back on top of the Pit.",
   "feed.s-works-on": "{name}'s {name2} ({why}): works on {n} {n|chip|chips}.",
@@ -2852,5 +2857,6 @@ export default {
   "table.aim-tip-more": ", {n} more turns",
   "table.aim-tip-depth": ", under {n} {n|chip|chips}",
   "table.aim-tip-nofit": "no depth here it fits in",
+  "table.spare-keep": "Spare this turn: {vigor} Vigor (click a trick on your Run to send it back to your Book), {tenacity} Tenacity (click a die in your roll to send it back to your Pouch). ",
   "table.aim-depth": " Point higher or lower on a stack to choose how deep it slips in; the hatched band is how deep it may go.",
 };

@@ -392,7 +392,7 @@ function mkSide(b, spec, idx) {
   const d = spec.dims, rows = d.meterRows + d.barRows;
   const s = {
     idx, name: spec.name, cls: spec.cls, roller: spec.roller || null, crown: spec.crown || null, floor: spec.floor || null, roster: spec.roster || null, ai: !!spec.ai, traits: [].concat(spec.trait || []).filter((t) => BOSS_TRAITS[t]), get trait() { return this.traits[0] || null; }, boss: !!spec.boss, sign: spec.sign || null, title: spec.title || '', deploy: spec.deploy, why: spec.why || null,
-    tip: { ...spec.tip }, c: { ...spec.c }, dims: { ...d }, rows,
+    tip: { ...spec.tip }, c: { ...spec.c }, keep: { vigor: 0, tenacity: 0, ...(spec.keep || {}) }, dims: { ...d }, rows,
     grid: Array.from({ length: rows }, () => Array.from({ length: d.cols }, () => ({ chips: [], hole: false, hard: 0 }))),
     book: spec.tricks.map((t) => ({ ...t })), run: [], pouch: spec.dice.map(boutCopy), tapped: { tricks: [], dice: [] }, turnSrc: [], held: [],
     tray: [], used: { draw: 0, roll: 0, bid: 0 }, turnBonus: {}, rolled: {},
@@ -539,7 +539,7 @@ function hurt(b, def, cr, notes) {
 }
 function startTurn(b) {
   for (const s of b.sides) {
-    s.used = { draw: 0, roll: 0, bid: 0 }; s.held = []; s.turnBonus = {}; s.rolled = {}; s.thrown = false; s.pick = { dice: [], flips: [] }; s.heat = heat(b.turn);
+    s.used = { draw: 0, roll: 0, bid: 0 }; s.spare = {}; s.held = []; s.turnBonus = {}; s.rolled = {}; s.thrown = false; s.pick = { dice: [], flips: [] }; s.heat = heat(b.turn);
     s.turnSrc = []; const temp = (k, n, from) => { if (!n) return; s.turnBonus[k] = (s.turnBonus[k] || 0) + n; s.turnSrc.push({ k, n, from }); };
     for (const f of s.food || []) { for (const [k, v] of Object.entries(f.mods)) temp(k, v, f.label || 'Food'); f.turns--; } // food and drink still working
     s.food = (s.food || []).filter((f) => f.turns > 0);
@@ -556,7 +556,7 @@ function startTurn(b) {
   b.creatures = b.creatures.filter((cr) => !cr.gone);
   b.phase = 'draw'; openPhase(b);
 }
-const snapshot = (s) => { s.snap = clone({ grid: s.grid, run: s.run, book: s.book, pouch: s.pouch, tray: s.tray, used: s.used, thrown: s.thrown, pick: s.pick, turnBonus: s.turnBonus, food: s.food, revive: s.revive || [] }); };
+const snapshot = (s) => { s.snap = clone({ grid: s.grid, run: s.run, book: s.book, pouch: s.pouch, tray: s.tray, used: s.used, spare: s.spare || {}, thrown: s.thrown, pick: s.pick, turnBonus: s.turnBonus, food: s.food, revive: s.revive || [] }); };
 // When a phase opens, each Roller's table is recorded as the other may see it (`pub`) until this phase closes,
 // and as the point Undo returns to (`snap`).
 function openPhase(b) { for (const s of b.sides) { snapshot(s); s.pub = clone({ grid: s.grid, run: s.run }); } }
@@ -686,7 +686,7 @@ export function addPower(b, s, n) {
 }
 // Saturate's bonus knocks off the Power your opponent added (Empower's chips stay)
 function dropPower(b, s) { for (const x of powerChips(s)) if (!x.ch.maker) { x.cell.chips.splice(x.cell.chips.indexOf(x.ch), 1); b.fx[x.ch.id] = 'void'; } }
-function homeDie(b, s, d, at) { if (d.chip) addToMeter(b, s, [d.chip], null, 'spawn'); else { const { value, t, ...die } = d; void value; void t; s.tapped.dice.push({ die, at }); } } // a flipped chip comes back to the Bet; a die taps
+function homeDie(b, s, d, at) { if (d.chip) addToMeter(b, s, [d.chip], null, 'spawn'); else { const { value, t, ...die } = d; void value; void t; s.tapped.dice.push({ die, at, turn: b.turn }); } } // a flipped chip comes back to the Bet; a die taps
 
 // ---------- occupancy, tapping and restoring ----------
 // Words: a space is OCCUPIED with at least one chip in it (FILLED would mean its stack is at full height). On the
@@ -738,13 +738,39 @@ const cmp = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) re
 const trickKey = (x) => [x.at, TYPES[phaseOf(x.trick.id)]?.order ?? 9, x.trick.q || 1, exotic(x.trick), String(x.trick.uid)];
 const dieKey = (x) => [x.at, DICE[x.die.type]?.faces ?? 99, fancy(x.die), x.die.id];
 export const tappedInOrder = (s) => ({ tricks: s.tapped.tricks.slice().sort((a, b) => cmp(trickKey(a), trickKey(b))), dice: s.tapped.dice.slice().sort((a, b) => cmp(dieKey(a), dieKey(b))) });
-// What the end of this turn restores if the table stays as it is now: one trick per occupied Bet column, one die per
-// occupied Stake column. The UI calls this after every action, so it follows the board as effects change it.
+// What the end of this turn restores if the table stays as it is now: one trick per occupied Bet column and one die
+// per occupied Stake column, plus a trick per point of Vigor and a die per point of Tenacity (keepOf). Only what was
+// tapped in an earlier turn: a trick played this turn, and its dice, wait out the next turn too (played on turn 1, back
+// for turn 3). The UI calls this after every action, so it follows the board as effects change it.
+// spare: the Vigor and Tenacity this turn's restore has nothing to spend on (so nothing it could bring back is
+// tapped), which can send a shown trick back to the Book or a rolled die back to the Pouch (shelve, pocket).
+const ripe = (b, x) => x.turn == null || x.turn < b.turn;
 export function restorePlan(b, s) {
-  const o = occupancy(s), q = tappedInOrder(s);
-  const paid = (s.revive || []).map((x) => x.uid), rest = q.tricks.filter((x) => !paid.includes(x.trick.uid));
-  return { o, nTricks: o.betColsOcc, nDice: o.stakeColsOcc, revived: paid, tricks: [...paid, ...rest.slice(0, o.betColsOcc).map((x) => x.trick.uid)], dice: q.dice.slice(0, o.stakeColsOcc).map((x) => x.die.id) };
+  const o = occupancy(s), q = tappedInOrder(s), vig = Math.max(0, keepOf(s, 'vigor') - (s.spare?.vigor || 0)), ten = Math.max(0, keepOf(s, 'tenacity') - (s.spare?.tenacity || 0));
+  const nTricks = o.betColsOcc + vig, nDice = o.stakeColsOcc + ten;
+  const paid = (s.revive || []).map((x) => x.uid), rest = q.tricks.filter((x) => !paid.includes(x.trick.uid) && ripe(b, x)), dice = q.dice.filter((x) => ripe(b, x));
+  return { o, nTricks, nDice, vigor: vig, tenacity: ten, spare: { vigor: Math.min(vig, Math.max(0, nTricks - rest.length)), tenacity: Math.min(ten, Math.max(0, nDice - dice.length)) },
+    revived: paid, tricks: [...paid, ...rest.slice(0, nTricks).map((x) => x.trick.uid)], dice: dice.slice(0, nDice).map((x) => x.die.id),
+    waiting: { tricks: q.tricks.filter((x) => !ripe(b, x)).map((x) => x.trick.uid), dice: q.dice.filter((x) => !ripe(b, x)).map((x) => x.die.id) } };
 }
+// Vigor and Tenacity: tricks and dice a Roller brings back each turn whatever their position holds (their gear's, and
+// a drink's or food's for the turn it works)
+export const keepOf = (s, k) => Math.max(0, (s.keep?.[k] || 0) + (s.turnBonus?.[k] || 0));
+const planning = (b) => PHASES.includes(b.phase);
+// Spare Vigor sends a trick shown on your Run (not bid on) back to your Book; spare Tenacity a die left in your roll
+// back to your Pouch. Each spends a point of this turn's restore.
+export function canShelve(b, s, uid) {
+  if (!planning(b)) return tx('feed.shelve-not-now');
+  const e = s.run.find((x) => x.uid === uid); if (!e || e.state !== 'shown' || e.dice.length) return tx('feed.shelve-only-shown');
+  return restorePlan(b, s).spare.vigor > 0 ? null : tx('feed.shelve-no-vigor');
+}
+export function shelve(b, s, uid) { if (canShelve(b, s, uid)) return false; const e = s.run.find((x) => x.uid === uid); s.run.splice(s.run.indexOf(e), 1); s.book.push(e.trick, ...(e.stack || [])); (s.spare ||= {}).vigor = (s.spare.vigor || 0) + 1; return true; }
+export function canPocket(b, s, id) {
+  if (!planning(b)) return tx('feed.shelve-not-now');
+  if (!s.tray.some((d) => d.id === id)) return tx('feed.pocket-only-roll');
+  return restorePlan(b, s).spare.tenacity > 0 ? null : tx('feed.pocket-no-tenacity');
+}
+export function pocket(b, s, id) { if (canPocket(b, s, id)) return false; const d = s.tray.find((x) => x.id === id); s.tray.splice(s.tray.indexOf(d), 1); if (d.chip) { addToMeter(b, s, [d.chip], null, 'spawn'); } else { const { value, t, ...die } = d; void value; void t; s.pouch.push(die); } (s.spare ||= {}).tenacity = (s.spare.tenacity || 0) + 1; return true; }
 // ---------- bidding on a tapped trick (resuscitating it) ----------
 // In the Bid phase a chip can be bid on one of your tapped tricks instead of a trick on your Run. It is a bid like any
 // other (it uses one, and it passes the phase). The trick is brought back by this turn's restore, on top of what your
@@ -1081,7 +1107,7 @@ export function bidMany(b, s, e, picks) {
 // Undo: back to where the current phase opened (or, in the Roll phase, to just after the throw).
 export function resetPlan(b, s) {
   const snap = clone(s.snap);
-  s.grid = snap.grid; s.run = snap.run; s.book = snap.book; s.pouch = snap.pouch; s.tray = snap.tray; s.used = snap.used; s.thrown = snap.thrown; s.pick = snap.pick || { dice: [], flips: [] }; s.turnBonus = snap.turnBonus; s.food = snap.food; s.revive = snap.revive || [];
+  s.grid = snap.grid; s.run = snap.run; s.book = snap.book; s.pouch = snap.pouch; s.tray = snap.tray; s.used = snap.used; s.spare = snap.spare || {}; s.thrown = snap.thrown; s.pick = snap.pick || { dice: [], flips: [] }; s.turnBonus = snap.turnBonus; s.food = snap.food; s.revive = snap.revive || [];
 }
 export const needsTarget = (e) => TRICKS[e.trick.id].approach !== 'none' && (e.dice.length > 0 || e.state !== 'shown');
 export function targetSide(b, s, def) { return def.side === 'opp' ? b.sides[1 - s.idx] : def.side === 'self' ? s : null; }
@@ -2686,7 +2712,7 @@ export function* resolve(b) {
   let done = 0; const at = b.tapClock = (b.tapClock || 0) + 1; // one stamp for everything tapped in this action
   for (const { s, e } of plays) {
     delete e.trick.base; // a base effect lasts one play
-    s.tapped.tricks.push({ trick: e.trick, at }); done++; // the copy that played taps
+    s.tapped.tricks.push({ trick: e.trick, at, turn: b.turn }); done++; // the copy that played taps
     if (e.stack?.length) { e.trick = e.stack.shift(); e.lingerLeft = e.stack.length; continue; } // the next copy plays next turn, with the same roll and target
     s.run.splice(s.run.indexOf(e), 1);
     for (const d of e.dice) homeDie(b, s, d, at);

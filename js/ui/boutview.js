@@ -1015,7 +1015,8 @@ export function boutScene(root, bout, ctx, onDone) {
     let text;
     const say = (v, c) => vc(v, c);
     if (bout.phase === 'drink') { setPrompt(say(tx('table.drink-phase-sip-your', { v: me.drink ? '' : ' (none)' }), tx('table.sip-eat-then-next'))); return; }
-    if (bout.phase === 'draw') text = !B.canAct(bout, me) ? say(tx('table.nothing-to-draw-press'), tx('table.nothing-to-draw-roll')) : me.used.draw ? say(tx('table.draw-more-or-press'), tx('table.draw-more-or-roll')) : say(tx('table.step-1-draw-click'), tx('table.draw-a-trick'));
+    const spare = bout.phase === 'draw' ? B.restorePlan(bout, me).spare : null, spareTip = spare && (spare.vigor || spare.tenacity) ? tx('table.spare-keep', { vigor: spare.vigor, tenacity: spare.tenacity }) : '';
+    if (bout.phase === 'draw') text = spareTip + (!B.canAct(bout, me) ? say(tx('table.nothing-to-draw-press'), tx('table.nothing-to-draw-roll')) : me.used.draw ? say(tx('table.draw-more-or-press'), tx('table.draw-more-or-roll')) : say(tx('table.step-1-draw-click'), tx('table.draw-a-trick')));
     else if (bout.phase === 'roll') text = !B.canAct(bout, me) ? say(tx('table.nothing-you-can-roll'), tx('table.nothing-to-roll-bid')) : selCount() ? say(tx('table.picked-pick-more-up', { selCount: selCount(), tipOf: B.tipOf(me, 'proficiency') }), tx('table.picked-bid', { selCount: selCount(), tipOf: B.tipOf(me, 'proficiency') })) : say(tx('table.step-2-roll-pick', { v: me.tray.length ? tx('table.still-in-the-roll', { trayN: me.tray.length, v: me.tray.length === 1 ? 'die is' : 'dice are' }) : '' }), tx('table.pick-up-to-dice-2', { tipOf: B.tipOf(me, 'proficiency') }));
     else if (ui.mode === 'die') text = say(tx('table.click-a-trick-to', { v: sel ? tx('table.you-rolled', { value: sel.value }) : '' }), tx('table.pick-a-trick', { v: sel ? sel.value + ': ' : '' }));
     else if (bout.phase === 'aim' && ui.mode !== 'target' && B.trayPlaceable(me)) text = say(tx('table.the-bluff-put-your'), tx('table.place-your-dice'));
@@ -1073,6 +1074,7 @@ export function boutScene(root, bout, ctx, onDone) {
     if (!e) { const why = B.canDraw(bout, me, uid); if (why) return nope(why, el);
       const t = me.book.find((x) => x.uid === uid), onto = !ev?.shiftKey && me.run.find((x) => B.canStackOn(me, t, x)); // a copy stacks on the one shown (Shift: draw it apart)
       sfx(onto ? 'stack' : 'card'); return act(() => B.draw(bout, me, uid, onto ? onto.uid : null)); }
+    if (bout.phase === 'draw' && B.canUndraw(bout, me, uid) && !B.canShelve(bout, me, uid)) { sfx('undo'); return act(() => B.shelve(bout, me, uid)); } // spare Vigor: a trick shown from an earlier turn goes back to the Book
     if (bout.phase === 'draw') { const why = B.canUndraw(bout, me, uid); if (why) return nope(why === 'Only a trick drawn this turn can go back to the Book.' ? tx('table.that-trick-was-drawn') : why, el); return act(() => B.undraw(bout, me, uid)); }
     if (bout.phase === 'roll') return nope(tx('table.pick-dice-from-your'), el);
     if (ui.mode === 'die') { const why = B.canPlace(bout, me, ui.die, e); if (why) return nope(why, el);
@@ -1091,6 +1093,7 @@ export function boutScene(root, bout, ctx, onDone) {
   function clickDie(id) {
     if (ui.locked) return;
     const el = els.dice.get(id);
+    if (bout.phase === 'draw' && me.tray.some((d) => d.id === id)) { const why = B.canPocket(bout, me, id); if (why) return nope(why, el); sfx('undo'); return act(() => B.pocket(bout, me, id)); } // spare Tenacity: a die left in your roll goes back to the Pouch
     if (me.pouch.some((d) => d.id === id)) { // pick it for the throw
       if (bout.phase !== 'roll' || me.thrown) return nope(bout.phase === 'draw' ? tx('table.press-roll-first-then') : me.thrown ? tx('table.you-have-rolled-this') : tx('table.rolling-is-over-for'), el);
       if (ui.sel.has(id)) return act(() => ui.sel.delete(id));
