@@ -111,7 +111,7 @@ function sewn(panels, { depth = 3, puff = 2, bevel = 1, z = 0, face = 'front', r
   // the body is closed all round: both faces, and a rounded rim along each panel's outline. Every part of it is made
   // of points close together, so the whole can be folded (see folding) without a face cutting across the fold.
   const swells = (side) => face === 'both' || (side > 0 ? face === 'front' : face === 'back');
-  panels.forEach((p, i) => { for (const side of [1, -1]) { if (!slab && !swells(side)) continue; const g = dome(side, i, swells(side)); if (g) { g.userData.inner = !swells(side); parts[i].push(g); } } if (slab) parts[i].push(rim(Ps[i], step)); });
+  panels.forEach((p, i) => { for (const side of [1, -1]) { if (!slab && !swells(side)) continue; const g = dome(side, i, swells(side)); if (g) { g.userData.inner = !swells(side); g.userData.side = side; parts[i].push(g); } } if (slab) parts[i].push(rim(Ps[i], step)); });
   const hAt = (x, y, side) => { const r = read(x, -y); return swells(side) || r.all <= 0 ? r.h : under * Math.min(1, r.all / 6); };
   return { parts, zAt: (x, y) => top + hAt(x, y, 1), zBack: (x, y) => 2 * z - top - hAt(x, y, -1) };
 }
@@ -868,11 +868,40 @@ function jacketWork(all, L, F, B, CX, CY) {
 // The top crimp is torn off along a line, a strip at a time from the left: tear(p) (0 … 1) peels it back as far as
 // the pull has gone; crinkle(c, phase) crumples the foil for a moment (the hand on it); fly(t) throws the torn strip away.
 export const PACK_PX = { w: 62, h: 88, seal: 9 };
+// A foil pack's wear: how creased it is, and where. hw, hh: half its pillow's width and height (px; y up). Seeded by
+// its look, so each set is creased its own way and stays so. → { h(x, y): the creases' height, crumple(x, y, phase):
+// how a hand's crumpling moves it there (more where it is creased already) }
+function foilField(L, hw, hh) {
+  let seed = 7; for (const ch of `${L.name}|${L.color}`) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const hash = (i, j, k = 0) => { let h = (i * 374761393 + j * 668265263 + (seed + k * 2246822519) * 3266489917) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const noise = (x, y, k = 0) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = hash(i, j, k), b = hash(i + 1, j, k), c = hash(i, j + 1, k), d = hash(i + 1, j + 1, k); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+  const ridge = (x, y, k) => 1 - Math.abs(2 * noise(x, y, k) - 1); // (a crease: sharp along a line, the noise's middle)
+  const W = L.wrinkle, corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy], i) => ({ x: sx * hw, y: sy * hh, sx, sy, off: 5 + hash(i, 1, 9) * 6, tw: (hash(i, 2, 9) - 0.5) * 0.5 }));
+  // how worked the foil is at a point: patches of it smooth and patches crumpled; the corners and the crimped ends most
+  const worked = (x, y) => { const patch = Math.max(0, Math.min(1, (noise(x * 0.06 + 3, y * 0.06 - 2, 1) - 0.35) * 2.6)), end = Math.exp(-(hh - Math.abs(y)) / 5);
+    const corner = Math.max(...corners.map((c) => Math.exp(-Math.hypot(x - c.x, y - c.y) / 10))); return Math.min(1.4, 0.35 * patch + 0.9 * corner + 0.55 * end); };
+  const h = (x, y) => { if (!W) return 0; let z = 0;
+    // a big fold across each corner (a line at about 45°, where the corner was bent over), and a fan of small creases there
+    for (const c of corners) { const dx = (x - c.x) * -c.sx, dy = (y - c.y) * -c.sy, d = (dx + dy) / Math.SQRT2 - c.off + c.tw * (dx - dy), near = Math.exp(-Math.hypot(dx, dy) / 12);
+      z += 1.4 * Math.exp(-((d / 1.3) ** 2)) * near; z += 0.4 * Math.sin(Math.atan2(dy, dx) * 15 + noise(x * 0.2, y * 0.2, 3) * 5) * Math.exp(-Math.hypot(dx, dy) / 6); }
+    // puckers along the crimps: small folds running into them, the foil gathered there
+    const end = Math.exp(-(hh - Math.abs(y)) / 3.5); z += 0.45 * end * Math.sin(x * 1.25 + noise(x * 0.3, y > 0 ? 1 : 5, 4) * 4);
+    // a few long creases where it was bent, and a fine crumple only where it is worked
+    z += 0.9 * Math.max(0, ridge(x * 0.05 + y * 0.03, y * 0.07, 5) - 0.82) * 5 * Math.max(0.3, worked(x, y));
+    z += 0.18 * (noise(x * 0.55, y * 0.55, 6) - 0.5) * worked(x, y);
+    return W * z; };
+  const crumple = (x, y, ph) => (0.25 + worked(x, y)) * (noise(x * 0.42 + ph * 0.9, y * 0.42 - ph * 0.6, 7) - 0.5) * 1.7;
+  return { h, crumple };
+}
 function packModel(L) {
   const { w: W, h: H, seal: S } = PACK_PX, root = new T.Group(), all = new T.Group(); all.scale.setScalar(U); root.add(all);
-  // the creases a foil pack has from being made and handled (how many: its look's wrinkle)
-  const crease = (x, y) => L.wrinkle * (0.55 * Math.sin(x * 0.61 + y * 0.23) * Math.sin(y * 0.37 - x * 0.11) + 0.35 * Math.sin(x * 1.7 - y * 1.1) * Math.cos(y * 0.9));
-  const pillow = soft(rrect(-W / 2, -H / 2 + S - 1, W, H - 2 * S + 2, 2), { depth: 0.3, bevel: 0.3, puff: 2.3, face: 'both', under: 1.7, round: 13, cells: 56, smooth: 2, ripple: crease });
+  // the creases a foil pack has from being made and handled (how many: its look's wrinkle), as wear has them: not a
+  // pattern over all of it but where the foil was worked. Smooth in places; a big fold or two across each corner, and
+  // a fan of small ones there; puckered along the crimps, where it is gathered; a few long creases where it was
+  // bent. (FOIL: how much there is at a point, also what a hand's crumpling works on.)
+  const FOIL = foilField(L, W / 2, H / 2 - S), crease = (x, y) => FOIL.h(x, y);
+  const pillow = soft(rrect(-W / 2, -H / 2 + S - 1, W, H - 2 * S + 2, 2), { depth: 0.3, bevel: 0.3, puff: 2.3, face: 'both', under: 1.7, round: 13, cells: 96, smooth: 1, ripple: crease });
   const bag = part(pillow, L.mat, L.color); all.add(bag);
   // the crimps: flat seals pressed in ridges, their outer edge cut in a zigzag
   const zig = (y0, y1, outerTop, x0 = -W / 2, x1 = W / 2) => { const pts = [], n = Math.max(2, Math.round((x1 - x0) / 3)), dy = outerTop ? -1.2 : 1.2, oy = outerTop ? y0 : y1, iy = outerTop ? y1 : y0;
@@ -889,12 +918,14 @@ function packModel(L) {
   const notch = new T.Mesh(new T.CircleGeometry(1.4, 3), new T.MeshBasicMaterial({ color: L.tear })); notch.position.set(-W / 2 + 0.6, line - 0.6, pillow.zAt(-W / 2 + 3, -line + 1) + 0.1); notch.rotation.z = Math.PI; all.add(notch);
   // the print: over the whole front, bent to the pillow. Its pattern in two inks (the second lets the foil show through
   // as much as the look's `clear` says), and across it the label band with the set's name and its emblem.
-  const PW = W, PH = H - 2 * S + 2, print = (() => { const g = new T.PlaneGeometry(PW, PH, 36, 50), P = g.attributes.position;
+  const PW = W, PH = H - 2 * S + 2, print = (() => { const g = new T.PlaneGeometry(PW, PH, 96, 136), P = g.attributes.position;
     for (let k = 0; k < P.count; k++) P.setZ(k, pillow.zAt(P.getX(k), -P.getY(k)) + 0.12); g.computeVertexNormals(); return g; })();
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * PH / PW); const c = cv.getContext('2d'), cw = cv.width, chh = cv.height;
   const [ia, ib] = L.print.colors, mix = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
   const bandY = chh * 0.56, bandH = chh * 0.3;
-  c.fillStyle = mix(ia, 1); c.fillRect(0, 0, cw, chh);
+  // (a colour may run into another across the pack: the ground from its ink into its fade, the pattern likewise, at the look's angle)
+  const run = (from, to, a) => { if (!to) return mix(from, a); const an = (L.print.angle || 0) * Math.PI / 180, dx = Math.cos(an) * cw / 2, dy = Math.sin(an) * chh / 2, g = c.createLinearGradient(cw / 2 - dx, chh / 2 - dy, cw / 2 + dx, chh / 2 + dy); g.addColorStop(0, mix(from, a)); g.addColorStop(1, mix(to, a)); return g; };
+  c.fillStyle = run(ia, L.print.fade, 1); c.fillRect(0, 0, cw, chh);
   const pat = L.print.pattern;
   // the pattern: cut out of the ground, then inked in the second colour (as clear as the look says: the foil shows there)
   const shapes = () => { if (pat === 'burst') { const cx = cw / 2, cy = bandY + bandH / 2, R = Math.hypot(cw, chh); for (let i = 0; i < 28; i += 2) { const a0 = (i / 28) * Math.PI * 2, a1 = ((i + 1) / 28) * Math.PI * 2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a0) * R, cy + Math.sin(a0) * R); c.lineTo(cx + Math.cos(a1) * R, cy + Math.sin(a1) * R); c.fill(); } }
@@ -902,28 +933,39 @@ function packModel(L) {
   else if (pat === 'dots') { for (let y = 10, r = 0; y < chh; y += 26, r++) for (let x = (r % 2) * 13 + 10; x < cw; x += 26) { const k = 3 + 8 * (1 - Math.abs(y - bandY) / chh); c.beginPath(); c.arc(x, y, k, 0, 7); c.fill(); } }
   else if (pat === 'waves') { for (let y = -20; y < chh + 40; y += 44) { c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= cw; x += 8) c.lineTo(x, y + Math.sin(x / 40) * 12); c.lineTo(cw, y + 20); for (let x = cw; x >= 0; x -= 8) c.lineTo(x, y + 20 + Math.sin(x / 40) * 12); c.fill(); } }
   else if (pat === 'diamonds') { for (let y = 0, r = 0; y < chh + 40; y += 40, r++) for (let x = (r % 2) * 30; x < cw + 40; x += 60) { c.beginPath(); c.moveTo(x, y - 18); c.lineTo(x + 14, y); c.lineTo(x, y + 18); c.lineTo(x - 14, y); c.fill(); } } };
-  c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; shapes(); c.globalCompositeOperation = 'source-over'; c.fillStyle = mix(ib, 1 - L.print.clear * 0.85); shapes();
+  c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; shapes(); c.globalCompositeOperation = 'source-over'; c.fillStyle = run(ib, L.print.inkFade, 1 - L.print.clear * 0.85); shapes();
   // a glow behind the band, then the band, its emblem and the name
   const glow = c.createRadialGradient(cw / 2, bandY + bandH / 2, 4, cw / 2, bandY + bandH / 2, cw * 0.6); glow.addColorStop(0, 'rgba(255,255,255,.35)'); glow.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = glow; c.fillRect(0, 0, cw, chh);
   c.fillStyle = L.label.color; c.fillRect(0, bandY, cw, bandH); c.fillStyle = mix(ia, 0.9); c.fillRect(0, bandY - 5, cw, 5); c.fillRect(0, bandY + bandH, cw, 5);
-  const sym = SYMBOLS[L.symbol?.id], sz = chh * 0.24;
-  if (sym) { c.save(); c.translate(cw / 2 - sz / 2, bandY - sz * 1.15); c.scale(sz / 24, sz / 24); c.lineWidth = 2.4; c.lineJoin = c.lineCap = 'round'; c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 6; c.strokeStyle = L.symbol.color; c.stroke(new Path2D(sym.d)); for (const [x, y] of sym.dots || []) { c.beginPath(); c.arc(x, y, 1.8, 0, 7); c.fillStyle = L.symbol.color; c.fill(); } c.restore(); }
+  const sym = SYMBOLS[L.symbol?.id], sz = chh * 0.24 * (L.symbol?.size ?? 1); // (as big as the look says, where it says: moved from over the band by x, y)
+  if (sym) { c.save(); c.translate(cw / 2 - sz / 2 + (L.symbol.x || 0) * cw * 0.42, bandY - chh * 0.24 * 1.15 + (chh * 0.24 - sz) / 2 + (L.symbol.y || 0) * chh * 0.45); c.scale(sz / 24, sz / 24); c.lineWidth = 2.4; c.lineJoin = c.lineCap = 'round'; c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 6; c.strokeStyle = L.symbol.color; c.stroke(new Path2D(sym.d)); for (const [x, y] of sym.dots || []) { c.beginPath(); c.arc(x, y, 1.8, 0, 7); c.fillStyle = L.symbol.color; c.fill(); } c.restore(); }
   c.fillStyle = L.ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${Math.round(bandH * 0.42)}px "Fredoka", "Trebuchet MS", sans-serif`; c.fillText((L.name || '').toUpperCase(), cw / 2, bandY + bandH / 2, cw * 0.9);
   const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
   const printed = new T.Mesh(print, new T.MeshPhysicalMaterial({ map: tex, transparent: true, alphaTest: 0.02, roughness: 0.3, metalness: L.print.shine, clearcoat: 1, clearcoatRoughness: 0.15, polygonOffset: true, polygonOffsetFactor: -2 }));
   all.add(printed);
   // the foil as made, kept so a crinkle can be laid over it and taken off again
   const flat = []; for (const o of [bag, printed]) o.traverse((m) => { if (m.isMesh) flat.push({ g: m.geometry, p: m.geometry.attributes.position.array.slice() }); });
-  const st = { tear: 0, fly: 0 };
+  const st = { tear: 0, fly: 0, peel: 0, k: 0, ph: 0 };
+  // its face, torn open: what peels away (the front of the pillow and the print on it), and a hole where it was, so
+  // what is inside (the top trick, drawn behind the canvas: ui/foilpack.js) shows through. The hole writes nothing,
+  // and keeps the back of the pack from being drawn behind it.
+  const front = new Set([...pillow.geoms.filter((g) => g.userData.side > 0), print]);
+  const inW = W - 5, inY0 = -H / 2 + S + 1.5, inY1 = line - 1.2, hole = new T.Mesh(new T.PlaneGeometry(inW, inY1 - inY0), new T.MeshBasicMaterial({ blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.ZeroFactor, blendDst: T.ZeroFactor, side: T.DoubleSide }));
+  hole.position.set(0, (inY0 + inY1) / 2, 0); hole.renderOrder = -10; all.add(hole);
+  // (crumpled by a hand: more where the foil is worked already, and peeled: rolled forward off the face from the tear
+  // line down, the roll riding down as it is pulled, the rest of the flap hanging in front)
+  const shape = () => { for (const { g, p } of flat) { const P = g.attributes.position.array, peels = front.has(g) && st.peel > 0, yc = line - st.peel * (line - inY0 + 3), r = 1.6 + st.peel * 3.2;
+    for (let i = 0; i < p.length; i += 3) { let x = p[i], y = p[i + 1], z = p[i + 2]; if (st.k) z += st.k * FOIL.crumple(x, y, st.ph) * Math.sign(z || 1);
+      if (peels && y > yc) { const d = y - yc, a = d / r; if (a <= Math.PI) { y = yc + r * Math.sin(a); z = z + r * (1 - Math.cos(a)); } else { y = yc - (d - Math.PI * r); z = z + 2 * r; } }
+      P[i] = x; P[i + 1] = y; P[i + 2] = z; }
+    g.attributes.position.needsUpdate = true; g.computeVertexNormals(); } };
   const place = () => strips.forEach(({ hinge }, i) => { const a = Math.max(0, Math.min(1, st.tear * N - i)), f = st.fly;
     hinge.rotation.set(-a * 2.4 - f * 1.4, f * 0.6, a * 0.25 + f * 0.9); hinge.position.set(f * 26, line + a * 1.5 + f * 40, a * 3 + f * 14); });
   return { root, w: W, h: H, unit: U, box: [-12, -18, W + 12, H + 8], rest: [-8, 16],
     tear(p) { st.tear = Math.max(st.tear, Math.min(1, p)); place(); },
     fly(t) { st.fly = t; place(); },
-    crinkle(k, phase = 0) { for (const { g, p } of flat) { const P = g.attributes.position.array;
-      for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2], d = k * (Math.sin(x * 0.9 + phase * 3.1) * Math.sin(y * 0.8 - phase * 2.3) + 0.6 * Math.sin((x + y) * 1.9 + phase * 5)) * 0.9;
-        P[i] = x; P[i + 1] = y; P[i + 2] = z + d * Math.sign(z || 1); }
-      g.attributes.position.needsUpdate = true; g.computeVertexNormals(); } } };
+    crinkle(k, phase = 0) { st.k = k; st.ph = phase; shape(); },
+    peel(t) { st.peel = Math.max(0, Math.min(1, t)); shape(); } };
 }
 // A pack on a canvas of its own, to be torn open: → { canvas, draw(turn), tear(p), crinkle(k, phase), fly(t) }, or null
 // with no WebGL (ui/foilpack.js opens it without the body then).
@@ -933,9 +975,11 @@ export async function packStage(L, size) {
   Object.assign(cv.style, { width: `${size}px`, height: `${Math.round(size * ar)}px` }); const cx = cv.getContext('2d');
   const half = (M.h / 2 + 14) * U, view = [-half / ar, -half, half / ar, half];
   let turn = new DOMMatrix().rotateSelf(...M.rest, 0);
-  const draw = (m) => { if (m) turn = m; cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(renderGroup(M.root, { w: cv.width, h: cv.height, view, turn }), 0, 0); };
+  const st = { onDraw: null }, draw = (m) => { if (m) turn = m; cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(renderGroup(M.root, { w: cv.width, h: cv.height, view, turn }), 0, 0); st.onDraw?.(turn); };
   draw();
-  return { canvas: cv, draw, tear: (p) => { M.tear(p); draw(); }, crinkle: (k, ph) => { M.crinkle(k, ph); draw(); }, fly: (t) => { M.fly(t); draw(); } };
+  // inside: what is in it, as the page draws it behind the canvas: its size and turn there (css px a px of the pack's, the pack's turn, the hole's width and height)
+  return { canvas: cv, draw, tear: (p) => { M.tear(p); draw(); }, crinkle: (k, ph) => { M.crinkle(k, ph); draw(); }, fly: (t) => { M.fly(t); draw(); }, peel: (t) => { M.peel(t); draw(); },
+    inside: { k: (size * ar) / (2 * (M.h / 2 + 14)), w: M.w - 5, h: M.h - 2 * PACK_PX.seal - 3, onDraw: (f) => { st.onDraw = f; f(turn); } } };
 }
 
 // ---------- on the element ----------

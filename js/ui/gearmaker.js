@@ -147,17 +147,22 @@ function packMaker(q, redraw) {
     field('wrinkle', F.range(['look', 'wrinkle'], L.wrinkle, { min: 0, max: 1, step: 0.1 }), ['look', 'wrinkle']),
     h('span', { class: 'cap', text: t('gear.part.print') }), field('pattern', select(['look', 'print', 'pattern'], Object.entries(PACK_PATTERNS), L.print.pattern), ['look', 'print', 'pattern']),
     field('inks', h('span', { class: 'row wrap' }, colour(['look', 'print', 'colors', 0], L.print.colors[0]), colour(['look', 'print', 'colors', 1], L.print.colors[1])), ['look', 'print', 'colors']),
+    field('fade', h('span', { class: 'row wrap' }, F.check(['look', 'print', 'fade'], !!L.print.fade), ...(L.print.fade ? [colour(['look', 'print', 'fade'], L.print.fade)] : [])), ['look', 'print', 'fade']),
+    field('inkFade', h('span', { class: 'row wrap' }, F.check(['look', 'print', 'inkFade'], !!L.print.inkFade), ...(L.print.inkFade ? [colour(['look', 'print', 'inkFade'], L.print.inkFade)] : [])), ['look', 'print', 'inkFade']),
+    ...(L.print.fade || L.print.inkFade ? [field('angle', F.range(['look', 'print', 'angle'], L.print.angle, { min: 0, max: 360, step: 15 }), ['look', 'print', 'angle'])] : []),
     field('clear', F.range(['look', 'print', 'clear'], L.print.clear, { min: 0, max: 1, step: 0.05 }), ['look', 'print', 'clear']),
     field('shine', F.range(['look', 'print', 'shine'], L.print.shine, { min: 0, max: 1, step: 0.05 }), ['look', 'print', 'shine']),
     h('span', { class: 'cap', text: t('gear.part.cut') }), field('label', colour(['look', 'label', 'color'], L.label.color), ['look', 'label']), field('ink', colour(['look', 'ink'], L.ink), ['look', 'ink']), part('crimp', L.crimp),
     field('tear', colour(['look', 'tear'], L.tear), ['look', 'tear']),
-    ...emblem(L, false)];
+    ...emblem(L, false),
+    ...(L.symbol ? [field('symbolSize', F.range(['look', 'symbol', 'size'], L.symbol.size, { min: 0.4, max: 2.5, step: 0.1 }), ['look', 'symbol', 'size']),
+      field('symbolAt', h('span', { class: 'row wrap' }, F.range(['look', 'symbol', 'x'], L.symbol.x, { min: -1, max: 1, step: 0.05 }), F.range(['look', 'symbol', 'y'], L.symbol.y, { min: -1, max: 1, step: 0.05 })), ['look', 'symbol', 'x'])] : [])];
   const preview = h('div', { class: 'gear-preview pack-preview' });
   packStage(L, 220).then((S) => { if (!S) return; preview.append(S.canvas); let hold = false;
     S.canvas.onpointerdown = (e) => { hold = true; S.canvas.setPointerCapture(e.pointerId); };
     S.canvas.onpointerup = () => { hold = false; };
     S.canvas.onpointermove = (e) => { const r = S.canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      if (hold) { S.tear((x - 0.12) / 0.76); S.crinkle(0.5, x * 6); } else S.draw(new DOMMatrix().rotateSelf(-8 - (y - 0.5) * 20, 16 + (x - 0.5) * 30, 0)); }; });
+      if (hold) { const p = (x - 0.12) / 0.76; S.tear(p); if (p > 0.92) S.peel((y - 0.3) * 1.6); S.crinkle(0.5, x * 6); } else S.draw(new DOMMatrix().rotateSelf(-8 - (y - 0.5) * 20, 16 + (x - 0.5) * 30, 0)); }; });
   return h('div', { class: 'b-maker' }, h('div', { class: 'b-fields' }, ...fields.filter(Boolean)),
     shown(preview, 'gear.preview.pack'));
 }

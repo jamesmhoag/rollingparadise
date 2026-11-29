@@ -1528,3 +1528,22 @@ its copies over (run.v 2).
 - **A drink's colour strength** (`liquid.alpha`, 0–1, in the drink maker beside its colour): all of its colour,
   less (more see-through), or none (clear as water, the glass behind it bent through it). A creamy or glossy drink
   turns translucent below 1.
+
+## Round 36: packs ripped open; foil worn; heads; jacket insides
+
+- **A pack is ripped open.** Tear the crimp off across the top as before; then pull the face down and it rips open,
+  rolling forward off the pack, and the top trick is there inside (the real card, drawn behind the canvas through a
+  hole the face leaves, turned as the pack is). Most of the way down, it rips the rest and the hand fans out. "Just
+  tear it" does both. The Gear maker's preview peels too.
+- **Foil creased as wear has it** (`foilField`, seeded by the set's look): smooth patches, a big fold across each
+  corner with a fan of small creases there, puckers along the crimps, a few long creases; a hand's crumpling works
+  hardest where it is creased already. The face is modelled finely enough to show them.
+- **Pack print:** the ground and the pattern can each fade into a second colour across the pack (`print.fade`,
+  `print.inkFade`, at `print.angle`°); the emblem has a size (0.4–2.5) and a place (`symbol.x`, `symbol.y`, −1…1)
+  beside its colour.
+- **A smooth head** (`foamStyle: 'smooth'`): one even layer of fine matte foam, from a beer's thin head to a
+  cappuccino's thick one with the foam amount; the drink stands lower under it; latte art and sprinkles on top.
+- **Jacket insides are lining:** wherever one piece's inside shows past the other, it is matte lining in the lining's
+  colour (no flash of the cloth's shine). Front and back share their shoulder seams and sleeve edges (only the back's
+  neck rises), so no inside shows along them. A jacket's grain is drawn at garment scale (0.45 a px): a wallet would
+  just go in one of its pockets.

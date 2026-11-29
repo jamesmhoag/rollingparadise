@@ -185,8 +185,13 @@ const unit = (v, d) => (Number.isFinite(+v) && v !== '' && v != null ? Math.max(
 export function packLook(q, P = {}) {
   const L = P.look || {}, i = Math.max(0, Math.min(3, (q || 1) - 1)), mat = FINISHES[L.mat] ? L.mat : 'metal', color = L.color || P.color || PACK_COLORS[i];
   const pr = L.print || {}, inks = PACK_PRINTS[i];
-  const print = { pattern: PACK_PATTERNS[pr.pattern] ? pr.pattern : 'burst', colors: [pr.colors?.[0] || inks[0], pr.colors?.[1] || inks[1]], clear: unit(pr.clear, 0.45), shine: unit(pr.shine, 0.55) };
+  // (fade, inkFade: the ground and the pattern each run into a second colour across the pack, at angle°; off: none)
+  const print = { pattern: PACK_PATTERNS[pr.pattern] ? pr.pattern : 'burst', colors: [pr.colors?.[0] || inks[0], pr.colors?.[1] || inks[1]], clear: unit(pr.clear, 0.45), shine: unit(pr.shine, 0.55),
+    fade: pr.fade ? hex(pr.fade, '#000000') : null, inkFade: pr.inkFade ? hex(pr.inkFade, '#ffffff') : null, angle: Number.isFinite(+pr.angle) ? ((+pr.angle % 360) + 360) % 360 : 90 };
+  // (the emblem: its colour, how big (0.4 to 2.5 times) and moved how far from over the label (x, y: -1 to 1))
+  const sym = L.symbol && 'id' in L.symbol && !L.symbol.id ? null : emblem(L) || { id: PACK_SYMBOLS[i], color: L.ink || color, mat: '' }, num = (v, lo, hi, d) => (Number.isFinite(+v) && v !== '' && v !== null ? Math.max(lo, Math.min(hi, +v)) : d);
+  if (sym) Object.assign(sym, { size: num(L.symbol?.size, 0.4, 2.5, 1), x: num(L.symbol?.x, -1, 1, 0), y: num(L.symbol?.y, -1, 1, 0) });
   return { mat, color, print, label: part(L.label, 'paper', '#160f2a'), ink: L.ink || '#ffffff', crimp: part(L.crimp, mat, color),
-    symbol: L.symbol && 'id' in L.symbol && !L.symbol.id ? null : emblem(L) || { id: PACK_SYMBOLS[i], color: L.ink || color, mat: '' },
+    symbol: sym,
     wrinkle: Math.max(0, Math.min(1, Number.isFinite(+L.wrinkle) ? +L.wrinkle : 0.4)), tear: L.tear || '#ff5f6a', name: P.name || '' };
 }
