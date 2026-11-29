@@ -243,7 +243,7 @@ function materialOf(mat, maps, base) {
     // dragonhide: scales like a reptile's but thicker, a sheen of colour moving over them, their tops worn bright
     case 'dragon': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('dragon'), color: c, roughness: 0.2, metalness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.12, envMapIntensity: 1.9, iridescence: 0.7, iridescenceIOR: 1.7, iridescenceThicknessRange: [250, 700], sheen: 0.4, sheenColor: hi(c, 0.5) });
     // duct tape: a silvery coating, half shiny, over a cloth scrim that shows through it
-    case 'tape': return new T.MeshPhysicalMaterial({ ...common, color: c, metalness: 0.32, roughness: 0.46, clearcoat: 0.2, clearcoatRoughness: 0.45, envMapIntensity: 0.95 });
+    case 'tape': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('tape'), color: c, metalness: 0.32, roughness: 0.46, clearcoat: 0.2, clearcoatRoughness: 0.45, envMapIntensity: 0.95 });
     case 'fur': return new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.7), roughness: 1, sheen: 1, sheenRoughness: 0.5, sheenColor: hi(c, 0.5), normalScale: new T.Vector2(1.8, 1.8) });
     case 'vinyl': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.7, normalScale: new T.Vector2(0.15, 0.15) });
     default: return new T.MeshPhysicalMaterial({ ...common, color: maps.map ? 0xffffff : c, roughness: 0.36, clearcoat: 0.6, clearcoatRoughness: 0.12, sheen: 0.15, sheenColor: new T.Color(0xffffff) });
@@ -394,7 +394,10 @@ const GRAIN = {
   // dragonhide: the same, scales twice the size, thick and ridged down the middle, pointed, with a rough tooth on them
   dragon: (u, v) => lapped(u, v, { f: 4, R: 8, L: 2.7, W: 1.2, keel: 0.32, point: 0.85, seed: 71 }) - cell(Math.floor(u * 260), Math.floor(v * 260), 73) * 0.04,
   // duct tape: the cloth scrim in it, a fine square weave pressed through its coating, the threads one way stronger
-  tape: (u, v) => 0.5 + 0.22 * Math.sin(u * Math.PI * 2 * 64) + 0.12 * Math.sin(v * Math.PI * 2 * 48) + cell(Math.floor(u * 180), Math.floor(v * 180), 77) * 0.08,
+  // (and it is made of strips laid across, one a tile, each overlapping the one before: its edge standing up off the
+  // strip under it, a little ragged, settling flat over the next few px)
+  tape: (u, v) => { const t = (v + 0.004 * Math.sin(u * Math.PI * 2 * 3) + 0.002 * Math.sin(u * Math.PI * 2 * 11) + 1) % 1, lap = t < 0.1 ? 1 - (t / 0.1) ** 0.7 : 0;
+    return 0.35 + 0.5 * lap + 0.018 * Math.sin(u * Math.PI * 2 * 64) + 0.012 * Math.sin(v * Math.PI * 2 * 48) + cell(Math.floor(u * 180), Math.floor(v * 180), 77) * 0.015; },
   // metal: brushed, fine lines running one way
   metal: (u, v) => cell(Math.floor(u * 3), Math.floor(v * 512), 31) * 0.35 + cell(Math.floor(u * 9), Math.floor(v * 1024), 37) * 0.15,
   fur: (u, v) => cell(Math.floor(u * 150 + v * 22), Math.floor(v * 14), 19) * 0.8 + 0.2 * Math.sin(u * 300), // long hair lying one way
@@ -412,7 +415,9 @@ const GRAIN = {
 // a canvas as a texture tiled over a surface (as a grain is)
 // (every grain at three times the size it once was, GRAIN_N px a tile so it is as crisp: big enough to read as itself)
 const GRAIN_N = 768, GRAIN_REPEAT = 1.6 / 3;
-const tiled = (cv) => { const tex = new T.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(GRAIN_REPEAT, GRAIN_REPEAT); tex.anisotropy = 8; return tex; };
+// (a grain may be drawn bigger: duct tape, whose tile is one strip of tape)
+const TILE = { tape: 0.75 };
+const tiled = (cv, mat) => { const tex = new T.CanvasTexture(cv), k = GRAIN_REPEAT * (TILE[mat] || 1); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(k, k); tex.anisotropy = 8; return tex; };
 const HEIGHTS = new Map();
 function heightOf(mat) {
   if (HEIGHTS.has(mat)) return HEIGHTS.get(mat);
@@ -424,7 +429,7 @@ function heightOf(mat) {
 }
 // how deep each grain's relief stands (its slope at full height, per tile), how rough its high and its low points are,
 // and how much its hollows are shut away from the light
-const BUMP = { dragon: 3.4, tape: 0.35, leather: 1.5, suede: 0.7, velvet: 0.6, silk: 0.5, denim: 1.1, canvas: 0.9, wool: 0.6, vinyl: 0.5, paper: 0.7, croc: 3.4, snake: 2.6, metal: 0.6, fur: 1.4, sparkling: 1.5, glimmering: 0.5, ice: 1.4 };
+const BUMP = { dragon: 3.4, tape: 1.3, leather: 1.5, suede: 0.7, velvet: 0.6, silk: 0.5, denim: 1.1, canvas: 0.9, wool: 0.6, vinyl: 0.5, paper: 0.7, croc: 3.4, snake: 2.6, metal: 0.6, fur: 1.4, sparkling: 1.5, glimmering: 0.5, ice: 1.4 };
 const ROUGH = { dragon: [0.12, 0.62], tape: [0.38, 0.55], leather: [0.36, 0.74], suede: [0.92, 1], velvet: [0.9, 1], silk: [0.24, 0.42], denim: [0.8, 0.98], canvas: [0.86, 1], wool: [0.94, 1], vinyl: [0.08, 0.2], paper: [0.76, 0.92],
   croc: [0.08, 0.6], snake: [0.1, 0.5], metal: [0.09, 0.22], fur: [0.9, 1], sparkling: [0.2, 0.42], glimmering: [0.1, 0.16], ice: [0.01, 0.14] };
 const HOLLOW = { dragon: 0.65, croc: 0.6, snake: 0.55, leather: 0.35, denim: 0.35, canvas: 0.35, wool: 0.3, fur: 0.4, suede: 0.2, velvet: 0.25, ice: 0.12, sparkling: 0.15 };
@@ -436,7 +441,7 @@ function grainMap(mat) {
   if (!GRAIN[mat]) return null; if (GRAINS.has(mat)) return GRAINS.get(mat);
   const N = GRAIN_N, H = heightOf(mat).raw, at = (x, y) => H[((y + N) % N) * N + ((x + N) % N)], k = (BUMP[mat] ?? 1) * 2.4 * (N / 256);
   const tex = tiled(canvasOf((x, y, d, i) => { const n = nrm([(at(x - 1, y) - at(x + 1, y)) * k, (at(x, y + 1) - at(x, y - 1)) * k, 1]);
-    d[i] = (n[0] * 0.5 + 0.5) * 255; d[i + 1] = (n[1] * 0.5 + 0.5) * 255; d[i + 2] = (n[2] * 0.5 + 0.5) * 255; }));
+    d[i] = (n[0] * 0.5 + 0.5) * 255; d[i + 1] = (n[1] * 0.5 + 0.5) * 255; d[i + 2] = (n[2] * 0.5 + 0.5) * 255; }), mat);
   GRAINS.set(mat, tex); return tex;
 }
 // the hollows (red: how much of the room's light reaches in) and the roughness (green) of a grain, in one texture: the
@@ -445,14 +450,17 @@ const SURFS = new Map();
 function surfMap(mat) {
   if (!GRAIN[mat] || !ROUGH[mat]) return null; if (SURFS.has(mat)) return SURFS.get(mat);
   const N = GRAIN_N, { H } = heightOf(mat), [top, low] = ROUGH[mat], hol = HOLLOW[mat] ?? 0.2;
-  const tex = tiled(canvasOf((x, y, d, i) => { const h = H[y * N + x], up = h * h * (3 - 2 * h); d[i] = (1 - hol * (1 - up)) * 255; d[i + 1] = (low + (top - low) * up) * 255; d[i + 2] = 0; }));
+  const tex = tiled(canvasOf((x, y, d, i) => { const h = H[y * N + x], up = h * h * (3 - 2 * h); d[i] = (1 - hol * (1 - up)) * 255; d[i + 1] = (low + (top - low) * up) * 255; d[i + 2] = 0; }), mat);
   SURFS.set(mat, tex); return tex;
 }
 // a hide's colour, a little deeper in its seams and pores (multiplying its dye): the relief does the rest, in the light
 const TONES = new Map(), TONE = { snake: 0.5, dragon: 0.42 };
 function toneMap(mat) {
   if (TONES.has(mat)) return TONES.get(mat); const N = GRAIN_N, { H } = heightOf(mat);
-  const tex = tiled(canvasOf((x, y, d, i) => { const h = H[y * N + x]; d[i] = d[i + 1] = d[i + 2] = ((TONE[mat] || 0.7) + (1 - (TONE[mat] || 0.7)) * Math.sqrt(h)) * 255; })); tex.colorSpace = T.SRGBColorSpace; TONES.set(mat, tex); return tex;
+  // (duct tape: a line of grime caught just under the edge of each strip where it overlaps the one before, the
+  // edge itself catching a little light; the strip between them even)
+  const tape = mat === 'tape' ? (y) => { const t = (y / N + 1) % 1; return t > 0.975 ? 0.62 + (1 - t) * 6 : t < 0.03 ? 1.08 : 0.94; } : null;
+  const tex = tiled(canvasOf((x, y, d, i) => { const h = H[y * N + x]; d[i] = d[i + 1] = d[i + 2] = Math.min(255, (tape ? tape(y) : (TONE[mat] || 0.7) + (1 - (TONE[mat] || 0.7)) * Math.sqrt(h)) * 255); }), mat); tex.colorSpace = T.SRGBColorSpace; TONES.set(mat, tex); return tex;
 }
 // the maps a body of a material takes from its grain (if it has one)
 const grained = (mat) => { const sf = surfMap(mat); return { map: null, normalMap: grainMap(mat), roughnessMap: sf, aoMap: sf, grained: !!sf }; };

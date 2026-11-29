@@ -1429,3 +1429,8 @@ its copies over (run.v 2).
   take a colour and a pattern (repp stripes, polka dots, checks, diamonds, paisley) in a second colour. The breast
   pocket sits clear of the lapel (further out and narrower under a shawl lapel). The outline reader now reads `H` and
   `V`, which the necktie's knot uses: the necktie had not been drawing at all.
+- **Duct tape is strips**: the material is laid in strips (one a tile, the tile drawn bigger for tape), evenly spaced,
+  each overlapping the one before with its edge standing up a little, a grime line caught under it.
+- **Scroll bars keep their distance**: every scrolling list keeps its bar's room whether or not it scrolls, with a
+  buffer between its contents and the bar (12px on lists, 20px on a scrolling box, 30px on a panel). On the table,
+  the open Book's cards, the Pouch's dice and names and the roll tray's dice stand 6–9px clear of their arrows.

@@ -1576,7 +1576,7 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .tcard.behind { filter: brightness(.55); }
 /* a die in the open Pouch: its name beside it (the one you gave it, or what it is made of) */
 .die .die-name { display: none; }
-.die.listed .die-name { display: block; position: absolute; left: calc(100% + 9px); top: 50%; translate: 0 -50%; width: 82px; overflow: hidden; text-overflow: ellipsis;
+.die.listed .die-name { display: block; position: absolute; left: calc(100% + 9px); top: 50%; translate: 0 -50%; width: 74px; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; font: 600 10px/1.2 var(--ui, inherit); color: var(--cream); text-shadow: 0 1px 2px #000; pointer-events: none; text-align: left; }
 .die.listed.tapped .die-name { opacity: .55; }
 /* the Bonus line says everything it needs (dice, what they make, the class): set a size down so it fits the card */
@@ -1729,3 +1729,13 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 /* the flat looks of dragonhide and duct tape (beside the rendered ones) */
 .fin-dragon { --fin-mat: radial-gradient(ellipse 40% 60% at 50% 20%, rgba(255, 255, 255, .22), transparent 70%), repeating-linear-gradient(60deg, rgba(0, 0, 0, .3) 0 1px, transparent 1px 7px), repeating-linear-gradient(-60deg, rgba(0, 0, 0, .3) 0 1px, transparent 1px 7px), linear-gradient(160deg, var(--fc-hi), var(--fc) 45%, var(--fc-lo)); }
 .fin-tape { --fin-mat: repeating-linear-gradient(0deg, rgba(0, 0, 0, .08) 0 1px, transparent 1px 2px), repeating-linear-gradient(90deg, rgba(255, 255, 255, .12) 0 1px, transparent 1px 3px), linear-gradient(165deg, #f4f6f9, var(--fc) 35%, var(--fc-lo) 80%, var(--fc)); }
+/* Every scrolling list keeps its scroll bar's room whether or not it is scrolling (so its contents do not jump when
+   the bar comes and goes) and a buffer between its contents and the bar (so nothing is clipped by it or sits under it):
+   a gap on the bar's side, a little at the top and bottom for what rises or casts a shadow; a list that scrolls
+   sideways keeps its buffer under it, over its bar. */
+.panel, .scroll, .feed.open .feed-lines, .b-tables, .b-entries, .b-editor, .b-tricks, .setlist, .test-rack { scrollbar-gutter: stable; }
+.scroll, .feed.open .feed-lines, .b-tables, .b-entries, .b-editor, .b-tricks, .setlist, .test-rack { padding-right: 12px; scroll-padding: 6px; }
+.scroll:not(.box) { padding-top: 3px; padding-bottom: 6px; }
+.box.scroll { padding-right: 20px; }
+.panel { padding-right: 30px; }
+.sb-scroll { padding-bottom: 14px; }
