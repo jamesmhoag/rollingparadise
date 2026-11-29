@@ -19,7 +19,7 @@ const scaleOf = () => { const s = stage(); return s.getBoundingClientRect().widt
 
 // Going back is slow and smooth: an open wallet shuts first, then the thing settles upright and glides back down to
 // where it sits, shrinking to its size there as it goes, and only then is it back in its place.
-const BACK = 620, UP = 520, EASE_BACK = 'cubic-bezier(.55, 0, .25, 1)', EASE_UP = 'cubic-bezier(.16, .84, .3, 1)';
+const FLIP_MS = 300, BACK = 620, UP = 520, EASE_BACK = 'cubic-bezier(.55, 0, .25, 1)', EASE_UP = 'cubic-bezier(.16, .84, .3, 1)';
 // the move from the view as it is to where (and how big) the node it came from sits
 function homeOf(v) { const b = box(v.anchor), r = v.el.getBoundingClientRect(), k = scaleOf(), st = stage().getBoundingClientRect();
   const w = r.width / k, hgt = r.height / k, L = (r.left - st.left) / k, T = (r.top - st.top) / k, f = Math.max(0.12, Math.min(1, Math.max(b.w, b.h) / Math.max(w, hgt)));
@@ -31,7 +31,7 @@ function close(now) {
   if (!v.node.matches(':hover')) v.node.dispatchEvent(new PointerEvent('pointerleave')); // and idle there, if the pointer left it while it was up
   const home = () => { v.node.classList.remove('lifted'); v.el.remove(); }; // it is back where it was
   if (now || still()) return home();
-  v.el.style.pointerEvents = 'none';
+  v.el.style.pointerEvents = 'none'; v.solid.lift?.(-1); // (and put back in a rush)
   // (upright first, as it goes)
   if (v.bound) { const t0 = [...v.tilt], s0 = performance.now(); const f = (n) => { const k = Math.min(1, (n - s0) / BACK); v.tilt = t0.map((a) => a * (1 - k)); lean(v); if (k < 1 && v.el.isConnected) requestAnimationFrame(f); }; requestAnimationFrame(f); }
   setTimeout(() => { if (!v.el.isConnected) return; v.el.animate([{ transform: 'none', opacity: 1 }, { transform: homeOf(v), opacity: 1, offset: 0.82 }, { transform: homeOf(v), opacity: 0 }], { duration: BACK, easing: EASE_BACK, fill: 'forwards' }).finished.then(home, home); }, wasOpen ? 480 : 60);
@@ -66,17 +66,25 @@ function open(node) {
     el.style.left = x + Math.min(0, W - 8 - Rt) + Math.max(0, 8 - L) + 'px'; el.style.top = y + Math.min(0, H - 8 - B) + Math.max(0, 8 - T) + 'px'; };
   solid.reflow();
   // (and it rises from there, growing from its size where it sat)
-  if (!still()) { el.style.animation = 'none'; el.animate([{ transform: homeOf(view), opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: UP, easing: EASE_UP }); }
+  if (!still()) { el.style.animation = 'none'; el.animate([{ transform: homeOf(view), opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: UP, easing: EASE_UP }); solid.lift?.(1); } // (brought toward you in a rush: what hangs from it trails)
 }
 function turn(dx, dy) {
   if (view.solid.locked?.()) return;
   if (!view.bound) { const m = new DOMMatrix().rotateSelf(-dy * SENS, dx * SENS, 0).multiplySelf(view.solid.matrix); view.solid.setRotation(m); return; }
   const v = view, t = v.tilt, [P, Y] = v.range, yaw = t[1] + dx * SENS * LEAN; t[0] = Math.max(P[0], Math.min(P[1], t[0] - dy * SENS * LEAN)); t[1] = Math.max(Y[0], Math.min(Y[1], yaw));
   // (pushed on past the lean, a flat thing turns over)
-  if (yaw !== t[1] && v.solid.flat !== false && v.node.matches('.thing')) { v.over += Math.abs(dx); if (v.over > FLIP) { v.over = 0; v.side = 1 - v.side; t[1] = -t[1]; } } else v.over = 0;
+  // (it turns over quickly, not in one jump: the turn that is left runs down to nothing, so whatever hangs from it twists after it)
+  if (yaw !== t[1] && v.solid.flat !== false && v.node.matches('.thing')) { v.over += Math.abs(dx); if (v.over > FLIP) { const was = yawOf(v); v.over = 0; v.side = 1 - v.side; t[1] = -t[1]; flipFrom(v, was); return; } } else v.over = 0;
   lean(v);
 }
-const lean = (v = view) => { v.solid.setRotation(new DOMMatrix().rotateSelf(v.tilt[0], v.tilt[1] + v.side * 180, 0).multiplySelf(v.base)); };
+const yawOf = (v) => v.tilt[1] + v.side * 180 + (v.spin || 0);
+const lean = (v = view) => { v.solid.setRotation(new DOMMatrix().rotateSelf(v.tilt[0], v.tilt[1] + v.side * 180 + (v.spin || 0), 0).multiplySelf(v.base)); };
+function flipFrom(v, was) {
+  let d = was - (v.tilt[1] + v.side * 180); d = ((d % 360) + 540) % 360 - 180; if (still()) { v.spin = 0; lean(v); return; }
+  const s0 = performance.now(), from = d; cancelAnimationFrame(v.flipRaf);
+  const f = (n) => { const k = Math.min(1, (n - s0) / FLIP_MS); v.spin = from * (1 - k) * (1 - k) * (1 + 2 * k); lean(v); if (k < 1 && view === v) v.flipRaf = requestAnimationFrame(f); else v.spin = 0; };
+  v.flipRaf = requestAnimationFrame(f);
+}
 // after you let go: it keeps turning, slows, and closes unless the pointer is on it
 function coast() {
   if (!view) return; cancelAnimationFrame(view.raf);

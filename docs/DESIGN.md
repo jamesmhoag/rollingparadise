@@ -1499,3 +1499,20 @@ its copies over (run.v 2).
 - **A tailcoat's tails are its back:** the back is its own cut, down the body's sides and on into two tails split up
   the middle, closed all round where it hangs below the front. Nothing is tacked on.
 - Silk, wool and vinyl textures now tile without a seam (their waves fit the tile a whole number of times).
+
+## Round 34: carried, flipped, cut
+
+- **Carried and flipped in a rush.** Held up close, a jacket is brought toward you quickly: what hangs trails back,
+  swings past and settles. Put back on the wall it is carried away: it trails forward the same way. Turned over, it no
+  longer jumps: the turn runs out over 0.3 s, so what hangs twists after it.
+- **Each part on its own cloth.** The body hangs from the hanger on its material's spring; each sleeve hangs from its
+  armhole on the sleeves' material (nothing at the seam, all of it at the cuff, on top of the body's); a long tie worn
+  over an open coat swings from its knot as silk. Anything on a sleeve (cuffs, patches, buttons) goes with it.
+- **Proper cuts.** Front and back are different pieces. The back is cut higher at the neck, straight under the collar;
+  tailored cuts (blazer, coat, tailcoat) have a centre-back seam opening into a vent (blazer 11 px, coat 16 px), a
+  side-back seam curving down from each armhole, front darts, and a two-piece sleeve: fuller at the elbow from behind,
+  its seam running to the cuff with buttons above it (three; a tailcoat four; none under a cuff). A blazer's front
+  edges curve away below the last button (its quarters). A tailcoat's front stops at the waist, cut straight across;
+  its back has a waist seam and runs on into the tails. A parka's back has a yoke seam. Each piece is closed all round,
+  so where one runs past the other its inside shows.
+- **Lapels open with the coat.** Worn open, each lapel rolls open with its front, turned out about the top of the roll.
