@@ -120,7 +120,7 @@ export const NEW_JACKET = { name: 'New Jacket', color: '#5b6378', effect: 'New �
 // A drink is a vessel and what is in it, and everything made in Build mode's Gear maker (Drinks):
 //   vessel: its shape (DRINK_VESSELS) · mat, color: what the vessel is made of (any finish) · rim: { mat, color } a band
 //   round its lip · crust: salt, sugar or chili round the lip
-//   liquid: { mat (DRINK_LIQUIDS), color, top: a second colour floating on it (layer: on or off) } (rim, inner: on or
+//   liquid: { mat (DRINK_LIQUIDS), color, alpha (how much of its colour: 1 as dyed … 0 clear, none at all), top: a second colour floating on it (layer: on or off) } (rim, inner: on or
 //   off as well, and strawOn) · foam: a head on it (0 to 1)
 //   ice: cubes in it (0 to 4) · inner: { color } a shot glass sunk in it, of another drink · glow: a light in it
 //   fizz: bubbles rise through it · sparkle: points of every colour drift in it · steam: it is hot · slosh: it moves
@@ -156,7 +156,7 @@ export function drinkLook(d = {}) {
   const pick = (o, k) => (o[k] ? k : null), seeThrough = ['glass', 'diamond', 'glimmering', 'swirling'];
   return { vessel: DRINK_VESSELS[K.vessel] ? K.vessel : 'tumbler', mat: FINISHES[K.mat] || seeThrough.includes(K.mat) ? K.mat : 'glass', color: hex(K.color, '#dff2ff'),
     rim: K.rim && K.rim.on !== false && (K.rim.on || K.rim.mat || K.rim.color) ? { mat: FINISHES[K.rim.mat] || ['glass', 'diamond'].includes(K.rim.mat) ? K.rim.mat : 'metal', color: hex(K.rim.color, '#e8c35a') } : null, crust: pick(DRINK_CRUSTS, K.crust),
-    liquid: { mat: DRINK_LIQUIDS[K.liquid?.mat] ? K.liquid.mat : 'liquid', color: hex(K.liquid?.color, color), top: K.liquid?.layer !== false && (K.liquid?.top || K.liquid?.layer) ? hex(K.liquid.top, '#ffffff') : null,
+    liquid: { mat: DRINK_LIQUIDS[K.liquid?.mat] ? K.liquid.mat : 'liquid', color: hex(K.liquid?.color, color), alpha: Number.isFinite(+K.liquid?.alpha) && K.liquid.alpha !== null && K.liquid.alpha !== '' ? Math.max(0, Math.min(1, +K.liquid.alpha)) : 1, top: K.liquid?.layer !== false && (K.liquid?.top || K.liquid?.layer) ? hex(K.liquid.top, '#ffffff') : null,
       bottom: K.liquid?.gradient ? hex(K.liquid.bottom, '#2a160c') : null, blend: Math.max(0, Math.min(1, Number.isFinite(+K.liquid?.blend) ? +K.liquid.blend : 0.35)) },
     foam: Math.max(0, Math.min(1, +K.foam || 0)), ice: Math.max(0, Math.min(4, K.ice | 0)), inner: K.inner && K.inner.on !== false && (K.inner.on || K.inner.color) ? { color: hex(K.inner.color, '#ff3b6b') } : null, glow: !!K.glow,
     fizz: !!(K.fizz ?? K.bubbles), sparkle: !!K.sparkle, steam: !!K.steam, slosh: K.slosh !== false,

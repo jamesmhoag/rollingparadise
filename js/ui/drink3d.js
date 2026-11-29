@@ -77,7 +77,7 @@ export function drinkModel(L, fill) {
   const live = { ice: [], bob: [], top: [] }; let flow = null, bubbles = null, sparks = null, surface = null;
   // ---- what is in it (seen through the vessel) ----
   if (full) {
-    const drink = body(B.drink, L.liquid.mat, L.liquid.color); all.add(drink);
+    const a = L.liquid.alpha ?? 1, drink = body(B.drink, L.liquid.mat, a < 1 ? L.liquid.color + Math.round(a * 255).toString(16).padStart(2, '0') : L.liquid.color); // (less of its colour: more clear) all.add(drink);
     drink.traverse((m) => { if (m.material?.userData?.chromatic) flow = m.material; });
     // two colours, one over the other (a black and tan): the bottom colour rising into the top, as sharp as its blend says
     if (L.liquid.bottom) { const top = new T.Color(L.liquid.color), bot = new T.Color(L.liquid.bottom), P = B.drink.attributes.position, col = new Float32Array(P.count * 3), y0 = -(V.floor - CY), y1 = -(level - CY), soft = 0.08 + L.liquid.blend * 0.9;

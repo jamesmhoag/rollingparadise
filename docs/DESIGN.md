@@ -1516,3 +1516,15 @@ its copies over (run.v 2).
   its back has a waist seam and runs on into the tails. A parka's back has a yoke seam. Each piece is closed all round,
   so where one runs past the other its inside shows.
 - **Lapels open with the coat.** Worn open, each lapel rolls open with its front, turned out about the top of the roll.
+
+## Round 35: no painted light; silk; clear drinks
+
+- **No light painted onto cloth.** Cloth and hide take no occlusion map: their grain shapes how the room's light
+  falls (the relief and the roughness), never a shadow drawn into it. Silk's grain is a fine satin weave, too fine to
+  see but in how it catches the light, where it had broad waves that read as light and shade.
+- **A cloth's sheen is its own colour,** lifted toward a paler shade of its dye, never toward white: black silk
+  shines a soft charcoal, red silk a brighter red. Silk itself is a soft lustre: rougher, a weak tinted specular, faint
+  reflections of the room, little streaking.
+- **A drink's colour strength** (`liquid.alpha`, 0–1, in the drink maker beside its colour): all of its colour,
+  less (more see-through), or none (clear as water, the glass behind it bent through it). A creamy or glossy drink
+  turns translucent below 1.

@@ -180,7 +180,7 @@ function drinkMaker(i, redraw) {
     field('crust', h('span', { class: 'row wrap' }, select(['look', 'crust'], opt(DRINK_CRUSTS), L.crust), ...(L.crust ? [colour(['look', 'crustColor'], L.crustColor)] : [])), ['look', 'crust']),
     ...mark(L.mark),
     h('span', { class: 'cap', text: t('gear.drink.drink') }), field('liquid', select(['look', 'liquid', 'mat'], Object.entries(DRINK_LIQUIDS), L.liquid.mat), ['look', 'liquid', 'mat']),
-    field('liquidColor', colour(['look', 'liquid', 'color'], L.liquid.color), ['look', 'liquid', 'color']),
+    field('liquidColor', colour(['look', 'liquid', 'color'], L.liquid.color), ['look', 'liquid', 'color']), field('liquidAlpha', range(['look', 'liquid', 'alpha'], L.liquid.alpha ?? 1, 1, 0.05), ['look', 'liquid', 'alpha']),
     field('gradient', h('span', { class: 'row wrap' }, check(['look', 'liquid', 'gradient'], !!L.liquid.bottom), ...(L.liquid.bottom ? [colour(['look', 'liquid', 'bottom'], L.liquid.bottom), range(['look', 'liquid', 'blend'], L.liquid.blend, 1, 0.05)] : [])), ['look', 'liquid', 'bottom']),
     field('layer', h('span', { class: 'row wrap' }, check(['look', 'liquid', 'layer'], !!L.liquid.top), ...(L.liquid.top ? [colour(['look', 'liquid', 'top'], L.liquid.top)] : [])), ['look', 'liquid', 'top']),
     field('foam', h('span', { class: 'row wrap' }, range(['look', 'foam'], L.foam, 1, 0.05), ...(L.foam ? [colour(['look', 'foamColor'], L.foamColor)] : [])), ['look', 'foam']),

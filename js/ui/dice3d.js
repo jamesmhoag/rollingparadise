@@ -194,6 +194,9 @@ const hexRGB = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(c || '') || [0, 'e8e
 
 // ---------- materials ----------
 const hi = (c, t) => new T.Color(c).lerp(new T.Color(0xffffff), t);
+// a cloth's own sheen: its colour lifted toward a paler shade of itself, never to white (black silk shines a soft
+// charcoal, red silk a brighter red): the light it catches is in its dye
+const lift = (c, t) => { const k = new T.Color(c), hsl = k.getHSL({}); return k.setHSL(hsl.h, hsl.s, hsl.l + Math.max(0, 0.62 - hsl.l) * t * 0.55); };
 // (a grain's own roughness map holds the roughness itself, so the material's is 1 under it)
 // (the clear coat over a surface lies on the same relief as the surface itself: its shine follows the highs and
 // leaves the lows and the slopes turned away, as the colour's does; three.js gives the coat a flat surface otherwise)
@@ -201,18 +204,21 @@ function material(mat, maps, base) { const m = materialOf(mat, maps, base); if (
   if (m.normalMap && m.clearcoat > 0) { m.clearcoatNormalMap = m.normalMap; m.clearcoatNormalScale = m.normalScale.clone(); }
   return m; }
 function materialOf(mat, maps, base) {
+  // (a drink's colour may carry its own alpha, #rrggbbaa: how much of the colour there is in it, down to none, clear)
+  let alpha = 1; if (typeof base === 'string' && /^#[0-9a-f]{8}$/i.test(base)) { alpha = parseInt(base.slice(7), 16) / 255; base = base.slice(0, 7); }
   const c = new T.Color(base), common = { map: maps.map, normalMap: maps.normalMap, roughnessMap: maps.roughnessMap, aoMap: maps.aoMap || null, normalScale: new T.Vector2(1, 1),
     ...(maps.paintMap ? { transmissionMap: maps.transmissionMap, emissive: new T.Color(0xffffff), emissiveMap: maps.paintMap, emissiveIntensity: 0.6 } : {}) };
   switch (mat) {
     // liquids: one you see through (it takes its colour with depth, as a drink does in its glass), and one you do not (milk, cream)
     // (the paler it is, the clearer: water is all but clear, and shines with what it reflects)
-    case 'liquid': { const pale = (c.r + c.g + c.b) / 3; return new T.MeshPhysicalMaterial({ ...common, color: 0xffffff, transmission: 1, thickness: 0.8, ior: 1.33, roughness: 0, attenuationColor: c, attenuationDistance: 0.35 + pale ** 3 * 2.5, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.01, envMapIntensity: 1.6 + pale * 1.2 }); }
-    case 'cream': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.5, sheenColor: c });
+    // (less of its colour, alpha below 1: it tints less with depth, down to none: clear as water, the glass behind it bent through it)
+    case 'liquid': { const pale = (c.r + c.g + c.b) / 3; return new T.MeshPhysicalMaterial({ ...common, color: 0xffffff, transmission: 1, thickness: 0.8, ior: 1.33, roughness: 0, attenuationColor: new T.Color(0xffffff).lerp(c, alpha), attenuationDistance: Math.min(80, (0.35 + pale ** 3 * 2.5) / Math.max(0.02, alpha) ** 1.6), specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.01, envMapIntensity: 1.6 + pale * 1.2 }); }
+    case 'cream': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.5, sheenColor: c, ...(alpha < 1 ? { transmission: 1 - alpha, thickness: 0.8, ior: 1.33 } : {}) });
     // a liquid you cannot see through that turns from white to a colour and back, a new colour each time, and a
     // glossy one in its own colour (a syrup, a shot sunk in a drink: drawn so it shows through a clear drink round it)
     // (its tint: what a drawing of it sets, frame by frame; see ui/drink3d.js)
     case 'chromatic': { const m = new T.MeshPhysicalMaterial({ ...common, color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.06, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, iridescence: 1, iridescenceIOR: 1.6, iridescenceThicknessRange: [200, 800], sheen: 1, sheenColor: new T.Color(0xffffff), envMapIntensity: 2 }); m.userData.chromatic = true; return m; }
-    case 'syrup': return new T.MeshPhysicalMaterial({ ...common, color: rich(base), roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02, emissive: rich(base).multiplyScalar(0.35), sheen: 0.4, sheenColor: hi(c, 0.5), envMapIntensity: 1.8 });
+    case 'syrup': return new T.MeshPhysicalMaterial({ ...common, ...(alpha < 1 ? { transmission: 1 - alpha, thickness: 0.8, ior: 1.4 } : {}), color: rich(base), roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02, emissive: rich(base).multiplyScalar(0.35), sheen: 0.4, sheenColor: hi(c, 0.5), envMapIntensity: 1.8 });
     // ice: water frozen clear, its inside crazed with fine cracks and caught bubbles (its relief: GRAIN.ice), bright where
     // it meets the light and cool where it does not (it is drawn as solid, so it shows through the clear drink it floats in)
     // a cut gem: faceted, its own colour all through, fire in its facets (seen through a clear drink as ice is)
@@ -229,22 +235,24 @@ function materialOf(mat, maps, base) {
     case 'diamond': return new T.MeshPhysicalMaterial({ ...common, color: 0xffffff, transmission: 1, thickness: 0.8, ior: 2.42, dispersion: 1.2, roughness: 0, specularIntensity: 1, envMapIntensity: 3, iridescence: 0.25, iridescenceIOR: 1.6 });
     case 'bone': return new T.MeshPhysicalMaterial({ ...common, color: maps.map ? 0xffffff : c, roughness: 0.55, sheen: 0.5, sheenColor: new T.Color(0xfff2d6), clearcoat: 0.15, clearcoatRoughness: 0.4 });
     // cloth and hide: the weave or grain is the surface's own relief (maps.normalMap from grainMap), the colour its dye
-    case 'leather': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35, sheen: 0.25, sheenColor: hi(c, 0.4), normalScale: new T.Vector2(0.9, 0.9) });
-    case 'suede': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 1, sheen: 1, sheenRoughness: 0.9, sheenColor: hi(c, 0.5), normalScale: new T.Vector2(0.5, 0.5) });
-    case 'velvet': return new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.55), roughness: 1, sheen: 1, sheenRoughness: 0.35, sheenColor: hi(c, 0.55), normalScale: new T.Vector2(0.35, 0.35) });
-    case 'silk': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.32, sheen: 1, sheenRoughness: 0.25, sheenColor: hi(c, 0.7), anisotropy: 0.9, anisotropyRotation: 0.6, envMapIntensity: 1.5, normalScale: new T.Vector2(0.25, 0.25) });
-    case 'denim': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.9, sheen: 0.4, sheenColor: hi(c, 0.6), normalScale: new T.Vector2(1.2, 1.2) });
-    case 'canvas': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.95, sheen: 0.2, sheenColor: hi(c, 0.5), normalScale: new T.Vector2(1.3, 1.3) });
-    case 'wool': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 1, sheen: 0.9, sheenRoughness: 0.8, sheenColor: hi(c, 0.45), normalScale: new T.Vector2(0.9, 0.9) });
-    case 'paper': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.82, sheen: 0.15, sheenColor: hi(c, 0.6), normalScale: new T.Vector2(0.35, 0.35) });
+    case 'leather': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35, sheen: 0.25, sheenColor: lift(c, 0.4), normalScale: new T.Vector2(0.9, 0.9) });
+    case 'suede': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 1, sheen: 1, sheenRoughness: 0.9, sheenColor: lift(c, 0.5), normalScale: new T.Vector2(0.5, 0.5) });
+    case 'velvet': return new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.55), roughness: 1, sheen: 1, sheenRoughness: 0.35, sheenColor: lift(c, 0.55), normalScale: new T.Vector2(0.35, 0.35) });
+    // silk: a soft lustre in its own colour (a sheen of its dye, a little brighter where the light runs along the weave),
+    // not a plastic's white glare: its specular is weak and tinted, its reflections of the room faint
+    case 'silk': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.5, sheen: 1, sheenRoughness: 0.4, sheenColor: lift(c, 0.8), specularIntensity: 0.45, specularColor: lift(c, 0.7), anisotropy: 0.35, anisotropyRotation: 0.6, envMapIntensity: 0.8, normalScale: new T.Vector2(0.12, 0.12) });
+    case 'denim': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.9, sheen: 0.4, sheenColor: lift(c, 0.6), normalScale: new T.Vector2(1.2, 1.2) });
+    case 'canvas': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.95, sheen: 0.2, sheenColor: lift(c, 0.5), normalScale: new T.Vector2(1.3, 1.3) });
+    case 'wool': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 1, sheen: 0.9, sheenRoughness: 0.8, sheenColor: lift(c, 0.45), normalScale: new T.Vector2(0.9, 0.9) });
+    case 'paper': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.82, sheen: 0.15, sheenColor: lift(c, 0.6), normalScale: new T.Vector2(0.35, 0.35) });
     // the exotic hides: glossy, the scales standing up in the light (their relief), their tops polished and their seams dull
-    case 'croc': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('croc'), color: c, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.8, sheen: 0.3, sheenColor: hi(c, 0.4), normalScale: new T.Vector2(1, 1) });
+    case 'croc': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('croc'), color: c, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.8, sheen: 0.3, sheenColor: lift(c, 0.4), normalScale: new T.Vector2(1, 1) });
     case 'snake': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('snake'), color: c, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.8, iridescence: 0.4, iridescenceIOR: 1.5, normalScale: new T.Vector2(1, 1) });
     // dragonhide: scales like a reptile's but thicker, a sheen of colour moving over them, their tops worn bright
-    case 'dragon': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('dragon'), color: c, roughness: 0.2, metalness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.12, envMapIntensity: 1.9, iridescence: 0.7, iridescenceIOR: 1.7, iridescenceThicknessRange: [250, 700], sheen: 0.4, sheenColor: hi(c, 0.5) });
+    case 'dragon': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('dragon'), color: c, roughness: 0.2, metalness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.12, envMapIntensity: 1.9, iridescence: 0.7, iridescenceIOR: 1.7, iridescenceThicknessRange: [250, 700], sheen: 0.4, sheenColor: lift(c, 0.5) });
     // duct tape: a silvery coating, half shiny, over a cloth scrim that shows through it
     case 'tape': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('tape'), color: c, metalness: 0.32, roughness: 0.46, clearcoat: 0.2, clearcoatRoughness: 0.45, envMapIntensity: 0.95 });
-    case 'fur': return new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.7), roughness: 1, sheen: 1, sheenRoughness: 0.5, sheenColor: hi(c, 0.5), normalScale: new T.Vector2(1.8, 1.8) });
+    case 'fur': return new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.7), roughness: 1, sheen: 1, sheenRoughness: 0.5, sheenColor: lift(c, 0.5), normalScale: new T.Vector2(1.8, 1.8) });
     case 'vinyl': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.7, normalScale: new T.Vector2(0.15, 0.15) });
     default: return new T.MeshPhysicalMaterial({ ...common, color: maps.map ? 0xffffff : c, roughness: 0.36, clearcoat: 0.6, clearcoatRoughness: 0.12, sheen: 0.15, sheenColor: new T.Color(0xffffff) });
   }
@@ -376,7 +384,7 @@ const GRAIN = {
   leather: (u, v) => { let h = 1; for (let k = 0; k < 3; k++) h = Math.min(h, near(u, v, 9 + k * 7, 1 + k, 2 + k)[0] * (1 + k * 0.6)); return h; },
   suede: (u, v) => cell(Math.floor(u * 180), Math.floor(v * 180), 1) * 0.5,
   velvet: (u, v) => cell(Math.floor(u * 220), Math.floor(v * 90), 3) * 0.35,
-  silk: (u, v) => 0.5 + 0.5 * Math.sin((u * 3 + Math.sin(v * Math.PI * 2) * 0.25) * Math.PI * 2) * 0.25, // (every wave a whole number to the tile: it tiles without a seam)
+  silk: (u, v) => 0.5 + 0.12 * Math.sin((u * 2 + v) * Math.PI * 2 * 90), // a satin weave: fine floats running one way, too fine to see but in how it catches the light (no broad waves: those would be light painted on)
   denim: (u, v) => 0.5 + 0.5 * Math.sin((u + v) * Math.PI * 2 * 40) + cell(Math.floor(u * 160), Math.floor(v * 160), 5) * 0.3, // a diagonal twill
   canvas: (u, v) => Math.max(Math.abs(Math.sin(u * Math.PI * 34)), Math.abs(Math.sin(v * Math.PI * 34))), // a plain weave
   wool: (u, v) => cell(Math.floor(u * 70 + Math.sin(v * Math.PI * 12) * 2), Math.floor(v * 70), 7) * 0.6 + cell(Math.floor(u * 200), Math.floor(v * 200), 9) * 0.4,
@@ -430,7 +438,7 @@ function heightOf(mat) {
 // how deep each grain's relief stands (its slope at full height, per tile), how rough its high and its low points are,
 // and how much its hollows are shut away from the light
 const BUMP = { dragon: 3.4, tape: 1.3, leather: 1.5, suede: 0.7, velvet: 0.6, silk: 0.5, denim: 1.1, canvas: 0.9, wool: 0.6, vinyl: 0.5, paper: 0.7, croc: 3.4, snake: 2.6, metal: 0.6, fur: 1.4, sparkling: 1.5, glimmering: 0.5, ice: 1.4 };
-const ROUGH = { dragon: [0.12, 0.62], tape: [0.38, 0.55], leather: [0.36, 0.74], suede: [0.92, 1], velvet: [0.9, 1], silk: [0.24, 0.42], denim: [0.8, 0.98], canvas: [0.86, 1], wool: [0.94, 1], vinyl: [0.08, 0.2], paper: [0.76, 0.92],
+const ROUGH = { dragon: [0.12, 0.62], tape: [0.38, 0.55], leather: [0.36, 0.74], suede: [0.92, 1], velvet: [0.9, 1], silk: [0.38, 0.5], denim: [0.8, 0.98], canvas: [0.86, 1], wool: [0.94, 1], vinyl: [0.08, 0.2], paper: [0.76, 0.92],
   croc: [0.08, 0.6], snake: [0.1, 0.5], metal: [0.09, 0.22], fur: [0.9, 1], sparkling: [0.2, 0.42], glimmering: [0.1, 0.16], ice: [0.01, 0.14] };
 const HOLLOW = { dragon: 0.65, croc: 0.6, snake: 0.55, leather: 0.35, denim: 0.35, canvas: 0.35, wool: 0.3, fur: 0.4, suede: 0.2, velvet: 0.25, ice: 0.12, sparkling: 0.15 };
 const canvasOf = (paint) => { const N = GRAIN_N, cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), img = cx.createImageData(N, N);
@@ -463,7 +471,9 @@ function toneMap(mat) {
   const tex = tiled(canvasOf((x, y, d, i) => { const h = H[y * N + x]; d[i] = d[i + 1] = d[i + 2] = Math.min(255, (tape ? tape(y) : (TONE[mat] || 0.7) + (1 - (TONE[mat] || 0.7)) * Math.sqrt(h)) * 255); }), mat); tex.colorSpace = T.SRGBColorSpace; TONES.set(mat, tex); return tex;
 }
 // the maps a body of a material takes from its grain (if it has one)
-const grained = (mat) => { const sf = surfMap(mat); return { map: null, normalMap: grainMap(mat), roughnessMap: sf, aoMap: sf, grained: !!sf }; };
+// (cloth and hide take no shadow painted into their grain: the light on them is the room's, falling on their relief)
+const CLOTH = new Set(['leather', 'croc', 'snake', 'dragon', 'tape', 'suede', 'velvet', 'fur', 'silk', 'denim', 'canvas', 'wool', 'vinyl', 'paper']);
+const grained = (mat) => { const sf = surfMap(mat); return { map: null, normalMap: grainMap(mat), roughnessMap: sf, aoMap: CLOTH.has(mat) ? null : sf, grained: !!sf }; };
 export const MATERIAL_IDS = [...new Set(['plastic', 'glass', 'metal', 'sparkling', 'glimmering', 'swirling', 'diamond', 'bone', 'liquid', 'cream', 'chromatic', 'syrup', 'gem', ...Object.keys(GRAIN)])]; // every material the renderer knows
 const SWATCHES = new Map();
 // A picture of the material in a colour, as a URL (a data: image), or null where the renderer is not there (the CSS

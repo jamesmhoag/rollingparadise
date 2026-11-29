@@ -2565,6 +2565,8 @@ export default {
   "help.gear.f.liquid": "What it is like: clear (you see what is in it), creamy, glossy and deep, or every colour at once.",
   "gear.f.liquidColor": "Drink colour",
   "help.gear.f.liquidColor": "The drink's colour.",
+  "gear.f.liquidAlpha": "Colour strength",
+  "help.gear.f.liquidAlpha": "How much of its colour the drink has: all of it, less (more see-through), or none (clear as water, the glass behind bent through it). A creamy or glossy drink turns translucent.",
   "gear.f.layer": "Layer on top",
   "help.gear.f.layer": "A second colour floating on it (cream on coffee): on or off, and its colour.",
   "gear.f.foam": "Head",
