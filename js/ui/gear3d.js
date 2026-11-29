@@ -16,6 +16,9 @@ import { unfold } from './thing.js';
 import { SYMBOLS } from './symbols.js';
 import { drinkModel } from './drink3d.js';
 import { FINISHES } from '../content/finishes.js';
+import { FONTS } from '../content/assets.js';
+// a canvas font in one of the game's faces (content/assets.js), the fallback after it
+const faceOf = (id, fallback) => `${FONTS[id] ? `"${FONTS[id].family}", ` : ''}${fallback}`;
 
 let T = null;
 const U = 1 / 40; // scene units per px of a piece's own drawing: a wallet sits in the room about as large as a die
@@ -750,7 +753,7 @@ function stamp(m, w, h, { x0, y0, k, zAt, hgt, r = 3, back = false, mirror = fal
   return g;
 }
 // letters drawn round an arc (a rocker: arching up, or down), in a bold face
-function arcText(cx, text, X, Y, R, up, size) { cx.save(); cx.font = `900 ${size}px "Arial Black", Impact, "Helvetica Neue", sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+function arcText(cx, text, X, Y, R, up, size, font) { cx.save(); cx.font = `900 ${size}px ${faceOf(font, '"Arial Black", Impact, "Helvetica Neue", sans-serif')}`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   const chars = [...text], widths = chars.map((c) => cx.measureText(c).width + size * 0.06), total = widths.reduce((a, b) => a + b, 0); let a = -total / 2 / R;
   for (let i = 0; i < chars.length; i++) { const da = widths[i] / R, mid = a + da / 2; cx.save(); if (up) { cx.translate(X + R * Math.sin(mid), Y - R * Math.cos(mid)); cx.rotate(mid); } else { cx.translate(X + R * Math.sin(mid), Y + R * Math.cos(mid)); cx.rotate(-mid); } cx.fillText(chars[i], 0, 0); cx.restore(); a += da; }
   cx.restore(); }
@@ -840,7 +843,7 @@ function jacketWork(all, L, F, B, CX, CY) {
       for (const run of runs) if (run.length > 1) all.add(stitches(run, (x, y) => zs(x + CX, y + CY) + (back ? -0.62 : 0.62), thread(L.elbows.color), { gap: 1.2, long: 0.7, thick: 0.18, closed: false, under: back })); } }
   // the letter: on the left of the chest (your right, facing it), on its felt
   if (L.letter) { const w = 10 * K, h = 11 * K, cx0 = 40.2, cy0 = L.collar === 'lapel' ? 30.5 : 20.8, n = L.letter.text.length, size = h * (n > 1 ? 0.78 / Math.sqrt(n) : 0.92);
-    const m = maskOf(w, h, (c) => { c.font = `900 ${size}px Georgia, "Times New Roman", serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = size * 0.08; c.lineJoin = 'round'; c.fillText(L.letter.text, w / 2, h / 2 + size * 0.04); c.strokeText(L.letter.text, w / 2, h / 2 + size * 0.04); });
+    const m = maskOf(w, h, (c) => { c.font = `900 ${size}px ${faceOf(L.letter.font, 'Georgia, "Times New Roman", serif')}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = size * 0.08; c.lineJoin = 'round'; c.fillText(L.letter.text, w / 2, h / 2 + size * 0.04); c.strokeText(L.letter.text, w / 2, h / 2 + size * 0.04); });
     const o = { x0: cx0 - w / K / 2 - CX, y0: cy0 - h / K / 2 - CY, zAt: (x, y) => zF(x + CX, y + CY) };
     lay(grown(m, w, h, 4.5), w, h, { ...o, hgt: 0.25, r: 2 }, 'wool', L.letter.edge); lay(m, w, h, { ...o, hgt: 0.7, r: 5, lift: 0.2 }, L.letter.mat, L.letter.color); }
   // the back patch: rockers over and under, the symbol between, on a patch with a rolled edge; read from behind
@@ -851,7 +854,7 @@ function jacketWork(all, L, F, B, CX, CY) {
         c.closePath(); return { Cy, Rr }; };
       const parts = [];
       if (P.top) parts.push(['top', true, yTop]); if (P.bottom) parts.push(['bottom', false, h - K * 0.5]);
-      for (const [k, up, y] of parts) { const { Cy, Rr } = rocker(up, y); if (kind === 'base') c.fill(); else if (kind === 'edge') { c.lineWidth = 0.9 * K; c.stroke(); } else arcText(c, P[k], X, Cy, Rr - band / 2, up, Math.min(band * 0.62, (2 * (Rr - band / 2) * Math.sin(a) * 0.9) / Math.max(1, P[k].length * 0.74))); }
+      for (const [k, up, y] of parts) { const { Cy, Rr } = rocker(up, y); if (kind === 'base') c.fill(); else if (kind === 'edge') { c.lineWidth = 0.9 * K; c.stroke(); } else arcText(c, P[k], X, Cy, Rr - band / 2, up, Math.min(band * 0.62, (2 * (Rr - band / 2) * Math.sin(a) * 0.9) / Math.max(1, P[k].length * 0.74)), P.font); }
       if (P.symbol) { const sy = h / 2 + (P.top ? 0 : -2 * K) + (P.bottom ? 0 : 2 * K), r = 7.2 * K; c.beginPath(); c.arc(X, sy, r, 0, Math.PI * 2);
         if (kind === 'base') c.fill(); else if (kind === 'edge') { c.lineWidth = 0.9 * K; c.stroke(); } else symbolAt(c, P.symbol, X, sy, r * 1.45); } };
     const o = { x0: cx0 - w / K / 2 - CX, y0: top - CY, zAt: (x, y) => zB(x + CX, y + CY), back: true, mirror: true };
@@ -939,7 +942,7 @@ function packModel(L) {
   c.fillStyle = L.label.color; c.fillRect(0, bandY, cw, bandH); c.fillStyle = mix(ia, 0.9); c.fillRect(0, bandY - 5, cw, 5); c.fillRect(0, bandY + bandH, cw, 5);
   const sym = SYMBOLS[L.symbol?.id], sz = chh * 0.24 * (L.symbol?.size ?? 1); // (as big as the look says, where it says: moved from over the band by x, y)
   if (sym) { c.save(); c.translate(cw / 2 - sz / 2 + (L.symbol.x || 0) * cw * 0.42, bandY - chh * 0.24 * 1.15 + (chh * 0.24 - sz) / 2 + (L.symbol.y || 0) * chh * 0.45); c.scale(sz / 24, sz / 24); c.lineWidth = 2.4; c.lineJoin = c.lineCap = 'round'; c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 6; c.strokeStyle = L.symbol.color; c.stroke(new Path2D(sym.d)); for (const [x, y] of sym.dots || []) { c.beginPath(); c.arc(x, y, 1.8, 0, 7); c.fillStyle = L.symbol.color; c.fill(); } c.restore(); }
-  c.fillStyle = L.ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${Math.round(bandH * 0.42)}px "Fredoka", "Trebuchet MS", sans-serif`; c.fillText((L.name || '').toUpperCase(), cw / 2, bandY + bandH / 2, cw * 0.9);
+  c.fillStyle = L.ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${Math.round(bandH * 0.42)}px ${faceOf(L.font, '"Fredoka", "Trebuchet MS", sans-serif')}`; c.fillText((L.name || '').toUpperCase(), cw / 2, bandY + bandH / 2, cw * 0.9);
   const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
   const printed = new T.Mesh(print, new T.MeshPhysicalMaterial({ map: tex, transparent: true, alphaTest: 0.02, roughness: 0.3, metalness: L.print.shine, clearcoat: 1, clearcoatRoughness: 0.15, polygonOffset: true, polygonOffsetFactor: -2 }));
   all.add(printed);

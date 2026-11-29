@@ -6,6 +6,7 @@
 // breaks: how a thing made of it fails when its sign goes dark (ui/sign.js): 'shatter' (pieces fall, what is left is
 // broken through), 'crack' (it stays, split), 'dent' (it dulls and buckles), 'dull' (it only goes dark and limp).
 // thick: how thick a card, a pass, a wallet or a jacket of it is, against card stock at 1 (ui/thing.js).
+import { FONTS } from './assets.js';
 export const FINISHES = {
   // the dice materials
   plastic: { name: 'Plastic', kind: 'dice', breaks: 'crack', thick: 1.6, text: 'Glossy and even, a soft highlight.' },
@@ -75,7 +76,9 @@ const clamp = (k, v, d) => { const [lo, hi] = LOOK_BOUNDS[k]; const n = Number(v
 // a look's emblem: a symbol, its colour and the material it is made of (none: drawn plain)
 // a mark worked into its surface (ui/dice3d.js marked): words and a symbol, etched, embossed, engraved or burnt in
 export const MARK_HOWS = { etch: 'Etched (the shine dulled to a frost)', emboss: 'Embossed (pressed up)', engrave: 'Engraved (cut in)', burn: 'Burnt in' };
-const markOf = (M) => (M && (M.text || M.symbol) ? { text: String(M.text || '').replace(/[\u0000-\u001f]/g, '').slice(0, 14), symbol: typeof M.symbol === 'string' ? M.symbol : '', how: MARK_HOWS[M.how] ? M.how : 'engrave' } : null);
+// (its words in any of the game's faces, as a sign's are: content/assets.js FONTS; each piece has one that suits it)
+const faceOr = (f, d) => (FONTS[f] ? f : d);
+const markOf = (M, font = 'engraved') => (M && (M.text || M.symbol) ? { text: String(M.text || '').replace(/[\u0000-\u001f]/g, '').slice(0, 14), symbol: typeof M.symbol === 'string' ? M.symbol : '', how: MARK_HOWS[M.how] ? M.how : 'engrave', font: faceOr(M.font, font) } : null);
 const emblem = (L) => (L.symbol?.id ? { id: L.symbol.id, color: L.symbol.color || '#ffffff', mat: FINISHES[L.symbol.mat] ? L.symbol.mat : '' } : null);
 // a part of a piece ({ mat, color }): its own, or the piece's
 const part = (P, mat, color) => ({ mat: FINISHES[P?.mat] ? P.mat : mat, color: P?.color || color });
@@ -108,8 +111,8 @@ export function jacketLook(id, J = {}, journey = 0) {
     badges: Math.min(10, L.badges === 'journey' || (L.badges == null && /sports|leather/.test(nm)) ? journey : Math.max(0, L.badges | 0)), journey: L.badges === 'journey' || (L.badges == null && /sports|leather/.test(nm)),
     // patches at the elbows (a reading jacket's, unless turned off), a letter on the chest (a sports jacket's), a club's patch on the back (a leather one's)
     elbows: (L.elbows?.on ?? /reading/.test(nm)) ? part(L.elbows, 'suede', '#5e3d24') : null,
-    letter: (L.letter?.on ?? /sports/.test(nm)) ? { text: words(L.letter?.text, 3, 'R').toUpperCase(), mat: FINISHES[L.letter?.mat] ? L.letter.mat : 'wool', color: hex(L.letter?.color, '#f4efe2'), edge: hex(L.letter?.edge, '#c8102e') } : null,
-    patch: (L.patch?.on ?? /leather/.test(nm)) ? { top: words(L.patch?.top, 18, 'ROLLING').toUpperCase(), bottom: words(L.patch?.bottom, 18, 'PARADISE').toUpperCase(), symbol: L.patch && 'symbol' in L.patch ? (typeof L.patch.symbol === 'string' && L.patch.symbol ? L.patch.symbol : null) : 'skull',
+    letter: (L.letter?.on ?? /sports/.test(nm)) ? { text: words(L.letter?.text, 3, 'R').toUpperCase(), font: faceOr(L.letter?.font, 'varsity'), mat: FINISHES[L.letter?.mat] ? L.letter.mat : 'wool', color: hex(L.letter?.color, '#f4efe2'), edge: hex(L.letter?.edge, '#c8102e') } : null,
+    patch: (L.patch?.on ?? /leather/.test(nm)) ? { font: faceOr(L.patch?.font, 'club'), top: words(L.patch?.top, 18, 'ROLLING').toUpperCase(), bottom: words(L.patch?.bottom, 18, 'PARADISE').toUpperCase(), symbol: L.patch && 'symbol' in L.patch ? (typeof L.patch.symbol === 'string' && L.patch.symbol ? L.patch.symbol : null) : 'skull',
       color: hex(L.patch?.color, '#141414'), ink: hex(L.patch?.ink, '#f2f2f2'), edge: hex(L.patch?.edge, '#c9c9c9') } : null };
 }
 // a new wallet or jacket from the Gear maker starts as this
@@ -166,7 +169,7 @@ export function drinkLook(d = {}) {
     crustColor: hex(K.crustColor, CRUST_COLORS[K.crust] || '#ffffff'), art: pick(DRINK_ART, K.art), artColor: hex(K.artColor, '#7a4a2a'), sprinkles: K.sprinkles === 'rainbow' || K.sprinkles === 'one' ? K.sprinkles : null, sprinkleColor: hex(K.sprinkleColor, '#ff5fa8'),
     whip: !!K.whip, whipColor: hex(K.whipColor, '#fffdf6'), boba: Math.max(0, Math.min(30, K.boba | 0)), bobaColor: hex(K.bobaColor, '#3a2416'), bobaMix: !!K.bobaMix,
     gems: Math.max(0, Math.min(3, K.gems | 0)), gemColor: hex(K.gemColor, '#ffffff'), coins: Math.max(0, Math.min(6, K.coins | 0)), coinColor: hex(K.coinColor, '#e8c35a'), fizzColor: hex(K.fizzColor, '#f6fcff'), foamColor: hex(K.foamColor, '#fffaf0'),
-    mark: markOf(K.mark), toy: pick(DRINK_TOYS, K.toy), toyColor: hex(K.toyColor, K.toy === 'diver' ? '#ffd23d' : K.toy === 'duck' ? '#ffd23d' : '#ff7a45') };
+    mark: markOf(K.mark, 'cocktail'), toy: pick(DRINK_TOYS, K.toy), toyColor: hex(K.toyColor, K.toy === 'diver' ? '#ffd23d' : K.toy === 'duck' ? '#ffd23d' : '#ff7a45') };
 }
 
 // ---------- foil packs ----------
@@ -193,5 +196,5 @@ export function packLook(q, P = {}) {
   if (sym) Object.assign(sym, { size: num(L.symbol?.size, 0.4, 2.5, 1), x: num(L.symbol?.x, -1, 1, 0), y: num(L.symbol?.y, -1, 1, 0) });
   return { mat, color, print, label: part(L.label, 'paper', '#160f2a'), ink: L.ink || '#ffffff', crimp: part(L.crimp, mat, color),
     symbol: sym,
-    wrinkle: Math.max(0, Math.min(1, Number.isFinite(+L.wrinkle) ? +L.wrinkle : 0.4)), tear: L.tear || '#ff5f6a', name: P.name || '' };
+    font: faceOr(L.font, 'comic'), wrinkle: Math.max(0, Math.min(1, Number.isFinite(+L.wrinkle) ? +L.wrinkle : 0.4)), tear: L.tear || '#ff5f6a', name: P.name || '' };
 }

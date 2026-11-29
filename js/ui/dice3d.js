@@ -511,10 +511,10 @@ export function symbolAt(cx, id, x, y, size) { const S = SYMBOLS[id]; if (!S) re
   cx.stroke(new Path2D(S.d)); for (const [a, b] of S.dots || []) { cx.beginPath(); cx.arc(a, b, 1.7, 0, Math.PI * 2); cx.fill(); } cx.restore(); }
 const MARKS = new Map();
 function markMap(mark) {
-  const key = `${mark.text}|${mark.symbol}|${mark.how}`; if (MARKS.has(key)) return MARKS.get(key);
+  const key = `${mark.text}|${mark.symbol}|${mark.how}|${mark.font}`, face = `${D.FONTS[mark.font] ? `"${D.FONTS[mark.font].family}", ` : ''}Georgia, "Times New Roman", serif`; // (in the face its look gives it) if (MARKS.has(key)) return MARKS.get(key);
   const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), words = mark.text || '', both = !!(words && SYMBOLS[mark.symbol]);
   if (SYMBOLS[mark.symbol]) symbolAt(cx, mark.symbol, N / 2, both ? N * 0.36 : N / 2, both ? N * 0.5 : N * 0.78);
-  if (words) { let size = both ? N * 0.2 : N * 0.34; cx.font = `800 ${size}px Georgia, "Times New Roman", serif`; const wd = cx.measureText(words).width; if (wd > N * 0.9) { size *= (N * 0.9) / wd; cx.font = `800 ${size}px Georgia, "Times New Roman", serif`; }
+  if (words) { let size = both ? N * 0.2 : N * 0.34; cx.font = `800 ${size}px ${face}`; const wd = cx.measureText(words).width; if (wd > N * 0.9) { size *= (N * 0.9) / wd; cx.font = `800 ${size}px ${face}`; }
     cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#000'; cx.fillText(words, N / 2, both ? N * 0.8 : N / 2); }
   const a = cx.getImageData(0, 0, N, N).data, M = new Float32Array(N * N); for (let i = 0; i < M.length; i++) M[i] = a[i * 4 + 3] / 255;
   // (its relief: rising over 4 texels in from its edge, a little blurred so its slopes are smooth)

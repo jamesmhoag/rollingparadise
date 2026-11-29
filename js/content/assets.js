@@ -16,6 +16,14 @@ export const FONTS = {
   inline: { family: "Bungee Inline", files: ["assets/fonts/bungee-inline-latin-400-normal.woff2"], license: "assets/fonts/OFL-bungee-inline.txt" },
   saloon: { family: "Rye", files: ["assets/fonts/rye-latin-400-normal.woff2"], license: "assets/fonts/OFL-rye.txt" },
   board: { family: "VT323", files: ["assets/fonts/vt323-latin-400-normal.woff2"], license: "assets/fonts/OFL-vt323.txt" },
+  // fonts for what gear is: a letterman's varsity block, a tuxedo's engraved script, a cocktail bar's, a foil pack's comic
+  // lettering, a club's blackletter patch, an engraved wallet's capitals
+  varsity: { family: "Graduate", files: ["assets/fonts/graduate-latin-400-normal.woff2"], license: "assets/fonts/OFL-graduate.txt" },
+  formal: { family: "Pinyon Script", files: ["assets/fonts/pinyon-script-latin-400-normal.woff2", "assets/fonts/pinyon-script-latin-ext-400-normal.woff2"], license: "assets/fonts/OFL-pinyon-script.txt" },
+  cocktail: { family: "Lobster", files: ["assets/fonts/lobster-latin-400-normal.woff2", "assets/fonts/lobster-latin-ext-400-normal.woff2"], license: "assets/fonts/OFL-lobster.txt" },
+  comic: { family: "Bangers", files: ["assets/fonts/bangers-latin-400-normal.woff2", "assets/fonts/bangers-latin-ext-400-normal.woff2"], license: "assets/fonts/OFL-bangers.txt" },
+  club: { family: "Pirata One", files: ["assets/fonts/pirata-one-latin-400-normal.woff2", "assets/fonts/pirata-one-latin-ext-400-normal.woff2"], license: "assets/fonts/OFL-pirata-one.txt" },
+  engraved: { family: "Cinzel", files: ["assets/fonts/cinzel-latin-400-normal.woff2", "assets/fonts/cinzel-latin-ext-400-normal.woff2"], license: "assets/fonts/OFL-cinzel.txt" },
 };
 
 // Each Roller's neon sign at the table, and the House's, set in Build mode (Neon): a pair of colours for each part (the
