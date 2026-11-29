@@ -14,9 +14,9 @@ const chip = (b, kind, value, extra = {}) => ({ id: b.nextId++, kind, value, ...
   bout.phase = 'aim'; const charge = entry('charge', 9001);
   const at = () => B.validTargets(bout, s, charge).filter((x) => x.side === 1 && x.c === 1).map((x) => x.r);
   assert(at().join() === '0', 'a front trick aims at the first stack of the lane');
-  o.grid[0][1].chips.push(chip(bout, 'debt', 1, { by: s.idx }));
+  o.grid[0][1].chips.push(chip(bout, 'debt', 1, { own: s.idx }));
   assert(at().join() === '0,1', 'with your Debt on top, that stack is yours: you aim at it, or past it to the next');
-  o.grid[0][1].chips.pop(); o.grid[0][1].chips.push(chip(bout, 'debt', 1, { by: o.idx }));
+  o.grid[0][1].chips.pop(); o.grid[0][1].chips.push(chip(bout, 'debt', 1, { own: o.idx }));
   assert(at().join() === '0', 'Debt that is not yours still stands in the way');
   o.grid[0][1].chips.pop();
   // the Debt a fee leaves is the attacker's
@@ -28,7 +28,7 @@ const chip = (b, kind, value, extra = {}) => ({ id: b.nextId++, kind, value, ...
   const bidOnly = { ...charge, dice: [], bidValue: 2 }; assert(B.forecastFee(bout, s, bidOnly, { side: 1, r: 0, c: 1 })?.[0]?.fee === B.previewTotal(s, bidOnly), 'a trick with only a bid on it still forecasts its fee');
   assert(B.ownerOf(o, o.grid[0][1]) === o.idx, 'a stack with no chip of yours on top is theirs');
   // a trick that places chips on your stacks can place them on theirs that you top
-  o.grid[0][1].chips.push(chip(bout, 'debt', 1, { by: s.idx }));
+  o.grid[0][1].chips.push(chip(bout, 'debt', 1, { own: s.idx }));
   const stir = entry('stir', 9002), aims = B.validTargets(bout, s, stir);
   assert(aims.some((x) => x.side === 1 && x.r === 0 && x.c === 1), 'a stack of theirs your chip tops is yours to place on');
   assert(!aims.some((x) => x.side === 1 && x.r === 1), 'but not their stacks you do not top');
@@ -40,13 +40,13 @@ const chip = (b, kind, value, extra = {}) => ({ id: b.nextId++, kind, value, ...
   const run = R.newRun('technician', 'standard', 23), { bout } = R.startIntro(run), s = bout.sides[0], o = bout.sides[1];
   for (const row of s.grid) for (const cell of row) cell.chips = [];
   bout.phase = 'aim';
-  s.grid[0][0].chips = [chip(bout, 'std', 3), chip(bout, 'debt', 2, { by: o.idx })]; s.grid[0][1].chips = [chip(bout, 'std', 3)];
+  s.grid[0][0].chips = [chip(bout, 'std', 3), chip(bout, 'debt', 2, { own: o.idx })]; s.grid[0][1].chips = [chip(bout, 'std', 3)];
   const on = (id) => B.validTargets(bout, s, entry(id, 9100)).filter((x) => x.side === s.idx).map((x) => `${x.r}:${x.c}`);
   const over = on('empower');
   assert(!over.includes('0:0') && over.includes('0:1') && over.includes('0:2'), 'a chip laid on top: not on a stack your opponent tops; yes on your own, and on an empty space');
   assert(on('stir').includes('0:0'), 'a chip slipped under the stack: your opponent topping it does not stop it');
   for (const row of o.grid) for (const cell of row) cell.chips = [];
-  o.grid[0][2].chips = [chip(bout, 'std', 2), chip(bout, 'debt', 1, { by: s.idx })];
+  o.grid[0][2].chips = [chip(bout, 'std', 2), chip(bout, 'debt', 1, { own: s.idx })];
   const cush = B.validTargets(bout, s, entry('cushion', 9101));
   assert(!cush.some((x) => x.side === o.idx), 'an effect chip (Reducer) never goes on their side, even on a stack you top');
 }

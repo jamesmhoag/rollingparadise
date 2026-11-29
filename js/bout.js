@@ -98,12 +98,12 @@ export const wet = (cell) => cell.chips.some((ch) => ch.wet > 0);
 const MODS = ['hard', 'feather', 'regen', 'burn', 'shock', 'corrupt', 'frost', 'lava', 'petal'];
 function firstMod(cell) { for (const k of MODS) if (cell.chips.some((ch) => ch.kind === k || ((k === 'feather' || k === 'regen') && ch[k] > 0))) return k; return null; }
 export function stuck(cell, what) { const st = cell.chips.find((ch) => ch.kind === 'sticky'); if (!st) return false; if (!st.stuck) st.stuck = firstMod(cell); return st.stuck === what; }
-// Your chips are your position. A chip records the Roller who laid it (by): a Debt chip its attacker, a made chip the
-// Roller it works for; a chip with no maker belongs to the side it sits on. A stack is whoever laid its top chip.
-export const ownerOf = (side, cell) => { const top = cell.chips[cell.chips.length - 1]; return top ? top.by ?? side.idx : side.idx; };
-// Who holds a stack: the Roller whose chip is its top solid chip (what lies on it, Debt and hazards, does not hold it);
-// an empty space is its side's. A Roller whose every stack is held by the other has lost the table to them.
-export const controlOf = (side, cell) => { for (let i = cell.chips.length - 1; i >= 0; i--) { const ch = cell.chips[i]; if (!isHazard(ch) && !tiny(ch)) return ch.by ?? side.idx; } return side.idx; };
+// Your chips are your position. A chip one of your tricks laid is yours (`own`: a fee's Debt is the attacker's, a made
+// chip the Roller whose trick laid it); any other chip belongs to the side it sits on. A stack is held by whoever's chip
+// is on top of it, whatever that chip is; an empty space is its side's.
+export const ownerOf = (side, cell) => { const top = cell.chips[cell.chips.length - 1]; return top ? top.own ?? side.idx : side.idx; };
+// who holds a stack (the same reading as ownerOf). A Roller whose every stack is held by the other has lost the table to them.
+export const controlOf = ownerOf;
 export const overrun = (s) => { const st = allCells(s).filter((x) => solidCount(x.cell)); return st.length > 0 && st.every((x) => controlOf(s, x.cell) !== s.idx); };
 // a stack on the other Roller's side topped by your chip: you may place on it, and it does not stand in your way
 export const yoursThere = (s, t, r, c) => t !== s && !!t.grid[r][c].chips.length && ownerOf(t, t.grid[r][c]) === s.idx;
@@ -201,7 +201,10 @@ export const tipOf = (s, k) => Math.max(0, s.tip[k] + (occBonus(s)[k] || 0) + (s
 // Charisma, Cunning and Conviction: what occupying rows earns (occBonus) plus gear (a jacket: s.c) and food or a sip
 export const cOf = (s, k) => Math.max(0, (occBonus(s)[k] || 0) + (s.c[k] || 0) + (s.turnBonus[k] || 0));
 
-function mkChip(b, kind, value = 0, extra = {}) { return { id: b.nextId++, kind, value, ...extra }; }
+// A chip laid while one of a Roller's tricks plays (b.ctx carries the trick: zip sets it for each side's play) is that
+// Roller's own (`own`): it is how a stack is held. Chips laid by anything else (tilts, creatures, the House, another
+// chip's work, the rewards) are no one's own: they belong to the side they lie on.
+function mkChip(b, kind, value = 0, extra = {}) { const own = b.ctx?.uid != null && b.ctx.who != null ? { own: b.ctx.who } : {}; return { id: b.nextId++, kind, value, ...own, ...extra }; }
 const HAZARD_LIFE = { burn: 3, shock: 2, corrupt: 3, boom: 2, acid: 99, poison: 99, frost: 2, lava: 2, hard: 3 };
 const mkHazard = (b, kind, life) => mkChip(b, kind, 0, { life: life ?? HAZARD_LIFE[kind] });
 // The Puddle is a chip with no thickness that always sits at the bottom of its space (cell.puddle), under any stack.
@@ -1150,7 +1153,7 @@ function joinedAt(chips, i) { const S = solidIdx(chips), lo = S.filter((k) => k 
   const a = chips[lo], z = chips[hi]; return (!!a.frozen && !!z.frozen) || (isSticky(a) && isSticky(z)) || chips.slice(lo, hi + 1).some((ch) => ch.kind === 'sticky'); }
 // the depths a trick's chip may go in at on the stack at (r, c) of side t, shallowest first
 export function depthsAt(b, s, e, t, r, c, total = previewTotal(s, e)) {
-  const R = TRICKS[e.trick.id].roll, chips = t.grid[r][c].chips, S = solidIdx(chips), mine = (ch) => (ch.by ?? t.idx) === s.idx; if (!S.length) return []; // it slips into a stack: an empty space has none
+  const R = TRICKS[e.trick.id].roll, chips = t.grid[r][c].chips, S = solidIdx(chips), mine = (ch) => (ch.own ?? t.idx) === s.idx; if (!S.length) return []; // it slips into a stack: an empty space has none
   const most = R.depth === 'roll' ? total : R.depth == null || R.depth === 'any' ? S.length : Math.max(0, Math.round(+R.depth) || 0), out = [];
   for (let d = 0; d <= Math.min(most, S.length); d++) { const i = depthIndex(chips, d); if (i == null || joinedAt(chips, i)) continue;
     if (R.mine && (d ? S.slice(S.length - d).some((k) => !mine(chips[k])) : S.length && !mine(chips[S[S.length - 1]]))) continue;
@@ -2450,7 +2453,7 @@ export function forecastMove(b, s, e, at) {
   const sim = { ...b, rng: new RNG(1), fx: {}, log: [], nextId: 1e9, stage: clone(b.stage), pit: clone(b.pit || [[], []]), gone: clone(b.gone || [[], []]), sides: b.sides.map((x) => ({ ...x, grid: clone(x.grid), madeNew: [] })), creatures: [] };
   const before = posOf(b), total = previewTotal(s, e), further = bonusMet(s, e) && def.bonus.k === 'further' ? total : 0, laid = [];
   landing(b, s, e, at).forEach((x, k) => { if (!x.ch || x.nofit) return; const t = sim.sides[x.side], cell = t.grid[x.r][x.c];
-    const ch = { id: -1 - k, kind: 'made', model: def.roll.chip, value: 0, power: x.amt || total, by: s.idx, ...(further ? { further } : {}) }; cell.chips.splice(Math.min(x.lvl ?? cell.chips.length, cell.chips.length), 0, ch); laid.push({ t, ch, from: { side: x.side, r: x.r, c: x.c, lvl: x.lvl } }); });
+    const ch = { id: -1 - k, kind: 'made', model: def.roll.chip, value: 0, power: x.amt || total, by: s.idx, own: s.idx, ...(further ? { further } : {}) }; cell.chips.splice(Math.min(x.lvl ?? cell.chips.length, cell.chips.length), 0, ch); laid.push({ t, ch, from: { side: x.side, r: x.r, c: x.c, lvl: x.lvl } }); });
   let waits = false;
   for (const L of laid) for (const A of acts) { const p = whereIs(sim, L.t, L.ch.id); if (!p || p.col != null) continue; const atM = { r: p.r, c: p.c, i: p.i, cell: p.cell, ch: L.ch };
     if (!moveStacks(sim, L.t, atM, A, reachOf(sim, L.t, atM, M)).done) waits = true; }

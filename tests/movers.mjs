@@ -5,7 +5,7 @@ import * as R from '../js/run.js'; import * as B from '../js/bout.js'; import * 
 const fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
 const drain = (g) => { const out = []; for (const st of g) out.push(st); return out; };
 const table = (cls = 'hustler', seed = 11) => { const run = R.newRun(cls, 'standard', seed); R.enterFloor(run, 1); run.purse = 3000; const { bout } = R.startTable(run, R.newPrep(run, 'table', 0)); return { bout, me: bout.sides[0], opp: bout.sides[1] }; };
-const std = (b, v, by) => ({ id: b.nextId++, kind: 'std', value: v, ...(by != null ? { by } : {}) });
+const std = (b, v, by) => ({ id: b.nextId++, kind: 'std', value: v, ...(by != null ? { own: by } : {}) });
 const clear = (s) => { for (const row of s.grid) for (const cell of row) cell.chips = []; };
 const vals = (cell) => cell.chips.map((c) => (c.kind === 'std' ? c.value : c.kind === 'made' ? c.model[0].toUpperCase() : c.kind[0])).join('');
 const entry = (id, dice, target) => ({ uid: 700 + dice.length, trick: { id, q: 1 }, dice: dice.map((v) => ({ value: v, type: D.TRICKS[id].die })), bid: [], bidValue: 0, paid: [], lingerLeft: 0, state: 'play', target, stack: [] });
@@ -104,9 +104,9 @@ ok(['drag', 'avoid', 'advance'].every((id) => D.MADE_CHIPS[id].lasts === 'done' 
 }
 // ---------- holding every stack a Roller has wins the table ----------
 { const T = table(), { bout, me, opp } = T; clear(me); clear(opp);
-  me.grid[2][1].chips = [std(bout, 5), std(bout, 1, 1)]; me.grid[3][2].chips = [std(bout, 2), { id: bout.nextId++, kind: 'debt', value: 3, by: 1 }]; opp.grid[1][1].chips = [std(bout, 9)];
-  ok(B.controlOf(me, me.grid[2][1]) === 1 && B.controlOf(me, me.grid[3][2]) === 0 && !B.overrun(me), 'a stack is held by whoever laid its top solid chip; Debt lying on it does not take it');
-  me.grid[3][2].chips[0].by = 1;
+  me.grid[2][1].chips = [std(bout, 5), std(bout, 1, 1)]; me.grid[3][2].chips = [std(bout, 2), { id: bout.nextId++, kind: 'debt', value: 3, own: 1 }]; me.grid[0][0].chips = [std(bout, 1), { id: bout.nextId++, kind: 'made', model: 'drag', value: 0 }]; opp.grid[1][1].chips = [std(bout, 9)];
+  ok(B.controlOf(me, me.grid[2][1]) === 1 && B.controlOf(me, me.grid[3][2]) === 1 && B.controlOf(me, me.grid[0][0]) === 0 && !B.overrun(me), 'a stack is held by whoever\'s trick laid its top chip, Debt too; a chip no trick laid holds nothing');
+  me.grid[0][0].chips = [];
   ok(B.overrun(me) && !B.overrun(opp), 'every stack you have held by your opponent: overrun');
   bout.phase = 'resolve'; drain(B.resolve(bout));
   ok(bout.over && bout.winner === 1 && bout.overrun, 'the table is theirs at the end of the turn, whatever the Worth');
