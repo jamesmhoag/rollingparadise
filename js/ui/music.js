@@ -21,8 +21,8 @@
 // back in behind it, so two tunes are never loud at once.
 //
 // Out front (the title and the Roller you walk in as; titleMusic) the band plays the game's themes, "Rolling
-// Paradise" and "Lucky Lagoon" (content/theme.js): each tune in each of the band's fourteen styles, eight kinds of
-// jazz and six from the tropics. A visit opens on the tune the last one did not, in a different style, and when a
+// Paradise" and "Lucky Lagoon" (content/theme.js): each tune in each of the band's fifteen styles, eight kinds of
+// jazz and seven from the tropics. A visit opens on the tune the last one did not, in a different style, and when a
 // version ends the next style takes the same tune up (jazz and the tropics by turns); after its last style, the other
 // tune. There is no run and no purse there, so the band's buttons are free: ▶ / ✕ starts and stops it, ⇄ swaps it to
 // chips and back at the same place in the tune, ⏭ moves on to the next style, ♫ changes to the other tune in the

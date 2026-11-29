@@ -1,5 +1,5 @@
-# The game's themes: two tunes, written by hand, each played by the band in every one of its fourteen styles (eight
-# kinds of Vegas jazz, setlist.py; six from the tropics, tropics.py) and each again on 8-bit chips. The title screen
+# The game's themes: two tunes, written by hand, each played by the band in every one of its fifteen styles (eight
+# kinds of Vegas jazz, setlist.py; seven from the tropics, tropics.py) and each again on 8-bit chips. The title screen
 # plays them: a different style opens the game each time, and when one version ends the next style takes the same tune
 # up (js/ui/music.js, THEME in js/content/theme.js).
 #
@@ -37,7 +37,7 @@ import story
 from story import Story, Motif, transpose, strong_pcs
 from setlist import (G, SOLO, LEAN, BUTTON, voicing, UPRIGHT, FINGER, FRETLESS, TRUMPET, TROMBONE, JAZZ_GTR, BRUSH_KIT,
                      VIB, PNO, GTR, CGTR, RHO, MTPT, TEN, FLU, SOP, TPT)
-from tropics import TROPICS, MAR, PAN, HAW, TBN, ROLLS, BIRDS, SEASHORE, WINDCHIME
+from tropics import TROPICS, STEEL_PANS, SECONDS, MAR, PAN, HAW, TBN, ROLLS, BIRDS, SEASHORE, WINDCHIME
 from loops import pitch
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -85,7 +85,7 @@ LAGOON = dict(
                 [0, 3, 2, 2, -2, 3, -1, -1, -2, -1]))
 TUNES = {'rolling': ROLLING, 'lagoon': LAGOON}
 
-# ---------- the fourteen versions of each: (style, semitones up from C, tempo, lead, answer, the sections after the head) ----------
+# ---------- the fifteen versions of each: (style, semitones up from C, tempo, lead, answer, the sections after the head) ----------
 # 'S' a chorus improvised by the lead, 's' by the answer, '!' the brass section's shout chorus; then what of the tune comes back
 STYLES = [
     ('swing', -2, 152, PNO, MTPT, ['S', 's', 'B', 'A3']),
@@ -102,6 +102,7 @@ STYLES = [
     ('hawaiian', -7, 104, HAW, VIB, ['S', 'A3']),
     ('mambo', -10, 172, MAR, (TRUMPET, 'trumpets', 60, 80), ['S', '!', 'B', 'A3']),
     ('samba', -2, 192, PNO, FLU, ['S', 's', 'B', 'A3']),
+    ('steelpan', 0, 120, PAN, SECONDS, ['S', 'B', 'A3']),
 ]
 FX = {6, 10, 15}  # the parts a chip has no voice for (birds, chimes, surf)
 
@@ -128,7 +129,7 @@ def build(tune, genre, shift, bpm, lead, answer, after, rng):
     b.chan('lead', 0, lead[0], 96 if wind(lead[0]) else 104, 74, 40, bank=bank(lead, 4))
     b.chan('answer', 3, answer[0], 92 if wind(answer[0]) else 90, 48, 55, bank=bank(answer, 4))
     b.chan(cname, 1, cprog, 72 if fam(cprog) == 2 else 82, 56, 40, 70 if fam(cprog) == 2 else 20, bank=bank(g['comp'], 3))
-    b.chan('bass', 2, {'funk': FINGER, 'smooth': FRETLESS, 'onedrop': FINGER}.get(g['bass'], UPRIGHT), 110, 62, 25)
+    b.chan('bass', 2, STEEL_PANS if g.get('pans') else {'funk': FINGER, 'smooth': FRETLESS, 'onedrop': FINGER}.get(g['bass'], UPRIGHT), 110, 62, 25)
     dstyle, dkit, _ = g['drums']; b.chan('drums', 9, dkit, 96, 64, 35)
     comp2 = g['comp2'][0] if g.get('comp2') else None
     if comp2: b.chan(comp2, 4, g['comp2'][1], 66, 92, 30)
@@ -163,6 +164,7 @@ def build(tune, genre, shift, bpm, lead, answer, after, rng):
     bass = g['bass']; walk_from = at('B')[0] if bass == 'walk' and genre in ('swing', 'bigband') else head0
     if bass == 'walk': b.bass(0, walk_from, 'two'); b.bass(walk_from, z0, 'walk', vel=90)
     elif bass == 'two': b.bass(0, z0, 'two', lo=33, vel=84)
+    elif g.get('pans'): b.bass(0, z0, bass, lo=36, hi=60, vel=92)
     else: b.bass(0, z0, bass, vel=92)
     tops = {s[0] for s in segs[1:]}
     b.drums(head0 if dstyle == 'brush' else 0, z0, dstyle, 78, fills={s - 1 for s in tops}, crash=({0} | {s[0] for s in segs if s[2] in ('A3', 'S', '!', 'T')}) if dstyle not in ('brush', 'bossa') and not g.get('soft') else set())
@@ -289,6 +291,7 @@ def build(tune, genre, shift, bpm, lead, answer, after, rng):
         hit(t, 6, 92, crash=False); b.note('lead', t, 6, top, 96); b.note('answer', t, 6, under, 84)
         b.note('drums', t, 6, 49 if not brushes else 38, 70 if not brushes else 40)
         if g.get('birds'): b.note('chimes', t, 8, 76, 66); b.note('surf', t, 8, 60, 44); b.note('birds', t + 2, 3, 71, 48)
+    if g.get('pans'): b.notes = [x for x in b.notes if x[0] != 9]  # a steel band alone: nobody at the kit
     return b, f"{g['era']}: {lead[1]} and {answer[1]}", key
 
 
@@ -323,8 +326,8 @@ if __name__ == '__main__':
     with Pool(min(4, os.cpu_count() or 1)) as pool:
         for line in pool.imap(one, jobs): print(line, flush=True)
     with open(os.path.join(ROOT, 'js', 'content', 'theme.js'), 'w') as f:
-        f.write("// The game's themes, \"Rolling Paradise\" and \"Lucky Lagoon\", each in the band's fourteen styles: eight kinds of jazz\n"
-                "// and six from the tropics (written by tools/jazz/theme.py: edit theme.py and render, not this file). The title\n"
+        f.write("// The game's themes, \"Rolling Paradise\" and \"Lucky Lagoon\", each in the band's fifteen styles: eight kinds of jazz\n"
+                "// and seven from the tropics (written by tools/jazz/theme.py: edit theme.py and render, not this file). The title\n"
                 "// screen plays one tune through its styles in turn, a different tune and style first each time.\n")
         f.write('export const THEME = [\n' + ''.join(f'  {json.dumps(x, ensure_ascii=False)},\n' for x in listing) + '];\n')
     print(f'{len(jobs)} versions rendered, {len(listing)} listed')

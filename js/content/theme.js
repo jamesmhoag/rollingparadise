@@ -1,5 +1,5 @@
-// The game's themes, "Rolling Paradise" and "Lucky Lagoon", each in the band's fourteen styles: eight kinds of jazz
-// and six from the tropics (written by tools/jazz/theme.py: edit theme.py and render, not this file). The title
+// The game's themes, "Rolling Paradise" and "Lucky Lagoon", each in the band's fifteen styles: eight kinds of jazz
+// and seven from the tropics (written by tools/jazz/theme.py: edit theme.py and render, not this file). The title
 // screen plays one tune through its styles in turn, a different tune and style first each time.
 export const THEME = [
   {"title": "Rolling Paradise", "by": "1950s lounge swing: piano and muted trumpet", "tune": "rolling", "genre": "swing", "family": "jazz", "key": 10, "mode": "major", "src": "assets/music/theme-swing.mp3", "chip": "assets/music/chip/theme-swing.mp3"},
@@ -16,6 +16,7 @@ export const THEME = [
   {"title": "Rolling Paradise", "by": "Hawaiian hapa haole swing: Hawaiian steel guitar and vibraphone", "tune": "rolling", "genre": "hawaiian", "family": "tropics", "key": 5, "mode": "major", "src": "assets/music/theme-hawaiian.mp3", "chip": "assets/music/chip/theme-hawaiian.mp3"},
   {"title": "Rolling Paradise", "by": "1950s mambo: marimba and trumpets", "tune": "rolling", "genre": "mambo", "family": "tropics", "key": 2, "mode": "major", "src": "assets/music/theme-mambo.mp3", "chip": "assets/music/chip/theme-mambo.mp3"},
   {"title": "Rolling Paradise", "by": "Rio samba: piano and flute", "tune": "rolling", "genre": "samba", "family": "tropics", "key": 10, "mode": "major", "src": "assets/music/theme-samba.mp3", "chip": "assets/music/chip/theme-samba.mp3"},
+  {"title": "Rolling Paradise", "by": "Trinidad steel band: steel pans and double seconds", "tune": "rolling", "genre": "steelpan", "family": "tropics", "key": 0, "mode": "major", "src": "assets/music/theme-steelpan.mp3", "chip": "assets/music/chip/theme-steelpan.mp3"},
   {"title": "Lucky Lagoon", "by": "1950s lounge swing: piano and muted trumpet", "tune": "lagoon", "genre": "swing", "family": "jazz", "key": 10, "mode": "major", "src": "assets/music/lagoon-swing.mp3", "chip": "assets/music/chip/lagoon-swing.mp3"},
   {"title": "Lucky Lagoon", "by": "1960s bossa nova: vibraphone and flute", "tune": "lagoon", "genre": "bossa", "family": "jazz", "key": 9, "mode": "major", "src": "assets/music/lagoon-bossa.mp3", "chip": "assets/music/chip/lagoon-bossa.mp3"},
   {"title": "Lucky Lagoon", "by": "1960s showroom big band: piano and trumpets", "tune": "lagoon", "genre": "bigband", "family": "jazz", "key": 0, "mode": "major", "src": "assets/music/lagoon-bigband.mp3", "chip": "assets/music/chip/lagoon-bigband.mp3"},
@@ -30,4 +31,5 @@ export const THEME = [
   {"title": "Lucky Lagoon", "by": "Hawaiian hapa haole swing: Hawaiian steel guitar and vibraphone", "tune": "lagoon", "genre": "hawaiian", "family": "tropics", "key": 5, "mode": "major", "src": "assets/music/lagoon-hawaiian.mp3", "chip": "assets/music/chip/lagoon-hawaiian.mp3"},
   {"title": "Lucky Lagoon", "by": "1950s mambo: marimba and trumpets", "tune": "lagoon", "genre": "mambo", "family": "tropics", "key": 2, "mode": "major", "src": "assets/music/lagoon-mambo.mp3", "chip": "assets/music/chip/lagoon-mambo.mp3"},
   {"title": "Lucky Lagoon", "by": "Rio samba: piano and flute", "tune": "lagoon", "genre": "samba", "family": "tropics", "key": 10, "mode": "major", "src": "assets/music/lagoon-samba.mp3", "chip": "assets/music/chip/lagoon-samba.mp3"},
+  {"title": "Lucky Lagoon", "by": "Trinidad steel band: steel pans and double seconds", "tune": "lagoon", "genre": "steelpan", "family": "tropics", "key": 0, "mode": "major", "src": "assets/music/lagoon-steelpan.mp3", "chip": "assets/music/chip/lagoon-steelpan.mp3"},
 ];
