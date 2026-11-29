@@ -893,7 +893,7 @@ function foilField(L, hw, hh) {
     z += 0.9 * Math.max(0, ridge(x * 0.05 + y * 0.03, y * 0.07, 5) - 0.82) * 5 * Math.max(0.3, worked(x, y));
     z += 0.18 * (noise(x * 0.55, y * 0.55, 6) - 0.5) * worked(x, y);
     return W * z; };
-  return { h };
+  return { h, noise };
 }
 function packModel(L) {
   const { w: W, h: H, seal: S } = PACK_PX, root = new T.Group(), all = new T.Group(); all.scale.setScalar(U); root.add(all);
@@ -909,7 +909,7 @@ function packModel(L) {
     for (let k = 0; k <= n; k++) pts.push([x0 + ((x1 - x0) * k) / n, oy + (k % 2 ? dy : 0)]); return outerTop ? [...pts, [x1, iy], [x0, iy]] : [[x0, iy], [x1, iy], ...pts.reverse()]; };
   const ridges = (x0, x1, y0, y1) => Array.from({ length: Math.floor((x1 - x0) / 2.2) }, (_, k) => ({ pts: [[x0 + 1.1 + k * 2.2, y0 + 0.5], [x0 + 1.1 + k * 2.2, y1 - 0.5]], depth: 0.35, width: 0.5 }));
   const crimp = (pts, x0, x1, y0, y1) => part(soft(pts, { depth: 0.5, bevel: 0.2, puff: 0.15, face: 'both', under: 0.15, cells: Math.ceil((x1 - x0) / 0.22), smooth: 0, grooves: ridges(x0, x1, y0, y1) }), L.crimp.mat, L.crimp.color);
-  all.add(crimp(zig(H / 2 - S, H / 2, false), -W / 2, W / 2, H / 2 - S, H / 2));
+  const bottomCrimp = crimp(zig(H / 2 - S, H / 2, false), -W / 2, W / 2, H / 2 - S, H / 2); all.add(bottomCrimp);
   const line = H / 2 - S; let tops = [crimp(zig(-H / 2, -H / 2 + S, true), -W / 2, W / 2, -H / 2, -H / 2 + S)]; all.add(tops[0]);
   // the print: over the whole front, bent to the pillow. Its pattern in two inks (the second lets the foil show through
   // as much as the look's `clear` says), and across it the label band with the set's name and its emblem.
@@ -946,35 +946,43 @@ function packModel(L) {
   // top trick lying in it: drawn behind the canvas (ui/foilpack.js, the Gear maker), seen through a card-shaped hole
   // that writes nothing and keeps the back of the pack from being drawn there.
   const silver = new T.MeshPhysicalMaterial({ color: '#a7adb8', metalness: 0.85, roughness: 0.42, side: T.BackSide, envMapIntensity: 0.7 }); // (the foil's inside: dull silver)
-  const tearable = (mesh) => { const g0 = mesh.geometry, g = g0.toNonIndexed(); mesh.geometry = g; return { g, orig: Uint32Array.from(g0.index.array), base: g.attributes.position.array.slice(), n: g0.attributes.position.count }; };
-  const faceDome = pillow.geoms.find((g) => g.userData.side > 0); let faceMesh = null; bag.traverse((m) => { if (m.isMesh && m.geometry === faceDome) faceMesh = m; });
-  const sheets = [tearable(faceMesh), tearable(printed)];
-  bag.add(new T.Mesh(sheets[0].g, silver)); for (const g of pillow.geoms) if (g.userData.side < 0) bag.add(new T.Mesh(g, silver));
+  const tearable = (mesh) => { const g0 = mesh.geometry, g = g0.index ? g0.toNonIndexed() : g0.clone(); mesh.geometry = g; return { g, orig: g0.index ? Uint32Array.from(g0.index.array) : Uint32Array.from({ length: g0.attributes.position.count }, (_, i) => i), base: g.attributes.position.array.slice(), n: g0.attributes.position.count }; };
+  const bagMeshes = []; bag.traverse((m) => { if (m.isMesh) bagMeshes.push(m); });
+  const sheets = [...bagMeshes.map(tearable), tearable(printed)];
+  for (const m of bagMeshes) bag.add(new T.Mesh(m.geometry, silver));
   const cardW = W * 0.8, cardH = Math.min(cardW * 1.39, (H - 2 * S) * 0.92), hole = new T.Mesh(new T.ShapeGeometry((() => { const sh = new T.Shape(), r = 2.5, x = -cardW / 2, y = -cardH / 2;
     sh.moveTo(x + r, y); sh.lineTo(x + cardW - r, y); sh.quadraticCurveTo(x + cardW, y, x + cardW, y + r); sh.lineTo(x + cardW, y + cardH - r); sh.quadraticCurveTo(x + cardW, y + cardH, x + cardW - r, y + cardH);
     sh.lineTo(x + r, y + cardH); sh.quadraticCurveTo(x, y + cardH, x, y + cardH - r); sh.lineTo(x, y + r); sh.quadraticCurveTo(x, y, x + r, y); return sh; })()),
     new T.MeshBasicMaterial({ blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.ZeroFactor, blendDst: T.ZeroFactor, side: T.DoubleSide }));
   hole.position.z = -0.4; hole.renderOrder = -10; all.add(hole);
-  const top = line + 0.5, bottom = -H / 2 + S, st = { x0: null, path: [], theta: 0 };
+  const top = line + 0.5, bottom = -H / 2 + S, st = { x0: null, path: [], theta: 0, away: 0 };
   const pathX = (y) => { const P = st.path; if (y >= P[0][1]) return P[0][0]; for (let i = 1; i < P.length; i++) if (y >= P[i][1]) { const [ax, ay] = P[i - 1], [bx, by] = P[i]; return bx + ((ax - bx) * (y - by)) / (ay - by || 1); } return P[P.length - 1][0]; };
-  const fold = () => { const P = st.path, [ex, ey] = P[P.length - 1], s = st.x0 >= 0 ? 1 : -1, bx = s * W / 2, by = ey + (top - ey) * 0.3, ul = Math.hypot(bx - ex, by - ey) || 1, u = [(bx - ex) / ul, (by - ey) / ul];
+  const fold = (s = st.x0 >= 0 ? 1 : -1) => { const P = st.path, [ex, ey] = P[P.length - 1], bx = s * W / 2, by = ey + (top - ey) * 0.3, ul = Math.hypot(bx - ex, by - ey) || 1, u = [(bx - ex) / ul, (by - ey) / ul];
     let n = [-u[1], u[0]]; if (n[0] * (s * W / 2 - ex) + n[1] * (top - ey) < 0) n = [-n[0], -n[1]]; return { ex, ey, s, u, n }; };
-  const shape = () => { if (!st.path.length) return; const F = fold(), th = st.theta, r = 2.6, arc = r * th;
+  // (bent over round the hinge F by th: a point at x, y, z of the flat face, out as where it goes; crinkled only in the bend)
+  const bend = (F, th, x, y, z, out, o) => { const r = 2.6, arc = r * th, rx = x - F.ex, ry = y - F.ey, d = rx * F.n[0] + ry * F.n[1], al = rx * F.u[0] + ry * F.u[1]; if (d <= 0 || th <= 0) { out[o] = x; out[o + 1] = y; out[o + 2] = z; return; }
+    const a = Math.min(d / r, th), nd = d <= arc ? r * Math.sin(a) : r * Math.sin(th) + (d - arc) * Math.cos(th), nz = d <= arc ? r * (1 - Math.cos(a)) : r * (1 - Math.cos(th)) + (d - arc) * Math.sin(th);
+    const k = z + (d < arc ? 0.4 * (th / Math.PI) * Math.sin((Math.PI * d) / arc) * Math.sin(al * 1.45 + FOIL.h(al * 3, d * 3) * 2.5) : 0);
+    out[o] = F.ex + F.u[0] * al + F.n[0] * (nd - Math.sin(a) * k); out[o + 1] = F.ey + F.u[1] * al + F.n[1] * (nd - Math.sin(a) * k); out[o + 2] = nz + Math.cos(a) * k; };
+  // Both faces tear: the front's flap folds forward off it, the back's backward (the pack opening like a mouth, nothing
+  // left behind the trick on that side). Done (away), the side left crumples up and folds over too, the other way.
+  const shape = () => { if (!st.path.length) return; const F = fold(), F2 = st.away > 0 ? fold(-F.s) : null, th = st.theta;
     const sideOf = (x, y) => (y > F.ey - 0.01 && (x - pathX(y)) * F.s > 0 ? 1 : 0);
-    const move = (x, y, z, side, out, o) => { if (!side) { const dx = Math.abs(x - pathX(y)); if (y > F.ey) z += 0.45 * Math.exp(-dx / 1.4) * Math.min(1, (y - F.ey) / 3); out[o] = x; out[o + 1] = y; out[o + 2] = z; return; }
-      const rx = x - F.ex, ry = y - F.ey, d = rx * F.n[0] + ry * F.n[1], al = rx * F.u[0] + ry * F.u[1]; if (d <= 0) { out[o] = x; out[o + 1] = y; out[o + 2] = z; return; }
-      const a = Math.min(d / r, th), nd = d <= arc ? r * Math.sin(a) : r * Math.sin(th) + (d - arc) * Math.cos(th), nz = d <= arc ? r * (1 - Math.cos(a)) : r * (1 - Math.cos(th)) + (d - arc) * Math.sin(th);
-      const wr = d < arc ? 0.4 * (th / Math.PI) * Math.sin((Math.PI * d) / arc) * Math.sin(al * 1.45 + FOIL.h(al * 3, d * 3) * 2.5) : 0, k = z + wr; // (crinkled only in the bend)
-      out[o] = F.ex + F.u[0] * al + F.n[0] * (nd - Math.sin(a) * k); out[o + 1] = F.ey + F.u[1] * al + F.n[1] * (nd - Math.sin(a) * k); out[o + 2] = nz + Math.cos(a) * k; };
-    for (const T0 of sheets) { const P = T0.g.attributes.position.array, B0 = T0.base, N = new Float32Array(T0.n * 6), side = new Uint8Array(B0.length / 9);
-      for (let t = 0; t < side.length; t++) { const i = t * 9, sd = sideOf((B0[i] + B0[i + 3] + B0[i + 6]) / 3, (B0[i + 1] + B0[i + 4] + B0[i + 7]) / 3); side[t] = sd;
-        for (let v = 0; v < 9; v += 3) move(B0[i + v], B0[i + v + 1], B0[i + v + 2], sd, P, i + v);
+    const move = (x, y, z, side, out, o, back = false) => { if (back) z = -z;
+      if (st.away > 0) z += st.away * 1.5 * (FOIL.noise(x * 0.32, y * 0.32, 11) - 0.5) + st.away * 0.6 * (FOIL.noise(x * 0.9, y * 0.9, 12) - 0.5); // (crumpled as it goes)
+      if (side) bend(F, th, x, y, z, out, o);
+      else { const dx = Math.abs(x - pathX(y)); if (y > F.ey) z += 0.45 * Math.exp(-dx / 1.4) * Math.min(1, (y - F.ey) / 3); if (F2) bend(F2, st.away * Math.PI * 0.75, x, y, z, out, o); else { out[o] = x; out[o + 1] = y; out[o + 2] = z; } }
+      if (back) out[o + 2] = -out[o + 2]; };
+    for (const T0 of sheets) { const P = T0.g.attributes.position.array, B0 = T0.base, N = new Float32Array(T0.n * 12), side = new Uint8Array(B0.length / 9);
+      for (let t = 0; t < side.length; t++) { const i = t * 9, bk = B0[i + 2] + B0[i + 5] + B0[i + 8] < 0, sd = sideOf((B0[i] + B0[i + 3] + B0[i + 6]) / 3, (B0[i + 1] + B0[i + 4] + B0[i + 7]) / 3) + (bk ? 2 : 0); side[t] = sd;
+        for (let v = 0; v < 9; v += 3) move(B0[i + v], B0[i + v + 1], B0[i + v + 2], sd & 1, P, i + v, bk);
         const ax = P[i + 3] - P[i], ay = P[i + 4] - P[i + 1], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], by = P[i + 7] - P[i + 1], bz = P[i + 8] - P[i + 2], cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
-        for (let v = 0; v < 3; v++) { const q = (T0.orig[t * 3 + v] * 2 + sd) * 3; N[q] += cx; N[q + 1] += cy; N[q + 2] += cz; } }
-      const NA = T0.g.attributes.normal.array; for (let t = 0; t < side.length; t++) for (let v = 0; v < 3; v++) { const q = (T0.orig[t * 3 + v] * 2 + side[t]) * 3, l = Math.hypot(N[q], N[q + 1], N[q + 2]) || 1, o = (t * 3 + v) * 3; NA[o] = N[q] / l; NA[o + 1] = N[q + 1] / l; NA[o + 2] = N[q + 2] / l; }
+        for (let v = 0; v < 3; v++) { const q = (T0.orig[t * 3 + v] * 4 + sd) * 3; N[q] += cx; N[q + 1] += cy; N[q + 2] += cz; } }
+      const NA = T0.g.attributes.normal.array; for (let t = 0; t < side.length; t++) for (let v = 0; v < 3; v++) { const q = (T0.orig[t * 3 + v] * 4 + side[t]) * 3, l = Math.hypot(N[q], N[q + 1], N[q + 2]) || 1, o = (t * 3 + v) * 3; NA[o] = N[q] / l; NA[o + 1] = N[q + 1] / l; NA[o + 2] = N[q + 2] / l; }
       T0.g.attributes.position.needsUpdate = T0.g.attributes.normal.needsUpdate = true; T0.g.computeBoundingSphere(); }
-    // (the top crimp: cut in two where the tear starts, the flap's half going with the flap)
-    const flapTop = tops[F.s > 0 ? 1 : 0]; if (flapTop) flapTop.traverse((m) => { if (!m.isMesh) return; const g = m.geometry, B0 = (m.userData.base ||= g.attributes.position.array.slice()), P = g.attributes.position.array; for (let i = 0; i < B0.length; i += 3) move(B0[i], B0[i + 1], B0[i + 2], 1, P, i); g.attributes.position.needsUpdate = true; g.computeVertexNormals(); }); };
+    // (the top crimp: cut in two where the tear starts, the flap's half going with the flap; away, the rest go with the rest)
+    const crimps = [[tops[F.s > 0 ? 1 : 0], 1], ...(st.away > 0 ? [[tops[F.s > 0 ? 0 : 1], 0], [bottomCrimp, 0]] : [])];
+    for (const [cr, sd] of crimps) cr?.traverse((m) => { if (!m.isMesh) return; const g = m.geometry, B0 = (m.userData.base ||= g.attributes.position.array.slice()), P = g.attributes.position.array; for (let i = 0; i < B0.length; i += 3) move(B0[i], B0[i + 1], B0[i + 2], sd, P, i, B0[i + 2] < 0); g.attributes.position.needsUpdate = true; g.computeVertexNormals(); }); };
   // how far it is torn: 0 (not yet) to 1 (down to the bottom crimp)
   const progress = () => (st.path.length ? Math.max(0, Math.min(1, (top - st.path[st.path.length - 1][1]) / (top - bottom))) : 0);
   return { root, w: W, h: H, unit: U, box: [-12, -18, W + 12, H + 8], rest: [-8, 16], card: [cardW, cardH],
@@ -985,10 +993,12 @@ function packModel(L) {
       st.theta = Math.max(st.theta, Math.min(Math.PI * 0.8, 0.7 + progress() * 2.6)); shape(); return progress(); },
     // rip(t): pulled the rest of the way open (0 to 1): the flap folded right back off it
     rip(t) { if (!st.path.length) this.tear(st.x0 ?? W / 4, top); st.theta = Math.max(st.theta, Math.PI * (0.8 + 0.2 * t)); shape(); },
+    // away(t): done with, the rest of it crumpling up and folding over (0 to 1); the card's hole closes (the trick is out)
+    away(t) { if (!st.path.length) this.rip(1); st.away = t; hole.visible = t <= 0; shape(); },
     torn: () => progress() };
 }
 // A pack on a canvas of its own, to be torn open: → { canvas, draw(turn), tearAt(nx, ny): torn toward that point of the
-// canvas (0 to 1 across and down it) → how far it is torn, rip(t), inside }, or null with no WebGL (ui/foilpack.js opens
+// canvas (0 to 1 across and down it) → how far it is torn, rip(t), away(t): crumpled up, done with, inside }, or null with no WebGL (ui/foilpack.js opens
 // it without the body then). inside: what is in it, as the page draws it behind the canvas (css px a px of the pack's,
 // the card's width and height there, and its turn as it is drawn).
 export async function packStage(L, size) {
@@ -1000,7 +1010,7 @@ export async function packStage(L, size) {
   const st = { onDraw: null }, draw = (m) => { if (m) turn = m; cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(renderGroup(M.root, { w: cv.width, h: cv.height, view, turn }), 0, 0); st.onDraw?.(turn); };
   draw();
   const toPack = (nx, ny) => [((nx - 0.5) * 2 * half) / ar / U, ((0.5 - ny) * 2 * half) / U];
-  return { canvas: cv, draw, tearAt: (nx, ny) => { const f = M.tear(...toPack(nx, ny)); draw(); return f; }, rip: (t) => { M.rip(t); draw(); }, torn: () => M.torn(),
+  return { canvas: cv, draw, tearAt: (nx, ny) => { const f = M.tear(...toPack(nx, ny)); draw(); return f; }, rip: (t) => { M.rip(t); draw(); }, away: (t) => { M.away(t); draw(); }, torn: () => M.torn(),
     inside: { k: (size * ar) / (2 * (M.h / 2 + 14)), w: M.card[0], h: M.card[1], onDraw: (f) => { st.onDraw = f; f(turn); } } };
 }
 

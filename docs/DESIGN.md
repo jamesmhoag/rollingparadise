@@ -1585,3 +1585,17 @@ its copies over (run.v 2).
   shorter the way you can see into it.
 - **Drinks are seen from above** (`VIEW_FROM`, 28°): looking down into the cup, so latte art on an opaque cup shows,
   with the drink lying level in it.
+
+## Round 39: the pack torn through and dropped; glowing drinks; thin cream and syrup as fog
+
+- **Torn through**: the tear goes through both faces of the pack. The front's flap folds forward and the back's folds
+  backward, so nothing is left behind the trick on that side. Once the pack is ripped open, the trick lifts out in
+  front, and the rest of the pack crumples up and folds over the other way as it drops off the bottom of the screen.
+  The tricks come forward as they fan out.
+- **Glowing** (`glow`, was "Light in it"): the drink is lit from within. Its light is added through its volume (the
+  cream fog's sum, added rather than laid over), so it is brightest through its middle, and its surface glows. A
+  chromatic drink's glow follows its colour.
+- **Creamy or glossy with less colour**: the drink is the same fog as cream in a milk tea, in its own colour, with
+  only its shine on the surface. You see into it as far as its colour lets you, and what is in it fades with depth.
+  The glass is then a clear film round it, as for a clear drink.
+- **Flame** stands about as tall as steam rises.

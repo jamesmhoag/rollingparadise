@@ -125,7 +125,7 @@ export const NEW_JACKET = { name: 'New Jacket', color: '#5b6378', effect: 'New �
 //   round its lip · crust: salt, sugar or chili round the lip
 //   liquid: { mat (DRINK_LIQUIDS), color, alpha (how much of its colour: 1 as dyed … 0 clear, none at all), top: a second colour floating on it (layer: on or off) } (rim, inner: on or
 //   off as well, and strawOn) · foam: a head on it (0 to 1)
-//   ice: cubes in it (0 to 4) · inner: { color } a shot glass sunk in it, of another drink · glow: a light in it
+//   ice: cubes in it (0 to 4) · inner: { color } a shot glass sunk in it, of another drink · glow: the drink glows, lit from within
 //   fizz: bubbles rise through it · sparkle: points of every colour drift in it · steam: it is hot · slosh: it moves
 //   with the glass (on unless turned off) · straw: its colour · garnish (DRINK_GARNISHES) and garnishColor (an
 //   umbrella's paper, a cherry, an olive, the fruit, the mint) · toy (DRINK_TOYS) and toyColor: something in it ·

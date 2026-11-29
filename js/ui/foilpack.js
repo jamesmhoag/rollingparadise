@@ -1,7 +1,8 @@
 // Opening a foil pack. The pack comes up before you, a body of foil (ui/gear3d.js packStage) in its set's look
 // (content/finishes.js packLook, set in Build mode's Gear maker). Take hold of it anywhere: a seam tears down from the
 // top to your hand, and the narrower side folds back off the pack, the top trick there inside. Drag down and the tear
-// follows, wider open, until it rips open. Opened, the tricks slide out into your hand, fanned. Point at one and it comes forward. The rare one is
+// follows, wider open, until it rips open (both faces, front and back). Opened, the rest of the pack crumples up and
+// drops away off the bottom of the screen, and the tricks come forward, fanned. Point at one and it comes forward. The rare one is
 // always at the back, as it is packed. Without WebGL the tricks come straight out.
 import { h, btn } from './core.js';
 import { packStage } from './gear3d.js';
@@ -41,7 +42,12 @@ export function openPack(q, got, cls) {
     async function ripOpen() {
       if (ripping || opened) return; ripping = true; sfx('tear');
       if (!still()) await anim(480, (k) => S.rip(1 - (1 - k) ** 2)); else S.rip(1);
-      if (!still()) await anim(560, () => {}); stage.classList.add('opened'); reveal();
+      if (!still()) await anim(420, () => {});
+      // done with: the trick lifted out in front, the rest of the pack crumpling up as it drops off the bottom of the screen
+      // (held where it is on the screen as the hand fans out round it, then gone)
+      const r = stage.getBoundingClientRect(); Object.assign(stage.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, margin: '0', zIndex: '5', pointerEvents: 'none' }); stage.classList.add('dropping');
+      if (!still()) { const cv = S.canvas, drop = innerHeight - r.top; setTimeout(reveal, 380); await anim(820, (k) => { S.away(Math.min(1, k * 1.6));
+        cv.style.transform = `translateY(${drop * k * k}px) rotate(${k * k * 24}deg)`; }); } reveal(); stage.remove();
     }
     // ("just tear it": a tear down from the top right, as a hand would, then ripped open)
     async function tearAll() {

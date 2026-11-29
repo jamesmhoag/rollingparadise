@@ -1674,19 +1674,18 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .pack-stage canvas:active { cursor: var(--cur-grabbing, grabbing); }
 .pack-preview { position: relative; } .pack-preview canvas { position: relative; z-index: 1; }
 .pack-inside { position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none; transform-origin: 50% 50%; }
-.pack-inside.out { visibility: hidden; }
-.pack-stage.opened { transform: translateY(42vh) scale(.7); opacity: 0; }
+.pack-inside.out { opacity: 0; transition: opacity .3s .2s; }
+.pack-stage.dropping .pack-inside { z-index: 2; } /* (the trick lifted out in front as the pack drops away) */
 .pack-hint { color: #d8cff2; margin: 0; min-height: 1.4em; }
 .pack-buttons { gap: 12px; }
 .pack-fan { position: absolute; left: 50%; bottom: 7vh; width: 0; height: 0; }
 .pack-fan .fan-card { position: absolute; left: 0; bottom: 0; transform-origin: 50% 120%; transition: transform .55s cubic-bezier(.2, .9, .3, 1.15), opacity .3s, filter .2s;
-  transform: translate(-50%, 30vh) translateX(0) rotate(0) scale(.5); opacity: 0; }
+  transform: translate(-50%, -6vh) translateX(0) rotate(0) scale(.45); opacity: 0; } /* (they come forward as they fan out) */
 .pack-fan.out .fan-card { opacity: 1; transform: translate(-50%, 0) translate(var(--x), var(--y)) rotate(var(--r)); }
 .pack-fan.out .fan-card:hover { transform: translate(-50%, 0) translate(var(--x), calc(var(--y) - 44px)) rotate(0deg) scale(1.14); z-index: 60 !important; transition-delay: 0s !important; filter: drop-shadow(0 14px 24px rgba(0, 0, 0, .6)); }
 .pack-fan .fan-card.rare { filter: drop-shadow(0 0 14px rgba(255, 215, 106, .7)); }
 .pack-fan .fan-card.rare::after { content: ''; position: absolute; inset: 0; border-radius: 10px; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .35) 45%, transparent 60%); background-size: 260% 100%; animation: rare-sheen 2.6s linear infinite; }
 @keyframes rare-sheen { from { background-position: 130% 0; } to { background-position: -130% 0; } }
-.pack-open.fanned .pack-stage { display: none; }
 .pack-open.fanned .pack-fan { position: relative; left: auto; bottom: auto; width: 100%; height: min(430px, 58vh); order: 1; zoom: .88; }
 .pack-open.fanned .pack-fan .fan-card { left: 50%; }
 .pack-open.fanned .pack-hint { order: 2; } .pack-open.fanned .pack-buttons { order: 3; }

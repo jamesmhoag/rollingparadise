@@ -114,16 +114,26 @@ function smoothHead(V, fill, L) {
 export function drinkModel(L, fill) {
   T = three(); const root = new T.Group(), all = new T.Group(); all.scale.setScalar(UNIT); root.add(all);
   const V = VESSELS[L.vessel] || VESSELS.tumbler, head = smoothHead(V, fill, L), B = turned(V, head ? head.fill : fill), full = !!B.drink, lipR = B.lip[0], lipY = B.lip[1], level = B.level;
-  const clear = full && L.liquid.mat === 'liquid';
+  const clear = full && (L.liquid.mat === 'liquid' || ((L.liquid.mat === 'cream' || L.liquid.mat === 'syrup') && (L.liquid.alpha ?? 1) < 1)); // (seen into: the glass a clear film round it)
   const brim = -(lipY + 1 - CY); // (the highest a tilted drink's surface goes: under the lip)
-  const live = { ice: [], bob: [], top: [] }; let flow = null, bubbles = null, sparks = null, surface = null;
+  const live = { ice: [], bob: [], top: [] }; let flow = null, bubbles = null, sparks = null, surface = null, glow = null;
   // ---- what is in it (seen through the vessel) ----
   if (full) {
-    const a = L.liquid.alpha ?? 1, drink = body(B.drink, L.liquid.mat, a < 1 ? L.liquid.color + Math.round(a * 255).toString(16).padStart(2, '0') : L.liquid.color); all.add(drink); // (less of its colour: more clear)
-    // cream in it (a milk tea): the drink becomes a milky fog in its glass (see creamy): you see into it a little way
-    // (less the more cream), what is in it fading into the cream the deeper it lies, the far side of it gone
-    const fog = L.liquid.milk > 0 && L.liquid.mat === 'liquid' ? creamy(L, V, B, level, all) : null;
-    if (fog) { drink.traverse((m) => { if (m.isMesh) m.visible = false; }); all.add(fog.wall); }
+    // a creamy or glossy drink with less of its colour is a fog of it in the glass (see creamy), only its shine on the
+    // surface: you see into it as far as its colour lets you (all of it: not at all; none: clear through)
+    const a = L.liquid.alpha ?? 1, thick = (L.liquid.mat === 'cream' || L.liquid.mat === 'syrup') && a < 1;
+    const drink = body(B.drink, L.liquid.mat, a < 1 && !thick ? L.liquid.color + Math.round(a * 255).toString(16).padStart(2, '0') : L.liquid.color); all.add(drink); // (less of its colour: more clear)
+    // cream in it (a milk tea): the drink becomes a milky fog in its glass: you see into it a little way (less the more
+    // cream), what is in it fading into the cream the deeper it lies, the far side of it gone
+    const milky = L.liquid.milk > 0 && L.liquid.mat === 'liquid';
+    const fog = milky ? creamy(V, B, level, all, { tone: new T.Color(L.liquid.color).lerp(new T.Color(L.liquid.milkColor), 0.3 + 0.35 * L.liquid.milk), density: 3 / (4 + 34 * (1 - L.liquid.milk) ** 1.5) })
+      : thick ? creamy(V, B, level, all, { tone: new T.Color(L.liquid.color), density: 0.75 * a ** 1.6 }) : null;
+    if (milky) drink.traverse((m) => { if (m.isMesh) m.visible = false; });
+    if (thick) drink.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); Object.assign(m.material, { transmission: 0, transparent: true, opacity: 0.1 + 0.3 * a, depthWrite: false }); } });
+    if (fog) all.add(fog.wall);
+    // a glowing drink: lit from within, brightest where there is most of it (its middle), its surface aglow
+    if (L.glow) { glow = creamy(V, B, level, all, { tone: new T.Color(L.liquid.color).lerp(new T.Color(0xffffff), 0.12), density: 0.07, glow: true }); all.add(glow.wall);
+      drink.traverse((m) => { if (m.isMesh && m.material.emissive) { m.material = m.material.clone(); m.material.emissive.set(L.liquid.color); m.material.emissiveIntensity = 0.8; } }); }
     drink.traverse((m) => { if (m.material?.userData?.chromatic) flow = m.material; });
     // two colours, one over the other (a black and tan): the bottom colour rising into the top, as sharp as its blend says
     if (L.liquid.bottom) { const top = new T.Color(L.liquid.color), bot = new T.Color(L.liquid.bottom), P = B.drink.attributes.position, col = new Float32Array(P.count * 3), y0 = -(V.floor - CY), y1 = -(level - CY), soft = 0.08 + L.liquid.blend * 0.9;
@@ -164,8 +174,6 @@ export function drinkModel(L, fill) {
     // sparks of every colour, drifting round in it
     if (L.sparkle) { sparks = new T.InstancedMesh(new T.OctahedronGeometry(1.05), new T.MeshBasicMaterial({ color: 0xffffff }), 46); sparks.frustumCulled = false;
       for (let i = 0; i < 46; i++) sparks.setColorAt(i, new T.Color().setHSL((i * 0.137) % 1, 1, 0.68)); all.add(sparks); }
-    if (L.glow) { const m = (op, k) => new T.MeshBasicMaterial({ color: new T.Color(L.liquid.color).lerp(new T.Color(0xffffff), k), opacity: op, alphaHash: op < 1 });
-      for (const [rad, op, k] of [[1.4, 1, 0.9], [2.5, 0.45, 0.5], [3.8, 0.2, 0.3]]) all.add(at(new T.Mesh(new T.SphereGeometry(rad, 18, 12), m(op, k)), 0, (level + V.floor) / 2 + 1)); }
     // gems and coins dropped in: sunk, and going where gravity takes them as the glass tips
     if (L.gems || L.coins) all.add(dropped(L, V, B, live, clear));
     // a toy in it: a starfish on the floor, a diver in the middle, a duck on the surface
@@ -188,8 +196,8 @@ export function drinkModel(L, fill) {
   if (L.straw) { const len = H - 8, g = new T.CylinderGeometry(0.85, 0.85, len, 20); g.rotateZ(-0.24); all.add(at(body(g, 'plastic', L.straw), lipR * 0.3, V.floor - 2 - len * 0.5 * Math.cos(0.24), -1.2)); }
   if (L.garnish) all.add(garnish(L, V, B, fill));
   // (everything in a creamy drink is seen through its cream: fogged by how much of it lies between it and you)
-  if (full && L.liquid.milk > 0 && L.liquid.mat === 'liquid') { const fog = all.children.find((c) => c.userData.creamy)?.userData.creamy;
-    if (fog) all.traverse((m) => { if (m.isMesh && m.material && m !== fog.wall && !m.material.isShaderMaterial && (m.material.isMeshStandardMaterial || m.material.isMeshPhysicalMaterial)) m.material = fog.through(m.material); }); }
+  if (full) { const fog = all.children.find((c) => c.userData.creamy && !c.userData.creamy.glow)?.userData.creamy;
+    if (fog) all.traverse((m) => { if (m.isMesh && m.material && !m.userData.creamy && !m.material.isShaderMaterial && (m.material.isMeshStandardMaterial || m.material.isMeshPhysicalMaterial)) m.material = fog.through(m.material); }); }
   const box = [-12, L.steam ? -40 : L.garnish === 'umbrella' ? -24 : -14, W + 12, H + 6];
   // ---- its life ----
   const state = () => ({ t: Math.random() * 10, s: [0, 0], v: [0, 0], bub: [], puffs: [], last: null, spawn: 0 });
@@ -210,7 +218,7 @@ export function drinkModel(L, fill) {
     S.up = [up.x, up.y, up.z]; for (const b of live.bob) b(S, dt);
     // a chromatic drink: white, then a tint rising through it, then white again, the tint a new colour each time round
     if (flow) { const w = 0.5 - 0.5 * Math.cos(S.t * 1.15), hue = (S.t * 0.05 + (S.hue ??= Math.random())) % 1, tint = new T.Color().setHSL(hue, 0.95, 0.56);
-      flow.color.set(0xffffff).lerp(tint, w * 0.92); flow.emissive.set(0xffffff).lerp(tint, w).multiplyScalar(0.55 + 0.45 * w); flow.sheenColor.set(0xffffff).lerp(tint, 0.5 * w); }
+      flow.color.set(0xffffff).lerp(tint, w * 0.92); flow.emissive.set(0xffffff).lerp(tint, w).multiplyScalar(0.55 + 0.45 * w); flow.sheenColor.set(0xffffff).lerp(tint, 0.5 * w); if (glow) glow.tone.copy(flow.emissive); }
     if (bubbles) { const list = S.bub; while (list.length < 34) list.push(newBubble(list.length === 0 ? 0 : Math.random()));
       list.forEach((q, i) => { q.y -= q.v * dt; q.x += Math.sin(S.t * 3 + q.ph) * dt * 0.6; if (q.y < level + 0.6) Object.assign(q, newBubble(0)); const R = Math.max(0.5, B.rIn(q.y) - 1.2), d = Math.hypot(q.x, q.z); if (d > R) { q.x *= R / d; q.z *= R / d; }
         dummy.position.set(q.x, -(q.y - CY), q.z); dummy.scale.setScalar(q.s); dummy.updateMatrix(); bubbles.setMatrixAt(i, dummy.matrix); }); bubbles.instanceMatrix.needsUpdate = true; }
@@ -221,14 +229,15 @@ export function drinkModel(L, fill) {
   const newBubble = (y0) => { const y = V.floor - 1 - y0 * (V.floor - level - 2), a = Math.random() * 7, q = Math.random() * Math.max(0.5, B.rIn(y) - 1.5); return { x: Math.cos(a) * q, z: Math.sin(a) * q, y, v: 5 + Math.random() * 7, s: 0.22 + Math.random() * 0.3, ph: Math.random() * 7 }; };
   // steam: soft wisps, each a tall flame-like plume, slowly billowing up off the surface and away in the room (not with
   // the cup: turned away, the cup leaves them behind), swaying as they go and spreading as they fade. Or flame: tongues
-  // standing on the surface (on the cup, wherever it is turned), flickering, burning bright at their roots (steamStyle)
+  // standing on the surface (on the cup, wherever it is turned), flickering, burning bright at their roots, about as
+  // tall as steam rises (steamStyle)
   const puffs = new T.Group(); root.add(puffs); const flame = L.steamStyle === 'flame', tex = wispTex(flame, L.steamColor), wv = new T.Vector3();
   const mat = new T.SpriteMaterial({ map: tex, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0, blending: flame ? T.AdditiveBlending : T.NormalBlending });
   const tall = L.steamHeight ?? 1;
   function steam(S, dt, M, invM) {
     if (flame) { if (!S.puffs.length) for (let i = 0; i < 6; i++) { const a = i * 2.4, q = (i ? 0.25 + 0.5 * ((i * 37) % 10) / 10 : 0) * (B.rIn(level) - 2.5); const sp = new T.Sprite(mat.clone()); sp.center.set(0.5, 0.04); S.puffs.push({ x: Math.cos(a) * q, z: Math.sin(a) * q, ph: i * 1.9, big: i ? 0.55 + 0.3 * ((i * 53) % 10) / 10 : 1, sp }); }
       puffs.clear(); for (const f of S.puffs) { const fl = 0.78 + 0.16 * Math.sin(S.t * 9 + f.ph) + 0.1 * Math.sin(S.t * 17.3 + f.ph * 2) + 0.06 * Math.sin(S.t * 31 + f.ph);
-        f.sp.position.set(f.x * UNIT, -(level - 0.3 - CY) * UNIT, f.z * UNIT); f.sp.scale.set(5 * UNIT * f.big * (1 + 0.08 * Math.sin(S.t * 7 + f.ph)), 16 * UNIT * tall * f.big * fl, 1); f.sp.material.rotation = 0.06 * Math.sin(S.t * 5 + f.ph); f.sp.material.opacity = 0.9; puffs.add(f.sp); }
+        f.sp.position.set(f.x * UNIT, -(level - 0.3 - CY) * UNIT, f.z * UNIT); f.sp.scale.set(5 * UNIT * f.big * (1 + 0.08 * Math.sin(S.t * 7 + f.ph)), 30 * UNIT * tall * f.big * fl, 1); f.sp.material.rotation = 0.06 * Math.sin(S.t * 5 + f.ph); f.sp.material.opacity = 0.9; puffs.add(f.sp); }
       return; }
     S.spawn -= dt; if (S.spawn <= 0 && S.puffs.length < 9) { S.spawn = 0.45 + Math.random() * 0.35; const a = Math.random() * 7, q = Math.random() * (B.rIn(level) - 3);
       wv.set(Math.cos(a) * q * UNIT, -(level - 1 - CY) * UNIT, Math.sin(a) * q * UNIT).applyMatrix4(M); const sp = new T.Sprite(mat.clone()); sp.center.set(0.5, 0.1);
@@ -352,17 +361,18 @@ function boba(L, V, B, live, level) {
 // its side, taken as round with its radius at that height, or up through its top); you see clearly through a few px
 // of it (fewer the more cream there is) and nothing past a few times that. The drink itself is drawn as its far side
 // with as much cream over it as there is drink in front of it, so it is thin at its edges and dense in the middle; and
-// everything in it (pearls, ice, the straw) is fogged by its own depth in it. → { wall, through(material) }
-function creamy(L, V, B, level, all) {
-  const milk = L.liquid.milk, tone = new T.Color(L.liquid.color).lerp(new T.Color(L.liquid.milkColor), 0.3 + 0.35 * milk), see = 4 + 34 * (1 - milk) ** 1.5;
-  const U = { uV2L: { value: new T.Matrix4() }, uDir: { value: new T.Vector3(0, 0, -1) }, uLevel: { value: -(level - CY) }, uFloor: { value: -(V.floor - CY) }, uR0: { value: B.rIn(V.floor - 0.6) - 0.2 }, uR1: { value: B.rIn(level) - 0.2 }, uDensity: { value: 3 / see }, uTone: { value: tone } };
+// everything in it (pearls, ice, the straw) is fogged by its own depth in it. The same fog is a creamy or glossy drink
+// with less of its colour (its own colour the tone), and, added to what is behind it rather than over it, a glowing
+// drink's light (brightest through its middle). → { wall, through(material), glow, tone }
+function creamy(V, B, level, all, { tone, density, glow = false }) {
+  const U = { uV2L: { value: new T.Matrix4() }, uDir: { value: new T.Vector3(0, 0, -1) }, uLevel: { value: -(level - CY) }, uFloor: { value: -(V.floor - CY) }, uR0: { value: B.rIn(V.floor - 0.6) - 0.2 }, uR1: { value: B.rIn(level) - 0.2 }, uDensity: { value: density }, uTone: { value: tone } };
   const GLSL = `uniform mat4 uV2L; uniform vec3 uDir; uniform float uLevel; uniform float uFloor; uniform float uR0; uniform float uR1; uniform float uDensity; uniform vec3 uTone;
     float creamPath(vec3 p) { vec3 e = -uDir; if (p.y > uLevel + 0.01 || p.y < uFloor - 0.6) return 0.0; float R = mix(uR0, uR1, clamp((p.y - uFloor) / max(0.1, uLevel - uFloor), 0.0, 1.0));
       float r2 = dot(p.xz, p.xz); if (r2 > R * R * 1.02) return 0.0; float a = dot(e.xz, e.xz), b = 2.0 * dot(p.xz, e.xz), c = min(0.0, r2 - R * R);
       float tc = a > 1e-6 ? (-b + sqrt(max(0.0, b * b - 4.0 * a * c))) / (2.0 * a) : 1e9; float tt = e.y > 1e-5 ? (uLevel - p.y) / e.y : 1e9; return max(0.0, min(tc, tt)); }`;
   // (worked out from where it is drawn: the camera's view to the drink's own frame, and which way the view looks there)
   const update = (cam) => { U.uV2L.value.copy(cam.matrixWorldInverse).multiply(all.matrixWorld).invert(); U.uDir.value.set(0, 0, -1).transformDirection(U.uV2L.value); };
-  const wall = new T.Mesh(B.drink, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: T.BackSide,
+  const wall = new T.Mesh(B.drink, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: T.BackSide, ...(glow ? { blending: T.AdditiveBlending } : {}),
     vertexShader: 'varying vec3 vView; void main() { vec4 v = modelViewMatrix * vec4(position, 1.0); vView = v.xyz; gl_Position = projectionMatrix * v; }',
     fragmentShader: `${GLSL}\nvarying vec3 vView; void main() { vec3 p = (uV2L * vec4(vView, 1.0)).xyz; p.xz *= 0.985; float f = 1.0 - exp(-creamPath(p) * uDensity); gl_FragColor = vec4(uTone, f); }` }));
   wall.renderOrder = -1; wall.onBeforeRender = (r, sc, cam) => update(cam);
@@ -370,7 +380,7 @@ function creamy(L, V, B, level, all) {
       sh.fragmentShader = `${GLSL}\n` + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
         { float f = 1.0 - exp(-creamPath((uV2L * vec4(-vViewPosition, 1.0)).xyz) * uDensity); gl_FragColor.rgb = mix(gl_FragColor.rgb, uTone, f); gl_FragColor.a = mix(gl_FragColor.a, 1.0, f); }`); };
     m2.customProgramCacheKey = () => `${mt.customProgramCacheKey?.() || ''}|cream`; return m2; };
-  const out = { wall, through }; wall.userData.creamy = out; return out;
+  const out = { wall, through, glow, tone: U.uTone.value }; wall.userData.creamy = out; return out;
 }
 // a cut gem: a brilliant, its table, crown, girdle and pavilion, each facet flat
 function gemGeo(r) { const g = new T.LatheGeometry([[0.01, -r * 0.86], [r, 0], [r, r * 0.06], [r * 0.56, r * 0.42], [0.01, r * 0.42]].map(([x, y]) => new T.Vector2(x, y)), 8).toNonIndexed(); g.computeVertexNormals(); return g; }
