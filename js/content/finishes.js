@@ -97,11 +97,15 @@ export const NEW_JACKET = { name: 'New Jacket', color: '#5b6378', effect: 'New �
 //   fizz: bubbles rise through it · sparkle: points of every colour drift in it · steam: it is hot · slosh: it moves
 //   with the glass (on unless turned off) · straw: its colour · garnish (DRINK_GARNISHES) and garnishColor (an
 //   umbrella's paper, a cherry, an olive, the fruit, the mint) · toy (DRINK_TOYS) and toyColor: something in it ·
-//   crustColor, fizzColor, foamColor · gems (0 to 3) and gemColor: cut gems dropped in · coins (0 to 6) and coinColor
+//   crustColor, fizzColor, foamColor · liquid.gradient, .bottom, .blend: a bottom colour rising into the top · art (DRINK_ART)
+//   and artColor: drawn in the foam · sprinkles ('one', 'rainbow'), sprinkleColor · whip, whipColor · boba (0 to 30),
+//   bobaColor, bobaMix (every colour) · gems (0 to 3) and gemColor: cut gems dropped in · coins (0 to 6) and coinColor
 export const DRINK_VESSELS = { tumbler: 'Tumbler', tall: 'Tall glass', mug: 'Mug', cup: 'Teacup and saucer', goblet: 'Goblet', coupe: 'Coupe', martini: 'Martini glass', shot: 'Shot glass' };
 export const DRINK_LIQUIDS = { liquid: 'Clear (see through it)', cream: 'Creamy', syrup: 'Glossy and deep', chromatic: 'Every colour at once' };
 export const DRINK_GARNISHES = { cherry: 'A cherry', umbrella: 'A paper umbrella', lemon: 'A slice of lemon', lime: 'A slice of lime', orange: 'A slice of orange', olive: 'An olive on a pick', mint: 'A sprig of mint' };
 export const DRINK_CRUSTS = { salt: 'Salt', sugar: 'Sugar', chili: 'Chili' };
+export const DRINK_ART = { swirl: 'A swirl', leaf: 'A leaf', heart: 'A heart', infinity: 'An infinity', palm: 'A palm tree', chip: 'A chip' };
+export const DRINK_SPRINKLES = { one: 'In one colour', rainbow: 'Every colour' };
 export const DRINK_TOYS = { starfish: 'A starfish', diver: 'A scuba diver', duck: 'A rubber duck' };
 // each garnish's and crust's own colour, until one is chosen
 const GARNISH_COLORS = { cherry: '#d21f3c', umbrella: '#ff5fa8', lemon: '#ffe45c', lime: '#a7e26a', orange: '#ffad45', olive: '#6f8f2e', mint: '#3fae4a' };
@@ -123,11 +127,14 @@ export function drinkLook(d = {}) {
   const pick = (o, k) => (o[k] ? k : null), seeThrough = ['glass', 'diamond', 'glimmering', 'swirling'];
   return { vessel: DRINK_VESSELS[K.vessel] ? K.vessel : 'tumbler', mat: FINISHES[K.mat] || seeThrough.includes(K.mat) ? K.mat : 'glass', color: hex(K.color, '#dff2ff'),
     rim: K.rim && K.rim.on !== false && (K.rim.on || K.rim.mat || K.rim.color) ? { mat: FINISHES[K.rim.mat] || ['glass', 'diamond'].includes(K.rim.mat) ? K.rim.mat : 'metal', color: hex(K.rim.color, '#e8c35a') } : null, crust: pick(DRINK_CRUSTS, K.crust),
-    liquid: { mat: DRINK_LIQUIDS[K.liquid?.mat] ? K.liquid.mat : 'liquid', color: hex(K.liquid?.color, color), top: K.liquid?.layer !== false && (K.liquid?.top || K.liquid?.layer) ? hex(K.liquid.top, '#ffffff') : null },
+    liquid: { mat: DRINK_LIQUIDS[K.liquid?.mat] ? K.liquid.mat : 'liquid', color: hex(K.liquid?.color, color), top: K.liquid?.layer !== false && (K.liquid?.top || K.liquid?.layer) ? hex(K.liquid.top, '#ffffff') : null,
+      bottom: K.liquid?.gradient ? hex(K.liquid.bottom, '#2a160c') : null, blend: Math.max(0, Math.min(1, Number.isFinite(+K.liquid?.blend) ? +K.liquid.blend : 0.35)) },
     foam: Math.max(0, Math.min(1, +K.foam || 0)), ice: Math.max(0, Math.min(4, K.ice | 0)), inner: K.inner && K.inner.on !== false && (K.inner.on || K.inner.color) ? { color: hex(K.inner.color, '#ff3b6b') } : null, glow: !!K.glow,
     fizz: !!(K.fizz ?? K.bubbles), sparkle: !!K.sparkle, steam: !!K.steam, slosh: K.slosh !== false,
     straw: K.strawOn !== false && (K.strawOn || K.straw) ? hex(K.straw, '#ff5b6e') : null, garnish: pick(DRINK_GARNISHES, K.garnish), garnishColor: hex(K.garnishColor, GARNISH_COLORS[K.garnish] || '#ff5fa8'),
-    crustColor: hex(K.crustColor, CRUST_COLORS[K.crust] || '#ffffff'), gems: Math.max(0, Math.min(3, K.gems | 0)), gemColor: hex(K.gemColor, '#ffffff'), coins: Math.max(0, Math.min(6, K.coins | 0)), coinColor: hex(K.coinColor, '#e8c35a'), fizzColor: hex(K.fizzColor, '#f6fcff'), foamColor: hex(K.foamColor, '#fffaf0'),
+    crustColor: hex(K.crustColor, CRUST_COLORS[K.crust] || '#ffffff'), art: pick(DRINK_ART, K.art), artColor: hex(K.artColor, '#7a4a2a'), sprinkles: K.sprinkles === 'rainbow' || K.sprinkles === 'one' ? K.sprinkles : null, sprinkleColor: hex(K.sprinkleColor, '#ff5fa8'),
+    whip: !!K.whip, whipColor: hex(K.whipColor, '#fffdf6'), boba: Math.max(0, Math.min(30, K.boba | 0)), bobaColor: hex(K.bobaColor, '#3a2416'), bobaMix: !!K.bobaMix,
+    gems: Math.max(0, Math.min(3, K.gems | 0)), gemColor: hex(K.gemColor, '#ffffff'), coins: Math.max(0, Math.min(6, K.coins | 0)), coinColor: hex(K.coinColor, '#e8c35a'), fizzColor: hex(K.fizzColor, '#f6fcff'), foamColor: hex(K.foamColor, '#fffaf0'),
     toy: pick(DRINK_TOYS, K.toy), toyColor: hex(K.toyColor, K.toy === 'diver' ? '#ffd23d' : K.toy === 'duck' ? '#ffd23d' : '#ff7a45') };
 }
 

@@ -78,6 +78,11 @@ export function drinkModel(L, fill) {
   if (full) {
     const drink = body(B.drink, L.liquid.mat, L.liquid.color); all.add(drink);
     drink.traverse((m) => { if (m.material?.userData?.chromatic) flow = m.material; });
+    // two colours, one over the other (a black and tan): the bottom colour rising into the top, as sharp as its blend says
+    if (L.liquid.bottom) { const top = new T.Color(L.liquid.color), bot = new T.Color(L.liquid.bottom), P = B.drink.attributes.position, col = new Float32Array(P.count * 3), y0 = -(V.floor - CY), y1 = -(level - CY), soft = 0.08 + L.liquid.blend * 0.9;
+      for (let i = 0; i < P.count; i++) { const t = (P.getY(i) - y0) / Math.max(0.1, y1 - y0), k = T.MathUtils.smoothstep(t, 0.5 - soft / 2, 0.5 + soft / 2), c = bot.clone().lerp(top, k); col.set([c.r, c.g, c.b], i * 3); }
+      B.drink.setAttribute('color', new T.BufferAttribute(col, 3));
+      drink.traverse((m) => { if (!m.material) return; m.material = m.material.clone(); m.material.vertexColors = true; m.material.color.set(0xffffff); m.material.attenuationColor?.set(0xffffff); }); }
     // the drink as made, kept so a tilt can be laid over it: its top (cap) rides the tilted surface, and its sides
     // never stand above it (tilted, the drink is lower on one side of the glass, not painted up its wall)
     const P = B.drink.attributes.position, top = -(level + 0.32 - CY), cap = Uint8Array.from({ length: P.count }, (_, i) => (P.getY(i) >= top ? 1 : 0));
@@ -87,7 +92,12 @@ export function drinkModel(L, fill) {
     // a head of foam: a low dome, its bubbles sitting in its surface, all of it one piece that rides the drink
     if (L.foam) { const hgt = r * (0.25 + L.foam * 0.45), g = new T.SphereGeometry(r, 48, 12, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, hgt / r, 1); const head = at(new T.Group(), 0, level + 0.2); head.add(body(g, 'cream', L.foamColor));
       for (let i = 0; i < 11; i++) { const a = i * 2.4, q = r * (0.15 + 0.6 * ((i * 37) % 10) / 10), rad = 0.9 + (i % 3) * 0.45, b = body(new T.SphereGeometry(rad, 14, 10), 'cream', '#ffffff'); b.position.set(Math.cos(a) * q, hgt * Math.sqrt(Math.max(0, 1 - (q / r) ** 2)) - rad * 0.45, Math.sin(a) * q); head.add(b); }
+      // drawn in the foam (latte art), sprinkled on it, and whipped cream piped on top
+      if (L.art) head.add(foamArt(L, r, hgt)); if (L.sprinkles) head.add(sprinkled(L, r, hgt));
       all.add(head); live.top.push(head); }
+    if (L.whip) { const w = whipped(L, r, L.foam ? r * (0.25 + L.foam * 0.45) * 0.75 : 0); at(w, 0, level + 0.1); all.add(w); live.top.push(w); }
+    // boba: pearls in the bottom of it, drifting there and rolling to the low side as it tips
+    if (L.boba) all.add(boba(L, V, B, live));
     // ice: rounded cubes, clear and crazed (seen through, the drink round them),
     const iceTint = '#' + new T.Color(L.liquid.mat === 'liquid' ? L.liquid.color : '#bfe6ff').lerp(new T.Color('#dff4ff'), 0.45).getHexString(); // (floating, their tops just out of the drink)
     for (let i = 0; i < L.ice; i++) { const s = Math.min(5.4, r * 0.75), g = roundedBox(s, s * 0.22); g.rotateX(0.35 + i * 0.9); g.rotateY(0.6 * i + 0.3);
@@ -194,6 +204,55 @@ function garnish(L, V, B, fill) {
     const len = dip - y + 12, pick = new T.CylinderGeometry(0.2, 0.2, len, 8); pick.translate(0, len * 0.35, 0); o.add(body(pick, 'metal', '#d9d4c8')); pointTo(o, [R * 0.3, (dip + y) / 2 + 2, 0], [R * 0.9, y - 9, 0]); g.add(o); }
   if (L.garnish === 'mint') for (let i = 0; i < 6; i++) { const leaf = new T.SphereGeometry(2, 16, 10); leaf.scale(1, 0.25, 0.55); const m = at(body(leaf, 'velvet', i % 2 ? L.garnishColor : '#' + new T.Color(L.garnishColor).lerp(new T.Color(0xffffff), 0.2).getHexString()), R * 0.35 + Math.cos(i * 1.7) * 2, y - 1.5 - (i % 3) * 1.2, Math.sin(i * 1.7) * 2); m.rotation.set(i, i * 0.7, 0.6 + i * 0.3); g.add(m); }
   void fill; return g;
+}
+// latte art drawn in the foam's top: a swirl, a leaf (a rosetta), a heart, an infinity, a palm tree or a poker chip
+function foamArt(L, r, hgt) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'), m = 128;
+  c.strokeStyle = c.fillStyle = L.artColor; c.lineCap = c.lineJoin = 'round'; c.lineWidth = 15;
+  const A = L.art;
+  if (A === 'swirl') { c.beginPath(); for (let a = 0; a < Math.PI * 7; a += 0.05) { const q = 6 + a * 4.6; c.lineTo(m + Math.cos(a) * q, m + Math.sin(a) * q); } c.stroke(); }
+  if (A === 'leaf') { for (let i = 0; i < 7; i++) { const y = 54 + i * 22, w = 78 - i * 9; c.beginPath(); c.ellipse(m, y, w, 13, 0, Math.PI * 1.05, Math.PI * 1.95); c.stroke(); } c.lineWidth = 6; c.beginPath(); c.moveTo(m, 30); c.lineTo(m, 226); c.stroke(); }
+  if (A === 'heart') { c.beginPath(); c.moveTo(m, 200); c.bezierCurveTo(30, 140, 40, 50, m, 92); c.bezierCurveTo(216, 50, 226, 140, m, 200); c.fill(); }
+  if (A === 'infinity') { c.lineWidth = 14; c.beginPath(); for (let t = 0; t <= Math.PI * 2 + 0.05; t += 0.04) { const d = 1 + Math.sin(t) ** 2; c.lineTo(m + (92 * Math.cos(t)) / d, m + (92 * Math.sin(t) * Math.cos(t)) / d); } c.stroke(); }
+  if (A === 'palm') { c.lineWidth = 11; c.beginPath(); c.moveTo(m + 18, 220); c.quadraticCurveTo(m + 22, 140, m, 96); c.stroke(); c.lineWidth = 8;
+    for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i - 2.5) * 0.55; c.beginPath(); c.moveTo(m, 96); c.quadraticCurveTo(m + Math.cos(a) * 50, 96 + Math.sin(a) * 50 - 20, m + Math.cos(a) * 92, 96 + Math.sin(a) * 92 + 24); c.stroke(); } }
+  if (A === 'chip') { c.lineWidth = 10; c.beginPath(); c.arc(m, m, 88, 0, 7); c.stroke(); c.beginPath(); c.arc(m, m, 52, 0, 7); c.stroke(); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; c.fillRect(m + Math.cos(a) * 70 - 9, m + Math.sin(a) * 70 - 9, 18, 18); } }
+  const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; const s = r * 1.75, g = new T.PlaneGeometry(s, s, 24, 24); g.rotateX(-Math.PI / 2);
+  const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, hgt * Math.sqrt(Math.max(0, 1 - (x * x + z * z) / (r * r))) + 0.06); } g.computeVertexNormals();
+  return new T.Mesh(g, new T.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+}
+// sprinkles on the foam: in one colour, or every colour
+function sprinkled(L, r, hgt) {
+  const n = 70, g = new T.InstancedMesh(new T.CapsuleGeometry(0.28, 1.1, 3, 6), new T.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 0.8 }), n), d = new T.Object3D();
+  for (let i = 0; i < n; i++) { const a = i * 2.39996, q = r * 0.85 * Math.sqrt((i + 0.5) / n), x = Math.cos(a) * q, z = Math.sin(a) * q;
+    d.position.set(x, hgt * Math.sqrt(Math.max(0, 1 - (q * q) / (r * r))) + 0.25, z); d.rotation.set(Math.PI / 2, 0, i * 1.7); d.updateMatrix(); g.setMatrixAt(i, d.matrix);
+    g.setColorAt(i, L.sprinkles === 'rainbow' ? new T.Color().setHSL((i * 0.618) % 1, 0.85, 0.6) : new T.Color(L.sprinkleColor)); }
+  g.frustumCulled = false; return g;
+}
+// whipped cream piped on top: a ridged swirl, round and round and up to its peak (sprinkles on it if there is no foam)
+function whipped(L, r, base) {
+  const g = new T.Group(), turns = 3, R0 = r * 0.72, peak = r * 1.05, pts = [];
+  for (let i = 0; i <= 120; i++) { const t = i / 120, a = t * turns * Math.PI * 2, q = R0 * (1 - t) ** 0.8; pts.push(new T.Vector3(Math.cos(a) * q, base + t * peak, Math.sin(a) * q)); }
+  const tube = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 240, r * 0.2, 8, false), P = tube.attributes.position, N = tube.attributes.normal;
+  // (its ridges: the piping tip's star, pressed along it)
+  for (let i = 0; i < P.count; i++) { const k = 1 + 0.18 * Math.cos((i % 9) * (Math.PI * 2 / 8) * 4) * 0.5; P.setXYZ(i, P.getX(i) + N.getX(i) * r * 0.2 * (k - 1), P.getY(i) + N.getY(i) * r * 0.2 * (k - 1), P.getZ(i) + N.getZ(i) * r * 0.2 * (k - 1)); }
+  tube.computeVertexNormals(); g.add(body(tube, 'cream', L.whipColor));
+  const tipG = new T.ConeGeometry(r * 0.2, r * 0.35, 8); tipG.translate(0, base + peak + r * 0.15, 0); g.add(body(tipG, 'cream', L.whipColor));
+  if (L.sprinkles && !L.foam) g.add(sprinkled(L, R0, peak * 0.6).translateY(base));
+  return g;
+}
+// boba: pearls in every colour or one, piled in the bottom, drifting, rolling to the low side as it tips
+function boba(L, V, B, live) {
+  const n = L.boba, rad = 1.3, floorR = Math.max(1, B.rIn(V.floor - 1) - rad * 1.1), g = new T.InstancedMesh(new T.SphereGeometry(rad, 16, 12), new T.MeshPhysicalMaterial({ roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, sheen: 0.4, envMapIntensity: 1.4 }), n), d = new T.Object3D();
+  const home = Array.from({ length: n }, (_, i) => { const a = i * 2.39996, q = floorR * Math.sqrt((i + 0.5) / n), layer = Math.floor(i / Math.max(6, Math.round(floorR * floorR / 2.4))); return [Math.cos(a) * q, V.floor - rad * (1 + layer * 1.6), Math.sin(a) * q]; });
+  for (let i = 0; i < n; i++) g.setColorAt(i, L.bobaMix ? new T.Color().setHSL((i * 0.618 + 0.1) % 1, 0.7, 0.42) : new T.Color(L.bobaColor).multiplyScalar(0.85 + 0.3 * ((i * 37) % 10) / 10));
+  g.frustumCulled = false;
+  live.bob.push((S, dt) => { const [ux, , uz] = S.up || [0, 1, 0], st = (S.boba ||= { off: [0, 0] }), want = [Math.max(-floorR, Math.min(floorR, -ux * floorR * 1.6)), Math.max(-floorR, Math.min(floorR, -uz * floorR * 1.6))];
+    st.off = st.off.map((o, k) => o + (want[k] - o) * Math.min(1, dt * 2.2));
+    home.forEach(([x, y, z], i) => { let px = x + st.off[0] * (0.4 + 0.6 * ((i * 7) % 5) / 4) + Math.sin(S.t * 0.6 + i) * 0.35, pz = z + st.off[1] * (0.4 + 0.6 * ((i * 3) % 5) / 4) + Math.cos(S.t * 0.5 + i * 1.3) * 0.35;
+      const q = Math.hypot(px, pz); if (q > floorR) { px *= floorR / q; pz *= floorR / q; }
+      d.position.set(px, -(y - CY) + Math.sin(S.t * 0.9 + i * 0.7) * 0.15, pz); d.updateMatrix(); g.setMatrixAt(i, d.matrix); }); g.instanceMatrix.needsUpdate = true; });
+  return g;
 }
 // a cut gem: a brilliant, its table, crown, girdle and pavilion, each facet flat
 function gemGeo(r) { const g = new T.LatheGeometry([[0.01, -r * 0.86], [r, 0], [r, r * 0.06], [r * 0.56, r * 0.42], [0.01, r * 0.42]].map(([x, y]) => new T.Vector2(x, y)), 8).toNonIndexed(); g.computeVertexNormals(); return g; }

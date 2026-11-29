@@ -178,6 +178,8 @@ function hardware(H) {
     // a zip from x0 to x1: its tape, two rows of teeth meeting, the slider and its pull
     zip(x0, x1, y, z, out) { const g = new T.Group(), len = x1 - x0, tape = new T.BoxGeometry(len, 4 * k, 0.4).translate(len / 2, 0, 0.2); g.add(body(tape, 'canvas', '#1c1c24'));
       const n = Math.floor(len / (1.1 * k)); g.add(m(merged(Array.from({ length: n }, (_, i) => new T.BoxGeometry(0.8 * k, 1.5 * k, 0.9 * k).translate(i * 1.1 * k + 0.5, (i % 2 ? 0.55 : -0.55) * k, 0.75)))));
+      // (stopped at both ends, where it is sewn to the edge)
+      for (const x of [0.4, len - 0.4]) g.add(m(new T.BoxGeometry(1.6 * k, 3.4 * k, 1.3 * k).translate(x, 0, 0.9)));
       const sl = len * 0.72; g.add(m(new T.BoxGeometry(3.4 * k, 4.6 * k, 1.6 * k).translate(sl, 0, 1.2)), m(new T.BoxGeometry(2.2 * k, 6 * k, 0.6).translate(sl, -4.6 * k, 1.6)), dark(disc(0.6 * k, 0.8).translate(sl, -5.6 * k, 1.6)));
       return place(g, x0, y, z, out); },
     // a turn-lock: a plate, its knob, the bar across it
@@ -299,7 +301,10 @@ function walletModel(L, notes, HOLD = { cards: 3, passes: 1 }) {
     const FAN = 13, fan = (n, y0) => Array.from({ length: n }, (_, i) => ({ x0: -W * 0.34, x1: W * 0.34, top: y0 + i * FAN, stick: 0, loose: true }));
     slits.cards = fan(HOLD.cards, -H / 2 + 6); slits.passes = fan(HOLD.passes, -H / 2 + 6 + HOLD.cards * FAN); // the cards, then the passes
     return { root, pose() {}, w: W, h: H, box: [-14, -20, W + 14, H + 14], over: [[W / 2 - wide / 2 + 0.5, -20, wide - 1, arm + 26]], rest: [0, 0], flat: true, slits }; }
-  if (L.type === 'clasped') { const W = 138, H = 92, wall = 46, Fb = 12, Ft = 23, fl = L.flap * 1.5 + 30, yTop = -H / 2 - Ft - fl, yEnd = H / 2 + Fb + wall, tip = Math.min(fl * 0.7, 34);
+  // (a flap that snaps, buttons, clings or locks shut comes down far enough to close low on the wall in front, below the
+  // slits; a zipped one is square, its zip running the width of its edge from side to side)
+  if (L.type === 'clasped') { const W = 138, H = 92, wall = 46, Fb = 12, Ft = 23, caps = ['snap', 'button', 'magnet', 'turnlock'].includes(L.clasp);
+    const fl = Math.max(L.flap * 1.5 + 30, caps ? H - wall * 0.45 + 10 : 0), yTop = -H / 2 - Ft - fl, yEnd = H / 2 + Fb + wall, tip = L.clasp === 'zip' ? 3 : Math.min(fl * 0.7, 34);
     const S = sheet(rrect(-W / 2, yTop, W, yEnd - yTop, [tip, tip, 3, 3]), [['y', H / 2 + Fb / 2, 6], ['y', -H / 2 - Ft / 2, 8]]); all.add(skin(S));
     if (L.stitch) all.add(stitches(rrect(-W / 2 + 2.6, yTop + 2.6, W - 5.2, yEnd - yTop - 5.2, [tip - 2, tip - 2, 2, 2]), S.zBack, sew, { under: true }));
     // inside: lined from the flap's tip to the wall's top, a hemmed pocket across the back for the cash, and slots for cards
@@ -317,7 +322,7 @@ function walletModel(L, notes, HOLD = { cards: 3, passes: 1 }) {
     // (where the cap comes down, shut: on the wall folded up in front when the flap reaches it, its socket on the wall's
     // outside; else on the pocketed front inside, above what is in it)
     const out = (y) => S.zBack(0, y) - 0.3, tipY = yTop + 10, land = -H - tipY - Ft, onWall = land >= H / 2 - wall + 5, ontoY = onWall ? H + Fb - land : land;
-    closure(all, L, { x: 0, flapY: tipY, flapOut: out(tipY), flapIn: 0.5, ontoY, ontoZ: onWall ? out(ontoY) : 1.9 + (nP + nC) * 0.75, ontoOut: onWall, zip: [-W * 0.4, W * 0.4, yTop + 4.5, out(yTop + 5)] });
+    closure(all, L, { x: 0, flapY: tipY, flapOut: out(tipY), flapIn: 0.5, ontoY, ontoZ: onWall ? out(ontoY) : 1.9 + (nP + nC) * 0.75, ontoOut: onWall, zip: [-W / 2 + 1.5, W / 2 - 1.5, yTop + 4, out(yTop + 4)] });
     rivets(all, L, [[-W / 2 + 6, yEnd - 6], [W / 2 - 6, yEnd - 6], [-W / 2 + 6, H / 2 + Fb + 6], [W / 2 - 6, H / 2 + Fb + 6]], S.zBack);
     const fold = folding(all, [{ axis: 'y', from: -H / 2, len: Fb, sign: -1 }, { axis: 'y', from: H / 2, len: Ft, sign: 1 }]);
     // the gussets: a pleat of the lining at each side, between the back and the wall folded up in front of it (set after the fold: they do not fold)

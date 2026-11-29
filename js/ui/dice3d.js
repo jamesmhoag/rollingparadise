@@ -190,7 +190,8 @@ function material(mat, maps, base) {
     ...(maps.paintMap ? { transmissionMap: maps.transmissionMap, emissive: new T.Color(0xffffff), emissiveMap: maps.paintMap, emissiveIntensity: 0.6 } : {}) };
   switch (mat) {
     // liquids: one you see through (it takes its colour with depth, as a drink does in its glass), and one you do not (milk, cream)
-    case 'liquid': return new T.MeshPhysicalMaterial({ ...common, color: 0xffffff, transmission: 1, thickness: 0.8, ior: 1.33, roughness: 0.03, attenuationColor: c, attenuationDistance: 0.35, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6 });
+    // (the paler it is, the clearer: water is all but clear, and shines with what it reflects)
+    case 'liquid': { const pale = (c.r + c.g + c.b) / 3; return new T.MeshPhysicalMaterial({ ...common, color: 0xffffff, transmission: 1, thickness: 0.8, ior: 1.33, roughness: 0, attenuationColor: c, attenuationDistance: 0.35 + pale ** 3 * 2.5, specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.01, envMapIntensity: 1.6 + pale * 1.2 }); }
     case 'cream': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.5, sheenColor: c });
     // a liquid you cannot see through that turns from white to a colour and back, a new colour each time, and a
     // glossy one in its own colour (a syrup, a shot sunk in a drink: drawn so it shows through a clear drink round it)
@@ -201,7 +202,7 @@ function material(mat, maps, base) {
     // it meets the light and cool where it does not (it is drawn as solid, so it shows through the clear drink it floats in)
     // a cut gem: faceted, its own colour all through, fire in its facets (seen through a clear drink as ice is)
     case 'gem': return refracting(new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.5), metalness: 0.25, roughness: 0, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 3.2, iridescence: 0.8, iridescenceIOR: 2.0, iridescenceThicknessRange: [200, 700], flatShading: true }), c, 2.42);
-    case 'ice': return refracting(new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.3), metalness: 0, roughness: 0.03, clearcoat: 0.6, clearcoatRoughness: 0.01, envMapIntensity: 1.3, iridescence: 0.15, iridescenceIOR: 1.31, normalScale: new T.Vector2(0.55, 0.55) }), c, 1.31);
+    case 'ice': return refracting(new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.12), metalness: 0, roughness: 0.01, clearcoat: 1, clearcoatRoughness: 0.01, envMapIntensity: 2.2, iridescence: 0.15, iridescenceIOR: 1.31, normalScale: new T.Vector2(0.55, 0.55) }), c, 1.31);
     case 'glass': return new T.MeshPhysicalMaterial({ ...common, color: 0xffffff, transmission: 1, thickness: 0.9, ior: 1.52, roughness: 0.04, attenuationColor: c, attenuationDistance: 2.2, specularIntensity: 1, clearcoat: 0.4, envMapIntensity: 1.8 });
     case 'metal': return new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).lerp(new T.Color(0xffffff), 0.35), metalness: 1, roughness: 0.22, envMapIntensity: 2.1, clearcoat: 0.25 });
     case 'sparkling': return new T.MeshPhysicalMaterial({ ...common, color: c, metalness: 0.9, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6 });
@@ -281,7 +282,7 @@ function refracting(m, tint, ior) {
     sh.fragmentShader = 'uniform vec3 seeTint;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `#ifdef ENVMAP_TYPE_CUBE_UV
       vec3 seeDir = normalize(vViewPosition); vec3 bent = inverseTransformDirection(refract(-seeDir, normal, ${(1 / ior).toFixed(3)}), viewMatrix);
       vec3 through = textureCubeUV(envMap, envMapRotation * bent, 0.12).rgb * seeTint;
-      float face = pow(abs(dot(seeDir, normal)), 0.5); outgoingLight = mix(outgoingLight, through * 0.7 + outgoingLight * 0.3, 0.9 * face) + seeTint * pow(1.0 - face, 3.0) * 0.6;
+      float face = pow(abs(dot(seeDir, normal)), 0.5); outgoingLight = mix(outgoingLight, through * 0.95 + outgoingLight * 0.45, 0.88 * face) + seeTint * pow(1.0 - face, 2.5) * 0.75;
       #endif
       #include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'refracting'; return m;

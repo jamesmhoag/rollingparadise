@@ -11,7 +11,7 @@ import { t } from '../text.js';
 import { cardEl, passEl, drinkEl } from './parts.js';
 import { walletEl, jacketEl } from './gear.js';
 import { finishOn } from './finish.js';
-import { FINISHES, JACKET_CLOSURES, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS } from '../content/finishes.js';
+import { FINISHES, JACKET_CLOSURES, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS, DRINK_ART, DRINK_SPRINKLES } from '../content/finishes.js';
 import { packStage } from './gear3d.js';
 import { SYMBOLS } from './symbols.js';
 
@@ -151,8 +151,14 @@ function drinkMaker(i, redraw) {
     field('crust', h('span', { class: 'row wrap' }, select(['look', 'crust'], opt(DRINK_CRUSTS), L.crust), ...(L.crust ? [colour(['look', 'crustColor'], L.crustColor)] : [])), ['look', 'crust']),
     h('span', { class: 'cap', text: t('gear.drink.drink') }), field('liquid', select(['look', 'liquid', 'mat'], Object.entries(DRINK_LIQUIDS), L.liquid.mat), ['look', 'liquid', 'mat']),
     field('liquidColor', colour(['look', 'liquid', 'color'], L.liquid.color), ['look', 'liquid', 'color']),
+    field('gradient', h('span', { class: 'row wrap' }, check(['look', 'liquid', 'gradient'], !!L.liquid.bottom), ...(L.liquid.bottom ? [colour(['look', 'liquid', 'bottom'], L.liquid.bottom), range(['look', 'liquid', 'blend'], L.liquid.blend, 1, 0.05)] : [])), ['look', 'liquid', 'bottom']),
     field('layer', h('span', { class: 'row wrap' }, check(['look', 'liquid', 'layer'], !!L.liquid.top), ...(L.liquid.top ? [colour(['look', 'liquid', 'top'], L.liquid.top)] : [])), ['look', 'liquid', 'top']),
-    field('foam', h('span', { class: 'row wrap' }, range(['look', 'foam'], L.foam, 1, 0.05), ...(L.foam ? [colour(['look', 'foamColor'], L.foamColor)] : [])), ['look', 'foam']), field('ice', range(['look', 'ice'], L.ice, 4), ['look', 'ice']),
+    field('foam', h('span', { class: 'row wrap' }, range(['look', 'foam'], L.foam, 1, 0.05), ...(L.foam ? [colour(['look', 'foamColor'], L.foamColor)] : [])), ['look', 'foam']),
+    ...(L.foam ? [field('art', h('span', { class: 'row wrap' }, select(['look', 'art'], opt(DRINK_ART), L.art), ...(L.art ? [colour(['look', 'artColor'], L.artColor)] : [])), ['look', 'art'])] : []),
+    field('whip', h('span', { class: 'row wrap' }, check(['look', 'whip'], L.whip), ...(L.whip ? [colour(['look', 'whipColor'], L.whipColor)] : [])), ['look', 'whip']),
+    field('sprinkles', h('span', { class: 'row wrap' }, select(['look', 'sprinkles'], opt(DRINK_SPRINKLES), L.sprinkles), ...(L.sprinkles === 'one' ? [colour(['look', 'sprinkleColor'], L.sprinkleColor)] : [])), ['look', 'sprinkles']),
+    field('ice', range(['look', 'ice'], L.ice, 4), ['look', 'ice']),
+    field('boba', h('span', { class: 'row wrap' }, range(['look', 'boba'], L.boba, 30), ...(L.boba ? [check(['look', 'bobaMix'], L.bobaMix), ...(L.bobaMix ? [] : [colour(['look', 'bobaColor'], L.bobaColor)])] : [])), ['look', 'boba']),
     field('inner', h('span', { class: 'row wrap' }, check(['look', 'inner', 'on'], !!L.inner), ...(L.inner ? [colour(['look', 'inner', 'color'], L.inner.color)] : [])), ['look', 'inner']),
     field('glow', check(['look', 'glow'], L.glow), ['look', 'glow']),
     h('span', { class: 'cap', text: t('gear.drink.life') }), field('fizz', h('span', { class: 'row wrap' }, check(['look', 'fizz'], L.fizz), ...(L.fizz ? [colour(['look', 'fizzColor'], L.fizzColor)] : [])), ['look', 'fizz']), field('sparkle', check(['look', 'sparkle'], L.sparkle), ['look', 'sparkle']),
