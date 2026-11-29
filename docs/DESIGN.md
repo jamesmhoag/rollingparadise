@@ -287,7 +287,7 @@ or follow the chips to the nearest stack in the lane, so moving chips never shed
 | Trick | Class | Moves |
 | --- | --- | --- |
 | Retreat | Rascal | every chip forward (the workbook's Retreat: "push all chips up to the front") |
-| Advance | Hustler | every chip back (the workbook's Advance: "pull all chips back") |
+| Fall Back | Hustler | every chip back (the workbook's Advance: "pull all chips back"; renamed when the Owl's Advance came) |
 | Lift / Sink | any | whole stacks along a row to the top / bottom lane, closing gaps |
 | Bulwark | Technician | defensive: shields (Block, Counter, Petal, Clay) to the front, on top; value behind |
 | Stack Up / Stash | any | by value: biggest at the front (small fees only leave Debt) / biggest at the back |
@@ -932,7 +932,7 @@ Built from the designer's list of 42 notes (kept, with what was done for each, i
 
 ### The Pit
 A grid between the positions: `TUNING.pit.cols` columns of stacks on each Roller's side (a space a row), each up to
-`stackMax` high. A lost chip lands in the column by the middle first, on a row with room, then the column behind.
+its stack height high (since round 28: the Pit's Balance plus the Roller's, and sunk; see Round 28). A lost chip lands in the column by the middle first, on a row with room, then the column behind.
 Down the middle is a bottomless pit: with a side full, what it loses falls in and is **gone for good** (it leaves the
 Stage total: a win does not restore it, nobody is paid it, Gather and Steal cannot reach it). Chips leave the Pit only
 through tricks and chips, as before.
@@ -944,7 +944,7 @@ through tricks and chips, as before.
   Neither makes a stack taller than its height. Anchored stacks, Holes, big chips and Trees hold their ground.
 - **Movement and Regen are chip driven.** A made chip's Move action takes how (hop, slide, lift, slip), a direction,
   steps (a number, as far as it goes, or a space per 4 rolled) and whether it may spill into the Pit; a chip's reach
-  can be its row or its column. Retreat, Advance, Lift and Sink lay Squeeze, Draw Back, Rise and Drop chips (one a
+  can be its row or its column. Retreat, Fall Back, Lift and Sink lay Squeeze, Draw Back, Rise and Drop chips (one a
   point of the roll, spreading from the target); Renew lays a Mend chip that brings your lost chips back out of your
   Pit for two turns. Shove, Tug, Hoist and Tuck are new tricks built the same way.
 - A made chip now works on the side it lies on (a chip a trick lays across the table used to be looked for on its
@@ -1318,3 +1318,74 @@ material. A sign's lettering is set and fitted in the room its edging leaves.
   dragonhide, vinyl, metal, plastic and the dice) lay on a flat surface over the relief, so its shine slid across
   scales and seams alike as one sheet. It now lies on the same relief (the grain's normals, a die's engraving, a
   mark's), so the shine catches the highs and the edges turned to the light and leaves the lows.
+
+## Round 28: movers, pushing physically, the sunk Pit
+
+Each Roller starts with a sixth trick that moves a chip of its own to a new place. All three are made tricks laying a
+made chip, so everything below is a term in the Trick maker or the Chip maker and can be used for other tricks and
+chips.
+
+| Trick | Roller (class) | Type | Die | Lays | Bonus |
+| --- | --- | --- | --- | --- | --- |
+| Drag | Crimson Hog (Technician) | Expense | 1 d8 | a Drag chip in their stack, up to the roll deep; it slides a space toward the Pit | 3 or under: a chip each side too (×3, spread to the sides) |
+| Avoid | Golden Fox (Rascal) | Insurance | 1 d6 | an Avoid chip in your stack, up to the roll deep, under your chips only; it hops up or down the column | 2 or under: it may hop as many spaces further as the roll |
+| Advance | Indigo Owl (Hustler) | Investment | 1 d4 | an Advance chip in your stack, under your chips only; it slides toward the Pit a space per point | 1: a chip each side too |
+
+The workbook's Advance (the Hustler's arrangement, "pull all chips back") is **Fall Back** now; a saved run carries
+its copies over (run.v 2).
+
+### A chip slipped in at a depth (Trick maker: Place · Slipped in)
+- `roll.place: 'depth'`: the chip goes into the stack with up to `roll.depth` solid chips over it: `'roll'` the trick's
+  total, `'any'` as deep as the stack goes, or a number. What lies on top (Debt, hazards) rides with the chips over it.
+- `roll.mine`: only under chips of yours (a chip is yours when you laid it, or it sits on your side with no maker):
+  never on top of your opponent's chip, and on their stack only as deep as your own chips on top go.
+- It never goes between chips frozen together or bound by a Sticky chip, and it needs a stack (an empty space has no
+  depth). A stack it would overfill cannot be aimed at, as before.
+- The depth is picked when the trick is aimed: the pointer's height in the space (the bottom of the space under the
+  whole stack, the top on top of it), kept on the aim (`e.target.depth`, snapped to the nearest that fits). Unpicked, it
+  goes as deep as it may. Every other chip the trick lays (a spread, a multiplied Bonus) goes in at the same depth, else
+  the nearest that fits there, else nowhere: the aim marks that space with a ✕ slot.
+- Bonus **Further**: the chips it lays move as many spaces further as the total.
+
+### What moves, and how (Chip maker: Move action)
+- **Carry** (`carry`): the stack's top chip, the whole stack, or **itself and everything on it** (`'above'`, a load).
+- **Direction** (`dir`): one way, or either way (`'across'` up or down the column, `'along'` forward or back): the way
+  that works, the lower stack first.
+- **Steps**: a number, as far as it goes, or a space per so many rolled (`per`, set beside it).
+- A **slide** moves its load along the felt a space a step at the height its bottom chip stands. In the next space
+  whatever stands at or above that height is in its way and is pushed on ahead the same way (a load on the felt pushes
+  the whole line, as before; a load riding higher pushes only the tops); what is lower stays and the load falls onto
+  it, its markers staying on top. Nothing goes off the back or the side rows, through what holds its ground, or over a
+  stack's height: then nothing moves at all. The front is the Pit.
+- A **lift** or a **slip** sets its load on (or under) the nearest stack within its steps that takes it, and never
+  pushes. A lift is drawn as a hop.
+- **Lasts until resolved** (`lasts: 'done'`): the chip stays until its work is done (a move gone the whole way, any
+  other action that acted). It tries each time it is set off (the movers: once a turn, in their trick's phase); blocked,
+  the feed says it waits and it keeps the steps it has left. Like any chip it can be lost before then. Debt is the same
+  idea with its own resolution (paid off).
+
+### The Pit is sunk, and real
+- Its floor is the Pit's own Balance below the felt (`TUNING.pit.balance`, 3; a table can set its own: Floors `pit`,
+  `bossPit`), and a stack in it holds that plus its Roller's Balance, so a full one stands out of the Pit by their
+  Balance. Columns are per Roller (`TUNING.pit.cols`, 2 each side).
+- What goes off the front falls into its columns and on toward the middle; a Pit stack standing in its way is pushed
+  on, and a space with no room lets it tumble on. Past the front column is the forever hole: gone for good, out of the
+  Stage total. Nothing slides back out of the Pit onto the table.
+- Every chip in it is kept whole (`from`: fee, bid, or push for a chip with no value), in the order it came, so a
+  space of the Pit is a stack like any other (`pitStack`). Chips with no worth take room like any other.
+- **Debt in the Pit** settles in the Expense phase as it does on the table: the chips under it pay from the top down
+  (a Block or Counter chip takes 1¢; a chip pays only whole and only if it is no bigger than what is owed). A chip paid
+  is already lost, so it is not paid again: it is laid back on top of the Pit, and the Debt is that much less.
+
+### Seeing it before it happens
+- While a mover is aimed, or its card is under the pointer, `forecastMove` runs its chips' moves on a copy of the table
+  (as the fee forecast does) and the aim display draws it in its usual parts: the depths it may go in at hatched over
+  the stack (a reach), the spaces it passes tinted (a spread), every chip it moves drawn where it ends up (a ghost), in
+  the Pit or down the middle outlined in red, and the tag saying how many chips move, what of theirs goes into the
+  Pit, what of **yours** it sacrifices (in red), and whether it is blocked and will wait. Chips below the felt in the Pit
+  are drawn sunk.
+- The AI aims movers by the same forecast: their chips into the Pit for, yours against.
+
+### Not done in this round
+- Effect chips do not fire from inside the Pit, nor on it: chips there only stand, push and settle Debt.
+- Who a Pit Debt's payment belongs to (a steal) is left for the Steal chip's own review.

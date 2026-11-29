@@ -23,6 +23,8 @@ export function evalTarget(b, s, e, tgt) {
   if (aim === 'chips' && t !== s) return cells.reduce((n, { r, c }) => n + t.grid[r][c].chips.length, 0);
   if (aim === 'least' && t !== s) return -cells.reduce((n, { r, c }) => n + Math.max(0, B.cellWorth(t.grid[r][c])) + t.grid[r][c].chips.length, 0);
   const total = Math.max(1, B.previewTotal(s, e));
+  const mv = B.forecastMove(b, s, e, tgt); // a trick that moves chips: by where they end up (theirs into a Pit is good, yours is a sacrifice)
+  if (mv) return mv.lost.theirs * 2 - mv.lost.mine * 3 + mv.moves.length * 0.2 - (mv.waits ? 1 : 0) + (t === s ? 0 : Math.max(0, B.cellWorth(t.grid[tgt.r][tgt.c])) * 0.1);
   if (def.type === 'expense') {
     const live = cells.filter(({ r, c }) => B.occupied(t.grid[r][c])); if (!live.length) return -1;
     const share = def.tax ? 99 : total / live.length; let v = 0;

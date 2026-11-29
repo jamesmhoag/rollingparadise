@@ -5,9 +5,9 @@
 //
 // Opponents (ROSTER) are Rollers too, always across the table from yours; they add where they sit and how they play.
 export const ROLLERS = {
-  owl: { name: 'Owl', cls: 'hustler', dice: { d4: 4, d6: 4 }, tricks: ['charge', 'mug', 'stir', 'block', 'settle'], wallet: 'worn_cloth', jacket: 'standard' },
-  fox: { name: 'Fox', cls: 'rascal', dice: { d6: 7 }, tricks: ['charge', 'stir', 'bend', 'block', 'settle'], wallet: 'worn_cloth', jacket: 'standard' },
-  hog: { name: 'Hog', cls: 'technician', dice: { d6: 3, d8: 3 }, tricks: ['charge', 'stir', 'block', 'brace', 'settle'], wallet: 'worn_cloth', jacket: 'standard' },
+  owl: { name: 'Owl', cls: 'hustler', dice: { d4: 4, d6: 4 }, tricks: ['charge', 'mug', 'stir', 'block', 'settle', 'advance'], wallet: 'worn_cloth', jacket: 'standard' },
+  fox: { name: 'Fox', cls: 'rascal', dice: { d6: 7 }, tricks: ['charge', 'stir', 'bend', 'block', 'settle', 'avoid'], wallet: 'worn_cloth', jacket: 'standard' },
+  hog: { name: 'Hog', cls: 'technician', dice: { d6: 3, d8: 3 }, tricks: ['charge', 'stir', 'block', 'brace', 'settle', 'drag'], wallet: 'worn_cloth', jacket: 'standard' },
 };
 // a new Roller from the maker starts as this
 export const NEW_ROLLER = { name: 'New Roller', cls: 'hustler', dice: { d6: 6 }, tricks: ['charge', 'stir', 'block', 'settle'], wallet: 'worn_cloth', jacket: 'standard' };

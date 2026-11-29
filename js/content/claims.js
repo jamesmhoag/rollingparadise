@@ -12,7 +12,7 @@ export const BOSS_LOTS = {
   antique_clock: { cash: 80, tricks: ['foretell', 'renew'], bone: 'tempered', chips: { repeater: 2 }, wallet: 'worn_leather', biz: 0.5, note: '"Wound for eight days. I will be back on the seventh. I am always back on the seventh."' },
   gold_bar: { cash: 300, tricks: ['gild', 'press'], chips: { crown: 1 }, biz: 0.5, note: '"Weigh it. Then do not tell anyone what it weighed."' },
   uncut_gem: { cash: 90, tricks: ['shave', 'tinker'], bone: 'encased', chips: { clay: 2 }, wallet: 'neon_zip', biz: 0.5, note: '"Not cut yet. Neither are you. Somebody patient could make something of us both."' },
-  luxury_vehicle: { cash: 120, tricks: ['advance', 'shove'], chips: { heli: 2 }, jacket: 'leather', wallet: 'chained_snap', biz: 0.5, note: '"Keys under the mat. Payments due on the first. It is not the first yet."' },
+  luxury_vehicle: { cash: 120, tricks: ['fallback', 'shove'], chips: { heli: 2 }, jacket: 'leather', wallet: 'chained_snap', biz: 0.5, note: '"Keys under the mat. Payments due on the first. It is not the first yet."' },
   lucrative_deal: { cash: 200, tricks: ['parlay', 'handoff'], chips: { fib: 2 }, biz: 0.5, note: '"Sign here, here and here. Initial here. Whoever finds this has already agreed."' },
   sunken_treasure: { cash: 250, tricks: ['sink', 'saturate'], bone: 'cursed', chips: { sprinkler: 2 }, biz: 0.5, note: '"Still wet. Mind the barnacles. The doubloons are real, the map is not."' },
   endangered_species: { cash: 100, tricks: ['veil', 'shade'], chips: { seed: 3, tree: 1 }, jacket: 'down', biz: 0.5, note: '"The last of its kind. Please do not lose it. Again."' },

@@ -30,6 +30,7 @@ function migrate(run) {
   if (run.suiteKey && run.floor && !(run.keys || []).some((k) => k.floor === run.floor)) (run.keys = run.keys || []).push({ floor: run.floor, room: `${run.floor}${String((run.nextId * 37) % 100).padStart(2, '0')}` });
   if (typeof run.punches === 'number') { run.punch = run.punches && D.CARDS.punch ? { punch: run.punches } : {}; delete run.punches; } // punch cards count their own punches
   if (!Array.isArray(run.passes)) run.passes = run.pass ? [run.pass] : []; // a wallet can hold more than one pass
+  if (!(run.v >= 2)) { for (const t of run.tricks || []) if (t.id === 'advance') t.id = 'fallback'; run.v = 2; } // the workbook's Advance became Fall Back when the Owl's Advance came
   for (const t of run.tricks || []) { // Trick Trader upgrades are gone: an upgraded trick becomes the foil it played as
     if (t.wear == null) t.wear = D.WEAR.good;
     if (t.up) { t.foil = Math.max(t.foil || 0, t.up); t.rar = 'foil'; } delete t.up; if (!t.rar) t.rar = t.foil ? 'foil' : 'basic';
@@ -109,7 +110,7 @@ export function newRun(who, jacketReq = 'standard', seed = (Date.now() ^ (Math.r
   const roller = D.rollerOf(who), Rl = D.ROLLERS[roller], cls = Rl.cls;
   const jacket = jacketFits(cls, jacketReq) ? jacketReq : 'standard'; // a level 0 jacket only fits the class it was cut for
   const kept = [].concat(gear.passes ?? gear.pass ?? []).filter((f) => f > 0);
-  const run = { v: 1, rng: new RNG(seed), seed, cls, roller, worth0: Rl.worth ?? D.SHOPS.door.welcome ?? 200, crownCase: [], wearing: null, jacket, wallet: gear.wallet || 'worn_cloth', pass: 0, passes: [], pendingCard: null, floor: 0, purse: 0, nextId: 1, dice: [], tricks: [], chips: {},
+  const run = { v: 2, rng: new RNG(seed), seed, cls, roller, worth0: Rl.worth ?? D.SHOPS.door.welcome ?? 200, crownCase: [], wearing: null, jacket, wallet: gear.wallet || 'worn_cloth', pass: 0, passes: [], pendingCard: null, floor: 0, purse: 0, nextId: 1, dice: [], tricks: [], chips: {},
     drink: null, cards: [], punch: {}, rest: null, suiteKey: false, phase: 'intro', fs: null, bets: [], news: [], ledger: [], ascent: null,
     plan: { spacing: 'row', stacking: 'maxed', counts: null, resist: {}, layout: Rl.layout?.length ? JSON.parse(JSON.stringify(Rl.layout)) : null }, // your Roller's own position, to change before each bout
     stats: { bouts: 0, wins: 0, losses: 0, spent: 0, won: 0, turns: 0, dd: 0 } };
@@ -257,6 +258,8 @@ export function wagerOf(run, kind, idx = 0) {
   const own = kind === 'boss' ? F.bossWager : Array.isArray(F.wager) ? F.wager[idx] : F.wager;
   return Math.max(0, Math.round(own ?? (entry?.opp?.worth || 0) / 4));
 }
+// A table's Pit is sunk by its own Balance (FLOORS[floor].pit, by table; bossPit for the High Roller); unset, the tuner's
+export const pitBalanceOf = (run, kind, idx = 0) => { const F = D.FLOORS[run.floor] || {}, own = kind === 'boss' ? F.bossPit : Array.isArray(F.pit) ? F.pit[idx] : F.pit; return own ?? undefined; };
 // the least purse that gets you a seat: the wager, and something to put on the table
 export const buyIn = (run, kind, idx = 0) => wagerOf(run, kind, idx) + Math.max(1, W().minStake ?? 1);
 export const canAfford = (run, kind, idx = 0) => run.purse >= buyIn(run, kind, idx);
@@ -787,7 +790,7 @@ export function startTable(run, prep) {
     shields: on('shield'), familiars: on('familiar'), interventions: on('intervention'), calamities: on('calamity') ? [run.rng.pick(Object.keys(D.CALAMITIES))] : [] } };
   const st = rollerStats(run, extra); const counts = validCounts(run, st.dims);
   for (const el of Object.keys(extra.resist)) extra.resist[el] = Math.min(extra.resist[el], owned(run, el));
-  const bout = createBout({ seed: run.rng.int(2 ** 31), a: playerSpec(run, counts, extra), b: entry.opp, rules: { maxDenom: maxDenom(run.floor), felt: prep.kind === 'boss' ? 'royal' : D.feltId(entry.felt) } });
+  const bout = createBout({ seed: run.rng.int(2 ** 31), a: playerSpec(run, counts, extra), b: entry.opp, rules: { maxDenom: maxDenom(run.floor), felt: prep.kind === 'boss' ? 'royal' : D.feltId(entry.felt), pitBalance: pitBalanceOf(run, prep.kind, prep.idx) } });
   const com = committed(bout); delete run.hold;
   // a table: its own wager (as much of it as the purse still covers); the High Roller, all-in: everything left off the table
   const wager = allIn(prep.kind) ? Math.max(0, run.purse - com) : Math.max(0, Math.min(set, run.purse - com));

@@ -16,7 +16,11 @@ export const PLACE = {
   over: { name: 'Over', text: 'on top of the stack' },
   under: { name: 'Under', text: 'at the bottom of the stack' },
   precise: { name: 'Precise', text: 'at a set height in the stack' },
+  depth: { name: 'Slipped in', text: 'slipped into the stack, up to a depth picked when it is aimed' },
 };
+// how deep a chip slipped in may go (roll.depth): as many chips over it as the trick's total, a set number, or any
+// depth the stack has; roll.mine: only under chips that are yours (never on top of your opponent's chip)
+export const DEPTH = { roll: 'As deep as the total', any: 'As deep as the stack goes' };
 // Part 3 · how the chips spread from the target, one instance per space in this order (then round again)
 export const DEPLOY = {
   hit: { name: 'Hit', text: 'all on the target space' },
@@ -59,6 +63,7 @@ export const BONUS = {
   extra: { name: 'Extra chip', text: (b, name) => `also makes ${b.n || 1} ${(b.n || 1) === 1 ? name(b.chip).replace(/s$/, '') : name(b.chip)}` },
   double: { name: 'Doubled', text: () => 'the total is doubled' },
   pierce: { name: 'Piercing', text: () => 'its fees ignore Block chips, Resist and Hardened stacks' },
+  further: { name: 'Further', text: () => 'its chips move as many spaces further as the total' },
   // an effect's own Bonuses (a trick whose chip plays a trick effect, or a maker): each is read by the effects that know it
   spread: { name: 'Spread', fx: true, text: () => 'reaches the neighbouring spaces too' },
   aura: { name: 'Whole position', fx: true, text: () => 'reaches the whole position' },

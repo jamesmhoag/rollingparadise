@@ -114,7 +114,7 @@ const clear = (me) => { for (const row of me.grid) for (const cell of row) cell.
   ok([0, 1, 2, 3, 4].every((row) => pit.filter((x) => x.col === 0 && x.row === row).length === P.stackMax) && B.pitRoom(bout, 0) === 0, 'each row\'s stack fills to the stack height');
   bout.stage.paid[0] += 7; B._test.toPit(bout, 0, std(bout, 7), 'fee');
   ok(B.pitOf(bout, 0).length === cap && B.goneOf(bout, 0).length === 1 && bout.stage.paid[0] === cap && B.summary(bout, 0).gone === 7, 'with no room left a lost chip falls in the middle and is gone for good: it leaves the Stage total');
-  ok(B.pitRoom(bout, 1) === cap, 'each Roller has a side of their own');
+  ok(B.pitRoom(bout, 1) === B.pitCapacity(bout, 1) && B.pitDims(bout, 1).stackMax === B.pitBalance(bout) + bout.sides[1].dims.stackMax - D.BASE_DIMS.stackMax, 'each Roller has a side of their own, its stacks as tall as the Pit\'s Balance and theirs');
 }
 // ---------- the test table's chip tools work on the chip pointed at ----------
 {

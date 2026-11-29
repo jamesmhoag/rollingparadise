@@ -310,8 +310,16 @@ export const TRICKS = {
   // every point of the roll, spreading out from the target: the bigger the roll, the more rows or columns it reaches.
   retreat: { name: 'Retreat', type: 'correction', cls: 'rascal', die: 'd6', count: 2, side: 'self', approach: 'any', dist: 'swipe',
     roll: { k: 'chips', chip: 'press', convert: 'petty', place: 'under', deploy: 'sides', text: '' }, bonus: { cond: 'match', k: 'double', text: '' } },
-  advance: { name: 'Advance', type: 'correction', cls: 'hustler', die: 'd6', count: 2, side: 'self', approach: 'any', dist: 'swipe',
+  fallback: { name: 'Fall Back', type: 'correction', cls: 'hustler', die: 'd6', count: 2, side: 'self', approach: 'any', dist: 'swipe', // the workbook's Advance, renamed when the Owl's Advance came
     roll: { k: 'chips', chip: 'drawback', convert: 'petty', place: 'under', deploy: 'sides', text: '' }, bonus: { cond: 'match', k: 'double', text: '' } },
+  // Movers: a chip slipped into a stack carries itself and everything on it, and lasts until its move is done (it tries
+  // once a turn, in its trick's phase). Each Roller starts with one.
+  drag: { name: 'Drag', type: 'expense', cls: 'technician', die: 'd8', count: 1, side: 'opp', approach: 'any', dist: 'hit',
+    roll: { k: 'chips', chip: 'drag', convert: 'lump', place: 'depth', depth: 'roll', deploy: 'sides', text: '' }, bonus: { cond: 'under:3', k: 'multiply', x: 3, text: '' } },
+  avoid: { name: 'Avoid', type: 'insurance', cls: 'rascal', die: 'd6', count: 1, side: 'self', approach: 'any', dist: 'hit',
+    roll: { k: 'chips', chip: 'avoid', convert: 'lump', place: 'depth', depth: 'roll', mine: true, deploy: 'hit', text: '' }, bonus: { cond: 'under:2', k: 'further', text: '' } },
+  advance: { name: 'Advance', type: 'investment', cls: 'hustler', die: 'd4', count: 1, side: 'self', approach: 'any', dist: 'hit',
+    roll: { k: 'chips', chip: 'advance', convert: 'lump', place: 'depth', depth: 'any', mine: true, deploy: 'sides', text: '' }, bonus: { cond: 'under:1', k: 'multiply', x: 3, text: '' } },
   lift: { name: 'Lift', type: 'correction', cls: null, die: 'd4', count: 2, side: 'self', approach: 'any', dist: 'wave',
     roll: { k: 'chips', chip: 'rise', convert: 'petty', place: 'under', deploy: 'line', text: '' }, bonus: { cond: 'evens', k: 'double', text: '' } },
   sink: { name: 'Sink', type: 'correction', cls: null, die: 'd4', count: 2, side: 'self', approach: 'any', dist: 'wave',

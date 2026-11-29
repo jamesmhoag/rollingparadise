@@ -695,6 +695,9 @@ h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; color: va
 .phases span { line-height: 16px; font-size: 8.5px; letter-spacing: .12em; }
 .feed-head { position: absolute; right: 0; top: 0; z-index: 2; } .feed-head .btn { height: 18px; padding: 0 10px; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; border-radius: 0 10px 0 6px; }
 .chip.inpit { cursor: var(--cur-help, help); pointer-events: auto; filter: brightness(.82) saturate(.85); }
+.chip.inpit.sunk { filter: brightness(.55) saturate(.7); } /* below the felt: the Pit is sunk into the table */
+.chip.hopping { animation: chipHop .5s ease-out; } @keyframes chipHop { 40% { translate: 0 -22px; } } /* a lift: up and over onto its stack */
+@media (prefers-reduced-motion: reduce) { .chip.hopping { animation: none; } }
 .stick { z-index: 1000; } /* the House's arms reach over the Pit's stacks */
 .tcard.inplay { translate: 0 -12px; } /* tricks in play stand forward */
 
@@ -1528,6 +1531,10 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .aim.tag { z-index: 4; width: max-content; translate: -50% -72%; display: grid; justify-items: center; line-height: 1.1; white-space: nowrap; color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
   text-shadow: 0 0 2px #000, 0 0 5px var(--tc), 0 0 11px var(--tc), 0 0 20px var(--tc); opacity: .6; }
 .aim.tag.hot { opacity: 1; font-size: 12.5px; animation: tubeHum 2.4s ease-in-out infinite; } .aim.tag i { font-style: normal; font-size: 10px; font-weight: 600; opacity: .95; }
+.aim.tag i.loss { color: #ff7a8c; text-shadow: 0 0 6px #ff2d55; } /* what an aim costs you */
+.aim.reach.band { border-radius: 10px; outline: 2px dashed color-mix(in srgb, var(--tc) 70%, #fff); outline-offset: 0; } /* the depths a chip slipped in may go in at */
+.aim.ghost.moved .chip { outline-style: dotted; } .aim.ghost.lost .chip { outline-color: #ff7a8c; filter: drop-shadow(0 0 5px #ff2d55) grayscale(.4); } /* where a chip it moves ends up; lost: in a Pit or down the middle */
+.aim.slot.nofit::after { border-color: rgba(255, 122, 140, .8); } .aim.slot.nofit b { box-shadow: 0 0 0 1px #ff7a8c; }
 .aim.tag.low { translate: -50% -20%; } /* on the top row: inside the space, clear of the steps above the table */
 .aim.tag.opp b::before { content: '◂ '; color: var(--them); text-shadow: none; }
 .controls .btn.fx { opacity: .55; } .controls .btn.fx.on { opacity: 1; color: var(--gold); box-shadow: 0 0 8px rgba(255, 215, 106, .45); }

@@ -50,6 +50,8 @@ export function deployOrder(R, C, origin, deploy) {
 // Part 2: where in a stack of `n` chips a placed chip goes (an index from the bottom)
 export const placeIndex = (place, at, n) => (place === 'under' ? 0 : place === 'precise' ? Math.max(0, Math.min(n, at | 0)) : n);
 
+// how deep a chip slipped in may go, in words
+const depthWords = (R) => (R.depth === 'roll' ? tx('trick.depth.roll') : R.depth == null || R.depth === 'any' ? tx('trick.depth.any') : tx('trick.depth.n', { n: +R.depth || 0 })) + (R.mine ? tx('trick.depth.mine') : '');
 // The words on the card, worked out from the configuration
 export function describeRoll(def) {
   const fx = MADE_CHIPS[def.roll.chip]?.actions?.some((A) => A.k === 'fx'); if (fx) return MADE_CHIPS[def.roll.chip].text; // an effect's chip says what it does
@@ -61,7 +63,7 @@ export function describeRoll(def) {
     : kind === 'value' ? (R.convert === 'lump' ? tx('trick.make-one-chip-worth') : R.convert === 'precise' ? tx('trick.make-a-chip-for') : tx('trick.make-a-1-chip'))
       : (R.convert === 'lump' ? tx('trick.make-one', { replace: makeName(R.chip).replace(/s$/, '') }) : R.convert === 'precise' ? tx('trick.make-one-per-die', { replace: makeName(R.chip).replace(/s$/, '') }) : tx('trick.make-one-per-point', { replace: makeName(R.chip).replace(/s$/, '') }));
   const where = def.approach === 'none' ? '' : tx('trick.of-position', { text: dep.text, toLowerCase: (AIMS[def.approach] || def.approach).toLowerCase(), v: def.side === 'self' ? 'your' : def.side === 'any' ? 'either' : "your opponent's" });
-  const place = kind === 'fee' || kind === 'water' ? (kind === 'water' ? tx('trick.at-the-bottom-of') : '') : `, ${PLACE[R.place]?.text || PLACE.over.text}${R.place === 'precise' ? tx('trick.height', { v: R.at | 0 }) : ''}`;
+  const place = kind === 'fee' || kind === 'water' ? (kind === 'water' ? tx('trick.at-the-bottom-of') : '') : `, ${PLACE[R.place]?.text || PLACE.over.text}${R.place === 'precise' ? tx('trick.height', { v: R.at | 0 }) : ''}${R.place === 'depth' ? depthWords(R) : ''}`;
   const life = isFxChip(R.chip) ? tx('trick.for-turns', { v: SHOP_CHIPS[R.chip]?.life || 3 }) : '';
   const M = MADE_CHIPS[R.chip], foot = R.foot && R.foot !== 'model' ? R.foot : M?.foot, n = { big: 2, large: 3, huge: 5 }[foot] || 1;
   const shape = !M ? '' : [n > 1 ? tx('trick.shape-wide', { n }) : '', R.flat || M.height === 'tiny' ? tx('trick.shape-flat') : '', n > 1 && (R.slip || M.slip) ? tx('trick.shape-slip') : ''].filter(Boolean).join(', ');

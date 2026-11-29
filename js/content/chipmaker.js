@@ -12,6 +12,7 @@ export const LASTS = {
   turn: { name: 'This turn', text: 'is gone at the end of the turn' },
   turns: { name: 'Some turns', text: 'is gone after its turns run out' },
   hits: { name: 'Until broken', text: 'takes a whole fee per point of strength, then breaks' },
+  done: { name: 'Until resolved', text: 'stays until its work is done (a move gone the whole way, any other action that acted), trying each time it is set off' },
 };
 // how tall it stands and how much table it covers (a big chip covers n×n spaces from where it lands, all of them empty)
 export const HEIGHT = { tiny: { name: 'Tiny', h: 0, text: 'takes no stack height' }, short: { name: 'Short', h: 0.5, text: 'half a chip high' }, basic: { name: 'Basic', h: 1, text: 'one chip high' }, tall: { name: 'Tall', h: 2, text: 'two chips high' } };
@@ -40,8 +41,13 @@ export const TRIGGERS = { turn: 'Each turn', created: 'When it is made', removed
 // How a Move action moves (its `how`): a hop moves each chip it reaches one space on its own; a slide, lift or slip moves
 // stacks (bout.js: pushing and shoving). steps: a number of spaces, 'all' (as far as it goes) or 'power' (a space per
 // `per` points of the roll the chip was made with). spill: a slide may push stacks off the front, into the Pit.
-export const MOVE_HOW = { hop: 'Hop: each chip it reaches, one space', slide: 'Slide: its stack along the felt, pushing the stacks in its way', lift: 'Lift: its top chip onto the next stack', slip: 'Slip: its top chip in under the next stack' };
-export const MOVE_STEPS = { 1: '1 space', 2: '2 spaces', 3: '3 spaces', all: 'As far as it goes (closing the gaps)', power: 'A space per 4 rolled' };
+export const MOVE_HOW = { hop: 'Hop: each chip it reaches, one space', slide: 'Slide: what it carries along the felt, pushing what is in its way and falling onto what is lower', lift: 'Lift: what it carries onto the nearest stack within its steps', slip: 'Slip: what it carries in under the nearest stack within its steps' };
+export const MOVE_STEPS = { 1: '1 space', 2: '2 spaces', 3: '3 spaces', all: 'As far as it goes (closing the gaps)', power: 'A space per so many rolled' };
+// what a slide, lift or slip carries (its 'carry'): the top chip of the chip's stack, the whole stack, or the chip
+// itself and everything lying on it (so a chip slipped into a stack splits it there)
+export const MOVE_CARRY = { top: 'Its stack\'s top chip', whole: 'Its whole stack', above: 'Itself and everything on it' };
+// which way (its 'dir'): one way, or either way along a line, the way that works (the lower stack on a tie)
+export const MOVE_DIRS = { up: 'Forward (toward the Pit)', down: 'Back', left: 'Up the column', right: 'Down the column', across: 'Either way up or down the column', along: 'Either way forward or back' };
 export const ACTIONS = { move: 'Move them (left, right, up, down, or to an area)', value: 'Change their coin value', hits: 'Change their strength', power: 'Change their effect value', become: 'Turn them into another chip',
   pull: 'Pull chips out of a Pit (up to an amount, onto its stack)', fx: 'Play a trick effect (as strong as the roll it was made with)' };
 // The trick effects a chip can play (an action { k: 'fx', fx }; bout.js FX does the work). Every trick but an Expense
@@ -96,6 +102,17 @@ export const MADE_CHIPS = {
   tuck: { name: 'Tuck', text: 'Slips the top chip of the stack it lands on in under the stack behind it, if that stack has the height for it.',
     value: 0, hits: 0, source: 'trick', lasts: 'turn', turns: 1, height: 'tiny', foot: 'basic', must: 'any', onTop: 'fits', immune: [], color: '#c9a37a', move: 'still', reach: { to: 'touching', range: 1 },
     triggers: [{ on: 'created' }], actions: [{ k: 'move', how: 'slip', dir: 'down', steps: 1 }] },
+  // ----- movers: slipped into a stack at a depth, each carries itself and everything on it, tries once a turn in its
+  // trick's phase, and lasts until its move is done (blocked, it waits for the next turn) -----
+  drag: { name: 'Drag', text: 'Slides itself and everything on it a space toward the Pit, pushing what stands in its way. What goes off the front falls into the Pit.',
+    value: 0, hits: 0, source: 'trick', lasts: 'done', turns: 1, height: 'basic', foot: 'basic', must: 'any', onTop: 'fits', immune: [], color: '#d8344f', move: 'still', reach: { to: 'touching', range: 1 },
+    triggers: [{ on: 'phase', type: 'expense' }], actions: [{ k: 'move', how: 'slide', dir: 'up', steps: 1, carry: 'above', spill: true }] },
+  avoid: { name: 'Avoid', text: 'Hops itself and everything on it onto the stack beside it, up or down the column, whichever side takes it. It never pushes.',
+    value: 0, hits: 0, source: 'trick', lasts: 'done', turns: 1, height: 'basic', foot: 'basic', must: 'any', onTop: 'fits', immune: [], color: '#f2b12e', move: 'still', reach: { to: 'touching', range: 1 },
+    triggers: [{ on: 'phase', type: 'insurance' }], actions: [{ k: 'move', how: 'lift', dir: 'across', steps: 1, carry: 'above' }] },
+  advance: { name: 'Advance', text: 'Slides itself and everything on it toward the Pit, a space per point rolled, pushing what stands in its way. What goes off the front falls into the Pit.',
+    value: 0, hits: 0, source: 'trick', lasts: 'done', turns: 1, height: 'basic', foot: 'basic', must: 'any', onTop: 'fits', immune: [], color: '#5b6bff', move: 'still', reach: { to: 'touching', range: 1 },
+    triggers: [{ on: 'phase', type: 'investment' }], actions: [{ k: 'move', how: 'slide', dir: 'up', steps: 'power', per: 1, carry: 'above', spill: true }] },
   // ----- every other trick effect, as a chip: the trick lays it (under the stack it is aimed at, or on your Bet), it
   // plays the effect with the roll it was made with, and it is gone at the end of the turn. Laid by anything else
   // (another chip, a tilt, the chip painter) it plays the same effect on the space it sits on. -----

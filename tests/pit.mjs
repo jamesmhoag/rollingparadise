@@ -27,7 +27,7 @@ for (const si of [0, 1]) {
   const small = B.pitOf(b2, si).filter((ch) => ch.from === 'fee'); const min = Math.min(...small.map((ch) => ch.value));
   ok(!small.length || B.pullPit(b2, si, min - 1).length === 0, 'whole chips only: nothing comes out for less than the smallest chip');
   // a made trick taking chips from your own Pit puts the real chips on your stacks
-  const me = b2.sides[si], cells = me.grid.flatMap((row, r) => row.map((cell, c) => ({ r, c, cell }))), room = cells.find((x) => !x.cell.hole && !x.cell.link && x.cell.chips.length && B.capacityLeft(me, x.cell) > 0) || cells.find((x) => !x.cell.hole && !x.cell.link && B.capacityLeft(me, x.cell) > 0);
+  const me = b2.sides[si], cells = me.grid.flatMap((row, r) => row.map((cell, c) => ({ r, c, cell }))), room = cells.find((x) => !x.cell.hole && !x.cell.link && B.solidCount(x.cell) && B.capacityLeft(me, x.cell) > 0) || cells.find((x) => !x.cell.hole && !x.cell.link && B.capacityLeft(me, x.cell) > 0);
   const id = 't_pit'; D.TRICKS[id] = JSON.parse(JSON.stringify({ ...NEW_TRICK, type: 'correction', side: 'self', approach: 'any', roll: { ...NEW_TRICK.roll, chip: 'pit:mine', convert: 'lump', deploy: 'hit' } })); D.refreshDerived();
   const heldIds = new Set(B.pitOf(b2, si).filter((ch) => ch.from === 'fee').map((ch) => ch.id)), pitBefore = b2.stage.paid[si];
   const e = { uid: 93, trick: { id, q: 1 }, dice: [{ value: 6, type: 'd6' }, { value: 6, type: 'd6' }], bid: [], bidValue: 1, paid: [1], lingerTotal: 0, lingerLeft: 0, state: 'play', target: { side: si, r: room.r, c: room.c } };

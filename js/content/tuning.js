@@ -21,11 +21,12 @@ export const TUNING = {
   // The Pit, between the two positions: every chip a Roller loses (fees, bids, chips pushed off the front of a position)
   // stacks up on their side of it, a space for each of the five rows in each of `cols` columns. New chips go to the
   // front column (by the middle) first, on a row picked at random among those with room, then the column behind it.
-  // Down the middle runs a bottomless pit: once a side's spaces are all `stackMax` high, anything more it loses falls
+  // The Pit is sunk into the table by its `balance`, so its stacks stand lower than the table's. Down the middle runs a
+  // bottomless pit: once a side's spaces are full, anything more it loses (or anything pushed on through) falls
   // in and is gone for good (not restored by a win, not paid to the winner, out of reach of Gather and Steal).
   pit: {
     cols: 2, // columns of stacks on each Roller's side
-    stackMax: 6, // how tall a stack in the Pit can grow
+    balance: 3, // the Pit's own Balance: how deep it is sunk below the felt; a stack in it holds this plus its Roller's Balance (a table can set its own: FLOORS[floor].pit)
     bottomless: true, // off: the Pit has no limit and nothing is ever lost for good
   },
   // losing

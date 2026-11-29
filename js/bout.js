@@ -15,7 +15,7 @@ import { MADE_CHIPS, HEIGHT } from './content/chipmaker.js';
 import { TUNING } from './content/tuning.js';
 import { rollDie, boutCopy, facesOf, upgrade as upgradeFaces } from './dice.js';
 export { rollDie };
-import { CLASSES as CLASS_BASE, DEFAULT_MAT, DIE_UPGRADES, TRICKS, TYPES, QDIE, FOIL, WEAR, defOf, DICE, DIST, QMULT, HAZARD_KINDS, CALAMITIES, CREATURES, ORBITALS, FELTS, TILTS, layWhat, layName, TILT_PRESSURE, tiltFrom, DENOM_VALUES, tiltChance, shopVars, resistsOf, SHOP_CHIPS, INSTANCE_SHIELDS, SEQS, primaryC, primaryT, BOSS_TRAITS } from './data.js';
+import { CLASSES as CLASS_BASE, DEFAULT_MAT, DIE_UPGRADES, TRICKS, TYPES, QDIE, FOIL, WEAR, defOf, DICE, DIST, QMULT, HAZARD_KINDS, CALAMITIES, CREATURES, ORBITALS, FELTS, TILTS, layWhat, layName, TILT_PRESSURE, tiltFrom, DENOM_VALUES, tiltChance, shopVars, resistsOf, SHOP_CHIPS, INSTANCE_SHIELDS, SEQS, primaryC, primaryT, BOSS_TRAITS, BASE_DIMS } from './data.js';
 import { t as tx } from './text.js';
 
 // The turn: Draw tricks; Roll (pick the dice; they are thrown as the Bid opens); Bid on tricks, seeing both rolls;
@@ -1082,6 +1082,10 @@ export function targetSide(b, s, def) { return def.side === 'opp' ? b.sides[1 - 
 const aimSides = (b, s, def) => (def.side === 'any' ? [b.sides[1 - s.idx], s] : [targetSide(b, s, def)].filter(Boolean));
 export function validTargets(b, s, e, payOnly) {
   const def = TRICKS[e.trick.id];
+  if (def.roll?.place === 'depth') { const tot = previewTotal(s, e); return validTargets0(b, s, e, def, payOnly).filter((x) => depthsAt(b, s, e, b.sides[x.side], x.r, x.c, tot).length); } // a chip slipped in needs a depth it can go in at
+  return validTargets0(b, s, e, def, payOnly);
+}
+function validTargets0(b, s, e, def, payOnly) {
   if (def.side === 'any') return aimSides(b, s, def).flatMap((t) => validOn(b, s, def, t, payOnly));
   const t = targetSide(b, s, def); if (!t || def.approach === 'none') return [];
   let out = validOn(b, s, def, t, payOnly);
@@ -1122,8 +1126,37 @@ export const addsChips = (def) => !!makeOf(def) || ['doom', 'hat', 'handoff', 'b
 export function setTarget(b, s, e, tgt) {
   if (b.phase !== 'aim' && b.phase !== 'bid') return false;
   if (!validTargets(b, s, e).some((v) => v.side === tgt.side && v.r === tgt.r && v.c === tgt.c)) return false;
-  e.target = { side: tgt.side, r: tgt.r, c: tgt.c }; return true;
+  e.target = { side: tgt.side, r: tgt.r, c: tgt.c };
+  if (tgt.depth != null && TRICKS[e.trick.id].roll?.place === 'depth') { const d = nearestDepth(depthsAt(b, s, e, b.sides[tgt.side], tgt.r, tgt.c), tgt.depth); if (d != null) e.target.depth = d; } // the depth picked, or the nearest that fits
+  return true;
 }
+// ---------- slipping a chip into a stack, up to a depth ----------
+// A trick that places its chip at a depth (roll.place 'depth') slips it into the stack it lands on with up to
+// roll.depth chips over it ('roll': the trick's total; a number; 'any' or unset: as deep as the stack goes), at the
+// depth picked when it is aimed (e.target.depth; none picked: as deep as it may go). A depth counts the solid chips
+// over it; what lies on top (Debt, hazards) rides with them. It never goes between chips stuck or frozen together, and
+// with roll.mine only under chips that are yours: never on top of your opponent's chip, and only as deep as your own
+// chips on top go. A chip laid on another space (a spread, a multiplied Bonus) goes in at the same depth, else the
+// nearest depth that fits there, else nowhere.
+const solidIdx = (chips) => chips.map((ch, i) => (isHazard(ch) || tiny(ch) ? -1 : i)).filter((i) => i >= 0);
+// the index in a stack a chip goes in at to have d solid chips over it (null: the stack is not that deep)
+export function depthIndex(chips, d) { const S = solidIdx(chips); if (d <= 0) return S.length ? S[S.length - 1] + 1 : chips.length; return d > S.length ? null : S[S.length - d]; }
+// two chips that cannot be parted: frozen together, bound by a Sticky chip, or both sticky
+function joinedAt(chips, i) { const S = solidIdx(chips), lo = S.filter((k) => k < i).pop(), hi = S.find((k) => k >= i); if (lo == null || hi == null) return false;
+  const a = chips[lo], z = chips[hi]; return (!!a.frozen && !!z.frozen) || (isSticky(a) && isSticky(z)) || chips.slice(lo, hi + 1).some((ch) => ch.kind === 'sticky'); }
+// the depths a trick's chip may go in at on the stack at (r, c) of side t, shallowest first
+export function depthsAt(b, s, e, t, r, c, total = previewTotal(s, e)) {
+  const R = TRICKS[e.trick.id].roll, chips = t.grid[r][c].chips, S = solidIdx(chips), mine = (ch) => (ch.by ?? t.idx) === s.idx; if (!S.length) return []; // it slips into a stack: an empty space has none
+  const most = R.depth === 'roll' ? total : R.depth == null || R.depth === 'any' ? S.length : Math.max(0, Math.round(+R.depth) || 0), out = [];
+  for (let d = 0; d <= Math.min(most, S.length); d++) { const i = depthIndex(chips, d); if (i == null || joinedAt(chips, i)) continue;
+    if (R.mine && (d ? S.slice(S.length - d).some((k) => !mine(chips[k])) : S.length && !mine(chips[S[S.length - 1]]))) continue;
+    out.push(d); }
+  return out;
+}
+// the depth that fits nearest the one wanted (the shallower on a tie); none wanted: the deepest
+export const nearestDepth = (list, want) => (!list.length ? null : want == null ? list[list.length - 1] : list.slice().sort((x, y) => Math.abs(x - want) - Math.abs(y - want) || x - y)[0]);
+// the depth a trick's chip goes in at on a space, as aimed: the index in the stack, or null when it does not fit
+export function depthSlot(b, s, e, t, sp, want, total) { const d = nearestDepth(depthsAt(b, s, e, t, sp.r, sp.c, total), want); return d == null ? null : { d, i: depthIndex(t.grid[sp.r][sp.c].chips, d) }; }
 // Where a trick's chips will land, for the table to show before it plays: [{ side, r, c, n, chip }] in the order they
 // are laid. A made trick (roll 'chips') lays its instances round its deployment pattern from the target, so each space's
 // count is known as soon as the roll is (n is 0 until there is a total: the spaces are still right). Other tricks that
@@ -1139,7 +1172,10 @@ export function landing(b, s, e, at) {
   const out = new Map(); const add = (sp, n, amt) => { const k = sp.r + ':' + sp.c; if (!out.has(k)) out.set(k, { side: t.idx, r: sp.r, c: sp.c, n: 0, chip: R.chip, amt }); out.get(k).n += n; };
   if (!inst.length) for (const sp of R.convert === 'lump' ? spaces.slice(0, 1) : spaces) add(sp, 0);
   inst.forEach((amt, i) => add(spaces[i % spaces.length], 1, amt));
-  return [...out.values()].map(look); // each with the chip as it will lie: { ch, lvl, foot, reach }
+  const want = R.place === 'depth' ? at.depth ?? (e.target && e.target.side === at.side && e.target.r === at.r && e.target.c === at.c ? e.target.depth : undefined) ?? depthSlot(b, s, e, t, at, undefined, total)?.d : undefined;
+  const deep = R.place === 'depth' ? (x) => { if (x.chip !== R.chip) return x; const at2 = depthSlot(b, s, e, t, x, want, total);
+    return at2 ? { ...x, lvl: at2.i, depth: at2.d } : { ...x, ch: null, nofit: true }; } : (x) => x; // slipped in at a depth: where it goes in, or no room for it there
+  return [...out.values()].map(look).map(deep); // each with the chip as it will lie: { ch, lvl, foot, reach, depth? }
 }
 // spaces an effect covers from an origin on side t
 export function affected(b, t, def, origin, nDice, o = {}) {
@@ -1411,6 +1447,24 @@ function* settleAll(b, phase) {
     yield* zip(b, b.sides.map((s) => settleSide(b, s)), cxs);
   }
   for (const s of b.sides) for (const { cell } of allCells(s)) cell.due = null;
+  for (const s of b.sides) { const n = settlePit(b, s.idx); if (n) { b.ctx = { phase, who: s.idx }; yield step(b, tx('feed.pit-debt', { name: s.name, n }), [], 'settle'); } }
+}
+// Debt pushed into a Pit settles there as it does on the table: the chips under it pay, from the top down (a Block or
+// Counter chip takes 1¢ and is gone; a chip pays only whole, and only if it is worth no more than what is still owed).
+// A chip paid is already lost, so it is not paid again: it is laid on top of the Pit, as a lost chip is, and the Debt
+// is that much less (gone when it is paid off). → ¢ settled
+const pitOwes = (b, si) => (b.pit?.[si] || []).some((x) => x.kind === 'debt' && x.col != null);
+function settlePit(b, si) {
+  if (!pitOwes(b, si)) return 0; let got = 0;
+  for (const d of pitOf(b, si).filter((x) => x.kind === 'debt' && x.col != null)) {
+    for (;;) { const st = pitStack(b, si, d.col, d.row), under = st.slice(0, st.indexOf(d)).reverse().find((x) => !isHazard(x) && !tiny(x)); if (!under || d.value <= 0) break;
+      const pit = b.pit[si];
+      if (isShield(under) && !isInstance(under)) { pit.splice(pit.indexOf(under), 1); b.fx[under.id] = 'void'; d.value--; got++; continue; }
+      if (!isPayable(under) || !(under.value > 0) || under.value > d.value) break;
+      pit.splice(pit.indexOf(under), 1); d.value -= under.value; got += under.value;
+      const spot = pitSpot(b, si, under.id + b.turn * 7, solidCount({ chips: [under] })); if (spot) { under.col = spot.col; under.row = spot.row; pit.push(under); } else toHole(b, si, under); }
+    if (d.value <= 0) { b.pit[si].splice(b.pit[si].indexOf(d), 1); b.fx[d.id] = 'void'; } }
+  return got;
 }
 // Run one generator per Roller in lockstep. Each yield carries both Rollers' steps, so the table
 // changes for both at once and neither goes first.
@@ -1512,41 +1566,51 @@ function settleColumn(b, s, tgt, total) {
 // Every chip a Roller loses, kept as it was (value, order and count), under the House's arms: fees paid (which
 // make up their Stage total, so Gather, Steal and the like work on that total) and bids taken by the House.
 // ---------- the Pit ----------
-// A grid between the two positions. Each Roller's side has TUNING.pit.cols columns of five spaces (one a row), each a
-// stack up to TUNING.pit.stackMax high; col 0 is the front column, by the middle. A lost chip lands in the front-most
-// column with room, on a row picked among that column's rows with room (by the chip itself, so a bout replays the
-// same). Down the middle is the bottomless pit: with every space full, a lost chip falls in and is gone for good
-// (b.gone): it leaves the Stage total, so a win does not restore it and nobody is paid it.
-export const pitDims = (b) => { const P = TUNING.pit || {}; return { cols: Math.max(1, Math.round(P.cols ?? 2)), rows: b?.sides?.[0]?.dims?.cols || 5, stackMax: Math.max(1, Math.round(P.stackMax ?? 6)), bottomless: P.bottomless !== false }; };
-export const pitCapacity = (b) => { const P = pitDims(b); return P.cols * P.rows * P.stackMax; };
-const pitHeights = (b, si) => { const m = new Map(); for (const ch of pitOf(b, si)) if (ch.col != null) m.set(ch.col + ':' + ch.row, (m.get(ch.col + ':' + ch.row) || 0) + 1); return m; };
+// A grid between the two positions. Each Roller's side has TUNING.pit.cols columns of five spaces (one a row); col 0
+// is the front column, by the middle. The Pit is sunk into the table: its floor lies `floor` chips below the felt (the
+// Pit's own Balance: the table's setting, b.rules.pitBalance, else TUNING.pit.balance), and a stack in it holds that
+// much plus its Roller's Balance, so a full one stands out of it by their Balance and is in the way of what is pushed
+// in (bout.js: pushing and shoving). A lost chip lands in the front-most column with room, on a row picked among that
+// column's rows with room (by the chip itself, so a bout replays the same). Down the middle is the bottomless pit: with
+// every space full, a lost chip falls in and is gone for good (b.gone): it leaves the Stage total, so a win does not
+// restore it and nobody is paid it. Nothing slides back out of the Pit onto the table.
+// Every chip in it is kept whole, as it was (`from`: 'fee' a fee paid, 'bid' a bid the House took, 'push' a chip with
+// no value pushed in), in the order it came: a later chip in the same space lies on top.
+export const pitBalance = (b) => Math.max(0, Math.round(b?.rules?.pitBalance ?? TUNING.pit?.balance ?? 3));
+export const pitDims = (b, si = 0) => { const P = TUNING.pit || {}, s = b?.sides?.[si], floor = pitBalance(b);
+  return { cols: Math.max(1, Math.round(P.cols ?? 2)), rows: b?.sides?.[0]?.dims?.cols || 5, floor, stackMax: Math.max(1, floor + (s ? Math.max(0, s.dims.stackMax - BASE_DIMS.stackMax) : 0)), bottomless: P.bottomless !== false }; };
+export const pitCapacity = (b, si = 0) => { const P = pitDims(b, si); return P.cols * P.rows * P.stackMax; };
+// the chips standing in one space of a side's Pit, bottom first
+export const pitStack = (b, si, col, row) => pitOf(b, si).filter((x) => x.col === col && x.row === row);
+const pitHeights = (b, si) => { const m = new Map(); for (const ch of pitOf(b, si)) if (ch.col != null) { const k = ch.col + ':' + ch.row; m.set(k, (m.get(k) || 0) + solidCount({ chips: [ch] })); } return m; };
 // where the next chip a side loses would land: { col, row }, or null when its side of the Pit is full
-export function pitSpot(b, si, seed = 0) {
-  const P = pitDims(b), hts = pitHeights(b, si);
-  for (let col = 0; col < P.cols; col++) { const open = []; for (let row = 0; row < P.rows; row++) if ((hts.get(col + ':' + row) || 0) < P.stackMax) open.push(row);
+export function pitSpot(b, si, seed = 0, tall = 1) {
+  const P = pitDims(b, si), hts = pitHeights(b, si);
+  for (let col = 0; col < P.cols; col++) { const open = []; for (let row = 0; row < P.rows; row++) if ((hts.get(col + ':' + row) || 0) + tall <= P.stackMax) open.push(row);
     if (open.length) return { col, row: open[Math.abs((seed * 2654435761) | 0) % open.length] }; }
   return null;
 }
-export const pitRoom = (b, si) => pitCapacity(b) - [...pitHeights(b, si).values()].reduce((a, n) => a + n, 0);
+export const pitRoom = (b, si) => pitCapacity(b, si) - [...pitHeights(b, si).values()].reduce((a, n) => a + n, 0);
 // what a side has lost for good down the middle: [{ id, kind, value, from, turn }]
 export const goneOf = (b, si) => b.gone?.[si] || [];
+// a chip as the Pit keeps it: itself, whole, with where it came from
+const pitRec = (b, ch, from) => { const { from: _f, ...rest } = ch; void _f; return { ...rest, from, turn: b.turn }; };
+// down the middle, for good: it leaves the Stage total if it was in it
+function toHole(b, si, rec) { (b.gone ||= [[], []])[si].push(rec); if (rec.from === 'fee') b.stage.paid[si] -= rec.value; b.fx[rec.id] = 'gone'; }
 function toPit(b, si, ch, from) {
   if (!b.pit) return;
-  const rec = { id: ch.id, kind: ch.kind, value: ch.value, ...(ch.resist ? { resist: ch.resist, shop: ch.shop } : {}), ...(ch.gold ? { gold: true } : {}), from, turn: b.turn };
-  const P = pitDims(b), spot = pitSpot(b, si, ch.id + b.turn * 7);
-  if (!spot && P.bottomless) { // no room: down the middle, for good
-    (b.gone ||= [[], []])[si].push(rec); if (from === 'fee') b.stage.paid[si] -= ch.value; // (the caller has just added it to the Stage total)
-    b.fx[ch.id] = 'gone'; return;
-  }
+  const rec = pitRec(b, ch, from);
+  const P = pitDims(b, si), spot = pitSpot(b, si, ch.id + b.turn * 7, solidCount({ chips: [ch] }));
+  if (!spot && P.bottomless) { toHole(b, si, rec); return; } // no room (the caller has just added a fee to the Stage total)
   if (spot) { rec.col = spot.col; rec.row = spot.row; }
   b.pit[si].push(rec);
 }
-// what is in a Roller's Pit now: their fees, oldest first, as far as their Stage total still holds them (chips taken
-// back leave from the top), then every bid the House has taken
+// what is in a Roller's Pit now, in the order it came: their fees as far as their Stage total still holds them (chips
+// taken back leave from the top), every bid the House has taken, and whatever was pushed in that has no value
 export function pitOf(b, si) {
-  const out = []; let left = b.stage.paid[si];
-  for (const ch of (b.pit?.[si] || []).filter((x) => x.from === 'fee')) { if (ch.value > left) break; out.push(ch); left -= ch.value; }
-  return out.concat((b.pit?.[si] || []).filter((x) => x.from === 'bid'));
+  let left = b.stage.paid[si]; const keep = new Set();
+  for (const ch of (b.pit?.[si] || []).filter((x) => x.from === 'fee')) { if (ch.value > left) break; keep.add(ch); left -= ch.value; }
+  return (b.pit?.[si] || []).filter((x) => x.from !== 'fee' || keep.has(x));
 }
 // Chips come back out of the Pit only through tricks and chips. pullPit takes the actual chips (the same value, kind
 // and id they were lost as), newest first, up to `want`¢ and whole chips only: a chip worth more than what is left
@@ -1587,13 +1651,17 @@ function* playChips(b, s, e, def, x) {
   let inst = instances(R.convert, x.vals, x.total);
   if (x.bonus === 'multiply') inst = Array.from({ length: def.bonus.x || 2 }, () => inst).flat();
   const spaces = deployOrder(t.rows, t.dims.cols, origin, R.deploy).filter(({ r, c }) => !t.grid[r][c].hole && !t.grid[r][c].link);
+  const deepAt = R.place === 'depth' ? origin.depth ?? depthSlot(b, s, e, t, origin, undefined, x.total)?.d : undefined; // the depth aimed (none: as deep as the target takes it), for every chip it lays
   const make = (chip, list) => { let made = 0, fees = 0, lost = 0; const hit = new Map();
     list.forEach((amt, i) => { const sp = spaces[i % (spaces.length || 1)]; if (!sp) { lost++; return; } const cell = t.grid[sp.r][sp.c]; hit.set(`${sp.r}:${sp.c}`, sp);
       const kind = makeKind(chip);
       if (kind === 'fee') { fees += engage(b, s, t, sp.r, sp.c, MADE_CHIPS[chip] ? owesOf(chip) : amt, { pierce: x.pierce, model: MADE_CHIPS[chip] ? chip : null }).placed; return; } // Debt is worth the instance (as Royal Paradise chips are); a made chip of negative value is one chip an instance, at its own value
       if (kind === 'water') { if (cell.puddle) { lost++; return; } water(b, t, { cell, r: sp.r, c: sp.c }); made++; return; } // a Puddle chip goes under the stack
       if (isFxChip(chip)) { if (placeFx(b, t, cell, chip, fxLife(chip), e.trick.id)) made++; else lost++; return; }
-      if (MADE_CHIPS[chip]) { const mc = mkMade(b, chip); mc.power = amt; // the instance it was made with: what a 'share' action hands out
+      if (MADE_CHIPS[chip]) { const mc = mkMade(b, chip); mc.power = amt; mc.by = s.idx; // the instance it was made with: what a 'share' action hands out; it works for the Roller who laid it
+        if (x.bonus === 'further') mc.further = x.total; // its moves go as many spaces further
+        if (R.place === 'depth' && chip === R.chip) { const at = depthSlot(b, s, e, t, sp, deepAt, x.total); if (!at || !fits(t, cell, mc)) { lost++; return; } // slipped in at the depth aimed, else the nearest that fits
+          cell.chips.splice(at.i, 0, mc); b.fx[mc.id] = 'spawn'; made++; (t.madeNew ||= []).push(mc.id); return; }
         if (R.foot && R.foot !== 'model') mc.foot = R.foot; if (R.flat) mc.flat = true; if (R.slip) mc.slip = true; // the trick's own size for it
         const n = footOf(mc);
         if (n > 1 && (mc.slip || MADE_CHIPS[chip].slip)) { const at = matBlock(t, sp.r, sp.c, n); if (!at) { lost++; return; } // slips under the stacks there
@@ -1661,6 +1729,7 @@ function* play(b, s, e, opt = {}) {
         yield step(b, tx('feed.lands-on-an-empty', { tag, total }), [ref(ws, want.r, want.c)], 'miss'); return; }
       yield step(b, tx('feed.finds-no-target-and', { tag }), [], 'miss'); return; }
     t = b.sides[origin.side]; // an Expense aimed at a creature over your own stack lands on your side
+    if (want && want.depth != null && want.side === origin.side && want.r === origin.r && want.c === origin.c) origin = { ...origin, depth: want.depth };
   }
   const dist = bonus === 'spread' ? SPREAD[e.trick.id] || 'swipe' : bonus === 'aura' ? 'aura' : def.dist;
   const cells = origin ? affected(b, t, def, origin, e.dice.length, { dist, payOnly: pierce }) : [];
@@ -2201,17 +2270,81 @@ function landLook(b, t, R, chip, sp, amt) {
 }
 const spanOf = (b, t, sp, cell, ch, M) => reachSpan(b, t, { r: sp.r, c: sp.c, cell, ch }, M).map((x) => ({ side: (x.side || t).idx, r: x.r, c: x.c }));
 // ---------- pushing and shoving, tugging and pulling ----------
-// Three ways a stack moves. A SLIDE moves it along the felt one space: a stack in its way is pushed on ahead of it, and
-// the one ahead of that, as far as the line of stacks goes. Nothing can be pushed off the back of a position or off
-// its top or bottom rows, so a slide that would do that does not happen; the front is different: the Pit is there, and
-// a stack pushed off the front falls into it (its chips are lost as fees are). A LIFT picks chips up and sets them on
-// top of another space's stack; a SLIP slides them in under it. Neither can make a stack taller than its limit.
+// Chips move as a physical stack does. What moves is a LOAD: a chip and everything lying on it (a whole stack is the
+// load from its bottom chip up). A load travels at its HEIGHT, the level its bottom chip stands at above the felt.
+//  - A SLIDE moves it along the felt a space at a time. In the next space whatever stands at or above that height is
+//    in its way and is pushed on ahead of it the same way, so a load on the felt pushes the whole line of stacks and a
+//    load riding higher pushes only their tops; what is lower stays, and the load falls onto it. Nothing is pushed off
+//    the back of a position or off its top or bottom rows, through what holds its ground, or over a stack's height:
+//    then nothing moves at all. The front is different. The Pit is there, sunk into the table (pitDims: its floor and
+//    the height of its stacks): what goes off the front falls into its columns, and on toward the middle, down the
+//    bottomless pit and gone for good. A stack in the Pit that stands out of it is in the way like any other; a space
+//    of the Pit with no room for what falls in lets it tumble on toward the middle. Nothing slides back out of the Pit.
+//  - A LIFT picks a load up and sets it on top of another space's stack; a SLIP slides it in under that stack. Neither
+//    pushes, nor makes a stack taller than its height.
 // Anchored stacks, Holes, big chips, Trees and the like hold their ground: they do not move and nothing moves through them.
 const isStack = (cell) => solidCount(cell) > 0;
 const carried = (ch) => !immuneTo(ch, 'moves') && !['anchored', 'flying'].includes(madeOf(ch)?.move) && footOf(ch) === 1 && !ch.mat;
 const holdsGround = (cell) => fixedCell(cell) || cell.chips.some((ch) => !isHazard(ch) && !carried(ch) && !tiny(ch));
-// the line of stacks a slide from (r, c) would push, and how it ends: 'room' (an empty space takes the last one),
-// 'pit' (the last one goes off the front), or a reason it cannot happen
+const solidOf = (chips) => solidCount({ chips }); // the height a list of chips stands
+const shut = (cell) => cell.hole || cell.link || cell.black || cell.volcano > 0 || cell.roost; // a space nothing can come into
+// a load set on a stack: the markers lying on top of that stack (Debt, hazards) stay on top, over the load
+const onTop = (under, L) => [...under.filter((ch) => !isHazard(ch)), ...L.filter((ch) => !isHazard(ch)), ...under.filter(isHazard), ...L.filter(isHazard)];
+// the first chip of a list standing above level e (counted from `floor`): it and everything over it are in the way
+function cutAt(chips, e, floor = 0) { let lv = floor; for (let i = 0; i < chips.length; i++) { const ch = chips[i]; if (isHazard(ch) || tiny(ch)) continue; if (lv + heightOf(ch) > e) return i; lv += heightOf(ch); } return chips.length; }
+// A plan of one load's slide on side s, worked out over copies of the stacks it touches: plan.go(from, i, dr, dc)
+// moves the load that starts at chip i of the stack at `from` ({ r, c } on the position, { col, row } in s's Pit) one
+// space; plan.commit() then lays the copies back on the table, or nothing happens if the move did not work.
+function slidePlan(b, s, o = {}) {
+  const P = pitDims(b, s.idx), pitNow = pitOf(b, s.idx), stacks = new Map(), gone = [], movedIds = new Set(); let moved = 0;
+  const key = (p) => (p.col != null ? `p:${p.col}:${p.row}` : `t:${p.r}:${p.c}`);
+  const get = (p) => { const k = key(p); if (!stacks.has(k)) stacks.set(k, { p, chips: p.col != null ? pitNow.filter((x) => x.col === p.col && x.row === p.row) : s.grid[p.r][p.c].chips.slice() }); return stacks.get(k).chips; };
+  const put = (p, chips) => { get(p); stacks.get(key(p)).chips = chips; };
+  const floor = (p) => (p.col != null ? -P.floor : 0);
+  const room = (p, chips) => { if (p.col != null) return P.stackMax; const cell = s.grid[p.r][p.c]; return chips.some((y) => madeOf(y)?.onTop === 'anything') ? 99 : s.dims.stackMax - (cell.cut || 0); };
+  const closedTop = (chips) => { for (let i = chips.length - 1; i >= 0; i--) if (!isHazard(chips[i])) return madeOf(chips[i])?.onTop === 'none'; return false; };
+  // the next space on from p: off the front of the position is the back of the Pit; in the Pit, on toward the middle
+  const next = (p, dr, dc) => {
+    if (p.col != null) return p.col > 0 ? { col: p.col - 1, row: p.row } : { hole: true };
+    const r = p.r + dr, c = p.c + dc;
+    if (r < 0 && !dc && o.spill !== false) return { col: P.cols - 1, row: c };
+    return r < 0 || r >= s.rows || c < 0 || c >= s.dims.cols ? null : { r, c };
+  };
+  // move the load L (bottom first), standing at height e in space p, one space on: true if it could go
+  function step(p, L, e, dr, dc) {
+    const q = next(p, dr, dc); if (!q) return false;
+    for (const ch of L) movedIds.add(ch.id);
+    if (q.hole) { gone.push(...L); moved++; return true; }
+    const cell = q.col == null ? s.grid[q.r][q.c] : null; if (cell && shut(cell)) return false;
+    const there = get(q), i = cutAt(there, e, floor(q)), way = there.slice(i), rest = there.slice(0, i);
+    if (solidOf(way)) { // in its way: pushed on ahead of it, at its own height
+      if (cell && (fixedCell(cell) || way.some((ch) => !isHazard(ch) && !tiny(ch) && !carried(ch)))) return false;
+      put(q, rest); if (!step(q, way, floor(q) + solidOf(rest), dr, dc)) return false;
+    }
+    const under = solidOf(way) ? rest : there; // markers lying on a lower stack stay with it
+    if (solidOf(under) + solidOf(L) > room(q, under) || closedTop(under)) { if (q.col == null) return false; put(q, under); return step(q, L, e, dr, dc); } // a full space of the Pit: on toward the middle
+    put(q, onTop(under, L)); moved++; return true;
+  }
+  return {
+    go(from, i, dr, dc) { const chips = get(from), L = chips.slice(i); if (!solidOf(L)) return false; put(from, chips.slice(0, i)); return step(from, L, floor(from) + solidOf(chips.slice(0, i)), dr, dc); },
+    // lay the plan on the table: the position's spaces, then the Pit's (a chip from the position goes in as a fee when
+    // it has a value), then what went down the middle
+    commit() {
+      let spilled = 0; const cells = [], pitKeys = new Set(), fromPit = new Set(pitNow), pit = b.pit?.[s.idx] || [];
+      const asRec = (ch) => { if (fromPit.has(ch)) return ch; const pay = isPayable(ch) && ch.value > 0; if (pay) { b.stage.paid[s.idx] += ch.value; spilled += ch.value; } return pitRec(b, ch, pay ? 'fee' : 'push'); };
+      for (const { p, chips } of stacks.values()) { if (p.col != null) { pitKeys.add(key(p)); continue; } s.grid[p.r][p.c].chips = chips; cells.push(ref(s, p.r, p.c)); }
+      const out = new Set([...stacks.values()].flatMap((x) => (x.p.col != null ? pitNow.filter((y) => y.col === x.p.col && y.row === x.p.row) : []))); // the touched spaces of the Pit are laid again in their new order
+      const kept = pit.filter((x) => !out.has(x));
+      for (const { p, chips } of stacks.values()) if (p.col != null) for (const ch of chips) { const rec = asRec(ch); rec.col = p.col; rec.row = p.row; kept.push(rec); }
+      if (b.pit) b.pit[s.idx] = kept;
+      for (const ch of gone) toHole(b, s.idx, asRec(ch));
+      for (const x of cells) emptyOut(b, s.grid[x.r][x.c]);
+      return { moved, spilled, cells, gone: gone.length, ids: movedIds };
+    },
+  };
+}
+// the line of stacks a slide from (r, c) along the felt would push, and how it ends: 'room' (an empty space takes the
+// last one), 'pit' (the last one goes off the front), or a reason it cannot happen
 export function slidePath(s, r, c, dr, dc) {
   const line = []; let rr = r, cc = c;
   for (;;) {
@@ -2225,53 +2358,104 @@ export function slidePath(s, r, c, dr, dc) {
   }
 }
 export const canSlide = (s, r, c, dr, dc, o = {}) => { const P = slidePath(s, r, c, dr, dc); return P.end === 'room' || (P.end === 'pit' && o.spill !== false); };
-// slide the stack at (r, c) one space; returns { moved (stacks), spilled (¢ into the Pit), cells } or null
-export function slide(b, s, r, c, dr, dc, o = {}) {
-  const P = slidePath(s, r, c, dr, dc); if (!(P.end === 'room' || (P.end === 'pit' && o.spill !== false))) return null;
-  const cells = P.line.map((x) => ref(s, x.r, x.c)); let spilled = 0;
-  const carry = (cell) => { const go = cell.chips.filter((ch) => isHazard(ch) || carried(ch) || tiny(ch)); cell.chips = cell.chips.filter((ch) => !go.includes(ch)); return go; }; // a Puddle stays with its space
-  let load = null;
-  for (const at of P.line) { const cell = s.grid[at.r][at.c], out = carry(cell); if (load) cell.chips.push(...load); load = out; }
-  if (P.end === 'room') { s.grid[P.to.r][P.to.c].chips.push(...load); cells.push(ref(s, P.to.r, P.to.c)); }
-  else for (const ch of load) { // off the front: into the Pit
-    if (isPayable(ch)) { payStage(b, s.idx, ch); spilled += ch.value; } else b.fx[ch.id] = 'void'; }
-  for (const x of P.line) emptyOut(b, s.grid[x.r][x.c]);
-  return { moved: P.line.length, spilled, cells };
+// Slide a load one space: the one starting at chip i of the stack at `from` (a space of the position, or of s's Pit;
+// i left out: the whole stack, from its bottom chip). Returns { moved (loads), spilled (¢ into the Pit), cells, gone,
+// ids } or null if it cannot go.
+export function shift(b, s, from, dr, dc, o = {}) {
+  const chips = from.col != null ? pitStack(b, s.idx, from.col, from.row) : s.grid[from.r]?.[from.c]?.chips; if (!chips) return null;
+  if (from.col == null && fixedCell(s.grid[from.r][from.c]) && !o.light) return null;
+  const i = o.at ?? cutAt(chips, 0), L = chips.slice(i); if (L.some((ch) => !isHazard(ch) && !tiny(ch) && !carried(ch))) return null;
+  const plan = slidePlan(b, s, o); return plan.go(from, i, dr, dc) ? plan.commit() : null;
 }
-// the chips a lift or a slip picks up from a space: its top chip (or, whole, every chip that can be carried)
-const pickUp = (cell, whole) => { const able = cell.chips.filter((ch) => !isHazard(ch) && !tiny(ch) && carried(ch)); return whole ? able : able.slice(-1); };
+// slide the stack at (r, c) one space; returns { moved (stacks), spilled (¢ into the Pit), cells } or null
+export const slide = (b, s, r, c, dr, dc, o = {}) => shift(b, s, { r, c }, dr, dc, o);
+// the chips a lift or a slip picks up from a space: its top chip; with whole, every chip that can be carried; with at,
+// the chip there and everything lying on it
+const pickUp = (cell, o = {}) => { if (o.at != null) { const L = cell.chips.slice(o.at); return L.some((ch) => !isHazard(ch) && !tiny(ch) && !carried(ch)) || !solidOf(L) ? [] : L; }
+  const able = cell.chips.filter((ch) => !isHazard(ch) && !tiny(ch) && carried(ch)); return o.whole ? able : able.slice(-1); };
 const tallOf = (chips) => chips.reduce((t, ch) => t + heightOf(ch), 0);
 export function canLift(s, from, to, o = {}) {
   const a = s.grid[from.r]?.[from.c], z = s.grid[to.r]?.[to.c]; if (!a || !z || a === z) return false;
-  const up = pickUp(a, o.whole); if (!up.length || fixedCell(a) || z.hole || z.link || holdsGround(z)) return false;
-  return solidCount(z) + tallOf(up) <= s.dims.stackMax; // never over a stack's height
+  const up = pickUp(a, o); if (!up.length || fixedCell(a) || z.hole || z.link || holdsGround(z)) return false;
+  return solidCount(z) + tallOf(up.filter((ch) => !isHazard(ch) && !tiny(ch))) <= s.dims.stackMax; // never over a stack's height
 }
 function carryTo(b, s, from, to, o, under) {
   if (!canLift(s, from, to, o)) return null;
-  const a = s.grid[from.r][from.c], z = s.grid[to.r][to.c], up = pickUp(a, o.whole); a.chips = a.chips.filter((ch) => !up.includes(ch));
+  const a = s.grid[from.r][from.c], z = s.grid[to.r][to.c], up = pickUp(a, o); a.chips = a.chips.filter((ch) => !up.includes(ch));
   if (under) z.chips.splice(z.chips.findIndex((ch) => !ch.mat && !tiny(ch)) < 0 ? z.chips.filter((ch) => ch.mat || tiny(ch)).length : z.chips.findIndex((ch) => !ch.mat && !tiny(ch)), 0, ...up); // under the stack, over anything flat lying there
+  else if (o.at != null) z.chips = onTop(z.chips, up); // a load goes on as it lies, under the markers on top
   else for (const ch of up) pushChip(z, ch);
+  for (const ch of up) b.fx[ch.id] = 'hop';
   emptyOut(b, a); return { moved: up.length, cells: [ref(s, from.r, from.c), ref(s, to.r, to.c)] };
 }
 export const lift = (b, s, from, to, o = {}) => carryTo(b, s, from, to, o, false);
 export const slip = (b, s, from, to, o = {}) => carryTo(b, s, from, to, o, true);
-// A made chip's Move action, as a slide, a lift or a slip (A.how). A.dir: up (toward the front), down (back), left,
-// right. A.steps: a number of spaces, 'all' (as far as it goes), or 'power' (one space per A.per points of the roll it
-// was made with, at least one). A slide by steps moves the chip's own stack, pushing what is ahead (A.spill: it may
-// push stacks off the front into the Pit); a slide 'all' closes every stack its reach covers up in that direction and
-// spills nothing. A lift or slip carries the top chip of its stack (A.whole: the stack) that many spaces over.
+// where a chip is now on side s: on the position ({ r, c, i, cell }) or in s's Pit ({ col, row, i }), or null
+function whereIs(b, s, id) { const at = findMade(s, id) || allCells(s).map((x) => ({ ...x, i: x.cell.chips.findIndex((ch) => ch.id === id) })).find((x) => x.i >= 0); if (at) return at;
+  const rec = pitOf(b, s.idx).find((x) => x.id === id); if (!rec) return null; return { col: rec.col, row: rec.row, i: pitStack(b, s.idx, rec.col, rec.row).indexOf(rec) }; }
+// The directions a Move action may take (A.dir): one way, or either way along a line ('across': up or down the
+// column, 'along': forward or back down the row), the nearer way that works first
+const dirsOf = (dir) => (dir === 'across' ? [DIRS.left, DIRS.right] : dir === 'along' ? [DIRS.up, DIRS.down] : [DIRS[dir || 'up'] || DIRS.up]);
+// The spaces a Move action carries a load to, as far as its steps go (A.carry: 'top' its top chip, 'whole' its stack,
+// 'above' the chip itself and everything lying on it). A lift or a slip goes to the nearest space within its steps
+// that takes the load (either way: the lower stack, then the first way); a slide goes a space a step, pushing.
+// What is carried for: how far it went, and whether it went the whole way (a chip that lasts until it is resolved
+// keeps what is left for its next try).
+const carryOf = (A) => A.carry || (A.whole ? 'whole' : A.how === 'slide' ? 'whole' : 'top');
 function moveStacks(b, s, at, A, list) {
-  const [dr, dc] = DIRS[A.dir || 'up'] || DIRS.up, pw = Math.max(1, Math.floor((at.ch.power || 0) / Math.max(1, A.per || 4)));
-  const steps = A.steps === 'all' ? 99 : A.steps === 'power' ? pw : Math.max(1, Math.round(A.steps || 1));
+  const pw = Math.max(1, Math.floor((at.ch.power || 0) / Math.max(1, A.per || 4)));
+  const steps = A.steps === 'all' ? 99 : at.ch.left ?? (A.steps === 'power' ? pw : Math.max(1, Math.round(A.steps || 1))) + (at.ch.further || 0);
   if (A.how === 'slide' && A.steps === 'all') {
-    const side = list[0]?.x.side || s, cells = [...new Map([{ x: { r: at.r, c: at.c } }, ...list].map((tg) => [tg.x.r + ':' + tg.x.c, { r: tg.x.r, c: tg.x.c }])).values()];
+    const [dr, dc] = dirsOf(A.dir)[0], side = list[0]?.x.side || s, cells = [...new Map([{ x: { r: at.r, c: at.c } }, ...list].map((tg) => [tg.x.r + ':' + tg.x.c, { r: tg.x.r, c: tg.x.c }])).values()];
     cells.sort((p, q) => (dr ? (p.r - q.r) * dr : (p.c - q.c) * dc) * -1); // the one furthest along goes first
     let n = 0; for (const p of cells) { let r = p.r, c = p.c; while (isStack(side.grid[r][c]) && slidePath(side, r, c, dr, dc).line.length === 1 && slide(b, side, r, c, dr, dc, { spill: false })) { r += dr; c += dc; n++; } }
-    return n;
+    return { n, done: true };
   }
-  if (A.how === 'slide') { let r = at.r, c = at.c, n = 0; for (let k = 0; k < steps; k++) { const res = slide(b, s, r, c, dr, dc, { spill: !!A.spill }); if (!res) break; n += res.moved; r += dr; c += dc; if (r < 0) break; } return n; }
-  const to = { r: at.r + dr * steps, c: at.c + dc * steps }, res = A.how === 'slip' ? slip(b, s, at, to, { whole: !!A.whole }) : lift(b, s, at, to, { whole: !!A.whole });
-  return res ? res.moved : 0;
+  const carry = carryOf(A), id = at.ch.id;
+  const settle = (went) => { const left = steps - went; if (left > 0 && went < steps) at.ch.left = left; else delete at.ch.left; return left <= 0; };
+  if (A.how === 'slide') { // the whole stack goes from where it stands, the load the chip carries from wherever the chip is now
+    let n = 0, went = 0; const cells = [];
+    for (const [dr, dc] of dirsOf(A.dir)) { // a slide either way goes the first way it can
+      let pos = { r: at.r, c: at.c };
+      for (; went < steps; went++) { const p = carry === 'whole' ? pos : whereIs(b, s, id); if (!p) { went = steps; break; }
+        const from = p.col != null ? { col: p.col, row: p.row } : { r: p.r, c: p.c }, stack = p.col != null ? pitStack(b, s.idx, p.col, p.row) : s.grid[p.r][p.c].chips;
+        const res = shift(b, s, from, dr, dc, { spill: !!A.spill, at: carry === 'above' ? p.i : carry === 'top' ? cutAt(stack, solidOf(stack) - 1) : undefined, light: carry !== 'whole' });
+        if (!res) break; n += res.moved; cells.push(...res.cells);
+        if (carry === 'whole') { pos = { r: pos.r + dr, c: pos.c + dc }; if (pos.r < 0) { went = steps; break; } } else if (!whereIs(b, s, id)) { went = steps; break; } }
+      if (went) break; }
+    return { n, done: settle(went), cells };
+  }
+  // a lift or a slip: to the nearest space within its steps that takes the load
+  const p = whereIs(b, s, id); if (!p || p.col != null) return { n: 0, done: !p };
+  const o = carry === 'above' ? { at: p.i } : { whole: carry === 'whole' }, fits = [];
+  for (let d = 1; d <= steps && !fits.length; d++) for (const [dr, dc] of dirsOf(A.dir)) { const to = { r: p.r + dr * d, c: p.c + dc * d }; if (canLift(s, p, to, o)) fits.push({ to, d, h: solidCount(s.grid[to.r][to.c]) }); }
+  const pick = fits.sort((x, y) => x.h - y.h)[0];
+  const res = pick && (A.how === 'slip' ? slip(b, s, p, pick.to, o) : lift(b, s, p, pick.to, o));
+  return { n: res ? res.moved : 0, done: settle(res ? steps : 0) };
+}
+// What a trick that lays moving chips will do, worked out on a copy of the table the way forecastFee works out a fee: its
+// chips laid where they land (landing), then each one's moves run now, as the House would run them. Other tricks played
+// first can change it. → { moves: [{ id, ch, from, to }] (each chip that ends up somewhere else; to.pit in a Pit, to.gone
+// down the middle), path (the spaces of the position it passes), lost: { mine, theirs } (¢ that go into a Pit or the
+// middle, by whose side they were on), waits (a chip that cannot go yet and will wait) }, or null for a trick that
+// moves nothing.
+const posOf = (b) => { const m = new Map(); b.sides.forEach((x) => { allCells(x).forEach(({ r, c, cell }) => cell.chips.forEach((ch, i) => m.set(ch.id, { side: x.idx, r, c, lvl: i, ch })));
+  pitOf(b, x.idx).forEach((ch) => m.set(ch.id, { side: x.idx, pit: true, col: ch.col, row: ch.row, lvl: pitStack(b, x.idx, ch.col, ch.row).indexOf(ch), ch })); goneOf(b, x.idx).forEach((ch) => m.set(ch.id, { side: x.idx, gone: true, ch })); }); return m; };
+export function forecastMove(b, s, e, at) {
+  const def = TRICKS[e.trick.id], M = MADE_CHIPS[def?.roll?.chip], acts = (M?.actions || []).filter((A) => A.k === 'move' && A.how && A.how !== 'hop'); if (!at || !acts.length) return null;
+  const sim = { ...b, rng: new RNG(1), fx: {}, log: [], nextId: 1e9, stage: clone(b.stage), pit: clone(b.pit || [[], []]), gone: clone(b.gone || [[], []]), sides: b.sides.map((x) => ({ ...x, grid: clone(x.grid), madeNew: [] })), creatures: [] };
+  const before = posOf(b), total = previewTotal(s, e), further = bonusMet(s, e) && def.bonus.k === 'further' ? total : 0, laid = [];
+  landing(b, s, e, at).forEach((x, k) => { if (!x.ch || x.nofit) return; const t = sim.sides[x.side], cell = t.grid[x.r][x.c];
+    const ch = { id: -1 - k, kind: 'made', model: def.roll.chip, value: 0, power: x.amt || total, by: s.idx, ...(further ? { further } : {}) }; cell.chips.splice(Math.min(x.lvl ?? cell.chips.length, cell.chips.length), 0, ch); laid.push({ t, ch, from: { side: x.side, r: x.r, c: x.c, lvl: x.lvl } }); });
+  let waits = false;
+  for (const L of laid) for (const A of acts) { const p = whereIs(sim, L.t, L.ch.id); if (!p || p.col != null) continue; const atM = { r: p.r, c: p.c, i: p.i, cell: p.cell, ch: L.ch };
+    if (!moveStacks(sim, L.t, atM, A, reachOf(sim, L.t, atM, M)).done) waits = true; }
+  const after = posOf(sim), moves = [], lost = { mine: 0, theirs: 0 }, path = new Map(), same = (x, y) => x.side === y.side && !!x.pit === !!y.pit && !!x.gone === !!y.gone && x.r === y.r && x.c === y.c && x.col === y.col && x.row === y.row && x.lvl === y.lvl;
+  const lane = (side, a, z) => { if (a.r == null || a.c == null) return; const zr = z.r ?? (z.pit || z.gone ? -1 : a.r), zc = z.c ?? a.c; for (let r = Math.min(a.r, zr); r <= Math.max(a.r, zr); r++) for (let c = Math.min(a.c, zc); c <= Math.max(a.c, zc); c++) if (r >= 0) path.set(side + ':' + r + ':' + c, { side, r, c }); };
+  for (const [id, to] of after) { const from = before.get(id) || laid.find((L) => L.ch.id === id)?.from; if (!from || same(from, to)) continue;
+    moves.push({ id, ch: to.ch, from, to }); lane(to.side, from, to);
+    if ((to.pit || to.gone) && !from.pit && to.ch.value > 0 && isPayable(to.ch)) lost[from.side === s.idx ? 'mine' : 'theirs'] += to.ch.value; }
+  return { moves, path: [...path.values()], lost, waits };
 }
 // move a chip one space; false if it cannot go there
 function moveChip(b, s, from, ch, dr, dc) {
@@ -2307,19 +2491,23 @@ function blockedBy(b, s, tg, M) {
   const sh = cell.chips[i]; cell.chips.splice(i, 1); b.fx[sh.id] = 'void'; return true;
 }
 const lastsOfModel = (M) => M.lasts;
-// one made chip's triggered work: its actions on everything its reach covers
-function fire(b, s, at, M) { let n = 0; const list = reachOf(b, s, at, M);
-  for (const A of M.actions || []) { if (A.k === 'pull') { n += pullTo(b, s, at, A); continue; }
+// One made chip's triggered work: its actions on everything its reach covers. Each action says whether it is resolved:
+// it did all it set out to (a move went the whole way, the rest acted on something). A chip that lasts until it is
+// resolved goes once every action is (madeWork); until then it stays and tries again when it is next set off.
+function fire(b, s, at, M) { let n = 0, done = true; const list = reachOf(b, s, at, M), moved = [];
+  const did = (k) => { n += k; if (!k) done = false; };
+  for (const A of M.actions || []) { if (A.k === 'pull') { did(pullTo(b, s, at, A)); continue; }
     if (A.k === 'fx') { if (at.ch.spent || !FX[A.fx]) continue; at.ch.spent = true; // laid by something other than a trick: it works for the Roller it was laid for, on the space it sits on
       const me = b.sides[at.ch.by ?? s.idx], x = { b, s: me, o: b.sides[1 - me.idx], t: s, cells: [{ r: at.r, c: at.c }], total: Math.max(1, at.ch.power || M.value || 1), bonus: null, e: null, origin: { side: s.idx, r: at.r, c: at.c }, tag: M.name, by: A.by, make: null };
       for (const st of FX[A.fx](x)) void st; n++; continue; }
-    if (A.k === 'move' && A.how && A.how !== 'hop') { n += moveStacks(b, s, at, A, list); continue; } // slides, lifts and slips work on stacks
+    if (A.k === 'move' && A.how && A.how !== 'hop') { const m = moveStacks(b, s, at, A, list); n += m.n; if (!m.done) done = false; moved.push(...(m.cells || [])); continue; } // slides, lifts and slips work on stacks
     if (A.n === 'share') { // the amount it was made with, handed out 1 at a time round the chips it reaches that can take it
-      const takers = list.filter((tg) => !blockedBy(b, s, tg, M) && (A.k !== 'value' || isPayable(tg.ch) || tg.ch.kind === 'made'));
-      for (let k = 0; k < (at.ch.power || 0) && takers.length; k++) n += act(b, s, { ...A, n: 1 }, takers[k % takers.length], M);
-      continue; }
-    for (const tg of list) { if (blockedBy(b, s, tg, M)) continue; n += act(b, s, A, tg, M); } }
-  return { n, refs: [...new Set(list.map((tg) => tg.x))].map((x) => ref(x.side || s, x.r, x.c)) }; }
+      const takers = list.filter((tg) => !blockedBy(b, s, tg, M) && (A.k !== 'value' || isPayable(tg.ch) || tg.ch.kind === 'made')); let k0 = 0;
+      for (let k = 0; k < (at.ch.power || 0) && takers.length; k++) k0 += act(b, s, { ...A, n: 1 }, takers[k % takers.length], M);
+      did(k0); continue; }
+    let k0 = 0; for (const tg of list) { if (blockedBy(b, s, tg, M)) continue; k0 += act(b, s, A, tg, M); } did(k0); }
+  const refs = [...new Set(list.map((tg) => tg.x))].map((x) => ref(x.side || s, x.r, x.c)).concat(moved);
+  return { n, done, refs: [...new Map(refs.map((x) => [x.side + ':' + x.r + ':' + x.c, x])).values()] }; }
 // a made chip's Pull action: up to A.n¢ of real chips out of a Pit (A.from: mine, theirs or both), onto the chip's
 // stack under it, then the Bet; what finds no room goes back
 function pullTo(b, s, at, A) {
@@ -2355,31 +2543,37 @@ function moveByRule(b, s, at, M) {
     if (!nb.length) return false; const x = b.rng.pick(nb), cp = mkMade(b, at.ch.model); if (!placeMade(x.cell, cp, 'over')) return false; b.fx[cp.id] = 'spawn'; return true; }
   return false;
 }
+// A made chip's work, and its end when it lasts until it is resolved: resolved, it is gone (from the table or the Pit);
+// not yet, it waits where it is for its next try (f.wait)
+function work(b, s, at, M) { const f = fire(b, s, at, M); if (M.lasts !== 'done') return f;
+  if (!f.done) return { ...f, wait: true };
+  const p = whereIs(b, s, at.ch.id); if (p?.col != null) { const pit = b.pit[s.idx], i = pit.findIndex((x) => x.id === at.ch.id); if (i >= 0) pit.splice(i, 1); } else if (p) { p.cell.chips.splice(p.i, 1); emptyOut(b, p.cell); }
+  if (p) b.fx[at.ch.id] = 'void'; return f; }
 function* madeWork(b, s, when, tricksPlayed) {
   const has = (M, on) => (M.triggers || []).some((tg) => tg.on === on && (on !== 'phase' && on !== 'effect' ? true : !tg.type || tg.type === when));
   const mine = () => allCells(s).flatMap((x) => x.cell.chips.map((ch, i) => ({ ...x, i, ch }))).filter((y) => y.ch.kind === 'made' && madeOf(y.ch));
   const said = [];
   // made this phase
-  for (const id of s.madeNew || []) { const at = findMade(s, id); if (!at) continue; const M = madeOf(at.ch); if (has(M, 'created')) { const f = fire(b, s, at, M); if (f.n) said.push({ M, f, why: 'made' }); } }
+  for (const id of s.madeNew || []) { const at = findMade(s, id); if (!at) continue; const M = madeOf(at.ch); if (has(M, 'created')) { const f = work(b, s, at, M); if (f.n || f.wait) said.push({ M, f, why: 'made' }); } }
   s.madeNew = [];
   if (when !== 'turn') for (const at of mine()) { const M = madeOf(at.ch);
-    if (has(M, 'phase') || (tricksPlayed && has(M, 'effect'))) { const f = fire(b, s, at, M); if (f.n) said.push({ M, f, why: TYPES[when]?.name || when }); } }
+    if (has(M, 'phase') || (tricksPlayed && has(M, 'effect'))) { const f = work(b, s, at, M); if (f.n || f.wait) said.push({ M, f, why: TYPES[when]?.name || when }); } }
   if (when === 'turn') {
     // removed since last turn, and newly exposed on top
     const now = new Map(mine().map((at) => [at.ch.id, at])), last = s.madeSeen || new Map();
     for (const [id, was] of last) if (!now.has(id)) { const M = MADE_CHIPS[was.model]; const cell = s.grid[was.r]?.[was.c];
-      if (M && cell && (M.triggers || []).some((tg) => tg.on === 'removed')) { const f = fire(b, s, { r: was.r, c: was.c, cell, i: -1, ch: { id, kind: 'made', model: was.model } }, M); if (f.n) said.push({ M, f, why: 'removed' }); } }
+      if (M && cell && (M.triggers || []).some((tg) => tg.on === 'removed')) { const f = work(b, s, { r: was.r, c: was.c, cell, i: -1, ch: { id, kind: 'made', model: was.model } }, M); if (f.n || f.wait) said.push({ M, f, why: 'removed' }); } }
     const tops = new Set(allCells(s).map((x) => topNon(x.cell)).filter(Boolean)), lastTops = s.topsSeen || new Set(), exposed = [...tops].filter((ch) => !lastTops.has(ch.id));
     for (const at of mine()) { const M = madeOf(at.ch);
-      if (has(M, 'turn')) { const f = fire(b, s, at, M); if (f.n) said.push({ M, f, why: 'turn' }); }
+      if (has(M, 'turn')) { const f = work(b, s, at, M); if (f.n || f.wait) said.push({ M, f, why: 'turn' }); }
       const w = (M.triggers || []).find((tg) => tg.on === 'exposed');
-      if (w && exposed.some((ch) => !w.what || nameOfChip(ch).toLowerCase() === String(w.what).toLowerCase() || ch.kind === w.what || ch.model === w.what)) { const f = fire(b, s, at, M); if (f.n) said.push({ M, f, why: 'exposed' }); } }
+      if (w && exposed.some((ch) => !w.what || nameOfChip(ch).toLowerCase() === String(w.what).toLowerCase() || ch.kind === w.what || ch.model === w.what)) { const f = work(b, s, at, M); if (f.n || f.wait) said.push({ M, f, why: 'exposed' }); } }
     let moved = 0; for (const at of mine()) { const M = madeOf(at.ch); if (M.move && M.move !== 'still' && !['anchored', 'flying', 'toTop', 'toBottom'].includes(M.move)) { const at2 = findMade(s, at.ch.id); if (at2 && moveByRule(b, s, at2, M)) moved++; } }
     if (moved) said.push({ M: { name: tx('feed.made-2', { moved }) }, f: { n: moved, refs: [] }, why: 'move' });
     s.madeSeen = new Map(mine().map((at) => [at.ch.id, { r: at.r, c: at.c, model: at.ch.model }]));
     s.topsSeen = new Set(allCells(s).map((x) => topNon(x.cell)?.id).filter(Boolean));
   }
-  for (const x of said) yield step(b, x.why === 'move' ? tx('feed.in-s-position-2', { name: x.M.name, n: x.f.n, name2: s.name }) : tx('feed.s-works-on', { name: s.name, name2: x.M.name, why: x.why, n: x.f.n }), x.f.refs, 'familiar');
+  for (const x of said) yield step(b, x.f.wait && !x.f.n ? tx('feed.chip-waits', { name: s.name, name2: x.M.name }) : x.why === 'move' ? tx('feed.in-s-position-2', { name: x.M.name, n: x.f.n, name2: s.name }) : tx('feed.s-works-on', { name: s.name, name2: x.M.name, why: x.why, n: x.f.n }), x.f.refs, 'familiar');
 }
 
 // ---------- effect chips at work ----------
@@ -2476,7 +2670,7 @@ export function* resolve(b) {
     const cxs = b.sides.map((s) => ({ phase: type, who: s.idx, uid: null }));
     yield* zip(b, b.sides.map((s, i) => sidePhase(b, s, type, cxs[i], (e) => !first.has(e))), cxs);
     if (actingIn(b, type).length) yield* creaturePhase(b, type); // then the creatures whose action is of this type
-    if (type === 'expense' && b.sides.some(anyDue)) { b.ctx = { phase: type }; yield step(b, tx('feed.the-house-settles-the'), [], 'settle'); yield* settleAll(b, type); }
+    if (type === 'expense' && (b.sides.some(anyDue) || b.sides.some((s) => pitOwes(b, s.idx)))) { b.ctx = { phase: type }; yield step(b, tx('feed.the-house-settles-the'), [], 'settle'); yield* settleAll(b, type); }
     for (const s of b.sides) { b.ctx = { phase: type, who: s.idx }; yield* madeWork(b, s, type, plays.some((p) => p.s === s && phaseOf(p.e.trick.id) === type)); }
   }
   for (const s of b.sides) s.fz = null;

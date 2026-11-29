@@ -13,7 +13,7 @@ function layoutsOf(n) { const out = [], seen = new Set(); const go = (left, rows
 import { flavorField } from './rostermaker.js';
 import { FOOTPRINT, HEIGHT } from '../content/chipmaker.js';
 import { t } from '../text.js';
-import { CONVERT, PLACE, DEPLOY, BONUS, AIMS, ZONES, CLASSIC, NEW_TRICK } from '../content/trickmaker.js';
+import { CONVERT, PLACE, DEPTH, DEPLOY, BONUS, AIMS, ZONES, CLASSIC, NEW_TRICK } from '../content/trickmaker.js';
 import { isMade, makeName, makeKind, makeChoices, describeRoll, describeBonus, isFxChip, DIST_OF } from '../trickmaker.js';
 
 const path = (id, ...ks) => ks.reduce((p, k) => D.subPath(p, k), D.subPath('TRICKS', id));
@@ -75,6 +75,9 @@ export function trickMaker(id, redraw) {
       field(lab('maker.convert'), select(['roll', 'convert'], opts(CONVERT, (x) => `${x.name} — ${x.text}`), R.convert), ['roll', 'convert']),
       fee ? null : field(lab('maker.place'), select(['roll', 'place'], opts(PLACE, (x) => `${x.name} — ${x.text}`), R.place), ['roll', 'place']),
       !fee && R.place === 'precise' ? field(lab('maker.at'), number(['roll', 'at'], R.at ?? 1), ['roll', 'at']) : null,
+      !fee && R.place === 'depth' ? field(lab('maker.depth'), h('div', { class: 'row' }, select(['roll', 'depth'], [...opts(DEPTH), ['n', t('maker.depth.n')]].map(([k, v]) => [k === 'n' ? (Number.isFinite(+R.depth) && R.depth !== null ? +R.depth : 1) : k, v]), R.depth ?? 'any'),
+        Number.isFinite(+R.depth) && R.depth !== null && R.depth !== '' ? number(['roll', 'depth'], +R.depth, 0) : null), ['roll', 'depth']) : null,
+      !fee && R.place === 'depth' ? field(lab('maker.mine'), check(['roll', 'mine'], R.mine), ['roll', 'mine']) : null,
       field(lab('maker.deploy'), select(['roll', 'deploy'], opts(DEPLOY, (x) => `${x.name} — ${x.text}`), R.deploy), ['roll', 'deploy']),
       null);
     if (D.MADE_CHIPS[R.chip]) { // the size of the chip this trick makes: its width, its thickness, and whether it slips under stacks
