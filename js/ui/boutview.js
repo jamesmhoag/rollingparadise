@@ -393,11 +393,12 @@ export function boutScene(root, bout, ctx, onDone) {
     const cap = rows * d.cols * d.stackMax;
     return tx('table.deep-wide-high-holds', { who, v: meter ? 'Bet' : 'Stake', rows, cols: d.cols, stackMax: d.stackMax, cap, role, base, v2: extra >= 0 ? '+' : '−', extra: Math.abs(extra), stat, srcList: srcList(s, k), stackMax2: BASE.stackMax, v3: bal >= 0 ? '+' : '−', bal: Math.abs(bal), srcList2: srcList(s, 'balance'), v4: s.why?.note ? `<p class="dim">${s.why.note}</p>` : '', v5: meter ? tx('table.the-stake-behind-it', { barRows: d.barRows, barRows2: BASE.barRows }) : tx('table.the-bet-in-front', { meterRows: d.meterRows, meterRows2: BASE.meterRows }) });
   }
-  function cellTip(si, r, c) {
+  function cellTip(si, r, c) { return aimTip(si, r, c) + cellTip0(si, r, c); }
+  function cellTip0(si, r, c) {
     const s = bout.sides[si], cell = s.grid[r][c], zone = r < s.dims.meterRows ? 'Bet' : 'Stake';
     if (cell.black) return `<b>${D.CALAMITIES.blackhole.name}</b><p>${D.CALAMITIES.blackhole.text}</p>`;
     if (cell.roost) { const eggs = cell.chips.filter((ch) => ch.kind === 'egg'); return tx('table.dragon-roost', { v: eggs.length ? tx('table.line', { eggN: eggs.length }) : '', v2: eggs.length ? tx('table.no-dragon-comes-while', { join: eggs.map((e) => `${e.prog || 0}/5`).join(', '), v: s.idx ? 'its owner' : 'you' }) : tx('table.every-third-turn-it') }); }
-    if (cell.link) return cellTip(si, cell.link.r, cell.link.c);
+    if (cell.link) return cellTip0(si, cell.link.r, cell.link.c);
     if (cell.puddle && !cell.chips.length) return tx('table.no-thickness-the-bottom', { chipName: chipName(cell.puddle), v: cell.puddle.ice ? tx('table.frozen-over-it-thaws') : tx('table.water-on-an-empty'), v2: cell.hole ? tx('table.it-fills-a-hole') : '' });
     if (cell.worm && !cell.chips.length) return `<b>${D.CALAMITIES.wormhole.name}</b><p>${D.CALAMITIES.wormhole.text}</p>`;
     if (cell.volcano > 0) return tx('table.left', { name: D.CALAMITIES.volcano.name, volcano: cell.volcano, text: D.CALAMITIES.volcano.text });
@@ -900,56 +901,75 @@ export function boutScene(root, bout, ctx, onDone) {
     showForecast(fc); showAims(aims);
     root.classList.toggle('m-bid', bout.phase === 'bid' && !ui.locked && ui.mode !== 'target'); root.classList.toggle('m-target', ui.mode === 'target'); root.classList.toggle('m-die', ui.mode === 'die');
   }
-  // What an aimed trick will do, drawn over the position it is aimed at, in its type's colour:
+  // What an aimed trick will do, drawn over the position in its type's colour with the chips themselves, not words
+  // (the words are in the hover of each space it touches, aimTip):
   //   the space it is aimed at (a lit edge with the light running round it) and every space its effect covers;
   //   each chip it lays, as the chip itself, at the level of the stack it goes in at and at its own size, with how many;
-  //   the spaces each of those chips reaches with its own effect (hatched);
-  //   and its name in neon letters over the space, with the count of what it lays.
+  //   the spaces each of those chips reaches with its own effect (hatched); for a chip slipped in, the depths it may go;
+  //   for a trick that moves chips (B.forecastMove): the chips it will move glow where they are, the spaces they pass
+  //   are tinted, and each one glides, again and again, to where it ends up; what goes into a Pit or down the middle
+  //   glows red as it sinks, and red on your own chips is what you would sacrifice; a chip that cannot go yet shakes.
   // The trick being aimed, the one under the pointer and any whose spaces the pointer is over are shown in full
   // (hot); the rest stay faint. Every trick is aimed, so this is always drawn: it is where the trick's chips will go.
-  const aimEls = new Map(), same = (a, b) => a.r === b.r && a.c === b.c;
+  const aimEls = new Map(), same = (a, b) => a.r === b.r && a.c === b.c; let aimsNow = [], aimedChips = new Map();
+  // where a chip is drawn at a place the forecast names: on the position, in a Pit, or down the middle
+  const spotOf = (p, row) => (p.gone ? { x: (PIT.left + PIT.right) / 2 - CHIP / 2, y: TOP + row * CH + (CH - CHIP) / 2, k: 0.45 } : p.pit ? (({ x, y, s: k }) => ({ x, y, k }))(pitSlot(p.side, p, p.lvl))
+    : { ...chipPos(p.side, p.r, p.c, p.lvl - (bout.sides[p.side].grid[p.r][p.c].chips[0]?.mat ? 1 : 0)), k: ck[p.side] });
   function showAims(aims) {
-    const want = new Map(), tags = new Map(), put = (k, cls, box, o) => want.set(k, { cls, box, ...o });
+    const want = new Map(), lit = new Map(), put = (k, cls, box, o) => want.set(k, { cls, box, ...o }); aimsNow = [];
     for (const a of aims) {
       const def = D.TRICKS[a.e.trick.id], t = bout.sides[a.at.side], color = D.TYPES[def.type].color, spread = B.affected(bout, t, def, a.at, a.e.dice.length), lands = B.landing(bout, a.s, a.e, a.at);
       const hot = a.hot || (!!hover && hover.side === t.idx && (same(hover, a.at) || spread.some((x) => same(x, hover))));
+      const mv = hot ? B.forecastMove(bout, a.s, a.e, a.at) : null; aimsNow.push({ a, def, t, spread, lands, mv });
       const K = `${a.s.idx}:${a.e.uid}`, base = `aim ${a.kind}${hot ? ' hot' : ''}${a.s === me ? '' : ' opp'}`, box = (si, r, c) => { const p = cellPos(si, r, c); return { x: p.x, y: p.y, w: p.w, h: CH }; };
       for (const x of spread) if (!same(x, a.at)) put(`${K}|s|${x.r}:${x.c}`, `${base} spread`, box(t.idx, x.r, x.c), { color });
       put(`${K}|o`, `${base} origin`, box(t.idx, a.at.r, a.at.c), { color });
       for (const x of lands) { const cell = bout.sides[x.side].grid[x.r][x.c];
         if (x.nofit) { put(`${K}|l|${x.r}:${x.c}`, `${base} slot nofit`, box(x.side, x.r, x.c), { color, html: '<b>✕</b>' }); continue; } // no depth there that it fits in
-        if (x.ch) { const p = chipPos(x.side, x.r, x.c, x.lvl - (cell.chips[0]?.mat ? 1 : 0)); put(`${K}|l|${x.r}:${x.c}`, `${base} ghost`, { x: p.x, y: p.y, w: CHIP, h: CHIP }, { color, chip: x.ch, scale: (x.foot > 1 ? x.foot * 0.95 : 1) * ck[x.side], n: x.n }); }
+        if (x.ch) { const p = chipPos(x.side, x.r, x.c, x.lvl - (cell.chips[0]?.mat ? 1 : 0)); put(`${K}|l|${x.r}:${x.c}`, `${base} ghost${mv?.waits ? ' stuck' : ''}`, { x: p.x, y: p.y, w: CHIP, h: CHIP }, { color, chip: x.ch, scale: (x.foot > 1 ? x.foot * 0.95 : 1) * ck[x.side], n: x.n }); }
         else if (x.n || lands.length > 1) put(`${K}|l|${x.r}:${x.c}`, `${base} slot`, box(x.side, x.r, x.c), { color, n: x.n });
         if (hot) for (const y of x.reach || []) put(`${K}|r|${y.side}:${y.r}:${y.c}`, `${base} reach`, box(y.side, y.r, y.c), { color }); }
       // a chip slipped in at a depth: the depths it may go in at, hatched over the stack as a reach is
       if (hot && def.roll?.place === 'depth') { const ds = B.depthsAt(bout, a.s, a.e, t, a.at.r, a.at.c), cell = t.grid[a.at.r][a.at.c], m0 = cell.chips[0]?.mat ? 1 : 0;
         if (ds.length) { const lo = chipPos(t.idx, a.at.r, a.at.c, B.depthIndex(cell.chips, ds[ds.length - 1]) - m0), hi = chipPos(t.idx, a.at.r, a.at.c, B.depthIndex(cell.chips, ds[0]) - m0);
           put(`${K}|band`, `${base} reach band`, { x: lo.x - 4, y: hi.y - 4, w: CHIP + 8, h: lo.y - hi.y + CHIP + 8 }, { color }); } }
-      // what it will move, worked out now (B.forecastMove): the spaces it passes tinted as a spread is, each chip it moves
-      // drawn where it ends up as a chip it lays is, in the Pit or down the middle as lost; the tag says what it costs
-      const mv = hot ? B.forecastMove(bout, a.s, a.e, a.at) : null, mvBits = [];
-      if (mv) { for (const x of mv.path) if (!(x.side === t.idx && same(x, a.at))) put(`${K}|p|${x.side}:${x.r}:${x.c}`, `${base} spread`, box(x.side, x.r, x.c), { color });
-        for (const m of mv.moves) { if (m.id < 0) continue; const to = m.to, row = to.row ?? to.c ?? m.from.c ?? m.from.row ?? 2, lost = to.pit || to.gone;
-          const p = to.gone ? { x: (PIT.left + PIT.right) / 2 - CHIP / 2, y: TOP + row * CH + (CH - CHIP) / 2, k: 0.6 } : to.pit ? (({ x, y, s: k }) => ({ x, y, k }))(pitSlot(to.side, to, to.lvl)) : chipPos(to.side, to.r, to.c, to.lvl - (bout.sides[to.side].grid[to.r][to.c].chips[0]?.mat ? 1 : 0));
-          put(`${K}|m|${m.id}`, `${base} ghost moved${lost ? ' lost' : ''}`, { x: p.x, y: p.y, w: CHIP, h: CHIP }, { color, chip: m.ch, scale: p.k ?? ck[to.side] }); }
-        const n = mv.moves.filter((m) => m.id >= 0).length; if (n) mvBits.push(tx('table.aim-moves', { n }));
-        if (mv.lost.theirs) mvBits.push(tx('table.aim-dumps', { n: mv.lost.theirs }));
-        if (mv.lost.mine) mvBits.push(`<i class="loss">${tx('table.aim-sacrifice', { n: mv.lost.mine })}</i>`);
-        if (mv.waits) mvBits.push(tx('table.aim-waits')); }
-      const n = sum(lands, (x) => x.n), first = lands.find((x) => x.ch), ok = `${t.idx}:${a.at.r}:${a.at.c}`, row = tags.get(ok) || 0; tags.set(ok, row + 1); // names on one space stack upward
-      const more = a.kind === 'play' && a.e.stack.length ? ` ${a.e.stack.length + 1}↻` : '', what = n && first ? tx('table.aim-lays', { n, chip: chipName(first.ch) }) : spread.length > 1 ? tx('table.aim-covers', { n: spread.length }) : '';
-      const p = cellPos(t.idx, a.at.r, a.at.c); put(`${K}|t`, `${base} tag${a.at.c ? '' : ' low'}`, { x: p.x + p.w / 2, y: p.y - row * 13 }, { color, html: `<b>${def.name}${more}</b>${hot && what ? `<i>${what}</i>` : ''}${mvBits.map((x) => (x.startsWith('<i') ? x : `<i>${x}</i>`)).join('')}` });
+      if (!mv) continue;
+      for (const x of mv.path) if (!(x.side === t.idx && same(x, a.at))) put(`${K}|p|${x.side}:${x.r}:${x.c}`, `${base} spread`, box(x.side, x.r, x.c), { color });
+      for (const m of mv.moves) { if (m.id < 0) continue; const row = m.to.row ?? m.to.c ?? m.from.c ?? m.from.row ?? 2, lost = m.to.pit || m.to.gone, mine = lost && m.from.side === a.s.idx && m.ch.value > 0;
+        const p = spotOf(m.to, row), q = spotOf(m.from, row); lit.set(m.id, { color, cls: mine ? 'aimed doomed' : lost ? 'aimed sinking' : 'aimed' }); // the chip it moves glows where it is
+        put(`${K}|m|${m.id}`, `${base} ghost moved glide${lost ? ' lost' : ''}${mine ? ' mine' : ''}`, { x: p.x, y: p.y, w: CHIP, h: CHIP }, { color, chip: m.ch, scale: p.k, vars: { '--dx': `${q.x - p.x}px`, '--dy': `${q.y - p.y}px` } }); }
     }
     for (const [k, el] of aimEls) if (!want.has(k)) { el.remove(); aimEls.delete(k); }
     for (const [k, w] of want) {
       let el = aimEls.get(k); if (!el) { el = h('div'); fcLayer.append(el); aimEls.set(k, el); }
-      if (el.className !== w.cls) el.className = w.cls; el.style.setProperty('--tc', w.color);
+      if (el.className !== w.cls) el.className = w.cls; el.style.setProperty('--tc', w.color); for (const [v, x] of Object.entries(w.vars || {})) el.style.setProperty(v, x);
       Object.assign(el.style, { left: w.box.x + 'px', top: w.box.y + 'px', width: w.box.w ? w.box.w + 'px' : '', height: w.box.h ? w.box.h + 'px' : '' });
       const sig = w.chip ? `${chipSig(w.chip)}|${chipGlyph(w.chip)}|${w.n}|${w.scale}` : w.html ?? String(w.n ?? '');
       if (el._sig !== sig) { el._sig = sig;
         if (w.chip) { const c = chipNode(w.chip); c.style.scale = +w.scale.toFixed(3); el.replaceChildren(c, ...(w.n > 1 ? [h('b', { text: '×' + w.n })] : [])); }
         else if (w.html != null) el.innerHTML = w.html; else el.innerHTML = w.n ? `<b>+${w.n}</b>` : ''; }
     }
+    for (const [id, cls] of aimedChips) if (!lit.has(id)) els.chips.get(id)?.classList.remove(...cls.split(' '));
+    for (const [id, x] of lit) { const el = els.chips.get(id); if (!el) continue; const was = aimedChips.get(id); if (was && was !== x.cls) el.classList.remove(...was.split(' ')); el.classList.add(...x.cls.split(' ')); el.style.setProperty('--tc', x.color); }
+    aimedChips = new Map([...lit].map(([id, x]) => [id, x.cls]));
+  }
+  // The words for what is drawn: what each trick aimed at, covering or moving through a space does there, for the
+  // space's hover (in the steps that show aims)
+  function aimTip(si, r, c) {
+    const here = (x) => x && x.side === si && x.r === r && x.c === c, out = [];
+    for (const { a, def, t, spread, lands, mv } of aimsNow) {
+      const at = t.idx === si && (same(a.at, { r, c }) || spread.some((x) => same(x, { r, c }))), land = lands.find((x) => here(x)), moves = (mv?.moves || []).filter((m) => m.id >= 0 && (here(m.from) || here(m.to))), path = (mv?.path || []).some(here);
+      if (!at && !land && !moves.length && !path) continue;
+      const bits = [];
+      if (land?.nofit) bits.push(tx('table.aim-tip-nofit'));
+      else if (land?.ch) bits.push(tx('table.aim-lays', { n: land.n || 1, chip: chipName(land.ch) }) + (land.depth != null ? tx('table.aim-tip-depth', { n: land.depth }) : ''));
+      else if (spread.length > 1 && at) bits.push(tx('table.aim-covers', { n: spread.length }));
+      if (moves.length) bits.push(tx('table.aim-moves', { n: moves.length }));
+      if (mv && here(a.at)) { if (mv.lost.theirs) bits.push(tx('table.aim-dumps', { n: mv.lost.theirs })); if (mv.lost.mine) bits.push(`<span class="loss">${tx('table.aim-sacrifice', { n: mv.lost.mine })}</span>`); if (mv.waits) bits.push(tx('table.aim-waits')); }
+      const more = a.kind === 'play' && a.e.stack?.length ? tx('table.aim-tip-more', { n: a.e.stack.length + 1 }) : '';
+      out.push(tx('table.aim-tip', { name: def.name, type: D.TYPES[def.type].name, who: a.s === me ? '' : tx('table.aim-tip-theirs'), more, what: bits.join(' · ') }));
+    }
+    return out.length ? `<div class="aim-tip">${out.join('')}</div>` : '';
   }
   // the aim a hovered card stands for: on the Run, the entry itself; in the Book, the trick as it would be once bid (at its first valid target)
   function aimFor(uid) {

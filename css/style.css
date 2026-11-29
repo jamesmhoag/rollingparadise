@@ -1533,7 +1533,18 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .aim.tag.hot { opacity: 1; font-size: 12.5px; animation: tubeHum 2.4s ease-in-out infinite; } .aim.tag i { font-style: normal; font-size: 10px; font-weight: 600; opacity: .95; }
 .aim.tag i.loss { color: #ff7a8c; text-shadow: 0 0 6px #ff2d55; } /* what an aim costs you */
 .aim.reach.band { border-radius: 10px; outline: 2px dashed color-mix(in srgb, var(--tc) 70%, #fff); outline-offset: 0; } /* the depths a chip slipped in may go in at */
-.aim.ghost.moved .chip { outline-style: dotted; } .aim.ghost.lost .chip { outline-color: #ff7a8c; filter: drop-shadow(0 0 5px #ff2d55) grayscale(.4); } /* where a chip it moves ends up; lost: in a Pit or down the middle */
+.aim.ghost.moved .chip { outline-style: dotted; } /* where a chip it moves ends up */
+.aim.ghost.glide.hot .chip { animation: ghostGlide 1.8s cubic-bezier(.5, 0, .3, 1) infinite; } /* it glides from where the chip is to where it goes, again and again */
+@keyframes ghostGlide { 0%, 12% { translate: var(--dx) var(--dy); opacity: .15; } 70%, 100% { translate: 0 0; opacity: .95; } }
+.aim.ghost.lost .chip { outline-color: #ff7a8c; filter: drop-shadow(0 0 6px #ff2d55) grayscale(.4); }
+.aim.ghost.glide.lost.hot .chip { animation: ghostSink 1.8s cubic-bezier(.5, 0, .3, 1) infinite; } /* into a Pit or down the middle: it sinks as it arrives */
+@keyframes ghostSink { 0%, 12% { translate: var(--dx) var(--dy); opacity: .15; scale: 1; } 65% { translate: 0 0; opacity: .95; scale: 1; } 100% { translate: 0 0; opacity: .1; scale: .55; } }
+.aim.ghost.stuck.hot .chip { animation: ghostStuck .9s ease-in-out infinite; } @keyframes ghostStuck { 0%, 60%, 100% { translate: 0 0; } 70% { translate: -3px 0; } 80% { translate: 3px 0; } 90% { translate: -2px 0; } } /* its way is not clear: it will wait */
+.chip.aimed { filter: drop-shadow(0 0 4px var(--tc)) drop-shadow(0 0 8px var(--tc)); } /* a chip a trick will move */
+.chip.aimed.sinking { filter: drop-shadow(0 0 5px #ff2d55); } .chip.aimed.doomed { filter: drop-shadow(0 0 4px #ff2d55) drop-shadow(0 0 10px #ff2d55); animation: doomPulse 1.1s ease-in-out infinite; } /* yours, into the Pit: a sacrifice */
+@keyframes doomPulse { 50% { filter: drop-shadow(0 0 2px #ff2d55); } }
+.aim-tip p { margin: 0 0 4px; } .aim-tip .loss { color: #ff7a8c; } .aim-tip { border-bottom: 1px solid rgba(255, 255, 255, .12); margin-bottom: 6px; padding-bottom: 2px; }
+@media (prefers-reduced-motion: reduce) { .aim.ghost .chip, .chip.aimed { animation: none !important; } }
 .aim.slot.nofit::after { border-color: rgba(255, 122, 140, .8); } .aim.slot.nofit b { box-shadow: 0 0 0 1px #ff7a8c; }
 .aim.tag.low { translate: -50% -20%; } /* on the top row: inside the space, clear of the steps above the table */
 .aim.tag.opp b::before { content: '◂ '; color: var(--them); text-shadow: none; }
