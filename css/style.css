@@ -34,7 +34,10 @@ body { font: 14px/1.35 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 .panel.wide { width: 1120px; }
 .panel-wrap.in .backdrop { opacity: 1; } .panel-wrap.in .panel { opacity: 1; transform: translate(-50%, -50%); }
 .panel-wrap.out .backdrop { opacity: 0; } .panel-wrap.out .panel { opacity: 0; transform: translate(-50%, -54%) scale(.97); }
-.panel::-webkit-scrollbar, .scroll::-webkit-scrollbar { width: 8px; } .panel::-webkit-scrollbar-thumb, .scroll::-webkit-scrollbar-thumb { background: rgba(110, 240, 255, .35); border-radius: 4px; }
+/* every scroll area in the game's own colours, never the browser's default bar: a thin neon thumb on no track */
+* { scrollbar-width: thin; scrollbar-color: rgba(110, 240, 255, .4) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(110, 240, 255, .35); border-radius: 4px; border: 1px solid transparent; background-clip: padding-box; } ::-webkit-scrollbar-thumb:hover { background-color: rgba(110, 240, 255, .6); }
 .toast { position: absolute; left: 50%; top: 96px; padding: 9px 18px; border-radius: 20px; background: rgba(9, 6, 24, .92); border: 1px solid var(--gold-2);
   opacity: 0; transform: translate(-50%, -14px); transition: opacity .4s, transform .4s var(--ease); white-space: nowrap; }
 .toast.warn { border-color: var(--coral); color: #ffe0fa; } .toast.in { opacity: 1; transform: translate(-50%, 0); } .toast.out { opacity: 0; transform: translate(-50%, 12px); }
