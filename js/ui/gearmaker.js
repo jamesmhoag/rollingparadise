@@ -11,7 +11,7 @@ import { t } from '../text.js';
 import { cardEl, passEl, drinkEl } from './parts.js';
 import { walletEl, jacketEl } from './gear.js';
 import { finishOn } from './finish.js';
-import { MARK_HOWS, JACKET_BADGES, JACKET_TIES, SILK_PATTERNS, FINISHES, JACKET_CLOSURES, JACKET_CUFFS, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_FOAMS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS, DRINK_ART, DRINK_SPRINKLES } from '../content/finishes.js';
+import { MARK_HOWS, JACKET_BADGES, JACKET_TIES, SILK_PATTERNS, FINISHES, JACKET_CLOSURES, JACKET_CUFFS, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_FOAMS, DRINK_STEAMS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS, DRINK_ART, DRINK_SPRINKLES } from '../content/finishes.js';
 import { packStage } from './gear3d.js';
 import { SYMBOLS } from './symbols.js';
 
@@ -188,6 +188,7 @@ function drinkMaker(i, redraw) {
     ...mark(L.mark),
     h('span', { class: 'cap', text: t('gear.drink.drink') }), field('liquid', select(['look', 'liquid', 'mat'], Object.entries(DRINK_LIQUIDS), L.liquid.mat), ['look', 'liquid', 'mat']),
     field('liquidColor', colour(['look', 'liquid', 'color'], L.liquid.color), ['look', 'liquid', 'color']), field('liquidAlpha', range(['look', 'liquid', 'alpha'], L.liquid.alpha ?? 1, 1, 0.05), ['look', 'liquid', 'alpha']),
+    ...(L.liquid.mat === 'liquid' ? [field('milk', h('span', { class: 'row wrap' }, range(['look', 'liquid', 'milk'], L.liquid.milk, 1, 0.05), ...(L.liquid.milk ? [colour(['look', 'liquid', 'milkColor'], L.liquid.milkColor)] : [])), ['look', 'liquid', 'milk'])] : []),
     field('gradient', h('span', { class: 'row wrap' }, check(['look', 'liquid', 'gradient'], !!L.liquid.bottom), ...(L.liquid.bottom ? [colour(['look', 'liquid', 'bottom'], L.liquid.bottom), range(['look', 'liquid', 'blend'], L.liquid.blend, 1, 0.05)] : [])), ['look', 'liquid', 'bottom']),
     field('layer', h('span', { class: 'row wrap' }, check(['look', 'liquid', 'layer'], !!L.liquid.top), ...(L.liquid.top ? [colour(['look', 'liquid', 'top'], L.liquid.top)] : [])), ['look', 'liquid', 'top']),
     field('foam', h('span', { class: 'row wrap' }, range(['look', 'foam'], L.foam, 1, 0.05), ...(L.foam ? [select(['look', 'foamStyle'], Object.entries(DRINK_FOAMS), L.foamStyle), colour(['look', 'foamColor'], L.foamColor)] : [])), ['look', 'foam']),
@@ -199,7 +200,8 @@ function drinkMaker(i, redraw) {
     field('inner', h('span', { class: 'row wrap' }, check(['look', 'inner', 'on'], !!L.inner), ...(L.inner ? [colour(['look', 'inner', 'color'], L.inner.color)] : [])), ['look', 'inner']),
     field('glow', check(['look', 'glow'], L.glow), ['look', 'glow']),
     h('span', { class: 'cap', text: t('gear.drink.life') }), field('fizz', h('span', { class: 'row wrap' }, check(['look', 'fizz'], L.fizz), ...(L.fizz ? [colour(['look', 'fizzColor'], L.fizzColor)] : [])), ['look', 'fizz']), field('sparkle', check(['look', 'sparkle'], L.sparkle), ['look', 'sparkle']),
-    field('steam', check(['look', 'steam'], L.steam), ['look', 'steam']), field('slosh', check(['look', 'slosh'], L.slosh), ['look', 'slosh']),
+    field('steam', h('span', { class: 'row wrap' }, check(['look', 'steam'], L.steam), ...(L.steam ? [select(['look', 'steamStyle'], Object.entries(DRINK_STEAMS), L.steamStyle), colour(['look', 'steamColor'], L.steamColor), F.range(['look', 'steamHeight'], L.steamHeight, { min: 0.4, max: 2, step: 0.1 })] : [])), ['look', 'steam']), field('slosh', check(['look', 'slosh'], L.slosh), ['look', 'slosh']),
+    field('frost', range(['look', 'frost'], L.frost, 1, 0.05), ['look', 'frost']), field('condense', range(['look', 'condense'], L.condense, 1, 0.05), ['look', 'condense']),
     h('span', { class: 'cap', text: t('gear.drink.extras') }),
     field('straw', h('span', { class: 'row wrap' }, check(['look', 'strawOn'], !!L.straw), ...(L.straw ? [colour(['look', 'straw'], L.straw)] : [])), ['look', 'straw']),
     field('garnish', h('span', { class: 'row wrap' }, select(['look', 'garnish'], opt(DRINK_GARNISHES), L.garnish), ...(L.garnish ? [colour(['look', 'garnishColor'], L.garnishColor)] : [])), ['look', 'garnish']),

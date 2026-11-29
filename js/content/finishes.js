@@ -134,6 +134,8 @@ export const NEW_JACKET = { name: 'New Jacket', color: '#5b6378', effect: 'New �
 //   bobaColor, bobaMix (every colour) · gems (0 to 3) and gemColor: cut gems dropped in · coins (0 to 6) and coinColor
 export const DRINK_VESSELS = { tumbler: 'Tumbler', tall: 'Tall glass', mug: 'Mug', cup: 'Teacup and saucer', goblet: 'Goblet', coupe: 'Coupe', martini: 'Martini glass', shot: 'Shot glass' };
 // a head of foam: a dome with bubbles in it, or one smooth layer (from a beer's thin head to a cappuccino's thick one)
+// what rises off it: steam (soft plumes, billowing up and away) or flame (tongues standing on it, flickering)
+export const DRINK_STEAMS = { steam: 'Steam', flame: 'Flame' };
 export const DRINK_FOAMS = { bubbles: 'Bubbly dome', smooth: 'Smooth head' };
 export const DRINK_LIQUIDS = { liquid: 'Clear (see through it)', cream: 'Creamy', syrup: 'Glossy and deep', chromatic: 'Every colour at once' };
 export const DRINK_GARNISHES = { cherry: 'A cherry', umbrella: 'A paper umbrella', lemon: 'A slice of lemon', lime: 'A slice of lime', orange: 'A slice of orange', olive: 'An olive on a pick', mint: 'A sprig of mint' };
@@ -162,9 +164,11 @@ export function drinkLook(d = {}) {
   return { vessel: DRINK_VESSELS[K.vessel] ? K.vessel : 'tumbler', mat: FINISHES[K.mat] || seeThrough.includes(K.mat) ? K.mat : 'glass', color: hex(K.color, '#dff2ff'),
     rim: K.rim && K.rim.on !== false && (K.rim.on || K.rim.mat || K.rim.color) ? { mat: FINISHES[K.rim.mat] || ['glass', 'diamond'].includes(K.rim.mat) ? K.rim.mat : 'metal', color: hex(K.rim.color, '#e8c35a') } : null, crust: pick(DRINK_CRUSTS, K.crust),
     liquid: { mat: DRINK_LIQUIDS[K.liquid?.mat] ? K.liquid.mat : 'liquid', color: hex(K.liquid?.color, color), alpha: Number.isFinite(+K.liquid?.alpha) && K.liquid.alpha !== null && K.liquid.alpha !== '' ? Math.max(0, Math.min(1, +K.liquid.alpha)) : 1, top: K.liquid?.layer !== false && (K.liquid?.top || K.liquid?.layer) ? hex(K.liquid.top, '#ffffff') : null,
+      milk: Math.max(0, Math.min(1, +K.liquid?.milk || 0)), milkColor: hex(K.liquid?.milkColor, '#f3e6d2'), // (cream in it: how much, and its colour)
       bottom: K.liquid?.gradient ? hex(K.liquid.bottom, '#2a160c') : null, blend: Math.max(0, Math.min(1, Number.isFinite(+K.liquid?.blend) ? +K.liquid.blend : 0.35)) },
     foam: Math.max(0, Math.min(1, +K.foam || 0)), foamStyle: DRINK_FOAMS[K.foamStyle] ? K.foamStyle : 'bubbles', ice: Math.max(0, Math.min(4, K.ice | 0)), inner: K.inner && K.inner.on !== false && (K.inner.on || K.inner.color) ? { color: hex(K.inner.color, '#ff3b6b') } : null, glow: !!K.glow,
-    fizz: !!(K.fizz ?? K.bubbles), sparkle: !!K.sparkle, steam: !!K.steam, slosh: K.slosh !== false,
+    fizz: !!(K.fizz ?? K.bubbles), sparkle: !!K.sparkle, steam: !!K.steam, steamStyle: DRINK_STEAMS[K.steamStyle] ? K.steamStyle : 'steam', steamColor: hex(K.steamColor, K.steamStyle === 'flame' ? '#ff7a1f' : '#ffffff'), steamHeight: Math.max(0.4, Math.min(2, Number.isFinite(+K.steamHeight) && K.steamHeight !== null && K.steamHeight !== '' ? +K.steamHeight : 1)),
+    frost: Math.max(0, Math.min(1, +K.frost || 0)), condense: Math.max(0, Math.min(1, +K.condense || 0)), slosh: K.slosh !== false,
     straw: K.strawOn !== false && (K.strawOn || K.straw) ? hex(K.straw, '#ff5b6e') : null, garnish: pick(DRINK_GARNISHES, K.garnish), garnishColor: hex(K.garnishColor, GARNISH_COLORS[K.garnish] || '#ff5fa8'),
     crustColor: hex(K.crustColor, CRUST_COLORS[K.crust] || '#ffffff'), art: pick(DRINK_ART, K.art), artColor: hex(K.artColor, '#7a4a2a'), sprinkles: K.sprinkles === 'rainbow' || K.sprinkles === 'one' ? K.sprinkles : null, sprinkleColor: hex(K.sprinkleColor, '#ff5fa8'),
     whip: !!K.whip, whipColor: hex(K.whipColor, '#fffdf6'), boba: Math.max(0, Math.min(30, K.boba | 0)), bobaColor: hex(K.bobaColor, '#3a2416'), bobaMix: !!K.bobaMix,

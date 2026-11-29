@@ -1547,3 +1547,24 @@ its copies over (run.v 2).
   colour (no flash of the cloth's shine). Front and back share their shoulder seams and sleeve edges (only the back's
   neck rises), so no inside shows along them. A jacket's grain is drawn at garment scale (0.45 a px): a wallet would
   just go in one of its pockets.
+
+## Round 37: lettering faces; boba, cream, frost, condensation, steam and flame
+
+- **Lettering in any face.** Words on gear can be set in any of the game's faces, as a sign's name can: a mark on a
+  wallet or a glass, a jacket's chest letter and club patch, a foil pack's name (`font` on each; Gear maker "Lettering
+  face"). Six faces join the game for what gear is (content/assets.js, OFL): Graduate (`varsity`: a letterman's
+  letter, its default), Pinyon Script (`formal`), Lobster (`cocktail`: a glass's mark, its default), Bangers (`comic`:
+  a foil pack's name, its default), Pirata One (`club`: a club patch, its default) and Cinzel (`engraved`: a wallet's
+  mark, its default). Signs and card prints can use them too.
+- **Boba**: each pearl a translucent shell of its colour round a dark heart of it. They are poured and settle under
+  gravity, knock into each other and the glass, and fall where gravity takes them as the glass is turned (a small
+  position-based physics each frame, gravity from the room). As many as fit the drink (half its volume at most).
+- **Cream** (`liquid.milk`, `milkColor`) in a clear drink: it turns its milky tone, a thin veil at the front and solid
+  at the back; whatever is in it (boba) shows against the front of the glass and fades into the cream the deeper it
+  lies behind the front (a per-pixel fog from the drink's front, worked out from the camera each draw).
+- **Frost** (`frost`): a rime over the glass's outside in crystals and patches, thicker toward its foot.
+- **Condensation** (`condense`): clear beads on the outside below the drink's level; every few seconds one swells and
+  runs down the glass, and another forms.
+- **Steam or flame** (`steamStyle`, `steamColor`, `steamHeight`): steam rises as soft tall plumes, billowing slowly up
+  and away in the room, swaying and spreading as they fade; flame stands on the surface in flickering tongues, white
+  hot at their roots, in its colour.

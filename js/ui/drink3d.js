@@ -56,12 +56,44 @@ function fruitFace(flesh, rind) {
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return t;
 }
 const FRUIT = { lemon: ['#ffe45c', '#f2c200'], lime: ['#a7e26a', '#3c9a2e'], orange: ['#ffad45', '#f07a12'] };
-// a soft round puff, for steam
-let PUFF = null;
-function puffTex() {
-  if (PUFF) return PUFF; const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 2, 32, 32, 31);
-  g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.45, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64);
-  PUFF = new T.CanvasTexture(cv); return PUFF;
+// frost: rime in crystals and patches over a glass's outside, thicker toward its foot (as an alpha map, lathe uv: v up it)
+let FROST = null;
+function frostTex() {
+  if (FROST) return FROST; const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, N, N);
+  let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 2600; i++) { const x = rnd() * N, y = rnd() * N, low = 1 - y / N, a = 0.06 + 0.5 * low * low * rnd(), r = 0.6 + rnd() * 2.6; c.fillStyle = `rgba(255,255,255,${a})`; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.fillRect(x - r * 1.6, y - 0.3, r * 3.2, 0.6); }
+  const g = c.createLinearGradient(0, N, 0, 0); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.7, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, N, N);
+  FROST = new T.CanvasTexture(cv); FROST.wrapS = T.RepeatWrapping; FROST.repeat.set(3, 1); return FROST;
+}
+// condensation: beads of water on the glass's outside below the drink's level, each a flattened clear drop lying on the
+// wall; every few seconds one swells, runs down the glass and goes, and another forms
+function beads(L, V, B, live, level) {
+  const n = Math.round(30 + L.condense * 110), g = new T.InstancedMesh(new T.SphereGeometry(1, 10, 8), new T.MeshPhysicalMaterial({ color: '#eef8ff', transparent: true, opacity: 0.42, roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.6, specularIntensity: 1, depthWrite: false }), n), d = new T.Object3D();
+  let seed = 23; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), top = level + 1, foot = V.floor - 0.6;
+  const fresh = (b) => Object.assign(b, { a: rnd() * Math.PI * 2, y: top + rnd() * (foot - top), s: 0.25 + rnd() * rnd() * 0.75, run: 0 });
+  const list = Array.from({ length: n }, () => fresh({})), out = (b) => B.rOut(b.y);
+  const draw = () => { list.forEach((b, i) => { const r = out(b) + b.s * 0.25, x = Math.cos(b.a) * r, z = Math.sin(b.a) * r; d.position.set(x, -(b.y - CY), z); d.lookAt(x * 2, -(b.y - CY), z * 2);
+    d.scale.set(b.s * (b.run ? 0.8 : 1), b.s * (b.run ? 1.7 : 1), b.s * 0.42); d.updateMatrix(); g.setMatrixAt(i, d.matrix); }); g.instanceMatrix.needsUpdate = true; };
+  draw(); g.frustumCulled = false;
+  live.bob.push((S, dt) => { S.drip = (S.drip ?? 1.5) - dt; if (S.drip <= 0) { S.drip = 2.5 + Math.random() * 4; const b = list[Math.floor(Math.random() * n)]; b.run = 1; b.s = Math.max(b.s, 0.7); }
+    let moved = false; for (const b of list) if (b.run) { b.y += dt * (3 + b.run * 5); b.run += dt; moved = true; if (b.y > foot + 1) fresh(b); }
+    if (moved) draw(); });
+  return g;
+}
+// a wisp: a tall soft plume, round at its root and drawn up to a point, in its colour (steam: pale and soft all
+// through; flame: white hot at its root, its colour along it, its tip dark and gone)
+const WISPS = new Map();
+function wispTex(flame, color) {
+  const key = `${flame}|${color}`; if (WISPS.has(key)) return WISPS.get(key);
+  const w = 64, h = 160, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'), col = new T.Color(color), rgb = (k, a) => `rgba(${Math.round(255 * Math.min(1, col.r + k))},${Math.round(255 * Math.min(1, col.g + k))},${Math.round(255 * Math.min(1, col.b + k))},${a})`;
+  const shape = () => { c.beginPath(); c.moveTo(w / 2, 2); c.bezierCurveTo(w * 0.62, h * 0.3, w * 0.98, h * 0.62, w * 0.86, h * 0.84); c.bezierCurveTo(w * 0.74, h * 0.99, w * 0.26, h * 0.99, w * 0.14, h * 0.84); c.bezierCurveTo(w * 0.02, h * 0.62, w * 0.38, h * 0.3, w / 2, 2); c.closePath(); };
+  c.filter = 'blur(5px)'; const g = c.createLinearGradient(0, h, 0, 0);
+  if (flame) { g.addColorStop(0, 'rgba(255,255,245,.95)'); g.addColorStop(0.22, rgb(0.35, 0.95)); g.addColorStop(0.6, rgb(0, 0.75)); g.addColorStop(1, rgb(-0.3, 0)); }
+  else { g.addColorStop(0, rgb(0.2, 0.15)); g.addColorStop(0.3, rgb(0.2, 0.7)); g.addColorStop(0.75, rgb(0.2, 0.35)); g.addColorStop(1, rgb(0.2, 0)); }
+  c.fillStyle = g; shape(); c.fill();
+  // (a hotter heart, low down, in a flame)
+  if (flame) { const r = c.createRadialGradient(w / 2, h * 0.84, 1, w / 2, h * 0.8, w * 0.32); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, w, h); }
+  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; WISPS.set(key, t); return t;
 }
 const flip = () => new T.Matrix4().makeScale(1, -1, 1);
 // the turn a picture is drawn at (a DOMMatrix, as renderGroup takes it), as the model's own matrix
@@ -85,6 +117,12 @@ export function drinkModel(L, fill) {
   // ---- what is in it (seen through the vessel) ----
   if (full) {
     const a = L.liquid.alpha ?? 1, drink = body(B.drink, L.liquid.mat, a < 1 ? L.liquid.color + Math.round(a * 255).toString(16).padStart(2, '0') : L.liquid.color); all.add(drink); // (less of its colour: more clear)
+    // cream in it (a milk tea): the drink turns its milky tone, a thin veil at the front of it and solid at the back, so
+    // what is in it shows clearly against the front of the glass and fades into the cream deeper in (see milky)
+    if (L.liquid.milk > 0 && L.liquid.mat === 'liquid') { const tone = new T.Color(L.liquid.color).lerp(new T.Color(L.liquid.milkColor), 0.12 + 0.3 * L.liquid.milk);
+      drink.traverse((m) => { if (!m.isMesh || !m.material) return; const mt = m.material.clone(); m.material = mt;
+        if (mt.side === T.BackSide) Object.assign(mt, { transparent: false, opacity: 1, depthWrite: true }), mt.color.copy(tone), mt.emissive?.copy(tone).multiplyScalar(0.12);
+        else Object.assign(mt, { transmission: 0, transparent: true, opacity: 0.16 + 0.24 * L.liquid.milk, depthWrite: false, envMapIntensity: 0.35, clearcoat: 0.25, specularIntensity: 0.35, attenuationColor: tone.clone() }), mt.color.copy(tone); }); }
     drink.traverse((m) => { if (m.material?.userData?.chromatic) flow = m.material; });
     // two colours, one over the other (a black and tan): the bottom colour rising into the top, as sharp as its blend says
     if (L.liquid.bottom) { const top = new T.Color(L.liquid.color), bot = new T.Color(L.liquid.bottom), P = B.drink.attributes.position, col = new Float32Array(P.count * 3), y0 = -(V.floor - CY), y1 = -(level - CY), soft = 0.08 + L.liquid.blend * 0.9;
@@ -112,7 +150,8 @@ export function drinkModel(L, fill) {
       all.add(head); live.top.push(head); }
     if (L.whip) { const w = whipped(L, r, L.foam ? r * (0.25 + L.foam * 0.45) * 0.75 : 0); at(w, 0, level + 0.1); all.add(w); live.top.push(w); }
     // boba: pearls in the bottom of it, drifting there and rolling to the low side as it tips
-    if (L.boba) all.add(boba(L, V, B, live));
+    if (L.boba) { const bb = boba(L, V, B, live, level); if (bb) { all.add(bb); const R = (B.rIn((level + V.floor) / 2) - 0.3) * UNIT;
+      for (const m of bb.children) m.onBeforeRender = (r, sc, cam) => m.material.userData.milky?.(m, cam, R); } }
     // ice: rounded cubes, clear and crazed (seen through, the drink round them),
     const iceTint = '#' + new T.Color(L.liquid.mat === 'liquid' ? L.liquid.color : '#bfe6ff').lerp(new T.Color('#bfe6ff'), L.liquid.mat === 'liquid' ? 1 - (L.liquid.alpha ?? 1) : 0).lerp(new T.Color('#dff4ff'), 0.45).getHexString(); // (floating, their tops just out of the drink)
     for (let i = 0; i < L.ice; i++) { const s = Math.min(5.4, r * 0.75), g = roundedBox(s, s * 0.22); g.rotateX(0.35 + i * 0.9); g.rotateY(0.6 * i + 0.3);
@@ -139,6 +178,11 @@ export function drinkModel(L, fill) {
   all.add(marked(vesselBody(B.vessel, L.mat, L.color, clear, B.outside), L.mark, (x, y, z) => (out(x, y, z) ? [0.5 + x / markSize, 0.5 + (y - cupY) / markSize] : null)));
   if (L.rim) { const g = new T.TorusGeometry(lipR - V.wall * 0.5, V.wall * 0.56, 12, 96); g.rotateX(Math.PI / 2); all.add(at(body(g, L.rim.mat, L.rim.color), 0, lipY + 0.6)); }
   if (L.crust) all.add(crust(L.crust, L.crustColor, lipR, lipY, V.wall));
+  // frost on it: a rime over its outside, thicker low down, in crystals and patches, thinning toward the lip
+  if (L.frost > 0) { const g = B.outside.clone(), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), q = Math.hypot(x, z) || 1; P.setX(i, x * (1 + 0.12 / q)); P.setZ(i, z * (1 + 0.12 / q)); }
+    g.computeVertexNormals(); all.add(new T.Mesh(g, new T.MeshStandardMaterial({ color: '#f2f8ff', roughness: 1, metalness: 0, transparent: true, depthWrite: false, alphaMap: frostTex(), opacity: Math.min(1, 0.35 + 0.75 * L.frost), side: T.FrontSide }))); }
+  // beads of water condensed on a cold drink's glass, where the drink is behind it; now and then one runs down it
+  if (L.condense > 0 && full) all.add(beads(L, V, B, live, level));
   if (V.handle) all.add(vesselBody(handle(V.handle, B), L.mat, L.color, false));
   if (V.saucer) all.add(vesselBody(spun(eased(V.saucer, 2)), L.mat, L.color, false));
   if (L.straw) { const len = H - 8, g = new T.CylinderGeometry(0.85, 0.85, len, 20); g.rotateZ(-0.24); all.add(at(body(g, 'plastic', L.straw), lipR * 0.3, V.floor - 2 - len * 0.5 * Math.cos(0.24), -1.2)); }
@@ -172,15 +216,25 @@ export function drinkModel(L, fill) {
     if (L.steam && full) steam(S, dt, M, inv);
   }
   const newBubble = (y0) => { const y = V.floor - 1 - y0 * (V.floor - level - 2), a = Math.random() * 7, q = Math.random() * Math.max(0.5, B.rIn(y) - 1.5); return { x: Math.cos(a) * q, z: Math.sin(a) * q, y, v: 5 + Math.random() * 7, s: 0.22 + Math.random() * 0.3, ph: Math.random() * 7 }; };
-  // steam: puffs rise from the surface and drift in the room, not with the cup: turned away, the cup leaves them behind
-  const puffs = new T.Group(); root.add(puffs); const mat = new T.SpriteMaterial({ map: puffTex(), color: 0xffffff, transparent: true, depthWrite: false, opacity: 0 });
-  const wv = new T.Vector3();
+  // steam: soft wisps, each a tall flame-like plume, slowly billowing up off the surface and away in the room (not with
+  // the cup: turned away, the cup leaves them behind), swaying as they go and spreading as they fade. Or flame: tongues
+  // standing on the surface (on the cup, wherever it is turned), flickering, burning bright at their roots (steamStyle)
+  const puffs = new T.Group(); root.add(puffs); const flame = L.steamStyle === 'flame', tex = wispTex(flame, L.steamColor), wv = new T.Vector3();
+  const mat = new T.SpriteMaterial({ map: tex, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0, blending: flame ? T.AdditiveBlending : T.NormalBlending });
+  const tall = L.steamHeight ?? 1;
   function steam(S, dt, M, invM) {
-    S.spawn -= dt; if (S.spawn <= 0 && S.puffs.length < 22) { S.spawn = 0.16 + Math.random() * 0.1; const a = Math.random() * 7, q = Math.random() * (B.rIn(level) - 2);
-      wv.set(Math.cos(a) * q * UNIT, -(level - 1 - CY) * UNIT, Math.sin(a) * q * UNIT).applyMatrix4(M); S.puffs.push({ p: wv.clone(), age: 0, life: 2.6 + Math.random() * 1.4, dx: (Math.random() - 0.5) * 0.12, sp: new T.Sprite(mat.clone()) }); }
-    for (const f of S.puffs) { f.age += dt; f.p.y += dt * 0.32; f.p.x += f.dx * dt + Math.sin((f.age + f.dx * 40) * 2) * dt * 0.05; }
+    if (flame) { if (!S.puffs.length) for (let i = 0; i < 6; i++) { const a = i * 2.4, q = (i ? 0.25 + 0.5 * ((i * 37) % 10) / 10 : 0) * (B.rIn(level) - 2.5); const sp = new T.Sprite(mat.clone()); sp.center.set(0.5, 0.04); S.puffs.push({ x: Math.cos(a) * q, z: Math.sin(a) * q, ph: i * 1.9, big: i ? 0.55 + 0.3 * ((i * 53) % 10) / 10 : 1, sp }); }
+      puffs.clear(); for (const f of S.puffs) { const fl = 0.78 + 0.16 * Math.sin(S.t * 9 + f.ph) + 0.1 * Math.sin(S.t * 17.3 + f.ph * 2) + 0.06 * Math.sin(S.t * 31 + f.ph);
+        f.sp.position.set(f.x * UNIT, -(level - 0.3 - CY) * UNIT, f.z * UNIT); f.sp.scale.set(5 * UNIT * f.big * (1 + 0.08 * Math.sin(S.t * 7 + f.ph)), 16 * UNIT * tall * f.big * fl, 1); f.sp.material.rotation = 0.06 * Math.sin(S.t * 5 + f.ph); f.sp.material.opacity = 0.9; puffs.add(f.sp); }
+      return; }
+    S.spawn -= dt; if (S.spawn <= 0 && S.puffs.length < 9) { S.spawn = 0.45 + Math.random() * 0.35; const a = Math.random() * 7, q = Math.random() * (B.rIn(level) - 3);
+      wv.set(Math.cos(a) * q * UNIT, -(level - 1 - CY) * UNIT, Math.sin(a) * q * UNIT).applyMatrix4(M); const sp = new T.Sprite(mat.clone()); sp.center.set(0.5, 0.1);
+      S.puffs.push({ p: wv.clone(), age: 0, life: 3.8 + Math.random() * 1.8, dx: (Math.random() - 0.5) * 0.06, ph: Math.random() * 7, lean: (Math.random() - 0.5) * 0.5, sp }); }
+    for (const f of S.puffs) { f.age += dt; f.p.y += dt * 0.16 * tall; f.p.x += f.dx * dt + Math.sin(f.age * 1.1 + f.ph) * dt * 0.03; }
     S.puffs = S.puffs.filter((f) => f.age < f.life);
-    puffs.clear(); for (const f of S.puffs) { const k = f.age / f.life; f.sp.position.copy(f.p).applyMatrix4(invM); f.sp.scale.setScalar(0.25 + k * 0.9); f.sp.material.opacity = Math.sin(Math.PI * Math.min(1, k * 1.2)) * 0.5; puffs.add(f.sp); }
+    puffs.clear(); for (const f of S.puffs) { const k = f.age / f.life; f.sp.position.copy(f.p).applyMatrix4(invM);
+      f.sp.scale.set((4 + k * 9) * UNIT * (1 + 0.15 * Math.sin(f.age * 1.7 + f.ph)), (12 + k * 14) * UNIT * tall, 1); f.sp.material.rotation = f.lean * k + 0.12 * Math.sin(f.age * 0.9 + f.ph);
+      f.sp.material.opacity = Math.sin(Math.PI * Math.min(1, k * 1.15)) * 0.42; puffs.add(f.sp); }
   }
   return { root, pose() {}, w: W, h: H, unit: UNIT, box, over: [], rest: [-14, -16], live: !!(L.fizz || L.sparkle || L.steam || flow || (L.slosh && full) || live.bob.length), state, frame };
 }
@@ -259,18 +313,48 @@ function whipped(L, r, base) {
   if (L.sprinkles && !L.foam) g.add(sprinkled(L, R0, peak * 0.6).translateY(base));
   return g;
 }
-// boba: pearls in every colour or one, piled in the bottom, drifting, rolling to the low side as it tips
-function boba(L, V, B, live) {
-  const n = L.boba, rad = 1.3, floorR = Math.max(1, B.rIn(V.floor - 1) - rad * 1.1), g = new T.InstancedMesh(new T.SphereGeometry(rad, 16, 12), new T.MeshPhysicalMaterial({ roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, sheen: 0.4, envMapIntensity: 1.4 }), n), d = new T.Object3D();
-  const home = Array.from({ length: n }, (_, i) => { const a = i * 2.39996, q = floorR * Math.sqrt((i + 0.5) / n), layer = Math.floor(i / Math.max(6, Math.round(floorR * floorR / 2.4))); return [Math.cos(a) * q, V.floor - rad * (1 + layer * 1.6), Math.sin(a) * q]; });
-  for (let i = 0; i < n; i++) g.setColorAt(i, L.bobaMix ? new T.Color().setHSL((i * 0.618 + 0.1) % 1, 0.7, 0.42) : new T.Color(L.bobaColor).multiplyScalar(0.85 + 0.3 * ((i * 37) % 10) / 10));
-  g.frustumCulled = false;
-  live.bob.push((S, dt) => { const [ux, , uz] = S.up || [0, 1, 0], st = (S.boba ||= { off: [0, 0] }), want = [Math.max(-floorR, Math.min(floorR, -ux * floorR * 1.6)), Math.max(-floorR, Math.min(floorR, -uz * floorR * 1.6))];
-    st.off = st.off.map((o, k) => o + (want[k] - o) * Math.min(1, dt * 2.2));
-    home.forEach(([x, y, z], i) => { let px = x + st.off[0] * (0.4 + 0.6 * ((i * 7) % 5) / 4) + Math.sin(S.t * 0.6 + i) * 0.35, pz = z + st.off[1] * (0.4 + 0.6 * ((i * 3) % 5) / 4) + Math.cos(S.t * 0.5 + i * 1.3) * 0.35;
-      const q = Math.hypot(px, pz); if (q > floorR) { px *= floorR / q; pz *= floorR / q; }
-      d.position.set(px, -(y - CY) + Math.sin(S.t * 0.9 + i * 0.7) * 0.15, pz); d.updateMatrix(); g.setMatrixAt(i, d.matrix); }); g.instanceMatrix.needsUpdate = true; });
-  return g;
+// boba: tapioca pearls, each a translucent shell round a dark heart of its colour. They sink, fall where gravity takes
+// them as the glass is turned, knock into each other and the glass and settle (a few steps of a simple physics each
+// frame, in the drink's own frame, gravity coming from the room). As many as fit in the drink.
+function boba(L, V, B, live, level) {
+  const rad = 1.3, k = 2 * rad * 0.98, vol = (() => { let v = 0; for (let y = level; y < V.floor; y += 0.5) v += Math.PI * Math.max(0, B.rIn(y) - 0.3) ** 2 * 0.5; return v; })();
+  const n = Math.min(L.boba, Math.floor((0.5 * vol) / ((4 / 3) * Math.PI * rad ** 3))); if (n < 1) return null;
+  const grp = new T.Group(), sphere = new T.SphereGeometry(1, 18, 14);
+  const shell = new T.InstancedMesh(sphere, milky(new T.MeshPhysicalMaterial({ roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.55, depthWrite: false, envMapIntensity: 1.4 }), L), n);
+  const core = new T.InstancedMesh(sphere, milky(new T.MeshPhysicalMaterial({ roughness: 0.35, envMapIntensity: 0.6 }), L), n);
+  for (let i = 0; i < n; i++) { const c = L.bobaMix ? new T.Color().setHSL((i * 0.618 + 0.1) % 1, 0.7, 0.42) : new T.Color(L.bobaColor).multiplyScalar(0.9 + 0.2 * ((i * 37) % 10) / 10);
+    shell.setColorAt(i, c.clone().lerp(new T.Color(0xffffff), 0.12)); core.setColorAt(i, c.clone().multiplyScalar(0.3)); }
+  shell.frustumCulled = core.frustumCulled = false; shell.renderOrder = 3; grp.add(core, shell);
+  // the physics: positions in the drawing's frame (y down), gravity g (px/s², in that frame)
+  const inside = (p) => { const floor = V.floor - rad - 0.15; if (p[1] > floor) p[1] = floor; if (p[1] < level + rad) p[1] = level + rad;
+    const R = Math.max(0.2, B.rIn(p[1]) - rad - 0.25), q = Math.hypot(p[0], p[2]); if (q > R) { p[0] *= R / q; p[2] *= R / q; } };
+  const step = (P, Q, g, h) => { for (let i = 0; i < n; i++) { const p = P[i], q = Q[i], v = [(p[0] - q[0]) * Math.exp(-3 * h), (p[1] - q[1]) * Math.exp(-3 * h), (p[2] - q[2]) * Math.exp(-3 * h)];
+      Q[i] = p.slice(); for (let a = 0; a < 3; a++) p[a] += v[a] + g[a] * 0.8 * h * h; }
+    for (let it = 0; it < 3; it++) { for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = P[i], b = P[j], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz);
+        if (d < k && d > 1e-6) { const m = (k - d) / d / 2; a[0] -= dx * m; a[1] -= dy * m; a[2] -= dz * m; b[0] += dx * m; b[1] += dy * m; b[2] += dz * m; } }
+      for (const p of P) inside(p); } };
+  // (poured in and settled before it is first shown)
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const P0 = Array.from({ length: n }, () => { const y = level + rad + rnd() * (V.floor - level - 2 * rad), a = rnd() * 7, q = rnd() * Math.max(0.2, B.rIn(y) - rad - 0.3); return [Math.cos(a) * q, y, Math.sin(a) * q]; });
+  { const Q = P0.map((p) => p.slice()); for (let i = 0; i < 360; i++) step(P0, Q, [0, 60, 0], 1 / 60); }
+  const d = new T.Object3D(), draw = (P) => { P.forEach((p, i) => { d.position.set(p[0], -(p[1] - CY), p[2]); d.scale.setScalar(rad); d.updateMatrix(); shell.setMatrixAt(i, d.matrix); d.scale.setScalar(rad * 0.66); d.updateMatrix(); core.setMatrixAt(i, d.matrix); });
+    shell.instanceMatrix.needsUpdate = core.instanceMatrix.needsUpdate = true; };
+  draw(P0);
+  live.bob.push((S, dt) => { const st = (S.boba ||= { P: P0.map((p) => p.slice()), Q: P0.map((p) => p.slice()) }), [ux, uy, uz] = S.up || [0, 1, 0], g = [-ux * 60, uy * 60, -uz * 60];
+    const steps = Math.max(1, Math.min(4, Math.round(dt * 120))); for (let i = 0; i < steps; i++) step(st.P, st.Q, g, Math.min(dt, 1 / 30) / steps); draw(st.P); });
+  return grp;
+}
+// Cream in the drink: what is in it fades into the cream the deeper it is behind the front of the drink (as seen):
+// the front of the drink is where the glass is nearest you, worked out each time it is drawn.
+let MILK_AT = null;
+function milky(mt, L) {
+  const milk = L.liquid.mat === 'liquid' ? L.liquid.milk || 0 : 0; if (!milk) return mt;
+  const tone = new T.Color(L.liquid.color).lerp(new T.Color(L.liquid.milkColor), 0.12 + 0.3 * milk).multiplyScalar(0.85), U = { uMilk: { value: 0 }, uMilkC: { value: tone }, uFront: { value: 0 } }; // (uFront: how far in from you the drink starts, less a pearl's breadth: what lies against the glass is clear)
+  mt.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.fragmentShader = 'uniform float uMilk; uniform vec3 uMilkC; uniform float uFront;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      { float dz = max(0.0, uFront + vViewPosition.z); float f = 1.0 - exp(-dz * uMilk); gl_FragColor.rgb = mix(gl_FragColor.rgb, uMilkC, f); gl_FragColor.a = mix(gl_FragColor.a, 1.0, f * 0.8); }`); };
+  mt.customProgramCacheKey = () => 'milky';
+  mt.userData.milky = (mesh, camera, R) => { (MILK_AT ||= new T.Vector3()).set(0, 0, 0).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse); U.uFront.value = MILK_AT.z + R - 2.4 * UNIT; U.uMilk.value = (milk * 1.3) / Math.max(1e-3, R); };
+  return mt;
 }
 // a cut gem: a brilliant, its table, crown, girdle and pavilion, each facet flat
 function gemGeo(r) { const g = new T.LatheGeometry([[0.01, -r * 0.86], [r, 0], [r, r * 0.06], [r * 0.56, r * 0.42], [0.01, r * 0.42]].map(([x, y]) => new T.Vector2(x, y)), 8).toNonIndexed(); g.computeVertexNormals(); return g; }
