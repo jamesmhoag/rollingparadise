@@ -14,7 +14,7 @@ import { t as tt } from '../text.js';
 import { facesOf, faceValue, dieName } from '../dice.js';
 import { solidEl } from './solid.js';
 import { chaser, cue } from './cue.js';
-import { signOf, dressSign, dressFelt, nameSign, crownLookOf, killSign, celebrateSign } from './sign.js';
+import { signOf, dressSign, dressFelt, feltsOf, nameSign, crownLookOf, killSign, celebrateSign } from './sign.js';
 import { diceHtml, trickItem, bonusNeed, needCond } from './trickcard.js';
 import { sfx } from './sfx.js';
 import { bookBar, bookView, onBook, pouchBar, pouchView, onPouch } from './bookbar.js';
@@ -176,13 +176,19 @@ export function boutScene(root, bout, ctx, onDone) {
   // a High Roller wears its floor's crown; you wear one you have claimed, in the colours of the sign it came off
   const crownOf = (c) => (c ? { level: c.floor, look: crownLookOf(signOf('them', D.ROSTER[c.roster]?.sign)), fit: c.fit } : null);
   const signs = { you: () => ({ ...signOf('you', me.sign), crown: crownOf(me.crown) }), them: () => ({ ...signOf('them', opp.sign), crown: opp.boss ? { level: Math.max(1, Math.min(4, opp.floor || 1)) } : null }), house: () => signOf('house') };
+  // A space wears the felt of whoever holds its stack (B.controlOf: the Roller whose chip is its top solid chip), in
+  // that Roller's own Bet or Stake colour, with their rim lit round it: a stack taken on the other side shows as theirs.
+  let felts = null;
+  function ownFelts() { if (!felts) return; bout.sides.forEach((s, si) => { for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.dims.cols; c++) { const el = els.cells[si][r]?.[c]; if (!el) continue;
+    const own = B.controlOf(s, s.grid[r][c]); if (el._own === own) continue; el._own = own; dressFelt(el, null, felts[own]); el.classList.toggle('held', own !== si); } }); }
   function paintNeon() {
     const S = { you: signs.you(), them: signs.them(), house: signs.house() };
     for (const [who, N] of Object.entries(S)) for (const part of ['border', 'name', 'cls']) N[part].forEach((c, i) => root.style.setProperty(`--${who}-${part}${i + 1}`, c));
     root.style.setProperty('--you', S.you.name[0]); root.style.setProperty('--them', S.them.name[0]);
     const [mine, theirs] = [root.querySelector('.who.me .plate'), root.querySelector('.who.them .plate')]; // the name plate is the sign: one fixed size, the name and class only
     if (mine) dressSign(mine, S.you, 'you'); if (theirs) dressSign(theirs, S.them, 'them'); if (houseSign) dressSign(houseSign, S.house, 'house');
-    [S.you, S.them].forEach((N, si) => { for (const el of root.querySelectorAll(`.zone-band.s${si}`)) dressFelt(el, N); for (const el of els.cells[si].flat()) dressFelt(el, N); }); /* each position's felt, off its Roller's sign */
+    felts = feltsOf(S.you, S.them); // each position's felt, off its Roller's sign (theirs in away colours when the two are alike)
+    felts.forEach((F, si) => { for (const el of root.querySelectorAll(`.zone-band.s${si}`)) dressFelt(el, null, F); for (const el of els.cells[si].flat()) { el._own = null; dressFelt(el, null, F); } }); ownFelts();
     marquee.style.display = S.house.frame === 'bulbs' ? '' : 'none'; }
   const header = h('div', { class: 'bout-head' },
     h('div', { class: 'who me' }, seatSign('you', D.ROLLERS[me.roller || D.rollerOf(me.cls)]?.name || D.CLASSES[me.cls].name, D.CLASSES[me.cls].name, () => tx('table.sign-tip', { name: D.heroName(me.cls, me.roller), cls: D.CLASSES[me.cls].name })),
@@ -776,7 +782,7 @@ export function boutScene(root, bout, ctx, onDone) {
     const tags = [];
     bout.sides.forEach((s, si) => { for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.dims.cols; c++) { const el = els.cells[si][r][c], cell = s.grid[r][c], debt = B.debtOf(cell); el.classList.toggle('hole', !!cell.hole); el.classList.toggle('hard', B.hardOf(cell) > 0); el.classList.toggle('puddle', !!cell.puddle); el.classList.toggle('puddle-under', !!cell.puddle && cell.chips.length > 0); el.classList.toggle('ice', !!cell.puddle?.ice); el.classList.toggle('link', !!cell.link || !!cell.anchor); el.classList.toggle('cut', !!cell.cut); el.classList.toggle('lifted', B.lifted(cell)); el.classList.toggle('black', !!cell.black); el.classList.toggle('worm', !!cell.worm); el.classList.toggle('roost', !!cell.roost); el.classList.toggle('egg', !!cell.roost && cell.chips.some((ch) => ch.kind === 'egg')); el.classList.toggle('food', si === 0 && !B.canEat(bout, me, r, c)); el.classList.toggle('volcano', cell.volcano > 0); el.classList.toggle('owes', debt > 0);
       if (debt) { const next = B.debtTarget(cell); tags.push({ k: `${si}:${r}:${c}`, si, r, c, text: next ? tx('table.of', { debt: B.owedTop(cell), value: next.value }) : `owes ${debt}` }); } } });
-    syncTags(tags);
+    syncTags(tags); ownFelts();
     // creatures fly over the stacks, bees with them; orbital chips (weather, vehicles) ride above them
     const flyers = [...bout.creatures.map((cr) => ({ key: 'c' + cr.id, side: cr.side, r: cr.r, c: cr.c, gone: cr.gone, late: cr.arrive > bout.turn, icon: 'creature:' + cr.kind, glyph: D.CREATURES[cr.kind].glyph, cls: `creature cr-${cr.kind}`,
       tip: () => `<b>${D.CREATURES[cr.kind].name}</b>${flavorP('CREATURES', cr.kind)}${D.CREATURES[cr.kind].hits ? tx('table.of-hits-left', { hits: D.CREATURES[cr.kind].hits - (cr.dmg || 0), hits2: D.CREATURES[cr.kind].hits }) : ''}<p>${D.CREATURES[cr.kind].text}</p>${cr.hold?.length ? tx('table.holds-of-stolen-gold', { sum: sum(cr.hold, (x) => x.value) }) : ''}${traitsHtml(flyerTraits(cr.kind))}` })),

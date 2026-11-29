@@ -2107,6 +2107,7 @@ export default {
   "feed.opportunity-chip": "Opportunity chip",
   "feed.made-2": "{moved} made {moved|chip|chips}",
   "feed.in-s-position-2": "{name} {n|moves|move} in {name2}'s position.",
+  "feed.takes-the-table": "{name} holds every stack {name2} has: the table is {name}'s.",
   "feed.chip-waits": "{name2} on {name}'s side waits: its way is not clear yet.",
   "feed.pit-debt": "Debt in {name}'s Pit settles {n}¢: what pays is laid back on top of the Pit.",
   "feed.s-works-on": "{name}'s {name2} ({why}): works on {n} {n|chip|chips}.",

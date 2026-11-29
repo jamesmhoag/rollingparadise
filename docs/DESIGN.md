@@ -1389,3 +1389,21 @@ its copies over (run.v 2).
 ### Not done in this round
 - Effect chips do not fire from inside the Pit, nor on it: chips there only stand, push and settle Debt.
 - Who a Pit Debt's payment belongs to (a steal) is left for the Steal chip's own review.
+
+### Round 29b: effects shown, not told; who holds a stack; the phase on a card; signs as stamps
+- **Aims carry no words.** No name or "lays/moves" tag over the table: a trick's effect is drawn with the chips
+  themselves. The chips a trick will move glow where they are; a ghost of each glides, over and over, from there to
+  where it ends up; what goes into a Pit or down the middle sinks in red, and your own chips glowing red are what you
+  would sacrifice; a chip whose way is not clear shakes. The words live in the hover of each space an aim touches
+  (`aimTip`, above the stack report): the trick, its type, whose, what it does there.
+- **Who holds a stack** (`controlOf`): the Roller whose chip is its top solid chip (Debt and hazards lying on it do not
+  hold it). A space wears its holder's felt, in that Roller's own Bet or Stake colour, with their rim lit (`.held`).
+  The other Roller plays in **away colours** (each felt hue turned to the far side of the wheel; a colour with no hue
+  from dark to light) when the two felts are too alike to tell apart (`feltsOf`).
+- **Holding every stack wins.** A Roller whose every stack is held by the other has lost the table to them, checked at
+  the end of each turn before Worth (`overrun`, `b.overrun`).
+- **Trick cards show their phase** again: a top-weighted edge in the type's colour and the type's name, small, over
+  the trick's name.
+- **A sign is a stamp:** always 196 × 88 and fitted at that size; a place that wants it another size scales it (the
+  builder's sample had been allowed to grow, which fitted its lettering differently from the table's).
+- **Scrollbars** are the game's own everywhere: a thin neon thumb on no track.

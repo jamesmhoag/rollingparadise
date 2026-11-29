@@ -101,6 +101,10 @@ export function stuck(cell, what) { const st = cell.chips.find((ch) => ch.kind =
 // Your chips are your position. A chip records the Roller who laid it (by): a Debt chip its attacker, a made chip the
 // Roller it works for; a chip with no maker belongs to the side it sits on. A stack is whoever laid its top chip.
 export const ownerOf = (side, cell) => { const top = cell.chips[cell.chips.length - 1]; return top ? top.by ?? side.idx : side.idx; };
+// Who holds a stack: the Roller whose chip is its top solid chip (what lies on it, Debt and hazards, does not hold it);
+// an empty space is its side's. A Roller whose every stack is held by the other has lost the table to them.
+export const controlOf = (side, cell) => { for (let i = cell.chips.length - 1; i >= 0; i--) { const ch = cell.chips[i]; if (!isHazard(ch) && !tiny(ch)) return ch.by ?? side.idx; } return side.idx; };
+export const overrun = (s) => { const st = allCells(s).filter((x) => solidCount(x.cell)); return st.length > 0 && st.every((x) => controlOf(s, x.cell) !== s.idx); };
 // a stack on the other Roller's side topped by your chip: you may place on it, and it does not stand in your way
 export const yoursThere = (s, t, r, c) => t !== s && !!t.grid[r][c].chips.length && ownerOf(t, t.grid[r][c]) === s.idx;
 export function frontRow(s, c, payOnly) { for (let r = 0; r < s.rows; r++) if (occupied(s.grid[r][c], payOnly)) return r; return -1; }
@@ -2713,7 +2717,10 @@ export function* resolve(b) {
   yield* restorePhase(b);
   for (const s of b.sides) { b.ctx = { phase: 'house', who: s.idx }; yield* traitTurn(b, s); }
   b.ctx = { phase: 'house' };
-  const w = b.sides.map(worth);
+  const w = b.sides.map(worth), ruled = b.sides.map(overrun);
+  if (!b.rules.sandbox && ruled[0] !== ruled[1]) { // every stack one Roller has is held by the other: the table is theirs
+    b.over = true; b.winner = ruled[0] ? 1 : 0; b.overrun = true;
+    yield step(b, tx('feed.takes-the-table', { name: b.sides[b.winner].name, name2: b.sides[1 - b.winner].name }), [], 'over'); return; }
   if (!b.rules.sandbox && (w[0] <= 0 || w[1] <= 0 || b.turn >= b.rules.maxTurns)) { // a sandbox bout (test table) runs until you leave it
     b.over = true; b.winner = w[0] > w[1] ? 0 : 1; b.timeout = w[0] > 0 && w[1] > 0;
     yield step(b, b.timeout ? tx('feed.last-call-holds-the', { name: b.sides[b.winner].name }) : tx('feed.is-broke-wins-the', { name: b.sides[1 - b.winner].name, name2: b.sides[b.winner].name }), [], 'over');

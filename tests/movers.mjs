@@ -102,5 +102,14 @@ ok(['drag', 'avoid', 'advance'].every((id) => D.MADE_CHIPS[id].lasts === 'done' 
   ok(debt?.value === 1 && two && B.pitStack(bout, 0, two.col, two.row).slice(-1)[0] === two && bout.stage.paid[0] === 7, 'the 2 under it pays (whole), and is laid back on top of the Pit; the 5 is too big; the Stage total is unchanged');
   void P;
 }
+// ---------- holding every stack a Roller has wins the table ----------
+{ const T = table(), { bout, me, opp } = T; clear(me); clear(opp);
+  me.grid[2][1].chips = [std(bout, 5), std(bout, 1, 1)]; me.grid[3][2].chips = [std(bout, 2), { id: bout.nextId++, kind: 'debt', value: 3, by: 1 }]; opp.grid[1][1].chips = [std(bout, 9)];
+  ok(B.controlOf(me, me.grid[2][1]) === 1 && B.controlOf(me, me.grid[3][2]) === 0 && !B.overrun(me), 'a stack is held by whoever laid its top solid chip; Debt lying on it does not take it');
+  me.grid[3][2].chips[0].by = 1;
+  ok(B.overrun(me) && !B.overrun(opp), 'every stack you have held by your opponent: overrun');
+  bout.phase = 'resolve'; drain(B.resolve(bout));
+  ok(bout.over && bout.winner === 1 && bout.overrun, 'the table is theirs at the end of the turn, whatever the Worth');
+}
 if (fails.length) { console.log('FAIL ' + fails.join('\nFAIL ')); process.exit(1); }
 console.log('ok, movers: depths, Drag, Avoid, Advance, pushing and falling, the sunk Pit, Debt in the Pit');

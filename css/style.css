@@ -816,6 +816,7 @@ img.ico { width: 1em; height: 1em; object-fit: contain; vertical-align: -.12em; 
   background: conic-gradient(rgba(255, 255, 255, .055) 25%, transparent 0 50%, rgba(255, 255, 255, .055) 0 75%, transparent 0) 3px 3px / calc(var(--cw) * 2) calc(var(--ch) * 2), var(--zf); box-shadow: inset 0 0 0 2px var(--zr), inset 0 0 18px rgba(0, 0, 0, .45); }
 :root { --stake-c: #8c1c34; --stake-r: #ffc478; --bet-c: #167856; --bet-r: #7dffb5; } /* the felt: each Roller's own comes off the sign (feltOf, sign.js) */
 .zone-band { --zf: linear-gradient(180deg, color-mix(in srgb, var(--zc) 62%, transparent), color-mix(in srgb, color-mix(in srgb, var(--zc) 58%, #000) 62%, transparent)); --zr: color-mix(in srgb, var(--zl) 55%, transparent); }
+.cell.held { box-shadow: inset 0 0 0 2px var(--zl), inset 0 0 14px color-mix(in srgb, var(--zl) 45%, transparent); } /* a stack the other Roller holds: their felt, their rim lit */
 .zone-band.bet, .cell.meter, .mcell.meter { --zc: var(--bet-c); --zl: var(--bet-r); } .zone-band.stake, .cell.bar, .mcell:not(.meter), .sb-cell { --zc: var(--stake-c); --zl: var(--stake-r); }
 .zb-print { position: absolute; left: 50%; top: 50%; translate: -50% -50%; writing-mode: vertical-rl; font-family: var(--display); font-size: 30px; letter-spacing: .5em; white-space: nowrap; color: rgba(255, 255, 255, .07); }
 .zone-band .zb-print { color: color-mix(in srgb, var(--zl) 13%, transparent); }

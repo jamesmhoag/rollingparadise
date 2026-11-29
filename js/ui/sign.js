@@ -67,13 +67,24 @@ function feltTone(c, thin) {
   const css = (ss, ll) => `hsl(${h.toFixed(0)} ${(ss * 100).toFixed(0)}% ${(ll * 100).toFixed(0)}%)`;
   return { felt: css(s, lo), rim: css(grey ? 0.1 : Math.max(0.75, s0), thin ? 0.84 : 0.74) };
 }
-export function feltOf(spec) {
-  const a = hslOf(spec?.name?.[0]), b = hslOf(spec?.name?.[1] ?? spec?.name?.[0]), gap = Math.abs(((a[0] - b[0] + 540) % 360) - 180);
+// away: the felt turned to its away colours (each hue to the far side of the wheel; a colour with no hue from dark to
+// light), worn by the other Roller when their felt and yours are too alike to tell apart
+const awayOf = (c, away) => (!away ? c : hueless(c) ? [c[0], c[1], 1 - c[2]] : [(c[0] + 180) % 360, c[1], c[2]]);
+export function feltOf(spec, away = false) {
+  const a = awayOf(hslOf(spec?.name?.[0]), away), b = awayOf(hslOf(spec?.name?.[1] ?? spec?.name?.[0]), away), gap = Math.abs(((a[0] - b[0] + 540) % 360) - 180);
   const near = hueless(a) === hueless(b) && (hueless(a) ? Math.abs(a[2] - b[2]) < 0.35 : gap < 30), S = feltTone(a, false), T = feltTone(b, near);
   return { '--stake-c': S.felt, '--stake-r': S.rim, '--bet-c': T.felt, '--bet-r': T.rim };
 }
-// puts a Roller's felt on anything that shows a position (the table's zones and spaces, a position board)
-export function dressFelt(el, spec) { if (el) for (const [k, v] of Object.entries(feltOf(spec))) el.style.setProperty(k, v); }
+// puts a Roller's felt on anything that shows a position (the table's zones and spaces, a position board); felt: one
+// worked out already (feltOf), spec: a sign to take it off
+export function dressFelt(el, spec, felt = feltOf(spec)) { if (el) for (const [k, v] of Object.entries(felt)) el.style.setProperty(k, v); }
+// Both Rollers' felts at a table. The other Roller (an opponent or a High Roller) plays in their away colours when the
+// two felts are too alike: either zone's hues within 40° of each other, or both without hue and alike in depth.
+const near = (x, y) => (hueless(x) || hueless(y) ? hueless(x) && hueless(y) && Math.abs(x[2] - y[2]) < 0.35 : Math.abs(((x[0] - y[0] + 540) % 360) - 180) < 40);
+export function feltsOf(you, them) {
+  const c = (spec, i) => hslOf(spec?.name?.[i] ?? spec?.name?.[0]), away = near(c(you, 0), c(them, 0)) || near(c(you, 1), c(them, 1));
+  return [feltOf(you), feltOf(them, away)];
+}
 
 // the sign a Roller (or the House) shows: the base, then the shared look for its side, then its own
 export function signOf(who, own) {
