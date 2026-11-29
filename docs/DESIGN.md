@@ -1617,3 +1617,9 @@ its copies over (run.v 2).
   only its shine on the surface. You see into it as far as its colour lets you, and what is in it fades with depth.
   The glass is then a clear film round it, as for a clear drink.
 - **Flame** stands about as tall as steam rises.
+- **Cream, stronger** (follow-up): the fog's own colour and what it fogs are converted on the way out the same way.
+  Before, the drink came out darker than the things in it, and they showed through it. Things in the drink are now
+  updated to the view they are drawn in. The fog is drawn first of what is seen through it, so it hides the far side
+  of the glass. Cream is thicker, and the drink itself is never thinner than a few px of it (no dark sliver under its
+  surface at the back). Only the first px against the glass are clear, so at full cream the boba against the front
+  show and everything behind them is gone.

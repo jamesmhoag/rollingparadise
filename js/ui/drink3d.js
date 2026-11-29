@@ -126,7 +126,7 @@ export function drinkModel(L, fill) {
     // cream in it (a milk tea): the drink becomes a milky fog in its glass: you see into it a little way (less the more
     // cream), what is in it fading into the cream the deeper it lies, the far side of it gone
     const milky = L.liquid.milk > 0 && L.liquid.mat === 'liquid';
-    const fog = milky ? creamy(V, B, level, all, { tone: new T.Color(L.liquid.color).lerp(new T.Color(L.liquid.milkColor), 0.3 + 0.35 * L.liquid.milk), density: 3 / (4 + 34 * (1 - L.liquid.milk) ** 1.5) })
+    const fog = milky ? creamy(V, B, level, all, { tone: new T.Color(L.liquid.color).lerp(new T.Color(L.liquid.milkColor), 0.3 + 0.35 * L.liquid.milk), density: 3 / (2.5 + 32 * (1 - L.liquid.milk) ** 1.5) })
       : thick ? creamy(V, B, level, all, { tone: new T.Color(L.liquid.color), density: 0.75 * a ** 1.6 }) : null;
     if (milky) drink.traverse((m) => { if (m.isMesh) m.visible = false; });
     if (thick) drink.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); Object.assign(m.material, { transmission: 0, transparent: true, opacity: 0.1 + 0.3 * a, depthWrite: false }); } });
@@ -197,7 +197,7 @@ export function drinkModel(L, fill) {
   if (L.garnish) all.add(garnish(L, V, B, fill));
   // (everything in a creamy drink is seen through its cream: fogged by how much of it lies between it and you)
   if (full) { const fog = all.children.find((c) => c.userData.creamy && !c.userData.creamy.glow)?.userData.creamy;
-    if (fog) all.traverse((m) => { if (m.isMesh && m.material && !m.userData.creamy && !m.material.isShaderMaterial && (m.material.isMeshStandardMaterial || m.material.isMeshPhysicalMaterial)) m.material = fog.through(m.material); }); }
+    if (fog) all.traverse((m) => { if (m.isMesh && m.material && !m.userData.creamy && !m.material.isShaderMaterial && (m.material.isMeshStandardMaterial || m.material.isMeshPhysicalMaterial)) { m.material = fog.through(m.material); const prev = m.onBeforeRender; m.onBeforeRender = function (r, sc, cam, ...more) { fog.update(cam); prev.call(this, r, sc, cam, ...more); }; } }); }
   const box = [-12, L.steam ? -40 : L.garnish === 'umbrella' ? -24 : -14, W + 12, H + 6];
   // ---- its life ----
   const state = () => ({ t: Math.random() * 10, s: [0, 0], v: [0, 0], bub: [], puffs: [], last: null, spawn: 0 });
@@ -363,7 +363,9 @@ function boba(L, V, B, live, level) {
 // with as much cream over it as there is drink in front of it, so it is thin at its edges and dense in the middle; and
 // everything in it (pearls, ice, the straw) is fogged by its own depth in it. The same fog is a creamy or glossy drink
 // with less of its colour (its own colour the tone), and, added to what is behind it rather than over it, a glowing
-// drink's light (brightest through its middle). → { wall, through(material), glow, tone }
+// drink's light (brightest through its middle). What lies against the glass (the first px of it) shows as it is; the
+// drink itself is never thinner than a few px of it, where it is seen through only a sliver (under its surface at the
+// far side), so it does not show the dark behind the glass there. → { wall, through(material), update, glow, tone }
 function creamy(V, B, level, all, { tone, density, glow = false }) {
   const U = { uV2L: { value: new T.Matrix4() }, uDir: { value: new T.Vector3(0, 0, -1) }, uLevel: { value: -(level - CY) }, uFloor: { value: -(V.floor - CY) }, uR0: { value: B.rIn(V.floor - 0.6) - 0.2 }, uR1: { value: B.rIn(level) - 0.2 }, uDensity: { value: density }, uTone: { value: tone } };
   const GLSL = `uniform mat4 uV2L; uniform vec3 uDir; uniform float uLevel; uniform float uFloor; uniform float uR0; uniform float uR1; uniform float uDensity; uniform vec3 uTone;
@@ -372,15 +374,18 @@ function creamy(V, B, level, all, { tone, density, glow = false }) {
       float tc = a > 1e-6 ? (-b + sqrt(max(0.0, b * b - 4.0 * a * c))) / (2.0 * a) : 1e9; float tt = e.y > 1e-5 ? (uLevel - p.y) / e.y : 1e9; return max(0.0, min(tc, tt)); }`;
   // (worked out from where it is drawn: the camera's view to the drink's own frame, and which way the view looks there)
   const update = (cam) => { U.uV2L.value.copy(cam.matrixWorldInverse).multiply(all.matrixWorld).invert(); U.uDir.value.set(0, 0, -1).transformDirection(U.uV2L.value); };
-  const wall = new T.Mesh(B.drink, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: T.BackSide, ...(glow ? { blending: T.AdditiveBlending } : {}),
+  const wall = new T.Mesh(B.drink, new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: glow ? false : true, side: T.BackSide, // (drawn first of what is seen through, it hides the glass's far side behind it) ...(glow ? { blending: T.AdditiveBlending } : {}),
     vertexShader: 'varying vec3 vView; void main() { vec4 v = modelViewMatrix * vec4(position, 1.0); vView = v.xyz; gl_Position = projectionMatrix * v; }',
-    fragmentShader: `${GLSL}\nvarying vec3 vView; void main() { vec3 p = (uV2L * vec4(vView, 1.0)).xyz; p.xz *= 0.985; float f = 1.0 - exp(-creamPath(p) * uDensity); gl_FragColor = vec4(uTone, f); }` }));
+    fragmentShader: `${GLSL}\nvarying vec3 vView; void main() { vec3 p = (uV2L * vec4(vView, 1.0)).xyz; p.xz *= 0.985; float f = 1.0 - exp(-max(creamPath(p), 3.0) * uDensity); gl_FragColor = vec4(uTone, f);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` })); // (in the same colour space as what it is drawn with: lit things' colours are converted on their way out, so must this be)
   wall.renderOrder = -1; wall.onBeforeRender = (r, sc, cam) => update(cam);
   const through = (mt) => { const m2 = mt.clone(), prev = mt.onBeforeCompile; m2.onBeforeCompile = (sh, r) => { prev?.call(m2, sh, r); Object.assign(sh.uniforms, U);
-      sh.fragmentShader = `${GLSL}\n` + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
-        { float f = 1.0 - exp(-creamPath((uV2L * vec4(-vViewPosition, 1.0)).xyz) * uDensity); gl_FragColor.rgb = mix(gl_FragColor.rgb, uTone, f); gl_FragColor.a = mix(gl_FragColor.a, 1.0, f); }`); };
+      sh.fragmentShader = `${GLSL}\n` + sh.fragmentShader.replace('#include <tonemapping_fragment>', `{ float f = 1.0 - exp(-max(0.0, creamPath((uV2L * vec4(-vViewPosition, 1.0)).xyz) - 0.9) * uDensity); gl_FragColor.rgb = mix(gl_FragColor.rgb, uTone, f); gl_FragColor.a = mix(gl_FragColor.a, 1.0, f); }
+        #include <tonemapping_fragment>`); }; // (before its colour is converted on the way out, as the fog's own is)
     m2.customProgramCacheKey = () => `${mt.customProgramCacheKey?.() || ''}|cream`; return m2; };
-  const out = { wall, through, glow, tone: U.uTone.value }; wall.userData.creamy = out; return out;
+  const out = { wall, through, update, glow, tone: U.uTone.value }; wall.userData.creamy = out; return out;
 }
 // a cut gem: a brilliant, its table, crown, girdle and pavilion, each facet flat
 function gemGeo(r) { const g = new T.LatheGeometry([[0.01, -r * 0.86], [r, 0], [r, r * 0.06], [r * 0.56, r * 0.42], [0.01, r * 0.42]].map(([x, y]) => new T.Vector2(x, y)), 8).toNonIndexed(); g.computeVertexNormals(); return g; }
