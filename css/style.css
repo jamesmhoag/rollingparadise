@@ -489,7 +489,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; color: va
 .lib-steps { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .lib-steps .arrow { color: var(--dim); }
 .scene.bout .lib-btn { position: absolute; right: 16px; top: 412px; padding: 2px 10px; font-size: 11px; z-index: 4; }
 
-/* ---------- detail level (right-click toggles) ---------- */
+/* ---------- detail level (middle-click toggles) ---------- */
 #tooltip:not(.verbose) .v, #tooltip:not(.verbose) p.dim:not(.keep), #tooltip:not(.verbose) .up-line, #tooltip.verbose .c, body.concise .v-only, body:not(.concise) .c-only { display: none !important; }
 #tooltip:not(.verbose) { max-width: 280px; }
 
@@ -633,7 +633,7 @@ h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; color: va
 .forge-log { margin-top: 10px; display: grid; gap: 4px; } .forge-log .row { gap: 10px; align-items: center; } .forge-log p { margin: 0; font-size: 13px; }
 .dicebox .die.off { opacity: .45; cursor: var(--cur-not-allowed, not-allowed); }
 
-/* hover modes: Context and Guidance (mouse wheel), each concise or verbose (right-click) */
+/* hover modes: Context and Guidance (right-click), each concise or verbose (middle-click) */
 #tooltip .tt-mode { font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin-bottom: 3px; }
 #tooltip.guidance .tt-mode { color: #7dffb5; } #tooltip.guidance { border-color: rgba(125, 255, 181, .45); }
 #tooltip .def { font-style: italic; opacity: .85; }

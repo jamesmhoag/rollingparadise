@@ -94,7 +94,7 @@ the pile. Click the pile to take its top chip back. Dice are not placed yet: the
   bids one (the top), into the empty bid pile space on the card. While you hold chips, clicking a bid pile bids one
   more instead of taking one back. There is no other way to bid (no BID button). Nothing is picked for you in the
   Bluff, not even the first die. **Right-click lets go** of everything in the hand (with nothing in hand,
-  right-click still switches verbose and concise hovers).
+  right-click switches Context and Guidance hovers).
 - **Click to undo**, until the phase is locked in: click a trick drawn this turn to put it back in the Book, a die on
   a trick to take it back into the roll, a chip bid this turn to take it back to the stack it came from, a picked
   die or chip to drop it from the throw, a stack in your hand to let it go.
@@ -386,7 +386,7 @@ the **top chip**, then the chip **under the pointer**: move the pointer down the
 the top one (the bottom of the space is the bottom of the stack); that chip lights up on the table. Each chip's
 traits are listed as **properties** (key and value, two columns), and only in verbose hovers.
 
-Right-click anywhere to switch every hover and the table prompts between verbose (rules spelled out) and concise
+Middle-click anywhere to switch every hover and the table prompts between verbose (rules spelled out) and concise
 (just the facts); the choice is remembered. A card, jacket or drink lists each attribute it changes, your value
 before and after, and what one point of it does. Dropping a card says what you lose. Hovering the BET or STAKE label
 of either Roller explains its size: depth (2 or 3 base rows + Versatility or Depth), width (5 lanes for everyone)
@@ -1025,8 +1025,8 @@ slab in the dice's room and light; a finish lays that picture on letters, backin
 paints symbols, crowns and emblems with it. Each material says how thick a thing of it is and how it breaks.
 
 **Things you hold** (`ui/thing.js`): a card, a pass, a key, a business card, a wallet, a jacket is a face, a back and
-the edge between, as thick as its material. Under the pointer it leans toward you; press and drag and it comes up
-for a close look, to be turned over (`ui/spin.js`, the look a die gets).
+the edge between, as thick as its material. Under the pointer it leans toward you; click it and it comes up
+for a close look, to be turned over there by dragging (`ui/spin.js`, the look a die gets).
 - Cards, passes and keys are printed by one drawing (`parts.js printFace`, `printBack`) from a look; the back has its
   own colours, pattern, border, symbol and the lines it shows (name, rule, flavour, serial, a note). Passes have a
   look as cards do, set in the Cards section.
@@ -1460,3 +1460,13 @@ its copies over (run.v 2).
 - Quality has no effect on what a trick does. The multiplier is the print alone: ×1, a Foil ×2, each Upgrade chip a
   tier more (Investments +0.5 a tier). The quality die (Grand d10, Royal d20: duds and hot rolls) is gone. Quality
   still sets the price, the revive cost, the frame, and which packs and shelves carry the trick.
+
+## Round 31: controls and the clutch
+
+- **Hold up close on a left click.** A click on a die, a card, a pass, a wallet, a jacket or a drink holds it up close
+  (it stays up until a right click or Esc); held up, press and drag to turn it. Press-and-drag no longer brings a thing
+  up. A click that already does something (a die or trick you play, a drink you sip, a card you pick) keeps doing it.
+- **Middle click switches verbose and concise.** The mouse wheel only scrolls now. A right click that the screen has no
+  use of its own for (letting go of your hand, putting down what is held up) switches Context and Guidance hovers.
+- **The clutch's front leaf** folds down toward you, so its cards lie on their sides in their slits turned the other
+  way from the back leaf's (a slit marked `down`).

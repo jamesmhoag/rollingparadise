@@ -1,6 +1,6 @@
 // A thing you hold: a card, a pass, a key, a wallet, a jacket. Each is a body with thickness, made of a material: a
 // face, a back, and the edge between them (as thick as its material is, content/finishes.js `thick`). Under the
-// pointer it lifts and leans toward you so the edge shows; press and drag it and it comes up for a close look, to be
+// pointer it lifts and leans toward you so the edge shows; click it and it comes up for a close look, to be
 // turned over in the hand (ui/spin.js: the same look a die gets). One body for every thing: a drawing only has to
 // supply its face, its back, and the shape of its outline.
 import { h } from './core.js';

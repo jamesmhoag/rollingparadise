@@ -1,8 +1,7 @@
-// Grab and spin: press on a die, or on any thing you hold (a card, a pass, a wallet, a jacket: ui/thing.js), and
-// drag to turn it over in your hand. It comes up close over where it sits (a die as its real solid, every face
-// showing its value; a thing as its own body, front, back and edge) and turns with the pointer; let go and it keeps
-// turning a moment, then settles back. Grab it again to keep turning. A spin is not a click, so it never picks what
-// it turns, and the hover stays hidden while you spin. Works on every die (any element with `_die`) and every
+// Hold up and turn: click a die, or any thing you hold (a card, a pass, a wallet, a jacket: ui/thing.js), and it
+// comes up close over where it sits (a die as its real solid, every face showing its value; a thing as its own body,
+// front, back and edge). Press and drag it there to turn it over in your hand; let go and it keeps turning a moment,
+// then settles back. It stays up until a right click or Esc, and the hover stays hidden while it is up. Works on every die (any element with `_die`) and every
 // element that offers a look (`_look`).
 import { h, box } from './core.js';
 import { solidEl } from './solid.js';
@@ -106,18 +105,14 @@ function swallowClick() {
 }
 
 export function initSpin() {
-  document.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== 0 || ev.carried) return; // a die being carried to a trick is not being turned over
-    if (ev.target.closest?.('.spin-view')) return; // what is held up is handled there (a card in a wallet's slit is pointed at, not turned)
+  // A left click holds it up close (and it stays up until a right click or Esc); held up, press and drag it to turn
+  // it. A click that does something else to what it is on (a die you play, a card you pick) is that click's: only a
+  // click that nothing else takes holds a thing up.
+  document.addEventListener('click', (ev) => {
+    if (ev.button !== 0 || ev.defaultPrevented || ev.target.closest?.('.spin-view')) return;
     const node = ev.target.closest?.('.die, .thing, .gdrink'); if (!node || !(node._die || node._look) || node.classList.contains('flipc')) return;
-    const x0 = ev.clientX, y0 = ev.clientY, k = scaleOf(); let spinning = false;
-    const move = (e) => {
-      if (!spinning) { if (Math.hypot(e.clientX - x0, e.clientY - y0) / k < GRAB) return; spinning = true; open(node); view.held = true; }
-      if (!view) return; const dx = e.movementX / k, dy = e.movementY / k; view.vx = dx; view.vy = dy; turn(dx, dy);
-    };
-    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
-      if (!spinning) return; swallowClick(); if (view) { view.held = false; coast(); } };
-    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    for (let n = ev.target; n && n !== document.body; n = n.parentNode) if (n.onclick || n.matches?.('button, a, label, .hold-up, [data-act]')) return; // (that click is someone else's)
+    holdUp(node);
   });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); });
   // a right click anywhere puts back a card pulled out of a wallet held up; else it lets go of what is held up close (and brings up no menu)

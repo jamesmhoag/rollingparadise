@@ -38,7 +38,7 @@ export function box(el) { const s = $('stage').getBoundingClientRect(), r = el.g
 
 // ---------- detail level ----------
 // Two levels for every hover and prompt: verbose (explains the rules) and concise (just the facts).
-// Right-click anywhere to switch. Markup: `.v` shows only when verbose, `.c` only when concise, and a
+// Middle-click anywhere to switch. Markup: `.v` shows only when verbose, `.c` only when concise, and a
 // `p.dim` aside counts as verbose. Code can ask `detail.verbose` or use `vc(verbose, concise)`.
 const DETAIL_KEY = 'rollingparadise.detail.v1';
 export const detail = { verbose: (() => { try { return globalThis.localStorage?.getItem(DETAIL_KEY) !== 'concise'; } catch { return true; } })(), listeners: new Set() };
@@ -118,7 +118,7 @@ export function carry(root, { source, target, drop }) {
 
 // ---------- hover mode ----------
 // Two modes for every hover: Context (how it works, its numbers and outcomes) and Guidance (what to do with it and
-// when; see content/guidance.js). Scroll the mouse wheel over a hover to switch. Both have the concise and verbose
+// when; see content/guidance.js). Right-click to switch (when the screen has no use of its own for it). Both have the concise and verbose
 // levels above: concise shows the name and the essentials, verbose adds what the thing is (its definition).
 const MODE_KEY = 'rollingparadise.hovermode.v1';
 export const hover = { mode: (() => { try { return globalThis.localStorage?.getItem(MODE_KEY) === 'guidance' ? 'guidance' : 'context'; } catch { return 'context'; } })() };
@@ -154,7 +154,7 @@ export function guideKeyOf(el) {
   return null;
 }
 const nameOf = (raw) => { if (!raw) return ''; if (raw.nodeType) return raw.querySelector?.('b')?.textContent || ''; const m = /<b[^>]*>(.*?)<\/b>/.exec(raw); return m ? m[1] : ''; };
-const modeTag = (mode, other) => `<div class="tt-mode">${mode}<span class="v"> · wheel for ${other}</span></div>`;
+const modeTag = (mode, other) => `<div class="tt-mode">${mode}<span class="v"> · right-click for ${other}</span></div>`;
 // the hover for an element in the current mode and level, as html or a node
 export function tipContent(el) {
   const raw = typeof el._tip === 'function' ? el._tip() : el._tip, G = GUIDE[guideKeyOf(el)];
@@ -191,17 +191,18 @@ function place(ev) {
 function findTip(node) { while (node && node !== document.body) { if (node._tip) return node; node = node.parentNode; } return null; }
 export function initTips() {
   T.el = $('tooltip'); setDetail(detail.verbose); setHoverMode(hover.mode);
-  document.addEventListener('contextmenu', (ev) => {
-    ev.preventDefault(); if (rightClick.take?.(ev)) return; setDetail(!detail.verbose);
-    toast(detail.verbose ? 'Verbose: hovers and prompts explain the rules. Right-click for concise.' : 'Concise: hovers and prompts show just the facts. Right-click for verbose.');
+  // a middle click switches verbose and concise (the wheel only scrolls); a right click nothing else takes switches
+  // Context and Guidance (and brings up no menu)
+  document.addEventListener('auxclick', (ev) => {
+    if (ev.button !== 1) return; ev.preventDefault(); setDetail(!detail.verbose);
+    toast(detail.verbose ? 'Verbose: hovers and prompts explain the rules. Middle-click for concise.' : 'Concise: hovers and prompts show just the facts. Middle-click for verbose.');
     if (T.cur) { const c = tipContent(T.cur); if (c) show(c); }
   });
-  let lastWheel = 0; // the mouse wheel over a showing hover switches Context and Guidance
-  document.addEventListener('wheel', (ev) => {
-    if (!T.cur || !T.el.classList.contains('show') || !GUIDE[guideKeyOf(T.cur)]) return;
-    ev.preventDefault(); const now = performance.now(); if (now - lastWheel < 400) return; lastWheel = now;
-    setHoverMode(hover.mode === 'guidance' ? 'context' : 'guidance'); const c = tipContent(T.cur); if (c) show(c);
-  }, { passive: false });
+  document.addEventListener('contextmenu', (ev) => {
+    ev.preventDefault(); if (rightClick.take?.(ev)) return; setHoverMode(hover.mode === 'guidance' ? 'context' : 'guidance');
+    toast(hover.mode === 'guidance' ? 'Guidance: hovers say what to do with a thing, and when. Right-click for Context.' : 'Context: hovers say how a thing works, its numbers and outcomes. Right-click for Guidance.');
+    if (T.cur) { const c = tipContent(T.cur); if (c) show(c); }
+  });
   document.addEventListener('mousemove', (ev) => {
     if (document.body.classList.contains('spinning')) { clearTimeout(T.timer); T.el.classList.remove('show'); T.cur = null; T.on = false; return; } // no hover while a die is spun (spin.js)
     const el = findTip(ev.target);

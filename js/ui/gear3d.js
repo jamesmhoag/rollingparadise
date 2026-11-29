@@ -416,6 +416,7 @@ function clutchModel(L, HOLD, K) {
   const half = W / 2, stick = stickOf(half) * 0.62, cols = (n) => [Math.ceil(n / 2), Math.floor(n / 2)];
   const leaf = (yHigh, yFoot, n, into, z0) => cols(n).forEach((m, c) => { if (m) all.add(slots(-W / 2 + c * half, half, yFoot, yHigh, m, into, slitTops(yHigh, yFoot, m, stick), stick, z0)); });
   leaf(-H / 2, H / 2, HOLD.passes, slits.passes, 0); leaf(H / 2 + F, H * 1.5 + F, HOLD.cards, slits.cards, 0);
+  for (const at of slits.cards) at.down = true; // (the front leaf folds down toward you: its cards lie on their sides turned the other way, as the leaf is)
   const far = H * 1.5 + F - 9, out = (y) => S.zBack(0, y) - 0.3;
   // (what it closes onto faces you on the back leaf's inside, above its slits: under the cap when it is shut)
   closure(all, L, { x: 0, flapY: far, flapOut: out(far), flapIn: 4.5, ontoY: -H / 2 + 9, ontoZ: 2.2, ontoOut: false, W,
@@ -979,7 +980,7 @@ function walletLook3d(look, M, spec, V) {
     const [ax] = P(at.x0, 0), [bx] = P(at.x1, 0), cw = bx - ax, s1 = cw / long, ch = short * s1, rise = x === up ? ch * NUDGE : 0;
     const [, hem] = P(0, at.top + 2.2), y = hem - ch * SHOW - rise;
     Object.assign(x.hold.style, { left: `${ax}px`, top: `${y}px`, width: `${cw}px`, height: `${at.loose ? ch : Math.max(2, hem - y)}px`, overflow: at.loose ? 'visible' : 'hidden', zIndex: 200 + Math.round(at.top) });
-    el.style.transform = side ? `translate(0px, ${ew * s1}px) rotate(-90deg) scale(${s1})` : `scale(${s1})`; }; // on its side, the long way across the slit
+    el.style.transform = !side ? `scale(${s1})` : at.down ? `translate(${eh * s1}px, 0px) rotate(90deg) scale(${s1})` : `translate(0px, ${ew * s1}px) rotate(-90deg) scale(${s1})`; }; // on its side, the long way across the slit (turned down on a leaf that folds down)
   const place = () => items.forEach(lay);
   const show = (on) => { showing = on; shelf.classList.toggle('on', on); if (!on) { out = up = null; return; }
     for (const x of items) { const { el } = x; if (homes.has(el)) continue;

@@ -1,6 +1,6 @@
 // Hover guidance: what each thing is (`def`) and how to use it (`how`). Edit freely.
-// Hovers have two modes, switched with the mouse wheel over any hover: Context (how it works, its numbers) and
-// Guidance (what to do with it, and when). Right-click still switches either mode between concise and verbose.
+// Hovers have two modes, switched with a right click: Context (how it works, its numbers) and Guidance (what to do
+// with it, and when). A middle click switches either mode between concise and verbose.
 //   concise: the name and the first `how` line · verbose: the name, `def` and every `how` line
 // `def` says only what the thing is and what it is for; no rules, numbers or advice.
 // Which entry an element shows (js/ui/core.js guideKeyOf), first match wins: its own key (the `guide` prop, or
@@ -119,17 +119,17 @@ export const GUIDE = {
   'bone-die': { name: 'Bone die', def: 'A die carved with a fixed trait.',
     how: ['Buy it for its trait: Bone dice can never be melted or changed.', 'Read the trait in its hover before you pay.'] },
   card: { name: 'Card', def: 'A card that sits in your wallet and changes the run.',
-    how: ['Keep it in a wallet slot; it works on its own. A High Roller\'s business card is a card like any other: while it is in your wallet you play by their trait, and every one you hold counts.', 'A better wallet keeps more cards when the run ends in the alley.', 'Point at it and it leans toward you, so you can see how thick it is and what it is made of; press and drag to bring it up close and turn it over.'] },
+    how: ['Keep it in a wallet slot; it works on its own. A High Roller\'s business card is a card like any other: while it is in your wallet you play by their trait, and every one you hold counts.', 'A better wallet keeps more cards when the run ends in the alley.', 'Point at it and it leans toward you, so you can see how thick it is and what it is made of; click it to hold it up close, and drag it there to turn it over.'] },
   pass: { name: 'Pass', def: 'A pass that gets you past a floor check.',
-    how: ['It travels in its own wallet slot; on your next run it can take the elevator straight up.', 'Point at it and it leans toward you, so you can see how thick it is and what it is made of; press and drag to bring it up close and turn it over.'] },
+    how: ['It travels in its own wallet slot; on your next run it can take the elevator straight up.', 'Point at it and it leans toward you, so you can see how thick it is and what it is made of; click it to hold it up close, and drag it there to turn it over.'] },
   jacket: { name: 'Jacket', def: 'What you wear at the tables. Each changes your attributes.',
-    how: ['Unlock jackets in the Gift Shop; pick one at the start of a run, or change in a Suite.', 'Point at it and it leans toward you, so you can see how thick it is and what it is made of; press and drag to bring it up close and turn it over.'] },
+    how: ['Unlock jackets in the Gift Shop; pick one at the start of a run, or change in a Suite.', 'Point at it and it leans toward you, so you can see how thick it is and what it is made of; click it to hold it up close, and drag it there to turn it over.'] },
   denom: { name: 'Table chip', def: 'A chip of one value, as you lay out your position.',
     how: ['Use the arrows (Shift for 10) to set how many of this value go into your Stake.', 'Big chips pay big fees in one go; small ones are better for bidding.'] },
   dye: { name: 'Dye', def: 'A colour added to a cast at the Diesmith.',
     how: ['Add primaries to the cast; two different ones mix into a secondary once mixing opens.', 'Each dye rolls dice of the new size from your pouch and changes the faces they land on.'] },
   wallet: { name: 'Wallet', def: 'What carries your cards from one run to the next.',
-    how: ['Pick the wallet with the slots and keep number that suit you: more slots hold more cards, a lower number keeps them more often.', 'It lies shut, with its cash showing in the slot along the top. Point at it and it opens (click it to keep it open): the cards and passes you carry are the ones tucked in it. A billfold keeps cards inside its cover and passes in the other leaf, a clasped pouch stands them all together under its flap, and a clip holds everything in plain sight.', 'Point at it and it leans toward you, so you can see how thick it is and what it is made of; press and drag to bring it up close and turn it over.'] },
+    how: ['Pick the wallet with the slots and keep number that suit you: more slots hold more cards, a lower number keeps them more often.', 'It lies shut, with its cash showing in the slot along the top. Point at it and it opens (click it to keep it open): the cards and passes you carry are the ones tucked in it. A billfold keeps cards inside its cover and passes in the other leaf, a clasped pouch stands them all together under its flap, and a clip holds everything in plain sight.', 'Point at it and it leans toward you, so you can see how thick it is and what it is made of; click it to hold it up close, and drag it there to turn it over.'] },
   'ascent-step': { name: 'Ascent step', def: 'One step of the Paradise Ascent, held by a past Roller\'s build.',
     how: ['Read who holds the next step and lay out your position against them; lose once and the run ends.'] },
   // ---------- before a bout ----------
@@ -230,7 +230,7 @@ export const GUIDE = {
   'btn:history': { name: 'History', def: 'Shows everything that has happened in the bout.', labels: ['table.history'],
     how: ['Open it to see what a trick or the House did.'] },
   coaster: { name: 'Your drink', def: 'Your drink stands on the table by your seat; your opponent\'s stands by theirs. How full the glass is shows the sips left.',
-    how: ['Click yours in the Drink phase, at the end of a round, to take a sip: it changes your attributes next turn.', 'Drag it to hold it up and look at it.', 'Buy a drink before you sit down.'] },
+    how: ['Click yours in the Drink phase, at the end of a round, to take a sip: it changes your attributes next turn.', 'Click it to hold it up and look at it (not yours in the Drink phase: that click is a sip).', 'Buy a drink before you sit down.'] },
   'btn:sit': { name: 'Sit down', def: 'Starts the bout.', labels: ['prep.sit', 'test.sit'],
     how: ['Check your position and wager first: once you sit, you cannot go back to the shops.'] },
   'btn:stake': { name: 'Bet size', def: 'Sets how much you put on a Sports Book bet.', labels: ['floor.min', 'floor.half'],

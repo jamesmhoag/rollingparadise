@@ -91,7 +91,7 @@ export const FIELD_HELP = {
   BOSS_TRAITS: { vars: 'The numbers the trait\'s rule reads.',  name: 'The trait\'s name, big on the business card.', k: 'The rule the engine plays.', 'vars.*': 'A number the rule reads.', title: 'The line under the name.', flavor: 'The voice it is said in.' },
   // the words
   GUIDE: { name: 'The entry\'s name, at the top of its Guidance hover.', def: 'What the thing is, in one line.', how: 'What to do with it, line by line.', labels: 'The text keys of the buttons that show this entry.',
-    when: 'When it matters.', '*': 'Part of a Guidance hover (scroll the mouse wheel on any hover to switch to Guidance).' },
+    when: 'When it matters.', '*': 'Part of a Guidance hover (right-click to switch hovers to Guidance).' },
 };
 // where a text key shows, by its first word
 const TEXT_AREAS = { table: 'at the table, during a bout', floor: 'on the floor and in its shops', prep: 'before a bout (the pre-bout page)', result: 'after a bout', run: 'in the run\'s log and news',
