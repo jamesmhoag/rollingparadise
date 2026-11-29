@@ -13,6 +13,7 @@ import { walletEl, jacketEl } from './gear.js';
 import { finishOn } from './finish.js';
 import { MARK_HOWS, JACKET_BADGES, JACKET_TIES, SILK_PATTERNS, FINISHES, JACKET_CLOSURES, JACKET_CUFFS, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_FOAMS, DRINK_STEAMS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS, DRINK_ART, DRINK_SPRINKLES } from '../content/finishes.js';
 import { packStage } from './gear3d.js';
+import { cardInside } from './foilpack.js';
 import { SYMBOLS } from './symbols.js';
 
 // the chips a jacket can give for unused draws, rolls or bids: value and shield chips, made chips that owe nothing, effect chips
@@ -160,11 +161,13 @@ function packMaker(q, redraw) {
     ...(L.symbol ? [field('symbolSize', F.range(['look', 'symbol', 'size'], L.symbol.size, { min: 0.4, max: 2.5, step: 0.1 }), ['look', 'symbol', 'size']),
       field('symbolAt', h('span', { class: 'row wrap' }, F.range(['look', 'symbol', 'x'], L.symbol.x, { min: -1, max: 1, step: 0.05 }), F.range(['look', 'symbol', 'y'], L.symbol.y, { min: -1, max: 1, step: 0.05 })), ['look', 'symbol', 'x'])] : [])];
   const preview = h('div', { class: 'gear-preview pack-preview' });
+  // (with a trick of its quality in it, seen as it is torn: take hold anywhere and pull down, as in play; a fresh pack each time the look changes)
   packStage(L, 220).then((S) => { if (!S) return; preview.append(S.canvas); let hold = false;
-    S.canvas.onpointerdown = (e) => { hold = true; S.canvas.setPointerCapture(e.pointerId); };
+    const id = D.TRICK_IDS.find((k) => D.qualityOf(D.TRICKS[k]) === q) || D.TRICK_IDS[0]; cardInside(preview, S, { id, uid: 0, wear: 100 });
+    const at = (e) => { const r = S.canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+    S.canvas.onpointerdown = (e) => { hold = true; S.canvas.setPointerCapture(e.pointerId); S.tearAt(...at(e)); };
     S.canvas.onpointerup = () => { hold = false; };
-    S.canvas.onpointermove = (e) => { const r = S.canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      if (hold) { const p = (x - 0.12) / 0.76; S.tear(p); if (p > 0.92) S.peel((y - 0.3) * 1.6); S.crinkle(0.5, x * 6); } else S.draw(new DOMMatrix().rotateSelf(-8 - (y - 0.5) * 20, 16 + (x - 0.5) * 30, 0)); }; });
+    S.canvas.onpointermove = (e) => { const [x, y] = at(e); if (hold) { if (S.tearAt(x, y) >= 0.72) S.rip(1); } else S.draw(new DOMMatrix().rotateSelf(-8 - (y - 0.5) * 20, 16 + (x - 0.5) * 30, 0)); }; });
   return h('div', { class: 'b-maker' }, h('div', { class: 'b-fields' }, ...fields.filter(Boolean)),
     shown(preview, 'gear.preview.pack'));
 }

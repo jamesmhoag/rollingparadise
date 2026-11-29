@@ -1568,3 +1568,20 @@ its copies over (run.v 2).
 - **Steam or flame** (`steamStyle`, `steamColor`, `steamHeight`): steam rises as soft tall plumes, billowing slowly up
   and away in the room, swaying and spreading as they fade; flame stands on the surface in flickering tongues, white
   hot at their roots, in its colour.
+
+## Round 38: tearing a pack by hand; held size; cream as fog; drinks seen from above
+
+- **Tearing a pack**: taking hold of a pack anywhere tears a seam straight down from its top crimp to that point. The
+  smaller side pulls away from the larger, folding over like heavy fabric bent round a hinge from the tear's end to
+  the side; dragging down tears it further that way until it rips open and the fan of tricks comes out. The foil
+  only crinkles where it is bent (as a deformation of its surface, not a moving pattern), the top seams are no longer
+  bent before it is touched, and the pack has a dull silver inside so it never goes hollow. The first tear shows the
+  real trick inside (a sample of that quality in the gear maker, as wallets carry a card). The bottom crimps' ridges
+  are modelled finely enough to show.
+- **Held up close**: whatever is held up grows to its kind's one size (a wallet, a jacket, a drink), always larger
+  than on the shelf or wall, never depending on how large it was there.
+- **Cream** is a fog through the drink: how much of it lies between a point and you decides how much cream you see
+  there, so pearls, ice and the straw are clear against the front and fade the deeper they are; the more cream, the
+  shorter the way you can see into it.
+- **Drinks are seen from above** (`VIEW_FROM`, 28°): looking down into the cup, so latte art on an opaque cup shows,
+  with the drink lying level in it.

@@ -14,7 +14,7 @@ import { load, three, body, renderGroup, inTwo, marked, symbolAt } from './dice3
 import { shade } from '../util.js';
 import { unfold } from './thing.js';
 import { SYMBOLS } from './symbols.js';
-import { drinkModel } from './drink3d.js';
+import { drinkModel, VIEW_FROM } from './drink3d.js';
 import { FINISHES } from '../content/finishes.js';
 import { FONTS } from '../content/assets.js';
 // a canvas font in one of the game's faces (content/assets.js), the fallback after it
@@ -868,12 +868,11 @@ function jacketWork(all, L, F, B, CX, CY) {
 
 // ---------- a foil pack ----------
 // A pillow of foil (its look's material: metal is foil), crimped shut top and bottom, a label printed across its front.
-// The top crimp is torn off along a line, a strip at a time from the left: tear(p) (0 … 1) peels it back as far as
-// the pull has gone; crinkle(c, phase) crumples the foil for a moment (the hand on it); fly(t) throws the torn strip away.
+// Torn open where it is taken hold of: tear(x, y) tears a seam down from the top at x toward (x, y), the narrower side
+// folding back off it; rip(t) pulls it the rest of the way open.
 export const PACK_PX = { w: 62, h: 88, seal: 9 };
 // A foil pack's wear: how creased it is, and where. hw, hh: half its pillow's width and height (px; y up). Seeded by
-// its look, so each set is creased its own way and stays so. → { h(x, y): the creases' height, crumple(x, y, phase):
-// how a hand's crumpling moves it there (more where it is creased already) }
+// its look, so each set is creased its own way and stays so. → { h(x, y): the creases' height }
 function foilField(L, hw, hh) {
   let seed = 7; for (const ch of `${L.name}|${L.color}`) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const hash = (i, j, k = 0) => { let h = (i * 374761393 + j * 668265263 + (seed + k * 2246822519) * 3266489917) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -894,31 +893,24 @@ function foilField(L, hw, hh) {
     z += 0.9 * Math.max(0, ridge(x * 0.05 + y * 0.03, y * 0.07, 5) - 0.82) * 5 * Math.max(0.3, worked(x, y));
     z += 0.18 * (noise(x * 0.55, y * 0.55, 6) - 0.5) * worked(x, y);
     return W * z; };
-  const crumple = (x, y, ph) => (0.25 + worked(x, y)) * (noise(x * 0.42 + ph * 0.9, y * 0.42 - ph * 0.6, 7) - 0.5) * 1.7;
-  return { h, crumple };
+  return { h };
 }
 function packModel(L) {
   const { w: W, h: H, seal: S } = PACK_PX, root = new T.Group(), all = new T.Group(); all.scale.setScalar(U); root.add(all);
   // the creases a foil pack has from being made and handled (how many: its look's wrinkle), as wear has them: not a
   // pattern over all of it but where the foil was worked. Smooth in places; a big fold or two across each corner, and
   // a fan of small ones there; puckered along the crimps, where it is gathered; a few long creases where it was
-  // bent. (FOIL: how much there is at a point, also what a hand's crumpling works on.)
+  // bent.
   const FOIL = foilField(L, W / 2, H / 2 - S), crease = (x, y) => FOIL.h(x, y);
   const pillow = soft(rrect(-W / 2, -H / 2 + S - 1, W, H - 2 * S + 2, 2), { depth: 0.3, bevel: 0.3, puff: 2.3, face: 'both', under: 1.7, round: 13, cells: 96, smooth: 1, ripple: crease });
   const bag = part(pillow, L.mat, L.color); all.add(bag);
-  // the crimps: flat seals pressed in ridges, their outer edge cut in a zigzag
+  // the crimps: flat seals pressed in ridges, their outer edge cut in a zigzag (modelled finely: a ridge every 2.2 px)
   const zig = (y0, y1, outerTop, x0 = -W / 2, x1 = W / 2) => { const pts = [], n = Math.max(2, Math.round((x1 - x0) / 3)), dy = outerTop ? -1.2 : 1.2, oy = outerTop ? y0 : y1, iy = outerTop ? y1 : y0;
     for (let k = 0; k <= n; k++) pts.push([x0 + ((x1 - x0) * k) / n, oy + (k % 2 ? dy : 0)]); return outerTop ? [...pts, [x1, iy], [x0, iy]] : [[x0, iy], [x1, iy], ...pts.reverse()]; };
   const ridges = (x0, x1, y0, y1) => Array.from({ length: Math.floor((x1 - x0) / 2.2) }, (_, k) => ({ pts: [[x0 + 1.1 + k * 2.2, y0 + 0.5], [x0 + 1.1 + k * 2.2, y1 - 0.5]], depth: 0.35, width: 0.5 }));
-  const crimp = (pts, x0, x1, y0, y1) => part(soft(pts, { depth: 0.5, bevel: 0.2, puff: 0.15, face: 'both', under: 0.15, cells: 30, smooth: 0, grooves: ridges(x0, x1, y0, y1) }), L.crimp.mat, L.crimp.color);
+  const crimp = (pts, x0, x1, y0, y1) => part(soft(pts, { depth: 0.5, bevel: 0.2, puff: 0.15, face: 'both', under: 0.15, cells: Math.ceil((x1 - x0) / 0.22), smooth: 0, grooves: ridges(x0, x1, y0, y1) }), L.crimp.mat, L.crimp.color);
   all.add(crimp(zig(H / 2 - S, H / 2, false), -W / 2, W / 2, H / 2 - S, H / 2));
-  // the top crimp in strips, each hinged on the tear line (y up: the line is at the top of the pillow)
-  const N = 9, line = H / 2 - S, strips = [];
-  for (let i = 0; i < N; i++) { const x0 = -W / 2 + (W * i) / N, x1 = -W / 2 + (W * (i + 1)) / N;
-    const g = crimp(zig(-H / 2, -H / 2 + S, true, x0, x1), x0, x1, -H / 2, -H / 2 + S), hinge = new T.Group();
-    g.position.y = -line; hinge.position.y = line; hinge.add(g); all.add(hinge); strips.push({ hinge, mid: (x0 + x1) / 2 }); }
-  // the notch to tear it from, at the left of the tear line
-  const notch = new T.Mesh(new T.CircleGeometry(1.4, 3), new T.MeshBasicMaterial({ color: L.tear })); notch.position.set(-W / 2 + 0.6, line - 0.6, pillow.zAt(-W / 2 + 3, -line + 1) + 0.1); notch.rotation.z = Math.PI; all.add(notch);
+  const line = H / 2 - S; let tops = [crimp(zig(-H / 2, -H / 2 + S, true), -W / 2, W / 2, -H / 2, -H / 2 + S)]; all.add(tops[0]);
   // the print: over the whole front, bent to the pillow. Its pattern in two inks (the second lets the foil show through
   // as much as the look's `clear` says), and across it the label band with the set's name and its emblem.
   const PW = W, PH = H - 2 * S + 2, print = (() => { const g = new T.PlaneGeometry(PW, PH, 96, 136), P = g.attributes.position;
@@ -946,32 +938,59 @@ function packModel(L) {
   const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
   const printed = new T.Mesh(print, new T.MeshPhysicalMaterial({ map: tex, transparent: true, alphaTest: 0.02, roughness: 0.3, metalness: L.print.shine, clearcoat: 1, clearcoatRoughness: 0.15, polygonOffset: true, polygonOffsetFactor: -2 }));
   all.add(printed);
-  // the foil as made, kept so a crinkle can be laid over it and taken off again
-  const flat = []; for (const o of [bag, printed]) o.traverse((m) => { if (m.isMesh) flat.push({ g: m.geometry, p: m.geometry.attributes.position.array.slice() }); });
-  const st = { tear: 0, fly: 0, peel: 0, k: 0, ph: 0 };
-  // its face, torn open: what peels away (the front of the pillow and the print on it), and a hole where it was, so
-  // what is inside (the top trick, drawn behind the canvas: ui/foilpack.js) shows through. The hole writes nothing,
-  // and keeps the back of the pack from being drawn behind it.
-  const front = new Set([...pillow.geoms.filter((g) => g.userData.side > 0), print]);
-  const inW = W - 5, inY0 = -H / 2 + S + 1.5, inY1 = line - 1.2, hole = new T.Mesh(new T.PlaneGeometry(inW, inY1 - inY0), new T.MeshBasicMaterial({ blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.ZeroFactor, blendDst: T.ZeroFactor, side: T.DoubleSide }));
-  hole.position.set(0, (inY0 + inY1) / 2, 0); hole.renderOrder = -10; all.add(hole);
-  // (crumpled by a hand: more where the foil is worked already, and peeled: rolled forward off the face from the tear
-  // line down, the roll riding down as it is pulled, the rest of the flap hanging in front)
-  const shape = () => { for (const { g, p } of flat) { const P = g.attributes.position.array, peels = front.has(g) && st.peel > 0, yc = line - st.peel * (line - inY0 + 3), r = 1.6 + st.peel * 3.2;
-    for (let i = 0; i < p.length; i += 3) { let x = p[i], y = p[i + 1], z = p[i + 2]; if (st.k) z += st.k * FOIL.crumple(x, y, st.ph) * Math.sign(z || 1);
-      if (peels && y > yc) { const d = y - yc, a = d / r; if (a <= Math.PI) { y = yc + r * Math.sin(a); z = z + r * (1 - Math.cos(a)); } else { y = yc - (d - Math.PI * r); z = z + 2 * r; } }
-      P[i] = x; P[i + 1] = y; P[i + 2] = z; }
-    g.attributes.position.needsUpdate = true; g.computeVertexNormals(); } };
-  const place = () => strips.forEach(({ hinge }, i) => { const a = Math.max(0, Math.min(1, st.tear * N - i)), f = st.fly;
-    hinge.rotation.set(-a * 2.4 - f * 1.4, f * 0.6, a * 0.25 + f * 0.9); hinge.position.set(f * 26, line + a * 1.5 + f * 40, a * 3 + f * 14); });
-  return { root, w: W, h: H, unit: U, box: [-12, -18, W + 12, H + 8], rest: [-8, 16],
-    tear(p) { st.tear = Math.max(st.tear, Math.min(1, p)); place(); },
-    fly(t) { st.fly = t; place(); },
-    crinkle(k, phase = 0) { st.k = k; st.ph = phase; shape(); },
-    peel(t) { st.peel = Math.max(0, Math.min(1, t)); shape(); } };
+  // Torn open. A tear runs down from the top where it is started, following the hand as it is pulled down; the
+  // narrower side of the face comes away from the wider and folds back off it like a sheet: bent round over a short
+  // radius along a line from the end of the tear out to the side, the rest of it carried round flat, the foil
+  // crinkling only in that bend (and lifting a little along the torn edge of the side that stays). The front is cut
+  // apart along the tear (each triangle goes with the side its middle is on). Inside, the foil's own silver, and the
+  // top trick lying in it: drawn behind the canvas (ui/foilpack.js, the Gear maker), seen through a card-shaped hole
+  // that writes nothing and keeps the back of the pack from being drawn there.
+  const silver = new T.MeshPhysicalMaterial({ color: '#a7adb8', metalness: 0.85, roughness: 0.42, side: T.BackSide, envMapIntensity: 0.7 }); // (the foil's inside: dull silver)
+  const tearable = (mesh) => { const g0 = mesh.geometry, g = g0.toNonIndexed(); mesh.geometry = g; return { g, orig: Uint32Array.from(g0.index.array), base: g.attributes.position.array.slice(), n: g0.attributes.position.count }; };
+  const faceDome = pillow.geoms.find((g) => g.userData.side > 0); let faceMesh = null; bag.traverse((m) => { if (m.isMesh && m.geometry === faceDome) faceMesh = m; });
+  const sheets = [tearable(faceMesh), tearable(printed)];
+  bag.add(new T.Mesh(sheets[0].g, silver)); for (const g of pillow.geoms) if (g.userData.side < 0) bag.add(new T.Mesh(g, silver));
+  const cardW = W * 0.8, cardH = Math.min(cardW * 1.39, (H - 2 * S) * 0.92), hole = new T.Mesh(new T.ShapeGeometry((() => { const sh = new T.Shape(), r = 2.5, x = -cardW / 2, y = -cardH / 2;
+    sh.moveTo(x + r, y); sh.lineTo(x + cardW - r, y); sh.quadraticCurveTo(x + cardW, y, x + cardW, y + r); sh.lineTo(x + cardW, y + cardH - r); sh.quadraticCurveTo(x + cardW, y + cardH, x + cardW - r, y + cardH);
+    sh.lineTo(x + r, y + cardH); sh.quadraticCurveTo(x, y + cardH, x, y + cardH - r); sh.lineTo(x, y + r); sh.quadraticCurveTo(x, y, x + r, y); return sh; })()),
+    new T.MeshBasicMaterial({ blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.ZeroFactor, blendDst: T.ZeroFactor, side: T.DoubleSide }));
+  hole.position.z = -0.4; hole.renderOrder = -10; all.add(hole);
+  const top = line + 0.5, bottom = -H / 2 + S, st = { x0: null, path: [], theta: 0 };
+  const pathX = (y) => { const P = st.path; if (y >= P[0][1]) return P[0][0]; for (let i = 1; i < P.length; i++) if (y >= P[i][1]) { const [ax, ay] = P[i - 1], [bx, by] = P[i]; return bx + ((ax - bx) * (y - by)) / (ay - by || 1); } return P[P.length - 1][0]; };
+  const fold = () => { const P = st.path, [ex, ey] = P[P.length - 1], s = st.x0 >= 0 ? 1 : -1, bx = s * W / 2, by = ey + (top - ey) * 0.3, ul = Math.hypot(bx - ex, by - ey) || 1, u = [(bx - ex) / ul, (by - ey) / ul];
+    let n = [-u[1], u[0]]; if (n[0] * (s * W / 2 - ex) + n[1] * (top - ey) < 0) n = [-n[0], -n[1]]; return { ex, ey, s, u, n }; };
+  const shape = () => { if (!st.path.length) return; const F = fold(), th = st.theta, r = 2.6, arc = r * th;
+    const sideOf = (x, y) => (y > F.ey - 0.01 && (x - pathX(y)) * F.s > 0 ? 1 : 0);
+    const move = (x, y, z, side, out, o) => { if (!side) { const dx = Math.abs(x - pathX(y)); if (y > F.ey) z += 0.45 * Math.exp(-dx / 1.4) * Math.min(1, (y - F.ey) / 3); out[o] = x; out[o + 1] = y; out[o + 2] = z; return; }
+      const rx = x - F.ex, ry = y - F.ey, d = rx * F.n[0] + ry * F.n[1], al = rx * F.u[0] + ry * F.u[1]; if (d <= 0) { out[o] = x; out[o + 1] = y; out[o + 2] = z; return; }
+      const a = Math.min(d / r, th), nd = d <= arc ? r * Math.sin(a) : r * Math.sin(th) + (d - arc) * Math.cos(th), nz = d <= arc ? r * (1 - Math.cos(a)) : r * (1 - Math.cos(th)) + (d - arc) * Math.sin(th);
+      const wr = d < arc ? 0.4 * (th / Math.PI) * Math.sin((Math.PI * d) / arc) * Math.sin(al * 1.45 + FOIL.h(al * 3, d * 3) * 2.5) : 0, k = z + wr; // (crinkled only in the bend)
+      out[o] = F.ex + F.u[0] * al + F.n[0] * (nd - Math.sin(a) * k); out[o + 1] = F.ey + F.u[1] * al + F.n[1] * (nd - Math.sin(a) * k); out[o + 2] = nz + Math.cos(a) * k; };
+    for (const T0 of sheets) { const P = T0.g.attributes.position.array, B0 = T0.base, N = new Float32Array(T0.n * 6), side = new Uint8Array(B0.length / 9);
+      for (let t = 0; t < side.length; t++) { const i = t * 9, sd = sideOf((B0[i] + B0[i + 3] + B0[i + 6]) / 3, (B0[i + 1] + B0[i + 4] + B0[i + 7]) / 3); side[t] = sd;
+        for (let v = 0; v < 9; v += 3) move(B0[i + v], B0[i + v + 1], B0[i + v + 2], sd, P, i + v);
+        const ax = P[i + 3] - P[i], ay = P[i + 4] - P[i + 1], az = P[i + 5] - P[i + 2], bx = P[i + 6] - P[i], by = P[i + 7] - P[i + 1], bz = P[i + 8] - P[i + 2], cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+        for (let v = 0; v < 3; v++) { const q = (T0.orig[t * 3 + v] * 2 + sd) * 3; N[q] += cx; N[q + 1] += cy; N[q + 2] += cz; } }
+      const NA = T0.g.attributes.normal.array; for (let t = 0; t < side.length; t++) for (let v = 0; v < 3; v++) { const q = (T0.orig[t * 3 + v] * 2 + side[t]) * 3, l = Math.hypot(N[q], N[q + 1], N[q + 2]) || 1, o = (t * 3 + v) * 3; NA[o] = N[q] / l; NA[o + 1] = N[q + 1] / l; NA[o + 2] = N[q + 2] / l; }
+      T0.g.attributes.position.needsUpdate = T0.g.attributes.normal.needsUpdate = true; T0.g.computeBoundingSphere(); }
+    // (the top crimp: cut in two where the tear starts, the flap's half going with the flap)
+    const flapTop = tops[F.s > 0 ? 1 : 0]; if (flapTop) flapTop.traverse((m) => { if (!m.isMesh) return; const g = m.geometry, B0 = (m.userData.base ||= g.attributes.position.array.slice()), P = g.attributes.position.array; for (let i = 0; i < B0.length; i += 3) move(B0[i], B0[i + 1], B0[i + 2], 1, P, i); g.attributes.position.needsUpdate = true; g.computeVertexNormals(); }); };
+  // how far it is torn: 0 (not yet) to 1 (down to the bottom crimp)
+  const progress = () => (st.path.length ? Math.max(0, Math.min(1, (top - st.path[st.path.length - 1][1]) / (top - bottom))) : 0);
+  return { root, w: W, h: H, unit: U, box: [-12, -18, W + 12, H + 8], rest: [-8, 16], card: [cardW, cardH],
+    // tear(x, y): torn from the top at x (the first time) down toward (x, y), px of the pack, y up → how far it is torn
+    tear(x, y) { if (st.x0 == null) { st.x0 = Math.max(-W / 2 + 6, Math.min(W / 2 - 6, x)); st.path = [[st.x0, H / 2 + 1]]; all.remove(tops[0]); const c0 = st.x0;
+        tops = [crimp(zig(-H / 2, -H / 2 + S, true, -W / 2, c0), -W / 2, c0, -H / 2, -H / 2 + S), crimp(zig(-H / 2, -H / 2 + S, true, c0, W / 2), c0, W / 2, -H / 2, -H / 2 + S)]; all.add(...tops); }
+      const P = st.path, [lx, ly] = P[P.length - 1], ny = Math.max(bottom, Math.min(ly - 0.8, y)); if (ny < ly - 0.79) { const nx = Math.max(-W / 2 + 4, Math.min(W / 2 - 4, lx + Math.max(-0.7, Math.min(0.7, (x - lx) / Math.max(1, ly - ny))) * (ly - ny))); P.push([nx, ny]); }
+      st.theta = Math.max(st.theta, Math.min(Math.PI * 0.8, 0.7 + progress() * 2.6)); shape(); return progress(); },
+    // rip(t): pulled the rest of the way open (0 to 1): the flap folded right back off it
+    rip(t) { if (!st.path.length) this.tear(st.x0 ?? W / 4, top); st.theta = Math.max(st.theta, Math.PI * (0.8 + 0.2 * t)); shape(); },
+    torn: () => progress() };
 }
-// A pack on a canvas of its own, to be torn open: → { canvas, draw(turn), tear(p), crinkle(k, phase), fly(t) }, or null
-// with no WebGL (ui/foilpack.js opens it without the body then).
+// A pack on a canvas of its own, to be torn open: → { canvas, draw(turn), tearAt(nx, ny): torn toward that point of the
+// canvas (0 to 1 across and down it) → how far it is torn, rip(t), inside }, or null with no WebGL (ui/foilpack.js opens
+// it without the body then). inside: what is in it, as the page draws it behind the canvas (css px a px of the pack's,
+// the card's width and height there, and its turn as it is drawn).
 export async function packStage(L, size) {
   try { await load(); T = three(); } catch { return null; }
   const M = packModel(L), dpr = Math.min(2, devicePixelRatio || 1), cv = document.createElement('canvas'), ar = 1.45; cv.width = Math.round(size * dpr); cv.height = Math.round(size * ar * dpr);
@@ -980,12 +999,15 @@ export async function packStage(L, size) {
   let turn = new DOMMatrix().rotateSelf(...M.rest, 0);
   const st = { onDraw: null }, draw = (m) => { if (m) turn = m; cx.clearRect(0, 0, cv.width, cv.height); cx.drawImage(renderGroup(M.root, { w: cv.width, h: cv.height, view, turn }), 0, 0); st.onDraw?.(turn); };
   draw();
-  // inside: what is in it, as the page draws it behind the canvas: its size and turn there (css px a px of the pack's, the pack's turn, the hole's width and height)
-  return { canvas: cv, draw, tear: (p) => { M.tear(p); draw(); }, crinkle: (k, ph) => { M.crinkle(k, ph); draw(); }, fly: (t) => { M.fly(t); draw(); }, peel: (t) => { M.peel(t); draw(); },
-    inside: { k: (size * ar) / (2 * (M.h / 2 + 14)), w: M.w - 5, h: M.h - 2 * PACK_PX.seal - 3, onDraw: (f) => { st.onDraw = f; f(turn); } } };
+  const toPack = (nx, ny) => [((nx - 0.5) * 2 * half) / ar / U, ((0.5 - ny) * 2 * half) / U];
+  return { canvas: cv, draw, tearAt: (nx, ny) => { const f = M.tear(...toPack(nx, ny)); draw(); return f; }, rip: (t) => { M.rip(t); draw(); }, torn: () => M.torn(),
+    inside: { k: (size * ar) / (2 * (M.h / 2 + 14)), w: M.card[0], h: M.card[1], onDraw: (f) => { st.onDraw = f; f(turn); } } };
 }
 
 // ---------- on the element ----------
+// How big a piece comes up when it is held up close: always the same, whatever it was on its shelf or the wall (larger
+// than it is anywhere there), within the screen. (A wallet opens out round this; a drink's view takes in its steam.)
+const HELD = { wallet: 420, jacket: 560, drink: 360 };
 const MODELS = new Map(), queue = []; let busy = false;
 const keyOf = (spec) => `${spec.kind}|${JSON.stringify(spec.look)}|${spec.notes || 0}|${JSON.stringify(spec.slots || '')}`;
 const modelOf = (spec) => { const key = keyOf(spec); WEAR.on = spec.kind !== 'drink' && !!spec.look?.wear; if (!MODELS.has(key)) MODELS.set(key, spec.kind === 'wallet' ? withPulls(withRope(walletModel(spec.look, spec.notes || 0, spec.slots))) : spec.kind === 'drink' ? drinkModel(spec.look, (spec.notes || 0) / 100) : jacketModel(spec.look)); WEAR.on = false; return MODELS.get(key); };
@@ -1040,18 +1062,17 @@ function dress(el, face, spec) {
   el.addEventListener('click', () => requestAnimationFrame(aim));
   // a jacket or a drink turns toward the pointer on it, as a card leans
   if (spec.kind !== 'wallet') el.addEventListener('pointermove', (ev) => { const r = el.getBoundingClientRect(); if (!r.width || still()) return; const x = (ev.clientX - r.left) / r.width - 0.5, y = (ev.clientY - r.top) / r.height - 0.5;
-    st.lean = [-y * 16, x * 24]; swing?.kick(new DOMMatrix().rotateSelf(st.lean[0], st.lean[1], 0)); cancelAnimationFrame(st.raf); st.raf = requestAnimationFrame(draw); }, { passive: true });
+    st.lean = spec.kind === 'drink' ? [M.rest[0] - y * 16, x * 24] : [-y * 16, x * 24]; /* (a drink keeps being seen from above as it leans) */ swing?.kick(new DOMMatrix().rotateSelf(st.lean[0], st.lean[1], 0)); cancelAnimationFrame(st.raf); st.raf = requestAnimationFrame(draw); }, { passive: true });
   const swing = spec.kind === 'jacket' ? swinging(M, draw) : null; // on its shelf too: leaning toward the pointer, it swings a little and settles
   // in the hand (ui/spin.js): the body itself, turned freely
   // (a wallet comes up larger: open, what it holds must be read in it)
-  // (a jacket comes up larger than it lies on its shelf, never smaller: half as big again, within the screen)
-  el._look = (least) => { const shelf = el.getBoundingClientRect?.().width || 0, room = Math.min(innerWidth || 1e4, innerHeight || 1e4) * 0.8, size = Math.round(Math.max(least, spec.kind === 'wallet' ? 400 : spec.kind === 'jacket' ? Math.min(room, Math.max(420, shelf * 1.5)) : 250)), px = Math.round(size * Math.min(2, devicePixelRatio || 1)), cv = document.createElement('canvas'); cv.width = cv.height = px; Object.assign(cv.style, { width: `${size}px`, height: `${size}px` });
+  el._look = (least) => { const room = Math.min(innerWidth || 1e4, innerHeight || 1e4) * 0.8, size = Math.round(Math.min(room, Math.max(least, HELD[spec.kind] || 300))), px = Math.round(size * Math.min(2, devicePixelRatio || 1)), cv = document.createElement('canvas'); cv.width = cv.height = px; Object.assign(cv.style, { width: `${size}px`, height: `${size}px` });
     const cx = cv.getContext('2d'), wrap = document.createElement('div'); wrap.className = 'g3-look'; wrap.append(cv); let R = new DOMMatrix(), t = 0, want = 0, raf = 0, lifeUp = null, lastUp = 0;
     // shut, it fills the view; open, the view takes in all of it however it is turned
     // (a drink's view takes in its steam and its umbrella, over it)
     const near = (spec.kind === 'drink' ? Math.max(M.w / 2 - bx0, bx1 - M.w / 2, M.h / 2 - by0, by1 - M.h / 2) * 0.85 : Math.max(M.w, M.h) * 0.62 + 10) * u, far = Math.hypot(Math.max(M.w / 2 - bx0, bx1 - M.w / 2), Math.max(M.h / 2 - by0, by1 - M.h / 2)) * u;
     const paint = () => { const half = near + (far - near) * t; M.pose(t); if (M.frame) M.frame(lifeUp ||= M.state(), 0, R); cx.clearRect(0, 0, px, px); cx.drawImage(renderGroup(M.root, { w: px, h: px, view: [-half, -half, half, half], turn: R }), 0, 0); };
-    const look = { el: wrap, size, name: spec.name, sub: spec.sub, start: new DOMMatrix().rotateSelf(-10, 24, 0), upright: spec.kind === 'drink' ? new DOMMatrix().rotateSelf(-12, 0, 0) : null, tilt: spec.kind === 'drink' ? [[-24, 42], [-18, 18]] : null, get matrix() { return R; }, setRotation(m) { R = m; swing?.kick(m); paint(); }, lift(d) { swing?.push(d); } };
+    const look = { el: wrap, size, name: spec.name, sub: spec.sub, start: new DOMMatrix().rotateSelf(-10, 24, 0), upright: spec.kind === 'drink' ? new DOMMatrix().rotateSelf(-VIEW_FROM, 0, 0) : null, tilt: spec.kind === 'drink' ? [[-24, 42], [-18, 18]] : null, get matrix() { return R; }, setRotation(m) { R = m; swing?.kick(m); paint(); }, lift(d) { swing?.push(d); } };
     const swing = spec.kind === 'jacket' ? swinging(M, () => paint()) : null; // cloth swings as it is turned in the hand, and settles
     if (spec.kind === 'wallet') return walletLook3d(look, M, spec, { wrap, cv, cx, size, u, near, bx0, by0, bx1, by1 });
     Object.assign(wrap.style, { width: `${size}px`, height: `${size}px` }); // (the view takes up its room, so its name is under it)
