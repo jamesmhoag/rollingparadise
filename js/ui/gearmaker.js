@@ -11,7 +11,7 @@ import { t } from '../text.js';
 import { cardEl, passEl, drinkEl } from './parts.js';
 import { walletEl, jacketEl } from './gear.js';
 import { finishOn } from './finish.js';
-import { MARK_HOWS, JACKET_BADGES, JACKET_TIES, FINISHES, JACKET_CLOSURES, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS, DRINK_ART, DRINK_SPRINKLES } from '../content/finishes.js';
+import { MARK_HOWS, JACKET_BADGES, JACKET_TIES, SILK_PATTERNS, FINISHES, JACKET_CLOSURES, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS, DRINK_ART, DRINK_SPRINKLES } from '../content/finishes.js';
 import { packStage } from './gear3d.js';
 import { SYMBOLS } from './symbols.js';
 
@@ -108,8 +108,8 @@ export function gearMaker(key, redraw) {
         // what is worn with it: a shirt front, a tie, a pocket square
         h('span', { class: 'cap', text: t('gear.part.worn') }),
         field('shirt', h('span', { class: 'row wrap' }, check(['look', 'shirtOn'], !!L.shirt), ...(L.shirt ? [colour(['look', 'shirt'], L.shirt)] : [])), ['look', 'shirt']),
-        field('tie', h('span', { class: 'row wrap' }, select(['look', 'tie'], Object.entries(JACKET_TIES), L.tie), ...(L.tie !== 'none' ? [colour(['look', 'tieColor'], L.tieColor)] : [])), ['look', 'tie']),
-        field('square', h('span', { class: 'row wrap' }, check(['look', 'squareOn'], !!L.square), ...(L.square ? [colour(['look', 'square'], L.square)] : [])), ['look', 'square'])]),
+        field('tie', h('span', { class: 'row wrap' }, select(['look', 'tie'], Object.entries(JACKET_TIES), L.tie), ...(L.tie !== 'none' ? [colour(['look', 'tieColor'], L.tieColor), select(['look', 'tiePattern'], Object.entries(SILK_PATTERNS), L.tiePattern), ...(L.tiePattern !== 'plain' ? [colour(['look', 'tieInk'], L.tieInk)] : [])] : [])), ['look', 'tie']),
+        field('square', h('span', { class: 'row wrap' }, check(['look', 'squareOn'], !!L.square), ...(L.square ? [colour(['look', 'square'], L.square), select(['look', 'squarePattern'], Object.entries(SILK_PATTERNS), L.squarePattern), ...(L.squarePattern !== 'plain' ? [colour(['look', 'squareInk'], L.squareInk)] : [])] : [])), ['look', 'square'])]),
     ...emblem(L, true)];
   const sold = [field('price', num(['price'], X.price), ['price']), field('level', num(['level'], X.level, 0, 4), ['level'])]; // what it costs, and the floor it is sold from
   const rules = wallet ? [

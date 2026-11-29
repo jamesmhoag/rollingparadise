@@ -1407,3 +1407,25 @@ its copies over (run.v 2).
 - **A sign is a stamp:** always 196 × 88 and fitted at that size; a place that wants it another size scales it (the
   builder's sample had been allowed to grow, which fitted its lettering differently from the table's).
 - **Scrollbars** are the game's own everywhere: a thin neon thumb on no track.
+
+### Round 29c: ownership, restores, jackets, what comes to the table, ties
+- **Ownership is the top chip, whatever it is.** A chip laid while one of your tricks plays is yours (`own`, stamped
+  by `mkChip` from the House's context): a fee's Debt, a mover, a hazard, a made chip. Chips laid by anything else
+  (tilts, creatures, the House's rewards, another chip's work, a Sprinkler's Puddle) are no one's: they belong to the
+  side they lie on. An empty space is always its side's.
+- **Restores wait a turn.** A trick played this turn and its dice are not restored at this turn's end, only the next
+  (played on turn 1, back for turn 3). The pieces the end of the turn will bring back stay as grey as any tapped piece
+  and pulse (`comingBack`).
+- **Vigor and Tenacity** (stats): tricks and dice brought back each turn whatever the Bet and Stake hold, from gear
+  (`keep`) and a drink or food for the turn (`turnBonus`). What this turn's restore has nothing to spend them on is
+  spare: in the Draw step, spare Vigor sends a trick shown on your Run back to your Book, spare Tenacity a die left in
+  your roll back to your Pouch (`shelve`, `pocket`).
+- **Jackets** (Gear maker): money in the pocket (`purse`, paid the first time it is worn in a run, at the start or in
+  the Suite, once per jacket per run), a wager percent (`wager`, on every table wager), its own reward chips for unused
+  draws, rolls and bids (`reward`), and Vigor and Tenacity among its stat changes.
+- **What comes to the table** (`run.leave`): at the Coat Check or when you sit down, click a trick or a die to leave
+  it out of the bout's Book or Pouch (it dims; still yours). No cap; the last of each always comes.
+- **Ties and squares:** a long tie (to the waist, over the front) beside the bow tie and necktie; tie and square each
+  take a colour and a pattern (repp stripes, polka dots, checks, diamonds, paisley) in a second colour. The breast
+  pocket sits clear of the lapel (further out and narrower under a shawl lapel). The outline reader now reads `H` and
+  `V`, which the necktie's knot uses: the necktie had not been drawing at all.

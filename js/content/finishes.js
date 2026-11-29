@@ -54,7 +54,9 @@ export const WALLET_TYPES = { billfold: 'Billfold', clasped: 'Clasped', clutch: 
 export const WALLET_CLASPS = { snap: 'Snap', button: 'Button', magnet: 'Magnet', zip: 'Zip', tape: 'Duct tape over the seam', turnlock: 'Turn-lock clasp', none: 'None' };
 export const JACKET_STYLES = { blazer: 'Blazer', bomber: 'Bomber', coat: 'Long coat', parka: 'Parka', tux: 'Tuxedo' };
 export const JACKET_COLLARS = { lapel: 'Lapels', shawl: 'Shawl lapels', stand: 'Stand collar', crew: 'Crew neck', hood: 'Hood' };
-export const JACKET_TIES = { bow: 'Bow tie', long: 'Necktie', none: 'None' };
+export const JACKET_TIES = { bow: 'Bow tie', long: 'Necktie', longtie: 'Long tie (to the waist, over the front)', none: 'None' };
+// what a tie and a pocket square are printed with: plain, or a pattern in a second colour (its ink)
+export const SILK_PATTERNS = { plain: 'Plain', stripes: 'Repp stripes', dots: 'Polka dots', checks: 'Checks', diamonds: 'Diamonds', paisley: 'Paisley' };
 // patches sewn on: none, so many, or as many as the wearer's journey has earned (runs played, floors reached, crowns)
 export const JACKET_BADGES = { 0: 'None', 1: '1', 2: '2', 3: '3', 4: '4', 6: '6', 8: '8', 10: '10', journey: 'As many as your journey has earned' };
 export const JACKET_CLOSURES = { buttons: 'Buttons', zip: 'Zip', open: 'Worn open' };
@@ -98,6 +100,7 @@ export function jacketLook(id, J = {}, journey = 0) {
     length: clamp('length', L.length, S.length), pockets: clamp('pockets', L.pockets, S.pockets), sleeves: part(L.sleeves, mat, color), trim: style === 'tux' && !L.trim ? { mat: 'silk', color: '#0b0b0d' } : part(L.trim, mat, L.lining || ''), symbol: emblem(L),
     // a tuxedo's shirt front, its tie and the square in its breast pocket (any jacket may have them)
     shirt: (L.shirtOn ?? (style === 'tux' || !!L.shirt)) ? hex(L.shirt, '#f7f5ef') : null, tie: JACKET_TIES[L.tie] ? L.tie : style === 'tux' ? 'bow' : 'none', tieColor: hex(L.tieColor, '#0b0b0d'), square: (L.squareOn ?? (style === 'tux' || !!L.square)) ? hex(L.square, '#f7f5ef') : null,
+    tiePattern: SILK_PATTERNS[L.tiePattern] ? L.tiePattern : 'plain', tieInk: hex(L.tieInk, '#c8a24a'), squarePattern: SILK_PATTERNS[L.squarePattern] ? L.squarePattern : 'plain', squareInk: hex(L.squareInk, '#8a1c2b'),
     badges: Math.min(10, L.badges === 'journey' || (L.badges == null && /sports|leather/.test(nm)) ? journey : Math.max(0, L.badges | 0)), journey: L.badges === 'journey' || (L.badges == null && /sports|leather/.test(nm)),
     // patches at the elbows (a reading jacket's, unless turned off), a letter on the chest (a sports jacket's), a club's patch on the back (a leather one's)
     elbows: (L.elbows?.on ?? /reading/.test(nm)) ? part(L.elbows, 'suede', '#5e3d24') : null,

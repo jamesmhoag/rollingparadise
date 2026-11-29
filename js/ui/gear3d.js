@@ -22,11 +22,12 @@ const U = 1 / 40; // scene units per px of a piece's own drawing: a wallet sits 
 // ---------- outlines (px, y down, as the pieces are drawn) ----------
 // an SVG path of M L Q C Z (absolute) as points
 export function outline(d, seg = 7) {
-  const out = [], tok = d.match(/[MLQCZ]|-?\d*\.?\d+/g) || []; let i = 0, cmd = '', x = 0, y = 0; const num = () => parseFloat(tok[i++]);
+  const out = [], tok = d.match(/[MLHVQCZ]|-?\d*\.?\d+/g) || []; let i = 0, cmd = '', x = 0, y = 0; const num = () => parseFloat(tok[i++]);
   const curve = (f) => { for (let k = 1; k <= seg; k++) out.push(f(k / seg)); [x, y] = out[out.length - 1]; };
   while (i < tok.length) {
-    if (/[MLQCZ]/.test(tok[i])) { cmd = tok[i++]; if (cmd === 'Z') continue; }
+    if (/[MLHVQCZ]/.test(tok[i])) { cmd = tok[i++]; if (cmd === 'Z') continue; }
     if (cmd === 'M' || cmd === 'L') { x = num(); y = num(); out.push([x, y]); cmd = 'L'; }
+    else if (cmd === 'H') { x = num(); out.push([x, y]); } else if (cmd === 'V') { y = num(); out.push([x, y]); } // (a line across, or down: the necktie's knot is drawn with one)
     else if (cmd === 'Q') { const [a, b, c, d2] = [num(), num(), num(), num()], x0 = x, y0 = y; curve((t) => [(1 - t) ** 2 * x0 + 2 * t * (1 - t) * a + t * t * c, (1 - t) ** 2 * y0 + 2 * t * (1 - t) * b + t * t * d2]); }
     else if (cmd === 'C') { const [a, b, c, d2, e, f] = [num(), num(), num(), num(), num(), num()], x0 = x, y0 = y, B = (t, p0, p1, p2, p3) => (1 - t) ** 3 * p0 + 3 * t * (1 - t) ** 2 * p1 + 3 * t * t * (1 - t) * p2 + t ** 3 * p3; curve((t) => [B(t, x0, a, c, e), B(t, y0, b, d2, f)]); }
     else i++;
@@ -584,7 +585,7 @@ function jacketModel(L) {
     if (L.style === 'bomber') { const g = new T.BoxGeometry(7.6, 1, 0.5); g.rotateZ(s * 0.9); all.add(set(g, L.trim.mat, trimC, px(22) - CX, py + 1.4 - CY, z0(22, py + 1.4) + 0.2)); }
     else if (L.style === 'parka') { sewOn(R(19, py - 1, 8.4, 6.8, 1.2), { depth: 0.35, puff: 0.8, bevel: 0.25, z: z0(23, py + 2), round: 2.4 }, L.mat, L.color); sewOn(R(18.6, py - 1.6, 9.2, 2.6, 0.8), { depth: 0.3, puff: 0.45, bevel: 0.2, z: z0(23, py) + 0.9, round: 1.2 }, L.trim.mat, trimC); }
     else sewOn(R(19.2, py, 8.2, 2.6, 0.7), { depth: 0.3, puff: 0.45, bevel: 0.2, z: z0(23, py + 1), round: 1.2 }, L.trim.mat, trimC); }
-  dressed(all, L, { O, C, CX, CY, open, zF, small });
+  dressed(all, L, { O, C, CX, CY, open, zF, small, hem });
   jacketWork(all, L, F, B, CX, CY);
   return { root, pose() {}, w: 64, h: hem + 5, box: [-9, -9, 73, hem + 14], over: [], rest: [7, -16] };
 }
@@ -627,19 +628,43 @@ function arcText(cx, text, X, Y, R, up, size) { cx.save(); cx.font = `900 ${size
   cx.restore(); }
 // What is worn with it: a shirt front in the open neck (pleated, with studs), a bow tie or a necktie at the collar, a
 // square of silk in the breast pocket (a tuxedo has all three; any jacket may).
-function dressed(all, L, { O, C, CX, CY, open, zF, small }) {
+function dressed(all, L, { O, C, CX, CY, open, zF, small, hem }) {
   const flat = (pts, z, o = {}) => soft(pts, { depth: 0.3, puff: 0.5, bevel: 0.15, z, cells: 24, smooth: 1, ...o });
   if (L.shirt) { const pleats = [-2.4, -1.2, 1.2, 2.4].map((dx) => ({ pts: [C(32 + dx, 9.6), C(32 + dx * 0.6, open)], depth: 0.25, width: 0.3 }));
     all.add(part(flat([C(24.2, 7.2), C(39.8, 7.2), C(32.8, open + 1.5), C(31.2, open + 1.5)], 0.45, { grooves: pleats }), 'canvas', L.shirt));
     for (const y of [15, 19.5, 24]) if (y < open - 2) all.add(set(new T.SphereGeometry(0.42, 12, 8), 'plastic', '#0b0b0d', 0, y - CY, 1.2)); }
-  const tie = L.tieColor;
+  const tie = L.tieColor, silk = (S, color, pattern, ink) => printSilk(part(S, 'silk', color), pattern, color, ink), tied = (S) => silk(S, tie, L.tiePattern, L.tieInk);
   if (L.tie === 'bow') { const lobe = O('M32 10.2Q29 7.2 27.4 7.8Q26.6 10.2 27.4 12.6Q29 13.2 32 10.2Z');
-    all.add(part(flat(lobe, 1.5, { puff: 0.9, round: 2 }), 'silk', tie), part(flat(mirrored(lobe), 1.5, { puff: 0.9, round: 2 }), 'silk', tie), part(flat(rrect(30.9 - CX, 8.9 - CY, 2.2, 2.6, 0.7), 1.9, { puff: 0.7 }), 'silk', tie)); }
-  else if (L.tie === 'long') all.add(part(flat(O(`M30.9 8.6H33.1L33.4 11L32.9 11.6L34.4 ${open - 3}L32 ${open + 0.4}L29.6 ${open - 3}L31.1 11.6L30.6 11Z`), 1.3, { puff: 0.7, round: 1.6 }), 'silk', tie));
+    all.add(tied(flat(lobe, 1.5, { puff: 0.9, round: 2 })), tied(flat(mirrored(lobe), 1.5, { puff: 0.9, round: 2 })), tied(flat(rrect(30.9 - CX, 8.9 - CY, 2.2, 2.6, 0.7), 1.9, { puff: 0.7 }))); }
+  else if (L.tie === 'long') all.add(tied(flat(O(`M30.9 8.6H33.1L33.4 11L32.9 11.6L34.4 ${open - 3}L32 ${open + 0.4}L29.6 ${open - 3}L31.1 11.6L30.6 11Z`), 1.3, { puff: 0.7, round: 1.6 })));
+  else if (L.tie === 'longtie') { const end = hem - 5, top = Math.max(1.3, ...[12, 18, 24, 30, 36, 42, end].filter((y) => y <= end).flatMap((y) => [29, 32, 35].map((x) => zF(x, y) + 0.5))); // a long tie: from the knot down to the waist, lying over the front (as high as the front stands anywhere under it)
+    const blade = O(`M30.9 8.6H33.1L33.4 11L32.9 11.6L35.1 ${end - 3}L32 ${end + 0.6}L28.9 ${end - 3}L31.1 11.6L30.6 11Z`);
+    all.add(tied(soft(blade, { depth: 0.3, puff: 0.6, bevel: 0.15, cells: 40, smooth: 1, round: 1.6, z: top })), tied(flat(rrect(30.7 - CX, 8.6 - CY, 2.6, 2.4, 0.6), top + 0.2, { puff: 0.8 }))); }
   // (the square: in the breast pocket on the left of the chest, unless a letter is there)
-  if (L.square && !L.letter) { const z = (x, y) => zF(x, y) + 0.35;
-    all.add(part(soft(O('M38.2 22L39.2 18.4L40.5 20.2L41.7 18L42.9 21.8Z'), { ...small, depth: 0.25, puff: 0.6, bevel: 0.12, z: z(40.5, 20.5), round: 1.2 }), 'silk', L.square),
-      part(soft(rrect(37.4 - CX, 21.3 - CY, 6, 1.2, 0.3), { ...small, depth: 0.25, puff: 0.2, bevel: 0.1, z: z(40, 21.8) + 0.15 }), L.trim.mat, L.trim.color || L.color)); }
+  // (the pocket sits on the chest clear of the lapel: a shawl lapel is wider, so the pocket goes further out and narrower)
+  if (L.square && !L.letter) { const z = (x, y) => zF(x, y) + 0.35, P = L.collar === 'shawl' ? { x: 41.9, w: 4.4, y: 22.4 } : L.collar === 'lapel' ? { x: 38.6, w: 5.4, y: 21.3 } : { x: 37.4, w: 6, y: 21.3 };
+    const k = P.w / 6, mx = P.x + P.w / 2, sq = O('M38.2 22L39.2 18.4L40.5 20.2L41.7 18L42.9 21.8Z').map(([x, y]) => [(x + CX - 40.4) * k + mx - CX, y + P.y - 21.3]);
+    all.add(silk(soft(sq, { ...small, depth: 0.25, puff: 0.6, bevel: 0.12, z: z(mx, P.y - 0.8), round: 1.2 }), L.square, L.squarePattern, L.squareInk),
+      part(soft(rrect(P.x - CX, P.y - CY, P.w, 1.2, 0.3), { ...small, depth: 0.25, puff: 0.2, bevel: 0.1, z: z(mx, P.y + 0.5) + 0.15 }), L.trim.mat, L.trim.color || L.color)); }
+}
+// A tie or a pocket square printed with its pattern: the silk keeps its own sheen and weave, and takes a printed map of
+// its colour with the pattern inked over it in the second colour (tiled across the piece). Plain silk stays as it is.
+const SILK_PRINTS = new Map();
+function silkPrint(pattern, ground, ink) {
+  const key = pattern + ground + ink; if (SILK_PRINTS.has(key)) return SILK_PRINTS.get(key);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = ground; c.fillRect(0, 0, 128, 128); c.fillStyle = ink; c.strokeStyle = ink;
+  if (pattern === 'stripes') { c.lineWidth = 9; for (let x = -128; x < 256; x += 42) { c.beginPath(); c.moveTo(x, 128); c.lineTo(x + 128, 0); c.stroke(); } c.lineWidth = 3; for (let x = -110; x < 256; x += 42) { c.beginPath(); c.moveTo(x, 128); c.lineTo(x + 128, 0); c.stroke(); } }
+  else if (pattern === 'dots') { for (const [x, y] of [[32, 32], [96, 96], [96, 32], [32, 96]].slice(0, 2).concat([[0, 0], [128, 0], [0, 128], [128, 128], [64, 64]])) { c.beginPath(); c.arc(x, y, 11, 0, 7); c.fill(); } }
+  else if (pattern === 'checks') { c.globalAlpha = 0.55; for (let i = 0; i < 128; i += 32) { c.fillRect(i, 0, 16, 128); c.fillRect(0, i, 128, 16); } c.globalAlpha = 1; for (let i = 0; i < 128; i += 32) for (let j = 0; j < 128; j += 32) c.fillRect(i, j, 16, 16); }
+  else if (pattern === 'diamonds') { for (const [x, y] of [[32, 32], [96, 96], [96, 32], [32, 96]]) { c.beginPath(); c.moveTo(x, y - 14); c.lineTo(x + 10, y); c.lineTo(x, y + 14); c.lineTo(x - 10, y); c.closePath(); c.fill(); } }
+  else if (pattern === 'paisley') { const drop = (x, y, r, a) => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.arc(0, 0, r, Math.PI * 0.1, Math.PI * 1.6); c.quadraticCurveTo(r * 1.6, -r * 1.7, r * 2.2, -r * 2.4); c.quadraticCurveTo(r * 1.4, -r * 0.6, r * Math.cos(Math.PI * 0.1), r * Math.sin(Math.PI * 0.1)); c.fill(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(0, 0, r * 0.45, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over'; c.restore(); };
+    drop(36, 52, 13, 0.4); drop(98, 104, 13, 2.5); drop(100, 30, 8, -0.9); drop(30, 112, 7, 1.6); }
+  const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(4, 4); tex.anisotropy = 4; SILK_PRINTS.set(key, tex); return tex;
+}
+function printSilk(g, pattern, ground, ink) {
+  if (!pattern || pattern === 'plain') return g; const tex = silkPrint(pattern, ground, ink);
+  g.traverse((m) => { if (!m.isMesh || !m.material) return; const mm = m.material.clone(); mm.map = tex; mm.color = new T.Color('#ffffff'); mm.needsUpdate = true; m.material = mm; });
+  return g;
 }
 // Patches sewn on, embroidered: a round one, a shield, a bar, a hexagon, a star, each its own colours and its own
 // symbol, in order: high on each sleeve, on the chest, low on each sleeve, at the shoulders of the back, low on the
