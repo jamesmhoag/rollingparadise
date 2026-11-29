@@ -1319,7 +1319,7 @@ material. A sign's lettering is set and fitted in the room its edging leaves.
   scales and seams alike as one sheet. It now lies on the same relief (the grain's normals, a die's engraving, a
   mark's), so the shine catches the highs and the edges turned to the light and leaves the lows.
 
-## Round 28: movers, pushing physically, the sunk Pit
+## Round 29: movers, pushing physically, the sunk Pit
 
 Each Roller starts with a sixth trick that moves a chip of its own to a new place. All three are made tricks laying a
 made chip, so everything below is a term in the Trick maker or the Chip maker and can be used for other tricks and
