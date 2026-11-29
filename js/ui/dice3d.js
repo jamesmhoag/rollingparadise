@@ -358,10 +358,10 @@ const GRAIN = {
   vinyl: (u, v) => 0.5 + 0.03 * Math.sin(u * 60) * Math.sin(v * 60),
   paper: (u, v) => cell(Math.floor(u * 240), Math.floor(v * 240), 15) * 0.4 + cell(Math.floor(u * 60), Math.floor(v * 60), 17) * 0.3, // a fine tooth
   // crocodile: rows of big domed scales, each a little different, deep seams between, fine pores on them
-  croc: (u, v) => { const f = 4, row = Math.floor(v * f), gx = u * f * (1 + ((row % 3) - 1) * 0.06) + (row % 2) * 0.37, gy = v * f, ex = Math.abs(gx - Math.round(gx)), ey = Math.abs(gy - Math.round(gy));
+  croc: (u, v) => { const f = 6, row = Math.floor(v * f), gx = u * f * (1 + ((row % 3) - 1) * 0.06) + (row % 2) * 0.37, gy = v * f, ex = Math.abs(gx - Math.round(gx)), ey = Math.abs(gy - Math.round(gy));
     return Math.sqrt(Math.min(1, Math.min(ex, ey) * 4.5)) * 0.95 - cell(Math.floor(u * 300), Math.floor(v * 300), 33) * 0.06; },
   // snakeskin: rows of small lapped scales, each a low dome rising to its lower edge, where it lies over the next
-  snake: (u, v) => { const f = 10, row = Math.floor(v * f), gx = u * f + (row % 2) * 0.5, x = gx - Math.floor(gx) - 0.5, y = v * f - row - 0.5, d = 1 - (Math.abs(x) * 1.5 + Math.abs(y) * 1.15);
+  snake: (u, v) => { const f = 14, row = Math.floor(v * f), gx = u * f + (row % 2) * 0.5, x = gx - Math.floor(gx) - 0.5, y = v * f - row - 0.5, d = 1 - (Math.abs(x) * 1.5 + Math.abs(y) * 1.15);
     return d > 0 ? Math.sqrt(d) * (0.55 + 0.45 * (y + 0.5)) : 0; },
   // metal: brushed, fine lines running one way
   metal: (u, v) => cell(Math.floor(u * 3), Math.floor(v * 512), 31) * 0.35 + cell(Math.floor(u * 9), Math.floor(v * 1024), 37) * 0.15,
@@ -374,19 +374,21 @@ const GRAIN = {
 };
 const GRAINS = new Map();
 // a canvas as a texture tiled over a surface (as a grain is)
-const tiled = (cv) => { const tex = new T.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(1.6, 1.6); return tex; };
+// (every grain at three times the size it once was, GRAIN_N px a tile so it is as crisp: big enough to read as itself)
+const GRAIN_N = 768, GRAIN_REPEAT = 1.6 / 3;
+const tiled = (cv) => { const tex = new T.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(GRAIN_REPEAT, GRAIN_REPEAT); tex.anisotropy = 8; return tex; };
 function grainMap(mat) {
   if (!GRAIN[mat]) return null; if (GRAINS.has(mat)) return GRAINS.get(mat);
-  const N = 256, H = new Float32Array(N * N), f = GRAIN[mat]; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) H[y * N + x] = f(x / N, y / N);
+  const N = GRAIN_N, H = new Float32Array(N * N), f = GRAIN[mat]; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) H[y * N + x] = f(x / N, y / N);
   const cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), img = cx.createImageData(N, N), at = (x, y) => H[((y + N) % N) * N + ((x + N) % N)];
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const n = nrm([(at(x - 1, y) - at(x + 1, y)) * 2.2, (at(x, y - 1) - at(x, y + 1)) * 2.2, 1]), i = (y * N + x) * 4;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const n = nrm([(at(x - 1, y) - at(x + 1, y)) * 2.2 * (N / 256), (at(x, y - 1) - at(x, y + 1)) * 2.2 * (N / 256), 1]), i = (y * N + x) * 4;
     img.data[i] = (n[0] * 0.5 + 0.5) * 255; img.data[i + 1] = (n[1] * 0.5 + 0.5) * 255; img.data[i + 2] = (n[2] * 0.5 + 0.5) * 255; img.data[i + 3] = 255; }
   cx.putImageData(img, 0, 0); const tex = tiled(cv); GRAINS.set(mat, tex); return tex;
 }
 // a hide's colour, deeper in its seams and pores and brighter on its scales (multiplying its dye), from its relief
 const TONES = new Map();
 function toneMap(mat) {
-  if (TONES.has(mat)) return TONES.get(mat); const N = 256, f = GRAIN[mat], cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), img = cx.createImageData(N, N);
+  if (TONES.has(mat)) return TONES.get(mat); const N = GRAIN_N, f = GRAIN[mat], cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), img = cx.createImageData(N, N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = Math.max(0, Math.min(1, 0.42 + 0.58 * f(x / N, y / N))) * 255, i = (y * N + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = k; img.data[i + 3] = 255; }
   cx.putImageData(img, 0, 0); const tex = tiled(cv); tex.colorSpace = T.SRGBColorSpace; TONES.set(mat, tex); return tex;
 }
