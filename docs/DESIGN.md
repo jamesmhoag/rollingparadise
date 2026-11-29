@@ -1318,3 +1318,8 @@ material. A sign's lettering is set and fitted in the room its edging leaves.
   dragonhide, vinyl, metal, plastic and the dice) lay on a flat surface over the relief, so its shine slid across
   scales and seams alike as one sheet. It now lies on the same relief (the grain's normals, a die's engraving, a
   mark's), so the shine catches the highs and the edges turned to the light and leaves the lows.
+- **Duct tape is strips**: the material is laid in strips (one a tile, the tile drawn bigger for tape), evenly spaced,
+  each overlapping the one before with its edge standing up a little, a grime line caught under it.
+- **Scroll bars keep their distance**: every scrolling list keeps its bar's room whether or not it scrolls, with a
+  buffer between its contents and the bar (12px on lists, 20px on a scrolling box, 30px on a panel). On the table,
+  the open Book's cards, the Pouch's dice and names and the roll tray's dice stand 6–9px clear of their arrows.

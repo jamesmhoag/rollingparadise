@@ -781,7 +781,7 @@ export { BOSS_LOTS, bossNoteId };
 // slot (cards never use them). `keep` is the total two of your dice must reach in the alley to retain them.
 export const WALLETS = {
   worn_cloth: { name: 'Worn Cloth', color: '#8d8478', slots: 2, keep: 14, passes: 1, price: 0, level: 0 },
-  duct_tape: { name: 'Duct Tape', color: '#b5b8bd', slots: 1, keep: 10, passes: 1, price: 0, level: 0 },
+  duct_tape: { name: 'Duct Tape', color: '#a2a6ad', slots: 1, keep: 10, passes: 1, price: 0, level: 0 },
   silver_clip: { name: 'Silver Clip', color: '#d6dde6', slots: 4, keep: 14, passes: 1, price: 1000, level: 0 },
   chained_snap: { name: 'Chained Snap', color: '#5a5f6b', slots: 2, keep: 7, passes: 1, price: 1000, level: 0 },
   neon_zip: { name: 'Neon Zip', color: '#ff86ea', slots: 1, keep: 6, passes: 1, price: 1000, level: 0 },

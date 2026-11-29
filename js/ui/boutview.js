@@ -96,7 +96,7 @@ export function boutScene(root, bout, ctx, onDone) {
       sideOf(si).run.forEach((e, i) => { const row = Math.floor(i / R.per), behind = row === at + 1;
         out.set(ckey(si, e.uid), { si, x: R.l + (i % R.per) * (R.cw + 6), y: RUN_Y + (behind ? 12 : 0), w: R.cw, h: CARD_H, open: true, e, folded: row !== at && !behind, behind }); }); });
     // (the Book's own filters and sorts: what they hide folds into the spine, the rest is listed in their order)
-    const open = bookOpen(), g = spineGeo(), tapT = B.tappedInOrder(me).tricks.map((x) => x.trick), all = [...me.book, ...tapT], shelf = bookView(all), step = SHELF_STEP, px = g.book + 6, iw = MENU_W - 28;
+    const open = bookOpen(), g = spineGeo(), tapT = B.tappedInOrder(me).tricks.map((x) => x.trick), all = [...me.book, ...tapT], shelf = bookView(all), step = SHELF_STEP, px = g.book + 6, iw = MENU_W - 34; // (clear of its arrows by 9px)
     const LY = LIST_Y + BAR_H, LH = LIST_H - BAR_H;
     const at = open ? listWin('book', { x: px, y: LY, w: iw, h: LH, sx: g.book + MENU_W - 19 }, shelf.length, Math.floor(LH / step)) : null; if (!open) windows.delete('book');
     all.filter((t) => !shelf.includes(t)).forEach((t, i) => out.set(t.uid, { si: 0, x: g.book + 1, y: RUN_Y + 12 + i * 3, w: 26, h: 24, open: false, t, folded: true }));
@@ -116,8 +116,8 @@ export function boutScene(root, bout, ctx, onDone) {
   const pouchSlot = (i, n, at) => { const g = spineGeo();
     if (!pouchOpen()) { windows.delete('pouch'); return { x: g.pouch + 3, y: RUN_Y + 30 + Math.min(i, 30) * 6, folded: true }; } // folded into its spine
     const w = (at || pouchList(n))(i); return { x: g.pouch + 8, y: PY + w.rel * PSTEP, panel: true, listed: true, folded: w.folded, peek: w.peek && !w.folded }; }; // a die a line, its name beside it
-  const traySlot = (i, si = 0) => { const x0 = diceAt(si), n = sideOf(si).tray.length, at = listWin('tray' + si, { x: x0, y: DY.tray, w: ROLL_W - 6, h: TRAY_H, sx: x0 + ROLL_W - 22 }, Math.ceil(n / TRAY_PER), TRAY_ROWS), w = at(Math.floor(i / TRAY_PER));
-    return { x: x0 + 10 + (i % TRAY_PER) * TRAY_STEP, y: DY.tray + 13 + w.rel * TRAY_STEP, big: ROLLED, folded: w.folded || (w.peek && Math.floor(i / TRAY_PER) >= Math.ceil(n / TRAY_PER)), peek: w.peek && !w.folded }; }; // the roll: three dice a row
+  const traySlot = (i, si = 0) => { const x0 = diceAt(si), n = sideOf(si).tray.length, at = listWin('tray' + si, { x: x0, y: DY.tray, w: ROLL_W - 6, h: TRAY_H, sx: x0 + ROLL_W - 18 }, Math.ceil(n / TRAY_PER), TRAY_ROWS), w = at(Math.floor(i / TRAY_PER));
+    return { x: x0 + 8 + (i % TRAY_PER) * TRAY_STEP, y: DY.tray + 13 + w.rel * TRAY_STEP, big: ROLLED, folded: w.folded || (w.peek && Math.floor(i / TRAY_PER) >= Math.ceil(n / TRAY_PER)), peek: w.peek && !w.folded }; }; // the roll: three dice a row
   // the Stage: what each Roller has paid, stacked in front of the House
   // the Pit: each Roller's lost chips, in the order they were lost, filling two stacks on their own side, then rising
   // the Pit: a space a row in each of a side's columns, the front column by the middle; a chip sits where it landed
