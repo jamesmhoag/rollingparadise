@@ -111,7 +111,7 @@ function sewn(panels, { depth = 3, puff = 2, bevel = 1, z = 0, face = 'front', r
   // the body is closed all round: both faces, and a rounded rim along each panel's outline. Every part of it is made
   // of points close together, so the whole can be folded (see folding) without a face cutting across the fold.
   const swells = (side) => face === 'both' || (side > 0 ? face === 'front' : face === 'back');
-  panels.forEach((p, i) => { for (const side of [1, -1]) { if (!slab && !swells(side)) continue; const g = dome(side, i, swells(side)); if (g) parts[i].push(g); } if (slab) parts[i].push(rim(Ps[i], step)); });
+  panels.forEach((p, i) => { for (const side of [1, -1]) { if (!slab && !swells(side)) continue; const g = dome(side, i, swells(side)); if (g) { g.userData.inner = !swells(side); parts[i].push(g); } } if (slab) parts[i].push(rim(Ps[i], step)); });
   const hAt = (x, y, side) => { const r = read(x, -y); return swells(side) || r.all <= 0 ? r.h : under * Math.min(1, r.all / 6); };
   return { parts, zAt: (x, y) => top + hAt(x, y, 1), zBack: (x, y) => 2 * z - top - hAt(x, y, -1) };
 }
@@ -533,15 +533,15 @@ function walletModel(L, notes, HOLD = { cards: 3, passes: 1 }) {
 // the shapes a jacket is cut from (px of its own drawing, 64 wide; hem: how long it is). ui/gear.js draws the same ones.
 export const JACKET_CUT = {
   sleeve: 'M17.2 10.6C11.5 11.6 7.6 16 6.6 23L2.9 44.4Q6.4 47.4 10.3 46.2L14.2 29.5Q15.6 25.6 17.4 22.6Z',
-  // the sleeve from behind: the under sleeve and the back of the top sleeve, fuller at the elbow
-  sleeveBack: 'M17.2 10.6C11.2 11.4 7.2 16 6.2 23Q4.5 30.5 3.7 35.6L2.9 44.4Q6.4 47.4 10.3 46.2L14.2 29.5Q15.6 25.6 17.4 22.6Z',
+  // the sleeve from behind: the under sleeve and the back of the top sleeve, its outline the front's (the two are sewn edge to edge), the elbow's fullness in its swell
+  sleeveBack: 'M17.2 10.6C11.5 11.6 7.6 16 6.6 23L2.9 44.4Q6.4 47.4 10.3 46.2L14.2 29.5Q15.6 25.6 17.4 22.6Z',
   // the back: cut higher at the neck than the front (straight across, under the collar), square at the hem
-  back: (hem) => `M24.2 6.7L15.6 11.6Q17.4 17 17.3 23Q18.6 ${(hem + 23) / 2} 16.8 ${hem}Q32 ${hem + 0.9} 47.2 ${hem}Q45.4 ${(hem + 23) / 2} 46.7 23Q46.6 17 48.4 11.6L39.8 6.7Q32 5.5 24.2 6.7Z`,
+  back: (hem) => `M25.4 7.9L15.6 11.6Q17.4 17 17.3 23Q18.6 ${(hem + 23) / 2} 16.8 ${hem}Q32 ${hem + 0.9} 47.2 ${hem}Q45.4 ${(hem + 23) / 2} 46.7 23Q46.6 17 48.4 11.6L38.6 7.9Q32 5.2 25.4 7.9Z`, // (the shoulder seams are the front's: only the neck between them rises)
   cuff: 'M3.5 40.4Q7.2 42.6 11.3 42L10.3 46.2Q6.4 47.4 2.9 44.4Z',
   // a tailcoat's back: one cut from the collar down to the waist and on into two long tails, split up the middle
   // a tailcoat's back: the body down to the waist seam, and from the waist two long tails, split up the middle (the
   // body's sides run on into the tails' outer edges, curving back behind the legs)
-  tails: (hem, tail, waist) => `M24.2 6.7L15.6 11.6Q17.4 17 17.3 23Q18.2 ${(waist + 23) / 2} 17.6 ${waist}Q18.4 ${hem + tail * 0.35} 29 ${hem + tail}L31.3 ${hem + tail - 6}L32 ${waist + 6}L32.7 ${hem + tail - 6}L35 ${hem + tail}Q45.6 ${hem + tail * 0.35} 46.4 ${waist}Q45.8 ${(waist + 23) / 2} 46.7 23Q46.6 17 48.4 11.6L39.8 6.7Q32 5.5 24.2 6.7Z`,
+  tails: (hem, tail, waist) => `M25.4 7.9L15.6 11.6Q17.4 17 17.3 23Q18.2 ${(waist + 23) / 2} 17.6 ${waist}Q18.4 ${hem + tail * 0.35} 29 ${hem + tail}L31.3 ${hem + tail - 6}L32 ${waist + 6}L32.7 ${hem + tail - 6}L35 ${hem + tail}Q45.6 ${hem + tail * 0.35} 46.4 ${waist}Q45.8 ${(waist + 23) / 2} 46.7 23Q46.6 17 48.4 11.6L38.6 7.9Q32 5.2 25.4 7.9Z`,
   torso: (hem) => `M23 7.6L15.6 11.6Q17.4 17 17.3 23Q18.6 ${(hem + 23) / 2} 16.8 ${hem}Q32 ${hem + 2.4} 47.2 ${hem}Q45.4 ${(hem + 23) / 2} 46.7 23Q46.6 17 48.4 11.6L41 7.6Q32 4.4 23 7.6Z`,
   hem: (hem) => `M17 ${hem - 4.2}Q32 ${hem - 2.4} 47 ${hem - 4.2}L47.2 ${hem}Q32 ${hem + 2.4} 16.8 ${hem}Z`,
   lapel: 'M25.6 7.4Q23.4 8.2 22.4 9.6L20.6 16.2L24.4 17.4L23.4 19.2L32.6 24.4Q29 15 25.6 7.4Z',
@@ -564,7 +564,7 @@ function cuffOf(depth) {
 function jacketModel(L) { STITCH.k = 0.5; STITCH.none = L.style === 'tux'; try { return jacketBuild(L); } finally { STITCH.k = 1; STITCH.none = false; } }
 function jacketBuild(L) {
   const hem = 52 + L.length, CX = 32, CY = (hem + 5) / 2, root = new T.Group(), all = new T.Group(); all.scale.setScalar(U); root.add(all);
-  const O = (d) => outline(d).map(([x, y]) => [x - CX, y - CY]), C = (x, y) => [x - CX, y - CY], G = { grain: 0.08 }, small = { ...G, cells: 18, smooth: 1 }; // (its material's grain finer than a wallet's: cloth at a garment's scale)
+  const O = (d) => outline(d).map(([x, y]) => [x - CX, y - CY]), C = (x, y) => [x - CX, y - CY], G = { grain: 0.45 }, small = { ...G, cells: 18, smooth: 1 }; // (its material's grain at a garment's scale: a wallet, 118 px of its own drawing at 0.04, would just about go in one of its pockets, 8 px of this one's)
   const trimC = L.trim.color || shade(L.color, 0.55), lining = L.lining || shade(L.color, 0.28), sew = thread(L.color), trim = (S) => part(S, L.trim.mat, trimC), cuffed = L.cuff !== 'none';
   // The cut, as a tailor cuts it: the front and the back are different pieces. The front is cut away at the neck (down
   // to where the collar lets it open) and down the middle if worn open; a blazer's front edges curve away below the
@@ -601,7 +601,10 @@ function jacketBuild(L) {
   // (each is closed all round, so where one runs past the other, its inside shows: the back's above the front's neck and below a cutaway front, the front's beside the back)
   const PF = panels(gap ? [front, mirrored(front)] : [front]), PB = panels([back], sleeveB);
   const F = sewn(PF, { ...shape, grooves: [...placket, ...frontSeams] }), B = sewn(PB, { ...shape, face: 'back', grooves: backSeams });
-  for (const [S, P] of [[F, PF], [B, PB]]) S.parts.forEach((geoms, i) => { all.add(part({ geoms }, P[i].mat, P[i].color)); });
+  // (the inside of each piece, where it shows past the other, is its lining: matte, in the lining's colour, not the cloth catching the light)
+  const LINE = 'canvas';
+  for (const [S, P] of [[F, PF], [B, PB]]) S.parts.forEach((geoms, i) => { const out = geoms.filter((g) => !g.userData.inner), inn = geoms.filter((g) => g.userData.inner);
+    all.add(part({ geoms: out }, P[i].mat, P[i].color)); if (inn.length) all.add(part({ geoms: inn }, LINE, lining)); });
   // A cuff and a ribbed hem are bands of their own, made fine, wrapped round the sleeve's end and the body's foot,
   // standing proud of what they cover with a clean edge where they meet it: knit ribbing (ribs running along the
   // sleeve, round the body), a band of the trim, or the sleeve's own cloth turned back on itself, a layer thicker.
@@ -613,7 +616,7 @@ function jacketBuild(L) {
   if (L.ribbed) { const S = soft(wider(band, 1.02), { ...G, cells: 170, depth: proud * 2 - 0.6, bevel: 0.3, puff: 2.3, face: 'both', round: 1.2, smooth: 1, grooves: ribs([17, hem - 2], [47, hem - 2], [0, 1], 0.9) }); all.add(trim(S)); }
   const zF = (x, y) => F.zAt(x - CX, y - CY), run = (pts, o) => stitches(pts.map(([x, y]) => C(x, y)), F.zAt, sew, { gap: 1.5, long: 0.85, thick: 0.2, closed: false, ...o });
   // the lining, seen through the neck (and down the front, worn open), with its label
-  all.add(part(soft(torso.map(([x, y]) => [x * 0.9, y * 0.95]), { ...G, depth: 0.2, puff: 0, bevel: 0.08, z: -ply / 2 + 0.15, cells: 14, smooth: 0 }), L.mat, lining), part(soft(rrect(-1.8, 7.3 - CY, 3.6, 1.7, 0.3), { depth: 0.2, puff: 0, bevel: 0.08, z: 0.2, cells: 6, smooth: 0 }), 'paper', '#f1ede2'));
+  all.add(part(soft(torso.map(([x, y]) => [x * 0.9, y * 0.95]), { ...G, depth: 0.2, puff: 0, bevel: 0.08, z: -ply / 2 + 0.15, cells: 14, smooth: 0 }), LINE, lining), part(soft(rrect(-1.8, 7.3 - CY, 3.6, 1.7, 0.3), { depth: 0.2, puff: 0, bevel: 0.08, z: 0.2, cells: 6, smooth: 0 }), 'paper', '#f1ede2'));
   // top-stitching: beside each armhole seam, round the hem, beside the front edge
   for (const s of [1, -1]) { const m = (pts) => (s > 0 ? pts : pts.map(([x, y]) => [64 - x, y]));
     all.add(run(m([[18.5, 12.6], [19.3, 17], [18.9, 22.4]])), run(m([[19, fh - (L.ribbed ? 5.4 : 1.6)], [25, fh - (L.ribbed ? 4.4 : 0.4)], [quarters ? 26.5 : 31, fh - (L.ribbed ? 3.9 : 0.1)]])));
