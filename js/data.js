@@ -110,27 +110,41 @@ export const TYPES = {
   expense: { name: 'Expense', order: 2, color: '#d9564a', text: 'Resolves third. Charges fees that move chips from a position to the Stage.' },
   correction: { name: 'Correction', order: 3, color: '#5bb174', text: 'Resolves last. Adjusts the placement and state of chips.' },
 };
-export const QMULT = [0, 1, 2, 3, 4, 5]; // [5]: a Royal trick played a tier stronger (a Foil print, an Upgrade chip)
 export const QNAME = ['', 'Common', 'Fine', 'Grand', 'Royal'];
 // a trick's quality is shown as a Roman numeral wherever the trick is (the word in its hover)
 export const QROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
-// A trick's quality level. `q` on a trick (1-4) is set in the Trick maker: every copy of it is made at least that
-// good. Left unset, its level is rated from its traits (rateTrick): what its dice roll on average, how far it reaches,
-// and what its Bonus asks of the dice. The rating is shown; only a set level changes the copies dealt.
-export function rateTrick(def) {
-  const avg = def.count * ((DICE[def.die]?.faces || 6) + 1) / 2;
-  const reach = def.approach === 'none' ? 1 : Math.max(DIST[def.dist]?.min || 1, ['wave', 'aura', 'cone', 'spiral'].includes(def.roll?.deploy) ? 3 : 1);
-  const hard = { match: 1, evens: 1.1, odds: 1.1, run: 1.3 }[def.bonus?.cond] || (String(def.bonus?.cond).startsWith('over:') ? +def.bonus.cond.slice(5) / Math.max(1, avg) : 1);
-  const score = avg * (1 + (reach - 1) * 0.35) * hard;
-  return score < 7.5 ? 1 : score < 10 ? 2 : score < 14 ? 3 : 4;
+// A trick's quality is never set and never tiered: there is one of each trick, and its quality is rated from what it
+// is. What its dice roll on average (the die and how many), how far it reaches, the chip it makes (how long that
+// lasts, how much table it covers, how much it does), and its Bonus (how strong, and how easy its dice make it). Better
+// chips, more dice and a stronger or easier Bonus rate higher. Quality has no effect on what the trick does: it is the
+// price, the pack, the shelf and the frame. A Foil print is the upgrade (it plays a tier stronger).
+const BONUS_ODDS = new Map();
+// the chance a trick's own dice meet its Bonus condition (every face of every die counted once)
+export function bonusOdds(cond, n, faces) {
+  const key = `${cond}|${n}|${faces}`; if (BONUS_ODDS.has(key)) return BONUS_ODDS.get(key);
+  let hit = 0, all = 0; const v = Array(Math.max(1, n)).fill(1);
+  const met = (tot) => (cond === 'match' ? v.some((x, i) => v.indexOf(x) !== i) : cond === 'evens' ? v.every((x) => x % 2 === 0) : cond === 'odds' ? v.every((x) => x % 2 === 1)
+    : cond === 'run' ? (() => { const u = [...new Set(v)].sort((a, b) => a - b); return v.length > 1 && u.length === v.length && u[u.length - 1] - u[0] === u.length - 1; })()
+    : String(cond).startsWith('over:') ? tot >= +cond.slice(5) : String(cond).startsWith('under:') ? tot <= +cond.slice(6) : false);
+  for (;;) { all++; if (met(v.reduce((a, b) => a + b, 0))) hit++; let i = 0; while (i < v.length && v[i] === faces) v[i++] = 1; if (i === v.length) break; v[i]++; }
+  BONUS_ODDS.set(key, hit / all); return hit / all;
 }
-export const qualityOf = (def) => (def?.q >= 1 && def.q <= 4 ? def.q : rateTrick(def));
+const BONUS_WEIGHT = { double: 1, bidmult: 0.7, extra: 0.6, none: 0 }; // any other Bonus: 0.5; Multiply: half of what it adds
+const LAST_WEIGHT = { turn: 1, turns: 1.1, done: 1.1, hits: 1.15, paid: 1.2, match: 1.3 }, FOOT_WEIGHT = { basic: 1, big: 1.2, large: 1.4, huge: 1.6 };
+export function rateTrick(def) {
+  if (!def) return 1;
+  const faces = DICE[def.die]?.faces || 6, avg = def.count * (faces + 1) / 2;
+  const reach = def.approach === 'none' ? 1 : Math.max(DIST[def.dist]?.min || 1, ['wave', 'aura', 'cone', 'spiral'].includes(def.roll?.deploy) ? 3 : 1);
+  const C = def.roll?.k === 'chips' ? MADE_CHIPS[def.roll.chip] : null;
+  const chip = C ? (LAST_WEIGHT[C.lasts] || 1) * (FOOT_WEIGHT[C.foot] || 1) * (1 + 0.15 * Math.max(0, (C.actions?.length || 1) - 1)) : 1;
+  const k = def.bonus?.k, w = k === 'multiply' ? ((def.bonus.x || 2) - 1) / 2 : BONUS_WEIGHT[k] ?? 0.5;
+  const score = avg * (1 + (reach - 1) * 0.35) * chip * (1 + bonusOdds(def.bonus?.cond, def.count, faces) * w);
+  return score < 8.5 ? 1 : score < 12 ? 2 : score < 20 ? 3 : 4;
+}
+export const qualityOf = (def) => rateTrick(def);
+// a trick in hand: its trick's one quality (a Misprint or a Foil is a print of that trick, not another quality)
+export const qOf = (t) => (t && TRICKS[t.id] ? rateTrick(TRICKS[t.id]) : 1);
 export const DIE_UPGRADE_MAX = 2;
-// Quality is unlocked by floor. Common and Fine tricks are reliable: they roll only their own small dice (d4, d6,
-// d8). Grand and Royal hit harder but less reliably: each time one is drawn it rolls a quality die (d10 or d20). A
-// low roll is a dud (the trick plays at Common strength that turn); a high roll sets off its Bonus whatever the dice.
-export const QDIE = [null, null, null, { die: 'd10', faces: 10, dud: 1, hot: 10 }, { die: 'd20', faces: 20, dud: 2, hot: 19 }];
-export const qdieText = (q) => { const Q = QDIE[q]; return Q ? `Rolls a ${Q.die} when drawn: ${Q.dud === 1 ? '1' : `1–${Q.dud}`} is a dud (Common strength this turn); ${Q.hot === Q.faces ? Q.hot : `${Q.hot}–${Q.faces}`} sets off the Bonus whatever the dice.` : 'Reliable: no quality die.'; };
 
 // A trick's condition sets only what it sells for. Wear starts at 100 for Mint and drops 1 each time the trick plays;
 // each condition's sale percentage is also its wear threshold. Poor tricks cannot be sold (the Trader trashes them)
@@ -854,7 +868,7 @@ import { MATERIALS as _MAT, DICE_SHOP as _DS, BONE as _BONE, MELT as _MELT, CAST
 export const ORDER = {};
 export const TABLES = { ORDER, CLASSES, ROLLERS, BASE_DIMS, STATS, DICE, MATERIALS: _MAT, DICE_SHOP: _DS, BONE: _BONE, MELT: _MELT, CASTS: _CASTS, DYES: _DYES, DIAMOND: _DIA, DIE_VARS,
   TYPES, TRICKS, CHIPS, SHOP_CHIPS, CHIP_TIERS, CREATURES, ORBITALS, CALAMITIES, TILTS, TILT_PRESSURE, FELTS, FLOORS, DRINKS, SPORTS, JACKETS, CARDS, WALLETS,
-  PASSES, CONDITIONS, PACKS, QDIE, PRIZES, GUIDE, TEXT, MADE_CHIPS, ROSTER, BOSS_TRAITS, FLAVOR, TUNING, SHOPS, SHADY, ODDS, DENOMS, WEAR, IMAGES, ICONS, TEXTURES, NEON };
+  PASSES, CONDITIONS, PACKS, PRIZES, GUIDE, TEXT, MADE_CHIPS, ROSTER, BOSS_TRAITS, FLAVOR, TUNING, SHOPS, SHADY, ODDS, DENOMS, WEAR, IMAGES, ICONS, TEXTURES, NEON };
 const isObj = (x) => x && typeof x === 'object';
 // a path's steps: keys are joined by '.', and a '.' inside a key (as in text keys) is written '\\.'
 export const splitPath = (path) => path.split(/(?<!\\)\./).map((k) => k.replace(/\\\./g, '.'));

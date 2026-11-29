@@ -3,7 +3,7 @@ import * as R from '../js/run.js';
 import * as B from '../js/bout.js';
 import * as D from '../js/data.js';
 const assert = (ok, msg) => { if (!ok) { console.error('FAIL', msg); process.exit(1); } };
-const entry = (id, uid) => ({ uid, trick: { uid, id, q: 1 }, dice: [], bid: [], bidValue: 1, target: null, state: 'bid', stack: [] });
+const entry = (id, uid) => ({ uid, trick: { uid, id }, dice: [], bid: [], bidValue: 1, target: null, state: 'bid', stack: [] });
 const chip = (b, kind, value, extra = {}) => ({ id: b.nextId++, kind, value, ...extra });
 
 // a stack of theirs topped by your Debt is your position: you aim at it, and past it to the stack behind

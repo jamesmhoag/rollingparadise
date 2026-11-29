@@ -6,7 +6,7 @@ import T from '../js/text/en.js';
 
 const fails = [];
 const isObj = (x) => x && typeof x === 'object';
-const TABLES = ['CLASSES', 'ROLLERS', 'BASE_DIMS', 'STATS', 'TRICKS', 'TYPES', 'CONDITIONS', 'PACKS', 'QDIE', 'CHIPS', 'SHOP_CHIPS', 'CHIP_TIERS', 'CREATURES', 'ORBITALS', 'CALAMITIES',
+const TABLES = ['CLASSES', 'ROLLERS', 'BASE_DIMS', 'STATS', 'TRICKS', 'TYPES', 'CONDITIONS', 'PACKS', 'CHIPS', 'SHOP_CHIPS', 'CHIP_TIERS', 'CREATURES', 'ORBITALS', 'CALAMITIES',
   'DICE', 'MATERIALS', 'DICE_SHOP', 'BONE', 'MELT', 'CASTS', 'DYES', 'DIAMOND', 'DIE_VARS', 'FLOORS', 'FELTS', 'TILTS', 'TILT_PRESSURE', 'PRIZES', 'DRINKS', 'SPORTS', 'ODDS', 'JACKETS', 'WALLETS', 'PASSES', 'DENOMS', 'WEAR', 'GUIDE', 'BOSS_TRAITS'];
 // the fields the editor draws: as build.js fields() walks them (groups to depth 4; plain lists are one field)
 const walk = (path, v, depth) => { if (typeof v === 'function') return; if (isObj(v) && depth < 4 && !(Array.isArray(v) && v.every((x) => !isObj(x)))) { for (const [k, x] of Object.entries(v)) { const p = D.subPath(path, k); if (!fieldDoc(p)) fails.push(p); walk(p, x, depth + 1); } } };

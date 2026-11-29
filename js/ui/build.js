@@ -22,7 +22,7 @@ import { fieldHelp } from '../build/help.js';
 // the tables, grouped as the editor lists them
 const GROUPS = [
   ['build.group.rollers', ['CLASSES', 'ROLLERS', 'BASE_DIMS', 'STATS']],
-  ['build.group.tricks', ['TRICKS', 'TYPES', 'CONDITIONS', 'PACKS', 'QDIE']],
+  ['build.group.tricks', ['TRICKS', 'TYPES', 'CONDITIONS', 'PACKS']],
   ['build.group.chips', ['CHIPS', 'SHOP_CHIPS', 'CHIP_TIERS', 'CREATURES', 'ORBITALS', 'CALAMITIES']],
   ['build.group.dice', ['DICE', 'MATERIALS', 'DICE_SHOP', 'BONE', 'MELT', 'CASTS', 'DYES', 'DIAMOND', 'DIE_VARS']],
   ['build.group.floors', ['FLOORS', 'FELTS', 'TILTS', 'TILT_PRESSURE', 'PRIZES']],

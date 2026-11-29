@@ -30,7 +30,7 @@ ok(B.puddleOf(stack.cell).ice && B.grounded(stack.cell), 'frozen over, the Puddl
 // a made trick can lay Puddle chips under the stacks it reaches
 const id = 't_puddles'; D.TRICKS[id] = JSON.parse(JSON.stringify({ ...NEW_TRICK, type: 'correction', side: 'opp', approach: 'any', roll: { ...NEW_TRICK.roll, chip: 'puddle', convert: 'petty', deploy: 'wave' } })); D.refreshDerived?.();
 const t = cells(opp).find((x) => x.r >= opp.dims.meterRows && x.cell.chips.length && !x.cell.puddle);
-const e = { uid: 91, trick: { id, q: 1 }, dice: [{ value: 3, type: 'd6' }], bid: [], bidValue: 1, paid: [1], lingerTotal: 0, lingerLeft: 0, state: 'play', target: { side: 1, r: t.r, c: t.c } };
+const e = { uid: 91, trick: { id }, dice: [{ value: 3, type: 'd6' }], bid: [], bidValue: 1, paid: [1], lingerTotal: 0, lingerLeft: 0, state: 'play', target: { side: 1, r: t.r, c: t.c } };
 me.run.push(e); me.fz = { ...me.mods }; drain(B._test.play(bout, me, e));
 const laid = cells(opp).filter((x) => x.r === t.r && x.cell.puddle).length;
 ok(laid >= 2, `a Puddle trick lays Puddle chips along the row (laid ${laid})`);

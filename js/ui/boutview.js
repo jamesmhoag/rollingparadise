@@ -518,7 +518,7 @@ export function boutScene(root, bout, ctx, onDone) {
       h('div', { class: 'c-compact' }, illus(def), h('b', { class: 'tk-name', text: def.name }), h('span', { class: 'q', html: trickWord(t) }), bonusReq(t, def)),
       h('div', { class: 'c-open' },
         h('div', { class: 'c-name' }, illus(def), h('b', { class: 'tk-name', text: def.name }), h('span', { class: 'c-stack', 'data-act': 'split', tip: () => stackTip(id) }), h('span', { class: 'q', html: trickWord(t) })),
-        h('div', { class: 'c-type' }, T.name, h('span', { class: `xm ${t.foil ? 'up' : ''}`, text: ` ${fmtX(B.multOf(t))}` }), h('span', { class: 'qd', tip: tx('table.quality-2', { QNAME: D.QNAME[t.q], qdieText: D.qdieText(t.q) }) })),
+        h('div', { class: 'c-type' }, T.name, h('span', { class: `xm ${t.foil ? 'up' : ''}`, text: ` ${fmtX(B.multOf(t))}` })),
         h('div', { class: 'c-dice' }), // the dice on it are drawn over this row
         h('div', { class: 'c-bid' }, h('span', { class: 'bidslot', tip: tx('table.bid-space-tip') }), h('div', { class: 'c-math' })), // the roll breakdown sits beside the bid pile
         h('div', { class: 'c-text' }, h('p', {}, h('em', { text: tx('table.roll-2') }), def.roll.text), h('p', { class: 'bonus', tip: tx('table.bonus-needs', { need: bonusNeed(def), count: def.count, die: def.die, cond: needCond(def), text: def.bonus.text || '' }) }, h('em', { text: tx('table.bonus') }), h('span', { class: 'c-need', html: diceHtml(t, def).replace(/class="tk-slot /g, 'class="tk-slot need ') }), h('b', { class: 'c-req', text: bonusNeed(def) + ': ' }), def.bonus.text)),
@@ -672,9 +672,8 @@ export function boutScene(root, bout, ctx, onDone) {
       if (e) {
         const def = D.TRICKS[t.id], met = B.bonusMet(s, e);
         el.querySelector('.bonus').classList.toggle('met', met); el.querySelector('.bonus').classList.toggle('na', !!def.cls && def.cls !== s.cls);
-        const xm = el.querySelector('.xm'), qd = el.querySelector('.qd'), qs = B.qState(e), et = B.effTrick(e); // Upgrade chips and the quality die change the multiplier as it stands
-        swapText(xm, ` ${fmtX(B.multOf(et))}`); xm.classList.toggle('up', (et.foil || 0) > 0); xm.classList.toggle('dud', qs === 'dud');
-        swapText(qd, e.qroll != null ? `${D.QDIE[t.q].die}:${e.qroll}` : ''); qd.classList.toggle('dud', qs === 'dud'); qd.classList.toggle('hot', qs === 'hot');
+        const xm = el.querySelector('.xm'), et = B.effTrick(e); // Upgrade chips bid on it change the multiplier as it stands
+        swapText(xm, ` ${fmtX(B.multOf(et))}`); xm.classList.toggle('up', (et.foil || 0) > 0 || (et.boost || 0) > 0);
         const stackN = (e.stack || []).length;
         swapText(el.querySelector('.state'), e.state === 'play' ? (stackN ? tx('table.state-lingers', { n: stackN }) : tx('table.state-in-play')) : e.state === 'bid' ? tx('table.state-bid', { n: e.bidValue }) : tx('table.state-needs-bid'));
         swapText(el.querySelector('.c-stack'), stackN ? `⧉ ×${stackN + 1}` : ''); el.classList.toggle('stacked', stackN > 0); el.style.setProperty('--stack', Math.min(3, stackN));

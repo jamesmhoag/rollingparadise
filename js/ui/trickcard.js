@@ -15,10 +15,10 @@ import { t as tx } from '../text.js';
 
 const esc = (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 // the print's look: classes for every state
-export const printCls = (t) => `q${t.q}${t.foil ? ' foil' : ''}${t.rar === 'misprint' ? ' misprint' : ''}${t.rar === 'reprint' ? ' reprint' : ''}${t.gem ? ' gem' : ''}`;
+export const printCls = (t) => `q${D.qOf(t)}${t.foil ? ' foil' : ''}${t.rar === 'misprint' ? ' misprint' : ''}${t.rar === 'reprint' ? ' reprint' : ''}${t.gem ? ' gem' : ''}`;
 // the quality numeral with the print's mark (☥ Reprint, ✦ Foil)
 // A Misprint has no mark: it is a faulty card, not a print the House knows about. Its off-register ink is the tell.
-export const qMarkHtml = (t) => `<span class="tk-q ${printCls(t)}">${t.rar === 'reprint' ? '<i class="ankh">☥</i>' : t.foil ? '<i class="fmark">✦</i>' : ''}<b>${D.QROMAN[t.q] || t.q}</b></span>`;
+export const qMarkHtml = (t) => `<span class="tk-q ${printCls(t)}">${t.rar === 'reprint' ? '<i class="ankh">☥</i>' : t.foil ? '<i class="fmark">✦</i>' : ''}<b>${D.QROMAN[D.qOf(t)]}</b></span>`;
 
 // A dice pattern: how a trick's Bonus dice are laid out (its `pattern` in the Trick maker): rows (each a count of
 // dice, at most 9 in all) and how they line up (left, centre, right). Unset, up to three a row, centred.
@@ -87,7 +87,7 @@ export function sizeCards(force = false) {
   const root = document.documentElement; root.style.removeProperty('--tk-card-h'); root.style.removeProperty('--tk-played-h');
   const box = h('div', { style: { position: 'absolute', left: '-9999px', top: '0', visibility: 'hidden', pointerEvents: 'none' } }); document.body.append(box);
   let card = 0, played = 0;
-  for (const id of ids) { const t = { id, q: D.qualityOf(D.TRICKS[id]) };
+  for (const id of ids) { const t = { id };
     const a = h('div', { html: trickCardHtml(t, D.TRICKS[id].cls || '') }).firstElementChild, b = trickPlayed(t); box.append(a, b);
     card = Math.max(card, a.firstElementChild.offsetHeight); played = Math.max(played, b.offsetHeight); a.remove(); b.remove(); }
   box.remove();

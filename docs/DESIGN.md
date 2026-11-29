@@ -1446,3 +1446,17 @@ its copies over (run.v 2).
 - **Cloth hangs** (`hangs`, `swinging`): a jacket bends from its shoulders by one offset, more the further down (its
   tails and a long tie most), following gravity however it is turned. Turned in the hand, or leaning toward the pointer
   on its shelf, the hem is left behind by the turn, then springs back, overshoots and settles. Reduced motion: no swing.
+
+## Round 30: quality is derived, one of each trick
+
+- A trick has one quality, rated from what it is (`rateTrick`): what its dice roll on average (the die and how many),
+  how far it reaches, the chip it makes (how long that lasts, how much table it covers, how many actions it does), and
+  its Bonus (how strong it is, times the chance its own dice meet the condition, counted over every face). More dice,
+  better chips and a stronger or easier Bonus rate higher. Rated Common < 8.5 ≤ Fine < 12 ≤ Grand < 20 ≤ Royal.
+- Quality is never set (the Trick maker shows the rating; there is no level to pick, and the test table deals every
+  trick as made) and never stored on a copy (`qOf(t)` reads it from the trick; old saves drop their `q`). A Misprint
+  or Foil is a print of the trick, not another quality. There are no tiered copies anywhere: Books, opponents, shops,
+  packs, prizes, the Library (its Charge I–IV examples are gone).
+- Quality has no effect on what a trick does. The multiplier is the print alone: ×1, a Foil ×2, each Upgrade chip a
+  tier more (Investments +0.5 a tier). The quality die (Grand d10, Royal d20: duds and hot rolls) is gone. Quality
+  still sets the price, the revive cost, the frame, and which packs and shelves carry the trick.

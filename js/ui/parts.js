@@ -147,7 +147,7 @@ export const dieEl = (d, value, cls = '') => { const el = h('span', { class: `di
 export const trickLook = (t) => printCls(t);
 // the words for a trick's quality and print: its numeral, then the print if it is rare ("III Foil", "II Misprint")
 const rareWord = (t) => (D.rarityName(t) ? `<span class="rw ${printCls(t)}">${D.rarityName(t)}</span>` : '');
-export const trickWords = (t) => `${D.QROMAN[t.q]}${D.rarityName(t) ? ' ' + rareWord(t) : ''}`;
+export const trickWords = (t) => `${D.QROMAN[D.qOf(t)]}${D.rarityName(t) ? ' ' + rareWord(t) : ''}`;
 // where room is short: the numeral with the print's mark
 export const trickWord = (t) => qMarkHtml(t);
 // a trick's hover is its full card

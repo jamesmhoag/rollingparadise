@@ -15,7 +15,7 @@ import { MADE_CHIPS, HEIGHT } from './content/chipmaker.js';
 import { TUNING } from './content/tuning.js';
 import { rollDie, boutCopy, facesOf, upgrade as upgradeFaces } from './dice.js';
 export { rollDie };
-import { CLASSES as CLASS_BASE, DEFAULT_MAT, DIE_UPGRADES, TRICKS, TYPES, QDIE, FOIL, WEAR, defOf, DICE, DIST, QMULT, HAZARD_KINDS, CALAMITIES, CREATURES, ORBITALS, FELTS, TILTS, layWhat, layName, TILT_PRESSURE, tiltFrom, DENOM_VALUES, tiltChance, shopVars, resistsOf, SHOP_CHIPS, INSTANCE_SHIELDS, SEQS, primaryC, primaryT, BOSS_TRAITS, BASE_DIMS } from './data.js';
+import { CLASSES as CLASS_BASE, DEFAULT_MAT, DIE_UPGRADES, TRICKS, TYPES, qOf, FOIL, WEAR, defOf, DICE, DIST, HAZARD_KINDS, CALAMITIES, CREATURES, ORBITALS, FELTS, TILTS, layWhat, layName, TILT_PRESSURE, tiltFrom, DENOM_VALUES, tiltChance, shopVars, resistsOf, SHOP_CHIPS, INSTANCE_SHIELDS, SEQS, primaryC, primaryT, BOSS_TRAITS, BASE_DIMS } from './data.js';
 import { t as tx } from './text.js';
 
 // The turn: Draw tricks; Roll (pick the dice; they are thrown as the Bid opens); Bid on tricks, seeing both rolls;
@@ -23,20 +23,18 @@ import { t as tx } from './text.js';
 export const PHASES = ['draw', 'roll', 'bid', 'aim']; // 'aim' is shown as the Bluff
 export const LAST_CALL = 8;
 export const heat = (turn) => (turn > LAST_CALL ? 1 + 0.25 * (turn - LAST_CALL) : 1);
-// Quality sets the multiplier. A Foil print, and each Upgrade chip bid on a trick, plays it a tier stronger: as the
-// quality above its own (Investments, which multiply everything else, step gently: +0.5 a tier).
+// Quality has no effect on what a trick does (it is rated from what the trick is: see rateTrick). A Foil print, and
+// each Upgrade chip bid on a trick, plays it a tier stronger: ×2, ×3 … on its roll total (Investments, which
+// multiply everything else, step gently: +0.5 a tier).
 const tierUp = (t) => (t.foil ? 1 : 0) + (t.boost || 0);
-const playQ = (t) => Math.min(QMULT.length - 1, t.q + tierUp(t));
-export const trickMult = (t) => QMULT[playQ(t)];
-const investMult = (t) => 1 + (playQ(t) - 1) * 0.5;
+export const trickMult = (t) => 1 + tierUp(t);
+const investMult = (t) => 1 + tierUp(t) * 0.5;
 // the multiplier a trick applies to its roll total, and the size of its Trait
 export const multOf = (t) => (TRICKS[t.id].type === 'investment' ? investMult(t) : trickMult(t));
 // a Misprint printed with a changed effect value adds (or takes) this much from every roll effect it plays
 export const misPlus = (t) => t?.mis?.trait || 0;
-// a Grand or Royal trick's quality die, rolled when it is drawn: 'dud', 'hot' or null
-export const qState = (e) => { const Q = QDIE[e.trick.q]; if (!Q || e.qroll == null) return null; return e.qroll <= Q.dud ? 'dud' : e.qroll >= Q.hot ? 'hot' : null; };
-// a trick as it plays: a tier stronger for each Upgrade chip bid on it; Common strength on a dud quality die
-export const effTrick = (e) => { let t = e.trick; if (e.upBoost) t = { ...t, boost: (t.boost || 0) + e.upBoost }; if (qState(e) === 'dud') t = { ...t, q: 1, foil: 0, boost: 0 }; return t; };
+// a trick as it plays: a tier stronger for each Upgrade chip bid on it
+export const effTrick = (e) => (e.upBoost ? { ...e.trick, boost: (e.trick.boost || 0) + e.upBoost } : e.trick);
 // a chip made in the chip maker (kind 'made'): its rules are its MADE_CHIPS entry
 export const madeOf = (ch) => (ch?.kind === 'made' ? MADE_CHIPS[ch.model] || null : null);
 // How long a chip stays: a made chip's own `lasts`; chips the table makes (Opportunity, Bounty, Block, Counter) follow
@@ -738,7 +736,7 @@ const RAR = { basic: 0, misprint: 1, reprint: 2, foil: 3 };
 const exotic = (t) => (t.foil ? 4 : RAR[t.rar] || 0) + (t.gem ? 1 : 0);
 const fancy = (d) => (d.up?.length || 0) + (d.mat && d.mat !== DEFAULT_MAT ? 1 : 0) + (d.bone ? 1 : 0) + (d.cast ? 1 : 0) + (d.faces ? 1 : 0);
 const cmp = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1; return 0; };
-const trickKey = (x) => [x.at, TYPES[phaseOf(x.trick.id)]?.order ?? 9, x.trick.q || 1, exotic(x.trick), String(x.trick.uid)];
+const trickKey = (x) => [x.at, TYPES[phaseOf(x.trick.id)]?.order ?? 9, qOf(x.trick), exotic(x.trick), String(x.trick.uid)];
 const dieKey = (x) => [x.at, DICE[x.die.type]?.faces ?? 99, fancy(x.die), x.die.id];
 export const tappedInOrder = (s) => ({ tricks: s.tapped.tricks.slice().sort((a, b) => cmp(trickKey(a), trickKey(b))), dice: s.tapped.dice.slice().sort((a, b) => cmp(dieKey(a), dieKey(b))) });
 // What the end of this turn restores if the table stays as it is now: one trick per occupied Bet column and one die
@@ -781,7 +779,7 @@ export function pocket(b, s, id) { if (canPocket(b, s, id)) return false; const 
 // level more): any chip will do it, and the difference between the chip and that level stays on the trick as a base
 // effect for its next play: +1 for a 2¢ chip on a quality I trick, -1 for a 0¢ chip on it (weaker, but back in the Book).
 // A trick the restore is already bringing back cannot be bid on: the chip would be wasted.
-export const reviveCost = (t) => playQ(t);
+export const reviveCost = (t) => qOf(t) + tierUp(t);
 export const revivable = (b, s) => { const coming = restorePlan(b, s).tricks; return s.tapped.tricks.filter((x) => !coming.includes(x.trick.uid)).map((x) => x.trick); };
 export function canRevive(b, s, uid, r, c) {
   const gate = phaseGate(b, 'bid'); if (gate) return gate;
@@ -893,7 +891,7 @@ export function canDraw(b, s, uid) {
 // Copies of one trick (the same trick at the same quality; any print or condition) can be drawn onto each other on
 // the Run. A stack plays with one bid: the top copy this turn, the next one the turn after with the same roll and
 // target, and so on, each copy playing with its own print. That is how a trick lingers.
-export const canStackOn = (s, t, e) => !!e && !!t && e.state === 'shown' && !e.dice.length && e.trick.id === t.id && (e.trick.q || 1) === (t.q || 1);
+export const canStackOn = (s, t, e) => !!e && !!t && e.state === 'shown' && !e.dice.length && e.trick.id === t.id;
 export function draw(b, s, uid, ontoUid = null) {
   if (canDraw(b, s, uid)) return null;
   const onto = ontoUid != null ? s.run.find((x) => x.uid === ontoUid) : null, t0 = s.book.find((t) => t.uid === uid);
@@ -901,7 +899,6 @@ export function draw(b, s, uid, ontoUid = null) {
   const i = s.book.findIndex((t) => t.uid === uid), trick = s.book.splice(i, 1)[0];
   if (onto) { (onto.stack ||= []).unshift(onto.trick); (onto.layers ||= [{ drawn: onto.drawn, bookAt: onto.bookAt }]).unshift({ drawn: b.turn, bookAt: i }); onto.trick = trick; s.used.draw++; return onto; }
   const e = { uid, trick, dice: [], bid: [], bidValue: 0, target: null, state: 'shown', stack: [], lingerLeft: 0, drawn: b.turn, bookAt: i };
-  const Q = QDIE[trick.q]; if (Q) e.qroll = s.rolled['q' + uid] ?? (s.rolled['q' + uid] = 1 + b.rng.int(Q.faces)); // the same roll if drawn again this turn
   s.run.push(e); s.used.draw++;
   return e;
 }
@@ -919,7 +916,6 @@ export function unstack(b, s, uid) {
   e.trick = e.stack.shift();
   // the stack answers to its first-drawn copy's uid (it is still in the stack), so the copy taken off uses its own
   const n = { uid: top.uid, trick: top, dice: [], bid: [], bidValue: 0, target: null, state: 'shown', stack: [], lingerLeft: 0, drawn: L.drawn, bookAt: L.bookAt };
-  const Q = QDIE[top.q]; if (Q) n.qroll = s.rolled['q' + top.uid] ?? (s.rolled['q' + top.uid] = 1 + b.rng.int(Q.faces));
   s.run.splice(s.run.indexOf(e) + 1, 0, n);
   return n;
 }
@@ -1236,7 +1232,6 @@ export function affected(b, t, def, origin, nDice, o = {}) {
 export function bonusMet(s, e) {
   const def = defOf(e.trick); if (!e.dice.length) return false;
   if (def.cls && def.cls !== s.cls) return false;
-  if (qState(e) === 'hot') return true; // a hot quality die sets off the Bonus whatever the dice
   const bd = bonusDice(e); if (bd.length < def.count || !bd.some((d) => !d.chip)) return false;
   const vals = bd.map((d) => d.value), total = sum(vals), cond = def.bonus.cond;
   if (cond === 'match') return vals.some((v, i) => vals.indexOf(v) !== i);
@@ -1248,7 +1243,7 @@ export function bonusMet(s, e) {
   return false;
 }
 // What a trick's total is made of: the dice, the value of the chips bid on it, Power, Vengeance, a Misprint's
-// changed value, the multiplier (quality and print), Last call, a doubling bonus. Boost and Enfeeble join when the
+// changed value, the multiplier (a Foil print, Upgrade chips), Last call, a doubling bonus. Boost and Enfeeble join when the
 // trick plays, so the card shows them as they stand now.
 const bidOf = (e) => (e.state === 'play' ? sum(e.paid || []) : e.bidValue) || 0;
 // a trick brought back with a bigger chip than it needed carries the difference as a base effect on its next play

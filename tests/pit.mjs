@@ -30,7 +30,8 @@ for (const si of [0, 1]) {
   const me = b2.sides[si], cells = me.grid.flatMap((row, r) => row.map((cell, c) => ({ r, c, cell }))), room = cells.find((x) => !x.cell.hole && !x.cell.link && B.solidCount(x.cell) && B.capacityLeft(me, x.cell) > 0) || cells.find((x) => !x.cell.hole && !x.cell.link && B.capacityLeft(me, x.cell) > 0);
   const id = 't_pit'; D.TRICKS[id] = JSON.parse(JSON.stringify({ ...NEW_TRICK, type: 'correction', side: 'self', approach: 'any', roll: { ...NEW_TRICK.roll, chip: 'pit:mine', convert: 'lump', deploy: 'hit' } })); D.refreshDerived();
   const heldIds = new Set(B.pitOf(b2, si).filter((ch) => ch.from === 'fee').map((ch) => ch.id)), pitBefore = b2.stage.paid[si];
-  const e = { uid: 93, trick: { id, q: 1 }, dice: [{ value: 6, type: 'd6' }, { value: 6, type: 'd6' }], bid: [], bidValue: 1, paid: [1], lingerTotal: 0, lingerLeft: 0, state: 'play', target: { side: si, r: room.r, c: room.c } };
+  const e = { uid: 93, trick: { id }, dice: [{ value: 6, type: 'd6' }, { value: 6, type: 'd6' }], bid: [], bidValue: 1, paid: [1], lingerTotal: 0, lingerLeft: 0, state: 'play', target: { side: si, r: room.r, c: room.c } };
+  { const ok2 = B.validTargets(b2, me, e).find((x) => x.side === si); if (ok2) e.target = { side: si, r: ok2.r, c: ok2.c }; } // a stack it may aim at as the table stands
   me.run.push(e); me.fz = { ...me.mods }; drain(B._test.play(b2, me, e));
   const back = cells.flatMap((x) => x.cell.chips).filter((ch) => heldIds.has(ch.id));
   ok(pitBefore === 0 || (back.length > 0 && b2.stage.paid[si] < pitBefore), `a 'from your Pit' trick lays the real lost chips back on the table (${back.length} back)`);

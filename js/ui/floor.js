@@ -126,7 +126,7 @@ export function hubScene(root) {
       if (t.felt) for (const [p, v] of Object.entries(feltStyle(t.felt))) el.style.setProperty(p, v);
       el.classList.toggle('unseen', !!t.unseen); el.onclick = () => visit(t.k, t.on); el._tip = t.tip; el.classList.add('has-tip'); }
     syncList(news, run.news.slice(-7).map((text, i) => ({ text, k: run.news.length - Math.min(7, run.news.length) + i })).reverse(), (n) => n.k, (n) => h('li', { text: n.text }));
-    syncList(book, bookView(run.tricks), (t) => t.uid + ':' + t.q + ':' + D.condOf(t), (t) => trickTag(t, run.cls));
+    syncList(book, bookView(run.tricks), (t) => t.uid + ':' + D.qOf(t) + ':' + D.condOf(t), (t) => trickTag(t, run.cls));
     // your dice: point at one for what it is, click it to hold it up close
     syncList(pouch, pouchView(run.dice), (d) => d.id + ':' + faceList(d).join(), (d) => { const el = dieEl(d); el._tip = () => dieTip(d); el.classList.add('has-tip'); el.addEventListener('click', () => holdUp(el)); return el; });
     swapText(hint, R.brokeHint(run) || t('floor.pouchHint', { dice: diceSummary(run.dice) }));
@@ -242,7 +242,7 @@ function traderPanel() {
       (el, t) => { const [n, s] = showTrick(el, t), sells = R.canSell(t);
         setItem(el, n, s, sells ? `sells ${cents(R.trickValue(run, t))}` : 'Poor'); swapText(el.lastChild, sells ? 'Sell' : 'Trash'); el.lastChild.classList.toggle('off', run.tricks.length <= 1); });
     syncList(packs, D.PACKS.slice(1), (P) => P.q, (P) => { const el = item(); el.append(btn(tx('floor.open'), () => { const got = R.buyPack(run, P.q); tryDo(got, el, !R.packOpen(run, P.q) ? tx('floor.sold-from-floor', { floor: P.floor }) : null); done(); if (got) openPack(P.q, got, run.cls).then(() => rerender()); }, null, 'small'));
-      el._tip = () => tx('floor.foil-pack-five-tricks', { name: P.name, QNAME: D.QNAME[P.q], qdieText: D.qdieText(P.q) }); el.classList.add('has-tip'); return el; },
+      el._tip = () => tx('floor.foil-pack-five-tricks', { name: P.name, QNAME: D.QNAME[P.q] }); el.classList.add('has-tip'); return el; },
       (el, P) => { const open = R.packOpen(run, P.q), n = R.packLeft(run, P.q); setItem(el, `${P.name} <span class="dim">· foil pack</span>${open ? ` ${leftTag(n)}` : ''}`, `Five ${D.QNAME[P.q]} tricks, Mint, one rarer`, !open ? `floor ${P.floor}` : n > 0 ? cents(R.packCost(run, P.q)) : tx('shop.soldOut'));
         stocked(el, open, n, R.packCost(run, P.q)); });
     const got = fs.pack ? fs.pack.uids.map((u) => run.tricks.find((t) => t.uid === u)).filter(Boolean) : [];

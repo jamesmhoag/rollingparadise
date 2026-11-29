@@ -36,7 +36,7 @@ const stackOf = (n, v = 1) => Array.from({ length: n }, () => std(v));
 }
 { // Sticky: the first timed modifier stops counting down; its value is the stack height
   const { bout, me, opp } = table(); clear(opp); const cell = opp.grid[3][1]; cell.chips = [...stackOf(3), chip('burn', 0, { life: 3 })];
-  const e = { uid: 1, trick: { id: 'gum', q: 1, up: 0 }, dice: [{ value: 2, type: 'd4' }, { value: 1, type: 'd4' }], state: 'play', lingerLeft: 0, lingerTotal: 0, bid: [], bidValue: 1, target: { side: 1, r: 3, c: 1 } };
+  const e = { uid: 1, trick: { id: 'gum', up: 0 }, dice: [{ value: 2, type: 'd4' }, { value: 1, type: 'd4' }], state: 'play', lingerLeft: 0, lingerTotal: 0, bid: [], bidValue: 1, target: { side: 1, r: 3, c: 1 } };
   bout.turn = 2; drain(play(bout, me, e));
   const st = cell.chips.find((ch) => ch.kind === 'sticky'); assert(st && st.value === 3 && st.stuck === 'burn', 'Gum Up sticks a Sticky chip worth the stack height onto the burn');
   const burn = cell.chips.find((ch) => ch.kind === 'burn'); drain(ticks(bout)); assert(burn.life === 3, 'a stuck Burning chip does not count down');
@@ -80,7 +80,7 @@ const stackOf = (n, v = 1) => Array.from({ length: n }, () => std(v));
 { // the Ghost: its row cannot be aimed at
   const { bout, me, opp } = table(); clear(opp); for (const r of [3, 4]) opp.grid[r][0].chips = stackOf(2);
   bout.creatures.push(newCreature(bout, 'ghost', 1, 1, { r: 4, c: 0 }));
-  const e = { trick: { id: 'scorch', q: 1, up: 0 }, dice: [{ value: 3, type: 'd4' }], state: 'bid' };
+  const e = { trick: { id: 'scorch', up: 0 }, dice: [{ value: 3, type: 'd4' }], state: 'bid' };
   assert(!B.validTargets(bout, me, e).some((v) => v.r === 4), 'no trick can aim at a Ghost\'s row');
 }
 { // the Ghost Ship: 100 hits, steals Gold, sinks into Treasure
@@ -100,7 +100,7 @@ const stackOf = (n, v = 1) => Array.from({ length: n }, () => std(v));
 { // Repeater, Forgetter and Mimic
   const { bout, me, opp } = table(); clear(me); clear(opp); bout.turn = 3;
   me.grid[3][0].chips = [std(1), std(1), std(1), shop('repeater')]; for (let c = 0; c < 4; c++) opp.grid[3][c].chips = stackOf(3);
-  const e = { uid: 9, trick: { id: 'gather', q: 1, up: 0 }, dice: [{ value: 1, type: 'd6' }, { value: 2, type: 'd6' }], state: 'play', lingerLeft: 0, lingerTotal: 0, bid: [], bidValue: 1, target: null };
+  const e = { uid: 9, trick: { id: 'gather', up: 0 }, dice: [{ value: 1, type: 'd6' }, { value: 2, type: 'd6' }], state: 'play', lingerLeft: 0, lingerTotal: 0, bid: [], bidValue: 1, target: null };
   me.run = [e]; const steps = [...sidePhase(bout, me, B.phaseOf('gather'), {})];
   assert(steps.filter((x) => /Repeater/.test(x.text)).length === 1, 'a Repeater with 3 chips under it repeats a trick whose dice total 3');
   opp.grid[4][0].chips = [std(1), std(1), std(1), shop('forgetter')];

@@ -447,8 +447,6 @@ h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; color: va
 .tcard.reprint, .tag-t.trick.reprint { filter: sepia(.35) saturate(.85); }
 .rw { font-weight: 700; letter-spacing: .5px; color: var(--good); } .rw.f2 { color: var(--gold); } .rw.f3 { background: linear-gradient(90deg, var(--pink), var(--gold), var(--good)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .rw.misprint { color: var(--pink); } .rw.reprint { color: #d9b98a; }
-.c-type .qd { margin-left: 5px; font-size: 10px; color: var(--dim); font-weight: 700; white-space: nowrap; text-transform: none; letter-spacing: 0; } .c-type .qd.dud { color: var(--bad); } .c-type .qd.hot { color: var(--gold); text-shadow: 0 0 6px var(--gold); }
-.c-type .xm.dud { color: var(--bad); }
 .print-line .k { color: var(--pink); }
 @keyframes foil { from { background-position: 130% 0, 0 0; } to { background-position: -130% 0, 0 0; } }
 

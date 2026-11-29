@@ -46,7 +46,7 @@ const clear = (me) => { for (const row of me.grid) for (const cell of row) cell.
 {
   const { bout, me } = table(); clear(me);
   me.grid[me.dims.meterRows][0].chips = [std(bout, 1), std(bout, 2)]; me.grid[me.dims.meterRows][1].chips = [std(bout, 25)]; // the Stake only: no Bet column, so nothing restores tricks
-  const t = me.book.splice(me.book.findIndex((x) => x.id === 'charge'), 1)[0]; t.q = 1; me.tapped.tricks.push({ trick: t, at: 1 });
+  const t = me.book.splice(me.book.findIndex((x) => x.id === 'charge'), 1)[0]; me.tapped.tricks.push({ trick: t, at: 1 });
   me.run = []; bout.sides[1].run = []; bout.phase = 'roll'; B.advance(bout, true); me.tip.ingenuity = 2; // the Bid phase opens: Undo returns to here
   ok(B.restorePlan(bout, me).tricks.length === 0 && B.revivable(bout, me).length === 1, 'a tapped trick the restore will not reach can be bid on');
   ok(B.canAct(bout, me, 'bid') && B.needOf(bout, me), 'with nothing on the Run, that is the bid the phase asks for');
@@ -63,9 +63,9 @@ const clear = (me) => { for (const row of me.grid) for (const cell of row) cell.
   bout.phase = 'resolve'; const steps = drain(B.resolve(bout));
   ok(steps.some((x) => /Charge/.test(x.text)) && !('base' in t), 'it plays, and the base effect is spent');
   // a chip smaller than the quality level brings it back weaker
-  const t2 = { ...t, uid: 'weak', q: 2 }; me.tapped.tricks = [{ trick: t2, at: 9 }]; me.revive = []; bout.phase = 'bid'; me.used.bid = 0; for (const row of me.grid.slice(0, me.dims.meterRows)) for (const cell of row) cell.chips = [];
+  const t2 = { ...t, uid: 'weak', id: D.TRICK_IDS.find((id) => !D.TRICKS[id].cls && D.qualityOf(D.TRICKS[id]) === 2) }; me.tapped.tricks = [{ trick: t2, at: 9 }]; me.revive = []; bout.phase = 'bid'; me.used.bid = 0; for (const row of me.grid.slice(0, me.dims.meterRows)) for (const cell of row) cell.chips = [];
   me.grid[r0][3].chips = [std(bout, 1)]; B.revive(bout, me, 'weak', r0, 3);
-  ok(me.revive[0]?.base === -1, 'a 1 chip on a quality II trick: back, at -1');
+  ok(me.revive[0]?.base === -1, `a 1 chip on a quality II trick: back, at -1 (${D.TRICKS[t2.id].name}, ${D.QROMAN[D.qOf(t2)]})`);
 }
 // ---------- pushing and shoving: slides push the stacks in their way; the front edge is the Pit ----------
 {
@@ -91,7 +91,7 @@ const clear = (me) => { for (const row of me.grid) for (const cell of row) cell.
 // ---------- movement is chip driven: the trick lays a chip, the chip moves the stacks ----------
 {
   const play = (id, vals, tgt, setup) => { const T = table(), { bout, me, opp } = T; clear(me); clear(opp); setup(T);
-    const e = { uid: 900, trick: { id, q: 1 }, dice: vals.map((v) => ({ value: v, type: 'd6' })), bid: [], bidValue: 1, paid: [1], lingerLeft: 0, state: 'play', target: tgt };
+    const e = { uid: 900, trick: { id }, dice: vals.map((v) => ({ value: v, type: 'd6' })), bid: [], bidValue: 1, paid: [1], lingerLeft: 0, state: 'play', target: tgt };
     me.run.push(e); me.fz = { ...me.mods }; drain(B._test.play(bout, me, e)); drain(B._test.madeWork(bout, me, 'correction', true)); drain(B._test.madeWork(bout, opp, 'correction', true)); return T; };
   ok(['retreat', 'advance', 'lift', 'sink', 'renew', 'shove', 'tug', 'hoist', 'tuck'].every((id) => D.TRICKS[id].roll.k === 'chips' && D.MADE_CHIPS[D.TRICKS[id].roll.chip]), 'the movement and Regen tricks each lay a chip that does the work');
   // Shove: their stack slides toward the Pit, a space per 4 rolled; what is pushed off the front is lost to their Pit

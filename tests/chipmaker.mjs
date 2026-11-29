@@ -53,7 +53,7 @@ const fee = (bout, s, x, amt) => { engage(bout, null, s, x.r, x.c, amt, {}); dra
 { // a made trick makes made chips
   const { bout, me } = table(), x = stack(me); chip('token', { value: 2, color: '#ff00ff' });
   D.TRICKS.t_token = JSON.parse(JSON.stringify({ ...NEW_TRICK, type: 'investment', side: 'self', approach: 'any', roll: { ...NEW_TRICK.roll, chip: 'token', convert: 'precise' }, bonus: { cond: 'over:99', k: 'double' } })); D.refreshDerived();
-  const e = { uid: 5, trick: { id: 't_token', q: 1 }, dice: [{ value: 2, type: 'd6' }, { value: 3, type: 'd6' }], bid: [], bidValue: 1, paid: [1], lingerTotal: 0, lingerLeft: 0, state: 'play', target: { side: 0, r: x.r, c: x.c } };
+  const e = { uid: 5, trick: { id: 't_token' }, dice: [{ value: 2, type: 'd6' }, { value: 3, type: 'd6' }], bid: [], bidValue: 1, paid: [1], lingerTotal: 0, lingerLeft: 0, state: 'play', target: { side: 0, r: x.r, c: x.c } };
   me.run.push(e); me.fz = { ...me.mods }; drain(B._test.play(bout, me, e));
   ok(x.cell.chips.filter((ch) => ch.model === 'token').length >= 1, 'the trick maker can make a made chip');
 }

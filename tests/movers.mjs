@@ -8,7 +8,7 @@ const table = (cls = 'hustler', seed = 11) => { const run = R.newRun(cls, 'stand
 const std = (b, v, by) => ({ id: b.nextId++, kind: 'std', value: v, ...(by != null ? { own: by } : {}) });
 const clear = (s) => { for (const row of s.grid) for (const cell of row) cell.chips = []; };
 const vals = (cell) => cell.chips.map((c) => (c.kind === 'std' ? c.value : c.kind === 'made' ? c.model[0].toUpperCase() : c.kind[0])).join('');
-const entry = (id, dice, target) => ({ uid: 700 + dice.length, trick: { id, q: 1 }, dice: dice.map((v) => ({ value: v, type: D.TRICKS[id].die })), bid: [], bidValue: 0, paid: [], lingerLeft: 0, state: 'play', target, stack: [] });
+const entry = (id, dice, target) => ({ uid: 700 + dice.length, trick: { id }, dice: dice.map((v) => ({ value: v, type: D.TRICKS[id].die })), bid: [], bidValue: 0, paid: [], lingerLeft: 0, state: 'play', target, stack: [] });
 // play a trick and then its chip's work in its phase (both sides' made chips, as the House does)
 function play(T, id, dice, target, phase = D.TRICKS[id].type) { const { bout, me } = T, e = entry(id, dice, target); me.run.push(e); me.fz = { ...me.mods }; const st = drain(B._test.play(bout, me, e)); me.run.splice(me.run.indexOf(e), 1);
   for (const s of bout.sides) st.push(...drain(B._test.madeWork(bout, s, phase, true))); return st; }

@@ -26,7 +26,7 @@ function table(seed = 9) {
   return { bout, me: bout.sides[0], opp: bout.sides[1] };
 }
 const made = (id, over) => { D.TRICKS[id] = JSON.parse(JSON.stringify({ ...NEW_TRICK, ...over, roll: { ...NEW_TRICK.roll, ...over.roll }, bonus: { ...NEW_TRICK.bonus, ...over.bonus } })); D.refreshDerived(); return id; };
-const entry = (id, dice, tgt, bid = 1) => ({ uid: 77, trick: { id, q: 1 }, dice: dice.map((v) => ({ value: v, type: 'd6' })), bid: [], bidValue: bid, paid: [bid], lingerTotal: 0, lingerLeft: 0, state: 'play', target: tgt });
+const entry = (id, dice, tgt, bid = 1) => ({ uid: 77, trick: { id }, dice: dice.map((v) => ({ value: v, type: 'd6' })), bid: [], bidValue: bid, paid: [bid], lingerTotal: 0, lingerLeft: 0, state: 'play', target: tgt });
 const playIt = (bout, s, e) => { s.run.push(e); s.fz = { ...s.mods }; drain(B._test.play(bout, s, e)); };
 const total = (s) => s.grid.flat().reduce((n, cell) => n + cell.chips.length, 0);
 const kind = (s, k) => s.grid.flat().reduce((n, cell) => n + cell.chips.filter((ch) => ch.kind === k).length, 0);
@@ -61,7 +61,7 @@ const fullOf = (s) => { const x = s.grid.flatMap((row, r) => row.map((cell, c) =
 }
 { // a Runs Bonus: the dice in sequence; no Lingering bonus any more (stack copies to linger)
   const id = made('t_run', { type: 'investment', side: 'self', approach: 'any', roll: { chip: 'std', convert: 'lump', deploy: 'hit' }, bonus: { cond: 'run', k: 'double' } });
-  const { me } = table(), at = (vals) => B.bonusMet(me, { trick: { id, q: 1 }, dice: vals.map((v) => ({ value: v, type: 'd6' })), state: 'play' });
+  const { me } = table(), at = (vals) => B.bonusMet(me, { trick: { id }, dice: vals.map((v) => ({ value: v, type: 'd6' })), state: 'play' });
   ok(at([2, 3]) && at([4, 3]) && !at([2, 4]) && !at([3, 3]), 'a run is dice in sequence, in any order; a gap or a pair is not');
   ok(!('linger' in BONUS), 'there is no Lingering bonus');
 }

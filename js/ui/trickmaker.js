@@ -60,7 +60,7 @@ export function trickMaker(id, redraw) {
     field(lab('maker.die'), select(['die'], D.COMPLEXITY.concat(Object.keys(D.DICE).filter((k) => !D.COMPLEXITY.includes(k))).map((k) => [k, k]), def.die), ['die']),
     field(lab('maker.count'), number(['count'], Math.min(9, def.count), 1), ['count']),
     patternField(),
-    field(lab('maker.quality'), select(['q'], [[null, t('maker.quality.auto', { v: `${D.QROMAN[D.rateTrick(def)]} ${D.QNAME[D.rateTrick(def)]}` })], ...[1, 2, 3, 4].map((q) => [q, t('maker.quality.set', { v: `${D.QROMAN[q]} ${D.QNAME[q]}` })])], def.q ?? null), ['q']),
+    field(lab('maker.quality'), h('span', { class: 'sub', text: t('maker.quality.auto', { v: `${D.QROMAN[D.rateTrick(def)]} ${D.QNAME[D.rateTrick(def)]}` }) }), ['q']),
     h('span', { class: 'cap', text: t('maker.part.print') }),
     field(lab('maker.reprint'), check(['reprint'], def.reprint), ['reprint']),
     field(lab('maker.retired'), check(['retired'], def.retired), ['retired']),
@@ -103,7 +103,7 @@ export function trickMaker(id, redraw) {
   } else parts.push(h('p', { html: `<b>${b.k}</b> — ${b.text}` }));
 
   // the trick in its three states: in a list, its full card, and as it sits played on the table
-  const sample = { id, q: D.qualityOf(def), wear: D.WEAR.mint };
+  const sample = { id, wear: D.WEAR.mint };
   const card = h('div', { class: 'b-states' }, h('span', { class: 'cap', text: t('maker.state.list') }), trickItem(sample, () => trickTip(sample, def.cls || 'hustler')),
     h('span', { class: 'cap', text: t('maker.state.card') }), trickCard(sample, def.cls || 'hustler'), h('span', { class: 'cap', text: t('maker.state.played') }), trickPlayed(sample),
     h('span', { class: 'cap', text: t('maker.state.prints') }), h('div', { class: 'row wrap' }, ...[{ foil: 1, rar: 'foil' }, { rar: 'misprint', mis: { trait: 1 } }, { rar: 'reprint' }].map((x) => { const tt = { ...sample, ...x }; return trickItem(tt, () => trickTip(tt, def.cls || 'hustler')); })));

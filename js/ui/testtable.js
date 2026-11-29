@@ -12,7 +12,7 @@ const KEY = 'rollingparadise.build.test.v1';
 const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
 export function loadSetup() {
   let o = null; try { o = JSON.parse(store()?.getItem(KEY) || 'null'); } catch { o = null; }
-  return { cls: 'hustler', floor: 1, q: 0, tricks: ['charge', 'block', 'settle'], dice: { d6: 7 }, purse: 500, roster: null, rules: false, ...(o || {}) };
+  return { cls: 'hustler', floor: 1, tricks: ['charge', 'block', 'settle'], dice: { d6: 7 }, purse: 500, roster: null, rules: false, ...(o || {}) };
 }
 const saveSetup = (o) => { try { store()?.setItem(KEY, JSON.stringify(o)); } catch { /* storage unavailable */ } };
 
@@ -35,7 +35,6 @@ export function testTable(redraw, sitDown) {
     field(lab('test.floor'), select('floor', [1, 2, 3, 4].map((n) => [n, D.FLOORS[n].name]), o.floor)),
     field(lab('test.purse'), numIn(o.purse, (v) => set('purse', v), { min: 10, blank: 10 })),
     field(lab('test.dice'), diceCounts(o.dice, (out) => { if (!out) { toast(t('test.dice.bad'), 'warn'); return redraw(); } set('dice', out); })),
-    field(lab('test.quality'), select('q', [[0, t('test.quality.own')], ...[1, 2, 3, 4].map((n) => [n, D.QNAME[n]])], o.q || 0)),
     field(lab('test.tricks'), h('div', {}, h('input', { class: 'b-filter', placeholder: t('build.filter'), oninput: (e) => { find = e.target.value.toLowerCase(); drawTricks(); } }), trickList, count)),
     h('span', { class: 'cap', text: t('test.part.opp') }),
     field(lab('test.opp'), select('roster', rosterOpts, o.roster)),

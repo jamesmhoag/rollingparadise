@@ -108,15 +108,13 @@ function tricksTab(own) {
   for (const [type, T] of Object.entries(D.TYPES)) {
     out.push(sec(`${T.name}s`, T.text));
     for (const [id, def] of Object.entries(D.TRICKS)) { if (def.type !== type) continue;
-      const t = { id, q: 1 }, n = own.trick(id);
+      const t = { id }, n = own.trick(id);
       out.push(trickEntry(t, own.run?.cls, [def.early ? dim(tx('library.swift-plays-with-the', { name: D.TYPES[def.early].name })) : null, def.arrange ? dim(tx('library.arrangement-moves-chips-in', { v: def.side === 'opp' ? 'your opponent\'s' : 'your', replace: def.arrange.replace('opp-', '') })) : null], n ? (n > 1 ? tx('library.in-your-book', { n }) : tx('library.in-your-book-2')) : null));
     }
   }
   out.push(sec('Quality', tx('library.quality-common-to-royal')));
-  for (const q of [1, 2, 3, 4]) { const t = { id: 'charge', q };
-    out.push(trickEntry(t, own.run?.cls, [`<b>${D.QROMAN[q]} · ${D.QNAME[q]}</b> ${tx('library.roll-total-trait', { fx: fx(multOf(t)) })}`, dim(tx('library.investments', { fx: fx(multOf({ ...t, id: 'stir' })), qdieText: D.qdieText(q) }))])); }
   out.push(sec('Rarity', tx('library.how-a-trick-is')));
-  const prints = [{ rar: 'basic' }, { rar: 'foil', foil: 1 }, { rar: 'misprint', mis: { die: 'd8' } }, { rar: 'misprint', mis: { count: 3 } }, { rar: 'misprint', mis: { trait: 2 } }, { rar: 'reprint' }].map((x) => ({ id: 'charge', q: 1, ...x }));
+  const prints = [{ rar: 'basic' }, { rar: 'foil', foil: 1 }, { rar: 'misprint', mis: { die: 'd8' } }, { rar: 'misprint', mis: { count: 3 } }, { rar: 'misprint', mis: { trait: 2 } }, { rar: 'reprint' }].map((x) => ({ id: 'charge', ...x }));
   for (const t of prints) out.push(trickEntry(t, own.run?.cls, [`<b>${t.foil ? D.FOIL[1].name : D.RARITY[t.rar].name}</b>`, t.foil ? tx('library.roll-total-on-common', { fx: fx(multOf(t)) }) : t.rar === 'misprint' ? tx('library.this-one', { text: D.RARITY.misprint.text, misText: D.misText(t) }) : t.rar === 'reprint' ? `${D.RARITY.reprint.text}` : D.RARITY.basic.text,
       t.rar === 'reprint' ? dim(Object.entries(D.REPRINT).map(([k, v]) => `${D.TYPES[k].name}: ${v.replace('Older rule: ', '')}`).join(' ')) : null]));
   out.push(sec('Condition', tx('library.condition-sets-only-what')));

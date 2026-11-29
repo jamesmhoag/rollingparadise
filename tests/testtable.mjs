@@ -6,10 +6,10 @@ import { NEW_CHIP } from '../js/content/chipmaker.js';
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); };
 const drain = (g) => { for (const _ of g); }; // eslint-disable-line no-unused-vars
-{ const { bout, ctx } = R.testTable({ cls: 'rascal', floor: 3, tricks: ['charge', 'block'], q: 2, dice: { d8: 4, d12: 1 }, purse: 300, roster: 'gold_bar', rules: false });
+{ const { bout, ctx } = R.testTable({ cls: 'rascal', floor: 3, tricks: ['charge', 'block'], dice: { d8: 4, d12: 1 }, purse: 300, roster: 'gold_bar', rules: false });
   const me = bout.sides[0], o = bout.sides[1];
   ok(ctx.kind === 'test' && ctx.sandbox && bout.rules.sandbox, 'a sandbox test bout');
-  ok(me.cls === 'rascal' && me.book.map((t) => t.id).sort().join() === 'block,charge' && me.book.every((t) => t.q === 2), 'the hero has the chosen class and tricks');
+  ok(me.cls === 'rascal' && me.book.map((t) => t.id).sort().join() === 'block,charge' && me.book.every((t) => !('q' in t)), 'the hero has the chosen class and tricks');
   ok(me.pouch.map((d) => d.type).sort().join() === 'd12,d8,d8,d8,d8', 'and the chosen dice');
   ok(o.name === 'Gold Bar', 'the chosen opponent sits across');
   // chips by hand

@@ -11,7 +11,7 @@ function table(seed = 4, cls = 'technician') {
 }
 // a stack with chips and room on it (positions start full, so take a chip off one)
 function roomy(s) { const x = cells(s).find((y) => B.solidCount(y.cell) >= 2); if (B.capacityLeft(s, x.cell) <= 0) x.cell.chips.pop(); return x; }
-const entry = (id, vals, extra = {}) => ({ uid: 'x' + id, trick: { id, q: 1, up: 0 }, dice: vals.map((v, i) => ({ id: `d${id}${i}`, type: D.TRICKS[id].die, value: v, up: [] })), bid: [], bidValue: 1, state: 'play', lingerLeft: 0, lingerTotal: 0, ...extra });
+const entry = (id, vals, extra = {}) => ({ uid: 'x' + id, trick: { id, up: 0 }, dice: vals.map((v, i) => ({ id: `d${id}${i}`, type: D.TRICKS[id].die, value: v, up: [] })), bid: [], bidValue: 1, state: 'play', lingerLeft: 0, lingerTotal: 0, ...extra });
 
 // ---------- every moved chip has a maker, and the shop does not sell it ----------
 for (const [id, X] of Object.entries(D.SHOP_CHIPS)) {
@@ -118,7 +118,7 @@ for (const id of D.SHOP_IDS()) assert(!D.makerOf(id), `${D.SHOP_CHIPS[id].name} 
 // ---------- whole bouts still run with the new tricks in the books ----------
 for (let seed = 1; seed <= 6; seed++) {
   const run = R.newRun(['hustler', 'rascal', 'technician'][seed % 3], 'standard', seed * 13); R.enterFloor(run, 2); run.purse = 2000;
-  run.tricks.push(...['empower', 'cushion', 'attune', 'tinker', 'echo'].map((id, k) => ({ id, q: 1, up: 0, uid: 'm' + seed + k })));
+  run.tricks.push(...['empower', 'cushion', 'attune', 'tinker', 'echo'].map((id, k) => ({ id, up: 0, uid: 'm' + seed + k })));
   const { bout } = R.startTable(run, R.newPrep(run, 'table', 0));
   for (let t = 0; t < 40 && !bout.over; t++) { autoTurn(bout); drain(B.resolve(bout)); }
   assert(bout.over || bout.turn > 5, 'a bout with maker tricks plays through');

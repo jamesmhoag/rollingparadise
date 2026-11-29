@@ -15,7 +15,7 @@ const entry = (trick, vals, extra = {}) => ({ uid: 'x' + trick.id, trick, dice: 
   const run = R.newRun('hustler', 'standard', 2); R.enterFloor(run, 1);
   assert(run.tricks.every((t) => D.condOf(t) === 'good' && t.rar === 'basic'), 'your first Book is Good, plain prints');
   assert(run.fs.shop.every((it) => D.condOf(it.trick) === 'excellent'), 'tricks off the shelf are Excellent');
-  const t = { id: 'charge', q: 2, wear: 100 }, base = 25 * run.floor * 2;
+  const t = { id: D.TRICK_IDS.find((id) => D.qualityOf(D.TRICKS[id]) === 2), wear: 100 }, base = 25 * run.floor * D.qOf(t);
   assert(R.trickValue(run, t) === base && R.trickValue(run, { ...t, gem: true }) === base * 2 && R.trickValue(run, { ...t, wear: 80 }) === Math.round(base * 0.75) && R.trickValue(run, { ...t, wear: 60 }) === base * 0.5, 'Mint sells at the base, Gem Mint 200%, Excellent 75%, Good 50%');
   run.tricks[0].wear = 10; const n = run.tricks.length, uid = run.tricks[0].uid;
   assert(!R.sellTrick(run, uid) && run.tricks.length === n, 'a Poor trick cannot be sold');
@@ -32,18 +32,18 @@ const entry = (trick, vals, extra = {}) => ({ uid: 'x' + trick.id, trick, dice: 
   assert(t.wear === w0 - 1 && B.multOf(t) === m0, 'a trick loses 1 wear each time it plays, and plays just as hard');
   R.settle(run, { kind: 'intro' }, bout);
   assert(run.tricks.find((x) => x.uid === t.uid).wear === w0 - 1, 'the wear stays with the trick after the bout');
-  const poor = { id: 'charge', q: 1, wear: 0 }; assert(B.multOf(poor) === B.multOf({ id: 'charge', q: 1, wear: 100 }), 'a Poor trick plays forever, at full strength');
+  const poor = { id: 'charge', wear: 0 }; assert(B.multOf(poor) === B.multOf({ id: 'charge', wear: 100 }), 'a Poor trick plays forever, at full strength');
 }
 // ---------- rarity: foil tiers multiply; Upgrade chips step the foil ----------
 {
-  assert(B.trickMult({ id: 'charge', q: 2, foil: 1 }) === 3 && B.trickMult({ id: 'charge', q: 4, foil: 1 }) === 5, 'a Foil plays a tier stronger (no Holo or Prism)');
-  assert(B.trickMult(B.effTrick({ trick: { id: 'charge', q: 1, foil: 1 }, upBoost: 1 })) === 3, 'an Upgrade chip bid plays the trick one tier higher (a Foil and a chip: two)');
+  assert(B.trickMult({ id: 'charge' }) === 1 && B.trickMult({ id: 'topple' }) === 1 && B.trickMult({ id: 'charge', foil: 1 }) === 2 && B.trickMult({ id: 'topple', foil: 1 }) === 2, 'quality has no effect on what a trick does; a Foil plays a tier stronger (no Holo or Prism)');
+  assert(B.trickMult(B.effTrick({ trick: { id: 'charge', foil: 1 }, upBoost: 1 })) === 3, 'an Upgrade chip bid plays the trick one tier higher (a Foil and a chip: two)');
 }
 // ---------- Misprints: a changed die or effect value ----------
 {
-  const t = { id: 'charge', q: 1, rar: 'misprint', mis: { die: 'd8', trait: 3 } };
+  const t = { id: 'charge', rar: 'misprint', mis: { die: 'd8', trait: 3 } };
   assert(D.defOf(t).die === 'd8' && D.TRICKS.charge.die === 'd6', 'a Misprint prints its own die; the plain print is untouched');
-  assert(B.misPlus(t) === 3 && B.misPlus({ id: 'charge', q: 1 }) === 0, 'a Misprint changes the effect value');
+  assert(B.misPlus(t) === 3 && B.misPlus({ id: 'charge' }) === 0, 'a Misprint changes the effect value');
   const { bout, me } = table(5);
   const e = entry(t, [3, 3], { dice: [{ id: 'a', type: 'd6', value: 3 }, { id: 'b', type: 'd6', value: 3 }] }); assert(!B.bonusMet(me, e) && B.bonusMet(me, entry(t, [3, 3])), 'its Bonus asks for its printed die');
   void bout;
@@ -51,34 +51,36 @@ const entry = (trick, vals, extra = {}) => ({ uid: 'x' + trick.id, trick, dice: 
 // ---------- Reprints: older rules ----------
 {
   const { bout, me, opp } = table(6);
-  const plain = { id: 'charge', q: 1 }, re = { ...plain, rar: 'reprint' };
+  const plain = { id: 'charge' }, re = { ...plain, rar: 'reprint' };
   const st = drain(B._test.play(bout, me, entry(re, [2, 3], { paid: [1] })));
   assert(st.filter((x) => /Charge \(/.test(x.text)).length === 2, 'a Reprint plays its roll effect once per die');
   assert(st.filter((x) => /bid/.test(x.text)).length === 1, 'the bid joins the first instance only');
   void opp;
 }
-// ---------- quality: Grand and Royal roll a quality die when drawn ----------
+// ---------- quality: rated from what the trick is, never set, never tiered, no effect ----------
 {
   const { bout, me } = table(7, 'hustler', 3);
-  const t = me.book[0]; t.q = 3; const e = B.draw(bout, me, t.uid);
-  assert(e.qroll >= 1 && e.qroll <= 10, 'a Grand trick rolls a d10 when drawn');
-  const r = e.qroll; B.undraw(bout, me, t.uid); assert(B.draw(bout, me, t.uid).qroll === r, 'drawing it again this turn keeps the roll');
-  const x = entry({ id: 'charge', q: 3 }, [1, 2]);
-  assert(B.trickMult(B.effTrick({ ...x, qroll: 1 })) === 1 && B.trickMult(B.effTrick({ ...x, qroll: 5 })) === 3, 'a dud plays at Common strength; otherwise full Grand strength');
-  assert(B.bonusMet(me, { ...x, qroll: 10 }) && !B.bonusMet(me, { ...x, qroll: 5 }), 'a hot quality die sets off the Bonus whatever the dice');
-  const c = me.book.find((y) => y.q < 3); if (c) assert(B.draw(bout, me, c.uid).qroll == null, 'Common and Fine tricks are reliable: no quality die');
+  const t = me.book[0], e = B.draw(bout, me, t.uid);
+  assert(!('q' in t) && e.qroll === undefined, 'a copy carries no quality and rolls no quality die');
+  assert(D.qOf({ id: 'charge', q: 4 }) === D.qOf({ id: 'charge' }) && D.qOf({ id: 'charge' }) === D.rateTrick(D.TRICKS.charge), 'a stray quality on a copy is ignored: the trick has one quality');
+  assert(B.multOf({ id: 'charge', q: 4 }) === B.multOf({ id: 'charge' }), 'quality does not change the multiplier');
+  const def = D.TRICKS.charge, more = { ...def, count: def.count + 2 }, easier = { ...def, bonus: { ...def.bonus, cond: 'over:2' } }, harder = { ...def, bonus: { ...def.bonus, cond: 'over:12' } };
+  assert(D.rateTrick(more) >= D.rateTrick(def) && D.rateTrick({ ...def, count: 4, die: 'd8' }) > D.rateTrick(def), 'more dice rate higher');
+  assert(D.bonusOdds('over:2', 2, 6) > D.bonusOdds('over:12', 2, 6) && D.rateTrick(easier) >= D.rateTrick(harder), 'an easier Bonus rates higher');
+  assert(D.bonusOdds('match', 2, 6) === 1 / 6 && D.bonusOdds('evens', 2, 6) === 1 / 4, 'the Bonus odds are counted over every face');
+  const ids = D.TRICK_IDS.map((id) => D.TRICKS[id].name); assert(new Set(ids).size === ids.length, 'one of each trick: no tiered versions');
 }
 // ---------- foil packs ----------
 {
   const run = R.newRun('rascal', 'standard', 8); R.enterFloor(run, 2); run.purse = 50000;
   assert(R.packOpen(run, 2) && !R.packOpen(run, 3), 'better sets open with the floors');
   assert(R.packCost(run, 2) > R.packCost(run, 1), 'better sets cost more');
-  for (const q of [1, 2]) assert(R.packCost(run, q) > 5 * R.trickValue(run, { id: 'charge', q, wear: 100 }), 'a pack costs more than its five tricks sell for at Mint');
+  for (const q of [1, 2]) assert(R.packCost(run, q) > 5 * R.trickValue(run, { id: D.TRICK_IDS.find((id) => D.qualityOf(D.TRICKS[id]) === q), wear: 100 }), 'a pack costs more than its five tricks sell for at Mint');
   let rare = 0, gems = 0, all = 0;
   for (let k = 0; k < 40; k++) {
     run.fs.taken = {}; // (a floor's packs are in stock: this test opens many)
     const got = R.buyPack(run, 1 + (k % 2));
-    assert(got.length === 5 && got.every((t) => t.wear === 100 && t.q === D.qualityOf(D.TRICKS[t.id])), 'a pack holds five Mint tricks, each at its own quality: there are no tiered copies');
+    assert(got.length === 5 && got.every((t) => t.wear === 100 && !('q' in t)), 'a pack holds five Mint tricks, each at its own quality: there are no tiered copies');
     assert(['misprint', 'reprint'].includes(got[4].rar) || got[4].foil === 1, 'one of them is a rarer print');
     rare += got.filter((t) => t.rar !== 'basic').length; gems += got.filter((t) => t.gem).length; all += 5;
   }
@@ -91,7 +93,7 @@ const entry = (trick, vals, extra = {}) => ({ uid: 'x' + trick.id, trick, dice: 
   const run = R.newRun('hustler', 'standard', 9); run.tricks = [{ uid: 1, id: 'charge', q: 2, up: 2 }];
   globalThis.localStorage = { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = v; }, removeItem(k) { delete this.s[k]; } };
   R.saveRun(run); const back = R.loadRun();
-  assert(back, 'the save loads'); { const t = back.tricks[0]; assert(t.foil === 1 && t.rar === 'foil' && t.up === undefined && t.wear === D.WEAR.good && B.trickMult(t) === 3, 'an upgraded trick loads as a Foil, a tier stronger'); }
+  assert(back, 'the save loads'); { const t = back.tricks[0]; assert(t.foil === 1 && t.rar === 'foil' && t.up === undefined && t.wear === D.WEAR.good && !('q' in t) && B.trickMult(t) === 2, 'an upgraded trick loads as a Foil, a tier stronger (its old tier is gone: one quality per trick)'); }
 }
 // ---------- passes: one slot per wallet, the Bouncer, and passes kept with the wallet ----------
 {

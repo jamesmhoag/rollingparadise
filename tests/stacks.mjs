@@ -29,7 +29,7 @@ const die = (id, type, value) => ({ id, type, value, up: [], t: 1 });
 // ---------- no Trait: a bid trick with no dice plays its roll effect at the bid's value ----------
 {
   const { bout, me, opp } = table(12);
-  const e = { uid: 'z', trick: { id: 'charge', q: 1 }, dice: [], bid: [], bidValue: 3, paid: [3], state: 'play', stack: [], target: B.validTargets(bout, me, { trick: { id: 'charge', q: 1 }, dice: [], state: 'bid' })[0] };
+  const e = { uid: 'z', trick: { id: 'charge' }, dice: [], bid: [], bidValue: 3, paid: [3], state: 'play', stack: [], target: B.validTargets(bout, me, { trick: { id: 'charge' }, dice: [], state: 'bid' })[0] };
   const w0 = B.worth(opp), st = drain(B._test.play(bout, me, e));
   assert(st.some((x) => /Charge \(3¢ bid\)/.test(x.text)), 'the fee is the bid\'s value');
   assert(!D.TYPES.expense.trait && !D.TYPES.insurance.traitText, 'types carry no Trait any more');
@@ -38,10 +38,10 @@ const die = (id, type, value) => ({ id, type, value, up: [], t: 1 });
 // ---------- lingering: stacked copies, one bid, a copy a turn ----------
 {
   const { bout, me } = table(13);
-  const [a, b] = [0, 1].map((k) => ({ uid: 900 + k, id: 'charge', q: 1, wear: 74, rar: k ? 'foil' : 'basic', ...(k ? { foil: 1 } : {}) }));
+  const [a, b] = [0, 1].map((k) => ({ uid: 900 + k, id: 'charge', wear: 74, rar: k ? 'foil' : 'basic', ...(k ? { foil: 1 } : {}) }));
   me.book.push(a, b); me.tip.trickery = 5;
   const e = B.draw(bout, me, a.uid);
-  assert(!B.canStackOn(me, { id: 'mug', q: 1 }, e) && !B.canStackOn(me, { id: 'charge', q: 2 }, e), 'only a copy at the same quality stacks');
+  assert(!B.canStackOn(me, { id: 'mug' }, e), 'only a copy of the same trick stacks');
   assert(B.draw(bout, me, b.uid, e.uid) === e && e.trick.uid === b.uid && e.stack.length === 1, 'drawing a copy onto it stacks it: the new copy on top');
   B.undraw(bout, me, e.uid); assert(e.trick.uid === a.uid && !e.stack.length && me.book.includes(b), 'undo takes the top copy back');
   B.draw(bout, me, b.uid, e.uid);
@@ -59,8 +59,8 @@ console.log('ok, stacks: bid before dice, one size of dice per trick, Bonus dice
 {
   const { bout, me, opp } = table(21);
   const tgt = { side: 0, r: me.dims.meterRows, c: 1 };
-  const mine = { uid: 'm', trick: { id: 'cushion', q: 1 }, dice: [die('m1', 'd6', 3)], bid: [], bidValue: 1, paid: [1], state: 'play', stack: [], target: { ...tgt, side: 0 } };
-  const theirs = { uid: 't', trick: { id: 'charge', q: 1 }, dice: [die('t1', 'd6', 3)], bid: [], bidValue: 1, paid: [1], state: 'play', stack: [], target: { side: 0, r: tgt.r, c: tgt.c } };
+  const mine = { uid: 'm', trick: { id: 'cushion' }, dice: [die('m1', 'd6', 3)], bid: [], bidValue: 1, paid: [1], state: 'play', stack: [], target: { ...tgt, side: 0 } };
+  const theirs = { uid: 't', trick: { id: 'charge' }, dice: [die('t1', 'd6', 3)], bid: [], bidValue: 1, paid: [1], state: 'play', stack: [], target: { side: 0, r: tgt.r, c: tgt.c } };
   const first = B.ownerFirst(bout, [{ s: me, e: mine }, { s: opp, e: theirs }]);
   assert(first.has(mine) && !first.has(theirs), 'two tricks reach one of your spaces: yours plays on it first');
   const far = { ...theirs, target: { side: 0, r: tgt.r, c: (tgt.c + 2) % me.dims.cols } };
@@ -75,7 +75,7 @@ console.log('ok, stacks: bid before dice, one size of dice per trick, Bonus dice
   for (let r = 0; r < me.rows; r++) for (let c = 0; c < C; c++) me.grid[r][c].chips = [];
   const last = me.rows - 1, mk = (v) => ({ id: 7e6 + Math.random() * 1e6 | 0, kind: 'std', value: v });
   me.grid[m][1].chips = [mk(1)]; me.grid[last][1].chips = [mk(5), { id: 7.9e6, kind: 'debt', value: 2 }]; me.grid[m][2].chips = [mk(1)];
-  const e = { uid: 'st', trick: { id: 'settle', q: 1 }, dice: [die('s1', 'd6', 4)], bid: [], bidValue: 0, paid: [], state: 'play', stack: [], target: { side: 0, r: last, c: 1 } };
+  const e = { uid: 'st', trick: { id: 'settle' }, dice: [die('s1', 'd6', 4)], bid: [], bidValue: 0, paid: [], state: 'play', stack: [], target: { side: 0, r: last, c: 1 } };
   drain(B._test.play(bout, me, e));
   assert(me.grid[last][1].chips.filter((ch) => ch.kind === 'std').length === 2 && !me.grid[m][1].chips.length, 'the column\'s chips gather onto the targeted space');
   assert(!me.grid[last][1].chips.some((ch) => ch.kind === 'debt'), 'its Debt is cleared');
@@ -92,7 +92,7 @@ console.log('ok, stacks: bid before dice, one size of dice per trick, Bonus dice
   for (let r = 0; r < me.rows; r++) for (let c = 0; c < me.dims.cols; c++) me.grid[r][c].chips = [];
   const a = { id: 7.1e6, kind: 'std', value: 1 }, b = { id: 7.2e6, kind: 'std', value: 1 }, far = { id: 7.3e6, kind: 'std', value: 1 };
   me.grid[m][0].chips = [a]; me.grid[m + 1][1].chips = [b]; me.grid[m][4].chips = [far];
-  const e = { uid: 'sr', trick: { id: 'stir', q: 1 }, dice: [die('x1', 'd6', 4)], bid: [], bidValue: 0, paid: [], state: 'play', stack: [], target: { side: 0, r: m, c: 0 } };
+  const e = { uid: 'sr', trick: { id: 'stir' }, dice: [die('x1', 'd6', 4)], bid: [], bidValue: 0, paid: [], state: 'play', stack: [], target: { side: 0, r: m, c: 0 } };
   drain(B._test.play(bout, me, e)); drain(B._test.madeWork(bout, me, 'investment'));
   const stir = me.grid[m][0].chips[0];
   assert(stir?.model === 'stir' && stir.mat?.n === 3 && B.solidCount(me.grid[m][0]) === 1, 'it lies under the stack, 3×3, taking no height');

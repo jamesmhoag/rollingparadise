@@ -19,7 +19,7 @@ for (const [id, T] of fxTricks) ok(T.roll.text && T.roll.text === D.MADE_CHIPS[T
 
 { // a trick lays its effect's chip under the stack it is aimed at; the effect is played once, by the chip
   const { bout, me } = table(), x = me.grid.flatMap((row, r) => row.map((cell, c) => ({ r, c, cell }))).find((y) => B.solidCount(y.cell) >= 2);
-  const e = { uid: 1, trick: { id: 'brace', q: 1 }, dice: [{ value: 6, type: 'd8' }, { value: 6, type: 'd8' }], bid: [], bidValue: 0, lingerTotal: 0, lingerLeft: 0, state: 'play', target: { side: 0, r: x.r, c: x.c } };
+  const e = { uid: 1, trick: { id: 'brace' }, dice: [{ value: 6, type: 'd8' }, { value: 6, type: 'd8' }], bid: [], bidValue: 0, lingerTotal: 0, lingerLeft: 0, state: 'play', target: { side: 0, r: x.r, c: x.c } };
   me.run.push(e); me.fz = { ...me.mods }; drain(B._test.play(bout, me, e));
   const mark = x.cell.chips[0];
   ok(mark?.model === 'brace' && mark.spent && mark.power >= 12, 'Brace lays a Brace chip at the bottom of its target, made with the roll');
@@ -29,7 +29,7 @@ for (const [id, T] of fxTricks) ok(T.roll.text && T.roll.text === D.MADE_CHIPS[T
 }
 { // an effect with no aim: its chip goes on its Roller's Bet
   const { bout, me } = table();
-  const e = { uid: 1, trick: { id: 'endure', q: 1 }, dice: [{ value: 4, type: 'd6' }], bid: [], bidValue: 0, lingerTotal: 0, lingerLeft: 0, state: 'play', target: null };
+  const e = { uid: 1, trick: { id: 'endure' }, dice: [{ value: 4, type: 'd6' }], bid: [], bidValue: 0, lingerTotal: 0, lingerLeft: 0, state: 'play', target: null };
   me.run.push(e); me.fz = { ...me.mods }; drain(B._test.play(bout, me, e));
   ok(me.status.resist >= 4, 'Endure resists by its roll');
   ok(me.grid.slice(0, me.dims.meterRows).flat().some((cell) => cell.chips.some((ch) => ch.model === 'endure')), 'and its chip sits on the Bet');
@@ -45,7 +45,7 @@ for (const [id, T] of fxTricks) ok(T.roll.text && T.roll.text === D.MADE_CHIPS[T
 }
 { // a maker still places its effect chips, so many and for so long by the roll
   const { bout, me } = table(), m = me.dims.meterRows, x = me.grid.flatMap((row, r) => row.map((cell, c) => ({ r, c, cell }))).find((y) => y.r >= m && B.solidCount(y.cell) >= 1); x.cell.chips = x.cell.chips.slice(0, 1);
-  const e = { uid: 1, trick: { id: 'cushion', q: 1 }, dice: [{ value: 5, type: 'd6' }, { value: 5, type: 'd6' }], bid: [], bidValue: 0, lingerTotal: 0, lingerLeft: 0, state: 'play', target: { side: 0, r: x.r, c: x.c } };
+  const e = { uid: 1, trick: { id: 'cushion' }, dice: [{ value: 5, type: 'd6' }, { value: 5, type: 'd6' }], bid: [], bidValue: 0, lingerTotal: 0, lingerLeft: 0, state: 'play', target: { side: 0, r: x.r, c: x.c } };
   me.run.push(e); me.fz = { ...me.mods }; drain(B._test.play(bout, me, e));
   ok(x.cell.chips.filter((ch) => ch.shop === 'reducer').length >= 2, 'Cushion places Reducer chips (1, +1 per 5 rolled)');
 }

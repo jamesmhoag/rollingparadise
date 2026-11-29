@@ -24,7 +24,7 @@ function table(seed = 3, cls = 'hustler') {
   const want = B.cOf(me, 'conviction') * B.tipOf(me, 'proficiency');
   B.advance(bout, true); // Roll passed with nothing thrown
   assert(B.powerChips(me).length === 0 && B.powerAhead(me) === want, 'unused rolls are held too, and counted as Power still to come');
-  const e = { uid: 'x', trick: { id: 'charge', q: 1, up: 0 }, dice: [{ id: 'd1', type: 'd6', value: 3, up: [] }], bid: [], bidValue: 1, state: 'play', lingerLeft: 0, lingerTotal: 0 };
+  const e = { uid: 'x', trick: { id: 'charge', up: 0 }, dice: [{ id: 'd1', type: 'd6', value: 3, up: [] }], bid: [], bidValue: 1, state: 'play', lingerLeft: 0, lingerTotal: 0 };
   assert(B.previewTotal(me, e) >= 3 + want, 'while you plan, a preview counts the Power still to come');
   me.mods.boost = 0; drain(B._test.deployHeld(bout, me, 'investment'));
   const pc = B.powerChips(me);
@@ -61,18 +61,18 @@ function table(seed = 3, cls = 'hustler') {
 // ---------- makers aim at the area they belong to ----------
 {
   const { bout, me } = table(9);
-  const inv = { uid: 'm', trick: { id: 'empower', q: 1, up: 0 }, dice: [], bid: [], bidValue: 1, state: 'bid' };
+  const inv = { uid: 'm', trick: { id: 'empower', up: 0 }, dice: [], bid: [], bidValue: 1, state: 'bid' };
   const v = B.validTargets(bout, me, inv);
   assert(v.length && v.every((t) => t.side === 0 && t.r < me.dims.meterRows), 'an Investment maker aims at Meter spaces');
   assert(v.some((t) => !me.grid[t.r][t.c].chips.length), 'empty Meter spaces count: the chip is placed there');
-  const ins = { uid: 'n', trick: { id: 'cushion', q: 1, up: 0 }, dice: [], bid: [], bidValue: 1, state: 'bid' };
+  const ins = { uid: 'n', trick: { id: 'cushion', up: 0 }, dice: [], bid: [], bidValue: 1, state: 'bid' };
   assert(B.validTargets(bout, me, ins).every((t) => B.occupied(me.grid[t.r][t.c])), 'an Insurance maker aims at a stack it protects');
 }
 
 // ---------- the player's default aim: the best target, without touching the bout's dice ----------
 {
   const { bout, me } = table(11);
-  const e = { uid: 'z', trick: { id: 'charge', q: 1, up: 0 }, dice: [{ id: 'd1', type: 'd6', value: 5, up: [] }], bid: [], bidValue: 1, state: 'bid' };
+  const e = { uid: 'z', trick: { id: 'charge', up: 0 }, dice: [{ id: 'd1', type: 'd6', value: 5, up: [] }], bid: [], bidValue: 1, state: 'bid' };
   const st = JSON.stringify(bout.rng), a = bestTarget(bout, me, e, { noise: false }), b2 = bestTarget(bout, me, e, { noise: false });
   assert(a && b2 && a.r === b2.r && a.c === b2.c && JSON.stringify(bout.rng) === st, 'the default aim is the same each time and leaves the random draws alone');
 }
