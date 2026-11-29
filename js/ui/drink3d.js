@@ -77,7 +77,7 @@ export function drinkModel(L, fill) {
   const live = { ice: [], bob: [], top: [] }; let flow = null, bubbles = null, sparks = null, surface = null;
   // ---- what is in it (seen through the vessel) ----
   if (full) {
-    const a = L.liquid.alpha ?? 1, drink = body(B.drink, L.liquid.mat, a < 1 ? L.liquid.color + Math.round(a * 255).toString(16).padStart(2, '0') : L.liquid.color); // (less of its colour: more clear) all.add(drink);
+    const a = L.liquid.alpha ?? 1, drink = body(B.drink, L.liquid.mat, a < 1 ? L.liquid.color + Math.round(a * 255).toString(16).padStart(2, '0') : L.liquid.color); all.add(drink); // (less of its colour: more clear)
     drink.traverse((m) => { if (m.material?.userData?.chromatic) flow = m.material; });
     // two colours, one over the other (a black and tan): the bottom colour rising into the top, as sharp as its blend says
     if (L.liquid.bottom) { const top = new T.Color(L.liquid.color), bot = new T.Color(L.liquid.bottom), P = B.drink.attributes.position, col = new Float32Array(P.count * 3), y0 = -(V.floor - CY), y1 = -(level - CY), soft = 0.08 + L.liquid.blend * 0.9;
@@ -100,7 +100,7 @@ export function drinkModel(L, fill) {
     // boba: pearls in the bottom of it, drifting there and rolling to the low side as it tips
     if (L.boba) all.add(boba(L, V, B, live));
     // ice: rounded cubes, clear and crazed (seen through, the drink round them),
-    const iceTint = '#' + new T.Color(L.liquid.mat === 'liquid' ? L.liquid.color : '#bfe6ff').lerp(new T.Color('#dff4ff'), 0.45).getHexString(); // (floating, their tops just out of the drink)
+    const iceTint = '#' + new T.Color(L.liquid.mat === 'liquid' ? L.liquid.color : '#bfe6ff').lerp(new T.Color('#bfe6ff'), L.liquid.mat === 'liquid' ? 1 - (L.liquid.alpha ?? 1) : 0).lerp(new T.Color('#dff4ff'), 0.45).getHexString(); // (floating, their tops just out of the drink)
     for (let i = 0; i < L.ice; i++) { const s = Math.min(5.4, r * 0.75), g = roundedBox(s, s * 0.22); g.rotateX(0.35 + i * 0.9); g.rotateY(0.6 * i + 0.3);
       const a = i * 2.3 + 0.4, q = Math.max(0, Math.min(r - s * 0.7, r * 0.45)), m = at(body(g, 'ice', iceTint), Math.cos(a) * q, level + s * 0.25 + (i % 2) * s * 0.55, Math.sin(a) * q); all.add(m); live.ice.push({ m, y: m.position.y, ph: i * 1.7 }); }
     // a shot glass sunk in it, of another drink (its glass is seen by its lip: the drink in it shows through the one round it)

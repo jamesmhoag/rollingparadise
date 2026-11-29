@@ -212,7 +212,7 @@ function materialOf(mat, maps, base) {
     // liquids: one you see through (it takes its colour with depth, as a drink does in its glass), and one you do not (milk, cream)
     // (the paler it is, the clearer: water is all but clear, and shines with what it reflects)
     // (less of its colour, alpha below 1: it tints less with depth, down to none: clear as water, the glass behind it bent through it)
-    case 'liquid': { const pale = (c.r + c.g + c.b) / 3; return new T.MeshPhysicalMaterial({ ...common, color: 0xffffff, transmission: 1, thickness: 0.8, ior: 1.33, roughness: 0, attenuationColor: new T.Color(0xffffff).lerp(c, alpha), attenuationDistance: Math.min(80, (0.35 + pale ** 3 * 2.5) / Math.max(0.02, alpha) ** 1.6), specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.01, envMapIntensity: 1.6 + pale * 1.2 }); }
+    case 'liquid': { const pale = 1 - (1 - (c.r + c.g + c.b) / 3) * alpha; return new T.MeshPhysicalMaterial({ ...common, color: 0xffffff, transmission: 1, thickness: 0.8, ior: 1.33, roughness: 0, attenuationColor: alpha > 0.02 ? c : new T.Color(0xffffff), attenuationDistance: Math.min(80, (0.35 + pale ** 3 * 2.5) / Math.max(0.02, alpha) ** 1.3), specularIntensity: 1, ...(alpha < 1 ? { transparent: true, opacity: 0.3 + 0.7 * alpha, depthWrite: false } : {}), clearcoat: alpha >= 1 ? 1 : 0.3 + 0.7 * alpha, clearcoatRoughness: 0.01, envMapIntensity: alpha >= 1 ? 1.6 + pale * 1.2 : 0.7 + 0.9 * alpha }); } // (a clear drink shines only as water does: faintly, the room seen through it)
     case 'cream': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.5, sheenColor: c, ...(alpha < 1 ? { transmission: 1 - alpha, thickness: 0.8, ior: 1.33 } : {}) });
     // a liquid you cannot see through that turns from white to a colour and back, a new colour each time, and a
     // glossy one in its own colour (a syrup, a shot sunk in a drink: drawn so it shows through a clear drink round it)
@@ -343,7 +343,9 @@ function bodyOf(g, mat, tint, maps, vessel) {
   const grp = new T.Group();
   if (vessel && SEE_THROUGH.includes(mat)) { const m = new T.Mesh(g, vesselOf(mat, tint)); m.renderOrder = 2; grp.add(m); return grp; }
   if (mat === 'liquid') { // a drink's depth: its own colour within, lit a little from inside, under the clear surface
-    const deep = new T.Mesh(g, new T.MeshPhysicalMaterial({ side: T.BackSide, color: rich(tint).lerp(new T.Color(tint), 0.5), roughness: 0.55, metalness: 0, envMapIntensity: 0.5, emissive: rich(tint).multiplyScalar(0.3) })); deep.renderOrder = -1; grp.add(deep);
+    // (as much of it as the drink has colour: none in a clear one, a thin veil in a pale one)
+    const al = /^#[0-9a-f]{8}$/i.test(tint) ? parseInt(tint.slice(7), 16) / 255 : 1, tc = al < 1 ? tint.slice(0, 7) : tint;
+    const deep = al <= 0.02 ? null : new T.Mesh(g, new T.MeshPhysicalMaterial({ side: T.BackSide, color: rich(tc).lerp(new T.Color(tc), 0.5), roughness: 0.55, metalness: 0, envMapIntensity: 0.5, emissive: rich(tc).multiplyScalar(0.3), ...(al < 1 ? { transparent: true, opacity: al, depthWrite: false } : {}) })); if (deep) deep.renderOrder = -1; if (deep) grp.add(deep);
   } else if (SEE_THROUGH.includes(mat)) grp.add(mirrorShell(g, mat, tint, maps.normalMap));
   grp.add(new T.Mesh(g, material(mat, maps, tint))); return grp;
 }
