@@ -69,9 +69,16 @@ const turnOf = (m) => flip().multiply(new T.Matrix4().fromArray((m || new DOMMat
 
 // → { root, pose(), w, h, unit, box, over, rest, state(), frame(state, dt, turn) }: frame lays the drink's life (its slosh,
 // its fizz, its steam: in `state`, one for each place it is shown) over the model before a picture of it is drawn
+// A smooth head takes the top of what is poured: the drink stands lower by its thickness, the head on it up to where
+// the drink would have come (and never over the lip). → { th, fill } (the drink's own fill under it), or null.
+function smoothHead(V, fill, L) {
+  if (!L.foam || L.foamStyle !== 'smooth' || fill <= 0.01) return null; const B = turned(V, fill), room = V.floor - B.lip[1];
+  const th = Math.min(0.7 + L.foam * 9, room * 0.6, Math.max(0.5, B.level - B.lip[1] + room * fill * 0.9));
+  return { th, fill: Math.max(0.04, fill - th / room) };
+}
 export function drinkModel(L, fill) {
   T = three(); const root = new T.Group(), all = new T.Group(); all.scale.setScalar(UNIT); root.add(all);
-  const V = VESSELS[L.vessel] || VESSELS.tumbler, B = turned(V, fill), full = !!B.drink, lipR = B.lip[0], lipY = B.lip[1], level = B.level;
+  const V = VESSELS[L.vessel] || VESSELS.tumbler, head = smoothHead(V, fill, L), B = turned(V, head ? head.fill : fill), full = !!B.drink, lipR = B.lip[0], lipY = B.lip[1], level = B.level;
   const clear = full && L.liquid.mat === 'liquid';
   const brim = -(lipY + 1 - CY); // (the highest a tilted drink's surface goes: under the lip)
   const live = { ice: [], bob: [], top: [] }; let flow = null, bubbles = null, sparks = null, surface = null;
@@ -91,7 +98,14 @@ export function drinkModel(L, fill) {
     const r = B.rIn(level) - 0.4;
     if (L.liquid.top) { const g = new T.CylinderGeometry(r, B.rIn(level + 4) - 0.4, 4, 64); const m = at(body(g, 'cream', L.liquid.top), 0, level + 2.1); all.add(m); live.top.push(m); }
     // a head of foam: a low dome, its bubbles sitting in its surface, all of it one piece that rides the drink
-    if (L.foam) { const hgt = r * (0.25 + L.foam * 0.45), g = new T.SphereGeometry(r, 48, 12, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, hgt / r, 1); const head = at(new T.Group(), 0, level + 0.2); head.add(body(g, 'cream', L.foamColor));
+    // or a smooth head: one even layer of fine foam across the glass, from a beer's thin head (a little foam) to a
+    // cappuccino's thick one (a lot), its top just domed, in its own colour (latte art and sprinkles on its top)
+    if (head) { const th = head.th, base = level, dome = 0.3 + th * 0.08, rb = B.rIn(base) - 0.4, rt = B.rIn(base - th) - 0.4;
+      const prof = [[0, th + dome], [rt * 0.55, th + dome * 0.8], [rt * 0.9, th + dome * 0.3], [rt, th], [rb, 0.2], [rb * 0.98, 0], [0, 0]];
+      const g = new T.LatheGeometry(prof.map(([x, y]) => new T.Vector2(x, y)), 72), top0 = at(new T.Group(), 0, base + 0.2); top0.add(body(g, 'foam', L.foamColor));
+      const top = new T.Group(); top.position.y = th; if (L.art) top.add(foamArt(L, rt, dome)); if (L.sprinkles) top.add(sprinkled(L, rt, dome)); top0.add(top);
+      all.add(top0); live.top.push(top0); }
+    else if (L.foam) { const hgt = r * (0.25 + L.foam * 0.45), g = new T.SphereGeometry(r, 48, 12, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, hgt / r, 1); const head = at(new T.Group(), 0, level + 0.2); head.add(body(g, 'cream', L.foamColor));
       for (let i = 0; i < 11; i++) { const a = i * 2.4, q = r * (0.15 + 0.6 * ((i * 37) % 10) / 10), rad = 0.9 + (i % 3) * 0.45, b = body(new T.SphereGeometry(rad, 14, 10), 'cream', '#ffffff'); b.position.set(Math.cos(a) * q, hgt * Math.sqrt(Math.max(0, 1 - (q / r) ** 2)) - rad * 0.45, Math.sin(a) * q); head.add(b); }
       // drawn in the foam (latte art), sprinkled on it, and whipped cream piped on top
       if (L.art) head.add(foamArt(L, r, hgt)); if (L.sprinkles) head.add(sprinkled(L, r, hgt));

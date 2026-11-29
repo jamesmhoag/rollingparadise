@@ -2570,7 +2570,7 @@ export default {
   "gear.f.layer": "Layer on top",
   "help.gear.f.layer": "A second colour floating on it (cream on coffee): on or off, and its colour.",
   "gear.f.foam": "Head",
-  "help.gear.f.foam": "A head of foam, from none (0) to a tall one (1), and its colour.",
+  "help.gear.f.foam": "A head of foam, from none (0) to a tall one (1): a bubbly dome, or a smooth head (a beer's thin one at a little, a cappuccino's thick one at a lot), and its colour.",
   "gear.f.gradient": "Two colours",
   "help.gear.f.gradient": "A bottom colour rising into the drink's colour (a black and tan): on or off, the bottom colour, and how soft the blend is (0 a sharp line, 1 a long fade).",
   "gear.f.art": "Foam art",

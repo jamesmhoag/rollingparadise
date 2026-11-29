@@ -213,6 +213,8 @@ function materialOf(mat, maps, base) {
     // (the paler it is, the clearer: water is all but clear, and shines with what it reflects)
     // (less of its colour, alpha below 1: it tints less with depth, down to none: clear as water, the glass behind it bent through it)
     case 'liquid': { const pale = 1 - (1 - (c.r + c.g + c.b) / 3) * alpha; return new T.MeshPhysicalMaterial({ ...common, color: 0xffffff, transmission: 1, thickness: 0.8, ior: 1.33, roughness: 0, attenuationColor: alpha > 0.02 ? c : new T.Color(0xffffff), attenuationDistance: Math.min(80, (0.35 + pale ** 3 * 2.5) / Math.max(0.02, alpha) ** 1.3), specularIntensity: 1, ...(alpha < 1 ? { transparent: true, opacity: 0.3 + 0.7 * alpha, depthWrite: false } : {}), clearcoat: alpha >= 1 ? 1 : 0.3 + 0.7 * alpha, clearcoatRoughness: 0.01, envMapIntensity: alpha >= 1 ? 1.6 + pale * 1.2 : 0.7 + 0.9 * alpha }); } // (a clear drink shines only as water does: faintly, the room seen through it)
+    // fine foam: a matte, soft-edged froth (a drink's smooth head)
+    case 'foam': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.88, sheen: 0.7, sheenRoughness: 0.6, sheenColor: lift(c, 0.5) });
     case 'cream': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.5, sheenColor: c, ...(alpha < 1 ? { transmission: 1 - alpha, thickness: 0.8, ior: 1.33 } : {}) });
     // a liquid you cannot see through that turns from white to a colour and back, a new colour each time, and a
     // glossy one in its own colour (a syrup, a shot sunk in a drink: drawn so it shows through a clear drink round it)
@@ -476,7 +478,7 @@ function toneMap(mat) {
 // (cloth and hide take no shadow painted into their grain: the light on them is the room's, falling on their relief)
 const CLOTH = new Set(['leather', 'croc', 'snake', 'dragon', 'tape', 'suede', 'velvet', 'fur', 'silk', 'denim', 'canvas', 'wool', 'vinyl', 'paper']);
 const grained = (mat) => { const sf = surfMap(mat); return { map: null, normalMap: grainMap(mat), roughnessMap: sf, aoMap: CLOTH.has(mat) ? null : sf, grained: !!sf }; };
-export const MATERIAL_IDS = [...new Set(['plastic', 'glass', 'metal', 'sparkling', 'glimmering', 'swirling', 'diamond', 'bone', 'liquid', 'cream', 'chromatic', 'syrup', 'gem', ...Object.keys(GRAIN)])]; // every material the renderer knows
+export const MATERIAL_IDS = [...new Set(['plastic', 'glass', 'metal', 'sparkling', 'glimmering', 'swirling', 'diamond', 'bone', 'liquid', 'cream', 'foam', 'chromatic', 'syrup', 'gem', ...Object.keys(GRAIN)])]; // every material the renderer knows
 const SWATCHES = new Map();
 // A picture of the material in a colour, as a URL (a data: image), or null where the renderer is not there (the CSS
 // look stands). The slab is a little pillowed and turned, so the room's lights run across it as they do a die's face.

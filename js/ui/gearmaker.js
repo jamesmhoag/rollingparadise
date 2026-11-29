@@ -11,7 +11,7 @@ import { t } from '../text.js';
 import { cardEl, passEl, drinkEl } from './parts.js';
 import { walletEl, jacketEl } from './gear.js';
 import { finishOn } from './finish.js';
-import { MARK_HOWS, JACKET_BADGES, JACKET_TIES, SILK_PATTERNS, FINISHES, JACKET_CLOSURES, JACKET_CUFFS, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS, DRINK_ART, DRINK_SPRINKLES } from '../content/finishes.js';
+import { MARK_HOWS, JACKET_BADGES, JACKET_TIES, SILK_PATTERNS, FINISHES, JACKET_CLOSURES, JACKET_CUFFS, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_FOAMS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS, DRINK_ART, DRINK_SPRINKLES } from '../content/finishes.js';
 import { packStage } from './gear3d.js';
 import { SYMBOLS } from './symbols.js';
 
@@ -183,7 +183,7 @@ function drinkMaker(i, redraw) {
     field('liquidColor', colour(['look', 'liquid', 'color'], L.liquid.color), ['look', 'liquid', 'color']), field('liquidAlpha', range(['look', 'liquid', 'alpha'], L.liquid.alpha ?? 1, 1, 0.05), ['look', 'liquid', 'alpha']),
     field('gradient', h('span', { class: 'row wrap' }, check(['look', 'liquid', 'gradient'], !!L.liquid.bottom), ...(L.liquid.bottom ? [colour(['look', 'liquid', 'bottom'], L.liquid.bottom), range(['look', 'liquid', 'blend'], L.liquid.blend, 1, 0.05)] : [])), ['look', 'liquid', 'bottom']),
     field('layer', h('span', { class: 'row wrap' }, check(['look', 'liquid', 'layer'], !!L.liquid.top), ...(L.liquid.top ? [colour(['look', 'liquid', 'top'], L.liquid.top)] : [])), ['look', 'liquid', 'top']),
-    field('foam', h('span', { class: 'row wrap' }, range(['look', 'foam'], L.foam, 1, 0.05), ...(L.foam ? [colour(['look', 'foamColor'], L.foamColor)] : [])), ['look', 'foam']),
+    field('foam', h('span', { class: 'row wrap' }, range(['look', 'foam'], L.foam, 1, 0.05), ...(L.foam ? [select(['look', 'foamStyle'], Object.entries(DRINK_FOAMS), L.foamStyle), colour(['look', 'foamColor'], L.foamColor)] : [])), ['look', 'foam']),
     ...(L.foam ? [field('art', h('span', { class: 'row wrap' }, select(['look', 'art'], opt(DRINK_ART), L.art), ...(L.art ? [colour(['look', 'artColor'], L.artColor)] : [])), ['look', 'art'])] : []),
     field('whip', h('span', { class: 'row wrap' }, check(['look', 'whip'], L.whip), ...(L.whip ? [colour(['look', 'whipColor'], L.whipColor)] : [])), ['look', 'whip']),
     field('sprinkles', h('span', { class: 'row wrap' }, select(['look', 'sprinkles'], opt(DRINK_SPRINKLES), L.sprinkles), ...(L.sprinkles === 'one' ? [colour(['look', 'sprinkleColor'], L.sprinkleColor)] : [])), ['look', 'sprinkles']),
