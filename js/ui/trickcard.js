@@ -65,7 +65,7 @@ export function trickCardHtml(t, viewerCls, live = '') {
   const bonusFor = def.cls ? ` <i class="tk-for">${esc(tx(classOk ? 'tk.bonus.cls' : 'tk.bonus.cls.only', { name: D.CLASSES[def.cls]?.name || def.cls }))}</i>` : '';
   sizeCards();
   return `<div class="tk-card ${printCls(t)} ${classOk ? '' : 'wrong-cls'}" style="--tc:${T.color}"><div class="tk-body">
-    <div class="tk-head"><b class="tk-name">${esc(def.name)}</b>${qMarkHtml(t)}</div>
+    <div class="tk-type">${esc(T.name)}</div><div class="tk-head"><b class="tk-name">${esc(def.name)}</b>${qMarkHtml(t)}</div>
     <div class="tk-art-row">${chipHtml}${flavorP('TRICKS', t.id) || `<p class="flavor dim">${esc(T.text)}</p>`}</div>
     <div class="tk-sec"><em>✧ ${tx('tk.trick')} ✧</em><span>${aimText(def)}</span></div>
     <div class="tk-sec ${misRoll ? 'off' : ''}"><em>⚄ ${tx('tk.roll')}</em><span>${esc(def.roll.text)}${t.mis?.trait ? ` <b class="tk-mis">${t.mis.trait > 0 ? '+' : ''}${t.mis.trait}</b>` : ''}</span></div>

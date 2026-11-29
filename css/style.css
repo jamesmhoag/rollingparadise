@@ -1156,6 +1156,8 @@ table.b-shop { border-collapse: collapse; width: 100%; font-size: 12px; margin-t
 /* the full card */
 .tk-card { width: 270px; padding: 9px 11px 10px; border-radius: 11px; background: linear-gradient(180deg, #221748, #0e0a24); border: 2px solid color-mix(in srgb, var(--tc) 70%, #000); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); color: var(--cream, #f3ead2); position: relative; overflow: hidden; }
 #tooltip .tk-card { margin: -2px -4px; }
+/* the phase a trick plays in: a top-weighted edge in its type's colour, and its name small over the trick's */
+.tk-card { border-top: 7px solid var(--tc); } .tk-type { margin: -3px 0 1px; font-size: 10.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: color-mix(in srgb, var(--tc) 70%, #fff); opacity: .8; }
 .tk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .tk-card .tk-name { font-size: 27px; line-height: 1.05; }
 .tk-card .tk-q b { font-size: 20px; } .tk-card .tk-q i { font-size: 18px; }
 .tk-art-row { display: grid; grid-template-columns: 50px 1fr; gap: 9px; align-items: center; margin: 5px 0 7px; } .tk-art-row .flavor { margin: 0; font-size: 11.5px; }
