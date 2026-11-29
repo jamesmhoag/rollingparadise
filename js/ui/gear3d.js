@@ -176,11 +176,16 @@ function hardware(H) {
       for (const sgn of [1, -1]) { const t = new T.BoxGeometry(3.6 * k, 0.4, 0.4); t.rotateZ(sgn * Math.PI / 4); t.translate(0, 0, 1.35); g.add(body(t, 'canvas', thread)); } return place(g, x, y, z, out); },
     magnet(x, y, z, out) { const g = new T.Group(), r = 4.6 * k; g.add(m(disc(r, 0.9)), m(ring(r - 0.3, 0.35, 0.9)), m(disc(r * 0.5, 1.2))); return place(g, x, y, z, out); },
     // a zip from x0 to x1: its tape, two rows of teeth meeting, the slider and its pull
-    zip(x0, x1, y, z, out) { const g = new T.Group(), len = x1 - x0, tape = new T.BoxGeometry(len, 4 * k, 0.4).translate(len / 2, 0, 0.2); g.add(body(tape, 'canvas', '#1c1c24'));
-      const n = Math.floor(len / (1.1 * k)); g.add(m(merged(Array.from({ length: n }, (_, i) => new T.BoxGeometry(0.8 * k, 1.5 * k, 0.9 * k).translate(i * 1.1 * k + 0.5, (i % 2 ? 0.55 : -0.55) * k, 0.75)))));
-      // (stopped at both ends, where it is sewn to the edge)
-      for (const x of [0.4, len - 0.4]) g.add(m(new T.BoxGeometry(1.6 * k, 3.4 * k, 1.3 * k).translate(x, 0, 0.9)));
-      const sl = len * 0.72; g.add(m(new T.BoxGeometry(3.4 * k, 4.6 * k, 1.6 * k).translate(sl, 0, 1.2)), m(new T.BoxGeometry(2.2 * k, 6 * k, 0.6).translate(sl, -4.6 * k, 1.6)), dark(disc(0.6 * k, 0.8).translate(sl, -5.6 * k, 1.6)));
+    // one half of a zip, from x0 to x1 along an edge at y: its tape sewn along the edge, its teeth standing out past
+    // it (toward `edge`: -1 up, 1 down, in the drawing), every other place so the other half's teeth go between them
+    // (odd: this half takes the other places), stopped at both ends; with `slider`, the slider on its teeth and its pull
+    zipHalf(x0, x1, y, z, out, edge, odd, slider) { const g = new T.Group(), len = x1 - x0, s = out ? edge : -edge, tw = 3.2 * k;
+      g.add(body(new T.BoxGeometry(len, tw, 0.45).translate(len / 2, -s * tw / 2, 0.22), 'canvas', '#1c1c24'));
+      const pitch = 1.2 * k, n = Math.floor(len / pitch);
+      g.add(m(merged(Array.from({ length: n }, (_, i) => i % 2 === (odd ? 1 : 0) ? null : new T.BoxGeometry(0.95 * k, 1.7 * k, 1.0 * k).translate(i * pitch + 0.6, s * 0.55 * k, 0.6)).filter(Boolean))));
+      for (const x of [0.5, len - 0.5]) g.add(m(new T.BoxGeometry(1.4 * k, 2.6 * k, 1.2 * k).translate(x, -s * 0.6 * k, 0.75)));
+      if (slider) { const sl = len * 0.72; g.add(m(new T.BoxGeometry(3.6 * k, 4.2 * k, 1.9 * k).translate(sl, s * 0.6 * k, 1.1)), m(new T.BoxGeometry(1.4 * k, 1.6 * k, 0.9 * k).translate(sl, -s * 1.6 * k, 2.1)));
+        const tab = new T.BoxGeometry(2.4 * k, 6.4 * k, 0.55).translate(sl, -s * 5 * k, 2.3); g.add(m(tab), dark(disc(0.55 * k, 0.8).translate(sl, -s * 6.6 * k, 2.2))); }
       return place(g, x0, y, z, out); },
     // a turn-lock: a plate, its knob, the bar across it
     turnlock(x, y, z, out) { const g = new T.Group(); g.add(m(new T.BoxGeometry(12 * k, 8 * k, 0.8).translate(0, 0, 0.4)), m(ring(5.2 * k, 0.45, 0.8)), m(disc(2.6 * k, 1.8)), m(new T.BoxGeometry(6.4 * k, 1.4 * k, 1).translate(0, 0, 2.2)));
@@ -201,29 +206,61 @@ function merged(geos) {
 function chain(C, pts) {
   const g = new T.Group(), curve = new T.CatmullRomCurve3(pts.map(([x, y, z = 0]) => new T.Vector3(x, -y, z)), false, 'centripetal');
   const R = 2.3, tube = 0.62, long = 1.55, pitch = 2 * (R * long - tube) - tube * 0.9, n = Math.max(4, Math.round(curve.getLength() / pitch));
-  const zAxis = new T.Vector3(0, 0, 1), M = new T.Matrix4();
-  for (let i = 0; i <= n; i++) { const t = i / n, p = curve.getPointAt(t), x = curve.getTangentAt(t).normalize(), y = new T.Vector3().crossVectors(zAxis, x).normalize(), z = new T.Vector3().crossVectors(x, y);
-    const link = new T.TorusGeometry(R, tube, 12, 32); link.scale(long, 1, 1);
-    if (i % 2) M.makeBasis(x, z, y.clone().negate()); else M.makeBasis(x, y, z); link.applyMatrix4(M); link.translate(p.x, p.y, p.z); g.add(body(link, C.mat, C.color)); }
-  for (const t of [0, 1]) { const p = curve.getPointAt(t), d = new T.TorusGeometry(3.4, 0.8, 12, 32, Math.PI * 1.3); d.rotateY(Math.PI / 2); d.translate(p.x, p.y, p.z); g.add(body(d, C.mat, C.color)); }
-  return g;
+  // each link its own piece, laid along the rope its ends hang from (see hang); the rope's nodes as first laid
+  const links = Array.from({ length: n }, () => { const link = new T.TorusGeometry(R, tube, 16, 40); link.scale(long, 1, 1); const b = body(link, C.mat, C.color); g.add(b); return b; });
+  for (const t of [0, 1]) { const p = curve.getPointAt(t), d = new T.TorusGeometry(3.4, 0.8, 14, 36, Math.PI * 1.3); d.rotateY(Math.PI / 2); d.translate(p.x, p.y, p.z); g.add(body(d, C.mat, C.color)); }
+  const nodes = Array.from({ length: n + 1 }, (_, i) => curve.getPointAt(i / n));
+  g.userData.rope = { links, nodes, pitch, a: nodes[0].clone(), b: nodes[n].clone() };
+  layLinks(g.userData.rope, nodes); return g;
+}
+// links laid along a rope's nodes, each between two, each turned a quarter from the last so they interlink
+const Z_AXIS = { v: null };
+function layLinks(rope, nodes) {
+  const z = (Z_AXIS.v ||= new T.Vector3(0, 0, 1)), M = new T.Matrix4(), x = new T.Vector3(), y = new T.Vector3(), w = new T.Vector3();
+  rope.links.forEach((link, i) => { const a = nodes[i], b = nodes[i + 1]; x.subVectors(b, a); if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize();
+    y.crossVectors(Math.abs(x.z) > 0.9 ? new T.Vector3(0, 1, 0) : z, x).normalize(); w.crossVectors(x, y);
+    if (i % 2) M.makeBasis(x, w, y.clone().negate()); else M.makeBasis(x, y, w);
+    link.quaternion.setFromRotationMatrix(M); link.position.addVectors(a, b).multiplyScalar(0.5); });
+}
+// A chain hangs: its ends held on their rings, its links fall with gravity (the room's down, as the piece is turned)
+// and swing when it moves, settling as a chain does. state: its nodes, where they were; turn: the picture's turn.
+const flipY = () => new T.Matrix4().makeScale(1, -1, 1);
+function hang(rope, S, dt, turn) {
+  const n = rope.nodes.length; if (!S.p) { S.p = rope.nodes.map((v) => v.clone()); S.q = rope.nodes.map((v) => v.clone()); }
+  const M = flipY().multiply(new T.Matrix4().fromArray((turn || new DOMMatrix()).toFloat64Array())).multiply(flipY()), down = new T.Vector3(0, -1, 0).transformDirection(M.clone().invert());
+  const steps = Math.max(1, Math.min(4, Math.ceil(dt / 0.016))), h = Math.min(dt, 0.064) / steps, G = 1400, tmp = new T.Vector3();
+  for (let k = 0; k < steps; k++) {
+    for (let i = 1; i < n - 1; i++) { const p = S.p[i], q = S.q[i]; tmp.copy(p); p.addScaledVector(tmp.clone().sub(q), 0.985).addScaledVector(down, G * h * h); q.copy(tmp); }
+    S.p[0].copy(rope.a); S.p[n - 1].copy(rope.b);
+    for (let it = 0; it < 14; it++) for (let i = 0; i + 1 < n; i++) { const a = S.p[i], b = S.p[i + 1], d = tmp.subVectors(b, a), len = d.length() || 1e-6, diff = (len - rope.pitch) / len;
+      const fa = i === 0 ? 0 : i + 1 === n - 1 ? 1 : 0.5, fb = i + 1 === n - 1 ? 0 : i === 0 ? 1 : 0.5;
+      a.addScaledVector(d, diff * fa); b.addScaledVector(d, -diff * fb); }
+  }
+  layLinks(rope, S.p);
+}
+// a model with a chain lives: it is drawn again while it is shown, its chain hanging and swinging (see hang)
+function withRope(M) {
+  let rope = null; M.root.traverse((o) => { if (o.userData?.rope) rope = o.userData.rope; }); if (!rope) return M;
+  return { ...M, live: true, state: () => ({}), frame: (S, dt, turn) => hang(rope, S, dt, turn) };
 }
 
 // a closure: o: { x, flapY, flapOut (z of the outside it is on), flapIn (z of the inside under it), ontoY, ontoZ (where
-// it closes onto, its outside), zip: [x0, x1, y, z] }
+// it closes onto, its outside), zips: [[x0, x1, y, z, edge, odd, slider], …] (a zip's halves) }
 function closure(all, L, o) {
   const H = hardware(L.hardware), c = L.clasp, onto = o.ontoOut !== false; // (onto: on the outside of what it closes onto, or its inside)
   if (c === 'snap') all.add(H.cap(o.x, o.flapY, o.flapOut, true), H.stud(o.x, o.flapY, o.flapIn), H.socket(o.x, o.ontoY, o.ontoZ, onto));
   else if (c === 'button') all.add(H.button(o.x, o.flapY, o.flapOut, true, thread(L.color)), H.socket(o.x, o.ontoY, o.ontoZ, onto));
   else if (c === 'magnet') all.add(H.magnet(o.x, o.flapY, o.flapIn), H.magnet(o.x, o.ontoY, o.ontoZ, onto));
   else if (c === 'turnlock') all.add(H.turnlock(o.x, o.ontoY, o.ontoZ, onto), H.keeper(o.x, o.flapY, o.flapOut, true));
-  else if (c === 'zip') { const [x0, x1, y, z] = o.zip; all.add(H.zip(x0, x1, y, z, true)); }
+  // a zip in two halves, one on the edge of what closes and one on the edge it closes onto, meeting when it is shut
+  else if (c === 'zip') for (const [x0, x1, y, z, edge, odd, slider] of o.zips) all.add(H.zipHalf(x0, x1, y, z, true, edge, odd, slider));
 }
 // what adorns it beside its closure: a chain from a ring at its side (o.x, from y0 to y1, hanging out on o.side), rivets
 // (after the folds are set: it hangs from the side that does not fold, and sags below it as far as its length says)
 function adorn(all, L, o) {
-  if (!L.chain) return; const n = L.chain.links, out = 8 + n * 0.25, sag = 6 + n * 1.1, sx = o.side, z = 3;
-  all.add(chain(L.chain, [[o.x + sx * 1.5, o.y0, z], [o.x + sx * out, o.y0 + sag * 0.5, z + 1], [o.x + sx * out * 0.9, o.y1 + sag, z + 2], [o.x + sx * 1.5, o.y1, z]]));
+  // (its rings just off the side and in front of whatever folds over that side, so it hangs clear of it)
+  if (!L.chain) return; const n = L.chain.links, out = 8 + n * 0.25, sag = 6 + n * 1.1, sx = o.side, z = o.z ?? 3;
+  all.add(chain(L.chain, [[o.x + sx * 4, o.y0, z], [o.x + sx * out, o.y0 + sag * 0.5, z + 1], [o.x + sx * out * 0.9, o.y1 + sag, z + 2], [o.x + sx * 4, o.y1, z]]));
 }
 // rivets on the outside of what shows when it is shut (before the folds are set: they go round with it)
 function rivets(all, L, corners, zOut) { if (!L.rivets) return; const H = hardware({ ...L.hardware, size: L.hardware.size * 0.9 }); for (const [x, y] of corners) all.add(H.rivet(x, y, zOut(x, y) - 0.2, true)); }
@@ -240,7 +277,7 @@ function clutchModel(L, HOLD, K) {
   leaf(-H / 2, H / 2, HOLD.passes, slits.passes, 0); leaf(H / 2 + F, H * 1.5 + F, HOLD.cards, slits.cards, 0);
   const far = H * 1.5 + F - 9, out = (y) => S.zBack(0, y) - 0.3;
   // (what it closes onto faces you on the back leaf's inside, above its slits: under the cap when it is shut)
-  closure(all, L, { x: 0, flapY: far, flapOut: out(far), flapIn: 4.5, ontoY: -H / 2 + 9, ontoZ: 2.2, ontoOut: false, zip: [-W * 0.42, W * 0.42, H * 1.5 + F - 3.5, out(H * 1.5 + F - 4)] });
+  closure(all, L, { x: 0, flapY: far, flapOut: out(far), flapIn: 4.5, ontoY: -H / 2 + 9, ontoZ: 2.2, ontoOut: false, zips: [[-W / 2 + 1.5, W / 2 - 1.5, -H / 2 + 0.4, out(-H / 2 + 2), -1, false, false], [-W / 2 + 1.5, W / 2 - 1.5, H * 1.5 + F - 0.4, out(H * 1.5 + F - 2), 1, true, true]] });
   rivets(all, L, [[-W / 2 + 6, H / 2 + F + 6], [W / 2 - 6, H / 2 + F + 6], [-W / 2 + 6, H * 1.5 + F - 6], [W / 2 - 6, H * 1.5 + F - 6]], S.zBack);
   const fold = folding(all, [{ axis: 'y', from: -H / 2, len: F, sign: -1 }]);
   return hinged({ W, H, F, fold, chainY: [8, 30], box: [W + 18, H * 2 + F + 20], over: [[0, H / 2, W, H / 2], [0, H * 1.5 + F, W, H / 2]], rest: [14, -10] });
@@ -304,7 +341,7 @@ function walletModel(L, notes, HOLD = { cards: 3, passes: 1 }) {
   // (a flap that snaps, buttons, clings or locks shut comes down far enough to close low on the wall in front, below the
   // slits; a zipped one is square, its zip running the width of its edge from side to side)
   if (L.type === 'clasped') { const W = 138, H = 92, wall = 46, Fb = 12, Ft = 23, caps = ['snap', 'button', 'magnet', 'turnlock'].includes(L.clasp);
-    const fl = Math.max(L.flap * 1.5 + 30, caps ? H - wall * 0.45 + 10 : 0), yTop = -H / 2 - Ft - fl, yEnd = H / 2 + Fb + wall, tip = L.clasp === 'zip' ? 3 : Math.min(fl * 0.7, 34);
+    const fl = L.clasp === 'zip' ? H - wall : Math.max(L.flap * 1.5 + 30, caps ? H - wall * 0.45 + 10 : 0), yTop = -H / 2 - Ft - fl, yEnd = H / 2 + Fb + wall, tip = L.clasp === 'zip' ? 3 : Math.min(fl * 0.7, 34);
     const S = sheet(rrect(-W / 2, yTop, W, yEnd - yTop, [tip, tip, 3, 3]), [['y', H / 2 + Fb / 2, 6], ['y', -H / 2 - Ft / 2, 8]]); all.add(skin(S));
     if (L.stitch) all.add(stitches(rrect(-W / 2 + 2.6, yTop + 2.6, W - 5.2, yEnd - yTop - 5.2, [tip - 2, tip - 2, 2, 2]), S.zBack, sew, { under: true }));
     // inside: lined from the flap's tip to the wall's top, a hemmed pocket across the back for the cash, and slots for cards
@@ -322,12 +359,12 @@ function walletModel(L, notes, HOLD = { cards: 3, passes: 1 }) {
     // (where the cap comes down, shut: on the wall folded up in front when the flap reaches it, its socket on the wall's
     // outside; else on the pocketed front inside, above what is in it)
     const out = (y) => S.zBack(0, y) - 0.3, tipY = yTop + 10, land = -H - tipY - Ft, onWall = land >= H / 2 - wall + 5, ontoY = onWall ? H + Fb - land : land;
-    closure(all, L, { x: 0, flapY: tipY, flapOut: out(tipY), flapIn: 0.5, ontoY, ontoZ: onWall ? out(ontoY) : 1.9 + (nP + nC) * 0.75, ontoOut: onWall, zip: [-W / 2 + 1.5, W / 2 - 1.5, yTop + 4, out(yTop + 4)] });
+    closure(all, L, { x: 0, flapY: tipY, flapOut: out(tipY), flapIn: 0.5, ontoY, ontoZ: onWall ? out(ontoY) : 1.9 + (nP + nC) * 0.75, ontoOut: onWall, zips: [[-W / 2 + 1.5, W / 2 - 1.5, yTop + 0.4, out(yTop + 2), -1, false, false], [-W / 2 + 1.5, W / 2 - 1.5, yEnd - 0.4, out(yEnd - 2), 1, true, true]] });
     rivets(all, L, [[-W / 2 + 6, yEnd - 6], [W / 2 - 6, yEnd - 6], [-W / 2 + 6, H / 2 + Fb + 6], [W / 2 - 6, H / 2 + Fb + 6]], S.zBack);
     const fold = folding(all, [{ axis: 'y', from: -H / 2, len: Fb, sign: -1 }, { axis: 'y', from: H / 2, len: Ft, sign: 1 }]);
     // the gussets: a pleat of the lining at each side, between the back and the wall folded up in front of it (set after the fold: they do not fold)
     const deep = (2 * Fb) / Math.PI; for (const sx of [1, -1]) for (const half of [0, 1]) { const g = new T.BoxGeometry(0.5, wall - 3, deep * 0.62); g.rotateY(sx * (half ? -0.6 : 0.6)); all.add(set(g, 'silk', liningC, sx * (W / 2 - 3.2), H / 2 - wall / 2 + 1, deep * (half ? 0.74 : 0.26))); }
-    adorn(all, L, { x: W / 2, y0: -H / 2 + 14, y1: -H / 2 + 40, side: 1 });
+    adorn(all, L, { x: W / 2, y0: -H / 2 + 14, y1: -H / 2 + 40, side: 1, z: 8 });
     return { root, pose: (t) => fold([Math.PI, Math.PI * (1 - t) + 0.22 * t]), w: W, h: H, box: [-18, -Ft - fl - 16, W + (L.chain ? 34 : 24), H + 18 + (L.chain ? 20 : 0)], over: [[0, H - wall + 1, W, wall]], rest: [10, -14], emblem: [12, 8], slits }; }
   if (L.type === 'clutch') return clutchModel(L, HOLD, { all, lining, cash, sleeve, slots, stickOf, slitTops, slits, r, leafSheet, hinged });
   // a billfold: the two leaves are one sheet, folded down its middle
@@ -483,7 +520,7 @@ export async function packStage(L, size) {
 
 // ---------- on the element ----------
 const MODELS = new Map(), queue = []; let busy = false;
-const modelOf = (spec) => { const key = `${spec.kind}|${JSON.stringify(spec.look)}|${spec.notes || 0}|${JSON.stringify(spec.slots || '')}`; if (!MODELS.has(key)) MODELS.set(key, spec.kind === 'wallet' ? walletModel(spec.look, spec.notes || 0, spec.slots) : spec.kind === 'drink' ? drinkModel(spec.look, (spec.notes || 0) / 100) : jacketModel(spec.look)); return MODELS.get(key); };
+const modelOf = (spec) => { const key = `${spec.kind}|${JSON.stringify(spec.look)}|${spec.notes || 0}|${JSON.stringify(spec.slots || '')}`; if (!MODELS.has(key)) MODELS.set(key, spec.kind === 'wallet' ? withRope(walletModel(spec.look, spec.notes || 0, spec.slots)) : spec.kind === 'drink' ? drinkModel(spec.look, (spec.notes || 0) / 100) : jacketModel(spec.look)); return MODELS.get(key); };
 // make these ready ahead of being shown (specs as embody takes): each is built, and drawn once so its shaders are compiled
 // pace(ms, kind): what to wait on between pieces; each thing is made in two, built and then drawn (see dice3d.preload)
 export async function prepare(specs, onProgress = () => {}, pace = () => new Promise((r) => setTimeout(r, 0))) { await load(); T = three(); let done = 0, took;
@@ -573,17 +610,19 @@ function tickLive(now) {
 // out, upright and larger, over the wallet (which stays where it is); a right click puts it back. When the wallet is
 // put down, each goes back where it was.
 const NUDGE = 0.32, PULLED = 0.4; // how far a card pointed at rises, of its height · how wide one pulled out is, of the view
+const CARD_PX = [52, 72], SHOW = 0.34; // a card's size (as css/style.css .gcard draws it), and how much of one stands out of its slit
 function walletLook3d(look, M, spec, V) {
   const { wrap, cv, cx, size, u, near } = V, k = size / (2 * near), dpr = Math.min(2, devicePixelRatio || 1);
   // the view: a square round it shut; open (face on), all of the opened wallet as well, at the same scale
   const open = [(V.bx0 - M.w / 2) * u, -(V.by1 - M.h / 2) * u, (V.bx1 - M.w / 2) * u, -(V.by0 - M.h / 2) * u];
   const full = [Math.min(-near, open[0]), Math.min(-near, open[1]), Math.max(near, open[2]), Math.max(near, open[3])];
-  let t = 0, want = 0, raf = 0;
+  let t = 0, want = 0, raf = 0, life = null, lastAt = 0;
   const viewAt = (q) => [-near, -near, near, near].map((v, i) => v + (full[i] - v) * q);
   const paint = () => { const [x0, y0, x1, y1] = viewAt(t), w = (x1 - x0) * k, hgt = (y1 - y0) * k, pw = Math.round(w * dpr), ph = Math.round(hgt * dpr);
     if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
     Object.assign(cv.style, { position: 'absolute', left: `${(x0 + near) * k}px`, top: `${(near - y1) * k}px`, width: `${w}px`, height: `${hgt}px` });
-    M.pose(t); cx.clearRect(0, 0, pw, ph); cx.drawImage(renderGroup(M.root, { w: pw, h: ph, view: [x0, y0, x1, y1], turn: R }), 0, 0); look.reflow?.(); };
+    M.pose(t); if (M.frame) { const now = performance.now(); M.frame(life ||= M.state(), lastAt ? (now - lastAt) / 1000 : 0, R); lastAt = now; } cx.clearRect(0, 0, pw, ph); cx.drawImage(renderGroup(M.root, { w: pw, h: ph, view: [x0, y0, x1, y1], turn: R }), 0, 0); look.reflow?.(); };
+  if (M.live) alive(wrap, () => paint());
   Object.assign(wrap.style, { width: `${size}px`, height: `${size}px` });
   let R = new DOMMatrix(); Object.defineProperty(look, 'matrix', { get: () => R }); look.setRotation = (m) => { R = m; paint(); };
   const run = (w, done) => { want = w; wrap.closest('.spin-view')?.classList.toggle('opened', w === 1); cancelAnimationFrame(raf); let last = performance.now();
@@ -595,11 +634,14 @@ function walletLook3d(look, M, spec, V) {
   const held = spec.held?.() || { cards: [], passes: [] }, shelf = document.createElement('div'); shelf.className = 'g3-held'; wrap.append(shelf);
   const items = [...held.cards.map((el, i) => ({ el, at: M.slits?.cards[i] })), ...held.passes.map((el, i) => ({ el, at: M.slits?.passes[i] }))].filter((x) => x.el && x.at);
   const homes = new Map(); let showing = false, out = null, up = null;
-  const lay = (x, i) => { const { el, at } = x, ew = el.offsetWidth || 1, eh = el.offsetHeight || 1, side = eh > ew, long = side ? eh : ew, short = side ? ew : eh;
+  // (every card and pass at one scale in a wallet: a card's long side across its slit's width, so a pass (as long) is
+  // drawn at the card's scale too, whatever is measured where; and each sits as far down in its slit as any other,
+  // SHOW of its height standing above the hem)
+  const lay = (x, i) => { const { el, at } = x, wide = el.classList.contains('wide') || !!el.querySelector?.('.gcard.wide'), ew = wide ? CARD_PX[1] : CARD_PX[0], eh = wide ? CARD_PX[0] : CARD_PX[1], side = eh > ew, long = side ? eh : ew, short = side ? ew : eh;
     if (el === out) { const w = size * PULLED, s2 = w / ew; Object.assign(x.hold.style, { left: `${(size - w) / 2}px`, top: `${size * 0.04}px`, width: `${w}px`, height: `${eh * s2}px`, overflow: 'visible', zIndex: 500 });
       el.style.transform = `scale(${s2})`; return; } // out of its slit: upright, larger, over the wallet
     const [ax] = P(at.x0, 0), [bx] = P(at.x1, 0), cw = bx - ax, s1 = cw / long, ch = short * s1, rise = x === up ? ch * NUDGE : 0;
-    const [, top] = P(0, at.top - at.stick), [, hem] = P(0, at.top + 2.2), y = top - rise;
+    const [, hem] = P(0, at.top + 2.2), y = hem - ch * SHOW - rise;
     Object.assign(x.hold.style, { left: `${ax}px`, top: `${y}px`, width: `${cw}px`, height: `${at.loose ? ch : Math.max(2, hem - y)}px`, overflow: at.loose ? 'visible' : 'hidden', zIndex: x === up ? 400 : 200 + Math.round(at.top) });
     el.style.transform = side ? `translate(0px, ${ew * s1}px) rotate(-90deg) scale(${s1})` : `scale(${s1})`; }; // on its side, the long way across the slit
   const place = () => items.forEach(lay);

@@ -13,8 +13,8 @@ const W = 34, H = 46, CY = H / 2, UNIT = 1 / 18;
 const VESSELS = {
   tumbler: { out: [[0, 44], [9.4, 44], [10.1, 43.3], [10.5, 42], [12.6, 9]], floor: 39.6, wall: 1.05 },
   tall: { out: [[0, 44], [7.4, 44], [8.1, 43.3], [8.4, 42], [8.8, 28], [11.4, 5]], floor: 40, wall: 1 },
-  mug: { out: [[0, 42.9], [8.6, 42.9], [9.2, 43.8], [10.4, 44], [11.2, 43], [11.4, 30], [11.2, 15]], floor: 40.8, wall: 1.5, handle: 'mug' },
-  cup: { out: [[0, 41.2], [3.7, 41.2], [4.2, 41.9], [5.5, 41.9], [6.7, 40.7], [11.6, 33.3], [13.6, 25.9]], floor: 39.6, wall: 1.15, handle: 'cup',
+  mug: { out: [[0, 42.9], [8.6, 42.9], [9.2, 43.8], [10.4, 44], [11.2, 43], [11.4, 30], [11.2, 15]], floor: 40.8, wall: 1.5, handle: 'mug', headroom: 1.6 },
+  cup: { out: [[0, 41.2], [3.7, 41.2], [4.2, 41.9], [5.5, 41.9], [6.7, 40.7], [11.6, 33.3], [13.6, 25.9]], floor: 39.6, wall: 1.15, handle: 'cup', headroom: 1.3,
     saucer: [[0, 42.8], [6.1, 42.8], [6.5, 43.6], [7.6, 43.7], [14.6, 42.7], [16.4, 41.1], [16.6, 40.4], [16.1, 40.1], [15.3, 40.4], [9.2, 41.5], [7.4, 41.95], [0, 41.95]] },
   goblet: { out: [[0, 44], [7.8, 44], [8.4, 43.2], [1.8, 41.6], [1.4, 31.5], [5.4, 27.6], [10.8, 19], [10.2, 6.5]], floor: 28.6, wall: 0.85 },
   coupe: { out: [[0, 44], [8.4, 44], [9, 43.2], [1.6, 41.6], [1.3, 26.5], [4.4, 23.4], [14.6, 13], [15.4, 10.6]], floor: 24.6, wall: 0.85 },
@@ -33,7 +33,8 @@ function turned(V, fill) {
   const half = V.wall / 2, roll = Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [lip[0] - half + Math.cos(a) * half, lip[1] - Math.sin(a) * half * 0.9]; });
   const inner = [...bowl.map(([r, y]) => [Math.max(0.2, r - V.wall), y]).reverse(), [0, V.floor]];
   const vessel = spun([...out, ...roll.slice(1), ...inner.slice(1)]);
-  const rIn = (y) => rOut(y) - V.wall, level = V.floor - Math.max(0, Math.min(1, fill)) * (V.floor - lip[1] - 3.2);
+  // (full is near the top: a hot drink in a cup or a mug to just under its lip, a glass with room for what is on it)
+  const rIn = (y) => rOut(y) - V.wall, level = V.floor - Math.max(0, Math.min(1, fill)) * (V.floor - lip[1] - (V.headroom ?? 3.2));
   const side = bowl.filter(([, y]) => y > level).map(([r, y]) => [Math.max(0.1, r - V.wall - 0.12), y]).sort((a, b) => b[1] - a[1]);
   const drink = fill > 0.01 ? spun([[0, V.floor - 0.12], ...side, [rIn(level) - 0.12, level], [rIn(level) * 0.82, level + 0.18], [rIn(level) * 0.4, level + 0.28], [0, level + 0.3]]) : null;
   return { vessel, outside: spun(out), drink, level, rIn, rOut, lip };

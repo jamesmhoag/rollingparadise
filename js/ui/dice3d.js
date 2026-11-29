@@ -58,6 +58,14 @@ function init() {
   panel(12, 11, 0x8c7fa6, 2.4, [0, 0, 5.9], [0, 0, 0]); // a broad soft light behind you: what a polished face turned to you shows
   panel(2, 2, 0xffffff, 9, [3, 3, 5.5], [0, 0, 0]);       // a small hard light: the glint in every polished face
   panel(1.2, 1.2, 0xbfd8ff, 7, [-4, -2, 5], [0, 0, 0]);
+  // the rest of the club: a carpet's warm glow underfoot, a row of marquee bulbs, neon signs on the walls, a bar's lit
+  // shelves, so whatever is polished has somewhere to be (metal, glass, a glossy hide all show it)
+  panel(12, 12, 0x5a2048, 1.2, [0, -5.95, 0], [0, 0, 0]);
+  for (let i = 0; i < 14; i++) panel(0.32, 0.32, 0xffd7a0, 11, [-5.2 + i * 0.8, 4.7, -5.7], [0, 0, 0]);
+  panel(3.2, 0.22, 0xff4fc8, 6, [-3, 3.2, -5.8], [0, 0, 0]); panel(0.22, 2.2, 0xff4fc8, 6, [-4.5, 2.2, -5.8], [0, 0, 0]);
+  panel(2.6, 0.22, 0x4ff0ff, 6, [3.2, 2.4, -5.8], [0, 0, 0]); panel(0.22, 1.8, 0x9b6bff, 6, [5.8, 2.6, -3], [0, 0, 0]);
+  for (let i = 0; i < 3; i++) panel(4.5, 0.12, 0xffb35a, 5, [0.5, -1.4 + i * 0.9, -5.85], [0, 0, 0]);
+  panel(1.4, 0.6, 0x5fe8ff, 7, [5.8, -2.2, 2.5], [0, 0, 0]); panel(1.2, 0.5, 0xff6fd8, 7, [-5.8, -2.6, 2], [0, 0, 0]);
   const pmrem = new T.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(room, 0.015).texture;
   const key = new T.DirectionalLight(0xfff0dc, 2.3); key.position.set(-2.2, 3.2, 4); scene.add(key);
   const rim = new T.DirectionalLight(0x9fd4ff, 0.9); rim.position.set(3, -1.5, -2.5); scene.add(rim);
@@ -204,7 +212,8 @@ function material(mat, maps, base) {
     case 'gem': return refracting(new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.5), metalness: 0.25, roughness: 0, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 3.2, iridescence: 0.8, iridescenceIOR: 2.0, iridescenceThicknessRange: [200, 700], flatShading: true }), c, 2.42);
     case 'ice': return refracting(new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.12), metalness: 0, roughness: 0.01, clearcoat: 1, clearcoatRoughness: 0.01, envMapIntensity: 2.2, iridescence: 0.15, iridescenceIOR: 1.31, normalScale: new T.Vector2(0.55, 0.55) }), c, 1.31);
     case 'glass': return new T.MeshPhysicalMaterial({ ...common, color: 0xffffff, transmission: 1, thickness: 0.9, ior: 1.52, roughness: 0.04, attenuationColor: c, attenuationDistance: 2.2, specularIntensity: 1, clearcoat: 0.4, envMapIntensity: 1.8 });
-    case 'metal': return new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).lerp(new T.Color(0xffffff), 0.35), metalness: 1, roughness: 0.22, envMapIntensity: 2.1, clearcoat: 0.25 });
+    // (polished, brushed fine one way, and full of the room: its lights, its neon, its floor)
+    case 'metal': return new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).lerp(new T.Color(0xffffff), 0.3), metalness: 1, roughness: 0.14, envMapIntensity: 2.7, clearcoat: 0.5, clearcoatRoughness: 0.04, normalScale: new T.Vector2(0.18, 0.18) });
     case 'sparkling': return new T.MeshPhysicalMaterial({ ...common, color: c, metalness: 0.9, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6 });
     // (clear enough to see the light at its heart, with a film of colour that shifts as it turns: not frosted like ice)
     case 'glimmering': return new T.MeshPhysicalMaterial({ ...common, color: 0xffffff, transmission: 0.94, thickness: 0.6, ior: 1.2, roughness: 0.12, attenuationColor: c, attenuationDistance: 2.2, emissive: rich(base).multiplyScalar(0.14), iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [180, 620], clearcoat: 1, clearcoatRoughness: 0.03 });
@@ -221,8 +230,9 @@ function material(mat, maps, base) {
     case 'canvas': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.95, sheen: 0.2, sheenColor: hi(c, 0.5), normalScale: new T.Vector2(1.3, 1.3) });
     case 'wool': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 1, sheen: 0.9, sheenRoughness: 0.8, sheenColor: hi(c, 0.45), normalScale: new T.Vector2(0.9, 0.9) });
     case 'paper': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.82, sheen: 0.15, sheenColor: hi(c, 0.6), normalScale: new T.Vector2(0.35, 0.35) });
-    case 'croc': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.2, normalScale: new T.Vector2(1.6, 1.6) });
-    case 'snake': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.4, clearcoat: 0.45, clearcoatRoughness: 0.25, iridescence: 0.25, normalScale: new T.Vector2(1.2, 1.2) });
+    // the exotic hides: glossy, the scales standing up in the light, their seams dark (the tone map) and their tops polished
+    case 'croc': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('croc'), color: c, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.8, sheen: 0.3, sheenColor: hi(c, 0.4), normalScale: new T.Vector2(2.4, 2.4) });
+    case 'snake': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('snake'), color: c, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.8, iridescence: 0.4, iridescenceIOR: 1.5, normalScale: new T.Vector2(1.8, 1.8) });
     case 'fur': return new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.7), roughness: 1, sheen: 1, sheenRoughness: 0.5, sheenColor: hi(c, 0.5), normalScale: new T.Vector2(1.8, 1.8) });
     case 'vinyl': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.7, normalScale: new T.Vector2(0.15, 0.15) });
     default: return new T.MeshPhysicalMaterial({ ...common, color: maps.map ? 0xffffff : c, roughness: 0.36, clearcoat: 0.6, clearcoatRoughness: 0.12, sheen: 0.15, sheenColor: new T.Color(0xffffff) });
@@ -347,8 +357,14 @@ const GRAIN = {
   wool: (u, v) => cell(Math.floor(u * 70 + Math.sin(v * 40) * 2), Math.floor(v * 70), 7) * 0.6 + cell(Math.floor(u * 200), Math.floor(v * 200), 9) * 0.4,
   vinyl: (u, v) => 0.5 + 0.03 * Math.sin(u * 60) * Math.sin(v * 60),
   paper: (u, v) => cell(Math.floor(u * 240), Math.floor(v * 240), 15) * 0.4 + cell(Math.floor(u * 60), Math.floor(v * 60), 17) * 0.3, // a fine tooth
-  croc: (u, v) => { const f = 7, gx = u * f + Math.sin(v * 9) * 0.12, gy = v * f, ex = Math.abs(gx - Math.round(gx)), ey = Math.abs(gy - Math.round(gy)); return Math.min(1, Math.min(ex, ey) * 5); }, // square scales, deep seams
-  snake: (u, v) => { const f = 16, row = Math.floor(v * f), gx = u * f + (row % 2) * 0.5, x = gx - Math.floor(gx) - 0.5, y = v * f - row - 0.5; return Math.max(0, 1 - (Math.abs(x) * 1.4 + Math.abs(y) * 1.1)) + y * 0.4; }, // rows of lapped scales
+  // crocodile: rows of big domed scales, each a little different, deep seams between, fine pores on them
+  croc: (u, v) => { const f = 4, row = Math.floor(v * f), gx = u * f * (1 + ((row % 3) - 1) * 0.06) + (row % 2) * 0.37, gy = v * f, ex = Math.abs(gx - Math.round(gx)), ey = Math.abs(gy - Math.round(gy));
+    return Math.sqrt(Math.min(1, Math.min(ex, ey) * 4.5)) * 0.95 - cell(Math.floor(u * 300), Math.floor(v * 300), 33) * 0.06; },
+  // snakeskin: rows of small lapped scales, each a low dome rising to its lower edge, where it lies over the next
+  snake: (u, v) => { const f = 10, row = Math.floor(v * f), gx = u * f + (row % 2) * 0.5, x = gx - Math.floor(gx) - 0.5, y = v * f - row - 0.5, d = 1 - (Math.abs(x) * 1.5 + Math.abs(y) * 1.15);
+    return d > 0 ? Math.sqrt(d) * (0.55 + 0.45 * (y + 0.5)) : 0; },
+  // metal: brushed, fine lines running one way
+  metal: (u, v) => cell(Math.floor(u * 3), Math.floor(v * 512), 31) * 0.35 + cell(Math.floor(u * 9), Math.floor(v * 1024), 37) * 0.15,
   fur: (u, v) => cell(Math.floor(u * 150 + v * 22), Math.floor(v * 14), 19) * 0.8 + 0.2 * Math.sin(u * 300), // long hair lying one way
   sparkling: (u, v) => cell(Math.floor(u * 256), Math.floor(v * 256), 11) * 0.9, // flakes: every point tips its own way
   glimmering: (u, v) => cell(Math.floor(u * 256), Math.floor(v * 256), 13) * 0.3,
@@ -357,13 +373,22 @@ const GRAIN = {
     const crack = Math.min(1, (d2 - d1) * 6), pit = cell(Math.floor(u * 40), Math.floor(v * 40), 29) > 0.93 ? 0.4 : 0; return crack * 0.7 + 0.3 - pit; },
 };
 const GRAINS = new Map();
+// a canvas as a texture tiled over a surface (as a grain is)
+const tiled = (cv) => { const tex = new T.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(1.6, 1.6); return tex; };
 function grainMap(mat) {
   if (!GRAIN[mat]) return null; if (GRAINS.has(mat)) return GRAINS.get(mat);
   const N = 256, H = new Float32Array(N * N), f = GRAIN[mat]; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) H[y * N + x] = f(x / N, y / N);
   const cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), img = cx.createImageData(N, N), at = (x, y) => H[((y + N) % N) * N + ((x + N) % N)];
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const n = nrm([(at(x - 1, y) - at(x + 1, y)) * 2.2, (at(x, y - 1) - at(x, y + 1)) * 2.2, 1]), i = (y * N + x) * 4;
     img.data[i] = (n[0] * 0.5 + 0.5) * 255; img.data[i + 1] = (n[1] * 0.5 + 0.5) * 255; img.data[i + 2] = (n[2] * 0.5 + 0.5) * 255; img.data[i + 3] = 255; }
-  cx.putImageData(img, 0, 0); const tex = new T.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(1.6, 1.6); GRAINS.set(mat, tex); return tex;
+  cx.putImageData(img, 0, 0); const tex = tiled(cv); GRAINS.set(mat, tex); return tex;
+}
+// a hide's colour, deeper in its seams and pores and brighter on its scales (multiplying its dye), from its relief
+const TONES = new Map();
+function toneMap(mat) {
+  if (TONES.has(mat)) return TONES.get(mat); const N = 256, f = GRAIN[mat], cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), img = cx.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = Math.max(0, Math.min(1, 0.42 + 0.58 * f(x / N, y / N))) * 255, i = (y * N + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = k; img.data[i + 3] = 255; }
+  cx.putImageData(img, 0, 0); const tex = tiled(cv); tex.colorSpace = T.SRGBColorSpace; TONES.set(mat, tex); return tex;
 }
 export const MATERIAL_IDS = [...new Set(['plastic', 'glass', 'metal', 'sparkling', 'glimmering', 'swirling', 'diamond', 'bone', 'liquid', 'cream', 'chromatic', 'syrup', ...Object.keys(GRAIN)])]; // every material the renderer knows
 const SWATCHES = new Map();
