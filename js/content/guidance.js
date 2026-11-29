@@ -147,6 +147,8 @@ export const GUIDE = {
     how: ['Pick a chip, then hold the mouse on a space to stack it there; sweep to paint several.', 'Insert, Change and Remove work on the chip you point at in a stack; the right button always removes.'] },
   'prep:deploy': { name: 'Deployment', def: 'Where your class starts laying chips.',
     how: ['Nothing to set: it shows where Auto and the steppers start filling your Stake.'] },
+  'prep:bring': { name: 'To the table', def: 'The tricks and dice you bring to this bout.',
+    how: ['Leave out what you will not play so your Book and Pouch are quicker to sort through.', 'What you leave out is still yours, back whenever you bring it.'] },
   'prep:tilts': { name: 'Tilts', def: 'Optional rules for this bout.',
     how: ['Switch Challenges on for more reward and Cheats on for more help.'] },
   'shop:tiers': { name: 'Shop chip tiers', def: 'How shop chips are priced.',

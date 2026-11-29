@@ -267,6 +267,17 @@ export function pocketMoney(run) {
   const J = D.JACKETS[run.jacket], n = Math.max(0, J?.purse | 0); run.pocketed = run.pocketed || [];
   if (!n || run.pocketed.includes(run.jacket)) return 0; run.pocketed.push(run.jacket); run.purse += n; ledger(run, tx('run.pocket-money', { name: J.name }), n); return n;
 }
+// What you bring to a bout: your Book and Pouch less what you leave out (run.leave: trick uids and die ids, set at the
+// Coat Check or when you sit down). What is left out is still yours; it just is not played that match. There is no cap.
+export const leftOut = (run) => (run.leave ||= { tricks: [], dice: [] });
+export const broughtTricks = (run) => run.tricks.filter((x) => !leftOut(run).tricks.includes(x.uid));
+export const broughtDice = (run) => run.dice.filter((x) => !leftOut(run).dice.includes(x.id));
+// leave a trick or a die out of the next bouts, or bring it back (the last of either always comes) → false if refused
+export function toggleBring(run, kind, id) {
+  const L = leftOut(run), list = L[kind], i = list.indexOf(id), bring = kind === 'tricks' ? broughtTricks(run) : broughtDice(run);
+  if (i >= 0) { list.splice(i, 1); return true; }
+  if (bring.length <= 1) return false; list.push(id); return true;
+}
 // the least purse that gets you a seat: the wager, and something to put on the table
 export const buyIn = (run, kind, idx = 0) => wagerOf(run, kind, idx) + Math.max(1, W().minStake ?? 1);
 export const canAfford = (run, kind, idx = 0) => run.purse >= buyIn(run, kind, idx);
@@ -613,7 +624,7 @@ function planGroups(run, counts, resist) {
 // ---------- bouts ----------
 function playerSpec(run, counts, extra = {}, dimsOverride) {
   const st = rollerStats(run, extra), K = D.CLASSES[run.cls];
-  return { name: 'You', title: K.name, cls: run.cls, roller: run.roller || D.rollerOf(run.cls), trait: traitsOf(run), crown: crownWorn(run), sign: D.ROLLERS[run.roller]?.sign || null, tip: st.tip, c: st.c, keep: st.keep, reward: D.JACKETS[run.jacket]?.reward || null, dims: dimsOverride || st.dims, why: dimsOverride ? { note: tx('run.a-bar-table-one') } : dimsWhy(run, extra), deploy: K.deploy, tricks: run.tricks, dice: run.dice,
+  return { name: 'You', title: K.name, cls: run.cls, roller: run.roller || D.rollerOf(run.cls), trait: traitsOf(run), crown: crownWorn(run), sign: D.ROLLERS[run.roller]?.sign || null, tip: st.tip, c: st.c, keep: st.keep, reward: D.JACKETS[run.jacket]?.reward || null, dims: dimsOverride || st.dims, why: dimsOverride ? { note: tx('run.a-bar-table-one') } : dimsWhy(run, extra), deploy: K.deploy, tricks: broughtTricks(run), dice: broughtDice(run),
     plan: { chips: planGroups(run, counts, extra.resist), spacing: run.plan.spacing, stacking: run.plan.stacking, ...(validLayout(run, dimsOverride || st.dims) ? { layout: validLayout(run, dimsOverride || st.dims) } : {}), resistChips: run.cards.map((id) => D.CARDS[id]?.resist).filter(Boolean) }, drink: run.drink && run.drink.sips > 0 ? run.drink : null, ...extra.side };
 }
 const committed = (bout) => sum(bout.sides[0].grid.flat().flatMap((c) => c.chips).filter((ch) => ch.kind === 'std' && !ch.resist), (ch) => ch.value);

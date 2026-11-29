@@ -12,7 +12,7 @@ import { walletEl, jacketEl } from './gear.js';
 import * as D from '../data.js';
 import * as R from '../run.js';
 import { traitRule } from '../bout.js';
-import { planner } from './prep.js';
+import { planner, loadoutBox } from './prep.js';
 import { rollerCard } from './rollercard.js';
 import { trickItem as trickListItem } from './trickcard.js';
 import { cents } from '../util.js';
@@ -343,6 +343,7 @@ function kitPanel() {
       h('span', { class: 'cap', text: tx('floor.position') }), h('p', { class: 'sub', text: tx('floor.bet-rows-and-stake', { meterRows: st.dims.meterRows, barRows: st.dims.barRows, stackMax: st.dims.stackMax, barRows2: st.dims.barRows * 5 * st.dims.stackMax }) }),
       // your starting position, changed here as well as before each bout (it is the one every table starts from)
       (() => { const P = planner(() => ({}), null, { maxW: 300 }); P.update(); return h('div', { class: 'box' }, P.el); })(),
+      h('div', { class: 'box' }, loadoutBox(run)), // what comes to the table: changed here as well as when you sit down
       cursorPicker()))));
 }
 

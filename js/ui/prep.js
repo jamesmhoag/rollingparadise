@@ -10,6 +10,7 @@ import { signOf, dressSign, dressFelt, nameSign } from './sign.js';
 import * as D from '../data.js';
 import * as R from '../run.js';
 import { devPrepRow } from './dev.js';
+import { trickItem as trickListItem } from './trickcard.js';
 import { barCapacity } from '../bout.js';
 import * as B from '../bout.js';
 import { cents, sum } from '../util.js';
@@ -169,6 +170,17 @@ function oppPanel(opp) {
 }
 
 // ---------- commitment ----------
+// What comes to the table: every trick in your Book and die in your Pouch, lit when it comes and dim when it is left
+// out (click to switch). The same choice at the Coat Check and when you sit down; it holds until you change it.
+export function loadoutBox(run, onChange = () => {}) {
+  const box = h('div', { class: 'col loadout' });
+  const draw = () => { const L = R.leftOut(run);
+    const item = (el, kind, id, out) => { el.classList.add('bring'); el.classList.toggle('left-out', out); el.onclick = () => { if (!R.toggleBring(run, kind, id)) return toast(t('prep.bring.last'), 'warn'); sfx('pick'); draw(); onChange(); }; return el; };
+    box.replaceChildren(h('span', { class: 'cap', guide: 'prep:bring', tip: t('prep.bring.tip'), text: t('prep.bring', { tricks: R.broughtTricks(run).length, tn: run.tricks.length, dice: R.broughtDice(run).length, dn: run.dice.length }) }),
+      h('div', { class: 'row wrap bring-tricks' }, ...run.tricks.map((x) => item(trickListItem(x, () => trickTip(x, run.cls)), 'tricks', x.uid, L.tricks.includes(x.uid)))),
+      h('div', { class: 'row wrap bring-dice' }, ...run.dice.map((d) => { const el = dieEl(d); el._tip = () => dieTip(d); el.classList.add('has-tip'); return item(el, 'dice', d.id, L.dice.includes(d.id)); }))); };
+  draw(); return box;
+}
 export function prepScene(root, kind, idx) {
   const run = app.run, fs = run.fs, entry = kind === 'boss' ? fs.boss : fs.tables[idx], opp = entry.opp, prep = R.newPrep(run, kind, idx);
   entry.seen = true;
@@ -201,7 +213,7 @@ export function prepScene(root, kind, idx) {
     h('div', { class: 'prep-main' },
       h('div', { class: 'col' }, h('div', { class: 'box' }, P.el),
         h('div', { class: 'box col' }, h('div', { class: 'row between' }, h('span', { class: 'cap', guide: 'prep:tilts', tip: t('prep.tilts.tip'), text: t('prep.tilts') }), ddBtn), tiltBox)),
-      h('div', { class: 'col' }, oppPanel(opp))),
+      h('div', { class: 'col' }, oppPanel(opp), h('div', { class: 'box' }, loadoutBox(run, sync)))),
     h('div', { class: 'box prep-bar', guide: 'wager', tip: t(R.allIn(kind) ? 'prep.wager.tip.allIn' : 'prep.wager.tip', { base: D.TUNING.wager.base, wager: cents(R.wagerOf(run, kind, idx)), match: D.TUNING.wager.bossMatch ?? 1 }) },
       h('div', { class: 'row', style: { gap: '22px', alignItems: 'baseline' } }, h('span', { class: 'cap', text: t('prep.wager.mult') }), multEl,
         h('span', { class: 'line' }, h('span', { text: t('prep.wager.pos') }), posEl), h('span', { class: 'line' }, h('span', { text: t(R.allIn(kind) ? 'prep.wager.amt.allIn' : 'prep.wager.amt') }), wagerEl), R.allIn(kind) ? null : h('span', { class: 'line' }, h('span', { text: t('prep.wager.kept') }), keptEl), h('span', { class: 'line' }, h('span', { text: t('prep.wager.pays') }), winEl)),
