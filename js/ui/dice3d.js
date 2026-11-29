@@ -195,7 +195,11 @@ const hexRGB = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(c || '') || [0, 'e8e
 // ---------- materials ----------
 const hi = (c, t) => new T.Color(c).lerp(new T.Color(0xffffff), t);
 // (a grain's own roughness map holds the roughness itself, so the material's is 1 under it)
-function material(mat, maps, base) { const m = materialOf(mat, maps, base); if (maps.grained) { m.roughness = 1; m.aoMapIntensity = 1; } return m; }
+// (the clear coat over a surface lies on the same relief as the surface itself: its shine follows the highs and
+// leaves the lows and the slopes turned away, as the colour's does; three.js gives the coat a flat surface otherwise)
+function material(mat, maps, base) { const m = materialOf(mat, maps, base); if (maps.grained) { m.roughness = 1; m.aoMapIntensity = 1; }
+  if (m.normalMap && m.clearcoat > 0) { m.clearcoatNormalMap = m.normalMap; m.clearcoatNormalScale = m.normalScale.clone(); }
+  return m; }
 function materialOf(mat, maps, base) {
   const c = new T.Color(base), common = { map: maps.map, normalMap: maps.normalMap, roughnessMap: maps.roughnessMap, aoMap: maps.aoMap || null, normalScale: new T.Vector2(1, 1),
     ...(maps.paintMap ? { transmissionMap: maps.transmissionMap, emissive: new T.Color(0xffffff), emissiveMap: maps.paintMap, emissiveIntensity: 0.6 } : {}) };
@@ -525,7 +529,11 @@ export function marked(grp, mark, project) {
           ${L.color}`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${L.rough}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          if (markIn) { vec3 mn = markTx.xyz * 2.0 - 1.0; normal = normalize(markFrame(-vViewPosition, normal, vMarkUv) * mn); }`); };
+          if (markIn) { vec3 mn = markTx.xyz * 2.0 - 1.0; normal = normalize(markFrame(-vViewPosition, normal, vMarkUv) * mn); }`)
+        .replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
+          #ifdef USE_CLEARCOAT
+          if (markIn) { vec3 cmn = markTx.xyz * 2.0 - 1.0; clearcoatNormal = normalize(markFrame(-vViewPosition, clearcoatNormal, vMarkUv) * cmn); }
+          #endif`); };
     M.customProgramCacheKey = () => `${key}|mark-${how}`; M.needsUpdate = true; });
   return grp;
 }

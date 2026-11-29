@@ -1314,3 +1314,7 @@ material. A sign's lettering is set and fitted in the room its edging leaves.
 - **The tuxedo**: a new style (shawl lapels in black satin, one button) and a new jacket, the Tuxedo (level 3:
   Charisma and Cunning +2, Balance -1). Worn with it, and with any jacket that wants them: a pleated shirt front with
   studs, a bow tie or a necktie, a pocket square.
+- **The clear coat follows the relief**: a glossy material's clear coat (most of the sharp shine on croc, snake,
+  dragonhide, vinyl, metal, plastic and the dice) lay on a flat surface over the relief, so its shine slid across
+  scales and seams alike as one sheet. It now lies on the same relief (the grain's normals, a die's engraving, a
+  mark's), so the shine catches the highs and the edges turned to the light and leaves the lows.
