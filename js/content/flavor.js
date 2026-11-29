@@ -180,7 +180,7 @@ export const FLAVOR = {
   JACKETS: {
     standard: 'Off the rack, fits everywhere, impresses nobody.', long: 'Down to the knees, with deep pockets for secrets.', leather: 'Black and creaky. The doorman remembers you.',
     bomber: 'Fleece collar, cocky grin.', rain: 'Bright yellow and completely unnecessary indoors.', sports: 'Team colours, perfectly pressed.',
-    suede: 'Soft as butter, ruined by one spilled drink.', down: 'Like wearing a cloud.', reading: 'Elbow patches and a paperback in the pocket.',
+    suede: 'Soft as butter, ruined by one spilled drink.', down: 'Like wearing a cloud.', reading: 'Elbow patches and a paperback in the pocket.', tuxedo: 'It is after five. We may be animals, but we are animals with style.',
     denim: 'Every patch has a story.', regal: 'Purple velvet, gold braid, and a lot of nerve.',
   },
   WALLETS: {

@@ -770,6 +770,7 @@ export const JACKETS = {
   down: { name: 'Down', color: '#e8edf5', effect: 'Comfortable · Fluffy', mods: { versatility: 2, conviction: -1 }, price: 2000000, level: 2 },
   reading: { name: 'Reading', color: '#6b3f6b', effect: 'Thoughtful · Tattered', mods: { depth: 2, cunning: -1 }, price: 2000000, level: 2 },
   denim: { name: 'Denim', color: '#3c5f9e', effect: 'Unique · Convoluted', mods: { balance: 2, charisma: -1 }, price: 2000000, level: 2 },
+  tuxedo: { name: 'Tuxedo', color: '#131316', effect: 'After Five · Black Tie', mods: { charisma: 2, cunning: 2, balance: -1 }, price: 200000000, level: 3 },
   regal: { name: 'Regal', color: '#7a2d7a', effect: 'Royal · Privileged', mods: { balance: 2, versatility: 2, depth: 2 }, price: 20000000000, level: 4 },
 };
 import { CARDS, SHADY, CARD_SHOPS, CARD_KINDS, BUSINESS_LOOK, bizCardId } from './content/cards.js';

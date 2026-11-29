@@ -1,7 +1,7 @@
 // Entry point: boots the stage, owns navigation between screens.
 import { h, fit, initTips, go as show, btn, toast, closePanel, openPanel, guided, watchText } from './ui/core.js';
-import { jacketLook, drinkLook, packLook } from './content/finishes.js';
-import { walletSpec } from './ui/gear.js';
+import { drinkLook, packLook } from './content/finishes.js';
+import { walletSpec, jacketSpec } from './ui/gear.js';
 import { app } from './ui/app.js';
 import { jacketTip } from './ui/parts.js';
 import { hubScene } from './ui/floor.js';
@@ -155,7 +155,7 @@ function warm() {
       // slits, and the notes in them: none, and the saved run's cash), the jackets, every drink at every fill its sips
       // leave it at (full ones first), and every foil pack
       const cash = R.loadRun()?.cash || 0, ids = Object.keys(D.WALLETS), fills = (d) => { const n = Math.max(1, d.max || d.sips || 1); return [...new Set(Array.from({ length: n }, (_, i) => Math.round((100 * (n - i)) / n)))]; };
-      await G3.prepare([...ids.map((id) => walletSpec(id, cash)), ...Object.entries(D.JACKETS).map(([id, J]) => ({ kind: 'jacket', look: jacketLook(id, J) })), ...D.DRINKS.map((d) => ({ kind: 'drink', look: drinkLook(d), notes: 100 })),
+      await G3.prepare([...ids.map((id) => walletSpec(id, cash)), ...Object.keys(D.JACKETS).map(jacketSpec), ...D.DRINKS.map((d) => ({ kind: 'drink', look: drinkLook(d), notes: 100 })),
         ...D.PACKS.map((Pk, q) => (Pk ? { kind: 'pack', look: packLook(q, Pk) } : null)).filter(Boolean), ...ids.map((id) => walletSpec(id, 0)), ...D.DRINKS.flatMap((d) => fills(d).map((f) => ({ kind: 'drink', look: drinkLook(d), notes: f })))], at(0.6, 0.4), P.pace);
     } catch { /* no renderer: the drawn looks stand */ }
     warmth.done = true; warmth.x = 1; warmth.line = 'boot.ready'; warmth.show?.();

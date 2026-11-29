@@ -11,7 +11,7 @@ import { t } from '../text.js';
 import { cardEl, passEl, drinkEl } from './parts.js';
 import { walletEl, jacketEl } from './gear.js';
 import { finishOn } from './finish.js';
-import { FINISHES, JACKET_CLOSURES, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS, DRINK_ART, DRINK_SPRINKLES } from '../content/finishes.js';
+import { MARK_HOWS, JACKET_BADGES, JACKET_TIES, FINISHES, JACKET_CLOSURES, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS, DRINK_ART, DRINK_SPRINKLES } from '../content/finishes.js';
 import { packStage } from './gear3d.js';
 import { SYMBOLS } from './symbols.js';
 
@@ -53,14 +53,18 @@ function pieceForm(F) {
     L.symbol && withMat ? field('symbolMat', F.select(['look', 'symbol', 'mat'], [[null, t('gear.symbol.plain')], ...Object.entries(FINISHES).map(([k, Fi]) => [k, Fi.name])], L.symbol.mat || null), ['look', 'symbol', 'mat']) : null];
   const syms = [[null, t('gear.symbol.none')], ...Object.keys(SYMBOLS).map((k) => [k, k])];
   const preview = (el, key) => h('div', {}, h('span', { class: 'cap', text: t('maker.preview') }), el, h('p', { class: 'sub', text: t(key) }));
-  return { field, colour, mats, made, preview, emblem };
+  // a mark worked into its surface: words, a symbol, and how it is put there
+  const mark = (M) => [h('span', { class: 'cap', text: t('gear.part.mark') }), field('markText', F.text(['look', 'mark', 'text'], M?.text || ''), ['look', 'mark', 'text']),
+    field('markSymbol', F.select(['look', 'mark', 'symbol'], [['', t('gear.symbol.none')], ...Object.keys(SYMBOLS).map((k) => [k, k])], M?.symbol || ''), ['look', 'mark', 'symbol']),
+    field('markHow', F.select(['look', 'mark', 'how'], Object.entries(MARK_HOWS), M?.how || 'engrave'), ['look', 'mark', 'how'])];
+  return { field, colour, mats, made, preview, emblem, mark };
 }
 export function gearMaker(key, redraw) {
   if (key?.[0] === 'p') return packMaker(+key.slice(2), redraw);
   if (key?.[0] === 'd') return drinkMaker(+key.slice(2), redraw);
   const wallet = key?.[0] === 'w', table = wallet ? 'WALLETS' : 'JACKETS', id = key?.slice(2), X = D.TABLES[table]?.[id]; if (!X) return h('p', { class: 'sub', text: t('maker.none') });
   const F = draftForm(D.subPath(table, id), redraw), { set, text, select, check } = F, L = wallet ? walletLook(id, X) : jacketLook(id, X);
-  const { field, colour, made, preview: shown, emblem } = pieceForm(F);
+  const { field, colour, made, preview: shown, emblem, mark } = pieceForm(F);
   const num = (ks, v, lo = 0, hi = 1e12) => F.number(ks, v ?? 0, { min: lo, max: hi, w: '110px', blank: 0 });
   const bounded = (ks, v, b) => F.range(ks, v, { min: LOOK_BOUNDS[b][0], max: LOOK_BOUNDS[b][1] });
   // one part of the piece: what it is made of (or as the piece is) and its colour
@@ -82,7 +86,7 @@ export function gearMaker(key, redraw) {
         field('hwSize', bounded(['look', 'hardware', 'size'], L.hardware.size, 'hwSize'), ['look', 'hardware', 'size']),
         field('chain', h('span', { class: 'row wrap' }, check(['look', 'chain', 'on'], !!L.chain), ...(L.chain ? [select(['look', 'chain', 'mat'], matList.slice(1), L.chain.mat), colour(['look', 'chain', 'color'], L.chain.color)] : [])), ['look', 'chain']),
         ...(L.chain ? [field('links', bounded(['look', 'chain', 'links'], L.chain.links, 'links'), ['look', 'chain', 'links'])] : []),
-        field('rivets', check(['look', 'rivets'], L.rivets), ['look', 'rivets'])])]
+        field('rivets', check(['look', 'rivets'], L.rivets), ['look', 'rivets'])]), ...(L.type === 'clip' ? [] : mark(L.mark))]
       : [field('style', select(['look', 'style'], Object.entries(JACKET_STYLES), L.style), ['look', 'style']), part('sleeves', L.sleeves), part('trim', L.trim),
         field('lining', colour(['look', 'lining'], L.lining || '#000000'), ['look', 'lining']), field('collar', select(['look', 'collar'], Object.entries(JACKET_COLLARS), L.collar), ['look', 'collar']),
         field('closure', select(['look', 'closure'], Object.entries(JACKET_CLOSURES), L.closure), ['look', 'closure']),
@@ -97,7 +101,13 @@ export function gearMaker(key, redraw) {
         field('patch', check(['look', 'patch', 'on'], !!L.patch), ['look', 'patch', 'on']),
         ...(L.patch ? [field('patchTop', text(['look', 'patch', 'top'], L.patch.top), ['look', 'patch', 'top']), field('patchSymbol', select(['look', 'patch', 'symbol'], [['', t('gear.symbol.none')], ...Object.keys(SYMBOLS).map((k) => [k, k])], L.patch.symbol || ''), ['look', 'patch', 'symbol']),
           field('patchBottom', text(['look', 'patch', 'bottom'], L.patch.bottom), ['look', 'patch', 'bottom']),
-          field('patchColors', h('span', { class: 'row wrap' }, colour(['look', 'patch', 'color'], L.patch.color), colour(['look', 'patch', 'ink'], L.patch.ink), colour(['look', 'patch', 'edge'], L.patch.edge)), ['look', 'patch', 'color'])] : [])]),
+          field('patchColors', h('span', { class: 'row wrap' }, colour(['look', 'patch', 'color'], L.patch.color), colour(['look', 'patch', 'ink'], L.patch.ink), colour(['look', 'patch', 'edge'], L.patch.edge)), ['look', 'patch', 'color'])] : []),
+        field('badges', select(['look', 'badges'], Object.entries(JACKET_BADGES), L.journey ? 'journey' : String(L.badges)), ['look', 'badges']),
+        // what is worn with it: a shirt front, a tie, a pocket square
+        h('span', { class: 'cap', text: t('gear.part.worn') }),
+        field('shirt', h('span', { class: 'row wrap' }, check(['look', 'shirtOn'], !!L.shirt), ...(L.shirt ? [colour(['look', 'shirt'], L.shirt)] : [])), ['look', 'shirt']),
+        field('tie', h('span', { class: 'row wrap' }, select(['look', 'tie'], Object.entries(JACKET_TIES), L.tie), ...(L.tie !== 'none' ? [colour(['look', 'tieColor'], L.tieColor)] : [])), ['look', 'tie']),
+        field('square', h('span', { class: 'row wrap' }, check(['look', 'squareOn'], !!L.square), ...(L.square ? [colour(['look', 'square'], L.square)] : [])), ['look', 'square'])]),
     ...emblem(L, true)];
   const sold = [field('price', num(['price'], X.price), ['price']), field('level', num(['level'], X.level, 0, 4), ['level'])]; // what it costs, and the floor it is sold from
   const rules = wallet ? [
@@ -151,7 +161,7 @@ function packMaker(q, redraw) {
 function drinkMaker(i, redraw) {
   const d = D.DRINKS[i]; if (!d) return h('p', { class: 'sub', text: t('maker.none') });
   const F = draftForm(D.subPath('DRINKS', String(i)), redraw), { text, select, check } = F, L = drinkLook(d);
-  const { field, colour, mats, preview: shown } = pieceForm(F);
+  const { field, colour, mats, preview: shown, mark } = pieceForm(F);
   const range = (ks, v, hi, step = 1) => F.range(ks, v, { min: 0, max: hi, step });
   const opt = (o) => [[null, t('gear.drink.none')], ...Object.entries(o)];
   const fields = [
@@ -160,6 +170,7 @@ function drinkMaker(i, redraw) {
     field('mat', mats(['look', 'mat'], L.mat, L.color), ['look', 'mat']), field('vesselColor', colour(['look', 'color'], L.color), ['look', 'color']),
     field('rim', h('span', { class: 'row wrap' }, check(['look', 'rim', 'on'], !!L.rim), ...(L.rim ? [select(['look', 'rim', 'mat'], Object.entries(FINISHES).map(([k, Fi]) => [k, Fi.name]), L.rim.mat), colour(['look', 'rim', 'color'], L.rim.color)] : [])), ['look', 'rim']),
     field('crust', h('span', { class: 'row wrap' }, select(['look', 'crust'], opt(DRINK_CRUSTS), L.crust), ...(L.crust ? [colour(['look', 'crustColor'], L.crustColor)] : [])), ['look', 'crust']),
+    ...mark(L.mark),
     h('span', { class: 'cap', text: t('gear.drink.drink') }), field('liquid', select(['look', 'liquid', 'mat'], Object.entries(DRINK_LIQUIDS), L.liquid.mat), ['look', 'liquid', 'mat']),
     field('liquidColor', colour(['look', 'liquid', 'color'], L.liquid.color), ['look', 'liquid', 'color']),
     field('gradient', h('span', { class: 'row wrap' }, check(['look', 'liquid', 'gradient'], !!L.liquid.bottom), ...(L.liquid.bottom ? [colour(['look', 'liquid', 'bottom'], L.liquid.bottom), range(['look', 'liquid', 'blend'], L.liquid.blend, 1, 0.05)] : [])), ['look', 'liquid', 'bottom']),

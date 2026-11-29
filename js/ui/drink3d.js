@@ -4,7 +4,7 @@
 // when the cup moves on, every colour flowing through a chromatic drink with sparks drifting in it.
 // Its look (content/finishes.js drinkLook) is made in Build mode's Gear maker. Units are the px of a drink's drawing
 // (y down, 34 × 46), scaled into the room by UNIT; the model has no pose. → see drinkModel.
-import { three, body, vesselBody } from './dice3d.js';
+import { three, body, vesselBody, marked } from './dice3d.js';
 
 let T = null;
 const W = 34, H = 46, CY = H / 2, UNIT = 1 / 18;
@@ -119,7 +119,10 @@ export function drinkModel(L, fill) {
     if (L.toy) all.add(toy(L, V, B, live));
   }
   // ---- the vessel, and what is fixed to it ----
-  all.add(vesselBody(B.vessel, L.mat, L.color, clear, B.outside));
+  // (a mark on its side, facing you: etched in the glass, or embossed, engraved or burnt into whatever it is made of)
+  // (on the front of its outer wall, the middle of its height: what faces you and is as far out as the wall goes there)
+  B.vessel.computeBoundingBox(); const bb = B.vessel.boundingBox, cupY = (bb.min.y + bb.max.y) / 2, markSize = (bb.max.x - bb.min.x) * 0.62, out = (x, y, z) => z > 0.35 * Math.hypot(x, z) && Math.hypot(x, z) > B.rIn(CY - y) + 0.1;
+  all.add(marked(vesselBody(B.vessel, L.mat, L.color, clear, B.outside), L.mark, (x, y, z) => (out(x, y, z) ? [0.5 + x / markSize, 0.5 + (y - cupY) / markSize] : null)));
   if (L.rim) { const g = new T.TorusGeometry(lipR - V.wall * 0.5, V.wall * 0.56, 12, 96); g.rotateX(Math.PI / 2); all.add(at(body(g, L.rim.mat, L.rim.color), 0, lipY + 0.6)); }
   if (L.crust) all.add(crust(L.crust, L.crustColor, lipR, lipY, V.wall));
   if (V.handle) all.add(vesselBody(handle(V.handle, B), L.mat, L.color, false));

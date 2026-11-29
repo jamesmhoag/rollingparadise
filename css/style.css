@@ -1697,3 +1697,6 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 /* a strip of tape over the flap's edge (the flat look, where the 3D renderer is not there) */
 .gw-clasp.tape { left: 8%; right: 8%; translate: 0 0; bottom: -6px; height: 12px; border-radius: 1px; background: repeating-linear-gradient(90deg, #c9ced6 0 2px, #b7bcc5 2px 4px); box-shadow: 0 1px 2px rgba(0, 0, 0, .5); clip-path: polygon(0 10%, 2% 0, 98% 8%, 100% 0, 99% 50%, 100% 100%, 1% 92%, 0 100%, 1% 50%); }
 .gw-stud.tape { display: none; }
+/* the flat looks of dragonhide and duct tape (beside the rendered ones) */
+.fin-dragon { --fin-mat: radial-gradient(ellipse 40% 60% at 50% 20%, rgba(255, 255, 255, .22), transparent 70%), repeating-linear-gradient(60deg, rgba(0, 0, 0, .3) 0 1px, transparent 1px 7px), repeating-linear-gradient(-60deg, rgba(0, 0, 0, .3) 0 1px, transparent 1px 7px), linear-gradient(160deg, var(--fc-hi), var(--fc) 45%, var(--fc-lo)); }
+.fin-tape { --fin-mat: repeating-linear-gradient(0deg, rgba(0, 0, 0, .08) 0 1px, transparent 1px 2px), repeating-linear-gradient(90deg, rgba(255, 255, 255, .12) 0 1px, transparent 1px 3px), linear-gradient(165deg, #f4f6f9, var(--fc) 35%, var(--fc-lo) 80%, var(--fc)); }

@@ -21,7 +21,9 @@ export const FINISHES = {
   // cloth, hide, skin and fur
   leather: { name: 'Leather', kind: 'cloth', breaks: 'dull', thick: 2.2, text: 'Pebbled hide with a low sheen.' },
   croc: { name: 'Crocodile', kind: 'cloth', breaks: 'dull', thick: 2.6, text: 'Big square scales with deep seams between.' },
-  snake: { name: 'Snakeskin', kind: 'cloth', breaks: 'dull', thick: 1.8, text: 'Small overlapping scales in rows.' },
+  snake: { name: 'Snakeskin', kind: 'cloth', breaks: 'dull', thick: 1.8, text: 'Small scales like fingernails, each lapping over the ones below.' },
+  dragon: { name: 'Dragonhide', kind: 'cloth', breaks: 'dull', thick: 3, text: 'Big ridged scales, pointed and lapped, a sheen of colour moving over them.' },
+  tape: { name: 'Duct tape', kind: 'cloth', breaks: 'dull', thick: 1.6, text: 'Silver coating over a cloth scrim: half shiny, wholly dependable.' },
   suede: { name: 'Suede', kind: 'cloth', breaks: 'dull', thick: 2, text: 'Brushed and matte: it drinks the light.' },
   velvet: { name: 'Velvet', kind: 'cloth', breaks: 'dull', thick: 2, text: 'Deep pile, bright where it turns to the light.' },
   fur: { name: 'Fur', kind: 'cloth', breaks: 'dull', thick: 3.4, text: 'Long soft hair, lying one way.' },
@@ -50,19 +52,26 @@ export const finishOf = (f) => (f && FINISHES[f.m] ? { m: f.m, color: /^#[0-9a-f
 //   clip      a band over the stack: everything it holds is in plain sight
 export const WALLET_TYPES = { billfold: 'Billfold', clasped: 'Clasped', clutch: 'Clutch', clip: 'Clip' };
 export const WALLET_CLASPS = { snap: 'Snap', button: 'Button', magnet: 'Magnet', zip: 'Zip', tape: 'Duct tape over the seam', turnlock: 'Turn-lock clasp', none: 'None' };
-export const JACKET_STYLES = { blazer: 'Blazer', bomber: 'Bomber', coat: 'Long coat', parka: 'Parka' };
-export const JACKET_COLLARS = { lapel: 'Lapels', stand: 'Stand collar', crew: 'Crew neck', hood: 'Hood' };
+export const JACKET_STYLES = { blazer: 'Blazer', bomber: 'Bomber', coat: 'Long coat', parka: 'Parka', tux: 'Tuxedo' };
+export const JACKET_COLLARS = { lapel: 'Lapels', shawl: 'Shawl lapels', stand: 'Stand collar', crew: 'Crew neck', hood: 'Hood' };
+export const JACKET_TIES = { bow: 'Bow tie', long: 'Necktie', none: 'None' };
+// patches sewn on: none, so many, or as many as the wearer's journey has earned (runs played, floors reached, crowns)
+export const JACKET_BADGES = { 0: 'None', 1: '1', 2: '2', 3: '3', 4: '4', 6: '6', 8: '8', 10: '10', journey: 'As many as your journey has earned' };
 export const JACKET_CLOSURES = { buttons: 'Buttons', zip: 'Zip', open: 'Worn open' };
 // what a style is unless its look says otherwise
 const STYLE = { blazer: { collar: 'lapel', closure: 'buttons', buttons: 2, length: 0, pockets: 2, ribbed: false }, bomber: { collar: 'stand', closure: 'zip', buttons: 0, length: 0, pockets: 2, ribbed: true },
-  coat: { collar: 'lapel', closure: 'buttons', buttons: 3, length: 10, pockets: 2, ribbed: false }, parka: { collar: 'hood', closure: 'zip', buttons: 0, length: 5, pockets: 2, ribbed: false } };
+  coat: { collar: 'lapel', closure: 'buttons', buttons: 3, length: 10, pockets: 2, ribbed: false }, parka: { collar: 'hood', closure: 'zip', buttons: 0, length: 5, pockets: 2, ribbed: false },
+  tux: { collar: 'shawl', closure: 'buttons', buttons: 1, length: 2, pockets: 2, ribbed: false } };
 // bounds for the numbers a look can set (kept to what the drawn shapes can show)
 export const LOOK_BOUNDS = { hwSize: [0.6, 1.6], links: [8, 40], buttons: [0, 4], flap: [8, 26], round: [2, 14], length: [0, 12], pockets: [0, 2], slots: [0, 8], keep: [2, 24], passes: [1, 6] };
-const GUESS = [['leather', 'leather'], ['suede', 'suede'], ['velvet', 'velvet'], ['denim', 'denim'], ['silk', 'silk'], ['royal', 'silk'], ['cloth', 'canvas'], ['bomber', 'canvas'], ['tape', 'vinyl'], ['neon', 'vinyl'], ['rain', 'vinyl'],
+const GUESS = [['leather', 'leather'], ['suede', 'suede'], ['velvet', 'velvet'], ['denim', 'denim'], ['silk', 'silk'], ['royal', 'silk'], ['cloth', 'canvas'], ['bomber', 'canvas'], ['tape', 'tape'], ['dragon', 'dragon'], ['neon', 'vinyl'], ['rain', 'vinyl'],
   ['silver', 'metal'], ['magnetic', 'metal'], ['diamond', 'diamond'], ['down', 'silk'], ['sports', 'silk'], ['long', 'wool'], ['reading', 'wool'], ['standard', 'wool']];
 const guessMat = (name, id) => (GUESS.find(([w]) => `${id} ${name}`.toLowerCase().includes(w)) || [0, 'canvas'])[1];
 const clamp = (k, v, d) => { const [lo, hi] = LOOK_BOUNDS[k]; const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 // a look's emblem: a symbol, its colour and the material it is made of (none: drawn plain)
+// a mark worked into its surface (ui/dice3d.js marked): words and a symbol, etched, embossed, engraved or burnt in
+export const MARK_HOWS = { etch: 'Etched (the shine dulled to a frost)', emboss: 'Embossed (pressed up)', engrave: 'Engraved (cut in)', burn: 'Burnt in' };
+const markOf = (M) => (M && (M.text || M.symbol) ? { text: String(M.text || '').replace(/[\u0000-\u001f]/g, '').slice(0, 14), symbol: typeof M.symbol === 'string' ? M.symbol : '', how: MARK_HOWS[M.how] ? M.how : 'engrave' } : null);
 const emblem = (L) => (L.symbol?.id ? { id: L.symbol.id, color: L.symbol.color || '#ffffff', mat: FINISHES[L.symbol.mat] ? L.symbol.mat : '' } : null);
 // a part of a piece ({ mat, color }): its own, or the piece's
 const part = (P, mat, color) => ({ mat: FINISHES[P?.mat] ? P.mat : mat, color: P?.color || color });
@@ -72,20 +81,24 @@ export function walletLook(id, W = {}) {
   return { type, mat, color, trim: L.trim || '', lining: L.lining || '', glint: !!L.glint, sparkle: !!L.sparkle, wear: L.wear ?? /worn/.test(nm), stitch: L.stitch ?? /leather|cloth/.test(nm),
     clasp: WALLET_CLASPS[L.clasp] ? L.clasp : /zip/.test(nm) ? 'zip' : /tape/.test(nm) ? 'tape' : /magnet/.test(nm) ? 'magnet' : 'snap', // (a chain was once a clasp: it is a chain on a snap now)
     // (a tape closure's strip is classic grey duct tape unless its colour is chosen)
-    hardware: { ...part(L.hardware, 'metal', (L.clasp || (/tape/.test(nm) ? 'tape' : '')) === 'tape' ? '#8f949c' : '#d4dae4'), size: clamp('hwSize', L.hardware?.size, 1) },
+    hardware: { ...part(L.hardware, 'metal', (L.clasp || (/tape/.test(nm) ? 'tape' : '')) === 'tape' ? '#7d828a' : '#d4dae4'), size: clamp('hwSize', L.hardware?.size, 1) },
     chain: (L.chain?.on ?? (L.clasp === 'chain' || /chain/.test(nm))) ? { ...part(L.chain, FINISHES[L.hardware?.mat] ? L.hardware.mat : 'metal', L.hardware?.color || '#d4dae4'), links: clamp('links', L.chain?.links, 22) } : null,
-    rivets: !!L.rivets,
+    rivets: !!L.rivets, mark: markOf(L.mark),
     flap: clamp('flap', L.flap, 15), round: clamp('round', L.round, 6), pocket: part(L.pocket, mat, color), symbol: emblem(L),
     wad: L.wad?.on ? part(L.wad, 'paper', '#8fbf86') : null }; // a clip's wad under its arm: off unless the look turns it on (any material)
 }
 // words a piece carries: at most n characters (a default when none are given; '' left blank)
 const words = (v, n, d) => (typeof v === 'string' ? v : d).replace(/[\u0000-\u001f]/g, '').slice(0, n);
-export function jacketLook(id, J = {}) {
+// journey: how many patches its wearer's journey has earned (ui/gear.js jacketSpec), when its patches follow it
+export function jacketLook(id, J = {}, journey = 0) {
   const L = J.look || {}, nm = `${id} ${J.name || ''}`.toLowerCase(), mat = FINISHES[L.mat] ? L.mat : guessMat(J.name, id), color = L.color || J.color || '#5b6378';
-  const style = JACKET_STYLES[L.style] ? L.style : /long|reading|regal/.test(nm) ? 'coat' : /bomber|down|sports|leather/.test(nm) ? 'bomber' : /rain/.test(nm) ? 'parka' : 'blazer', S = STYLE[style];
+  const style = JACKET_STYLES[L.style] ? L.style : /tux/.test(nm) ? 'tux' : /long|reading|regal/.test(nm) ? 'coat' : /bomber|down|sports|leather/.test(nm) ? 'bomber' : /rain/.test(nm) ? 'parka' : 'blazer', S = STYLE[style];
   return { style, mat, color, lining: L.lining || '', glint: !!L.glint, sparkle: !!L.sparkle, wear: L.wear ?? /worn|reading/.test(nm), ribbed: L.ribbed ?? S.ribbed,
     collar: JACKET_COLLARS[L.collar] ? L.collar : S.collar, closure: JACKET_CLOSURES[L.closure] ? L.closure : S.closure, buttons: clamp('buttons', L.buttons, S.buttons), buttonColor: L.buttonColor || '',
-    length: clamp('length', L.length, S.length), pockets: clamp('pockets', L.pockets, S.pockets), sleeves: part(L.sleeves, mat, color), trim: part(L.trim, mat, L.lining || ''), symbol: emblem(L),
+    length: clamp('length', L.length, S.length), pockets: clamp('pockets', L.pockets, S.pockets), sleeves: part(L.sleeves, mat, color), trim: style === 'tux' && !L.trim ? { mat: 'silk', color: '#0b0b0d' } : part(L.trim, mat, L.lining || ''), symbol: emblem(L),
+    // a tuxedo's shirt front, its tie and the square in its breast pocket (any jacket may have them)
+    shirt: (L.shirtOn ?? (style === 'tux' || !!L.shirt)) ? hex(L.shirt, '#f7f5ef') : null, tie: JACKET_TIES[L.tie] ? L.tie : style === 'tux' ? 'bow' : 'none', tieColor: hex(L.tieColor, '#0b0b0d'), square: (L.squareOn ?? (style === 'tux' || !!L.square)) ? hex(L.square, '#f7f5ef') : null,
+    badges: Math.min(10, L.badges === 'journey' || (L.badges == null && /sports|leather/.test(nm)) ? journey : Math.max(0, L.badges | 0)), journey: L.badges === 'journey' || (L.badges == null && /sports|leather/.test(nm)),
     // patches at the elbows (a reading jacket's, unless turned off), a letter on the chest (a sports jacket's), a club's patch on the back (a leather one's)
     elbows: (L.elbows?.on ?? /reading/.test(nm)) ? part(L.elbows, 'suede', '#5e3d24') : null,
     letter: (L.letter?.on ?? /sports/.test(nm)) ? { text: words(L.letter?.text, 3, 'R').toUpperCase(), mat: FINISHES[L.letter?.mat] ? L.letter.mat : 'wool', color: hex(L.letter?.color, '#f4efe2'), edge: hex(L.letter?.edge, '#c8102e') } : null,
@@ -144,7 +157,7 @@ export function drinkLook(d = {}) {
     crustColor: hex(K.crustColor, CRUST_COLORS[K.crust] || '#ffffff'), art: pick(DRINK_ART, K.art), artColor: hex(K.artColor, '#7a4a2a'), sprinkles: K.sprinkles === 'rainbow' || K.sprinkles === 'one' ? K.sprinkles : null, sprinkleColor: hex(K.sprinkleColor, '#ff5fa8'),
     whip: !!K.whip, whipColor: hex(K.whipColor, '#fffdf6'), boba: Math.max(0, Math.min(30, K.boba | 0)), bobaColor: hex(K.bobaColor, '#3a2416'), bobaMix: !!K.bobaMix,
     gems: Math.max(0, Math.min(3, K.gems | 0)), gemColor: hex(K.gemColor, '#ffffff'), coins: Math.max(0, Math.min(6, K.coins | 0)), coinColor: hex(K.coinColor, '#e8c35a'), fizzColor: hex(K.fizzColor, '#f6fcff'), foamColor: hex(K.foamColor, '#fffaf0'),
-    toy: pick(DRINK_TOYS, K.toy), toyColor: hex(K.toyColor, K.toy === 'diver' ? '#ffd23d' : K.toy === 'duck' ? '#ffd23d' : '#ff7a45') };
+    mark: markOf(K.mark), toy: pick(DRINK_TOYS, K.toy), toyColor: hex(K.toyColor, K.toy === 'diver' ? '#ffd23d' : K.toy === 'duck' ? '#ffd23d' : '#ff7a45') };
 }
 
 // ---------- foil packs ----------

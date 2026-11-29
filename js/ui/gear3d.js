@@ -10,7 +10,7 @@
 //   embody()  puts a model on its element: a picture at rest, drawn live while it opens or turns under the pointer or
 //             in the hand. What a wallet holds stays the real cards and passes, lying in the pockets of the picture.
 // Without WebGL the drawn pieces (ui/gear.js) stand as they are.
-import { load, three, body, renderGroup, inTwo } from './dice3d.js';
+import { load, three, body, renderGroup, inTwo, marked, symbolAt } from './dice3d.js';
 import { shade } from '../util.js';
 import { unfold } from './thing.js';
 import { SYMBOLS } from './symbols.js';
@@ -131,7 +131,7 @@ function wearOf(geo) {
   for (let i = 0; i < n; i++) { const edge = 1 - Math.abs(N.getZ(i)), top = (out ? P.getZ(i) - lo : hi - P.getZ(i)) / span; w[i] = Math.min(1, Math.max(edge * 1.3, top ** 6 * 0.5)); }
   geo.setAttribute('wear', new T.Float32BufferAttribute(w, 1)); return geo;
 }
-const HIDES = ['leather', 'suede', 'croc', 'snake', 'vinyl'];
+const HIDES = ['leather', 'suede', 'croc', 'snake', 'dragon', 'vinyl', 'tape'];
 function worn(grp, geo, mat) {
   if (!geo.attributes.normal || !geo.attributes.position) return; wearOf(geo); const hide = HIDES.includes(mat) ? 1 : 0;
   grp.traverse((m) => { if (!m.isMesh || !m.material || m.material.userData.worn) return; const M = m.material, prev = M.onBeforeCompile, key = M.customProgramCacheKey?.() || '';
@@ -144,7 +144,10 @@ function worn(grp, geo, mat) {
           return mix(mix(mix(wh(i), wh(i + vec3(1, 0, 0)), f.x), mix(wh(i + vec3(0, 1, 0)), wh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(wh(i + vec3(0, 0, 1)), wh(i + vec3(1, 0, 1)), f.x), mix(wh(i + vec3(0, 1, 1)), wh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
         float wornHere() { float blot = wn(vWearAt * 0.11) * 0.55 + wn(vWearAt * 0.37) * 0.3 + wn(vWearAt * 1.3) * 0.15;
           float scratch = smoothstep(0.93, 1.0, abs(sin(dot(vWearAt.xy, vec2(0.83, 0.55)) * 1.7 + wn(vWearAt * 0.2) * 9.0))) * step(0.55, wn(vWearAt * 0.05 + 3.0));
-          return clamp(smoothstep(0.3, 0.85, vWear + (blot - 0.5) * 0.9) + scratch * 0.5, 0.0, 1.0); }
+          // (not even: some stretches of it hard worn and others nearly new, rubbed in streaks the way it is handled, scuffed in spots)
+          float zone = smoothstep(0.28, 0.78, wn(vWearAt * 0.035 + 7.0)), streak = wn(vec3(vWearAt.x * 0.5, vWearAt.y * 0.06, vWearAt.z * 0.5) + 3.0);
+          float scuff = smoothstep(0.88, 0.95, wn(vWearAt * 0.8 + 11.0)) * zone;
+          return clamp(smoothstep(0.3, 0.85, vWear * mix(0.25, 1.6, zone) + (blot - 0.5) * 0.9 + (streak - 0.5) * 0.5 * zone) + scratch * 0.5 * zone + scuff * 0.7, 0.0, 1.0); }
         ` + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
           float wornK = wornHere(); float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
@@ -185,6 +188,13 @@ function folding(root, folds) {
         const nu = f.sign * w[ax], nz = w[2]; w[ax] = f.sign * (nu * c - nz * s); w[2] = nu * s + nz * c; });
       P[i] = v[0]; P[i + 1] = v[1]; P[i + 2] = v[2]; N[i] = w[0]; N[i + 1] = w[1]; N[i + 2] = w[2]; }
     g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true; } };
+}
+// A sheet's grain, turned over past each fold (mirrored about the fold line), so a part that folds over shows its
+// grain the right way up when it is shut (scales point down a flap, as they do down the back), not upside down.
+function turnGrain(geoms, folds) {
+  for (const g of geoms) { const P = g.attributes.position, UV = g.attributes.uv; if (!UV) continue; let k = 0;
+    for (let i = 0; i < P.count && !k; i++) { const x = P.getX(i); if (Math.abs(x) > 1) k = UV.getX(i) / x; } if (!k) continue;
+    for (let i = 0; i < P.count; i++) for (const f of folds) { const ax = f.axis === 'x' ? 0 : 1, p = ax ? P.getY(i) : P.getX(i); if (f.sign * (p - f.from) > 0) { if (ax) UV.setY(i, 2 * f.from * k - UV.getY(i)); else UV.setX(i, 2 * f.from * k - UV.getX(i)); } } }
 }
 const NOTE_GREENS = ['#8fbf86', '#a5cf9a', '#7fb07a', '#b4d8a6'];
 const METAL = '#c9d0dc';
@@ -343,21 +353,31 @@ function grid(x0, x1, y0, y1, nx, ny, at, outward) {
   return surface(pos, uvs, idx);
 }
 function tapeStrip(all, L, W, t) {
-  const tape = L.hardware.mat === 'metal' ? 'vinyl' : L.hardware.mat, color = L.hardware.color, grime = shade(color, 0.55), x0 = -W / 2 + 6, x1 = W / 2 - 6;
+  const tape = L.hardware.mat === 'metal' ? 'tape' : L.hardware.mat, color = L.hardware.color, grime = shade(color, 0.55), x0 = -W / 2 + 6, x1 = W / 2 - 6;
   const rag = (y, side) => side * (1.6 * Math.sin(y * 1.7) + 1.1 * Math.sin(y * 4.3 + 1) + 0.8 * Math.sin(y * 9.1));
   // (s: px along the strip from its far end on the closing piece; past the edge it bends as its kind says)
   const along = (s, x, lift) => { const o = s - TAPE.on, z0 = t.z - 0.25 + lift;
     if (o <= 0) return [x, t.y + t.dir * o, t.zAt(x, t.y + t.dir * o) - 0.25 + lift];
     if (t.curl) { const r = t.curl / 2, half = Math.PI * r; if (o < half) { const a = o / r; return [x, t.y + t.dir * r * Math.sin(a), z0 + r * (1 - Math.cos(a))]; } return [x, t.y - t.dir * (o - half), z0 + 2 * r]; }
-    const k = Math.min(1, o / 4), z1 = t.lie(x, o) - 0.25 + lift; return [x, t.y + t.dir * o, z0 + (z1 - z0) * k * k * (3 - 2 * k)]; };
+    const k = Math.min(1, o / 8), z1 = t.lie(x, o) - 0.25 + lift; return [x, t.y + t.dir * o, z0 + (z1 - z0) * k * k * (3 - 2 * k)]; };
   const span = TAPE.on + TAPE.ext + (t.curl ? Math.PI * t.curl / 2 : 0);
   const at = (lift) => (x, s, u) => { const yy = s, ends = u < 0.5 ? rag(yy, -1) : rag(yy, 1); return along(s, x + ends * (u < 0.02 || u > 0.98 ? 1 : 0), lift); };
   // (its rows run the way dir does: up the drawing, they run against the grid's, which turns its faces round)
-  const outer = grid(x0, x1, 0, span, 24, 28, at(0), t.dir > 0), inner = grid(x0, x1, 0, span, 24, 28, at(0.22), t.dir < 0);
-  all.add(body(outer, tape, color), body(inner, 'canvas', grime));
+  // (thick: its coating stands 0.7 px off its sticky side, and its edges are walls between the two, torn ends and all)
+  const nx = 24, ny = 28, outer = grid(x0, x1, 0, span, nx, ny, at(-0.5), t.dir > 0), inner = grid(x0, x1, 0, span, nx, ny, at(0.2), t.dir < 0), side = body(edges(outer, inner, nx, ny), tape, shade(color, 0.8));
+  side.traverse((m) => { if (m.isMesh) m.material.side = T.DoubleSide; });
+  all.add(body(outer, tape, color), body(inner, 'canvas', grime), side);
   // where it lay: a film of grimy glue, in blotches, on what it was stuck to (seen when it is lifted)
   const [r0, r1] = t.residue, g = grid(x0 - 1, x1 + 1, r0, r1, 20, 6, (x, y) => [x, y, t.ontoZ(x, y)], t.ontoOut), uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (i % 21) / 20, Math.floor(i / 21) / 6); all.add(residue(g));
+}
+// the walls round the edge of a thick strip: between the edge of one grid of points and the same edge of another
+function edges(a, b, nx, ny) {
+  const ring = []; for (let i = 0; i <= nx; i++) ring.push(i); for (let j = 1; j <= ny; j++) ring.push(j * (nx + 1) + nx); for (let i = nx - 1; i >= 0; i--) ring.push(ny * (nx + 1) + i); for (let j = ny - 1; j > 0; j--) ring.push(j * (nx + 1));
+  const A = a.attributes.position, B = b.attributes.position, pos = [], idx = [];
+  ring.forEach((v) => pos.push(A.getX(v), A.getY(v), A.getZ(v), B.getX(v), B.getY(v), B.getZ(v)));
+  for (let k = 0; k < ring.length; k++) { const p = k * 2, q = ((k + 1) % ring.length) * 2; idx.push(p, q, p + 1, q, q + 1, p + 1); }
+  return surface(pos, new Array((pos.length / 3) * 2).fill(0), idx);
 }
 let GLUE = null;
 function residue(geo) {
@@ -385,8 +405,8 @@ function rivets(all, L, corners, zOut) { if (!L.rivets) return; const H = hardwa
 // the passes and the front leaf (folded down toward you) the cards, two columns of slits on each. Its closure is on the
 // front leaf's outside at its far edge, closing onto the back leaf's inside at its top.
 function clutchModel(L, HOLD, K) {
-  const { all, lining, cash, sleeve, slots, stickOf, slitTops, slits, r, leafSheet, hinged } = K, W = 176, H = 68, F = 12;
-  const S = leafSheet(-W / 2, -H / 2, W, H * 2 + F, ['y', -(H / 2 + F / 2), 7]);
+  const { all, lining, cash, sleeve, slots, stickOf, slitTops, slits, r, leafSheet, hinged, markOut } = K, W = 176, H = 68, F = 12;
+  const S = leafSheet(-W / 2, -H / 2, W, H * 2 + F, ['y', -(H / 2 + F / 2), 7]); markOut(S, 0, H + F, 52, [-1, -1]);
   all.add(lining(plate0(rrect(-W / 2 + 3, -H / 2 + 3, W - 6, H * 2 + F - 6, Math.max(1, r - 2)), 0.15, 0.25, 70)), cash(-W / 2 + 9, -H / 2 - 4, W - 18), sleeve(-W / 2 + 4, W - 8, H, 60));
   // two columns of slits on each leaf: the passes on the back leaf, the cards on the front
   const half = W / 2, stick = stickOf(half) * 0.62, cols = (n) => [Math.ceil(n / 2), Math.floor(n / 2)];
@@ -398,7 +418,7 @@ function clutchModel(L, HOLD, K) {
     tape: { y: H * 1.5 + F, dir: 1, z: out(H * 1.5 + F), zAt: (x, y) => S.zBack(x, y) - 0.3, curl: (2 * F) / Math.PI - 2 * out(H * 1.5 + F) + 0.5, residue: [-H / 2 + 0.5, -H / 2 + TAPE.ext + 1], ontoZ: (x, y) => S.zBack(x, y) - 0.12, ontoOut: true },
     zips: [[-W / 2 + 1.5, W / 2 - 1.5, -H / 2 + 0.4, out(-H / 2 + 2), -1, false, false], [-W / 2 + 1.5, W / 2 - 1.5, H * 1.5 + F - 0.4, out(H * 1.5 + F - 2), 1, true, true]] });
   rivets(all, L, [[-W / 2 + 6, H / 2 + F + 6], [W / 2 - 6, H / 2 + F + 6], [-W / 2 + 6, H * 1.5 + F - 6], [W / 2 - 6, H * 1.5 + F - 6]], S.zBack);
-  const fold = folding(all, [{ axis: 'y', from: -H / 2, len: F, sign: -1 }]);
+  const folds = [{ axis: 'y', from: -H / 2, len: F, sign: -1 }]; turnGrain(S.geoms, folds); const fold = folding(all, folds);
   return hinged({ W, H, F, fold, chainY: [8, 30], box: [W + 18, H * 2 + F + 20], over: [[0, H / 2, W, H / 2], [0, H * 1.5 + F, W, H / 2]], rest: [14, -10] });
 }
 const plate0 = (pts, z, thick, cells) => soft(pts, { depth: thick, bevel: thick * 0.4, puff: 0, z, cells, smooth: 0 });
@@ -442,7 +462,10 @@ function walletModel(L, notes, HOLD = { cards: 3, passes: 1 }) {
       g.add(pocket(P), hem(x + 6, x + W - 6, top + 2.2, P.zAt, L.pocket.color)); into.push({ x0: x + 6, x1: x + W - 6, top, stick }); });
     return g; };
   // one sheet for a wallet that folds in two (a billfold, a clutch): its outside, stitched round, w × hgt from the top left leaf
-  const leafSheet = (x0, y0, w, hgt, valley) => { const S = sheet(rrect(x0, y0, w, hgt, r), [valley]); all.add(skin(S));
+  // a mark on the outside (look.mark: see dice3d marked), centred at (cx, cy) px, size px across; flip: how the part
+  // it is on is turned over when shut ([-1, 1]: side to side; [-1, -1]: end over end), so it reads the right way then
+  const markOut = (S, cx, cy, size, flip) => marked(S.skin, L.mark, (x, y, z, nx, ny, nz) => (nz < -0.3 ? [0.5 + (flip[0] * (x - cx)) / size, 0.5 + (flip[1] * (y + cy)) / size] : null));
+  const leafSheet = (x0, y0, w, hgt, valley) => { const S = sheet(rrect(x0, y0, w, hgt, r), [valley]); S.skin = skin(S); all.add(S.skin);
     if (L.stitch) all.add(stitches(rrect(x0 + 2.6, y0 + 2.6, w - 5.2, hgt - 5.2, Math.max(1, r - 2)), S.zBack, sew, { under: true })); return S; };
   // what such a wallet is, once its sheet is folded: its chain from its first leaf's left edge, and how it is shown
   const hinged = (o) => { adorn(all, L, { x: -o.W / 2, y0: -o.H / 2 + o.chainY[0], y1: -o.H / 2 + o.chainY[1], side: -1 });
@@ -461,7 +484,8 @@ function walletModel(L, notes, HOLD = { cards: 3, passes: 1 }) {
   // slits; a zipped one is square, its zip running the width of its edge from side to side)
   if (L.type === 'clasped') { const W = 138, H = 92, wall = 46, Fb = 12, Ft = 23, caps = ['snap', 'button', 'magnet', 'turnlock'].includes(L.clasp);
     const square = L.clasp === 'zip' || L.clasp === 'tape', fl = square ? H - wall : Math.max(L.flap * 1.5 + 30, caps ? H - wall * 0.45 + 10 : 0), yTop = -H / 2 - Ft - fl, yEnd = H / 2 + Fb + wall, tip = square ? 3 : Math.min(fl * 0.7, 34);
-    const S = sheet(rrect(-W / 2, yTop, W, yEnd - yTop, [tip, tip, 3, 3]), [['y', H / 2 + Fb / 2, 6], ['y', -H / 2 - Ft / 2, 8]]); all.add(skin(S));
+    const S = sheet(rrect(-W / 2, yTop, W, yEnd - yTop, [tip, tip, 3, 3]), [['y', H / 2 + Fb / 2, 6], ['y', -H / 2 - Ft / 2, 8]]); S.skin = skin(S); all.add(S.skin);
+    markOut(S, 0, (yTop - H / 2 - Ft) / 2, Math.min(W * 0.5, fl * 0.8), [-1, -1]);
     if (L.stitch) all.add(stitches(rrect(-W / 2 + 2.6, yTop + 2.6, W - 5.2, yEnd - yTop - 5.2, [tip - 2, tip - 2, 2, 2]), S.zBack, sew, { under: true }));
     // inside: lined from the flap's tip to the wall's top, a hemmed pocket across the back for the cash, and slots for cards
     all.add(lining(plate(rrect(-W / 2 + 3, yTop + 3, W - 6, yEnd - yTop - 6, [tip - 2, tip - 2, 2, 2]), 0.15, 0.25, { cells: 70 })), cash(-W / 2 + 9, -H / 2 - 4, W - 18));
@@ -482,14 +506,14 @@ function walletModel(L, notes, HOLD = { cards: 3, passes: 1 }) {
       tape: { y: yTop, dir: -1, z: out(yTop), zAt: (x, y) => S.zBack(x, y) - 0.3, lie: (x, o) => (2 * (Ft - Fb)) / Math.PI + S.zBack(x, yEnd - o) - 0.12, residue: [yEnd - TAPE.ext - 1, yEnd - 0.5], ontoZ: (x, y) => S.zBack(x, y) - 0.12, ontoOut: true },
       zips: [[-W / 2 + 1.5, W / 2 - 1.5, yTop + 0.4, out(yTop + 2), -1, false, false], [-W / 2 + 1.5, W / 2 - 1.5, yEnd - 0.4, out(yEnd - 2), 1, true, true]] });
     rivets(all, L, [[-W / 2 + 6, yEnd - 6], [W / 2 - 6, yEnd - 6], [-W / 2 + 6, H / 2 + Fb + 6], [W / 2 - 6, H / 2 + Fb + 6]], S.zBack);
-    const fold = folding(all, [{ axis: 'y', from: -H / 2, len: Fb, sign: -1 }, { axis: 'y', from: H / 2, len: Ft, sign: 1 }]);
+    const folds = [{ axis: 'y', from: -H / 2, len: Fb, sign: -1 }, { axis: 'y', from: H / 2, len: Ft, sign: 1 }]; turnGrain(S.geoms, folds); const fold = folding(all, folds);
     // the gussets: a pleat of the lining at each side, between the back and the wall folded up in front of it (set after the fold: they do not fold)
     const deep = (2 * Fb) / Math.PI; for (const sx of [1, -1]) for (const half of [0, 1]) { const g = new T.BoxGeometry(0.5, wall - 3, deep * 0.62); g.rotateY(sx * (half ? -0.6 : 0.6)); all.add(set(g, 'silk', liningC, sx * (W / 2 - 3.2), H / 2 - wall / 2 + 1, deep * (half ? 0.74 : 0.26))); }
     adorn(all, L, { x: W / 2, y0: -H / 2 + 14, y1: -H / 2 + 40, side: 1, z: 8 });
     return { root, pose: (t) => fold([Math.PI, Math.PI * (1 - t) + 0.22 * t]), w: W, h: H, box: [-18, -Ft - fl - 16, W + (L.chain ? 34 : 24), H + 18 + (L.chain ? 20 : 0)], over: [[0, H - wall + 1, W, wall]], rest: [10, -14], emblem: [12, 8], slits }; }
-  if (L.type === 'clutch') return clutchModel(L, HOLD, { all, lining, cash, sleeve, slots, stickOf, slitTops, slits, r, leafSheet, hinged });
+  if (L.type === 'clutch') return clutchModel(L, HOLD, { all, lining, cash, sleeve, slots, stickOf, slitTops, slits, r, leafSheet, hinged, markOut });
   // a billfold: the two leaves are one sheet, folded down its middle
-  const W = 118, H = 92, F = 14, S = leafSheet(-W / 2, -H / 2, W * 2 + F, H, ['x', W / 2 + F / 2, 7]);
+  const W = 118, H = 92, F = 14, S = leafSheet(-W / 2, -H / 2, W * 2 + F, H, ['x', W / 2 + F / 2, 7]); markOut(S, W + F, 0, 62, [-1, 1]);
   // inside: lined all over; behind everything the long pocket for the cash, hemmed along its top; on each leaf three card slots
   all.add(lining(plate(rrect(-W / 2 + 3, -H / 2 + 3, W * 2 + F - 6, H - 6, Math.max(1, r - 2)), 0.15, 0.25, { cells: 80 })), cash(-W / 2 + 9, -H / 2 - 4, W - 18));
   all.add(sleeve(-W / 2 + 4, W * 2 + F - 8, H, 80));
@@ -507,6 +531,8 @@ export const JACKET_CUT = {
   torso: (hem) => `M23 7.6L15.6 11.6Q17.4 17 17.3 23Q18.6 ${(hem + 23) / 2} 16.8 ${hem}Q32 ${hem + 2.4} 47.2 ${hem}Q45.4 ${(hem + 23) / 2} 46.7 23Q46.6 17 48.4 11.6L41 7.6Q32 4.4 23 7.6Z`,
   hem: (hem) => `M17 ${hem - 4.2}Q32 ${hem - 2.4} 47 ${hem - 4.2}L47.2 ${hem}Q32 ${hem + 2.4} 16.8 ${hem}Z`,
   lapel: 'M25.6 7.4Q23.4 8.2 22.4 9.6L20.6 16.2L24.4 17.4L23.4 19.2L32.6 24.4Q29 15 25.6 7.4Z',
+  // a shawl collar: one smooth roll from the back of the neck down to the button, no notch (a tuxedo's, in satin)
+  shawl: 'M25.6 6.8Q20.4 9 20.8 17Q22.6 25 31.8 30.6L32.4 27.6Q25.8 22 25 15.6Q25 10.4 27.8 8.2Z',
   stand: 'M24 9.6Q23.4 5.4 25.4 4.4Q32 2.6 38.6 4.4Q40.6 5.4 40 9.6Q32 12.6 24 9.6Z',
   hood: 'M19.4 11.4C15.4 -5.6 48.6 -5.6 44.6 11.4Z', hoodIn: 'M23.4 10.6C21.6 -0.6 42.4 -0.6 40.6 10.6Z',
 };
@@ -517,7 +543,7 @@ function jacketModel(L) {
   const O = (d) => outline(d).map(([x, y]) => [x - CX, y - CY]), C = (x, y) => [x - CX, y - CY], G = { grain: 0.05 }, small = { ...G, cells: 18, smooth: 1 };
   const trimC = L.trim.color || shade(L.color, 0.55), lining = L.lining || shade(L.color, 0.28), sew = thread(L.color), trim = (S) => part(S, L.trim.mat, trimC), cuffed = L.ribbed || !!L.trim.color;
   // the panels. The front is cut away at the neck (down to where the collar lets it open), and down the middle if worn open
-  const open = L.collar === 'lapel' ? 24 : 9.8, gap = L.closure === 'open' ? 2.6 : 0;
+  const open = L.collar === 'lapel' ? 24 : L.collar === 'shawl' ? 28 : 9.8, gap = L.closure === 'open' ? 2.6 : 0;
   const neck = gap ? `L${CX + gap} ${hem + 2.3}L${CX + gap} ${open}L38.6 7.9` : 'L38.6 7.9';
   const front = O(`M25.4 7.9L15.6 11.6Q17.4 17 17.3 23Q18.6 ${(hem + 23) / 2} 16.8 ${hem}Q25 ${hem + 1.9} ${CX - gap} ${hem + 2.3}${gap ? `L${CX - gap} ${open}Z` : `Q40 ${hem + 1.9} 47.2 ${hem}Q45.4 ${(hem + 23) / 2} 46.7 23Q46.6 17 48.4 11.6${neck}L${CX} ${open}Z`}`);
   const sleeve = O(JACKET_CUT.sleeve), cuff = O(JACKET_CUT.cuff), band = O(JACKET_CUT.hem(hem)), torso = O(JACKET_CUT.torso(hem));
@@ -539,7 +565,7 @@ function jacketModel(L) {
   if (!gap) all.add(run([[34.5, open + 1], [34.7, hem + 0.6]]));
   // the collar
   const edge = (pts, zAt, o) => stitches(pts, zAt, thread(trimC), { gap: 1.5, long: 0.85, thick: 0.2, ...o });
-  if (L.collar === 'lapel') for (const s of [1, -1]) { const lap = s > 0 ? O(JACKET_CUT.lapel) : mirrored(O(JACKET_CUT.lapel)), z0 = zF(24, 14) + 0.25, S = soft(lap, { ...small, cells: 30, depth: 0.45, puff: 0.7, bevel: 0.3, z: z0, round: 3.4 });
+  if (L.collar === 'lapel' || L.collar === 'shawl') for (const s of [1, -1]) { const lap = s > 0 ? O(JACKET_CUT[L.collar]) : mirrored(O(JACKET_CUT[L.collar])), z0 = zF(24, 14) + 0.25, S = soft(lap, { ...small, cells: 30, depth: 0.45, puff: 0.7, bevel: 0.3, z: z0, round: 3.4 });
     all.add(trim(S), edge(lap.map(([x, y]) => [x * 0.94 + (s > 0 ? -0.35 : 0.35), y * 0.95 - 0.5]), S.zAt)); }
   else if (L.collar === 'stand') { const S = soft(O(JACKET_CUT.stand), { ...small, cells: 30, depth: 1.4, puff: 1.2, bevel: 0.6, z: 2.4, face: 'both', round: 3, ripple: L.ribbed ? (x) => 0.25 * Math.sin(x * 4) : null }); all.add(trim(S)); if (!L.ribbed) all.add(edge(O(JACKET_CUT.stand).map(([x, y]) => [x * 0.93, (y + CY - 7.4) * 0.8 + 7.4 - CY]), S.zAt)); }
   else if (L.collar === 'hood') { all.add(part(soft(O(JACKET_CUT.hood), { ...G, cells: 40, depth: 1.6, puff: 2.6, bevel: 0.8, z: -1.2, face: 'both', round: 8 }), L.mat, L.color), part(soft(O(JACKET_CUT.hoodIn), { depth: 0.3, puff: 0, bevel: 0.1, z: 0.6, cells: 12, smooth: 0 }), L.mat, lining));
@@ -558,6 +584,7 @@ function jacketModel(L) {
     if (L.style === 'bomber') { const g = new T.BoxGeometry(7.6, 1, 0.5); g.rotateZ(s * 0.9); all.add(set(g, L.trim.mat, trimC, px(22) - CX, py + 1.4 - CY, z0(22, py + 1.4) + 0.2)); }
     else if (L.style === 'parka') { sewOn(R(19, py - 1, 8.4, 6.8, 1.2), { depth: 0.35, puff: 0.8, bevel: 0.25, z: z0(23, py + 2), round: 2.4 }, L.mat, L.color); sewOn(R(18.6, py - 1.6, 9.2, 2.6, 0.8), { depth: 0.3, puff: 0.45, bevel: 0.2, z: z0(23, py) + 0.9, round: 1.2 }, L.trim.mat, trimC); }
     else sewOn(R(19.2, py, 8.2, 2.6, 0.7), { depth: 0.3, puff: 0.45, bevel: 0.2, z: z0(23, py + 1), round: 1.2 }, L.trim.mat, trimC); }
+  dressed(all, L, { O, C, CX, CY, open, zF, small });
   jacketWork(all, L, F, B, CX, CY);
   return { root, pose() {}, w: 64, h: hem + 5, box: [-9, -9, 73, hem + 14], over: [], rest: [7, -16] };
 }
@@ -598,9 +625,44 @@ function arcText(cx, text, X, Y, R, up, size) { cx.save(); cx.font = `900 ${size
   const chars = [...text], widths = chars.map((c) => cx.measureText(c).width + size * 0.06), total = widths.reduce((a, b) => a + b, 0); let a = -total / 2 / R;
   for (let i = 0; i < chars.length; i++) { const da = widths[i] / R, mid = a + da / 2; cx.save(); if (up) { cx.translate(X + R * Math.sin(mid), Y - R * Math.cos(mid)); cx.rotate(mid); } else { cx.translate(X + R * Math.sin(mid), Y + R * Math.cos(mid)); cx.rotate(-mid); } cx.fillText(chars[i], 0, 0); cx.restore(); a += da; }
   cx.restore(); }
-// a symbol (ui/symbols.js: a centreline in a 24 box, and its lamps) drawn bold at (x, y), `size` across
-function symbolAt(cx, id, x, y, size) { const S = SYMBOLS[id]; if (!S) return; cx.save(); cx.translate(x - size / 2, y - size / 2); cx.scale(size / 24, size / 24); cx.lineWidth = 2.6; cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = cx.fillStyle = '#000';
-  cx.stroke(new Path2D(S.d)); for (const [a, b] of S.dots || []) { cx.beginPath(); cx.arc(a, b, 1.7, 0, Math.PI * 2); cx.fill(); } cx.restore(); }
+// What is worn with it: a shirt front in the open neck (pleated, with studs), a bow tie or a necktie at the collar, a
+// square of silk in the breast pocket (a tuxedo has all three; any jacket may).
+function dressed(all, L, { O, C, CX, CY, open, zF, small }) {
+  const flat = (pts, z, o = {}) => soft(pts, { depth: 0.3, puff: 0.5, bevel: 0.15, z, cells: 24, smooth: 1, ...o });
+  if (L.shirt) { const pleats = [-2.4, -1.2, 1.2, 2.4].map((dx) => ({ pts: [C(32 + dx, 9.6), C(32 + dx * 0.6, open)], depth: 0.25, width: 0.3 }));
+    all.add(part(flat([C(24.2, 7.2), C(39.8, 7.2), C(32.8, open + 1.5), C(31.2, open + 1.5)], 0.45, { grooves: pleats }), 'canvas', L.shirt));
+    for (const y of [15, 19.5, 24]) if (y < open - 2) all.add(set(new T.SphereGeometry(0.42, 12, 8), 'plastic', '#0b0b0d', 0, y - CY, 1.2)); }
+  const tie = L.tieColor;
+  if (L.tie === 'bow') { const lobe = O('M32 10.2Q29 7.2 27.4 7.8Q26.6 10.2 27.4 12.6Q29 13.2 32 10.2Z');
+    all.add(part(flat(lobe, 1.5, { puff: 0.9, round: 2 }), 'silk', tie), part(flat(mirrored(lobe), 1.5, { puff: 0.9, round: 2 }), 'silk', tie), part(flat(rrect(30.9 - CX, 8.9 - CY, 2.2, 2.6, 0.7), 1.9, { puff: 0.7 }), 'silk', tie)); }
+  else if (L.tie === 'long') all.add(part(flat(O(`M30.9 8.6H33.1L33.4 11L32.9 11.6L34.4 ${open - 3}L32 ${open + 0.4}L29.6 ${open - 3}L31.1 11.6L30.6 11Z`), 1.3, { puff: 0.7, round: 1.6 }), 'silk', tie));
+  // (the square: in the breast pocket on the left of the chest, unless a letter is there)
+  if (L.square && !L.letter) { const z = (x, y) => zF(x, y) + 0.35;
+    all.add(part(soft(O('M38.2 22L39.2 18.4L40.5 20.2L41.7 18L42.9 21.8Z'), { ...small, depth: 0.25, puff: 0.6, bevel: 0.12, z: z(40.5, 20.5), round: 1.2 }), 'silk', L.square),
+      part(soft(rrect(37.4 - CX, 21.3 - CY, 6, 1.2, 0.3), { ...small, depth: 0.25, puff: 0.2, bevel: 0.1, z: z(40, 21.8) + 0.15 }), L.trim.mat, L.trim.color || L.color)); }
+}
+// Patches sewn on, embroidered: a round one, a shield, a bar, a hexagon, a star, each its own colours and its own
+// symbol, in order: high on each sleeve, on the chest, low on each sleeve, at the shoulders of the back, low on the
+// back (the more the wearer has done, the more there are: look.badges). Where the jacket already carries something
+// (lapels over the chest, elbow patches, a letter, a back patch) that place is passed over.
+const BADGE_INKS = [['#1b2a6b', '#f2c230'], ['#f4efe2', '#c8102e'], ['#0f5132', '#f4efe2'], ['#2b2b33', '#ff5fa8'], ['#c8102e', '#f4efe2'], ['#f2c230', '#1b2a6b'], ['#3a1d5c', '#7ee0ff'], ['#e8e2d4', '#1d1d22'], ['#123a52', '#ffad45'], ['#5a1a1a', '#f2c230']];
+const BADGE_SYMS = ['star5', 'die6', 'spade', 'crown', 'heart', 'diamond', 'club', 'skull', 'sparkle', 'target'];
+function badges(all, L, F, B, CX, CY, lay, K) {
+  if (!L.badges) return; const lapels = L.collar === 'lapel' || L.collar === 'shawl';
+  const spots = [[12.3, 19.5, 0], [51.7, 19.5, 0], ...(lapels || L.letter ? [] : [[24.8, 21, 0]]), ...(L.elbows ? [] : [[9.2, 33, 0], [54.8, 33, 0]]), ...(lapels ? [[41.2, 31, 0]] : [[24.8, 29.5, 0]]),
+    ...(L.patch ? [] : [[23, 15, 1], [41, 15, 1], [32, Math.min(46.5, 52 + L.length - 7.5), 1]])].slice(0, L.badges);
+  spots.forEach(([cx, cy, back], i) => { const sz = 5.6, w = Math.round(sz * K), h = w, [ground, ink] = BADGE_INKS[i % BADGE_INKS.length], shape = i % 5;
+    const path = (c) => { c.beginPath(); const r = w * 0.45, m = w / 2;
+      if (shape === 0) c.arc(m, m, r, 0, Math.PI * 2);
+      else if (shape === 1) { c.moveTo(m - r, m - r * 0.85); c.lineTo(m + r, m - r * 0.85); c.lineTo(m + r, m); c.quadraticCurveTo(m + r * 0.9, m + r * 0.7, m, m + r); c.quadraticCurveTo(m - r * 0.9, m + r * 0.7, m - r, m); c.closePath(); }
+      else if (shape === 2) c.roundRect(m - r, m - r * 0.62, 2 * r, 1.24 * r, r * 0.25);
+      else for (let k = 0; k <= (shape === 3 ? 6 : 10); k++) { const n = shape === 3 ? 6 : 10, a = -Math.PI / 2 + (k / n) * Math.PI * 2, rr = shape === 4 && k % 2 ? r * 0.55 : r; if (k) c.lineTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr); else c.moveTo(m + Math.cos(a) * rr, m + Math.sin(a) * rr); }
+      c.closePath(); };
+    const zs = back ? (x, y) => B.zBack(x, y) : (x, y) => F.zAt(x, y), o = { x0: cx - sz / 2 - CX, y0: cy - sz / 2 - CY, zAt: zs, back: !!back, mirror: !!back };
+    lay(maskOf(w, h, (c) => { path(c); c.fill(); }), w, h, { ...o, hgt: 0.28, r: 2 }, 'canvas', ground);
+    lay(maskOf(w, h, (c) => { path(c); c.lineWidth = w * 0.09; c.stroke(); }), w, h, { ...o, hgt: 0.45, r: 2, lift: 0.08 }, 'silk', ink);
+    lay(maskOf(w, h, (c) => symbolAt(c, BADGE_SYMS[i % BADGE_SYMS.length], w / 2, h / 2 + (shape === 1 ? -w * 0.05 : 0), w * (shape === 2 ? 0.5 : 0.56))), w, h, { ...o, hgt: 0.3, r: 1.5, lift: 0.26 }, 'silk', ink); });
+}
 // What a jacket can carry beside its cut: leather patches at the elbows (on the back of each sleeve); a letter on the
 // chest, chenille on a felt edge in a second colour, as a letterman's jacket has; and on the back a club's patch, a
 // rocker arching over the top with its words, its symbol in the middle and a rocker under it, embroidered on a patch
@@ -608,12 +670,18 @@ function symbolAt(cx, id, x, y, size) { const S = SYMBOLS[id]; if (!S) return; c
 function jacketWork(all, L, F, B, CX, CY) {
   const zF = (x, y) => F.zAt(x - CX, y - CY), zB = (x, y) => B.zBack(x - CX, y - CY), K = 8;
   const lay = (m, w, h, o, mat, color) => { const g = stamp(m, w, h, { k: 1 / K, ...o }); if (g) all.add(part(g, mat, color)); };
-  // the elbows: an oval of leather down the back of each sleeve, leaning as the sleeve does, its edge stitched
-  if (L.elbows) for (const s of [1, -1]) { const w = 7 * K, h = 10 * K, cx0 = s > 0 ? 9.4 : 64 - 9.4, cy0 = 31.5, m = maskOf(w, h, (c) => { c.translate(w / 2, h / 2); c.rotate(s * 0.21); c.beginPath(); c.ellipse(0, 0, w * 0.36, h * 0.44, 0, 0, Math.PI * 2); c.fill(); });
-    const o = { x0: cx0 - w / K / 2 - CX, y0: cy0 - h / K / 2 - CY, zAt: (x, y) => zB(x + CX, y + CY), hgt: 0.45, r: 10, back: true };
-    lay(m, w, h, o, L.elbows.mat, L.elbows.color);
-    const ring = Array.from({ length: 30 }, (_, i) => { const a = (i / 30) * Math.PI * 2, ex = Math.cos(a) * w * 0.31 / K, ey = Math.sin(a) * h * 0.39 / K, c = Math.cos(s * 0.21), sn = Math.sin(s * 0.21); return [cx0 - CX + ex * c - ey * sn, cy0 - CY + ex * sn + ey * c]; });
-    all.add(stitches(ring, (x, y) => zB(x + CX, y + CY) - 0.6, thread(L.elbows.color), { gap: 1.2, long: 0.7, thick: 0.18, under: true })); }
+  badges(all, L, F, B, CX, CY, lay, K);
+  // the elbows: a big oval of leather over the outside of each sleeve at the elbow, so it wraps round the sleeve's
+  // edge: part of it on the front and part on the back, clipped to the sleeve, stitched round where it shows
+  if (L.elbows) { const pw = 11, ph = 16, ex = 6.2, ey = 31, w = pw * K, h = ph * K, x0 = ex - pw / 2, y0 = ey - ph / 2, sleeve = outline(JACKET_CUT.sleeve);
+    const oval = (c) => { c.scale(K, K); c.translate(-x0, -y0); c.clip(new Path2D(JACKET_CUT.sleeve)); c.translate(ex, ey); c.rotate(0.2); c.beginPath(); c.ellipse(0, 0, pw * 0.42, ph * 0.46, 0, 0, Math.PI * 2); c.fill(); };
+    const m = maskOf(w, h, oval), inSleeve = (x, y) => { let inn = false; for (let i = 0, j = sleeve.length - 1; i < sleeve.length; j = i++) { const [xi, yi] = sleeve[i], [xj, yj] = sleeve[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inn = !inn; } return inn; };
+    for (const s of [1, -1]) for (const back of [false, true]) { const zs = back ? zB : zF, X0 = s > 0 ? x0 : 64 - x0 - pw;
+      lay(m, w, h, { x0: X0 - CX, y0: y0 - CY, zAt: (x, y) => zs(x + CX, y + CY), hgt: 0.55, r: 9, back, mirror: s < 0 }, L.elbows.mat, L.elbows.color);
+      // (the stitches: round the oval, a run at a time where it lies on the sleeve)
+      const runs = [[]]; for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2, px = Math.cos(a) * pw * 0.36, py = Math.sin(a) * ph * 0.4, x = ex + px * Math.cos(0.2) - py * Math.sin(0.2), y = ey + px * Math.sin(0.2) + py * Math.cos(0.2);
+        if (inSleeve(x, y) && inSleeve(x + 0.8, y) && inSleeve(x - 0.8, y)) runs[runs.length - 1].push([(s > 0 ? x : 64 - x) - CX, y - CY]); else if (runs[runs.length - 1].length) runs.push([]); }
+      for (const run of runs) if (run.length > 1) all.add(stitches(run, (x, y) => zs(x + CX, y + CY) + (back ? -0.62 : 0.62), thread(L.elbows.color), { gap: 1.2, long: 0.7, thick: 0.18, closed: false, under: back })); } }
   // the letter: on the left of the chest (your right, facing it), on its felt
   if (L.letter) { const w = 10 * K, h = 11 * K, cx0 = 40.2, cy0 = L.collar === 'lapel' ? 30.5 : 20.8, n = L.letter.text.length, size = h * (n > 1 ? 0.78 / Math.sqrt(n) : 0.92);
     const m = maskOf(w, h, (c) => { c.font = `900 ${size}px Georgia, "Times New Roman", serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = size * 0.08; c.lineJoin = 'round'; c.fillText(L.letter.text, w / 2, h / 2 + size * 0.04); c.strokeText(L.letter.text, w / 2, h / 2 + size * 0.04); });

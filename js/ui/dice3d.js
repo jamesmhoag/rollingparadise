@@ -22,6 +22,7 @@ import { geometry, d4Rest, d4Corners, tTurn, tApply } from './solid.js';
 import { shade } from './dicemaps.js';
 import { facesOf, faceValue, matOf } from '../dice.js';
 import * as D from '../data.js';
+import { SYMBOLS } from './symbols.js';
 import { vsub as sub, vdot as dot, vcross as cross, vnorm as nrm } from '../util.js';
 
 let T = null, Convex = null, ready = null, R3 = null;
@@ -235,6 +236,10 @@ function materialOf(mat, maps, base) {
     // the exotic hides: glossy, the scales standing up in the light (their relief), their tops polished and their seams dull
     case 'croc': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('croc'), color: c, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.8, sheen: 0.3, sheenColor: hi(c, 0.4), normalScale: new T.Vector2(1, 1) });
     case 'snake': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('snake'), color: c, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.8, iridescence: 0.4, iridescenceIOR: 1.5, normalScale: new T.Vector2(1, 1) });
+    // dragonhide: scales like a reptile's but thicker, a sheen of colour moving over them, their tops worn bright
+    case 'dragon': return new T.MeshPhysicalMaterial({ ...common, map: toneMap('dragon'), color: c, roughness: 0.2, metalness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.12, envMapIntensity: 1.9, iridescence: 0.7, iridescenceIOR: 1.7, iridescenceThicknessRange: [250, 700], sheen: 0.4, sheenColor: hi(c, 0.5) });
+    // duct tape: a silvery coating, half shiny, over a cloth scrim that shows through it
+    case 'tape': return new T.MeshPhysicalMaterial({ ...common, color: c, metalness: 0.32, roughness: 0.46, clearcoat: 0.2, clearcoatRoughness: 0.45, envMapIntensity: 0.95 });
     case 'fur': return new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.7), roughness: 1, sheen: 1, sheenRoughness: 0.5, sheenColor: hi(c, 0.5), normalScale: new T.Vector2(1.8, 1.8) });
     case 'vinyl': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.7, normalScale: new T.Vector2(0.15, 0.15) });
     default: return new T.MeshPhysicalMaterial({ ...common, color: maps.map ? 0xffffff : c, roughness: 0.36, clearcoat: 0.6, clearcoatRoughness: 0.12, sheen: 0.15, sheenColor: new T.Color(0xffffff) });
@@ -348,6 +353,20 @@ const cell = (x, y, s) => { const n = Math.sin(x * 127.1 * s + y * 311.7 * s) * 
 function near(u, v, f, s1, s2) { const gx = u * f, gy = v * f, ix = Math.floor(gx), iy = Math.floor(gy); let d1 = 9, d2 = 9;
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const d = Math.hypot(gx - (ix + a + cell(ix + a, iy + b, s1)), gy - (iy + b + cell(iy + b, ix + a, s2))); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
   return [d1, d2]; }
+// Scales that lap: in offset rows (f across a tile, R rows down it), each a fingernail of W columns wide and L rows long
+// (longer than a row, so its tip lies over the bases of the two below), rounded at its base, its sides closing to a
+// tip (point: 0 rounded, 1 sharp). The scales of a row higher up lie over those lower down, so a point is on the
+// first scale, from the top, that covers it. Each rises from where it comes out from under the ones above to its free
+// tip, rounded across, with a ridge (keel) down its middle; each a little different.
+function lapped(u, v, { f, R, L, W, keel, point, seed }) {
+  const X = u * f, Y = v * R, j0 = Math.floor(Y);
+  for (let j = j0 - Math.ceil(L) - 1; j <= j0 + 1; j++) { const off = (((j % 2) + 2) % 2) * 0.5, base = j - L / 2 + 0.5, t = (Y - base) / L; if (t < 0 || t > 1) continue;
+    let best = null; for (const i of [Math.round(X - off) - 1, Math.round(X - off), Math.round(X - off) + 1]) { const dx = X - (i + off); if (!best || Math.abs(dx) < Math.abs(best[0])) best = [dx, i]; }
+    const [dx, i] = best, close = t < 0.45 ? 1 : 1 - ((t - 0.45) / 0.55) ** (2 - point), hw = (W / 2) * Math.max(0, close) ** (0.5 + point * 0.3); if (Math.abs(dx) >= hw) continue;
+    const a = Math.abs(dx) / hw, own = cell(((i % f) + f) % f, ((j % R) + R) % R, seed);
+    return (0.22 + 0.78 * t ** 1.3) * (1 - 0.35 * a * a) * (0.88 + 0.12 * own) + keel * (1 - a) * t + 0.06 * Math.min(1, (1 - a) * 6); }
+  return 0;
+}
 const GRAIN = {
   // pebbles: the distance to the nearest of scattered points
   leather: (u, v) => { let h = 1; for (let k = 0; k < 3; k++) h = Math.min(h, near(u, v, 9 + k * 7, 1 + k, 2 + k)[0] * (1 + k * 0.6)); return h; },
@@ -366,12 +385,12 @@ const GRAIN = {
     const l = seam(i) > gx ? seam(i - 1) : seam(i), r = seam(i) > gx ? seam(i) : seam(i + 1), ex = Math.min(gx - l, r - gx) / cols, ey = Math.min(fy, 1 - fy) / f, d = Math.min(ex, ey) * f;
     const sh = Math.min(1, d / 0.17), dome = Math.min(1, ex * cols * 2) * Math.min(1, ey * f * 2);
     return sh * sh * (3 - 2 * sh) * (0.8 + 0.2 * dome) - cell(Math.floor(u * 300), Math.floor(v * 300), 33) * 0.05 - 0.03 * Math.abs(Math.sin(u * 90 + v * 40)) * sh; },
-  // snakeskin: diamonds in offset rows, each lapping over the one below it: rising from its top point to its lower
-  // edge, where it stands over the next (a crisp step), a little rounded across, each scale a touch different
-  snake: (u, v) => { const f = 5, R = 12, X = u * f, Y = v * R, j0 = Math.floor(Y); let best = 9, dx = 0, dy = 0, bj = 0, bi = 0;
-    for (let j = j0 - 1; j <= j0 + 1; j++) { const off = (((j % 2) + 2) % 2) * 0.5, i = Math.round(X - off), ddx = X - (i + off), ddy = Y - j, m = Math.abs(ddx) + Math.abs(ddy) / 2; if (m < best) { best = m; dx = ddx; dy = ddy; bj = j; bi = i; } }
-    const half = Math.max(1e-3, 1 - 2 * Math.abs(dx)), pos = (dy + half) / (2 * half), own = cell(((bi % f) + f) % f, ((bj % R) + R) % R, 51);
-    return (0.18 + 0.82 * pos ** 1.4 * (1 - 0.3 * (2 * dx) ** 2)) * (0.9 + 0.1 * own) * Math.min(1, (0.5 - best) / 0.03 + 0.55) - cell(Math.floor(u * 400), Math.floor(v * 400), 53) * 0.02; },
+  // snakeskin: rows of small scales shaped like fingernails, each lapping over the base of the ones below it (see lapped)
+  snake: (u, v) => lapped(u, v, { f: 7, R: 14, L: 2.5, W: 1.12, keel: 0.08, point: 0.45, seed: 61 }),
+  // dragonhide: the same, scales twice the size, thick and ridged down the middle, pointed, with a rough tooth on them
+  dragon: (u, v) => lapped(u, v, { f: 4, R: 8, L: 2.7, W: 1.2, keel: 0.32, point: 0.85, seed: 71 }) - cell(Math.floor(u * 260), Math.floor(v * 260), 73) * 0.04,
+  // duct tape: the cloth scrim in it, a fine square weave pressed through its coating, the threads one way stronger
+  tape: (u, v) => 0.5 + 0.22 * Math.sin(u * Math.PI * 2 * 64) + 0.12 * Math.sin(v * Math.PI * 2 * 48) + cell(Math.floor(u * 180), Math.floor(v * 180), 77) * 0.08,
   // metal: brushed, fine lines running one way
   metal: (u, v) => cell(Math.floor(u * 3), Math.floor(v * 512), 31) * 0.35 + cell(Math.floor(u * 9), Math.floor(v * 1024), 37) * 0.15,
   fur: (u, v) => cell(Math.floor(u * 150 + v * 22), Math.floor(v * 14), 19) * 0.8 + 0.2 * Math.sin(u * 300), // long hair lying one way
@@ -401,10 +420,10 @@ function heightOf(mat) {
 }
 // how deep each grain's relief stands (its slope at full height, per tile), how rough its high and its low points are,
 // and how much its hollows are shut away from the light
-const BUMP = { leather: 1.5, suede: 0.7, velvet: 0.6, silk: 0.5, denim: 1.4, canvas: 1.4, wool: 1.2, vinyl: 0.5, paper: 0.7, croc: 3.4, snake: 2.6, metal: 0.6, fur: 1.4, sparkling: 1.5, glimmering: 0.5, ice: 1.4 };
-const ROUGH = { leather: [0.36, 0.74], suede: [0.92, 1], velvet: [0.9, 1], silk: [0.24, 0.42], denim: [0.8, 0.98], canvas: [0.86, 1], wool: [0.94, 1], vinyl: [0.08, 0.2], paper: [0.76, 0.92],
-  croc: [0.08, 0.6], snake: [0.1, 0.52], metal: [0.09, 0.22], fur: [0.9, 1], sparkling: [0.2, 0.42], glimmering: [0.1, 0.16], ice: [0.01, 0.14] };
-const HOLLOW = { croc: 0.6, snake: 0.55, leather: 0.35, denim: 0.35, canvas: 0.35, wool: 0.3, fur: 0.4, suede: 0.2, velvet: 0.25, ice: 0.12, sparkling: 0.15 };
+const BUMP = { dragon: 3.4, tape: 0.35, leather: 1.5, suede: 0.7, velvet: 0.6, silk: 0.5, denim: 1.1, canvas: 0.9, wool: 0.6, vinyl: 0.5, paper: 0.7, croc: 3.4, snake: 2.6, metal: 0.6, fur: 1.4, sparkling: 1.5, glimmering: 0.5, ice: 1.4 };
+const ROUGH = { dragon: [0.12, 0.62], tape: [0.38, 0.55], leather: [0.36, 0.74], suede: [0.92, 1], velvet: [0.9, 1], silk: [0.24, 0.42], denim: [0.8, 0.98], canvas: [0.86, 1], wool: [0.94, 1], vinyl: [0.08, 0.2], paper: [0.76, 0.92],
+  croc: [0.08, 0.6], snake: [0.1, 0.5], metal: [0.09, 0.22], fur: [0.9, 1], sparkling: [0.2, 0.42], glimmering: [0.1, 0.16], ice: [0.01, 0.14] };
+const HOLLOW = { dragon: 0.65, croc: 0.6, snake: 0.55, leather: 0.35, denim: 0.35, canvas: 0.35, wool: 0.3, fur: 0.4, suede: 0.2, velvet: 0.25, ice: 0.12, sparkling: 0.15 };
 const canvasOf = (paint) => { const N = GRAIN_N, cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), img = cx.createImageData(N, N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4; paint(x, y, img.data, i); img.data[i + 3] = 255; }
   cx.putImageData(img, 0, 0); return cv; };
@@ -426,7 +445,7 @@ function surfMap(mat) {
   SURFS.set(mat, tex); return tex;
 }
 // a hide's colour, a little deeper in its seams and pores (multiplying its dye): the relief does the rest, in the light
-const TONES = new Map(), TONE = { snake: 0.5 };
+const TONES = new Map(), TONE = { snake: 0.5, dragon: 0.42 };
 function toneMap(mat) {
   if (TONES.has(mat)) return TONES.get(mat); const N = GRAIN_N, { H } = heightOf(mat);
   const tex = tiled(canvasOf((x, y, d, i) => { const h = H[y * N + x]; d[i] = d[i + 1] = d[i + 2] = ((TONE[mat] || 0.7) + (1 - (TONE[mat] || 0.7)) * Math.sqrt(h)) * 255; })); tex.colorSpace = T.SRGBColorSpace; TONES.set(mat, tex); return tex;
@@ -452,6 +471,63 @@ export async function swatch(mat, color = '#b9b2c8', px = 192) {
     renderer.render(scene, camera); scene.remove(grp); const url = canvas.toDataURL('image/png'); g.dispose(); return url;
   })();
   SWATCHES.set(key, job); return job;
+}
+
+// ---------- marks ----------
+// A mark worked into a surface: words and a symbol (look.mark: { text, symbol, how }), each way a craftsman would put
+// it there: etched (the shine dulled to a frost: glass, gems, metal), embossed (pressed up out of it), engraved (cut
+// down into it, the groove a little darker), or burnt in (charred dark and dry, as a brand on leather). It is drawn
+// once as a picture (its relief worked out from how far in from its edge each point is), and laid on a body's own
+// material, wherever project(position, normal) puts it (u, v in 0 … 1; none: not there), as the body was made.
+export const MARK_HOWS = ['etch', 'emboss', 'engrave', 'burn'];
+// a symbol (ui/symbols.js: a centreline in a 24 box, and its lamps) drawn bold, `size` across, centred on (x, y)
+export function symbolAt(cx, id, x, y, size) { const S = SYMBOLS[id]; if (!S) return; cx.save(); cx.translate(x - size / 2, y - size / 2); cx.scale(size / 24, size / 24); cx.lineWidth = 2.6; cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = cx.fillStyle = '#000';
+  cx.stroke(new Path2D(S.d)); for (const [a, b] of S.dots || []) { cx.beginPath(); cx.arc(a, b, 1.7, 0, Math.PI * 2); cx.fill(); } cx.restore(); }
+const MARKS = new Map();
+function markMap(mark) {
+  const key = `${mark.text}|${mark.symbol}|${mark.how}`; if (MARKS.has(key)) return MARKS.get(key);
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), words = mark.text || '', both = !!(words && SYMBOLS[mark.symbol]);
+  if (SYMBOLS[mark.symbol]) symbolAt(cx, mark.symbol, N / 2, both ? N * 0.36 : N / 2, both ? N * 0.5 : N * 0.78);
+  if (words) { let size = both ? N * 0.2 : N * 0.34; cx.font = `800 ${size}px Georgia, "Times New Roman", serif`; const wd = cx.measureText(words).width; if (wd > N * 0.9) { size *= (N * 0.9) / wd; cx.font = `800 ${size}px Georgia, "Times New Roman", serif`; }
+    cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#000'; cx.fillText(words, N / 2, both ? N * 0.8 : N / 2); }
+  const a = cx.getImageData(0, 0, N, N).data, M = new Float32Array(N * N); for (let i = 0; i < M.length; i++) M[i] = a[i * 4 + 3] / 255;
+  // (its relief: rising over 4 texels in from its edge, a little blurred so its slopes are smooth)
+  const H = new Float32Array(N * N), at = (x, y) => (x < 0 || y < 0 || x >= N || y >= N ? 0 : M[y * N + x]);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let t = 0; for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) t += at(x + dx, y + dy); H[y * N + x] = t / 49; }
+  const up = mark.how === 'engrave' ? -1 : mark.how === 'emboss' ? 1 : 0, hAt = (x, y) => (x < 0 || y < 0 || x >= N || y >= N ? 0 : H[y * N + x]), img = cx.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const n = nrm([(hAt(x - 1, y) - hAt(x + 1, y)) * 3.2 * up, (hAt(x, y + 1) - hAt(x, y - 1)) * 3.2 * up, 1]), i = (y * N + x) * 4;
+    img.data[i] = (n[0] * 0.5 + 0.5) * 255; img.data[i + 1] = (n[1] * 0.5 + 0.5) * 255; img.data[i + 2] = (n[2] * 0.5 + 0.5) * 255; img.data[i + 3] = 255; }
+  // (two pictures: its slopes, and where it is: a canvas keeps no colour where it is clear, so they cannot share one)
+  cx.clearRect(0, 0, N, N); cx.putImageData(img, 0, 0); const slope = new T.CanvasTexture(cv); slope.anisotropy = 8;
+  const cv2 = document.createElement('canvas'); cv2.width = cv2.height = N; const c2 = cv2.getContext('2d'), im2 = c2.createImageData(N, N);
+  for (let i = 0; i < N * N; i++) { const k = Math.min(1, H[i] * 1.3) * 255; im2.data[i * 4] = im2.data[i * 4 + 1] = im2.data[i * 4 + 2] = k; im2.data[i * 4 + 3] = 255; }
+  c2.putImageData(im2, 0, 0); const where = new T.CanvasTexture(cv2); where.anisotropy = 8; const out = { slope, where }; MARKS.set(key, out); return out;
+}
+const MARK_LOOK = {
+  etch: { color: 'diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.9), 0.45), markA); diffuseColor.a = mix(diffuseColor.a, max(diffuseColor.a, 0.55), markA);', rough: 'roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.62), markA);' },
+  emboss: { color: 'diffuseColor.rgb *= 1.0 + 0.06 * markA;', rough: '' },
+  engrave: { color: 'diffuseColor.rgb *= 1.0 - 0.35 * markA;', rough: 'roughnessFactor = mix(roughnessFactor, min(1.0, roughnessFactor + 0.18), markA);' },
+  burn: { color: 'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.22 + vec3(0.05, 0.025, 0.01), markA * 0.92);', rough: 'roughnessFactor = mix(roughnessFactor, 0.9, markA);' },
+};
+export function marked(grp, mark, project) {
+  if (!mark || !(mark.text || SYMBOLS[mark.symbol])) return grp; const how = MARK_LOOK[mark.how] ? mark.how : 'engrave', map = markMap({ ...mark, how }), L = MARK_LOOK[how];
+  grp.traverse((m) => { if (!m.isMesh || !m.material || m.material.userData.marked) return; const g = m.geometry, P = g.attributes.position, Nn = g.attributes.normal; if (!P || !Nn) return;
+    if (!g.attributes.markUv) { const uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { const q = project(P.getX(i), P.getY(i), P.getZ(i), Nn.getX(i), Nn.getY(i), Nn.getZ(i)); uv[i * 2] = q ? q[0] : -1; uv[i * 2 + 1] = q ? q[1] : -1; } g.setAttribute('markUv', new T.BufferAttribute(uv, 2)); }
+    const M = m.material, prev = M.onBeforeCompile, key = M.customProgramCacheKey?.() || ''; M.userData.marked = true;
+    M.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.markMap = { value: map.slope }; sh.uniforms.markWhere = { value: map.where };
+      sh.vertexShader = 'attribute vec2 markUv;\nvarying vec2 vMarkUv;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMarkUv = markUv;');
+      sh.fragmentShader = `uniform sampler2D markMap;\nuniform sampler2D markWhere;\nvarying vec2 vMarkUv;
+        mat3 markFrame(vec3 eye, vec3 N, vec2 uv) { vec3 q0 = dFdx(eye), q1 = dFdy(eye); vec2 st0 = dFdx(uv), st1 = dFdy(uv); vec3 q1p = cross(q1, N), q0p = cross(N, q0);
+          vec3 Tn = q1p * st0.x + q0p * st1.x, Bn = q1p * st0.y + q0p * st1.y; float det = max(dot(Tn, Tn), dot(Bn, Bn)); float k = det == 0.0 ? 0.0 : inversesqrt(det); return mat3(Tn * k, Bn * k, N); }
+        ` + sh.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          bool markIn = vMarkUv.x >= 0.0 && vMarkUv.y >= 0.0 && vMarkUv.x <= 1.0 && vMarkUv.y <= 1.0; vec4 markTx = markIn ? texture2D(markMap, vMarkUv) : vec4(0.5, 0.5, 1.0, 1.0); float markA = markIn ? texture2D(markWhere, vMarkUv).r : 0.0;
+          ${L.color}`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${L.rough}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          if (markIn) { vec3 mn = markTx.xyz * 2.0 - 1.0; normal = normalize(markFrame(-vViewPosition, normal, vMarkUv) * mn); }`); };
+    M.customProgramCacheKey = () => `${key}|mark-${how}`; M.needsUpdate = true; });
+  return grp;
 }
 
 // ---------- drawing ----------

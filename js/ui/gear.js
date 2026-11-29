@@ -18,6 +18,7 @@ import { symEl } from './parts.js';
 import { shade } from '../util.js';
 import { embody, JACKET_CUT } from './gear3d.js';
 import { holdUp } from './spin.js';
+import { loadMeta } from '../run.js';
 
 const lookFinish = (L, over = {}) => ({ m: L.mat, color: L.color, glint: L.glint, sparkle: L.sparkle, ...over });
 // the emblem of a look, in its own material (lit as the piece is)
@@ -79,6 +80,7 @@ const grad = (svg, stops, down) => { const id = `gj-g${++shadeN}`; let defs = sv
 const INK = 'rgba(0,0,0,', LIT = 'rgba(255,255,255,';
 // flat: one colour for every part (the outline, for the body's edge and back)
 function jacketSvg(L, flat = null) {
+  if (L.collar === 'shawl') L = { ...L, collar: 'lapel' }; // (drawn flat, a shawl collar is a lapel)
   const hem = 52 + L.length, svg = s('svg', { class: 'gj-art', viewBox: `0 0 64 ${hem + 5}`, width: 64, height: hem + 5, 'aria-hidden': 'true' });
   const paint = (P, glint = true) => flat || svgPaint(svg, { m: P.mat, color: P.color, glint: glint && L.glint, sparkle: L.sparkle }, P.color);
   const body = paint(L), arms = paint(L.sleeves), trimC = L.trim.color || shade(L.color, 0.55), trim = flat || (FINISHES[L.trim.mat] && L.trim.color ? svgPaint(svg, { m: L.trim.mat, color: L.trim.color }) : trimC), lining = L.lining || shade(L.color, 0.28);
@@ -136,11 +138,16 @@ function jacketFace(id, cls) {
   const el = h('span', { class: `gj gj-${L.style} ${cls}` }, jacketSvg(L));
   const em = emblemEl(L, 'jsym'); if (em) el.append(em); return el;
 }
+// how many patches a jacket that follows its wearer's journey carries: one for every run played, two for every crown,
+// one for every floor past the first that was ever reached (ten at most)
+export function journey() { const m = loadMeta() || {}; return Math.min(10, (m.runs || 0) + 2 * (m.crowns || 0) + Math.max(0, (m.best || 0) - 1)); }
+// what a jacket is as a body (ui/gear3d.js): the same wherever it is made (and made ahead: main.js)
+export const jacketSpec = (id) => ({ kind: 'jacket', look: jacketLook(id, D.JACKETS[id] || {}, journey()) });
 export function jacketEl(id, cls = '') {
-  const J = D.JACKETS[id] || {}, L = jacketLook(id, J), dark = shade(L.color, 0.62);
+  const J = D.JACKETS[id] || {}, L = jacketSpec(id).look, dark = shade(L.color, 0.62);
   const face = jacketFace(id, cls), el = thing(face, { mat: L.mat, color: L.color, depth: 4.5, name: J.name || id, sub: `${JACKET_STYLES[L.style]} · ${J.effect || ''}`, cls: `th-jacket ${cls}`,
     edge: () => h('span', { class: 'gj' }, jacketSvg(L, dark)), back: () => { const b = h('span', { class: 'gj gj-backside' }, jacketSvg({ ...L, collar: L.collar === 'hood' ? 'hood' : 'none', closure: 'none', buttons: 0, pockets: 0 })); const em = emblemEl(L, 'jsym big'); if (em) b.append(em); return b; },
     make: () => jacketFace(id, cls) });
-  embody(el, face, { kind: 'jacket', look: L, name: J.name || id, sub: `${JACKET_STYLES[L.style]} · ${J.effect || ''}` });
+  embody(el, face, { ...jacketSpec(id), name: J.name || id, sub: `${JACKET_STYLES[L.style]} · ${J.effect || ''}` });
   return el;
 }

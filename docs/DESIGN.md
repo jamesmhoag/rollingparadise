@@ -1293,3 +1293,24 @@ material. A sign's lettering is set and fitted in the room its edging leaves.
 - **Preloading**: the title's idle time now makes every body as play will ask for it: each wallet with its slits and
   its notes (none, and the saved run's), the jackets, every drink at every fill its sips leave it at, and every foil
   pack; dice and every material (gems too) as before.
+
+## Round 28b: lapped scales, dragonhide, duct tape, marks, sewn-on patches, the tuxedo
+- **Snakeskin** is rows of fingernail scales, each lapping over the bases of the two below it, rising to its free tip
+  with a ridge down its middle. **Dragonhide** (a new material) is the same at twice the size, thicker, sharper and
+  more ridged, with a sheen of colour over it. A part that folds over (a pouch's flap and wall, a clutch's front)
+  carries its grain mirrored past the fold, so its scales point down when it is shut.
+- **Duct tape** is a material of its own (a silvery coating over a cloth scrim), the Duct Tape wallet's. Its strip
+  over the seam is thick, with walls at its edges and torn ends, darker grey than the wallet.
+- **Wear** is uneven now: some stretches of a piece hard worn, others nearly new, rubbed in streaks, scuffed in spots.
+- **Marks** (look.mark: words and a symbol, and how): etched (the shine dulled to a frost: glass, gems, metal),
+  embossed (pressed up), engraved (cut in, a little darker) or burnt in (charred, as a brand on leather). On a
+  wallet's outside where it shows shut, and on the side of a drink's glass. Worked into the surface's own material:
+  its slopes, its shine and its colour, nothing laid on top.
+- **Elbow patches** are big and wrap the outside of the sleeve at the elbow, part on the front and part on the back.
+- **Sewn-on patches** (look.badges: none, a number, or `journey`): embroidered patches in five shapes, each its own
+  colours and symbol, high on the sleeves, on the chest, low on the sleeves, on the back. A jacket that follows its
+  wearer's journey carries one for every run played, two for every crown and one for every floor past the first ever
+  reached (ten at most): the Sports and Leather jackets do unless set otherwise.
+- **The tuxedo**: a new style (shawl lapels in black satin, one button) and a new jacket, the Tuxedo (level 3:
+  Charisma and Cunning +2, Balance -1). Worn with it, and with any jacket that wants them: a pleated shirt front with
+  studs, a bow tie or a necktie, a pocket square.
