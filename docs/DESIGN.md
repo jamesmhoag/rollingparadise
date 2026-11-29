@@ -1477,7 +1477,25 @@ its copies over (run.v 2).
   what it is made of (`thick` × 0.32 px), not a slab between two swells. The lining and a tuxedo's tails sit by that
   same thickness.
 - **Finer grain.** A jacket's material texture is drawn at 0.08 (was 0.05): smaller weave, pebble and scale.
-- **It hangs and sways like cloth.** A jacket swings on a softer spring the freer its material hangs (`drape`: cloth 1,
-  suede 0.9, leather and snakeskin 0.85, crocodile 0.75, dragonhide 0.7, vinyl 0.65, duct tape 0.55, anything hard
-  0.3): left further behind, swinging longer and slower. The swing bends across it in a wave (one side ahead of the
-  other, a ripple running down to the hem), so it never moves as one board.
+- **It hangs from a hanger** (superseded in Round 33).
+
+## Round 33: hanging cloth, cuffs, tie, tails
+
+- **It hangs from the hanger.** Turned or tilted, the shoulders go first and what hangs below lags behind and catches
+  up: tilted forward, the hem trails back, swings past and settles; twisted, the shoulders twist and the rest follows
+  round; small turns back and forth bend it a little each way. The lag is three small angles (forward/back, twist,
+  side to side) in the garment's own frame, on underdamped springs; each point turns about the hanger by the lag times
+  how far down it hangs (a bend, not a board pivoting), and it lies flat again once settled.
+- **How much it bends is the material's:** silk, fur, suede and velvet bend and settle the most (1); wool 0.8; denim
+  and canvas 0.7; leather and snakeskin halfway (0.5); vinyl 0.45, crocodile 0.4, dragonhide and duct tape 0.35, paper
+  0.3; plastic, bone and the dice finishes barely; glass and metal not at all.
+- **Cuffs** are bands of their own, made fine, wrapped round the sleeve's end and standing proud of it with a clean
+  edge: `cuff` is knit ribbing (ribs running along the sleeve), a band of the trim, the sleeve turned back on itself
+  (a layer thicker), or plain; `cuffDepth` (2–7 px) sets how far up the sleeve it runs. Bombers and letterman jackets
+  rib; coats turn back deep, parkas shallow; blazers and tuxedos are plain. A ribbed hem is the same kind of band.
+  (`ribbed` now means the hem only.)
+- **A long tie is tucked in** under a closed coat (it shows in the open neck, more of it as the coat turns); a coat
+  worn open shows all of it, over the front.
+- **A tailcoat's tails are its back:** the back is its own cut, down the body's sides and on into two tails split up
+  the middle, closed all round where it hangs below the front. Nothing is tacked on.
+- Silk, wool and vinyl textures now tile without a seam (their waves fit the tile a whole number of times).

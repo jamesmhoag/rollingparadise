@@ -54,18 +54,20 @@ export const WALLET_TYPES = { billfold: 'Billfold', clasped: 'Clasped', clutch: 
 export const WALLET_CLASPS = { snap: 'Snap', button: 'Button', magnet: 'Magnet', zip: 'Zip', tape: 'Duct tape over the seam', turnlock: 'Turn-lock clasp', none: 'None' };
 export const JACKET_STYLES = { blazer: 'Blazer', bomber: 'Bomber', coat: 'Long coat', parka: 'Parka', tux: 'Tuxedo' };
 export const JACKET_COLLARS = { lapel: 'Lapels', shawl: 'Shawl lapels', stand: 'Stand collar', crew: 'Crew neck', hood: 'Hood' };
-export const JACKET_TIES = { bow: 'Bow tie', long: 'Necktie', longtie: 'Long tie (to the waist, over the front)', none: 'None' };
+export const JACKET_TIES = { bow: 'Bow tie', long: 'Necktie', longtie: 'Long tie (to the waist: tucked in, unless the coat is worn open)', none: 'None' };
 // what a tie and a pocket square are printed with: plain, or a pattern in a second colour (its ink)
 export const SILK_PATTERNS = { plain: 'Plain', stripes: 'Repp stripes', dots: 'Polka dots', checks: 'Checks', diamonds: 'Diamonds', paisley: 'Paisley' };
 // patches sewn on: none, so many, or as many as the wearer's journey has earned (runs played, floors reached, crowns)
 export const JACKET_BADGES = { 0: 'None', 1: '1', 2: '2', 3: '3', 4: '4', 6: '6', 8: '8', 10: '10', journey: 'As many as your journey has earned' };
 export const JACKET_CLOSURES = { buttons: 'Buttons', zip: 'Zip', open: 'Worn open' };
+// a sleeve's end: a band of knit ribbing, a band of the trim, the sleeve turned back on itself, or plain (cuffDepth: how deep)
+export const JACKET_CUFFS = { rib: 'Ribbed knit band', band: 'Band of the trim', turn: 'Turned back', none: 'Plain' };
 // what a style is unless its look says otherwise
-const STYLE = { blazer: { collar: 'lapel', closure: 'buttons', buttons: 2, length: 0, pockets: 2, ribbed: false }, bomber: { collar: 'stand', closure: 'zip', buttons: 0, length: 0, pockets: 2, ribbed: true },
-  coat: { collar: 'lapel', closure: 'buttons', buttons: 3, length: 10, pockets: 2, ribbed: false }, parka: { collar: 'hood', closure: 'zip', buttons: 0, length: 5, pockets: 2, ribbed: false },
-  tux: { collar: 'shawl', closure: 'buttons', buttons: 1, length: 2, pockets: 2, ribbed: false } };
+const STYLE = { blazer: { collar: 'lapel', closure: 'buttons', buttons: 2, length: 0, pockets: 2, ribbed: false, cuff: 'none', cuffDepth: 3 }, bomber: { collar: 'stand', closure: 'zip', buttons: 0, length: 0, pockets: 2, ribbed: true, cuff: 'rib', cuffDepth: 4.5 },
+  coat: { collar: 'lapel', closure: 'buttons', buttons: 3, length: 10, pockets: 2, ribbed: false, cuff: 'turn', cuffDepth: 5.5 }, parka: { collar: 'hood', closure: 'zip', buttons: 0, length: 5, pockets: 2, ribbed: false, cuff: 'turn', cuffDepth: 3 },
+  tux: { collar: 'shawl', closure: 'buttons', buttons: 1, length: 2, pockets: 2, ribbed: false, cuff: 'none', cuffDepth: 3 } };
 // bounds for the numbers a look can set (kept to what the drawn shapes can show)
-export const LOOK_BOUNDS = { hwSize: [0.6, 1.6], links: [8, 40], buttons: [0, 4], flap: [8, 26], round: [2, 14], length: [0, 12], pockets: [0, 2], slots: [0, 8], keep: [2, 24], passes: [1, 6] };
+export const LOOK_BOUNDS = { hwSize: [0.6, 1.6], links: [8, 40], buttons: [0, 4], flap: [8, 26], round: [2, 14], length: [0, 12], cuffDepth: [2, 7], pockets: [0, 2], slots: [0, 8], keep: [2, 24], passes: [1, 6] };
 const GUESS = [['leather', 'leather'], ['suede', 'suede'], ['velvet', 'velvet'], ['denim', 'denim'], ['silk', 'silk'], ['royal', 'silk'], ['cloth', 'canvas'], ['bomber', 'canvas'], ['tape', 'tape'], ['dragon', 'dragon'], ['neon', 'vinyl'], ['rain', 'vinyl'],
   ['silver', 'metal'], ['magnetic', 'metal'], ['diamond', 'diamond'], ['down', 'silk'], ['sports', 'silk'], ['long', 'wool'], ['reading', 'wool'], ['standard', 'wool']];
 const guessMat = (name, id) => (GUESS.find(([w]) => `${id} ${name}`.toLowerCase().includes(w)) || [0, 'canvas'])[1];
@@ -97,6 +99,7 @@ export function jacketLook(id, J = {}, journey = 0) {
   const tux = L.style === 'tux' || (!JACKET_STYLES[L.style] && /tux/.test(nm)), mat = tux ? 'silk' : FINISHES[L.mat] ? L.mat : guessMat(J.name, id); // a tuxedo is silk, all of it, whatever it was set to
   const style = JACKET_STYLES[L.style] ? L.style : /tux/.test(nm) ? 'tux' : /long|reading|regal/.test(nm) ? 'coat' : /bomber|down|sports|leather/.test(nm) ? 'bomber' : /rain/.test(nm) ? 'parka' : 'blazer', S = STYLE[style];
   return { style, mat, color, lining: L.lining || '', glint: !!L.glint, sparkle: !!L.sparkle, wear: L.wear ?? /worn|reading/.test(nm), ribbed: L.ribbed ?? S.ribbed,
+    cuff: JACKET_CUFFS[L.cuff] ? L.cuff : (L.ribbed ?? S.ribbed) ? 'rib' : L.trim?.color && S.cuff === 'none' ? 'band' : S.cuff, cuffDepth: clamp('cuffDepth', L.cuffDepth, S.cuffDepth),
     collar: JACKET_COLLARS[L.collar] ? L.collar : S.collar, closure: JACKET_CLOSURES[L.closure] ? L.closure : S.closure, buttons: clamp('buttons', L.buttons, S.buttons), buttonColor: L.buttonColor || '',
     length: clamp('length', L.length, S.length), pockets: clamp('pockets', L.pockets, S.pockets), sleeves: tux ? { mat: 'silk', color: L.sleeves?.color || color } : part(L.sleeves, mat, color), trim: tux ? { mat: 'silk', color: L.trim?.color || '#0b0b0d' } : part(L.trim, mat, L.lining || ''), symbol: emblem(L),
     // a tuxedo's shirt front, its tie and the square in its breast pocket (any jacket may have them)

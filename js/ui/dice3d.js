@@ -376,11 +376,11 @@ const GRAIN = {
   leather: (u, v) => { let h = 1; for (let k = 0; k < 3; k++) h = Math.min(h, near(u, v, 9 + k * 7, 1 + k, 2 + k)[0] * (1 + k * 0.6)); return h; },
   suede: (u, v) => cell(Math.floor(u * 180), Math.floor(v * 180), 1) * 0.5,
   velvet: (u, v) => cell(Math.floor(u * 220), Math.floor(v * 90), 3) * 0.35,
-  silk: (u, v) => 0.5 + 0.5 * Math.sin((u * 3 + Math.sin(v * 5) * 0.25) * Math.PI * 2) * 0.25,
+  silk: (u, v) => 0.5 + 0.5 * Math.sin((u * 3 + Math.sin(v * Math.PI * 2) * 0.25) * Math.PI * 2) * 0.25, // (every wave a whole number to the tile: it tiles without a seam)
   denim: (u, v) => 0.5 + 0.5 * Math.sin((u + v) * Math.PI * 2 * 40) + cell(Math.floor(u * 160), Math.floor(v * 160), 5) * 0.3, // a diagonal twill
   canvas: (u, v) => Math.max(Math.abs(Math.sin(u * Math.PI * 34)), Math.abs(Math.sin(v * Math.PI * 34))), // a plain weave
-  wool: (u, v) => cell(Math.floor(u * 70 + Math.sin(v * 40) * 2), Math.floor(v * 70), 7) * 0.6 + cell(Math.floor(u * 200), Math.floor(v * 200), 9) * 0.4,
-  vinyl: (u, v) => 0.5 + 0.03 * Math.sin(u * 60) * Math.sin(v * 60),
+  wool: (u, v) => cell(Math.floor(u * 70 + Math.sin(v * Math.PI * 12) * 2), Math.floor(v * 70), 7) * 0.6 + cell(Math.floor(u * 200), Math.floor(v * 200), 9) * 0.4,
+  vinyl: (u, v) => 0.5 + 0.03 * Math.sin(u * Math.PI * 20) * Math.sin(v * Math.PI * 20),
   paper: (u, v) => cell(Math.floor(u * 240), Math.floor(v * 240), 15) * 0.4 + cell(Math.floor(u * 60), Math.floor(v * 60), 17) * 0.3, // a fine tooth
   // crocodile: rows of big scales, squarish but each its own width (five to seven to a row, the seams between them
   // wandering), raised with rounded shoulders and a low dome, deep seams between, fine creases and pores on them

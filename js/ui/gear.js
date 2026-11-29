@@ -103,7 +103,7 @@ function jacketSvg(L, flat = null) {
     ...both(() => s('path', { d: 'M22.6 8.2L16.4 11.5', fill: 'none', stroke: `${LIT}.28)`, 'stroke-width': 0.6, 'stroke-linecap': 'round' })));
   // cuffs and hem
   const ribs = (x0, x1, y0, y1, n) => Array.from({ length: n }, (_, i) => { const x = x0 + ((x1 - x0) * (i + 0.5)) / n; return s('line', { x1: x, y1: y0, x2: x, y2: y1, stroke: `${INK}.32)`, 'stroke-width': 0.45 }); });
-  if (L.ribbed || L.trim.color) svg.append(...both(() => P(cuff, trim)), ...both(() => s('path', { d: 'M3.5 40.4Q7.2 42.6 11.3 42', fill: 'none', stroke: `${INK}.45)`, 'stroke-width': 0.9 })));
+  if (L.cuff && L.cuff !== 'none') svg.append(...both(() => P(cuff, L.cuff === 'turn' ? arms : trim)), ...both(() => s('path', { d: 'M3.5 40.4Q7.2 42.6 11.3 42', fill: 'none', stroke: `${INK}.45)`, 'stroke-width': 0.9 })));
   else svg.append(...both(() => s('path', { d: 'M3.4 41.2Q7.2 43.3 11.2 42.7', fill: 'none', stroke: `${INK}.3)`, 'stroke-width': 0.5 })));
   if (L.ribbed) svg.append(P(JACKET_CUT.hem(hem), trim), ...ribs(18.5, 45.5, hem - 3.2, hem + 0.6, 12));
   else svg.append(s('path', { d: `M17.2 ${hem - 1.6}Q32 ${hem + 0.8} 46.8 ${hem - 1.6}`, fill: 'none', stroke: `${INK}.26)`, 'stroke-width': 0.5 }));
