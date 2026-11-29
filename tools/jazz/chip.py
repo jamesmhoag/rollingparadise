@@ -116,13 +116,16 @@ def drum(note, v):
         n = int(.16 * SR); k = np.arange(n) / SR
         f = 50 + 110 * np.exp(-k / .025); sig = triangle(f) * env(.06, n) + .35 * noise('kick', n, 6) * env(.008, n)
         return sig * a * 1.1
-    if note in (41, 43, 45, 47, 48, 50):  # toms: shorter dives from their own pitch
-        base = {41: 90, 43: 105, 45: 125, 47: 145, 48: 165, 50: 190}[note]
+    HAND = {60: 330, 61: 250, 62: 300, 63: 230, 64: 170, 65: 270, 66: 200}  # bongos, congas, timbales: small pitched skins
+    if note in (41, 43, 45, 47, 48, 50) or note in HAND:  # toms: shorter dives from their own pitch
+        base = {41: 90, 43: 105, 45: 125, 47: 145, 48: 165, 50: 190, **HAND}[note]
         n = int(.2 * SR); k = np.arange(n) / SR; f = base * (1 + .5 * np.exp(-k / .03))
         return (triangle(f) * env(.09, n) + .2 * noise('tom', n, 5) * env(.02, n)) * a
     spec = {38: ('snare', .14, .1, 2), 40: ('snare', .14, .1, 2), 37: ('rim', .03, .012, 1), 39: ('clap', .12, .045, 2),
             42: ('hat', .05, .018, 1), 44: ('hat', .05, .02, 1), 46: ('ohat', .25, .12, 1), 49: ('crash', .9, .4, 1),
-            51: ('ride', .3, .09, 1), 53: ('bell', .25, .08, 1), 54: ('tamb', .08, .03, 1), 70: ('shaker', .05, .015, 1)}
+            51: ('ride', .3, .09, 1), 53: ('bell', .25, .08, 1), 54: ('tamb', .08, .03, 1), 70: ('shaker', .05, .015, 1),
+            56: ('bell', .12, .04, 1), 67: ('bell', .1, .03, 1), 68: ('bell', .12, .04, 2), 69: ('shaker', .05, .015, 1), 73: ('shaker', .06, .02, 2), 74: ('shaker', .2, .09, 2),
+            75: ('rim', .03, .012, 1), 76: ('rim', .03, .01, 1), 77: ('rim', .04, .014, 2), 58: ('tamb', .3, .12, 2), 71: ('bell', .08, .03, 1), 72: ('bell', .3, .12, 1)}  # cowbell, agogo, cabasa, guiro, claves, wood blocks, vibraslap, whistle
     name, length, decay, hold = spec.get(note, ('hat', .05, .02, 1))
     n = int(length * SR); sig = noise(name, n, hold) * env(decay, n)
     if name in ('hat', 'ohat', 'ride', 'bell', 'crash', 'tamb', 'shaker'): sig = sig - np.convolve(sig, np.ones(3) / 3, 'same')  # thinner, metallic

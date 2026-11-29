@@ -1,64 +1,92 @@
-# The game's theme, "Rolling Paradise": one tune, written by hand, played by the lounge band in each of its eight
-# styles (and each again on 8-bit chips). The title screen plays it: a different style opens the game each time, and
-# when one version ends the next style takes the same tune up (js/ui/music.js, THEME in js/content/theme.js).
+# The game's themes: two tunes, written by hand, each played by the band in every one of its fourteen styles (eight
+# kinds of Vegas jazz, setlist.py; six from the tropics, tropics.py) and each again on 8-bit chips. The title screen
+# plays them: a different style opens the game each time, and when one version ends the next style takes the same tune
+# up (js/ui/music.js, THEME in js/content/theme.js).
 #
-#   python3 tools/jazz/theme.py            # every style, band and chip, and js/content/theme.js
-#   python3 tools/jazz/theme.py swing funk # only these
+#   python3 tools/jazz/theme.py                  # every tune in every style, band and chip, and js/content/theme.js
+#   python3 tools/jazz/theme.py lagoon           # only this tune
+#   python3 tools/jazz/theme.py exotica mambo    # only these styles (of both tunes)
 #
-# The tune is a 32-bar AABA in C (moved to each style's key). Its hook is the first bar: a three-note pickup up to the
-# 3rd, a stop, then three notes back down ("da da da DAT ... da da DAAT"), answered a bar later by the blue note
-# sliding into the next chord's 3rd; the second phrase is the same shape a step up. The bridge runs round the cycle
-# of fifths (E7 A7 D7 G7), a bar of call and a bar of answer on each, and stops dead on the G7 for the pickup back.
+# "Rolling Paradise" (rolling) is the jazz tune: a 32-bar AABA in C (moved to each style's key). Its hook is the first
+# bar: a three-note pickup up to the 3rd, a stop, then three notes back down ("da da da DAT ... da da DAAT"), answered
+# a bar later by the blue note sliding into the next chord's 3rd; the second phrase is the same shape a step up. The
+# bridge runs round the cycle of fifths (E7 A7 D7 G7), a bar of call and a bar of answer on each, and stops dead on the
+# G7 for the pickup back.
 #
-# How it is arranged, so it lands as a theme and not as one more tune in the set:
+# "Lucky Lagoon" (lagoon) is the island tune: a calypso, also a 32-bar AABA in C, over the three chords a steel band
+# plays (C, F, G7, with a D7 to lift the bridge). Its hook is the tresillo, the 3+3+2 that every island rhythm here
+# is built on: two notes up to the 3rd, then "E . . G . . E ." across the bar, and a tumble down the scale to answer.
+# The bridge holds one long note a bar and answers it with the tresillo.
+#
+# How a tune is arranged, so it lands as a theme and not as one more tune in the set:
 #   - an intro where the answering voice calls the hook over a turnaround, the band coming in on a crash
 #   - the head: the lead alone the first time; the second voice under its long notes the second time; the two
-#     trading the bridge bar for bar; the whole of the last eight in harmony (a piano lead doubles itself in octaves)
+#     trading the bridge bar for bar; the whole of the last eight in harmony (a piano lead doubles itself in octaves;
+#     a marimba or steel pans roll their long notes)
 #   - breaks: the band stops on beat one of the last bar of the second and last eights and of the bridge, and the
-#     drums fill into what comes next; the big band's section kicks into every fourth bar
-#   - where the style has the time for it, improvised choruses built on the hook (story.py), the big band's as a
-#     shout chorus: the brass on the tune itself in four-part harmony
+#     drums fill into what comes next (timbales, bongos or a samba whistle in the tropics; a bird call in exotica);
+#     a band with a brass section (the big band, the mambo) kicks into every fourth bar
+#   - where the style has the time for it, improvised choruses built on the hook (story.py), the brass section's as
+#     a shout chorus: the tune itself in four-part harmony
 #   - the bridge and last eight again, a tag (the last two bars once more), and an ending in stop time: two hits on
-#     the tune's accents and a last chord (in the swinging styles a short hit and a stinger; in the others a ritard)
+#     the tune's accents and a last chord (a short hit and a stinger, or in the gentler styles a ritard)
 import os, sys, json, random
 from multiprocessing import Pool
 from engine import Band, tones
+import story
 from story import Story, Motif, transpose, strong_pcs
 from setlist import (G, SOLO, LEAN, BUTTON, voicing, UPRIGHT, FINGER, FRETLESS, TRUMPET, TROMBONE, JAZZ_GTR, BRUSH_KIT,
                      VIB, PNO, GTR, CGTR, RHO, MTPT, TEN, FLU, SOP, TPT)
+from tropics import TROPICS, MAR, PAN, HAW, TBN, ROLLS, BIRDS, SEASHORE, WINDCHIME
 from loops import pitch
 
-TITLE = 'Rolling Paradise'
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
-# ---------- the tune, in C ----------
-CHART = {
-    'I': 'C6 A7 | Dm7 G7 | C6 A7 | Dm7 G7',
-    'A1': 'C6 | A7 | Dm7 | G7 | C6 C7 | F6 Fm6 | C6 A7 | Dm7 G7',
-    'A2': 'C6 | A7 | Dm7 | G7 | C6 C7 | F6 Fm6 | Dm7 G7 | C6',
-    'B': 'E7 | E7 | A7 | A7 | D7 | D7 | G7 | G7',
-    'T': 'Dm7 G7 | C6', 'Z': 'Dm7 G7 | C6',
-}
-PICKUP = 'r:2.5 G4:.5 A4:.5 C5:.5'  # the last bar before the tune starts
-HOOK = ('E5:1 r:.5 E5:.5 D5:.5 C5:1 A4:.5 | C5:.5 C#5:2 r:.5 A4:.5 C#5:.5 | F5:1 r:.5 F5:.5 E5:.5 D5:1 A4:.5 | D5:.5 B4:2 r:.5 G4:.5 B4:.5 | '
-        'E5:.5 G5:.5 C6:1.5 Bb5:.5 G5:.5 E5:.5 | A5:1.5 F5:.5 Ab5:1.5 F5:.5 | ')
-CLOSE = 'F5:.5 A5:.5 r:.5 G5:1 r:.5 B4:.5 D5:.5 | '  # the last two bars' first: down to the cadence
-TUNE = {
-    'A1': HOOK + 'G5:1 E5:.5 C5:.5 C#5:.5 E5:.5 A5:1 | F5:.5 D5:.5 A4:.5 r:1 G4:.5 A4:.5 C5:.5',  # round again
-    'A2': HOOK + CLOSE + 'C5:1 r:1.5 E5:.5 F#5:.5 G#5:.5',  # home, and the pickup up into the bridge
-    'B': ('B5:1.5 G#5:.5 E5:1 D5:.5 E5:.5 | G#5:.5 B5:.5 D6:2 r:.5 C#6:.5 | A5:1.5 E5:.5 C#5:1 B4:.5 C#5:.5 | C#5:.5 E5:.5 G5:2 r:.5 F#5:.5 | '
-          'A5:1.5 F#5:.5 D5:1 C5:.5 D5:.5 | F#5:.5 A5:.5 C6:2 r:.5 B5:.5 | D6:1 B5:.5 G5:.5 F5:1 D5:.5 B4:.5 | D5:1 r:1.5 G4:.5 A4:.5 C5:.5'),
-    'A3': HOOK + CLOSE + 'C5:1 r:3',
-    'T': CLOSE + 'C5:1 r:3', 'Z': CLOSE + 'r:4',
-}
-# the answering voice's call in the intro: the hook's bar, and a tail
-CALL = 'E5:1 r:.5 E5:.5 D5:.5 C5:1 A4:.5 | D5:1.5 B4:.5 r:2 | E5:1 r:.5 E5:.5 D5:.5 C5:1 A4:.5 | D5:1 B4:1 r:2'
-# the hook as a motif, for the improvised choruses to open on, develop and come home to
-MOTIF = Motif([(-1.5, .5, 0), (-1, .5, 0), (-.5, .5, 0), (0, 1, 1), (1.5, .5, 0), (2, .5, 0), (2.5, 1, 1), (3.5, .5, 0), (4, .5, 0), (4.5, 2, 1)],
-              [0, 1, 2, 2, 0, -1, -1, -2, 2, 0])
+# ---------- the tunes, in C ----------
+_HOOK = ('E5:1 r:.5 E5:.5 D5:.5 C5:1 A4:.5 | C5:.5 C#5:2 r:.5 A4:.5 C#5:.5 | F5:1 r:.5 F5:.5 E5:.5 D5:1 A4:.5 | D5:.5 B4:2 r:.5 G4:.5 B4:.5 | '
+         'E5:.5 G5:.5 C6:1.5 Bb5:.5 G5:.5 E5:.5 | A5:1.5 F5:.5 Ab5:1.5 F5:.5 | ')
+_CLOSE = 'F5:.5 A5:.5 r:.5 G5:1 r:.5 B4:.5 D5:.5 | '  # the last two bars' first: down to the cadence
+ROLLING = dict(
+    title='Rolling Paradise', file='theme',
+    chart={'I': 'C6 A7 | Dm7 G7 | C6 A7 | Dm7 G7',
+           'A1': 'C6 | A7 | Dm7 | G7 | C6 C7 | F6 Fm6 | C6 A7 | Dm7 G7',
+           'A2': 'C6 | A7 | Dm7 | G7 | C6 C7 | F6 Fm6 | Dm7 G7 | C6',
+           'B': 'E7 | E7 | A7 | A7 | D7 | D7 | G7 | G7', 'T': 'Dm7 G7 | C6', 'Z': 'Dm7 G7 | C6'},
+    pickup='r:2.5 G4:.5 A4:.5 C5:.5',  # the last bar before the tune starts
+    bpick='r:2.5 E5:.5 F#5:.5 G#5:.5',  # and before the bridge, when it comes back after the choruses
+    tune={'A1': _HOOK + 'G5:1 E5:.5 C5:.5 C#5:.5 E5:.5 A5:1 | F5:.5 D5:.5 A4:.5 r:1 G4:.5 A4:.5 C5:.5',  # round again
+          'A2': _HOOK + _CLOSE + 'C5:1 r:1.5 E5:.5 F#5:.5 G#5:.5',  # home, and the pickup up into the bridge
+          'B': ('B5:1.5 G#5:.5 E5:1 D5:.5 E5:.5 | G#5:.5 B5:.5 D6:2 r:.5 C#6:.5 | A5:1.5 E5:.5 C#5:1 B4:.5 C#5:.5 | C#5:.5 E5:.5 G5:2 r:.5 F#5:.5 | '
+                'A5:1.5 F#5:.5 D5:1 C5:.5 D5:.5 | F#5:.5 A5:.5 C6:2 r:.5 B5:.5 | D6:1 B5:.5 G5:.5 F5:1 D5:.5 B4:.5 | D5:1 r:1.5 G4:.5 A4:.5 C5:.5'),
+          'A3': _HOOK + _CLOSE + 'C5:1 r:3', 'T': _CLOSE + 'C5:1 r:3', 'Z': _CLOSE + 'r:4'},
+    # the answering voice's call in the intro: the hook's bar, and a tail
+    call='E5:1 r:.5 E5:.5 D5:.5 C5:1 A4:.5 | D5:1.5 B4:.5 r:2 | E5:1 r:.5 E5:.5 D5:.5 C5:1 A4:.5 | D5:1 B4:1 r:2',
+    # the hook as a motif, for the improvised choruses to open on, develop and come home to
+    motif=Motif([(-1.5, .5, 0), (-1, .5, 0), (-.5, .5, 0), (0, 1, 1), (1.5, .5, 0), (2, .5, 0), (2.5, 1, 1), (3.5, .5, 0), (4, .5, 0), (4.5, 2, 1)],
+                [0, 1, 2, 2, 0, -1, -1, -2, 2, 0]))
+_ISLE = ('E5:1.5 G5:1.5 E5:1 | A5:1.5 G5:.5 F5:1 D5:.5 C5:.5 | E5:1.5 G5:1.5 E5:1 | D5:1.5 B4:.5 r:1 G4:.5 B4:.5 | '
+         'C5:.5 E5:.5 G5:.5 C6:1.5 A5:1 | A5:1.5 F5:.5 A5:1 C6:1 | ')
+_SHORE = 'D6:1 A5:.5 F5:.5 B5:.5 G5:.5 F5:.5 D5:.5 | '  # down the ii and the V to the cadence
+LAGOON = dict(
+    title='Lucky Lagoon', file='lagoon',
+    chart={'I': 'C6 | G7 | C6 | G7',
+           'A1': 'C6 | F6 | C6 | G7 | C6 | F6 | Dm7 G7 | C6',
+           'A2': 'C6 | F6 | C6 | G7 | C6 | F6 | Dm7 G7 | C6 C7',
+           'A3': 'C6 | F6 | C6 | G7 | C6 | F6 | Dm7 G7 | C6',
+           'B': 'F6 | F6 | C6 | C6 | D7 | D7 | G7 | G7', 'T': 'Dm7 G7 | C6', 'Z': 'Dm7 G7 | C6'},
+    pickup='r:3 G4:.5 C5:.5', bpick='r:2.5 C5:.5 E5:.5 G5:.5',
+    tune={'A1': _ISLE + _SHORE + 'E5:1.5 C5:1 r:.5 G4:.5 C5:.5',
+          'A2': _ISLE + _SHORE + 'C5:2 r:.5 C5:.5 E5:.5 G5:.5',
+          'B': ('A5:2 r:.5 A5:.5 G5:.5 F5:.5 | A5:1.5 C6:1.5 A5:1 | G5:2 r:.5 G5:.5 E5:.5 D5:.5 | E5:1.5 G5:1.5 E5:1 | '
+                'F#5:2 r:.5 F#5:.5 A5:.5 C6:.5 | D6:1.5 C6:1.5 A5:1 | B5:1 G5:.5 D5:.5 F5:1 D5:.5 B4:.5 | D5:1 r:2 G4:.5 C5:.5'),
+          'A3': _ISLE + _SHORE + 'E5:1.5 C5:1.5 r:1', 'T': _SHORE + 'E5:1.5 C5:1.5 r:1', 'Z': _SHORE + 'r:4'},
+    call='E5:1.5 G5:1.5 E5:1 | D5:1.5 B4:.5 r:2 | E5:1.5 G5:1.5 E5:1 | D5:1 B4:1 r:2',
+    motif=Motif([(-1, .5, 0), (-.5, .5, 0), (0, 1.5, 1), (1.5, 1.5, 1), (3, 1, 0), (4, 1.5, 1), (5.5, .5, 0), (6, 1, 1), (7, .5, 0), (7.5, .5, 0)],
+                [0, 3, 2, 2, -2, 3, -1, -1, -2, -1]))
+TUNES = {'rolling': ROLLING, 'lagoon': LAGOON}
 
-# ---------- the eight versions: (style, semitones up from C, tempo, lead, answer, the sections after the head) ----------
-# 'S' a chorus improvised by the lead, 's' by the answer, '!' the big band's shout chorus; then what of the tune comes back
+# ---------- the fourteen versions of each: (style, semitones up from C, tempo, lead, answer, the sections after the head) ----------
+# 'S' a chorus improvised by the lead, 's' by the answer, '!' the brass section's shout chorus; then what of the tune comes back
 STYLES = [
     ('swing', -2, 152, PNO, MTPT, ['S', 's', 'B', 'A3']),
     ('bossa', -3, 132, VIB, FLU, ['S', 'B', 'A3']),
@@ -68,7 +96,14 @@ STYLES = [
     ('jump', -4, 160, PNO, TEN, ['S', 's', 'B', 'A3']),
     ('smooth', -5, 104, CGTR, SOP, ['S', 'A3']),
     ('organ', -7, 132, VIB, GTR, ['S', 'A3']),
+    ('exotica', -4, 112, VIB, FLU, ['S', 'A3']),
+    ('calypso', 0, 126, PAN, MAR, ['S', 'B', 'A3']),
+    ('reggae', -3, 96, CGTR, TBN, ['S', 'A3']),
+    ('hawaiian', -7, 104, HAW, VIB, ['S', 'A3']),
+    ('mambo', -10, 172, MAR, (TRUMPET, 'trumpets', 60, 80), ['S', '!', 'B', 'A3']),
+    ('samba', -2, 192, PNO, FLU, ['S', 's', 'B', 'A3']),
 ]
+FX = {6, 10, 15}  # the parts a chip has no voice for (birds, chimes, surf)
 
 
 def parse(text):
@@ -84,19 +119,22 @@ def parse(text):
     return out
 
 
-def build(genre, shift, bpm, lead, answer, after, rng):
-    g = G[genre]; key = shift % 12; b = Band(f'{TITLE} ({genre})', bpm, g['swing'], rng); b.mode = 'major'
+def build(tune, genre, shift, bpm, lead, answer, after, rng):
+    T = TUNES[tune]; CHART, TUNE, PICKUP, CALL = T['chart'], T['tune'], T['pickup'], T['call']
+    g = G[genre]; key = shift % 12; b = Band(f"{T['title']} ({genre})", bpm, g['swing'], rng); b.mode = 'major'
     wind = lambda prog: 56 <= prog <= 79
     fam = lambda prog: prog // 8
-    cname, cprog, cstyle = g['comp']
-    b.chan('lead', 0, lead[0], 96 if wind(lead[0]) else 104, 74, 40)
-    b.chan('answer', 3, answer[0], 92 if wind(answer[0]) else 90, 48, 55)
-    b.chan(cname, 1, cprog, 72 if fam(cprog) == 2 else 82, 56, 40, 70 if fam(cprog) == 2 else 20)
-    b.chan('bass', 2, {'funk': FINGER, 'smooth': FRETLESS}.get(g['bass'], UPRIGHT), 110, 62, 25)
+    cname, cprog, cstyle = g['comp'][:3]; bank = lambda v, i: v[i] if len(v) > i else 0  # (a GS variation of a program: its bank)
+    b.chan('lead', 0, lead[0], 96 if wind(lead[0]) else 104, 74, 40, bank=bank(lead, 4))
+    b.chan('answer', 3, answer[0], 92 if wind(answer[0]) else 90, 48, 55, bank=bank(answer, 4))
+    b.chan(cname, 1, cprog, 72 if fam(cprog) == 2 else 82, 56, 40, 70 if fam(cprog) == 2 else 20, bank=bank(g['comp'], 3))
+    b.chan('bass', 2, {'funk': FINGER, 'smooth': FRETLESS, 'onedrop': FINGER}.get(g['bass'], UPRIGHT), 110, 62, 25)
     dstyle, dkit, _ = g['drums']; b.chan('drums', 9, dkit, 96, 64, 35)
     comp2 = g['comp2'][0] if g.get('comp2') else None
     if comp2: b.chan(comp2, 4, g['comp2'][1], 66, 92, 30)
     if g.get('pad'): b.chan('pad', 5, g['pad'][0], 52, 64, 80)
+    if g.get('birds'):  # exotica's jungle: bird calls, wind chimes and the surf (parts FX: left out of the chip version)
+        b.chan('birds', 6, BIRDS, 62, 104, 90); b.chan('chimes', 10, WINDCHIME, 70, 30, 90, bank=5); b.chan('surf', 15, SEASHORE, 46, 64, 60)
     brass = ('brassA', 'brassA2', 'brassB', 'brassB2') if g.get('section') else ()
     if brass:
         b.chan('answer2', 7, answer[0], 84, 36, 55); b.chan('answer3', 11, answer[0], 78, 26, 55)
@@ -108,8 +146,9 @@ def build(genre, shift, bpm, lead, answer, after, rng):
     # ---- the form
     slow = genre == 'ballad'; button = genre in BUTTON or g['feel'] in ('swing', 'blues')
     order = ['I', 'A1', 'A2', 'B', 'A3'] + after + ['T', 'Z']
-    text = {'I': ' | '.join(CHART['I'].split('|')[-2:]) if slow else CHART['I'], 'A1': CHART['A1'], 'A2': CHART['A2'], 'A3': CHART['A2'], 'B': CHART['B'],
-            'S': CHART['A2'], 's': CHART['A2'], '!': CHART['A2'], 'T': CHART['T'], 'Z': CHART['Z']}
+    last8 = CHART.get('A3', CHART['A2'])  # the eight that ends at home (the last of the head, and what the choruses are played over)
+    text = {'I': ' | '.join(CHART['I'].split('|')[-2:]) if slow else CHART['I'], 'A1': CHART['A1'], 'A2': CHART['A2'], 'A3': last8, 'B': CHART['B'],
+            'S': last8, 's': last8, '!': last8, 'T': CHART['T'], 'Z': CHART['Z']}
     segs = []
     for name in order: s0 = len(b.chart.bars); b.chart.add(transpose(text[name], key)); segs.append((s0, len(b.chart.bars) - s0, name))
     n = len(b.chart.bars); at = lambda name, k=0: [s for s in segs if s[2] == name][k]
@@ -126,14 +165,15 @@ def build(genre, shift, bpm, lead, answer, after, rng):
     elif bass == 'two': b.bass(0, z0, 'two', lo=33, vel=84)
     else: b.bass(0, z0, bass, vel=92)
     tops = {s[0] for s in segs[1:]}
-    b.drums(head0 if dstyle == 'brush' else 0, z0, dstyle, 78, fills={s - 1 for s in tops}, crash=({0} | {s[0] for s in segs if s[2] in ('A3', 'S', '!', 'T')}) if dstyle not in ('brush', 'bossa') else set())
+    b.drums(head0 if dstyle == 'brush' else 0, z0, dstyle, 78, fills={s - 1 for s in tops}, crash=({0} | {s[0] for s in segs if s[2] in ('A3', 'S', '!', 'T')}) if dstyle not in ('brush', 'bossa') and not g.get('soft') else set())
 
     # ---- the tune
-    st = Story(b, g['feel'], key, rng); st.motif = MOTIF
+    st = Story(b, g['feel'], key, rng); st.motif = T['motif']
     zc = b.chart.at((n - 1) * 4); st.home = tones(zc, (1, 3, 5))
-    st.horn = {'lead': wind(lead[0]), 'answer': wind(answer[0]), 'brassA': True}
+    st.horn = {'lead': wind(lead[0]) or bool(g.get('slide')), 'answer': wind(answer[0]), 'brassA': True}  # (a steel guitar swells, slides and shakes as a horn does)
     st.bend = {'lead': 24 <= lead[0] <= 31 or wind(lead[0]), 'answer': 24 <= answer[0] <= 31 or wind(answer[0]), 'brassA': True}
     st.rng_lo = {'lead': lead[2] - 7, 'answer': answer[2] - 7}
+    roll = .25 if bpm < 150 else .5
     octaves = lead[0] == PNO[0]  # a piano doubles its line an octave down when the whole band is in
     def fit(notes, lo, hi, up=shift):  # the octave that sits a line in a voice's range
         mid = sum(p for _, _, p in notes) / len(notes) + up
@@ -145,6 +185,9 @@ def build(genre, shift, bpm, lead, answer, after, rng):
             b.play(voice, t0 + t, du, p + up, v, horn=st.horn[voice], fall=t == last and du >= 1.5); st.mel.append((t0 + t, du, p + up))
             if harm and du >= long: st.harmony(harm, t0 + t, du, p + up, v - 12)
             if double: b.note(voice, t0 + t, du * .95, p + up - 12, v - 16)
+            if du >= 1.5 and b.progs[b.chans[voice]] in ROLLS:  # a marimba or a steel pan rolls a long note
+                k = roll
+                while k < du - .1: b.note(voice, t0 + t + k, roll * .9, p + up, v - 22 + rng.randint(-5, 5)); k += roll
     up = fit(parse(TUNE['A1']), lead[2], lead[3]); ans_up = fit(parse(TUNE['B']), answer[2], answer[3])
     def tune(seg, full):  # a section of the tune; full: the whole band is in (the last eight, and every time it comes back)
         s0, _, name = seg; t0 = s0 * 4; notes = parse(TUNE[name]); vel = 98 if full else 92
@@ -157,14 +200,14 @@ def build(genre, shift, bpm, lead, answer, after, rng):
     sing('lead', parse(PICKUP), (head0 - 1) * 4, up, 92)
     for seg in segs[1:5]: tune(seg, seg[2] == 'A3')
     # ---- the choruses
-    lo_hi = {'lead': lead[2:], 'answer': answer[2:]}
+    lo_hi = {'lead': lead[2:4], 'answer': answer[2:4]}
     for seg in solos:
         if seg[2] == 'S': st.solo('lead', seg, *lo_hi['lead'], 92, SOLO[genre])
         elif seg[2] == 's': st.solo('answer', seg, *lo_hi['answer'], 86, SOLO[genre])
         else: sing('brassA', parse(TUNE['A3']), seg[0] * 4, fit(parse(TUNE['A3']), 62, 84), 102)  # the shout chorus: the brass on the tune
     # ---- the tune comes back, the tag, the ending
     for seg in segs[5 + len(solos):]:
-        if seg[2] == 'B' and solos: sing('lead', parse('r:2.5 E5:.5 F#5:.5 G#5:.5'), (seg[0] - 1) * 4, up, 96)  # (the pickup into the bridge, over the chorus's last bar)
+        if seg[2] == 'B' and solos: sing('lead', parse(T['bpick']), (seg[0] - 1) * 4, up, 96)  # (the pickup into the bridge, over the chorus's last bar)
         if seg[2] == 'A3' and segs[segs.index(seg) - 1][2] in ('S', 's', '!'): sing('lead', parse(PICKUP), (seg[0] - 1) * 4, up, 96)
         tune(seg, True)
     b.articulate(['lead', 'answer', 'brassA'], detach=.68 if g['feel'] in ('swing', 'blues') and bpm >= 90 else 0)
@@ -204,7 +247,7 @@ def build(genre, shift, bpm, lead, answer, after, rng):
     b.shape(rhythm, lambda t: 1 + (dyn(t) - 1) * soft)
 
     # ---- breaks and stop time: the band stops together and the drums fill
-    brushes = dkit == BRUSH_KIT
+    brushes = dkit == BRUSH_KIT or bool(g.get('soft')); run, run_end = g.get('fill', (38, (45, 41)))
     def hit(t, dur=.5, vel=100, crash=True):
         ch = b.chart.at(t + .01)
         for x in voicing(ch): b.note(cname, t, dur, x, vel - 14, tri=True)
@@ -223,10 +266,16 @@ def build(genre, shift, bpm, lead, answer, after, rng):
         b.notes = kept
     def fill(bar, start=2.0):  # the drums back in: a run round the kit into the next bar
         steps = [start + k * .5 for k in range(int(round((4 - start) * 2)))]
-        for i, o in enumerate(steps): b.note('drums', bar * 4 + o, .1, 38 if brushes or i < len(steps) - 2 else (45, 41)[i - len(steps) + 2], (52 if brushes else 78) + i * (4 if brushes else 6))
+        for i, o in enumerate(steps): b.note('drums', bar * 4 + o, .1, run if (brushes and not g.get('fill')) or i < len(steps) - 2 else run_end[i - len(steps) + 2], (52 if brushes else 78) + i * (4 if brushes else 6))
     for s0, nb, name in segs:
         if name in ('A2', 'A3', 'B', 'T', '!', 'S', 's'):
             clear(s0 + nb - 1); hit((s0 + nb - 1) * 4, crash=False); fill(s0 + nb - 1, 2.0 if name != 'B' else 1.0)
+    if g.get('birds'):  # the surf under the intro, chimes at the top and into the bridge, and a bird in every break
+        b.note('surf', 0, head0 * 4, 60, 50); b.note('chimes', 0, 6, 72, 64); b.note('birds', 5, 2, 67, 52); b.note('birds', 11, 2.5, 72, 46)
+        for s0, nb, name in segs:
+            if name == 'B': b.note('chimes', s0 * 4 - .5, 6, 74, 56)
+            if name in ('A2', 'A3', 'B', 'S', 's'): b.note('birds', (s0 + nb - 1) * 4 + rng.choice([.75, 1, 1.5]), 2.5, rng.choice([64, 67, 69, 72, 74]), rng.randint(44, 60))
+        b.note('drums', (at('B')[0] + 7) * 4 + .5, 1, 58, 62)  # (and a vibraslap in the bridge's break)
     # the ending: stop time under the tune's last phrase (hits on its accents), then the last chord
     clear(z0); hit(z0 * 4, .4); hit(z0 * 4 + 1.5, .8, 104); fill(z0, 3.0)
     clear(z0 + 1)
@@ -239,37 +288,43 @@ def build(genre, shift, bpm, lead, answer, after, rng):
         t = b.ending(n - 1, None)
         hit(t, 6, 92, crash=False); b.note('lead', t, 6, top, 96); b.note('answer', t, 6, under, 84)
         b.note('drums', t, 6, 49 if not brushes else 38, 70 if not brushes else 40)
+        if g.get('birds'): b.note('chimes', t, 8, 76, 66); b.note('surf', t, 8, 60, 44); b.note('birds', t + 2, 3, 71, 48)
     return b, f"{g['era']}: {lead[1]} and {answer[1]}", key
 
 
-def version(i):
+def version(tune, i):
     genre, shift, bpm, lead, answer, after = STYLES[i]
-    return build(genre, shift, bpm, lead, answer, after, random.Random(7000 + i))
+    story.USED.clear()  # (each version is built from a clean slate, so it is the same whichever others are built with it)
+    return build(tune, genre, shift, bpm, lead, answer, after, random.Random(7000 + i + 100 * list(TUNES).index(tune)))
 
 
 def one(job):
     from render import render
     import chip, chiptune
-    i, ir = job; genre = STYLES[i][0]; band, _, _ = version(i); slug = f'theme-{genre}'
+    tune, i, ir = job; genre = STYLES[i][0]; band, _, _ = version(tune, i); slug = f"{TUNES[tune]['file']}-{genre}"
     line = render((slug, band, ir))
-    mid = os.path.join(chiptune.TMP, f'chip-{slug}.mid'); band.write(mid)
+    mid = os.path.join(chiptune.TMP, f'chip-{slug}.mid'); band.write(mid, set(band.progs) - FX)
     chiptune.encode(chip.render(mid), os.path.join(chiptune.OUT, slug + '.mp3'), norm=True)
     return line + ', and chip'
 
 
 if __name__ == '__main__':
     from render import room, TMP
-    want = set(sys.argv[1:]); listing = []
-    for text in list(TUNE.values()) + [PICKUP, CALL]: parse(text)
+    want = set(sys.argv[1:]); tunes = (want & set(TUNES)) or set(TUNES); styles = want - set(TUNES); listing = []
+    for T in TUNES.values():
+        for text in list(T['tune'].values()) + [T['pickup'], T['bpick'], T['call']]: parse(text)
     ir = os.path.join(TMP, 'lounge-room.wav'); room(ir)
-    for i, (genre, *_rest) in enumerate(STYLES):
-        band, style, key = version(i)
-        listing.append({'title': TITLE, 'by': style, 'genre': genre, 'key': key, 'mode': band.mode, 'src': f'assets/music/theme-{genre}.mp3', 'chip': f'assets/music/chip/theme-{genre}.mp3'})
-    jobs = [(i, ir) for i, s in enumerate(STYLES) if not want or s[0] in want]
+    for tune, T in TUNES.items():
+        for i, (genre, *_rest) in enumerate(STYLES):
+            band, style, key = version(tune, i)
+            listing.append({'title': T['title'], 'by': style, 'tune': tune, 'genre': genre, 'family': 'tropics' if genre in TROPICS else 'jazz', 'key': key, 'mode': band.mode,
+                            'src': f"assets/music/{T['file']}-{genre}.mp3", 'chip': f"assets/music/chip/{T['file']}-{genre}.mp3"})
+    jobs = [(tune, i, ir) for tune in TUNES if tune in tunes for i, s in enumerate(STYLES) if not styles or s[0] in styles]
     with Pool(min(4, os.cpu_count() or 1)) as pool:
         for line in pool.imap(one, jobs): print(line, flush=True)
     with open(os.path.join(ROOT, 'js', 'content', 'theme.js'), 'w') as f:
-        f.write("// The game's theme, \"Rolling Paradise\", in each of the lounge's eight styles (written by tools/jazz/theme.py: edit\n"
-                "// theme.py and render, not this file). The title screen plays them in turn, a different one first each time.\n")
+        f.write("// The game's themes, \"Rolling Paradise\" and \"Lucky Lagoon\", each in the band's fourteen styles: eight kinds of jazz\n"
+                "// and six from the tropics (written by tools/jazz/theme.py: edit theme.py and render, not this file). The title\n"
+                "// screen plays one tune through its styles in turn, a different tune and style first each time.\n")
         f.write('export const THEME = [\n' + ''.join(f'  {json.dumps(x, ensure_ascii=False)},\n' for x in listing) + '];\n')
-    print(f'{len(jobs)} versions of the theme rendered, {len(listing)} listed')
+    print(f'{len(jobs)} versions rendered, {len(listing)} listed')

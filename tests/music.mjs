@@ -1,5 +1,5 @@
 // The bout music: how tense a bout reads from the Rollers' Worth, how that sets the layers, which tune each time round, and which loop plays.
-import { tensionOf, stakesOf, layerMix, loopFor, srcOf, bandOf, setlist, TURNS, turnOf, themeOrder } from '../js/ui/music.js';
+import { tensionOf, stakesOf, layerMix, loopFor, srcOf, bandOf, setlist, TURNS, turnOf, themeOrder, themeKey } from '../js/ui/music.js';
 import { THEME } from '../js/content/assets.js';
 import { tipBand } from '../js/run.js';
 import { TUNING } from '../js/content/tuning.js';
@@ -35,10 +35,22 @@ for (let i = 0; i < TURNS.length * 2; i++) ok(!(turnOf(i) === turnOf(i + 1) && t
 ok(turnOf(TURNS.length) === TURNS[0] && turnOf(-1) === TURNS[TURNS.length - 1], 'the turns come round again');
 for (const L of LOOPS) ok(L.layers.alt && L.layers.surge && L.layers.alt !== L.layers.theme, `${L.title}: a second tune and a surge`);
 // the theme: one tune in every style the band has, each once round, never opening on the style it opened with last time
-ok(THEME.length === new Set(MUSIC.map((m) => m.genre)).size && new Set(THEME.map((x) => x.genre)).size === THEME.length, 'the theme: once in each of the band\'s styles');
-ok(THEME.every((x) => x.title === THEME[0].title && x.src !== x.chip && x.src.includes(`theme-${x.genre}`) && x.chip.includes(`chip/theme-${x.genre}`)), 'every version is the same tune, on the band and on chips');
-for (let i = 0; i < 60; i++) { const not = THEME[i % THEME.length].genre, o = themeOrder(THEME, not); ok(o.length === THEME.length && new Set(o).size === THEME.length && o[0].genre !== not, `a visit plays every style once and opens on a different one from last time (${not})`); }
-{ const opens = new Set(); for (let i = 0; i < 200; i++) opens.add(themeOrder(THEME)[0].genre); ok(opens.size === THEME.length, 'any style may open the game'); }
+{ // two tunes, each once in every style the band has: the lounge's kinds of jazz, and six from the tropics
+  const tunes = [...new Set(THEME.map((x) => x.tune))], styles = new Set(THEME.map((x) => x.genre)), per = styles.size;
+  ok(tunes.length === 2 && THEME.length === tunes.length * per && new Set(THEME.map(themeKey)).size === THEME.length, 'the themes: two tunes, each once in every style');
+  ok([...new Set(MUSIC.map((m) => m.genre))].every((g) => styles.has(g)), 'every style the lounge band has plays the themes');
+  ok(THEME.filter((x) => x.family === 'tropics').length === tunes.length * 6 && THEME.every((x) => x.family === 'jazz' || x.family === 'tropics'), 'six styles are from the tropics, the rest are jazz');
+  ok(tunes.every((tn) => new Set(THEME.filter((x) => x.tune === tn).map((x) => x.title)).size === 1) && new Set(THEME.map((x) => x.title)).size === tunes.length, 'a tune has one name, whatever its style');
+  ok(THEME.every((x) => x.src !== x.chip && x.src.endsWith(`-${x.genre}.mp3`) && x.chip.includes('chip/') && x.chip.split('/').pop() === x.src.split('/').pop()), 'every version is on the band and on chips');
+  for (let i = 0; i < 120; i++) {
+    const not = THEME[i % THEME.length], o = themeOrder(THEME, themeKey(not));
+    ok(o.length === THEME.length && new Set(o).size === THEME.length, 'a running order plays every version once');
+    ok(o[0].tune !== not.tune && o[0].genre !== not.genre, `a visit opens on the other tune and another style than the last (${themeKey(not)})`);
+    ok(o.slice(0, per).every((x) => x.tune === o[0].tune) && o.slice(per).every((x) => x.tune !== o[0].tune), 'one tune goes through every style before the other starts');
+    const first = o.slice(0, 12).map((x) => x.family); ok(first.every((f, k) => k === 0 || f !== first[k - 1]), 'jazz and the tropics take turns');
+  }
+  const opens = new Set(); for (let i = 0; i < 1500; i++) opens.add(themeKey(themeOrder(THEME)[0])); ok(opens.size === THEME.length, 'any tune in any style may open the game');
+}
 ok(srcOf(THEME[0], 'chip') === THEME[0].chip && srcOf(THEME[0], 'band') === THEME[0].src, 'the theme swaps to chips like any tune');
 for (let f = 1; f <= 5; f++) { ok(loopFor(f, false)?.kind === 'bout' && loopFor(f, false).floor === f, `floor ${f}: a table loop`); ok(loopFor(f, true)?.kind === 'boss' && loopFor(f, true).floor === f, `floor ${f}: a High Roller loop`); }
 ok(new Set(LOOPS.map((L) => L.title)).size === LOOPS.length, 'every loop has its own title');

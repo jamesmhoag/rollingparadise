@@ -6,6 +6,9 @@
 #     guitar, funk stabs, ballad pads, organ swells)
 #   - bass: walking lines with chromatic approaches, a two-feel, bossa, funk and smooth-jazz patterns
 #   - drums: swing ride, brushes, bossa rim, funk and shuffle grooves, with fills and crashes at section ends
+#   - the tropics (tropics.py): a marimba's beguine, calypso and ukulele strums, reggae's skank and organ bubble, a
+#     mambo piano's montuno and a samba guitar; tresillo, tumbao and one-drop basses; and hand percussion for each
+#     (bongos and claves, a steel band's engine room, cascara and congas, a batucada)
 #   - the head: each motif is fitted to the chords under it (steps through the chord's scale, long and strong
 #     notes land on chord tones), so a motif repeated over new chords sequences the way a written tune does
 #   - solos: phrased improvisation (call and response, chord tones on the beat, chromatic approaches, a held note
@@ -198,6 +201,30 @@ class Band:
             elif style == 'stabs':  # big-band saxes: held pads under the lead
                 for st, ch in cells:
                     for p in voice(ch): self.note(name, t0 + st, 4 / len(cells) - .1, p, vel)
+            elif style == 'beguine':  # exotica marimba: the chord's low notes, then its top notes answering round the bar
+                for st, ch in cells:
+                    vv = voice(ch)
+                    fig = ((0, vv[:2], .9, 0), (1.5, vv[2:], .45, -6), (2.5, vv[1:3], .45, -8), (3, vv[2:], .9, -4)) if len(cells) == 1 else ((0, vv[:2], .9, 0), (1.5, vv[2:], .45, -6))
+                    for s2, ps, d2, dv in fig:
+                        for p in ps: self.note(name, t0 + st + s2, d2, p, vel + dv + rng.randint(-5, 5))
+            elif style in ('calypso', 'ukulele', 'partido'):  # strummed: short high chords, each string a hair after the last
+                pat = {'calypso': [(0, .4, 4), (1.5, .2, 0), (2, .35, 2), (3, .2, -4), (3.5, .25, 2)],
+                       'ukulele': [(0, .8, 4), (1, .3, -6), (1.5, .3, -10), (2, .8, 2), (3, .3, -6), (3.5, .3, -10)],
+                       'partido': [(0, .3, 4), (1.5, .3, 0), (2.5, .3, 2), (3.5, .4, 0)] if bar % 2 == 0 else [(1, .3, 2), (2, .3, -2), (3.5, .4, 2)]}[style]
+                for st, d, dv in pat:
+                    for i, p in enumerate(voice(at(t0 + st), 57, 79)): self.note(name, t0 + st + i * .012, d, p, vel + dv + rng.randint(-5, 5))
+            elif style == 'skank':  # reggae: the chord, short, on every offbeat
+                for k in range(4):
+                    for p in voice(self.chart.at(t0 + k + .5), 60, 79)[-3:]: self.note(name, t0 + k + .5, .22, p, vel + (4 if k % 2 else 0) + rng.randint(-5, 4))
+            elif style == 'bubble':  # reggae organ: a low dab either side of each offbeat, and the chord on it
+                for k in range(4):
+                    vv = voice(self.chart.at(t0 + k + .5), 48, 67)
+                    self.note(name, t0 + k + .25, .15, vv[0], vel - 14); self.note(name, t0 + k + .75, .15, vv[0], vel - 16)
+                    for p in vv[1:]: self.note(name, t0 + k + .5, .2, p, vel - 4 + rng.randint(-4, 4))
+            elif style == 'montuno':  # mambo piano: the two-bar guajeo in octaves, pushing into every change
+                for k, st in enumerate([0, 1, 1.5, 2.5, 3.5] if bar % 2 == 0 else [.5, 1.5, 2.5, 3.5]):
+                    vv = voice(at(t0 + st), 55, 74); x = vv[0] if k % 2 == 0 else vv[2] if k % 4 == 1 else vv[1]
+                    for p in (x, x + 12): self.note(name, t0 + st, .45, p, vel + (6 if st % 1 else 0) + rng.randint(-4, 4))
 
     # ---- bass
     def bass(self, b0, b1, style, lo=28, hi=52, vel=92, name='bass'):
@@ -253,6 +280,23 @@ class Band:
                         while p > hi: p -= 12
                         self.note(name, t0 + st + k * .5, .45, p, vel + (6 if k % 2 == 0 else -8) + rng.randint(-4, 4))
                     prev = r
+            elif style == 'calypso':  # the tresillo: the root, the fifth on the and of two, and a third note on four
+                ch = self.chart.at(t0); ch2 = self.chart.at(t0 + 2); r = root(ch, 38); f = nearest({(ch[0] + 7) % 12}, r + 7, lo, hi)
+                mid = root(ch2, r) if ch2 != ch else f
+                last = nearest({(ch2[0] + 7) % 12}, mid - 3, lo, hi) if ch2 != ch else (r + 12 if r + 12 <= hi and rng.random() < .4 else r)
+                for s2, p, d, dv in ((0, r, 1.3, 4), (1.5, mid, 1.3, -4), (3, last, .9, -2)): self.note(name, t0 + s2, d, p, vel + dv + rng.randint(-4, 4))
+                prev = r
+            elif style == 'tumbao':  # mambo: the fifth on the and of two, then the NEXT bar's root on four, tied over the barline
+                ch = self.chart.at(t0); ch2 = self.chart.at(t0 + 2); r = root(ch, 36)
+                if bar == b0: self.note(name, t0, 1.2, r, vel)
+                f = nearest({(ch2[0] + 7) % 12} if ch2 == ch else {ch2[0]}, r + 5, lo, hi)
+                self.note(name, t0 + 1.5, 1.4, f, vel - 2 + rng.randint(-4, 4)); self.note(name, t0 + 3, 2.3, root(nxt, f), vel + 6); prev = r
+            elif style == 'onedrop':  # reggae: a two-bar line, heavy and unhurried, that leaves the top of its second bar empty
+                pat = [(0, 'R', .9), (1, 'R', .45), (1.5, '3', .45), (2, '5', .9), (3, '3', .45), (3.5, 'R', .45)] if bar % 2 == 0 else [(.5, 'O', .45), (1, '5', .45), (1.5, '3', .9), (2.5, 'R', .9), (3.5, '5', .45)]
+                for st, k, d in pat:
+                    ch = self.chart.at(t0 + st); r = root(ch, 36); p = {'R': r, 'O': r + 12, '3': r + Q[ch[1]][0][3], '5': r + Q[ch[1]][0][5]}[k]
+                    while p > hi: p -= 12
+                    self.note(name, t0 + st, d, p, vel + (6 if st == 0 else 0) + rng.randint(-5, 5)); prev = r
             elif style == 'smooth':
                 for st, ch in self.chart.bars[bar]:
                     r = root(ch, 38); dur = 4 / len(self.chart.bars[bar])
@@ -310,6 +354,46 @@ class Band:
                 for st in (1, 3): n(t0 + st, 38, vel + 2); n(t0 + st, 39, vel - 30)
                 if fill:
                     for k, p in enumerate((48, 47, 45, 43)): n(t0 + 3 + k / 4, p, vel - 4)
+            elif style == 'tiki':  # exotica: bongos, a conga, claves and a guiro; hardly a kit at all
+                for k in range(8): n(t0 + k / 2, 61 if k in (3, 7) else 60, vel - (26 if k % 2 else 18))
+                for st in ((0, 1.5, 3) if bar % 2 == 0 else (1, 2)): n(t0 + st, 75, vel - 22)
+                n(t0 + 2, 64, vel - 16); n(t0 + 3.5, 63, vel - 20); n(t0, 36, vel - 34)
+                n(t0, 74, vel - 30, .4); n(t0 + 2, 73, vel - 34); n(t0 + 2.5, 73, vel - 34)
+                if fill:
+                    for k, p in enumerate((60, 60, 61, 64)): n(t0 + 3 + k / 4, p, vel - 8)
+            elif style == 'calypso':  # a steel band's engine room: the iron, a shaker, congas, and a kick that dances
+                for st in (0, 1, 1.5, 2.5, 3): n(t0 + st, 56, vel - 20)
+                for k in range(8): n(t0 + k / 2, 70, vel - (34 if k % 2 == 0 else 24))
+                for st in (0, 1.5, 2, 3.5): n(t0 + st, 36, vel - (10 if st % 1 == 0 else 22))
+                n(t0 + 1, 37, vel - 14); n(t0 + 3, 38, vel - 12)
+                for st, p in ((.5, 62), (1.5, 63), (2.5, 62), (3, 64), (3.5, 63)): n(t0 + st, p, vel - 20)
+                if fill:
+                    for k, p in enumerate((65, 65, 66, 66)): n(t0 + 3 + k / 4, p, vel)
+            elif style == 'onedrop':  # reggae: nothing on one; the kick and the rim together on two and four; the hat ticks
+                for k in range(8): n(t0 + k / 2, 42, vel - (26 if k % 2 == 0 else 14))
+                for b in (1, 3): n(t0 + b, 36, vel + 4); n(t0 + b, 37, vel - 2)
+                if bar % 4 == 3: n(t0 + 3.5, 46, vel - 16, .3)
+                if fill:
+                    for st, p in ((2.5, 65), (2.75, 65), (3, 66), (3.5, 38)): n(t0 + st, p, vel - 2)
+            elif style == 'mambo':  # cascara on the shell, the bell, the clave (2-3), the congas' tumbao, maracas
+                two = bar % 2 == 0
+                for st in ((0, 1, 1.5, 2.5, 3.5) if two else (0, 1, 2, 2.5, 3.5)): n(t0 + st, 37, vel - 22)
+                for st in ((1, 2) if two else (0, 1.5, 3)): n(t0 + st, 75, vel - 16)
+                for st in (0, 2): n(t0 + st, 56, vel - 14)
+                for k in range(8): n(t0 + k / 2, 70, vel - (36 if k % 2 == 0 else 28))
+                n(t0 + 1, 62, vel - 12); n(t0 + 3, 63, vel - 8); n(t0 + 3.5, 63, vel - 10); n(t0 + 1.5, 36, vel - 24)
+                if not two: n(t0 + 2.5, 64, vel - 12)
+                if fill:
+                    for st, p in ((2, 65), (2.5, 65), (3, 66), (3.25, 66), (3.5, 65)): n(t0 + st, p, vel + 2)
+            elif style == 'samba':  # the batucada: surdo on two, the tamborim's teleco-teco, agogo, ganza, a whistle into the top
+                n(t0, 41, vel - 22); n(t0 + 2, 43, vel + 2)
+                for st in (0, 1.5, 2, 3.5): n(t0 + st, 36, vel - (18 if st % 1 == 0 else 26))
+                for st in ((0, 1, 1.5, 2.5, 3.5) if bar % 2 == 0 else (.5, 1.5, 2, 3, 3.5)): n(t0 + st, 76, vel - 18)
+                for k in range(8): n(t0 + k / 2, 69, vel - (30 if k % 2 == 0 else 20))
+                for st, p in ((0, 67), (1.5, 67), (2.5, 68), (3, 68)): n(t0 + st, p, vel - 24)
+                if fill:
+                    for st, p in ((2, 71), (2.5, 71), (3, 72)): n(t0 + st, p, vel - 14, .8 if p == 72 else .1)
+                    for k in range(4): n(t0 + 3 + k / 4, 38, vel - 6)
             elif style == 'shuffle':
                 for b in range(4):
                     n(t0 + b, 51, vel - 10); n(t0 + b + 2 / 3, 51, vel - 22, tri=True)

@@ -20,11 +20,13 @@
 // The lounge band fades out as a bout's loop comes in, and when the bout is over the loop fades and the band eases
 // back in behind it, so two tunes are never loud at once.
 //
-// Out front (the title and the Roller you walk in as; titleMusic) the band plays the game's theme, "Rolling
-// Paradise" (content/theme.js): one tune in each of its eight styles. A different style opens the game each time,
-// and when a version ends the next style takes the same tune up. There is no run and no purse there, so the band's
-// buttons are free: ▶ / ✕ starts and stops it, ⇄ swaps it to chips and back at the same place in the tune, ⏭ moves
-// on to the next style. Until the page has been touched nothing can sound (browsers do not allow it), so the
+// Out front (the title and the Roller you walk in as; titleMusic) the band plays the game's themes, "Rolling
+// Paradise" and "Lucky Lagoon" (content/theme.js): each tune in each of the band's fourteen styles, eight kinds of
+// jazz and six from the tropics. A visit opens on the tune the last one did not, in a different style, and when a
+// version ends the next style takes the same tune up (jazz and the tropics by turns); after its last style, the other
+// tune. There is no run and no purse there, so the band's buttons are free: ▶ / ✕ starts and stops it, ⇄ swaps it to
+// chips and back at the same place in the tune, ⏭ moves on to the next style, ♫ changes to the other tune in the
+// style that is playing. Until the page has been touched nothing can sound (browsers do not allow it), so the
 // switch shows ▶ and a press on it starts the band, whatever it was last doing.
 import { MUSIC, LOOPS, THEME } from '../content/assets.js';
 import { btn, h, toast, openPanel, closePanel, setOn } from './core.js';
@@ -65,10 +67,22 @@ export const musicMode = () => (loop?.live ? loop.L.mode : playing && current ? 
 
 // the title is showing (or the game has moved on from it): the theme, or the lounge's set
 export function titleMusic(on) { lounge.front(!!on); }
-// the theme's running order: every style once, shuffled, never opening on the style it opened with last time (not)
+// the themes' running order: one tune in every style, then the next tune. The styles are shuffled, jazz and the
+// tropics taking turns for as long as both last. `not` is what opened the last visit ('tune:style'): this one opens
+// on another tune, and in another style.
+const shuffled = (list, rnd) => list.slice().sort(() => rnd() - 0.5);
+export const themeKey = (x) => `${x.tune || ''}:${x.genre}`;
 export function themeOrder(list = THEME, not = null, rnd = Math.random) {
-  const out = list.slice().sort(() => rnd() - 0.5);
-  if (out.length > 1 && out[0].genre === not) out.push(out.shift());
+  const [notTune, notGenre] = String(not ?? ':').split(':');
+  const tunes = shuffled([...new Set(list.map((x) => x.tune))], rnd);
+  if (tunes.length > 1 && tunes[0] === notTune) tunes.push(tunes.shift());
+  const out = [];
+  tunes.forEach((tune, n) => {
+    const fams = shuffled([...new Set(list.map((x) => x.family))], rnd).map((f) => shuffled(list.filter((x) => x.tune === tune && x.family === f), rnd));
+    const mine = []; while (fams.some((f) => f.length)) for (const f of fams) if (f.length) mine.push(f.shift());
+    if (n === 0 && mine[0]?.genre === notGenre) { const k = mine.length > 2 ? 2 : mine.length - 1; [mine[0], mine[k]] = [mine[k], mine[0]]; } // (its like two on: the turns stay)
+    out.push(...mine);
+  });
   return out;
 }
 
@@ -188,14 +202,21 @@ export function initMusic(stage, { run = () => null, tip = () => false } = {}) {
   // the theme's styles, in this visit's order; which one opened it is remembered for next time
   const lastOpen = () => { try { return localStorage.getItem(THEME_AT); } catch { return null; } };
   let tOrder = themeOrder(THEME, lastOpen()), tAt = 0;
-  try { if (tOrder.length) localStorage.setItem(THEME_AT, tOrder[0].genre); } catch { /* storage unavailable */ }
+  try { if (tOrder.length) localStorage.setItem(THEME_AT, themeKey(tOrder[0])); } catch { /* storage unavailable */ }
   const themed = () => front && tOrder.length > 0;
   const on = () => mode() !== 'off', now = () => (themed() ? tOrder[tAt] : order[at]);
   // on to the next: out front, the same tune in the next style; in the lounge, the next tune of the set
   const step = () => {
-    if (themed()) { tAt++; if (tAt >= tOrder.length) { tOrder = themeOrder(THEME, tOrder[tOrder.length - 1].genre); tAt = 0; } }
+    if (themed()) { tAt++; if (tAt >= tOrder.length) { tOrder = themeOrder(THEME, themeKey(tOrder[tOrder.length - 1])); tAt = 0; } }
     else { at++; if (at >= order.length) { order = setOrder(); at = 0; } }
   };
+  // out front: the other tune, in the style that is playing (then on through that tune's styles, and back to this one)
+  const otherTheme = () => {
+    const was = now(); tOrder = themeOrder(THEME, themeKey(was)); tAt = 0;
+    const i = tOrder.findIndex((x) => x.tune === tOrder[0].tune && x.genre === was.genre); if (i > 0) tOrder.unshift(tOrder.splice(i, 1)[0]);
+    if (audio) { current = now(); audio.src = srcOf(current); if (on() && !away) audio.play().catch(() => {}); } else play();
+  };
+  const otherTitle = () => THEME.find((x) => x.tune !== now()?.tune)?.title;
   const next = () => { step(); current = now(); audio.src = srcOf(current); if (on() && !away) audio.play().catch(() => {}); };
   // the band's volume, eased over `secs` (then: what to do once it gets there); any fade under way is dropped
   let fading = null;
@@ -285,7 +306,9 @@ export function initMusic(stage, { run = () => null, tip = () => false } = {}) {
     if (loop) { const lp = { ...loop, L: x, live: false }; silence(loop, 0.3); loop = lp; startLoop(lp); } else if (audio) next(); else { step(); play(); }
     mark();
   }, () => t('music.skip', { title: nameOf(upNext()) }) + (theRun() ? cost('skip', on()) : t('music.freeHere')), 'small band-btn');
-  const req = btn('♫', () => openSetlist(), () => t('music.request', { playing: playingLine() }) + cost('request', on()), 'small band-btn');
+  // ♫: a request from the setlist; out front, where there are only the themes, the other one of them
+  const req = btn('♫', () => { if (theRun()) return openSetlist(); if (on() && themed() && otherTitle()) { otherTheme(); mark(); } },
+    () => (theRun() || !themed() || !otherTitle() ? t('music.request', { playing: playingLine() }) + cost('request', on()) : t('music.otherTheme', { title: otherTitle() }) + t('music.freeHere')), 'small band-btn');
   const swap = btn('⇄', () => {
     if (!on() || !charge('swap')) return; const b = bandOf(theRun()); b.mode = b.mode === 'chip' ? 'band' : 'chip'; keepBand(b);
     toast(t(b.mode === 'chip' ? 'music.toChips' : 'music.toBand')); sync();
@@ -302,7 +325,7 @@ export function initMusic(stage, { run = () => null, tip = () => false } = {}) {
   }, () => t(sounds() ? 'music.stop' : 'music.start', { playing: playingLine() }) + (theRun() ? cost(on() ? 'stop' : 'start') : t('music.freeHere')), 'small band-btn');
   function mark() {
     const gratis = !theRun();
-    setOn(skip, gratis ? on() : can('skip')); setOn(req, can('request')); setOn(swap, gratis ? on() : can('swap')); setOn(power, gratis || can(on() ? 'stop' : 'start', false));
+    setOn(skip, gratis ? on() : can('skip')); setOn(req, gratis ? on() && themed() && !loop && !!otherTitle() : can('request')); setOn(swap, gratis ? on() : can('swap')); setOn(power, gratis || can(on() ? 'stop' : 'start', false));
     power.textContent = sounds() ? '✕' : '▶';
     const f = favorites().has(nowTitle()); fav.textContent = f ? '♥' : '♡'; fav.classList.toggle('on', f);
     swap.classList.toggle('chiptune', bandOf(theRun()).mode === 'chip');
