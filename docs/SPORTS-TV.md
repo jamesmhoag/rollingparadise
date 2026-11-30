@@ -1,12 +1,13 @@
 # Sports Book TVs and Prize Packing
 
 Match monitoring for the Sports Book: a TV per sport on the Book's wall. Every set is on: before a bet each shows what
-its sport has on (Prize Packing the studio show of highlights, the desk and commercials; the others a test card); bet,
+its sport has on (Prize Packing the studio show of highlights, the desk and commercials; Fastcar 500 its qualifying,
+docs/FASTCAR.md; the others a test card); bet,
 and the set cuts to the game you bet on. Stay and watch it through, or leave and play a table instead: the game goes on
 either way, and a ticket settles when its game ends (on screen, or while you are at the table).
 
-The first game built for the screen is **Prize Packing**, played as Olympic-style wrestling. The other sports get the TV
-and a test card until their games are built.
+The first game built for the screen is **Prize Packing**, played as Olympic-style wrestling; the second, **Fastcar 500**,
+has its own requirements (docs/FASTCAR.md). The other sports get the TV and a test card until their games are built.
 
 Each requirement has an ID and says how to check it. **Auto** means `npm test` checks it (`tests/packing.mjs`);
 **Lab** means open `tv.html` (the TV lab, served with `npm start`) and look; **Game** means play it in the Sports Book.
@@ -59,7 +60,7 @@ holds finish with a tap.
 | PP-8 | The same seed always plays the same match (watching and not watching agree). | Auto |
 | PP-9 | The winner is drawn from the posted odds when the bet is placed; the match is then played out to that winner. Over many matches each wrestler wins about as often as their odds say. | Auto |
 | PP-11 | **Escalating bets** on a packer, each a longer price than the one before: **to win**; **to win by a finish** (a pin or a submission); **to win by a finish in a named round** (1, 2 or 3). The ticket comes in only if every part does. | Auto · Game |
-| PP-12 | Whether the bet comes in is drawn from its posted odds when it is placed, and the match is played out to agree (the drawn winner, how they win, and in which round). A bet that would pay even money or less is not offered. | Auto |
+| PP-12 | Whether the bet comes in is drawn from its posted odds when it is placed, and the match is played out to agree (the drawn winner, how they win, and in which round). Up the ladder, a bet that would pay even money or less is not offered (the plain win always stands: a coin-flip match pays 1:2). | Auto |
 | PP-10 | Every number above is in the Gameplay tuner (Build → Tuner → Prize Packing). | Auto (hovers) |
 
 ### The packers

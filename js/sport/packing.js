@@ -82,10 +82,36 @@ export function simulate(seed, s = [0, 0]) {
   return { seed, s, ex, score, winner, end, tie, first: ex[0]?.att ?? 0 };
 }
 
+// ---------- the bets ----------
+// The ladder, each a longer price than the one before: to win; to win by a finish (a pin or a submission); to win by a
+// finish in a named round. A ticket comes in only if every part does.
+export const PACK_MARKETS = ['win', 'finish', 'r1', 'r2', 'r3'];
+export function packHit(m, pick, market = 'win') {
+  if (m.winner !== pick) return false;
+  if (market === 'win') return true;
+  if (m.end !== 'pin' && m.end !== 'sub') return false;
+  return market === 'finish' || m.ex.at(-1).r === Number(market.slice(1)) - 1;
+}
+// Each packer's chance of landing each bet at strengths s, by sampling matches between them → [{ win, finish, r1, … }]
+export function packChances(s, seed = 1, N = 300) {
+  const got = [0, 1].map(() => Object.fromEntries(PACK_MARKETS.map((k) => [k, 0])));
+  for (let k = 0; k < N; k++) { const m = simulate((seed + Math.imul(k + 1, 0x2c1b3c6d)) >>> 0, s); for (const i of [0, 1]) for (const mk of PACK_MARKETS) if (packHit(m, i, mk)) got[i][mk]++; }
+  return got.map((g) => Object.fromEntries(PACK_MARKETS.map((k) => [k, g[k] / N])));
+}
+
 // The match a bet will watch: the winner drawn from each packer's real chance (field: [{ p, win }, …]; win, or the odds' p
 // where there is none), then the first match from the seed's line that ends that way, so the screen and the ticket agree.
-export function script(seed, field) {
-  const rng = new RNG(seed), win = field.map((x) => x.win ?? x.p), want = rng.chance(win[0]) ? 0 : 1, s = win.map(strengthOf);
+// A bet further up the ladder (bet: { pick, market }): whether it comes in is drawn from its real chance
+// (field[pick].mk[market].real), then the first match that agrees.
+export function script(seed, field, bet = null) {
+  const rng = new RNG(seed), win = field.map((x) => x.win ?? x.p), s = win.map(strengthOf);
+  if (bet && bet.market && bet.market !== 'win') {
+    const hit = rng.chance(field[bet.pick]?.mk?.[bet.market]?.real ?? 0);
+    let m = null;
+    for (let k = 0; k < 2000; k++) { m = simulate((seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, s); if (packHit(m, bet.pick, bet.market) === hit) return m; }
+    return m; // (never in practice: the ladder's prices come from the same matches)
+  }
+  const want = rng.chance(win[0]) ? 0 : 1;
   let m = null;
   for (let k = 0; k < 400; k++) { m = simulate((seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, s); if (m.winner === want) return m; }
   return { ...m, winner: want }; // (never in practice: a few tries find one)

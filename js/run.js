@@ -6,7 +6,9 @@ import { createBout, summary, barCapacity } from './bout.js';
 import { rollDie, boutCopy, matOf, dieName, boneDie, facesOf, upgrade } from './dice.js';
 import { forgePlan, castOut, castFaces, dyePrice } from './forge.js';
 import { t as tx } from './text.js';
-import { script as scriptPacking } from './sport/packing.js';
+import { script as scriptPacking, packChances, packHit, PACK_MARKETS, strengthOf } from './sport/packing.js';
+import * as FC from './sport/fastcar.js';
+import { DRIVERS } from './content/drivers.js';
 
 const META_KEY = 'rollingparadise.meta.v1', RUN_KEY = 'rollingparadise.run.v1';
 const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
@@ -490,16 +492,27 @@ export function refillDrink(run) {
 
 // ---------- sports book ----------
 function oddsFor(p) { const fair = (1 / p - 1) * D.TUNING.book.houseEdge; let best = D.ODDS[D.ODDS.length - 1]; for (const o of D.ODDS) if (o[1] <= fair) { best = o; break; } return { pay: best[1], label: best[2] }; }
+// A bet's price and its real chance → { p, real, pay, label, off }. off: not offered (it would pay even money or less;
+// or the House has never seen it happen). gated: whether the even-money rule applies (Packing's plain win bet always
+// stands).
+function offer(p, real, gated) { const o = oddsFor(Math.max(p, 1e-4)); return { p, real, ...o, off: gated && (o.pay <= 1 || p < 0.002) }; }
+// the bets each sport takes: the winner, or a ladder (Packing) or places (Fastcar)
+export const MARKETS = { packing: PACK_MARKETS, fastcar: FC.MARKET_IDS };
+export const marketsOf = (sport) => MARKETS[sport] || ['win'];
+const seedOf = (...xs) => xs.reduce((h, x) => Math.imul(h ^ (typeof x === 'number' ? x : [...String(x)].reduce((a, ch) => Math.imul(a ^ ch.charCodeAt(0), 16777619), 2166136261)), 0x9e3779b1) >>> 0, 0x811c9dc5);
 function genBook(run, floor, sports = null) {
   const rng = run.rng; const events = (sports || rng.shuffle(D.SPORTS).slice(0, 5)).map((sp) => {
-    let field;
+    let field, extra = {};
     if (sp.id === 'packing') field = packingField(rng);
+    else if (sp.id === 'fastcar') { const fc = fastcarField(run, floor); field = fc.field; extra = { qseed: fc.qseed, forms: fc.forms }; }
     else if (sp.field === 2) { const p = 0.25 + rng.next() * 0.5; const names = sp.unit === 'team' ? rng.shuffle(D.TEAM_WORDS[0]).slice(0, 2).map((a) => `${a} ${rng.pick(D.TEAM_WORDS[1])}`) : rng.shuffle(D.RACER_WORDS).slice(0, 2); field = [{ name: names[0], p }, { name: names[1], p: 1 - p }]; }
     else { const ws = Array.from({ length: sp.field }, (_, i) => Math.pow(0.72, i) * (0.6 + rng.next() * 0.8)); const tot = sum(ws); const names = rng.shuffle(D.RACER_WORDS); field = ws.map((w, i) => ({ name: names[i], p: w / tot })); }
-    return { key: run.nextId++, sport: sp.id, field: field.map((x) => ({ ...x, ...oddsFor(x.p) })), bet: null };
+    return { key: run.nextId++, sport: sp.id, field: field.map((x) => ({ ...x, ...oddsFor(x.p) })), bet: null, ...extra };
   });
   return { events, min: 10 * floor * floor };
 }
+// one sport's game for the Book, fresh (developer mode, and the checks)
+export const bookEvent = (run, id) => genBook(run, run.floor, [D.SPORTS.find((x) => x.id === id)]).events[0];
 // ---------- Prize Packing's league ----------
 // Every packer has a lifetime record and a streak (+n: n straight wins, -n: n straight losses): their career
 // (content/packers.js) and every match since, kept in this browser across runs. The odds come from the streaks: the
@@ -525,9 +538,14 @@ export function packingPrice(a, b) {
 // how likely the packer priced at p really is to win
 export const packingChance = (p) => 0.5 + (p - 0.5) * (PK().trueOdds ?? 0);
 // Prize Packing's two packers: two of the roster, never the same animal. p: the price (the odds); win: the real chance.
+// Each packer's price on the ladder: the plain win from the odds, the rest that far down by how often matches between
+// them end that way (sampled at the price's strengths for the price, at the real ones for the real chance).
 function packingField(rng) {
   const a = rng.pick(D.PACKERS), b = rng.pick(D.PACKERS.filter((x) => x.animal !== a.animal)), p = packingPrice(a.name, b.name);
-  return [{ name: a.name, animal: a.animal, p, win: packingChance(p) }, { name: b.name, animal: b.animal, p: 1 - p, win: 1 - packingChance(p) }];
+  const field = [{ name: a.name, animal: a.animal, p, win: packingChance(p) }, { name: b.name, animal: b.animal, p: 1 - p, win: 1 - packingChance(p) }];
+  const seed = seedOf(a.name, b.name), priced = packChances(field.map((x) => strengthOf(x.p)), seed), real = packChances(field.map((x) => strengthOf(x.win)), seed + 1);
+  field.forEach((x, i) => { x.mk = Object.fromEntries(PACK_MARKETS.map((m) => [m, m === 'win' ? offer(x.p, x.win, false) : offer((x.p * priced[i][m]) / Math.max(1e-6, priced[i].win), (x.win * real[i][m]) / Math.max(1e-6, real[i].win), true)])); });
+  return field;
 }
 // a match counted: a win and a streak for the winner, a loss and a streak for the loser
 function recordMatch(field, winner, all = savedRecords(), save = true) {
@@ -553,16 +571,58 @@ export function leagueDay(run, played = [], day = 0) {
   try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
   return go.length / 2;
 }
-// the sports with a game on the Sports Book's TV: id → the match it plays (sport/packing.js), scripted when the bet goes on
-const TV_GAMES = { packing: scriptPacking };
+// ---------- Fastcar 500's drivers ----------
+// Every driver's career (content/drivers.js) and every race since, kept in this browser across runs: starts, wins,
+// podiums, and form (−2 … +2: a podium lifts it, the back half of the field drops it). Qualifying is run from a seed
+// when the Book opens, so its grid, and the odds that follow it, are posted before anyone bets (docs/FASTCAR.md, FQ-5).
+const DRIVER_KEY = 'rollingparadise.drivers.v1';
+const savedDrivers = () => { try { return JSON.parse(store()?.getItem(DRIVER_KEY) || '{}'); } catch { return {}; } };
+export function driverStats(name) {
+  const base = DRIVERS.find((x) => x.name === name) || {}, g = savedDrivers()[name] || {};
+  return { starts: (base.starts || 0) + (g.starts || 0), wins: (base.wins || 0) + (g.wins || 0), podiums: (base.podiums || 0) + (g.podiums || 0), form: g.form ?? base.form ?? 0 };
+}
+function fastcarField(run, floor) {
+  const qseed = seedOf(run.seed >>> 0, floor, run.nextId, 'fastcar'), drivers = DRIVERS.map((d) => ({ ...d, form: driverStats(d.name).form })), q = FC.qualify(qseed, drivers);
+  const pr = FC.prices(q.grid.map((i) => drivers[i].form), qseed ^ 0x5f3759df), n = q.grid.length;
+  const field = q.grid.map((dr, k) => { const d = DRIVERS[dr], mk = Object.fromEntries(FC.MARKET_IDS.map((m) => [m, offer(pr[k][m], FC.realChance(pr[k][m], m, n), true)])); return { name: d.name, driver: dr, num: d.num, animal: d.animal, grid: k, time: q.times[dr], p: pr[k].win, win: mk.win.real, mk }; });
+  return { field, qseed, forms: Object.fromEntries(drivers.map((d) => [d.name, d.form])) };
+}
+export const fastcarQuali = (ev) => FC.qualify(ev.qseed, DRIVERS.map((d) => ({ ...d, form: ev.forms?.[d.name] ?? driverStats(d.name).form })));
+// a race counted: a start for everyone, a win for the winner, podiums for the top three, form up or down
+function recordRace(field, order, all = savedDrivers()) {
+  order.forEach((car, place) => {
+    const name = field[car].name, g = all[name] || {}, base = DRIVERS.find((x) => x.name === name) || {};
+    g.starts = (g.starts || 0) + 1; if (place === 0) g.wins = (g.wins || 0) + 1; if (place < 3) g.podiums = (g.podiums || 0) + 1;
+    g.form = clamp((g.form ?? base.form ?? 0) + (place < 3 ? 1 : place >= order.length / 2 ? -1 : 0), -2, 2); all[name] = g;
+  });
+  try { store()?.setItem(DRIVER_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
+  return all;
+}
+
+// the sports with a game on the Sports Book's TV: id → the match it plays, scripted when the bet goes on (the bet's
+// result drawn from its real chance, then a match or race that agrees)
+const TV_GAMES = {
+  packing: (seed, ev, bet) => ({ ...scriptPacking(seed, ev.field, bet), records: ev.field.map((x) => packerRecord(x.name)), streaks: ev.field.map((x) => packerStats(x.name).s) }),
+  fastcar: (seed, ev, bet) => ({ kind: 'fastcar', ...FC.script(seed, ev.field.map((x) => x.mk), bet) }),
+};
 export const tvGame = (sport) => !!TV_GAMES[sport];
-export function placeBet(run, key, pick, stake) {
+// a field entry's price on a bet (its plain odds where the sport has no others)
+export const priceOf = (x, market = 'win') => x.mk?.[market] || { p: x.p, pay: x.pay, label: x.label, off: false };
+export function placeBet(run, key, pick, stake, market = 'win') {
   const ev = run.fs.book.events.find((e) => e.key === key); if (!ev || ev.bet || stake < run.fs.book.min) return false;
-  if (!spend(run, stake, tx('run.bet-on', { name: ev.field[pick].name }))) return false; ev.bet = { pick, stake };
-  // a game on the TV is played out now (its winner drawn from the odds), and goes live: on screen from this moment
-  // (with both packers' lifetime records as they stood, for the screen before the match)
-  if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 1, 0x85ebca6b)) >>> 0, ev.field), on: Date.now(), records: ev.field.map((x) => packerRecord(x.name)), streaks: ev.field.map((x) => packerStats(x.name).s) };
+  if (!marketsOf(ev.sport).includes(market) || priceOf(ev.field[pick], market).off) return false;
+  if (!spend(run, stake, tx('run.bet-on', { name: ev.field[pick].name }))) return false; ev.bet = { pick, stake, market };
+  // a game on the TV is played out now (the bet's result drawn from its real chance), and goes live: on screen from
+  // this moment (with the records as they stood, for the screen before it)
+  if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 1, 0x85ebca6b)) >>> 0, ev, { pick, market }), on: Date.now() };
   return true;
+}
+// whether a settled game's result lands a bet
+function betHits(ev, winner) {
+  const m = ev.bet.market || 'win';
+  if (ev.sport === 'fastcar' && ev.match) return FC.hits(ev.match.order, ev.bet.pick, m);
+  if (ev.sport === 'packing' && ev.match) return packHit(ev.match, ev.bet.pick, m);
+  return winner === ev.bet.pick;
 }
 // One game's result, settled once: pays a winning ticket into your purse. → its news line, and its ticket
 // ({ sport, pick, odds, winner, won, stake, pay }) for the settlement to show at its size. A game the TV played keeps
@@ -570,10 +630,13 @@ export function placeBet(run, key, pick, stake) {
 function settleGame(run, ev) {
   const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner;
   if (ev.sport === 'packing') { recordMatch(ev.field, winner); leagueDay(run, ev.field.map((x) => x.name), ev.key); } // (and the rest of the league wrestles today too)
-  const sp = D.SPORTS.find((s) => s.id === ev.sport), mine = ev.field[ev.bet.pick], won = winner === ev.bet.pick, pay = won ? Math.round(ev.bet.stake * (1 + mine.pay)) : 0;
-  const ticket = { sport: sp.name, pick: mine.name, odds: mine.label, winner: ev.field[winner].name, won, stake: ev.bet.stake, pay };
-  if (won) { run.purse += pay; ledger(run, tx('run.bet-won', { name: sp.name }), pay); return { ticket, line: tx('run.wins-your-ticket-pays', { name: sp.name, name2: mine.name, label: mine.label, pay: pay.toLocaleString() }) }; }
-  return { ticket, line: tx('run.wins-your-ticket-on', { name: sp.name, name2: ev.field[winner].name, name3: mine.name }) };
+  if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order);
+  const market = ev.bet.market || 'win', sp = D.SPORTS.find((s) => s.id === ev.sport), mine = ev.field[ev.bet.pick], price = priceOf(mine, market), won = betHits(ev, winner), pay = won ? Math.round(ev.bet.stake * (1 + price.pay)) : 0;
+  ev.won = won;
+  const pick = market === 'win' ? mine.name : tx('run.bet-market', { name: mine.name, market: tx(`run.market.${market}`) });
+  const ticket = { sport: sp.name, pick, odds: price.label, winner: ev.field[winner].name, won, stake: ev.bet.stake, pay };
+  if (won) { run.purse += pay; ledger(run, tx('run.bet-won', { name: sp.name }), pay); return { ticket, line: tx('run.wins-your-ticket-pays', { name: sp.name, name2: pick, label: price.label, pay: pay.toLocaleString() }) }; }
+  return { ticket, line: tx('run.wins-your-ticket-on', { name: sp.name, name2: ev.field[winner].name, name3: pick }) };
 }
 // games are played while you are at the table
 // → the news lines, and out.tickets: each bet as a ticket for the settlement to show at its size
@@ -603,7 +666,7 @@ const RESTOCK = {
   book: (run, fs) => {
     for (const ev of fs.book.events) if (ev.bet && !ev.done) run.purse += ev.bet.stake;
     fs.book = genBook(run, run.floor);
-    if (TV_GAMES.packing && !fs.book.events.some((e) => e.sport === 'packing')) { const sp = D.SPORTS.find((x) => x.id === 'packing'); if (sp) fs.book.events[0] = { ...genBook(run, run.floor, [sp]).events[0] }; }
+    if (TV_GAMES.packing && !fs.book.events.some((e) => e.sport === 'packing')) fs.book.events[0] = bookEvent(run, 'packing');
   },
 };
 const untake = (fs, pre) => { for (const k of Object.keys(fs.taken || {})) if (k.startsWith(pre)) delete fs.taken[k]; };

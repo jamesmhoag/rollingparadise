@@ -1,0 +1,432 @@
+// Fastcar 500 on the Sports Book's TV: draws a show (sport/fastcar-broadcast.js) at any moment, in four colours at
+// 160 × 120, through the 3D renderer in ui/pix3d.js. The world: grass and hills, the road with its kerbs, lane lines
+// and start line, the pit lane and garages, walls, grandstands full of crowd, billboards and a bridge carrying the
+// House's ads, trees, the starter's stand and its flags; the cars, open-wheelers in their liveries. Over it the
+// broadcast's overlay: the status bar, the running order and the track map. Everything is a function of the moment.
+import { W, E, S, K, TV_W as SW, TV_H as SH, textWidth, figure, place, snap } from '../pix.js';
+import { camera, poly, line3, onScreen, painter, outline, checker, dither, dots, toView, project } from '../pix3d.js';
+import * as TR from '../../sport/track.js';
+import { carsAt, orderAt, frame, shotAt, callAt, gapAt, lapOf, standings } from '../../sport/fastcar-broadcast.js';
+import { OUT, PITTING, beatSecs } from '../../sport/fastcar.js';
+import { DRIVERS } from '../../content/drivers.js';
+import { commercial } from './packing.js';
+import { RNG } from '../../util.js';
+import { t } from '../../text.js';
+
+const FAR = 70; // nothing further than this is drawn
+const wp = (p, lat, y = 0) => { const a = TR.at(p, lat); return [a.x, y, -a.z]; }; // (the track's z runs the other way to the world's)
+const fwdOf = (h) => [Math.cos(h), 0, -Math.sin(h)], rightOf = (h) => [Math.sin(h), 0, Math.cos(h)];
+const centred = (scr, str, y, c) => scr.text(str, Math.round((SW - textWidth(str)) / 2), y, c);
+const wave = (sec, f, ph = 0) => Math.sin(sec * f + ph);
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+// ---------- the world ----------
+// the road's edges and lanes, every half increment
+const STEP = 0.5, ROAD = Array.from({ length: TR.LAP / STEP }, (_, k) => { const p = k * STEP, [r, l] = TR.edges(p); return { p, r, l, sec: TR.sectionAt(p) }; });
+const PIT_SIDE = -1, PIT_IN = TR.PIT.from - 1.5, PIT_OUT = TR.PIT.to + 1.5; // (the pit lane, on the left of the back straight)
+const inPit = (p) => { const q = TR.wrap(p); return q >= PIT_IN && q <= PIT_OUT; };
+// grandstands and bleachers: from, to (progress), side (−1 left, +1 right of the road), how big; boards: a billboard
+// each, at p, its ad; trees anywhere else
+const STANDS = [{ from: 86, to: 112, side: -1, h: 2.2, deep: 2.6, roof: true }, { from: 12, to: 19, side: -1, h: 1.2, deep: 1.6 }, { from: 40, to: 48, side: -1, h: 1.4, deep: 1.8 }, { from: 66, to: 74, side: 1, h: 1.1, deep: 1.5 }, { from: 79, to: 87, side: -1, h: 1.3, deep: 1.6 }];
+const BOARDS = [{ p: 19.5, side: -1, ad: 0 }, { p: 27, side: 1, ad: 4 }, { p: 36, side: 1, ad: 1 }, { p: 49, side: 1, ad: 2 }, { p: 57, side: 1, ad: 3 }, { p: 76, side: -1, ad: 5 }, { p: 91, side: 1, ad: 6 }, { p: 5, side: 1, ad: 7 }, { p: 70, side: -1, ad: 8 }];
+const BRIDGE = { p: 64, ad: 10 };
+const inStand = (p, side) => STANDS.some((s) => s.side === side && TR.wrap(p - s.from) <= s.to - s.from);
+const TREES = (() => {
+  const out = [], rng = new RNG(4711);
+  for (let p = 0; p < TR.LAP; p += 1.7) for (const side of [-1, 1]) {
+    if (rng.chance(0.45) || inStand(p, side) || (side === PIT_SIDE && inPit(p))) continue;
+    const [r, l] = TR.edges(p), off = (side > 0 ? r : l) + side * (3 + rng.next() * 6), pt = wp(p, off);
+    // (not on the road elsewhere on the lap)
+    if (ROAD.some((q) => Math.hypot(...[0, 2].map((k) => wp(q.p, 0)[k] - pt[k])) < 3.2)) continue;
+    if (TR.CAMERAS.some((cm) => { const [cr, cl] = TR.edges(cm.p), at = wp(cm.p, cm.side > 0 ? cr + cm.off : cl - cm.off); return Math.hypot(at[0] - pt[0], at[2] - pt[2]) < 4.5; })) continue; // (none in front of a camera)
+    out.push({ pt, r: 0.35 + rng.next() * 0.35, tall: 0.6 + rng.next() * 0.6 });
+  }
+  return out;
+})();
+
+// the sky, the grass (a world-anchored check so the ground moves under the camera) and the hills along the horizon
+function backdrop(scr, c, sec) {
+  const { F, cx, cy, at } = c, far = [at[0] + c.f[0] * 1000, at[1], at[2] + c.f[2] * 1000], hz = project(c, toView(c, far))[1];
+  for (let y = 0; y < SH; y++) {
+    const row = y * SW;
+    for (let x = 0; x < SW; x++) {
+      const dx = (x + 0.5 - cx) / F, dy = -(y + 0.5 - cy) / F;
+      const d1 = c.f[1] + c.r[1] * dx + c.u[1] * dy;
+      if (d1 >= -1e-4) { scr.px[row + x] = W; continue; }
+      const k = -at[1] / d1; if (k > FAR) { scr.px[row + x] = E; continue; }
+      const gx = at[0] + k * (c.f[0] + c.r[0] * dx + c.u[0] * dy), gz = at[2] + k * (c.f[2] + c.r[2] * dx + c.u[2] * dy);
+      const tile = (Math.floor(gx / 2) + Math.floor(gz / 2)) & 1;
+      scr.px[row + x] = tile && k < 26 && (x + y * 2) % 4 === 0 ? S : E;
+    }
+  }
+  // hills: a ridge round the horizon by compass bearing, with a skyline of towers to one side
+  for (let x = 0; x < SW; x++) {
+    const dx = (x + 0.5 - cx) / F, bx = c.f[0] + c.r[0] * dx, bz = c.f[2] + c.r[2] * dx, a = Math.atan2(bz, bx);
+    const rise = 0.035 + 0.022 * Math.sin(a * 3) + 0.014 * Math.sin(a * 7 + 1), top = Math.round(hz - F * rise);
+    for (let y = Math.max(0, top); y < Math.min(SH, Math.round(hz)); y++) scr.px[y * SW + x] = S;
+    if (a > 0.6 && a < 1.5) { const tw = Math.floor(a * 40), h = 6 + (hash(tw) * 10) | 0; if (hash(tw + 9) > 0.35) for (let y = Math.max(0, top - h); y < top; y++) scr.px[y * SW + x] = (y + tw) % 4 ? K : S; }
+  }
+  // a cloud or two drifting
+  for (let i = 0; i < 3; i++) { const bx = ((i * 70 + sec * 2) % 220) - 30, by = 8 + i * 9; if (by < hz - 10) for (const [ox, oy, rx] of [[0, 0, 9], [8, -2, 6], [-8, 1, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, E); }
+}
+
+// the flat things on the ground: the road, the pit lane, kerbs, lines, the start line
+function flats(pp, scr, c) {
+  for (let k = 0; k < ROAD.length; k++) {
+    const a = ROAD[k], b = ROAD[(k + 1) % ROAD.length], mid = toView(c, wp(a.p + STEP / 2, 0));
+    if (mid[2] < -6 || mid[2] > FAR || Math.abs(mid[0]) > mid[2] * 1.4 + 6) continue;
+    const z = mid[2];
+    pp.add(z + 0.2, () => poly(scr, c, [wp(a.p, a.r), wp(b.p, b.r), wp(b.p, b.l), wp(a.p, a.l)], S));
+    if (inPit(a.p)) pp.add(z + 0.15, () => poly(scr, c, [wp(a.p, a.l - 0.1), wp(b.p, b.l - 0.1), wp(b.p, b.l - 1.1), wp(a.p, a.l - 1.1)], K));
+    if (z < 26) pp.add(z, () => {
+      // the edges, kerbs on the corners (in blocks), dashed lanes between
+      const kerb = a.sec.kind !== 'straight';
+      for (const [e0, e1, side] of [[a.r, b.r, 1], [a.l, b.l, -1]]) {
+        if (kerb) poly(scr, c, [wp(a.p, e0), wp(b.p, e1), wp(b.p, e1 + side * 0.18), wp(a.p, e0 + side * 0.18)], k & 1 ? W : K);
+        else line3(scr, c, wp(a.p, e0 - side * 0.04, 0.001), wp(b.p, e1 - side * 0.04, 0.001), W);
+      }
+      if (z < 16 && (k & 1)) for (let l = 1; l < a.sec.width; l++) { const lat = TR.laneLat(l) - TR.LANE_W / 2; line3(scr, c, wp(a.p, lat, 0.001), wp(a.p + STEP * 0.6, lat, 0.001), W); }
+    });
+  }
+  // the start/finish line: a chequered strip across
+  const z0 = toView(c, wp(0, 0))[2];
+  if (z0 > -2 && z0 < FAR) pp.add(z0 - 0.1, () => { const [r, l] = TR.edges(0), n = 10; for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const la = r + ((l - r) * i) / n, lb = r + ((l - r) * (i + 1)) / n, pa = -0.15 + j * 0.15; poly(scr, c, [wp(pa, la, 0.002), wp(pa + 0.15, la, 0.002), wp(pa + 0.15, lb, 0.002), wp(pa, lb, 0.002)], (i + j) & 1 ? K : W); } });
+}
+
+// a box in the world: corners from a base point, along (unit) and across (unit), sizes; faces facing away left out
+function box(scr, c, o, along, across, len, wid, y0, y1, cols, mark = null) {
+  const P = (a, b, y) => [o[0] + along[0] * a + across[0] * b, y, o[2] + along[2] * a + across[2] * b];
+  const v = [P(0, 0, y0), P(len, 0, y0), P(len, wid, y0), P(0, wid, y0), P(0, 0, y1), P(len, 0, y1), P(len, wid, y1), P(0, wid, y1)];
+  const faces = [[[4, 5, 6, 7], [0, 1, 0], cols.top], [[0, 1, 5, 4], [-across[0], 0, -across[2]], cols.side], [[2, 3, 7, 6], [across[0], 0, across[2]], cols.side], [[1, 2, 6, 5], [along[0], 0, along[2]], cols.end ?? cols.side], [[3, 0, 4, 7], [-along[0], 0, -along[2]], cols.end ?? cols.side]];
+  let bb = null;
+  for (const [ix, nrm, col] of faces) {
+    if (col == null) continue;
+    const m = ix.map((i) => v[i]), cxp = m.reduce((s, p) => s + p[0], 0) / 4, cyp = m.reduce((s, p) => s + p[1], 0) / 4, czp = m.reduce((s, p) => s + p[2], 0) / 4;
+    if ((c.at[0] - cxp) * nrm[0] + (c.at[1] - cyp) * nrm[1] + (c.at[2] - czp) * nrm[2] <= 0) continue;
+    const r = poly(scr, c, m, col, mark); if (r) bb = bb ? [Math.min(bb[0], r[0]), Math.min(bb[1], r[1]), Math.max(bb[2], r[2]), Math.max(bb[3], r[3])] : r;
+  }
+  return bb;
+}
+
+// the things standing up: walls, stands, boards, the bridge, garages, trees, the starter's stand
+function scenery(pp, scr, c, sec, hype, flag) {
+  const seen = (pt, pad = 4) => { const v = toView(c, pt); return v[2] > -pad && v[2] < FAR && Math.abs(v[0]) < v[2] * 1.4 + pad ? v[2] : null; };
+  // walls: low, both sides, but for the pit lane's opening (a pit wall there instead)
+  for (let k = 0; k < ROAD.length; k += 2) {
+    const a = ROAD[k], b = ROAD[(k + 2) % ROAD.length];
+    for (const side of [1, -1]) {
+      const pit = side === PIT_SIDE && inPit(a.p), off = pit ? -0.08 : side * 0.55, la = (side > 0 ? a.r : a.l) + off, lb = (side > 0 ? b.r : b.l) + off;
+      const z = seen(wp(a.p + 0.5, la)); if (z == null) continue;
+      const hgt = pit ? 0.12 : 0.22;
+      pp.add(z, () => { poly(scr, c, [wp(a.p, la, 0), wp(b.p, lb, 0), wp(b.p, lb, hgt), wp(a.p, la, hgt)], pit ? W : E); line3(scr, c, wp(a.p, la, hgt), wp(b.p, lb, hgt), W); });
+    }
+  }
+  // the stands: stepped banks of crowd facing the road (the crowd a flicker of heads, up on its feet when it is loud)
+  for (const st of STANDS) for (let p = st.from; p < st.to; p += 1) {
+    const [r, l] = TR.edges(p), e0 = (st.side > 0 ? r : l) + st.side * 1.1, z = seen(wp(p + 0.5, e0 + st.side * st.deep / 2)); if (z == null) continue;
+    pp.add(z + st.deep / 2, () => {
+      const h = TR.at(p).h, along = fwdOf(h), across = rightOf(h).map((v) => v * st.side), rows = 4;
+      for (let i = rows - 1; i >= 0; i--) {
+        const o = wp(p, e0 + st.side * (st.deep * i) / rows), y1 = (st.h * (i + 1)) / rows;
+        const crowd = (x, y) => { const n = hash(x * 7 + y * 13 + Math.floor(p)), up = hype > 0.6 && wave(sec, 9 + n * 4, n * 6) > 0.4; return (y + (up ? 1 : 0)) % 2 === 0 && n > 0.35 ? (n > 0.7 ? W : K) : S; };
+        box(scr, c, o, along, across, 1.02, st.deep / rows, 0, y1, { top: crowd, side: K, end: K });
+      }
+      if (st.roof) { const o = wp(p, e0 + st.side * st.deep * 0.2); box(scr, c, o, along, across, 1.02, st.deep, st.h + 0.7, st.h + 0.8, { top: K, side: W }); }
+    });
+  }
+  // billboards on posts: the House's advertisers
+  for (const bd of BOARDS) {
+    const [r, l] = TR.edges(bd.p), lat = (bd.side > 0 ? r : l) + bd.side * 0.9, z = seen(wp(bd.p, lat)); if (z == null) continue;
+    pp.add(z, () => {
+      const a = wp(bd.p - 1.3, lat), b = wp(bd.p + 1.3, lat);
+      line3(scr, c, wp(bd.p - 1.1, lat, 0), wp(bd.p - 1.1, lat, 0.4), K); line3(scr, c, wp(bd.p + 1.1, lat, 0), wp(bd.p + 1.1, lat, 0.4), K);
+      const bb = poly(scr, c, [[a[0], 0.4, a[2]], [b[0], 0.4, b[2]], [b[0], 0.95, b[2]], [a[0], 0.95, a[2]]], W);
+      if (bb) adText(scr, bb, bd.ad);
+    });
+  }
+  // the bridge over the back straight
+  { const [r, l] = TR.edges(BRIDGE.p), z = seen(wp(BRIDGE.p, 0)); if (z != null) pp.add(z, () => {
+    for (const lat of [r + 0.5, l - 0.5]) { const o = wp(BRIDGE.p - 0.3, lat); box(scr, c, o, fwdOf(TR.at(BRIDGE.p).h), rightOf(TR.at(BRIDGE.p).h), 0.6, 0.3, 0, 1.6, { top: E, side: S }); }
+    const a = wp(BRIDGE.p, r + 0.8), b = wp(BRIDGE.p, l - 0.8), bb = poly(scr, c, [[a[0], 1.25, a[2]], [b[0], 1.25, b[2]], [b[0], 1.65, b[2]], [a[0], 1.65, a[2]]], W);
+    if (bb) adText(scr, bb, BRIDGE.ad);
+    line3(scr, c, [a[0], 1.25, a[2]], [b[0], 1.25, b[2]], K);
+  }); }
+  // the garages behind the pit lane, doors open
+  for (let p = TR.PIT.from - 1; p < TR.PIT.to + 1; p += 1.5) {
+    const [, l] = TR.edges(p), z = seen(wp(p, l - 1.6)); if (z == null) continue;
+    pp.add(z + 0.5, () => { const o = wp(p, l - 1.4), h = TR.at(p).h; box(scr, c, o, fwdOf(h), rightOf(h).map((v) => -v), 1.4, 0.9, 0, 0.6, { top: W, side: (x, y) => (x % 6 < 4 && y % 8 < 6 ? K : S), end: S }); });
+  }
+  // trees
+  for (const tr of TREES) {
+    const v = toView(c, tr.pt); if (v[2] < 0.3 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 2) continue;
+    pp.add(v[2], () => { const base = onScreen(c, tr.pt), top = onScreen(c, [tr.pt[0], tr.tall + tr.r, tr.pt[2]]); if (!base || !top) return; const rr = Math.max(1, Math.round((c.F * tr.r) / v[2])); scr.line(base[0], base[1], base[0], top[1] + rr, K, Math.max(1, Math.round(rr / 3))); scr.disc(Math.round(top[0]), Math.round(top[1] + rr * 0.6), rr + 1, K); scr.disc(Math.round(top[0]), Math.round(top[1] + rr * 0.6), rr, S); if (rr > 2) scr.disc(Math.round(top[0] - rr / 3), Math.round(top[1] + rr * 0.3), Math.max(1, rr >> 1), E); });
+  }
+  // the starter's stand over the line, and its flag
+  { const [, l] = TR.edges(0), lat = l - 0.75, z = seen(wp(0, lat)); if (z != null) pp.add(z - 0.05, () => {
+    const h = TR.at(0).h, o = wp(-0.3, lat); box(scr, c, o, fwdOf(h), rightOf(h), 0.6, 0.6, 0, 1.3, { top: W, side: K });
+    if (!flag) return;
+    const pole = onScreen(c, wp(0, lat + 0.5, 1.3)), tip = onScreen(c, wp(0, lat + 0.5, 1.9)); if (!pole || !tip) return;
+    const s = Math.max(2, Math.round((c.F * 0.32) / tip[2])), fx = Math.round(tip[0]), fy = Math.round(tip[1]);
+    scr.line(pole[0], pole[1], tip[0], tip[1], K, 1);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s * 1.5; x++) { const yy = fy + y + Math.round(wave(sec * 1.0 + x * 0.6, 9) * s * 0.12); const col = flag === 'green' ? E : flag === 'white' ? W : flag === 'caution' ? ((x + y) % 4 < 2 ? W : E) : ((Math.floor(x / Math.max(1, s / 3)) + Math.floor(y / Math.max(1, s / 3))) & 1 ? K : W); scr.set(fx + x, yy, col); }
+  }); }
+}
+// a board's ad: its name across it when there is room, a stripe when there is not
+function adText(scr, bb, ad) {
+  const w = bb[2] - bb[0], h = bb[3] - bb[1], word = t(`tv.ad.${ad}.head`).toUpperCase();
+  if (w > textWidth(word) + 2 && h >= 5) scr.text(word, Math.round((bb[0] + bb[2] - textWidth(word)) / 2), Math.round((bb[1] + bb[3]) / 2 - 2), K);
+  else if (h >= 2) scr.rect(bb[0] + 1, Math.round((bb[1] + bb[3]) / 2), Math.max(1, w - 1), 1, K);
+}
+
+// ---------- the cars ----------
+// An open-wheeler, in its own frame (x forward, y up, z right; a car about 0.8 long): the needle nose and front wing,
+// the tub and sidepods, the airbox over the helmet, the engine cover, the rear wing on its struts, four wheels standing
+// out. Each part a box in the livery's colours, the pattern laid on as more boxes or a fill.
+function livery(dr) {
+  const lv = dr.livery, body = lv.body === 'light' ? W : S, acc = lv.accent === 'ever' ? E : lv.body === 'light' ? S : W;
+  return { body, acc, helmet: lv.body === 'light' ? E : W, num: lv.body === 'light' ? K : W, pattern: lv.pattern };
+}
+function carParts(dr) {
+  const L = livery(dr), b = L.body, a = L.acc, pat = L.pattern;
+  const top = (fill) => ({ top: fill, side: fill }), side = pat === 'checks' ? checker(b, a, 1) : pat === 'dots' ? dots(b, a) : pat === 'halves' ? a : b;
+  const parts = [
+    // [x0, x1, z0, z1, y0, y1, colours]
+    [0.24, 0.42, -0.028, 0.028, 0.035, 0.07, top(pat === 'nose' || pat === 'chevron' ? a : b)], // nose
+    [0.36, 0.44, -0.15, 0.15, 0.012, 0.032, top(pat === 'nose' || pat === 'chevron' ? a : b)], // front wing
+    [-0.06, 0.26, -0.055, 0.055, 0.03, 0.095, top(b)], // tub
+    [-0.2, 0.06, -0.11, -0.055, 0.03, 0.08, top(pat === 'sash' ? a : side)], // sidepods
+    [-0.2, 0.06, 0.055, 0.11, 0.03, 0.08, top(side)],
+    [-0.32, -0.06, -0.042, 0.042, 0.035, 0.115, top(pat === 'halves' ? a : b)], // engine cover
+    [-0.15, -0.03, -0.024, 0.024, 0.095, 0.15, top(pat === 'halves' ? a : b)], // airbox
+    [-0.02, 0.05, -0.027, 0.027, 0.095, 0.14, { top: L.helmet, side: L.helmet, end: K }], // helmet
+    [-0.44, -0.37, -0.13, 0.13, 0.13, 0.165, top(pat === 'nose' ? a : a)], // rear wing
+    [-0.43, -0.39, -0.012, 0.012, 0.07, 0.13, top(K)], // its strut
+  ];
+  if (pat === 'stripe' || pat === 'chevron') parts.push([-0.32, 0.42, -0.012, 0.012, 0.0951, 0.118, top(a)]);
+  if (pat === 'twin') { parts.push([-0.32, 0.4, -0.038, -0.022, 0.0951, 0.117, top(a)]); parts.push([-0.32, 0.4, 0.022, 0.038, 0.0951, 0.117, top(a)]); }
+  // the wheels: fat at the back
+  for (const [x0, x1, w] of [[0.2, 0.31, 0.055], [-0.35, -0.22, 0.065]]) for (const s of [-1, 1]) parts.push([x0, x1, s > 0 ? 0.105 : -0.105 - w, s > 0 ? 0.105 + w : -0.105, 0, 0.1, { top: K, side: K }]);
+  return { parts, L };
+}
+const PARTS = DRIVERS.map(carParts);
+// A car drawn: at progress p, lane (fractional), heading h (with any steer), on the road or (pit) down the pit lane;
+// near enough, its number on the sidepod and a black outline. mark: a scratch buffer for the outline.
+function drawCar(scr, c, dr, pos, h, mark) {
+  const { parts, L } = PARTS[dr], f = fwdOf(h), r = rightOf(h);
+  const v = toView(c, pos), near = v[2] < 9;
+  let bb = null;
+  // far parts first: sorted by the camera's distance to each part's middle
+  const order = parts.map((q, i) => { const mx = (q[0] + q[1]) / 2, mz = (q[2] + q[3]) / 2, m = [pos[0] + f[0] * mx + r[0] * mz, 0.06, pos[2] + f[2] * mx + r[2] * mz]; return [Math.hypot(m[0] - c.at[0], m[1] - c.at[1], m[2] - c.at[2]), i]; }).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of order) {
+    const q = parts[i], o = [pos[0] + f[0] * q[0] + r[0] * q[2], 0, pos[2] + f[2] * q[0] + r[2] * q[2]];
+    const got = box(scr, c, o, f, r, q[1] - q[0], q[3] - q[2], q[4], q[5], q[6], near ? mark : null);
+    if (got) bb = bb ? [Math.min(bb[0], got[0]), Math.min(bb[1], got[1]), Math.max(bb[2], got[2]), Math.max(bb[3], got[3])] : got;
+  }
+  if (!bb) return;
+  if (near) outline(scr, mark, bb);
+  // its number on the side facing the camera, once it is big enough to carry it
+  if (bb[2] - bb[0] > 34) {
+    const sideSign = (c.at[0] - pos[0]) * r[0] + (c.at[2] - pos[2]) * r[2] > 0 ? 1 : -1, at = onScreen(c, [pos[0] - f[0] * 0.07 + r[0] * 0.11 * sideSign, 0.07, pos[2] - f[2] * 0.07 + r[2] * 0.11 * sideSign]);
+    if (at) { const n = String(DRIVERS[dr].num); scr.text(n, Math.round(at[0] - textWidth(n) / 2), Math.round(at[1] - 2), L.num); }
+  }
+}
+// where a car is in the world, and which way it points (steering across while it changes lane)
+function placeCar(car, prevLane = car.lane) {
+  if (car.st === PITTING) { const [, l] = TR.edges(car.p); return { pos: wp(car.p, l - 0.6), h: TR.at(car.p).h }; }
+  const lat = TR.laneLat(car.lane), base = TR.at(car.p, lat), steer = Math.max(-0.35, Math.min(0.35, (car.lane - prevLane) * -0.6));
+  return { pos: [base.x, 0, -base.z], h: base.h + steer };
+}
+
+// ---------- the cameras ----------
+// a static camera (track.js CAMERAS) looking at a point, zoomed so what it follows reads at its distance
+function staticCam(id, look) {
+  const cam = TR.CAMERAS.find((x) => x.id === id) || TR.CAMERAS[0], [r, l] = TR.edges(cam.p), lat = cam.side > 0 ? r + cam.off : l - cam.off, at = wp(cam.p, lat, cam.y);
+  const dist = Math.hypot(look[0] - at[0], look[1] - at[1], look[2] - at[2]);
+  return camera(at, look, Math.max(0.1, Math.min(1.2, 2 * Math.atan(1.7 / Math.max(1, dist)))));
+}
+// a chase camera behind a car (following the track round, a little above), or alongside it, panning with it
+function chaseCam(p, lane) { const lat = TR.laneLat(lane); return camera(wp(p - 2.4, lat * 0.6, 0.75), wp(p + 1.4, lat, 0.1), 1.05); }
+function sideCam(p, lane) { const lat = TR.laneLat(lane), out = lat + (lat > 0 ? 2.4 : -2.4); return camera(wp(p + 0.6, out, 0.42), wp(p - 0.05, lat, 0.06), 0.7); }
+
+// One picture of the track: the camera, the cars at a moment (carsAt()), and what flag the starter shows.
+const MARK = new Uint8Array(SW * SH);
+function scene(scr, c, cars, prev, sec, { hype = 0.3, flag = null, wrecks = [] } = {}) {
+  backdrop(scr, c, sec);
+  const flat = painter(); flats(flat, scr, c); flat.flush();
+  const pp = painter(); scenery(pp, scr, c, sec, hype, flag);
+  for (const car of cars) {
+    if (car.st === OUT && !wrecks.includes(car.i)) continue;
+    const { pos, h } = car.st === OUT ? { pos: wp(car.p, (TR.edges(car.p)[car.i % 2 ? 0 : 1]) * 1.15), h: TR.at(car.p).h + 1.4 } : placeCar(car, prev?.[car.i]?.lane);
+    const v = toView(c, pos); if (v[2] < 0.15 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 1.5) continue;
+    pp.add(v[2], () => { drawCar(scr, c, car.dr ?? car.i, pos, h, MARK); if (car.st === OUT) smoke(scr, c, pos, sec); });
+  }
+  pp.flush();
+}
+function smoke(scr, c, pos, sec) { for (let i = 0; i < 4; i++) { const pt = onScreen(c, [pos[0], 0.2 + ((sec * 0.6 + i * 0.25) % 1) * 1.2, pos[2]]); if (pt) { const r = Math.max(1, Math.round((c.F * 0.12) / pt[2])); scr.disc(Math.round(pt[0] + wave(sec + i, 2) * r), Math.round(pt[1]), r, i % 2 ? E : S); } } }
+
+// ---------- the overlay ----------
+const nameOf = (dr) => DRIVERS[dr].name.toUpperCase(), tag = (dr) => `${DRIVERS[dr].num} ${nameOf(dr)}`;
+const pad2 = (n) => String(n).padStart(2, ' ');
+const secs = (x) => `${x.toFixed(1)}S`;
+const lapTime = (x) => x.toFixed(3);
+// the status bar: two lines along the bottom
+function bar(scr, left, mid, right, line, lineCol = W, blink = false, sec = 0) {
+  const y = 108; scr.rect(0, y, SW, 12, K); scr.rect(0, y, SW, 1, E);
+  scr.text(left, 2, y + 2, W); if (mid) scr.text(mid, Math.round((SW - textWidth(mid)) / 2), y + 2, W);
+  if (right && (!blink || wave(sec, 6) > -0.3)) scr.text(right, SW - 2 - textWidth(right), y + 2, E);
+  const max = Math.floor((SW - 4) / 4), s = line.length > max ? line.slice(0, max - 1) + '.' : line; centred(scr, s, y + 7 + 0, lineCol);
+}
+// the running order in the bottom right: four at a time, turning over; rows: [pos label, driver, mark]
+function orderBox(scr, rows, sec, every = 2.6) {
+  const x = 99, y = 81, w = SW - x, pages = Math.max(1, Math.ceil(rows.length / 4)), pg = Math.floor(sec / every) % pages;
+  scr.rect(x, y, w, 27, K); scr.rect(x, y, w, 1, E);
+  for (let i = 0; i < pages; i++) scr.set(x + 2 + i * 3, y + 2, i === pg ? W : S);
+  rows.slice(pg * 4, pg * 4 + 4).forEach(([pos, dr, mk], k) => {
+    const yy = y + 4 + k * 6, nm = nameOf(dr).slice(0, mk ? 7 : 8);
+    scr.text(pos, x + 1, yy, mk === 'out' ? S : W); scr.text(pad2(DRIVERS[dr].num), x + 10, yy, E); scr.text(nm, x + 20, yy, mk === 'out' ? S : W);
+    if (mk) scr.text(mk === 'pit' ? 'P' : mk === 'wait' ? '-' : 'X', SW - 4, yy, E);
+  });
+  return rows.slice(pg * 4, pg * 4 + 4).map((r) => r[1]);
+}
+// the track from above, over the running order: every car a dot, the ones in the order box numbered, the leader a
+// ring, cars in the pits hollow, the caution a flag
+const MAP = { x: 113, y: 50, w: 46, h: 30 };
+const MAP_PT = (() => { const B = TR.BOUNDS, sc = Math.min((MAP.w - 6) / (B.x1 - B.x0), (MAP.h - 6) / (B.z1 - B.z0)); return (x, z) => [Math.round(MAP.x + 3 + (x - B.x0) * sc), Math.round(MAP.y + MAP.h - 3 - (z - B.z0) * sc)]; })();
+function trackMap(scr, cars, lead, named, caution, sec) {
+  scr.rect(MAP.x, MAP.y, MAP.w, MAP.h, K); scr.rect(MAP.x, MAP.y, MAP.w, 1, E);
+  for (let p = 0; p < TR.LAP; p += 0.5) { const a = TR.at(p), [x, y] = MAP_PT(a.x, a.z); scr.set(x, y, S); }
+  const [sx, sy] = MAP_PT(TR.at(0).x, TR.at(0).z); scr.set(sx, sy - 1, W); scr.set(sx, sy + 1, W);
+  for (const car of cars) {
+    if (car.st === OUT) continue; const a = TR.at(car.p), [x, y] = MAP_PT(a.x, a.z);
+    if (car.st === PITTING) { scr.set(x - 1, y, E); scr.set(x + 1, y, E); continue; }
+    scr.set(x, y, W); if (car.i === lead) { scr.set(x - 1, y, W); scr.set(x + 1, y, W); scr.set(x, y - 1, W); scr.set(x, y + 1, W); }
+  }
+  for (const dr of named) { const car = cars.find((c) => c.dr === dr || (c.dr == null && c.i === dr)); if (!car || car.st === OUT) continue; const a = TR.at(car.p), [x, y] = MAP_PT(a.x, a.z), n = String(DRIVERS[dr].num); scr.text(n, Math.min(SW - textWidth(n) - 1, x + 2), Math.max(MAP.y + 2, y - 5), E); }
+  if (caution && wave(sec, 5) > 0) { scr.rect(MAP.x + 2, MAP.y + 3, 1, 7, W); scr.rect(MAP.x + 3, MAP.y + 3, 5, 3, W); }
+}
+function bug(scr, sec, live = true) {
+  const b = t('tuner.fastcar').toUpperCase(); scr.rect(0, 0, textWidth(b) + 5, 8, K); scr.text(b, 2, 1, W);
+  if (live) { const l = t('tv.live').toUpperCase(); if (wave(sec, 4) > -0.5) scr.disc(SW - 22, 4, 1, W); scr.text(l, SW - 18, 2, W); }
+}
+// a card over the picture: a title and lines
+function card(scr, title, lines, cols = 1) {
+  const h = Math.min(100, 14 + Math.ceil(lines.length / cols) * 6), y = Math.max(4, Math.round((106 - h) / 2));
+  scr.rect(4, y, SW - 8, h, K); scr.rect(4, y, SW - 8, 1, W); centred(scr, title, y + 3, W);
+  const per = Math.ceil(lines.length / cols);
+  lines.forEach((l, i) => scr.text(l, 8 + Math.floor(i / per) * ((SW - 16) / cols), y + 11 + (i % per) * 6, i === 0 ? W : E));
+}
+// a list of drivers on a card (a result, the grid): place, number, name; the bar under it
+function listCard(scr, sec, title, drivers, left, line, lineCol = W, live = true) {
+  scr.fill(S); card(scr, title, drivers.map((dr, k) => `${pad2(k + 1)} ${pad2(DRIVERS[dr].num)} ${nameOf(dr)}`), 2);
+  bar(scr, left, '', '', line, lineCol); bug(scr, sec, live);
+}
+// a channel: a show read at each moment, its commercial breaks drawn the same way for every segment kind
+function channelOf(show, total, drawSeg) {
+  return { total, show, draw(scr, sec) { const f = frame(show, sec); if (f.seg.kind === 'ad') return commercial(scr, f.seg, f.k, sec); return drawSeg(scr, sec, f, f.seg); } };
+}
+// what a call says, filled from the drivers it names
+function callText(call) {
+  if (!call) return '';
+  const c = call.cars || [];
+  return t(call.key, { car: c[0] != null ? tag(c[0]) : '', car2: c[1] != null ? `${DRIVERS[c[1]].num}` : '', cars: c.map((x) => `${DRIVERS[x].num}`).join(' & '), turn: call.turn ? t(`tv.fc.turn.${call.turn}`) : '', secs: call.secs != null ? secs(call.secs) : '' }).toUpperCase();
+}
+
+// ---------- the podium ----------
+const SUIT = { skin: W, suit: E, legs: E, shoes: K };
+function podium(scr, order, sec) {
+  scr.fill(S);
+  for (let y = 4; y < 60; y += 2) for (let x = 0; x < SW; x++) { const n = hash(x * 3 + y * 7); scr.set(x, y, n > 0.7 ? (wave(sec, 8 + n * 5, n * 9) > 0.5 ? W : K) : n > 0.4 ? E : S); } // (the stands, standing)
+  scr.rect(0, 60, SW, 48, E);
+  const spots = [[80, 62, 0], [46, 70, 1], [114, 76, 2]];
+  for (const [x, top, place_] of spots) {
+    const dr = order[place_]; if (dr == null) continue;
+    scr.rect(x - 15, top, 31, 108 - top, W); scr.rect(x - 15, top, 31, 1, K); scr.text(String(place_ + 1), x - 1, top + 4, K);
+    const up = place_ === 0 ? (wave(sec, 3) > 0 ? -2 : 0) : 0, j = place(place_ === 0 ? POSE.champ : POSE.stand, x, top + up, 1, 1.4);
+    figure(scr, snap(j), SUIT, 1.4, null, true, { kind: 'front' });
+    const [hx, hy] = snap(j)[0]; scr.disc(hx, hy, 3, K); scr.disc(hx, hy, 2, livery(DRIVERS[dr]).helmet === W ? W : E); scr.rect(hx - 2, hy, 5, 1, K); // (a helmet, visor down)
+    const nm = `${DRIVERS[dr].num}`; scr.text(nm, x - Math.round(textWidth(nm) / 2), top + 12, K);
+  }
+  for (let i = 0; i < 40; i++) { const x = Math.floor(hash(i) * SW), y = Math.floor((hash(i + 50) * 100 + sec * (14 + hash(i + 9) * 10)) % 100); scr.set(x + Math.round(wave(sec + i, 3) * 2), y, i % 3 ? W : E); } // (confetti)
+}
+const POSE = { stand: [[0, -19], [0, -16], [0, -9], [-3, -13], [-4, -9], [3, -13], [4, -9], [-1, -5], [-2, 0], [1, -5], [2, 0]], champ: [[0, -19], [0, -16], [0, -9], [-4, -18], [-5, -23], [4, -18], [5, -23], [-1, -5], [-2, 0], [1, -5], [2, 0]] };
+
+// ---------- the race show ----------
+// show: raceShow(); field: the drivers in grid order (driver indexes, pole first).
+export function fastcarChannel(show, field) {
+  const r = show.r, bs = beatSecs(), drOf = (i) => field[i];
+  const withDr = (cs) => cs.map((c) => ({ ...c, dr: drOf(c.i) }));
+  const grid = withDr(carsAt(r, 0)), cautionAt = (b) => !!r.C[Math.max(0, Math.min(r.B, Math.floor(b)))];
+  const flagAt = (rs) => { const b = rs / bs; if (rs < 2.2) return 'green'; if (cautionAt(b)) return 'caution'; const w = r.events.find((e) => e.kind === 'white'); if (w && b >= w.b) return b >= r.finish.b ? 'chequered' : 'white'; return null; };
+  const wins = callText({ key: 'tv.fc.wins', cars: [drOf(show.order[0])] });
+  return channelOf(show, show.total, (scr, sec, f, seg) => {
+    if (seg.kind === 'podium') { podium(scr, show.order.map(drOf), sec); bar(scr, t('tv.fc.podium').toUpperCase(), '', '', wins); return bug(scr, sec); }
+    if (seg.kind === 'result') return listCard(scr, sec, t('tv.fc.result').toUpperCase(), show.order.slice(0, 10).map(drOf), t('tv.final').toUpperCase(), wins);
+    if (seg.kind === 'grid') {
+      // the field shown down the grid, row by row
+      const row = Math.min(11, Math.floor(f.k * 12)), p = -row - 0.5 + (f.k * 12 - Math.floor(f.k * 12)) * 0.3;
+      scene(scr, sideCam(p + 0.4, 6), grid, null, sec, { hype: 0.4 });
+      const a = drOf(row * 2), b = drOf(row * 2 + 1);
+      scr.rect(0, 10, SW, 15, K); centred(scr, `P${row * 2 + 1} ${tag(a)}`, 12, W); if (b != null) centred(scr, `P${row * 2 + 2} ${tag(b)}`, 19, E);
+      bar(scr, t('tv.fc.grid').toUpperCase(), '', '', t('tv.fc.laps', { n: r.laps }).toUpperCase());
+      return bug(scr, sec);
+    }
+    if (seg.kind === 'build') {
+      // the build-up: the grandstand, the field on the line, the starter's flag going up
+      const shot = Math.floor(f.k * 3), hype = 0.5 + f.k * 0.5;
+      const c = shot === 0 ? camera(wp(7, 4.5, 3.2), wp(-4, -0.5, 0), 1.1) : shot === 1 ? staticCam('turn1', wp(-2, 0, 0.1)) : camera(wp(1.6, 2.9, 0.55), wp(-0.4, 0, 0.12), 0.75);
+      scene(scr, c, grid, null, sec, { hype, flag: shot === 2 ? 'green' : null });
+      bar(scr, t('tv.fc.laps', { n: r.laps }).toUpperCase(), '', '', (shot === 2 ? t('tv.fc.engines') : t('tv.fc.build')).toUpperCase(), shot === 2 ? W : E);
+      return bug(scr, sec);
+    }
+    // the race (and the cool-down after the flag)
+    const rs = sec - show.t0, bf = Math.min(r.B, rs / bs), cars = withDr(carsAt(r, bf)), prev = withDr(carsAt(r, Math.max(0, bf - 0.6)));
+    const shot = shotAt(show, rs), target = cars[shot.car] || cars[0], caution = cautionAt(bf);
+    let c;
+    if (shot.cam === 'chase') c = chaseCam(target.p, target.lane);
+    else if (shot.cam === 'side') c = sideCam(target.p, target.lane);
+    else { const look = target.st === PITTING ? placeCar(target).pos : wp(target.p + 0.6, TR.laneLat(target.lane), 0.05); c = staticCam(shot.cam, look); }
+    const hype = 0.3 + (shot.pri || 0) * 0.1, wrecks = caution ? r.events.filter((e) => e.kind === 'crash' && e.b <= bf).flatMap((e) => e.cars) : [];
+    scene(scr, c, cars, prev, sec, { hype, flag: flagAt(rs), wrecks });
+    // the bar: lap, leader, gap; the play-by-play; the running order and the map
+    const b = Math.floor(bf), order = orderAt(r, b), lead = order[0], lap = lapOf(cars[lead].p);
+    const rows = order.map((i, k) => [pad2(k + 1), drOf(i), r.S[b * r.n + i] === OUT ? 'out' : r.S[b * r.n + i] === PITTING ? 'pit' : null]);
+    const named = orderBox(scr, rows, sec);
+    trackMap(scr, cars, lead, named, caution, sec);
+    const call = seg.kind === 'flag' ? { key: 'tv.fc.wins', cars: [r.finish.winner] } : callAt(show, rs), mapped = call ? { ...call, cars: (call.cars || []).map(drOf) } : null;
+    bar(scr, `${t('tv.fc.lap').toUpperCase()} ${lap}/${r.laps}`, `${DRIVERS[drOf(lead)].num} ${nameOf(drOf(lead)).slice(0, 8)}`, caution ? t('tv.fc.yellow').toUpperCase() : `+${secs(gapAt(r, bf))}`, callText(mapped), W, caution, sec);
+    bug(scr, sec);
+  });
+}
+
+// ---------- qualifying, before the bet ----------
+// show: qualiShow() (its q holds the times by driver).
+export function qualiChannel(show) {
+  const q = show.q;
+  const done = (seg) => (seg.kind === 'qfinal' || seg.k == null ? q.runOrder.length : seg.kind === 'qdone' || seg.kind === 'ad' ? seg.k + 1 : seg.k);
+  return channelOf(show, Infinity, (scr, sec, f, seg) => {
+    if (seg.kind === 'qfinal') return listCard(scr, sec, t('tv.fc.qresult').toUpperCase(), q.grid, t('tv.fc.qualifying').toUpperCase(), t('tv.fc.betsOpen').toUpperCase(), E, false);
+    const who = seg.who, lap = show.laps[who], k = done(seg), st = standings(q, k), pole = st.run[0];
+    // the car: on the line, round its lap, then slowing past the line
+    const bq = seg.kind === 'qintro' ? 0 : seg.kind === 'qlap' ? f.k * lap.B : lap.B + f.s / beatSecs() * 0.6;
+    const car = { ...carsAt(lap.r, Math.min(lap.r.B, bq))[0], i: who, dr: who };
+    if (seg.kind === 'qintro') car.p = -0.6 + f.k * 0.5;
+    const cam = TR.CAMERAS.find((x) => x.id !== 'pits' && TR.camCovers(x, car.p + 1)), look = wp(car.p + 0.6, TR.laneLat(car.lane), 0.05);
+    const c = seg.kind !== 'qlap' ? staticCam('line', look) : cam && Math.floor(car.p / 33) % 2 === 0 ? staticCam(cam.id, look) : (Math.floor(car.p / 20) % 2 ? chaseCam(car.p, car.lane) : sideCam(car.p, car.lane));
+    scene(scr, c, [car], null, sec, { hype: 0.25 + (seg.kind === 'qdone' ? 0.4 : 0) });
+    // standings: who has run, quickest first, then who is still to go
+    const rows = st.run.map((dr, i) => [pad2(i + 1), dr, null]).concat(st.waiting.filter((dr) => dr !== who || seg.kind !== 'qlap').map((dr) => [' -', dr, 'wait']));
+    orderBox(scr, rows, sec, 3);
+    // the bar: the driver, and the pace against the provisional pole, through the lap
+    let line;
+    if (seg.kind === 'qintro') line = t('tv.fc.next', { car: tag(who) });
+    else if (seg.kind === 'qdone') { const place_ = standings(q, seg.k + 1).run.indexOf(who) + 1; line = t('tv.fc.qtime', { time: lapTime(q.times[who]), n: place_ }); }
+    else {
+      const into = f.k * q.times[who], split = q.splits[who], at = into >= split[1] ? 1 : into >= split[0] ? 0 : -1;
+      if (at < 0) line = t('tv.fc.onTrack');
+      else { const mine = split[at], best = pole != null ? q.splits[pole][at] : null, d = best == null ? null : mine - best; line = t('tv.fc.split', { n: at + 1, gap: d == null ? lapTime(mine) : `${d < 0 ? '-' : '+'}${Math.abs(d).toFixed(3)}` }); }
+    }
+    bar(scr, t('tv.fc.qualifying').toUpperCase(), '', tag(who), line.toUpperCase());
+    bug(scr, sec);
+  });
+}
+export { scene, staticCam, chaseCam, sideCam };

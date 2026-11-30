@@ -178,5 +178,28 @@ ok(Object.keys(PALETTE).length === 4, 'TV-6 four colours');
   ok(counts.size > 1, 'PK-6 after a few days, not everyone has the same number of matches');
   delete globalThis.localStorage; }
 
+// PP-11, PP-12: the ladder of bets: to win, by a finish, by a finish in a named round; each a longer price; drawn from its
+// odds, the match played out to agree; a bet that would pay even money or less is not offered (but the plain win)
+{
+  ok(R.marketsOf('packing').join() === 'win,finish,r1,r2,r3' && R.marketsOf('gridiron').join() === 'win', 'PP-11 the ladder: to win, by a finish, by a finish in round 1, 2 or 3');
+  const m0 = { winner: 1, end: 'pin', ex: [{ r: 0 }, { r: 1 }] };
+  ok(K.packHit(m0, 1, 'win') && K.packHit(m0, 1, 'finish') && K.packHit(m0, 1, 'r2') && !K.packHit(m0, 1, 'r1') && !K.packHit(m0, 0, 'win'), 'PP-11 a ticket comes in only if every part does');
+  ok(!K.packHit({ winner: 0, end: 'decision', ex: [{ r: 2 }] }, 0, 'finish') && K.packHit({ winner: 0, end: 'sub', ex: [{ r: 2 }] }, 0, 'r3'), 'PP-11 a submission is a finish; a decision is not');
+  const run = R.newRun('hustler', 'standard', 77); run.phase = 'floor'; R.enterFloor(run, 1); run.purse = 1e6;
+  const ev = R.bookEvent(run, 'packing'); run.fs.book.events.push(ev);
+  for (const x of ev.field) {
+    ok(K.PACK_MARKETS.every((mk) => x.mk[mk] && x.mk[mk].label), 'PP-11 every rung priced');
+    ok(x.mk.win.p >= x.mk.finish.p && ['r1', 'r2', 'r3'].every((r) => x.mk[r].p <= x.mk.finish.p + 1e-9) && x.mk.win.pay <= x.mk.finish.pay, 'PP-11 each rung a longer price than the one before');
+    ok(!x.mk.win.off && K.PACK_MARKETS.every((mk) => mk === 'win' || x.mk[mk].off === (x.mk[mk].pay <= 1 || x.mk[mk].p < 0.002)), 'PP-12 no bet at even money or less, past the plain win');
+  }
+  const open = ['finish', 'r1', 'r2', 'r3'].find((mk) => !ev.field[0].mk[mk].off);
+  ok(R.placeBet(run, ev.key, 0, run.fs.book.min, open) && ev.bet.market === open, 'PP-11 a bet up the ladder goes on');
+  const tk = R.settleWatched(run, ev.key); ok(tk && tk.won === K.packHit(ev.match, 0, open) && ev.won === tk.won, 'PP-12 it settles by the match the TV played');
+  // scripted to the drawn result, as often as its odds say
+  let agree = 0, hit = 0; const N = 60, field = [{ p: 0.5, win: 0.5, mk: { finish: { real: 0.3 } } }, { p: 0.5, win: 0.5 }];
+  for (let k = 0; k < N; k++) { const m = K.script(300 + k, field, { pick: 0, market: 'finish' }); const h = K.packHit(m, 0, 'finish'); if (h) hit++; agree++; }
+  ok(agree === N && hit >= 8 && hit <= 30, `PP-12 a ladder bet comes in about as often as its odds say (${hit}/${N} at 0.3)`);
+}
+
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
-console.log('ok, Prize Packing: rules, broadcast, palette and TV bets');
+console.log('ok, Prize Packing: rules, broadcast, palette, TV bets and the ladder of bets');

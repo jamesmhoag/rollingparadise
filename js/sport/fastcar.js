@@ -1,0 +1,307 @@
+// Fastcar 500: the Sports Book's open-wheel race, run for its TV. Pure logic, no DOM (docs/FASTCAR.md, Stages 5–6;
+// the track is sport/track.js).
+//
+// A race is a run of beats. Every beat each car moves once: +2 cells on open road, +3 catching up (the rubber band,
+// never the leader, never past the car ahead), +1 worn out. A car with another in reach ahead in its lane attacks it:
+// inside, outside or draft, against the defender's cover inside, cover outside or hold the line.
+//   Defence wrong: the attacker gains a cell on the defender (+2 / +1), coming alongside when it was a cell behind;
+//     from alongside, with nobody ahead in reach, it completes the pass next beat.
+//   Defence right: held up. An inside or outside attack moves +1 (and a free defender +1 too); a draft is tucked in,
+//     moving with the defender.
+// A car attacking ahead while attacked from behind does both at once: its own move is its own attack's, and its
+// attacker's is measured from it (so pass-and-thwart, three abreast and the rest fall out of the single rules).
+// Corners are shorter on the inside, so a car on the inside lane gains on cars in other lanes with no roll at all.
+//
+// qualify() sets the grid from a seed; prices() the odds for the three bets; simulate() runs a race; script() finds
+// the race that agrees with a bet's drawn result.
+import { RNG, clamp } from '../util.js';
+import { TUNING } from '../content/tuning.js';
+import { LAP, LANES, MID_LANE, PIT, SECTIONS, sectionAt, wrap, ahead, nextCorner, inwardStep, insideOf, widthAhead, advance } from './track.js';
+
+const P = () => TUNING.fastcar;
+export const RUN = 0, PITTING = 1, OUT = 2; // a car's status
+export const COOL = 60; // beats after the chequered flag, the field slowing round
+// the bets: a driver to finish in the top n
+export const MARKETS = { win: 1, podium: 3, top10: 10 };
+export const MARKET_IDS = Object.keys(MARKETS);
+export const hits = (order, pick, market) => { const r = order.indexOf(pick); return r >= 0 && r < MARKETS[market]; };
+// screen and race seconds
+export const beatsPerLap = () => LAP / 2;
+export const beatSecs = () => P().lapSecs / beatsPerLap() / (P().pace || 1);
+export const raceSecsPerIncrement = () => P().raceLap / LAP;
+// the signed distance round the track from a to b (−50 … 50): how far b is ahead of a
+const sd = (a, b) => { let x = b - a; if (x > LAP / 2 || x < -LAP / 2) x -= LAP * Math.round(x / LAP); return x; };
+
+// ---------- qualifying ----------
+// One flying lap each, in an order drawn from the seed. → { runOrder (driver indexes, first out first), times (race
+// seconds, by driver), splits ([at a third, at two thirds], by driver), grid (driver indexes, pole first) }
+export function qualify(seed, drivers) {
+  const T = P(), rng = new RNG(seed >>> 0), n = drivers.length, runOrder = rng.shuffle([...Array(n).keys()]);
+  const times = drivers.map((d) => Math.round((T.qualiBase + T.qualiSpread * (0.85 * rng.next() + 0.15 * rng.next()) - (d.form || 0) * 0.08) * 1000) / 1000);
+  const splits = times.map((t) => [t * (0.31 + rng.next() * 0.03), t * (0.64 + rng.next() * 0.03)]);
+  const grid = [...Array(n).keys()].sort((a, b) => times[a] - times[b] || a - b);
+  return { runOrder, times, splits, grid };
+}
+
+// ---------- the odds ----------
+// The House's price for each car, in grid order (forms: each car's form, pole first), for each bet: the chance it
+// finishes in the top 1, 3 or 10, as the price has it, leaning to the front of the grid and to form (a car's weight in
+// a draw of the finishing order, Plackett–Luce, sampled). → [{ win, podium, top10 }]
+export function prices(forms, seed = 1) {
+  const T = P(), n = forms.length, rng = new RNG(seed >>> 0), w = forms.map((f, i) => Math.exp(-T.gridLean * i + T.formLean * (f || 0)));
+  const got = forms.map(() => ({ win: 0, podium: 0, top10: 0 })), N = 3000;
+  for (let s = 0; s < N; s++) {
+    const left = [...Array(n).keys()];
+    for (let place = 0; place < Math.min(10, n); place++) {
+      const pick = rng.weighted(left, (i) => w[i]); left.splice(left.indexOf(pick), 1);
+      if (place < 1) got[pick].win++; if (place < 3) got[pick].podium++; got[pick].top10++;
+    }
+  }
+  return got.map((g) => ({ win: g.win / N, podium: g.podium / N, top10: g.top10 / N }));
+}
+// how likely a car priced at p really is to land the bet: trueOdds of the way from every car even to the price
+export const realChance = (p, market, n) => { const even = Math.min(1, MARKETS[market] / n); return even + (p - even) * (P().trueOdds ?? 0); };
+
+// ---------- the race ----------
+// opts: n (cars, default 24), laps, favour ({ car, sign: +1 helped / −1 hindered, edge 0 … 1 }: how a scripted race
+// leans on the reads that car is part of), immune (cars that never crash), solo (one car alone, no rubber band).
+// For the checks: start ([{ d, lane, fuel, tyre }] in place of the grid), beats (stop after this many), choose
+// ((attacker, defender, options) → { pick, cover }: the two picks made for them).
+// → { seed, n, laps, B (beats), D (progress after each beat, (B+1)·n: row 0 the grid), L (lanes), S (statuses),
+// C (the caution, per beat), events, finish: { b, order, winner }, stops (per car), crashes }
+export function simulate(seed, opts = {}) {
+  const T = P(), rng = new RNG(seed >>> 0), n = opts.n ?? 24, laps = opts.laps ?? T.laps, goal = laps * LAP;
+  const fav = opts.favour || null, immune = new Set(opts.immune || []);
+  const full = (k) => k * LAP;
+  const d = new Float64Array(n), lane = new Int8Array(n), st = new Uint8Array(n), fuel = new Float64Array(n), tyre = new Float64Array(n);
+  const pitT = new Int8Array(n), pitAll = new Int8Array(n), wantPit = new Uint8Array(n), along = new Int16Array(n).fill(-1), stops = new Uint16Array(n), crew = new Int8Array(n);
+  for (let i = 0; i < n; i++) { d[i] = -Math.floor(i / 2); lane[i] = opts.solo ? 3 : i % 2 ? 5 : 3; fuel[i] = full(T.fuelLaps); tyre[i] = full(T.tyreLaps); }
+  (opts.start || []).forEach((c, i) => { d[i] = c.d; lane[i] = c.lane; if (c.fuel != null) fuel[i] = c.fuel; if (c.tyre != null) tyre[i] = c.tyre; });
+  let cap = Math.ceil(laps * beatsPerLap() * 1.6) + COOL + 400, D = new Float32Array((cap + 1) * n), L = new Int8Array((cap + 1) * n), S = new Uint8Array((cap + 1) * n), C = new Uint8Array(cap + 1);
+  const grow = () => { const c2 = cap * 2, grow1 = (A, Ty, k) => { const B2 = new Ty((c2 + 1) * k); B2.set(A); return B2; }; D = grow1(D, Float32Array, n); L = grow1(L, Int8Array, n); S = grow1(S, Uint8Array, n); C = grow1(C, Uint8Array, 1); cap = c2; };
+  const log = (b) => { for (let i = 0; i < n; i++) { D[b * n + i] = d[i]; L[b * n + i] = lane[i]; S[b * n + i] = st[i]; } };
+  log(0);
+  const events = []; let b = 0, cautionEnd = -1, finish = null, cool = 0, crashes = 0, white = false, lastLeader = 0;
+  const ev = (kind, o) => events.push({ b, kind, ...o });
+  const dn = new Float64Array(n), ln = new Int8Array(n), done = new Uint8Array(n), tgt = new Int16Array(n), atk = new Int16Array(n), passed = new Uint8Array(n), wait = new Uint8Array(n), ord = Int16Array.from({ length: n }, (_, k) => k);
+  const pos = (i) => (done[i] ? dn[i] : d[i]), lnOf = (i) => (done[i] ? ln[i] : lane[i]);
+  const onTrack = (i) => st[i] === RUN;
+  // is lane `l` clear for car i between lo and hi increments of where it is now (by the others' current places)?
+  const clear = (i, l, lo, hi) => { for (let o = 0; o < n; o++) { if (o === i || !onTrack(o) || lnOf(o) !== l) continue; const x = sd(d[i], pos(o)); if (x > lo && x < hi) return false; } return true; };
+  // a lane change open to car i: inside the road here and where it is going, and clear
+  // (moving in, towards lane 1, is always on while that lane is open here: a car merging for a narrowing goes a lane at a
+  // time, and the lane between may close too)
+  const canTake = (i, l, hi) => { const p = d[i]; return l >= 1 && l <= sectionAt(p).width && (l < lane[i] || l <= widthAhead(p, 3)) && clear(i, l, -1.05, hi); };
+  const reachAhead = (i) => { let best = -1, bd = Infinity; for (let o = 0; o < n; o++) { if (o === i || !onTrack(o) || lane[o] !== lane[i]) continue; const x = sd(d[i], d[o]); if (x > 0 && x <= T.reach && x < bd) { bd = x; best = o; } } return best; };
+  const openRoad = (i) => { for (let o = 0; o < n; o++) { if (o === i || !onTrack(o)) continue; const x = sd(d[i], d[o]); if (x > 0 && x <= T.reach + 1) return false; } return true; };
+  // the most it may move in its lane without coming within a car's length of the car ahead in that lane
+  // (only cars ahead count: two cars level in a lane, which the lane changes never make, would otherwise hold each other)
+  const room = (i, l, want) => { let lim = want; for (let o = 0; o < n; o++) { if (o === i || !onTrack(o) || lnOf(o) !== l) continue; const x = sd(d[i], pos(o)); if ((x > 1e-6 || (x > -1e-6 && o < i)) && x < 12) lim = Math.min(lim, d[i] + x - 1); } return Math.max(d[i], lim); };
+  // which way is inside for car i (the coming corner's), and its lanes either side
+  const inward = (i) => inwardStep(nextCorner(d[i]).sec);
+  // the attack options open to car i chasing car y: inside, outside (if clear), draft
+  const options = (i, y) => { const g = sd(d[i], d[y]), k = inward(i), o = ['draft']; if (canTake(i, lane[i] + k, g + 1.6)) o.push('in'); if (canTake(i, lane[i] - k, g + 1.6)) o.push('out'); return o; };
+  const lean = (i, o) => { const c = nextCorner(d[i]); return o === 'in' ? (c.dist <= 10 ? T.insideLean : 1) : o === 'draft' ? (c.dist > 10 ? T.draftLean : 0.7) : 1; };
+  // the racing line: into a corner make for the inside, out of it drift to the middle; move in early for a narrowing
+  const lineLane = (i) => {
+    const p = d[i], sec = sectionAt(p), c = nextCorner(p), narrow = widthAhead(p, 10);
+    if (lane[i] > narrow) return narrow;
+    if (c.dist === 0) { const into = (wrap(p) - sec.from) / sec.len; return into < 0.55 ? insideOf(sec) : Math.min(MID_LANE, sec.width); }
+    if (c.dist <= 6) return Math.min(insideOf(c.sec), narrow);
+    const prev = sectionAt(p - 3); if (prev.kind !== 'straight') return Math.min(MID_LANE, narrow);
+    return lane[i];
+  };
+  const leaderNow = () => { let best = -1; for (let i = 0; i < n; i++) if (st[i] !== OUT && (best < 0 || d[i] > d[best])) best = i; return best; };
+  const orderNow = (arr) => [...Array(n).keys()].filter((i) => st[i] !== OUT).sort((a, c) => arr[c] - arr[a] || a - c);
+  // the crash chance at a fight in a tight spot (or 0 when it is not one)
+  let tight = null; // (the last fight's spot: lanes taken round it, and the road's width there)
+  function crashChance(x, y) {
+    const p = pos(y), sec = sectionAt(p), lanes = new Set(); let abreast = 0;
+    for (let o = 0; o < n; o++) { if (!onTrack(o)) continue; const g = Math.abs(sd(p, pos(o))); if (g < 1.5) lanes.add(lnOf(o)); if (g < 1) abreast++; }
+    tight = { lanes: lanes.size, width: sec.width };
+    if (lanes.size < sec.width - T.tightSlack) return 0;
+    const wear = Math.max(1 - tyre[x] / full(T.tyreLaps), 1 - tyre[y] / full(T.tyreLaps));
+    return T.crashBase * (1 + T.crashAbreast * Math.max(0, abreast - 2)) * (1 + T.crashTyre * clamp(wear, 0, 1)) * (sec.kind === 'hard' ? T.crashHard : sec.kind === 'soft' ? T.crashSoft : 1) * (sec.width < LANES ? T.crashNarrow : 1);
+  }
+  // No car ends a move in a lane that has closed: it stops short of the narrowing and merges when there is room. A
+  // car already squeezed into one (pushed there in a fight) takes the lane inside if it can, and otherwise rides the
+  // edge at +1, a tight spot.
+  function keepOpen(i) {
+    if (ln[i] <= sectionAt(dn[i]).width) return;
+    if (ln[i] <= sectionAt(d[i]).width) { // (stop short of where the first narrow section starts)
+      for (let k = 1, s = sectionAt(d[i]); k <= SECTIONS.length; k++) { const nx = SECTIONS[(s.i + k) % SECTIONS.length]; if (nx.width < ln[i]) { dn[i] = Math.max(d[i], d[i] + ahead(d[i], nx.from) - 0.05); return; } }
+      return;
+    }
+    const w = sectionAt(d[i]).width;
+    if (canTake(i, w, 1.6)) { ln[i] = w; return; }
+    dn[i] = Math.min(dn[i], advance(d[i], ln[i], 1));
+    const cc = T.crashBase * T.crashNarrow; if (rng.chance(cc)) crash([i], d[i], 'squeeze');
+  }
+  const crashed = [];
+  function crash(cars, at, how) {
+    const out = cars.filter((c) => !immune.has(c) && st[c] === RUN); if (!out.length) return;
+    // the car right behind each one in its lane may be collected
+    for (const c of [...out]) { for (let o = 0; o < n; o++) { if (out.includes(o) || immune.has(o) || !onTrack(o) || lane[o] !== lane[c]) continue; const g = sd(d[o], d[c]); if (g > 0 && g <= T.reach && rng.chance(T.collect)) out.push(o); } }
+    for (const c of out) { st[c] = OUT; crashed.push(c); }
+    crashes++; ev('crash', { cars: out, at: wrap(at), how, ...(how === 'fight' ? tight : {}) });
+    if (cautionEnd < 0) ev('caution', {}); cautionEnd = d[leaderNow()] + T.cautionLaps * LAP; // (a crash under caution runs it on)
+  }
+  // a car's move points this beat on open road
+  const freePts = (i, lead) => { if (fuel[i] <= 0 || tyre[i] <= 0) return 1; let p = 2; if (!opts.solo && i !== lead && T.rubber && openRoad(i)) p += T.rubber; return p; };
+  // flip a read for the car the race is steered for
+  const steer = (x, y, read) => {
+    if (!fav || (fav.car !== x && fav.car !== y)) return read;
+    const helped = (fav.car === x) === (fav.sign > 0); // (helped: the attacker gets by)
+    return rng.chance(fav.edge) ? !helped : read;
+  };
+
+  while (true) {
+    if (b + 1 > cap) grow();
+    const caution = cautionEnd >= 0 && !finish, lead = leaderNow();
+    done.fill(0); tgt.fill(-1); atk.fill(-1);
+    // who attacks whom (not under caution, nor once the flag is out, nor a worn car)
+    if (!caution && !finish && !opts.solo) for (let i = 0; i < n; i++) { if (!onTrack(i) || fuel[i] <= 0 || tyre[i] <= 0) continue; const y = reachAhead(i); if (y >= 0) { tgt[i] = y; if (atk[y] < 0 || sd(d[atk[y]], d[y]) > sd(d[i], d[y])) atk[y] = i; } }
+    for (let i = 0; i < n; i++) if (tgt[i] >= 0 && atk[tgt[i]] !== i) tgt[i] = -1; // (only the nearest car behind in a lane attacks)
+    // a car setting up its next attack sits in the draft: its car ahead is not under attack this beat
+    for (let i = 0; i < n; i++) { if (wait[i] > 0) { wait[i]--; if (tgt[i] >= 0) atk[tgt[i]] = -1; } }
+    passed.fill(0); for (let i = 0; i < n; i++) if (along[i] >= 0) passed[along[i]] = 1; // (a car being passed moves +1)
+    // the last word on a move: out of closed lanes, and a lane change that would land within a length of a car already in
+    // that lane is called off (the car stays in its lane and keeps its distance)
+    const fin = (i) => {
+      if (st[i] === RUN) {
+        keepOpen(i);
+        if (ln[i] !== lane[i]) for (let o = 0; o < n; o++) { if (o === i || !onTrack(o) || lnOf(o) !== ln[i] || Math.abs(sd(dn[i], pos(o))) >= 1) continue; ln[i] = lane[i]; dn[i] = room(i, lane[i], dn[i]); keepOpen(i); break; }
+      }
+      done[i] = 1;
+    };
+    const resolve = (i) => {
+      if (done[i]) return; done[i] = 2; // (2: being resolved, so a chain never loops)
+      const out = () => fin(i);
+      ln[i] = lane[i]; dn[i] = d[i];
+      if (st[i] === OUT) return out();
+      if (st[i] === PITTING) { // down the pit lane: a beat to stop, the crew, a beat to rejoin, covering its 5 increments
+        pitT[i]--; const k = 1 - pitT[i] / pitAll[i]; dn[i] = d[i] + Math.max(0, PIT.from + (PIT.to - PIT.from) * k - wrap(d[i]));
+        if (pitT[i] <= 0) {
+          if (clear(i, LANES, -1.1, 1.1)) { st[i] = RUN; ln[i] = LANES; fuel[i] = full(T.fuelLaps); tyre[i] = full(T.tyreLaps); wantPit[i] = 0; ev('pitout', { car: i, crew: crew[i] }); } else pitT[i] = 1;
+        }
+        return out();
+      }
+      if (finish || caution) { // under caution (or after the flag): everyone +2, no passing, the gaps held; merging for a narrowing only
+        const want = lineLane(i); if (want < lane[i] && canTake(i, lane[i] - 1, 2.2)) ln[i] = lane[i] - 1;
+        dn[i] = room(i, ln[i], d[i] + (finish ? 2 : 2)); return out();
+      }
+      const y = tgt[i];
+      if (y >= 0) {
+        along[i] = -1; resolve(y);
+        // between attacks (a few beats to set the next one up) it sits in the draft, tucked in
+        if (atk[y] !== i) { dn[i] = room(i, ln[i], d[i] + (dn[y] - d[y])); return out(); }
+        wait[i] = T.attackGap;
+        const opts2 = options(i, y), forced = opts.choose?.(i, y, opts2);
+        const pick = forced?.pick ?? rng.weighted(opts2, (o) => lean(i, o)), cover = forced?.cover ?? rng.weighted(opts2, (o) => lean(y, o));
+        let read = cover === pick || (!forced && rng.chance(T.readEdge));
+        if (opts2.length === 1) read = true; // (boxed in: nowhere to go but the draft, no slingshot)
+        else read = steer(i, y, read);
+        if (pick !== 'draft') tyre[i] -= T.tyreFight * LAP; if (cover !== 'draft') tyre[y] -= T.tyreFight * LAP;
+        const cc = crashChance(i, y); if (cc > 0 && rng.chance(cc)) { crash([i, y], d[y], 'fight'); if (st[i] === OUT) return out(); }
+        const dy = dn[y] - d[y], g = sd(d[i], d[y]);
+        if (!read) {
+          const side = pick === 'draft' ? (opts2.includes('in') ? 'in' : 'out') : pick;
+          ln[i] = lane[i] + (side === 'in' ? inward(i) : -inward(i));
+          dn[i] = Math.min(d[i] + g + dy, d[i] + dy + 1); // (a cell gained on the defender, no further than level)
+          if (d[i] + g + dy - dn[i] < 0.5) { dn[i] = d[i] + g + dy; along[i] = y; }
+          dn[i] = room(i, ln[i], dn[i]);
+          ev('attack', { car: i, def: y, side: pick, got: true, at: wrap(d[i]), open: opts2.length, both: opts2.includes('in') && opts2.includes('out') });
+        } else {
+          dn[i] = pick === 'draft' ? d[i] + dy : advance(d[i], lane[i], 1);
+          dn[i] = room(i, ln[i], dn[i]); along[i] = -1;
+          ev('attack', { car: i, def: y, side: pick, got: false, at: wrap(d[i]), open: opts2.length, both: opts2.includes('in') && opts2.includes('out') });
+        }
+        return out();
+      }
+      // alongside a car it passed, with nobody ahead in reach: complete the pass, a length ahead of it
+      const a = along[i]; along[i] = -1;
+      if (a >= 0 && st[a] === RUN && Math.abs(sd(d[i], d[a])) < 1.2) {
+        resolve(a); dn[i] = room(i, ln[i], Math.max(advance(d[i], lane[i], 2), dn[a] + 1));
+        if (dn[i] > dn[a]) ev('pass', { car: i, over: [a], side: (lane[i] - lane[a]) * inward(i) > 0 ? 'in' : 'out' });
+        return out();
+      }
+      // open road: the racing line, a lane at a time, and the move (held to +1 while being attacked)
+      const want = lineLane(i), step = Math.sign(want - lane[i]);
+      if (step && canTake(i, lane[i] + step, 2.6)) ln[i] = lane[i] + step;
+      else if (lane[i] > widthAhead(d[i], 2)) { // (its lane is closing and the one inside is taken: it backs off, never into the narrowing)
+        let edge = Infinity; for (let x = 0; x <= 3; x += 0.25) if (sectionAt(d[i] + x).width < lane[i]) { edge = d[i] + x - 0.05; break; }
+        dn[i] = room(i, ln[i], Math.max(d[i], Math.min(advance(d[i], ln[i], 1), edge))); return out();
+      }
+      let pts = freePts(i, lead); if (atk[i] >= 0 || passed[i]) pts = Math.min(pts, 1);
+      const base = advance(d[i], ln[i], Math.min(pts, 2)), more = pts > 2 ? advance(d[i], ln[i], pts) : base;
+      let cap2 = more; if (pts > 2) { let near = Infinity; for (let o = 0; o < n; o++) { if (o === i || st[o] === OUT) continue; const x = sd(d[i], pos(o)); if (x > 0 && x < near) near = x; } cap2 = Math.max(base, Math.min(more, d[i] + near - 1)); }
+      dn[i] = room(i, ln[i], cap2); return out();
+    };
+    for (let k = 1; k < n; k++) { const v = ord[k]; let j = k - 1; while (j >= 0 && d[ord[j]] < d[v]) { ord[j + 1] = ord[j]; j--; } ord[j + 1] = v; } // (front to back: it barely changes beat to beat)
+    for (let k = 0; k < n; k++) resolve(ord[k]);
+    // fuel and tyres, the pits (decided round the back of the hairpin, taken at the pit lane)
+    for (let i = 0; i < n; i++) {
+      if (st[i] !== RUN) continue;
+      const moved = dn[i] - d[i]; fuel[i] -= moved; tyre[i] -= moved;
+      if (fuel[i] <= 0 || tyre[i] <= 0) wantPit[i] = 1;
+      const p0 = wrap(d[i]), p1 = p0 + moved;
+      if (!finish && p0 < 44 && p1 >= 44 && !wantPit[i]) wantPit[i] = decidePit(i) ? 1 : 0;
+      if (!finish && wantPit[i] && p0 < PIT.from && p1 >= PIT.from) {
+        st[i] = PITTING; crew[i] = T.crewMin + rng.int(T.crewMax - T.crewMin + 1); pitAll[i] = pitT[i] = 1 + crew[i] + 1; stops[i]++;
+        dn[i] = d[i] + (PIT.from - p0); along[i] = -1; ev('pit', { car: i });
+      }
+    }
+    function decidePit(i) {
+      const lapsLeft = (goal - d[i]) / LAP, f = fuel[i] / LAP, ty = tyre[i] / LAP, least = Math.min(f, ty);
+      if (lapsLeft <= least - 0.5) return false; // (it can make the flag)
+      if (least <= 1.3) return true;
+      if (least > T.pitWindow) return false;
+      let p = 0.25 + 0.6 * (1 - (least - 1.3) / Math.max(0.1, T.pitWindow - 1.3));
+      if (cautionEnd >= 0) p += 0.6;
+      for (let o = 0; o < n; o++) if (o !== i && wantPit[o] && Math.abs(sd(d[i], d[o])) < 3) p += 0.3; // (with the cars round it)
+      if (i === lead) { let gap = Infinity; for (let o = 0; o < n; o++) if (o !== i && st[o] !== OUT) gap = Math.min(gap, d[i] - d[o]); if (gap > 3) p *= 0.5; } // (a leader with a gap may run long)
+      return rng.chance(clamp(p, 0, 1));
+    }
+    for (let i = 0; i < n; i++) { d[i] = dn[i]; lane[i] = ln[i]; }
+    b++;
+    // a new leader once clear of the old one by a length (the order swings back and forth through the corners as the
+    // inside lane gains; that is not a change of lead until it sticks), or the old one has stopped or crashed
+    const top = leaderNow();
+    if (!finish && !opts.solo && top >= 0 && top !== lastLeader && (st[lastLeader] !== RUN || d[top] - d[lastLeader] >= 1)) { ev('lead', { car: top, from: lastLeader }); lastLeader = top; }
+    if (cautionEnd >= 0 && d[leaderNow()] >= cautionEnd) { cautionEnd = -1; if (!finish) ev('green', {}); }
+    C[b] = cautionEnd >= 0 ? 1 : 0;
+    const lead2 = leaderNow();
+    if (!white && d[lead2] >= goal - LAP) { white = true; ev('white', { car: lead2 }); }
+    if (!finish && d[lead2] >= goal) {
+      const order = orderNow(d).concat(crashed.slice().reverse());
+      finish = { b, order, winner: lead2 }; ev('finish', { car: lead2 });
+    }
+    log(b);
+    if (finish && ++cool >= COOL) break;
+    if (opts.beats && b >= opts.beats) break;
+    if (b > cap * 4) break; // (never in practice)
+  }
+  const B = b;
+  return { seed, n, laps, B, D: D.subarray(0, (B + 1) * n), L: L.subarray(0, (B + 1) * n), S: S.subarray(0, (B + 1) * n), C: C.subarray(0, B + 1), events, finish, stops: [...stops], crashes, fuel: [...fuel], tyre: [...tyre] };
+}
+
+// The race a bet will watch: whether the bet comes in is drawn from its real chance (field[pick][market].real), then
+// the first race from the seed's line that agrees, each try steering a little harder. A driver drawn to land the bet
+// never crashes out. → { simSeed, favour, immune, hit, order, winner } (simulate(simSeed, { favour, immune }) runs it
+// again, for the screen). With no bet: the race the seed runs.
+export function script(seed, field = null, bet = null) {
+  if (!bet) { const r = simulate(seed); return { simSeed: seed >>> 0, favour: null, immune: [], hit: null, order: r.finish.order, winner: r.finish.winner }; }
+  const T = P(), rng = new RNG(seed >>> 0), chance = field?.[bet.pick]?.[bet.market]?.real ?? MARKETS[bet.market] / 24, hit = rng.chance(chance);
+  let last = null;
+  for (let k = 0; k < 16; k++) {
+    const simSeed = (seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, favour = { car: bet.pick, sign: hit ? 1 : -1, edge: Math.min(1, T.scriptEdge * (1 + k * 0.6)) }, immune = hit ? [bet.pick] : [];
+    const r = simulate(simSeed, { favour, immune });
+    last = { simSeed, favour, immune, hit, order: r.finish.order, winner: r.finish.winner };
+    if (hits(r.finish.order, bet.pick, bet.market) === hit) return last;
+  }
+  return last; // (never in practice: the steering gets there)
+}
+// the race a scripted result runs (for the screen and the checks)
+export const replay = (m) => simulate(m.simSeed, { favour: m.favour, immune: m.immune });
+// a qualifying lap: one car alone round the racing line (for the screen)
+export const soloLap = (seed) => simulate(seed, { n: 1, laps: 2, solo: true });

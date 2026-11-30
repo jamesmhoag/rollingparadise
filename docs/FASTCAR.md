@@ -7,8 +7,12 @@ watch before you bet, a director cutting between cameras around the track, chase
 and a track map on screen, the podium at the end.
 
 Each requirement has an ID and says how to check it. **Auto** means `npm test` checks it (`tests/fastcar.mjs`);
-**Report** means the Fastcar balance report prints it, to tune against rather than pass or fail; **Lab** means open
-`tv.html` and look; **Game** means play it in the Sports Book.
+**Report** means the balance report prints it (`npm run report:fastcar`), to tune against rather than pass or fail;
+**Lab** means open `tv.html` (Fastcar: qualifying / Fastcar: race) and look; **Game** means play it in the Sports Book.
+
+Where it lives: the track in `js/sport/track.js`, the rules in `js/sport/fastcar.js`, the broadcast and the director in
+`js/sport/fastcar-broadcast.js`, the pictures in `js/ui/channels/fastcar.js` (through `js/ui/pix3d.js`), the drivers in
+`js/content/drivers.js`, the numbers in `js/content/tuning.js` (`fastcar`), the Book's side in `js/run.js`.
 
 ## Stage 4 — The track
 
@@ -72,14 +76,15 @@ another is 1 or 2 increments behind it.
 | Situation | Move |
 | --- | --- |
 | Open road (nobody in reach ahead) | **+2** |
-| Catching up: open road and not the race leader | **+3** (rubber band) until it is in reach of the car ahead; it never passes by it |
+| Catching up: open road and not the race leader | **+2½** (the rubber band, tuned to half a cell) until it is in reach of the car ahead; it never passes by it |
 | Passing (the defender read it wrong) | passer **+2**, the car being passed **+1** |
 | Held up (the defender read it right) | attacker and defender both **+1** |
 | Worn out (tyres or fuel spent) | **+1** until it pits |
 
 A car with another in reach ahead must **attack** it. The attacker picks **inside**, **outside** (if there is a free
 lane that side) or **draft** (stays in its lane, tucked in). The defender at the same time picks **cover inside**,
-**cover outside** or **hold the line**.
+**cover outside** or **hold the line**. After an attack a car takes a few beats to set up the next (10 by default),
+sitting in the draft, tucked in, until then; the car ahead is not under attack meanwhile.
 
 | Attack | Defence wrong | Defence right |
 | --- | --- | --- |
@@ -88,8 +93,8 @@ lane that side) or **draft** (stays in its lane, tucked in). The defender at the
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| FR-4 | Every move is one of the table's: +2, +3 catching up, +2/+1 on a pass, +1/+1 held up, +1 worn. | Auto |
-| FR-5 | A car with another in reach ahead attacks it: inside, outside or draft against cover inside, cover outside or hold the line, resolved as in the table. Inside or outside is only on offer when there is a free lane that side. | Auto |
+| FR-4 | Every move is one of the table's: +2, +2½ catching up, +2/+1 on a pass, +1/+1 held up, +1 worn. | Auto |
+| FR-5 | A car with another in reach ahead attacks it: inside, outside or draft against cover inside, cover outside or hold the line, resolved as in the table. Inside or outside is only on offer when there is a free lane that side; boxed in, the draft is all there is and it is read. Between attacks it sits in the draft. | Auto |
 | FR-6 | Inline with a car, an attacker carries on to the next car ahead with one option fewer: the side the inline car is on is closed. With nobody ahead in reach, it completes the pass and leads (that row, or the race). | Auto |
 | FR-7 | **Pass and thwart**: a car attacked from behind while it attacks ahead rolls both at once. Pass and thwart: it comes inline with the car ahead, and its attacker is held up. Pass, but not thwart: it and its attacker both come even with the car it was attacking, three inline. Thwart, but not pass: all three are held up. Neither: it is held up, and its attacker comes alongside it. | Auto |
 | FR-8 | **Gaps**: a fight slows the cars in it, so the car ahead of a fight, with nobody attacking it, pulls away and the pack splits there; the cars behind a fight close up on it. A split-off car with open road ahead catches up by the rubber band. | Auto |
@@ -117,7 +122,7 @@ room fails (held up) rather than making contact.
 | --- | --- | --- |
 | FC-1 | No driver can choose to drive into another: a lane that is taken is never an option for a move, and a car that cannot fit backs off. | Auto |
 | FC-2 | The AI makes room ahead of time: into The Neck and Turn 3 it moves out of lanes 6–7 early, and it does not go three wide into a narrowing. | Auto |
-| FC-3 | A crash is only possible in a **tight spot**: every lane at that place taken by the cars round it (as many cars inline as lanes, or a narrowing with every lane full). There, any pass or thwart roll can trigger a crash, by a chance built from several factors: how many cars are abreast, tyre wear, the corner (hard more than soft, straights least) and the narrowing. | Auto |
+| FC-3 | A crash is only possible in a **tight spot**: the lanes at that place full of the cars round it (all but two, by default: with every lane required, no race ever crashes). There, any pass or thwart roll can trigger a crash, by a chance built from several factors: how many cars are abreast, tyre wear, the corner (hard more than soft, straights least) and the narrowing. A car squeezed where its lane closes is a tight spot too. | Auto |
 | FC-4 | Crashes stay uncommon: the report prints crashes per race (many races have none), and the factors are tuned from it. | Report |
 | FC-5 | Cars in a crash are out of the race and cannot win. A car right behind one in its lane may be collected (a roll). | Auto |
 | FC-6 | A crash brings out the caution for one lap: no passing, no catching up, every car +2, the order and the gaps held. Pit stops go on. Green again on the next lap. | Auto |
@@ -163,20 +168,20 @@ room fails (held up) rather than making contact.
 | FB-9 | The director stays on the lead pack by default, handing it from static camera to static camera as the pack comes past and to a chase camera on the straights. | Auto (shot log) · Lab |
 | FB-10 | It cuts to action elsewhere: a crash, a lead change, packs coming together, a leader's pit stop, the start and restarts; unless something is happening in the lead pack at the same time, which wins. So not every moment of the race is seen, but action is. | Auto (shot log) |
 | FB-11 | **The last lap is the leader's**: from the white flag the director follows the leader the whole lap, whatever happens elsewhere, and is on the line for the chequered flag. | Auto (shot log) |
-| FB-12 | Shots last long enough to read (no cut within 2 seconds of the last, a held shot moved on after about 8), and the picture moves between beats smoothly: cars glide, they do not jump a cell at a time. | Auto (shot log) · Lab |
+| FB-12 | Shots last long enough to read: no action cut within 2 seconds of the last, a static camera hands the pack on after at least a second as it goes by (the cars cross a camera's stretch fast), a held shot is moved on after about 8. The picture moves between beats smoothly: cars glide, they do not jump a cell at a time. | Auto (shot log) · Lab |
 | FB-13 | In qualifying the director follows the one car round, by the same static and chase cameras. | Lab |
 
 ### On screen
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| FB-14 | The status bar at the bottom: lap (*42/100*), the leader, the gap to second in seconds (*+1.4s*), and under it the latest play-by-play: "*#7 Name* passes *#12* on the inside", "*#7* pits: 4.1s", "Caution: *#3* and *#18* crash in Turn 4", "Green flag", "*#7 Name* wins". | Auto (messages) · Lab |
+| FB-14 | The status bar at the bottom: lap (*42/100*), the leader, the gap to second in seconds (*+1.4s*), and under it the latest play-by-play: "*7 Name* passes *12* on the inside", "*7 Name* pits: 4.2s", "Caution: *3* & *18* crash in Turn 4", "Green flag", "White flag", "*7 Name* wins". Passes are called near the front (the top 10). | Auto (messages) · Lab |
 | FB-15 | The running order in the bottom right, standing up above the status bar: four drivers at a time (position, number, name, readable), turning over through all 24. A car in the pits or out is marked. | Lab |
-| FB-16 | Above the running order, the track from above: every car a dot with its number; the leader, cars in the pits and the caution shown by symbol. | Lab |
+| FB-16 | Above the running order, the track from above: every car a dot, the four in the running order's box numbered (24 numbers do not fit 46 pixels); the leader a ring, cars in the pits hollow, the caution a flag. | Lab |
 | FB-17 | The build-up, after the bet: a commercial (qualifying completes), the grid shown down the order, pre-race shots round the track and the cars on the line building to the start, then the green flag. | Auto (order) · Lab |
 | FB-18 | The end: the chequered flag, then the podium with the top three (helmets on), then the result. | Auto (order) · Lab |
 | FB-19 | The crowd stands on the start, passes for the lead, crashes and the finish. | Lab |
-| FB-20 | The race at pace 1 runs about 4 screen seconds a lap (under 7 minutes for 100 laps, plus cautions); the gaps on screen are race seconds (a lap is 70). | Auto |
+| FB-20 | The race at pace 1 runs about 5 screen seconds a lap (about 7½ minutes for 100 laps; the whole show, build-up to result, about 8½); the gaps on screen are race seconds (a lap is 70). | Auto |
 
 ## Decided
 
@@ -189,23 +194,38 @@ room fails (held up) rather than making contact.
 - Lapped cars race the leader like any other car.
 - No marker for your driver: the field's names are readable, as on a casino's TV.
 - Drivers in helmets; no recognisable faces, drivers or crowd.
-- Bets: to win, a podium, the top 10, each priced from qualifying.
+- Bets: to win, a podium, the top 10, each priced from qualifying; none at even money or less.
 - Qualifying before the bet, a commercial after each driver, completed during a commercial once you bet.
 - The director always has the leader's last lap and the chequered flag; the podium at the end.
+
+## As built: the numbers the report shows
+
+With the tuner's defaults, 30 races (`npm run report:fastcar 30`): about 380 passes and 40 lead changes a race; 0.4
+crashes a race (most races none); every car stops 3 times, 24–28 laps apart; 3–4 packs through the race, the biggest
+about 12 cars at half distance; a race about 4,500 beats (45 a lap, the inside lines making a lap a little under 50).
 
 ## Interpretations to confirm
 
 1. **"1:1 means no bet"** read as: a bet that would pay even money or less is not offered. Say if the cut-off should
    be shorter (1:2) or longer.
 2. **Qualifying**: one flying lap each, run in an order drawn from the seed; the pace shown against the provisional pole
-   at a few points round the lap.
+   at a third and two thirds of the lap.
 3. **Held up against a draft**: a drafter read right moves with the defender (+1 behind its +1), so it never falls back
    on it, but the fight still slows both.
 4. **Pass and thwart, thwart but no pass**: all three held up (no one gains).
-5. **Rubber band**: +3 for a car with open road ahead, not the leader, until it is back in reach; never used to pass.
-6. **Caution**: one lap, everyone +2, gaps held. Commercial breaks in the race: before it only, unless you want one in
+5. **Rubber band**: +2½ for a car with open road ahead, not the leader, until it is back in reach; never used to pass.
+   At +3 the packs merge back into one or two.
+6. **Time between attacks** (new): with a roll every beat a car is in reach, the lead changed hands about 160 times a
+   race. A car now sets up its next attack over 10 beats (in the draft meanwhile), and defenders read a little better
+   than the guess alone (read edge 0.65): about 40 lead changes. Both are tuner numbers.
+7. **Tight spot**: all lanes but two taken by the cars round the fight. With every lane required, crashes never happen.
+8. **Caution**: one lap, everyone +2, gaps held. Commercial breaks in the race: before it only, unless you want one in
    each caution.
-7. **Pits**: a stop costs about 5–9 increments over staying out, a few places in a pack. Fuel forces at least three.
-8. **The finish**: everyone else placed where they stand when the leader crosses the line.
-9. **Track layout** in Stage 4 is a first design to the brief; names and lengths are open.
-10. **One bet or several**: one ticket per event, on one driver and one of the three bets.
+9. **Pits**: a stop costs about 5–9 increments over staying out, a few places in a pack. Fuel forces at least three.
+10. **The finish**: everyone else placed where they stand when the leader crosses the line.
+11. **Track layout** in Stage 4 is a first design to the brief; names and lengths are open. In the drawing the front
+    straight is stretched a little so the loop closes; the rules' lengths are exact.
+12. **One bet or several**: one ticket per event, on one driver and one of the three bets.
+13. **Form**: a driver's form moves with results (a podium +1, the back half of the field −1, between −2 and +2), so
+    qualifying and the odds drift race to race.
+14. **Show length**: 5 screen seconds a lap. At 4 a static camera has the cars for barely half a second.

@@ -2,8 +2,7 @@
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
 import { devShopRow } from './dev.js';
-import { packingChannel, testCard, studioChannel } from './channels/packing.js';
-import { broadcast } from '../sport/packing.js';
+import { beforeBet, liveGame } from './channels/index.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
 import { openPack } from './foilpack.js';
@@ -322,8 +321,8 @@ function bookPanel() {
   const done = after(render);
   const setStake = (v) => { stake = Math.max(B.min, Math.min(run.purse, Math.round(v))); render(); };
   const rows = B.events.map((ev) => { const sp = D.SPORTS.find((s) => s.id === ev.sport); const field = h('div', { class: 'row wrap list' }); const status = h('small', { class: 'dim fade-t' });
-    const set = tv({ label: sp.name });
-    return { ev, sp, set, field, status, el: h('div', { class: 'book-slot' }, set.el, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: sp.name }), h('small', { class: 'dim', text: `“${sp.line}”` })), status), field) }; });
+    const set = tv({ label: sp.name }), kinds = h('div', { class: 'row wrap list book-markets' });
+    return { ev, sp, set, field, status, kinds, market: ev.bet?.market || 'win', el: h('div', { class: 'book-slot' }, set.el, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: sp.name }), h('small', { class: 'dim', text: `“${sp.line}”` })), status), kinds, field) }; });
   // a set with a bet on comes on (straight on if it already was when you walked up), tuned to its game, live
   const watched = (ev, sp) => {
     const ticket = R.settleWatched(run, ev.key); if (!ticket) return;
@@ -332,25 +331,31 @@ function bookPanel() {
   function tune(r, instant) {
     const { ev, sp, set } = r;
     if (!ev.bet) { // (before a bet: whatever that sport has on, Prize Packing's studio show, the others' test card)
-      if (!ev.match && !r.pre) { r.pre = true; ev.showAt ??= Date.now(); set.tune(R.tvGame(ev.sport) ? studioChannel(((run.seed >>> 0) ^ Math.imul(ev.key + 7, 0x9e3779b1)) >>> 0) : testCard(sp.name), () => (Date.now() - ev.showAt) / 1000); set.power(true, instant); }
+      if (!ev.match && !r.pre) { r.pre = true; ev.showAt ??= Date.now(); set.tune(beforeBet(run, ev, sp), () => (Date.now() - ev.showAt) / 1000); set.power(true, instant); }
       return;
     }
     if (!set.channel || r.pre) { r.pre = false;
       ev.betAt ??= Date.now(); // (the clock reads the match's start each time: it is live from the bet, here or not)
-      set.tune(ev.match ? packingChannel(broadcast(ev.match), { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: ev.match.records, streaks: ev.match.streaks }) : testCard(sp.name), () => (Date.now() - (ev.match?.on ?? ev.betAt)) / 1000, () => watched(ev, sp));
+      set.tune(liveGame(ev, sp), () => (Date.now() - (ev.match?.on ?? ev.betAt)) / 1000, () => watched(ev, sp));
       set.power(true, instant);
     }
   }
   function render() {
     tween(stakeNum, stake, cents, 250);
     for (const r of rows) {
-      const { ev, field, status, set, sp } = r;
-      syncList(field, ev.field.map((x, i) => ({ ...x, i })), (x) => x.i, (x) => guided(btn('', () => { if (ev.bet) return; if (stake > run.purse || stake < B.min) return toast(tx('floor.the-minimum-bet-is', { min: cents(B.min) }), 'warn'); R.placeBet(run, ev.key, x.i, stake); stake = Math.min(stake, Math.max(B.min, run.purse)); done(); },
-        () => tx('floor.a-winning-ticket-pays', { name: x.name, label: x.label, stake: cents(stake), stake2: cents(Math.round(stake * (1 + x.pay))) }), 'small'), 'btn:bet'),
-      (el, x) => { el.innerHTML = `${x.name} <span class="q">${x.label}</span>`; el.classList.toggle('on', !!ev.bet && ev.bet.pick === x.i); el.classList.toggle('off', (!!ev.bet && ev.bet.pick !== x.i) || (!ev.bet && run.purse < B.min)); });
-      swapText(status, ev.done ? (ev.winner === ev.bet.pick ? tx('floor.paid-out') : tx('floor.lost-won', { name: ev.field[ev.winner].name })) : ev.bet ? tx('floor.riding-on', { stake: cents(ev.bet.stake), name: ev.field[ev.bet.pick].name }) : tx('floor.no-bet-placed'));
+      const { ev, field, status, set, sp, kinds } = r;
+      // the bets this game takes (the winner; Packing's ladder; Fastcar's places): pick one, and the odds below follow
+      const markets = R.marketsOf(ev.sport); if (ev.bet) r.market = ev.bet.market || 'win';
+      syncList(kinds, markets.length > 1 ? markets : [], (m) => m, (m) => guided(btn(tx(`floor.market.${m}`), () => { if (ev.bet) return; r.market = m; render(); }, () => tx('floor.market.tip', { market: tx(`floor.market.${m}`), what: tx(`run.market.${m}`) }), 'small'), 'btn:betkind'),
+        (el, m) => { el.classList.toggle('on', r.market === m); el.classList.toggle('off', !!ev.bet && r.market !== m); });
+      const mk = r.market;
+      syncList(field, ev.field.map((x, i) => ({ ...x, i })), (x) => x.i, (x) => guided(btn('', () => { const pr = R.priceOf(ev.field[x.i], r.market); if (ev.bet || pr.off) return; if (stake > run.purse || stake < B.min) return toast(tx('floor.the-minimum-bet-is', { min: cents(B.min) }), 'warn'); R.placeBet(run, ev.key, x.i, stake, r.market); stake = Math.min(stake, Math.max(B.min, run.purse)); done(); },
+        () => { const pr = R.priceOf(ev.field[x.i], r.market); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx('floor.a-winning-ticket-pays', { name: x.name, label: pr.label, stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))) }); }, 'small'), 'btn:bet'),
+      (el, x) => { const pr = R.priceOf(x, mk); el.innerHTML = `${x.name} <span class="q">${pr.off ? tx('floor.no-bet') : pr.label}</span>`; el.classList.toggle('on', !!ev.bet && ev.bet.pick === x.i); el.classList.toggle('off', (!!ev.bet && ev.bet.pick !== x.i) || (!ev.bet && (run.purse < B.min || pr.off))); });
+      const riding = ev.bet && ((ev.bet.market || 'win') === 'win' ? tx('floor.riding-on', { stake: cents(ev.bet.stake), name: ev.field[ev.bet.pick].name }) : tx('floor.riding-on-market', { stake: cents(ev.bet.stake), name: ev.field[ev.bet.pick].name, market: tx(`run.market.${ev.bet.market}`) }));
+      swapText(status, ev.done ? ((ev.won ?? ev.winner === ev.bet.pick) ? tx('floor.paid-out') : tx('floor.lost-won', { name: ev.field[ev.winner].name })) : ev.bet ? riding : tx('floor.no-bet-placed'));
       tune(r, false);
-      tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : R.tvGame(ev.sport) ? 'floor.tv-studio' : 'floor.tv-test', { sport: sp.name }));
+      tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : ev.sport === 'fastcar' ? 'floor.tv-quali' : R.tvGame(ev.sport) ? 'floor.tv-studio' : 'floor.tv-test', { sport: sp.name }));
     }
   }
   for (const r of rows) tune(r, true);

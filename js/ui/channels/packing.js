@@ -483,7 +483,7 @@ const ADS_ART = [
   (scr, cx, cy, sec) => { const p = [[-12, 4], [-12, -8], [-6, -2], [0, -12], [6, -2], [12, -8], [12, 4]]; for (let i = 1; i < p.length; i++) scr.line(cx + p[i - 1][0], cy + p[i - 1][1], cx + p[i][0], cy + p[i][1], W, 2); scr.rect(cx - 12, cy + 4, 25, 4, W); if (wave(sec, 5, 0) > 0) scr.set(cx, cy - 14, W); }, // the Royal Paradise: a crown
 ];
 function die(scr, cx, cy, face, r) { scr.rect(cx - r, cy - r, r * 2 + 1, r * 2 + 1, W); scr.rect(cx - r, cy - r, r * 2 + 1, 1, S); for (const [px, py] of PIPS[face]) scr.disc(cx + Math.round(px * r * 0.58), cy + Math.round(py * r * 0.58), r > 9 ? 2 : 1, K); }
-function commercial(scr, b, k, sec) {
+export function commercial(scr, b, k, sec) {
   const s = k * b.dur;
   if (s < AD_CARD) { scr.fill(K); centred(scr, t('tv.ad.break').toUpperCase(), 54, W); centred(scr, t('tv.bug').toUpperCase(), 62, E); return; }
   const ad = b.ads[Math.min(b.ads.length - 1, Math.floor((s - AD_CARD) / AD_EACH))];

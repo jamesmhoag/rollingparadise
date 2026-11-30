@@ -98,4 +98,39 @@ export const TUNING = {
     recordScale: 12, // the record gap (wins less losses) that leans them three quarters of that way
     trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
   },
+  // Fastcar 500 on the Sports Book's TV (docs/FASTCAR.md; the rules are in sport/fastcar.js, the track in sport/track.js)
+  fastcar: {
+    laps: 100, // laps in a race
+    reach: 2, // a car this many increments or fewer behind another in its lane must attack it
+    rubber: 0.5, // extra cells a beat for a car with open road ahead (not the leader), until it is back in reach
+    attackGap: 10, // beats a car takes to set up its next attack (it sits in the draft between them)
+    readEdge: 0.65, // extra chance a defender reads the attack whatever the attacker picks (0: the guess alone)
+    insideLean: 2.5, // how much attackers and defenders lean to the inside before a corner
+    draftLean: 1.5, // … to the draft on a straight
+    fuelLaps: 30, // laps on a full tank
+    tyreLaps: 30, // laps on a set of tyres, driven clean
+    tyreFight: 0.04, // laps of tyre wear for each inside or outside attack or cover
+    pitWindow: 4, // laps of fuel or tyres left when a car starts thinking about pitting
+    crewMin: 3, // fewest beats the crew takes over a stop
+    crewMax: 5, // most
+    tightSlack: 2, // a tight spot: every lane taken but this many, among the cars round a fight
+    crashBase: 0.006, // chance a pass or thwart roll in a tight spot crashes, before the factors
+    crashAbreast: 0.6, // … more for each car abreast beyond two
+    crashTyre: 1.5, // … more on spent tyres (in proportion to the wear)
+    crashHard: 2, // … times this in a hard corner
+    crashSoft: 1.3, // … times this in a soft corner
+    crashNarrow: 1.5, // … times this where the road narrows
+    collect: 0.3, // chance the car right behind a crash in its lane is collected
+    cautionLaps: 1, // laps under the caution after a crash
+    lapSecs: 5, // screen seconds a lap takes at pace 1
+    raceLap: 70, // race seconds a lap stands for (the gaps on screen)
+    qualiLapSecs: 11, // screen seconds a qualifying lap takes
+    qualiBase: 68, // race seconds of a pole-winning qualifying lap, about
+    qualiSpread: 1.6, // seconds between the quickest and slowest qualifier, about
+    gridLean: 0.11, // how far the odds lean to each place nearer the front of the grid
+    formLean: 0.15, // … to each point of form
+    trueOdds: 0, // how much the odds really say who finishes where: 0 every driver even whatever the price, 1 just as priced
+    scriptEdge: 0.1, // how hard a race is steered to the drawn finish of the driver bet on (raised each try until it agrees)
+    pace: 1, // playback speed of the broadcast
+  },
 };

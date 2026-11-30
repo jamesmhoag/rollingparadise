@@ -251,6 +251,8 @@ export const GUIDE = {
     how: ['Pick a chip from the rack and a tool, then click a space: Add puts the chip on top, Insert slips it in below the chip you point at, Change turns that chip into it, Remove takes that chip out.', 'Hold to keep going, sweep to cover more spaces; the right button always removes.'] },
   'btn:bet': { name: 'Runner', def: 'A runner you can bet on at the Sports Book.',
     how: ['Pick a runner; longer odds pay more but win less often.'] },
+  'btn:betkind': { name: 'Bet type', def: 'What the bet is on: the winner, or a harder ask (a podium, the top 10; a finish, a finish in a named round).',
+    how: ['Pick the bet first: the odds on every runner change to it.', 'A harder ask pays more; a bet that would pay even money or less shows "no bet".'] },
   'btn:speed': { name: 'Speed', def: 'How fast the bout plays out.',
     how: ['Speed it up once you know what each phase does.'] },
   restore: { name: 'Restore', def: 'Tricks and dice tap after they play. This shows what the end of the turn brings back, as the board stands now.',
