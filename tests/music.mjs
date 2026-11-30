@@ -35,11 +35,11 @@ for (let i = 0; i < TURNS.length * 2; i++) ok(!(turnOf(i) === turnOf(i + 1) && t
 ok(turnOf(TURNS.length) === TURNS[0] && turnOf(-1) === TURNS[TURNS.length - 1], 'the turns come round again');
 for (const L of LOOPS) ok(L.layers.alt && L.layers.surge && L.layers.alt !== L.layers.theme, `${L.title}: a second tune and a surge`);
 // the theme: one tune in every style the band has, each once round, never opening on the style it opened with last time
-{ // two tunes, each once in every style the band has: the lounge's kinds of jazz, and six from the tropics
+{ // two tunes, each once in every style the band has: the lounge's kinds of jazz, and seven from the tropics
   const tunes = [...new Set(THEME.map((x) => x.tune))], styles = new Set(THEME.map((x) => x.genre)), per = styles.size;
   ok(tunes.length === 2 && THEME.length === tunes.length * per && new Set(THEME.map(themeKey)).size === THEME.length, 'the themes: two tunes, each once in every style');
   ok([...new Set(MUSIC.map((m) => m.genre))].every((g) => styles.has(g)), 'every style the lounge band has plays the themes');
-  ok(THEME.filter((x) => x.family === 'tropics').length === tunes.length * 6 && THEME.every((x) => x.family === 'jazz' || x.family === 'tropics'), 'six styles are from the tropics, the rest are jazz');
+  ok(THEME.filter((x) => x.family === 'tropics').length === tunes.length * 7 && THEME.every((x) => x.family === 'jazz' || x.family === 'tropics'), 'seven styles are from the tropics, the rest are jazz');
   ok(tunes.every((tn) => new Set(THEME.filter((x) => x.tune === tn).map((x) => x.title)).size === 1) && new Set(THEME.map((x) => x.title)).size === tunes.length, 'a tune has one name, whatever its style');
   ok(THEME.every((x) => x.src !== x.chip && x.src.endsWith(`-${x.genre}.mp3`) && x.chip.includes('chip/') && x.chip.split('/').pop() === x.src.split('/').pop()), 'every version is on the band and on chips');
   for (let i = 0; i < 120; i++) {
