@@ -3,7 +3,7 @@
 // the referee, the front of the platform, the front crowd, and the sportscast overlay along the bottom.
 // Everything here is a function of the moment, so the same second always draws the same picture.
 import { W, E, S, K, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth } from '../pix.js';
-import { frame, moveId } from '../../sport/packing.js';
+import { frame } from '../../sport/packing.js';
 import { t } from '../../text.js';
 import { PIPS } from '../../dice.js';
 
@@ -32,15 +32,52 @@ const F = {
   hld: pose('3,-9 1,-9 -2,-6 2,-6 4,-5 0,-6 1,-3 0,0 -3,0 -1,0 -4,-1'),
   wra: pose('0,-17 0,-15 -1,-9 2,-12 4,-11 1,-12 4,-12 0,-4 1,0 -3,-4 -3,0'),
   wrd: pose('5,-8 3,-8 -1,-7 2,-8 -1,-10 4,-5 6,-1 0,0 -3,0 -1,0 -4,-1'),
-  kga: pose('5,-6 3,-6 -2,-6 5,-4 7,-4 4,-3 7,-2 1,0 -2,0 -4,-2 -7,0'),
-  fall: pose('-5,-9 -4,-8 0,-3 -6,-5 -8,-3 -3,-6 -6,-2 3,-5 5,-3 3,-3 6,-1'),
   back: pose('-9,-2 -6,-2 1,-2 -4,-5 -2,-7 -7,-4 -9,-6 4,-6 7,-2 5,-5 8,-1'),
   backArm: pose('-9,-2 -6,-2 1,-2 -5,-7 -5,-11 -7,-4 -9,-6 4,-6 7,-2 5,-5 8,-1'),
-  backLeg: pose('-9,-2 -6,-2 1,-2 -4,-5 -2,-7 -7,-4 -9,-6 5,-8 6,-13 5,-5 8,-1'),
   slama: pose('-5,-6 -3,-5 4,-5 -6,-4 -8,-2 -4,-3 -6,-1 7,-3 10,0 8,-2 11,-1'),
   sqa: pose('-10,-9 -9,-7 -6,-4 -9,-4 -9,-2 -8,-5 -8,-2 -3,-1 0,0 -4,0 -1,-1'),
   arma: pose('-1,-12 -2,-10 -3,-4 -3,-12 -5,-12 -3,-11 -5,-11 -7,-3 -10,0 0,-3 2,0'),
-  lega: pose('1,-15 1,-13 0,-6 3,-12 6,-13 3,-11 6,-12 0,-3 1,0 -3,-3 -4,0'),
+  // the holds and their end states
+  tripA: pose('2,-16 1,-14 -1,-8 3,-11 5,-9 2,-10 5,-8 -1,-4 -2,0 3,-4 6,-1'),
+  tripD: pose('6,-13 4,-12 0,-8 6,-9 8,-6 5,-8 8,-5 1,-4 0,0 -1,-5 -4,-3'),
+  flat: pose('9,-2 6,-2 -1,-2 7,-4 10,-4 6,-1 9,0 -4,-1 -8,-1 -4,0 -8,0'),
+  ride: pose('4,-11 3,-9 -1,-6 4,-6 6,-3 3,-5 6,-3 1,-1 -3,0 0,0 -4,0'),
+  nelsonA: pose('1,-17 1,-15 -1,-9 3,-12 4,-16 2,-11 4,-15 0,-4 1,0 -3,-4 -3,0'),
+  nelsonD: pose('5,-15 3,-14 0,-9 4,-17 6,-19 1,-17 2,-20 1,-5 2,0 -1,-5 -1,0'),
+  nelsonAk: pose('1,-13 1,-11 -1,-6 3,-10 4,-12 2,-9 4,-12 1,0 -3,0 0,-1 -4,0'),
+  nelsonDk: pose('5,-10 3,-10 0,-6 3,-13 5,-15 1,-13 2,-15 1,0 -3,0 0,0 -4,-1'),
+  crankA: pose('-1,-14 -1,-12 -2,-6 1,-10 3,-11 1,-9 3,-10 1,0 -3,0 -1,-3 -1,0'),
+  crankD: pose('7,-3 5,-4 0,-6 2,-7 -1,-9 6,-1 9,0 0,0 -4,0 -1,0 -5,-1'),
+  liftLeg: pose('0,-19 0,-16 -1,-9 3,-15 5,-17 2,-14 5,-16 0,-5 1,0 -3,-4 -4,0'),
+  hopHigh: pose('-3,-18 -2,-15 0,-9 -4,-13 -7,-12 1,-13 3,-15 4,-12 7,-16 0,-5 0,0'),
+  legPress: pose('4,-11 3,-9 -1,-5 4,-7 7,-6 3,-6 6,-4 1,0 -3,0 0,0 -4,0'),
+  backLegsUp: pose('-9,-2 -6,-2 1,-2 -4,-5 -2,-7 -7,-4 -9,-6 3,-8 1,-12 5,-7 4,-12'),
+  fireA: pose('1,-13 0,-12 -2,-7 2,-15 4,-16 1,-14 -2,-15 1,-3 3,0 -3,-3 -5,0'),
+  carried: pose('-9,-17 -6,-16 3,-15 -8,-14 -10,-11 -6,-13 -7,-10 7,-16 10,-13 6,-14 9,-11'),
+  rackA: pose('0,-18 0,-16 0,-9 2,-18 4,-20 1,-18 -2,-20 1,-5 2,0 -2,-5 -3,0'),
+  racked: pose('-9,-19 -6,-20 2,-22 -9,-17 -11,-14 -7,-17 -8,-13 7,-21 10,-18 6,-20 9,-16'),
+  chest: pose('-4,-6 -2,-6 5,-5 -5,-4 -7,-2 -3,-4 -5,-2 8,-2 11,0 9,-1 12,0'),
+  cradleA: pose('3,-12 2,-10 -2,-7 5,-11 7,-11 4,-6 7,-4 1,-3 3,0 -3,-3 -5,0'),
+  fhdLeg: pose('3,-12 1,-12 -3,-10 2,-9 4,-8 0,-9 2,-6 -3,-5 -3,0 1,-6 3,-4'),
+  fhaReach: pose('4,-15 3,-13 -1,-8 6,-12 10,-6 4,-11 5,-9 1,-4 2,0 -3,-4 -3,0'),
+  curled: pose('-6,-3 -4,-3 2,-2 -2,-6 0,-8 -4,-5 -1,-7 -1,-8 -4,-10 0,-7 -3,-9'),
+  cradleHold: pose('-2,-12 -2,-10 -5,-5 -1,-8 1,-7 -2,-7 0,-5 -3,0 -7,0 -4,0 -8,-1'),
+  crankStand: pose('3,-14 2,-12 -1,-7 4,-8 6,-5 3,-7 5,-4 1,-4 2,0 -3,-3 -4,0'),
+  allFours: pose('7,-8 5,-8 -2,-7 5,-5 5,0 4,-4 4,0 -2,0 -6,0 -1,0 -5,-1'),
+  halfA: pose('3,-13 2,-11 -1,-6 5,-9 8,-10 4,-8 7,-7 1,0 -3,0 0,-1 -4,0'),
+  halfMat: pose('-3,-9 -3,-7 1,-5 -5,-6 -7,-4 -4,-5 -6,-7 2,0 5,0 3,0 6,-1'),
+  inverted: pose('1,-6 1,-9 1,-17 3,-8 4,-4 -1,-8 -2,-5 3,-21 4,-25 0,-21 -1,-25'),
+  pressSide: pose('1,-10 0,-8 -2,-4 1,-5 3,-3 0,-5 2,-2 -1,0 -5,0 -2,0 -6,-1'),
+  barA: pose('1,-17 0,-15 -1,-8 3,-12 6,-11 3,-10 6,-9 0,-4 1,0 -3,-4 -4,0'),
+  barD: pose('3,-10 1,-11 -3,-10 -1,-9 1,-6 4,-11 7,-11 -3,-5 -2,0 -5,-5 -6,0'),
+  wrapSide: pose('1,-17 1,-15 -1,-9 4,-12 6,-10 3,-13 6,-14 0,-4 1,0 -3,-4 -3,0'),
+  twist: pose('4,-17 3,-15 1,-9 1,-15 -1,-16 4,-12 6,-11 2,-5 3,0 0,-5 0,0'),
+  buckle: pose('5,-12 4,-11 1,-7 1,-13 -1,-14 5,-8 7,-6 3,-3 2,0 0,-2 -2,0'),
+  wrapTight: pose('2,-15 2,-13 -1,-8 4,-10 6,-8 3,-12 5,-14 1,-3 2,0 -3,-3 -4,0'),
+  sweepA: pose('-1,-17 -1,-15 -1,-9 2,-13 5,-12 1,-12 4,-12 -2,-5 -3,0 3,-5 7,-2'),
+  toppling: pose('-6,-14 -4,-13 0,-7 1,-12 4,-13 -6,-11 -9,-12 2,-3 4,-1 -1,-4 1,-6'),
+  toss: pose('5,-13 3,-12 -1,-9 5,-15 6,-18 4,-12 6,-14 1,-4 2,0 -3,-4 -3,0'),
+  thrown: pose('8,-7 6,-9 0,-15 7,-10 9,-7 5,-11 8,-12 -4,-19 -7,-22 -3,-17 -7,-19'),
   kneel: pose('0,-13 0,-10 -1,-4 1,-7 2,-4 -1,-7 1,-4 2,-1 -2,0 3,0 -2,-1'),
   uparm: pose('0,-19 0,-16 0,-9 1,-12 2,-9 1,-19 1,-23 1,-5 2,0 -1,-5 -1,0'),
   // the referee
@@ -64,14 +101,39 @@ const PAIRS = {
   'grip:leg': { a: ['single', -6, 1], d: ['hop', 5, -1], wig: ['grind', 'hop'] },
   'grip:head': { a: ['fha', -4, 1], d: ['fhd', 4, -1], wig: ['grind', 'struggle'] },
   'grip:arm': { a: ['dra', -5, 1], d: ['drd', 4, -1], wig: ['grind', 'struggle'] },
+  // the holds (T2), by the grip they come from, and their end states: the pin or the submission, fought to the last
   'hold:suplex': { a: ['supa', -3, 1], d: ['lifted', -1, 1], front: 'd', wig: ['grind', 'kick'] },
+  'end:suplex': { a: ['slama', 0, 1], d: ['back', 0, 1], wig: ['press', 'bridge'] },
+  'hold:armlock': { a: ['wra', -4, 1], d: ['wrd', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
+  'end:armlock': { a: ['crankA', -4, 1], d: ['crankD', 3, 1], wig: ['grind', 'struggle'] },
+  'hold:trip': { a: ['tripA', -3, 1], d: ['tripD', 1, 1], wig: ['grind', 'kick'] },
+  'end:trip': { a: ['ride', -2, 1], d: ['flat', 0, 1], wig: ['press', 'struggle'] },
+  'hold:nelson': { a: ['nelsonA', -3, 1], d: ['nelsonD', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
+  'end:nelson': { a: ['nelsonAk', -3, 1], d: ['nelsonDk', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
+  'hold:leglift': { a: ['liftLeg', -5, 1], d: ['hopHigh', 5, -1], wig: ['grind', 'hop'] },
+  'end:leglift': { a: ['legPress', 8, -1], d: ['backLegsUp', -2, 1], wig: ['press', 'bridge'] },
+  'hold:fireman': { a: ['fireA', 0, 1], d: ['carried', 0, 1], wig: ['grind', 'kick'] },
+  'end:fireman': { a: ['rackA', 0, 1], d: ['racked', 0, 1], wig: ['grind', 'kick'] },
+  'hold:legslam': { a: ['supa', -3, 1], d: ['lifted', 2, -1], front: 'd', wig: ['grind', 'kick'] },
+  'end:legslam': { a: ['chest', 0, 1], d: ['back', 0, 1], wig: ['press', 'bridge'] },
+  'hold:legcrank': { a: ['cradleA', -5, 1], d: ['fhdLeg', 4, -1], wig: ['grind', 'hop'] },
+  'end:legcrank': { a: ['crankStand', -6, 1], d: ['curled', 2, 1], wig: ['grind', 'struggle'] },
   'hold:headlock': { a: ['hla', -3, 1], d: ['hld', 4, -1], wig: ['grind', 'struggle'] },
-  'hold:wrist': { a: ['wra', -4, 1], d: ['wrd', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
-  'hold:knee': { a: ['kga', -4, 1], d: ['fall', 6, -1], wig: ['grind', 'kick'] },
-  'mat:slam': { a: ['slama', 0, 1], d: ['back', 0, 1], wig: ['press', 'bridge'] },
-  'mat:squeeze': { a: ['sqa', 2, 1], d: ['back', 2, 1], wig: ['press', 'bridge'] },
-  'mat:armbar': { a: ['arma', 2, 1], d: ['backArm', 2, 1], wig: ['press', 'bridge'] },
-  'mat:legsub': { a: ['lega', 10, -1], d: ['backLeg', -2, 1], wig: ['press', 'bridge'] },
+  'end:headlock': { a: ['sqa', 2, 1], d: ['back', 2, 1], wig: ['grind', 'bridge'] },
+  'hold:halfnelson': { a: ['halfA', -3, 1], d: ['allFours', 1, 1], wig: ['grind', 'struggle'] },
+  'end:halfnelson': { a: ['halfMat', 2, 1], d: ['backArm', 2, 1], wig: ['grind', 'bridge'] },
+  'hold:cradle': { a: ['fhaReach', -4, 1], d: ['fhdLeg', 4, -1], wig: ['grind', 'struggle'] },
+  'end:cradle': { a: ['cradleHold', 2, 1], d: ['curled', 2, 1], wig: ['grind', 'struggle'] },
+  'hold:frontslam': { a: ['supa', -3, 1], d: ['inverted', 1, 1], front: 'd', wig: ['grind', 'kick'] },
+  'end:frontslam': { a: ['pressSide', -6, 1], d: ['back', 1, 1], wig: ['press', 'bridge'] },
+  'hold:armbar': { a: ['barA', -5, 1], d: ['barD', 5, -1], wig: ['grind', 'struggle'] },
+  'end:armbar': { a: ['arma', 2, 1], d: ['backArm', 2, 1], wig: ['grind', 'bridge'] },
+  'hold:armwrap': { a: ['wrapSide', -3, 1], d: ['twist', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
+  'end:armwrap': { a: ['wrapTight', -3, 1], d: ['buckle', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
+  'hold:dragsweep': { a: ['sweepA', -5, 1], d: ['toppling', 4, -1], wig: ['grind', 'kick'] },
+  'end:dragsweep': { a: ['slama', 0, 1], d: ['back', 0, 1], wig: ['press', 'bridge'] },
+  'hold:headthrow': { a: ['toss', -2, 1], d: ['thrown', 2, 1], front: 'd', wig: ['grind', 'kick'] },
+  'end:headthrow': { a: ['sqa', 2, 1], d: ['back', 2, 1], wig: ['press', 'bridge'] },
   win: { a: ['uparm', -6, 1], d: ['kneel', 10, -1], wig: ['breathe', 'breathe'] },
   // by their chairs (each packer at their own side, whoever attacks)
   corner: { home: true, a: ['up', 26, 1], d: ['up', 134, -1], wig: ['shift', 'shift'] },
@@ -138,13 +200,13 @@ function packers(b, k, sec) {
 }
 
 // ---------- the referee ----------
-const REF_POSE = { idle: 'rest', watch: 'watch', start: 'point', block: 'wave', takedown: 'point', danger: 'point', escape: 'signal', points: 'signal', down: 'kneelRef', pin: 'kneelRef', raise: 'signal' };
-const REF_WIG = { watch: 'fight', block: 'sweep', danger: 'sweep', pin: 'slap', down: 'breathe' };
+const REF_POSE = { idle: 'rest', watch: 'watch', start: 'point', block: 'wave', takedown: 'point', danger: 'point', escape: 'signal', points: 'signal', down: 'kneelRef', pin: 'kneelRef', close: 'watch', stop: 'wave', raise: 'signal' };
+const REF_WIG = { watch: 'fight', block: 'sweep', danger: 'sweep', pin: 'slap', down: 'breathe', close: 'fight', stop: 'sweep' };
 function refAt(pk, att, cx, sig) {
   if (pk === 'corner' || pk === 'sit' || pk === 'center' || pk === 'shake') return [MID, GROUND - 8, 1];
-  if (sig === 'down' || sig === 'pin') { const side = att === 0 ? 1 : -1; return [MID + cx - 19 * side, GROUND + 4, side]; }
+  if (sig === 'down' || sig === 'pin') { const side = att === 0 ? 1 : -1; return [MID + cx - 27 * side, GROUND - 2, side]; }
   if (sig === 'raise') return [MID + cx + (att === 0 ? 1 : -1), GROUND - 1, att === 0 ? -1 : 1];
-  const side = att === 0 ? 1 : -1, x = MID + cx + side * 34; return [x, GROUND - 7, -side];
+  const side = att === 0 ? 1 : -1, near = sig === 'close' || sig === 'stop', x = MID + cx + side * (near ? 24 : 34); return [x, GROUND - (near ? 4 : 7), -side];
 }
 function referee(scr, b, k, sec, hype) {
   const [x0, y0, d0] = refAt(b.from, b.attFrom, b.cxFrom ?? b.cx, b.ref), [x1, y1, d1] = refAt(b.pose, b.att, b.cx, b.ref);
@@ -215,8 +277,11 @@ const clockText = (s) => { const n = Math.max(0, Math.ceil(s)); return `${Math.f
 const short = (name) => String(name).toUpperCase().slice(0, 11);
 function callText(call, names) {
   if (!call) return '';
-  return t(call.key, { name: short(names[call.w] ?? ''), n: call.n, move: call.move ? t(`packing.move.${moveId(call.move)}`) : '', guard: call.guard ? t(`packing.guard.${moveId(call.guard)}`) : '' });
+  const say = (table, id) => (id ? t(`packing.${table}.${id}`) : '');
+  return t(call.key, { name: short(names[call.w] ?? ''), name2: short(names[call.w2] ?? ''), n: call.n, move: say('move', call.move), guard: say('guard', call.guard), part: say('part', call.part), hold: say('hold', call.hold) });
 }
+// the poses drawn for a key (the tests check every hold has both of its own)
+export const hasPose = (key) => !!PAIRS[key];
 function overlay(scr, f, names, sec) {
   const b = f.b, y = 108; scr.rect(0, y, SW, 12, K); scr.rect(0, y, SW, 1, E);
   // names and scores (a score just won blinks)
@@ -265,14 +330,12 @@ export function packingChannel(bc, names) {
     draw(scr, sec) {
       const f = frame(bc, sec), b = f.b, k = f.k;
       if (b.scene === 'ad') return commercial(scr, b, k, sec);
-      const hype = b.kind === 'react' || b.kind === 'pin' || b.kind === 'pinfight' ? b.hype * (1 - 0.35 * k) : b.hype;
+      const hype = b.kind === 'react' || b.kind === 'end' || b.kind === 'endfight' ? b.hype * (1 - 0.35 * k) : b.hype;
       room(scr, sec, hype); desk(scr, sec, hype, Math.floor(sec * 2)); mat(scr); chairs(scr);
-      const P = packers(b, k, sec), refFront = b.ref === 'down' || b.ref === 'pin';
-      if (!refFront) referee(scr, b, k, sec, hype);
+      const P = packers(b, k, sec);
+      referee(scr, b, k, sec, hype); // (behind the packers, even down at the shoulders for a pin)
       const order = P.front === 1 ? [0, 1] : [1, 0];
       for (const i of order) figure(scr, snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype)), LOOKS[i], Z);
-      // the pin: the referee down at their shoulders, slapping the mat
-      if (refFront) referee(scr, b, k, sec, hype);
       frontCrowd(scr, sec, hype);
       if (b.scene === 'pre') titleCard(scr, names);
       overlay(scr, f, names, sec);

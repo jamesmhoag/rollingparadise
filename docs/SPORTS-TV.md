@@ -27,58 +27,69 @@ Each requirement has an ID and says how to check it. **Auto** means `npm test` c
 
 ## Stage 2 — Prize Packing rules
 
-A match is a run of **shoots**. One wrestler attacks, the other defends. Each picks one of four moves.
+A match is a run of **shoots**. One wrestler attacks, the other defends, and at every depth both pick one of the same
+four body parts: **waist, leg, head, arm**.
 
-| Depth | Offense picks | Defense picks | Defense right | Defense wrong |
+| Depth | Attacker | Defender | Defense right | Defense wrong |
 | --- | --- | --- | --- | --- |
-| Neutral | Grab waist (wrap round the back), Grab leg, Grab head, Grab arm | Protect waist, Protect leg, Protect head, Protect arm | **Blocked**; the wrestlers swap roles | **Takedown** to that grip (T1); the attacker is in control |
-| T1 (standing, in control) | Suplex, Headlock, Wrist hold, Knee grab | Break the suplex / headlock / wrist hold / knee grab | **Escape**: the attacker scores the grip's points; the escaper attacks next | **T2**: further down, still in control |
-| T2 (going down) | Arching suplex slam, Headlock squeeze, Arm bar, Leg submission | Break the slam / squeeze / arm bar / leg submission | **Escape**: the attacker scores the deeper points; the escaper attacks next | **Pinned (T3)**: on the mat on their back, fighting the pin; the match ends |
+| Neutral | Grabs a part | Protects a part | **Blocked**; the wrestlers swap roles | **Takedown** into that grip (T1); the attacker is in control |
+| T1, in a grip | Goes for a part: the grip and the part make the hold (below) | Reads the part | **Escape**: the attacker scores 2; the escaper attacks next | **The hold goes on** (T2) |
+| T2, in a hold | Works a part to control it ("trying to get the head controlled") | Slips that part | **Escape** ("slips the head and escapes"): the attacker scores 4; the escaper attacks next | **The hold finishes**: its end state, a pin or a submission, fought to the last; the match ends |
+
+The holds, from each grip (row) going for each part (column). *Pin* holds finish with the shoulders down; *sub*
+holds finish with a tap.
+
+| Grip ↓ / goes for → | Waist | Arm | Leg | Head |
+| --- | --- | --- | --- | --- |
+| **Waist** (behind) | Suplex · pin | Armlock behind the back · sub | Trip and ride · pin | Full nelson · sub |
+| **Leg** | Lift and slam · pin | Fireman's rack · sub | Leg lift slam · pin | Leg-and-neck crank · sub |
+| **Head** | Front lift slam · pin | Half nelson · sub | Cradle · sub | Headlock squeeze · sub |
+| **Arm** | Standing arm wrap · sub | Arm bar · sub | Drag and sweep · pin | Headlock throw · pin |
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| PP-1 | Four offense and four defense moves at each depth, each defense matching one offense move. | Auto |
+| PP-1 | The same four parts at every depth, each named; sixteen holds, one per grip and part, each finishing as a pin or a submission, placed as in the table. | Auto |
 | PP-2 | A right guess at neutral blocks the shoot and the other wrestler attacks next. | Auto |
-| PP-3 | A wrong guess at neutral takes them down into the grip that was picked; the attacker stays on offense. | Auto |
-| PP-4 | From a grip, the four T1 moves; a right guess escapes, scores for the attacker, and the escaper attacks next. | Auto |
-| PP-5 | Three wrong guesses in a row (neutral, T1, T2) pin the defender and end the match at once. | Auto |
-| PP-6 | 3 rounds of 20 shoots. With no pin, the higher score wins. Tied: the higher-value move, then the last to score, then the referee's call. | Auto |
+| PP-3 | A wrong guess at neutral takes them down into the grip picked; a wrong guess in the grip puts on the hold that grip and part make. | Auto |
+| PP-4 | A right guess in a grip or a hold escapes, scores for the attacker, and the escaper attacks next. | Auto |
+| PP-5 | Three wrong guesses in a row finish the match by the hold's own end: a pin or a submission. | Auto |
+| PP-6 | 3 rounds of 20 shoots. With no finish, the higher score wins. Tied: the higher-value move, then the last to score, then the referee's call. | Auto |
 | PP-7 | A lead of the technical-superiority margin ends the match early. | Auto |
 | PP-8 | The same seed always plays the same match (watching and not watching agree). | Auto |
 | PP-9 | The winner is drawn from the posted odds when the bet is placed; the match is then played out to that winner. Over many matches each wrestler wins about as often as their odds say. | Auto |
 | PP-10 | Every number above is in the Gameplay tuner (Build → Tuner → Prize Packing). | Auto (hovers) |
-
-Scoring follows freestyle: a takedown held until the escape is worth 2, one taken to danger (T2) is worth 4, a pin ends
-it. Read chances (how often defense guesses right) are tuned per depth so pins are possible but not routine.
 
 ## Stage 3 — The broadcast
 
 | ID | Requirement | Check |
 | --- | --- | --- |
 | BC-1 | Layers, front to back: the front crowd and the front of the mat platform; the mat with both wrestlers and the referee; the announcers' desk and the back crowd. | Lab |
-| BC-2 | Low resolution and pixelated, but each state reads apart (stance, each grip, each hold, each pin) and it reads as wrestling between people. | Lab: step every beat |
+| BC-2 | Low resolution and pixelated, but each state reads apart (stance, the 4 grips, the 16 holds and the 16 end states) and it reads as wrestling between people. | Auto (a pose for each) · Lab |
 | BC-3 | Before the match: the clock reads 2:00, both names show, "Match starts shortly"; crowd, announcers and the referee in place; the wrestlers at the edge of the mat by their chair and water bottle. | Lab |
 | BC-4 | Then a commercial break, then the wrestlers walk out, shake hands and start. | Auto (order) · Lab |
 | BC-5 | Nobody is ever still: every actor has a moving idle for every stage (stance, grips, holds, the pin fight, corners, the desk, the stands). | Lab |
 | BC-6 | A shoot holds its idle a varied time before it resolves: some quick, some wriggled out. Never the same 10 seconds. | Auto (spread) |
 | BC-7 | Transitions between poses animate in a few low-res frames, not a cut. | Lab |
-| BC-8 | The referee follows the action and signals takedowns, escapes, blocks and the pin; raises the winner's arm. | Lab |
+| BC-8 | The referee follows the action and signals takedowns, escapes and blocks; goes down to the shoulders for a pin and slaps the mat, stands in close on a submission and waves it off at the tap; raises the winner's arm. | Lab |
 | BC-9 | The crowd cheers and the announcers react on takedowns, escapes, and the pin. | Lab |
-| BC-10 | The overlay at the bottom: names, scores, round and clock (2:00 a round, counting down a shoot at a time), and the call: "*Name* executes *move*" or "*Name* escapes *move*". | Auto (messages) · Lab |
+| BC-10 | The overlay at the bottom: names, scores, round and clock (2:00 a round, counting down a shoot at a time), and the call: "*Name* executes *grab or hold*", "*Name* escapes *hold*", "*Name* works the *part*", "*Name* slips the *part* and escapes", then "*Name* pins *Name*: *hold*" or "*Name* taps to the *hold*". | Auto (messages) · Lab |
 | BC-11 | Between rounds the wrestlers go back to their chairs; at the end, the result and how it was won. | Lab |
 
 ## Interpretations to confirm
 
-These were read one way to get something on screen; each is a tuner number or a single line to change.
+These were read one way to get something on screen; each is a tuner number, a table cell or a single line to change.
 
 1. **The clock.** 20 shoots of 10 seconds is 3:20, but the clock was asked to start at 2:00. Each round starts at
    2:00 and each shoot takes 6 clock seconds (round clock ÷ shoots).
 2. **Who scores on an escape.** Read as the attacker scoring for the takedown they held (2 from a grip, 4 from a hold),
    with the escaper attacking next.
-3. **Choice of hold.** From any grip all four T1 holds can be tried, and from any hold all four T2 finishes, so each
-   depth is the same four-way guess. To tie holds to grips (suplex only from the waist), set *Holds follow the grip*.
-4. **The tie-break** follows the Olympic criteria (highest-value move, then last to score); the referee calls a 0–0.
-5. **Rounds 3 × 20 shoots** as asked; the Olympics use 2 × 3:00.
+3. **Pin or submission, where it was not said.** The armlock behind the back finishes as a submission; the trip and
+   ride as a pin (flattened and ridden).
+4. **Names.** Where no name was given the hold is named for what it looks like: Lift and slam (leg to waist),
+   Leg-and-neck crank (leg to head), Cradle (head to leg), Front lift slam (head to waist), Standing arm wrap (arm to
+   waist), Drag and sweep (arm to leg), Headlock throw (arm to head).
+5. **The tie-break** follows the Olympic criteria (highest-value move, then last to score); the referee calls a 0–0.
+6. **Rounds 3 × 20 shoots** as asked; the Olympics use 2 × 3:00.
 
 ## References
 

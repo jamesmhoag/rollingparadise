@@ -4,7 +4,7 @@
 import { h } from './core.js';
 import { tv } from './tv.js';
 import { packingChannel, testCard } from './channels/packing.js';
-import { script, broadcast, frame, MOVES } from '../sport/packing.js';
+import { script, broadcast, frame, PARTS } from '../sport/packing.js';
 import { RACER_WORDS } from '../data.js';
 
 const q = new URLSearchParams(location.search), gl = q.get('gl') !== '0';
@@ -22,7 +22,7 @@ function load() {
   bc = broadcast(script(seed, [{ p: fav }, { p: 1 - fav }])); sec = 0; slider.max = bc.total;
   main.tune(packingChannel(bc, names), () => sec, () => {}); wall[2].tune(packingChannel(bc, names), () => sec);
   wall[1].tune(testCard('Fastcar 500'), () => sec);
-  beats.replaceChildren(...bc.beats.map((b, i) => h('div', { 'data-i': i, onclick: () => { sec = b.t + 0.01; }, text: `${b.t.toFixed(1).padStart(6)}s ${b.kind.padEnd(8)} ${String(b.pose).padEnd(14)} ref:${b.ref}${b.ex ? `  ${b.ex.res} ${MOVES[b.ex.depth][b.ex.move]}` : ''}` })));
+  beats.replaceChildren(...bc.beats.map((b, i) => h('div', { 'data-i': i, onclick: () => { sec = b.t + 0.01; }, text: `${b.t.toFixed(1).padStart(6)}s ${b.kind.padEnd(8)} ${String(b.pose).padEnd(14)} ref:${b.ref}${b.ex ? `  ${b.ex.res} ${PARTS[b.ex.move]}${b.ex.hold ? ` (${b.ex.hold})` : ''}` : ''}` })));
 }
 const play = btnEl('Pause', () => { playing = !playing; play.textContent = playing ? 'Pause' : 'Play'; });
 lab.append(h('div', { class: 'lab' },

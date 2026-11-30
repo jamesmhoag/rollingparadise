@@ -81,13 +81,12 @@ export const TUNING = {
     shoots: 20, // shoots in a round
     roundClock: 120, // the clock at the start of a round, in seconds (each shoot takes roundClock ÷ shoots)
     read0: 0.6, // chance the defense reads the move at neutral (blocks the shoot)
-    read1: 0.78, // … from a grip (escapes before the hold)
-    read2: 0.8, // … from a hold (escapes before the pin)
+    read1: 0.78, // … from a grip: reads the part the hold goes for, and escapes before it goes on
+    read2: 0.8, // … from a hold: slips the part being worked, and escapes before the pin or the tap
     edge: 0.2, // how far the favourite's odds lift their reads (and lower their opponent's)
     ptsHold: 2, // what the attacker scores when the defense escapes a grip
     ptsDanger: 4, // … escapes a hold (a takedown to danger)
     techLead: 15, // a lead this big ends the match (0: never)
-    gripHolds: false, // holds follow the grip (suplex only from the waist, and so on) rather than any of the four
     holdMin: 1.2, // shortest wriggle before a shoot resolves, in seconds
     holdMax: 4.8, // longest
     quick: 0.25, // share of shoots decided fast (well under the shortest wriggle)
