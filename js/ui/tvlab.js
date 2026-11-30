@@ -6,7 +6,7 @@ import { tv } from './tv.js';
 import { packingChannel, testCard } from './channels/packing.js';
 import { script, broadcast, frame, PARTS } from '../sport/packing.js';
 import { PACKERS } from '../data.js';
-import { packerRecord } from '../run.js';
+import { packerRecord, packerStats } from '../run.js';
 
 const q = new URLSearchParams(location.search), gl = q.get('gl') !== '0';
 let seed = Number(q.get('seed') || 7), fav = Number(q.get('p') || 0.6);
@@ -20,7 +20,7 @@ const num = (label, value, on, attrs = {}) => h('label', {}, label, h('input', {
 
 function load() {
   const pick = [PACKERS[seed % PACKERS.length], PACKERS[(seed * 7 + 3) % PACKERS.length]]; if (pick[1].animal === pick[0].animal) pick[1] = PACKERS[(seed * 7 + 5) % PACKERS.length];
-  who = { names: pick.map((x) => x.name), animals: pick.map((x) => x.animal), records: pick.map((x) => packerRecord(x.name)) }; names = who.names;
+  who = { names: pick.map((x) => x.name), animals: pick.map((x) => x.animal), records: pick.map((x) => packerRecord(x.name)), streaks: pick.map((x) => packerStats(x.name).s) }; names = who.names;
   bc = broadcast(script(seed, [{ p: fav }, { p: 1 - fav }])); sec = 0; slider.max = bc.total;
   main.tune(packingChannel(bc, who), () => sec, () => {}); wall[2].tune(packingChannel(bc, who), () => sec);
   wall[1].tune(testCard('Fastcar 500'), () => sec);

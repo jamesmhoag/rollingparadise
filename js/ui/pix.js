@@ -51,14 +51,19 @@ export const textWidth = (str, sc = 1) => String(str).length * 4 * sc - sc;
 // (knee, foot) and the near leg. A figure about 21 pixels tall.
 export const HEAD = 0, NECK = 1, HIP = 2, EB = 3, HB = 4, EF = 5, HF = 6, KB = 7, FB = 8, KF = 9, FF = 10;
 // look: { skin, suit, legs, hair, shoes }: the colours of each part; the outline is black. z: how big (1: 21 pixels tall;
-// the joints are placed at that size already, z sets how thick the limbs are drawn)
-export function figure(scr, j, look, z = 1) {
-  const th = Math.max(2, Math.round(2 * z)), body = Math.round(4 * z) - (z > 1 ? 1 : 0), head = Math.round(2 * z);
+// the joints are placed at that size already, z sets how thick the limbs are drawn). head: the figure's own head, as
+// pixels [dx, dy, colour] around the head joint (an animal's, see ui/channels); without one, a round human head. The
+// head is part of the body: outlined with it, drawn over the far arm and the torso and under the near arm.
+export function figure(scr, j, look, z = 1, head = null) {
+  const th = Math.max(2, Math.round(2 * z)), body = Math.round(4 * z) - (z > 1 ? 1 : 0), hr = Math.round(2 * z);
   const seg = (a, b, c, w) => scr.line(j[a][0], j[a][1], j[b][0], j[b][1], c, w);
   const limbs = [[EB, HB, NECK], [KB, FB, HIP], [KF, FF, HIP], [EF, HF, NECK]]; // (far first)
+  const [hx, hy] = j[HEAD];
   // the outline: everything one pixel fatter all round, in black
   for (const [e, hnd, root] of limbs) { seg(root, e, K, th + 2); seg(e, hnd, K, th + 2); }
-  seg(NECK, HIP, K, body + 2); scr.disc(j[HEAD][0], j[HEAD][1], head + 1, K);
+  seg(NECK, HIP, K, body + 2);
+  if (head) for (const [dx, dy] of head) for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K);
+  else scr.disc(hx, hy, hr + 1, K);
   const limb = ([e, hnd, root], far) => {
     const arm = root === NECK, upper = arm ? look.skin : look.suit, lower = arm ? look.skin : look.legs;
     seg(root, e, far && upper === W ? E : upper, th); seg(e, hnd, far && lower === W ? E : lower, th);
@@ -66,9 +71,8 @@ export function figure(scr, j, look, z = 1) {
   };
   limb(limbs[0], true); limb(limbs[1], true);
   seg(NECK, HIP, look.suit, body);
+  if (head) for (const [dx, dy, c] of head) scr.set(hx + dx, hy + dy, c); else scr.disc(hx, hy, hr, look.skin);
   limb(limbs[2], false); limb(limbs[3], false);
-  scr.disc(j[HEAD][0], j[HEAD][1], head, look.skin);
-  if (look.hair != null) { const [hx, hy] = j[HEAD]; scr.rect(hx - head, hy - head, head * 2 + 1, 1, look.hair); scr.set(hx - head, hy - head + 1, look.hair); scr.set(hx + head, hy - head + 1, look.hair); }
 }
 // a pose placed: joints scaled by z, moved by (x, y) and turned to face left (dir -1) or right
 export const place = (pose, x, y, dir = 1, z = 1) => pose.map(([px, py]) => [x + px * dir * z, y + py * z]);

@@ -67,8 +67,10 @@ The roster (`js/content/packers.js`, two packers to an animal) gives each packer
 | ID | Requirement | Check |
 | --- | --- | --- |
 | PK-1 | Twelve animals, every one with at least one packer; each packer one animal, with a career record. | Auto |
-| PK-2 | A Prize Packing game puts up two packers from the roster, never the same animal; the odds lean to the better lifetime record. | Auto |
-| PK-3 | Each packer's lifetime record (career plus every match on your TVs, kept in this browser across runs) is shown before the match, as it stood when the bet went on. | Auto · Lab |
+| PK-2 | A Prize Packing game puts up two packers from the roster, never the same animal. | Auto |
+| PK-5 | Every packer carries a streak (W3: three straight wins, L2: two straight losses). The odds lean to the better streak, further the wider the gap, so a packer on a losing run pays well; level streaks are priced on the records (wins less losses), more gently. The odds are the House's price only: by default every match is a coin flip (tuner: *How much the odds say who wins*). | Auto |
+| PK-6 | The league: whenever a Prize Packing match settles, and on every new floor, everyone else wrestles too, paired at random, but for 2, 4, 6 or 8 who sit it out, so lifetime match counts drift apart. | Auto |
+| PK-3 | Each packer's lifetime record and streak (career plus every match since, the league's and your TVs', kept in this browser across runs) is shown before the match, as it stood when the bet went on. | Auto · Lab |
 | PK-4 | A settled match adds a win to the winner's record and a loss to the loser's. | Auto |
 
 ## Stage 3 — The broadcast
@@ -76,7 +78,7 @@ The roster (`js/content/packers.js`, two packers to an animal) gives each packer
 | ID | Requirement | Check |
 | --- | --- | --- |
 | BC-1 | Layers, front to back: the status bar with the announcers' desk on it, turned to face the mat (the callers seen from behind); the front crowd and the front of the platform; the mat with both packers and the referee; the back crowd. | Lab |
-| BC-2 | Low resolution and pixelated, but each state reads apart (stance, the 4 grips, the 16 holds and the 16 end states) and it reads as wrestling. A pin's hold is on the mat: a slam goes up through the air and lands, never held in the air. Submissions can be held standing, but lean to the mat. | Auto (a pose for each) · Lab |
+| BC-2 | Nothing reads as lewd: a head grab tucks the head under the arm at the shoulder; held round the waist from behind, the defender stays upright, hands on the grip, weight dropped and legs out; holds on the mat are taken from the side. Low resolution and pixelated, but each state reads apart (stance, the 4 grips, the 16 holds and the 16 end states) and it reads as wrestling. A pin's hold is on the mat: a slam goes up through the air and lands, never held in the air. Submissions can be held standing, but lean to the mat. | Auto (a pose for each) · Lab |
 | BC-3 | Before the match: the clock reads 2:00, both names show; the title card gives each packer's animal and lifetime record, and the status line turns over between "Match starts shortly" and the records; the packers at the edge of the mat by their chair and water bottle. | Lab |
 | BC-4 | Then a commercial break, then the packers walk out, shake hands and start. | Auto (order) · Lab |
 | BC-5 | Nobody is ever still: every actor has a moving idle for every stage (stance, grips, holds, the pin fight, corners, the desk, the stands). | Lab |
@@ -87,7 +89,7 @@ The roster (`js/content/packers.js`, two packers to an animal) gives each packer
 | BC-10 | The status bar: each packer's score at their edge of the screen, their names inward, the round and clock between them (2:00 a round, counting down a shoot at a time); under it the play-by-play, centred: "*Name* executes *grab or hold*", "*Name* escapes *hold*", "*Name* works the *part*", "*Name* slips the *part* and escapes", then "*Name* pins *Name*: *hold*" or "*Name* taps to the *hold*". | Auto (messages) · Lab |
 | BC-11 | Between rounds the packers go back to their chairs; at the end, the result and how it was won. | Lab |
 | BC-12 | A commercial break before the match and after every round: three ads each, none repeated in a match. | Auto |
-| BC-13 | Packers, referee, announcers and crowd all have animal heads; the referee and the two announcers are any of the twelve, drawn for each match; both packers wear black singlets, their heads telling them apart. | Auto (cast) · Lab |
+| BC-13 | Packers, referee, announcers and crowd all have animal heads, drawn as part of the body (outlined with it, under the near arm), in profile, the packers facing each other; lying down, the head lies with the body; the crowd's are smaller and face either way; the referee and the two announcers are any of the twelve, drawn for each match; both packers wear black singlets, their heads telling them apart. | Auto (cast) · Lab |
 
 ## Interpretations to confirm
 

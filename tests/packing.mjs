@@ -138,5 +138,28 @@ ok(Object.keys(PALETTE).length === 4, 'TV-6 four colours');
     ok(after[w][0] === before[w][0] + 1 && after[1 - w][1] === before[1 - w][1] + 1 && after[w][1] === before[w][1], 'PK-4 the winner gains a win, the loser a loss'); }
   delete globalThis.localStorage; }
 
+// PK-5: the odds follow the streaks (the better streak is the favourite, a wider gap a longer price); level streaks fall
+// back to the records, more gently; the real chance is a coin flip by default
+{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const put = (o) => mem.set('rollingparadise.packers.v1', JSON.stringify(o));
+  put({ 'Midnight': { s: 4 }, 'Big Eyes': { s: -3 }, 'Red Ace': { s: 1 } });
+  const far = R.packingPrice('Midnight', 'Big Eyes'), near = R.packingPrice('Midnight', 'Red Ace');
+  ok(far > near && near > 0.5 && R.packingPrice('Big Eyes', 'Midnight') < 0.5, `PK-5 the better streak is the favourite, the wider gap the longer price (${far.toFixed(2)} > ${near.toFixed(2)})`);
+  put({ 'Codfather': { s: 2 }, 'Cold Streak': { s: 2 } });
+  const rec = R.packingPrice('Codfather', 'Cold Streak'); ok(rec > 0.5 && rec - 0.5 <= TUNING.packing.recordEdge + 1e-9, `PK-5 level streaks: the better record, gently (${rec.toFixed(2)})`);
+  ok(R.packingChance(0.85) === 0.5, 'PK-5 by default the real chance is a coin flip, whatever the price');
+  withRules({ trueOdds: 1 }, () => ok(R.packingChance(0.85) === 0.85, 'PK-5 trueOdds 1: packers win as often as priced'));
+  // a win and a loss move the streaks: a winner on a losing run starts again at +1
+  const run = R.newRun('hustler', 'standard', 91); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 100000; put({});
+  const ev = run.fs.book.events.find((e) => e.sport === 'packing');
+  if (ev) { R.placeBet(run, ev.key, 0, run.fs.book.min); R.settleWatched(run, ev.key); const w = ev.winner, sw = R.packerStats(ev.field[w].name).s, sl = R.packerStats(ev.field[1 - w].name).s;
+    ok(sw >= 1 && sl <= -1, `PK-5 the winner's streak is a winning one, the loser's a losing one (${sw}, ${sl})`); }
+  // PK-6: a league day: everyone else paired off, but for 2, 4, 6 or 8 sitting out; match counts drift apart
+  put({}); const games = R.leagueDay(run, [], 3), saved = JSON.parse(mem.get('rollingparadise.packers.v1')), played = Object.values(saved).reduce((n, g) => n + g.w + g.l, 0);
+  ok([8, 9, 10, 11].includes(games) && played === games * 2 && Object.keys(saved).length === games * 2, `PK-6 a league day: ${games} matches, ${24 - games * 2} sitting out`);
+  const counts = new Set(); for (let d = 0; d < 6; d++) R.leagueDay(run, [], 10 + d); for (const x of PACKERS) { const st = R.packerStats(x.name); counts.add(st.w + st.l - x.w - x.l); }
+  ok(counts.size > 1, 'PK-6 after a few days, not everyone has the same number of matches');
+  delete globalThis.localStorage; }
+
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Prize Packing: rules, broadcast, palette and TV bets');

@@ -211,6 +211,7 @@ export function enterFloor(run, floor) {
   // a High Roller whose business card you hold (won this run, or kept and brought back in) does not sit down again
   const held = bizRollers(run), every = rosterFor(floor, 'boss'), free = every.filter((id) => !held.includes(id)), bosses = free.length ? free : every;
   run.floor = floor; run.phase = 'floor'; run.suiteKey = false;
+  leagueDay(run, [], -1); // (a new floor, a new day in the Prize Packing league: everyone's records move on)
   run.fs = {
     tables: F.worth.map((w, i) => ({ opp: genOpponent(run, floor, Math.round(w * (0.9 + rng.next() * 0.2)), rosterOpts(seat(i), { name: names[i] })), beaten: false, seen: i === 0, felt: rng.pick(D.FELT_POOL) })),
     boss: { opp: genOpponent(run, floor, F.boss, bosses.length ? rosterOpts(rng.pick(bosses), { boss: true, title: tx('run.high-roller') }) : { boss: true, name: rng.pick(D.BOSSES[floor]), title: tx('run.high-roller') }), beaten: false, felt: 'royal' },
@@ -499,23 +500,58 @@ function genBook(run, floor, sports = null) {
   });
   return { events, min: 10 * floor * floor };
 }
-// Prize Packing's two packers: two of the roster, never the same animal, the odds leaning to the better lifetime record
-function packingField(rng) {
-  const a = rng.pick(D.PACKERS), b = rng.pick(D.PACKERS.filter((x) => x.animal !== a.animal)), rate = (x) => { const [w, l] = packerRecord(x.name); return (w + 1) / (w + l + 2); };
-  const p = clamp(0.5 + (rate(a) - rate(b)) * 0.8 + (rng.next() - 0.5) * 0.3, 0.2, 0.8);
-  return [{ name: a.name, animal: a.animal, p }, { name: b.name, animal: b.animal, p: 1 - p }];
-}
-// a packer's lifetime record [wins, losses]: their career (content/packers.js) and every match on your TVs since, kept
-// in this browser across runs
+// ---------- Prize Packing's league ----------
+// Every packer has a lifetime record and a streak (+n: n straight wins, -n: n straight losses): their career
+// (content/packers.js) and every match since, kept in this browser across runs. The odds come from the streaks: the
+// packer on the better streak is the favourite, by more the further apart the streaks are, so a packer on a losing run
+// pays well. Two packers on the same streak are priced on their records instead (wins less losses), more gently. The
+// odds are only the House's price: how likely a packer really is to win is TUNING.packing.trueOdds of the way from a
+// coin flip to that price (0: a coin flip whatever the price says).
 const RECORD_KEY = 'rollingparadise.packers.v1';
 const savedRecords = () => { try { return JSON.parse(store()?.getItem(RECORD_KEY) || '{}'); } catch { return {}; } };
-export function packerRecord(name) {
-  const base = D.PACKERS.find((x) => x.name === name), got = savedRecords()[name] || [0, 0];
-  return [(base?.w || 0) + got[0], (base?.l || 0) + got[1]];
+const PK = () => D.TUNING.packing;
+// a packer's lifetime numbers: { w, l, s } (wins, losses, the streak)
+export function packerStats(name) {
+  const base = D.PACKERS.find((x) => x.name === name) || {}, got = savedRecords()[name], g = Array.isArray(got) ? { w: got[0], l: got[1] } : got || {};
+  return { w: (base.w || 0) + (g.w || 0), l: (base.l || 0) + (g.l || 0), s: g.s ?? base.s ?? 0 };
 }
-function recordMatch(field, winner) {
-  const all = savedRecords(); field.forEach((x, i) => { const r = all[x.name] || [0, 0]; r[i === winner ? 0 : 1]++; all[x.name] = r; });
+export const packerRecord = (name) => { const st = packerStats(name); return [st.w, st.l]; };
+// the House's price on packer a beating packer b: their chance as the odds have it
+export function packingPrice(a, b) {
+  const A = packerStats(a), B = packerStats(b), T = PK(), streaks = A.s - B.s;
+  const lean = streaks ? T.streakEdge * Math.tanh(streaks / T.streakScale) : T.recordEdge * Math.tanh((A.w - A.l - (B.w - B.l)) / T.recordScale);
+  return clamp(0.5 + lean, 0.08, 0.92);
+}
+// how likely the packer priced at p really is to win
+export const packingChance = (p) => 0.5 + (p - 0.5) * (PK().trueOdds ?? 0);
+// Prize Packing's two packers: two of the roster, never the same animal. p: the price (the odds); win: the real chance.
+function packingField(rng) {
+  const a = rng.pick(D.PACKERS), b = rng.pick(D.PACKERS.filter((x) => x.animal !== a.animal)), p = packingPrice(a.name, b.name);
+  return [{ name: a.name, animal: a.animal, p, win: packingChance(p) }, { name: b.name, animal: b.animal, p: 1 - p, win: 1 - packingChance(p) }];
+}
+// a match counted: a win and a streak for the winner, a loss and a streak for the loser
+function recordMatch(field, winner, all = savedRecords(), save = true) {
+  field.forEach((x, i) => {
+    const st = packerStats(x.name), got = all[x.name], g = Array.isArray(got) ? { w: got[0], l: got[1] } : { w: 0, l: 0, ...(got || {}) }, won = i === winner;
+    g.w = (g.w || 0) + (won ? 1 : 0); g.l = (g.l || 0) + (won ? 0 : 1); g.s = won ? Math.max(0, g.s ?? st.s) + 1 : Math.min(0, g.s ?? st.s) - 1; all[x.name] = g;
+  });
+  if (save) { try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ } }
+  return all;
+}
+// A league day: everyone wrestles someone, paired at random, but for 2, 4, 6 or 8 who sit it out (so lifetime match
+// counts drift apart). `played`: the names already in a match today (the one on your TV), left out of the draw. Each
+// winner is drawn from the real chances. Seeded by the run, the floor and the day, so it costs the run's dice nothing.
+export function leagueDay(run, played = [], day = 0) {
+  if (!store()) return 0; // (nowhere to keep it: nothing to play for)
+  const rng = new RNG(((run.seed >>> 0) + Math.imul(run.floor || 1, 7919) + Math.imul(day + 1, 104729)) >>> 0), all = savedRecords();
+  const pool = rng.shuffle(D.PACKERS.filter((x) => !played.includes(x.name))), out = rng.pick([2, 4, 6, 8]);
+  const go = pool.slice(0, Math.max(0, pool.length - out)); if (go.length % 2) go.pop();
+  for (let i = 0; i < go.length; i += 2) {
+    const [a, b] = [go[i], go[i + 1]], p = packingChance(packingPrice(a.name, b.name));
+    recordMatch([a, b], rng.chance(p) ? 0 : 1, all, false);
+  }
   try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
+  return go.length / 2;
 }
 // the sports with a game on the Sports Book's TV: id → the match it plays (sport/packing.js), scripted when the bet goes on
 const TV_GAMES = { packing: scriptPacking };
@@ -525,7 +561,7 @@ export function placeBet(run, key, pick, stake) {
   if (!spend(run, stake, tx('run.bet-on', { name: ev.field[pick].name }))) return false; ev.bet = { pick, stake };
   // a game on the TV is played out now (its winner drawn from the odds), and goes live: on screen from this moment
   // (with both packers' lifetime records as they stood, for the screen before the match)
-  if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 1, 0x85ebca6b)) >>> 0, ev.field), on: Date.now(), records: ev.field.map((x) => packerRecord(x.name)) };
+  if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 1, 0x85ebca6b)) >>> 0, ev.field), on: Date.now(), records: ev.field.map((x) => packerRecord(x.name)), streaks: ev.field.map((x) => packerStats(x.name).s) };
   return true;
 }
 // One game's result, settled once: pays a winning ticket into your purse. → its news line, and its ticket
@@ -533,7 +569,7 @@ export function placeBet(run, key, pick, stake) {
 // the TV's winner; the rest are drawn from the odds now.
 function settleGame(run, ev) {
   const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner;
-  if (ev.sport === 'packing') recordMatch(ev.field, winner);
+  if (ev.sport === 'packing') { recordMatch(ev.field, winner); leagueDay(run, ev.field.map((x) => x.name), ev.key); } // (and the rest of the league wrestles today too)
   const sp = D.SPORTS.find((s) => s.id === ev.sport), mine = ev.field[ev.bet.pick], won = winner === ev.bet.pick, pay = won ? Math.round(ev.bet.stake * (1 + mine.pay)) : 0;
   const ticket = { sport: sp.name, pick: mine.name, odds: mine.label, winner: ev.field[winner].name, won, stake: ev.bet.stake, pay };
   if (won) { run.purse += pay; ledger(run, tx('run.bet-won', { name: sp.name }), pay); return { ticket, line: tx('run.wins-your-ticket-pays', { name: sp.name, name2: mine.name, label: mine.label, pay: pay.toLocaleString() }) }; }

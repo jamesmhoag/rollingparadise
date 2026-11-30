@@ -82,10 +82,10 @@ export function simulate(seed, s = [0, 0]) {
   return { seed, s, ex, score, winner, end, tie, first: ex[0]?.att ?? 0 };
 }
 
-// The match a bet will watch: the winner drawn from the field's odds (field: [{ p }, { p }]), then the first match from
-// the seed's line that ends that way, so the screen and the ticket agree and the odds hold.
+// The match a bet will watch: the winner drawn from each packer's real chance (field: [{ p, win }, …]; win, or the odds' p
+// where there is none), then the first match from the seed's line that ends that way, so the screen and the ticket agree.
 export function script(seed, field) {
-  const rng = new RNG(seed), want = rng.chance(field[0].p) ? 0 : 1, s = field.map((x) => strengthOf(x.p));
+  const rng = new RNG(seed), win = field.map((x) => x.win ?? x.p), want = rng.chance(win[0]) ? 0 : 1, s = win.map(strengthOf);
   let m = null;
   for (let k = 0; k < 400; k++) { m = simulate((seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, s); if (m.winner === want) return m; }
   return { ...m, winner: want }; // (never in practice: a few tries find one)

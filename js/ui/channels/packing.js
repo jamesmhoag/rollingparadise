@@ -19,20 +19,16 @@ const F = {
   lunge: pose('7,-9 5,-8 0,-7 8,-8 11,-7 7,-6 10,-5 2,-3 4,0 -4,-2 -6,0'),
   sprawl: pose('5,-10 3,-9 -3,-5 5,-6 7,-4 4,-5 6,-3 -6,-2 -9,0 -5,-1 -9,-1'),
   stagger: pose('-1,-17 -1,-15 0,-9 -3,-13 -5,-14 2,-12 4,-14 2,-5 3,0 -2,-4 -3,0'),
-  hunch: pose('4,-14 2,-13 -1,-9 3,-10 4,-7 1,-10 3,-8 0,-5 1,0 -2,-5 -2,0'),
   wrap: pose('2,-16 1,-14 -1,-8 3,-11 5,-9 2,-10 5,-8 0,-4 1,0 -3,-4 -3,0'),
   single: pose('5,-8 3,-8 -1,-7 5,-6 7,-5 4,-5 7,-3 1,-2 -2,0 -4,-3 -5,0'),
   hop: pose('1,-19 1,-16 0,-9 2,-14 3,-17 -2,-14 -4,-15 3,-6 6,-5 0,-5 0,0'),
-  fha: pose('2,-17 1,-15 -1,-9 4,-13 5,-10 3,-12 5,-11 1,-4 2,0 -3,-4 -3,0'),
-  fhd: pose('3,-12 1,-12 -3,-10 2,-9 4,-8 0,-9 2,-6 -3,-5 -3,0 -5,-5 -6,0'),
+  fha: pose('2,-17 1,-15 -1,-9 4,-14 5,-11 3,-13 6,-11 1,-4 2,0 -3,-4 -3,0'),
+  fhd: pose('3,-14 1,-13 -3,-10 2,-10 4,-8 0,-10 2,-7 -3,-5 -3,0 -5,-5 -6,0'),
   dra: pose('1,-17 0,-14 -2,-8 2,-13 5,-12 2,-11 5,-11 0,-4 1,0 -4,-4 -5,0'),
   drd: pose('1,-16 0,-14 -1,-8 3,-13 5,-12 -2,-11 -3,-8 0,-4 0,0 -3,-4 -3,0'),
   supa: pose('-2,-15 -1,-13 0,-8 2,-12 4,-12 1,-11 4,-11 2,-4 1,0 -1,-4 -2,0'),
   lifted: pose('5,-17 4,-15 1,-11 6,-15 8,-17 5,-13 7,-12 4,-7 6,-5 2,-6 3,-3'),
-  hla: pose('2,-14 1,-12 -1,-7 3,-10 5,-8 3,-9 5,-9 1,-3 3,0 -3,-3 -4,0'),
-  hld: pose('3,-9 1,-9 -2,-6 2,-6 4,-5 0,-6 1,-3 0,0 -3,0 -1,0 -4,-1'),
-  wra: pose('0,-17 0,-15 -1,-9 2,-12 4,-11 1,-12 4,-12 0,-4 1,0 -3,-4 -3,0'),
-  wrd: pose('5,-8 3,-8 -1,-7 2,-8 -1,-10 4,-5 6,-1 0,0 -3,0 -1,0 -4,-1'),
+  hla: pose('1,-17 1,-15 -1,-9 4,-14 6,-12 3,-13 5,-11 1,-4 2,0 -3,-4 -3,0'),
   back: pose('-9,-2 -6,-2 1,-2 -4,-5 -2,-7 -7,-4 -9,-6 4,-6 7,-2 5,-5 8,-1'),
   backArm: pose('-9,-2 -6,-2 1,-2 -5,-7 -5,-11 -7,-4 -9,-6 4,-6 7,-2 5,-5 8,-1'),
   slama: pose('-5,-6 -3,-5 4,-5 -6,-4 -8,-2 -4,-3 -6,-1 7,-3 10,0 8,-2 11,-1'),
@@ -47,8 +43,7 @@ const F = {
   nelsonD: pose('5,-15 3,-14 0,-9 4,-17 6,-19 1,-17 2,-20 1,-5 2,0 -1,-5 -1,0'),
   nelsonAk: pose('1,-13 1,-11 -1,-6 3,-10 4,-12 2,-9 4,-12 1,0 -3,0 0,-1 -4,0'),
   nelsonDk: pose('5,-10 3,-10 0,-6 3,-13 5,-15 1,-13 2,-15 1,0 -3,0 0,0 -4,-1'),
-  crankA: pose('-1,-14 -1,-12 -2,-6 1,-10 3,-11 1,-9 3,-10 1,0 -3,0 -1,-3 -1,0'),
-  crankD: pose('7,-3 5,-4 0,-6 2,-7 -1,-9 6,-1 9,0 0,0 -4,0 -1,0 -5,-1'),
+  crankA: pose('-1,-14 -1,-12 -2,-6 1,-9 2,-7 1,-8 2,-6 1,0 -3,0 -1,-3 -1,0'),
   liftLeg: pose('0,-19 0,-16 -1,-9 3,-15 5,-17 2,-14 5,-16 0,-5 1,0 -3,-4 -4,0'),
   hopHigh: pose('-3,-18 -2,-15 0,-9 -4,-13 -7,-12 1,-13 3,-15 4,-12 7,-16 0,-5 0,0'),
   legPress: pose('4,-11 3,-9 -1,-5 4,-7 7,-6 3,-6 6,-4 1,0 -3,0 0,0 -4,0'),
@@ -59,7 +54,7 @@ const F = {
   racked: pose('-9,-19 -6,-20 2,-22 -9,-17 -11,-14 -7,-17 -8,-13 7,-21 10,-18 6,-20 9,-16'),
   chest: pose('-4,-6 -2,-6 5,-5 -5,-4 -7,-2 -3,-4 -5,-2 8,-2 11,0 9,-1 12,0'),
   cradleA: pose('3,-12 2,-10 -2,-7 5,-11 7,-11 4,-6 7,-4 1,-3 3,0 -3,-3 -5,0'),
-  fhdLeg: pose('3,-12 1,-12 -3,-10 2,-9 4,-8 0,-9 2,-6 -3,-5 -3,0 1,-6 3,-4'),
+  fhdLeg: pose('3,-14 1,-13 -3,-10 2,-10 4,-8 0,-10 2,-7 -3,-5 -3,0 1,-6 3,-4'),
   fhaReach: pose('4,-15 3,-13 -1,-8 6,-12 10,-6 4,-11 5,-9 1,-4 2,0 -3,-4 -3,0'),
   curled: pose('-6,-3 -4,-3 2,-2 -2,-6 0,-8 -4,-5 -1,-7 -1,-8 -4,-10 0,-7 -3,-9'),
   cradleHold: pose('-2,-12 -2,-10 -5,-5 -1,-8 1,-7 -2,-7 0,-5 -3,0 -7,0 -4,0 -8,-1'),
@@ -84,6 +79,8 @@ const F = {
   flatNelson: pose('8,-3 6,-3 -1,-2 6,-6 8,-7 5,-5 7,-6 -4,-1 -8,-1 -4,0 -8,0'),
   rideNelson: pose('4,-11 3,-9 -1,-6 6,-8 8,-5 5,-7 8,-6 1,-1 -3,0 0,0 -4,0'),
   armaLie: pose('-1,-3 -2,-3 -5,-2 -4,-7 -5,-11 -3,-6 -5,-10 -8,-5 -9,-9 -1,-5 1,-8'),
+  fhdLow: pose('4,-13 2,-12 -2,-8 3,-9 5,-7 1,-9 3,-6 -1,-4 0,0 -4,-3 -5,0'),
+  base: pose('1,-16 1,-14 0,-8 2,-11 -1,-9 1,-10 -2,-8 4,-5 7,-1 3,-4 6,0'),
   kneel: pose('0,-13 0,-10 -1,-4 1,-7 2,-4 -1,-7 1,-4 2,-1 -2,0 3,0 -2,-1'),
   uparm: pose('0,-19 0,-16 0,-9 1,-12 2,-9 1,-19 1,-23 1,-5 2,0 -1,-5 -1,0'),
   // the referee
@@ -103,7 +100,7 @@ const PAIRS = {
   lunge: { a: ['lunge', -6, 1], d: ['stance', 6, -1], wig: ['fight', 'fight'] },
   block: { a: ['lunge', -6, 1], d: ['sprawl', 3, -1], front: 'd', wig: ['grind', 'grind'] },
   escape: { a: ['stagger', -9, 1], d: ['up', 6, -1], wig: ['breathe', 'breathe'] },
-  'grip:waist': { a: ['wrap', -3, 1], d: ['hunch', 1, 1], wig: ['grind', 'struggle'] },
+  'grip:waist': { a: ['wrap', -3, 1], d: ['base', 1, 1], wig: ['grind', 'struggle'] },
   'grip:leg': { a: ['single', -6, 1], d: ['hop', 5, -1], wig: ['grind', 'hop'] },
   'grip:head': { a: ['fha', -4, 1], d: ['fhd', 4, -1], wig: ['grind', 'struggle'] },
   'grip:arm': { a: ['dra', -5, 1], d: ['drd', 4, -1], wig: ['grind', 'struggle'] },
@@ -113,10 +110,10 @@ const PAIRS = {
   'air:suplex': { a: ['supa', -3, 1], d: ['lifted', -1, 1], front: 'd', wig: ['grind', 'kick'] },
   'hold:suplex': { a: ['pressSide', -6, 1], d: ['backUp', 1, 1], wig: ['press', 'bridge'] },
   'end:suplex': { a: ['slama', 0, 1], d: ['back', 0, 1], wig: ['press', 'bridge'] },
-  'hold:armlock': { a: ['crankA', -4, 1], d: ['crankD', 3, 1], wig: ['grind', 'struggle'] },
+  'hold:armlock': { a: ['crankA', -2, 1], d: ['flatArm', 0, 1], wig: ['grind', 'struggle'] },
   'end:armlock': { a: ['ride', -3, 1], d: ['flatArm', 1, 1], wig: ['press', 'struggle'] },
   'air:trip': { a: ['tripA', -3, 1], d: ['tripD', 1, 1], wig: ['grind', 'kick'] },
-  'hold:trip': { a: ['ride', -3, 1], d: ['allFours', 0, 1], wig: ['press', 'struggle'] },
+  'hold:trip': { a: ['halfA', -3, 1], d: ['allFours', 1, 1], wig: ['press', 'struggle'] },
   'end:trip': { a: ['ride', -2, 1], d: ['flat', 0, 1], wig: ['press', 'struggle'] },
   'hold:nelson': { a: ['nelsonAk', -3, 1], d: ['nelsonDk', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
   'end:nelson': { a: ['rideNelson', -2, 1], d: ['flatNelson', 0, 1], wig: ['press', 'struggle'] },
@@ -130,7 +127,7 @@ const PAIRS = {
   'end:legslam': { a: ['chest', 0, 1], d: ['back', 0, 1], wig: ['press', 'bridge'] },
   'hold:legcrank': { a: ['crankStand', -6, 1], d: ['curled', 2, 1], wig: ['grind', 'struggle'] },
   'end:legcrank': { a: ['legPress', 8, -1], d: ['curled', 0, 1], wig: ['press', 'struggle'] },
-  'hold:headlock': { a: ['hla', -3, 1], d: ['hld', 4, -1], wig: ['grind', 'struggle'] },
+  'hold:headlock': { a: ['hla', -3, 1], d: ['fhdLow', 3, -1], wig: ['grind', 'struggle'] },
   'end:headlock': { a: ['sqa', 2, 1], d: ['back', 2, 1], wig: ['grind', 'bridge'] },
   'hold:halfnelson': { a: ['halfA', -3, 1], d: ['allFours', 1, 1], wig: ['grind', 'struggle'] },
   'end:halfnelson': { a: ['halfMat', 2, 1], d: ['backArm', 2, 1], wig: ['grind', 'bridge'] },
@@ -234,49 +231,58 @@ function referee(scr, b, k, sec, hype, animal) {
   const dir = m < 1 ? d0 : d1, j = idle(place(F[REF_POSE[sig] || 'watch'], Math.round(x), Math.round(y), dir, Z), REF_WIG[sig] || 'breathe', sec, 1.3, hype);
   // pointing at who scored: the attacker's side
   if (sig === 'takedown' || sig === 'danger' || sig === 'points' && b.w != null) { const toward = (b.w === 0) === (x > MID + b.cx) ? -1 : 1; if (toward !== dir) for (const i of [EF, HF]) j[i][0] = j[NECK][0] + (j[NECK][0] - j[i][0]); }
-  const fj = snap(j); figure(scr, fj, REF_LOOK, Z); head(scr, animal, fj);
+  const fj = snap(j); figure(scr, fj, REF_LOOK, Z, headFor(animal, fj, x < MID + b.cx ? 1 : -1));
   // fingers up for the points
   if ((sig === 'escape' || sig === 'points') && b.pts) for (let i = 0; i < Math.min(4, b.pts); i++) scr.set(fj[HF][0] - 1 + i, fj[HF][1] - 2 - (i % 2), W);
   scr.rect(fj[HF][0] - 1, fj[HF][1], 2, 1, E); // (the wristband)
 }
 
 // ---------- the heads ----------
-// Everyone is one of the twelve animals. A head is a little sprite, facing right (mirrored to face left): k the
-// outline, w e s its colours, centred on the head joint. From behind (the announcers, facing the mat) it is a
-// silhouette: the same outline, filled evergreen.
+// Everyone is one of the twelve animals, and the head is part of the body (pix.js figure draws and outlines it). Each
+// is a side profile facing right, its snout or beak in front: w e s its colours, k a detail (an eye, a mouth), at the
+// anchor [x, y] (where it sits on the head joint). Shapes first: each one should read as its animal from its outline.
 const HEADS = {
-  owl: ['k.....k', 'kk...kk', 'kekkkek', 'kwwewwk', 'kwkekwk', 'keekeek', '.keeek.', '..kkk..'],
-  hog: ['..kk.....', '.kwwk....', 'kwwwwkkk.', 'kwwkwwwwk', 'kwwwwwkwk', 'kwwwwwwkk', '.kwwwwk..', '..kkkk...'],
-  fox: ['k..k......', 'kek.k.....', 'keekek....', 'keeeeek...', 'keekeeeekk', 'kwwweeeek.', '.kwwwkkk..', '..kkk.....'],
-  ant: ['k...k...', '.k.k....', '.kkkkk..', 'ksssssk.', 'kssswsk.', 'ksssssk.', '.kkkskkk', '....k.k.'],
-  yak: ['w.....w..', 'wk...kw..', '.kwkkwk..', 'ksssssk..', 'kswssssk.', 'ksssseeek', '.ksseeek.', '..kkkkk..'],
-  emu: ['.kkk......', 'kssskk....', 'kswsssk...', 'ksssssskk.', '.ksssseeek', '..kssskkk.', '..kssk....', '..kssk....'],
-  olm: ['..........', '.kkkkk....', 'kwwwwwkk..', 'ewkwwwwwk.', 'kwwwwwwwwk', 'ewwwwwwkk.', '.kkkkkk...', '..........'],
-  eel: ['..........', '..kkkkk...', '.keeeeek..', 'keewkeeek.', 'keeeeeeeek', 'keekkkkk..', '.keeeeeek.', '..kkkkkk..'],
-  cod: ['..kkkk....', '.kssssk...', 'kssswwk...', 'ksssswkk..', 'kssssssek.', 'ksssskkk..', '.ksssk.k..', '..kkk..k..'],
-  bat: ['k.....k', 'kek.kek', 'keekeek', 'keeeeek', 'kewewek', 'keeeeek', '.kwkwk.', '..kkk..'],
-  asp: ['..kkkk.....', '.keeeek....', 'keewkeek...', 'keeeeeeek..', 'keeeeeeeek.', '.kkkkkkkk.w', '..........w', '...........'],
-  fly: ['.kk.kk.', 'kwwkwwk', 'kwwkwwk', 'kwwkwwk', '.kssk..', '.ksk...', '.k.k...', '.......'],
+  owl: { at: [4, 5], art: ['..e...e..', '.eeeeeee.', 'eewwewwee', 'ewkwewkwe', 'eewweewwe', 'eeeeekeee', '.eeeekee.', '..eeeee..'] },
+  hog: { at: [3, 4], art: ['.ee.........', 'eeeww.......', '.ewwwwww....', 'wwwwkwwwwwww', 'wwwwwwwwwwwe', 'wwwwwwwwwwwe', '.wwwwwwwwk..', '..wwwww.....'] },
+  fox: { at: [3, 5], art: ['.e..e.......', '.ee.ee......', '.eeeee......', 'eeeeeee.....', 'eeeekeeee...', 'eeeeeeeeeeek', 'wwwwwwwwww..', '.wwwwww.....'] },
+  ant: { at: [3, 5], art: ['......e....', '.....e.e...', '....e...e..', '..eeeee....', '.eeeeeee...', 'eeeweeeee..', 'eeeeeeeeee.', '.eeeeeek.e.', '..eee..ee..'] },
+  yak: { at: [3, 5], art: ['...ww......', '..w..w.....', '.eee..w....', 'eeeeeee....', 'eeekeeeee..', 'eeeeeeeeee.', 'eeeeeeeeeee', '.ssseeeeew.', '.s.s.sss...'] },
+  emu: { at: [2, 8], art: ['.sss......', 'seees.....', 'eewewww...', 'eeeeewww..', '.eee......', '..ee......', '..ee......', '..ee......', '..ee......'] },
+  olm: { at: [4, 3], art: ['e.e.........', '.e.wwwwww...', 'ee.wwwwwwww.', '.ewwwwwwwwww', 'e.wwwwwwwww.', '.e..wwwwww..'] },
+  eel: { at: [4, 3], art: ['...eeeeee....', '.eeeeewkee...', 'eeeeeeeeeeee.', 'eeeeekkkkkkee', 'eeeeeeeeeee..', '..eeeeeeee...'] },
+  cod: { at: [4, 4], art: ['....eeee.....', '..eeeeeeee...', '.eeeeewwke...', 'eeeeeewwwee..', 'eeeeeeeeeeekk', 'wwwwwwwwwwkk.', '.wwwwwwwww...', '....w..w.....'] },
+  bat: { at: [3, 6], art: ['.e.........', '.ee........', '.ese.......', '.esse......', '.eeeee.....', 'eeeeeeee...', 'eekeeeeee..', 'eeeeeeeee..', '.eeeewe....'] },
+  asp: { at: [4, 3], art: ['.eeee..........', 'eeeeeee........', 'eeekeeeeee.....', 'eeeeeeeeeeee...', 'eeeeeeeeeee.ww.', '.eeeee.......w.w'] },
+  fly: { at: [3, 5], art: ['..k.k....', '..eee....', '.ewwwe...', 'ewwwwwe..', 'ewwwkwe..', 'ewwwwwe..', '.ewwwe...', '..eke....', '..k.k....'] },
 };
 const INK = { k: K, w: W, e: E, s: S };
-// a head drawn at (x, y), facing right (dir 1) or left, or from behind
-function sprite(scr, animal, x, y, dir = 1, back = false) {
-  const rows = HEADS[animal] || HEADS.owl, cx = 3;
-  rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[i]; if (ch === '.') continue; scr.set(x + (i - cx) * dir, y + j - 4, back && ch !== 'k' ? E : INK[ch]); } });
+// a head's pixels [dx, dy, colour] facing right, from its anchor; and smaller copies for the crowd (each cell of the
+// small one takes the colour most of its square has)
+const cache = new Map();
+function pixelsOf(animal, scale = 1) {
+  const key = `${animal}:${scale}`; if (cache.has(key)) return cache.get(key);
+  const H = HEADS[animal] || HEADS.owl, full = [];
+  H.art.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') full.push([x - H.at[0], y - H.at[1], INK[row[x]]]); });
+  let out = full;
+  if (scale < 1) { const cells = new Map(); for (const [x, y, c] of full) { const k = `${Math.floor(x * scale)},${Math.floor(y * scale)}`, m = cells.get(k) || {}; m[c] = (m[c] || 0) + 1; cells.set(k, m); }
+    out = [...cells].map(([k, m]) => { const [x, y] = k.split(',').map(Number), c = Object.entries(m).filter(([cc]) => +cc !== K).sort((p, q) => q[1] - p[1])[0]; return c ? [x, y, +c[0]] : null; }).filter(Boolean); }
+  cache.set(key, out); return out;
 }
-// a figure's head, the way the figure faces (its hands lead)
-function head(scr, animal, j, back = false) {
-  const lead = j[HB][0] + j[HF][0] - 2 * j[NECK][0], dir = lead < 0 ? -1 : lead > 0 ? 1 : j[HEAD][0] >= j[NECK][0] ? 1 : -1;
-  sprite(scr, animal, j[HEAD][0], j[HEAD][1], dir, back);
+// a figure's head, turned: facing `dir` when upright; lying along the body (face up) when the body is down; upside
+// down when the figure is (a slam in the air)
+function headFor(animal, j, dir) {
+  const px = pixelsOf(animal), dx = j[NECK][0] - j[HIP][0], dy = j[NECK][1] - j[HIP][1];
+  if (Math.abs(dy) < Math.abs(dx)) return dx < 0 ? px.map(([x, y, c]) => [y, -x, c]) : px.map(([x, y, c]) => [-y, -x, c]); // lying: the top of the head away from the hips, the face up
+  if (dy > 2) return px.map(([x, y, c]) => [x * dir, -y, c]); // upside down
+  return px.map(([x, y, c]) => [x * dir, y, c]);
 }
 const hash = (n) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; return ((Math.imul(x, 0xc2b2ae35) ^ (x >>> 16)) >>> 0) / 4294967296; };
 const animalAt = (r) => ANIMALS[Math.floor(r * ANIMALS.length) % ANIMALS.length];
-// a crowd head, three pixels across, with what marks its animal: ears, tufts, horns, antennae, a beak, a snout
-const MARKS = { owl: [[-1, -1], [1, -1]], bat: [[-1, -2], [1, -2], [-1, -1], [1, -1]], fox: [[-1, -1], [1, -1]], yak: [[-2, 0, W], [2, 0, W]], ant: [[-2, -2], [2, -2], [-1, -1], [1, -1]],
-  fly: [[-2, -1, W], [2, -1, W]], emu: [[2, 1, E], [3, 1, E]], hog: [[2, 1, E]], cod: [[2, 2, E]], eel: [[2, 1, K]], asp: [[3, 2, W]], olm: [[-2, 1, E]] };
-function crowdHead(scr, x, y, animal, face) {
-  scr.rect(x - 1, y, 3, 3, face);
-  for (const [dx, dy, c] of MARKS[animal] || []) scr.set(x + dx, y + dy, c ?? face);
+// a small head in the crowd, facing left or right (outlined when it is near the camera)
+function crowdHead(scr, x, y, animal, dir, scale, outline) {
+  const px = pixelsOf(animal, scale);
+  if (outline) for (const [dx, dy] of px) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(x + dx * dir + ox, y + dy + oy, K);
+  for (const [dx, dy, c] of px) scr.set(x + dx * dir, y + dy, c);
 }
 
 // ---------- the room ----------
@@ -288,7 +294,7 @@ function room(scr, sec, hype) {
   for (let row = 0; row < 4; row++) for (let i = 0; i < 28; i++) {
     const n = row * 40 + i, r = hash(n), x = (i * 6 + row * 3 + Math.floor(r * 3)) % 168 - 4, by = 12 + row * 8;
     const up = hype > 0.35 + r * 0.6, bob = Math.round(wave(sec, 2 + r * 3 + hype * 6, r * 9) * (0.5 + hype * 1.5)) - (up ? 1 : 0);
-    scr.rect(x - 2, by + bob, 5, 6, r > 0.5 ? S : row >= 2 ? E : S); crowdHead(scr, x, by - 3 + bob, animalAt(hash(n + 7)), r > 0.45 + row * 0.1 - hype * 0.3 ? E : W);
+    scr.rect(x - 2, by + bob, 5, 6, r > 0.5 ? S : row >= 2 ? E : S); crowdHead(scr, x, by - 2 + bob, animalAt(hash(n + 7)), hash(n + 3) > 0.5 ? 1 : -1, 0.45, false);
     if (up && wave(sec, 5 + r * 4, r * 7) > -0.3) { scr.rect(x - 3, by - 5 + bob, 1, 3, W); scr.rect(x + 3, by - 5 + bob, 1, 3, W); }
   }
   scr.rect(0, 43, SW, 2, S);
@@ -313,7 +319,7 @@ function frontCrowd(scr, sec, hype) {
   for (let i = 0; i < 12; i++) {
     const r = hash(i + 500), x = i * 14 + Math.floor(r * 6) - 2; if (x > 50 && x < 110) continue;
     const jump = Math.round(Math.max(0, wave(sec, 4 + r * 3 + hype * 4, r * 11)) * hype * 3), y = 103 - jump;
-    sprite(scr, animalAt(hash(i + 900)), x, y - 1, 1, true); scr.rect(x - 7, y + 4, 15, 10, S); scr.rect(x - 2, y - 5, 4, 1, E); // (a rim of light off the mat)
+    scr.rect(x - 7, y + 4, 15, 10, S); crowdHead(scr, x, y, animalAt(hash(i + 900)), hash(i + 77) > 0.5 ? 1 : -1, 0.6, true);
     if (hype > 0.55 + r * 0.4) { scr.rect(x - 8, y - 6, 2, 9, S); scr.rect(x + 7, y - 6, 2, 9, S); }
   }
 }
@@ -324,7 +330,7 @@ function desk(scr, sec, hype, cast) {
   for (const [i, x] of [[0, 68], [1, 92]]) {
     const up = hype > 0.8 && wave(sec, 5, i * 2) > -0.3, y = 96 - (up ? 3 : hype > 0.45 ? 1 : 0) + Math.round(wave(sec, 2.5 + hype * 5, i) * 0.5);
     scr.rect(x - 7, y + 4, 15, 9, K); scr.rect(x - 6, y + 5, 13, 8, i ? E : S); // (shoulders, from behind)
-    sprite(scr, cast.desk[i], x + Math.round(wave(sec, 0.9 + i * 0.5, i * 3)), y, i ? -1 : 1, true); scr.rect(x - 4, y - 2, 9, 1, K); // (the headset band)
+    crowdHead(scr, x + Math.round(wave(sec, 0.9 + i * 0.5, i * 3)), y - 1, cast.desk[i], wave(sec, 0.4, i * 2) > 0.6 ? (i ? 1 : -1) : i ? -1 : 1, 0.75, true); // (facing the mat, turning to each other to talk)
     if (up) { scr.rect(x - 8, y - 4, 2, 8, W); scr.rect(x + 7, y - 4, 2, 8, W); } else scr.rect(x + (wave(sec, 3, i) > 0 ? 6 : -8), y + 5, 3, 2, W); // (a hand talking)
   }
 }
@@ -340,6 +346,8 @@ function callText(call, who) {
 }
 // the poses drawn for a key (the tests check every hold has both of its own)
 export const hasPose = (key) => !!PAIRS[key];
+// (for the lab and the checks: a head's pixels, facing right)
+export const headPixels = (animal, scale = 1) => pixelsOf(animal, scale);
 const centred = (scr, str, y, c) => scr.text(str, Math.round((SW - textWidth(str)) / 2), y, c);
 // the status bar: each packer's score at their edge of the screen, their names inward, the clock between them; under
 // it the play-by-play, centred (before the match, it turns over to their lifetime records)
@@ -358,9 +366,11 @@ function overlay(scr, f, who, sec) {
   // live
   if (wave(sec, 4, 0) > -0.5) scr.disc(SW - 26, 7, 1, W); scr.text(t('tv.live'), SW - 22, 5, W);
 }
-// before the match: the title over the mat, the two packers, their animals and lifetime records
+// before the match: the title over the mat, the two packers, their animals, lifetime records and streaks (W3: three
+// straight wins, L2: two straight losses)
 function titleCard(scr, who) {
-  const line = (i) => `${short(who.names[i])} · ${t(`packing.animal.${who.animals[i]}`).toUpperCase()} ${rec(who.records[i])}`.replace('·', '-');
+  const streak = (n) => (n > 0 ? t('tv.streak.won', { n }) : n < 0 ? t('tv.streak.lost', { n: -n }) : '');
+  const line = (i) => `${short(who.names[i])} - ${t(`packing.animal.${who.animals[i]}`).toUpperCase()} ${rec(who.records[i])} ${streak(who.streaks[i] || 0)}`.trim();
   const lines = [t('tuner.packing').toUpperCase(), line(0), t('tv.vs').toUpperCase(), line(1)], w = Math.max(...lines.map((l) => textWidth(l))) + 10, x = Math.round((SW - w) / 2);
   scr.rect(x, 47, w, 29, K); scr.rect(x, 47, w, 1, W); scr.rect(x, 75, w, 1, E);
   lines.forEach((l, i) => centred(scr, l, 50 + i * 6, i === 0 ? W : i === 2 ? S : E));
@@ -395,7 +405,7 @@ function commercial(scr, b, k, sec) {
 // records } of the two packers (records: their lifetime [wins, losses] before the match).
 export function packingChannel(bc, who) {
   const cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'] };
-  who = { names: who.names, animals: who.names.map((n, i) => who.animals?.[i] || animalAt(hash(String(n).length * 31 + i))), records: who.records || [] };
+  who = { names: who.names, animals: who.names.map((n, i) => who.animals?.[i] || animalAt(hash(String(n).length * 31 + i))), records: who.records || [], streaks: who.streaks || [] };
   return {
     total: bc.total,
     draw(scr, sec) {
@@ -406,7 +416,8 @@ export function packingChannel(bc, who) {
       const P = packers(b, k, sec);
       referee(scr, b, k, sec, hype, cast.ref); // (behind the packers, even down at the shoulders for a pin)
       const order = P.front === 1 ? [0, 1] : [1, 0];
-      for (const i of order) { const j = snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype)); figure(scr, j, LOOK, Z); head(scr, who.animals[i], j); }
+      const J = [0, 1].map((i) => snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype)));
+      for (const i of order) { const me = J[i][HIP][0], them = J[1 - i][HIP][0], dir = them > me ? 1 : them < me ? -1 : i ? -1 : 1; figure(scr, J[i], LOOK, Z, headFor(who.animals[i], J[i], dir)); } // (facing each other)
       frontCrowd(scr, sec, hype);
       if (b.scene === 'pre') titleCard(scr, who);
       desk(scr, sec, hype, cast); overlay(scr, f, who, sec);

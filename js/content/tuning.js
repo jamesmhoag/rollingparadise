@@ -91,5 +91,11 @@ export const TUNING = {
     holdMax: 4.8, // longest
     quick: 0.25, // share of shoots decided fast (well under the shortest wriggle)
     pace: 1, // playback speed of the broadcast
+    // the odds (run.js, packingPrice): from the streaks, or the records when the streaks are level
+    streakEdge: 0.4, // how far the odds lean to the packer on the better streak, at most
+    streakScale: 4, // the streak gap that leans them three quarters of that way
+    recordEdge: 0.2, // how far they lean to the better record when the streaks are level, at most
+    recordScale: 12, // the record gap (wins less losses) that leans them three quarters of that way
+    trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
   },
 };
