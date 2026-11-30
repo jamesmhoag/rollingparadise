@@ -1,6 +1,7 @@
 // The floor: a map of places to visit between bouts, each opening as a panel.
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
+import { devShopRow } from './dev.js';
 import { packingChannel, testCard } from './channels/packing.js';
 import { broadcast } from '../sport/packing.js';
 import { holdUp } from './spin.js';
@@ -70,6 +71,9 @@ export function hubScene(root) {
   const spot = (k) => { const [x, y, w, hh] = P[k]; return { x: x + w / 2 - 15, y: y + hh - 34 }; };
   const stand = (k) => { const p = spot(k); me.style.transform = `translate(${p.x}px, ${p.y}px)`; };
   let walking = false;
+  // the Dodgy Corner, searched (and, in developer mode, searched again: the DEV panel's reroll)
+  function searchCorner() { const id = R.searchFloor(run, app.meta); if (!id) return toast(t('floor.search.again')); if (id === 'none') { render(); return toast(t('floor.search.nothing')); } if (id === 'bone') { render(); return foundBonePanel(); } if (id === 'claim') { render(); const got = run.fs.foundClaim; run.fs.foundClaim = null; return foundClaimPanel(got); } if (run.pendingCard) { render(); return walletFullPanel(); } toast(t('floor.search.found', { card: D.CARDS[id].name })); render(); }
+  app.devHooks = { corner: () => { R.devUnsearch(run); searchCorner(); } };
   function visit(k, fn) { if (walking) return; if (at.k === k) return fn(); walking = true; at.k = k; stand(k); me.classList.add('walk'); setTimeout(() => { walking = false; me.classList.remove('walk'); fn(); }, 720); }
   for (const [k, [x, y, w, hh]] of Object.entries(P)) {
     const kind = /^t\d/.test(k) ? 'table' : k;
@@ -107,7 +111,7 @@ export function hubScene(root) {
     const open = fs.book.events.filter((e) => e.bet && !e.done).length;
     out.push({ k: 'book', ico: '🏇', name: t('floor.book.name'), sub: open ? t('floor.book.riding', { n: open }) : t('floor.book.sub'), tip: t('floor.book.tip'), on: () => bookPanel() });
     out.push({ k: 'search', cls: fs.searched ? 'done' : '', ico: '🔎', name: t('floor.search.name'), sub: t(fs.searched ? 'floor.search.done' : 'floor.search.sub'), tip: t('floor.search.tip'),
-      on: () => { const id = R.searchFloor(run, app.meta); if (!id) return toast(t('floor.search.again')); if (id === 'none') { render(); return toast(t('floor.search.nothing')); } if (id === 'bone') { render(); return foundBonePanel(); } if (id === 'claim') { render(); const got = run.fs.foundClaim; run.fs.foundClaim = null; return foundClaimPanel(got); } if (run.pendingCard) { render(); return walletFullPanel(); } toast(t('floor.search.found', { card: D.CARDS[id].name })); render(); } });
+      on: () => searchCorner() });
     out.push({ k: 'kit', ico: '🎒', name: t('floor.kit.name'), sub: t('floor.kit.sub', { dice: run.dice.length, tricks: run.tricks.length, cards: run.cards.length }), tip: t('floor.kit.tip'), on: () => kitPanel() });
     out.push({ k: 'exit', cls: 'exit', ico: '🚪', name: t('floor.exit.name'), sub: t('floor.exit.sub'), tip: t('floor.exit.tip'), on: () => exitPanel() });
     const up = t(run.floor < 4 ? 'floor.stairs.up' : 'floor.stairs.lift');
@@ -143,8 +147,11 @@ export function hubScene(root) {
 }
 
 // ---------- panels ----------
-const head = (title, sub) => h('div', { class: 'row between', style: { marginBottom: '12px' } }, h('div', {}, h('h2', { text: title }), h('p', { class: 'sub', text: sub })),
-  h('div', { class: 'row' }, purseEl(), btn(tx('floor.done'), () => closePanel(), null, 'small')));
+// a panel's heading, its purse and Done; for a shop (room), developer mode's row too (free prices, restock), which
+// opens the shop again on what it changed
+const head = (title, sub, room) => h('div', { style: { marginBottom: '12px' } }, h('div', { class: 'row between' }, h('div', {}, h('h2', { text: title }), h('p', { class: 'sub', text: sub })),
+  h('div', { class: 'row' }, purseEl(), btn(tx('floor.done'), () => closePanel(), null, 'small'))),
+  room ? devShopRow(room, () => { closePanel(true); SHOPS[room](); rerender(); }) : null);
 let purseNum = null;
 function purseEl() { purseNum = h('b', { class: 'num gold-t' }); tween(purseNum, app.run.purse, cents); return h('span', { class: 'stat' }, h('em', { text: tx('result.purse') }), purseNum); }
 function after(render) { return () => { render(); if (purseNum) tween(purseNum, app.run.purse, cents); rerender(); }; }
@@ -156,6 +163,8 @@ const leftTag = (n) => `<span class="left dim">${tx('shop.left', { n })}</span>`
 const stocked = (el, open, n, cost) => { el.classList.toggle('locked', !open || n <= 0); el.lastChild.classList.toggle('off', !open || n <= 0 || app.run.purse < cost); };
 function tryDo(ok, el, msg) { if (!ok) { toast(msg || tx('shop.cantAfford'), 'warn'); if (el) pulse(el, 'shake'); } return ok; }
 
+// the shops by room, for developer mode to open again after a restock
+const SHOPS = { smith: () => smithPanel(), dice: () => diceShopPanel(), trader: () => traderPanel(), exchange: () => exchangePanel(), lounge: () => loungePanel(), book: () => bookPanel() };
 function smithPanel() {
   const run = app.run; let type = 'd6', melt = [], dyes = [], last = null;
   const sizes = h('div', { class: 'row wrap' }), pouch = h('div', { class: 'dicebox list' }), volume = h('p', { class: 'sub' }), castLine = h('p', {});
@@ -201,7 +210,7 @@ function smithPanel() {
       ...last.log.map((l) => h('p', { class: l.missed ? 'dim' : '', html: tx('floor.rolled', { name: l.name, join: l.rolls.join(', '), text: l.text, join2: l.after.join(' ') }) }))] : []));
   }
   render();
-  openPanel(h('div', {}, head('Diesmith', tx('floor.melts-your-dice-down')),
+  openPanel(h('div', {}, head('Diesmith', tx('floor.melts-your-dice-down'), 'smith'),
     h('div', { class: 'cols2' },
       h('div', {}, h('span', { class: 'cap', text: tx('floor.size-to-cast') }), sizes, h('span', { class: 'cap', text: tx('floor.your-pouch-pick-dice') }), pouch, volume, castLine),
       h('div', {}, h('span', { class: 'cap', text: t('smith.dyes', { n: D.MELT.maxDyes }) }), dyeBox, chosen, rollLine, go, result))), { wide: true });
@@ -221,7 +230,7 @@ function diceShopPanel() {
     if (!R.diceShop(run).length) syncList(shelf, [{ k: 0 }], (x) => x.k, () => h('p', { class: 'sub', text: tx('floor.sold-out-until-the') }));
   }
   render();
-  openPanel(h('div', {}, head(tx('tuner.rooms.dice'), tx('floor.plain-dice-in-glass')), shelf));
+  openPanel(h('div', {}, head(tx('tuner.rooms.dice'), tx('floor.plain-dice-in-glass'), 'dice'), shelf));
 }
 
 function trickItem(run, getT) {
@@ -258,7 +267,7 @@ function traderPanel() {
     swapText(restockBtn, tx('floor.restock', { restockCost: cents(R.restockCost(run)) })); restockBtn.classList.toggle('off', run.purse < R.restockCost(run));
   }
   render(); onBook(mine, render);
-  openPanel(h('div', {}, head(tx('tuner.rooms.trader'), tx('floor.tricks-that-match-your')),
+  openPanel(h('div', {}, head(tx('tuner.rooms.trader'), tx('floor.tricks-that-match-your'), 'trader'),
     h('div', { class: 'cols2' }, h('div', { class: 'col' }, h('div', { class: 'row between' }, h('span', { class: 'cap', text: tx('floor.on-the-shelf-5', { bought: fs.bought }) }), restockBtn), shelf, h('span', { class: 'cap', text: tx('floor.foil-packs-better-sets') }), packs, pulledWrap, secretWrap), h('div', { class: 'col' }, h('div', { class: 'row between book-head' }, h('span', { class: 'cap', text: tx('floor.your-book') }), bookBar()), mine))), { wide: true });
 }
 
@@ -274,7 +283,7 @@ function exchangePanel() {
         stocked(el, open, n, cost); });
   }
   render();
-  openPanel(h('div', {}, head(tx('tuner.rooms.exchange'), tx('floor.your-purse-is-changed')),
+  openPanel(h('div', {}, head(tx('tuner.rooms.exchange'), tx('floor.your-purse-is-changed'), 'exchange'),
     h('span', { class: 'cap', text: tx('floor.standard-chips-on-this') }),
     h('div', { class: 'row wrap', style: { margin: '8px 0 14px' } }, D.DENOMS.map((d) => h('div', { class: `box row ${run.floor < d.floor ? 'off' : ''}`, tip: () => `${chipTip({ kind: 'std', value: d.value })}${run.floor < d.floor ? `<p class="bad">${d.floor >= D.ASCENT_FLOOR ? tx('floor.dealt-in-the-paradise') : tx('floor.dealt-from-floor', { floor: d.floor })}</p>` : ''}` }, chipEl({ kind: 'std', value: d.value }), h('span', {}, `${d.value}¢`, h('small', { class: 'dim', text: run.floor < d.floor ? `  floor ${d.floor}` : '' }))))),
     h('p', { class: 'sub', style: { marginBottom: '12px' }, text: tx('floor.a-big-chip-pays') }),
@@ -300,7 +309,7 @@ function loungePanel() {
     el.lastChild.classList.toggle('off', n <= 0 || run.purse < cost);
   }
   render();
-  openPanel(h('div', {}, head('Lounge', L.happy ? tx('floor.happy-hour-everything-is') : tx('floor.loosen-up-before-your')), list, refill, mine));
+  openPanel(h('div', {}, head('Lounge', L.happy ? tx('floor.happy-hour-everything-is') : tx('floor.loosen-up-before-your'), 'lounge'), list, refill, mine));
 }
 
 // The Sports Book: a wall of TVs, one per game on offer. A set is off until you bet on its game; then it comes on and
@@ -340,7 +349,7 @@ function bookPanel() {
   }
   for (const r of rows) tune(r, true);
   render();
-  openPanel(h('div', {}, head(tx('tuner.book'), tx('floor.are-you-here-to')),
+  openPanel(h('div', {}, head(tx('tuner.book'), tx('floor.are-you-here-to'), 'book'),
     h('div', { class: 'row', style: { marginBottom: '12px' } }, h('span', { class: 'cap', text: tx('floor.stake-per-ticket') }), btn('−', () => setStake(stake / 2), null, 'small'), stakeNum, btn('+', () => setStake(stake * 2), null, 'small'), btn(tx('floor.min'), () => setStake(B.min), null, 'small'), btn(tx('floor.10-of-purse'), () => setStake(run.purse * 0.1), null, 'small'), btn(tx('floor.half'), () => setStake(run.purse / 2), null, 'small'),
       h('span', { class: 'dim', text: tx('floor.minimum-on-this-floor', { min: cents(B.min) }) })), h('div', { class: 'book-wall' }, rows.map((r) => r.el))), { wide: true });
 }

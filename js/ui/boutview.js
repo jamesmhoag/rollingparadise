@@ -19,6 +19,8 @@ import { diceHtml, trickItem, bonusNeed, needCond } from './trickcard.js';
 import { sfx } from './sfx.js';
 import { bookBar, bookView, onBook, pouchBar, pouchView, onPouch } from './bookbar.js';
 import { t as tx } from '../text.js';
+import { devBoutBar } from './dev.js';
+import { decideBout } from '../run.js';
 
 // the table: the House's phase track runs along the top edge (y 100-124), the positions below it, and between them
 // the Pit (right under the House's arms), each Roller's pot, and the ledger of bids and tapped pieces
@@ -355,6 +357,8 @@ export function boutScene(root, bout, ctx, onDone) {
   const fcLayer = h('div', { class: 'fc-layer' }); // fee forecasts and Debt tags over the stacks
   root.append(...frameEls, layer, fcLayer, arms[0].el, arms[1].el, phaseCall, banner);
   if (ctx?.test) root.append(testTools());
+  // developer mode: win or lose it now (mid-resolve, it ends when the step playing is done), or play without limits
+  else { const dev = devBoutBar(bout, (win) => { if (bout.over) return; decideBout(bout, ctx, { win }); if (!ui.playing) finish(); }, () => { sync(); hint(); }); if (dev) root.append(dev); }
   // table-sized weather: a see-through sheet over each position (snow for a Blizzard, light for the Sun or Moon)
   const weatherEls = bout.sides.map((s, si) => { const a = cellPos(si, si === 0 ? s.rows - 1 : 0, 0), w = s.rows * cw[si];
     const el = h('div', { class: 'weather', style: { left: a.x + 'px', top: TOP + 'px', width: w + 'px', height: s.dims.cols * CH + 'px' } },

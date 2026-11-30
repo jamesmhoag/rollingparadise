@@ -7,6 +7,13 @@
 //                     with the tilts and Double Down you have set, then the usual settlement: pick your prize as if you
 //                     had played it. A cleared table opens the next one, so a Double Down on the second works as in play
 //
+//   in a shop         a DEV row under the heading: Free (every price 0 while it is on), Restock (the shop as if you
+//                     had just walked in), +10,000¢; in the Sports Book, New games (fresh odds, Prize Packing always
+//                     on, open tickets refunded) and End live games (the TVs jump to the final whistle and settle)
+//   in a bout         a DEV bar: Win it or Lose it now (settled as usual), and Free moves (no limit on draws, rolls
+//                     or bids this bout)
+//   the DEV panel     also Free, and the Dodgy Corner searched again (what it gave you taken back first)
+//
 // Nothing here changes the content or the rules: it sets up a run's state and calls the same settlement the game does.
 import { h, btn, toast, openPanel, closePanel, guided } from './core.js';
 import { numIn } from './form.js';
@@ -32,6 +39,8 @@ export function devPanel(redraw = () => {}) {
     h('div', { class: 'b-field' }, h('label', { text: t('dev.purse') }), purse, btn(t('dev.set'), () => { run.purse = want.v; done(t('dev.purse.done', { purse: cents(run.purse) })); }, null, 'small go')),
     h('div', { class: 'row wrap' }, ...[100, 1000, 10000, 1000000].map((n) => btn(`+${cents(n)}`, () => { run.purse += n; done(t('dev.purse.done', { purse: cents(run.purse) })); }, null, 'small'))),
     onFloor ? h('div', { class: 'b-field' }, h('label', { text: t('dev.floor') }), h('div', { class: 'row' }, ...[1, 2, 3, 4].map((f) => btn(String(f), () => { R.enterFloor(run, f); closePanel(true); R.saveRun(run); toast(t('dev.floor.done', { name: D.FLOORS[f].name })); app.nav.hub(); }, null, `small ${f === run.floor ? 'on' : ''}`)))) : null,
+    h('div', { class: 'b-field' }, h('label', { text: t('dev.free') }), freeBtn(() => done(t(R.devFree(run) ? 'dev.free.on' : 'dev.free.off')))),
+    onFloor && app.devHooks?.corner ? h('div', { class: 'b-field' }, h('label', { text: t('dev.corner') }), btn(t('dev.corner.reroll'), () => { closePanel(true); app.devHooks.corner(); R.saveRun(run); redraw(); }, t('dev.corner.tip'), 'small')) : null,
     onFloor && !R.bossReady(run) ? h('div', { class: 'b-field' }, h('label', { text: t('dev.boss') }), btn(t('dev.boss.seat'), () => { run.fs.bossOpen = true; done(t('dev.boss.done', { name: run.fs.boss.opp.name })); }, null, 'small')) : null,
     h('div', { class: 'row' }, btn(t('dev.close'), () => closePanel(), null, 'small'))));
 }
@@ -44,4 +53,31 @@ export function devPrepRow(prep) {
   const row = h('div', { class: 'row dev-row' }, h('span', { class: 'cap', text: t('dev.btn') }), h('label', { class: 'sub', text: t('dev.lost') }), lost,
     btn(t('dev.clear'), () => go(true), null, 'small go'), btn(t('dev.lose'), () => go(false), null, 'small danger'));
   return guided(row, 'dev');
+}
+
+// Free purchases, on or off (every shop price is 0 while it is on)
+function freeBtn(then) {
+  const run = app.run, b = btn(t(R.devFree(run) ? 'dev.free.on' : 'dev.free.off'), () => { R.setDevFree(run, !R.devFree(run)); then(); }, t('dev.free.tip'), `small dev-toggle${R.devFree(run) ? ' on' : ''}`);
+  return b;
+}
+// under a shop's heading: Free, Restock (where the shop has stock), +10,000¢, and in the Sports Book its games.
+// `reopen` opens the shop again on what changed. Nothing when developer mode is off.
+export function devShopRow(room, reopen) {
+  const run = app.run; if (!devOn() || !run?.fs) return null;
+  const did = (msg) => { R.saveRun(run); toast(msg); reopen(); };
+  const row = h('div', { class: 'row dev-row dev-shop' }, h('span', { class: 'cap', text: t('dev.btn') }), freeBtn(() => did(t(R.devFree(run) ? 'dev.free.on' : 'dev.free.off'))),
+    R.devRestockable(room) && room !== 'book' ? btn(t('dev.restock'), () => { R.devRestock(run, room); did(t('dev.restock.done')); }, t('dev.restock.tip'), 'small') : null,
+    room === 'book' ? btn(t('dev.book.new'), () => { R.devRestock(run, 'book'); did(t('dev.book.new.done')); }, t('dev.book.new.tip'), 'small') : null,
+    room === 'book' ? btn(t('dev.book.end'), () => { const n = R.devEndGames(run); did(t('dev.book.end.done', { n })); }, t('dev.book.end.tip'), 'small') : null,
+    btn(`+${cents(10000)}`, () => { run.purse += 10000; did(t('dev.purse.done', { purse: cents(run.purse) })); }, null, 'small'));
+  return guided(row, 'dev');
+}
+// in a bout (not the test table): Win it, Lose it, Free moves. decide(win) ends the bout as the table would; `sync`
+// shows the change
+export function devBoutBar(bout, decide, sync) {
+  if (!devOn() || !app.run) return null;
+  const me = bout.sides[0], free = btn(t('dev.bout.free'), () => { me.free = !me.free; free.classList.toggle('on', !!me.free); toast(t(me.free ? 'dev.bout.free.on' : 'dev.bout.free.off')); sync(); }, t('dev.bout.free.tip'), `small dev-toggle${me.free ? ' on' : ''}`);
+  const bar = h('div', { class: 'row dev-row dev-bout' }, h('span', { class: 'cap', text: t('dev.btn') }),
+    btn(t('dev.bout.win'), () => decide(true), t('dev.bout.win.tip'), 'small go'), btn(t('dev.bout.lose'), () => decide(false), t('dev.bout.lose.tip'), 'small danger'), free);
+  return guided(bar, 'dev');
 }

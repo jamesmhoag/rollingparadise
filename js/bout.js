@@ -197,6 +197,9 @@ export const sunny = (s) => (s.sky || []).some((o) => o.kind === 'sun');
 // a Ghost haunts a row: no trick aims at it
 export const haunted = (b, side) => new Set((b.creatures || []).filter((cr) => cr.kind === 'ghost' && cr.side === side.idx && !cr.gone && cr.arrive <= b.turn && cr.r >= 0).map((cr) => cr.r));
 export const tipOf = (s, k) => Math.max(0, s.tip[k] + (occBonus(s)[k] || 0) + (s.turnBonus[k] || 0) + cardStat(s, k)); // T2 focus adds to the TIPs (occBonus)
+// how many draws, rolls or bids a side may make this turn: its TIP, or no limit with developer mode's free moves
+// (s.free; the rewards for what is left unused still count from the TIP)
+export const capOf = (s, k) => (s.free ? Infinity : tipOf(s, k));
 // Charisma, Cunning and Conviction: what occupying rows earns (occBonus) plus gear (a jacket: s.c) and food or a sip
 export const cOf = (s, k) => Math.max(0, (occBonus(s)[k] || 0) + (s.c[k] || 0) + (s.turnBonus[k] || 0) + cardStat(s, k));
 
@@ -585,7 +588,7 @@ export function biddable(s) { const out = []; for (let r = 0; r < s.rows; r++) f
 // Is the phase's one required action possible at all? If not, the phase can be closed without it.
 export function canAct(b, s, phase = b.phase) {
   if (phase === 'aim') return trayPlaceable(s) || s.run.some((e) => e.state === 'bid' && (needsTarget(e) || TRICKS[e.trick.id].approach !== 'none') && validTargets(b, s, e).length > 1);
-  if (phase === 'draw') return s.book.length > 0 && tipOf(s, 'trickery') > 0;
+  if (phase === 'draw') return s.book.length > 0 && capOf(s, 'trickery') > 0;
   if (phase === 'roll') return canThrowAny(s);
   if (phase === 'bid') return (s.run.some(loose) || revivable(b, s).length > 0) && biddable(s).length > 0;
   return false;
@@ -594,7 +597,7 @@ export const placedThisTurn = (b, s) => s.run.some((e) => e.dice.some((d) => d.t
 // Dice in the roll are kept: each Bluff you put at least one on a trick (when one fits), and the rest stay in the
 // roll, keeping their values, turn after turn, to pick from later, like tricks waiting on your Run (never rerolled).
 export const trayPlaceable = (s) => s.tray.some((d) => s.run.some((e) => fitsOn(d, e)));
-export const canThrowAny = (s) => !s.thrown && tipOf(s, 'proficiency') > 0 && s.run.some(roomOn) && (flippable(s).length > 0 || s.pouch.length > 0);
+export const canThrowAny = (s) => !s.thrown && capOf(s, 'proficiency') > 0 && s.run.some(roomOn) && (flippable(s).length > 0 || s.pouch.length > 0);
 // The dice a trick's Bonus reads: the first `count` on it of its own die size (a flipped chip counts as any size).
 export function bonusDice(e) { const def = defOf(e.trick), sz = sizeOn(e); if (sz && sz !== def.die) return []; return e.dice.slice(0, def.count); }
 // Bonus dice still wanted on a trick
@@ -793,7 +796,7 @@ export function canRevive(b, s, uid, r, c) {
   if (!s.tapped.tricks.some((x) => x.trick.uid === uid)) return tx('feed.revive-not-tapped');
   if ((s.revive || []).some((x) => x.uid === uid)) return tx('feed.revive-already-bid');
   if (restorePlan(b, s).tricks.includes(uid)) return tx('feed.revive-already-restoring');
-  if (s.used.bid >= tipOf(s, 'ingenuity')) return tx('table.no-bids-left-this-2');
+  if (s.used.bid >= capOf(s, 'ingenuity')) return tx('table.no-bids-left-this-2');
   const ch = r == null ? null : bidChip(s, r, c);
   if (r != null && !ch) return tx('feed.only-an-uncovered-standard');
   if (ch && !spare(s, ch)) return tx('feed.that-would-bid-your');
@@ -892,7 +895,7 @@ export function nextTurn(b) { if (b.phase !== 'drink' || b.over) return false; c
 const phaseGate = (b, want) => (b.phase === want ? null : PHASES.indexOf(b.phase) < PHASES.indexOf(want) ? tx('feed.lock-in-your-s', { PHASES: PHASES[PHASES.indexOf(want) - 1] }) : tx('feed.is-over-for-this', { v: want === 'draw' ? 'Drawing' : want === 'roll' ? 'Rolling' : 'Bidding' }));
 export function canDraw(b, s, uid) {
   const gate = phaseGate(b, 'draw'); if (gate) return gate;
-  if (s.used.draw >= tipOf(s, 'trickery')) return tx('feed.no-draws-left-this');
+  if (s.used.draw >= capOf(s, 'trickery')) return tx('feed.no-draws-left-this');
   if (!s.book.some((t) => t.uid === uid)) return tx('feed.that-trick-is-in');
   return null;
 }
@@ -950,14 +953,14 @@ export function canRollOut(b, s, dieId) {
   const gate = phaseGate(b, 'roll'); if (gate) return gate;
   if (s.thrown) return tx('table.you-have-rolled-this');
   if (!s.pouch.some((d) => d.id === dieId)) return tx('feed.that-die-has-already');
-  if (s.used.roll >= tipOf(s, 'proficiency')) return tx('feed.no-rolls-left-this');
+  if (s.used.roll >= capOf(s, 'proficiency')) return tx('feed.no-rolls-left-this');
   return null;
 }
 // dieIds: dice from the Pouch; flips: [{r,c}] stacks whose top chip is flipped. All land in the roll together.
 export function canThrow(b, s, dieIds = [], flips = []) {
   const gate = phaseGate(b, 'roll'); if (gate) return gate;
   if (s.thrown) return tx('table.you-have-rolled-this');
-  const n = dieIds.length + flips.length, max = tipOf(s, 'proficiency');
+  const n = dieIds.length + flips.length, max = capOf(s, 'proficiency');
   if (!n) return tx('feed.pick-at-least-one-2');
   if (n > max) return tx('feed.you-can-roll-this', { max });
   if (dieIds.some((id) => !s.pouch.some((d) => d.id === id))) return tx('feed.that-die-is-not');
@@ -1008,7 +1011,7 @@ export function canFlip(b, s, r, c) {
   if (s.thrown) return tx('table.you-have-rolled-this');
   const ch = bidChip(s, r, c);
   if (!ch || ch.kind !== 'std') return tx('table.only-an-uncovered-standard');
-  if (s.used.roll >= tipOf(s, 'proficiency')) return tx('feed.no-rolls-left-this-2');
+  if (s.used.roll >= capOf(s, 'proficiency')) return tx('feed.no-rolls-left-this-2');
   return null;
 }
 export function flip(b, s, r, c) {
@@ -1053,7 +1056,7 @@ export function bidChip(s, r, c) {
 export function canBid(b, s, e, r, c) {
   const gate = phaseGate(b, 'bid'); if (gate) return gate;
   if (e.state === 'play') return tx('table.that-trick-is-already');
-  if (s.used.bid >= tipOf(s, 'ingenuity')) return tx('table.no-bids-left-this-2');
+  if (s.used.bid >= capOf(s, 'ingenuity')) return tx('table.no-bids-left-this-2');
   if (!bidChip(s, r, c)) return tx('feed.only-an-uncovered-standard');
   return null;
 }
@@ -1101,7 +1104,7 @@ export function canBidMany(b, s, e, picks) {
   const gate = phaseGate(b, 'bid'); if (gate) return gate;
   if (!picks.length) return tx('feed.pick-up-at-least');
   if (e.state === 'play') return tx('table.that-trick-is-already');
-  if (s.used.bid + picks.length > tipOf(s, 'ingenuity')) return tx('feed.you-have-left-this', { max: Math.max(0, tipOf(s, 'ingenuity') - s.used.bid), tipOf: tipOf(s, 'ingenuity') - s.used.bid });
+  if (s.used.bid + picks.length > capOf(s, 'ingenuity')) return tx('feed.you-have-left-this', { max: Math.max(0, capOf(s, 'ingenuity') - s.used.bid), tipOf: capOf(s, 'ingenuity') - s.used.bid });
   const hand = handChips(s, picks); if (!hand) return tx('table.only-uncovered-standard-or');
   if (worth(s) - sum(hand, (x) => bidVal(x.ch)) <= 0) return tx('feed.that-would-bid-your');
   return null;

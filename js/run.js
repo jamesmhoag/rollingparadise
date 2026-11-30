@@ -89,7 +89,7 @@ export const offAt = (run, shop) => Math.max(0, ...[...cardsFor(run, 'discount',
 const punchReady = (run, shop, item) => (item == null ? null : cardsFor(run, 'punch', shop).find((id) => { const c = D.CARDS[id]; return (run.punch?.[id] || 0) >= (c.punches || 5) && (c.free === 'any' || !c.free || c.free === item); }) || null);
 export const punchesOf = (run, id) => run.punch?.[id] || 0;
 // a price at a shop, with your cards: free on a full punch card, else the best discount. item: what is bought (for punches)
-export const price = (run, shop, base, item = null) => (punchReady(run, shop, item) ? 0 : Math.max(1, Math.round(base * (1 - offAt(run, shop) / 100))));
+export const price = (run, shop, base, item = null) => (devFree(run) || punchReady(run, shop, item) ? 0 : Math.max(1, Math.round(base * (1 - offAt(run, shop) / 100))));
 // after buying at a shop: punch cards take their punch (or are spent on a free item), and memberships earned are given
 function bought(run, shop, item, cost) {
   run.punch = run.punch || {}; const freeBy = cost === 0 ? punchReady(run, shop, item) : null;
@@ -366,7 +366,7 @@ export function secretShelf(run) {
   return run.fs.secret;
 }
 export function buySecret(run, key) {
-  const it = run.fs.secret?.find((x) => x.key === key); if (!it || !memberOf(run, 'trader') || !spend(run, it.cost, tx('run.secret-shelf'))) return false;
+  const it = run.fs.secret?.find((x) => x.key === key); if (!it || !memberOf(run, 'trader') || !spend(run, devFree(run) ? 0 : it.cost, tx('run.secret-shelf'))) return false;
   if (it.die) run.dice.push(mkDie(run, it.die)); else run.tricks.push(it.trick);
   run.fs.secret = run.fs.secret.filter((x) => x !== it); return true;
 }
@@ -489,8 +489,8 @@ export function refillDrink(run) {
 
 // ---------- sports book ----------
 function oddsFor(p) { const fair = (1 / p - 1) * D.TUNING.book.houseEdge; let best = D.ODDS[D.ODDS.length - 1]; for (const o of D.ODDS) if (o[1] <= fair) { best = o; break; } return { pay: best[1], label: best[2] }; }
-function genBook(run, floor) {
-  const rng = run.rng; const events = rng.shuffle(D.SPORTS).slice(0, 5).map((sp) => {
+function genBook(run, floor, sports = null) {
+  const rng = run.rng; const events = (sports || rng.shuffle(D.SPORTS).slice(0, 5)).map((sp) => {
     let field;
     if (sp.field === 2) { const p = 0.25 + rng.next() * 0.5; const names = sp.unit === 'team' ? rng.shuffle(D.TEAM_WORDS[0]).slice(0, 2).map((a) => `${a} ${rng.pick(D.TEAM_WORDS[1])}`) : rng.shuffle(D.RACER_WORDS).slice(0, 2); field = [{ name: names[0], p }, { name: names[1], p: 1 - p }]; }
     else { const ws = Array.from({ length: sp.field }, (_, i) => Math.pow(0.72, i) * (0.6 + rng.next() * 0.8)); const tot = sum(ws); const names = rng.shuffle(D.RACER_WORDS); field = ws.map((w, i) => ({ name: names[i], p: w / tot })); }
@@ -530,6 +530,42 @@ export function settleWatched(run, key) {
   const ev = run.fs?.book.events.find((e) => e.key === key); if (!ev?.bet || ev.done || !ev.match) return null;
   return settleGame(run, ev).ticket;
 }
+// ---------- developer mode (ui/dev.js) ----------
+// Nothing here is reachable in play. Free: every shop price is 0 while it is on (run.dev.free). The rest put a shop,
+// the Book or the Dodgy Corner back as if you had just walked in; what you already own stays yours.
+export const devFree = (run) => !!run?.dev?.free;
+export function setDevFree(run, on) { run.dev = { ...(run.dev || {}), free: !!on }; return devFree(run); }
+// the shops (and the Book) developer mode can restock, and what restocking does to each
+const RESTOCK = {
+  trader: (run, fs) => { fs.shop = genShelf(run); fs.secret = null; fs.restocks = 0; fs.pack = null; untake(fs, 'pack:'); },
+  dice: (run, fs) => { fs.dice = genDiceShop(run); },
+  exchange: (run, fs) => { untake(fs, 'chip:'); },
+  lounge: (run, fs) => { fs.lounge = genLounge(run, run.floor); untake(fs, 'drink:'); },
+  // the Book: new games and new odds. Open tickets are handed back (the stake refunded), and Prize Packing is always on
+  // the board so a match can be watched again
+  book: (run, fs) => {
+    for (const ev of fs.book.events) if (ev.bet && !ev.done) run.purse += ev.bet.stake;
+    fs.book = genBook(run, run.floor);
+    if (TV_GAMES.packing && !fs.book.events.some((e) => e.sport === 'packing')) { const sp = D.SPORTS.find((x) => x.id === 'packing'); if (sp) fs.book.events[0] = { ...genBook(run, run.floor, [sp]).events[0] }; }
+  },
+};
+const untake = (fs, pre) => { for (const k of Object.keys(fs.taken || {})) if (k.startsWith(pre)) delete fs.taken[k]; };
+export const devRestockable = (shop) => !!RESTOCK[shop];
+export function devRestock(run, shop) { if (!run.fs || !RESTOCK[shop]) return false; RESTOCK[shop](run, run.fs); return true; }
+// every live game on the Book's TVs jumps to its end (the screens then settle them as if watched)
+export function devEndGames(run) {
+  let n = 0; for (const ev of run.fs?.book.events || []) if (ev.match && !ev.done) { ev.match.on = Date.now() - 24 * 3600e3; n++; }
+  return n;
+}
+// the Dodgy Corner, searched again: what it gave is taken back (a card, a Bone die, a Coat Check pass) and the corner
+// is unsearched
+export function devUnsearch(run) {
+  const fs = run.fs, f = fs?.found; if (!fs) return false;
+  if (f?.kind === 'card') { if (run.pendingCard === f.id) run.pendingCard = null; else dropCard(run, f.id); }
+  if (f?.kind === 'bone') run.dice = run.dice.filter((d) => d.id !== f.id);
+  if (f?.kind === 'claim' && f.no != null) run.claims = (run.claims || []).filter((c) => c.no !== f.no);
+  fs.searched = false; fs.found = null; fs.foundDie = null; fs.foundClaim = null; return true;
+}
 export function searchFloor(run, meta) {
   if (run.fs.searched) return null; run.fs.searched = true;
   // the Dodgy Corner: each card's chance weight against finding nothing (content/cards.js)
@@ -537,11 +573,13 @@ export function searchFloor(run, meta) {
   const pool = D.FIND_CARDS.filter((id) => !hasCard(run, id)), none = D.SHADY.nothing || 0;
   // (or a Coat Check pass: one you lost, or a High Roller's; D.SHADY.claim its weight)
   const id = run.rng.weighted([...pool, '__none', '__bone', '__claim'], (x) => (x === '__none' ? none : x === '__bone' ? D.SHADY.bone || 0 : x === '__claim' ? D.SHADY.claim || 0 : D.CARDS[x].corner || 0));
+  // (what was found is kept in fs.found, so developer mode can put it back and search again)
+  run.fs.found = { kind: 'none' };
   if (!id || id === '__none') return 'none';
-  if (id === '__claim') { const got = findClaim(run, meta); if (!got) return 'none'; run.fs.foundClaim = got; return 'claim'; }
+  if (id === '__claim') { const got = findClaim(run, meta); if (!got) return 'none'; run.fs.foundClaim = got; run.fs.found = { kind: 'claim', no: got.claim?.no }; return 'claim'; }
   if (id === '__bone') { const types = D.COMPLEXITY.filter((t) => (D.DICE_SHOP.from[t] || 1) <= run.floor), b = setBone(run, { type: run.rng.pick(types), mat: 'bone', bone: run.rng.pick(Object.keys(D.BONE)), up: [] }).die;
-    const die = { ...b, id: run.nextId++ }; run.dice.push(die); run.fs.foundDie = die.id; return 'bone'; }
-  addCard(run, id); return id;
+    const die = { ...b, id: run.nextId++ }; run.dice.push(die); run.fs.foundDie = die.id; run.fs.found = { kind: 'bone', id: die.id }; return 'bone'; }
+  addCard(run, id); run.fs.found = { kind: 'card', id }; return id;
 }
 
 // ---------- wagers, tilts, position ----------
@@ -814,12 +852,17 @@ export function startIntro(run) {
 // are paid to you) and takes `lost` ¢ of your own chips as bids spent on the way; a loss takes your whole position.
 // What comes back goes through settle() like any other bout, so the settlement and the prizes are the real ones.
 export function autoClear(run, prep, { win = true, lost = 0 } = {}) {
-  const start = startTable(run, prep), { bout } = start, [me, opp] = bout.sides;
+  const start = startTable(run, prep); decideBout(start.bout, start.ctx, { win, lost }); return start;
+}
+// A bout decided now (developer mode's Clear and Lose, at the table or in the middle of a bout): the loser's Worth is
+// taken to the Stage, and a winner gives up `lost` ¢ on the way (keeping a chip), then it is over.
+export function decideBout(bout, ctx, { win = true, lost = 0 } = {}) {
+  const [me, opp] = bout.sides;
   const take = (s, max = Infinity) => { let got = 0; for (const cell of s.grid.flat()) for (const ch of cell.chips.slice().reverse()) { if (ch.kind !== 'std' || ch.resist || got + ch.value > max) continue; cell.chips.splice(cell.chips.indexOf(ch), 1); got += ch.value; } return got; };
-  if (win) { bout.stage.paid[1] += take(opp); me.bidsPaid += take(me, Math.min(Math.max(0, lost), Math.max(0, start.ctx.committed - 1))); } // you keep a chip: you won
+  if (win) { bout.stage.paid[1] += take(opp); me.bidsPaid += take(me, Math.min(Math.max(0, lost), Math.max(0, (ctx?.committed ?? 1) - 1))); } // you keep a chip: you won
   else bout.stage.paid[0] += take(me);
   bout.over = true; bout.winner = win ? 0 : 1; bout.turn = Math.max(1, bout.turn); bout.auto = true;
-  return start;
+  return bout;
 }
 // what you sat down with: Restore in the planner puts it back before the next bout
 export function rememberSeat(run) { const L = validLayout(run, rollerStats(run).dims); if (L) run.plan.sat = JSON.parse(JSON.stringify(L)); }

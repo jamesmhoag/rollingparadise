@@ -48,6 +48,10 @@ commit it to make the changes part of the game.
 
 **Developer mode** on the title screen puts a DEV button by your purse (set it to any amount, jump floors, seat the
 High Roller) and adds Clear it and Lose it to every table, settled at once with the real settlement and prizes.
+Inside the game it adds a DEV row to every shop (Free purchases, Restock, +10,000¢), to the Sports Book (New games,
+with Prize Packing always on and open tickets refunded; End live games, so the TVs jump to the final whistle), and a
+DEV bar to every bout (Win it, Lose it, Free moves: no limit on draws, rolls or bids). The DEV panel also searches the
+Dodgy Corner again, taking back what it gave.
 
 ## Code
 
