@@ -713,12 +713,56 @@ for players who ask their system for reduced motion.
 ### High Roller traits (business cards)
 Business Cards no longer raise your attributes (old saves drop them; the starter wallet gets the discount cards).
 Instead every High Roller hands you a business card at the table: a **trait** (`BOSS_TRAITS` in
-`js/content/bosstraits.js`, set per High Roller in the Opponent maker) that bends one rule their way. Each has a
-rule `k` with its numbers (`vars`), a title and a line of flavour; the rule's words are written from `k` and `vars`.
-Rules: `pitback` (n of its own chips climb back out of its Pit each turn), `fireproof` (its stacks start Burning;
-fire and acid take nothing from them), `hardened` (front stacks start Hardened for some turns), `wet` (stacks start
-soaked), `interest` (a 1¢ chip on its Bet each turn per so many ¢ of Worth, capped), `resist` (fees n¢ smaller),
-`tempo` (+1 Draw, Roll and Bid every few turns). A High Roller's sign is larger, with the card beside it.
+`js/content/bosstraits.js`, set per High Roller in the Opponent maker). A card is a list of **effects**, each one a
+trigger, its conditions, what it does and its target, edited part by part in Build mode → Cards → the card (new cards
+are made there too). Its rule, on the card and in its hover, is written from its effects (`cardRule` in bout.js), so
+the words always match the numbers. A card holder that is broke plays nothing. While a card is in your wallet you play
+by it, every card you hold counts, and "its"/"the other Roller" are read from whoever holds it.
+
+One effect is `{ when, if, do, to, from, limit }`:
+- **when** (the trigger, `TRIGGERS`): the match starting (both positions laid, before the first turn), a turn
+  beginning, a turn ending (after the restore), a phase beginning or ending (`phase`: Draw, Roll, Bid, Bluff, the
+  House's Investment, Insurance, Expense and Correction, Restore, Drink; blank: every phase), tricks drawn onto the Run
+  (as the Draw closes), dice rolled (as the Roll closes), chips bid (as the Bid closes), tricks played out and tapped,
+  tricks of a type playing (`type`), fees paid (chips lost to the Pit in a House phase). Those say whose event counts
+  (`who`: its holder's, the other Roller's or either). **Becomes**: its conditions turning true (once each time they
+  do). **Always**: a stat change or an immunity held for as long as its conditions hold, read again at every event.
+  A House phase a card waits on is called even when nothing else plays in it.
+- **if** (the conditions, `CONDITIONS`, all must hold): Worth (¢ or % of what it sat down with), the lead over the
+  other Roller, the turn number, every n turns, stacks on a zone, chips of a kind on a zone, what a given space holds,
+  a zone's focus tier, ¢ in a Pit, tricks or dice in a pile (Run, Book, Pouch, roll, tapped), what the event counted
+  (tricks drawn, total rolled, chips bid, tricks tapped, ¢ paid), whether the chip it adds fits its target, a chance.
+- **do** (`EFFECTS`):
+  - **stat**: any of Trickery, Ingenuity, Proficiency, Charisma, Cunning, Conviction, Balance (stack height, live),
+    Versatility and Depth (rows: only as the match starts, before the position is laid), Vigor and Tenacity (what
+    focus restores), Sips a round, Resist (¢ off every fee, from the next turn's start). Up or down by n, on its
+    holder or the other Roller (`who`), for the turn, some turns, the rest of the match (adding up each time it goes
+    off), or while its conditions hold. Read live wherever the stat is (`cardStat`: tipOf, cOf, keepOf, sipsOf).
+  - **add**: chips of any kind (a value chip of a value, Opportunity, Debt, Block, Counter, Hive, a hazard for so
+    many turns, any made chip or effect chip), n of them, plus one for every `per` of Worth or of the event's count,
+    at most `max`. Only where they fit. With a count of spaces each space picked takes n; with none, they are dealt
+    one to a space, each to its own pick (a random one with room: an empty space first, else the lowest stack).
+  - **move**: from a position (`from`: the top chip, the top n, or the whole stack of each space picked) to a target
+    (any space on either position, or a Pit: paid away as a fee takes it), or a **shift** of so many spaces forward,
+    back, up or down the column on the position it is on (off the front into its Pit if `spill`). Or out of a Pit
+    (`from.zone: 'pit'`, whose Pit by `from.side`): n chips (or chips up to n ¢), newest first, bids too if `bids`,
+    onto its target (its holder's Bet, front first, unless it says otherwise); what finds no room goes back.
+  - **change**: chips in place: the value chips (wealth), every chip, the top chip, the Debt, or chips of a kind, into
+    another chip (stacks into Hives...), Debt of their value (wealth into Debt), value chips of their value, or a
+    **material**: Wet, Dry, Gold, Frozen, Sticky, Feather, a Hardened stack (for its turns), or Plain (every material
+    off). Materials are a short list for now (`MATERIALS`), waiting on the designer's material notes.
+  - **immune**: its stacks shrug off elements (fire and lava burn there and take nothing; the rest are wiped off).
+- **to** / **from** (the target: `SIDES`, `ZONES`, `PICKS`): `side` (either position as one pool, its holder's, the other Roller's, or
+  both with n on each), `zone` (anywhere, the Stake, the Bet, a Pit), `pick` (at random, all, richest, poorest,
+  tallest, shortest, nearest the Pit, farthest back, the front or back stack of each column), `n` spaces, a `row` and
+  `col` (0 is the front row and the left column; the editor counts from 1), and what a space must (`has`) or must not
+  (`lacks`) hold (a stack, nothing, value chips, a chip kind). **Anything left out is one random space in either
+  position**; a move takes from stacks and a change works on stacks unless told otherwise.
+- **limit**: the most times it goes off in a match.
+
+The first sixteen cards were rules (`k`, `vars`); each is now written as effects that play exactly as the rule did
+(`tests/sim.mjs` gives the same results), and a card from an older export that still names a rule plays it as those
+effects (`OLD_RULES`). `tests/bizcards.mjs` plays every trigger, condition, effect and target on a real table.
 
 ### Winning, losing, leaving (**Winnings**, **Losings**, **Suite**, **Gift Shop**, **Gear**, **Paradise Ascent**)
 - Win: surviving chips, your fees restored, the opponent's fees, the wager times its multiplier, the multiplier

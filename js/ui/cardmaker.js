@@ -10,6 +10,8 @@ import { cardEl, cardRule, cardTip, shopName, cardBackEl, passEl, passBackEl, pa
 import { symbolPicker } from './neonmaker.js';
 import { flavorField } from './rostermaker.js';
 import { traitRule } from '../bout.js';
+import { effectsEditor } from './cardfx.js';
+import { NEW_EFFECT } from '../content/bosstraits.js';
 import * as D from '../data.js';
 import * as B from '../build/draft.js';
 import { t } from '../text.js';
@@ -26,7 +28,7 @@ export function cardList(sel, pick, filter = '') {
     h('button', { class: `b-item ${sel === CORNER ? 'on' : ''}`, onclick: () => pick(CORNER) }, h('b', { text: t('cards.corner') }), h('small', { text: t('cards.corner.sub', { n: D.FIND_CARDS.length }) })),
     ...groups.flatMap(([kind, ids]) => (ids.length ? [h('span', { class: 'cap', text: t(`cards.group.${kind}`) }), ...ids.map((k) => item(k, D.CARDS[k].name, D.CARDS[k].shop ? shopName(D.CARDS[k].shop) : D.CARDS[k].kind === 'key' ? D.FLOORS[D.CARDS[k].floor]?.name || '' : k))] : [])),
     h('span', { class: 'cap', text: t('cards.group.pass') }), ...D.PASSES.map((P, f) => (P && hit(`pass${f}`, P.name) ? h('button', { class: `b-item ${sel === `pass:${f}` ? 'on' : ''} ${B.changed(D.subPath('PASSES', f)) ? 'ch' : ''}`, onclick: () => pick(`pass:${f}`) }, h('b', { text: P.name }), h('small', { text: D.FLOORS[f - 1]?.name || '' })) : null)),
-    h('span', { class: 'cap', text: t('cards.group.traits') }), ...Object.entries(D.BOSS_TRAITS).filter(([k, T]) => hit(k, T.name)).map(([k, T]) => item(`biz:${k}`, T.name, T.title))];
+    h('span', { class: 'cap', text: t('cards.group.traits') }), h('div', { class: 'row wrap' }, btn(t('cards.biz.new'), () => { const id = newTrait(); if (id) pick(`biz:${id}`); }, t('cards.biz.new.tip'), 'small go')), ...Object.entries(D.BOSS_TRAITS).filter(([k, T]) => hit(k, T.name)).map(([k, T]) => item(`biz:${k}`, T.name, T.title))];
 }
 // The print design of anything printed as a card is (a card, a pass): its face, what it and its lettering and symbols
 // are made of, and its back. F: the form of the entry (its look is at `look`); L: the look as it is drawn now.
@@ -79,6 +81,11 @@ export function newCard(kind) {
   B.setValue(D.subPath('CARDS', id), JSON.parse(JSON.stringify(NEW_CARD[kind]))); B.setValue(D.subPath(D.subPath('FLAVOR', 'CARDS'), id), ''); return id;
 }
 
+// a new business card (a trait for a High Roller to carry): one effect to start from
+function newTrait() {
+  const id = askId(t('cards.newId'), 'card_new', D.BOSS_TRAITS); if (!id) return null;
+  B.setValue(D.subPath('BOSS_TRAITS', id), { name: t('cards.biz.newName'), title: '', flavor: '', effects: [JSON.parse(JSON.stringify(NEW_EFFECT))] }); return id;
+}
 export function cardMaker(id, redraw, openTable) {
   if (id === CORNER) return cornerPage(redraw);
   if (id?.startsWith('biz:')) return bizPage(id.slice(4), redraw, openTable);
@@ -146,6 +153,7 @@ function bizPage(id, redraw, openTable) {
   const who = Object.entries(D.ROSTER).filter(([, X]) => X.trait === id).map(([, X]) => X.name);
   return h('div', { class: 'b-maker' }, h('div', { class: 'b-fields' }, h('p', { class: 'sub', text: t('cards.biz.about') }), field('name', text('name')), field('title', text('title')), field('flavor', text('flavor', true)),
     fieldRow(lab('cards.biz.rule'), h('p', { html: traitRule(T) })), fieldRow(lab('cards.biz.who'), h('p', { text: who.join(', ') || t('cards.biz.nobody') })),
+    h('span', { class: 'cap', text: t('cards.biz.effects') }), effectsEditor(id, redraw),
     h('div', { class: 'row' }, guided(tableBtn(), 'build-option'))),
   h('div', { class: 'col' }, h('span', { class: 'cap', text: t('maker.preview') }), h('div', { class: 'card-preview' }, card)));
 }

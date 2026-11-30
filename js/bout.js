@@ -12,10 +12,11 @@ import { instances, deployOrder, placeIndex, makeKind, owesOf, isFxChip } from '
 import { MAKES as MAKES_TABLE } from './content/trickmaker.js';
 const MAKES_OF = (chip) => MAKES_TABLE[chip] || {};
 import { MADE_CHIPS, HEIGHT } from './content/chipmaker.js';
+import { OLD_RULES, EFFECTS as CARD_DO, CARD_TARGET, STACK_TARGET, CARD_PHASES, CARD_STATS, MATERIALS, ELEMENTS, SPACE_HOLDS } from './content/bosstraits.js';
 import { TUNING } from './content/tuning.js';
 import { rollDie, boutCopy, facesOf, upgrade as upgradeFaces } from './dice.js';
 export { rollDie };
-import { CLASSES as CLASS_BASE, DEFAULT_MAT, DIE_UPGRADES, TRICKS, TYPES, qOf, FOIL, WEAR, defOf, DICE, DIST, HAZARD_KINDS, CALAMITIES, CREATURES, ORBITALS, FELTS, TILTS, layWhat, layName, TILT_PRESSURE, tiltFrom, DENOM_VALUES, tiltChance, shopVars, resistsOf, SHOP_CHIPS, INSTANCE_SHIELDS, SEQS, primaryC, primaryT, BOSS_TRAITS, BASE_DIMS } from './data.js';
+import { CLASSES as CLASS_BASE, DEFAULT_MAT, DIE_UPGRADES, TRICKS, TYPES, qOf, FOIL, WEAR, defOf, DICE, DIST, HAZARD_KINDS, CALAMITIES, CREATURES, ORBITALS, FELTS, TILTS, layWhat, layName, TILT_PRESSURE, tiltFrom, DENOM_VALUES, tiltChance, shopVars, resistsOf, SHOP_CHIPS, INSTANCE_SHIELDS, SEQS, primaryC, primaryT, BOSS_TRAITS, BASE_DIMS, CHIPS } from './data.js';
 import { t as tx } from './text.js';
 
 // The turn: Draw tricks; Roll (pick the dice; they are thrown as the Bid opens); Bid on tricks, seeing both rolls;
@@ -195,9 +196,9 @@ export const spying = (s) => tops(s, 'spy').length;
 export const sunny = (s) => (s.sky || []).some((o) => o.kind === 'sun');
 // a Ghost haunts a row: no trick aims at it
 export const haunted = (b, side) => new Set((b.creatures || []).filter((cr) => cr.kind === 'ghost' && cr.side === side.idx && !cr.gone && cr.arrive <= b.turn && cr.r >= 0).map((cr) => cr.r));
-export const tipOf = (s, k) => Math.max(0, s.tip[k] + (occBonus(s)[k] || 0) + (s.turnBonus[k] || 0)); // T2 focus adds to the TIPs (occBonus)
+export const tipOf = (s, k) => Math.max(0, s.tip[k] + (occBonus(s)[k] || 0) + (s.turnBonus[k] || 0) + cardStat(s, k)); // T2 focus adds to the TIPs (occBonus)
 // Charisma, Cunning and Conviction: what occupying rows earns (occBonus) plus gear (a jacket: s.c) and food or a sip
-export const cOf = (s, k) => Math.max(0, (occBonus(s)[k] || 0) + (s.c[k] || 0) + (s.turnBonus[k] || 0));
+export const cOf = (s, k) => Math.max(0, (occBonus(s)[k] || 0) + (s.c[k] || 0) + (s.turnBonus[k] || 0) + cardStat(s, k));
 
 // A chip laid while one of a Roller's tricks plays (b.ctx carries the trick: zip sets it for each side's play) is that
 // Roller's own (`own`): it is how a stack is held. Chips laid by anything else (tilts, creatures, the House, another
@@ -400,6 +401,7 @@ function mkSide(b, spec, idx) {
     drink: spec.drink ? { ...spec.drink } : null, sipped: false, food: [], roostDragons: 0, sky: [], bees: [], hatsDue: 0, absorbUsed: {}, forgotUsed: {}, echoes: [],
     familiars: spec.familiars || 0, interventions: spec.interventions || 0, positionTilt: spec.positionTilt || 0, intervened: false, spawners: spec.spawners || 0, calamities: spec.calamities || [],
     bidsPaid: 0, dealt: 0, destroyed: 0, snap: null,
+    cardMods: [], cardLive: {}, cardFired: {}, cardWas: {}, baseStack: d.stackMax, // business cards: stats they change, and how often each effect has gone off
   };
   // hazard tilts: holes on random spaces
   const spots = b.rng.shuffle(allCells(s)).slice(0, spec.holes || 0);
@@ -484,7 +486,7 @@ function* houseTilts(b, s) {
   if (on('familiar')) { // one play in three sets a Hive (Bumble Bees, and Honey from your Flowers) instead of a Familiar
     const hives = allCells(s).some((x) => x.cell.chips.some((ch) => ch.kind === 'hive')), free = emptyBar(s).concat(meterCells(s).filter((x) => !x.cell.chips.length && !x.cell.hole && !x.cell.worm && !x.cell.puddle));
     if (!hives && free.length && b.rng.chance(1 / 3)) { const x = tiltSpots(b, s, 'familiar', free)[0], n = 1 + Math.floor(G * 2);
-      for (let k = 0; k < Math.min(n, s.dims.stackMax); k++) { const hv = mkChip(b, 'hive', 0, { hits: 1, shop: 'hive', resist: 'hive' }); x.cell.chips.push(hv); b.fx[hv.id] = 'spawn'; }
+      for (let k = 0; k < Math.min(n, s.dims.stackMax); k++) { const hv = mkHive(b); x.cell.chips.push(hv); b.fx[hv.id] = 'spawn'; }
       yield step(b, tx('feed.the-house-plays-a', { name: TILTS.familiar.name, n: Math.min(n, s.dims.stackMax) }), [ref(s, x.r, x.c)], 'familiar'); }
     else if (s.familiars < 1 + Math.floor(G * 2)) { s.familiars++; yield say('familiar', `a Familiar joins (${s.familiars})`, 'familiar'); } }
 }
@@ -494,7 +496,7 @@ export function createBout(opts) {
   const b = { rng: new RNG(opts.seed), turn: 1, over: false, winner: null, stage: { paid: [0, 0] }, pit: [[], []], sides: [], log: [], fx: {}, nextId: 1,
     rules: { maxDenom: 1, maxTurns: 40, ...(opts.rules || {}) }, creatures: [] };
   const F = FELTS[b.rules.felt] || {}; b.weather = F.weather || []; b.cold = !!F.cold;
-  b.sides = [mkSide(b, opts.a, 0), mkSide(b, opts.b, 1)];
+  b.sides = [mkSide(b, { ...opts.a, dims: cardDims(opts.a, opts.b) }, 0), mkSide(b, { ...opts.b, dims: cardDims(opts.b, opts.a) }, 1)];
   [opts.a, opts.b].forEach((spec, i) => {
     const s = b.sides[i];
     deploy(b, s, spec.plan);
@@ -504,13 +506,13 @@ export function createBout(opts) {
       if (top?.shop === 'seed' && solidCount(cell) >= 2) { top.kind = 'flower'; top.value = 0; top.hits = 1; delete top.resist; }
       mergeSeq(b, cell);
     }
-    traitStart(b, s);
-    s.startWorth = worth(s);
     for (let k = 0; k < s.hatsDue; k++) { const st = allCells(s).filter((x) => x.r >= s.dims.meterRows && solidCount(x.cell) && capacityLeft(s, x.cell) > 0 && !x.cell.link && !x.cell.anchor && !x.cell.chips.some((ch) => ch.kind === 'hat'));
       if (st.length) b.rng.pick(st).cell.chips.unshift(mkChip(b, 'hat', 0, { owner: null })); }
     for (let k = 0; k < (spec.shields || 0); k++) addToMeter(b, s, Array.from({ length: s.dims.stackMax }, () => mkChip(b, 'block')));
     for (let k = 0; k < (spec.creatures || 0); k++) b.creatures.push(mkCreature(b, i, b.rng.range(1, 5)));
   });
+  cardNow(b, 'start'); // business cards: the match starts, with both positions laid
+  for (const s of b.sides) s.startWorth = worth(s);
   startTurn(b);
   return b;
 }
@@ -535,24 +537,27 @@ function hurt(b, def, cr, notes) {
   notes.push(`the ${C.name} is driven off${C.bounty ? tx('feed.and-drops-a-bounty', { bounty: C.bounty }) : ''}${cr.kind === 'ghostship' ? ' and its Treasure' : ''}`);
   return true;
 }
+// a change to a stat for this turn, and where it came from
+const temp = (s, k, n, from) => { if (!n) return; s.turnBonus[k] = (s.turnBonus[k] || 0) + n; s.turnSrc.push({ k, n, from }); };
 function startTurn(b) {
   for (const s of b.sides) {
     s.used = { draw: 0, roll: 0, bid: 0 }; s.spare = {}; s.held = []; s.turnBonus = {}; s.rolled = {}; s.thrown = false; s.pick = { dice: [], flips: [] }; s.heat = heat(b.turn);
-    s.turnSrc = []; const temp = (k, n, from) => { if (!n) return; s.turnBonus[k] = (s.turnBonus[k] || 0) + n; s.turnSrc.push({ k, n, from }); };
-    for (const f of s.food || []) { for (const [k, v] of Object.entries(f.mods)) temp(k, v, f.label || 'Food'); f.turns--; } // food and drink still working
+    s.turnSrc = [];
+    for (const f of s.food || []) { for (const [k, v] of Object.entries(f.mods)) temp(s, k, v, f.label || 'Food'); f.turns--; } // food and drink still working
     s.food = (s.food || []).filter((f) => f.turns > 0);
     s.mods = { boost: 0, enfeeble: s.status.enfeebleNext, press: 0, bend: null, mul: 1, pierce: false }; s.wardUsed = 0; for (const x of powerChips(s)) delete x.ch.on;
     s.paidLast = s.paidTurn || 0; s.paidTurn = 0; // fees paid last turn, for Vengeance
     s.status.enfeebleNext = 0; s.absorbUsed = {}; s.forgotUsed = {};
     const curses = allCells(s).reduce((n, x) => n + x.cell.chips.filter((ch) => ch.cursed).length, 0); s.cursed = curses; // a Cursed chip in your pile: Draw, Roll or Bid 1 lower
-    let hold = 0; for (const T of bossTraits(s)) { // every trait it plays by, turn by turn (a High Roller's own; yours, one for each business card in your wallet)
-      if (T.k === 'tempo' && b.turn % Math.max(2, T.vars.every || 3) === 0) for (const k of ['trickery', 'proficiency', 'ingenuity']) temp(k, 1, T.name);
-      if (T.k === 'resist') hold += T.vars.n || 1; }
-    if (hold) s.status.resist = Math.max(s.status.resist || 0, hold);
-    for (let k = 0; k < curses; k++) { const can = ['trickery', 'proficiency', 'ingenuity'].filter((x) => tipOf(s, x) > 1); if (can.length) temp(b.rng.pick(can), -1, 'Curse'); }
+    s.cardMods = (s.cardMods || []).filter((m) => m.until == null || m.until > b.turn); // business-card changes that have run their turns
+  }
+  cardNow(b, 'turn'); // every business card a Roller plays by (a High Roller's own; yours, one for each business card in your wallet)
+  for (const s of b.sides) {
+    const hold = cardStat(s, 'resist'); if (hold) s.status.resist = Math.max(s.status.resist || 0, hold);
+    for (let k = 0; k < s.cursed; k++) { const can = ['trickery', 'proficiency', 'ingenuity'].filter((x) => tipOf(s, x) > 1); if (can.length) temp(s, b.rng.pick(can), -1, 'Curse'); }
   }
   b.creatures = b.creatures.filter((cr) => !cr.gone);
-  b.phase = 'draw'; openPhase(b);
+  b.phase = 'draw'; cardNow(b, 'phase', { phase: 'draw' }); openPhase(b);
 }
 const snapshot = (s) => { s.snap = clone({ grid: s.grid, run: s.run, book: s.book, pouch: s.pouch, tray: s.tray, used: s.used, spare: s.spare || {}, thrown: s.thrown, pick: s.pick, turnBonus: s.turnBonus, food: s.food, revive: s.revive || [] }); };
 // When a phase opens, each Roller's table is recorded as the other may see it (`pub`) until this phase closes,
@@ -610,8 +615,11 @@ export function advance(b, force = false) {
   const i = PHASES.indexOf(b.phase);
   if (b.phase === 'roll') for (const s of b.sides) throwPicked(b, s); // the picked dice are thrown as the Bid opens
   phaseRewards(b, b.phase);
+  const was = b.phase, EV = { draw: ['drawn', (s) => s.used.draw], roll: ['rolled', (s) => sum(s.tray.filter((d) => d.t === b.turn), (d) => d.value || 0)], bid: ['bid', (s) => s.used.bid] }[was];
+  if (EV) eachSide(b, EV[0], {}, EV[1]); // business cards: what each Roller did in the phase
+  cardNow(b, 'phaseEnd', { phase: was });
   b.phase = PHASES[i + 1] || 'resolve';
-  if (b.phase !== 'resolve') openPhase(b);
+  if (b.phase !== 'resolve') { cardNow(b, 'phase', { phase: b.phase }); openPhase(b); }
   return true;
 }
 // ---------- what a passed phase gives back ----------
@@ -663,8 +671,7 @@ function toMeterAtRandom(b, s, chips) {
   for (const ch of chips) {
     const room = betSpaces(s);
     if (!room.length) { left.push(ch); b.fx[ch.id] = 'void'; continue; }
-    const empty = room.filter((x) => !solidCount(x.cell)), low = Math.min(...room.map((x) => solidCount(x.cell)));
-    const x = b.rng.pick(empty.length ? empty : room.filter((y) => solidCount(y.cell) === low)); pushChip(x.cell, ch); b.fx[ch.id] = 'spawn'; at.push(x);
+    const x = roomPick(b, room); pushChip(x.cell, ch); b.fx[ch.id] = 'spawn'; at.push(x);
   }
   if (left.length) s.overflow = (s.overflow || 0) + left.length;
   return { left, at };
@@ -756,7 +763,7 @@ export function restorePlan(b, s) {
 }
 // Vigor and Tenacity: tricks and dice a Roller brings back each turn whatever their position holds (their gear's, and
 // a drink's or food's for the turn it works)
-export const keepOf = (s, k) => Math.max(0, (s.keep?.[k] || 0) + (s.turnBonus?.[k] || 0));
+export const keepOf = (s, k) => Math.max(0, (s.keep?.[k] || 0) + (s.turnBonus?.[k] || 0) + cardStat(s, k));
 const planning = (b) => PHASES.includes(b.phase);
 // Spare Vigor sends a trick shown on your Run (not bid on) back to your Book; spare Tenacity a die left in your roll
 // back to your Pouch. Each spends a point of this turn's restore.
@@ -870,7 +877,8 @@ export function eat(b, s, r, c) {
 // ---------- planning ----------
 // The Drink phase closes each round: each Roller may sip their drink once and eat one food chip. What they take
 // works from the next turn.
-export const canSip = (b, s) => (b.phase !== 'drink' ? tx('feed.sip-in-the-drink') : !s.drink || s.drink.sips <= 0 ? tx('feed.nothing-left-to-sip') : (s.sipped || 0) >= TUNING.drinks.sipsPerRound ? tx('feed.a-round', { v: TUNING.drinks.sipsPerRound === 1 ? tx('feed.one-sip') : tx('feed.sips', { sipsPerRound: TUNING.drinks.sipsPerRound }) }) : null);
+export const sipsOf = (s) => Math.max(0, TUNING.drinks.sipsPerRound + cardStat(s, 'sips')); // a round's sips (a business card can change them)
+export const canSip = (b, s) => (b.phase !== 'drink' ? tx('feed.sip-in-the-drink') : !s.drink || s.drink.sips <= 0 ? tx('feed.nothing-left-to-sip') : (s.sipped || 0) >= sipsOf(s) ? tx('feed.a-round', { v: sipsOf(s) === 1 ? tx('feed.one-sip') : tx('feed.sips', { sipsPerRound: sipsOf(s) }) }) : null);
 export function sip(b, s) {
   if (canSip(b, s)) return false;
   s.drink.sips--; s.sipped = (s.sipped || 0) + 1;
@@ -880,7 +888,7 @@ export function sip(b, s) {
 // is there anything to do in the Drink phase?
 export const drinkUseful = (b, s) => !canSip(b, s) || allCells(s).some(({ r, c }) => !canEat(b, s, r, c));
 // close the Drink phase and start the next turn
-export function nextTurn(b) { if (b.phase !== 'drink' || b.over) return false; b.turn++; startTurn(b); return true; }
+export function nextTurn(b) { if (b.phase !== 'drink' || b.over) return false; cardNow(b, 'phaseEnd', { phase: 'drink' }); b.turn++; startTurn(b); return true; }
 const phaseGate = (b, want) => (b.phase === want ? null : PHASES.indexOf(b.phase) < PHASES.indexOf(want) ? tx('feed.lock-in-your-s', { PHASES: PHASES[PHASES.indexOf(want) - 1] }) : tx('feed.is-over-for-this', { v: want === 'draw' ? 'Drawing' : want === 'roll' ? 'Rolling' : 'Bidding' }));
 export function canDraw(b, s, uid) {
   const gate = phaseGate(b, 'draw'); if (gate) return gate;
@@ -1648,9 +1656,9 @@ export function pitOf(b, si) {
 // to take stays. o.bids: also bids the House took (after the fees). Returns the chips, as live chips again.
 export function pullPit(b, si, want, o = {}) {
   const held = pitOf(b, si), fees = held.filter((x) => x.from === 'fee').reverse(), bids = o.bids ? held.filter((x) => x.from === 'bid').reverse() : [];
-  const out = []; let left = Math.max(0, want | 0);
+  const out = []; let left = want === Infinity ? Infinity : Math.max(0, want | 0); // o.count: at most this many chips
   for (const rec of [...fees, ...bids]) {
-    if (left <= 0) break; if (rec.value > left || rec.value <= 0) continue;
+    if (left <= 0 || (o.count != null && out.length >= o.count)) break; if (rec.value > left || rec.value <= 0) continue;
     const i = b.pit[si].indexOf(rec); if (i < 0) continue; b.pit[si].splice(i, 1);
     if (rec.from === 'fee') b.stage.paid[si] -= rec.value;
     const { from, turn, ...ch } = rec; void from; void turn; out.push({ ...ch }); b.fx[ch.id] = 'from-pit'; left -= rec.value;
@@ -2033,27 +2041,287 @@ function* sky(b, s) {
   if (!s.sky.some((o) => o.kind === 'blizzard') && ((b.weather.includes('blizzard') && b.rng.chance(0.2)) || (s.calamities.includes('blizzard') && b.turn % 4 === 3)))
     { s.sky.push({ id: b.nextId++, kind: 'blizzard', r: -1, c: -1, str: str() }); yield step(b, tx('feed.a-blizzard-rolls-in', { name: s.name }), [], 'weather'); }
 }
-// ---------- High Roller traits (content/bosstraits.js) ----------
+// ---------- business cards: High Roller traits (content/bosstraits.js) ----------
+// A card is a list of effects. Each goes off on an event of the match (`when`), if its conditions hold (`if`), and
+// does one thing (`do`) to a target (`to`; a move also takes from `from`). cardEvent is called at every event; what
+// lasts (a stat changed, an element shrugged off) is kept on the Roller it lands on (`cardMods`, and `cardLive` for
+// what holds only while its conditions do) and read live by cardStat.
 // the traits a Roller plays by (bossTrait: the first of them, the one a High Roller's card is named for)
 export const bossTraits = (s) => (s?.traits || []).map((t) => BOSS_TRAITS[t]).filter(Boolean);
 export const bossTrait = (s) => bossTraits(s)[0] || null;
-const fireproof = (s) => bossTraits(s).some((T) => T.k === 'fireproof');
-// what a trait does, written from its rule and numbers
-export const traitRule = (T) => (T ? tx(`trait.${T.k}`, { ...T.vars }) : '');
-function traitStart(b, s) { for (const T of bossTraits(s)) traitBegins(b, s, T); }
-function traitBegins(b, s, T) {
-  if (T.k === 'fireproof') for (const { cell } of allCells(s)) if (solidCount(cell) && !cell.chips.some((ch) => ch.kind === 'burn')) cell.chips.push(mkHazard(b, 'burn', 99));
-  if (T.k === 'wet') for (const { cell } of allCells(s)) for (const ch of cell.chips) if (!isHazard(ch)) ch.wet = 99;
-  if (T.k === 'hardened') for (let c = 0; c < s.dims.cols; c++) { const r = frontRow(s, c); if (r >= 0) setHard(b, s.grid[r][c], T.vars.turns || 3); }
+// a card's effects (a card still written in one of the first rules, `k` and `vars`, plays that rule as effects)
+export const cardEffects = (T) => (Array.isArray(T?.effects) ? T.effects : OLD_RULES[T?.k]?.(T.vars || {}) || []).filter((E) => E?.do && CARD_DO[E.do.k]);
+const heldEffects = (s) => (s.traits || []).flatMap((id) => cardEffects(BOSS_TRAITS[id]).map((E, i) => ({ E, key: `${id}:${i}`, from: BOSS_TRAITS[id]?.name || id })));
+// a stat as the cards hold it now, on this Roller (TIP, CCC, Balance, Vigor, Tenacity, Sips, Resist; immune:<element>)
+export const cardStat = (s, k) => sum((s?.cardMods || []).filter((m) => m.k === k), (m) => m.n) + (s?.cardLive?.[k] || 0);
+const cardImmune = (s, kind) => cardStat(s, `immune:${kind}`) > 0;
+const CMPS = { '<': (a, n) => a < n, '<=': (a, n) => a <= n, '=': (a, n) => a === n, '!=': (a, n) => a !== n, '>=': (a, n) => a >= n, '>': (a, n) => a > n };
+const cmpOk = (x, v) => (CMPS[x.cmp] || CMPS['>='])(v, Number(x.n) || 0);
+const whoseSide = (b, h, who) => (who === 'foe' ? b.sides[1 - h.idx] : h);
+const zoneCells = (s, zone) => allCells(s).filter((x) => (zone === 'bet' ? x.r < s.dims.meterRows : zone === 'stake' ? x.r >= s.dims.meterRows : true));
+// a chip of a kind, as a card names it: 'value' (any chip that pays), a chip kind, a made chip or an effect chip
+const chipIs = (ch, id) => (id === 'value' ? isPayable(ch) : id.startsWith('shop:') ? ch.shop === id.slice(5) : ch.kind === id || ch.model === id || ch.shop === id);
+// A chip as a card names it: 'std' (a value chip), a table kind (Block, a hazard, Debt...), a made chip's id, or
+// 'shop:<id>' for an effect chip (whose ids can be a hazard's too). cardChipIds: every chip a card can lay or change into.
+export const CARD_KINDS = ['std', 'opp', 'debt', 'block', 'counter', 'hive', 'burn', 'acid', 'shock', 'corrupt', 'poison', 'boom', 'frost', 'lava', 'hard'];
+export const cardChipIds = () => [...CARD_KINDS, ...Object.keys(MADE_CHIPS), ...Object.keys(SHOP_CHIPS).map((id) => `shop:${id}`)];
+const cardWhat = (id) => (id.startsWith('shop:') ? { shop: id.slice(5) } : CARD_KINDS.includes(id) ? { kind: id } : layWhat(id));
+export const cardChipName = (id) => (id.startsWith('shop:') ? SHOP_CHIPS[id.slice(5)]?.name || id : CARD_KINDS.includes(id) ? CHIPS[id]?.name || id : layName(id));
+const spaceHas = (cell, what) => (!what || what === 'any' ? true : what === 'stack' ? solidCount(cell) > 0 : what === 'empty' ? !cell.chips.length : cell.chips.some((ch) => chipIs(ch, what)));
+const pileOf = (s, k) => ({ run: s.run, book: s.book, pouch: s.pouch, tray: s.tray, tricks: s.tapped.tricks, dice: s.tapped.dice })[k] || s.run;
+function condOk(b, h, x, o, E) {
+  const s = whoseSide(b, h, x.who);
+  switch (x.k) {
+    case 'worth': return cmpOk(x, x.unit === '%' ? (100 * worth(s)) / Math.max(1, s.startWorth ?? worth(s)) : worth(s));
+    case 'lead': return cmpOk(x, worth(h) - worth(b.sides[1 - h.idx]));
+    case 'turn': return cmpOk(x, b.turn);
+    case 'every': return b.turn % Math.max(1, Number(x.n) || 1) === 0;
+    case 'stacks': return cmpOk(x, zoneCells(s, x.zone).filter((y) => solidCount(y.cell)).length);
+    case 'chips': return cmpOk(x, sum(zoneCells(s, x.zone), (y) => y.cell.chips.filter((ch) => chipIs(ch, x.chip || 'value')).length));
+    case 'space': { const cell = s.grid[Number(x.r) || 0]?.[Number(x.c) || 0]; return !!cell && spaceHas(cell, x.holds || 'stack') !== !!x.not; }
+    case 'focus': return cmpOk(x, focusTier(occupancy(s), x.zone === 'bet' ? 'bet' : 'stake'));
+    case 'pit': return cmpOk(x, sum(pitOf(b, s.idx), (ch) => ch.value || 0));
+    case 'hand': return cmpOk(x, pileOf(s, x.pile).length);
+    case 'amount': return cmpOk(x, o.amount || 0);
+    case 'fits': { if (E.do.k !== 'add') return true; const ch = cardChip(b, E.do); return !!ch && cardCells(b, h, E.to, { fit: (y) => fitsCard(y, ch) }).length > 0; }
+    case 'chance': return b.rng.chance(clamp(Number(x.n) || 0, 0, 100) / 100);
+    default: return true;
+  }
 }
-function* traitTurn(b, s) { if (worth(s) > 0) for (const T of bossTraits(s)) yield* traitPlays(b, s, T); }
-function* traitPlays(b, s, T) {
-  if (T.k === 'pitback') { const back = pullPit(b, s.idx, T.vars.n || 1, { bids: true }), left = addToMeter(b, s, back, null, 'from-pit'); backToPit(b, s.idx, left); // fees or bids, its own
-    const got = sum(back.filter((ch) => !left.includes(ch)), (ch) => ch.value); if (got) yield step(b, tx('feed.trait-pitback', { name: s.name, trait: T.name, n: got }), [], 'bonus'); }
-  if (T.k === 'interest') { const n = Math.min(T.vars.max || 3, Math.floor(worth(s) / Math.max(1, T.vars.per || 20)));
-    const { at } = n ? toMeterAtRandom(b, s, Array.from({ length: n }, () => mkChip(b, 'std', 1))) : { at: [] };
-    if (at.length) yield step(b, tx('feed.trait-interest', { name: s.name, trait: T.name, n: at.length }), at.map((x) => ref(s, x.r, x.c)), 'bonus'); }
+const condsOk = (b, h, E, o = {}) => (E.if || []).every((x) => condOk(b, h, x, o, E));
+// The spaces a target names, in the order it picks them: [{ s, r, c, cell }] (or, for a Pit, [{ s, pit: true }]).
+// Anything left out of the target is the default: one random space, in either position. o.fit: only spaces that
+// pass it (where the chip fits), before any are picked.
+const ORDER = { richest: (x, y) => cellWorth(y.cell) - cellWorth(x.cell), poorest: (x, y) => cellWorth(x.cell) - cellWorth(y.cell), tallest: (x, y) => solidCount(y.cell) - solidCount(x.cell),
+  shortest: (x, y) => solidCount(x.cell) - solidCount(y.cell), front: (x, y) => x.r - y.r, back: (x, y) => y.r - x.r };
+const EACH = ['all', 'colFront', 'colBack'];
+const spread = (T) => EACH.includes(T.pick) || !(Number(T.n) > 0); // no count: every space it picks, in its order
+const oneByOne = (T) => !EACH.includes(T.pick) && !(Number(T.n) > 0); // chips dealt to spaces one by one, each to its own pick
+export function cardCells(b, h, T0, o = {}) {
+  const T = { ...CARD_TARGET, ...(T0 || {}) }, sides = T.side === 'self' ? [h] : T.side === 'foe' ? [b.sides[1 - h.idx]] : b.sides;
+  if (T.zone === 'pit') { const p = sides.map((s) => ({ s, pit: true })); return T.side === 'either' ? [b.rng.pick(p)] : p; }
+  const pick = (ss) => {
+    let L = ss.flatMap((s) => zoneCells(s, T.zone).map((x) => ({ s, ...x })));
+    if (T.row != null && T.row !== '') L = L.filter((x) => x.r === Number(T.row));
+    if (T.col != null && T.col !== '') L = L.filter((x) => x.c === Number(T.col));
+    L = L.filter((x) => spaceHas(x.cell, T.has) && !(T.lacks && T.lacks !== 'any' && spaceHas(x.cell, T.lacks)) && (!o.fit || o.fit(x)));
+    if (T.pick === 'colFront' || T.pick === 'colBack') L = L.filter((x) => x.r === (T.pick === 'colFront' ? frontRow : rearRow)(x.s, x.c));
+    else if (ORDER[T.pick]) L.sort(ORDER[T.pick]);
+    else if (T.pick === 'random') L = b.rng.shuffle(L);
+    return spread(T) ? L : L.slice(0, Number(T.n));
+  };
+  return T.side === 'both' ? sides.flatMap((s) => pick([s])) : pick(sides);
 }
+// how many: n, plus one more for every `per` of the holder's Worth (of: 'worth') or of what the event counted, at most `max`
+const amountOf = (h, D0, o) => { let n = Math.max(0, Number(D0.n) || 0); if (Number(D0.per) > 0) n += Math.floor((D0.of === 'amount' ? o.amount || 0 : worth(h)) / Number(D0.per)); return Number(D0.max) > 0 ? Math.min(Number(D0.max), n) : n; };
+// the chip an effect lays or turns a chip into: a value chip (std, of `value` ¢), Debt is laid as what a stack owes,
+// anything else as the chip painter lays it (a hazard lasts `turns`)
+const mkHive = (b) => mkChip(b, 'hive', 0, { hits: 1, shop: 'hive', resist: 'hive' });
+function cardChip(b, D0, id = D0.chip || 'std') {
+  if (id === 'std' || id === 'opp') return mkChip(b, id, Math.max(1, Number(D0.value) || 1));
+  if (id === 'hive') return mkHive(b);
+  if (id === 'debt') return mkChip(b, 'debt', Math.max(1, Number(D0.value) || 1));
+  if (id === 'block' || id === 'counter') return mkChip(b, id, 0);
+  return chipFrom(b, { ...cardWhat(id), life: Number(D0.turns) || undefined }, { life: Number(D0.turns) || 99 });
+}
+const fitsCard = (x, ch) => (ch.kind === 'debt' ? occupied(x.cell) : !x.cell.hole && !x.cell.link && fits(x.s, x.cell, ch) && (isHazard(ch) || tiny(ch) || capacityLeft(x.s, x.cell) > 0));
+const layCard = (b, x, ch) => { if (ch.kind === 'debt') { setDebt(b, x.cell, debtOf(x.cell) + ch.value, 'spawn'); markDue(x.cell, {}); return; } if (ch.kind === 'made') placeMade(x.cell, ch, 'over') || x.cell.chips.push(ch); else pushChip(x.cell, ch); b.fx[ch.id] = 'spawn'; };
+// a random space with room: an empty one first, else one of the lowest stacks (as the reward chips land)
+const roomPick = (b, room) => { const empty = room.filter((x) => !solidCount(x.cell)), low = Math.min(...room.map((x) => solidCount(x.cell))); return b.rng.pick(empty.length ? empty : room.filter((y) => solidCount(y.cell) === low)); };
+// Deal chips to a target: with no count of spaces, each chip goes to its own pick (a random one with room, or the
+// first in its order it fits on); otherwise every space picked takes `per` chips, as many as fit. make(): the next
+// chip, or null when there are no more. → the spaces that took one, and the chips that found none
+function dealCard(b, h, T0, make, per = 1) {
+  const T = { ...CARD_TARGET, ...(T0 || {}) }, at = [], left = [];
+  if (oneByOne(T)) for (let ch = make(); ch; ch = make()) {
+    const room = cardCells(b, h, { ...T, n: 0, pick: T.pick === 'random' ? 'all' : T.pick }, { fit: (x) => fitsCard(x, ch) });
+    const x = !room.length ? null : T.pick === 'random' ? roomPick(b, room) : room[0];
+    if (x) { layCard(b, x, ch); at.push(x); } else left.push(ch);
+  }
+  else for (const x of cardCells(b, h, T)) for (let k = 0; k < per; k++) { const ch = make(); if (!ch) break; if (fitsCard(x, ch)) { layCard(b, x, ch); at.push(x); } else left.push(ch); }
+  return { at, left };
+}
+// what a move carries off a space: its top chip, the top n, or the whole stack (chips that cannot be moved stay)
+const carryOff = (cell, D0) => { const able = cell.chips.filter((ch) => !isHazard(ch) && !tiny(ch) && carried(ch) && ch.kind !== 'debt');
+  return D0.carry === 'whole' ? able : able.slice(D0.carry === 'some' ? -Math.max(1, Number(D0.n) || 1) : -1); };
+const SHIFT = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
+// chips into a Roller's Pit, paid away as a fee would take them
+const toPitCard = (b, s, chips) => { for (const ch of chips) payStage(b, s.idx, ch); };
+function cardMove(b, h, E, o) {
+  const D0 = E.do, cells = []; let n = 0;
+  const onto = (chips, x) => { if (x.pit) { toPitCard(b, x.s, chips); return true; } // into a Pit: paid away
+    if (capacityLeft(x.s, x.cell) < solidOf(chips) || fixedCell(x.cell)) return false; for (const ch of chips) { pushChip(x.cell, ch); b.fx[ch.id] = 'hop'; } cells.push(ref(x.s, x.r, x.c)); return true; };
+  for (const a of cardCells(b, h, { ...STACK_TARGET, ...(E.from || {}) })) {
+    if (a.pit) { // out of a Pit: chips one by one (or ¢ up to an amount), newest first, each to the next space of the target it fits on
+      const want = amountOf(h, D0, o), got = D0.unit === 'cents' ? pullPit(b, a.s.idx, want, { bids: !!D0.bids }) : pullPit(b, a.s.idx, Infinity, { bids: !!D0.bids, count: want });
+      const { at, left } = dealCard(b, h, { side: 'self', zone: 'bet', pick: 'front', n: 0, ...(E.to || {}) }, () => got.shift() || null);
+      backToPit(b, a.s.idx, [...left, ...got]); n += at.length; cells.push(...at.map((x) => ref(x.s, x.r, x.c))); continue; }
+    const up = carryOff(a.cell, D0); if (!up.length || fixedCell(a.cell)) continue;
+    let ok = false;
+    if (D0.to === 'shift') { const [dr, dc] = SHIFT[D0.dir] || SHIFT.up, k = Math.max(1, Number(D0.steps) || 1), r = a.r + dr * k, c = a.c + dc * k, z = a.s.grid[r]?.[c];
+      if (z && c >= 0 && c < a.s.dims.cols) ok = onto(up, { s: a.s, r, c, cell: z }); else if (r < 0 && D0.spill) ok = onto(up, { s: a.s, pit: true }); } // off the front: into its Pit
+    else for (const x of cardCells(b, h, E.to)) if (x.cell !== a.cell && (ok = onto(up, x))) break;
+    if (ok) { a.cell.chips = a.cell.chips.filter((ch) => !up.includes(ch)); emptyOut(b, a.cell); n += up.length; cells.push(ref(a.s, a.r, a.c)); }
+  }
+  return n ? { n, cells } : null;
+}
+// a chip's material: what it is made of or how it is treated (wet, gold, frozen...), set on or off in place
+function setMaterial(b, x, ch, D0) {
+  const t0 = Math.max(1, Number(D0.turns) || 99);
+  switch (D0.mat) {
+    case 'wet': ch.wet = t0; break; case 'dry': delete ch.wet; break;
+    case 'gold': if (ch.kind !== 'std') return false; ch.gold = true; break;
+    case 'frozen': if (ch.kind !== 'std') return false; ch.frozen = true; ch.wet = ch.wet || 1; break;
+    case 'sticky': ch.sticky = true; break; case 'feather': ch.feather = Math.max(1, Number(D0.turns) || 1); break;
+    case 'plain': for (const k of ['wet', 'gold', 'frozen', 'sticky', 'feather']) delete ch[k]; break;
+    default: return false;
+  }
+  b.fx[ch.id] = 'mutate'; return true;
+}
+const CHANGE_PICK = { value: (ch) => isPayable(ch), any: (ch) => !isHazard(ch) && ch.kind !== 'debt', debt: (ch) => ch.kind === 'debt' };
+function cardChange(b, h, E) {
+  const D0 = E.do; let n = 0; const cells = [];
+  for (const x of cardCells(b, h, { ...STACK_TARGET, ...(E.to || {}) })) {
+    const cell = x.cell; let did = 0;
+    if (D0.into === 'material' && D0.mat === 'hard') { if (occupied(cell)) { setHard(b, cell, Math.max(1, Number(D0.turns) || 3)); did = 1; } }
+    else {
+      const top = topSolid(cell), list = D0.what === 'top' ? (top >= 0 ? [cell.chips[top]] : []) : cell.chips.filter(D0.what === 'named' ? (ch) => chipIs(ch, D0.chip || 'std') : CHANGE_PICK[D0.what] || CHANGE_PICK.value);
+      for (const ch of list) {
+        if (D0.into === 'material') { did += setMaterial(b, x, ch, D0) ? 1 : 0; continue; }
+        const v = ch.value || 0, i = cell.chips.indexOf(ch); if (i < 0) continue;
+        if (D0.into === 'debt') { if (!(v > 0) || ch.kind === 'debt') continue; cell.chips.splice(i, 1); b.fx[ch.id] = 'void'; setDebt(b, cell, debtOf(cell) + v, 'mutate'); markDue(cell, {}); did++; continue; }
+        const nu = D0.into === 'value' ? mkChip(b, 'std', Math.max(1, v || Number(D0.value) || 1)) : cardChip(b, D0, D0.as || 'std'); if (!nu) continue;
+        if (nu.kind === 'debt') { cell.chips.splice(i, 1); b.fx[ch.id] = 'void'; setDebt(b, cell, debtOf(cell) + nu.value, 'mutate'); markDue(cell, {}); did++; continue; }
+        if (ch.kind === 'debt') { cell.chips.splice(i, 1); pushChip(cell, nu); } else cell.chips[i] = nu; // Debt paid off into chips: they go into the stack
+        b.fx[ch.id] = 'void'; b.fx[nu.id] = 'mutate'; did++;
+      }
+      emptyOut(b, cell);
+    }
+    if (did) { n += did; cells.push(ref(x.s, x.r, x.c)); }
+  }
+  return n ? { n, cells } : null;
+}
+// a stat change or an immunity, on the Roller it names: for this turn, some turns, or for good (it adds up)
+const STAT_UNTIL = { turn: (b) => b.turn + 1, turns: (b, D0) => b.turn + Math.max(1, Number(D0.turns) || 1), match: () => null };
+const modKeys = (D0) => (D0.k === 'immune' ? [].concat(D0.elements || []).map((el) => `immune:${el}`) : [].concat(D0.stats || D0.stat || []));
+const BVD_ROWS = ['versatility', 'depth', 'balance'];
+function cardMod(b, h, E, from) {
+  const D0 = E.do, s = whoseSide(b, h, D0.who), n = D0.k === 'immune' ? 1 : Number(D0.n) || 0, keys = modKeys(D0).filter((k) => !(E.when?.on === 'start' && BVD_ROWS.includes(k))); // a match-start BVD change shaped the position as it was laid
+  if (!n || !keys.length) return null;
+  for (const k of keys) s.cardMods.push({ k, n, until: (STAT_UNTIL[D0.how] || STAT_UNTIL.turn)(b, D0), from });
+  return { n, cells: [] };
+}
+// what holds only while its conditions do, read again at every event
+function cardLive(b) {
+  for (const s of b.sides) s.cardLive = {};
+  for (const h of b.sides) for (const x of heldEffects(h)) { const D0 = x.E.do;
+    if (D0.how !== 'while' || (D0.k !== 'stat' && D0.k !== 'immune') || !condsOk(b, h, x.E)) continue;
+    const s = whoseSide(b, h, D0.who), n = D0.k === 'immune' ? 1 : Number(D0.n) || 0; for (const k of modKeys(D0)) s.cardLive[k] = (s.cardLive[k] || 0) + n; }
+  for (const s of b.sides) if (s.baseStack != null) s.dims.stackMax = Math.max(1, s.baseStack + cardStat(s, 'balance'));
+}
+const CARD_DOES = { stat: cardMod, immune: cardMod, move: (b, h, E, from, o) => cardMove(b, h, E, o), change: (b, h, E) => cardChange(b, h, E),
+  add: (b, h, E, from, o) => { const k = amountOf(h, E.do, o), one = oneByOne({ ...CARD_TARGET, ...(E.to || {}) }); let left = one ? k : Infinity; // dealt one by one, or k on every space picked
+    const { at } = k ? dealCard(b, h, E.to, () => (left-- > 0 ? cardChip(b, E.do) : null), one ? 1 : k) : { at: [] }; return at.length ? { n: at.length, cells: at.map((x) => ref(x.s, x.r, x.c)) } : null; } };
+// whether a Roller's card waits on a House phase of this type (so the House calls it even with nothing else to play)
+const cardWaits = (s, type) => heldEffects(s).some(({ E }) => (E.when?.on === 'phase' || E.when?.on === 'phaseEnd') && E.when.phase === type);
+// When a trigger matches the event: its phase or type, and whose event it was (draws, rolls, bids, taps, plays, fees)
+const whenOk = (W, on, o, h) => W.on === on && (!W.phase || W.phase === o.phase) && (!W.type || W.type === o.type) && (o.si == null || (W.who === 'any' ? true : W.who === 'foe' ? o.si !== h.idx : o.si === h.idx));
+// Every event of the match comes through here. on: the event (TRIGGERS); o: { phase, type, si (whose event), amount }.
+// → the lines for the feed, each { text, cells }
+export function cardEvent(b, on, o = {}) {
+  const out = [];
+  for (const h of b.sides) for (const x of heldEffects(h)) {
+    const E = x.E, W = E.when || {}, edge = W.on === 'becomes' || (W.on === 'always' && E.do.how !== 'while');
+    if (E.do.how === 'while' && (E.do.k === 'stat' || E.do.k === 'immune')) continue; // held, not set off (cardLive)
+    if (!edge && !whenOk(W, on, o, h)) continue;
+    if (on !== 'start' && worth(h) <= 0) continue; // a broke Roller's cards do nothing
+    if (Number(E.limit) > 0 && (h.cardFired[x.key] || 0) >= Number(E.limit)) continue;
+    const ok = condsOk(b, h, E, o);
+    if (edge) { const was = h.cardWas[x.key]; h.cardWas[x.key] = ok; if (!ok || was) continue; } else if (!ok) continue;
+    const got = CARD_DOES[E.do.k]?.(b, h, E, x.from, o); h.cardFired[x.key] = (h.cardFired[x.key] || 0) + 1;
+    if (got && E.do.k !== 'stat' && E.do.k !== 'immune') out.push({ text: tx(`feed.card.${E.do.k}`, { name: h.name, card: x.from, n: got.n }), cells: got.cells });
+    else if (got) out.push({ text: tx('feed.card.stat', { name: h.name, card: x.from, rule: cardLine(E) }), cells: [] });
+  }
+  cardLive(b);
+  return out;
+}
+// an event outside the House's play (between phases): its lines go straight into the log
+const cardNow = (b, on, o) => { for (const x of cardEvent(b, on, o)) b.log.push(say(x.text)); };
+// an event during the House's play: a step for each line
+function* cardSteps(b, on, o) { for (const x of cardEvent(b, on, o)) yield step(b, x.text, x.cells, 'bonus'); }
+// both Rollers' event of one kind (whose: o.si), one after the other
+const eachSide = (b, on, o, amount) => { for (const s of b.sides) cardNow(b, on, { ...o, si: s.idx, amount: amount(s) }); };
+// A match-start stat change to Balance, Versatility or Depth shapes the position before it is laid
+export function cardDims(spec, other) {
+  const d = { ...spec.dims }, KEY = { balance: 'stackMax', versatility: 'meterRows', depth: 'barRows' };
+  for (const [sp, foe] of [[spec, false], [other, true]]) for (const id of [].concat(sp?.trait || [])) for (const E of cardEffects(BOSS_TRAITS[id])) {
+    if (E.when?.on !== 'start' || E.do.k !== 'stat' || E.do.how === 'while' || (E.do.who === 'foe') !== foe || (E.if || []).length) continue;
+    for (const k of modKeys(E.do)) if (KEY[k]) d[KEY[k]] = Math.max(1, d[KEY[k]] + (Number(E.do.n) || 0)); }
+  return d;
+}
+// ---------- a card's rule, written from its effects (so the words always match the numbers) ----------
+const word = (label) => String(label || '').replace(/\s*\(.*$/, ''); // a vocabulary label without its note
+const chipWord = (id, v) => (!id || id === 'std' ? `${Math.max(1, Number(v) || 1)}¢` : id === 'value' ? tx('bc.chip.value') : id === 'debt' ? tx('bc.chip.debt') : cardChipName(id).replace(/ chip$/i, ''));
+const whoW = (who) => tx(`bc.who.${who === 'foe' || who === 'any' ? who : 'self'}`);
+const whoseW = (who) => tx(`bc.whose.${who === 'foe' ? 'foe' : 'self'}`);
+const zoneW = (z) => tx(`bc.zone.${['bet', 'stake', 'pit'].includes(z) ? z : 'any'}`);
+const cmpW = (x) => tx(`bc.cmp.${{ '<': 'lt', '<=': 'le', '=': 'eq', '!=': 'ne', '>': 'gt' }[x.cmp] || 'ge'}`);
+function whenW(W) {
+  const ph = W.phase ? word(CARD_PHASES[W.phase] || W.phase) : '', ty = W.type ? TYPES[W.type]?.name || W.type : '';
+  if (W.on === 'phase' || W.on === 'phaseEnd') return tx(`bc.on.${W.on}${ph ? '' : '.any'}`, { phase: ph });
+  if (W.on === 'played') return tx(`bc.on.played${ty ? '' : '.any'}`, { who: whoW(W.who), type: ty });
+  return tx(`bc.on.${TRIGGERS_OF.includes(W.on) ? W.on : 'turn'}`, { who: whoW(W.who) });
+}
+const TRIGGERS_OF = ['start', 'turn', 'turnEnd', 'drawn', 'rolled', 'bid', 'tapped', 'paid', 'becomes', 'always'];
+function ifW(x) {
+  const v = { whose: whoseW(x.who), cmp: cmpW(x), n: Number(x.n) || 0, zone: zoneW(x.zone), unit: x.unit === '%' ? '%' : '¢', chip: chipWord(x.chip || 'value'),
+    r: (Number(x.r) || 0) + 1, c: (Number(x.c) || 0) + 1, holds: x.holds && SPACE_HOLDS[x.holds] ? tx(`bc.holds.${x.holds}`) : chipWord(x.holds || 'stack'), pile: tx(`bc.pile.${x.pile || 'run'}`) };
+  return tx(`bc.if.${x.k}${x.k === 'space' && x.not ? '.not' : ''}`, v);
+}
+const nounW = (T, n) => tx(`bc.noun.${['stack', 'empty', 'value'].includes(T.has) ? T.has : T.has && T.has !== 'any' ? 'holding' : T.pick === 'colFront' || T.pick === 'colBack' ? 'stack' : 'space'}`, { n, chip: chipWord(T.has) });
+// where a target is, in words
+function whereW(T0) {
+  const T = { ...CARD_TARGET, ...(T0 || {}) }, n = Number(T.n) || 0, zone = zoneW(T.zone);
+  const side = T.zone === 'pit' ? tx(`bc.pit.${T.side === 'foe' || T.side === 'self' || T.side === 'both' ? T.side : 'either'}`) : tx(`bc.side.${['self', 'foe', 'both'].includes(T.side) ? T.side : 'either'}`, { zone });
+  if (T.zone === 'pit') return side;
+  let at = EACH.includes(T.pick) ? tx(`bc.at.${T.pick}`, { noun: nounW(T, 1), side }) : !n ? tx(T.pick === 'random' ? 'bc.at.side' : 'bc.at.order0', { side, pick: tx(`bc.pick.${T.pick}`) })
+    : T.pick === 'random' ? tx(n === 1 ? 'bc.at.random1' : 'bc.at.randomN', { n, noun: nounW(T, n), side }) : tx(n === 1 ? 'bc.at.order1' : 'bc.at.orderN', { n, noun: nounW(T, n), side, pick: tx(`bc.pick.${T.pick}`) });
+  if (T.lacks && T.lacks !== 'any') at += tx('bc.lacks', { chip: chipWord(T.lacks) });
+  if (T.row != null && T.row !== '') at += tx('bc.row', { r: Number(T.row) + 1 });
+  if (T.col != null && T.col !== '') at += tx('bc.col', { c: Number(T.col) + 1 });
+  return at;
+}
+const amountW = (D0) => { const n = Number(D0.n) || 0, per = Number(D0.per) || 0, chip = chipWord(D0.chip, D0.value);
+  const head = !n && per ? tx('bc.amt.one', { chip }) : tx('bc.amt.n', { n, chip }), of = tx(`bc.of.${D0.of === 'amount' ? 'amount' : 'worth'}`), unit = D0.of === 'amount' ? '' : '¢';
+  return { head, tail: (per ? tx(n ? 'bc.amt.plus' : 'bc.amt.per', { per, unit, of }) : '') + (Number(D0.max) > 0 ? tx('bc.amt.max', { max: D0.max }) : '') }; };
+const listW = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')}${tx('bc.and')}${xs[xs.length - 1]}`);
+const howW = (D0) => (D0.how === 'while' ? '' : tx(`bc.how.${['turns', 'match'].includes(D0.how) ? D0.how : 'turn'}`, { turns: Math.max(1, Number(D0.turns) || 1) }));
+function doW(E) {
+  const D0 = E.do, who = D0.who === 'foe' ? 'foe' : 'self';
+  if (D0.k === 'stat' && modKeys(D0).join() === 'resist') { const n = Number(D0.n) || 0; return tx(`bc.do.resist.${who}`, { n: Math.abs(n), sign: tx(n < 0 ? 'bc.resist.less' : 'bc.resist.more'), how: howW(D0) }); }
+  if (D0.k === 'stat') { const n = Number(D0.n) || 0; return tx(`bc.do.stat.${who}`, { sign: n < 0 ? '−' : '+', n: Math.abs(n), stats: listW(modKeys(D0).map((k) => word(CARD_STATS[k] || k))), how: howW(D0) }); }
+  if (D0.k === 'immune') return tx(`bc.do.immune.${who}`, { els: listW([].concat(D0.elements || []).map((el) => ELEMENTS[el] || el)), how: howW(D0) });
+  if (D0.k === 'add') { const A = amountW(D0); return tx('bc.do.add', { chips: A.head, where: whereW(E.to), per: A.tail }); }
+  if (D0.k === 'move') { const F = { ...CARD_TARGET, ...STACK_TARGET, ...(E.from || {}) };
+    if (F.zone === 'pit') { const n = Number(D0.n) || 0, per = Number(D0.per) || 0; return tx('bc.do.move.pit', { what: D0.unit === 'cents' ? tx('bc.amt.cents', { n }) : !n && per ? tx('bc.amt.chip') : tx('bc.amt.chips', { n }), from: whereW(F), where: whereW({ side: 'self', zone: 'bet', pick: 'front', n: 0, ...(E.to || {}) }), bids: D0.bids ? tx('bc.bids') : '', per: per ? amountW(D0).tail : '' }); }
+    const carry = tx(`bc.carry.${D0.carry === 'whole' || D0.carry === 'some' ? D0.carry : 'top'}`, { n: Math.max(1, Number(D0.n) || 1) });
+    if (D0.to === 'shift') { const k = Math.max(1, Number(D0.steps) || 1); return tx('bc.do.move.shift', { carry, from: whereW(F), k, dir: tx(`bc.dir.${SHIFT[D0.dir] ? D0.dir : 'up'}`), spill: D0.spill ? tx('bc.spill') : '' }); }
+    return tx('bc.do.move.to', { carry, from: whereW(F), to: whereW(E.to) }); }
+  if (D0.k === 'change') { const what = tx(`bc.what.${CHANGE_PICK[D0.what] || D0.what === 'top' || D0.what === 'named' ? D0.what : 'value'}`, { chip: chipWord(D0.chip) }), where = whereW({ ...STACK_TARGET, ...(E.to || {}) });
+    if (D0.into === 'material') return D0.mat === 'hard' ? tx('bc.do.harden', { where, turns: Math.max(1, Number(D0.turns) || 3) }) : tx('bc.do.material', { what, where, mat: word(MATERIALS[D0.mat] || D0.mat) });
+    return tx('bc.do.change', { what, where, into: D0.into === 'debt' || D0.into === 'value' ? tx(`bc.into.${D0.into}`) : tx('bc.into.chip', { chip: chipWord(D0.as || 'std', D0.value) }) }); }
+  return '';
+}
+// one effect's rule: when, if, what it does
+export function cardLine(E) {
+  const W = E.when || {}, conds = (E.if || []).map(ifW), c = listW(conds);
+  const when = W.on === 'always' ? (c ? tx('bc.on.while', { c }) : tx('bc.on.always')) : W.on === 'becomes' ? tx('bc.on.becomes', { c: c || tx('bc.on.anything') }) : whenW(W) + (c ? tx('bc.if', { c }) : '');
+  const what = doW(E), lim = Number(E.limit) > 0 ? tx('bc.limit', { n: Number(E.limit) }) : '';
+  return tx('bc.line', { when, what, lim });
+}
+// what a business card does, written from its effects
+export const cardRule = (T) => cardEffects(T).map(cardLine).join(' ');
+export const traitRule = (T) => (T ? cardRule(T) : '');
 
 // ---------- creatures: a third hand in each House phase ----------
 // A creature acts in the House phase of its type (CREATURES[kind].type: what its action is, an Investment, Insurance,
@@ -2105,8 +2373,8 @@ function* ticks(b) {
     for (const { r, c, cell } of allCells(s)) for (const h of cell.chips.filter((ch) => HZ.includes(ch.kind))) {
       if (!cell.chips.includes(h)) continue;
       const drop = () => { cell.chips.splice(cell.chips.indexOf(h), 1); b.fx[h.id] = 'void'; };
-      if (fireproof(s) && (h.kind === 'burn' || h.kind === 'lava')) continue; // it burns, and burns nothing
-      if (hasResist(cell, h.kind) || (fireproof(s) && h.kind === 'acid')) { drop(); touched.push(ref(s, r, c)); continue; }
+      if (cardImmune(s, h.kind) && (h.kind === 'burn' || h.kind === 'lava')) continue; // a business card shrugs it off: it burns, and burns nothing
+      if (hasResist(cell, h.kind) || cardImmune(s, h.kind)) { drop(); touched.push(ref(s, r, c)); continue; }
       if (iced(cell) && h.kind !== 'boom') { drop(); touched.push(ref(s, r, c)); continue; } // a Frozen chip shrugs it off
       touched.push(ref(s, r, c));
       if (h.kind === 'shock') { // 1¢ of Debt on two other stacks (one more next to a Battery, or from a wet stack); Absorption soaks instances
@@ -2220,7 +2488,7 @@ function* ticks(b) {
 function chipFrom(b, what, o = {}) {
   if (what.made && MADE_CHIPS[what.made]) { if (MADE_CHIPS[what.made].value < 0) return null; const mc = mkMade(b, what.made); if (o.by != null) mc.by = o.by; return mc; }
   if (what.shop && SHOP_CHIPS[what.shop]) return mkChip(b, 'fx', 0, { shop: what.shop, resist: what.shop, life: o.life ?? 99, maker: null });
-  if (what.kind && HAZARD_LIFE[what.kind]) return mkHazard(b, what.kind);
+  if (what.kind && HAZARD_LIFE[what.kind]) return mkHazard(b, what.kind, what.life);
   if (what.kind === 'debt') return null;
   return mkChip(b, what.kind || 'std', what.kind === 'block' || what.kind === 'counter' ? 0 : Math.max(1, what.value | 0 || 1));
 }
@@ -2694,8 +2962,10 @@ export function* resolve(b) {
   // Each phase is played for both Rollers at once. What a trick is worth is read from the table as it
   // stood when the phase was called, so neither Roller's play changes the other's in the same phase.
   for (const type of Object.keys(TYPES).sort((x, y) => TYPES[x].order - TYPES[y].order)) {
-    if (!plays.some((p) => phaseOf(p.e.trick.id) === type) && !b.sides.some((s) => chipWorkIn(s, type) || heldIn(s, type).length) && !actingIn(b, type).length) continue;
+    if (!plays.some((p) => phaseOf(p.e.trick.id) === type) && !b.sides.some((s) => chipWorkIn(s, type) || heldIn(s, type).length || cardWaits(s, type)) && !actingIn(b, type).length) continue;
     b.ctx = { phase: type }; yield step(b, tx('feed.the-house-calls-s', { name: TYPES[type].name }), [], 'phase');
+    yield* cardSteps(b, 'phase', { phase: type }); const paid0 = b.stage.paid.slice();
+    for (const s of b.sides) { const n = plays.filter((p) => p.s === s && phaseOf(p.e.trick.id) === type).length; if (n) yield* cardSteps(b, 'played', { si: s.idx, type, amount: n }); }
     if (b.sides.some((s) => heldIn(s, type).length)) yield* zip(b, b.sides.map((s) => deployHeld(b, s, type)), b.sides.map((s) => ({ phase: type, who: s.idx }))); // the held rewards go out
     if (b.sides.some((s) => chipWorkIn(s, type))) yield* zip(b, b.sides.map((s) => chipPhase(b, s, type)), b.sides.map((s) => ({ phase: type, who: s.idx })));
     for (const s of b.sides) s.fz = { ...s.mods };
@@ -2707,6 +2977,9 @@ export function* resolve(b) {
     if (actingIn(b, type).length) yield* creaturePhase(b, type); // then the creatures whose action is of this type
     if (type === 'expense' && (b.sides.some(anyDue) || b.sides.some((s) => pitOwes(b, s.idx)))) { b.ctx = { phase: type }; yield step(b, tx('feed.the-house-settles-the'), [], 'settle'); yield* settleAll(b, type); }
     for (const s of b.sides) { b.ctx = { phase: type, who: s.idx }; yield* madeWork(b, s, type, plays.some((p) => p.s === s && phaseOf(p.e.trick.id) === type)); }
+    b.ctx = { phase: type };
+    for (const s of b.sides) if (b.stage.paid[s.idx] > paid0[s.idx]) yield* cardSteps(b, 'paid', { si: s.idx, amount: b.stage.paid[s.idx] - paid0[s.idx] }); // fees paid in the phase
+    yield* cardSteps(b, 'phaseEnd', { phase: type });
   }
   for (const s of b.sides) s.fz = null;
   b.ctx = { phase: 'house' };
@@ -2720,6 +2993,7 @@ export function* resolve(b) {
     for (const d of e.dice) homeDie(b, s, d, at);
   }
   if (done) yield step(b, '', [], 'return');
+  for (const s of b.sides) { const n = plays.filter((p) => p.s === s).length; if (n) yield* cardSteps(b, 'tapped', { si: s.idx, amount: n }); }
   for (const s of b.sides) { b.ctx = { phase: 'house', who: s.idx }; yield* madeWork(b, s, 'turn', false); }
   for (const s of b.sides) { b.ctx = { phase: 'house', who: s.idx }; yield* bossPhase(b, s); }
   yield* ticks(b);
@@ -2745,8 +3019,10 @@ export function* resolve(b) {
     }
   }
   b.ctx = { phase: 'house' };
+  yield* cardSteps(b, 'phase', { phase: 'restore' });
   yield* restorePhase(b);
-  for (const s of b.sides) { b.ctx = { phase: 'house', who: s.idx }; yield* traitTurn(b, s); }
+  yield* cardSteps(b, 'phaseEnd', { phase: 'restore' });
+  b.ctx = { phase: 'house' }; yield* cardSteps(b, 'turnEnd');
   b.ctx = { phase: 'house' };
   const w = b.sides.map(worth), ruled = b.sides.map(overrun);
   if (!b.rules.sandbox && ruled[0] !== ruled[1]) { // every stack one Roller has is held by the other: the table is theirs
@@ -2757,7 +3033,7 @@ export function* resolve(b) {
     yield step(b, b.timeout ? tx('feed.last-call-holds-the', { name: b.sides[b.winner].name }) : tx('feed.is-broke-wins-the', { name: b.sides[1 - b.winner].name, name2: b.sides[b.winner].name }), [], 'over');
     return;
   }
-  b.phase = 'drink'; for (const s of b.sides) { s.sipped = 0; s.ate = false; } b.ctx = null; openPhase(b);
+  b.phase = 'drink'; for (const s of b.sides) { s.sipped = 0; s.ate = false; } b.ctx = { phase: 'house' }; yield* cardSteps(b, 'phase', { phase: 'drink' }); b.ctx = null; openPhase(b);
   yield step(b, '', [], 'drink');
 }
 

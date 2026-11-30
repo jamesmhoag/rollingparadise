@@ -1036,6 +1036,10 @@ p.flavor { font-style: italic; color: var(--dim); }
 
 .glyph-group { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; } .glyph-group .cap { width: 100%; margin-top: 4px; }
 .small.glyph { min-width: 26px; padding: 2px 4px; font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', 'DejaVu Sans', 'DejaVu Sans Mono', 'OpenSymbol', sans-serif; } .small.glyph svg { width: 18px; height: 18px; vertical-align: middle; } .small.glyph { min-width: 30px; padding: 3px; }
+.b-fxs { gap: 10px; } .b-fx { display: flex; flex-direction: column; gap: 6px; } .b-fx .grow { flex: 1; }
+.b-fx .b-li { display: grid; grid-template-columns: 52px 1fr; gap: 6px; align-items: start; } .b-fx .b-li > .b-lab { padding-top: 5px; }
+.b-fx .b-ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .b-fx .b-ctl select, .b-fx .b-ctl input[type=number] { width: auto; max-width: 100%; }
+.b-fx .b-ctl .b-checks { flex-basis: 100%; } .b-mini { display: inline-flex; align-items: center; gap: 4px; } .b-mini small { opacity: .7; }
 .b-list-edit { gap: 4px; } .b-li { gap: 2px; } .b-li.bad select { border-color: #ff6a6a; }
 .sb-wrap { gap: 8px; } .sb-scroll { overflow-x: auto; padding: 8px 0 4px; }
 .stakeboard { position: relative; flex: none; touch-action: none; cursor: var(--cur-crosshair, crosshair); user-select: none; border-radius: 10px; padding: 0; }

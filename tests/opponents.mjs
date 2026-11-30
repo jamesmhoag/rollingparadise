@@ -57,7 +57,7 @@ ok(Object.keys(D.ROSTER).length === D.OPPONENTS.length + D.BOSSES.slice(1).flat(
   ok(!D.STARTER_CARDS.some((id) => id.startsWith('business_')) && !Object.keys(D.CARDS).some((id) => id.startsWith('business_')), 'Business Cards no longer raise your attributes');
   const at = (roster) => R.testTable({ cls: 'rascal', floor: 2, purse: 200, roster, rules: false }).bout;
   { const b = at('exotic_animal'), o = b.sides[1];
-    ok(B.bossTrait(o)?.k === 'fireproof' && o.grid.flat().filter((cell) => cell.chips.some((ch) => ch.kind === 'std')).every((cell) => cell.chips.some((ch) => ch.kind === 'burn')), 'Wildfire: every stack starts Burning');
+    ok(B.cardEffects(B.bossTrait(o)).some((E) => E.do.k === 'immune' && E.do.elements.includes('burn')) && o.grid.flat().filter((cell) => cell.chips.some((ch) => ch.kind === 'std')).every((cell) => cell.chips.some((ch) => ch.kind === 'burn')), 'Wildfire: every stack starts Burning');
     const w0 = B.worth(o); drain(B._test.ticks(b)); ok(B.worth(o) === w0, 'and the fire takes nothing'); }
   { const b = at('gold_bar'), o = b.sides[1]; ok(o.grid.flat().some((cell) => B.hardOf(cell) > 0), 'Bullion: its front stacks start Hardened'); }
   { const b = at('atm_machine'), o = b.sides[1]; b.pit[1].push({ id: 8e6, kind: 'std', value: 1, from: 'fee' }); b.stage.paid[1] = 1; const w0 = B.worth(o);
