@@ -57,6 +57,8 @@ holds finish with a tap.
 | PP-7 | A lead of the technical-superiority margin ends the match early. | Auto |
 | PP-8 | The same seed always plays the same match (watching and not watching agree). | Auto |
 | PP-9 | The winner is drawn from the posted odds when the bet is placed; the match is then played out to that winner. Over many matches each wrestler wins about as often as their odds say. | Auto |
+| PP-11 | **Escalating bets** on a packer, each a longer price than the one before: **to win**; **to win by a finish** (a pin or a submission); **to win by a finish in a named round** (1, 2 or 3). The ticket comes in only if every part does. | Auto · Game |
+| PP-12 | Whether the bet comes in is drawn from its posted odds when it is placed, and the match is played out to agree (the drawn winner, how they win, and in which round). A bet that would pay even money or less is not offered. | Auto |
 | PP-10 | Every number above is in the Gameplay tuner (Build → Tuner → Prize Packing). | Auto (hovers) |
 
 ### The packers
@@ -110,6 +112,9 @@ These were read one way to get something on screen; each is a tuner number, a ta
    waist), Drag and sweep (arm to leg), Headlock throw (arm to head).
 5. **The tie-break** follows the Olympic criteria (highest-value move, then last to score); the referee calls a 0–0.
 6. **Rounds 3 × 20 shoots** as asked; the Olympics use 2 × 3:00.
+7. **"A pin" in the escalating bets** read as any finish, a pin or a submission (half the holds end in a tap). Say if
+   pins and submissions should be separate bets.
+8. **One bet per match**, one tier of the ladder.
 
 ## References
 
