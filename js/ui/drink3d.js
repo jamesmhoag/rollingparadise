@@ -4,7 +4,7 @@
 // when the cup moves on, every colour flowing through a chromatic drink with sparks drifting in it.
 // Its look (content/finishes.js drinkLook) is made in Build mode's Gear maker. Units are the px of a drink's drawing
 // (y down, 34 × 46), scaled into the room by UNIT; the model has no pose. → see drinkModel.
-import { three, body, vesselBody, marked } from './dice3d.js';
+import { three, body, vesselBody, marked, heightNormals } from './dice3d.js';
 import { garnish, bit, spiceGrains, marshmallows } from './garnish3d.js';
 import { toy } from './toys3d.js';
 
@@ -28,7 +28,13 @@ const VESSELS = {
 };
 // a polyline with its corners eased (cut again each time), ends kept
 const eased = (pts, times = 3) => { let P = pts; for (let k = 0; k < times; k++) { const Q = [P[0]]; for (let i = 0; i + 1 < P.length; i++) { const [ax, ay] = P[i], [bx, by] = P[i + 1]; Q.push([ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25], [ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75]); } Q.push(P[P.length - 1]); P = Q; } return P; };
-const spun = (pts, around = 96) => { const g = new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(Math.max(0, r), -(y - CY))), around); g.computeVertexNormals(); return g; };
+// (its grain laid on by size, not stretched over it: around it as many tiles as fit its widest girth, a whole number so
+// they meet, and down it by the length of its profile, one UV for every GRAIN_PX of it)
+const GRAIN_PX = 4.5;
+const spun = (pts, around = 96) => { const g = new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(Math.max(0, r), -(y - CY))), around); g.computeVertexNormals();
+  const n = pts.length, s = [0]; for (let j = 1; j < n; j++) s.push(s[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
+  const U = Math.max(1, Math.round((2 * Math.PI * Math.max(...pts.map(([r]) => r))) / GRAIN_PX)), UV = g.attributes.uv;
+  for (let i = 0; i <= around; i++) for (let j = 0; j < n; j++) UV.setXY(i * n + j, (i / around) * U, s[j] / GRAIN_PX); return g; };
 const at = (m, x, y, z = 0) => { m.position.set(x, -(y - CY), z); return m; };
 const radiusAt = (out) => (y) => { for (let i = 0; i + 1 < out.length; i++) { const [r0, y0] = out[i], [r1, y1] = out[i + 1]; if ((y - y0) * (y - y1) <= 0 && y0 !== y1) return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0); } return out[out.length - 1][0]; };
 // the vessel as one turned body: the outside up to the lip, rounded over the lip, and down the inside to its floor; and
@@ -179,7 +185,7 @@ export function drinkModel(L, fill) {
     if (L.boba) { const bb = boba(L, V, B, live, level); if (bb) all.add(bb); }
     // ice: rounded cubes, clear and crazed (seen through, the drink round them), floating: each pushed up against the
     // surface and out by the ones beside it, so more ice fills the drink from the top down (see heap)
-    const iceTint = '#' + new T.Color(L.liquid.mat === 'liquid' ? L.liquid.color : '#bfe6ff').lerp(new T.Color('#bfe6ff'), L.liquid.mat === 'liquid' ? 1 - (L.liquid.alpha ?? 1) : 0).lerp(new T.Color('#dff4ff'), 0.45).getHexString();
+    const iceTint = L.iceColor || '#' + new T.Color(L.liquid.mat === 'liquid' ? L.liquid.color : '#bfe6ff').lerp(new T.Color('#bfe6ff'), L.liquid.mat === 'liquid' ? 1 - (L.liquid.alpha ?? 1) : 0).lerp(new T.Color('#dff4ff'), 0.45).getHexString();
     // (what floats shares one heap: the ice and slices of cucumber dropped in; what sinks another: cherries, olives,
     // tomatoes, onions, settling with the boba's weight but in a heap of their own)
     const s = Math.min(5.4, r * 0.75), floats = [], sinks = [];
@@ -330,15 +336,22 @@ function sprinkled(L, r, hgt) {
     g.setColorAt(i, L.sprinkles === 'rainbow' ? new T.Color().setHSL((i * 0.618) % 1, 0.85, 0.6) : new T.Color(L.sprinkleColor)); }
   g.frustumCulled = false; return g;
 }
+// how whipped cream's surface takes the light: matte (dry, airy), satin, or shiny (fresh from the can)
+const WHIP_FINISH = { matte: { roughness: 0.85, clearcoat: 0, sheen: 0.6 }, satin: { roughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.4, sheen: 0.5 }, shiny: { roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 0.5 } };
+// The fine ridges a can's star tip leaves along whipped cream: sixteen round it (u along, v round), twisting a little as
+// it comes out, each ridge rounded, the grooves between them sharp. → a normal map (made once)
+const pipedNormals = () => heightNormals('piped', (u, v) => { const t = (((v * 16 + u * 0.75) % 1) + 1) % 1; return Math.sin(Math.PI * t) ** 0.5 + 0.06 * Math.sin((u * 5 + v * 64) * Math.PI * 2); }, 5);
 // whipped cream piped on top: a ridged swirl, round and round and up to its peak (sprinkles on it if there is no foam)
 function whipped(L, r, base) {
   const g = new T.Group(), turns = 3, R0 = r * 0.72, peak = r * 1.05, pts = [];
   for (let i = 0; i <= 120; i++) { const t = i / 120, a = t * turns * Math.PI * 2, q = R0 * (1 - t) ** 0.8; pts.push(new T.Vector3(Math.cos(a) * q, base + t * peak, Math.sin(a) * q)); }
-  const tube = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 240, r * 0.2, 8, false), P = tube.attributes.position, N = tube.attributes.normal;
-  // (its ridges: the piping tip's star, pressed along it)
-  for (let i = 0; i < P.count; i++) { const k = 1 + 0.18 * Math.cos((i % 9) * (Math.PI * 2 / 8) * 4) * 0.5; P.setXYZ(i, P.getX(i) + N.getX(i) * r * 0.2 * (k - 1), P.getY(i) + N.getY(i) * r * 0.2 * (k - 1), P.getZ(i) + N.getZ(i) * r * 0.2 * (k - 1)); }
-  tube.computeVertexNormals(); g.add(body(tube, 'cream', L.whipColor));
-  const tipG = new T.ConeGeometry(r * 0.2, r * 0.35, 8); tipG.translate(0, base + peak + r * 0.15, 0); g.add(body(tipG, 'cream', L.whipColor));
+  const RS = 48, tube = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 240, r * 0.2, RS, false), P = tube.attributes.position, N = tube.attributes.normal;
+  // (its ridges: the can's star tip, eight deep flutes pressed along it; the finer ridges between them are in its normal map)
+  for (let i = 0; i < P.count; i++) { const k = 0.09 * Math.cos(((i % (RS + 1)) / RS) * Math.PI * 2 * 8); P.setXYZ(i, P.getX(i) + N.getX(i) * r * 0.2 * k, P.getY(i) + N.getY(i) * r * 0.2 * k, P.getZ(i) + N.getZ(i) * r * 0.2 * k); }
+  tube.computeVertexNormals(); const UV = tube.attributes.uv; for (let i = 0; i < UV.count; i++) UV.setX(i, UV.getX(i) * 40); // (along it: the ridges' twist repeating)
+  const tipG = new T.ConeGeometry(r * 0.2, r * 0.35, RS); tipG.translate(0, base + peak + r * 0.15, 0);
+  const F = WHIP_FINISH[L.whipFinish] || WHIP_FINISH.satin, nm = pipedNormals();
+  for (const geo of [tube, tipG]) { const b = body(geo, 'cream', L.whipColor); b.traverse((o) => { if (!o.material) return; Object.assign(o.material, F, { normalMap: nm, normalScale: new T.Vector2(0.9, 0.9) }); o.material.needsUpdate = true; }); g.add(b); }
   if (L.sprinkles && !L.foam) g.add(sprinkled(L, R0, peak * 0.6).translateY(base));
   return g;
 }

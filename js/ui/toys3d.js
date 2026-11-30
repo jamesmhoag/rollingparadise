@@ -1,8 +1,8 @@
 // Toys in a drink (ui/drink3d.js puts them in it): a starfish on the bottom, a rubber duck riding the surface, and a
-// diver in a standard diving dress walking round the bottom in his weighted boots. Each is a toy, moulded of one
+// diver in a standard diving dress walking round the bottom in his weighted boots, and a scuba diver swimming along it. Each is a toy, moulded of one
 // material in one colour (look.toyMat, look.toyColor: plastic, glass, metal, any), its detail in its own relief.
 // Units are the drink's drawing's px (y down; at() puts a body there). → a group, its life pushed onto live.bob.
-import { three, body } from './dice3d.js';
+import { three, body, heightNormals } from './dice3d.js';
 import { at } from './garnish3d.js';
 
 let T = null;
@@ -13,6 +13,7 @@ export function toy(L, V, B, live) {
   if (L.toy === 'starfish') g.add(starfish(made, V, B));
   if (L.toy === 'duck') g.add(duck(made, B, level, live));
   if (L.toy === 'diver') g.add(diver(made, V, B, level, live));
+  if (L.toy === 'scuba') g.add(scuba(made, V, B, live));
   return g;
 }
 
@@ -72,11 +73,63 @@ function diver(made, V, B, level, live) {
   d.add(port(0), port(Math.PI / 2), port(-Math.PI / 2), part(new T.TorusGeometry(0.5, 0.14, 8, 20).rotateX(Math.PI / 2), 0, hy + 1.65, 0)); // (and a ring on its crown)
   d.add(made(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0, hy + 0.2, -1.6), new T.Vector3(0, hy + 1.2, -2.6), new T.Vector3(0.3, hy + 3.2, -2.9), new T.Vector3(0.8, hy + 5.4, -2.2)]), 30, 0.32, 10))); // (the air hose)
   // (as tall as fits under the drink's surface, as wide as fits the glass)
-  const span = V.floor - level, k = Math.max(0.25, Math.min((span * 0.72) / 12.5, (B.rIn(V.floor - 2) - 0.8) / 4.2)); d.scale.setScalar(k);
+  const span = V.floor - level, k = Math.max(0.2, Math.min((span * 0.5) / 12.5, (B.rIn(V.floor - 2) - 0.8) / 5.5)); d.scale.setScalar(k); // (a small toy: half the drink's depth at most)
   const wrap = new T.Group(); wrap.add(d); at(wrap, 0, V.floor - 0.1);
   // (walking round the bottom: along a circle as wide as the glass lets him, facing the way he walks)
   const ring = Math.max(0, B.rIn(V.floor - 1) - 2.6 * k);
   live.bob.push((S) => { const t = S.t, a = t * 0.22; d.position.set(Math.cos(a) * ring, Math.abs(Math.sin(t * 2.2)) * 0.25, Math.sin(a) * ring); d.rotation.y = -a;
     legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 2.2 + i * Math.PI) * 0.35; }); arms.forEach((arm, i) => { arm.rotation.x = -Math.sin(t * 2.2 + i * Math.PI) * 0.4; }); });
+  return wrap;
+}
+
+// Moulded detail, as normal maps (u round a part, v along it; ExtrudeGeometry's uv is its shape's x and y):
+const SUIT = () => heightNormals('suit', (u, v) => { const seam = (x, c0, w = 0.012) => Math.exp(-((((x - c0 + 1.5) % 1) - 0.5) ** 2) / (w * w)); /* (a seam: a fine groove) */
+  return 1 - 0.7 * Math.max(seam(u, 0.25), seam(u, 0.75), seam(v, 0.3), seam(v, 0.62)) - 0.25 * Math.max(seam(u, 0.5, 0.03)); }, 6);
+const FIN = () => heightNormals('fin', (u, v) => { const x = (((u * 0.55) % 1) + 1) % 1, y = (((v * 0.55) % 1) + 1) % 1, rib = Math.max(0, 1 - Math.abs(((x * 5) % 1) - 0.5) * 6); return 0.6 * rib * (0.3 + 0.7 * y) + 0.15 * Math.sin(y * Math.PI * 14); }, 4);
+const BANDS = () => heightNormals('bands', (u, v) => { const t = (v * 3) % 1; return t > 0.12 && t < 0.2 ? 1 : 0.2 * Math.sin(u * Math.PI * 2 * 24) ** 8; }, 5);
+
+// A scuba diver as the plastic toys are made: lying out flat, swimming, small, all one material and one colour, its
+// detail moulded in. A wetsuit (its panel seams), a mask with its strap and a regulator in his mouth, the hose looping
+// to the valve on the tank on his back, its bands, a buoyancy vest's straps and a weight belt; one arm reaching ahead,
+// the other at his side; his legs out straight behind, flutter-kicking long ribbed fins. He swims round the bottom.
+// (his frame: +z ahead, +y up, about 9 long from his hands' reach to his fins' tips)
+function scuba(made, V, B, live) {
+  const d = new T.Group(), detail = (m, nm, rep = [1, 1]) => { m.traverse((o) => { if (!o.material) return; o.material = o.material.clone(); o.material.normalMap = nm; nm.repeat.set(...rep); o.material.normalScale = new T.Vector2(1, 1); }); return m; };
+  const along = (geo) => geo.rotateX(Math.PI / 2), suit = SUIT(), legs = [];
+  const torso = new T.CapsuleGeometry(0.78, 2.3, 10, 24); along(torso); torso.scale(1.1, 0.78, 1); d.add(detail(made(torso), suit));
+  const head = new T.SphereGeometry(0.58, 28, 20); head.translate(0, 0.18, 2.25); d.add(detail(made(head), suit));
+  // (the mask: a rounded frame over his face, its lens set in, the strap round his head)
+  const frame = new T.BoxGeometry(0.95, 0.5, 0.3, 4, 3, 2); frame.translate(0, 0.08, 2.72); d.add(made(frame));
+  const lens = new T.CylinderGeometry(0.21, 0.21, 0.1, 20).rotateX(Math.PI / 2); for (const x of [-0.22, 0.22]) d.add(made(lens.clone().translate(x, 0.1, 2.88)));
+  d.add(made(new T.TorusGeometry(0.6, 0.06, 8, 32).rotateY(Math.PI / 2).rotateZ(-0.25).translate(0, 0.22, 2.2)));
+  const reg = new T.CylinderGeometry(0.14, 0.17, 0.32, 14).rotateX(Math.PI / 2); reg.translate(0, -0.28, 2.78); d.add(made(reg));
+  // (the tank on his back, its bands and valve, and the hose from the valve round to his mouth)
+  const tank = new T.CapsuleGeometry(0.42, 1.9, 8, 20); along(tank); tank.translate(0, 0.98, -0.1); d.add(detail(made(tank), BANDS()));
+  d.add(made(new T.CylinderGeometry(0.13, 0.13, 0.4, 12).rotateX(Math.PI / 2).translate(0, 0.98, 1.25)), made(new T.TorusGeometry(0.16, 0.05, 8, 16).translate(0, 1.18, 1.36)));
+  d.add(made(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0.1, 0.98, 1.4), new T.Vector3(0.62, 1.05, 1.75), new T.Vector3(0.75, 0.35, 2.3), new T.Vector3(0.35, -0.2, 2.75), new T.Vector3(0.05, -0.28, 2.85)]), 40, 0.07, 8)));
+  d.add(made(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-0.1, 0.98, 1.4), new T.Vector3(-0.7, 0.8, 1.2), new T.Vector3(-0.95, 0.1, 0.6), new T.Vector3(-0.8, -0.35, 0.2)]), 30, 0.06, 8)), made(new T.CylinderGeometry(0.16, 0.16, 0.09, 16).rotateZ(1.2).translate(-0.82, -0.38, 0.15))); // (a gauge on its hose)
+  // (the vest's straps over his shoulders, and the weight belt)
+  for (const x of [-0.45, 0.45]) d.add(made(new T.TorusGeometry(0.62, 0.07, 8, 24, Math.PI).rotateY(Math.PI / 2).rotateX(Math.PI).translate(x, 0.2, 1.05)));
+  d.add(made(new T.TorusGeometry(0.82, 0.09, 8, 32).scale(1.1, 0.8, 1).translate(0, 0, -1.05)));
+  for (let i = 0; i < 4; i++) { const a = -0.9 + i * 0.6, w = new T.BoxGeometry(0.32, 0.24, 0.3); w.rotateZ(a); d.add(made(w.translate(Math.sin(a) * 0.95, -Math.cos(a) * 0.72, -1.05))); }
+  // (arms: one reaching ahead, the other along his side)
+  const limb = (from, to, r) => { const v = new T.Vector3(...to).sub(new T.Vector3(...from)), g = new T.CapsuleGeometry(r, v.length(), 6, 14), m = detail(made(g), suit); m.position.set(...from).addScaledVector(v, 0.5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v.normalize()); return m; };
+  d.add(limb([0.85, 0.1, 1.5], [1.1, -0.05, 2.6], 0.24), limb([1.1, -0.05, 2.6], [0.8, -0.2, 3.6], 0.21), made(new T.SphereGeometry(0.24, 14, 10).scale(1, 0.6, 1.3).translate(0.72, -0.24, 3.9)));
+  d.add(limb([-0.85, 0.1, 1.5], [-1.0, -0.15, 0.45], 0.24), limb([-1.0, -0.15, 0.45], [-0.75, -0.3, -0.55], 0.21), made(new T.SphereGeometry(0.24, 14, 10).scale(0.7, 1, 1.3).translate(-0.7, -0.35, -0.85)));
+  // (legs out behind, a little apart, knees a touch bent; on each a long ribbed fin, its rails raised, a foot pocket)
+  const blade = new T.Shape(); blade.moveTo(-0.32, 0); blade.lineTo(-0.62, -2.3); blade.quadraticCurveTo(-0.3, -2.1, 0, -2.45); blade.quadraticCurveTo(0.3, -2.1, 0.62, -2.3); blade.lineTo(0.32, 0); blade.closePath();
+  const bladeG = new T.ExtrudeGeometry(blade, { depth: 0.07, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 }); bladeG.rotateX(Math.PI / 2); bladeG.translate(0, 0, 0);
+  for (const sx of [-1, 1]) { const leg = new T.Group(); leg.position.set(sx * 0.42, -0.05, -1.4);
+    leg.add(limb([0, 0, 0], [sx * 0.08, -0.12, -1.6], 0.3), limb([sx * 0.08, -0.12, -1.6], [sx * 0.1, 0.02, -3.0], 0.25));
+    const fin = new T.Group(); fin.position.set(sx * 0.1, -0.05, -3.1); fin.rotation.x = -0.35;
+    fin.add(made(new T.CapsuleGeometry(0.27, 0.5, 6, 14).rotateX(Math.PI / 2).scale(1, 0.75, 1)), detail(made(bladeG.clone()), FIN(), [1, 1]));
+    for (const rx of [-1, 1]) fin.add(made(new T.CylinderGeometry(0.05, 0.08, 2.3, 8).rotateX(Math.PI / 2).rotateY(rx * 0.13).translate(rx * 0.47, 0.04, -1.15)));
+    leg.add(fin); legs.push(leg); d.add(leg); }
+  // (as long as a little over half the glass is wide: small; lying just over the bottom)
+  const R0 = B.rIn(V.floor - 2), k = Math.max(0.15, (R0 * 1.1) / 8.5); d.scale.setScalar(k); d.rotation.x = 0.08;
+  const wrap = new T.Group(), swim = new T.Group(); swim.add(d); wrap.add(swim); at(wrap, 0, V.floor - 0.9 * k - 0.6);
+  const ring = Math.max(0, R0 - 2.4 * k);
+  live.bob.push((S) => { const t = S.t, a = t * 0.3; swim.position.set(Math.cos(a) * ring, Math.sin(t * 1.3) * 0.15, Math.sin(a) * ring); swim.rotation.set(0, -a, Math.sin(t * 2.6) * 0.06);
+    legs.forEach((leg, i) => { leg.rotation.x = Math.sin(t * 4.2 + i * Math.PI) * 0.22; }); });
   return wrap;
 }

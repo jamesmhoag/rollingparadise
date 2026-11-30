@@ -13,7 +13,7 @@ import { t } from '../text.js';
 import { cardEl, passEl, drinkEl } from './parts.js';
 import { walletEl, jacketEl } from './gear.js';
 import { finishOn } from './finish.js';
-import { MARK_HOWS, JACKET_BADGES, JACKET_TIES, SILK_PATTERNS, FINISHES, JACKET_CLOSURES, JACKET_CUFFS, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_FOAMS, DRINK_STEAMS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS, DRINK_ART, DRINK_SPRINKLES, DRINK_PICKS, DRINK_BITS, DRINK_TOASTS, DRINK_SWORDS } from '../content/finishes.js';
+import { MARK_HOWS, JACKET_BADGES, JACKET_TIES, SILK_PATTERNS, FINISHES, JACKET_CLOSURES, JACKET_CUFFS, JACKET_COLLARS, JACKET_STYLES, LOOK_BOUNDS, NEW_JACKET, NEW_WALLET, WALLET_CLASPS, WALLET_TYPES, jacketLook, walletLook, packLook, PACK_PATTERNS, drinkLook, DRINK_VESSELS, DRINK_LIQUIDS, DRINK_FOAMS, DRINK_STEAMS, DRINK_GARNISHES, DRINK_CRUSTS, DRINK_TOYS, DRINK_ART, DRINK_SPRINKLES, DRINK_PICKS, DRINK_BITS, DRINK_TOASTS, DRINK_SWORDS, DRINK_WHIPS } from '../content/finishes.js';
 import { packStage } from './gear3d.js';
 import { cardInside } from './foilpack.js';
 import { SYMBOLS } from './symbols.js';
@@ -195,6 +195,8 @@ function drinkMaker(i, redraw) {
   const F = draftForm(D.subPath('DRINKS', String(i)), redraw), { text, select, check } = F, L = drinkLook(d);
   const { field, colour, mats, preview: shown, mark, shared } = pieceForm(F);
   const range = (ks, v, hi, step = 1) => F.range(ks, v, { min: 0, max: hi, step });
+  // (a material's colour, as chosen, and how strongly it is coloured: its strength's key beside the colour's)
+  const tinted = (ks, key, sk) => [colour(ks, L.raw[key]), h('span', { class: 'dim', text: t('gear.drink.strength') }), range(sk, L.str[key] ?? 1, 1, 0.05)];
   // what it does: the attribute a sip raises (one, a random one, three at random, or all of them), by how much, what it
   // costs and how many sips are in it, and the word for it in the feed ("Soda Pop tickles …")
   const stats = [...Object.keys(D.STATS).map((k) => [k, D.STATS[k].name || k]), ...['random', 'tip', 'all'].map((k) => [k, t(`gear.drink.stat.${k}`)])];
@@ -206,8 +208,8 @@ function drinkMaker(i, redraw) {
     field('sips', F.number(['sips'], d.sips ?? 1, { min: 1, max: 12, whole: true, w: '70px' }), ['sips']), field('refill', F.number(['refill'], D.refillOf(d), { min: 0, w: '110px' }), ['refill']),
     ...shared('drinks', Object.keys(D.TUNING.drinks || {}), 'gear.part.everyDrink'),
     h('span', { class: 'cap', text: t('gear.drink.vessel') }), field('vessel', select(['look', 'vessel'], Object.entries(DRINK_VESSELS), L.vessel), ['look', 'vessel']),
-    field('mat', mats(['look', 'mat'], L.mat, L.color), ['look', 'mat']), field('vesselColor', colour(['look', 'color'], L.color), ['look', 'color']),
-    field('rim', h('span', { class: 'row wrap' }, check(['look', 'rim', 'on'], !!L.rim), ...(L.rim ? [select(['look', 'rim', 'mat'], Object.entries(FINISHES).map(([k, Fi]) => [k, Fi.name]), L.rim.mat), colour(['look', 'rim', 'color'], L.rim.color)] : [])), ['look', 'rim']),
+    field('mat', mats(['look', 'mat'], L.mat, L.color), ['look', 'mat']), field('vesselColor', h('span', { class: 'row wrap' }, ...tinted(['look', 'color'], 'color', ['look', 'colorStrength'])), ['look', 'color']),
+    field('rim', h('span', { class: 'row wrap' }, check(['look', 'rim', 'on'], !!L.rim), ...(L.rim ? [select(['look', 'rim', 'mat'], Object.entries(FINISHES).map(([k, Fi]) => [k, Fi.name]), L.rim.mat), ...tinted(['look', 'rim', 'color'], 'rim', ['look', 'rim', 'strength'])] : [])), ['look', 'rim']),
     field('crust', h('span', { class: 'row wrap' }, select(['look', 'crust'], opt(DRINK_CRUSTS), L.crust), ...(L.crust ? [colour(['look', 'crustColor'], L.crustColor)] : [])), ['look', 'crust']),
     ...mark(L.mark),
     h('span', { class: 'cap', text: t('gear.drink.drink') }), field('liquid', select(['look', 'liquid', 'mat'], Object.entries(DRINK_LIQUIDS), L.liquid.mat), ['look', 'liquid', 'mat']),
@@ -218,9 +220,9 @@ function drinkMaker(i, redraw) {
     field('foam', h('span', { class: 'row wrap' }, range(['look', 'foam'], L.foam, 1, 0.05), ...(L.foam ? [select(['look', 'foamStyle'], Object.entries(DRINK_FOAMS), L.foamStyle), colour(['look', 'foamColor'], L.foamColor)] : [])), ['look', 'foam']),
     ...(L.foam ? [field('art', h('span', { class: 'row wrap' }, select(['look', 'art'], opt(DRINK_ART), L.art), ...(L.art ? [colour(['look', 'artColor'], L.artColor)] : [])), ['look', 'art'])] : []),
     field('marsh', h('span', { class: 'row wrap' }, range(['look', 'marsh'], L.marsh, 6), ...(L.marsh ? [select(['look', 'marshToast'], Object.entries(DRINK_TOASTS), L.marshToast)] : [])), ['look', 'marsh']),
-    field('whip', h('span', { class: 'row wrap' }, check(['look', 'whip'], L.whip), ...(L.whip ? [colour(['look', 'whipColor'], L.whipColor)] : [])), ['look', 'whip']),
+    field('whip', h('span', { class: 'row wrap' }, check(['look', 'whip'], L.whip), ...(L.whip ? [...tinted(['look', 'whipColor'], 'whipColor', ['look', 'whipStrength']), select(['look', 'whipFinish'], Object.entries(DRINK_WHIPS), L.whipFinish)] : [])), ['look', 'whip']),
     field('sprinkles', h('span', { class: 'row wrap' }, select(['look', 'sprinkles'], opt(DRINK_SPRINKLES), L.sprinkles), ...(L.sprinkles === 'one' ? [colour(['look', 'sprinkleColor'], L.sprinkleColor)] : [])), ['look', 'sprinkles']),
-    field('ice', range(['look', 'ice'], L.ice, 16), ['look', 'ice']),
+    field('ice', h('span', { class: 'row wrap' }, range(['look', 'ice'], L.ice, 16), ...(L.ice ? [check(['look', 'iceTinted'], !!L.iceColor), ...(L.iceColor ? tinted(['look', 'iceColor'], 'iceColor', ['look', 'iceStrength']) : [])] : [])), ['look', 'ice']),
     field('boba', h('span', { class: 'row wrap' }, range(['look', 'boba'], L.boba, 30), ...(L.boba ? [check(['look', 'bobaMix'], L.bobaMix), ...(L.bobaMix ? [] : [colour(['look', 'bobaColor'], L.bobaColor)])] : [])), ['look', 'boba']),
     field('inner', h('span', { class: 'row wrap' }, check(['look', 'inner', 'on'], !!L.inner), ...(L.inner ? [colour(['look', 'inner', 'color'], L.inner.color)] : [])), ['look', 'inner']),
     field('glow', check(['look', 'glow'], L.glow), ['look', 'glow']),
@@ -228,17 +230,18 @@ function drinkMaker(i, redraw) {
     field('steam', h('span', { class: 'row wrap' }, check(['look', 'steam'], L.steam), ...(L.steam ? [select(['look', 'steamStyle'], Object.entries(DRINK_STEAMS), L.steamStyle), colour(['look', 'steamColor'], L.steamColor), F.range(['look', 'steamHeight'], L.steamHeight, { min: 0.4, max: 2, step: 0.1 })] : [])), ['look', 'steam']), field('slosh', check(['look', 'slosh'], L.slosh), ['look', 'slosh']),
     field('frost', range(['look', 'frost'], L.frost, 1, 0.05), ['look', 'frost']), field('condense', range(['look', 'condense'], L.condense, 1, 0.05), ['look', 'condense']), field('residue', range(['look', 'residue'], L.residue, 1, 0.05), ['look', 'residue']),
     h('span', { class: 'cap', text: t('gear.drink.extras') }),
-    field('straw', h('span', { class: 'row wrap' }, check(['look', 'strawOn'], !!L.straw), ...(L.straw ? [colour(['look', 'straw'], L.straw), select(['look', 'strawMat'], [[null, t('gear.pick.plastic')], ...Object.entries(FINISHES).map(([k, Fi]) => [k, Fi.name])], L.strawMat),
-      check(['look', 'strawStripeOn'], !!L.strawStripe), ...(L.strawStripe ? [colour(['look', 'strawStripe'], L.strawStripe)] : [])] : [])), ['look', 'straw']),
+    field('straw', h('span', { class: 'row wrap' }, check(['look', 'strawOn'], !!L.straw), ...(L.straw ? [...tinted(['look', 'straw'], 'straw', ['look', 'strawStrength']), select(['look', 'strawMat'], [[null, t('gear.pick.plastic')], ...Object.entries(FINISHES).map(([k, Fi]) => [k, Fi.name])], L.strawMat),
+      check(['look', 'strawStripeOn'], !!L.strawStripe), ...(L.strawStripe ? tinted(['look', 'strawStripe'], 'strawStripe', ['look', 'strawStripeStrength']) : [])] : [])), ['look', 'straw']),
     field('garnish', h('span', { class: 'row wrap' }, select(['look', 'garnish'], opt(DRINK_GARNISHES), L.garnish), ...(L.garnish ? [colour(['look', 'garnishColor'], L.garnishColor)] : [])), ['look', 'garnish']),
     // (what is skewered, on what: up to three things on it, from the top; and what is dropped loose in it)
-    field('pick', h('span', { class: 'row wrap' }, select(['look', 'pick'], opt(DRINK_PICKS), L.pick), ...(L.pick && L.pick !== 'straw' ? [colour(['look', 'pickColor'], L.pickColor)] : []),
+    field('pick', h('span', { class: 'row wrap' }, select(['look', 'pick'], opt(DRINK_PICKS), L.pick), ...(L.pick && L.pick !== 'straw' ? tinted(['look', 'pickColor'], 'pickColor', ['look', 'pickStrength']) : []),
       ...(L.pick === 'sword' ? [select(['look', 'swordStyle'], Object.entries(DRINK_SWORDS), L.swordStyle)] : []),
       ...(L.pick === 'sword' || L.pick === 'pick' ? [select(['look', 'pickMat'], [[null, t(L.pick === 'sword' ? 'gear.pick.plastic' : 'gear.pick.wood')], ...Object.entries(FINISHES).map(([k, Fi]) => [k, Fi.name])], L.pickMat)] : [])), ['look', 'pick']),
+    ...(L.pick === 'sword' || L.garnish === 'celery' ? [field('reach', range(['look', 'reach'], L.reach, 1, 0.05), ['look', 'reach'])] : []),
     ...(L.pick ? [field('skewer', h('span', { class: 'row wrap' }, ...[0, 1, 2].map((k) => select(['look', 'skewer', k], opt(DRINK_BITS), L.skewer[k] || null))), ['look', 'skewer'])] : []),
     field('loose', h('div', { class: 'col' }, ...Object.entries(DRINK_BITS).map(([k, name]) => h('label', { class: 'row' }, h('span', { class: 'dim', text: name }), range(['look', 'loose', k], L.loose[k], 6)))), ['look', 'loose']),
     field('spice', h('span', { class: 'row wrap' }, range(['look', 'spice'], L.spice, 1, 0.05), ...(L.spice ? [colour(['look', 'spiceColor'], L.spiceColor)] : [])), ['look', 'spice']),
-    field('toy', h('span', { class: 'row wrap' }, select(['look', 'toy'], opt(DRINK_TOYS), L.toy), ...(L.toy ? [colour(['look', 'toyColor'], L.toyColor), select(['look', 'toyMat'], Object.entries(FINISHES).map(([k, Fi]) => [k, Fi.name]), L.toyMat)] : [])), ['look', 'toy']),
+    field('toy', h('span', { class: 'row wrap' }, select(['look', 'toy'], opt(DRINK_TOYS), L.toy), ...(L.toy ? [...tinted(['look', 'toyColor'], 'toyColor', ['look', 'toyStrength']), select(['look', 'toyMat'], Object.entries(FINISHES).map(([k, Fi]) => [k, Fi.name]), L.toyMat)] : [])), ['look', 'toy']),
     field('gems', h('span', { class: 'row wrap' }, range(['look', 'gems'], L.gems, 3), ...(L.gems ? [colour(['look', 'gemColor'], L.gemColor)] : [])), ['look', 'gems']),
     field('coins', h('span', { class: 'row wrap' }, range(['look', 'coins'], L.coins, 6), ...(L.coins ? [colour(['look', 'coinColor'], L.coinColor)] : [])), ['look', 'coins'])];
   // (the glass as it would be in your hand: click its number to take a sip, and once it is empty, to have it refilled, once)

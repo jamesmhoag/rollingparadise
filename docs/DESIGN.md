@@ -1738,3 +1738,29 @@ its copies over (run.v 2).
   spiralling round them (`strawStripe`).
 - **Duct tape** shows its scrim: a plain weave of threads, over one and under the next, faintly through the coating
   in relief and tone, separate from the strip edges.
+
+## Round 44: colour strength, ice colour, textures to size, a swimming scuba diver, a finer scrim, reach, larger produce, piped whip
+
+- **Colour strength**: every material colour on a drink (vessel, rim, straw and its stripe, pick or sword, toy, ice,
+  whipped cream) has a strength from 0 to 1. At 1 it is the colour itself. At 0 it is none of it, the material as it
+  is: white plastic, bare metal, clear glass. drinkLook tones the colours; `raw` and `str` keep what was chosen for
+  the maker.
+- **Ice** can be tinted (`iceTinted`, `iceColor`, `iceStrength`). Otherwise it takes a little of the drink's colour,
+  as before.
+- **Textures to size**: a turned vessel's grain is laid on by its size, not stretched over it. Around it, as many tiles
+  as fit its widest girth (a whole number, so they meet); down it, by the length of its profile.
+- **Scuba diver** (toy `scuba`), modelled on swimming diver figures: lying out flat, swimming small along the bottom.
+  - A wetsuit with panel seams, a mask with lenses and a strap, and a regulator, its hose looping to the tank's valve.
+  - A banded tank on his back, vest straps, a weight belt and a gauge.
+  - One arm reaching ahead, the other at his side; legs out behind, flutter-kicking long ribbed fins with raised rails.
+  - Its detail is moulded in as normal maps (`heightNormals` in dice3d makes them from height fields).
+  - The diving-dress diver is smaller too.
+- **Duct tape**: the scrim's threads are thinner, sharper and more of them; the tape's strips are smaller.
+- **Reach** (0 to 1) sets how far a sword or celery goes from just into the drink toward the bottom: further in a deeper
+  glass.
+- **Produce**: every bit is 1.3 times larger. Cucumber pieces, citrus and cucumber rim slices, and the pineapple wedge
+  are larger and thinner.
+- **Whipped cream**:
+  - Matte, satin or shiny (`whipFinish`).
+  - Fluted as a can's star tip leaves it: eight deep flutes in its shape, and fine twisting ridges between them in a
+    normal map.

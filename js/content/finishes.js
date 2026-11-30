@@ -158,7 +158,7 @@ export const DRINK_BITS = { cherry: 'A cherry', olive: 'An olive', tomato: 'A ch
 export const DRINK_CRUSTS = { salt: 'Salt', sugar: 'Sugar', chili: 'Chili' };
 export const DRINK_ART = { swirl: 'A swirl', leaf: 'A leaf', heart: 'A heart', infinity: 'An infinity', palm: 'A palm tree', chip: 'A chip' };
 export const DRINK_SPRINKLES = { one: 'In one colour', rainbow: 'Every colour' };
-export const DRINK_TOYS = { starfish: 'A starfish', diver: 'A diver (in a dome helmet)', duck: 'A rubber duck' };
+export const DRINK_TOYS = { starfish: 'A starfish', diver: 'A diver (in a dome helmet)', scuba: 'A scuba diver (swimming)', duck: 'A rubber duck' };
 // each garnish's and crust's own colour, until one is chosen
 const GARNISH_COLORS = { lemon: '#ffe45c', lime: '#a7e26a', orange: '#ffad45', pineapple: '#ffd84a', cucumber: '#cfeaa2', mint: '#3fae4a', celery: '#9cd46a' };
 const CRUST_COLORS = { salt: '#ffffff', sugar: '#fffdf5', chili: '#d8341f' };
@@ -179,12 +179,29 @@ function bitsOf(K) {
   const was = K.garnish, pickOf = DRINK_PICKS[K.pick] ? K.pick : was === 'umbrella' ? 'umbrella' : was === 'olive' || was === 'cherry' ? 'pick' : null;
   const on = Array.isArray(K.skewer) ? K.skewer : K.skewer && typeof K.skewer === 'object' ? [0, 1, 2].map((k) => K.skewer[k]) : was === 'olive' || was === 'cherry' ? [was] : []; // (set one at a time in the maker: by place)
   const skewer = pickOf ? on.slice(0, 3).map((k) => (DRINK_BITS[k] ? k : null)) : [];
-  return { pick: pickOf, pickColor: hex(K.pickColor, was === 'umbrella' ? hex(K.garnishColor, '#ff5fa8') : pickOf === 'pick' ? '#e3cf9f' : '#ff5fa8'), pickMat: FINISHES[K.pickMat] ? K.pickMat : null, swordStyle: DRINK_SWORDS[K.swordStyle] ? K.swordStyle : 'broad', skewer,
+  return { pick: pickOf, pickColor: hex(K.pickColor, was === 'umbrella' ? hex(K.garnishColor, '#ff5fa8') : pickOf === 'pick' ? '#e3cf9f' : '#ff5fa8'), pickMat: FINISHES[K.pickMat] ? K.pickMat : null, swordStyle: DRINK_SWORDS[K.swordStyle] ? K.swordStyle : 'broad', reach: Math.max(0, Math.min(1, Number.isFinite(+K.reach) && K.reach !== null && K.reach !== '' ? +K.reach : 0.4)), skewer,
     loose: Object.fromEntries(Object.keys(DRINK_BITS).map((k) => [k, Math.max(0, Math.min(6, K.loose?.[k] | 0))])),
     spice: Math.max(0, Math.min(1, +K.spice || 0)), spiceColor: hex(K.spiceColor, '#8a2f17'), marsh: Math.max(0, Math.min(6, K.marsh | 0)), marshToast: DRINK_TOASTS[K.marshToast] ? K.marshToast : 'raw' };
 }
 const hex = (c, d) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : d);
+// (a colour at a strength: 1 the colour itself, 0 none of it, so the material shows as it is: white plastic, bare
+// metal, clear glass; between, the colour that far toward it)
+const strength = (v) => Math.max(0, Math.min(1, Number.isFinite(+v) && v !== null && v !== '' ? +v : 1));
+const toward = (c, k) => '#' + [1, 3, 5].map((i) => Math.round(255 + (parseInt(c.slice(i, i + 2), 16) - 255) * k).toString(16).padStart(2, '0')).join('');
+export const DRINK_WHIPS = { matte: 'Matte', satin: 'Satin', shiny: 'Shiny' };
+// A drink's look, each material's colour toned by its strength (colorStrength, rim.strength, strawStrength,
+// strawStripeStrength, pickStrength, toyStrength, iceStrength, whipStrength); raw: each colour as chosen, and str:
+// its strength, for the maker.
 export function drinkLook(d = {}) {
+  const L = lookOfDrink(d), K = { ...(DRINK_LOOKS[d.id] || {}), ...(d.look || {}) }, raw = {}, str = {};
+  const tone = (key, c, k, set) => { if (!c) return; raw[key] = c; str[key] = strength(k); set(toward(c, str[key])); };
+  tone('color', L.color, K.colorStrength, (c) => (L.color = c)); if (L.rim) tone('rim', L.rim.color, K.rim?.strength, (c) => (L.rim.color = c));
+  tone('straw', L.straw, K.strawStrength, (c) => (L.straw = c)); tone('strawStripe', L.strawStripe, K.strawStripeStrength, (c) => (L.strawStripe = c));
+  tone('pickColor', L.pickColor, K.pickStrength, (c) => (L.pickColor = c)); tone('toyColor', L.toyColor, K.toyStrength, (c) => (L.toyColor = c));
+  tone('whipColor', L.whipColor, K.whipStrength, (c) => (L.whipColor = c)); tone('iceColor', L.iceColor, K.iceStrength, (c) => (L.iceColor = c));
+  return { ...L, raw, str };
+}
+function lookOfDrink(d) {
   const K = { ...(DRINK_LOOKS[d.id] || {}), ...(d.look || {}) }, color = d.color || '#ff86ea';
   const pick = (o, k) => (o[k] ? k : null), seeThrough = ['glass', 'diamond', 'glimmering', 'swirling'];
   return { vessel: DRINK_VESSELS[K.vessel] ? K.vessel : 'tumbler', mat: FINISHES[K.mat] || seeThrough.includes(K.mat) ? K.mat : 'glass', color: hex(K.color, '#dff2ff'),
@@ -192,16 +209,16 @@ export function drinkLook(d = {}) {
     liquid: { mat: DRINK_LIQUIDS[K.liquid?.mat] ? K.liquid.mat : 'liquid', color: hex(K.liquid?.color, color), alpha: Number.isFinite(+K.liquid?.alpha) && K.liquid.alpha !== null && K.liquid.alpha !== '' ? Math.max(0, Math.min(1, +K.liquid.alpha)) : 1, top: K.liquid?.layer !== false && (K.liquid?.top || K.liquid?.layer) ? hex(K.liquid.top, '#ffffff') : null,
       milk: Math.max(0, Math.min(1, +K.liquid?.milk || 0)), milkColor: hex(K.liquid?.milkColor, '#f3e6d2'), // (cream in it: how much, and its colour)
       bottom: K.liquid?.gradient ? hex(K.liquid.bottom, '#2a160c') : null, blend: Math.max(0, Math.min(1, Number.isFinite(+K.liquid?.blend) ? +K.liquid.blend : 0.35)) },
-    foam: Math.max(0, Math.min(1, +K.foam || 0)), foamStyle: DRINK_FOAMS[K.foamStyle] ? K.foamStyle : 'bubbles', ice: Math.max(0, Math.min(16, K.ice | 0)), inner: K.inner && K.inner.on !== false && (K.inner.on || K.inner.color) ? { color: hex(K.inner.color, '#ff3b6b') } : null, glow: !!K.glow,
+    foam: Math.max(0, Math.min(1, +K.foam || 0)), foamStyle: DRINK_FOAMS[K.foamStyle] ? K.foamStyle : 'bubbles', ice: Math.max(0, Math.min(16, K.ice | 0)), iceColor: K.iceTinted !== false && (K.iceTinted || K.iceColor) ? hex(K.iceColor, '#bfe6ff') : null, inner: K.inner && K.inner.on !== false && (K.inner.on || K.inner.color) ? { color: hex(K.inner.color, '#ff3b6b') } : null, glow: !!K.glow,
     fizz: !!(K.fizz ?? K.bubbles), sparkle: !!K.sparkle, steam: !!K.steam, steamStyle: DRINK_STEAMS[K.steamStyle] ? K.steamStyle : 'steam', steamColor: hex(K.steamColor, K.steamStyle === 'flame' ? '#ff7a1f' : '#ffffff'), steamHeight: Math.max(0.4, Math.min(2, Number.isFinite(+K.steamHeight) && K.steamHeight !== null && K.steamHeight !== '' ? +K.steamHeight : 1)),
     frost: Math.max(0, Math.min(1, +K.frost || 0)), condense: Math.max(0, Math.min(1, +K.condense || 0)), slosh: K.slosh !== false,
     // (how thick a film it leaves on the glass where it has been: a thick drink more, a clear one a little)
     residue: Math.max(0, Math.min(1, K.residue ?? ((+K.foam > 0 || +K.liquid?.milk > 0 || /cream|syrup/.test(K.liquid?.mat || '')) ? 0.6 : 0.3))),
     straw: K.strawOn !== false && (K.strawOn || K.straw) ? hex(K.straw, '#ff5b6e') : null, strawMat: FINISHES[K.strawMat] ? K.strawMat : null, strawStripe: K.strawStripeOn !== false && (K.strawStripeOn || K.strawStripe) ? hex(K.strawStripe, '#ffffff') : null, garnish: pick(DRINK_GARNISHES, K.garnish), garnishColor: hex(K.garnishColor, GARNISH_COLORS[K.garnish] || '#ff5fa8'), ...bitsOf(K),
     crustColor: hex(K.crustColor, CRUST_COLORS[K.crust] || '#ffffff'), art: pick(DRINK_ART, K.art), artColor: hex(K.artColor, '#7a4a2a'), sprinkles: K.sprinkles === 'rainbow' || K.sprinkles === 'one' ? K.sprinkles : null, sprinkleColor: hex(K.sprinkleColor, '#ff5fa8'),
-    whip: !!K.whip, whipColor: hex(K.whipColor, '#fffdf6'), boba: Math.max(0, Math.min(30, K.boba | 0)), bobaColor: hex(K.bobaColor, '#3a2416'), bobaMix: !!K.bobaMix,
+    whip: !!K.whip, whipColor: hex(K.whipColor, '#fffdf6'), whipFinish: DRINK_WHIPS[K.whipFinish] ? K.whipFinish : 'satin', boba: Math.max(0, Math.min(30, K.boba | 0)), bobaColor: hex(K.bobaColor, '#3a2416'), bobaMix: !!K.bobaMix,
     gems: Math.max(0, Math.min(3, K.gems | 0)), gemColor: hex(K.gemColor, '#ffffff'), coins: Math.max(0, Math.min(6, K.coins | 0)), coinColor: hex(K.coinColor, '#e8c35a'), fizzColor: hex(K.fizzColor, '#f6fcff'), foamColor: hex(K.foamColor, '#fffaf0'),
-    mark: markOf(K.mark, 'cocktail'), toy: pick(DRINK_TOYS, K.toy), toyColor: hex(K.toyColor, K.toy === 'diver' ? '#c8913a' : K.toy === 'duck' ? '#ffd23d' : '#ff7a45'),
+    mark: markOf(K.mark, 'cocktail'), toy: pick(DRINK_TOYS, K.toy), toyColor: hex(K.toyColor, K.toy === 'diver' ? '#c8913a' : K.toy === 'scuba' ? '#ffc21a' : K.toy === 'duck' ? '#ffd23d' : '#ff7a45'),
     toyMat: FINISHES[K.toyMat] || ['glass', 'diamond'].includes(K.toyMat) ? K.toyMat : K.toy === 'diver' ? 'metal' : K.toy === 'duck' ? 'vinyl' : 'plastic' }; // (a toy is moulded of one material, in one colour)
 }
 

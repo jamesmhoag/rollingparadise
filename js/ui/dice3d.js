@@ -413,7 +413,7 @@ const GRAIN = {
   // (and it is made of strips laid across, one a tile, each overlapping the one before: its edge standing up off the
   // strip under it, a little ragged, settling flat over the next few px)
   tape: (u, v) => { const t = (v + 0.004 * Math.sin(u * Math.PI * 2 * 3) + 0.002 * Math.sin(u * Math.PI * 2 * 11) + 1) % 1, lap = t < 0.1 ? 1 - (t / 0.1) ** 0.7 : 0;
-    return 0.35 + 0.5 * lap + 0.05 * scrim(u, v) + cell(Math.floor(u * 180), Math.floor(v * 180), 77) * 0.012; },
+    return 0.35 + 0.5 * lap + 0.09 * scrim(u, v) + cell(Math.floor(u * 180), Math.floor(v * 180), 77) * 0.005; },
   // metal: brushed, fine lines running one way
   metal: (u, v) => cell(Math.floor(u * 3), Math.floor(v * 512), 31) * 0.35 + cell(Math.floor(u * 9), Math.floor(v * 1024), 37) * 0.15,
   fur: (u, v) => cell(Math.floor(u * 150 + v * 22), Math.floor(v * 14), 19) * 0.8 + 0.2 * Math.sin(u * 300), // long hair lying one way
@@ -432,7 +432,7 @@ const GRAIN = {
 // (every grain at three times the size it once was, GRAIN_N px a tile so it is as crisp: big enough to read as itself)
 const GRAIN_N = 768, GRAIN_REPEAT = 1.6 / 3;
 // (a grain may be drawn bigger: duct tape, whose tile is one strip of tape)
-const TILE = { tape: 0.75 };
+const TILE = { tape: 1.3 };
 const tiled = (cv, mat) => { const tex = new T.CanvasTexture(cv), k = GRAIN_REPEAT * (TILE[mat] || 1); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(k, k); tex.anisotropy = 8; return tex; };
 const HEIGHTS = new Map();
 function heightOf(mat) {
@@ -471,11 +471,12 @@ function surfMap(mat) {
 }
 // Duct tape's scrim: the cloth under its coating, a plain weave, each warp thread (along the strip) passing over one
 // weft thread and under the next, the weft the other way about; the threads twisted, a little uneven, fewer across
-// than along. → how much thread is under the coating there (0 between threads to 1 on top of a crossing)
+// than along: thin threads with gaps between them. → how much thread is under the coating there (0 between threads to 1 on top of a crossing)
 function scrim(u, v) {
-  const nu = u * 44 + 0.12 * Math.sin(v * Math.PI * 2 * 3), nv = v * 30 + 0.1 * Math.sin(u * Math.PI * 2 * 5), i = Math.floor(nu), j = Math.floor(nv), fu = nu - i, fv = nv - j;
-  const warp = Math.sin(Math.PI * fu) ** 1.6 * (0.55 + 0.45 * Math.cos(Math.PI * (fv - 0.5 + (i % 2)))) * (0.95 + 0.05 * Math.sin((nv + fu) * Math.PI * 6)), // (twisted: its plies show as a slant)
-    weft = Math.sin(Math.PI * fv) ** 1.6 * (0.55 + 0.45 * Math.cos(Math.PI * (fu - 0.5 + (j % 2) + 1))) * (0.95 + 0.05 * Math.sin((nu + fv) * Math.PI * 6));
+  const nu = u * 72 + 0.12 * Math.sin(v * Math.PI * 2 * 3), nv = v * 52 + 0.1 * Math.sin(u * Math.PI * 2 * 5), i = Math.floor(nu), j = Math.floor(nv), fu = nu - i, fv = nv - j;
+  const thread = (f) => Math.max(0, 1 - Math.abs(f - 0.5) / 0.19) ** 0.55; // (a thin thread, round on top, its sides sharp to the gap)
+  const warp = thread(fu) * (0.55 + 0.45 * Math.cos(Math.PI * (fv - 0.5 + (i % 2)))) * (0.95 + 0.05 * Math.sin((nv + fu) * Math.PI * 6)), // (twisted: its plies show as a slant)
+    weft = thread(fv) * (0.55 + 0.45 * Math.cos(Math.PI * (fu - 0.5 + (j % 2) + 1))) * (0.95 + 0.05 * Math.sin((nu + fv) * Math.PI * 6));
   return Math.max(warp, weft) * (0.85 + 0.3 * cell(i, j, 79));
 }
 // a hide's colour, a little deeper in its seams and pores (multiplying its dye): the relief does the rest, in the light
@@ -485,7 +486,7 @@ function toneMap(mat) {
   // (duct tape: a line of grime caught just under the edge of each strip where it overlaps the one before, the
   // edge itself catching a little light; the strip between them even)
   // (and the scrim seen through the coating: its threads a shade darker than the gaps, the coating thinner over them)
-  const tape = mat === 'tape' ? (x, y) => { const t = (y / N + 1) % 1; return (t > 0.975 ? 0.62 + (1 - t) * 6 : t < 0.03 ? 1.08 : 0.94) * (1 - 0.05 * scrim(x / N, y / N)); } : null;
+  const tape = mat === 'tape' ? (x, y) => { const t = (y / N + 1) % 1; return (t > 0.975 ? 0.62 + (1 - t) * 6 : t < 0.03 ? 1.08 : 0.94) * (1 - 0.1 * scrim(x / N, y / N)); } : null;
   const tex = tiled(canvasOf((x, y, d, i) => { const h = H[y * N + x]; d[i] = d[i + 1] = d[i + 2] = Math.min(255, (tape ? tape(x, y) : (TONE[mat] || 0.7) + (1 - (TONE[mat] || 0.7)) * Math.sqrt(h)) * 255); }), mat); tex.colorSpace = T.SRGBColorSpace; TONES.set(mat, tex); return tex;
 }
 // the maps a body of a material takes from its grain (if it has one)
@@ -581,6 +582,15 @@ const flipY = () => new T.Matrix4().makeScale(1, -1, 1);
 // CSS's axes), seen square on over the rectangle `view` ([left, bottom, right, top], in the scene's units), w × h pixels.
 export const three = () => T;
 export const body = (g, mat, color, vessel = false) => bodyOf(g, mat, color, grained(mat), vessel);
+// A normal map from a height field h(u, v) (0 to 1 over a tile, repeating), its relief k deep: for moulded detail the
+// grain has not got (a toy's seams, cream's piped ridges). Made once a key. → the texture
+const RELIEFS = new Map();
+export function heightNormals(key, h, k = 5, n = 256) {
+  if (RELIEFS.has(key)) return RELIEFS.get(key); const cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'), img = c.createImageData(n, n), e = 1 / n;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / n, v = y / n, dx = (h(u + e, v) - h(u - e, v)) * k, dy = (h(u, v + e) - h(u, v - e)) * k, l = Math.hypot(dx, dy, 1), i = (y * n + x) * 4;
+    img.data[i] = (-dx / l * 0.5 + 0.5) * 255; img.data[i + 1] = (dy / l * 0.5 + 0.5) * 255; img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; img.data[i + 3] = 255; }
+  c.putImageData(img, 0, 0); const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; RELIEFS.set(key, t); return t;
+}
 let flatCam = null;
 export function renderGroup(grp, { w, h, view, turn }) {
   const { renderer, scene, canvas } = R3; flatCam ||= new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 80);
