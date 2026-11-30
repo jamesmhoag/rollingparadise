@@ -101,7 +101,8 @@ export function jacketLook(id, J = {}, journey = 0) {
   const L = J.look || {}, nm = `${id} ${J.name || ''}`.toLowerCase(), color = L.color || J.color || '#5b6378';
   const tux = L.style === 'tux' || (!JACKET_STYLES[L.style] && /tux/.test(nm)), mat = tux ? 'silk' : FINISHES[L.mat] ? L.mat : guessMat(J.name, id); // a tuxedo is silk, all of it, whatever it was set to
   const style = JACKET_STYLES[L.style] ? L.style : /tux/.test(nm) ? 'tux' : /long|reading|regal/.test(nm) ? 'coat' : /bomber|down|sports|leather/.test(nm) ? 'bomber' : /rain/.test(nm) ? 'parka' : 'blazer', S = STYLE[style];
-  return { style, mat, color, lining: L.lining || '', glint: !!L.glint, sparkle: !!L.sparkle, wear: L.wear ?? /worn|reading/.test(nm), ribbed: L.ribbed ?? S.ribbed,
+  // (its lining: a colour, what it is made of, and a pattern printed on it in a second colour; a tuxedo's is silk)
+  return { style, mat, color, lining: L.lining || '', liningMat: FINISHES[L.liningMat] ? L.liningMat : tux ? 'silk' : 'canvas', liningPattern: SILK_PATTERNS[L.liningPattern] ? L.liningPattern : 'plain', liningInk: hex(L.liningInk, '#c8a24a'), glint: !!L.glint, sparkle: !!L.sparkle, wear: L.wear ?? /worn|reading/.test(nm), ribbed: L.ribbed ?? S.ribbed,
     cuff: JACKET_CUFFS[L.cuff] ? L.cuff : (L.ribbed ?? S.ribbed) ? 'rib' : L.trim?.color && S.cuff === 'none' ? 'band' : S.cuff, cuffDepth: clamp('cuffDepth', L.cuffDepth, S.cuffDepth),
     collar: JACKET_COLLARS[L.collar] ? L.collar : S.collar, closure: JACKET_CLOSURES[L.closure] ? L.closure : S.closure, buttons: clamp('buttons', L.buttons, S.buttons), buttonColor: L.buttonColor || '',
     length: clamp('length', L.length, S.length), pockets: clamp('pockets', L.pockets, S.pockets), sleeves: tux ? { mat: 'silk', color: L.sleeves?.color || color } : part(L.sleeves, mat, color), trim: tux ? { mat: 'silk', color: L.trim?.color || '#0b0b0d' } : part(L.trim, mat, L.lining || ''), symbol: emblem(L),
@@ -125,7 +126,7 @@ export const NEW_JACKET = { name: 'New Jacket', color: '#5b6378', effect: 'New �
 //   round its lip · crust: salt, sugar or chili round the lip
 //   liquid: { mat (DRINK_LIQUIDS), color, alpha (how much of its colour: 1 as dyed … 0 clear, none at all), top: a second colour floating on it (layer: on or off) } (rim, inner: on or
 //   off as well, and strawOn) · foam: a head on it (0 to 1)
-//   ice: cubes in it (0 to 4) · inner: { color } a shot glass sunk in it, of another drink · glow: the drink glows, lit from within
+//   ice: cubes in it (0 to 16, as many as fit: they float, filling it from the top down) · inner: { color } a shot glass sunk in it, of another drink · glow: the drink glows, lit from within
 //   fizz: bubbles rise through it · sparkle: points of every colour drift in it · steam: it is hot · slosh: it moves
 //   with the glass (on unless turned off) · straw: its colour · garnish (DRINK_GARNISHES) and garnishColor (an
 //   umbrella's paper, a cherry, an olive, the fruit, the mint) · toy (DRINK_TOYS) and toyColor: something in it ·
@@ -166,7 +167,7 @@ export function drinkLook(d = {}) {
     liquid: { mat: DRINK_LIQUIDS[K.liquid?.mat] ? K.liquid.mat : 'liquid', color: hex(K.liquid?.color, color), alpha: Number.isFinite(+K.liquid?.alpha) && K.liquid.alpha !== null && K.liquid.alpha !== '' ? Math.max(0, Math.min(1, +K.liquid.alpha)) : 1, top: K.liquid?.layer !== false && (K.liquid?.top || K.liquid?.layer) ? hex(K.liquid.top, '#ffffff') : null,
       milk: Math.max(0, Math.min(1, +K.liquid?.milk || 0)), milkColor: hex(K.liquid?.milkColor, '#f3e6d2'), // (cream in it: how much, and its colour)
       bottom: K.liquid?.gradient ? hex(K.liquid.bottom, '#2a160c') : null, blend: Math.max(0, Math.min(1, Number.isFinite(+K.liquid?.blend) ? +K.liquid.blend : 0.35)) },
-    foam: Math.max(0, Math.min(1, +K.foam || 0)), foamStyle: DRINK_FOAMS[K.foamStyle] ? K.foamStyle : 'bubbles', ice: Math.max(0, Math.min(4, K.ice | 0)), inner: K.inner && K.inner.on !== false && (K.inner.on || K.inner.color) ? { color: hex(K.inner.color, '#ff3b6b') } : null, glow: !!K.glow,
+    foam: Math.max(0, Math.min(1, +K.foam || 0)), foamStyle: DRINK_FOAMS[K.foamStyle] ? K.foamStyle : 'bubbles', ice: Math.max(0, Math.min(16, K.ice | 0)), inner: K.inner && K.inner.on !== false && (K.inner.on || K.inner.color) ? { color: hex(K.inner.color, '#ff3b6b') } : null, glow: !!K.glow,
     fizz: !!(K.fizz ?? K.bubbles), sparkle: !!K.sparkle, steam: !!K.steam, steamStyle: DRINK_STEAMS[K.steamStyle] ? K.steamStyle : 'steam', steamColor: hex(K.steamColor, K.steamStyle === 'flame' ? '#ff7a1f' : '#ffffff'), steamHeight: Math.max(0.4, Math.min(2, Number.isFinite(+K.steamHeight) && K.steamHeight !== null && K.steamHeight !== '' ? +K.steamHeight : 1)),
     frost: Math.max(0, Math.min(1, +K.frost || 0)), condense: Math.max(0, Math.min(1, +K.condense || 0)), slosh: K.slosh !== false,
     straw: K.strawOn !== false && (K.strawOn || K.straw) ? hex(K.straw, '#ff5b6e') : null, garnish: pick(DRINK_GARNISHES, K.garnish), garnishColor: hex(K.garnishColor, GARNISH_COLORS[K.garnish] || '#ff5fa8'),

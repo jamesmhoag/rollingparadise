@@ -1623,3 +1623,24 @@ its copies over (run.v 2).
   of the glass. Cream is thicker, and the drink itself is never thinner than a few px of it (no dark sliver under its
   surface at the back). Only the first px against the glass are clear, so at full cream the boba against the front
   show and everything behind them is gone.
+
+## Round 40: gear set up in one place; floating ice; residue; blooming glow; jacket linings
+
+- **One place for gear**: the Gear maker is where each piece of gear is both set up and given its look. A drink's
+  page now has its effect (the word for it, the attribute it raises, by how much), its price and its sips, plus the
+  settings every drink shares (sips per Drink phase, turns a sip lasts). A foil pack's page has the floor it opens on,
+  plus what every pack shares (tricks in one, the chance of Foil and of Gem Mint). The Gameplay tuner no longer has a
+  drinks or a gear section. The raw Wallets, Jackets, Drinks and Foil packs tables are gone from the tables list, and
+  a maker's link to one of them opens the Gear maker.
+- **Fonts on marks**: a mark's font choice shows whether or not it has words yet.
+- **Ice** (up to 16, as many as fit) floats in the same physics as boba: it rises against the surface (which keeps
+  level as the glass turns), tops just out, and is pushed out and down by the cubes beside it, so more ice fills the
+  drink from the top down (`heap`, shared with boba).
+- **Residue**: a thick drink (with a head, cream in it, or opaque) leaves a sticky film of itself inside the glass
+  wherever it has been. That covers down from where it stood full as it is drunk, and up the side it leans to as it
+  tips or sloshes. The highest point at each place round the glass is kept and only grows, so the film follows the
+  tilt. It is thickest at its edge, with drips run down from it. An emptied glass shows its film.
+- **Glow** lights the glass and what is in it from inside (a light in the drink), and blooms past the glass (soft
+  added light round it). Its light is the drink's colour, deepened, so light colours build colour rather than white.
+- **Jacket linings**: a colour, any material, and a printed pattern in a second colour (the tie patterns, printed
+  large). A tuxedo's is silk by default.

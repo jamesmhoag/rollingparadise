@@ -22,11 +22,11 @@ import { fieldHelp } from '../build/help.js';
 // the tables, grouped as the editor lists them
 const GROUPS = [
   ['build.group.rollers', ['CLASSES', 'ROLLERS', 'BASE_DIMS', 'STATS']],
-  ['build.group.tricks', ['TRICKS', 'TYPES', 'CONDITIONS', 'PACKS']],
+  ['build.group.tricks', ['TRICKS', 'TYPES', 'CONDITIONS']],
   ['build.group.chips', ['CHIPS', 'SHOP_CHIPS', 'CHIP_TIERS', 'CREATURES', 'ORBITALS', 'CALAMITIES']],
   ['build.group.dice', ['DICE', 'MATERIALS', 'DICE_SHOP', 'BONE', 'MELT', 'CASTS', 'DYES', 'DIAMOND', 'DIE_VARS']],
   ['build.group.floors', ['FLOORS', 'FELTS', 'TILTS', 'TILT_PRESSURE', 'PRIZES']],
-  ['build.group.shops', ['DRINKS', 'SPORTS', 'ODDS', 'JACKETS', 'WALLETS', 'PASSES', 'DENOMS', 'WEAR']],
+  ['build.group.shops', ['SPORTS', 'ODDS', 'PASSES', 'DENOMS', 'WEAR']], // (wallets, jackets, drinks and foil packs: the Gear maker)
   ['build.group.words', ['TEXT', 'GUIDE']],
 ];
 const isObj = (x) => x && typeof x === 'object';
@@ -138,7 +138,7 @@ export function buildScene(root, opts = {}) {
         cardMaker(ui.key, draw, openTable)); return; }
     if (ui.tool === 'gear') { const tb = gearTable(ui.key), gid = ui.key.slice(2); editor.replaceChildren(h('h2', { text: D[tb][gid]?.name || '' }), h('p', { class: 'sub mono', text: D.subPath(tb, gid) }), gearMaker(ui.key, draw)); return; }
     if (ui.tool === 'shops') { editor.replaceChildren(h('h2', { text: t(`shops.${ui.key}`) }), h('p', { class: 'sub mono', text: D.subPath('SHOPS', ui.key) }), shopMaker(ui.key, draw, openTable)); return; }
-    if (ui.tool === 'tuner') { editor.replaceChildren(h('h2', { text: t(`tuner.${ui.key}`) }), h('p', { class: 'sub mono', text: ui.key === 'gear' ? '' : D.subPath('TUNING', ui.key) }), tuner(ui.key, draw, openTable)); return; }
+    if (ui.tool === 'tuner') { editor.replaceChildren(h('h2', { text: t(`tuner.${ui.key}`) }), h('p', { class: 'sub mono', text: D.subPath('TUNING', ui.key) }), tuner(ui.key, draw, openTable)); return; }
     if ((ui.tool === 'rollers' || ui.tool === 'roster') && SHARED_SIGNS[ui.key]) { editor.replaceChildren(h('h2', { text: t(`neon.list.${SHARED_SIGNS[ui.key]}`) }), h('p', { class: 'sub mono', text: `NEON.${SHARED_SIGNS[ui.key]}` }), sharedSign(ui.key, draw)); return; }
     if (ui.tool === 'classes') { editor.replaceChildren(h('h2', { text: D.CLASSES[ui.key].name }), h('p', { class: 'sub mono', text: D.subPath('CLASSES', ui.key) }), classMaker(ui.key, draw)); return; }
     if (ui.tool === 'rollers') { editor.replaceChildren(h('h2', { text: D.heroName(D.ROLLERS[ui.key].cls, ui.key) }), h('p', { class: 'sub mono', text: D.subPath('ROLLERS', ui.key) }), rollerMaker(ui.key, draw)); return; }
@@ -198,7 +198,8 @@ export function buildScene(root, opts = {}) {
       : h('input', { type: 'text', placeholder: t('build.list.add'), list: `dl-${path}`, onchange: (e) => e.target.value.trim() && add(e.target.value.trim()) });
     return h('div', { class: 'row wrap b-list-edit' }, ...items, adder, seen ? h('datalist', { id: `dl-${path}` }, ...seen.map((x) => h('option', { value: x }))) : null);
   }
-  function openTable(tb) { ui.tool = 'tables'; ui.table = tb; ui.key = null; draw(); } // a maker's way to the table behind it
+  // a maker's way to the table behind it (the gear's tables open the Gear maker, where each piece is set up and looks)
+  function openTable(tb) { const g = { WALLETS: 'w:', JACKETS: 'j:', DRINKS: 'd:', PACKS: 'p:' }[tb]; if (g) { ui.tool = 'gear'; ui.key = gearKeys().find((k) => k.startsWith(g)) || null; draw(); return; } ui.tool = 'tables'; ui.table = tb; ui.key = null; draw(); }
   const revertBtn = (path) => revert(path, draw);
   // a copy of an entry under a new id (asked for), named '(copy)' to be renamed; key(id): what the editor opens next
   function copyEntry(table, from, key = (id) => id) {

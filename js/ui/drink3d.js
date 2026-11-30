@@ -86,6 +86,18 @@ function beads(L, V, B, live, level) {
 // a wisp: a tall soft plume, round at its root and drawn up to a point, in its colour (steam: pale and soft all
 // through; flame: white hot at its root, its colour along it, its tip dark and gone)
 const WISPS = new Map();
+// a glow's bloom: soft light spilling out past the glass, brightest just round it, gone further out (drawn added to
+// what is behind it; faint over the drink itself, which its own light already fills)
+let BLOOM = null;
+// (how light a colour is: a light one glows with less added, or it would only go white)
+// (the colour of its light: the drink's, deepened and as rich as it goes, so light added up builds the colour rather than white)
+const glowTone = (c) => { const k = new T.Color(c), hsl = {}; k.getHSL(hsl); return k.setHSL(hsl.h, Math.min(1, hsl.s * 1.3 + 0.2), Math.min(0.5, hsl.l * 0.75)); };
+const lumOf = (c) => { const k = new T.Color(c); return 0.3 * k.r + 0.59 * k.g + 0.11 * k.b; };
+function bloomTex() {
+  if (BLOOM) return BLOOM; const n = 128, cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'), g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  g.addColorStop(0, 'rgba(255,255,255,.06)'); g.addColorStop(0.38, 'rgba(255,255,255,.12)'); g.addColorStop(0.52, 'rgba(255,255,255,.34)'); g.addColorStop(0.75, 'rgba(255,255,255,.1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, n, n);
+  BLOOM = new T.CanvasTexture(cv); BLOOM.colorSpace = T.SRGBColorSpace; return BLOOM;
+}
 function wispTex(flame, color) {
   const key = `${flame}|${color}`; if (WISPS.has(key)) return WISPS.get(key);
   const w = 64, h = 160, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'), col = new T.Color(color), rgb = (k, a) => `rgba(${Math.round(255 * Math.min(1, col.r + k))},${Math.round(255 * Math.min(1, col.g + k))},${Math.round(255 * Math.min(1, col.b + k))},${a})`;
@@ -114,9 +126,9 @@ function smoothHead(V, fill, L) {
 export function drinkModel(L, fill) {
   T = three(); const root = new T.Group(), all = new T.Group(); all.scale.setScalar(UNIT); root.add(all);
   const V = VESSELS[L.vessel] || VESSELS.tumbler, head = smoothHead(V, fill, L), B = turned(V, head ? head.fill : fill), full = !!B.drink, lipR = B.lip[0], lipY = B.lip[1], level = B.level;
-  const clear = full && (L.liquid.mat === 'liquid' || ((L.liquid.mat === 'cream' || L.liquid.mat === 'syrup') && (L.liquid.alpha ?? 1) < 1)); // (seen into: the glass a clear film round it)
+  const clear = (full && (L.liquid.mat === 'liquid' || ((L.liquid.mat === 'cream' || L.liquid.mat === 'syrup') && (L.liquid.alpha ?? 1) < 1))) || (!full && filmy(L)); // (seen into: the glass a clear film round it; an empty one with its drink's film on it too)
   const brim = -(lipY + 1 - CY); // (the highest a tilted drink's surface goes: under the lip)
-  const live = { ice: [], bob: [], top: [] }; let flow = null, bubbles = null, sparks = null, surface = null, glow = null;
+  const live = { bob: [], top: [] }; let flow = null, bubbles = null, sparks = null, surface = null, glow = null;
   // ---- what is in it (seen through the vessel) ----
   if (full) {
     // a creamy or glossy drink with less of its colour is a fog of it in the glass (see creamy), only its shine on the
@@ -132,8 +144,12 @@ export function drinkModel(L, fill) {
     if (thick) drink.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); Object.assign(m.material, { transmission: 0, transparent: true, opacity: 0.1 + 0.3 * a, depthWrite: false }); } });
     if (fog) all.add(fog.wall);
     // a glowing drink: lit from within, brightest where there is most of it (its middle), its surface aglow
-    if (L.glow) { glow = creamy(V, B, level, all, { tone: new T.Color(L.liquid.color).lerp(new T.Color(0xffffff), 0.12), density: 0.07, glow: true }); all.add(glow.wall);
-      drink.traverse((m) => { if (m.isMesh && m.material.emissive) { m.material = m.material.clone(); m.material.emissive.set(L.liquid.color); m.material.emissiveIntensity = 0.8; } }); }
+    if (L.glow) { glow = creamy(V, B, level, all, { tone: glowTone(L.liquid.color), density: 0.06 * (1.15 - lumOf(L.liquid.color)), glow: true }); all.add(glow.wall);
+      drink.traverse((m) => { if (m.isMesh && m.material.emissive) { m.material = m.material.clone(); m.material.emissive.copy(glowTone(L.liquid.color)); m.material.emissiveIntensity = 1.1; } });
+      // its light: lighting the glass and what is in it and on it from inside, and blooming past the glass round it
+      const mid = (level + V.floor) / 2, R = B.rIn(mid), lamp = at(new T.PointLight(glow.tone, 2.2 * (1.15 - lumOf(L.liquid.color)), 0, 2), 0, mid); all.add(lamp); glow.lamp = lamp;
+      const halo = at(new T.Sprite(new T.SpriteMaterial({ map: bloomTex(), color: glow.tone, transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false, depthTest: false })), 0, mid);
+      halo.scale.set(R * 4.2, (V.floor - level) * 1.5 + R * 2.4, 1); halo.renderOrder = 20; all.add(halo); glow.halo = halo; }
     drink.traverse((m) => { if (m.material?.userData?.chromatic) flow = m.material; });
     // two colours, one over the other (a black and tan): the bottom colour rising into the top, as sharp as its blend says
     if (L.liquid.bottom) { const top = new T.Color(L.liquid.color), bot = new T.Color(L.liquid.bottom), P = B.drink.attributes.position, col = new Float32Array(P.count * 3), y0 = -(V.floor - CY), y1 = -(level - CY), soft = 0.08 + L.liquid.blend * 0.9;
@@ -162,10 +178,12 @@ export function drinkModel(L, fill) {
     if (L.whip) { const w = whipped(L, r, L.foam ? r * (0.25 + L.foam * 0.45) * 0.75 : 0); at(w, 0, level + 0.1); all.add(w); live.top.push(w); }
     // boba: pearls in the bottom of it, drifting there and rolling to the low side as it tips
     if (L.boba) { const bb = boba(L, V, B, live, level); if (bb) all.add(bb); }
-    // ice: rounded cubes, clear and crazed (seen through, the drink round them),
-    const iceTint = '#' + new T.Color(L.liquid.mat === 'liquid' ? L.liquid.color : '#bfe6ff').lerp(new T.Color('#bfe6ff'), L.liquid.mat === 'liquid' ? 1 - (L.liquid.alpha ?? 1) : 0).lerp(new T.Color('#dff4ff'), 0.45).getHexString(); // (floating, their tops just out of the drink)
-    for (let i = 0; i < L.ice; i++) { const s = Math.min(5.4, r * 0.75), g = roundedBox(s, s * 0.22); g.rotateX(0.35 + i * 0.9); g.rotateY(0.6 * i + 0.3);
-      const a = i * 2.3 + 0.4, q = Math.max(0, Math.min(r - s * 0.7, r * 0.45)), m = at(body(g, 'ice', iceTint), Math.cos(a) * q, level + s * 0.25 + (i % 2) * s * 0.55, Math.sin(a) * q); all.add(m); live.ice.push({ m, y: m.position.y, ph: i * 1.7 }); }
+    // ice: rounded cubes, clear and crazed (seen through, the drink round them), floating: each pushed up against the
+    // surface and out by the ones beside it, so more ice fills the drink from the top down (see heap)
+    const iceTint = '#' + new T.Color(L.liquid.mat === 'liquid' ? L.liquid.color : '#bfe6ff').lerp(new T.Color('#bfe6ff'), L.liquid.mat === 'liquid' ? 1 - (L.liquid.alpha ?? 1) : 0).lerp(new T.Color('#dff4ff'), 0.45).getHexString();
+    if (L.ice) { const s = Math.min(5.4, r * 0.75), cubes = [];
+      const ice = heap(L.ice, s * 0.6, V, B, level, true, live, 'ice', (P) => P.forEach((p, i) => { at(cubes[i], p[0], p[1], p[2]); }), (n) => {
+        for (let i = 0; i < n; i++) { const g = roundedBox(s, s * 0.22); g.rotateX(0.35 + i * 0.9); g.rotateY(0.6 * i + 0.3); const m = at(body(g, 'ice', iceTint), 0, level); all.add(m); cubes.push(m); } }); }
     // a shot glass sunk in it, of another drink (its glass is seen by its lip: the drink in it shows through the one round it)
     if (L.inner && V.floor - lipY > 14) { const k = Math.min(0.5, (B.rIn(V.floor - 3) - 0.6) / 8.6), S = VESSELS.shot, I = turned(S, 0.85), g = new T.Group();
       const lipRing = new T.TorusGeometry(I.lip[0] - S.wall / 2, S.wall * 0.55, 10, 48); lipRing.rotateX(Math.PI / 2); g.add(body(I.drink, 'syrup', L.inner.color), at(body(lipRing, 'ice', '#e6f6ff'), 0, I.lip[1])); g.scale.setScalar(k); g.position.set(0, -(V.floor - CY) + (44 - CY) * k, 0); all.add(g); }
@@ -191,6 +209,8 @@ export function drinkModel(L, fill) {
     g.computeVertexNormals(); all.add(new T.Mesh(g, new T.MeshStandardMaterial({ color: '#f2f8ff', roughness: 1, metalness: 0, transparent: true, depthWrite: false, alphaMap: frostTex(), opacity: Math.min(1, 0.35 + 0.75 * L.frost), side: T.FrontSide }))); }
   // beads of water condensed on a cold drink's glass, where the drink is behind it; now and then one runs down it
   if (L.condense > 0 && full) all.add(beads(L, V, B, live, level));
+  // a sticky film of a thick drink left on the inside of the glass where it has been (residue)
+  const film = residue(L, V, B, level, live); if (film) all.add(film);
   if (V.handle) all.add(vesselBody(handle(V.handle, B), L.mat, L.color, false));
   if (V.saucer) all.add(vesselBody(spun(eased(V.saucer, 2)), L.mat, L.color, false));
   if (L.straw) { const len = H - 8, g = new T.CylinderGeometry(0.85, 0.85, len, 20); g.rotateZ(-0.24); all.add(at(body(g, 'plastic', L.straw), lipR * 0.3, V.floor - 2 - len * 0.5 * Math.cos(0.24), -1.2)); }
@@ -214,11 +234,10 @@ export function drinkModel(L, fill) {
       P.needsUpdate = true; B.drink.computeVertexNormals(); }
     // (what floats on it tilts with it: a head of foam sits on the surface, not through it)
     for (const m of live.top) { m.rotation.set(-Math.atan(S.s[1]), 0, Math.atan(S.s[0])); }
-    for (const c of live.ice) { const lift = Math.sin(S.t * 1.3 + c.ph) * 0.35; c.m.position.y = c.y + lift + S.s[0] * c.m.position.x + S.s[1] * c.m.position.z; c.m.rotation.y += dt * 0.08; }
     S.up = [up.x, up.y, up.z]; for (const b of live.bob) b(S, dt);
     // a chromatic drink: white, then a tint rising through it, then white again, the tint a new colour each time round
     if (flow) { const w = 0.5 - 0.5 * Math.cos(S.t * 1.15), hue = (S.t * 0.05 + (S.hue ??= Math.random())) % 1, tint = new T.Color().setHSL(hue, 0.95, 0.56);
-      flow.color.set(0xffffff).lerp(tint, w * 0.92); flow.emissive.set(0xffffff).lerp(tint, w).multiplyScalar(0.55 + 0.45 * w); flow.sheenColor.set(0xffffff).lerp(tint, 0.5 * w); if (glow) glow.tone.copy(flow.emissive); }
+      flow.color.set(0xffffff).lerp(tint, w * 0.92); flow.emissive.set(0xffffff).lerp(tint, w).multiplyScalar(0.55 + 0.45 * w); flow.sheenColor.set(0xffffff).lerp(tint, 0.5 * w); if (glow) { glow.tone.copy(flow.emissive); glow.lamp.color.copy(glow.tone); glow.halo.material.color.copy(glow.tone); } }
     if (bubbles) { const list = S.bub; while (list.length < 34) list.push(newBubble(list.length === 0 ? 0 : Math.random()));
       list.forEach((q, i) => { q.y -= q.v * dt; q.x += Math.sin(S.t * 3 + q.ph) * dt * 0.6; if (q.y < level + 0.6) Object.assign(q, newBubble(0)); const R = Math.max(0.5, B.rIn(q.y) - 1.2), d = Math.hypot(q.x, q.z); if (d > R) { q.x *= R / d; q.z *= R / d; }
         dummy.position.set(q.x, -(q.y - CY), q.z); dummy.scale.setScalar(q.s); dummy.updateMatrix(); bubbles.setMatrixAt(i, dummy.matrix); }); bubbles.instanceMatrix.needsUpdate = true; }
@@ -325,35 +344,84 @@ function whipped(L, r, base) {
   if (L.sprinkles && !L.foam) g.add(sprinkled(L, R0, peak * 0.6).translateY(base));
   return g;
 }
+// A heap of round things in the drink (boba, ice), moved by a few steps of a simple physics each frame, in the drink's
+// own frame with gravity coming from the room: each keeps its last step's motion (damped), knocks into the others and
+// is kept in the glass. Sinking ones settle on the floor; floating ones rise against the surface (which keeps level as
+// the glass turns), their tops just out of it, and are pushed out toward the glass and down by the ones beside them,
+// so a lot of them fill the drink from the top down. As many as fit (their share of the drink). Positions are in the
+// drawing's frame (y down); draw(P) puts them there; make(n) is told how many fit before the first draw.
+// (how many of that size fit: up to half the drink)
+const fitting = (want, rad, V, B, level) => { let v = 0; for (let y = level; y < V.floor; y += 0.5) v += Math.PI * Math.max(0, B.rIn(y) - 0.3) ** 2 * 0.5; return Math.min(want, Math.floor((0.5 * v) / ((4 / 3) * Math.PI * rad ** 3))); };
+function heap(want, rad, V, B, level, float, live, key, draw, make) {
+  const n = fitting(want, rad, V, B, level); if (n < 1) return 0; make?.(n);
+  const k = 2 * rad * 0.98, G = 60;
+  const inside = (p, up) => { const floor = V.floor - rad - 0.15; if (p[1] > floor) p[1] = floor;
+    if (float) { const [ux, uy, uz] = up, hi = -rad * 0.45, h = ux * p[0] + uy * (level - p[1]) + uz * p[2]; if (h > hi) { const e = h - hi; p[0] -= ux * e; p[1] += uy * e; p[2] -= uz * e; } } // (up to the surface, no further)
+    else if (p[1] < level + rad) p[1] = level + rad;
+    const R = Math.max(0.2, B.rIn(Math.max(level, p[1])) - rad - 0.25), q = Math.hypot(p[0], p[2]); if (q > R) { p[0] *= R / q; p[2] *= R / q; } };
+  const step = (P, Q, up, h) => { const [ux, uy, uz] = up, g = float ? [ux * G, -uy * G, uz * G] : [-ux * G, uy * G, -uz * G];
+    for (let i = 0; i < n; i++) { const p = P[i], q = Q[i], v = [(p[0] - q[0]) * Math.exp(-3 * h), (p[1] - q[1]) * Math.exp(-3 * h), (p[2] - q[2]) * Math.exp(-3 * h)];
+      Q[i] = p.slice(); for (let a = 0; a < 3; a++) p[a] += v[a] + g[a] * 0.8 * h * h; }
+    for (let it = 0; it < 3; it++) { for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = P[i], b = P[j], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz);
+        if (d < k && d > 1e-6) { const m = (k - d) / d / 2; a[0] -= dx * m; a[1] -= dy * m; a[2] -= dz * m; b[0] += dx * m; b[1] += dy * m; b[2] += dz * m; } }
+      for (const p of P) inside(p, up); } };
+  // (poured in and settled before it is first shown)
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const P0 = Array.from({ length: n }, () => { const y = level + rad + rnd() * Math.max(0, V.floor - level - 2 * rad), a = rnd() * 7, q = rnd() * Math.max(0.2, B.rIn(y) - rad - 0.3); return [Math.cos(a) * q, y, Math.sin(a) * q]; });
+  { const Q = P0.map((p) => p.slice()); for (let i = 0; i < 360; i++) step(P0, Q, [0, 1, 0], 1 / 60); }
+  draw(P0);
+  live.bob.push((S, dt) => { const st = (S[key] ||= { P: P0.map((p) => p.slice()), Q: P0.map((p) => p.slice()) });
+    const steps = Math.max(1, Math.min(4, Math.round(dt * 120))); for (let i = 0; i < steps; i++) step(st.P, st.Q, S.up || [0, 1, 0], Math.min(dt, 1 / 30) / steps); draw(st.P); });
+  return n;
+}
+// Residue: a thick drink (one with a head, cream in it, or an opaque one) leaves a sticky film of itself on the inside
+// of the glass wherever it has been: down from where it stood full as it is drunk, and up the side it leans to as it
+// is tipped or sloshes (so it follows the tilt, high on one side and low on the other, not a line round the glass).
+// The highest it has reached at each place round the glass is kept (S.film), and only grows; the film is thickest at
+// that edge, where it dried, with drips run down from it.
+const FILM_N = 48, filmy = (L) => L.foam > 0 || L.liquid.milk > 0 || ((L.liquid.mat === 'cream' || L.liquid.mat === 'syrup') && (L.liquid.alpha ?? 1) >= 0.6);
+function residue(L, V, B, level, live) {
+  if (!filmy(L)) return null;
+  const tone = new T.Color(L.foam > 0 ? L.foamColor : L.liquid.color); if (!(L.foam > 0) && L.liquid.milk > 0) tone.lerp(new T.Color(L.liquid.milkColor), 0.3 + 0.35 * L.liquid.milk);
+  const fullAt = V.floor - (V.floor - B.lip[1] - (V.headroom ?? 3.2)), top = Math.max(B.lip[1] + 0.8, fullAt - 4), pts = [];
+  for (let y = V.floor - 0.2; y > top; y -= 0.5) pts.push(new T.Vector2(Math.max(0.1, B.rIn(y) - 0.06), -(y - CY)));
+  pts.push(new T.Vector2(Math.max(0.1, B.rIn(top) - 0.06), -(top - CY)));
+  const U = { uHW: { value: new Float32Array(FILM_N).fill(-(level - CY)) }, uSurf: { value: new T.Vector3(-(level - CY), 0, 0) }, uTone: { value: tone }, uA: { value: L.foam > 0 ? 0.7 : 0.6 } };
+  const m = new T.Mesh(new T.LatheGeometry(pts, FILM_N * 2), new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: T.DoubleSide,
+    vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uHW[${FILM_N}]; uniform vec3 uSurf; uniform vec3 uTone; uniform float uA; varying vec3 vP;
+      void main() { float a = atan(vP.z, vP.x), f = (a / 6.2831853 + 0.5) * ${FILM_N}.0; int i = int(floor(f)) % ${FILM_N}, j = (i + 1) % ${FILM_N};
+        float hw = mix(uHW[i], uHW[j], fract(f)), surf = uSurf.x + uSurf.y * vP.x + uSurf.z * vP.z, d = hw - vP.y;
+        float drip = pow(0.5 + 0.5 * sin(a * 29.0 + sin(a * 7.0) * 2.5), 6.0) * (0.6 + 0.4 * sin(a * 13.0));
+        if (vP.y < surf + 0.05 || (d < 0.0)) discard;
+        float alpha = uA * (0.62 + 0.38 * exp(-d / 0.6) + 0.35 * drip * exp(-d / 4.0)) * smoothstep(0.0, 0.2, d) * smoothstep(0.0, 0.3, vP.y - surf);
+        if (alpha < 0.01) discard; gl_FragColor = vec4(uTone * (0.85 + 0.15 * exp(-d / 0.7)), alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` }));
+  m.renderOrder = 2;
+  // (as it was drunk down from full: its edge where it stood full, a little uneven round the glass)
+  const start = () => Float32Array.from({ length: FILM_N }, (_, i) => -(level - CY) + (fullAt < level - 0.5 ? (level - fullAt) + 0.35 * Math.sin(i * 0.9) + 0.25 * Math.sin(i * 2.3 + 1) : 0));
+  U.uHW.value.set(start());
+  live.bob.push((S) => { const hw = (S.film ||= start()), s0 = S.s[0], s1 = S.s[1], L0 = -(level - CY), y = Math.max(level, Math.min(V.floor - 0.5, level)), R = Math.max(0.5, B.rIn(y) - 0.06);
+    for (let i = 0; i < FILM_N; i++) { const a = (i / FILM_N - 0.5) * Math.PI * 2, h = L0 + (s0 * Math.cos(a) + s1 * Math.sin(a)) * R; if (h > hw[i]) hw[i] = h; }
+    U.uHW.value.set(hw); U.uSurf.value.set(L0, s0, s1); });
+  return m;
+}
 // boba: tapioca pearls, each a translucent shell round a dark heart of its colour. They sink, fall where gravity takes
 // them as the glass is turned, knock into each other and the glass and settle (a few steps of a simple physics each
 // frame, in the drink's own frame, gravity coming from the room). As many as fit in the drink.
 function boba(L, V, B, live, level) {
-  const rad = 1.3, k = 2 * rad * 0.98, vol = (() => { let v = 0; for (let y = level; y < V.floor; y += 0.5) v += Math.PI * Math.max(0, B.rIn(y) - 0.3) ** 2 * 0.5; return v; })();
-  const n = Math.min(L.boba, Math.floor((0.5 * vol) / ((4 / 3) * Math.PI * rad ** 3))); if (n < 1) return null;
+  const rad = 1.3, n = fitting(L.boba, rad, V, B, level); if (n < 1) return null; // (as many as fit)
   const grp = new T.Group(), sphere = new T.SphereGeometry(1, 18, 14);
   const shell = new T.InstancedMesh(sphere, new T.MeshPhysicalMaterial({ roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.55, depthWrite: false, envMapIntensity: 1.4 }), n);
   const core = new T.InstancedMesh(sphere, new T.MeshPhysicalMaterial({ roughness: 0.35, envMapIntensity: 0.6 }), n);
   for (let i = 0; i < n; i++) { const c = L.bobaMix ? new T.Color().setHSL((i * 0.618 + 0.1) % 1, 0.7, 0.42) : new T.Color(L.bobaColor).multiplyScalar(0.9 + 0.2 * ((i * 37) % 10) / 10);
     shell.setColorAt(i, c.clone().lerp(new T.Color(0xffffff), 0.12)); core.setColorAt(i, c.clone().multiplyScalar(0.3)); }
   shell.frustumCulled = core.frustumCulled = false; shell.renderOrder = 3; grp.add(core, shell);
-  // the physics: positions in the drawing's frame (y down), gravity g (px/s², in that frame)
-  const inside = (p) => { const floor = V.floor - rad - 0.15; if (p[1] > floor) p[1] = floor; if (p[1] < level + rad) p[1] = level + rad;
-    const R = Math.max(0.2, B.rIn(p[1]) - rad - 0.25), q = Math.hypot(p[0], p[2]); if (q > R) { p[0] *= R / q; p[2] *= R / q; } };
-  const step = (P, Q, g, h) => { for (let i = 0; i < n; i++) { const p = P[i], q = Q[i], v = [(p[0] - q[0]) * Math.exp(-3 * h), (p[1] - q[1]) * Math.exp(-3 * h), (p[2] - q[2]) * Math.exp(-3 * h)];
-      Q[i] = p.slice(); for (let a = 0; a < 3; a++) p[a] += v[a] + g[a] * 0.8 * h * h; }
-    for (let it = 0; it < 3; it++) { for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = P[i], b = P[j], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz);
-        if (d < k && d > 1e-6) { const m = (k - d) / d / 2; a[0] -= dx * m; a[1] -= dy * m; a[2] -= dz * m; b[0] += dx * m; b[1] += dy * m; b[2] += dz * m; } }
-      for (const p of P) inside(p); } };
-  // (poured in and settled before it is first shown)
-  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const P0 = Array.from({ length: n }, () => { const y = level + rad + rnd() * (V.floor - level - 2 * rad), a = rnd() * 7, q = rnd() * Math.max(0.2, B.rIn(y) - rad - 0.3); return [Math.cos(a) * q, y, Math.sin(a) * q]; });
-  { const Q = P0.map((p) => p.slice()); for (let i = 0; i < 360; i++) step(P0, Q, [0, 60, 0], 1 / 60); }
-  const d = new T.Object3D(), draw = (P) => { P.forEach((p, i) => { d.position.set(p[0], -(p[1] - CY), p[2]); d.scale.setScalar(rad); d.updateMatrix(); shell.setMatrixAt(i, d.matrix); d.scale.setScalar(rad * 0.66); d.updateMatrix(); core.setMatrixAt(i, d.matrix); });
-    shell.instanceMatrix.needsUpdate = core.instanceMatrix.needsUpdate = true; };
-  draw(P0);
-  live.bob.push((S, dt) => { const st = (S.boba ||= { P: P0.map((p) => p.slice()), Q: P0.map((p) => p.slice()) }), [ux, uy, uz] = S.up || [0, 1, 0], g = [-ux * 60, uy * 60, -uz * 60];
-    const steps = Math.max(1, Math.min(4, Math.round(dt * 120))); for (let i = 0; i < steps; i++) step(st.P, st.Q, g, Math.min(dt, 1 / 30) / steps); draw(st.P); });
+  const d = new T.Object3D();
+  heap(n, rad, V, B, level, false, live, 'boba', (P) => { P.forEach((p, i) => { d.position.set(p[0], -(p[1] - CY), p[2]); d.scale.setScalar(rad); d.updateMatrix(); shell.setMatrixAt(i, d.matrix); d.scale.setScalar(rad * 0.66); d.updateMatrix(); core.setMatrixAt(i, d.matrix); });
+    shell.instanceMatrix.needsUpdate = core.instanceMatrix.needsUpdate = true; });
   return grp;
 }
 // Cream in the drink, as a fog filling it: how much of it light passes through on the way to you decides how much of

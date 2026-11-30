@@ -40,7 +40,7 @@ export function draftForm(base, redraw, { after } = {}) {
   const P = (...ks) => ks.reduce((p, k) => D.subPath(p, k), base);
   const set = (ks, v) => { B.setValue(P(...ks), v); after?.(); redraw(); };
   const on = (ks) => (v) => set(ks, v);
-  return { P, set,
+  return { P, set, redraw,
     field: (label, el, ks, extra) => fieldRow(label, el, ks ? P(...ks) : null, redraw, extra),
     select: (ks, list, value, o) => pick(list, value, on(ks), o),
     number: (ks, value, o) => numIn(value, on(ks), o),

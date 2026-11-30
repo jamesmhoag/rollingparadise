@@ -604,10 +604,11 @@ function jacketBuild(L) {
   // (each is closed all round, so where one runs past the other, its inside shows: the back's above the front's neck and below a cutaway front, the front's beside the back)
   const PF = panels(gap ? [front, mirrored(front)] : [front]), PB = panels([back], sleeveB);
   const F = sewn(PF, { ...shape, grooves: [...placket, ...frontSeams] }), B = sewn(PB, { ...shape, face: 'back', grooves: backSeams });
-  // (the inside of each piece, where it shows past the other, is its lining: matte, in the lining's colour, not the cloth catching the light)
-  const LINE = 'canvas';
+  // (the inside of each piece, where it shows past the other, is its lining, not the cloth)
+  // (the lining: what it is made of, in its colour, its pattern printed on it)
+  const lined = (S) => printSilk(part(S, L.liningMat, lining), L.liningPattern, lining, L.liningInk, 0.1); // (printed large across it)
   for (const [S, P] of [[F, PF], [B, PB]]) S.parts.forEach((geoms, i) => { const out = geoms.filter((g) => !g.userData.inner), inn = geoms.filter((g) => g.userData.inner);
-    all.add(part({ geoms: out }, P[i].mat, P[i].color)); if (inn.length) all.add(part({ geoms: inn }, LINE, lining)); });
+    all.add(part({ geoms: out }, P[i].mat, P[i].color)); if (inn.length) all.add(lined({ geoms: inn })); });
   // A cuff and a ribbed hem are bands of their own, made fine, wrapped round the sleeve's end and the body's foot,
   // standing proud of what they cover with a clean edge where they meet it: knit ribbing (ribs running along the
   // sleeve, round the body), a band of the trim, or the sleeve's own cloth turned back on itself, a layer thicker.
@@ -619,7 +620,7 @@ function jacketBuild(L) {
   if (L.ribbed) { const S = soft(wider(band, 1.02), { ...G, cells: 170, depth: proud * 2 - 0.6, bevel: 0.3, puff: 2.3, face: 'both', round: 1.2, smooth: 1, grooves: ribs([17, hem - 2], [47, hem - 2], [0, 1], 0.9) }); all.add(trim(S)); }
   const zF = (x, y) => F.zAt(x - CX, y - CY), run = (pts, o) => stitches(pts.map(([x, y]) => C(x, y)), F.zAt, sew, { gap: 1.5, long: 0.85, thick: 0.2, closed: false, ...o });
   // the lining, seen through the neck (and down the front, worn open), with its label
-  all.add(part(soft(torso.map(([x, y]) => [x * 0.9, y * 0.95]), { ...G, depth: 0.2, puff: 0, bevel: 0.08, z: -ply / 2 + 0.15, cells: 14, smooth: 0 }), LINE, lining), part(soft(rrect(-1.8, 7.3 - CY, 3.6, 1.7, 0.3), { depth: 0.2, puff: 0, bevel: 0.08, z: 0.2, cells: 6, smooth: 0 }), 'paper', '#f1ede2'));
+  all.add(lined(soft(torso.map(([x, y]) => [x * 0.9, y * 0.95]), { ...G, depth: 0.2, puff: 0, bevel: 0.08, z: -ply / 2 + 0.15, cells: 14, smooth: 0 })), part(soft(rrect(-1.8, 7.3 - CY, 3.6, 1.7, 0.3), { depth: 0.2, puff: 0, bevel: 0.08, z: 0.2, cells: 6, smooth: 0 }), 'paper', '#f1ede2'));
   // top-stitching: beside each armhole seam, round the hem, beside the front edge
   for (const s of [1, -1]) { const m = (pts) => (s > 0 ? pts : pts.map(([x, y]) => [64 - x, y]));
     all.add(run(m([[18.5, 12.6], [19.3, 17], [18.9, 22.4]])), run(m([[19, fh - (L.ribbed ? 5.4 : 1.6)], [25, fh - (L.ribbed ? 4.4 : 0.4)], [quarters ? 26.5 : 31, fh - (L.ribbed ? 3.9 : 0.1)]])));
@@ -795,8 +796,8 @@ function silkPrint(pattern, ground, ink) {
     drop(36, 52, 13, 0.4); drop(98, 104, 13, 2.5); drop(100, 30, 8, -0.9); drop(30, 112, 7, 1.6); }
   const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(4, 4); tex.anisotropy = 4; SILK_PRINTS.set(key, tex); return tex;
 }
-function printSilk(g, pattern, ground, ink) {
-  if (!pattern || pattern === 'plain') return g; const tex = silkPrint(pattern, ground, ink);
+function printSilk(g, pattern, ground, ink, k = 1) { // (k: how many more times across it the print repeats; under 1, larger)
+  if (!pattern || pattern === 'plain') return g; let tex = silkPrint(pattern, ground, ink); if (k !== 1) { tex = tex.clone(); tex.repeat.set(4 * k, 4 * k); tex.needsUpdate = true; }
   g.traverse((m) => { if (!m.isMesh || !m.material) return; const mm = m.material.clone(); mm.map = tex; mm.color = new T.Color('#ffffff'); mm.needsUpdate = true; m.material = mm; });
   return g;
 }

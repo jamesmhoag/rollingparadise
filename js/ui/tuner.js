@@ -7,6 +7,7 @@ import * as B from '../build/draft.js';
 import { draftForm, numIn } from './form.js';
 import { t } from '../text.js';
 import { LASTS } from '../content/chipmaker.js';
+import { PACK_TUNING } from './gearmaker.js';
 
 // fields that pick one of a few words: the choices for each section
 const CHOICES = { chipLife: ['paid', 'turn', 'match'] };
@@ -14,10 +15,13 @@ const choiceName = (section, v) => (section === 'chipLife' ? LASTS[v]?.name : nu
 
 // the tables each section also depends on, opened in the table editor
 const RELATED = {
-  wager: ['TILTS', 'FLOORS'], penalty: [], shops: ['CHIP_TIERS', 'SHOP_CHIPS', 'DICE_SHOP', 'MELT', 'CASTS', 'DYES', 'PACKS', 'DRINKS'],
-  rooms: [], tables: ['BASE_DIMS', 'FLOORS'], chipLife: ['SHOP_CHIPS', 'CHIPS'], drinks: ['DRINKS'], book: ['SPORTS', 'ODDS'], gear: ['WALLETS', 'JACKETS', 'PASSES', 'CARDS'],
+  wager: ['TILTS', 'FLOORS'], penalty: [], shops: ['CHIP_TIERS', 'SHOP_CHIPS', 'DICE_SHOP', 'MELT', 'CASTS', 'DYES', 'PACKS', 'DRINKS'], // (the gear's open in the Gear maker)
+  rooms: [], tables: ['BASE_DIMS', 'FLOORS'], chipLife: ['SHOP_CHIPS', 'CHIPS'], book: ['SPORTS', 'ODDS'],
 };
-export const TUNER_SECTIONS = [...Object.keys(D.TUNING), 'gear'];
+// what belongs to the gear is tuned in the Gear maker, with the gear: the drinks' table settings (on every drink's
+// page) and the foil packs' (on every pack's page); not here as well
+const IN_GEAR = { drinks: true, shops: PACK_TUNING };
+export const TUNER_SECTIONS = Object.keys(D.TUNING).filter((k) => IN_GEAR[k] !== true);
 
 export function tuner(section, redraw, openTable) {
   const T = D.TUNING[section] || {}, F = draftForm(D.subPath('TUNING', section), redraw);
@@ -28,7 +32,7 @@ export function tuner(section, redraw, openTable) {
     if (typeof v === 'string') return F.select([k], (CHOICES[section] || [v]).map((o) => [o, choiceName(section, o)]), v, { parse: (x) => x });
     return numIn(v, (n) => n != null && F.set([k], n), { step: 'any' });
   };
-  const fields = section === 'gear' ? [h('p', { class: 'sub', text: t('tuner.gear.note') })] : Object.entries(T).map(([k, v]) => row(k, input(k, v)));
+  const fields = Object.entries(T).filter(([k]) => !IN_GEAR[section]?.includes?.(k)).map(([k, v]) => row(k, input(k, v)));
   return h('div', { class: 'b-maker' },
     h('div', { class: 'b-fields' }, h('p', { class: 'sub', text: t(`tuner.${section}.about`) }), ...fields),
     h('div', {}, (RELATED[section] || []).length ? h('span', { class: 'cap', text: t('tuner.related') }) : null,
