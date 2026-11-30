@@ -1140,7 +1140,7 @@ table.b-shop { border-collapse: collapse; width: 100%; font-size: 12px; margin-t
 .b-shop .b-cell { gap: 2px; } .b-shop .b-cell label { gap: 3px; } .b-shop input::placeholder { color: rgba(255,255,255,.35); }
 .b-shop .tier { background: var(--tc); color: #120c22; font-size: 10px; padding: 0 6px; border-radius: 6px; width: auto; height: auto; }
 /* a printed card: its art behind, its words over it */
-.gcard.art { background: none; overflow: hidden; } .gcard.art > .card-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; border-radius: inherit; }
+.gcard.art { background: none; overflow: hidden; padding: calc(var(--cpad, 5px) - 1px) var(--cpad, 5px); } /* (what is printed keeps inside the border) */ .gcard.art > .card-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; border-radius: inherit; }
 .gcard.art > em, .gcard.art > b, .gcard.art > small { position: relative; z-index: 1; } .gcard.art > small { font-family: var(--cfont); font-size: 8px; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
 .gcard.art.lanyard::before { z-index: 2; }
 .card-preview { padding: 18px 8px 28px; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 18px; } .card-preview > .thing, .card-preview-back { zoom: 2.4; } .card-preview-back { display: inline-block; line-height: 0; border-radius: 6px; box-shadow: 0 3px 8px rgba(0, 0, 0, .5); }
@@ -1445,12 +1445,14 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 /* cards, passes, keys and business cards (ui/parts.js): a wide one lies the other way; the back and its lines; a
    business card's name sign */
 .gcard.wide { width: 72px; height: 52px; border-radius: 4px; }
+/* a card lying the long way in a wallet's pocket, whatever way it was printed: turned on its side */
+.gw-side { position: relative; display: inline-block; flex: none; width: 72px; height: 52px; } .gw-side > * { position: absolute; left: 10px; top: -10px; transform: rotate(-90deg); }
 .gcard.art > small { max-height: 17px; width: 100%; }
 .gcard.cback { justify-content: center; padding: 6px 5px; } .gcard.cback .cback-lines { position: relative; z-index: 1; display: grid; gap: 1.5px; justify-items: center; max-height: 100%; overflow: hidden; color: var(--ink); text-align: center; font-family: inherit; }
 .cback-lines b { font-family: var(--cfont); font-size: 5.4px; line-height: 1.1; } .cback-lines p { margin: 0; font-size: 3.5px; line-height: 1.25; } .cback-lines q { font-size: 3.2px; line-height: 1.25; font-style: italic; opacity: .85; quotes: none; }
 .cback-lines small { font-size: 3px; letter-spacing: .14em; opacity: .7; font-variant-numeric: tabular-nums; } .cback-lines .note { opacity: .9; }
 .gcard.plated { justify-content: space-between; } .gcard .card-plate { display: grid; place-items: center; width: 100%; flex: 1; min-height: 0; position: relative; z-index: 1; }
-.gcard .card-sign { zoom: .34; pointer-events: none; }
+.gcard .card-sign { zoom: .34; pointer-events: none; } /* (then scaled to fit its card: parts.js fitInside) */
 .thing.armed .gcard { box-shadow: 0 0 0 2px var(--bad), 0 3px 8px rgba(0, 0, 0, .45); }
 
 /* ---------- wallets and jackets (ui/gear.js) ---------- */
@@ -1715,6 +1717,7 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .book-bar.on-table .bb-sort svg { width: 10px; height: 10px; }
 .book-bar.on-table .bb-gap { width: 2px; }
 .drink-preview { display: grid; place-items: center; min-height: 300px; } .drink-preview .gdrink { zoom: 5; }
+.drink-preview .gdrink b.sip-num { cursor: pointer; pointer-events: auto; z-index: 3; } .drink-preview .gdrink b.sip-num:hover { box-shadow: 0 0 0 1px var(--gold), 0 0 6px rgba(255, 215, 106, .8); } /* (click it: a sip, then a refill) */
 /* clutch: long and low, hinged along its bottom edge; its front leaf swings down and lies flat below the back */
 .gw-clutch { width: 176px; height: 68px; } .gw-clutch .gw-base, .gw-clutch .gw-cover { inset: 0; border-radius: var(--wr) var(--wr) 3px 3px; }
 .gw-clutch .gw-cover { transform-origin: 50% 100%; transform: translateZ(6px); transition: transform .5s var(--ease); }

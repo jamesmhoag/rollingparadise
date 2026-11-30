@@ -463,7 +463,8 @@ function genLounge(run, floor) {
   list.push(floor >= 4 && rng.chance(0.5) ? D.DRINKS[8] : floor >= 2 ? rng.pick([D.DRINKS[6], D.DRINKS[7]]) : basic[2]);
   for (const d of D.DRINKS) if (d.members && !list.includes(d)) list.push(d); // members-only drinks are always on the menu, for members
   const happy = rng.chance(0.2);
-  return { happy, challenged: false, drinks: list.map((d) => ({ ...d, mods: drinkMods(run, d), cost: Math.round(d.cost * (happy ? 0.5 : 1) * D.perFloor(D.SHOPS.lounge.priceMult, floor, 1)) })),
+  const at = (c) => Math.round(c * (happy ? 0.5 : 1) * D.perFloor(D.SHOPS.lounge.priceMult, floor, 1));
+  return { happy, challenged: false, drinks: list.map((d) => ({ ...d, mods: drinkMods(run, d), cost: at(d.cost), refill: at(D.refillOf(d)) })),
     challenger: genOpponent(run, floor, D.TUNING.tables.barChallengerWorth * maxDenom(floor), { cols: D.TUNING.tables.barCols, name: rng.pick(D.OPPONENTS), title: 'Barfly' }) };
 }
 export const drinkCost = (run, d) => price(run, 'lounge', d.cost, d.id);
@@ -474,6 +475,15 @@ export function buyDrink(run, id) {
   const d = run.fs.lounge.drinks.find((x) => x.id === id); if (!d || !drinkOpen(run, d) || drinkLeft(run, d) <= 0) return false; const cost = drinkCost(run, d);
   if (!spend(run, cost, tx('run.bought-a-2', { name: d.name }))) return false; takeStock(run, `drink:${d.id}`); bought(run, 'lounge', d.id, cost);
   pourDrink(run, d); return true;
+}
+// A refill: the drink in your hand poured full again, at its own price, from the same stock. Only that drink (the
+// lounge must have it on its menu, and some left), and only once you have drunk some of it.
+export const refillable = (run) => { const d = run.drink && run.fs?.lounge?.drinks.find((x) => x.id === run.drink.id); return d && drinkOpen(run, d) && run.drink.sips < run.drink.max ? d : null; };
+export const refillCost = (run, d) => price(run, 'lounge', d.refill, `refill:${d.id}`);
+export function refillDrink(run) {
+  const d = refillable(run); if (!d || drinkLeft(run, d) <= 0) return false; const cost = refillCost(run, d);
+  if (!spend(run, cost, tx('run.refilled', { name: d.name }))) return false; takeStock(run, `drink:${d.id}`); bought(run, 'lounge', `refill:${d.id}`, cost);
+  run.drink.sips = run.drink.max; return true;
 }
 
 // ---------- sports book ----------

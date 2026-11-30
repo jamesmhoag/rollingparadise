@@ -544,7 +544,7 @@ export const JACKET_CUT = {
   // a tailcoat's back: one cut from the collar down to the waist and on into two long tails, split up the middle
   // a tailcoat's back: the body down to the waist seam, and from the waist two long tails, split up the middle (the
   // body's sides run on into the tails' outer edges, curving back behind the legs)
-  tails: (hem, tail, waist) => `M25.4 7.9L15.6 11.6Q17.4 17 17.3 23Q18.2 ${(waist + 23) / 2} 17.6 ${waist}Q18.4 ${hem + tail * 0.35} 29 ${hem + tail}L31.3 ${hem + tail - 6}L32 ${waist + 6}L32.7 ${hem + tail - 6}L35 ${hem + tail}Q45.6 ${hem + tail * 0.35} 46.4 ${waist}Q45.8 ${(waist + 23) / 2} 46.7 23Q46.6 17 48.4 11.6L38.6 7.9Q32 5.2 25.4 7.9Z`,
+  tails: (hem, tail, waist) => `M25.4 7.9L15.6 11.6Q17.4 17 17.3 23Q18.6 ${(waist + 23) / 2} 17.6 ${waist}Q18.4 ${hem + tail * 0.35} 29 ${hem + tail}L31.3 ${hem + tail - 6}L32 ${waist + 6}L32.7 ${hem + tail - 6}L35 ${hem + tail}Q45.6 ${hem + tail * 0.35} 46.4 ${waist}Q45.4 ${(waist + 23) / 2} 46.7 23Q46.6 17 48.4 11.6L38.6 7.9Q32 5.2 25.4 7.9Z`, // (its sides down to the waist are the front's: sewn edge to edge, nothing of its inside showing past the front)
   torso: (hem) => `M23 7.6L15.6 11.6Q17.4 17 17.3 23Q18.6 ${(hem + 23) / 2} 16.8 ${hem}Q32 ${hem + 2.4} 47.2 ${hem}Q45.4 ${(hem + 23) / 2} 46.7 23Q46.6 17 48.4 11.6L41 7.6Q32 4.4 23 7.6Z`,
   hem: (hem) => `M17 ${hem - 4.2}Q32 ${hem - 2.4} 47 ${hem - 4.2}L47.2 ${hem}Q32 ${hem + 2.4} 16.8 ${hem}Z`,
   lapel: 'M25.6 7.4Q23.4 8.2 22.4 9.6L20.6 16.2L24.4 17.4L23.4 19.2L32.6 24.4Q29 15 25.6 7.4Z',
@@ -563,6 +563,16 @@ function cuffOf(depth) {
   P.forEach((a, i) => { const b = P[(i + 1) % P.length], da = d(a) - lim, db = d(b) - lim; if (da <= 0) out.push(a);
     if (da * db < 0) { const t = da / (da - db), q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; out.push(q); cut.push(q); } });
   return { pts: out, cut: cut.sort((a, b) => a[0] - b[0]), lim, d };
+}
+// A torn-off sleeve's armhole: threads of the cloth left hanging from the edge where it tore, pale as a weave's weft
+// shows (m: this side's mirror; the armhole runs from the shoulder down to the underarm)
+function frayed(m, ply, color, CY) {
+  const g = new T.Group(), A = [15.6, 11.6], Q = [17.4, 17], E = [17.3, 23], CX = 32; let seed = 9; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const pale = '#' + new T.Color(color).lerp(new T.Color('#f1ede2'), 0.55).getHexString();
+  for (let i = 0; i < 34; i++) { const t = i / 33, u = 1 - t, x = u * u * A[0] + 2 * u * t * Q[0] + t * t * E[0], y = u * u * A[1] + 2 * u * t * Q[1] + t * t * E[1], [X] = m([[x, y]])[0], len = 0.5 + rnd() * 1.3;
+    const geo = new T.CylinderGeometry(0.06, 0.05, len, 4); geo.translate(0, len / 2, 0); const th = body(geo, 'canvas', i % 3 ? pale : color), out = X < CX ? 1 : -1;
+    th.rotation.z = out * (Math.PI / 2 + (rnd() - 0.5) * 1.1) + (rnd() - 0.5) * 0.4; th.rotation.x = (rnd() - 0.5) * 0.8; th.position.set(X - CX + out * 0.1, -(y - CY), (rnd() - 0.5) * ply); g.add(th); }
+  return g;
 }
 function jacketModel(L) { STITCH.k = 0.5; STITCH.none = L.style === 'tux'; try { return jacketBuild(L); } finally { STITCH.k = 1; STITCH.none = false; } }
 function jacketBuild(L) {
@@ -585,7 +595,8 @@ function jacketBuild(L) {
   const CF = cuffOf(L.cuffDepth || 3), cuff = CF.pts.map(([x, y]) => [x - CX, y - CY]);
   const sleeve = O(JACKET_CUT.sleeve), sleeveB = O(JACKET_CUT.sleeveBack), band = O(JACKET_CUT.hem(hem)), torso = O(JACKET_CUT.torso(hem)), back = O(tail ? JACKET_CUT.tails(hem, tail, waist) : JACKET_CUT.back(hem));
   const cloth = { mat: L.mat, color: L.color }, arm = { mat: L.sleeves.mat, color: L.sleeves.color, puff: 1.9, round: 4.4 };
-  const panels = (body, sl = sleeve) => [...body.map((pts) => ({ pts, ...cloth, round: 12 })), { pts: sl, ...arm }, { pts: mirrored(sl), ...arm }];
+  // (sleeveless: the sleeves torn off, the body's armholes left bare)
+  const bare = !!L.sleeveless, panels = (body, sl = sleeve) => [...body.map((pts) => ({ pts, ...cloth, round: 12 })), ...(bare ? [] : [{ pts: sl, ...arm }, { pts: mirrored(sl), ...arm }])];
   // the seams of each side, as creases (polylines, px of the drawing; each mirrored to the other side)
   const both = (pts) => [pts, pts.map(([x, y]) => [64 - x, y])], crease = (pts, depth = 0.7, width = 0.75) => ({ pts: pts.map(([x, y]) => C(x, y)), depth, width });
   const vent = S0 === 'coat' ? 16 : S0 === 'blazer' ? 11 : 0;
@@ -596,25 +607,36 @@ function jacketBuild(L) {
     ...(S0 === 'parka' ? [crease([[16, 15.2], [48, 15.2]], 0.5, 0.4)] : [])];
   const frontSeams = tailored ? both([[24.6, open > 20 ? open + 1 : 23.5], [24.3, Math.min(fh, 38.5) - 1.5]]).map((q) => crease(q, 0.35, 0.32)) : [];
   const folds = (x, y) => 0.26 * Math.sin(x * 0.85 + y * 0.1) * Math.max(0, Math.min(1, -y / 12));
+  // A puffer is quilted: stitched across in channels a hand apart (round the body, across the sleeves), each channel
+  // filled out and round between its seams.
+  const puffer = S0 === 'puffer', SP = 5.2, baffle = (x, y) => 0.95 * Math.abs(Math.sin((Math.PI * (y + CY - 11)) / SP)) - 0.5;
+  const channels = puffer ? Array.from({ length: Math.floor((hem - 12) / SP) }, (_, i) => crease([[1, 11 + SP * (i + 1)], [63, 11 + SP * (i + 1)]], 1.1, 0.9)) : [];
   const placket = gap || L.closure === 'zip' ? [] : [{ pts: [C(33.4, open), C(33.6, quarters ? fh - 4 : fh + 2)], depth: 0.9, width: 0.55 }];
   // front and back meet at their edges (round the sleeves, down the sides) as thin as what it is made of: two layers of
   // it sewn together, not a slab between them
-  const ply = Math.max(0.4, (FINISHES[L.mat]?.thick || 1.6) * 0.32), shape = { ...G, depth: ply * 0.25, bevel: ply * 0.375, puff: 2.3, seam: 0.35, cells: 100, smooth: 2, ripple: folds };
+  const ply = Math.max(0.4, (FINISHES[L.mat]?.thick || 1.6) * 0.32) * (puffer ? 1.8 : 1), shape = { ...G, depth: ply * 0.25, bevel: ply * 0.375, puff: puffer ? 3.6 : 2.3, seam: 0.35, cells: puffer ? 130 : 100, smooth: 2, ripple: puffer ? baffle : folds };
   // (the back is its own cut: a tailcoat's runs on into its tails, closed all round where it hangs below the front)
   // (each is closed all round, so where one runs past the other, its inside shows: the back's above the front's neck and below a cutaway front, the front's beside the back)
   const PF = panels(gap ? [front, mirrored(front)] : [front]), PB = panels([back], sleeveB);
-  const F = sewn(PF, { ...shape, grooves: [...placket, ...frontSeams] }), B = sewn(PB, { ...shape, face: 'back', grooves: backSeams });
+  const F = sewn(PF, { ...shape, grooves: [...placket, ...frontSeams, ...channels] }), B = sewn(PB, { ...shape, face: 'back', grooves: [...backSeams, ...channels] });
   // (the inside of each piece, where it shows past the other, is its lining, not the cloth)
   // (the lining: what it is made of, in its colour, its pattern printed on it)
   const lined = (S) => printSilk(part(S, L.liningMat, lining), L.liningPattern, lining, L.liningInk, 0.1); // (printed large across it)
-  for (const [S, P] of [[F, PF], [B, PB]]) S.parts.forEach((geoms, i) => { const out = geoms.filter((g) => !g.userData.inner), inn = geoms.filter((g) => g.userData.inner);
+  // (under the arms the back's inside can show past the front, where the sleeve meets the body: there it is the
+  // back's own cloth, as its edge turns in to the side seam, not its lining)
+  const underArm = (g) => { const I = g.index, P = g.attributes.position; if (!I) return [g, null]; const keep = [], side = [];
+    for (let t = 0; t < I.count; t += 3) { let x = 0, y = 0; for (let k = 0; k < 3; k++) { x += P.getX(I.getX(t + k)) / 3; y += P.getY(I.getX(t + k)) / 3; }
+      (Math.abs(x) > 12.5 && y < -(16 - CY) && y > -(36 - CY) ? side : keep).push(I.getX(t), I.getX(t + 1), I.getX(t + 2)); }
+    if (!side.length) return [g, null]; const a2 = g.clone(), b2 = g.clone(); a2.setIndex(keep); b2.setIndex(side); a2.userData = { ...g.userData }; b2.userData = { ...g.userData }; return [a2, b2]; };
+  for (const [S, P] of [[F, PF], [B, PB]]) S.parts.forEach((geoms, i) => { const out = geoms.filter((g) => !g.userData.inner); let inn = geoms.filter((g) => g.userData.inner);
+    if (S === B) { const split = inn.map(underArm); inn = split.map(([k]) => k); out.push(...split.map(([, sd]) => sd).filter(Boolean)); }
     all.add(part({ geoms: out }, P[i].mat, P[i].color)); if (inn.length) all.add(lined({ geoms: inn })); });
   // A cuff and a ribbed hem are bands of their own, made fine, wrapped round the sleeve's end and the body's foot,
   // standing proud of what they cover with a clean edge where they meet it: knit ribbing (ribs running along the
   // sleeve, round the body), a band of the trim, or the sleeve's own cloth turned back on itself, a layer thicker.
   const proud = ply * 0.5 + (L.cuff === 'turn' ? 0.35 : 0.25), wider = (pts, k) => { const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length; return pts.map(([x, y]) => [mx + (x - mx) * k, my + (y - my) * k]); };
   const ribs = (a, b, along, gapR) => { const out = [], n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / gapR)); for (let i = 1; i < n; i++) { const t = i / n, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; out.push({ pts: [C(p[0] - along[0] * 0.6, p[1] - along[1] * 0.6), C(p[0] + along[0] * 9, p[1] + along[1] * 9)], depth: 0.34, width: 0.26 }); } return out; };
-  if (cuffed && CF.cut.length > 1) for (const s of [1, -1]) { const flip = (q) => (s > 0 ? q : mirrored(q)), [a, b] = CF.cut, m = (p) => (s > 0 ? p : [64 - p[0], p[1]]);
+  if (cuffed && !bare && CF.cut.length > 1) for (const s of [1, -1]) { const flip = (q) => (s > 0 ? q : mirrored(q)), [a, b] = CF.cut, m = (p) => (s > 0 ? p : [64 - p[0], p[1]]);
     const grooves = L.cuff === 'rib' ? ribs(m(a), m(b), [-ARM_UP[0] * s, -ARM_UP[1]], 0.8) : [], S = soft(flip(wider(cuff, 1.07)), { ...G, cells: 72, depth: proud * 2 - 0.6, bevel: 0.3, puff: 1.9 + (L.cuff === 'turn' ? 0.45 : 0.3), face: 'both', round: 1.1, smooth: 1, grooves }); // (it rises steep from its edge: a band, standing clear of the sleeve all the way to its top)
     all.add(L.cuff === 'turn' ? part(S, L.sleeves.mat, L.sleeves.color) : trim(S)); }
   if (L.ribbed) { const S = soft(wider(band, 1.02), { ...G, cells: 170, depth: proud * 2 - 0.6, bevel: 0.3, puff: 2.3, face: 'both', round: 1.2, smooth: 1, grooves: ribs([17, hem - 2], [47, hem - 2], [0, 1], 0.9) }); all.add(trim(S)); }
@@ -624,10 +646,11 @@ function jacketBuild(L) {
   // top-stitching: beside each armhole seam, round the hem, beside the front edge
   for (const s of [1, -1]) { const m = (pts) => (s > 0 ? pts : pts.map(([x, y]) => [64 - x, y]));
     all.add(run(m([[18.5, 12.6], [19.3, 17], [18.9, 22.4]])), run(m([[19, fh - (L.ribbed ? 5.4 : 1.6)], [25, fh - (L.ribbed ? 4.4 : 0.4)], [quarters ? 26.5 : 31, fh - (L.ribbed ? 3.9 : 0.1)]])));
-    if (!cuffed) all.add(run(m([[4.1, 41.3], [7.2, 42.9], [10.6, 42.4]])));
+    if (bare) all.add(frayed(m, ply, L.color, CY));
+    else if (!cuffed) all.add(run(m([[4.1, 41.3], [7.2, 42.9], [10.6, 42.4]])));
     else if (L.cuff === 'band' && CF.cut.length > 1) all.add(run(m(CF.cut.map(([x, y]) => [x - ARM_UP[0] * 0.7, y - ARM_UP[1] * 0.7]))));
     // a tailored sleeve's buttons, on the back of it above the cuff, along the seam (none under a cuff)
-    if (tailored && !cuffed) for (let i = 0; i < (tail ? 4 : 3); i++) { const y = 43.6 - i * 1.6, x = 6.9 + i * 0.22, X = s > 0 ? x : 64 - x, g = new T.CylinderGeometry(0.62, 0.62, 0.4, 14); g.rotateX(Math.PI / 2);
+    if (tailored && !cuffed && !bare) for (let i = 0; i < (tail ? 4 : 3); i++) { const y = 43.6 - i * 1.6, x = 6.9 + i * 0.22, X = s > 0 ? x : 64 - x, g = new T.CylinderGeometry(0.62, 0.62, 0.4, 14); g.rotateX(Math.PI / 2);
       all.add(set(g, 'plastic', L.buttonColor || shade(L.color, 0.6), X - CX, y - CY, B.zBack(X - CX, y - CY) - 0.2)); } }
   if (!gap) all.add(run([[34.5, open + 1], [34.7, quarters ? fh - 4 : fh + 0.6]]));
   // the collar
@@ -653,9 +676,9 @@ function jacketBuild(L) {
     if (L.style === 'bomber') { const g = new T.BoxGeometry(7.6, 1, 0.5); g.rotateZ(s * 0.9); all.add(set(g, L.trim.mat, trimC, px(22) - CX, py + 1.4 - CY, z0(22, py + 1.4) + 0.2)); }
     else if (L.style === 'parka') { sewOn(R(19, py - 1, 8.4, 6.8, 1.2), { depth: 0.35, puff: 0.8, bevel: 0.25, z: z0(23, py + 2), round: 2.4 }, L.mat, L.color); sewOn(R(18.6, py - 1.6, 9.2, 2.6, 0.8), { depth: 0.3, puff: 0.45, bevel: 0.2, z: z0(23, py) + 0.9, round: 1.2 }, L.trim.mat, trimC); }
     else sewOn(R(19.2, py, 8.2, 2.6, 0.7), { depth: 0.3, puff: 0.45, bevel: 0.2, z: z0(23, py + 1), round: 1.2 }, L.trim.mat, trimC); }
-  dressed(all, L, { O, C, CX, CY, open, zF, small, hem: Math.min(hem, fh + 5), gap });
+  dressed(all, L, { O, C, CX, CY, open, zF, small, hem: Math.min(hem, fh + 5), gap, ply });
   // a tuxedo's cufflinks (its tails are the back's own cut, above)
-  if (tail) { for (const s of [1, -1]) { const x = s > 0 ? 6.9 : 64 - 6.9, y = 43.6, g = new T.CylinderGeometry(0.95, 0.95, 0.5, 18); g.rotateX(Math.PI / 2); all.add(set(g, 'metal', '#e3c46a', x - CX, y - CY, zF(x, y) + 0.45)); } }
+  if (tail && !bare) { for (const s of [1, -1]) { const x = s > 0 ? 6.9 : 64 - 6.9, y = 43.6, g = new T.CylinderGeometry(0.95, 0.95, 0.5, 18); g.rotateX(Math.PI / 2); all.add(set(g, 'metal', '#e3c46a', x - CX, y - CY, zF(x, y) + 0.45)); } }
   jacketWork(all, L, F, B, CX, CY);
   return { root, pose() {}, w: 64, h: hem + 5, box: [-9, -9, 73, hem + 14 + tail], over: [], rest: [7, -16], sway: hangs(root, (CY - 4) * U, (hem + tail - 4) * U, { from: 15.3 * U, len: 13.7 * U, y: (CY - 15) * U }, { y: (CY - 10) * U, len: (hem - 15) * U }), drape: drapeOf(L.mat), drapes: { arm: drapeOf(L.sleeves.mat), tie: drapeOf('silk') } };
 }
@@ -760,11 +783,15 @@ function arcText(cx, text, X, Y, R, up, size, font) { cx.save(); cx.font = `900 
   cx.restore(); }
 // What is worn with it: a shirt front in the open neck (pleated, with studs), a bow tie or a necktie at the collar, a
 // square of silk in the breast pocket (a tuxedo has all three; any jacket may).
-function dressed(all, L, { O, C, CX, CY, open, zF, small, hem, gap }) {
+function dressed(all, L, { O, C, CX, CY, open, zF, small, hem, gap, ply }) {
   const flat = (pts, z, o = {}) => soft(pts, { depth: 0.3, puff: 0.5, bevel: 0.15, z, cells: 24, smooth: 1, ...o });
-  if (L.shirt) { const pleats = [-2.4, -1.2, 1.2, 2.4].map((dx) => ({ pts: [C(32 + dx, 9.6), C(32 + dx * 0.6, open)], depth: 0.25, width: 0.3 }));
-    all.add(part(flat([C(24.2, 7.2), C(39.8, 7.2), C(32.8, open + 1.5), C(31.2, open + 1.5)], 0.45, { grooves: pleats }), 'canvas', L.shirt));
-    for (const y of [15, 19.5, 24]) if (y < open - 2) all.add(set(new T.SphereGeometry(0.42, 12, 8), 'plastic', '#0b0b0d', 0, y - CY, 1.2)); }
+  // the shirt front: a bib, as worn under a tuxedo, its top in the neck and its foot rounded; worn closed only its top
+  // shows in the open neck, worn open all of it fills the front down to the waist. Pleated, with studs down it; in its
+  // own colour and of its own stuff.
+  if (L.shirt) { const end = gap ? hem - 6 : open + 1.5, pleats = [-2.4, -1.2, 1.2, 2.4].map((dx) => ({ pts: [C(32 + dx, 9.6), C(32 + dx * 0.8, end - 2)], depth: 0.25, width: 0.3 }));
+    const bib = gap ? O(`M24.2 7.2L39.8 7.2Q38.6 ${(7.2 + end) / 2} 37.8 ${end - 3}Q32 ${end + 2} 26.2 ${end - 3}Q25.4 ${(7.2 + end) / 2} 24.2 7.2Z`) : [C(24.2, 7.2), C(39.8, 7.2), C(32.8, end), C(31.2, end)];
+    all.add(part(flat(bib, gap ? -(ply || 0.5) / 2 + 0.35 : 0.45, { grooves: pleats, cells: 40 }), L.shirtMat, L.shirt));
+    for (let y = 15; y < (gap ? end - 3 : open - 2); y += 4.5) all.add(set(new T.SphereGeometry(0.42, 12, 8), 'plastic', '#0b0b0d', 0, y - CY, (gap ? -(ply || 0.5) / 2 + 0.35 : 0.45) + 0.75)); }
   const tie = L.tieColor, silk = (S, color, pattern, ink) => printSilk(part(S, 'silk', color), pattern, color, ink), tied = (S) => silk(S, tie, L.tiePattern, L.tieInk);
   if (L.tie === 'bow') { const lobe = O('M32 10.2Q29 7.2 27.4 7.8Q26.6 10.2 27.4 12.6Q29 13.2 32 10.2Z');
     all.add(tied(flat(lobe, 1.5, { puff: 0.9, round: 2 })), tied(flat(mirrored(lobe), 1.5, { puff: 0.9, round: 2 })), tied(flat(rrect(30.9 - CX, 8.9 - CY, 2.2, 2.6, 0.7), 1.9, { puff: 0.7 }))); }
@@ -809,7 +836,8 @@ const BADGE_INKS = [['#1b2a6b', '#f2c230'], ['#f4efe2', '#c8102e'], ['#0f5132', 
 const BADGE_SYMS = ['star5', 'die6', 'spade', 'crown', 'heart', 'diamond', 'club', 'skull', 'sparkle', 'target'];
 function badges(all, L, F, B, CX, CY, lay, K) {
   if (!L.badges) return; const lapels = L.collar === 'lapel' || L.collar === 'shawl';
-  const spots = [[12.3, 19.5, 0], [51.7, 19.5, 0], ...(lapels || L.letter ? [] : [[24.8, 21, 0]]), ...(L.elbows ? [] : [[9.2, 33, 0], [54.8, 33, 0]]), ...(lapels ? [[41.2, 31, 0]] : [[24.8, 29.5, 0]]),
+  const arms = !L.sleeveless; // (no sleeves, no patches on them)
+  const spots = [...(arms ? [[12.3, 19.5, 0], [51.7, 19.5, 0]] : []), ...(lapels || L.letter ? [] : [[24.8, 21, 0]]), ...(L.elbows || !arms ? [] : [[9.2, 33, 0], [54.8, 33, 0]]), ...(lapels ? [[41.2, 31, 0]] : [[24.8, 29.5, 0]]),
     ...(L.patch ? [] : [[23, 15, 1], [41, 15, 1], [32, Math.min(46.5, 52 + L.length - 7.5), 1]])].slice(0, L.badges);
   spots.forEach(([cx, cy, back], i) => { const sz = 5.6, w = Math.round(sz * K), h = w, [ground, ink] = BADGE_INKS[i % BADGE_INKS.length], shape = i % 5;
     const path = (c) => { c.beginPath(); const r = w * 0.45, m = w / 2;
@@ -833,7 +861,7 @@ function jacketWork(all, L, F, B, CX, CY) {
   badges(all, L, F, B, CX, CY, lay, K);
   // the elbows: a big oval of leather over the outside of each sleeve at the elbow, so it wraps round the sleeve's
   // edge: part of it on the front and part on the back, clipped to the sleeve, stitched round where it shows
-  if (L.elbows) { const pw = 11, ph = 16, ex = 6.2, ey = 31, w = pw * K, h = ph * K, x0 = ex - pw / 2, y0 = ey - ph / 2, sleeve = outline(JACKET_CUT.sleeve);
+  if (L.elbows && !L.sleeveless) { const pw = 11, ph = 16, ex = 6.2, ey = 31, w = pw * K, h = ph * K, x0 = ex - pw / 2, y0 = ey - ph / 2, sleeve = outline(JACKET_CUT.sleeve);
     const oval = (c) => { c.scale(K, K); c.translate(-x0, -y0); c.clip(new Path2D(JACKET_CUT.sleeve)); c.translate(ex, ey); c.rotate(0.2); c.beginPath(); c.ellipse(0, 0, pw * 0.42, ph * 0.46, 0, 0, Math.PI * 2); c.fill(); };
     const m = maskOf(w, h, oval), inSleeve = (x, y) => { let inn = false; for (let i = 0, j = sleeve.length - 1; i < sleeve.length; j = i++) { const [xi, yi] = sleeve[i], [xj, yj] = sleeve[j]; if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inn = !inn; } return inn; };
     for (const s of [1, -1]) for (const back of [false, true]) { const zs = back ? zB : zF, X0 = s > 0 ? x0 : 64 - x0 - pw;

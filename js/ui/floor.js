@@ -279,7 +279,7 @@ function exchangePanel() {
 }
 
 function loungePanel() {
-  const run = app.run, L = run.fs.lounge, list = h('div', { class: 'items list' }), mine = h('p', { class: 'sub fade-t' });
+  const run = app.run, L = run.fs.lounge, list = h('div', { class: 'items list' }), mine = h('p', { class: 'sub fade-t' }), refill = h('div', { class: 'items list' });
   const done = after(render);
   function render() {
     syncList(list, L.drinks, (d) => d.id, (d) => { const el = item(); el._tip = () => drinkTip(d); el.classList.add('has-tip');
@@ -289,9 +289,15 @@ function loungePanel() {
       (el, d) => { const cost = R.drinkCost(run, d), n = R.drinkLeft(run, d); setItem(el, `${d.name} <span class="dim">${d.verb}</span> ${`<span class="left dim">${tx('shop.left', { n: n })}</span>`}`, `${Object.entries(d.mods).map(([k, n]) => `+${n} ${D.STATS[k].name}`).join(', ')} per sip · ${d.sips} sips`, !R.drinkOpen(run, d) ? tx('shop.membersOnly') : cost ? cents(cost) : tx('floor.free-punch-card'));
         el.children[2].classList.toggle('off', !R.drinkOpen(run, d) || n <= 0 || run.purse < cost); el.children[3].classList.toggle('off', L.challenged); });
     swapText(mine, run.drink ? tx('floor.in-your-hand-left', { name: run.drink.name, sips: run.drink.sips }) : tx('floor.you-are-not-carrying'));
+    // (a refill of the drink in your hand, if the lounge pours it: its own price, from that drink's stock)
+    const d = R.refillable(run); if (!d) { refill.replaceChildren(); return; }
+    const el = refill.firstChild || item(), cost = R.refillCost(run, d), n = R.drinkLeft(run, d);
+    if (!refill.firstChild) { el.append(btn(tx('shop.buy'), () => { const dd = R.refillable(run); tryDo(R.refillDrink(run), el, dd && R.drinkLeft(run, dd) <= 0 ? tx('floor.refill-out') : null); done(); }, null, 'small')); refill.append(el); }
+    setItem(el, `${tx('floor.refill', { name: d.name })} <span class="left dim">${tx('shop.left', { n })}</span>`, tx('floor.refill-sub', { sips: run.drink.max }), cost ? cents(cost) : tx('floor.free-punch-card'));
+    el.lastChild.classList.toggle('off', n <= 0 || run.purse < cost);
   }
   render();
-  openPanel(h('div', {}, head('Lounge', L.happy ? tx('floor.happy-hour-everything-is') : tx('floor.loosen-up-before-your')), list, mine));
+  openPanel(h('div', {}, head('Lounge', L.happy ? tx('floor.happy-hour-everything-is') : tx('floor.loosen-up-before-your')), list, refill, mine));
 }
 
 function bookPanel() {

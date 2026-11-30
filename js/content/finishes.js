@@ -53,7 +53,7 @@ export const finishOf = (f) => (f && FINISHES[f.m] ? { m: f.m, color: /^#[0-9a-f
 //   clip      a band over the stack: everything it holds is in plain sight
 export const WALLET_TYPES = { billfold: 'Billfold', clasped: 'Clasped', clutch: 'Clutch', clip: 'Clip' };
 export const WALLET_CLASPS = { snap: 'Snap', button: 'Button', magnet: 'Magnet', zip: 'Zip', tape: 'Duct tape over the seam', turnlock: 'Turn-lock clasp', none: 'None' };
-export const JACKET_STYLES = { blazer: 'Blazer', bomber: 'Bomber', coat: 'Long coat', parka: 'Parka', tux: 'Tuxedo' };
+export const JACKET_STYLES = { blazer: 'Blazer', bomber: 'Bomber', coat: 'Long coat', parka: 'Parka', puffer: 'Puffer', tux: 'Tuxedo' };
 export const JACKET_COLLARS = { lapel: 'Lapels', shawl: 'Shawl lapels', stand: 'Stand collar', crew: 'Crew neck', hood: 'Hood' };
 export const JACKET_TIES = { bow: 'Bow tie', long: 'Necktie', longtie: 'Long tie (to the waist: tucked in, unless the coat is worn open)', none: 'None' };
 // what a tie and a pocket square are printed with: plain, or a pattern in a second colour (its ink)
@@ -66,6 +66,7 @@ export const JACKET_CUFFS = { rib: 'Ribbed knit band', band: 'Band of the trim',
 // what a style is unless its look says otherwise
 const STYLE = { blazer: { collar: 'lapel', closure: 'buttons', buttons: 2, length: 0, pockets: 2, ribbed: false, cuff: 'none', cuffDepth: 3 }, bomber: { collar: 'stand', closure: 'zip', buttons: 0, length: 0, pockets: 2, ribbed: true, cuff: 'rib', cuffDepth: 4.5 },
   coat: { collar: 'lapel', closure: 'buttons', buttons: 3, length: 10, pockets: 2, ribbed: false, cuff: 'turn', cuffDepth: 5.5 }, parka: { collar: 'hood', closure: 'zip', buttons: 0, length: 5, pockets: 2, ribbed: false, cuff: 'turn', cuffDepth: 3 },
+  puffer: { collar: 'stand', closure: 'zip', buttons: 0, length: 3, pockets: 2, ribbed: false, cuff: 'band', cuffDepth: 3 },
   tux: { collar: 'shawl', closure: 'buttons', buttons: 1, length: 2, pockets: 2, ribbed: false, cuff: 'none', cuffDepth: 3 } };
 // bounds for the numbers a look can set (kept to what the drawn shapes can show)
 export const LOOK_BOUNDS = { hwSize: [0.6, 1.6], links: [8, 40], buttons: [0, 4], flap: [8, 26], round: [2, 14], length: [0, 12], cuffDepth: [2, 7], pockets: [0, 2], slots: [0, 8], keep: [2, 24], passes: [1, 6] };
@@ -99,15 +100,15 @@ const words = (v, n, d) => (typeof v === 'string' ? v : d).replace(/[\u0000-\u00
 // journey: how many patches its wearer's journey has earned (ui/gear.js jacketSpec), when its patches follow it
 export function jacketLook(id, J = {}, journey = 0) {
   const L = J.look || {}, nm = `${id} ${J.name || ''}`.toLowerCase(), color = L.color || J.color || '#5b6378';
-  const tux = L.style === 'tux' || (!JACKET_STYLES[L.style] && /tux/.test(nm)), mat = tux ? 'silk' : FINISHES[L.mat] ? L.mat : guessMat(J.name, id); // a tuxedo is silk, all of it, whatever it was set to
+  const tux = L.style === 'tux' || (!JACKET_STYLES[L.style] && /tux/.test(nm)), mat = tux ? 'silk' : FINISHES[L.mat] ? L.mat : L.style === 'puffer' ? 'vinyl' : guessMat(J.name, id); // a tuxedo is silk, all of it, whatever it was set to
   const style = JACKET_STYLES[L.style] ? L.style : /tux/.test(nm) ? 'tux' : /long|reading|regal/.test(nm) ? 'coat' : /bomber|down|sports|leather/.test(nm) ? 'bomber' : /rain/.test(nm) ? 'parka' : 'blazer', S = STYLE[style];
   // (its lining: a colour, what it is made of, and a pattern printed on it in a second colour; a tuxedo's is silk)
-  return { style, mat, color, lining: L.lining || '', liningMat: FINISHES[L.liningMat] ? L.liningMat : tux ? 'silk' : 'canvas', liningPattern: SILK_PATTERNS[L.liningPattern] ? L.liningPattern : 'plain', liningInk: hex(L.liningInk, '#c8a24a'), glint: !!L.glint, sparkle: !!L.sparkle, wear: L.wear ?? /worn|reading/.test(nm), ribbed: L.ribbed ?? S.ribbed,
+  return { style, mat, color, sleeveless: !!L.sleeveless, lining: L.lining || '', liningMat: FINISHES[L.liningMat] ? L.liningMat : tux ? 'silk' : 'canvas', liningPattern: SILK_PATTERNS[L.liningPattern] ? L.liningPattern : 'plain', liningInk: hex(L.liningInk, '#c8a24a'), glint: !!L.glint, sparkle: !!L.sparkle, wear: L.wear ?? /worn|reading/.test(nm), ribbed: L.ribbed ?? S.ribbed,
     cuff: JACKET_CUFFS[L.cuff] ? L.cuff : (L.ribbed ?? S.ribbed) ? 'rib' : L.trim?.color && S.cuff === 'none' ? 'band' : S.cuff, cuffDepth: clamp('cuffDepth', L.cuffDepth, S.cuffDepth),
     collar: JACKET_COLLARS[L.collar] ? L.collar : S.collar, closure: JACKET_CLOSURES[L.closure] ? L.closure : S.closure, buttons: clamp('buttons', L.buttons, S.buttons), buttonColor: L.buttonColor || '',
     length: clamp('length', L.length, S.length), pockets: clamp('pockets', L.pockets, S.pockets), sleeves: tux ? { mat: 'silk', color: L.sleeves?.color || color } : part(L.sleeves, mat, color), trim: tux ? { mat: 'silk', color: L.trim?.color || '#0b0b0d' } : part(L.trim, mat, L.lining || ''), symbol: emblem(L),
     // a tuxedo's shirt front, its tie and the square in its breast pocket (any jacket may have them)
-    shirt: (L.shirtOn ?? (style === 'tux' || !!L.shirt)) ? hex(L.shirt, '#f7f5ef') : null, tie: JACKET_TIES[L.tie] ? L.tie : style === 'tux' ? 'bow' : 'none', tieColor: hex(L.tieColor, '#0b0b0d'), square: (L.squareOn ?? (style === 'tux' || !!L.square)) ? hex(L.square, '#f7f5ef') : null,
+    shirt: (L.shirtOn ?? (style === 'tux' || !!L.shirt)) ? hex(L.shirt, '#f7f5ef') : null, shirtMat: FINISHES[L.shirtMat] ? L.shirtMat : 'canvas', tie: JACKET_TIES[L.tie] ? L.tie : style === 'tux' ? 'bow' : 'none', tieColor: hex(L.tieColor, '#0b0b0d'), square: (L.squareOn ?? (style === 'tux' || !!L.square)) ? hex(L.square, '#f7f5ef') : null,
     tiePattern: SILK_PATTERNS[L.tiePattern] ? L.tiePattern : 'plain', tieInk: hex(L.tieInk, '#c8a24a'), squarePattern: SILK_PATTERNS[L.squarePattern] ? L.squarePattern : 'plain', squareInk: hex(L.squareInk, '#8a1c2b'),
     badges: Math.min(10, L.badges === 'journey' || (L.badges == null && /sports|leather/.test(nm)) ? journey : Math.max(0, L.badges | 0)), journey: L.badges === 'journey' || (L.badges == null && /sports|leather/.test(nm)),
     // patches at the elbows (a reading jacket's, unless turned off), a letter on the chest (a sports jacket's), a club's patch on the back (a leather one's)
@@ -139,13 +140,17 @@ export const DRINK_VESSELS = { tumbler: 'Tumbler', tall: 'Tall glass', mug: 'Mug
 export const DRINK_STEAMS = { steam: 'Steam', flame: 'Flame' };
 export const DRINK_FOAMS = { bubbles: 'Bubbly dome', smooth: 'Smooth head' };
 export const DRINK_LIQUIDS = { liquid: 'Clear (see through it)', cream: 'Creamy', syrup: 'Glossy and deep', chromatic: 'Every colour at once' };
-export const DRINK_GARNISHES = { cherry: 'A cherry', umbrella: 'A paper umbrella', lemon: 'A slice of lemon', lime: 'A slice of lime', orange: 'A slice of orange', olive: 'An olive on a pick', mint: 'A sprig of mint' };
+// on the rim or standing in it
+export const DRINK_GARNISHES = { lemon: 'A slice of lemon', lime: 'A slice of lime', orange: 'A slice of orange', pineapple: 'A wedge of pineapple', cucumber: 'A slice of cucumber', mint: 'A sprig of mint', celery: 'A stalk of celery' };
+// what things are skewered on (the straw: threaded on it), and what can be skewered, or dropped loose in the drink
+export const DRINK_PICKS = { pick: 'A cocktail pick', sword: 'A plastic sword', umbrella: 'A paper umbrella', straw: 'The straw' };
+export const DRINK_BITS = { cherry: 'A cherry', olive: 'An olive', tomato: 'A cherry tomato', onion: 'A cocktail onion', cucumber: 'A piece of cucumber' };
 export const DRINK_CRUSTS = { salt: 'Salt', sugar: 'Sugar', chili: 'Chili' };
 export const DRINK_ART = { swirl: 'A swirl', leaf: 'A leaf', heart: 'A heart', infinity: 'An infinity', palm: 'A palm tree', chip: 'A chip' };
 export const DRINK_SPRINKLES = { one: 'In one colour', rainbow: 'Every colour' };
 export const DRINK_TOYS = { starfish: 'A starfish', diver: 'A scuba diver', duck: 'A rubber duck' };
 // each garnish's and crust's own colour, until one is chosen
-const GARNISH_COLORS = { cherry: '#d21f3c', umbrella: '#ff5fa8', lemon: '#ffe45c', lime: '#a7e26a', orange: '#ffad45', olive: '#6f8f2e', mint: '#3fae4a' };
+const GARNISH_COLORS = { lemon: '#ffe45c', lime: '#a7e26a', orange: '#ffad45', pineapple: '#ffd84a', cucumber: '#cfeaa2', mint: '#3fae4a', celery: '#9cd46a' };
 const CRUST_COLORS = { salt: '#ffffff', sugar: '#fffdf5', chili: '#d8341f' };
 const DRINK_LOOKS = {
   soda: { vessel: 'tall', fizz: true, foam: 0.35, straw: '#ff5b6e', ice: 2 },
@@ -154,10 +159,20 @@ const DRINK_LOOKS = {
   milk: { vessel: 'mug', mat: 'plastic', color: '#f3ead8', liquid: { mat: 'cream' }, foam: 0.75, steam: true },
   tea: { vessel: 'cup', mat: 'plastic', color: '#f6f1e6', rim: { mat: 'metal', color: '#d9b45a' }, garnish: 'lemon', foam: 0.6, foamColor: '#f4e6cc', steam: true },
   juice: { vessel: 'goblet', garnish: 'orange', straw: '#3fb86b', crust: 'sugar' },
-  special: { vessel: 'coupe', garnish: 'umbrella', fizz: true, toy: 'starfish' },
-  royal: { vessel: 'goblet', rim: { mat: 'metal', color: '#e8c35a' }, fizz: true, garnish: 'cherry' },
+  special: { vessel: 'coupe', pick: 'umbrella', pickColor: '#ff5fa8', skewer: ['cherry'], fizz: true, toy: 'starfish' },
+  royal: { vessel: 'goblet', rim: { mat: 'metal', color: '#e8c35a' }, fizz: true, pick: 'sword', pickColor: '#e8c35a', skewer: ['cherry', 'cherry'] },
   diamond: { vessel: 'coupe', mat: 'diamond', liquid: { mat: 'chromatic' }, sparkle: true, fizz: true, glow: true, gems: 1 },
 };
+// what is skewered and what is loose in it, and the spice in it (a cherry, an olive or an umbrella once set as the
+// garnish is now on a pick: an olive or a cherry on a cocktail pick, the umbrella the pick itself)
+function bitsOf(K) {
+  const was = K.garnish, pickOf = DRINK_PICKS[K.pick] ? K.pick : was === 'umbrella' ? 'umbrella' : was === 'olive' || was === 'cherry' ? 'pick' : null;
+  const on = Array.isArray(K.skewer) ? K.skewer : K.skewer && typeof K.skewer === 'object' ? [0, 1, 2].map((k) => K.skewer[k]) : was === 'olive' || was === 'cherry' ? [was] : []; // (set one at a time in the maker: by place)
+  const skewer = pickOf ? on.slice(0, 3).map((k) => (DRINK_BITS[k] ? k : null)) : [];
+  return { pick: pickOf, pickColor: hex(K.pickColor, was === 'umbrella' ? hex(K.garnishColor, '#ff5fa8') : '#ff5fa8'), skewer,
+    loose: Object.fromEntries(Object.keys(DRINK_BITS).map((k) => [k, Math.max(0, Math.min(6, K.loose?.[k] | 0))])),
+    spice: Math.max(0, Math.min(1, +K.spice || 0)), spiceColor: hex(K.spiceColor, '#8a2f17') };
+}
 const hex = (c, d) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : d);
 export function drinkLook(d = {}) {
   const K = { ...(DRINK_LOOKS[d.id] || {}), ...(d.look || {}) }, color = d.color || '#ff86ea';
@@ -170,7 +185,9 @@ export function drinkLook(d = {}) {
     foam: Math.max(0, Math.min(1, +K.foam || 0)), foamStyle: DRINK_FOAMS[K.foamStyle] ? K.foamStyle : 'bubbles', ice: Math.max(0, Math.min(16, K.ice | 0)), inner: K.inner && K.inner.on !== false && (K.inner.on || K.inner.color) ? { color: hex(K.inner.color, '#ff3b6b') } : null, glow: !!K.glow,
     fizz: !!(K.fizz ?? K.bubbles), sparkle: !!K.sparkle, steam: !!K.steam, steamStyle: DRINK_STEAMS[K.steamStyle] ? K.steamStyle : 'steam', steamColor: hex(K.steamColor, K.steamStyle === 'flame' ? '#ff7a1f' : '#ffffff'), steamHeight: Math.max(0.4, Math.min(2, Number.isFinite(+K.steamHeight) && K.steamHeight !== null && K.steamHeight !== '' ? +K.steamHeight : 1)),
     frost: Math.max(0, Math.min(1, +K.frost || 0)), condense: Math.max(0, Math.min(1, +K.condense || 0)), slosh: K.slosh !== false,
-    straw: K.strawOn !== false && (K.strawOn || K.straw) ? hex(K.straw, '#ff5b6e') : null, garnish: pick(DRINK_GARNISHES, K.garnish), garnishColor: hex(K.garnishColor, GARNISH_COLORS[K.garnish] || '#ff5fa8'),
+    // (how thick a film it leaves on the glass where it has been: a thick drink more, a clear one a little)
+    residue: Math.max(0, Math.min(1, K.residue ?? ((+K.foam > 0 || +K.liquid?.milk > 0 || /cream|syrup/.test(K.liquid?.mat || '')) ? 0.6 : 0.3))),
+    straw: K.strawOn !== false && (K.strawOn || K.straw) ? hex(K.straw, '#ff5b6e') : null, garnish: pick(DRINK_GARNISHES, K.garnish), garnishColor: hex(K.garnishColor, GARNISH_COLORS[K.garnish] || '#ff5fa8'), ...bitsOf(K),
     crustColor: hex(K.crustColor, CRUST_COLORS[K.crust] || '#ffffff'), art: pick(DRINK_ART, K.art), artColor: hex(K.artColor, '#7a4a2a'), sprinkles: K.sprinkles === 'rainbow' || K.sprinkles === 'one' ? K.sprinkles : null, sprinkleColor: hex(K.sprinkleColor, '#ff5fa8'),
     whip: !!K.whip, whipColor: hex(K.whipColor, '#fffdf6'), boba: Math.max(0, Math.min(30, K.boba | 0)), bobaColor: hex(K.bobaColor, '#3a2416'), bobaMix: !!K.bobaMix,
     gems: Math.max(0, Math.min(3, K.gems | 0)), gemColor: hex(K.gemColor, '#ffffff'), coins: Math.max(0, Math.min(6, K.coins | 0)), coinColor: hex(K.coinColor, '#e8c35a'), fizzColor: hex(K.fizzColor, '#f6fcff'), foamColor: hex(K.foamColor, '#fffaf0'),

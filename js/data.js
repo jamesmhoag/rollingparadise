@@ -761,6 +761,8 @@ export const DRINKS = [
   { id: 'royal', color: '#b08cff', name: 'Royal Blend', verb: 'empowers', stat: 'tip', amt: 1, cost: 10000, sips: 3 },
   { id: 'diamond', color: '#e6fbff', name: 'Diamond Drop', verb: 'enlightens', stat: 'all', amt: 2, cost: 200000, sips: 1 },
 ];
+// a refill of a drink (the one in your hand, poured full again): its own price, or half the drink's
+export const refillOf = (d) => d.refill ?? Math.round((d.cost || 0) / 2);
 
 // ---------- Sports book ----------
 export const SPORTS = [

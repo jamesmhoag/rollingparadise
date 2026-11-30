@@ -1645,3 +1645,35 @@ its copies over (run.v 2).
   added light round it). Its light is the drink's colour, deepened, so light colours build colour rather than white.
 - **Jacket linings**: a colour, any material, and a printed pattern in a second colour (the tie patterns, printed
   large). A tuxedo's is silk by default.
+
+## Round 41: puffer and sleeveless jackets, a shirt bib, landscape cards, refills, residue, garnishes
+
+- **Puffer** (a jacket style): quilted in channels a hand apart, round the body and across the sleeves, each channel
+  filled out round between its seams. Glossy nylon (vinyl) by default, stand collar, zip.
+- **Sleeveless** (any jacket): the sleeves torn off, the armholes left bare with threads hanging where they tore (pale,
+  as a weave's weft shows). No sleeve patches, elbows, cuffs or sleeve buttons then.
+- **Underarm**: a tailcoat's back runs down its sides exactly as its front does. Where the back's inside could still
+  show past the front under the arms, it is the back's own cloth, not its lining.
+- **Shirt front**: a pleated bib with studs, as worn under a tuxedo. Worn closed it shows in the neck; worn open it
+  fills the front to the waist, rounded at its foot. It has its own colour and material.
+- **Cards** can be printed lying the long way (`look.wide`; a business card always is). In a wallet's pockets every
+  card lies the long way: one printed upright is turned on its side. What is printed on a card keeps inside its border
+  (padding by border style) and shrinks to fit, as a name sign's lines do. A business card's sign is scaled to its card.
+- **Sip and refill** in the Gear maker: click the number by the glass to take a sip; empty, it is refilled once.
+- **Refills** at the lounge: the drink in your hand poured full again, at its own price (`refill`, half the drink's by
+  default, set in the Gear maker), from that drink's stock. Only that drink, only once some is drunk, never when it is
+  out (tests/refill.mjs).
+- **Residue**: its edge dries into a rim and runs down in drips, the thickest of it. Below that it is a film thinning
+  to bare glass, by `look.residue` (0 to 1; every drink, a clear one too). It is never more solid than the drink
+  itself unless it has a head or cream. Drunk from, its edge is highest at the front, where the drink ran up the glass
+  as it was tipped. Spice in the drink speckles it.
+- **Garnishes** (ui/garnish3d.js):
+  - **On the rim or standing in it**: slices of lemon, lime, orange or cucumber, a wedge of pineapple (its rind's eyes
+    and a leaf of its crown), mint, or a stalk of celery with its leaves.
+  - **Skewered** (up to three, from the top) on a cocktail pick, a plastic sword, a paper umbrella's pick or the
+    straw: a cherry, an olive, a cherry tomato, a cocktail onion or a piece of cucumber.
+  - **Loose**: the same dropped in. Cherries, olives, tomatoes and onions sink and settle; cucumber floats with the
+    ice, all in heaps that now take things of any size.
+  - **Spice**: fine grains on the bottom, sliding to the low side as the glass leans.
+  - **Materials**: each is drawn as it is (lenticels, seeds, fibres, eyes, ribs, veins) on glossy skins or wet cut
+    flesh. A cherry or an umbrella set as the garnish before is now on a pick.

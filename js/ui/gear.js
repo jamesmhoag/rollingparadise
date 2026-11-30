@@ -26,9 +26,11 @@ const emblemEl = (L, cls) => (L.symbol ? finishSvg(symEl(L.symbol.id, L.symbol.c
 
 // ---------- wallets ----------
 // things tucked in a row `room` px wide: each laps over the one before by as much as it takes for all to show
+// (every card lies the long way in its pocket, as passes do: one printed upright is turned on its side)
 function tuck(list, room, cls = '') {
-  const row = h('span', { class: `gw-tuck ${cls}` }, list), wide = (el) => (el.classList.contains('th-wide') ? 72 : 52), total = list.reduce((n, el) => n + wide(el), 0);
-  const lap = list.length > 1 ? Math.max(-6, (total - room) / (list.length - 1)) : 0; list.forEach((el, i) => { if (i) el.style.marginLeft = `${(-lap).toFixed(1)}px`; });
+  const lying = list.map((el) => (el.classList.contains('th-wide') || el.classList.contains('wide') ? el : h('span', { class: 'gw-side' }, el)));
+  const row = h('span', { class: `gw-tuck ${cls}` }, lying), total = lying.length * 72;
+  const lap = lying.length > 1 ? Math.max(-6, (total - room) / (lying.length - 1)) : 0; lying.forEach((el, i) => { if (i) el.style.marginLeft = `${(-lap).toFixed(1)}px`; });
   return row;
 }
 // the notes in the cash slot: more of them the more ¢ there is (none: the slot shows empty)

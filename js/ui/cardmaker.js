@@ -30,13 +30,14 @@ export function cardList(sel, pick, filter = '') {
 }
 // The print design of anything printed as a card is (a card, a pass): its face, what it and its lettering and symbols
 // are made of, and its back. F: the form of the entry (its look is at `look`); L: the look as it is drawn now.
-function designFields(F, L) {
+function designFields(F, L, { orient = false } = {}) {
   const { set } = F, field = (key, el, ks) => F.field(lab(`cards.f.${key}`), el, ks), select = (ks, list, value) => F.select(ks, list, value, { parse: typed }), colour = (ks, value) => F.colour(ks, value, { fallback: '#ffffff' });
   const two = (ks, bg) => h('div', { class: 'row' }, ...[0, 1].map((i) => colourIn((bg || [])[i], (v) => { const out = [...(bg || ['#888888', '#444444'])]; out[i] = v; set(ks, out); })));
   const patterns = CARD_PATTERNS.map((k) => [k, t(`cards.pattern.${k}`)]), borders = CARD_BORDERS.map((k) => [k, t(`cards.border.${k}`)]), edges = CARD_EDGE_AT.map((k) => [k, t(`cards.edgeAt.${k}`)]);
   const LP = (k) => ['look', k], BP = (k) => ['look', 'back', k], Bk = backLook(L);
   return [
     h('span', { class: 'cap', text: t('cards.design') }),
+    orient ? field('wide', select(LP('wide'), [[false, t('cards.wide.tall')], [true, t('cards.wide.wide')]], !!L.wide), LP('wide')) : null,
     field('bg', two(LP('bg'), L.bg), LP('bg')),
     field('pattern', select(LP('pattern'), patterns, L.pattern || 'plain'), LP('pattern')),
     field('border', select(LP('border'), borders, L.border || 'plain'), LP('border')),
@@ -110,7 +111,7 @@ export function cardMaker(id, redraw, openTable) {
     ...(kind === 'business' ? [fieldRow(lab('cards.f.roller'), h('b', { text: D.ROSTER[C.roller]?.name || '' }))] : [field('starter', check(['starter'], C.starter), ['starter']),
     field('corner', h('div', { class: 'row' }, num(['corner'], C.corner, { step: 0.01 }), h('small', { class: 'dim', text: C.corner ? t('cards.corner.pct', { pct: pctOf(C.corner) }) : t('cards.corner.never') })), ['corner'])]),
     flavorField('CARDS', id, redraw)];
-  const design = designFields(F, L);
+  const design = designFields(F, L, { orient: kind !== 'business' }); // (a business card always lies the long way)
   const big = cardEl(id, 'big'); big._tip = () => cardTip(id); big.classList.add('has-tip');
   return h('div', { class: 'b-maker' }, h('div', { class: 'b-fields' }, h('span', { class: 'cap', text: t('cards.rule') }), ...rule, ...design),
     h('div', { class: 'col' }, h('span', { class: 'cap', text: t('maker.preview') }), bothSides(big, cardBackEl(id, 'big')), h('p', { class: 'sub', html: cardRule(id) }),

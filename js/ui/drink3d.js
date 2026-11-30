@@ -5,6 +5,7 @@
 // Its look (content/finishes.js drinkLook) is made in Build mode's Gear maker. Units are the px of a drink's drawing
 // (y down, 34 × 46), scaled into the room by UNIT; the model has no pose. → see drinkModel.
 import { three, body, vesselBody, marked } from './dice3d.js';
+import { garnish, bit, spiceGrains } from './garnish3d.js';
 
 let T = null;
 const W = 34, H = 46, CY = H / 2, UNIT = 1 / 18;
@@ -50,15 +51,6 @@ function roundedBox(s, r, seg = 4) {
 }
 // a curve as a tube (a handle, a pick)
 const tube = (pts, rad, seg = 64) => new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(([x, y, z = 0]) => new T.Vector3(x, -(y - CY), z)), false, 'centripetal'), seg, rad, 14, false);
-// the cut face of a slice of fruit: its segments, pith and rind
-function fruitFace(flesh, rind) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'), m = 64;
-  c.fillStyle = rind; c.beginPath(); c.arc(m, m, 63, 0, 7); c.fill(); c.fillStyle = '#fbf6e4'; c.beginPath(); c.arc(m, m, 56, 0, 7); c.fill();
-  for (let i = 0; i < 10; i++) { const a0 = (i / 10) * Math.PI * 2 + 0.05, a1 = ((i + 1) / 10) * Math.PI * 2 - 0.05; c.fillStyle = flesh; c.beginPath(); c.moveTo(m + Math.cos((a0 + a1) / 2) * 6, m + Math.sin((a0 + a1) / 2) * 6); c.arc(m, m, 52, a0, a1); c.closePath(); c.fill(); }
-  c.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 40; i++) { const a = i * 2.4, q = 14 + (i * 7) % 34; c.fillRect(m + Math.cos(a) * q, m + Math.sin(a) * q, 2, 4); }
-  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return t;
-}
-const FRUIT = { lemon: ['#ffe45c', '#f2c200'], lime: ['#a7e26a', '#3c9a2e'], orange: ['#ffad45', '#f07a12'] };
 // frost: rime in crystals and patches over a glass's outside, thicker toward its foot (as an alpha map, lathe uv: v up it)
 let FROST = null;
 function frostTex() {
@@ -181,9 +173,15 @@ export function drinkModel(L, fill) {
     // ice: rounded cubes, clear and crazed (seen through, the drink round them), floating: each pushed up against the
     // surface and out by the ones beside it, so more ice fills the drink from the top down (see heap)
     const iceTint = '#' + new T.Color(L.liquid.mat === 'liquid' ? L.liquid.color : '#bfe6ff').lerp(new T.Color('#bfe6ff'), L.liquid.mat === 'liquid' ? 1 - (L.liquid.alpha ?? 1) : 0).lerp(new T.Color('#dff4ff'), 0.45).getHexString();
-    if (L.ice) { const s = Math.min(5.4, r * 0.75), cubes = [];
-      const ice = heap(L.ice, s * 0.6, V, B, level, true, live, 'ice', (P) => P.forEach((p, i) => { at(cubes[i], p[0], p[1], p[2]); }), (n) => {
-        for (let i = 0; i < n; i++) { const g = roundedBox(s, s * 0.22); g.rotateX(0.35 + i * 0.9); g.rotateY(0.6 * i + 0.3); const m = at(body(g, 'ice', iceTint), 0, level); all.add(m); cubes.push(m); } }); }
+    // (what floats shares one heap: the ice and slices of cucumber dropped in; what sinks another: cherries, olives,
+    // tomatoes, onions, settling with the boba's weight but in a heap of their own)
+    const s = Math.min(5.4, r * 0.75), floats = [], sinks = [];
+    for (let i = 0, n = fitting(L.ice, s * 0.6, V, B, level); i < n; i++) { const g = roundedBox(s, s * 0.22); g.rotateX(0.35 + i * 0.9); g.rotateY(0.6 * i + 0.3); floats.push({ m: body(g, 'ice', iceTint), r: s * 0.6 }); }
+    for (const [k, n] of Object.entries(L.loose)) for (let i = 0; i < n; i++) { const b = bit(k, L, i); (k === 'cucumber' ? floats : sinks).push({ m: b, r: b.userData.r }); }
+    for (const [list, up, key] of [[floats, true, 'ice'], [sinks, false, 'sunk']]) if (list.length) { for (const b of list) all.add(b.m);
+      heap(list.map((b) => b.r), V, B, level, up, live, key, (P) => P.forEach((p, i) => at(list[i].m, p[0], p[1], p[2]))); }
+    // spice: fine grains settled on the bottom, sliding to the low side as the glass leans
+    if (L.spice > 0) all.add(spiceGrains(L, V, B, live));
     // a shot glass sunk in it, of another drink (its glass is seen by its lip: the drink in it shows through the one round it)
     if (L.inner && V.floor - lipY > 14) { const k = Math.min(0.5, (B.rIn(V.floor - 3) - 0.6) / 8.6), S = VESSELS.shot, I = turned(S, 0.85), g = new T.Group();
       const lipRing = new T.TorusGeometry(I.lip[0] - S.wall / 2, S.wall * 0.55, 10, 48); lipRing.rotateX(Math.PI / 2); g.add(body(I.drink, 'syrup', L.inner.color), at(body(lipRing, 'ice', '#e6f6ff'), 0, I.lip[1])); g.scale.setScalar(k); g.position.set(0, -(V.floor - CY) + (44 - CY) * k, 0); all.add(g); }
@@ -213,12 +211,13 @@ export function drinkModel(L, fill) {
   const film = residue(L, V, B, level, live); if (film) all.add(film);
   if (V.handle) all.add(vesselBody(handle(V.handle, B), L.mat, L.color, false));
   if (V.saucer) all.add(vesselBody(spun(eased(V.saucer, 2)), L.mat, L.color, false));
-  if (L.straw) { const len = H - 8, g = new T.CylinderGeometry(0.85, 0.85, len, 20); g.rotateZ(-0.24); all.add(at(body(g, 'plastic', L.straw), lipR * 0.3, V.floor - 2 - len * 0.5 * Math.cos(0.24), -1.2)); }
-  if (L.garnish) all.add(garnish(L, V, B, fill));
+  // the straw, leaning; where it stands is told to the garnish (what is skewered on it is threaded on it)
+  let straw = null; if (L.straw) { const len = H - 8, g = new T.CylinderGeometry(0.85, 0.85, len, 20); g.rotateZ(-0.24); straw = { cx: lipR * 0.3, cy: V.floor - 2 - len * 0.5 * Math.cos(0.24), z: -1.2, len, ang: 0.24 }; all.add(at(body(g, 'plastic', L.straw), straw.cx, straw.cy, straw.z)); }
+  if (L.garnish || L.pick) all.add(garnish(L, V, B, straw)); // (on the rim or standing in it, and what is skewered)
   // (everything in a creamy drink is seen through its cream: fogged by how much of it lies between it and you)
   if (full) { const fog = all.children.find((c) => c.userData.creamy && !c.userData.creamy.glow)?.userData.creamy;
     if (fog) all.traverse((m) => { if (m.isMesh && m.material && !m.userData.creamy && !m.material.isShaderMaterial && (m.material.isMeshStandardMaterial || m.material.isMeshPhysicalMaterial)) { m.material = fog.through(m.material); const prev = m.onBeforeRender; m.onBeforeRender = function (r, sc, cam, ...more) { fog.update(cam); prev.call(this, r, sc, cam, ...more); }; } }); }
-  const box = [-12, L.steam ? -40 : L.garnish === 'umbrella' ? -24 : -14, W + 12, H + 6];
+  const box = [-12, L.steam ? -40 : L.pick === 'umbrella' || L.garnish === 'celery' ? -24 : -14, W + 12, H + 6];
   // ---- its life ----
   const state = () => ({ t: Math.random() * 10, s: [0, 0], v: [0, 0], bub: [], puffs: [], last: null, spawn: 0 });
   const inv = new T.Matrix4(), up = new T.Vector3(), dummy = new T.Object3D(); let roomUp = null;
@@ -287,27 +286,6 @@ function crust(kind, color, R, y, wall) {
     g.setMatrixAt(i, d.matrix); g.setColorAt(i, new T.Color(col[i % 2])); }
   g.frustumCulled = false; return g;
 }
-// on the rim, or in the drink: a cherry, a paper umbrella on its pick, a slice of fruit, an olive on a pick, mint
-function garnish(L, V, B, fill) {
-  const g = new T.Group(), R = B.lip[0], y = B.lip[1], dip = B.drink ? B.level + 4 : V.floor - 3;
-  const pointTo = (m, from, to) => { const d = new T.Vector3(to[0] - from[0], -(to[1] - from[1]), (to[2] || 0) - (from[2] || 0)).normalize(); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d); m.position.set(from[0], -(from[1] - CY), from[2] || 0); return m; };
-  if (L.garnish === 'cherry') g.add(at(body(new T.SphereGeometry(2.4, 28, 20), 'plastic', L.garnishColor), R - 1.6, y - 1.4, 1.2), at(body(tube([[R - 1.6, y - 3.4], [R - 2.4, y - 6], [R - 4.4, y - 7.6]], 0.2, 24), 'plastic', '#5a3a1e'), 0, CY));
-  if (L.garnish === 'umbrella') {
-    // the canopy, a cone of paper with its ribs underneath, on a pick that goes down through the lip into the drink
-    const u = new T.Group(), cone = new T.ConeGeometry(7.2, 3, 24, 1, true); cone.translate(0, -1.5, 0);
-    const paper = body(cone, 'paper', L.garnishColor); paper.traverse((m) => { if (m.material) m.material.side = T.DoubleSide; }); u.add(paper);
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, rib = new T.CylinderGeometry(0.12, 0.12, 7.4, 5); rib.translate(0, 3.7, 0); const m = body(rib, 'bone', '#e8d9b0'); m.rotation.set(0, -a, Math.PI / 2 + 0.38); m.position.y = -0.2; u.add(m); }
-    const apex = [R * 0.62, y - 8, 0.8], foot = [R * 0.18, dip, 0], len = Math.hypot(apex[0] - foot[0], apex[1] - foot[1]) + 1, pick = new T.CylinderGeometry(0.24, 0.24, len, 10); pick.translate(0, -len / 2, 0); u.add(body(pick, 'bone', '#e8d9b0'), body(new T.SphereGeometry(0.45, 10, 8), 'bone', '#e8d9b0'));
-    pointTo(u, apex, [2 * apex[0] - foot[0], 2 * apex[1] - foot[1], 2 * apex[2] - foot[2]]); g.add(u);
-  }
-  if (FRUIT[L.garnish]) { const flesh = L.garnishColor, rindC = '#' + new T.Color(flesh).lerp(new T.Color(FRUIT[L.garnish][1]), 0.5).multiplyScalar(0.85).getHexString(), tex = fruitFace(flesh, rindC), disc = new T.CylinderGeometry(4.6, 4.6, 0.8, 48);
-    const faceM = new T.MeshPhysicalMaterial({ map: tex, roughness: 0.35, clearcoat: 0.6, sheen: 0.3 }), rindM = new T.MeshPhysicalMaterial({ color: rindC, roughness: 0.45, clearcoat: 0.4 });
-    const m = new T.Mesh(disc, [rindM, faceM, faceM]); m.rotation.set(Math.PI / 2, 0, 0.5); m.rotateX(0); at(m, R - 0.5, y - 1.2, 0); m.rotation.y = 0.5; g.add(m); }
-  if (L.garnish === 'olive') { const o = new T.Group(), ol = new T.SphereGeometry(2, 24, 18); ol.scale(1, 1.3, 1); o.add(body(ol, 'plastic', L.garnishColor)); const pim = at(body(new T.SphereGeometry(0.8, 14, 10), 'plastic', '#d8341f'), 0, CY - 2.45); o.add(pim);
-    const len = dip - y + 12, pick = new T.CylinderGeometry(0.2, 0.2, len, 8); pick.translate(0, len * 0.35, 0); o.add(body(pick, 'metal', '#d9d4c8')); pointTo(o, [R * 0.3, (dip + y) / 2 + 2, 0], [R * 0.9, y - 9, 0]); g.add(o); }
-  if (L.garnish === 'mint') for (let i = 0; i < 6; i++) { const leaf = new T.SphereGeometry(2, 16, 10); leaf.scale(1, 0.25, 0.55); const m = at(body(leaf, 'velvet', i % 2 ? L.garnishColor : '#' + new T.Color(L.garnishColor).lerp(new T.Color(0xffffff), 0.2).getHexString()), R * 0.35 + Math.cos(i * 1.7) * 2, y - 1.5 - (i % 3) * 1.2, Math.sin(i * 1.7) * 2); m.rotation.set(i, i * 0.7, 0.6 + i * 0.3); g.add(m); }
-  void fill; return g;
-}
 // latte art drawn in the foam's top: a swirl, a leaf (a rosetta), a heart, an infinity, a palm tree or a poker chip
 function foamArt(L, r, hgt) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'), m = 128;
@@ -349,61 +327,82 @@ function whipped(L, r, base) {
 // is kept in the glass. Sinking ones settle on the floor; floating ones rise against the surface (which keeps level as
 // the glass turns), their tops just out of it, and are pushed out toward the glass and down by the ones beside them,
 // so a lot of them fill the drink from the top down. As many as fit (their share of the drink). Positions are in the
-// drawing's frame (y down); draw(P) puts them there; make(n) is told how many fit before the first draw.
+// drawing's frame (y down); draw(P) puts them there. rads: each one's size (as round), so things of all sizes share one heap.
 // (how many of that size fit: up to half the drink)
 const fitting = (want, rad, V, B, level) => { let v = 0; for (let y = level; y < V.floor; y += 0.5) v += Math.PI * Math.max(0, B.rIn(y) - 0.3) ** 2 * 0.5; return Math.min(want, Math.floor((0.5 * v) / ((4 / 3) * Math.PI * rad ** 3))); };
-function heap(want, rad, V, B, level, float, live, key, draw, make) {
-  const n = fitting(want, rad, V, B, level); if (n < 1) return 0; make?.(n);
-  const k = 2 * rad * 0.98, G = 60;
-  const inside = (p, up) => { const floor = V.floor - rad - 0.15; if (p[1] > floor) p[1] = floor;
+function heap(rads, V, B, level, float, live, key, draw) {
+  const n = rads.length; if (n < 1) return 0; const G = 60;
+  const inside = (p, rad, up) => { const floor = V.floor - rad - 0.15; if (p[1] > floor) p[1] = floor;
     if (float) { const [ux, uy, uz] = up, hi = -rad * 0.45, h = ux * p[0] + uy * (level - p[1]) + uz * p[2]; if (h > hi) { const e = h - hi; p[0] -= ux * e; p[1] += uy * e; p[2] -= uz * e; } } // (up to the surface, no further)
     else if (p[1] < level + rad) p[1] = level + rad;
     const R = Math.max(0.2, B.rIn(Math.max(level, p[1])) - rad - 0.25), q = Math.hypot(p[0], p[2]); if (q > R) { p[0] *= R / q; p[2] *= R / q; } };
   const step = (P, Q, up, h) => { const [ux, uy, uz] = up, g = float ? [ux * G, -uy * G, uz * G] : [-ux * G, uy * G, -uz * G];
     for (let i = 0; i < n; i++) { const p = P[i], q = Q[i], v = [(p[0] - q[0]) * Math.exp(-3 * h), (p[1] - q[1]) * Math.exp(-3 * h), (p[2] - q[2]) * Math.exp(-3 * h)];
       Q[i] = p.slice(); for (let a = 0; a < 3; a++) p[a] += v[a] + g[a] * 0.8 * h * h; }
-    for (let it = 0; it < 3; it++) { for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = P[i], b = P[j], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz);
+    for (let it = 0; it < 3; it++) { for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = P[i], b = P[j], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz), k = (rads[i] + rads[j]) * 0.98;
         if (d < k && d > 1e-6) { const m = (k - d) / d / 2; a[0] -= dx * m; a[1] -= dy * m; a[2] -= dz * m; b[0] += dx * m; b[1] += dy * m; b[2] += dz * m; } }
-      for (const p of P) inside(p, up); } };
+      P.forEach((p, i) => inside(p, rads[i], up)); } };
   // (poured in and settled before it is first shown)
   let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const P0 = Array.from({ length: n }, () => { const y = level + rad + rnd() * Math.max(0, V.floor - level - 2 * rad), a = rnd() * 7, q = rnd() * Math.max(0.2, B.rIn(y) - rad - 0.3); return [Math.cos(a) * q, y, Math.sin(a) * q]; });
+  const P0 = rads.map((rad) => { const y = level + rad + rnd() * Math.max(0, V.floor - level - 2 * rad), a = rnd() * 7, q = rnd() * Math.max(0.2, B.rIn(y) - rad - 0.3); return [Math.cos(a) * q, y, Math.sin(a) * q]; });
   { const Q = P0.map((p) => p.slice()); for (let i = 0; i < 360; i++) step(P0, Q, [0, 1, 0], 1 / 60); }
   draw(P0);
   live.bob.push((S, dt) => { const st = (S[key] ||= { P: P0.map((p) => p.slice()), Q: P0.map((p) => p.slice()) });
     const steps = Math.max(1, Math.min(4, Math.round(dt * 120))); for (let i = 0; i < steps; i++) step(st.P, st.Q, S.up || [0, 1, 0], Math.min(dt, 1 / 30) / steps); draw(st.P); });
   return n;
 }
-// Residue: a thick drink (one with a head, cream in it, or an opaque one) leaves a sticky film of itself on the inside
-// of the glass wherever it has been: down from where it stood full as it is drunk, and up the side it leans to as it
-// is tipped or sloshes (so it follows the tilt, high on one side and low on the other, not a line round the glass).
-// The highest it has reached at each place round the glass is kept (S.film), and only grows; the film is thickest at
-// that edge, where it dried, with drips run down from it.
-const FILM_N = 48, filmy = (L) => L.foam > 0 || L.liquid.milk > 0 || ((L.liquid.mat === 'cream' || L.liquid.mat === 'syrup') && (L.liquid.alpha ?? 1) >= 0.6);
+// Residue: a drink leaves a film of itself on the inside of the glass wherever it has been: down from where it stood
+// full as it is drunk, and up the side it leans to as it is tipped or sloshes. The highest it has reached at each place
+// round the glass is kept (S.film), and only grows, so its edge follows the tilt (drunk from, it is highest at the
+// front, where it ran up as the glass was tipped toward the drinker). Its edge dried into a rim, the thickest of it,
+// with drips run down from it, as thick; below the rim the film is light, thinning to bare glass, the further the
+// thinner the drink (look.residue, 0 to 1: how thick a film it leaves). It is never more solid than the drink itself
+// (a clear drink leaves a clear wet film), save that a head or cream leaves its own (filmOf). Grains in the drink
+// (spice) are caught in it as specks.
+const FILM_N = 48;
+// (the film's colour and how solid it can be at its thickest: as solid as the drink is, or its head or cream)
+function filmOf(L) {
+  const lq = L.liquid, tone = new T.Color(L.foam > 0 ? L.foamColor : lq.color);
+  if (L.foam > 0) return { tone, a: 0.8 };
+  if (lq.milk > 0 && lq.mat === 'liquid') return { tone: tone.lerp(new T.Color(lq.milkColor), 0.3 + 0.35 * lq.milk), a: 0.3 + 0.55 * lq.milk };
+  if (lq.mat === 'liquid') return { tone: tone.lerp(new T.Color(0xffffff), 0.35 * (1 - (lq.alpha ?? 1))), a: 0.16 + 0.34 * (lq.alpha ?? 1) };
+  return { tone, a: lq.mat === 'chromatic' ? 0.45 : 0.25 + 0.6 * (lq.alpha ?? 1) };
+}
+const filmy = (L) => L.residue > 0;
 function residue(L, V, B, level, live) {
   if (!filmy(L)) return null;
-  const tone = new T.Color(L.foam > 0 ? L.foamColor : L.liquid.color); if (!(L.foam > 0) && L.liquid.milk > 0) tone.lerp(new T.Color(L.liquid.milkColor), 0.3 + 0.35 * L.liquid.milk);
+  const { tone, a: solid } = filmOf(L), speck = L.spice ? new T.Color(L.spiceColor) : null;
   const fullAt = V.floor - (V.floor - B.lip[1] - (V.headroom ?? 3.2)), top = Math.max(B.lip[1] + 0.8, fullAt - 4), pts = [];
   for (let y = V.floor - 0.2; y > top; y -= 0.5) pts.push(new T.Vector2(Math.max(0.1, B.rIn(y) - 0.06), -(y - CY)));
   pts.push(new T.Vector2(Math.max(0.1, B.rIn(top) - 0.06), -(top - CY)));
-  const U = { uHW: { value: new Float32Array(FILM_N).fill(-(level - CY)) }, uSurf: { value: new T.Vector3(-(level - CY), 0, 0) }, uTone: { value: tone }, uA: { value: L.foam > 0 ? 0.7 : 0.6 } };
+  const U = { uHW: { value: new Float32Array(FILM_N).fill(-(level - CY)) }, uSurf: { value: new T.Vector3(-(level - CY), 0, 0) }, uTone: { value: tone }, uA: { value: solid }, uThick: { value: L.residue },
+    uSpeck: { value: speck || new T.Color() }, uSpeckOn: { value: speck ? 1 : 0 } };
   const m = new T.Mesh(new T.LatheGeometry(pts, FILM_N * 2), new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: T.DoubleSide,
     vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uHW[${FILM_N}]; uniform vec3 uSurf; uniform vec3 uTone; uniform float uA; varying vec3 vP;
+    fragmentShader: `uniform float uHW[${FILM_N}]; uniform vec3 uSurf; uniform vec3 uTone; uniform float uA; uniform float uThick; uniform vec3 uSpeck; uniform float uSpeckOn; varying vec3 vP;
+      float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
       void main() { float a = atan(vP.z, vP.x), f = (a / 6.2831853 + 0.5) * ${FILM_N}.0; int i = int(floor(f)) % ${FILM_N}, j = (i + 1) % ${FILM_N};
-        float hw = mix(uHW[i], uHW[j], fract(f)), surf = uSurf.x + uSurf.y * vP.x + uSurf.z * vP.z, d = hw - vP.y;
-        float drip = pow(0.5 + 0.5 * sin(a * 29.0 + sin(a * 7.0) * 2.5), 6.0) * (0.6 + 0.4 * sin(a * 13.0));
-        if (vP.y < surf + 0.05 || (d < 0.0)) discard;
-        float alpha = uA * (0.62 + 0.38 * exp(-d / 0.6) + 0.35 * drip * exp(-d / 4.0)) * smoothstep(0.0, 0.2, d) * smoothstep(0.0, 0.3, vP.y - surf);
-        if (alpha < 0.01) discard; gl_FragColor = vec4(uTone * (0.85 + 0.15 * exp(-d / 0.7)), alpha);
+        float hw = mix(uHW[i], uHW[j], fract(f)), surf = uSurf.x + uSurf.y * vP.x + uSurf.z * vP.z, d = hw - vP.y, above = vP.y - surf;
+        if (above < 0.05 || d < 0.0) discard;
+        // (drips: here and there round the glass one ran down from the rim, each its own length, ending in a bead)
+        float K = 44.0, u = (a / 6.2831853 + 0.5) * K, c = floor(u), len = (0.7 + hash(c + 7.0) * 5.0) * (0.35 + uThick), drip = 0.0;
+        if (hash(c) > 0.42 && d < len) { float w = 0.13 + 0.06 * uThick + 0.09 * smoothstep(len - 0.8, len, d), x = fract(u) - 0.5 + 0.12 * sin(d * 0.9 + c); drip = smoothstep(w, w * 0.55, abs(x)) * smoothstep(len, len - 0.15, d); }
+        float rim = smoothstep(0.0, 0.08, d) * exp(-max(0.0, d - 0.25) / (0.25 + 0.45 * uThick)), sheet = uThick * exp(-d / (0.6 + uThick * 6.0));
+        float alpha = uA * max(max(drip, rim), sheet * 0.8) * smoothstep(0.0, 0.3, above);
+        vec3 col = uTone * (0.82 + 0.18 * max(drip, rim));
+        // (grains caught in it)
+        if (uSpeckOn > 0.5) { float g = hash(floor(a * 70.0) + floor(vP.y * 3.0) * 131.0); if (g > 0.9 && alpha > 0.03) { col = uSpeck; alpha = max(alpha, 0.85 * smoothstep(0.0, 0.2, alpha + sheet)); } }
+        if (alpha < 0.01) discard; gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }));
   m.renderOrder = 2;
-  // (as it was drunk down from full: its edge where it stood full, a little uneven round the glass)
-  const start = () => Float32Array.from({ length: FILM_N }, (_, i) => -(level - CY) + (fullAt < level - 0.5 ? (level - fullAt) + 0.35 * Math.sin(i * 0.9) + 0.25 * Math.sin(i * 2.3 + 1) : 0));
+  // (as it was drunk down from full: its edge where it stood full, higher toward the front, where it ran up the glass as
+  // it was tipped to drink from; a little uneven round the glass)
+  const start = () => { const drunk = fullAt < level - 0.5, R = B.rIn(fullAt); return Float32Array.from({ length: FILM_N }, (_, i) => { const a = (i / FILM_N - 0.5) * Math.PI * 2;
+    return -(level - CY) + (drunk ? (level - fullAt) + 0.3 * R * Math.max(0, Math.sin(a)) + 0.3 * Math.sin(i * 0.9) + 0.2 * Math.sin(i * 2.3 + 1) : 0); }); };
   U.uHW.value.set(start());
-  live.bob.push((S) => { const hw = (S.film ||= start()), s0 = S.s[0], s1 = S.s[1], L0 = -(level - CY), y = Math.max(level, Math.min(V.floor - 0.5, level)), R = Math.max(0.5, B.rIn(y) - 0.06);
+  live.bob.push((S) => { const hw = (S.film ||= start()), s0 = S.s[0], s1 = S.s[1], L0 = -(level - CY), R = Math.max(0.5, B.rIn(level) - 0.06);
     for (let i = 0; i < FILM_N; i++) { const a = (i / FILM_N - 0.5) * Math.PI * 2, h = L0 + (s0 * Math.cos(a) + s1 * Math.sin(a)) * R; if (h > hw[i]) hw[i] = h; }
     U.uHW.value.set(hw); U.uSurf.value.set(L0, s0, s1); });
   return m;
@@ -420,7 +419,7 @@ function boba(L, V, B, live, level) {
     shell.setColorAt(i, c.clone().lerp(new T.Color(0xffffff), 0.12)); core.setColorAt(i, c.clone().multiplyScalar(0.3)); }
   shell.frustumCulled = core.frustumCulled = false; shell.renderOrder = 3; grp.add(core, shell);
   const d = new T.Object3D();
-  heap(n, rad, V, B, level, false, live, 'boba', (P) => { P.forEach((p, i) => { d.position.set(p[0], -(p[1] - CY), p[2]); d.scale.setScalar(rad); d.updateMatrix(); shell.setMatrixAt(i, d.matrix); d.scale.setScalar(rad * 0.66); d.updateMatrix(); core.setMatrixAt(i, d.matrix); });
+  heap(Array(n).fill(rad), V, B, level, false, live, 'boba', (P) => { P.forEach((p, i) => { d.position.set(p[0], -(p[1] - CY), p[2]); d.scale.setScalar(rad); d.updateMatrix(); shell.setMatrixAt(i, d.matrix); d.scale.setScalar(rad * 0.66); d.updateMatrix(); core.setMatrixAt(i, d.matrix); });
     shell.instanceMatrix.needsUpdate = core.instanceMatrix.needsUpdate = true; });
   return grp;
 }

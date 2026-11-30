@@ -253,10 +253,18 @@ const PUNCH_AT = (n, W = 52, H = 72) => { const per = Math.min(n, 5), rows = Mat
 // pass, a key's cut and a business card lie the other way. `spec` is what is printed:
 //   { kind (the small line at the top), name, look, wide, punches, punched, id, table (for its flavour), rule, plate }
 const WIDE = [72, 52], TALL = [52, 72];
+// (how far in from its edge a card's border runs, inside which everything printed on it keeps: px of a 52 × 72 card)
+const BORDER_IN = { plain: 5, dashed: 5, dotted: 5, stripes: 5.5, notched: 5.5, double: 7.5, none: 3 };
+// what is printed inside the border is made to fit it, as a name sign's lines are: the lines shrink, the sign is scaled
+function fitInside(el) { fitText(el.querySelector(':scope > em'), 4); fitText(el.querySelector(':scope > small'), 4.5);
+  const plate = el.querySelector('.card-plate'), sign = plate?.firstElementChild; if (!sign) return;
+  const fit = () => { if (!sign.isConnected || !plate.clientWidth) return; sign.style.zoom = ''; const z = parseFloat(getComputedStyle(sign).zoom) || 1, w = sign.offsetWidth * z, hh = sign.offsetHeight * z;
+    if (w && hh) sign.style.zoom = String(Math.min(z * 1.6, (z * plate.clientWidth) / w, (z * plate.clientHeight) / hh)); };
+  requestAnimationFrame(() => requestAnimationFrame(fit)); document.fonts?.ready?.then(() => requestAnimationFrame(fit)); }
 const bodyOf = (L) => ({ mat: L.finish?.bg?.m || 'paper', color: L.finish?.bg?.color || L.bg?.[0] || '#e9e2d0' });
 function printFace(spec, cls = '') {
   const L = spec.look || {}, ea = L.edgeAt || 'none', [W, H] = spec.wide ? WIDE : TALL;
-  const el = h('span', { class: `gcard art ${spec.wide ? 'wide' : ''} ${ea === 'top' || ea === 'edge' ? 'edge-top' : ''} ${ea === 'bottom' || ea === 'edge' ? 'edge-bottom' : ''} ${ea === 'corners' ? 'edge-corners' : ''} ${cls}`, style: { '--ink': L.ink || '#fff', '--cfont': faceOf(L.font) } },
+  const el = h('span', { class: `gcard art ${spec.wide ? 'wide' : ''} ${ea === 'top' || ea === 'edge' ? 'edge-top' : ''} ${ea === 'bottom' || ea === 'edge' ? 'edge-bottom' : ''} ${ea === 'corners' ? 'edge-corners' : ''} ${cls}`, style: { '--ink': L.ink || '#fff', '--cfont': faceOf(L.font), '--cpad': `${BORDER_IN[L.border || 'plain'] ?? 5}px` } },
     h('em', { text: spec.kind || '' }), h('b', {}), h('small', { text: spec.name || '' }));
   el.prepend(cardArt({ ...L, symbol: spec.plate ? '' : L.symbol }, W, H));
   if (spec.plate) { el.classList.add('plated'); el.querySelector('b').replaceWith(h('b', { class: 'card-plate' }, spec.plate())); } // a business card carries its Roller's own name sign
@@ -264,12 +272,12 @@ function printFace(spec, cls = '') {
   if (L.finish?.bg?.m) { const fb = finishOn(h('i', { class: 'card-fin' }), { color: L.bg?.[0], ...L.finish.bg }); el.querySelector('.card-art').after(fb); }
   if (L.finish?.ink?.m) for (const part of el.querySelectorAll(':scope > em, :scope > small')) finishOn(part, { color: L.ink, ...L.finish.ink }, 'text');
   if (L.finish?.symbol?.m) finishSvg(el.querySelector('.card-syms'), { color: L.symColor, ...L.finish.symbol });
-  if (spec.punches > 0) { const pts = PUNCH_AT(Math.min(15, spec.punches)), done = Math.max(0, Math.min(pts.length, spec.punched || 0)), R0 = 2.7;
-    const rings = sv('svg', { class: 'card-punches', viewBox: '0 0 52 72', 'aria-hidden': 'true' }, pts.map(([x, y], i) => sv('circle', { cx: x, cy: y, r: R0, fill: i < done ? 'none' : 'rgba(0,0,0,.18)', stroke: L.ink || '#fff', 'stroke-width': i < done ? 0.9 : 0.6, 'stroke-dasharray': i < done ? null : '1.4 1.2', opacity: i < done ? 0.9 : 0.7 })));
+  if (spec.punches > 0) { const pts = PUNCH_AT(Math.min(15, spec.punches), W, H), done = Math.max(0, Math.min(pts.length, spec.punched || 0)), R0 = 2.7;
+    const rings = sv('svg', { class: 'card-punches', viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }, pts.map(([x, y], i) => sv('circle', { cx: x, cy: y, r: R0, fill: i < done ? 'none' : 'rgba(0,0,0,.18)', stroke: L.ink || '#fff', 'stroke-width': i < done ? 0.9 : 0.6, 'stroke-dasharray': i < done ? null : '1.4 1.2', opacity: i < done ? 0.9 : 0.7 })));
     el.append(rings); el.classList.add('punch');
-    if (done) { const holes = pts.slice(0, done).map(([x, y]) => `radial-gradient(circle ${R0 - 0.4}px at ${(x / 52 * 100).toFixed(2)}% ${(y / 72 * 100).toFixed(2)}%, transparent 97%, #000 100%)`).join(', ');
+    if (done) { const holes = pts.slice(0, done).map(([x, y]) => `radial-gradient(circle ${R0 - 0.4}px at ${(x / W * 100).toFixed(2)}% ${(y / H * 100).toFixed(2)}%, transparent 97%, #000 100%)`).join(', ');
       for (const k of ['maskImage', 'webkitMaskImage']) el.style[k] = holes; for (const k of ['maskComposite']) el.style[k] = 'intersect'; el.style.webkitMaskComposite = 'source-in'; } }
-  fitText(el.querySelector(':scope > small'), 5);
+  fitInside(el);
   return el;
 }
 // The back: printed from the look's `back` (its own colours, pattern, border, ink and symbol; left out, it follows the
@@ -296,7 +304,7 @@ function printed(spec, cls = '') {
 // a card's spec from the table. o: { name (in place of its own), punched }
 export function cardSpec(id, o = {}) {
   const c = D.CARDS[id] || {}, biz = c.kind === 'business' ? D.ROSTER[c.roller] : null, T = biz ? D.BOSS_TRAITS[biz.trait] : null;
-  return { id, kind: tx(`card.kind.${c.kind || 'other'}`), name: o.name || (c.name || id).replace(/^.*?: /, ''), look: { ...(c.look || {}), symbol: c.look?.symbol ?? (KIND_GLYPH[c.kind] || '?') }, wide: c.kind === 'business',
+  return { id, kind: tx(`card.kind.${c.kind || 'other'}`), name: o.name || (c.name || id).replace(/^.*?: /, ''), look: { ...(c.look || {}), symbol: c.look?.symbol ?? (KIND_GLYPH[c.kind] || '?') }, wide: c.kind === 'business' || !!c.look?.wide, // (a card can be designed lying the long way, as most real ones are)
     // a note is folded in half: its outside shows only what it is; the message is inside (opened in the hand: ui/thing.js)
     punches: c.kind === 'punch' ? c.punches : 0, punched: o.punched, rule: c.kind === 'note' ? '' : cardRule(id), flavor: T ? T.flavor : D.flavorOf('CARDS', id), fold: c.kind === 'note' ? { text: c.text || '' } : null,
     plate: biz ? () => nameSign('them', biz.name, T?.title || D.CLASSES[biz.cls]?.name || '', signOf('them', biz.sign), 'card-sign') : null };
