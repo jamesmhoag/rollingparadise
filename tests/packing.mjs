@@ -82,13 +82,13 @@ ok(B[1].kind === 'ad' && B[2].kind === 'walk' && B[3].kind === 'shake' && B[4].k
 // in the match nobody stands upright (only walking out, at the handshake, at the chairs and at the end)
 for (let s2 = 1; s2 < 30; s2++) { const bb = K.broadcast(K.simulate(s2 * 23)).beats;
   bb.forEach((b, i) => { if (b.kind === 'move' && (b.ex?.res === 'block' || b.ex?.res === 'escape')) ok(bb[i + 1].kind === 'react' && bb[i + 1].pose === 'apart' && bb[i + 2].kind === 'engage' && bb[i + 2].pose === 'stance', 'BC-14 a break: apart, then closing in'); });
-  for (const b of bb) if (!['walk', 'shake', 'corner', 'result', 'pre', 'ad'].includes(b.kind)) ok(!upright(b.pose), `BC-14 nobody upright in a ${b.kind} (${b.pose})`); }
+  for (const b of bb) if (!['walk', 'shake', 'corner', 'result', 'flex', 'flexback', 'pre', 'ad'].includes(b.kind)) ok(!upright(b.pose), `BC-14 nobody upright in a ${b.kind} (${b.pose})`); }
 // BC-12: a break of three ads before the match and after every round played, never the same ad twice in a match
 for (let s = 1; s < 40; s++) { const mm = K.simulate(s * 11), bb = K.broadcast(mm), breaks = bb.beats.filter((b) => b.kind === 'ad'), rounds = new Set(mm.ex.map((e) => e.r)).size, ads = breaks.flatMap((b) => b.ads);
   ok(breaks.length === rounds && breaks.every((b) => b.ads.length === 3) && new Set(ads).size === ads.length && ads.every((a) => a >= 0 && a < K.ADS), 'BC-12 three ads a break, one break a round, none repeated');
   for (const a of ads) ok(!t(`tv.ad.${a}.head`).startsWith('tv.'), `BC-12 ad ${a} has its words`);
   ok(ANIMALS.includes(bb.cast.ref) && bb.cast.desk.every((a) => ANIMALS.includes(a)), 'BC-13 the referee and announcers are animals'); }
-ok(B.at(-1).kind === 'result' && B.at(-1).score.join() === m.score.join(), 'BC-11 it ends on the result and the final score');
+ok(B.at(-1).kind === 'flexback' && B.find((b) => b.kind === 'result')?.score.join() === m.score.join() && B.at(-1).score.join() === m.score.join(), 'BC-11 it ends on the result and the final score, then the winner flexes');
 // beats run end to end, every one with a pose the screen draws
 ok(B.every((b, i) => i === 0 || Math.abs(b.t - (B[i - 1].t + B[i - 1].dur)) < 1e-9) && Math.abs(bc.total - (B.at(-1).t + B.at(-1).dur)) < 1e-9, 'beats run end to end');
 // BC-6: the wriggle before a shoot varies, some quick, some long, never one fixed time

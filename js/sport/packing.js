@@ -106,17 +106,18 @@ export const poseOf = (depth, grip, hold) => (depth >= 2 ? `hold:${hold}` : dept
 
 export function broadcast(m) {
   const T = P(), rng = new RNG((m.seed ^ 0x5bd1e995) >>> 0), beats = [], step = shootSecs();
-  let t = 0, score = [0, 0], call = null, pose = 'corner', att = m.first, cx = 0, clock = T.roundClock, r = 0;
+  // swap: the packers have changed sides (the waist grab goes round behind; a slam escaped lands on the far side)
+  let t = 0, score = [0, 0], call = null, pose = 'corner', att = m.first, cx = 0, clock = T.roundClock, r = 0, swap = false;
   const add = (kind, dur, o = {}) => {
-    const b = { kind, t, dur, scene: 'match', from: pose, attFrom: att, cxFrom: cx, pose, att, cx, ref: 'watch', hype: 0.15, r, clock: [clock, clock], call, ...o };
-    b.score = score.slice(); beats.push(b); t += dur; pose = b.pose; att = b.att; cx = b.cx; call = b.call; return b;
+    const b = { kind, t, dur, scene: 'match', from: pose, attFrom: att, cxFrom: cx, swapFrom: swap, pose, att, cx, swap, ref: 'watch', hype: 0.15, r, clock: [clock, clock], call, ...o };
+    b.score = score.slice(); beats.push(b); t += dur; pose = b.pose; att = b.att; cx = b.cx; call = b.call; swap = b.swap; return b;
   };
   // how long a shoot is wriggled before it resolves: some fast, most a while, never the same twice
   const wriggle = () => (rng.chance(T.quick) ? T.holdMin * (0.3 + rng.next() * 0.5) : T.holdMin + (T.holdMax - T.holdMin) * Math.pow(rng.next(), 1.4));
   // closing in from apart: a step or two in, hand fighting; sometimes they shoot straight off it
   const engage = () => add('engage', 0.6 + rng.next() * 0.7, { pose: 'stance', hype: 0.3 });
   // out from the chairs: walk to the middle, shake hands, back off into the crouch apart, and close in
-  const walkOut = () => { add('walk', 2.6 + rng.next(), { pose: 'center', cx: 0 }); add('shake', 1.6 + rng.next() * 0.6, { pose: 'shake' }); add('ready', 1.1, { pose: 'apart', ref: 'start', hype: 0.4 }); engage(); };
+  const walkOut = () => { add('walk', 2.6 + rng.next(), { pose: 'center', cx: 0, swap: false }); add('shake', 1.6 + rng.next() * 0.6, { pose: 'shake' }); add('ready', 1.1, { pose: 'apart', ref: 'start', hype: 0.4 }); engage(); };
   const drift = (n) => clamp(cx + (rng.next() - 0.5) * n, -14, 14);
   // who is working the match, and the commercials: a break of three before the match and after each round, no ad twice
   const cast = { ref: rng.pick(ANIMALS), desk: [rng.pick(ANIMALS), rng.pick(ANIMALS)] }, reel = rng.shuffle([...Array(ADS).keys()]);
@@ -140,14 +141,17 @@ export function broadcast(m) {
       : e.depth === 0 ? { key: 'tv.call.executes', w: e.att, move: part }
       : { key: e.res === 'escape' ? 'tv.call.escapes' : 'tv.call.puts', w: e.res === 'escape' ? def : e.att, hold: e.hold };
     const slam = e.res === 'hold' && finishOf(e.hold) === 'pin'; // (a slam goes up through the air and lands: a longer move)
-    add('move', (slam ? 1.1 : 0.5) + rng.next() * 0.35, { pose: next, att: e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
+    // an escape from a grip or a hold is fought out: the hold starts (or goes deeper) before they break out of it, so a
+    // longer move; and a slam escaped is landed on the far side (they change sides)
+    const fought = e.res === 'escape' && e.depth > 0, landed = fought && e.depth === 1 && finishOf(e.hold) === 'pin';
+    add('move', (slam ? 1.1 : fought ? 1.25 : 0.5) + rng.next() * 0.35, { swap: e.res === 'takedown' && PARTS[e.move] === 'waist' || landed ? !swap : swap, pose: next, att: e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
     clock = c1;
     if (e.res === 'block') {
       // the break: the blocker shoves off, they settle into the crouch apart, and close in again
       add('react', 0.9 + rng.next() * 0.6, { pose: 'apart', att: def, ref: 'block', hype: 0.35, cx: drift(14), clock: [c1, c1] }); engage();
     } else if (e.res === 'escape') {
       score[e.att] += e.pts;
-      add('react', 1.3 + rng.next() * 0.7, { pose: 'apart', att: def, ref: 'escape', pts: e.pts, w: e.att, hype: 0.85, cx: drift(10), clock: [c1, c1],
+      add('react', 1.8 + rng.next() * 0.7, { pose: 'apart', att: def, ref: 'escape', pts: e.pts, w: e.att, hype: 0.85, cx: drift(10), clock: [c1, c1],
         ...(e.depth === 2 ? { call: { key: 'tv.call.slips', w: def, part } } : {}) }); engage();
     } else if (e.res === 'finish') { // the end state of the hold, fought to the last: the shoulders down, or the tap
       const pin = finishOf(e.hold) === 'pin';
@@ -158,8 +162,12 @@ export function broadcast(m) {
     }
   }
   const lastClock = beats.at(-1).clock[1];
-  add('result', 9, { scene: 'final', pose: 'win', att: m.winner, ref: 'raise', hype: 1, score: m.score.slice(), clock: [lastClock, lastClock], call: { key: WON[m.end], w: m.winner, tie: m.tie } });
+  // the end: the referee raises the winner's arm; the winner flexes to the front stands, then turns to the back ones,
+  // while the loser trudges back to the chair and sits, head in hands
+  add('result', 2.6, { scene: 'final', pose: 'raise', att: m.winner, ref: 'raise', hype: 1, score: m.score.slice(), clock: [lastClock, lastClock], call: { key: WON[m.end], w: m.winner, tie: m.tie } });
   beats.at(-1).score = m.score.slice();
+  add('flex', 3.6, { scene: 'final', pose: 'flex', ref: 'idle', hype: 1 });
+  add('flexback', 3.6, { scene: 'final', pose: 'flexback', ref: 'idle', hype: 0.9 });
   for (const b of beats) b.t /= T.pace || 1, b.dur /= T.pace || 1;
   return { beats, total: t / (T.pace || 1), match: m, cast };
 }

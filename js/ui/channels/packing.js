@@ -83,6 +83,14 @@ const F = {
   // the break: the attacker loses the grip and lurches forward off balance; the defender drives away low, hands out
   stumble: pose('8,-11 6,-10 0,-7 7,-7 10,-5 6,-6 9,-3 4,-3 7,0 -3,-3 -6,0'),
   pushoff: pose('-3,-14 -2,-12 0,-7 3,-11 7,-11 3,-10 7,-10 3,-4 4,0 -3,-3 -6,0'),
+  // escapes, bigger: the attacker sprawls forward onto a hand; the escaper bursts away past the recovery, limbs flung
+  sprawlFwd: pose('10,-7 8,-7 1,-6 9,-3 11,0 8,-3 10,0 4,-2 7,0 -3,-3 -7,0'),
+  burst: pose('-5,-14 -4,-12 -1,-7 -1,-14 3,-17 -6,-11 -9,-14 1,-4 3,0 -5,-4 -9,-2'),
+  // the end: the winner flexing to the stands (front, then back), the loser slumped, then sat with head in hands
+  flexFront: pose('0,-19 0,-16 0,-9 -4,-15 -4,-19 4,-15 4,-19 -2,-5 -3,0 2,-5 3,0'),
+  flexBack: pose('0,-19 0,-16 0,-9 -4,-15 -4,-19 4,-15 4,-19 -2,-5 -3,0 2,-5 3,0'),
+  slump: pose('2,-16 1,-14 0,-8 1,-11 1,-7 0,-11 0,-7 0,-4 1,0 -1,-4 -1,0'),
+  sitHead: pose('2,-12 1,-11 0,-6 3,-8 3,-11 2,-8 2,-11 4,-6 4,0 3,-6 3,0'),
   kneel: pose('0,-13 0,-10 -1,-4 1,-7 2,-4 -1,-7 1,-4 2,-1 -2,0 3,0 -2,-1'),
   uparm: pose('0,-19 0,-16 0,-9 1,-12 2,-9 1,-19 1,-23 1,-5 2,0 -1,-5 -1,0'),
   // the referee
@@ -105,7 +113,7 @@ const PAIRS = {
   block: { a: ['lunge', -6, 1], d: ['sprawl', 3, -1], front: 'd', wig: ['grind', 'grind'] },
   // the break from a hold or a blocked shot: the defender drives away the way they were struggling, the attacker
   // loses the grip and stumbles after them; nobody stands up
-  escape: { a: ['stumble', -6, 1], d: ['pushoff', 9, -1], wig: ['grind', 'fight'] },
+  escape: { a: ['sprawlFwd', -2, 1], d: ['burst', 14, -1], wig: ['grind', 'fight'] },
   'grip:waist': { a: ['wrap', -3, 1], d: ['base', 1, 1], wig: ['grind', 'struggle'] },
   'grip:leg': { a: ['legDart', -4, 1], d: ['snared', 4, -1], wig: ['grind', 'struggle'] },
   'grip:head': { a: ['fha', -4, 1], d: ['fhd', 4, -1], wig: ['grind', 'struggle'] },
@@ -152,7 +160,10 @@ const PAIRS = {
   'air:headthrow': { a: ['toss', -2, 1], d: ['thrown', 2, 1], front: 'd', wig: ['grind', 'kick'] },
   'hold:headthrow': { a: ['pressSide', -4, 1], d: ['backUp', 1, 1], wig: ['press', 'bridge'] },
   'end:headthrow': { a: ['sqa', 2, 1], d: ['back', 2, 1], wig: ['press', 'bridge'] },
-  win: { a: ['uparm', -6, 1], d: ['kneel', 10, -1], wig: ['breathe', 'breathe'] },
+  // the end (a: the winner): the arm raised beside the beaten one; then flexing to the stands, the loser at the chair
+  raise: { a: ['uparm', -5, 1], d: ['slump', 9, -1], wig: ['breathe', 'breathe'] },
+  flex: { final: true, a: ['flexFront'], d: ['slump', 26, 136], wig: ['pump', 'walk'] },
+  flexback: { final: true, a: ['flexBack'], d: ['sitHead', 12, 148], wig: ['pump', 'sob'] },
   // by their chairs (each packer at their own side, whoever attacks)
   corner: { home: true, a: ['up', 26, 1], d: ['up', 134, -1], wig: ['shift', 'shift'] },
   sit: { home: true, a: ['sit', 12, 1], d: ['sit', 148, -1], wig: ['drink', 'drink'] },
@@ -179,6 +190,8 @@ const WIG = {
   press: (j, t, ph) => { shift(j, ALL, wave(t, 3.3, ph) * 0.6, wave(t, 2.1, ph) * 0.6); shift(j, HANDS, 0, wave(t, 6, ph) * 0.7); },
   shift: (j, t, ph) => { shift(j, ALL, Math.round(wave(t, 0.9, ph) * 1), 0); shift(j, [EB, HB], wave(t, 1.7, ph) * 1.5, wave(t, 1.7, ph + 1) * 1.5); j[HEAD][1] += wave(t, 2, ph) * 0.5; },
   drink: (j, t, ph) => { const up = wave(t, 0.6, ph) > 0.4; j[HB][1] += up ? -2 : 3; j[HB][0] += up ? -1 : 1; j[HEAD][1] += up ? 0 : 0.5; shift(j, LEGS, wave(t, 3, ph) * 0.6, 0); },
+  pump: (j, t, ph) => { const s = wave(t, 5, ph) > 0; j[HB][1] += s ? -3 : 1; j[HF][1] += s ? 1 : -3; j[EB][1] += s ? -1 : 0; j[EF][1] += s ? 0 : -1; shift(j, ALL, 0, -Math.round(Math.abs(wave(t, 5, ph)))); },
+  sob: (j, t, ph) => shift(j, [HEAD, NECK, EB, HB, EF, HF], 0, wave(t, 7, ph) > 0 ? 1 : 0),
   slap: (j, t) => { const s = wave(t, 12, 0) > 0; j[HF][1] += s ? -6 : 0; j[EF][1] += s ? -3 : 0; },
   sweep: (j, t, ph) => { j[HF][0] += wave(t, 6, ph) * 2; j[HF][1] += wave(t, 6, ph + 1.6) * 2; },
 };
@@ -186,8 +199,15 @@ const idle = (j, kind, t, ph, hype) => { const out = j.map((p) => p.slice()); (W
 
 // ---------- placing the pair ----------
 // → [packer 0's joints, packer 1's], who is in front, and each one's idle, for pose `key` with `att` attacking at mat x `cx`
-function placePair(key, att, cx) {
-  const P = PAIRS[key] || PAIRS.stance, flip = P.home ? 1 : att === 0 ? 1 : -1, x0 = P.home ? 0 : MID + cx;
+function placePair(key, att, cx, swap = false) {
+  const P = PAIRS[key] || PAIRS.stance;
+  if (P.final) { // the winner (att) in the middle facing the stands; the loser by their own chair
+    const w = att, l = 1 - w, j = [], fig = [], dir = [], wig = [];
+    j[w] = place(F[P.a[0]], MID, GROUND, 1, Z); fig[w] = P.a[0]; dir[w] = 1; wig[w] = P.wig[0];
+    j[l] = place(F[P.d[0]], P.d[1 + l], GROUND, l === 0 ? (P.d[0] === 'sitHead' ? 1 : -1) : (P.d[0] === 'sitHead' ? -1 : 1), Z); fig[l] = P.d[0]; dir[l] = (l === 0 ? -1 : 1) * (P.d[0] === 'sitHead' ? -1 : 1); wig[l] = P.wig[1];
+    return { j, front: w, wig, fig, dir };
+  }
+  const flip = P.home ? 1 : (att === 0 ? 1 : -1) * (swap ? -1 : 1), x0 = P.home ? 0 : MID + cx;
   const at = ([fig, x, dir]) => place(F[fig], P.home ? x : x0 + x * flip * Z, GROUND, dir * flip, Z);
   const A = at(P.a), Dj = at(P.d), [wa, wd] = P.wig, mine = (x, y) => (P.home || att === 0 ? [x, y] : [y, x]);
   const front = P.home ? 1 : (P.front === 'd') === (att === 0) ? 1 : 0;
@@ -199,21 +219,30 @@ const STEP = 8;
 const stepped = (k, dur) => Math.min(1, Math.floor(k * dur * STEP) / Math.max(1, dur * STEP - 1));
 function transit(b, k) {
   if (b.kind === 'walk' || b.kind === 'move') return stepped(k, b.dur);
+  if (b.kind === 'react') return stepped(Math.min(1, (k * b.dur) / 1.1), 1.1); // (recovering from a break takes a while)
   return stepped(Math.min(1, (k * b.dur) / 0.45), 0.45);
 }
 // the packers at this moment
 function packers(b, k, sec) {
-  const from = placePair(b.from, b.attFrom, b.cxFrom ?? b.cx), to = placePair(b.pose, b.att, b.cx);
+  const from = placePair(b.from, b.attFrom, b.cxFrom ?? b.cx, b.swapFrom), to = placePair(b.pose, b.att, b.cx, b.swap);
   let j;
+  if (b.kind === 'flex' || b.kind === 'flexback') { // the winner turns quickly; the loser trudges to the chair (or sits)
+    const w = b.att, fast = stepped(Math.min(1, (k * b.dur) / 0.45), 0.45), slow = b.kind === 'flex' ? stepped(Math.min(1, (k * b.dur) / 2.8), 2.8) : stepped(Math.min(1, (k * b.dur) / 0.6), 0.6);
+    const at = (i) => (i === w ? fast : slow);
+    j = [0, 1].map((i) => mix(from.j[i], to.j[i], at(i)));
+    return { j, front: w, wig: [0, 1].map((i) => (i !== w && b.kind === 'flex' && slow < 1 ? 'walk' : to.wig[i])), fig: [0, 1].map((i) => (at(i) >= 0.5 ? to.fig : from.fig)[i]), dir: [0, 1].map((i) => (at(i) >= 0.5 ? to.dir : from.dir)[i]) };
+  }
+  // an escape from a grip or a hold is fought: the hold starts (or goes deeper) before they break out of it
+  const fought = b.kind === 'move' && b.ex?.res === 'escape' && b.ex.depth > 0 ? (b.ex.depth === 1 ? (PAIRS[`air:${b.ex.hold}`] ? `air:${b.ex.hold}` : `hold:${b.ex.hold}`) : `end:${b.ex.hold}`) : null;
   const air = b.kind === 'move' && b.ex?.res === 'hold' && PAIRS[`air:${b.ex.hold}`] ? `air:${b.ex.hold}` : null; // (a slam: up, then down)
-  const via = b.kind === 'move' && b.ex?.res === 'takedown' ? 'lunge' : air || (b.kind === 'corner' ? VIA.corner : null);
+  const via = b.kind === 'move' && b.ex?.res === 'takedown' ? 'lunge' : air || fought || (b.kind === 'corner' ? VIA.corner : null), split = fought ? 0.6 : 0.5;
   if (via && b.kind === 'corner') { // walk back to the chair (2.5s), then sit
     const v = placePair(via, b.att, b.cx), w = stepped(Math.min(1, (k * b.dur) / 2.5), 2.5), s = stepped(Math.max(0, Math.min(1, (k * b.dur - 2.5) / 0.6)), 0.6);
     j = [0, 1].map((i) => (w < 1 ? mix(from.j[i], v.j[i], w) : mix(v.j[i], to.j[i], s)));
     return { j, front: to.front, wig: w < 1 ? ['walk', 'walk'] : to.wig, fig: w < 1 ? v.fig : to.fig, dir: w < 1 ? v.dir : to.dir };
   }
   const tk = transit(b, k);
-  if (via) { const v = placePair(via, b.att, b.cxFrom ?? b.cx); j = [0, 1].map((i) => (tk < 0.5 ? mix(from.j[i], v.j[i], tk * 2) : mix(v.j[i], to.j[i], tk * 2 - 1))); }
+  if (via) { const v = placePair(via, b.att, b.cxFrom ?? b.cx, b.swapFrom); j = [0, 1].map((i) => (tk < split ? mix(from.j[i], v.j[i], tk / split) : mix(v.j[i], to.j[i], (tk - split) / (1 - split)))); }
   else j = [0, 1].map((i) => mix(from.j[i], to.j[i], tk));
   const walking = b.kind === 'walk' && tk < 1;
   const late = tk >= 0.5;
@@ -223,14 +252,16 @@ function packers(b, k, sec) {
 // ---------- the referee ----------
 const REF_POSE = { idle: 'rest', watch: 'watch', start: 'point', block: 'wave', takedown: 'point', danger: 'point', escape: 'signal', points: 'signal', down: 'kneelRef', pin: 'kneelRef', close: 'watch', stop: 'wave', raise: 'signal' };
 const REF_WIG = { watch: 'fight', block: 'sweep', danger: 'sweep', pin: 'slap', down: 'breathe', close: 'fight', stop: 'sweep' };
-function refAt(pk, att, cx, sig) {
+function refAt(pk, att, cx, sig, swap) {
   if (pk === 'corner' || pk === 'sit' || pk === 'center' || pk === 'shake') return [MID, GROUND - 8, 1];
-  if (sig === 'down' || sig === 'pin') { const side = att === 0 ? 1 : -1; return [MID + cx - 27 * side, GROUND - 2, side]; }
-  if (sig === 'raise') return [MID + cx + (att === 0 ? 1 : -1), GROUND - 1, att === 0 ? -1 : 1];
-  const side = att === 0 ? 1 : -1, near = sig === 'close' || sig === 'stop', x = MID + cx + side * (near ? 24 : 34); return [x, GROUND - (near ? 4 : 7), -side];
+  if (pk === 'flex' || pk === 'flexback') return [MID + (att === 0 ? -22 : 22), GROUND - 8, att === 0 ? 1 : -1]; // (aside, away from the loser's chair)
+  const s1 = (att === 0 ? 1 : -1) * (swap ? -1 : 1);
+  if (sig === 'down' || sig === 'pin') return [MID + cx - 27 * s1, GROUND - 2, s1];
+  if (sig === 'raise') return [MID + cx + s1, GROUND - 1, -s1];
+  const side = s1, near = sig === 'close' || sig === 'stop', x = MID + cx + side * (near ? 24 : 34); return [x, GROUND - (near ? 4 : 7), -side];
 }
 function referee(scr, b, k, sec, hype, animal) {
-  const [x0, y0, d0] = refAt(b.from, b.attFrom, b.cxFrom ?? b.cx, b.ref), [x1, y1, d1] = refAt(b.pose, b.att, b.cx, b.ref);
+  const [x0, y0, d0] = refAt(b.from, b.attFrom, b.cxFrom ?? b.cx, b.ref, b.swapFrom), [x1, y1, d1] = refAt(b.pose, b.att, b.cx, b.ref, b.swap);
   const m = stepped(Math.min(1, (k * b.dur) / 0.8), 0.8), x = x0 + (x1 - x0) * m + wave(sec, 0.7, 2) * 1.5, y = y0 + (y1 - y0) * m;
   // the start: an arm up, then swept down between them; a signal held up, then back to watching
   let sig = b.ref; if (sig === 'start') sig = k < 0.5 ? 'points' : 'start';
@@ -287,13 +318,24 @@ function pixelsOf(animal, scale = 1) {
 // how each figure that is down holds its head: on its back the face is up, on its front the face is down, upside down
 // in the air it is flipped. Everyone else, bent over or upright, looks straight ahead the way the body faces.
 const LIE = { back: 'up', backArm: 'up', backLegsUp: 'up', backUp: 'up', curled: 'up', racked: 'up', armaLie: 'up',
-  flat: 'down', flatArm: 'down', flatNelson: 'down', slama: 'down', chest: 'down', sprawl: 'down', carried: 'down', inverted: 'flip', thrown: 'flip' };
-function headFor(animal, j, dir, fig) {
-  const px = pixelsOf(animal), lie = LIE[fig], toward = j[NECK][0] < j[HIP][0] ? -1 : 1; // (which way the top of the head points, lying down)
-  if (lie === 'up') return px.map(([x, y, c]) => (toward < 0 ? [y, -x, c] : [-y, -x, c]));
-  if (lie === 'down') return px.map(([x, y, c]) => (toward < 0 ? [y, x, c] : [-y, x, c]));
-  if (lie === 'flip') return px.map(([x, y, c]) => [x * dir, -y, c]);
-  return px.map(([x, y, c]) => [x * dir, y, c]);
+  flat: 'down', flatArm: 'down', flatNelson: 'down', slama: 'down', chest: 'down', sprawl: 'down', carried: 'down', inverted: 'flip', thrown: 'flip',
+  flexFront: 'front', flexBack: 'back', slump: 'bow', sitHead: 'bow' };
+// Where each head meets its neck: a point in its art (the back of the jaw, or the end of its neck nub). The head is put
+// on the body there, halfway up the body's own neck (from the shoulders to the head joint), so it sits on the neck the
+// way the body is bent: on top when upright, out in front when crouched, beyond the shoulders lying down.
+const NECKS = { owl: [3, 9], hog: [3, 7], fox: [2, 7], ant: [3, 8], yak: [3, 9], emu: [1, 9], olm: [2, 6], eel: [1, 10], cod: [3, 9], bat: [3, 9], asp: [1, 6], fly: [3, 8] };
+function headFor(animal, j, dir, fig, sec = 0) {
+  const H = HEADS[animal] || HEADS.owl, n = NECKS[animal] || [H.at[0], H.at[1] + 3], nx = n[0] - H.at[0], ny = n[1] - H.at[1];
+  const px = pixelsOf(animal).map(([x, y, c]) => [x - nx, y - ny, c]); // (from the neck point)
+  const lie = LIE[fig], toward = j[NECK][0] < j[HIP][0] ? -1 : 1; // (which way the top of the head points, lying down)
+  const ox = Math.round((j[NECK][0] - j[HEAD][0]) * 0.5), oy = Math.round((j[NECK][1] - j[HEAD][1]) * 0.5), at = (x, y, c) => [x + ox, y + oy, c];
+  if (lie === 'up') return px.map(([x, y, c]) => (toward < 0 ? at(y, -x, c) : at(-y, -x, c)));
+  if (lie === 'down') return px.map(([x, y, c]) => (toward < 0 ? at(y, x, c) : at(-y, x, c)));
+  if (lie === 'flip') return px.map(([x, y, c]) => at(x * dir, -y, c));
+  if (lie === 'front') { const look = Math.sin(sec * 1.3) > 0 ? 1 : -1; return px.map(([x, y, c]) => at(x * look, y, c)); } // (facing the stands, looking along them)
+  if (lie === 'back') return px.map(([x, y, c]) => at(x, y, c === K ? K : S)); // (from behind: the back of the head)
+  if (lie === 'bow') return px.map(([x, y, c]) => at(x * dir + 2 * dir, y + 3, c)); // (head hung)
+  return px.map(([x, y, c]) => at(x * dir, y, c));
 }
 const hash = (n) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; return ((Math.imul(x, 0xc2b2ae35) ^ (x >>> 16)) >>> 0) / 4294967296; };
 const animalAt = (r) => ANIMALS[Math.floor(r * ANIMALS.length) % ANIMALS.length];
@@ -366,7 +408,7 @@ function callText(call, who) {
 // the poses drawn for a key (the tests check every hold has both of its own)
 export const hasPose = (key) => !!PAIRS[key];
 // whether either packer stands upright in a pose (only before the match, at the chairs, and at the end)
-export const upright = (key) => [PAIRS[key]?.a?.[0], PAIRS[key]?.d?.[0]].some((f) => ['up', 'shake', 'uparm', 'stagger'].includes(f));
+export const upright = (key) => [PAIRS[key]?.a?.[0], PAIRS[key]?.d?.[0]].some((f) => ['up', 'shake', 'uparm', 'stagger', 'slump', 'flexFront', 'flexBack'].includes(f));
 // (for the lab and the checks: a head's pixels, facing right)
 export const headPixels = (animal, scale = 1) => pixelsOf(animal, scale);
 const centred = (scr, str, y, c) => scr.text(str, Math.round((SW - textWidth(str)) / 2), y, c);
@@ -439,7 +481,7 @@ export function packingChannel(bc, who) {
       const order = P.front === 1 ? [0, 1] : [1, 0];
       const J = [0, 1].map((i) => snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype)));
       const shade = HEAD_LOOK.style === 'shade', hd = (px) => (shade ? shaded(px) : px);
-      for (const i of order) figure(scr, J[i], LOOK, Z, hd(headFor(who.animals[i], J[i], P.dir[i], P.fig[i])), !shade); // (each the way its body faces: in a stance, each other)
+      for (const i of order) figure(scr, J[i], LOOK, Z, hd(headFor(who.animals[i], J[i], P.dir[i], P.fig[i], sec)), !shade); // (each the way its body faces: in a stance, each other)
       frontCrowd(scr, sec, hype);
       if (b.scene === 'pre') titleCard(scr, who);
       desk(scr, sec, hype, cast); overlay(scr, f, who, sec);
