@@ -117,3 +117,5 @@ export function boneDie(base, type, id, rng) {
 }
 // a copy of a die for one bout: faces that change with use start fresh from the bought upgrades
 export const boutCopy = (die) => ({ ...die, up: [...(die.up || [])], faces: die.faces ? die.faces.map((f) => ({ ...f })) : undefined });
+// where a d6's pips sit on each face, in thirds from the middle (−1, 0, 1 across and down)
+export const PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };

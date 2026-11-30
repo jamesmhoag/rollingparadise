@@ -20,7 +20,7 @@
 // rendered live each frame from the rotation the animation gives it. If WebGL isn't available the CSS dice stay.
 import { geometry, d4Rest, d4Corners, tTurn, tApply } from './solid.js';
 import { shade } from './dicemaps.js';
-import { facesOf, faceValue, matOf } from '../dice.js';
+import { facesOf, faceValue, matOf, PIPS } from '../dice.js';
 import * as D from '../data.js';
 import { SYMBOLS } from './symbols.js';
 import { vsub as sub, vdot as dot, vcross as cross, vnorm as nrm } from '../util.js';
@@ -123,7 +123,6 @@ function roundedGeometry(type, mat) {
 function atlasLayout(nFaces) { const G = Math.ceil(Math.sqrt(nFaces + 1)); return { G, tile: (i) => [i % G, Math.floor(i / G)] }; }
 
 // ---------- the faces: labels sunken into each one ----------
-const PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
 // `paint`: on a die you can see through, the pips and numbers are filled with opaque white paint (a clear recess in
 // clear glass cannot be read once the die is rolled): the paint blocks the light through it and glows a little.
 const LOOK = {

@@ -19,7 +19,8 @@ comes from and the specific gaps.
 10. Whether passes (Royal, Membership, Suite Key, Punch) should take a wallet slot. They currently do not.
 
 ## Sports Book (**Gamble**)
-11. How a game should play out on screen for each of the seven sports, if bets are to be more than a result.
+11. How a game should play out on screen for each of the seven sports, if bets are to be more than a result. (Prize
+    Packing answered and built: docs/SPORTS-TV.md, with its interpretations to confirm. Six sports to go.)
 12. Rosters or entrants per sport, if they should persist between floors.
 13. What a hedge is and when it can be placed.
 

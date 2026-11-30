@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TV lab · Rolling Paradise</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    html, body { overflow: auto; height: auto; } body { padding: 24px; user-select: text; }
+    .lab { display: grid; grid-template-columns: minmax(420px, 640px) 1fr; gap: 28px; align-items: start; }
+    .lab .book-wall { grid-template-columns: repeat(3, 220px); margin-top: 24px; }
+    .ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+    .ctl label { display: flex; gap: 6px; align-items: center; } .ctl input[type=range] { width: 100%; }
+    .beats { max-height: 520px; overflow: auto; font: 12px/1.5 ui-monospace, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+    .beats div { cursor: pointer; padding: 0 6px; border-radius: 4px; white-space: nowrap; } .beats div:hover { background: rgba(255, 255, 255, .06); } .beats div.at { background: #21402e; color: #d3e2c8; }
+    .readout { font: 12px/1.6 ui-monospace, monospace; color: var(--dim); white-space: pre-wrap; }
+    button { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h2>TV lab</h2>
+  <p class="dim">Step through a Prize Packing broadcast on the Sports Book TV (docs/SPORTS-TV.md). <code>?seed=7&amp;p=0.6&amp;gl=0</code> set the match, the favourite's odds, and WebGL off.</p>
+  <div id="lab"></div>
+  <script type="module" src="js/ui/tvlab.js"></script>
+</body>
+</html>

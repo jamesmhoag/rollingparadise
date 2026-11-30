@@ -557,7 +557,9 @@ what you own, carry or wear is marked.
   the last High Roller is the way into the Paradise Ascent) and so are the Resist Cards. The High Rollers' business
   cards (their traits) are listed in the Cards section too.
 - Lounge: the drink list with sips; buy, or play the barfly for it once per floor.
-- Sports Book: the seven sports, the odds table, one bet per game, settled while you are at the table.
+- Sports Book: the seven sports, the odds table, one bet per game, settled while you are at the table. A wall of TVs,
+  one per game: a set comes on when you bet and shows the game live; Prize Packing is played out on screen as
+  Olympic-style wrestling and settles when you watch it to the end (docs/SPORTS-TV.md).
 - Commitment: Challenge and Cheat tilts switched on or off (each adds or takes its share of the multiplier, and on a
   win the same share of the opponent's worth is paid as a House bounty or taken as a House cut; some open on later
   floors); position planner with spacing and stacking choices; everything left off the table is

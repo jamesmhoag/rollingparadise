@@ -1,5 +1,8 @@
 // The floor: a map of places to visit between bouts, each opening as a panel.
-import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided } from './core.js';
+import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
+import { tv } from './tv.js';
+import { packingChannel, testCard } from './channels/packing.js';
+import { broadcast } from '../sport/packing.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
 import { openPack } from './foilpack.js';
@@ -300,26 +303,46 @@ function loungePanel() {
   openPanel(h('div', {}, head('Lounge', L.happy ? tx('floor.happy-hour-everything-is') : tx('floor.loosen-up-before-your')), list, refill, mine));
 }
 
+// The Sports Book: a wall of TVs, one per game on offer. A set is off until you bet on its game; then it comes on and
+// shows the game live (Prize Packing played out; the rest a test card for now). Watch to the end and the ticket settles.
 function bookPanel() {
   const run = app.run, B = run.fs.book; let stake = Math.min(Math.max(B.min, 0), run.purse);
-  const events = h('div', { class: 'col' }), stakeNum = h('b', { class: 'num gold-t' });
+  const stakeNum = h('b', { class: 'num gold-t' });
   const done = after(render);
   const setStake = (v) => { stake = Math.max(B.min, Math.min(run.purse, Math.round(v))); render(); };
   const rows = B.events.map((ev) => { const sp = D.SPORTS.find((s) => s.id === ev.sport); const field = h('div', { class: 'row wrap list' }); const status = h('small', { class: 'dim fade-t' });
-    return { ev, field, status, el: h('div', { class: 'box' }, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: sp.name }), h('small', { class: 'dim', text: `“${sp.line}”` })), status), h('div', { style: { marginTop: '8px' } }, field)) }; });
+    const set = tv({ label: sp.name });
+    return { ev, sp, set, field, status, el: h('div', { class: 'book-slot' }, set.el, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: sp.name }), h('small', { class: 'dim', text: `“${sp.line}”` })), status), field) }; });
+  // a set with a bet on comes on (straight on if it already was when you walked up), tuned to its game, live
+  const watched = (ev, sp) => {
+    const ticket = R.settleWatched(run, ev.key); if (!ticket) return;
+    sfx(ticket.won ? 'pay' : 'lost', { n: 4 }); toast(ticket.won ? tx('floor.tv-won', { sport: sp.name, name: ticket.winner, pay: cents(ticket.pay) }) : tx('floor.tv-lost', { sport: sp.name, name: ticket.winner, pick: ticket.pick }), ticket.won ? '' : 'warn'); done();
+  };
+  function tune({ ev, sp, set }, instant) {
+    if (!ev.bet) return;
+    if (!set.channel) {
+      ev.betAt ??= Date.now(); // (the clock reads the match's start each time: it is live from the bet, here or not)
+      set.tune(ev.match ? packingChannel(broadcast(ev.match), ev.field.map((x) => x.name)) : testCard(sp.name), () => (Date.now() - (ev.match?.on ?? ev.betAt)) / 1000, () => watched(ev, sp));
+      set.power(true, instant);
+    }
+  }
   function render() {
     tween(stakeNum, stake, cents, 250);
-    for (const { ev, field, status } of rows) {
+    for (const r of rows) {
+      const { ev, field, status, set, sp } = r;
       syncList(field, ev.field.map((x, i) => ({ ...x, i })), (x) => x.i, (x) => guided(btn('', () => { if (ev.bet) return; if (stake > run.purse || stake < B.min) return toast(tx('floor.the-minimum-bet-is', { min: cents(B.min) }), 'warn'); R.placeBet(run, ev.key, x.i, stake); stake = Math.min(stake, Math.max(B.min, run.purse)); done(); },
         () => tx('floor.a-winning-ticket-pays', { name: x.name, label: x.label, stake: cents(stake), stake2: cents(Math.round(stake * (1 + x.pay))) }), 'small'), 'btn:bet'),
       (el, x) => { el.innerHTML = `${x.name} <span class="q">${x.label}</span>`; el.classList.toggle('on', !!ev.bet && ev.bet.pick === x.i); el.classList.toggle('off', (!!ev.bet && ev.bet.pick !== x.i) || (!ev.bet && run.purse < B.min)); });
       swapText(status, ev.done ? (ev.winner === ev.bet.pick ? tx('floor.paid-out') : tx('floor.lost-won', { name: ev.field[ev.winner].name })) : ev.bet ? tx('floor.riding-on', { stake: cents(ev.bet.stake), name: ev.field[ev.bet.pick].name }) : tx('floor.no-bet-placed'));
+      tune(r, false);
+      tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : 'floor.tv-off', { sport: sp.name }));
     }
   }
-  events.append(...rows.map((r) => r.el)); render();
+  for (const r of rows) tune(r, true);
+  render();
   openPanel(h('div', {}, head(tx('tuner.book'), tx('floor.are-you-here-to')),
     h('div', { class: 'row', style: { marginBottom: '12px' } }, h('span', { class: 'cap', text: tx('floor.stake-per-ticket') }), btn('−', () => setStake(stake / 2), null, 'small'), stakeNum, btn('+', () => setStake(stake * 2), null, 'small'), btn(tx('floor.min'), () => setStake(B.min), null, 'small'), btn(tx('floor.10-of-purse'), () => setStake(run.purse * 0.1), null, 'small'), btn(tx('floor.half'), () => setStake(run.purse / 2), null, 'small'),
-      h('span', { class: 'dim', text: tx('floor.minimum-on-this-floor', { min: cents(B.min) }) })), events), { wide: true });
+      h('span', { class: 'dim', text: tx('floor.minimum-on-this-floor', { min: cents(B.min) }) })), h('div', { class: 'book-wall' }, rows.map((r) => r.el))), { wide: true });
 }
 
 // a pet name for one of your dice: a field that names it as you type (empty: no pet name, it goes by what it is)

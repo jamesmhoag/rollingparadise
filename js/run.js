@@ -6,6 +6,7 @@ import { createBout, summary, barCapacity } from './bout.js';
 import { rollDie, boutCopy, matOf, dieName, boneDie, facesOf, upgrade } from './dice.js';
 import { forgePlan, castOut, castFaces, dyePrice } from './forge.js';
 import { t as tx } from './text.js';
+import { script as scriptPacking } from './sport/packing.js';
 
 const META_KEY = 'rollingparadise.meta.v1', RUN_KEY = 'rollingparadise.run.v1';
 const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
@@ -497,24 +498,37 @@ function genBook(run, floor) {
   });
   return { events, min: 10 * floor * floor };
 }
+// the sports with a game on the Sports Book's TV: id → the match it plays (sport/packing.js), scripted when the bet goes on
+const TV_GAMES = { packing: scriptPacking };
+export const tvGame = (sport) => !!TV_GAMES[sport];
 export function placeBet(run, key, pick, stake) {
   const ev = run.fs.book.events.find((e) => e.key === key); if (!ev || ev.bet || stake < run.fs.book.min) return false;
-  if (!spend(run, stake, tx('run.bet-on', { name: ev.field[pick].name }))) return false; ev.bet = { pick, stake }; return true;
+  if (!spend(run, stake, tx('run.bet-on', { name: ev.field[pick].name }))) return false; ev.bet = { pick, stake };
+  // a game on the TV is played out now (its winner drawn from the odds), and goes live: on screen from this moment
+  if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 1, 0x85ebca6b)) >>> 0, ev.field), on: Date.now() };
+  return true;
+}
+// One game's result, settled once: pays a winning ticket into your purse. → its news line, and its ticket
+// ({ sport, pick, odds, winner, won, stake, pay }) for the settlement to show at its size. A game the TV played keeps
+// the TV's winner; the rest are drawn from the odds now.
+function settleGame(run, ev) {
+  const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner;
+  const sp = D.SPORTS.find((s) => s.id === ev.sport), mine = ev.field[ev.bet.pick], won = winner === ev.bet.pick, pay = won ? Math.round(ev.bet.stake * (1 + mine.pay)) : 0;
+  const ticket = { sport: sp.name, pick: mine.name, odds: mine.label, winner: ev.field[winner].name, won, stake: ev.bet.stake, pay };
+  if (won) { run.purse += pay; ledger(run, tx('run.bet-won', { name: sp.name }), pay); return { ticket, line: tx('run.wins-your-ticket-pays', { name: sp.name, name2: mine.name, label: mine.label, pay: pay.toLocaleString() }) }; }
+  return { ticket, line: tx('run.wins-your-ticket-on', { name: sp.name, name2: ev.field[winner].name, name3: mine.name }) };
 }
 // games are played while you are at the table
-// → the news lines, and out.tickets: each bet as a ticket ({ sport, pick, odds, winner, won, stake, pay }) for the
-// settlement to show at its size
+// → the news lines, and out.tickets: each bet as a ticket for the settlement to show at its size
 export function resolveBets(run) {
   const out = []; out.tickets = [];
-  for (const ev of run.fs?.book.events || []) {
-    if (!ev.bet || ev.done) continue;
-    const winner = run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner;
-    const sp = D.SPORTS.find((s) => s.id === ev.sport), mine = ev.field[ev.bet.pick];
-    out.tickets.push({ sport: sp.name, pick: mine.name, odds: mine.label, winner: ev.field[winner].name, won: winner === ev.bet.pick, stake: ev.bet.stake, pay: winner === ev.bet.pick ? Math.round(ev.bet.stake * (1 + mine.pay)) : 0 });
-    if (winner === ev.bet.pick) { const pay = Math.round(ev.bet.stake * (1 + mine.pay)); run.purse += pay; ledger(run, tx('run.bet-won', { name: sp.name }), pay); out.push(tx('run.wins-your-ticket-pays', { name: sp.name, name2: mine.name, label: mine.label, pay: pay.toLocaleString() })); }
-    else out.push(tx('run.wins-your-ticket-on', { name: sp.name, name2: ev.field[winner].name, name3: mine.name }));
-  }
+  for (const ev of run.fs?.book.events || []) { if (!ev.bet || ev.done) continue; const { ticket, line } = settleGame(run, ev); out.tickets.push(ticket); out.push(line); }
   return out;
+}
+// a game watched to its end on the TV settles there and then → its ticket, or null (no bet, or already settled)
+export function settleWatched(run, key) {
+  const ev = run.fs?.book.events.find((e) => e.key === key); if (!ev?.bet || ev.done || !ev.match) return null;
+  return settleGame(run, ev).ticket;
 }
 export function searchFloor(run, meta) {
   if (run.fs.searched) return null; run.fs.searched = true;
