@@ -1,7 +1,8 @@
 # Sports Book TVs and Prize Packing
 
-Match monitoring for the Sports Book: a TV per sport on the Book's wall. Before a bet, Prize Packing's set shows the
-studio show (highlights, the desk, commercials) and the others are off; bet, and the set cuts to the game you bet on. Stay and watch it through, or leave and play a table instead: the game goes on
+Match monitoring for the Sports Book: a TV per sport on the Book's wall. Every set is on: before a bet each shows what
+its sport has on (Prize Packing the studio show of highlights, the desk and commercials; the others a test card); bet,
+and the set cuts to the game you bet on. Stay and watch it through, or leave and play a table instead: the game goes on
 either way, and a ticket settles when its game ends (on screen, or while you are at the table).
 
 The first game built for the screen is **Prize Packing**, played as Olympic-style wrestling. The other sports get the TV
@@ -16,12 +17,12 @@ Each requirement has an ID and says how to check it. **Auto** means `npm test` c
 | --- | --- | --- |
 | TV-1 | The Sports Book wall holds one TV per sport on offer that floor, labelled with the sport and its line, the bet buttons under it. | Game |
 | TV-2 | The TV is a monitor: a bezel around curved glass. Off, the glass is dark with a reflection on it and nothing behind. | Lab: power off |
-| TV-3 | Placing a bet on a sport whose set is off turns it on: a CRT switch-on (a line that opens to the full picture), then the picture glows. | Lab: power on · Game |
+| TV-3 | Every set on the wall is on before any bet, showing what its sport has on. A set turned on: a CRT switch-on (a line that opens to the full picture), then the picture glows. | Lab: power on · Game |
 | TV-4 | The picture runs through a CRT pass: scanlines, a shadow mask, barrel curve, vignette, flicker and bloom. | Lab: toggle CRT |
 | TV-5 | A lit screen glows onto the wall around it, in the picture's colour, brighter as the picture brightens. | Lab · Game |
 | TV-6 | The scene uses four colours only: white tint, evergreen, shade evergreen, black. White and black never reach pure white or black. | Auto (palette) · Lab |
 | TV-7 | Without WebGL the TV still plays (the pixel picture scaled up with CSS scanlines). | Lab: `?gl=0` |
-| TV-8 | A sport with no game built yet shows a test card when bet on. | Game |
+| TV-8 | A sport with no game built yet shows a test card, before a bet and after. | Game |
 | TV-9 | The match is live: leave the Book and come back and it has moved on by the time you were away. | Game |
 | TV-10 | Watch a match to its end and the ticket settles there and then (paid in, or marked lost). Leave, and it settles after your next table as before. Never twice. | Auto · Game |
 

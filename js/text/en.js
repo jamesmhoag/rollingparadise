@@ -3305,7 +3305,7 @@ export default {
   "packing.animal.fly": "Fly",
   "tv.ad.break": "We'll be right back",
   "tv.testcard": "Coverage soon",
-  "floor.tv-off": "<b>{sport}</b><p>The set is off. Bet on this game and it comes on.</p>",
+  "floor.tv-test": "<b>{sport}</b><p>Nothing on yet but the test card. Bet on this game and it cuts to the game.</p>",
   "floor.tv-studio": "<b>{sport}</b><p>Highlights and the studio desk. Bet on this game and it cuts to the match.</p>",
   "floor.tv-on": "<b>{sport}</b><p>Live. Watch it through and your ticket settles at the final whistle, or go and play a table: the game goes on without you.</p>",
   "floor.tv-won": "{sport}: {name} won. Your ticket pays {pay}.",

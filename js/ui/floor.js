@@ -312,8 +312,8 @@ function loungePanel() {
   openPanel(h('div', {}, head('Lounge', L.happy ? tx('floor.happy-hour-everything-is') : tx('floor.loosen-up-before-your'), 'lounge'), list, refill, mine));
 }
 
-// The Sports Book: a wall of TVs, one per game on offer. Before a bet, Prize Packing's set shows the studio show
-// (highlights from around the league, the desk, commercials); the others are off. Bet, and the set cuts to the game,
+// The Sports Book: a wall of TVs, one per game on offer, all on. Before a bet each shows what its sport has on: Prize
+// Packing the studio show (highlights from around the league, the desk, commercials), the others a test card. Bet, and the set cuts to the game,
 // live (Prize Packing played out, from its commercials; the rest a test card for now). Watch to the end and the
 // ticket settles.
 function bookPanel() {
@@ -331,11 +331,11 @@ function bookPanel() {
   };
   function tune(r, instant) {
     const { ev, sp, set } = r;
-    if (!ev.bet) { // (Prize Packing's studio show until there is a bet)
-      if (!ev.match && !r.studio && R.tvGame(ev.sport)) { r.studio = true; ev.showAt ??= Date.now(); set.tune(studioChannel(((run.seed >>> 0) ^ Math.imul(ev.key + 7, 0x9e3779b1)) >>> 0), () => (Date.now() - ev.showAt) / 1000); set.power(true, instant); }
+    if (!ev.bet) { // (before a bet: whatever that sport has on, Prize Packing's studio show, the others' test card)
+      if (!ev.match && !r.pre) { r.pre = true; ev.showAt ??= Date.now(); set.tune(R.tvGame(ev.sport) ? studioChannel(((run.seed >>> 0) ^ Math.imul(ev.key + 7, 0x9e3779b1)) >>> 0) : testCard(sp.name), () => (Date.now() - ev.showAt) / 1000); set.power(true, instant); }
       return;
     }
-    if (!set.channel || r.studio) { r.studio = false;
+    if (!set.channel || r.pre) { r.pre = false;
       ev.betAt ??= Date.now(); // (the clock reads the match's start each time: it is live from the bet, here or not)
       set.tune(ev.match ? packingChannel(broadcast(ev.match), { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: ev.match.records, streaks: ev.match.streaks }) : testCard(sp.name), () => (Date.now() - (ev.match?.on ?? ev.betAt)) / 1000, () => watched(ev, sp));
       set.power(true, instant);
@@ -350,7 +350,7 @@ function bookPanel() {
       (el, x) => { el.innerHTML = `${x.name} <span class="q">${x.label}</span>`; el.classList.toggle('on', !!ev.bet && ev.bet.pick === x.i); el.classList.toggle('off', (!!ev.bet && ev.bet.pick !== x.i) || (!ev.bet && run.purse < B.min)); });
       swapText(status, ev.done ? (ev.winner === ev.bet.pick ? tx('floor.paid-out') : tx('floor.lost-won', { name: ev.field[ev.winner].name })) : ev.bet ? tx('floor.riding-on', { stake: cents(ev.bet.stake), name: ev.field[ev.bet.pick].name }) : tx('floor.no-bet-placed'));
       tune(r, false);
-      tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : R.tvGame(ev.sport) ? 'floor.tv-studio' : 'floor.tv-off', { sport: sp.name }));
+      tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : R.tvGame(ev.sport) ? 'floor.tv-studio' : 'floor.tv-test', { sport: sp.name }));
     }
   }
   for (const r of rows) tune(r, true);

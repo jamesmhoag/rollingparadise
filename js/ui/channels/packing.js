@@ -89,8 +89,8 @@ const F = {
   burst: pose('-5,-14 -4,-12 -1,-7 -1,-14 3,-17 -6,-11 -9,-14 1,-4 3,0 -5,-4 -9,-2'),
   // the end: the winner square to the stands (front, then back: drawn square on, see pix.js figure), fists up either
   // side of the head; the loser slumped, then sat with head in hands
-  flexFront: pose('0,-19 0,-16 0,-9 -7,-14 -8,-20 7,-14 8,-20 -2,-5 -3,0 2,-5 3,0'),
-  flexBack: pose('0,-19 0,-16 0,-9 -7,-14 -8,-20 7,-14 8,-20 -2,-5 -3,0 2,-5 3,0'),
+  flexFront: pose('0,-19 0,-16 0,-9 -5,-14 -5,-18 5,-14 5,-18 -2,-5 -3,0 2,-5 3,0'),
+  flexBack: pose('0,-19 0,-16 0,-9 -5,-14 -5,-18 5,-14 5,-18 -2,-5 -3,0 2,-5 3,0'),
   raiseLow: pose('0,-19 0,-16 0,-9 1,-12 2,-9 2,-12 4,-9 1,-5 2,0 -1,-5 -1,0'), // (the wrist taken, before the arm goes up)
   slump: pose('2,-16 1,-14 0,-8 1,-11 1,-7 0,-11 0,-7 0,-4 1,0 -1,-4 -1,0'),
   sitHead: pose('2,-12 1,-11 0,-6 3,-8 3,-11 2,-8 2,-11 4,-6 4,0 3,-6 3,0'),
@@ -196,7 +196,7 @@ const WIG = {
   press: (j, t, ph) => { shift(j, ALL, wave(t, 3.3, ph) * 0.6, wave(t, 2.1, ph) * 0.6); shift(j, HANDS, 0, wave(t, 6, ph) * 0.7); },
   shift: (j, t, ph) => { shift(j, ALL, Math.round(wave(t, 0.9, ph) * 1), 0); shift(j, [EB, HB], wave(t, 1.7, ph) * 1.5, wave(t, 1.7, ph + 1) * 1.5); j[HEAD][1] += wave(t, 2, ph) * 0.5; },
   drink: (j, t, ph) => { const up = wave(t, 0.6, ph) > 0.4; j[HB][1] += up ? -2 : 3; j[HB][0] += up ? -1 : 1; j[HEAD][1] += up ? 0 : 0.5; shift(j, LEGS, wave(t, 3, ph) * 0.6, 0); },
-  pump: (j, t) => { const up = wave(t, 5, 0) > 0; for (const i of [HB, HF]) j[i][1] += up ? -4 : 0; for (const i of [EB, EF]) j[i][1] += up ? -2 : 0; shift(j, ALL, 0, up ? -1 : 0); }, // (both fists together)
+  pump: (j, t) => { const up = wave(t, 5, 0) > 0; for (const i of [HB, HF]) j[i][1] += up ? -2 : 0; for (const i of [EB, EF]) j[i][1] += up ? -1 : 0; shift(j, ALL, 0, up ? -1 : 0); }, // (both fists together)
   sob: (j, t, ph) => shift(j, [HEAD, NECK, EB, HB, EF, HF], 0, wave(t, 7, ph) > 0 ? 1 : 0),
   slap: (j, t) => { const s = wave(t, 12, 0) > 0; j[HF][1] += s ? -6 : 0; j[EF][1] += s ? -3 : 0; },
   sweep: (j, t, ph) => { j[HF][0] += wave(t, 6, ph) * 2; j[HF][1] += wave(t, 6, ph + 1.6) * 2; },
