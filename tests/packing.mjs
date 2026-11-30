@@ -5,6 +5,7 @@ import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
 import { PALETTE } from '../js/ui/pix.js';
 import { hasPose } from '../js/ui/channels/packing.js';
+import { ANIMALS, PACKERS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
@@ -65,11 +66,23 @@ ok(JSON.stringify(K.simulate(1234, [0.3, -0.3])) === JSON.stringify(K.simulate(1
 { const end = { pin: 0, sub: 0, tech: 0, decision: 0 }; for (let i = 0; i < 600; i++) end[K.simulate(i * 31 + 7).end]++;
   ok(end.pin > 30 && end.sub > 30 && end.pin + end.sub < 480 && end.decision > 60, `endings spread: ${JSON.stringify(end)}`); }
 
+// PK-1: twelve animals, every one with packers of its own; every packer one animal, named to fit the overlay
+ok(ANIMALS.length === 12 && ANIMALS.every((a) => !t(`packing.animal.${a}`).startsWith('packing.')), 'PK-1 twelve animals, each named');
+for (const a of ANIMALS) ok(PACKERS.some((x) => x.animal === a), `PK-1 a packer for the ${a}`);
+ok(new Set(PACKERS.map((x) => x.name)).size === PACKERS.length && PACKERS.every((x) => ANIMALS.includes(x.animal) && x.name.length <= 11 && x.w >= 0 && x.l >= 0), 'PK-1 packers: unique names, 11 letters at most, one animal, a career');
+// BC-2: a slam goes up through the air on its way to the mat; every pin's hold is on the mat (an air pose of its own)
+for (const id of K.HOLD_IDS) if (K.finishOf(id) === 'pin') ok(hasPose(`air:${id}`), `BC-2 the ${id} goes up through the air`);
+
 // ---------- the broadcast ----------
 const m = K.script(4242, [{ p: 0.55 }, { p: 0.45 }]), bc = K.broadcast(m), B = bc.beats;
 // BC-3, BC-4: before the match (2:00, both by their chairs, "starts shortly"), a commercial, then out, a handshake and on
 ok(B[0].kind === 'pre' && B[0].clock[0] === T.roundClock && B[0].pose === 'corner' && B[0].call.key === 'tv.call.shortly', 'BC-3 the match opens on 2:00 by the chairs, starting shortly');
-ok(B[1].kind === 'ad' && B[2].kind === 'walk' && B[3].kind === 'shake' && B[4].kind === 'ready', 'BC-4 then a commercial, the walk out, the handshake');
+ok(B[1].kind === 'ad' && B[2].kind === 'walk' && B[3].kind === 'shake' && B[4].kind === 'ready', 'BC-4 then a commercial break, the walk out, the handshake');
+// BC-12: a break of three ads before the match and after every round played, never the same ad twice in a match
+for (let s = 1; s < 40; s++) { const mm = K.simulate(s * 11), bb = K.broadcast(mm), breaks = bb.beats.filter((b) => b.kind === 'ad'), rounds = new Set(mm.ex.map((e) => e.r)).size, ads = breaks.flatMap((b) => b.ads);
+  ok(breaks.length === rounds && breaks.every((b) => b.ads.length === 3) && new Set(ads).size === ads.length && ads.every((a) => a >= 0 && a < K.ADS), 'BC-12 three ads a break, one break a round, none repeated');
+  for (const a of ads) ok(!t(`tv.ad.${a}.head`).startsWith('tv.'), `BC-12 ad ${a} has its words`);
+  ok(ANIMALS.includes(bb.cast.ref) && bb.cast.desk.every((a) => ANIMALS.includes(a)), 'BC-13 the referee and announcers are animals'); }
 ok(B.at(-1).kind === 'result' && B.at(-1).score.join() === m.score.join(), 'BC-11 it ends on the result and the final score');
 // beats run end to end, every one with a pose the screen draws
 ok(B.every((b, i) => i === 0 || Math.abs(b.t - (B[i - 1].t + B[i - 1].dur)) < 1e-9) && Math.abs(bc.total - (B.at(-1).t + B.at(-1).dur)) < 1e-9, 'beats run end to end');
@@ -106,13 +119,24 @@ ok(Object.keys(PALETTE).length === 4, 'TV-6 four colours');
   const run = R.newRun('hustler', 'standard', 77); run.phase = 'floor'; R.enterFloor(run, 1); run.purse = 100000;
   const ev = run.fs.book.events.find((e) => e.sport === 'packing') || Object.assign(run.fs.book.events[0], { sport: 'packing' });
   ok(R.tvGame('packing') && !R.tvGame('gridiron'), 'TV-8 only Prize Packing has a game on the TV so far');
+  if (ev.field[0].animal) ok(ev.field.every((x) => PACKERS.some((p) => p.name === x.name && p.animal === x.animal)) && ev.field[0].animal !== ev.field[1].animal, 'PK-2 a match is two packers of the roster, of different animals');
   ok(R.placeBet(run, ev.key, 0, run.fs.book.min) && ev.match && ev.match.on > 0, 'TV-3 a bet turns the match on');
+  ok(ev.match.records.length === 2 && ev.match.records.every((r, i) => r.join() === R.packerRecord(ev.field[i].name).join()), 'PK-3 the match keeps both lifetime records as they stood');
   ok(K.simulate(ev.match.seed, ev.match.s).winner === ev.match.winner, 'PP-8 the stored match replays from its seed');
   const before = run.purse, ticket = R.settleWatched(run, ev.key);
   ok(ticket && ev.done && ev.winner === ev.match.winner, 'TV-10 watching to the end settles the ticket with the TV\'s winner');
   ok(run.purse === before + ticket.pay, 'TV-10 a won ticket is paid in at once');
   ok(R.settleWatched(run, ev.key) === null && R.resolveBets(run).tickets.length === 0, 'TV-10 never settled twice');
 }
+
+// PK-4: a settled match counts in both packers' lifetime records (kept in the browser across runs)
+{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const run = R.newRun('hustler', 'standard', 91); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 100000;
+  const ev = run.fs.book.events.find((e) => e.sport === 'packing'); if (ev) {
+    const before = ev.field.map((x) => R.packerRecord(x.name)); R.placeBet(run, ev.key, 0, run.fs.book.min); R.settleWatched(run, ev.key);
+    const after = ev.field.map((x) => R.packerRecord(x.name)), w = ev.winner;
+    ok(after[w][0] === before[w][0] + 1 && after[1 - w][1] === before[1 - w][1] + 1 && after[w][1] === before[w][1], 'PK-4 the winner gains a win, the loser a loss'); }
+  delete globalThis.localStorage; }
 
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Prize Packing: rules, broadcast, palette and TV bets');

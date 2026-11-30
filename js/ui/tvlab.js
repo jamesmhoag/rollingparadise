@@ -5,11 +5,12 @@ import { h } from './core.js';
 import { tv } from './tv.js';
 import { packingChannel, testCard } from './channels/packing.js';
 import { script, broadcast, frame, PARTS } from '../sport/packing.js';
-import { RACER_WORDS } from '../data.js';
+import { PACKERS } from '../data.js';
+import { packerRecord } from '../run.js';
 
 const q = new URLSearchParams(location.search), gl = q.get('gl') !== '0';
 let seed = Number(q.get('seed') || 7), fav = Number(q.get('p') || 0.6);
-let sec = 0, speed = 1, playing = true, bc, names, last = performance.now();
+let sec = 0, speed = 1, playing = true, bc, names, who, last = performance.now();
 const lab = document.getElementById('lab');
 const main = tv({ gl, label: 'Prize Packing' }), wall = [tv({ gl, label: 'Gridiron' }), tv({ gl, label: 'Fastcar 500' }), tv({ gl, label: 'Prize Packing' })];
 const slider = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: 0, oninput: (e) => { sec = Number(e.target.value); } });
@@ -18,9 +19,10 @@ const btnEl = (text, on) => h('button', { class: 'btn small', onclick: on, text 
 const num = (label, value, on, attrs = {}) => h('label', {}, label, h('input', { type: 'number', value, style: { width: '80px' }, onchange: (e) => on(Number(e.target.value)), ...attrs }));
 
 function load() {
-  names = [RACER_WORDS[seed % RACER_WORDS.length], RACER_WORDS[(seed * 7 + 3) % RACER_WORDS.length]]; if (names[0] === names[1]) names[1] = RACER_WORDS[(seed + 1) % RACER_WORDS.length];
+  const pick = [PACKERS[seed % PACKERS.length], PACKERS[(seed * 7 + 3) % PACKERS.length]]; if (pick[1].animal === pick[0].animal) pick[1] = PACKERS[(seed * 7 + 5) % PACKERS.length];
+  who = { names: pick.map((x) => x.name), animals: pick.map((x) => x.animal), records: pick.map((x) => packerRecord(x.name)) }; names = who.names;
   bc = broadcast(script(seed, [{ p: fav }, { p: 1 - fav }])); sec = 0; slider.max = bc.total;
-  main.tune(packingChannel(bc, names), () => sec, () => {}); wall[2].tune(packingChannel(bc, names), () => sec);
+  main.tune(packingChannel(bc, who), () => sec, () => {}); wall[2].tune(packingChannel(bc, who), () => sec);
   wall[1].tune(testCard('Fastcar 500'), () => sec);
   beats.replaceChildren(...bc.beats.map((b, i) => h('div', { 'data-i': i, onclick: () => { sec = b.t + 0.01; }, text: `${b.t.toFixed(1).padStart(6)}s ${b.kind.padEnd(8)} ${String(b.pose).padEnd(14)} ref:${b.ref}${b.ex ? `  ${b.ex.res} ${PARTS[b.ex.move]}${b.ex.hold ? ` (${b.ex.hold})` : ''}` : ''}` })));
 }

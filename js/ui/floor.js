@@ -331,7 +331,7 @@ function bookPanel() {
     if (!ev.bet) return;
     if (!set.channel) {
       ev.betAt ??= Date.now(); // (the clock reads the match's start each time: it is live from the bet, here or not)
-      set.tune(ev.match ? packingChannel(broadcast(ev.match), ev.field.map((x) => x.name)) : testCard(sp.name), () => (Date.now() - (ev.match?.on ?? ev.betAt)) / 1000, () => watched(ev, sp));
+      set.tune(ev.match ? packingChannel(broadcast(ev.match), { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: ev.match.records }) : testCard(sp.name), () => (Date.now() - (ev.match?.on ?? ev.betAt)) / 1000, () => watched(ev, sp));
       set.power(true, instant);
     }
   }

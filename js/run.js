@@ -492,11 +492,30 @@ function oddsFor(p) { const fair = (1 / p - 1) * D.TUNING.book.houseEdge; let be
 function genBook(run, floor, sports = null) {
   const rng = run.rng; const events = (sports || rng.shuffle(D.SPORTS).slice(0, 5)).map((sp) => {
     let field;
-    if (sp.field === 2) { const p = 0.25 + rng.next() * 0.5; const names = sp.unit === 'team' ? rng.shuffle(D.TEAM_WORDS[0]).slice(0, 2).map((a) => `${a} ${rng.pick(D.TEAM_WORDS[1])}`) : rng.shuffle(D.RACER_WORDS).slice(0, 2); field = [{ name: names[0], p }, { name: names[1], p: 1 - p }]; }
+    if (sp.id === 'packing') field = packingField(rng);
+    else if (sp.field === 2) { const p = 0.25 + rng.next() * 0.5; const names = sp.unit === 'team' ? rng.shuffle(D.TEAM_WORDS[0]).slice(0, 2).map((a) => `${a} ${rng.pick(D.TEAM_WORDS[1])}`) : rng.shuffle(D.RACER_WORDS).slice(0, 2); field = [{ name: names[0], p }, { name: names[1], p: 1 - p }]; }
     else { const ws = Array.from({ length: sp.field }, (_, i) => Math.pow(0.72, i) * (0.6 + rng.next() * 0.8)); const tot = sum(ws); const names = rng.shuffle(D.RACER_WORDS); field = ws.map((w, i) => ({ name: names[i], p: w / tot })); }
     return { key: run.nextId++, sport: sp.id, field: field.map((x) => ({ ...x, ...oddsFor(x.p) })), bet: null };
   });
   return { events, min: 10 * floor * floor };
+}
+// Prize Packing's two packers: two of the roster, never the same animal, the odds leaning to the better lifetime record
+function packingField(rng) {
+  const a = rng.pick(D.PACKERS), b = rng.pick(D.PACKERS.filter((x) => x.animal !== a.animal)), rate = (x) => { const [w, l] = packerRecord(x.name); return (w + 1) / (w + l + 2); };
+  const p = clamp(0.5 + (rate(a) - rate(b)) * 0.8 + (rng.next() - 0.5) * 0.3, 0.2, 0.8);
+  return [{ name: a.name, animal: a.animal, p }, { name: b.name, animal: b.animal, p: 1 - p }];
+}
+// a packer's lifetime record [wins, losses]: their career (content/packers.js) and every match on your TVs since, kept
+// in this browser across runs
+const RECORD_KEY = 'rollingparadise.packers.v1';
+const savedRecords = () => { try { return JSON.parse(store()?.getItem(RECORD_KEY) || '{}'); } catch { return {}; } };
+export function packerRecord(name) {
+  const base = D.PACKERS.find((x) => x.name === name), got = savedRecords()[name] || [0, 0];
+  return [(base?.w || 0) + got[0], (base?.l || 0) + got[1]];
+}
+function recordMatch(field, winner) {
+  const all = savedRecords(); field.forEach((x, i) => { const r = all[x.name] || [0, 0]; r[i === winner ? 0 : 1]++; all[x.name] = r; });
+  try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
 }
 // the sports with a game on the Sports Book's TV: id → the match it plays (sport/packing.js), scripted when the bet goes on
 const TV_GAMES = { packing: scriptPacking };
@@ -505,7 +524,8 @@ export function placeBet(run, key, pick, stake) {
   const ev = run.fs.book.events.find((e) => e.key === key); if (!ev || ev.bet || stake < run.fs.book.min) return false;
   if (!spend(run, stake, tx('run.bet-on', { name: ev.field[pick].name }))) return false; ev.bet = { pick, stake };
   // a game on the TV is played out now (its winner drawn from the odds), and goes live: on screen from this moment
-  if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 1, 0x85ebca6b)) >>> 0, ev.field), on: Date.now() };
+  // (with both packers' lifetime records as they stood, for the screen before the match)
+  if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 1, 0x85ebca6b)) >>> 0, ev.field), on: Date.now(), records: ev.field.map((x) => packerRecord(x.name)) };
   return true;
 }
 // One game's result, settled once: pays a winning ticket into your purse. → its news line, and its ticket
@@ -513,6 +533,7 @@ export function placeBet(run, key, pick, stake) {
 // the TV's winner; the rest are drawn from the odds now.
 function settleGame(run, ev) {
   const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner;
+  if (ev.sport === 'packing') recordMatch(ev.field, winner);
   const sp = D.SPORTS.find((s) => s.id === ev.sport), mine = ev.field[ev.bet.pick], won = winner === ev.bet.pick, pay = won ? Math.round(ev.bet.stake * (1 + mine.pay)) : 0;
   const ticket = { sport: sp.name, pick: mine.name, odds: mine.label, winner: ev.field[winner].name, won, stake: ev.bet.stake, pay };
   if (won) { run.purse += pay; ledger(run, tx('run.bet-won', { name: sp.name }), pay); return { ticket, line: tx('run.wins-your-ticket-pays', { name: sp.name, name2: mine.name, label: mine.label, pay: pay.toLocaleString() }) }; }

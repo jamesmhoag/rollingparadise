@@ -59,21 +59,35 @@ holds finish with a tap.
 | PP-9 | The winner is drawn from the posted odds when the bet is placed; the match is then played out to that winner. Over many matches each wrestler wins about as often as their odds say. | Auto |
 | PP-10 | Every number above is in the Gameplay tuner (Build → Tuner → Prize Packing). | Auto (hovers) |
 
+### The packers
+
+Everyone in the building is one of twelve animals: **owl, hog, fox, ant, yak, emu, olm, eel, cod, bat, asp, fly**.
+The roster (`js/content/packers.js`, two packers to an animal) gives each packer a name, an animal and a career record.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| PK-1 | Twelve animals, every one with at least one packer; each packer one animal, with a career record. | Auto |
+| PK-2 | A Prize Packing game puts up two packers from the roster, never the same animal; the odds lean to the better lifetime record. | Auto |
+| PK-3 | Each packer's lifetime record (career plus every match on your TVs, kept in this browser across runs) is shown before the match, as it stood when the bet went on. | Auto · Lab |
+| PK-4 | A settled match adds a win to the winner's record and a loss to the loser's. | Auto |
+
 ## Stage 3 — The broadcast
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| BC-1 | Layers, front to back: the front crowd and the front of the mat platform; the mat with both wrestlers and the referee; the announcers' desk and the back crowd. | Lab |
-| BC-2 | Low resolution and pixelated, but each state reads apart (stance, the 4 grips, the 16 holds and the 16 end states) and it reads as wrestling between people. | Auto (a pose for each) · Lab |
-| BC-3 | Before the match: the clock reads 2:00, both names show, "Match starts shortly"; crowd, announcers and the referee in place; the wrestlers at the edge of the mat by their chair and water bottle. | Lab |
-| BC-4 | Then a commercial break, then the wrestlers walk out, shake hands and start. | Auto (order) · Lab |
+| BC-1 | Layers, front to back: the status bar with the announcers' desk on it, turned to face the mat (the callers seen from behind); the front crowd and the front of the platform; the mat with both packers and the referee; the back crowd. | Lab |
+| BC-2 | Low resolution and pixelated, but each state reads apart (stance, the 4 grips, the 16 holds and the 16 end states) and it reads as wrestling. A pin's hold is on the mat: a slam goes up through the air and lands, never held in the air. Submissions can be held standing, but lean to the mat. | Auto (a pose for each) · Lab |
+| BC-3 | Before the match: the clock reads 2:00, both names show; the title card gives each packer's animal and lifetime record, and the status line turns over between "Match starts shortly" and the records; the packers at the edge of the mat by their chair and water bottle. | Lab |
+| BC-4 | Then a commercial break, then the packers walk out, shake hands and start. | Auto (order) · Lab |
 | BC-5 | Nobody is ever still: every actor has a moving idle for every stage (stance, grips, holds, the pin fight, corners, the desk, the stands). | Lab |
 | BC-6 | A shoot holds its idle a varied time before it resolves: some quick, some wriggled out. Never the same 10 seconds. | Auto (spread) |
 | BC-7 | Transitions between poses animate in a few low-res frames, not a cut. | Lab |
 | BC-8 | The referee follows the action and signals takedowns, escapes and blocks; goes down to the shoulders for a pin and slaps the mat, stands in close on a submission and waves it off at the tap; raises the winner's arm. | Lab |
 | BC-9 | The crowd cheers and the announcers react on takedowns, escapes, and the pin. | Lab |
-| BC-10 | The overlay at the bottom: names, scores, round and clock (2:00 a round, counting down a shoot at a time), and the call: "*Name* executes *grab or hold*", "*Name* escapes *hold*", "*Name* works the *part*", "*Name* slips the *part* and escapes", then "*Name* pins *Name*: *hold*" or "*Name* taps to the *hold*". | Auto (messages) · Lab |
-| BC-11 | Between rounds the wrestlers go back to their chairs; at the end, the result and how it was won. | Lab |
+| BC-10 | The status bar: each packer's score at their edge of the screen, their names inward, the round and clock between them (2:00 a round, counting down a shoot at a time); under it the play-by-play, centred: "*Name* executes *grab or hold*", "*Name* escapes *hold*", "*Name* works the *part*", "*Name* slips the *part* and escapes", then "*Name* pins *Name*: *hold*" or "*Name* taps to the *hold*". | Auto (messages) · Lab |
+| BC-11 | Between rounds the packers go back to their chairs; at the end, the result and how it was won. | Lab |
+| BC-12 | A commercial break before the match and after every round: three ads each, none repeated in a match. | Auto |
+| BC-13 | Packers, referee, announcers and crowd all have animal heads; the referee and the two announcers are any of the twelve, drawn for each match; both packers wear black singlets, their heads telling them apart. | Auto (cast) · Lab |
 
 ## Interpretations to confirm
 

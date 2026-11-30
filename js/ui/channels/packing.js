@@ -3,7 +3,8 @@
 // the referee, the front of the platform, the front crowd, and the sportscast overlay along the bottom.
 // Everything here is a function of the moment, so the same second always draws the same picture.
 import { W, E, S, K, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth } from '../pix.js';
-import { frame } from '../../sport/packing.js';
+import { frame, AD_CARD, AD_EACH } from '../../sport/packing.js';
+import { ANIMALS } from '../../content/packers.js';
 import { t } from '../../text.js';
 import { PIPS } from '../../dice.js';
 
@@ -78,6 +79,11 @@ const F = {
   toppling: pose('-6,-14 -4,-13 0,-7 1,-12 4,-13 -6,-11 -9,-12 2,-3 4,-1 -1,-4 1,-6'),
   toss: pose('5,-13 3,-12 -1,-9 5,-15 6,-18 4,-12 6,-14 1,-4 2,0 -3,-4 -3,0'),
   thrown: pose('8,-7 6,-9 0,-15 7,-10 9,-7 5,-11 8,-12 -4,-19 -7,-22 -3,-17 -7,-19'),
+  backUp: pose('-8,-5 -6,-4 1,-2 -6,-1 -8,0 -5,-2 -7,0 4,-6 7,-1 5,-5 8,0'),
+  flatArm: pose('9,-2 6,-2 -1,-2 3,-4 0,-7 6,-1 9,0 -4,-1 -8,-1 -4,0 -8,0'),
+  flatNelson: pose('8,-3 6,-3 -1,-2 6,-6 8,-7 5,-5 7,-6 -4,-1 -8,-1 -4,0 -8,0'),
+  rideNelson: pose('4,-11 3,-9 -1,-6 6,-8 8,-5 5,-7 8,-6 1,-1 -3,0 0,0 -4,0'),
+  armaLie: pose('-1,-3 -2,-3 -5,-2 -4,-7 -5,-11 -3,-6 -5,-10 -8,-5 -9,-9 -1,-5 1,-8'),
   kneel: pose('0,-13 0,-10 -1,-4 1,-7 2,-4 -1,-7 1,-4 2,-1 -2,0 3,0 -2,-1'),
   uparm: pose('0,-19 0,-16 0,-9 1,-12 2,-9 1,-19 1,-23 1,-5 2,0 -1,-5 -1,0'),
   // the referee
@@ -101,38 +107,47 @@ const PAIRS = {
   'grip:leg': { a: ['single', -6, 1], d: ['hop', 5, -1], wig: ['grind', 'hop'] },
   'grip:head': { a: ['fha', -4, 1], d: ['fhd', 4, -1], wig: ['grind', 'struggle'] },
   'grip:arm': { a: ['dra', -5, 1], d: ['drd', 4, -1], wig: ['grind', 'struggle'] },
-  // the holds (T2), by the grip they come from, and their end states: the pin or the submission, fought to the last
-  'hold:suplex': { a: ['supa', -3, 1], d: ['lifted', -1, 1], front: 'd', wig: ['grind', 'kick'] },
+  // the holds (T2), by the grip they come from, and their end states: the pin or the submission, fought to the last.
+  // A pin's hold is on the mat: a slam goes up through the air (its air: pose, on the way) and lands there. A
+  // submission can be held standing (the fireman's rack, the standing arm wrap) but most go to the mat.
+  'air:suplex': { a: ['supa', -3, 1], d: ['lifted', -1, 1], front: 'd', wig: ['grind', 'kick'] },
+  'hold:suplex': { a: ['pressSide', -6, 1], d: ['backUp', 1, 1], wig: ['press', 'bridge'] },
   'end:suplex': { a: ['slama', 0, 1], d: ['back', 0, 1], wig: ['press', 'bridge'] },
-  'hold:armlock': { a: ['wra', -4, 1], d: ['wrd', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
-  'end:armlock': { a: ['crankA', -4, 1], d: ['crankD', 3, 1], wig: ['grind', 'struggle'] },
-  'hold:trip': { a: ['tripA', -3, 1], d: ['tripD', 1, 1], wig: ['grind', 'kick'] },
+  'hold:armlock': { a: ['crankA', -4, 1], d: ['crankD', 3, 1], wig: ['grind', 'struggle'] },
+  'end:armlock': { a: ['ride', -3, 1], d: ['flatArm', 1, 1], wig: ['press', 'struggle'] },
+  'air:trip': { a: ['tripA', -3, 1], d: ['tripD', 1, 1], wig: ['grind', 'kick'] },
+  'hold:trip': { a: ['ride', -3, 1], d: ['allFours', 0, 1], wig: ['press', 'struggle'] },
   'end:trip': { a: ['ride', -2, 1], d: ['flat', 0, 1], wig: ['press', 'struggle'] },
-  'hold:nelson': { a: ['nelsonA', -3, 1], d: ['nelsonD', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
-  'end:nelson': { a: ['nelsonAk', -3, 1], d: ['nelsonDk', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
-  'hold:leglift': { a: ['liftLeg', -5, 1], d: ['hopHigh', 5, -1], wig: ['grind', 'hop'] },
+  'hold:nelson': { a: ['nelsonAk', -3, 1], d: ['nelsonDk', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
+  'end:nelson': { a: ['rideNelson', -2, 1], d: ['flatNelson', 0, 1], wig: ['press', 'struggle'] },
+  'air:leglift': { a: ['liftLeg', -5, 1], d: ['hopHigh', 5, -1], wig: ['grind', 'hop'] },
+  'hold:leglift': { a: ['crankStand', 7, -1], d: ['backLegsUp', -2, 1], wig: ['grind', 'bridge'] },
   'end:leglift': { a: ['legPress', 8, -1], d: ['backLegsUp', -2, 1], wig: ['press', 'bridge'] },
   'hold:fireman': { a: ['fireA', 0, 1], d: ['carried', 0, 1], wig: ['grind', 'kick'] },
   'end:fireman': { a: ['rackA', 0, 1], d: ['racked', 0, 1], wig: ['grind', 'kick'] },
-  'hold:legslam': { a: ['supa', -3, 1], d: ['lifted', 2, -1], front: 'd', wig: ['grind', 'kick'] },
+  'air:legslam': { a: ['supa', -3, 1], d: ['lifted', 2, -1], front: 'd', wig: ['grind', 'kick'] },
+  'hold:legslam': { a: ['ride', -2, 1], d: ['backUp', 0, 1], wig: ['press', 'bridge'] },
   'end:legslam': { a: ['chest', 0, 1], d: ['back', 0, 1], wig: ['press', 'bridge'] },
-  'hold:legcrank': { a: ['cradleA', -5, 1], d: ['fhdLeg', 4, -1], wig: ['grind', 'hop'] },
-  'end:legcrank': { a: ['crankStand', -6, 1], d: ['curled', 2, 1], wig: ['grind', 'struggle'] },
+  'hold:legcrank': { a: ['crankStand', -6, 1], d: ['curled', 2, 1], wig: ['grind', 'struggle'] },
+  'end:legcrank': { a: ['legPress', 8, -1], d: ['curled', 0, 1], wig: ['press', 'struggle'] },
   'hold:headlock': { a: ['hla', -3, 1], d: ['hld', 4, -1], wig: ['grind', 'struggle'] },
   'end:headlock': { a: ['sqa', 2, 1], d: ['back', 2, 1], wig: ['grind', 'bridge'] },
   'hold:halfnelson': { a: ['halfA', -3, 1], d: ['allFours', 1, 1], wig: ['grind', 'struggle'] },
   'end:halfnelson': { a: ['halfMat', 2, 1], d: ['backArm', 2, 1], wig: ['grind', 'bridge'] },
-  'hold:cradle': { a: ['fhaReach', -4, 1], d: ['fhdLeg', 4, -1], wig: ['grind', 'struggle'] },
-  'end:cradle': { a: ['cradleHold', 2, 1], d: ['curled', 2, 1], wig: ['grind', 'struggle'] },
-  'hold:frontslam': { a: ['supa', -3, 1], d: ['inverted', 1, 1], front: 'd', wig: ['grind', 'kick'] },
+  'hold:cradle': { a: ['cradleHold', 2, 1], d: ['curled', 2, 1], wig: ['grind', 'struggle'] },
+  'end:cradle': { a: ['slama', 0, 1], d: ['curled', 0, 1], wig: ['press', 'struggle'] },
+  'air:frontslam': { a: ['supa', -3, 1], d: ['inverted', 1, 1], front: 'd', wig: ['grind', 'kick'] },
+  'hold:frontslam': { a: ['sqa', 2, 1], d: ['backUp', 2, 1], wig: ['press', 'bridge'] },
   'end:frontslam': { a: ['pressSide', -6, 1], d: ['back', 1, 1], wig: ['press', 'bridge'] },
-  'hold:armbar': { a: ['barA', -5, 1], d: ['barD', 5, -1], wig: ['grind', 'struggle'] },
-  'end:armbar': { a: ['arma', 2, 1], d: ['backArm', 2, 1], wig: ['grind', 'bridge'] },
+  'hold:armbar': { a: ['arma', 2, 1], d: ['backArm', 2, 1], wig: ['grind', 'bridge'] },
+  'end:armbar': { a: ['armaLie', 2, 1], d: ['backArm', 2, 1], wig: ['press', 'struggle'] },
   'hold:armwrap': { a: ['wrapSide', -3, 1], d: ['twist', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
   'end:armwrap': { a: ['wrapTight', -3, 1], d: ['buckle', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
-  'hold:dragsweep': { a: ['sweepA', -5, 1], d: ['toppling', 4, -1], wig: ['grind', 'kick'] },
+  'air:dragsweep': { a: ['sweepA', -5, 1], d: ['toppling', 4, -1], wig: ['grind', 'kick'] },
+  'hold:dragsweep': { a: ['halfMat', 2, 1], d: ['backUp', 2, 1], wig: ['press', 'bridge'] },
   'end:dragsweep': { a: ['slama', 0, 1], d: ['back', 0, 1], wig: ['press', 'bridge'] },
-  'hold:headthrow': { a: ['toss', -2, 1], d: ['thrown', 2, 1], front: 'd', wig: ['grind', 'kick'] },
+  'air:headthrow': { a: ['toss', -2, 1], d: ['thrown', 2, 1], front: 'd', wig: ['grind', 'kick'] },
+  'hold:headthrow': { a: ['pressSide', -4, 1], d: ['backUp', 1, 1], wig: ['press', 'bridge'] },
   'end:headthrow': { a: ['sqa', 2, 1], d: ['back', 2, 1], wig: ['press', 'bridge'] },
   win: { a: ['uparm', -6, 1], d: ['kneel', 10, -1], wig: ['breathe', 'breathe'] },
   // by their chairs (each packer at their own side, whoever attacks)
@@ -141,8 +156,9 @@ const PAIRS = {
 };
 // the takedowns go through a lunge, and the walk to the chairs stands up first
 const VIA = { corner: 'corner' };
-const LOOKS = [{ skin: W, suit: K, legs: W, hair: K, shoes: K }, { skin: W, suit: E, legs: W, hair: K, shoes: K }];
-const REF_LOOK = { skin: W, suit: W, legs: K, hair: K, shoes: K };
+// both packers in black singlets: their heads tell them apart
+const LOOK = { skin: W, suit: K, legs: W, shoes: K };
+const REF_LOOK = { skin: W, suit: W, legs: K, shoes: K };
 
 // ---------- idles: nobody is ever still ----------
 const wave = (t, f, ph) => Math.sin(t * f + ph);
@@ -186,7 +202,8 @@ function transit(b, k) {
 function packers(b, k, sec) {
   const from = placePair(b.from, b.attFrom, b.cxFrom ?? b.cx), to = placePair(b.pose, b.att, b.cx);
   let j;
-  const via = b.kind === 'move' && b.ex?.res === 'takedown' ? 'lunge' : b.kind === 'corner' ? VIA.corner : null;
+  const air = b.kind === 'move' && b.ex?.res === 'hold' && PAIRS[`air:${b.ex.hold}`] ? `air:${b.ex.hold}` : null; // (a slam: up, then down)
+  const via = b.kind === 'move' && b.ex?.res === 'takedown' ? 'lunge' : air || (b.kind === 'corner' ? VIA.corner : null);
   if (via && b.kind === 'corner') { // walk back to the chair (2.5s), then sit
     const v = placePair(via, b.att, b.cx), w = stepped(Math.min(1, (k * b.dur) / 2.5), 2.5), s = stepped(Math.max(0, Math.min(1, (k * b.dur - 2.5) / 0.6)), 0.6);
     j = [0, 1].map((i) => (w < 1 ? mix(from.j[i], v.j[i], w) : mix(v.j[i], to.j[i], s)));
@@ -208,7 +225,7 @@ function refAt(pk, att, cx, sig) {
   if (sig === 'raise') return [MID + cx + (att === 0 ? 1 : -1), GROUND - 1, att === 0 ? -1 : 1];
   const side = att === 0 ? 1 : -1, near = sig === 'close' || sig === 'stop', x = MID + cx + side * (near ? 24 : 34); return [x, GROUND - (near ? 4 : 7), -side];
 }
-function referee(scr, b, k, sec, hype) {
+function referee(scr, b, k, sec, hype, animal) {
   const [x0, y0, d0] = refAt(b.from, b.attFrom, b.cxFrom ?? b.cx, b.ref), [x1, y1, d1] = refAt(b.pose, b.att, b.cx, b.ref);
   const m = stepped(Math.min(1, (k * b.dur) / 0.8), 0.8), x = x0 + (x1 - x0) * m + wave(sec, 0.7, 2) * 1.5, y = y0 + (y1 - y0) * m;
   // the start: an arm up, then swept down between them; a signal held up, then back to watching
@@ -217,37 +234,64 @@ function referee(scr, b, k, sec, hype) {
   const dir = m < 1 ? d0 : d1, j = idle(place(F[REF_POSE[sig] || 'watch'], Math.round(x), Math.round(y), dir, Z), REF_WIG[sig] || 'breathe', sec, 1.3, hype);
   // pointing at who scored: the attacker's side
   if (sig === 'takedown' || sig === 'danger' || sig === 'points' && b.w != null) { const toward = (b.w === 0) === (x > MID + b.cx) ? -1 : 1; if (toward !== dir) for (const i of [EF, HF]) j[i][0] = j[NECK][0] + (j[NECK][0] - j[i][0]); }
-  const fj = snap(j); figure(scr, fj, REF_LOOK, Z);
+  const fj = snap(j); figure(scr, fj, REF_LOOK, Z); head(scr, animal, fj);
   // fingers up for the points
   if ((sig === 'escape' || sig === 'points') && b.pts) for (let i = 0; i < Math.min(4, b.pts); i++) scr.set(fj[HF][0] - 1 + i, fj[HF][1] - 2 - (i % 2), W);
   scr.rect(fj[HF][0] - 1, fj[HF][1], 2, 1, E); // (the wristband)
 }
 
-// ---------- the room ----------
+// ---------- the heads ----------
+// Everyone is one of the twelve animals. A head is a little sprite, facing right (mirrored to face left): k the
+// outline, w e s its colours, centred on the head joint. From behind (the announcers, facing the mat) it is a
+// silhouette: the same outline, filled evergreen.
+const HEADS = {
+  owl: ['k.....k', 'kk...kk', 'kekkkek', 'kwwewwk', 'kwkekwk', 'keekeek', '.keeek.', '..kkk..'],
+  hog: ['..kk.....', '.kwwk....', 'kwwwwkkk.', 'kwwkwwwwk', 'kwwwwwkwk', 'kwwwwwwkk', '.kwwwwk..', '..kkkk...'],
+  fox: ['k..k......', 'kek.k.....', 'keekek....', 'keeeeek...', 'keekeeeekk', 'kwwweeeek.', '.kwwwkkk..', '..kkk.....'],
+  ant: ['k...k...', '.k.k....', '.kkkkk..', 'ksssssk.', 'kssswsk.', 'ksssssk.', '.kkkskkk', '....k.k.'],
+  yak: ['w.....w..', 'wk...kw..', '.kwkkwk..', 'ksssssk..', 'kswssssk.', 'ksssseeek', '.ksseeek.', '..kkkkk..'],
+  emu: ['.kkk......', 'kssskk....', 'kswsssk...', 'ksssssskk.', '.ksssseeek', '..kssskkk.', '..kssk....', '..kssk....'],
+  olm: ['..........', '.kkkkk....', 'kwwwwwkk..', 'ewkwwwwwk.', 'kwwwwwwwwk', 'ewwwwwwkk.', '.kkkkkk...', '..........'],
+  eel: ['..........', '..kkkkk...', '.keeeeek..', 'keewkeeek.', 'keeeeeeeek', 'keekkkkk..', '.keeeeeek.', '..kkkkkk..'],
+  cod: ['..kkkk....', '.kssssk...', 'kssswwk...', 'ksssswkk..', 'kssssssek.', 'ksssskkk..', '.ksssk.k..', '..kkk..k..'],
+  bat: ['k.....k', 'kek.kek', 'keekeek', 'keeeeek', 'kewewek', 'keeeeek', '.kwkwk.', '..kkk..'],
+  asp: ['..kkkk.....', '.keeeek....', 'keewkeek...', 'keeeeeeek..', 'keeeeeeeek.', '.kkkkkkkk.w', '..........w', '...........'],
+  fly: ['.kk.kk.', 'kwwkwwk', 'kwwkwwk', 'kwwkwwk', '.kssk..', '.ksk...', '.k.k...', '.......'],
+};
+const INK = { k: K, w: W, e: E, s: S };
+// a head drawn at (x, y), facing right (dir 1) or left, or from behind
+function sprite(scr, animal, x, y, dir = 1, back = false) {
+  const rows = HEADS[animal] || HEADS.owl, cx = 3;
+  rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[i]; if (ch === '.') continue; scr.set(x + (i - cx) * dir, y + j - 4, back && ch !== 'k' ? E : INK[ch]); } });
+}
+// a figure's head, the way the figure faces (its hands lead)
+function head(scr, animal, j, back = false) {
+  const lead = j[HB][0] + j[HF][0] - 2 * j[NECK][0], dir = lead < 0 ? -1 : lead > 0 ? 1 : j[HEAD][0] >= j[NECK][0] ? 1 : -1;
+  sprite(scr, animal, j[HEAD][0], j[HEAD][1], dir, back);
+}
 const hash = (n) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; return ((Math.imul(x, 0xc2b2ae35) ^ (x >>> 16)) >>> 0) / 4294967296; };
+const animalAt = (r) => ANIMALS[Math.floor(r * ANIMALS.length) % ANIMALS.length];
+// a crowd head, three pixels across, with what marks its animal: ears, tufts, horns, antennae, a beak, a snout
+const MARKS = { owl: [[-1, -1], [1, -1]], bat: [[-1, -2], [1, -2], [-1, -1], [1, -1]], fox: [[-1, -1], [1, -1]], yak: [[-2, 0, W], [2, 0, W]], ant: [[-2, -2], [2, -2], [-1, -1], [1, -1]],
+  fly: [[-2, -1, W], [2, -1, W]], emu: [[2, 1, E], [3, 1, E]], hog: [[2, 1, E]], cod: [[2, 2, E]], eel: [[2, 1, K]], asp: [[3, 2, W]], olm: [[-2, 1, E]] };
+function crowdHead(scr, x, y, animal, face) {
+  scr.rect(x - 1, y, 3, 3, face);
+  for (const [dx, dy, c] of MARKS[animal] || []) scr.set(x + dx, y + dy, c ?? face);
+}
+
+// ---------- the room ----------
 function room(scr, sec, hype) {
   scr.fill(K);
   // the lights along the roof, and their haze
   for (let i = 0; i < 8; i++) { const x = 10 + i * 20; scr.rect(x, 1, 5, 2, W); scr.rect(x + 1, 3, 3, 1, E); }
-  // the back crowd: rows of heads and shoulders, swaying, up on their feet and cheering as it gets loud
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 28; i++) {
-    const n = row * 40 + i, r = hash(n), x = (i * 6 + row * 3 + Math.floor(r * 3)) % 168 - 4, by = 14 + row * 8;
+  // the back crowd, every animal in the house: rows of heads and shoulders, swaying, up on their feet as it gets loud
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 28; i++) {
+    const n = row * 40 + i, r = hash(n), x = (i * 6 + row * 3 + Math.floor(r * 3)) % 168 - 4, by = 12 + row * 8;
     const up = hype > 0.35 + r * 0.6, bob = Math.round(wave(sec, 2 + r * 3 + hype * 6, r * 9) * (0.5 + hype * 1.5)) - (up ? 1 : 0);
-    scr.rect(x - 2, by + bob, 5, 6, r > 0.5 ? S : row === 2 ? E : S); scr.rect(x - 1, by - 3 + bob, 3, 3, r > 0.45 + row * 0.12 - hype * 0.3 ? E : W);
+    scr.rect(x - 2, by + bob, 5, 6, r > 0.5 ? S : row >= 2 ? E : S); crowdHead(scr, x, by - 3 + bob, animalAt(hash(n + 7)), r > 0.45 + row * 0.1 - hype * 0.3 ? E : W);
     if (up && wave(sec, 5 + r * 4, r * 7) > -0.3) { scr.rect(x - 3, by - 5 + bob, 1, 3, W); scr.rect(x + 3, by - 5 + bob, 1, 3, W); }
   }
-  scr.rect(0, 36, SW, 2, S);
-}
-// the announcers' desk with its two callers: chatting, leaning in, on their feet for the big ones
-function desk(scr, sec, hype, beat) {
-  for (const [i, x] of [[0, 68], [1, 92]]) {
-    const lean = hype > 0.75 ? -3 : hype > 0.45 ? -1 : 0, turn = Math.round(wave(sec, 1.1 + i * 0.4, i * 3)), y = 33 + lean + Math.round(wave(sec, 2.5 + hype * 5, i) * 0.6);
-    scr.rect(x - 3, y, 7, 7, i ? E : S); scr.disc(x + turn, y - 3, 2, W); scr.set(x + turn - 2 + i * 4, y - 3, K); // (a headset)
-    const armUp = hype > 0.8 && wave(sec, 6, i * 2) > -0.2;
-    if (armUp) { scr.rect(x - 4, y - 6, 1, 6, W); scr.rect(x + 4, y - 6, 1, 6, W); } else scr.rect(x + (wave(sec, 3, i) > 0 ? 3 : -4), y + 2, 2, 1, W); // (a hand talking)
-  }
-  scr.rect(58, 39, 44, 6, K); scr.rect(58, 39, 44, 1, W); scr.rect(59, 40, 42, 5, E); scr.text(t('tv.bug'), 74, 40, K);
-  if (beat % 2) scr.set(61, 42, W);
+  scr.rect(0, 43, SW, 2, S);
 }
 // the mat on its platform: the protection area, the passivity ring, the centre circle and the two corners
 function mat(scr) {
@@ -263,82 +307,109 @@ function chairs(scr) {
   const y = GROUND - 9; // (the seat, where a sitting packer's hips are)
   for (const [x, d] of [[11, 1], [149, -1]]) { scr.rect(x - 5, y, 11, 2, K); scr.rect(x - 5 * d, y - 12, 2, 14, K); scr.rect(x - 4, y + 2, 1, 7, K); scr.rect(x + 4, y + 2, 1, 7, K); scr.rect(x + 8 * d, y + 3, 3, 6, W); scr.rect(x + 8 * d, y + 2, 3, 1, E); }
 }
-// the front crowd: dark heads and shoulders over the platform's edge, jumping on the big moments
+// the front crowd: dark heads and shoulders over the platform's edge, every animal, jumping on the big moments (a gap
+// in the middle for the desk)
 function frontCrowd(scr, sec, hype) {
   for (let i = 0; i < 12; i++) {
-    const r = hash(i + 500), x = i * 14 + Math.floor(r * 6) - 2, jump = Math.round(Math.max(0, wave(sec, 4 + r * 3 + hype * 4, r * 11)) * hype * 3), y = 103 - jump;
-    scr.disc(x, y, 4, S); scr.rect(x - 7, y + 4, 15, 10, S); scr.rect(x - 2, y - 4, 4, 1, E); // (a rim of light off the mat)
+    const r = hash(i + 500), x = i * 14 + Math.floor(r * 6) - 2; if (x > 50 && x < 110) continue;
+    const jump = Math.round(Math.max(0, wave(sec, 4 + r * 3 + hype * 4, r * 11)) * hype * 3), y = 103 - jump;
+    sprite(scr, animalAt(hash(i + 900)), x, y - 1, 1, true); scr.rect(x - 7, y + 4, 15, 10, S); scr.rect(x - 2, y - 5, 4, 1, E); // (a rim of light off the mat)
     if (hype > 0.55 + r * 0.4) { scr.rect(x - 8, y - 6, 2, 9, S); scr.rect(x + 7, y - 6, 2, 9, S); }
+  }
+}
+// the announcers' desk at the front, turned to the mat: past it the action, in front of it the two callers from
+// behind, sat on the status bar. Leaning in as it heats up, on their feet with their arms up for the big ones.
+function desk(scr, sec, hype, cast) {
+  scr.rect(52, 91, 56, 9, K); scr.rect(52, 91, 56, 1, E); scr.rect(60, 93, 10, 5, S); scr.rect(90, 93, 10, 5, S); // (the desk, and the backs of its monitors)
+  for (const [i, x] of [[0, 68], [1, 92]]) {
+    const up = hype > 0.8 && wave(sec, 5, i * 2) > -0.3, y = 96 - (up ? 3 : hype > 0.45 ? 1 : 0) + Math.round(wave(sec, 2.5 + hype * 5, i) * 0.5);
+    scr.rect(x - 7, y + 4, 15, 9, K); scr.rect(x - 6, y + 5, 13, 8, i ? E : S); // (shoulders, from behind)
+    sprite(scr, cast.desk[i], x + Math.round(wave(sec, 0.9 + i * 0.5, i * 3)), y, i ? -1 : 1, true); scr.rect(x - 4, y - 2, 9, 1, K); // (the headset band)
+    if (up) { scr.rect(x - 8, y - 4, 2, 8, W); scr.rect(x + 7, y - 4, 2, 8, W); } else scr.rect(x + (wave(sec, 3, i) > 0 ? 6 : -8), y + 5, 3, 2, W); // (a hand talking)
   }
 }
 
 // ---------- the overlay ----------
 const clockText = (s) => { const n = Math.max(0, Math.ceil(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 const short = (name) => String(name).toUpperCase().slice(0, 11);
-function callText(call, names) {
+const rec = (r) => (r ? `${r[0]}-${r[1]}` : '');
+function callText(call, who) {
   if (!call) return '';
   const say = (table, id) => (id ? t(`packing.${table}.${id}`) : '');
-  return t(call.key, { name: short(names[call.w] ?? ''), name2: short(names[call.w2] ?? ''), n: call.n, move: say('move', call.move), guard: say('guard', call.guard), part: say('part', call.part), hold: say('hold', call.hold) });
+  return t(call.key, { name: short(who.names[call.w] ?? ''), name2: short(who.names[call.w2] ?? ''), n: call.n, move: say('move', call.move), guard: say('guard', call.guard), part: say('part', call.part), hold: say('hold', call.hold) });
 }
 // the poses drawn for a key (the tests check every hold has both of its own)
 export const hasPose = (key) => !!PAIRS[key];
-function overlay(scr, f, names, sec) {
+const centred = (scr, str, y, c) => scr.text(str, Math.round((SW - textWidth(str)) / 2), y, c);
+// the status bar: each packer's score at their edge of the screen, their names inward, the clock between them; under
+// it the play-by-play, centred (before the match, it turns over to their lifetime records)
+function overlay(scr, f, who, sec) {
   const b = f.b, y = 108; scr.rect(0, y, SW, 12, K); scr.rect(0, y, SW, 1, E);
-  // names and scores (a score just won blinks)
-  let x = 2; const flash = b.kind === 'react' && b.pts && f.k < 0.6 && wave(sec, 18, 0) > 0;
+  const flash = b.kind === 'react' && b.pts && f.k < 0.6 && wave(sec, 18, 0) > 0;
   for (const i of [0, 1]) {
-    scr.rect(x, y + 1, 2, 5, i ? E : W); x += 4;
-    x += scr.text(short(names[i]), x, y + 1, W) + 3;
-    const sc = String(b.score[i]), boxW = textWidth(sc) + 4, lit = flash && b.w === i; scr.rect(x, y + 1, boxW, 5, lit ? W : E); scr.text(sc, x + 2, y + 1, lit ? K : W); x += boxW + 5;
+    const sc = String(b.score[i]), boxW = textWidth(sc) + 4, lit = flash && b.w === i, bx = i ? SW - 1 - boxW : 1, name = short(who.names[i]);
+    scr.rect(bx, y + 1, boxW, 5, lit ? W : E); scr.text(sc, bx + 2, y + 1, lit ? K : W);
+    scr.text(name, i ? bx - 3 - textWidth(name) : bx + boxW + 3, y + 1, W);
   }
-  const right = b.scene === 'final' ? t('tv.final') : `${t('tv.round', { n: b.r + 1 })} ${clockText(f.clock)}`;
-  scr.text(right, SW - 2 - textWidth(right), y + 1, W);
-  // the call, held until the next one
-  const line = callText(b.call, names).toUpperCase(), max = Math.floor((SW - 4) / 4); scr.text(line.length > max ? line.slice(0, max - 1) + '.' : line, 2, y + 7, W);
-  // the network bug, live
-  scr.rect(SW - 33, 4, 30, 7, K); scr.text(t('tv.bug'), SW - 31, 5, W); if (wave(sec, 4, 0) > -0.5) scr.rect(SW - 17, 6, 3, 3, W); scr.text(t('tv.live').slice(0, 1), SW - 12, 5, E);
+  centred(scr, b.scene === 'final' ? t('tv.final') : `${t('tv.round', { n: b.r + 1 })} ${clockText(f.clock)}`, y + 1, W);
+  const pre = b.scene === 'pre' && Math.floor(sec / 3) % 2 === 1;
+  const line = (pre ? t('tv.call.records', { name: short(who.names[0]), rec: rec(who.records[0]), name2: short(who.names[1]), rec2: rec(who.records[1]) }) : callText(b.call, who)).toUpperCase();
+  const max = Math.floor((SW - 4) / 4); centred(scr, line.length > max ? line.slice(0, max - 1) + '.' : line, y + 7, pre ? E : W);
+  // live
+  if (wave(sec, 4, 0) > -0.5) scr.disc(SW - 26, 7, 1, W); scr.text(t('tv.live'), SW - 22, 5, W);
 }
-// before the match: the title over the mat
-function titleCard(scr, names) {
-  const vs = `${short(names[0])} - ${short(names[1])}`, head = t('tuner.packing').toUpperCase(), w = Math.max(textWidth(vs), textWidth(head)) + 8;
-  const x = Math.round((SW - w) / 2); scr.rect(x, 48, w, 17, K); scr.rect(x, 48, w, 1, W); scr.rect(x, 64, w, 1, E);
-  scr.text(head, Math.round((SW - textWidth(head)) / 2), 51, W); scr.text(vs, Math.round((SW - textWidth(vs)) / 2), 58, E);
+// before the match: the title over the mat, the two packers, their animals and lifetime records
+function titleCard(scr, who) {
+  const line = (i) => `${short(who.names[i])} · ${t(`packing.animal.${who.animals[i]}`).toUpperCase()} ${rec(who.records[i])}`.replace('·', '-');
+  const lines = [t('tuner.packing').toUpperCase(), line(0), t('tv.vs').toUpperCase(), line(1)], w = Math.max(...lines.map((l) => textWidth(l))) + 10, x = Math.round((SW - w) / 2);
+  scr.rect(x, 47, w, 29, K); scr.rect(x, 47, w, 1, W); scr.rect(x, 75, w, 1, E);
+  lines.forEach((l, i) => centred(scr, l, 50 + i * 6, i === 0 ? W : i === 2 ? S : E));
 }
-// the commercial break: a card, then one of the House's ads
+// the commercial breaks: a card, then three of the House's ads, each drawn from a few shapes
+const ADS_ART = [
+  (scr, cx, cy, sec) => { scr.line(cx - 12, cy - 12, cx, cy, W, 2); scr.line(cx + 12, cy - 12, cx, cy, W, 2); scr.rect(cx - 12, cy - 12, 25, 2, W); scr.rect(cx, cy, 2, 12, W); scr.rect(cx - 6, cy + 12, 14, 2, W);
+    for (let i = 0; i < 3; i++) scr.set(cx - 4 + i * 4, cy - 4 - Math.floor((sec * 6 + i * 3) % 6), K); scr.disc(cx + 10, cy - 14, 3, S); }, // the Lounge: a cocktail, bubbling
+  (scr, cx, cy, sec) => die(scr, cx, cy, 1 + (Math.floor(sec * 1.5) % 6), 12), // the Diesmith: a die turning up a new face
+  (scr, cx, cy, sec) => { const rx = Math.max(1, Math.round(Math.abs(Math.cos(sec * 2)) * 14)); scr.ellipse(cx, cy, rx, 14, W); if (rx > 4) { scr.ellipse(cx, cy, Math.max(1, rx - 4), 10, S); scr.ellipse(cx, cy, Math.max(1, rx - 7), 7, W); } }, // the Exchange: a chip spinning
+  (scr, cx, cy, sec) => { for (let i = -1; i <= 1; i++) { const x = cx + i * 9 - 6, y = cy - 12 + Math.abs(i) * 2 + Math.round(wave(sec, 3, i)); scr.rect(x, y, 13, 20, K); scr.rect(x + 1, y + 1, 11, 18, i ? W : E); scr.rect(x + 4, y + 7, 5, 5, i ? S : K); } }, // the Trick Trader: a fan of cards
+  (scr, cx, cy, sec) => { die(scr, cx - 9, cy, 1 + (Math.floor(sec) % 6), 8); die(scr, cx + 9, cy - 3, 1 + (Math.floor(sec + 3) % 6), 8); }, // the Dice Shop: a pair
+  (scr, cx, cy) => { scr.line(cx, cy - 8, cx - 14, cy + 6, W, 2); scr.line(cx, cy - 8, cx + 14, cy + 6, W, 2); scr.rect(cx - 14, cy + 6, 29, 2, W); scr.line(cx, cy - 8, cx, cy - 13, W, 2); scr.rect(cx + 1, cy - 15, 3, 2, W); }, // the Coat Check: a hanger
+  (scr, cx, cy, sec) => { scr.rect(cx - 12, cy - 6, 25, 18, W); scr.rect(cx - 13, cy - 9, 27, 4, S); scr.rect(cx - 1, cy - 9, 3, 21, K); const f = Math.round(wave(sec, 4, 0)); scr.line(cx, cy - 10, cx - 7, cy - 15 + f, K, 2); scr.line(cx, cy - 10, cx + 7, cy - 15 - f, K, 2); }, // the Gift Shop: a box with a bow
+  (scr, cx, cy, sec) => { const x = cx + Math.round(wave(sec, 1.5, 0) * 6); scr.disc(x - 3, cy - 3, 9, W); scr.disc(x - 3, cy - 3, 6, E); scr.line(x + 4, cy + 4, x + 12, cy + 12, W, 3); }, // the Dodgy Corner: a magnifier, looking
+  (scr, cx, cy, sec) => { scr.line(cx, cy + 14, cx + 2, cy - 8, K, 3); const s = Math.round(wave(sec, 2, 0)); for (const [dx, dy] of [[-12, 2], [12, 3], [-10, -6], [11, -5]]) scr.line(cx + 2, cy - 9, cx + 2 + dx, cy - 9 + dy + s, W, 2); scr.ellipse(cx, cy + 15, 16, 2, S); }, // the Hotel: a palm
+  (scr, cx, cy) => { scr.disc(cx - 8, cy, 6, W); scr.disc(cx - 8, cy, 3, E); scr.rect(cx - 2, cy - 1, 18, 3, W); scr.rect(cx + 10, cy + 2, 2, 4, W); scr.rect(cx + 14, cy + 2, 2, 3, W); }, // the Penthouse: a key
+  (scr, cx, cy, sec) => { scr.rect(cx - 9, cy - 12, 19, 10, W); scr.disc(cx, cy - 4, 8, W); scr.rect(cx - 1, cy + 3, 3, 6, W); scr.rect(cx - 7, cy + 9, 15, 3, W); if (wave(sec, 6, 0) > 0) scr.set(cx - 4, cy - 9, K); }, // the Sports Book: a cup
+  (scr, cx, cy, sec) => { const p = [[-12, 4], [-12, -8], [-6, -2], [0, -12], [6, -2], [12, -8], [12, 4]]; for (let i = 1; i < p.length; i++) scr.line(cx + p[i - 1][0], cy + p[i - 1][1], cx + p[i][0], cy + p[i][1], W, 2); scr.rect(cx - 12, cy + 4, 25, 4, W); if (wave(sec, 5, 0) > 0) scr.set(cx, cy - 14, W); }, // the Royal Paradise: a crown
+];
+function die(scr, cx, cy, face, r) { scr.rect(cx - r, cy - r, r * 2 + 1, r * 2 + 1, W); scr.rect(cx - r, cy - r, r * 2 + 1, 1, S); for (const [px, py] of PIPS[face]) scr.disc(cx + Math.round(px * r * 0.58), cy + Math.round(py * r * 0.58), r > 9 ? 2 : 1, K); }
 function commercial(scr, b, k, sec) {
   const s = k * b.dur;
-  if (s < 1.6) { scr.fill(K); const line = t('tv.ad.break').toUpperCase(); scr.text(line, Math.round((SW - textWidth(line)) / 2), 56, W); if (wave(sec, 5, 0) > 0) scr.rect(76, 66, 8, 1, E); return; }
-  scr.fill(E); const head = t(`tv.ad.${b.ad}.head`).toUpperCase(), line = t(`tv.ad.${b.ad}.line`).toUpperCase(), cx = 80, cy = 40;
-  scr.rect(0, 0, SW, 6, S); scr.rect(0, SH - 6, SW, 6, S);
-  if (b.ad === 0) { // a cocktail, bubbling
-    scr.line(cx - 12, cy - 12, cx, cy, W, 2); scr.line(cx + 12, cy - 12, cx, cy, W, 2); scr.rect(cx - 12, cy - 12, 25, 2, W); scr.rect(cx, cy, 2, 12, W); scr.rect(cx - 6, cy + 12, 14, 2, W);
-    for (let i = 0; i < 3; i++) scr.set(cx - 4 + i * 4, cy - 4 - Math.floor((sec * 6 + i * 3) % 6), K); scr.disc(cx + 10, cy - 14, 3, S);
-  } else if (b.ad === 1) { // a die, turning up a new face
-    scr.rect(cx - 12, cy - 12, 25, 25, W); scr.rect(cx - 12, cy - 12, 25, 1, S); const face = 1 + (Math.floor(sec * 1.5) % 6);
-    for (const [px, py] of PIPS[face]) scr.disc(cx + px * 7, cy + py * 7, 2, K);
-  } else { // a chip, spinning
-    const rx = Math.max(1, Math.round(Math.abs(Math.cos(sec * 2)) * 14)); scr.ellipse(cx, cy, rx, 14, W); if (rx > 4) { scr.ellipse(cx, cy, Math.max(1, rx - 4), 10, S); scr.ellipse(cx, cy, Math.max(1, rx - 7), 7, W); }
-  }
-  scr.text(head, Math.round((SW - textWidth(head, 2)) / 2), 66, K, 2); scr.text(line, Math.round((SW - textWidth(line)) / 2), 84, S);
-  scr.rect(SW - 33, 9, 30, 7, K); scr.text(t('tv.bug'), SW - 31, 10, W);
+  if (s < AD_CARD) { scr.fill(K); centred(scr, t('tv.ad.break').toUpperCase(), 54, W); centred(scr, t('tv.bug').toUpperCase(), 62, E); return; }
+  const ad = b.ads[Math.min(b.ads.length - 1, Math.floor((s - AD_CARD) / AD_EACH))];
+  scr.fill(E); scr.rect(0, 0, SW, 6, S); scr.rect(0, SH - 6, SW, 6, S);
+  ADS_ART[ad % ADS_ART.length](scr, 80, 40, sec);
+  const head = t(`tv.ad.${ad}.head`).toUpperCase(); scr.text(head, Math.round((SW - textWidth(head, 2)) / 2), 66, K, 2); centred(scr, t(`tv.ad.${ad}.line`).toUpperCase(), 84, S);
 }
 
-// The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in.
-export function packingChannel(bc, names) {
+// The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { names, animals,
+// records } of the two packers (records: their lifetime [wins, losses] before the match).
+export function packingChannel(bc, who) {
+  const cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'] };
+  who = { names: who.names, animals: who.names.map((n, i) => who.animals?.[i] || animalAt(hash(String(n).length * 31 + i))), records: who.records || [] };
   return {
     total: bc.total,
     draw(scr, sec) {
       const f = frame(bc, sec), b = f.b, k = f.k;
       if (b.scene === 'ad') return commercial(scr, b, k, sec);
       const hype = b.kind === 'react' || b.kind === 'end' || b.kind === 'endfight' ? b.hype * (1 - 0.35 * k) : b.hype;
-      room(scr, sec, hype); desk(scr, sec, hype, Math.floor(sec * 2)); mat(scr); chairs(scr);
+      room(scr, sec, hype); mat(scr); chairs(scr);
       const P = packers(b, k, sec);
-      referee(scr, b, k, sec, hype); // (behind the packers, even down at the shoulders for a pin)
+      referee(scr, b, k, sec, hype, cast.ref); // (behind the packers, even down at the shoulders for a pin)
       const order = P.front === 1 ? [0, 1] : [1, 0];
-      for (const i of order) figure(scr, snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype)), LOOKS[i], Z);
+      for (const i of order) { const j = snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype)); figure(scr, j, LOOK, Z); head(scr, who.animals[i], j); }
       frontCrowd(scr, sec, hype);
-      if (b.scene === 'pre') titleCard(scr, names);
-      overlay(scr, f, names, sec);
+      if (b.scene === 'pre') titleCard(scr, who);
+      desk(scr, sec, hype, cast); overlay(scr, f, who, sec);
     },
   };
 }
@@ -350,7 +421,7 @@ export function testCard(sport) {
       for (let i = 0; i < 4; i++) scr.rect(i * 40, 0, 40, 84, [W, E, S, K][i]);
       for (let i = 0; i < 8; i++) scr.rect(i * 20, 84, 20, 10, i % 2 ? K : W);
       scr.rect(30, 40, 100, 26, K); scr.rect(30, 40, 100, 1, W);
-      const a = String(sport).toUpperCase(), b = t('tv.testcard').toUpperCase(); scr.text(a, Math.round((SW - textWidth(a)) / 2), 45, W); scr.text(b, Math.round((SW - textWidth(b)) / 2), 55, E);
+      centred(scr, String(sport).toUpperCase(), 45, W); centred(scr, t('tv.testcard').toUpperCase(), 55, E);
       scr.rect(0, 94, SW, 26, K); scr.rect(Math.floor(sec * 30) % SW, 100, 12, 1, E); scr.text(t('tv.bug'), 4, 108, W);
     },
   };

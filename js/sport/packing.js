@@ -15,6 +15,7 @@
 // broadcast() lays a match out as timed beats for the screen and frame() reads it at a moment.
 import { RNG, clamp } from '../util.js';
 import { TUNING } from '../content/tuning.js';
+import { ANIMALS } from '../content/packers.js';
 
 // the four parts: each depth is a guess between them (text: `packing.part.<id>`, the grab `packing.move.<id>`, the
 // defense at neutral `packing.guard.<id>`)
@@ -96,8 +97,9 @@ export function script(seed, field) {
 // 'hold:<hold>', 'end:<hold>' and the rest) and from (at its start), att (who is attacking, so who leads the pose) and
 // attFrom, cx (where on the mat they are), ref (the referee's signal), hype (0 … 1: how loud the crowd and the desk
 // are), score (after the beat), r (round), clock ([start, end] in clock seconds), call (the overlay's line from here
-// on: { key, w (who it names), w2, move | guard | part (a part's id), hold }), ad (which commercial).
-export const PRE_SECS = 7, AD_SECS = 6;
+// on: { key, w (who it names), w2, move | guard | part (a part's id), hold }), ads (a commercial break's three ads).
+// Beside the beats: cast, the referee's and the two announcers' animals.
+export const PRE_SECS = 7, ADS = 12, AD_EACH = 3.8, AD_CARD = 1.4, AD_SECS = AD_CARD + 3 * AD_EACH;
 const WON = { pin: 'tv.call.won.pin', sub: 'tv.call.won.sub', tech: 'tv.call.won.tech', decision: 'tv.call.won.decision' };
 // the pose of a packer in control: holding a grip at T1, a hold at T2
 export const poseOf = (depth, grip, hold) => (depth >= 2 ? `hold:${hold}` : depth === 1 ? `grip:${PARTS[grip]}` : 'stance');
@@ -113,13 +115,16 @@ export function broadcast(m) {
   const wriggle = () => (rng.chance(T.quick) ? T.holdMin * (0.3 + rng.next() * 0.5) : T.holdMin + (T.holdMax - T.holdMin) * Math.pow(rng.next(), 1.4));
   const walkOut = () => { add('walk', 2.6 + rng.next(), { pose: 'center', cx: 0 }); add('shake', 1.6 + rng.next() * 0.6, { pose: 'shake' }); add('ready', 0.9, { pose: 'stance', ref: 'start', hype: 0.4 }); };
   const drift = (n) => clamp(cx + (rng.next() - 0.5) * n, -14, 14);
+  // who is working the match, and the commercials: a break of three before the match and after each round, no ad twice
+  const cast = { ref: rng.pick(ANIMALS), desk: [rng.pick(ANIMALS), rng.pick(ANIMALS)] }, reel = rng.shuffle([...Array(ADS).keys()]);
+  const adBreak = () => { const ads = reel.splice(0, 3); if (ads.length < 3) ads.push(...rng.shuffle([...Array(ADS).keys()]).slice(0, 3 - ads.length)); add('ad', AD_SECS, { scene: 'ad', ads }); };
   add('pre', PRE_SECS, { scene: 'pre', ref: 'idle', hype: 0.2, call: { key: 'tv.call.shortly' } });
-  add('ad', AD_SECS, { scene: 'ad', ad: rng.int(3) });
+  adBreak();
   walkOut();
   for (const e of m.ex) {
     if (e.r !== r) { // between rounds: back to the chairs, then out again
       add('corner', 5 + rng.next() * 2, { pose: 'sit', ref: 'idle', hype: 0.2, call: { key: 'tv.call.round', n: e.r + 1 } });
-      r = e.r; clock = T.roundClock; walkOut();
+      adBreak(); r = e.r; clock = T.roundClock; walkOut();
     }
     const c0 = clock, c1 = Math.max(0, clock - step), here = poseOf(e.depth, e.grip, e.hold), hype = 0.15 + e.depth * 0.2, def = 1 - e.att;
     if (e.res === 'bell') { add('bell', 2.2, { ref: 'points', pts: e.pts, w: e.att, hype: 0.6, clock: [0, 0], call: { key: 'tv.call.bell', w: e.att } }); score[e.att] += e.pts; beats.at(-1).score = score.slice(); add('reset', 1, { pose: 'stance', att: def }); continue; }
@@ -131,7 +136,8 @@ export function broadcast(m) {
       : e.res === 'block' ? { key: 'tv.call.blocks', w: def, guard: PARTS[e.guard] }
       : e.depth === 0 ? { key: 'tv.call.executes', w: e.att, move: part }
       : { key: e.res === 'escape' ? 'tv.call.escapes' : 'tv.call.puts', w: e.res === 'escape' ? def : e.att, hold: e.hold };
-    add('move', 0.5 + rng.next() * 0.35, { pose: next, att: e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
+    const slam = e.res === 'hold' && finishOf(e.hold) === 'pin'; // (a slam goes up through the air and lands: a longer move)
+    add('move', (slam ? 1.1 : 0.5) + rng.next() * 0.35, { pose: next, att: e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
     clock = c1;
     if (e.res === 'block') {
       add('react', 0.9 + rng.next() * 0.6, { pose: 'stance', att: def, ref: 'block', hype: 0.35, cx: drift(14), clock: [c1, c1] });
@@ -151,7 +157,7 @@ export function broadcast(m) {
   add('result', 9, { scene: 'final', pose: 'win', att: m.winner, ref: 'raise', hype: 1, score: m.score.slice(), clock: [lastClock, lastClock], call: { key: WON[m.end], w: m.winner, tie: m.tie } });
   beats.at(-1).score = m.score.slice();
   for (const b of beats) b.t /= T.pace || 1, b.dur /= T.pace || 1;
-  return { beats, total: t / (T.pace || 1), match: m };
+  return { beats, total: t / (T.pace || 1), match: m, cast };
 }
 
 // The broadcast at `sec` seconds in: the beat, how far through it (k, 0 … 1) and the clock then. Past the end: the
