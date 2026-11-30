@@ -253,13 +253,13 @@ const HEADS = {
   hog: { at: [3, 4], art: ['.ee.........', 'eeeww.......', '.ewwwwww....', 'wwwwkwwwwwwe', 'wwwwwwwwwwke', 'wwwwwwwwwwwe', '.wwwwwwwww..', '..wwwww.....'] },
   fox: { at: [3, 5], art: ['.e..e.......', '.ee.ee......', '.eeeee......', 'eeeeeee.....', 'eeeekeeee...', 'eeeeeeeeeeek', 'wwwwwwwwww..', '.wwwwww.....'] },
   ant: { at: [4, 6], art: ['....e...e..', '.....e...e.', '....e...e..', '..eeeee....', '.eeeeeee...', 'seeweeeee..', 'sseeeeeeee.', '.sseeeek.e.', '..sss..ee..'] },
-  yak: { at: [5, 7], art: ['.ww..ww......', 'w..ww..w.....', '....w...w....', '..sssw.ss....', '.sssswwwss...', 'ssswwwwwwss..', 'sssssswwssss.', 'sssssssssseee', 'ssssssssseeek', '.s.s.sssseee.'] }, // (two horns, the far one behind; the fringe over the eye)
-  emu: { at: [3, 8], art: ['.sss......', 'seees.....', 'eewewww...', 'eeeeewww..', '.eee......', '..ee......', '..ee......', '..ee......', '..eee.....', '...eee....', '....ee....'] }, // (the neck curving back into the shoulders)
-  olm: { at: [7, 6], art: ['...e.e.wwwwww...', '....e.wwwkwwwww.', '...eewwwwwwwwwww', '....ewwwwwwwkkk.', '...e.wwwwwwwww..', '....www.........', '...www..........', '...ww...........', '....www.........', '.....www........'] }, // (the neck curving back and up into the head)
-  eel: { at: [2, 7], art: ['..w.w.w......', '.weeeeew.....', 'weesseeeew...', 'ees...eeeee..', 'es....eeewee.', 'es....seeeeek', 'es....sekwkwk', 'es.....swkwkw', 'ess.....seee.', '.ess.........'] }, // (after the moray: the body arching up and over, its fin along the top)
+  yak: { at: [5, 7], art: ['w.....w......', 'w.....w......', '.w.....w.....', '..wsssssw....', '.sseeeeess...', 'ssseeeeeess..', 'sssseeesssss.', 'ssssssssseeee', 'sssssssseeeek', '.s.s.ssssee..'] }, // (two thin horns, the far one behind; the fringe between them and over the eyes in mid green)
+  emu: { at: [2, 8], art: ['.sss......', 'seees.....', 'eewewww...', 'eeeeewww..', '.eee......', '..ee......', '..ee......', '..ee......', '.ee.......', 'ee........'] }, // (a small nub of neck, curving back)
+  olm: { at: [7, 5], art: ['...e.e.wwwww....', '....e.wwwwwwwww.', '...eewwwwewwwwww', '....ewwwwwwwwwww', '...e.wwwwwwwwww.', '......www.......', '......www.......'] }, // (the flat snout, a mid-green eye, a short straight neck)
+  eel: { at: [5, 7], art: ['...s.s.s.....', '..sesesess...', '.sesesesees..', 'seeeeeeeewke.', 'seeeeeeeeeeee', 'sseeeeeekwkwk', '.sseeeeeewkwk', '..sseeeeeeee.', '...ss........'] }, // (the moray: a fan along the top of the head, teeth staggered at the front, a short neck)
   cod: { at: [5, 6], art: ['ee............', 'eee...........', '.eee..........', '.eeeeeeeee....', '.eeeeeeewkee..', 'eeesseeewwee..', 'eeeeseeeeeeekk', 'weeeseeeeeewk.', 'wwwwswwwwwwk..', '.wwwwwwwwk....', '.........w....'] },
   bat: { at: [4, 6], art: ['.ss.........', 'sess........', 'seess.......', '.sesss....s.', '.sssss....s.', 'sssssssss.s.', 'sssswssssss.', 'sssssssssss.', '.ssssssss...', '..sssss.....'] }, // (after a leaf-nosed bat: the big ear behind, the long snout, the nose leaf standing up)
-  asp: { at: [4, 6], art: ['..sssss....', '.ssssssss.e', '.ssssssws.e', 'sssssssssss', 'sseeekkkkk.', 'sse.eeeew..', 'sse.....w..', '.sse.......', '..sse......', '...ss......'] }, // (the neck curving back and down, the pale belly in front)
+  asp: { at: [4, 6], art: ['..sssss....', '.ssssssss.e', '.ssssssws.e', 'sssssssssss', 'sseeekkkkk.', 'sse.eeeew..', 'sse.....w..'] }, // (a short straight neck)
   fly: { at: [4, 5], art: ['k..k.k.....', '.k.k.k.....', '..keeek....', '.ssewewe...', 'sesewewew..', 'esewewewe..', 'sesewewew..', '.ssewewe...', '..seeesss..', '.......ss..', '.......ss..'] },
 };
 const INK = { k: K, w: W, e: E, s: S };
