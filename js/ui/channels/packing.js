@@ -252,13 +252,17 @@ function packers(b, k, sec) {
   const fought = b.kind === 'move' && b.ex?.res === 'escape' && b.ex.depth > 0 ? (b.ex.depth === 1 ? (PAIRS[`air:${b.ex.hold}`] ? `air:${b.ex.hold}` : `hold:${b.ex.hold}`) : `end:${b.ex.hold}`) : null;
   const air = b.kind === 'move' && b.ex?.res === 'hold' && PAIRS[`air:${b.ex.hold}`] ? `air:${b.ex.hold}` : null; // (a slam: up, then down)
   const via = b.kind === 'move' && b.ex?.res === 'takedown' ? 'lunge' : air || fought || (b.kind === 'corner' ? VIA.corner : null), split = fought ? 0.6 : 0.5;
-  if (via && b.kind === 'corner') { // walk back to the chair (2.5s), then sit
+  if (via && b.kind === 'corner') { // walk back to the chair (2.5s), facing the way they walk, then turn and sit
     const v = placePair(via, b.att, b.cx), w = stepped(Math.min(1, (k * b.dur) / 2.5), 2.5), s = stepped(Math.max(0, Math.min(1, (k * b.dur - 2.5) / 0.6)), 0.6);
-    j = [0, 1].map((i) => (w < 1 ? mix(from.j[i], v.j[i], w) : mix(v.j[i], to.j[i], s)));
-    return { j, front: to.front, wig: w < 1 ? ['walk', 'walk'] : to.wig, fig: w < 1 ? v.fig : to.fig, dir: w < 1 ? v.dir : to.dir };
+    const way = [0, 1].map((i) => Math.sign(v.j[i][HIP][0] - from.j[i][HIP][0]) || v.dir[i]), walkTo = [0, 1].map((i) => place(F.up, v.j[i][HIP][0], GROUND, way[i], Z));
+    j = [0, 1].map((i) => (w < 1 ? mix(from.j[i], walkTo[i], w) : mix(walkTo[i], to.j[i], s)));
+    return { j, front: to.front, wig: w < 1 ? ['walk', 'walk'] : to.wig, fig: w < 1 || s < 0.5 ? v.fig : to.fig, dir: w < 1 || s < 0.5 ? way : to.dir };
   }
   const tk = transit(b, k);
-  if (via) { const v = placePair(via, b.att, b.cxFrom ?? b.cx, b.swapFrom); j = [0, 1].map((i) => (tk < split ? mix(from.j[i], v.j[i], tk / split) : mix(v.j[i], to.j[i], (tk - split) / (1 - split)))); }
+  if (via) { const v = placePair(via, b.att, b.cxFrom ?? b.cx, b.swapFrom); j = [0, 1].map((i) => (tk < split ? mix(from.j[i], v.j[i], tk / split) : mix(v.j[i], to.j[i], (tk - split) / (1 - split))));
+    // an escape that changes sides goes up and over the attacker on the way across
+    if (fought && b.swap !== b.swapFrom && tk > split) { const d = 1 - b.att, u = (tk - split) / (1 - split); j[d] = j[d].map(([x, y]) => [x, y - Math.sin(Math.PI * u) * 9]); }
+  }
   else j = [0, 1].map((i) => mix(from.j[i], to.j[i], tk));
   const walking = b.kind === 'walk' && tk < 1;
   const late = tk >= 0.5;
@@ -437,7 +441,7 @@ const centred = (scr, str, y, c) => scr.text(str, Math.round((SW - textWidth(str
 // the status bar: each packer's score at their edge of the screen, their names inward, the clock between them; under
 // it the play-by-play, centred (before the match, it turns over to their lifetime records)
 function overlay(scr, f, who, sec, replay) {
-  const b = f.b, y = 108; scr.rect(0, y, SW, 12, K); scr.rect(0, y, SW, 1, E);
+  const b = f.b, y = 105; scr.rect(0, y, SW, SH - y, K); scr.rect(0, y, SW, 1, E); // (up off the bottom edge: the glass's curve trims it)
   const flash = b.kind === 'react' && b.pts && f.k < 0.6 && wave(sec, 18, 0) > 0;
   for (const i of [0, 1]) {
     const sc = String(b.score[i]), boxW = textWidth(sc) + 4, lit = flash && b.w === i, bx = i ? SW - 1 - boxW : 1, name = short(who.names[i]);
@@ -554,8 +558,8 @@ function studio(scr, s, sec, cast, line) {
   scr.rect(14, 76, 132, 32, S); scr.rect(14, 76, 132, 2, W); scr.rect(14, 78, 132, 1, E);
   const bug = t('tv.bug').toUpperCase(); scr.text(bug, Math.round((SW - textWidth(bug, 2)) / 2), 86, E, 2);
   // the line along the bottom
-  scr.rect(0, 108, SW, 12, K); scr.rect(0, 108, SW, 1, E);
-  centred(scr, t(`tv.studio.${line}`, { a: t(`packing.animal.${cast[0]}`), b: t(`packing.animal.${cast[1]}`) }).toUpperCase(), 111, W);
+  scr.rect(0, 105, SW, 15, K); scr.rect(0, 105, SW, 1, E);
+  centred(scr, t(`tv.studio.${line}`, { a: t(`packing.animal.${cast[0]}`), b: t(`packing.animal.${cast[1]}`) }).toUpperCase(), 109, W);
 }
 const STUDIO_LINES = 4;
 export function studioChannel(seed) {

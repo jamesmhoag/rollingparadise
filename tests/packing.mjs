@@ -79,6 +79,10 @@ const m = K.script(4242, [{ p: 0.55 }, { p: 0.45 }]), bc = K.broadcast(m), B = b
 // shortly"), then out, a handshake and on
 ok(B[0].kind === 'ad' && B[1].kind === 'pre' && B[1].clock[0] === T.roundClock && B[1].pose === 'sit' && B[1].call.key === 'tv.call.shortly', 'BC-3 commercials first, then 2:00, sat by the chairs, starting shortly');
 ok(B[2].kind === 'walk' && B[3].kind === 'shake' && B[4].kind === 'ready' && B[4].pose === 'apart' && B[5].kind === 'engage' && B[5].pose === 'stance', 'BC-4 then the walk out, the handshake, back off into the crouch apart, and close in');
+// BC-17: escaping a hold over the shoulder (or a slam) changes sides; the waist grab goes round behind
+for (let s = 1; s < 60; s++) for (const b of K.broadcast(K.simulate(s * 29)).beats) if (b.kind === 'move' && b.ex?.res === 'escape' && b.ex.depth > 0) {
+  const over = K.OVER_SHOULDER.has(b.ex.hold) || (b.ex.depth === 1 && K.finishOf(b.ex.hold) === 'pin');
+  ok((b.swap !== b.swapFrom) === over, `BC-17 escaping the ${b.ex.hold} ${over ? 'changes' : 'keeps'} sides`); }
 // BC-15: the highlights: every T2 escape or better and every T2 execution or better, and nothing else
 for (let s = 1; s < 20; s++) { const bb = K.broadcast(K.simulate(s * 17)), hl = K.highlights(bb), want = bb.beats.filter((b) => b.kind === 'move' && b.ex && ((b.ex.res === 'escape' && b.ex.depth >= 1) || (b.ex.res === 'hold' && b.ex.depth === 1) || b.ex.res === 'finish'));
   ok(hl.length === want.length && hl.every((c, n) => c.ex === want[n].ex && c.t0 < want[n].t && c.t1 > want[n].t + want[n].dur), 'BC-15 a highlight for each T2+ escape or execution, around its move'); }

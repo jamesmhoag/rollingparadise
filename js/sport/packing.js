@@ -102,6 +102,8 @@ export function script(seed, field) {
 export const PRE_SECS = 7, ADS = 12, AD_EACH = 3.8, AD_CARD = 1.4, AD_SECS = AD_CARD + 3 * AD_EACH;
 const WON = { pin: 'tv.call.won.pin', sub: 'tv.call.won.sub', tech: 'tv.call.won.tech', decision: 'tv.call.won.decision' };
 // the pose of a packer in control: holding a grip at T1, a hold at T2
+// the holds that put the defender up over the attacker's shoulder: escaped, they come down over it, on the far side
+export const OVER_SHOULDER = new Set(['fireman']);
 export const poseOf = (depth, grip, hold) => (depth >= 2 ? `hold:${hold}` : depth === 1 ? `grip:${PARTS[grip]}` : 'stance');
 
 export function broadcast(m) {
@@ -143,8 +145,9 @@ export function broadcast(m) {
       : { key: e.res === 'escape' ? 'tv.call.escapes' : 'tv.call.puts', w: e.res === 'escape' ? def : e.att, hold: e.hold };
     const slam = e.res === 'hold' && finishOf(e.hold) === 'pin'; // (a slam goes up through the air and lands: a longer move)
     // an escape from a grip or a hold is fought out: the hold starts (or goes deeper) before they break out of it, so a
-    // longer move; and a slam escaped is landed on the far side (they change sides)
-    const fought = e.res === 'escape' && e.depth > 0, landed = fought && e.depth === 1 && finishOf(e.hold) === 'pin';
+    // longer move; and a slam escaped is landed on the far side, and a hold over the shoulder escaped comes down over it
+    // (they change sides)
+    const fought = e.res === 'escape' && e.depth > 0, landed = fought && ((e.depth === 1 && finishOf(e.hold) === 'pin') || OVER_SHOULDER.has(e.hold));
     add('move', (slam ? 1.1 : fought ? 1.25 : 0.5) + rng.next() * 0.35, { swap: e.res === 'takedown' && PARTS[e.move] === 'waist' || landed ? !swap : swap, pose: next, att: e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
     clock = c1;
     if (e.res === 'block') {

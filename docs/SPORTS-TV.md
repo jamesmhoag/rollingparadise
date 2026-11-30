@@ -18,7 +18,7 @@ Each requirement has an ID and says how to check it. **Auto** means `npm test` c
 | TV-1 | The Sports Book wall holds one TV per sport on offer that floor, labelled with the sport and its line, the bet buttons under it. | Game |
 | TV-2 | The TV is a monitor: a bezel around curved glass. Off, the glass is dark with a reflection on it and nothing behind. | Lab: power off |
 | TV-3 | Every set on the wall is on before any bet, showing what its sport has on. A set turned on: a CRT switch-on (a line that opens to the full picture), then the picture glows. | Lab: power on · Game |
-| TV-4 | The picture runs through a CRT pass: scanlines, a shadow mask, barrel curve, vignette, flicker and bloom. | Lab: toggle CRT |
+| TV-4 | The picture runs through a CRT pass: scanlines, a shadow mask, barrel curve, vignette, flicker and bloom. The curve is overscanned so the picture fills the screen to its corners (no dark gaps between the picture and the glass); the status bar sits up off the bottom edge so the curve never trims it. | Lab: toggle CRT |
 | TV-5 | A lit screen glows onto the wall around it, in the picture's colour, brighter as the picture brightens. | Lab · Game |
 | TV-6 | The scene uses four colours only: white tint, evergreen, shade evergreen, black. White and black never reach pure white or black. | Auto (palette) · Lab |
 | TV-7 | Without WebGL the TV still plays (the pixel picture scaled up with CSS scanlines). | Lab: `?gl=0` |
@@ -95,6 +95,7 @@ The roster (`js/content/packers.js`, two packers to an animal) gives each packer
 | BC-12 | A commercial break before the match and after every round: three ads each, none repeated in a match. | Auto |
 | BC-13 | Packers, referee, announcers and crowd all have animal heads, drawn as part of the body (outlined with it, under the near arm), in profile, the packers facing each other; lying down, the head lies with the body; the crowd's are smaller and face either way; the referee and the two announcers are any of the twelve, drawn for each match; both packers wear black singlets, their heads telling them apart. Heads are outlined like the bodies (the TV lab can switch to shading instead, for comparison). | Auto (cast) · Lab |
 
+| BC-17 | Every block or escape keeps its rhythm, and some change sides: a slam escaped lands on the far side, and a hold over the shoulder (the fireman's rack) escaped comes up and over the attacker and down on the far side; the waist grab goes round behind. Walking back to the chairs, each packer faces the way they walk, then turns and sits. | Auto · Lab |
 | BC-15 | A highlight is any escape from a grip or a hold (T2 and up) and any hold put on or finish (a T2 execution and up): from a moment before the move through its call (the pin or the tap for a finish). | Auto |
 | BC-16 | Before a bet, Prize Packing's set shows the studio show, round and round: highlights from other matches around the league (marked Highlights, Replay in place of Live), the two announcers at the studio desk (three-quarters on to the camera, turned to each other, talking with their hands), a commercial break, the desk again, more highlights. A bet cuts it to the match, which opens on its commercials. | Auto (order) · Lab (Studio) · Game |
 
