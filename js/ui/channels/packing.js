@@ -20,7 +20,6 @@ const F = {
   sprawl: pose('5,-10 3,-9 -3,-5 5,-6 7,-4 4,-5 6,-3 -6,-2 -9,0 -5,-1 -9,-1'),
   stagger: pose('-1,-17 -1,-15 0,-9 -3,-13 -5,-14 2,-12 4,-14 2,-5 3,0 -2,-4 -3,0'),
   wrap: pose('2,-16 1,-14 -1,-8 3,-11 5,-9 2,-10 5,-8 0,-4 1,0 -3,-4 -3,0'),
-  single: pose('5,-8 3,-8 -1,-7 5,-6 7,-5 4,-5 7,-3 1,-2 -2,0 -4,-3 -5,0'),
   hop: pose('1,-19 1,-16 0,-9 2,-14 3,-17 -2,-14 -4,-15 3,-6 6,-5 0,-5 0,0'),
   fha: pose('2,-17 1,-15 -1,-9 4,-14 5,-11 3,-13 6,-11 1,-4 2,0 -3,-4 -3,0'),
   fhd: pose('3,-14 1,-13 -3,-10 2,-10 4,-8 0,-10 2,-7 -3,-5 -3,0 -5,-5 -6,0'),
@@ -79,6 +78,8 @@ const F = {
   armaLie: pose('-1,-3 -2,-3 -5,-2 -4,-7 -5,-11 -3,-6 -5,-10 -8,-5 -9,-9 -1,-5 1,-8'),
   fhdLow: pose('4,-13 2,-12 -2,-8 3,-9 5,-7 1,-9 3,-6 -1,-4 0,0 -4,-3 -5,0'),
   base: pose('1,-16 1,-14 0,-8 2,-11 -1,-9 1,-10 -2,-8 4,-5 7,-1 3,-4 6,0'),
+  legDart: pose('5,-14 3,-13 -1,-8 5,-10 7,-8 4,-9 7,-7 2,-4 3,0 -3,-4 -5,0'),
+  snared: pose('4,-15 2,-14 -1,-9 3,-11 5,-9 2,-10 4,-8 -4,-5 -8,-1 3,-7 2,-3'),
   kneel: pose('0,-13 0,-10 -1,-4 1,-7 2,-4 -1,-7 1,-4 2,-1 -2,0 3,0 -2,-1'),
   uparm: pose('0,-19 0,-16 0,-9 1,-12 2,-9 1,-19 1,-23 1,-5 2,0 -1,-5 -1,0'),
   // the referee
@@ -99,7 +100,7 @@ const PAIRS = {
   block: { a: ['lunge', -6, 1], d: ['sprawl', 3, -1], front: 'd', wig: ['grind', 'grind'] },
   escape: { a: ['stagger', -9, 1], d: ['up', 6, -1], wig: ['breathe', 'breathe'] },
   'grip:waist': { a: ['wrap', -3, 1], d: ['base', 1, 1], wig: ['grind', 'struggle'] },
-  'grip:leg': { a: ['single', -6, 1], d: ['hop', 5, -1], wig: ['grind', 'hop'] },
+  'grip:leg': { a: ['legDart', -4, 1], d: ['snared', 4, -1], wig: ['grind', 'struggle'] },
   'grip:head': { a: ['fha', -4, 1], d: ['fhd', 4, -1], wig: ['grind', 'struggle'] },
   'grip:arm': { a: ['wrap', -3, 1], d: ['base', 1, 1, -1], wig: ['grind', 'struggle'] },
   // the holds (T2), by the grip they come from, and their end states: the pin or the submission, fought to the last.
@@ -244,15 +245,15 @@ const HEADS = {
   owl: { at: [4, 6], art: ['...ss.....', '..ssss....', '.ssseeee..', 'ssseewwe..', 'sseewkkwe.', 'sseewkkwe.', 'ssseewwwww', 'sssseeeww.', '.ssseeew..', '..sssee...'] },
   hog: { at: [3, 4], art: ['.ee.........', 'eeeww.......', '.ewwwwww....', 'wwwwkwwwwwwe', 'wwwwwwwwwwke', 'wwwwwwwwwwwe', '.wwwwwwwww..', '..wwwww.....'] },
   fox: { at: [3, 5], art: ['.e..e.......', '.ee.ee......', '.eeeee......', 'eeeeeee.....', 'eeeekeeee...', 'eeeeeeeeeeek', 'wwwwwwwwww..', '.wwwwww.....'] },
-  ant: { at: [4, 5], art: ['......e....', '.....e.e...', '....e...e..', '..eeeee....', '.eeeeeee...', 'seeweeeee..', 'sseeeeeeee.', '.sseeeek.e.', '..sss..ee..'] },
-  yak: { at: [5, 6], art: ['.www.........', 'w...w........', 'w....eeee....', 'w...eeeeee...', '.wsseekeeee..', '..sseeeeeeee.', '...seeeeeeeee', '...ssseeeeew.', '...s.s.sss...'] },
+  ant: { at: [4, 6], art: ['....e...e..', '.....e...e.', '....e...e..', '..eeeee....', '.eeeeeee...', 'seeweeeee..', 'sseeeeeeee.', '.sseeeek.e.', '..sss..ee..'] },
+  yak: { at: [5, 8], art: ['..ww........', '...ww.......', '....ww......', '..sssww.....', '.sssssss....', 'sssssssss...', 'sseessswss..', 'sssessssss..', 'ssssssssseee', 'esssssssseek', 'e.ssess.eee.', '..e.e.s.....'] },
   emu: { at: [2, 8], art: ['.sss......', 'seees.....', 'eewewww...', 'eeeeewww..', '.eee......', '..ee......', '..ee......', '..ee......', '..ee......'] },
   olm: { at: [4, 3], art: ['e.e..........', '.e.wwwwww....', 'ee.wwwkwwwww.', '.ewwwwwwwwwww', 'e.wwwwwwkkkw.', '.e..wwwwwww..'] },
-  eel: { at: [5, 3], art: ['...eeeeee....', '.eeeeewkee...', 'eeeeeeeeeeee.', 'eeeeekwkwkwee', 'sseeeeeeeee..', '..sseeeeee...'] },
-  cod: { at: [5, 7], art: ['.e...........', '..ee.........', '...eee.......', '....eeee.....', '..eeeeeeee...', '.eeseeewwke..', 'eeseeeewwwee.', 'eeseeeeeeeekk', 'wwswwwwwwwkk.', '.wwwwwwwww...', '....w..w.....'] },
+  eel: { at: [5, 4], art: ['......eeee....', '...eeeeeee....', '.eeeeeeewke...', 'eeeeeeeeeeeeek', 'seeeekwkkwkkk.', 'sseeekkwkwwke.', 'sseeeeeeeeeeee', '.sseeeeeeee...'] },
+  cod: { at: [5, 6], art: ['.....eee......', '....eeeee.....', '...eeeee......', '..eeeeeeeee...', '.eeeeeeewkee..', 'eeesseeewwee..', 'eeeeseeeeeeekk', 'weeeseeeeeewk.', 'wwwwswwwwwwk..', '.wwwwwwwwk....', '.........w....'] },
   bat: { at: [4, 6], art: ['.ss.........', 'sess........', 'seess.......', '.sesss....s.', '.sssss....s.', 'sssssssss.s.', 'sssswssssss.', 'sssssssssss.', '.ssssssss...', '..sssss.....'] }, // (after a leaf-nosed bat: the big ear behind, the long snout, the nose leaf standing up)
-  asp: { at: [4, 3], art: ['.eeee..........', 'eeeeeee........', 'eeekeeeeee.....', 'eeeeeeeeeee....', 'ssseekkkkkkk...', '.sseeeeeewe....', '.........w.....'] },
-  fly: { at: [4, 5], art: ['k..k.k.....', '.k.k.k.....', '..keeek....', '.ssewewe...', 'sesewewew..', 'esewewewe..', 'sesewewew..', '.ssewewe...', '..seeeeee..', '.......ee..', '.......ee..'] },
+  asp: { at: [5, 4], art: ['..ssss........', 'ssssssssss....', 'sssssssssws.e.', 'sssssssssskse.', 'ssssssssssssse', 'eeeekkkkkkkkke', '.eeeeeeeeweee.', '.........w....'] },
+  fly: { at: [4, 5], art: ['k..k.k.....', '.k.k.k.....', '..keeek....', '.ssewewe...', 'sesewewew..', 'esewewewe..', 'sesewewew..', '.ssewewe...', '..seeesss..', '.......ss..', '.......ss..'] },
 };
 const INK = { k: K, w: W, e: E, s: S };
 // a head's pixels [dx, dy, colour] facing right, from its anchor; and smaller copies for the crowd (each cell of the
