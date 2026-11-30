@@ -55,7 +55,9 @@ function pieceForm(F) {
     const b = btn('', () => F.set(ks, k), `<b>${Fi.name}</b><p>${Fi.text}</p>`, `small fin-btn ${cur === k ? 'on' : ''}`); b.append(sw, h('small', { text: Fi.name })); return guided(b, 'build-option'); }));
   const made = (L, shine = true) => [h('span', { class: 'cap', text: t('gear.part.made') }), field('mat', mats(['look', 'mat'], L.mat, L.color), ['look', 'mat']), field('color', colour(['look', 'color'], L.color), ['look', 'color']),
     ...(shine ? [field('glint', F.check(['look', 'glint'], L.glint), ['look', 'glint']), field('sparkle', F.check(['look', 'sparkle'], L.sparkle), ['look', 'sparkle']),
-      ...('wear' in L ? [field('wear', F.check(['look', 'wear'], L.wear), ['look', 'wear'])] : [])] : [])];
+      // (how worn, and, worn, how: its colour faded, scuffed, torn where it is most worn)
+      ...('wear' in L ? [field('wear', F.range(['look', 'wear'], L.wear, { min: 0, max: 1, step: 0.05 }), ['look', 'wear']),
+        ...(L.wear > 0 ? ['wearFade', 'wearScuff', 'wearTear'].map((k) => field(k, F.range(['look', k], L[k], { min: 0, max: 1, step: 0.05 }), ['look', k])) : [])] : [])] : [])];
   // the emblem: a symbol, its colour (and, given `mats`, what it is made of)
   const emblem = (L, withMat) => [h('span', { class: 'cap', text: t('gear.part.emblem') }), field('symbol', F.select(['look', 'symbol', 'id'], syms, L.symbol?.id || null), ['look', 'symbol']),
     L.symbol ? field('symbolColor', colour(['look', 'symbol', 'color'], L.symbol.color), ['look', 'symbol', 'color']) : null,
@@ -101,7 +103,7 @@ export function gearMaker(key, redraw) {
         field('chain', h('span', { class: 'row wrap' }, check(['look', 'chain', 'on'], !!L.chain), ...(L.chain ? [select(['look', 'chain', 'mat'], matList.slice(1), L.chain.mat), colour(['look', 'chain', 'color'], L.chain.color)] : [])), ['look', 'chain']),
         ...(L.chain ? [field('links', bounded(['look', 'chain', 'links'], L.chain.links, 'links'), ['look', 'chain', 'links'])] : []),
         field('rivets', check(['look', 'rivets'], L.rivets), ['look', 'rivets'])]), ...(L.type === 'clip' ? [] : mark(L.mark))]
-      : [field('style', select(['look', 'style'], Object.entries(JACKET_STYLES), L.style), ['look', 'style']), field('sleeveless', check(['look', 'sleeveless'], L.sleeveless), ['look', 'sleeveless']), ...(L.sleeveless ? [] : [part('sleeves', L.sleeves)]), part('trim', L.trim),
+      : [field('style', select(['look', 'style'], Object.entries(JACKET_STYLES), L.style), ['look', 'style']), field('sleeveless', h('span', { class: 'row wrap' }, check(['look', 'sleeveless'], L.sleeveless), ...(L.sleeveless ? [h('label', { class: 'b-check' }, t('gear.f.torn'), check(['look', 'torn'], L.torn))] : [])), ['look', 'sleeveless']), ...(L.sleeveless ? [] : [part('sleeves', L.sleeves)]), part('trim', L.trim),
         // (its lining: a colour, what it is made of, a pattern on it in a second colour)
         field('lining', h('span', { class: 'row wrap' }, colour(['look', 'lining'], L.lining || '#000000'), select(['look', 'liningMat'], matList.slice(1), L.liningMat), select(['look', 'liningPattern'], Object.entries(SILK_PATTERNS), L.liningPattern),
           ...(L.liningPattern !== 'plain' ? [colour(['look', 'liningInk'], L.liningInk)] : [])), ['look', 'lining']), field('collar', select(['look', 'collar'], Object.entries(JACKET_COLLARS), L.collar), ['look', 'collar']),
@@ -228,7 +230,8 @@ function drinkMaker(i, redraw) {
     field('straw', h('span', { class: 'row wrap' }, check(['look', 'strawOn'], !!L.straw), ...(L.straw ? [colour(['look', 'straw'], L.straw)] : [])), ['look', 'straw']),
     field('garnish', h('span', { class: 'row wrap' }, select(['look', 'garnish'], opt(DRINK_GARNISHES), L.garnish), ...(L.garnish ? [colour(['look', 'garnishColor'], L.garnishColor)] : [])), ['look', 'garnish']),
     // (what is skewered, on what: up to three things on it, from the top; and what is dropped loose in it)
-    field('pick', h('span', { class: 'row wrap' }, select(['look', 'pick'], opt(DRINK_PICKS), L.pick), ...(L.pick === 'sword' || L.pick === 'umbrella' ? [colour(['look', 'pickColor'], L.pickColor)] : [])), ['look', 'pick']),
+    field('pick', h('span', { class: 'row wrap' }, select(['look', 'pick'], opt(DRINK_PICKS), L.pick), ...(L.pick && L.pick !== 'straw' ? [colour(['look', 'pickColor'], L.pickColor)] : []),
+      ...(L.pick === 'sword' || L.pick === 'pick' ? [select(['look', 'pickMat'], [[null, t(L.pick === 'sword' ? 'gear.pick.plastic' : 'gear.pick.wood')], ...Object.entries(FINISHES).map(([k, Fi]) => [k, Fi.name])], L.pickMat)] : [])), ['look', 'pick']),
     ...(L.pick ? [field('skewer', h('span', { class: 'row wrap' }, ...[0, 1, 2].map((k) => select(['look', 'skewer', k], opt(DRINK_BITS), L.skewer[k] || null))), ['look', 'skewer'])] : []),
     field('loose', h('div', { class: 'col' }, ...Object.entries(DRINK_BITS).map(([k, name]) => h('label', { class: 'row' }, h('span', { class: 'dim', text: name }), range(['look', 'loose', k], L.loose[k], 6)))), ['look', 'loose']),
     field('spice', h('span', { class: 'row wrap' }, range(['look', 'spice'], L.spice, 1, 0.05), ...(L.spice ? [colour(['look', 'spiceColor'], L.spiceColor)] : [])), ['look', 'spice']),

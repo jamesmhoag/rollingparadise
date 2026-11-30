@@ -1677,3 +1677,31 @@ its copies over (run.v 2).
   - **Spice**: fine grains on the bottom, sliding to the low side as the glass leans.
   - **Materials**: each is drawn as it is (lenticels, seeds, fibres, eyes, ribs, veins) on glossy skins or wet cut
     flesh. A cherry or an umbrella set as the garnish before is now on a pick.
+
+## Round 42: produce as it is, a cocktail sword, fine leather, wear in degrees, a still rim, a glass that glows
+
+- **Produce**: every fruit and vegetable surface takes a relief from its own drawing (bump: pores, seeds, fibres,
+  eyes, ribs), so the light falls on its shape. Cut flesh on the rim is juicy, letting a little light in and colouring
+  it.
+  - **Citrus slices**: segments packed with juice vesicles between white membranes, pith, and pored zest.
+  - **Cherries and tomatoes**: dimpled round the stem, under a glossy skin.
+  - **Pineapple wedge**: cut from a ring, core trimmed. Translucent gold flesh with fibres running out from the core
+    and a ring of the eyes' brown tips, a pale cut edge to its skin, and the skin's raised eyes. No leaves.
+- **Cocktail sword** (modelled on moulded plastic sword picks): a ball pommel, a ridged grip, a cross-guard with
+  scrolled arms, and a flat diamond-section blade tapering to a point. A pick or a sword can be any material in any
+  colour (`pickMat`; wood and moulded plastic by default).
+- **Fine leather** (`nappa`): smooth, supple, a fine tight grain and a soft sheen, as jackets are made of. A leather
+  jacket not set otherwise is made of it; pebbled leather stays.
+- **Sleeveless**: hemmed and stitched round its armholes, or torn off (`torn`).
+- **Wear** is an amount (0 to 1). It is hardest at the stress points, less from there to nothing in the hollows, and
+  only light over the open face. Colour, grain (the normal map rubbed flat) and sheen all wear. Worn at all, it can be
+  tuned:
+  - `wearFade`: how far the colour fades.
+  - `wearScuff`: how many scuffs and scratches.
+  - `wearTear`: ragged holes where it is most worn, frayed pale round their edges, what is under them showing.
+- **Residue**:
+  - Any glass with a film on it is seen through as a clear film, so the film shows front and back.
+  - The rim where the drink stood stays put, with the drips from it.
+  - The film over everything wet since spreads with tips, sloshes and sips, a faint line at its newest edge.
+- **Glow** lights its glass, if it can be seen through: the light caught in the walls, brightest along them and beside
+  the drink, fading above it. Its light inside is stronger and carries further.

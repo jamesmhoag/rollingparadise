@@ -136,9 +136,9 @@ function wearOf(geo) {
   for (let i = 0; i < n; i++) { const edge = 1 - Math.abs(N.getZ(i)), top = (out ? P.getZ(i) - lo : hi - P.getZ(i)) / span; w[i] = Math.min(1, Math.max(edge * 1.3, top ** 6 * 0.5)); }
   geo.setAttribute('wear', new T.Float32BufferAttribute(w, 1)); return geo;
 }
-const HIDES = ['leather', 'suede', 'croc', 'snake', 'dragon', 'vinyl', 'tape'];
+const HIDES = ['leather', 'nappa', 'suede', 'croc', 'snake', 'dragon', 'vinyl', 'tape'];
 function worn(grp, geo, mat) {
-  if (!geo.attributes.normal || !geo.attributes.position) return; wearOf(geo); const hide = HIDES.includes(mat) ? 1 : 0;
+  if (!geo.attributes.normal || !geo.attributes.position) return; wearOf(geo); const hide = HIDES.includes(mat) ? 1 : 0, w = { amt: WEAR.amt ?? 0.5, fade: WEAR.fade ?? 0.75, scuff: WEAR.scuff ?? 0.5, tear: WEAR.tear ?? 0 };
   grp.traverse((m) => { if (!m.isMesh || !m.material || m.material.userData.worn) return; const M = m.material, prev = M.onBeforeCompile, key = M.customProgramCacheKey?.() || '';
     M.userData.worn = true;
     M.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
@@ -147,20 +147,27 @@ function worn(grp, geo, mat) {
         float wh(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
         float wn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(mix(wh(i), wh(i + vec3(1, 0, 0)), f.x), mix(wh(i + vec3(0, 1, 0)), wh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(wh(i + vec3(0, 0, 1)), wh(i + vec3(1, 0, 1)), f.x), mix(wh(i + vec3(0, 1, 1)), wh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+        // (worn hardest at its stress points, its edges and seams and the tops of its swells, and from there less and
+        // less to nothing in its hollows; over the open face of it only lightly: in blotches, streaks, scratches, scuffs)
         float wornHere() { float blot = wn(vWearAt * 0.11) * 0.55 + wn(vWearAt * 0.37) * 0.3 + wn(vWearAt * 1.3) * 0.15;
           float scratch = smoothstep(0.93, 1.0, abs(sin(dot(vWearAt.xy, vec2(0.83, 0.55)) * 1.7 + wn(vWearAt * 0.2) * 9.0))) * step(0.55, wn(vWearAt * 0.05 + 3.0));
-          // (not even: some stretches of it hard worn and others nearly new, rubbed in streaks the way it is handled, scuffed in spots)
           float zone = smoothstep(0.28, 0.78, wn(vWearAt * 0.035 + 7.0)), streak = wn(vec3(vWearAt.x * 0.5, vWearAt.y * 0.06, vWearAt.z * 0.5) + 3.0);
           float scuff = smoothstep(0.88, 0.95, wn(vWearAt * 0.8 + 11.0)) * zone;
-          return clamp(smoothstep(0.3, 0.85, vWear * mix(0.25, 1.6, zone) + (blot - 0.5) * 0.9 + (streak - 0.5) * 0.5 * zone) + scratch * 0.5 * zone + scuff * 0.7, 0.0, 1.0); }
+          float stress = clamp(smoothstep(0.3, 0.85, vWear * mix(0.25, 1.6, zone) * (0.35 + 1.3 * W_AMT) + (blot - 0.5) * 0.9 + (streak - 0.5) * 0.5 * zone), 0.0, 1.0);
+          float face = W_AMT * 0.18 * smoothstep(0.35, 0.8, blot);
+          return clamp(max(stress, face) + (scratch * 0.5 * zone + scuff * 0.7) * W_SCUFF * (0.4 + W_AMT), 0.0, 1.0); }
+        // (torn where it is most worn, and most stressed, in a ragged hole with its threads frayed round it)
+        float tornHere(float k) { float at = W_TEAR * smoothstep(0.2, 0.65, vWear) * smoothstep(0.5, 0.95, k) * (0.5 + W_AMT); float rag = wn(vWearAt * 1.7) * 0.6 + wn(vWearAt * 6.0) * 0.4; return at - rag * 0.8; }
         ` + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
           float wornK = wornHere(); float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
           vec3 faded = ${hide ? 'mix(diffuseColor.rgb * 1.5 + vec3(0.05, 0.035, 0.02), vec3(lum) * 1.3 + vec3(0.06, 0.045, 0.03), 0.3)' : 'mix(diffuseColor.rgb, vec3(lum) * 1.2 + vec3(0.06), 0.6)'};
-          diffuseColor.rgb = mix(diffuseColor.rgb, faded, wornK * 0.75);`)
+          diffuseColor.rgb = mix(diffuseColor.rgb, faded, wornK * W_FADE);
+          { float tn = tornHere(wornK); if (tn > 0.0) discard; diffuseColor.rgb = mix(diffuseColor.rgb, ${hide ? 'faded * 1.15' : 'vec3(0.93, 0.9, 0.84)'}, smoothstep(-0.12, 0.0, tn) * step(0.001, W_TEAR)); }`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, min(1.0, roughnessFactor + 0.4), wornK);')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n'); };
-    M.customProgramCacheKey = () => `${key}|worn${hide}`; M.needsUpdate = true; });
+        .replace('#include <normal_fragment_maps>', 'vec3 wornBase = normal;\n#include <normal_fragment_maps>\n normal = normalize(mix(normal, wornBase, wornK * 0.85));'); // (its grain rubbed smooth where it is worn)
+      sh.fragmentShader = `#define W_AMT ${w.amt.toFixed(3)}\n#define W_FADE ${w.fade.toFixed(3)}\n#define W_SCUFF ${w.scuff.toFixed(3)}\n#define W_TEAR ${w.tear.toFixed(3)}\n` + sh.fragmentShader; };
+    M.customProgramCacheKey = () => `${key}|worn${hide}|${w.amt}|${w.fade}|${w.scuff}|${w.tear}`; M.needsUpdate = true; });
 }
 const lighter = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, '0')).join('');
 // the thread a colour is sewn with: darker on a light piece, lighter on a dark one
@@ -646,7 +653,7 @@ function jacketBuild(L) {
   // top-stitching: beside each armhole seam, round the hem, beside the front edge
   for (const s of [1, -1]) { const m = (pts) => (s > 0 ? pts : pts.map(([x, y]) => [64 - x, y]));
     all.add(run(m([[18.5, 12.6], [19.3, 17], [18.9, 22.4]])), run(m([[19, fh - (L.ribbed ? 5.4 : 1.6)], [25, fh - (L.ribbed ? 4.4 : 0.4)], [quarters ? 26.5 : 31, fh - (L.ribbed ? 3.9 : 0.1)]])));
-    if (bare) all.add(frayed(m, ply, L.color, CY));
+    if (bare) all.add(L.torn ? frayed(m, ply, L.color, CY) : run(m([[15.9, 12.4], [17, 17], [16.6, 22.4]]))); // (torn off: threads hanging; or hemmed, stitched round)
     else if (!cuffed) all.add(run(m([[4.1, 41.3], [7.2, 42.9], [10.6, 42.4]])));
     else if (L.cuff === 'band' && CF.cut.length > 1) all.add(run(m(CF.cut.map(([x, y]) => [x - ARM_UP[0] * 0.7, y - ARM_UP[1] * 0.7]))));
     // a tailored sleeve's buttons, on the back of it above the cuff, along the seam (none under a cuff)
@@ -692,7 +699,7 @@ function jacketBuild(L) {
 // lag times how far down the garment it hangs. → { set(x, y, z), lag }: the lag is set before each drawing.
 // How freely a material bends, from the softest (silk, fur, suede, velvet) to glass and metal, which do not bend at all;
 // leather and snakeskin about halfway.
-const DRAPE = { silk: 1, fur: 1, suede: 1, velvet: 1, wool: 0.8, denim: 0.7, canvas: 0.7, vinyl: 0.45, leather: 0.5, snake: 0.5, croc: 0.4, dragon: 0.35, tape: 0.35, paper: 0.3, plastic: 0.12, bone: 0.08, glass: 0, metal: 0, diamond: 0, sparkling: 0.1, glimmering: 0.1, swirling: 0.1 };
+const DRAPE = { silk: 1, fur: 1, suede: 1, velvet: 1, wool: 0.8, denim: 0.7, canvas: 0.7, vinyl: 0.45, leather: 0.5, nappa: 0.65, snake: 0.5, croc: 0.4, dragon: 0.35, tape: 0.35, paper: 0.3, plastic: 0.12, bone: 0.08, glass: 0, metal: 0, diamond: 0, sparkling: 0.1, glimmering: 0.1, swirling: 0.1 };
 const drapeOf = (mat) => DRAPE[mat] ?? (FINISHES[mat]?.kind === 'cloth' ? 0.7 : 0);
 // Each part hangs as its own cloth does, from where it hangs: the body from the hanger, each sleeve from its armhole
 // (its lag on top of the body's, nothing at the seam, all of it at the cuff), and a tie worn over an open coat from
@@ -1049,7 +1056,7 @@ export async function packStage(L, size) {
 const HELD = { wallet: 420, jacket: 560, drink: 360 };
 const MODELS = new Map(), queue = []; let busy = false;
 const keyOf = (spec) => `${spec.kind}|${JSON.stringify(spec.look)}|${spec.notes || 0}|${JSON.stringify(spec.slots || '')}`;
-const modelOf = (spec) => { const key = keyOf(spec); WEAR.on = spec.kind !== 'drink' && !!spec.look?.wear; if (!MODELS.has(key)) MODELS.set(key, spec.kind === 'wallet' ? withPulls(withRope(walletModel(spec.look, spec.notes || 0, spec.slots))) : spec.kind === 'drink' ? drinkModel(spec.look, (spec.notes || 0) / 100) : jacketModel(spec.look)); WEAR.on = false; return MODELS.get(key); };
+const modelOf = (spec) => { const key = keyOf(spec); WEAR.on = spec.kind !== 'drink' && spec.look?.wear > 0; Object.assign(WEAR, { amt: +spec.look?.wear || 0, fade: spec.look?.wearFade ?? 0.75, scuff: spec.look?.wearScuff ?? 0.5, tear: spec.look?.wearTear ?? 0 }); if (!MODELS.has(key)) MODELS.set(key, spec.kind === 'wallet' ? withPulls(withRope(walletModel(spec.look, spec.notes || 0, spec.slots))) : spec.kind === 'drink' ? drinkModel(spec.look, (spec.notes || 0) / 100) : jacketModel(spec.look)); WEAR.on = false; return MODELS.get(key); };
 // make these ready ahead of being shown (specs as embody takes): each is built, and drawn once so its shaders are compiled
 // pace(ms, kind): what to wait on between pieces; each thing is made in two, built and then drawn (see dice3d.preload)
 // a model as embody makes it (made once for its spec, then the same one): for a look at it outside the page's own (tests)

@@ -39,37 +39,59 @@ const cucFace = (flesh) => tex(`cucf${flesh}`, 256, (c, n, rnd) => { const m = n
 const cucRind = () => tex('cucr', 256, (c, n, rnd) => { c.fillStyle = '#2c5a1e'; c.fillRect(0, 0, n, n); for (let i = 0; i < 10; i++) { const x = (i / 10) * n + rnd() * 8; c.fillStyle = 'rgba(110,160,70,.45)'; c.fillRect(x, 0, 5 + rnd() * 6, n); }
   c.fillStyle = 'rgba(190,220,140,.7)'; for (let i = 0; i < 120; i++) { c.beginPath(); c.arc(rnd() * n, rnd() * n, 1 + rnd(), 0, 7); c.fill(); } });
 // a pineapple's flesh: its fibres running out from the core (at the wedge's point), paler there
-const pineFlesh = (flesh) => tex(`pinef${flesh}`, 256, (c, n, rnd) => { c.fillStyle = flesh; c.fillRect(0, 0, n, n); const g = c.createRadialGradient(n / 2, n, 4, n / 2, n, n * 0.4); g.addColorStop(0, mix(flesh, '#fff8d8', 0.75)); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, n, n);
-  for (let i = 0; i < 260; i++) { const a = -Math.PI / 2 + (rnd() - 0.5) * 2.2, q0 = n * (0.1 + rnd() * 0.5), q1 = q0 + n * (0.08 + rnd() * 0.25); c.strokeStyle = rnd() < 0.5 ? shade(flesh, 0.86) : mix(flesh, '#ffffff', 0.25); c.globalAlpha = 0.5; c.lineWidth = 0.8 + rnd();
-    c.beginPath(); c.moveTo(n / 2 + Math.cos(a) * q0, n + Math.sin(a) * q0); c.lineTo(n / 2 + Math.cos(a) * q1, n + Math.sin(a) * q1); c.stroke(); } c.globalAlpha = 1; }, [1 / 13, 1 / 13]);
+// (drawn about the fruit's middle at the bottom middle of the canvas, 1 px of the canvas to 1/36 of a drink px: the
+// wedge's own coordinates, so the fibres run out from its core and the ring of eyes' tips sits just in from its skin)
+const pineFlesh = (flesh) => tex(`pinef${flesh}`, 512, (c, n, rnd) => { const ox = n / 2, oy = n, k = n / 14.2; c.fillStyle = flesh; c.fillRect(0, 0, n, n);
+  const g = c.createRadialGradient(ox, oy, 0, ox, oy, k * 3.2); g.addColorStop(0, mix(flesh, '#fff6cf', 0.8)); g.addColorStop(1, 'rgba(255,246,207,0)'); c.fillStyle = g; c.fillRect(0, 0, n, n);
+  for (let i = 0; i < 900; i++) { const a = -Math.PI / 2 + (rnd() - 0.5) * 1.6, q0 = k * (1.2 + rnd() * 4.8), q1 = q0 + k * (0.4 + rnd() * 1.3); c.strokeStyle = rnd() < 0.55 ? shade(flesh, 0.8 + rnd() * 0.1) : mix(flesh, '#fffbe6', 0.3 + rnd() * 0.2);
+    c.globalAlpha = 0.55; c.lineWidth = 0.7 + rnd() * 1.3; c.beginPath(); c.moveTo(ox + Math.cos(a) * q0, oy + Math.sin(a) * q0); c.lineTo(ox + Math.cos(a) * q1, oy + Math.sin(a) * q1); c.stroke(); }
+  c.globalAlpha = 0.85; for (let i = 0; i < 40; i++) { const a = -Math.PI / 2 + (i / 40 - 0.5) * 1.5 + (rnd() - 0.5) * 0.02, q = k * (5.85 + rnd() * 0.2); c.fillStyle = '#6a4a1c'; c.beginPath(); c.ellipse(ox + Math.cos(a) * q, oy + Math.sin(a) * q, 3.2, 2, a, 0, 7); c.fill(); }
+  c.globalAlpha = 1; }, [1 / 14.2, 1 / 14.2]);
 // a pineapple's rind: its eyes in a diamond lattice, each a dark pit with a gold rim
-const pineRind = () => tex('piner', 256, (c, n) => { c.fillStyle = '#7a5822'; c.fillRect(0, 0, n, n); const s = n / 6;
-  for (let i = -1; i < 8; i++) for (let j = -1; j < 8; j++) { const x = i * s + (j % 2 ? s / 2 : 0), y = j * s * 0.62; c.fillStyle = '#b88a35'; c.beginPath(); c.moveTo(x, y - s * 0.32); c.lineTo(x + s * 0.48, y); c.lineTo(x, y + s * 0.32); c.lineTo(x - s * 0.48, y); c.closePath(); c.fill();
-    c.fillStyle = '#4a3410'; c.beginPath(); c.ellipse(x, y, s * 0.14, s * 0.1, 0, 0, 7); c.fill(); c.fillStyle = '#2a1c08'; c.beginPath(); c.arc(x, y, s * 0.05, 0, 7); c.fill(); } });
+// (each eye a raised, many-sided boss, gold-green at its rim going brown, its spiky tip dark and sunk; the seams between)
+const pineRind = () => tex('piner', 512, (c, n, rnd) => { c.fillStyle = '#3e2a10'; c.fillRect(0, 0, n, n); const s = n / 5;
+  for (let j = -1; j < 10; j++) for (let i = -1; i < 7; i++) { const x = i * s + (j % 2 ? s / 2 : 0), y = j * s * 0.56, g = c.createRadialGradient(x, y - s * 0.08, s * 0.05, x, y, s * 0.46);
+    g.addColorStop(0, '#d9b45a'); g.addColorStop(0.55, rnd() < 0.5 ? '#a8823a' : '#9a8a3a'); g.addColorStop(1, '#5a3e16'); c.fillStyle = g;
+    c.beginPath(); for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + Math.PI / 6; c.lineTo(x + Math.cos(a) * s * 0.46, y + Math.sin(a) * s * 0.33); } c.closePath(); c.fill();
+    c.fillStyle = '#24170a'; c.beginPath(); c.moveTo(x, y + s * 0.02); c.lineTo(x - s * 0.08, y - s * 0.16); c.lineTo(x + s * 0.08, y - s * 0.16); c.closePath(); c.fill(); } });
 // celery: its ribs down its length, darker in their grooves
 const celeryTex = (base) => tex(`cel${base}`, 256, (c, n, rnd) => { c.fillStyle = base; c.fillRect(0, 0, n, n); for (let i = 0; i < 16; i++) { const x = (i / 16) * n; c.fillStyle = shade(base, 0.78); c.fillRect(x, 0, 2 + rnd() * 2, n); c.fillStyle = mix(base, '#f4ffe0', 0.3); c.fillRect(x + 6, 0, 3, n); } }, [0.35, 0.06]);
 // a leaf: its green, a pale midrib and veins off it (for a shape drawn in the unit square, its stalk at the bottom middle)
 const leafTex = (base) => tex(`leaf${base}`, 256, (c, n) => { c.fillStyle = base; c.fillRect(0, 0, n, n); c.strokeStyle = mix(base, '#e8ffd0', 0.45); c.lineWidth = 4; c.beginPath(); c.moveTo(n / 2, n); c.lineTo(n / 2, 10); c.stroke(); c.lineWidth = 2;
   for (let i = 1; i < 7; i++) { const y = n - i * 34; for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(n / 2, y); c.quadraticCurveTo(n / 2 + sx * 30, y - 14, n / 2 + sx * 90, y - 40); c.stroke(); } } });
-// (the materials: a glossy skin, cut flesh (wet), a matte one)
-const glossy = (map, o = {}) => new T.MeshPhysicalMaterial({ map, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.12, ...o });
-const wet = (map, o = {}) => new T.MeshPhysicalMaterial({ map, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.3, sheen: 0.25, sheenColor: new T.Color(0xffffff), ...o });
+// Each surface's relief, from its own drawing: a height map (its light parts standing, its dark parts sunk: pores,
+// pits, seeds, fibres, grooves), softened a little, read as a bump map by its material, so the room's light falls on
+// the surface's own shape and nothing is painted on.
+const RELIEF = new Map();
+function relief(t, invert = false) {
+  const key = t.uuid + invert; if (RELIEF.has(key)) return RELIEF.get(key); const src = t.image, n = src.width, cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d');
+  c.filter = 'grayscale(1) blur(0.6px)'; c.drawImage(src, 0, 0); c.filter = 'none'; if (invert) { c.globalCompositeOperation = 'difference'; c.fillStyle = '#fff'; c.fillRect(0, 0, n, n); }
+  const b = new T.CanvasTexture(cv); b.wrapS = b.wrapT = T.RepeatWrapping; b.repeat.copy(t.repeat); b.offset.copy(t.offset); RELIEF.set(key, b); return b;
+}
+// (the materials: a glossy skin, cut flesh (wet, and a little of the light let into it), each with its relief)
+const glossy = (map, o = {}, bump = 0.6) => new T.MeshPhysicalMaterial({ map, bumpMap: relief(map), bumpScale: bump, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.08, ...o });
+const wet = (map, o = {}, bump = 0.8) => new T.MeshPhysicalMaterial({ map, bumpMap: relief(map), bumpScale: bump, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.22, sheen: 0.2, sheenColor: new T.Color(0xffffff), ...o });
+// (flesh cut open on the rim: juice in it, the light let a little way in and coloured by it)
+const juicy = (map, tint, o = {}) => wet(map, { transmission: 0.3, thickness: 1.2, attenuationColor: new T.Color(tint), attenuationDistance: 2.5, ior: 1.36, ...o }, 1.1);
 
 // ---------- the bits: a cherry, an olive, a cherry tomato, a cocktail onion, a piece of cucumber ----------
 // Each upright (+y up), its middle at its origin; userData.r: about how round it is (for a heap), .len: how long it is
 // along +y (for a skewer).
 export function bit(kind, L, i = 0) {
   T = three(); const g = new T.Group();
-  if (kind === 'cherry') { const r = 1.7, s = new T.SphereGeometry(r, 36, 26); s.scale(1, 0.92, 1); g.add(new T.Mesh(s, glossy(skinTex('#8c0a1c', 0.3), { roughness: 0.16 })));
+  // (a round fruit's skin pulled in round its stem: a dimple at the top, and a soft crease down one side)
+  const dimpled = (s, r, deep, crease = 0) => { const P = s.attributes.position, v = new T.Vector3(); for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k); const q = Math.hypot(v.x, v.z) / r, top = Math.max(0, v.y / r);
+      v.y -= deep * r * Math.exp(-((q / 0.32) ** 2)) * top; if (crease) v.multiplyScalar(1 - crease * Math.exp(-((Math.atan2(v.z, v.x) / 0.18) ** 2))); P.setXYZ(k, v.x, v.y, v.z); } s.computeVertexNormals(); return s; };
+  if (kind === 'cherry') { const r = 1.7, s = dimpled(new T.SphereGeometry(r, 48, 36), r, 0.28, 0.03); s.scale(1, 0.94, 1); g.add(new T.Mesh(s, glossy(skinTex('#7a0716', 0.25), { roughness: 0.3, clearcoatRoughness: 0.04, sheen: 0.15, sheenColor: new T.Color('#ff5a6a') }, 0.25)));
     const stem = new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0, r * 0.8, 0), new T.Vector3(0.3, r + 1.4, 0.1), new T.Vector3(1.2, r + 3, 0.4)]), 16, 0.13, 8); g.add(new T.Mesh(stem, new T.MeshStandardMaterial({ color: '#5b3a1c', roughness: 0.7 })));
     Object.assign(g.userData, { r: r * 0.95, len: 2 * r }); }
-  if (kind === 'tomato') { const r = 1.9, s = new T.SphereGeometry(r, 36, 26); s.scale(1, 0.86, 1); g.add(new T.Mesh(s, glossy(skinTex('#d4291a', 0.2), { roughness: 0.2 })));
-    const leafM = new T.MeshStandardMaterial({ color: '#3f7a2a', roughness: 0.6, side: T.DoubleSide }); for (let k = 0; k < 5; k++) { const l = new T.SphereGeometry(0.9, 10, 6); l.scale(1, 0.12, 0.34); l.translate(0.8, 0, 0); const m = new T.Mesh(l, leafM); m.position.y = r * 0.84; m.rotation.set(0, (k / 5) * Math.PI * 2 + i, -0.35); g.add(m); }
+  if (kind === 'tomato') { const r = 1.9, s = dimpled(new T.SphereGeometry(r, 48, 36), r, 0.18); s.scale(1, 0.86, 1); g.add(new T.Mesh(s, glossy(skinTex('#cf2617', 0.15), { roughness: 0.28, clearcoatRoughness: 0.05 }, 0.2)));
+    const leafM = new T.MeshPhysicalMaterial({ map: leafTex('#3f7a2a'), bumpMap: relief(leafTex('#3f7a2a')), bumpScale: 0.6, roughness: 0.7, sheen: 0.8, sheenRoughness: 0.6, sheenColor: new T.Color('#a8d890'), side: T.DoubleSide }); for (let k = 0; k < 5; k++) { const l = new T.SphereGeometry(0.9, 10, 6); l.scale(1, 0.12, 0.34); l.translate(0.8, 0, 0); const m = new T.Mesh(l, leafM); m.position.y = r * 0.84; m.rotation.set(0, (k / 5) * Math.PI * 2 + i, -0.35); g.add(m); }
     const nub = new T.CylinderGeometry(0.14, 0.18, 0.7, 8); nub.translate(0, r * 0.86 + 0.35, 0); g.add(new T.Mesh(nub, leafM)); Object.assign(g.userData, { r: r * 0.92, len: 2 * r * 0.86 }); }
   if (kind === 'onion') { const r = 1.35, P = [[0, -r * 1.02], [r * 0.5, -r * 0.92], [r * 0.9, -r * 0.45], [r, 0.05], [r * 0.85, r * 0.55], [r * 0.45, r * 1.0], [r * 0.12, r * 1.32], [0, r * 1.42]];
     const s = new T.LatheGeometry(new T.SplineCurve(P.map(([x, y]) => new T.Vector2(x, y))).getPoints(28), 36); s.computeVertexNormals();
-    g.add(new T.Mesh(s, new T.MeshPhysicalMaterial({ map: onionTex(), roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.2, sheen: 0.6, sheenColor: new T.Color('#ffffff'), transmission: 0.15, thickness: 1 }))); Object.assign(g.userData, { r: r * 1.05, len: r * 2.4 }); }
-  if (kind === 'olive') { const s = new T.SphereGeometry(1.5, 30, 22); s.scale(1, 1.3, 1); g.add(new T.Mesh(s, glossy(skinTex('#6f8f2e', 0.2), { roughness: 0.3 })));
+    g.add(new T.Mesh(s, new T.MeshPhysicalMaterial({ map: onionTex(), bumpMap: relief(onionTex()), bumpScale: 0.5, roughness: 0.26, clearcoat: 0.8, clearcoatRoughness: 0.15, sheen: 0.7, sheenColor: new T.Color('#ffffff') }))); Object.assign(g.userData, { r: r * 1.05, len: r * 2.4 }); }
+  if (kind === 'olive') { const s = new T.SphereGeometry(1.5, 30, 22); s.scale(1, 1.3, 1); g.add(new T.Mesh(s, glossy(skinTex('#6f8f2e', 0.2), { roughness: 0.34, clearcoatRoughness: 0.1 }, 0.3)));
     const pim = new T.SphereGeometry(0.62, 14, 10); pim.scale(1, 0.6, 1); pim.translate(0, 1.82, 0); g.add(new T.Mesh(pim, wet(skinTex('#d8341f', 0)))); Object.assign(g.userData, { r: 1.6, len: 3.9 }); }
   if (kind === 'cucumber') { const r = 2.2, s = new T.CylinderGeometry(r, r, 0.9, 40); g.add(new T.Mesh(s, [wet(cucRind()), wet(cucFace('#cfeaa2')), wet(cucFace('#cfeaa2'))])); g.rotation.set(0.18 * Math.sin(i * 2.1), i * 1.3, 0.14 * Math.cos(i * 1.7)); Object.assign(g.userData, { r: r * 0.8, len: 0.9 }); }
   return g;
@@ -95,9 +117,9 @@ export function spiceGrains(L, V, B, live) {
 export function garnish(L, V, B, straw) {
   T = three(); const g = new T.Group(), R = B.lip[0], y = B.lip[1], dip = B.drink ? B.level + 4 : V.floor - 3;
   // a slice of fruit or cucumber cut onto the rim: a disc, its faces the cut flesh, its edge the rind
-  const slice = (face, rind, rad = 4.6) => { const m = new T.Mesh(new T.CylinderGeometry(rad, rad, 0.8, 48), [wet(rind), wet(face), wet(face)]); m.rotation.set(Math.PI / 2, 0.5, 0.5); return at(m, R - 0.5, y - 1.2, 0); };
-  if (FRUIT[L.garnish]) { const flesh = L.garnishColor, rindC = mix(flesh, FRUIT[L.garnish][1], 0.5); g.add(slice(fruitFace(flesh, shade(rindC, 0.85)), skinTex(shade(rindC, 0.85), 0.8))); }
-  if (L.garnish === 'cucumber') g.add(slice(cucFace(L.garnishColor), cucRind(), 4.2));
+  const slice = (face, rind, tint, rad = 4.6) => { const m = new T.Mesh(new T.CylinderGeometry(rad, rad, 0.8, 64), [glossy(rind, { roughness: 0.4, clearcoat: 0.6 }, 1.2), juicy(face, tint), juicy(face, tint)]); m.rotation.set(Math.PI / 2, 0.5, 0.5); return at(m, R - 0.5, y - 1.2, 0); };
+  if (FRUIT[L.garnish]) { const flesh = L.garnishColor, rindC = shade(mix(flesh, FRUIT[L.garnish][1], 0.5), 0.85); g.add(slice(fruitFace(flesh, rindC), skinTex(rindC, 0.8), flesh)); }
+  if (L.garnish === 'cucumber') g.add(slice(cucFace(L.garnishColor), cucRind(), L.garnishColor, 4.2));
   if (L.garnish === 'pineapple') g.add(pineapple(L.garnishColor, R, y));
   if (L.garnish === 'mint') for (let i = 0; i < 6; i++) { const leaf = new T.SphereGeometry(2, 16, 10); leaf.scale(1, 0.25, 0.55); const m = at(body(leaf, 'velvet', i % 2 ? L.garnishColor : mix(L.garnishColor, '#ffffff', 0.2)), R * 0.35 + Math.cos(i * 1.7) * 2, y - 1.5 - (i % 3) * 1.2, Math.sin(i * 1.7) * 2); m.rotation.set(i, i * 0.7, 0.6 + i * 0.3); g.add(m); }
   if (L.garnish === 'celery') g.add(celery(L.garnishColor, [-R * 0.25, Math.min(V.floor - 2, dip + 6), -1.5], [-R - 2.5, y - 13, 0.5]));
@@ -105,20 +127,34 @@ export function garnish(L, V, B, straw) {
   return g;
 }
 const FRUIT = { lemon: ['#ffe45c', '#f2c200'], lime: ['#a7e26a', '#3c9a2e'], orange: ['#ffad45', '#f07a12'] };
+// A citrus slice's cut face: the zest (its pores), the white pith, and the segments, each packed with juice vesicles
+// (small teardrops pointing to the middle, each a little lighter or deeper) between thin white membranes, round a
+// white core
 function fruitFace(flesh, rind) {
-  return tex(`fruit${flesh}${rind}`, 128, (c) => { const m = 64; c.fillStyle = rind; c.beginPath(); c.arc(m, m, 63, 0, 7); c.fill(); c.fillStyle = '#fbf6e4'; c.beginPath(); c.arc(m, m, 56, 0, 7); c.fill();
-    for (let i = 0; i < 10; i++) { const a0 = (i / 10) * Math.PI * 2 + 0.05, a1 = ((i + 1) / 10) * Math.PI * 2 - 0.05; c.fillStyle = flesh; c.beginPath(); c.moveTo(m + Math.cos((a0 + a1) / 2) * 6, m + Math.sin((a0 + a1) / 2) * 6); c.arc(m, m, 52, a0, a1); c.closePath(); c.fill(); }
-    c.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 40; i++) { const a = i * 2.4, q = 14 + (i * 7) % 34; c.fillRect(m + Math.cos(a) * q, m + Math.sin(a) * q, 2, 4); } });
+  return tex(`fruit${flesh}${rind}`, 512, (c, n, rnd) => { const m = n / 2, R = m - 2; c.fillStyle = rind; c.beginPath(); c.arc(m, m, R, 0, 7); c.fill();
+    c.fillStyle = shade(rind, 0.8); for (let i = 0; i < 260; i++) { const a = rnd() * 7, q = R - 2 - rnd() * 9; c.beginPath(); c.arc(m + Math.cos(a) * q, m + Math.sin(a) * q, 0.8 + rnd(), 0, 7); c.fill(); }
+    c.fillStyle = '#f7f1dc'; c.beginPath(); c.arc(m, m, R - 13, 0, 7); c.fill(); const N = 10, inner = R - 22;
+    for (let i = 0; i < N; i++) { const a0 = (i / N) * Math.PI * 2 + 0.035, a1 = ((i + 1) / N) * Math.PI * 2 - 0.035; c.save(); c.beginPath(); c.moveTo(m + Math.cos((a0 + a1) / 2) * 14, m + Math.sin((a0 + a1) / 2) * 14); c.arc(m, m, inner, a0, a1); c.closePath(); c.clip();
+      c.fillStyle = flesh; c.fill();
+      for (let k = 0; k < 150; k++) { const a = a0 + rnd() * (a1 - a0), q = 18 + rnd() * (inner - 20), L2 = 7 + rnd() * 12; c.fillStyle = rnd() < 0.5 ? mix(flesh, '#ffffff', 0.22 + rnd() * 0.15) : shade(flesh, 0.86 + rnd() * 0.08); c.globalAlpha = 0.75;
+        c.beginPath(); c.ellipse(m + Math.cos(a) * q, m + Math.sin(a) * q, L2 / 2, 2 + rnd() * 1.6, a, 0, 7); c.fill(); }
+      c.globalAlpha = 1; c.restore(); }
+    c.fillStyle = '#f7f1dc'; c.beginPath(); c.arc(m, m, 15, 0, 7); c.fill(); });
 }
-// a wedge of pineapple notched onto the rim: its point (the core) down inside the glass, its rind up and out, a leaf
-// of its crown left on it
+// A wedge of pineapple, cut from a ring of the fruit and notched onto the rim: its flesh (translucent gold, its fibres
+// running out from where the core was cut away, a ring of the eyes' brown tips in it near the skin), the skin round
+// its outside edge in its lattice of eyes, the core's end cut flat at its point (which hangs inside the glass)
 function pineapple(flesh, R, y) {
-  const Rw = 6.6, half = 0.42, sh = new T.Shape(); sh.moveTo(0, 0); sh.absarc(0, 0, Rw, Math.PI / 2 - half, Math.PI / 2 + half, false); sh.lineTo(0, 0);
-  const w = new T.ExtrudeGeometry(sh, { depth: 3, bevelEnabled: true, bevelSize: 0.15, bevelThickness: 0.15, bevelSegments: 2, curveSegments: 28 }); w.translate(0, 0, -1.5);
-  const g = new T.Group(); g.add(new T.Mesh(w, wet(pineFlesh(flesh), { clearcoat: 0.6, sheen: 0 })));
-  const rind = new T.CylinderGeometry(Rw + 0.24, Rw + 0.24, 3.35, 28, 1, true, Math.PI - half, 2 * half); rind.rotateX(Math.PI / 2); g.add(new T.Mesh(rind, new T.MeshStandardMaterial({ map: pineRind(), roughness: 0.75, side: T.DoubleSide })));
-  for (const [a, k] of [[-0.25, 1], [0.1, 0.8]]) { const l = new T.ConeGeometry(0.45, 5.5 * k, 6); l.scale(1, 1, 0.25); l.translate(0, 2.75 * k, 0); const m = new T.Mesh(l, new T.MeshStandardMaterial({ color: '#4f8a3a', roughness: 0.55 })); m.position.set(Math.sin(a) * Rw, Math.cos(a) * Rw, 0); m.rotation.z = -a - 0.3; g.add(m); }
-  g.rotation.set(0, -0.75, -0.6); return at(g, R - 1.6, y + 2.4, 0.6); // (turned a little, its rind showing as well as its face)
+  const Rw = 6.4, Rc = 1.3, half = 0.36, Rr = Rw + 0.55, sh = new T.Shape(); sh.absarc(0, 0, Rw, Math.PI / 2 - half, Math.PI / 2 + half, false); sh.absarc(0, 0, Rc, Math.PI / 2 + half, Math.PI / 2 - half, true); sh.closePath();
+  const w = new T.ExtrudeGeometry(sh, { depth: 2.8, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 2, curveSegments: 32 }); w.translate(0, 0, -1.4);
+  const g = new T.Group(), fl = pineFlesh(flesh); fl.offset.set(0.5, 0); g.add(new T.Mesh(w, juicy(fl, flesh, { clearcoat: 0.8, transmission: 0.1 })));
+  // (the skin: a band round the outside, its edges where it was cut showing its pale inner layer)
+  const band = new T.Shape(); band.absarc(0, 0, Rr, Math.PI / 2 - half, Math.PI / 2 + half, false); band.absarc(0, 0, Rw - 0.05, Math.PI / 2 + half, Math.PI / 2 - half, true); band.closePath();
+  const bg = new T.ExtrudeGeometry(band, { depth: 2.8, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 1, curveSegments: 32 }); bg.translate(0, 0, -1.4);
+  g.add(new T.Mesh(bg, new T.MeshPhysicalMaterial({ color: '#c99a4a', roughness: 0.6, bumpMap: relief(fl), bumpScale: 0.6 })));
+  const skin = new T.CylinderGeometry(Rr + 0.16, Rr + 0.16, 3.05, 40, 1, true, Math.PI - half, 2 * half); skin.rotateX(Math.PI / 2); const rt = pineRind();
+  g.add(new T.Mesh(skin, new T.MeshPhysicalMaterial({ map: rt, bumpMap: relief(rt), bumpScale: 2.2, roughness: 0.78, sheen: 0.2, sheenColor: new T.Color('#e8c070'), side: T.DoubleSide })));
+  g.rotation.set(0, -0.4, -0.6); return at(g, R - 1.4, y + 2.2, 0.6); // (turned a little, its skin showing as well as its face)
 }
 // a stalk of celery stood in the drink, leaning on the rim: its ribbed U of a stalk, and its leaves left on at the top
 function celery(color, foot, top) {
@@ -134,6 +170,22 @@ function celery(color, foot, top) {
     s.position.set(0, len, 0); s.rotation.set(0.25 * Math.sin(k * 1.9), k * 1.4, a); g.add(s); }
   return pointTo(g, foot, top);
 }
+// A cocktail sword, as they are moulded: a ball of a pommel, a grip ringed with ridges, a cross-guard whose arms curl
+// back in scrolls toward the blade, and a flat blade, diamond across with a ridge down its middle, tapering from the
+// guard to a sharp point. Its +y runs down it from the pommel (len: from the pommel to the tip). → its parts
+function sword(len, made) {
+  const parts = [made(new T.SphereGeometry(0.55, 18, 14))];
+  // (the grip: a little narrower in the middle, ringed)
+  const grip = []; for (let k = 0; k <= 24; k++) { const t = k / 24, yy = 0.45 + t * 2.5; grip.push(new T.Vector2(0.3 + 0.05 * Math.cos(t * Math.PI * 2) * 0 - 0.04 * Math.sin(t * Math.PI) + 0.05 * Math.abs(Math.sin(t * Math.PI * 5)), yy)); }
+  parts.push(made(new T.LatheGeometry(grip, 16)));
+  // (the guard: a bar across, swelling at its middle, each arm curling back toward the blade in a scroll)
+  const arm = (s) => new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0, 3.15, 0), new T.Vector3(s * 0.9, 3.1, 0), new T.Vector3(s * 1.65, 3.25, 0), new T.Vector3(s * 1.95, 3.7, 0), new T.Vector3(s * 1.7, 4.05, 0), new T.Vector3(s * 1.4, 3.8, 0)]), 30, 0.2, 8);
+  const boss = new T.SphereGeometry(0.42, 14, 10); boss.scale(1.3, 0.9, 0.8); boss.translate(0, 3.15, 0); parts.push(made(arm(1)), made(arm(-1)), made(boss));
+  // (the blade: four flat faces meeting at its edges and down its ridge, from a short square shoulder to the point)
+  const top = 3.45, prof = [new T.Vector2(0, top), new T.Vector2(1.0, top)]; for (let k = 1; k <= 20; k++) { const t = k / 20; prof.push(new T.Vector2(1.0 * (1 - t) ** 0.9 * (t < 0.08 ? 1 : 1 - 0.04 * t), top + 0.25 + t * (len - top - 0.25))); }
+  let blade = new T.LatheGeometry(prof, 4, 0, Math.PI * 2); blade.scale(1, 1, 0.3); blade = blade.toNonIndexed(); blade.computeVertexNormals(); parts.push(made(blade));
+  return parts;
+}
 // what is skewered, on what: a cocktail pick, a plastic sword (in its colour), a paper umbrella's pick, or the straw.
 // The bits go on it from the top, one after another, their middles on its line.
 function skewer(L, R, y, dip, straw) {
@@ -144,10 +196,10 @@ function skewer(L, R, y, dip, straw) {
     from = top; to = [straw.cx, straw.cy, straw.z]; const used = bits.reduce((a, b) => a + b.userData.len + 0.2, 0); start = Math.max(1.5, (y - 1 - top[1]) / c - used); }
   else { from = [R * 0.85, y - 11, 1.4]; to = [R * 0.05, dip, 0];
     const len = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]), shaft = new T.Group();
-    if (L.pick === 'pick') { const p = new T.CylinderGeometry(0.2, 0.14, len, 10); p.translate(0, len / 2, 0); shaft.add(new T.Mesh(p, wood)); const knot = new T.SphereGeometry(0.55, 14, 10); shaft.add(new T.Mesh(knot, wood)); start = 1.6; }
-    if (L.pick === 'sword') { const hilt = new T.CylinderGeometry(0.42, 0.42, 3.2, 12); hilt.translate(0, 1.6, 0); const pom = new T.SphereGeometry(0.62, 14, 10), guard = new T.BoxGeometry(3.2, 0.5, 0.7); guard.translate(0, 3.45, 0);
-      const bl = new T.Shape(); bl.moveTo(-0.42, 0); bl.lineTo(0.42, 0); bl.lineTo(0.28, len - 5.2); bl.lineTo(0, len - 3.7); bl.lineTo(-0.28, len - 5.2); bl.closePath(); const blade = new T.ExtrudeGeometry(bl, { depth: 0.22, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 1 }); blade.translate(0, 3.7, -0.11);
-      for (const geo of [hilt, pom, guard, blade]) shaft.add(new T.Mesh(geo, plastic)); start = 5.2; }
+    // (a pick and a sword are of what they are set to be made of, in their colour: a wooden pick, a plastic sword, or gold, glass...)
+    const made = (geo) => body(geo, L.pickMat || (L.pick === 'pick' ? 'bone' : 'plastic'), L.pickColor);
+    if (L.pick === 'pick') { const p = new T.CylinderGeometry(0.2, 0.12, len, 10); p.translate(0, len / 2, 0); shaft.add(made(p)); const knot = new T.TorusGeometry(0.45, 0.16, 8, 18); knot.translate(0, -0.35, 0); shaft.add(made(knot), made(new T.SphereGeometry(0.3, 10, 8))); start = 1.6; }
+    if (L.pick === 'sword') shaft.add(...sword(len, made)), start = 5.4;
     if (L.pick === 'umbrella') { const u = new T.Group(), cone = new T.ConeGeometry(7.2, 3, 24, 1, true); cone.translate(0, -1.5, 0); cone.rotateX(Math.PI); /* (its point at the pick's top, open below it) */ const paper = body(cone, 'paper', L.pickColor); paper.traverse((m) => { if (m.material) m.material.side = T.DoubleSide; }); u.add(paper);
       for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, rib = new T.CylinderGeometry(0.12, 0.12, 7.4, 5); rib.translate(0, 3.7, 0); const m = new T.Mesh(rib, wood); m.rotation.set(0, -a, -(Math.PI / 2 - 0.38)); m.position.y = -0.2; u.add(m); }
       const p = new T.CylinderGeometry(0.24, 0.24, len, 10); p.translate(0, len / 2, 0); u.add(new T.Mesh(p, wood), new T.Mesh(new T.SphereGeometry(0.45, 10, 8), wood)); shaft.add(u); start = 6.5; }

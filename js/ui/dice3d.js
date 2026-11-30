@@ -238,6 +238,8 @@ function materialOf(mat, maps, base) {
     case 'bone': return new T.MeshPhysicalMaterial({ ...common, color: maps.map ? 0xffffff : c, roughness: 0.55, sheen: 0.5, sheenColor: new T.Color(0xfff2d6), clearcoat: 0.15, clearcoatRoughness: 0.4 });
     // cloth and hide: the weave or grain is the surface's own relief (maps.normalMap from grainMap), the colour its dye
     case 'leather': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.35, sheen: 0.25, sheenColor: lift(c, 0.4), normalScale: new T.Vector2(0.9, 0.9) });
+    // fine leather: smooth and supple, as clothes are made of: a fine tight grain, a soft sheen
+    case 'nappa': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 0.38, clearcoat: 0.45, clearcoatRoughness: 0.3, sheen: 0.35, sheenColor: lift(c, 0.35), normalScale: new T.Vector2(0.55, 0.55) });
     case 'suede': return new T.MeshPhysicalMaterial({ ...common, color: c, roughness: 1, sheen: 1, sheenRoughness: 0.9, sheenColor: lift(c, 0.5), normalScale: new T.Vector2(0.5, 0.5) });
     case 'velvet': return new T.MeshPhysicalMaterial({ ...common, color: new T.Color(c).multiplyScalar(0.55), roughness: 1, sheen: 1, sheenRoughness: 0.35, sheenColor: lift(c, 0.55), normalScale: new T.Vector2(0.35, 0.35) });
     // silk: a soft lustre in its own colour (a sheen of its dye, a little brighter where the light runs along the weave),
@@ -386,6 +388,8 @@ function lapped(u, v, { f, R, L, W, keel, point, seed }) {
 const GRAIN = {
   // pebbles: the distance to the nearest of scattered points
   leather: (u, v) => { let h = 1; for (let k = 0; k < 3; k++) h = Math.min(h, near(u, v, 9 + k * 7, 1 + k, 2 + k)[0] * (1 + k * 0.6)); return h; },
+  // fine leather: tiny shallow pores close together and the faint crinkle of a supple hide, nothing pebbled
+  nappa: (u, v) => 0.75 * Math.min(1, near(u, v, 46, 31, 37)[0] * 1.6) + 0.25 * near(u, v, 14, 33, 39)[0],
   suede: (u, v) => cell(Math.floor(u * 180), Math.floor(v * 180), 1) * 0.5,
   velvet: (u, v) => cell(Math.floor(u * 220), Math.floor(v * 90), 3) * 0.35,
   silk: (u, v) => 0.5 + 0.12 * Math.sin((u * 2 + v) * Math.PI * 2 * 90), // a satin weave: fine floats running one way, too fine to see but in how it catches the light (no broad waves: those would be light painted on)
@@ -441,10 +445,10 @@ function heightOf(mat) {
 }
 // how deep each grain's relief stands (its slope at full height, per tile), how rough its high and its low points are,
 // and how much its hollows are shut away from the light
-const BUMP = { dragon: 3.4, tape: 1.3, leather: 1.5, suede: 0.7, velvet: 0.6, silk: 0.5, denim: 1.1, canvas: 0.9, wool: 0.6, vinyl: 0.5, paper: 0.7, croc: 3.4, snake: 2.6, metal: 0.6, fur: 1.4, sparkling: 1.5, glimmering: 0.5, ice: 1.4 };
-const ROUGH = { dragon: [0.12, 0.62], tape: [0.38, 0.55], leather: [0.36, 0.74], suede: [0.92, 1], velvet: [0.9, 1], silk: [0.38, 0.5], denim: [0.8, 0.98], canvas: [0.86, 1], wool: [0.94, 1], vinyl: [0.08, 0.2], paper: [0.76, 0.92],
+const BUMP = { dragon: 3.4, tape: 1.3, leather: 1.5, nappa: 0.45, suede: 0.7, velvet: 0.6, silk: 0.5, denim: 1.1, canvas: 0.9, wool: 0.6, vinyl: 0.5, paper: 0.7, croc: 3.4, snake: 2.6, metal: 0.6, fur: 1.4, sparkling: 1.5, glimmering: 0.5, ice: 1.4 };
+const ROUGH = { dragon: [0.12, 0.62], tape: [0.38, 0.55], leather: [0.36, 0.74], nappa: [0.3, 0.46], suede: [0.92, 1], velvet: [0.9, 1], silk: [0.38, 0.5], denim: [0.8, 0.98], canvas: [0.86, 1], wool: [0.94, 1], vinyl: [0.08, 0.2], paper: [0.76, 0.92],
   croc: [0.08, 0.6], snake: [0.1, 0.5], metal: [0.09, 0.22], fur: [0.9, 1], sparkling: [0.2, 0.42], glimmering: [0.1, 0.16], ice: [0.01, 0.14] };
-const HOLLOW = { dragon: 0.65, croc: 0.6, snake: 0.55, leather: 0.35, denim: 0.35, canvas: 0.35, wool: 0.3, fur: 0.4, suede: 0.2, velvet: 0.25, ice: 0.12, sparkling: 0.15 };
+const HOLLOW = { dragon: 0.65, croc: 0.6, snake: 0.55, leather: 0.35, nappa: 0.1, denim: 0.35, canvas: 0.35, wool: 0.3, fur: 0.4, suede: 0.2, velvet: 0.25, ice: 0.12, sparkling: 0.15 };
 const canvasOf = (paint) => { const N = GRAIN_N, cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), img = cx.createImageData(N, N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4; paint(x, y, img.data, i); img.data[i + 3] = 255; }
   cx.putImageData(img, 0, 0); return cv; };
@@ -476,7 +480,7 @@ function toneMap(mat) {
 }
 // the maps a body of a material takes from its grain (if it has one)
 // (cloth and hide take no shadow painted into their grain: the light on them is the room's, falling on their relief)
-const CLOTH = new Set(['leather', 'croc', 'snake', 'dragon', 'tape', 'suede', 'velvet', 'fur', 'silk', 'denim', 'canvas', 'wool', 'vinyl', 'paper']);
+const CLOTH = new Set(['leather', 'nappa', 'croc', 'snake', 'dragon', 'tape', 'suede', 'velvet', 'fur', 'silk', 'denim', 'canvas', 'wool', 'vinyl', 'paper']);
 const grained = (mat) => { const sf = surfMap(mat); return { map: null, normalMap: grainMap(mat), roughnessMap: sf, aoMap: CLOTH.has(mat) ? null : sf, grained: !!sf }; };
 export const MATERIAL_IDS = [...new Set(['plastic', 'glass', 'metal', 'sparkling', 'glimmering', 'swirling', 'diamond', 'bone', 'liquid', 'cream', 'foam', 'chromatic', 'syrup', 'gem', ...Object.keys(GRAIN)])]; // every material the renderer knows
 const SWATCHES = new Map();

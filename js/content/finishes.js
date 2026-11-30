@@ -21,6 +21,7 @@ export const FINISHES = {
   paper: { name: 'Card stock', kind: 'paper', breaks: 'dull', thick: 1, text: 'Pressed paper with a fine tooth: what a printed card is.' },
   // cloth, hide, skin and fur
   leather: { name: 'Leather', kind: 'cloth', breaks: 'dull', thick: 2.2, text: 'Pebbled hide with a low sheen.' },
+  nappa: { name: 'Fine leather', kind: 'cloth', breaks: 'dull', thick: 1.3, text: 'Smooth, supple leather as jackets are made of: a fine, tight grain and a soft sheen.' },
   croc: { name: 'Crocodile', kind: 'cloth', breaks: 'dull', thick: 2.6, text: 'Big square scales with deep seams between.' },
   snake: { name: 'Snakeskin', kind: 'cloth', breaks: 'dull', thick: 1.8, text: 'Small scales like fingernails, each lapping over the ones below.' },
   dragon: { name: 'Dragonhide', kind: 'cloth', breaks: 'dull', thick: 3, text: 'Big ridged scales, pointed and lapped, a sheen of colour moving over them.' },
@@ -73,6 +74,11 @@ export const LOOK_BOUNDS = { hwSize: [0.6, 1.6], links: [8, 40], buttons: [0, 4]
 const GUESS = [['leather', 'leather'], ['suede', 'suede'], ['velvet', 'velvet'], ['denim', 'denim'], ['silk', 'silk'], ['royal', 'silk'], ['cloth', 'canvas'], ['bomber', 'canvas'], ['tape', 'tape'], ['dragon', 'dragon'], ['neon', 'vinyl'], ['rain', 'vinyl'],
   ['silver', 'metal'], ['magnetic', 'metal'], ['diamond', 'diamond'], ['down', 'silk'], ['sports', 'silk'], ['long', 'wool'], ['reading', 'wool'], ['standard', 'wool']];
 const guessMat = (name, id) => (GUESS.find(([w]) => `${id} ${name}`.toLowerCase().includes(w)) || [0, 'canvas'])[1];
+// How worn it is (0: new, to 1: worn through at its stress points: its edges, seams, the tops of its swells, where it
+// tears and frays), and, worn at all, how its wear shows: how far its colour fades (wearFade), how scuffed and
+// scratched it is (wearScuff), how readily it tears where it is most worn (wearTear). On, from a word in its name, or
+// set: true is half worn.
+export const wearLook = (L, named) => ({ wear: L.wear === true ? 0.5 : L.wear === false ? 0 : unit(L.wear, named ? 0.5 : 0), wearFade: unit(L.wearFade, 0.75), wearScuff: unit(L.wearScuff, 0.5), wearTear: unit(L.wearTear, 0) });
 const clamp = (k, v, d) => { const [lo, hi] = LOOK_BOUNDS[k]; const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 // a look's emblem: a symbol, its colour and the material it is made of (none: drawn plain)
 // a mark worked into its surface (ui/dice3d.js marked): words and a symbol, etched, embossed, engraved or burnt in
@@ -86,7 +92,7 @@ const part = (P, mat, color) => ({ mat: FINISHES[P?.mat] ? P.mat : mat, color: P
 export function walletLook(id, W = {}) {
   const L = W.look || {}, nm = `${id} ${W.name || ''}`.toLowerCase(), mat = FINISHES[L.mat] ? L.mat : guessMat(W.name, id), color = L.color || W.color || '#8d8478';
   const type = WALLET_TYPES[L.type] ? L.type : /clutch/.test(nm) ? 'clutch' : /clip/.test(nm) || L.clasp === 'clip' ? 'clip' : /zip|snap|chain|magnet|tape/.test(nm) || WALLET_CLASPS[L.clasp] ? 'clasped' : 'billfold';
-  return { type, mat, color, trim: L.trim || '', lining: L.lining || '', glint: !!L.glint, sparkle: !!L.sparkle, wear: L.wear ?? /worn/.test(nm), stitch: L.stitch ?? /leather|cloth/.test(nm),
+  return { type, mat, color, trim: L.trim || '', lining: L.lining || '', glint: !!L.glint, sparkle: !!L.sparkle, ...wearLook(L, /worn/.test(nm)), stitch: L.stitch ?? /leather|cloth/.test(nm),
     clasp: WALLET_CLASPS[L.clasp] ? L.clasp : /zip/.test(nm) ? 'zip' : /tape/.test(nm) ? 'tape' : /magnet/.test(nm) ? 'magnet' : 'snap', // (a chain was once a clasp: it is a chain on a snap now)
     // (a tape closure's strip is classic grey duct tape unless its colour is chosen)
     hardware: { ...part(L.hardware, 'metal', (L.clasp || (/tape/.test(nm) ? 'tape' : '')) === 'tape' ? '#7d828a' : '#d4dae4'), size: clamp('hwSize', L.hardware?.size, 1) },
@@ -100,10 +106,10 @@ const words = (v, n, d) => (typeof v === 'string' ? v : d).replace(/[\u0000-\u00
 // journey: how many patches its wearer's journey has earned (ui/gear.js jacketSpec), when its patches follow it
 export function jacketLook(id, J = {}, journey = 0) {
   const L = J.look || {}, nm = `${id} ${J.name || ''}`.toLowerCase(), color = L.color || J.color || '#5b6378';
-  const tux = L.style === 'tux' || (!JACKET_STYLES[L.style] && /tux/.test(nm)), mat = tux ? 'silk' : FINISHES[L.mat] ? L.mat : L.style === 'puffer' ? 'vinyl' : guessMat(J.name, id); // a tuxedo is silk, all of it, whatever it was set to
+  const tux = L.style === 'tux' || (!JACKET_STYLES[L.style] && /tux/.test(nm)), mat = tux ? 'silk' : FINISHES[L.mat] ? L.mat : L.style === 'puffer' ? 'vinyl' : guessMat(J.name, id).replace(/^leather$/, 'nappa'); // (a leather jacket, unless set otherwise, is the fine leather clothes are made of) // a tuxedo is silk, all of it, whatever it was set to
   const style = JACKET_STYLES[L.style] ? L.style : /tux/.test(nm) ? 'tux' : /long|reading|regal/.test(nm) ? 'coat' : /bomber|down|sports|leather/.test(nm) ? 'bomber' : /rain/.test(nm) ? 'parka' : 'blazer', S = STYLE[style];
   // (its lining: a colour, what it is made of, and a pattern printed on it in a second colour; a tuxedo's is silk)
-  return { style, mat, color, sleeveless: !!L.sleeveless, lining: L.lining || '', liningMat: FINISHES[L.liningMat] ? L.liningMat : tux ? 'silk' : 'canvas', liningPattern: SILK_PATTERNS[L.liningPattern] ? L.liningPattern : 'plain', liningInk: hex(L.liningInk, '#c8a24a'), glint: !!L.glint, sparkle: !!L.sparkle, wear: L.wear ?? /worn|reading/.test(nm), ribbed: L.ribbed ?? S.ribbed,
+  return { style, mat, color, sleeveless: !!L.sleeveless, torn: !!L.sleeveless && !!L.torn, // (its sleeves left off, hemmed round the armholes; or torn off) lining: L.lining || '', liningMat: FINISHES[L.liningMat] ? L.liningMat : tux ? 'silk' : 'canvas', liningPattern: SILK_PATTERNS[L.liningPattern] ? L.liningPattern : 'plain', liningInk: hex(L.liningInk, '#c8a24a'), glint: !!L.glint, sparkle: !!L.sparkle, ...wearLook(L, /worn|reading/.test(nm)), ribbed: L.ribbed ?? S.ribbed,
     cuff: JACKET_CUFFS[L.cuff] ? L.cuff : (L.ribbed ?? S.ribbed) ? 'rib' : L.trim?.color && S.cuff === 'none' ? 'band' : S.cuff, cuffDepth: clamp('cuffDepth', L.cuffDepth, S.cuffDepth),
     collar: JACKET_COLLARS[L.collar] ? L.collar : S.collar, closure: JACKET_CLOSURES[L.closure] ? L.closure : S.closure, buttons: clamp('buttons', L.buttons, S.buttons), buttonColor: L.buttonColor || '',
     length: clamp('length', L.length, S.length), pockets: clamp('pockets', L.pockets, S.pockets), sleeves: tux ? { mat: 'silk', color: L.sleeves?.color || color } : part(L.sleeves, mat, color), trim: tux ? { mat: 'silk', color: L.trim?.color || '#0b0b0d' } : part(L.trim, mat, L.lining || ''), symbol: emblem(L),
@@ -169,7 +175,7 @@ function bitsOf(K) {
   const was = K.garnish, pickOf = DRINK_PICKS[K.pick] ? K.pick : was === 'umbrella' ? 'umbrella' : was === 'olive' || was === 'cherry' ? 'pick' : null;
   const on = Array.isArray(K.skewer) ? K.skewer : K.skewer && typeof K.skewer === 'object' ? [0, 1, 2].map((k) => K.skewer[k]) : was === 'olive' || was === 'cherry' ? [was] : []; // (set one at a time in the maker: by place)
   const skewer = pickOf ? on.slice(0, 3).map((k) => (DRINK_BITS[k] ? k : null)) : [];
-  return { pick: pickOf, pickColor: hex(K.pickColor, was === 'umbrella' ? hex(K.garnishColor, '#ff5fa8') : '#ff5fa8'), skewer,
+  return { pick: pickOf, pickColor: hex(K.pickColor, was === 'umbrella' ? hex(K.garnishColor, '#ff5fa8') : pickOf === 'pick' ? '#e3cf9f' : '#ff5fa8'), pickMat: FINISHES[K.pickMat] ? K.pickMat : null, skewer,
     loose: Object.fromEntries(Object.keys(DRINK_BITS).map((k) => [k, Math.max(0, Math.min(6, K.loose?.[k] | 0))])),
     spice: Math.max(0, Math.min(1, +K.spice || 0)), spiceColor: hex(K.spiceColor, '#8a2f17') };
 }

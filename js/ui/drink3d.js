@@ -118,7 +118,7 @@ function smoothHead(V, fill, L) {
 export function drinkModel(L, fill) {
   T = three(); const root = new T.Group(), all = new T.Group(); all.scale.setScalar(UNIT); root.add(all);
   const V = VESSELS[L.vessel] || VESSELS.tumbler, head = smoothHead(V, fill, L), B = turned(V, head ? head.fill : fill), full = !!B.drink, lipR = B.lip[0], lipY = B.lip[1], level = B.level;
-  const clear = (full && (L.liquid.mat === 'liquid' || ((L.liquid.mat === 'cream' || L.liquid.mat === 'syrup') && (L.liquid.alpha ?? 1) < 1))) || (!full && filmy(L)); // (seen into: the glass a clear film round it; an empty one with its drink's film on it too)
+  const clear = (full && (L.liquid.mat === 'liquid' || ((L.liquid.mat === 'cream' || L.liquid.mat === 'syrup') && (L.liquid.alpha ?? 1) < 1))) || filmy(L); // (seen into: the glass a clear film round it; and any glass with its drink's film on the inside of it, the film seen through it, front and back)
   const brim = -(lipY + 1 - CY); // (the highest a tilted drink's surface goes: under the lip)
   const live = { bob: [], top: [] }; let flow = null, bubbles = null, sparks = null, surface = null, glow = null;
   // ---- what is in it (seen through the vessel) ----
@@ -139,7 +139,7 @@ export function drinkModel(L, fill) {
     if (L.glow) { glow = creamy(V, B, level, all, { tone: glowTone(L.liquid.color), density: 0.06 * (1.15 - lumOf(L.liquid.color)), glow: true }); all.add(glow.wall);
       drink.traverse((m) => { if (m.isMesh && m.material.emissive) { m.material = m.material.clone(); m.material.emissive.copy(glowTone(L.liquid.color)); m.material.emissiveIntensity = 1.1; } });
       // its light: lighting the glass and what is in it and on it from inside, and blooming past the glass round it
-      const mid = (level + V.floor) / 2, R = B.rIn(mid), lamp = at(new T.PointLight(glow.tone, 2.2 * (1.15 - lumOf(L.liquid.color)), 0, 2), 0, mid); all.add(lamp); glow.lamp = lamp;
+      const mid = (level + V.floor) / 2, R = B.rIn(mid), lamp = at(new T.PointLight(glow.tone, 3.4 * (1.2 - lumOf(L.liquid.color)), 0, 1.5), 0, mid); all.add(lamp); glow.lamp = lamp;
       const halo = at(new T.Sprite(new T.SpriteMaterial({ map: bloomTex(), color: glow.tone, transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false, depthTest: false })), 0, mid);
       halo.scale.set(R * 4.2, (V.floor - level) * 1.5 + R * 2.4, 1); halo.renderOrder = 20; all.add(halo); glow.halo = halo; }
     drink.traverse((m) => { if (m.material?.userData?.chromatic) flow = m.material; });
@@ -200,6 +200,18 @@ export function drinkModel(L, fill) {
   // (on the front of its outer wall, the middle of its height: what faces you and is as far out as the wall goes there)
   B.vessel.computeBoundingBox(); const bb = B.vessel.boundingBox, cupY = (bb.min.y + bb.max.y) / 2, markSize = (bb.max.x - bb.min.x) * 0.62, out = (x, y, z) => z > 0.35 * Math.hypot(x, z) && Math.hypot(x, z) > B.rIn(CY - y) + 0.1;
   all.add(marked(vesselBody(B.vessel, L.mat, L.color, clear, B.outside), L.mark, (x, y, z) => (out(x, y, z) ? [0.5 + x / markSize, 0.5 + (y - cupY) / markSize] : null)));
+  // (a glowing drink lights its glass, if it is one you can see through: the light caught in the glass's walls, brightest where you look along them (its
+  // edges, its lip) and beside the drink, fading up the glass above it)
+  if (glow && ['glass', 'diamond', 'glimmering', 'swirling'].includes(L.mat)) { const G = { uTone: { value: glow.tone }, uK: { value: 0.75 * (1.2 - lumOf(L.liquid.mat === 'chromatic' ? '#c0c0c0' : L.liquid.color)) }, uLevel: { value: -(level - CY) }, uFloor: { value: -(V.floor - CY) } };
+    const lit = new T.Mesh(B.vessel, new T.ShaderMaterial({ uniforms: G, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+      vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vY; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; vY = position.y; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `uniform vec3 uTone; uniform float uK; uniform float uLevel; uniform float uFloor; varying vec3 vN; varying vec3 vV; varying float vY;
+        void main() { float along = 1.0 - abs(dot(normalize(vN), normalize(vV))), beside = vY < uLevel ? 1.0 : exp(-(vY - uLevel) / 6.0);
+          gl_FragColor = vec4(uTone * uK * (0.1 + 0.9 * along * along) * (0.25 + 0.75 * beside), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }` }));
+    lit.renderOrder = 4; all.add(lit); glow.glass = lit; }
   if (L.rim) { const g = new T.TorusGeometry(lipR - V.wall * 0.5, V.wall * 0.56, 12, 96); g.rotateX(Math.PI / 2); all.add(at(body(g, L.rim.mat, L.rim.color), 0, lipY + 0.6)); }
   if (L.crust) all.add(crust(L.crust, L.crustColor, lipR, lipY, V.wall));
   // frost on it: a rime over its outside, thicker low down, in crystals and patches, thinning toward the lip
@@ -353,9 +365,10 @@ function heap(rads, V, B, level, float, live, key, draw) {
 }
 // Residue: a drink leaves a film of itself on the inside of the glass wherever it has been: down from where it stood
 // full as it is drunk, and up the side it leans to as it is tipped or sloshes. The highest it has reached at each place
-// round the glass is kept (S.film), and only grows, so its edge follows the tilt (drunk from, it is highest at the
-// front, where it ran up as the glass was tipped toward the drinker). Its edge dried into a rim, the thickest of it,
-// with drips run down from it, as thick; below the rim the film is light, thinning to bare glass, the further the
+// round the glass is kept (S.film), and only grows, so the film follows the tilt. The rim it dried into where it
+// stood (drunk from, highest at the front, where it ran up as the glass was tipped toward the drinker) stays where it
+// is (S.rim): the thickest of it, with drips run down from it, as thick. The film over all it has wet since (a faint
+// line at its edge) is light, thinning to bare glass below the rim, the further the
 // thinner the drink (look.residue, 0 to 1: how thick a film it leaves). It is never more solid than the drink itself
 // (a clear drink leaves a clear wet film), save that a head or cream leaves its own (filmOf). Grains in the drink
 // (spice) are caught in it as specks.
@@ -375,19 +388,23 @@ function residue(L, V, B, level, live) {
   const fullAt = V.floor - (V.floor - B.lip[1] - (V.headroom ?? 3.2)), top = Math.max(B.lip[1] + 0.8, fullAt - 4), pts = [];
   for (let y = V.floor - 0.2; y > top; y -= 0.5) pts.push(new T.Vector2(Math.max(0.1, B.rIn(y) - 0.06), -(y - CY)));
   pts.push(new T.Vector2(Math.max(0.1, B.rIn(top) - 0.06), -(top - CY)));
-  const U = { uHW: { value: new Float32Array(FILM_N).fill(-(level - CY)) }, uSurf: { value: new T.Vector3(-(level - CY), 0, 0) }, uTone: { value: tone }, uA: { value: solid }, uThick: { value: L.residue },
+  const U = { uHW: { value: new Float32Array(FILM_N).fill(-(level - CY)) }, uRim: { value: new Float32Array(FILM_N).fill(-(level - CY)) }, uSurf: { value: new T.Vector3(-(level - CY), 0, 0) }, uTone: { value: tone }, uA: { value: solid }, uThick: { value: L.residue },
     uSpeck: { value: speck || new T.Color() }, uSpeckOn: { value: speck ? 1 : 0 } };
   const m = new T.Mesh(new T.LatheGeometry(pts, FILM_N * 2), new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: T.DoubleSide,
     vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uHW[${FILM_N}]; uniform vec3 uSurf; uniform vec3 uTone; uniform float uA; uniform float uThick; uniform vec3 uSpeck; uniform float uSpeckOn; varying vec3 vP;
+    fragmentShader: `uniform float uHW[${FILM_N}]; uniform float uRim[${FILM_N}]; uniform vec3 uSurf; uniform vec3 uTone; uniform float uA; uniform float uThick; uniform vec3 uSpeck; uniform float uSpeckOn; varying vec3 vP;
       float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
       void main() { float a = atan(vP.z, vP.x), f = (a / 6.2831853 + 0.5) * ${FILM_N}.0; int i = int(floor(f)) % ${FILM_N}, j = (i + 1) % ${FILM_N};
-        float hw = mix(uHW[i], uHW[j], fract(f)), surf = uSurf.x + uSurf.y * vP.x + uSurf.z * vP.z, d = hw - vP.y, above = vP.y - surf;
+        float hw = mix(uHW[i], uHW[j], fract(f)), rh = mix(uRim[i], uRim[j], fract(f)), surf = uSurf.x + uSurf.y * vP.x + uSurf.z * vP.z, d = hw - vP.y, dr = rh - vP.y, above = vP.y - surf;
         if (above < 0.05 || d < 0.0) discard;
         // (drips: here and there round the glass one ran down from the rim, each its own length, ending in a bead)
         float K = 44.0, u = (a / 6.2831853 + 0.5) * K, c = floor(u), len = (0.7 + hash(c + 7.0) * 5.0) * (0.35 + uThick), drip = 0.0;
-        if (hash(c) > 0.42 && d < len) { float w = 0.13 + 0.06 * uThick + 0.09 * smoothstep(len - 0.8, len, d), x = fract(u) - 0.5 + 0.12 * sin(d * 0.9 + c); drip = smoothstep(w, w * 0.55, abs(x)) * smoothstep(len, len - 0.15, d); }
-        float rim = smoothstep(0.0, 0.08, d) * exp(-max(0.0, d - 0.25) / (0.25 + 0.45 * uThick)), sheet = uThick * exp(-d / (0.6 + uThick * 6.0));
+        if (hash(c) > 0.42 && dr > 0.0 && dr < len) { float w = 0.13 + 0.06 * uThick + 0.09 * smoothstep(len - 0.8, len, dr), x = fract(u) - 0.5 + 0.12 * sin(dr * 0.9 + c); drip = smoothstep(w, w * 0.55, abs(x)) * smoothstep(len, len - 0.15, dr); }
+        // (the rim, where it stood: still; the film over all it has wet, up to the highest it has reached, its edge there a
+        // faint line, thinning down from the rim)
+        float rim = smoothstep(-0.02, 0.08, dr) * exp(-max(0.0, dr - 0.25) / (0.25 + 0.45 * uThick)) * step(-0.02, dr), edge = 0.35 * smoothstep(0.0, 0.06, d) * exp(-d / 0.18) * step(0.15, d - dr);
+        float sheet = uThick * exp(-max(dr, 0.0) / (0.6 + uThick * 6.0));
+        rim = max(rim, edge);
         float alpha = uA * max(max(drip, rim), sheet * 0.8) * smoothstep(0.0, 0.3, above);
         vec3 col = uTone * (0.82 + 0.18 * max(drip, rim));
         // (grains caught in it)
@@ -401,8 +418,8 @@ function residue(L, V, B, level, live) {
   // it was tipped to drink from; a little uneven round the glass)
   const start = () => { const drunk = fullAt < level - 0.5, R = B.rIn(fullAt); return Float32Array.from({ length: FILM_N }, (_, i) => { const a = (i / FILM_N - 0.5) * Math.PI * 2;
     return -(level - CY) + (drunk ? (level - fullAt) + 0.3 * R * Math.max(0, Math.sin(a)) + 0.3 * Math.sin(i * 0.9) + 0.2 * Math.sin(i * 2.3 + 1) : 0); }); };
-  U.uHW.value.set(start());
-  live.bob.push((S) => { const hw = (S.film ||= start()), s0 = S.s[0], s1 = S.s[1], L0 = -(level - CY), R = Math.max(0.5, B.rIn(level) - 0.06);
+  U.uHW.value.set(start()); U.uRim.value.set(start());
+  live.bob.push((S) => { U.uRim.value.set((S.rim ||= start())); const hw = (S.film ||= start()), s0 = S.s[0], s1 = S.s[1], L0 = -(level - CY), R = Math.max(0.5, B.rIn(level) - 0.06);
     for (let i = 0; i < FILM_N; i++) { const a = (i / FILM_N - 0.5) * Math.PI * 2, h = L0 + (s0 * Math.cos(a) + s1 * Math.sin(a)) * R; if (h > hw[i]) hw[i] = h; }
     U.uHW.value.set(hw); U.uSurf.value.set(L0, s0, s1); });
   return m;
