@@ -1705,3 +1705,36 @@ its copies over (run.v 2).
   - The film over everything wet since spreads with tips, sloshes and sips, a faint line at its newest edge.
 - **Glow** lights its glass, if it can be seen through: the light caught in the walls, brightest along them and beside
   the drink, fading above it. Its light inside is stronger and carries further.
+
+## Round 43: residue rings, buoyant ice, toys, a flame on the crown, marshmallows, garnishes from life, straws, tape's scrim
+
+- **Residue**:
+  - Each sip leaves a ring of film where the drink stood: smooth and even all round, front and back, a little higher
+    toward the forward tilt, with drips from it. The last eight are kept.
+  - Sloshing raises the film's top edge as high as the drink has reached and keeps it there, so it no longer redraws
+    itself away.
+  - A drink's film outlives its model: it is kept by its look, through sips, refills and rebuilds.
+- **Ice** floats by buoyancy: each cube pushed up by how much of it is under the surface, so cubes jostle and settle
+  with their tops just out, nothing scripted.
+- **Toys** (ui/toys3d.js) are each one material in one colour (`toyMat`, `toyColor`: plastic, glass, metal, any):
+  - **Starfish**: domed, its arms curving, rows of knobs.
+  - **Duck**: tail up, a two-part bill, wings, sunk eyes, bobbing.
+  - **Diver** in a standard diving dress: a dome helmet with barred ports, a breastplate bolted round, an air hose, a
+    weight belt and heavy soled boots, walking round the bottom (brass by default).
+- **Flame** burns from the top of whatever stands on the drink (foam, head, whip), not from the liquid under it.
+- **Marshmallows** (`marsh`, 0 to 6) sit on top, untoasted, toasted brown or burnt (`marshToast`).
+- **Garnishes**:
+  - **Celery** stands on the bottom like a straw. At its top it splits into thinner stalks, and those split again, a
+    toothed three-lobed leaflet at each split and each tip (as celery grows).
+  - **Mint** is a sprig: a square stem with pairs of toothed, veined, cupped leaves, each pair turned a quarter from the
+    last, smaller toward the tip.
+  - **Bigger**: tomatoes, onions, olives and cucumber pieces, and the cucumber rim slice.
+  - **Translucent**: fruit and vegetable skins and flesh out of the drink let a little light in, tinted by what is
+    under them. Loose in the drink they do not, as nothing that lets light through shows in a drink.
+  - **Swords** run to the bottom of the glass, in three styles (`swordStyle`): the broadsword; a rapier with long
+    quillons, a knuckle-bow and swept rings round a needle blade; a cutlass with a D-guard and a curved single-edged
+    blade.
+- **Straws** can be any material (`strawMat`, moulded plastic by default) and take a second colour as a stripe
+  spiralling round them (`strawStripe`).
+- **Duct tape** shows its scrim: a plain weave of threads, over one and under the next, faintly through the coating
+  in relief and tone, separate from the strip edges.

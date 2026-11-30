@@ -413,7 +413,7 @@ const GRAIN = {
   // (and it is made of strips laid across, one a tile, each overlapping the one before: its edge standing up off the
   // strip under it, a little ragged, settling flat over the next few px)
   tape: (u, v) => { const t = (v + 0.004 * Math.sin(u * Math.PI * 2 * 3) + 0.002 * Math.sin(u * Math.PI * 2 * 11) + 1) % 1, lap = t < 0.1 ? 1 - (t / 0.1) ** 0.7 : 0;
-    return 0.35 + 0.5 * lap + 0.018 * Math.sin(u * Math.PI * 2 * 64) + 0.012 * Math.sin(v * Math.PI * 2 * 48) + cell(Math.floor(u * 180), Math.floor(v * 180), 77) * 0.015; },
+    return 0.35 + 0.5 * lap + 0.05 * scrim(u, v) + cell(Math.floor(u * 180), Math.floor(v * 180), 77) * 0.012; },
   // metal: brushed, fine lines running one way
   metal: (u, v) => cell(Math.floor(u * 3), Math.floor(v * 512), 31) * 0.35 + cell(Math.floor(u * 9), Math.floor(v * 1024), 37) * 0.15,
   fur: (u, v) => cell(Math.floor(u * 150 + v * 22), Math.floor(v * 14), 19) * 0.8 + 0.2 * Math.sin(u * 300), // long hair lying one way
@@ -469,14 +469,24 @@ function surfMap(mat) {
   const tex = tiled(canvasOf((x, y, d, i) => { const h = H[y * N + x], up = h * h * (3 - 2 * h); d[i] = (1 - hol * (1 - up)) * 255; d[i + 1] = (low + (top - low) * up) * 255; d[i + 2] = 0; }), mat);
   SURFS.set(mat, tex); return tex;
 }
+// Duct tape's scrim: the cloth under its coating, a plain weave, each warp thread (along the strip) passing over one
+// weft thread and under the next, the weft the other way about; the threads twisted, a little uneven, fewer across
+// than along. → how much thread is under the coating there (0 between threads to 1 on top of a crossing)
+function scrim(u, v) {
+  const nu = u * 44 + 0.12 * Math.sin(v * Math.PI * 2 * 3), nv = v * 30 + 0.1 * Math.sin(u * Math.PI * 2 * 5), i = Math.floor(nu), j = Math.floor(nv), fu = nu - i, fv = nv - j;
+  const warp = Math.sin(Math.PI * fu) ** 1.6 * (0.55 + 0.45 * Math.cos(Math.PI * (fv - 0.5 + (i % 2)))) * (0.95 + 0.05 * Math.sin((nv + fu) * Math.PI * 6)), // (twisted: its plies show as a slant)
+    weft = Math.sin(Math.PI * fv) ** 1.6 * (0.55 + 0.45 * Math.cos(Math.PI * (fu - 0.5 + (j % 2) + 1))) * (0.95 + 0.05 * Math.sin((nu + fv) * Math.PI * 6));
+  return Math.max(warp, weft) * (0.85 + 0.3 * cell(i, j, 79));
+}
 // a hide's colour, a little deeper in its seams and pores (multiplying its dye): the relief does the rest, in the light
 const TONES = new Map(), TONE = { snake: 0.5, dragon: 0.42 };
 function toneMap(mat) {
   if (TONES.has(mat)) return TONES.get(mat); const N = GRAIN_N, { H } = heightOf(mat);
   // (duct tape: a line of grime caught just under the edge of each strip where it overlaps the one before, the
   // edge itself catching a little light; the strip between them even)
-  const tape = mat === 'tape' ? (y) => { const t = (y / N + 1) % 1; return t > 0.975 ? 0.62 + (1 - t) * 6 : t < 0.03 ? 1.08 : 0.94; } : null;
-  const tex = tiled(canvasOf((x, y, d, i) => { const h = H[y * N + x]; d[i] = d[i + 1] = d[i + 2] = Math.min(255, (tape ? tape(y) : (TONE[mat] || 0.7) + (1 - (TONE[mat] || 0.7)) * Math.sqrt(h)) * 255); }), mat); tex.colorSpace = T.SRGBColorSpace; TONES.set(mat, tex); return tex;
+  // (and the scrim seen through the coating: its threads a shade darker than the gaps, the coating thinner over them)
+  const tape = mat === 'tape' ? (x, y) => { const t = (y / N + 1) % 1; return (t > 0.975 ? 0.62 + (1 - t) * 6 : t < 0.03 ? 1.08 : 0.94) * (1 - 0.05 * scrim(x / N, y / N)); } : null;
+  const tex = tiled(canvasOf((x, y, d, i) => { const h = H[y * N + x]; d[i] = d[i + 1] = d[i + 2] = Math.min(255, (tape ? tape(x, y) : (TONE[mat] || 0.7) + (1 - (TONE[mat] || 0.7)) * Math.sqrt(h)) * 255); }), mat); tex.colorSpace = T.SRGBColorSpace; TONES.set(mat, tex); return tex;
 }
 // the maps a body of a material takes from its grain (if it has one)
 // (cloth and hide take no shadow painted into their grain: the light on them is the room's, falling on their relief)

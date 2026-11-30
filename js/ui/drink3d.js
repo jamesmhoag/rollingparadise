@@ -5,7 +5,8 @@
 // Its look (content/finishes.js drinkLook) is made in Build mode's Gear maker. Units are the px of a drink's drawing
 // (y down, 34 × 46), scaled into the room by UNIT; the model has no pose. → see drinkModel.
 import { three, body, vesselBody, marked } from './dice3d.js';
-import { garnish, bit, spiceGrains } from './garnish3d.js';
+import { garnish, bit, spiceGrains, marshmallows } from './garnish3d.js';
+import { toy } from './toys3d.js';
 
 let T = null;
 const W = 34, H = 46, CY = H / 2, UNIT = 1 / 18;
@@ -122,6 +123,9 @@ export function drinkModel(L, fill) {
   const brim = -(lipY + 1 - CY); // (the highest a tilted drink's surface goes: under the lip)
   const live = { bob: [], top: [] }; let flow = null, bubbles = null, sparks = null, surface = null, glow = null;
   // ---- what is in it (seen through the vessel) ----
+  // (how high what is on the drink stands over its surface at a place on it: its head of foam, whipped cream; a
+  // flame burns from the top of it, and marshmallows float on it)
+  let crown = () => 0.15;
   if (full) {
     // a creamy or glossy drink with less of its colour is a fog of it in the glass (see creamy), only its shine on the
     // surface: you see into it as far as its colour lets you (all of it: not at all; none: clear through)
@@ -161,13 +165,16 @@ export function drinkModel(L, fill) {
       const prof = [[0, th + dome], [rt * 0.55, th + dome * 0.8], [rt * 0.9, th + dome * 0.3], [rt, th], [rb, 0.2], [rb * 0.98, 0], [0, 0]];
       const g = new T.LatheGeometry(prof.map(([x, y]) => new T.Vector2(x, y)), 72), top0 = at(new T.Group(), 0, base + 0.2); top0.add(body(g, 'foam', L.foamColor));
       const top = new T.Group(); top.position.y = th; if (L.art) top.add(foamArt(L, rt, dome)); if (L.sprinkles) top.add(sprinkled(L, rt, dome)); top0.add(top);
-      all.add(top0); live.top.push(top0); }
+      crown = (x, z) => th + 0.25 + dome * Math.max(0, 1 - (x * x + z * z) / (rt * rt)); all.add(top0); live.top.push(top0); }
     else if (L.foam) { const hgt = r * (0.25 + L.foam * 0.45), g = new T.SphereGeometry(r, 48, 12, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, hgt / r, 1); const head = at(new T.Group(), 0, level + 0.2); head.add(body(g, 'cream', L.foamColor));
       for (let i = 0; i < 11; i++) { const a = i * 2.4, q = r * (0.15 + 0.6 * ((i * 37) % 10) / 10), rad = 0.9 + (i % 3) * 0.45, b = body(new T.SphereGeometry(rad, 14, 10), 'cream', '#ffffff'); b.position.set(Math.cos(a) * q, hgt * Math.sqrt(Math.max(0, 1 - (q / r) ** 2)) - rad * 0.45, Math.sin(a) * q); head.add(b); }
       // drawn in the foam (latte art), sprinkled on it, and whipped cream piped on top
       if (L.art) head.add(foamArt(L, r, hgt)); if (L.sprinkles) head.add(sprinkled(L, r, hgt));
-      all.add(head); live.top.push(head); }
-    if (L.whip) { const w = whipped(L, r, L.foam ? r * (0.25 + L.foam * 0.45) * 0.75 : 0); at(w, 0, level + 0.1); all.add(w); live.top.push(w); }
+      crown = (x, z) => 0.2 + hgt * Math.sqrt(Math.max(0, 1 - (x * x + z * z) / (r * r))); all.add(head); live.top.push(head); }
+    if (L.whip) { const base = L.foam ? r * (0.25 + L.foam * 0.45) * 0.75 : 0, w = whipped(L, r, base), under = crown; at(w, 0, level + 0.1); all.add(w); live.top.push(w);
+      crown = (x, z) => Math.max(under(x, z), base + r * 1.05 * Math.max(0, 1 - (Math.hypot(x, z) / (r * 0.72)) ** 1.25) + r * 0.2); }
+    // marshmallows floating on it (on its foam, if it has a head): untoasted, browned or burnt
+    if (L.marsh) { const m = marshmallows(L, r, crown); at(m, 0, level); all.add(m); live.top.push(m); }
     // boba: pearls in the bottom of it, drifting there and rolling to the low side as it tips
     if (L.boba) { const bb = boba(L, V, B, live, level); if (bb) all.add(bb); }
     // ice: rounded cubes, clear and crazed (seen through, the drink round them), floating: each pushed up against the
@@ -177,7 +184,7 @@ export function drinkModel(L, fill) {
     // tomatoes, onions, settling with the boba's weight but in a heap of their own)
     const s = Math.min(5.4, r * 0.75), floats = [], sinks = [];
     for (let i = 0, n = fitting(L.ice, s * 0.6, V, B, level); i < n; i++) { const g = roundedBox(s, s * 0.22); g.rotateX(0.35 + i * 0.9); g.rotateY(0.6 * i + 0.3); floats.push({ m: body(g, 'ice', iceTint), r: s * 0.6 }); }
-    for (const [k, n] of Object.entries(L.loose)) for (let i = 0; i < n; i++) { const b = bit(k, L, i); (k === 'cucumber' ? floats : sinks).push({ m: b, r: b.userData.r }); }
+    for (const [k, n] of Object.entries(L.loose)) for (let i = 0; i < n; i++) { const b = bit(k, L, i, true); (k === 'cucumber' ? floats : sinks).push({ m: b, r: b.userData.r }); }
     for (const [list, up, key] of [[floats, true, 'ice'], [sinks, false, 'sunk']]) if (list.length) { for (const b of list) all.add(b.m);
       heap(list.map((b) => b.r), V, B, level, up, live, key, (P) => P.forEach((p, i) => at(list[i].m, p[0], p[1], p[2]))); }
     // spice: fine grains settled on the bottom, sliding to the low side as the glass leans
@@ -224,7 +231,8 @@ export function drinkModel(L, fill) {
   if (V.handle) all.add(vesselBody(handle(V.handle, B), L.mat, L.color, false));
   if (V.saucer) all.add(vesselBody(spun(eased(V.saucer, 2)), L.mat, L.color, false));
   // the straw, leaning; where it stands is told to the garnish (what is skewered on it is threaded on it)
-  let straw = null; if (L.straw) { const len = H - 8, g = new T.CylinderGeometry(0.85, 0.85, len, 20); g.rotateZ(-0.24); straw = { cx: lipR * 0.3, cy: V.floor - 2 - len * 0.5 * Math.cos(0.24), z: -1.2, len, ang: 0.24 }; all.add(at(body(g, 'plastic', L.straw), straw.cx, straw.cy, straw.z)); }
+  let straw = null; if (L.straw) { const len = H - 8, g = new T.CylinderGeometry(0.85, 0.85, len, 20); g.rotateZ(-0.24); straw = { cx: lipR * 0.3, cy: V.floor - 2 - len * 0.5 * Math.cos(0.24), z: -1.2, len, ang: 0.24 }; const sm = at(body(g, L.strawMat || 'plastic', L.straw), straw.cx, straw.cy, straw.z); all.add(sm);
+    if (L.strawStripe) { const st = stripe(0.86, len, 2.4); st.rotateZ(-0.24); const band = body(st, L.strawMat || 'plastic', L.strawStripe); band.traverse((o) => o.material && (o.material.side = T.DoubleSide)); sm.add(band); } }
   if (L.garnish || L.pick) all.add(garnish(L, V, B, straw)); // (on the rim or standing in it, and what is skewered)
   // (everything in a creamy drink is seen through its cream: fogged by how much of it lies between it and you)
   if (full) { const fog = all.children.find((c) => c.userData.creamy && !c.userData.creamy.glow)?.userData.creamy;
@@ -267,7 +275,7 @@ export function drinkModel(L, fill) {
   function steam(S, dt, M, invM) {
     if (flame) { if (!S.puffs.length) for (let i = 0; i < 6; i++) { const a = i * 2.4, q = (i ? 0.25 + 0.5 * ((i * 37) % 10) / 10 : 0) * (B.rIn(level) - 2.5); const sp = new T.Sprite(mat.clone()); sp.center.set(0.5, 0.04); S.puffs.push({ x: Math.cos(a) * q, z: Math.sin(a) * q, ph: i * 1.9, big: i ? 0.55 + 0.3 * ((i * 53) % 10) / 10 : 1, sp }); }
       puffs.clear(); for (const f of S.puffs) { const fl = 0.78 + 0.16 * Math.sin(S.t * 9 + f.ph) + 0.1 * Math.sin(S.t * 17.3 + f.ph * 2) + 0.06 * Math.sin(S.t * 31 + f.ph);
-        f.sp.position.set(f.x * UNIT, -(level - 0.3 - CY) * UNIT, f.z * UNIT); f.sp.scale.set(5 * UNIT * f.big * (1 + 0.08 * Math.sin(S.t * 7 + f.ph)), 30 * UNIT * tall * f.big * fl, 1); f.sp.material.rotation = 0.06 * Math.sin(S.t * 5 + f.ph); f.sp.material.opacity = 0.9; puffs.add(f.sp); }
+        f.sp.position.set(f.x * UNIT, (-(level - CY) + crown(f.x, f.z) - 0.2 + S.s[0] * f.x + S.s[1] * f.z) * UNIT, f.z * UNIT); /* (burning from the top of what is on it, as it tilts) */ f.sp.scale.set(5 * UNIT * f.big * (1 + 0.08 * Math.sin(S.t * 7 + f.ph)), 30 * UNIT * tall * f.big * fl, 1); f.sp.material.rotation = 0.06 * Math.sin(S.t * 5 + f.ph); f.sp.material.opacity = 0.9; puffs.add(f.sp); }
       return; }
     S.spawn -= dt; if (S.spawn <= 0 && S.puffs.length < 9) { S.spawn = 0.45 + Math.random() * 0.35; const a = Math.random() * 7, q = Math.random() * (B.rIn(level) - 3);
       wv.set(Math.cos(a) * q * UNIT, -(level - 1 - CY) * UNIT, Math.sin(a) * q * UNIT).applyMatrix4(M); const sp = new T.Sprite(mat.clone()); sp.center.set(0.5, 0.1);
@@ -345,11 +353,15 @@ const fitting = (want, rad, V, B, level) => { let v = 0; for (let y = level; y <
 function heap(rads, V, B, level, float, live, key, draw) {
   const n = rads.length; if (n < 1) return 0; const G = 60;
   const inside = (p, rad, up) => { const floor = V.floor - rad - 0.15; if (p[1] > floor) p[1] = floor;
-    if (float) { const [ux, uy, uz] = up, hi = -rad * 0.45, h = ux * p[0] + uy * (level - p[1]) + uz * p[2]; if (h > hi) { const e = h - hi; p[0] -= ux * e; p[1] += uy * e; p[2] -= uz * e; } } // (up to the surface, no further)
+    if (float) { const [ux, uy, uz] = up, hi = rad * 0.9, h = ux * p[0] + uy * (level - p[1]) + uz * p[2]; if (h > hi) { const e = h - hi; p[0] -= ux * e; p[1] += uy * e; p[2] -= uz * e; } } // (never out of the drink altogether)
     else if (p[1] < level + rad) p[1] = level + rad;
     const R = Math.max(0.2, B.rIn(Math.max(level, p[1])) - rad - 0.25), q = Math.hypot(p[0], p[2]); if (q > R) { p[0] *= R / q; p[2] *= R / q; } };
-  const step = (P, Q, up, h) => { const [ux, uy, uz] = up, g = float ? [ux * G, -uy * G, uz * G] : [-ux * G, uy * G, -uz * G];
+  // (what floats is buoyed: pushed up by as much drink as it holds under, pulled down by its weight; ice is nine
+  // tenths as heavy as the drink, so it rides with a tenth of itself out, lower when another is on it, bobbing)
+  const step = (P, Q, up, h) => { const [ux, uy, uz] = up;
     for (let i = 0; i < n; i++) { const p = P[i], q = Q[i], v = [(p[0] - q[0]) * Math.exp(-3 * h), (p[1] - q[1]) * Math.exp(-3 * h), (p[2] - q[2]) * Math.exp(-3 * h)];
+      let k = 1; if (float) { const r = rads[i], ht = ux * p[0] + uy * (level - p[1]) + uz * p[2], under = Math.max(0, Math.min(1, 0.5 - ht / (2 * r))); k = under / 0.9 - 1; } // (k: up, as a share of its weight)
+      const g = float ? [ux * G * k, -uy * G * k, uz * G * k] : [-ux * G, uy * G, -uz * G];
       Q[i] = p.slice(); for (let a = 0; a < 3; a++) p[a] += v[a] + g[a] * 0.8 * h * h; }
     for (let it = 0; it < 3; it++) { for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = P[i], b = P[j], dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz), k = (rads[i] + rads[j]) * 0.98;
         if (d < k && d > 1e-6) { const m = (k - d) / d / 2; a[0] -= dx * m; a[1] -= dy * m; a[2] -= dz * m; b[0] += dx * m; b[1] += dy * m; b[2] += dz * m; } }
@@ -363,15 +375,14 @@ function heap(rads, V, B, level, float, live, key, draw) {
     const steps = Math.max(1, Math.min(4, Math.round(dt * 120))); for (let i = 0; i < steps; i++) step(st.P, st.Q, S.up || [0, 1, 0], Math.min(dt, 1 / 30) / steps); draw(st.P); });
   return n;
 }
-// Residue: a drink leaves a film of itself on the inside of the glass wherever it has been: down from where it stood
-// full as it is drunk, and up the side it leans to as it is tipped or sloshes. The highest it has reached at each place
-// round the glass is kept (S.film), and only grows, so the film follows the tilt. The rim it dried into where it
-// stood (drunk from, highest at the front, where it ran up as the glass was tipped toward the drinker) stays where it
-// is (S.rim): the thickest of it, with drips run down from it, as thick. The film over all it has wet since (a faint
-// line at its edge) is light, thinning to bare glass below the rim, the further the
-// thinner the drink (look.residue, 0 to 1: how thick a film it leaves). It is never more solid than the drink itself
-// (a clear drink leaves a clear wet film), save that a head or cream leaves its own (filmOf). Grains in the drink
-// (spice) are caught in it as specks.
+// Residue: a drink leaves a film of itself on the inside of the glass wherever it has been. Each sip leaves a ring
+// where it stood before it: smooth all round, rising a little at the front, where it ran up the glass as it was tipped
+// to the drinker. As it sloshes, the highest it reaches at each place round the glass is kept, and that edge dries
+// into a rim too. Every edge is a band, thickest at its top, with drips run down from it, as thick. Below the highest
+// edge the film is light, thinning to bare glass, the further the thinner the drink (look.residue, 0 to 1: how thick
+// a film it leaves). It is never more solid than the drink itself (a clear drink leaves a clear wet film), save that a
+// head or cream leaves its own (filmOf). Grains in the drink (spice) are caught in it as specks. What it has left is
+// kept for each drink (by its look) between drawings, sips and refills.
 const FILM_N = 48;
 // (the film's colour and how solid it can be at its thickest: as solid as the drink is, or its head or cream)
 function filmOf(L) {
@@ -382,31 +393,51 @@ function filmOf(L) {
   return { tone, a: lq.mat === 'chromatic' ? 0.45 : 0.25 + 0.6 * (lq.alpha ?? 1) };
 }
 const filmy = (L) => L.residue > 0;
+// (what each drink has left on its glass, kept between drawings and between sips, by its look: the highest it has
+// reached at each place round the glass, the rings it left where it stood before each sip, and where it stands now)
+// A stripe spiralling round a straw: a band half as wide as its pitch (pitch: how far along it one turn of it goes),
+// laid just over the straw's surface, its ends trimmed square with the straw's. → its geometry
+function stripe(r, len, pitch) {
+  const N = Math.ceil((len / pitch) * 48) + 1, w = pitch / 2, pos = [], nor = [], idx = [];
+  for (let i = 0; i < N; i++) { const t = i / (N - 1), a = t * (len / pitch) * Math.PI * 2, y = -len / 2 - w + t * (len + w);
+    for (const dy of [0, w]) pos.push(r * Math.cos(a), Math.max(-len / 2, Math.min(len / 2, y + dy)), r * Math.sin(a)), nor.push(Math.cos(a), 0, Math.sin(a)); }
+  for (let i = 0; i < N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(pos.map((_, i) => 0).slice(0, (pos.length / 3) * 2), 2)); g.setIndex(idx); return g;
+}
+const FILMS = new Map(), RINGS = 8;
 function residue(L, V, B, level, live) {
   if (!filmy(L)) return null;
-  const { tone, a: solid } = filmOf(L), speck = L.spice ? new T.Color(L.spiceColor) : null;
+  const { tone, a: solid } = filmOf(L), speck = L.spice ? new T.Color(L.spiceColor) : null, key = JSON.stringify(L), L0 = -(level - CY), R = Math.max(0.5, B.rIn(level) - 0.06);
   const fullAt = V.floor - (V.floor - B.lip[1] - (V.headroom ?? 3.2)), top = Math.max(B.lip[1] + 0.8, fullAt - 4), pts = [];
+  // (first seen part drunk: a ring where it stood full; each sip since: a ring where it stood before it, the glass
+  // having been tipped a little toward the drinker, so each ring rises a little at the front, smooth all round)
+  let F = FILMS.get(key); if (!F) { F = { hw: new Float32Array(FILM_N).fill(L0), rings: fullAt < level - 0.5 ? [-(fullAt - CY)] : [], last: level }; FILMS.set(key, F); }
+  if (level > F.last + 0.3 && !F.rings.some((y) => Math.abs(y + (F.last - CY)) < 0.5)) F.rings = [...F.rings, -(F.last - CY)].slice(-RINGS); F.last = level; // (the same drink seen full elsewhere leaves no second ring)
+  for (let i = 0; i < FILM_N; i++) F.hw[i] = Math.max(F.hw[i], L0);
   for (let y = V.floor - 0.2; y > top; y -= 0.5) pts.push(new T.Vector2(Math.max(0.1, B.rIn(y) - 0.06), -(y - CY)));
   pts.push(new T.Vector2(Math.max(0.1, B.rIn(top) - 0.06), -(top - CY)));
-  const U = { uHW: { value: new Float32Array(FILM_N).fill(-(level - CY)) }, uRim: { value: new Float32Array(FILM_N).fill(-(level - CY)) }, uSurf: { value: new T.Vector3(-(level - CY), 0, 0) }, uTone: { value: tone }, uA: { value: solid }, uThick: { value: L.residue },
+  const rings = new Float32Array(RINGS).fill(-1e4); F.rings.forEach((y, k) => { rings[k] = y; });
+  const U = { uHW: { value: F.hw }, uRings: { value: rings }, uTilt: { value: 0.08 * R }, uSurf: { value: new T.Vector3(L0, 0, 0) }, uTone: { value: tone }, uA: { value: solid }, uThick: { value: L.residue },
     uSpeck: { value: speck || new T.Color() }, uSpeckOn: { value: speck ? 1 : 0 } };
   const m = new T.Mesh(new T.LatheGeometry(pts, FILM_N * 2), new T.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: T.DoubleSide,
     vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uHW[${FILM_N}]; uniform float uRim[${FILM_N}]; uniform vec3 uSurf; uniform vec3 uTone; uniform float uA; uniform float uThick; uniform vec3 uSpeck; uniform float uSpeckOn; varying vec3 vP;
+    fragmentShader: `uniform float uHW[${FILM_N}]; uniform float uRings[${RINGS}]; uniform float uTilt; uniform vec3 uSurf; uniform vec3 uTone; uniform float uA; uniform float uThick; uniform vec3 uSpeck; uniform float uSpeckOn; varying vec3 vP;
       float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+      // (an edge it dried into: a smooth band, thickest at its top, with drips run down from it here and there, each its
+      // own length, ending in a bead; k: which edge, so each has drips of its own)
+      float edgeAt(float dr, float a, float k) { if (dr < -0.02) return 0.0;
+        float band = smoothstep(-0.02, 0.06, dr) * exp(-max(0.0, dr - 0.18) / (0.18 + 0.35 * uThick));
+        float K = 44.0, u = (a / 6.2831853 + 0.5) * K + k * 0.37, c = floor(u) + k * 61.0, len = (0.6 + hash(c + 7.0) * 4.5) * (0.35 + uThick), drip = 0.0;
+        if (hash(c) > 0.5 && dr < len) { float w = 0.13 + 0.06 * uThick + 0.09 * smoothstep(len - 0.8, len, dr), x = fract(u) - 0.5 + 0.1 * sin(dr * 0.9 + c); drip = smoothstep(w, w * 0.55, abs(x)) * smoothstep(len, len - 0.15, dr); }
+        return max(band, drip); }
       void main() { float a = atan(vP.z, vP.x), f = (a / 6.2831853 + 0.5) * ${FILM_N}.0; int i = int(floor(f)) % ${FILM_N}, j = (i + 1) % ${FILM_N};
-        float hw = mix(uHW[i], uHW[j], fract(f)), rh = mix(uRim[i], uRim[j], fract(f)), surf = uSurf.x + uSurf.y * vP.x + uSurf.z * vP.z, d = hw - vP.y, dr = rh - vP.y, above = vP.y - surf;
+        float hw = mix(uHW[i], uHW[j], fract(f)), surf = uSurf.x + uSurf.y * vP.x + uSurf.z * vP.z, d = hw - vP.y, above = vP.y - surf;
         if (above < 0.05 || d < 0.0) discard;
-        // (drips: here and there round the glass one ran down from the rim, each its own length, ending in a bead)
-        float K = 44.0, u = (a / 6.2831853 + 0.5) * K, c = floor(u), len = (0.7 + hash(c + 7.0) * 5.0) * (0.35 + uThick), drip = 0.0;
-        if (hash(c) > 0.42 && dr > 0.0 && dr < len) { float w = 0.13 + 0.06 * uThick + 0.09 * smoothstep(len - 0.8, len, dr), x = fract(u) - 0.5 + 0.12 * sin(dr * 0.9 + c); drip = smoothstep(w, w * 0.55, abs(x)) * smoothstep(len, len - 0.15, dr); }
-        // (the rim, where it stood: still; the film over all it has wet, up to the highest it has reached, its edge there a
-        // faint line, thinning down from the rim)
-        float rim = smoothstep(-0.02, 0.08, dr) * exp(-max(0.0, dr - 0.25) / (0.25 + 0.45 * uThick)) * step(-0.02, dr), edge = 0.35 * smoothstep(0.0, 0.06, d) * exp(-d / 0.18) * step(0.15, d - dr);
-        float sheet = uThick * exp(-max(dr, 0.0) / (0.6 + uThick * 6.0));
-        rim = max(rim, edge);
-        float alpha = uA * max(max(drip, rim), sheet * 0.8) * smoothstep(0.0, 0.3, above);
-        vec3 col = uTone * (0.82 + 0.18 * max(drip, rim));
+        // (the highest it has sloshed to is an edge too; then each ring it left as it was drunk)
+        float rim = edgeAt(d, a, 0.0); for (int k = 0; k < ${RINGS}; k++) { if (uRings[k] < -1e3) continue; rim = max(rim, 0.85 * edgeAt(uRings[k] + uTilt * sin(a) - vP.y, a, float(k + 1))); }
+        float sheet = uThick * exp(-d / (0.6 + uThick * 6.0));
+        float alpha = uA * max(rim, sheet * 0.8) * smoothstep(0.0, 0.3, above);
+        vec3 col = uTone * (0.82 + 0.18 * rim);
         // (grains caught in it)
         if (uSpeckOn > 0.5) { float g = hash(floor(a * 70.0) + floor(vP.y * 3.0) * 131.0); if (g > 0.9 && alpha > 0.03) { col = uSpeck; alpha = max(alpha, 0.85 * smoothstep(0.0, 0.2, alpha + sheet)); } }
         if (alpha < 0.01) discard; gl_FragColor = vec4(col, alpha);
@@ -414,14 +445,10 @@ function residue(L, V, B, level, live) {
         #include <colorspace_fragment>
       }` }));
   m.renderOrder = 2;
-  // (as it was drunk down from full: its edge where it stood full, higher toward the front, where it ran up the glass as
-  // it was tipped to drink from; a little uneven round the glass)
-  const start = () => { const drunk = fullAt < level - 0.5, R = B.rIn(fullAt); return Float32Array.from({ length: FILM_N }, (_, i) => { const a = (i / FILM_N - 0.5) * Math.PI * 2;
-    return -(level - CY) + (drunk ? (level - fullAt) + 0.3 * R * Math.max(0, Math.sin(a)) + 0.3 * Math.sin(i * 0.9) + 0.2 * Math.sin(i * 2.3 + 1) : 0); }); };
-  U.uHW.value.set(start()); U.uRim.value.set(start());
-  live.bob.push((S) => { U.uRim.value.set((S.rim ||= start())); const hw = (S.film ||= start()), s0 = S.s[0], s1 = S.s[1], L0 = -(level - CY), R = Math.max(0.5, B.rIn(level) - 0.06);
+  // (as it sloshes: the highest the surface has reached at each place round the glass, kept)
+  live.bob.push((S) => { const s0 = S.s[0], s1 = S.s[1], hw = F.hw;
     for (let i = 0; i < FILM_N; i++) { const a = (i / FILM_N - 0.5) * Math.PI * 2, h = L0 + (s0 * Math.cos(a) + s1 * Math.sin(a)) * R; if (h > hw[i]) hw[i] = h; }
-    U.uHW.value.set(hw); U.uSurf.value.set(L0, s0, s1); });
+    U.uSurf.value.set(L0, s0, s1); });
   return m;
 }
 // boba: tapioca pearls, each a translucent shell round a dark heart of its colour. They sink, fall where gravity takes
@@ -505,23 +532,5 @@ function dropped(L, V, B, live, clear) {
       if (d < m) { const push = (m - d) / 2; a.p = [a.p[0] - (dx / d) * push, a.p[1] - (dz / d) * push]; b.p = [b.p[0] + (dx / d) * push, b.p[1] + (dz / d) * push]; } }
     items.forEach((it, i) => { const s = st[i]; at(it.o, s.p[0], rest(Math.hypot(...s.p), it.r), s.p[1]); it.o.quaternion.copy(s.q); });
   });
-  return g;
-}
-// a toy in the drink: a starfish lying on the floor, a scuba diver hanging in the middle, a rubber duck afloat
-function toy(L, V, B, live) {
-  const g = new T.Group(), c = L.toyColor, level = B.level;
-  if (L.toy === 'starfish') { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 1.7 : 4.2; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
-    const geo = new T.ExtrudeGeometry(s, { depth: 0.6, bevelEnabled: true, bevelThickness: 0.6, bevelSize: 0.5, bevelSegments: 4, curveSegments: 6 }); geo.rotateX(-Math.PI / 2);
-    const m = body(geo, 'plastic', c), k = Math.min(1, (B.rIn(V.floor - 1.5) - 0.5) / 4.6); m.scale.setScalar(Math.max(0.35, k)); at(m, 0.5, V.floor - 1.3, 0.4); m.rotation.z = 0.25; g.add(m); }
-  if (L.toy === 'diver') { const d = new T.Group(), suit = '#1d2230', skin = '#f1c29a';
-    d.add(at(body(new T.CapsuleGeometry(1.5, 3.4, 6, 16), 'vinyl', suit), 0, CY), at(body(new T.SphereGeometry(1.4, 18, 14), 'plastic', skin), 0, CY - 3.4));
-    const mask = new T.BoxGeometry(2.2, 1, 0.9); d.add(at(body(mask, 'glass', '#7fd8ff'), 0, CY - 3.5, 1.1)); const tank = new T.CylinderGeometry(0.9, 0.9, 3.6, 16); d.add(at(body(tank, 'metal', c), 0, CY - 0.3, -1.5));
-    for (const sx of [-1, 1]) { const fl = new T.BoxGeometry(1.3, 0.3, 2.6); d.add(at(body(fl, 'vinyl', c), sx * 0.8, CY + 3.6, 0.8)); }
-    const k = Math.min(1, (B.rIn((level + V.floor) / 2) - 0.6) / 4); d.scale.setScalar(Math.max(0.4, k)); const y0 = (level + V.floor) / 2; at(d, 0, y0); d.rotation.z = 0.5; g.add(d);
-    live.bob.push((S) => { d.position.y = -(y0 - CY) + Math.sin(S.t * 0.9) * 0.9; d.rotation.y = Math.sin(S.t * 0.35) * 0.9; }); }
-  if (L.toy === 'duck') { const d = new T.Group(); const bd = new T.SphereGeometry(2.6, 24, 16); bd.scale(1.25, 0.8, 1); d.add(body(bd, 'vinyl', c)); d.add(at(body(new T.SphereGeometry(1.6, 20, 14), 'vinyl', c), 1.8, CY - 2.6));
-    const beak = new T.ConeGeometry(0.6, 1.6, 12); beak.rotateZ(-Math.PI / 2); d.add(at(body(beak, 'vinyl', '#ff8a1c'), 3.7, CY - 2.5)); for (const z of [-0.8, 0.8]) d.add(at(body(new T.SphereGeometry(0.26, 8, 6), 'plastic', '#111111'), 2.9, CY - 3.1, z));
-    const k = Math.min(1, (B.rIn(level) - 0.6) / 4.2); d.scale.setScalar(Math.max(0.4, k)); at(d, 0, level - 0.2); g.add(d);
-    live.bob.push((S) => { d.position.y = -(level - 0.2 - CY) + Math.sin(S.t * 1.6) * 0.3 + S.s[0] * d.position.x; d.rotation.set(-Math.atan(S.s[1]), S.t * 0.15, Math.atan(S.s[0])); }); }
   return g;
 }

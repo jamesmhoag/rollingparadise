@@ -135,7 +135,8 @@ export const NEW_JACKET = { name: 'New Jacket', color: '#5b6378', effect: 'New �
 //   off as well, and strawOn) · foam: a head on it (0 to 1)
 //   ice: cubes in it (0 to 16, as many as fit: they float, filling it from the top down) · inner: { color } a shot glass sunk in it, of another drink · glow: the drink glows, lit from within
 //   fizz: bubbles rise through it · sparkle: points of every colour drift in it · steam: it is hot · slosh: it moves
-//   with the glass (on unless turned off) · straw: its colour · garnish (DRINK_GARNISHES) and garnishColor (an
+//   with the glass (on unless turned off) · straw: its colour (strawMat: its finish, plastic by default;
+//   strawStripe: a second colour spiralling round it) · garnish (DRINK_GARNISHES) and garnishColor (an
 //   umbrella's paper, a cherry, an olive, the fruit, the mint) · toy (DRINK_TOYS) and toyColor: something in it ·
 //   crustColor, fizzColor, foamColor · liquid.gradient, .bottom, .blend: a bottom colour rising into the top · art (DRINK_ART)
 //   and artColor: drawn in the foam · sprinkles ('one', 'rainbow'), sprinkleColor · whip, whipColor · boba (0 to 30),
@@ -149,12 +150,15 @@ export const DRINK_LIQUIDS = { liquid: 'Clear (see through it)', cream: 'Creamy'
 // on the rim or standing in it
 export const DRINK_GARNISHES = { lemon: 'A slice of lemon', lime: 'A slice of lime', orange: 'A slice of orange', pineapple: 'A wedge of pineapple', cucumber: 'A slice of cucumber', mint: 'A sprig of mint', celery: 'A stalk of celery' };
 // what things are skewered on (the straw: threaded on it), and what can be skewered, or dropped loose in the drink
+// marshmallows: untoasted, toasted brown, or burnt
+export const DRINK_TOASTS = { raw: 'Untoasted', browned: 'Toasted brown', burnt: 'Burnt' };
+export const DRINK_SWORDS = { broad: 'A broadsword', rapier: 'A rapier (its swept hilt)', cutlass: 'A cutlass' };
 export const DRINK_PICKS = { pick: 'A cocktail pick', sword: 'A plastic sword', umbrella: 'A paper umbrella', straw: 'The straw' };
 export const DRINK_BITS = { cherry: 'A cherry', olive: 'An olive', tomato: 'A cherry tomato', onion: 'A cocktail onion', cucumber: 'A piece of cucumber' };
 export const DRINK_CRUSTS = { salt: 'Salt', sugar: 'Sugar', chili: 'Chili' };
 export const DRINK_ART = { swirl: 'A swirl', leaf: 'A leaf', heart: 'A heart', infinity: 'An infinity', palm: 'A palm tree', chip: 'A chip' };
 export const DRINK_SPRINKLES = { one: 'In one colour', rainbow: 'Every colour' };
-export const DRINK_TOYS = { starfish: 'A starfish', diver: 'A scuba diver', duck: 'A rubber duck' };
+export const DRINK_TOYS = { starfish: 'A starfish', diver: 'A diver (in a dome helmet)', duck: 'A rubber duck' };
 // each garnish's and crust's own colour, until one is chosen
 const GARNISH_COLORS = { lemon: '#ffe45c', lime: '#a7e26a', orange: '#ffad45', pineapple: '#ffd84a', cucumber: '#cfeaa2', mint: '#3fae4a', celery: '#9cd46a' };
 const CRUST_COLORS = { salt: '#ffffff', sugar: '#fffdf5', chili: '#d8341f' };
@@ -175,9 +179,9 @@ function bitsOf(K) {
   const was = K.garnish, pickOf = DRINK_PICKS[K.pick] ? K.pick : was === 'umbrella' ? 'umbrella' : was === 'olive' || was === 'cherry' ? 'pick' : null;
   const on = Array.isArray(K.skewer) ? K.skewer : K.skewer && typeof K.skewer === 'object' ? [0, 1, 2].map((k) => K.skewer[k]) : was === 'olive' || was === 'cherry' ? [was] : []; // (set one at a time in the maker: by place)
   const skewer = pickOf ? on.slice(0, 3).map((k) => (DRINK_BITS[k] ? k : null)) : [];
-  return { pick: pickOf, pickColor: hex(K.pickColor, was === 'umbrella' ? hex(K.garnishColor, '#ff5fa8') : pickOf === 'pick' ? '#e3cf9f' : '#ff5fa8'), pickMat: FINISHES[K.pickMat] ? K.pickMat : null, skewer,
+  return { pick: pickOf, pickColor: hex(K.pickColor, was === 'umbrella' ? hex(K.garnishColor, '#ff5fa8') : pickOf === 'pick' ? '#e3cf9f' : '#ff5fa8'), pickMat: FINISHES[K.pickMat] ? K.pickMat : null, swordStyle: DRINK_SWORDS[K.swordStyle] ? K.swordStyle : 'broad', skewer,
     loose: Object.fromEntries(Object.keys(DRINK_BITS).map((k) => [k, Math.max(0, Math.min(6, K.loose?.[k] | 0))])),
-    spice: Math.max(0, Math.min(1, +K.spice || 0)), spiceColor: hex(K.spiceColor, '#8a2f17') };
+    spice: Math.max(0, Math.min(1, +K.spice || 0)), spiceColor: hex(K.spiceColor, '#8a2f17'), marsh: Math.max(0, Math.min(6, K.marsh | 0)), marshToast: DRINK_TOASTS[K.marshToast] ? K.marshToast : 'raw' };
 }
 const hex = (c, d) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : d);
 export function drinkLook(d = {}) {
@@ -193,11 +197,12 @@ export function drinkLook(d = {}) {
     frost: Math.max(0, Math.min(1, +K.frost || 0)), condense: Math.max(0, Math.min(1, +K.condense || 0)), slosh: K.slosh !== false,
     // (how thick a film it leaves on the glass where it has been: a thick drink more, a clear one a little)
     residue: Math.max(0, Math.min(1, K.residue ?? ((+K.foam > 0 || +K.liquid?.milk > 0 || /cream|syrup/.test(K.liquid?.mat || '')) ? 0.6 : 0.3))),
-    straw: K.strawOn !== false && (K.strawOn || K.straw) ? hex(K.straw, '#ff5b6e') : null, garnish: pick(DRINK_GARNISHES, K.garnish), garnishColor: hex(K.garnishColor, GARNISH_COLORS[K.garnish] || '#ff5fa8'), ...bitsOf(K),
+    straw: K.strawOn !== false && (K.strawOn || K.straw) ? hex(K.straw, '#ff5b6e') : null, strawMat: FINISHES[K.strawMat] ? K.strawMat : null, strawStripe: K.strawStripeOn !== false && (K.strawStripeOn || K.strawStripe) ? hex(K.strawStripe, '#ffffff') : null, garnish: pick(DRINK_GARNISHES, K.garnish), garnishColor: hex(K.garnishColor, GARNISH_COLORS[K.garnish] || '#ff5fa8'), ...bitsOf(K),
     crustColor: hex(K.crustColor, CRUST_COLORS[K.crust] || '#ffffff'), art: pick(DRINK_ART, K.art), artColor: hex(K.artColor, '#7a4a2a'), sprinkles: K.sprinkles === 'rainbow' || K.sprinkles === 'one' ? K.sprinkles : null, sprinkleColor: hex(K.sprinkleColor, '#ff5fa8'),
     whip: !!K.whip, whipColor: hex(K.whipColor, '#fffdf6'), boba: Math.max(0, Math.min(30, K.boba | 0)), bobaColor: hex(K.bobaColor, '#3a2416'), bobaMix: !!K.bobaMix,
     gems: Math.max(0, Math.min(3, K.gems | 0)), gemColor: hex(K.gemColor, '#ffffff'), coins: Math.max(0, Math.min(6, K.coins | 0)), coinColor: hex(K.coinColor, '#e8c35a'), fizzColor: hex(K.fizzColor, '#f6fcff'), foamColor: hex(K.foamColor, '#fffaf0'),
-    mark: markOf(K.mark, 'cocktail'), toy: pick(DRINK_TOYS, K.toy), toyColor: hex(K.toyColor, K.toy === 'diver' ? '#ffd23d' : K.toy === 'duck' ? '#ffd23d' : '#ff7a45') };
+    mark: markOf(K.mark, 'cocktail'), toy: pick(DRINK_TOYS, K.toy), toyColor: hex(K.toyColor, K.toy === 'diver' ? '#c8913a' : K.toy === 'duck' ? '#ffd23d' : '#ff7a45'),
+    toyMat: FINISHES[K.toyMat] || ['glass', 'diamond'].includes(K.toyMat) ? K.toyMat : K.toy === 'diver' ? 'metal' : K.toy === 'duck' ? 'vinyl' : 'plastic' }; // (a toy is moulded of one material, in one colour)
 }
 
 // ---------- foil packs ----------
