@@ -62,7 +62,7 @@ export function figure(scr, j, look, z = 1, head = null) {
   // the outline: everything one pixel fatter all round, in black
   for (const [e, hnd, root] of limbs) { seg(root, e, K, th + 2); seg(e, hnd, K, th + 2); }
   seg(NECK, HIP, K, body + 2);
-  if (head) for (const [dx, dy] of head) for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K);
+  if (head) for (const [dx, dy, c] of head) if (c !== K) for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K); // (black details are outline already)
   else scr.disc(hx, hy, hr + 1, K);
   const limb = ([e, hnd, root], far) => {
     const arm = root === NECK, upper = arm ? look.skin : look.suit, lower = arm ? look.skin : look.legs;
