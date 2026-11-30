@@ -3,7 +3,7 @@
 // requirement in docs/SPORTS-TV.md by eye. A developer page: not part of the game.
 import { h } from './core.js';
 import { tv } from './tv.js';
-import { packingChannel, testCard } from './channels/packing.js';
+import { packingChannel, testCard, HEAD_LOOK } from './channels/packing.js';
 import { script, broadcast, frame, PARTS } from '../sport/packing.js';
 import { PACKERS } from '../data.js';
 import { packerRecord, packerStats } from '../run.js';
@@ -30,7 +30,7 @@ const play = btnEl('Pause', () => { playing = !playing; play.textContent = playi
 lab.append(h('div', { class: 'lab' },
   h('div', {}, main.el,
     h('div', { class: 'ctl' }, play, ...[0.25, 1, 2, 4, 8, 16].map((s) => btnEl(`${s}×`, () => { speed = s; })),
-      btnEl('Power', () => main.power(!main.on)), btnEl(gl ? 'CRT off' : 'CRT on', () => { q.set('gl', gl ? '0' : '1'); location.search = q; })),
+      btnEl('Power', () => main.power(!main.on)), btnEl('Heads: outline', (e) => { HEAD_LOOK.style = HEAD_LOOK.style === 'outline' ? 'shade' : 'outline'; e.target.textContent = `Heads: ${HEAD_LOOK.style}`; }), btnEl(gl ? 'CRT off' : 'CRT on', () => { q.set('gl', gl ? '0' : '1'); location.search = q; })),
     h('div', { class: 'ctl' }, slider),
     h('div', { class: 'ctl' }, num('Seed', seed, (v) => { seed = v; load(); }), num('Favourite odds', fav, (v) => { fav = v; load(); }, { step: 0.05, min: 0.05, max: 0.95 }), btnEl('Next match', () => { seed++; load(); })),
     readout,

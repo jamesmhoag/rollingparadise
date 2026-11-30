@@ -113,7 +113,10 @@ export function broadcast(m) {
   };
   // how long a shoot is wriggled before it resolves: some fast, most a while, never the same twice
   const wriggle = () => (rng.chance(T.quick) ? T.holdMin * (0.3 + rng.next() * 0.5) : T.holdMin + (T.holdMax - T.holdMin) * Math.pow(rng.next(), 1.4));
-  const walkOut = () => { add('walk', 2.6 + rng.next(), { pose: 'center', cx: 0 }); add('shake', 1.6 + rng.next() * 0.6, { pose: 'shake' }); add('ready', 0.9, { pose: 'stance', ref: 'start', hype: 0.4 }); };
+  // closing in from apart: a step or two in, hand fighting; sometimes they shoot straight off it
+  const engage = () => add('engage', 0.6 + rng.next() * 0.7, { pose: 'stance', hype: 0.3 });
+  // out from the chairs: walk to the middle, shake hands, back off into the crouch apart, and close in
+  const walkOut = () => { add('walk', 2.6 + rng.next(), { pose: 'center', cx: 0 }); add('shake', 1.6 + rng.next() * 0.6, { pose: 'shake' }); add('ready', 1.1, { pose: 'apart', ref: 'start', hype: 0.4 }); engage(); };
   const drift = (n) => clamp(cx + (rng.next() - 0.5) * n, -14, 14);
   // who is working the match, and the commercials: a break of three before the match and after each round, no ad twice
   const cast = { ref: rng.pick(ANIMALS), desk: [rng.pick(ANIMALS), rng.pick(ANIMALS)] }, reel = rng.shuffle([...Array(ADS).keys()]);
@@ -127,7 +130,7 @@ export function broadcast(m) {
       adBreak(); r = e.r; clock = T.roundClock; walkOut();
     }
     const c0 = clock, c1 = Math.max(0, clock - step), here = poseOf(e.depth, e.grip, e.hold), hype = 0.15 + e.depth * 0.2, def = 1 - e.att;
-    if (e.res === 'bell') { add('bell', 2.2, { ref: 'points', pts: e.pts, w: e.att, hype: 0.6, clock: [0, 0], call: { key: 'tv.call.bell', w: e.att } }); score[e.att] += e.pts; beats.at(-1).score = score.slice(); add('reset', 1, { pose: 'stance', att: def }); continue; }
+    if (e.res === 'bell') { add('bell', 2.2, { ref: 'points', pts: e.pts, w: e.att, hype: 0.6, clock: [0, 0], call: { key: 'tv.call.bell', w: e.att } }); score[e.att] += e.pts; beats.at(-1).score = score.slice(); add('reset', 1, { pose: 'escape', att: e.att }); add('apart', 1, { pose: 'apart', att: def }); continue; }
     const mid = c0 - (c0 - c1) * 0.8, part = PARTS[e.move];
     add('idle', wriggle(), { pose: here, att: e.att, hype, clock: [c0, mid] });
     // the move, and its call: a grab blocked or taken down, a hold escaped or put on, a part worked for the finish
@@ -140,11 +143,12 @@ export function broadcast(m) {
     add('move', (slam ? 1.1 : 0.5) + rng.next() * 0.35, { pose: next, att: e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
     clock = c1;
     if (e.res === 'block') {
-      add('react', 0.9 + rng.next() * 0.6, { pose: 'stance', att: def, ref: 'block', hype: 0.35, cx: drift(14), clock: [c1, c1] });
+      // the break: the blocker shoves off, they settle into the crouch apart, and close in again
+      add('react', 0.9 + rng.next() * 0.6, { pose: 'apart', att: def, ref: 'block', hype: 0.35, cx: drift(14), clock: [c1, c1] }); engage();
     } else if (e.res === 'escape') {
       score[e.att] += e.pts;
-      add('react', 1.3 + rng.next() * 0.7, { pose: 'stance', att: def, ref: 'escape', pts: e.pts, w: e.att, hype: 0.85, cx: drift(10), clock: [c1, c1],
-        ...(e.depth === 2 ? { call: { key: 'tv.call.slips', w: def, part } } : {}) });
+      add('react', 1.3 + rng.next() * 0.7, { pose: 'apart', att: def, ref: 'escape', pts: e.pts, w: e.att, hype: 0.85, cx: drift(10), clock: [c1, c1],
+        ...(e.depth === 2 ? { call: { key: 'tv.call.slips', w: def, part } } : {}) }); engage();
     } else if (e.res === 'finish') { // the end state of the hold, fought to the last: the shoulders down, or the tap
       const pin = finishOf(e.hold) === 'pin';
       add('endfight', 2.4 + rng.next() * 1.6, { ref: pin ? 'down' : 'close', hype: 1, clock: [c1, c1] });

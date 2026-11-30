@@ -4,7 +4,7 @@ import { TUNING } from '../js/content/tuning.js';
 import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
 import { PALETTE } from '../js/ui/pix.js';
-import { hasPose } from '../js/ui/channels/packing.js';
+import { hasPose, upright } from '../js/ui/channels/packing.js';
 import { ANIMALS, PACKERS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
 
@@ -77,7 +77,12 @@ for (const id of K.HOLD_IDS) if (K.finishOf(id) === 'pin') ok(hasPose(`air:${id}
 const m = K.script(4242, [{ p: 0.55 }, { p: 0.45 }]), bc = K.broadcast(m), B = bc.beats;
 // BC-3, BC-4: before the match (2:00, both by their chairs, "starts shortly"), a commercial, then out, a handshake and on
 ok(B[0].kind === 'pre' && B[0].clock[0] === T.roundClock && B[0].pose === 'corner' && B[0].call.key === 'tv.call.shortly', 'BC-3 the match opens on 2:00 by the chairs, starting shortly');
-ok(B[1].kind === 'ad' && B[2].kind === 'walk' && B[3].kind === 'shake' && B[4].kind === 'ready', 'BC-4 then a commercial break, the walk out, the handshake');
+ok(B[1].kind === 'ad' && B[2].kind === 'walk' && B[3].kind === 'shake' && B[4].kind === 'ready' && B[4].pose === 'apart' && B[5].kind === 'engage' && B[5].pose === 'stance', 'BC-4 then a commercial break, the walk out, the handshake, back off into the crouch apart, close in');
+// BC-14: every break (a block or an escape) goes from the hold to the break, the crouch apart, then closing in; and
+// in the match nobody stands upright (only walking out, at the handshake, at the chairs and at the end)
+for (let s2 = 1; s2 < 30; s2++) { const bb = K.broadcast(K.simulate(s2 * 23)).beats;
+  bb.forEach((b, i) => { if (b.kind === 'move' && (b.ex?.res === 'block' || b.ex?.res === 'escape')) ok(bb[i + 1].kind === 'react' && bb[i + 1].pose === 'apart' && bb[i + 2].kind === 'engage' && bb[i + 2].pose === 'stance', 'BC-14 a break: apart, then closing in'); });
+  for (const b of bb) if (!['walk', 'shake', 'corner', 'result', 'pre', 'ad'].includes(b.kind)) ok(!upright(b.pose), `BC-14 nobody upright in a ${b.kind} (${b.pose})`); }
 // BC-12: a break of three ads before the match and after every round played, never the same ad twice in a match
 for (let s = 1; s < 40; s++) { const mm = K.simulate(s * 11), bb = K.broadcast(mm), breaks = bb.beats.filter((b) => b.kind === 'ad'), rounds = new Set(mm.ex.map((e) => e.r)).size, ads = breaks.flatMap((b) => b.ads);
   ok(breaks.length === rounds && breaks.every((b) => b.ads.length === 3) && new Set(ads).size === ads.length && ads.every((a) => a >= 0 && a < K.ADS), 'BC-12 three ads a break, one break a round, none repeated');

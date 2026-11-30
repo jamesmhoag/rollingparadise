@@ -53,8 +53,9 @@ export const HEAD = 0, NECK = 1, HIP = 2, EB = 3, HB = 4, EF = 5, HF = 6, KB = 7
 // look: { skin, suit, legs, hair, shoes }: the colours of each part; the outline is black. z: how big (1: 21 pixels tall;
 // the joints are placed at that size already, z sets how thick the limbs are drawn). head: the figure's own head, as
 // pixels [dx, dy, colour] around the head joint (an animal's, see ui/channels); without one, a round human head. The
-// head is part of the body: outlined with it, drawn over the far arm and the torso and under the near arm.
-export function figure(scr, j, look, z = 1, head = null) {
+// head is part of the body: outlined with it (or not: headOutline false, for a head shaded in its own pixels), drawn
+// over the far arm and the torso and under the near arm.
+export function figure(scr, j, look, z = 1, head = null, headOutline = true) {
   const th = Math.max(2, Math.round(2 * z)), body = Math.round(4 * z) - (z > 1 ? 1 : 0), hr = Math.round(2 * z);
   const seg = (a, b, c, w) => scr.line(j[a][0], j[a][1], j[b][0], j[b][1], c, w);
   const limbs = [[EB, HB, NECK], [KB, FB, HIP], [KF, FF, HIP], [EF, HF, NECK]]; // (far first)
@@ -62,7 +63,7 @@ export function figure(scr, j, look, z = 1, head = null) {
   // the outline: everything one pixel fatter all round, in black
   for (const [e, hnd, root] of limbs) { seg(root, e, K, th + 2); seg(e, hnd, K, th + 2); }
   seg(NECK, HIP, K, body + 2);
-  if (head) for (const [dx, dy, c] of head) if (c !== K) for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K); // (black details are outline already)
+  if (head && headOutline) for (const [dx, dy, c] of head) if (c !== K) for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K); // (black details are outline already)
   else scr.disc(hx, hy, hr + 1, K);
   const limb = ([e, hnd, root], far) => {
     const arm = root === NECK, upper = arm ? look.skin : look.suit, lower = arm ? look.skin : look.legs;

@@ -80,6 +80,9 @@ const F = {
   base: pose('1,-16 1,-14 0,-8 2,-11 -1,-9 1,-10 -2,-8 4,-5 7,-1 3,-4 6,0'),
   legDart: pose('5,-14 3,-13 -1,-8 5,-10 7,-8 4,-9 7,-7 2,-4 3,0 -3,-4 -5,0'),
   snared: pose('4,-15 2,-14 -1,-9 3,-11 5,-9 2,-10 4,-8 -4,-5 -8,-1 3,-7 2,-3'),
+  // the break: the attacker loses the grip and lurches forward off balance; the defender drives away low, hands out
+  stumble: pose('8,-11 6,-10 0,-7 7,-7 10,-5 6,-6 9,-3 4,-3 7,0 -3,-3 -6,0'),
+  pushoff: pose('-3,-14 -2,-12 0,-7 3,-11 7,-11 3,-10 7,-10 3,-4 4,0 -3,-3 -6,0'),
   kneel: pose('0,-13 0,-10 -1,-4 1,-7 2,-4 -1,-7 1,-4 2,-1 -2,0 3,0 -2,-1'),
   uparm: pose('0,-19 0,-16 0,-9 1,-12 2,-9 1,-19 1,-23 1,-5 2,0 -1,-5 -1,0'),
   // the referee
@@ -95,10 +98,14 @@ const F = {
 const PAIRS = {
   center: { a: ['up', -9, 1], d: ['up', 9, -1], wig: ['walk', 'walk'] },
   shake: { a: ['shake', -5, 1], d: ['shake', 5, -1], wig: ['breathe', 'breathe'] },
+  // apart: both crouched and hand fighting, a step apart (after the handshake and after every break); stance: closed in
+  apart: { a: ['stance', -15, 1], d: ['stance', 15, -1], wig: ['fight', 'fight'] },
   stance: { a: ['stance', -7, 1], d: ['stance', 7, -1], wig: ['fight', 'fight'] },
   lunge: { a: ['lunge', -6, 1], d: ['stance', 6, -1], wig: ['fight', 'fight'] },
   block: { a: ['lunge', -6, 1], d: ['sprawl', 3, -1], front: 'd', wig: ['grind', 'grind'] },
-  escape: { a: ['stagger', -9, 1], d: ['up', 6, -1], wig: ['breathe', 'breathe'] },
+  // the break from a hold or a blocked shot: the defender drives away the way they were struggling, the attacker
+  // loses the grip and stumbles after them; nobody stands up
+  escape: { a: ['stumble', -6, 1], d: ['pushoff', 9, -1], wig: ['grind', 'fight'] },
   'grip:waist': { a: ['wrap', -3, 1], d: ['base', 1, 1], wig: ['grind', 'struggle'] },
   'grip:leg': { a: ['legDart', -4, 1], d: ['snared', 4, -1], wig: ['grind', 'struggle'] },
   'grip:head': { a: ['fha', -4, 1], d: ['fhd', 4, -1], wig: ['grind', 'struggle'] },
@@ -231,7 +238,7 @@ function referee(scr, b, k, sec, hype, animal) {
   const dir = m < 1 ? d0 : d1, j = idle(place(F[REF_POSE[sig] || 'watch'], Math.round(x), Math.round(y), dir, Z), REF_WIG[sig] || 'breathe', sec, 1.3, hype);
   // pointing at who scored: the attacker's side
   if (sig === 'takedown' || sig === 'danger' || sig === 'points' && b.w != null) { const toward = (b.w === 0) === (x > MID + b.cx) ? -1 : 1; if (toward !== dir) for (const i of [EF, HF]) j[i][0] = j[NECK][0] + (j[NECK][0] - j[i][0]); }
-  const fj = snap(j); figure(scr, fj, REF_LOOK, Z, headFor(animal, fj, x < MID + b.cx ? 1 : -1, REF_POSE[sig]));
+  const fj = snap(j); const shade = HEAD_LOOK.style === 'shade', px = headFor(animal, fj, x < MID + b.cx ? 1 : -1, REF_POSE[sig]); figure(scr, fj, REF_LOOK, Z, shade ? shaded(px) : px, !shade);
   // fingers up for the points
   if ((sig === 'escape' || sig === 'points') && b.pts) for (let i = 0; i < Math.min(4, b.pts); i++) scr.set(fj[HF][0] - 1 + i, fj[HF][1] - 2 - (i % 2), W);
   scr.rect(fj[HF][0] - 1, fj[HF][1], 2, 1, E); // (the wristband)
@@ -246,16 +253,25 @@ const HEADS = {
   hog: { at: [3, 4], art: ['.ee.........', 'eeeww.......', '.ewwwwww....', 'wwwwkwwwwwwe', 'wwwwwwwwwwke', 'wwwwwwwwwwwe', '.wwwwwwwww..', '..wwwww.....'] },
   fox: { at: [3, 5], art: ['.e..e.......', '.ee.ee......', '.eeeee......', 'eeeeeee.....', 'eeeekeeee...', 'eeeeeeeeeeek', 'wwwwwwwwww..', '.wwwwww.....'] },
   ant: { at: [4, 6], art: ['....e...e..', '.....e...e.', '....e...e..', '..eeeee....', '.eeeeeee...', 'seeweeeee..', 'sseeeeeeee.', '.sseeeek.e.', '..sss..ee..'] },
-  yak: { at: [5, 7], art: ['.ww........', 'w..w.......', '....w......', '..sssws....', '.sssssss...', 'sssssssss..', 'sssssssssss', 'ssssssssseee', 'sssssssseeek', '.s.s.ssseee.'] },
-  emu: { at: [2, 8], art: ['.sss......', 'seees.....', 'eewewww...', 'eeeeewww..', '.eee......', '..ee......', '..ee......', '..ee......', '..ee......'] },
-  olm: { at: [4, 3], art: ['e.e..........', '.e.wwwwww....', 'ee.wwwkwwwww.', '.ewwwwwwwwwww', 'e.wwwwwwkkkw.', '.e..wwwwwww..'] },
-  eel: { at: [4, 3], art: ['....eeee...', '.eeeeeeee..', 'eeeeeewkee.', 'seeeeeeeeee', 'sseeekwkwkk', '.sseeeeeee.'] },
+  yak: { at: [5, 7], art: ['.ww..ww......', 'w..ww..w.....', '....w...w....', '..sssw.ss....', '.sssswwwss...', 'ssswwwwwwss..', 'sssssswwssss.', 'sssssssssseee', 'ssssssssseeek', '.s.s.sssseee.'] }, // (two horns, the far one behind; the fringe over the eye)
+  emu: { at: [3, 8], art: ['.sss......', 'seees.....', 'eewewww...', 'eeeeewww..', '.eee......', '..ee......', '..ee......', '..ee......', '..eee.....', '...eee....', '....ee....'] }, // (the neck curving back into the shoulders)
+  olm: { at: [7, 6], art: ['...e.e.wwwwww...', '....e.wwwkwwwww.', '...eewwwwwwwwwww', '....ewwwwwwwkkk.', '...e.wwwwwwwww..', '....www.........', '...www..........', '...ww...........', '....www.........', '.....www........'] }, // (the neck curving back and up into the head)
+  eel: { at: [2, 7], art: ['..w.w.w......', '.weeeeew.....', 'weesseeeew...', 'ees...eeeee..', 'es....eeewee.', 'es....seeeeek', 'es....sekwkwk', 'es.....swkwkw', 'ess.....seee.', '.ess.........'] }, // (after the moray: the body arching up and over, its fin along the top)
   cod: { at: [5, 6], art: ['ee............', 'eee...........', '.eee..........', '.eeeeeeeee....', '.eeeeeeewkee..', 'eeesseeewwee..', 'eeeeseeeeeeekk', 'weeeseeeeeewk.', 'wwwwswwwwwwk..', '.wwwwwwwwk....', '.........w....'] },
   bat: { at: [4, 6], art: ['.ss.........', 'sess........', 'seess.......', '.sesss....s.', '.sssss....s.', 'sssssssss.s.', 'sssswssssss.', 'sssssssssss.', '.ssssssss...', '..sssss.....'] }, // (after a leaf-nosed bat: the big ear behind, the long snout, the nose leaf standing up)
-  asp: { at: [4, 3], art: ['.ssss.......', 'ssssssss..e.', 'sssssssswse.', 'sssssssssss.', 'eeeekkkkkkk.', '.eeeeeeew...', '........w...'] },
+  asp: { at: [4, 6], art: ['..sssss....', '.ssssssss.e', '.ssssssws.e', 'sssssssssss', 'sseeekkkkk.', 'sse.eeeew..', 'sse.....w..', '.sse.......', '..sse......', '...ss......'] }, // (the neck curving back and down, the pale belly in front)
   fly: { at: [4, 5], art: ['k..k.k.....', '.k.k.k.....', '..keeek....', '.ssewewe...', 'sesewewew..', 'esewewewe..', 'sesewewew..', '.ssewewe...', '..seeesss..', '.......ss..', '.......ss..'] },
 };
 const INK = { k: K, w: W, e: E, s: S };
+// How heads are finished: 'outline', a black line all round, like the bodies; or 'shade', no outline, lit from above,
+// the lower edge of each head one tone darker (black only where the dark green is already the edge). The TV lab
+// switches between them.
+export const HEAD_LOOK = { style: 'outline' };
+const DARKER = { [W]: E, [E]: S, [S]: K, [K]: K };
+function shaded(px) {
+  const at = new Set(px.map(([x, y]) => `${x},${y}`));
+  return px.map(([x, y, c]) => (c !== K && !at.has(`${x},${y + 1}`) ? [x, y, DARKER[c]] : [x, y, c]));
+}
 // a head's pixels [dx, dy, colour] facing right, from its anchor; and smaller copies for the crowd (each cell of the
 // small one takes the colour most of its square has)
 const cache = new Map();
@@ -265,7 +281,7 @@ function pixelsOf(animal, scale = 1) {
   H.art.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') full.push([x - H.at[0], y - H.at[1], INK[row[x]]]); });
   let out = full;
   if (scale < 1) { const cells = new Map(); for (const [x, y, c] of full) { const k = `${Math.floor(x * scale)},${Math.floor(y * scale)}`, m = cells.get(k) || {}; m[c] = (m[c] || 0) + 1; cells.set(k, m); }
-    out = [...cells].map(([k, m]) => { const [x, y] = k.split(',').map(Number), c = Object.entries(m).filter(([cc]) => +cc !== K).sort((p, q) => q[1] - p[1])[0]; return c ? [x, y, +c[0]] : null; }).filter(Boolean); }
+    out = [...cells].map(([k, m]) => { const [x, y] = k.split(',').map(Number), n = Object.values(m).reduce((a, b) => a + b, 0), c = Object.entries(m).filter(([cc]) => +cc !== K && (+cc !== W || m[W] > n * 0.6)).sort((p, q) => q[1] - p[1])[0]; return c ? [x, y, +c[0]] : null; }).filter(Boolean); }
   cache.set(key, out); return out;
 }
 // how each figure that is down holds its head: on its back the face is up, on its front the face is down, upside down
@@ -298,7 +314,7 @@ function room(scr, sec, hype) {
     const n = row * 40 + i, r = hash(n), x = (i * 6 + row * 3 + Math.floor(r * 3)) % 168 - 4, by = 12 + row * 8;
     const up = hype > 0.35 + r * 0.6, bob = Math.round(wave(sec, 2 + r * 3 + hype * 6, r * 9) * (0.5 + hype * 1.5)) - (up ? 1 : 0);
     scr.rect(x - 2, by + bob, 5, 6, r > 0.5 ? S : row >= 2 ? E : S); crowdHead(scr, x, by - 2 + bob, animalAt(hash(n + 7)), hash(n + 3) > 0.5 ? 1 : -1, 0.45, false);
-    if (up && wave(sec, 5 + r * 4, r * 7) > -0.3) { scr.rect(x - 3, by - 5 + bob, 1, 3, W); scr.rect(x + 3, by - 5 + bob, 1, 3, W); }
+    if (up && wave(sec, 5 + r * 4, r * 7) > -0.3) { scr.rect(x - 3, by - 5 + bob, 1, 3, E); scr.rect(x + 3, by - 5 + bob, 1, 3, E); }
   }
   scr.rect(0, 43, SW, 2, S);
 }
@@ -333,7 +349,7 @@ function desk(scr, sec, hype, cast) {
   for (const [i, x] of [[0, 68], [1, 92]]) {
     const up = hype > 0.8 && wave(sec, 5, i * 2) > -0.3, y = 96 - (up ? 3 : hype > 0.45 ? 1 : 0) + Math.round(wave(sec, 2.5 + hype * 5, i) * 0.5);
     scr.rect(x - 7, y + 4, 15, 9, K); scr.rect(x - 6, y + 5, 13, 8, i ? E : S); // (shoulders, from behind)
-    crowdHead(scr, x + Math.round(wave(sec, 0.9 + i * 0.5, i * 3)), y - 1, cast.desk[i], wave(sec, 0.4, i * 2) > 0.6 ? (i ? 1 : -1) : i ? -1 : 1, 0.75, true); // (facing the mat, turning to each other to talk)
+    crowdHead(scr, x + Math.round(wave(sec, 0.9 + i * 0.5, i * 3)), y - 1, cast.desk[i], wave(sec, 0.4, i * 2) > 0.6 ? (i ? 1 : -1) : i ? -1 : 1, 1, true); // (facing the mat, turning to each other to talk)
     if (up) { scr.rect(x - 8, y - 4, 2, 8, W); scr.rect(x + 7, y - 4, 2, 8, W); } else scr.rect(x + (wave(sec, 3, i) > 0 ? 6 : -8), y + 5, 3, 2, W); // (a hand talking)
   }
 }
@@ -349,6 +365,8 @@ function callText(call, who) {
 }
 // the poses drawn for a key (the tests check every hold has both of its own)
 export const hasPose = (key) => !!PAIRS[key];
+// whether either packer stands upright in a pose (only before the match, at the chairs, and at the end)
+export const upright = (key) => [PAIRS[key]?.a?.[0], PAIRS[key]?.d?.[0]].some((f) => ['up', 'shake', 'uparm', 'stagger'].includes(f));
 // (for the lab and the checks: a head's pixels, facing right)
 export const headPixels = (animal, scale = 1) => pixelsOf(animal, scale);
 const centred = (scr, str, y, c) => scr.text(str, Math.round((SW - textWidth(str)) / 2), y, c);
@@ -420,7 +438,8 @@ export function packingChannel(bc, who) {
       referee(scr, b, k, sec, hype, cast.ref); // (behind the packers, even down at the shoulders for a pin)
       const order = P.front === 1 ? [0, 1] : [1, 0];
       const J = [0, 1].map((i) => snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype)));
-      for (const i of order) figure(scr, J[i], LOOK, Z, headFor(who.animals[i], J[i], P.dir[i], P.fig[i])); // (each the way its body faces: in a stance, each other)
+      const shade = HEAD_LOOK.style === 'shade', hd = (px) => (shade ? shaded(px) : px);
+      for (const i of order) figure(scr, J[i], LOOK, Z, hd(headFor(who.animals[i], J[i], P.dir[i], P.fig[i])), !shade); // (each the way its body faces: in a stance, each other)
       frontCrowd(scr, sec, hype);
       if (b.scene === 'pre') titleCard(scr, who);
       desk(scr, sec, hype, cast); overlay(scr, f, who, sec);
