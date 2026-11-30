@@ -17,10 +17,10 @@ import { replay, soloLap, beatSecs, raceSecsPerIncrement, beatsPerLap, OUT, PITT
 
 const P = () => TUNING.fastcar;
 export const GRID_SECS = 14, BUILD_SECS = 9, PODIUM_SECS = 9, RESULT_SECS = 8, Q_INTRO = 2.5, Q_DONE = 3.5, Q_FINAL = 10;
-// no cut sooner than SHOT_MIN after the last, but a static camera hands the pack on after HANDOFF as it goes by; a held
-// shot is moved on after about SHOT_MAX
-export const SHOT_MIN = 2, HANDOFF = 1, SHOT_MAX = 8;
-export const CALL_MIN = 2.5; // a play-by-play line stays up at least this long (unless something bigger happens)
+// no cut sooner than SHOT_MIN after the last (a static camera handing the pack on as it goes by included, HANDOFF); a
+// held shot is moved on after about SHOT_MAX
+export const SHOT_MIN = 2, HANDOFF = 2, SHOT_MAX = 12;
+export const CALL_MIN = 4; // a play-by-play line stays up at least this long (unless something bigger happens)
 const pace = () => P().pace || 1;
 
 // ---------- the commercials ----------
@@ -62,12 +62,15 @@ function camFor(r, car, b, rng, prefer = null) {
   for (const cam of CAMERAS) {
     if (cam.id === 'pits' && r.S[b * n + car] !== PITTING) continue;
     // in its stretch, or coming up to it (the camera waiting for the cars coming at it)
-    let lead = 0; while (lead < 8 && !camCovers(cam, p(b + lead))) lead++;
-    if (lead >= 8 || wrap(p(b + lead) - p(b)) > 12) continue;
+    const soon = Math.max(1, Math.round(1.2 / beatSecs())); // (about a second away at most, and close)
+    let lead = 0; while (lead < soon && !camCovers(cam, p(b + lead))) lead++;
+    if (lead >= soon || wrap(p(b + lead) - p(b)) > 5) continue;
     let k = lead; while (k < 200 && camCovers(cam, p(b + k))) k++;
     if (k >= need && k > keep) { keep = k; best = cam.id; }
   }
-  if (best && prefer !== 'chase') return best;
+  // on the straights, more often than not, a chase camera instead: from behind, or alongside
+  const sec = sectionAt(p(b)), straight = sec.kind === 'straight' && sec.len >= 6;
+  if (best && prefer !== 'chase' && !(straight && rng.chance(0.6))) return best;
   return rng.chance(0.5) ? 'chase' : 'side';
 }
 // The shot list for a race: [{ t0, t1, cam, car, why }] in seconds from the race's green flag, over the race and the
@@ -85,7 +88,8 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0)) {
     const lead = leaderAt(Math.min(b, flagB)), pack = new Set(leadPack(r, Math.min(b, r.B)));
     // the last lap is the leader's, and the flag is caught on the line
     if (b >= onLine) { if (cur.cam !== 'line' && (age(b) >= SHOT_MIN || b >= flagB - 2)) cut(b, 'line', r.finish.winner, 'flag', 9); continue; }
-    if (b >= white) { if (cur.car !== lead && age(b) >= SHOT_MIN) cut(b, camFor(r, lead, b, rng), lead, 'last lap', 8); else if (age(b) >= SHOT_MIN && !camHolds(cur, b)) cut(b, camFor(r, lead, b, rng), lead, 'last lap', 8); continue; }
+    // (at the white flag straight to the leader, and with whoever leads from then on)
+    if (b >= white) { if (cur.car !== lead && (b === white || age(b) >= SHOT_MIN)) cut(b, camFor(r, lead, b, rng), lead, 'last lap', 8); else if (age(b) >= SHOT_MIN && !camHolds(cur, b)) cut(b, camFor(r, lead, b, rng), lead, 'last lap', 8); continue; }
     // what happened this beat, and how much it matters
     let best = null;
     const offer = (pri, car, why) => { if (!best || pri > best.pri || (pri === best.pri && pack.has(car) && !pack.has(best.car))) best = { pri, car, why }; };
@@ -148,7 +152,8 @@ export function raceShow(m, seed = m.simSeed) {
   add('grid', GRID_SECS / pace()); add('build', BUILD_SECS / pace());
   const t0 = t; add('race', r.finish.b * bs); add('flag', COOL * bs);
   add('podium', PODIUM_SECS / pace()); add('result', RESULT_SECS / pace());
-  return { kind: 'race', segs, total: t, r, t0, shots: direct(r, rng), calls: calls(r), order: r.finish.order };
+  // finale: where the show picks up for a race settled while you were away (the flag)
+  return { kind: 'race', segs, total: t, r, t0, shots: direct(r, rng), calls: calls(r), order: r.finish.order, finale: segs.find((g) => g.kind === 'flag').t - 3 };
 }
 
 // ---------- the qualifying show ----------

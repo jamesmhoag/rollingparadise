@@ -17,12 +17,12 @@ const RAW = [
   { id: 'front', len: 12, kind: 'straight', width: 7 },
   { id: 't1', len: 7, kind: 'hard', dir: 'right', width: 7, lanes: [3, 4, 5, 7, 8, 9, 10], turn: 120 },
   { id: 'chute', len: 6, kind: 'straight', width: 7 },
-  { id: 't2', len: 8, kind: 'soft', dir: 'left', width: 7, lanes: [6, 7, 7, 8, 9, 9, 10], turn: 20 },
+  { id: 't2', len: 8, kind: 'soft', dir: 'left', width: 5, lanes: [6, 7, 8, 9, 10], turn: 20 },
   { id: 'neck', len: 8, kind: 'straight', width: 5 },
   { id: 't3', len: 6, kind: 'hard', dir: 'right', width: 5, lanes: [3, 4, 6, 7, 8], turn: 140 },
   { id: 'back', len: 20, kind: 'straight', width: 7 },
-  { id: 't4', len: 7, kind: 'hard', dir: 'left', width: 7, lanes: [3, 4, 5, 7, 8, 9, 10], turn: 60 },
-  { id: 'short', len: 4, kind: 'straight', width: 7 },
+  { id: 't4', len: 7, kind: 'hard', dir: 'left', width: 5, lanes: [3, 5, 7, 8, 10], turn: 60 },
+  { id: 'short', len: 4, kind: 'straight', width: 5 },
   { id: 'carousel', len: 10, kind: 'soft', dir: 'right', width: 7, lanes: [8, 9, 9, 10, 11, 11, 12], turn: 180 },
   { id: 'home', len: 12, kind: 'straight', width: 7 },
 ];
@@ -120,7 +120,7 @@ export const BOUNDS = (() => { const xs = CENTRE.map((c) => c.x), zs = CENTRE.ma
 export const CAMERAS = [
   { id: 'line', p: 3, side: 1, off: 3.5, y: 3.2, cover: [88, 14] }, // high over the start line from the infield, the main grandstand behind the cars
   { id: 'turn1', p: 21, side: 1, off: 2.5, y: 1.6, cover: [8, 24] }, // on Turn 1, the cars coming at it, then away
-  { id: 'chute', p: 23, side: -1, off: 1.4, y: 0.5, cover: [17, 32] }, // low on the wall at the chute, panning
+  { id: 'chute', p: 24, side: 1, off: 1.4, y: 0.6, cover: [19.5, 31] }, // low on the wall at the chute, panning
   { id: 'hairpin', p: 44, side: 1, off: 2.2, y: 4.5, cover: [30, 52] }, // high over the hairpin, from inside it
   { id: 'back', p: 58, side: 1, off: 9, y: 8, cover: [46, 70] }, // wide and high on the back straight
   { id: 'pits', p: 61, side: -1, off: 2.6, y: 1.2, cover: [52, 64] }, // in the pit lane

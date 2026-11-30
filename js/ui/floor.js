@@ -320,9 +320,12 @@ function bookPanel() {
   const stakeNum = h('b', { class: 'num gold-t' });
   const done = after(render);
   const setStake = (v) => { stake = Math.max(B.min, Math.min(run.purse, Math.round(v))); render(); };
-  const rows = B.events.map((ev) => { const sp = D.SPORTS.find((s) => s.id === ev.sport); const field = h('div', { class: 'row wrap list' }); const status = h('small', { class: 'dim fade-t' });
-    const set = tv({ label: sp.name }), kinds = h('div', { class: 'row wrap list book-markets' });
-    return { ev, sp, set, field, status, kinds, market: ev.bet?.market || 'win', el: h('div', { class: 'book-slot' }, set.el, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: sp.name }), h('small', { class: 'dim', text: `“${sp.line}”` })), status), kinds, field) }; });
+  // a ticket from the board: this runner, this bet, at the stake
+  const pick = (ev, i, m) => { if (ev.bet || R.priceOf(ev.field[i], m).off) return; if (stake > run.purse || stake < B.min) return toast(tx('floor.the-minimum-bet-is', { min: cents(B.min) }), 'warn'); R.placeBet(run, ev.key, i, stake, m); stake = Math.min(stake, Math.max(B.min, run.purse)); done(); };
+  const ticketTip = (ev, i, m) => { const x = ev.field[i], pr = R.priceOf(x, m); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx('floor.a-winning-ticket-pays', { name: m === 'win' ? x.name : tx('run.bet-market', { name: x.name, market: tx(`run.market.${m}`) }), label: pr.label, stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))) }); };
+  const rows = B.events.map((ev) => { const sp = D.SPORTS.find((s) => s.id === ev.sport); const status = h('small', { class: 'dim fade-t' });
+    const set = tv({ label: sp.name }), board = oddsBoard(ev, sp, (i, m) => pick(ev, i, m), (i, m) => ticketTip(ev, i, m));
+    return { ev, sp, set, status, board, el: h('div', { class: 'book-slot' }, set.el, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: sp.name }), h('small', { class: 'dim', text: `“${sp.line}”` })), status), board.el) }; });
   // a set with a bet on comes on (straight on if it already was when you walked up), tuned to its game, live
   const watched = (ev, sp) => {
     const ticket = R.settleWatched(run, ev.key); if (!ticket) return;
@@ -336,22 +339,18 @@ function bookPanel() {
     }
     if (!set.channel || r.pre) { r.pre = false;
       ev.betAt ??= Date.now(); // (the clock reads the match's start each time: it is live from the bet, here or not)
-      set.tune(liveGame(ev, sp), () => (Date.now() - (ev.match?.on ?? ev.betAt)) / 1000, () => watched(ev, sp));
+      // (live from the bet; a game settled while you were away, at a table, picks up at its finish)
+      const ch = liveGame(ev, sp), live = () => (Date.now() - (ev.match?.on ?? ev.betAt)) / 1000;
+      set.tune(ch, () => { const s = live(); return ev.done && ev.doneAt && ch.finale != null && s < ch.finale ? ch.finale + (Date.now() - ev.doneAt) / 1000 : s; }, () => watched(ev, sp));
       set.power(true, instant);
     }
   }
   function render() {
     tween(stakeNum, stake, cents, 250);
     for (const r of rows) {
-      const { ev, field, status, set, sp, kinds } = r;
-      // the bets this game takes (the winner; Packing's ladder; Fastcar's places): pick one, and the odds below follow
-      const markets = R.marketsOf(ev.sport); if (ev.bet) r.market = ev.bet.market || 'win';
-      syncList(kinds, markets.length > 1 ? markets : [], (m) => m, (m) => guided(btn(tx(`floor.market.${m}`), () => { if (ev.bet) return; r.market = m; render(); }, () => tx('floor.market.tip', { market: tx(`floor.market.${m}`), what: tx(`run.market.${m}`) }), 'small'), 'btn:betkind'),
-        (el, m) => { el.classList.toggle('on', r.market === m); el.classList.toggle('off', !!ev.bet && r.market !== m); });
-      const mk = r.market;
-      syncList(field, ev.field.map((x, i) => ({ ...x, i })), (x) => x.i, (x) => guided(btn('', () => { const pr = R.priceOf(ev.field[x.i], r.market); if (ev.bet || pr.off) return; if (stake > run.purse || stake < B.min) return toast(tx('floor.the-minimum-bet-is', { min: cents(B.min) }), 'warn'); R.placeBet(run, ev.key, x.i, stake, r.market); stake = Math.min(stake, Math.max(B.min, run.purse)); done(); },
-        () => { const pr = R.priceOf(ev.field[x.i], r.market); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx('floor.a-winning-ticket-pays', { name: x.name, label: pr.label, stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))) }); }, 'small'), 'btn:bet'),
-      (el, x) => { const pr = R.priceOf(x, mk); el.innerHTML = `${x.name} <span class="q">${pr.off ? tx('floor.no-bet') : pr.label}</span>`; el.classList.toggle('on', !!ev.bet && ev.bet.pick === x.i); el.classList.toggle('off', (!!ev.bet && ev.bet.pick !== x.i) || (!ev.bet && (run.purse < B.min || pr.off))); });
+      const { ev, status, set, sp, board } = r;
+      // the board: your ticket lit, the rest spent once you have one (or out of reach below the minimum)
+      for (const c of board.cells) { const on = !!ev.bet && ev.bet.pick === c.i && (ev.bet.market || 'win') === c.m; c.b.classList.toggle('on', on); c.b.classList.toggle('off', !on && (c.off || !!ev.bet || run.purse < B.min)); c.row.classList.toggle('mine', !!ev.bet && ev.bet.pick === c.i); }
       const riding = ev.bet && ((ev.bet.market || 'win') === 'win' ? tx('floor.riding-on', { stake: cents(ev.bet.stake), name: ev.field[ev.bet.pick].name }) : tx('floor.riding-on-market', { stake: cents(ev.bet.stake), name: ev.field[ev.bet.pick].name, market: tx(`run.market.${ev.bet.market}`) }));
       swapText(status, ev.done ? ((ev.won ?? ev.winner === ev.bet.pick) ? tx('floor.paid-out') : tx('floor.lost-won', { name: ev.field[ev.winner].name })) : ev.bet ? riding : tx('floor.no-bet-placed'));
       tune(r, false);
@@ -363,6 +362,20 @@ function bookPanel() {
   openPanel(h('div', {}, head(tx('tuner.book'), tx('floor.are-you-here-to'), 'book'),
     h('div', { class: 'row', style: { marginBottom: '12px' } }, h('span', { class: 'cap', text: tx('floor.stake-per-ticket') }), btn('−', () => setStake(stake / 2), null, 'small'), stakeNum, btn('+', () => setStake(stake * 2), null, 'small'), btn(tx('floor.min'), () => setStake(B.min), null, 'small'), btn(tx('floor.10-of-purse'), () => setStake(run.purse * 0.1), null, 'small'), btn(tx('floor.half'), () => setStake(run.purse / 2), null, 'small'),
       h('span', { class: 'dim', text: tx('floor.minimum-on-this-floor', { min: cents(B.min) }) })), h('div', { class: 'book-wall' }, rows.map((r) => r.el))), { wide: true });
+}
+
+// The odds board under a set: a row for each runner (Fastcar's in grid order, with the car's number), a column for each
+// bet the game takes (the winner; Packing's ladder; Fastcar's places), each cell a ticket at its price. A bet the House
+// will not take is a dash. Long fields scroll under a header that stays put.
+function oddsBoard(ev, sp, onPick, tipFor) {
+  const markets = R.marketsOf(ev.sport), cells = [];
+  const head = h('tr', {}, h('th', { class: 'runner', text: tx(`floor.col.unit.${sp.unit}`) }), ...markets.map((m) => guided(h('th', { text: tx(`floor.col.${m}`), tip: () => tx('floor.market.tip', { market: tx(`floor.col.${m}`), what: tx(`run.market.${m}`) }) }), 'btn:betkind')));
+  const body = ev.field.map((x, i) => {
+    const tr = h('tr', {}, h('td', { class: 'runner' }, x.grid != null ? h('span', { class: 'grid-at', text: `P${x.grid + 1}` }) : null, x.num != null ? h('span', { class: 'car-no', text: String(x.num) }) : null, x.name));
+    for (const m of markets) { const pr = R.priceOf(x, m), b = guided(btn(pr.off ? '—' : pr.label, () => onPick(i, m), () => tipFor(i, m), `small odd${pr.off ? ' none' : ''}`), 'btn:bet'); cells.push({ i, m, b, off: pr.off, row: tr }); tr.append(h('td', {}, b)); }
+    return tr;
+  });
+  return { el: h('div', { class: `odds-wrap${ev.field.length > 8 ? ' long' : ''}` }, h('table', { class: 'odds' }, h('thead', {}, head), h('tbody', {}, ...body))), cells };
 }
 
 // a pet name for one of your dice: a field that names it as you type (empty: no pet name, it goes by what it is)

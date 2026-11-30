@@ -32,6 +32,7 @@ ok(hard5.lanes.length === 5 && Math.max(...hard5.lanes) < 10, 'FT-2 a narrow cor
 for (const s of S.filter((x) => x.kind !== 'straight')) for (let l = 1; l < s.width; l++) { const a = K.laneLength(s, K.insideOf(s) === 1 ? l : s.width + 1 - l), b = K.laneLength(s, K.insideOf(s) === 1 ? l + 1 : s.width - l); ok(a <= b, `FT-2 ${s.id}: lanes get no shorter towards the outside`); }
 ok(['straight', 'hard', 'soft'].every((k) => S.some((x) => x.kind === k)) && ['left', 'right'].every((d) => S.some((x) => x.dir === d)) && S.some((x) => x.width === 5), 'FT-3 straights, hard and soft corners, both directions, and a narrowing');
 ok(S.filter((x) => x.width === 5).every((x) => !K.laneOpen(x, 6) && !K.laneOpen(x, 7) && K.laneOpen(x, 5)), 'FT-3 the narrowing closes lanes 6–7');
+ok(S.filter((x) => x.width === 5).reduce((n, x) => n + x.len, 0) >= 30 && S.some((x) => x.width === 5 && x.kind === 'hard' && x.dir === 'left'), 'FT-3 a third of the lap at five lanes, in both directions');
 ok(K.PIT.to - K.PIT.from === 5 && K.sectionAt(K.PIT.from).id === 'back' && K.sectionAt(K.PIT.to - 0.01).id === 'back', 'FT-4 the pit lane runs beside the back straight, covering 5 increments');
 const loop = K.CENTRE.at(-1); ok(Math.hypot(loop.x - K.CENTRE[0].x, loop.z - K.CENTRE[0].z) < 0.5, 'FT-1 the drawn track closes');
 ok(near(K.advance(12, 1, 2), 12 + (2 * 7) / 3) && near(K.advance(12, 7, 2), 12 + (2 * 7) / 10), 'FT-2 a move crosses a corner\'s cells in proportion');
@@ -107,6 +108,9 @@ for (const r of races) {
   const w = scene([{ d: 95, lane: 4 }, { d: 94, lane: 4 }], force({ 1: { pick: 'out', cover: 'in' } }));
   const moved = at(w, 1, 1) - 94, full = T.tyreLaps * K.LAP;
   ok(near(w.tyre[1], full - moved - T.tyreFight * K.LAP) && near(w.tyre[0], full - (at(w, 1, 0) - 95) - T.tyreFight * K.LAP), 'FP-1 an inside or outside attack or cover wears the tyres extra');
+  // the older the tyres, the more a fight wears them
+  const half = full / 2, old = scene([{ d: 95, lane: 4 }, { d: 94, lane: 4, tyre: half }], force({ 1: { pick: 'out', cover: 'draft' } }));
+  ok(near(half - old.tyre[1] - (at(old, 1, 1) - 94), T.tyreFight * K.LAP * (1 + T.wearGrowth * 0.5), 1e-6), 'FP-1 a fight wears old tyres harder');
   const dr = scene([{ d: 95, lane: 4 }, { d: 94, lane: 4 }], force({ 1: { pick: 'draft', cover: 'draft' } }));
   ok(near(dr.tyre[1], full - (at(dr, 1, 1) - 94)), 'FP-1 a draft does not');
   ok(near(dr.fuel[1], T.fuelLaps * K.LAP - (at(dr, 1, 1) - 94)), 'FP-1 fuel burns with the distance');
@@ -136,7 +140,7 @@ for (const r of races) {
 withRules({ crashBase: 0.25 }, () => {
   const r = F.simulate(99), crashes = r.events.filter((e) => e.kind === 'crash');
   ok(crashes.length > 0, 'FC-3 crashes happen in tight spots');
-  for (const c of crashes) ok(c.how === 'squeeze' || c.lanes >= c.width - T.tightSlack, 'FC-3 a crash only in a tight spot');
+  for (const c of crashes) ok(c.how === 'squeeze' || (c.lanes >= c.width - T.tightSlack && c.lanes >= T.tightMin), 'FC-3 a crash only in a tight spot (never fewer than three lanes taken)');
   for (const c of crashes) for (const car of c.cars) ok(r.S[r.finish.b * 24 + car] === F.OUT && r.finish.winner !== car, 'FC-5 a crashed car is out and cannot win');
   ok(r.events.some((e) => e.kind === 'caution') && r.events.some((e) => e.kind === 'green'), 'FC-6 a crash brings out the caution, then green');
   let cb = 0, flat = 0, atk = 0;
@@ -150,6 +154,25 @@ withRules({ crashBase: 0.25 }, () => {
   ok(m.hit && m.order[0] === 5 && !withRules({ laps: 12 }, () => F.replay(m)).events.some((e) => e.kind === 'crash' && e.cars.includes(5)), 'FS-4 the drawn winner never crashes out');
 });
 const quiet = races.map((r) => r.crashes); ok(quiet.every((n) => n <= 4), 'FC-4 crashes stay uncommon');
+
+// FR-13: aggression: an aggressive driver attacks more often and by changing lanes, so passes more; it eats its tyres
+// and stops sooner. Half the field cautious, half aggressive, over two races.
+{
+  const mix = Array.from({ length: 24 }, (_, i) => (i % 2 ? 0.9 : 0.1)), tally = [0, 1].map(() => ({ atk: 0, lane: 0, pass: 0, stint: [] }));
+  for (const seed of [31, 32]) {
+    const r = F.simulate(seed, { aggr: mix }), last = new Map();
+    for (const e of r.events) {
+      if (e.kind === 'attack') { const g = tally[e.car % 2]; g.atk++; if (e.side !== 'draft') g.lane++; }
+      if (e.kind === 'pass') tally[e.car % 2].pass++;
+      if (e.kind === 'pit') { const lp = at(r, e.b, e.car) / K.LAP; tally[e.car % 2].stint.push(lp - (last.get(e.car) ?? 0)); last.set(e.car, lp); }
+    }
+  }
+  const [calm, wild] = tally, mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  ok(wild.atk > calm.atk * 1.3, `FR-13 aggressive drivers attack more often (${wild.atk} to ${calm.atk})`);
+  ok(wild.lane / wild.atk > calm.lane / calm.atk, 'FR-13 … and more by changing lanes than by the draft');
+  ok(wild.pass > calm.pass, `FR-13 … and pass more (${wild.pass} to ${calm.pass})`);
+  ok(mean(wild.stint) < mean(calm.stint), `FR-13 … but eat their tyres and stop sooner (${mean(wild.stint).toFixed(1)} laps to ${mean(calm.stint).toFixed(1)})`);
+}
 
 // ---------- the seed and the bets ----------
 const again = F.simulate(424242); ok(again.finish.b === race.finish.b && again.D.every((x, k) => x === race.D[k]), 'FS-1 the same seed runs the same race');
@@ -166,6 +189,7 @@ ok(F.hits([3, 1, 2], 3, 'win') && F.hits([0, 1, 2], 2, 'podium') && !F.hits([0, 
 ok(DRIVERS.length === 24 && ANIMALS.every((a) => DRIVERS.filter((x) => x.animal === a).length === 2), 'FD-1 24 drivers, two to each animal');
 ok(new Set(DRIVERS.map((x) => x.num)).size === 24 && new Set(DRIVERS.map((x) => x.name)).size === 24, 'FD-1 every car its own number and name');
 ok(DRIVERS.every((x) => x.name.length <= 9 && x.starts >= x.podiums && x.podiums >= x.wins && x.form >= -2 && x.form <= 2), 'FD-1 a name for the running order and a career record');
+ok(DRIVERS.every((x) => x.aggr >= 0 && x.aggr <= 1) && DRIVERS.filter((x) => x.aggr < 0.35).length >= 4 && DRIVERS.filter((x) => x.aggr > 0.75).length >= 4, 'FD-1 more and less aggressive drivers');
 ok(new Set(DRIVERS.map((x) => `${x.livery.body}/${x.livery.pattern}/${x.livery.accent}`)).size === 24 && DRIVERS.every((x) => PATTERNS.includes(x.livery.pattern)), 'FB-3 24 liveries, no two alike');
 const q = F.qualify(77, DRIVERS), q2 = F.qualify(77, DRIVERS);
 ok(JSON.stringify(q) === JSON.stringify(q2), 'FQ-5 qualifying is set from the seed');
@@ -203,12 +227,13 @@ delete globalThis.localStorage;
 const show = BC.raceShow(ev.match), segs = show.segs, bs = F.beatSecs();
 ok(segs.map((x) => x.kind).join() === 'ad,grid,build,race,flag,podium,result', 'FB-17, FB-18 the build-up (a commercial, the grid, the build-up), the race, the flag, the podium, the result');
 ok(segs.every((x, i) => i === 0 || Math.abs(x.t - (segs[i - 1].t + segs[i - 1].dur)) < 1e-9) && Math.abs(show.total - (segs.at(-1).t + segs.at(-1).dur)) < 1e-9, 'the show runs end to end');
-const raceSeg = segs.find((x) => x.kind === 'race'); ok(Math.abs(raceSeg.dur - T.laps * T.lapSecs) / (T.laps * T.lapSecs) < 0.25, 'FB-20 the race takes about its laps at screen seconds a lap');
+const raceSeg = segs.find((x) => x.kind === 'race'), perLap = raceSeg.dur / T.laps; ok(perLap > 26 && perLap < 36 && raceSeg.dur > 45 * 60, `FB-20 about half a minute a lap, the race some 50 minutes (${perLap.toFixed(1)}s a lap)`);
 const shots = show.shots, flagT = show.r.finish.b * bs, white = show.r.events.find((e) => e.kind === 'white').b * bs;
 ok(shots.every((x, i) => i === 0 || Math.abs(x.t0 - shots[i - 1].t1) < 1e-9), 'FB-12 the shots run end to end');
-ok(shots.slice(0, -1).every((x) => x.t1 - x.t0 >= BC.HANDOFF - 1e-9), 'FB-12 no shot shorter than a hand-off');
+ok(shots.slice(0, -1).every((x, i) => x.t1 - x.t0 >= BC.HANDOFF - 1e-9 || ['crash', 'flag', 'last lap'].includes(shots[i + 1].why)), 'FB-12 no shot shorter than 2 seconds (but a cut to a crash, the white flag or the chequered flag)');
 const action = shots.filter((x) => ['pass', 'lead', 'merge', 'pit'].includes(x.why)); ok(action.every((x, i) => i === 0 || x.t0 - action[i - 1].t0 >= BC.SHOT_MIN - 1e-9 || x.why === 'crash'), 'FB-12 no action cut within 2 seconds of the last');
-ok(shots.filter((x) => x.t0 >= white && x.t1 <= flagT + 1e-9).every((x) => x.car === show.r.finish.winner), 'FB-11 the last lap follows the leader');
+ok(shots.filter((x) => x.t0 >= white && x.t1 <= flagT + 1e-9).every((x) => x.car === BC.orderAt(show.r, Math.round(x.t0 / bs))[0] || x.car === show.r.finish.winner), 'FB-11 the last lap follows the leader');
+ok(shots.some((x) => Math.abs(x.t0 - white) < bs * 1.01 && x.why === 'last lap') || shots.find((x) => white >= x.t0 && white < x.t1)?.car === BC.orderAt(show.r, Math.round(white / bs))[0], 'FB-11 at the white flag, straight to the leader');
 const atFlag = shots.find((x) => flagT >= x.t0 && flagT < x.t1); ok(atFlag && atFlag.cam === 'line', 'FB-11 on the line for the chequered flag');
 let onPack = 0, all = 0; for (const x of shots) { const b = Math.min(show.r.B, Math.round(x.t0 / bs)); all += x.t1 - x.t0; if (BC.leadPack(show.r, b).includes(x.car)) onPack += x.t1 - x.t0; }
 ok(onPack / all > 0.55, `FB-9 the lead pack by default (${Math.round((100 * onPack) / all)}% of the race)`);
@@ -220,6 +245,8 @@ ok(show.calls.every((c) => !fill(c).startsWith('tv.') && !/[{}]/.test(fill(c))),
 ok(show.calls[0].key === 'tv.fc.green' && show.calls.some((c) => c.key === 'tv.fc.wins') && show.calls.some((c) => c.key === 'tv.fc.white'), 'FB-14 the green flag, the white flag, the winner');
 ok(show.calls.every((c, i) => i === 0 || c.t - show.calls[i - 1].t >= BC.CALL_MIN - 1e-9 || c.pri > show.calls[i - 1].pri), 'FB-14 a call stays up a while unless the next is bigger');
 withRules({ pace: 2 }, () => ok(Math.abs(BC.raceShow(ev.match).total * 2 - show.total) < 1e-6, 'pace plays it faster'));
+const flagSeg = segs.find((x) => x.kind === 'flag'); ok(show.finale > raceSeg.t && show.finale < flagSeg.t, 'FB-21 a race settled while you were away picks up just before the flag');
+ok(Array.isArray(ev.match.aggr) && ev.match.aggr.length === 24 && ev.match.aggr.every((a, i) => a === DRIVERS[ev.field[i].driver].aggr), 'FR-13 the race is run with each driver\'s own aggression');
 // qualifying, before the bet: one car at a time, a commercial after each, then the grid it set
 const qs = BC.qualiShow(qb, ev.qseed), qk = qs.segs.slice(0, 96);
 ok(qk.every((x, i) => x.kind === ['qintro', 'qlap', 'qdone', 'ad'][i % 4] && x.who === qb.runOrder[Math.floor(i / 4)]), 'FQ-1, FQ-4 each driver in turn: on the line, a flying lap, the time, a commercial');
@@ -228,6 +255,7 @@ ok(qs.segs[96].kind === 'qfinal' && qs.total === Infinity && BC.frame(qs, qs.loo
 const st = BC.standings(qb, 5); ok(st.run.length === 5 && st.waiting.length === 19 && st.run.every((d, i) => i === 0 || qb.times[st.run[i - 1]] <= qb.times[d]), 'FQ-3 those who have run, quickest first, then those still to go');
 // every picture draws, in the four colours
 const scr = screen(160, 120), fc = fastcarChannel(show, ev.field.map((x) => x.driver)), qc = qualiChannel(qs);
+ok(fc.finale === show.finale, 'FB-21 the channel knows where to pick up');
 let bad = 0; const look = () => { for (const v of scr.px) if (v > 3) bad++; };
 for (let k = 0; k <= 40; k++) { fc.draw(scr, (show.total * k) / 40); look(); }
 for (const x of qs.segs.slice(0, 12).concat(qs.segs.slice(96, 98))) { qc.draw(scr, x.t + x.dur / 2); look(); }

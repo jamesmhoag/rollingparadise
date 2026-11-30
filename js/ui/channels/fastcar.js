@@ -322,7 +322,7 @@ function listCard(scr, sec, title, drivers, left, line, lineCol = W, live = true
 }
 // a channel: a show read at each moment, its commercial breaks drawn the same way for every segment kind
 function channelOf(show, total, drawSeg) {
-  return { total, show, draw(scr, sec) { const f = frame(show, sec); if (f.seg.kind === 'ad') return commercial(scr, f.seg, f.k, sec); return drawSeg(scr, sec, f, f.seg); } };
+  return { total, show, finale: show.finale, draw(scr, sec) { const f = frame(show, sec); if (f.seg.kind === 'ad') return commercial(scr, f.seg, f.k, sec); return drawSeg(scr, sec, f, f.seg); } };
 }
 // what a call says, filled from the drivers it names
 function callText(call) {

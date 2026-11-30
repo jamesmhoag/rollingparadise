@@ -603,7 +603,7 @@ function recordRace(field, order, all = savedDrivers()) {
 // result drawn from its real chance, then a match or race that agrees)
 const TV_GAMES = {
   packing: (seed, ev, bet) => ({ ...scriptPacking(seed, ev.field, bet), records: ev.field.map((x) => packerRecord(x.name)), streaks: ev.field.map((x) => packerStats(x.name).s) }),
-  fastcar: (seed, ev, bet) => ({ kind: 'fastcar', ...FC.script(seed, ev.field.map((x) => x.mk), bet) }),
+  fastcar: (seed, ev, bet) => ({ kind: 'fastcar', ...FC.script(seed, ev.field.map((x) => x.mk), bet, ev.field.map((x) => DRIVERS[x.driver].aggr)) }),
 };
 export const tvGame = (sport) => !!TV_GAMES[sport];
 // a field entry's price on a bet (its plain odds where the sport has no others)
@@ -632,7 +632,7 @@ function settleGame(run, ev) {
   if (ev.sport === 'packing') { recordMatch(ev.field, winner); leagueDay(run, ev.field.map((x) => x.name), ev.key); } // (and the rest of the league wrestles today too)
   if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order);
   const market = ev.bet.market || 'win', sp = D.SPORTS.find((s) => s.id === ev.sport), mine = ev.field[ev.bet.pick], price = priceOf(mine, market), won = betHits(ev, winner), pay = won ? Math.round(ev.bet.stake * (1 + price.pay)) : 0;
-  ev.won = won;
+  ev.won = won; ev.doneAt = Date.now();
   const pick = market === 'win' ? mine.name : tx('run.bet-market', { name: mine.name, market: tx(`run.market.${market}`) });
   const ticket = { sport: sp.name, pick, odds: price.label, winner: ev.field[winner].name, won, stake: ev.bet.stake, pay };
   if (won) { run.purse += pay; ledger(run, tx('run.bet-won', { name: sp.name }), pay); return { ticket, line: tx('run.wins-your-ticket-pays', { name: sp.name, name2: pick, label: price.label, pay: pay.toLocaleString() }) }; }

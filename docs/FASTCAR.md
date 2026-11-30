@@ -29,12 +29,12 @@ Mostly right-handers, run clockwise ("feel the excitement of right hand turns"):
 | 0 → 12 | Front straight (start/finish line at 0, main grandstand) | straight | 7 | 12 |
 | 12 → 19 | Turn 1 | hard right | 7 | 3 4 5 7 8 9 10 |
 | 19 → 25 | The chute | straight | 7 | 6 |
-| 25 → 33 | Turn 2 sweeper | soft left | 7 | 6 7 7 8 9 9 10 |
-| 33 → 41 | The Neck | straight, narrowing | 5 | 8 |
+| 25 → 33 | Turn 2 sweeper | soft left, narrowing | 5 | 6 7 8 9 10 |
+| 33 → 41 | The Neck | straight | 5 | 8 |
 | 41 → 47 | Turn 3 hairpin | hard right | 5 | 3 4 6 7 8 |
 | 47 → 67 | Back straight (pit lane alongside, 55 → 60) | straight | 7 | 20 |
-| 67 → 74 | Turn 4 | hard left | 7 | 3 4 5 7 8 9 10 |
-| 74 → 78 | Short straight | straight | 7 | 4 |
+| 67 → 74 | Turn 4 | hard left, narrowing | 5 | 3 5 7 8 10 |
+| 74 → 78 | Short straight | straight | 5 | 4 |
 | 78 → 88 | The Carousel | soft right, long | 7 | 8 9 9 10 11 11 12 |
 | 88 → 100 | Front straight | straight | 7 | 12 |
 
@@ -42,7 +42,7 @@ Mostly right-handers, run clockwise ("feel the excitement of right hand turns"):
 | --- | --- | --- |
 | FT-1 | The sections add up to 100 increments; every corner's middle lane is its share of the lap. | Auto |
 | FT-2 | Corners are shorter on the inside: a hard corner at full width runs 3 on the inside lane to 10 on the outside; a soft corner closer together; a narrow section has fewer lanes and so a shorter outside. | Auto |
-| FT-3 | Straights, hard and soft corners, both directions, and a narrowing (The Neck and Turn 3 at 5 lanes, lanes 6–7 closed). | Auto · Lab |
+| FT-3 | Straights, hard and soft corners, both directions, and narrowings: a third of the lap at 5 lanes (Turn 2 through the hairpin, and Turn 4 with the short straight), lanes 6–7 closed. | Auto · Lab |
 | FT-4 | The pit lane runs beside the back straight and covers 5 increments (1/20 of a lap) of it. | Auto |
 
 ## Stage 5 — Qualifying, before the bet
@@ -83,8 +83,9 @@ another is 1 or 2 increments behind it.
 
 A car with another in reach ahead must **attack** it. The attacker picks **inside**, **outside** (if there is a free
 lane that side) or **draft** (stays in its lane, tucked in). The defender at the same time picks **cover inside**,
-**cover outside** or **hold the line**. After an attack a car takes a few beats to set up the next (10 by default),
-sitting in the draft, tucked in, until then; the car ahead is not under attack meanwhile.
+**cover outside** or **hold the line**. After an attack a car takes a few beats to set up the next (its driver's
+aggression decides how many, FR-13), sitting in the draft, tucked in, until then; the car ahead is not under attack
+meanwhile.
 
 | Attack | Defence wrong | Defence right |
 | --- | --- | --- |
@@ -102,12 +103,13 @@ sitting in the draft, tucked in, until then; the car ahead is not under attack m
 | FR-10 | **Packs** (cars each in reach of the next) are not forced: the report prints how many packs there are lap by lap, and how big, and the mechanics are tuned from what it shows. | Report |
 | FR-11 | **Driver AI**: each car makes for the inside lane into a corner and drifts out to the middle on the exit, unless a car is in the way. Attack and defence picks lean to the coming corner (inside before a corner, the draft on a straight), never always the same. | Auto (spread) |
 | FR-12 | A lapped car is raced like any other car ahead: the leader catching it has to pass it by the same rules. | Auto |
+| FR-13 | **Aggression**: every driver has their own (`aggr`, 0 … 1). An aggressive driver sets up its attacks sooner, attacks by changing lanes (inside, outside) more than by the draft, and has a small edge on the read against a more cautious driver: it passes more. The cost: every lane change in a fight wears its tyres, harder as they age, so it stops sooner and more often. Tuned so neither style wins on average (the report shows finish, passes and stops by aggression). | Auto · Report |
 
 ### Wear and pit stops
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| FP-1 | Every car carries **fuel** (30 laps from full) and **tyres** (30 laps of driving from new). Each inside or outside attack or cover (a lane change) wears the tyres extra, so a car that fights a lot is down to about 25 laps a set. Drafting and the racing line do not. | Auto |
+| FP-1 | Every car carries **fuel** (30 laps from full) and **tyres** (30 laps of driving from new). Each inside or outside attack or cover (a lane change) wears the tyres extra, and more the older they are, so an aggressive driver is down to about 23 laps a set and a cautious one about 25. Drafting and the racing line do not. | Auto |
 | FP-2 | With fuel or tyres spent the car is worn: +1 a beat, and it must pit the next time it reaches the pit lane. | Auto |
 | FP-3 | A pit stop: one beat to stop, 3–5 beats for the crew (rolled each stop), one beat to rejoin. The car leaves the track at the pit entry (55) and rejoins at the exit (60), behind any car level with the exit. Fuel and tyres go back to full. | Auto |
 | FP-4 | Pit AI: pits within a window before the fuel or tyres run out, earlier with worn tyres; prefers to pit under caution, or with the cars round it (to come out in the same order); a leader with a gap may run long. Over a race the stops fall off a fixed cadence. | Auto (spread) |
@@ -121,8 +123,8 @@ room fails (held up) rather than making contact.
 | ID | Requirement | Check |
 | --- | --- | --- |
 | FC-1 | No driver can choose to drive into another: a lane that is taken is never an option for a move, and a car that cannot fit backs off. | Auto |
-| FC-2 | The AI makes room ahead of time: into The Neck and Turn 3 it moves out of lanes 6–7 early, and it does not go three wide into a narrowing. | Auto |
-| FC-3 | A crash is only possible in a **tight spot**: the lanes at that place full of the cars round it (all but two, by default: with every lane required, no race ever crashes). There, any pass or thwart roll can trigger a crash, by a chance built from several factors: how many cars are abreast, tyre wear, the corner (hard more than soft, straights least) and the narrowing. A car squeezed where its lane closes is a tight spot too. | Auto |
+| FC-2 | The AI makes room ahead of time: into every narrowing (Turn 2, Turn 4) it moves out of lanes 6–7 early, and it does not go three wide into one. | Auto |
+| FC-3 | A crash is only possible in a **tight spot**: the lanes at that place full of the cars round it (all but two, and never fewer than three lanes taken; with every lane required, no race ever crashes). There, any pass or thwart roll can trigger a crash, by a chance built from several factors: how many cars are abreast, tyre wear, the corner (hard more than soft, straights least) and the narrowing. A car squeezed where its lane closes is a tight spot too. | Auto |
 | FC-4 | Crashes stay uncommon: the report prints crashes per race (many races have none), and the factors are tuned from it. | Report |
 | FC-5 | Cars in a crash are out of the race and cannot win. A car right behind one in its lane may be collected (a roll). | Auto |
 | FC-6 | A crash brings out the caution for one lap: no passing, no catching up, every car +2, the order and the gaps held. Pit stops go on. Green again on the next lap. | Auto |
@@ -137,6 +139,7 @@ room fails (held up) rather than making contact.
 | FS-4 | Whether the bet comes in is drawn from its posted odds when it is placed; the race is then run to a finishing order that agrees (the drawn winner, or the drawn finish of your driver, never crashes out unless the draw says they miss). Over many races each bet comes in about as often as its odds say (by default, as with Packing, the odds are the House's price, and every driver's chances are even). | Auto |
 | FS-5 | The Book offers all 24 drivers (the stub's field of 12 goes to 24). | Auto · Game |
 | FS-6 | Every number in Stages 4–6 is in the Gameplay tuner (Build → Tuner → Fastcar 500). | Auto (hovers) |
+| FS-7 | **The odds board**: under each set, a table: a row for each runner (Fastcar's in grid order with the car's number), a column for each bet the game takes (Fastcar: Win, Podium, Top 10; Packing: Win, Finish, Rd 1–3; the rest: Win). Each price is a ticket: click it to place that bet at the stake. A bet the House will not take is a dash. A long field scrolls under a header that stays put; once you bet, your row and price are lit and the rest spent. | Game |
 
 ### The drivers
 
@@ -168,7 +171,7 @@ room fails (held up) rather than making contact.
 | FB-9 | The director stays on the lead pack by default, handing it from static camera to static camera as the pack comes past and to a chase camera on the straights. | Auto (shot log) · Lab |
 | FB-10 | It cuts to action elsewhere: a crash, a lead change, packs coming together, a leader's pit stop, the start and restarts; unless something is happening in the lead pack at the same time, which wins. So not every moment of the race is seen, but action is. | Auto (shot log) |
 | FB-11 | **The last lap is the leader's**: from the white flag the director follows the leader the whole lap, whatever happens elsewhere, and is on the line for the chequered flag. | Auto (shot log) |
-| FB-12 | Shots last long enough to read: no action cut within 2 seconds of the last, a static camera hands the pack on after at least a second as it goes by (the cars cross a camera's stretch fast), a held shot is moved on after about 8. The picture moves between beats smoothly: cars glide, they do not jump a cell at a time. | Auto (shot log) · Lab |
+| FB-12 | Shots last long enough to read: no cut within 2 seconds of the last (but a crash, the white flag or the chequered flag), a static camera takes the cars as they come into its stretch and hands them on as they leave it, a held shot is moved on after about 12. The picture moves between beats smoothly: cars glide, they do not jump a cell at a time. | Auto (shot log) · Lab |
 | FB-13 | In qualifying the director follows the one car round, by the same static and chase cameras. | Lab |
 
 ### On screen
@@ -181,7 +184,8 @@ room fails (held up) rather than making contact.
 | FB-17 | The build-up, after the bet: a commercial (qualifying completes), the grid shown down the order, pre-race shots round the track and the cars on the line building to the start, then the green flag. | Auto (order) · Lab |
 | FB-18 | The end: the chequered flag, then the podium with the top three (helmets on), then the result. | Auto (order) · Lab |
 | FB-19 | The crowd stands on the start, passes for the lead, crashes and the finish. | Lab |
-| FB-20 | The race at pace 1 runs about 5 screen seconds a lap (about 7½ minutes for 100 laps; the whole show, build-up to result, about 8½); the gaps on screen are race seconds (a lap is 70). | Auto |
+| FB-20 | The race is savoured, not rushed: about half a minute of footage a lap, some 50 minutes for 100 laps (qualifying, before the bet, about 20). The gaps on screen are real seconds. Nobody has to watch it all: play a table and the ticket settles after it, as before. | Auto |
+| FB-21 | A race settled while you were away (at a table) picks up, when you come back to the set, just before the chequered flag: the flag, the podium, the result. | Auto · Game |
 
 ## Decided
 
@@ -200,9 +204,11 @@ room fails (held up) rather than making contact.
 
 ## As built: the numbers the report shows
 
-With the tuner's defaults, 30 races (`npm run report:fastcar 30`): about 380 passes and 40 lead changes a race; 0.4
-crashes a race (most races none); every car stops 3 times, 24–28 laps apart; 3–4 packs through the race, the biggest
-about 12 cars at half distance; a race about 4,500 beats (45 a lap, the inside lines making a lap a little under 50).
+With the tuner's defaults, 30 races (`npm run report:fastcar 30`): about 380 passes and 32 lead changes a race; 0.7
+crashes a race (about 40 fights a race in a tight spot), most races one or none; stops every 22–27 laps, 3 or 4 a car;
+3–4 packs through the race, the biggest about 13 cars at half distance. By aggression (cautious / middling /
+aggressive): average finish 11.8 / 12.4 / 11.1; passes 13 / 16 / 20; stops 3.3 / 3.9 / 4.0; laps between stops 25.1 /
+24.2 / 23.3.
 
 ## Interpretations to confirm
 
@@ -215,10 +221,11 @@ about 12 cars at half distance; a race about 4,500 beats (45 a lap, the inside l
 4. **Pass and thwart, thwart but no pass**: all three held up (no one gains).
 5. **Rubber band**: +2½ for a car with open road ahead, not the leader, until it is back in reach; never used to pass.
    At +3 the packs merge back into one or two.
-6. **Time between attacks** (new): with a roll every beat a car is in reach, the lead changed hands about 160 times a
-   race. A car now sets up its next attack over 10 beats (in the draft meanwhile), and defenders read a little better
-   than the guess alone (read edge 0.65): about 40 lead changes. Both are tuner numbers.
-7. **Tight spot**: all lanes but two taken by the cars round the fight. With every lane required, crashes never happen.
+6. **Time between attacks**: with a roll every beat a car is in reach, the lead changed hands about 160 times a race. A
+   driver now sets up its next attack over 10 beats at middling aggression (6 aggressive, 14 cautious), in the draft
+   meanwhile, and defenders read a little better than the guess alone (read edge 0.65): about 32 lead changes.
+7. **Tight spot**: all lanes but two taken by the cars round the fight, never fewer than three. With a third of the lap
+   at five lanes, that is three lanes there and five on the wide parts.
 8. **Caution**: one lap, everyone +2, gaps held. Commercial breaks in the race: before it only, unless you want one in
    each caution.
 9. **Pits**: a stop costs about 5–9 increments over staying out, a few places in a pack. Fuel forces at least three.
@@ -228,4 +235,8 @@ about 12 cars at half distance; a race about 4,500 beats (45 a lap, the inside l
 12. **One bet or several**: one ticket per event, on one driver and one of the three bets.
 13. **Form**: a driver's form moves with results (a podium +1, the back half of the field −1, between −2 and +2), so
     qualifying and the odds drift race to race.
-14. **Show length**: 5 screen seconds a lap. At 4 a static camera has the cars for barely half a second.
+14. **Aggression's benefit**: changing lanes in a fight is the cost; the benefit is attacking more often plus a small
+    edge on the read against a more cautious driver (aggression edge 0.12). Without that edge aggression only lost
+    places; with a big one it won every race. Driver aggression is not shown on screen or in the odds (yet).
+15. **The odds board** replaces the bet-type buttons: one table, every bet at once, so nothing is hidden behind a
+    selector.

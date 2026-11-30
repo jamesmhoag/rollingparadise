@@ -1759,7 +1759,21 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .book-wall { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px 22px; padding: 26px 22px 22px; border-radius: 10px; isolation: isolate;
   background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .018) 0 2px, transparent 2px 22px), radial-gradient(ellipse at 50% 0%, #142019, #070b09 80%); box-shadow: inset 0 0 40px rgba(0, 0, 0, .7), inset 0 -1px 0 rgba(211, 226, 200, .08); }
 .book-slot { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.book-slot h3 { margin: 0; font-size: 15px; } .book-slot .list { gap: 6px; } .book-slot .book-markets { gap: 4px; }
+.book-slot h3 { margin: 0; font-size: 15px; } .book-slot .list { gap: 6px; }
+/* the odds board: a row per runner, a column per bet, each price a ticket */
+.odds-wrap { border: 1px solid var(--line); border-radius: 8px; overflow: auto; background: rgba(4, 8, 6, .55); }
+.odds-wrap.long { max-height: 250px; }
+.odds { width: 100%; border-collapse: collapse; font-size: 12px; }
+.odds th { white-space: nowrap; position: sticky; top: 0; z-index: 1; background: #0c1410; color: var(--dim); font-weight: 600; font-size: 10px; letter-spacing: .07em; text-transform: uppercase; padding: 5px 4px; text-align: center; border-bottom: 1px solid var(--line); }
+.odds th.runner, .odds td.runner { text-align: left; padding-left: 8px; }
+.odds td { padding: 2px 3px; text-align: center; border-top: 1px solid rgba(255, 255, 255, .04); white-space: nowrap; }
+.odds td.runner { width: 100%; color: var(--cream); }
+.odds td.runner .grid-at { display: inline-block; width: 2.3em; color: var(--dim); font-variant-numeric: tabular-nums; }
+.odds td.runner .car-no { display: inline-block; width: 1.4em; margin-right: 6px; color: var(--gold); font-variant-numeric: tabular-nums; text-align: right; }
+.odds tbody tr:hover td { background: rgba(125, 243, 255, .05); }
+.odds tbody tr.mine td { background: rgba(125, 243, 255, .09); }
+.odds .btn.odd { min-width: 40px; padding: 1px 4px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.odds .btn.odd.none { opacity: .3; pointer-events: none; }
 .tv { --glow: #4c7a55; --glow-a: 0; position: relative; }
 /* the light the screen throws on the wall: the picture's colour, as bright as the picture */
 .tv::before { content: ''; position: absolute; inset: -40px -48px -54px; z-index: -1; pointer-events: none; border-radius: 50%; opacity: var(--glow-a); transition: opacity .25s;

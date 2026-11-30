@@ -103,17 +103,21 @@ export const TUNING = {
     laps: 100, // laps in a race
     reach: 2, // a car this many increments or fewer behind another in its lane must attack it
     rubber: 0.5, // extra cells a beat for a car with open road ahead (not the leader), until it is back in reach
-    attackGap: 10, // beats a car takes to set up its next attack (it sits in the draft between them)
+    attackGap: 10, // beats a driver of middling aggression takes to set up its next attack (it sits in the draft between them)
+    aggrEdge: 0.12, // the read leans to the more aggressive of attacker and defender: this chance per point of aggression between them
+    aggrGap: 0.6, // how far an aggressive driver shortens that (and a cautious one lengthens it): at most this share either way
     readEdge: 0.65, // extra chance a defender reads the attack whatever the attacker picks (0: the guess alone)
     insideLean: 2.5, // how much attackers and defenders lean to the inside before a corner
     draftLean: 1.5, // … to the draft on a straight
     fuelLaps: 30, // laps on a full tank
     tyreLaps: 30, // laps on a set of tyres, driven clean
-    tyreFight: 0.04, // laps of tyre wear for each inside or outside attack or cover
-    pitWindow: 4, // laps of fuel or tyres left when a car starts thinking about pitting
+    tyreFight: 0.03, // laps of tyre wear for each inside or outside attack or cover, on new tyres
+    wearGrowth: 3, // … more as the tyres age: this much more again on a set at the end of its life
+    pitWindow: 3, // laps of fuel or tyres left when a car starts thinking about pitting
     crewMin: 3, // fewest beats the crew takes over a stop
     crewMax: 5, // most
     tightSlack: 2, // a tight spot: every lane taken but this many, among the cars round a fight
+    tightMin: 3, // … and never fewer lanes taken than this
     crashBase: 0.006, // chance a pass or thwart roll in a tight spot crashes, before the factors
     crashAbreast: 0.6, // … more for each car abreast beyond two
     crashTyre: 1.5, // … more on spent tyres (in proportion to the wear)
@@ -122,11 +126,11 @@ export const TUNING = {
     crashNarrow: 1.5, // … times this where the road narrows
     collect: 0.3, // chance the car right behind a crash in its lane is collected
     cautionLaps: 1, // laps under the caution after a crash
-    lapSecs: 5, // screen seconds a lap takes at pace 1
-    raceLap: 70, // race seconds a lap stands for (the gaps on screen)
-    qualiLapSecs: 11, // screen seconds a qualifying lap takes
-    qualiBase: 68, // race seconds of a pole-winning qualifying lap, about
-    qualiSpread: 1.6, // seconds between the quickest and slowest qualifier, about
+    lapSecs: 33.5, // screen seconds 100 increments take at pace 1 (the inside lines make a lap about 30)
+    raceLap: 33.5, // race seconds 100 increments stand for (the gaps on screen): the same as the screen's, so a gap is real time
+    qualiLapSecs: 30, // screen seconds a qualifying lap takes
+    qualiBase: 29, // race seconds of a pole-winning qualifying lap, about
+    qualiSpread: 0.8, // seconds between the quickest and slowest qualifier, about
     gridLean: 0.11, // how far the odds lean to each place nearer the front of the grid
     formLean: 0.15, // … to each point of form
     trueOdds: 0, // how much the odds really say who finishes where: 0 every driver even whatever the price, 1 just as priced
