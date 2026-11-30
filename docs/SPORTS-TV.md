@@ -1,7 +1,7 @@
 # Sports Book TVs and Prize Packing
 
-Match monitoring for the Sports Book: a TV per sport on the Book's wall. It is off until you bet on that sport; then it
-turns on and shows the game you bet on. Stay and watch it through, or leave and play a table instead: the game goes on
+Match monitoring for the Sports Book: a TV per sport on the Book's wall. Before a bet, Prize Packing's set shows the
+studio show (highlights, the desk, commercials) and the others are off; bet, and the set cuts to the game you bet on. Stay and watch it through, or leave and play a table instead: the game goes on
 either way, and a ticket settles when its game ends (on screen, or while you are at the table).
 
 The first game built for the screen is **Prize Packing**, played as Olympic-style wrestling. The other sports get the TV
@@ -16,7 +16,7 @@ Each requirement has an ID and says how to check it. **Auto** means `npm test` c
 | --- | --- | --- |
 | TV-1 | The Sports Book wall holds one TV per sport on offer that floor, labelled with the sport and its line, the bet buttons under it. | Game |
 | TV-2 | The TV is a monitor: a bezel around curved glass. Off, the glass is dark with a reflection on it and nothing behind. | Lab: power off |
-| TV-3 | Placing a bet turns that TV on: a CRT switch-on (a line that opens to the full picture), then the picture glows. | Lab: power on · Game |
+| TV-3 | Placing a bet on a sport whose set is off turns it on: a CRT switch-on (a line that opens to the full picture), then the picture glows. | Lab: power on · Game |
 | TV-4 | The picture runs through a CRT pass: scanlines, a shadow mask, barrel curve, vignette, flicker and bloom. | Lab: toggle CRT |
 | TV-5 | A lit screen glows onto the wall around it, in the picture's colour, brighter as the picture brightens. | Lab · Game |
 | TV-6 | The scene uses four colours only: white tint, evergreen, shade evergreen, black. White and black never reach pure white or black. | Auto (palette) · Lab |
@@ -79,18 +79,21 @@ The roster (`js/content/packers.js`, two packers to an animal) gives each packer
 | --- | --- | --- |
 | BC-1 | Layers, front to back: the status bar with the announcers' desk on it, turned to face the mat (the callers seen from behind); the front crowd and the front of the platform; the mat with both packers and the referee; the back crowd. | Lab |
 | BC-2 | Nothing reads as lewd: a head grab tucks the head under the arm at the shoulder; held round the waist from behind, the defender stays upright, hands on the grip, weight dropped and legs out; holds on the mat are taken from the side. Low resolution and pixelated, but each state reads apart (stance, the 4 grips, the 16 holds and the 16 end states) and it reads as wrestling. A pin's hold is on the mat: a slam goes up through the air and lands, never held in the air. Submissions can be held standing, but lean to the mat. | Auto (a pose for each) · Lab |
-| BC-3 | Before the match: the clock reads 2:00, both names show; the title card gives each packer's animal and lifetime record, and the status line turns over between "Match starts shortly" and the records; the packers at the edge of the mat by their chair and water bottle. | Lab |
-| BC-4 | Then a commercial break, then the packers walk out, shake hands and start. | Auto (order) · Lab |
+| BC-3 | From the bet: a commercial break first, then the match introduced: the clock reads 2:00, both names show; the title card (between the two chairs, never over the packers) gives each packer's animal and lifetime record, and the status line turns over between "Match starts shortly" and the records; the packers sat relaxed in their chairs by their water bottles, their heads clear of every broadcast element. | Auto (order) · Lab |
+| BC-4 | Then the packers get up, walk out, shake hands and start. | Auto (order) · Lab |
 | BC-5 | Nobody is ever still: every actor has a moving idle for every stage (stance, grips, holds, the pin fight, corners, the desk, the stands). | Lab |
 | BC-6 | A shoot holds its idle a varied time before it resolves: some quick, some wriggled out. Never the same 10 seconds. | Auto (spread) |
 | BC-7 | Transitions between poses animate in a few low-res frames, not a cut. | Lab |
-| BC-8 | The referee follows the action and signals takedowns, escapes and blocks; goes down to the shoulders for a pin and slaps the mat, stands in close on a submission and waves it off at the tap; raises the winner's arm. | Lab |
+| BC-8 | The referee follows the action and signals takedowns, escapes and blocks; goes down to the shoulders for a pin and slaps the mat, stands in close on a submission and waves it off at the tap; raises the winner's arm: takes the wrist low, then lifts it. Drawn three-quarters on to the camera, so both arms show in every call. | Lab |
 | BC-9 | The crowd cheers and the announcers react on takedowns, escapes, and the pin. | Lab |
 | BC-10 | The status bar: each packer's score at their edge of the screen, their names inward, the round and clock between them (2:00 a round, counting down a shoot at a time); under it the play-by-play, centred: "*Name* executes *grab or hold*", "*Name* escapes *hold*", "*Name* works the *part*", "*Name* slips the *part* and escapes", then "*Name* pins *Name*: *hold*" or "*Name* taps to the *hold*". | Auto (messages) · Lab |
-| BC-11 | Between rounds the packers go back to their chairs; at the end, the result and how it was won. | Lab |
+| BC-11 | Between rounds the packers go back to their chairs; at the end, the result and how it was won, the winner's arm raised; then the winner turns square to the front stands, then to the back stands (drawn front on and back on, as broad as side on, lit evenly both sides; the head stays a profile and looks one way along the stands, then the other), pumping both fists together, the arms never over the face; the loser walks back to the chair head down and sits head in hands. | Lab |
 | BC-14 | After the handshake the packers back off into a crouched hand fight apart, then close in (sometimes shooting straight off it). Every block or escape is a break in the same rhythm: the defender drives away the way they were struggling, the attacker loses the grip and stumbles, both settle into the crouch apart, and close in again. Nobody stands upright during the match. | Auto · Lab |
 | BC-12 | A commercial break before the match and after every round: three ads each, none repeated in a match. | Auto |
 | BC-13 | Packers, referee, announcers and crowd all have animal heads, drawn as part of the body (outlined with it, under the near arm), in profile, the packers facing each other; lying down, the head lies with the body; the crowd's are smaller and face either way; the referee and the two announcers are any of the twelve, drawn for each match; both packers wear black singlets, their heads telling them apart. Heads are outlined like the bodies (the TV lab can switch to shading instead, for comparison). | Auto (cast) · Lab |
+
+| BC-15 | A highlight is any escape from a grip or a hold (T2 and up) and any hold put on or finish (a T2 execution and up): from a moment before the move through its call (the pin or the tap for a finish). | Auto |
+| BC-16 | Before a bet, Prize Packing's set shows the studio show, round and round: highlights from other matches around the league (marked Highlights, Replay in place of Live), the two announcers at the studio desk (three-quarters on to the camera, turned to each other, talking with their hands), a commercial break, the desk again, more highlights. A bet cuts it to the match, which opens on its commercials. | Auto (order) · Lab (Studio) · Game |
 
 ## Interpretations to confirm
 

@@ -2,7 +2,7 @@
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
 import { devShopRow } from './dev.js';
-import { packingChannel, testCard } from './channels/packing.js';
+import { packingChannel, testCard, studioChannel } from './channels/packing.js';
 import { broadcast } from '../sport/packing.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
@@ -312,8 +312,10 @@ function loungePanel() {
   openPanel(h('div', {}, head('Lounge', L.happy ? tx('floor.happy-hour-everything-is') : tx('floor.loosen-up-before-your'), 'lounge'), list, refill, mine));
 }
 
-// The Sports Book: a wall of TVs, one per game on offer. A set is off until you bet on its game; then it comes on and
-// shows the game live (Prize Packing played out; the rest a test card for now). Watch to the end and the ticket settles.
+// The Sports Book: a wall of TVs, one per game on offer. Before a bet, Prize Packing's set shows the studio show
+// (highlights from around the league, the desk, commercials); the others are off. Bet, and the set cuts to the game,
+// live (Prize Packing played out, from its commercials; the rest a test card for now). Watch to the end and the
+// ticket settles.
 function bookPanel() {
   const run = app.run, B = run.fs.book; let stake = Math.min(Math.max(B.min, 0), run.purse);
   const stakeNum = h('b', { class: 'num gold-t' });
@@ -327,9 +329,13 @@ function bookPanel() {
     const ticket = R.settleWatched(run, ev.key); if (!ticket) return;
     sfx(ticket.won ? 'pay' : 'lost', { n: 4 }); toast(ticket.won ? tx('floor.tv-won', { sport: sp.name, name: ticket.winner, pay: cents(ticket.pay) }) : tx('floor.tv-lost', { sport: sp.name, name: ticket.winner, pick: ticket.pick }), ticket.won ? '' : 'warn'); done();
   };
-  function tune({ ev, sp, set }, instant) {
-    if (!ev.bet) return;
-    if (!set.channel) {
+  function tune(r, instant) {
+    const { ev, sp, set } = r;
+    if (!ev.bet) { // (Prize Packing's studio show until there is a bet)
+      if (!ev.match && !r.studio && R.tvGame(ev.sport)) { r.studio = true; ev.showAt ??= Date.now(); set.tune(studioChannel(((run.seed >>> 0) ^ Math.imul(ev.key + 7, 0x9e3779b1)) >>> 0), () => (Date.now() - ev.showAt) / 1000); set.power(true, instant); }
+      return;
+    }
+    if (!set.channel || r.studio) { r.studio = false;
       ev.betAt ??= Date.now(); // (the clock reads the match's start each time: it is live from the bet, here or not)
       set.tune(ev.match ? packingChannel(broadcast(ev.match), { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: ev.match.records, streaks: ev.match.streaks }) : testCard(sp.name), () => (Date.now() - (ev.match?.on ?? ev.betAt)) / 1000, () => watched(ev, sp));
       set.power(true, instant);
@@ -344,7 +350,7 @@ function bookPanel() {
       (el, x) => { el.innerHTML = `${x.name} <span class="q">${x.label}</span>`; el.classList.toggle('on', !!ev.bet && ev.bet.pick === x.i); el.classList.toggle('off', (!!ev.bet && ev.bet.pick !== x.i) || (!ev.bet && run.purse < B.min)); });
       swapText(status, ev.done ? (ev.winner === ev.bet.pick ? tx('floor.paid-out') : tx('floor.lost-won', { name: ev.field[ev.winner].name })) : ev.bet ? tx('floor.riding-on', { stake: cents(ev.bet.stake), name: ev.field[ev.bet.pick].name }) : tx('floor.no-bet-placed'));
       tune(r, false);
-      tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : 'floor.tv-off', { sport: sp.name }));
+      tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : R.tvGame(ev.sport) ? 'floor.tv-studio' : 'floor.tv-off', { sport: sp.name }));
     }
   }
   for (const r of rows) tune(r, true);

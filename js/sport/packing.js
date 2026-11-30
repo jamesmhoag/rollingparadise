@@ -107,7 +107,7 @@ export const poseOf = (depth, grip, hold) => (depth >= 2 ? `hold:${hold}` : dept
 export function broadcast(m) {
   const T = P(), rng = new RNG((m.seed ^ 0x5bd1e995) >>> 0), beats = [], step = shootSecs();
   // swap: the packers have changed sides (the waist grab goes round behind; a slam escaped lands on the far side)
-  let t = 0, score = [0, 0], call = null, pose = 'corner', att = m.first, cx = 0, clock = T.roundClock, r = 0, swap = false;
+  let t = 0, score = [0, 0], call = null, pose = 'sit', att = m.first, cx = 0, clock = T.roundClock, r = 0, swap = false;
   const add = (kind, dur, o = {}) => {
     const b = { kind, t, dur, scene: 'match', from: pose, attFrom: att, cxFrom: cx, swapFrom: swap, pose, att, cx, swap, ref: 'watch', hype: 0.15, r, clock: [clock, clock], call, ...o };
     b.score = score.slice(); beats.push(b); t += dur; pose = b.pose; att = b.att; cx = b.cx; call = b.call; swap = b.swap; return b;
@@ -122,8 +122,9 @@ export function broadcast(m) {
   // who is working the match, and the commercials: a break of three before the match and after each round, no ad twice
   const cast = { ref: rng.pick(ANIMALS), desk: [rng.pick(ANIMALS), rng.pick(ANIMALS)] }, reel = rng.shuffle([...Array(ADS).keys()]);
   const adBreak = () => { const ads = reel.splice(0, 3); if (ads.length < 3) ads.push(...rng.shuffle([...Array(ADS).keys()]).slice(0, 3 - ads.length)); add('ad', AD_SECS, { scene: 'ad', ads }); };
-  add('pre', PRE_SECS, { scene: 'pre', ref: 'idle', hype: 0.2, call: { key: 'tv.call.shortly' } });
+  // from the bet: the commercials, then the packers sat by their chairs while the match is introduced, then out
   adBreak();
+  add('pre', PRE_SECS, { scene: 'pre', pose: 'sit', ref: 'idle', hype: 0.2, call: { key: 'tv.call.shortly' } });
   walkOut();
   for (const e of m.ex) {
     if (e.r !== r) { // between rounds: back to the chairs, then out again
@@ -170,6 +171,20 @@ export function broadcast(m) {
   add('flexback', 3.6, { scene: 'final', pose: 'flexback', ref: 'idle', hype: 0.9 });
   for (const b of beats) b.t /= T.pace || 1, b.dur /= T.pace || 1;
   return { beats, total: t / (T.pace || 1), match: m, cast };
+}
+
+// The highlights of a broadcast: any escape from a grip or a hold (T2 and up), any hold put on and any finish (a T2
+// execution and up). Each a clip [t0, t1]: a moment before the move, through the call after it (the pin or the tap).
+export const isHighlight = (e) => !!e && ((e.res === 'escape' && e.depth >= 1) || (e.res === 'hold' && e.depth === 1) || e.res === 'finish');
+export function highlights(bc) {
+  const B = bc.beats, out = [];
+  B.forEach((b, i) => {
+    if (b.kind !== 'move' || !isHighlight(b.ex)) return;
+    let n = i + 1; if (b.ex.res === 'finish') while (n < B.length - 1 && B[n].kind !== 'end') n++;
+    const last = B[Math.min(n, B.length - 1)];
+    out.push({ t0: Math.max(B[i - 1]?.t ?? b.t, b.t - 2.2), t1: last.t + last.dur, ex: b.ex });
+  });
+  return out;
 }
 
 // The broadcast at `sec` seconds in: the beat, how far through it (k, 0 … 1) and the clock then. Past the end: the

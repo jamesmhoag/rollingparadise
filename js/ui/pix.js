@@ -55,24 +55,40 @@ export const HEAD = 0, NECK = 1, HIP = 2, EB = 3, HB = 4, EF = 5, HF = 6, KB = 7
 // pixels [dx, dy, colour] around the head joint (an animal's, see ui/channels); without one, a round human head. The
 // head is part of the body: outlined with it (or not: headOutline false, for a head shaded in its own pixels), drawn
 // over the far arm and the torso and under the near arm.
-export function figure(scr, j, look, z = 1, head = null, headOutline = true) {
-  const th = Math.max(2, Math.round(2 * z)), body = Math.round(4 * z) - (z > 1 ? 1 : 0), hr = Math.round(2 * z);
-  const seg = (a, b, c, w) => scr.line(j[a][0], j[a][1], j[b][0], j[b][1], c, w);
+// view: how the body is turned. Side on (none): one arm and one leg behind the body, a tone darker. { kind: 'front' }
+// or 'back': square to the camera, the chest (or back) its full width, arms and legs from either side of it, both
+// sides lit alike, and the head over the arms (nothing covers the face). { kind: 'three', dir }: three-quarters on,
+// the far arm stepped out behind the body so both arms show (dir: the way the body faces).
+export function figure(scr, j, look, z = 1, head = null, headOutline = true, view = null) {
+  const v = view?.kind, wide = v === 'front' || v === 'back', three = v === 'three', d = view?.dir || 1;
+  const th = Math.max(2, Math.round(2 * z)), body = Math.round(4 * z) - (z > 1 ? 1 : 0) + (wide ? Math.round(2.5 * z) : three ? Math.round(z) : 0), hr = Math.round(2 * z);
+  if (three) { j = j.map((p) => p.slice()); for (const i of [EB, HB]) j[i][0] -= d * Math.round(3.5 * z); }
+  // where each limb leaves the body: the middle of it side on; its edge, square on
+  const half = Math.floor(body / 2), side = (i, root) => Math.sign(j[i][0] - j[root][0]) || (i === EB || i === KB ? -1 : 1);
+  const rootOf = (e, root) => (wide ? [j[root][0] + side(e, root) * (root === NECK ? half : Math.max(1, half - 2)), j[root][1] + (root === NECK ? 1 : 0)]
+    : three && root === NECK ? [j[root][0] + (e === EB ? -d : d) * Math.floor(half / 2), j[root][1] + 1] : j[root]);
+  const seg = (a, b, c, w) => scr.line(a[0], a[1], b[0], b[1], c, w);
   const limbs = [[EB, HB, NECK], [KB, FB, HIP], [KF, FF, HIP], [EF, HF, NECK]]; // (far first)
   const [hx, hy] = j[HEAD];
   // the outline: everything one pixel fatter all round, in black
-  for (const [e, hnd, root] of limbs) { seg(root, e, K, th + 2); seg(e, hnd, K, th + 2); }
-  seg(NECK, HIP, K, body + 2);
-  if (head && headOutline) for (const [dx, dy, c] of head) if (c !== K) for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K); // (black details are outline already)
-  else scr.disc(hx, hy, hr + 1, K);
+  for (const [e, hnd, root] of limbs) { seg(rootOf(e, root), j[e], K, th + 2); seg(j[e], j[hnd], K, th + 2); }
+  seg(j[NECK], j[HIP], K, body + 2);
+  const ring = () => { for (const [dx, dy, c] of head) if (c !== K) for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K); }; // (black details are outline already)
+  if (head && headOutline) ring(); else scr.disc(hx, hy, hr + 1, K);
   const limb = ([e, hnd, root], far) => {
-    const arm = root === NECK, upper = arm ? look.skin : look.suit, lower = arm ? look.skin : look.legs;
-    seg(root, e, far && upper === W ? E : upper, th); seg(e, hnd, far && lower === W ? E : lower, th);
+    const arm = root === NECK, upper = arm ? look.skin : look.suit, lower = arm ? look.skin : look.legs, dim = far && !wide;
+    seg(rootOf(e, root), j[e], dim && upper === W ? E : upper, th); seg(j[e], j[hnd], dim && lower === W ? E : lower, th);
     if (!arm && look.shoes != null) scr.rect(j[hnd][0] - 1, j[hnd][1] - 1, th, th, look.shoes);
   };
+  const drawHead = () => { if (head) for (const [dx, dy, c] of head) scr.set(hx + dx, hy + dy, c); else scr.disc(hx, hy, hr, look.skin); };
+  if (wide) { // (the arms first, then the head over them, outlined again where an arm crossed its outline)
+    limb(limbs[1], true); limb(limbs[2], true); seg(j[NECK], j[HIP], look.suit, body); limb(limbs[0], true); limb(limbs[3], true);
+    if (head && headOutline) { ring(); drawHead(); }
+    drawHead(); return;
+  }
   limb(limbs[0], true); limb(limbs[1], true);
-  seg(NECK, HIP, look.suit, body);
-  if (head) for (const [dx, dy, c] of head) scr.set(hx + dx, hy + dy, c); else scr.disc(hx, hy, hr, look.skin);
+  seg(j[NECK], j[HIP], look.suit, body);
+  drawHead();
   limb(limbs[2], false); limb(limbs[3], false);
 }
 // a pose placed: joints scaled by z, moved by (x, y) and turned to face left (dir -1) or right

@@ -4,7 +4,7 @@ import { TUNING } from '../js/content/tuning.js';
 import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
 import { PALETTE } from '../js/ui/pix.js';
-import { hasPose, upright } from '../js/ui/channels/packing.js';
+import { hasPose, upright, studioChannel } from '../js/ui/channels/packing.js';
 import { ANIMALS, PACKERS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
 
@@ -75,9 +75,17 @@ for (const id of K.HOLD_IDS) if (K.finishOf(id) === 'pin') ok(hasPose(`air:${id}
 
 // ---------- the broadcast ----------
 const m = K.script(4242, [{ p: 0.55 }, { p: 0.45 }]), bc = K.broadcast(m), B = bc.beats;
-// BC-3, BC-4: before the match (2:00, both by their chairs, "starts shortly"), a commercial, then out, a handshake and on
-ok(B[0].kind === 'pre' && B[0].clock[0] === T.roundClock && B[0].pose === 'corner' && B[0].call.key === 'tv.call.shortly', 'BC-3 the match opens on 2:00 by the chairs, starting shortly');
-ok(B[1].kind === 'ad' && B[2].kind === 'walk' && B[3].kind === 'shake' && B[4].kind === 'ready' && B[4].pose === 'apart' && B[5].kind === 'engage' && B[5].pose === 'stance', 'BC-4 then a commercial break, the walk out, the handshake, back off into the crouch apart, close in');
+// BC-3, BC-4: from the bet, a commercial break; then the match introduced (2:00, both sat by their chairs, "starts
+// shortly"), then out, a handshake and on
+ok(B[0].kind === 'ad' && B[1].kind === 'pre' && B[1].clock[0] === T.roundClock && B[1].pose === 'sit' && B[1].call.key === 'tv.call.shortly', 'BC-3 commercials first, then 2:00, sat by the chairs, starting shortly');
+ok(B[2].kind === 'walk' && B[3].kind === 'shake' && B[4].kind === 'ready' && B[4].pose === 'apart' && B[5].kind === 'engage' && B[5].pose === 'stance', 'BC-4 then the walk out, the handshake, back off into the crouch apart, and close in');
+// BC-15: the highlights: every T2 escape or better and every T2 execution or better, and nothing else
+for (let s = 1; s < 20; s++) { const bb = K.broadcast(K.simulate(s * 17)), hl = K.highlights(bb), want = bb.beats.filter((b) => b.kind === 'move' && b.ex && ((b.ex.res === 'escape' && b.ex.depth >= 1) || (b.ex.res === 'hold' && b.ex.depth === 1) || b.ex.res === 'finish'));
+  ok(hl.length === want.length && hl.every((c, n) => c.ex === want[n].ex && c.t0 < want[n].t && c.t1 > want[n].t + want[n].dur), 'BC-15 a highlight for each T2+ escape or execution, around its move'); }
+// BC-16: before a bet: highlights, the desk, a commercial break, the desk, highlights, and round again
+{ const st = studioChannel(99), kinds = st.segs.map((g) => g.kind).join(' ');
+  ok(kinds.startsWith('hl hl hl talk ad talk hl hl hl hl hl talk ad talk hl hl') && st.segs.filter((g) => g.kind === 'ad').every((g) => g.ads.length === 3) && st.total === Infinity, 'BC-16 the studio show: highlights, the desk, a break, the desk, highlights');
+  ok(st.cast.every((a) => ANIMALS.includes(a)) && [0, 1, 2, 3].every((n) => !t(`tv.studio.${n}`).startsWith('tv.')), 'BC-16 the desk is two animals, its lines have words'); }
 // BC-14: every break (a block or an escape) goes from the hold to the break, the crouch apart, then closing in; and
 // in the match nobody stands upright (only walking out, at the handshake, at the chairs and at the end)
 for (let s2 = 1; s2 < 30; s2++) { const bb = K.broadcast(K.simulate(s2 * 23)).beats;
