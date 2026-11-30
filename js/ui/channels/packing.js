@@ -246,13 +246,13 @@ const HEADS = {
   hog: { at: [3, 4], art: ['.ee.........', 'eeeww.......', '.ewwwwww....', 'wwwwkwwwwwwe', 'wwwwwwwwwwke', 'wwwwwwwwwwwe', '.wwwwwwwww..', '..wwwww.....'] },
   fox: { at: [3, 5], art: ['.e..e.......', '.ee.ee......', '.eeeee......', 'eeeeeee.....', 'eeeekeeee...', 'eeeeeeeeeeek', 'wwwwwwwwww..', '.wwwwww.....'] },
   ant: { at: [4, 6], art: ['....e...e..', '.....e...e.', '....e...e..', '..eeeee....', '.eeeeeee...', 'seeweeeee..', 'sseeeeeeee.', '.sseeeek.e.', '..sss..ee..'] },
-  yak: { at: [5, 8], art: ['..ww........', '...ww.......', '....ww......', '..sssww.....', '.sssssss....', 'sssssssss...', 'sseessswss..', 'sssessssss..', 'ssssssssseee', 'esssssssseek', 'e.ssess.eee.', '..e.e.s.....'] },
+  yak: { at: [5, 7], art: ['.ww........', 'w..w.......', '....w......', '..sssws....', '.sssssss...', 'sssssssss..', 'sssssssssss', 'ssssssssseee', 'sssssssseeek', '.s.s.ssseee.'] },
   emu: { at: [2, 8], art: ['.sss......', 'seees.....', 'eewewww...', 'eeeeewww..', '.eee......', '..ee......', '..ee......', '..ee......', '..ee......'] },
   olm: { at: [4, 3], art: ['e.e..........', '.e.wwwwww....', 'ee.wwwkwwwww.', '.ewwwwwwwwwww', 'e.wwwwwwkkkw.', '.e..wwwwwww..'] },
-  eel: { at: [5, 4], art: ['......eeee....', '...eeeeeee....', '.eeeeeeewke...', 'eeeeeeeeeeeeek', 'seeeekwkkwkkk.', 'sseeekkwkwwke.', 'sseeeeeeeeeeee', '.sseeeeeeee...'] },
-  cod: { at: [5, 6], art: ['.....eee......', '....eeeee.....', '...eeeee......', '..eeeeeeeee...', '.eeeeeeewkee..', 'eeesseeewwee..', 'eeeeseeeeeeekk', 'weeeseeeeeewk.', 'wwwwswwwwwwk..', '.wwwwwwwwk....', '.........w....'] },
+  eel: { at: [4, 3], art: ['....eeee...', '.eeeeeeee..', 'eeeeeewkee.', 'seeeeeeeeee', 'sseeekwkwkk', '.sseeeeeee.'] },
+  cod: { at: [5, 6], art: ['ee............', 'eee...........', '.eee..........', '.eeeeeeeee....', '.eeeeeeewkee..', 'eeesseeewwee..', 'eeeeseeeeeeekk', 'weeeseeeeeewk.', 'wwwwswwwwwwk..', '.wwwwwwwwk....', '.........w....'] },
   bat: { at: [4, 6], art: ['.ss.........', 'sess........', 'seess.......', '.sesss....s.', '.sssss....s.', 'sssssssss.s.', 'sssswssssss.', 'sssssssssss.', '.ssssssss...', '..sssss.....'] }, // (after a leaf-nosed bat: the big ear behind, the long snout, the nose leaf standing up)
-  asp: { at: [5, 4], art: ['..ssss........', 'ssssssssss....', 'sssssssssws.e.', 'sssssssssskse.', 'ssssssssssssse', 'eeeekkkkkkkkke', '.eeeeeeeeweee.', '.........w....'] },
+  asp: { at: [4, 3], art: ['.ssss.......', 'ssssssss..e.', 'sssssssswse.', 'sssssssssss.', 'eeeekkkkkkk.', '.eeeeeeew...', '........w...'] },
   fly: { at: [4, 5], art: ['k..k.k.....', '.k.k.k.....', '..keeek....', '.ssewewe...', 'sesewewew..', 'esewewewe..', 'sesewewew..', '.ssewewe...', '..seeesss..', '.......ss..', '.......ss..'] },
 };
 const INK = { k: K, w: W, e: E, s: S };
