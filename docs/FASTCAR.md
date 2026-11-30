@@ -127,16 +127,18 @@ room fails (held up) rather than making contact.
 | ID | Requirement | Check |
 | --- | --- | --- |
 | FS-1 | The same seed always runs the same qualifying and race (watching and not watching agree). | Auto |
-| FS-2 | The winner is drawn from the posted odds when the bet is placed; the race is then run to that winner. The drawn winner never crashes out. Over many races each driver wins about as often as the odds say (by default, as with Packing, the odds are the House's price and every driver's chance is even). | Auto |
-| FS-3 | The Book offers all 24 drivers (the stub's field of 12 goes to 24). What you can bet on beyond the winner is still to come. | Auto · Game |
-| FS-4 | Every number in Stages 4–6 is in the Gameplay tuner (Build → Tuner → Fastcar 500). | Auto (hovers) |
+| FS-2 | Three bets on any driver, each with its own odds: **to win** (first), **a podium** (top 3) and **in the winnings** (top 10). The longer the shot, the bigger the payout. | Auto · Game |
+| FS-3 | Where a driver is so short a price that a bet would pay even money or less (a front-row qualifier to finish in the top 10, say), that bet is not offered: the slip shows "no bet". | Auto |
+| FS-4 | Whether the bet comes in is drawn from its posted odds when it is placed; the race is then run to a finishing order that agrees (the drawn winner, or the drawn finish of your driver, never crashes out unless the draw says they miss). Over many races each bet comes in about as often as its odds say (by default, as with Packing, the odds are the House's price, and every driver's chances are even). | Auto |
+| FS-5 | The Book offers all 24 drivers (the stub's field of 12 goes to 24). | Auto · Game |
+| FS-6 | Every number in Stages 4–6 is in the Gameplay tuner (Build → Tuner → Fastcar 500). | Auto (hovers) |
 
 ### The drivers
 
 | ID | Requirement | Check |
 | --- | --- | --- |
 | FD-1 | 24 drivers in a roster (`js/content/drivers.js`), two to each of the twelve animals, each with a name, a car number, a livery and a career record (starts, wins, podiums) and form. | Auto |
-| FD-2 | The odds follow the qualifying order, leaning to the front of the grid, and to form, as Packing's lean to streaks; the record before the race is shown as it stood when the bet went on. | Auto |
+| FD-2 | The odds for all three bets follow the qualifying order, leaning to the front of the grid, and to form, as Packing's lean to streaks; the record before the race is shown as it stood when the bet went on. | Auto |
 | FD-3 | A settled race adds a start to everyone, a win to the winner and podiums to the top three, kept in this browser across runs. | Auto |
 
 ## Stage 7 — The broadcast
@@ -187,12 +189,14 @@ room fails (held up) rather than making contact.
 - Lapped cars race the leader like any other car.
 - No marker for your driver: the field's names are readable, as on a casino's TV.
 - Drivers in helmets; no recognisable faces, drivers or crowd.
+- Bets: to win, a podium, the top 10, each priced from qualifying.
 - Qualifying before the bet, a commercial after each driver, completed during a commercial once you bet.
 - The director always has the leader's last lap and the chequered flag; the podium at the end.
 
 ## Interpretations to confirm
 
-1. **What you can bet on.** Your note ended at "on fastcar you can bet on"; for now, the winner only.
+1. **"1:1 means no bet"** read as: a bet that would pay even money or less is not offered. Say if the cut-off should
+   be shorter (1:2) or longer.
 2. **Qualifying**: one flying lap each, run in an order drawn from the seed; the pace shown against the provisional pole
    at a few points round the lap.
 3. **Held up against a draft**: a drafter read right moves with the defender (+1 behind its +1), so it never falls back
@@ -204,3 +208,4 @@ room fails (held up) rather than making contact.
 7. **Pits**: a stop costs about 5–9 increments over staying out, a few places in a pack. Fuel forces at least three.
 8. **The finish**: everyone else placed where they stand when the leader crosses the line.
 9. **Track layout** in Stage 4 is a first design to the brief; names and lengths are open.
+10. **One bet or several**: one ticket per event, on one driver and one of the three bets.
