@@ -119,17 +119,17 @@ export const TUNING = {
     tow: 1, // the slipstream: extra cells a beat on a straight for a car close behind another in its lane (only up to reach)
     towReach: 8, // … close: within this many increments
     cornerPush: 0.02, // corner speed an aggressive driver gains by pushing (a cautious one gives up as much): at most this share
-    cornerWear: 0.3, // extra tyre wear through a hard corner for a driver of middling aggression (half in a soft one; 0 at no aggression, double at full)
-    topSpeed: 3.5, // cells a beat flat out on a straight (corners about 2, less on a tight line)
+    topSpeed: 3.5, // cells a beat flat out on a straight (corners as the grip allows: about 1.4 on the inside of a hairpin, 2.2 on a good line)
     accel: 0.8, // speed a car gains a beat, accelerating out of a corner
     brake: 1.2, // speed a car sheds a beat, braking into a corner (it brakes from as far out as this needs)
     brakeAggr: 0.05, // an aggressive driver brakes later and harder (a cautious one earlier and gentler): at most this share
     accelAggr: 0.03, // an aggressive driver gets on the power sooner: at most this share more acceleration
     brakeWear: 1.5, // tyre wear for each cell a beat shed braking, at middling aggression (0 at none, double at full)
-    cornerRadius: 0.85, // corner speed by the line's radius: (its lane length over the middle lane's) to this power (0: every lane the same speed, so the inside's shorter way wins outright; 1: every lane the same time)
-    tightWear: 1, // extra tyre wear through a corner on a line tighter than the middle lane, per unit of tightness (middle length over the line's, less 1)
-    tightFade: 0.5, // how much harder fading tyres slow a tight line: grip to the power (1 + this × tightness)
-    lineWide: 2, // lanes out from the inside a car swings to before a corner (the wide entry of out-in-out)
+    grip: 1.4, // the tyres' grip: the most sideways load (speed² × how sharply the car's path bends) they hold. Round a lane of radius r a car can go √(grip × r)
+    loadWear: 0.4, // tyre wear from loading the tyres up round a bend: at the limit of grip, this share more than rolling (falling off with the square of the load)
+    slideWear: 2, // tyre wear when a car goes in too fast for its path and slides wide (in hundredths of a lap)
+    lineReach: 6, // how far before and after a corner a driver's line starts and ends (out-in-out), in increments
+    lineWide: 3, // lanes out from the inside a car swings to before a corner (the wide entry of out-in-out)
     fade: 0.5, // past this share of a set's life gone, tyres start losing corner speed
     fadeMin: 0.7, // … down to this share of it at the end of their life
     fuelLaps: 30, // laps on a full tank
@@ -141,7 +141,7 @@ export const TUNING = {
     crewMax: 5, // most
     tightSlack: 2, // a tight spot: every lane taken but this many, among the cars round a fight
     tightMin: 3, // … and never fewer lanes taken than this
-    crashBase: 0.0012, // chance a pass or thwart roll in a tight spot crashes, before the factors
+    crashBase: 0.01, // chance a pass or thwart roll in a tight spot crashes, before the factors
     crashAbreast: 0.6, // … more for each car abreast beyond two
     crashTyre: 1.5, // … more on spent tyres (in proportion to the wear)
     crashHard: 2, // … times this in a hard corner

@@ -43,7 +43,7 @@ export function carsAt(r, bf) {
   const b = Math.max(0, Math.min(r.B - 1, Math.floor(bf))), k = Math.max(0, Math.min(1, bf - b)), n = r.n, out = [];
   for (let i = 0; i < n; i++) {
     const p0 = r.D[b * n + i], p1 = r.D[(b + 1) * n + i];
-    let p = 0, l = 0; for (const [s, w] of KERNEL) { p += w * rawAt(r.D, r, i, bf + s); l += w * rawAt(r.L, r, i, bf + s); }
+    let p = 0, l = 0; for (const [s, w] of KERNEL) { p += w * rawAt(r.D, r, i, bf + s); l += w * rawAt(r.Y || r.L, r, i, bf + s); }
     out.push({ i, p, lane: l, from: r.L[b * n + i], st: k < 0.5 ? r.S[b * n + i] : r.S[(b + 1) * n + i], still: p1 - p0 < 1e-6 });
   }
   // a car drifting across never runs through one beside it: it holds off, alongside, until there is room
@@ -175,8 +175,8 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
     }
     if (pending && b - pending.b >= secs(30)) pending = null;
     // the desk runs its time (cut away for the lead pack's action, and back); a regular break, or the desk, once quiet
-    if (atDesk) { if (b >= deskUntil) cut(b, camFor(r, lead, b, rng), lead, 'lead pack', 0); continue; }
-    if (deskUntil > b && !pending && age(b) >= 4 && !r.C[Math.min(r.B, b)]) { cut(b, 'desk', lead, 'desk', 0); continue; } // (back to the desk)
+    if (atDesk) { if (b >= deskUntil && age(b) >= SHOT_MIN) cut(b, camFor(r, lead, b, rng), lead, 'lead pack', 0); continue; }
+    if (deskUntil - b >= secs(SHOT_MIN + 1) && !pending && age(b) >= 4 && !r.C[Math.min(r.B, b)]) { cut(b, 'desk', lead, 'desk', 0); continue; } // (back to the desk)
     if (b < closing && !pending && quiet >= secs(3) && age(b) >= SHOT_MIN && !r.C[Math.min(r.B, b)]) {
       if (b >= nextBreak) { nextBreak = b + secs(BREAK_EVERY() / pace()); cut(b, 'ad', lead, 'break', 2, { ads: ads(), until: b + secs(AD_SECS / pace()) }); continue; }
       if (b >= nextDesk) { nextDesk = b + secs(DESK_EVERY() / pace()); deskUntil = b + secs(DESK_SECS() / pace()); cut(b, 'desk', lead, 'desk', 0); continue; }

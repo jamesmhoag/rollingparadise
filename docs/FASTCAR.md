@@ -121,8 +121,8 @@ meanwhile.
 | FR-7 | **Pass and thwart**: a car attacked from behind while it attacks ahead rolls both at once. Pass and thwart: it comes inline with the car ahead, and its attacker is held up. Pass, but not thwart: it and its attacker both come even with the car it was attacking, three inline. Thwart, but not pass: all three are held up. Neither: it is held up, and its attacker comes alongside it. | Auto |
 | FR-8 | **Gaps**: a fight slows the cars in it, so the car ahead of a fight, with nobody attacking it, pulls away and the pack splits there; the cars behind a fight close up on it. Nothing pulls a lone car back up: a leader clear of the pack is caught when its tyres fade (FP-6) or when it stops and the others stop later on fresher tyres. | Auto |
 | FR-9 | **Corners**: a car on the inside lane through a corner (on fresh tyres) gains on the cars not on it, passing them without a roll; only a car in its own lane ahead has to be attacked. | Auto |
-| FR-16 | **Speed**: each car carries its speed from beat to beat. Flat out on a straight it runs at **3.5** cells a beat (the tow on top); into a corner it brakes (1.2 a beat), from as far out as it needs to arrive at the corner's speed (about 1.2–2.5 by its line); out of it, it accelerates (0.8 a beat). An aggressive driver brakes later and harder and gets on the power sooner (5% and 3% at full aggression), so it is quicker into and out of the corners, and braking hard wears its tyres (1.5 a cell a beat shed, at middling aggression). In reach and the tow are measured in time: at speed, the same gap in seconds is more increments. | Auto · Report |
-| FR-15 | **The line**: drivers brake into a corner and take it out-in-out: swing wide before it (2 lanes out from the inside), turn in to the inside at the apex, drift out on the exit. Corner speed follows the radius of the line (its lane length over the middle lane's, to the power 0.85), so the inside is shorter but slower. A car that swung wide runs a wider line than its lane (halfway between) and is quickest. A car that couldn't (traffic in the way) takes it tight: slower to its minimum, extra tyre wear, and on fading tyres it slows more than the wide lanes, so the outside becomes as quick or quicker. Turn 1, one lane all the way through: tight 2.1 s, out-in-out 1.6 s, middle 2.4 s, outside 2.5 s; on dead tyres 3.7 / 2.6 / 3.4 / 3.5 s. | Auto |
+| FR-16 | **Speed**: each car carries its speed from beat to beat, driven in eight small steps a beat. Flat out on a straight it runs at **3.5** cells a beat (the tow on top); it looks ahead along the way it means to go and brakes (1.2 a beat) from far enough out to make every bend on it within its grip; out of a corner it accelerates (0.8 a beat). An aggressive driver brakes later and harder, gets on the power sooner, and uses a little more grip (2%), so it is quicker into and out of the corners; braking hard and loading the tyres up wear them. In reach and the tow are measured in time: at speed, the same gap in seconds is more increments. | Auto · Report |
+| FR-15 | **The line, by physics** (sport/drive.js): round a corner each lane is an arc of the turn, of radius its length over the turn's angle (Turn 1: the inside 3 cells round 120°, radius 1.4; the outside 10, radius 4.8). A car drives a real path: a place across the road (fractional between lanes), a heading, a speed. The tyres hold it only while its sideways load (speed² × how sharply its path bends) is within their grip, so round a lane of radius r it can go √(grip × r): **faster round the outside, but further; shorter on the inside, but slower** (both true at once). The quickest way is the path that bends least: a driver comes in from wide, brakes, cuts across to the inside at the apex and accelerates out, and the car runs out wide on the exit because its grip will not hold a tighter path at the rising speed; then it sets up for the next corner. Nothing rewards the line: it is the bend of the path the car drives. Traffic: a car can only move into lanes that are free, so one held off its line takes a tighter path and is slower (and one that comes in too fast for the path it is left slides wide, scrubbing speed and tyre). Turn 1 alone, from the straight: on the inside lane 5.6 beats, the outside 8.0 (it carries 2.2 a beat to the inside's 1.4, but has over three times as far), out-in-out 5.4. Fading tyres hold less. | Auto |
 | FR-10 | **Packs** (cars each in reach of the next) are not forced: the report prints how many packs there are lap by lap, and how big, and the mechanics are tuned from what it shows. | Report |
 | FR-11 | **Driver AI**: each car makes for the inside lane into a corner and drifts out to the middle on the exit, unless a car is in the way. Attack and defence picks lean to the coming corner (inside before a corner, the draft on a straight), never always the same. | Auto (spread) |
 | FR-12 | A lapped car is raced like any other car ahead: the leader catching it has to pass it by the same rules. | Auto |
@@ -257,15 +257,20 @@ about 1.4 lead changes a race come from the stops: the field stops on much the s
 without catch-up; the stops are not yet a strategy that swings the lead. Crashes about 2 a race (more fights in tight
 spots with the wide entries). Average finish by aggression 10.1 / 10.8 / 10.6. About 32 seconds a lap, 53 minutes a race.
 
-**The circuit**, with the speed model (16 races a track, `npm run report:fastcar 16`):
+**The circuit**, with the driving physics (16 races a track, `npm run report:fastcar 16`):
 
 | Track | Minutes | Passes | Lead changes (from the pits) | Stops a car | Crashes | Finish by aggression (cautious / middling / aggressive) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Paradise | 40.6 | 174 | 30.0 (3.0) | 4.44 | 0.9 | 12.8 / 11.8 / 10.5 |
-| Sunset | 38.6 | 208 | 27.3 (3.9) | 3.93 | 0.0 | 13.2 / 13.6 / 10.7 |
-| Neon | 39.9 | 175 | 27.1 (4.3) | 4.56 | 1.1 | 12.0 / 11.8 / 10.4 |
-| Lakeside | 45.0 | 223 | 30.4 (2.4) | 4.62 | 0.5 | 13.1 / 12.4 / 10.6 |
-| Canyon | 37.1 | 189 | 25.8 (2.9) | 4.28 | 0.5 | 11.3 / 12.7 / 11.8 |
+| Paradise | 38.6 | 196 | 21.3 (3.6) | 4.21 | 0.9 | 11.8 / 11.0 / 12.3 |
+| Sunset | 36.2 | 185 | 20.8 (6.3) | 4.45 | 0.0 | 12.5 / 12.0 / 13.0 |
+| Neon | 39.0 | 151 | 17.6 (3.5) | 4.24 | 1.1 | 12.1 / 10.9 / 11.5 |
+| Lakeside | 39.7 | 141 | 17.3 (4.3) | 4.18 | 0.7 | 12.7 / 11.8 / 10.9 |
+| Canyon | 37.5 | 177 | 23.7 (5.1) | 4.15 | 1.2 | 12.0 / 11.8 / 10.6 |
+
+Through each of Paradise's corners alone (beats, 3 before it to 6 after), held on the inside lane / the middle / the
+outside / the driver's own line: Turn 1 5.6 / 6.6 / 8.0 / **5.4**; Turn 2 (a 20° kink) 5.4 / 4.7 / 7.0 / **4.6**;
+the hairpin 5.7 / 6.3 / 7.4 / **5.6**; Turn 4 5.4 / 4.9 / 6.6 / **4.7**; the Carousel 7.4 / 8.1 / 7.4 / **7.1** (round
+the Carousel the outside's speed makes up its extra distance: as quick as the inside).
 
 ## Interpretations to confirm
 
@@ -301,6 +306,7 @@ spots with the wide entries). Average finish by aggression 10.1 / 10.8 / 10.6. A
 18. **The circuit**: five tracks raced in turn, each event at the next; every race 100 laps ("the Paradise
     100"). Track names and shapes are a first design; say which to change, or whether the circuit should be a fixed
     season order shown somewhere.
+22. **The physics of the line** replaces the earlier "corner speed by radius" rule (a power between speed and time, which faked it). Grip 1.4; the line runs 3 lanes out, starting 6 increments before a corner. Crashes needed a higher base chance (packs spread over fewer lanes on the same line, so fewer tight spots).
 20. **Speed**: top speed 3.5 against corners of about 2 makes the braking and acceleration show; laps are shorter (about 24 s). Aggressive drivers finish about two places better on average; the late-braking edge is small and paid in tyres.
 21. **The desk and the breaks**: "Paradise Sports" with two of the animals at the desk; breaks every five minutes, the desk every three and a half.
 19. **The overlay**: the bar short and beside the running order, the order and the map down in the corner; the bar's
