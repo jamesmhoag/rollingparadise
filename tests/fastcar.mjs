@@ -126,6 +126,12 @@ for (const r of races) {
   // FR-12: the leader catching a lapped car attacks it like any other
   const lapped = scene([{ d: 196, lane: 4 }, { d: 95.5, lane: 4 }], force({ 1: { pick: 'out', cover: 'out' } }));
   ok(lapped.events.some((e) => e.kind === 'attack' && e.car === 1 && e.def === 0), 'FR-12 a lapped car is raced like any other car ahead');
+  // FR-12: … and a pass between cars on different laps moves the passer a length ahead on the road, never onto the
+  // other car's lap: over whole races nobody gains more in a beat than a car can go
+  for (const track of K.CIRCUIT) { const r = F.simulate(1000, { track }); let most = 0;
+    for (let b = 1; b <= r.finish.b; b++) for (let i = 0; i < r.n; i++) most = Math.max(most, at(r, b, i) - at(r, b - 1, i));
+    ok(most < 15, `FR-12 ${track}: no car jumps a lap passing a car on another lap (the most in a beat: ${most.toFixed(1)})`); }
+  K.useTrack(K.CIRCUIT[0]);
 }
 // FR-11: the AI leans inside before a corner, the draft on a straight, and uses all three; the racing line takes the inside
 {

@@ -286,7 +286,9 @@ export function simulate(seed, opts = {}) {
       // alongside a car it passed, with nobody ahead in reach: complete the pass, a length ahead of it
       const a = along[i]; along[i] = -1;
       if (a >= 0 && st[a] === RUN && Math.abs(sd(d[i], d[a])) < 1.2) {
-        resolve(a); dn[i] = room(i, ln[i], Math.max(advance(d[i], lane[i], 2), dn[a] + 1));
+        // (a length ahead of where it is on the road: the car passed may be laps ahead or behind in the count, so the gap
+        // is taken round the lap, never from its total distance, which would hand the passer every lap between them)
+        resolve(a); dn[i] = room(i, ln[i], Math.max(advance(d[i], lane[i], 2), d[i] + sd(d[i], d[a]) + (dn[a] - d[a]) + 1));
         if (dn[i] > dn[a]) ev('pass', { car: i, over: [a], side: (lane[i] - lane[a]) * inward(i) > 0 ? 'in' : 'out' });
         return out();
       }
