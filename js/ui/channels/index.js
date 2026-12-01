@@ -1,5 +1,5 @@
 // What each sport's set on the Sports Book's wall shows (docs/SPORTS-TV.md, docs/FASTCAR.md): before a bet, Prize
-// Packing's studio show, Fastcar 500's qualifying, the rest a test card; after it, the game, live from the bet.
+// Packing's studio show, FastCar's qualifying, the rest a test card; after it, the game, live from the bet.
 import { packingChannel, testCard, studioChannel } from './packing.js';
 import { fastcarChannel, qualiChannel } from './fastcar.js';
 import { broadcast } from '../../sport/packing.js';

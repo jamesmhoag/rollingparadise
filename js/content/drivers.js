@@ -1,4 +1,4 @@
-// Fastcar 500's drivers (docs/FASTCAR.md, FD-1): two to each of the twelve animals everyone in the building is. Each
+// FastCar's drivers (docs/FASTCAR.md, FD-1): two to each of the twelve animals everyone in the building is. Each
 // with a car number, a livery and a career before the House started keeping count (run.js adds every race since, kept
 // in this browser). No dependencies.
 //

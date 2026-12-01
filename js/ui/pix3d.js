@@ -1,5 +1,5 @@
 // A small 3D renderer for the TV's four-colour picture (ui/pix.js): a camera, polygons clipped at the near plane and
-// filled solid or in a pattern, and painter's-order drawing (far first). Used by Fastcar 500's broadcast
+// filled solid or in a pattern, and painter's-order drawing (far first). Used by FastCar's broadcast
 // (ui/channels/fastcar.js). No DOM.
 //
 // World: x and z across the ground, y up. A camera looks from `at` towards `look`; fov is the full horizontal angle.

@@ -1,26 +1,46 @@
-# Fastcar 500
+# FastCar
 
-The Sports Book's open-wheel race, on the same TV as Prize Packing (docs/SPORTS-TV.md; Stage 1 holds for it, except
-that this TV is on before the bet, showing qualifying): 24 cars, 100 laps of a road course, broadcast like an IndyCar
+The Sports Book's open-wheel series, raced round a circuit of five tracks: each event is *FastCar at the
+Paradise 100* (or the Sunset, Neon, Lakeside or Canyon 100), the circuit's tracks in turn. An open-wheel race, on the same TV as Prize Packing (docs/SPORTS-TV.md; Stage 1 holds for it, except
+that this TV is on before the bet, showing qualifying): 24 cars, 100 laps of one of the circuit's tracks, broadcast like an IndyCar
 race. Same 160×120 picture, same four colours, same CRT; what changes is the event and how it is shown: qualifying to
 watch before you bet, a director cutting between cameras around the track, chase cams on the lead pack, a running order
 and a track map on screen, the podium at the end.
 
 Each requirement has an ID and says how to check it. **Auto** means `npm test` checks it (`tests/fastcar.mjs`);
 **Report** means the balance report prints it (`npm run report:fastcar`), to tune against rather than pass or fail;
-**Lab** means open `tv.html` (Fastcar: qualifying / Fastcar: race) and look; **Game** means play it in the Sports Book.
+**Lab** means open `tv.html` (pick a track; FastCar: qualifying / FastCar: race) and look; **Game** means play it in the Sports Book.
 
-Where it lives: the track in `js/sport/track.js`, the rules in `js/sport/fastcar.js`, the broadcast and the director in
+Where it lives: the circuit's tracks in `js/sport/track.js` (sections, pit lane, scenery, cameras), the rules in `js/sport/fastcar.js`, the broadcast and the director in
 `js/sport/fastcar-broadcast.js`, the pictures in `js/ui/channels/fastcar.js` (through `js/ui/pix3d.js`), the drivers in
 `js/content/drivers.js`, the numbers in `js/content/tuning.js` (`fastcar`), the Book's side in `js/run.js`.
 
-## Stage 4 — The track
+## Stage 4 — The tracks
 
 A lap is **100 increments**, measured down the middle lane. The road is **7 lanes** wide at most, numbered 1–7 from the
 right-hand edge (the inside of a right-hander is lane 1, of a left-hander lane 7). In a corner every lane has its own
 length: at full width a hard corner runs 3 cells on the inside lane to 10 on the outside, so a car on the inside covers
 it in a third of the moves. Progress is a car's place in the lap whatever its lane: crossing a corner's cells moves a
 car through that corner's share of the 100 in proportion.
+
+### The circuit
+
+Five tracks, raced in turn: the Book's FastCar event is at the circuit's next track (the round kept with the drivers'
+records, so it carries on run to run; a race settled moves it on). Every one is 100 increments a lap, 5 or 7 lanes wide,
+opens with a straight from the line and closes with one at least 12 long for the grid, and has its pit lane (5
+increments) beside a full-width straight on the left. In the drawing two of its straights are stretched a little so
+the loop closes. Each has its own scenery (the main grandstand on the line, stands on the outside of its big corners,
+boards, a bridge) and its own static cameras, placed by a search for spots that see and frame their stretch.
+
+| Track | Shape | Character |
+| --- | --- | --- |
+| **Paradise** | road course, clockwise, mostly right-handers ("feel the excitement of right hand turns") | below |
+| **Sunset** | tri-oval: Turns 1–2 and 3–4 long sweeping rights (20 and 19 long, 160° and 140°), a 60° dogleg on the front | full width all the way round: drafting, many lead changes |
+| **Neon** | street circuit: six square corners round the blocks (five right, one left) | narrow (5 lanes) but the start and the Harbour Front: more crashes |
+| **Lakeside** | anticlockwise: left-handers, a chicane (right-left), the esses | the left side is the inside; the pit lane in the infield |
+| **Canyon** | long straights (the Canyon 28): a flat-out kink, a 150° hairpin, a 180° sweeper back | stop-start: hairpin and sweeper |
+
+### Paradise
 
 Mostly right-handers, run clockwise ("feel the excitement of right hand turns"):
 
@@ -43,7 +63,8 @@ Mostly right-handers, run clockwise ("feel the excitement of right hand turns"):
 | FT-1 | The sections add up to 100 increments; every corner's middle lane is its share of the lap. | Auto |
 | FT-2 | Corners are shorter on the inside: a hard corner at full width runs 3 on the inside lane to 10 on the outside; a soft corner closer together; a narrow section has fewer lanes and so a shorter outside. | Auto |
 | FT-3 | Straights, hard and soft corners, both directions, and narrowings: a third of the lap at 5 lanes (Turn 2 through the hairpin, and Turn 4 with the short straight), lanes 6–7 closed. | Auto · Lab |
-| FT-4 | The pit lane runs beside the back straight and covers 5 increments (1/20 of a lap) of it. | Auto |
+| FT-4 | The pit lane runs beside the back straight and covers 5 increments (1/20 of a lap) of it; on every track, beside a full-width straight. | Auto |
+| FT-5 | **The circuit**: five tracks of different shapes (one anticlockwise), each closing without running into itself, every part named for the calls; each event names its track (*FastCar at the Paradise 100*), qualifies and races there; the next event goes to the next track. | Auto |
 
 ## Stage 5 — Qualifying, before the bet
 
@@ -141,7 +162,7 @@ room fails (held up) rather than making contact.
 | FS-3 | Where a driver is so short a price that a bet would pay even money or less (a front-row qualifier to finish in the top 10, say), that bet is not offered: the slip shows "no bet". | Auto |
 | FS-4 | Whether the bet comes in is drawn from its posted odds when it is placed; the race is then run to a finishing order that agrees (the drawn winner, or the drawn finish of your driver, never crashes out unless the draw says they miss). Over many races each bet comes in about as often as its odds say (by default, as with Packing, the odds are the House's price, and every driver's chances are even). | Auto |
 | FS-5 | The Book offers all 24 drivers (the stub's field of 12 goes to 24). | Auto · Game |
-| FS-6 | Every number in Stages 4–6 is in the Gameplay tuner (Build → Tuner → Fastcar 500). | Auto (hovers) |
+| FS-6 | Every number in Stages 4–6 is in the Gameplay tuner (Build → Tuner → FastCar). | Auto (hovers) |
 | FS-7 | **The odds board**: under each set, a table: a row for each runner (Fastcar's in grid order with the car's number), a column for each bet the game takes (Fastcar: Win, Podium, Top 10; Packing: Win, Finish, Rd 1–3; the rest: Win). Each price is a ticket: click it to place that bet at the stake. A bet the House will not take is a dash. A long field scrolls under a header that stays put; once you bet, your row and price are lit and the rest spent. | Game |
 
 ### The drivers
@@ -184,10 +205,10 @@ room fails (held up) rather than making contact.
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| FB-14 | The status bar at the bottom: lap (*42/100*), the leader, the gap to second in seconds (*+1.4s*), and under it the latest play-by-play: "*7 Name* passes *12* on the inside", "*7 Name* pits: 4.2s", "Caution: *3* & *18* crash in Turn 4", "Green flag", "White flag", "*7 Name* wins". Passes are called near the front (the top 10). The leader shown (bar and running order) is the called leader: a new one once it is a length clear, so two cars side by side swapping the front do not flicker it. | Auto (messages) · Lab |
-| FB-15 | The running order in the bottom right, standing up above the status bar: four drivers at a time (position, number, name, readable), turning over through all 24. A car in the pits or out is marked. | Lab |
-| FB-16 | Above the running order, the track from above: every car a dot, no numbers (the running order says who is where); the leader a ring, cars in the pits hollow, the caution a flag. | Lab |
-| FB-17 | The build-up, after the bet: a commercial (qualifying completes); the grid introduced: the whole field from the grandstand, each row in turn from its own angle (alongside from either side, three-quarters from the front and from behind, from above), then from the front looking back down the field; a fly-over of the grid from the back to the front, the grandstand behind the cars on the line, the starter's flag; the green flag. | Auto (order) · Lab |
+| FB-14 | The status bar along the bottom left, beside the running order (two rows, short, so it covers little of the picture): lap (*42/100*), the leader's number and the gap to second in seconds (*7 +1.4s*), and under it the latest play-by-play, running across as a ticker when it is longer than the bar: "*7 Name* passes *12* on the inside", "*7 Name* pits: 4.2s", "Caution: *3* & *18* crash in Turn 4", "Green flag", "White flag", "*7 Name* wins". Passes are called near the front (the top 10). The leader shown (bar and running order) is the called leader: a new one once it is a length clear, so two cars side by side swapping the front do not flicker it. | Auto (messages) · Lab |
+| FB-15 | The running order down in the bottom right corner, beside the status bar: four drivers at a time (position, number, name, readable), turning over through all 24. A car in the pits or out is marked. | Lab |
+| FB-16 | Just above the running order, the track from above (the track being raced, centred in its box): every car a dot, no numbers (the running order says who is where); the leader a ring, cars in the pits hollow, the caution a flag. | Lab |
+| FB-17 | The build-up, after the bet: a commercial (qualifying completes); the grid introduced under the event's name (*FastCar at the Paradise 100*): the whole field from the grandstand, each row in turn from its own angle (alongside from either side, three-quarters from the front and from behind, from above), then from the front looking back down the field; a fly-over of the grid from the back to the front, the grandstand behind the cars on the line, the starter's flag; the green flag. | Auto (order) · Lab |
 | FB-18 | The end: the chequered flag, then the podium with the top three (helmets on), then the result. | Auto (order) · Lab |
 | FB-19 | The crowd stands on the start, passes for the lead, crashes and the finish. | Lab |
 | FB-20 | The race is savoured, not rushed: about half a minute of footage a lap, some 50 minutes for 100 laps (qualifying, before the bet, about 20). The gaps on screen are real seconds. Nobody has to watch it all: play a table and the ticket settles after it, as before. | Auto |
@@ -234,6 +255,16 @@ about 1.4 lead changes a race come from the stops: the field stops on much the s
 without catch-up; the stops are not yet a strategy that swings the lead. Crashes about 2 a race (more fights in tight
 spots with the wide entries). Average finish by aggression 10.1 / 10.8 / 10.6. About 32 seconds a lap, 53 minutes a race.
 
+**The circuit** (20 races a track, `npm run report:fastcar 20`):
+
+| Track | Minutes | Passes | Lead changes (from the pits) | Stops a car | Crashes | Finish by aggression (cautious / middling / aggressive) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Paradise | 53.2 | 350 | 48.7 (1.6) | 4.26 | 2.2 | 10.1 / 10.7 / 10.2 |
+| Sunset | 56.9 | 341 | 63.2 (0.7) | 4.11 | 1.5 | 11.0 / 9.9 / 12.2 |
+| Neon | 53.6 | 369 | 59.7 (1.3) | 4.32 | 2.9 | 9.3 / 10.0 / 8.8 |
+| Lakeside | 54.6 | 380 | 62.9 (0.9) | 4.25 | 1.8 | 10.7 / 10.8 / 10.6 |
+| Canyon | 53.9 | 372 | 57.6 (1.0) | 4.19 | 3.1 | 8.8 / 9.7 / 9.1 |
+
 ## Interpretations to confirm
 
 1. **"1:1 means no bet"** read as: a bet that would pay even money or less is not offered. Say if the cut-off should
@@ -264,6 +295,11 @@ spots with the wide entries). Average finish by aggression 10.1 / 10.8 / 10.6. A
     more and holds the car at its minimum speed longer, so the outside can be equal or faster" read as FR-15: speed by
     the line's radius, a wide entry widens the line, tight costs speed, wear and worse fade. Tuner: corner speed by
     radius, tyre wear on a tight line, fade on a tight line, wide entry.
+18. **The circuit**: five tracks raced in turn, each event at the next; every race 100 laps ("the Paradise
+    100"). Track names and shapes are a first design; say which to change, or whether the circuit should be a fixed
+    season order shown somewhere.
+19. **The overlay**: the bar short and beside the running order, the order and the map down in the corner; the bar's
+    leader is a number only (the order box names it).
 17. **The leader on screen** is the called leader (a length clear), not whoever is a fraction ahead this second.
 15. **The odds board** replaces the bet-type buttons: one table, every bet at once, so nothing is hidden behind a
     selector.

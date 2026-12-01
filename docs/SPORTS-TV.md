@@ -1,12 +1,12 @@
 # Sports Book TVs and Prize Packing
 
 Match monitoring for the Sports Book: a TV per sport on the Book's wall. Every set is on: before a bet each shows what
-its sport has on (Prize Packing the studio show of highlights, the desk and commercials; Fastcar 500 its qualifying,
+its sport has on (Prize Packing the studio show of highlights, the desk and commercials; FastCar its qualifying,
 docs/FASTCAR.md; the others a test card); bet,
 and the set cuts to the game you bet on. Stay and watch it through, or leave and play a table instead: the game goes on
 either way, and a ticket settles when its game ends (on screen, or while you are at the table).
 
-The first game built for the screen is **Prize Packing**, played as Olympic-style wrestling; the second, **Fastcar 500**,
+The first game built for the screen is **Prize Packing**, played as Olympic-style wrestling; the second, **FastCar**,
 has its own requirements (docs/FASTCAR.md). The other sports get the TV and a test card until their games are built.
 
 Each requirement has an ID and says how to check it. **Auto** means `npm test` checks it (`tests/packing.mjs`);

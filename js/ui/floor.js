@@ -324,8 +324,8 @@ function bookPanel() {
   const pick = (ev, i, m) => { if (ev.bet || R.priceOf(ev.field[i], m).off) return; if (stake > run.purse || stake < B.min) return toast(tx('floor.the-minimum-bet-is', { min: cents(B.min) }), 'warn'); R.placeBet(run, ev.key, i, stake, m); stake = Math.min(stake, Math.max(B.min, run.purse)); done(); };
   const ticketTip = (ev, i, m) => { const x = ev.field[i], pr = R.priceOf(x, m); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx('floor.a-winning-ticket-pays', { name: m === 'win' ? x.name : tx('run.bet-market', { name: x.name, market: tx(`run.market.${m}`) }), label: pr.label, stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))) }); };
   const rows = B.events.map((ev) => { const sp = D.SPORTS.find((s) => s.id === ev.sport); const status = h('small', { class: 'dim fade-t' });
-    const set = tv({ label: sp.name }), board = oddsBoard(ev, sp, (i, m) => pick(ev, i, m), (i, m) => ticketTip(ev, i, m));
-    return { ev, sp, set, status, board, el: h('div', { class: 'book-slot' }, set.el, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: sp.name }), h('small', { class: 'dim', text: `“${sp.line}”` })), status), board.el) }; });
+    const set = tv({ label: R.eventName(ev, sp) }), board = oddsBoard(ev, sp, (i, m) => pick(ev, i, m), (i, m) => ticketTip(ev, i, m));
+    return { ev, sp, set, status, board, el: h('div', { class: 'book-slot' }, set.el, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: R.eventName(ev, sp) }), h('small', { class: 'dim', text: `“${R.eventLine(ev, sp)}”` })), status), board.el) }; });
   // a set with a bet on comes on (straight on if it already was when you walked up), tuned to its game, live
   const watched = (ev, sp) => {
     const ticket = R.settleWatched(run, ev.key); if (!ticket) return;

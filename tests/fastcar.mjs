@@ -1,4 +1,4 @@
-// Fastcar 500 (docs/FASTCAR.md): the track, the race rules, wear and pits, crashes and cautions, the seed and the
+// FastCar (docs/FASTCAR.md): the circuit's tracks, the race rules, wear and pits, crashes and cautions, the seed and the
 // scripted bets, the drivers and qualifying, the broadcast's order and the director's shots. Each check names the
 // requirement it covers.
 import { TUNING } from '../js/content/tuning.js';
@@ -297,5 +297,44 @@ for (let k = 0; k <= 40; k++) { fc.draw(scr, (show.total * k) / 40); look(); }
 for (const x of qs.segs.slice(0, 12).concat(qs.segs.slice(96, 98))) { qc.draw(scr, x.t + x.dur / 2); look(); }
 ok(bad === 0, 'TV-6 every picture in the four colours');
 
+// ---------- the circuit: five tracks, each a different shape ----------
+ok(K.CIRCUIT.length === 5 && new Set(K.TRACKS.map((x) => x.id)).size === 5, 'FT-5 five tracks in the circuit');
+const shapes = new Set();
+for (const id of K.CIRCUIT) {
+  K.useTrack(id); const S2 = K.SECTIONS, tag2 = `(${id})`;
+  ok(near(S2.reduce((a, x) => a + x.len, 0), K.LAP) && S2.at(-1).to === K.LAP, `FT-1 the sections add up to 100 ${tag2}`);
+  for (const x of S2.filter((q) => q.kind !== 'straight')) ok(x.lanes.length === x.width && K.laneLength(x, Math.ceil(x.width / 2)) === x.len && x.lanes.every((v, k) => k === 0 || v >= x.lanes[k - 1]), `FT-1 ${x.id}: lanes inside to outside, the middle one its share ${tag2}`);
+  ok(S2[0].kind === 'straight' && S2.at(-1).kind === 'straight' && S2.at(-1).len >= 12 && S2.at(-1).width === 7, `FT-5 a straight from the line and one at least 12 long onto it, for the grid ${tag2}`);
+  ok(S2.every((x) => x.width === 5 || x.width === 7), `FT-3 five or seven lanes everywhere ${tag2}`);
+  const ps = K.sectionAt(K.PIT.from); ok(K.PIT.to - K.PIT.from === 5 && ps.kind === 'straight' && ps.width === 7 && K.sectionAt(K.PIT.to - 0.01) === ps && K.PIT.from - ps.from >= 3, `FT-4 the pit lane beside a full-width straight, 5 increments ${tag2}`);
+  const C = K.CENTRE, n2 = C.length; ok(Math.hypot(C.at(-1).x - C[0].x, C.at(-1).z - C[0].z) < 0.5 && Object.values(K.STRETCH).every((v) => v > 0.75 && v < 1.9), `FT-1 the drawn track closes, its straights stretched only a little ${tag2}`);
+  let close = Infinity; for (let i = 0; i < n2; i += 4) for (let j = i + 4; j < n2; j += 4) if (Math.min(j - i, n2 - j + i) / 8 >= 9) close = Math.min(close, Math.hypot(C[i].x - C[j].x, C[i].z - C[j].z)); ok(close > 5, `FT-5 the road never runs into itself (${close.toFixed(1)}) ${tag2}`);
+  shapes.add(S2.map((x) => `${x.kind[0]}${x.dir?.[0] || ''}${x.width}`).join());
+  // a race on it: to the flag, every car stopping at least three times, nobody in a closed lane, crashes rare
+  const rr = F.simulate(9000 + id.length, { track: id }); K.useTrack(id); const out2 = new Set(rr.events.filter((e) => e.kind === 'crash').flatMap((e) => e.cars));
+  ok(rr.track === id && rr.finish && rr.finish.order.length === 24, `FR-3 a race runs to the flag ${tag2}`);
+  ok(rr.stops.every((x, i) => out2.has(i) || x >= 3), `FP-5 every car stops at least three times ${tag2}`);
+  let shut = 0; for (let b = 0; b <= rr.finish.b; b += 2) for (let i = 0; i < 24; i++) if (rr.S[b * 24 + i] === F.RUN && rr.L[b * 24 + i] > K.sectionAt(rr.D[b * 24 + i]).width) shut++;
+  ok(shut < 40, `FC-2 cars keep out of closed lanes (${shut}) ${tag2}`); ok(rr.crashes <= 6, `FC-4 crashes stay uncommon (${rr.crashes}) ${tag2}`);
+  // its cameras: each sees its stretch, the locked ones framing it; the director mostly on them
+  for (const cam of K.CAMERAS) { if (cam.id === 'pits') continue;
+    const at2 = camAt(cam), [a, b] = cam.cover, len = K.wrap(b - a) || 100, c = cam.pan ? null : lockedCam(cam.id); let seen = 0, framed = 0, tot = 0;
+    for (let k = 0; k <= len; k += 0.5) { const p = a + k, w = K.sectionAt(p).width; for (const l of [2, Math.ceil(w / 2), w - 1]) { const pt = wp(p, K.laneLat(l), 0.12); tot++; if (sightClear(at2, pt)) seen++; const q = c && onScreen(c, pt); if (q && q[0] >= 0 && q[0] < 160 && q[1] >= 0 && q[1] < 108) framed++; } }
+    ok(seen / tot >= 0.85 && (!c || framed / tot >= 0.8), `FB-7 camera ${cam.id} sees and frames its stretch (${Math.round((100 * seen) / tot)}%, ${Math.round((100 * framed) / tot)}%) ${tag2}`);
+  }
+  { let cov = 0; for (let p = 0; p < 100; p += 0.5) if (K.CAMERAS.some((cm) => cm.id !== 'pits' && K.camCovers(cm, p))) cov++; ok(cov === 200, `FB-7 the cameras cover the whole lap ${tag2}`); }
+  const sh2 = BC.raceShow({ simSeed: 9000 + id.length, track: id, favour: null, immune: [], aggr: null }); let st2 = 0, all3 = 0; for (const x of sh2.shots) { if (x.cam === 'ad') continue; all3 += x.t1 - x.t0; if (K.CAMERAS.some((c) => c.id === x.cam)) st2 += x.t1 - x.t0; }
+  ok(sh2.track === id && st2 / all3 > 0.7, `FB-9 mostly static cameras (${Math.round((100 * st2) / all3)}%) ${tag2}`);
+  const ch2 = fastcarChannel(sh2, [...Array(24).keys()]); let bad2 = 0; for (let k = 0; k <= 8; k++) { ch2.draw(scr, (sh2.total * k) / 8); for (const v of scr.px) if (v > 3) bad2++; }
+  ok(bad2 === 0, `TV-6 its pictures in the four colours ${tag2}`);
+  ok(K.SECTIONS.every((x) => !t(`tv.fc.turn.${id}.${x.id}`).startsWith('tv.')) && !t(`tv.fc.track.${id}`).startsWith('tv.'), `FB-14 every part of it has a name for the calls ${tag2}`);
+}
+ok(shapes.size === 5 && K.TRACKS.some((x) => x.sections.filter((q) => q.dir === 'left').reduce((a, q) => a + q.turn, 0) > x.sections.filter((q) => q.dir === 'right').reduce((a, q) => a + q.turn, 0)), 'FT-5 five different shapes, one of them run anticlockwise');
+K.useTrack('paradise');
+// on the Book: FastCar at the Paradise 100, the circuit's track named on the event and its race run there
+{ const e2 = R.bookEvent(run, 'fastcar'); ok(K.CIRCUIT.includes(e2.track) && R.eventName(e2, { name: 'FastCar' }) === t('tv.fc.event', { track: t(`tv.fc.track.${e2.track}`) }) && R.fastcarQuali(e2).track === e2.track, 'FT-5 a Book event names its track, and qualifies there');
+  ok(t('tv.fc.event', { track: t('tv.fc.track.paradise') }) === 'FastCar at the Paradise 100', 'FastCar at the Paradise 100'); }
+ok(ev.match.track === ev.track && BC.raceShow(ev.match).track === ev.track, 'FT-5 the race is run on the event\'s track');
+
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
-console.log('ok, Fastcar 500: track, race rules, pits, crashes, cautions, the seed, bets, drivers, qualifying and the broadcast');
+console.log('ok, FastCar: the circuit\'s tracks, race rules, pits, crashes, cautions, the seed, bets, drivers, qualifying and the broadcast');

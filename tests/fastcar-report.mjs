@@ -1,13 +1,13 @@
-// npm run report:fastcar [races]: how Fastcar 500's races come out, to tune the rules against (docs/FASTCAR.md, FR-10,
+// npm run report:fastcar [races]: how FastCar's races come out, to tune the rules against (docs/FASTCAR.md, FR-10,
 // FC-4): packs lap by lap, crashes, cautions, passes and lead changes, pit stops and tyre wear, how long a race runs.
 // Nothing here passes or fails; it prints what the mechanics produce.
 import * as F from '../js/sport/fastcar.js';
-import { LAP } from '../js/sport/track.js';
+import { LAP, CIRCUIT } from '../js/sport/track.js';
 import { TUNING } from '../js/content/tuning.js';
 import { DRIVERS } from '../js/content/drivers.js';
 import { RNG } from '../js/util.js';
 
-const races = +(process.argv[2] || 20), T = TUNING.fastcar;
+const races = +(process.argv[2] || 20), T = TUNING.fastcar, only = process.argv[3]; // (npm run report:fastcar 30 sunset: one track)
 // the packs at a beat: cars still running, front to back, a new pack wherever the gap to the car ahead is over reach
 export function packsAt(r, b) {
   const d = [...Array(r.n).keys()].filter((i) => r.S[b * r.n + i] !== F.OUT).map((i) => r.D[b * r.n + i]).sort((a, c) => c - a);
@@ -15,10 +15,11 @@ export function packsAt(r, b) {
   d.forEach((x, k) => { if (k && d[k - 1] - x > T.reach + 1) { packs.push(size); size = 0; } size++; });
   if (size) packs.push(size); return packs;
 }
+function runTrack(track) {
 const sum = { pits: 0, leadLaps: [], why: { pitLeader: 0, pitOut: 0, crash: 0, track: 0, corner: 0 }, tights: 0, byAggr: [0, 1, 2].map(() => ({ cars: 0, place: 0, stops: 0, passes: 0, stints: [] })), stints: [], ms: 0, beats: 0, crashes: 0, out: 0, cautions: 0, passes: 0, leads: 0, stops: [], under3: 0, packs: { 10: [], 25: [], 50: [], 75: [], 95: [] }, biggest: { 50: [] } };
 for (let k = 0; k < races; k++) {
   // the field from the roster in a shuffled grid, each car its driver's aggression
-  const grid = new RNG(77 + k).shuffle(DRIVERS.map((d) => d.aggr)), t0 = Date.now(), r = F.simulate(1000 + k * 7919, { aggr: grid }); sum.ms += Date.now() - t0;
+  const grid = new RNG(77 + k).shuffle(DRIVERS.map((d) => d.aggr)), t0 = Date.now(), r = F.simulate(1000 + k * 7919, { aggr: grid, track }); sum.ms += Date.now() - t0;
   sum.tights += r.tights;
   const third = (a) => (a < 0.4 ? 0 : a < 0.7 ? 1 : 2), crashedSet = new Set(r.events.filter((e) => e.kind === 'crash').flatMap((e) => e.cars));
   grid.forEach((a, i) => { if (crashedSet.has(i)) return; const g = sum.byAggr[third(a)]; g.cars++; g.place += r.finish.order.indexOf(i) + 1; g.stops += r.stops[i]; g.passes += r.events.filter((e) => e.kind === 'pass' && e.car === i).length; });
@@ -48,9 +49,13 @@ for (let k = 0; k < races; k++) {
     const p = packsAt(r, b); sum.packs[lap].push(p.length); if (+lap === 50) sum.biggest[50].push(Math.max(...p));
   }
 }
+  return sum;
+}
+const circuit = (only ? [only] : CIRCUIT).map((id) => [id, runTrack(id)]);
+const sum = circuit[0][1];
 const avg = (a) => (a.reduce((x, y) => x + y, 0) / Math.max(1, a.length)).toFixed(2);
 const hist = (a) => { const h = {}; for (const x of a) h[x] = (h[x] || 0) + 1; return Object.entries(h).sort((x, y) => x[0] - y[0]).map(([k, v]) => `${k}:${v}`).join(' '); };
-console.log(`Fastcar 500 report: ${races} races of ${T.laps} laps`);
+console.log(`FastCar report: ${races} races of ${T.laps} laps, ${circuit[0][0]} in detail`);
 console.log(`  time to run a race     ${(sum.ms / races).toFixed(0)} ms`);
 console.log(`  beats to the flag      ${(sum.beats / races).toFixed(0)} (${(sum.beats / races / T.laps).toFixed(1)} a lap; ${((sum.beats / races) * F.beatSecs() / 60).toFixed(1)} screen minutes)`);
 console.log(`  crashes a race         ${(sum.crashes / races).toFixed(2)} (cars out ${(sum.out / races).toFixed(2)}, cautions ${(sum.cautions / races).toFixed(2)}; fights in a tight spot ${(sum.tights / races).toFixed(1)})`);
@@ -69,3 +74,6 @@ console.log(`    average finish     ${col((g) => (g.place / Math.max(1, g.cars))
 console.log(`    passes a race      ${col((g) => (g.passes / Math.max(1, g.cars)).toFixed(1))}`);
 console.log(`    stops a race       ${col((g) => (g.stops / Math.max(1, g.cars)).toFixed(2))}`);
 console.log(`    laps between stops ${col((g) => avg(g.stints))}`);
+// the circuit, a line a track
+console.log('  the circuit            minutes  passes  lead changes (from the pits)  stops a car  crashes  finish by aggression');
+for (const [id, x] of circuit) console.log(`    ${id.padEnd(19)} ${((x.beats / races) * F.beatSecs() / 60).toFixed(1).padStart(7)} ${(x.passes / races).toFixed(0).padStart(7)} ${(x.leads / races).toFixed(1).padStart(13)} (${((x.why.pitLeader + x.why.pitOut) / races).toFixed(1)}) ${avg(x.stops).padStart(16)} ${(x.crashes / races).toFixed(2).padStart(8)}  ${x.byAggr.map((g) => (g.place / Math.max(1, g.cars)).toFixed(1)).join(' / ')}`);

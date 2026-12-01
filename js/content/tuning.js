@@ -98,7 +98,7 @@ export const TUNING = {
     recordScale: 12, // the record gap (wins less losses) that leans them three quarters of that way
     trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
   },
-  // Fastcar 500 on the Sports Book's TV (docs/FASTCAR.md; the rules are in sport/fastcar.js, the track in sport/track.js)
+  // FastCar on the Sports Book's TV (docs/FASTCAR.md; the rules are in sport/fastcar.js, the track in sport/track.js)
   fastcar: {
     laps: 100, // laps in a race
     reach: 2, // a car this many increments or fewer behind another in its lane must attack it

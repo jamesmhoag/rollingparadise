@@ -1,6 +1,6 @@
 // The TV lab (tv.html): one Prize Packing match on a Sports Book TV with a clock you control — play, pause, speed,
 // scrub, jump to any beat — and a small wall of sets (off, a test card, live) to see the glow. For checking each
-// requirement in docs/SPORTS-TV.md by eye; and Fastcar 500 (docs/FASTCAR.md): its qualifying show and a race, each with
+// requirement in docs/SPORTS-TV.md by eye; and FastCar (docs/FASTCAR.md): its qualifying show and a race, each with
 // its segments and the director's shots to jump to. A developer page: not part of the game.
 import { h } from './core.js';
 import { tv } from './tv.js';
@@ -11,13 +11,14 @@ import { packerRecord, packerStats } from '../run.js';
 import { fastcarChannel, qualiChannel } from './channels/fastcar.js';
 import { qualiShow, raceShow, frame as fcFrame, shotAt } from '../sport/fastcar-broadcast.js';
 import { qualify, script as fcScript } from '../sport/fastcar.js';
+import { CIRCUIT } from '../sport/track.js';
 import { DRIVERS } from '../content/drivers.js';
 
 const q = new URLSearchParams(location.search), gl = q.get('gl') !== '0';
 let seed = Number(q.get('seed') || 7), fav = Number(q.get('p') || 0.6);
 let sec = 0, speed = 1, playing = true, bc, names, who, last = performance.now(), mode = 'packing', fshow = null, end = 0;
 const lab = document.getElementById('lab');
-const main = tv({ gl, label: 'Prize Packing' }), wall = [tv({ gl, label: 'Gridiron' }), tv({ gl, label: 'Fastcar 500' }), tv({ gl, label: 'Prize Packing' })];
+const main = tv({ gl, label: 'Prize Packing' }), wall = [tv({ gl, label: 'Gridiron' }), tv({ gl, label: 'FastCar' }), tv({ gl, label: 'Prize Packing' })];
 const slider = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: 0, oninput: (e) => { sec = Number(e.target.value); } });
 const readout = h('div', { class: 'readout' }), beats = h('div', { class: 'beats' });
 const btnEl = (text, on) => h('button', { class: 'btn small', onclick: on, text });
@@ -31,12 +32,13 @@ function load() {
   wall[1].tune(qualiChannel(qualiShow(qualify(seed, DRIVERS), seed)), () => sec);
   beats.replaceChildren(...bc.beats.map((b, i) => h('div', { 'data-i': i, onclick: () => { sec = b.t + 0.01; }, text: `${b.t.toFixed(1).padStart(6)}s ${b.kind.padEnd(8)} ${String(b.pose).padEnd(14)} ref:${b.ref}${b.ex ? `  ${b.ex.res} ${PARTS[b.ex.move]}${b.ex.hold ? ` (${b.ex.hold})` : ''}` : ''}` })));
 }
-// Fastcar 500: its qualifying show (before a bet) or a race (from the bet); the list shows the segments, and for a race
+// FastCar: its qualifying show (before a bet) or a race (from the bet); the list shows the segments, and for a race
 // the director's shots, each a place to jump to
+let trackId = CIRCUIT[0];
 function loadFastcar(kind) {
-  const q = qualify(seed, DRIVERS); mode = kind; sec = 0;
+  const q = qualify(seed, DRIVERS, trackId); mode = kind; sec = 0;
   if (kind === 'quali') { fshow = qualiShow(q, seed); main.tune(qualiChannel(fshow), () => sec); end = fshow.loopFrom + fshow.loopLen; }
-  else { fshow = raceShow(fcScript(seed)); main.tune(fastcarChannel(fshow, q.grid), () => sec); end = fshow.total; }
+  else { fshow = raceShow(fcScript(seed, null, null, null, trackId)); main.tune(fastcarChannel(fshow, q.grid), () => sec); end = fshow.total; }
   slider.max = end;
   const segRows = fshow.segs.map((g) => [g.t, `${g.t.toFixed(1).padStart(6)}s ${g.kind}${g.who != null ? `  ${DRIVERS[g.who].num} ${DRIVERS[g.who].name}` : ''}`]);
   const shotRows = kind === 'race' ? fshow.shots.map((x) => [fshow.t0 + x.t0, `${(fshow.t0 + x.t0).toFixed(1).padStart(6)}s   shot ${x.cam.padEnd(9)} car ${String(DRIVERS[q.grid[x.car]].num).padStart(2)}  ${x.why}`]) : [];
@@ -49,7 +51,7 @@ lab.append(h('div', { class: 'lab' },
       btnEl('Power', () => main.power(!main.on)), btnEl('Heads: outline', (e) => { HEAD_LOOK.style = HEAD_LOOK.style === 'outline' ? 'shade' : 'outline'; e.target.textContent = `Heads: ${HEAD_LOOK.style}`; }), btnEl(gl ? 'CRT off' : 'CRT on', () => { q.set('gl', gl ? '0' : '1'); location.search = q; })),
     h('div', { class: 'ctl' }, slider),
     h('div', { class: 'ctl' }, num('Seed', seed, (v) => { seed = v; load(); }), num('Favourite odds', fav, (v) => { fav = v; load(); }, { step: 0.05, min: 0.05, max: 0.95 }), btnEl('Next match', () => { seed++; load(); }), btnEl('Studio (before a bet)', () => { sec = 0; slider.max = 600; main.tune(studioChannel(seed), () => sec); }), btnEl('Match', () => load())),
-    h('div', { class: 'ctl' }, btnEl('Fastcar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('Fastcar: race', () => loadFastcar('race'))),
+    h('div', { class: 'ctl' }, h('select', { onchange: (e) => { trackId = e.target.value; loadFastcar(mode === 'quali' ? 'quali' : 'race'); } }, ...CIRCUIT.map((id) => h('option', { value: id, text: id }))), btnEl('FastCar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('FastCar: race', () => loadFastcar('race'))),
     readout,
     h('div', { class: 'book-wall' }, wall.map((s) => s.el))),
   beats));

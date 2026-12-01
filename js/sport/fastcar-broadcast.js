@@ -1,4 +1,4 @@
-// Fastcar 500's broadcasts, laid out in time for the TV (docs/FASTCAR.md, Stage 7). Pure logic, no DOM; the pictures
+// FastCar's broadcasts, laid out in time for the TV (docs/FASTCAR.md, Stage 7). Pure logic, no DOM; the pictures
 // are drawn by ui/channels/fastcar.js.
 //
 // qualiShow(): before the bet, qualifying, one car at a time on a flying lap, a commercial after each; once the session
@@ -12,7 +12,7 @@
 import { RNG } from '../util.js';
 import { TUNING } from '../content/tuning.js';
 import { ADS, AD_SECS } from './packing.js';
-import { LAP, LANES, CAMERAS, camCovers, wrap, sectionAt } from './track.js';
+import { LAP, LANES, CAMERAS, camCovers, wrap, sectionAt, useTrack } from './track.js';
 import { replay, soloLap, beatSecs, raceSecsPerIncrement, beatsPerLap, OUT, PITTING, COOL } from './fastcar.js';
 
 const P = () => TUNING.fastcar;
@@ -208,14 +208,14 @@ export function calls(r) {
 // r (the race), t0 (when the green flag drops), shots, calls }. Each segment { kind, t, dur, ads? }: 'ad', 'grid',
 // 'build', 'race', 'flag', 'podium', 'result'.
 export function raceShow(m, seed = m.simSeed) {
-  const r = replay(m), rng = new RNG((seed ^ 0x68e31da4) >>> 0), ads = adReel(rng), segs = [], bs = beatSecs();
+  const r = replay(m); useTrack(r.track); const rng = new RNG((seed ^ 0x68e31da4) >>> 0), ads = adReel(rng), segs = [], bs = beatSecs();
   let t = 0; const add = (kind, dur, o = {}) => { segs.push({ kind, t, dur, ...o }); t += dur; };
   add('ad', AD_SECS / pace(), { ads: ads() }); // (qualifying completes during the break)
   add('grid', GRID_SECS / pace()); add('build', BUILD_SECS / pace());
   const t0 = t; add('race', r.finish.b * bs); add('flag', COOL * bs);
   add('podium', PODIUM_SECS / pace()); add('result', RESULT_SECS / pace());
   // finale: where the show picks up for a race settled while you were away (the flag)
-  return { kind: 'race', segs, total: t, r, t0, shots: direct(r, rng, ads), calls: calls(r), order: r.finish.order, finale: segs.find((g) => g.kind === 'flag').t - 3 };
+  return { kind: 'race', track: r.track, segs, total: t, r, t0, shots: direct(r, rng, ads), calls: calls(r), order: r.finish.order, finale: segs.find((g) => g.kind === 'flag').t - 3 };
 }
 
 // ---------- the qualifying show ----------
@@ -227,13 +227,13 @@ export function qualiShow(q, seed) {
   const rng = new RNG((seed ^ 0x1b873593) >>> 0), ads = adReel(rng), segs = [], laps = [];
   let t = 0; const add = (kind, dur, o = {}) => { segs.push({ kind, t, dur, ...o }); t += dur; };
   q.runOrder.forEach((who, k) => {
-    const r = soloLap((seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0); let B = 0; while (B < r.B && r.D[B] < LAP) B++;
+    const r = soloLap((seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, q.track); let B = 0; while (B < r.B && r.D[B] < LAP) B++;
     const dur = (P().qualiLapSecs * q.times[who]) / P().qualiBase / pace(); laps[who] = { r, B, dur };
     add('qintro', Q_INTRO / pace(), { k, who }); add('qlap', dur, { k, who }); add('qdone', Q_DONE / pace(), { k, who }); add('ad', AD_SECS / pace(), { k, who, ads: ads() });
   });
   const loopFrom = t;
   for (let i = 0; i < 4; i++) { add('qfinal', Q_FINAL / pace()); add('ad', AD_SECS / pace(), { ads: ads() }); }
-  return { kind: 'quali', segs, loopFrom, loopLen: t - loopFrom, total: Infinity, laps, q };
+  useTrack(q.track); return { kind: 'quali', track: q.track, segs, loopFrom, loopLen: t - loopFrom, total: Infinity, laps, q };
 }
 // The standings at a moment of the session: who has run (with their times, quickest first) and who has not yet.
 // k: how many have finished their laps.

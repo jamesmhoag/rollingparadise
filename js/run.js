@@ -9,6 +9,7 @@ import { t as tx } from './text.js';
 import { script as scriptPacking, packChances, packHit, PACK_MARKETS, strengthOf } from './sport/packing.js';
 import * as FC from './sport/fastcar.js';
 import { DRIVERS } from './content/drivers.js';
+import { CIRCUIT } from './sport/track.js';
 
 const META_KEY = 'rollingparadise.meta.v1', RUN_KEY = 'rollingparadise.run.v1';
 const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
@@ -504,7 +505,7 @@ function genBook(run, floor, sports = null) {
   const rng = run.rng; const events = (sports || rng.shuffle(D.SPORTS).slice(0, 5)).map((sp) => {
     let field, extra = {};
     if (sp.id === 'packing') field = packingField(rng);
-    else if (sp.id === 'fastcar') { const fc = fastcarField(run, floor); field = fc.field; extra = { qseed: fc.qseed, forms: fc.forms }; }
+    else if (sp.id === 'fastcar') { const fc = fastcarField(run, floor); field = fc.field; extra = { qseed: fc.qseed, forms: fc.forms, track: fc.track }; }
     else if (sp.field === 2) { const p = 0.25 + rng.next() * 0.5; const names = sp.unit === 'team' ? rng.shuffle(D.TEAM_WORDS[0]).slice(0, 2).map((a) => `${a} ${rng.pick(D.TEAM_WORDS[1])}`) : rng.shuffle(D.RACER_WORDS).slice(0, 2); field = [{ name: names[0], p }, { name: names[1], p: 1 - p }]; }
     else { const ws = Array.from({ length: sp.field }, (_, i) => Math.pow(0.72, i) * (0.6 + rng.next() * 0.8)); const tot = sum(ws); const names = rng.shuffle(D.RACER_WORDS); field = ws.map((w, i) => ({ name: names[i], p: w / tot })); }
     return { key: run.nextId++, sport: sp.id, field: field.map((x) => ({ ...x, ...oddsFor(x.p) })), bet: null, ...extra };
@@ -571,7 +572,7 @@ export function leagueDay(run, played = [], day = 0) {
   try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
   return go.length / 2;
 }
-// ---------- Fastcar 500's drivers ----------
+// ---------- FastCar's drivers, and its circuit ----------
 // Every driver's career (content/drivers.js) and every race since, kept in this browser across runs: starts, wins,
 // podiums, and form (−2 … +2: a podium lifts it, the back half of the field drops it). Qualifying is run from a seed
 // when the Book opens, so its grid, and the odds that follow it, are posted before anyone bets (docs/FASTCAR.md, FQ-5).
@@ -581,13 +582,20 @@ export function driverStats(name) {
   const base = DRIVERS.find((x) => x.name === name) || {}, g = savedDrivers()[name] || {};
   return { starts: (base.starts || 0) + (g.starts || 0), wins: (base.wins || 0) + (g.wins || 0), podiums: (base.podiums || 0) + (g.podiums || 0), form: g.form ?? base.form ?? 0 };
 }
+// The circuit: a race at each of its tracks in turn, round and round (the round kept with the records; with nowhere to
+// keep it, a track drawn from the seed).
+export const circuitRound = () => savedDrivers()._round || 0;
+const trackFor = (qseed) => CIRCUIT[(store() ? circuitRound() : qseed) % CIRCUIT.length];
+// an event's name on the Book: FastCar at the Paradise 100; the rest by their sport's
+export const eventName = (ev, sp) => (ev.sport === 'fastcar' ? tx('tv.fc.event', { track: tx(`tv.fc.track.${ev.track || CIRCUIT[0]}`) }) : sp.name);
+export const eventLine = (ev, sp) => (ev.sport === 'fastcar' ? tx(`tv.fc.line.${ev.track || CIRCUIT[0]}`) : sp.line);
 function fastcarField(run, floor) {
-  const qseed = seedOf(run.seed >>> 0, floor, run.nextId, 'fastcar'), drivers = DRIVERS.map((d) => ({ ...d, form: driverStats(d.name).form })), q = FC.qualify(qseed, drivers);
+  const qseed = seedOf(run.seed >>> 0, floor, run.nextId, 'fastcar'), track = trackFor(qseed), drivers = DRIVERS.map((d) => ({ ...d, form: driverStats(d.name).form })), q = FC.qualify(qseed, drivers, track);
   const pr = FC.prices(q.grid.map((i) => drivers[i].form), qseed ^ 0x5f3759df), n = q.grid.length;
   const field = q.grid.map((dr, k) => { const d = DRIVERS[dr], mk = Object.fromEntries(FC.MARKET_IDS.map((m) => [m, offer(pr[k][m], FC.realChance(pr[k][m], m, n), true)])); return { name: d.name, driver: dr, num: d.num, animal: d.animal, grid: k, time: q.times[dr], p: pr[k].win, win: mk.win.real, mk }; });
-  return { field, qseed, forms: Object.fromEntries(drivers.map((d) => [d.name, d.form])) };
+  return { field, qseed, track, forms: Object.fromEntries(drivers.map((d) => [d.name, d.form])) };
 }
-export const fastcarQuali = (ev) => FC.qualify(ev.qseed, DRIVERS.map((d) => ({ ...d, form: ev.forms?.[d.name] ?? driverStats(d.name).form })));
+export const fastcarQuali = (ev) => FC.qualify(ev.qseed, DRIVERS.map((d) => ({ ...d, form: ev.forms?.[d.name] ?? driverStats(d.name).form })), ev.track);
 // a race counted: a start for everyone, a win for the winner, podiums for the top three, form up or down
 function recordRace(field, order, all = savedDrivers()) {
   order.forEach((car, place) => {
@@ -595,6 +603,7 @@ function recordRace(field, order, all = savedDrivers()) {
     g.starts = (g.starts || 0) + 1; if (place === 0) g.wins = (g.wins || 0) + 1; if (place < 3) g.podiums = (g.podiums || 0) + 1;
     g.form = clamp((g.form ?? base.form ?? 0) + (place < 3 ? 1 : place >= order.length / 2 ? -1 : 0), -2, 2); all[name] = g;
   });
+  all._round = (all._round || 0) + 1; // (on to the circuit's next track)
   try { store()?.setItem(DRIVER_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
   return all;
 }
@@ -603,7 +612,7 @@ function recordRace(field, order, all = savedDrivers()) {
 // result drawn from its real chance, then a match or race that agrees)
 const TV_GAMES = {
   packing: (seed, ev, bet) => ({ ...scriptPacking(seed, ev.field, bet), records: ev.field.map((x) => packerRecord(x.name)), streaks: ev.field.map((x) => packerStats(x.name).s) }),
-  fastcar: (seed, ev, bet) => ({ kind: 'fastcar', ...FC.script(seed, ev.field.map((x) => x.mk), bet, ev.field.map((x) => DRIVERS[x.driver].aggr)) }),
+  fastcar: (seed, ev, bet) => ({ kind: 'fastcar', ...FC.script(seed, ev.field.map((x) => x.mk), bet, ev.field.map((x) => DRIVERS[x.driver].aggr), ev.track) }),
 };
 export const tvGame = (sport) => !!TV_GAMES[sport];
 // a field entry's price on a bet (its plain odds where the sport has no others)
@@ -631,7 +640,7 @@ function settleGame(run, ev) {
   const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner;
   if (ev.sport === 'packing') { recordMatch(ev.field, winner); leagueDay(run, ev.field.map((x) => x.name), ev.key); } // (and the rest of the league wrestles today too)
   if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order);
-  const market = ev.bet.market || 'win', sp = D.SPORTS.find((s) => s.id === ev.sport), mine = ev.field[ev.bet.pick], price = priceOf(mine, market), won = betHits(ev, winner), pay = won ? Math.round(ev.bet.stake * (1 + price.pay)) : 0;
+  const market = ev.bet.market || 'win', sp0 = D.SPORTS.find((s) => s.id === ev.sport), sp = { ...sp0, name: eventName(ev, sp0) }, mine = ev.field[ev.bet.pick], price = priceOf(mine, market), won = betHits(ev, winner), pay = won ? Math.round(ev.bet.stake * (1 + price.pay)) : 0;
   ev.won = won; ev.doneAt = Date.now();
   const pick = market === 'win' ? mine.name : tx('run.bet-market', { name: mine.name, market: tx(`run.market.${market}`) });
   const ticket = { sport: sp.name, pick, odds: price.label, winner: ev.field[winner].name, won, stake: ev.bet.stake, pay };

@@ -1,5 +1,5 @@
-// Fastcar 500: the Sports Book's open-wheel race, run for its TV. Pure logic, no DOM (docs/FASTCAR.md, Stages 5–6;
-// the track is sport/track.js).
+// FastCar: the Sports Book's open-wheel race, run for its TV. Pure logic, no DOM (docs/FASTCAR.md, Stages 5–6;
+// the tracks of its circuit are in sport/track.js).
 //
 // A race is a run of beats. Every beat each car moves once: +2 cells on open road (less through the corners on worn
 // tyres), +1 worn out. A car with another in reach ahead in its lane attacks it:
@@ -16,7 +16,7 @@
 // the race that agrees with a bet's drawn result.
 import { RNG, clamp } from '../util.js';
 import { TUNING } from '../content/tuning.js';
-import { LAP, LANES, MID_LANE, PIT, SECTIONS, sectionAt, wrap, ahead, nextCorner, inwardStep, insideOf, widthAhead, advance } from './track.js';
+import { LAP, LANES, MID_LANE, PIT, SECTIONS, TRACK, CIRCUIT, useTrack, sectionAt, wrap, ahead, nextCorner, inwardStep, insideOf, widthAhead, advance } from './track.js';
 
 const P = () => TUNING.fastcar;
 export const RUN = 0, PITTING = 1, OUT = 2; // a car's status
@@ -35,12 +35,12 @@ const sd = (a, b) => { let x = b - a; if (x > LAP / 2 || x < -LAP / 2) x -= LAP 
 // ---------- qualifying ----------
 // One flying lap each, in an order drawn from the seed. → { runOrder (driver indexes, first out first), times (race
 // seconds, by driver), splits ([at a third, at two thirds], by driver), grid (driver indexes, pole first) }
-export function qualify(seed, drivers) {
+export function qualify(seed, drivers, track = CIRCUIT[0]) {
   const T = P(), rng = new RNG(seed >>> 0), n = drivers.length, runOrder = rng.shuffle([...Array(n).keys()]);
   const times = drivers.map((d) => Math.round((T.qualiBase + T.qualiSpread * (0.85 * rng.next() + 0.15 * rng.next()) - (d.form || 0) * 0.08) * 1000) / 1000);
   const splits = times.map((t) => [t * (0.31 + rng.next() * 0.03), t * (0.64 + rng.next() * 0.03)]);
   const grid = [...Array(n).keys()].sort((a, b) => times[a] - times[b] || a - b);
-  return { runOrder, times, splits, grid };
+  return { track, runOrder, times, splits, grid };
 }
 
 // ---------- the odds ----------
@@ -65,12 +65,14 @@ export const realChance = (p, market, n) => { const even = Math.min(1, MARKETS[m
 // ---------- the race ----------
 // opts: n (cars, default 24), laps, favour ({ car, sign: +1 helped / −1 hindered, edge 0 … 1 }: how a scripted race
 // leans on the reads that car is part of), immune (cars that never crash), solo (one car alone, no fights),
-// aggr (each car's aggression, 0 … 1; 0.5 when not given).
+// aggr (each car's aggression, 0 … 1; 0.5 when not given), track (which of the circuit's tracks: track.js TRACKS; the
+// first when not given).
 // For the checks: start ([{ d, lane, fuel, tyre }] in place of the grid), beats (stop after this many), choose
 // ((attacker, defender, options) → { pick, cover }: the two picks made for them).
 // → { seed, n, laps, B (beats), D (progress after each beat, (B+1)·n: row 0 the grid), L (lanes), S (statuses),
 // C (the caution, per beat), events, finish: { b, order, winner }, stops (per car), crashes }
 export function simulate(seed, opts = {}) {
+  useTrack(opts.track ?? CIRCUIT[0]);
   const T = P(), rng = new RNG(seed >>> 0), n = opts.n ?? 24, laps = opts.laps ?? T.laps, goal = laps * LAP;
   const fav = opts.favour || null, immune = new Set(opts.immune || []), ag = (i) => opts.aggr?.[i] ?? 0.5;
   // an aggressive driver sets up its next attack sooner, and leans to changing lanes (inside, outside) over the draft
@@ -275,7 +277,7 @@ export function simulate(seed, opts = {}) {
       if (sec.kind !== 'straight') tyre[i] -= moved * (T.cornerWear * 2 * ag(i) * (sec.kind === 'hard' ? 1 : 0.5) + T.tightWear * tightOf(i, sec));
       if (fuel[i] <= 0 || tyre[i] <= 0) wantPit[i] = 1;
       const p0 = wrap(d[i]), p1 = p0 + moved;
-      if (!finish && p0 < 44 && p1 >= 44 && !wantPit[i]) wantPit[i] = decidePit(i) ? 1 : 0;
+      if (!finish && p0 < PIT.from - 11 && p1 >= PIT.from - 11 && !wantPit[i]) wantPit[i] = decidePit(i) ? 1 : 0; // (decided a little before the pit lane)
       if (!finish && wantPit[i] && p0 < PIT.from && p1 >= PIT.from) {
         st[i] = PITTING; crew[i] = T.crewMin + rng.int(T.crewMax - T.crewMin + 1); pitAll[i] = pitT[i] = 1 + crew[i] + 1; stops[i]++;
         dn[i] = d[i] + (PIT.from - p0); ln[i] = LANES; along[i] = -1; ev('pit', { car: i }); // (the pit lane runs beside lane 7)
@@ -312,26 +314,26 @@ export function simulate(seed, opts = {}) {
     if (b > cap * 4) break; // (never in practice)
   }
   const B = b;
-  return { seed, n, laps, B, D: D.subarray(0, (B + 1) * n), L: L.subarray(0, (B + 1) * n), S: S.subarray(0, (B + 1) * n), C: C.subarray(0, B + 1), events, finish, stops: [...stops], crashes, tights, fuel: [...fuel], tyre: [...tyre] };
+  return { seed, track: TRACK.id, n, laps, B, D: D.subarray(0, (B + 1) * n), L: L.subarray(0, (B + 1) * n), S: S.subarray(0, (B + 1) * n), C: C.subarray(0, B + 1), events, finish, stops: [...stops], crashes, tights, fuel: [...fuel], tyre: [...tyre] };
 }
 
 // The race a bet will watch: whether the bet comes in is drawn from its real chance (field[pick][market].real), then
 // the first race from the seed's line that agrees, each try steering a little harder. aggr: each car's aggression. A driver drawn to land the bet
 // never crashes out. → { simSeed, favour, immune, hit, order, winner } (simulate(simSeed, { favour, immune }) runs it
 // again, for the screen). With no bet: the race the seed runs.
-export function script(seed, field = null, bet = null, aggr = null) {
-  if (!bet) { const r = simulate(seed, { aggr }); return { simSeed: seed >>> 0, favour: null, immune: [], aggr, hit: null, order: r.finish.order, winner: r.finish.winner }; }
+export function script(seed, field = null, bet = null, aggr = null, track = CIRCUIT[0]) {
+  if (!bet) { const r = simulate(seed, { aggr, track }); return { simSeed: seed >>> 0, track, favour: null, immune: [], aggr, hit: null, order: r.finish.order, winner: r.finish.winner }; }
   const T = P(), rng = new RNG(seed >>> 0), chance = field?.[bet.pick]?.[bet.market]?.real ?? MARKETS[bet.market] / 24, hit = rng.chance(chance);
   let last = null;
   for (let k = 0; k < 16; k++) {
     const simSeed = (seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, favour = { car: bet.pick, sign: hit ? 1 : -1, edge: Math.min(1, T.scriptEdge * (1 + k * 0.6)) }, immune = hit ? [bet.pick] : [];
-    const r = simulate(simSeed, { favour, immune, aggr });
-    last = { simSeed, favour, immune, aggr, hit, order: r.finish.order, winner: r.finish.winner };
+    const r = simulate(simSeed, { favour, immune, aggr, track });
+    last = { simSeed, track, favour, immune, aggr, hit, order: r.finish.order, winner: r.finish.winner };
     if (hits(r.finish.order, bet.pick, bet.market) === hit) return last;
   }
   return last; // (never in practice: the steering gets there)
 }
 // the race a scripted result runs (for the screen and the checks)
-export const replay = (m) => simulate(m.simSeed, { favour: m.favour, immune: m.immune, aggr: m.aggr });
+export const replay = (m) => simulate(m.simSeed, { favour: m.favour, immune: m.immune, aggr: m.aggr, track: m.track });
 // a qualifying lap: one car alone round the racing line (for the screen)
-export const soloLap = (seed) => simulate(seed, { n: 1, laps: 2, solo: true });
+export const soloLap = (seed, track) => simulate(seed, { n: 1, laps: 2, solo: true, track });
