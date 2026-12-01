@@ -182,7 +182,9 @@ export let TRACK, SECTIONS, PIT;
 // The pit lane's road, beside the track on the left: a road in (PIT_ROAD increments before the pit lane, off lane 7)
 // and a road out (as long, back onto lane 7), and in the pit lane two lanes, across the road as lane numbers past lane
 // 7 (beyond the pit wall): the fast lane cars drive down, and the boxes beside it where they stop.
-export const PIT_ROAD = 3, PIT_FAST = 8.15, PIT_BOX = 8.95;
+export const PIT_ROAD = 3, PIT_FAST = 8.05, PIT_BOX = 9.3;
+// the boxes: six of them down the pit lane, eight tenths of an increment apart, each shared by four teams (car i's: i mod 6)
+export const pitBox = (i) => PIT.from + 0.5 + (i % 6) * 0.8;
 export const wrap = (p) => ((p % LAP) + LAP) % LAP;
 // (looked up by eighths of an increment: the races ask this thousands of times a beat)
 const RES = 8; let SEC_AT, CORNER_AT, WA;

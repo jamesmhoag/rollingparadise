@@ -17,7 +17,7 @@
 import { drive, idealLine } from './drive.js';
 import { RNG, clamp, placeChances, realChanceOf } from '../util.js';
 import { TUNING } from '../content/tuning.js';
-import { LAP, LANES, MID_LANE, PIT, PIT_ROAD, PIT_FAST, PIT_BOX, SECTIONS, TRACK, CIRCUIT, useTrack, sectionAt, wrap, ahead, nextCorner, inwardStep, insideOf, widthAhead, advance } from './track.js';
+import { LAP, LANES, MID_LANE, PIT, PIT_ROAD, PIT_FAST, PIT_BOX, pitBox, SECTIONS, TRACK, CIRCUIT, useTrack, sectionAt, wrap, ahead, nextCorner, inwardStep, insideOf, widthAhead, advance } from './track.js';
 
 const P = () => TUNING.fastcar;
 export const RUN = 0, PITTING = 1, OUT = 2; // a car's status
@@ -88,7 +88,7 @@ export function simulate(seed, opts = {}) {
   // teams: a car whose box is taken waits behind it), across into the box, stood there while the crew works, back out
   // into the fast lane and down to the end of the road out, and onto lane 7 once there is room. No car in the pits is
   // on the track; in the pit lane a car keeps a length behind the car ahead in the fast lane.
-  const BOXES = 6, boxOf = (i) => PIT.from + 0.5 + (i % BOXES) * 0.8, ENTRY = PIT.from - PIT_ROAD, EXIT = PIT.to + PIT_ROAD;
+  const BOXES = 6, boxOf = pitBox, ENTRY = PIT.from - PIT_ROAD, EXIT = PIT.to + PIT_ROAD;
   const forPits = (i) => wantPit[i] && !finish && st[i] === RUN && ahead(d[i], ENTRY) < 16; // (heading for the road in: it makes for lane 7)
   const phase = new Uint8Array(n); // (in the pits: 1 driving in, 2 in its box, 3 driving out, 4 at the end of the road out)
   const pitAhead = (i, at) => { let lim = Infinity; for (let o = 0; o < n; o++) { if (o === i || st[o] !== PITTING || phase[o] === 2) continue; const x = sd(at, pos(o)); if (x > 1e-6 || (x > -1e-6 && o < i)) lim = Math.min(lim, at + x - 1); } return lim; };

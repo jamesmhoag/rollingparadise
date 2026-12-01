@@ -99,7 +99,7 @@ function blockers() {
   for (const st of STANDS) for (let p = st.from; p < st.to; p += 1) { const [r, l] = TR.edges(p), h = TR.at(p).h; add(wp(p, (st.side > 0 ? r : l) + st.side * 1.1), fwdOf(h), rightOf(h).map((v) => v * st.side), 1.02, st.deep, 0, st.h + (st.roof ? 0.8 : 0)); }
   for (const bd of BOARDS) { const [r, l] = TR.edges(bd.p), h = TR.at(bd.p).h; add(wp(bd.p - 1.3, (bd.side > 0 ? r : l) + bd.side * 0.9), fwdOf(h), rightOf(h), 2.6, 0.05, 0.4, 0.95); }
   if (BRIDGE) { const [r, l] = TR.edges(BRIDGE.p), h = TR.at(BRIDGE.p).h; add(wp(BRIDGE.p, l - 0.8), rightOf(h), fwdOf(h), r - l + 1.6, 0.1, 1.25, 1.65); }
-  for (let p = TR.PIT.from - 1; p < TR.PIT.to + 1; p += 1.5) { const [, l] = TR.edges(p), h = TR.at(p).h; add(wp(p, l - 1.4), fwdOf(h), rightOf(h).map((v) => -v), 1.4, 0.9, 0, 0.6); }
+  for (let p = TR.PIT.from - 1; p < TR.PIT.to + 1; p += 1.5) { const [, l] = TR.edges(p), h = TR.at(p).h; add(wp(p, l - 1.6), fwdOf(h), rightOf(h).map((v) => -v), 1.4, 0.9, 0, 0.6); }
   { const [, l] = TR.edges(0), h = TR.at(0).h; add(wp(-0.3, l - 0.75), fwdOf(h), rightOf(h), 0.6, 0.6, 0, 1.3); }
   return out;
 }
@@ -211,7 +211,7 @@ function flats(pp, scr, c) {
     if (mid[2] < -6 || mid[2] > FAR || Math.abs(mid[0]) > mid[2] * 1.4 + 6) continue;
     const z = mid[2];
     pp.add(z + 0.2, () => poly(scr, c, [wp(a.p, a.r), wp(b.p, b.r), wp(b.p, b.l), wp(a.p, a.l)], S));
-    if (inPit(a.p)) pp.add(z + 0.15, () => { poly(scr, c, [wp(a.p, a.l - 0.1), wp(b.p, b.l - 0.1), wp(b.p, b.l - 1.1), wp(a.p, a.l - 1.1)], M); if (z < 30 && Math.round(a.p * 2) % 3 === 0) poly(scr, c, [wp(a.p, a.l - 0.3), wp(a.p + 0.06, a.l - 0.3), wp(a.p + 0.06, a.l - 0.95), wp(a.p, a.l - 0.95)], H); }); // (the pit lane's concrete, a box marked every so often)
+    if (inPit(a.p)) pp.add(z + 0.15, () => { poly(scr, c, [wp(a.p, a.l - 0.1), wp(b.p, b.l - 0.1), wp(b.p, b.l - 1.35), wp(a.p, a.l - 1.35)], M); if (z < 30 && Math.round(a.p * 2) % 3 === 0) poly(scr, c, [wp(a.p, a.l - 0.7), wp(a.p + 0.06, a.l - 0.7), wp(a.p + 0.06, a.l - 1.3), wp(a.p, a.l - 1.3)], H); }); // (the pit lane's concrete, a box marked every so often)
     if (z < 26) pp.add(z, () => {
       // the edges, and kerbs on the corners (in blocks); no lane lines
       const kerb = a.sec.kind !== 'straight';
@@ -308,7 +308,7 @@ function scenery(pp, scr, c, sec, hype, flag) {
   for (let p = TR.PIT.from - 1; p < TR.PIT.to + 1; p += 1.5) {
     const [, l] = TR.edges(p), z = seen(wp(p, l - 1.6)); if (z == null) continue;
     pp.add(z + 0.5, () => {
-      const o = wp(p, l - 1.4), h = TR.at(p).h, f = fwdOf(h), out = rightOf(h).map((v) => -v); box(scr, c, o, f, out, 1.4, 0.9, 0, 0.6, { top: H, side: E, end: E });
+      const o = wp(p, l - 1.6), h = TR.at(p).h, f = fwdOf(h), out = rightOf(h).map((v) => -v); box(scr, c, o, f, out, 1.4, 0.9, 0, 0.6, { top: H, side: E, end: E });
       // the open door on the face to the pit lane (seen only from that side)
       if ((c.at[0] - o[0]) * -out[0] + (c.at[2] - o[2]) * -out[2] > 0) { const q = (a, y) => [o[0] + f[0] * a - out[0] * 0.01, y, o[2] + f[2] * a - out[2] * 0.01]; poly(scr, c, [q(0.25, 0), q(1.15, 0), q(1.15, 0.45), q(0.25, 0.45)], K); poly(scr, c, [q(0.25, 0.45), q(1.15, 0.45), q(1.15, 0.5), q(0.25, 0.5)], W); poly(scr, c, [q(0.4, 0), q(1.0, 0), q(1.0, 0.16), q(0.4, 0.16)], S); } // (the door, its lintel, the gear inside)
     });
@@ -501,9 +501,12 @@ const helmetOf = (animal, big, face) => {
   return out;
 };
 const INKS = { k: K, w: W, e: E, s: S };
-function crew(scr, c, pos, h, sec, animal = 'owl') {
-  const f = fwdOf(h), r = rightOf(h);
-  const spots = [[0.27, 0.3, KNEEL, -1], [0.27, -0.3, KNEEL, 1], [-0.28, 0.32, KNEEL, -1], [-0.28, -0.32, KNEEL, 1], [0.62, 0, STAND, -1]];
+// (at work round a car stood in its box; as a car comes in or pulls away they stand clear, back by the garage, out of
+// its way and out of the pit lane's)
+const AT_WORK = [[0.27, 0.3, KNEEL, -1], [0.27, -0.3, KNEEL, 1], [-0.28, 0.32, KNEEL, -1], [-0.28, -0.32, KNEEL, 1], [0.62, -0.15, STAND, -1]];
+const CLEAR = [[0.35, -0.5, STAND, 1], [0.05, -0.55, STAND, 1], [-0.25, -0.5, STAND, 1], [-0.55, -0.55, STAND, 1], [0.65, -0.55, STAND, 1]];
+function crew(scr, c, pos, h, sec, animal = 'owl', working = true) {
+  const f = fwdOf(h), r = rightOf(h), spots = working ? AT_WORK : CLEAR;
   spots.forEach(([a, b, pose, face], k) => {
     const pt = [pos[0] + f[0] * a + r[0] * b, 0, pos[2] + f[2] * a + r[2] * b], s = onScreen(c, pt); if (!s) return;
     const z = (c.F * 0.22) / s[2] / 21; if (z < 0.2) return;
@@ -574,7 +577,7 @@ function sideCam(p, lane) {
   return camera(wp(p + 0.6, from, 0.42), wp(p - 0.05, lat, 0.06), Math.max(0.7, Math.min(1.3, 2 * Math.atan(0.9 / Math.max(0.3, d)))));
 }
 // the pit box: close, from the edge of the pit lane in front of the garages, the car and its crew
-function pitCam(car) { const [, l] = TR.edges(car.p); return camera(wp(car.p + 1.4, l - 1.25, 0.7), wp(car.p, l - 0.6, 0.08), 0.95); }
+function pitCam(car) { const [, l] = TR.edges(car.p); return camera(wp(car.p + 1.5, l + 0.05, 0.85), wp(car.p, TR.laneLat(car.lane), 0.08), 0.95); } // (up on the pit wall, ahead of it, looking back down the pit lane at it)
 
 // One picture of the track: the camera, the cars at a moment (carsAt()), and what flag the starter shows.
 const MARK = new Uint8Array(SW * SH);
@@ -588,7 +591,11 @@ function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = [] } = {})
     const { pos, h } = car.st === OUT ? { pos: wp(car.p, (TR.edges(car.p)[car.i % 2 ? 0 : 1]) * 1.15), h: TR.at(car.p).h + 1.4 } : placeCar(car);
     const v = toView(c, pos); if (v[2] < 0.15 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 1.5) continue;
     pp.add(v[2], () => { drawCar(scr, c, car.dr ?? car.i, pos, h, MARK); if (car.st === OUT) smoke(scr, c, pos, sec); });
-    if (car.st === PITTING && car.still && car.lane > TR.PIT_BOX - 0.2) pp.add(v[2] - 0.3, () => crew(scr, c, pos, h, sec, DRIVERS[car.dr ?? car.i]?.animal)); // (in front of the car, roughly: they work round it)
+    // its crew, at its box while it is coming in, stopped or pulling away: at work round it only while it is stood still
+    if (car.st === PITTING && Math.abs(TR.wrap(car.p) - TR.pitBox(car.i)) < 1.6) {
+      const at2 = wp(TR.pitBox(car.i), TR.laneLat(TR.PIT_BOX)), bh = TR.at(TR.pitBox(car.i)).h, working = car.still && car.lane > TR.PIT_BOX - 0.1 && Math.abs(TR.wrap(car.p) - TR.pitBox(car.i)) < 0.05, v2 = toView(c, at2);
+      if (v2[2] > 0.15 && v2[2] < FAR) pp.add(v2[2] - (working ? 0.3 : -0.2), () => crew(scr, c, at2, bh, sec, DRIVERS[car.dr ?? car.i]?.animal, working));
+    }
   }
   pp.flush();
 }
