@@ -556,7 +556,7 @@ export function anchors(scr, s, sec, cast, label, labelY = 86) {
     shift(j, [HEAD], 0, on ? Math.round(wave(sec, 7, i)) : wave(sec, 1.2, i) > 0.7 ? 1 : 0); // (talking, or nodding along)
     const fj = snap(j);
     const [nx, ny] = fj[NECK], collar = (c) => { scr.rect(nx - 4, ny + 1, 9, 4, c); }; // (drawn under the head: the head sits in the collar)
-    figure(scr, fj, ANNC, 3, null, true, { kind: 'three', dir }); collar(W); scr.rect(nx - 1, ny + 3, 3, 9, E);
+    figure(scr, fj, ANNC, 3, [], true, { kind: 'three', dir }); collar(W); scr.rect(nx - 1, ny + 3, 3, 9, E); // (no head of the body's own: the animal's goes on below)
     const hp = headFor(cast[i], fj, dir, 'talk', sec, 2), [hx, hy] = fj[HEAD];
     for (const [dx, dy, c] of hp) if (c !== K) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K);
     for (const [dx, dy, c] of hp) scr.set(hx + dx, hy + dy, c);

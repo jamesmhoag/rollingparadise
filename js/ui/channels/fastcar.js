@@ -264,14 +264,14 @@ function scenery(pp, scr, c, sec, hype, flag) {
     pp.add(z, () => {
       const a = wp(bd.p - 1.3, lat), b = wp(bd.p + 1.3, lat);
       line3(scr, c, wp(bd.p - 1.1, lat, 0), wp(bd.p - 1.1, lat, 0.4), K); line3(scr, c, wp(bd.p + 1.1, lat, 0), wp(bd.p + 1.1, lat, 0.4), K);
-      const bb = poly(scr, c, [[a[0], 0.4, a[2]], [b[0], 0.4, b[2]], [b[0], 0.95, b[2]], [a[0], 0.95, a[2]]], W);
+      const bb = poly(scr, c, [[a[0], 0.4, a[2]], [b[0], 0.4, b[2]], [b[0], 0.95, b[2]], [a[0], 0.95, a[2]]], adStyle(bd.ad).bg);
       if (bb) boardText(scr, c, wp(bd.p, lat, 0.675), rightOf(TR.at(bd.p).h).map((v) => -v * bd.side), 2.6, 0.55, bd.ad, bb);
     });
   }
   // the bridge over the back straight
   if (BRIDGE) { const [r, l] = TR.edges(BRIDGE.p), z = seen(wp(BRIDGE.p, 0)); if (z != null) pp.add(z, () => {
     for (const lat of [r + 0.5, l - 0.5]) { const o = wp(BRIDGE.p - 0.3, lat); box(scr, c, o, fwdOf(TR.at(BRIDGE.p).h), rightOf(TR.at(BRIDGE.p).h), 0.6, 0.3, 0, 1.6, { top: E, side: S }); }
-    const a = wp(BRIDGE.p, r + 0.8), b = wp(BRIDGE.p, l - 0.8), bb = poly(scr, c, [[a[0], 1.25, a[2]], [b[0], 1.25, b[2]], [b[0], 1.65, b[2]], [a[0], 1.65, a[2]]], W);
+    const a = wp(BRIDGE.p, r + 0.8), b = wp(BRIDGE.p, l - 0.8), bb = poly(scr, c, [[a[0], 1.25, a[2]], [b[0], 1.25, b[2]], [b[0], 1.65, b[2]], [a[0], 1.65, a[2]]], adStyle(BRIDGE.ad).bg);
     if (bb) boardText(scr, c, wp(BRIDGE.p, 0, 1.45), fwdOf(TR.at(BRIDGE.p).h).map((v) => -v), r - l + 1.6, 0.4, BRIDGE.ad, bb);
     line3(scr, c, [a[0], 1.25, a[2]], [b[0], 1.25, b[2]], K);
   }); }
@@ -327,9 +327,35 @@ function drawPlant(scr, c, kind, tr, z) {
 }
 // A board's ad, painted on its face in the world: the name across it, read from the front (the face's normal, n, points
 // out of the front), seen in perspective with the board; from behind, nothing; too far to read, a stripe.
-function boardText(scr, c, center, n, len, hgt, ad, bb) { paintWord(scr, c, center, n, len, hgt, t(`tv.ad.${ad}.head`).toUpperCase(), K, bb); }
+// Each advertiser's board its own: a ground colour, the name in a colour that stands out on it, and some of them a
+// band top and bottom, stripes at the ends, a light panel behind the name, or a mark beside it (a diamond, a ring, a
+// star). All painted on the board's face in the world, seen in perspective with it.
+const AD_STYLES = [
+  { bg: W, ink: K, stripes: S }, { bg: K, ink: W, band: E }, { bg: S, ink: W, mark: 'diamond', markCol: W }, { bg: E, ink: K, stripes: K },
+  { bg: K, ink: E, mark: 'ring', markCol: W }, { bg: S, ink: K, panel: W }, { bg: E, ink: W, mark: 'star', markCol: K, band: S }, { bg: W, ink: S, band: K },
+  { bg: K, ink: W, mark: 'star', markCol: E }, { bg: S, ink: E, stripes: K }, { bg: K, ink: W, panel: S, band: E },
+];
+const adStyle = (ad) => AD_STYLES[((ad % AD_STYLES.length) + AD_STYLES.length) % AD_STYLES.length];
+const facing = (c, pt, n) => (c.at[0] - pt[0]) * n[0] + (c.at[2] - pt[2]) * n[2] > 0; // (whether a face, normal n, is towards the camera)
+function boardText(scr, c, center, n, len, hgt, ad, bb) {
+  if (!facing(c, center, n)) return;
+  const st = adStyle(ad), u = [n[2], 0, -n[0]], at = (x, y, k = 1) => [center[0] + u[0] * x * len + n[0] * 0.006 * k, center[1] + y * hgt, center[2] + u[2] * x * len + n[2] * 0.006 * k];
+  const quad = (x0, y0, x1, y1, col, k = 1) => poly(scr, c, [at(x0, y0, k), at(x1, y0, k), at(x1, y1, k), at(x0, y1, k)], col);
+  let cx = 0, w = 1, h = 1;
+  if (st.band) { quad(-0.5, 0.34, 0.5, 0.5, st.band); quad(-0.5, -0.5, 0.5, -0.34, st.band); h = 0.66; }
+  if (st.stripes) { for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const x0 = e * (0.5 - i * 0.05); poly(scr, c, [at(x0, -0.5), at(x0 - e * 0.025, -0.5), at(x0 - e * 0.025 - e * 0.04, 0.5), at(x0 - e * 0.04, 0.5)], st.stripes); } w = 0.66; }
+  if (st.panel) { quad(-0.34, -0.3, 0.34, 0.3, st.panel); w = 0.64; h = 0.56; }
+  if (st.mark) { // (the mark at the left end, the name moved over for it)
+    const mx = -0.5 + (hgt * 0.4) / len, r = hgt * 0.3, ring = (k, rad) => Array.from({ length: k }, (_, i) => { const a = (i / k) * Math.PI * 2 - Math.PI / 2; return [Math.cos(a) * rad(i), Math.sin(a) * rad(i)]; });
+    const pts = st.mark === 'diamond' ? [[0, -r], [r * 0.7, 0], [0, r], [-r * 0.7, 0]] : st.mark === 'star' ? ring(10, (i) => (i % 2 ? r * 0.45 : r)) : ring(10, () => r);
+    poly(scr, c, pts.map(([x, y]) => at(mx + x / len, -y / hgt)), st.markCol);
+    if (st.mark === 'ring') poly(scr, c, ring(10, () => r * 0.5).map(([x, y]) => at(mx + x / len, -y / hgt, 2)), st.bg);
+    cx = (hgt * 0.4) / len; w = 1 - cx * 2.2;
+  }
+  paintWord(scr, c, at(cx, 0, 2), n, len * w, hgt * h, t(`tv.ad.${ad}.head`).toUpperCase(), st.ink, bb);
+}
 function paintWord(scr, c, center, n, len, hgt, word, col, bb) {
-  if ((c.at[0] - center[0]) * n[0] + (c.at[2] - center[2]) * n[2] <= 0) return;
+  if (!facing(c, center, n)) return;
   const cell = Math.min((len * 0.88) / (word.length * 4 - 1), (hgt * 0.6) / 5), u = [n[2], 0, -n[0]];
   if (!text3(scr, c, [center[0] + n[0] * 0.01, center[1], center[2] + n[2] * 0.01], u, [0, 1, 0], word, cell, col) && bb[3] - bb[1] >= 2) scr.rect(bb[0] + 1, Math.round((bb[1] + bb[3]) / 2), Math.max(1, bb[2] - bb[0] - 1), 1, col);
 }
