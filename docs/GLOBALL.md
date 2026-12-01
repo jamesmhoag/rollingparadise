@@ -33,8 +33,9 @@ The pitch is a grid of **zones**: five long (own box, own half, midfield, oppone
 
 ### The players
 
-Eleven a side: **1 goalkeeper, 4 defenders, 4 midfielders, 2 forwards** (4-4-2). Each plays their own range of the
-pitch, moving up with possession and back without it.
+Eleven a side: **a goalkeeper and ten outfield players in three units**, defenders, midfielders and forwards. Each side
+lines up in a **formation of its own, drawn for the match**: 4-4-2, 4-3-3, 3-5-2, 4-5-1, 5-3-2, 3-4-3, 5-4-1 or 4-2-4.
+Each plays their own range of the pitch, moving up with possession and back without it.
 
 | Position | Range |
 | --- | --- |
@@ -50,6 +51,8 @@ pitch, moving up with possession and back without it.
 | GP-4 | Without the ball, everyone is drawn toward it as far as their place allows: the side of the pitch the ball is on fills up and the far side opens. | Auto |
 | GP-5 | The defence holds its line a little up the field to catch forwards offside, and the forwards wait on the brink of it, as far forward as they can stand onside. | Auto |
 | GP-3 | Midfielders and forwards can shoot; defenders can, rarely; the goalkeeper never does (but in a shootout, GR-24). | Auto |
+| GP-6 | **Formations**: before a match each side draws one of the eight formations (from the match's seed, so the same match always lines up the same way). The squad fills it in order: the goalkeeper, the defenders left to right, the midfielders, the forwards; the same shirt can be a midfielder in one match and a forward in the next. Full backs and wide midfielders stand a step up, a lone central midfielder a step back, a centre forward ahead of his wingers. Kick-offs, goal kicks, rolls, the offside line and the shootout's order all follow the side's own formation. | Auto · Report · Lab |
+| GP-7 | **Nobody moves as one**: within a unit every player follows the ball up the field and across it by their own measure, pushes on with it or drops off without it by their own, reacts to each play a moment late by their own (up to about half a second) and wanders a little round their place. A line bends and straightens as the ball moves; no two players start, turn or stop together. The man on the ball, his marker and whoever the ball is going to are on time. | Auto · Lab |
 
 ### The clubs
 
@@ -82,9 +85,10 @@ carrier's; against the other two, the carrier's move goes through.
 | GR-1 | A marked carrier and their marker pick at once, from pass / press / juke and tackle / chase / poke, resolved as in the table: tackle beats press, chase beats juke, poke beats pass. The tackle goes through the ball and on past the carrier: the tackler comes out the far side with it, the carrier stumbling on. | Auto |
 | GR-2 | Press gains ground but keeps the mark; juke shakes the mark but gains little ground (near the box another defender may step across to cover). | Auto |
 | GR-3 | A marked carrier cannot shoot. | Auto |
-| GR-4 | **The safe ball back**: under a mark a carrier can always play it back to the nearest teammate behind instead of taking the faceoff on, more often deep in their own half and with nobody open ahead. It is hardly ever cut out, and the receiver has time on it. | Auto |
+| GR-4 | **The ball back**: one of a marked carrier's picks, weighed against pass, press and juke (more often deep in their own half and with nobody open ahead, less near the box), never the usual one. It is only played under a mark, and only **to the man behind**: the nearest outfield teammate standing behind the ball, where he stands; the last man has nobody to give it to. No marker's move beats it; it is hardly ever cut out, and the receiver has time on it. | Auto · Report |
 | GR-26 | **The pass to progress** is different: the faceoff's pass (and an unmarked carrier's) goes forward or across to an open man, a cross or a ball into the middle near the box, never back; poke beats it under a mark, and it can be cut out. With nobody open ahead, the faceoff's pass goes back instead. | Auto |
 | GR-5 | **A loose ball** (poked, or a shot blocked) goes to the nearest player, either team, by a short scramble. | Auto |
+| GR-30 | **A poke knocks the ball away** from the carrier: back the way they came or out to a side, some 5 to 16 units. Knocked toward the middle there are players to stop it; knocked toward the nearer touchline, where nobody is, it runs on, and over the line it is **out of play**: a **throw-in** to the side that had it, from where it went out, to a teammate a few yards in from the line (who may be marked as it arrives). | Auto · Report |
 | GR-25 | **Players see the open man**: a pass goes to the teammate with the best mix of space (how far the nearest defender is) and ground gained. The more open the receiver, the less likely the pass is cut out and the less likely they are marked when it arrives. Carriers pass a lot. | Auto |
 | GR-27 | **Offside**: a pass to a forward on the brink of the defence can be flagged offside: a free kick to the defence. | Auto |
 | GR-6 | The picks lean to the situation (pass more when deep in their own half, juke and press more near the box; markers poke more where passes are likely), never always the same. | Auto (spread) |
@@ -94,8 +98,10 @@ carrier's; against the other two, the carrier's move goes through.
 | ID | Requirement | Check |
 | --- | --- | --- |
 | GR-7 | An unmarked carrier chooses **run** (up field until a defender comes to mark), **pass** or **shoot**. | Auto |
+| GR-28 | **Mark or give ground**: a defender comes to mark the carrier to force the pass; while nobody has, the carrier **advances**. Unmarked, they take the ground in front of them and play it on only to a man clear ahead of them (ten units or more), or across into the box from the final third. | Auto · Report |
 | GR-8 | An unmarked pass may go any way, forward too; it can still be intercepted, more likely the further up the field it is played into the defence. | Auto |
 | GR-9 | Players shoot only when unmarked and with the ball, and tend to only near or in the box: the chance of shooting rises steeply from outside the penalty box in, and free in the goal box they hit it first time. | Auto · Report |
+| GR-29 | **A mark beaten, a shot on: they just shoot.** A carrier who jukes their mark with a shot on hits it at once, out of the sidestep, in the same move: the juke is quick, the ball is on its way with nothing between, and no covering defender gets across first. How likely is the unmarked chance from there (GR-9: the penalty box and goal box chances in the tuner), a little less for each defender still in the way (a light weight), and such a shot misses a little more often than one they had time to set. A shot's flight takes longer the further out it is hit. | Auto · Report |
 
 ### The shot
 
@@ -205,7 +211,8 @@ Five angles across the pitch decide what a shot can aim at:
    way.
 3. **Order of a shot**: the miss roll first, then any block, then the goalkeeper's read.
 4. **Corners** as a faceoff: near post / penalty spot / far post against the defence crowding one.
-5. **Formation 4-4-2**, everyone at the default ranges. Say if clubs should have their own formations.
+5. **Formations** are drawn for each side each match, from eight (GP-6), so a club is not tied to one. Say if each club
+   should have its own (a defensive club always in a 5-4-1, say), or its own two or three to draw from.
 6. **Clubs**: a league of twelve clubs of mixed animals, rather than one animal to a team. Say if each club should be
    one animal.
 7. **Extra time** two periods of 22:30; **shootout** five a side, then sudden death.
@@ -246,10 +253,26 @@ Five angles across the pitch decide what a shot can aim at:
     replay from behind the goal before the strike close up, say), and which of the three angles to keep, drop or add
     (a crane over the box, a camera running with the scorer).
 
+24. **The ball back** is a pick like the others now, so it happens about a tenth as often as a faceoff, and it travels
+    to a real man behind (about twelve units back on average) instead of to a spot roughly level. The tuner's number
+    for it (*Marked: plays it back*) is a weight against the other picks, no longer a chance: at 1 a marked carrier is as
+    keen to play it back as to press.
+25. **Unmarked means advance.** An unmarked carrier used to pass about three times in four; now they run unless a man is
+    clear ahead. With the marking chance turned up to always, nearly every run ends in a mark and a faceoff.
+26. **The shot off a beaten mark** uses the same chances as a free shot from there, so *Shoots when free in the box* at
+    100% means every mark beaten in the penalty box is a shot, and the goal box (90%) a little less, as asked.
+27. **Throw-ins come only from pokes** for now (about 18 a match). A pass or a shot never goes out over the touchline.
+    Say if a tackle, a clearance or a long pass should be able to as well.
+28. **The reaction time** each player has (GP-7) is in the picture only; the rules read the shape without it.
+
 ## As built: the numbers the report shows
 
-With the tuner's defaults, 300 matches (`npm run report:globall 300`): 2.65 goals a match in normal time (3.05 with
-extra time); about 23 shots a match (3.1 goals, 6.1 saved, 11.3 missed, 2.4 blocked), 2 headers and 5 corners; by
-angle 0.1 from each far side, 3.7 from left and right, 15.5 from the centre. About 380 passes a match (300 find their
-man) and about 280 faceoffs (24 tackles, 48 balls poked loose, 60 marks juked). A match runs about 17 minutes on
-screen with its breaks. Blocks now bring more corners than before (about 5 a match).
+With the tuner's defaults, 400 matches (`npm run report:globall 400`): 2.97 goals a match in normal time (3.34 with
+extra time); about 29 shots a match (3.3 goals, 8.0 saved, 15.4 missed, 2.7 blocked), 12 of them hit straight off a
+beaten mark (1 goal), 2.5 headers and 6 corners; by angle 0.15 from each far side, 6.7 from left and right, 15.8 from
+the centre. About 160 unmarked runs and 245 passes a match (139 find their man), 39 balls back to the man behind, and
+about 325 faceoffs (40 tackles, 77 balls poked away, 54 marks juked); 18 pokes go out for a throw-in. 54% of plays are
+made under a mark. 76% of matches are settled in normal time, 16% in extra time, 8% on penalties. A match runs about 16
+minutes on screen with its breaks. To hold the score there with the quicker shooting, the defaults moved: the marker
+reads the carrier a fifth of the time whatever the guess, a press gains 3 to 7 units, cover after a juke 70%, passes
+into the defence are cut out more (depth 0.28), offside 12%, the goalkeeper's read 78%.

@@ -241,33 +241,39 @@ export const TUNING = {
     rate: 7, // match seconds a second on screen (7: seven match minutes a minute)
     markBase: 0.45, // chance the nearest defender comes to mark the ball carrier, on their own goal line
     markDepth: 0.55, // … more by this the further up the field (all of it at the opponent's goal line)
-    markRead: 0, // extra chance the marker reads the carrier's move whatever the guess (0: the guess alone)
+    markRead: 0.2, // extra chance the marker reads the carrier's move whatever the guess (0: the guess alone)
     edge: 0.2, // how far the favourite's odds lift their reads (and lower their opponent's)
     runMin: 7, // fewest units an unmarked carrier runs before a defender comes (the pitch is 100 long)
     runMax: 15, // most
-    pressMin: 5, // fewest units a press gains, still marked
-    pressMax: 10, // most
-    passFwd: 0.55, // chance an unmarked carrier passes rather than runs
+    pressMin: 3, // fewest units a press gains, still marked
+    pressMax: 7, // most
+    passFwd: 0.45, // chance an unmarked carrier with a man clear ahead of them plays it on to him rather than running on
+    throughGain: 10, // how far ahead of the ball (units) that man has to be: nearer, the carrier takes the ground themselves
     passTaste: 1.4, // how keen a marked carrier is to pass it (1: as keen as to press or juke, in midfield)
     press: 0.35, // how far defenders are drawn toward the ball, within their place (0: they hold their shape)
-    backPass: 0.3, // chance a marked carrier plays the safe ball back (more in their own half, less with a man open ahead)
-    cover: 0.55, // chance another defender steps across to mark a carrier who has juked their mark, near the box (less further out)
+    backPass: 0.5, // how keen a marked carrier is to play it back to the man behind, against their other picks (1: as keen as to press; more in their own half, less with a man open ahead)
+    cover: 0.7, // chance another defender steps across to mark a carrier who has juked their mark, near the box (less further out)
     lineUp: 4, // how far the defence holds its line up the field, to catch forwards offside
-    offside: 0.2, // chance a pass to a forward on the brink of the defence is offside
+    offside: 0.12, // chance a pass to a forward on the brink of the defence is offside
     interceptFwd: 0.06, // chance a forward pass is intercepted, from your own goal line
-    interceptDepth: 0.16, // … more by this the further up the field it is played (into the defence)
+    interceptDepth: 0.28, // … more by this the further up the field it is played (into the defence)
     interceptBack: 0.02, // chance the safe ball back is intercepted
     backRelief: 0.3, // a pass back takes the pressure off: the chance the receiver is marked is this share of usual
     looseDef: 0.58, // chance the defending side wins a loose ball
+    pokeMin: 5, // nearest a poke knocks the ball away from the carrier (units; the pitch is 60 across)
+    pokeMax: 16, // furthest (over the touchline it is out of play: a throw-in)
+    pokeRun: 2.5, // a poke knocked toward the nearer touchline, where nobody is, runs on this many times as far across
     shootRange: 32, // furthest out (units from goal) anyone shoots, but rarely
     shootBox: 0.22, // chance an unmarked carrier in the penalty box shoots
     goalBox: 0.9, // … in the goal box (they hit it first time)
+    snapMiss: 0.1, // … and misses this much more often than a shot they had time to set (hit at once)
+    shootCover: 0.1, // a carrier who has just beaten their mark shoots at once as often as that, less this share for each defender still in the way
     missBase: 0.3, // chance a shot misses (wide or over) from on the goal line
     missPer: 0.022, // … more for each unit further out
     headerMiss: 0.15, // … more for a header
     angleMiss: 0.12, // … more from a tight angle out wide (where only the far post and far corner are open)
     coverMax: 4, // most targets defenders can take away from a shot from the centre (at least two stay open)
-    keeperRead: 0.74, // extra chance the goalkeeper reads the target whatever the guess
+    keeperRead: 0.78, // extra chance the goalkeeper reads the target whatever the guess
     catch: 0.45, // share of saves caught (the rest parried out for a corner)
     blockCorner: 0.65, // share of blocked shots knocked out for a corner (the rest loose)
     clearDef: 0.7, // chance the defence wins the ball when a corner is headed clear

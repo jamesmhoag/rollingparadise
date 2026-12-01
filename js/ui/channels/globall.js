@@ -240,12 +240,12 @@ const smallLook = (sd, team, i) => (i === 0 ? { suit: M, legs: S, head: H } : sd
 
 // Where everyone is at the start or end of a play: each side in its shape round the ball, the carrier on it, the
 // marker goal side of them. ball: [x, y] on the pitch; st: { team, who, mk }; ph: the phase.
-function layout(ball, st, ph) {
+function layout(ball, st, ph, L = [GL.DEFAULT, GL.DEFAULT]) {
   const out = [];
   for (const team of [0, 1]) {
     const right = GL.attacksRight(team, ph), bx = right ? ball[0] : 100 - ball[0], by = right ? ball[1] : 1 - ball[1], att = st ? st.team === team : team === 0;
     for (let i = 0; i < 11; i++) {
-      let [x, y] = GL.homeOf(i, bx, by, att);
+      let [x, y] = GL.homeOf(i, bx, by, att, L[team]); // (each side in its own formation, each player by their own measure)
       if (st && att && st.who === i) { x = bx - 1.2; y = by; }
       if (st && !att && st.mk === i) { x = bx - 2.2; y = by + 0.03; } // (goal side of the carrier)
       out.push(right ? [x, y] : [100 - x, 1 - y]);
@@ -265,29 +265,40 @@ function curve(key, prev, next, n, u, dur) {
 // the keys of a broadcast's beats on the pitch, and which beats run on from one another
 const DRIBBLE = new Set(['run', 'face', 'loose', 'kickoff']);
 function keysOf(bc) {
-  let last = null;
+  let last = null; const L = GL.lineups(bc.match);
   return bc.beats.map((b) => {
     if (b.scene !== 'pitch' || !b.ball) return (last = null);
     if (!b.e || b.kind === 'goalreact') return last && { ...last, A: last.B, dur: b.dur, dribble: false }; // (a whistle, or a goal sinking in: everyone where the last play left them)
     const s0 = b.e.s0, s1 = b.e.s1 || s0;
-    return (last = { A: layout([b.ball[0], b.ball[1]], s0, b.ph), B: layout([b.ball[2], b.ball[3]], s1, b.ph), dur: b.dur, ball: [[b.ball[0], b.ball[1]], [b.ball[2], b.ball[3]]], dribble: DRIBBLE.has(b.kind) && !['pass', 'intercept'].includes(b.e.res) });
+    return (last = { L, st: [s0, s1], A: layout([b.ball[0], b.ball[1]], s0, b.ph, L), B: layout([b.ball[2], b.ball[3]], s1, b.ph, L), dur: b.dur, ball: [[b.ball[0], b.ball[1]], [b.ball[2], b.ball[3]]], dribble: DRIBBLE.has(b.kind) && !['pass', 'intercept'].includes(b.e.res) });
   });
 }
 // the players at a moment of a beat (ctx: its key and the ones either side), each one's sprite and facing; the verbs
 // on top: the kick, the sidestep, the slide, the poke, the dive
+// Nobody moves as one: each player reacts to the play a moment late, by their own measure (the lineup's traits: lag, in
+// seconds), and wanders a little round their place (roam), so a line bends and straightens as the ball moves and no two
+// players start, turn or stop together. The man on the ball, his marker and whoever the ball is going to are on time:
+// their lag fades away as the play comes to them and back in as it leaves.
 function players(b, k, sec, ballNow, ctx) {
-  const e = b.e, s0 = e?.s0 || b.s0, ph = b.ph, { key, prev, next } = ctx;
-  const at = (n, u) => curve(key, prev, next, n, clamp(u, 0, 1), key.dur);
+  const e = b.e, s0 = e?.s0 || b.s0, ph = b.ph, { key, prev, next, prev2 } = ctx;
+  const inPlay = (st, team, i) => !!st && ((st.team === team && st.who === i) || (st.team !== team && st.mk === i));
+  const at = (n, u) => {
+    const team = n < 11 ? 0 : 1, i = n % 11, tr = key.L?.[team].trait[i], [a0, a1] = key.st || [];
+    const free = (inPlay(a0, team, i) ? 0 : 1) * (1 - u) + (inPlay(a1, team, i) ? 0 : 1) * u, tt = u * key.dur - (tr ? tr.lag * free : 0);
+    if (tt < 0 && prev && prev.A.length === key.A.length) return curve(prev, prev2, key, n, clamp(1 + tt / prev.dur, 0, 1), prev.dur);
+    return curve(key, prev, next, n, clamp(tt / key.dur, 0, 1), key.dur);
+  };
   return key.A.map((_, n) => {
     const team = n < 11 ? 0 : 1, i = n % 11, p = at(n, k), q = at(n, k + 0.06), speed = Math.hypot(q[0] - p[0], (q[1] - p[1]) * 60) / (0.06 * key.dur);
-    let x = p[0] + wave(sec, 0.7, n) * 0.35, y = p[1] + wave(sec, 0.5, n * 1.7) * 0.006;
+    const [a0, a1] = key.st || [], roam = (key.L?.[team].trait[i].roam ?? 0.3) * ((inPlay(a0, team, i) ? 0 : 1) * (1 - k) + (inPlay(a1, team, i) ? 0 : 1) * k);
+    let x = p[0] + wave(sec, 0.7, n) * 0.35 + wave(sec, 0.21 + (n % 7) * 0.023, n * 3.1) * 1.1 * roam, y = p[1] + wave(sec, 0.5, n * 1.7) * 0.006 + wave(sec, 0.17 + (n % 5) * 0.031, n * 5.3) * 0.012 * roam;
     const f = Math.floor(sec * (speed > 6 ? 10 : 7) + n) % 2;
     let spr = speed > 1.5 ? (f ? 'run1' : 'run2') : 'stand', dir = Math.abs(q[0] - p[0]) > 0.05 ? Math.sign(q[0] - p[0]) : Math.sign(ballNow[0] - x) || 1;
     const carrier = s0 && s0.team === team && s0.who === i, marker = s0 && s0.team !== team && s0.mk === i;
     // (the faceoff is decided the moment the mark is made, and its move starts straight away: the kick of a pass, the
     // sidestep of a juke, the slide of a tackle through the ball and past the carrier, who stumbles on)
     const passing = ['pass', 'back', 'goalkick', 'corner', 'kickoff', 'shot', 'roll', 'free'].includes(b.kind) || (e?.act === 'face' && ['pass', 'intercept', 'offside'].includes(e.res));
-    if (carrier) { dir = GL.attacksRight(team, ph) ? 1 : -1; if (passing && k < 0.2) spr = e?.header ? 'jump' : 'kick'; }
+    if (carrier) { dir = GL.attacksRight(team, ph) ? 1 : -1; if (passing && k < 0.2) spr = e?.header ? 'jump' : 'kick'; if (b.kind === 'throwin' && k < 0.3) spr = 'up'; /* (the throw, both arms over the head) */ }
     if (carrier && e?.act === 'face' && e.res === 'dodged') y += Math.sin(Math.PI * Math.min(1, k * 1.6)) * 0.05 * (y < 0.5 ? 1 : -1);
     if (carrier && e?.res === 'tackled' && k > 0.15 && k < 0.85) spr = 'stumble';
     if (marker && e?.act === 'face') { dir = GL.attacksRight(team, ph) ? 1 : -1; if (e.m === 'tackle' && k < 0.7) spr = 'slide'; else if (e.m === 'poke' && k < 0.5) spr = 'lunge'; }
@@ -438,7 +449,7 @@ function fieldCam(scr, b, k, sec, sd, ctx, shot) {
   for (const gg of [0, 100]) if (behind(gg)) goal3(scr, c, gg);
 }
 // everyone in their places for the kick-off (and the walk out to them from the tunnel)
-const lineUp = (ph, kickTeam) => layout([50, 0.5], { team: kickTeam, who: 9, mk: -1 }, ph).map(([x, y], n) => ({ team: n < 11 ? 0 : 1, i: n % 11, x, y, key: 'stand', dir: GL.attacksRight(n < 11 ? 0 : 1, ph) ? 1 : -1 }));
+const lineUp = (ph, kickTeam, L) => layout([50, 0.5], { team: kickTeam, who: (L?.[kickTeam] ?? GL.DEFAULT).fw.at(-1), mk: -1 }, ph, L).map(([x, y], n) => ({ team: n < 11 ? 0 : 1, i: n % 11, x, y, key: 'stand', dir: GL.attacksRight(n < 11 ? 0 : 1, ph) ? 1 : -1 }));
 
 // ---------- the close-ups ----------
 // A close-up is a tracking shot, as a broadcast's handheld camera runs with a scorer: the crowd, the boards and the mown
@@ -824,7 +835,7 @@ const VIEWS = { ad: (scr, b, k, sec) => commercial(scr, b, k, sec), close: close
 export function globallChannel(bc, who, { replay = false, cams = replay } = {}) {
   const sd = sides(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'] }; sd.ref = cast.ref;
   const calls = callTimes(bc);
-  const keys = keysOf(bc), ctxAt = (i) => ({ key: keys[i], prev: keys[i - 1], next: keys[i + 1] });
+  const keys = keysOf(bc), ctxAt = (i) => ({ key: keys[i], prev: keys[i - 1], next: keys[i + 1], prev2: keys[i - 2] }), LU = GL.lineups(m);
   // (the shot a beat of a highlight belongs to: its own, or the one it leads up to; the highlight's camera is chosen by it)
   const shotOf = (i) => { const B = bc.beats; for (const n of [i, i + 1, i - 1, i + 2]) if (B[n]?.kind === 'shot') return B[n]; return null; };
   return {
@@ -834,7 +845,7 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
       if (view) { view(scr, b, k, sec, sd); if (b.scene === 'ad') return; }
       else if (b.scene === 'desk') { desk(scr, k * b.dur, sec, cast.desk, `${sd.c[0].code} ${b.score[0]}-${b.score[1]} ${sd.c[1].code}`); }
       else if (b.scene === 'pre' || b.scene === 'walk' || b.scene === 'card') {
-        const kick = m.first, lined = lineUp(0, kick), u = b.scene === 'walk' ? Math.min(1, k * 1.15) : 1;
+        const kick = m.first, lined = lineUp(0, kick, LU), u = b.scene === 'walk' ? Math.min(1, k * 1.15) : 1;
         const ps = b.scene === 'card' ? [] : lined.map((p) => ({ ...p, x: 50 + (p.x - 50) * u + (p.team ? 1.5 : -1.5) * (1 - u), y: 1.02 + (p.y - 1.02) * u, key: u < 1 ? (Math.floor(sec * 8 + p.i) % 2 ? 'run1' : 'run2') : 'stand' }));
         stadium(scr, b, k, sec, sd, { ball: [50, 0.5, 0], cam: 50, players: ps, noRef: b.scene === 'card' });
         if (b.scene === 'pre') preCard(scr, sd, t('tuner.globall'));
