@@ -175,12 +175,22 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   ok(ads.every((b) => b.ads.length === 3) && new Set(all).size === all.length, 'GB-14 three ads a break, none repeated');
   const want = 2 + (m.end !== 'reg' ? 1 : 0) + (m.pens ? 1 : 0); ok(ads.length === want, `GB-14 a break before, at half time, before extra time and before penalties (${ads.length} of ${want})`);
   bc.beats.forEach((b, i) => { if (b.kind !== 'shot') return; const next = bc.beats[i + 1];
-    if (b.e.res === 'goal') ok(next.kind === 'netcam' && next.scene === 'net', 'GB-3 a goal: the net takes it, from behind the goal');
-    const cel = bc.beats[i + 2];
-    if (b.e.res === 'goal') ok(cel.kind === 'celebrate' && cel.scene === 'close' && ['slide', 'naruto', 'flag', 'fists'].includes(cel.close) && bc.beats.slice(i + 1, i + 5).some((x) => x.close === 'gutted'), 'GB-3 a goal: the scorers celebrate, the other side gutted');
-    if (b.e.res === 'miss') ok(next.scene === 'close' && next.team === b.e.team, 'GB-3 a miss: the shooter\'s frustration');
+    const after = bc.beats.slice(i + 1, i + 7), cel = after[1];
+    if (b.e.res === 'goal') {
+      ok(next.kind === 'goalreact' && next.scene === 'pitch' && !next.replay && next.net && next.cheer === b.e.team && Math.abs(next.dur - G.REACT_SECS) < 1e-6, 'GB-21 a goal: the reaction first, still on the stadium camera');
+      ok(cel.kind === 'celebrate' && cel.scene === 'close' && !cel.replay && ['slide', 'naruto', 'flag', 'fists'].includes(cel.close), 'GB-3 a goal: then the cut in to the scorers celebrating, live');
+      ok(after[2].kind === 'strike' && after[2].close === 'strike' && after[2].replay && ['shot', 'header', 'tap'].includes(after[2].how) && after[2].how === G.strikeOf(b.e, 100 - b.e.s0.x) && after[2].who === b.e.who, 'GB-22 a goal: then the strike again, close up, marked Replay');
+      ok(after[3].kind === 'netcam' && after[3].scene === 'net' && after[3].replay && after[3].side === b.side, 'GB-19 a goal: the replay cuts to the view from behind the net');
+      ok(Math.abs(after[2].dur - G.strikeSecs(100 - b.e.s0.x)) < 1e-6, 'GB-22 the nearer the goal it was struck, the sooner the replay cuts to the net');
+      ok(after.some((x) => x.close === 'gutted' && x.team === 1 - b.e.team) && after.some((x) => x.scene === 'desk'), 'GB-3, GB-12 a goal: the side scored on, and the desk');
+    }
+    if (b.e.res === 'miss') ok(next.kind === 'netcam' && next.replay && typeof next.bonk === 'boolean' && cel.scene === 'close' && cel.team === b.e.team, 'GB-19, GB-3 a miss: again from behind the net, then the shooter\'s frustration');
   });
   ok(bc.beats.filter((b) => b.kind === 'punt').every((b) => b.scene === 'close'), 'GB-4 a punt is a close-up');
+  // GB-19: which post a shot goes for follows the angle it is struck from
+  ok(G.postSide('highPost', 0.3, 1) === 0 && G.postSide('lowPost', 0.7, 0) === 1 && G.postSide('lowCorner', 0.3, 0) === 1 && G.postSide('highCorner', 0.7, 1) === 0, 'GB-19 from an angle: a post shot at the near post, a corner shot at the far corner');
+  ok(G.postSide('farPost', 0.05, 0) === 1 && G.postSide('farCorner', 0.95, 1) === 0 && [0, 1].every((f) => G.postSide('highPost', 0.5, f) === f && G.postSide('legs', 0.3, f) === f), 'GB-19 from far out wide the far side; from the centre either post');
+  ok(G.strikeSecs(3) < G.strikeSecs(20) && G.strikeOf({ header: true }, 4) === 'header' && G.strikeOf({}, 5) === 'tap' && G.strikeOf({ open: true }, 14) === 'tap' && G.strikeOf({}, 18) === 'shot', 'GB-22 a header, a tap-in from close in or into an open goal, or a shot');
   if (m.pens) ok(bc.beats.filter((b) => b.kind === 'pen').length === m.ev.filter((e) => e.act === 'pen').length && bc.beats.filter((b) => b.kind === 'pen').every((b) => b.scene === 'pens'), 'GB-6 every penalty in the shootout view');
   ok(kinds.at(-2) === 'final' && kinds.at(-1) === 'result' && bc.finale === bc.beats.at(-2).t, 'GB-15 the end: the winners, then the result');
   ok(bc.cast.desk.every((a) => ANIMALS.includes(a)) && ANIMALS.includes(bc.cast.ref), 'GB-12 the referee and announcers are animals');
@@ -201,7 +211,16 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
     for (const b of bc.beats) { if (b.scene === 'pitch' || b.scene === 'ad') continue; seen.add(b.close || b.scene);
       for (let s = b.t; s < b.t + b.dur && !threw; s += 1 / 6) { try { ch.draw(scr, s); } catch (e) { threw = `${b.close || b.scene} at ${(s - b.t).toFixed(2)}s of ${b.dur.toFixed(2)}: ${e.message}`; } } } }
   ok(!threw, `GB-3 every close-up draws from its first frame to its last${threw ? ` (${threw})` : ''}`);
-  ok(['naruto', 'gutted', 'punt', 'net', 'kickoff', 'final', 'desk'].every((k) => seen.has(k)), `GB-3 the close-ups were all seen (${[...seen].join(' ')})`); }
+  ok(['naruto', 'gutted', 'strike', 'punt', 'net', 'kickoff', 'final', 'desk'].every((k) => seen.has(k)), `GB-3 the close-ups were all seen (${[...seen].join(' ')})`); }
+// GB-19, GB-22: every kind of strike, and the net view of every kind of shot (in, off the woodwork, past it, with the
+// goalkeeper's play or into an open goal), draws from its first frame to its last
+{ const scr = screen(TV_W, TV_H), bc = G.broadcast(G.simulate(131)), ch = globallChannel(bc, { clubs: [2, 5] }); let threw = null;
+  const run = (b, o, e = {}) => { const keep = { ...b }, was = { ...b.e }; Object.assign(b, o); Object.assign(b.e, e); try { for (let s = b.t; s < b.t + b.dur; s += 1 / 12) { ch.draw(scr, s); if (!scr.px.every((c) => c >= 0 && c < 6)) threw ||= 'a tone'; } } catch (x) { threw ||= `${JSON.stringify(o)} ${JSON.stringify(e)}: ${x.message}`; } Object.assign(b, keep); Object.assign(b.e, was); };
+  const st = bc.beats.find((b) => b.kind === 'strike'), net = bc.beats.find((b) => b.kind === 'netcam' && b.e.res === 'goal'), miss = bc.beats.find((b) => b.kind === 'netcam' && b.e.res === 'miss');
+  for (const how of ['shot', 'header', 'tap']) for (const fed of [null, 'pass', 'corner']) run(st, { how, fed });
+  for (const target of G.TARGETS) for (const dive of [...G.TARGETS, null]) for (const side of [0, 1]) if (dive !== target) run(net, { side }, { target, dive, open: dive === null });
+  for (const target of ['wide', 'over']) for (const bonk of [true, false]) for (const side of [0, 1]) run(miss, { bonk, side }, { target });
+  ok(st && net && miss && !threw, `GB-19, GB-22 every strike and every net view draws${threw ? ` (${threw})` : ''}`); }
 // GB-9: a studio show keeps the seconds of each match it replays, not the match; a clip cut out plays as it did in the whole
 { const scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H), bc = G.broadcast(G.script(977, [{ p: 0.5 }, { p: 0.5 }])), cs = G.highlights(bc).slice(0, 2), cut = cutTo(bc, cs);
   const full = globallChannel(bc, { clubs: [0, 3] }, { replay: true }), part = globallChannel(cut, { clubs: [0, 3] }, { replay: true }); let same = cs.length > 0;
