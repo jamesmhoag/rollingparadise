@@ -5,7 +5,7 @@ import * as G from '../js/sport/globall.js';
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
-import { globallChannel, globallStudio } from '../js/ui/channels/globall.js';
+import { globallChannel, globallStudio, cutTo } from '../js/ui/channels/globall.js';
 import { CLUBS, KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
@@ -194,6 +194,21 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
 { const lens = []; for (let s = 1; s < 30; s++) { const m = G.simulate(s * 31); if (m.end === 'reg') lens.push(G.broadcast(m).total / 60); }
   const avg = lens.reduce((a, b) => a + b, 0) / lens.length; ok(avg > 13 && avg < 20, `GB-18 a match runs about ${avg.toFixed(1)} minutes on screen`); }
 // GB-9: before a bet, the studio show: goals from around the league, the desk, commercials
+// every close-up, celebration and view draws right through, start to end (a pose a celebration reaches only in its last
+// second stopped the set there: the arms-back sprint's turn to the stand), over enough matches to see every kind
+{ const scr = screen(TV_W, TV_H), seen = new Set(); let threw = null;
+  for (let seed = 1; seed <= 14 && !threw; seed++) { const bc = G.broadcast(G.simulate(seed * 131)), ch = globallChannel(bc, { clubs: [seed % CLUBS.length, (seed + 1) % CLUBS.length] });
+    for (const b of bc.beats) { if (b.scene === 'pitch' || b.scene === 'ad') continue; seen.add(b.close || b.scene);
+      for (let s = b.t; s < b.t + b.dur && !threw; s += 1 / 6) { try { ch.draw(scr, s); } catch (e) { threw = `${b.close || b.scene} at ${(s - b.t).toFixed(2)}s of ${b.dur.toFixed(2)}: ${e.message}`; } } } }
+  ok(!threw, `GB-3 every close-up draws from its first frame to its last${threw ? ` (${threw})` : ''}`);
+  ok(['naruto', 'gutted', 'punt', 'net', 'kickoff', 'final', 'desk'].every((k) => seen.has(k)), `GB-3 the close-ups were all seen (${[...seen].join(' ')})`); }
+// GB-9: a studio show keeps the seconds of each match it replays, not the match; a clip cut out plays as it did in the whole
+{ const scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H), bc = G.broadcast(G.script(977, [{ p: 0.5 }, { p: 0.5 }])), cs = G.highlights(bc).slice(0, 2), cut = cutTo(bc, cs);
+  const full = globallChannel(bc, { clubs: [0, 3] }, { replay: true }), part = globallChannel(cut, { clubs: [0, 3] }, { replay: true }); let same = cs.length > 0;
+  for (const c of cs) for (let s = c.t0; s < c.t1; s += 0.25) { full.draw(scr, s); part.draw(scr2, s); if (scr.px.some((v, i) => v !== scr2.px[i])) same = false; }
+  ok(same, 'GB-9 a highlight cut from its match plays pixel for pixel as in the whole match');
+  ok(cut.beats.length < bc.beats.length / 4 && !cut.match.ev, `GB-9 the studio keeps only the beats its clips play (${cut.beats.length} of ${bc.beats.length})`);
+  const st = globallStudio(99); let held = 0; for (const g of new Set(st.segs.filter((x) => x.kind === 'hl').map((x) => x.ch))) held++; ok(held > 0, 'GB-9 the studio show has its highlights'); }
 { const st = globallStudio(99), kinds = st.segs.map((g) => g.kind);
   ok(kinds.includes('hl') && kinds.includes('talk') && kinds.includes('ad') && st.total === Infinity && st.cast.every((a) => ANIMALS.includes(a)), 'GB-9 the studio show: highlights, the desk, a break');
   ok([0, 1, 2, 3].every((n) => named(`tv.gl.studio.${n}`)), 'GB-9 the desk\'s lines have words');

@@ -11,11 +11,16 @@ import { broadcast as glBroadcast, simulate as glSimulate } from '../../sport/gl
 import { broadcast as kbBroadcast, simulate as kbSimulate } from '../../sport/kickball.js';
 import { fastcarQuali } from '../../run.js';
 
+// A studio show is built once for its event and kept while that event is the sport's (one a sport): coming back to
+// the Book, or the wall being laid out again, tunes the set to the show it had rather than playing a dozen matches over.
+const STUDIOS = new Map();
+function studio(sport, seed, make) { const had = STUDIOS.get(sport); if (had?.seed === seed) return had.ch; const ch = make(seed); STUDIOS.set(sport, { seed, ch }); return ch; }
 export function beforeBet(run, ev, sp) {
-  if (ev.sport === 'packing') return studioChannel(((run.seed >>> 0) ^ Math.imul(ev.key + 7, 0x9e3779b1)) >>> 0);
+  const seedOf = (n) => ((run.seed >>> 0) ^ Math.imul(ev.key + n, 0x9e3779b1)) >>> 0;
+  if (ev.sport === 'packing') return studio('packing', seedOf(7), studioChannel);
   if (ev.sport === 'fastcar' && ev.qseed != null) return qualiChannel(qualiShow(fastcarQuali(ev), ev.qseed));
-  if (ev.sport === 'globall') return globallStudio(((run.seed >>> 0) ^ Math.imul(ev.key + 11, 0x9e3779b1)) >>> 0);
-  if (ev.sport === 'kickball') return kickballStudio(((run.seed >>> 0) ^ Math.imul(ev.key + 13, 0x9e3779b1)) >>> 0);
+  if (ev.sport === 'globall') return studio('globall', seedOf(11), globallStudio);
+  if (ev.sport === 'kickball') return studio('kickball', seedOf(13), kickballStudio);
   return testCard(sp.name);
 }
 export function liveGame(ev, sp) {

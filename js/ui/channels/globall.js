@@ -421,7 +421,8 @@ function body(scr, j, look, animal, dir, sec, o = {}) {
   figure(scr, j, look, z, hd, true, o.view ? { kind: o.view } : null, o.pat ? kitPattern(j, z, look, o.pat, o.accent) : null);
 }
 // a pose from the table, or as given; a run of frames by time; keyframes eased between, a frame at a time
-const poseOf = (p, s) => (typeof p === 'string' ? F[p] : typeof p === 'function' ? poseOf(p(s), s) : p);
+// (a name the table does not have stands the player up rather than stopping the picture; tests/globall.mjs draws every close-up through)
+const poseOf = (p, s) => (typeof p === 'string' ? F[p] || F.stand : typeof p === 'function' ? poseOf(p(s), s) : p);
 export const cycle = (frames, rate) => (s) => frames[((Math.floor(s * rate) % frames.length) + frames.length) % frames.length];
 export const RUN = cycle(['r1', 'r2', 'r3', 'r4'], 11), SPRINT = cycle(['n1', 'n2', 'n3', 'n4'], 13), HEADWALK = cycle(['hw1', 'hw2'], 3);
 function keyed(keys, s) {
@@ -457,7 +458,7 @@ function celebrate(scr, b, s, sec, sd) {
   } else if (b.close === 'naruto') {
     v = s < D - 1.3 ? 95 : 0; bk = (s - (D - 0.35)) / 0.5;
     x = runTo(s, 95, D - 1.3, 1.1); pan = x - 78 + Math.sin(s * 2) * 3;
-    const stop = D - 1.3, keys = [[0, SPRINT], [stop + 0.6, SPRINT], [stop + 0.9, 'stand'], [stop + 1.1, 'front']];
+    const stop = D - 1.3, keys = [[0, SPRINT], [stop + 0.6, SPRINT], [stop + 0.9, 'stand'], [stop + 1.1, 'wide']]; // (pulls up, turns to the stand, arms out)
     draw = () => drawAt(scr, keys, s, x - pan, 1, me, sec, { view: s > stop + 1 ? 'front' : null, as: s > stop + 1 ? 'flexFront' : 'run' });
   } else if (b.close === 'flag') {
     v = s < 1.2 ? 85 : 0; bk = (s - 1.75) / 0.45;
@@ -674,7 +675,17 @@ export const callTimes = (bc) => { let callT = 0; return bc.beats.map((b, i) => 
 // the card before a match: the game, the two sides and how each comes in
 export const preCard = (scr, sd, title) => card(scr, [title.toUpperCase(), short(sd.c[0].name), recText(sd, 0), t('tv.vs').toUpperCase(), short(sd.c[1].name), recText(sd, 1)]);
 // highlights as the studio show's clips, off one match's channel; the two at the desk, by name
-export const asClips = (cs, ch) => cs.map((c) => ({ kind: 'hl', dur: c.t1 - c.t0, from: c.t0, ch }));
+// A studio show plays a few seconds of each of a dozen matches: it keeps those seconds, not the matches. cutTo(): a
+// broadcast cut down to the beats its clips play (and a run-in before each, so where everyone stands and how long a call
+// has been up come out as in the whole match), without the match's plays; the beats keep their times, so a clip is found
+// in it as in the whole. (A whole Globall match held for every clip was some 38 MB a studio show.)
+const RUN_IN = 10;
+export function cutTo(bc, cs) {
+  const B = bc.beats, keep = new Set(), at = (sec) => { let i = 0; while (i < B.length - 1 && B[i + 1].t <= sec) i++; return i; };
+  for (const c of cs) for (let i = Math.max(0, at(c.t0) - RUN_IN); i <= Math.min(B.length - 1, at(c.t1) + 1); i++) keep.add(i);
+  return { ...bc, beats: [...keep].sort((a, b) => a - b).map((i) => B[i]), match: { ...bc.match, ev: null } };
+}
+export const asClips = (cs, bc, make) => { if (!cs.length) return []; const ch = make(cutTo(bc, cs)); return cs.map((c) => ({ kind: 'hl', dur: c.t1 - c.t0, from: c.t0, ch })); };
 export const deskNames = (cast) => ({ a: t(`packing.animal.${cast[0]}`), b: t(`packing.animal.${cast[1]}`) });
 const VIEWS = { ad: (scr, b, k, sec) => commercial(scr, b, k, sec), close: closeUp, final: finalUp, kickoff: kickoffView, pens: pensView, net: netView };
 // The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { clubs, records, forms }.
@@ -715,8 +726,8 @@ export function globallStudio(seed) {
     const out = [];
     for (let tries = 0; out.length < n && tries < 12; tries++) {
       const a = rng.int(CLUBS.length), b = (a + 1 + rng.int(CLUBS.length - 1)) % CLUBS.length;
-      const bc = GL.broadcast(GL.script(rng.int(2 ** 31), [{ p: 0.5 }, { p: 0.5 }])), ch = globallChannel(bc, { clubs: [a, b] }, { replay: true });
-      out.push(...asClips(GL.highlights(bc).slice(0, 2), ch));
+      const bc = GL.broadcast(GL.script(rng.int(2 ** 31), [{ p: 0.5 }, { p: 0.5 }]));
+      out.push(...asClips(GL.highlights(bc).slice(0, 2), bc, (cut) => globallChannel(cut, { clubs: [a, b] }, { replay: true })));
     }
     return out;
   };

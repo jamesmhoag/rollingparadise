@@ -411,8 +411,8 @@ export function kickballStudio(seed) {
     const out = [];
     for (let tries = 0; out.length < n && tries < 8; tries++) {
       const a = rng.int(TEAMS.length), teams = [a, (a + 1 + rng.int(TEAMS.length - 1)) % TEAMS.length];
-      const bc = KB.broadcast(KB.script(rng.int(2 ** 31), teams.map((team) => ({ p: 0.5, team })))), ch = kickballChannel(bc, { teams }, { replay: true });
-      out.push(...asClips(rng.shuffle(KB.highlights(bc)).slice(0, 2), ch));
+      const bc = KB.broadcast(KB.script(rng.int(2 ** 31), teams.map((team) => ({ p: 0.5, team }))));
+      out.push(...asClips(rng.shuffle(KB.highlights(bc)).slice(0, 2), bc, (cut) => kickballChannel(cut, { teams }, { replay: true })));
     }
     return out;
   };

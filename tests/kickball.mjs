@@ -210,6 +210,11 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
 // KB-26: about half an hour on screen
 { const lens = M.slice(0, 20).map((m) => KB.broadcast(m).total / 60), avg = sum(lens) / lens.length; ok(avg > 22 && avg < 38, `KB-26 a match runs about ${avg.toFixed(1)} minutes on screen`); }
 // KB-17: before a bet, the studio show
+// every beat draws right through, first frame to last (a pose reached only late in a beat would stop the set there)
+{ const scr = screen(TV_W, TV_H); let threw = null;
+  for (let seed = 1; seed <= 4 && !threw; seed++) { const teams = [seed % TEAMS.length, (seed + 1) % TEAMS.length], bc = KB.broadcast(KB.simulate(seed * 211, undefined, teams)), ch = kickballChannel(bc, { teams });
+    for (const b of bc.beats) { if (b.scene === 'ad') continue; for (let s = b.t; s < b.t + b.dur && !threw; s += 1 / 4) { try { ch.draw(scr, s); } catch (e) { threw = `${b.kind} at ${(s - b.t).toFixed(2)}s: ${e.message}`; } } } }
+  ok(!threw, `KB every beat draws from its first frame to its last${threw ? ` (${threw})` : ''}`); }
 { const st = kickballStudio(99), kinds = st.segs.map((g) => g.kind);
   ok(kinds.includes('hl') && kinds.includes('talk') && kinds.includes('ad') && st.total === Infinity && st.cast.every((a) => ANIMALS.includes(a)), 'KB-17 the studio show: highlights, the desk, a break');
   ok([0, 1, 2, 3].every((n) => named(`tv.kb.studio.${n}`)), 'KB-17 the desk\'s lines have words');

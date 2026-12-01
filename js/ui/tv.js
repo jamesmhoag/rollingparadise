@@ -56,7 +56,8 @@ function glScreen(canvas) {
 // every TV that is showing, drawn by one loop that stops when none are left on the page
 const live = new Set(); let looping = false;
 function loop(now) {
-  for (const set of live) { if (!set.el.isConnected) { live.delete(set); continue; } set.tick(now / 1000); }
+  // (a set whose picture throws is skipped for that frame, said once: the loop and the other sets carry on)
+  for (const set of live) { if (!set.el.isConnected) { live.delete(set); continue; } try { set.tick(now / 1000); } catch (e) { if (!set.faulted) { set.faulted = true; console.error('TV: a picture failed to draw', e); } } }
   looping = live.size > 0; if (looping) requestAnimationFrame(loop);
 }
 const wake = (set) => { live.add(set); if (!looping && typeof requestAnimationFrame === 'function') { looping = true; requestAnimationFrame(loop); } };
