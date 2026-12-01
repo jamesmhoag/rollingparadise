@@ -38,11 +38,11 @@ for (let i = 0; i < 11; i++) {
 ok(G.FORMATION.join() === 'gk,df,df,df,df,mf,mf,mf,mf,fw,fw', 'GP-1 the plain shape is a 4-4-2: a goalkeeper, four defenders, four midfielders, two forwards');
 // GP-6: formations: ten outfield players in three units, each side's drawn for the match from its seed
 for (const id of G.FORMATIONS) { const L = G.lineup(id), n = id.split('-').map(Number);
-  ok(L.roles.length === 11 && L.roles[0] === 'gk' && L.df.length === n[0] && L.mf.length === n[1] && L.fw.length === n[2] && n[0] + n[1] + n[2] === 10, `GP-6 ${id}: a goalkeeper and ten in three units`);
+  ok(L.roles.length === 11 && L.roles[0] === 'gk' && L.df.length === n[0] && L.mf.length === n[1] && L.fw.length === n[2] && n[0] + n[1] + n[2] === 10 && n.every((x) => x >= 2 && x <= 5), `GP-6 ${id}: a goalkeeper and ten in three units, at least two in each`);
   ok(L.home.every(([x, y], i) => x >= G.RANGE[L.roles[i]][0] && x <= G.RANGE[L.roles[i]][1] && y > 0 && y < 1) && new Set(L.home.map((h) => h.join())).size === 11, `GP-6 ${id}: everyone has a place of their own in their range`);
   for (let i = 0; i < 11; i++) for (let bx = 0; bx <= 100; bx += 20) { const [lo, hi] = G.RANGE[L.roles[i]], [x] = G.homeOf(i, bx, 0.3, bx > 50, L); ok(x >= lo && x <= hi, `GP-6 ${id}: player ${i} stays in range`); } }
 ok(CLUBS.every((c) => G.FORMATIONS.includes(c.formation)) && new Set(CLUBS.map((c) => c.formation)).size === G.FORMATIONS.length, 'GP-6 every club has a formation of its own, and every formation a club');
-ok(G.formationsOf([{ club: 2 }, { club: 7 }]).join() === `${CLUBS[2].formation},${CLUBS[7].formation}` && G.formationsOf([{ p: 0.5 }, { p: 0.5 }]) === null && G.simulate(9, [0, 0], ['5-4-1', '4-2-4']).formations.join() === '5-4-1,4-2-4', 'GP-6 a match between clubs is played in their formations');
+ok(G.formationsOf([{ club: 2 }, { club: 7 }]).join() === `${CLUBS[2].formation},${CLUBS[7].formation}` && G.formationsOf([{ p: 0.5 }, { p: 0.5 }]) === null && G.simulate(9, [0, 0], ['5-2-3', '4-2-4']).formations.join() === '5-2-3,4-2-4', 'GP-6 a match between clubs is played in their formations');
 { const ms = Array.from({ length: 60 }, (_, k) => G.simulate(500 + k * 11)), seen = new Set(ms.flatMap((m) => m.formations));
   ok(ms.every((m) => m.formations.length === 2 && m.formations.every((f) => G.FORMATIONS.includes(f))) && seen.size >= 5 && ms.some((m) => m.formations[0] !== m.formations[1]), `GP-6 with no clubs named, each side's formation is drawn from the seed (${[...seen].join(' ')})`);
   ok(G.simulate(733).formations.join() === G.simulate(733).formations.join(), 'GP-6 the same seed, the same formations'); }

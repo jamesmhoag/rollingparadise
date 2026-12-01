@@ -33,14 +33,14 @@ const club = (k, name, code, formation, shirt, pattern, w, l, gf, ga, form) => (
 export const CLUBS = [
   club(0, 'Burien Boogeys', 'BUR', '4-4-2', 'light', 'stripes', 14, 8, 41, 30, 1),
   club(1, 'Paradise Rollers', 'PAR', '4-3-3', 'dark', 'plain', 16, 6, 44, 24, 2),
-  club(2, 'Basement Hustlers', 'BAS', '5-4-1', 'dark', 'hoops', 9, 13, 27, 38, -1),
+  club(2, 'Basement Hustlers', 'BAS', '5-2-3', 'dark', 'hoops', 9, 13, 27, 38, -1),
   club(3, 'Haven Rascals', 'HAV', '3-5-2', 'light', 'plain', 11, 11, 33, 33, 0),
   club(4, 'Royal Sharks', 'ROY', '3-4-3', 'light', 'sash', 13, 9, 36, 29, 1),
   club(5, 'Alley Pips', 'ALL', '5-3-2', 'dark', 'stripes', 7, 15, 22, 43, -2),
-  club(6, 'Lunar Snake Eyes', 'LUN', '4-5-1', 'dark', 'halves', 12, 10, 35, 31, 0),
+  club(6, 'Lunar Snake Eyes', 'LUN', '3-3-4', 'dark', 'halves', 12, 10, 35, 31, 0),
   club(7, 'Molten Boxcars', 'MOL', '4-2-4', 'light', 'hoops', 10, 12, 30, 34, -1),
   club(8, 'Felt High Rollers', 'FEL', '4-3-3', 'dark', 'sash', 15, 7, 39, 25, 1),
-  club(9, 'Satin Antes', 'SAT', '4-5-1', 'light', 'halves', 8, 14, 25, 40, -1),
+  club(9, 'Satin Antes', 'SAT', '5-3-2', 'light', 'halves', 8, 14, 25, 40, -1),
   club(10, 'Polar Markers', 'POL', '4-4-2', 'light', 'plain', 11, 11, 31, 32, 0),
   club(11, 'Urban Pit Bosses', 'URB', '3-5-2', 'dark', 'plain', 12, 10, 34, 30, 1),
 ];

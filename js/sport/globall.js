@@ -25,7 +25,8 @@ export const RANGE = { gk: [1, 17], df: [3, 52], mf: [8, 92], fw: [48, 86] };
 // The formations a side can line up in: defenders-midfielders-forwards in front of the goalkeeper. The eleven are in
 // formation order (the goalkeeper, the defenders left to right, the midfielders, the forwards), so the same shirt can be
 // a midfielder in one match and a forward in the next.
-export const FORMATIONS = ['4-4-2', '4-3-3', '3-5-2', '4-5-1', '5-3-2', '3-4-3', '5-4-1', '4-2-4'];
+// Every unit fields at least two (and at most five): nobody plays a lone forward.
+export const FORMATIONS = ['4-4-2', '4-3-3', '3-5-2', '5-3-2', '3-4-3', '5-2-3', '4-2-4', '3-3-4'];
 const LINE_Y = { 1: [0.5], 2: [0.36, 0.64], 3: [0.2, 0.5, 0.8], 4: [0.14, 0.38, 0.62, 0.86], 5: [0.1, 0.3, 0.5, 0.7, 0.9] }, LINE_X = { df: 20, mf: 42, fw: 60 };
 // A side's lineup in a formation → { id, roles (each of the eleven's position), home (their places), df, mf, fw (who
 // plays where), trait (each player's own way of moving: how far they follow the ball up the field and across it, how

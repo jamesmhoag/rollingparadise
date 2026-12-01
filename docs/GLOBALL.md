@@ -34,7 +34,8 @@ The pitch is a grid of **zones**: five long (own box, own half, midfield, oppone
 ### The players
 
 Eleven a side: **a goalkeeper and ten outfield players in three units**, defenders, midfielders and forwards. **Each
-club plays its own formation**, every match: 4-4-2, 4-3-3, 3-5-2, 4-5-1, 5-3-2, 3-4-3, 5-4-1 or 4-2-4.
+club plays its own formation**, every match: 4-4-2, 4-3-3, 3-5-2, 5-3-2, 3-4-3, 5-2-3, 4-2-4 or 3-3-4. Every unit
+fields at least two players (and at most five): nobody plays a lone forward.
 Each plays their own range of the pitch, moving up with possession and back without it.
 
 | Position | Range |
@@ -213,8 +214,8 @@ Five angles across the pitch decide what a shot can aim at:
 3. **Order of a shot**: the miss roll first, then any block, then the goalkeeper's read.
 4. **Corners** as a faceoff: near post / penalty spot / far post against the defence crowding one.
 5. **Formations** belong to the clubs (GP-6): Burien Boogeys and Polar Markers 4-4-2, Paradise Rollers and Felt High
-   Rollers 4-3-3, Haven Rascals and Urban Pit Bosses 3-5-2, Lunar Snake Eyes and Satin Antes 4-5-1, Basement Hustlers
-   5-4-1, Alley Pips 5-3-2, Royal Sharks 3-4-3, Molten Boxcars 4-2-4. Which club has which was my pick; say if any
+   Rollers 4-3-3, Haven Rascals and Urban Pit Bosses 3-5-2, Alley Pips and Satin Antes 5-3-2, Basement Hustlers 5-2-3,
+   Royal Sharks 3-4-3, Lunar Snake Eyes 3-3-4, Molten Boxcars 4-2-4. Which club has which was my pick; say if any
    should swap. In the Book the winner is still drawn from the odds (GS-3), so a formation shapes how a club plays, not
    how often its ticket comes in.
 6. **Clubs**: a league of twelve clubs of mixed animals, rather than one animal to a team. Say if each club should be
