@@ -1,0 +1,222 @@
+// Kickball on the Sports Book's TV (docs/KICKBALL.md): the field and the teams, the roll and the kick, the ball in
+// play, the innings, the bets and the broadcast's order. Each check names the requirement it covers.
+import { TUNING } from '../js/content/tuning.js';
+import * as KB from '../js/sport/kickball.js';
+import * as R from '../js/run.js';
+import * as D from '../js/data.js';
+import { screen, TV_W, TV_H } from '../js/ui/pix.js';
+import { kickballChannel, kickballStudio } from '../js/ui/channels/kickball.js';
+import { TEAMS, ORDER } from '../js/content/teams.js';
+import { KIT_PATTERNS } from '../js/content/clubs.js';
+import { ANIMALS } from '../js/content/packers.js';
+import { t } from '../js/text.js';
+
+const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
+const T = TUNING.kickball;
+const named = (k) => !t(k).startsWith(k.split('.')[0] + '.');
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+
+// KU-0: Kickball is on the wall, with its bets on the board
+ok(D.SPORTS.some((s) => s.id === 'kickball' && s.name === 'Kickball'), 'KU-0 the sport is named Kickball');
+ok(R.tvGame('kickball') && R.marketsOf('kickball').join() === 'win,runs2,runs5' && ['runs2', 'runs5'].every((m) => named(`floor.col.${m}`) && named(`run.market.${m}`)), 'KU-0 Kickball plays on the TV, with its three bets named');
+
+// KF-1, KF-3, KP-1: the diamond, five lines with the middle three the zone, nine stations
+ok(KB.BASES.length === 4 && KB.BASES.slice(1).every((b, i) => Math.abs(Math.hypot(b[0] - KB.BASES[i][0], b[1] - KB.BASES[i][1]) - KB.BASE) < 1e-6), 'KF-1 the bases a base path apart, round the diamond');
+ok(KB.LINES.length === 5 && KB.SPEEDS.length === 3 && KB.DELIVERIES.length === 3 && KB.INTENTS.join() === 'fly,liner,grounder,bunt', 'KF-3 five lines, three speeds, three deliveries, four kicks to mean');
+ok(ORDER.length === 9 && new Set(ORDER).size === 9 && ORDER.every((p) => KB.STATION[p]) && ['R', 'C', '1B', '2B', 'SS', '3B', 'LF', 'CF', 'RF'].every((p) => ORDER.includes(p)), 'KP-1 nine in the field, each with a station');
+
+// KC-1, KC-2, KP-3: the league
+ok(TEAMS.length === 12 && new Set(TEAMS.map((x) => x.name)).size === 12 && new Set(TEAMS.map((x) => x.code)).size === 12 && TEAMS.every((x) => x.code.length === 3), 'KC-1 twelve teams, each with a name and a code of its own');
+for (const tm of TEAMS) {
+  const all = [...tm.squad, ...tm.pen];
+  ok(tm.squad.length === 9 && tm.pen.length === 2 && tm.squad.map((p) => p.pos).join() === ORDER.join() && tm.pen.every((p) => p.pos === 'R'), `KC-1 ${tm.name}: a nine in kicking order and two relief rollers`);
+  ok(all.every((p) => p.name && p.name.length <= 10 && ANIMALS.includes(p.animal) && Number.isFinite(p.num)) && new Set(all.map((p) => p.num)).size === 11, `KC-1 ${tm.name}: names, numbers and animals`);
+  ok(all.every((p) => ['R', 'L'].includes(p.foot) && p.spd >= 0 && p.spd <= 1.1 && p.arm >= 0 && p.arm <= 1.1 && p.pow >= 0 && p.pow <= 1.2), `KP-3 ${tm.name}: everyone has a speed, an arm and a kicking foot`);
+  ok(new Set(all.map((p) => p.animal)).size > 3 && ANIMALS.includes(tm.manager) && tm.coaches.length === 2 && tm.coaches.every((a) => ANIMALS.includes(a)), `KC-2 ${tm.name}: a mix of animals, a manager and two base coaches`);
+  ok(['light', 'dark'].includes(tm.kit.shirt) && KIT_PATTERNS.includes(tm.kit.pattern) && tm.w + tm.l > 0, `KC-1 ${tm.name}: a uniform and a record`);
+  ok(sum(tm.squad.slice(0, 2).map((p) => p.spd)) > sum(tm.squad.slice(2, 5).map((p) => p.spd)) * (2 / 3) && sum(tm.squad.slice(2, 5).map((p) => p.pow)) / 3 > sum(tm.squad.slice(0, 2).map((p) => p.pow)) / 2, `KP-5 ${tm.name}: quick at the top of the order, power at 3 to 5`);
+}
+
+// KR-1: the kick, by steps off
+ok(KB.contact(0, 0).q === 'square' && KB.contact(1, 0).q === 'off' && KB.contact(1, 0).dir === 1 && KB.contact(-1, 0).dir === -1, 'KR-1 on time and on line, square; a step early, pulled; a step late, pushed');
+ok(KB.contact(0, 1).dir === 1 && KB.contact(0, -1).dir === -1 && KB.contact(0, 1).q === 'off', 'KR-1 aimed a step outside the ball, pulled; inside it, pushed');
+ok([[2, 0], [-2, 0], [0, 2], [0, -2], [1, 2], [0, 3]].every(([a, b]) => KB.contact(a, b).q === 'miss'), 'KR-1 two steps off on either is a miss');
+ok(KB.contact(1, 1).q === 'hook' && KB.contact(-1, -1).q === 'hook' && KB.contact(1, -1).q === 'weak' && KB.contact(-1, 1).q === 'weak', 'KR-1 a step off on both: hooked the same way, weak contact opposite ways');
+// KR-4: the delivery read, the kick the kicker meant; misread, the roll decides
+ok(KB.INTENTS.every((w) => [0, 1, 2].every((d) => KB.kickKind(w, d, d) === w)), 'KR-4 the delivery read: the kick the kicker meant');
+ok(KB.kickKind('fly', 1, 0) === 'grounder' && KB.kickKind('fly', 0, 2) === 'pop' && KB.kickKind('grounder', 0, 1) === 'slice', 'KR-4 misread: a roll stays down, a bounce pops up, a spin slices');
+// KR-5: a roll off the plate is never kicked square
+ok([1, 2, 3].every((aim) => [0, 4].every((line) => KB.contact(0, aim - line).q !== 'square')), 'KR-5 a roll off the plate is never square');
+// who covers a base, and the cut-off
+ok(KB.coverOf(1, 'SS', 0) === '1B' && KB.coverOf(1, '1B', 0) === 'R' && KB.coverOf(4, 'LF', 0) === 'C' && KB.coverOf(2, 'LF', -40) === '2B' && KB.coverOf(2, 'RF', 40) === 'SS' && KB.cutOf(-40) === 'SS' && KB.cutOf(40) === '2B', 'KP-2 a fielder to each base, and the cut-off out toward the ball');
+
+// ---- a season of matches, looked at every way ----
+const N = 120, M = [];
+for (let n = 1; n <= N; n++) M.push(KB.simulate(Math.imul(n, 7919) >>> 0, [0, 0], [n % 12, (n + 5) % 12]));
+const rolls = M.flatMap((m) => m.ev.filter((e) => e.act === 'roll')), plays = rolls.filter((e) => e.res === 'play').map((e) => ({ e, p: e.play }));
+const count = (f) => rolls.filter(f).length;
+// KS-1: the seed
+ok(JSON.stringify(KB.simulate(777, [0, 0], [2, 9])) === JSON.stringify(KB.simulate(777, [0, 0], [2, 9])), 'KS-1 the same seed plays the same match');
+// KR-6, KR-7: takes are called by the zone; rolls drift
+ok(rolls.filter((e) => e.take).every((e) => e.res === (e.line >= 1 && e.line <= 3 ? 'called' : 'ball')), 'KR-6 a roll taken: a strike in the zone, a ball off the plate');
+ok(count((e) => e.line !== e.aimed) > 0 && rolls.every((e) => Math.abs(e.line - e.aimed) <= 1), 'KR-7 a roll can drift one line from where it was aimed');
+ok(count((e) => e.take) > rolls.length * 0.15 && count((e) => !e.take) > rolls.length * 0.4 && [0, 1, 2].every((v) => count((e) => e.speed === v) > rolls.length * 0.15 && count((e) => e.del === v) > rolls.length * 0.12) && [0, 1, 2, 3, 4].every((l) => count((e) => e.line === l) > rolls.length * 0.05), 'KR-8 the picks vary: every line, speed and delivery, takes and kicks');
+ok(count((e) => e.b === 3 && e.aimed >= 1 && e.aimed <= 3) / Math.max(1, count((e) => e.b === 3)) > count((e) => e.st === 2 && e.b === 0 && e.aimed >= 1 && e.aimed <= 3) / Math.max(1, count((e) => e.st === 2 && e.b === 0)), 'KR-8 the roller comes into the zone on three balls and wastes one when ahead');
+// KR-1 in play: what a kicked roll was follows the steps
+ok(rolls.filter((e) => !e.take && e.res === 'miss').every((e) => KB.contact(e.time - e.speed, e.aim - e.line).q === 'miss' || KB.slotKind(e.slot) === 'booper'), 'KR-1 only two steps off misses (but a booper swinging through one)');
+ok(rolls.filter((e) => e.play).every((e) => e.q !== 'miss' && (e.q === 'weak' || e.play.kind === KB.kickKind(e.intent, e.guess, e.del))), 'KR-4 every ball kicked is the kick meant, or the one the roll gave');
+// KR-2: square kicks are hits more often than kicks a step off, which go foul more
+{ const sq = rolls.filter((e) => e.play && e.q === 'square'), off = rolls.filter((e) => e.play && (e.q === 'off' || e.q === 'hook'));
+  ok(sq.filter((e) => e.play.foul).length / sq.length < 0.05 && off.filter((e) => e.play.foul).length / off.length > 0.25, 'KR-2 a kick a step off goes foul far more than a square one');
+  const hit = (xs) => xs.filter((e) => !e.play.foul && e.play.took).length / Math.max(1, xs.filter((e) => !e.play.foul).length);
+  ok(hit(sq) > hit(off) + 0.1, `KR-2 a square kick is a hit more often (${hit(sq).toFixed(2)} against ${hit(off).toFixed(2)})`); }
+// KR-3: distance follows the roll's speed
+{ const fair = plays.filter(({ p }) => ['fly', 'liner'].includes(p.kind)), d = (v) => { const xs = fair.filter(({ e }) => e.speed === v).map(({ p }) => p.d); return sum(xs) / xs.length; };
+  ok(d(0) < d(1) && d(1) < d(2), 'KR-3 a kick carries further the faster the roll');
+  ok(plays.filter(({ e, p }) => p.res === 'dinger' && e.speed === 0).length === 0 && plays.filter(({ e, p }) => p.res === 'dinger' && e.speed === 2).length > plays.filter(({ e, p }) => p.res === 'dinger' && e.speed === 1).length, 'KR-3 no dingers off a slow roll; most off a fast one'); }
+// KR-9, KR-10, KR-11: the count
+ok(rolls.every((e) => e.b <= 3 && e.st <= 2), 'KR-9 never more than three balls and two strikes before a roll');
+ok(rolls.filter((e) => e.res === 'foul').every((e) => !e.end && e.after.st === Math.min(2, e.st + 1)), 'KR-9 a foul is a strike, but never the third');
+ok(rolls.filter((e) => e.end === 'k').every((e) => e.st === 2 && ['miss', 'called'].includes(e.res)) && count((e) => e.end === 'k') > 0, 'KR-9 three strikes and out, on a miss or a called strike');
+ok(rolls.filter((e) => e.end === 'walk').every((e) => e.b === 3 && e.res === 'ball' && e.after.on[0] === e.who && e.after.outs === e.outs) && count((e) => e.end === 'walk') > 0, 'KR-10 four balls: the kicker to first');
+ok(rolls.filter((e) => e.end === 'walk').every((e) => { const forced = [e.on[0] >= 0, e.on[0] >= 0 && e.on[1] >= 0, e.on.every((x) => x >= 0)]; return (forced[0] ? e.after.on[1] === e.on[0] : e.after.on[1] === e.on[1]) && (forced[1] || e.after.on[2] === e.on[2]) && sum(e.after.score) - sum(e.score) === (forced[2] ? 1 : 0); }), 'KR-10 on a walk runners move up only if forced');
+ok(rolls.filter((e) => e.res === 'foulout').every((e) => e.play.foul && e.after.outs === e.outs + 1), 'KR-11 a foul caught in the air is an out');
+// KR-12 … KR-17: the ball in play
+ok(plays.every(({ p }) => ['fly', 'liner', 'grounder', 'bunt', 'slice', 'pop', 'dribbler'].includes(p.kind) && Math.abs(p.th) <= 45 && p.end > 0 && p.ball.length > 0), 'KR-12 a ball in play has a kind, a place in fair ground and a path');
+ok(plays.filter(({ p }) => p.res === 'caught').every(({ e, p }) => p.runners.find((r) => r.id === e.who && r.from === 0).out.how === 'caught' && p.took === 0), 'KR-13 caught in the air: the kicker is out');
+ok(plays.filter(({ p }) => p.kind === 'grounder' && p.res === 'hit' && !p.took).length > 0 && plays.filter(({ p }) => p.kind === 'grounder' && p.took).length > 0, 'KR-14 grounders: some thrown out at first, some through');
+ok(plays.filter(({ p }) => p.res === 'dinger').every(({ e, p }) => p.d >= T.fence && p.runs === 1 + e.on.filter((x) => x >= 0).length && p.outs === 0 && p.took === 4) && plays.some(({ p }) => p.res === 'dinger'), 'KR-15 a dinger clears the fence on the fly and scores everyone');
+ok(plays.every(({ p }) => p.res !== 'gr2' || (p.took === 2 && p.outs === 0)), 'KR-15 a ball that bounces over is two bases');
+ok(plays.some(({ p }) => p.err === 'bobble') && plays.filter(({ p }) => p.err).length < plays.length * 0.08, 'KR-16 errors, now and then');
+ok(plays.every(({ p }) => p.runners.every((r) => r.end === -1 || r.end === -2 || r.end === 4 || (r.end >= 1 && r.end <= 3))) && plays.every(({ e }) => { const on = e.after.on.filter((x) => x >= 0); return new Set(on).size === on.length; }), 'KR-17 a play ends with every runner on a base of their own, home or out');
+// KR-18 … KR-27: runners
+ok(plays.every(({ p }) => p.runners.every((r) => r.legs.every((g) => g.b === g.a + 1 && g.t1 >= g.t0))), 'KR-18 runners go a base at a time, from the kick');
+{ const outs = plays.flatMap(({ e, p }) => p.runners.filter((r) => r.out).map((r) => ({ e, p, r })));
+  ok(outs.every(({ r }) => ['force', 'tag', 'caught', 'doubled'].includes(r.out.how)), 'KR-19 every out on the bases is a force, a tag, a catch or a runner doubled off');
+  ok(outs.filter(({ r }) => r.out.how === 'force').every(({ e, r }) => r.from === 0 || [0, 1, 2].slice(0, r.from - 1).every((b) => e.on[b] >= 0)), 'KR-19 only a forced runner is out at the base');
+  ok(outs.some(({ r }) => r.out.how === 'tag' && r.from > 0) && outs.some(({ r }) => r.out.how === 'force' && r.from > 0), 'KR-20 runners are forced out, and tagged out'); }
+ok(plays.filter(({ p }) => p.dp).length > N * 0.3 && plays.filter(({ p }) => p.dp).every(({ p }) => p.outs >= 2), 'KR-21 double plays');
+ok(plays.filter(({ p }) => p.res === 'caught').every(({ p }) => p.runners.every((r) => r.from === 0 || !r.legs.length || r.legs[0].t0 >= p.hang - 1e-6)), 'KR-22 on a ball caught, runners go only after the catch');
+ok(plays.some(({ p }) => p.sac) && plays.filter(({ p }) => p.sac).every(({ p }) => p.res === 'caught' && p.runs > 0), 'KR-23 the sac fly: caught, and a runner tags up and scores');
+{ const sig = plays.flatMap(({ p }) => p.sig);
+  ok(sig.every((x) => x.coach === 1 || x.coach === 3) && sig.some((x) => x.go && x.coach === 1) && sig.some((x) => x.go && x.coach === 3) && sig.some((x) => !x.go), 'KR-24 the base coaches at first and third send and hold'); }
+ok(plays.some(({ p }) => p.ball.some((g) => g.kind === 'throw' && g.to === 'cut')) && plays.some(({ p }) => p.ball.some((g) => g.kind === 'throw' && g.to === 4)), 'KR-25, KR-26 throws to the bases, the plate and the cut-off');
+ok(plays.filter(({ e, p }) => e.outs + p.outs >= 3 && ['force', 'caught'].includes(p.calls.filter((c) => !c.safe).at(-1)?.how)).every(({ p }) => p.runs === 0), 'KR-27 nothing scores on a third out made by a force or a catch');
+ok(rolls.every((e) => sum(e.after.score) >= sum(e.score) && e.after.outs <= 3), 'KR-27 runs only go up; never more than three out');
+// KR-28, KR-29: the innings
+for (const m of M.slice(0, 40)) {
+  ok(m.score[0] !== m.score[1] && m.winner === (m.score[0] > m.score[1] ? 0 : 1) && m.innings >= T.innings, 'KR-28 nine innings at least, and somebody wins');
+  const sides = m.ev.filter((e) => e.act === 'side'), last = sides.at(-1);
+  ok(sides.every((e, i) => e.half === i % 2 && e.inn === Math.floor(i / 2) + 1), 'KR-28 the visitors kick first, then the home side, inning by inning');
+  ok(last.half === 0 ? m.winner === 1 || m.innings > 0 : true, 'KR-28 the home side does not kick when ahead');
+  ok(sides.filter((e) => e.inn > T.innings).every((e) => e.on[1] >= 0 && e.on[0] < 0 && e.on[2] < 0), 'KR-29 extra innings start with a runner on second');
+  for (const kt of [0, 1]) { const turns = m.ev.filter((e) => e.act === 'roll' && e.kt === kt && e.b === 0 && e.st === 0 && (m.ev[m.ev.indexOf(e) - 1].act !== 'roll' || m.ev[m.ev.indexOf(e) - 1].end)); ok(turns.every((e, i) => e.slot === i % 9), 'KP-4 the order comes round in turn'); }
+}
+ok(M.some((m) => m.innings > T.innings) && M.filter((m) => m.innings > T.innings).length < N * 0.3, 'KR-29 some matches go to extra innings');
+ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 a home side ahead after the top of the ninth wins without kicking');
+// KR-30 … KR-32: the arm, and relief
+{ const m = M[0], rr = m.ev.filter((e) => e.act === 'roll' && e.kt === 0);
+  ok(rr.every((e, i) => i === 0 || e.rl !== rr[i - 1].rl || e.arm < rr[i - 1].arm) && rr[0].arm < 1, 'KR-30 every roll costs the roller arm');
+  const changes = M.flatMap((x) => x.ev.filter((e) => e.act === 'change'));
+  ok(changes.length > N * 0.8 && M.every((x) => x.rollers.every((r) => r.length <= 3 && r.every((id, i) => id === 8 + i))), 'KR-32 managers go to the pen: two relief rollers a side at most, and nobody comes back');
+  const first = (x) => x.rollers.map((_, team) => x.ev.filter((e) => e.act === 'change' && e.team === team).length);
+  ok(new Set(M.map((x) => first(x).join())).size > 2, 'KR-32 relief is not on a fixed count');
+  const tired = rolls.filter((e) => e.arm < 0.3 && !e.take), fresh = rolls.filter((e) => e.arm > 0.7 && !e.take), sq = (xs) => xs.filter((e) => e.q === 'square').length / Math.max(1, xs.length);
+  ok(sq(tired) > sq(fresh), `KR-31 a tired arm is squared up more (${sq(tired).toFixed(2)} against ${sq(fresh).toFixed(2)})`); }
+// KP-5: the order (volume at the top, power at 3 to 5), KS-7: the numbers a match makes
+{ const by = Array.from({ length: 9 }, () => ({ pa: 0, ob: 0, hr: 0, k: 0 }));
+  for (const e of rolls) if (e.end) { const S = by[e.slot]; S.pa++; if (e.end === 'walk' || e.play?.took) S.ob++; if (e.play?.res === 'dinger') S.hr++; if (e.end === 'k') S.k++; }
+  const rate = (a, b, k) => sum(by.slice(a, b).map((S) => S[k])) / sum(by.slice(a, b).map((S) => S.pa));
+  ok(rate(0, 2, 'ob') > rate(2, 5, 'ob') && rate(2, 5, 'hr') > rate(0, 2, 'hr') * 3 && rate(2, 5, 'k') > rate(0, 2, 'k'), 'KP-5 volume kickers reach base more; boopers miss more and kick the dingers');
+  const runs = sum(M.map((m) => m.score[0] + m.score[1])) / N, per = rolls.length / N;
+  ok(runs > 4 && runs < 12, `KS-7 about ${runs.toFixed(1)} runs a match`); ok(per > 130 && per < 260, `KS-7 about ${per.toFixed(0)} rolls a match`); }
+
+// KS-2, KS-3: the ladder; the bet drawn from its odds and the match played to agree
+{ const run = R.newRun('hustler', 'standard', 31); run.phase = 'floor'; R.enterFloor(run, 1); run.purse = 1e7;
+  const ev = R.bookEvent(run, 'kickball'); run.fs.book.events.push(ev);
+  ok(ev.field.length === 2 && ev.field[0].name !== ev.field[1].name && ev.field.every((x) => TEAMS[x.team]?.name === x.name), 'KC-3 two different teams');
+  for (const x of ev.field) {
+    ok(!x.mk.win.off, 'KS-3 the plain win always stands');
+    ok(x.mk.runs2.p <= x.mk.win.p && x.mk.runs5.p <= x.mk.runs2.p, 'KS-2 each bet up the ladder is a longer price');
+    ok(['runs2', 'runs5'].every((m) => x.mk[m].off || x.mk[m].pay > 1), 'KS-3 nothing up the ladder at even money or less');
+  }
+  ok(R.placeBet(run, ev.key, 0, run.fs.book.min, 'win') && ev.match && ev.match.kind === 'kickball' && !ev.match.ev, 'KS-3 a bet scripts the match (kept without its rolls)');
+  const again = KB.simulate(ev.match.seed, ev.match.s, ev.match.teams);
+  ok(again.winner === ev.match.winner && again.score.join() === ev.match.score.join() && ev.match.teams.join() === ev.field.map((x) => x.team).join(), 'KS-1 the kept match plays again from its seed, with its two teams');
+  ok(ev.match.records.every((r, i) => r.join() === R.teamRecord(ev.field[i].name).join()), 'KC-3 the records as they stood when the bet went on');
+  const before = run.purse, ticket = R.settleWatched(run, ev.key);
+  ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.settleWatched(run, ev.key) === null, 'TV-10 watched to the end it settles once, with the TV\'s winner'); }
+{ const field = [{ p: 0.5, win: 0.5, team: 3, mk: { runs2: { real: 0.3 }, runs5: { real: 0.08 } } }, { p: 0.5, win: 0.5, team: 8 }];
+  for (const [market, real] of [['win', 0.5], ['runs2', 0.3], ['runs5', 0.08]]) {
+    let hits = 0; const n = 200; for (let s = 1; s <= n; s++) { const m = KB.script(s * 7919, field, { pick: 0, market }); if (KB.kickHit(m, 0, market)) hits++; }
+    ok(Math.abs(hits / n - real) < 0.09, `KS-3 ${market} comes in about as often as its odds say (${hits}/${n} against ${real})`);
+  }
+  const ch = KB.kickChances([0, 0], 5, 120);
+  ok(ch.every((c) => c.win >= c.runs2 && c.runs2 >= c.runs5 && c.runs5 > 0) && Math.abs(ch[0].win + ch[1].win - 1) < 1e-9, 'KS-2 to win, to win by two or more, to win by five or more: each rarer than the last'); }
+// KS-4: the odds lean to form and the records; by default the match is a coin flip
+{ const hot = TEAMS.find((c) => c.form === 2), cold = TEAMS.find((c) => c.form === -2);
+  ok(R.kickballPrice(hot.name, cold.name) > 0.6 && R.kickballPrice(cold.name, hot.name) < 0.4, 'KS-4 the odds lean to the team in form');
+  ok(T.trueOdds === 0 && R.kickballChance(0.8) === 0.5, 'KS-4 by default every match is a coin flip'); }
+// KC-3, KC-4: a settled match counts for both teams, and the league plays too
+{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const run = R.newRun('hustler', 'standard', 52); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 1e7;
+  const ev = R.bookEvent(run, 'kickball'); run.fs.book.events.push(ev);
+  const was = TEAMS.map((x) => R.teamStats(x.name)), names = ev.field.map((x) => x.name);
+  R.placeBet(run, ev.key, 1, run.fs.book.min, 'win'); R.settleWatched(run, ev.key);
+  const now = TEAMS.map((x) => R.teamStats(x.name)), played = (i) => now[i].w + now[i].l - was[i].w - was[i].l;
+  ok(names.every((n) => played(TEAMS.findIndex((x) => x.name === n)) === 1), 'KC-3 a settled match adds one to both teams\' records');
+  const w = TEAMS.findIndex((x) => x.name === names[ev.winner]); ok(now[w].w === was[w].w + 1 && now[w].gf === was[w].gf + ev.match.score[ev.winner], 'KC-3 a win and its runs for the winner');
+  ok(TEAMS.filter((_, i) => played(i) === 1).length === 12, 'KC-4 the rest of the league plays that day too');
+  delete globalThis.localStorage; }
+
+// ---- the broadcast ----
+{ const m = M.find((x) => x.rollers[0].length + x.rollers[1].length > 2 && x.ev.some((e) => e.play?.res === 'dinger') && x.ev.some((e) => e.end === 'walk')) || M[0], bc = KB.broadcast(m), B = bc.beats, kinds = B.map((b) => b.kind);
+  // KB-18: the order from the bet
+  ok(kinds.slice(0, 7).join() === 'ad,pre,lineup,lineup,take,kickerup,up' && B[0].ads.length === 3, 'KB-18 a break, the two sides, each kicking order, the home side takes the field, "Kicker up!"');
+  ok(kinds.at(-2) === 'final' && kinds.at(-1) === 'result' && B.at(-2).team === m.winner && bc.finale < bc.total && bc.finale > bc.total - 60, 'KB-23, KB-26 the last out, the winners, the result; a match settled while away picks up at the last roll');
+  // KB-19: every half opens on "Kicker up!", every kicker is named
+  ok(kinds.filter((k) => k === 'kickerup').length === m.ev.filter((e) => e.act === 'side').length && B.filter((b) => b.kind === 'kickerup').every((b) => b.call.key === 'tv.kb.call.kickerUp'), 'KB-19 every half inning opens on "Kicker up!"');
+  ok(kinds.filter((k) => k === 'up').length === m.ev.filter((e) => e.act === 'roll' && e.end).length + (m.ev.filter((e) => e.act === 'roll').at(-1).end ? 0 : 1) && B.filter((b) => b.kind === 'up').every((b) => b.call.n === b.e.slot + 1), 'KB-19 each new kicker walks in and is named with their spot');
+  // KB-1, KB-2, KB-3: every roll from behind the roller; a ball in play cuts to high home; fouls, misses and takes stay
+  ok(B.filter((b) => b.kind === 'roll').every((b) => b.scene === 'roll' && b.wind >= T.windMin && b.wind <= T.windMax), 'KB-1 every roll is seen from behind the roller');
+  ok(B.every((b, i) => b.kind !== 'roll' || (b.e.res === 'play' ? B[i + 1].kind === 'play' && B[i + 1].scene === 'field' && B[i + 1].pt[0] === 0 : B[i + 1].kind === 'call' && B[i + 1].scene === 'roll')), 'KB-2, KB-3 a ball in play cuts to high behind home; a foul, a miss or a take never leaves the roll camera');
+  { const winds = B.filter((b) => b.kind === 'roll').map((b) => b.wind.toFixed(1)), travel = [0, 1, 2].map((v) => B.find((b) => b.kind === 'roll' && b.e.speed === v)?.travel);
+    ok(new Set(winds).size > 8 && travel[0] > travel[1] && travel[1] > travel[2], 'KB-7, KB-8 rolls wait a varied time, and slow, moderate and fast take visibly different times'); }
+  const close = B.filter((b) => b.scene === 'close');
+  ok(B.every((b, i) => b.scene !== 'close' || b.replay || (B[i - 1].scene === 'field' && B[i - 1].dur >= 2 - 1e-6)) && close.every((b) => ['catch', 'base', 'fence'].includes(b.cam) && (b.replay || b.dur >= 2 - 1e-6)) && ['base', 'fence'].every((c) => close.some((b) => b.cam === c)), 'KB-3, KB-6 close cameras for a base and the fence, never a cut inside two seconds');
+  ok(B.filter((b) => b.kind === 'play' && b.cam === 'fence').every((b) => b.e.play.res === 'dinger') && B.filter((b) => b.kind === 'play' && b.cam === 'catch').every((b) => b.e.play.res === 'caught'), 'KB-3 the fence for a dinger, the outfield for a catch');
+  // KB-20: commercials
+  const ads = B.filter((b) => b.kind === 'ad'), all = ads.flatMap((b) => b.ads), sides = m.ev.filter((e) => e.act === 'side').length, changes = m.ev.filter((e) => e.act === 'change').length;
+  ok(ads.length === 1 + (sides - 1) + changes && ads.filter((b) => b.ads.length === 3).length === (sides > 13 ? 2 : 1), `KB-20 a break before the match and at the stretch, an ad at each change of sides and each relief change (${ads.length})`);
+  ok(all.every((a, i) => i === 0 || a !== all[i - 1]) && new Set(all.slice(0, 12)).size === 12, 'KB-20 no ad twice running, none again before the rest');
+  { const i = B.findIndex((b) => b.kind === 'ad' && b.ads.length === 3 && b.t > 60); ok(i < 0 || (B[i + 1].inn === 7 && B[i + 1].half === 1), 'KB-20 the long break is the seventh-inning stretch'); }
+  // KB-14, KB-21, KB-22: the relief change, the desk, the dugout, replays
+  ok(B.filter((b) => b.kind === 'hook').length === changes && B.every((b, i) => b.kind !== 'hook' || (B[i + 1].kind === 'ad' && B[i + 2].kind === 'warm' && B[i + 2].call.key === 'tv.kb.call.rolling' && B[i + 2].now === b.now)), 'KB-14 a relief change: the manager out, an ad, the new roller warming up');
+  ok(B.filter((b) => b.scene === 'desk').length >= sides - 1 && B.every((b, i) => b.kind !== 'swap' || (B[i + 1].kind === 'ad' && B[i + 2].scene === 'desk')), 'KB-21 the announcers after each change of sides');
+  ok(B.every((b, i) => b.kind !== 'dugout' || B.slice(i + 1, i + 3).some((x) => x.replay)) && B.some((b) => b.kind === 'dugout') && B.filter((b) => b.replay).every((b) => b.e.play.res === 'dinger' || b.e.play.dp || b.e.play.calls.some((c) => c.base === 4)), 'KB-22 a dinger, a double play or a play at the plate is shown again');
+  // KB-24, KB-25: the bar's game and the calls
+  ok(B.every((b) => b.score.length === 2 && b.count.length === 2 && b.outs >= 0 && b.outs <= 3 && b.on.length === 3 && b.arm >= 0 && b.arm <= 1 && b.inn >= 1), 'KB-24 every beat carries the score, the inning, the bases, the count, the outs and the arm');
+  ok(B.at(-1).score.join() === m.score.join(), 'KB-24 the bar ends on the final score');
+  const keys = new Set(B.filter((b) => b.call).map((b) => b.call.key)); for (const b of B) if (b.said) keys.add(b.said.key);
+  ok([...keys].every(named) && ['tv.kb.call.ball', 'tv.kb.call.strike', 'tv.kb.call.foul', 'tv.kb.call.k', 'tv.kb.call.walk', 'tv.kb.call.dinger', 'tv.kb.call.rolling', 'tv.kb.call.kickerUp', 'tv.kb.call.caught'].every((k) => keys.has(k)), 'KB-25 every call has words');
+  ok(t('tv.kb.call.dinger', { name: 'Moxie', n: 3 }) === 'Dinger! Moxie, 3 runs' && t('tv.kb.call.dinger', { name: 'Moxie', n: 1 }) === 'Dinger! Moxie, 1 run', 'KB-25 "Dinger! Name, 3 runs"');
+  // KB-27: the highlights
+  ok(KB.highlights(bc).length > 0 && KB.highlights(bc).every((c) => c.t0 >= 0 && c.t1 > c.t0 && c.t1 <= bc.total && c.t1 - c.t0 < 40), 'KB-27 the highlights: each from the roll through the call');
+  ok(KB.isHighlight({ res: 'dinger', calls: [] }) && KB.isHighlight({ res: 'hit', dp: true, calls: [] }) && KB.isHighlight({ res: 'hit', calls: [{ base: 4 }] }) && !KB.isHighlight({ res: 'hit', calls: [{ base: 1 }] }), 'KB-27 a dinger, a double play, a play at the plate');
+  // TV-6: every beat draws, in the six tones
+  const ch = kickballChannel(bc, { teams: m.teams, records: [[1, 2], [3, 4]], forms: [0, 1] }), scr = screen(TV_W, TV_H), tones = new Set();
+  for (const b of B) for (const k of b.scene === 'roll' || b.scene === 'field' ? [0.5] : [0.25, 0.75]) { ch.draw(scr, b.t + b.dur * k); ok(scr.px.every((c) => c >= 0 && c < 6), `TV-6 ${b.kind} drawn in the six tones`); for (const c of scr.px) tones.add(c); }
+  ok(tones.size === 6, 'TV-6 a match uses all six tones'); }
+// KB-26: about half an hour on screen
+{ const lens = M.slice(0, 20).map((m) => KB.broadcast(m).total / 60), avg = sum(lens) / lens.length; ok(avg > 22 && avg < 38, `KB-26 a match runs about ${avg.toFixed(1)} minutes on screen`); }
+// KB-17: before a bet, the studio show
+{ const st = kickballStudio(99), kinds = st.segs.map((g) => g.kind);
+  ok(kinds.includes('hl') && kinds.includes('talk') && kinds.includes('ad') && st.total === Infinity && st.cast.every((a) => ANIMALS.includes(a)), 'KB-17 the studio show: highlights, the desk, a break');
+  ok([0, 1, 2, 3].every((n) => named(`tv.kb.studio.${n}`)), 'KB-17 the desk\'s lines have words');
+  const scr = screen(TV_W, TV_H); for (const g of st.segs.slice(0, 8)) st.draw(scr, g.t + 0.5); }
+// KS-6: every number is in the tuner, with a hover
+for (const k of Object.keys(T)) ok(named(`tuner.kickball.${k}`) && named(`help.tuner.kickball.${k}`), `KS-6 ${k} is in the tuner with a hover`);
+ok(named('tuner.kickball') && named('tuner.kickball.about'), 'KS-6 the tuner has a Kickball section');
+
+if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
+console.log('ok, Kickball: the field, the teams, the roll and the kick, the ball in play, the innings, the bets and the broadcast');

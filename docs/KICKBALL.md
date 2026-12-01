@@ -1,0 +1,305 @@
+# Kickball
+
+The Sports Book's **Kickball**: baseball's rules played with the feet and a rolled, bouncy ball. Nine a side, nine
+innings, on the same TV as Prize Packing, FastCar and Globall (docs/SPORTS-TV.md; Stage 1 holds for it). Same 160×120
+picture, same six tones, same CRT, same low-res pixel style. The heart of it is a faceoff like Packing's: the roller
+picks a roll, the kicker picks a kick at the same time, and how well the kicker read it decides what comes off the
+foot. After that it is a ball, nine fielders and up to four runners, each with a place on the field, and a lot of small
+situations: forces and tags, sac flies, double plays, cut-offs, base coaches sending or holding.
+
+Each requirement has an ID and says how to check it. **Auto** means `npm test` checks it (`tests/kickball.mjs`);
+**Report** means the balance report prints it (`npm run report:kickball`); **Lab** means open `tv.html` (Kickball:
+match / Kickball: studio; the list beside the set jumps to any roll, play, relief change or card) and look; **Game**
+means play it in the Sports Book.
+
+Where it lives: the rules and the broadcast's beats in `js/sport/kickball.js`, the pictures in
+`js/ui/channels/kickball.js`, the teams and players in `js/content/teams.js`, the numbers in `js/content/tuning.js`
+(`kickball`), the Book's side in `js/run.js` (the league it shares with Globall's).
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KU-0 | Kickball has its own set on the Book's wall, labelled with the sport and its line; its test card is replaced by the game. | Auto · Game |
+
+## Stage 11 — The field and the teams
+
+### The field
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KF-1 | The field: home plate, first, second and third base on a diamond (60 units a side), the roller's strip in the middle, foul lines out to the fence, the infield dirt and the outfield grass, an outfield fence with its foul poles, the on-deck circle, a coach's box at first and at third, a dugout on each side. Every player and the ball has a place on it. | Auto · Lab |
+| KF-2 | Fair ground is between the foul lines. The field is read as **left, centre, right**, and by depth: **infield, shallow outfield, deep outfield, over the fence**. | Auto |
+| KF-3 | The plate has **five lines** across it: off the plate inside, **inside, middle, outside**, off the plate outside. The middle three are **the zone**. | Auto |
+
+### The nine in the field
+
+| Position | Job |
+| --- | --- |
+| **Roller** | Rolls from the strip; fields what comes back at them; covers first or home when that fielder has the ball |
+| **Catcher** | Behind the plate; fields a bunt; takes the throw home and makes the tag |
+| **First, second, shortstop, third** | Get to grounders and throw the kicker out; turn the double play; when the ball is past them, go to a base or out as the cut-off |
+| **Left, centre, right** | Run down flies and catch them; stop grounders that got through; throw to the cut-off or the base |
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KP-1 | Nine in the field: roller, catcher, four infielders, three outfielders, each at their station before every roll. | Auto |
+| KP-2 | On a ball in play whoever can get to it soonest goes for it; the others go where the situation sends them: a fielder to each base a throw is coming to, the shortstop or second baseman out as the cut-off on a ball to the outfield (the other covers second), first and third to their bases. | Auto · Lab |
+| KP-3 | Every player has **speed** (running the bases, getting to a ball), an **arm** (how fast a throw travels), **power** (how far a kick carries) and a **kicking foot** (right or left: a right-footer pulls to left field, a left-footer to right). | Auto |
+
+### The order
+
+Nine kickers, in an order set before the match and never changed (a relief roller takes the old roller's place in it).
+
+| Spot | Kicker | How they play it | What they want to do with it |
+| --- | --- | --- | --- |
+| 1–2 | **Volume kickers**: quick, get on base | Hedge: guess moderate and middle more, so they are rarely more than a step off and nearly always put it in play; then outrun the throw | A hard liner or a grounder, now and then a bunt |
+| 3–5 | **Boopers**: swing hard for the fence | Guess fast more and swing through it: more misses, but a square kick carries further and leaves the yard more often | A deep fly, or a liner |
+| 6–9 | The rest of the order | Plain kickers; the roller kicks ninth | A grounder or a liner, now and then a bunt |
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KP-4 | The order is fixed for the match and comes round in turn, carrying on from inning to inning; the next kicker waits **on deck**. | Auto |
+| KP-5 | Volume kickers (1–2) put more balls in play and reach base more; boopers (3–5) miss more and hit further, with the most dingers. The report shows on-base and slugging by spot in the order. | Auto · Report |
+
+### The teams
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KC-1 | A league of twelve teams (`js/content/teams.js`), each with a name, a three-letter code, a uniform (light or dark, a pattern), a nine with names, numbers, positions and a kicking order, **two relief rollers**, a manager and two base coaches, and a record (won, lost, runs for and against) and form. | Auto |
+| KC-2 | Every player, coach and manager is one of the twelve animals; a team mixes them. | Auto |
+| KC-3 | A match puts up two different teams; the second is at home (kicks second). A settled match adds to both records, kept in this browser across runs; the record before the match is shown as it stood when the bet went on. | Auto |
+| KC-4 | The league: whenever a Kickball match settles, and on every new floor, the other teams play too, so records drift apart. | Auto |
+
+## Stage 12 — The rules
+
+### The roll and the kick
+
+Every roll, the roller and the kicker pick at the same time.
+
+The **roller** picks a **line** (one of the five, KF-3), a **speed** (**slow, moderate, fast**) and a **delivery**
+(**roll, spin, bounce**). The **kicker** picks to **take** it (no kick), or to kick: an **aim** (inside, middle,
+outside), a **timing** (slow, moderate, fast), a **guess at the delivery**, and **what they want to do with it**: a
+**deep fly**, a **hard liner**, a **grounder** or a **bunt** (by their spot in the order, above).
+
+**The timing and the aim** decide how well it is hit. How far off the kicker was, in steps, on each:
+
+| Timing | What happens |
+| --- | --- |
+| Right | On time |
+| One step early (kicked fast at a moderate, moderate at a slow) | **Ahead**: hooked, **pulled** |
+| One step late (kicked moderate at a fast, slow at a moderate) | **Behind**: **pushed** the opposite way |
+| Two steps (fast at a slow, slow at a fast) | **Miss** |
+
+| Aim | What happens |
+| --- | --- |
+| Right | On line |
+| One step outside the ball (aimed outside, rolled middle; aimed middle, rolled inside) | **Pulled** |
+| One step inside the ball (aimed inside, rolled middle; aimed middle, rolled outside) | **Pushed** |
+| Two steps or more (aimed outside, rolled inside; aimed inside, rolled outside) | **Miss** |
+
+Together:
+
+| | Aim right | Aim one off | Aim two off |
+| --- | --- | --- | --- |
+| **Timing right** | **Square**: a good kick to an empty place in the field | **Off**: pulled or pushed | Miss |
+| **Timing one off** | **Off**: pulled or pushed | Both the same way: **hooked hard**, nearly always foul. Opposite ways: they cancel into **weak contact**, a dribbler or a pop-up | Miss |
+| **Timing two off** | Miss | Miss | Miss |
+
+**The delivery** decides what kind of kick it is:
+
+| Kicker's guess | The kick |
+| --- | --- |
+| Right | The one they wanted: a deep fly, a hard liner, a grounder or a bunt |
+| Wrong, and it was a **roll** | A **grounder** (it stays down) |
+| Wrong, and it was a **bounce** | A **pop-up** (it comes up off the foot); hit square, a blooper over the infield |
+| Wrong, and it was a **spin** | A **slice**: a soft liner curling toward the pull side, and the foul line |
+
+Either way the kick is still square, off, hooked or weak by the timing and the aim.
+
+**The speed** of the roll decides how far it goes:
+
+| Rolled | A square kick goes | An off kick goes |
+| --- | --- | --- |
+| **Slow** | Infield to shallow outfield; never over the fence | Infield |
+| **Moderate** | Anywhere to the deep outfield, with a chance of a dinger | Infield to shallow outfield |
+| **Fast** | Deep; the best chance of a dinger | Anywhere short of the fence |
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KR-1 | Roller and kicker pick at once: line, speed and delivery against take, or aim, timing, a guess at the delivery and a kick in mind; the contact resolved by steps off as in the tables. | Auto |
+| KR-2 | A **square** kick is placed away from the fielders (a fly or a liner where nobody is, a grounder through a gap): mostly a hit. An **off** kick goes to its pull or push side, toward a fielder more often than not, and foul more often the nearer the line it heads: more fouls and fielded balls. | Auto · Report |
+| KR-3 | Distance follows the roll's speed as in the table: slow stays in to shallow outfield, moderate reaches the full outfield with a chance of a dinger, fast is where the dingers come from. A booper's fly or liner carries further. | Auto · Report |
+| KR-4 | **The delivery**: guessed right, the kick is the one the kicker meant (deep fly, hard liner, grounder or bunt, by their spot in the order); guessed wrong, the roll decides it (roll: a grounder; bounce: a pop-up; spin: a slice). Spin and bounce are harder to control (KR-7) and cost more arm (KR-30). | Auto |
+| KR-5 | A kick at a roll off the plate is never square: at best one step off (pulled or pushed), otherwise a miss. | Auto |
+| KR-6 | **Take**: a roll in the zone is a **called strike**; a roll off the plate is a **ball**. The umpire calls it. | Auto |
+| KR-7 | **Control**: a roll can drift one line from where it was aimed (an outside roll drifts off the plate, a wasted one drifts in), more often when fast, spun or bounced, and as the arm tires. | Auto |
+| KR-8 | The picks lean to the situation and the player, never always the same: the roller wastes one more when ahead in the count and comes into the zone on three balls, goes slow more to boopers and with runners in scoring position; the kicker takes more when ahead and kicks more on two strikes; with a runner on third and fewer than two out, more try to lift it (the sac fly). | Auto (spread) |
+
+### The count
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KR-9 | A miss and a called strike are each a strike; **three strikes** and the kicker is out. A **foul** is a strike too, but never the third: on two strikes a kicker can foul them off for as long as they can. | Auto |
+| KR-10 | **Four balls** and the kicker takes first base; runners move up only if forced. | Auto |
+| KR-11 | A foul kicked in the air and caught is an out. | Auto |
+
+### The ball in play
+
+A ball in play is run a twentieth of a second at a time. The ball, every fielder and every runner has a place, and
+moves by its speed. Who gets there first decides it; where it is close, a roll does.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KR-12 | A kick comes off as a **fly**, a **liner**, a **grounder** or a **bunt** (the kicks meant), or a **pop-up**, a **slice** or a **dribbler** (the ones a roll or weak contact gives), to a place on the field (an angle and a distance). | Auto |
+| KR-13 | **Caught in the air** (off the foot, before it bounces), in the infield or the outfield: the kicker is out. Whether it is caught is how long it hangs against how long the nearest fielder needs. | Auto |
+| KR-14 | **A ball on the ground**: whoever can cut it off soonest fields it (harder the faster it was kicked and the wider of them it runs), then throws to first, ball against runner. Not cut off in the infield: it is through to the outfield. | Auto |
+| KR-15 | **A dinger**: a fair fly or liner over the outfield fence without bouncing scores the kicker and every runner on base. A ball that lands near the fence and bounces over is two bases for everyone. | Auto |
+| KR-16 | **Errors**, now and then: a bobble (about a second lost) or a wild throw (every runner takes one more base). | Auto · Report |
+| KR-17 | The play ends when the ball is held, nobody is between bases, and no coach sends anyone; then the next kicker is up. | Auto |
+
+### Runners
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KR-18 | Runners stay on their base until the ball is kicked: no leading off, no stealing. A runner who is not forced edges off while the ball is on the ground. | Auto |
+| KR-19 | **Forced**: a runner must go to the next base when the kicker, or a forced runner behind them, is coming to theirs. A forced runner (and the kicker at first) is out when the ball is held on the base ahead of them. A force this close either way is the umpire's call. | Auto |
+| KR-20 | **Not forced**: the runner must be **tagged** with the ball, which takes a moment longer. Put the kicker or a runner behind out, and the force is off everyone ahead. | Auto |
+| KR-21 | **The double play**: a grounder with a force on, thrown to the lead base and on to first, both in time. With two out the fielder takes the surest out instead. | Auto |
+| KR-22 | **A ball in the air**: runners wait part-way. Caught, they are back on their bases and may tag up; a liner snagged in the infield now and then doubles a runner off. Dropped, everyone forced runs and the coaches look at the rest. | Auto |
+| KR-23 | **The sac fly**: on a fly caught deep enough, a runner tags up and goes; the fielder throws to that base (third, home or second) to get them. | Auto |
+| KR-24 | **The base coaches**: for a runner on a base with the next one open, the coach (the first-base coach for the run to second, the third-base coach for third and home) picks **send** or **hold**, by how far the ball is from that base against how fast the runner is, read imperfectly; bolder with two out. They look again whenever the ball changes hands. | Auto |
+| KR-25 | **The throw**: the fielder with the ball picks where it goes: the base ahead of the lead runner if there is a good chance of them, else the surest out, else nowhere. Thrown where a runner is going: a play at the base, ball against runner (tag or force). Thrown elsewhere: that runner is safe, and the coaches may send again (a runner going on the throw). Now and then the fielder picks the wrong base. | Auto |
+| KR-26 | **The cut-off and the relay**: a long throw from the outfield goes to the cut-off, who relays it to the base where there is a play, or holds it and the runners stop. With no time for that, it goes straight through, a little slower for the distance. | Auto |
+| KR-27 | A run scores when a runner reaches home safely. No run scores on a play whose third out is a force, a catch, or the kicker out before first; on a tag, only what crossed before it. | Auto |
+
+### Innings and the result
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KR-28 | **Nine innings**, each team kicking until three are out; the visitors first. The home team does not kick in the ninth if ahead, and wins the moment it goes ahead in the ninth or later. | Auto |
+| KR-29 | Level after nine: extra innings until one is ahead at the end of an inning; from the tenth each half starts with a runner on second. | Auto |
+
+### The roller's arm
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KR-30 | Every roll costs the roller **arm**: fast more than moderate more than slow, spin and bounce more than a plain roll. | Auto |
+| KR-31 | As the arm goes, kickers get better kicks: control drifts more (KR-7), every read is better (the zone, the line, the speed, the delivery), and a kick one step off is sometimes hit square anyway. | Auto · Report |
+| KR-32 | **The relief roller**: the manager may bring one in between kickers, a fresh arm; the old roller is out of the match. Two a team. Manager AI: by the arm left, or the runs just given up on a tiring arm; not on a fixed roll count. | Auto (spread) |
+
+### Fairness, the seed and the bet
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KS-1 | The same seed and the same two teams always play the same match (watching and not watching agree). | Auto |
+| KS-2 | **Escalating bets** on a team, each a longer price than the one before: **to win**; **to win by 2 runs or more**; **to win by 5 or more**. | Auto · Game |
+| KS-3 | Whether the bet comes in is drawn from its posted odds when it is placed, and the match is played out to agree (who wins, and by how many). A bet that would pay even money or less is not offered, but the plain win always stands. | Auto |
+| KS-4 | The odds lean to form and the records, as Globall's do; by default every match is a coin flip and the odds are the House's price (tuner). | Auto |
+| KS-5 | The odds board: a row for each team, columns Win, By 2, By 5. | Game |
+| KS-6 | Every number in Stages 11–12 is in the Gameplay tuner (Build → Tuner → Kickball). | Auto (hovers) |
+| KS-7 | Matches score like a ball game: the report prints runs, hits, walks, strikeouts, fouls, dingers, double plays, sac flies, errors, rolls and relief changes a match, how often it goes to extras, and on-base and slugging by spot in the order; the rules are tuned from it. | Report |
+
+## Stage 13 — The broadcast
+
+### Cameras
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KB-1 | **The roll camera**: every roll is seen from behind the roller, the standard pitch shot (out in centre field, a little to one side, looking in over the roller's shoulder at the kicker, the catcher and the umpire). The roller near and big with their back to us, the plate group smaller beyond, the next kicker on deck at the edge, the crowd behind the backstop. | Auto · Lab |
+| KB-2 | **The kick camera**: the moment the ball is kicked into play, cut to high in the stands behind home plate, the whole diamond below; it follows the ball and the runners (across a little, and up when the ball is deep). | Auto (order) · Lab |
+| KB-3 | **Cutting on a play**: from there the director cuts to one close camera for the moment of the play: the outfield for a fly and its catch, a base for a close throw (first, or the plate), the fence for a dinger; and back to high home after. A foul, a miss or a take never leaves the roll camera. | Auto (order) · Lab |
+| KB-4 | **Scale for each camera**: on the roll camera actors are big enough for every pose to read (the wind-up, the kick, the umpire's call); from high home they are a few pixels, plain, the two uniforms light and dark, the ball always visible (its shadow under it in the air); the close cameras show players in full uniform with their animal heads. | Lab |
+| KB-5 | **The announcers' view**: the two announcers at the desk, the field behind them bright and washed out (the lightest tones only), the players still made out where the situation has them: the fielders at their stations, the runners on their bases, the coaches and the kicker on deck. | Lab |
+| KB-6 | No cut within 2 seconds of the last except for the kick; the picture moves smoothly through a play (runners and the ball glide). | Auto · Lab |
+
+### The actors
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KB-7 | **Roll looks**: a wind-up and release for each delivery (the low bowl, the side-arm flick for a spin, from up high for a bounce); the wait before each roll varied, the roller shifting on the strip, so two rolls rarely look the same. | Auto (spread) · Lab |
+| KB-8 | **The ball's roll**: it reads as what it is on the way in: straight along the ground, curving for a spin, hopping for a bounce; slow, moderate and fast take visibly different times; its line across the plate shows. | Auto · Lab |
+| KB-9 | **Kicks**: the take (the foot stays down, watches it by); the kick (on their toes, two steps into it, the swing, the follow-through); the miss (swings through, pulls up); strike three (hands on head); the walk (trots off to first). | Lab |
+| KB-10 | **The umpire**, behind the catcher in a light shirt: "Kicker up!" (an arm up); the strike call (the punch); strike three (the big one, again and again); ball (stays down; ball four, a point to first); foul (both arms up); and at a base in the close-up, out (the fist) or safe (arms out flat). The call lands a moment after the ball. | Lab |
+| KB-11 | **Fielding**, at each camera's scale: from high home the scoop, the jump under a fly, the dive, the throw; close up, under a fly with both hands up, the dive for one nearly down, the stretch for a throw at a base, back to the fence and out of room. | Lab |
+| KB-12 | **Runners**: the run, the slide into a base where there is a play, through the bag at first; out or home, away to their dugout. | Lab |
+| KB-13 | **The base coaches** in their boxes signal every send and hold: the windmilled arm for go, both hands up for stop. | Auto (signals) · Lab |
+| KB-14 | **The dugouts**: on the field, each side's, its bench up for its own big moments; after a dinger the dugout itself, the side up off the bench and the manager at the rail. **A relief change**: the manager walks out, the roller walks off with their hands on their head, the relief roller jogs in and warms up. | Auto (order) · Lab |
+| KB-15 | **The crowd** rises on a kick into play, a catch, a play at the plate and a dinger. | Lab |
+| KB-16 | Everyone has an animal head, of the twelve, drawn as part of the body like Packing's; nobody is ever still (the roller shifting, the kicker on their toes, the kicker on deck); transitions between poses animate in a few low-res frames. | Auto (cast) · Lab |
+
+### The match, start to finish
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KB-17 | Before a bet, the set shows the studio show, round and round, as Packing's: highlights from around the league (dingers, double plays, plays at the plate; marked Highlights, Replay), the announcers at the desk, a commercial break. A bet cuts to the match, which opens on its commercials. | Auto (order) · Lab · Game |
+| KB-18 | **Pre-match**: a commercial break; the two teams introduced with their records and form; each kicking order on a card; the home team taking the field; the umpire's "Kicker up!" | Auto (order) · Lab |
+| KB-19 | **Every half inning** opens on "Kicker up!"; each new kicker walks in from the on-deck circle and is named with their spot in the order. | Auto (messages) · Lab |
+| KB-20 | **Commercials**: a break of three ads before the match and at the seventh-inning stretch; one ad at each change of sides, with the teams swapping over before it; one ad during a relief change. No ad twice running, none again until the rest have been shown. | Auto |
+| KB-21 | **The announcers' view** (KB-5) after each change of sides, briefly, and after a dinger. | Auto (order) · Lab |
+| KB-22 | **Replays**: a dinger, a double play or a play at the plate is shown again from the other camera (marked Replay) before the next kicker; the bar stays live. | Auto (order) · Lab |
+| KB-23 | The end: the last out or the winning run, the winners out and jumping, a loser sat on the grass, the result. | Auto (order) · Lab |
+
+### On screen
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| KB-24 | **The score bar** along the top: the two teams by three-letter code and their runs (the side kicking brighter); the inning with an arrow up for the top, down for the bottom; a small diamond with the occupied bases lit; the count (balls–strikes) and the outs; the roller's arm as a short bar. | Auto · Lab |
+| KB-25 | Calls under it: "Ball", "Strike", "Foul", "Ball four: *Name* walks", "Strike three: *Name* is out", "*Name* kicks to left", "*Name* lays one down", "Caught by *Name*", "*Name* dives and has it!", "Safe at first", "Out at second", "Double play", "Sac fly: *Name* scores", "Dinger! *Name*, 3 runs", "Now rolling: *Name*", "Kicking 4: *Name*", "Kicker up!". | Auto (messages) · Lab |
+| KB-26 | A match runs some 30 minutes on screen with its breaks. Nobody has to watch it all: play a table and the ticket settles after it, as before. A match settled while you were away picks up, when you come back, at the last roll. | Auto · Game |
+| KB-27 | A highlight is a dinger, a double play, a play at the plate or a diving catch: from the roll through the call. | Auto |
+
+## Decided
+
+- The sport is **Kickball**; "Kicker up!" is the umpire's call.
+- **Fouls are not third strikes.**
+- **Roll, spin, bounce**: the kicker guesses the delivery. Right, they do what they want by their place in the order:
+  a deep fly, a hard liner, a grounder or a bunt. Wrong, the roll decides the outcome. Either way the speed and the
+  direction still modify it (square, pulled, pushed, hooked, weak, missed).
+- Force outs at the base; everyone else has to be tagged. No leading off, no stealing.
+- One relief roller at a time, two a team; a tiring arm improves the kicker's chance of a good kick.
+
+## Interpretations to confirm
+
+1. **What the roll decides when the delivery is misread**: a roll, a grounder; a bounce, a pop-up; a spin, a slice (a
+   soft liner curling foul-ward). A misread bounce hit square is a blooper over the infield, which often drops. Say if
+   the three should give something else.
+2. **What each kicker wants**, by spot: 1–2 liners and grounders (a bunt one time in ten); 3–5 deep flies, then
+   liners, never a bunt; 6–9 grounders and liners (a bunt one time in ten). With a runner on third and fewer than two
+   out, everyone lifts it more. Say if a kicker should pick by the situation more than by the spot.
+3. **The cells you did not give** follow the ones you did: one step early pulls, one step late pushes, two steps
+   misses; aimed one step outside the ball pulls, one step inside pushes. Both a step off the same way is hooked foul;
+   opposite ways cancel into weak contact.
+4. **Balls** as two extra lines off the plate, so the same step rule covers chasing one: never square, usually a miss.
+5. **A foul caught** in the air is an out (KR-11), rare (8 in 100 flies and pops kicked foul).
+6. **Base coaches as a judgement, not a guess**: send or hold by the ball's distance against the runner's speed, with
+   an error on it; the fielder throws for the runner there is a chance of. Runners are thrown out stretching about
+   three times a match.
+7. **Errors** are in (bobbles, wild throws), about two a match. Say if fielding should be clean.
+8. **Relief**: two relief rollers a team, the manager's call between kickers, no coming back. About two changes a
+   match (one a side).
+9. **Extra innings** with a runner on second from the tenth, so a tie ends quickly. No draws, so every ticket settles.
+10. **Bets**: win, win by 2 or more, win by 5 or more. Say if you would rather have something of the game's own (a
+    team to kick a dinger, a shutout).
+11. **Commercials**: one ad at each change of sides rather than three (seventeen changes a match), full breaks before
+    the match and at the stretch. Ads come round again within a match, unlike Packing's, because there are more slots
+    than ads.
+12. **Length**: about 30 minutes on screen (some 200 rolls and 65 balls in play). Say if it should be nearer
+    Globall's 15: the levers are the wait before a roll and the broadcast speed (tuner).
+13. **One close camera a play**: the fence for a dinger, else a play at the plate, else an outfield catch, else the
+    last close call at a base. Say if a long play should cut more than once.
+14. **Walks are rare** (under one a match): a kicker puts the ball in play within two or three rolls, as in kickball.
+15. **The kicker's stance** on the roll camera: a right-footer stands to our right of the plate and steps in to it; a
+    left-footer to our left.
+16. **Not built yet**: a bullpen on the field (the relief roller jogs in from off screen), a pivot or tag pose of its
+    own at this scale (a close play shows the stretch and the slide), and the umpire's twirled finger for a dinger.
+
+## As built: the numbers the report shows
+
+With the tuner's defaults, 400 matches (`npm run report:kickball 400`): 8.7 runs a match; about 31 hits (25 singles,
+4 doubles, 0.4 triples) and 1.8 dingers. About 200 rolls and 77 kickers a match: 53 balls, 19 called strikes, 45
+misses, 16 fouls, 65 put in play. Of the kicks, 32 are square, 34 a step off, 7 hooked and 7 weak; the delivery is read
+on 56% of kicks. Balls in play are hits 58% of the time kicked square, 39% a step off, 29% on weak contact. 0.7 walks
+and 11 strikeouts; 18 caught in the air; 1.5 double plays, 0.4 sac flies, 2 errors; runners out on the bases, 4 forced
+and 3 tagged. 2 relief changes a match; 11% go to extra innings; 71% are won by two or more and 20% by five or more
+(either side). By spot in the order, on base / slugging / dingers a match: the volume kickers .50 / .58 / 0.02, the
+boopers .36 / .59 / 0.54, the rest .39 / .46 / 0.05; boopers strike out twice as often. A match runs about 30 minutes
+on screen with its breaks (25–42, the long ones in extra innings).

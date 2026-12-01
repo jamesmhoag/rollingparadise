@@ -2,12 +2,13 @@
 
 Match monitoring for the Sports Book: a TV per sport on the Book's wall. Every set is on: before a bet each shows what
 its sport has on (Prize Packing the studio show of highlights, the desk and commercials; FastCar its qualifying,
-docs/FASTCAR.md; Globall its own studio show, docs/GLOBALL.md; the others a test card); bet,
+docs/FASTCAR.md; Globall and Kickball their own studio shows, docs/GLOBALL.md and docs/KICKBALL.md; the others a test
+card); bet,
 and the set cuts to the game you bet on. Stay and watch it through, or leave and play a table instead: the game goes on
 either way, and a ticket settles when its game ends (on screen, or while you are at the table).
 
 The first game built for the screen is **Prize Packing**, played as Olympic-style wrestling; the second, **FastCar**,
-has its own requirements (docs/FASTCAR.md), and so does the third, **Globall** (football, once Xoccer; docs/GLOBALL.md). The other sports get the TV and a test card until their games are built.
+has its own requirements (docs/FASTCAR.md), and so do the third, **Globall** (football, once Xoccer; docs/GLOBALL.md), and the fourth, **Kickball** (docs/KICKBALL.md). The other sports get the TV and a test card until their games are built.
 
 Each requirement has an ID and says how to check it. **Auto** means `npm test` checks it (`tests/packing.mjs`);
 **Lab** means open `tv.html` (the TV lab, served with `npm start`) and look; **Game** means play it in the Sports Book.

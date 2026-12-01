@@ -115,8 +115,24 @@ export function script(seed, field, bet = null) {
   const want = rng.chance(win[0]) ? 0 : 1, m = firstOnLine(seed, s, simulate, (x) => x.winner === want, 400);
   return m.winner === want ? m : { ...m, winner: want }; // (never in practice: a few tries find one)
 }
+// The match a bet up a team game's ladder will watch (Globall's and Kickball's): whether the bet comes in is drawn from
+// its real chance (field[pick].mk[market].real; with no bet, the first side's chance to win), then the first match from
+// the seed's line that agrees, so the screen and the ticket agree. sim(seed, strengths) plays one; hits(match, pick,
+// market) says whether a bet landed.
+export function scriptBet(seed, field, bet, sim, hits, tries) {
+  const pick = bet?.pick ?? 0, market = bet?.market || 'win', real = (x) => x.win ?? x.p;
+  const hit = new RNG(seed).chance(field[pick]?.mk?.[market]?.real ?? real(field[pick]));
+  return firstOnLine(seed, field.map((x) => strengthOf(real(x))), sim, (m) => hits(m, pick, market) === hit, tries); // (never short in practice: the prices come from the same matches)
+}
+// the end of a team game's broadcast (Globall's and Kickball's): the winners, then the result card; and the whole of it
+// at its pace
+export function wrapUp(add, beats, pace, winner, call) {
+  add('final', 5.5, { scene: 'final', team: winner, hype: 1, cheer: winner, call });
+  add('result', 4.5, { scene: 'card', card: 'result', team: winner, hype: 0.8, cheer: winner });
+  for (const b of beats) { b.t /= pace; b.dur /= pace; }
+}
 // The first game on a seed's line (sim(seed + k·φ, s) for k = 1, 2, …) that ok(game) accepts, or the last one tried.
-// Also Globall's.
+// Also Globall's and Kickball's.
 export function firstOnLine(seed, s, sim, ok, tries) {
   let m = null;
   for (let k = 0; k < tries; k++) { m = sim((seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, s); if (ok(m)) return m; }

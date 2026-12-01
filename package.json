@@ -14,7 +14,8 @@
     "merge-content": "node tools/merge-content.mjs",
     "check:hovers": "node tools/check-hovers.cjs",
     "report:fastcar": "node tests/fastcar-report.mjs",
-    "report:globall": "node tests/globall-report.mjs"
+    "report:globall": "node tests/globall-report.mjs",
+    "report:kickball": "node tests/kickball-report.mjs"
   },
   "devDependencies": {
     "acorn": "^8.14.0",

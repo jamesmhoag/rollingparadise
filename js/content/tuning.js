@@ -208,4 +208,81 @@ export const TUNING = {
     recordScale: 12, // the record gap that leans them three quarters of that way
     trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
   },
+  // Kickball on the Sports Book's TV (docs/KICKBALL.md; the rules are in sport/kickball.js). The field is in units: the
+  // bases 60 apart; times in seconds.
+  kickball: {
+    innings: 9, // innings in a match (level after them: extra innings)
+    ghost: true, // extra innings start with a runner on second
+    fence: 185, // how far out the outfield fence is: a fly that far is a dinger
+    zone: 0.62, // share of rolls aimed into the zone on a level count
+    waste: 0.12, // … fewer for each strike the roller is ahead (more for each ball behind)
+    ctl: 0.08, // chance a roll drifts a line from where it was aimed
+    ctlFast: 0.05, // … more for a fast one
+    ctlTrick: 0.06, // … more for a spin or a bounce
+    ctlTired: 0.25, // … more by this when the arm is spent
+    armSlow: 0.006, // arm a slow roll costs (a fresh arm is 1)
+    armMod: 0.008, // … a moderate one
+    armFast: 0.011, // … a fast one
+    armTrick: 0.003, // … more for a spin or a bounce
+    relArm: 0.3, // the arm left at which the manager brings in a relief roller
+    relRuns: 4, // … or this many runs given up in the inning, on a tiring arm
+    tiredRead: 0.15, // how much better kickers read a spent arm (the eye, the aim, the timing, the delivery)
+    tiredSquare: 0.35, // chance a kick a step off is hit square anyway, off a spent arm
+    eye: 0.5, // chance the kicker sees whether the roll is in the zone (and takes or kicks by it)
+    take: 0.36, // chance a kicker who cannot tell takes it, on a level count
+    readAim: 0.26, // chance the kicker reads the line whatever the guess
+    readTime: 0.26, // … the speed
+    readDel: 0.25, // … the delivery (and so gets the kick they meant)
+    edge: 0.2, // how far the favourite's odds lift their reads (and lower their opponent's)
+    hedge: 2.2, // how much a volume kicker (spots 1–2) leans to the middle and the moderate
+    boopFast: 2.2, // how much a booper (spots 3–5) leans to timing it fast
+    boopSlow: 0.6, // how much more a roller goes slow to a booper
+    boopMiss: 0.25, // chance a booper a step off swings clean through it
+    boop: 0.14, // how much further the hardest kicker's fly or liner carries (and the softest's less)
+    powSlow: 0.55, // how far a kick carries off a slow roll, against a fast one
+    powMod: 0.8, // … off a moderate one
+    powFast: 1, // … off a fast one
+    offPow: 0.72, // … and a kick a step off, against a square one
+    place: 4, // places a square kick picks from (it goes to the one furthest from a fielder)
+    sliceCurl: 10, // degrees a sliced kick (a spin misread) curls toward the kicker's pull side
+    flyMin: 138, // the shortest a square fly off a fast roll carries
+    flySpan: 80, // … and how much further the longest
+    hangBase: 1.3, // seconds a fly hangs, kicked no distance
+    hangPer: 70, // … and a second more for each this many units it carries
+    chase: 14, // a fielder's speed to a ball (units a second, the slowest)
+    range: 14, // an infielder's speed across to a grounder
+    react: 0.35, // seconds before a fielder moves
+    catchSoft: 0.35, // how sharply a catch goes from sure to hopeless as the time runs out (seconds)
+    catchMax: 0.97, // the surest catch
+    pickup: 0.7, // seconds to gather a ball that is down
+    bobble: 0.03, // chance a fielder bobbles it (an error)
+    wild: 0.02, // chance a throw to a base is wild (every runner a base more)
+    misthrow: 0.05, // chance the fielder throws to the wrong base
+    foulCatch: 0.08, // chance a fly or a pop kicked foul is caught for an out
+    doubleOff: 0.1, // chance a liner caught in the infield doubles a runner off their base
+    hopOver: 0.25, // chance a ball that lands near the fence bounces over (two bases)
+    runBase: 17, // a runner's speed (units a second, the slowest)
+    runSpd: 5, // … and how much more the quickest
+    jump: 0.45, // seconds before the kicker is away
+    lead: 9, // how far off the base a runner edges while the ball is on the ground
+    throwBase: 51, // a throw's speed (units a second, the weakest arm)
+    throwArm: 16, // … and how much more the strongest
+    release: 0.55, // seconds to get a throw away
+    tag: 0.25, // seconds a tag takes (a force takes none)
+    bang: 0.1, // how close a force has to be for the umpire's call to go either way (seconds)
+    tryFor: 0.25, // how far behind the runner a fielder still throws (seconds)
+    cutDist: 105, // a throw longer than this goes through the cut-off, unless there is no time
+    sendMargin: 0.12, // how safe a base coach wants a runner to be before sending them (seconds)
+    coachNoise: 0.5, // how far out a coach's judgement of that can be (seconds)
+    rollSecs: 1.15, // seconds a moderate roll takes to the plate, on screen
+    windMin: 1.3, // shortest wait before a roll
+    windMax: 2.6, // longest
+    pace: 1, // playback speed of the broadcast
+    // the odds (run.js): from form and the records
+    formEdge: 0.3, // how far the odds lean to the team in better form, at most
+    formScale: 2, // the form gap that leans them three quarters of that way
+    recordEdge: 0.15, // … to the better record (wins less losses), at most
+    recordScale: 12, // the record gap that leans them three quarters of that way
+    trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
+  },
 };

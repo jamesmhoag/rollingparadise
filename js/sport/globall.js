@@ -13,7 +13,7 @@
 // that agrees with the bet drawn from the odds; broadcast() lays a match out as timed beats for the screen.
 import { RNG, clamp } from '../util.js';
 import { TUNING } from '../content/tuning.js';
-import { sampleChances, crew, firstOnLine } from './packing.js';
+import { sampleChances, crew, scriptBet, wrapUp } from './packing.js';
 
 const G = () => TUNING.globall;
 // the eleven, in formation order (4-4-2), and where each position plays (in its own frame)
@@ -285,11 +285,7 @@ export function globHit(m, pick, market = 'win') {
 // The match a bet will watch: whether the bet comes in is drawn from its real chance (field[pick].mk[market].real; with
 // no bet, the first club's chance to win), then the first match from the seed's line that agrees, so the screen and the
 // ticket agree.
-export function script(seed, field, bet = null) {
-  const pick = bet?.pick ?? 0, market = bet?.market || 'win', real = (x) => x.win ?? x.p;
-  const hit = new RNG(seed).chance(field[pick]?.mk?.[market]?.real ?? real(field[pick]));
-  return firstOnLine(seed, field.map((x) => strengthOf(real(x))), simulate, (m) => globHit(m, pick, market) === hit, 3000); // (never short in practice: the prices come from the same matches)
-}
+export const script = (seed, field, bet = null) => scriptBet(seed, field, bet, simulate, globHit, 3000);
 // each club's chance of landing each bet at strengths s, by sampling matches between them → [{ win, reg, by2 }, …]
 export const globChances = (s, seed = 1, N = 240) => sampleChances(simulate, globHit, GL_MARKETS, s, seed, N, 0x9e3779b1);
 
@@ -404,9 +400,7 @@ export function broadcast(m) {
     }
   }
   const finale = t;
-  add('final', 5.5, { scene: 'final', team: m.winner, hype: 1, cheer: m.winner, call: { key: WON[m.end], team: m.winner } });
-  add('result', 4.5, { scene: 'card', card: 'result', team: m.winner, hype: 0.8, cheer: m.winner });
-  for (const b of beats) { b.t /= pace; b.dur /= pace; }
+  wrapUp(add, beats, pace, m.winner, { key: WON[m.end], team: m.winner });
   return { beats, total: t / pace, finale: finale / pace, match: m, cast };
 }
 

@@ -10,6 +10,8 @@ import { script as scriptPacking, packChances, packHit, PACK_MARKETS, strengthOf
 import * as FC from './sport/fastcar.js';
 import * as GL from './sport/globall.js';
 import { CLUBS } from './content/clubs.js';
+import * as KB from './sport/kickball.js';
+import { TEAMS } from './content/teams.js';
 import { DRIVERS } from './content/drivers.js';
 import { CIRCUIT } from './sport/track.js';
 
@@ -218,6 +220,7 @@ export function enterFloor(run, floor) {
   run.floor = floor; run.phase = 'floor'; run.suiteKey = false;
   leagueDay(run, [], -1); // (a new floor, a new day in the Prize Packing league: everyone's records move on)
   clubDay(run, [], -1); // (and in Globall's)
+  teamDay(run, [], -1); // (and in Kickball's)
   run.fs = {
     tables: F.worth.map((w, i) => ({ opp: genOpponent(run, floor, Math.round(w * (0.9 + rng.next() * 0.2)), rosterOpts(seat(i), { name: names[i] })), beaten: false, seen: i === 0, felt: rng.pick(D.FELT_POOL) })),
     boss: { opp: genOpponent(run, floor, F.boss, bosses.length ? rosterOpts(rng.pick(bosses), { boss: true, title: tx('run.high-roller') }) : { boss: true, name: rng.pick(D.BOSSES[floor]), title: tx('run.high-roller') }), beaten: false, felt: 'royal' },
@@ -501,7 +504,7 @@ function oddsFor(p) { const fair = (1 / p - 1) * D.TUNING.book.houseEdge; let be
 // stands).
 function offer(p, real, gated) { const o = oddsFor(Math.max(p, 1e-4)); return { p, real, ...o, off: gated && (o.pay <= 1 || p < 0.002) }; }
 // the bets each sport takes: the winner, or a ladder (Packing) or places (Fastcar)
-export const MARKETS = { packing: PACK_MARKETS, fastcar: FC.MARKET_IDS, globall: GL.GL_MARKETS };
+export const MARKETS = { packing: PACK_MARKETS, fastcar: FC.MARKET_IDS, globall: GL.GL_MARKETS, kickball: KB.KB_MARKETS };
 export const marketsOf = (sport) => MARKETS[sport] || ['win'];
 const seedOf = (...xs) => xs.reduce((h, x) => Math.imul(h ^ (typeof x === 'number' ? x : [...String(x)].reduce((a, ch) => Math.imul(a ^ ch.charCodeAt(0), 16777619), 2166136261)), 0x9e3779b1) >>> 0, 0x811c9dc5);
 function genBook(run, floor, sports = null) {
@@ -509,6 +512,7 @@ function genBook(run, floor, sports = null) {
     let field, extra = {};
     if (sp.id === 'packing') field = packingField(rng);
     else if (sp.id === 'globall') field = globallField(rng);
+    else if (sp.id === 'kickball') field = kickballField(rng);
     else if (sp.id === 'fastcar') { const fc = fastcarField(run, floor); field = fc.field; extra = { qseed: fc.qseed, forms: fc.forms, track: fc.track }; }
     else if (sp.field === 2) { const p = 0.25 + rng.next() * 0.5; const names = sp.unit === 'team' ? rng.shuffle(D.TEAM_WORDS[0]).slice(0, 2).map((a) => `${a} ${rng.pick(D.TEAM_WORDS[1])}`) : rng.shuffle(D.RACER_WORDS).slice(0, 2); field = [{ name: names[0], p }, { name: names[1], p: 1 - p }]; }
     else { const ws = Array.from({ length: sp.field }, (_, i) => Math.pow(0.72, i) * (0.6 + rng.next() * 0.8)); const tot = sum(ws); const names = rng.shuffle(D.RACER_WORDS); field = ws.map((w, i) => ({ name: names[i], p: w / tot })); }
@@ -576,64 +580,74 @@ export function leagueDay(run, played = [], day = 0) {
   try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
   return go.length / 2;
 }
-// ---------- Globall's league ----------
-// Every club's record (content/clubs.js) and every match since, kept in this browser across runs: won, lost (every
-// match is settled, on penalties if it has to be), goals for and against, and form (−2 … +2: a win lifts it, a loss
-// drops it). The odds lean to form and the records; how likely a club really is to win is TUNING.globall.trueOdds of
-// the way from a coin flip to that price (docs/GLOBALL.md, GS-4).
-const CLUB_KEY = 'rollingparadise.clubs.v1';
-const savedClubs = () => { try { return JSON.parse(store()?.getItem(CLUB_KEY) || '{}'); } catch { return {}; } };
-const GLT = () => D.TUNING.globall;
-export function clubStats(name) {
-  const base = CLUBS.find((x) => x.name === name) || {}, g = savedClubs()[name] || {};
-  return { w: (base.w || 0) + (g.w || 0), l: (base.l || 0) + (g.l || 0), gf: (base.gf || 0) + (g.gf || 0), ga: (base.ga || 0) + (g.ga || 0), form: g.form ?? base.form ?? 0 };
+// ---------- Globall's league, and Kickball's ----------
+// A league of sides: every one's record (content/clubs.js, content/teams.js) and every match since, kept in this browser
+// across runs: won, lost (every match is settled), scored for and against (goals, or runs), and form (−2 … +2: a win
+// lifts it, a loss drops it). The odds lean to form and the records; how likely a side really is to win is its
+// tuning's trueOdds of the way from a coin flip to that price (docs/GLOBALL.md, GS-4; docs/KICKBALL.md, KS-4).
+// league(key, list, tune, G, markets, primes, tally): where it is kept, its sides, its tuning, its game ({ strengthOf,
+// chances(s, seed) }), the bets it takes, the primes its league days are seeded by, and a made-up score for a match
+// nobody watched (the winner's, then the loser's).
+function league(key, list, tune, G, markets, [pf, pd], tally) {
+  const saved = () => { try { return JSON.parse(store()?.getItem(key) || '{}'); } catch { return {}; } };
+  const keep = (all) => { try { store()?.setItem(key, JSON.stringify(all)); } catch { /* storage unavailable */ } };
+  const stats = (name) => {
+    const base = list.find((x) => x.name === name) || {}, g = saved()[name] || {};
+    return { w: (base.w || 0) + (g.w || 0), l: (base.l || 0) + (g.l || 0), gf: (base.gf || 0) + (g.gf || 0), ga: (base.ga || 0) + (g.ga || 0), form: g.form ?? base.form ?? 0 };
+  };
+  // the House's price on side a beating side b, and how likely the side priced at p really is to win
+  const price = (a, b) => { const A = stats(a), B = stats(b), T = tune(); return clamp(0.5 + T.formEdge * Math.tanh((A.form - B.form) / T.formScale) + T.recordEdge * Math.tanh((A.w - A.l - (B.w - B.l)) / T.recordScale), 0.08, 0.92); };
+  const chance = (p) => 0.5 + (p - 0.5) * (tune().trueOdds ?? 0);
+  // how often matches between sides of these chances end each way (sampled once for each pair of chances, to the
+  // nearest twentieth, and kept)
+  const memo = new Map();
+  const chances = (p0) => {
+    const q = Math.round(clamp(p0, 0.02, 0.98) * 20) / 20, k = `${q}:${JSON.stringify(tune())}`;
+    if (!memo.has(k)) memo.set(k, G.chances([G.strengthOf(q), G.strengthOf(1 - q)], 0x61c88647));
+    return memo.get(k);
+  };
+  // two sides, never the same one. p: the price; win: the real chance. Each side's price on the ladder: the plain win
+  // from the odds, the rest that far down by how often matches between them end that way. as: what a side's index is
+  // called on its field entry.
+  const field = (rng, as) => {
+    const a = rng.pick(list), b = rng.pick(list.filter((x) => x !== a)), p = price(a.name, b.name);
+    const out = [{ name: a.name, [as]: list.indexOf(a), p, win: chance(p) }, { name: b.name, [as]: list.indexOf(b), p: 1 - p, win: 1 - chance(p) }];
+    const priced = chances(p), real = chances(out[0].win);
+    out.forEach((x, i) => { x.mk = Object.fromEntries(markets.map((m) => [m, m === 'win' ? offer(x.p, x.win, false) : offer((x.p * priced[i][m]) / Math.max(1e-6, priced[i].win), (x.win * real[i][m]) / Math.max(1e-6, real[i].win), true)])); });
+    return out;
+  };
+  // a match counted: a win or a loss, the score and the form, for both sides
+  const record = (names, score, winner, all = saved(), save = true) => {
+    names.forEach((name, i) => {
+      const g = all[name] || {}, base = list.find((x) => x.name === name) || {}, won = i === winner;
+      g.w = (g.w || 0) + (won ? 1 : 0); g.l = (g.l || 0) + (won ? 0 : 1); g.gf = (g.gf || 0) + score[i]; g.ga = (g.ga || 0) + score[1 - i];
+      g.form = clamp((g.form ?? base.form ?? 0) + (won ? 1 : -1), -2, 2); all[name] = g;
+    });
+    if (save) keep(all);
+    return all;
+  };
+  // a league day: the other sides play too, paired at random, each winner drawn from the real chances
+  const day = (run, played = [], n = 0) => {
+    if (!store()) return 0;
+    const rng = new RNG(((run.seed >>> 0) + Math.imul(run.floor || 1, pf) + Math.imul(n + 1, pd)) >>> 0), all = saved();
+    const go = rng.shuffle(list.filter((x) => !played.includes(x.name))); if (go.length % 2) go.pop();
+    for (let i = 0; i < go.length; i += 2) {
+      const [a, b] = [go[i].name, go[i + 1].name], w = rng.chance(chance(price(a, b))) ? 0 : 1, [hi, lo] = tally(rng);
+      record([a, b], w ? [lo, hi] : [hi, lo], w, all, false);
+    }
+    keep(all);
+    return go.length / 2;
+  };
+  return { stats, price, chance, field, record, day };
 }
+const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { strengthOf: GL.strengthOf, chances: GL.globChances }, GL.GL_MARKETS, [6271, 92821], (rng) => { const hi = 1 + rng.int(3); return [hi, rng.int(hi)]; });
+export const clubStats = GLL.stats, globallPrice = GLL.price, globallChance = GLL.chance, clubDay = GLL.day;
 export const clubRecord = (name) => { const st = clubStats(name); return [st.w, st.l]; };
-// the House's price on club a beating club b
-export function globallPrice(a, b) {
-  const A = clubStats(a), B = clubStats(b), T = GLT();
-  return clamp(0.5 + T.formEdge * Math.tanh((A.form - B.form) / T.formScale) + T.recordEdge * Math.tanh((A.w - A.l - (B.w - B.l)) / T.recordScale), 0.08, 0.92);
-}
-export const globallChance = (p) => 0.5 + (p - 0.5) * (GLT().trueOdds ?? 0);
-// how often matches between clubs of these chances end each way (sampled once for each pair of chances, to the nearest
-// twentieth, and kept)
-const glMemo = new Map();
-function glChances(p0) {
-  const q = Math.round(clamp(p0, 0.02, 0.98) * 20) / 20, key = `${q}:${JSON.stringify(GLT())}`;
-  if (!glMemo.has(key)) glMemo.set(key, GL.globChances([GL.strengthOf(q), GL.strengthOf(1 - q)], 0x61c88647));
-  return glMemo.get(key);
-}
-// Globall's two clubs, never the same one. p: the price; win: the real chance. Each club's price on the ladder: the
-// plain win from the odds, the rest that far down by how often matches between them end that way.
-function globallField(rng) {
-  const a = rng.pick(CLUBS), b = rng.pick(CLUBS.filter((x) => x !== a)), p = globallPrice(a.name, b.name);
-  const field = [{ name: a.name, club: CLUBS.indexOf(a), p, win: globallChance(p) }, { name: b.name, club: CLUBS.indexOf(b), p: 1 - p, win: 1 - globallChance(p) }];
-  const priced = glChances(p), real = glChances(field[0].win);
-  field.forEach((x, i) => { x.mk = Object.fromEntries(GL.GL_MARKETS.map((m) => [m, m === 'win' ? offer(x.p, x.win, false) : offer((x.p * priced[i][m]) / Math.max(1e-6, priced[i].win), (x.win * real[i][m]) / Math.max(1e-6, real[i].win), true)])); });
-  return field;
-}
-// a match counted: a win or a loss, the goals and the form, for both clubs
-function recordClubs(names, goals, winner, all = savedClubs(), save = true) {
-  names.forEach((name, i) => {
-    const g = all[name] || {}, base = CLUBS.find((x) => x.name === name) || {}, won = i === winner;
-    g.w = (g.w || 0) + (won ? 1 : 0); g.l = (g.l || 0) + (won ? 0 : 1); g.gf = (g.gf || 0) + goals[i]; g.ga = (g.ga || 0) + goals[1 - i];
-    g.form = clamp((g.form ?? base.form ?? 0) + (won ? 1 : -1), -2, 2); all[name] = g;
-  });
-  if (save) { try { store()?.setItem(CLUB_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ } }
-  return all;
-}
-// A league day: the other clubs play too, paired at random (GC-4), each winner drawn from the real chances
-export function clubDay(run, played = [], day = 0) {
-  if (!store()) return 0;
-  const rng = new RNG(((run.seed >>> 0) + Math.imul(run.floor || 1, 6271) + Math.imul(day + 1, 92821)) >>> 0), all = savedClubs();
-  const go = rng.shuffle(CLUBS.filter((x) => !played.includes(x.name))); if (go.length % 2) go.pop();
-  for (let i = 0; i < go.length; i += 2) {
-    const [a, b] = [go[i].name, go[i + 1].name], w = rng.chance(globallChance(globallPrice(a, b))) ? 0 : 1, hi = 1 + rng.int(3), lo = rng.int(hi);
-    recordClubs([a, b], w ? [lo, hi] : [hi, lo], w, all, false);
-  }
-  try { store()?.setItem(CLUB_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
-  return go.length / 2;
-}
+const globallField = (rng) => GLL.field(rng, 'club'), recordClubs = GLL.record;
+const KBL = league('rollingparadise.teams.v1', TEAMS, () => D.TUNING.kickball, { strengthOf: KB.strengthOf, chances: KB.kickChances }, KB.KB_MARKETS, [5449, 81611], (rng) => { const hi = 2 + rng.int(8); return [hi, rng.int(hi)]; });
+export const teamStats = KBL.stats, kickballPrice = KBL.price, kickballChance = KBL.chance, teamDay = KBL.day;
+export const teamRecord = (name) => { const st = teamStats(name); return [st.w, st.l]; };
+const kickballField = (rng) => KBL.field(rng, 'team');
 // ---------- FastCar's drivers, and its circuit ----------
 // Every driver's career (content/drivers.js) and every race since, kept in this browser across runs: starts, wins,
 // podiums, and form (−2 … +2: a podium lifts it, the back half of the field drops it). Qualifying is run from a seed
@@ -682,6 +696,7 @@ const TV_GAMES = {
   fastcar: (seed, ev, bet) => ({ kind: 'fastcar', ...FC.script(seed, ev.field.map((x) => x.mk), bet, ev.field.map((x) => DRIVERS[x.driver].aggr), ev.track) }),
   // (kept without its plays: the same seed plays them again for the screen, GL.simulate(match.seed, match.s))
   globall: (seed, ev, bet) => { const { ev: _plays, ...m } = GL.script(seed, ev.field, bet); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form) }; },
+  kickball: (seed, ev, bet) => { const { ev: _plays, ...m } = KB.script(seed, ev.field, bet); return { kind: 'kickball', ...m, records: ev.field.map((x) => teamRecord(x.name)), forms: ev.field.map((x) => teamStats(x.name).form) }; },
 };
 export const tvGame = (sport) => !!TV_GAMES[sport];
 // a field entry's price on a bet (its plain odds where the sport has no others)
@@ -701,6 +716,7 @@ function betHits(ev, winner) {
   if (ev.sport === 'fastcar' && ev.match) return FC.hits(ev.match.order, ev.bet.pick, m);
   if (ev.sport === 'packing' && ev.match) return packHit(ev.match, ev.bet.pick, m);
   if (ev.sport === 'globall' && ev.match) return GL.globHit(ev.match, ev.bet.pick, m);
+  if (ev.sport === 'kickball' && ev.match) return KB.kickHit(ev.match, ev.bet.pick, m);
   return winner === ev.bet.pick;
 }
 // One game's result, settled once: pays a winning ticket into your purse. → its news line, and its ticket
@@ -711,6 +727,7 @@ function settleGame(run, ev) {
   if (ev.sport === 'packing') { recordMatch(ev.field, winner); leagueDay(run, ev.field.map((x) => x.name), ev.key); } // (and the rest of the league wrestles today too)
   if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order);
   if (ev.sport === 'globall' && ev.match) { recordClubs(ev.field.map((x) => x.name), ev.match.score, winner); clubDay(run, ev.field.map((x) => x.name), ev.key); }
+  if (ev.sport === 'kickball' && ev.match) { KBL.record(ev.field.map((x) => x.name), ev.match.score, winner); teamDay(run, ev.field.map((x) => x.name), ev.key); }
   const market = ev.bet.market || 'win', sp0 = D.SPORTS.find((s) => s.id === ev.sport), sp = { ...sp0, name: eventName(ev, sp0) }, mine = ev.field[ev.bet.pick], price = priceOf(mine, market), won = betHits(ev, winner), pay = won ? Math.round(ev.bet.stake * (1 + price.pay)) : 0;
   ev.won = won; ev.doneAt = Date.now();
   const pick = market === 'win' ? mine.name : tx('run.bet-market', { name: mine.name, market: tx(`run.market.${market}`) });
