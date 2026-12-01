@@ -4,7 +4,7 @@
 // House's ads, trees, the starter's stand and its flags; the cars, open-wheelers in their liveries. Over it the
 // broadcast's overlay: the status bar, the running order and the track map. Everything is a function of the moment.
 import { W, E, S, K, TV_W as SW, TV_H as SH, textWidth, figure, place, snap } from '../pix.js';
-import { camera, poly, line3, onScreen, painter, outline, checker, dither, dots, toView, project } from '../pix3d.js';
+import { camera, poly, line3, onScreen, painter, outline, checker, dots, toView, project, text3 } from '../pix3d.js';
 import * as TR from '../../sport/track.js';
 import { carsAt, orderAt, frame, shotAt, callAt, gapAt, lapOf, standings } from '../../sport/fastcar-broadcast.js';
 import { OUT, PITTING, beatSecs } from '../../sport/fastcar.js';
@@ -43,6 +43,30 @@ const TREES = (() => {
   }
   return out;
 })();
+
+// The solid things a camera can be blocked by, as boxes (o: a corner, along and across: unit directions, len and wid:
+// sizes, y0 … y1): stands, billboards, the bridge, the garages, the starter's stand. For checking the cameras' lines
+// of sight (tests/fastcar.mjs).
+export const BLOCKERS = (() => {
+  const out = [], add = (o, along, across, len, wid, y0, y1) => out.push({ o, along, across, len, wid, y0, y1 });
+  for (const st of STANDS) for (let p = st.from; p < st.to; p += 1) { const [r, l] = TR.edges(p), h = TR.at(p).h; add(wp(p, (st.side > 0 ? r : l) + st.side * 1.1), fwdOf(h), rightOf(h).map((v) => v * st.side), 1.02, st.deep, 0, st.h + (st.roof ? 0.8 : 0)); }
+  for (const bd of BOARDS) { const [r, l] = TR.edges(bd.p), h = TR.at(bd.p).h; add(wp(bd.p - 1.3, (bd.side > 0 ? r : l) + bd.side * 0.9), fwdOf(h), rightOf(h), 2.6, 0.05, 0.4, 0.95); }
+  { const [r, l] = TR.edges(BRIDGE.p), h = TR.at(BRIDGE.p).h; add(wp(BRIDGE.p, l - 0.8), rightOf(h), fwdOf(h), r - l + 1.6, 0.1, 1.25, 1.65); }
+  for (let p = TR.PIT.from - 1; p < TR.PIT.to + 1; p += 1.5) { const [, l] = TR.edges(p), h = TR.at(p).h; add(wp(p, l - 1.4), fwdOf(h), rightOf(h).map((v) => -v), 1.4, 0.9, 0, 0.6); }
+  { const [, l] = TR.edges(0), h = TR.at(0).h; add(wp(-0.3, l - 0.75), fwdOf(h), rightOf(h), 0.6, 0.6, 0, 1.3); }
+  return out;
+})();
+// whether the straight line from a to b passes clear of every blocker
+export function sightClear(a, b) {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(2, Math.ceil(len / 0.08));
+  for (let k = 1; k < n; k++) {
+    const t2 = k / n, x = a[0] + (b[0] - a[0]) * t2, y = a[1] + (b[1] - a[1]) * t2, z = a[2] + (b[2] - a[2]) * t2;
+    for (const q of BLOCKERS) { if (y < q.y0 || y > q.y1) continue; const dx = x - q.o[0], dz = z - q.o[2], u = dx * q.along[0] + dz * q.along[2], w = dx * q.across[0] + dz * q.across[2]; if (u >= 0 && u <= q.len && w >= 0 && w <= q.wid) return false; }
+  }
+  return true;
+}
+export const camAt = (cam) => { const [cp, lat] = TR.camSpot(cam); return wp(cp, lat, cam.y); };
+export { wp };
 
 // the sky, the grass (a world-anchored check so the ground moves under the camera) and the hills along the horizon
 function backdrop(scr, c, sec) {
@@ -128,8 +152,8 @@ function scenery(pp, scr, c, sec, hype, flag) {
       const h = TR.at(p).h, along = fwdOf(h), across = rightOf(h).map((v) => v * st.side), rows = 4;
       for (let i = rows - 1; i >= 0; i--) {
         const o = wp(p, e0 + st.side * (st.deep * i) / rows), y1 = (st.h * (i + 1)) / rows;
-        const crowd = (x, y) => { const n = hash(x * 7 + y * 13 + Math.floor(p)), up = hype > 0.6 && wave(sec, 9 + n * 4, n * 6) > 0.4; return (y + (up ? 1 : 0)) % 2 === 0 && n > 0.35 ? (n > 0.7 ? W : K) : S; };
-        box(scr, c, o, along, across, 1.02, st.deep / rows, 0, y1, { top: crowd, side: K, end: K });
+        box(scr, c, o, along, across, 1.02, st.deep / rows, 0, y1, { top: S, side: K, end: K });
+        crowd(scr, c, o, along, across, st.deep / rows, y1, p * 31 + i, sec, hype);
       }
       if (st.roof) { const o = wp(p, e0 + st.side * st.deep * 0.2); box(scr, c, o, along, across, 1.02, st.deep, st.h + 0.7, st.h + 0.8, { top: K, side: W }); }
     });
@@ -141,20 +165,24 @@ function scenery(pp, scr, c, sec, hype, flag) {
       const a = wp(bd.p - 1.3, lat), b = wp(bd.p + 1.3, lat);
       line3(scr, c, wp(bd.p - 1.1, lat, 0), wp(bd.p - 1.1, lat, 0.4), K); line3(scr, c, wp(bd.p + 1.1, lat, 0), wp(bd.p + 1.1, lat, 0.4), K);
       const bb = poly(scr, c, [[a[0], 0.4, a[2]], [b[0], 0.4, b[2]], [b[0], 0.95, b[2]], [a[0], 0.95, a[2]]], W);
-      if (bb) adText(scr, bb, bd.ad);
+      if (bb) boardText(scr, c, wp(bd.p, lat, 0.675), rightOf(TR.at(bd.p).h).map((v) => -v * bd.side), 2.6, 0.55, bd.ad, bb);
     });
   }
   // the bridge over the back straight
   { const [r, l] = TR.edges(BRIDGE.p), z = seen(wp(BRIDGE.p, 0)); if (z != null) pp.add(z, () => {
     for (const lat of [r + 0.5, l - 0.5]) { const o = wp(BRIDGE.p - 0.3, lat); box(scr, c, o, fwdOf(TR.at(BRIDGE.p).h), rightOf(TR.at(BRIDGE.p).h), 0.6, 0.3, 0, 1.6, { top: E, side: S }); }
     const a = wp(BRIDGE.p, r + 0.8), b = wp(BRIDGE.p, l - 0.8), bb = poly(scr, c, [[a[0], 1.25, a[2]], [b[0], 1.25, b[2]], [b[0], 1.65, b[2]], [a[0], 1.65, a[2]]], W);
-    if (bb) adText(scr, bb, BRIDGE.ad);
+    if (bb) boardText(scr, c, wp(BRIDGE.p, 0, 1.45), fwdOf(TR.at(BRIDGE.p).h).map((v) => -v), r - l + 1.6, 0.4, BRIDGE.ad, bb);
     line3(scr, c, [a[0], 1.25, a[2]], [b[0], 1.25, b[2]], K);
   }); }
   // the garages behind the pit lane, doors open
   for (let p = TR.PIT.from - 1; p < TR.PIT.to + 1; p += 1.5) {
     const [, l] = TR.edges(p), z = seen(wp(p, l - 1.6)); if (z == null) continue;
-    pp.add(z + 0.5, () => { const o = wp(p, l - 1.4), h = TR.at(p).h; box(scr, c, o, fwdOf(h), rightOf(h).map((v) => -v), 1.4, 0.9, 0, 0.6, { top: W, side: (x, y) => (x % 6 < 4 && y % 8 < 6 ? K : S), end: S }); });
+    pp.add(z + 0.5, () => {
+      const o = wp(p, l - 1.4), h = TR.at(p).h, f = fwdOf(h), out = rightOf(h).map((v) => -v); box(scr, c, o, f, out, 1.4, 0.9, 0, 0.6, { top: W, side: S, end: S });
+      // the open door on the face to the pit lane (seen only from that side)
+      if ((c.at[0] - o[0]) * -out[0] + (c.at[2] - o[2]) * -out[2] > 0) { const q = (a, y) => [o[0] + f[0] * a - out[0] * 0.01, y, o[2] + f[2] * a - out[2] * 0.01]; poly(scr, c, [q(0.25, 0), q(1.15, 0), q(1.15, 0.45), q(0.25, 0.45)], K); }
+    });
   }
   // trees
   for (const tr of TREES) {
@@ -171,11 +199,23 @@ function scenery(pp, scr, c, sec, hype, flag) {
     for (let y = 0; y < s; y++) for (let x = 0; x < s * 1.5; x++) { const yy = fy + y + Math.round(wave(sec * 1.0 + x * 0.6, 9) * s * 0.12); const col = flag === 'green' ? E : flag === 'white' ? W : flag === 'caution' ? ((x + y) % 4 < 2 ? W : E) : ((Math.floor(x / Math.max(1, s / 3)) + Math.floor(y / Math.max(1, s / 3))) & 1 ? K : W); scr.set(fx + x, yy, col); }
   }); }
 }
-// a board's ad: its name across it when there is room, a stripe when there is not
-function adText(scr, bb, ad) {
-  const w = bb[2] - bb[0], h = bb[3] - bb[1], word = t(`tv.ad.${ad}.head`).toUpperCase();
-  if (w > textWidth(word) + 2 && h >= 5) scr.text(word, Math.round((bb[0] + bb[2] - textWidth(word)) / 2), Math.round((bb[1] + bb[3]) / 2 - 2), K);
-  else if (h >= 2) scr.rect(bb[0] + 1, Math.round((bb[1] + bb[3]) / 2), Math.max(1, w - 1), 1, K);
+// A board's ad, painted on its face in the world: the name across it, read from the front (the face's normal, n, points
+// out of the front), seen in perspective with the board; from behind, nothing; too far to read, a stripe.
+function boardText(scr, c, center, n, len, hgt, ad, bb) {
+  if ((c.at[0] - center[0]) * n[0] + (c.at[2] - center[2]) * n[2] <= 0) return;
+  const word = t(`tv.ad.${ad}.head`).toUpperCase(), cell = Math.min((len * 0.88) / (word.length * 4 - 1), (hgt * 0.6) / 5), u = [n[2], 0, -n[0]];
+  if (!text3(scr, c, [center[0] + n[0] * 0.01, center[1], center[2] + n[2] * 0.01], u, [0, 1, 0], word, cell, K) && bb[3] - bb[1] >= 2) scr.rect(bb[0] + 1, Math.round((bb[1] + bb[3]) / 2), Math.max(1, bb[2] - bb[0] - 1), 1, K);
+}
+// A row of a stand's crowd: heads and shoulders placed along it in the world (so they hold still as the camera moves),
+// each one of the animals' colours by chance, up on their feet when it is loud. No faces: a crowd at TV distance.
+function crowd(scr, c, o, along, across, deep, y, seed, sec, hype) {
+  for (let k = 0; k < 4; k++) {
+    const n = hash(seed * 7 + k), a = 0.12 + k * 0.25 + (n - 0.5) * 0.08, up = hype > 0.6 && wave(sec, 9 + n * 4, n * 6) > 0.4;
+    const pt = onScreen(c, [o[0] + along[0] * a + across[0] * deep * 0.5, y + (up ? 0.1 : 0.05), o[2] + along[2] * a + across[2] * deep * 0.5]); if (!pt) continue;
+    const r = Math.max(0, Math.round((c.F * 0.05) / pt[2])), col = n > 0.7 ? W : n > 0.35 ? E : K;
+    if (r < 1) { scr.set(Math.round(pt[0]), Math.round(pt[1]), col); continue; }
+    scr.rect(Math.round(pt[0] - r), Math.round(pt[1]), r * 2 + 1, r + 1, K); scr.disc(Math.round(pt[0]), Math.round(pt[1] - r), r, col);
+  }
 }
 
 // ---------- the cars ----------
@@ -226,8 +266,8 @@ function drawCar(scr, c, dr, pos, h, mark) {
   if (near) outline(scr, mark, bb);
   // its number on the side facing the camera, once it is big enough to carry it
   if (bb[2] - bb[0] > 34) {
-    const sideSign = (c.at[0] - pos[0]) * r[0] + (c.at[2] - pos[2]) * r[2] > 0 ? 1 : -1, at = onScreen(c, [pos[0] - f[0] * 0.07 + r[0] * 0.11 * sideSign, 0.07, pos[2] - f[2] * 0.07 + r[2] * 0.11 * sideSign]);
-    if (at) { const n = String(DRIVERS[dr].num); scr.text(n, Math.round(at[0] - textWidth(n) / 2), Math.round(at[1] - 2), L.num); }
+    const sideSign = (c.at[0] - pos[0]) * r[0] + (c.at[2] - pos[2]) * r[2] > 0 ? 1 : -1, nrm = r.map((v) => v * sideSign);
+    text3(scr, c, [pos[0] - f[0] * 0.07 + nrm[0] * 0.112, 0.056, pos[2] - f[2] * 0.07 + nrm[2] * 0.112], [nrm[2], 0, -nrm[0]], [0, 1, 0], String(DRIVERS[dr].num), 0.0095, L.num);
   }
 }
 // where a car is in the world, and which way it points: along the road (round a bend with it); a lane change or a pass
@@ -255,10 +295,21 @@ function crew(scr, c, pos, h, sec) {
 }
 
 // ---------- the cameras ----------
-// a static camera (track.js CAMERAS) looking at a point, zoomed so what it follows reads at its distance
-function staticCam(id, look) {
+// A static camera (track.js CAMERAS). Locked, most of them: a fixed composition that frames its whole stretch of track,
+// worked out once (aimed at the stretch's middle, wide enough to hold its ends), the cars driving into and out of it.
+// A turning camera (pan: true) instead follows the car it is on, zoomed so it reads at its distance.
+const LOCKED = new Map();
+export function lockedCam(id) {
+  if (LOCKED.has(id)) return LOCKED.get(id);
   const cam = TR.CAMERAS.find((x) => x.id === id) || TR.CAMERAS[0], [cp, lat] = TR.camSpot(cam), at = wp(cp, lat, cam.y);
-  const dist = Math.hypot(look[0] - at[0], look[1] - at[1], look[2] - at[2]);
+  const [a, b] = cam.cover, len = TR.wrap(b - a) || TR.LAP, pts = Array.from({ length: 25 }, (_, k) => wp(a + (len * k) / 24, 0, 0.1));
+  const look = [0, 1, 2].map((k) => pts.reduce((s2, q) => s2 + q[k], 0) / pts.length), probe = camera(at, look, 1);
+  let wide = 0.2; for (const q of pts) { const v = toView(probe, q); if (v[2] > 0.2) wide = Math.max(wide, Math.abs(Math.atan2(v[0], v[2])), Math.abs(Math.atan2(v[1], v[2])) * (SW / SH)); }
+  const c = camera(at, look, Math.max(0.35, Math.min(1.35, wide * 2.15))); LOCKED.set(id, c); return c;
+}
+function staticCam(id, look) {
+  const cam = TR.CAMERAS.find((x) => x.id === id) || TR.CAMERAS[0]; if (!cam.pan) return lockedCam(id);
+  const [cp, lat] = TR.camSpot(cam), at = wp(cp, lat, cam.y), dist = Math.hypot(look[0] - at[0], look[1] - at[1], look[2] - at[2]);
   return camera(at, look, Math.max(0.1, Math.min(1.2, 2 * Math.atan(1.7 / Math.max(1, dist)))));
 }
 // a chase camera behind a car (following the track round, a little above), or alongside it, panning with it

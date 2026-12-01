@@ -3,7 +3,7 @@
 // (ui/channels/fastcar.js). No DOM.
 //
 // World: x and z across the ground, y up. A camera looks from `at` towards `look`; fov is the full horizontal angle.
-import { W, E, S, K, TV_W, TV_H } from './pix.js';
+import { W, E, S, K, TV_W, TV_H, glyphOf } from './pix.js';
 
 export const NEAR = 0.05;
 export function camera(at, look, fov = 1.1, w = TV_W, h = TV_H) {
@@ -64,6 +64,15 @@ export function line3(scr, c, a, b, col) {
   const [x0, y0] = project(c, va), [x1, y1] = project(c, vb);
   if (Math.max(Math.abs(x0), Math.abs(x1)) > 4000 || Math.max(Math.abs(y0), Math.abs(y1)) > 4000) return;
   scr.line(x0, y0, x1, y1, col, 1);
+}
+// Text painted on a surface in the world: the 3×5 font laid out from `center` along u (the reading direction) and up v,
+// each lit cell a little quad of side `cell`, seen in perspective like the surface it is on. → false when the cells
+// would come out under half a pixel (too far to read: nothing drawn)
+export function text3(scr, c, center, u, v, str, cell, col) {
+  const s = String(str), wCells = s.length * 4 - 1, at = (x, y) => [center[0] + u[0] * (x - wCells / 2) * cell + v[0] * (2.5 - y) * cell, center[1] + u[1] * (x - wCells / 2) * cell + v[1] * (2.5 - y) * cell, center[2] + u[2] * (x - wCells / 2) * cell + v[2] * (2.5 - y) * cell];
+  const p0 = onScreen(c, at(0, 0)), p1 = onScreen(c, at(1, 0)); if (!p0 || !p1 || Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) < 0.5) return false;
+  for (let k = 0; k < s.length; k++) { const g = glyphOf(s[k]); for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) if ((+g[y] >> (2 - x)) & 1) { const gx = k * 4 + x; poly(scr, c, [at(gx, y), at(gx + 1, y), at(gx + 1, y + 1), at(gx, y + 1)], col); } }
+  return true;
 }
 // patterns: two colours in a checker of `size` pixels, a dither (one pixel in `every` the second colour), dots
 export const checker = (a, b, size = 1) => (x, y) => ((Math.floor(x / size) + Math.floor(y / size)) & 1 ? b : a);

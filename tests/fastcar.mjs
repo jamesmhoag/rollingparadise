@@ -8,7 +8,8 @@ import { DRIVERS, PATTERNS } from '../js/content/drivers.js';
 import { ANIMALS } from '../js/content/packers.js';
 import * as R from '../js/run.js';
 import * as BC from '../js/sport/fastcar-broadcast.js';
-import { fastcarChannel, qualiChannel } from '../js/ui/channels/fastcar.js';
+import { fastcarChannel, qualiChannel, sightClear, camAt, wp, lockedCam } from '../js/ui/channels/fastcar.js';
+import { onScreen } from '../js/ui/pix3d.js';
 import { screen } from '../js/ui/pix.js';
 import { t } from '../js/text.js';
 
@@ -250,6 +251,13 @@ ok(onPack / all > 0.55, `FB-9 the lead pack by default (${Math.round((100 * onPa
 // FB-9: composed static shots by default; the chase cameras for tense moments (a late fight for the lead, the last lap) and replays
 { let stat = 0, chase = 0, all2 = 0; for (const x of shots) { if (x.cam === 'ad') continue; const d2 = x.t1 - x.t0; all2 += d2; if (K.CAMERAS.some((c) => c.id === x.cam)) stat += d2; else if (x.from == null) chase += d2; }
   ok(stat / all2 > 0.75, `FB-9 mostly static cameras (${Math.round((100 * stat) / all2)}%)`); ok(chase / all2 < 0.12, `FB-9 the chase cameras kept for tense moments (${Math.round((100 * chase) / all2)}% outside replays)`);
+}
+// FB-7: every camera sees its stretch past the stands, boards and garages; a locked camera's one composition frames it
+for (const cam of K.CAMERAS) { if (cam.id === 'pits') continue;
+  const at = camAt(cam), [a, b] = cam.cover, len = K.wrap(b - a) || 100, c = cam.pan ? null : lockedCam(cam.id); let seen = 0, framed = 0, tot = 0;
+  for (let k = 0; k <= len; k += 0.5) { const p = a + k, w = K.sectionAt(p).width; for (const l of [2, Math.ceil(w / 2), w - 1]) { const pt = wp(p, K.laneLat(l), 0.12); tot++; if (sightClear(at, pt)) seen++; const q = c && onScreen(c, pt); if (q && q[0] >= 0 && q[0] < 160 && q[1] >= 0 && q[1] < 108) framed++; } }
+  ok(seen / tot >= (cam.pan ? 0.98 : 0.85), `FB-7 camera ${cam.id} unobstructed (${Math.round((100 * seen) / tot)}%)`);
+  if (c) ok(framed / tot >= 0.8, `FB-7 locked camera ${cam.id} frames its stretch (${Math.round((100 * framed) / tot)}%)`);
 }
 // FB-22: replays: a lead change or a crash shown again from a chase camera, marked, about five seconds
 { const reps = shots.filter((x) => x.from != null);

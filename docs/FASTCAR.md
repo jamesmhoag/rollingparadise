@@ -160,15 +160,15 @@ room fails (held up) rather than making contact.
 | FB-1 | Cars read as IndyCars at every size: the needle nose and front wing, four open wheels standing proud of a slim body, sidepods, the airbox over the driver's helmet, the rear wing on its struts. Wheels black, body light, so the four corners of the silhouette carry it when the car is a few pixels long. A lane change or a pass is a drift sideways: the car keeps pointing down the road (it turns only with a bend). | Lab |
 | FB-2 | Each car drawn from enough angles for every camera (from behind, three-quarter, side, three-quarter front, head on, both sides), in a few sizes by distance, 1-pixel black outline on the near sizes. | Lab |
 | FB-3 | 24 liveries, no two alike, from patterns in the four colours (stripe, twin stripe, chevron, halves, checks, dots, sash, nose cone) on a light or dark body, with the number on the nose and sidepod. | Auto (cast) · Lab |
-| FB-4 | Advertising on the cars (sidepods and rear wing, each car its sponsor), and round the track: wall boards, billboards, a bridge over the track, banners on the grandstands, from the same brands as the commercial breaks. | Lab |
-| FB-5 | The place: the road with its lane marks, kerbs on the corners, walls, run-off, grandstands and bleachers full of crowd, the pit lane and garages, and land beyond (trees, hills, a skyline) that tells the cameras apart. | Lab |
+| FB-4 | Advertising on the cars (sidepods and rear wing, each car its sponsor), and round the track: wall boards, billboards, a bridge over the track, banners on the grandstands, from the same brands as the commercial breaks. All lettering in the world (boards, the bridge, car numbers) is painted on its surface and drawn in 3D with it: it turns, shrinks and foreshortens with the camera like the board it is on, and is simply not drawn when it would come out under half a pixel. No screen font in the scene (the bar, the order and the map are the only flat text). | Lab |
+| FB-5 | The place: the road with its lane marks, kerbs on the corners, walls, run-off, grandstands and bleachers full of crowd (heads placed in the world on each step, so they sit in the stand from any angle), the pit lane and garages, and land beyond (trees, hills, a skyline) that tells the cameras apart. | Lab |
 | FB-6 | Nobody's face is seen: drivers in helmets (in the car and on the podium), the crowd a mass in the stands at TV distance, the pit crews in helmets (four at the wheels and one at the nose, working round a stopped car). | Lab |
 
 ### Cameras and the director
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| FB-7 | **Static cameras** stationed round the track at different heights and angles: high over the start line; on Turn 1 looking at the cars coming at it, then watching them away; low on the wall at the chute, panning with them; high over the hairpin; wide and high on the back straight with the land behind; in the pit lane; outside Turn 4 looking in; in the infield at the Carousel. | Lab |
+| FB-7 | **Static cameras** stationed round the track at different heights and angles: high over the start line; on Turn 1 looking at the cars coming at it, then watching them away; low on the wall at the chute, panning with them; high over the hairpin; wide and high on the back straight with the land behind; in the pit lane; outside Turn 4 looking in; in the infield at the Carousel. A static camera is a **locked composition**: it does not turn with the cars at all — one framing of its whole stretch, the cars driving into and out of it. Only the two turning cameras (Turn 1 and the chute) pan, and only from spots with a clear line to every lane of their stretch. Every camera stands where stands, boards, the bridge and the garages don't block its stretch (Auto: at least 85% of its stretch seen and in frame; the turning ones 98%). | Auto (sight lines) · Lab |
 | FB-8 | **Chase cameras** (from behind, and alongside, panning with the cars) for tense moments only: a fight for the lead in the last ten laps, the last lap; and for replays. | Auto (shot log) · Lab |
 | FB-9 | The director stays on the lead pack by default, in **composed static shots**: the camera whose stretch the pack is coming into takes it, the cars driving into and out of the frame, then hands it to the next camera. Twelve static cameras round the track (start line, Turn 1, the chute, the sweeper, the Neck, the hairpin, the back straight wide, the bridge, the pit lane, Turn 4, the Carousel, its exit). Most of the race is static shots. | Auto (shot log) · Lab |
 | FB-10 | It cuts to action elsewhere: a crash, a lead change, a stop by a car near the front, packs coming together, the start and restarts; unless something is happening in the lead pack at the same time, which wins. So not every moment of the race is seen, but action is. | Auto (shot log) |
@@ -219,6 +219,13 @@ one crash a race; stops every 19–26 laps, about 4 a car; the field together ea
 the end (7 at lap 95) as fights and stops separate it, the biggest pack about 13 cars at half distance. By aggression
 (cautious / middling / aggressive): average finish 13.6 / 10.6 / 10.6; passes 11.5 / 14.8 / 19.5; laps between stops
 24.0 / 22.3 / 20.7. The broadcast: about 90–95% static camera time; 15–20 replays a race.
+
+**Lead changes and the pits** (30 races, no rubber band): 36.0 lead changes a race — 9.8 in laps 1–25, 7.3 in 26–50,
+6.3 in 51–75, 12.3 in 76–100. Why: the leader in or just out of the pits 1.1; taken by a car coming out of its own
+stop 0.5; a crash 0.0; a pass 7.1; gained through the corners or the leader held up in a fight 27.0. Pit stops: 89.9 a
+race (about 4 a car), so only about 1.6 lead changes a race come from the stops: the field stops on much the same
+cadence, and a leader comes out among the cars round it. Lead changes are plentiful without catch-up; the stops are
+not yet a strategy that swings the lead.
 
 ## Interpretations to confirm
 

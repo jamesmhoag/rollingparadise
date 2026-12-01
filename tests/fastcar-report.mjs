@@ -15,7 +15,7 @@ export function packsAt(r, b) {
   d.forEach((x, k) => { if (k && d[k - 1] - x > T.reach + 1) { packs.push(size); size = 0; } size++; });
   if (size) packs.push(size); return packs;
 }
-const sum = { tights: 0, byAggr: [0, 1, 2].map(() => ({ cars: 0, place: 0, stops: 0, passes: 0, stints: [] })), stints: [], ms: 0, beats: 0, crashes: 0, out: 0, cautions: 0, passes: 0, leads: 0, stops: [], under3: 0, packs: { 10: [], 25: [], 50: [], 75: [], 95: [] }, biggest: { 50: [] } };
+const sum = { pits: 0, leadLaps: [], why: { pitLeader: 0, pitOut: 0, crash: 0, track: 0, corner: 0 }, tights: 0, byAggr: [0, 1, 2].map(() => ({ cars: 0, place: 0, stops: 0, passes: 0, stints: [] })), stints: [], ms: 0, beats: 0, crashes: 0, out: 0, cautions: 0, passes: 0, leads: 0, stops: [], under3: 0, packs: { 10: [], 25: [], 50: [], 75: [], 95: [] }, biggest: { 50: [] } };
 for (let k = 0; k < races; k++) {
   // the field from the roster in a shuffled grid, each car its driver's aggression
   const grid = new RNG(77 + k).shuffle(DRIVERS.map((d) => d.aggr)), t0 = Date.now(), r = F.simulate(1000 + k * 7919, { aggr: grid }); sum.ms += Date.now() - t0;
@@ -25,7 +25,20 @@ for (let k = 0; k < races; k++) {
   { const last = new Map(); for (const e of r.events.filter((x) => x.kind === 'pit')) { const lapNow = r.D[e.b * r.n + e.car] / LAP; sum.byAggr[third(grid[e.car])].stints.push(lapNow - (last.get(e.car) ?? 0)); last.set(e.car, lapNow); } }
   sum.beats += r.finish.b; sum.crashes += r.crashes;
   const out = new Set(r.events.filter((e) => e.kind === 'crash').flatMap((e) => e.cars)); sum.out += out.size;
-  for (const e of r.events) { if (e.kind === 'caution') sum.cautions++; if (e.kind === 'pass') sum.passes++; if (e.kind === 'lead') sum.leads++; }
+  for (const e of r.events) { if (e.kind === 'caution') sum.cautions++; if (e.kind === 'pass') sum.passes++; if (e.kind === 'lead') sum.leads++; if (e.kind === 'pit') sum.pits++; }
+  // why the lead changed hands: the leader was in the pits (or had just come out behind), a car took it coming out of
+  // its own stop, a crash, or a pass on the track (an attack, or the order swinging through a corner)
+  const pitAt = new Map(); for (const e of r.events) if (e.kind === 'pit' || e.kind === 'pitout') { if (!pitAt.has(e.car)) pitAt.set(e.car, []); pitAt.get(e.car).push([e.kind, e.b]); }
+  const nearPit = (car, b, span) => (pitAt.get(car) || []).some(([, pb]) => Math.abs(pb - b) <= span);
+  for (const e of r.events.filter((x) => x.kind === 'lead' && x.b > 2)) {
+    const n = r.n, was = r.S[(e.b) * n + e.from], lap = Math.floor(r.D[e.b * n + e.car] / LAP);
+    sum.leadLaps.push(lap);
+    if (was === F.PITTING || nearPit(e.from, e.b, 12)) sum.why.pitLeader++;
+    else if (nearPit(e.car, e.b, 30)) sum.why.pitOut++;
+    else if (was === F.OUT) sum.why.crash++;
+    else if (r.events.some((x) => x.kind === 'pass' && x.car === e.car && Math.abs(x.b - e.b) <= 3)) sum.why.track++;
+    else sum.why.corner++;
+  }
   r.stops.forEach((s, i) => { if (!out.has(i)) { sum.stops.push(s); if (s < 3) sum.under3++; } });
   // the laps between stops (each car's stints)
   const last = new Map(); for (const e of r.events.filter((x) => x.kind === 'pit')) { const lapNow = r.D[e.b * r.n + e.car] / LAP, from = last.get(e.car) ?? 0; sum.stints.push(Math.round(lapNow - from)); last.set(e.car, lapNow); }
@@ -42,6 +55,10 @@ console.log(`  time to run a race     ${(sum.ms / races).toFixed(0)} ms`);
 console.log(`  beats to the flag      ${(sum.beats / races).toFixed(0)} (${(sum.beats / races / T.laps).toFixed(1)} a lap; ${((sum.beats / races) * F.beatSecs() / 60).toFixed(1)} screen minutes)`);
 console.log(`  crashes a race         ${(sum.crashes / races).toFixed(2)} (cars out ${(sum.out / races).toFixed(2)}, cautions ${(sum.cautions / races).toFixed(2)}; fights in a tight spot ${(sum.tights / races).toFixed(1)})`);
 console.log(`  passes a race          ${(sum.passes / races).toFixed(0)}, lead changes ${(sum.leads / races).toFixed(1)}`);
+const w = sum.why, per = (x) => (x / races).toFixed(1);
+console.log(`  lead changes, why      leader in or just out of the pits ${per(w.pitLeader)}, taken coming out of a stop ${per(w.pitOut)}, a crash ${per(w.crash)}, a pass ${per(w.track)}, gained in the corners or the leader held up in a fight ${per(w.corner)}`);
+{ const q = [0, 25, 50, 75, 100], h = q.slice(1).map((hi, k) => sum.leadLaps.filter((l) => l >= q[k] && l < hi).length / races); console.log(`  lead changes by laps   1-25: ${h[0].toFixed(1)}, 26-50: ${h[1].toFixed(1)}, 51-75: ${h[2].toFixed(1)}, 76-100: ${h[3].toFixed(1)}`); }
+console.log(`  pit stops a race       ${per(sum.pits)}`);
 console.log(`  pit stops a car        ${avg(sum.stops)} (spread ${hist(sum.stops)}; finishers under 3: ${sum.under3})`);
 console.log(`  laps between stops     ${avg(sum.stints)} (spread ${hist(sum.stints)})`);
 for (const lap of Object.keys(sum.packs)) console.log(`  packs at lap ${String(lap).padStart(2)}         ${avg(sum.packs[lap])} (spread ${hist(sum.packs[lap])})`);

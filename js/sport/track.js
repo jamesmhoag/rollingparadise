@@ -116,20 +116,21 @@ export const BOUNDS = (() => { const xs = CENTRE.map((c) => c.x), zs = CENTRE.ma
 
 // ---------- the cameras ----------
 // Static cameras round the track (FB-7): where they stand (progress, side: +1 right of the road, −1 left, how far
-// off it and how high) and the stretch of track they cover. They pan to follow the cars.
+// off it and how high) and the stretch of track they cover. Locked on their stretch, but the turning ones (pan: true),
+// which follow the car.
 export const CAMERAS = [
-  { id: 'line', p: 3, side: 1, off: 3.5, y: 3.2, cover: [88, 14] }, // high over the start line from the infield, the main grandstand behind the cars
-  { id: 'turn1', p: 21, side: 1, off: 2.5, y: 1.6, cover: [8, 24] }, // on Turn 1, the cars coming at it, then away
-  { id: 'chute', p: 24, side: 1, off: 1.4, y: 0.6, cover: [19.5, 31] }, // low on the wall at the chute, panning
-  { id: 'sweeper', p: 30, side: 1, off: 3, y: 2.6, cover: [24, 36] }, // outside the Turn 2 sweeper, the cars curling away into the Neck
-  { id: 'neck', p: 38, side: -1, off: 1.6, y: 0.6, cover: [33, 43] }, // low on the wall of the Neck
-  { id: 'hairpin', p: 44, side: 1, off: 2.2, y: 4.5, cover: [30, 52] }, // high over the hairpin, from inside it
-  { id: 'back', p: 58, side: 1, off: 9, y: 8, cover: [46, 70] }, // wide and high on the back straight
-  { id: 'bridge', p: 64, side: 0, off: 0, y: 1.9, cover: [50, 64] }, // on the bridge, looking back down the back straight at the cars coming
+  { id: 'line', p: 6, side: 1, off: 6, y: 5, cover: [92, 8] }, // high over the start line from the infield, the main grandstand behind the cars
+  { id: 'turn1', p: 21, side: 1, off: 2.5, y: 1.6, cover: [8, 24], pan: true }, // on Turn 1, turning: the cars coming at it, then away
+  { id: 'chute', p: 24, side: 1, off: 1.4, y: 0.6, cover: [19.5, 31], pan: true }, // low on the wall at the chute, turning with the cars
+  { id: 'sweeper', p: 36, side: 1, off: 4, y: 3.5, cover: [24, 35] }, // outside the Turn 2 sweeper, the cars curling towards it into the Neck
+  { id: 'neck', p: 44, side: -1, off: 2, y: 0.8, cover: [35, 42] }, // low, at the end of the Neck, the cars coming down it at the camera
+  { id: 'hairpin', p: 44, side: 1, off: 4, y: 6, cover: [40, 50] }, // high over the hairpin, from inside it
+  { id: 'back', p: 60, side: 1, off: 10, y: 8, cover: [47, 62] }, // wide and high on the back straight
+  { id: 'bridge', p: 64, side: 0, off: 0, y: 1.9, cover: [54, 63] }, // on the bridge, looking back down the back straight at the cars coming
   { id: 'pits', p: 61, side: -1, off: 2.6, y: 1.2, cover: [52, 64] }, // in the pit lane
-  { id: 'turn4', p: 71, side: -1, off: 2.2, y: 1.6, cover: [62, 82] }, // inside Turn 4, the cars swinging round it
-  { id: 'carousel', p: 83, side: 1, off: 3.5, y: 2.5, cover: [74, 96] }, // in the infield at the Carousel
-  { id: 'exit', p: 94, side: 1, off: 2.5, y: 1.4, cover: [86, 100] }, // at the Carousel's exit, looking down the home straight
+  { id: 'turn4', p: 78, side: -1, off: 2.13, y: 3, cover: [63, 77] }, // inside Turn 4, from the short straight, the cars swinging round it
+  { id: 'carousel', p: 83, side: 1, off: 5, y: 3.5, cover: [77, 88] }, // in the infield at the Carousel
+  { id: 'exit', p: 102, side: 1, off: 1, y: 0.8, cover: [87, 99] }, // low by the line, looking back up the home straight at the Carousel's exit
 ];
 // where a static camera stands, as [progress, lateral offset] (side 0: over the road, on the bridge)
 export const camSpot = (cam) => { const [r, l] = edges(cam.p); return [cam.p, cam.side > 0 ? r + cam.off : cam.side < 0 ? l - cam.off : cam.off]; };

@@ -16,6 +16,9 @@ const FONT = {
   ':': '02020', '#': '57575', '.': '00002', ',': '00024', "'": '22000', '!': '22202', '-': '00700', '+': '02720', '?': '61202', '&': '25253', '/': '11244', ' ': '00000',
 };
 
+// a glyph's five rows of three bits (an unknown character draws as ?)
+export const glyphOf = (ch) => FONT[String(ch).toUpperCase()] ?? FONT['?'];
+
 export function screen(w, h) {
   const px = new Uint8Array(w * h);
   const set = (x, y, c) => { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < w && y < h) px[y * w + x] = c; };

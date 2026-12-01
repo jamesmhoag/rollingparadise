@@ -63,7 +63,7 @@ function camFor(r, car, b, rng, mode = 'static') {
   const n = r.n, need = Math.ceil(HANDOFF * 1.2 / beatSecs()), p = (bb) => r.D[Math.min(r.B, bb) * n + car], pitting = r.S[Math.min(r.B, b) * n + car] === PITTING;
   if (pitting) return 'pits';
   if (mode === 'tense' && rng.chance(0.7)) return rng.chance(0.5) ? 'chase' : 'side';
-  let best = null, keep = 0;
+  let best = null, keep = 0, any = null, anyK = 0;
   for (const cam of CAMERAS) {
     if (cam.id === 'pits') continue;
     const soon = Math.max(1, Math.round(1.2 / beatSecs())); // (about a second away at most, and close)
@@ -72,8 +72,9 @@ function camFor(r, car, b, rng, mode = 'static') {
     let k = lead; while (k < 200 && camCovers(cam, p(b + k))) k++;
     const score = k * (0.8 + rng.next() * 0.4);
     if (k >= need && score > keep) { keep = score; best = cam.id; }
+    if (k > anyK) { anyK = k; any = cam.id; }
   }
-  return best || (rng.chance(0.5) ? 'chase' : 'side');
+  return best || any || (rng.chance(0.5) ? 'chase' : 'side'); // (a short static shot before a chase camera)
 }
 // The shot list for a race: [{ t0, t1, cam, car, why, pri }] in seconds from the race's green flag, over the race and
 // the cool-down after the flag. A replay shot carries `from` (the race second it shows from); a commercial break is
