@@ -91,6 +91,8 @@ export const TUNING = {
     edge: 0.2, // how far the favourite's odds lift their reads (and lower their opponent's)
     ptsTakedown: 2, // what the attacker scores for a takedown into a grip
     ptsHoldOn: 2, // … for putting a hold on from the grip (a takedown to danger: 4 in all)
+    ptsHold: 2, // what the attacker scores when the defense escapes a grip
+    ptsDanger: 4, // … escapes a hold (a takedown to danger)
     techLead: 15, // a lead this big ends the match (0: never)
     holdMin: 1.2, // shortest wriggle before a shoot resolves, in seconds
     holdMax: 4.8, // longest

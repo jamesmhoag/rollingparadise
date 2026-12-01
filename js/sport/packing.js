@@ -33,8 +33,10 @@ export const HOLD_IDS = Object.values(HOLDS).flatMap((row) => Object.values(row)
 export const holdAt = (grip, part) => HOLDS[PARTS[grip]][PARTS[part]][0];
 export const finishOf = (hold) => Object.values(HOLDS).flatMap(Object.values).find(([id]) => id === hold)?.[1];
 const P = () => TUNING.packing;
-// points go to the attacker for what they do: a takedown into a grip, then a hold put on (an escape scores nothing)
+// points go to the attacker for what they do: a takedown into a grip, then a hold put on
 export const movePoints = (res) => (res === 'takedown' ? P().ptsTakedown : res === 'hold' ? P().ptsHoldOn : 0);
+// what an escape is worth to the attacker, by the depth it was made from
+export const escapePoints = (depth) => (depth >= 2 ? P().ptsDanger : P().ptsHold);
 // the seconds each shoot takes off the clock
 export const shootSecs = () => P().roundClock / Math.max(1, P().shoots);
 // the chance the defense reads the move: the depth's read, shifted by the gap in strength (each -1 … 1, from the odds)
@@ -59,7 +61,7 @@ export function simulate(seed, s = [0, 0]) {
       const e = { r, i, att, depth, grip, hold: depth === 1 ? holdAt(grip, move) : hold, move, guard, res: '', pts: 0 };
       if (guard === move) {
         if (depth === 0) e.res = 'block';
-        else { e.res = 'escape'; depth = 0; grip = -1; hold = null; }
+        else { e.res = 'escape'; e.pts = escapePoints(depth); scoreFor(att, e.pts); depth = 0; grip = -1; hold = null; }
         att = def;
       } else if (depth === 0) { e.res = 'takedown'; depth = 1; grip = move; e.pts = movePoints('takedown'); scoreFor(att, e.pts); }
       else if (depth === 1) { e.res = 'hold'; depth = 2; hold = e.hold; e.pts = movePoints('hold'); scoreFor(att, e.pts); }
@@ -209,7 +211,8 @@ export function broadcast(m) {
       // the break: the blocker shoves off, they settle into the crouch apart, and close in again
       add('react', 0.9 + rng.next() * 0.6, { pose: 'apart', att: def, ref: 'block', hype: 0.35, cx: drift(14), clock: [c1, c1] }); engage();
     } else if (e.res === 'escape') {
-      add('react', 1.8 + rng.next() * 0.7, { pose: 'apart', att: def, ref: 'escape', w: def, hype: 0.85, cx: drift(10), clock: [c1, c1],
+      score[e.att] += e.pts;
+      add('react', 1.8 + rng.next() * 0.7, { pose: 'apart', att: def, ref: 'escape', pts: e.pts, w: e.att, hype: 0.85, cx: drift(10), clock: [c1, c1],
         ...(e.depth === 2 ? { call: { key: 'tv.call.slips', w: def, part } } : {}) }); engage();
     } else if (e.res === 'finish') { // the end state of the hold, fought to the last: the shoulders down, or the tap
       const pin = finishOf(e.hold) === 'pin';
