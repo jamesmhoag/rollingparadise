@@ -64,7 +64,7 @@ function sync() {
   if (!w) {
     const road = Array.from({ length: TR.LAP / STEP }, (_, k) => { const p = k * STEP, [r, l] = TR.edges(p); return { p, r, l, sec: TR.sectionAt(p) }; });
     const sc = sceneryOf(TR.TRACK); sc.stands = joinStands(sc.stands);
-    w = { ROAD: road, PIT_IN: TR.PIT.from - 1.5, PIT_OUT: TR.PIT.to + 1.5, STANDS: sc.stands, BOARDS: sc.boards, BRIDGE: sc.bridge, LOCKED: new Map() };
+    w = { ROAD: road, PIT_IN: TR.PIT.from - TR.PIT_ROAD, PIT_OUT: TR.PIT.to + TR.PIT_ROAD, STANDS: sc.stands, BOARDS: sc.boards, BRIDGE: sc.bridge, LOCKED: new Map() };
     WORLDS.set(TR.TRACK.id, w);
     ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, LOCKED } = w);
     w.LAKE = lakeOf(); LAKE = w.LAKE; w.TREES = trees(); w.BLOCKERS = blockers();
@@ -249,11 +249,12 @@ function box(scr, c, o, along, across, len, wid, y0, y1, cols, mark = null) {
 // the things standing up: walls, stands, boards, the bridge, garages, trees, the starter's stand
 function scenery(pp, scr, c, sec, hype, flag) {
   const seen = (pt, pad = 4) => { const v = toView(c, pt); return v[2] > -pad && v[2] < FAR && Math.abs(v[0]) < v[2] * 1.4 + pad ? v[2] : null; };
-  // walls: low, both sides, but for the pit lane's opening (a pit wall there instead)
+  // walls: low, both sides; along the pit lane a low pit wall between it and the track, and along the roads in and out
+  // the wall stands back beyond them (the road open to the track)
   for (let k = 0; k < ROAD.length; k += 2) {
     const a = ROAD[k], b = ROAD[(k + 2) % ROAD.length];
     for (const side of [1, -1]) {
-      const pit = side === PIT_SIDE && inPit(a.p), off = pit ? -0.08 : side * 0.55, la = (side > 0 ? a.r : a.l) + off, lb = (side > 0 ? b.r : b.l) + off;
+      const road = side === PIT_SIDE && inPit(a.p), pit = road && TR.wrap(a.p) >= TR.PIT.from && TR.wrap(a.p) < TR.PIT.to, off = pit ? -0.08 : road ? -1.2 : side * 0.55, la = (side > 0 ? a.r : a.l) + off, lb = (side > 0 ? b.r : b.l) + off;
       const z = seen(wp(a.p + 0.5, la)); if (z == null) continue;
       const hgt = pit ? 0.12 : 0.22;
       pp.add(z, () => { const rt = rightOf(TR.at(a.p).h), seenIn = ((c.at[0] - wp(a.p, la)[0]) * rt[0] + (c.at[2] - wp(a.p, la)[2]) * rt[2]) * side < 0, n = rt.map((v) => v * (seenIn ? -side : side)); // (the face the camera sees, toward the sun or away)
@@ -469,9 +470,9 @@ function drawCar(scr, c, dr, pos, h, mark) {
   }
 }
 // where a car is in the world, and which way it points: along the road (round a bend with it); a lane change or a pass
-// is a drift across, the car still pointing down the road
+// is a drift across, the car still pointing down the road. A car in the pits is where it has driven: down the road in,
+// the pit lane, its box, the road out (its lane number past lane 7)
 function placeCar(car) {
-  if (car.st === PITTING) { const [, l] = TR.edges(car.p); return { pos: wp(car.p, l - 0.6), h: TR.at(car.p).h }; }
   const lat = TR.laneLat(car.lane), base = TR.at(car.p, lat);
   return { pos: [base.x, 0, -base.z], h: base.h };
 }
@@ -542,7 +543,7 @@ function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = [] } = {})
     const { pos, h } = car.st === OUT ? { pos: wp(car.p, (TR.edges(car.p)[car.i % 2 ? 0 : 1]) * 1.15), h: TR.at(car.p).h + 1.4 } : placeCar(car);
     const v = toView(c, pos); if (v[2] < 0.15 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 1.5) continue;
     pp.add(v[2], () => { drawCar(scr, c, car.dr ?? car.i, pos, h, MARK); if (car.st === OUT) smoke(scr, c, pos, sec); });
-    if (car.st === PITTING && car.still) pp.add(v[2] - 0.3, () => crew(scr, c, pos, h, sec, DRIVERS[car.dr ?? car.i]?.animal)); // (in front of the car, roughly: they work round it)
+    if (car.st === PITTING && car.still && car.lane > TR.PIT_BOX - 0.2) pp.add(v[2] - 0.3, () => crew(scr, c, pos, h, sec, DRIVERS[car.dr ?? car.i]?.animal)); // (in front of the car, roughly: they work round it)
   }
   pp.flush();
 }

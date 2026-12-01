@@ -135,7 +135,7 @@ meanwhile.
 | --- | --- | --- |
 | FP-1 | Every car carries **fuel** (30 laps from full) and **tyres** (30 laps of driving from new). Each inside or outside attack or cover (a lane change) wears the tyres extra, and more the older they are, so an aggressive driver is down to about 23 laps a set and a cautious one about 25. Drafting and the racing line do not. | Auto |
 | FP-2 | With fuel or tyres spent the car is worn: +1 a beat, and it must pit the next time it reaches the pit lane. | Auto |
-| FP-3 | A pit stop: a beat into its box, stood still while the crew works (3–5 beats, rolled each stop), a beat out to rejoin. The car leaves the track at the pit entry (55) and rejoins at the exit (60) in lane 7, behind any car level with the exit. Fuel and tyres go back to full. | Auto |
+| FP-3 | **A pit stop, driven**: a car heading for the pits makes for lane 7 and leaves the track at the road in (3 increments before the pit lane), slowing to the pit lane's speed limit (1.5 cells a beat); it drives down the pit lane's fast lane, beside the track behind a low pit wall, to its box (six boxes, each shared by four teams: if its box is taken it waits behind), turns across into it, stands there while the crew works (3–5 beats, rolled each stop), pulls back out into the fast lane, drives down the road out (3 increments past the pit lane) and merges onto lane 7 when it is clear. In the pits a car is off the track (nobody on the track drives through it) and keeps a length behind the car ahead in the fast lane; it is drawn where it drives, so it is seen turning off, stopping, and driving back on. Fuel and tyres go back to full. A stop costs about a third of a lap. | Auto · Lab |
 | FP-6 | **Tyre fade**: past half a set's life the tyres lose corner speed, down to 70% of it on a dead set; fresh tyres after a stop are quicker through the corners than old ones, so the stops are where a leader can be caught. | Auto |
 | FP-4 | Pit AI: pits within a window before the fuel or tyres run out, earlier with worn tyres; prefers to pit under caution, or with the cars round it (to come out in the same order); a leader with a gap may run long. Over a race the stops fall off a fixed cadence. | Auto (spread) |
 | FP-5 | Every car pits at least three times in 100 laps (fuel), barring a crash. | Auto |
@@ -289,7 +289,7 @@ the Carousel the outside's speed makes up its extra distance: as quick as the in
 7. **Tight spot**: all lanes but two taken by the cars round the fight, never fewer than three. With a third of the lap
    at five lanes, that is three lanes there and five on the wide parts.
 8. **Caution**: one lap, everyone +2, gaps held; a commercial break in each one, after the crash and its replay.
-9. **Pits**: a stop costs about 5–9 increments over staying out, a few places in a pack. Fuel forces at least three.
+9. **Pits**: driven in, stopped and driven out at the speed limit, a stop costs about a third of a lap (more than before, when cars jumped in and out). Fuel forces at least three. Pit stops now account for about 6 lead changes a race at Paradise (from about 3).
 10. **The finish**: everyone else placed where they stand when the leader crosses the line.
 11. **Track layout** in Stage 4 is a first design to the brief; names and lengths are open. In the drawing the front
     straight is stretched a little so the loop closes; the rules' lengths are exact.

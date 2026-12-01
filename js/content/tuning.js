@@ -139,6 +139,7 @@ export const TUNING = {
     tyreFight: 0.03, // laps of tyre wear for each inside or outside attack or cover, on new tyres
     wearGrowth: 3, // … more as the tyres age: this much more again on a set at the end of its life
     pitWindow: 3, // laps of fuel or tyres left when a car starts thinking about pitting
+    pitSpeed: 1.5, // the pit lane's speed limit, cells a beat: cars slow to it on the road in and keep to it down the pit lane and out
     crewMin: 3, // fewest beats the crew takes over a stop
     crewMax: 5, // most
     tightSlack: 2, // a tight spot: every lane taken but this many, among the cars round a fight

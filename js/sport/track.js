@@ -169,6 +169,10 @@ export const TRACKS = [
 export const CIRCUIT = TRACKS.map((x) => x.id);
 // the track in use (useTrack()): everything below reads it
 export let TRACK, SECTIONS, PIT;
+// The pit lane's road, beside the track on the left: a road in (PIT_ROAD increments before the pit lane, off lane 7)
+// and a road out (as long, back onto lane 7), and in the pit lane two lanes, across the road as lane numbers past lane
+// 7 (beyond the pit wall): the fast lane cars drive down, and the boxes beside it where they stop.
+export const PIT_ROAD = 3, PIT_FAST = 8.15, PIT_BOX = 8.95;
 export const wrap = (p) => ((p % LAP) + LAP) % LAP;
 // (looked up by eighths of an increment: the races ask this thousands of times a beat)
 const RES = 8; let SEC_AT, CORNER_AT, WA;

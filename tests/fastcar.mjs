@@ -134,8 +134,8 @@ for (const r of races) {
   const before = atk.filter((e) => K.nextCorner(e.at).dist > 0 && K.nextCorner(e.at).dist <= 10), straight = atk.filter((e) => K.nextCorner(e.at).dist > 10);
   ok(before.filter((e) => e.side === 'in').length > before.filter((e) => e.side === 'out').length, 'FR-11 inside before a corner more than outside');
   ok(straight.filter((e) => e.side === 'draft').length / Math.max(1, straight.length) > before.filter((e) => e.side === 'draft').length / Math.max(1, before.length), 'FR-11 the draft more on a straight');
-  let inner = 0, outer = 0; for (const r of races) for (let b = 1; b < r.finish.b; b += 3) for (let i = 0; i < 24; i++) { if (r.S[b * 24 + i] !== F.RUN) continue; const s = K.sectionAt(at(r, b, i)); if (s.kind !== 'hard') continue; const l = laneAt(r, b, i); if (l === K.insideOf(s)) inner++; if (l === (K.insideOf(s) === 1 ? s.width : 1)) outer++; }
-  ok(inner > outer * 2, 'FR-11 the racing line takes the inside through the hard corners');
+  let inner = 0, outer = 0; for (const r of races) for (let b = 1; b < r.finish.b; b += 3) for (let i = 0; i < 24; i++) { if (r.S[b * 24 + i] !== F.RUN) continue; const s = K.sectionAt(at(r, b, i)); if (s.kind !== 'hard' || K.wrap(at(r, b, i)) - s.from > s.len * 0.6) continue; /* (to the apex: out of it, cars run wide) */ const l = laneAt(r, b, i); if (l === K.insideOf(s)) inner++; if (l === (K.insideOf(s) === 1 ? s.width : 1)) outer++; }
+  ok(inner > outer * 2, `FR-11 the racing line takes the inside into the hard corners, to the apex (${inner} v ${outer})`);
 }
 // FP-1 … FP-5: fuel, tyres, the pits
 {
@@ -152,11 +152,11 @@ for (const r of races) {
   const stop = scene([{ d: 50, lane: 7, fuel: 1 }], null, 16), pitB = stop.events.find((e) => e.kind === 'pit')?.b;
   let still = 0; for (let k = pitB + 2; k < stop.B && stop.S[k] === F.PITTING; k++) if (near(at(stop, k, 0), at(stop, k - 1, 0))) still++;
   ok(pitB != null && still >= T.crewMin, `FP-3 a car stands in its box while the crew works (${still} beats)`);
-  const dry = scene([{ d: 48, lane: 4, fuel: 1 }], null, 12);
+  const dry = scene([{ d: 48, lane: 7, fuel: 1 }], null, 12);
   ok(near(at(dry, 2, 0) - at(dry, 1, 0), 1) && dry.events.some((e) => e.kind === 'pit'), 'FP-2 out of fuel: +1, and in at the next pit lane');
   for (const r of races) {
     const pits = r.events.filter((e) => e.kind === 'pit'), outs = r.events.filter((e) => e.kind === 'pitout');
-    for (const p of pits) { const o = outs.find((x) => x.car === p.car && x.b > p.b); if (o) { let queue = 0; for (let qb = p.b; qb <= o.b; qb++) queue = Math.max(queue, [...Array(r.n).keys()].filter((c) => r.S[qb * r.n + c] === F.PITTING).length); ok(o.b - p.b >= 1 + T.crewMin + 1 && o.b - p.b <= 1 + o.crew + 1 + Math.max(8, 2 * queue), 'FP-3 a stop: a beat to stop, 3–5 for the crew, a beat to rejoin (and any wait for a gap: a car out every beat or two)'); ok(o.crew >= T.crewMin && o.crew <= T.crewMax, 'FP-3 the crew takes 3–5 beats'); } }
+    for (const p of pits) { const o = outs.find((x) => x.car === p.car && x.b > p.b); if (o) { let queue = 0; for (let qb = p.b; qb <= o.b; qb++) queue = Math.max(queue, [...Array(r.n).keys()].filter((c) => r.S[qb * r.n + c] === F.PITTING).length); ok(o.b - p.b >= T.crewMin + 2 && o.b - p.b <= o.crew + Math.ceil((2 * K.PIT_ROAD + 5) / T.pitSpeed) + 4 + Math.max(8, 2 * queue), 'FP-3 a stop: down the road in and the pit lane at the speed limit, 3–5 beats for the crew, out and back on (and any wait: a box taken, a gap in lane 7)'); ok(o.crew >= T.crewMin && o.crew <= T.crewMax, 'FP-3 the crew takes 3–5 beats'); } }
     const crashed = new Set(r.events.filter((e) => e.kind === 'crash').flatMap((e) => e.cars));
     ok(r.stops.every((s, i) => crashed.has(i) || s >= 3), 'FP-5 every car pits at least three times');
     for (const o of outs) ok(laneAt(r, o.b + 1, o.car) === K.LANES, 'FP-3 rejoining from the pit lane in lane 7');

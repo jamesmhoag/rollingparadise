@@ -3342,6 +3342,8 @@ export default {
   "help.tuner.fastcar.tyreFight": "Laps of tyre wear for each inside or outside attack or cover (a lane change in a fight). The draft costs nothing.",
   "tuner.fastcar.pitWindow": "Pit window (laps)",
   "help.tuner.fastcar.pitWindow": "With this few laps of fuel or tyres left, a car starts weighing a stop: sooner the less is left, more likely under caution or when the cars round it pit.",
+  "tuner.fastcar.pitSpeed": "Pit lane speed limit",
+  "help.tuner.fastcar.pitSpeed": "The pit lane's speed limit, in cells a beat. A car slows to it on the road in, drives down the pit lane's fast lane to its box, stops there while the crew works, drives on out and merges back onto the track when lane 7 is clear. Lower: a stop costs more.",
   "tuner.fastcar.crewMin": "Quickest stop (beats)",
   "help.tuner.fastcar.crewMin": "Fewest beats the crew takes. A stop is a beat to stop, the crew, and a beat to rejoin.",
   "tuner.fastcar.crewMax": "Slowest stop (beats)",
