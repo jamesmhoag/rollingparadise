@@ -717,15 +717,19 @@ export function beastStats(name, all = savedBeasts()) {
 }
 export function jockeyStats(name, all = savedBeasts()) { const base = JOCKEYS.find((x) => x.name === name) || {}, g = all.j?.[name] || {}; return { rides: (base.rides || 0) + (g.rides || 0), wins: (base.wins || 0) + (g.wins || 0) }; }
 function beastField(run, floor) {
-  const bseed = seedOf(run.seed >>> 0, floor, run.nextId, 'beast'), c = BR.card(bseed), all = savedBeasts(), n = c.runners.length;
-  const st = c.runners.map((x) => beastStats(BEASTS[x.beast].name, all)), pr = BR.prices(st.map((x) => x.form), st.map((x) => x.wins / Math.max(1, x.starts)), bseed ^ 0x5f3759df);
-  const field = c.runners.map((x, k) => { const b = BEASTS[x.beast], j = JOCKEYS[x.jockey], mk = Object.fromEntries(BR.MARKET_IDS.map((m) => [m, offer(pr[k][m], BR.realChance(pr[k][m], m, n), true)]));
-    return { name: b.name, beast: x.beast, jockey: x.jockey, kind: b.kind, num: k + 1, note: tx('run.beast-note', { kind: tx(`tv.br.kind.${b.kind}`), jockey: j.name }), record: [st[k].starts, st[k].wins, st[k].places, st[k].shows], form: st[k].form, p: pr[k].win, win: mk.win.real, mk }; });
+  const bseed = seedOf(run.seed >>> 0, floor, run.nextId, 'beast'), c = BR.card(bseed), all = savedBeasts();
+  const st = c.runners.map((x) => beastStats(BEASTS[x.beast].name, all)), runners = BR.runnersOf(c).map((x, k) => ({ ...x, form: st[k].form }));
+  // the House's price: how the card ran when the House ran it (sport/beastrace.js chances()); the price is the chance
+  const pr = BR.chances(runners, c, bseed ^ 0x5f3759df);
+  const field = c.runners.map((x, k) => { const b = BEASTS[x.beast], j = JOCKEYS[x.jockey], mk = Object.fromEntries(BR.MARKET_IDS.map((m) => [m, offer(pr[k][m], pr[k][m], true)]));
+    return { name: b.name, beast: x.beast, jockey: x.jockey, kind: b.kind, num: k + 1, note: tx('run.beast-note', { kind: tx(`tv.br.kind.${b.kind}`), jockey: j.name }), record: [st[k].starts, st[k].wins, st[k].places, st[k].shows], form: st[k].form, p: pr[k].win, win: pr[k].win, mk }; });
   return { field, bseed, card: c };
 }
+// the runners of a Beast Racing game as its race needs them: the card's, with their form as it stood when it was posted
+const beastRunners = (ev) => BR.runnersOf(ev.card).map((x, k) => ({ ...x, form: ev.field[k].form }));
 // who is in a Beast Racing game, as its pictures need them (ui/channels/beastrace.js)
 export const beastWho = (ev) => ({ day: { going: ev.card.going, wind: ev.card.wind }, runners: ev.field.map((x, k) => ({ name: x.name, kind: x.kind, num: x.num, silks: SILKS[k % SILKS.length], jockey: JOCKEYS[x.jockey], record: x.record, form: x.form, style: styleOf(BEASTS[x.beast]),
-  odds: x.mk.win.label, pays: BR.MARKET_IDS.map((m) => (x.mk[m].off ? '' : x.mk[m].label)) })) });
+  odds: x.mk.win.label, price: x.mk.win.p, pays: BR.MARKET_IDS.map((m) => (x.mk[m].off ? '' : x.mk[m].label)) })) });
 // a race counted: a start for every beast, a win, place or show for the first three, form up or down; a ride for
 // every jockey and a win for the winner's
 function recordBeasts(runners, order, all = savedBeasts()) {
@@ -750,16 +754,16 @@ export function beastDay(run, c = null, day = 0) {
   return recordBeasts(under.runners, r.finish.official);
 }
 
-// the sports with a game on the Sports Book's TV: id → the match it plays, scripted when the bet goes on (the bet's
-// result drawn from its real chance, then a match or race that agrees)
+// the sports with a game on the Sports Book's TV: id → the match it plays, simulated from its seed when the tickets go
+// on. Nothing is drawn first and nothing is steered: the game is played and the tickets win or lose by its result.
 const TV_GAMES = {
-  packing: (seed, ev, bet) => ({ ...scriptPacking(seed, ev.field, bet), records: ev.field.map((x) => packerRecord(x.name)), streaks: ev.field.map((x) => packerStats(x.name).s) }),
-  fastcar: (seed, ev, bet) => ({ kind: 'fastcar', ...FC.script(seed, ev.field.map((x) => x.mk), bet, ev.field.map((x) => DRIVERS[x.driver].aggr), ev.track) }),
+  packing: (seed, ev) => ({ ...scriptPacking(seed, ev.field), records: ev.field.map((x) => packerRecord(x.name)), streaks: ev.field.map((x) => packerStats(x.name).s) }),
+  fastcar: (seed, ev) => ({ kind: 'fastcar', ...FC.script(seed, ev.field.map((x) => DRIVERS[x.driver].aggr), ev.track) }),
   // (kept without its plays: the same seed plays them again for the screen, GL.simulate(match.seed, match.s))
-  globall: (seed, ev, bet) => { const { ev: _plays, ...m } = GL.script(seed, ev.field, bet); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form) }; },
-  kickball: (seed, ev, bet) => { const { ev: _plays, ...m } = KB.script(seed, ev.field, bet); return { kind: 'kickball', ...m, records: ev.field.map((x) => teamRecord(x.name)), forms: ev.field.map((x) => teamStats(x.name).form) }; },
+  globall: (seed, ev) => { const { ev: _plays, ...m } = GL.script(seed, ev.field); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form) }; },
+  kickball: (seed, ev) => { const { ev: _plays, ...m } = KB.script(seed, ev.field); return { kind: 'kickball', ...m, records: ev.field.map((x) => teamRecord(x.name)), forms: ev.field.map((x) => teamStats(x.name).form) }; },
   // (the race is run again from its seed for the screen: BR.replay(match))
-  beast: (seed, ev, bet) => ({ kind: 'beast', ...BR.script(seed, ev.field.map((x) => x.mk), bet, BR.runnersOf(ev.card), { going: ev.card.going, wind: ev.card.wind }) }),
+  beast: (seed, ev) => ({ kind: 'beast', ...BR.script(seed, beastRunners(ev), { going: ev.card.going, wind: ev.card.wind }) }),
 };
 export const tvGame = (sport) => !!TV_GAMES[sport];
 // a field entry's price on a bet (its plain odds where the sport has no others)
@@ -777,13 +781,10 @@ export function placeBets(run, key, slip) {
   const total = slip.reduce((n, b) => n + b.stake, 0); if (total > run.purse) return false;
   for (const b of slip) if (!spend(run, b.stake, tx('run.bet-on', { name: ev.field[b.pick].name }))) return false;
   ev.bets = slip.map(({ pick, stake, market }) => ({ pick, stake, market }));
-  // the game is played to the longest-priced ticket (its result drawn from its real chance); the rest are read off the
-  // game it plays
-  const real = (b) => priceOf(ev.field[b.pick], b.market).real ?? priceOf(ev.field[b.pick], b.market).p;
-  ev.bet = ev.bets.reduce((a, b) => (real(b) < real(a) ? b : a));
+  ev.bet = ev.bets[0]; // (the game has tickets on it: it is closed to more)
   // a game on the TV is played out now, and goes live: on screen from this moment (with the records as they stood, for
   // the screen before it)
-  if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 1, 0x85ebca6b)) >>> 0, ev, { pick: ev.bet.pick, market: ev.bet.market }), on: Date.now() };
+  if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 1, 0x85ebca6b)) >>> 0, ev), on: Date.now() };
   return true;
 }
 export const ticketsOf = (ev) => ev.bets || (ev.bet ? [ev.bet] : []);

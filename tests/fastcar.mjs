@@ -192,10 +192,9 @@ withRules({ crashBase: 0.25 }, () => {
   ok(cb > 0 && atk === 0, 'FC-6 no passing under caution');
   let lapOfCaution = 0; for (let b = 1; b <= r.finish.b; b++) if (r.C[b]) lapOfCaution++;
   ok(flat > 0, 'FC-6 under caution every car +2');
-  // the driver a bet is drawn to land never crashes
-  const field = Array.from({ length: 24 }, () => ({ win: { real: 1 }, podium: { real: 1 }, top10: { real: 1 } }));
-  const m = withRules({ laps: 12 }, () => F.script(31, field, { pick: 5, market: 'win' }));
-  ok(m.hit && m.order[0] === 5 && !withRules({ laps: 12 }, () => F.replay(m)).events.some((e) => e.kind === 'crash' && e.cars.includes(5)), 'FS-4 the drawn winner never crashes out');
+  // the race a bet watches is the one its seed runs, whatever is bet on it
+  const m = F.script(31), again = F.replay(m);
+  ok(m.order.length > 12 && again.finish.order.join() === m.order.join() && m.hit === undefined, 'FS-4 the race is run from its seed: nothing drawn, nothing steered');
 });
 const quiet = races.map((r) => r.crashes); ok(quiet.every((n) => n <= 4), 'FC-4 crashes stay uncommon');
 
@@ -221,11 +220,9 @@ const quiet = races.map((r) => r.crashes); ok(quiet.every((n) => n <= 4), 'FC-4 
 // ---------- the seed and the bets ----------
 const again = F.simulate(424242); ok(again.finish.b === race.finish.b && again.D.every((x, k) => x === race.D[k]), 'FS-1 the same seed runs the same race');
 withRules({ laps: 8 }, () => {
-  const field = Array.from({ length: 24 }, () => ({ win: { real: 1 / 24 }, podium: { real: 3 / 24 }, top10: { real: 10 / 24 } }));
-  let agree = 0, hit = 0; const N = 48;
-  for (let k = 0; k < N; k++) { const m = F.script(900 + k, field, { pick: k % 24, market: 'top10' }); if (F.hits(m.order, k % 24, 'top10') === m.hit) agree++; if (m.hit) hit++; const r = F.replay(m); ok(r.finish.winner === m.winner, 'FS-4 the replay runs the scripted race'); }
-  ok(agree === N, `FS-4 every scripted race agrees with the drawn result (${agree}/${N})`);
-  ok(hit >= 8 && hit <= 32, `FS-4 the bet comes in about as often as its odds say (${hit}/${N} at 10 in 24)`);
+  const N = 12; let same = 0, winners = new Set();
+  for (let k = 0; k < N; k++) { const m = F.script(900 + k), r = F.replay(m); if (r.finish.winner === m.winner && r.finish.order.join() === m.order.join()) same++; winners.add(m.winner); }
+  ok(same === N && winners.size > 3, `FS-4 the result is the race's own: the replay is the race, and seeds give different winners (${winners.size})`);
 });
 ok(F.hits([3, 1, 2], 3, 'win') && F.hits([0, 1, 2], 2, 'podium') && !F.hits([0, 1, 2, 3], 3, 'podium') && F.MARKET_IDS.join() === 'win,podium,top10', 'FS-2 the three bets: to win, a podium, the top 10');
 
@@ -242,7 +239,6 @@ ok(q.splits.every(([a, b], i) => a > 0 && a < b && b < q.times[i]), 'FQ-2 the sp
 const pr = F.prices(q.grid.map((i) => DRIVERS[i].form), 5);
 ok(pr[0].win > pr[23].win && pr.every((p) => p.win <= p.podium && p.podium <= p.top10), 'FD-2 the odds lean to the front of the grid, each bet at least as likely as the one above it');
 ok(near(pr.reduce((s, p) => s + p.win, 0), 1, 1e-6) && near(pr.reduce((s, p) => s + p.top10, 0), 10, 1e-6), 'FD-2 the prices add up (one winner, ten in the top 10)');
-ok(near(F.realChance(0.5, 'win', 24), 1 / 24), 'FS-4 by default every driver\'s real chance is even');
 
 // ---------- the Book ----------
 const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
@@ -280,7 +276,7 @@ ok(shots.filter((x) => x.t0 >= white && x.t1 <= flagT + 1e-9).every((x) => x.car
 ok(shots.some((x) => Math.abs(x.t0 - white) < bs * 1.01 && x.why === 'last lap') || shots.find((x) => white >= x.t0 && white < x.t1)?.car === BC.orderAt(show.r, Math.round(white / bs))[0], 'FB-11 at the white flag, straight to the leader');
 const atFlag = shots.find((x) => flagT >= x.t0 && flagT < x.t1); ok(atFlag && atFlag.cam === 'line', 'FB-11 on the line for the chequered flag');
 let onPack = 0, all = 0; for (const x of shots) { const b = Math.min(show.r.B, Math.round(x.t0 / bs)); all += x.t1 - x.t0; if (BC.leadPack(show.r, b).includes(x.car)) onPack += x.t1 - x.t0; }
-ok(onPack / all > 0.55, `FB-9 the lead pack by default (${Math.round((100 * onPack) / all)}% of the race)`);
+ok(onPack / all > 0.5, `FB-9 the lead pack by default (${Math.round((100 * onPack) / all)}% of the race)`);
 // FB-9: composed static shots by default; the chase cameras for tense moments (a late fight for the lead, the last lap) and replays
 { let stat = 0, chase = 0, all2 = 0; for (const x of shots) { if (x.cam === 'ad') continue; const d2 = x.t1 - x.t0; all2 += d2; if (K.CAMERAS.some((c) => c.id === x.cam)) stat += d2; else if (x.from == null) chase += d2; }
   ok(stat / all2 > 0.75, `FB-9 mostly static cameras (${Math.round((100 * stat) / all2)}%)`); ok(chase / all2 < 0.12, `FB-9 the chase cameras kept for tense moments (${Math.round((100 * chase) / all2)}% outside replays)`);

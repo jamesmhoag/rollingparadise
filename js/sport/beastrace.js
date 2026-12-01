@@ -13,9 +13,9 @@
 // the jockey asks, and the beast runs asked until its tank is gone. Nobody falls: trouble is a check or a bump, and a
 // bump that cost a place is looked at by the stewards before the result is official.
 //
-// card() draws the day, the field, the rides and the posts from a seed; prices() the odds for the three bets;
-// simulate() runs a race; script() finds the race that agrees with a bet's drawn result.
-import { RNG, clamp, placeChances, realChanceOf } from '../util.js';
+// card() draws the day, the field, the rides and the posts from a seed; chances() prices the three bets by running
+// the card; simulate() runs a race; script() is the race a bet will watch.
+import { RNG, clamp } from '../util.js';
 import { TUNING } from '../content/tuning.js';
 import { KINDS, KIND_IDS, BEASTS, styleOf } from '../content/beasts.js';
 import { JOCKEYS } from '../content/jockeys.js';
@@ -52,21 +52,23 @@ export function card(seed, beasts = BEASTS, jockeys = JOCKEYS) {
   return { going, wind, runners: steeds.map((b, k) => ({ beast: b, jockey: riders[k % riders.length] })) };
 }
 // the runners a card puts in the gate, as the race needs them: [{ kind, style, nerve }] in post order
-export const runnersOf = (c, beasts = BEASTS, jockeys = JOCKEYS) => c.runners.map((r) => ({ kind: beasts[r.beast].kind, style: styleOf(beasts[r.beast]), nerve: jockeys[r.jockey].nerve }));
+export const runnersOf = (c, beasts = BEASTS, jockeys = JOCKEYS) => c.runners.map((r) => ({ kind: beasts[r.beast].kind, style: styleOf(beasts[r.beast]), nerve: jockeys[r.jockey].nerve, form: beasts[r.beast].form || 0 }));
 
 // ---------- the odds ----------
-// The House's price on each runner, in post order, for each bet: the chance it finishes in the top 1, the place's or
-// the show's places, as the price has it, leaning to form and to its share of its starts won (a runner's weight in a
-// draw of the finishing order, Plackett–Luce, sampled). The going, the wind, the post and the style are not priced in.
-// → [{ win, place, show }]
-export const prices = (forms, rates, seed = 1) => placeChances(forms.map((f, i) => Math.exp(P().formLean * (f || 0) + P().recordLean * ((rates[i] || 0) - 0.12))), { win: 1, place: placesOf('place'), show: placesOf('show') }, new RNG(seed >>> 0));
-// how likely a runner priced at p really is to land the bet: trueOdds of the way from every runner even to the price
-export const realChance = realChanceOf(placesOf, P);
+// The House's price on each runner, in post order, for each bet: how often it finished in the first place, the place's
+// places and the show's, when the House ran this card itself: the same field, rides, posts, going and wind, over and
+// over from seeds of its own. So everything on the card is in the price, and nothing else is: the race you bet on is
+// one more run, from a seed the House has not seen. A runner that never got there in the House's runs is still given a
+// sliver of a chance, so the longest shot on the board can be backed. → [{ win, place, show }]
+export function chances(runners, day, seed = 1, N = P().priceRaces ?? 100) {
+  const n = runners.length, ids = MARKET_IDS, got = runners.map(() => [0, 0, 0]), deep = ids.map(placesOf);
+  for (let s = 0; s < N; s++) simulate((seed + Math.imul(s + 1, 0x2c1b3c6d)) >>> 0, { runners, day, quick: true }).finish.official.forEach((i, at) => { deep.forEach((d, k) => { if (at < d) got[i][k]++; }); });
+  return got.map((g) => Object.fromEntries(ids.map((id, k) => [id, (g[k] + (3 * deep[k]) / n) / (N + 3)])));
+}
 
 // ---------- the race ----------
-// opts: runners ([{ kind, style, nerve }] in post order; one of each kind, middling nerve, when not given), day
-// ({ going, wind }), favour ({ i, sign: +1 helped / −1 hindered, edge }: how a scripted race leans on that runner's
-// pace, tank and reads).
+// opts: runners ([{ kind, style, nerve, form }] in post order; one of each kind, middling nerve, when not given), day
+// ({ going, wind }), quick (stop when the last runner is home: no gallop out, for counting results).
 // For the checks: start ([{ p, path, tank (a share of full), vel, asked }] in place of the gate), beats (stop after this
 // many), choose ((mover, defender, options) → { pick, cover }: the two picks made for them), still (nobody changes
 // path but by a move), noBreak (everyone breaks clean).
@@ -76,11 +78,11 @@ export const realChance = realChanceOf(placesOf, P);
 // (lengths behind the one in front, by place), photo, inquiry ({ by, on, lost, margin, down } or null), secs } }
 export function simulate(seed, opts = {}) {
   const R = opts.runners || KIND_IDS.map((kind) => ({ kind, style: KINDS[kind].style, nerve: 0.5 })), rng = new RNG(seed >>> 0), T = P();
-  const n = R.length, goal = GOAL(), day = opts.day || { going: 0, wind: 0 }, off = day.going | 0, fav = opts.favour || null;
-  const K = R.map((r) => KINDS[r.kind] || KINDS.horse), nerve = (i) => R[i].nerve ?? 0.5, favOf = (i) => (fav && fav.i === i ? fav.sign * fav.edge : 0);
+  const n = R.length, goal = GOAL(), day = opts.day || { going: 0, wind: 0 }, off = day.going | 0;
+  const K = R.map((r) => KINDS[r.kind] || KINDS.horse), nerve = (i) => R[i].nerve ?? 0.5;
   // each runner today: its pace (its kind's, the day's, the going's), its tank, and how well its jockey judges the ask
-  const dayK = R.map((r, i) => (K[i].base ?? 1) * (1 + (rng.next() * 2 - 1) * T.daySpread) * (K[i].flier ? 1 : 1 - T.offSlow * off + (K[i].wet || 0) * off) * (1 + favOf(i) * 0.04));
-  const full = R.map((r, i) => T.tank * (K[i].tank ?? 1) * (1 + clamp(favOf(i) * 0.2, -0.5, 0.6)));
+  const dayK = R.map((r, i) => (K[i].base ?? 1) * (1 + (rng.next() * 2 - 1) * T.daySpread) * (K[i].flier ? 1 : 1 - T.offSlow * off + (K[i].wet || 0) * off) * (1 + (r.form || 0) * (T.formPace ?? 0)));
+  const full = R.map((r, i) => T.tank * (K[i].tank ?? 1));
   const askAt = R.map((r, i) => clamp(1 + (rng.next() + rng.next() - 1) * T.askNoise + (nerve(i) - 0.5) * 2 * T.askNerve, 0.6, 1.6));
   const p = new Float64Array(n), path = new Int8Array(n), vel = new Float64Array(n), tank = Float64Array.from(full), lat0 = new Float64Array(n);
   const gear = new Uint8Array(n).fill(CRUISE), asked = new Uint8Array(n), check = new Int8Array(n), cool = new Int16Array(n), latCool = new Int8Array(n), kickOn = new Int8Array(n);
@@ -164,7 +166,6 @@ export function simulate(seed, opts = {}) {
     const wi = HEAVY[K[i].build] + (K[i].solid ? 3 : 0), wy = HEAVY[K[y].build] + (K[y].solid ? 3 : 0);
     const on = wi < wy ? i : wy < wi ? y : rng.chance(0.5) ? i : y, by = on === i ? y : i;
     if (K[on].solid) return false; // (neither gives)
-    if (fav && fav.i === on && fav.sign > 0) return false; if (fav && fav.i === by && fav.sign < 0 && fav.edge > 1) return false;
     check[on] = T.checkBeats; fouls.push({ b, by, on, lost: T.bumpLost }); ev('bump', { by, on });
     return true;
   }
@@ -179,7 +180,7 @@ export function simulate(seed, opts = {}) {
     if (opts.choose) ({ pick, cover } = opts.choose(i, y, open));
     else {
       pick = rng.weighted(open, (o) => lean(i, o)); cover = rng.weighted(['rail', 'out', 'wait'], (o) => lean(y, o));
-      let read = T.readEdge + T.nerveEdge * (nerve(y) - nerve(i)) + (K[y].read || 0) - (K[i].read || 0) + (pick === 'rail' ? T.railRead - (K[i].rail || 0) : 0) - favOf(i) * 0.25 + favOf(y) * 0.25;
+      let read = T.readEdge + T.nerveEdge * (nerve(y) - nerve(i)) + (K[y].read || 0) - (K[i].read || 0) + (pick === 'rail' ? T.railRead - (K[i].rail || 0) : 0);
       const w = beside(y); if (w >= 0 && w !== i && K[w].beside) read -= K[w].beside;
       if (tired[y] || fin[y]) read = -1; // (a spent runner defends nothing)
       if (rng.chance(clamp(read, 0, 0.95))) cover = pick; else if (tired[y] && cover === pick) cover = pick === 'wait' ? 'rail' : 'wait';
@@ -251,7 +252,7 @@ export function simulate(seed, opts = {}) {
     if (!inStretch && sectionAt(p[ln]).id === 'stretch') { inStretch = true; ev('stretch', { i: ln }); }
     if (b >= cap - 1) { cap *= 2; const g1 = (A, Ty) => { const B2 = new Ty((cap + 1) * n); B2.set(A); return B2; }; PP = g1(PP, Float32Array); Y = g1(Y, Float32Array); G = g1(G, Uint8Array); KK = g1(KK, Uint8Array); }
     log();
-    if (last < 0 && fin.every(Boolean)) { last = b; }
+    if (last < 0 && fin.every(Boolean)) { last = b; if (opts.quick) break; }
     if (last >= 0 && b >= last + GALLOP) break;
     if (b > 2000) break;
   }
@@ -273,23 +274,12 @@ export function simulate(seed, opts = {}) {
     finish: { b: isFinite(fb) ? fb : b, last: last < 0 ? b : last, order, official, winner: official[0], times: Array.from(tfin), margins, photo, inquiry, secs: clockOf(tfin[order[0]]) } };
 }
 
-// ---------- a race that agrees with a bet ----------
-// Whether the bet comes in is drawn from its real chance (field[pick][market].real), then a race is run that agrees:
-// the same race, leaning on the runner bet on (its pace, its tank, the reads it is part of), harder each try until
-// the official order lands the bet or misses it as drawn. With no bet, the race as the seed has it.
-// → { simSeed, favour, runners, day, hit, order (the official order), winner }
-export function script(seed, field = null, bet = null, runners = null, day = null) {
-  const base = { runners, day };
-  if (!bet) { const r = simulate(seed, base); return { simSeed: seed >>> 0, favour: null, ...base, hit: null, order: r.finish.official, winner: r.finish.winner }; }
-  const T = P(), rng = new RNG(seed >>> 0), n = runners?.length || KIND_IDS.length, chance = field?.[bet.pick]?.[bet.market]?.real ?? placesOf(bet.market) / n, hit = rng.chance(chance);
-  let last = null;
-  for (let k = 0; k < 24; k++) {
-    const simSeed = (seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, favour = { i: bet.pick, sign: hit ? 1 : -1, edge: Math.min(4, T.scriptEdge * (1 + k * 0.7)) };
-    const r = simulate(simSeed, { ...base, favour });
-    last = { simSeed, favour, ...base, hit, order: r.finish.official, winner: r.finish.winner };
-    if (hits(r.finish.official, bet.pick, bet.market) === hit) return last;
-  }
-  return last; // (never in practice: the steering gets there)
+// ---------- the race a bet will watch ----------
+// The one the seed runs. Nothing is drawn first and nothing is steered: the tickets are on, the race is run, and the
+// result is the result. → { simSeed, runners, day, order (the official order), winner }
+export function script(seed, runners = null, day = null) {
+  const r = simulate(seed, { runners, day });
+  return { simSeed: seed >>> 0, runners, day, order: r.finish.official, winner: r.finish.winner };
 }
 // the race a scripted result runs (for the screen and the checks)
-export const replay = (m) => simulate(m.simSeed, { favour: m.favour, runners: m.runners, day: m.day });
+export const replay = (m) => simulate(m.simSeed, { runners: m.runners, day: m.day });

@@ -224,10 +224,8 @@ export const TUNING = {
     raceSecs: 150, // screen seconds a race run at the cruising pace takes, at pace 1
     clock: 124, // race seconds that race stands for on the clock (a usual Derby, a little quicker, reads about 2:02)
     pace: 1, // playback speed of the broadcast
-    formLean: 0.18, // how far the odds lean to each point of form
-    recordLean: 1.2, // … to a beast's share of its starts won
-    trueOdds: 0, // how much the odds really say who finishes where: 0 every runner even whatever the price, 1 just as priced
-    scriptEdge: 0.25, // how hard a race is steered to the drawn finish of the runner bet on (raised each try until it agrees)
+    formPace: 0.0008, // share of pace a beast gains for each point of form (and loses for each point against)
+    priceRaces: 100, // how many times the House runs a card to price it (more: truer prices, a slower Book)
     // the bets the Book takes on a race, besides the win
     betPlace: true, place: 2, // to place, and how many places that pays down to
     betShow: true, show: 3, // to show, and how many places that pays down to

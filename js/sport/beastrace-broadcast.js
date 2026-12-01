@@ -12,7 +12,7 @@ import { GOAL, furlong, chute, sectionAt } from './course.js';
 import { adReel, KERNEL, rawAt, segAt, segList, shotAt, callAt } from './fastcar-broadcast.js';
 
 const P = () => TUNING.beast, pace = () => P().pace || 1;
-export const PARADE_EACH = 3.4, PARADE_INTRO = 4, LOAD_SECS = 13, PHOTO_SECS = 6, REPLAY_SECS = 9, WIRE_SECS = 5, INQUIRY_SECS = 9, RULING_SECS = 5, OFFICIAL_SECS = 6, CIRCLE_SECS = 10, RESULT_SECS = 9;
+export const BUGLE_SECS = 5, JOG_SECS = 6, BACK_SECS = 6, PARADE_EACH = 3.4, PARADE_INTRO = 4, LOAD_SECS = 13, PHOTO_SECS = 6, REPLAY_SECS = 9, WIRE_SECS = 5, INQUIRY_SECS = 9, RULING_SECS = 5, OFFICIAL_SECS = 6, CIRCLE_SECS = 10, RESULT_SECS = 9;
 export const SHOT_MIN = 2, CALL_MIN = 2.6; // no cut sooner than this after the last (but the break and the wire); a call stays up at least this long
 export const WALK_SECS = 6.5; // each runner's turn round the paddock ring, before a bet
 
@@ -95,16 +95,16 @@ export function calls(r) {
 // ---------- the race show ----------
 // m: the scripted race (sport/beastrace.js script()); seed: for the ads. → { kind: 'race', segs, total, r, t0 (when the
 // gate opens), shots, calls, order (the official order), finale (where the show picks up for a race settled while you
-// were away: the eighth pole) }. Each segment { kind, t, dur, … }: 'ad', 'parade', 'load', 'race', 'gallop', 'photo',
-// 'replay' (the stretch again, head on), 'wire' (the finish again, slowed), 'inquiry', 'ruling', 'official', 'circle',
-// 'result'.
+// were away: the eighth pole) }. Each segment { kind, t, dur, … }: 'ad', 'bugle' (the call to the post), 'parade',
+// 'jog' (round to the chute), 'load', 'race', 'gallop', 'photo', 'replay' (the stretch again, head on), 'wire' (the
+// finish again, slowed), 'back' (the beaten walked back), 'inquiry', 'ruling', 'official', 'circle', 'result'.
 export function raceShow(m, seed = m.simSeed) {
   const r = replay(m), rng = new RNG((seed ^ 0x7f4a7c15) >>> 0), ads = adReel(rng), L = segList(), { segs, add } = L, bs = beatSecs(), fin = r.finish;
   add('ad', AD_SECS / pace(), { ads: ads() });
-  add('parade', (PARADE_INTRO + r.n * PARADE_EACH) / pace()); add('load', LOAD_SECS / pace());
+  add('bugle', BUGLE_SECS / pace()); add('parade', (PARADE_INTRO + r.n * PARADE_EACH) / pace()); add('jog', JOG_SECS / pace()); add('load', LOAD_SECS / pace());
   const t0 = L.t; add('race', fin.b * bs + 1.2); add('gallop', Math.max(4, Math.min(11, (r.B - fin.b) * bs - 1.2)));
   if (fin.photo) add('photo', PHOTO_SECS / pace());
-  add('replay', REPLAY_SECS / pace(), { from: Math.max(0, fin.b - 16), to: fin.b + 1 }); add('wire', WIRE_SECS / pace(), { from: Math.max(0, fin.b - 3.2), to: fin.b + 0.6 });
+  add('replay', REPLAY_SECS / pace(), { from: Math.max(0, fin.b - 16), to: fin.b + 1 }); add('wire', WIRE_SECS / pace(), { from: Math.max(0, fin.b - 3.2), to: fin.b + 0.6 }); add('back', BACK_SECS / pace());
   if (fin.inquiry) { add('inquiry', INQUIRY_SECS / pace(), { from: Math.max(0, fin.inquiry.b - 4), to: fin.inquiry.b + 5 }); add('ad', (AD_CARD + AD_EACH) / pace(), { ads: ads(1) }); add('ruling', RULING_SECS / pace()); }
   add('official', OFFICIAL_SECS / pace()); add('circle', CIRCLE_SECS / pace()); add('result', RESULT_SECS / pace());
   return { kind: 'race', segs, total: L.t, r, t0, shots: direct(r), calls: calls(r), order: fin.official, finale: t0 + beatAt(r, GOAL() - furlong()) * bs };

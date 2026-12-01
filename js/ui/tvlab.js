@@ -47,7 +47,7 @@ let trackId = CIRCUIT[0];
 function loadFastcar(kind) {
   const q = qualify(seed, DRIVERS, trackId); mode = kind; sec = 0;
   if (kind === 'quali') { fshow = qualiShow(q, seed); main.tune(qualiChannel(fshow), () => sec); end = fshow.loopFrom + fshow.loopLen; }
-  else { fshow = raceShow(fcScript(seed, null, null, null, trackId)); main.tune(fastcarChannel(fshow, q.grid), () => sec); end = fshow.total; }
+  else { fshow = raceShow(fcScript(seed, null, trackId)); main.tune(fastcarChannel(fshow, q.grid), () => sec); end = fshow.total; }
   slider.max = end;
   const segRows = fshow.segs.map((g) => [g.t, `${g.t.toFixed(1).padStart(6)}s ${g.kind}${g.who != null ? `  ${DRIVERS[g.who].num} ${DRIVERS[g.who].name}` : ''}`]);
   const shotRows = kind === 'race' ? fshow.shots.map((x) => [fshow.t0 + x.t0, `${(fshow.t0 + x.t0).toFixed(1).padStart(6)}s   shot ${x.cam.padEnd(9)} car ${String(DRIVERS[q.grid[x.car]].num).padStart(2)}  ${x.why}`]) : [];
@@ -80,7 +80,7 @@ let bshow = null, bcard = null;
 function loadBeast(kind) {
   bcard = brCard(seed); const who = castOf(bcard); mode = kind; sec = 0;
   if (kind === 'paddock') { bshow = paddockShow(seed, bcard); main.tune(paddockChannel(bshow, who), () => sec); end = slider.max = bshow.loop; beats.replaceChildren(...bshow.segs.map((g) => h('div', { onclick: () => { sec = g.t + 0.01; }, text: `${g.t.toFixed(1).padStart(6)}s ${g.kind}${g.who != null ? `  ${who.runners[g.who].num} ${who.runners[g.who].name}` : ''}` }))); return; }
-  bshow = brShow(brScript(seed, null, null, runnersOf(bcard), bcard)); main.tune(beastChannel(bshow, who), () => sec); end = slider.max = bshow.total;
+  bshow = brShow(brScript(seed, runnersOf(bcard), bcard)); main.tune(beastChannel(bshow, who), () => sec); end = slider.max = bshow.total;
   const rows = bshow.segs.map((g) => [g.t, `${g.t.toFixed(1).padStart(6)}s ${g.kind}`]).concat(bshow.shots.map((x) => [bshow.t0 + x.t0, `${(bshow.t0 + x.t0).toFixed(1).padStart(6)}s   shot ${x.cam.padEnd(5)} ${x.why}`]), bshow.calls.map((x) => [bshow.t0 + x.t, `${(bshow.t0 + x.t).toFixed(1).padStart(6)}s     call ${x.key}${x.i != null ? ` ${who.runners[x.i].name}` : ''}`]));
   jumpList(rows);
 }

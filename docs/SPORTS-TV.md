@@ -61,9 +61,9 @@ holds finish with a tap.
 | PP-6 | 3 rounds of 20 shoots. With no finish, the higher score wins. Tied: the higher-value move, then the last to score, then the referee's call. | Auto |
 | PP-7 | A lead of the technical-superiority margin ends the match early. | Auto |
 | PP-8 | The same seed always plays the same match (watching and not watching agree). | Auto |
-| PP-9 | The winner is drawn from the posted odds when the bet is placed; the match is then played out to that winner. Over many matches each wrestler wins about as often as their odds say. | Auto |
+| PP-9 | The match is played, not drawn: when the tickets go on, the match its seed plays is the match, and its result is the result. A packer's strength is set so that over many played matches each wins about as often as their real chance (the price, or a coin flip: PK-5). | Auto |
 | PP-11 | **Escalating bets** on a packer, each a longer price than the one before: **to win**; **to win by a finish** (a pin or a submission); **to win by a finish in a named round** (1, 2 or 3). The ticket comes in only if every part does. | Auto · Game |
-| PP-12 | Whether the bet comes in is drawn from its posted odds when it is placed, and the match is played out to agree (the drawn winner, how they win, and in which round). Up the ladder, a bet that would pay even money or less is not offered (the plain win always stands: a coin-flip match pays 1:2). | Auto |
+| PP-12 | A bet up the ladder is priced from how often it lands when matches between the two are played (sampled). Nothing is drawn for it: the match is played and the ticket lands or it does not. A bet that would pay even money or less is not offered (the plain win always stands: a coin-flip match pays 1:2). | Auto |
 | PP-10 | Every number above is in the Gameplay tuner (Build → Tuner → Prize Packing). | Auto (hovers) |
 
 ### The packers
@@ -116,8 +116,8 @@ bets it takes past the plain win, and the numbers those bets are named by). `npm
 | SB-2 | Each floor has as many TVs as the tuner gives it, each a game, never more than that floor's sports; a floor with none says so. | Auto · Game |
 | SB-3 | The least stake on a floor is the tuned number times the floor's number squared. | Auto |
 | SB-4 | Several tickets on one game (up to the tuned number), any mix of runners and bets: clicked onto the game's slip, each at the stake when it was clicked, and placed together; the same bet twice, more than the limit, or a ticket under the minimum puts none on. Once a game has tickets it takes no more (it is live). At one ticket a game, a price places at once. | Auto · Game |
-| SB-5 | The game is played to its longest-priced ticket, drawn from that ticket's real chance; the rest are read off the game it plays. | Auto |
-| SB-6 | Each ticket settles by the game played, every winning one paid in, a ticket and a news line each; never twice. | Auto · Game |
+| SB-5 | The game is simulated from its seed when the tickets go on: the same game whatever tickets are on it, and never steered to any of them. | Auto |
+| SB-6 | Each ticket settles by the game as it was played, every winning one paid in, a ticket and a news line each; never twice. | Auto · Game |
 | SB-7 | New games (developer mode) hand back every open ticket's stake. | Auto |
 | SB-8 | Each bet past the plain win switches on and off in its sport's section; off, it is gone from the board and cannot be placed (still priced, so turning it back on needs nothing more). | Auto |
 | SB-9 | The bets' numbers are tuned: FastCar's podium and winnings places, Globall's winning margin, Kickball's two margins in runs. The bets land by them, are priced by them and are named by them on the board ("Top 6", "to win by 3 or more"). | Auto |

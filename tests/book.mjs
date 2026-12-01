@@ -41,7 +41,8 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
   const slip = [{ pick: 0, stake: min, market: 'win' }, { pick: 1, stake: 2 * min, market: 'win' }, ...open.filter((m) => m !== 'win').slice(0, 1).map((m) => ({ pick: 0, stake: 3 * min, market: m }))];
   const staked = slip.reduce((n, b) => n + b.stake, 0);
   ok(R.placeBets(run, ev.key, slip) && R.ticketsOf(ev).length === slip.length && run.purse === purse - staked && ev.match?.kind === 'kickball', 'SB-4 a slip goes on together, every stake paid, and the game starts');
-  const real = (b) => R.priceOf(ev.field[b.pick], b.market).real; ok(R.ticketsOf(ev).every((b) => real(ev.bet) <= real(b)), 'SB-5 the game is played to its longest-priced ticket');
+  { const other = fresh(11), ev2 = R.bookEvent(other, 'kickball'); other.fs.book.events.push(ev2); R.placeBets(other, ev2.key, [{ pick: 1, stake: min, market: 'win' }]);
+    ok(ev2.match.winner === ev.match.winner && ev2.match.score.join() === ev.match.score.join(), 'SB-5 the game is simulated from its seed: the same game whatever tickets are on it'); }
   ok(!R.placeBet(run, ev.key, 0, min, 'win'), 'SB-4 once a game has tickets it takes no more');
   const before = run.purse, tk = R.settleWatched(run, ev.key);
   const hits = R.ticketsOf(ev).map((b) => KB.kickHit(ev.match, b.pick, b.market)), pays = R.ticketsOf(ev).map((b, i) => (hits[i] ? Math.round(b.stake * (1 + R.priceOf(ev.field[b.pick], b.market).pay)) : 0));
@@ -52,7 +53,7 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
   restore(); }
 // SB-6: away at a table, every ticket on every game settles, a ticket each
 { const run = fresh(12); TUNING.book.maxBets = 2; const evs = run.fs.book.events.slice(0, 2); let n = 0;
-  for (const ev of evs) { const ms = R.marketsOf(ev.sport).filter((m) => !R.priceOf(ev.field[0], m).off); const slip = [{ pick: 0, stake: run.fs.book.min, market: 'win' }, { pick: 1, stake: run.fs.book.min, market: 'win' }]; if (R.placeBets(run, ev.key, slip)) n += 2; void ms; }
+  for (const ev of evs) { const ms = R.marketsOf(ev.sport).filter((m) => !R.priceOf(ev.field[0], m).off); const slip = ev.field.map((x, i) => i).filter((i) => !R.priceOf(ev.field[i], 'win').off).slice(0, 2).map((pick) => ({ pick, stake: run.fs.book.min, market: 'win' })); if (R.placeBets(run, ev.key, slip)) n += 2; void ms; }
   const out = R.resolveBets(run); ok(n === 4 && out.tickets.length === 4 && out.length === 4, 'SB-6 settled at the table: a ticket and a news line for each bet');
   restore(); }
 // SB-7: the refund on a restock hands back every ticket's stake

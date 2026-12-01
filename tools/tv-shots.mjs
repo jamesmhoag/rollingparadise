@@ -32,7 +32,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
     const c = B.card(seed), who = C.castOf(c);
     if (what === 'model') { const { steedSheet } = await import('../js/ui/steed-sheet.js'); frames.push(...steedSheet()); sheet(frames, out, 4, 2); }
     else if (what === 'paddock') { const sh = S.paddockShow(seed, c), ch = C.paddockChannel(sh, who); for (const g of sh.segs.slice(0, 8)) for (let n = 0; n < 2; n++) frames.push(snapOf(ch, g.t + ((n + 0.5) * g.dur) / 2)); sheet(frames, out, 4, 3); }
-    else { const sh = S.raceShow(B.script(seed, null, null, B.runnersOf(c), c)), ch = C.beastChannel(sh, who);
+    else { const sh = S.raceShow(B.script(seed, B.runnersOf(c), c)), ch = C.beastChannel(sh, who);
       for (const g of sh.segs) { if (g.kind === 'race') for (const x of sh.shots) for (let n = 0; n < 2; n++) frames.push(snapOf(ch, sh.t0 + x.t0 + ((n + 0.5) * (x.t1 - x.t0)) / 2)); else if (g.kind !== 'ad') for (let n = 0; n < 2; n++) frames.push(snapOf(ch, g.t + ((n + 0.5) * g.dur) / 2)); }
       sheet(frames, out, 4, 3); }
   }

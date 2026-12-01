@@ -192,7 +192,7 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 | --- | --- | --- |
 | KS-1 | The same seed and the same two teams always play the same match (watching and not watching agree). | Auto |
 | KS-2 | **Escalating bets** on a team, each a longer price than the one before: **to win**; **to win by 2 runs or more**; **to win by 5 or more**. | Auto · Game |
-| KS-3 | Whether the bet comes in is drawn from its posted odds when it is placed, and the match is played out to agree (who wins, and by how many). A bet that would pay even money or less is not offered, but the plain win always stands. | Auto |
+| KS-3 | The match is played, not drawn: when the tickets go on, the match its seed plays is the match (who wins, and by how many). The ladder's prices come from how often each bet lands over sampled matches. A bet that would pay even money or less is not offered, but the plain win always stands. | Auto |
 | KS-4 | The odds lean to form and the records, as Globall's do; by default every match is a coin flip and the odds are the House's price (tuner). | Auto |
 | KS-5 | The odds board: a row for each team, columns Win, By 2, By 5. | Game |
 | KS-6 | Every number in Stages 11–12 is in the Gameplay tuner (Build → Tuner → Kickball). | Auto (hovers) |

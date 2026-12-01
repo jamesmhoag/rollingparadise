@@ -9,7 +9,8 @@ import * as CO from '../../sport/course.js';
 import { runnersAt, orderAt, leaderAt, frame, shotAt, callAt, clockAt, fractionAt, toRun, PARADE_INTRO, PARADE_EACH } from '../../sport/beastrace-broadcast.js';
 import { beatSecs, marginOf, GOINGS, ASKED, SPENT, PULLED } from '../../sport/beastrace.js';
 import { steed, draw as drawSteed, TONES } from '../steed.js';
-import { commercial, anchors, studioWall, bottomLine, crowdHead, centred } from './packing.js';
+import { commercial, anchors, studioWall, bottomLine, crowdHead, centred, headFor } from './packing.js';
+import { figure, place, snap } from '../pix.js';
 import { bug as fcBug, wave, hash } from './fastcar.js';
 import { ANIMALS } from '../../content/packers.js';
 import { BEASTS, styleOf } from '../../content/beasts.js';
@@ -51,7 +52,9 @@ function world(scr, c, sec, o = {}) {
   const strips = [...G.ring.slice(0, -1).map((a, k) => [a, G.ring[k + 1]]), [G.chute[0], G.chute[1]], [G.chute[1], G.chute[2]]];
   for (const [a, b] of G.ring.slice(0, -1).map((x, k) => [x, G.ring[k + 1]])) poly(scr, c, [a.in, b.in, b.mid, a.mid], E);
   { const lake = []; for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; lake.push(C(-G.hw * 0.35 + Math.cos(a) * G.hw * 0.5, 0, Math.sin(a) * G.R * 0.36 + G.R * 0.1)); } poly(scr, c, lake, dither(H, E, 2)); }
+  text3(scr, c, C(G.hw * 0.2, 0.02, -G.R * 0.42), [1, 0, 0], [0, 0, -1], up(t('tv.br.track')), 1.6, S); // (the name in clipped hedge)
   for (const [a, b] of strips) poly(scr, c, [a.in, b.in, b.out, a.out], dirt);
+  poly(scr, c, [C(-G.hw * 0.55, 0.01, -(G.far + 0.2)), C(G.hw * 1.05, 0.01, -(G.far + 0.2)), C(G.hw * 1.05 - 4, 0.01, -(G.far - 2.1)), C(-G.hw * 0.55 - 4, 0.01, -(G.far - 2.1))], shadowFill(scr, 1)); // (the stand's shadow across the outside of the stretch)
   if (off >= 2) for (let k = 0; k < 40; k++) { const pt = onScreen(c, wp(CO.chute() + hash(k) * CO.LAP(), 0.6 + hash(k + 70) * CO.PATHS, 0)); if (pt && pt[2] < 120) scr.rect(pt[0], pt[1], Math.max(1, Math.round(c.F / pt[2] * 0.8)), 1, M); } // (puddles)
   // the wire, the rails and their posts, the poles
   const wire = CO.wireAt(); line3(scr, c, wp(wire, 0.35, 0.02), wp(wire, CO.PATHS + 0.65, 0.02), S);
@@ -71,9 +74,9 @@ function world(scr, c, sec, o = {}) {
       for (const x of [G.hw * 0.35, G.hw * 0.62]) { poly(scr, c, [C(x - 2, hgt + 4, -z1 + 2), C(x + 2, hgt + 4, -z1 + 2), C(x, hgt + 15, -z1 + 2)], W); poly(scr, c, [C(x - 2, hgt + 4, -z1 + 2), C(x + 2, hgt + 4, -z1 + 2), C(x + 2, hgt + 7, -z1 + 2), C(x - 2, hgt + 7, -z1 + 2)], H); } // (the twin spires)
       poly(scr, c, [C(x0, 0, -z0 + 0.6), C(x1, 0, -z0 + 0.6), C(x1, 0.9, -z0 + 0.6), C(x0, 0.9, -z0 + 0.6)], (px, py) => (hash(px * 3.1 + py) > 0.5 ? K : S)); // (the crowd on the rail)
     }); }
-  if (o.gate) { const n = 12, d = depth(wp(-0.7, CO.MID));
-    if (d > 0) pp.add(d - 0.3, () => { for (let k = 0; k <= n; k++) { const a = wp(-0.75, 0.5 + (k * CO.PATHS) / n), b2 = wp(0.35, 0.5 + (k * CO.PATHS) / n); line3(scr, c, a, [a[0], 1.5, a[2]], K); line3(scr, c, [a[0], 1.5, a[2]], [b2[0], 1.5, b2[2]], S); line3(scr, c, b2, [b2[0], 1.5, b2[2]], K); }
-      const l = wp(0.35, 0.5), r = wp(0.35, CO.PATHS + 0.5); poly(scr, c, [[l[0], 1.5, l[2]], [r[0], 1.5, r[2]], [r[0], 1.9, r[2]], [l[0], 1.9, l[2]]], K); }); }
+  if (o.gate) { const n = 12, tow = typeof o.gate === 'number' ? o.gate : 0, d = depth(wp(-0.7, CO.MID + tow)); // (tow: paths it has been drawn off to the outside, once the field is away)
+    if (d > 0) pp.add(d - 0.3, () => { for (let k = 0; k <= n; k++) { const a = wp(-0.75, 0.5 + tow + (k * CO.PATHS) / n), b2 = wp(0.35, 0.5 + tow + (k * CO.PATHS) / n); line3(scr, c, a, [a[0], 1.5, a[2]], K); line3(scr, c, [a[0], 1.5, a[2]], [b2[0], 1.5, b2[2]], S); line3(scr, c, b2, [b2[0], 1.5, b2[2]], K); }
+      const l = wp(0.35, 0.5 + tow), r = wp(0.35, CO.PATHS + 0.5 + tow); poly(scr, c, [[l[0], 1.5, l[2]], [r[0], 1.5, r[2]], [r[0], 1.9, r[2]], [l[0], 1.9, l[2]]], K); }); }
   return { pp, depth };
 }
 
@@ -82,23 +85,24 @@ function world(scr, c, sec, o = {}) {
 const headTone = (animal) => [W, H, E, H, M, H, W, E, H, S, E, S][Math.max(0, ANIMALS.indexOf(animal))];
 const gaitOf = (x) => x.gait || (x.gear === ASKED ? 'drive' : x.gear === SPENT ? 'tire' : x.gear === PULLED ? 'pull' : 'run');
 const MARK = new Uint8Array(SW * SH);
+// near enough for a jockey's own head to be built (nine pixels a length and up): further off it is a ball in its tone
+const res9 = (c, pos) => { const v = onScreen(c, [pos[0], 0.5, pos[2]]); return !!v && c.F / v[2] >= 9; };
 function runner(scr, c, who, x, sec, pp, depth) {
   const info = who.runners[x.i], pos = x.pos || wp(x.p, x.lat), d = depth(pos); if (d <= 0 || d > 420) return;
   pp.add(d, () => {
     const gait = gaitOf(x), fwd = x.fwd || fwdOf(x.p, x.lat), rate = gait === 'stand' ? 0.5 : gait === 'walk' ? 1 : 1.2 + (x.v ?? 4) * 0.28;
-    const model = steed(info.kind, { phase: (sec * rate + x.i * 0.37) % 1, gait, flourish: x.flourish, garland: x.garland, jockey: x.jockey === false ? null : { silks: info.silks, head: headTone(info.jockey?.animal), pose: x.pose || (gait === 'drive' ? 'drive' : gait === 'walk' || gait === 'stand' || gait === 'pull' ? 'sit' : 'crouch') } });
+    const model = steed(info.kind, { phase: (sec * rate + x.i * 0.37) % 1, gait, flourish: x.flourish, garland: x.garland, low: x.low, mud: x.mud ?? (going.wet && x.p != null ? Math.min(1, Math.max(0, x.p) / CO.GOAL()) * (going.wet > 1 ? 1 : 0.6) : 0), jockey: x.jockey === false ? null : { silks: info.silks, animal: res9(c, pos) ? info.jockey?.animal : null, head: headTone(info.jockey?.animal), pose: x.pose || (gait === 'drive' ? 'drive' : gait === 'walk' || gait === 'stand' || gait === 'pull' ? 'sit' : 'crouch') } });
     const rt = [-fwd[2], 0, fwd[0]], sh = [[0.5, 0.2], [0.5, -0.2], [-0.5, -0.2], [-0.5, 0.2]].map(([a, b]) => [pos[0] + fwd[0] * a + rt[0] * b, 0.01, pos[2] + fwd[2] * a + rt[2] * b]);
     poly(scr, c, sh, shadowFill(scr, 1)); // (its shadow on the dirt: under a flier, clear of it)
     const res = drawSteed(scr, c, model, pos, fwd, MARK);
     if (res.px >= 9) outline(scr, MARK, res.box); else if (res.box) { const [x0, y0, x1, y1] = res.box; for (let y = y0; y <= y1; y++) MARK.fill(0, y * SW + x0, y * SW + x1 + 1); }
     // the dirt it kicks up; close in, the number on its cloth and its jockey's own head
-    if (!model.flier && (gait === 'run' || gait === 'drive') && res.px >= 4) for (let k = 0; k < 3; k++) { const pt = res.at([-0.55 - hash(k + Math.floor(sec * 12) + x.i) * 0.5, hash(k * 3 + Math.floor(sec * 12)) * 0.25, 0]); if (pt) scr.set(pt[0], pt[1], (going.wet ? M : W)); }
-    if (res.px >= 30 && model.head) { const side = fwd[0] * c.r[0] + fwd[2] * c.r[2], hp = res.at([model.head[0] + 0.02, model.head[1] - 0.02, 0]); if (hp && Math.abs(side) > 0.5) crowdHead(scr, Math.round(hp[0]), Math.round(hp[1]) - 2, info.jockey?.animal || 'owl', side > 0 ? 1 : -1, res.px >= 70 ? 1 : 0.5, true); }
+    if (!model.flier && (gait === 'run' || gait === 'drive') && res.px >= 4) for (let k = 0; k < (going.wet > 1 ? 6 : 3); k++) { const pt = res.at([-0.55 - hash(k + Math.floor(sec * 12) + x.i) * 0.5, hash(k * 3 + Math.floor(sec * 12)) * (going.wet > 1 ? 0.5 : 0.25), (hash(k * 7 + x.i) - 0.5) * 0.3]); if (pt) scr.set(pt[0], pt[1], going.wet ? (k % 3 ? M : W) : W); } // (dust on a fast track; mud and a splash on an off one)
     if (res.px >= 24) { const cp = res.at([model.seat[0] - 0.04, model.seat[1] - 0.12, (c.r[0] * rt[0] + c.r[2] * rt[2] > 0 ? -1 : 1) * 0.2]); if (cp) { const s = String(info.num); scr.text(s, Math.round(cp[0] - textWidth(s) / 2), Math.round(cp[1]) - 2, K); } }
   });
 }
 function scene(scr, c, who, xs, sec, o = {}) {
-  going.wet = (who.day?.going | 0) >= 2;
+  going.wet = Math.max(0, (who.day?.going | 0) - 1); // (1 muddy, 2 sloppy)
   const { pp, depth } = world(scr, c, sec, { ...o, day: who.day });
   for (const x of xs) runner(scr, c, who, x, sec, pp, depth);
   pp.flush();
@@ -157,6 +161,8 @@ function card(scr, title, lines, y0 = 8) {
   const h = 14 + lines.length * 7; scr.tone(8, y0 + 2, SW - 12, h, 1); scr.rect(6, y0, SW - 12, h, K); scr.rect(6, y0, SW - 12, 1, W); scr.rect(6, y0 + 1, SW - 12, 1, M); scr.rect(6, y0 + 9, SW - 12, 1, S); centred(scr, title, y0 + 3, W);
   lines.forEach((l, i) => scr.text(l, 10, y0 + 12 + i * 7, i === 0 ? W : H));
 }
+// the bugler: stood, the near arm up to the horn (the figure's eleven joints, ui/pix.js)
+const BUGLER = [[0, -19], [0, -16], [0, -9], [-3, -13], [-4, -9], [4, -15], [6, -18], [-1, -5], [-2, 0], [1, -5], [2, 0]];
 const ordinal = (k) => t(`tv.br.place.${Math.min(k, 3)}`, { n: k + 1 });
 
 // ---------- the race show ----------
@@ -176,12 +182,31 @@ export function beastChannel(show, who) {
     draw(scr, sec) {
       const f = frame(show, sec), seg = f.seg, s = f.s;
       if (seg.kind === 'ad') return commercial(scr, seg, f.k, sec);
+      const favs = who.runners.filter((x) => x.price != null).sort((a, b) => b.price - a.price).slice(0, 2).map((x) => `${x.num} ${x.odds}`).join('  '); // (the tote board before the race: the two favourites and their prices)
+      if (seg.kind === 'bugle') {
+        // the call to the post: a bugler in the infield, in front of the tote board
+        const G = geo(), bx = G.hw * 0.25, c = camera(C(bx - 5, 1.6, -(G.R * 0.8 + 24)), C(bx, 3.2, -(G.R * 0.8)), 0.95, SW, PIC_H);
+        scene(scr, c, who, [], sec, { hype: 0.4, board: favs });
+        const j = snap(place(BUGLER, 58, 96, 1, 2).map(([x, y], k) => (k === 6 ? [x + Math.round(wave(sec, 9) * 0.6), y] : [x, y]))), an = who.runners[0].jockey?.animal ? ANIMALS[(ANIMALS.indexOf(who.runners[0].jockey.animal) + 5) % 12] : 'owl';
+        scr.toneEllipse(58, 97, 14, 2, 1); figure(scr, j, { skin: H, suit: K, legs: W, shoes: K, sleeve: K }, 2, headFor(an, j, 1, 'stand', sec, 2));
+        const [hx, hy] = j[6]; scr.line(hx, hy, hx + 16, hy - 5, W, 2); scr.disc(hx + 18, hy - 6, 3, W); scr.disc(hx + 19, hy - 6, 1, H); // (the horn, and its bell)
+        if (wave(sec, 7) > 0) for (let k = 0; k < 3; k++) scr.set(hx + 24 + k * 4, hy - 9 - k * 2 + Math.round(wave(sec, 5, k)), W);
+        bar(scr, up(t('tv.br.derby')), up(t(`tv.br.going.${GOINGS[who.day?.going | 0]}`)), up(t('tv.br.bugle')), sec); orderRow(scr, who, [...Array(r.n).keys()]); return bug(scr, sec);
+      }
+      if (seg.kind === 'jog' || seg.kind === 'back') {
+        // round to the chute at a jog before the race; after it, the beaten walked back past the stands, heads low
+        const jog = seg.kind === 'jog', list = jog ? [...Array(r.n).keys()] : off.slice(1), base = jog ? -16 + s * 1.9 : CO.wireAt() - 46 + s * 1.2;
+        const xs = list.map((i, k) => ({ i, p: base - k * (jog ? 2.6 : 3.1), lat: jog ? 3 + (k % 2) : 3, gait: jog ? 'pull' : 'walk', low: !jog, v: jog ? 2 : 1.1, mud: jog ? 0 : undefined }));
+        const mid = xs[Math.floor(xs.length / 2)], a = CO.at(mid.p, 3), c = jog ? camera(wp(8, CO.PATHS + 9, 4), [wp(mid.p, 3)[0], 0.6, wp(mid.p, 3)[2]], 0.75, SW, PIC_H) : camera(C(a.x + 2, 5, -(geo().far + 9)), C(a.x, 0.5, a.z), 0.75, SW, PIC_H);
+        scene(scr, c, who, xs, sec, { gate: jog, hype: 0.4, board: jog ? favs : off.slice(0, 4).map((i) => who.runners[i].num).join(' ') });
+        bar(scr, jog ? up(t('tv.br.derby')) : tag(who, winner), jog ? up(t('tv.br.furlongs', { n: Math.round(CO.GOAL() / CO.furlong()) })) : clockText(fin.secs), up(t(jog ? 'tv.br.jog' : 'tv.br.back')), sec); orderRow(scr, who, jog ? list : off, [], jog ? 0 : 3); return bug(scr, sec, jog ? 'live' : fin.photo ? 'photo' : 'live');
+      }
       if (seg.kind === 'parade') {
         // the post parade: the field walking past the stands in post order; each runner in turn close up, with its card
         const each = seg.dur / (r.n + PARADE_INTRO / PARADE_EACH), intro = each * (PARADE_INTRO / PARADE_EACH), k = s < intro ? -1 : Math.min(r.n - 1, Math.floor((s - intro) / each));
         const base = CO.chute() + 60 + s * 1.1, xs = who.runners.map((_, i) => ({ i, p: base - i * 3.2, lat: 3, gait: 'walk', v: 1.2 }));
         const c = k < 0 ? camera(C(CO.at(base - 16).x, 9, -(geo().far + 14)), wp(base - 17, 3, 0.5), 0.7, SW, PIC_H) : (() => { const a = CO.at(xs[k].p, 3); return camera(C(a.x + 0.4, 0.95, -(geo().far + 1.6)), C(a.x, 0.55, a.z), 0.8, SW, PIC_H); })();
-        scene(scr, c, who, xs, sec, { hype: 0.3 });
+        scene(scr, c, who, xs, sec, { hype: 0.3, board: favs });
         const line = k < 0 ? up(t('tv.br.parade')) : up(t('tv.br.rider', { kind: t(`tv.br.kind.${who.runners[k].kind}`), jockey: who.runners[k].jockey.name, odds: who.runners[k].odds || '' }));
         bar(scr, k < 0 ? up(t('tv.br.derby')) : tag(who, k), k < 0 ? up(t(`tv.br.going.${GOINGS[who.day?.going | 0]}`)) : up(t('tv.br.post', { n: k + 1 })), line, sec); orderRow(scr, who, [...Array(r.n).keys()]); return bug(scr, sec);
       }
@@ -189,14 +214,14 @@ export function beastChannel(show, who) {
         // loading: stall by stall from the rail out, the last one balking before it is led in
         const per = (seg.dur - 3) / r.n, xs = who.runners.map((_, i) => { const t1 = (i + 1) * per + (i === r.n - 1 ? 1.2 : 0), back = Math.max(0, t1 - s); return { i, p: -0.15 - back * 2.2 - (i === r.n - 1 && back > 0 && back < 1.2 ? Math.abs(wave(sec, 9)) * 0.3 : 0), lat: 0.5 + ((i + 0.5) * CO.PATHS) / r.n, gait: back > 0 ? 'walk' : 'stand', v: 1 }; });
         const c = s < seg.dur * 0.45 ? camera(wp(-9, CO.PATHS + 7, 3.4), wp(-2, 3.6, 0.5), 0.9, SW, PIC_H) : camFor('gate', xs, 0);
-        scene(scr, c, who, xs, sec, { gate: true, hype: 0.5 });
+        scene(scr, c, who, xs, sec, { gate: true, hype: 0.5, board: favs });
         bar(scr, up(t('tv.br.derby')), up(t('tv.br.furlongs', { n: Math.round(CO.GOAL() / CO.furlong()) })), up(t(s > seg.dur - 3 ? 'tv.br.call.allIn' : 'tv.br.loading')), sec, s > seg.dur - 3 ? W : E); orderRow(scr, who, [...Array(r.n).keys()]); return bug(scr, sec);
       }
       if (seg.kind === 'race' || seg.kind === 'gallop') {
         const rs = sec - show.t0, bf = Math.min(r.B, rs / bs), xs = xsAt(bf), over = seg.kind === 'gallop', shot = over ? { cam: 'pan' } : shotAt(show, rs), L = leaderAt(r, bf);
         const c = camFor(shot.cam === 'pan' && toRun(xs[L.lead].p) < 1.3 ? 'tight' : shot.cam, xs, over ? winner : L.lead), stretch = toRun(xs[L.lead].p) < 1.6;
         if (over) xs[winner].pose = 'win';
-        scene(scr, c, who, xs, sec, { gate: rs < 9, hype: over || stretch || rs < 4 ? 0.9 : 0.3, board: orderAt(r, bf).slice(0, 4).map((i) => who.runners[i].num).join(' ') });
+        scene(scr, c, who, xs, sec, { gate: rs < 3 ? true : rs < 12 ? (rs - 3) * 1.3 : 0, hype: over || stretch || rs < 4 ? 0.9 : 0.3, board: orderAt(r, bf).slice(0, 4).map((i) => who.runners[i].num).join(' ') });
         const call = over ? (fin.photo ? up(t('tv.br.call.photo')) : wins) : callText(who, callAt(show, rs));
         return overlay(scr, sec, bf, call, over && fin.photo ? 'photo' : 'live', over && !fin.photo ? 3 : 0);
       }

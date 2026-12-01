@@ -376,7 +376,7 @@ export function globHit(m, pick, market = 'win') {
 // The match a bet will watch: whether the bet comes in is drawn from its real chance (field[pick].mk[market].real; with
 // no bet, the first club's chance to win), then the first match from the seed's line that agrees, so the screen and the
 // ticket agree.
-export const script = (seed, field, bet = null) => { const f = formationsOf(field); return scriptBet(seed, field, bet, (sd, st) => simulate(sd, st, f), globHit, 3000); };
+export const script = (seed, field) => { const f = formationsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, f)); };
 // each club's chance of landing each bet at strengths s, by sampling matches between them → [{ win, reg, by2 }, …]
 export const globChances = (s, seed = 1, N = 240) => sampleChances(simulate, globHit, GL_MARKETS, s, seed, N, 0x9e3779b1);
 

@@ -12,8 +12,8 @@
 // attacker's is measured from it (so pass-and-thwart, three abreast and the rest fall out of the single rules).
 // Corners are shorter on the inside, so a car on the inside lane gains on cars in other lanes with no roll at all.
 //
-// qualify() sets the grid from a seed; prices() the odds for the three bets; simulate() runs a race; script() finds
-// the race that agrees with a bet's drawn result.
+// qualify() sets the grid from a seed; prices() the odds for the three bets; simulate() runs a race; script() the
+// race a bet will watch.
 import { drive, idealLine } from './drive.js';
 import { RNG, clamp, placeChances, realChanceOf } from '../util.js';
 import { TUNING } from '../content/tuning.js';
@@ -57,8 +57,7 @@ export function prices(forms, seed = 1) {
 export const realChance = realChanceOf(placesOf, P);
 
 // ---------- the race ----------
-// opts: n (cars, default 24), laps, favour ({ car, sign: +1 helped / −1 hindered, edge 0 … 1 }: how a scripted race
-// leans on the reads that car is part of), immune (cars that never crash), solo (one car alone, no fights),
+// opts: n (cars, default 24), laps, solo (one car alone, no fights),
 // aggr (each car's aggression, 0 … 1; 0.5 when not given), track (which of the circuit's tracks: track.js TRACKS; the
 // first when not given).
 // For the checks: start ([{ d, lane, fuel, tyre, vel }] in place of the grid), beats (stop after this many), choose
@@ -70,7 +69,7 @@ export const realChance = realChanceOf(placesOf, P);
 export function simulate(seed, opts = {}) {
   useTrack(opts.track ?? CIRCUIT[0]);
   const T = P(), rng = new RNG(seed >>> 0), n = opts.n ?? 24, laps = opts.laps ?? T.laps, goal = laps * LAP;
-  const fav = opts.favour || null, immune = new Set(opts.immune || []), ag = (i) => opts.aggr?.[i] ?? 0.5;
+  const ag = (i) => opts.aggr?.[i] ?? 0.5;
   // an aggressive driver sets up its next attack sooner, and leans to changing lanes (inside, outside) over the draft
   const gapOf = (i) => Math.max(1, Math.round(T.attackGap * (1 + T.aggrGap * (1 - 2 * ag(i)))));
   const style = (i, o) => (o === 'draft' ? 1.5 - ag(i) : 0.5 + ag(i));
@@ -182,9 +181,9 @@ export function simulate(seed, opts = {}) {
   }
   const crashed = [];
   function crash(cars, at, how) {
-    const out = cars.filter((c) => !immune.has(c) && st[c] === RUN); if (!out.length) return;
+    const out = cars.filter((c) => st[c] === RUN); if (!out.length) return;
     // the car right behind each one in its lane may be collected
-    for (const c of [...out]) { for (let o = 0; o < n; o++) { if (out.includes(o) || immune.has(o) || !onTrack(o) || lane[o] !== lane[c]) continue; const g = sd(d[o], d[c]); if (g > 0 && g <= T.reach && rng.chance(T.collect)) out.push(o); } }
+    for (const c of [...out]) { for (let o = 0; o < n; o++) { if (out.includes(o) || !onTrack(o) || lane[o] !== lane[c]) continue; const g = sd(d[o], d[c]); if (g > 0 && g <= T.reach && rng.chance(T.collect)) out.push(o); } }
     for (const c of out) { st[c] = OUT; crashed.push(c); }
     crashes++; ev('crash', { cars: out, at: wrap(at), how, ...(how === 'fight' ? tight : {}) });
     if (cautionEnd < 0) ev('caution', {}); cautionEnd = d[leaderNow()] + T.cautionLaps * LAP; // (a crash under caution runs it on)
@@ -197,12 +196,6 @@ export function simulate(seed, opts = {}) {
   // the tow: on a straight, a car a few lengths behind another in its lane rides its slipstream up to it (only close:
   // a car on its own gets nothing, so a leader clear of the pack is caught only when its tyres fade or it stops)
   const towOf = (i) => { if (!T.tow) return 0; for (let o = 0; o < n; o++) { if (o === i || !onTrack(o) || lane[o] !== lane[i]) continue; const x = sd(d[i], d[o]), rch = reachOf(i); if (x > rch && x <= T.towReach * Math.max(1, vel[i] / 2)) return Math.min(T.tow, x - rch); } return 0; };
-  // flip a read for the car the race is steered for
-  const steer = (x, y, read) => {
-    if (!fav || (fav.car !== x && fav.car !== y)) return read;
-    const helped = (fav.car === x) === (fav.sign > 0); // (helped: the attacker gets by)
-    return rng.chance(fav.edge) ? !helped : read;
-  };
 
   while (true) {
     if (b + 1 > cap) grow();
@@ -264,7 +257,7 @@ export function simulate(seed, opts = {}) {
           // the more aggressive of the two has the edge: an attacker committing harder than its defender gets read less
           // often, a defender more aggressive than its attacker reads it more often
           const lean2 = T.aggrEdge * (ag(i) - ag(y)); if (!forced && lean2 && rng.chance(Math.abs(lean2))) read = lean2 < 0;
-          read = steer(i, y, read);
+          read = (read);
         }
         if (pick !== 'draft') fightWear(i); if (cover !== 'draft') fightWear(y);
         const cc = crashChance(i, y); if (cc > 0 && rng.chance(cc)) { crash([i, y], d[y], 'fight'); if (st[i] === OUT) return out(); }
@@ -361,23 +354,14 @@ export function simulate(seed, opts = {}) {
   return { seed, track: TRACK.id, n, laps, B, D: D.subarray(0, (B + 1) * n), L: L.subarray(0, (B + 1) * n), Y: Y.subarray(0, (B + 1) * n), S: S.subarray(0, (B + 1) * n), C: C.subarray(0, B + 1), events, finish, stops: [...stops], crashes, tights, fuel: [...fuel], tyre: [...tyre] };
 }
 
-// The race a bet will watch: whether the bet comes in is drawn from its real chance (field[pick][market].real), then
-// the first race from the seed's line that agrees, each try steering a little harder. aggr: each car's aggression. A driver drawn to land the bet
-// never crashes out. → { simSeed, favour, immune, hit, order, winner } (simulate(simSeed, { favour, immune }) runs it
-// again, for the screen). With no bet: the race the seed runs.
-export function script(seed, field = null, bet = null, aggr = null, track = CIRCUIT[0]) {
-  if (!bet) { const r = simulate(seed, { aggr, track }); return { simSeed: seed >>> 0, track, favour: null, immune: [], aggr, hit: null, order: r.finish.order, winner: r.finish.winner }; }
-  const T = P(), rng = new RNG(seed >>> 0), chance = field?.[bet.pick]?.[bet.market]?.real ?? placesOf(bet.market) / 24, hit = rng.chance(chance);
-  let last = null;
-  for (let k = 0; k < 16; k++) {
-    const simSeed = (seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, favour = { car: bet.pick, sign: hit ? 1 : -1, edge: Math.min(1, T.scriptEdge * (1 + k * 0.6)) }, immune = hit ? [bet.pick] : [];
-    const r = simulate(simSeed, { favour, immune, aggr, track });
-    last = { simSeed, track, favour, immune, aggr, hit, order: r.finish.order, winner: r.finish.winner };
-    if (hits(r.finish.order, bet.pick, bet.market) === hit) return last;
-  }
-  return last; // (never in practice: the steering gets there)
+// The race a bet will watch: the one the seed runs. Nothing is drawn first and nothing is steered: the tickets are on,
+// the race is run, and the result is the result. aggr: each car's aggression. → { simSeed, track, aggr, order, winner }
+// (replay() runs it again, for the screen)
+export function script(seed, aggr = null, track = CIRCUIT[0]) {
+  const r = simulate(seed, { aggr, track });
+  return { simSeed: seed >>> 0, track, aggr, order: r.finish.order, winner: r.finish.winner };
 }
 // the race a scripted result runs (for the screen and the checks)
-export const replay = (m) => simulate(m.simSeed, { favour: m.favour, immune: m.immune, aggr: m.aggr, track: m.track });
+export const replay = (m) => simulate(m.simSeed, { aggr: m.aggr, track: m.track });
 // a qualifying lap: one car alone round the racing line (for the screen)
 export const soloLap = (seed, track) => simulate(seed, { n: 1, laps: 2, solo: true, track });

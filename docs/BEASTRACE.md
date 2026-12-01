@@ -8,6 +8,9 @@ left-handed, from a starting gate, run and settled by Derby rules (win, place an
 stewards' inquiry before the result is official). On the same TV as the other sports (docs/SPORTS-TV.md; Stage 1 holds
 for it). Same 160×120 picture, same six tones, same CRT, same low-res pixel style.
 
+The race is simulated in full and its result is the result: tickets are bought, the race is run from its seed, and
+you win or you do not. Nothing is drawn beforehand and no runner is steered. The House prices a card by running it.
+
 The racing is FastCar's (docs/FASTCAR.md): paths for lanes, a runner in reach ahead, inside / outside / sit against
 the defender's read, the short way round on the rail. What changes is what a beast is: it has a **tank** in place of
 fuel and tyres and no pit to refill it, so pace makes the race; it is ridden, so someone decides when to move; and each
@@ -97,7 +100,7 @@ nothing goes over another runner. They do not feel the going and do feel the win
 | BA-1 | Twelve kinds of beast; a stable of 24 (`js/content/beasts.js`), two to a kind, each with a name, a kind, a **running style** (speed, stalker, midpack or closer: its kind's lean, or its own), a career record (starts, wins, places, shows) and form. | Auto |
 | BA-2 | The Derby's field is twelve: one of each kind, never two the same. The other twelve run the undercard (BA-6). | Auto |
 | BA-3 | Each kind runs its own way, as in the table: each trait a number in the kinds' table (`KINDS` in `js/content/beasts.js`), set against the horse's, which has none. | Auto |
-| BA-4 | No kind is the best: over many races on all goings each kind wins about a twelfth of the time by its running alone. Each kind has a `base` pace the report balances it with; the report prints wins, places and shows by kind, by style, by post, by nerve and by going. | Report |
+| BA-4 | The kinds are kept near level: over many cards on all goings each kind wins somewhere near a twelfth of the time. Each kind has a `base` pace the report balances it with. This is so no kind is a dead loss or a banker every day, not to make the prices right: a card is priced by running it (BS-5), so on a given day the beasts are not level and the board says so. | Report |
 | BA-5 | A settled race adds a start to every runner, a win, place or show to the first three (by the official order, BR-27), and moves form; kept in this browser across runs. The record before the race is shown as it stood when the bet went on. | Auto |
 | BA-6 | **The meet**: whenever a Derby settles, and on every new floor, the undercard is run too (the twelve beasts not in the Derby, and the twelve jockeys not riding it), so records drift apart; the next Derby's field is drawn afresh, one of each kind. | Auto |
 
@@ -207,9 +210,9 @@ Nobody falls, nobody is unseated and nothing is hurt. Trouble is a runner **chec
 | --- | --- | --- |
 | BS-1 | The same seed always draws the same day, posts, rides and race (watching and not watching agree). | Auto |
 | BS-2 | Three bets on any runner, each with its own odds: **to win** (first), **to place** (first or second) and **to show** (first, second or third), all by the official order. The longer the shot, the bigger the payout. The places are tuned (SB-9). | Auto · Game |
-| BS-3 | A bet that would pay even money or less is not offered: the board shows a dash (a short-priced favourite to show, say). | Game |
-| BS-4 | Whether the bet comes in is drawn from its real chance when it is placed; the race is then run to an official order that agrees (leaning on the pace, the tank and the reads of the runner bet on, harder each try, the stewards' ruling included). Over many races each bet comes in about as often as its chance. Several tickets on one race: SB-4 to SB-6. | Auto |
-| BS-5 | The odds lean to form and to a beast's share of its starts won; by default every runner's chance is even and the odds are the House's price (tuner). The going, the wind, the post and the style are shown and are not priced in. | Auto |
+| BS-3 | A bet that would pay even money or less is not offered: the board shows a dash (a hot favourite to show, and now and then to win). | Auto · Game |
+| BS-4 | **The race is run, not drawn.** When the tickets go on, the race its seed runs is the race: nothing is drawn beforehand, no runner is helped or hindered for a ticket, and the official order is the result. The same race whatever tickets are on it. Several tickets on one race: SB-4 to SB-6. | Auto |
+| BS-5 | **The price is the chance.** When the Book opens the House runs the card itself (the same field, rides, posts, forms, going and wind) a tuned number of times from seeds of its own, and prices each bet on how often each runner finished there, less its edge. So everything on the card is in the price: the kind, the style, the post, the jockey, the form, the going and the wind. The race you bet on is one more run from a seed the House has not seen. A runner that never got there in the House's runs still has a long price. Form is real: a point of form is a little pace. | Auto |
 | BS-6 | **The odds board**: a row for each runner in post order (its number, the beast's name, its kind and its jockey), columns Win, Place, Show; each price a ticket (FS-7). | Auto · Game |
 | BS-7 | Every number in Stages 14–15 but the kinds' own traits is in the Gameplay tuner (Build → Tuner → Beast Racing), each with its hover. | Auto (hovers) |
 
@@ -219,10 +222,10 @@ Nobody falls, nobody is unseated and nothing is hurt. Trouble is a runner **chec
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| BB-1 | **The steed** (`js/ui/steed.js`), on four body plans: **four legs** (bear, elk, horse, wolf, elephant), **sprawled** (crocodile, newt: legs out to the side, the body and tail swinging against them), **many legs** (beetle six, scorpion eight, in waves) and **fliers** (vulture, raven, wasp: wings, legs tucked, a shadow on the track under them). Each is built in three dimensions of balls, sticks and flat wings in its kind's own form and drawn through the camera from any side, each form shaded from above and the left, a black outline round the whole when it is near. Each kind reads by its silhouette: the bear's hump, the elk's rack, the crocodile's long jaw and tail, the newt's curve, the vulture's broad wings and bare neck, the wolf's brush, the elephant's trunk and ears, the beetle's dome and horn, the wasp's waist and bands, the scorpion's claws and tail, the raven's wedge tail and beak. *A first pass: forms on a frame, not yet the athlete's solved skeleton and muscle (TV-12).* | Auto (every kind, every gait builds) · Lab · `node tools/tv-shots.mjs beast model sheet.png` |
+| BB-1 | **The steed** (`js/ui/steed.js`), on four body plans: **four legs** (bear, elk, horse, wolf, elephant), **sprawled** (crocodile, newt: legs out to the side, the body and tail swinging against them), **many legs** (beetle six, scorpion eight, in waves) and **fliers** (vulture, raven, wasp: wings, legs tucked, a shadow on the track under them). Each is built in three dimensions of balls, sticks and flat wings in its kind's own form and drawn through the camera from any side, each form shaded from above and the left, a black outline round the whole when it is near. Each kind reads by its silhouette: the bear's hump, the elk's rack, the crocodile's long jaw and tail, the newt's curve, the vulture's broad wings and bare neck, the wolf's brush, the elephant's trunk and ears, the beetle's dome and horn, the wasp's waist and bands, the scorpion's claws and tail, the raven's wedge tail and beak. Legs are two bones of fixed length with the joint solved for (the hock folds back, the knee forward), a ball of muscle at the shoulder and the haunch; wings have a bone along the leading edge, so they show edge on. | Auto (every kind, every gait builds) · Lab · `node tools/tv-shots.mjs beast model sheet.png` |
 | BB-2 | **Gaits**, by body plan: standing (never still), the walk (the paddock and the parade), the run (the gallop, hind pair then fore pair; the bear's bound; the elephant's amble; the sprawlers' swing; the wave of legs; the wingbeat, the vulture's glide, the wasp's blur), the drive when asked (the neck out and down, the jockey pushing), tiring, and pulling up after the wire. | Auto (every gait builds) · Lab |
-| BB-3 | **The jockey**: a small figure in cap, silks, white breeches and black boots, sat on the steed as that kind is ridden (on the withers; low between the crocodile's shoulders; behind the elephant's head; on the beetle's wing cases; between the wings). Poses: sat up at the walk, crouched in the race, pushing when asked, an arm up after a win. No whip is drawn. Twelve silks, no two alike, from patterns in the six tones (hoops, a sash, stars, quarters, checks, a diamond, chevrons, halves) with the cap to match. Close up (the paddock, the parade, the winner's circle) the jockey's own animal head is drawn on it, in profile. | Auto (cast) · Lab |
-| BB-4 | **Told apart**: each runner by its kind's silhouette and tone, its silks, and the number on its saddle cloth (drawn when the runner is big enough to read it). Dirt kicks up behind the runners on the ground. | Lab |
+| BB-3 | **The jockey**: a small figure in cap, silks, white breeches and black boots, sat on the steed as that kind is ridden (on the withers; low between the crocodile's shoulders; behind the elephant's head; on the beetle's wing cases; between the wings). Poses: sat up at the walk, crouched in the race, pushing when asked, an arm up after a win. No whip is drawn. Twelve silks, no two alike, from patterns in the six tones (hoops, a sash, stars, quarters, checks, a diamond, chevrons, halves) with the cap to match. From nine pixels a length up the jockey wears its own animal's head, in the round (ui/heads3d.js), turning with the steed; further off it is a ball in its tone. | Auto (cast) · Lab |
+| BB-4 | **Told apart**: each runner by its kind's silhouette and tone, its silks, and the number on its saddle cloth (drawn when the runner is big enough to read it). Dust kicks up behind the runners on the ground; on a muddy or sloppy track it is mud and a splash, and the runners darken with it from the legs up as the race goes on. | Lab |
 | BB-5 | **Scale for each camera**: on the pan camera the field is small (a runner 3 to 8 pixels long); on the backstretch, head-on and wire cameras 10 to 16; in the paddock, the parade and the winner's circle 45 and up. | Lab |
 | BB-6 | Nothing reads as cruel: no whip, no fall, no runner down. | Lab |
 
@@ -230,7 +233,7 @@ Nobody falls, nobody is unseated and nothing is hurt. Trouble is a runner **chec
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| BB-7 | Paradise Downs: the dirt track, the white inside rail and the outside fence with their posts, a striped pole each furlong (the quarter pole and the eighth pole taller), the wire and its post, the gate (gone once the field is away), the infield (grass, a lake, the tote board with the track's name and the first four as they run), the grandstand with its roof, twin spires and crowd, the crowd on the rail, the casino's towers beyond the backstretch, haze along the horizon. The going shows: a fast track pale and dusty, a muddy one darker, a sloppy one dark with puddles. The paddock with its walking ring, trees and a rail of crowd. | Lab |
+| BB-7 | Paradise Downs: the dirt track, the white inside rail and the outside fence with their posts, a striped pole each furlong (the quarter pole and the eighth pole taller), the wire and its post, the gate (drawn off to the outside once the field is away), the infield (grass, a lake, the track's name in clipped hedge, the tote board with the track's name and under it the two favourites' prices before the race and the first four as they run), the grandstand with its roof, twin spires and crowd, the crowd on the rail, the casino's towers beyond the backstretch, haze along the horizon, the stand's shadow across the outside of the stretch. The going shows: a fast track pale and dusty, a muddy one darker, a sloppy one dark with puddles. The paddock with its walking ring, trees and a rail of crowd. | Lab |
 | BB-8 | The crowd in the stands stirs at the break, down the stretch and after the wire. | Lab |
 
 ### Cameras and the director
@@ -262,11 +265,11 @@ moment, and it comes back.
 | ID | Requirement | Check |
 | --- | --- | --- |
 | BB-14 | **Before a bet** the set shows the paddock show, round and round: each of the Derby's runners in turn walked round the ring with its card (its number, name and kind; its jockey and record; its style, form, the going and the wind), the two announcers at the desk, a highlight (the stretch run of another race round the meet, marked Highlights, Replay), a commercial break. A bet cuts to the race, which opens on its commercials. | Auto (order) · Lab · Game |
-| BB-15 | **To the post**, after the bet: a commercial break; the **post parade** past the stands in post order, each runner close up with its kind, its jockey and its odds; **loading**, stall by stall, the last one balking before it goes in; "They're all in". | Auto (order) · Lab |
+| BB-15 | **To the post**, after the bet: a commercial break; the call to the post (a bugler in the infield, in front of the tote board); the **post parade** past the stands in post order, each runner close up with its kind, its jockey and its odds; the jog round to the chute; **loading**, stall by stall, the last one balking before it goes in; "They're all in". | Auto (order) · Lab |
 | BB-16 | **The points of call**: the break, the quarter, into the clubhouse turn, the half, three-quarters, the mile, the turn for home, the eighth pole, the wire. | Auto (messages) |
-| BB-17 | **After the wire**: the gallop out (the winner's jockey with an arm up); "Photo" and the still if it was close; the replays; "Inquiry", the bump again, a commercial, the stewards' ruling, if there is one; "Official" and the first four with their margins and the time; the winner's circle (the garland over the beast, the jockey's arm up, the beast's own flourish where it has one: the elephant's trunk raised, wings spread, the scorpion's tail high); the result with the first three, what each paid, and the fractions. | Auto (order) · Lab |
+| BB-17 | **After the wire**: the gallop out (the winner's jockey with an arm up); "Photo" and the still if it was close; the replays; the beaten walked back past the stands, heads low; "Inquiry", the bump again, a commercial, the stewards' ruling, if there is one; "Official" and the first four with their margins and the time; the winner's circle (the garland over the beast, the jockey's arm up, the beast's own flourish where it has one: the bear up on its hind legs, the elephant's trunk raised, wings spread, the scorpion's tail high); the result with the first three, the price each paid at, and the fractions. | Auto (order) · Lab |
 | BB-18 | A commercial break before the race, three ads, and one ad while the stewards look at an inquiry; none repeated in a race. | Auto |
-| BB-19 | From the bet to the result is about four and a half minutes on screen: the race itself about two and a half. Nobody has to watch it: play a table and the ticket settles after it, as before. A race settled while you were away picks up, when you come back, at the eighth pole. | Auto · Game |
+| BB-19 | From the bet to the result is about five minutes on screen: the race itself about two and a half. Nobody has to watch it: play a table and the ticket settles after it, as before. A race settled while you were away picks up, when you come back, at the eighth pole. | Auto · Game |
 
 ### On screen
 
@@ -279,13 +282,9 @@ moment, and it comes back.
 
 ## Not built yet
 
-- **The steeds' bodies** are forms on a frame (BB-1). They read from every side, but they are not the athlete's method:
-  no solved bones, no muscle, and the wings side on are thin.
-- **The jockey's head** is a ball in the animal's tone until the runner is close; no heads in the round (heads3d).
-- **Mud** on the runners and silks on an off track; **splashes** in the puddles.
-- **The bugler** and the call to the post; the **jog to the chute**; the gate **towed off** (it is simply gone).
-- **The beaten walked back**; the bear up on its hind legs; **what they paid** shows the posted price, not a payout.
-- **Hedges** spelling the name in the infield; the stand's shadow across the stretch; the odds on the tote board.
+- **The steeds' bodies** have solved legs and a muscle at each, but the trunks are still runs of balls, not the
+  athlete's slabs of muscle (TV-12), and the many-legged kinds' legs are plain sticks.
+- **Mud on the silks** (the runners darken; the jockeys stay clean).
 - **Taken back to come round** when boxed in (BR-13): a boxed runner only waits.
 - **Sight-line checks** for the cameras (BB-9): they are placed by hand and checked by drawing.
 - The kinds' traits are in the kinds' table, not the tuner (BA-3).
@@ -301,6 +300,7 @@ From the brief:
 - Derby rules; the views are a horse-racing broadcast's camera positions and the race's key moments.
 - Passing is FastCar's, changed for what animals and horse racing need.
 - A furlong is 80 lengths, as in life.
+- The race is simulated in full, and the result is the result. The same for every game in the Book.
 
 ## Interpretations to confirm
 
@@ -334,20 +334,20 @@ From the brief:
     it; the path rules would need a rethink.
 12. **The traits** are a first pass at "animal considerations": one or two things a kind. The horse is the plain one on
     purpose. Say which to change.
-13. **The going and the wind are shown but not priced in.** By default every runner's real chance is even whatever the
-    board says (as every sport in the Book: *How much the odds say who wins* is 0), and the race is then run to agree
-    with the draw. So a sloppy track does not make the newt more likely to land your ticket, and its price does not
-    shorten: the going changes how the race looks and who the unbet races favour, not what a bet is worth. If you want
-    reading the card to pay (bet the mud-lover in the mud), two things would change: the real chance would lean to the
-    day, and the House would either price it in (no edge for the player, just a truer board) or leave it out (an edge
-    for the player who reads it). Say which.
+13. **Every game in the Book is simulated, never drawn.** The tickets go on, the game is played from its seed, and
+    the result is the result (BS-4, and the same for Prize Packing, FastCar, Globall and Kickball: the step that drew a
+    ticket's result first and then found a game to agree is gone from all five). For Beast Racing the price is made
+    the same way, by running the card (BS-5), so the going, the wind, the post, the style and the form are all in it.
+    For the other four the prices are as they were: Packing's and the team games' are sampled from played matches at
+    the sides' real strengths, so they hold; FastCar's come from the grid and form and are not measured against real
+    races, and its *How much the odds say who finishes where* setting no longer does anything. Say if FastCar should
+    be priced by running the race too (it is a long race to run a hundred times when the Book opens).
 14. **Running style is public** (on the paddock card), nerve is hidden.
 15. **Bets**: win, place, show. Say if an exacta (first and second in order), or an across-the-board ticket, should be
     there too.
 16. **No dead heats** and **no scratches**, so every ticket settles one way and nothing is refunded.
-17. **The inquiry** only looks at fouls by a runner in the first four, and only ever moves a runner down. When a ticket
-    is on the race the ruling is part of what the race is run to (BS-4), so an inquiry is suspense and never changes
-    what the draw decided.
+17. **The inquiry** only looks at fouls by a runner in the first four, and only ever moves a runner down. It is real:
+    a ticket on a runner taken down loses, and one on the runner moved up wins.
 18. **Before the bet** the set shows the paddock show, not a session to watch as FastCar's qualifying is. Say if you
     want morning gallops (each beast alone on the track against the clock) in its place.
 19. **Length**: about four and a half minutes from the bet, the shortest of the sports. Say if the Book should run a
@@ -360,29 +360,31 @@ From the brief:
 
 ## As built: the numbers the report shows
 
-With the tuner's defaults, 1,500 Derbies (`npm run report:beastrace 1500`):
+With the tuner's defaults, 1,500 Derbies (`npm run report:beastrace 1500`), each beast at its career form:
 
-- **By kind**, wins: every kind between 6% and 10% (even is 8.3%). The crocodile is in the first three most often
-  (34%) and wins least for it: on the lead and caught.
-- **By style**, wins a runner: speed 7.0%, stalker 10.8%, midpack 8.5%, closer 6.5%.
-- **By nerve**: cautious 6.8%, middling 8.5%, bold 9.2%.
+- **By kind**, wins: every kind between 6.7% and 10.5% (level is 8.3%). The crocodile is in the first three most often
+  (37%) and wins less than its share: on the lead and caught.
+- **By style**, wins a runner: speed 7.2%, stalker 11.2%, midpack 8.1%, closer 6.2%.
+- **By nerve**: cautious 6.8%, middling 8.1%, bold 9.9%.
 - **By post**: the inside three posts win about 14% each, posts 4 and 5 about 10%, the outside four 4% to 5%.
-- **By going**: on a fast track no kind wins more than 11%; on a sloppy one the wasp, the newt, the crocodile, the
-  vulture and the raven win 12% to 16% each and the wolf, the elk and the scorpion almost never.
-- **The race**: 2:01 on the clock (fractions :25.3, :49.6, 1:14.3, 1:38.4), about 147 seconds on screen. 1.4 changes of
-  the called leader; a wire-to-wire winner in 6.5%. About 7 passes by a move, 8.5 shut-offs and 12 times boxed in; 5
-  of the 7 passes are in the stretch. The ask comes about 119 lengths out. The winner by 4 lengths on average, the
-  field 21 lengths from first to last.
-- **Trouble**: a bump every other race; a photo in 20%; an inquiry in 10%; a runner taken down in 1%.
+- **By going**: on a fast track no kind wins more than 11%; on a sloppy one the wet-lovers and the fliers win 12% to
+  16% each and the wolf, the elk and the scorpion almost never.
+- **On a card**: the House's favourite is priced to win about 28% of the time (15% to 40% from card to card), and over
+  150 cards the favourite to show came in about as often as its price said.
+- **The race**: 2:01 on the clock (fractions :25.3, :49.5, 1:14.3, 1:38.4), about 147 seconds on screen. 1.4 changes of
+  the called leader; a wire-to-wire winner in 7%. About 7 passes by a move, 9 shut-offs and 12 times boxed in; 5 of
+  the 7 passes are in the stretch. The ask comes about 119 lengths out. The winner by 4 lengths on average, the field
+  21 lengths from first to last.
+- **Trouble**: a bump every other race; a photo in 22%; an inquiry in 10%; a runner taken down in 1.4%.
 
-What that says is still off: the winner's margin is long for a horse race; too few leaders last (wire to wire should
-be nearer one race in five); the outside posts are worse than they should be; and pace does not yet make the race
-(BR-7): with three or more speed beasts in the field one of them wins 18.5%, with fewer 16.4%, where more speed should
-mean fewer speed winners.
+What that says is still off as racing: the winner's margin is long; too few leaders last (wire to wire should be
+nearer one race in five); the outside posts are worse than they should be; and pace does not yet make the race (BR-7):
+with three or more speed beasts in the field one of them wins 20%, with fewer 16%, where more speed should mean fewer
+speed winners. None of that makes a ticket unfair, since the House prices the card by running the same race; it makes
+the inside posts short prices and the outside ones long.
 
 ## Lines to change in the other docs
 
-- docs/SPORTS-TV.md, opening: Beast Racing's set shows its paddock show before a bet, and it is the fifth game built.
 - TV-12: the steed as a second body beside the athlete.
 - SB-9: Beast Racing's place and show places among the tuned bet numbers.
 - FS-7: Beast Racing's columns (Win, Place, Show) on the odds board.

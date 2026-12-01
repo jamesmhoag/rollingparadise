@@ -59,8 +59,8 @@ withRules({ read0: 0, read1: 0.5, read2: 1, techLead: 6, edge: 0 }, () => {
 for (let seed = 1; seed < 400; seed++) { const m = K.simulate(seed); if (m.end === 'decision' && m.score[0] !== m.score[1]) ok(m.score[m.winner] > m.score[1 - m.winner], 'PP-6 the higher score wins'); ok(m.ex.length <= T.rounds * (T.shoots + 1), 'PP-6 never more than the rounds\' shoots'); }
 // PP-8: the same seed, the same match
 ok(JSON.stringify(K.simulate(1234, [0.3, -0.3])) === JSON.stringify(K.simulate(1234, [0.3, -0.3])), 'PP-8 a seed always plays the same match');
-// PP-9: the scripted winner holds to the odds
-{ let fav = 0; const N = 1500; for (let i = 0; i < N; i++) { const m = K.script(i * 977 + 5, [{ p: 0.7 }, { p: 0.3 }]); fav += m.winner === 0; ok(K.simulate(m.seed, m.s).winner === m.winner, 'PP-9 the scripted match ends with the drawn winner'); }
+// PP-9: the match is played, not drawn, and played matches hold to the odds
+{ let fav = 0; const N = 1500; for (let i = 0; i < N; i++) { const m = K.script(i * 977 + 5, [{ p: 0.7 }, { p: 0.3 }]); fav += m.winner === 0; ok(K.simulate(m.seed, m.s).winner === m.winner, 'PP-9 the match a bet watches is the one its seed plays'); }
   ok(Math.abs(fav / N - 0.7) < 0.05, `PP-9 the favourite at 70% wins about 70% (${(fav / N * 100).toFixed(1)}%)`); }
 // a sensible spread of endings on the shipped numbers (not every match a pin, not none)
 { const end = { pin: 0, sub: 0, tech: 0, decision: 0 }; for (let i = 0; i < 600; i++) end[K.simulate(i * 31 + 7).end]++;
@@ -203,7 +203,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   const open = ['finish', 'r1', 'r2', 'r3'].find((mk) => !ev.field[0].mk[mk].off);
   ok(R.placeBet(run, ev.key, 0, run.fs.book.min, open) && ev.bet.market === open, 'PP-11 a bet up the ladder goes on');
   const tk = R.settleWatched(run, ev.key); ok(tk && tk.won === K.packHit(ev.match, 0, open) && ev.won === tk.won, 'PP-12 it settles by the match the TV played');
-  // scripted to the drawn result, as often as its odds say
+  // the match is played from its seed; over many, a finish comes about as often as the sampled price says
   let agree = 0, hit = 0; const N = 60, field = [{ p: 0.5, win: 0.5, mk: { finish: { real: 0.3 } } }, { p: 0.5, win: 0.5 }];
   for (let k = 0; k < N; k++) { const m = K.script(300 + k, field, { pick: 0, market: 'finish' }); const h = K.packHit(m, 0, 'finish'); if (h) hit++; agree++; }
   ok(agree === N && hit >= 8 && hit <= 30, `PP-12 a ladder bet comes in about as often as its odds say (${hit}/${N} at 0.3)`);

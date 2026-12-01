@@ -41,8 +41,11 @@ export const escapePoints = (depth) => (depth >= 2 ? P().ptsDanger : P().ptsHold
 export const shootSecs = () => P().roundClock / Math.max(1, P().shoots);
 // the chance the defense reads the move: the depth's read, shifted by the gap in strength (each -1 … 1, from the odds)
 export const readChance = (depth, gap) => clamp(P()[`read${Math.min(depth, 2)}`] + (P().edge * gap) / 2, 0, 1);
-// a packer's strength from their chance to win: 0 at evens, ±1 at certain
-export const strengthOf = (p) => clamp((p - 0.5) * 2, -1, 1);
+// A packer's strength from their chance to win: 0 at evens, ±1 at certain. The match is played, not drawn, so the
+// strength is the one at which the packer wins about that often when matches are played (measured at the stock reads
+// and edge: [chance, strength] points, a straight line between them).
+const WINS_AT = [[0.5, 0], [0.549, 0.05], [0.61, 0.1], [0.662, 0.15], [0.71, 0.2], [0.795, 0.3], [0.86, 0.4], [0.953, 0.6], [0.987, 0.8], [1, 1]];
+export const strengthOf = (p) => { const q = clamp(Math.abs(p - 0.5) + 0.5, 0.5, 1), k = Math.max(1, WINS_AT.findIndex(([w]) => w >= q)), [w0, s0] = WINS_AT[k - 1], [w1, s1] = WINS_AT[k]; return Math.sign(p - 0.5) * (s0 + ((s1 - s0) * (q - w0)) / (w1 - w0)); };
 
 // One match from a seed. s: both packers' strengths. → { ex: [the exchanges], score, winner, end, tie, first }, end
 // being 'pin' | 'sub' | 'tech' | 'decision'. Each exchange: { r: round, i: shoot in round, att, depth, grip (the
@@ -104,28 +107,11 @@ export function sampleChances(sim, hit, markets, s, seed, N, step = 0x2c1b3c6d) 
 // Each packer's chance of landing each bet at strengths s, by sampling matches between them → [{ win, finish, r1, … }]
 export const packChances = (s, seed = 1, N = 300) => sampleChances(simulate, packHit, PACK_MARKETS, s, seed, N);
 
-// The match a bet will watch: the winner drawn from each packer's real chance (field: [{ p, win }, …]; win, or the odds' p
-// where there is none), then the first match from the seed's line that ends that way, so the screen and the ticket agree.
-// A bet further up the ladder (bet: { pick, market }): whether it comes in is drawn from its real chance
-// (field[pick].mk[market].real), then the first match that agrees.
-export function script(seed, field, bet = null) {
-  const rng = new RNG(seed), win = field.map((x) => x.win ?? x.p), s = win.map(strengthOf);
-  if (bet && bet.market && bet.market !== 'win') {
-    const hit = rng.chance(field[bet.pick]?.mk?.[bet.market]?.real ?? 0);
-    return firstOnLine(seed, s, simulate, (m) => packHit(m, bet.pick, bet.market) === hit, 2000); // (never short in practice: the ladder's prices come from the same matches)
-  }
-  const want = rng.chance(win[0]) ? 0 : 1, m = firstOnLine(seed, s, simulate, (x) => x.winner === want, 400);
-  return m.winner === want ? m : { ...m, winner: want }; // (never in practice: a few tries find one)
-}
-// The match a bet up a team game's ladder will watch (Globall's and Kickball's): whether the bet comes in is drawn from
-// its real chance (field[pick].mk[market].real; with no bet, the first side's chance to win), then the first match from
-// the seed's line that agrees, so the screen and the ticket agree. sim(seed, strengths) plays one; hits(match, pick,
-// market) says whether a bet landed.
-export function scriptBet(seed, field, bet, sim, hits, tries) {
-  const pick = bet?.pick ?? 0, market = bet?.market || 'win', real = (x) => x.win ?? x.p;
-  const hit = new RNG(seed).chance(field[pick]?.mk?.[market]?.real ?? real(field[pick]));
-  return firstOnLine(seed, field.map((x) => strengthOf(real(x))), sim, (m) => hits(m, pick, market) === hit, tries); // (never short in practice: the prices come from the same matches)
-}
+// The match a bet will watch: the one the seed plays, between the two as strong as their real chances make them. Nothing
+// is drawn first and nothing is steered: the tickets are on, the match is played, and the result is the result.
+// (also a team game's, Globall's and Kickball's: sim(seed, strengths) plays one)
+export function scriptBet(seed, field, sim) { return firstOnLine(seed, field.map((x) => strengthOf(x.win ?? x.p)), sim, () => true, 1); }
+export const script = (seed, field) => scriptBet(seed, field, simulate);
 // the end of a team game's broadcast (Globall's and Kickball's): the winners, then the result card; and the whole of it
 // at its pace
 export function wrapUp(add, beats, pace, winner, call) {

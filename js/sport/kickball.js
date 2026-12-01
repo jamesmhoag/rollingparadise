@@ -354,7 +354,7 @@ export function kickHit(m, pick, market = 'win') {
 const teamsOf = (field) => field.map((x, i) => x.team ?? i);
 // The match a bet will watch: whether the bet comes in is drawn from its real chance, then the first match from the
 // seed's line that agrees, so the screen and the ticket agree (as Globall's).
-export function script(seed, field, bet = null) { const teams = teamsOf(field); return scriptBet(seed, field, bet, (sd, st) => simulate(sd, st, teams), kickHit, 400); }
+export function script(seed, field) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, teams)); }
 // each side's chance of landing each bet at strengths s, by sampling matches → [{ win, runs2, runs5 }, …]
 export const kickChances = (s, seed = 1, N = 160, teams = [0, 1]) => sampleChances((sd, st) => simulate(sd, st, teams), kickHit, KB_MARKETS, s, seed, N, 0x9e3779b1);
 

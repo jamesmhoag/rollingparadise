@@ -157,7 +157,7 @@ Five angles across the pitch decide what a shot can aim at:
 | --- | --- | --- |
 | GS-1 | The same seed always plays the same match (watching and not watching agree). | Auto |
 | GS-2 | **Escalating bets** on a club, each a longer price than the one before: **to win** (shootout and all), **to win in normal time**, **to win by two or more** in normal time. | Auto · Game |
-| GS-3 | Whether the bet comes in is drawn from its posted odds when it is placed, and the match is played out to agree (who wins, when, by how much). A bet that would pay even money or less is not offered, but the plain win always stands. | Auto |
+| GS-3 | The match is played, not drawn: when the tickets go on, the match its seed plays is the match (who wins, when, by how much). The ladder's prices come from how often each bet lands over sampled matches. A bet that would pay even money or less is not offered, but the plain win always stands. | Auto |
 | GS-4 | The odds lean to form and the records, as Packing's lean to streaks; by default every match is a coin flip and the odds are the House's price (tuner). | Auto |
 | GS-5 | The odds board: a row for each club, columns Win, 90 min, Win by 2. | Game |
 | GS-6 | Every number in Stages 8–9 is in the Gameplay tuner (Build → Tuner → Globall). | Auto (hovers) |

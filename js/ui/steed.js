@@ -12,6 +12,7 @@
 import { W, E, S, K, H, M, shadeOf, sheenOf } from './pix.js';
 import { toView, project, fillPoly, NEAR } from './pix3d.js';
 import { KINDS } from '../content/beasts.js';
+import { HEADS3 } from './heads3d.js';
 
 export const TONES = { white: W, hint: H, ever: E, mid: M, shade: S, black: K };
 const TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos;
@@ -26,11 +27,16 @@ const chain = (out, a, b, r0, r1, tone, n = 3) => { for (let k = 0; k <= n; k++)
 // longer, quicker), 'tire' (the head up, the stride short), 'pull' (pulling up after the wire).
 // how far a leg swings and how high the body sits, for each gait
 const GAIT = { stand: [0.05, 0, 0], walk: [0.32, 0.01, 0], run: [0.85, 0.035, 0.04], drive: [1, 0.04, 0.08], tire: [0.6, 0.02, -0.03], pull: [0.5, 0.02, -0.02] };
-// a leg from its root: swung by angle a, lifted through the forward half of its swing; → knee and foot
+// A leg from its root: the foot swung by angle a and lifted through the forward half of its swing; two bones of fixed
+// length (the upper a little the longer), the joint between them solved for, so a leg never stretches or shrinks
+// through its stride: it folds. A hind leg's joint folds back (the hock), a fore leg's forward (the knee).
 function leg(out, root, len, a, lift, w, tone, hoof = K, fore = false) {
-  const up = Math.max(0, lift) * len * 0.45, foot = [root[0] + sin(a) * len * 0.9, Math.max(0, root[1] - cos(a) * len + up), root[2]];
-  const bend = (fore ? -1 : 1) * (0.08 + up * 0.5), knee = [(root[0] + foot[0]) / 2 + bend, (root[1] + foot[1]) / 2 + up * 0.2, root[2]];
-  stick(out, root, knee, w, tone); stick(out, knee, foot, w * 0.8, tone); if (hoof != null) ball(out, foot[0], foot[1] + 0.02, foot[2], w * 0.45, hoof);
+  const up = Math.max(0, lift) * len * 0.45, l1 = len * 0.52, l2 = len * 0.5;
+  let fx = sin(a) * len * 0.9, fy = Math.max(-root[1], -cos(a) * len + up); const d0 = Math.hypot(fx, fy), d = Math.min(l1 + l2 - 1e-3, Math.max(Math.abs(l1 - l2) + 1e-3, d0)); fx *= d / (d0 || 1); fy *= d / (d0 || 1);
+  const k = (l1 * l1 - l2 * l2 + d * d) / (2 * d), hgt = Math.sqrt(Math.max(0, l1 * l1 - k * k)) * (fore ? 1 : -1), ux = fx / d, uy = fy / d;
+  const knee = [root[0] + ux * k - uy * hgt, root[1] + uy * k + ux * hgt, root[2]], foot = [root[0] + fx, Math.max(0, root[1] + fy), root[2]];
+  stick(out, root, knee, w, tone); ball(out, root[0], root[1], root[2], w * 0.85, tone); // (the muscle at the top of the leg: shoulder, haunch)
+  stick(out, knee, foot, w * 0.72, tone); if (hoof != null) ball(out, foot[0], foot[1] + 0.02, foot[2], w * 0.45, hoof);
 }
 // four legs under a body: phases as the gait has them (a walk: one at a time; a run: hind pair, then fore pair)
 function fourLegs(out, o, { fx, hx, top, len, z, w, tone, amble = false }) {
@@ -42,7 +48,7 @@ function fourLegs(out, o, { fx, hx, top, len, z, w, tone, amble = false }) {
   });
 }
 const bob = (o) => { const g = GAIT[o.gait] || GAIT.run; return sin(TAU * 2 * o.phase) * g[1]; };
-const reach = (o) => (GAIT[o.gait] || GAIT.run)[2]; // (how far the neck goes out and down, driving)
+const reach = (o) => (GAIT[o.gait] || GAIT.run)[2] + (o.low ? 0.13 : 0); // (how far the neck goes out and down, driving)
 
 // each kind's body, and where its jockey sits ([x, y]: the seat)
 const BODIES = {
@@ -144,7 +150,7 @@ const BODIES = {
     chain(out, [-0.2, y - 0.03, 0], [0.16, y, 0], 0.13, 0.15, c, 2); ball(out, 0.24, y + 0.05, 0, 0.12, W); // (the ruff)
     stick(out, [0.28, y + 0.06, 0], [0.46, y + (fly ? 0.0 : 0.22), 0], 0.06, H); ball(out, 0.5, y + (fly ? -0.01 : 0.24), 0, 0.07, H); stick(out, [0.54, y + (fly ? -0.02 : 0.23), 0], [0.63, y + (fly ? -0.08 : 0.16), 0], 0.04, K);
     for (const s of [-1, 1]) { const sh = [0.12, y + 0.08, s * 0.1], tip = [-0.02, y + 0.08 + lift, s * span], mid = [0.06, y + 0.08 + lift * 0.55, s * span * 0.55];
-      tri(out, sh, mid, [-0.3, y + 0.02 + lift * 0.3, s * span * 0.5], c); tri(out, mid, tip, [-0.3, y + 0.02 + lift * 0.3, s * span * 0.5], c); tri(out, tip, [-0.2, y + 0.06 + lift * 0.9, s * span * 0.98], [-0.3, y + 0.02 + lift * 0.3, s * span * 0.5], K); }
+      stick(out, sh, mid, 0.07, c); stick(out, mid, tip, 0.05, c); tri(out, sh, mid, [-0.3, y + 0.02 + lift * 0.3, s * span * 0.5], c); tri(out, mid, tip, [-0.3, y + 0.02 + lift * 0.3, s * span * 0.5], c); tri(out, tip, [-0.2, y + 0.06 + lift * 0.9, s * span * 0.98], [-0.3, y + 0.02 + lift * 0.3, s * span * 0.5], K); }
     tri(out, [-0.24, y, 0], [-0.52, y - 0.02, 0.14], [-0.52, y - 0.02, -0.14], K);
     if (!fly) for (const s of [-1, 1]) stick(out, [-0.02, y - 0.1, s * 0.06], [0, 0, s * 0.07], 0.04, H);
     return [0, y + 0.19];
@@ -154,7 +160,7 @@ const BODIES = {
     const lift = fly ? sin(TAU * o.phase * 2) * 0.4 : o.flourish ? 0.45 : -0.16, span = fly || o.flourish ? 0.6 : 0.16;
     chain(out, [-0.16, y - 0.02, 0], [0.14, y + 0.02, 0], 0.11, 0.12, c, 2); ball(out, 0.28, y + 0.08, 0, 0.09, c); ball(out, 0.31, y + 0.1, 0.06, 0.025, W);
     stick(out, [0.34, y + 0.07, 0], [0.5, y + 0.03, 0], 0.05, K);
-    for (const s of [-1, 1]) { const sh = [0.1, y + 0.06, s * 0.08], tip = [-0.06, y + 0.06 + lift, s * span]; tri(out, sh, tip, [-0.24, y + lift * 0.3, s * span * 0.45], c); tri(out, sh, [-0.24, y + lift * 0.3, s * span * 0.45], [-0.18, y, s * 0.06], c); }
+    for (const s of [-1, 1]) { const sh = [0.1, y + 0.06, s * 0.08], tip = [-0.06, y + 0.06 + lift, s * span]; stick(out, sh, tip, 0.05, c); tri(out, sh, tip, [-0.24, y + lift * 0.3, s * span * 0.45], c); tri(out, sh, [-0.24, y + lift * 0.3, s * span * 0.45], [-0.18, y, s * 0.06], c); }
     tri(out, [-0.2, y, 0], [-0.56, y - 0.02, 0.07], [-0.56, y - 0.02, -0.07], c); tri(out, [-0.2, y, 0.05], [-0.48, y - 0.02, 0.13], [-0.56, y - 0.02, 0], c); tri(out, [-0.2, y, -0.05], [-0.48, y - 0.02, -0.13], [-0.56, y - 0.02, 0], c); // (the wedge of a tail)
     if (!fly) for (const s of [-1, 1]) stick(out, [0, y - 0.1, s * 0.05], [0.02, 0, s * 0.06], 0.03, K);
     return [0, y + 0.15];
@@ -172,6 +178,15 @@ const BODIES = {
     return [0.06, y + 0.17];
   },
 };
+// a jockey's own head, in the round (ui/heads3d.js: the building's twelve animals, built of the same forms), at the
+// jockey's size: its parts put on the neck at (x, y), facing the way the steed does
+const HEAD_K = 0.03;
+function head(out, animal, x, y) {
+  for (const pt of HEADS3[animal]) for (const m of pt[0].length > 1 ? [1, -1] : [1]) {
+    const at = (p) => [x + p[0] * HEAD_K, y + p[1] * HEAD_K, p[2] * HEAD_K * m], tn = (c) => (typeof c === 'number' ? c : E);
+    if (pt[0][0] === 's') { const q = at(pt[1]); ball(out, q[0], q[1], q[2], pt[2] * HEAD_K, tn(pt[3])); } else chain(out, at(pt[1]), at(pt[2]), pt[3] * HEAD_K, pt[4] * HEAD_K, tn(pt[5]), 2);
+  }
+}
 // the silks' pattern on a jockey's back, as tones for the three balls of the torso (hip, back, shoulders) and the sleeve
 const silkTones = (silks) => {
   const b = TONES[silks?.body] ?? W, a = TONES[silks?.accent] ?? K;
@@ -179,20 +194,28 @@ const silkTones = (silks) => {
     case 'diamond': return [b, a, b, b]; case 'chevrons': return [b, b, a, a]; case 'halves': return [b, b, a, a]; default: return [b, b, b, b]; }
 };
 // A steed at a moment: kind; o: { phase (0 … 1 round its stride), gait, flourish (the beast's own, in the winner's
-// circle), jockey: { silks, head: a tone, pose: 'sit' | 'crouch' | 'drive' | 'win' } or null (led in hand), cloth
+// circle), low (the head carried low: beaten), mud (0 … 1: how much of the track it is wearing), garland,
+// jockey: { silks, animal (its own head, in the round) or head: a tone, pose: 'sit' | 'crouch' | 'drive' | 'win' } or null (led in hand), cloth
 // (the saddle cloth: true) }. → { items, seat: [x, y], flier }
 export function steed(kind, o = {}) {
   const K_ = KINDS[kind] || KINDS.horse, out = [], c = TONES[K_.coat] ?? M, q = { phase: 0, gait: 'run', ...o };
   const seat = (BODIES[kind] || BODIES.horse)(out, q, c), [sx, sy] = seat;
   if (o.cloth !== false) for (const s of [-1, 1]) ball(out, sx - 0.04, sy - 0.1, s * (kind === 'elephant' || kind === 'beetle' || kind === 'bear' ? 0.2 : 0.13), 0.085, W); // (the saddle cloth, a flank each side)
   if (o.garland) for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 2.6; ball(out, sx + 0.2, sy - 0.02 - cos(a) * 0.16, sin(a) * 0.22, 0.05, k % 2 ? W : H); }
+  // the bear's own flourish: up on its hind legs (the whole of it turned about its haunches)
+  if (kind === 'bear' && o.flourish) { const a = 0.95, px = -0.26, py = 0.3, ca = cos(a), sa = sin(a), turn = (p) => { const x = p[0] - px, y = p[1] - py; return [px + x * ca - y * sa, Math.max(0, py + x * sa + y * ca), p[2]]; };
+    const planted = (it) => (it[0] === 's' ? Math.min(it[1][1], it[2][1]) < 0.3 && it[1][0] < 0 : it[0] === 'b' && it[1][1] < 0.5 && it[1][0] < -0.1 && it[2] < 0.13); // (the hind legs stay where they stand)
+    for (const it of out) { if (!planted(it)) for (const k of it[0] === 'b' ? [1] : it[0] === 's' ? [1, 2] : [1, 2, 3]) it[k] = turn(it[k]); } }
+  // mud, on an off track: thrown up from below, so the legs and belly darken first, then the rest, the cloth and the silks
+  if (o.mud > 0.2) for (const it of out) { const y = it[0] === 'b' ? it[1][1] : Math.min(it[1][1], it[2][1]), k = it.length - 1; if (typeof it[k] === 'number' && it[k] !== K && y < 0.25 + o.mud * 0.9) it[k] = it[k] === W || it[k] === H ? E : shadeOf(it[k]); }
   const j = o.jockey;
   if (j) {
     const pose = j.pose || 'crouch', [t0, t1, t2, sl] = silkTones(j.silks), pump = pose === 'drive' ? sin(TAU * 2 * q.phase) * 0.04 : 0;
     const lean = pose === 'sit' ? [0.03, 0.2] : pose === 'win' ? [0.02, 0.26] : pose === 'drive' ? [0.2 + pump, 0.08] : [0.17, 0.11], hip = [sx - 0.02, sy + (pose === 'win' ? 0.1 : pose === 'sit' ? 0.02 : 0.05)], sh = [hip[0] + lean[0], hip[1] + lean[1]];
     ball(out, hip[0], hip[1], 0, 0.075, t0); ball(out, (hip[0] + sh[0]) / 2, (hip[1] + sh[1]) / 2, 0, 0.078, t1); ball(out, sh[0], sh[1], 0, 0.075, t2);
     const hd = [sh[0] + (pose === 'sit' || pose === 'win' ? 0.03 : 0.08), sh[1] + (pose === 'sit' || pose === 'win' ? 0.12 : 0.08)];
-    ball(out, hd[0], hd[1], 0, 0.065, j.head ?? H); ball(out, hd[0] - 0.01, hd[1] + 0.045, 0, 0.05, TONES[j.silks?.accent] ?? K); stick(out, [hd[0], hd[1] + 0.04, 0], [hd[0] + 0.09, hd[1] + 0.03, 0], 0.03, TONES[j.silks?.accent] ?? K); // (the cap and its peak)
+    if (j.animal && HEADS3[j.animal]) head(out, j.animal, hd[0] - 0.02, hd[1] - 0.05); else ball(out, hd[0], hd[1], 0, 0.065, j.head ?? H);
+    ball(out, hd[0] - 0.01, hd[1] + 0.045, 0, 0.05, TONES[j.silks?.accent] ?? K); stick(out, [hd[0], hd[1] + 0.04, 0], [hd[0] + 0.09, hd[1] + 0.03, 0], 0.03, TONES[j.silks?.accent] ?? K); // (the cap and its peak)
     for (const s of [-1, 1]) {
       const hand = pose === 'win' && s > 0 ? [sh[0] + 0.02, sh[1] + 0.3, s * 0.1] : pose === 'sit' || pose === 'win' ? [sh[0] + 0.12, hip[1] + 0.04, s * 0.07] : [sh[0] + 0.14 + pump, sh[1] - 0.1, s * 0.06];
       stick(out, [sh[0], sh[1], s * 0.07], hand, 0.04, sl); ball(out, hand[0], hand[1], hand[2], 0.025, j.head ?? H);
