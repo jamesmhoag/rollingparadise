@@ -3427,6 +3427,7 @@ export default {
   "tv.fc.turn.canyon.t4": "Turn 4",
   "tv.fc.turn.canyon.home": "the home straight",
   "tv.fc.event": "FastCar at the {track} 100",
+  "tv.fc.desk": "Paradise Sports",
   "packing.move.waist": "Grab waist",
   "packing.move.leg": "Grab leg",
   "packing.move.head": "Grab head",

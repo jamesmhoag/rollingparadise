@@ -276,6 +276,12 @@ for (const cam of K.CAMERAS) { if (cam.id === 'pits') continue;
   ok(seen / tot >= (cam.pan ? 0.98 : 0.85), `FB-7 camera ${cam.id} unobstructed (${Math.round((100 * seen) / tot)}%)`);
   if (c) ok(framed / tot >= 0.8, `FB-7 locked camera ${cam.id} frames its stretch (${Math.round((100 * framed) / tot)}%)`);
 }
+// FB-25: commercial breaks every few minutes, and the Paradise Sports desk now and then (cut away from for the lead
+// pack's action, then back), never in the last ten laps
+{ const brk = shots.filter((x) => x.cam === 'ad' && x.why === 'break'), dsk = shots.filter((x) => x.cam === 'desk'), lastTen = (show.r.finish.b - 10 * F.beatsPerLap()) * bs;
+  ok(brk.length >= Math.floor(raceSeg.dur / BC.BREAK_EVERY) - 2 && brk.every((x) => x.ads?.length === 3), `FB-25 a commercial break every few minutes (${brk.length})`);
+  ok(dsk.length >= 3 && dsk.every((x) => x.t0 < lastTen), `FB-25 the desk now and then, not in the last ten laps (${dsk.length})`);
+}
 // FB-22: replays: a lead change or a crash shown again from a chase camera, marked, about five seconds
 { const reps = shots.filter((x) => x.from != null);
   ok(reps.length > 0 && reps.every((x, k) => ['chase', 'side'].includes(x.cam) && x.from < x.t0 && x.t1 - x.t0 < 5.7 && (x.t1 - x.t0 > 4.3 || shots[shots.indexOf(x) + 1]?.why === 'crash')), 'FB-22 replays, from a chase camera, about five seconds (unless a crash cuts in)');
@@ -309,7 +315,7 @@ ok(bad === 0, 'TV-6 every picture in the four colours');
 
 // ---------- the circuit: five tracks, each a different shape ----------
 ok(K.CIRCUIT.length === 5 && new Set(K.TRACKS.map((x) => x.id)).size === 5, 'FT-5 five tracks in the circuit');
-const shapes = new Set();
+const shapes = new Set(); let deskCuts = 0; const cutAway = (sh) => sh.filter((x, k) => k > 0 && sh[k - 1].cam === 'desk' && ['pass', 'lead', 'crash', 'pit'].includes(x.why) && sh.slice(k + 1, k + 4).some((y) => y.cam === 'desk')).length;
 for (const id of K.CIRCUIT) {
   K.useTrack(id); const S2 = K.SECTIONS, tag2 = `(${id})`;
   ok(near(S2.reduce((a, x) => a + x.len, 0), K.LAP) && S2.at(-1).to === K.LAP, `FT-1 the sections add up to 100 ${tag2}`);
@@ -335,12 +341,14 @@ for (const id of K.CIRCUIT) {
   }
   { let cov = 0; for (let p = 0; p < 100; p += 0.5) if (K.CAMERAS.some((cm) => cm.id !== 'pits' && K.camCovers(cm, p))) cov++; ok(cov === 200, `FB-7 the cameras cover the whole lap ${tag2}`); }
   const sh2 = BC.raceShow({ simSeed: 9000 + id.length, track: id, favour: null, immune: [], aggr: null }); let st2 = 0, all3 = 0; for (const x of sh2.shots) { if (x.cam === 'ad') continue; all3 += x.t1 - x.t0; if (K.CAMERAS.some((c) => c.id === x.cam)) st2 += x.t1 - x.t0; }
+  deskCuts += cutAway(sh2.shots);
   ok(sh2.track === id && st2 / all3 > 0.7, `FB-9 mostly static cameras (${Math.round((100 * st2) / all3)}%) ${tag2}`);
   const ch2 = fastcarChannel(sh2, [...Array(24).keys()]); let bad2 = 0; for (let k = 0; k <= 8; k++) { ch2.draw(scr, (sh2.total * k) / 8); for (const v of scr.px) if (v > 3) bad2++; }
   ok(bad2 === 0, `TV-6 its pictures in the four colours ${tag2}`);
   ok(K.SECTIONS.every((x) => !t(`tv.fc.turn.${id}.${x.id}`).startsWith('tv.')) && !t(`tv.fc.track.${id}`).startsWith('tv.'), `FB-14 every part of it has a name for the calls ${tag2}`);
 }
 ok(shapes.size === 5 && K.TRACKS.some((x) => x.sections.filter((q) => q.dir === 'left').reduce((a, q) => a + q.turn, 0) > x.sections.filter((q) => q.dir === 'right').reduce((a, q) => a + q.turn, 0)), 'FT-5 five different shapes, one of them run anticlockwise');
+ok(deskCuts + cutAway(shots) > 0, `FB-25 the desk cuts away for the action, then back (${deskCuts})`);
 K.useTrack('paradise');
 // on the Book: FastCar at the Paradise 100, the circuit's track named on the event and its race run there
 { const e2 = R.bookEvent(run, 'fastcar'); ok(K.CIRCUIT.includes(e2.track) && R.eventName(e2, { name: 'FastCar' }) === t('tv.fc.event', { track: t(`tv.fc.track.${e2.track}`) }) && R.fastcarQuali(e2).track === e2.track, 'FT-5 a Book event names its track, and qualifies there');

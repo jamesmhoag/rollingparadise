@@ -541,7 +541,14 @@ function studio(scr, s, sec, cast, line) {
   for (let i = 0; i < 8; i++) { scr.rect(i * 20, 6, 1, 74, S); scr.rect(i * 20 + 1, 6, 18, 1, S); scr.rect(i * 20 + 6, 1, 8, 2, W); } // (the back wall in dark panels, the lights)
   scr.rect(54, 12, 52, 32, K); scr.rect(56, 14, 48, 28, E); // (the show's screen between them)
   const words = t('tuner.packing').toUpperCase().split(' '); words.forEach((w, i) => centred(scr, w, 19 + i * 8, W));
-  // the two, sat three-quarters on to the camera and turned to each other; whoever is talking talks with a hand
+  anchors(scr, s, sec, cast, t('tv.bug').toUpperCase());
+  // the line along the bottom
+  scr.rect(0, 105, SW, 15, K); scr.rect(0, 105, SW, 1, E);
+  centred(scr, t(`tv.studio.${line}`, { a: t(`packing.animal.${cast[0]}`), b: t(`packing.animal.${cast[1]}`) }).toUpperCase(), 109, W);
+}
+// The two announcers at the desk, three-quarters on to the camera and turned to each other (whoever is talking talks
+// with a hand), the desk over their laps with its name on the front. Also FastCar's Paradise Sports desk.
+export function anchors(scr, s, sec, cast, label, labelY = 86) {
   const talker = Math.floor(s / 3.2) % 2;
   for (const i of [0, 1]) {
     const dir = i ? -1 : 1, j = place(F.talk, i ? 116 : 44, 100, dir, 3), on = talker === i;
@@ -554,12 +561,8 @@ function studio(scr, s, sec, cast, line) {
     for (const [dx, dy, c] of hp) if (c !== K) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K);
     for (const [dx, dy, c] of hp) scr.set(hx + dx, hy + dy, c);
   }
-  // the desk over their laps, the network's bug on its front
   scr.rect(14, 76, 132, 32, S); scr.rect(14, 76, 132, 2, W); scr.rect(14, 78, 132, 1, E);
-  const bug = t('tv.bug').toUpperCase(); scr.text(bug, Math.round((SW - textWidth(bug, 2)) / 2), 86, E, 2);
-  // the line along the bottom
-  scr.rect(0, 105, SW, 15, K); scr.rect(0, 105, SW, 1, E);
-  centred(scr, t(`tv.studio.${line}`, { a: t(`packing.animal.${cast[0]}`), b: t(`packing.animal.${cast[1]}`) }).toUpperCase(), 109, W);
+  scr.text(label, Math.round((SW - textWidth(label, 2)) / 2), labelY, E, 2);
 }
 const STUDIO_LINES = 4;
 export function studioChannel(seed) {

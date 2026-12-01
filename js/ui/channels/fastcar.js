@@ -9,7 +9,8 @@ import * as TR from '../../sport/track.js';
 import { carsAt, orderAt, frame, shotAt, callAt, gapAt, lapOf, standings } from '../../sport/fastcar-broadcast.js';
 import { OUT, PITTING, beatSecs } from '../../sport/fastcar.js';
 import { DRIVERS } from '../../content/drivers.js';
-import { commercial } from './packing.js';
+import { commercial, anchors } from './packing.js';
+import { ANIMALS } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
 
@@ -66,14 +67,15 @@ function sync() {
     w = { ROAD: road, PIT_IN: TR.PIT.from - 1.5, PIT_OUT: TR.PIT.to + 1.5, STANDS: sc.stands, BOARDS: sc.boards, BRIDGE: sc.bridge, LOCKED: new Map() };
     WORLDS.set(TR.TRACK.id, w);
     ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, LOCKED } = w);
-    w.TREES = trees(); w.BLOCKERS = blockers();
+    w.LAKE = lakeOf(); LAKE = w.LAKE; w.TREES = trees(); w.BLOCKERS = blockers();
     const B = TR.BOUNDS, k = Math.min((MAP.w - 6) / (B.x1 - B.x0), (MAP.h - 6) / (B.z1 - B.z0)), ox = (MAP.w - 6 - (B.x1 - B.x0) * k) / 2, oy = (MAP.h - 6 - (B.z1 - B.z0) * k) / 2;
     w.MAP_PT = (x, z) => [Math.round(MAP.x + 3 + ox + (x - B.x0) * k), Math.round(MAP.y + MAP.h - 3 - oy - (z - B.z0) * k)];
   }
-  ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED } = w);
+  ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, LAKE } = w);
 }
 const segDist = (p, a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p[0] - a[0] - dx * k, p[2] - a[2] - dz * k); };
 let CAM_VIEWS = [];
+const wrapH = (p, side) => TR.at(p).h + (side > 0 ? 0 : Math.PI); // (which way the road is from it)
 function trees() {
   const out = [], rng = new RNG(4711);
   // (every camera's lines of sight to its stretch, and the pan cameras' to theirs)
@@ -84,7 +86,8 @@ function trees() {
     // (not on the road elsewhere on the lap)
     if (ROAD.some((q) => Math.hypot(...[0, 2].map((k) => wp(q.p, 0)[k] - pt[k])) < 3.2)) continue;
     if (CAM_VIEWS.some(([a, b]) => segDist(pt, a, b) < 1.1)) continue; // (none between a camera and its stretch of track)
-    out.push({ pt, r: 0.35 + rng.next() * 0.35, tall: 0.6 + rng.next() * 0.6 });
+    if (LAKE && Math.hypot(pt[0] - LAKE[0], pt[2] - LAKE[1]) < LAKE[2] + 1) continue; // (nor in the lake)
+    out.push({ pt, r: 0.35 + rng.next() * 0.35, tall: 0.6 + rng.next() * 0.6, h: wrapH(p, side), seed: rng.next() });
   }
   return out;
 }
@@ -115,7 +118,47 @@ export const camAt = (cam) => { sync(); const [cp, lat] = TR.camSpot(cam); retur
 export const blockersNow = () => { sync(); return BLOCKERS; };
 export { wp };
 
-// the sky, the grass (a world-anchored check so the ground moves under the camera) and the hills along the horizon
+
+// ---------- the tracks' looks ----------
+// Each track has its own look: Paradise, the casino's own resort (hotel towers crowned like the House's kings, palms);
+// Sunset, a low sun on the horizon over the mesas, palms and cactus; Neon, a city all round, towers lit window by
+// window and signs, blocks of buildings along the streets; Lakeside, a lake in the infield, pines; Canyon, red rock
+// walls and mesas, boulders and cactus. horizon(): one column of the skyline at bearing a; plant: what grows (or
+// stands) beside the road.
+const tower = (scr, x, top, h, lit, col = K) => { for (let y = Math.max(0, top - h); y < top; y++) scr.px[y * SW + x] = lit && (y % 3 === 1) && ((x + y) % 2 === 0) ? W : col; };
+const THEMES = {
+  paradise: { ridge: 0.6, ridgeCol: S, plant: 'palm', sign: 'PARADISE',
+    horizon(scr, x, a, top) { // (the resort: towers crowned with three points, a dome or two)
+      if (a < -0.3 || a > 2.4) return; const tw = Math.floor(a * 26), w = hash(tw); if (w < 0.25) return;
+      const h = 8 + Math.round(hash(tw + 3) * 16), xi = Math.floor(a * 26 * 6) % 6; tower(scr, x, top, h, true);
+      if (w > 0.7 && (xi === 1 || xi === 3 || xi === 5)) for (let y = top - h - 3; y < top - h; y++) if (y >= 0) scr.px[y * SW + x] = E; // (the crown's points)
+      if (w > 0.45 && w <= 0.7 && xi >= 2 && xi <= 3) for (let y = top - h - 2; y < top - h; y++) if (y >= 0) scr.px[y * SW + x] = S; } },
+  sunset: { ridge: 0.7, ridgeCol: S, plant: 'cactus', sign: 'SUNSET',
+    horizon(scr, x, a, top, hz, F) { // (a low sun, banded, over flat-topped mesas)
+      const d = a - 2.2, r = 0.16; if (Math.abs(d) < r) { const hh = Math.round(F * Math.sqrt(r * r - d * d) * 0.9); for (let y = Math.max(0, top - hh); y < top; y++) if ((top - y) % 4 !== 1) scr.px[y * SW + x] = W; }
+      const m = Math.floor(a * 5), mh = hash(m + 40) > 0.55 ? 4 + Math.round(hash(m) * 5) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = S; } },
+  neon: { ridge: 0, ridgeCol: S, plant: 'block', sign: 'NEON',
+    horizon(scr, x, a, top) { // (towers all round, lit, a sign on some)
+      const tw = Math.floor(a * 30), w = hash(tw + 7), h = 10 + Math.round(hash(tw + 11) * 26); if (w < 0.15) return; tower(scr, x, top, h, true);
+      if (w > 0.8) for (let y = top - h + 2; y < top - h + 5; y++) if (y >= 0) scr.px[y * SW + x] = (x + y) % 2 ? W : E; } },
+  lakeside: { ridge: 1.1, ridgeCol: S, plant: 'pine', sign: 'LAKESIDE', lake: true,
+    horizon(scr, x, a, top) { const j = Math.floor(a * 60), hh = 2 + ((j * 7) % 5); for (let y = Math.max(0, top - hh); y < top; y++) if (Math.abs((x % 4) - 2) * 2 <= top - y + 1) scr.px[y * SW + x] = K; } }, // (pines along the ridge)
+  canyon: { ridge: 2.4, ridgeCol: S, plant: 'rock', sign: 'CANYON',
+    horizon(scr, x, a, top) { const m = Math.floor(a * 8), mh = hash(m + 5) > 0.4 ? 6 + Math.round(hash(m + 1) * 10) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = (y % 5 === 0) ? K : S; } }, // (red rock: banded mesas over the canyon rim)
+};
+const THEME = () => THEMES[TR.TRACK.id] || THEMES.paradise;
+// the lake, for a track that has one: the widest open stretch of the infield, as [x, z, radius] on the ground
+let LAKE = null;
+function lakeOf() {
+  if (!THEME().lake) return null;
+  const B = TR.BOUNDS, inside = (x, z) => { let w = 0; for (let i = 0; i < TR.CENTRE.length; i += 4) { const a = TR.CENTRE[i], b = TR.CENTRE[(i + 4) % TR.CENTRE.length]; if ((a.z <= z) !== (b.z <= z) && x < a.x + ((z - a.z) * (b.x - a.x)) / (b.z - a.z)) w++; } return w % 2 === 1; };
+  let best = null;
+  for (let x = B.x0; x <= B.x1; x += 1) for (let z = B.z0; z <= B.z1; z += 1) { if (!inside(x, z)) continue; let d = Infinity; for (const q of TR.CENTRE) d = Math.min(d, Math.hypot(q.x - x, q.z - z)); if (!best || d > best[2]) best = [x, z, d]; }
+  return best ? [best[0], -best[1], Math.max(0, best[2] - 4)] : null; // (the world's z runs the other way)
+}
+
+// the sky, the grass (a world-anchored check so the ground moves under the camera), the lake if there is one, and the
+// horizon
 function backdrop(scr, c, sec) {
   const { F, cx, cy, at } = c, far = [at[0] + c.f[0] * 1000, at[1], at[2] + c.f[2] * 1000], hz = project(c, toView(c, far))[1];
   for (let y = 0; y < SH; y++) {
@@ -126,16 +169,18 @@ function backdrop(scr, c, sec) {
       if (d1 >= -1e-4) { scr.px[row + x] = W; continue; }
       const k = -at[1] / d1; if (k > FAR) { scr.px[row + x] = E; continue; }
       const gx = at[0] + k * (c.f[0] + c.r[0] * dx + c.u[0] * dy), gz = at[2] + k * (c.f[2] + c.r[2] * dx + c.u[2] * dy);
+      if (LAKE && Math.hypot(gx - LAKE[0], gz - LAKE[1]) < LAKE[2]) { scr.px[row + x] = (y + Math.floor(gx * 2 + sec * 1.5)) % 5 === 0 ? W : (x + y) % 2 ? S : E; continue; } // (the lake: ripples)
       const tile = (Math.floor(gx / 2) + Math.floor(gz / 2)) & 1;
       scr.px[row + x] = tile && k < 26 && (x + y * 2) % 4 === 0 ? S : E;
     }
   }
-  // hills: a ridge round the horizon by compass bearing, with a skyline of towers to one side
+  // the horizon, by compass bearing, in the track's own look (THEMES)
+  const th = THEME();
   for (let x = 0; x < SW; x++) {
     const dx = (x + 0.5 - cx) / F, bx = c.f[0] + c.r[0] * dx, bz = c.f[2] + c.r[2] * dx, a = Math.atan2(bz, bx);
-    const rise = 0.035 + 0.022 * Math.sin(a * 3) + 0.014 * Math.sin(a * 7 + 1), top = Math.round(hz - F * rise);
-    for (let y = Math.max(0, top); y < Math.min(SH, Math.round(hz)); y++) scr.px[y * SW + x] = S;
-    if (a > 0.6 && a < 1.5) { const tw = Math.floor(a * 40), h = 6 + (hash(tw) * 10) | 0; if (hash(tw + 9) > 0.35) for (let y = Math.max(0, top - h); y < top; y++) scr.px[y * SW + x] = (y + tw) % 4 ? K : S; }
+    const rise = th.ridge * (0.035 + 0.022 * Math.sin(a * 3) + 0.014 * Math.sin(a * 7 + 1)), top = Math.round(hz - F * rise);
+    for (let y = Math.max(0, top); y < Math.min(SH, Math.round(hz)); y++) scr.px[y * SW + x] = th.ridgeCol;
+    th.horizon(scr, x, a, top, hz, F, sec);
   }
   // a cloud or two drifting
   for (let i = 0; i < 3; i++) { const bx = ((i * 70 + sec * 2) % 220) - 30, by = 8 + i * 9; if (by < hz - 10) for (const [ox, oy, rx] of [[0, 0, 9], [8, -2, 6], [-8, 1, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, E); }
@@ -207,6 +252,12 @@ function scenery(pp, scr, c, sec, hype, flag) {
       if (st.roof) poly(scr, c, [wp(p, e0 + st.side * st.deep * 0.2, st.h + 0.8), wp(q, e1 + st.side * st.deep * 0.2, st.h + 0.8), wp(q, e1 + st.side * st.deep * 1.05, st.h + 0.8), wp(p, e0 + st.side * st.deep * 1.05, st.h + 0.8)], K);
     });
   }
+  // the track's name, high over the main grandstand on the straight to the line
+  { const p0 = -7, [, l] = TR.edges(p0), lat = l - 2.2, z = seen(wp(p0, lat)); if (z != null) pp.add(z + 2, () => {
+    const a = wp(p0 - 4.5, lat), b = wp(p0 + 4.5, lat), y0 = 3.2, y1 = 4.4, bb = poly(scr, c, [[a[0], y0, a[2]], [b[0], y0, b[2]], [b[0], y1, b[2]], [a[0], y1, a[2]]], K);
+    for (const q of [p0 - 3.5, p0 + 3.5]) line3(scr, c, wp(q, lat, 0), wp(q, lat, y0), K);
+    if (bb) { line3(scr, c, [a[0], y1, a[2]], [b[0], y1, b[2]], W); paintWord(scr, c, wp(p0, lat, (y0 + y1) / 2), rightOf(TR.at(p0).h), 9, y1 - y0, THEME().sign, W, bb); }
+  }); }
   // billboards on posts: the House's advertisers
   for (const bd of BOARDS) {
     const [r, l] = TR.edges(bd.p), lat = (bd.side > 0 ? r : l) + bd.side * 0.9, z = seen(wp(bd.p, lat)); if (z == null) continue;
@@ -233,10 +284,11 @@ function scenery(pp, scr, c, sec, hype, flag) {
       if ((c.at[0] - o[0]) * -out[0] + (c.at[2] - o[2]) * -out[2] > 0) { const q = (a, y) => [o[0] + f[0] * a - out[0] * 0.01, y, o[2] + f[2] * a - out[2] * 0.01]; poly(scr, c, [q(0.25, 0), q(1.15, 0), q(1.15, 0.45), q(0.25, 0.45)], K); }
     });
   }
-  // trees
+  // what stands beside the road: trees of the track's kind, or the city's blocks
+  const plant = THEME().plant;
   for (const tr of TREES) {
     const v = toView(c, tr.pt); if (v[2] < 0.3 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 2) continue;
-    pp.add(v[2], () => { const base = onScreen(c, tr.pt), top = onScreen(c, [tr.pt[0], tr.tall + tr.r, tr.pt[2]]); if (!base || !top) return; const rr = Math.max(1, Math.round((c.F * tr.r) / v[2])); scr.line(base[0], base[1], base[0], top[1] + rr, K, Math.max(1, Math.round(rr / 3))); scr.disc(Math.round(top[0]), Math.round(top[1] + rr * 0.6), rr + 1, K); scr.disc(Math.round(top[0]), Math.round(top[1] + rr * 0.6), rr, S); if (rr > 2) scr.disc(Math.round(top[0] - rr / 3), Math.round(top[1] + rr * 0.3), Math.max(1, rr >> 1), E); });
+    pp.add(v[2], () => drawPlant(scr, c, plant, tr, v[2]));
   }
   // the starter's stand over the line, and its flag
   { const [, l] = TR.edges(0), lat = l - 0.75, z = seen(wp(0, lat)); if (z != null) pp.add(z - 0.05, () => {
@@ -248,15 +300,39 @@ function scenery(pp, scr, c, sec, hype, flag) {
     for (let y = 0; y < s; y++) for (let x = 0; x < s * 1.5; x++) { const yy = fy + y + Math.round(wave(sec * 1.0 + x * 0.6, 9) * s * 0.12); const col = flag === 'green' ? E : flag === 'white' ? W : flag === 'caution' ? ((x + y) % 4 < 2 ? W : E) : ((Math.floor(x / Math.max(1, s / 3)) + Math.floor(y / Math.max(1, s / 3))) & 1 ? K : W); scr.set(fx + x, yy, col); }
   }); }
 }
+// One of the things beside the road, by the track's look
+function drawPlant(scr, c, kind, tr, z) {
+  if (kind === 'block') { // (a city block: a tower, lit window by window, a sign along its top now and then)
+    const f = [Math.cos(tr.h), 0, -Math.sin(tr.h)], r2 = [Math.sin(tr.h), 0, Math.cos(tr.h)], hgt = 1.6 + tr.seed * 3.2, w = 1.4 + tr.r;
+    const o = [tr.pt[0] - f[0] * w / 2, 0, tr.pt[2] - f[2] * w / 2], lit = (x, y) => ((x % 3 === 1 && y % 3 === 1) ? ((x * 7 + y * 3) % 5 ? W : E) : K);
+    box(scr, c, o, f, r2, w, w, 0, hgt, { top: S, side: lit, end: lit });
+    if (tr.seed > 0.6) { const a = onScreen(c, [tr.pt[0], hgt + 0.25, tr.pt[2]]); if (a) { const ww = Math.max(2, Math.round((c.F * w * 0.8) / a[2])), hh = Math.max(1, Math.round((c.F * 0.2) / a[2])); scr.rect(Math.round(a[0] - ww / 2), Math.round(a[1] - hh), ww, hh, (Math.floor(tr.seed * 99) % 2) ? W : E); } }
+    return;
+  }
+  const base = onScreen(c, tr.pt), top = onScreen(c, [tr.pt[0], tr.tall + tr.r, tr.pt[2]]); if (!base || !top) return;
+  const rr = Math.max(1, Math.round((c.F * tr.r) / z)), bx = Math.round(base[0]), tx = Math.round(top[0]), ty = Math.round(top[1]);
+  if (kind === 'palm') { // (a curved trunk, fronds drooping from the top)
+    const lean = Math.round(rr * (tr.seed - 0.5)); scr.line(bx, base[1], tx + lean, ty, K, Math.max(1, Math.round(rr / 3)));
+    for (const [dx, dy] of [[-1, 0.6], [1, 0.6], [-0.7, 0.2], [0.7, 0.2], [0, -0.3]]) scr.line(tx + lean, ty, tx + lean + Math.round(dx * rr * 1.6), ty + Math.round(dy * rr * 1.2), S, Math.max(1, Math.round(rr / 3)));
+    return;
+  }
+  if (kind === 'pine') { // (a dark cone on a short trunk)
+    for (let y = 0; y <= rr * 3; y++) { const w = Math.round((y / (rr * 3)) * rr * 1.2); scr.rect(tx - w, ty - rr + y, w * 2 + 1, 1, y === rr * 3 ? K : S); } scr.line(bx, base[1], bx, ty + rr * 2, K, 1); return;
+  }
+  if (kind === 'cactus') { // (a saguaro: a column and two arms)
+    const t = Math.max(1, Math.round(rr / 2)); scr.line(bx, base[1], tx, ty, S, t); scr.line(tx - rr, ty + rr * 2, tx - rr, ty + rr, S, t); scr.line(tx - rr, ty + rr * 2, tx, ty + rr * 2, S, t); scr.line(tx + rr, ty + rr * 3, tx + rr, ty + rr * 2, S, t); scr.line(tx + rr, ty + rr * 3, tx, ty + rr * 3, S, t); return;
+  }
+  if (kind === 'rock') { scr.disc(bx, Math.round(base[1] - rr * 0.6), rr + 1, K); scr.disc(bx, Math.round(base[1] - rr * 0.6), rr, S); if (rr > 2) scr.rect(bx - rr + 1, Math.round(base[1] - rr), rr, 1, E); return; } // (a boulder)
+  scr.line(base[0], base[1], base[0], top[1] + rr, K, Math.max(1, Math.round(rr / 3))); scr.disc(tx, Math.round(top[1] + rr * 0.6), rr + 1, K); scr.disc(tx, Math.round(top[1] + rr * 0.6), rr, S); if (rr > 2) scr.disc(Math.round(top[0] - rr / 3), Math.round(top[1] + rr * 0.3), Math.max(1, rr >> 1), E);
+}
 // A board's ad, painted on its face in the world: the name across it, read from the front (the face's normal, n, points
 // out of the front), seen in perspective with the board; from behind, nothing; too far to read, a stripe.
-function boardText(scr, c, center, n, len, hgt, ad, bb) {
+function boardText(scr, c, center, n, len, hgt, ad, bb) { paintWord(scr, c, center, n, len, hgt, t(`tv.ad.${ad}.head`).toUpperCase(), K, bb); }
+function paintWord(scr, c, center, n, len, hgt, word, col, bb) {
   if ((c.at[0] - center[0]) * n[0] + (c.at[2] - center[2]) * n[2] <= 0) return;
-  const word = t(`tv.ad.${ad}.head`).toUpperCase(), cell = Math.min((len * 0.88) / (word.length * 4 - 1), (hgt * 0.6) / 5), u = [n[2], 0, -n[0]];
-  if (!text3(scr, c, [center[0] + n[0] * 0.01, center[1], center[2] + n[2] * 0.01], u, [0, 1, 0], word, cell, K) && bb[3] - bb[1] >= 2) scr.rect(bb[0] + 1, Math.round((bb[1] + bb[3]) / 2), Math.max(1, bb[2] - bb[0] - 1), 1, K);
+  const cell = Math.min((len * 0.88) / (word.length * 4 - 1), (hgt * 0.6) / 5), u = [n[2], 0, -n[0]];
+  if (!text3(scr, c, [center[0] + n[0] * 0.01, center[1], center[2] + n[2] * 0.01], u, [0, 1, 0], word, cell, col) && bb[3] - bb[1] >= 2) scr.rect(bb[0] + 1, Math.round((bb[1] + bb[3]) / 2), Math.max(1, bb[2] - bb[0] - 1), 1, col);
 }
-// A row of a stand's crowd: heads and shoulders placed along it in the world (so they hold still as the camera moves),
-// each one of the animals' colours by chance, up on their feet when it is loud. No faces: a crowd at TV distance.
 // A step's crowd: heads placed along it in the world (so they hold still as the camera moves), many and small, a
 // pixel each at TV distance, in the animals' colours by chance; up on their feet when it is loud. No faces.
 const STAND_STEP = 0.5;
@@ -503,7 +579,7 @@ export function fastcarChannel(show, field) {
   const withDr = (cs) => cs.map((c) => ({ ...c, dr: drOf(c.i) }));
   const grid = withDr(carsAt(r, 0)), cautionAt = (b) => !!r.C[Math.max(0, Math.min(r.B, Math.floor(b)))];
   const flagAt = (rs) => { const b = rs / bs; if (rs < 2.2) return 'green'; if (cautionAt(b)) return 'caution'; const w = r.events.find((e) => e.kind === 'white'); if (w && b >= w.b) return b >= r.finish.b ? 'chequered' : 'white'; return null; };
-  const wins = callText({ key: 'tv.fc.wins', cars: [drOf(show.order[0])] });
+  const wins = callText({ key: 'tv.fc.wins', cars: [drOf(show.order[0])] }), deskCast = [ANIMALS[(r.seed >>> 0) % ANIMALS.length], ANIMALS[((r.seed >>> 0) + 5) % ANIMALS.length]];
   return channelOf(show, show.total, (scr, sec, f, seg) => {
     if (seg.kind === 'podium') { podium(scr, show.order.map(drOf), sec); bar(scr, t('tv.fc.podium').toUpperCase(), '', '', wins); return bug(scr, sec); }
     if (seg.kind === 'result') return listCard(scr, sec, t('tv.fc.result').toUpperCase(), show.order.slice(0, 10).map(drOf), t('tv.final').toUpperCase(), wins);
@@ -544,12 +620,14 @@ export function fastcarChannel(show, field) {
     const vb = shot.from != null ? Math.min(r.B, (shot.from + rs - shot.t0) / bs) : bf, cars = withDr(carsAt(r, vb)), live = shot.from != null ? withDr(carsAt(r, bf)) : cars;
     const target = cars[shot.car] || cars[0], caution = cautionAt(bf);
     let c;
-    if (shot.cam === 'chase') c = chaseCam(target.p, target.lane);
+    if (shot.cam === 'desk') { const cm = TR.CAMERAS.find((x) => x.id !== 'pits' && TR.camCovers(x, target.p)) || TR.CAMERAS[0]; c = staticCam(cm.id, wp(target.p + 0.6, TR.laneLat(target.lane), 0.05)); } // (the race live behind the desk)
+    else if (shot.cam === 'chase') c = chaseCam(target.p, target.lane);
     else if (shot.cam === 'pits' && target.st === PITTING) c = pitCam(target);
     else if (shot.cam === 'side') c = sideCam(target.p, target.lane);
     else { const look = target.st === PITTING ? placeCar(target).pos : wp(target.p + 0.6, TR.laneLat(target.lane), 0.05); c = staticCam(shot.cam, look); }
     const hype = 0.3 + (shot.pri || 0) * 0.1, wrecks = cautionAt(vb) || shot.from != null ? r.events.filter((e) => e.kind === 'crash' && e.b <= vb).flatMap((e) => e.cars) : [];
     scene(scr, c, cars, sec, { hype, flag: flagAt(vb * bs), wrecks });
+    if (shot.cam === 'desk') anchors(scr, rs - shot.t0, sec, deskCast, t('tv.fc.desk').toUpperCase(), 80); // (the Paradise Sports desk, in front of it)
     // the bar: lap, leader, gap; the play-by-play; the running order and the map
     const b = Math.floor(bf), order = orderAt(r, b), lead = order[0], lap = lapOf(live[lead].p);
     const rows = order.map((i, k) => [pad2(k + 1), drOf(i), r.S[b * r.n + i] === OUT ? 'out' : r.S[b * r.n + i] === PITTING ? 'pit' : null]);
