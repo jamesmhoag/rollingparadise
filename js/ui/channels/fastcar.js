@@ -9,7 +9,7 @@ import * as TR from '../../sport/track.js';
 import { carsAt, orderAt, frame, shotAt, callAt, gapAt, lapOf, standings } from '../../sport/fastcar-broadcast.js';
 import { OUT, PITTING, beatSecs } from '../../sport/fastcar.js';
 import { DRIVERS } from '../../content/drivers.js';
-import { commercial, anchors } from './packing.js';
+import { commercial, anchors, centred } from './packing.js';
 import { ANIMALS } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
@@ -19,9 +19,8 @@ const MAP = { x: 113, y: 64, w: 47, h: 28 }; // (the track map's box, over the r
 export const SHOW_MAP = false; // (the map from above: off for now, more of the picture shown instead; kept for later)
 const wp = (p, lat, y = 0) => { const a = TR.at(p, lat); return [a.x, y, -a.z]; }; // (the track's z runs the other way to the world's)
 const fwdOf = (h) => [Math.cos(h), 0, -Math.sin(h)], rightOf = (h) => [Math.sin(h), 0, Math.cos(h)];
-const centred = (scr, str, y, c) => scr.text(str, Math.round((SW - textWidth(str)) / 2), y, c);
-const wave = (sec, f, ph = 0) => Math.sin(sec * f + ph);
-const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+export const wave = (sec, f, ph = 0) => Math.sin(sec * f + ph);
+export const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 // ---------- the world ----------
 // The world round the track in use (track.js useTrack()), built once a track: the road's edges every half increment,
@@ -596,8 +595,9 @@ function trackMap(scr, cars, lead, caution, sec) {
   }
   if (caution && wave(sec, 5) > 0) { scr.rect(MAP.x + 2, MAP.y + 3, 1, 7, W); scr.rect(MAP.x + 3, MAP.y + 3, 5, 3, W); }
 }
-function bug(scr, sec, live = true, replay = false) {
-  const b = t('tuner.fastcar').toUpperCase(); scr.rect(0, 0, textWidth(b) + 5, 8, K); scr.text(b, 2, 1, W);
+// the bug: the sport's name top left, LIVE or REPLAY top right (also Beast Racing's)
+export function bug(scr, sec, live = true, replay = false, name = t('tuner.fastcar')) {
+  const b = name.toUpperCase(); scr.rect(0, 0, textWidth(b) + 5, 8, K); scr.text(b, 2, 1, W);
   if (live) { const l = t('tv.live').toUpperCase(); scr.rect(SW - 26, 0, 26, 8, K); if (wave(sec, 4) > -0.5) scr.disc(SW - 22, 4, 1, W); scr.text(l, SW - 18, 2, W); }
   if (replay) { const l = t('tv.replay').toUpperCase(), w = textWidth(l) + 5; scr.rect(SW - w, 0, w, 8, W); scr.text(l, SW - w + 3, 1, K); }
 }

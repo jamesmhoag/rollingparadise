@@ -1,0 +1,137 @@
+// Beast Racing's broadcast (docs/BEASTRACE.md, Stage 16): a race laid out as a show for the Sports Book's TV, and the
+// paddock show the set runs before a bet. Pure logic, no DOM: the pictures are in ui/channels/beastrace.js.
+//
+// A horse race is one shot, mostly: the director's default is the pan camera high in the grandstand, and every cut
+// away from it is for a moment (the break at the gate, the field coming into the first turn, the leaders down the
+// backstretch, the far turn from overhead, the turn for home head on, the last strides at the wire), then back.
+import { RNG } from '../util.js';
+import { TUNING } from '../content/tuning.js';
+import { ADS, AD_SECS, AD_CARD, AD_EACH } from './packing.js';
+import { replay, beatSecs, clockOf, marginOf, card, runnersOf, simulate, GALLOP } from './beastrace.js';
+import { GOAL, furlong, chute, sectionAt } from './course.js';
+import { adReel, KERNEL, rawAt, segAt, segList, shotAt, callAt } from './fastcar-broadcast.js';
+
+const P = () => TUNING.beast, pace = () => P().pace || 1;
+export const PARADE_EACH = 3.4, PARADE_INTRO = 4, LOAD_SECS = 13, PHOTO_SECS = 6, REPLAY_SECS = 9, WIRE_SECS = 5, INQUIRY_SECS = 9, RULING_SECS = 5, OFFICIAL_SECS = 6, CIRCLE_SECS = 10, RESULT_SECS = 9;
+export const SHOT_MIN = 2, CALL_MIN = 2.6; // no cut sooner than this after the last (but the break and the wire); a call stays up at least this long
+export const WALK_SECS = 6.5; // each runner's turn round the paddock ring, before a bet
+
+// ---------- reading a race at a moment ----------
+// the race at fractional beat bf: each runner's { i, p (progress), lat (where across the track), gear, tank (0 … 1),
+// v (lengths a beat, as drawn) }. The drawn place is averaged over about three beats round the moment (a Hann window,
+// as FastCar's), so a runner checks, settles and quickens over a second or two and drifts across from path to path.
+export function runnersAt(r, bf) {
+  const out = [], b = Math.max(0, Math.min(r.B, Math.round(bf)));
+  for (let i = 0; i < r.n; i++) {
+    let p = 0, lat = 0; for (const [s, w] of KERNEL) { p += rawAt(r.P, r, i, bf + s) * w; lat += rawAt(r.Y, r, i, bf + s) * w; }
+    if (bf < 1) p = Math.min(p, rawAt(r.P, r, i, bf) + 0.6); // (nobody leaves the gate before it opens)
+    out.push({ i, p, lat, gear: r.G[b * r.n + i], tank: r.K[b * r.n + i] / 100, v: rawAt(r.P, r, i, bf + 0.5) - rawAt(r.P, r, i, bf - 0.5) });
+  }
+  return out;
+}
+// the running order at a beat (runner indexes, leader first)
+export function orderAt(r, b) { const k = Math.max(0, Math.min(r.B, Math.floor(b))); return [...Array(r.n).keys()].sort((a, c) => r.P[k * r.n + c] - r.P[k * r.n + a] || a - c); }
+// the called leader at a beat (a new one only once it is clear: BB-23), and its lead over the next in lengths
+export function leaderAt(r, bf) {
+  let lead = orderAt(r, 0)[0]; for (const e of r.events) { if (e.kind !== 'lead') continue; if (e.b <= bf) lead = e.i; else break; }
+  const b = Math.max(0, Math.min(r.B, Math.floor(bf))); let by = Infinity; for (let o = 0; o < r.n; o++) if (o !== lead) by = Math.min(by, r.P[b * r.n + lead] - r.P[b * r.n + o]);
+  return { lead, by: Math.max(0, by) };
+}
+// the beat at which the leader reaches a place in the race (fractional)
+export function beatAt(r, at) { for (let b = 1; b <= r.B; b++) { let hi = -Infinity, lo = -Infinity; for (let i = 0; i < r.n; i++) { hi = Math.max(hi, r.P[b * r.n + i]); lo = Math.max(lo, r.P[(b - 1) * r.n + i]); } if (hi >= at) return b - 1 + (at - lo) / Math.max(1e-6, hi - lo); } return r.B; }
+
+// ---------- the director ----------
+// The race's shots: [{ cam, t0, t1 (seconds after the break), why }]. cam: 'gate', 'pan', 'turn' (the clubhouse turn,
+// looking back up the stretch), 'back' (the backstretch truck), 'over' (overhead on the far turn), 'head' (head on up
+// the stretch), 'wire'. A cutaway is dropped for a change of leader (back to the pan camera), and the stretch is the
+// leaders': from the eighth pole nothing cuts away.
+export function direct(r) {
+  const bs = beatSecs(), f = furlong(), g = GOAL(), T = (at) => beatAt(r, at) * bs, cuts = [];
+  const plan = [['gate', 0, 'the break'], ['pan', chute() + 18, 'past the stands'], ['turn', 2 * f - 12, 'into the clubhouse turn'], ['pan', 2 * f + 50, 'round the turn'], ['back', 4.4 * f, 'the backstretch'],
+    ['pan', 5.4 * f, 'to the far turn'], ['over', 6.5 * f, 'the far turn'], ['pan', 7.5 * f, 'the quarter pole'], ['head', g - 1.8 * f, 'the turn for home'], ['pan', g - 1.25 * f, 'the stretch'], ['wire', g - 0.3 * f, 'the wire']];
+  for (const [cam, at, why] of plan) cuts.push({ cam, t0: cam === 'gate' ? 0 : T(at), why });
+  const end = r.finish.b * bs, shots = [];
+  cuts.forEach((c, k) => { const t1 = k + 1 < cuts.length ? cuts[k + 1].t0 : end + 1.2; if (t1 - c.t0 > 0.2) shots.push({ ...c, t1 }); });
+  // a change of leader during a cutaway: back to the pan camera (if the shot has run long enough to cut)
+  const leads = r.events.filter((e) => e.kind === 'lead' && !e.first).map((e) => e.b * bs);
+  for (let k = 0; k < shots.length; k++) {
+    const s = shots[k]; if (s.cam !== 'back' && s.cam !== 'over') continue;
+    const t = leads.find((x) => x > s.t0 + SHOT_MIN && x < s.t1 - SHOT_MIN); if (t == null) continue;
+    shots.splice(k + 1, 0, { cam: 'pan', t0: t, t1: s.t1, why: 'a new leader' }); s.t1 = t;
+  }
+  return shots;
+}
+// The calls: [{ t (seconds after the break), key, i, y, n, secs, margin, pri }] in order, each up at least CALL_MIN
+// unless something bigger happens. Moves are called near the front (the first six).
+export function calls(r) {
+  const bs = beatSecs(), out = [], f = furlong(), raw = [];
+  const rank = (b, i) => orderAt(r, b).indexOf(i), add = (b, key, pri, o = {}) => raw.push({ t: b * bs, key, pri, ...o });
+  add(0, 'off', 3);
+  const brk = r.events.filter((e) => e.kind === 'break'), stum = brk.find((e) => e.how === 'stumble');
+  if (stum) add(1.2, 'stumbles', 2, { i: stum.i });
+  for (const e of r.events) {
+    const front = (i) => rank(e.b, i) < 6;
+    if (e.kind === 'lead') add(e.b, e.first ? 'breaksOnTop' : 'toLead', 2, { i: e.i });
+    else if (e.kind === 'pole') { const k = { f1: 'quarter', f2: 'half', f3: 'three', f4: 'mile' }[e.id]; if (k) add(e.b, `frac.${k}`, 2, { secs: e.secs, i: e.i }); }
+    else if (e.kind === 'stretch') add(e.b, 'stretch', 3, { i: e.i });
+    else if (e.kind === 'shut' && front(e.i)) add(e.b, e.side === 'rail' ? 'shutRail' : 'shutOut', 1, { i: e.i, y: e.y });
+    else if (e.kind === 'boxed' && front(e.i)) add(e.b, 'boxed', 1, { i: e.i });
+    else if (e.kind === 'wide' && e.paths >= 4 && front(e.i)) add(e.b, 'wide', 0, { i: e.i, n: e.paths });
+    else if (e.kind === 'asked' && rank(e.b, e.i) < 8 && e.at < GOAL() - 0.5 * f) add(e.b, 'asked', 1, { i: e.i });
+    else if (e.kind === 'pass' && (front(e.i) || front(e.y))) add(e.b, rank(e.b, e.i) === 0 ? 'toLead' : e.side === 'rail' ? 'passRail' : 'passOut', rank(e.b, e.i) < 3 ? 2 : 1, { i: e.i, y: e.y });
+    else if (e.kind === 'tiring' && front(e.i)) add(e.b, 'tiring', 1, { i: e.i });
+    else if (e.kind === 'bump') add(e.b, 'bump', 2, { i: e.by, y: e.on });
+  }
+  // into the clubhouse turn: who leads, and by how much; the eighth pole: a duel, or the leader's margin
+  { const b = beatAt(r, 2 * f + 22), L = leaderAt(r, b); add(b, 'leadsInto', 1, { i: L.lead, margin: marginOf(L.by) }); }
+  { const b = beatAt(r, GOAL() - f), o = orderAt(r, b), k = Math.floor(b), gap = r.P[k * r.n + o[0]] - r.P[k * r.n + o[1]]; if (gap < 0.6) add(b, 'duel', 2, { i: o[0], y: o[1] }); else add(b, 'leadsBy', 2, { i: o[0], margin: marginOf(gap) }); }
+  // a runner making up five places or more round the far turn and into the stretch
+  { const b0 = Math.floor(beatAt(r, 6 * f)), b1 = Math.floor(beatAt(r, GOAL() - 1.2 * f)), o0 = orderAt(r, b0), o1 = orderAt(r, b1); const up = o1.slice(0, 5).find((i) => o0.indexOf(i) - o1.indexOf(i) >= 5); if (up != null) add(b1, 'flying', 2, { i: up }); }
+  raw.sort((a, c) => a.t - c.t || c.pri - a.pri);
+  for (const c of raw) { const last = out.at(-1); if (!last || c.t >= last.t + CALL_MIN / pace() || c.pri > last.pri) { if (last && c.t < last.t + 0.8 && c.pri <= last.pri) continue; out.push(c); } }
+  return out;
+}
+
+// ---------- the race show ----------
+// m: the scripted race (sport/beastrace.js script()); seed: for the ads. → { kind: 'race', segs, total, r, t0 (when the
+// gate opens), shots, calls, order (the official order), finale (where the show picks up for a race settled while you
+// were away: the eighth pole) }. Each segment { kind, t, dur, … }: 'ad', 'parade', 'load', 'race', 'gallop', 'photo',
+// 'replay' (the stretch again, head on), 'wire' (the finish again, slowed), 'inquiry', 'ruling', 'official', 'circle',
+// 'result'.
+export function raceShow(m, seed = m.simSeed) {
+  const r = replay(m), rng = new RNG((seed ^ 0x7f4a7c15) >>> 0), ads = adReel(rng), L = segList(), { segs, add } = L, bs = beatSecs(), fin = r.finish;
+  add('ad', AD_SECS / pace(), { ads: ads() });
+  add('parade', (PARADE_INTRO + r.n * PARADE_EACH) / pace()); add('load', LOAD_SECS / pace());
+  const t0 = L.t; add('race', fin.b * bs + 1.2); add('gallop', Math.max(4, Math.min(11, (r.B - fin.b) * bs - 1.2)));
+  if (fin.photo) add('photo', PHOTO_SECS / pace());
+  add('replay', REPLAY_SECS / pace(), { from: Math.max(0, fin.b - 16), to: fin.b + 1 }); add('wire', WIRE_SECS / pace(), { from: Math.max(0, fin.b - 3.2), to: fin.b + 0.6 });
+  if (fin.inquiry) { add('inquiry', INQUIRY_SECS / pace(), { from: Math.max(0, fin.inquiry.b - 4), to: fin.inquiry.b + 5 }); add('ad', (AD_CARD + AD_EACH) / pace(), { ads: ads(1) }); add('ruling', RULING_SECS / pace()); }
+  add('official', OFFICIAL_SECS / pace()); add('circle', CIRCLE_SECS / pace()); add('result', RESULT_SECS / pace());
+  return { kind: 'race', segs, total: L.t, r, t0, shots: direct(r), calls: calls(r), order: fin.official, finale: t0 + beatAt(r, GOAL() - furlong()) * bs };
+}
+// → { seg, i, k (0 … 1 through it), s (seconds into it), over }
+export function frame(show, sec) {
+  let x = sec; if (show.loop) x = ((x % show.loop) + show.loop) % show.loop;
+  return segAt(show, x, sec);
+}
+// the clock at a beat of the race, and the latest fraction passed (race seconds)
+export const clockAt = (r, bf) => clockOf(Math.min(bf, r.finish.times[r.finish.order[0]]));
+export const fractionAt = (r, bf) => { let last = null; for (const e of r.events) if (e.kind === 'pole' && e.secs != null && e.b <= bf && e.id[0] === 'f') last = e; return last; };
+export const toRun = (p) => Math.max(0, (GOAL() - p) / furlong()); // furlongs to run
+export { sectionAt, GALLOP, shotAt, callAt };
+
+// ---------- the paddock show, before the bet ----------
+// Round and round: each of the Derby's runners in turn walked round the ring, its card up; the desk; highlights (the
+// stretch runs of other races round the meet); a commercial break. c: the card (sport/beastrace.js card()); seed: for
+// the ads and the highlights. → { kind: 'paddock', segs, loop, total: Infinity }. Segments: 'walk' ({ who: the post }),
+// 'desk' ({ line }), 'hl' ({ race: a show to read from `from` }), 'ad'.
+export function paddockShow(seed, c) {
+  const rng = new RNG((seed ^ 0x3c6ef372) >>> 0), ads = adReel(rng), L = segList(), { segs, add } = L, n = c.runners.length; let line = 0;
+  const clip = () => { const s2 = rng.int(2 ** 31), c2 = card(s2), run = runnersOf(c2), r = simulate(s2 ^ 0x51ed, { runners: run, day: c2 }), bs = beatSecs(), from = beatAt(r, GOAL() - 1.1 * furlong());
+    add('hl', (r.finish.b + 1.5 - from) * bs, { r, card: c2, from }); };
+  for (let k = 0; k < n; k += 4) {
+    for (let j = k; j < Math.min(n, k + 4); j++) add('walk', WALK_SECS / pace(), { who: j });
+    add('desk', 7 / pace(), { line: line++ % 3 }); clip(); add('ad', AD_SECS / pace(), { ads: ads() });
+  }
+  return { kind: 'paddock', segs, loop: L.t, total: Infinity };
+}

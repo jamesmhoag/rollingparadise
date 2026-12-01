@@ -169,6 +169,69 @@ export const TUNING = {
     betPodium: true, podium: 3, // a podium finish, and how many places it pays down to
     betTop: true, top: 10, // a finish in the winnings, and how many places that pays down to
   },
+  // Beast Racing on the Sports Book's TV (docs/BEASTRACE.md; the rules are in sport/beastrace.js, the track in
+  // sport/course.js, each kind of beast's own way of running in content/beasts.js)
+  beast: {
+    furlong: 80, // lengths in a furlong (80 in life)
+    furlongs: 10, // furlongs in the race (the Derby: a mile and a quarter)
+    turnGround: 1.5, // lengths further round a turn for each path out from the middle (about as in life)
+    rated: 3.8, // lengths a beat held back off the pace
+    cruise: 4, // … at the beast's own pace
+    sent: 4.25, // … sent on (for the lead, to hold a place, to go with a move)
+    asked: 4.5, // … asked: the kick
+    spent: 3.2, // … with the tank empty
+    checked: 3, // … the beat a runner is checked (shut off, steadied or bumped)
+    accel: 0.25, // pace a runner gains or sheds a beat, changing gear
+    costRated: 0.55, // tank a beat, rated
+    costCruise: 1, // … cruising
+    costSent: 1.55, // … sent on
+    costAsked: 2.15, // … asked
+    reserve: 6, // tank a jockey keeps back past what cruising home needs, before sending a beast on
+    tank: 225, // a full tank (the horse's; each kind's is set against it)
+    cover: 0.22, // share of the tank's cost saved covered up behind another runner
+    duel: 0.35, // share more that two fighting it out each spend: both sent on within a length and a half, or both asked head and head
+    pathCost: 1, // tank a change of path costs
+    reach: 2.5, // a runner this many lengths or fewer behind another in its path is in reach of it
+    moveGap: 5, // beats a jockey of middling nerve takes to set up the next move
+    nerveGap: 0.25, // how far nerve shortens that (and the lack of it lengthens it): at most this share either way
+    nerveEdge: 0.02, // the read leans to the jockey with more nerve: this chance per point of nerve between them
+    readEdge: 0.15, // extra chance the defender reads the move whatever the mover picks (0: the guess alone)
+    railLean: 2, // how much movers and defenders lean to the rail into and round a turn
+    railRead: 0.12, // extra chance a move up the rail is read (the move a defender most expects)
+    shutCost: 3, // tank it costs a defender to shut a move off
+    checkBeats: 2, // beats a checked runner takes to get back to its pace
+    settle: 180, // lengths from the gate by which the field has taken its positions (into the clubhouse turn)
+    askNoise: 0.12, // how far out a jockey's judgement of when to ask can be (a share of what is left)
+    askNerve: 0.06, // how much sooner a jockey with full nerve asks than one with none
+    daySpread: 0.004, // how much a beast's pace differs from race to race (a share of it, either way)
+    breakSharp: 0.2, // chance of a sharp break (a length up), for the horse
+    breakSlow: 0.17, // … of a slow one (a length down)
+    breakStumble: 0.03, // … of a stumble (two down, and a beat getting going)
+    tightSlack: 3, // a tight spot: every path taken but this many, among the runners round a move
+    tightMin: 3, // … and never fewer paths taken than this
+    bumpBase: 0.05, // chance a move or a defence in a tight spot is a bump, before the factors
+    bumpTired: 1, // … more on a spent runner (in proportion to the tank gone)
+    bumpTurn: 1.5, // … times this on a turn
+    bumpLost: 3, // lengths a bump costs the runner bumped, as the stewards count it
+    inquiryPlaces: 4, // the stewards look at a foul by a runner that finished in this many places
+    photo: 0.3, // runners this many lengths apart or closer at the wire are a photo finish (a neck)
+    fast: 0.6, // chance the going is fast
+    good: 0.2, // … good
+    muddy: 0.12, // … muddy (the rest: sloppy)
+    offSlow: 0.002, // share of pace everyone on the ground loses for each step the going is off
+    windy: 0.5, // chance the wind blows down a straight
+    wind: 0.15, // share of the tank's cost a flier pays more into the wind (and saves with it behind)
+    raceSecs: 150, // screen seconds a race run at the cruising pace takes, at pace 1
+    clock: 124, // race seconds that race stands for on the clock (a usual Derby, a little quicker, reads about 2:02)
+    pace: 1, // playback speed of the broadcast
+    formLean: 0.18, // how far the odds lean to each point of form
+    recordLean: 1.2, // … to a beast's share of its starts won
+    trueOdds: 0, // how much the odds really say who finishes where: 0 every runner even whatever the price, 1 just as priced
+    scriptEdge: 0.25, // how hard a race is steered to the drawn finish of the runner bet on (raised each try until it agrees)
+    // the bets the Book takes on a race, besides the win
+    betPlace: true, place: 2, // to place, and how many places that pays down to
+    betShow: true, show: 3, // to show, and how many places that pays down to
+  },
   // Globall on the Sports Book's TV (docs/GLOBALL.md; the rules are in sport/globall.js)
   globall: {
     half: 45, // minutes in a half

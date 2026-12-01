@@ -372,7 +372,7 @@ function bookPanel() {
         btn(tx('floor.slip-place', { n: slip.length }), () => placeSlip(ev), () => tx('floor.slip-place.tip', { n: max() }), 'small go'), btn(tx('floor.slip-clear'), () => { slips.delete(ev.key); render(); }, null, 'small'))]
         : mine.length > 1 ? [h('ul', { class: 'slip-list' }, ...mine.map((b) => line(b, ev.done ? (b.won ? 'won' : 'lost') : '')))] : []));
       tune(r, false);
-      tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : ev.sport === 'fastcar' ? 'floor.tv-quali' : R.tvGame(ev.sport) ? 'floor.tv-studio' : 'floor.tv-test', { sport: sp.name }));
+      tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : ev.sport === 'fastcar' ? 'floor.tv-quali' : ev.sport === 'beast' ? 'floor.tv-paddock' : R.tvGame(ev.sport) ? 'floor.tv-studio' : 'floor.tv-test', { sport: sp.name }));
     }
   }
   for (const r of rows) tune(r, true);
@@ -390,7 +390,7 @@ function oddsBoard(ev, sp, onPick, tipFor) {
   const col = (m) => tx(`floor.col.${m}`, { n: R.marketN(ev.sport, m) });
   const head = h('tr', {}, h('th', { class: 'runner', text: tx(`floor.col.unit.${sp.unit}`) }), ...markets.map((m) => guided(h('th', { text: col(m), tip: () => tx('floor.market.tip', { market: col(m), what: R.marketName(ev.sport, m) }) }), 'btn:betkind')));
   const body = ev.field.map((x, i) => {
-    const tr = h('tr', {}, h('td', { class: 'runner' }, x.grid != null ? h('span', { class: 'grid-at', text: `P${x.grid + 1}` }) : null, x.num != null ? h('span', { class: 'car-no', text: String(x.num) }) : null, x.name));
+    const tr = h('tr', {}, h('td', { class: 'runner' }, x.grid != null ? h('span', { class: 'grid-at', text: `P${x.grid + 1}` }) : null, x.num != null ? h('span', { class: 'car-no', text: String(x.num) }) : null, x.name, x.note ? h('small', { class: 'dim', text: ` ${x.note}` }) : null));
     for (const m of markets) { const pr = R.priceOf(x, m), b = guided(btn(pr.off ? '—' : pr.label, () => onPick(i, m), () => tipFor(i, m), `small odd${pr.off ? ' none' : ''}`), 'btn:bet'); cells.push({ i, m, b, off: pr.off, row: tr }); tr.append(h('td', {}, b)); }
     return tr;
   });

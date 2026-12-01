@@ -4,6 +4,7 @@
 //   node tools/tv-shots.mjs kickball roll out.png      Kickball's roll camera, and so on: the second word is a scene
 //   node tools/tv-shots.mjs globall hl out.png         highlights as the studio show replays them
 //   node tools/tv-shots.mjs model globall out.png      the athlete's model sheet: every view, and the poses
+//   node tools/tv-shots.mjs beast race out.png         Beast Racing: every segment and camera of a Derby (also: paddock, model)
 import fs from 'node:fs'; import zlib from 'node:zlib';
 import { screen, PALETTE, TV_W, TV_H } from '../js/ui/pix.js';
 
@@ -26,7 +27,16 @@ const snapOf = (ch, sec) => { const s = screen(TV_W, TV_H); ch.draw(s, sec); ret
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   const [sport = 'globall', what = 'close', out = 'shots.png', seedArg = '7', perArg = '4'] = process.argv.slice(2), seed = Number(seedArg), per = Number(perArg);
   const frames = [];
-  if (sport === 'model') { const { modelSheet } = await import('../js/ui/athlete-sheet.js'); frames.push(...modelSheet(what)); sheet(frames, out, Number(seedArg) || 2, 4); }
+  if (sport === 'beast') { // Beast Racing: `race` a frame or two of every segment and shot; `paddock` the show before a bet; `model` the steeds
+    const B = await import('../js/sport/beastrace.js'), S = await import('../js/sport/beastrace-broadcast.js'), C = await import('../js/ui/channels/beastrace.js');
+    const c = B.card(seed), who = C.castOf(c);
+    if (what === 'model') { const { steedSheet } = await import('../js/ui/steed-sheet.js'); frames.push(...steedSheet()); sheet(frames, out, 4, 2); }
+    else if (what === 'paddock') { const sh = S.paddockShow(seed, c), ch = C.paddockChannel(sh, who); for (const g of sh.segs.slice(0, 8)) for (let n = 0; n < 2; n++) frames.push(snapOf(ch, g.t + ((n + 0.5) * g.dur) / 2)); sheet(frames, out, 4, 3); }
+    else { const sh = S.raceShow(B.script(seed, null, null, B.runnersOf(c), c)), ch = C.beastChannel(sh, who);
+      for (const g of sh.segs) { if (g.kind === 'race') for (const x of sh.shots) for (let n = 0; n < 2; n++) frames.push(snapOf(ch, sh.t0 + x.t0 + ((n + 0.5) * (x.t1 - x.t0)) / 2)); else if (g.kind !== 'ad') for (let n = 0; n < 2; n++) frames.push(snapOf(ch, g.t + ((n + 0.5) * g.dur) / 2)); }
+      sheet(frames, out, 4, 3); }
+  }
+  else if (sport === 'model') { const { modelSheet } = await import('../js/ui/athlete-sheet.js'); frames.push(...modelSheet(what)); sheet(frames, out, Number(seedArg) || 2, 4); }
   else {
     let bc, ch, studio;
     if (sport === 'globall') { const G = await import('../js/sport/globall.js'), C = await import('../js/ui/channels/globall.js'); bc = G.broadcast(G.script(seed, [{ p: 0.6 }, { p: 0.4 }])); ch = C.globallChannel(bc, { clubs: [seed % 12, (seed + 5) % 12] }); studio = () => C.globallStudio(seed); }

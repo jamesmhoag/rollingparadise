@@ -1,0 +1,235 @@
+// The steeds: the twelve kinds of beast Beast Racing is run by, and the jockey each carries, built in three dimensions
+// and drawn through a camera (ui/pix3d.js) in the six tones, so a runner is seen from any side (docs/BEASTRACE.md,
+// BB-1 to BB-5). No DOM.
+//
+// A steed is a list of forms in its own space (x: toward its nose, y: up, z: to its right; a length a unit, so a beast
+// is about one unit long): balls ['b', [x, y, z], r, tone], sticks ['s', a, b, width, tone] (legs, necks, tails,
+// antlers) and flat triangles ['t', a, b, c, tone] (wings, ears). Four body plans: four legs (bear, elk, horse, wolf,
+// elephant), sprawled (crocodile, newt: legs out to the side, the body and tail swinging against them), many legs
+// (beetle six, scorpion eight, in waves) and fliers (vulture, raven, wasp: wings, legs tucked, a shadow under them).
+// steed(kind, o) builds one at a moment of its gait; draw() puts it on the picture, far forms first, each ball shaded
+// (a tone darker under it, the light from above and the left), with a black outline round the whole when it is near.
+import { W, E, S, K, H, M, shadeOf, sheenOf } from './pix.js';
+import { toView, project, fillPoly, NEAR } from './pix3d.js';
+import { KINDS } from '../content/beasts.js';
+
+export const TONES = { white: W, hint: H, ever: E, mid: M, shade: S, black: K };
+const TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos;
+const ball = (out, x, y, z, r, tone) => out.push(['b', [x, y, z], r, tone]);
+const stick = (out, a, b, w, tone) => out.push(['s', a, b, w, tone]);
+const tri = (out, a, b, c, tone) => out.push(['t', a, b, c, tone]);
+// a run of balls from a to b, tapering from r0 to r1
+const chain = (out, a, b, r0, r1, tone, n = 3) => { for (let k = 0; k <= n; k++) { const u = k / n; ball(out, a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, r0 + (r1 - r0) * u, tone); } };
+
+// The gaits (BB-2): 'stand' (in the stall, the winner's circle: never still), 'walk' (the paddock, the parade), 'run'
+// (the race: the gallop, the bound, the amble, the swing, the wave of legs, the wingbeat), 'drive' (asked: lower,
+// longer, quicker), 'tire' (the head up, the stride short), 'pull' (pulling up after the wire).
+// how far a leg swings and how high the body sits, for each gait
+const GAIT = { stand: [0.05, 0, 0], walk: [0.32, 0.01, 0], run: [0.85, 0.035, 0.04], drive: [1, 0.04, 0.08], tire: [0.6, 0.02, -0.03], pull: [0.5, 0.02, -0.02] };
+// a leg from its root: swung by angle a, lifted through the forward half of its swing; → knee and foot
+function leg(out, root, len, a, lift, w, tone, hoof = K, fore = false) {
+  const up = Math.max(0, lift) * len * 0.45, foot = [root[0] + sin(a) * len * 0.9, Math.max(0, root[1] - cos(a) * len + up), root[2]];
+  const bend = (fore ? -1 : 1) * (0.08 + up * 0.5), knee = [(root[0] + foot[0]) / 2 + bend, (root[1] + foot[1]) / 2 + up * 0.2, root[2]];
+  stick(out, root, knee, w, tone); stick(out, knee, foot, w * 0.8, tone); if (hoof != null) ball(out, foot[0], foot[1] + 0.02, foot[2], w * 0.45, hoof);
+}
+// four legs under a body: phases as the gait has them (a walk: one at a time; a run: hind pair, then fore pair)
+function fourLegs(out, o, { fx, hx, top, len, z, w, tone, amble = false }) {
+  const [amp] = GAIT[o.gait] || GAIT.run, run = (o.gait === 'run' || o.gait === 'drive' || o.gait === 'tire') && !amble, ph = o.phase;
+  const offs = run ? [0, 0.12, 0.5, 0.62] : [0, 0.5, 0.25, 0.75]; // hind left, hind right, fore left, fore right
+  [[hx, -z, false], [hx, z, false], [fx, -z, true], [fx, z, true]].forEach(([x, zz, fore], k) => {
+    const a = sin(TAU * (ph + offs[k])) * amp * (amble ? 0.55 : 1) * (fore ? 0.9 : 1), lift = amble ? Math.max(0, cos(TAU * (ph + offs[k]))) * 0.35 : cos(TAU * (ph + offs[k]));
+    leg(out, [x, top, zz], len, a, run ? lift : lift * 0.5, w, zz < 0 ? shadeOf(tone) : tone, K, fore);
+  });
+}
+const bob = (o) => { const g = GAIT[o.gait] || GAIT.run; return sin(TAU * 2 * o.phase) * g[1]; };
+const reach = (o) => (GAIT[o.gait] || GAIT.run)[2]; // (how far the neck goes out and down, driving)
+
+// each kind's body, and where its jockey sits ([x, y]: the seat)
+const BODIES = {
+  horse(out, o, c) {
+    const y = 0.62 + bob(o), r = reach(o);
+    chain(out, [-0.26, y, 0], [0.24, y + 0.02, 0], 0.17, 0.16, c, 3);
+    stick(out, [0.3, y + 0.08, 0], [0.5 + r, y + 0.3 - r, 0], 0.16, c); stick(out, [0.28, y + 0.16, 0], [0.46 + r, y + 0.34 - r, 0], 0.07, K); // (the neck, the mane)
+    ball(out, 0.52 + r, y + 0.32 - r, 0, 0.09, c); ball(out, 0.63 + r, y + 0.25 - r, 0, 0.06, c); ball(out, 0.68 + r, y + 0.22 - r, 0, 0.035, K);
+    stick(out, [0.5 + r, y + 0.4 - r, 0.05], [0.47 + r, y + 0.47 - r, 0.05], 0.04, c);
+    stick(out, [-0.42, y + 0.06, 0], [-0.62, y - 0.12 + sin(TAU * o.phase) * 0.05, 0], 0.08, K);
+    fourLegs(out, o, { fx: 0.22, hx: -0.26, top: y - 0.08, len: 0.52, z: 0.09, w: 0.07, tone: c });
+    return [0.08, y + 0.2];
+  },
+  elk(out, o, c) {
+    const y = 0.68 + bob(o), r = reach(o) * 0.7;
+    chain(out, [-0.26, y, 0], [0.22, y + 0.02, 0], 0.16, 0.15, c, 3); ball(out, -0.4, y + 0.02, 0, 0.1, W); // (the pale rump)
+    stick(out, [0.28, y + 0.08, 0], [0.44 + r, y + 0.36 - r, 0], 0.13, S);
+    ball(out, 0.47 + r, y + 0.4 - r, 0, 0.08, c); ball(out, 0.58 + r, y + 0.34 - r, 0, 0.05, c); ball(out, 0.62 + r, y + 0.32 - r, 0, 0.03, K);
+    for (const s of [-1, 1]) { // (the rack: a beam swept up and back, three tines off it)
+      const b0 = [0.44 + r, y + 0.47 - r, s * 0.05], b1 = [0.3 + r, y + 0.72 - r, s * 0.2], b2 = [0.1 + r, y + 0.8 - r, s * 0.26];
+      stick(out, b0, b1, 0.035, W); stick(out, b1, b2, 0.03, W);
+      stick(out, b0, [0.56 + r, y + 0.6 - r, s * 0.12], 0.025, W); stick(out, b1, [0.36 + r, y + 0.88 - r, s * 0.24], 0.025, W); stick(out, b2, [0.12 + r, y + 0.94 - r, s * 0.3], 0.025, W);
+    }
+    fourLegs(out, o, { fx: 0.2, hx: -0.26, top: y - 0.08, len: 0.58, z: 0.08, w: 0.055, tone: c });
+    return [0.06, y + 0.19];
+  },
+  bear(out, o, c) {
+    const y = 0.56 + bob(o) * 1.6, r = reach(o);
+    chain(out, [-0.28, y, 0], [0.2, y, 0], 0.24, 0.22, c, 3); ball(out, 0.16, y + 0.2, 0, 0.17, c); // (the hump)
+    ball(out, 0.44 + r, y + 0.06 - r, 0, 0.15, c); ball(out, 0.58 + r, y - r, 0, 0.08, M); ball(out, 0.64 + r, y - r, 0, 0.035, K);
+    for (const s of [-1, 1]) ball(out, 0.4 + r, y + 0.2 - r, s * 0.1, 0.045, c);
+    fourLegs(out, o, { fx: 0.22, hx: -0.26, top: y - 0.1, len: 0.42, z: 0.13, w: 0.12, tone: c });
+    return [0.02, y + 0.3];
+  },
+  wolf(out, o, c) {
+    const y = 0.5 + bob(o), r = reach(o);
+    chain(out, [-0.26, y, 0], [0.22, y + 0.02, 0], 0.13, 0.14, c, 3);
+    stick(out, [0.28, y + 0.06, 0], [0.44 + r, y + 0.16 - r, 0], 0.13, c);
+    ball(out, 0.48 + r, y + 0.18 - r, 0, 0.09, c); stick(out, [0.52 + r, y + 0.16 - r, 0], [0.7 + r, y + 0.1 - r, 0], 0.06, c); ball(out, 0.71 + r, y + 0.11 - r, 0, 0.03, K);
+    for (const s of [-1, 1]) tri(out, [0.42 + r, y + 0.24 - r, s * 0.07], [0.5 + r, y + 0.24 - r, s * 0.07], [0.45 + r, y + 0.38 - r, s * 0.08], S);
+    chain(out, [-0.38, y + 0.02, 0], [-0.72, y - 0.06 + sin(TAU * o.phase) * 0.06, 0], 0.07, 0.09, c, 3); ball(out, -0.76, y - 0.06, 0, 0.05, W); // (the brush)
+    fourLegs(out, o, { fx: 0.22, hx: -0.26, top: y - 0.06, len: 0.42, z: 0.08, w: 0.055, tone: c });
+    return [0.06, y + 0.17];
+  },
+  elephant(out, o, c) {
+    const y = 0.7 + bob(o) * 0.5, sw = sin(TAU * o.phase) * 0.06;
+    chain(out, [-0.3, y, 0], [0.16, y + 0.04, 0], 0.27, 0.27, c, 3);
+    ball(out, 0.42, y + 0.12, 0, 0.21, c);
+    for (const s of [-1, 1]) { tri(out, [0.36, y + 0.32, s * 0.16], [0.2, y + 0.18 + sw, s * 0.44], [0.34, y - 0.12, s * 0.2], E); stick(out, [0.56, y - 0.02, s * 0.1], [0.74, y - 0.08, s * 0.12], 0.04, W); }
+    chain(out, [0.6, y + 0.06, 0], [0.7 + sw, y - 0.3, 0], 0.09, 0.06, c, 3); chain(out, [0.7 + sw, y - 0.3, 0], [0.78 + sw * 2, y - 0.5 + (o.gait === 'stand' && o.flourish ? 0.75 : 0), 0], 0.06, 0.045, c, 2); // (the trunk; raised in the winner's circle)
+    stick(out, [-0.56, y + 0.1, 0], [-0.62, y - 0.22, 0], 0.03, K);
+    fourLegs(out, o, { fx: 0.22, hx: -0.3, top: y - 0.14, len: 0.52, z: 0.15, w: 0.15, tone: c, amble: true });
+    return [0.24, y + 0.38];
+  },
+  crocodile(out, o, c) {
+    const run = o.gait !== 'stand', y = (run ? 0.26 : 0.2) + bob(o) * 0.6, sw = (k) => sin(TAU * o.phase + k) * (run ? 0.07 : 0.02);
+    for (let k = 0; k < 5; k++) { const x = 0.26 - k * 0.14; ball(out, x, y, sw(k * 0.9), 0.15 - Math.abs(k - 1.5) * 0.012, c); if (k < 4) ball(out, x - 0.07, y + 0.13, sw(k * 0.9), 0.035, S); }
+    chain(out, [0.36, y, sw(-0.6)], [0.78, y - 0.02, sw(-1.2)], 0.1, 0.05, c, 4); stick(out, [0.46, y - 0.07, sw(-0.8)], [0.78, y - 0.07, sw(-1.2)], 0.04, W); // (the long jaw, its teeth)
+    ball(out, 0.4, y + 0.1, 0.06, 0.035, K); ball(out, 0.4, y + 0.1, -0.06, 0.035, K);
+    for (let k = 0; k < 6; k++) { const x = -0.42 - k * 0.12; ball(out, x, y - k * 0.02, sw(3.6 + k * 0.8) * (1 + k * 0.5), 0.12 - k * 0.016, c); }
+    [[0.2, -1, 0], [0.2, 1, 0.5], [-0.28, -1, 0.5], [-0.28, 1, 0]].forEach(([x, s, off]) => { const a = sin(TAU * (o.phase + off)) * (run ? 0.16 : 0.03), up = Math.max(0, cos(TAU * (o.phase + off))) * (run ? 0.08 : 0);
+      stick(out, [x, y - 0.02, s * 0.12], [x + a * 0.5, y * 0.6 + up, s * 0.3], 0.07, s < 0 ? shadeOf(c) : c); stick(out, [x + a * 0.5, y * 0.6 + up, s * 0.3], [x + a, up, s * 0.32], 0.06, s < 0 ? shadeOf(c) : c); });
+    return [0.12, y + 0.16];
+  },
+  newt(out, o, c) {
+    const run = o.gait !== 'stand', y = 0.2 + bob(o) * 0.5, sw = (k) => sin(TAU * o.phase + k) * (run ? 0.09 : 0.02);
+    for (let k = 0; k < 5; k++) { const x = 0.28 - k * 0.13; ball(out, x, y, sw(k * 1.1), 0.1, c); if (k % 2) ball(out, x, y + 0.08, sw(k * 1.1) + 0.03, 0.03, S); }
+    ball(out, 0.42, y + 0.01, sw(-0.8), 0.11, c); ball(out, 0.5, y, sw(-1.2), 0.08, c); ball(out, 0.46, y + 0.08, sw(-0.8) + 0.07, 0.03, K); ball(out, 0.46, y + 0.08, sw(-0.8) - 0.07, 0.03, K);
+    for (let k = 0; k < 7; k++) { const x = -0.34 - k * 0.1; ball(out, x, y - 0.01 * k, sw(4.4 + k) * (1 + k * 0.45), Math.max(0.025, 0.09 - k * 0.011), c); }
+    [[0.22, -1, 0], [0.22, 1, 0.5], [-0.22, -1, 0.5], [-0.22, 1, 0]].forEach(([x, s, off]) => { const a = sin(TAU * (o.phase + off)) * (run ? 0.14 : 0.03);
+      stick(out, [x, y, s * 0.08], [x + a * 0.5, y * 0.7, s * 0.22], 0.045, c); stick(out, [x + a * 0.5, y * 0.7, s * 0.22], [x + a, 0.01, s * 0.26], 0.04, c); });
+    return [0.14, y + 0.12];
+  },
+  beetle(out, o, c) {
+    const y = 0.36 + bob(o) * 0.4;
+    ball(out, -0.08, y + 0.04, 0, 0.3, c); ball(out, -0.3, y, 0, 0.2, c); ball(out, 0.26, y - 0.02, 0, 0.2, c); ball(out, 0.46, y - 0.06, 0, 0.11, K);
+    stick(out, [-0.36, y + 0.3, 0], [0.14, y + 0.33, 0], 0.025, K); // (the line between the wing cases)
+    stick(out, [0.5, y - 0.02, 0], [0.74, y + 0.2, 0], 0.05, K); stick(out, [0.74, y + 0.2, 0], [0.7, y + 0.32, 0], 0.04, K); // (the horn)
+    for (let k = 0; k < 3; k++) for (const s of [-1, 1]) { const x = 0.26 - k * 0.26, off = (k + (s > 0 ? 1 : 0)) / 2, a = sin(TAU * (o.phase * 1.5 + off)) * (o.gait === 'stand' ? 0.02 : 0.13), up = Math.max(0, cos(TAU * (o.phase * 1.5 + off))) * (o.gait === 'stand' ? 0 : 0.07);
+      stick(out, [x, y - 0.1, s * 0.2], [x + a * 0.4, y + 0.02 + up, s * 0.4], 0.04, K); stick(out, [x + a * 0.4, y + 0.02 + up, s * 0.4], [x + a, up, s * 0.46], 0.035, K); }
+    return [-0.04, y + 0.38];
+  },
+  scorpion(out, o, c) {
+    const y = 0.26 + bob(o) * 0.4, cl = sin(TAU * o.phase * 0.5) * 0.03, up = o.flourish ? 0.16 : 0;
+    for (let k = 0; k < 4; k++) ball(out, 0.26 - k * 0.15, y, 0, 0.14 - k * 0.008, c);
+    ball(out, 0.38, y + 0.02, 0, 0.09, c);
+    for (const s of [-1, 1]) { stick(out, [0.34, y, s * 0.1], [0.52, y + 0.04, s * (0.3 + cl)], 0.05, c); stick(out, [0.52, y + 0.04, s * (0.3 + cl)], [0.66, y + 0.02, s * (0.22 + cl)], 0.05, c); ball(out, 0.7, y + 0.02, s * (0.22 + cl), 0.085, c); stick(out, [0.74, y + 0.02, s * (0.2 + cl)], [0.84, y + 0.03, s * (0.24 + cl * 2)], 0.035, S); }
+    const T = [[-0.3, y + 0.04], [-0.5, y + 0.14], [-0.6, y + 0.4 + up], [-0.5, y + 0.66 + up], [-0.3, y + 0.76 + up], [-0.14, y + 0.7 + up]]; // (the tail, carried up and over)
+    for (let k = 0; k < T.length - 1; k++) { stick(out, [T[k][0], T[k][1], 0], [T[k + 1][0], T[k + 1][1], 0], 0.07, c); ball(out, T[k + 1][0], T[k + 1][1], 0, 0.06, c); }
+    stick(out, [-0.14, y + 0.7 + up, 0], [-0.04, y + 0.6 + up, 0], 0.035, K);
+    for (let k = 0; k < 4; k++) for (const s of [-1, 1]) { const x = 0.2 - k * 0.14, off = (k * 0.25 + (s > 0 ? 0.5 : 0)), a = sin(TAU * (o.phase * 1.5 + off)) * (o.gait === 'stand' ? 0.02 : 0.1), lf = Math.max(0, cos(TAU * (o.phase * 1.5 + off))) * (o.gait === 'stand' ? 0 : 0.06);
+      stick(out, [x, y, s * 0.12], [x + a * 0.4, y + 0.1 + lf, s * 0.32], 0.035, S); stick(out, [x + a * 0.4, y + 0.1 + lf, s * 0.32], [x + a, lf, s * 0.4], 0.03, S); }
+    return [0.04, y + 0.18];
+  },
+  vulture(out, o, c) {
+    const fly = o.gait !== 'stand' && o.gait !== 'walk', y = (fly ? 0.62 : 0.42) + sin(TAU * o.phase) * (fly ? 0.03 : 0.01);
+    // (long glides: the wings held out most of the cycle, a slow beat in the rest; folded on the ground, half open in the flourish)
+    const beat = fly ? (o.gait === 'drive' ? sin(TAU * o.phase) : Math.max(-0.15, sin(TAU * o.phase) * 1.4 - 0.5)) : 0, lift = fly ? 0.08 + beat * 0.42 : o.flourish ? 0.5 : -0.2, span = fly || o.flourish ? 0.85 : 0.2;
+    chain(out, [-0.2, y - 0.03, 0], [0.16, y, 0], 0.13, 0.15, c, 2); ball(out, 0.24, y + 0.05, 0, 0.12, W); // (the ruff)
+    stick(out, [0.28, y + 0.06, 0], [0.46, y + (fly ? 0.0 : 0.22), 0], 0.06, H); ball(out, 0.5, y + (fly ? -0.01 : 0.24), 0, 0.07, H); stick(out, [0.54, y + (fly ? -0.02 : 0.23), 0], [0.63, y + (fly ? -0.08 : 0.16), 0], 0.04, K);
+    for (const s of [-1, 1]) { const sh = [0.12, y + 0.08, s * 0.1], tip = [-0.02, y + 0.08 + lift, s * span], mid = [0.06, y + 0.08 + lift * 0.55, s * span * 0.55];
+      tri(out, sh, mid, [-0.3, y + 0.02 + lift * 0.3, s * span * 0.5], c); tri(out, mid, tip, [-0.3, y + 0.02 + lift * 0.3, s * span * 0.5], c); tri(out, tip, [-0.2, y + 0.06 + lift * 0.9, s * span * 0.98], [-0.3, y + 0.02 + lift * 0.3, s * span * 0.5], K); }
+    tri(out, [-0.24, y, 0], [-0.52, y - 0.02, 0.14], [-0.52, y - 0.02, -0.14], K);
+    if (!fly) for (const s of [-1, 1]) stick(out, [-0.02, y - 0.1, s * 0.06], [0, 0, s * 0.07], 0.04, H);
+    return [0, y + 0.19];
+  },
+  raven(out, o, c) {
+    const fly = o.gait !== 'stand' && o.gait !== 'walk', y = (fly ? 0.58 : 0.34) + sin(TAU * o.phase * 2) * (fly ? 0.025 : 0.01);
+    const lift = fly ? sin(TAU * o.phase * 2) * 0.4 : o.flourish ? 0.45 : -0.16, span = fly || o.flourish ? 0.6 : 0.16;
+    chain(out, [-0.16, y - 0.02, 0], [0.14, y + 0.02, 0], 0.11, 0.12, c, 2); ball(out, 0.28, y + 0.08, 0, 0.09, c); ball(out, 0.31, y + 0.1, 0.06, 0.025, W);
+    stick(out, [0.34, y + 0.07, 0], [0.5, y + 0.03, 0], 0.05, K);
+    for (const s of [-1, 1]) { const sh = [0.1, y + 0.06, s * 0.08], tip = [-0.06, y + 0.06 + lift, s * span]; tri(out, sh, tip, [-0.24, y + lift * 0.3, s * span * 0.45], c); tri(out, sh, [-0.24, y + lift * 0.3, s * span * 0.45], [-0.18, y, s * 0.06], c); }
+    tri(out, [-0.2, y, 0], [-0.56, y - 0.02, 0.07], [-0.56, y - 0.02, -0.07], c); tri(out, [-0.2, y, 0.05], [-0.48, y - 0.02, 0.13], [-0.56, y - 0.02, 0], c); tri(out, [-0.2, y, -0.05], [-0.48, y - 0.02, -0.13], [-0.56, y - 0.02, 0], c); // (the wedge of a tail)
+    if (!fly) for (const s of [-1, 1]) stick(out, [0, y - 0.1, s * 0.05], [0.02, 0, s * 0.06], 0.03, K);
+    return [0, y + 0.15];
+  },
+  wasp(out, o, c) {
+    const fly = o.gait !== 'stand' && o.gait !== 'walk', y = (fly ? 0.58 : 0.3) + sin(TAU * o.phase * 3) * (fly ? 0.03 : 0.006), dart = fly ? sin(TAU * o.phase * 1.3) * 0.02 : 0;
+    ball(out, 0.1, y, dart, 0.13, K); ball(out, 0.3, y + 0.02, dart, 0.09, c); ball(out, 0.34, y + 0.04, dart + 0.06, 0.045, K); ball(out, 0.34, y + 0.04, dart - 0.06, 0.045, K);
+    stick(out, [0.34, y + 0.1, dart + 0.03], [0.5, y + 0.2, dart + 0.08], 0.02, K); stick(out, [0.34, y + 0.1, dart - 0.03], [0.5, y + 0.2, dart - 0.08], 0.02, K);
+    stick(out, [0, y, dart], [-0.1, y - 0.02, dart], 0.04, K); // (the waist)
+    for (let k = 0; k < 5; k++) ball(out, -0.16 - k * 0.09, y - 0.03 - k * 0.025, dart, 0.115 - k * 0.014 - (k === 0 ? 0.02 : 0), k % 2 ? K : c); // (the bands)
+    stick(out, [-0.54, y - 0.14, dart], [-0.64, y - 0.2, dart], 0.025, K);
+    const up = fly ? (Math.floor(o.phase * 24) % 2 ? 0.34 : -0.06) : 0.02; // (a blur: up one picture, down the next)
+    for (const s of [-1, 1]) { tri(out, [0.12, y + 0.1, s * 0.05], [-0.2, y + 0.12 + up, s * (fly ? 0.5 : 0.14)], [-0.42, y + 0.1 + up * 0.5, s * (fly ? 0.3 : 0.1)], fly ? W : H);
+      for (const x of [0.16, 0.06, -0.02]) stick(out, [x, y - 0.08, s * 0.06], [x - 0.08, fly ? y - 0.3 : 0, s * 0.12], 0.02, K); }
+    return [0.06, y + 0.17];
+  },
+};
+// the silks' pattern on a jockey's back, as tones for the three balls of the torso (hip, back, shoulders) and the sleeve
+const silkTones = (silks) => {
+  const b = TONES[silks?.body] ?? W, a = TONES[silks?.accent] ?? K;
+  switch (silks?.pattern) { case 'hoops': return [b, a, b, a]; case 'sash': return [b, a, b, b]; case 'stars': return [b, b, a, b]; case 'quarters': return [a, b, a, b]; case 'checks': return [a, b, b, a];
+    case 'diamond': return [b, a, b, b]; case 'chevrons': return [b, b, a, a]; case 'halves': return [b, b, a, a]; default: return [b, b, b, b]; }
+};
+// A steed at a moment: kind; o: { phase (0 … 1 round its stride), gait, flourish (the beast's own, in the winner's
+// circle), jockey: { silks, head: a tone, pose: 'sit' | 'crouch' | 'drive' | 'win' } or null (led in hand), cloth
+// (the saddle cloth: true) }. → { items, seat: [x, y], flier }
+export function steed(kind, o = {}) {
+  const K_ = KINDS[kind] || KINDS.horse, out = [], c = TONES[K_.coat] ?? M, q = { phase: 0, gait: 'run', ...o };
+  const seat = (BODIES[kind] || BODIES.horse)(out, q, c), [sx, sy] = seat;
+  if (o.cloth !== false) for (const s of [-1, 1]) ball(out, sx - 0.04, sy - 0.1, s * (kind === 'elephant' || kind === 'beetle' || kind === 'bear' ? 0.2 : 0.13), 0.085, W); // (the saddle cloth, a flank each side)
+  if (o.garland) for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 2.6; ball(out, sx + 0.2, sy - 0.02 - cos(a) * 0.16, sin(a) * 0.22, 0.05, k % 2 ? W : H); }
+  const j = o.jockey;
+  if (j) {
+    const pose = j.pose || 'crouch', [t0, t1, t2, sl] = silkTones(j.silks), pump = pose === 'drive' ? sin(TAU * 2 * q.phase) * 0.04 : 0;
+    const lean = pose === 'sit' ? [0.03, 0.2] : pose === 'win' ? [0.02, 0.26] : pose === 'drive' ? [0.2 + pump, 0.08] : [0.17, 0.11], hip = [sx - 0.02, sy + (pose === 'win' ? 0.1 : pose === 'sit' ? 0.02 : 0.05)], sh = [hip[0] + lean[0], hip[1] + lean[1]];
+    ball(out, hip[0], hip[1], 0, 0.075, t0); ball(out, (hip[0] + sh[0]) / 2, (hip[1] + sh[1]) / 2, 0, 0.078, t1); ball(out, sh[0], sh[1], 0, 0.075, t2);
+    const hd = [sh[0] + (pose === 'sit' || pose === 'win' ? 0.03 : 0.08), sh[1] + (pose === 'sit' || pose === 'win' ? 0.12 : 0.08)];
+    ball(out, hd[0], hd[1], 0, 0.065, j.head ?? H); ball(out, hd[0] - 0.01, hd[1] + 0.045, 0, 0.05, TONES[j.silks?.accent] ?? K); stick(out, [hd[0], hd[1] + 0.04, 0], [hd[0] + 0.09, hd[1] + 0.03, 0], 0.03, TONES[j.silks?.accent] ?? K); // (the cap and its peak)
+    for (const s of [-1, 1]) {
+      const hand = pose === 'win' && s > 0 ? [sh[0] + 0.02, sh[1] + 0.3, s * 0.1] : pose === 'sit' || pose === 'win' ? [sh[0] + 0.12, hip[1] + 0.04, s * 0.07] : [sh[0] + 0.14 + pump, sh[1] - 0.1, s * 0.06];
+      stick(out, [sh[0], sh[1], s * 0.07], hand, 0.04, sl); ball(out, hand[0], hand[1], hand[2], 0.025, j.head ?? H);
+      stick(out, [hip[0], hip[1] - 0.02, s * 0.08], [hip[0] + 0.07, hip[1] - 0.1, s * 0.14], 0.045, W); stick(out, [hip[0] + 0.07, hip[1] - 0.1, s * 0.14], [hip[0] + 0.02, hip[1] - 0.2, s * 0.15], 0.045, K); // (white breeches, black boots)
+    }
+    return { items: out, seat, head: hd, flier: !!K_.flier };
+  }
+  return { items: out, seat, head: null, flier: !!K_.flier };
+}
+
+// ---------- drawing ----------
+// A steed on the picture: at world place `pos` ([x, y, z], the ground under its middle), facing along `fwd` (a unit
+// vector on the ground), `size` times life. mark: the picture's mark buffer when it is to be outlined (pix3d.outline).
+// → { box: [x0, y0, x1, y1] or null, px (pixels a length here), at: (local point) → screen [x, y] or null }
+export function draw(scr, c, model, pos, fwd, mark = null, size = 1) {
+  const rt = [-fwd[2], 0, fwd[0]], w = scr.w, h = scr.h; // (its right, on the ground)
+  const world = (p) => [pos[0] + (fwd[0] * p[0] + rt[0] * p[2]) * size, pos[1] + p[1] * size, pos[2] + (fwd[2] * p[0] + rt[2] * p[2]) * size];
+  const view = (p) => toView(c, world(p)), mid = toView(c, [pos[0], pos[1] + 0.5 * size, pos[2]]);
+  if (mid[2] < NEAR * 4) return { box: null, px: 0, at: () => null };
+  const px = (c.F * size) / mid[2]; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  if (px < 1.2) { const [sx, sy] = project(c, mid); scr.set(sx, sy, K); return { box: null, px, at: () => null }; } // (a speck, far off)
+  const put = (x, y, tone) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = y * w + x; scr.px[i] = tone; if (mark) mark[i] = 1; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+  const disc = (cx, cy, r, tone) => { const R = Math.max(0, Math.round(r - 0.2)); cx = Math.round(cx); cy = Math.round(cy); if (R === 0) return put(cx, cy, tone); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (i * i + j * j <= R * R + R * 0.8) put(cx + i, cy + j, tone); };
+  const line = (a, b, th, tone) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])))), o = Math.floor((th - 1) / 2); for (let i = 0; i <= n; i++) { const x = Math.round(a[0] + ((b[0] - a[0]) * i) / n) - o, y = Math.round(a[1] + ((b[1] - a[1]) * i) / n) - o; for (let j = 0; j < th; j++) for (let k = 0; k < th; k++) put(x + k, y + j, tone); } };
+  const list = [];
+  for (const it of model.items) {
+    if (it[0] === 'b') { const v = view(it[1]); if (v[2] > NEAR) list.push([v[2], it, v]); }
+    else if (it[0] === 's') { const a = view(it[1]), b = view(it[2]); if (a[2] > NEAR && b[2] > NEAR) list.push([(a[2] + b[2]) / 2 + 0.02, it, a, b]); }
+    else { const a = view(it[1]), b = view(it[2]), d = view(it[3]); if (a[2] > NEAR && b[2] > NEAR && d[2] > NEAR) list.push([(a[2] + b[2] + d[2]) / 3 + 0.03, it, a, b, d]); }
+  }
+  list.sort((a, b) => b[0] - a[0]);
+  for (const [, it, a, b, d] of list) {
+    if (it[0] === 'b') { const [sx, sy] = project(c, a), r = (c.F * it[2] * size) / a[2], tone = it[3];
+      if (r >= 2.2) { disc(sx, sy, r, tone === K ? K : shadeOf(tone)); disc(sx - r * 0.18, sy - r * 0.22, r * 0.78, tone === K && r >= 3.5 ? sheenOf(K) : tone); } else disc(sx, sy, r, tone); } // (lit from above and the left: a tone of shade under it)
+    else if (it[0] === 's') line(project(c, a), project(c, b), Math.max(1, Math.round((c.F * it[3] * size) / ((a[2] + b[2]) / 2))), it[4]);
+    else { const bx = fillPoly(scr, [project(c, a), project(c, b), project(c, d)], it[4], mark); if (bx) { x0 = Math.min(x0, bx[0]); y0 = Math.min(y0, bx[1]); x1 = Math.max(x1, bx[2]); y1 = Math.max(y1, bx[3]); } }
+  }
+  const at = (p) => { const v = view(p); return v[2] > NEAR ? project(c, v) : null; };
+  return { box: x1 >= x0 ? [x0, y0, x1, y1] : null, px, at };
+}

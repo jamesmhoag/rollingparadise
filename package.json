@@ -15,7 +15,8 @@
     "check:hovers": "node tools/check-hovers.cjs",
     "report:fastcar": "node tests/fastcar-report.mjs",
     "report:globall": "node tests/globall-report.mjs",
-    "report:kickball": "node tests/kickball-report.mjs"
+    "report:kickball": "node tests/kickball-report.mjs",
+    "report:beastrace": "node tests/beastrace-report.mjs"
   },
   "devDependencies": {
     "acorn": "^8.14.0",

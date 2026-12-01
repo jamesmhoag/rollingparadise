@@ -28,7 +28,7 @@ const pace = () => P().pace || 1;
 
 // ---------- the commercials ----------
 // three ads a break, none twice in a show until the reel has run through
-function adReel(rng) { let reel = []; return () => { if (reel.length < 3) reel = reel.concat(rng.shuffle([...Array(ADS).keys()]).filter((a) => !reel.includes(a))); return reel.splice(0, 3); }; }
+export function adReel(rng) { let reel = []; return (n = 3) => { if (reel.length < n) reel = reel.concat(rng.shuffle([...Array(ADS).keys()]).filter((a) => !reel.includes(a))); return reel.splice(0, n); }; }
 
 // ---------- reading a race at a moment ----------
 // the race at fractional beat bf: each car's { p (progress), lane (fractional, mid-change), st, still (not moving: in its
@@ -37,8 +37,8 @@ function adReel(rng) { let reel = []; return () => { if (reel.length < 3) reel =
 // between +1, +2 and +3 a beat; its lane the same way, so a lane change drifts across over a second or two. An average keeps every gap that holds through the window (a car a length behind another
 // stays a length behind), so the smoothing never puts two cars in one place.
 export const SMOOTH = 1; // (beats either side)
-const KERNEL = (() => { const k = []; for (let s = -SMOOTH; s <= SMOOTH + 1e-9; s += 0.25) k.push([s, 1 + Math.cos((Math.PI * s) / (SMOOTH + 0.25))]); const t = k.reduce((a, [, w]) => a + w, 0); return k.map(([s, w]) => [s, w / t]); })();
-const rawAt = (A, r, i, bf) => { const x = Math.max(0, Math.min(r.B, bf)), b = Math.min(r.B - 1, Math.floor(x)), k = x - b; return A[b * r.n + i] + (A[(b + 1) * r.n + i] - A[b * r.n + i]) * k; };
+export const KERNEL = (() => { const k = []; for (let s = -SMOOTH; s <= SMOOTH + 1e-9; s += 0.25) k.push([s, 1 + Math.cos((Math.PI * s) / (SMOOTH + 0.25))]); const t = k.reduce((a, [, w]) => a + w, 0); return k.map(([s, w]) => [s, w / t]); })();
+export const rawAt = (A, r, i, bf) => { const x = Math.max(0, Math.min(r.B, bf)), b = Math.min(r.B - 1, Math.floor(x)), k = x - b; return A[b * r.n + i] + (A[(b + 1) * r.n + i] - A[b * r.n + i]) * k; };
 export function carsAt(r, bf) {
   const b = Math.max(0, Math.min(r.B - 1, Math.floor(bf))), k = Math.max(0, Math.min(1, bf - b)), n = r.n, out = [];
   for (let i = 0; i < n; i++) {
@@ -214,19 +214,21 @@ export function calls(r) {
   return out;
 }
 
+// a show's segments, laid end to end: add(kind, seconds, more) → { kind, t, dur, … }; t: where the next one starts
+export function segList() { const L = { segs: [], t: 0, add(kind, dur, o = {}) { L.segs.push({ kind, t: L.t, dur, ...o }); L.t += dur; } }; return L; }
+
 // ---------- the race show ----------
 // m: the scripted race (sport/fastcar.js script()); seed: for the ads and the cameras. → { kind: 'race', segs, total,
 // r (the race), t0 (when the green flag drops), shots, calls }. Each segment { kind, t, dur, ads? }: 'ad', 'grid',
 // 'build', 'race', 'flag', 'podium', 'result'.
 export function raceShow(m, seed = m.simSeed) {
-  const r = replay(m); useTrack(r.track); const rng = new RNG((seed ^ 0x68e31da4) >>> 0), ads = adReel(rng), segs = [], bs = beatSecs();
-  let t = 0; const add = (kind, dur, o = {}) => { segs.push({ kind, t, dur, ...o }); t += dur; };
+  const r = replay(m); useTrack(r.track); const rng = new RNG((seed ^ 0x68e31da4) >>> 0), ads = adReel(rng), L = segList(), { segs, add } = L, bs = beatSecs();
   add('ad', AD_SECS / pace(), { ads: ads() }); // (qualifying completes during the break)
   add('grid', GRID_SECS / pace()); add('build', BUILD_SECS / pace());
-  const t0 = t; add('race', r.finish.b * bs); add('flag', COOL * bs);
+  const t0 = L.t; add('race', r.finish.b * bs); add('flag', COOL * bs);
   add('podium', PODIUM_SECS / pace()); add('result', RESULT_SECS / pace());
   // finale: where the show picks up for a race settled while you were away (the flag)
-  return { kind: 'race', track: r.track, segs, total: t, r, t0, shots: direct(r, rng, ads), calls: calls(r), order: r.finish.order, finale: segs.find((g) => g.kind === 'flag').t - 3 };
+  return { kind: 'race', track: r.track, segs, total: L.t, r, t0, shots: direct(r, rng, ads), calls: calls(r), order: r.finish.order, finale: segs.find((g) => g.kind === 'flag').t - 3 };
 }
 
 // ---------- the qualifying show ----------
@@ -259,6 +261,10 @@ export function standings(q, k) {
 export function frame(show, sec) {
   let x = sec;
   if (show.kind === 'quali' && x >= show.loopFrom) x = show.loopFrom + ((x - show.loopFrom) % show.loopLen);
+  return segAt(show, x, sec);
+}
+// the segment of a show at second x of it (sec: the clock, for whether the show is over)
+export function segAt(show, x, sec = x) {
   const S = show.segs; let lo = 0, hi = S.length - 1;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (S[mid].t <= x) lo = mid; else hi = mid - 1; }
   const seg = S[lo], s = Math.max(0, x - seg.t);

@@ -15,7 +15,7 @@
 // qualify() sets the grid from a seed; prices() the odds for the three bets; simulate() runs a race; script() finds
 // the race that agrees with a bet's drawn result.
 import { drive, idealLine } from './drive.js';
-import { RNG, clamp } from '../util.js';
+import { RNG, clamp, placeChances, realChanceOf } from '../util.js';
 import { TUNING } from '../content/tuning.js';
 import { LAP, LANES, MID_LANE, PIT, PIT_ROAD, PIT_FAST, PIT_BOX, SECTIONS, TRACK, CIRCUIT, useTrack, sectionAt, wrap, ahead, nextCorner, inwardStep, insideOf, widthAhead, advance } from './track.js';
 
@@ -51,18 +51,10 @@ export function qualify(seed, drivers, track = CIRCUIT[0]) {
 // a draw of the finishing order, Plackett–Luce, sampled). → [{ win, podium, top10 }]
 export function prices(forms, seed = 1) {
   const T = P(), n = forms.length, rng = new RNG(seed >>> 0), w = forms.map((f, i) => Math.exp(-T.gridLean * i + T.formLean * (f || 0)));
-  const got = forms.map(() => ({ win: 0, podium: 0, top10: 0 })), N = 3000, pod = placesOf('podium'), top = placesOf('top10');
-  for (let s = 0; s < N; s++) {
-    const left = [...Array(n).keys()];
-    for (let place = 0; place < Math.min(Math.max(pod, top), n); place++) {
-      const pick = rng.weighted(left, (i) => w[i]); left.splice(left.indexOf(pick), 1);
-      if (place < 1) got[pick].win++; if (place < pod) got[pick].podium++; if (place < top) got[pick].top10++;
-    }
-  }
-  return got.map((g) => ({ win: g.win / N, podium: g.podium / N, top10: g.top10 / N }));
+  return placeChances(w, { win: 1, podium: placesOf('podium'), top10: placesOf('top10') }, rng);
 }
 // how likely a car priced at p really is to land the bet: trueOdds of the way from every car even to the price
-export const realChance = (p, market, n) => { const even = Math.min(1, placesOf(market) / n); return even + (p - even) * (P().trueOdds ?? 0); };
+export const realChance = realChanceOf(placesOf, P);
 
 // ---------- the race ----------
 // opts: n (cars, default 24), laps, favour ({ car, sign: +1 helped / −1 hindered, edge 0 … 1 }: how a scripted race

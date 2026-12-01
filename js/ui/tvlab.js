@@ -19,6 +19,9 @@ import { CLUBS } from '../content/clubs.js';
 import { kickballChannel, kickballStudio } from './channels/kickball.js';
 import { script as kbScript, broadcast as kbBroadcast } from '../sport/kickball.js';
 import { TEAMS } from '../content/teams.js';
+import { beastChannel, paddockChannel, castOf } from './channels/beastrace.js';
+import { raceShow as brShow, paddockShow, frame as brFrame } from '../sport/beastrace-broadcast.js';
+import { card as brCard, script as brScript, runnersOf, GOINGS } from '../sport/beastrace.js';
 
 const q = new URLSearchParams(location.search), gl = q.get('gl') !== '0';
 let seed = Number(q.get('seed') || 7), fav = Number(q.get('p') || 0.6);
@@ -48,8 +51,10 @@ function loadFastcar(kind) {
   slider.max = end;
   const segRows = fshow.segs.map((g) => [g.t, `${g.t.toFixed(1).padStart(6)}s ${g.kind}${g.who != null ? `  ${DRIVERS[g.who].num} ${DRIVERS[g.who].name}` : ''}`]);
   const shotRows = kind === 'race' ? fshow.shots.map((x) => [fshow.t0 + x.t0, `${(fshow.t0 + x.t0).toFixed(1).padStart(6)}s   shot ${x.cam.padEnd(9)} car ${String(DRIVERS[q.grid[x.car]].num).padStart(2)}  ${x.why}`]) : [];
-  beats.replaceChildren(...segRows.concat(shotRows).sort((a, c) => a[0] - c[0]).map(([at, text]) => h('div', { onclick: () => { sec = at + 0.01; }, text })));
+  jumpList(segRows.concat(shotRows));
 }
+// places in a show to jump to, in order: [seconds, what]
+function jumpList(rows) { beats.replaceChildren(...rows.sort((a, c) => a[0] - c[0]).map(([at, text]) => h('div', { onclick: () => { sec = at + 0.01; }, text }))); }
 // a broadcast's beats, each a place to jump to (more: what else to say of a beat)
 const listBeats = (bc, more) => beats.replaceChildren(...bc.beats.map((x) => h('div', { onclick: () => { sec = x.t + 0.01; }, text: `${x.t.toFixed(1).padStart(6)}s ${x.kind.padEnd(10)} ${x.scene.padEnd(8)}${more(x)}` })));
 // Globall (docs/GLOBALL.md): a match (from the bet) with its beats to jump to, or the studio show (before a bet)
@@ -69,6 +74,16 @@ function loadKickball(kind) {
   main.tune(kickballChannel(gbc, { teams, records: teams.map((i) => [TEAMS[i].w, TEAMS[i].l]), forms: teams.map((i) => TEAMS[i].form) }, { cams: kind === 'kbcams' }), () => sec); // (kbcams: every play from the replays' cameras, KB-22)
   listBeats(gbc, (x) => `${x.cam ? `${x.cam} ` : ''}${x.e ? `${x.half ? 'bot' : 'top'} ${x.inn}  ${x.e.res}${x.e.play ? ` ${x.e.play.kind} ${x.e.play.res}` : ''}${x.e.end ? ` (${x.e.end})` : ''}` : ''}`);
 }
+// Beast Racing (docs/BEASTRACE.md): the paddock show (before a bet) or a Derby (from the bet), with its segments, the
+// director's shots and every call to jump to
+let bshow = null, bcard = null;
+function loadBeast(kind) {
+  bcard = brCard(seed); const who = castOf(bcard); mode = kind; sec = 0;
+  if (kind === 'paddock') { bshow = paddockShow(seed, bcard); main.tune(paddockChannel(bshow, who), () => sec); end = slider.max = bshow.loop; beats.replaceChildren(...bshow.segs.map((g) => h('div', { onclick: () => { sec = g.t + 0.01; }, text: `${g.t.toFixed(1).padStart(6)}s ${g.kind}${g.who != null ? `  ${who.runners[g.who].num} ${who.runners[g.who].name}` : ''}` }))); return; }
+  bshow = brShow(brScript(seed, null, null, runnersOf(bcard), bcard)); main.tune(beastChannel(bshow, who), () => sec); end = slider.max = bshow.total;
+  const rows = bshow.segs.map((g) => [g.t, `${g.t.toFixed(1).padStart(6)}s ${g.kind}`]).concat(bshow.shots.map((x) => [bshow.t0 + x.t0, `${(bshow.t0 + x.t0).toFixed(1).padStart(6)}s   shot ${x.cam.padEnd(5)} ${x.why}`]), bshow.calls.map((x) => [bshow.t0 + x.t, `${(bshow.t0 + x.t).toFixed(1).padStart(6)}s     call ${x.key}${x.i != null ? ` ${who.runners[x.i].name}` : ''}`]));
+  jumpList(rows);
+}
 const play = btnEl('Pause', () => { playing = !playing; play.textContent = playing ? 'Pause' : 'Play'; });
 lab.append(h('div', { class: 'lab' },
   h('div', {}, main.el,
@@ -76,7 +91,7 @@ lab.append(h('div', { class: 'lab' },
       btnEl('Power', () => main.power(!main.on)), btnEl('Heads: outline', (e) => { HEAD_LOOK.style = HEAD_LOOK.style === 'outline' ? 'shade' : 'outline'; e.target.textContent = `Heads: ${HEAD_LOOK.style}`; }), btnEl(gl ? 'CRT off' : 'CRT on', () => { q.set('gl', gl ? '0' : '1'); location.search = q; })),
     h('div', { class: 'ctl' }, slider),
     h('div', { class: 'ctl' }, num('Seed', seed, (v) => { seed = v; load(); }), num('Favourite odds', fav, (v) => { fav = v; load(); }, { step: 0.05, min: 0.05, max: 0.95 }), btnEl('Next match', () => { seed++; load(); }), btnEl('Studio (before a bet)', () => { sec = 0; slider.max = 600; main.tune(studioChannel(seed), () => sec); }), btnEl('Match', () => load())),
-    h('div', { class: 'ctl' }, h('select', { onchange: (e) => { trackId = e.target.value; loadFastcar(mode === 'quali' ? 'quali' : 'race'); } }, ...CIRCUIT.map((id) => h('option', { value: id, text: id }))), btnEl('FastCar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('Globall: match', () => loadGloball('globall')), btnEl('Globall: studio (before a bet)', () => loadGloball('glstudio')), btnEl("Globall: the highlights' cameras", () => loadGloball('glcams')), btnEl('Kickball: match', () => loadKickball('kickball')), btnEl('Kickball: studio (before a bet)', () => loadKickball('kbstudio')), btnEl("Kickball: the replays' cameras", () => loadKickball('kbcams')), btnEl('FastCar: race', () => loadFastcar('race'))),
+    h('div', { class: 'ctl' }, h('select', { onchange: (e) => { trackId = e.target.value; loadFastcar(mode === 'quali' ? 'quali' : 'race'); } }, ...CIRCUIT.map((id) => h('option', { value: id, text: id }))), btnEl('FastCar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('Globall: match', () => loadGloball('globall')), btnEl('Globall: studio (before a bet)', () => loadGloball('glstudio')), btnEl("Globall: the highlights' cameras", () => loadGloball('glcams')), btnEl('Kickball: match', () => loadKickball('kickball')), btnEl('Kickball: studio (before a bet)', () => loadKickball('kbstudio')), btnEl("Kickball: the replays' cameras", () => loadKickball('kbcams')), btnEl('FastCar: race', () => loadFastcar('race')), btnEl('Beast Racing: paddock (before a bet)', () => loadBeast('paddock')), btnEl('Beast Racing: race', () => loadBeast('beast'))),
     readout,
     h('div', { class: 'book-wall' }, wall.map((s) => s.el))),
   beats));
@@ -89,9 +104,9 @@ load(); main.power(true); wall[1].power(true); wall[2].power(true);
   const teamGame = (studio, say) => { const g = studio ? null : frame(gbc, sec); readout.textContent = `${sec.toFixed(1)} / ${end.toFixed(1)}s${g ? `   beat ${g.i} ${g.b.kind} (${g.b.scene})   ${say(g, gbc.match)}` : '   studio show'}`; requestAnimationFrame(tick); };
   if (mode === 'kickball' || mode === 'kbstudio') return teamGame(mode === 'kbstudio', (g, m) => `${g.b.half ? 'bottom' : 'top'} of ${g.b.inn}, ${g.b.outs} out, ${g.b.count.join('-')}   score ${g.b.score.join('-')}   ends ${m.score.join('-')} in ${m.innings}`);
   if (mode === 'globall' || mode === 'glstudio') return teamGame(mode === 'glstudio', (g, m) => `clock ${(g.clock / 60).toFixed(1)} min   score ${g.b.score.join('-')}   ${m.end}, ${m.score.join('-')}${m.pens ? ` (${m.pens.join('-')} pens)` : ''}`);
-  if (mode !== 'packing') {
-    const f = fcFrame(fshow, sec), shot = mode === 'race' && sec >= fshow.t0 ? shotAt(fshow, sec - fshow.t0) : null;
-    readout.textContent = `${sec.toFixed(1)} / ${end.toFixed(1)}s   ${f.seg.kind} (${(f.k * 100).toFixed(0)}%)${shot ? `   camera ${shot.cam} on car ${shot.car}: ${shot.why}` : ''}`;
+  if (mode !== 'packing') { // (a show of segments: FastCar's, Beast Racing's)
+    const beast = mode === 'beast' || mode === 'paddock', show = beast ? bshow : fshow, f = (beast ? brFrame : fcFrame)(show, sec), shot = (mode === 'race' || (mode === 'beast' && f.seg.kind === 'race')) && sec >= show.t0 ? shotAt(show, sec - show.t0) : null, fin = beast ? bshow.r?.finish : null;
+    readout.textContent = `${sec.toFixed(1)} / ${end.toFixed(1)}s   ${f.seg.kind} (${(f.k * 100).toFixed(0)}%)${shot ? `   camera ${shot.cam}${shot.car != null ? ` on car ${shot.car}` : ''}: ${shot.why}` : ''}${beast ? `   going ${GOINGS[bcard.going]}, wind ${bcard.wind}` : ''}${fin ? `   official ${fin.official.slice(0, 3).map((i) => i + 1).join(' ')}${fin.photo ? ', photo' : ''}${fin.inquiry ? `, inquiry (${fin.inquiry.down ? 'taken down' : 'stands'})` : ''}` : ''}`;
     requestAnimationFrame(tick); return;
   }
   const f = frame(bc, sec), b = f.b;
