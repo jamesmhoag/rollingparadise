@@ -474,24 +474,38 @@ const CLOSE = { catch: catchCam, fence: fenceCam, base: baseCam, home: homeCam, 
 function closeUp(scr, b, k, sec, sd, cast) { return CLOSE[b.cam](scr, b, k, sec, sd, cast); }
 
 // ---------- the bar, the cards, the desk ----------
-// The score bar along the top: both sides and their runs, the inning (an arrow up for the top, down for the bottom),
-// a diamond with the occupied bases lit, the count (balls–strikes), the outs, and the roller's arm.
-function bar(scr, f, sd, sec, replay, callT) {
-  const b = f.b; scr.rect(0, 0, SW, 12, K); scr.rect(0, 10, SW, 1, S); scr.rect(0, 11, SW, 1, E);
-  let x = scoreBoxes(scr, sd, b.score, b.kt);
-  const fin = b.scene === 'final' || b.card === 'result';
-  if (fin) { const s = t('tv.kb.final').toUpperCase(); scr.text(s, SW - 3 - textWidth(s), 3, W); }
-  else {
-    for (let n = 0; n < 3; n++) scr.rect(x + 2 - n, b.half ? 7 - n : 3 + n, 1 + n * 2, 1, W); // (the arrow)
-    x += 7; x += scr.text(String(b.inn), x, 3, W) + 5;
-    // the diamond: second at the top, third to the left, first to the right
-    for (const [i, dx, dy] of [[1, 4, 0], [2, 0, 3], [0, 8, 3]]) { const on = b.on[i] >= 0, bx = x + dx, by = 2 + dy; scr.set(bx + 1, by, on ? W : M); scr.rect(bx, by + 1, 3, 1, on ? W : M); scr.set(bx + 1, by + 2, on ? W : M); if (on) scr.set(bx + 1, by + 1, H); }
-    x += 15; x += scr.text(`${b.count[0]}-${b.count[1]}`, x, 3, W) + 5;
-    for (let n = 0; n < 3; n++) { scr.rect(x + n * 4, 4, 3, 3, n < b.outs ? W : S); if (n >= b.outs) scr.set(x + n * 4 + 1, 5, K); }
-    x += 15; scr.rect(x, 4, 18, 3, S); scr.rect(x, 4, Math.round(18 * clamp(b.arm, 0, 1)), 3, b.arm < 0.35 ? H : W); scr.rect(x, 7, 18, 1, M); // (the arm)
+// The score box, bottom left: three rows of one width, stacked. The two sides and their runs (the side kicking
+// brighter); the inning (an arrow up for the top, down for the bottom) and the count (balls–strikes); the outs and a
+// diamond with the occupied bases lit; along the bottom edge, the roller's arm. Not over a card (the two sides, a
+// kicking order, the result).
+const BOX_H = 32, BOX_X = 1, BOX_Y = SH - BOX_H - 1;
+function scoreBox(scr, b, sd) {
+  const BOX_W = Math.max(...b.score) > 9 ? 51 : 45, half = (BOX_W + 1) / 2, x0 = BOX_X, y0 = BOX_Y, x1 = x0 + BOX_W, // (wider once a side is in double figures)
+     fin = b.scene === 'final' || b.card === 'result';
+  scr.rect(x0, y0, BOX_W, BOX_H, K); scr.rect(x0, y0 + 9, BOX_W, 1, S); scr.rect(x0, y0 + 19, BOX_W, 1, S);
+  // the score: each side its half
+  for (const i of [0, 1]) { const s = String(b.score[i]), w = textWidth(s) + 3, hx = x0 + i * half, code = sd.c[i].code; scr.text(code, hx + 1, y0 + 2, b.kt === i ? W : H); scr.rect(hx + half - 1 - w, y0 + 1, w, 7, i ? M : E); scr.text(s, hx + half + 1 - w, y0 + 2, W); }
+  if (fin) { centredIn(scr, t('tv.kb.final').toUpperCase(), x0, BOX_W, y0 + 12, W); }
+  else { // the inning, the count
+    for (let n = 0; n < 3; n++) scr.rect(x0 + 5 - n, b.half ? y0 + 16 - n : y0 + 12 + n, 1 + n * 2, 1, W);
+    scr.text(String(b.inn), x0 + 10, y0 + 12, W);
+    const c = `${b.count[0]}-${b.count[1]}`; scr.text(c, x1 - 3 - textWidth(c), y0 + 12, W);
   }
-  // the call under the bar, for a few seconds after it is made
-  underBar(scr, callLine(callText(b.call, sd), sec, callT, b), replay || b.replay, sec);
+  // the outs; the diamond: second at the top, third to the left, first to the right
+  for (let n = 0; n < 3; n++) { scr.rect(x0 + 3 + n * 5, y0 + 23, 3, 3, n < b.outs ? W : S); if (n >= b.outs) scr.set(x0 + 4 + n * 5, y0 + 24, K); }
+  for (const [i, dx, dy] of [[1, 5, 0], [2, 0, 3], [0, 10, 3]]) { const on = b.on[i] >= 0, bx = x1 - 17 + dx, by = y0 + 21 + dy; scr.set(bx + 1, by, on ? W : M); scr.rect(bx, by + 1, 3, 1, on ? W : M); scr.set(bx + 1, by + 2, on ? W : M); if (on) scr.set(bx + 1, by + 1, H); }
+  scr.rect(x0 + 1, y0 + BOX_H - 3, BOX_W - 2, 2, S); scr.rect(x0 + 1, y0 + BOX_H - 3, Math.round((BOX_W - 2) * clamp(b.arm, 0, 1)), 2, b.arm < 0.35 ? H : W); // (the arm)
+}
+const centredIn = (scr, s, x, w, y, c) => scr.text(s, x + Math.round((w - textWidth(s)) / 2), y, c);
+// Over the picture: the score box, the call along the top for a few seconds after it is made, Live or Replay above the
+// box.
+function bar(scr, f, sd, sec, replay, callT) {
+  const b = f.b, boxed = b.scene !== 'card'; if (boxed) scoreBox(scr, b, sd);
+  const line = callLine(callText(b.call, sd), sec, callT, b);
+  if (line) { scr.rect(0, 0, SW, 9, K); scr.rect(0, 9, SW, 1, S); centred(scr, line, 2, W); }
+  const tag = (replay || b.replay ? t('tv.replay') : t('tv.live')).toUpperCase(), rp = replay || b.replay;
+  const ty = boxed ? BOX_Y - 9 : SH - 10; scr.rect(BOX_X, ty, textWidth(tag) + (rp ? 6 : 11), 9, K); scr.text(tag, BOX_X + (rp ? 3 : 8), ty + 2, W);
+  if (!rp && wave(sec, 4, 0) > -0.5) scr.disc(BOX_X + 4, ty + 4, 1, W);
 }
 // (the pieces of a team game's bar that are DribbleHoops' too) both sides and their scores, from the left: the side
 // that is lit brighter → where the bar goes on from
