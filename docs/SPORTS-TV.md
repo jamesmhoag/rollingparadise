@@ -76,7 +76,7 @@ The roster (`js/content/packers.js`, two packers to an animal) gives each packer
 | PK-1 | Twelve animals, every one with at least one packer; each packer one animal, with a career record. | Auto |
 | PK-2 | A Prize Packing game puts up two packers from the roster, never the same animal. | Auto |
 | PK-5 | Every packer carries a streak (W3: three straight wins, L2: two straight losses). The odds lean to the better streak, further the wider the gap, so a packer on a losing run pays well; level streaks are priced on the records (wins less losses), more gently. The odds are the House's price only: by default every match is a coin flip (tuner: *How much the odds say who wins*). | Auto |
-| PK-6 | The league: whenever a Prize Packing match settles, and on every new floor, everyone else wrestles too, paired at random, but for 2, 4, 6 or 8 who sit it out, so lifetime match counts drift apart. | Auto |
+| PK-6 | The league: whenever a Prize Packing match settles, and on every new floor, everyone else wrestles too, paired at random, but for 2, 4, 6 or 8 who sit it out, so lifetime match counts drift apart. Each of those is a match played, shoot by shoot, like the one on your set: never a result drawn. | Auto |
 | PK-3 | Each packer's lifetime record and streak (career plus every match since, the league's and your TVs', kept in this browser across runs) is shown before the match, as it stood when the bet went on. | Auto · Lab |
 | PK-4 | A settled match adds a win to the winner's record and a loss to the loser's. | Auto |
 

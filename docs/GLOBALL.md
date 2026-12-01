@@ -62,7 +62,7 @@ Each plays their own range of the pitch, moving up with possession and back with
 | GC-1 | A league of clubs (`js/content/clubs.js`), each with a name, a kit (in the six tones: light or dark shirt, a pattern), a squad of 11 with names, numbers and positions, and a record (played, won, lost, goals for and against) and form. | Auto |
 | GC-2 | Every player is one of the twelve animals (owl, hog, fox, ant, yak, emu, olm, eel, cod, bat, asp, fly); a squad mixes them. | Auto |
 | GC-3 | A match puts up two different clubs. A settled match adds to both records, kept in this browser across runs; the record before the match is shown as it stood when the bet went on. | Auto |
-| GC-4 | The league: whenever a Globall match settles, and on every new floor, the other clubs play too, so records drift apart. | Auto |
+| GC-4 | The league: whenever a Globall match settles, and on every new floor, the other clubs play too, so records drift apart. Each of those is a match played out in full from a seed, with its own score: never a result drawn. | Auto |
 
 ## Stage 9 — The rules
 

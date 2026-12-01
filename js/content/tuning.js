@@ -202,8 +202,8 @@ export const TUNING = {
     checkBeats: 2, // beats a checked runner takes to get back to its pace
     settle: 180, // lengths from the gate by which the field has taken its positions (into the clubhouse turn)
     askNoise: 0.12, // how far out a jockey's judgement of when to ask can be (a share of what is left)
-    askNerve: 0.06, // how much sooner a jockey with full nerve asks than one with none
-    daySpread: 0.004, // how much a beast's pace differs from race to race (a share of it, either way)
+    askNerve: 0, // how much sooner a jockey with full nerve asks than one with none (0: nerve changes how a race is ridden, not who wins it)
+    daySpread: 0, // a roll of how a beast feels on the day, as a share of its pace either way (0: none: a race is decided by what happens in it, the breaks, the moves and the reads, not by a roll beforehand)
     breakSharp: 0.2, // chance of a sharp break (a length up), for the horse
     breakSlow: 0.17, // … of a slow one (a length down)
     breakStumble: 0.03, // … of a stumble (two down, and a beat getting going)

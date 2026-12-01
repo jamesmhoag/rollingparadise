@@ -50,6 +50,17 @@ function fourLegs(out, o, { fx, hx, top, len, z, w, tone, amble = false }) {
 const bob = (o) => { const g = GAIT[o.gait] || GAIT.run; return sin(TAU * 2 * o.phase) * g[1]; };
 const reach = (o) => (GAIT[o.gait] || GAIT.run)[2] + (o.low ? 0.13 : 0); // (how far the neck goes out and down, driving)
 
+// A bird stood on the ground: each wing folded in along its flank (the wrist forward at the shoulder, the long
+// feathers laid back over the tail), and its legs bent as a bird's are: down and back to the ankle, down and forward
+// to the foot, the toes out in front. w: how big the wing is; tone: the wing's; leg: the legs'.
+function perched(out, y, w, tone, leg, shift) {
+  for (const s of [-1, 1]) {
+    if (w != null) { const z = s * (0.1 + w * 0.06), sh = [0.14, y + 0.09, z], el = [-0.1, y - 0.07, z * 1.1], tipB = [-0.2 - w * 0.5, y - 0.02, z * 0.7];
+      stick(out, sh, el, 0.05, tone); tri(out, sh, el, tipB, tone); tri(out, sh, tipB, [-0.12, y + 0.1, z * 0.8], tone); } // (spread, in its flourish: no folded wing)
+    const hip = [-0.02 + shift * s, y - 0.1, s * 0.06], ank = [hip[0] - 0.09, hip[1] * 0.48, s * 0.07], foot = [hip[0] - 0.01, 0.01, s * 0.07];
+    stick(out, hip, ank, 0.05, tone); stick(out, ank, foot, 0.03, leg); stick(out, foot, [foot[0] + 0.1, 0.01, s * 0.09], 0.025, leg); stick(out, foot, [foot[0] - 0.04, 0.01, s * 0.06], 0.02, leg);
+  }
+}
 // each kind's body, and where its jockey sits ([x, y]: the seat)
 const BODIES = {
   horse(out, o, c) {
@@ -144,29 +155,29 @@ const BODIES = {
     return [0.04, y + 0.18];
   },
   vulture(out, o, c) {
-    const fly = o.gait !== 'stand' && o.gait !== 'walk', y = (fly ? 0.62 : 0.42) + sin(TAU * o.phase) * (fly ? 0.03 : 0.01);
+    const fly = o.gait !== 'stand', slow = o.gait === 'walk', y = (fly ? (slow ? 0.56 : 0.62) : 0.4) + sin(TAU * o.phase) * (fly ? 0.03 : 0.012); // (it flies whenever it moves: low and slow at the walk)
     // (long glides: the wings held out most of the cycle, a slow beat in the rest; folded on the ground, half open in the flourish)
     const beat = fly ? (o.gait === 'drive' ? sin(TAU * o.phase) : Math.max(-0.15, sin(TAU * o.phase) * 1.4 - 0.5)) : 0, lift = fly ? 0.08 + beat * 0.42 : o.flourish ? 0.5 : -0.2, span = fly || o.flourish ? 0.85 : 0.2;
     chain(out, [-0.2, y - 0.03, 0], [0.16, y, 0], 0.13, 0.15, c, 2); ball(out, 0.24, y + 0.05, 0, 0.12, W); // (the ruff)
     stick(out, [0.28, y + 0.06, 0], [0.46, y + (fly ? 0.0 : 0.22), 0], 0.06, H); ball(out, 0.5, y + (fly ? -0.01 : 0.24), 0, 0.07, H); stick(out, [0.54, y + (fly ? -0.02 : 0.23), 0], [0.63, y + (fly ? -0.08 : 0.16), 0], 0.04, K);
-    for (const s of [-1, 1]) { const sh = [0.12, y + 0.08, s * 0.1], tip = [-0.02, y + 0.08 + lift, s * span], mid = [0.06, y + 0.08 + lift * 0.55, s * span * 0.55];
+    if (fly || o.flourish) for (const s of [-1, 1]) { const sh = [0.12, y + 0.08, s * 0.1], tip = [-0.02, y + 0.08 + lift, s * span], mid = [0.06, y + 0.08 + lift * 0.55, s * span * 0.55];
       stick(out, sh, mid, 0.07, c); stick(out, mid, tip, 0.05, c); tri(out, sh, mid, [-0.3, y + 0.02 + lift * 0.3, s * span * 0.5], c); tri(out, mid, tip, [-0.3, y + 0.02 + lift * 0.3, s * span * 0.5], c); tri(out, tip, [-0.2, y + 0.06 + lift * 0.9, s * span * 0.98], [-0.3, y + 0.02 + lift * 0.3, s * span * 0.5], K); }
     tri(out, [-0.24, y, 0], [-0.52, y - 0.02, 0.14], [-0.52, y - 0.02, -0.14], K);
-    if (!fly) for (const s of [-1, 1]) stick(out, [-0.02, y - 0.1, s * 0.06], [0, 0, s * 0.07], 0.04, H);
+    if (!fly) perched(out, y, o.flourish ? null : 1, c, H, sin(TAU * o.phase) * 0.008);
     return [0, y + 0.19];
   },
   raven(out, o, c) {
-    const fly = o.gait !== 'stand' && o.gait !== 'walk', y = (fly ? 0.58 : 0.34) + sin(TAU * o.phase * 2) * (fly ? 0.025 : 0.01);
+    const fly = o.gait !== 'stand', y = (fly ? (o.gait === 'walk' ? 0.52 : 0.58) : 0.34) + sin(TAU * o.phase * 2) * (fly ? 0.025 : 0.01);
     const lift = fly ? sin(TAU * o.phase * 2) * 0.4 : o.flourish ? 0.45 : -0.16, span = fly || o.flourish ? 0.6 : 0.16;
     chain(out, [-0.16, y - 0.02, 0], [0.14, y + 0.02, 0], 0.11, 0.12, c, 2); ball(out, 0.28, y + 0.08, 0, 0.09, c); ball(out, 0.31, y + 0.1, 0.06, 0.025, W);
     stick(out, [0.34, y + 0.07, 0], [0.5, y + 0.03, 0], 0.05, K);
-    for (const s of [-1, 1]) { const sh = [0.1, y + 0.06, s * 0.08], tip = [-0.06, y + 0.06 + lift, s * span]; stick(out, sh, tip, 0.05, c); tri(out, sh, tip, [-0.24, y + lift * 0.3, s * span * 0.45], c); tri(out, sh, [-0.24, y + lift * 0.3, s * span * 0.45], [-0.18, y, s * 0.06], c); }
+    if (fly || o.flourish) for (const s of [-1, 1]) { const sh = [0.1, y + 0.06, s * 0.08], tip = [-0.06, y + 0.06 + lift, s * span]; stick(out, sh, tip, 0.05, c); tri(out, sh, tip, [-0.24, y + lift * 0.3, s * span * 0.45], c); tri(out, sh, [-0.24, y + lift * 0.3, s * span * 0.45], [-0.18, y, s * 0.06], c); }
     tri(out, [-0.2, y, 0], [-0.56, y - 0.02, 0.07], [-0.56, y - 0.02, -0.07], c); tri(out, [-0.2, y, 0.05], [-0.48, y - 0.02, 0.13], [-0.56, y - 0.02, 0], c); tri(out, [-0.2, y, -0.05], [-0.48, y - 0.02, -0.13], [-0.56, y - 0.02, 0], c); // (the wedge of a tail)
-    if (!fly) for (const s of [-1, 1]) stick(out, [0, y - 0.1, s * 0.05], [0.02, 0, s * 0.06], 0.03, K);
+    if (!fly) perched(out, y, o.flourish ? null : 0.7, c, K, sin(TAU * o.phase) * 0.008);
     return [0, y + 0.15];
   },
   wasp(out, o, c) {
-    const fly = o.gait !== 'stand' && o.gait !== 'walk', y = (fly ? 0.58 : 0.3) + sin(TAU * o.phase * 3) * (fly ? 0.03 : 0.006), dart = fly ? sin(TAU * o.phase * 1.3) * 0.02 : 0;
+    const fly = o.gait !== 'stand', y = (fly ? (o.gait === 'walk' ? 0.5 : 0.58) : 0.3) + sin(TAU * o.phase * 3) * (fly ? 0.03 : 0.006), dart = fly ? sin(TAU * o.phase * 1.3) * 0.02 : 0;
     ball(out, 0.1, y, dart, 0.13, K); ball(out, 0.3, y + 0.02, dart, 0.09, c); ball(out, 0.34, y + 0.04, dart + 0.06, 0.045, K); ball(out, 0.34, y + 0.04, dart - 0.06, 0.045, K);
     stick(out, [0.34, y + 0.1, dart + 0.03], [0.5, y + 0.2, dart + 0.08], 0.02, K); stick(out, [0.34, y + 0.1, dart - 0.03], [0.5, y + 0.2, dart - 0.08], 0.02, K);
     stick(out, [0, y, dart], [-0.1, y - 0.02, dart], 0.04, K); // (the waist)

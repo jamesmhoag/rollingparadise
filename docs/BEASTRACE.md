@@ -11,6 +11,15 @@ for it). Same 160×120 picture, same six tones, same CRT, same low-res pixel sty
 The race is simulated in full and its result is the result: tickets are bought, the race is run from its seed, and
 you win or you do not. Nothing is drawn beforehand and no runner is steered. The House prices a card by running it.
 
+**What makes a result.** A race is a chain of contests between runners on the track, each one leading into the next:
+the break at the gate; who gets which path out of the chute; every move a runner makes on the one ahead (the rail,
+outside or wait against the defender's read), which puts it alongside or checks it; cover taken or lost; a duel for the
+lead that drains both; where each jockey asks and how long the tank lasts; a bump in a tight spot. Where the runners
+are (the path, the ground on the turns, who is boxed in) and what each kind is (its tank, its kick, its traits, the
+going and the wind) set the terms of those contests. Nothing else decides it: there is no roll for who wins, and no
+roll for how a beast feels on the day. A jockey's nerve and a beast's style change how the race unfolds, for variety;
+they are tuned not to be the better way to ride.
+
 The racing is FastCar's (docs/FASTCAR.md): paths for lanes, a runner in reach ahead, inside / outside / sit against
 the defender's read, the short way round on the rail. What changes is what a beast is: it has a **tank** in place of
 fuel and tyres and no pit to refill it, so pace makes the race; it is ridden, so someone decides when to move; and each
@@ -110,7 +119,7 @@ nothing goes over another runner. They do not feel the going and do feel the win
 | --- | --- | --- |
 | BJ-1 | 24 jockeys (`js/content/jockeys.js`), two to each of the building's twelve animals (owl, hog, fox, ant, yak, emu, olm, eel, cod, bat, asp, fly), each with a name and a career record (rides, wins). A Derby's twelve riders are one of each animal. | Auto |
 | BJ-2 | Rides are drawn for each race from the seed: any jockey on any beast. | Auto |
-| BJ-3 | **Nerve** (hidden: not on screen, not in the odds; FastCar's aggression, FR-13): every jockey has their own (0 … 1). A jockey with nerve goes for the gap on the rail more than round the outside, sets up the next move sooner, asks earlier (BR-17) and has a small edge on the read; the cost is more checks, more bumps (BR-21) and a tank spent sooner. Tuned so neither way of riding wins by much (the report shows the finish by nerve). | Auto · Report |
+| BJ-3 | **Nerve** (hidden: not on screen, not in the odds; FastCar's aggression, FR-13): every jockey has their own (0 … 1). It changes how a race is ridden, not who wins it: a jockey with nerve goes for the gap on the rail more than round the outside and sets up the next move sooner; one without waits and goes round. It adds variety to the race and is tuned to favour neither (the report shows the finish by nerve). | Auto · Report |
 | BJ-4 | **Post positions** are drawn from the event's seed when the Book opens: stall 1 by the rail to stall 12 outside. A runner's number is its post, on its saddle cloth, all race and on the board. Each post has its own **silks** (BB-3). | Auto |
 
 ## Stage 15 — The rules
@@ -179,7 +188,7 @@ same time picks **shut the rail**, **carry them wide** or **kick on** (quicken o
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| BR-17 | **The ask**: once in the race the jockey asks, and the beast runs asked until its tank is gone, then spent. The jockey asks where they judge what is left will last to the wire, read imperfectly; with nerve, a little earlier; early if the leaders are getting away; in the last strides whatever is left. Too soon, it flattens out short of the wire; too late, it finishes with tank to spare. | Auto (spread) · Report |
+| BR-17 | **The ask**: once in the race the jockey asks, and the beast runs asked until its tank is gone, then spent. The jockey asks where they judge what is left will last to the wire, read imperfectly; early if the leaders are getting away; in the last strides whatever is left. Too soon, it flattens out short of the wire; too late, it finishes with tank to spare. | Auto (spread) · Report |
 | BR-18 | **The kick** is the beast's: how fast asked is, by kind (the closers' kinds a little more, the beetle and the crocodile less). | Auto |
 | BR-19 | **The turn for home**: off the far turn the field fans out across the stretch: spent runners drift out a path, the rail opens, and the closers choose between it and swinging wide. | Report |
 | BR-20 | Most moves come from the far turn on; before it most of the field sits. The report prints passes by section. | Report |
@@ -362,24 +371,25 @@ From the brief:
 
 With the tuner's defaults, 1,500 Derbies (`npm run report:beastrace 1500`), each beast at its career form:
 
-- **By kind**, wins: every kind between 6.7% and 10.5% (level is 8.3%). The crocodile is in the first three most often
-  (37%) and wins less than its share: on the lead and caught.
-- **By style**, wins a runner: speed 7.2%, stalker 11.2%, midpack 8.1%, closer 6.2%.
-- **By nerve**: cautious 6.8%, middling 8.1%, bold 9.9%.
-- **By post**: the inside three posts win about 14% each, posts 4 and 5 about 10%, the outside four 4% to 5%.
+- **By kind**, wins: every kind between 5.7% and 10.9% (level is 8.3%). The crocodile is in the first three most often
+  (35%) and wins less than its share: on the lead and caught.
+- **By style**, wins a runner: speed 6.3%, stalker 12.5%, midpack 8.2%, closer 5.3%. Style is meant to be a way of
+  running, not an edge, and it is not level yet: sitting just off the pace is the best trip.
+- **By nerve**: cautious 8.5%, middling 8.3%, bold 8.3%: level, as it is meant to be.
+- **By post**: the inside three posts win about 15% each, posts 4 and 5 about 10%, the outside four 3% to 4%.
 - **By going**: on a fast track no kind wins more than 11%; on a sloppy one the wet-lovers and the fliers win 12% to
   16% each and the wolf, the elk and the scorpion almost never.
-- **On a card**: the House's favourite is priced to win about 28% of the time (15% to 40% from card to card), and over
+- **On a card**: the House's favourite is priced to win about 34% of the time (up to 59% on some cards), and over
   150 cards the favourite to show came in about as often as its price said.
 - **The race**: 2:01 on the clock (fractions :25.3, :49.5, 1:14.3, 1:38.4), about 147 seconds on screen. 1.4 changes of
-  the called leader; a wire-to-wire winner in 7%. About 7 passes by a move, 9 shut-offs and 12 times boxed in; 5 of
+  the called leader; a wire-to-wire winner in 6%. About 7 passes by a move, 9 shut-offs and 12 times boxed in; 5 of
   the 7 passes are in the stretch. The ask comes about 119 lengths out. The winner by 4 lengths on average, the field
   21 lengths from first to last.
 - **Trouble**: a bump every other race; a photo in 22%; an inquiry in 10%; a runner taken down in 1.4%.
 
 What that says is still off as racing: the winner's margin is long; too few leaders last (wire to wire should be
 nearer one race in five); the outside posts are worse than they should be; and pace does not yet make the race (BR-7):
-with three or more speed beasts in the field one of them wins 20%, with fewer 16%, where more speed should mean fewer
+with three or more speed beasts in the field one of them wins 18%, with fewer 14%, where more speed should mean fewer
 speed winners. None of that makes a ticket unfair, since the House prices the card by running the same race; it makes
 the inside posts short prices and the outside ones long.
 

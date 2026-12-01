@@ -67,7 +67,7 @@ Nine kickers, in an order set before the match and never changed (a relief rolle
 | KC-1 | A league of twelve teams (`js/content/teams.js`), each with a name, a three-letter code, a uniform (light or dark, a pattern), a nine with names, numbers, positions and a kicking order, **two relief rollers**, a manager and two base coaches, and a record (won, lost, runs for and against) and form. | Auto |
 | KC-2 | Every player, coach and manager is one of the twelve animals; a team mixes them. | Auto |
 | KC-3 | A match puts up two different teams; the second is at home (kicks second). A settled match adds to both records, kept in this browser across runs; the record before the match is shown as it stood when the bet went on. | Auto |
-| KC-4 | The league: whenever a Kickball match settles, and on every new floor, the other teams play too, so records drift apart. | Auto |
+| KC-4 | The league: whenever a Kickball match settles, and on every new floor, the other teams play too, so records drift apart. Each of those is a match played out in full from a seed, with its own score: never a result drawn. | Auto |
 
 ## Stage 12 — The rules
 

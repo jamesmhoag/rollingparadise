@@ -589,8 +589,9 @@ export function leagueDay(run, played = [], day = 0) {
   const pool = rng.shuffle(D.PACKERS.filter((x) => !played.includes(x.name))), out = rng.pick([2, 4, 6, 8]);
   const go = pool.slice(0, Math.max(0, pool.length - out)); if (go.length % 2) go.pop();
   for (let i = 0; i < go.length; i += 2) {
+    // (each of them a match played, shoot by shoot, not a draw: sport/packing.js)
     const [a, b] = [go[i], go[i + 1]], p = packingChance(packingPrice(a.name, b.name));
-    recordMatch([a, b], rng.chance(p) ? 0 : 1, all, false);
+    recordMatch([a, b], scriptPacking(rng.int(2 ** 31), [{ p }, { p: 1 - p }]).winner, all, false);
   }
   try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
   return go.length / 2;
@@ -603,7 +604,7 @@ export function leagueDay(run, played = [], day = 0) {
 // league(key, list, tune, G, markets, primes, tally): where it is kept, its sides, its tuning, its game ({ strengthOf,
 // chances(s, seed) }), the bets it takes, the primes its league days are seeded by, and a made-up score for a match
 // nobody watched (the winner's, then the loser's).
-function league(key, list, tune, G, markets, [pf, pd], tally) {
+function league(key, list, tune, G, markets, [pf, pd]) {
   const saved = () => { try { return JSON.parse(store()?.getItem(key) || '{}'); } catch { return {}; } };
   const keep = (all) => { try { store()?.setItem(key, JSON.stringify(all)); } catch { /* storage unavailable */ } };
   const stats = (name) => {
@@ -641,25 +642,26 @@ function league(key, list, tune, G, markets, [pf, pd], tally) {
     if (save) keep(all);
     return all;
   };
-  // a league day: the other sides play too, paired at random, each winner drawn from the real chances
+  // a league day: the other sides play too, paired at random, every one of them a match played out from a seed
+  // (G.play), never a result drawn
   const day = (run, played = [], n = 0) => {
     if (!store()) return 0;
     const rng = new RNG(((run.seed >>> 0) + Math.imul(run.floor || 1, pf) + Math.imul(n + 1, pd)) >>> 0), all = saved();
     const go = rng.shuffle(list.filter((x) => !played.includes(x.name))); if (go.length % 2) go.pop();
     for (let i = 0; i < go.length; i += 2) {
-      const [a, b] = [go[i].name, go[i + 1].name], w = rng.chance(chance(price(a, b))) ? 0 : 1, [hi, lo] = tally(rng);
-      record([a, b], w ? [lo, hi] : [hi, lo], w, all, false);
+      const [a, b] = [go[i].name, go[i + 1].name], p = chance(price(a, b)), m = G.play(rng.int(2 ** 31), [go[i], go[i + 1]].map((x, k) => ({ name: x.name, [G.as]: list.indexOf(x), p: k ? 1 - p : p })));
+      record([a, b], m.score, m.winner, all, false);
     }
     keep(all);
     return go.length / 2;
   };
   return { stats, price, chance, field, record, day };
 }
-const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { strengthOf: GL.strengthOf, chances: GL.globChances }, GL.GL_MARKETS, [6271, 92821], (rng) => { const hi = 1 + rng.int(3); return [hi, rng.int(hi)]; });
+const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { strengthOf: GL.strengthOf, chances: GL.globChances, play: GL.script, as: 'club' }, GL.GL_MARKETS, [6271, 92821]);
 export const clubStats = GLL.stats, globallPrice = GLL.price, globallChance = GLL.chance, clubDay = GLL.day;
 export const clubRecord = (name) => { const st = clubStats(name); return [st.w, st.l]; };
 const globallField = (rng) => GLL.field(rng, 'club'), recordClubs = GLL.record;
-const KBL = league('rollingparadise.teams.v1', TEAMS, () => D.TUNING.kickball, { strengthOf: KB.strengthOf, chances: KB.kickChances }, KB.KB_MARKETS, [5449, 81611], (rng) => { const hi = 2 + rng.int(8); return [hi, rng.int(hi)]; });
+const KBL = league('rollingparadise.teams.v1', TEAMS, () => D.TUNING.kickball, { strengthOf: KB.strengthOf, chances: KB.kickChances, play: KB.script, as: 'team' }, KB.KB_MARKETS, [5449, 81611]);
 export const teamStats = KBL.stats, kickballPrice = KBL.price, kickballChance = KBL.chance, teamDay = KBL.day;
 export const teamRecord = (name) => { const st = teamStats(name); return [st.w, st.l]; };
 const kickballField = (rng) => KBL.field(rng, 'team');
