@@ -212,8 +212,8 @@ export const TUNING = {
     puntWin: 0.5, // chance the punting side wins the punt where it lands
     penMiss: 0.1, // chance a penalty misses
     penSave: 1 / 6, // chance a penalty on target is saved
-    restGoal: 66, // match seconds after a goal before the kick-off (the celebration)
-    restShot: 14, // … after a shot (the reaction)
+    restGoal: 80, // match seconds after a goal before the kick-off (the reaction, the celebration, the replay)
+    restShot: 21, // … after a shot (a miss again from behind the net, the reaction)
     pace: 1, // playback speed of the broadcast
     // the odds (run.js, globallPrice): from form and the records
     formEdge: 0.3, // how far the odds lean to the club in better form, at most

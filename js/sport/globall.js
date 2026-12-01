@@ -298,7 +298,19 @@ export const globChances = (s, seed = 1, N = 240) => sampleChances(simulate, glo
 // cheer (which club's end is up), ref (the referee's signal).
 const BLOCK_CALL = { header: 'tv.gl.call.block.header', body: 'tv.gl.call.block.body', foot: 'tv.gl.call.block.foot' };
 const WON = { reg: 'tv.gl.won.reg', et: 'tv.gl.won.et', pens: 'tv.gl.won.pens' }, PEN_CALL = { goal: 'tv.gl.call.pen.goal', saved: 'tv.gl.call.pen.saved', miss: 'tv.gl.call.pen.miss' };
-export const PRE_SECS = 8, WALK_SECS = 6, KICKOFF_SECS = 3.2, DESK_SECS = 2.4, NET_SECS = 1.5;
+export const PRE_SECS = 8, WALK_SECS = 6, KICKOFF_SECS = 3.2, DESK_SECS = 2.4, NET_SECS = 2, REACT_SECS = 1.6;
+// Which post a shot goes for (0: the shooter's left, 1: their right): from an angle, a post shot is the near post and a
+// corner shot the far corner; the far post and far corner are the far side's; from the centre, either (flip).
+export function postSide(target, y, flip) {
+  const near = y < 0.5 ? 0 : 1;
+  if (FAR_TARGETS.includes(target)) return 1 - near;
+  if (angleOf(y) === 2 || !SIDE_TARGETS.includes(target)) return flip;
+  return target.endsWith('Post') ? near : 1 - near;
+}
+// how a goal was struck, for its replay: a header, a tap-in from close in (or into an open goal), or a shot; and how
+// long the replay stays on the strike before it cuts to the view from behind the net: the nearer the goal, the sooner
+export const strikeOf = (e, d) => (e.header ? 'header' : d <= 9 || e.open ? 'tap' : 'shot');
+export const strikeSecs = (d) => 1 + clamp(d / 30, 0, 1) * 0.6;
 // where a target sits in the goal mouth: across (0 the left post … 1 the right, from the shooter) and up (0 the bar …
 // 1 the ground); `side` says which post the shooter went for
 export function targetAt(tg, side) {
@@ -324,7 +336,7 @@ export function broadcast(m) {
   add('pre', PRE_SECS, { scene: 'pre', call: { key: 'tv.gl.call.shortly' } });
   add('walk', WALK_SECS, { scene: 'walk', hype: 0.6 });
   let last = null; const called = [];
-  for (const e of m.ev) {
+  for (const [n, e] of m.ev.entries()) {
     if (e.act === 'pen') break;
     if (e.ph !== ph) { // between phases: half time (or before extra time), the commercials, out again
       ph = e.ph; clock = 0;
@@ -340,9 +352,8 @@ export function broadcast(m) {
     const s0 = e.s0, s1 = e.s1 || s0, dt = e.c1 - e.c0, live = dt - e.rest;
     if (e.act === 'kickoff') { play(e, 'kickoff', live, { scene: 'kickoff', ref: 'whistle', hype: 0.5, call: { key: 'tv.gl.call.kickoff', team: s0.team }, ball: ball(e, s0, s1) }); last = beats.at(-1).ball; continue; }
     if (e.act === 'shot') {
-      const g = goalOf(e.team, e.ph), side = rng.int(2), [ax, ay] = absOf(e.team, e.ph, s0.x, s0.y), [ac, up] = targetAt(e.target, side);
-      // (the far post and far corner are the ones away from the shooter's side)
-      const far = FAR_TARGETS.includes(e.target), gy = far ? 0.5 + (ay < 0.5 ? 1 : -1) * (e.target === 'farPost' ? 0.05 : 0.042) : 0.5 + (ac - 0.5) * 0.14 * (g ? 1 : -1);
+      const g = goalOf(e.team, e.ph), side = postSide(e.target, s0.y, rng.int(2)), [ax, ay] = absOf(e.team, e.ph, s0.x, s0.y), [ac, up] = targetAt(e.target, side);
+      const gy = 0.5 + (ac - 0.5) * 0.14 * (g ? 1 : -1);
       // a goal goes in over the line and into the net, which takes the pace off it (ball[2] past the line, net: true)
       const to = e.res === 'blocked' ? [ax + (g ? 3 : -3), ay] : e.res === 'caught' ? [g ? 98 : 2, gy] : e.res === 'parried' ? [g ? 99.5 : 0.5, gy < 0.5 ? gy - 0.16 : gy + 0.16] : e.res === 'goal' ? [g + (g ? 2.3 : -2.3), gy] : [g, gy];
       const said = e.res === 'goal' ? { key: e.open ? 'tv.gl.call.open' : 'tv.gl.call.scores', team: e.team, who: e.who }
@@ -356,14 +367,24 @@ export function broadcast(m) {
       // shooter's frustration; a save, the goalkeeper (punting it, or back to the stadium for the roll)
       const rest = e.rest; let used = 0;
       if (e.res === 'goal') {
-        // (first the net taking the ball, from behind the goal; then the celebration, the side scored on, the desk)
-        const how = rng.pick(['slide', 'naruto', 'flag', 'fists']), nd = Math.min(rest * 0.2, NET_SECS * T.rate), d = Math.max(rest * 0.4, rest - nd - (2 + DESK_SECS * 0.6) * T.rate);
-        play(e, 'netcam', nd, { scene: 'net', side, hype: 1, cheer: e.team }); used += nd;
-        play(e, 'celebrate', d, { scene: 'close', close: how, team: e.team, who: e.who, hype: 1, cheer: e.team }); used += d;
-        const fr = Math.min(rest - used - DESK_SECS * 0.5 * T.rate, 2 * T.rate); if (fr > 0) { play(e, 'gutted', fr, { scene: 'close', close: 'gutted', team: 1 - e.team, who: 0, hype: 0.8, cheer: e.team }); used += fr; }
-        if (rest - used > 0) play(e, 'react', rest - used, { scene: 'desk', hype: 1, cheer: e.team });
-      } else if (e.res === 'miss') {
-        play(e, 'gutted', rest, { scene: 'close', close: rng.pick(['head', 'squat']), team: e.team, who: e.who, hype: 0.6 });
+        // Still on the stadium camera, the reaction: the scorers away with their arms up and the crowd with them, the
+        // defence sunk, the goalkeeper still finishing the dive. Then the cut in to the celebration, live; then the goal
+        // again (marked Replay): the strike close up (a shot, a header, a tap-in), cutting to the view from behind the
+        // net as the ball nears the goal (sooner the closer it was struck); then the side scored on, and the desk.
+        const how = rng.pick(['slide', 'naruto', 'flag', 'fists']), R = T.rate, d = 100 - s0.x, was = m.ev[n - 1];
+        const fed = was?.act === 'corner' ? 'corner' : was?.res === 'pass' || was?.act === 'keeper' ? 'pass' : null;
+        const rd = REACT_SECS * R, sd = strikeSecs(d) * R, nd = NET_SECS * R, cd = Math.max(2.6 * R, rest - rd - sd - nd - (1.3 + DESK_SECS * 0.5) * R);
+        const cut = (kind, secs, o) => { if (secs > 0) { play(e, kind, secs, { hype: 1, cheer: e.team, ...o }); used += secs; } };
+        cut('goalreact', rd, { ball: [to[0], to[1], to[0], to[1], 0], net: true, line: g, ref: 'point' });
+        cut('celebrate', cd, { scene: 'close', close: how, team: e.team, who: e.who });
+        cut('strike', sd, { scene: 'close', close: 'strike', how: strikeOf(e, d), fed, up, team: e.team, who: e.who, replay: true });
+        cut('netcam', nd, { scene: 'net', side, replay: true });
+        cut('gutted', Math.min(rest - used - DESK_SECS * 0.5 * R, 1.6 * R), { scene: 'close', close: 'gutted', team: 1 - e.team, who: 0, hype: 0.8 });
+        cut('react', rest - used, { scene: 'desk' });
+      } else if (e.res === 'miss') { // again from behind the net (off the post or the bar, or past it), then the shooter
+        const nd = Math.min(rest * 0.5, 1.4 * T.rate);
+        play(e, 'netcam', nd, { scene: 'net', side, replay: true, bonk: rng.chance(0.5), hype: 0.7, cheer: 1 - e.team });
+        play(e, 'gutted', rest - nd, { scene: 'close', close: rng.pick(['head', 'squat']), team: e.team, who: e.who, hype: 0.6 });
       } else if (rest > 0) play(e, 'settle', rest, { ball: [to[0], to[1], to[0], to[1], 0], hype: 0.5 });
       continue;
     }
@@ -404,13 +425,13 @@ export function broadcast(m) {
   return { beats, total: t / pace, finale: finale / pace, match: m, cast };
 }
 
-// The highlights of a broadcast: every goal, from a moment before the shot through the celebration. Each a clip
+// The highlights of a broadcast: every goal, from a moment before the shot through the celebration and its replay. Each a clip
 // [t0, t1].
 export function highlights(bc) {
   const B = bc.beats, out = [];
   B.forEach((b, i) => {
     if (b.kind !== 'shot' || b.e.res !== 'goal') return;
-    let n = i + 1; while (n < B.length - 1 && (B[n].kind === 'celebrate' || B[n].kind === 'netcam')) n++;
+    let n = i + 1; while (n < B.length - 1 && ['goalreact', 'celebrate', 'strike', 'netcam'].includes(B[n].kind)) n++;
     out.push({ t0: Math.max(B[i - 1]?.t ?? b.t, b.t - 2.5), t1: B[n].t, team: b.e.team });
   });
   return out;

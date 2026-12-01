@@ -163,9 +163,11 @@ Five angles across the pitch decide what a shot can aim at:
 | --- | --- | --- |
 | GB-1 | **The stadium camera**: one locked perspective from high in the main stand, never changing its angle; it slides along to follow the ball from goal to goal. | Lab |
 | GB-2 | In the stadium view the players are small and plain (a few pixels, the two kits light and dark, the keepers marked out), but the ball is always visible, and the players round it suggest every verb: dribbling, passing, juking, pressing, tackling, chasing, poking, intercepting, shooting, saving, heading. | Lab |
-| GB-19 | **A goal sinks into the net**: on the stadium camera the ball crosses the line, the net takes most of its pace, it drops and rolls a touch back out, the mesh drawn over it with a bulge behind; then a shot from behind the goal: the ball comes at the camera, the net balloons toward us and springs back, and the ball drops. | Auto (order) · Lab |
-| GB-3 | **Close-ups** after every shot, drawn in the manner of a football cartoon (Captain Tsubasa): long-legged, lean players in full kit (shirt, shorts, socks, boots), the camera running with them, speed lines streaming past behind a runner, an impact burst on the big moment, gloom lines and a bead of sweat over the gutted; animated a frame at a time with four-frame running cycles. On a goal, the scorers celebrating (the knee slide: run in, drop, slide leaning back with arms flung wide, then the roar; the arms-back sprint; the duck under the corner flag; the leap with both fists, then square on arms wide), teammates running in to grab them; the other side's frustration (the goalkeeper sat in the goal slapping the grass, a defender walking off hands on head); on a miss, the shooter pulling up hands on head, crouching, looking up. | Auto (order) · Lab |
+| GB-19 | **A goal sinks into the net**: on the stadium camera the ball crosses the line, the net takes most of its pace, it drops and rolls a touch back out, the mesh drawn over it with a bulge behind. **The view from behind the net** is kept for the replay (GB-22), not the kick as it goes in: the ball comes in from where it was struck (a shot from the shooter's left comes in from our right; nearer and sooner the closer in it was hit), the goalkeeper on the line beyond the mesh clearly makes the play they chose, right or wrong (the dive to their post or corner, up for the high one, down for the one through the legs; beaten out of their goal, still down where they were rounded), the net balloons toward us and springs back, and the ball drops. **Which post** follows the angle of the attack: from the left or the right a post shot goes to the near post and a corner shot to the far corner; from far out wide, the far side; from the centre, either. **A miss** is shown again from the same view after the shot: off the post or the bar with a jolt of the frame and away (about half of them), or past the frame, the goalkeeper going the ball's way. | Auto (order, sides, every view draws) · Lab |
+| GB-3 | **Close-ups** after every shot (a goal's after the reaction on the stadium camera, GB-21), drawn in the manner of a football cartoon (Captain Tsubasa): long-legged, lean players in full kit (shirt, shorts, socks, boots), the camera running with them, speed lines streaming past behind a runner, an impact burst on the big moment, gloom lines and a bead of sweat over the gutted; animated a frame at a time with four-frame running cycles. On a goal, the scorers celebrating (the knee slide: run in, drop, slide leaning back with arms flung wide, then the roar; the arms-back sprint; the duck under the corner flag; the leap with both fists, then square on arms wide), teammates running in to grab them; after the replay, the other side's frustration (the goalkeeper sat in the goal slapping the grass, a defender walking off hands on head); on a miss, the shooter pulling up hands on head, crouching, looking up. | Auto (order) · Lab |
 | GB-4 | A caught shot: a close-up as the goalkeeper punts it deep (ball in both hands, two steps, the drop, the swing, the follow-through high), or back to the stadium camera as they roll it to a teammate. | Auto (order) · Lab |
+| GB-21 | **A goal, the moment after, stays on the stadium camera**: the reaction is immediate and in the wide view, with the crowd. The scorer wheels away toward the touchline with their arms up, the nearest teammates run to them and the rest throw their arms in the air; the side scored on sinks (one down on the grass, one turned away, the rest stood), and the goalkeeper is still finishing the dive they made, then down in the goal. Only then does the camera cut in to the celebration, live. | Auto (order) · Lab |
+| GB-22 | **The replay of a goal**, after the live celebration, marked Replay: first the strike close up in the cartoon's manner (the run on to it with the speed lines streaming, the wind-up, a burst as it is hit, the ball away with a trail): **a shot** (the swing through it), **a header** (up to meet a ball coming across, the head snapped through it) or **a tap-in** (from close in, or into an open goal: a foot stuck out to turn it in), the ball arriving along the grass off a pass, through the air off a corner, or run on to at their own feet. Then it cuts to the view from behind the net (GB-19) for the ball going in: by where the ball is, so the closer to goal it was struck the sooner the cut (a tap-in or a close header is in the net view almost at once). | Auto (order) · Lab |
 | GB-5 | **Kick-off view**: closer, on the centre circle, the two sides lined up: the referee blows with an arm up, the forward taps it back to a midfielder running onto it, the other side starts to close in. | Auto (order) · Lab |
 | GB-6 | **Shootout view**: from behind the kicker, the goalkeeper head on; every kick its own shot of the run-up, the dive and the result. | Auto (order) · Lab |
 | GB-7 | Players, referees, announcers and crowd have animal heads, of the twelve, drawn as part of the body (outlined with it) like Packing's; seen in the close-ups, the kick-offs and the shootout. In the stadium view they are too small to read. | Auto (cast) · Lab |
@@ -212,8 +214,9 @@ Five angles across the pitch decide what a shot can aim at:
 10. **Commercials** before, at half time, before extra time and before the shootout.
 11. **Ends**: the clubs change ends at half time and between the periods of extra time; the first club attacks the
     right-hand goal first. Extra time kicks off as the halves do.
-12. **The clock** runs through the close-ups and celebrations (a goal takes about 48 match seconds to the kick-off), as
-    a real match clock does; it stops only for the commercials.
+12. **The clock** runs through the close-ups, celebrations and replays (a goal takes 80 match seconds to the kick-off,
+    some eleven on screen: the reaction 1.6, the celebration about 4, the strike again 1 to 1.6, the net 2, the side
+    scored on, the desk), as a real match clock does; it stops only for the commercials.
 13. **The small players** in the stadium view are one tone each (the light kit white, the dark kit black, the
     goalkeepers dark green); the kits' patterns show in the close-ups. When both clubs play in the same tone, the
     second club changes into the other.
@@ -225,11 +228,18 @@ Five angles across the pitch decide what a shot can aim at:
     next fifth in, the centre the middle quarter. Few shots come from far out wide, and more of them miss.
 18. **Passing pays** through the press: defenders are drawn toward the ball (tuner: *Defence drawn to the ball*), and a
     pass across the pitch finds its man unmarked more often (*A pass across finds space*).
+19. **The goal's order on screen**: the ball in on the stadium camera, the reaction there, the celebration close up
+    (live), then the replay (the strike close up, the view from behind the net), the side scored on, the desk. A miss:
+    the shot, again from behind the net, then the shooter. Saves are not shown from behind the net; say if they should be.
+20. **Off the woodwork** is the picture's only: a miss is a goal kick either way (the rules do not put a rebound back
+    in play). Say if a ball off the post should stay live.
+21. **Near post, far corner** from an angle is a reading of "take the attack angle into consideration for the post
+    shots"; the goalkeeper's pick is on the same side.
 
 ## As built: the numbers the report shows
 
-With the tuner's defaults, 300 matches (`npm run report:globall 300`): 2.67 goals a match in normal time (3.14 with
-extra time); about 23 shots a match (3.1 goals, 6.2 saved, 11.5 missed, 2.3 blocked), 2 headers and 5 corners; by
+With the tuner's defaults, 300 matches (`npm run report:globall 300`): 2.65 goals a match in normal time (3.05 with
+extra time); about 23 shots a match (3.1 goals, 6.1 saved, 11.3 missed, 2.4 blocked), 2 headers and 5 corners; by
 angle 0.1 from each far side, 3.7 from left and right, 15.5 from the centre. About 380 passes a match (300 find their
-man) and about 280 faceoffs (24 tackles, 48 balls poked loose, 60 marks juked). A match runs about 16 minutes on
+man) and about 280 faceoffs (24 tackles, 48 balls poked loose, 60 marks juked). A match runs about 17 minutes on
 screen with its breaks. Blocks now bring more corners than before (about 5 a match).
