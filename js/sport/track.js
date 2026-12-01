@@ -121,10 +121,16 @@ export const CAMERAS = [
   { id: 'line', p: 3, side: 1, off: 3.5, y: 3.2, cover: [88, 14] }, // high over the start line from the infield, the main grandstand behind the cars
   { id: 'turn1', p: 21, side: 1, off: 2.5, y: 1.6, cover: [8, 24] }, // on Turn 1, the cars coming at it, then away
   { id: 'chute', p: 24, side: 1, off: 1.4, y: 0.6, cover: [19.5, 31] }, // low on the wall at the chute, panning
+  { id: 'sweeper', p: 30, side: 1, off: 3, y: 2.6, cover: [24, 36] }, // outside the Turn 2 sweeper, the cars curling away into the Neck
+  { id: 'neck', p: 38, side: -1, off: 1.6, y: 0.6, cover: [33, 43] }, // low on the wall of the Neck
   { id: 'hairpin', p: 44, side: 1, off: 2.2, y: 4.5, cover: [30, 52] }, // high over the hairpin, from inside it
   { id: 'back', p: 58, side: 1, off: 9, y: 8, cover: [46, 70] }, // wide and high on the back straight
+  { id: 'bridge', p: 64, side: 0, off: 0, y: 1.9, cover: [50, 64] }, // on the bridge, looking back down the back straight at the cars coming
   { id: 'pits', p: 61, side: -1, off: 2.6, y: 1.2, cover: [52, 64] }, // in the pit lane
   { id: 'turn4', p: 71, side: -1, off: 2.2, y: 1.6, cover: [62, 82] }, // inside Turn 4, the cars swinging round it
   { id: 'carousel', p: 83, side: 1, off: 3.5, y: 2.5, cover: [74, 96] }, // in the infield at the Carousel
+  { id: 'exit', p: 94, side: 1, off: 2.5, y: 1.4, cover: [86, 100] }, // at the Carousel's exit, looking down the home straight
 ];
+// where a static camera stands, as [progress, lateral offset] (side 0: over the road, on the bridge)
+export const camSpot = (cam) => { const [r, l] = edges(cam.p); return [cam.p, cam.side > 0 ? r + cam.off : cam.side < 0 ? l - cam.off : cam.off]; };
 export const camCovers = (cam, p) => { const q = wrap(p), [a, b] = cam.cover; return a <= b ? q >= a && q < b : q >= a || q < b; };

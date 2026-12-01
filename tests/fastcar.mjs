@@ -54,10 +54,16 @@ for (const r of races) {
 {
   const lone = scene([{ d: 93, lane: 4 }]); ok(near(at(lone, 1, 0), 95), 'FR-4 open road: +2');
   const worn = scene([{ d: 93, lane: 4, fuel: 0 }]); ok(near(at(worn, 1, 0), 94), 'FR-4 worn out: +1');
-  const rb = scene([{ d: 75, lane: 4 }, { d: 50, lane: 4 }], null, 1, { rules: { rubber: 0.5 } });
-  ok(near(at(rb, 1, 1), 52.5), 'FR-4 catching up: the rubber band\'s extra'); ok(near(at(rb, 1, 0) - 75, 2), 'FR-4 the leader gets no rubber band');
-  const capped = scene([{ d: 55.2, lane: 2 }, { d: 50, lane: 4 }], null, 1, { rules: { rubber: 3, reach: 2 } });
-  ok(at(capped, 1, 1) <= at(capped, 1, 0) - 1 + 1e-9, 'FR-4 the rubber band never takes a car past the one ahead');
+  // the tow: a car a few lengths behind another in its lane, on a straight, gains on it, only up to reach; alone, nothing
+  const tow = scene([{ d: 60, lane: 4 }, { d: 56, lane: 4 }, { d: 20, lane: 4 }]);
+  ok(near(at(tow, 1, 1) - 56, 2 + T.tow) && near(at(tow, 1, 0) - 60, 2), 'FR-14 the tow: close behind on a straight, a car gains');
+  ok(near(at(tow, 1, 2) - 20, 2), 'FR-14 a car on its own gets no tow (no catching up)');
+  const towCap = scene([{ d: 60, lane: 4 }, { d: 57.5, lane: 4 }]); ok(near(at(towCap, 1, 0) - at(towCap, 1, 1), T.reach), 'FR-14 the tow only brings it up to reach');
+  // corners: worn tyres lose corner speed; pushing (aggression) gains a little
+  const fresh = scene([{ d: 12, lane: 1 }]), old = scene([{ d: 12, lane: 1, tyre: 0.1 * T.tyreLaps * K.LAP }]);
+  ok(at(old, 1, 0) < at(fresh, 1, 0) - 0.5 && near(at(fresh, 1, 0), K.advance(12, 1, 2)), 'FP-6 fading tyres lose corner speed');
+  const hard = F.simulate(7, { n: 1, start: [{ d: 12, lane: 1 }], beats: 1, aggr: [1] }), soft = F.simulate(7, { n: 1, start: [{ d: 12, lane: 1 }], beats: 1, aggr: [0] });
+  ok(at(hard, 1, 0) > at(soft, 1, 0), 'FR-13 an aggressive driver carries more speed through a corner');
   // attacks: car 0 a cell ahead of car 1, both in lane 4
   const pass = scene([{ d: 95, lane: 4 }, { d: 94, lane: 4 }], force({ 1: { pick: 'out', cover: 'in' } }));
   ok(near(at(pass, 1, 0), 96) && near(at(pass, 1, 1), 96) && laneAt(pass, 1, 1) === 5, 'FR-5 defence wrong: the attacker comes alongside (+2, the defender +1), in the lane it picked');
@@ -114,6 +120,10 @@ for (const r of races) {
   const dr = scene([{ d: 95, lane: 4 }, { d: 94, lane: 4 }], force({ 1: { pick: 'draft', cover: 'draft' } }));
   ok(near(dr.tyre[1], full - (at(dr, 1, 1) - 94)), 'FP-1 a draft does not');
   ok(near(dr.fuel[1], T.fuelLaps * K.LAP - (at(dr, 1, 1) - 94)), 'FP-1 fuel burns with the distance');
+  // a stop: in to the box, stood still while the crew works, out
+  const stop = scene([{ d: 50, lane: 7, fuel: 1 }], null, 16), pitB = stop.events.find((e) => e.kind === 'pit')?.b;
+  let still = 0; for (let k = pitB + 2; k < stop.B && stop.S[k] === F.PITTING; k++) if (near(at(stop, k, 0), at(stop, k - 1, 0))) still++;
+  ok(pitB != null && still >= T.crewMin, `FP-3 a car stands in its box while the crew works (${still} beats)`);
   const dry = scene([{ d: 48, lane: 4, fuel: 1 }], null, 12);
   ok(near(at(dry, 2, 0) - at(dry, 1, 0), 1) && dry.events.some((e) => e.kind === 'pit'), 'FP-2 out of fuel: +1, and in at the next pit lane');
   for (const r of races) {
@@ -237,9 +247,20 @@ ok(shots.some((x) => Math.abs(x.t0 - white) < bs * 1.01 && x.why === 'last lap')
 const atFlag = shots.find((x) => flagT >= x.t0 && flagT < x.t1); ok(atFlag && atFlag.cam === 'line', 'FB-11 on the line for the chequered flag');
 let onPack = 0, all = 0; for (const x of shots) { const b = Math.min(show.r.B, Math.round(x.t0 / bs)); all += x.t1 - x.t0; if (BC.leadPack(show.r, b).includes(x.car)) onPack += x.t1 - x.t0; }
 ok(onPack / all > 0.55, `FB-9 the lead pack by default (${Math.round((100 * onPack) / all)}% of the race)`);
+// FB-9: composed static shots by default; the chase cameras for tense moments (a late fight for the lead, the last lap) and replays
+{ let stat = 0, chase = 0, all2 = 0; for (const x of shots) { if (x.cam === 'ad') continue; const d2 = x.t1 - x.t0; all2 += d2; if (K.CAMERAS.some((c) => c.id === x.cam)) stat += d2; else if (x.from == null) chase += d2; }
+  ok(stat / all2 > 0.75, `FB-9 mostly static cameras (${Math.round((100 * stat) / all2)}%)`); ok(chase / all2 < 0.12, `FB-9 the chase cameras kept for tense moments (${Math.round((100 * chase) / all2)}% outside replays)`);
+}
+// FB-22: replays: a lead change or a crash shown again from a chase camera, marked, about five seconds
+{ const reps = shots.filter((x) => x.from != null);
+  ok(reps.length > 0 && reps.every((x, k) => ['chase', 'side'].includes(x.cam) && x.from < x.t0 && x.t1 - x.t0 < 5.7 && (x.t1 - x.t0 > 4.3 || shots[shots.indexOf(x) + 1]?.why === 'crash')), 'FB-22 replays, from a chase camera, about five seconds (unless a crash cuts in)');
+  ok(reps.every((x) => show.r.events.some((e) => (e.kind === 'lead' || e.kind === 'crash') && e.b * bs >= x.from && e.b * bs <= x.from + 5)), 'FB-22 each replay shows a lead change or a crash'); }
+// FB-23: pit stops near the front on the pit lane's camera
+{ const pits = show.r.events.filter((e) => e.kind === 'pit' && BC.orderAt(show.r, e.b).indexOf(e.car) < 4);
+  ok(pits.length === 0 || shots.some((x) => x.cam === 'pits'), 'FB-23 stops near the front are shown from the pit lane'); }
 const cams = new Set(shots.map((x) => x.cam)); ok([...cams].filter((c) => K.CAMERAS.some((x) => x.id === c)).length >= 4, 'FB-7 static cameras round the track');
 ok(cams.has('chase') && cams.has('side'), 'FB-8 chase cameras, behind and alongside');
-withRules({ crashBase: 0.3 }, () => { const m = F.script(1234); const sh = BC.raceShow(m); if (sh.r.crashes) ok(sh.shots.some((x) => x.why === 'crash'), 'FB-10 a crash is cut to'); ok(sh.shots.some((x) => ['pass', 'lead', 'merge'].includes(x.why)), 'FB-10 action is cut to'); });
+withRules({ crashBase: 0.01 }, () => { const m = F.script(1234); const sh = BC.raceShow(m); if (sh.r.crashes) { ok(sh.shots.some((x) => x.why === 'crash'), 'FB-10 a crash is cut to'); ok(sh.shots.some((x) => x.cam === 'ad' && x.ads?.length === 3 && sh.r.C[Math.round(x.t0 / bs)]), 'FB-24 a commercial break under the caution'); } ok(sh.shots.some((x) => ['pass', 'lead', 'merge'].includes(x.why)), 'FB-10 action is cut to'); });
 const fill = (c) => t(c.key, { car: '7 REDLINE', car2: '12', cars: '3 & 18', turn: 'Turn 4', secs: '4.2S', n: 1 });
 ok(show.calls.every((c) => !fill(c).startsWith('tv.') && !/[{}]/.test(fill(c))), 'FB-14 every call fills in');
 ok(show.calls[0].key === 'tv.fc.green' && show.calls.some((c) => c.key === 'tv.fc.wins') && show.calls.some((c) => c.key === 'tv.fc.white'), 'FB-14 the green flag, the white flag, the winner');

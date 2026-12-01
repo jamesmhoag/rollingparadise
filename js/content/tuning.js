@@ -102,13 +102,18 @@ export const TUNING = {
   fastcar: {
     laps: 100, // laps in a race
     reach: 2, // a car this many increments or fewer behind another in its lane must attack it
-    rubber: 0.5, // extra cells a beat for a car with open road ahead (not the leader), until it is back in reach
     attackGap: 10, // beats a driver of middling aggression takes to set up its next attack (it sits in the draft between them)
     aggrEdge: 0.12, // the read leans to the more aggressive of attacker and defender: this chance per point of aggression between them
     aggrGap: 0.6, // how far an aggressive driver shortens that (and a cautious one lengthens it): at most this share either way
     readEdge: 0.65, // extra chance a defender reads the attack whatever the attacker picks (0: the guess alone)
     insideLean: 2.5, // how much attackers and defenders lean to the inside before a corner
     draftLean: 1.5, // … to the draft on a straight
+    tow: 1, // the slipstream: extra cells a beat on a straight for a car close behind another in its lane (only up to reach)
+    towReach: 8, // … close: within this many increments
+    cornerPush: 0.02, // corner speed an aggressive driver gains by pushing (a cautious one gives up as much): at most this share
+    cornerWear: 0.3, // extra tyre wear through a hard corner for a driver of middling aggression (half in a soft one; 0 at no aggression, double at full)
+    fade: 0.5, // past this share of a set's life gone, tyres start losing corner speed
+    fadeMin: 0.7, // … down to this share of it at the end of their life
     fuelLaps: 30, // laps on a full tank
     tyreLaps: 30, // laps on a set of tyres, driven clean
     tyreFight: 0.03, // laps of tyre wear for each inside or outside attack or cover, on new tyres
@@ -118,7 +123,7 @@ export const TUNING = {
     crewMax: 5, // most
     tightSlack: 2, // a tight spot: every lane taken but this many, among the cars round a fight
     tightMin: 3, // … and never fewer lanes taken than this
-    crashBase: 0.006, // chance a pass or thwart roll in a tight spot crashes, before the factors
+    crashBase: 0.0003, // chance a pass or thwart roll in a tight spot crashes, before the factors
     crashAbreast: 0.6, // … more for each car abreast beyond two
     crashTyre: 1.5, // … more on spent tyres (in proportion to the wear)
     crashHard: 2, // … times this in a hard corner
