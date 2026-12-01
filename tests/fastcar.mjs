@@ -8,7 +8,7 @@ import { DRIVERS, PATTERNS } from '../js/content/drivers.js';
 import { ANIMALS } from '../js/content/packers.js';
 import * as R from '../js/run.js';
 import * as BC from '../js/sport/fastcar-broadcast.js';
-import { fastcarChannel, qualiChannel, sightClear, camAt, wp, lockedCam } from '../js/ui/channels/fastcar.js';
+import { fastcarChannel, qualiChannel, sightClear, camAt, wp, lockedCam, blockersNow } from '../js/ui/channels/fastcar.js';
 import { onScreen } from '../js/ui/pix3d.js';
 import { screen } from '../js/ui/pix.js';
 import { t } from '../js/text.js';
@@ -330,6 +330,7 @@ for (const id of K.CIRCUIT) {
   for (const cam of K.CAMERAS) { if (cam.id === 'pits') continue;
     const at2 = camAt(cam), [a, b] = cam.cover, len = K.wrap(b - a) || 100, c = cam.pan ? null : lockedCam(cam.id); let seen = 0, framed = 0, tot = 0;
     for (let k = 0; k <= len; k += 0.5) { const p = a + k, w = K.sectionAt(p).width; for (const l of [2, Math.ceil(w / 2), w - 1]) { const pt = wp(p, K.laneLat(l), 0.12); tot++; if (sightClear(at2, pt)) seen++; const q = c && onScreen(c, pt); if (q && q[0] >= 0 && q[0] < 160 && q[1] >= 0 && q[1] < 108) framed++; } }
+    ok(!blockersNow().some((q) => { const dx = at2[0] - q.o[0], dz = at2[2] - q.o[2], u = dx * q.along[0] + dz * q.along[2], w = dx * q.across[0] + dz * q.across[2]; return u >= 0 && u <= q.len && w >= 0 && w <= q.wid && at2[1] <= q.y1; }), `FB-7 camera ${cam.id} stands clear of the stands and buildings ${tag2}`);
     ok(seen / tot >= 0.85 && (!c || framed / tot >= 0.8), `FB-7 camera ${cam.id} sees and frames its stretch (${Math.round((100 * seen) / tot)}%, ${Math.round((100 * framed) / tot)}%) ${tag2}`);
   }
   { let cov = 0; for (let p = 0; p < 100; p += 0.5) if (K.CAMERAS.some((cm) => cm.id !== 'pits' && K.camCovers(cm, p))) cov++; ok(cov === 200, `FB-7 the cameras cover the whole lap ${tag2}`); }

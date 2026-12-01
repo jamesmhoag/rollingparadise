@@ -47,7 +47,7 @@ export const TRACKS = [
       cam('turn1', 21, 1, 2.5, 1.6, 8, 24, true), // on Turn 1, turning: the cars coming at it, then away
       cam('chute', 24, 1, 1.4, 0.6, 19.5, 31, true), // low on the wall at the chute, turning with the cars
       cam('sweeper', 36, 1, 4, 3.5, 24, 35), // outside the Turn 2 sweeper, the cars curling towards it into the Neck
-      cam('neck', 44, -1, 2, 0.8, 35, 42), // low, at the end of the Neck, the cars coming down it at the camera
+      cam('neck', 44, -1, 0.8, 0.8, 35, 42), // low, at the end of the Neck, the cars coming down it at the camera
       cam('hairpin', 44, 1, 4, 6, 40, 50), // high over the hairpin, from inside it
       cam('back', 36.5, -1, 2.6, 0.45, 40.5, 54.5), // low by the track out of the hairpin, the cars going away down the back straight
       cam('bridge', 64, 0, 0, 1.9, 54, 63), // on the bridge, looking back down the back straight at the cars coming
@@ -134,7 +134,7 @@ export const TRACKS = [
       cam('t2', 45.5, 1, 2.6, 0.45, 30.5, 41.5),
       cam('back', 36.5, 1, 2.5, 2.5, 40.5, 53.5),
       cam('t3', 68.5, 1, 2.6, 0.45, 52.5, 64.5),
-      cam('drop', 59.5, 1, 1.5, 1.5, 63.5, 75.5),
+      cam('drop', 78.5, -1, 8, 3.5, 63.5, 75.5),
       cam('t4', 83.5, 1, 4, 5, 74.5, 92.5),
       cam('pits', 53, -1, 2.6, 1.2, 44, 56),
     ],
@@ -161,7 +161,7 @@ export const TRACKS = [
       cam('canyon', 60.5, 1, 1.5, 2.5, 43.5, 56.5),
       cam('canyon2', 51.5, 1, 1.2, 0.45, 55.5, 68.5),
       cam('sweeper', 68.5, -1, 8, 5, 67.5, 80.5),
-      cam('t4', 77.5, -1, 1.8, 0.45, 79.5, 92.5),
+      cam('t4', 96.5, 1, 1.8, 0.45, 79.5, 92.5),
       cam('pits', 62, -1, 2.6, 1.2, 53, 65),
     ],
   },
