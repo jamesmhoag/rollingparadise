@@ -167,20 +167,24 @@ export const TUNING = {
     runMax: 15, // most
     pressMin: 5, // fewest units a press gains, still marked
     pressMax: 10, // most
-    passFwd: 0.4, // chance an unmarked carrier passes rather than runs
+    passFwd: 0.55, // chance an unmarked carrier passes rather than runs
+    passTaste: 1.4, // how keen a marked carrier is to pass it (1: as keen as to press or juke, in midfield)
+    press: 0.35, // how far defenders are drawn toward the ball, within their place (0: they hold their shape)
+    switchPlay: 0.6, // how much a pass across the pitch cuts the chance its receiver is marked (away from the press)
     interceptFwd: 0.06, // chance a forward pass is intercepted, from your own goal line
     interceptDepth: 0.16, // … more by this the further up the field it is played (into the defence)
     interceptBack: 0.06, // chance a pass back or square, under a mark, is intercepted
     backRelief: 0.55, // a pass back takes the pressure off: the chance the receiver is marked is this share of usual
     looseDef: 0.58, // chance the defending side wins a loose ball
     shootRange: 32, // furthest out (units from goal) anyone shoots, but rarely
-    shootBox: 0.22, // chance an unmarked carrier in the penalty box shoots
+    shootBox: 0.18, // chance an unmarked carrier in the penalty box shoots
     missBase: 0.25, // chance a shot misses (wide or over) from on the goal line
     missPer: 0.022, // … more for each unit further out
     headerMiss: 0.15, // … more for a header
+    angleMiss: 0.12, // … more from a tight angle out wide (where only the far post and far corner are open)
     blockErr: 0.12, // how often a shooter picks a target a defender is covering, against an open one
     coverMax: 4, // most targets defenders can take away from a shot from the centre (at least two stay open)
-    keeperRead: 0.66, // extra chance the goalkeeper reads the target whatever the guess
+    keeperRead: 0.71, // extra chance the goalkeeper reads the target whatever the guess
     catch: 0.45, // share of saves caught (the rest parried out for a corner)
     blockCorner: 0.65, // share of blocked shots knocked out for a corner (the rest loose)
     clearDef: 0.7, // chance the defence wins the ball when a corner is headed clear
@@ -191,7 +195,7 @@ export const TUNING = {
     puntWin: 0.5, // chance the punting side wins the punt where it lands
     penMiss: 0.1, // chance a penalty misses
     penSave: 1 / 6, // chance a penalty on target is saved
-    restGoal: 48, // match seconds after a goal before the kick-off (the celebration)
+    restGoal: 66, // match seconds after a goal before the kick-off (the celebration)
     restShot: 14, // … after a shot (the reaction)
     pace: 1, // playback speed of the broadcast
     // the odds (run.js, globallPrice): from form and the records

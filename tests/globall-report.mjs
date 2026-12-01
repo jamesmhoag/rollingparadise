@@ -11,6 +11,8 @@ for (let k = 1; k <= N; k++) {
   for (const e of m.ev) {
     if (e.act === 'shot') { add('shots'); add(`shot.${e.res}`); if (e.header) add('headers'); }
     if (e.act === 'corner') add('corners');
+    if (e.act === 'pass' || (e.act === 'face' && e.c === 'pass')) { add('passes'); if (e.res === 'pass') add('passes.made'); }
+    if (e.act === 'shot' && e.s0) add(`angle.${G.ANGLES[G.angleOf(e.s0.y)]}`);
     if (e.act === 'face') { add('faceoffs'); add(`face.${e.res}`); }
   }
   add(`end.${m.end}`); if (m.winner === 0) add('club0');
@@ -20,6 +22,7 @@ const per = (k) => ((sum[k] || 0) / N).toFixed(2), pc = (k) => `${(((sum[k] || 0
 console.log(`Globall, ${N} matches`);
 console.log(`goals a match ${per('reg')} in normal time (${per('goals')} with extra time)`);
 console.log(`shots ${per('shots')}: goals ${per('shot.goal')}, saved ${(((sum['shot.caught'] || 0) + (sum['shot.parried'] || 0)) / N).toFixed(2)}, missed ${per('shot.miss')}, blocked ${per('shot.blocked')}; headers ${per('headers')}`);
+console.log(`passes ${per('passes')} (${per('passes.made')} found their man); shots by angle ${G.ANGLES.map((a) => `${a} ${per(`angle.${a}`)}`).join(', ')}`);
 console.log(`corners ${per('corners')}; faceoffs ${per('faceoffs')} (tackled ${per('face.tackled')}, poked ${per('face.poked')}, dodged ${per('face.dodged')})`);
 console.log(`settled in normal time ${pc('end.reg')}, in extra time ${pc('end.et')}, on penalties ${pc('end.pens')}; the first club wins ${pc('club0')}`);
 console.log(`goals in normal time: ${Object.keys(goals).sort((a, b) => a - b).map((g) => `${g}: ${goals[g]}`).join('  ')}`);

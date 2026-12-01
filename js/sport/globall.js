@@ -24,12 +24,17 @@ const HOME = [[4, 0.5], [22, 0.14], [20, 0.38], [20, 0.62], [22, 0.86], [44, 0.1
 export const CARRY = ['pass', 'press', 'juke'], MARK = ['tackle', 'chase', 'poke'];
 export const BEATS = { tackle: 'press', chase: 'juke', poke: 'pass' };
 const COUNTER = { press: 'tackle', juke: 'chase', pass: 'poke' };
-// the shot's six targets: from a side only the post and corner ones are open
+// the shot's six targets: from a side only the post and corner ones are open; from a tight angle out wide, only the far
+// post and the far corner
 export const TARGETS = ['highPost', 'lowPost', 'highCorner', 'lowCorner', 'high', 'legs'];
 export const SIDE_TARGETS = TARGETS.slice(0, 4);
+export const FAR_TARGETS = ['farPost', 'farCorner'];
 export const CROSSES = ['near', 'spot', 'far'];
 export const laneOf = (y) => (y < 1 / 3 ? 0 : y < 2 / 3 ? 1 : 2); // 0 left, 1 centre, 2 right
-export const targetsFrom = (y) => (laneOf(y) === 1 ? TARGETS : SIDE_TARGETS);
+// the five angles a shot is taken from: far left, left, centre, right, far right
+export const ANGLES = ['farLeft', 'left', 'centre', 'right', 'farRight'];
+export const angleOf = (y) => (y < 0.16 ? 0 : y < 0.38 ? 1 : y < 0.62 ? 2 : y < 0.84 ? 3 : 4);
+export const targetsFrom = (y) => [FAR_TARGETS, SIDE_TARGETS, TARGETS, SIDE_TARGETS, FAR_TARGETS][angleOf(y)];
 // the shootout's order: the forwards, the midfielders, the defenders, the goalkeeper eleventh
 export const PEN_ORDER = [9, 10, 5, 6, 7, 8, 1, 2, 3, 4, 0];
 export const PHASES = ['1H', '2H', 'ET1', 'ET2'];
@@ -42,8 +47,11 @@ export const attacksRight = (team, ph) => (team === 0) === (ph % 2 === 0);
 // (it has the ball) or not: each holds its place in the shape, moving up with the ball and back without it
 export function homeOf(i, bx, by, attacking) {
   const [hx, hy] = HOME[i], role = FORMATION[i], [lo, hi] = RANGE[role], gk = role === 'gk';
-  const x = clamp(hx + (bx - 50) * (gk ? 0.12 : 0.55) + (attacking ? 9 : -7) * (gk ? 0.2 : 1), lo, hi);
-  return [x, clamp(hy + (by - 0.5) * (gk ? 0.3 : 0.35), 0.04, 0.96)];
+  let x = hx + (bx - 50) * (gk ? 0.12 : 0.55) + (attacking ? 9 : -7) * (gk ? 0.2 : 1), y = hy + (by - 0.5) * (gk ? 0.3 : 0.35);
+  // without the ball, everyone is drawn toward it, as far as their place allows: the side of the pitch the ball is on
+  // fills up, and the far side opens (a pass across it beats the press, markChance below)
+  if (!attacking && !gk) { const pull = G().press; x += (bx - x) * pull * 0.35; y += (by - y) * pull; }
+  return [clamp(x, lo, hi), clamp(y, 0.04, 0.96)];
 }
 // the player of a side nearest a point (in that side's frame), but those left out
 const dist = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * 60);
@@ -56,14 +64,14 @@ export function nearest(bx, by, attacking, pt, out = []) {
 const markerFor = (x, y) => nearest(100 - x, 1 - y, false, [100 - x, 1 - y], 100 - x < 14 ? [] : [0]);
 export const markChance = (x) => clamp(G().markBase + (G().markDepth * x) / 100, 0, 0.97);
 // a carrier's taste for each move, by where they are: deep, pass it about; near the box, take people on
-const carryTaste = (x) => (x < 35 ? { pass: 2.2, press: 1, juke: 0.8 } : x > 70 ? { pass: 0.7, press: 1.2, juke: 1.4 } : { pass: 1, press: 1, juke: 1 });
+const carryTaste = (x) => { const p = G().passTaste; return x < 35 ? { pass: 2.4 * p, press: 1, juke: 0.8 } : x > 70 ? { pass: 0.8 * p, press: 1.2, juke: 1.4 } : { pass: 1.4 * p, press: 1, juke: 1 }; };
 // how keen an unmarked carrier is to shoot from d units out (nobody from beyond the range, a few from its edge)
 export function shootChance(d, y, role) {
-  const T = G(), r = { gk: 0, df: 0.3, mf: 1, fw: 1.3 }[role] ?? 1, lane = laneOf(y) === 1 ? 1 : 0.75;
+  const T = G(), r = { gk: 0, df: 0.3, mf: 1, fw: 1.3 }[role] ?? 1, lane = [0.35, 0.75, 1, 0.75, 0.35][angleOf(y)];
   if (d > T.shootRange) return 0;
   return clamp((d <= 16 ? T.shootBox : T.shootBox * Math.pow((T.shootRange - d) / (T.shootRange - 16), 2) * 0.35) * r * lane, 0, 0.95);
 }
-export const missChance = (d, header = false) => clamp(G().missBase + G().missPer * d + (header ? G().headerMiss : 0), 0, 0.92);
+export const missChance = (d, header = false, y = 0.5) => clamp(G().missBase + G().missPer * d + (header ? G().headerMiss : 0) + (FAR_TARGETS === targetsFrom(y) ? G().angleMiss : 0), 0, 0.92);
 // a strength from a chance to win: 0 at evens, ±1 at certain
 export const strengthOf = (p) => clamp((p - 0.5) * 2, -1, 1);
 
@@ -82,6 +90,8 @@ export function simulate(seed, s = [0, 0]) {
   };
   const span = (a, b) => a + rng.next() * (b - a);
   const marked = (team, x, y, k = 1) => (rng.chance(markChance(x) * k) ? markerFor(x, y) : -1);
+  // a pass across the pitch, away from where the defence has been drawn, finds a player in space
+  const across = (y0, y1) => clamp(1 - T.switchPlay * Math.abs(y1 - y0) * 2, 0.15, 1);
   // the ball to the other side at (x, y) in the side that had it's frame
   const turn = (team, who, x, y, k = 0.5) => ({ team: 1 - team, who, x: 100 - x, y: 1 - y, mk: marked(1 - team, 100 - x, 1 - y, k) });
   // a loose ball at (x, y) in `team`'s frame: the other side wins it `def` of the time; the nearest player gets it
@@ -95,7 +105,7 @@ export function simulate(seed, s = [0, 0]) {
   function shot(o = {}) {
     const { team, who, x, y } = st, d = 100 - x, def = 1 - team, viable = targetsFrom(y);
     const e = { team, who, res: '', header: !!o.header, open: !!o.open, target: null, dive: null, covered: [] };
-    if (rng.chance(missChance(d, o.header) * (o.open ? 0.5 : 1))) {
+    if (rng.chance(missChance(d, o.header, y) * (o.open ? 0.5 : 1))) {
       e.res = 'miss'; e.target = rng.chance(0.5) ? 'wide' : 'over';
       const p = push('shot', span(8, 11) + T.restShot, null, e); p.rest = T.restShot; restart = { kind: 'goalkick', team: def }; return;
     }
@@ -122,7 +132,7 @@ export function simulate(seed, s = [0, 0]) {
     if (st.open) return shot({ open: true });
     if (rng.chance(shootChance(100 - x, y, role))) return shot();
     if (x < 88 && rng.chance(T.passFwd)) { // a pass, forward: it can still be cut out
-      const x2 = clamp(x + span(10, 24), x + 4, 95), y2 = clamp(y + (rng.next() - 0.5) * 0.6, 0.06, 0.94), to = nearest(x2, y2, true, [x2, y2], [who, 0]);
+      const x2 = clamp(x + span(10, 24), x + 4, 95), y2 = clamp(y + (rng.next() - 0.5) * 0.9, 0.06, 0.94), to = nearest(x2, y2, true, [x2, y2], [who, 0]);
       if (rng.chance(T.interceptFwd + (T.interceptDepth * x2) / 100)) {
         const by = nearest(100 - x2, 1 - y2, false, [100 - x2, 1 - y2], [0]);
         return push('pass', span(3, 6), turn(team, by, x2, y2), { res: 'intercept', to, by, tx: x2, ty: y2 });
@@ -133,7 +143,7 @@ export function simulate(seed, s = [0, 0]) {
         if (won) keeperBall(1 - team);
         return;
       }
-      return push('pass', span(6, 10), { team, who: to, x: x2, y: y2, mk: marked(team, x2, y2) }, { res: 'pass', to });
+      return push('pass', span(6, 10), { team, who: to, x: x2, y: y2, mk: marked(team, x2, y2, across(y, y2)) }, { res: 'pass', to });
     }
     const x2 = Math.min(97, x + span(T.runMin, T.runMax)), y2 = clamp(y + (0.5 - y) * (x2 > 70 ? 0.3 : 0.1) + (rng.next() - 0.5) * 0.12, 0.05, 0.95);
     push('run', span(9, 15), { team, who, x: x2, y: y2, mk: marked(team, x2, y2) });
@@ -147,15 +157,15 @@ export function simulate(seed, s = [0, 0]) {
     const o = { c, m, res: '' }, dt = span(7, 13);
     if (c === 'pass') {
       if (m === 'poke') { o.res = 'poked'; push('face', dt, null, o); return loose(team, x, y, T.looseDef, 'poke'); }
-      const x2 = clamp(x - span(4, 12), 2, 97), y2 = clamp(y + (rng.next() - 0.5) * 0.5, 0.05, 0.95), to = nearest(x2, y2, true, [x2, y2], [who]);
+      const x2 = clamp(x - span(4, 12), 2, 97), y2 = clamp(y + (rng.next() - 0.5) * 0.8, 0.05, 0.95), to = nearest(x2, y2, true, [x2, y2], [who]);
       if (rng.chance(T.interceptBack)) { const by = nearest(100 - x2, 1 - y2, false, [100 - x2, 1 - y2], [0, mk]); return push('face', dt, turn(team, by, x2, y2), { ...o, res: 'intercept', to, by, tx: x2, ty: y2 }); }
-      return push('face', dt, { team, who: to, x: x2, y: y2, mk: marked(team, x2, y2, T.backRelief) }, { ...o, res: 'pass', to });
+      return push('face', dt, { team, who: to, x: x2, y: y2, mk: marked(team, x2, y2, T.backRelief * across(y, y2)) }, { ...o, res: 'pass', to });
     }
     if (c === 'press') {
       if (m === 'tackle') return push('face', dt, turn(team, mk, x, y), { ...o, res: 'tackled' });
       return push('face', dt, { team, who, x: Math.max(x, Math.min(97, x + span(T.pressMin, T.pressMax))), y, mk }, { ...o, res: 'press' });
     }
-    if (m === 'chase') return push('face', dt, { team, who, x: Math.min(97, x + 1), y, mk }, { ...o, res: 'chased' });
+    if (m === 'chase') return push('face', dt, { team, who, x: Math.max(x, Math.min(97, x + span(0.5, 2))), y: clamp(y + (rng.next() - 0.5) * 0.12, 0.05, 0.95), mk }, { ...o, res: 'chased' }); // (jostled, a little ground)
     return push('face', dt, { team, who, x: Math.min(97, x + span(2, 5)), y: clamp(y + (0.5 - y) * 0.35, 0.05, 0.95), mk: -1 }, { ...o, res: 'dodged' });
   }
   function corner({ team, y }) {
@@ -235,11 +245,11 @@ export const globChances = (s, seed = 1, N = 240) => sampleChances(simulate, glo
 // attacking right in the first half); call (the line under the bar from here on: { key, team, who }), hype (0 … 1),
 // cheer (which club's end is up), ref (the referee's signal).
 const WON = { reg: 'tv.gl.won.reg', et: 'tv.gl.won.et', pens: 'tv.gl.won.pens' }, PEN_CALL = { goal: 'tv.gl.call.pen.goal', saved: 'tv.gl.call.pen.saved', miss: 'tv.gl.call.pen.miss' };
-export const PRE_SECS = 8, WALK_SECS = 6, KICKOFF_SECS = 3.2, DESK_SECS = 2.4;
+export const PRE_SECS = 8, WALK_SECS = 6, KICKOFF_SECS = 3.2, DESK_SECS = 2.4, NET_SECS = 1.5;
 // where a target sits in the goal mouth: across (0 the left post … 1 the right, from the shooter) and up (0 the bar …
 // 1 the ground); `side` says which post the shooter went for
 export function targetAt(tg, side) {
-  const [a, up] = { highPost: [0.9, 0.35], lowPost: [0.93, 0.82], highCorner: [0.8, 0.1], lowCorner: [0.8, 0.92], high: [0.5, 0.08], legs: [0.5, 0.92], wide: [1.18, 0.5], over: [0.6, -0.4] }[tg] ?? [0.5, 0.5];
+  const [a, up] = { highPost: [0.9, 0.35], lowPost: [0.93, 0.82], highCorner: [0.8, 0.1], lowCorner: [0.8, 0.92], high: [0.5, 0.08], legs: [0.5, 0.92], wide: [1.18, 0.5], over: [0.6, -0.4], farPost: [0.92, 0.5], farCorner: [0.84, 0.12] }[tg] ?? [0.5, 0.5];
   return [side ? a : 1 - a, up];
 }
 // the pitch coordinates of a point in a side's frame, in a phase
@@ -278,21 +288,26 @@ export function broadcast(m) {
     if (e.act === 'kickoff') { play(e, 'kickoff', live, { scene: 'kickoff', ref: 'whistle', hype: 0.5, call: { key: 'tv.gl.call.kickoff', team: s0.team }, ball: ball(e, s0, s1) }); last = beats.at(-1).ball; continue; }
     if (e.act === 'shot') {
       const g = goalOf(e.team, e.ph), side = rng.int(2), [ax, ay] = absOf(e.team, e.ph, s0.x, s0.y), [ac, up] = targetAt(e.target, side);
-      const gy = 0.5 + (ac - 0.5) * 0.14 * (g ? 1 : -1), to = e.res === 'blocked' ? [ax + (g ? 3 : -3), ay] : e.res === 'caught' ? [g ? 98 : 2, gy] : e.res === 'parried' ? [g ? 99.5 : 0.5, gy < 0.5 ? gy - 0.16 : gy + 0.16] : [g, gy];
+      // (the far post and far corner are the ones away from the shooter's side)
+      const far = FAR_TARGETS.includes(e.target), gy = far ? 0.5 + (ay < 0.5 ? 1 : -1) * (e.target === 'farPost' ? 0.05 : 0.042) : 0.5 + (ac - 0.5) * 0.14 * (g ? 1 : -1);
+      // a goal goes in over the line and into the net, which takes the pace off it (ball[2] past the line, net: true)
+      const to = e.res === 'blocked' ? [ax + (g ? 3 : -3), ay] : e.res === 'caught' ? [g ? 98 : 2, gy] : e.res === 'parried' ? [g ? 99.5 : 0.5, gy < 0.5 ? gy - 0.16 : gy + 0.16] : e.res === 'goal' ? [g + (g ? 2.3 : -2.3), gy] : [g, gy];
       const said = e.res === 'goal' ? { key: e.open ? 'tv.gl.call.open' : 'tv.gl.call.scores', team: e.team, who: e.who }
         : e.res === 'miss' ? { key: e.target === 'wide' ? 'tv.gl.call.wide' : 'tv.gl.call.over', team: e.team, who: e.who }
         : e.res === 'blocked' ? { key: 'tv.gl.call.blocked', team: 1 - e.team, who: e.by }
         : { key: 'tv.gl.call.saved', team: 1 - e.team, who: 0 };
-      if (e.res === 'goal') score = e.score.slice();
-      play(e, 'shot', live, { ball: [ax, ay, to[0], to[1], e.target === 'over' ? 12 : e.header ? 3 : 4 + (1 - up) * 4], up, side, hype: e.res === 'goal' ? 1 : 0.85, cheer: e.res === 'goal' ? e.team : 1 - e.team, call: said });
+      play(e, 'shot', live, { ball: [ax, ay, to[0], to[1], e.target === 'over' ? 12 : e.header ? 3 : 4 + (1 - up) * 4], up, side, net: e.res === 'goal', line: g, hype: e.res === 'goal' ? 1 : 0.85, cheer: e.res === 'goal' ? e.team : 1 - e.team, call: said });
       last = beats.at(-1).ball;
+      if (e.res === 'goal') { score = e.score.slice(); beats.at(-1).call = null; call = said; } // (the score and the call go up as it hits the net: from the celebration on)
       // the close-up after every shot: on a goal the scorers celebrate (and the announcers at the desk); on a miss the
       // shooter's frustration; a save, the goalkeeper (punting it, or back to the stadium for the roll)
       const rest = e.rest; let used = 0;
       if (e.res === 'goal') {
-        const how = rng.pick(['slide', 'naruto', 'flag', 'fists']), d = Math.min(rest * 0.62, 4.8 * T.rate);
+        // (first the net taking the ball, from behind the goal; then the celebration, the side scored on, the desk)
+        const how = rng.pick(['slide', 'naruto', 'flag', 'fists']), nd = Math.min(rest * 0.2, NET_SECS * T.rate), d = Math.max(rest * 0.4, rest - nd - (2 + DESK_SECS * 0.6) * T.rate);
+        play(e, 'netcam', nd, { scene: 'net', side, hype: 1, cheer: e.team }); used += nd;
         play(e, 'celebrate', d, { scene: 'close', close: how, team: e.team, who: e.who, hype: 1, cheer: e.team }); used += d;
-        const fr = Math.min(rest - used - DESK_SECS * T.rate, 2 * T.rate); if (fr > 0) { play(e, 'gutted', fr, { scene: 'close', close: 'gutted', team: 1 - e.team, who: 0, hype: 0.8, cheer: e.team }); used += fr; }
+        const fr = Math.min(rest - used - DESK_SECS * 0.5 * T.rate, 2 * T.rate); if (fr > 0) { play(e, 'gutted', fr, { scene: 'close', close: 'gutted', team: 1 - e.team, who: 0, hype: 0.8, cheer: e.team }); used += fr; }
         if (rest - used > 0) play(e, 'react', rest - used, { scene: 'desk', hype: 1, cheer: e.team });
       } else if (e.res === 'miss') {
         play(e, 'gutted', rest, { scene: 'close', close: rng.pick(['head', 'squat']), team: e.team, who: e.who, hype: 0.6 });
@@ -339,7 +354,7 @@ export function highlights(bc) {
   const B = bc.beats, out = [];
   B.forEach((b, i) => {
     if (b.kind !== 'shot' || b.e.res !== 'goal') return;
-    let n = i + 1; while (n < B.length - 1 && B[n].kind === 'celebrate') n++;
+    let n = i + 1; while (n < B.length - 1 && (B[n].kind === 'celebrate' || B[n].kind === 'netcam')) n++;
     out.push({ t0: Math.max(B[i - 1]?.t ?? b.t, b.t - 2.5), t1: B[n].t, team: b.e.team });
   });
   return out;

@@ -47,6 +47,7 @@ pitch, moving up with possession and back without it.
 | --- | --- | --- |
 | GP-1 | Every player stays in their position's range, advancing as their team has the ball and retreating as it loses it, holding a shape (lines, and left / centre / right). | Auto |
 | GP-2 | The nearest defending player, of any position, goes to **mark** the ball carrier. | Auto |
+| GP-4 | Without the ball, everyone is drawn toward it as far as their place allows: the side of the pitch the ball is on fills up and the far side opens. | Auto |
 | GP-3 | Midfielders and forwards can shoot; defenders can, rarely; the goalkeeper never does (but in a shootout, GR-24). | Auto |
 
 ### The clubs
@@ -82,6 +83,7 @@ carrier's; against the other two, the carrier's move goes through.
 | GR-3 | A marked carrier cannot shoot. | Auto |
 | GR-4 | **Passing marked**: the ball goes back (or square) to the closest teammate. Any defender near the line of the pass may intercept it. | Auto |
 | GR-5 | **A loose ball** (poked, or a shot blocked) goes to the nearest player, either team, by a short scramble. | Auto |
+| GR-25 | **Passing pays**: carriers pass a lot (marked or not), and a pass across the pitch, away from where the defence has been drawn (GP-4), is less likely to find its receiver marked than a short one. | Auto |
 | GR-6 | The picks lean to the situation (pass more when deep in their own half, juke and press more near the box; markers poke more where passes are likely), never always the same. | Auto (spread) |
 
 ### Unmarked: run, pass or shoot
@@ -97,16 +99,19 @@ carrier's; against the other two, the carrier's move goes through.
 The goal has **six targets**: **high post, low post, high corner, low corner, high** (over the keeper) and **between
 the legs**.
 
+Five angles across the pitch decide what a shot can aim at:
+
 | Shooting from | Targets open |
 | --- | --- |
+| Far left or far right (a tight angle) | 2: the far post and the far corner |
 | Left or right | 4: high post, low post, high corner, low corner |
 | Centre | All 6, less any that defenders in front take away |
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| GR-10 | A shot first rolls to **miss** (wide or over), more likely the further out. A miss is a **goal kick** (GR-15). | Auto |
+| GR-10 | A shot first rolls to **miss** (wide or over), more likely the further out and from a tight angle. A miss is a **goal kick** (GR-15). | Auto |
 | GR-11 | On target, the shooter picks one of the open targets and the goalkeeper picks one at the same time: the same one is a **save**; any other is a **goal**. | Auto |
-| GR-12 | From left or right only four targets are open; from the centre all six, but each defender between the shooter and the goal takes one away (they can leave as few as two). The centre has the most targets and the most defenders. | Auto |
+| GR-12 | From far out wide only the far post and the far corner; from left or right only four targets are open; from the centre all six, but each defender between the shooter and the goal takes one away (they can leave as few as two). The centre has the most targets and the most defenders. | Auto |
 | GR-13 | A shot at a target a defender is covering is **blocked**: knocked out for a corner (GR-16), or loose. | Auto |
 | GR-14 | A save is a **catch** (the goalkeeper's ball, GR-18) or a **parry** knocked out for a corner (GR-16). | Auto |
 | GR-15 | **Goal kick**: the goalkeeper passes, unmarked and uncontested, to a defender. | Auto |
@@ -155,12 +160,14 @@ the legs**.
 | --- | --- | --- |
 | GB-1 | **The stadium camera**: one locked perspective from high in the main stand, never changing its angle; it slides along to follow the ball from goal to goal. | Lab |
 | GB-2 | In the stadium view the players are small and plain (a few pixels, the two kits light and dark, the keepers marked out), but the ball is always visible, and the players round it suggest every verb: dribbling, passing, juking, pressing, tackling, chasing, poking, intercepting, shooting, saving, heading. | Lab |
-| GB-3 | **Close-ups** after every shot: on a goal, the scorers celebrating (a knee slide, a running-arms-back sprint, a duck under the corner flag, fists), the other side's frustration; on a miss, the shooter's frustration. | Auto (order) · Lab |
-| GB-4 | A caught shot: a close-up as the goalkeeper punts it deep, or back to the stadium camera as they roll it to a teammate. | Auto (order) · Lab |
-| GB-5 | **Kick-off view**: closer, on the centre circle, the two sides lined up. | Auto (order) · Lab |
+| GB-19 | **A goal sinks into the net**: on the stadium camera the ball crosses the line, the net takes most of its pace, it drops and rolls a touch back out, the mesh drawn over it with a bulge behind; then a shot from behind the goal: the ball comes at the camera, the net balloons toward us and springs back, and the ball drops. | Auto (order) · Lab |
+| GB-3 | **Close-ups** after every shot, shot as a broadcast's handheld camera runs with the player (the out-of-focus crowd, the boards and the mown stripes sliding past behind, settling as they stop), the players big and in full kit (shirt, shorts, socks, boots), animated a frame at a time with four-frame running cycles: on a goal, the scorers celebrating (the knee slide: run in, drop, slide leaning back with arms flung wide, then the roar; the arms-back sprint; the duck under the corner flag; the leap with both fists, then square on arms wide), teammates running in to grab them; the other side's frustration (the goalkeeper sat in the goal slapping the grass, a defender walking off hands on head); on a miss, the shooter pulling up hands on head, crouching, looking up. | Auto (order) · Lab |
+| GB-4 | A caught shot: a close-up as the goalkeeper punts it deep (ball in both hands, two steps, the drop, the swing, the follow-through high), or back to the stadium camera as they roll it to a teammate. | Auto (order) · Lab |
+| GB-5 | **Kick-off view**: closer, on the centre circle, the two sides lined up: the referee blows with an arm up, the forward taps it back to a midfielder running onto it, the other side starts to close in. | Auto (order) · Lab |
 | GB-6 | **Shootout view**: from behind the kicker, the goalkeeper head on; every kick its own shot of the run-up, the dive and the result. | Auto (order) · Lab |
 | GB-7 | Players, referees, announcers and crowd have animal heads, of the twelve, drawn as part of the body (outlined with it) like Packing's; seen in the close-ups, the kick-offs and the shootout. In the stadium view they are too small to read. | Auto (cast) · Lab |
 | GB-8 | Transitions between poses animate in a few low-res frames; nobody is ever still. | Lab |
+| GB-20 | **The game flows**: on the stadium camera nobody stops dead between plays; each player's run carries its speed from one play into the next (a mark won or lost runs straight on), and the ball at a dribbler's feet runs on with them. | Lab |
 
 ### The match, start to finish
 
@@ -211,13 +218,17 @@ the legs**.
 15. **The highlights** in the studio show are the goals: a moment before the shot through the celebration.
 16. **Through balls into the box** bring the goalkeeper out (22% of them); beaten, the attacker has an open goal that
     only a miss can stop.
+17. **The far angles**: far left and far right are the outer sixth of the pitch's width on each side, left and right the
+    next fifth in, the centre the middle quarter. Few shots come from far out wide, and more of them miss.
+18. **Passing pays** through the press: defenders are drawn toward the ball (tuner: *Defence drawn to the ball*), and a
+    pass across the pitch finds its man unmarked more often (*A pass across finds space*).
 
 ## As built: the numbers the report shows
 
-With the tuner's defaults, 400 matches (`npm run report:globall 400`): 2.73 goals a match in normal time (3.15 with
-extra time); about 14 shots a match (3.2 goals, 4.7 saved, 6 missed, 0.3 blocked), 1.1 headers and 2.8 corners;
-about 325 faceoffs (37 tackles, 35 balls poked loose, 73 marks juked). 76% of matches are settled in normal time, 15%
-in extra time and 8.5% on penalties; the first club wins 50.5% (a coin flip by default). Goals in normal time run 0–8,
-most often 2 or 3. A match runs about 16 minutes on screen with its breaks (14–24, the long ones going to penalties).
-Corners come only from blocks and parried saves, so there are fewer than in real football: say if wide shots or
-cleared crosses should go out for corners too.
+With the tuner's defaults, 400 matches (`npm run report:globall 400`): 2.80 goals a match in normal time (3.17 with
+extra time); about 13 shots a match (3.2 goals, 4.5 saved, 5.4 missed, 0.2 blocked), 1 header and 2.6 corners; by
+angle 0.5 from each far side, 2.7 from left and right, 6.8 from the centre. About 237 passes a match (158 find their
+man) and about 300 faceoffs (24 tackles, 57 balls poked loose, 62 marks juked). 75% of matches are settled in normal
+time, 17% in extra time and 8% on penalties; the first club wins 47% (a coin flip by default). A match runs about 17
+minutes on screen with its breaks (14–25, the long ones going to penalties). Corners come only from blocks and parried
+saves, so there are fewer than in real football: say if wide shots or cleared crosses should go out for corners too.

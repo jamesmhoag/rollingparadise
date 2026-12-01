@@ -53,7 +53,8 @@ export const textWidth = (str, sc = 1) => String(str).length * 4 * sc - sc;
 // Eleven joints, facing right, feet at y 0: head, neck, hip, then the far arm (elbow, hand), the near arm, the far leg
 // (knee, foot) and the near leg. A figure about 21 pixels tall.
 export const HEAD = 0, NECK = 1, HIP = 2, EB = 3, HB = 4, EF = 5, HF = 6, KB = 7, FB = 8, KF = 9, FF = 10;
-// look: { skin, suit, legs, hair, shoes }: the colours of each part; the outline is black. z: how big (1: 21 pixels tall;
+// look: { skin, suit, legs, hair, shoes, sleeve, thigh }: the colours of each part (sleeve: the upper arm, skin if not
+// given; thigh: the upper leg, the suit if not given, as shorts); the outline is black. z: how big (1: 21 pixels tall;
 // the joints are placed at that size already, z sets how thick the limbs are drawn). head: the figure's own head, as
 // pixels [dx, dy, colour] around the head joint (an animal's, see ui/channels); without one, a round human head. The
 // head is part of the body: outlined with it (or not: headOutline false, for a head shaded in its own pixels), drawn
@@ -79,7 +80,7 @@ export function figure(scr, j, look, z = 1, head = null, headOutline = true, vie
   const ring = () => { for (const [dx, dy, c] of head) if (c !== K) for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K); }; // (black details are outline already)
   if (head && headOutline) ring(); else scr.disc(hx, hy, hr + 1, K);
   const limb = ([e, hnd, root], far) => {
-    const arm = root === NECK, upper = arm ? look.skin : look.suit, lower = arm ? look.skin : look.legs, dim = far && !wide;
+    const arm = root === NECK, upper = arm ? look.sleeve ?? look.skin : look.thigh ?? look.suit, lower = arm ? look.skin : look.legs, dim = far && !wide;
     seg(rootOf(e, root), j[e], dim && upper === W ? E : upper, th); seg(j[e], j[hnd], dim && lower === W ? E : lower, th);
     if (!arm && look.shoes != null) scr.rect(j[hnd][0] - 1, j[hnd][1] - 1, th, th, look.shoes);
   };

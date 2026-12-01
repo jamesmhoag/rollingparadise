@@ -20,7 +20,9 @@ ok(D.SPORTS.some((s) => s.id === 'globall' && s.name === 'Globall') && !D.SPORTS
 ok(R.tvGame('globall') && R.marketsOf('globall').join() === 'win,reg,by2' && ['reg', 'by2'].every((m) => named(`floor.col.${m}`) && named(`run.market.${m}`)), 'GL-0 Globall plays on the TV, with its three bets named');
 
 // GF-2, GR-12: from a side four targets, from the centre all six
-ok(G.targetsFrom(0.1).length === 4 && G.targetsFrom(0.9).length === 4 && G.targetsFrom(0.5).length === 6, 'GR-12 four targets from a side, six from the centre');
+ok(G.ANGLES.length === 5 && G.targetsFrom(0.3).length === 4 && G.targetsFrom(0.7).length === 4 && G.targetsFrom(0.5).length === 6, 'GR-12 four targets from left or right, six from the centre');
+ok([0.05, 0.95].every((y) => G.targetsFrom(y).join() === 'farPost,farCorner'), 'GR-12 from far out wide, only the far post and the far corner');
+ok(G.missChance(10, false, 0.05) > G.missChance(10, false, 0.5), 'GR-10 a tight angle misses more');
 ok(G.SIDE_TARGETS.every((x) => /Post|Corner/.test(x)) && G.TARGETS.includes('high') && G.TARGETS.includes('legs'), 'GR-12 the side targets are the posts and corners');
 
 // GP-1: everyone holds their position's range, moving up with the ball and back without it
@@ -49,6 +51,13 @@ ok(faces.every((e) => (RES[`${e.c},${e.m}`] ? e.res === RES[`${e.c},${e.m}`] : [
 ok(faces.filter((e) => e.res === 'press').every((e) => e.s1.mk === e.s0.mk && e.s1.x >= e.s0.x) && faces.filter((e) => e.res === 'dodged').every((e) => e.s1.mk === -1), 'GR-2 a press gains ground and stays marked; a juke shakes the mark');
 ok(faces.filter((e) => e.res === 'tackled').every((e) => e.s1.team !== e.s0.team && e.s1.who === e.s0.mk), 'GR-1 a tackle gives the marker the ball');
 ok(faces.filter((e) => e.res === 'pass').every((e) => e.s1.x <= e.s0.x && e.s1.team === e.s0.team), 'GR-4 a pass under a mark goes back');
+// GR-25: passing pays: a pass across the pitch finds its man in space more often than a short one
+{ const passes = plays.filter((e) => e.res === 'pass' && (e.act === 'pass' || e.act === 'face')), free = (xs) => xs.filter((e) => e.s1.mk === -1).length / Math.max(1, xs.length);
+  const wide = passes.filter((e) => Math.abs(e.s1.y - e.s0.y) > 0.3), short = passes.filter((e) => Math.abs(e.s1.y - e.s0.y) < 0.1);
+  ok(free(wide) > free(short) + 0.1, `GR-25 a pass across finds space (${(free(wide) * 100).toFixed(0)}% free against ${(free(short) * 100).toFixed(0)}%)`);
+  ok(passes.length > faces.length * 0.4, 'GR-25 players pass a lot'); }
+// GP-4: the defence is drawn toward the ball, within its places
+ok(G.homeOf(8, 50, 0.1, false)[1] < G.homeOf(8, 50, 0.1, true)[1], 'GP-4 without the ball, a side is drawn toward it');
 ok(plays.filter((e) => e.act === 'shot' && !e.open && e.s0).every((e) => e.s0.mk === -1), 'GR-3 nobody shoots marked');
 ok(plays.filter((e) => e.act === 'shot' && e.s0).every((e) => e.s0.who !== 0), 'GP-3 the goalkeeper never shoots in play');
 // GR-6: the picks lean to the situation, never always the same
@@ -91,7 +100,7 @@ for (const m of sims) {
 }
 ok(Math.abs(G.phaseLen(2) - G.phaseLen(0) / 2) < 1e-9, 'GR-21 a period of extra time is half a half');
 // GR-22, GR-23, GR-24: the shootout
-{ const pens = withRules({ missBase: 1, missPer: 0 }, () => G.simulate(4242)); // (every shot missed: 0-0, to penalties)
+{ const pens = withRules({ missBase: 1, missPer: 0, keeperOut: 0 }, () => G.simulate(4242)); // (every shot missed: 0-0, to penalties)
   ok(pens.end === 'pens' && pens.kicks, 'GR-22 a 0-0 goes to penalties');
   const k = pens.kicks, n = [k[0].length, k[1].length], g = pens.pens;
   ok(n.every((x) => x >= 3) && g[0] !== g[1] && (n[0] <= 5 && n[1] <= 5 ? true : n[0] === n[1]), 'GR-22 five each, then one each until one leads');
@@ -99,7 +108,7 @@ ok(Math.abs(G.phaseLen(2) - G.phaseLen(0) / 2) < 1e-9, 'GR-21 a period of extra 
   ok(kicks.filter((e) => e.team === kicks[0].team).map((e) => e.who).slice(0, 3).join() === '9,10,5', 'GR-24 the forwards kick first, then the midfielders');
   ok(G.PEN_ORDER[10] === 0 && G.PEN_ORDER.slice(6, 10).every((i) => G.FORMATION[i] === 'df'), 'GR-24 the defenders, then the goalkeeper eleventh');
   ok(pens.winner === (g[0] > g[1] ? 0 : 1), 'GR-22 the shootout decides it'); }
-{ let miss = 0, save = 0, n = 0; for (let s = 1; s < 400; s++) { const m = withRules({ missBase: 1, missPer: 0 }, () => G.simulate(s * 13)); for (const e of m.ev) if (e.act === 'pen') { n++; if (e.res === 'miss') miss++; if (e.res === 'saved') save++; } }
+{ let miss = 0, save = 0, n = 0; for (let s = 1; s < 400; s++) { const m = withRules({ missBase: 1, missPer: 0, keeperOut: 0 }, () => G.simulate(s * 13)); for (const e of m.ev) if (e.act === 'pen') { n++; if (e.res === 'miss') miss++; if (e.res === 'saved') save++; } }
   ok(Math.abs(miss / n - 0.1) < 0.025 && Math.abs(save / (n - miss) - 1 / 6) < 0.03, `GR-23 penalties: ${(miss / n * 100).toFixed(1)}% missed, ${(save / (n - miss) * 100).toFixed(1)}% of the rest saved`); }
 
 // GS-1: the same seed plays the same match
@@ -152,7 +161,9 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   ok(ads.every((b) => b.ads.length === 3) && new Set(all).size === all.length, 'GB-14 three ads a break, none repeated');
   const want = 2 + (m.end !== 'reg' ? 1 : 0) + (m.pens ? 1 : 0); ok(ads.length === want, `GB-14 a break before, at half time, before extra time and before penalties (${ads.length} of ${want})`);
   bc.beats.forEach((b, i) => { if (b.kind !== 'shot') return; const next = bc.beats[i + 1];
-    if (b.e.res === 'goal') ok(next.kind === 'celebrate' && next.scene === 'close' && ['slide', 'naruto', 'flag', 'fists'].includes(next.close) && bc.beats.slice(i + 1, i + 4).some((x) => x.close === 'gutted'), 'GB-3 a goal: the scorers celebrate, the other side gutted');
+    if (b.e.res === 'goal') ok(next.kind === 'netcam' && next.scene === 'net', 'GB-3 a goal: the net takes it, from behind the goal');
+    const cel = bc.beats[i + 2];
+    if (b.e.res === 'goal') ok(cel.kind === 'celebrate' && cel.scene === 'close' && ['slide', 'naruto', 'flag', 'fists'].includes(cel.close) && bc.beats.slice(i + 1, i + 5).some((x) => x.close === 'gutted'), 'GB-3 a goal: the scorers celebrate, the other side gutted');
     if (b.e.res === 'miss') ok(next.scene === 'close' && next.team === b.e.team, 'GB-3 a miss: the shooter\'s frustration');
   });
   ok(bc.beats.filter((b) => b.kind === 'punt').every((b) => b.scene === 'close'), 'GB-4 a punt is a close-up');
