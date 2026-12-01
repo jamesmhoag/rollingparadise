@@ -274,11 +274,30 @@ ok(shots.slice(0, -1).every((x, i) => x.t1 - x.t0 >= BC.HANDOFF - 1e-9 || ['cras
 const action = shots.filter((x) => ['pass', 'lead', 'merge', 'pit'].includes(x.why)); ok(action.every((x, i) => i === 0 || x.t0 - action[i - 1].t0 >= BC.SHOT_MIN - 1e-9 || x.why === 'crash'), 'FB-12 no action cut within 2 seconds of the last');
 ok(shots.filter((x) => x.t0 >= white && x.t1 <= flagT + 1e-9).every((x) => x.car === BC.orderAt(show.r, Math.round(x.t0 / bs))[0] || x.car === show.r.finish.winner), 'FB-11 the last lap follows the leader');
 ok(shots.some((x) => Math.abs(x.t0 - white) < bs * 1.01 && x.why === 'last lap') || shots.find((x) => white >= x.t0 && white < x.t1)?.car === BC.orderAt(show.r, Math.round(white / bs))[0], 'FB-11 at the white flag, straight to the leader');
-const atFlag = shots.find((x) => flagT >= x.t0 && flagT < x.t1); ok(atFlag && atFlag.cam === 'line', 'FB-11 on the line for the chequered flag');
+const atFlag = shots.find((x) => flagT >= x.t0 && flagT < x.t1); ok(atFlag && atFlag.cam === 'gantry' && atFlag.car === show.r.finish.winner && shots.at(-1).cam === 'line', 'FB-11 on the line for the chequered flag: from the gantry over it, the winner coming under; then the line from the infield');
 let onPack = 0, all = 0; for (const x of shots) { const b = Math.min(show.r.B, Math.round(x.t0 / bs)); all += x.t1 - x.t0; if (BC.leadPack(show.r, b).includes(x.car)) onPack += x.t1 - x.t0; }
-ok(onPack / all > 0.5, `FB-9 the lead pack by default (${Math.round((100 * onPack) / all)}% of the race)`);
+ok(onPack / all > 0.55, `FB-9 the lead pack by default (${Math.round((100 * onPack) / all)}% of the race)`);
+// FB-26: an action cut is timed by its action: on air before it, held through it, then back, never past the longest
+{ const act = shots.filter((x) => x.at != null && ['pass', 'lead', 'battle', 'crash'].includes(x.why)), cover = (x) => { let k = shots.indexOf(x), t1 = x.t1; while (shots[k + 1] && shots[k + 1].car === x.car && shots[k + 1].from == null && shots[k + 1].cam !== 'ad') t1 = shots[++k].t1; return t1; };
+  ok(act.length > 20 && act.every((x) => x.at >= x.t0 - 1e-9), `FB-26 an action cut is on air before its action (${act.length} cuts)`);
+  ok(act.filter((x) => x.at <= cover(x) + 1e-9).length / act.length > 0.95, 'FB-26 and stays on the car through it');
+  const early = act.filter((x) => x.why !== 'crash' && x.at - x.t0 >= BC.CUT_LEAD() - bs - 1e-9).length / act.filter((x) => x.why !== 'crash').length; ok(early > 0.4, `FB-26 most of them the lead-in ahead (${Math.round(100 * early)}%)`);
+  const away = shots.filter((x, k) => x.why === 'pass' && x.at != null && !BC.leadPack(show.r, Math.min(show.r.B, Math.round(x.t0 / bs))).includes(x.car) && shots[k + 1]?.why === 'lead pack');
+  ok(away.every((x) => x.t1 - x.t0 <= BC.ACTION_MAX() + BC.SHOT_MIN + bs), 'FB-26 an action shot away from the lead pack goes back to it within its longest');
+  withRules({ cutLead: 0 }, () => { const s0 = BC.direct(show.r); ok(s0.filter((x) => x.at != null && x.why === 'pass').every((x) => x.t0 >= x.at - 1e-9), 'FB-26 the lead-in is tuned (0: the cut comes after)'); }); }
+// FB-27: the close cameras, up looking down: towers that follow a car in under them, and the gantry over the line
+{ const close = K.CAMERAS.filter((c) => c.close), g = K.CAMERAS.find((c) => c.id === 'gantry'); let on = 0, all4 = 0; for (const x of shots) { if (x.cam === 'ad') continue; all4 += x.t1 - x.t0; if (close.some((c) => c.id === x.cam)) on += x.t1 - x.t0; }
+  ok(close.length >= 4 && close.every((c) => c.pan && c.y >= 2) && g && g.side === 0 && K.camCovers(g, 99.9) && K.camCovers(g, 0.2), 'FB-27 close cameras high over the track, one on the gantry over the line');
+  ok(on / all4 > 0.04 && on / all4 < 0.4, `FB-27 the director uses them, among the composed shots (${Math.round((100 * on) / all4)}% of the race)`);
+  for (const cam of K.CAMERAS.filter((c) => !c.pan && c.id !== 'pits')) { const [a, b] = cam.cover, len = K.wrap(b - a) || 100, e = K.camEnds(cam); ok(K.camFrames(cam, a + len / 2) && !K.camFrames(cam, a + len * e[0] * 0.5) && e[0] + e[1] <= 0.16, `FB-7 camera ${cam.id}'s picture holds all but the ends of its stretch`); } }
+// FB-28: a photo finish, when second is on the line with the winner: the still, square to the line, after the flag
+{ ok(!!BC.photoOf(show.r) === shots.some((x) => x.cam === 'photo'), 'FB-28 the photo only for a finish that close');
+  withRules({ photoGap: 1000 }, () => { const ph = BC.direct(show.r), k = ph.findIndex((x) => x.cam === 'photo'), x = ph[k];
+    ok(k > 0 && ph[k - 1].cam === 'gantry' && x.t0 > flagT && Math.abs(x.t1 - x.t0 - BC.PHOTO_SECS) < bs && ph[k + 1]?.cam === 'line' && x.photo.second === show.r.finish.order[1], 'FB-28 the photo: after the winner is under the gantry, about five seconds, then the line');
+    const sc2 = screen(160, 120), ch3 = fastcarChannel({ ...show, shots: ph }, ev.field.map((y) => y.driver)); let bad = 0; for (const u of [0.1, 0.5, 0.9]) { sc2.fill(9); ch3.draw(sc2, show.t0 + x.t0 + (x.t1 - x.t0) * u); for (const v of sc2.px) if (v > 5) bad++; }
+    ok(bad === 0, 'FB-28 the photo draws, in the six tones'); }); }
 // FB-9: composed static shots by default; the chase cameras for tense moments (a late fight for the lead, the last lap) and replays
-{ let stat = 0, chase = 0, all2 = 0; for (const x of shots) { if (x.cam === 'ad') continue; const d2 = x.t1 - x.t0; all2 += d2; if (K.CAMERAS.some((c) => c.id === x.cam)) stat += d2; else if (x.from == null) chase += d2; }
+{ let stat = 0, chase = 0, all2 = 0; for (const x of shots) { if (x.cam === 'ad') continue; const d2 = x.t1 - x.t0; all2 += d2; if (K.CAMERAS.some((c) => c.id === x.cam)) stat += d2; else if (x.from == null && (x.cam === 'chase' || x.cam === 'side')) chase += d2; }
   ok(stat / all2 > 0.75, `FB-9 mostly static cameras (${Math.round((100 * stat) / all2)}%)`); ok(chase / all2 < 0.12, `FB-9 the chase cameras kept for tense moments (${Math.round((100 * chase) / all2)}% outside replays)`);
 }
 // FB-7: every camera sees its stretch past the stands, boards and garages; a locked camera's one composition frames it

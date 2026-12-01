@@ -3,7 +3,8 @@
 //
 // A horse race is one shot, mostly: the director's default is the pan camera high in the grandstand, and every cut
 // away from it is for a moment (the break at the gate, the field coming into the first turn, the leaders down the
-// backstretch, the far turn from overhead, the turn for home head on, the last strides at the wire), then back.
+// backstretch, the far turn from overhead, the turn for home head on, the last strides at the wire), then back. The
+// cutaways are timed by the race: there before a move, held through it, never longer than their longest.
 import { RNG } from '../util.js';
 import { TUNING } from '../content/tuning.js';
 import { ADS, AD_SECS, AD_CARD, AD_EACH } from './packing.js';
@@ -14,6 +15,10 @@ import { adReel, KERNEL, rawAt, segAt, segList, shotAt, callAt } from './fastcar
 const P = () => TUNING.beast, pace = () => P().pace || 1;
 export const BUGLE_SECS = 5, JOG_SECS = 6, BACK_SECS = 6, PARADE_EACH = 3.4, PARADE_INTRO = 4, LOAD_SECS = 13, PHOTO_SECS = 6, REPLAY_SECS = 9, WIRE_SECS = 5, INQUIRY_SECS = 9, RULING_SECS = 5, OFFICIAL_SECS = 6, CIRCLE_SECS = 10, RESULT_SECS = 9;
 export const SHOT_MIN = 2, CALL_MIN = 2.6; // no cut sooner than this after the last (but the break and the wire); a call stays up at least this long
+// A cutaway from the pan camera is timed by what happens in it, not by the clock: it goes a moment before the first
+// move it is there for (the lead-in, tuned), stays while the moves keep coming (to CUT_OUT after the last of them), no
+// shorter than CUT_MIN and no longer than its longest (tuned), then back to the pan.
+export const CUT_LEAD = () => P().cutLead ?? 1.5, CUT_MAX = () => P().cutMax ?? 8, CUT_OUT = 1.5, CUT_MIN = 3.5;
 export const WALK_SECS = 6.5; // each runner's turn round the paddock ring, before a bet
 
 // ---------- reading a race at a moment ----------
@@ -43,22 +48,38 @@ export function beatAt(r, at) { for (let b = 1; b <= r.B; b++) { let hi = -Infin
 // ---------- the director ----------
 // The race's shots: [{ cam, t0, t1 (seconds after the break), why }]. cam: 'gate', 'pan', 'turn' (the clubhouse turn,
 // looking back up the stretch), 'back' (the backstretch truck), 'over' (overhead on the far turn), 'head' (head on up
-// the stretch), 'wire'. A cutaway is dropped for a change of leader (back to the pan camera), and the stretch is the
-// leaders': from the eighth pole nothing cuts away.
+// the stretch), 'wire'. Each cutaway has its part of the track, and inside that its time is set by the race: the
+// backstretch truck and the overhead go to the moves made there (a pass, a change of leader, a runner shut off, bumped
+// or asked, among the first six), on air before the move and through it; the clubhouse turn is held until the leader
+// is nearly on the camera; none runs longer than the longest a cutaway may. With no move to go to, a cutaway takes its
+// usual place and is kept short. The stretch is the leaders': from the eighth pole nothing cuts away.
 export function direct(r) {
-  const bs = beatSecs(), f = furlong(), g = GOAL(), T = (at) => beatAt(r, at) * bs, cuts = [];
-  const plan = [['gate', 0, 'the break'], ['pan', chute() + 18, 'past the stands'], ['turn', 2 * f - 12, 'into the clubhouse turn'], ['pan', 2 * f + 50, 'round the turn'], ['back', 4.4 * f, 'the backstretch'],
-    ['pan', 5.4 * f, 'to the far turn'], ['over', 6.5 * f, 'the far turn'], ['pan', 7.5 * f, 'the quarter pole'], ['head', g - 1.8 * f, 'the turn for home'], ['pan', g - 1.25 * f, 'the stretch'], ['wire', g - 0.3 * f, 'the wire']];
-  for (const [cam, at, why] of plan) cuts.push({ cam, t0: cam === 'gate' ? 0 : T(at), why });
+  const bs = beatSecs(), f = furlong(), g = GOAL(), T = (at) => beatAt(r, at) * bs, max = CUT_MAX() / pace(), lead = CUT_LEAD() / pace(), min = Math.min(CUT_MIN / pace(), max);
+  // the moves a close camera is worth cutting to, each with a weight: [second, weight]
+  const moves = []; for (const e of r.events) { const front = (i) => orderAt(r, e.b).indexOf(i) < 6;
+    if (e.kind === 'lead' && !e.first) moves.push([e.b * bs, 3]); else if (e.kind === 'pass' && (front(e.i) || front(e.y))) moves.push([e.b * bs, 2]); else if (e.kind === 'bump') moves.push([e.b * bs, 2]);
+    else if ((e.kind === 'shut' || e.kind === 'asked') && front(e.i)) moves.push([e.b * bs, 1]); }
+  moves.sort((a, c) => a[0] - c[0]);
+  // a cutaway's time inside its window [w0, w1]: the stretch of it, no longer than the longest, with the most going on
+  // (each start tried a lead-in before a move, the earliest of the best), cut back to its last move; or, with no move
+  // there, its usual place [d0, d1], kept short
+  const cutaway = (w0, w1, d0, d1) => {
+    const ms = moves.filter((m) => m[0] >= w0 + Math.min(lead, 0.5) && m[0] <= w1 - 0.5);
+    if (!ms.length) return [d0, Math.min(d1, d0 + Math.max(min, max * 0.6))];
+    let best = null;
+    for (const m of ms) { const t0 = Math.max(w0, m[0] - lead), inIt = ms.filter((x) => x[0] >= t0 && x[0] <= Math.min(w1, t0 + max) - Math.min(CUT_OUT / pace(), max / 2)), w = inIt.reduce((a, x) => a + x[1], 0); if (inIt.length && (!best || w > best.w)) best = { t0, w, last: inIt.at(-1)[0] }; }
+    if (!best) return [d0, Math.min(d1, d0 + Math.max(min, max * 0.6))];
+    let t0 = best.t0, t1 = Math.min(w1, best.last + CUT_OUT / pace(), t0 + max);
+    if (t1 - t0 < min) { t1 = Math.min(w1, t0 + min); t0 = Math.max(w0, t1 - min); }
+    return [t0, t1];
+  };
+  const turnEnd = T(2 * f + 56), turn = [Math.max(T(2 * f - 12), turnEnd - max), turnEnd]; // (the field coming at the camera, until the leader is nearly on it)
+  const back = cutaway(T(4.1 * f), T(5.7 * f), T(4.4 * f), T(5.4 * f)), over = cutaway(T(6.2 * f), T(7.9 * f), T(6.5 * f), T(7.5 * f));
+  const headEnd = T(g - 1.25 * f), head = [Math.max(T(g - 1.8 * f), headEnd - max), headEnd];
+  const cuts = [['gate', 0, 'the break'], ['pan', T(chute() + 18), 'past the stands'], ['turn', turn[0], 'into the clubhouse turn'], ['pan', turn[1], 'round the turn'], ['back', back[0], 'the backstretch'],
+    ['pan', back[1], 'to the far turn'], ['over', over[0], 'the far turn'], ['pan', over[1], 'the quarter pole'], ['head', head[0], 'the turn for home'], ['pan', head[1], 'the stretch'], ['wire', T(g - 0.3 * f), 'the wire']];
   const end = r.finish.b * bs, shots = [];
-  cuts.forEach((c, k) => { const t1 = k + 1 < cuts.length ? cuts[k + 1].t0 : end + 1.2; if (t1 - c.t0 > 0.2) shots.push({ ...c, t1 }); });
-  // a change of leader during a cutaway: back to the pan camera (if the shot has run long enough to cut)
-  const leads = r.events.filter((e) => e.kind === 'lead' && !e.first).map((e) => e.b * bs);
-  for (let k = 0; k < shots.length; k++) {
-    const s = shots[k]; if (s.cam !== 'back' && s.cam !== 'over') continue;
-    const t = leads.find((x) => x > s.t0 + SHOT_MIN && x < s.t1 - SHOT_MIN); if (t == null) continue;
-    shots.splice(k + 1, 0, { cam: 'pan', t0: t, t1: s.t1, why: 'a new leader' }); s.t1 = t;
-  }
+  cuts.forEach(([cam, t0, why], k) => { const t1 = k + 1 < cuts.length ? cuts[k + 1][1] : end + 1.2; if (t1 - t0 > 0.2) shots.push({ cam, t0, t1, why }); });
   return shots;
 }
 // The calls: [{ t (seconds after the break), key, i, y, n, secs, margin, pri }] in order, each up at least CALL_MIN

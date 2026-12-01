@@ -4,6 +4,7 @@
 //   node tools/tv-shots.mjs kickball roll out.png      Kickball's roll camera, and so on: the second word is a scene
 //   node tools/tv-shots.mjs globall hl out.png         highlights as the studio show replays them
 //   node tools/tv-shots.mjs model globall out.png      the athlete's model sheet: every view, and the poses
+//   node tools/tv-shots.mjs fastcar cams out.png paradise   FastCar: every static camera of a track, cars along its stretch (also: race, a race's shots)
 //   node tools/tv-shots.mjs beast race out.png         Beast Racing: every segment and camera of a Derby (also: paddock, model)
 import fs from 'node:fs'; import zlib from 'node:zlib';
 import { screen, PALETTE, TV_W, TV_H } from '../js/ui/pix.js';
@@ -35,6 +36,18 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
     else { const sh = S.raceShow(B.script(seed, B.runnersOf(c), c)), ch = C.beastChannel(sh, who);
       for (const g of sh.segs) { if (g.kind === 'race') for (const x of sh.shots) for (let n = 0; n < 2; n++) frames.push(snapOf(ch, sh.t0 + x.t0 + ((n + 0.5) * (x.t1 - x.t0)) / 2)); else if (g.kind !== 'ad') for (let n = 0; n < 2; n++) frames.push(snapOf(ch, g.t + ((n + 0.5) * g.dur) / 2)); }
       sheet(frames, out, 4, 3); }
+  }
+  else if (sport === 'fastcar') { // FastCar: `cams` each static camera's picture, a line of cars through its stretch; `race` three frames of each kind of shot in a race
+    const track = seedArg === '7' && isNaN(Number(perArg)) ? perArg : isNaN(Number(seedArg)) ? seedArg : 'paradise', sd = isNaN(Number(seedArg)) ? 7 : seed;
+    const T = await import('../js/sport/track.js'), F = await import('../js/sport/fastcar.js'), S = await import('../js/sport/fastcar-broadcast.js'), C = await import('../js/ui/channels/fastcar.js'), { DRIVERS } = await import('../js/content/drivers.js');
+    T.useTrack(track);
+    if (what === 'cams') { for (const cam of T.CAMERAS) { if (cam.id === 'pits') continue; const [a, b] = cam.cover, len = T.wrap(b - a) || T.LAP;
+        for (const u of cam.pan ? [0.15, 0.5, 0.85] : [0.5]) { const s = screen(TV_W, TV_H), cars = [...Array(8).keys()].map((i) => ({ i, dr: i, p: a + len * (cam.pan ? u : 0.5) + (3.5 - i) * (cam.pan ? 0.7 : len / 9), lane: 2 + ((i * 3) % Math.max(1, T.sectionAt(a + len / 2).width - 2)), st: 0, still: false }));
+          C.scene(s, C.staticCam(cam.id, C.wp(cars[3].p + 0.6, T.laneLat(cars[3].lane), 0.05)), cars, 1, {}); s.text(cam.id.toUpperCase(), 2, 2, 0); frames.push(s); } }
+      sheet(frames, out, 4, 3); }
+    else { const q = F.qualify(sd, DRIVERS, track), show = S.raceShow(F.script(sd, null, null, null, track)), ch = C.fastcarChannel(show, q.grid), seen = new Map();
+      for (const x of show.shots) { if (x.cam === 'ad' || x.cam === 'desk') continue; const k = x.from != null ? `replay:${x.cam}` : x.cam; if (seen.has(k)) continue; seen.set(k, 1); for (const u of [0.15, 0.5, 0.85]) frames.push(snapOf(ch, show.t0 + x.t0 + (x.t1 - x.t0) * u)); }
+      sheet(frames, out, 6, 2); }
   }
   else if (sport === 'model') { const { modelSheet } = await import('../js/ui/athlete-sheet.js'); frames.push(...modelSheet(what)); sheet(frames, out, Number(seedArg) || 2, 4); }
   else {

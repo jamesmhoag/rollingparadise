@@ -165,6 +165,9 @@ export const TUNING = {
     breakEvery: 300, // seconds of the race between commercial breaks (at pace 1)
     deskEvery: 210, // seconds between visits to the Paradise Sports desk
     deskSecs: 24, // about how long each desk visit lasts
+    cutLead: 1.5, // seconds before a pass or a lead change the director cuts to it (0: after it has happened)
+    cutMax: 7, // the longest an action shot is held on its car, in seconds, before going back to the lead pack
+    photoGap: 1, // a photo finish is shown when second crosses the line within this many increments of the winner (a car is about one long)
     // the bets the Book takes on a race, besides the win: a finish in the top places
     betPodium: true, podium: 3, // a podium finish, and how many places it pays down to
     betTop: true, top: 10, // a finish in the winnings, and how many places that pays down to
@@ -226,6 +229,8 @@ export const TUNING = {
     pace: 1, // playback speed of the broadcast
     formPace: 0.0008, // share of pace a beast gains for each point of form (and loses for each point against)
     priceRaces: 100, // how many times the House runs a card to price it (more: truer prices, a slower Book)
+    cutLead: 1.5, // seconds before a move the director cuts away from the pan camera to it (0: as it happens)
+    cutMax: 8, // the longest a cutaway from the pan camera is held, in seconds
     // the bets the Book takes on a race, besides the win
     betPlace: true, place: 2, // to place, and how many places that pays down to
     betShow: true, show: 3, // to show, and how many places that pays down to

@@ -109,24 +109,27 @@ function scene(scr, c, who, xs, sec, o = {}) {
 }
 
 // ---------- the cameras ----------
-// The pan camera, high in the grandstand on the wire: turns with the field, tighter when it is bunched, wider when it
-// is strung out. The rest stand where the table in docs/BEASTRACE.md puts them.
+// The pan camera, high in the grandstand on the wire: turns with the front of the field (the leader to the sixth
+// runner), tighter when they are bunched, wider when they are strung out, never so wide that a runner is a blob (a
+// length is at least PAN.min pixels: the back markers run out of the picture first). The rest stand where the table
+// in docs/BEASTRACE.md puts them, each on a lens that shows a runner at the size given here (pixels a length).
+const PAN = { min: 5.2, max: 12.5, fit: 150, tight: 1.3 }, CLOSE = { turn: 13, back: 15, over: 12, head: [9, 20, 3900], gate: 0.9, wire: 0.72 };
 const lensFor = (px, d) => 2 * Math.atan(SW / 2 / (px * d)); // the lens that shows a length `px` pixels long at distance d
 function panCam(xs, lead, tight = 1) {
-  const G = geo(), at = C(G.hw * 0.75, 15, -(G.far + 16)), ps = xs.map((x) => x.p).sort((a, b) => b - a), front = ps[0], back = ps[Math.min(ps.length - 1, 7)];
-  const mid = wp((front + back) / 2 - 0.5, 3), d = Math.hypot(mid[0] - at[0], mid[2] - at[2], at[1]), px = Math.max(3.2, Math.min(8.5 * tight, 120 / Math.max(6, front - back + 5)));
+  const G = geo(), at = C(G.hw * 0.75, 15, -(G.far + 16)), ps = xs.map((x) => x.p).sort((a, b) => b - a), front = ps[0], back = ps[Math.min(ps.length - 1, 5)];
+  const mid = wp((front + back) / 2 - 0.5, 3), d = Math.hypot(mid[0] - at[0], mid[2] - at[2], at[1]), px = Math.max(PAN.min, Math.min(PAN.max * tight, PAN.fit / Math.max(6, front - back + 4)));
   return camera(at, [mid[0], 0.8, mid[2]], lensFor(px, d), SW, PIC_H);
 }
 function camFor(cam, xs, lead) {
   const G = geo(), L = xs[lead] || xs[0], look = wp(L.p - 1.5, 3, 0.6), W_ = SW, Hh = PIC_H, f = CO.furlong();
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  if (cam === 'gate') return camera(wp(11, -3.2, 1), wp(1.5, 3.6, 0.5), 1.05, W_, Hh);
-  if (cam === 'turn') { const at = wp(2 * f + 62, CO.PATHS + 5, 3.2); return camera(at, look, lensFor(4.6, dist(at, look)), W_, Hh); }
-  if (cam === 'back') { const at = wp(L.p + 1.5, CO.PATHS + 9, 1.8), lk = wp(L.p - 1.2, 2.2, 0.5); return camera(at, lk, lensFor(11, dist(at, lk)), W_, Hh); }
-  if (cam === 'over') { const lk = wp(L.p - 4, 3, 0), a = CO.at(L.p - 4, 3), at = C(a.x + a.out[0] * 14, 44, a.z + a.out[1] * 14); return camera(at, lk, lensFor(6.5, dist(at, lk)), W_, Hh); }
-  if (cam === 'head') { const at = C(G.hw * 1.3, 2.6, -(G.R + CO.pathGap() * 0.5)), lk = [look[0], 0.6, -(-(G.R))]; return camera(at, lk, lensFor(Math.max(6, Math.min(14, 2600 / (dist(at, lk) + 60))), dist(at, lk)), W_, Hh); }
-  if (cam === 'wire') { const wx = CO.at(CO.wireAt()).x, at = C(wx + 0.5, 1.1, -(G.far + 6)), lk = C(wx - 2.5, 0.55, -(G.R)); return camera(at, lk, 0.95, W_, Hh); }
-  return panCam(xs, lead, cam === 'tight' ? 1.5 : 1);
+  if (cam === 'gate') return camera(wp(11, -3.2, 1), wp(1.5, 3.6, 0.5), CLOSE.gate, W_, Hh);
+  if (cam === 'turn') { const at = wp(2 * f + 62, CO.PATHS + 5, 3.2); return camera(at, look, lensFor(CLOSE.turn, dist(at, look)), W_, Hh); }
+  if (cam === 'back') { const at = wp(L.p + 1.5, CO.PATHS + 9, 1.8), lk = wp(L.p - 1.2, 2.2, 0.5); return camera(at, lk, lensFor(CLOSE.back, dist(at, lk)), W_, Hh); }
+  if (cam === 'over') { const lk = wp(L.p - 4, 3, 0), a = CO.at(L.p - 4, 3), at = C(a.x + a.out[0] * 14, 44, a.z + a.out[1] * 14); return camera(at, lk, lensFor(CLOSE.over, dist(at, lk)), W_, Hh); }
+  if (cam === 'head') { const at = C(G.hw * 1.3, 2.6, -(G.R + CO.pathGap() * 0.5)), lk = [look[0], 0.6, -(-(G.R))]; return camera(at, lk, lensFor(Math.max(CLOSE.head[0], Math.min(CLOSE.head[1], CLOSE.head[2] / (dist(at, lk) + 60))), dist(at, lk)), W_, Hh); }
+  if (cam === 'wire') { const wx = CO.at(CO.wireAt()).x, at = C(wx + 0.5, 1.1, -(G.far + 6)), lk = C(wx - 2.5, 0.55, -(G.R)); return camera(at, lk, CLOSE.wire, W_, Hh); }
+  return panCam(xs, lead, cam === 'tight' ? PAN.tight : 1);
 }
 
 // ---------- the overlay ----------

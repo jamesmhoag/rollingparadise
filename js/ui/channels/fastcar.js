@@ -319,6 +319,15 @@ function scenery(pp, scr, c, sec, hype, flag) {
     const v = toView(c, tr.pt); if (v[2] < 0.3 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 2) continue;
     pp.add(v[2], () => drawPlant(scr, c, plant, tr, v[2]));
   }
+  // the gantry over the line: a post each side beyond the walls, a truss across, the camera's mast on top of it (not
+  // drawn for the camera that stands on it, nor in the photo of the finish, where a post would stand on the line)
+  { const [r, l] = TR.edges(0), z = seen(wp(0, 0)), mine = Math.hypot(c.at[0] - wp(0, 0)[0], c.at[2] - wp(0, 0)[2]) < 0.6 && c.at[1] > 1.2; if (z != null && !mine && !NO_GANTRY) pp.add(z - 0.1, () => {
+    const y0 = 1.45, y1 = 1.63, a = r + 0.75, b = l - 0.95, n = 12;
+    for (const lat of [a, b]) { line3(scr, c, wp(0, lat, 0), wp(0, lat, y1), K); line3(scr, c, wp(0.06, lat, 0), wp(0.06, lat, y1), S); }
+    line3(scr, c, wp(0, a, y0), wp(0, b, y0), K); line3(scr, c, wp(0, a, y1), wp(0, b, y1), K);
+    for (let k = 0; k < n; k++) { const u = a + ((b - a) * k) / n, v = a + ((b - a) * (k + 1)) / n; line3(scr, c, wp(0, u, k % 2 ? y1 : y0), wp(0, v, k % 2 ? y0 : y1), S); }
+    line3(scr, c, wp(0, 0, y1), wp(0, 0, TR.GANTRY_Y), K); // (the camera's mast)
+  }); }
   // the starter's stand over the line, and its flag
   { const [, l] = TR.edges(0), lat = l - 0.75, z = seen(wp(0, lat)); if (z != null) pp.add(z - 0.05, () => {
     const h = TR.at(0).h, o = wp(-0.3, lat); box(scr, c, o, fwdOf(h), rightOf(h), 0.6, 0.6, 0, 1.3, { top: W, side: S, end: S });
@@ -506,27 +515,64 @@ function crew(scr, c, pos, h, sec, animal = 'owl') {
 }
 
 // ---------- the cameras ----------
-// A static camera (track.js CAMERAS). Locked, most of them: a fixed composition that frames its whole stretch of track,
-// worked out once (aimed at the stretch's middle, wide enough to hold its ends), the cars driving into and out of it.
+// A static camera (track.js CAMERAS). Locked, most of them: a fixed composition of its stretch of track, worked out
+// once, the cars driving into and out of it. Framed on the road itself (both its edges), turned and zoomed until the
+// road's outline fills the picture between the bug at the top and the bar at the bottom, to its sides or to its top
+// and bottom, whichever it meets first. The end of the stretch nearer the camera is where the cars come into the
+// picture or leave it, big and quick, so the last eighth of it there is left to run out of the frame (and a little of
+// the far end; track.js camEnds()): held in, it would take half the picture and leave the rest of the stretch a thin band. A stretch that
+// still comes out a band (seen from low down, side on) sits below the middle of the picture, so what is left over is
+// the stands and the land beyond it, not the empty ground in front.
 // A turning camera (pan: true) instead follows the car it is on, zoomed so it reads at its distance.
+const FRAME = { x0: 4, x1: SW - 4, y0: 13, y1: 100, low: 0.38 }; // (the picture's room, and how far below its middle a thin band sits)
 export function lockedCam(id) {
   sync(); if (LOCKED.has(id)) return LOCKED.get(id);
   const cam = TR.CAMERAS.find((x) => x.id === id) || TR.CAMERAS[0], [cp, lat] = TR.camSpot(cam), at = wp(cp, lat, cam.y);
-  const [a, b] = cam.cover, len = TR.wrap(b - a) || TR.LAP, pts = Array.from({ length: 25 }, (_, k) => wp(a + (len * k) / 24, 0, 0.1));
-  const look = [0, 1, 2].map((k) => pts.reduce((s2, q) => s2 + q[k], 0) / pts.length), probe = camera(at, look, 1);
-  let wide = 0.2; for (const q of pts) { const v = toView(probe, q); if (v[2] > 0.2) wide = Math.max(wide, Math.abs(Math.atan2(v[0], v[2])), Math.abs(Math.atan2(v[1], v[2])) * (SW / SH)); }
-  const c = camera(at, look, Math.max(0.35, Math.min(1.35, wide * 2.15))); LOCKED.set(id, c); return c;
+  const [a, b] = cam.cover, len = TR.wrap(b - a) || TR.LAP, pts = [];
+  const ends = TR.camEnds(cam);
+  for (let k = 0; k <= 24; k++) { const p = a + len * (ends[0] + ((1 - ends[0] - ends[1]) * k) / 24), [r, l] = TR.edges(p); pts.push(wp(p, r, 0.05), wp(p, l, 0.05), wp(p, 0, 0.3)); }
+  let look = [0, 1, 2].map((k) => pts.reduce((s2, q) => s2 + q[k], 0) / pts.length), fov = 1, c = camera(at, look, fov);
+  const fw = FRAME.x1 - FRAME.x0, fh = FRAME.y1 - FRAME.y0, mid = (FRAME.y0 + FRAME.y1) / 2;
+  for (let pass = 0; pass < 8; pass++) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const q of pts) { const v = toView(c, q); if (v[2] < 0.25) continue; const tx = Math.max(-2.5, Math.min(2.5, v[0] / v[2])), ty = Math.max(-2.5, Math.min(2.5, v[1] / v[2])); x0 = Math.min(x0, tx); x1 = Math.max(x1, tx); y0 = Math.min(y0, ty); y1 = Math.max(y1, ty); }
+    if (x0 > x1) break;
+    const F = Math.max(SW / 2 / Math.tan(1.35 / 2), Math.min(SW / 2 / Math.tan(0.3 / 2), fw / Math.max(1e-3, x1 - x0), fh / Math.max(1e-3, y1 - y0)));
+    const yc = mid + Math.max(0, fh - F * (y1 - y0)) * FRAME.low, tx = (x0 + x1) / 2, ty = (y0 + y1) / 2 - (c.cy - yc) / F;
+    look = [0, 1, 2].map((k) => at[k] + (c.f[k] + c.r[k] * tx + c.u[k] * ty) * 10); fov = 2 * Math.atan(SW / 2 / F); c = camera(at, look, fov);
+  }
+  LOCKED.set(id, c); return c;
 }
 function staticCam(id, look) {
   const cam = TR.CAMERAS.find((x) => x.id === id) || TR.CAMERAS[0]; if (!cam.pan) return lockedCam(id);
+  if (cam.id === 'gantry') return gantryCam(look);
+  // (a tower looks down on the car and the cars round it: a wider view than a camera at the wall's)
   const [cp, lat] = TR.camSpot(cam), at = wp(cp, lat, cam.y), dist = Math.hypot(look[0] - at[0], look[1] - at[1], look[2] - at[2]);
-  return camera(at, look, Math.max(0.1, Math.min(1.2, 2 * Math.atan(1.7 / Math.max(1, dist)))));
+  return camera(at, look, Math.max(0.1, Math.min(cam.close ? 1.3 : 1.2, 2 * Math.atan((cam.close ? 2.6 : 1.7) / Math.max(1, dist)))));
+}
+// The gantry's camera, over the middle of the road on the line: it watches a car come up the straight (zoomed so the
+// car and what is round it read), tips down as it nears and follows it under, until it is looking almost straight
+// down at the line as the car crosses it. It never turns round: past the line the car runs out of the bottom of the
+// picture. Cars crossing together are seen from above, side by side on the line.
+const NOSE = 0.48; // (a car's nose ahead of its middle, in increments)
+const GANTRY_UNDER = 0.3; let NO_GANTRY = false; // (how close to under itself it will look, in increments short of the line)
+function gantryCam(look) {
+  const at = wp(0, 0, TR.GANTRY_Y), f = fwdOf(TR.at(0).h), d = (look[0] - at[0]) * f[0] + (look[2] - at[2]) * f[2], k = d > -GANTRY_UNDER ? -GANTRY_UNDER - d : 0;
+  // (as it tips under, it squares up to the road: the line comes level across the picture)
+  const rt = rightOf(TR.at(0).h), side = (look[0] - at[0]) * rt[0] + (look[2] - at[2]) * rt[2], sq = side * 0.85 * (1 - Math.max(0, Math.min(1, (-d - GANTRY_UNDER) / 2)));
+  const lk = [look[0] + f[0] * k - rt[0] * sq, look[1], look[2] + f[2] * k - rt[2] * sq], dist = Math.hypot(lk[0] - at[0], lk[1] - at[1], lk[2] - at[2]);
+  return camera(at, lk, Math.max(0.16, Math.min(1.35, 2 * Math.atan(2.1 / Math.max(1, dist)))));
 }
 // a chase camera behind a car (following the track round, a little above), or alongside it, panning with it
 function chaseCam(p, lane) { const lat = TR.laneLat(lane); return camera(wp(p - 2.4, lat * 0.6, 0.75), wp(p + 1.4, lat, 0.1), 1.05); }
 // (alongside: on the car's side of the road on a straight, always on the outside of a corner, so it never stands past
 // the corner's middle)
-function sideCam(p, lane) { const lat = TR.laneLat(lane), sec = TR.sectionAt(p), side = sec.kind !== 'straight' ? (sec.dir === 'right' ? -1 : 1) : lat > 0 ? 1 : -1; return camera(wp(p + 0.6, lat + side * 2.4, 0.42), wp(p - 0.05, lat, 0.06), 0.7); }
+function sideCam(p, lane) {
+  const lat = TR.laneLat(lane), sec = TR.sectionAt(p), side = sec.kind !== 'straight' ? (sec.dir === 'right' ? -1 : 1) : lat > 0 ? 1 : -1, [er, el] = TR.edges(p + 0.6);
+  // (never past the wall: a stand may be right behind it. Nearer the car than it would like, it takes a wider lens)
+  const from = Math.max(el - 0.4, Math.min(er + 0.4, lat + side * 2.4)), d = Math.abs(from - lat);
+  return camera(wp(p + 0.6, from, 0.42), wp(p - 0.05, lat, 0.06), Math.max(0.7, Math.min(1.3, 2 * Math.atan(0.9 / Math.max(0.3, d)))));
+}
 // the pit box: close, from the edge of the pit lane in front of the garages, the car and its crew
 function pitCam(car) { const [, l] = TR.edges(car.p); return camera(wp(car.p + 1.4, l - 1.25, 0.7), wp(car.p, l - 0.6, 0.08), 0.95); }
 
@@ -697,6 +743,18 @@ export function fastcarChannel(show, field) {
     const rs = sec - show.t0, bf = Math.min(r.B, rs / bs), shot = shotAt(show, rs);
     // a commercial break under the caution: the race runs on, off screen
     if (shot.cam === 'ad') return commercial(scr, { ads: shot.ads, dur: shot.t1 - shot.t0 }, (rs - shot.t0) / Math.max(0.01, shot.t1 - shot.t0), sec);
+    // a photo finish: the still at the line, from the top of the infield wall and square to it, a line down the winner's nose
+    if (shot.cam === 'photo') {
+      const w = r.finish.winner, o2 = shot.photo.second, goal = r.laps * TR.LAP - NOSE, k = (rs - shot.t0) / Math.max(0.01, shot.t1 - shot.t0);
+      let lo = Math.max(0, r.finish.b - 3), hi = Math.min(r.B, r.finish.b + 2); for (let n = 0; n < 24; n++) { const mid = (lo + hi) / 2; if (carsAt(r, mid)[w].p >= goal) hi = mid; else lo = mid; } // (the moment its nose is on the line)
+      const cars = withDr(carsAt(r, hi)); cars[o2].p = Math.min(cars[o2].p, cars[w].p - Math.max(0.03, shot.photo.gap)); // (the margin as the race had it)
+      const [er] = TR.edges(0), mid = (TR.laneLat(cars[w].lane) + TR.laneLat(cars[o2].lane)) / 2, at = wp(0, er + 0.45, 0.42), lk = wp(-0.2, mid, 0.08), d = Math.hypot(at[0] - lk[0], at[2] - lk[2]), c = camera(at, lk, 2 * Math.atan(SW / 2 / (84 * d)));
+      NO_GANTRY = true; scene(scr, c, cars, 0.3, { hype: 0.9, flag: 'chequered' }); NO_GANTRY = false;
+      const ln = onScreen(c, wp(0, TR.laneLat(cars[w].lane), 0)); if (ln && k > 0.3) scr.rect(Math.round(ln[0]), 0, 1, 108, W);
+      const fo = show.order, frows = fo.map((i, n) => [pad2(n + 1), drOf(i), null]); orderBox(scr, frows, 0);
+      bar(scr, `${t('tv.fc.lap').toUpperCase()} ${r.laps}/${r.laps}`, '', '', (k > 0.5 ? t('tv.fc.photoBy', { car: tag(drOf(w)), secs: shot.photo.secs.toFixed(3) }) : t('tv.fc.photo')).toUpperCase(), W, false, sec, BAR_W);
+      return bug(scr, sec, false, true);
+    }
     // a replay shows the moment again (the bar, the order and the map stay live)
     const vb = shot.from != null ? Math.min(r.B, (shot.from + rs - shot.t0) / bs) : bf, cars = withDr(carsAt(r, vb)), live = shot.from != null ? withDr(carsAt(r, bf)) : cars;
     const target = cars[shot.car] || cars[0], caution = cautionAt(bf);
