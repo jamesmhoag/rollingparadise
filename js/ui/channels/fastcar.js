@@ -46,12 +46,23 @@ function sceneryOf(tr) {
   const bridge = straights[0] ? { p: straights[0].from + Math.round(straights[0].len / 2), ad: 10 } : null;
   return { stands, boards, bridge };
 }
+// stands on one side of the road that meet or nearly meet are one stand, running on round the bend between them
+function joinStands(stands) {
+  const out = [];
+  for (const side of [-1, 1]) {
+    const runs = stands.filter((x) => x.side === side).map((x) => ({ ...x })).sort((a, b) => a.from - b.from);
+    for (const x of runs) { const last = out.at(-1); if (last && last.side === side && x.from <= last.to + 3) { last.to = Math.max(last.to, x.to); last.h = Math.max(last.h, x.h); last.deep = Math.max(last.deep, x.deep); last.roof ||= x.roof; } else out.push(x); }
+    // (round past the line: the last run meets the first)
+    const mine = out.filter((x) => x.side === side); if (mine.length > 1 && mine.at(-1).to + 3 >= mine[0].from + TR.LAP) { mine.at(-1).to = Math.max(mine.at(-1).to, mine[0].to + TR.LAP); out.splice(out.indexOf(mine[0]), 1); }
+  }
+  return out;
+}
 function sync() {
   if (built === TR.TRACK) return; built = TR.TRACK;
   let w = WORLDS.get(TR.TRACK.id);
   if (!w) {
     const road = Array.from({ length: TR.LAP / STEP }, (_, k) => { const p = k * STEP, [r, l] = TR.edges(p); return { p, r, l, sec: TR.sectionAt(p) }; });
-    const sc = sceneryOf(TR.TRACK);
+    const sc = sceneryOf(TR.TRACK); sc.stands = joinStands(sc.stands);
     w = { ROAD: road, PIT_IN: TR.PIT.from - 1.5, PIT_OUT: TR.PIT.to + 1.5, STANDS: sc.stands, BOARDS: sc.boards, BRIDGE: sc.bridge, LOCKED: new Map() };
     WORLDS.set(TR.TRACK.id, w);
     ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, LOCKED } = w);
@@ -180,17 +191,20 @@ function scenery(pp, scr, c, sec, hype, flag) {
       pp.add(z, () => { poly(scr, c, [wp(a.p, la, 0), wp(b.p, lb, 0), wp(b.p, lb, hgt), wp(a.p, la, hgt)], pit ? W : E); line3(scr, c, wp(a.p, la, hgt), wp(b.p, lb, hgt), W); });
     }
   }
-  // the stands: stepped banks of crowd facing the road (the crowd a flicker of heads, up on its feet when it is loud)
-  for (const st of STANDS) for (let p = st.from; p < st.to; p += 1) {
-    const [r, l] = TR.edges(p), e0 = (st.side > 0 ? r : l) + st.side * 1.1, z = seen(wp(p + 0.5, e0 + st.side * st.deep / 2)); if (z == null) continue;
+  // the stands: stepped banks of crowd facing the road, laid along the track's curve in strips so a stand runs on
+  // unbroken round a bend (the crowd a speckle of heads, up on their feet when it is loud)
+  for (const st of STANDS) for (let p = st.from; p < st.to - 1e-6; p += STAND_STEP) {
+    const q = Math.min(st.to, p + STAND_STEP), [r, l] = TR.edges(p), [r2, l2] = TR.edges(q), e0 = (st.side > 0 ? r : l) + st.side * 1.1, e1 = (st.side > 0 ? r2 : l2) + st.side * 1.1;
+    const z = seen(wp(p + STAND_STEP / 2, e0 + st.side * st.deep / 2)); if (z == null) continue;
     pp.add(z + st.deep / 2, () => {
-      const h = TR.at(p).h, along = fwdOf(h), across = rightOf(h).map((v) => v * st.side), rows = 4;
+      const rows = 4;
       for (let i = rows - 1; i >= 0; i--) {
-        const o = wp(p, e0 + st.side * (st.deep * i) / rows), y1 = (st.h * (i + 1)) / rows;
-        box(scr, c, o, along, across, 1.02, st.deep / rows, 0, y1, { top: S, side: K, end: K });
-        crowd(scr, c, o, along, across, st.deep / rows, y1, p * 31 + i, sec, hype);
+        const a0 = e0 + st.side * (st.deep * i) / rows, a1 = e0 + st.side * (st.deep * (i + 1)) / rows, b0 = e1 + st.side * (st.deep * i) / rows, b1 = e1 + st.side * (st.deep * (i + 1)) / rows, y1 = (st.h * (i + 1)) / rows;
+        if (c.at[1] > y1) poly(scr, c, [wp(p, a0, y1), wp(q, b0, y1), wp(q, b1, y1), wp(p, a1, y1)], S); // (the step's top, where the crowd stands)
+        poly(scr, c, [wp(p, a0, 0), wp(q, b0, 0), wp(q, b0, y1), wp(p, a0, y1)], K); // (the riser; the rows nearer the road drawn over the ones behind)
+        crowd(scr, c, p, q, a0, a1, b0, b1, y1, Math.round(p * 4) * 31 + i, sec, hype);
       }
-      if (st.roof) { const o = wp(p, e0 + st.side * st.deep * 0.2); box(scr, c, o, along, across, 1.02, st.deep, st.h + 0.7, st.h + 0.8, { top: K, side: W }); }
+      if (st.roof) poly(scr, c, [wp(p, e0 + st.side * st.deep * 0.2, st.h + 0.8), wp(q, e1 + st.side * st.deep * 0.2, st.h + 0.8), wp(q, e1 + st.side * st.deep * 1.05, st.h + 0.8), wp(p, e0 + st.side * st.deep * 1.05, st.h + 0.8)], K);
     });
   }
   // billboards on posts: the House's advertisers
@@ -243,13 +257,16 @@ function boardText(scr, c, center, n, len, hgt, ad, bb) {
 }
 // A row of a stand's crowd: heads and shoulders placed along it in the world (so they hold still as the camera moves),
 // each one of the animals' colours by chance, up on their feet when it is loud. No faces: a crowd at TV distance.
-function crowd(scr, c, o, along, across, deep, y, seed, sec, hype) {
-  for (let k = 0; k < 4; k++) {
-    const n = hash(seed * 7 + k), a = 0.12 + k * 0.25 + (n - 0.5) * 0.08, up = hype > 0.6 && wave(sec, 9 + n * 4, n * 6) > 0.4;
-    const pt = onScreen(c, [o[0] + along[0] * a + across[0] * deep * 0.5, y + (up ? 0.1 : 0.05), o[2] + along[2] * a + across[2] * deep * 0.5]); if (!pt) continue;
-    const r = Math.max(0, Math.round((c.F * 0.05) / pt[2])), col = n > 0.7 ? W : n > 0.35 ? E : K;
-    if (r < 1) { scr.set(Math.round(pt[0]), Math.round(pt[1]), col); continue; }
-    scr.rect(Math.round(pt[0] - r), Math.round(pt[1]), r * 2 + 1, r + 1, K); scr.disc(Math.round(pt[0]), Math.round(pt[1] - r), r, col);
+// A step's crowd: heads placed along it in the world (so they hold still as the camera moves), many and small, a
+// pixel each at TV distance, in the animals' colours by chance; up on their feet when it is loud. No faces.
+const STAND_STEP = 0.5;
+function crowd(scr, c, p, q, a0, a1, b0, b1, y, seed, sec, hype) {
+  for (let k = 0; k < 5; k++) {
+    const n = hash(seed * 7 + k), u = (k + 0.5) / 5 + (n - 0.5) * 0.1, w = 0.35 + hash(seed + k * 3) * 0.3, up = hype > 0.6 && wave(sec, 9 + n * 4, n * 6) > 0.4;
+    const pp2 = p + (q - p) * u, lat = (a0 + (a1 - a0) * w) * (1 - u) + (b0 + (b1 - b0) * w) * u, pt = onScreen(c, wp(pp2, lat, y + (up ? 0.07 : 0.03))); if (!pt) continue;
+    const r = (c.F * 0.028) / pt[2], col = n > 0.7 ? W : n > 0.35 ? E : K, x = Math.round(pt[0]), yy = Math.round(pt[1]);
+    if (r < 1.2) { scr.set(x, yy, col); if (r > 0.6) scr.set(x, yy + 1, K); continue; }
+    const rr = Math.min(2, Math.round(r)); scr.rect(x - rr, yy, rr * 2 + 1, rr + 1, K); scr.disc(x, yy - rr, rr, col);
   }
 }
 
@@ -317,15 +334,28 @@ function placeCar(car) {
 const CREW = { skin: W, suit: E, legs: S, shoes: K };
 const KNEEL = [[0, -13], [0, -11], [-1, -6], [2, -9], [4, -7], [1, -9], [3, -6], [2, -3], [3, 0], [-2, -2], [-4, 0]];
 const STAND = [[0, -19], [0, -16], [0, -9], [2, -13], [4, -17], [-1, -12], [-1, -9], [1, -5], [1, 0], [-1, -5], [-1, 0]];
-function crew(scr, c, pos, h, sec) {
+// Their heads: crash helmets, the team's animal showing (its ears, horns or feelers through the shell), a dark visor
+// across the front; facing right, mirrored to face the other way. Two sizes, by how big the crew is drawn.
+const HELMET = {
+  big: ['.eee.', 'eeeee', 'eeekk', 'eeeee', '.wwe.'], small: ['ee.', 'eek', 'ee.'],
+  tops: { fox: ['e..e'], bat: ['e..e'], hog: ['e...'], owl: ['e..e'], yak: ['w...w'], ant: ['k..k'], fly: ['k.k.'], emu: ['..w.'], olm: ['w.w.w'], eel: ['.www'], cod: ['..e.'], asp: [] },
+};
+const helmetOf = (animal, big, face) => {
+  const art = big ? [...(HELMET.tops[animal] || []), ...HELMET.big] : HELMET.small, top = big ? (HELMET.tops[animal] || []).length : 0, out = [];
+  art.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') out.push([(x - (big ? 2 : 1)) * face, y - top - (big ? 2 : 1), INKS[row[x]]]); });
+  return out;
+};
+const INKS = { k: K, w: W, e: E, s: S };
+function crew(scr, c, pos, h, sec, animal = 'owl') {
   const f = fwdOf(h), r = rightOf(h);
   const spots = [[0.27, 0.3, KNEEL, -1], [0.27, -0.3, KNEEL, 1], [-0.28, 0.32, KNEEL, -1], [-0.28, -0.32, KNEEL, 1], [0.62, 0, STAND, -1]];
   spots.forEach(([a, b, pose, face], k) => {
     const pt = [pos[0] + f[0] * a + r[0] * b, 0, pos[2] + f[2] * a + r[2] * b], s = onScreen(c, pt); if (!s) return;
     const z = (c.F * 0.22) / s[2] / 21; if (z < 0.2) return;
-    if (z < 0.45) { scr.rect(Math.round(s[0]), Math.round(s[1] - 2), 1, 2, E); scr.set(Math.round(s[0]), Math.round(s[1] - 3), W); return; }
-    const j = place(pose, s[0], s[1], (r[0] * (c.at[0] - pt[0]) + r[2] * (c.at[2] - pt[2]) > 0 ? -face : face), z).map(([x, y], i) => (i === 4 || i === 6 ? [x, y + Math.round(Math.sin(sec * 12 + k) * z)] : [x, y]));
-    figure(scr, snap(j), CREW, z);
+    if (z < 0.45) { scr.rect(Math.round(s[0]), Math.round(s[1] - 2), 1, 2, E); scr.set(Math.round(s[0]), Math.round(s[1] - 3), E); return; }
+    const dir = r[0] * (c.at[0] - pt[0]) + r[2] * (c.at[2] - pt[2]) > 0 ? -face : face;
+    const j = place(pose, s[0], s[1], dir, z).map(([x, y], i) => (i === 4 || i === 6 ? [x, y + Math.round(Math.sin(sec * 12 + k) * z)] : [x, y]));
+    figure(scr, snap(j), CREW, z, helmetOf(animal, z >= 0.75, dir));
   });
 }
 
@@ -366,7 +396,7 @@ function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = [] } = {})
     const { pos, h } = car.st === OUT ? { pos: wp(car.p, (TR.edges(car.p)[car.i % 2 ? 0 : 1]) * 1.15), h: TR.at(car.p).h + 1.4 } : placeCar(car);
     const v = toView(c, pos); if (v[2] < 0.15 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 1.5) continue;
     pp.add(v[2], () => { drawCar(scr, c, car.dr ?? car.i, pos, h, MARK); if (car.st === OUT) smoke(scr, c, pos, sec); });
-    if (car.st === PITTING && car.still) pp.add(v[2] - 0.3, () => crew(scr, c, pos, h, sec)); // (in front of the car, roughly: they work round it)
+    if (car.st === PITTING && car.still) pp.add(v[2] - 0.3, () => crew(scr, c, pos, h, sec, DRIVERS[car.dr ?? car.i]?.animal)); // (in front of the car, roughly: they work round it)
   }
   pp.flush();
 }

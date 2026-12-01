@@ -49,11 +49,11 @@ export const TRACKS = [
       cam('sweeper', 36, 1, 4, 3.5, 24, 35), // outside the Turn 2 sweeper, the cars curling towards it into the Neck
       cam('neck', 44, -1, 2, 0.8, 35, 42), // low, at the end of the Neck, the cars coming down it at the camera
       cam('hairpin', 44, 1, 4, 6, 40, 50), // high over the hairpin, from inside it
-      cam('back', 57.5, 1, 8, 0.5, 40.5, 54.5), // low in the infield, the cars coming down the back straight
+      cam('back', 36.5, -1, 2.6, 0.45, 40.5, 54.5), // low by the track out of the hairpin, the cars going away down the back straight
       cam('bridge', 64, 0, 0, 1.9, 54, 63), // on the bridge, looking back down the back straight at the cars coming
       cam('pits', 61, -1, 2.6, 1.2, 52, 64), // in the pit lane
       cam('turn4', 78, -1, 2.13, 3, 63, 77), // inside Turn 4, from the short straight, the cars swinging round it
-      cam('carousel', 74.5, -1, 8, 0.5, 76.5, 92.5), // at track level outside the Carousel, the cars swinging round towards it
+      cam('carousel', 73.5, -1, 2.6, 0.45, 76.5, 92.5), // at track level outside the Carousel, the cars swinging round it
       cam('exit', 102, 1, 1, 0.8, 87, 99), // low by the line, looking back up the home straight at the Carousel's exit
     ],
   },
@@ -70,13 +70,13 @@ export const TRACKS = [
     ],
     cameras: [
       cam('line', 88, 1, 4, 3.2, 92, 8),
-      cam('t1', 23.5, -1, 8, 0.5, 7.5, 20.5),
-      cam('t12', 15.5, -1, 6, 2.5, 19.5, 28.5),
-      cam('back', 23.5, -1, 8, 0.5, 27.5, 40.5),
+      cam('t1', 22.5, -1, 2.6, 0.45, 7.5, 20.5),
+      cam('t12', 16.5, -1, 8, 2.5, 19.5, 28.5),
+      cam('back', 23.5, -1, 1.2, 0.45, 27.5, 40.5),
       cam('back2', 56.5, -1, 1.5, 2.5, 39.5, 52.5),
-      cam('t3', 68.5, -1, 8, 0.5, 51.5, 64.5),
+      cam('t3', 47.5, -1, 1.8, 0.45, 51.5, 64.5),
       cam('t32', 59.5, -1, 6, 2.5, 63.5, 76.5),
-      cam('dogleg', 71.5, -1, 8, 0.5, 75.5, 86.5),
+      cam('dogleg', 71.5, -1, 1.2, 0.45, 75.5, 86.5),
       cam('home7', 81.5, -1, 6, 2.5, 85.5, 92.5),
       cam('pits', 42, -1, 2.6, 1.2, 33, 45),
     ],
@@ -100,13 +100,13 @@ export const TRACKS = [
     ],
     cameras: [
       cam('line', 88, 1, 4, 3.2, 92, 8),
-      cam('avenue', 24.5, -1, 8, 0.5, 7.5, 20.5),
+      cam('avenue', 23.5, -1, 1.8, 0.45, 7.5, 20.5),
       cam('t2', 15.5, -1, 8, 2.5, 19.5, 28.5),
-      cam('harbour', 44.5, 1, 8, 0.5, 27.5, 40.5),
+      cam('harbour', 23.5, -1, 1.8, 0.45, 27.5, 40.5),
       cam('harbour2', 56.5, -1, 8, 3.5, 39.5, 52.5),
-      cam('alley', 48.5, -1, 8, 0.5, 51.5, 64.5),
+      cam('alley', 47.5, -1, 2.6, 0.45, 51.5, 64.5),
       cam('cross', 61.5, -1, 8, 2.5, 63.5, 75.5),
-      cam('t6', 70.5, 1, 1.5, 1.4, 74.5, 92.5),
+      cam('t6', 70.5, 1, 1.2, 0.45, 74.5, 92.5),
       cam('pits', 43, -1, 2.6, 1.2, 34, 46),
     ],
   },
@@ -129,13 +129,13 @@ export const TRACKS = [
     ],
     cameras: [
       cam('line', 12, 1, 4, 2.4, 92, 8),
-      cam('lake', 4.5, 1, 4, 0.5, 7.5, 20.5),
+      cam('lake', 5.5, 1, 2.6, 0.45, 7.5, 20.5),
       cam('shore', 35.5, 1, 4, 2.5, 19.5, 31.5),
-      cam('t2', 26.5, 1, 6, 0.5, 30.5, 41.5),
+      cam('t2', 45.5, 1, 2.6, 0.45, 30.5, 41.5),
       cam('back', 36.5, 1, 2.5, 2.5, 40.5, 53.5),
-      cam('t3', 68.5, 1, 2.5, 0.5, 52.5, 64.5),
+      cam('t3', 68.5, 1, 2.6, 0.45, 52.5, 64.5),
       cam('drop', 59.5, 1, 1.5, 1.5, 63.5, 75.5),
-      cam('t4', 84.5, 1, 4, 3.5, 74.5, 92.5),
+      cam('t4', 83.5, 1, 4, 5, 74.5, 92.5),
       cam('pits', 53, -1, 2.6, 1.2, 44, 56),
     ],
   },
@@ -155,13 +155,13 @@ export const TRACKS = [
     ],
     cameras: [
       cam('line', 12, 1, 3, 1.6, 92, 8),
-      cam('t1', 3.5, 1, 8, 0.5, 7.5, 20.5),
+      cam('t1', 3.5, 1, 1.8, 0.45, 7.5, 20.5),
       cam('mesa', 15.5, -1, 4, 2.5, 19.5, 32.5),
-      cam('ridge', 27.5, 1, 8, 0.5, 31.5, 44.5),
+      cam('ridge', 27.5, 1, 1.2, 0.45, 31.5, 44.5),
       cam('canyon', 60.5, 1, 1.5, 2.5, 43.5, 56.5),
-      cam('canyon2', 51.5, 1, 1.5, 0.5, 55.5, 68.5),
+      cam('canyon2', 51.5, 1, 1.2, 0.45, 55.5, 68.5),
       cam('sweeper', 68.5, -1, 8, 5, 67.5, 80.5),
-      cam('t4', 77.5, -1, 1.5, 0.5, 79.5, 92.5),
+      cam('t4', 77.5, -1, 1.8, 0.45, 79.5, 92.5),
       cam('pits', 62, -1, 2.6, 1.2, 53, 65),
     ],
   },
