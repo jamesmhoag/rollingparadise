@@ -185,7 +185,7 @@ room fails (held up) rather than making contact.
 | --- | --- | --- |
 | FB-14 | The status bar at the bottom: lap (*42/100*), the leader, the gap to second in seconds (*+1.4s*), and under it the latest play-by-play: "*7 Name* passes *12* on the inside", "*7 Name* pits: 4.2s", "Caution: *3* & *18* crash in Turn 4", "Green flag", "White flag", "*7 Name* wins". Passes are called near the front (the top 10). | Auto (messages) · Lab |
 | FB-15 | The running order in the bottom right, standing up above the status bar: four drivers at a time (position, number, name, readable), turning over through all 24. A car in the pits or out is marked. | Lab |
-| FB-16 | Above the running order, the track from above: every car a dot, the four in the running order's box numbered (24 numbers do not fit 46 pixels); the leader a ring, cars in the pits hollow, the caution a flag. | Lab |
+| FB-16 | Above the running order, the track from above: every car a dot, no numbers (the running order says who is where); the leader a ring, cars in the pits hollow, the caution a flag. | Lab |
 | FB-17 | The build-up, after the bet: a commercial (qualifying completes); the grid introduced: the whole field from the grandstand, each row in turn from its own angle (alongside from either side, three-quarters from the front and from behind, from above), then from the front looking back down the field; a fly-over of the grid from the back to the front, the grandstand behind the cars on the line, the starter's flag; the green flag. | Auto (order) · Lab |
 | FB-18 | The end: the chequered flag, then the podium with the top three (helmets on), then the result. | Auto (order) · Lab |
 | FB-19 | The crowd stands on the start, passes for the lead, crashes and the finish. | Lab |

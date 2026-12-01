@@ -308,13 +308,12 @@ function orderBox(scr, rows, sec, every = 2.6) {
     scr.text(pos, x + 1, yy, mk === 'out' ? S : W); scr.text(pad2(DRIVERS[dr].num), x + 10, yy, E); scr.text(nm, x + 20, yy, mk === 'out' ? S : W);
     if (mk) scr.text(mk === 'pit' ? 'P' : mk === 'wait' ? '-' : 'X', SW - 4, yy, E);
   });
-  return rows.slice(pg * 4, pg * 4 + 4).map((r) => r[1]);
 }
-// the track from above, over the running order: every car a dot, the ones in the order box numbered, the leader a
+// the track from above, over the running order: every car a dot (no numbers), the leader a
 // ring, cars in the pits hollow, the caution a flag
 const MAP = { x: 113, y: 50, w: 46, h: 30 };
 const MAP_PT = (() => { const B = TR.BOUNDS, sc = Math.min((MAP.w - 6) / (B.x1 - B.x0), (MAP.h - 6) / (B.z1 - B.z0)); return (x, z) => [Math.round(MAP.x + 3 + (x - B.x0) * sc), Math.round(MAP.y + MAP.h - 3 - (z - B.z0) * sc)]; })();
-function trackMap(scr, cars, lead, named, caution, sec) {
+function trackMap(scr, cars, lead, caution, sec) {
   scr.rect(MAP.x, MAP.y, MAP.w, MAP.h, K); scr.rect(MAP.x, MAP.y, MAP.w, 1, E);
   for (let p = 0; p < TR.LAP; p += 0.5) { const a = TR.at(p), [x, y] = MAP_PT(a.x, a.z); scr.set(x, y, S); }
   const [sx, sy] = MAP_PT(TR.at(0).x, TR.at(0).z); scr.set(sx, sy - 1, W); scr.set(sx, sy + 1, W);
@@ -323,7 +322,6 @@ function trackMap(scr, cars, lead, named, caution, sec) {
     if (car.st === PITTING) { scr.set(x - 1, y, E); scr.set(x + 1, y, E); continue; }
     scr.set(x, y, W); if (car.i === lead) { scr.set(x - 1, y, W); scr.set(x + 1, y, W); scr.set(x, y - 1, W); scr.set(x, y + 1, W); }
   }
-  for (const dr of named) { const car = cars.find((c) => c.dr === dr || (c.dr == null && c.i === dr)); if (!car || car.st === OUT) continue; const a = TR.at(car.p), [x, y] = MAP_PT(a.x, a.z), n = String(DRIVERS[dr].num); scr.text(n, Math.min(SW - textWidth(n) - 1, x + 2), Math.max(MAP.y + 2, y - 5), E); }
   if (caution && wave(sec, 5) > 0) { scr.rect(MAP.x + 2, MAP.y + 3, 1, 7, W); scr.rect(MAP.x + 3, MAP.y + 3, 5, 3, W); }
 }
 function bug(scr, sec, live = true, replay = false) {
@@ -430,8 +428,8 @@ export function fastcarChannel(show, field) {
     // the bar: lap, leader, gap; the play-by-play; the running order and the map
     const b = Math.floor(bf), order = orderAt(r, b), lead = order[0], lap = lapOf(live[lead].p);
     const rows = order.map((i, k) => [pad2(k + 1), drOf(i), r.S[b * r.n + i] === OUT ? 'out' : r.S[b * r.n + i] === PITTING ? 'pit' : null]);
-    const named = orderBox(scr, rows, sec);
-    trackMap(scr, live, lead, named, caution, sec);
+    orderBox(scr, rows, sec);
+    trackMap(scr, live, lead, caution, sec);
     const call = seg.kind === 'flag' ? { key: 'tv.fc.wins', cars: [r.finish.winner] } : callAt(show, rs), mapped = call ? { ...call, cars: (call.cars || []).map(drOf) } : null;
     bar(scr, `${t('tv.fc.lap').toUpperCase()} ${lap}/${r.laps}`, `${DRIVERS[drOf(lead)].num} ${nameOf(drOf(lead)).slice(0, 8)}`, caution ? t('tv.fc.yellow').toUpperCase() : `+${secs(gapAt(r, bf))}`, callText(mapped), W, caution, sec);
     bug(scr, sec, shot.from == null, shot.from != null);
