@@ -21,6 +21,12 @@ export const GRID_SECS = 48, BUILD_SECS = 12, PODIUM_SECS = 9, RESULT_SECS = 8, 
 // no cut sooner than SHOT_MIN after the last (a static camera handing the pack on as it goes by included, HANDOFF); a
 // held shot is moved on after about SHOT_MAX
 export const SHOT_MIN = 2, HANDOFF = 2, SHOT_MAX = 12;
+// a challenge near the front is cut to about this often (seconds), at most
+export const CHALLENGE_EVERY = 14;
+// the share of quiet hand-ons that go to a follow shot of the lead pack instead (5–9 seconds)
+export const FOLLOW_SHARE = 0.05;
+// an action shot runs at least this long (seconds), so a challenge is seen through, not glimpsed
+export const ACTION_MIN = 4;
 // An action cut is timed by its action, not by a clock. The director knows what is coming, so it is on the car a moment
 // before (the lead-in: the camera is there when it happens, not after it has gone by), on a camera that will still have the
 // car when it does; the shot is held while the action lasts (to ACTION_OUT after it, and on through anything else that
@@ -84,6 +90,26 @@ export function orderAt(r, b) {
   if (k > 0 && r.D[B * n + going[0]] - r.D[B * n + L] < 1) { going.splice(k, 1); going.unshift(L); }
   return going.concat(all.filter((i) => r.S[B * n + i] === OUT).sort((a, c) => r.D[B * n + c] - r.D[B * n + a]));
 }
+// Each car's last move in the running order, by beat: +1 up a place (or more), −1 down, 0 none to show. A move shows
+// until the next one, or until the car's next challenge (made or met) leaves it where it was.
+const MOVES = new WeakMap();
+export function movesAt(r, b) {
+  let all = MOVES.get(r);
+  if (!all) {
+    const n = r.n; all = new Int8Array((r.B + 1) * n); const atks = new Map();
+    for (const e of r.events) if (e.kind === 'attack') { if (!atks.has(e.b)) atks.set(e.b, []); atks.get(e.b).push(e); }
+    let prev = orderAt(r, 0).map((i, k) => [i, k]).reduce((m, [i, k]) => (m[i] = k, m), new Int16Array(n));
+    for (let bb = 1; bb <= r.B; bb++) {
+      const ord = orderAt(r, bb), now = new Int16Array(n); ord.forEach((i, k) => { now[i] = k; });
+      for (let i = 0; i < n; i++) all[bb * n + i] = now[i] < prev[i] ? 1 : now[i] > prev[i] ? -1 : all[(bb - 1) * n + i];
+      for (const e of atks.get(bb - 1) || []) for (const c of [e.car, e.def]) if (now[c] === prev[c]) all[bb * n + c] = 0; // (a challenge that changed nothing: its place resolved)
+      prev = now;
+    }
+    MOVES.set(r, all);
+  }
+  const B = Math.max(0, Math.min(r.B, Math.round(b)));
+  return all.subarray(B * r.n, (B + 1) * r.n);
+}
 // the lead pack at beat b: the leader and every car in an unbroken chain behind it, each in reach of the next
 export function leadPack(r, b) {
   const n = r.n, o = orderAt(r, b).filter((i) => r.S[b * n + i] === 0), pack = o.slice(0, 1);
@@ -144,6 +170,13 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
   const cut = (b, cam, car, why, pri, o = {}) => { if (cur) cur.t1 = at(b); cur = { t0: at(b), t1: at(end), cam, car, why, pri, b0: b, ...o }; shots.push(cur); };
   const age = (b) => (b - cur.b0) * bs;
   const leaderAt = (b) => orderAt(r, b)[0];
+  // a challenge worth a cut: near the front, one that gets alongside (or any in the top four), not the same pair again
+  // straight after the last one shown
+  let lastPair = '', lastPairB = -999, nextChallenge = 0;
+  const challenge = (e, b) => { if (b < nextChallenge) return false; const k = orderAt(r, b).indexOf(e.def); if (k < 0 || k >= 12 || (!e.got && k >= 4)) return false; const pair = `${e.car}/${e.def}`; if (pair === lastPair && b - lastPairB < secs(20)) return false; lastPair = pair; lastPairB = b; nextChallenge = b + secs(jitter(CHALLENGE_EVERY) / pace()); return true; }; // (one every so often, not every one)
+  // the shots vary: how long a quiet one is held before moving on, and when the breaks and the desk come, each its own
+  const holdFor = () => SHOT_MAX * (0.55 + rng.next() * 0.75), jitter = (x) => x * (0.7 + rng.next() * 0.6);
+  let heldMax = holdFor();
   // an action shot's action is still running: its own moment not yet out, and not held past the longest it may be
   const acting = (b) => cur.hold != null && b < Math.min(cur.hold, cur.act0 + MAX_B);
   cut(0, 'line', 0, 'start', 5);
@@ -174,8 +207,9 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
       else if (e.kind === 'lead') offer(4, e.car, 'lead', b >= closing ? 'tense' : 'static', e.b);
       else if (e.kind === 'green') offer(4, lead, 'restart', 'static', e.b);
       else if (e.kind === 'pit' && rankOf(e.car) < 8) offer(e.car === lead ? 4 : 3, e.car, 'pit');
-      else if (e.kind === 'pass') offer(pack.has(e.car) ? 3 : 1, e.car, 'pass', 'static', e.b);
+      else if (e.kind === 'pass' && rankOf(e.car) < 12) offer(pack.has(e.car) ? 3 : 2, e.car, 'pass', 'static', e.b);
       else if (e.kind === 'attack' && e.def === lead && b >= closing) offer(3, e.car, 'battle', 'tense', e.b); // (a fight for the lead, late on)
+      else if (e.kind === 'attack' && challenge(e, b)) offer(pack.has(e.def) || rankOf(e.def) < 8 ? 3 : 2, e.car, 'challenge', rankOf(e.def) < 3 && rng.chance(0.35) ? 'tense' : 'static', e.b); // (a challenge near the front: cut to often)
     }
     // packs coming together: a pack's front car back in reach of the pack ahead, after a real gap a second before
     const pc = packCount(r, b), was = Math.max(0, b - Math.round(1 / bs));
@@ -195,7 +229,7 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
     if (best && best.pri > (busy ? cur.pri : 0) && (!atDesk || best.pri >= 3)) {
       if (age(b) >= SHOT_MIN || best.pri >= 6) {
         waiting = null;
-        cut(b, camFor(r, best.car, b, rng, best.mode, best.eb), best.car, best.why, best.pri, { eb: best.eb, hold: best.eb + OUT_B, act0: b });
+        cut(b, camFor(r, best.car, b, rng, best.mode, best.eb), best.car, best.why, best.pri, { eb: best.eb, hold: Math.max(best.eb + OUT_B, b + secs(ACTION_MIN)), act0: b });
         // a lead change or a crash: replayed once things are quiet (a crash then to a break, under the caution)
         if ((best.why === 'lead' || best.why === 'crash') && b < white - 2 * lapB) pending = { from: Math.max(0, best.eb - secs(3)), car: best.car, crash: best.why === 'crash', b: best.eb };
         continue;
@@ -214,24 +248,34 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
     if (pending && b - pending.b >= secs(30)) pending = null;
     // the desk runs its time (cut away for the lead pack's action, and back); a regular break, or the desk, once quiet
     if (atDesk) { if (b >= deskUntil && age(b) >= SHOT_MIN) cut(b, camFor(r, lead, b, rng), lead, 'lead pack', 0); continue; }
-    if (deskUntil - b >= secs(SHOT_MIN + 1) && !pending && !acting(b) && age(b) >= 4 && !r.C[Math.min(r.B, b)]) { cut(b, 'desk', lead, 'desk', 0); continue; } // (back to the desk)
+    if (deskUntil - b >= secs(SHOT_MIN + 1) && b < closing && !pending && !acting(b) && age(b) >= 4 && !r.C[Math.min(r.B, b)]) { cut(b, 'desk', lead, 'desk', 0); continue; } // (back to the desk)
     if (b < closing && !pending && quiet >= secs(3) && age(b) >= SHOT_MIN && !r.C[Math.min(r.B, b)]) {
-      if (b >= nextBreak) { nextBreak = b + secs(BREAK_EVERY() / pace()); cut(b, 'ad', lead, 'break', 2, { ads: ads(), until: b + secs(AD_SECS / pace()) }); continue; }
-      if (b >= nextDesk) { nextDesk = b + secs(DESK_EVERY() / pace()); deskUntil = b + secs(DESK_SECS() / pace()); cut(b, 'desk', lead, 'desk', 0); continue; }
+      if (b >= nextBreak) { nextBreak = b + secs(jitter(BREAK_EVERY()) / pace()); cut(b, 'ad', lead, 'break', 2, { ads: ads(), until: b + secs(AD_SECS / pace()) }); continue; }
+      if (b >= nextDesk) { nextDesk = b + secs(jitter(DESK_EVERY()) / pace()); deskUntil = b + secs(jitter(DESK_SECS()) / pace()); cut(b, 'desk', lead, 'desk', 0); continue; }
     }
     // back to the lead pack once an action shot's action is over (or it has run its longest)
     if (cur.car !== lead && !pack.has(cur.car) && age(b) >= SHOT_MIN && (cur.hold != null ? !acting(b) : age(b) >= 4)) { cut(b, camFor(r, lead, b, rng), lead, 'lead pack', 0); continue; }
     // a static camera handing on as the car leaves its picture (the action it is on goes with it)
+    // now and then, quiet, the lead pack followed for a while (alongside or from behind) to break the run of composed shots
+    if (age(b) >= HANDOFF && !camHolds(cur, b) && cur.pri === 0 && b < closing && rng.chance(FOLLOW_SHARE)) { heldMax = 5 + rng.next() * 4; cut(b, rng.chance(0.5) ? 'side' : 'chase', lead, 'lead pack', 0); continue; }
+    // an action going on out of a static camera's picture: now and then it is followed (alongside or behind) instead
+    if (age(b) >= HANDOFF && !camHolds(cur, b) && cur.pri > 0 && acting(b) && rng.chance(0.2)) { cut(b, rng.chance(0.5) ? 'side' : 'chase', cur.car, 'follow', Math.min(3, cur.pri), { hold: cur.hold, act0: cur.act0 }); continue; }
     if (age(b) >= HANDOFF && !camHolds(cur, b)) { const car = pack.has(cur.car) || cur.pri > 0 ? cur.car : lead, on = car === cur.car && acting(b); cut(b, camFor(r, car, b, rng, 'static', on ? cur.eb : null), car, cur.why === 'lead pack' ? 'lead pack' : 'handoff', cur.pri > 3 ? 3 : cur.pri, on ? { eb: cur.eb, hold: cur.hold, act0: cur.act0 } : {}); continue; }
     if (age(b) < SHOT_MIN) continue;
     // a held shot moved on
-    if (age(b) >= SHOT_MAX) cut(b, camFor(r, pack.has(cur.car) ? cur.car : lead, b, rng), pack.has(cur.car) ? cur.car : lead, 'lead pack', 0);
+    if (age(b) >= heldMax) { heldMax = holdFor(); cut(b, camFor(r, pack.has(cur.car) ? cur.car : lead, b, rng), pack.has(cur.car) ? cur.car : lead, 'lead pack', 0); }
   }
   cur.t1 = at(end);
   for (const x of shots) { delete x.next; delete x.hold; delete x.act0; if (x.eb != null) { x.at = at(x.eb); delete x.eb; } }
   return shots;
   // (a locked camera has the car while it is in its picture; a turning one, anywhere on its stretch)
-  function camHolds(shot, b) { const cam = CAMERAS.find((c) => c.id === shot.cam); return shot.cam === 'desk' || !cam || cam.id === 'pits' || camFrames(cam, r.D[Math.min(r.B, b) * n + shot.car]); }
+  // a camera still has its shot: its car in the picture (on the lead pack, any of the pack's front five: a static camera
+  // watches the pack go through, not just the leader)
+  function camHolds(shot, b) {
+    const cam = CAMERAS.find((c) => c.id === shot.cam); if (shot.cam === 'desk' || !cam || cam.id === 'pits') return true;
+    const B = Math.min(r.B, b), cars = shot.why === 'lead pack' || shot.why === 'handoff' ? [shot.car, ...leadPack(r, B).slice(0, 5)] : [shot.car];
+    return cars.some((c) => r.S[B * n + c] === 0 && camFrames(cam, r.D[B * n + c]));
+  }
 }
 // A photo finish: the second car within PHOTO_GAP of the winner as it crosses the line → { second, gap (increments),
 // secs (the margin in race seconds) }, or null

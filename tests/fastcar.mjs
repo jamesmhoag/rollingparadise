@@ -354,7 +354,7 @@ ok(bad === 0, 'TV-6 every picture in the six tones');
 
 // ---------- the circuit: five tracks, each a different shape ----------
 ok(K.CIRCUIT.length === 5 && new Set(K.TRACKS.map((x) => x.id)).size === 5, 'FT-5 five tracks in the circuit');
-const shapes = new Set(); let deskCuts = 0; const cutAway = (sh) => sh.filter((x, k) => k > 0 && sh[k - 1].cam === 'desk' && ['pass', 'lead', 'crash', 'pit'].includes(x.why) && sh.slice(k + 1, k + 4).some((y) => y.cam === 'desk')).length;
+const shapes = new Set(); let deskCuts = 0; const cutAway = (sh) => sh.filter((x, k) => k > 0 && sh[k - 1].cam === 'desk' && ['pass', 'lead', 'crash', 'pit', 'challenge', 'battle'].includes(x.why) && sh.slice(k + 1, k + 4).some((y) => y.cam === 'desk')).length;
 for (const id of K.CIRCUIT) {
   K.useTrack(id); const S2 = K.SECTIONS, tag2 = `(${id})`;
   ok(near(S2.reduce((a, x) => a + x.len, 0), K.LAP) && S2.at(-1).to === K.LAP, `FT-1 the sections add up to 100 ${tag2}`);

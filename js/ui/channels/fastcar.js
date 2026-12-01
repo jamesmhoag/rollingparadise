@@ -6,7 +6,7 @@
 import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, figure, place, snap } from '../pix.js';
 import { camera, poly, line3, onScreen, painter, outline, checker, dots, toView, project, text3, SUN, faceTone, shadowFill } from '../pix3d.js';
 import * as TR from '../../sport/track.js';
-import { carsAt, orderAt, frame, shotAt, callAt, gapAt, lapOf, standings } from '../../sport/fastcar-broadcast.js';
+import { carsAt, orderAt, movesAt, frame, shotAt, callAt, gapAt, lapOf, standings } from '../../sport/fastcar-broadcast.js';
 import { OUT, PITTING, beatSecs } from '../../sport/fastcar.js';
 import { DRIVERS } from '../../content/drivers.js';
 import { commercial, anchors, centred } from './packing.js';
@@ -603,7 +603,7 @@ const lapTime = (x) => x.toFixed(3);
 // The status bar: two lines along the bottom. In the race and qualifying it is short (BAR_W), beside the running order
 // and the map, which come down to the bottom right corner, so the overlay covers as little of the picture as it can: a
 // line too long for it runs across as a ticker.
-const BAR_W = 99;
+const BAR_W = 94; // (the running order beside it wide enough for every name in full, and a move's arrow)
 function bar(scr, left, mid, right, line, lineCol = W, blink = false, sec = 0, w = SW) {
   const y = 108; scr.rect(0, y, w, 12, K); scr.rect(0, y, w, 1, E); scr.rect(0, y + 1, w, 1, S);
   scr.text(left, 2, y + 2, W); if (mid) scr.text(mid, Math.round((w - textWidth(mid)) / 2), y + 2, W);
@@ -617,13 +617,19 @@ function bar(scr, left, mid, right, line, lineCol = W, blink = false, sec = 0, w
 }
 // the running order in the bottom right corner: four at a time, turning over; rows: [pos label, driver, mark]
 const ORDER = { x: BAR_W, y: 92 };
+// an up arrow (gained a place) or a down one (lost it): a head of three pixels on a stem, four tall
+function arrow(scr, x, y, dir) {
+  const art = dir > 0 ? ['.x.', 'xxx', '.x.', '.x.'] : ['.x.', '.x.', 'xxx', '.x.'], col = dir > 0 ? E : M;
+  art.forEach((row, k) => { for (let dx = 0; dx < 3; dx++) if (row[dx] === 'x') scr.set(x + dx, y + k, col); });
+}
 function orderBox(scr, rows, sec, every = 2.6) {
   const { x, y } = ORDER, w = SW - x, pages = Math.max(1, Math.ceil(rows.length / 4)), pg = Math.floor(sec / every) % pages;
   scr.rect(x, y, w, SH - y, K); scr.rect(x, y, w, 1, E); scr.rect(x, y, 1, SH - y, E);
   for (let i = 0; i < pages; i++) scr.set(x + 3 + i * 3, y + 2, i === pg ? W : M);
   rows.slice(pg * 4, pg * 4 + 4).forEach(([pos, dr, mk], k) => {
-    const yy = y + 4 + k * 6, nm = nameOf(dr).slice(0, mk ? 7 : 8);
-    scr.text(pos, x + 2, yy, mk === 'out' ? M : W); scr.text(pad2(DRIVERS[dr].num), x + 11, yy, mk === 'out' ? M : H); scr.text(nm, x + 21, yy, mk === 'out' ? M : W);
+    const yy = y + 4 + k * 6, nm = nameOf(dr), mv = rows[pg * 4 + k][3] || 0;
+    scr.text(pos, x + 2, yy, mk === 'out' ? M : W); scr.text(pad2(DRIVERS[dr].num), x + 15, yy, mk === 'out' ? M : H); scr.text(nm, x + 25, yy, mk === 'out' ? M : W);
+    if (mv) arrow(scr, x + 10, yy, mv); // (up or down a place: until its next challenge leaves it where it is)
     if (mk) scr.text(mk === 'pit' ? 'P' : mk === 'wait' ? '-' : 'X', SW - 4, yy, E);
   });
 }
@@ -769,7 +775,7 @@ export function fastcarChannel(show, field) {
     if (shot.cam === 'desk') anchors(scr, rs - shot.t0, sec, deskCast, t('tv.fc.desk').toUpperCase(), 80); // (the Paradise Sports desk, in front of it)
     // the bar: lap, leader, gap; the play-by-play; the running order and the map
     const b = Math.floor(bf), order = orderAt(r, b), lead = order[0], lap = lapOf(live[lead].p);
-    const rows = order.map((i, k) => [pad2(k + 1), drOf(i), r.S[b * r.n + i] === OUT ? 'out' : r.S[b * r.n + i] === PITTING ? 'pit' : null]);
+    const mv = movesAt(r, b), rows = order.map((i, k) => [pad2(k + 1), drOf(i), r.S[b * r.n + i] === OUT ? 'out' : r.S[b * r.n + i] === PITTING ? 'pit' : null, r.S[b * r.n + i] === OUT ? 0 : mv[i]]);
     orderBox(scr, rows, sec);
     if (SHOW_MAP) trackMap(scr, live, lead, caution, sec);
     const call = seg.kind === 'flag' ? { key: 'tv.fc.wins', cars: [r.finish.winner] } : callAt(show, rs), mapped = call ? { ...call, cars: (call.cars || []).map(drOf) } : null;
