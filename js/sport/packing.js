@@ -92,12 +92,15 @@ export function packHit(m, pick, market = 'win') {
   if (m.end !== 'pin' && m.end !== 'sub') return false;
   return market === 'finish' || m.ex.at(-1).r === Number(market.slice(1)) - 1;
 }
-// Each packer's chance of landing each bet at strengths s, by sampling matches between them → [{ win, finish, r1, … }]
-export function packChances(s, seed = 1, N = 300) {
-  const got = [0, 1].map(() => Object.fromEntries(PACK_MARKETS.map((k) => [k, 0])));
-  for (let k = 0; k < N; k++) { const m = simulate((seed + Math.imul(k + 1, 0x2c1b3c6d)) >>> 0, s); for (const i of [0, 1]) for (const mk of PACK_MARKETS) if (packHit(m, i, mk)) got[i][mk]++; }
-  return got.map((g) => Object.fromEntries(PACK_MARKETS.map((k) => [k, g[k] / N])));
+// Each of two sides' chance of landing each bet (markets) at strengths s, by sampling N games between them with sim
+// (seed, s), each landing or not by hit(game, side, market) → [{ market: chance, … }, …]. Also Globall's.
+export function sampleChances(sim, hit, markets, s, seed, N, step = 0x2c1b3c6d) {
+  const got = [0, 1].map(() => Object.fromEntries(markets.map((k) => [k, 0])));
+  for (let k = 0; k < N; k++) { const m = sim((seed + Math.imul(k + 1, step)) >>> 0, s); for (const i of [0, 1]) for (const mk of markets) if (hit(m, i, mk)) got[i][mk]++; }
+  return got.map((g) => Object.fromEntries(markets.map((k) => [k, g[k] / N])));
 }
+// Each packer's chance of landing each bet at strengths s, by sampling matches between them → [{ win, finish, r1, … }]
+export const packChances = (s, seed = 1, N = 300) => sampleChances(simulate, packHit, PACK_MARKETS, s, seed, N);
 
 // The match a bet will watch: the winner drawn from each packer's real chance (field: [{ p, win }, …]; win, or the odds' p
 // where there is none), then the first match from the seed's line that ends that way, so the screen and the ticket agree.
@@ -107,14 +110,17 @@ export function script(seed, field, bet = null) {
   const rng = new RNG(seed), win = field.map((x) => x.win ?? x.p), s = win.map(strengthOf);
   if (bet && bet.market && bet.market !== 'win') {
     const hit = rng.chance(field[bet.pick]?.mk?.[bet.market]?.real ?? 0);
-    let m = null;
-    for (let k = 0; k < 2000; k++) { m = simulate((seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, s); if (packHit(m, bet.pick, bet.market) === hit) return m; }
-    return m; // (never in practice: the ladder's prices come from the same matches)
+    return firstOnLine(seed, s, simulate, (m) => packHit(m, bet.pick, bet.market) === hit, 2000); // (never short in practice: the ladder's prices come from the same matches)
   }
-  const want = rng.chance(win[0]) ? 0 : 1;
+  const want = rng.chance(win[0]) ? 0 : 1, m = firstOnLine(seed, s, simulate, (x) => x.winner === want, 400);
+  return m.winner === want ? m : { ...m, winner: want }; // (never in practice: a few tries find one)
+}
+// The first game on a seed's line (sim(seed + k·φ, s) for k = 1, 2, …) that ok(game) accepts, or the last one tried.
+// Also Globall's.
+export function firstOnLine(seed, s, sim, ok, tries) {
   let m = null;
-  for (let k = 0; k < 400; k++) { m = simulate((seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, s); if (m.winner === want) return m; }
-  return { ...m, winner: want }; // (never in practice: a few tries find one)
+  for (let k = 0; k < tries; k++) { m = sim((seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, s); if (ok(m)) return m; }
+  return m;
 }
 
 // ---------- the broadcast ----------
@@ -132,6 +138,14 @@ const WON = { pin: 'tv.call.won.pin', sub: 'tv.call.won.sub', tech: 'tv.call.won
 export const OVER_SHOULDER = new Set(['fireman']);
 export const poseOf = (depth, grip, hold) => (depth >= 2 ? `hold:${hold}` : depth === 1 ? `grip:${PARTS[grip]}` : 'stance');
 
+// Who is working a broadcast (the referee's and the two announcers' animals), and its commercial breaks: each a break
+// of three, added with add(kind, dur, o), no ad twice in a broadcast until all have run. Also Globall's.
+export function crew(rng, add) {
+  const cast = { ref: rng.pick(ANIMALS), desk: [rng.pick(ANIMALS), rng.pick(ANIMALS)] }, reel = rng.shuffle([...Array(ADS).keys()]);
+  const adBreak = () => { const ads = reel.splice(0, 3); if (ads.length < 3) ads.push(...rng.shuffle([...Array(ADS).keys()]).slice(0, 3 - ads.length)); add('ad', AD_SECS, { scene: 'ad', ads }); };
+  return { cast, adBreak };
+}
+
 export function broadcast(m) {
   const T = P(), rng = new RNG((m.seed ^ 0x5bd1e995) >>> 0), beats = [], step = shootSecs();
   // swap: the packers have changed sides (the waist grab goes round behind; a slam escaped lands on the far side)
@@ -148,8 +162,7 @@ export function broadcast(m) {
   const walkOut = () => { add('walk', 2.6 + rng.next(), { pose: 'center', cx: 0, swap: false }); add('shake', 1.6 + rng.next() * 0.6, { pose: 'shake' }); add('ready', 1.1, { pose: 'apart', ref: 'start', hype: 0.4 }); engage(); };
   const drift = (n) => clamp(cx + (rng.next() - 0.5) * n, -14, 14);
   // who is working the match, and the commercials: a break of three before the match and after each round, no ad twice
-  const cast = { ref: rng.pick(ANIMALS), desk: [rng.pick(ANIMALS), rng.pick(ANIMALS)] }, reel = rng.shuffle([...Array(ADS).keys()]);
-  const adBreak = () => { const ads = reel.splice(0, 3); if (ads.length < 3) ads.push(...rng.shuffle([...Array(ADS).keys()]).slice(0, 3 - ads.length)); add('ad', AD_SECS, { scene: 'ad', ads }); };
+  const { cast, adBreak } = crew(rng, add);
   // from the bet: the commercials, then the packers sat by their chairs while the match is introduced, then out
   adBreak();
   add('pre', PRE_SECS, { scene: 'pre', pose: 'sit', ref: 'idle', hype: 0.2, call: { key: 'tv.call.shortly' } });

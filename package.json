@@ -13,7 +13,8 @@
     "audit:combos": "node tests/audit/combos.mjs audit-singles.json 150 audit-combos",
     "merge-content": "node tools/merge-content.mjs",
     "check:hovers": "node tools/check-hovers.cjs",
-    "report:fastcar": "node tests/fastcar-report.mjs"
+    "report:fastcar": "node tests/fastcar-report.mjs",
+    "report:globall": "node tests/globall-report.mjs"
   },
   "devDependencies": {
     "acorn": "^8.14.0",

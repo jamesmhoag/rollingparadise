@@ -1,0 +1,26 @@
+// Globall's balance report (docs/GLOBALL.md, GS-7): how matches play with the tuner's settings, to tune against rather
+// than pass or fail. npm run report:globall [matches]
+import * as G from '../js/sport/globall.js';
+
+const N = Number(process.argv[2] || 400), sum = {};
+const add = (k, v = 1) => { sum[k] = (sum[k] || 0) + v; };
+const goals = {}, mins = [];
+for (let k = 1; k <= N; k++) {
+  const m = G.simulate(Math.imul(k, 7919) >>> 0), g = m.reg[0] + m.reg[1];
+  goals[g] = (goals[g] || 0) + 1; add('goals', m.score[0] + m.score[1]); add('reg', g);
+  for (const e of m.ev) {
+    if (e.act === 'shot') { add('shots'); add(`shot.${e.res}`); if (e.header) add('headers'); }
+    if (e.act === 'corner') add('corners');
+    if (e.act === 'face') { add('faceoffs'); add(`face.${e.res}`); }
+  }
+  add(`end.${m.end}`); if (m.winner === 0) add('club0');
+  if (k <= 60) mins.push(G.broadcast(m).total / 60);
+}
+const per = (k) => ((sum[k] || 0) / N).toFixed(2), pc = (k) => `${(((sum[k] || 0) / N) * 100).toFixed(1)}%`;
+console.log(`Globall, ${N} matches`);
+console.log(`goals a match ${per('reg')} in normal time (${per('goals')} with extra time)`);
+console.log(`shots ${per('shots')}: goals ${per('shot.goal')}, saved ${(((sum['shot.caught'] || 0) + (sum['shot.parried'] || 0)) / N).toFixed(2)}, missed ${per('shot.miss')}, blocked ${per('shot.blocked')}; headers ${per('headers')}`);
+console.log(`corners ${per('corners')}; faceoffs ${per('faceoffs')} (tackled ${per('face.tackled')}, poked ${per('face.poked')}, dodged ${per('face.dodged')})`);
+console.log(`settled in normal time ${pc('end.reg')}, in extra time ${pc('end.et')}, on penalties ${pc('end.pens')}; the first club wins ${pc('club0')}`);
+console.log(`goals in normal time: ${Object.keys(goals).sort((a, b) => a - b).map((g) => `${g}: ${goals[g]}`).join('  ')}`);
+console.log(`minutes on screen (first 60): ${(mins.reduce((a, b) => a + b, 0) / mins.length).toFixed(1)} on average, ${Math.min(...mins).toFixed(1)}-${Math.max(...mins).toFixed(1)}`);

@@ -768,7 +768,7 @@ export const refillOf = (d) => d.refill ?? Math.round((d.cost || 0) / 2);
 export const SPORTS = [
   { id: 'gridiron', name: 'Gridiron', line: 'The best sport.', field: 2, unit: 'team' },
   { id: 'kickball', name: 'Kickball', line: '9 innings of kicking balls.', field: 2, unit: 'team' },
-  { id: 'xoccer', name: 'Xoccer', line: 'Also known widely as Kickball or Kekbol.', field: 2, unit: 'team' },
+  { id: 'globall', name: 'Globall', line: 'Eleven a side, one ball, the whole globe watching.', field: 2, unit: 'team' },
   { id: 'dribblehoops', name: 'Dribblehoops', line: 'And 1.', field: 2, unit: 'team' },
   { id: 'fastcar', name: 'FastCar', line: 'Feel the excitement of right hand turns.', field: 24, unit: 'driver' },
   { id: 'beast', name: 'Beast Racing', line: 'Tiny jockeys compete on frothing beasts.', field: 12, unit: 'beast' },

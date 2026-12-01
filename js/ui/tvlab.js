@@ -1,4 +1,4 @@
-// The TV lab (tv.html): one Prize Packing match on a Sports Book TV with a clock you control — play, pause, speed,
+// The TV lab (tv.html): one Prize Packing match (or Globall's, docs/GLOBALL.md) on a Sports Book TV with a clock you control — play, pause, speed,
 // scrub, jump to any beat — and a small wall of sets (off, a test card, live) to see the glow. For checking each
 // requirement in docs/SPORTS-TV.md by eye; and FastCar (docs/FASTCAR.md): its qualifying show and a race, each with
 // its segments and the director's shots to jump to. A developer page: not part of the game.
@@ -13,6 +13,9 @@ import { qualiShow, raceShow, frame as fcFrame, shotAt } from '../sport/fastcar-
 import { qualify, script as fcScript } from '../sport/fastcar.js';
 import { CIRCUIT } from '../sport/track.js';
 import { DRIVERS } from '../content/drivers.js';
+import { globallChannel, globallStudio } from './channels/globall.js';
+import { script as glScript, broadcast as glBroadcast } from '../sport/globall.js';
+import { CLUBS } from '../content/clubs.js';
 
 const q = new URLSearchParams(location.search), gl = q.get('gl') !== '0';
 let seed = Number(q.get('seed') || 7), fav = Number(q.get('p') || 0.6);
@@ -44,6 +47,15 @@ function loadFastcar(kind) {
   const shotRows = kind === 'race' ? fshow.shots.map((x) => [fshow.t0 + x.t0, `${(fshow.t0 + x.t0).toFixed(1).padStart(6)}s   shot ${x.cam.padEnd(9)} car ${String(DRIVERS[q.grid[x.car]].num).padStart(2)}  ${x.why}`]) : [];
   beats.replaceChildren(...segRows.concat(shotRows).sort((a, c) => a[0] - c[0]).map(([at, text]) => h('div', { onclick: () => { sec = at + 0.01; }, text })));
 }
+// Globall (docs/GLOBALL.md): a match (from the bet) with its beats to jump to, or the studio show (before a bet)
+let gbc = null;
+function loadGloball(kind) {
+  mode = kind; sec = 0; const a = seed % CLUBS.length, b = (a + 1 + (seed % (CLUBS.length - 1))) % CLUBS.length;
+  if (kind === 'glstudio') { main.tune(globallStudio(seed), () => sec); end = slider.max = 900; beats.replaceChildren(); return; }
+  gbc = glBroadcast(glScript(seed, [{ p: fav }, { p: 1 - fav }])); end = slider.max = gbc.total;
+  main.tune(globallChannel(gbc, { clubs: [a, b], records: [CLUBS[a].w, CLUBS[b].w].map((w, i) => [w, [CLUBS[a].l, CLUBS[b].l][i]]), forms: [CLUBS[a].form, CLUBS[b].form] }), () => sec);
+  beats.replaceChildren(...gbc.beats.map((x) => h('div', { onclick: () => { sec = x.t + 0.01; }, text: `${x.t.toFixed(1).padStart(6)}s ${x.kind.padEnd(10)} ${x.scene.padEnd(8)}${x.e?.res ? ` ${x.e.res}` : ''}${x.close ? ` (${x.close})` : ''}` })));
+}
 const play = btnEl('Pause', () => { playing = !playing; play.textContent = playing ? 'Pause' : 'Play'; });
 lab.append(h('div', { class: 'lab' },
   h('div', {}, main.el,
@@ -51,7 +63,7 @@ lab.append(h('div', { class: 'lab' },
       btnEl('Power', () => main.power(!main.on)), btnEl('Heads: outline', (e) => { HEAD_LOOK.style = HEAD_LOOK.style === 'outline' ? 'shade' : 'outline'; e.target.textContent = `Heads: ${HEAD_LOOK.style}`; }), btnEl(gl ? 'CRT off' : 'CRT on', () => { q.set('gl', gl ? '0' : '1'); location.search = q; })),
     h('div', { class: 'ctl' }, slider),
     h('div', { class: 'ctl' }, num('Seed', seed, (v) => { seed = v; load(); }), num('Favourite odds', fav, (v) => { fav = v; load(); }, { step: 0.05, min: 0.05, max: 0.95 }), btnEl('Next match', () => { seed++; load(); }), btnEl('Studio (before a bet)', () => { sec = 0; slider.max = 600; main.tune(studioChannel(seed), () => sec); }), btnEl('Match', () => load())),
-    h('div', { class: 'ctl' }, h('select', { onchange: (e) => { trackId = e.target.value; loadFastcar(mode === 'quali' ? 'quali' : 'race'); } }, ...CIRCUIT.map((id) => h('option', { value: id, text: id }))), btnEl('FastCar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('FastCar: race', () => loadFastcar('race'))),
+    h('div', { class: 'ctl' }, h('select', { onchange: (e) => { trackId = e.target.value; loadFastcar(mode === 'quali' ? 'quali' : 'race'); } }, ...CIRCUIT.map((id) => h('option', { value: id, text: id }))), btnEl('FastCar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('Globall: match', () => loadGloball('globall')), btnEl('Globall: studio (before a bet)', () => loadGloball('glstudio')), btnEl('FastCar: race', () => loadFastcar('race'))),
     readout,
     h('div', { class: 'book-wall' }, wall.map((s) => s.el))),
   beats));
@@ -60,6 +72,11 @@ load(); main.power(true); wall[1].power(true); wall[2].power(true);
 (function tick(now) {
   if (playing) sec = Math.min(end, sec + ((now - last) / 1000) * speed); last = now;
   slider.value = sec;
+  if (mode === 'globall' || mode === 'glstudio') {
+    const g = mode === 'globall' ? frame(gbc, sec) : null;
+    readout.textContent = `${sec.toFixed(1)} / ${end.toFixed(1)}s${g ? `   beat ${g.i} ${g.b.kind} (${g.b.scene})   clock ${(g.clock / 60).toFixed(1)} min   score ${g.b.score.join('-')}   ${gbc.match.end}, ${gbc.match.score.join('-')}${gbc.match.pens ? ` (${gbc.match.pens.join('-')} pens)` : ''}` : '   studio show'}`;
+    requestAnimationFrame(tick); return;
+  }
   if (mode !== 'packing') {
     const f = fcFrame(fshow, sec), shot = mode === 'race' && sec >= fshow.t0 ? shotAt(fshow, sec - fshow.t0) : null;
     readout.textContent = `${sec.toFixed(1)} / ${end.toFixed(1)}s   ${f.seg.kind} (${(f.k * 100).toFixed(0)}%)${shot ? `   camera ${shot.cam} on car ${shot.car}: ${shot.why}` : ''}`;

@@ -347,7 +347,7 @@ const LIE = { back: 'up', backArm: 'up', backLegsUp: 'up', backUp: 'up', curled:
 // on the body there, halfway up the body's own neck (from the shoulders to the head joint), so it sits on the neck the
 // way the body is bent: on top when upright, out in front when crouched, beyond the shoulders lying down.
 const NECKS = { owl: [3, 9], hog: [3, 7], fox: [2, 7], ant: [3, 8], yak: [3, 9], emu: [1, 9], olm: [2, 6], eel: [1, 10], cod: [3, 9], bat: [3, 9], asp: [1, 6], fly: [3, 8] };
-function headFor(animal, j, dir, fig, sec = 0, big = 1) {
+export function headFor(animal, j, dir, fig, sec = 0, big = 1) {
   const H = HEADS[animal] || HEADS.owl, n = NECKS[animal] || [H.at[0], H.at[1] + 3], nx = n[0] - H.at[0], ny = n[1] - H.at[1];
   let px = pixelsOf(animal).map(([x, y, c]) => [x - nx, y - ny, c]); // (from the neck point)
   if (big > 1) px = px.flatMap(([x, y, c]) => [0, 1].flatMap((a) => [0, 1].map((b) => [x * 2 + a, y * 2 + b, c]))); // (twice the size, close up)
@@ -363,10 +363,10 @@ function headFor(animal, j, dir, fig, sec = 0, big = 1) {
   if (lie === 'bow') return px.map(([x, y, c]) => at(x * dir + 2 * dir, y + 3, c)); // (head hung)
   return px.map(([x, y, c]) => at(x * dir, y, c));
 }
-const hash = (n) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; return ((Math.imul(x, 0xc2b2ae35) ^ (x >>> 16)) >>> 0) / 4294967296; };
-const animalAt = (r) => ANIMALS[Math.floor(r * ANIMALS.length) % ANIMALS.length];
+export const hash = (n) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; return ((Math.imul(x, 0xc2b2ae35) ^ (x >>> 16)) >>> 0) / 4294967296; };
+export const animalAt = (r) => ANIMALS[Math.floor(r * ANIMALS.length) % ANIMALS.length];
 // a small head in the crowd, facing left or right (outlined when it is near the camera)
-function crowdHead(scr, x, y, animal, dir, scale, outline) {
+export function crowdHead(scr, x, y, animal, dir, scale, outline) {
   const px = pixelsOf(animal, scale);
   if (outline) for (const [dx, dy, c] of px) if (c !== K) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(x + dx * dir + ox, y + dy + oy, K);
   for (const [dx, dy, c] of px) scr.set(x + dx * dir, y + dy, c);
@@ -437,7 +437,7 @@ export const hasPose = (key) => !!PAIRS[key];
 export const upright = (key) => [PAIRS[key]?.a?.[0], PAIRS[key]?.d?.[0]].some((f) => ['up', 'shake', 'uparm', 'stagger', 'slump', 'flexFront', 'flexBack'].includes(f));
 // (for the lab and the checks: a head's pixels, facing right)
 export const headPixels = (animal, scale = 1) => pixelsOf(animal, scale);
-const centred = (scr, str, y, c) => scr.text(str, Math.round((SW - textWidth(str)) / 2), y, c);
+export const centred = (scr, str, y, c) => scr.text(str, Math.round((SW - textWidth(str)) / 2), y, c);
 // the status bar: each packer's score at their edge of the screen, their names inward, the clock between them; under
 // it the play-by-play, centred (before the match, it turns over to their lifetime records)
 function overlay(scr, f, who, sec, replay) {
@@ -542,10 +542,10 @@ function studio(scr, s, sec, cast, line) {
   scr.rect(54, 12, 52, 32, K); scr.rect(56, 14, 48, 28, E); // (the show's screen between them)
   const words = t('tuner.packing').toUpperCase().split(' '); words.forEach((w, i) => centred(scr, w, 19 + i * 8, W));
   anchors(scr, s, sec, cast, t('tv.bug').toUpperCase());
-  // the line along the bottom
-  scr.rect(0, 105, SW, 15, K); scr.rect(0, 105, SW, 1, E);
-  centred(scr, t(`tv.studio.${line}`, { a: t(`packing.animal.${cast[0]}`), b: t(`packing.animal.${cast[1]}`) }).toUpperCase(), 109, W);
+  bottomLine(scr, t(`tv.studio.${line}`, { a: t(`packing.animal.${cast[0]}`), b: t(`packing.animal.${cast[1]}`) }));
 }
+// the studio's line along the bottom (also Globall's desk)
+export function bottomLine(scr, text) { scr.rect(0, 105, SW, 15, K); scr.rect(0, 105, SW, 1, E); centred(scr, String(text).toUpperCase().slice(0, 39), 109, W); }
 // The two announcers at the desk, three-quarters on to the camera and turned to each other (whoever is talking talks
 // with a hand), the desk over their laps with its name on the front. Also FastCar's Paradise Sports desk.
 export function anchors(scr, s, sec, cast, label, labelY = 86) {
@@ -565,9 +565,29 @@ export function anchors(scr, s, sec, cast, label, labelY = 86) {
   scr.text(label, Math.round((SW - textWidth(label, 2)) / 2), labelY, E, 2);
 }
 const STUDIO_LINES = 4;
-export function studioChannel(seed) {
-  const rng = new RNG(seed >>> 0), segs = []; let at = 0;
+// A studio show, round and round, from its segments: build({ add, adBreak, talk }) lays them out (clips: { kind: 'hl',
+// dur, from, ch }, a channel from a moment); mark(scr) labels a clip as highlights; desk(scr, into, sec, line) draws the
+// desk. Also Globall's.
+export function studioShow(rng, build, mark, desk) {
+  const segs = []; let at = 0, ads = [], line = 0;
   const add = (o) => { o.t = at; at += o.dur; segs.push(o); };
+  const adBreak = () => { if (ads.length < 3) ads = rng.shuffle([...Array(ADS).keys()]); add({ kind: 'ad', dur: AD_SECS, ads: ads.splice(0, 3) }); };
+  const talk = () => add({ kind: 'talk', dur: 8 + rng.next() * 3, line: line++ % STUDIO_LINES });
+  build({ add, adBreak, talk });
+  const total = at;
+  return {
+    total: Infinity, segs,
+    draw(scr, sec) {
+      const s = ((sec % total) + total) % total; let lo = 0; while (lo < segs.length - 1 && segs[lo + 1].t <= s) lo++;
+      const g = segs[lo], into = s - g.t;
+      if (g.kind === 'hl') { g.ch.draw(scr, g.from + into); return mark(scr); }
+      if (g.kind === 'ad') return commercial(scr, g, into / g.dur, sec);
+      desk(scr, into, sec, g.line);
+    },
+  };
+}
+export function studioChannel(seed) {
+  const rng = new RNG(seed >>> 0);
   const cast = [ANIMALS[rng.int(ANIMALS.length)], ANIMALS[rng.int(ANIMALS.length)]];
   // the clips: a couple from each of a run of other matches
   const reel = [];
@@ -579,19 +599,8 @@ export function studioChannel(seed) {
       const hl = highlights(bc); for (let i = 0; i < 2 && hl.length; i++) { const c = hl.splice(rng.int(hl.length), 1)[0]; reel.push({ kind: 'hl', dur: c.t1 - c.t0, from: c.t0, ch }); }
     }
   };
-  let ads = [], line = 0;
-  const adBreak = () => { if (ads.length < 3) ads = rng.shuffle([...Array(ADS).keys()]); add({ kind: 'ad', dur: AD_SECS, ads: ads.splice(0, 3) }); };
-  const talk = () => add({ kind: 'talk', dur: 8 + rng.next() * 3, line: line++ % STUDIO_LINES });
-  for (let c = 0; c < 6; c++) { fill(3); for (const x of reel.splice(0, 3)) add(x); talk(); adBreak(); talk(); fill(2); for (const x of reel.splice(0, 2)) add(x); }
-  const total = at;
-  return {
-    total: Infinity, segs, cast,
-    draw(scr, sec) {
-      const s = ((sec % total) + total) % total; let lo = 0; while (lo < segs.length - 1 && segs[lo + 1].t <= s) lo++;
-      const g = segs[lo], into = s - g.t;
-      if (g.kind === 'hl') { g.ch.draw(scr, g.from + into); const h = t('tv.highlights').toUpperCase(); scr.rect(0, 0, textWidth(h) + 6, 9, K); scr.text(h, 3, 2, W); return; }
-      if (g.kind === 'ad') return commercial(scr, g, into / g.dur, sec);
-      studio(scr, into, sec, cast, g.line);
-    },
-  };
+  const show = studioShow(rng, ({ add, adBreak, talk }) => {
+    for (let c = 0; c < 6; c++) { fill(3); for (const x of reel.splice(0, 3)) add(x); talk(); adBreak(); talk(); fill(2); for (const x of reel.splice(0, 2)) add(x); }
+  }, (scr) => { const h = t('tv.highlights').toUpperCase(); scr.rect(0, 0, textWidth(h) + 6, 9, K); scr.text(h, 3, 2, W); }, (scr, into, sec, line) => studio(scr, into, sec, cast, line));
+  return { ...show, cast };
 }
