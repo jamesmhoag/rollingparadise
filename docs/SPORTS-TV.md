@@ -142,8 +142,8 @@ These were read one way to get something on screen; each is a tuner number, a ta
 7. **"A pin" in the escalating bets** read as any finish, a pin or a submission (half the holds end in a tap). Say if
    pins and submissions should be separate bets.
 8. **Several bets a match** (was one): up to three tickets a game by default, placed together before it starts. Read
-   as closing the game once it is live, so a bet is never placed on a game already being watched. The game is played to
-   the longest-priced ticket, so a ticket on each side of the same match never both come in.
+   as closing the game once it is live, so a bet is never placed on a game already being watched. The game is simulated
+   from its seed whatever tickets are on it, and each ticket settles by its result.
 9. **The close cameras** are side on, like the main one, only nearer (and the far side's for a replay). The holds were
    drawn in one plane, the two bodies through each other and sorted front and back by hand, so a camera that goes
    round them shows a tangle. Say if a three-quarter angle is wanted for the standing work (the stance, the grips): the

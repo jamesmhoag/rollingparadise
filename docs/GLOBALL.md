@@ -216,8 +216,8 @@ Five angles across the pitch decide what a shot can aim at:
 5. **Formations** belong to the clubs (GP-6): Burien Boogeys and Polar Markers 4-4-2, Paradise Rollers and Felt High
    Rollers 4-3-3, Haven Rascals and Urban Pit Bosses 3-5-2, Alley Pips and Satin Antes 5-3-2, Basement Hustlers 5-2-3,
    Royal Sharks 3-4-3, Lunar Snake Eyes 3-3-4, Molten Boxcars 4-2-4. Which club has which was my pick; say if any
-   should swap. In the Book the winner is still drawn from the odds (GS-3), so a formation shapes how a club plays, not
-   how often its ticket comes in.
+   should swap. The match is played, not drawn (GS-3), so a formation shapes how a club plays and with it
+   how its matches come out.
 6. **Clubs**: a league of twelve clubs of mixed animals, rather than one animal to a team. Say if each club should be
    one animal.
 7. **Extra time** two periods of 22:30; **shootout** five a side, then sudden death.
