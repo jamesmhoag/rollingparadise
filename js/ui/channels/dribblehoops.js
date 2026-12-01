@@ -14,7 +14,7 @@ import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
 import { commercial, anchors, hash, bottomLine } from './packing.js';
 import { sides, F, RUN, card, callTimes, preCard, callLine, deskNames } from './globall.js';
-import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid, pose } from './kickball.js';
+import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid, pose } from './teamgame.js';
 import { camera, onScreen, poly, line3 } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn } from '../fieldcam.js';
 import { clamp } from '../../util.js';
@@ -46,6 +46,20 @@ const P = {
   drink: pose('0,-14 0,-11 0,-5 2,-9 2,-13 1,-8 3,-5 4,-5 4,0 3,-5 3,0'),
   lean: pose('2,-13 1,-10 0,-5 2,-7 4,-5 2,-7 4,-4 4,-5 4,0 3,-5 3,0'), // … leaning in
   point: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 3,-15 7,-16 1,-5 1,0 -1,-5 -1,0'),
+  both: pose('1,-18 1,-15 0,-8 2,-12 4,-11 2,-11 4,-10 2,-4 3,0 -2,-4 -3,0'), // the dribble picked up: the ball in both hands, looking for someone
+  kneel: pose('1,-13 1,-10 0,-4 2,-7 3,-4 2,-7 4,-5 3,-4 3,0 -1,-1 -5,0'), // down on a knee at the table, waiting to go in
+  slap: pose('1,-19 1,-16 0,-9 -1,-12 -1,-9 3,-17 6,-20 1,-5 2,0 -1,-5 -2,0'), // a hand up to the one coming the other way
+  // the referee's own signals: a basket (an arm straight up), a three (both), a foul (a fist up, the other arm at who
+  // did it), a charge (a hand behind the head), a blocking foul (hands on hips), a timeout (a T), the shot clock (a tap
+  // on the head), eight seconds (both hands out, fingers up)
+  sigTwo: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 1,-20 1,-24 1,-5 1,0 -1,-5 -1,0'),
+  sigThree: pose('0,-19 0,-16 0,-9 -2,-20 -2,-24 2,-20 2,-24 1,-5 1,0 -1,-5 -1,0'),
+  sigFoul: pose('0,-19 0,-16 0,-9 -1,-20 -1,-24 3,-15 7,-14 1,-5 1,0 -1,-5 -1,0'),
+  sigCharge: pose('0,-19 0,-16 0,-9 4,-19 1,-20 -3,-15 -7,-15 1,-5 1,0 -1,-5 -1,0'),
+  sigBlock: pose('0,-19 0,-16 0,-9 -4,-12 -1,-9 4,-12 1,-9 1,-5 2,0 -1,-5 -2,0'),
+  sigTime: pose('0,-19 0,-16 0,-9 0,-15 0,-21 4,-21 -3,-21 1,-5 1,0 -1,-5 -1,0'),
+  sigClock: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 3,-21 0,-22 1,-5 1,0 -1,-5 -1,0'),
+  sigEight: pose('0,-19 0,-16 0,-9 3,-17 6,-21 3,-16 6,-20 1,-5 1,0 -1,-5 -1,0'),
 };
 const poseOf = (p) => (typeof p === 'string' ? P[p] || F[p] || F.stand : p);
 const WALK = ['r1', 'r2', 'r3', 'r4'], step = (sec, n, rate = 11) => (rate === 11 ? RUN(sec + n * 0.13) : WALK[Math.floor(sec * rate + n) % 4]);
@@ -83,15 +97,18 @@ function floorTone(x, z, fp, vx, vz, se) {
 }
 // what is round the floor: the boards along its edge, the crowd rising behind them (the home side's: up for its own
 // big moments, sat for the visitors'), the dark of the roof
-function arena(sd, sec, hype, cheer) {
-  const light = sd.tone[1] === 'light', lively = (r) => (cheer === 1 ? r < 0.2 + hype * 0.7 : cheer === 0 ? r < 0.03 : r < hype * 0.35);
+// mood: { hype, cheer, jeer (a basket or a call against the home side), ft: { s: the end, home: whose } (a free throw
+// being taken: behind that basket the crowd waves at a visitor and holds still for one of its own) }
+function arena(sd, sec, mood) {
+  const light = sd.tone[1] === 'light', { hype, cheer } = mood; let end = 0;
+  const lively = (r) => (mood.ft && end === mood.ft.s ? (mood.ft.home ? false : r < 0.7 && 'wave') : mood.jeer ? r < 0.4 && 'jeer' : cheer === 1 ? r < 0.2 + hype * 0.7 : cheer === 0 ? r < 0.03 : r < hype * 0.35);
   return (ox, oy, oz, dx, dy, dz, px, py, k) => {
     let best = Infinity, along = 0;
     for (const [axis, lim] of [[0, EDGE_X], [0, -EDGE_X], [1, EDGE_Z], [1, -EDGE_Z]]) {
       const o = axis ? oz : ox, d = axis ? dz : dx; if (Math.abs(d) < 1e-9) continue;
       const tt = (lim - o) / d; if (tt <= 0 || tt >= best) continue;
       const u = axis ? ox + dx * tt : oz + dz * tt; if (Math.abs(u) > (axis ? EDGE_X : EDGE_Z) + 0.01) continue;
-      best = tt; along = u + (axis ? 300 : 700) + (lim > 0 ? 0 : 1300);
+      best = tt; along = u + (axis ? 300 : 700) + (lim > 0 ? 0 : 1300); end = axis ? 0 : Math.sign(lim);
     }
     if (best === Infinity) return K;
     const h = oy + dy * best; if (h < 0) return S;
@@ -132,11 +149,12 @@ function verbs(b, k, sec, at) {
   const held = (tm, i, h = null, from = null) => { const p = at(tm, i), d = from ? unit(sub(p, from)) : unit(sub(hp, p)); return [p[0] + d[0] * 1.4, p[1] + d[1] * 1.4, h ?? 0.5 + 2.6 * Math.abs(Math.sin(sec * 9))]; };
   let ball = b.has && b.has[0] >= 0 && b.has[1] >= 0 ? held(b.has[0], b.has[1], 3.4) : null;
   if (!e || !b.p1 || b.kind !== e.act) return { who, ball };
-  const hk = e.dt && e.hold ? clamp(e.hold / e.dt, 0, 0.9) : e.still && e.act === 'inb' ? clamp(e.still / b.dur, 0, 0.9) : 0, go = k >= hk, u = go ? (k - hk) / (1 - hk) : 0;
+  const hk = e.rt && e.hold ? clamp(e.hold / b.dur, 0, 0.9) : e.still && e.act === 'inb' ? clamp(e.still / b.dur, 0, 0.9) : 0, go = k >= hk, u = go ? (k - hk) / (1 - hk) : 0;
   const start = (tm, i) => [b.p0[tm * 10 + i * 2], b.p0[tm * 10 + i * 2 + 1]], end = (tm, i) => [b.p1[tm * 10 + i * 2], b.p1[tm * 10 + i * 2 + 1]];
   const slide = Math.floor(sec * 5) % 2 ? 'slide1' : 'slide2', drib = Math.floor(sec * 6) % 2 ? 'drib1' : 'drib2';
   const marker = (m, pick) => set(def, m, { pose: !go ? slide : pick === 'steal' ? 'reach' : pick === 'block' ? 'hands' : slide, face: at(off, e.who ?? e.c) });
-  const sized = (c, m) => { set(off, c, { pose: 'guard', face: m >= 0 ? mid(at(off, c), at(def, m), -1) : hp }); if (m >= 0) marker(m, null); return held(off, c, null, m >= 0 ? at(def, m) : null); };
+  // (sizing it up: the ball protected and bounced on the far hand, or, the dribble picked up, held in both)
+  const sized = (c, m) => { set(off, c, { pose: e.dead ? 'both' : 'guard', face: m >= 0 ? mid(at(off, c), at(def, m), -1) : hp }); if (m >= 0) marker(m, null); return held(off, c, e.dead ? 3.8 : null, m >= 0 ? at(def, m) : null); };
   // a ball in flight from a to b2: up from the hands and down to them, higher the further it goes
   const flown = (a, b2, v, h0, h1, arc) => { const p = mid(a, b2, v); return [p[0], p[1], lerp(h0, h1, v) + hump(v) * arc]; };
   const rimOf = (tm) => DH.hoopOf(tm, q), through = (r, v, made) => (made ? [r[0], r[1], lerp(10, 1.2, v)] : [r[0], r[1], 10 + hump(v) * 1.5]);
@@ -198,26 +216,32 @@ function verbs(b, k, sec, at) {
 const toward = (a, b2, d) => { const v = unit(sub(b2, a)); return [a[0] + v[0] * d, a[1] + v[1] * d]; };
 // the benches across the court (the home side's on our left), each coach on their feet, the two at the table
 const BENCH = [70, 24], TABLE = [CX, DH.WID + 4.5];
-const REF_POSE = { toss: 'whistle', foul: 'whistle', two: 'point', three: 'fists', charge: 'whistle', blocking: 'set', end: 'whistle', timeout: 'wide', shot: 'tap', eight: 'fists', ft: 'stand' };
+const REF_POSE = { toss: 'sigThree', foul: 'sigFoul', two: 'sigTwo', three: 'sigThree', charge: 'sigCharge', blocking: 'sigBlock', end: 'sigTwo', timeout: 'sigTime', shot: 'sigClock', eight: 'sigEight', ft: 'sigTwo' };
 // a scene: everyone to draw ({ x, y, hx, hy, pose, kit, up }) and the ball. o.bench: a side gathered at its bench
 function scene(b, k, sec, sd, cast, o = {}) {
   const A = [], live = !!b.p0 && !o.empty, at = (tm, i) => mid([b.p0[tm * 10 + i * 2], b.p0[tm * 10 + i * 2 + 1]], [b.p1[tm * 10 + i * 2], b.p1[tm * 10 + i * 2 + 1]], k);
   const V = live ? verbs(b, k, sec, at) : { who: {}, ball: null }, ball = o.bench != null ? null : V.ball, bx = ball ? ball[0] : CX, by = ball ? ball[1] : CZ;
   const kit = (tm, id) => { const p = man(sd, tm, id); return { look: sd.look[tm], pat: sd.pat[tm], accent: sd.accent[tm], animal: p.animal, ft: p.ft }; };
   const put = (x, y, h, pz, kt, up = 0) => A.push({ x, y, hx: h[0], hy: h[1], pose: poseOf(pz), kit: kt, up });
-  const huddle = (tm) => o.bench === tm || (o.bench != null && b.kind !== 'sub');
+  const change = b.kind === 'sub' && b.e ? b.e : null, huddle = (tm) => !change && o.bench != null;
   if (live) for (const tm of [0, 1]) for (let i = 0; i < 5; i++) {
-    const id = b.on[tm][i], v = V.who[tm * 5 + i];
+    const id = b.on[tm][i], v = V.who[tm * 5 + i]; if (change && change.team === tm && id === change.now) continue;
     if (huddle(tm)) { const a = (i - 2) * 0.5; put(BENCH[tm] + Math.sin(a) * 7, DH.WID + 0.5 - Math.cos(a) * 3.5, [-Math.sin(a), 1], Math.floor(sec * 2 + i) % 2 ? 'stand' : 'ready2', kit(tm, id)); continue; }
     const p = v?.at || at(tm, i), n = tm * 10 + i * 2, mv = [b.p1[n] - b.p0[n], b.p1[n + 1] - b.p0[n + 1]], fast = Math.hypot(mv[0], mv[1]) / Math.max(0.2, b.dur) > 2.2;
     const face = v?.face ? sub(v.face, p) : fast ? mv : sub([bx, by], p), mine = v?.pose ?? (fast ? step(sec, i + tm * 3) : v?.drib ? (Math.floor(sec * 6) % 2 ? 'drib1' : 'drib2') : tm === b.off ? (Math.floor(sec * 2 + i) % 2 ? 'ready2' : 'stand') : Math.floor(sec * 4 + i) % 2 ? 'slide1' : 'slide2');
     put(p[0], p[1], Math.hypot(face[0], face[1]) < 0.01 ? [1, 0] : face, mine, kit(tm, id), v?.up || 0);
   }
   // the referee, down the near sideline with the ball
-  if (live && o.bench == null) put(clamp(bx * 0.8 + CX * 0.2, 5, DH.LEN - 5), 2.5, [0, 1], REF_POSE[b.ref] && k < 0.8 ? REF_POSE[b.ref] : 'stand', { look: STRIPES, pat: 'stripes', accent: K, animal: cast.ref, ft: 6.2 });
+  if (live && o.bench == null) put(clamp(bx * 0.8 + CX * 0.2, 5, DH.LEN - 5), 2.5, REF_POSE[b.ref] && k < 0.85 ? [bx < CX ? 1 : -1, 0] : [0, 1], REF_POSE[b.ref] && k < 0.85 ? REF_POSE[b.ref] : 'stand', { look: STRIPES, pat: 'stripes', accent: K, animal: cast.ref, ft: 6.2 });
   for (const tm of [0, 1]) {
     // the five on the bench: wiping down, drinking, leaning in; up for their own side's big moments
-    const sat = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((id) => !b.on || !b.on[tm].includes(id)).slice(0, 5), up = b.cheer === tm && b.hype >= 0.75;
+    const sat = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((id) => (!b.on || !b.on[tm].includes(id)) && !(change && change.team === tm && id === change.was)).slice(0, 5), up = b.cheer === tm && b.hype >= 0.75;
+    if (change && change.team === tm) { // the one going in kneels at the table end of the bench, up and out to the line; a slap of hands; the one coming off to a towel and the bench
+      const side = tm ? 1 : -1, wait = [BENCH[tm] + side * 10, DH.WID + 1.6], line = [BENCH[tm] + side * 5, DH.WID - 1.5], inn = [line[0], DH.WID - 12], seat = [BENCH[tm] + side * 8.5, DH.WID + 4.6];
+      const a = k < 0.3 ? wait : k < 0.6 ? mid(wait, line, (k - 0.3) / 0.3) : mid(line, inn, (k - 0.6) / 0.4), z = k < 0.55 ? mid(inn, line, k / 0.55) : mid(line, seat, (k - 0.55) / 0.45), meet = k > 0.45 && k < 0.66;
+      put(a[0], a[1], k < 0.3 ? [0, -1] : sub(k < 0.6 ? line : inn, a), k < 0.3 ? 'kneel' : meet ? 'slap' : step(sec, 1), kit(tm, change.now));
+      put(z[0], z[1], k > 0.9 ? [0, -1] : sub(k < 0.55 ? line : seat, z), meet ? 'slap' : k > 0.9 ? 'towel' : step(sec, 2, 6), kit(tm, change.was));
+    }
     sat.forEach((id, n) => { const r = hash(id * 17 + tm * 91 + Math.floor(sec / 3.5)), x = BENCH[tm] + (n - 2) * 3.4; put(x, DH.WID + 4.6, [0, -1], up ? (Math.floor(sec * 5 + n) % 2 ? 'fists' : 'leap') : r < 0.2 ? 'towel' : r < 0.35 ? 'drink' : r < 0.55 ? 'lean' : 'bench', kit(tm, id), up ? Math.max(0, Math.sin(sec * 8 + n)) * 0.8 : 0); });
     // the coach: pacing with the ball, pointing, arms out at a call against them, down in the middle of a huddle
     const c = TEAMS_COACH(sd, tm), cx = BENCH[tm] + clamp((bx - BENCH[tm]) * 0.3, -11, 11), against = b.kind === 'whistle' && b.e?.team === tm, pacing = Math.abs(Math.sin(sec * 0.7 + tm * 2)) > 0.55;
@@ -237,7 +261,7 @@ function cameraFor(name, g) {
   const s = g.s || 1, bw = g.ball ? [wx(g.ball[0]), g.ball[2], wz(g.ball[1])] : [0, 4, 0];
   if (name === 'baseline') return camera([s * (CX + 3), 3.6, 10], [s * (CX - 9), 4.4, 0], 0.78);
   if (name === 'ft') return camera([s * (HOOP_X - 27), 7.5, 15], [s * (HOOP_X - 4), 6.5, 0], 0.7); // (behind the shooter's shoulder, the basket beyond)
-  if (name === 'tip') return camera([0, 10, 23], [0, 5.5, 0], 0.7);
+  if (name === 'basket') return camera([s * (CX - 4.6), 14.4, 0.01], [s * (CX - 10.5), 0, 0], 1); // (over the top of the backboard, looking down past the rim at the floor)
   if (name === 'bench') return camera([wx(BENCH[g.team ?? 0]), 6, -4], [wx(BENCH[g.team ?? 0]), 3.2, -CZ - 5], 0.95);
   if (name === 'ball') return camera([bw[0] * 0.75, 13, CZ + 16], [bw[0], Math.max(4, bw[1] * 0.8), bw[2]], 0.42);
   if (name === 'player') { const p = g.who || [CX, CZ]; return camera([wx(p[0]) - s * 5, 10, wz(p[1]) + 24], [wx(p[0]), 4.2, wz(p[1])], 0.6); }
@@ -246,8 +270,10 @@ function cameraFor(name, g) {
   const fx = clamp(g.fx, -(CX - 22), CX - 22), wide = clamp(1 - (Math.abs(g.fx) - 9) / 14, 0, 1);
   return camera([fx, 31, CZ + 47], [fx, 3, -6], lerp(0.66, 0.86, wide));
 }
-function paint(scr, c, sc, b, sec, sd, clocks, swish) {
-  ground(scr, c, floorTone, arena(sd, sec, b.hype, b.cheer));
+function paint(scr, c, sc, b, sec, sd, clocks, swish, near = null) {
+  const e = b.e, ft = e && b.kind === 'ft' ? { s: DH.hoopOf(e.team, b.q)[0] > CX ? 1 : -1, home: e.team === 1 } : null;
+  const jeer = (b.cheer === 0 && b.hype >= 0.65) || (b.kind === 'whistle' && e?.team === 1 && e.kind !== 'charge');
+  ground(scr, c, floorTone, arena(sd, sec, { hype: b.hype, cheer: b.cheer, ft, jeer }));
   const list = castOn(scr, c);
   for (const s of [-1, 1]) basket(scr, c, list, s, clocks, swish === s, sec);
   for (const tm of [0, 1]) slab(scr, c, list, wx(BENCH[tm]) - 9, wx(BENCH[tm]) + 9, -CZ - 6.4, -CZ - 4.6, 1.5, M, S);
@@ -258,6 +284,12 @@ function paint(scr, c, sc, b, sec, sd, clocks, swish) {
   }
   if (sc.ball) list.ball([wx(sc.ball[0]), sc.ball[2] + 0.4, wz(sc.ball[1])], 0.42, (x, y, r) => hoopBall(scr, x, y, r));
   list.flush();
+  // the near stand's front rows, backs to us along the bottom of the picture: sliding as the camera pans, up for a home moment
+  if (near != null) for (let n = -1; n < 20; n++) {
+    const slid = Math.round(near * 2), col = n + Math.floor(slid / 9), r = hash(col * 37 + 11), x = n * 9 - (((slid % 9) + 9) % 9), up = b.cheer === 1 && r < 0.2 + b.hype * 0.7 && Math.sin(sec * (7 + r * 5) + r * 9) > 0;
+    const y = 113 + Math.round(r * 2) - (up ? 2 : 0), tone = r < 0.5 ? K : S;
+    scr.disc(x + 4, y, 3, tone); scr.rect(x, y + 3, 9, 8, tone); if (up) { scr.rect(x, y - 5, 2, 6, tone); scr.rect(x + 7, y - 5, 2, 6, tone); }
+  }
 }
 
 // ---------- the bar, the cards, the desk ----------
@@ -283,7 +315,7 @@ function bar(scr, f, sd, sec, replay, callT) {
 const topLine = (sd, tm, top) => `${sd.c[tm].code} ${String(sd.c[tm].squad[top.who]?.name ?? '').toUpperCase()} ${top.n}`;
 
 // which close camera shows a play again, and who it follows
-const closeOf = (e) => (e.act !== 'shot' ? 'player' : e.res === 'block' || e.res === 'charge' ? 'baseline' : e.kind === 'dunk' || e.kind === 'layup' ? 'player' : e.pts === 3 ? 'ball' : 'baseline');
+const closeOf = (e) => (e.act !== 'shot' ? 'player' : e.res === 'block' || e.res === 'charge' ? 'baseline' : e.kind === 'dunk' || e.kind === 'layup' ? 'player' : e.pts === 3 ? 'ball' : 'basket');
 // The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
 // replay: a clip in the studio show (marked Replay, and seen from the close cameras).
 export function dribblehoopsChannel(bc, who, { replay = false } = {}) {
@@ -299,13 +331,13 @@ export function dribblehoopsChannel(bc, who, { replay = false } = {}) {
     const who = act && b.p1 ? (() => { const tm = act.act === 'face' && act.res === 'strip' ? 1 - act.off : act.off, i = act.act === 'face' && act.res === 'strip' ? act.by : act.who ?? act.c ?? 0, n = tm * 10 + Math.max(0, i) * 2; return mid([b.p0[n], b.p0[n + 1]], [b.p1[n], b.p1[n + 1]], k); })() : null;
     const c = cameraFor(name, { ball: sc.ball, fx: name === 'court' ? focus(sec) : 0, s, who, team: o.bench ?? b.team });
     const made = act && ((act.act === 'shot' && (act.res === 'make' || act.res === 'and1')) || (act.act === 'ft' && act.made)) && k > 0.8;
-    paint(scr, c, sc, b, sec, sd, b.scene === 'court' && b.sc ? lerp(b.sc[0], b.sc[1], k) : null, made ? s : 0);
+    paint(scr, c, sc, b, sec, sd, b.scene === 'court' && b.sc ? lerp(b.sc[0], b.sc[1], k) : null, made ? s : 0, name === 'court' ? c.at[0] : null);
   };
   // a play shown again: the move before it, then the play, from a close camera
   const again = (scr, rp, sec) => {
     const n = byEv.get(rp.i); if (n == null) return false;
     const u = clamp((sec - rp.t0) / (rp.dur || 1), 0, 0.999), pre = B[n - 1]?.e && B[n - 1].scene === 'court' && B[n - 1].p0 && B[n - 1].kind === B[n - 1].e.act ? B[n - 1] : null, cam = closeOf(B[n].e);
-    if (pre && u < 0.3) shoot(scr, pre, lerp(0.4, 1, u / 0.3), sec, cam === 'ball' ? 'player' : cam); else shoot(scr, B[n], pre ? (u - 0.3) / 0.7 : u, sec, cam);
+    if (pre && u < 0.3) shoot(scr, pre, lerp(0.4, 1, u / 0.3), sec, cam === 'ball' || cam === 'basket' ? 'player' : cam); else shoot(scr, B[n], pre ? (u - 0.3) / 0.7 : u, sec, cam);
     return true;
   };
   // (a clip of the studio show: the shot its beats lead up to chooses the camera)

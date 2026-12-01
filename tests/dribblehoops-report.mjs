@@ -23,7 +23,8 @@ for (let n = 1; n <= N; n++) {
     if (e.act === 'ft') { add('fta'); if (e.made) add('ftm'); }
     if (e.act === 'reb') add(e.offb ? 'oreb' : 'dreb');
     if (e.act === 'face') { add('faces'); add(`f.${e.res}`); }
-    if (e.act === 'pass') { add('passes'); add(`p.${e.res}`); if (e.len >= 34 && e.res === 'ok') add('long'); }
+    if (e.act === 'pass') { add('passes'); add(`p.${e.res}`); if (e.over && e.res === 'ok') add('long'); if (e.dead) add('deadpass'); }
+    if (e.act === 'shot' && e.dead) add('deadshot');
     if (e.act === 'viol') add(`v.${e.kind}`);
     if (e.act === 'foul') { add('fouls'); add(`foul.${e.kind}`); if (e.out) add('fouledout'); }
     if (e.act === 'sub') add(`sub.${e.why}`);
@@ -42,10 +43,10 @@ console.log(`by look: ${DH.LOOKS.map((l) => `${l} ${per(`l.${l}`)}`).join(', ')}
 console.log(`threes off a step back ${per('step')} (${pc('stepm', 'step')}); points in the paint ${per('paint')}; fast-break points ${per('brkpts')}; assists ${per('assists')}`);
 console.log(`rebounds: defensive ${per('dreb')}, offensive ${per('oreb')} (the defence takes ${(((sum.dreb || 0) / Math.max(1, (sum.dreb || 0) + (sum.oreb || 0))) * 100).toFixed(0)}%)`);
 console.log(`faceoffs ${per('faces')}: stripped ${per('f.strip')}, a few feet ${per('f.gain')}, by them ${per('f.by')}, dodged ${per('f.dodge')}, stayed with ${per('f.stay')}, fouled ${per('f.foul')}`);
-console.log(`passes ${per('passes')}: cut out ${per('p.cut')}, tipped ${per('p.tip')}, long ones that got there ${per('long')}; loose balls won by the defence ${per('loosewon')}; blocks ${per('blocks')}; charges ${per('charges')}`);
+console.log(`passes ${per('passes')}: cut out ${per('p.cut')}, tipped ${per('p.tip')}, over a press ${per('long', 2)}; with the dribble picked up: passes ${per('deadpass')}, shots ${per('deadshot')}; loose balls won by the defence ${per('loosewon')}; blocks ${per('blocks')}; charges ${per('charges')}`);
 console.log(`violations: shot clock ${per('v.shot', 2)}, eight seconds ${per('v.eight', 2)}; fouls ${per('fouls')} (on the mark ${per('foul.mark')}, on a shot ${per('foul.shot')}, blocking ${per('foul.block')}, charges ${per('foul.charge')}); fouled out ${per('fouledout', 2)}`);
 console.log(`changes: for wind ${per('sub.wind')}, back on ${per('sub.back')}, sat for fouls ${per('sub.fouls')}, fouled out ${per('sub.out', 2)}; starters on the court ${((sum['secs.start'] / (sum['secs.start'] + sum['secs.bench'])) * 100).toFixed(0)}% of the time`);
-console.log(`plays called, shots off them and made: ${['reset', 'screen', 'givego', 'loop', 'triangle'].map((p) => `${p} ${per(`play.${p}.n`)} / ${per(`play.${p}.shots`)} / ${pc(`play.${p}.made`, `play.${p}.shots`)}`).join(', ')}`);
+console.log(`plays called, shots off them and made: ${['reset', 'screen', 'givego', 'loop', 'triangle', 'wing'].map((p) => `${p} ${per(`play.${p}.n`)} / ${per(`play.${p}.shots`)} / ${pc(`play.${p}.made`, `play.${p}.shots`)}`).join(', ')}`);
 console.log(`pick-up after a basket, how often and points a possession: ${DH.PICKUPS.map((p) => `${p} ${per(`pick.${p}`)} ${((sum[`pp.${p}.pts`] || 0) / Math.max(1, sum[`pp.${p}.n`] || 0)).toFixed(2)}`).join(', ')}`);
 console.log(`timeouts ${per('timeouts', 2)}; inbounds plays ${per('inbplay', 2)} (got there ${pc('inb.ok', 'inbplay')}); shots at the buzzer to tie or win ${share('buzz')} of matches, made ${pc('buzzm', 'buzz')}`);
 console.log(`overtime ${share('ot')}; the home side wins ${share('home')}; won by 6 or more ${share('by6')}, by 12 or more ${share('by12')} (either side)`);

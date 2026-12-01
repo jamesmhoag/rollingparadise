@@ -26,7 +26,8 @@
 // broadcast() lays a match out as timed beats for the screen.
 import { RNG, clamp } from '../util.js';
 import { TUNING } from '../content/tuning.js';
-import { sampleChances, scriptBet, wrapUp, ADS, AD_CARD, AD_EACH } from './packing.js';
+import { sampleChances, scriptBet, wrapUp } from './packing.js';
+import { teamsOf, adReel, aired } from './teamgame.js';
 import { ANIMALS } from '../content/packers.js';
 import { TEAMS, ORDER } from '../content/teams.js';
 
@@ -379,7 +380,6 @@ export function kickHit(m, pick, market = 'win') {
   const d = m.score[pick] - m.score[1 - pick];
   return market === 'win' ? m.winner === pick : d >= (market === 'runs2' ? K().runsLow ?? 2 : K().runsHigh ?? 5); // (by the tuned margins: runs2 the smaller, runs5 the bigger)
 }
-export const teamsOf = (field) => field.map((x, i) => x.team ?? i);
 // The match a bet will watch: whether the bet comes in is drawn from its real chance, then the first match from the
 // seed's line that agrees, so the screen and the ticket agree (as Globall's).
 export function script(seed, field) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, teams)); }
@@ -456,12 +456,6 @@ export function runnerAt(p, r, tt, dug, stay = false) {
   return { at: [from[0] + (dug[0] - from[0]) * f, from[1] + (dug[1] - from[1]) * f], how: f < 1 ? 'walk' : 'gone' };
 }
 
-// a commercial break (DribbleHoops' too): n ads off a reel that goes round, so none comes twice running or again before
-// the rest → ads(n), which adds the break
-export const adReel = (rng, add) => { const reel = rng.shuffle([...Array(ADS).keys()]); let ai = 0; return (n) => add('ad', AD_CARD + n * AD_EACH, { scene: 'ad', ads: Array.from({ length: n }, () => reel[ai++ % ADS]) }); };
-// a broadcast as it is handed on (DribbleHoops' too): its beats, how long it runs, where its last stretch starts, the
-// match, the cast and the highlights, at the broadcast's pace
-export const aired = (beats, t, finale, pace, m, cast, clips) => ({ beats, total: t / pace, finale: finale / pace, match: m, cast, clips: clips.map((c) => ({ ...c, t0: c.t0 / pace, t1: c.t1 / pace })) });
 // ---------- the broadcast ----------
 // Beats, each { kind, t, dur, scene, ... } in seconds from the screen turning on. scene: 'ad' | 'card' (card: 'pre' |
 // 'lineup' | 'result') | 'roll' (the camera behind the roller) | 'field' (high behind home plate) | 'close' (cam:

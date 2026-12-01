@@ -18,10 +18,9 @@ import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn } from '../fieldcam.js';
 import { RNG, clamp } from '../../util.js';
 import { t } from '../../text.js';
+import { lerp, mid, pose, washOut, scoreLine, teamStudio } from './teamgame.js';
 
 const wave = (s, f, ph) => Math.sin(s * f + ph);
-export const lerp = (a, b, u) => a + (b - a) * u, mid = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
-export const pose = (s) => s.split(' ').map((p) => p.split(',').map(Number));
 // the poses that are Kickball's own (the rest are Globall's, by name): facing right, feet at 0
 const P = {
   wind: pose('0,-19 0,-16 0,-9 -3,-13 -5,-9 4,-13 7,-10 -1,-5 -2,0 2,-5 3,0'), // the roller: the arm drawn back
@@ -507,26 +506,6 @@ function bar(scr, f, sd, sec, replay, callT) {
   const ty = boxed ? BOX_Y - 9 : SH - 10; scr.rect(BOX_X, ty, textWidth(tag) + (rp ? 6 : 11), 9, K); scr.text(tag, BOX_X + (rp ? 3 : 8), ty + 2, W);
   if (!rp && wave(sec, 4, 0) > -0.5) scr.disc(BOX_X + 4, ty + 4, 1, W);
 }
-// (the pieces of a team game's bar that are DribbleHoops' too) both sides and their scores, from the left: the side
-// that is lit brighter → where the bar goes on from
-export function scoreBoxes(scr, sd, score, lit) {
-  let x = 2;
-  for (const i of [0, 1]) { const s = String(score[i]), w = textWidth(s) + 4; x += scr.text(sd.c[i].code, x, 3, lit === i ? W : H) + 2; scr.rect(x, 2, w, 7, i ? M : E); scr.text(s, x + 2, 3, W); x += w + 3; }
-  return x;
-}
-// the call under the bar, and LIVE (or REPLAY) in the bottom corner
-export function underBar(scr, line, rp, sec) {
-  if (line) { scr.rect(0, 13, SW, 8, K); centred(scr, line, 15, W); }
-  const tag = (rp ? t('tv.replay') : t('tv.live')).toUpperCase();
-  if (!rp && wave(sec, 4, 0) > -0.5) scr.disc(4, 115, 1, W);
-  scr.rect(0, 111, textWidth(tag) + (rp ? 6 : 11), 9, K); scr.text(tag, rp ? 3 : 8, 113, W);
-}
-// a picture washed out, as behind the announcers: the lightest tones only
-export function washOut(scr) {
-  const WASH = []; WASH[W] = W; WASH[H] = W; WASH[E] = H; WASH[M] = H; WASH[S] = E; WASH[K] = E;
-  for (let i = 0; i < scr.px.length; i++) scr.px[i] = WASH[scr.px[i]];
-}
-export const scoreLine = (sd, b) => `${sd.c[0].code} ${b.score[0]}-${b.score[1]} ${sd.c[1].code}`;
 // the announcers at their desk, the field behind them bright and washed out, the players still to be made out
 function desk(scr, b, k, sec, sd, cast, line) {
   fieldView(scr, { ...b, move: b.move || null, kind: 'desk', e: null, pt: null }, k, sec, sd, cast, { still: true });
@@ -569,19 +548,4 @@ export function kickballStudio(seed) {
   let sd = null; const still = { kt: 0, rl: 8, on: [-1, -1, -1], hype: 0.3, cheer: -1, dur: 10 };
   return teamStudio(seed, TEAMS.length, (sd2, teams) => { const bc = KB.broadcast(KB.script(sd2, teams.map((team) => ({ p: 0.5, team })))); return { bc, clips: KB.highlights(bc), channel: (cut) => kickballChannel(cut, { teams }, { replay: true }) }; },
     (scr, into, sec, line, cast, home) => { sd ||= people({ teams: home }); desk(scr, still, into / still.dur, sec, sd, cast, t(`tv.kb.studio.${line}`, deskNames(cast.desk))); });
-}
-// A team game's studio show (DribbleHoops' too). n: how many sides its league has; match(seed, teams) → { bc, clips,
-// channel(cut): the channel for that match cut down to its clips }; desk(scr, into, sec, line, cast, home): the
-// announcers' view (line: which of the desk's lines; home: the two sides whose ground is behind them).
-export function teamStudio(seed, n, match, desk) {
-  const rng = new RNG(seed >>> 0), cast = { ump: rng.pick(ANIMALS), desk: [rng.pick(ANIMALS), rng.pick(ANIMALS)] };
-  const pair = () => { const a = rng.int(n); return [a, (a + 1 + rng.int(n - 1)) % n]; }, home = pair();
-  const clips = (k) => {
-    const out = [];
-    for (let tries = 0; out.length < k && tries < 8; tries++) { const teams = pair(), g = match(rng.int(2 ** 31), teams); out.push(...asClips(rng.shuffle(g.clips).slice(0, 2), g.bc, g.channel)); }
-    return out;
-  };
-  const mark = (scr) => { const h = t('tv.highlights').toUpperCase(), x = SW - textWidth(h) - 6; scr.rect(x, 111, SW - x, 9, K); scr.text(h, x + 3, 113, W); };
-  const show = studioShow(rng, rundown(clips), mark, (scr, into, sec, line) => desk(scr, into, sec, line, cast, home));
-  return { ...show, cast: cast.desk };
 }

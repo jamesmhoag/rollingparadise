@@ -38,14 +38,21 @@ export function stood(scr, c, x, z, heading, unit, pose, look, o = {}) {
   return s[2];
 }
 // One of a crowd in a stand, as a ray meets it: along: how far along the stand, h: how high up it (metres); far: too far
-// off to make anyone out (a speckle); light: the colours they wear; lively(r) → whether this one is on their feet now.
-// Each is a head and shoulders in their row, the dark of the stand between them.
+// off to make anyone out (a speckle); light: the colours they wear; lively(r) → what this one is doing now: nothing
+// (false), on their feet (true, or 'up'), 'wave' (an arm up, swung from side to side: to put off a shooter) or 'jeer'
+// (both arms out, rocking: a call they do not like). Each is a head and shoulders in their row, the dark of the stand
+// between them.
 export function crowd(along, h, far, px, py, light, lively, sec) {
   if (far) { const r = hash(px * 7 + py * 131 + Math.floor(along / 3)); return r < 0.5 ? K : r < 0.82 ? S : r < 0.95 ? M : light ? H : E; }
   const row = Math.floor(h / 0.95), a = along / 0.85 + (row % 2) * 0.5, col = Math.floor(a), r = hash(row * 613 + col * 31 + 5);
-  const u = a - col - 0.5, v = h / 0.95 - row - (lively(r) && Math.sin(sec * (7 + r * 5) + r * 9) > 0 ? 0.14 : 0);
+  const mood = lively(r), up = mood === true || mood === 'up', beat = Math.sin(sec * (7 + r * 5) + r * 9);
+  const u = a - col - 0.5 - (mood === 'jeer' ? beat * 0.06 : 0), v = h / 0.95 - row - (up && beat > 0 ? 0.14 : 0);
   const c = r < 0.3 ? S : r < 0.62 ? M : r < 0.9 ? (light ? H : E) : light ? W : H;
-  return u * u + (v - 0.7) * (v - 0.7) < 0.07 ? c : v < 0.46 && v > 0 && Math.abs(u) < 0.38 ? darker(c, 1) : K;
+  if (u * u + (v - 0.7) * (v - 0.7) < 0.07) return c;
+  if (v < 0.46 && v > 0 && Math.abs(u) < 0.38) return darker(c, 1);
+  if (mood === 'wave' && v > 0.4 && v < 1) { const side = r < 0.5 ? 1 : -1; return Math.abs(u - side * 0.36 - beat * 0.2 * ((v - 0.4) / 0.6)) < 0.09 ? c : K; }
+  if (mood === 'jeer' && v > 0.16 && v < 0.4 && Math.abs(u) < 0.5) return c;
+  return K;
 }
 // Everything stood on a field, drawn far to near. cast(): a list; .add(depth, draw); .ball(at, radius, put): a ball
 // in the air at `at` ([x, y, z]), its shadow under it, drawn by put(x, y, r) in its turn; .flush() draws them all.

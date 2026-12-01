@@ -418,7 +418,7 @@ export const TUNING = {
     speed: 15, // the slowest player's speed (feet a second)
     speedSpan: 5, // … and how much more the quickest
     dribble: 0.85, // a player's speed with the ball, against without
-    walkUp: 0.5, // … and bringing it up unpressed after a basket, against flat out
+    walkUp: 0.65, // … and bringing it up unpressed after a basket, against flat out
     passSpeed: 40, // a pass's speed (feet a second)
     markAt: 4, // a defender this close to the carrier has marked them (feet)
     helpReach: 14, // how far off a helper can be and still step across to a carrier (feet)
@@ -434,10 +434,11 @@ export const TUNING = {
     subWind: 0.45, // a starter comes off at this much wind
     subBack: 0.9, // … and goes back on at this much
     closeMins: 3, // the starters are on for the last this many minutes of a close match
+    restLead: 18, // ahead by this many in the last period, the starters sit
     breakWind: 0.12, // wind everyone gets back between periods
     halfWind: 0.3, // … and at half time
-    holdMin: 1.4, // seconds a marked carrier sizes it up before the move, at least
-    holdMax: 3, // … and at most
+    holdMin: 0.5, // seconds a marked carrier sizes it up before the move, at least
+    holdMax: 1.1, // … and at most
     wRun: 1, // a marked carrier's lean to run
     wJuke: 0.9, // … to juke
     wPass: 1, // … to pass
@@ -452,15 +453,20 @@ export const TUNING = {
     trapSteal: 1.6, // how much more a marker goes for the steal in a full-court press's trap
     trapCut: 1.3, // how much more often a pass out of the trap is cut out
     stripHas: 0.55, // chance a strip is the marker's ball (the rest are knocked loose)
+    pickUp: 0.45, // chance a carrier who was stayed with or held to a few feet has picked up their dribble
+    outlet: 0.4, // chance each teammate near a carrier with no dribble shakes their defender to be passed to
     playSteal: 0.04, // chance the marker gets the ball while a play is called (a second)
     need: 1.1, // how good a shot has to be to take it early in the shot clock (points it is worth on average)
-    rush: 2.2, // with this little on the clock, whoever has it shoots
+    patience: 11, // … and how many seconds of the clock, from there down to the rush, it takes to stop being choosy
+    rush: 6, // with this little on the clock, whoever has it shoots
     passMargin: 0.15, // how much better a teammate's shot has to be to pass to it
     stepBack: 4, // how far inside the arc an open shooter will step back from (feet)
     cut: 0.025, // chance a pass is cut out, for each defender on its line
     cutLong: 0.1, // … more for a long pass (at 60 feet)
     lose: 0.03, // chance, each play, a defender off the ball loses their player
     loseTired: 1, // … how much more when spent
+    ease: 0.6, // how much more a side that is well ahead loses its players (and a side well behind less)
+    easeBy: 12, // … the lead at which that is in full (points)
     zoneLate: 0.3, // chance a zone is a step late to a ball swung across it
     oob: 0.2, // chance a loose ball goes out of play
     tipOut: 0.55, // … a tipped pass (off the defender: the offence keeps it)
@@ -484,10 +490,14 @@ export const TUNING = {
     giveGo: 0.4, // chance the cutter's defender watches the ball on a give and go
     loopFree: 0.52, // chance the shooter's defender is caught on a loop
     loopSecs: 2, // seconds a loop takes
+    wingFree: 0.5, // chance the small forward's defender is caught on the wing's cut to the rim
+    wingSecs: 1.3, // seconds that cut takes
     triLate: 0.32, // chance a defender is late to a triangle's pass
-    habit: 5, // how much a team leans to its own pick-up point
+    habit: 0.8, // how much a team leans to its own pick-up point
+    pressWindow: 240, // a side behind presses full court only this close to the end of the match (seconds)
+    pressLate: 0.9, // … and this often, from a dead ball
     pressInb: 0.06, // chance a full-court press cuts out the throw-in
-    inbSecs: 4.5, // seconds from a basket to the ball being thrown in
+    inbSecs: 2.4, // seconds from a basket to the ball being thrown in
     rebReach: 5, // how fast a rebounder's chance falls off with distance (feet)
     boxOut: 1.9, // the defence's edge on a rebound, being inside
     leak: 0.25, // chance a guard of the defending side leaks out as a shot goes up
@@ -504,7 +514,10 @@ export const TUNING = {
     homeFt: 0, // how much worse the visitors' free throws are for the crowd
     ftSecs: 1.2, // seconds a free throw takes on screen
     edge: 0.06, // how far the favourite's odds lift its shots and reads
-    clockSpeed: 3, // seconds of the game clock to a second on screen
+    clockRun: 1.5, // seconds of the game clock to a second of play while the ball is brought up or a break is run
+    clockSet: 2.6, // … and once the ball is over halfway and the offence is set
+    setSecs: 3, // the longest a throw-in from the sideline waits for everyone to walk to their places (seconds)
+    replaySecs: 4.5, // the longest a basket is shown again over the walk up (seconds)
     pace: 1, // playback speed of the broadcast
     // the odds (run.js): from form and the records
     formEdge: 0.3, // how far the odds lean to the team in better form, at most

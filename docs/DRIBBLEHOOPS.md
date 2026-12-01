@@ -55,12 +55,12 @@ Each plays their own part of the court at both ends.
 | --- | --- | --- |
 | DP-1 | Five on the court for each side, one in each position, and five on the bench: one backup for each position. The starting five are the team's five best. | Auto |
 | DP-2 | Every player has **height**, **hops**, **speed**, a **handle** (keeping it under a mark, the juke), **passing**, **shooting** from each range (close, mid, three), a **free throw**, **hands** (steals and tips), **rebounding** and **stamina**. A position's players lean as the table has it; no two are alike. | Auto |
-| DP-3 | **On offence** each player makes for their spot in the set and drifts round it; one whose defender has lost them steps away into the space. Spots fill: nobody stands where a teammate is. | Auto · Lab |
+| DP-3 | **On offence** each player makes for their spot in the set and drifts round it; one whose defender has lost them steps away into the space; when the carrier has picked up their dribble, the two nearest come to the ball to be passed to (DR-40). Spots fill: nobody stands where a teammate is. | Auto · Lab |
 | DP-4 | **On defence, man to man**: each defender stays with their own player, between them and the basket: tight when that player is a pass away from the ball or near the rim, sagged toward the basket and the ball on the far side. The carrier's defender goes to **mark** them. When a carrier beats their mark, the nearest helper steps across to them, and the helper's own player is left to the one who was beaten. **In transition** (the ball won in play, or a press beaten) nobody looks for their own player: the attackers nearest the basket are picked up first, each by the defender nearest to getting in front of them. | Auto |
 | DP-5 | **On defence, zone** (2-3): the guards take the top, the forwards the baseline, the centre the middle of the paint; whoever is nearest goes out to the ball as a pass is in the air, a step late to one swung across the court. | Auto · Report |
-| DP-6 | **Keeping tabs**: every play, each off-ball defender can lose their player by watching the ball (more when tired, more just after a juke, a blow-by or a pass into the paint). A lost player is open until the defender recovers, a second or so. This is where open shots come from. | Auto · Report |
+| DP-6 | **Keeping tabs**: every play, each off-ball defender can lose their player by watching the ball (more when tired, more just after a juke, a blow-by or a pass into the paint). A lost player is open until the defender recovers, a second or so. This is where open shots come from. **A side that is ahead eases off and one that is behind digs in**: the defenders of a side well ahead lose their players more, those of a side well behind less (in full at 12 points; tuner: *A side ahead eases off*). It is what keeps matches close. | Auto · Report |
 | DP-7 | **Wind**: every player has a tank of it by their stamina. It drains while they are on the court, faster on a fast break and for a side pressing full court; it comes back on the bench and a little at each break and timeout. A tired player is slower, shoots worse, reads worse, loses their player more and **fouls more**. | Auto · Report |
-| DP-8 | **Substitutions**, at a dead ball or a timeout only: the coach takes off a player whose wind is low for their backup, and puts the starter back when they have rested. **Foul trouble**: a player whose fouls are ahead of the match (two in the first period, three by half time, four in the third, five at any time) is sat down and **kept for the end**: they come back for the last minutes of a close match. Starters play most of the match and are on the court at the end of a close one. | Auto (spread) · Report |
+| DP-8 | **Substitutions**, at a dead ball or a timeout only: the coach takes off a player whose wind is low for their backup, and puts the starter back when they have rested. **Foul trouble**: a player whose fouls are ahead of the match (two in the first period, three by half time, four in the third, five at any time) is sat down and **kept for the end**: they come back for the last minutes of a close match. **Well ahead** in the last period (18 points), the starters sit. Starters play most of the match and are on the court at the end of a close one. | Auto (spread) · Report |
 | DP-9 | **Nobody moves as one** (GP-7). *As built: players drift round their spots and move by their own speed; a reaction time of each player's own is not in yet.* | Lab |
 
 ### The teams
@@ -69,7 +69,7 @@ Each plays their own part of the court at both ends.
 | --- | --- | --- |
 | DC-1 | A league of **twelve new teams**, DribbleHoops' own (`js/content/hoopteams.js`), each with a name, a three-letter code, a uniform (light or dark, a pattern), a squad of ten with names, numbers and positions, a **coach**, and a record (won, lost, points for and against) and form. | Auto |
 | DC-2 | Every player and coach is one of the twelve animals (owl, hog, fox, ant, yak, emu, olm, eel, cod, bat, asp, fly); a squad mixes them. Height is the player's, not the animal's. | Auto |
-| DC-3 | **Each team plays its own way**, every match, as Globall's clubs keep their formations: its **defence** (man to man or zone), where it likes to **pick the ball up** (DR-22), the plays it leans on (DR-17), how hard it goes for offensive rebounds against getting back, and how early in the shot clock it will take a fair shot. Every way of playing has at least one team. | Auto · Report |
+| DC-3 | **Each team plays its own way**, every match, as Globall's clubs keep their formations: its **defence** (man to man or zone), where it likes to **pick the ball up** (half court, or sat back: DR-22), the plays it leans on (DR-17), how hard it goes for offensive rebounds against getting back, and how early in the shot clock it will take a fair shot. Every way of playing has at least one team. | Auto · Report |
 | DC-4 | A match puts up two different teams; the second is **at home**, and the crowd is theirs. A settled match adds to both records, kept in this browser across runs; the record before the match is shown as it stood when the bet went on. | Auto |
 | DC-5 | The league: whenever a DribbleHoops match settles, and on every new floor, the other teams play too. Each of those is a match played out in full from a seed: never a result drawn. | Auto |
 
@@ -99,12 +99,13 @@ away the clean look). Each of the marker's picks beats one of the carrier's.
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| DR-1 | A marked carrier and their marker pick at once, resolved as in the table: steal beats run, chase beats juke, block beats pass and spoils the shot. | Auto |
-| DR-2 | The carrier sizes it up with the ball protected (1.4 to 3 seconds of the game clock, less in the back court), then the move: no pause between the hold and what comes of it. | Auto · Lab |
+| DR-1 | A marked carrier and their marker pick at once, resolved as in the table: steal beats run, chase beats juke, block beats a pass that is forced and spoils the shot. **A pass to an open player goes round raised hands**: it is never tipped. | Auto |
+| DR-2 | The carrier sizes it up with the ball protected (half a second to a second, less in the back court), then the move: no pause between the hold and what comes of it. | Auto · Lab |
 | DR-3 | Run gains ground and (against block) the rim; juke gains no ground but a moment unmarked, enough to shoot or pass from; near the paint a helper may step across (DP-4). | Auto |
 | DR-4 | **The fifth pick: call a play** (DR-17). No marker's pick beats it, but it takes about a second with the ball protected, and in that second a marker going for the steal has one go at the ball at a small chance. It is the only way to the **pass back** (DR-18). | Auto · Report |
 | DR-5 | The picks lean to the player, the place and the clock, never always the same: point guards pass and call plays, everyone shoots more the nearer the basket and the lower the shot clock; markers put the hands up on shooters and late in the clock, reach more in the back court and on a weak handle, slide more near the paint. A marker reads the carrier a little better than a guess, by hands against handle. | Auto (spread) |
 | DR-6 | A **foul on the mark** (DR-29) can come with any faceoff, most with a steal (the reach) and a run (the body). | Auto · Report |
+| DR-40 | **The dribble.** A carrier who was stayed with, or held to a few feet, has often **picked up their dribble** (nearly half the time). Then they cannot run, juke or call a play: they pass or they shoot. Their team makes room for it: the two nearest come toward the ball, and each teammate in range has a chance to shake their defender and be open. A catch is a new dribble. | Auto · Report |
 
 ### Unmarked: run, pass or shoot
 
@@ -113,7 +114,7 @@ away the clean look). Each of the marker's picks beats one of the carrier's.
 | DR-7 | **Players pass to the best pass they see**: each teammate is weighed by how open they are, how good a shot they have from where they stand, and how safe the ball is on the way (short is safer; a defender near the line of the pass or near the receiver makes it worse). A clearly open player far away is passed to: the long pass is on. Carriers pass a lot. | Auto · Report |
 | DR-8 | **A pass cut out**: the chance rises with the pass's length and with each defender near its line or its receiver. An interception is the defender's ball, going the other way (often a break, DR-27). | Auto |
 | DR-9 | An unmarked carrier chooses **run** (toward the basket until a defender comes to mark), **pass** or **shoot**. **Mark or give ground**: while nobody has come, they keep coming, and every foot is a better shot. With no defender between them and the basket, they go. | Auto |
-| DR-10 | **Shots go up the closer the player is**, open or covered: a shot is taken when what it is worth on average (its chance times its points) is over what the clock asks, and that falls to nothing as the shot clock runs down. At the rim, always. With 2.2 seconds on either clock, whoever has it shoots. | Auto · Report |
+| DR-10 | **Shots go up the closer the player is**, open or covered: a shot is taken when what it is worth on average (its chance times its points) is over what the clock asks, and that falls to nothing as the shot clock runs down to its last six seconds. At the rim, always. Under six seconds on either clock, whoever has it shoots. | Auto · Report |
 | DR-35 | **Stepping back for three**: a player with the ball, open, within four feet inside the arc, steps back behind the line and takes the three when their three from there is worth more than their two, which for a great shooter it nearly always is and for most bigs never. The step takes a moment; if a defender closes in it the look is covered, not open. | Auto · Report |
 | DR-11 | **A loose ball** (tipped, stripped, blocked) goes to the nearest player of either side by a short scramble, or out of bounds: then it is thrown in by the side that did not touch it last. A tipped pass goes out off the defender about half the time. | Auto |
 
@@ -148,6 +149,7 @@ How often a shot goes in, by where and how clean the look is, for a middling sho
 | **Give and go** | Pass to a teammate, cut hard to the basket, take it back | A layup, if the cutter's defender watched the ball |
 | **Loop** | A shooter runs the baseline from one side of the key round to the other and comes out on the far wing | A catch and an open shot, if their defender was caught on the way |
 | **Triangle** | The ball goes round three on one side by quick short passes | Every pass is a chance for the receiver's defender to be late: it runs until someone is open |
+| **Wing** | The small forward cuts along the baseline to the rim; the pass goes over the top | A layup or a dunk for the small forward, if their defender was caught |
 
 | ID | Requirement | Check |
 | --- | --- | --- |
@@ -161,9 +163,9 @@ How often a shot goes in, by where and how clean the look is, for a middling sho
 | ID | Requirement | Check |
 | --- | --- | --- |
 | DR-21 | **The forced times.** **The shot clock**: 24 seconds from taking possession to a shot. If the defence holds that long the offence takes a bad shot or loses the ball: at zero it is the defence's ball, thrown in. An offensive rebound sets it to 14. **Eight seconds** to get the ball over halfway, or it is the defence's ball. Both are counted, shown and called. | Auto · Report |
-| DR-22 | **After every basket** the side scored on throws the ball in from under its own basket and comes up the court. The defence picks where to **pick the ball up**: **full court**, **half court** (the carrier walks to halfway unmarked; the defence is set behind it) or **sit back** (pick up at the arc: the paint is full and the rim protected, but the carrier is marked late and nearer the basket). The further back the pick-up, the closer the first shot. A press can only be set at a dead ball. | Auto · Report |
-| DR-39 | **The full-court press is chaos, with holes in it.** Two defenders trap the ball, one denies the nearest pass, one sits above their own arc and one stays with the centre: the throw-in can be cut out, the trap reads the carrier better and goes for the steal more, its passes are cut out more, and the eight seconds run. But the middle of the court is empty: **a pass to halfway is open**. A press beaten that way is in transition (DP-4), its trappers behind the ball. It costs the pressing side the most wind. | Auto · Report |
-| DR-23 | The coach picks by the team's habit (DC-3), the score and the clock (behind late: full court more), and the side's wind. | Auto (spread) |
+| DR-22 | **After every basket** the side scored on throws the ball in from under its own basket and comes up the court. The defence picks where to **pick the ball up**: **half court** (the carrier comes to halfway unmarked; the defence is set behind it) or **sit back** (pick up just outside the arc: the paint is full and the rim protected, but the carrier is marked late and nearer the basket), by the team's habit, four times in five. The further back the pick-up, the closer the first shot. **Full court** is not a way of playing: DR-39. | Auto · Report |
+| DR-39 | **The full-court press is for a side behind late.** Only from a dead ball, in the last four minutes of the match, by the side that is behind (nine times in ten then). It is chaos, with holes in it: two defenders trap the ball, one denies the nearest pass, one sits above their own arc and one stays with the centre: the throw-in can be cut out, the trap reads the carrier better and goes for the steal more, its passes are cut out more, and the eight seconds run. But the middle of the court is empty: **a pass to halfway is open**. A press beaten that way is in transition (DP-4), its trappers behind the ball. It costs the pressing side the most wind. | Auto · Report |
+| DR-23 | A coach picks between half court and sitting back by the team's habit (DC-3), and full court by the score and the clock (DR-39). | Auto |
 | DR-24 | **The last shot**: with the shot clock off (under 24 left in a period) the side with the ball holds it for anything but a layup and shoots near the buzzer. A shot that has left the hand at the buzzer counts if it goes in. | Auto |
 
 ### Timeouts and the inbounds play
@@ -196,7 +198,7 @@ How often a shot goes in, by where and how clean the look is, for a middling sho
 | ID | Requirement | Check |
 | --- | --- | --- |
 | DR-32 | **Four periods of 15:00.** The match starts with a **tip-off** at the centre circle between the two centres (height and hops); the other periods start with a throw-in, taken in turn. The teams change ends at half time. | Auto |
-| DR-33 | The game clock runs through play and for the seconds between a basket and the throw-in; it stops on every whistle (a foul, out of bounds, a violation, a timeout) and for free throws. | Auto |
+| DR-33 | **Two speeds of clock.** Everyone always moves at the speed they can run. The game clock runs faster than what is seen: one and a half seconds to a second while the ball is brought up or a break is run, 2.6 once it is over halfway (tuner: *Clock speed, bringing it up*, *in the half court*). It runs through play and for the seconds between a basket and the throw-in; it stops on every whistle (a foul, out of bounds, a violation, a timeout) and for free throws. | Auto |
 | DR-34 | Level after four: **overtime** of 5:00, with a tip-off, as often as it takes. No draws, so every ticket settles. | Auto |
 
 ### Fairness, the seed and the bet
@@ -221,19 +223,19 @@ it; everyone on it is an athlete (TV-12) at their own height, turned as that cam
 | Camera | Where | Takes |
 | --- | --- | --- |
 | **Centre court** | High on the near side, opposite the benches and the announcers | The match: tracks the ball end to end, tighter on a set offence (half the court in the picture), wider through the middle |
-| **Baseline** (one each end) | Low on the floor beside the basket support | A fast break's finish, live; a block, a charge or a basket again |
+| **Baseline** (one each end) | Low on the floor beside the basket support | A block or a charge again |
+| **Basket** (one each end) | Over the top of the backboard, looking down past the rim | A jump shot from inside the arc again: the ball coming at it and dropping through |
 | **Following the player** | Close, from above the near side, on one player | The replay of a drive, a dunk, a layup or a steal |
-| **Following the ball** | Close on the ball | The last shot of a period, live; a three again |
+| **Following the ball** | Close on the ball | A three again |
 | **Free throw** | Behind the shooter's shoulder, the basket beyond | Free throws |
-| **Tip** | Close on the centre circle | The tip-off |
 | **Bench** | On the court in front of a bench | A timeout's huddle, a change, the break between periods |
 
 | ID | Requirement | Check |
 | --- | --- | --- |
 | DB-1 | **The centre-court camera** is the match's default, and it **tracks the ball**: where it looks along the court eases after the ball (the ball's place a moment back, now and a moment on, averaged), so a pass or a shot is followed without the picture snapping. It is no further out than it needs to be: on a set offence the ten players are about **16 to 24 pixels tall** (the athlete reads from 14, TV-12), through the middle 12 to 16; the ball always drawn, its shadow under it in the air. Nobody is a blob. | Lab |
-| DB-2 | Seen across the court from it: the far sideline with the **home bench**, the **announcers' table** at halfway (the two announcers facing us), the **visitors' bench**, each coach on their feet in front of their bench, and the crowd rising behind them; a basket at each end with its support, its net and the shot clock above the backboard. | Lab |
-| DB-3 | **Live cuts are timed by the action** (cameras and cuts, FB-26): the director is on the baseline camera from the run before a fast break's finish and holds it two seconds; it takes the last shot of a period on the camera that follows the ball. The tip-off, free throws and the benches have their own cameras. Everything else stays on centre court. No cut within 2 seconds of the last in live play. | Auto (shot log) · Lab |
-| DB-4 | **Replays in the transition**: after a basket, while the ball is thrown in and walked up, the director shows it again, marked Replay, from a **close camera**: following the player for a dunk or a layup; following the ball for a three; the baseline for anything else. So do great defensive plays (a block, a steal, a charge taken, a pass cut out) and a basket through a foul, at the next break in play. **Only if there is time**: the replay runs over the throw-in and the walk up and never over a faceoff, so against a full-court press there is none. The score bar stays live under it. | Auto (never over a faceoff, not against a press) · Lab |
+| DB-2 | Seen across the court from it: the far sideline with the **home bench**, the **announcers' table** at halfway (the two announcers facing us), the **visitors' bench**, each coach on their feet in front of their bench, and the crowd rising behind them; a basket at each end with its support, its net and the shot clock above the backboard; **the near stand's front rows along the bottom of the picture**, backs to us, sliding as the camera pans and up for a home moment. | Lab |
+| DB-3 | **Live play is centre court's.** The camera does not leave it for a shot, a break or a buzzer. The close cameras are for breaks in play (free throws, a timeout, a change at the bench, the break between periods) and for replays (DB-4). | Auto (every beat of play is on centre court) · Lab |
+| DB-4 | **Replays in the transition**: after a basket, while the ball is thrown in and brought up, the director shows it again, marked Replay, from a **close camera**: following the player for a dunk or a layup; following the ball for a three; over the backboard for any other. So do great defensive plays (a block, a steal, a charge taken, a pass cut out) and a basket through a foul, at the next break in play. **Only if there is time**: the replay runs over the throw-in and the walk up (four and a half seconds at most) and never over a faceoff, so against a full-court press there is none. The score bar stays live under it. | Auto (never over a faceoff, not against a press) · Lab |
 | DB-5 | On the close cameras everyone is an athlete in full kit with their animal head (45 pixels tall and up), drawn from whatever side the camera sees them (TV-12, heads in the round). | Auto (every camera draws) · Lab |
 
 ### The actors
@@ -243,11 +245,11 @@ it; everyone on it is an athlete (TV-12) at their own height, turned as that cam
 | DB-6 | **The basketball build** (TV-12; `BUILDS.hoops` in `js/ui/athlete.js`): long in the arm and leg, lean, big hands; **height shows**: every player is drawn at their own, a centre a head over a point guard. | Auto (every side draws) · Lab |
 | DB-7 | **Every verb reads**: the dribble, the protected dribble under a mark (turned away, an arm out), the juke, the drive, the pass and the catch, the ball held over the head to throw it in, the jump shot (the ball brought up, let go, the hand left hanging), the layup, the dunk, the screen and the charge taken (feet set, arms in, and the fall back from it); the defender's slide, the reach, hands up, the jump straight up; the jump for a rebound and for the tip. | Lab |
 | DB-8 | **The ball and the basket**: a shot's arc is higher the further out it is hit; in, it drops through and the net kicks; out, it comes off the rim to where the rebound will be (DR-26); a block sends it back the way it came; a pass is flatter the shorter it is. | Lab |
-| DB-9 | **The game flows** (GB-20): everyone moves through every beat from where they stood to where they stand; the faceoff's move starts as its hold ends (DR-2). | Lab |
-| DB-10 | **The referee**, in stripes, follows the ball down the near sideline and signals: the toss, a basket (an arm out for two, both up for three), a foul and a charge (an arm up), a blocking foul (arms in), the shot clock, eight seconds, a timeout (arms out), the end of a period. | Lab |
-| DB-11 | **The benches**: the five not playing sit by their coach and are never still: wiping down with a towel, drinking, leaning in; up on their feet for their own side's big plays. In a timeout the five on the court stand round their coach at the bench. | Lab |
+| DB-9 | **Nobody is moved faster than they can run.** Play is shown as long as it takes: every beat lasts what its event took, and everyone crosses the floor at their own speed from where they stood to where they stand (the run back after a basket included). Where everyone has to be somewhere else at once (lined up for free throws, out of a huddle), it happens across a cut. A throw-in from the sideline waits for the thrower to walk to the line. | Auto (no player over their top speed in any beat of play) · Lab |
+| DB-10 | **The referee**, in stripes, follows the ball down the near sideline and turns side on to signal: a basket (an arm straight up; both for a three), a foul (a fist up, the other arm at who did it), a charge (a hand behind the head), a blocking foul (hands on hips), a timeout (a T), the shot clock (a tap on the head), eight seconds (both hands out). | Lab |
+| DB-11 | **The benches**: the five not playing sit by their coach and are never still: wiping down with a towel, drinking, leaning in; up on their feet for their own side's big plays. In a timeout the five on the court stand round their coach at the bench. **A change**: the one going in kneels at the table end of the bench, then up and out to the line; a slap of hands as they pass; the one coming off to the bench and a towel. | Lab |
 | DB-12 | **The coaches** stand, and move with the game: pacing the sideline with the ball, pointing, arms out at a foul against them, fists up for their side's big moment, hands on head at the other's, down on one knee in the middle of a huddle. | Lab |
-| DB-13 | **The crowd is the home side's.** It is up for a home basket (most for a dunk, a three, a block or a steal); it sits for a visitors' basket and a foul called against the home side. | Lab |
+| DB-13 | **The crowd is the home side's.** It is up for a home basket (most for a dunk, a three, a block or a steal); it **jeers** a visitors' big basket and a foul called against the home side (arms out, rocking); behind the basket it **waves** an arm to put off a visitor's free throw and holds still for a home one. (The gestures are the crowd's in `js/ui/fieldcam.js`, any sport's to use.) | Lab |
 | DB-14 | **The announcers** (two, any of the twelve animals, drawn each match) at their table across the court; close at the desk at half time. Everyone has an animal head, part of the body; nobody is ever still. | Auto (cast) · Lab |
 
 ### The match, start to finish
@@ -259,7 +261,7 @@ it; everyone on it is an athlete (TV-12) at their own height, turned as that cam
 | DB-17 | **Pre-match**: a commercial break; the two teams introduced with their records and form; each starting five on a card, the home side's last with the crowd up; the tip-off. | Auto (order) · Lab |
 | DB-18 | **Between periods**: the buzzer, the benches; one ad after the first and third periods; at half time the announcers at their desk, the half's numbers (the score, each side's top scorer) and a break of three ads; a break before any overtime. **A timeout** is the huddle and one ad; in the last minute of the match there is no ad: the picture stays in the building, on both huddles. No ad twice running. | Auto |
 | DB-19 | The end: the buzzer, the winners together and jumping, the result with each side's top scorer. | Auto (order) · Lab |
-| DB-20 | **The clock is the picture's speed**: play is shown at three seconds of the game clock to a second on screen (tuner: *Clock speed*), with the shot clock; free throws, whistles and throw-ins from the sideline take their own time. A match runs some 30 minutes on screen with its breaks. Nobody has to watch it all: play a table and the ticket settles after it. A match settled while you were away picks up, when you come back, in its last minute. | Auto · Game |
+| DB-20 | **Play is seen at its own speed; only the clock is quick** (DR-33). A match runs some 34 minutes on screen with its breaks. Nobody has to watch it all: play a table and the ticket settles after it. A match settled while you were away picks up, when you come back, in its last minute. | Auto · Game |
 
 ### On screen
 
@@ -270,21 +272,14 @@ it; everyone on it is an athlete (TV-12) at their own height, turned as that cam
 
 ## Not built yet
 
-- **The near crowd's heads** along the bottom of the centre-court picture (DB-2): the floor's dark apron is there.
-- **A camera over the backboard** looking out over the rim: the baseline camera has its replays.
-- **Signals of the referee's own** (DB-10): they are made with poses the other sports had (an arm up, both up, arms
-  out, arms in), not two fingers, a hand behind the head or a T.
-- **The substitution's business** (DB-11): the kneel at the table and the slap of hands. A change is one beat on the
-  bench with its call, and only some of the changes for wind get one. A towel over the shoulders of a player sat for
-  fouls, the coach's board in the huddle, the crouch in the last minute.
-- **The crowd's jeer** (DB-13: arms out, thumbs down), the waving behind a visitor's free throw, leaving when the home
-  side has lost. It rises and sits.
-- **Each player's own reaction time** (DP-9), and a body's lean into a turn: everyone moves in straight lines between
-  where they stood and where they stand.
+- **Each player's own reaction time** (DP-9), and a body's lean into a turn: everyone runs straight from where they
+  stood to where they stand, at their own speed.
 - **A check that the ball is in the main camera's picture** at every moment of play (DB-1 is Lab only).
-- **Steals in the highlights** (DB-16): a steal run in for a score is shown again in the match, not in the studio show.
+- **Steals in the highlights** (DB-16): a steal is shown again in the match, not in the studio show.
 - **The loop's screens** by the bigs, and the triangle's cuts: the shooter runs the baseline and the ball goes round,
   but the others hold their spots.
+- **The coach's board** in the huddle, a towel over the shoulders of a player sat for fouls, the crowd leaving when the
+  home side has lost.
 
 ## Decided
 
@@ -330,83 +325,90 @@ From your answers the same day:
 - **A shooter with a good chance at both shots steps back for the three** (DR-35).
 - **The camera tracks the ball** (DB-1).
 
+From your notes on the first build:
+
+- **Nobody moves faster than they can run**, and the run back is run (DB-9, DR-33): the picture is no longer the game
+  clock speeded up.
+- **Live play stays on centre court**; close cameras are for breaks in play and replays (DB-3).
+- **What the sports share is its own module, with what differs passed in** (`js/sport/teamgame.js`,
+  `js/ui/channels/teamgame.js`; the crowd's gestures in `js/ui/fieldcam.js`), not one sport borrowing another's.
+- **The near crowd, the camera over the backboard, the referee's own signals, the kneel and the slap of hands, the
+  crowd's jeers and waving** are in (DB-2, DB-4, DB-10, DB-11, DB-13).
+- **Small forwards have a play of their own** (the wing's cut) and it is run.
+- **Passes are tipped less**: the dribble can be picked up, and a pass to an open player is never tipped (DR-40, DR-1).
+- **The full-court press is situational**: a side behind late, not a team's way of playing (DR-39).
+
 ## Interpretations to confirm
 
 1. **The positions.** Your notes stopped after the point guard. The other four rows of the table are mine.
-2. **The faceoff table.** Steal beats run, chase beats juke, block beats pass. A run past raised hands gets all the way
-   by the marker, which Globall's press never does.
-3. **Shoot is a fourth pick** under a mark, and **call a play the fifth**.
-4. **Sizing it up** (DR-2) is mine: without a second or two of the ball protected before each move, possessions ran
-   seven seconds and matches scored 250 a side. It is where the shot clock goes.
-5. **Shooter against defender at the rim** (DR-16): the shooter has a pick too (go through or pull up). Say if the
-   defender's choice alone should decide it.
-6. **How low "very low" is**: a fouled shot goes in at a sixth of its usual chance: about one basket through a foul a
-   match.
-7. **Fouls on the mark** give the ball back, and free throws only from a side's fifth in a period; a player is out on
-   their **sixth**. Say if every foul should simply be two shots.
-8. **When a coach sits a player** for fouls (two in the first period, three by half time, four in the third, five any
-   time) and brings them back (the last three minutes, within ten points).
-9. **"Drop back" was two things**: the shooter's is **stepping back** (DR-35), and the defence's is **sit back**
-   (DR-22). Say if the sit-back defence should go.
-10. **What happens after a screen lands** (DR-20): the screener's defender takes the carrier or stays, even chances.
-    Say if a landed screen should just be a free run.
-11. **Timeouts**: two a half for each coach; only with the ball, late, and not when ahead by more than two. Say if a
-    coach should also call one to stop the other side's run.
-12. **The inbounds play** is thrown in from the front court whatever half the ball was in.
-13. **The press's shape** (DR-39): two on the ball, one on the nearest pass, one above their own arc, one on the
-    centre. The small forward at halfway is the open man. With nobody back it gave up a layup nearly every time it was
-    beaten (1.2 points a possession against 0.8 for the others); with one back it is about level with them and takes
-    the ball about three times in ten against two.
-14. **Zone** is the 2-3 only, and a team plays man or zone all match.
-15. **The loop** is a shooter running the baseline to the far wing; **the triangle** a run of quick passes on one side.
-16. **The clock's speed** (DB-20): I wrote "play at its natural speed, the clock three times as fast". As built the
-    picture *is* three times the game clock: a 24-second possession is eight seconds on screen, everyone moving that
-    much quicker over the floor (their limbs keep their own time). Slower reads more like basketball and makes a
-    longer match: at 2 it is about 42 minutes. *Clock speed* in the tuner.
-17. **Length**: about 30 minutes on screen, Kickball's length, not the 25 I gave you.
-18. **The margins** (DS-2): three matches in four are won by 6 or more and half by 12 or more, so the ladder's steps
-    are shorter prices than Globall's or Kickball's. Say if they should be 10 and 20.
-19. **Free throws** are seen from behind the shooter, not head on from under the basket: from there the players along
-    the lane filled the picture.
+2. **The two clock speeds** (DR-33) are how the match fits: with everyone at real speed, the run back after a basket
+   takes four or five seconds whatever the clock says, so the clock is slow there (1.5) and quick in the half court
+   (2.6). A side gets about 82 possessions and 89 points, and a match is about 34 minutes on screen. More possessions
+   means a longer match: at 1.2 and 2 it is about 100 a side and 42 minutes.
+3. **Why margins were wide**: nothing was snowballing. The second half's margin had no relation to the first's, and
+   the spread was exactly what independent possessions give (15.5 points against 15.1 worked out from the
+   possessions). Real matches are closer than that because a side ahead eases off, so that is now in (DP-6) and the
+   starters sit when 18 ahead in the last period (DP-8): the spread is 13.7, and four matches in ten are won by 12 or
+   more where it was five.
+4. **Picking up the dribble** (DR-40) is a chance (45%) after a move that did not shake the marker. Say if it should
+   be a rule (a second failed move always ends it) or the carrier's choice.
+5. **Raised hands and passes** (DR-1): a pass to an open player is never tipped; one to a covered or marked player
+   always is. Tipped passes went from about 60 a match to 10.
+6. **Shoot is a fourth pick** under a mark, and **call a play the fifth**. **Sizing it up** (DR-2) is mine.
+7. **Shooter against defender at the rim** (DR-16): the shooter has a pick too (go through or pull up).
+8. **A fouled shot** goes in at a sixth of its usual chance: a little under one basket through a foul a match.
+9. **Fouls on the mark** give the ball back, and free throws only from a side's fifth in a period; a player is out on
+   their **sixth**.
+10. **When a coach sits a player** for fouls, and brings them back (the last three minutes, within ten points).
+11. **Sit back** (DR-22) is the other pick-up point to half court. Say if it should go.
+12. **What happens after a screen lands** (DR-20): the screener's defender takes the carrier or stays, even chances.
+13. **Timeouts**: two a half for each coach; only with the ball, late, and not when ahead by more than two.
+14. **The inbounds play** is thrown in from the front court whatever half the ball was in.
+15. **The press's window** is the last four minutes of the fourth period or an overtime. Its shape: two on the ball,
+    one on the nearest pass, one above their own arc, one on the centre.
+16. **Zone** is the 2-3 only, and a team plays man or zone all match.
+17. **The wing's cut** is the small forward's play; **the loop** the shooting guard's; every team runs both.
+18. **The margins** (DS-2): three matches in four are won by 6 or more and four in ten by 12 or more. Say if they
+    should be 10 and 20.
+19. **Free throws** are seen from behind the shooter. **The tip-off** is on centre court, as live play is.
 20. **Home court** is the picture's by default. One tuner number makes the visitors' free throws worse.
-21. **Replays never cover a faceoff**; against a press that basket is not shown again.
-22. **One referee** is drawn. **Team names** are mine: Boardwalk Bank Shots, Neon Jackpots, Marina Aces, Canyon
+21. **One referee** is drawn. **Team names** are mine: Boardwalk Bank Shots, Neon Jackpots, Marina Aces, Canyon
     Croupiers, Harbor Hi-Los, Velvet Wildcards, Mesa Longshots, Sunset Shufflers, Glacier Double Downs, Copper Kings,
     Lagoon Lucky Sevens, Summit Stackers. Which plays which way is my pick too.
-23. **The Book's name for it** was *Dribblehoops*; it is *DribbleHoops* now, on the wall and in the tuner.
+22. **The Book's name for it** was *Dribblehoops*; it is *DribbleHoops* now, on the wall and in the tuner.
 
 ## As built: the numbers the report shows
 
 With the tuner's defaults, 300 matches (`npm run report:dribblehoops 300`), both sides together unless said:
 
-- **Scoring**: 115 points a side on 110 possessions; 206 shots a match, 43% made; 41 free throws at 78%; a basket
-  through a foul 1.3 times a match.
-- **By kind**, tried and made: dunks 15 (90%), layups 29 (47%), close 51 (45%), mid-range 46 (38%), threes 54 (33%),
-  deep 10 (24%). 4.5 threes a match come off a step back. 101 points in the paint, 7 on fast breaks.
-- **By look**: open 59, covered 91, marked 57. Open, a dunk goes in 99%, a layup 92%, a close shot 63%, a mid-range
-  47%, a three 41%; marked, 32%, 29%, 26% and 20%. A marked layup is far under the table's 60% because most of them
-  are put-backs and drives that also get blocked.
-- **The faceoff**: 341 a match: stripped 21, a few feet 115, by them 39, dodged 44, stayed with 102, fouled 21.
-- **Passes**: 541; 11 cut out, 63 tipped. Blocks 11, charges 3.5.
+- **Scoring**: 89 points a side on 82 possessions; 173 shots a match, 40% made; 27 free throws at 75%; a basket
+  through a foul in about six matches in seven.
+- **By kind**, tried and made: dunks 8 (88%), layups 13 (44%), close 45 (47%), mid-range 40 (38%), threes 56 (31%),
+  deep 10 (21%). 68 points in the paint, 8 on fast breaks.
+- **By look**: open 42, covered 84, marked 48. Open, a dunk goes in 98%, a layup 91%, a close shot 63%, a mid-range
+  48%, a three 41%.
+- **The faceoff**: 192 a match: stripped 12, a few feet 65, by them 21, dodged 25, stayed with 56, fouled 13.
+- **Passes**: 358; 6 cut out, 10 tipped. 38 are made with the dribble picked up, and 15 shots. Blocks 8, charges 1.4.
 - **Rebounds**: the defence takes 69%.
-- **Violations**: the shot clock 0.4 a match, eight seconds 1.5.
-- **Fouls**: 39 (21 on the mark, 11 on a shot, 3 blocking, 3.5 charges); a player fouled out in about four matches in
-  ten; six changes a match to sit a player in foul trouble. Starters are on the court 71% of the time.
-- **Plays** called a match, and how often the shot off them goes in: screen 24 (45%), give and go 25 (49%), triangle
-  14 (42%), loop 12 (33%), reset 12.
-- **The ways of playing**, over 500 matches of mixed pairings: man-to-man teams win 51%, zone teams 48%; teams that
-  like to press full court 44%, half court 52%, sit back 52%. The press is still a little the worse way to play.
-- **Late**: 1.9 timeouts a match; the inbounds pass gets there nine times in ten; a shot at the buzzer to tie or win
-  in 13% of matches, made 29% of the time; overtime in 3%.
-- **The margin**: won by 6 or more 75%, by 12 or more 50%. The home side wins 52%.
-- **By position**, points a match for both sides: point guards 45, shooting guards 52, small forwards 13, power
-  forwards 26, centres 61.
-- **On screen**: 30 minutes (29 to 31).
+- **Violations**: the shot clock 2.6 a match, eight seconds 2.
+- **Fouls**: 26; a player fouled out in about one match in sixteen. Starters are on the court 69% of the time.
+- **Plays** called a match, and how often the shot off them goes in: the wing's cut 11 (60%), screen 10 (42%), give
+  and go 10 (44%), triangle 5 (40%), loop 5 (30%), reset 5.
+- **By position**, points a match for both sides: point guards 32, shooting guards 48, small forwards 22, power
+  forwards 18, centres 38.
+- **The press**: full court after 2.3 baskets a match.
+- **Late**: 1.3 timeouts a match; a shot at the buzzer to tie or win in 13% of matches, made 26% of the time (about
+  one match in thirty is tied or won at the buzzer); overtime in 2 to 4%.
+- **The margin**: won by 6 or more 72%, by 12 or more 40%. The home side wins 53%.
+- **The ways of playing**, over 500 matches of mixed pairings: man-to-man teams win 53%, zone teams 45%; teams that
+  pick up at half court 55%, that sit back 44%.
+- **On screen**: 34 minutes (33 to 35).
 
-What that says is still off: small forwards barely score (their spot is a wing three they do not shoot well, and the
-plays go to others); overtime is rare and margins are wide (every possession is its own roll, so 110 of them spread a
-score further than real ones do); layups under a hand go in too seldom to match "almost sure"; and there are about 60
-tipped passes a match, half of which go out off the defender, so play stops for a throw-in more than it should.
+What that says is still off: sitting back and the zone are the worse ways to play (the four zone teams are mostly the
+ones that sit back, so the two are hard to tell apart); scores are lower than the 120 a side first aimed at, which is
+the price of real running in the time (interpretation 2); the shot clock runs out two or three times a match and the
+eight seconds twice with nobody pressing, both a little often; power forwards score least; layups under a hand go in
+too seldom to match "almost sure".
 
 ## Lines to change in the other docs
 

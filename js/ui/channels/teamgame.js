@@ -1,0 +1,53 @@
+// What the team games' pictures share (Kickball, DribbleHoops): small maths, poses written as text, the pieces of a
+// score bar, the washed-out picture behind the announcers, and the studio show before a bet. Each piece takes what
+// differs from sport to sport as its arguments, so a new sport fits it to itself rather than copying it.
+import { W, E, S, K, H, M, TV_W as SW, textWidth } from '../pix.js';
+import { ANIMALS } from '../../content/packers.js';
+import { centred, studioShow } from './packing.js';
+import { rundown, asClips } from './globall.js';
+import { RNG } from '../../util.js';
+import { t } from '../../text.js';
+
+export const lerp = (a, b, u) => a + (b - a) * u, mid = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
+// a pose written as eleven 'x,y' pairs (head, neck, hip, the arm behind, the arm in front, the leg behind, the leg in
+// front: joint then end), facing right, feet at 0
+export const pose = (s) => s.split(' ').map((p) => p.split(',').map(Number));
+export const scoreLine = (sd, b) => `${sd.c[0].code} ${b.score[0]}-${b.score[1]} ${sd.c[1].code}`;
+// Both sides and their scores in a row: each code, then its score in a box. lit: the side drawn brighter (the one with
+// the ball, the one kicking). o: where the row starts (x, y), the gap after each side, the boxes' tones. → where the
+// row ends, for whatever the bar puts next
+export function scoreBoxes(scr, sd, score, lit, o = {}) {
+  const y = o.y ?? 3, tones = o.tones || [E, M]; let x = o.x ?? 2;
+  for (const i of [0, 1]) { const s = String(score[i]), w = textWidth(s) + 4; x += scr.text(sd.c[i].code, x, y, lit === i ? W : H) + 2; scr.rect(x, y - 1, w, 7, tones[i]); scr.text(s, x + 2, y, W); x += w + (o.gap ?? 3); }
+  return x;
+}
+// The call in a strip (o.callY: its top), and LIVE (or REPLAY: rp) as a tag (o.tagX, o.tagY: its corner), a light
+// blinking beside LIVE.
+export function underBar(scr, line, rp, sec, o = {}) {
+  const cy = o.callY ?? 13, tx = o.tagX ?? 0, ty = o.tagY ?? 111;
+  if (line) { scr.rect(0, cy, SW, 8, K); centred(scr, line, cy + 2, W); }
+  const tag = (rp ? t('tv.replay') : t('tv.live')).toUpperCase();
+  scr.rect(tx, ty, textWidth(tag) + (rp ? 6 : 11), 9, K); scr.text(tag, tx + (rp ? 3 : 8), ty + 2, W);
+  if (!rp && Math.sin(sec * 4) > -0.5) scr.disc(tx + 4, ty + 4, 1, W);
+}
+// a picture washed out, as behind the announcers: the lightest tones only
+export function washOut(scr) {
+  const WASH = []; WASH[W] = W; WASH[H] = W; WASH[E] = H; WASH[M] = H; WASH[S] = E; WASH[K] = E;
+  for (let i = 0; i < scr.px.length; i++) scr.px[i] = WASH[scr.px[i]];
+}
+// A team game's studio show. n: how many sides its league has; match(seed, teams) → { bc, clips, channel(cut): the
+// channel for that match cut down to its clips }; desk(scr, into, sec, line, cast, home): the announcers' view (line:
+// which of the desk's lines; home: the two sides whose ground is behind them). o.each: how many clips of one match
+// are shown at most (2).
+export function teamStudio(seed, n, match, desk, o = {}) {
+  const rng = new RNG(seed >>> 0), cast = { ump: rng.pick(ANIMALS), desk: [rng.pick(ANIMALS), rng.pick(ANIMALS)] };
+  const pair = () => { const a = rng.int(n); return [a, (a + 1 + rng.int(n - 1)) % n]; }, home = pair();
+  const clips = (k) => {
+    const out = [];
+    for (let tries = 0; out.length < k && tries < 8; tries++) { const teams = pair(), g = match(rng.int(2 ** 31), teams); out.push(...asClips(rng.shuffle(g.clips).slice(0, o.each ?? 2), g.bc, g.channel)); }
+    return out;
+  };
+  const mark = (scr) => { const h = t('tv.highlights').toUpperCase(), x = SW - textWidth(h) - 6; scr.rect(x, 111, SW - x, 9, K); scr.text(h, x + 3, 113, W); };
+  const show = studioShow(rng, rundown(clips), mark, (scr, into, sec, line) => desk(scr, into, sec, line, cast, home));
+  return { ...show, cast: cast.desk };
+}

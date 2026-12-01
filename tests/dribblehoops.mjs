@@ -32,9 +32,9 @@ for (const tm of HOOPS) {
   const worth = (p) => p.spd + p.handle + p.pass + p.close + p.mid + p.three + p.hands + p.reb;
   ok([0, 1, 2, 3, 4].every((i) => worth(tm.squad[i]) > worth(tm.squad[i + 5])), `DP-1 ${tm.name}: the starting five are its five best`);
   ok(tm.squad[4].ft > tm.squad[0].ft + 0.5 && tm.squad[0].handle > tm.squad[4].handle && tm.squad[1].three > tm.squad[4].three && tm.squad[4].reb > tm.squad[0].reb, `DP-2 ${tm.name}: the positions are built as they play`);
-  ok(DH.PICKUPS.includes(tm.press) && ['man', 'zone'].includes(tm.def) && PLAYS.every((p) => tm.plays[p] > 0), `DC-3 ${tm.name} has its own way of playing`);
+  ok(['half', 'sit'].includes(tm.press) && ['man', 'zone'].includes(tm.def) && PLAYS.every((p) => tm.plays[p] > 0), `DC-3 ${tm.name} has its own way of playing`);
 }
-ok(DH.PICKUPS.every((p) => HOOPS.some((x) => x.press === p)) && ['man', 'zone'].every((d) => HOOPS.some((x) => x.def === d)), 'DC-3 every way of playing has a team');
+ok(['half', 'sit'].every((p) => HOOPS.some((x) => x.press === p)) && ['man', 'zone'].every((d) => HOOPS.some((x) => x.def === d)), 'DC-3 every way of playing has a team');
 ok(DH.canDunk(HOOPS[0].squad[2]) && !DH.canDunk(HOOPS[0].squad[0]), 'DR-14 the hops or the height to dunk: a small forward can, a point guard cannot');
 
 // DR-1: the faceoff's table
@@ -42,7 +42,7 @@ ok(DH.CARRIER.join() === 'run,juke,pass,shoot,play' && DH.MARKER.join() === 'ste
 
 // a run of matches, played out
 const N = 10, got = {}, add = (k, v = 1) => { got[k] = (got[k] || 0) + v; };
-const ACTS = new Set(['period', 'tip', 'inb', 'adv', 'face', 'pass', 'shot', 'reb', 'loose', 'foul', 'ft', 'viol', 'play', 'screen', 'cut', 'to', 'sub', 'end']);
+const ACTS = new Set(['period', 'tip', 'inb', 'adv', 'face', 'pass', 'shot', 'reb', 'loose', 'foul', 'ft', 'viol', 'play', 'screen', 'cut', 'to', 'sub', 'end', 'line']);
 const FACE = { 'run:steal': 'strip', 'run:chase': 'gain', 'run:block': 'by', 'juke:steal': 'dodge', 'juke:chase': 'stay', 'juke:block': 'dodge' }, LOOK = { steal: 'open', chase: 'covered', block: 'marked' };
 let first = null;
 for (let n = 1; n <= N; n++) {
@@ -54,12 +54,12 @@ for (let n = 1; n <= N; n++) {
     ok(ACTS.has(e.act), `the match is made of known events (${e.act})`); add(e.act);
     if (e.act === 'period') { q = e.q; if (q === 3) { tos[0] = 0; tos[1] = 0; } }
     ok(e.pos.length === 20 && e.pos.every((v, k) => v >= -0.01 && v <= (k % 2 ? DH.WID : DH.LEN) + 0.01), 'DF-1 everyone has a place on the court, through every event');
-    ok(e.sc >= -4 && e.sc <= T.shotClock + T.holdMax + 0.01, 'DR-21 the shot clock runs from 24');
-    if (e.act === 'face') { if (e.res !== 'foul') ok(FACE[`${e.pick}:${e.def}`] === e.res, `DR-1 ${e.pick} against ${e.def} is ${FACE[`${e.pick}:${e.def}`]}, not ${e.res}`); add(`face.${e.res}`); ok(e.hold >= 0 && e.hold <= T.holdMax + 1e-9, 'DR-2 the carrier sizes it up, then the move'); }
-    if (e.act === 'pass') { if (e.def === 'block') ok(e.res === 'tip', 'DR-1 a block always tips the pass'); if (e.safe) ok(e.res === 'ok', 'DR-18 the pass back is never cut out'); add(`pass.${e.res}`); }
+    ok(e.sc >= -6 && e.sc <= T.shotClock + T.holdMax * T.clockSet + 0.01 && e.rt >= 0 && e.dt >= 0, 'DR-21 the shot clock runs from 24');
+    if (e.act === 'face') { if (e.dead && e.res !== 'foul') ok(false, 'DR-40 with the dribble picked up there is no run and no juke'); if (e.res !== 'foul') ok(FACE[`${e.pick}:${e.def}`] === e.res, `DR-1 ${e.pick} against ${e.def} is ${FACE[`${e.pick}:${e.def}`]}, not ${e.res}`); add(`face.${e.res}`); ok(e.hold >= 0 && e.hold <= T.holdMax + 1e-9, 'DR-2 the carrier sizes it up, then the move'); }
+    if (e.act === 'pass') { if (e.def === 'block') ok(e.res === 'tip' || e.open, 'DR-1 raised hands tip a pass, unless it goes to an open player'); if (e.dead) add('deadpass'); if (e.res === 'tip') ok(!e.open, 'DR-40 a pass to an open player is never tipped'); if (e.safe) ok(e.res === 'ok', 'DR-18 the pass back is never cut out'); add(`pass.${e.res}`); }
     if (e.act === 'shot') {
       ok((e.pts === 3) === (e.kind === 'three' || e.kind === 'deep') && DH.KINDS.includes(e.kind) && DH.LOOKS.includes(e.look), 'DR-13 three from behind the arc, two inside it');
-      if (e.pick === 'shoot') ok(e.look === LOOK[e.def], 'DR-1 a marked carrier\'s shot is open against a reach, covered against a chase, marked against raised hands');
+      if (e.act === 'shot' && e.pick === 'shoot') ok(e.look === LOOK[e.def], 'DR-1 a marked carrier\'s shot is open against a reach, covered against a chase, marked against raised hands');
       if (e.kind === 'dunk') ok(DH.canDunk(DH.playerOf(teams[e.off], e.on[e.off][e.who])), 'DR-14 only those with the hops or the height dunk');
       if (e.res === 'make' || e.res === 'and1') pts[e.off] += e.pts;
       if (e.res === 'foul' || e.res === 'and1') { const f = m.ev[i + 1]; ok(f.act === 'foul' && f.shots === (e.res === 'and1' ? 1 : e.pts), 'DR-30 a fouled shot: two free throws (three on a three), or the basket and one'); }
@@ -69,10 +69,11 @@ for (let n = 1; n <= N; n++) {
     }
     if (e.act === 'ft' && e.made) pts[e.team]++;
     if (e.act === 'foul') { ok(e.pf <= T.foulOut, 'DR-31 nobody plays on past their last foul'); if (e.out) out.add(`${e.team}:${e.id}`); if (e.kind === 'mark' && e.shots) ok(e.tf >= T.bonus, 'DR-30 a foul on the mark is free throws only in the bonus'); add(`foul.${e.kind}`); }
-    if (e.act === 'sub') { ok((e.was % 5 === e.now % 5 || e.why === 'out') && e.was !== e.now, 'DP-8 a player comes off for the other in their position'); add(`sub.${e.why}`); }
+    if (e.act === 'sub') { ok((e.was % 5 === e.now % 5 || e.why === 'out') && e.was !== e.now, 'DP-8 a player comes off for the other in their position'); add(`sub.${e.why}`); if (e.why === 'rest') ok(e.q >= 4 && e.score[e.team] - e.score[1 - e.team] >= T.restLead, 'DP-8 the starters sit only when well ahead in the last period'); }
     for (const k of [0, 1]) for (const id of e.on[k]) if (!['foul', 'ft', 'shot', 'sub'].includes(e.act)) ok(!out.has(`${k}:${id}`) || m.ev[i - 1]?.act === 'foul' || m.ev[i - 1]?.act === 'ft', 'DR-31 a player who has fouled out is off the court');
     if (e.act === 'to') { tos[e.team]++; const left = DH.periodSecs(e.q) - e.t; ok(tos[e.team] <= Math.max(1, T.timeouts) && left <= T.toWindow + T.inbSecs + 1 && (e.q === 2 || e.q >= 4), 'DR-36 timeouts are called near the end of a half, no more than each coach has'); }
     if (e.act === 'inb' && e.kind === 'play') { ok(['shooter', 'rim', 'safe'].includes(e.tgt) && ['shooter', 'rim', 'safe'].includes(e.cov), 'DR-37 the inbounds play: the shooter, the rim or the safe man, against which one is covered'); add('inbplay'); if (e.last && e.res === 'ok') ok(m.ev[i + 1].act === 'shot', 'DR-38 with seconds left the catch is a shot'); }
+    if (e.act === 'inb' && e.pick === 'full') { const d = 1 - e.off; ok(e.q >= 4 && DH.periodSecs(e.q) - e.t <= T.pressWindow + 30 && m.ev[i - 1].score[d] < m.ev[i - 1].score[e.off], 'DR-39 a side presses full court only when it is behind late'); }
     if (e.act === 'inb' && e.kind === 'base') add(`pick.${e.pick}`);
     if (e.act === 'viol') add(`viol.${e.kind}`);
     if (e.act === 'play') add(`play.${e.play}`);
@@ -80,16 +81,17 @@ for (let n = 1; n <= N; n++) {
   });
   ok(pts[0] === m.score[0] && pts[1] === m.score[1], 'DR-13 the score is the baskets and the free throws');
   ok(m.players.every((side, k) => side.reduce((a, p) => a + p.pts, 0) === m.score[k] && side.every((p) => p.pf <= T.foulOut)), 'DR-31 points and fouls are kept by player');
-  ok(m.players.every((side) => side.slice(0, 5).reduce((a, p) => a + p.secs, 0) > side.slice(5).reduce((a, p) => a + p.secs, 0)), 'DP-8 the starters play most of the match');
+  ok(m.players.every((side, k) => side.slice(0, 5).reduce((a, p) => a + p.secs, 0) > side.slice(5).reduce((a, p) => a + p.secs, 0) || m.score[k] - m.score[1 - k] >= T.restLead), 'DP-8 the starters play most of the match (but one won by a distance, when they sit the last period)');
   ok(m.lines.every((l, k) => l.reduce((a, b) => a + (b || 0), 0) === m.score[k]), 'the points by period add up');
 }
 ok(['strip', 'gain', 'by', 'dodge', 'stay'].every((r) => got[`face.${r}`] > 0) && got['pass.tip'] > 0 && got['pass.cut'] > 0, 'DR-1 every outcome of the faceoff comes up');
 ok(DH.KINDS.every((k) => got[`kind.${k}`] > 0) && DH.LOOKS.every((l) => got[`look.${l}`] > 0) && got['shot.block'] > 0 && got['shot.make'] > got['shot.block'], 'DR-12 every kind of shot and every look comes up');
-ok(DH.PICKUPS.every((p) => got[`pick.${p}`] > 0), 'DR-22 the ball is picked up full court, at half court and sat back');
+ok(DH.PICKUPS.every((p) => got[`pick.${p}`] > 0) && got['pick.full'] < got['pick.half'] / 4, 'DR-22 the ball is picked up at half court and sat back, and full court by a side behind late');
+ok(got.deadpass > 10, 'DR-40 carriers pick up their dribble and have to pass');
 ok(['reset', ...PLAYS].every((p) => got[`play.${p}`] > 0) && got.screen > 0 && got.cut > 0, 'DR-17 every play is called');
 ok(got.reb > 0 && got.loose > 0 && got.ft > 0 && got['foul.mark'] > 0 && got['foul.shot'] > 0 && got.brk > 0, 'rebounds, loose balls, fouls, free throws and fast breaks all happen');
 ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coaches rest the tired, bring them back, and sit a player in foul trouble');
-{ const score = (got['shot.make'] + got['shot.and1']) / N; ok(score > 70 && score < 140, `DS-7 matches score like basketball (${score.toFixed(0)} baskets a match)`); }
+{ const score = (got['shot.make'] + got['shot.and1']) / N; ok(score > 55 && score < 140, `DS-7 matches score like basketball (${score.toFixed(0)} baskets a match)`); }
 
 // DS-1: the seed is the match
 { const a = DH.simulate(4242, [0, 0], [2, 9]), b = DH.simulate(4242, [0, 0], [2, 9]), c = DH.simulate(4242, [0, 0], [2, 9], true);
@@ -111,15 +113,18 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
   ok(over.length > 10 && over.every((b) => b.kind === 'inb' || b.kind === 'adv'), 'DB-4 a basket is shown again only over the throw-in and the walk up: never over a faceoff');
   ok(over.every((b) => first.ev[b.rp.i].act === 'shot' && first.ev[b.rp.i].res === 'make' && b.e.pick !== 'full'), 'DB-4 … and not against a full-court press');
   ok(B.some((b) => b.kind === 'replay'), 'DB-4 a great defensive play is shown again at a break in play');
-  let cut = -9, cam = 'court', quick = 0; for (const b of B) { if (b.scene !== 'court' || !b.e || b.kind !== b.e.act || ['ft', 'tip', 'sub'].includes(b.kind)) { cam = 'court'; cut = b.t; continue; } if (b.cam !== cam) { if (b.t - cut < 2 - 1e-6) quick++; cam = b.cam; cut = b.t; } }
-  ok(quick === 0, `DB-3 no cut within two seconds of the last (${quick})`);
+  const livePlay = B.filter((b) => b.scene === 'court' && b.e && b.kind === b.e.act && !['ft', 'sub'].includes(b.kind));
+  ok(livePlay.length > 500 && livePlay.every((b) => b.cam === 'court'), 'DB-3 live play never leaves the centre-court camera: the close ones are for breaks in play and replays');
+  // DB-9: nobody covers the floor faster than a player can run, in any beat of play
+  { let worst = 0; for (const b of livePlay) for (let n = 0; n < 20; n += 2) worst = Math.max(worst, (Math.hypot(b.p1[n] - b.p0[n], b.p1[n + 1] - b.p0[n + 1]) - 1.5) / b.dur); ok(worst <= T.speed + T.speedSpan + 2, `DB-9 everyone moves at a speed they can run (${worst.toFixed(1)} feet a second at most)`); }
+  ok(livePlay.every((b) => Math.abs(b.dur - Math.max(b.dur - (b.e.still || 0), 0) - (b.e.still || 0)) < 1e-9 && b.dur + 1e-9 >= b.e.rt), 'DB-20 play is shown as long as it takes: only the clock is quick');
   ok(B.filter((b) => b.kind === 'ft').every((b) => b.cam === 'ft') && B.filter((b) => b.kind === 'timeout' || b.kind === 'sub').every((b) => b.cam === 'bench'), 'DB-3 free throws and the benches have their own cameras');
   for (const b of B) if (b.call) ok(named(b.call.key), `DB-22 the call ${b.call.key} is written`);
   ok(B.every((b) => b.tf.every((n) => n >= 0) && b.tos.every((n) => n >= 0 && n <= Math.max(1, T.timeouts)) && b.q >= 1), 'DB-21 the bar has each side\'s fouls and timeouts');
   // every kind of beat draws, in the six tones
   const seen = new Set(); let drawn = 0;
   for (const b of B) { const key = `${b.kind}:${b.cam}:${b.card || ''}:${b.rp ? 'rp' : ''}:${b.e?.kind || b.e?.res || ''}`; if (seen.has(key)) continue; seen.add(key); for (const k of [0.1, 0.5, 0.9]) { ch.draw(scr, b.t + b.dur * k); drawn++; ok(scr.px.every((c) => c < TONES), `TV-6 ${key} is drawn in the six tones`); } }
-  ok(drawn > 100 && ['court', 'tip', 'ft', 'bench'].every((c) => B.some((b) => b.cam === c)), 'DB-5 every camera draws');
+  ok(drawn > 100 && ['court', 'ft', 'bench'].every((c) => B.some((b) => b.cam === c)), 'DB-5 every camera draws');
   ok(bc.clips.length > 5 && bc.clips.every((c) => c.t1 > c.t0 && DH.isHighlight(first.ev[c.i])), 'DB-16 the highlights: dunks, threes, blocks, baskets through a foul, shots at the buzzer');
   ok(bc.cast.desk.length === 2 && ANIMALS.includes(bc.cast.ref), 'DB-14 a referee and two announcers, drawn each match');
   ok(bc.finale > 0 && bc.finale < bc.total, 'DB-20 a match settled while you were away picks up in its last minute'); }

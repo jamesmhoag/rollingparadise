@@ -6,15 +6,15 @@
 //
 // kit: { shirt: 'light' | 'dark', pattern: one of clubs.js's KIT_PATTERNS }; w, l: matches won and lost; gf, ga: points
 // for and against; form: how the team comes in (−2 … +2).
-// The way it plays (DC-3): def ('man' | 'zone'), press (where it likes to pick the ball up: 'full' | 'half' | 'sit'),
-// plays (how much it leans on each: screen, give and go, loop, triangle), crash (0 … 1: how hard it goes for offensive
+// The way it plays (DC-3): def ('man' | 'zone'), press (where it likes to pick the ball up: 'half' | 'sit'; full court is
+// for a side behind late), plays (how much it leans on each: screen, give and go, loop, triangle, the wing's cut), crash (0 … 1: how hard it goes for offensive
 // rebounds against getting back), pace (0 … 1: how early in the shot clock it will take a fair shot).
 // A player: { name (10 letters at most), num, animal, pos, ft (height in feet), and 0 … 1 each: hops, spd, handle,
 // pass, close, mid, three (shooting from each range), fts (the free throw), hands (steals and tips), reb, stam }.
 import { ANIMALS } from './packers.js';
 
 export const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
-export const PLAYS = ['screen', 'givego', 'loop', 'triangle'];
+export const PLAYS = ['screen', 'givego', 'loop', 'triangle', 'wing'];
 const NUMS = [1, 3, 23, 32, 55, 11, 7, 15, 44, 50];
 // what each position is built like: a starter's numbers (a backup is a step down in everything but height)
 const SHAPE = {
@@ -49,16 +49,16 @@ const team = (k, name, code, shirt, pattern, w, l, gf, ga, form, def, press, pla
   return { name, code, kit: { shirt, pattern }, w, l, gf, ga, form, squad, coach: ANIMALS[(k * 7 + 5) % ANIMALS.length], def, press, plays: Object.fromEntries(PLAYS.map((p, i) => [p, plays[i]])), crash, pace };
 };
 export const HOOPS = [
-  team(0, 'Boardwalk Bank Shots', 'BWK', 'light', 'stripes', 13, 9, 2710, 2644, 1, 'man', 'half', [3, 2, 2, 1], 0.5, 0.5),
-  team(1, 'Neon Jackpots', 'NEO', 'dark', 'sash', 16, 6, 2798, 2590, 2, 'man', 'full', [2, 3, 1, 1], 0.3, 0.9),
-  team(2, 'Marina Aces', 'MAR', 'light', 'plain', 11, 11, 2650, 2655, 0, 'zone', 'sit', [2, 1, 3, 2], 0.7, 0.4),
-  team(3, 'Canyon Croupiers', 'CAN', 'dark', 'hoops', 9, 13, 2588, 2661, -1, 'man', 'sit', [1, 1, 1, 4], 0.6, 0.2),
-  team(4, 'Harbor Hi-Los', 'HAR', 'light', 'halves', 12, 10, 2684, 2640, 0, 'zone', 'half', [3, 1, 2, 2], 0.5, 0.6),
-  team(5, 'Velvet Wildcards', 'VEL', 'dark', 'plain', 14, 8, 2742, 2630, 1, 'man', 'full', [2, 2, 3, 1], 0.2, 0.8),
-  team(6, 'Mesa Longshots', 'MES', 'light', 'sash', 10, 12, 2701, 2733, -1, 'man', 'half', [2, 1, 4, 1], 0.4, 0.7),
-  team(7, 'Sunset Shufflers', 'SUN', 'dark', 'stripes', 12, 10, 2622, 2601, 1, 'zone', 'sit', [1, 2, 1, 4], 0.8, 0.3),
-  team(8, 'Glacier Double Downs', 'GLA', 'light', 'hoops', 8, 14, 2570, 2688, -2, 'man', 'sit', [4, 2, 1, 1], 0.9, 0.5),
-  team(9, 'Copper Kings', 'COP', 'dark', 'halves', 15, 7, 2760, 2618, 1, 'man', 'half', [3, 3, 1, 1], 0.6, 0.6),
-  team(10, 'Lagoon Lucky Sevens', 'LAG', 'light', 'plain', 7, 15, 2603, 2745, -1, 'zone', 'full', [2, 2, 2, 2], 0.4, 1),
-  team(11, 'Summit Stackers', 'SUM', 'dark', 'plain', 11, 11, 2640, 2652, 0, 'man', 'half', [2, 2, 2, 2], 1, 0.4),
+  team(0, 'Boardwalk Bank Shots', 'BWK', 'light', 'stripes', 13, 9, 2710, 2644, 1, 'man', 'half', [3, 2, 2, 1, 2], 0.5, 0.5),
+  team(1, 'Neon Jackpots', 'NEO', 'dark', 'sash', 16, 6, 2798, 2590, 2, 'man', 'half', [2, 3, 1, 1, 3], 0.3, 0.9),
+  team(2, 'Marina Aces', 'MAR', 'light', 'plain', 11, 11, 2650, 2655, 0, 'zone', 'sit', [2, 1, 3, 2, 2], 0.7, 0.4),
+  team(3, 'Canyon Croupiers', 'CAN', 'dark', 'hoops', 9, 13, 2588, 2661, -1, 'man', 'sit', [1, 1, 1, 4, 2], 0.6, 0.2),
+  team(4, 'Harbor Hi-Los', 'HAR', 'light', 'halves', 12, 10, 2684, 2640, 0, 'zone', 'half', [3, 1, 2, 2, 3], 0.5, 0.6),
+  team(5, 'Velvet Wildcards', 'VEL', 'dark', 'plain', 14, 8, 2742, 2630, 1, 'man', 'sit', [2, 2, 3, 1, 2], 0.2, 0.8),
+  team(6, 'Mesa Longshots', 'MES', 'light', 'sash', 10, 12, 2701, 2733, -1, 'man', 'half', [2, 1, 4, 1, 2], 0.4, 0.7),
+  team(7, 'Sunset Shufflers', 'SUN', 'dark', 'stripes', 12, 10, 2622, 2601, 1, 'zone', 'sit', [1, 2, 1, 4, 3], 0.8, 0.3),
+  team(8, 'Glacier Double Downs', 'GLA', 'light', 'hoops', 8, 14, 2570, 2688, -2, 'man', 'sit', [4, 2, 1, 1, 2], 0.9, 0.5),
+  team(9, 'Copper Kings', 'COP', 'dark', 'halves', 15, 7, 2760, 2618, 1, 'man', 'half', [3, 3, 1, 1, 4], 0.6, 0.6),
+  team(10, 'Lagoon Lucky Sevens', 'LAG', 'light', 'plain', 7, 15, 2603, 2745, -1, 'zone', 'half', [2, 2, 2, 2, 2], 0.4, 1),
+  team(11, 'Summit Stackers', 'SUM', 'dark', 'plain', 11, 11, 2640, 2652, 0, 'man', 'half', [2, 2, 2, 2, 3], 1, 0.4),
 ];
