@@ -4,6 +4,7 @@
 //   node tools/tv-shots.mjs kickball roll out.png      Kickball's roll camera, and so on: the second word is a scene
 //   node tools/tv-shots.mjs globall hl out.png         highlights as the studio show replays them
 //   node tools/tv-shots.mjs model globall out.png      the athlete's model sheet: every view, and the poses
+//   node tools/tv-shots.mjs model hoopers out.png      DribbleHoops' own athletes: a five at their heights, then every move
 //   node tools/tv-shots.mjs fastcar cams out.png paradise   FastCar: every static camera of a track, cars along its stretch (also: race, a race's shots)
 //   node tools/tv-shots.mjs dribblehoops court out.png   DribbleHoops: a beat of each kind of play (close: its close cameras and replays)
 //   node tools/tv-shots.mjs beast race out.png         Beast Racing: every segment and camera of a Derby (also: paddock, model)
@@ -55,6 +56,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
     const H = await import('./post-show.mjs'), ch = await H.finished(what, seed), s0 = ch.total + 2.01; ch.draw(screen(TV_W, TV_H), s0);
     for (const g of ch.post.segs) if (g.kind !== 'ad') for (let n = 0; n < 2; n++) frames.push(snapOf(ch, s0 + g.t + (g.dur * (n + 0.5)) / 2));
     sheet(frames, out, 6, 2); }
+  else if (sport === 'model' && what === 'hoopers') { const { hooperSheet } = await import('../js/ui/hooper-sheet.js'); frames.push(...hooperSheet(Number(seedArg) % 12)); sheet(frames, out, 4, 3); }
   else if (sport === 'model') { const { modelSheet } = await import('../js/ui/athlete-sheet.js'); frames.push(...modelSheet(what)); sheet(frames, out, Number(seedArg) || 2, 4); }
   else {
     let bc, ch, studio;

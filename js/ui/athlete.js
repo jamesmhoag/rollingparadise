@@ -37,19 +37,26 @@ export const BUILDS = {
 export const HEIGHT = 23; // (about how tall a build stands, in units)
 
 // ---------- vectors ----------
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mixv = (a, b, t) => add(mul(a, 1 - t), mul(b, t));
+export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], mixv = (a, b, t) => add(mul(a, 1 - t), mul(b, t));
 // the part of a across b (a with what runs along b taken out), as a unit; `or` if nothing is left
-const across = (a, b, or) => { const p = sub(a, mul(b, dot(a, b))); return len(p) < 1e-4 ? or : norm(p); };
+export const across = (a, b, or) => { const p = sub(a, mul(b, dot(a, b))); return len(p) < 1e-4 ? or : norm(p); };
 
 // Two bones to a target. The middle joint goes out toward `pole`; the reach is held between the limb at full stretch
 // (never past straight) and folded as far as the joint goes (minAng: the least angle between the two bones). → [the
 // middle joint, the end as reached]
-function twoBone(root, target, l1, l2, pole, minAng) {
+export function twoBone(root, target, l1, l2, pole, minAng) {
   let v = sub(target, root), d = len(v); if (d < 1e-5) { v = [0, -1, 0]; d = 1; }
   const u = mul(v, 1 / d), reach = clamp(d, Math.sqrt(l1 * l1 + l2 * l2 - 2 * l1 * l2 * Math.cos(minAng)), (l1 + l2) * 0.997);
   const a = (l1 * l1 - l2 * l2 + reach * reach) / (2 * reach), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
   const out = across(pole, u, across([0, 0, 1], u, [1, 0, 0]));
   return [add(add(root, mul(u, a)), mul(out, h)), add(root, mul(u, reach))];
+}
+
+// An arm of build B on side s, from the shoulder at root to a hand at want, the elbow out toward pole: the two bones,
+// the hand beyond the wrist, and which way the elbow folds (front: the way the chest faces)
+export function armOf(B, s, root, want, pole, front) {
+  const [elbow, wrist] = twoBone(root, want, B.upper, B.fore, pole, ELBOW_FOLD), fa = norm(sub(wrist, elbow));
+  return { s, root, elbow, wrist, hand: add(wrist, mul(fa, B.hand * 0.75)), flex: across(sub(mixv(root, wrist, 0.5), elbow), norm(sub(elbow, root)), front) };
 }
 
 // ---------- the rig ----------
@@ -101,8 +108,7 @@ export function rig(pose, plane = 'side', B = BUILDS.globall) {
     const pole = len(hint) > 0.4 ? add(norm(hint), mul(latC, s * 0.4)) : add(add(mul(spine, -0.6), mul(front, -0.6)), mul(latC, s * 0.5));
     // (a long reach takes the shoulder with it, a little)
     const far = sub(want, socket), root = add(socket, mul(norm(far), clamp(len(far) - (B.upper + B.fore) * 0.97, 0, B.reach ?? 0.6)));
-    const [elbow, wrist] = twoBone(root, want, B.upper, B.fore, pole, ELBOW_FOLD), fa = norm(sub(wrist, elbow));
-    return { s, root, elbow, wrist, hand: add(wrist, mul(fa, B.hand * 0.75)), flex: across(sub(mixv(root, wrist, 0.5), elbow), norm(sub(elbow, root)), front) };
+    return armOf(B, s, root, want, pole, front);
   });
   const sk = { B, pelvis, chest, head, spine, latP, latC, front, legs, arms, base };
   // stood, knelt or sat on the ground in the pose: the lowest of the body is put on it
@@ -174,10 +180,11 @@ export function athlete(scr, pose, look, o = {}) {
     muscle(g.root, g.knee, 0.12, 0.52, aft, 0.3, 0.3, B.ham, B.ham * 0.94, shorts, up); muscle(g.root, g.knee, 0.54, 0.84, aft, 0.26, 0.12, B.ham * 0.9, B.kneeR * 0.85, skin, up); // (the hamstring)
     const outer = norm(cross(th, g.fore)), out = mul(outer, dot(outer, sk.latP) * g.s < 0 ? -1 : 1);
     muscle(g.root, g.knee, 0.14, 0.5, out, 0.3, 0.36, B.vast * 0.95, B.vast, shorts, up); muscle(g.root, g.knee, 0.52, 0.82, out, 0.32, 0.12, B.vast * 0.92, B.kneeR * 0.85, skin, up); // (the outer sweep of the thigh)
-    const sfore = across(g.fore, sh, g.fore), saft = mul(sfore, -1), top = mixv(g.knee, g.ankle, 0.12);
-    run(g.knee, top, B.kneeR, B.shinR, skin, lo); run(top, g.ankle, B.shinR, B.ankleR, socks, lo);
-    muscle(g.knee, g.ankle, 0.1, 0.34, saft, 0.2, 0.34, B.calf * 0.8, B.calf, socks, lo); muscle(g.knee, g.ankle, 0.34, 0.68, saft, 0.34, 0.1, B.calf, B.ankleR * 1.05, socks, lo); // (the calf: high, and in to the ankle)
-    for (const w of [1, -0.8]) muscle(g.knee, g.ankle, 0.12, 0.36, mul(out, w), 0.16, 0.26, B.calf * 0.72, B.calf * 0.8, socks, lo); // (… its two heads, either side)
+    if (B.shorts) run(g.root, mixv(g.root, g.knee, B.shorts), B.thighR * 1.14 + B.quad * 0.2, B.thighR * 1.06 + B.quad * 0.2, shorts, up); // (long shorts: cloth hanging off the thigh, down toward the knee)
+    const sfore = across(g.fore, sh, g.fore), saft = mul(sfore, -1), sockAt = B.sock ?? 0.12, top = mixv(g.knee, g.ankle, sockAt), calf = sockAt > 0.4 ? skin : socks;
+    run(g.knee, top, B.kneeR, sockAt > 0.4 ? B.ankleR * 1.15 : B.shinR, skin, lo); run(top, g.ankle, sockAt > 0.4 ? B.ankleR * 1.25 : B.shinR, B.ankleR, socks, lo);
+    muscle(g.knee, g.ankle, 0.1, 0.34, saft, 0.2, 0.34, B.calf * 0.8, B.calf, calf, lo); muscle(g.knee, g.ankle, 0.34, 0.68, saft, 0.34, 0.1, B.calf, B.ankleR * 1.05, calf, lo); // (the calf: high, and in to the ankle)
+    for (const w of [1, -0.8]) muscle(g.knee, g.ankle, 0.12, 0.36, mul(out, w), 0.16, 0.26, B.calf * 0.72, B.calf * 0.8, calf, lo); // (… its two heads, either side)
     // the boot: from the heel behind the ankle to the toe
     const heel = add(add(g.ankle, mul(g.toe, -0.55)), [0, -B.ankle * 0.45 * (1 - g.air), 0]);
     run(heel, add(heel, mul(g.toe, B.foot * 0.55)), 0.56, 0.6, boots, bt); run(add(heel, mul(g.toe, B.foot * 0.55)), add(heel, mul(g.toe, B.foot)), 0.6, 0.42, boots, bt);

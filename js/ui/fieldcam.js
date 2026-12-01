@@ -34,7 +34,7 @@ export function stood(scr, c, x, z, heading, unit, pose, look, o = {}) {
   const tx = c.at[0] - x, tz = c.at[2] - z, tl = Math.hypot(tx, tz) || 1, hl = Math.hypot(heading[0], heading[1]) || 1, hx = heading[0] / hl, hz = heading[1] / hl, rl = Math.hypot(c.r[0], c.r[2]) || 1;
   const yaw = Math.atan2((hx * tx + hz * tz) / tl, (hx * c.r[0] + hz * c.r[2]) / rl), pitch = Math.atan2(c.at[1] - HEIGHT * unit * 0.5, tl);
   if (o.shadow !== false && !o.up) scr.toneEllipse(Math.round(s[0]) + 1, Math.round(s[1]) + 1, Math.max(2, Math.round(4.5 * zoom)), Math.max(1, Math.round(4 * zoom * Math.sin(pitch))), 1);
-  athlete(scr, pose, look, { ...o, x: Math.round(s[0]), y: Math.round(s[1]), z: zoom, yaw, pitch, plane: 'side', head3: head3(o.animal, { turn: o.headTurn || 0, size: 1.3 }) });
+  athlete(scr, pose, look, { ...o, x: Math.round(s[0]), y: Math.round(s[1]), z: zoom, yaw, pitch, plane: 'side', head3: head3(o.animal, { turn: o.headTurn || 0, nod: o.nod || 0, size: o.headSize ?? 1.3 }) });
   return s[2];
 }
 // One of a crowd in a stand, as a ray meets it: along: how far along the stand, h: how high up it (metres); far: too far

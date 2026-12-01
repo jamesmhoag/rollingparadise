@@ -453,7 +453,7 @@ export const TUNING = {
     trapSteal: 1.6, // how much more a marker goes for the steal in a full-court press's trap
     trapCut: 1.3, // how much more often a pass out of the trap is cut out
     stripHas: 0.55, // chance a strip is the marker's ball (the rest are knocked loose)
-    pickUp: 0.45, // chance a carrier who was stayed with or held to a few feet has picked up their dribble
+    strip: 0.55, // chance a reach that read the run takes the ball, between middling hands and a middling handle (else the carrier is stopped, the dribble gone)
     outlet: 0.4, // chance each teammate near a carrier with no dribble shakes their defender to be passed to
     playSteal: 0.04, // chance the marker gets the ball while a play is called (a second)
     need: 1.1, // how good a shot has to be to take it early in the shot clock (points it is worth on average)
@@ -472,15 +472,16 @@ export const TUNING = {
     tipOut: 0.55, // … a tipped pass (off the defender: the offence keeps it)
     denyReach: 18, // a defender this close to the ball plays their player tight; further off, sags toward the basket (feet)
     dunkOpen: 0.97, dunkCov: 0.95, dunkMark: 0.8, // how often a dunk goes in: open, covered, marked
-    layOpen: 0.9, layCov: 0.78, layMark: 0.6, // … a layup
-    closeOpen: 0.62, closeCov: 0.52, closeMark: 0.42, // … a close shot (the paint)
-    midOpen: 0.48, midCov: 0.41, midMark: 0.34, // … a mid-range shot
-    threeOpen: 0.38, threeCov: 0.3, threeMark: 0.22, // … a three
-    deepOpen: 0.26, deepCov: 0.2, deepMark: 0.13, // … a deep three
+    layOpen: 0.9, layCov: 0.76, layMark: 0.54, // … a layup
+    closeOpen: 0.64, closeCov: 0.5, closeMark: 0.36, // … a close shot (the paint)
+    midOpen: 0.5, midCov: 0.38, midMark: 0.27, // … a mid-range shot
+    threeOpen: 0.38, threeCov: 0.28, threeMark: 0.17, // … a three
+    deepOpen: 0.26, deepCov: 0.17, deepMark: 0.09, // … a deep three
     skill: 0.25, // how much the best shooter's shot is better than a middling one's
+    contest: 1.5, // how much less a defender's hand costs a great shooter, and more a poor one
     jukeShot: 0.03, // how much worse a shot is straight off a juke
     dunkNeed: 1, // the hops and height it takes to dunk (hops, and half of every foot over six)
-    block: 0.16, // chance a marked shot is blocked, between two of a height
+    block: 0.07, // chance a marked shot is blocked, between two of a height
     goThrough: 0.6, // chance a driver goes through, not pulling up
     setFeet: 0.35, // chance the defender at the rim sets their feet, not jumping
     rimRead: 0.15, // chance the defender at the rim reads the driver
@@ -514,8 +515,8 @@ export const TUNING = {
     homeFt: 0, // how much worse the visitors' free throws are for the crowd
     ftSecs: 1.2, // seconds a free throw takes on screen
     edge: 0.06, // how far the favourite's odds lift its shots and reads
-    clockRun: 1.5, // seconds of the game clock to a second of play while the ball is brought up or a break is run
-    clockSet: 2.6, // … and once the ball is over halfway and the offence is set
+    clockRun: 1.25, // seconds of the game clock to a second of play while the ball is brought up or a break is run
+    clockSet: 2, // … and once the ball is over halfway and the offence is set
     setSecs: 3, // the longest a throw-in from the sideline waits for everyone to walk to their places (seconds)
     replaySecs: 4.5, // the longest a basket is shown again over the walk up (seconds)
     pace: 1, // playback speed of the broadcast

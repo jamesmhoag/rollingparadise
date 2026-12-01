@@ -43,7 +43,7 @@ ok(DH.CARRIER.join() === 'run,juke,pass,shoot,play' && DH.MARKER.join() === 'ste
 // a run of matches, played out
 const N = 10, got = {}, add = (k, v = 1) => { got[k] = (got[k] || 0) + v; };
 const ACTS = new Set(['period', 'tip', 'inb', 'adv', 'face', 'pass', 'shot', 'reb', 'loose', 'foul', 'ft', 'viol', 'play', 'screen', 'cut', 'to', 'sub', 'end', 'line']);
-const FACE = { 'run:steal': 'strip', 'run:chase': 'gain', 'run:block': 'by', 'juke:steal': 'dodge', 'juke:chase': 'stay', 'juke:block': 'dodge' }, LOOK = { steal: 'open', chase: 'covered', block: 'marked' };
+const FACE = { 'run:steal': 'strip|stop', 'run:chase': 'gain', 'run:block': 'by', 'juke:steal': 'dodge', 'juke:chase': 'stay', 'juke:block': 'dodge' }, LOOK = { steal: 'open', chase: 'covered', block: 'marked' };
 let first = null;
 for (let n = 1; n <= N; n++) {
   const teams = [n % 12, (n + 5) % 12], m = DH.simulate(Math.imul(n, 7919) >>> 0, [0, 0], teams); first ||= m;
@@ -55,7 +55,10 @@ for (let n = 1; n <= N; n++) {
     if (e.act === 'period') { q = e.q; if (q === 3) { tos[0] = 0; tos[1] = 0; } }
     ok(e.pos.length === 20 && e.pos.every((v, k) => v >= -0.01 && v <= (k % 2 ? DH.WID : DH.LEN) + 0.01), 'DF-1 everyone has a place on the court, through every event');
     ok(e.sc >= -6 && e.sc <= T.shotClock + T.holdMax * T.clockSet + 0.01 && e.rt >= 0 && e.dt >= 0, 'DR-21 the shot clock runs from 24');
-    if (e.act === 'face') { if (e.dead && e.res !== 'foul') ok(false, 'DR-40 with the dribble picked up there is no run and no juke'); if (e.res !== 'foul') ok(FACE[`${e.pick}:${e.def}`] === e.res, `DR-1 ${e.pick} against ${e.def} is ${FACE[`${e.pick}:${e.def}`]}, not ${e.res}`); add(`face.${e.res}`); ok(e.hold >= 0 && e.hold <= T.holdMax + 1e-9, 'DR-2 the carrier sizes it up, then the move'); }
+    if (e.act === 'face') { if (e.dead && e.res !== 'foul') ok(false, 'DR-40 with the dribble picked up there is no run and no juke'); if (e.res !== 'foul') ok(FACE[`${e.pick}:${e.def}`].split('|').includes(e.res), `DR-1 ${e.pick} against ${e.def} is ${FACE[`${e.pick}:${e.def}`]}, not ${e.res}`); add(`face.${e.res}`); ok(e.hold >= 0 && e.hold <= T.holdMax + 1e-9, 'DR-2 the carrier sizes it up, then the move'); }
+    if (e.act === 'viol' && e.kind === 'shot') { add('clock'); ok(m.ev[i - 1]?.act === 'loose', 'DR-21 the shot clock only runs out on a shot that was knocked down: otherwise the shot goes up'); }
+    if (e.act === 'face' && (e.res === 'stay' || e.res === 'stop')) { const nx = m.ev[i + 1]; if (nx && nx.q === e.q && nx.off === e.off && nx.c === e.c && ['face', 'pass', 'shot', 'play'].includes(nx.act)) ok(nx.dead, 'DR-40 a carrier who was stopped has lost their dribble'); }
+    if (e.act === 'face' && e.res === 'gain') { const nx = m.ev[i + 1]; if (nx && nx.c === e.c && nx.off === e.off) ok(!nx.dead, 'DR-40 a carrier who made ground still has their dribble'); }
     if (e.act === 'pass') { if (e.def === 'block') ok(e.res === 'tip' || e.open, 'DR-1 raised hands tip a pass, unless it goes to an open player'); if (e.dead) add('deadpass'); if (e.res === 'tip') ok(!e.open, 'DR-40 a pass to an open player is never tipped'); if (e.safe) ok(e.res === 'ok', 'DR-18 the pass back is never cut out'); add(`pass.${e.res}`); }
     if (e.act === 'shot') {
       ok((e.pts === 3) === (e.kind === 'three' || e.kind === 'deep') && DH.KINDS.includes(e.kind) && DH.LOOKS.includes(e.look), 'DR-13 three from behind the arc, two inside it');
@@ -141,6 +144,33 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
 // DS-6: every number is in the tuner, with a hover
 for (const k of Object.keys(T)) ok(named(`tuner.dribblehoops.${k}`) && named(`help.tuner.dribblehoops.${k}`), `DS-6 ${k} is in the tuner with a hover`);
 ok(named('tuner.dribblehoops') && named('tuner.dribblehoops.about'), 'DS-6 the tuner has a DribbleHoops section');
+
+// DB-23 to DB-26: the hooper: every player their own body, bones that keep their length, the ball in the hands
+{
+  const { bodyOf, rigOf, move, ballIn, RELEASE, rimUp, TALL } = await import('../js/ui/hooper.js');
+  const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), all = HOOPS.flatMap((tm) => tm.squad), bodies = all.map(bodyOf);
+  const span = (B) => (2 * (B.shW + B.upper + B.fore + B.hand * 0.75 + B.handR)) / TALL, by = (pos, f) => { const xs = all.filter((p) => p.pos === pos).map((p) => f(bodyOf(p))); return xs.reduce((a, b) => a + b, 0) / xs.length; };
+  ok(bodies.every((B, n) => Math.abs(B.unit * TALL - all[n].ft) < 1e-9 && span(B) > 1 && span(B) < 1.12), 'DB-23 every player stands their own height, with a wingspan a little over it');
+  ok(by('C', (B) => B.chestR) > by('PG', (B) => B.chestR) * 1.08 && by('C', (B) => B.thigh + B.shin) > by('PG', (B) => B.thigh + B.shin) && by('PG', (B) => B.headSize) > by('C', (B) => B.headSize), 'DB-23 a centre is heavier and longer in the leg than a point guard, with a smaller head for their size');
+  ok(new Set(bodies.map((B) => `${B.chestR.toFixed(2)}|${B.shW.toFixed(2)}|${(B.thigh / B.torso).toFixed(2)}`)).size > all.length * 0.9 && bodies.some((B) => B.left) && bodies.some((B) => !B.left), 'DB-23 no two bodies alike, and some are left handed');
+  const MOVES = ['shot', 'ft', 'layup', 'dunk', 'pass', 'over', 'rebound', 'run', 'dribble', 'drive', 'protect', 'juke', 'slide', 'idle', 'triple', 'stance', 'reach', 'hand', 'wall', 'screen', 'box', 'down', 'stumble', 'chin', 'catch', 'call', 'knees', 'held'];
+  let bones = true, floor = true, held = true, wide = true;
+  for (const p of [all[0], all[4], all[12], all[23]]) { const B = bodyOf(p);
+    for (const name of MOVES) for (let u = 0; u <= 1; u += 0.125) { const m = move(B, name, { u, sec: u * 0.7, v: 14 }), sk = rigOf(B, m.pose);
+      for (const g of sk.legs) { if (Math.abs(dist3(g.root, g.knee) - B.thigh) > 1e-6 || Math.abs(dist3(g.knee, g.ankle) - B.shin) > 1e-6) bones = false; if (g.ankle[1] < -1e-6) floor = false; }
+      for (const g of sk.arms) if (Math.abs(dist3(g.root, g.elbow) - B.upper) > 1e-6 || Math.abs(dist3(g.elbow, g.wrist) - B.fore) > 1e-6) bones = false;
+      if (m.ball && m.ball.on !== 'R') { const q = ballIn(sk, m.ball); if (Math.min(...sk.arms.map((g) => dist3(g.hand, q))) > B.ballR * 2.6) held = false; }
+      if (m.ball && m.ball.on === 'R') { const q = ballIn(sk, m.ball); if (q[1] < B.ballR - 1e-6 || q[1] > sk.arms[B.left ? 0 : 1].hand[1] + 1e-6) held = false; }
+    }
+    const st = rigOf(B, move(B, 'stance').pose), sd = rigOf(B, move(B, 'stand').pose); if (Math.abs(st.legs[0].ankle[2] - st.legs[1].ankle[2]) < 2.2 * Math.abs(sd.legs[0].ankle[2] - sd.legs[1].ankle[2]) || st.pelvis[1] > sd.pelvis[1] * 0.85) wide = false;
+    const shot = (u) => rigOf(B, move(B, 'shot', { u }).pose).arms[B.left ? 0 : 1];
+    ok(shot(RELEASE.shot).hand[1] > rigOf(B, move(B, 'shot', { u: RELEASE.shot }).pose).head[1] && move(B, 'shot', { u: RELEASE.shot + 0.01 }).ball === null && move(B, 'shot', { u: RELEASE.shot - 0.02 }).ball, 'DB-25 a jump shot is let go over the head, at the release');
+    ok(move(B, 'shot', { u: RELEASE.shot }).up > 0 && move(B, 'shot', { u: RELEASE.shot }).up < move(B, 'shot', { u: 0.45 }).up, 'DB-25 … on the way up, not at the top of the jump');
+    const d = move(B, 'dunk', { u: RELEASE.dunk }), dk = rigOf(B, d.pose); ok(Math.abs(d.up - rimUp(B) * Math.sin(Math.PI * (RELEASE.dunk - 0.38) / 0.52)) < 1e-9 && rimUp(B) + dk.arms[B.left ? 0 : 1].hand[1] * B.unit > 9.6, 'DB-25 a dunk gets the hand to the rim, however tall the dunker');
+  }
+  ok(bones, 'DB-24 no bone changes length, in any move'); ok(floor, 'DB-24 no foot goes through the floor'); ok(held, 'DB-26 the ball is in the hands that have it, and a dribble is between the hand and the floor'); ok(wide, 'DB-25 a defender\'s stance is wide and low');
+  ok(bodyOf(all[4]).jump < bodyOf(all[2]).jump && rimUp(bodyOf(all[4])) < rimUp(bodyOf(all[0])), 'DB-23 hops decide how high they get, and a taller player needs less of it at the rim');
+}
 
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, DribbleHoops: the court, the teams, the faceoff, shots, plays, the clocks, fouls, the coaches, the bets and the broadcast');
