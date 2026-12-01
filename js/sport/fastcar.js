@@ -69,7 +69,10 @@ export const realChance = realChanceOf(placesOf, P);
 export function simulate(seed, opts = {}) {
   useTrack(opts.track ?? CIRCUIT[0]);
   const T = P(), rng = new RNG(seed >>> 0), n = opts.n ?? 24, laps = opts.laps ?? T.laps, goal = laps * LAP;
-  const ag = (i) => opts.aggr?.[i] ?? 0.5;
+  // aggression: each driver's own, moved by the race: with a gap to the car ahead to close, it pushes harder; leading
+  // with nobody close behind, it drives within itself and saves fuel and tyres (to make a stop fewer)
+  const base = (i) => opts.aggr?.[i] ?? 0.5, agNow = new Float64Array(n).fill(0.5), saving = new Uint8Array(n), chasing = new Uint8Array(n);
+  const ag = (i) => agNow[i];
   // an aggressive driver sets up its next attack sooner, and leans to changing lanes (inside, outside) over the draft
   const gapOf = (i) => Math.max(1, Math.round(T.attackGap * (1 + T.aggrGap * (1 - 2 * ag(i)))));
   const style = (i, o) => (o === 'draft' ? 1.5 - ag(i) : 0.5 + ag(i));
@@ -103,10 +106,10 @@ export function simulate(seed, opts = {}) {
   };
   // ---- driving: the physics of the car's own path (sport/drive.js) ----
   // grip: the tyres' (fading as they wear), and an aggressive driver uses a little more of it
-  const gripOf = (i) => T.grip * grip(i) * push(i);
+  const gripOf = (i) => T.grip * grip(i) * push(i) * (chasing[i] ? 1 + T.chasePush : 1); // (a car chasing the one ahead drives closer to the limit)
   const full = (k) => k * LAP;
   const d = new Float64Array(n), lane = new Int8Array(n), st = new Uint8Array(n), fuel = new Float64Array(n), tyre = new Float64Array(n);
-  const vel = new Float64Array(n), lf = new Float64Array(n), head = new Float64Array(n), pitT = new Int8Array(n), wantPit = new Uint8Array(n), along = new Int16Array(n).fill(-1), stops = new Uint16Array(n), crew = new Int8Array(n);
+  const passing = new Int16Array(n).fill(-1), vel = new Float64Array(n), lf = new Float64Array(n), head = new Float64Array(n), pitT = new Int8Array(n), wantPit = new Uint8Array(n), along = new Int16Array(n).fill(-1), stops = new Uint16Array(n), crew = new Int8Array(n);
   for (let i = 0; i < n; i++) { d[i] = -Math.floor(i / 2); lane[i] = opts.solo ? 3 : i % 2 ? 5 : 3; fuel[i] = full(T.fuelLaps); tyre[i] = full(T.tyreLaps); }
   (opts.start || []).forEach((c, i) => { d[i] = c.d; lane[i] = c.lane; if (c.vel != null) vel[i] = c.vel; if (c.fuel != null) fuel[i] = c.fuel; if (c.tyre != null) tyre[i] = c.tyre; });
   for (let i = 0; i < n; i++) lf[i] = lane[i]; // (each car in the middle of its lane, pointing down the road)
@@ -131,7 +134,8 @@ export function simulate(seed, opts = {}) {
   const canTake = (i, l, hi) => { const p = d[i]; return l >= 1 && l <= sectionAt(p).width && (l < lane[i] || l <= widthAhead(p, 3)) && clear(i, l, -1.05, hi); };
   // in reach: close behind in time, not only in distance (at speed the same gap in seconds is more increments)
   const reachOf = (i) => T.reach * Math.max(1, vel[i] / 2);
-  const reachAhead = (i) => { let best = -1, bd = Infinity; const rch = reachOf(i); for (let o = 0; o < n; o++) { if (o === i || !onTrack(o) || lane[o] !== lane[i]) continue; const x = sd(d[i], d[o]); if (x > 0 && x <= rch && x < bd) { bd = x; best = o; } } return best; };
+  const reachAhead = (i) => { let best = -1, bd = Infinity; const rch = reachOf(i); for (let o = 0; o < n; o++) { if (o === i || !onTrack(o) || Math.abs(lane[o] - lane[i]) > 1 || o === along[i]) continue; // (the car ahead, in its lane or the next, not one it is alongside: at speed the lines run close)
+ const x = sd(d[i], d[o]); if (x > (lane[o] === lane[i] ? 0 : 0.8) && x <= rch && x < bd) { bd = x; best = o; } } return best; };
   // the most it may move in its lane without coming within a car's length of the car ahead in that lane
   // (only cars ahead count: two cars level in a lane, which the lane changes never make, would otherwise hold each other)
   const room = (i, l, want) => { let lim = want; for (let o = 0; o < n; o++) { if (o === i || !onTrack(o) || lnOf(o) !== l) continue; const x = sd(d[i], pos(o)); if ((x > 1e-6 || (x > -1e-6 && o < i)) && x < 12) lim = Math.min(lim, d[i] + x - 1); } return Math.max(d[i], lim); };
@@ -201,8 +205,14 @@ export function simulate(seed, opts = {}) {
     if (b + 1 > cap) grow();
     const caution = cautionEnd >= 0 && !finish, lead = leaderNow();
     done.fill(0); tgt.fill(-1); atk.fill(-1); drove.fill(0); fin2.fill(0);
+    { const top = leaderNow(); for (let i = 0; i < n; i++) {
+      let gapA = Infinity, gapB = Infinity; if (onTrack(i)) for (let o = 0; o < n; o++) { if (o === i || !onTrack(o)) continue; const x = sd(d[i], d[o]); if (x > 0) gapA = Math.min(gapA, x); else gapB = Math.min(gapB, -x); }
+      const chase = gapA > reachOf(i) && gapA < T.chaseGap, cruise = i === top && gapB > T.chaseGap / 2 && cautionEnd < 0;
+      saving[i] = cruise ? 1 : 0; chasing[i] = chase ? 1 : 0; agNow[i] = clamp(base(i) + (chase ? T.chaseAggr : 0) - (cruise ? T.leadCalm : 0), 0, 1);
+    } }
     // who attacks whom (not under caution, nor once the flag is out, nor a worn car)
-    if (!caution && !finish && !opts.solo) for (let i = 0; i < n; i++) { if (!onTrack(i) || fuel[i] <= 0 || tyre[i] <= 0) continue; const y = reachAhead(i); if (y >= 0) { tgt[i] = y; if (atk[y] < 0 || sd(d[atk[y]], d[y]) > sd(d[i], d[y])) atk[y] = i; } }
+    if (!caution && !finish && !opts.solo) for (let i = 0; i < n; i++) { if (!onTrack(i) || fuel[i] <= 0 || tyre[i] <= 0 || forPits(i)) continue; const y = reachAhead(i); // (a car making for the road in races nobody)
+      if (y >= 0) { tgt[i] = y; if (atk[y] < 0 || sd(d[atk[y]], d[y]) > sd(d[i], d[y])) atk[y] = i; } }
     for (let i = 0; i < n; i++) if (tgt[i] >= 0 && atk[tgt[i]] !== i) tgt[i] = -1; // (only the nearest car behind in a lane attacks)
     // a car setting up its next attack sits in the draft: its car ahead is not under attack this beat
     for (let i = 0; i < n; i++) { if (wait[i] > 0) { wait[i]--; if (tgt[i] >= 0) atk[tgt[i]] = -1; } }
@@ -266,7 +276,7 @@ export function simulate(seed, opts = {}) {
           const side = pick === 'draft' ? (opts2.includes('in') ? 'in' : 'out') : pick;
           ln[i] = lane[i] + (side === 'in' ? inward(i) : -inward(i));
           dn[i] = Math.min(d[i] + g + dy, d[i] + dy + 1); // (a cell gained on the defender, no further than level)
-          if (d[i] + g + dy - dn[i] < 0.5) { dn[i] = d[i] + g + dy; along[i] = y; }
+          if (d[i] + g + dy - dn[i] < 0.5) { dn[i] = d[i] + g + dy; along[i] = y; passing[i] = y; }
           dn[i] = room(i, ln[i], dn[i]);
           ev('attack', { car: i, def: y, side: pick, got: true, at: wrap(d[i]), open: opts2.length, both: opts2.includes('in') && opts2.includes('out') });
         } else {
@@ -282,7 +292,7 @@ export function simulate(seed, opts = {}) {
         // (a length ahead of where it is on the road: the car passed may be laps ahead or behind in the count, so the gap
         // is taken round the lap, never from its total distance, which would hand the passer every lap between them)
         resolve(a); dn[i] = room(i, ln[i], Math.max(advance(d[i], lane[i], 2), d[i] + sd(d[i], d[a]) + (dn[a] - d[a]) + 1));
-        if (dn[i] > dn[a]) ev('pass', { car: i, over: [a], side: (lane[i] - lane[a]) * inward(i) > 0 ? 'in' : 'out' });
+        if (dn[i] > dn[a] && passing[i] === a) { passing[i] = -1; ev('pass', { car: i, over: [a], side: (lane[i] - lane[a]) * inward(i) > 0 ? 'in' : 'out' }); }
         return out();
       }
       // open road: of staying in its lane or moving a lane either way (where there is room), the move that gets it
@@ -307,7 +317,7 @@ export function simulate(seed, opts = {}) {
     // fuel and tyres, the pits (decided round the back of the hairpin, taken at the pit lane)
     for (let i = 0; i < n; i++) {
       if (st[i] !== RUN) continue;
-      const moved = dn[i] - d[i], sec = sectionAt(d[i]); fuel[i] -= moved; tyre[i] -= moved;
+      const moved = dn[i] - d[i], sec = sectionAt(d[i]), save = saving[i] ? 1 - T.leadSave : 1; fuel[i] -= moved * save; tyre[i] -= moved * save;
       // a car moved by the rules this beat (a fight, the caution, the pits) is straight in its lane at the pace it went;
       // braking hard wears the tyres (the more aggressive, the more)
       if (!drove[i]) { const v1 = moved / Math.max(1e-6, advance(d[i], ln[i], 1) - d[i]); if (v1 < vel[i] - 0.2) tyre[i] -= (vel[i] - v1) * T.brakeWear * 2 * ag(i); vel[i] = v1; lf[i] = ln[i]; head[i] = 0; }
@@ -331,6 +341,9 @@ export function simulate(seed, opts = {}) {
       if (i === lead) { let gap = Infinity; for (let o = 0; o < n; o++) if (o !== i && st[o] !== OUT) gap = Math.min(gap, d[i] - d[o]); if (gap > 3) p *= 0.5; } // (a leader with a gap may run long)
       return rng.chance(clamp(p, 0, 1));
     }
+    // a pass made: a car that came alongside another and is now clear ahead of it, by whatever way it got there (on to
+    // the next car, or through the corner); called off if it dropped back behind
+    for (let i = 0; i < n; i++) { const a = passing[i]; if (a < 0) continue; if (st[i] !== RUN || st[a] !== RUN) { passing[i] = -1; continue; } const x = sd(dn[a], dn[i]); if (x > 0.6) { passing[i] = -1; ev('pass', { car: i, over: [a], side: (ln[i] - ln[a]) * inward(i) > 0 ? 'in' : 'out' }); } else if (x < -1.2) passing[i] = -1; }
     for (let i = 0; i < n; i++) { d[i] = dn[i]; lane[i] = ln[i]; }
     b++;
     // a new leader once clear of the old one by a length (the order swings back and forth through the corners as the

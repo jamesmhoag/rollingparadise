@@ -111,11 +111,16 @@ export const TUNING = {
   // FastCar on the Sports Book's TV (docs/FASTCAR.md; the rules are in sport/fastcar.js, the track in sport/track.js)
   fastcar: {
     laps: 100, // laps in a race
-    reach: 2, // a car this many increments or fewer behind another in its lane must attack it
+    reach: 3, // a car this many increments or fewer behind the car ahead (in its lane or the next) must attack it (more at speed: it is a gap in time)
+    chaseGap: 40, // a car with the car ahead further than reach but within this many increments chases it: it drives more aggressively to close the gap
+    chaseAggr: 0.1, // how much more aggressive a chasing car drives (0 … 1)
+    chasePush: 0.1, // and how much more of its grip it uses (a share): quicker through the corners, harder on its tyres
+    leadCalm: 0.25, // how much less aggressive the leader drives with nobody within half the chase gap behind it
+    leadSave: 0.08, // the share of fuel and tyre the leader saves driving within itself: to make a stop fewer
     attackGap: 10, // beats a driver of middling aggression takes to set up its next attack (it sits in the draft between them)
     aggrEdge: 0.04, // the read leans to the more aggressive of attacker and defender: this chance per point of aggression between them
     aggrGap: 0.6, // how far an aggressive driver shortens that (and a cautious one lengthens it): at most this share either way
-    readEdge: 0.65, // extra chance a defender reads the attack whatever the attacker picks (0: the guess alone)
+    readEdge: 0.45, // extra chance a defender reads the attack whatever the attacker picks (0: the guess alone)
     insideLean: 2.5, // how much attackers and defenders lean to the inside before a corner
     draftLean: 1.5, // … to the draft on a straight
     tow: 1, // the slipstream: extra cells a beat on a straight for a car close behind another in its lane (only up to reach)
@@ -126,7 +131,7 @@ export const TUNING = {
     brake: 1.2, // speed a car sheds a beat, braking into a corner (it brakes from as far out as this needs)
     brakeAggr: 0.05, // an aggressive driver brakes later and harder (a cautious one earlier and gentler): at most this share
     accelAggr: 0.03, // an aggressive driver gets on the power sooner: at most this share more acceleration
-    brakeWear: 1.5, // tyre wear for each cell a beat shed braking, at middling aggression (0 at none, double at full)
+    brakeWear: 0.6, // tyre wear for each cell a beat shed braking, at middling aggression (0 at none, double at full)
     grip: 1.4, // the tyres' grip: the most sideways load (speed² × how sharply the car's path bends) they hold. Round a lane of radius r a car can go √(grip × r)
     loadWear: 0.4, // tyre wear from loading the tyres up round a bend: at the limit of grip, this share more than rolling (falling off with the square of the load)
     slideWear: 2, // tyre wear when a car goes in too fast for its path and slides wide (in hundredths of a lap)
@@ -136,7 +141,7 @@ export const TUNING = {
     fadeMin: 0.7, // … down to this share of it at the end of their life
     fuelLaps: 30, // laps on a full tank
     tyreLaps: 30, // laps on a set of tyres, driven clean
-    tyreFight: 0.03, // laps of tyre wear for each inside or outside attack or cover, on new tyres
+    tyreFight: 0.015, // laps of tyre wear for each inside or outside attack or cover, on new tyres
     wearGrowth: 3, // … more as the tyres age: this much more again on a set at the end of its life
     pitWindow: 3, // laps of fuel or tyres left when a car starts thinking about pitting
     pitSpeed: 1.5, // the pit lane's speed limit, cells a beat: cars slow to it on the road in and keep to it down the pit lane and out

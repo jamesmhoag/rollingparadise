@@ -61,7 +61,7 @@ for (const r of races) {
   const tow = scene([{ d: 60, lane: 4 }, { d: 56, lane: 4 }, { d: 20, lane: 4 }]);
   ok(near(at(tow, 1, 1) - 56, 2 + T.tow) && near(at(tow, 1, 0) - 60, 2), 'FR-14 the tow: close behind on a straight, a car gains');
   ok(near(at(tow, 1, 2) - 20, 2), 'FR-14 a car on its own gets no tow (no catching up)');
-  const towCap = scene([{ d: 60, lane: 4 }, { d: 57.5, lane: 4 }]); ok(near(at(towCap, 1, 0) - at(towCap, 1, 1), T.reach), 'FR-14 the tow only brings it up to reach');
+  const towCap = scene([{ d: 60, lane: 4 }, { d: 60 - T.reach - 0.5, lane: 4 }]); ok(near(at(towCap, 1, 0) - at(towCap, 1, 1), T.reach), 'FR-14 the tow only brings it up to reach');
   // corners: worn tyres lose corner speed; pushing (aggression) gains a little
   const fresh = scene([{ d: 12, lane: 1 }]), old = scene([{ d: 12, lane: 1, tyre: 0.1 * T.tyreLaps * K.LAP }]);
   ok(at(old, 1, 0) < at(fresh, 1, 0) - 0.3, 'FP-6 fading tyres lose corner speed (less grip)');
@@ -76,7 +76,7 @@ for (const r of races) {
   ok(near(at(tucked, 1, 1) - 94, at(tucked, 1, 0) - 95), 'FR-5 a draft read: tucked in, moving with the defender');
   const sling = scene([{ d: 95, lane: 4 }, { d: 94, lane: 4 }], force({ 1: { pick: 'draft', cover: 'out' } }));
   ok(near(at(sling, 1, 1), at(sling, 1, 0)) && laneAt(sling, 1, 1) !== 4, 'FR-5 a draft not read: a slingshot alongside on the open side');
-  const far = scene([{ d: 95, lane: 4 }, { d: 92.5, lane: 4 }], force({ 1: { pick: 'out', cover: 'in' } }));
+  const far = scene([{ d: 95, lane: 4 }, { d: 95 - T.reach - 0.5, lane: 4 }], force({ 1: { pick: 'out', cover: 'in' } }));
   ok(!far.events.some((e) => e.kind === 'attack'), 'FR-5 a car out of reach does not attack');
   let seen = null; scene([{ d: 95, lane: 1 }, { d: 94, lane: 1 }], force({ 1: { pick: 'draft', cover: 'draft', seen: (o) => { seen = o; } } }));
   ok(seen && !seen.includes('in') && seen.includes('out'), 'FR-5 no inside attack from the inside lane');
@@ -114,6 +114,14 @@ for (const r of races) {
     const free = F.simulate(7, { n: 1, start: [{ d: 0, lane: 1, vel: T.topSpeed }], beats: 14 });
     ok(through(boxed) > through(free), `FR-15 held off its line by traffic, it is slower (${through(boxed).toFixed(2)} v ${through(free).toFixed(2)} beats)`);
     const worn3 = lap(null, { start: [{ d: 0, lane: 4, vel: T.topSpeed, tyre: 0.08 * T.tyreLaps * K.LAP }] }); ok(through(worn3) > through(own), 'FR-15 on worn tyres (less grip) it takes the corner slower'); }
+  // FR-17: the race moves a driver: with a gap to the car ahead it chases (pushes harder, quicker round the corners);
+  // leading with nobody near, it drives within itself and saves fuel and tyres
+  { const alone = F.simulate(7, { n: 1, start: [{ d: 0, lane: 4, vel: T.topSpeed }], beats: 30 });
+    const chaser = F.simulate(7, { n: 2, start: [{ d: 20, lane: 4, vel: T.topSpeed }, { d: 0, lane: 4, vel: T.topSpeed }], beats: 30 });
+    ok(at(chaser, 30, 1) > at(alone, 30, 0) + 0.3, `FR-17 a car with a gap to close drives harder (${(at(chaser, 30, 1) - at(alone, 30, 0)).toFixed(2)} increments up in 30 beats)`);
+    const lead = F.simulate(7, { n: 2, start: [{ d: 40, lane: 4, vel: T.topSpeed }, { d: 0, lane: 4, vel: T.topSpeed }], beats: 30, aggr: [0.5, 0.5] });
+    const used = (r, i, d0) => (T.fuelLaps * K.LAP - r.fuel[i]) / (at(r, 30, i) - d0);
+    ok(used(lead, 0, 40) < 0.97 && near(used(lead, 1, 0), 1), `FR-17 a leader clear of the field saves fuel (${used(lead, 0, 40).toFixed(3)} a increment)`); }
   // FR-16: speed: accelerating out of a corner up to top speed on a straight, braking into the next corner (from far
   // enough out to arrive at its speed); an aggressive driver brakes later and harder, through quicker, at a cost in tyres
   const solo = (ag, beats = 60, at0 = 47) => F.simulate(7, { n: 1, start: [{ d: at0, lane: 4, vel: 1 }], beats, aggr: [ag] });
