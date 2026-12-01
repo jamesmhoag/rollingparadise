@@ -3,16 +3,18 @@
 // the referee, the front of the platform, the front crowd, and the sportscast overlay along the bottom.
 // Everything here is a function of the moment, so the same second always draws the same picture.
 import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth } from '../pix.js';
+import { athlete, unplace, BUILDS } from '../athlete.js';
+import { head3 } from '../heads3d.js';
 import { frame, AD_CARD, AD_EACH, AD_SECS, ADS, script, broadcast, highlights } from '../../sport/packing.js';
 import { ANIMALS, PACKERS } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
 import { PIPS } from '../../dice.js';
 
-const GROUND = 84, MID = 80, Z = 1.5; // where the packers stand, the mat's middle, and how big people are drawn
+const GROUND = 86, MID = 80, Z = 1.8; // where the packers stand, the mat's middle, and how big people are drawn
 const pose = (s) => s.split(' ').map((p) => p.split(',').map(Number));
 // ---------- one figure's poses, facing right, feet at 0 ----------
-const F = {
+export const F = {
   up: pose('0,-19 0,-16 0,-9 1,-12 2,-9 -1,-12 -1,-9 1,-5 2,0 -1,-5 -1,0'),
   stance: pose('4,-15 2,-13 -1,-8 4,-11 7,-12 3,-9 6,-8 2,-4 3,0 -3,-4 -4,0'),
   shake: pose('0,-19 0,-16 0,-9 1,-12 2,-9 2,-12 5,-12 1,-5 2,0 -1,-5 -1,0'),
@@ -108,7 +110,7 @@ const F = {
 };
 // ---------- the pair's poses: the attacker on the left facing right (mirrored when the attacker is the right packer) ----------
 // a, d: [figure pose, x, facing, and the head's facing when it differs]; front: who is drawn over the other; wig: each one's idle
-const PAIRS = {
+export const PAIRS = {
   center: { a: ['up', -9, 1], d: ['up', 9, -1], wig: ['walk', 'walk'] },
   shake: { a: ['shake', -5, 1], d: ['shake', 5, -1], wig: ['breathe', 'breathe'] },
   // apart: both crouched and hand fighting, a step apart (after the handshake and after every break); stance: closed in
@@ -178,6 +180,8 @@ const PAIRS = {
 const VIA = { corner: 'corner' };
 // both packers in black singlets: their heads tell them apart
 const LOOK = { skin: W, suit: K, legs: W, shoes: K, bare: true };
+// (as athletes, the second packer's skin is a tone down, so two bodies locked together can be told apart limb by limb)
+const LOOKS = [LOOK, { ...LOOK, skin: H, legs: H }];
 const REF_LOOK = { skin: H, suit: W, legs: K, shoes: K };
 
 // ---------- idles: nobody is ever still ----------
@@ -269,6 +273,47 @@ function packers(b, k, sec) {
   return { j, front: late ? to.front : from.front, wig: walking ? ['walk', 'walk'] : tk < 1 ? ['breathe', 'breathe'] : to.wig, fig: late ? to.fig : from.fig, dir: late ? to.dir : from.dir };
 }
 
+// ---------- the people of the mat, as athletes ----------
+// One of them drawn (ui/athlete.js) from joints placed on the mat's own picture (gy: the ground they stand on there),
+// facing dir. fig: their figure's name (how the head sits; a figure square to the camera). cam: the camera, if it is
+// not the main one (a close camera, the replays': { zoom, yaw, pitch, cx: the place along the mat it is on, gy: where
+// the mat's line comes in its picture }): everyone is drawn bigger about that place, and turned as the camera has gone
+// round them. o: { turn: turned toward us on their own (the referee, three-quarters on), near: stood nearer us }.
+// A head side on is its drawing; square on, or seen from round the side, it is in the round. → the joints as drawn
+function person(scr, J, gy, dir, look, animal, fig, sec, cam, o = {}) {
+  const far = cam?.far ? -1 : 1; dir *= far; // (from the far side of the mat: left for right)
+  const hx = J[HIP][0], sq = SQUARE[fig], zoom = cam?.zoom ?? 1, th = cam?.yaw ?? 0, off = cam ? (hx - cam.cx) * far : 0, depth = off * Math.sin(th) / Z + (o.near || 0);
+  const x = cam ? 80 + (off * Math.cos(th) + (o.near || 0) * Math.sin(th) * Z) * zoom : hx, y = cam ? cam.gy + (gy - GROUND) * zoom + depth * Math.sin(cam.pitch) * Z * zoom : gy;
+  const z = Z * zoom, yaw = sq ? undefined : dir * th + (o.turn || 0), round = sq || Math.abs(yaw) > 0.25, shade = HEAD_LOOK.style === 'shade';
+  const head = round ? { head3: head3(animal, { turn: sq ? Math.sin(sec * 1.3) * 0.5 : -(o.turn || 0) * 0.6, size: 1.25 }) } : { head: (Jr) => { const px = headFor(animal, Jr, dir, fig, sec, z >= 3.6 ? 2 : z >= 2.3 ? 1.5 : 1); return shade ? shaded(px) : px; } };
+  return athlete(scr, unplace(J, hx, gy, dir * far, Z), look, { x: Math.round(x), y: Math.round(y), z, dir, plane: sq, yaw, pitch: cam?.pitch || 0, build: o.build || BUILDS.packing, ...head });
+}
+// The cameras (BC-18). The main one is side on to the mat, wide. A hold put on is watched from closer; the fight at
+// the end, the pin or the tap, from close in; and a highlight in the studio show from a camera on the far side of the
+// mat (everything left for right), closer than the main one. → null for the main camera
+function cameraFor(b, replay, cx) {
+  const at = (zoom, gy, far = false) => ({ zoom, yaw: 0, pitch: 0, gy, cx, far });
+  if (b.kind === 'endfight' || b.kind === 'end') return at(1.85, 102, replay);
+  if (b.scene === 'pre' || b.scene === 'final') return null;
+  if (replay && ['idle', 'move', 'react'].includes(b.kind)) return at(1.4, 99, true);
+  if (b.kind === 'idle' && String(b.pose).startsWith('hold:')) return at(1.45, 100);
+  return null;
+}
+// the hall and the mat as a close camera has them: the crowd soft in the dark beyond, the mat filling the floor
+function closeRoom(scr, sec, hype, cam) {
+  const X = (x) => Math.round(80 + (x - cam.cx) * (cam.far ? -1 : 1) * cam.zoom), Y = (y) => Math.round(cam.gy + (y - GROUND) * cam.zoom), top = Y(45);
+  scr.fill(K);
+  for (let row = 0; row < 7; row++) for (let n = -2; n < 36; n++) { // (the crowd, out of focus: nearer rows lower and lighter, sliding as the camera moves)
+    const r = hash(row * 733 + n * 29 + 11), x = Math.round(n * 6 + (row % 2) * 3 - ((cam.cx * 0.3) % 6)), up = hype > 0.6 && r < hype * 0.6 && wave(sec, 6 + r * 4, r * 9) > 0, y = top - 44 + row * 6 - (up ? 1 : 0), c = r < 0.3 ? S : r < 0.62 ? M : r < 0.9 ? E : H;
+    scr.rect(x, y + 1, 4, 4, row < 3 ? darker(c) : c); scr.rect(x + 1, y, 2, 1, row < 3 ? darker(c) : c);
+  }
+  scr.rect(0, top - 3, SW, 3, S); scr.rect(0, top, SW, SH - top, S); scr.rect(0, top, SW, 1, M);
+  const cx = X(MID), cy = Y(73), z = cam.zoom, rx = Math.round(62 * z * Math.cos(cam.yaw)), ry = Math.round(18 * z);
+  scr.ellipse(cx, cy, rx, ry, E); scr.ellipse(cx, cy, rx - Math.round(4 * z), ry - Math.round(2 * z), M);
+  scr.relight(0, top, SW - 1, SH - 1, (x, y) => { const d = ((x - cx) * (x - cx)) / (46 * 46 * z * z) + ((y - cy) * (y - cy)) / (11.5 * 11.5 * z * z); return d < 0.55 ? -1 : d < 0.8 && (x + y) % 2 === 0 ? -1 : 0; });
+  scr.ellipse(cx, cy, Math.round(6 * z), Math.round(2 * z), H); scr.ellipse(cx, cy, Math.round(4 * z), Math.round(z), E);
+}
+
 // ---------- the referee ----------
 const REF_POSE = { idle: 'rest', watch: 'watch', start: 'point', block: 'wave', takedown: 'point', danger: 'point', escape: 'signal', points: 'signal', down: 'kneelRef', pin: 'kneelRef', close: 'watch', stop: 'wave', raise: 'signal' };
 const REF_WIG = { watch: 'fight', block: 'sweep', danger: 'sweep', pin: 'slap', down: 'breathe', close: 'fight', stop: 'sweep' };
@@ -280,7 +325,7 @@ function refAt(pk, att, cx, sig, swap) {
   if (sig === 'raise') return [MID + cx + 4 * s1, GROUND - 1, -s1]; // (between the two, the winner's wrist in hand)
   const side = s1, near = sig === 'close' || sig === 'stop', x = MID + cx + side * (near ? 24 : 34); return [x, GROUND - (near ? 4 : 7), -side];
 }
-function referee(scr, b, k, sec, hype, animal, wrist) {
+function referee(scr, b, k, sec, hype, animal, wrist, cam) {
   const [x0, y0, d0] = refAt(b.from, b.attFrom, b.cxFrom ?? b.cx, b.ref, b.swapFrom), [x1, y1, d1] = refAt(b.pose, b.att, b.cx, b.ref, b.swap);
   const m = stepped(Math.min(1, (k * b.dur) / 0.8), 0.8), x = x0 + (x1 - x0) * m + wave(sec, 0.7, 2) * 1.5, y = y0 + (y1 - y0) * m;
   // the start: an arm up, then swept down between them; a signal held up, then back to watching
@@ -292,7 +337,7 @@ function referee(scr, b, k, sec, hype, animal, wrist) {
   // the raise: the winner's wrist in the referee's hand, low and then up with it
   if (wrist && b.kind === 'result' && k * b.dur > 0.6) { j[HF] = [wrist[0], wrist[1] + 1]; j[EF] = [(j[NECK][0] + wrist[0]) / 2, Math.min(j[NECK][1] + 2, (j[NECK][1] + wrist[1]) / 2)]; }
   // three-quarters on to the camera, so both arms show in a call
-  const fj = snap(j); const shade = HEAD_LOOK.style === 'shade', px = headFor(animal, fj, x < MID + b.cx ? 1 : -1, REF_POSE[sig]); figure(scr, fj, REF_LOOK, Z, shade ? shaded(px) : px, !shade, { kind: 'three', dir });
+  const fj = person(scr, snap(j), Math.round(y), dir, REF_LOOK, animal, REF_POSE[sig], sec, cam, { turn: 0.6, build: BUILDS.kickball });
   // fingers up for the points
   if ((sig === 'takedown' || sig === 'danger' || sig === 'escape' || sig === 'points') && b.pts) for (let i = 0; i < Math.min(4, b.pts); i++) scr.set(fj[HF][0] - 1 + i, fj[HF][1] - 2 - (i % 2), W);
   scr.rect(fj[HF][0] - 1, fj[HF][1], 2, 1, E); // (the wristband)
@@ -329,13 +374,16 @@ function shaded(px) {
 // a head's pixels [dx, dy, colour] facing right, from its anchor; and smaller copies for the crowd (each cell of the
 // small one takes the colour most of its square has)
 const cache = new Map();
+// a head's pixels made smaller: each cell of the small one takes the colour most of its square has
+function shrunk(full, scale) {
+  const cells = new Map(); for (const [x, y, c] of full) { const k = `${Math.floor(x * scale)},${Math.floor(y * scale)}`, m = cells.get(k) || {}; m[c] = (m[c] || 0) + 1; cells.set(k, m); }
+  return [...cells].map(([k, m]) => { const [x, y] = k.split(',').map(Number), n = Object.values(m).reduce((a, b) => a + b, 0), c = Object.entries(m).filter(([cc]) => +cc !== K && (+cc !== W || m[W] > n * 0.6)).sort((p, q) => q[1] - p[1])[0]; return c ? [x, y, +c[0]] : null; }).filter(Boolean);
+}
 function pixelsOf(animal, scale = 1) {
   const key = `${animal}:${scale}`; if (cache.has(key)) return cache.get(key);
   const H = HEADS[animal] || HEADS.owl, full = [];
   H.art.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') full.push([x - H.at[0], y - H.at[1], INK[row[x]]]); });
-  let out = full;
-  if (scale < 1) { const cells = new Map(); for (const [x, y, c] of full) { const k = `${Math.floor(x * scale)},${Math.floor(y * scale)}`, m = cells.get(k) || {}; m[c] = (m[c] || 0) + 1; cells.set(k, m); }
-    out = [...cells].map(([k, m]) => { const [x, y] = k.split(',').map(Number), n = Object.values(m).reduce((a, b) => a + b, 0), c = Object.entries(m).filter(([cc]) => +cc !== K && (+cc !== W || m[W] > n * 0.6)).sort((p, q) => q[1] - p[1])[0]; return c ? [x, y, +c[0]] : null; }).filter(Boolean); }
+  const out = scale < 1 ? shrunk(full, scale) : full;
   cache.set(key, out); return out;
 }
 // how each figure that is down holds its head: on its back the face is up, on its front the face is down, upside down
@@ -349,7 +397,14 @@ const LIE = { back: 'up', backArm: 'up', backLegsUp: 'up', backUp: 'up', curled:
 const NECKS = { owl: [3, 9], hog: [3, 7], fox: [2, 7], ant: [3, 8], yak: [3, 9], emu: [1, 9], olm: [2, 6], eel: [1, 10], cod: [3, 9], bat: [3, 9], asp: [1, 6], fly: [3, 8] };
 // a head at twice the size for the close-ups: each pixel becomes four, the corners of every diagonal edge rounded off
 // (the EPX rule: a corner takes its two neighbours' colour when they agree), so a snout or an ear is a slope, not a stair
-const BIG = new Map();
+const BIG = new Map(), MID_SIZE = new Map();
+// a doubled head at three-quarters: most of each cell's colour, but a cell that holds any of the head's black (an eye, a
+// nostril, a mouth) keeps it, so the face survives the smaller size
+function midSize(px, scale) {
+  const dark = new Set(px.filter((p) => p[2] === K).map(([x, y]) => `${Math.floor(x * scale)},${Math.floor(y * scale)}`));
+  const out = shrunk(px.filter((p) => p[2] !== K), scale), seen = new Set(out.map(([x, y]) => `${x},${y}`));
+  return [...out.map(([x, y, c]) => (dark.has(`${x},${y}`) ? [x, y, K] : [x, y, c])), ...[...dark].filter((k) => !seen.has(k)).map((k) => [...k.split(',').map(Number), K])];
+}
 function doubled(animal, px) {
   if (BIG.has(animal)) return BIG.get(animal);
   const at = new Map(px.map(([x, y, c]) => [`${x},${y}`, c])), g = (x, y) => at.get(`${x},${y}`) ?? -1, out = [];
@@ -365,6 +420,7 @@ export function headFor(animal, j, dir, fig, sec = 0, big = 1) {
   const H = HEADS[animal] || HEADS.owl, n = NECKS[animal] || [H.at[0], H.at[1] + 3], nx = n[0] - H.at[0], ny = n[1] - H.at[1];
   let px = pixelsOf(animal).map(([x, y, c]) => [x - nx, y - ny, c]); // (from the neck point)
   if (big > 1) px = doubled(animal, px); // (twice the size, close up)
+  if (big > 1 && big < 2) { const key = `${animal}:${big}`; if (!MID_SIZE.has(key)) MID_SIZE.set(key, midSize(px, big / 2)); px = MID_SIZE.get(key); } // (or half as big again: the doubled head brought down, its eye and its dark details kept)
   const lie = LIE[fig], toward = j[NECK][0] < j[HIP][0] ? -1 : 1; // (which way the top of the head points, lying down)
   const ox = Math.round((j[NECK][0] - j[HEAD][0]) * 0.5), oy = Math.round((j[NECK][1] - j[HEAD][1]) * 0.5), at = (x, y, c) => [x + ox, y + oy, c];
   if (lie === 'up') return px.map(([x, y, c]) => (toward < 0 ? at(y, -x, c) : at(-y, -x, c)));
@@ -545,17 +601,19 @@ export function packingChannel(bc, who, { replay = false } = {}) {
       const f = frame(bc, sec), b = f.b, k = f.k;
       if (b.scene === 'ad') return commercial(scr, b, k, sec);
       const hype = b.kind === 'react' || b.kind === 'end' || b.kind === 'endfight' ? b.hype * (1 - 0.35 * k) : b.hype;
-      room(scr, sec, hype); mat(scr); chairs(scr);
       const P = packers(b, k, sec);
       const order = P.front === 1 ? [0, 1] : [1, 0];
       const J = [0, 1].map((i) => snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype)));
-      referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF]); // (behind the packers, even down at the shoulders for a pin)
-      const shade = HEAD_LOOK.style === 'shade', hd = (px) => (shade ? shaded(px) : px);
-      for (const i of [0, 1]) matShadow(scr, J[i]);
-      for (const i of order) figure(scr, J[i], LOOK, Z, hd(headFor(who.animals[i], J[i], P.dir[i], P.fig[i], sec)), !shade, SQUARE[P.fig[i]] ? { kind: SQUARE[P.fig[i]] } : null); // (each the way its body faces: in a stance, each other)
-      frontCrowd(scr, sec, hype);
+      const cam = cameraFor(b, replay, (J[0][HIP][0] + J[1][HIP][0]) / 2);
+      if (cam) closeRoom(scr, sec, hype, cam); else { room(scr, sec, hype); mat(scr); chairs(scr); }
+      if (b.scene !== 'pre') referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF], cam); // (not while the title card is up: he would stand behind it; behind the packers, even down at the shoulders for a pin)
+      if (!cam) for (const i of [0, 1]) matShadow(scr, J[i]);
+      else for (const i of [0, 1]) { const lo = Math.min(J[i][HIP][0], J[i][FB][0], J[i][FF][0]), hi = Math.max(J[i][HIP][0], J[i][FB][0], J[i][FF][0]); scr.toneEllipse(Math.round(80 + ((lo + hi) / 2 - cam.cx) * (cam.far ? -1 : 1) * cam.zoom), cam.gy + 1, Math.round(((hi - lo) / 2 + 5) * cam.zoom), Math.round(2 * cam.zoom), 1); }
+      for (const i of order) person(scr, J[i], GROUND, P.dir[i], LOOKS[i], who.animals[i], P.fig[i], sec, cam, { near: i === order[1] ? 0.9 : -0.9 }); // (each the way its body faces: in a stance, each other)
+      if (!cam) frontCrowd(scr, sec, hype);
       if (b.scene === 'pre') titleCard(scr, who);
-      desk(scr, sec, hype, cast); overlay(scr, f, who, sec, replay);
+      if (!cam) desk(scr, sec, hype, cast);
+      overlay(scr, f, who, sec, replay);
     },
   };
 }

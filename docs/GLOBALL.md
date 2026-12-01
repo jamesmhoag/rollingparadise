@@ -238,7 +238,8 @@ Five angles across the pitch decide what a shot can aim at:
     shots"; the goalkeeper's pick is on the same side.
 
 22. **The bodies**: "lanky" is gone. The close-ups' players were long-legged cartoon figures drawn a third longer in
-    the leg; they are athletes now (TV-12), a little bigger in the picture (about 67 pixels tall) so the form shows.
+    the leg; they are athletes now (TV-12), a little bigger in the picture (about 71 pixels tall) so the form shows, and
+    their drawn heads half as big again, not doubled (TV-12, head to body).
     The small players of the live stadium camera are still the nine-pixel sprites: say if those should be the athlete
     too (it reads from about 14 pixels tall).
 23. **The highlights' cameras** are in the studio show only. Say if the live match should cut to them too (a goal's

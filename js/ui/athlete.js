@@ -25,6 +25,11 @@ export const BUILDS = {
     glute: 1.4, quad: 1.2, ham: 1.08, vast: 1.02, thighR: 1.28, kneeR: 0.86, calf: 0.98, shinR: 0.72, ankleR: 0.5, waistW: 0.98, waistR: 1.06, chestW: 1.58, chestR: 1.3, delt: 1.0, bicep: 0.7, tricep: 0.66, upperR: 0.68, elbowR: 0.56, foreR: 0.64, wristR: 0.46, handR: 0.66, neckR: 0.66 },
   kickball: { thigh: 5.5, shin: 5.4, ankle: 0.9, foot: 2.6, torso: 6.6, neck: 2.3, upper: 3.5, fore: 3.2, hand: 0.9, hipW: 1.2, shW: 2.5,
     glute: 1.34, quad: 1.1, ham: 0.98, vast: 0.94, thighR: 1.2, kneeR: 0.84, calf: 0.88, shinR: 0.7, ankleR: 0.5, waistW: 1.04, waistR: 1.12, chestW: 1.74, chestR: 1.4, delt: 1.14, bicep: 0.82, tricep: 0.78, upperR: 0.76, elbowR: 0.6, foreR: 0.72, wristR: 0.5, handR: 0.7, neckR: 0.7 },
+  // Prize Packing's: a wrestler's. Its poses are taken as drawn (legS, armS 1: every grip lands where it was put), so it
+  // is short in the leg and long in the back; long arms and a shoulder that goes with a reach (reach), because the holds
+  // were drawn reaching; stood, its legs are never quite straight: a crouch. A thick neck, heavy shoulders, arms and thighs
+  packing: { thigh: 4.7, shin: 4.6, ankle: 0.7, foot: 2.3, torso: 7, neck: 2.7, upper: 4.0, fore: 3.7, hand: 0.6, hipW: 1.25, shW: 2.45, low: 0, snap: false, legS: 1, armS: 1, reach: 1,
+    glute: 1.45, quad: 1.25, ham: 1.1, vast: 1.05, thighR: 1.35, kneeR: 0.9, calf: 0.95, shinR: 0.76, ankleR: 0.52, waistW: 1.15, waistR: 1.22, chestW: 1.8, chestR: 1.5, delt: 1.2, bicep: 0.9, tricep: 0.85, upperR: 0.8, elbowR: 0.62, foreR: 0.74, wristR: 0.5, handR: 0.7, neckR: 0.88 },
 };
 export const HEIGHT = 23; // (about how tall a build stands, in units)
 
@@ -54,9 +59,9 @@ const KNEE_FOLD = 0.5, ELBOW_FOLD = 0.42; // (the least angle a knee and an elbo
 export function rig(pose, plane = 'side', B = BUILDS.globall) {
   const p = pose.map(([x, y]) => [x, -y]), side = plane === 'side', fwd = [1, 0, 0];
   const lift = side ? (dx, dy) => [dx, dy, 0] : plane === 'front' ? (dx, dy) => [0, dy, -dx] : (dx, dy) => [0, dy, dx];
-  const legS = (B.thigh + B.shin + B.ankle) / SRC.leg, armS = (B.upper + B.fore + B.hand * 0.5) / SRC.arm;
+  const legS = B.legS ?? (B.thigh + B.shin + B.ankle) / SRC.leg, armS = B.armS ?? (B.upper + B.fore + B.hand * 0.5) / SRC.arm;
   // the pelvis: as high as the pose has it, for these legs (a body sat or knelt is nearer the ground than its size says)
-  const hipY = p[HIP][1], pelvis = lift(p[HIP][0] * legS, Math.max(B.glute + 0.2, hipY * legS - clamp((6 - hipY) / 3, 0, 1) * 1.4));
+  const hipY = p[HIP][1], pelvis = lift(p[HIP][0] * legS, Math.max(B.glute + 0.2, hipY * legS - clamp((6 - hipY) / 3, 0, 1) * (B.low ?? 1.4)));
   // the spine: the way the pose leans; drawn short square on, it is leaning toward us
   const sv = [p[NECK][0] - p[HIP][0], p[NECK][1] - p[HIP][1]], sl = Math.hypot(sv[0], sv[1]) || 1, lean = side ? 0 : Math.sqrt(Math.max(0, 1 - Math.min(1, sl / (SRC.spine * 0.93)) ** 2));
   const spine = norm(add(mul(lift(sv[0] / sl, sv[1] / sl), Math.sqrt(1 - lean * lean)), mul(fwd, lean))), torso = B.torso * (side ? clamp(sl / SRC.spine, 0.82, 1) : 1);
@@ -87,16 +92,18 @@ export function rig(pose, plane = 'side', B = BUILDS.globall) {
   // together, as round a ball); the elbow solved for, out and back where the pose does not say
   const base = sub(chest, mul(spine, 0.35)), together = side && Math.hypot(p[HF][0] - p[HB][0], p[HF][1] - p[HB][1]) <= 1.6 && (p[HF][1] > p[HIP][1] + 1.5 || Math.abs(p[HF][0] - p[NECK][0]) > 2.4);
   const armSide = sides(HB, HF, NECK), arms = [[EB, HB], [EF, HF]].map(([e, hd], n) => {
-    const s = armSide[n], root = add(base, mul(latC, s * B.shW));
+    const s = armSide[n], socket = add(base, mul(latC, s * B.shW));
     const want = add(add(base, lift((p[hd][0] - p[NECK][0]) * armS, (p[hd][1] - p[NECK][1]) * armS)), side ? mul(latC, s * B.shW * (together ? 0.22 : 0.95)) : [0, 0, 0]);
     const hint = lift(p[e][0] - (p[NECK][0] + p[hd][0]) / 2, p[e][1] - (p[NECK][1] + p[hd][1]) / 2);
     const pole = len(hint) > 0.4 ? add(norm(hint), mul(latC, s * 0.4)) : add(add(mul(spine, -0.6), mul(front, -0.6)), mul(latC, s * 0.5));
+    // (a long reach takes the shoulder with it, a little)
+    const far = sub(want, socket), root = add(socket, mul(norm(far), clamp(len(far) - (B.upper + B.fore) * 0.97, 0, B.reach ?? 0.6)));
     const [elbow, wrist] = twoBone(root, want, B.upper, B.fore, pole, ELBOW_FOLD), fa = norm(sub(wrist, elbow));
     return { s, root, elbow, wrist, hand: add(wrist, mul(fa, B.hand * 0.75)), flex: across(sub(mixv(root, wrist, 0.5), elbow), norm(sub(elbow, root)), front) };
   });
   const sk = { B, pelvis, chest, head, spine, latP, latC, front, legs, arms, base };
   // stood, knelt or sat on the ground in the pose: the lowest of the body is put on it
-  if (Math.min(...p.map((q) => q[1])) < 1.2) {
+  if (B.snap !== false && Math.min(...p.map((q) => q[1])) < 1.2) {
     let low = pelvis[1] - B.glute - 0.3;
     for (const g of legs) low = Math.min(low, g.knee[1] - B.kneeR, g.ankle[1] - B.ankle, g.ankle[1] + g.toe[1] * B.foot * 0.8 - 0.45);
     const up = [0, -low, 0], lifted = (o) => { for (const k of Object.keys(o)) if (Array.isArray(o[k]) && o[k].length === 3 && !['spine', 'latP', 'latC', 'front', 'toe', 'fore', 'flex'].includes(k)) o[k] = add(o[k], up); };
@@ -124,7 +131,7 @@ function ball(cx, cy, cd, r, tone, part) {
   }
 }
 
-// look: { skin, sleeve, suit, thigh, legs, shoes } (pix.js figure's); o: { x, y: where the pose's own (0, 0) is on the
+// look: { skin, sleeve, suit, thigh, legs, shoes, bare: a singlet } (pix.js figure's); o: { x, y: where the pose's own (0, 0) is on the
 // picture (the ground under it); z: pixels a unit; dir: 1, or −1 mirrored; plane: how the pose was drawn (rig);
 // yaw: how the body is turned to us (0 side on facing right, a quarter turn to face us, minus that to turn its back;
 // by default as the pose was drawn), pitch: how far above it we look down from; build; head: (the head, neck and hip
@@ -184,7 +191,8 @@ export function athlete(scr, pose, look, o = {}) {
     for (let k = 0; k <= n; k++) {
       const u0 = (k / n * 2 - 1) * hw, q = pr(add(c, mul(lat, u0)));
       // (the kit's pattern, by where on the shirt this pixel is: across it, down it)
-      const tone = kit && cloth === look.suit ? (nx, ny, nz) => { const nn = [nx, ny, nz], u = u0 + r * dot3(U, nn), v = v0 + r * dot3(V, nn); return (kit === 'stripes' ? Math.floor((u + 20) / 1.05) % 2 === 0 : kit === 'hoops' ? Math.floor(v / 1.2) % 2 === 0 : kit === 'halves' ? u < 0 : Math.abs(u - (v - len0 * 0.45) * 0.75 * Math.sign(dot3(Wd, nn) || 1)) < 0.95) ? o.accent : cloth; } : cloth;
+      const strap = look.bare && f > 0.64 && !(Math.abs(u0) > hw * 0.34 && Math.abs(u0) < hw * 0.78) && (f > 0.74 || Math.abs(u0) >= hw * 0.78); // (a singlet: the shoulders and the top of the chest bare, a strap over each)
+      const tone = strap ? skin : kit && cloth === look.suit ? (nx, ny, nz) => { const nn = [nx, ny, nz], u = u0 + r * dot3(U, nn), v = v0 + r * dot3(V, nn); return (kit === 'stripes' ? Math.floor((u + 20) / 1.05) % 2 === 0 : kit === 'hoops' ? Math.floor(v / 1.2) % 2 === 0 : kit === 'halves' ? u < 0 : Math.abs(u - (v - len0 * 0.45) * 0.75 * Math.sign(dot3(Wd, nn) || 1)) < 0.95) ? o.accent : cloth; } : cloth;
       ball(q[0], q[1], q[2], r * z, tone, TORSO);
     }
   }
@@ -231,3 +239,5 @@ export function athlete(scr, pose, look, o = {}) {
   }
   return joints;
 }
+// joints placed on the picture (pix.js place(): z pixels a unit, facing dir, about (ax, gy)) → the pose they are of
+export const unplace = (J, ax, gy, dir, z) => J.map(([x, y]) => [((x - ax) * dir) / z, (y - gy) / z]);

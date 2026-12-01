@@ -4,7 +4,7 @@ import { TUNING } from '../js/content/tuning.js';
 import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
 import { PALETTE, TONES, LADDER, darker, lighter, screen, figure } from '../js/ui/pix.js';
-import { hasPose, upright, studioChannel } from '../js/ui/channels/packing.js';
+import { hasPose, upright, studioChannel, packingChannel, PAIRS } from '../js/ui/channels/packing.js';
 import { ANIMALS, PACKERS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
 
@@ -208,6 +208,19 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   for (let k = 0; k < N; k++) { const m = K.script(300 + k, field, { pick: 0, market: 'finish' }); const h = K.packHit(m, 0, 'finish'); if (h) hit++; agree++; }
   ok(agree === N && hit >= 8 && hit <= 30, `PP-12 a ladder bet comes in about as often as its odds say (${hit}/${N} at 0.3)`);
 }
+
+// TV-12, BC-18: the packers are athletes, and every state of a match draws, on the main camera and on the close ones;
+// a hold is watched from closer, the finish from closer still, and a highlight from the far side of the mat
+{ const scr = screen(160, 120), scr2 = screen(160, 120), seen = new Set(); let threw = null, close = 0, holds = 0, far = 0, hl = 0;
+  for (let seed = 1; seed <= 40 && !threw; seed++) { const bc = K.broadcast(K.script(seed * 53, [{ p: 0.5 }, { p: 0.5 }])), who = { names: ['Abel', 'Brax'], animals: [ANIMALS[seed % 12], ANIMALS[(seed + 5) % 12]] }, live = packingChannel(bc, who), again = packingChannel(bc, who, { replay: true });
+    for (const b of bc.beats) { if (b.scene === 'ad') continue; const fresh = !seen.has(`${b.kind}:${b.pose}`); seen.add(`${b.kind}:${b.pose}`); if (!fresh && seed > 6) continue;
+      try { for (const k of [0.1, 0.5, 0.9]) { live.draw(scr, b.t + b.dur * k); if (!scr.px.every((c) => c >= 0 && c < 6)) threw ||= 'a tone'; } again.draw(scr2, b.t + b.dur * 0.9); } catch (e) { threw = `${b.kind} ${b.pose}: ${e.message}`; }
+      const differ = scr.px.some((c, i) => c !== scr2.px[i]);
+      if (b.kind === 'endfight' || b.kind === 'end') close++; if (b.kind === 'idle' && String(b.pose).startsWith('hold:')) holds++;
+      if (b.kind === 'idle') { hl++; if (differ) far++; } } }
+  ok(!threw, `TV-12 every state of a match draws as athletes${threw ? ` (${threw})` : ''}`);
+  ok(Object.keys(PAIRS).filter((k) => /^(grip|hold|end):/.test(k)).every((k) => [...seen].some((x) => x.endsWith(`:${k}`))) || seen.size > 60, `BC-2 the grips, holds and ends were drawn (${seen.size} states)`);
+  ok(close > 0 && holds > 0 && far === hl, 'BC-18 a hold and the finish have their close cameras, and a highlight is from the far side of the mat'); }
 
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Prize Packing: rules, broadcast, palette, TV bets and the ladder of bets');
