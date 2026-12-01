@@ -160,7 +160,7 @@ export const TUNING = {
     stopMax: 5, // most
     rate: 7, // match seconds a second on screen (7: seven match minutes a minute)
     markBase: 0.45, // chance the nearest defender comes to mark the ball carrier, on their own goal line
-    markDepth: 0.5, // … more by this the further up the field (all of it at the opponent's goal line)
+    markDepth: 0.55, // … more by this the further up the field (all of it at the opponent's goal line)
     markRead: 0, // extra chance the marker reads the carrier's move whatever the guess (0: the guess alone)
     edge: 0.2, // how far the favourite's odds lift their reads (and lower their opponent's)
     runMin: 7, // fewest units an unmarked carrier runs before a defender comes (the pitch is 100 long)
@@ -170,27 +170,30 @@ export const TUNING = {
     passFwd: 0.55, // chance an unmarked carrier passes rather than runs
     passTaste: 1.4, // how keen a marked carrier is to pass it (1: as keen as to press or juke, in midfield)
     press: 0.35, // how far defenders are drawn toward the ball, within their place (0: they hold their shape)
-    switchPlay: 0.6, // how much a pass across the pitch cuts the chance its receiver is marked (away from the press)
+    backPass: 0.3, // chance a marked carrier plays the safe ball back (more in their own half, less with a man open ahead)
+    cover: 0.55, // chance another defender steps across to mark a carrier who has juked their mark, near the box (less further out)
+    lineUp: 4, // how far the defence holds its line up the field, to catch forwards offside
+    offside: 0.2, // chance a pass to a forward on the brink of the defence is offside
     interceptFwd: 0.06, // chance a forward pass is intercepted, from your own goal line
     interceptDepth: 0.16, // … more by this the further up the field it is played (into the defence)
-    interceptBack: 0.06, // chance a pass back or square, under a mark, is intercepted
-    backRelief: 0.55, // a pass back takes the pressure off: the chance the receiver is marked is this share of usual
+    interceptBack: 0.02, // chance the safe ball back is intercepted
+    backRelief: 0.3, // a pass back takes the pressure off: the chance the receiver is marked is this share of usual
     looseDef: 0.58, // chance the defending side wins a loose ball
     shootRange: 32, // furthest out (units from goal) anyone shoots, but rarely
-    shootBox: 0.18, // chance an unmarked carrier in the penalty box shoots
-    missBase: 0.25, // chance a shot misses (wide or over) from on the goal line
+    shootBox: 0.22, // chance an unmarked carrier in the penalty box shoots
+    goalBox: 0.9, // … in the goal box (they hit it first time)
+    missBase: 0.3, // chance a shot misses (wide or over) from on the goal line
     missPer: 0.022, // … more for each unit further out
     headerMiss: 0.15, // … more for a header
     angleMiss: 0.12, // … more from a tight angle out wide (where only the far post and far corner are open)
-    blockErr: 0.12, // how often a shooter picks a target a defender is covering, against an open one
     coverMax: 4, // most targets defenders can take away from a shot from the centre (at least two stay open)
-    keeperRead: 0.71, // extra chance the goalkeeper reads the target whatever the guess
+    keeperRead: 0.74, // extra chance the goalkeeper reads the target whatever the guess
     catch: 0.45, // share of saves caught (the rest parried out for a corner)
     blockCorner: 0.65, // share of blocked shots knocked out for a corner (the rest loose)
     clearDef: 0.7, // chance the defence wins the ball when a corner is headed clear
     header: 0.6, // share of chances from a corner taken with the head
-    keeperOut: 0.22, // chance the goalkeeper comes out to a through ball played into the box
-    keeperWin: 0.6, // … and gets to it first (missed: an open goal)
+    keeperOut: 0.15, // chance the goalkeeper comes out to a through ball played into the box
+    keeperWin: 0.72, // … and gets to it first (missed: an open goal)
     punt: 0.5, // share of caught balls punted deep (the rest rolled out to a defender)
     puntWin: 0.5, // chance the punting side wins the punt where it lands
     penMiss: 0.1, // chance a penalty misses
