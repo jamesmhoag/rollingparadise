@@ -82,7 +82,9 @@ export const HEAD = 0, NECK = 1, HIP = 2, EB = 3, HB = 4, EF = 5, HF = 6, KB = 7
 // view: how the body is turned. Side on (none): one arm and one leg behind the body, a tone darker. { kind: 'front' }
 // or 'back': square to the camera, the chest (or back) its full width, arms and legs from either side of it, both
 // sides lit alike, and the head over the arms (nothing covers the face). { kind: 'three', dir }: three-quarters on,
-// the far arm stepped out behind the body so both arms show (dir: the way the body faces).
+// the far arm stepped out behind the body so both arms show (dir: the way the body faces). { kind: 'three', dir, open:
+// true }: three-quarters on and turned to the camera (the chest and tie toward it): the near arm hangs from the outer
+// shoulder, the far arm from the inner one, behind the body, and the joints are placed as given.
 // paint: (layer) → paints a pattern over the suit (a kit's stripes), before the figure is lit.
 //
 // Form and light (a figure big enough to carry it, limbs three pixels thick and up): every part is fullest at its
@@ -96,7 +98,8 @@ function layersFor(scr) { const k = `${scr.w}x${scr.h}`; if (!LAYERS.has(k)) LAY
 export function figure(scr, j, look, z = 1, head = null, headOutline = true, view = null, paint = null) {
   const v = view?.kind, wide = v === 'front' || v === 'back', three = v === 'three', d = view?.dir || 1;
   const th = Math.max(2, Math.round(2 * z)), body = Math.round(4 * z) - (z > 1 ? 1 : 0) + (wide ? Math.round(2.5 * z) : three ? Math.round(z) : 0), hr = Math.round(2 * z);
-  if (three) { j = j.map((p) => p.slice()); for (const i of [EB, HB]) j[i][0] -= d * Math.round(3.5 * z); }
+  const open = three && view.open; // (open: turned to the camera, the near arm at the outer shoulder and the far one at the inner, the chest between them)
+  if (three && !open) { j = j.map((p) => p.slice()); for (const i of [EB, HB]) j[i][0] -= d * Math.round(3.5 * z); }
   const form = th >= 3, bel = form ? Math.max(1, Math.round(th / 4)) : 0, W_ = scr.w, H_ = scr.h;
   const [A, B] = layersFor(scr), [hx, hy] = j[HEAD];
   // the part of the picture the figure can reach, and both layers cleared there
@@ -108,7 +111,7 @@ export function figure(scr, j, look, z = 1, head = null, headOutline = true, vie
   // where each limb leaves the body: the middle of it side on; its edge, square on
   const half = Math.floor(body / 2), side = (i, root) => Math.sign(j[i][0] - j[root][0]) || (i === EB || i === KB ? -1 : 1);
   const rootOf = (e, root) => (wide ? [j[root][0] + side(e, root) * (root === NECK ? half : Math.max(1, half - 2)), j[root][1] + (root === NECK ? 1 : 0)]
-    : three && root === NECK ? [j[root][0] + (e === EB ? -d : d) * Math.floor(half / 2), j[root][1] + 1] : j[root]);
+    : three && root === NECK ? [j[root][0] + (e === EB ? -d : d) * (open ? -1 : 1) * (open ? half - 1 : Math.floor(half / 2)), j[root][1] + 1] : j[root]);
   const seg = (L, a, b, c, w) => L.line(a[0], a[1], b[0], b[1], c, w);
   // one part of a limb, a to b, w thick, fullest at its belly (f: how far along; sgn: 1 on the lit side, −1 under)
   const part = (L, a, b, c, w, f, sgn) => {

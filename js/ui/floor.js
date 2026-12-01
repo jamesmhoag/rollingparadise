@@ -352,7 +352,7 @@ function bookPanel() {
     if (!set.channel || r.pre) { r.pre = false;
       ev.betAt ??= Date.now(); // (the clock reads the match's start each time: it is live from the bet, here or not)
       // (live from the bet; a game settled while you were away, at a table, picks up at its finish)
-      const ch = liveGame(ev, sp), live = () => (Date.now() - (ev.match?.on ?? ev.betAt)) / 1000;
+      const ch = liveGame(ev, sp, run), live = () => (Date.now() - (ev.match?.on ?? ev.betAt)) / 1000;
       set.tune(ch, () => { const s = live(); return ev.done && ev.doneAt && ch.finale != null && s < ch.finale ? ch.finale + (Date.now() - ev.doneAt) / 1000 : s; }, () => watched(ev, sp));
       set.power(true, instant);
     }

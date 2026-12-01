@@ -714,7 +714,8 @@ const POSE = { stand: [[0, -19], [0, -16], [0, -9], [-3, -13], [-4, -9], [3, -13
 
 // ---------- the race show ----------
 // show: raceShow(); field: the drivers in grid order (driver indexes, pole first).
-export function fastcarChannel(show, field) {
+export function fastcarChannel(show, field, { replay = false } = {}) {
+  const bug = (scr, sec, live = true, rp = false) => liveBug(scr, sec, live && !replay, rp || replay); // (replay: the race shown again, in the highlights)
   const r = show.r, bs = beatSecs(), drOf = (i) => field[i];
   const withDr = (cs) => cs.map((c) => ({ ...c, dr: drOf(c.i) }));
   const grid = withDr(carsAt(r, 0)), cautionAt = (b) => !!r.C[Math.max(0, Math.min(r.B, Math.floor(b)))];
@@ -793,6 +794,7 @@ export function fastcarChannel(show, field) {
 
 // ---------- qualifying, before the bet ----------
 // show: qualiShow() (its q holds the times by driver).
+const liveBug = (...a) => bug(...a);
 export function qualiChannel(show) {
   const q = show.q;
   const done = (seg) => (seg.kind === 'qfinal' || seg.k == null ? q.runOrder.length : seg.kind === 'qdone' || seg.kind === 'ad' ? seg.k + 1 : seg.k);

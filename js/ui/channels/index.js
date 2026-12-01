@@ -13,12 +13,14 @@ import { broadcast as kbBroadcast, simulate as kbSimulate } from '../../sport/ki
 import { broadcast as dhBroadcast, simulate as dhSimulate } from '../../sport/dribblehoops.js';
 import { beastChannel, paddockChannel } from './beastrace.js';
 import { raceShow as brShow, paddockShow } from '../../sport/beastrace-broadcast.js';
-import { fastcarQuali, beastWho } from '../../run.js';
+import { fastcarQuali, beastWho, tvGame } from '../../run.js';
+import { postShow, withMontage } from './highlights.js';
 
 // A studio show is built once for its event and kept while that event is the sport's (one a sport): coming back to
 // the Book, or the wall being laid out again, tunes the set to the show it had rather than playing a dozen matches over.
 const STUDIOS = new Map();
-function studio(sport, seed, make) { const had = STUDIOS.get(sport); if (had?.seed === seed) return had.ch; const ch = make(seed); STUDIOS.set(sport, { seed, ch }); return ch; }
+// (a studio show comes back from each commercial break on the legacy montage, docs/HIGHLIGHTS.md HL-7)
+function studio(sport, seed, make) { const had = STUDIOS.get(sport); if (had?.seed === seed) return had.ch; const ch = withMontage(make(seed), sport); STUDIOS.set(sport, { seed, ch }); return ch; }
 export function beforeBet(run, ev, sp) {
   const seedOf = (n) => ((run.seed >>> 0) ^ Math.imul(ev.key + n, 0x9e3779b1)) >>> 0;
   if (ev.sport === 'packing') return studio('packing', seedOf(7), studioChannel);
@@ -29,16 +31,38 @@ export function beforeBet(run, ev, sp) {
   if (ev.sport === 'beast' && ev.card) return studio('beast', ev.bseed, () => paddockChannel(paddockShow(ev.bseed, ev.card), beastWho(ev)));
   return testCard(sp.name);
 }
-export function liveGame(ev, sp) {
+// What it takes to play a game on the Book's wall again (its highlights, the legacy reel): { sport, key, match, who }
+export function recOf(ev) {
+  if (!ev.match || !tvGame(ev.sport)) return null;
+  const m = ev.match, key = `${ev.sport}:${m.seed ?? m.simSeed}:${ev.key}`;
+  const who = ev.sport === 'packing' ? { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: m.records, streaks: m.streaks }
+    : ev.sport === 'fastcar' ? ev.field.map((x) => x.driver)
+    : ev.sport === 'globall' ? { clubs: ev.field.map((x) => x.club), records: m.records, forms: m.forms }
+    : ev.sport === 'beast' ? beastWho(ev) : { teams: m.teams, records: m.records, forms: m.forms };
+  return { sport: ev.sport, key, match: m, who };
+}
+// The game live from the bet; once it is over, the set stays with Paradise Sports: the post-game show (the game's
+// replays, the day's highlights from every finished game on the wall, the legacy reel; docs/HIGHLIGHTS.md HL-8).
+// run: the day's games (the Book's events).
+export const POST_AFTER = 2; // seconds the last picture of the game holds before the show
+export function liveGame(ev, sp, run = null) {
+  const ch = gameChannel(ev, sp), rec = recOf(ev); if (!rec || !ch.show) return ch;
+  let post = null;
+  const after = () => post ??= postShow(rec, (run?.fs?.book?.events || []).filter((e) => e.done && e.key !== ev.key).map(recOf).filter(Boolean), (rec.match.seed ?? rec.match.simSeed ?? 1) ^ 0x5f3759df, ch.show) || ch;
+  return { ...ch, draw(scr, sec) { if (sec < ch.total + POST_AFTER || !ev.done) return ch.draw(scr, sec); after().draw(scr, sec - ch.total - POST_AFTER); }, get post() { return post; } };
+}
+function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);
-  if (ev.sport === 'packing') return packingChannel(broadcast(ev.match), { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: ev.match.records, streaks: ev.match.streaks });
-  if (ev.sport === 'fastcar') return fastcarChannel(raceShow(ev.match), ev.field.map((x) => x.driver));
+  if (ev.sport === 'packing') return withShow(broadcast(ev.match), (bc) => packingChannel(bc, { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: ev.match.records, streaks: ev.match.streaks }));
+  if (ev.sport === 'fastcar') return withShow(raceShow(ev.match), (sh) => fastcarChannel(sh, ev.field.map((x) => x.driver)));
   // (Globall's match is kept without its plays: its seed plays them again)
-  if (ev.sport === 'globall') return globallChannel(glBroadcast({ ...ev.match, ev: glSimulate(ev.match.seed, ev.match.s, ev.match.formations).ev }), { clubs: ev.field.map((x) => x.club), records: ev.match.records, forms: ev.match.forms });
+  if (ev.sport === 'globall') return withShow(glBroadcast({ ...ev.match, ev: glSimulate(ev.match.seed, ev.match.s, ev.match.formations).ev }), (bc) => globallChannel(bc, { clubs: ev.field.map((x) => x.club), records: ev.match.records, forms: ev.match.forms }));
   // (a team game is kept without its plays, as Globall's: its seed plays them again)
   const again = (simulate) => ({ ...ev.match, ev: simulate(ev.match.seed, ev.match.s, ev.match.teams).ev }), sides = () => ({ teams: ev.match.teams, records: ev.match.records, forms: ev.match.forms });
-  if (ev.sport === 'kickball') return kickballChannel(kbBroadcast(again(kbSimulate)), sides());
-  if (ev.sport === 'dribblehoops') return dribblehoopsChannel(dhBroadcast(again(dhSimulate)), sides());
-  if (ev.sport === 'beast') return beastChannel(brShow(ev.match), beastWho(ev));
+  if (ev.sport === 'kickball') return withShow(kbBroadcast(again(kbSimulate)), (bc) => kickballChannel(bc, sides()));
+  if (ev.sport === 'dribblehoops') return withShow(dhBroadcast(again(dhSimulate)), (bc) => dribblehoopsChannel(bc, sides()));
+  if (ev.sport === 'beast') return withShow(brShow(ev.match), (sh) => beastChannel(sh, beastWho(ev)));
   return testCard(sp.name);
 }
+// a channel and the broadcast it draws (kept for the post-game show's replays: the game is not played again for them)
+const withShow = (show, make) => ({ ...make(show), show });

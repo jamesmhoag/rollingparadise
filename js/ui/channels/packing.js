@@ -638,12 +638,17 @@ export function testCard(sport) {
 // round and round. seed: which matches and which announcers.
 const ANNC = { skin: E, suit: M, legs: K, shoes: K, sleeve: M }; // (dark jackets, a white collar and a tie under the head)
 function studio(scr, s, sec, cast, line) {
+  studioSet(scr, s, sec, cast, t('tuner.packing').split(' '));
+  bottomLine(scr, t(`tv.studio.${line}`, { a: t(`packing.animal.${cast[0]}`), b: t(`packing.animal.${cast[1]}`) }));
+}
+// The studio set: the back wall, the show's screen between the two at the desk (lines on it: two at most), and the
+// anchors. Also the Paradise Sports post-game desk (ui/channels/highlights.js).
+export function studioSet(scr, s, sec, cast, lines) {
   scr.fill(K);
   studioWall(scr, sec);
   scr.rect(54, 12, 52, 32, K); scr.rect(56, 14, 48, 28, E); scr.rect(56, 14, 48, 1, H); scr.rect(56, 38, 48, 4, M); scr.tone(50, 44, 60, 3, -1, (x, y) => (x + y) % 2 === 0); // (the show's screen between them, its glow on the wall under it)
-  const words = t('tuner.packing').toUpperCase().split(' '); words.forEach((w, i) => centred(scr, w, 19 + i * 8, W));
+  lines.slice(0, 2).forEach((w, i) => centred(scr, String(w).toUpperCase().slice(0, 11), 19 + i * 8, W));
   anchors(scr, s, sec, cast, t('tv.bug').toUpperCase());
-  bottomLine(scr, t(`tv.studio.${line}`, { a: t(`packing.animal.${cast[0]}`), b: t(`packing.animal.${cast[1]}`) }));
 }
 // the studio's back wall: dark panels, each washed by the light over it (brightest at the top, falling away down the wall)
 export function studioWall(scr, sec) {
@@ -662,11 +667,18 @@ export function anchors(scr, s, sec, cast, label, labelY = 86) {
   const talker = Math.floor(s / 3.2) % 2;
   for (const i of [0, 1]) {
     const dir = i ? -1 : 1, j = place(F.talk, i ? 116 : 44, 100, dir, 3), on = talker === i;
-    if (on) { j[HF][0] += Math.round(wave(sec, 5, i) * 3) * dir; j[HF][1] += Math.round(wave(sec, 3.7, i)) * 3; j[EF][1] += Math.round(wave(sec, 3.7, i)) * 1; }
+    // turned to the camera, the tie forward: the near arm from the outer shoulder, its elbow at the side and the forearm
+    // across onto the desk; the inner arm from the inner shoulder, out past the chest to the desk (the talker's
+    // gestures with it, to the other)
+    const [nx0, ny0] = j[NECK];
+    j[EF] = [nx0 - dir * 10, ny0 + 12]; j[HF] = [nx0 - dir * 4, ny0 + 22];
+    j[EB] = [nx0 + dir * 8, ny0 + 13]; j[HB] = [nx0 + dir * 15, ny0 + 20];
+    if (on) { j[HB][0] += Math.round(wave(sec, 5, i) * 3) * dir; j[HB][1] += Math.round(wave(sec, 3.7, i)) * 3 - 2; j[EB][1] += Math.round(wave(sec, 3.7, i)); }
+    else j[HF][0] += Math.round(wave(sec, 2.1, i)) * dir; // (the listener's near hand taps the desk)
     shift(j, [HEAD], 0, on ? Math.round(wave(sec, 7, i)) : wave(sec, 1.2, i) > 0.7 ? 1 : 0); // (talking, or nodding along)
     const fj = snap(j);
     const [nx, ny] = fj[NECK], collar = (c) => { scr.rect(nx - 4, ny + 1, 9, 4, c); }; // (drawn under the head: the head sits in the collar)
-    figure(scr, fj, ANNC, 3, [], true, { kind: 'three', dir }); collar(W); scr.rect(nx - 4, ny + 4, 9, 1, H); scr.rect(nx - 1, ny + 3, 3, 9, E); scr.rect(nx + 1, ny + 3, 1, 9, S); scr.line(nx - 5, ny + 2, nx - 2, ny + 11, S, 1); scr.line(nx + 5, ny + 2, nx + 2, ny + 11, S, 1); // (the collar, the tie, the jacket's lapels) // (no head of the body's own: the animal's goes on below)
+    figure(scr, fj, ANNC, 3, [], true, { kind: 'three', dir, open: true }); collar(W); scr.rect(nx - 4, ny + 4, 9, 1, H); scr.rect(nx - 1, ny + 3, 3, 9, E); scr.rect(nx + 1, ny + 3, 1, 9, S); scr.line(nx - 5, ny + 2, nx - 2, ny + 11, S, 1); scr.line(nx + 5, ny + 2, nx + 2, ny + 11, S, 1); // (the collar, the tie, the jacket's lapels) // (no head of the body's own: the animal's goes on below)
     const hp = headFor(cast[i], fj, dir, 'talk', sec, 2), [hx, hy] = fj[HEAD];
     for (const [dx, dy, c] of hp) if (c !== K) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K);
     const has = new Set(hp.map(([dx, dy]) => `${dx},${dy}`));

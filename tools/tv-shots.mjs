@@ -7,6 +7,7 @@
 //   node tools/tv-shots.mjs fastcar cams out.png paradise   FastCar: every static camera of a track, cars along its stretch (also: race, a race's shots)
 //   node tools/tv-shots.mjs dribblehoops court out.png   DribbleHoops: a beat of each kind of play (close: its close cameras and replays)
 //   node tools/tv-shots.mjs beast race out.png         Beast Racing: every segment and camera of a Derby (also: paddock, model)
+//   node tools/tv-shots.mjs post kickball out.png 8   the Paradise Sports post-game show after a game (docs/HIGHLIGHTS.md): each part, twice
 import fs from 'node:fs'; import zlib from 'node:zlib';
 import { screen, PALETTE, TV_W, TV_H } from '../js/ui/pix.js';
 
@@ -50,6 +51,10 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
       for (const x of show.shots) { if (x.cam === 'ad' || x.cam === 'desk') continue; const k = x.from != null ? `replay:${x.cam}` : x.cam; if (seen.has(k)) continue; seen.set(k, 1); for (const u of [0.15, 0.5, 0.85]) frames.push(snapOf(ch, show.t0 + x.t0 + (x.t1 - x.t0) * u)); }
       sheet(frames, out, 6, 2); }
   }
+  else if (sport === 'post') { // the post-game show: a game of `what` (seed), finished, with a Prize Packing match and a Beast Racing race on the day
+    const H = await import('./post-show.mjs'), ch = await H.finished(what, seed), s0 = ch.total + 2.01; ch.draw(screen(TV_W, TV_H), s0);
+    for (const g of ch.post.segs) if (g.kind !== 'ad') for (let n = 0; n < 2; n++) frames.push(snapOf(ch, s0 + g.t + (g.dur * (n + 0.5)) / 2));
+    sheet(frames, out, 6, 2); }
   else if (sport === 'model') { const { modelSheet } = await import('../js/ui/athlete-sheet.js'); frames.push(...modelSheet(what)); sheet(frames, out, Number(seedArg) || 2, 4); }
   else {
     let bc, ch, studio;

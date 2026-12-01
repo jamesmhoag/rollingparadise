@@ -170,7 +170,8 @@ const ordinal = (k) => t(`tv.br.place.${Math.min(k, 3)}`, { n: k + 1 });
 
 // ---------- the race show ----------
 // show: raceShow(); who: the field ({ runners, day }), in post order.
-export function beastChannel(show, who) {
+export function beastChannel(show, who, { replay = false } = {}) {
+  const bug = (scr, sec, mode = 'live') => liveBug(scr, sec, replay && (mode === 'live' || !mode) ? 'replay' : mode); // (replay: the race shown again, in the highlights)
   const r = show.r, bs = beatSecs(), fin = r.finish, off = fin.official, winner = off[0];
   const xsAt = (bf) => runnersAt(r, bf), gapsOf = (b, order) => order.map((i, k) => k > 0 && r.P[b * r.n + order[k - 1]] - r.P[b * r.n + i] >= 3);
   const wins = up(t('tv.br.call.wins', { a: tag(who, winner) })), deskless = (scr, sec, mode) => bug(scr, sec, mode);
@@ -277,6 +278,7 @@ function paddock(scr, who, k, s, sec) {
   bar(scr, tag(who, k), up(t(`tv.br.kind.${info.kind}`)), up(s % 6.5 < 3.2 ? t('tv.br.card.rec', { jockey: info.jockey.name, starts: rec[0], wins: rec[1], places: rec[2], shows: rec[3] }) : t('tv.br.card.day', { style: t(`tv.br.style.${info.style}`), form, going: t(`tv.br.going.${GOINGS[who.day?.going | 0]}`), wind: t(`tv.br.wind.${(who.day?.wind | 0) + 1}`) })), sec);
   orderRow(scr, who, [...Array(who.runners.length).keys()]); scr.rect(2 + k * 11, 119, 10, 1, W); bug(scr, sec, 'paddock');
 }
+const liveBug = (...a) => bug(...a);
 export function paddockChannel(show, who) {
   const seedish = who.runners.reduce((n, x) => n + x.num * 7 + x.name.length, 0), cast = [ANIMALS[seedish % 12], ANIMALS[(seedish + 5) % 12]], clips = new Map();
   return {
