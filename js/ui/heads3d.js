@@ -1,0 +1,46 @@
+// The twelve animals' heads in the round, for an athlete (ui/athlete.js) seen from anywhere: from the front, from
+// behind, three-quarters on, from above. The profile heads (ui/channels/packing.js) are drawings, and a drawing faces
+// one way; these are built of the same spheres as the body, so they turn with it, are lit with it, and a raised arm
+// passes in front of them. Each is made to give the same silhouette side on as its drawing: the hog's long snout and
+// ear, the fox's ears and white jaw, the yak's horns, the moray's fan.
+//
+// A head is a list of parts in its own space (x out along the snout, y up from the top of the neck, z to its right), in
+// the body's units: ['s', [x, y, z], r, tone] a sphere; ['c', a, b, ra, rb, tone] a run of spheres from a to b; a part
+// whose first letter is doubled ('ss', 'cc') is one of a pair, drawn again on the other side (ears, eyes, horns).
+import { W, E, S, K, H } from './pix.js';
+import { vsub as sub, vnorm as nrm, vcross as crs, vdot } from '../util.js';
+
+const eye = (x, y, z, r = 0.3, tone = K) => ['ss', [x, y, z], r, tone];
+const stripes = (nx) => (Math.floor((nx + 1) * 2.4) % 2 ? W : E); // (a fly's eye, faceted)
+export const HEADS3 = {
+  owl: [['s', [0.1, 2.0, 0], 2.05, S], ['ss', [0.95, 1.95, 0.8], 1.3, E], ['ss', [1.8, 2.1, 0.82], 0.66, W], eye(2.3, 2.1, 0.84, 0.32), ['c', [1.9, 1.6, 0], [2.85, 1.1, 0], 0.44, 0.16, W], ['cc', [-0.2, 3.5, 1.1], [-0.5, 4.6, 1.55], 0.5, 0.15, S]],
+  hog: [['s', [0, 1.95, 0], 2.0, W], ['c', [1.2, 1.65, 0], [3.7, 1.35, 0], 1.4, 1.05, W], ['s', [4.25, 1.35, 0], 0.9, H], ['ss', [4.95, 1.45, 0.36], 0.24, K], ['cc', [-0.5, 3.3, 1.2], [-1.2, 4.4, 1.75], 0.72, 0.26, E], eye(1.55, 2.6, 1.3)],
+  fox: [['s', [0, 2.0, 0], 1.9, E], ['c', [1.2, 1.85, 0], [4.2, 1.25, 0], 1.1, 0.42, E], ['c', [0.3, 1.0, 0], [3.7, 0.9, 0], 1.25, 0.36, W], ['ss', [0.2, 1.2, 1.0], 1.15, W], ['s', [4.55, 1.3, 0], 0.44, K], ['cc', [-0.4, 3.3, 1.05], [-0.7, 5.3, 1.45], 0.78, 0.14, E], eye(1.5, 2.5, 1.2)],
+  ant: [['s', [0.2, 2.0, 0], 1.85, E], ['s', [1.5, 1.6, 0], 1.3, E], ['ss', [1.2, 2.35, 1.3], 0.6, S], ['cc', [2.3, 1.0, 0.55], [3.3, 0.55, 0.15], 0.36, 0.16, S], ['cc', [0.8, 3.5, 0.6], [1.4, 4.9, 1.0], 0.22, 0.2, E], ['cc', [1.4, 4.9, 1.0], [2.7, 5.3, 1.2], 0.2, 0.18, E], ['c', [0, -0.6, 0], [0, 0.8, 0], 0.6, 0.7, S]],
+  yak: [['s', [0, 2.05, 0], 2.1, E], ['c', [1.0, 1.35, 0], [3.2, 0.95, 0], 1.5, 1.15, S], ['s', [3.85, 1.0, 0], 0.78, E], ['ss', [4.45, 1.1, 0.3], 0.22, K], ['ss', [0, 0.7, 0.9], 1.3, S], ['cc', [0, 3.4, 1.3], [0.2, 4.2, 2.6], 0.42, 0.32, W], ['cc', [0.2, 4.2, 2.6], [0.9, 5.5, 2.9], 0.32, 0.1, W], eye(1.65, 2.25, 1.5, 0.28)],
+  emu: [['c', [0, -1.6, 0], [0.3, 2.2, 0], 0.6, 0.55, E], ['s', [0.6, 2.8, 0], 1.15, E], ['s', [0.3, 3.3, 0], 0.9, S], ['c', [1.4, 2.8, 0], [3.4, 2.6, 0], 0.5, 0.16, W], ['ss', [1.15, 3.0, 0.8], 0.36, W], eye(1.4, 3.0, 0.9, 0.18)],
+  olm: [['cc', [-0.5, 1.6, 0.45], [3.8, 1.3, 0.3], 1.2, 0.8, W], ['cc', [-0.9, 2.2, 1.0], [-2.0, 3.3, 1.6], 0.3, 0.26, E], ['cc', [-0.9, 2.0, 1.2], [-2.3, 2.3, 2.0], 0.3, 0.26, E], ['cc', [-0.9, 1.7, 1.2], [-2.0, 1.3, 1.9], 0.3, 0.26, E], eye(2.3, 1.95, 0.8, 0.26, E)],
+  eel: [['c', [-0.8, 1.6, 0], [3.2, 1.55, 0], 1.6, 1.1, S], ['c', [0.5, 0.7, 0], [3.5, 0.85, 0], 0.9, 0.6, S], ['c', [-1.6, 3.0, 0], [1.6, 3.2, 0], 0.55, 0.3, E], ['c', [-1.9, 3.9, 0], [0.3, 3.85, 0], 0.36, 0.3, E], ['ss', [3.45, 1.1, 0.5], 0.24, W], ['ss', [2.2, 2.05, 0.92], 0.42, W], eye(2.5, 2.05, 1.02, 0.2)],
+  cod: [['c', [-0.8, 1.8, 0], [3.0, 1.6, 0], 1.7, 1.0, E], ['c', [-0.6, 1.0, 0], [2.8, 1.0, 0], 1.4, 0.7, W], ['s', [3.7, 1.4, 0], 0.46, K], ['ss', [1.9, 2.25, 1.02], 0.46, W], eye(2.2, 2.25, 1.12, 0.22), ['c', [-1.7, 3.5, 0], [-0.2, 3.0, 0], 0.36, 0.5, E], ['c', [2.6, 0.4, 0], [2.7, -0.4, 0], 0.16, 0.14, W], ['cc', [0.4, 1.6, 1.5], [-0.6, 1.2, 1.9], 0.4, 0.2, S]],
+  bat: [['s', [0, 2.0, 0], 1.9, S], ['c', [1.2, 1.7, 0], [3.4, 1.5, 0], 1.1, 0.7, S], ['c', [3.3, 1.9, 0], [3.5, 3.4, 0], 0.46, 0.2, S], ['cc', [-0.5, 3.2, 1.1], [-1.0, 5.7, 1.9], 0.92, 0.26, S], ['cc', [-0.2, 3.5, 1.2], [-0.6, 5.0, 1.75], 0.52, 0.16, E], eye(1.35, 2.45, 1.22, 0.3, W)],
+  asp: [['cc', [-0.5, 1.9, 0.5], [3.0, 1.6, 0.25], 1.3, 0.8, S], ['c', [-0.3, 1.0, 0], [2.6, 1.0, 0], 1.0, 0.5, E], ['c', [0, -1.2, 0], [-0.3, 1.2, 0], 0.85, 0.95, E], eye(1.95, 2.3, 1.05, 0.32, W), ['c', [3.5, 1.35, 0], [4.5, 1.5, 0], 0.16, 0.14, E], ['cc', [4.5, 1.5, 0], [5.0, 1.7, 0.3], 0.14, 0.12, E]],
+  fly: [['s', [0.2, 2.0, 0], 1.5, S], ['ss', [0.9, 2.2, 1.05], 1.45, stripes], ['c', [1.6, 1.0, 0], [2.2, -0.3, 0], 0.4, 0.5, S], ['cc', [0.6, 3.4, 0.4], [1.0, 4.7, 0.7], 0.17, 0.15, K]],
+};
+// A head for athlete(): head3(animal, { turn: the head turned on the neck (radians, to its right), nod: tipped down,
+// size }) → what athlete() calls to put it on the body, with what it draws by.
+export function head3(animal, { turn = 0, nod = 0, size = 1 } = {}) {
+  const parts = HEADS3[animal] || HEADS3.owl;
+  return ({ sk, pr, z, ball, part }) => {
+    // the head's own axes: up the neck, out the way the chest faces (turned, nodded), and to its right
+    let up = nrm(sub(sk.head, sk.chest)); const d = vdot(sk.front, up);
+    let f = nrm(sub(sk.front, up.map((v) => v * d))), r = crs(f, up);
+    f = f.map((v, i) => v * Math.cos(turn) + r[i] * Math.sin(turn)); r = crs(f, up);
+    if (nod) { const f2 = f.map((v, i) => v * Math.cos(nod) - up[i] * Math.sin(nod)); up = up.map((v, i) => v * Math.cos(nod) + f[i] * Math.sin(nod)); f = f2; }
+    const base = sk.head.map((v, i) => v - up[i] * 1.9 * size), at = (p, m) => pr([0, 1, 2].map((i) => base[i] + (f[i] * p[0] + up[i] * p[1] + r[i] * p[2] * m) * size));
+    for (const pt of parts) for (const m of pt[0].length > 1 ? [1, -1] : [1]) {
+      if (pt[0][0] === 's') { const q = at(pt[1], m); ball(q[0], q[1], q[2], pt[2] * size * z, pt[3], part); continue; }
+      const a = at(pt[1], m), b = at(pt[2], m), n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 1.3));
+      for (let i = 0; i <= n; i++) { const t = i / n; ball(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, (pt[3] + (pt[4] - pt[3]) * t) * size * z, pt[5], part); }
+    }
+  };
+}

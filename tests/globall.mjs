@@ -5,7 +5,10 @@ import * as G from '../js/sport/globall.js';
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
-import { globallChannel, globallStudio, cutTo } from '../js/ui/channels/globall.js';
+import { globallChannel, globallStudio, cutTo, F as POSES } from '../js/ui/channels/globall.js';
+import { rig, athlete, BUILDS } from '../js/ui/athlete.js';
+import { head3, HEADS3 } from '../js/ui/heads3d.js';
+import { mix } from '../js/ui/pix.js';
 import { CLUBS, KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
@@ -232,6 +235,36 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   ok(kinds.includes('hl') && kinds.includes('talk') && kinds.includes('ad') && st.total === Infinity && st.cast.every((a) => ANIMALS.includes(a)), 'GB-9 the studio show: highlights, the desk, a break');
   ok([0, 1, 2, 3].every((n) => named(`tv.gl.studio.${n}`)), 'GB-9 the desk\'s lines have words');
   const scr = screen(TV_W, TV_H); for (const g of st.segs.slice(0, 8)) st.draw(scr, g.t + 0.5); }
+// TV-12: the athlete. Every pose, and the frame halfway between each pose and the next, on both builds: the bones keep
+// their length, no limb is stretched past straight or folded further than a joint goes, a knee is on the front of its
+// leg, and a body stood, knelt or sat is on the ground
+{ const names = Object.keys(POSES), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); let bones = true, joints = true, knees = true, grounded = true, n = 0;
+  for (const B of Object.values(BUILDS)) for (let i = 0; i < names.length; i++) for (const pose of [POSES[names[i]], mix(POSES[names[i]], POSES[names[(i + 1) % names.length]], 0.5)]) {
+    const sk = rig(pose, 'side', B); n++;
+    for (const g of sk.legs) { const t = dist(g.root, g.knee), s = dist(g.knee, g.ankle), reach = dist(g.root, g.ankle);
+      if (Math.abs(t - B.thigh) > 1e-6 || Math.abs(s - B.shin) > 1e-6) bones = false;
+      if (reach > B.thigh + B.shin || reach < Math.abs(B.thigh - B.shin)) joints = false;
+      const v = [g.ankle[0] - g.root[0], g.ankle[1] - g.root[1]], k = [g.knee[0] - (g.root[0] + g.ankle[0]) / 2, g.knee[1] - (g.root[1] + g.ankle[1]) / 2]; if (k[0] * -v[1] + k[1] * v[0] < -0.3) knees = false; }
+    for (const g of sk.arms) { if (Math.abs(dist(g.root, g.elbow) - B.upper) > 1e-6 || Math.abs(dist(g.elbow, g.wrist) - B.fore) > 1e-6) bones = false; if (dist(g.root, g.wrist) > B.upper + B.fore) joints = false; }
+    if (Math.max(...pose.map((p) => p[1])) > -1.2) { const low = Math.min(sk.pelvis[1] - B.glute - 0.3, ...sk.legs.flatMap((g) => [g.knee[1] - B.kneeR, g.ankle[1] - B.ankle])); if (low < -0.5) grounded = false; }
+  }
+  ok(bones, `TV-12 every bone keeps its length through ${n} poses and the frames between them`);
+  ok(joints, 'TV-12 no limb is stretched past straight');
+  ok(knees, 'TV-12 a knee is on the front of its leg: it never bends the wrong way');
+  ok(grounded, 'TV-12 a body on the ground is on it, not through it');
+  // drawn from every side, and each animal's head in the round, in the six tones; a head has its two sides
+  const scr = screen(TV_W, TV_H), look = { skin: 4, sleeve: 0, suit: 0, thigh: 3, legs: 0, shoes: 3 }; let drew = true, sizes = [];
+  for (const [i, animal] of ANIMALS.entries()) for (const yaw of [0, 0.8, Math.PI / 2, 2.4, Math.PI, -Math.PI / 2]) { scr.fill(1); athlete(scr, POSES.r1, look, { x: 80, y: 100, z: 2.9, yaw, pitch: i % 2 ? 0.3 : 0, head3: head3(animal), pat: 'stripes', accent: 1, build: Object.values(BUILDS)[i % 2] });
+    const inked = scr.px.reduce((a, c) => a + (c !== 1 ? 1 : 0), 0); if (!scr.px.every((c) => c >= 0 && c < 6) || inked < 400) drew = false; if (i === 0) sizes.push(inked); }
+  ok(drew && ANIMALS.every((a) => HEADS3[a]?.length >= 3), 'TV-12 the athlete draws from every side, with each of the twelve heads in the round');
+  ok(Math.max(...sizes) > Math.min(...sizes) * 1.15, 'TV-12 square on, the body is broader than side on'); }
+// GB-23: a goal in the studio show is seen from another camera in the ground, drawn right through in the six tones;
+// the live match keeps the stadium camera
+{ const scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H); let threw = null, differ = 0, shots = 0;
+  for (const seed of [977, 131, 262]) { const bc = G.broadcast(G.script(seed, [{ p: 0.5 }, { p: 0.5 }])), live = globallChannel(bc, { clubs: [0, 3] }), hl = globallChannel(bc, { clubs: [0, 3] }, { replay: true });
+    for (const c of G.highlights(bc)) { shots++; for (let s = c.t0; s < c.t1 && !threw; s += 0.2) { try { hl.draw(scr, s); live.draw(scr2, s); } catch (e) { threw = e.message; } if (!scr.px.every((v) => v >= 0 && v < 6)) threw ||= 'a tone'; }
+      hl.draw(scr, c.t0 + 0.1); live.draw(scr2, c.t0 + 0.1); if (scr.px.some((v, i) => v !== scr2.px[i])) differ++; } }
+  ok(shots > 0 && !threw && differ === shots, `GB-23 every highlight draws from its own camera, not the main stand's${threw ? ` (${threw})` : ''}`); }
 // GS-6: every number is in the tuner, with a hover
 for (const k of Object.keys(T)) ok(named(`tuner.globall.${k}`) && named(`help.tuner.globall.${k}`), `GS-6 ${k} is in the tuner with a hover`);
 

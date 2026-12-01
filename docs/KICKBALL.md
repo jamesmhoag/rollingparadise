@@ -207,7 +207,7 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 | KB-1 | **The roll camera**: every roll is seen from behind the roller, the standard pitch shot (out in centre field, a little to one side, looking in over the roller's shoulder at the kicker, the catcher and the umpire). The roller near and big with their back to us, the plate group smaller beyond, the next kicker on deck at the edge, the crowd behind the backstop. | Auto · Lab |
 | KB-2 | **The kick camera**: the moment the ball is kicked into play, cut to high in the stands behind home plate, the whole diamond below; it follows the ball and the runners (across a little, and up when the ball is deep). | Auto (order) · Lab |
 | KB-3 | **Cutting on a play**: from there the director cuts to one close camera for the moment of the play: the outfield for a fly and its catch, a base for a close throw (first, or the plate), the fence for a dinger; and back to high home after. A foul, a miss or a take never leaves the roll camera. | Auto (order) · Lab |
-| KB-4 | **Scale for each camera**: on the roll camera actors are big enough for every pose to read (the wind-up, the kick, the umpire's call); from high home they are a few pixels, plain, the two uniforms light and dark, the ball always visible (its shadow under it in the air); the close cameras show players in full uniform with their animal heads. | Lab |
+| KB-4 | **Scale for each camera**: on the roll camera actors are big enough for every pose to read (the wind-up, the kick, the umpire's call); from high home they are a few pixels, plain, the two uniforms light and dark, the ball always visible (its shadow under it in the air); the close cameras show players in full uniform with their animal heads, as athletes (docs/SPORTS-TV.md, TV-12: a ball player's build); the replays' cameras (KB-22) show everyone as athletes at a distance. | Lab |
 | KB-5 | **The announcers' view**: the two announcers at the desk, the field behind them bright and washed out (the lightest tones only), the players still made out where the situation has them: the fielders at their stations, the runners on their bases, the coaches and the kicker on deck. | Lab |
 | KB-6 | No cut within 2 seconds of the last except for the kick; the picture moves smoothly through a play (runners and the ball glide). | Auto · Lab |
 
@@ -224,7 +224,7 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 | KB-13 | **The base coaches** in their boxes signal every send and hold: the windmilled arm for go, both hands up for stop. | Auto (signals) · Lab |
 | KB-14 | **The dugouts**: on the field, each side's, its bench up for its own big moments; after a dinger the dugout itself, the side up off the bench and the manager at the rail. **A relief change**: the manager walks out, the roller walks off with their hands on their head, the relief roller jogs in and warms up. | Auto (order) · Lab |
 | KB-15 | **The crowd** rises on a kick into play, a catch, a play at the plate and a dinger. | Lab |
-| KB-16 | Everyone has an animal head, of the twelve, drawn as part of the body like Packing's; nobody is ever still (the roller shifting, the kicker on their toes, the kicker on deck); transitions between poses animate in a few low-res frames. | Auto (cast) · Lab |
+| KB-16 | Everyone has an animal head, of the twelve, drawn as part of the body like Packing's (in profile side on; in the round wherever someone is square to the camera or seen from another side: the roller from behind, the catcher and the umpire head on, the dugout up, the replays' cameras); nobody is ever still (the roller shifting, the kicker on their toes, the kicker on deck); transitions between poses animate in a few low-res frames. | Auto (cast) · Lab |
 
 ### The match, start to finish
 
@@ -235,7 +235,7 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 | KB-19 | **Every half inning** opens on "Kicker up!"; each new kicker walks in from the on-deck circle and is named with their spot in the order. | Auto (messages) · Lab |
 | KB-20 | **Commercials**: a break of three ads before the match and at the seventh-inning stretch; one ad at each change of sides, with the teams swapping over before it; one ad during a relief change. No ad twice running, none again until the rest have been shown. | Auto |
 | KB-21 | **The announcers' view** (KB-5) after each change of sides, briefly, and after a dinger. | Auto (order) · Lab |
-| KB-22 | **Replays**: a dinger, a double play or a play at the plate is shown again from the other camera (marked Replay) before the next kicker; the bar stays live. | Auto (order) · Lab |
+| KB-22 | **Replays**: a dinger, a double play or a play at the plate is shown again from another camera (marked Replay) before the next kicker; the bar stays live. A replay of the field is never from high behind home: a **dinger** from low behind the plate, the ball going away over the fence; a **play at the plate** from down the third-base line; a **catch in the outfield** from the fence, looking in; anything else from **beside a dugout**. The camera stands still and turns to keep the ball; the field, the fence and the stands are drawn as it sees them, and everyone on the field is an athlete at a distance (TV-12), turned as the camera sees them. The studio show's highlights (KB-17) are seen the same way. | Auto (order; every camera draws) · Lab |
 | KB-23 | The end: the last out or the winning run, the winners out and jumping, a loser sat on the grass, the result. | Auto (order) · Lab |
 
 ### On screen
@@ -291,6 +291,11 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
     left-footer to our left.
 16. **Not built yet**: a bullpen on the field (the relief roller jogs in from off screen), a pivot or tag pose of its
     own at this scale (a close play shows the stretch and the slide), and the umpire's twirled finger for a dinger.
+
+17. **The replays' cameras** are chosen by the play (a dinger, a play at the plate, a catch, anything else), one a
+    replay. Say if a long play should cut between them, or if the live play should use them too.
+18. **The uniform** is still Globall's cut (shirt, shorts, socks). Say if Kickball should have its own (long trousers, a
+    cap): the athlete takes a look per part.
 
 ## As built: the numbers the report shows
 

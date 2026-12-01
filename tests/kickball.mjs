@@ -210,6 +210,14 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
 // KB-26: about half an hour on screen
 { const lens = M.slice(0, 20).map((m) => KB.broadcast(m).total / 60), avg = sum(lens) / lens.length; ok(avg > 22 && avg < 38, `KB-26 a match runs about ${avg.toFixed(1)} minutes on screen`); }
 // KB-17: before a bet, the studio show
+// KB-22: a replay of the field is from another camera (not high behind home), drawn right through in the six tones;
+// and the whole match draws from those cameras (the TV lab's view)
+{ const scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H); let threw = null, seen = 0, differ = 0;
+  for (const seed of [5, 17, 29]) { const m = KB.simulate(seed * 71, [0, 0], [seed % 12, (seed + 3) % 12]), bc = KB.broadcast(m), ch = kickballChannel(bc, { teams: m.teams || [seed % 12, (seed + 3) % 12] }), all = kickballChannel(bc, { teams: m.teams || [seed % 12, (seed + 3) % 12] }, { cams: true });
+    for (const b of bc.beats) { if (b.scene !== 'field' || !(b.kind === 'play' || b.kind === 'replay')) continue;
+      for (let s = b.t + 0.05; s < b.t + b.dur && !threw; s += 0.3) { try { all.draw(scr, s); } catch (e) { threw = `${b.kind}: ${e.message}`; } if (!scr.px.every((v) => v >= 0 && v < 6)) threw ||= 'a tone'; }
+      if (b.replay) { seen++; ch.draw(scr, b.t + b.dur * 0.5); const still = { ...b, replay: false }; const live = kickballChannel({ ...bc, beats: bc.beats.map((x) => (x === b ? still : x)) }, { teams: [seed % 12, (seed + 3) % 12] }); live.draw(scr2, b.t + b.dur * 0.5); if (scr.px.some((v, i) => v !== scr2.px[i])) differ++; } } }
+  ok(!threw && seen > 0 && differ === seen, `KB-22 a replay of the field is from its own camera, and every play draws from them${threw ? ` (${threw})` : ''} (${differ} of ${seen})`); }
 // every beat draws right through, first frame to last (a pose reached only late in a beat would stop the set there)
 { const scr = screen(TV_W, TV_H); let threw = null;
   for (let seed = 1; seed <= 4 && !threw; seed++) { const teams = [seed % TEAMS.length, (seed + 1) % TEAMS.length], bc = KB.broadcast(KB.simulate(seed * 211, undefined, teams)), ch = kickballChannel(bc, { teams });

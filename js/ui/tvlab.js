@@ -55,18 +55,18 @@ const listBeats = (bc, more) => beats.replaceChildren(...bc.beats.map((x) => h('
 // Globall (docs/GLOBALL.md): a match (from the bet) with its beats to jump to, or the studio show (before a bet)
 let gbc = null;
 function loadGloball(kind) {
-  mode = kind; sec = 0; const a = seed % CLUBS.length, b = (a + 1 + (seed % (CLUBS.length - 1))) % CLUBS.length;
+  mode = kind === 'glcams' ? 'globall' : kind; sec = 0; const a = seed % CLUBS.length, b = (a + 1 + (seed % (CLUBS.length - 1))) % CLUBS.length;
   if (kind === 'glstudio') { main.tune(globallStudio(seed), () => sec); end = slider.max = 900; beats.replaceChildren(); return; }
   gbc = glBroadcast(glScript(seed, [{ p: fav }, { p: 1 - fav }])); end = slider.max = gbc.total;
-  main.tune(globallChannel(gbc, { clubs: [a, b], records: [CLUBS[a].w, CLUBS[b].w].map((w, i) => [w, [CLUBS[a].l, CLUBS[b].l][i]]), forms: [CLUBS[a].form, CLUBS[b].form] }), () => sec);
+  main.tune(globallChannel(gbc, { clubs: [a, b], records: [CLUBS[a].w, CLUBS[b].w].map((w, i) => [w, [CLUBS[a].l, CLUBS[b].l][i]]), forms: [CLUBS[a].form, CLUBS[b].form] }, { cams: kind === 'glcams' }), () => sec); // (glcams: the whole match from the highlights' cameras, GB-23)
   listBeats(gbc, (x) => `${x.e?.res ? ` ${x.e.res}` : ''}${x.close ? ` (${x.close})` : ''}`);
 }
 // Kickball (docs/KICKBALL.md): a match with every roll, play and change to jump to, or the studio show (before a bet)
 function loadKickball(kind) {
-  mode = kind; sec = 0; const a = seed % TEAMS.length, teams = [a, (a + 1 + (seed % (TEAMS.length - 1))) % TEAMS.length];
+  mode = kind === 'kbcams' ? 'kickball' : kind; sec = 0; const a = seed % TEAMS.length, teams = [a, (a + 1 + (seed % (TEAMS.length - 1))) % TEAMS.length];
   if (kind === 'kbstudio') { main.tune(kickballStudio(seed), () => sec); end = slider.max = 900; beats.replaceChildren(); return; }
   gbc = kbBroadcast(kbScript(seed, teams.map((team, i) => ({ p: i ? 1 - fav : fav, team })))); end = slider.max = gbc.total;
-  main.tune(kickballChannel(gbc, { teams, records: teams.map((i) => [TEAMS[i].w, TEAMS[i].l]), forms: teams.map((i) => TEAMS[i].form) }), () => sec);
+  main.tune(kickballChannel(gbc, { teams, records: teams.map((i) => [TEAMS[i].w, TEAMS[i].l]), forms: teams.map((i) => TEAMS[i].form) }, { cams: kind === 'kbcams' }), () => sec); // (kbcams: every play from the replays' cameras, KB-22)
   listBeats(gbc, (x) => `${x.cam ? `${x.cam} ` : ''}${x.e ? `${x.half ? 'bot' : 'top'} ${x.inn}  ${x.e.res}${x.e.play ? ` ${x.e.play.kind} ${x.e.play.res}` : ''}${x.e.end ? ` (${x.e.end})` : ''}` : ''}`);
 }
 const play = btnEl('Pause', () => { playing = !playing; play.textContent = playing ? 'Pause' : 'Play'; });
@@ -76,7 +76,7 @@ lab.append(h('div', { class: 'lab' },
       btnEl('Power', () => main.power(!main.on)), btnEl('Heads: outline', (e) => { HEAD_LOOK.style = HEAD_LOOK.style === 'outline' ? 'shade' : 'outline'; e.target.textContent = `Heads: ${HEAD_LOOK.style}`; }), btnEl(gl ? 'CRT off' : 'CRT on', () => { q.set('gl', gl ? '0' : '1'); location.search = q; })),
     h('div', { class: 'ctl' }, slider),
     h('div', { class: 'ctl' }, num('Seed', seed, (v) => { seed = v; load(); }), num('Favourite odds', fav, (v) => { fav = v; load(); }, { step: 0.05, min: 0.05, max: 0.95 }), btnEl('Next match', () => { seed++; load(); }), btnEl('Studio (before a bet)', () => { sec = 0; slider.max = 600; main.tune(studioChannel(seed), () => sec); }), btnEl('Match', () => load())),
-    h('div', { class: 'ctl' }, h('select', { onchange: (e) => { trackId = e.target.value; loadFastcar(mode === 'quali' ? 'quali' : 'race'); } }, ...CIRCUIT.map((id) => h('option', { value: id, text: id }))), btnEl('FastCar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('Globall: match', () => loadGloball('globall')), btnEl('Globall: studio (before a bet)', () => loadGloball('glstudio')), btnEl('Kickball: match', () => loadKickball('kickball')), btnEl('Kickball: studio (before a bet)', () => loadKickball('kbstudio')), btnEl('FastCar: race', () => loadFastcar('race'))),
+    h('div', { class: 'ctl' }, h('select', { onchange: (e) => { trackId = e.target.value; loadFastcar(mode === 'quali' ? 'quali' : 'race'); } }, ...CIRCUIT.map((id) => h('option', { value: id, text: id }))), btnEl('FastCar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('Globall: match', () => loadGloball('globall')), btnEl('Globall: studio (before a bet)', () => loadGloball('glstudio')), btnEl("Globall: the highlights' cameras", () => loadGloball('glcams')), btnEl('Kickball: match', () => loadKickball('kickball')), btnEl('Kickball: studio (before a bet)', () => loadKickball('kbstudio')), btnEl("Kickball: the replays' cameras", () => loadKickball('kbcams')), btnEl('FastCar: race', () => loadFastcar('race'))),
     readout,
     h('div', { class: 'book-wall' }, wall.map((s) => s.el))),
   beats));

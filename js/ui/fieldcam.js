@@ -1,0 +1,57 @@
+// A camera anywhere on a field, for the team sports' highlights (Globall, Kickball): the ground seen in perspective
+// from wherever the camera stands (each pixel of the picture looked up on the ground, or on whatever stands round the
+// field), and the athletes (ui/athlete.js) stood on it, each turned as that camera sees them, sized by how far off they
+// are, with their heads in the round (ui/heads3d.js). The camera is ui/pix3d.js's: x and z across the ground, y up.
+import { onScreen } from './pix3d.js';
+import { athlete, HEIGHT } from './athlete.js';
+import { head3 } from './heads3d.js';
+import { K, S, M, E, H, W, darker } from './pix.js';
+import { hash } from './channels/packing.js';
+
+// The ground and what is round it. toneAt(x, z, fp, vx, vz, se) → the ground's tone there, or −1 where the ground
+// ends (fp: how much ground one pixel covers there, across the view; (vx, vz): the way we are looking along the ground;
+// se: the sine of how steeply we look down on it: a pixel covers fp / se of ground away from us, so a line can be kept
+// whole however flat we see it); beyond(ox, oy, oz, dx, dy, dz, px, py, k) → the tone of whatever a ray from (ox, oy, oz)
+// along (dx, dy, dz) meets off the ground (a stand, a fence, the sky); a pixel covers k × the ray's t there.
+// lineHalf(): how far either side of a line's middle to paint it, for a line whose normal is (nx, nz).
+export const lineHalf = (fp, vx, vz, se, nx, nz, least = 0.09) => { const along = nx * vx + nz * vz; return Math.max(least, 0.55 * fp * Math.sqrt(1 - along * along + (along / Math.max(se, 0.05)) ** 2)); };
+export function ground(scr, c, toneAt, beyond) {
+  const { at, f, r, u, F, cx, cy } = c, w = scr.w;
+  for (let py = 0; py < scr.h; py++) for (let px = 0; px < w; px++) {
+    const a = px + 0.5 - cx, b = cy - py - 0.5, dx = f[0] * F + r[0] * a + u[0] * b, dy = f[1] * F + r[1] * a + u[1] * b, dz = f[2] * F + r[2] * a + u[2] * b;
+    let tone = -1;
+    const dl = Math.hypot(dx, dy, dz), gl = Math.hypot(dx, dz) || 1;
+    if (dy < -1e-6) { const t = -at[1] / dy; tone = toneAt(at[0] + dx * t, at[2] + dz * t, (t * dl) / F, dx / gl, dz / gl, -dy / dl); }
+    scr.px[py * w + px] = tone >= 0 ? tone : beyond(at[0], at[1], at[2], dx, dy, dz, px, py, dl / F);
+  }
+}
+// One athlete stood on the ground at (x, z), facing along `heading` ([x, z]); unit: how long one of the body's units
+// is in the world. o: athlete()'s own (build, pat, accent), animal, up (off the ground), headTurn. → its depth, or
+// null when it is behind the camera or out of the picture
+export function stood(scr, c, x, z, heading, unit, pose, look, o = {}) {
+  const s = onScreen(c, [x, (o.up || 0), z]); if (!s) return null;
+  const zoom = (c.F * unit) / s[2]; if (zoom < 0.2 || s[0] < -30 * zoom || s[0] > scr.w + 30 * zoom || s[1] < -4 || s[1] > scr.h + HEIGHT * zoom) return null;
+  const tx = c.at[0] - x, tz = c.at[2] - z, tl = Math.hypot(tx, tz) || 1, hl = Math.hypot(heading[0], heading[1]) || 1, hx = heading[0] / hl, hz = heading[1] / hl, rl = Math.hypot(c.r[0], c.r[2]) || 1;
+  const yaw = Math.atan2((hx * tx + hz * tz) / tl, (hx * c.r[0] + hz * c.r[2]) / rl), pitch = Math.atan2(c.at[1] - HEIGHT * unit * 0.5, tl);
+  if (o.shadow !== false && !o.up) scr.toneEllipse(Math.round(s[0]) + 1, Math.round(s[1]) + 1, Math.max(2, Math.round(4.5 * zoom)), Math.max(1, Math.round(4 * zoom * Math.sin(pitch))), 1);
+  athlete(scr, pose, look, { ...o, x: Math.round(s[0]), y: Math.round(s[1]), z: zoom, yaw, pitch, plane: 'side', head3: head3(o.animal, { turn: o.headTurn || 0, size: 1.3 }) });
+  return s[2];
+}
+// One of a crowd in a stand, as a ray meets it: along: how far along the stand, h: how high up it (metres); far: too far
+// off to make anyone out (a speckle); light: the colours they wear; lively(r) → whether this one is on their feet now.
+// Each is a head and shoulders in their row, the dark of the stand between them.
+export function crowd(along, h, far, px, py, light, lively, sec) {
+  if (far) { const r = hash(px * 7 + py * 131 + Math.floor(along / 3)); return r < 0.5 ? K : r < 0.82 ? S : r < 0.95 ? M : light ? H : E; }
+  const row = Math.floor(h / 0.95), a = along / 0.85 + (row % 2) * 0.5, col = Math.floor(a), r = hash(row * 613 + col * 31 + 5);
+  const u = a - col - 0.5, v = h / 0.95 - row - (lively(r) && Math.sin(sec * (7 + r * 5) + r * 9) > 0 ? 0.14 : 0);
+  const c = r < 0.3 ? S : r < 0.62 ? M : r < 0.9 ? (light ? H : E) : light ? W : H;
+  return u * u + (v - 0.7) * (v - 0.7) < 0.07 ? c : v < 0.46 && v > 0 && Math.abs(u) < 0.38 ? darker(c, 1) : K;
+}
+// Everything stood on a field, drawn far to near. cast(): a list; .add(depth, draw); .ball(at, radius, put): a ball
+// in the air at `at` ([x, y, z]), its shadow under it, drawn by put(x, y, r) in its turn; .flush() draws them all.
+export function cast(scr, c) {
+  const list = [];
+  return { add(depth, draw) { list.push([depth, draw]); },
+    ball(at, radius, put) { const s = onScreen(c, at), sh = onScreen(c, [at[0], 0, at[2]]); if (s) list.push([s[2], () => { if (sh) scr.tone(Math.round(sh[0]) - 1, Math.round(sh[1]), 3, 1, 1); put(Math.round(s[0]), Math.round(s[1]), Math.max(1, Math.round((c.F * radius) / s[2]))); }]); },
+    flush() { for (const [, draw] of list.sort((a, b) => b[0] - a[0])) draw(); } };
+}

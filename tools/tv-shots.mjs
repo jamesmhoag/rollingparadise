@@ -1,0 +1,41 @@
+// Stills off the Sports Book's TV, without a browser: draws moments of a broadcast (or any picture drawn on a
+// ui/pix.js screen) and writes them as one PNG contact sheet, each frame scaled up, in the six tones.
+//   node tools/tv-shots.mjs globall close out.png      every close-up of a Globall match (seed 7), a few frames each
+//   node tools/tv-shots.mjs kickball roll out.png      Kickball's roll camera, and so on: the second word is a scene
+//   node tools/tv-shots.mjs globall hl out.png         highlights as the studio show replays them
+//   node tools/tv-shots.mjs model globall out.png      the athlete's model sheet: every view, and the poses
+import fs from 'node:fs'; import zlib from 'node:zlib';
+import { screen, PALETTE, TV_W, TV_H } from '../js/ui/pix.js';
+
+const RGB = Object.values(PALETTE).map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+const crc = (() => { const T = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; }); return (buf) => { let c = ~0; for (const b of buf) c = T[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; }; })();
+function chunk(type, data) { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const body = Buffer.concat([Buffer.from(type), data]), c = Buffer.alloc(4); c.writeUInt32BE(crc(body)); return Buffer.concat([len, body, c]); }
+// frames: screens of one size; cols a row; z: how much each pixel is scaled up
+export function sheet(frames, file, cols = 4, z = 3) {
+  const fw = frames[0].w, fh = frames[0].h, gap = 4, rows = Math.ceil(frames.length / cols), w = cols * (fw * z + gap) + gap, h = rows * (fh * z + gap) + gap;
+  const raw = Buffer.alloc((w * 3 + 1) * h, 24);
+  for (let y = 0; y < h; y++) raw[y * (w * 3 + 1)] = 0;
+  frames.forEach((f, n) => { const ox = gap + (n % cols) * (fw * z + gap), oy = gap + Math.floor(n / cols) * (fh * z + gap);
+    for (let y = 0; y < fh * z; y++) for (let x = 0; x < fw * z; x++) { const c = RGB[f.px[Math.floor(y / z) * fw + Math.floor(x / z)]] || [255, 0, 255], i = (oy + y) * (w * 3 + 1) + 1 + (ox + x) * 3; raw[i] = c[0]; raw[i + 1] = c[1]; raw[i + 2] = c[2]; } });
+  const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2;
+  fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+  return file;
+}
+const snapOf = (ch, sec) => { const s = screen(TV_W, TV_H); ch.draw(s, sec); return s; };
+
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
+  const [sport = 'globall', what = 'close', out = 'shots.png', seedArg = '7', perArg = '4'] = process.argv.slice(2), seed = Number(seedArg), per = Number(perArg);
+  const frames = [];
+  if (sport === 'model') { const { modelSheet } = await import('../js/ui/athlete-sheet.js'); frames.push(...modelSheet(what)); sheet(frames, out, Number(seedArg) || 2, 4); }
+  else {
+    let bc, ch, studio;
+    if (sport === 'globall') { const G = await import('../js/sport/globall.js'), C = await import('../js/ui/channels/globall.js'); bc = G.broadcast(G.script(seed, [{ p: 0.6 }, { p: 0.4 }])); ch = C.globallChannel(bc, { clubs: [seed % 12, (seed + 5) % 12] }); studio = () => C.globallStudio(seed); }
+    else { const K = await import('../js/sport/kickball.js'), C = await import('../js/ui/channels/kickball.js'); const teams = [seed % 12, (seed + 5) % 12]; bc = K.broadcast(K.script(seed, teams.map((team, i) => ({ p: i ? 0.4 : 0.6, team })))); ch = C.kickballChannel(bc, { teams }); studio = () => C.kickballStudio(seed); }
+    if (what === 'hl') { const st = studio(); for (const g of st.segs.filter((x) => x.kind === 'hl').slice(0, 6)) for (let n = 0; n < per; n++) frames.push(snapOf(st, g.t + ((n + 0.5) * g.dur) / per)); }
+    else { const seen = new Map();
+      for (const b of bc.beats) { const key = what === 'close' ? (b.scene === 'close' || b.scene === 'final' || b.scene === 'kickoff' || b.scene === 'net' || b.scene === 'pens' || b.scene === 'dugout' ? `${b.scene}:${b.close || b.cam || ''}:${b.how || ''}` : null) : b.scene === what ? `${b.kind}:${b.e?.res || ''}:${b.phase || ''}` : null;
+        if (!key || (seen.get(key) || 0) >= 1) continue; seen.set(key, 1); for (let n = 0; n < per; n++) frames.push(snapOf(ch, b.t + ((n + 0.5) * b.dur) / per)); } }
+    sheet(frames.slice(0, 64), out, per, 3);
+  }
+  console.log(`${frames.length} frames → ${out}`);
+}
