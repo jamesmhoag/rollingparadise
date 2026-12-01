@@ -13,7 +13,7 @@ import { TEAMS, ORDER } from '../../content/teams.js';
 import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine } from './packing.js';
-import { sides, sprite, closeBack, drawAt, RUN, cycle, ball as bigBall, card, spray, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
+import { sides, sprite, closeBack, drawAt, RUN, cycle, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn } from '../fieldcam.js';
 import { RNG, clamp } from '../../util.js';
@@ -32,10 +32,16 @@ const P = {
   reach: pose('2,-18 1,-15 0,-9 3,-14 7,-15 3,-13 7,-13 3,-5 5,0 -2,-5 -4,0'), // the stretch for a throw
   mitt: pose('0,-19 0,-16 0,-9 -2,-17 -1,-21 2,-17 1,-21 1,-5 1,0 -1,-5 -1,0'), // both hands up under a fly
   toss: pose('1,-19 1,-16 0,-9 -2,-13 -4,-15 4,-15 8,-13 1,-5 2,0 -1,-5 -3,0'), // a throw let go
+  hook: pose('-8,-10 -6,-8 0,-3 -7,-4 -10,-1 -4,-10 -2,-14 4,-8 2,-2 5,-2 11,-1'), // a slide, feet first: one foot out for the base, the other knee up
+  headfirst: pose('9,-4 6,-3 0,-2 9,-3 13,-3 10,-2 15,-1 -5,-2 -9,-3 -5,-1 -10,-1'), // a slide, head first: a hand out for the base, under the tag
+  tag: pose('4,-14 3,-12 0,-8 3,-9 6,-5 4,-8 9,-4 3,-4 5,0 -2,-4 -4,0'), // the ball brought down on a runner
+  ram: pose('6,-13 4,-12 0,-8 5,-9 8,-8 5,-8 9,-6 3,-4 5,0 -3,-4 -6,0'), // shoulder down, into the catcher
+  flat: pose('-9,-3 -6,-3 0,-2 -6,-1 -9,0 -4,-4 -2,-6 4,-4 6,0 4,-2 9,-1'), // on their back in the dirt
+  pump: pose('1,-19 1,-16 0,-9 -2,-13 -3,-10 3,-17 5,-22 2,-5 4,0 -2,-5 -4,-1'), // a fist up, on the run
 };
 // (the umpire: a light shirt over black, to stand out against the backstop)
 const REF = { skin: H, sleeve: H, suit: H, thigh: K, legs: K, shoes: K };
-const WALK = cycle(['r1', 'r2', 'r3', 'r4'], 6), BOUNCE = (q) => (Math.floor(q * 3) % 2 ? 'ready2' : 'stand'), CHEER = (q) => (Math.floor(q * 4) % 2 ? 'leap' : 'wide');
+const WALK = cycle(['r1', 'r2', 'r3', 'r4'], 6), TROT = cycle(['r1', 'r2', 'r3', 'r4'], 8), BOUNCE = (q) => (Math.floor(q * 3) % 2 ? 'ready2' : 'stand'), CHEER = (q) => (Math.floor(q * 4) % 2 ? 'leap' : 'wide');
 
 // ---------- the match's people ----------
 // who: { teams: [two team indexes], records, forms }. The home side changes tone if both wear the same.
@@ -157,7 +163,7 @@ function changeBeat(scr, b, k, sec, sd, cast) {
 const HY = 110, VK = 100, VD = 95, SCL = 1.35, TW = 228, TH = 152, PX = 34, PY = 28, STANDS = 9;
 const proj = (x, y) => { const w = y / (y + VD); return [80 + x * SCL * (1 - w), HY - VK * w, 1 - w]; };
 // where the field is dirt: round the plate, the roller's strip, the base paths and the infield's arc
-const dirtAt = (x, y) => { const a = Math.abs(x); return Math.hypot(x, y) < 13 || Math.hypot(x, y - 40) < 5 || (Math.hypot(x, y - 40) < 58 && a + Math.abs(y - KB.BASES[1][1]) >= KB.BASES[1][1] - 9 && y > a - 9); };
+const dirtAt = KB.onDirt;
 let TEX = null, TEX_FOR = 0;
 function texture(fence) {
   if (TEX && TEX_FOR === fence) return TEX;
@@ -222,40 +228,55 @@ function tracks(p) {
   TRACKS.set(p, out); return out;
 }
 const along = (keys, tt) => { let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= tt) i++; const a = keys[i], b = keys[i + 1]; return !b || tt <= a[0] ? a[1] : mid(a[1], b[1], clamp((tt - a[0]) / (b[0] - a[0]), 0, 1)); };
-const DUGOUT = [[-60, 8], [60, 8]], COACH = { 1: [52, 30], 3: [-52, 30] }, DECK = [[-24, -4], [24, -4]];
-// a runner through a play → [x, y, moving, sliding] (gone to the dugout once out or home)
-function runnerIn(r, tt, kt, p) {
-  let at = KB.BASES[r.from], moving = false, slide = false;
-  for (const g of r.legs) {
-    if (tt < g.t0) break;
-    const u = clamp((tt - g.t0) / Math.max(0.01, g.t1 - g.t0), 0, 1) * (g.part ?? 1); at = mid(KB.BASES[g.a], KB.BASES[g.b % 4], u); moving = tt < g.t1;
-    slide = moving && g.b >= 2 && g.t1 - tt < 0.3 && p.calls.some((c) => c.id === r.id && c.base === g.b);
-  }
-  const done = r.out ? r.out.t + 0.4 : r.home != null ? r.home : null;
-  if (done != null && tt > done) { at = mid(at, DUGOUT[kt], clamp((tt - done) / 3, 0, 1)); moving = true; slide = false; }
-  return [at[0], at[1], moving, slide];
+const DUGOUT = KB.DUGOUTS, COACH = { 1: [52, 30], 3: [-52, 30] }, DECK = [[-24, -4], [24, -4]];
+// a runner as the high camera has them: the sprite for what they are doing (sport/kickball.js's runnerAt)
+const SMALL = { kick: 'kick', stand: 'stand', hook: 'hook', dive: 'reach', charge: 'lunge', down: 'slide' }, PACE = { run: 8, trot: 5, walk: 4 };
+// where everyone in the field is once a play is over: where it left them, then (back0 on) to where they throw the ball
+// back from, and to their own places
+function homeward(p, tr, pos, back0, tt) {
+  if (back0 == null) return along(tr[pos], tt);
+  const keys = [[back0, along(tr[pos], back0)]], push = (at, b) => keys.push([Math.max(back0 + at, keys.at(-1)[0] + 0.05), b]);
+  for (const g of p.back) { if (g.by === pos && pos !== 'R') push(g.t1 - 0.1, g.b); if (g.from === pos) push(g.t0, g.a); }
+  push(keys.at(-1)[0] - back0 + 1.5, KB.STATION[pos]);
+  return along(keys, tt);
+}
+// the ball on its way back to the roller, tau seconds after it starts back → [x, y, h]
+function ballBack(p, tau) {
+  const g = p.back.findLast((x) => x.t0 <= tau); if (!g) return [...(p.back[0]?.a || p.held.at), 1.2];
+  const u = clamp((tau - g.t0) / Math.max(0.01, g.t1 - g.t0), 0, 1), at = mid(g.a, g.b, u);
+  return [at[0], at[1], 1.2 + Math.sin(Math.PI * u) * g.h];
 }
 const step = (sec, n) => (Math.floor(sec * 8 + n) % 2 ? 'run1' : 'run2');
 function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
   const kt = b.kt, ft = 1 - kt, e = b.e, p = e?.play && !e.play.foul ? e.play : null, s = k * b.dur, A = [];
-  const tt = b.pt ? lerp(b.pt[0], b.pt[1], k) : 0, live = b.kind === 'play' || b.kind === 'replay';
+  const tt = b.pt ? lerp(b.pt[0], b.pt[1], k) : 0, live = b.kind === 'play' || b.kind === 'replay' || b.kind === 'settle', back0 = b.kind === 'settle' ? b.back0 : null;
+  const bounce = (n) => (Math.floor(sec * 5 + n) % 2 ? 'jump' : 'up');
   const put = (x, y, key, dir, look, id = -1, go = null) => A.push({ x, y, key, dir, look, id, go });
   const facing = (x, to) => (to[0] >= x ? 1 : -1);
   let ball = null;
   const stations = (team, rl, u = 1, from = null) => { for (const pos of ORDER) { const st = KB.STATION[pos], at = from ? mid(from, st, u) : st; put(at[0], at[1], u < 1 ? step(sec, pos.length) : 'stand', from ? facing(from[0], st) : 1, sd.small[team], idOf(pos, rl)); } };
   const onBase = (on) => on.forEach((id, i) => { if (id >= 0) put(KB.BASES[i + 1][0], KB.BASES[i + 1][1] - 1, 'stand', 1, sd.small[kt]); });
   if (live && p) {
-    const tr = tracks(p); ball = ballIn(p, tt);
+    const tr = tracks(p), dug = DUGOUT[kt]; ball = back0 != null ? ballBack(p, tt - back0) : ballIn(p, tt);
     for (const pos of ORDER) {
-      const at = along(tr[pos], tt), nx = along(tr[pos], tt + 0.2), mv = Math.hypot(nx[0] - at[0], nx[1] - at[1]) > 0.4;
-      const mine = pos === p.by, got = mine && Math.abs(tt - p.tf) < 0.35, thr = p.ball.some((g) => g.kind === 'throw' && g.from === pos && Math.abs(tt - g.t0) < 0.25);
+      const at = homeward(p, tr, pos, back0, tt), nx = homeward(p, tr, pos, back0, tt + 0.2), mv = Math.hypot(nx[0] - at[0], nx[1] - at[1]) > 0.4;
+      const mine = pos === p.by, got = mine && Math.abs(tt - p.tf) < 0.35, thr = p.ball.some((g) => g.kind === 'throw' && g.from === pos && Math.abs(tt - g.t0) < 0.25) || (back0 != null && p.back.some((g) => g.from === pos && Math.abs(tt - back0 - g.t0) < 0.25));
       put(at[0], at[1], got ? (p.dive ? 'dive' : p.res === 'caught' ? 'jump' : 'lunge') : thr ? 'point' : mv ? step(sec, pos.length) : 'stand', mv ? facing(at[0], nx) : facing(at[0], [ball[0], 0]), sd.small[ft], idOf(pos, e.rl), mv ? [nx[0] - at[0], nx[1] - at[1]] : null);
     }
-    for (const r of p.runners) { const [x, y, mv, sl] = runnerIn(r, tt, kt, p), nx = runnerIn(r, tt + 0.15, kt, p); put(x, y - 1, r.from === 0 && tt < 0.3 ? 'kick' : sl ? 'slide' : mv ? step(sec, r.id) : 'stand', x < 0 || (y > 60 && x <= 2) ? -1 : 1, sd.small[kt], r.id, mv && Math.hypot(nx[0] - x, nx[1] - y) > 0.2 ? [nx[0] - x, nx[1] - y] : null); }
+    for (const r of p.runners) {
+      const stay = b.win?.id === r.id, w = KB.runnerAt(p, r, tt, dug, stay); if (w.how === 'gone') continue;
+      const a = KB.runnerAt(p, r, tt - 0.15, dug, stay).at, n = KB.runnerAt(p, r, tt + 0.15, dug, stay).at, d = [n[0] - a[0], n[1] - a[1]], mv = Math.hypot(d[0], d[1]) > 0.2, dir = mv ? (d[0] >= 0 ? 1 : -1) : w.at[0] < 0 ? -1 : 1;
+      const key = SMALL[w.how] || (w.how === 'pump' ? (b.lifts?.[r.id] === 'add' ? 'up' : bounce(r.id)) : !mv ? (stay && r.home != null && tt > r.home ? bounce(r.id) : 'stand') : Math.floor(sec * PACE[w.how] + r.id) % 2 ? 'run1' : 'run2');
+      put(w.at[0], w.at[1] - 1, key, key === 'reach' ? -dir : dir, sd.small[kt], r.id, mv ? d : null);
+    }
+    // the winning run: the bench out to the plate to meet it, at once if nothing can stop it, else once it is in
+    if (b.win && !b.replay) { const from = b.win.sure ? Math.max(0.6, b.win.t - 3) : b.win.t + 0.4;
+      for (let n = 0; n < 7 && tt > from; n++) { const u = clamp((tt - from - n * 0.12) / 2.2, 0, 1), to = [4 + Math.cos(n * 0.9) * 6, -5 + Math.sin(n * 0.9) * 4], at = mid(dug, to, u); put(at[0], at[1], u < 1 ? step(sec, n) : bounce(n), facing(at[0], to), sd.small[kt], (n + 3) % 8, u < 1 ? [to[0] - dug[0], to[1] - dug[1]] : null); } }
   } else if (b.move === 'take') { stations(1, 8, clamp(k * 1.3, 0, 1), DUGOUT[1]); }
   else if (b.move === 'swap') { // one side jogs in, the other out
-    const u = clamp(k * 1.2, 0, 1), was = ft, now = kt;
-    for (const pos of ORDER) { const at = mid(KB.STATION[pos], DUGOUT[was], u); put(at[0], at[1], step(sec, pos.length), facing(at[0], DUGOUT[was]), sd.small[was]); }
+    const u = clamp(k * 1.2, 0, 1), was = ft, now = kt, tr = p ? tracks(p) : null, t1 = p ? p.end + 2.1 : 0; // (from where the last play left them)
+    for (const pos of ORDER) { const at = mid(tr ? along(tr[pos], t1) : KB.STATION[pos], DUGOUT[was], u); put(at[0], at[1], step(sec, pos.length), facing(at[0], DUGOUT[was]), sd.small[was]); }
+    for (const r of p ? p.runners : []) { const w = KB.runnerAt(p, r, t1 + u * 3, DUGOUT[now]); if (w.how !== 'gone' && u < 1) { const at = w.how === 'walk' ? w.at : mid(w.at, DUGOUT[now], u); put(at[0], at[1], step(sec, r.id), facing(at[0], DUGOUT[now]), sd.small[now]); } }
     stations(now, 8, u * 0.6, DUGOUT[now]);
   } else {
     stations(ft, b.rl);
@@ -263,11 +284,10 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
       const u = clamp(k * 1.15, 0, 1), ids = [e.who, ...e.on], was = [0, 1, 2, 3];
       ids.forEach((id, i) => { if (id < 0) return; const to = i === 0 ? 1 : e.after.on.indexOf(id) + 1 || 4, at = mid(KB.BASES[was[i]], KB.BASES[to % 4], to === was[i] ? 0 : u); put(at[0], at[1] - 1, to !== was[i] && u < 1 ? step(sec, i) : 'stand', 1, sd.small[kt]); });
     } else onBase(b.on);
-    ball = b.move === 'settle' && p ? (() => { const from = ballIn(p, p.end + 0.6), at = mid(from, KB.STATION.R, clamp(k * 1.6, 0, 1)); return [at[0], at[1], Math.sin(Math.PI * clamp(k * 1.6, 0, 1)) * 5 + 1.2]; })() : null;
   }
   // the umpire behind the plate, the base coaches in their boxes (windmilling a runner on, or both hands up), the kicker on deck
   put(0, -11, 'stand', 1, { suit: K, legs: K, head: H });
-  if (!b.move || b.move === 'walk' || b.move === 'settle') {
+  if (!b.move || b.move === 'walk') {
     for (const c of [1, 3]) { const sig = live && p ? p.sig.filter((x) => x.coach === c && x.t <= tt && tt - x.t < 1.2).at(-1) : null; put(COACH[c][0], COACH[c][1], sig ? (sig.go ? (Math.floor(sec * 8) % 2 ? 'up' : 'point') : 'jump') : 'stand', c === 1 ? -1 : 1, sd.small[kt]); }
     put(DECK[kt][0], DECK[kt][1], 'stand', kt ? -1 : 1, sd.small[kt]);
   }
@@ -323,7 +343,7 @@ function field3(scr, b, sec, sd, cast, A, ball, p) {
   for (const a of A) {
     const team = teamOf(a.look), x = a.x, z = -a.y, s = onScreen(c, [x, 0, z]); if (!s) continue;
     const who = team < 0 ? official(cast.ump) : kit(sd, team, a.id >= 0 ? a.id : 0), go = a.go ? [a.go[0], -a.go[1]] : a.key === 'stand' || a.key === 'jump' ? [bw[0] - x, bw[1] - z] : [a.dir, 0];
-    list.add(s[2], () => stood(scr, c, x, z, go, FT, a.key === 'point' ? P.toss : a.key === 'jump' && a.id >= 0 ? P.mitt : verbPose(a.key, sec, a.id + team * 9 + 20), who.look, { animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball }));
+    list.add(s[2], () => stood(scr, c, x, z, go, FT, a.key === 'point' ? P.toss : a.key === 'hook' ? P.hook : a.key === 'reach' ? P.headfirst : a.key === 'jump' && a.id >= 0 && team !== b.kt ? P.mitt : verbPose(a.key, sec, a.id + team * 9 + 20), who.look, { animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball }));
   }
   list.ball([bw[0], ball[2] + 0.8, bw[1]], 0.75, (x, y, r) => bigBall(scr, x, y, r)); list.flush();
 }
@@ -336,22 +356,80 @@ function dirt(scr, bx) {
   scr.tone(0, 54, SW, 2, 1); scr.rect(0, FEET - 2, SW, 1, W);
   scr.rect(bx - 6, FEET - 3, 13, 4, W); scr.rect(bx - 6, FEET + 1, 13, 1, E); scr.rect(bx + 6, FEET - 2, 1, 4, H);
 }
-// a close play at a base: the runner in from the left, the throw from the right, the umpire's call behind
+// the side's bench, out and jumping round the plate (from: when they get there)
+function mob(scr, s, sec, sd, team, from, skip) {
+  [[3, 58, 0], [6, 132, 1], [1, 34, 2], [5, 152, 3]].forEach(([id, x, n]) => { if (id === skip) id = 7;
+    const u = clamp((s - from - n * 0.15) / 0.9, 0, 1), side = x < 100 ? -1 : 1, px = lerp(x + side * 90, x, u);
+    drawAt(scr, u < 1 ? RUN : CHEER, s + n * 0.3, px, -side, kit(sd, team, id), sec, u < 1 ? { as: 'run' } : { view: 'front', as: 'flexFront', lift: Math.round(Math.max(0, wave(sec, 8, n * 1.7)) * 8) }); });
+}
+// A close play at a base: the runner in from the left, the fielder on the bag, the umpire's call behind. At first the
+// kicker runs through the bag. Anywhere else they slide: feet first on a force or ahead of the throw (one foot out for
+// the base, the other knee up), head first under a tag (a hand out for it, the ball coming down on them). At the plate
+// with the catcher holding the ball and no force, no slide: shoulder down and into them, the ball jarred loose or not.
 function baseCam(scr, b, k, sec, sd, cast) {
   const c = b.c, e = b.e, kt = e.kt, ft = 1 - kt, s = k * b.dur, at = b.at - b.pt[0] + 0.0001, safe = !!c.safe, home = c.base === 4, first = c.base === 1 && c.how === 'force';
+  const me = kit(sd, kt, c.id), them = kit(sd, ft, idOf(home ? 'C' : KB.coverOf(c.base, null, 0), e.rl)), v = 78, x0 = 96 - v * at, called = s > at + (c.charge ? 0.5 : 0.25);
   closeBack(scr, sec, b.hype, b.cheer, sd, 0); dirt(scr, 100);
-  const ump = s > at + 0.25 ? (safe ? P.safe : 'whistle') : 'ready2';
-  drawAt(scr, ump, s, 140, -1, official(cast.ump), sec, { scale: 2, y: FEET - 20, big: 1, view: s > at + 0.25 ? 'front' : null, as: s > at + 0.25 ? 'flexFront' : 'stand' });
-  // the throw: in before the runner if they are out, after if they are safe
-  const tb = at + (safe ? 0.22 : -0.12), f = clamp((s - (tb - 0.5)) / 0.5, 0, 1), cover = idOf(home ? 'C' : KB.coverOf(c.base, null, 0), e.rl);
-  const fj = drawAt(scr, [[0, 'ready'], [tb - 0.25, P.reach], [tb + 0.3, P.reach], [tb + 0.6, 'stand']], s, 106, -1, kit(sd, ft, cover), sec, { as: 'stand' });
+  drawAt(scr, called ? (safe ? P.safe : 'whistle') : 'ready2', s, 140, -1, official(cast.ump), sec, { scale: 2, y: FEET - 20, big: 1, view: called ? 'front' : null, as: called ? 'flexFront' : 'stand' });
+  const won = b.win && safe && !b.replay ? at + 0.7 : null;
+  if (c.charge) { // the catcher has it, set in front of the plate; the runner does not slide
+    const hit = s >= at, q = s - at, back = hit ? Math.min(safe ? 30 : 6, q * 50) : 0;
+    const fj = drawAt(scr, [[0, 'crouch'], [at, 'crouch'], [at + 0.15, safe ? 'land' : 'crouch'], [at + 0.7, safe ? 'sat' : 'hold']], s, 106 + back, -1, them, sec, { as: safe && hit ? 'sitHead' : 'stand' });
+    if (!safe || !hit) bigBall(scr, fj[6][0], fj[6][1], 3); else if (q < 1.2) bigBall(scr, Math.round(112 + q * 46), Math.round(88 - Math.sin(Math.min(1, q / 1.1) * Math.PI) * 44 + q * 22), 3); // (… or it is out of their hands and away)
+    const rx = hit ? (safe ? 92 + Math.min(8, Math.max(0, q - 0.5) * 16) : 92 - Math.min(12, q * 40)) : Math.min(92, x0 + v * s);
+    drawAt(scr, safe ? [[0, RUN], [at - 0.25, RUN], [at - 0.1, P.ram], [at + 0.3, P.ram], [at + 0.55, 'step1'], [at + 0.9, P.pump], [at + 1.4, 'roar2']] : [[0, RUN], [at - 0.25, RUN], [at - 0.1, P.ram], [at + 0.12, P.ram], [at + 0.4, P.flat]], s, rx, 1, me, sec, { as: !safe && q > 0.3 ? 'slideBack' : 'run' });
+    burst(scr, 100, FEET - 26, q / 0.4);
+    if (won != null) mob(scr, s, sec, sd, kt, won, c.id);
+    return;
+  }
+  // the throw: in before the runner if they are out (well before, for a tag), after if they are safe (but waiting, if they got in under it)
+  const tag = c.how === 'tag', slide = first ? null : KB.slideOf(c, c.id), tb = at + (c.under ? -0.2 : safe ? 0.22 : tag ? -0.3 : -0.12), f = clamp((s - (tb - 0.5)) / 0.5, 0, 1);
+  const fj = drawAt(scr, tag ? [[0, 'ready'], [tb - 0.25, P.reach], [tb + 0.05, P.reach], [Math.max(tb + 0.2, at + (c.under ? 0.12 : -0.02)), P.tag], [at + 0.6, P.tag], [at + 0.9, 'stand']] : [[0, 'ready'], [tb - 0.25, P.reach], [tb + 0.3, P.reach], [tb + 0.6, 'stand']], s, 115, -1, them, sec, { as: 'stand' });
   if (s > tb - 0.5 && s < tb) bigBall(scr, Math.round(lerp(170, fj[6][0], f)), Math.round(lerp(40, fj[6][1], f) - Math.sin(Math.PI * f) * 6), 3);
   else if (s >= tb) bigBall(scr, fj[6][0], fj[6][1], 3);
-  // the runner: through the bag at first, sliding in anywhere else
-  const v = 78, x0 = 96 - v * at, rx = x0 + v * Math.min(s, first || safe ? s : at) + (first ? 0 : 0), stop = !first && s > at - 0.25;
-  const anim = first ? RUN : [[0, RUN], [at - 0.3, RUN], [at - 0.2, 'drop'], [at - 0.05, 'kneel'], [at + 0.15, 'slideBack'], [at + 0.9, safe ? 'roar2' : 'squat']];
-  const x = first ? rx : Math.min(rx, 92);
-  if (x < SW + 20) { const j = drawAt(scr, anim, s, x, 1, kit(sd, kt, c.id), sec, { as: stop ? 'slideBack' : 'run' }); if (stop && s < at + 0.2) spray(scr, j[8][0], s, 1); }
+  if (first) { const x = x0 + v * s; if (x < SW + 20) drawAt(scr, RUN, s, x, 1, me, sec, { as: 'run' }); return; } // (through the bag)
+  // down a stride out, and in: the foot (or the hand) on the base as it is called
+  const dive = slide === 'dive', reach = dive ? 15 : 11, end = 100 - reach, down = s > at - 0.3, x = Math.min(x0 + v * s, end);
+  const up = at + 0.9, anim = dive ? [[0, RUN], [at - 0.4, RUN], [at - 0.28, P.ram], [at - 0.12, P.headfirst], [up, P.headfirst], [up + 0.4, safe ? (won != null ? 'roar2' : 'kneel') : 'squat']] : [[0, RUN], [at - 0.4, RUN], [at - 0.25, 'drop'], [at - 0.1, P.hook], [up, P.hook], [up + 0.4, safe ? 'roar2' : 'squat']];
+  const j = drawAt(scr, anim, s, x, 1, me, sec, { as: down && s < up + 0.2 ? (dive ? 'flat' : 'slideBack') : 'run' });
+  if (down && s < at + 0.25) spray(scr, j[2][0] - 4, s, 1);
+  if (won != null) mob(scr, s, sec, sd, kt, won, c.id);
+}
+// A run across the plate with nobody to stop it (b.id: whose; b.at: when). They run across and pump a fist: one fist on
+// the way by for a run that adds on, up off the ground and roaring for one that ties it or takes the lead. A dinger is
+// trotted home. The run that wins the game: the bench is there round the plate (out at once, nothing can stop it), and
+// they trot in, jump and stomp on it.
+function homeCam(scr, b, k, sec, sd) {
+  const e = b.e, kt = e.kt, s = k * b.dur, at = b.at - b.pt[0], lift = b.lifts[b.id], trot = KB.homeHow(e.play, e.play.runners.find((r) => r.id === b.id)) === 'trot', win = lift === 'win', big = win || lift === 'lead' || lift === 'tie';
+  const v = trot || win ? 44 : 78, q = s - at, me = kit(sd, kt, b.id), go = trot || win ? TROT : RUN;
+  closeBack(scr, sec, b.hype, kt, sd, 0); dirt(scr, 100);
+  if (win) { // … the leap onto the plate, and everyone on them
+    const x = q < -0.35 ? 100 + v * (q + 0.35) - 14 : q < 0 ? lerp(86, 100, (q + 0.35) / 0.35) : 100, up = q > -0.35 && q < 0 ? Math.round(Math.sin(((q + 0.35) / 0.35) * Math.PI) * 14) : q > 0.5 ? Math.round(Math.max(0, wave(sec, 8, 0)) * 8) : 0;
+    mob(scr, s + 9, sec, sd, kt, 0, b.id);
+    drawAt(scr, [[0, go], [at - 0.4, go], [at - 0.3, 'leap'], [at - 0.05, 'leap'], [at + 0.05, 'land'], [at + 0.45, 'land'], [at + 0.6, CHEER]], s, x, 1, me, sec, { lift: up, view: q > 0.5 ? 'front' : null, as: q > 0.5 ? 'flexFront' : 'run' });
+    burst(scr, 100, FEET - 4, q / 0.35); if (q > 0 && q < 0.4) spray(scr, 100, s, 1), spray(scr, 100, s, -1);
+    return;
+  }
+  // (a team-mate waiting behind the plate: the next kicker, a hand out)
+  drawAt(scr, q > 0.2 && big ? CHEER : 'ready2', s, 146, -1, kit(sd, kt, (b.id + 4) % 8), sec, { as: 'stand', lift: q > 0.2 && big ? Math.round(Math.max(0, wave(sec, 8, 1)) * 5) : 0 });
+  const x = q < 0 ? 100 + v * q : 100 + (big ? 22 * Math.min(1, q / 0.6) : trot ? 40 * q : 20 * q + 58 * Math.min(q, 0.7) * (1 - Math.min(q, 0.7) / 1.4));
+  const anim = big ? [[0, go], [at, go], [at + 0.15, P.pump], [at + 0.35, 'leap'], [at + 0.7, 'leap'], [at + 0.85, 'roar1'], [at + 1.3, 'roar2']] : [[0, go], [at - 0.05, go], [at + 0.1, P.pump], [at + 0.6, P.pump], [at + 0.8, go]];
+  drawAt(scr, anim, s, x, 1, me, sec, { as: 'run', lift: big && q > 0.3 && q < 0.75 ? Math.round(Math.sin(((q - 0.3) / 0.45) * Math.PI) * (lift === 'lead' ? 12 : 8)) : 0 });
+  if (lift === 'lead') burst(scr, 122, FEET - 30, (q - 0.3) / 0.45);
+}
+// while the ball is on its way back: the roller on the strip, taking the throw in (from the side it comes from)
+function getBall(scr, b, k, sec, sd) {
+  const e = b.e, s = k * b.dur, ft = 1 - e.kt, side = (b.from ?? e.play.held.at)[0] < 0 ? -1 : 1, at = 0.95, f = clamp(s / at, 0, 1);
+  closeBack(scr, sec, b.hype, -1, sd, 0); scr.rect(62, FEET + 1, 36, 2, W); scr.rect(62, FEET + 3, 36, 1, E);
+  const j = drawAt(scr, [[0, 'ready2'], [at - 0.4, 'ready2'], [at - 0.15, P.mitt], [at + 0.15, P.mitt], [at + 0.45, 'hold'], [at + 0.9, 'stand']], s, 80, side, kit(sd, ft, e.rl), sec, { as: 'stand' });
+  const hx = Math.round((j[4][0] + j[6][0]) / 2), hy = Math.min(j[4][1], j[6][1]) - 2;
+  bigBall(scr, Math.round(lerp(80 + side * 96, hx, f)), Math.round(lerp(34, hy, f) - Math.sin(Math.PI * f) * 14), 3);
+}
+// … or the next kicker, on their way to the plate
+function nextUp(scr, b, k, sec, sd) {
+  const s = k * b.dur, kt = b.e.kt;
+  closeBack(scr, sec, b.hype, kt, sd, s * 14);
+  drawAt(scr, [[0, WALK], [1.3, WALK], [1.5, 'ready2'], [1.75, 'fists']], s, 60 + Math.min(s, 1.4) * 18, 1, kit(sd, kt, b.next.who), sec, { as: 'stand' });
 }
 // a fly run down in the outfield: under it, hands up, in; or the dive
 // (an outfield close-up's moment: the play, how far into the shot we are, and when the ball comes down in it)
@@ -391,7 +469,8 @@ function finalUp(scr, b, k, sec, sd) {
   drawAt(scr, 'sat', sec, 134, -1, kit(sd, l, 2), sec, { scale: 2.2, y: FEET - 14, as: 'sitHead' });
   for (const [id, x, ph] of [[3, 44, 0], [0, 90, 1.7]]) drawAt(scr, (q) => (Math.sin(q * 7 + ph) > 0 ? 'leap' : 'wide'), sec, x, 1, kit(sd, w, id), sec, { lift: Math.round(Math.max(0, Math.sin(sec * 7 + ph)) * 10), view: 'front', as: 'flexFront' });
 }
-function closeUp(scr, b, k, sec, sd, cast) { return b.cam === 'catch' ? catchCam(scr, b, k, sec, sd) : b.cam === 'fence' ? fenceCam(scr, b, k, sec, sd) : baseCam(scr, b, k, sec, sd, cast); }
+const CLOSE = { catch: catchCam, fence: fenceCam, base: baseCam, home: homeCam, getball: getBall, nextup: nextUp };
+function closeUp(scr, b, k, sec, sd, cast) { return CLOSE[b.cam](scr, b, k, sec, sd, cast); }
 
 // ---------- the bar, the cards, the desk ----------
 // The score bar along the top: both sides and their runs, the inning (an arrow up for the top, down for the bottom),

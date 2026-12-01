@@ -20,6 +20,7 @@ for (let n = 1; n <= N; n++) {
     if (p.took) { add('hits'); add(`took.${p.took}`); S.ob++; S.tb += p.took; if (p.res === 'dinger') S.hr++; }
     if (p.dp) add('dp'); if (p.sac) add('sac'); if (p.err) add('err');
     for (const r of p.runners) if (r.out && r.from > 0) add(`out.${r.out.how}`);
+    for (const r of p.runners) if (r.end === 4) add(`home.${KB.homeHow(p, r)}`); for (const c of p.calls) if (c.charge) add(c.safe ? 'jar' : 'held'); add(`back.${p.back.length}`);
   }
   if (n <= 40) mins.push(KB.broadcast(m).total / 60);
 }
@@ -29,6 +30,7 @@ console.log(`runs a match ${per('runs')}; hits ${per('hits')} (singles ${per('to
 console.log(`rolls ${per('rolls')}, kickers ${per('pa')}: balls ${per('res.ball')}, called strikes ${per('res.called')}, misses ${per('res.miss')}, fouls ${per('res.foul')} (caught ${per('res.foulout')}), in play ${per('res.play')}`);
 console.log(`kicks: square ${per('q.square')}, a step off ${per('q.off')}, hooked ${per('q.hook')}, weak ${per('q.weak')}; the delivery read on ${((sum.read / (sum.rolls - sum['res.ball'] - sum['res.called'])) * 100).toFixed(0)}% of kicks; hits of balls in play: ${Object.keys(byQ).map((q) => `${q} ${(byQ[q].h / byQ[q].n).toFixed(2)}`).join(', ')}`);
 console.log(`walks ${per('end.walk')}, strikeouts ${per('end.k')}; caught ${per('res2.caught')}; double plays ${per('dp')}, sac flies ${per('sac')}, errors ${per('err')}; runners out: forced ${per('out.force')}, tagged ${per('out.tag')}, doubled off ${per('out.doubled')}`);
+console.log(`runs home: at a run ${per('home.clear')}, at a trot ${per('home.trot')}, sliding ${per('home.slide')}, off the catcher ${per('home.charge')}; into the catcher ${((sum.jar || 0) + (sum.held || 0)) / N} a match, the ball jarred loose ${per('jar')}; the ball back to the roller: carried ${per('back.0')}, one throw ${per('back.1')}, by the cut-off ${per('back.2')}`);
 console.log(`in play: ${['fly', 'liner', 'grounder', 'bunt', 'slice', 'pop', 'dribbler'].map((k) => `${k} ${per(`kind.${k}`)}`).join(', ')}`);
 console.log(`relief changes ${per('relief')}; extra innings ${pc('extras')}; the visitors win ${pc('away')}; won by two or more ${pc('by2')}, by five or more ${pc('by5')} (either side)`);
 console.log('by spot in the order (on base, slugging, dingers a match, strikeouts):');

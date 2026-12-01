@@ -147,9 +147,10 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   const before = run.purse, ticket = R.settleWatched(run, ev.key);
   ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.settleWatched(run, ev.key) === null, 'TV-10 watched to the end it settles once, with the TV\'s winner'); }
 { const field = [{ p: 0.5, win: 0.5, team: 3, mk: { runs2: { real: 0.3 }, runs5: { real: 0.08 } } }, { p: 0.5, win: 0.5, team: 8 }];
-  for (const [market, real] of [['win', 0.5], ['runs2', 0.3], ['runs5', 0.08]]) {
-    let hits = 0; const n = 200; for (let s = 1; s <= n; s++) { const m = KB.script(s * 7919, field, { pick: 0, market }); if (KB.kickHit(m, 0, market)) hits++; }
-    ok(Math.abs(hits / n - real) < 0.09, `KS-3 ${market} comes in about as often as its odds say (${hits}/${n} against ${real})`);
+  const chances = KB.kickChances(field.map((x) => KB.strengthOf(x.win)), 99, 500, [3, 8])[0]; // (what the Book works its odds from: the same matches, sampled)
+  for (const market of ['win', 'runs2', 'runs5']) {
+    const real = chances[market]; let hits = 0; const n = 200; for (let s = 1; s <= n; s++) { const m = KB.script(s * 7919, field, { pick: 0, market }); if (KB.kickHit(m, 0, market)) hits++; }
+    ok(Math.abs(hits / n - real) < 0.09, `KS-3 ${market} comes in about as often as its odds say (${hits}/${n} against ${real.toFixed(2)})`);
   }
   const ch = KB.kickChances([0, 0], 5, 120);
   ok(ch.every((c) => c.win >= c.runs2 && c.runs2 >= c.runs5 && c.runs5 > 0) && Math.abs(ch[0].win + ch[1].win - 1) < 1e-9, 'KS-2 to win, to win by two or more, to win by five or more: each rarer than the last'); }
@@ -183,7 +184,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   { const winds = B.filter((b) => b.kind === 'roll').map((b) => b.wind.toFixed(1)), travel = [0, 1, 2].map((v) => B.find((b) => b.kind === 'roll' && b.e.speed === v)?.travel);
     ok(new Set(winds).size > 8 && travel[0] > travel[1] && travel[1] > travel[2], 'KB-7, KB-8 rolls wait a varied time, and slow, moderate and fast take visibly different times'); }
   const close = B.filter((b) => b.scene === 'close');
-  ok(B.every((b, i) => b.scene !== 'close' || b.replay || (B[i - 1].scene === 'field' && B[i - 1].dur >= 2 - 1e-6)) && close.every((b) => ['catch', 'base', 'fence'].includes(b.cam) && (b.replay || b.dur >= 2 - 1e-6)) && ['base', 'fence'].every((c) => close.some((b) => b.cam === c)), 'KB-3, KB-6 close cameras for a base and the fence, never a cut inside two seconds');
+  ok(B.every((b, i) => b.scene !== 'close' || b.replay || (B[i - 1].scene === 'field' && B[i - 1].dur >= 2 - 1e-6)) && close.every((b) => ['catch', 'base', 'fence', 'home', 'getball', 'nextup'].includes(b.cam) && (b.replay || b.dur >= 2 - 1e-6)) && ['base', 'fence'].every((c) => close.some((b) => b.cam === c)), 'KB-3, KB-6 close cameras for a base and the fence, never a cut inside two seconds');
   ok(B.filter((b) => b.kind === 'play' && b.cam === 'fence').every((b) => b.e.play.res === 'dinger') && B.filter((b) => b.kind === 'play' && b.cam === 'catch').every((b) => b.e.play.res === 'caught'), 'KB-3 the fence for a dinger, the outfield for a catch');
   // KB-20: commercials
   const ads = B.filter((b) => b.kind === 'ad'), all = ads.flatMap((b) => b.ads), sides = m.ev.filter((e) => e.act === 'side').length, changes = m.ev.filter((e) => e.act === 'change').length;
@@ -227,6 +228,40 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   ok(kinds.includes('hl') && kinds.includes('talk') && kinds.includes('ad') && st.total === Infinity && st.cast.every((a) => ANIMALS.includes(a)), 'KB-17 the studio show: highlights, the desk, a break');
   ok([0, 1, 2, 3].every((n) => named(`tv.kb.studio.${n}`)), 'KB-17 the desk\'s lines have words');
   const scr = screen(TV_W, TV_H); for (const g of st.segs.slice(0, 8)) st.draw(scr, g.t + 0.5); }
+// KR-33 … KR-37: round the bases, through first and the plate, the charge at the catcher, the slides, the ball back
+{ let jump = 0, off = 0, grass = 0, third = 0, through = 0, charges = 0, jars = 0, bad = 0, backs = 0, hows = new Set(), slides = new Set();
+  for (const m of M.slice(0, 30)) for (const e of m.ev) { if (e.act !== 'roll' || e.res !== 'play') continue; const p = e.play;
+    for (const c of p.calls) { if (c.charge) { charges++; if (c.base !== 4 || c.how === 'force') bad++; if (c.safe) { jars++; if (c.how !== 'jar' || !p.jar) bad++; } } else if (c.base > 1 && c.how !== 'caught') slides.add(KB.slideOf(c, c.id)); if (c.how === 'force' && c.base > 1 && KB.slideOf(c, c.id) !== 'hook') bad++; if (c.under && KB.slideOf(c, c.id) !== 'dive') bad++; }
+    if (p.back.length) { backs++; const g = p.back.at(-1); if (g.to !== 'R' || g.b.join() !== KB.STATION.R.join() || p.back[0].a.join() !== p.held.at.join() || !p.back.every((x, i) => x.t1 > x.t0 && (!i || x.t0 > p.back[i - 1].t1) && [...x.a, ...x.b].every(Number.isFinite))) bad++; } else if (p.held.pos !== 'R') bad++;
+    for (const r of p.runners) { if (r.end === 4) hows.add(KB.homeHow(p, r)); let prev = null;
+      for (let tt = 0; tt < p.end + 5; tt += 0.05) { const w = KB.runnerAt(p, r, tt, KB.DUGOUTS[e.kt]); if (prev && Math.hypot(w.at[0] - prev[0], w.at[1] - prev[1]) > 2.2) jump++; prev = w.at;
+        if (w.how !== 'run' && w.how !== 'trot') continue; const i = r.legs.findLastIndex((g) => g.t0 <= tt), g = r.legs[i]; if (!g) continue;
+        if (g.b === 1 && r.from === 0 && Math.hypot(w.at[0] - KB.BASES[1][0], w.at[1] - KB.BASES[1][1]) > 5 && w.at[0] > KB.BASES[1][0]) through++;
+        if (g.a === 3 && i > 0 && g.t0 - r.legs[i - 1].t1 < 0.25) { third++; if (!KB.onDirt(...w.at)) grass++; } else if (g.b < 4 && !KB.onDirt(...w.at)) off++; } } }
+  ok(jump === 0, `KR-33 a runner's path never jumps (${jump})`);
+  ok(off === 0 && grass > third * 0.1 && grass < third * 0.6, `KR-33 round the bases on the dirt, but for the bend out of third onto the grass (${off} off it; ${grass} of ${third} out of third)`);
+  ok(through > 100, `KR-34 the kicker runs through first (${through})`);
+  ok(['trot', 'clear', 'slide', 'charge'].every((h) => hows.has(h)), `KR-35 home at a trot, at a run, sliding, or into the catcher (${[...hows]})`);
+  ok(charges > 10 && jars > 0 && jars < charges * 0.4 && bad === 0, `KR-35 the catcher holding it and no force: the runner goes into them, and now and then it comes loose (${jars} of ${charges}; ${bad} wrong)`);
+  ok(slides.has('hook') && slides.has('dive') && slides.size === 2, 'KR-36 slides are feet first or head first');
+  ok(backs > 500, `KR-37 the ball goes back to the roller by hand, from whoever ended up with it (${backs})`); }
+// KB-28 … KB-31: the run across the plate, the bench for the winning run, the ball back before the next roll
+{ let bad = 0, homes = 0, readies = new Set(), lifts = new Set(), wins = 0, two = 0;
+  for (const m of M.slice(0, 30)) { const B = KB.broadcast(m).beats, last = m.ev.findLast((e) => e.act === 'roll');
+    B.forEach((b, i) => {
+      if (b.kind === 'play' && b.pt[0] === 0) { const p = b.e.play; for (const v of Object.values(b.lifts)) lifts.add(v);
+        const j = B.findIndex((x, n) => n > i && x.kind !== 'play'), shots = B.slice(i, j), nx = B[j]; if (shots.filter((x) => x.scene === 'close').length > 2) bad++; if (shots.filter((x) => x.scene === 'close').length === 2) two++;
+        if (Object.values(b.lifts).includes('win') !== !!b.win || (b.win && b.e !== last)) bad++;
+        if (b.win) { wins++; const r = p.runners.find((x) => x.id === b.win.id); if (b.win.sure !== ['trot', 'clear'].includes(KB.homeHow(p, r)) || nx.kind !== 'final') bad++; }
+        else if (nx.kind !== 'settle' || nx.pt[0] !== shots.at(-1).pt[1]) bad++; }
+      if (b.cam === 'home') { homes++; const r = b.e.play.runners.find((x) => x.id === b.id); if (!r || r.end !== 4 || !['trot', 'clear'].includes(KB.homeHow(b.e.play, r))) bad++; }
+      if (b.kind === 'settle' && !b.retire) { const nx = B.slice(i + 1, i + 3).find((x) => x.kind === 'replay' || x.kind === 'ready'); if (!nx || b.back0 == null || b.dur < 2 - 1e-6) bad++; if (nx?.kind === 'ready') { readies.add(nx.cam); if (b.e.play.back.length && b.e.play.back.at(-1).t1 > b.dur && nx.cam !== 'getball') bad++; } }
+      if (b.kind === 'settle' && b.retire && (b.back0 != null || B[i + 1].kind === 'ready')) bad++;
+      if (b.kind === 'swap' && b.e && b.e.after.outs < 3) bad++; }); }
+  ok(bad === 0 && homes > 20 && two > 0, `KB-28, KB-31 a run across the plate has its close-up, two close cameras a play at most (${bad} wrong, ${homes} at the plate)`);
+  ok(['add', 'tie', 'lead'].every((v) => lifts.has(v)) && KB.liftOf(3, 2, false) === 'lead' && KB.liftOf(3, 2, true) === 'win' && KB.liftOf(2, 2, true) === 'tie' && KB.liftOf(4, 2, true) === 'add', `KB-28 a run adds on, ties it, takes the lead or wins it (${[...lifts]})`);
+  ok(wins > 0, `KB-29 the winning run in the last of the ninth brings the bench out (${wins})`);
+  ok(readies.has('getball') && readies.has('nextup'), 'KB-30 after a play the ball goes back: a replay, the roller taking it, or the next kicker, then the roll camera'); }
 // KS-6: every number is in the tuner, with a hover
 for (const k of Object.keys(T)) ok(named(`tuner.kickball.${k}`) && named(`help.tuner.kickball.${k}`), `KS-6 ${k} is in the tuner with a hover`);
 ok(named('tuner.kickball') && named('tuner.kickball.about'), 'KS-6 the tuner has a Kickball section');

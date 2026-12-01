@@ -228,6 +228,8 @@ export const SPR = {
   dive: ['hh......', 'hhsssppk', '.......k'],
   point: ['.hh..', '.hhss', 'ssss.', 'ssss.', '.ss..', '.pp..', '.kk..', '.kk..', '.kk..'],
   up: ['...s', '.hhs', '.hhs', 'ssss', 'ssss', '.ss.', '.pp.', '.kk.', '.kk.', '.kk.'],
+  hook: ['........', 'hh...k..', 'hhs.pk..', '.sssppkk'], // (a slide, feet first: one foot out for the base, the other knee up)
+  reach: ['.hh......', 'shhsssppk', '........k'], // (a slide, head first: a hand out for the base)
 };
 // (outlined in black, a pixel out, like every figure on the TV)
 export function sprite(scr, key, x, y, dir, look) {
@@ -664,7 +666,7 @@ function speedLines(scr, s, v) {
   }
 }
 // an impact burst: rays out from a point, for the big moment
-function burst(scr, cx, cy, k) {
+export function burst(scr, cx, cy, k) {
   if (k <= 0 || k >= 1) return;
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * Math.PI * 2 + hash(i) * 0.2, r0 = 12 + k * 14, r1 = r0 + 30 + hash(i + 9) * 40;

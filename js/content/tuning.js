@@ -378,6 +378,7 @@ export const TUNING = {
     throwArm: 16, // … and how much more the strongest
     release: 0.55, // seconds to get a throw away
     tag: 0.25, // seconds a tag takes (a force takes none)
+    jar: 0.15, // chance a runner charging the catcher at the plate jars the ball loose (and is safe)
     bang: 0.1, // how close a force has to be for the umpire's call to go either way (seconds)
     tryFor: 0.25, // how far behind the runner a fielder still throws (seconds)
     cutDist: 105, // a throw longer than this goes through the cut-off, unless there is no time
