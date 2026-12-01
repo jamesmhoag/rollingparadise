@@ -13,6 +13,10 @@ for (let k = 1; k <= N; k++) {
     if (e.act === 'run') add('runs'); if (e.act === 'back' || (e.act === 'face' && e.back)) add('backs'); if (e.act === 'out') add('outs'); if (e.act === 'throwin') add('throws');
     if (e.s0 && ['run', 'pass', 'face', 'back', 'shot'].includes(e.act)) add(e.s0.mk >= 0 ? 'marked' : 'free');
     if (e.act === 'corner') add('corners');
+    if (e.act === 'back') { add('backs'); if (e.recycle) add('recycles'); }
+    if (e.cross && e.act !== 'corner') { add('crosses'); if (e.res === 'intercept') add('crossesCut'); }
+    if (e.quick) add('dfquick');
+    if (e.act === 'card') add(`card.${e.card}`);
     if (e.act === 'pass' || (e.act === 'face' && e.c === 'pass')) { add('passes'); if (e.res === 'pass') add('passes.made'); }
     if (e.act === 'shot' && e.s0) add(`angle.${G.ANGLES[G.angleOf(e.s0.y)]}`);
     if (e.act === 'face') { add('faceoffs'); add(`face.${e.res}`); }
@@ -27,6 +31,8 @@ console.log(`shots ${per('shots')}: goals ${per('shot.goal')}, saved ${(((sum['s
 console.log(`passes ${per('passes')} (${per('passes.made')} found their man); shots by angle ${G.ANGLES.map((a) => `${a} ${per(`angle.${a}`)}`).join(', ')}`);
 console.log(`unmarked runs ${per('runs')}; balls back to the man behind ${per('backs')}; plays made under a mark ${(((sum.marked || 0) / ((sum.marked || 0) + (sum.free || 0))) * 100).toFixed(0)}%; shots straight off a beaten mark ${per('snaps')} (goals ${per('snaps.goal')}); pokes out of play ${per('outs')} (throw-ins ${per('throws')})`);
 console.log(`formations (sides): ${Object.keys(forms).sort().map((f) => `${f} ${forms[f]}`).join(', ')}`);
+console.log(`balls back ${per('backs')} (${per('recycles')} kept in the other half), defenders' quick balls ${per('dfquick')}, crosses ${per('crosses')} (${per('crossesCut')} cut out)`);
+console.log(`cards: yellow ${per('card.yellow')}, second yellow ${per('card.second')}, straight red ${per('card.red')}`);
 console.log(`corners ${per('corners')}; faceoffs ${per('faceoffs')} (tackled ${per('face.tackled')}, poked ${per('face.poked')}, dodged ${per('face.dodged')})`);
 console.log(`settled in normal time ${pc('end.reg')}, in extra time ${pc('end.et')}, on penalties ${pc('end.pens')}; the first club wins ${pc('club0')}`);
 console.log(`goals in normal time: ${Object.keys(goals).sort((a, b) => a - b).map((g) => `${g}: ${goals[g]}`).join('  ')}`);

@@ -221,6 +221,8 @@ export const SPR = {
   kick: ['.hh..', '.hh..', 'sss..', 'sss..', '.ss..', '.pp..', '.k.k.', '.k..k', '.k...'],
   slide: ['.......', 'hh.....', 'hh.....', 'ssssppk', '.....kk'],
   stumble: ['.......', '..hh...', '..hhss.', '.sssss.', '..spp..', '.k...k.', 'k.....k'],
+  low: ['......', '.hh...', '.hhss.', 'sssss.', '.spp..', 'k...k.', 'k...k.'],
+  poke: ['.hh....', '.hh....', 'sss....', 'sss....', '.ss....', '.pp....', '.k.kkk.', 'k......'],
   lunge: ['.hh...', '.hh...', 'sss...', '.ss...', '.ss...', '.pp...', '.k..k.', '.k...k', 'k.....'],
   jump: ['s.hh.s', 's.hh.s', '.ssss.', '..ss..', '..ss..', '..pp..', '..kk..', '.k..k.', '......', '......'],
   dive: ['hh......', 'hhsssppk', '.......k'],
@@ -280,6 +282,7 @@ function keysOf(bc) {
 // players start, turn or stop together. The man on the ball, his marker and whoever the ball is going to are on time:
 // their lag fades away as the play comes to them and back in as it leaves.
 function players(b, k, sec, ballNow, ctx) {
+  if (ctx.mo && ctx.i != null) return ctx.mo.at(ctx.i, k, sec).ps;
   const e = b.e, s0 = e?.s0 || b.s0, ph = b.ph, { key, prev, next, prev2 } = ctx;
   const inPlay = (st, team, i) => !!st && ((st.team === team && st.who === i) || (st.team !== team && st.mk === i));
   const at = (n, u) => {
@@ -323,10 +326,199 @@ function reaction(e, team, i, x, y, k, sec, ph, ballNow, scorer) {
   if (i === 0) return { x, y: y + (ballNow[1] - y) * 0.7, spr: e.dive && k < 0.45 ? 'dive' : 'slide', dir: fwd };
   return { x, y, spr: r < 0.25 && k > 0.3 ? 'slide' : r < 0.55 ? 'stumble' : 'stand', dir: r < 0.5 ? -fwd : fwd };
 }
+// ---------- how the 22 move on the stadium camera ----------
+// Everyone on the pitch moves as a body does: up to a top speed, getting there and pulling up over a stride or two (a
+// jog to hold the shape, a sprint for whoever the play is about: the man going to the ball, the marker closing in). So
+// a side that has just lost the ball gets back only as fast as legs allow, and the new man on the ball does not wait
+// for them. Each player holds a place in their side's shape through the play (the curve through its keys, above) and,
+// without the ball, picks up the attacker nearest that place, goal side of him (zone marking), never straying more
+// than a tether from it. The man on the ball is on it: knocking it ahead and running onto it at speed, holding it
+// close under a mark. The marker comes in at whatever angle he was coming from and stays at that angle; a faceoff
+// starts with both low over the ball, the carrier between his marker and it, and then its move plays out where the ball
+// was: a tackle slides through that spot and on (with the ball if it won it, without if the ball had gone), a poke
+// lunges at it and, missed, leaves the poker off balance.
+// Worked out a frame at a time (MOVE_FPS a second of screen) from the first play after a cut, the same every time.
+const MOVE_FPS = 15, V_JOG = 6, V_SPRINT = 10.5, ACC = 30, YU = 62, ZONE = 14, TETHER = 9, BOX = 0.35;
+export const BOX_OUT = BOX; // (how far into a faceoff the box-out lasts before its move: ballAt holds the ball till then)
+const PINNED_RATE = 14, MARK_GAP = 2.4, GOAL_SIDE = 0.5, CURVE_IN = 0.8; // (CURVE_IN: how hard a marker curves his run to come in goal side) // (GOAL_SIDE: how fast a marker works round goal side of his man, radians a second)
+const _gs = 0; // (how far off the carrier a marker stands: two bodies, not one) // (how quickly a man the play puts somewhere gets there: a stride, not a jump)
+// the curve through a beat's keys for player n at u, each reacting a moment late by their own measure (lag)
+function baseAt(ctx, n, u) {
+  const { key, prev, next, prev2 } = ctx, team = n < 11 ? 0 : 1, i = n % 11, tr = key.L?.[team].trait[i], [a0, a1] = key.st || [];
+  const inPlay = (st) => !!st && ((st.team === team && st.who === i) || (st.team !== team && st.mk === i));
+  const free = (inPlay(a0) ? 0 : 1) * (1 - u) + (inPlay(a1) ? 0 : 1) * u, tt = u * key.dur - (tr ? tr.lag * free : 0);
+  if (tt < 0 && prev && prev.A.length === key.A.length) return curve(prev, prev2, key, n, clamp(1 + tt / prev.dur, 0, 1), prev.dur);
+  return curve(key, prev, next, n, clamp(tt / key.dur, 0, 1), key.dur);
+}
+const PASSY = new Set(['pass', 'back', 'goalkick', 'throwin', 'free', 'roll', 'corner', 'shot', 'out', 'flight', 'settle']);
+// One beat's frames, run on from the state the last one left (st: { x, y, vx, vy, ang, down } per player, y in pitch
+// units ×YU), or from everyone at their places. → frames: per frame each player's x, y (pitch), sprite and facing, and
+// the ball as drawn (it differs from the camera's ball in a dribble and a box-out).
+function beatFrames(b, ctx, st) {
+  const N = Math.max(1, Math.ceil(b.dur * MOVE_FPS)), dt = b.dur / N, e = b.e, s0 = e?.s0, s1 = e?.s1 || s0, off = b.off || [[], []];
+  const gone = (n) => off[n < 11 ? 0 : 1].includes(n % 11), id = (team, who) => (team == null || who == null || who < 0 ? -1 : team * 11 + who);
+  const c0 = s0 ? id(s0.team, s0.who) : -1, m0 = s0 && s0.mk >= 0 ? id(1 - s0.team, s0.mk) : -1;
+  const handed = s1 && s0 && (s1.team !== s0.team || s1.who !== s0.who), r = handed ? id(s1.team, s1.who) : -1;
+  const m1 = s1 && s1.mk >= 0 ? id(1 - s1.team, s1.mk) : -1, defTeam = s0 ? 1 - s0.team : -1;
+  const face = e?.act === 'face', passy = PASSY.has(b.kind) || (face && ['pass', 'intercept', 'offside', 'poked'].includes(e.res)) || b.kind === 'back';
+  const loose = b.kind === 'loose', card = b.kind === 'card', react = b.kind === 'goalreact', shot = b.kind === 'shot';
+  const kickAt = face ? BOX : 0, kickEnd = kickAt + 0.18;
+  const ballP = (u) => ballAt(b, clamp(u, 0, 1), ctx);
+  const frames = [];
+  if (!st) st = Array.from({ length: 22 }, (_, n) => { const p = baseAt(ctx, n, 0); return { x: p[0], y: p[1] * YU, vx: 0, vy: 0, ang: null, down: 0 }; });
+  // where the slide or the poke goes: from where the marker stands at the box-out's end, through where the ball was
+  const scorer = react ? id(e.team, e.who) : -1;
+  for (let f = 0; f <= N; f++) {
+    const u = f / N, P = ballP(u), Pn = ballP(u + 0.04), bdx = Pn[0] - P[0], bdy = (Pn[1] - P[1]) * YU, bsp = Math.hypot(bdx, bdy) / (0.04 * b.dur), bl = Math.hypot(bdx, bdy) || 1;
+    const bdir = bsp > 0.5 ? [bdx / bl, bdy / bl] : [s0 ? (GL.attacksRight(s0.team, b.ph) ? 1 : -1) : 1, 0];
+    let ball = [P[0], P[1], P[2]];
+    // the frame as it stands
+    const row = st.map((p, n) => ({ team: n < 11 ? 0 : 1, i: n % 11, x: p.x, y: p.y / YU, vx: p.vx, vy: p.vy, key: p.key || 'stand', dir: p.dir || 1, gone: gone(n) }));
+    // the marker's angle in a faceoff (where he came in from), set as it starts
+    if (face && m0 >= 0 && c0 >= 0 && st[m0].ang == null) st[m0].ang = Math.atan2(st[m0].y - P[1] * YU, st[m0].x - P[0]);
+    const mAng = m0 >= 0 ? st[m0].ang ?? Math.atan2(0.3, GL.attacksRight(defTeam, b.ph) ? -1 : 1) : 0, md = [Math.cos(mAng), Math.sin(mAng)];
+    if (face && c0 >= 0 && m0 >= 0 && u < BOX) { ball = [P[0] - md[0] * 0.55, P[1] - (md[1] * 0.55) / YU, 0]; } // (shielded: on the far side of the carrier from his marker)
+    else if (!passy && !loose && c0 >= 0 && bsp > 3) { const lead = 2.3 * Math.pow(1 - ((b.t + u * b.dur) * 1.7 - Math.floor((b.t + u * b.dur) * 1.7)), 2); ball = [P[0] + bdir[0] * lead, P[1] + (bdir[1] * lead) / YU, 0]; } // (knocked ahead, run onto)
+    frames.push({ row, ball });
+    if (f === N) break;
+    // the step to the next frame
+    const u1 = (f + 1) / N, Q = ballP(u1), tgt = [];
+    // (each wanders a little round his place, by his own measure: roam; the tether below holds him to it)
+    const now = b.t + u1 * b.dur;
+    for (let n = 0; n < 22; n++) { const p = baseAt(ctx, n, u1), rm = ctx.key.L?.[n < 11 ? 0 : 1].trait[n % 11].roam ?? 0.3; tgt.push([p[0] + Math.sin(now * (0.21 + (n % 7) * 0.023) + n * 3.1) * 1.6 * rm, (p[1] + Math.sin(now * (0.17 + (n % 5) * 0.031) + n * 5.3) * 0.018 * rm) * YU]); }
+    // zone marking: the side without the ball picks up the attacker nearest each place, goal side of him, on a tether
+    if (defTeam >= 0) for (let n = defTeam * 11 + 1; n < defTeam * 11 + 11; n++) {
+      if (n === m0 || n === m1 || gone(n)) continue;
+      let best = -1, bd = ZONE; for (let a = (1 - defTeam) * 11 + 1; a < (1 - defTeam) * 11 + 11; a++) { if (gone(a)) continue; const d = Math.hypot(st[a].x - tgt[n][0], st[a].y - tgt[n][1]); if (d < bd) { bd = d; best = a; } }
+      if (best < 0) continue;
+      const own = GL.attacksRight(defTeam, b.ph) ? -1 : 1, gx = st[best].x + own * 2.2, gy = st[best].y + (tgt[n][1] - st[best].y) * 0.25;
+      let ox = (gx - tgt[n][0]) * 0.6, oy = (gy - tgt[n][1]) * 0.6; const ol = Math.hypot(ox, oy); if (ol > TETHER) { ox *= TETHER / ol; oy *= TETHER / ol; }
+      tgt[n] = [tgt[n][0] + ox, tgt[n][1] + oy];
+    }
+    // (put where the play puts him: there within a stride, but never faster than a flat-out sprint and a half, and he
+    // leaves it no faster than a sprint)
+    const pin = (n, x, y, key, dir) => {
+      const p = st[n], k = Math.min(1, dt * PINNED_RATE); let dx = (x - p.x) * k, dy = (y * YU - p.y) * k; const l = Math.hypot(dx, dy), cap = V_SPRINT * 1.5 * dt;
+      if (l > cap) { dx *= cap / l; dy *= cap / l; }
+      p.x += dx; p.y += dy; p.vx = dx / dt; p.vy = dy / dt; const sp = Math.hypot(p.vx, p.vy); if (sp > V_SPRINT) { p.vx *= V_SPRINT / sp; p.vy *= V_SPRINT / sp; }
+      p.key = key; if (dir) p.dir = dir;
+    };
+    const run = (n, tx, ty, vmax) => {
+      const p = st[n], dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy), want = Math.min(vmax, d * 3.2), wx = d > 1e-6 ? (dx / d) * want : 0, wy = d > 1e-6 ? (dy / d) * want : 0;
+      let ax = (wx - p.vx) / dt, ay = (wy - p.vy) / dt; const al = Math.hypot(ax, ay); if (al > ACC) { ax *= ACC / al; ay *= ACC / al; }
+      p.vx += ax * dt; p.vy += ay * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      const sp = Math.hypot(p.vx, p.vy); p.key = sp > 1.4 ? 'run' : 'stand'; p.dir = Math.abs(p.vx) > 0.4 ? Math.sign(p.vx) : Math.sign(Q[0] - p.x) || p.dir || 1;
+    };
+    const fwd = (team) => (GL.attacksRight(team, b.ph) ? 1 : -1), was = st.map((p) => [p.x, p.y]);
+    for (let n = 0; n < 22; n++) {
+      if (gone(n)) continue;
+      const p = st[n], team = n < 11 ? 0 : 1, i = n % 11;
+      if (p.slide) { // a slide tackle runs its course at its own pace (a sprint and a half along the grass), across plays if need be
+        const sl = p.slide; sl.t += dt; const v = clamp(sl.t / sl.T, 0, 1), nx = sl.sx + (sl.ex - sl.sx) * v, ny = sl.sy + (sl.ey - sl.sy) * v;
+        p.vx = (nx - p.x) / dt; p.vy = (ny - p.y) / dt; p.x = nx; p.y = ny; p.key = 'slide'; p.dir = Math.sign(sl.ex - sl.sx) || p.dir;
+        if (v >= 1) { p.slide = null; if (!sl.won) { p.down = 0.45; p.downKey = 'slide'; } p.vx = p.vy = 0; }
+        continue;
+      }
+      if (p.down > 0) { p.down -= dt; p.vx *= 0.6; p.vy *= 0.6; p.x += p.vx * dt; p.y += p.vy * dt; p.key = p.down > 0.18 ? p.downKey : 'low'; continue; } // (down after a slide, or off balance)
+      if (react) { // a goal, the moment after: the old reaction, run to
+        const sc = st[scorer] ? [st[scorer].x, st[scorer].y / YU] : [Q[0], Q[1]], rr = reaction(e, team, i, tgt[n][0], tgt[n][1] / YU, u1, b.t + u1 * b.dur, b.ph, Q, sc);
+        run(n, rr.x, rr.y * YU, V_SPRINT); p.key = rr.spr; p.dir = rr.dir; continue;
+      }
+      if (card) { // the foul: the man fouled down, the one who did it stood over him, everyone easing to a stop
+        if (n === c0) { pin(n, Q[0], Q[1], u1 < 0.55 ? 'slide' : 'low', fwd(team)); continue; }
+        if (n === m0) { pin(n, Q[0] - md[0] * -1.6, Q[1] + (md[1] * 1.6) / YU, 'stand', -fwd(team)); continue; }
+        run(n, tgt[n][0], tgt[n][1], V_JOG * 0.5); continue;
+      }
+      if (n === c0 && face) { // the man on the ball under a mark: low over it, then his move
+        if (u1 < BOX) { pin(n, Q[0] + md[0] * 0.35, Q[1] + (md[1] * 0.35) / YU, 'low', fwd(team)); continue; }
+        if (e.res === 'tackled') { p.down = 0.35; p.downKey = 'stumble'; continue; }
+        if (e.res === 'poked') { p.down = 0.3; p.downKey = 'stumble'; continue; }
+        if (passy) { if (u1 < kickEnd) { const K = ballP(BOX); pin(n, K[0], K[1], 'kick', fwd(team)); continue; } run(n, tgt[n][0], tgt[n][1], V_JOG); continue; } // (he strikes it where it was, and the ball goes)
+        pin(n, Q[0] - bdir[0] * 0.5, Q[1] - (bdir[1] * 0.5) / YU, bsp > 3 ? 'run' : 'low', fwd(team)); continue;
+      }
+      if (n === m0 && face) { // the marker: in at his angle, low; then his move, where the ball was
+        // (he keeps the angle he came in at, and works his way round goal side of his man as the mark goes on)
+        if (p.ang != null) { const goal = fwd(1 - team) > 0 ? 0 : Math.PI; let d = goal - p.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); p.ang += clamp(d, -GOAL_SIDE * dt, GOAL_SIDE * dt); }
+        if (u1 < BOX) { const w = Math.sin((b.t + u1 * b.dur) * 9) * 0.25, a = (p.ang ?? mAng) + w; pin(n, Q[0] + Math.cos(a) * MARK_GAP, Q[1] + (Math.sin(a) * MARK_GAP) / YU, 'low', -fwd(1 - team)); continue; }
+        if (e.m === 'tackle') { // the slide: through where the ball was and on (with the ball if it won it; down on the grass if it had gone)
+          const B0 = ballP(BOX), sx = p.x, sy = p.y, dx = B0[0] - sx, dy = B0[1] * YU - sy, l = Math.hypot(dx, dy) || 1, ex = B0[0] + (dx / l) * 3.2, ey = B0[1] * YU + (dy / l) * 3.2;
+          p.slide = { sx, sy, ex, ey, t: 0, T: Math.hypot(ex - sx, ey - sy) / (V_SPRINT * 1.6), won: e.res === 'tackled' }; p.ang = null; p.key = 'slide'; continue;
+        }
+        if (e.m === 'poke') {
+          const v = (u1 - BOX) / 0.2, B0 = ballP(BOX);
+          if (v < 1) { pin(n, p.x / 1 + (B0[0] - p.x) * 0.35, (p.y + (B0[1] * YU - p.y) * 0.35) / YU, 'poke', Math.sign(B0[0] - p.x) || p.dir); continue; }
+          if (e.res !== 'poked') { p.down = 0.3; p.downKey = 'stumble'; p.vx = (B0[0] - p.x) * 2; p.vy = (B0[1] * YU - p.y) * 2; p.ang = null; continue; } // (missed: off balance)
+          p.ang = null; run(n, Q[0], Q[1] * YU, V_SPRINT); continue; // (after the ball he knocked away)
+        }
+        // the chase: with him, at his angle
+        if (n === m1) { const a = p.ang ?? mAng; pin(n, Q[0] + Math.cos(a) * MARK_GAP, Q[1] + (Math.sin(a) * MARK_GAP) / YU, 'low', -fwd(1 - team)); continue; }
+        p.ang = null; run(n, tgt[n][0], tgt[n][1], V_JOG); continue;
+      }
+      if (n === c0 && !passy && !loose) { pin(n, Q[0] - bdir[0] * 0.6, Q[1] - (bdir[1] * 0.6) / YU, bsp > 1.5 ? 'run' : 'stand', Math.sign(bdir[0]) || fwd(team)); continue; } // (running with it)
+      if (n === c0 && passy && u1 < kickAt + 0.18) { pin(n, b.ball[0], b.ball[1], b.kind === 'throwin' ? 'up' : e?.header ? 'jump' : 'kick', fwd(team)); continue; } // (the kick, the throw, the header: where it was struck from, as the ball goes)
+      if (n === r || (loose && n === r)) { // whoever the ball is going to: there as it arrives
+        const E = loose ? [Q[0], Q[1]] : [b.ball[2], b.ball[3]];
+        if (u1 > 0.82 && !loose) { pin(n, E[0], E[1], 'run'); continue; }
+        run(n, E[0], E[1] * YU, V_SPRINT); continue;
+      }
+      if (n === m1 && n !== m0) { // the marker closing in, from wherever he is: he stops at the angle he came at
+        // (he curves his run to come in goal side if he can, so he arrives where his run and the goal between them put him)
+        const E = [b.ball[2], b.ball[3] * YU], l = Math.hypot(p.x - E[0], p.y - E[1]) || 1, g = fwd(1 - team) * CURVE_IN, dx = (p.x - E[0]) / l + g, dy = (p.y - E[1]) / l, k = Math.hypot(dx, dy) || 1;
+        p.ang = Math.atan2(dy, dx); run(n, E[0] + (dx / k) * MARK_GAP, E[1] + (dy / k) * MARK_GAP, V_SPRINT); continue;
+      }
+      if (shot && i === 0 && team !== e.team && e.dive && u1 > 0.42) { run(n, tgt[n][0], Q[1] * YU, V_SPRINT); p.key = 'dive'; continue; }
+      if (loose && team !== s1?.team) { // the nearest of the other side goes for a loose ball too
+        let near = true; for (let a = team * 11 + 1; a < team * 11 + 11; a++) if (a !== n && !gone(a) && Math.hypot(st[a].x - Q[0], st[a].y - Q[1] * YU) < Math.hypot(p.x - Q[0], p.y - Q[1] * YU)) { near = false; break; }
+        if (near && i) { run(n, Q[0], Q[1] * YU, V_SPRINT); continue; }
+      }
+      run(n, tgt[n][0], tgt[n][1], V_JOG);
+    }
+    // (and whatever the play asks, nobody covers more ground in a step than a slide does: a sprint and six tenths)
+    st.forEach((p, n) => { const [x0, y0] = was[n], dx = p.x - x0, dy = p.y - y0, l = Math.hypot(dx, dy), cap = V_SPRINT * 1.6 * dt; if (l > cap) { p.x = x0 + (dx * cap) / l; p.y = y0 + (dy * cap) / l; p.vx = (p.x - x0) / dt; p.vy = (p.y - y0) / dt; } });
+  }
+  return { frames, end: st };
+}
+// whether beat a runs straight on into beat b (no cut between them: a highlight keeps only some of a match's beats), and a
+// beat's keys with those either side it runs on from and into
+const joined = (B, a, b) => !!B[a] && !!B[b] && Math.abs(B[a].t + B[a].dur - B[b].t) < 1e-6;
+const ctxOf = (B, keys, i) => {
+  const prev = joined(B, i - 1, i) ? keys[i - 1] : null;
+  return { key: keys[i], prev, next: joined(B, i, i + 1) ? keys[i + 1] : null, prev2: prev && joined(B, i - 2, i - 1) ? keys[i - 2] : null };
+};
+// A broadcast's movement, worked out beat by beat as the picture needs it, from the first play after each cut.
+function motion(bc, keys) {
+  const B = bc.beats, done = new Map();
+  const runStart = (i) => { let s = i; while (s > 0 && keys[s - 1] && joined(B, s - 1, s)) s--; return s; };
+  const work = (i) => {
+    if (done.has(i)) return done.get(i);
+    const s = runStart(i); let st = null, j = s;
+    for (let n = i - 1; n >= s; n--) if (done.has(n)) { st = done.get(n).end.map((p) => ({ ...p })); j = n + 1; break; }
+    for (; j <= i; j++) { const r = beatFrames(B[j], ctxOf(B, keys, j), st); done.set(j, r); st = r.end.map((p) => ({ ...p })); }
+    return done.get(i);
+  };
+  return {
+    // everyone at k through beat i: { ps (as players() gives them), ball (as drawn) }
+    at(i, k, sec) {
+      const { frames } = work(i), fN = frames.length - 1, fx = clamp(k, 0, 1) * fN, f0 = Math.floor(fx), f1 = Math.min(fN, f0 + 1), w = fx - f0, A = frames[f0], Z = frames[f1], near = w < 0.5 ? A : Z;
+      const ps = [];
+      A.row.forEach((a, n) => {
+        if (a.gone) return; const z = Z.row[n], x = a.x + (z.x - a.x) * w, y = a.y + (z.y - a.y) * w, sp = Math.hypot(z.vx, z.vy), nk = near.row[n].key;
+        const key = nk === 'run' ? (Math.floor(sec * (sp > 7 ? 10 : 7) + n) % 2 ? 'run1' : 'run2') : nk;
+        ps.push({ team: a.team, i: a.i, x, y, key, dir: near.row[n].dir, go: sp > 1.4 ? [z.vx * 0.06, z.vy * 0.06 * (68 / YU)] : null });
+      });
+      return { ps, ball: [A.ball[0] + (Z.ball[0] - A.ball[0]) * w, A.ball[1] + (Z.ball[1] - A.ball[1]) * w, A.ball[2] + (Z.ball[2] - A.ball[2]) * w] };
+    },
+  };
+}
+// (for the tests: a broadcast's movement, and the speeds it moves at)
+export const movement = (bc) => motion(bc, keysOf(bc));
+export const SPEEDS = { jog: V_JOG, sprint: V_SPRINT, yu: YU, fps: MOVE_FPS };
 // the referee: following play, a little behind it and nearer the camera; a signal for set pieces and the whistle
 function referee(scr, ballNow, b, cam, sec) {
-  const x = ballNow[0] + (b.ball[2] > b.ball[0] ? -7 : 7), y = clamp(ballNow[1] + 0.18, 0.05, 0.95), p = P(x, y, cam);
-  sprite(scr, b.ref === 'whistle' ? 'up' : b.ref === 'point' ? 'point' : Math.floor(sec * 6) % 2 ? 'run1' : 'run2', p[0], p[1], ballNow[0] > x ? 1 : -1, REF);
+  const booking = b.ref === 'yellow' || b.ref === 'red', x = ballNow[0] + (booking ? 3 : b.ball[2] > b.ball[0] ? -7 : 7), y = clamp(ballNow[1] + (booking ? 0.06 : 0.18), 0.05, 0.95), p = P(x, y, cam);
+  sprite(scr, b.ref === 'whistle' || booking ? 'up' : b.ref === 'point' ? 'point' : Math.floor(sec * 6) % 2 ? 'run1' : 'run2', p[0], p[1], ballNow[0] > x ? 1 : -1, REF);
+  // the card held up over his head: yellow the palest tone, red the darkest, edged so either reads on the grass
+  if (booking) { const cx = Math.round(p[0]) + 1, cy = Math.round(p[1]) - 15; scr.rect(cx - 1, cy - 1, 5, 6, b.ref === 'yellow' ? K : W); scr.rect(cx, cy, 3, 4, b.ref === 'yellow' ? W : K); }
 }
 // the ball: a white dot on the grass, up off its shadow in the air
 // A goal: the ball flies to the line, then the net takes the pace off it: it sinks into the back of the net and drops,
@@ -342,10 +534,12 @@ function ballAt(b, k, ctx) {
     return [lx + (x1 - lx) * (deep - back), ly + (y1 - ly) * deep, hl * Math.pow(Math.max(0, 1 - v * 1.4), 2)];
   }
   const key = ctx?.key;
+  let uu = u;
+  if (b.e?.act === 'face') { uu = clamp((u - BOX_OUT) / (1 - BOX_OUT), 0, 1); if (!key?.dribble) return [x0 + (x1 - x0) * uu, y0 + (y1 - y0) * uu, (h || 0) * Math.sin(Math.PI * uu)]; } // (held close through the box-out)
   if (key?.dribble) { // (the ball at the carrier's feet, touched on ahead)
     const sl = (ka) => [(ka.ball[1][0] - ka.ball[0][0]) / ka.dur, (ka.ball[1][1] - ka.ball[0][1]) / ka.dur];
     const m0 = ctx.prev?.dribble ? sl(ctx.prev).map((v, i) => (v + sl(key)[i]) / 2) : sl(key), m1 = ctx.next?.dribble ? sl(ctx.next).map((v, i) => (v + sl(key)[i]) / 2) : sl(key);
-    const [a, c] = key.ball; return [hermite(a[0], c[0], m0[0], m1[0], u, key.dur), hermite(a[1], c[1], m0[1], m1[1], u, key.dur), Math.abs(Math.sin(u * key.dur * 7)) * 0.4];
+    const [a, c] = key.ball; return [hermite(a[0], c[0], m0[0], m1[0], uu, key.dur), hermite(a[1], c[1], m0[1], m1[1], uu, key.dur), 0];
   }
   return [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, (h || 0) * Math.sin(Math.PI * Math.min(1, u))];
 }
@@ -365,13 +559,14 @@ function stadium(scr, b, k, sec, sd, opts = {}) {
   const ctx = opts.ctx, bp = opts.ball || (b.ball ? ballAt(b, k, ctx) : [50, 0.5, 0]), cam = opts.cam ?? camFor(bp[0]);
   farStand(scr, cam, sec, b.hype, b.cheer, sd); pitch(scr, cam);
   goal(scr, 0, cam); goal(scr, 100, cam);
-  const ps = opts.players || (ctx?.key ? players(b, k, sec, bp, ctx) : []);
+  const mv = !opts.players && ctx?.key && ctx.mo ? ctx.mo.at(ctx.i, k, sec) : null;
+  const ps = opts.players || (mv ? mv.ps : ctx?.key ? players(b, k, sec, bp, ctx) : []), drawn = mv ? mv.ball : bp;
   const ref = opts.noRef ? null : { ref: true, y: clamp(bp[1] + 0.18, 0.05, 0.95) };
   for (const pl of [...ps, ...(ref ? [ref] : [])].sort((a, c) => a.y - c.y)) {
     if (pl.ref) { referee(scr, bp, b.ball ? b : { ...b, ball: [bp[0], bp[1], bp[0], bp[1]] }, cam, sec); continue; }
     const p = P(pl.x, pl.y, cam); sprite(scr, pl.key, p[0], p[1], pl.dir, smallLook(sd, pl.team, pl.i));
   }
-  drawBall(scr, bp, cam); if (b.net) inNet(scr, bp, b, cam);
+  drawBall(scr, drawn, cam); if (b.net) inNet(scr, bp, b, cam);
   standShade(scr, cam);
   nearCrowd(scr, cam, sec, b.hype, b.cheer);
 }
@@ -432,7 +627,7 @@ const HL_RUN = ['r1', 'r2', 'r3', 'r4'];
 // (the slide tackle: down on one hip, the leading leg out along the grass)
 F.tackle = pose('-6,-7 -4,-5 0,-3 -6,-2 -7,0 -3,-1 -2,0 3,-3 6,-1 5,-1 10,0');
 export const verbPose = (key, sec, n) => (key === 'run1' || key === 'run2' ? F[HL_RUN[Math.floor(sec * 11 + n * 1.7) % 4]] : key === 'stand' ? (Math.floor(sec * 2 + n * 0.6) % 2 ? F.ready2 : F.stand)
-  : F[{ kick: 'strike', jump: 'leap', slide: 'tackle', stumble: 'land', lunge: 'tap', dive: 'dive', point: 'whistle', up: 'fists' }[key]] || F.stand);
+  : F[{ kick: 'strike', jump: 'leap', slide: 'tackle', stumble: 'land', lunge: 'tap', poke: 'tap', low: 'crouch', dive: 'dive', point: 'whistle', up: 'fists' }[key]] || F.stand);
 function fieldCam(scr, b, k, sec, sd, ctx, shot) {
   const bp = b.ball ? ballAt(b, k, ctx) : [50, 0.5, 0], g = shot?.line ?? (b.ball && b.ball[2] < b.ball[0] ? 0 : 100), c = fieldCamera(bp, shot?.e?.c0 ?? b.clock?.[0] ?? 0, g);
   ground(scr, c, pitchTone, standsTone(sd, sec, b.hype, b.cheer));
@@ -822,10 +1017,14 @@ export const preCard = (scr, sd, title) => card(scr, [title.toUpperCase(), short
 // broadcast cut down to the beats its clips play (and a run-in before each, so where everyone stands and how long a call
 // has been up come out as in the whole match), without the match's plays; the beats keep their times, so a clip is found
 // in it as in the whole. (A whole Globall match held for every clip was some 38 MB a studio show.)
+// (The run-in goes back at least to where that stretch of play began, after the last cut: everyone's movement is worked
+// out from there, motion() above.)
 const RUN_IN = 10;
+const onPitch = (b) => b.scene === 'pitch' && !!b.ball;
 export function cutTo(bc, cs) {
   const B = bc.beats, keep = new Set(), at = (sec) => { let i = 0; while (i < B.length - 1 && B[i + 1].t <= sec) i++; return i; };
-  for (const c of cs) for (let i = Math.max(0, at(c.t0) - RUN_IN); i <= Math.min(B.length - 1, at(c.t1) + 1); i++) keep.add(i);
+  const from = (i) => { let s = Math.max(0, i - RUN_IN); while (s > 0 && onPitch(B[s]) && onPitch(B[s - 1])) s--; return s; };
+  for (const c of cs) for (let i = from(at(c.t0)); i <= Math.min(B.length - 1, at(c.t1) + 1); i++) keep.add(i);
   return { ...bc, beats: [...keep].sort((a, b) => a - b).map((i) => B[i]), match: { ...bc.match, ev: null } };
 }
 export const asClips = (cs, bc, make) => { if (!cs.length) return []; const ch = make(cutTo(bc, cs)); return cs.map((c) => ({ kind: 'hl', dur: c.t1 - c.t0, from: c.t0, ch })); };
@@ -835,7 +1034,7 @@ const VIEWS = { ad: (scr, b, k, sec) => commercial(scr, b, k, sec), close: close
 export function globallChannel(bc, who, { replay = false, cams = replay } = {}) {
   const sd = sides(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'] }; sd.ref = cast.ref;
   const calls = callTimes(bc);
-  const keys = keysOf(bc), ctxAt = (i) => ({ key: keys[i], prev: keys[i - 1], next: keys[i + 1], prev2: keys[i - 2] }), LU = GL.lineups(m);
+  const keys = keysOf(bc), mo = motion(bc, keys), ctxAt = (i) => ({ ...ctxOf(bc.beats, keys, i), mo, i }), LU = GL.lineups(m);
   // (the shot a beat of a highlight belongs to: its own, or the one it leads up to; the highlight's camera is chosen by it)
   const shotOf = (i) => { const B = bc.beats; for (const n of [i, i + 1, i - 1, i + 2]) if (B[n]?.kind === 'shot') return B[n]; return null; };
   return {

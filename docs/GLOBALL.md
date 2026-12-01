@@ -83,12 +83,16 @@ carrier's; against the other two, the carrier's move goes through.
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| GR-1 | A marked carrier and their marker pick at once, from pass / press / juke and tackle / chase / poke, resolved as in the table: tackle beats press, chase beats juke, poke beats pass. The tackle goes through the ball and on past the carrier: the tackler comes out the far side with it, the carrier stumbling on. | Auto |
+| GR-1 | A marked carrier and their marker pick at once, from pass / press / juke and tackle / chase / poke, resolved as in the table: tackle beats press, chase beats juke, poke beats pass. A faceoff is quick: the two are low over the ball for a moment, then the move. The tackle slides through **where the ball was** and on: it comes out with the ball if it won it, and goes on without it, onto the grass, if the ball had gone (a pass). A poke lunges at it: won, the ball is knocked well away, often up off the grass; missed, the poker is left off balance. | Auto |
 | GR-2 | Press gains ground but keeps the mark; juke shakes the mark but gains little ground (near the box another defender may step across to cover). | Auto |
 | GR-3 | A marked carrier cannot shoot. | Auto |
-| GR-4 | **The ball back**: one of a marked carrier's picks, weighed against pass, press and juke (more often deep in their own half and with nobody open ahead, less near the box), never the usual one. It is only played under a mark, and only **to the man behind**: the nearest outfield teammate standing behind the ball, where he stands; the last man has nobody to give it to. No marker's move beats it; it is hardly ever cut out, and the receiver has time on it. | Auto · Report |
+| GR-4 | **The ball back**: one of a marked carrier's picks, weighed against pass, press and juke (more often deep in their own half and with nobody open ahead, less near the box), never the usual one. It is played under a mark (and, unmarked, to keep the ball in the other half: GR-33), and only **to the man behind**: the nearest outfield teammate standing behind the ball, where he stands; the last man has nobody to give it to. No marker's move beats it; it is hardly ever cut out, and the receiver has time on it. | Auto · Report |
+| GR-32 | **Defenders move it on**: a defender on the ball in their own half plays it at once to the nearest free man ahead, short and safe (seldom cut out); nobody is offside in their own half. | Auto |
+| GR-33 | **Keeping it**: in the other half, with the defence set and nobody open ahead, a carrier often keeps the ball, back down the line (a forward to a midfielder, a midfielder to a defender) and out toward the other side, to work it round. The ball back is hardly ever cut out. | Auto |
+| GR-34 | **Crosses are a risk**: a ball from out wide into the box is rare, and a set defence (the more defenders in their box) cuts most of them out. A side crosses far more when it is behind late on. | Auto · Report |
 | GR-26 | **The pass to progress** is different: the faceoff's pass (and an unmarked carrier's) goes forward or across to an open man, a cross or a ball into the middle near the box, never back; poke beats it under a mark, and it can be cut out. With nobody open ahead, the faceoff's pass goes back instead. | Auto |
 | GR-5 | **A loose ball** (poked, or a shot blocked) goes to the nearest player, either team, by a short scramble. | Auto |
+| GR-35 | **The referee's cards**: a tackle, and less often a poke, can be a foul worth a yellow card: the ball is dead and the side fouled takes a free kick where it happened. A booked player no longer tackles (they chase or poke, carefully), so they mark less well. A second yellow, or now and then a straight red for a tackle, sends the player off: they take no further part, and their side plays a man down (it marks less often). | Auto · Report |
 | GR-30 | **A poke knocks the ball away** from the carrier: back the way they came or out to a side, some 5 to 16 units. Knocked toward the middle there are players to stop it; knocked toward the nearer touchline, where nobody is, it runs on, and over the line it is **out of play**: a **throw-in** to the side that had it, from where it went out, to a teammate a few yards in from the line (who may be marked as it arrives). | Auto · Report |
 | GR-25 | **Players see the open man**: a pass goes to the teammate with the best mix of space (how far the nearest defender is) and ground gained. The more open the receiver, the less likely the pass is cut out and the less likely they are marked when it arrives. Carriers pass a lot. | Auto |
 | GR-27 | **Offside**: a pass to a forward on the brink of the defence can be flagged offside: a free kick to the defence. | Auto |
@@ -181,7 +185,12 @@ Five angles across the pitch decide what a shot can aim at:
 | GB-6 | **Shootout view**: from behind the kicker, the goalkeeper head on; every kick its own shot of the run-up, the dive and the result. | Auto (order) · Lab |
 | GB-7 | Players, referees, announcers and crowd have animal heads, of the twelve, drawn as part of the body (outlined with it) like Packing's; seen in the close-ups, the kick-offs and the shootout: in profile side on, and in the round wherever a player is square to the camera or seen from another side (the celebrations to the crowd, the goalkeeper from behind the net and head on in the shootout, the highlights' cameras). In the stadium view they are too small to read. | Auto (cast) · Lab |
 | GB-8 | Transitions between poses animate in a few low-res frames; nobody is ever still. | Lab |
-| GB-20 | **The game flows**: on the stadium camera nobody stops dead between plays; each player's run carries its speed from one play into the next, and the ball at a dribbler's feet runs on with them. A faceoff is decided the moment the mark is made, and its move starts straight away: the kick of a pass, the sidestep of a juke, the slide of a tackle, the poke. | Lab |
+| GB-20 | **The game flows**: on the stadium camera nobody stops dead between plays; each player's run carries its speed from one play into the next. A faceoff is decided the moment the mark is made: both low over the ball for a beat (the box-out, GB-26), then its move: the kick of a pass, the sidestep of a juke, the slide of a tackle, the poke. | Lab |
+| GB-24 | **Top speed**: everyone on the stadium camera moves as a body does, up to a jog to hold the shape and a sprint for whoever the play is about (the man going to the ball, the marker closing in), speeding up and pulling up over a stride or two. A side that has lost the ball gets back only as fast as legs allow; the new man on the ball does not wait for them. Nothing moves faster than a slide tackle. | Auto · Lab |
+| GB-25 | **Marks from any angle**: the marker comes in from wherever he is (curving his run goal side if he can) and the mark lands at that angle, ahead, beside or behind the carrier; through a long mark he works his way round goal side. Without the ball, each player holds a place in their side's shape and picks up the attacker nearest it, goal side of him (zone marking), wandering a little but never straying more than a tether from it. | Auto · Lab |
+| GB-26 | **Dribbling**: at speed the man on the ball knocks it on ahead and runs onto it, in stride; slowed by a mark he holds it close, his body between his marker and the ball, both of them low over it. | Auto · Lab |
+| GB-27 | **The tackle on the screen** slides through where the ball was: against a pass it goes on through the spot after the ball has gone, onto the grass, and never travels with the pass. | Auto · Lab |
+| GB-28 | **Cards on the screen**: the referee runs in and holds the card up over his head (yellow the palest tone, red the darkest), the man fouled down on the grass, the call along the bottom (*Yellow card: Name*, *Second yellow: Name is off*). A player sent off is gone from the pitch from the next play. | Auto · Lab |
 
 ### The match, start to finish
 
@@ -272,13 +281,9 @@ Five angles across the pitch decide what a shot can aim at:
 
 ## As built: the numbers the report shows
 
-With the tuner's defaults, 400 matches (`npm run report:globall 400`): 2.83 goals a match in normal time (3.18 with
-extra time); about 35 shots a match (3.2 goals, 9.4 saved, 20.1 missed, 2.7 blocked), 12 of them hit straight off a
-beaten mark (0.8 goals), 2.9 headers and 7 corners; by angle next to none from the far sides, 10.5 from left and right,
-14.4 from the centre. About 157 unmarked runs and 223 passes a match (108 find their man), 20 balls back to the man
-behind, and about 300 faceoffs (47 tackles, 77 balls poked away, 43 marks juked); 19 pokes go out for a throw-in. 52%
-of plays are made under a mark. 76% of matches are settled in normal time, 15% in extra time, 9% on penalties. A match
-runs about 16 minutes on screen with its breaks. To hold the score there with everyone shooting in the box, the
-defaults moved: the marker reads the carrier three times in ten whatever the guess, an unmarked run is 5 to 12 units,
-a press gains 3 to 7, cover after a juke 70%, passes into the defence are cut out more (depth 0.5), offside 12%, the
-goalkeeper's read 80%.
+With the tuner's defaults, 300 matches (`npm run report:globall 300`): 2.75 goals a match in normal time; about 30
+shots a match (3 goals, 8.6 saved, 16.6 missed, 2.4 blocked). About 175 passes (90 found their man) and 50 balls back
+(11 of them kept in the other half), 32 quick balls from defenders in their own half; 1.3 crosses a match, half of them
+cut out. About 860 faceoffs (each is quick now: 2 to 3.5 match seconds), 26 tackles won, 52 balls poked loose (15 of
+them out of play). 3.7 yellow cards a match, 0.22 second yellows and 0.05 straight reds. On the stadium camera,
+movement is over a sprint about 1% of the time (pinned players catching up, slides), and never faster than a slide.
