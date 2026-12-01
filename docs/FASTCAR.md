@@ -75,7 +75,7 @@ another is 1 or 2 increments behind it.
 
 | Situation | Move |
 | --- | --- |
-| Open road (nobody in reach ahead) | **+2** on a straight; through a corner, a little more or less by how hard the driver pushes (aggression), and less on fading tyres |
+| Open road (nobody in reach ahead) | **+2** on a straight; through a corner, by the radius of its line (FR-15), a little more or less by how hard the driver pushes (aggression), and less on fading tyres |
 | The tow: on a straight, close behind another car in its lane | **+3** (up to a cell more) until it is in reach; a car on its own gets nothing. There is no catching up otherwise |
 | Passing (the defender read it wrong) | passer **+2**, the car being passed **+1** |
 | Held up (the defender read it right) | attacker and defender both **+1** |
@@ -99,7 +99,8 @@ meanwhile.
 | FR-6 | Inline with a car, an attacker carries on to the next car ahead with one option fewer: the side the inline car is on is closed. With nobody ahead in reach, it completes the pass and leads (that row, or the race). | Auto |
 | FR-7 | **Pass and thwart**: a car attacked from behind while it attacks ahead rolls both at once. Pass and thwart: it comes inline with the car ahead, and its attacker is held up. Pass, but not thwart: it and its attacker both come even with the car it was attacking, three inline. Thwart, but not pass: all three are held up. Neither: it is held up, and its attacker comes alongside it. | Auto |
 | FR-8 | **Gaps**: a fight slows the cars in it, so the car ahead of a fight, with nobody attacking it, pulls away and the pack splits there; the cars behind a fight close up on it. Nothing pulls a lone car back up: a leader clear of the pack is caught when its tyres fade (FP-6) or when it stops and the others stop later on fresher tyres. | Auto |
-| FR-9 | **Corners**: a car on the inside lane through a corner gains on the cars not on it by the lane lengths alone, passing them without a roll; only a car in its own lane ahead has to be attacked. | Auto |
+| FR-9 | **Corners**: a car on the inside lane through a corner (on fresh tyres) gains on the cars not on it, passing them without a roll; only a car in its own lane ahead has to be attacked. | Auto |
+| FR-15 | **The line**: drivers brake into a corner and take it out-in-out: swing wide before it (2 lanes out from the inside), turn in to the inside at the apex, drift out on the exit. Corner speed follows the radius of the line (its lane length over the middle lane's, to the power 0.85), so the inside is shorter but slower. A car that swung wide runs a wider line than its lane (halfway between) and is quickest. A car that couldn't (traffic in the way) takes it tight: slower to its minimum, extra tyre wear, and on fading tyres it slows more than the wide lanes, so the outside becomes as quick or quicker. Turn 1, one lane all the way through: tight 2.1 s, out-in-out 1.6 s, middle 2.4 s, outside 2.5 s; on dead tyres 3.7 / 2.6 / 3.4 / 3.5 s. | Auto |
 | FR-10 | **Packs** (cars each in reach of the next) are not forced: the report prints how many packs there are lap by lap, and how big, and the mechanics are tuned from what it shows. | Report |
 | FR-11 | **Driver AI**: each car makes for the inside lane into a corner and drifts out to the middle on the exit, unless a car is in the way. Attack and defence picks lean to the coming corner (inside before a corner, the draft on a straight), never always the same. | Auto (spread) |
 | FR-12 | A lapped car is raced like any other car ahead: the leader catching it has to pass it by the same rules. | Auto |
@@ -176,14 +177,14 @@ room fails (held up) rather than making contact.
 | FB-23 | **The pits**: a stop by a car in the top 8 is watched on the pit lane's camera, close on the box, the crew working, until the car is back out. | Auto (shot log) · Lab |
 | FB-24 | **Commercial breaks under the caution**: after a crash, the crash, its replay, then a break of three ads while the field circulates (the race runs on off screen). | Auto (shot log) |
 | FB-11 | **The last lap is the leader's**: from the white flag the director follows the leader the whole lap, whatever happens elsewhere, and is on the line for the chequered flag. | Auto (shot log) |
-| FB-12 | Shots last long enough to read: no cut within 2 seconds of the last (but a crash, the white flag or the chequered flag), a static camera takes the cars as they come into its stretch and hands them on as they leave it, a held shot is moved on after about 12. The picture moves between beats smoothly: cars glide, they do not jump a cell at a time. | Auto (shot log) · Lab |
+| FB-12 | Shots last long enough to read: no cut within 2 seconds of the last (but a crash, the white flag or the chequered flag), a static camera takes the cars as they come into its stretch and hands them on as they leave it, a held shot is moved on after about 12. The picture moves between beats smoothly: cars glide, they do not jump a cell at a time. Their drawn speed and lane are averaged over about three beats round the moment, so they brake, settle and pick up speed over a second or two instead of stepping between +1, +2 and +3 (the speed changes about a ninth as sharply); a car drifting across holds off alongside another rather than running through it. Drawing only: the race itself is unchanged. | Auto (shot log) · Lab |
 | FB-13 | In qualifying the director follows the one car round, by the same static and chase cameras. | Lab |
 
 ### On screen
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| FB-14 | The status bar at the bottom: lap (*42/100*), the leader, the gap to second in seconds (*+1.4s*), and under it the latest play-by-play: "*7 Name* passes *12* on the inside", "*7 Name* pits: 4.2s", "Caution: *3* & *18* crash in Turn 4", "Green flag", "White flag", "*7 Name* wins". Passes are called near the front (the top 10). | Auto (messages) · Lab |
+| FB-14 | The status bar at the bottom: lap (*42/100*), the leader, the gap to second in seconds (*+1.4s*), and under it the latest play-by-play: "*7 Name* passes *12* on the inside", "*7 Name* pits: 4.2s", "Caution: *3* & *18* crash in Turn 4", "Green flag", "White flag", "*7 Name* wins". Passes are called near the front (the top 10). The leader shown (bar and running order) is the called leader: a new one once it is a length clear, so two cars side by side swapping the front do not flicker it. | Auto (messages) · Lab |
 | FB-15 | The running order in the bottom right, standing up above the status bar: four drivers at a time (position, number, name, readable), turning over through all 24. A car in the pits or out is marked. | Lab |
 | FB-16 | Above the running order, the track from above: every car a dot, no numbers (the running order says who is where); the leader a ring, cars in the pits hollow, the caution a flag. | Lab |
 | FB-17 | The build-up, after the bet: a commercial (qualifying completes); the grid introduced: the whole field from the grandstand, each row in turn from its own angle (alongside from either side, three-quarters from the front and from behind, from above), then from the front looking back down the field; a fly-over of the grid from the back to the front, the grandstand behind the cars on the line, the starter's flag; the green flag. | Auto (order) · Lab |
@@ -220,12 +221,18 @@ the end (7 at lap 95) as fights and stops separate it, the biggest pack about 13
 (cautious / middling / aggressive): average finish 13.6 / 10.6 / 10.6; passes 11.5 / 14.8 / 19.5; laps between stops
 24.0 / 22.3 / 20.7. The broadcast: about 90–95% static camera time; 15–20 replays a race.
 
-**Lead changes and the pits** (30 races, no rubber band): 36.0 lead changes a race — 9.8 in laps 1–25, 7.3 in 26–50,
-6.3 in 51–75, 12.3 in 76–100. Why: the leader in or just out of the pits 1.1; taken by a car coming out of its own
-stop 0.5; a crash 0.0; a pass 7.1; gained through the corners or the leader held up in a fight 27.0. Pit stops: 89.9 a
-race (about 4 a car), so only about 1.6 lead changes a race come from the stops: the field stops on much the same
-cadence, and a leader comes out among the cars round it. Lead changes are plentiful without catch-up; the stops are
-not yet a strategy that swings the lead.
+**Lead changes** are changes of 1st place (the race leader), counted three ways (10 races): the front of the order
+flipping at all, about 75 a race (half of them back within 7 seconds, two cars side by side); a clean change, the new
+leader a length clear (what the report counts, and what the screen now shows), about 37 before the corner line and
+**about 53 with it**; the leader at the line lap to lap (how IndyCar counts), about 22 before, from about 15 different
+leaders.
+
+With the corner line (30 races): 52.8 lead changes a race — 15.0 in laps 1–25, 9.8 in 26–50, 13.1 in 51–75, 14.5 in
+76–100. Why: the leader in or just out of the pits 0.8; taken coming out of a stop 0.6; a crash 0.0; a pass 12.8; gained
+through the corners or the leader held up in a fight 38.4. Pit stops 88.8 a race (4.3 a car, every 19–23 laps), so only
+about 1.4 lead changes a race come from the stops: the field stops on much the same cadence. Lead changes are plentiful
+without catch-up; the stops are not yet a strategy that swings the lead. Crashes about 2 a race (more fights in tight
+spots with the wide entries). Average finish by aggression 10.1 / 10.8 / 10.6. About 32 seconds a lap, 53 minutes a race.
 
 ## Interpretations to confirm
 
@@ -253,5 +260,10 @@ not yet a strategy that swings the lead.
     qualifying and the odds drift race to race.
 14. **Aggression's benefit and cost**: pushing through the corners (a few percent of corner speed) and attacking more
     often, with a small edge on the read; paid for in tyre wear from pushing and fighting, so earlier fade and more stops.
+16. **The corner line**: "brake into the turn, outside to inside to outside; having to take it tighter wears the tyres
+    more and holds the car at its minimum speed longer, so the outside can be equal or faster" read as FR-15: speed by
+    the line's radius, a wide entry widens the line, tight costs speed, wear and worse fade. Tuner: corner speed by
+    radius, tyre wear on a tight line, fade on a tight line, wide entry.
+17. **The leader on screen** is the called leader (a length clear), not whoever is a fraction ahead this second.
 15. **The odds board** replaces the bet-type buttons: one table, every bet at once, so nothing is hidden behind a
     selector.

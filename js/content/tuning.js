@@ -112,6 +112,10 @@ export const TUNING = {
     towReach: 8, // … close: within this many increments
     cornerPush: 0.02, // corner speed an aggressive driver gains by pushing (a cautious one gives up as much): at most this share
     cornerWear: 0.3, // extra tyre wear through a hard corner for a driver of middling aggression (half in a soft one; 0 at no aggression, double at full)
+    cornerRadius: 0.85, // corner speed by the line's radius: (its lane length over the middle lane's) to this power (0: every lane the same speed, so the inside's shorter way wins outright; 1: every lane the same time)
+    tightWear: 1, // extra tyre wear through a corner on a line tighter than the middle lane, per unit of tightness (middle length over the line's, less 1)
+    tightFade: 0.5, // how much harder fading tyres slow a tight line: grip to the power (1 + this × tightness)
+    lineWide: 2, // lanes out from the inside a car swings to before a corner (the wide entry of out-in-out)
     fade: 0.5, // past this share of a set's life gone, tyres start losing corner speed
     fadeMin: 0.7, // … down to this share of it at the end of their life
     fuelLaps: 30, // laps on a full tank

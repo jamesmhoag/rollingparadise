@@ -12,7 +12,7 @@
 import { RNG } from '../util.js';
 import { TUNING } from '../content/tuning.js';
 import { ADS, AD_SECS } from './packing.js';
-import { LAP, CAMERAS, camCovers, wrap, sectionAt } from './track.js';
+import { LAP, LANES, CAMERAS, camCovers, wrap, sectionAt } from './track.js';
 import { replay, soloLap, beatSecs, raceSecsPerIncrement, beatsPerLap, OUT, PITTING, COOL } from './fastcar.js';
 
 const P = () => TUNING.fastcar;
@@ -29,20 +29,45 @@ function adReel(rng) { let reel = []; return () => { if (reel.length < 3) reel =
 
 // ---------- reading a race at a moment ----------
 // the race at fractional beat bf: each car's { p (progress), lane (fractional, mid-change), st, still (not moving: in its
-// pit box) }
+// pit box) }. The drawn speed is smoothed: a car's place is its beat-by-beat place averaged over about three beats round
+// the moment (a Hann window), so it brakes, settles and picks up speed over a second or two rather than jumping
+// between +1, +2 and +3 a beat; its lane the same way, so a lane change drifts across over a second or two. An average keeps every gap that holds through the window (a car a length behind another
+// stays a length behind), so the smoothing never puts two cars in one place.
+export const SMOOTH = 1.5; // (beats either side)
+const KERNEL = (() => { const k = []; for (let s = -SMOOTH; s <= SMOOTH + 1e-9; s += 0.25) k.push([s, 1 + Math.cos((Math.PI * s) / (SMOOTH + 0.25))]); const t = k.reduce((a, [, w]) => a + w, 0); return k.map(([s, w]) => [s, w / t]); })();
+const rawAt = (A, r, i, bf) => { const x = Math.max(0, Math.min(r.B, bf)), b = Math.min(r.B - 1, Math.floor(x)), k = x - b; return A[b * r.n + i] + (A[(b + 1) * r.n + i] - A[b * r.n + i]) * k; };
 export function carsAt(r, bf) {
   const b = Math.max(0, Math.min(r.B - 1, Math.floor(bf))), k = Math.max(0, Math.min(1, bf - b)), n = r.n, out = [];
-  const ease = k * k * (3 - 2 * k); // (a lane change eases across the beat)
   for (let i = 0; i < n; i++) {
-    const p0 = r.D[b * n + i], p1 = r.D[(b + 1) * n + i], l0 = r.L[b * n + i], l1 = r.L[(b + 1) * n + i];
-    out.push({ i, p: p0 + (p1 - p0) * k, lane: l0 + (l1 - l0) * ease, st: k < 0.5 ? r.S[b * n + i] : r.S[(b + 1) * n + i], still: p1 - p0 < 1e-6 });
+    const p0 = r.D[b * n + i], p1 = r.D[(b + 1) * n + i];
+    let p = 0, l = 0; for (const [s, w] of KERNEL) { p += w * rawAt(r.D, r, i, bf + s); l += w * rawAt(r.L, r, i, bf + s); }
+    out.push({ i, p, lane: l, from: r.L[b * n + i], st: k < 0.5 ? r.S[b * n + i] : r.S[(b + 1) * n + i], still: p1 - p0 < 1e-6 });
+  }
+  // a car drifting across never runs through one beside it: it holds off, alongside, until there is room
+  for (let pass = 0; pass < 2; pass++) for (const a of out) for (const c of out) {
+    const need = 0.75 * Math.max(0, Math.min(1, (0.85 - Math.abs(a.p - c.p)) / 0.25)); // (eased in as they close, so nothing jumps)
+    if (a === c || a.st === OUT || c.st === OUT || Math.abs(a.lane - c.lane) >= need) continue;
+    const m = Math.abs(a.lane - Math.round(a.lane)) >= Math.abs(c.lane - Math.round(c.lane)) ? a : c, o = m === a ? c : a;
+    m.lane = Math.max(0.6, Math.min(LANES + 0.4, o.lane + (Math.sign(m.lane - o.lane) || Math.sign(m.from - o.lane) || 1) * need));
   }
   return out;
 }
-// the running order at beat b: cars still in it, front first (cars in the pits marked, cars out last)
+// The leader as the race calls it (the 'lead' events: a new leader once it is a length clear, so two cars side by side
+// swapping the front do not flicker the lead), by beat
+const LEADERS = new WeakMap();
+function leaderBy(r) {
+  let a = LEADERS.get(r); if (a) return a;
+  a = new Int16Array(r.B + 1).fill(-1); let who = -1, e = 0; const ev = r.events.filter((x) => x.kind === 'lead');
+  for (let b = 0; b <= r.B; b++) { while (e < ev.length && ev[e].b <= b) who = ev[e++].car; a[b] = who; }
+  LEADERS.set(r, a); return a;
+}
+// the running order at beat b: cars still in it, front first (cars in the pits marked, cars out last); the called leader
+// first while it is still level with the front
 export function orderAt(r, b) {
   const n = r.n, B = Math.max(0, Math.min(r.B, Math.round(b))), all = [...Array(n).keys()];
   const going = all.filter((i) => r.S[B * n + i] !== OUT).sort((a, c) => r.D[B * n + c] - r.D[B * n + a] || a - c);
+  const L = leaderBy(r)[B], k = L >= 0 ? going.indexOf(L) : -1;
+  if (k > 0 && r.D[B * n + going[0]] - r.D[B * n + L] < 1) { going.splice(k, 1); going.unshift(L); }
   return going.concat(all.filter((i) => r.S[B * n + i] === OUT).sort((a, c) => r.D[B * n + c] - r.D[B * n + a]));
 }
 // the lead pack at beat b: the leader and every car in an unbroken chain behind it, each in reach of the next
