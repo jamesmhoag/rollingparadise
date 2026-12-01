@@ -1,5 +1,5 @@
 // FastCar on the Sports Book's TV: draws a show (sport/fastcar-broadcast.js) at any moment, in four colours at
-// 160 × 120, through the 3D renderer in ui/pix3d.js. The world: grass and hills, the road with its kerbs, lane lines
+// 160 × 120, through the 3D renderer in ui/pix3d.js. The world: grass and hills, the road with its kerbs (no lane lines),
 // and start line, the pit lane and garages, walls, grandstands full of crowd, billboards and a bridge carrying the
 // House's ads, trees, the starter's stand and its flags; the cars, open-wheelers in their liveries. Over it the
 // broadcast's overlay: the status bar, the running order and the track map. Everything is a function of the moment.
@@ -135,7 +135,7 @@ const THEMES = {
       if (w > 0.45 && w <= 0.7 && xi >= 2 && xi <= 3) for (let y = top - h - 2; y < top - h; y++) if (y >= 0) scr.px[y * SW + x] = S; } },
   sunset: { ridge: 0.7, ridgeCol: S, plant: 'cactus', sign: 'SUNSET',
     horizon(scr, x, a, top, hz, F) { // (a low sun, banded, over flat-topped mesas)
-      const d = a - 2.2, r = 0.16; if (Math.abs(d) < r) { const hh = Math.round(F * Math.sqrt(r * r - d * d) * 0.9); for (let y = Math.max(0, top - hh); y < top; y++) if ((top - y) % 4 !== 1) scr.px[y * SW + x] = W; }
+      const d = a - 2.2, r = 0.16; if (Math.abs(d) < r) { const hh = Math.round(F * Math.sqrt(r * r - d * d) * 0.9); for (let y = Math.max(0, top - hh); y < top; y++) scr.px[y * SW + x] = (top - y) % 4 === 1 ? W : E; }
       const m = Math.floor(a * 5), mh = hash(m + 40) > 0.55 ? 4 + Math.round(hash(m) * 5) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = S; } },
   neon: { ridge: 0, ridgeCol: S, plant: 'block', sign: 'NEON',
     horizon(scr, x, a, top) { // (towers all round, lit, a sign on some)
@@ -169,7 +169,7 @@ function backdrop(scr, c, sec) {
       if (d1 >= -1e-4) { scr.px[row + x] = W; continue; }
       const k = -at[1] / d1; if (k > FAR) { scr.px[row + x] = E; continue; }
       const gx = at[0] + k * (c.f[0] + c.r[0] * dx + c.u[0] * dy), gz = at[2] + k * (c.f[2] + c.r[2] * dx + c.u[2] * dy);
-      if (LAKE && Math.hypot(gx - LAKE[0], gz - LAKE[1]) < LAKE[2]) { scr.px[row + x] = (y + Math.floor(gx * 2 + sec * 1.5)) % 5 === 0 ? W : (x + y) % 2 ? S : E; continue; } // (the lake: ripples)
+      if (LAKE && Math.hypot(gx - LAKE[0], gz - LAKE[1]) < LAKE[2]) { scr.px[row + x] = y % 5 === 0 && (x + Math.floor(gx * 3 + sec * 2)) % 6 === 0 ? W : (x + y) % 3 ? S : E; continue; } // (the lake: dark water, glints moving on it)
       const tile = (Math.floor(gx / 2) + Math.floor(gz / 2)) & 1;
       scr.px[row + x] = tile && k < 26 && (x + y * 2) % 4 === 0 ? S : E;
     }
