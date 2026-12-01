@@ -398,4 +398,122 @@ export const TUNING = {
     betRuns: true, runsLow: 2, // to win by the smaller margin, and the margin in runs
     betRunsBig: true, runsHigh: 5, // to win by the bigger margin, and that margin
   },
+  // DribbleHoops on the Sports Book's TV (docs/DRIBBLEHOOPS.md; the rules are in sport/dribblehoops.js). The court is
+  // in feet (94 by 50); times in seconds of the game clock.
+  dribblehoops: {
+    periodMins: 15, // minutes in a period (four of them)
+    otMins: 5, // minutes in an overtime
+    shotClock: 24, // seconds to get a shot up
+    orebClock: 14, // … and what it is set to after an offensive rebound, or a foul on the mark
+    backSecs: 8, // seconds to get the ball over halfway
+    timeouts: 2, // timeouts a coach has each half (one at least in an overtime)
+    toWindow: 120, // … called only this close to the end of a half (seconds)
+    toMargin: 6, // … and, late in the match, only with the sides this close (points)
+    toCall: 0.2, // chance a coach with the ball calls one at a possession in that window
+    toLast: 0.75, // … with half a minute or less left
+    toWind: 0.05, // wind everyone gets back in a timeout
+    lastSecs: 4, // with fewer seconds left than this, the inbounds play is a catch and a shot
+    inbRead: 0.4, // chance the defence reads who the inbounds play is for, whatever the guess
+    inbCut: 0.15, // chance an inbounds pass that was read is tipped or cut out
+    speed: 15, // the slowest player's speed (feet a second)
+    speedSpan: 5, // … and how much more the quickest
+    dribble: 0.85, // a player's speed with the ball, against without
+    walkUp: 0.5, // … and bringing it up unpressed after a basket, against flat out
+    passSpeed: 40, // a pass's speed (feet a second)
+    markAt: 4, // a defender this close to the carrier has marked them (feet)
+    helpReach: 14, // how far off a helper can be and still step across to a carrier (feet)
+    recover: 1.3, // seconds a beaten marker is out of the play
+    jukeFree: 0.9, // seconds a juke shakes the marker for
+    windMins: 14, // minutes a middling player's wind lasts on the court
+    restMins: 6, // minutes on the bench to get it all back
+    tiredAt: 0.5, // the wind left at which a player starts to tire
+    tiredSlow: 0.25, // how much slower a spent player is
+    tiredShot: 0.08, // how much worse a spent player shoots
+    tiredRead: 0.08, // how much worse a spent marker reads the carrier
+    pressCost: 1.4, // how much faster a side pressing full court spends its wind
+    subWind: 0.45, // a starter comes off at this much wind
+    subBack: 0.9, // … and goes back on at this much
+    closeMins: 3, // the starters are on for the last this many minutes of a close match
+    breakWind: 0.12, // wind everyone gets back between periods
+    halfWind: 0.3, // … and at half time
+    holdMin: 1.4, // seconds a marked carrier sizes it up before the move, at least
+    holdMax: 3, // … and at most
+    wRun: 1, // a marked carrier's lean to run
+    wJuke: 0.9, // … to juke
+    wPass: 1, // … to pass
+    wShoot: 1, // … to shoot (by how good the marked shot is from there)
+    wPlay: 0.9, // … to call a play
+    dSteal: 0.15, // a marker's lean to go for the steal
+    dChase: 1.2, // … to chase
+    dBlock: 0.35, // … to put the hands up
+    read: 0.06, // chance the marker reads the carrier's pick whatever the guess
+    readHands: 0.2, // … more by the marker's hands over the carrier's handle
+    trap: 0.12, // … more in the back court against a full-court press
+    trapSteal: 1.6, // how much more a marker goes for the steal in a full-court press's trap
+    trapCut: 1.3, // how much more often a pass out of the trap is cut out
+    stripHas: 0.55, // chance a strip is the marker's ball (the rest are knocked loose)
+    playSteal: 0.04, // chance the marker gets the ball while a play is called (a second)
+    need: 1.1, // how good a shot has to be to take it early in the shot clock (points it is worth on average)
+    rush: 2.2, // with this little on the clock, whoever has it shoots
+    passMargin: 0.15, // how much better a teammate's shot has to be to pass to it
+    stepBack: 4, // how far inside the arc an open shooter will step back from (feet)
+    cut: 0.025, // chance a pass is cut out, for each defender on its line
+    cutLong: 0.1, // … more for a long pass (at 60 feet)
+    lose: 0.03, // chance, each play, a defender off the ball loses their player
+    loseTired: 1, // … how much more when spent
+    zoneLate: 0.3, // chance a zone is a step late to a ball swung across it
+    oob: 0.2, // chance a loose ball goes out of play
+    tipOut: 0.55, // … a tipped pass (off the defender: the offence keeps it)
+    denyReach: 18, // a defender this close to the ball plays their player tight; further off, sags toward the basket (feet)
+    dunkOpen: 0.97, dunkCov: 0.95, dunkMark: 0.8, // how often a dunk goes in: open, covered, marked
+    layOpen: 0.9, layCov: 0.78, layMark: 0.6, // … a layup
+    closeOpen: 0.62, closeCov: 0.52, closeMark: 0.42, // … a close shot (the paint)
+    midOpen: 0.48, midCov: 0.41, midMark: 0.34, // … a mid-range shot
+    threeOpen: 0.38, threeCov: 0.3, threeMark: 0.22, // … a three
+    deepOpen: 0.26, deepCov: 0.2, deepMark: 0.13, // … a deep three
+    skill: 0.25, // how much the best shooter's shot is better than a middling one's
+    jukeShot: 0.03, // how much worse a shot is straight off a juke
+    dunkNeed: 1, // the hops and height it takes to dunk (hops, and half of every foot over six)
+    block: 0.16, // chance a marked shot is blocked, between two of a height
+    goThrough: 0.6, // chance a driver goes through, not pulling up
+    setFeet: 0.35, // chance the defender at the rim sets their feet, not jumping
+    rimRead: 0.15, // chance the defender at the rim reads the driver
+    setTime: 0.2, // how long before the driver the feet have to be set for a charge (seconds)
+    dish: 0.45, // chance a driver met by a helper gives it to the player left open
+    switch: 0.5, // chance the screener's defender takes the carrier
+    giveGo: 0.4, // chance the cutter's defender watches the ball on a give and go
+    loopFree: 0.52, // chance the shooter's defender is caught on a loop
+    loopSecs: 2, // seconds a loop takes
+    triLate: 0.32, // chance a defender is late to a triangle's pass
+    habit: 5, // how much a team leans to its own pick-up point
+    pressInb: 0.06, // chance a full-court press cuts out the throw-in
+    inbSecs: 4.5, // seconds from a basket to the ball being thrown in
+    rebReach: 5, // how fast a rebounder's chance falls off with distance (feet)
+    boxOut: 1.9, // the defence's edge on a rebound, being inside
+    leak: 0.25, // chance a guard of the defending side leaks out as a shot goes up
+    foulMark: 0.03, // chance of a foul on a faceoff
+    foulShot: 0.1, // … on a marked shot
+    foulCov: 0.35, // … on a covered one, against a marked one
+    foulRim: 1.6, // … how much more at the rim and close in
+    foulTired: 1, // … how much more from a spent defender
+    andOne: 0.16, // a fouled shot goes in at this much of its usual chance
+    bonus: 5, // from this foul by a side in a period, a foul on the mark is two free throws
+    foulOut: 6, // fouls and a player is out of the match
+    ftBase: 0.8, // how often a middling shooter makes a free throw
+    ftSkill: 0.6, // … and how much the shooter's own free throw moves it
+    homeFt: 0, // how much worse the visitors' free throws are for the crowd
+    ftSecs: 1.2, // seconds a free throw takes on screen
+    edge: 0.06, // how far the favourite's odds lift its shots and reads
+    clockSpeed: 3, // seconds of the game clock to a second on screen
+    pace: 1, // playback speed of the broadcast
+    // the odds (run.js): from form and the records
+    formEdge: 0.3, // how far the odds lean to the team in better form, at most
+    formScale: 2, // the form gap that leans them three quarters of that way
+    recordEdge: 0.15, // … to the better record (wins less losses), at most
+    recordScale: 12, // the record gap that leans them three quarters of that way
+    trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
+    // the bets the Book takes on a match, besides the win: to win by a margin, two of them
+    betBy: true, byLow: 6, // to win by the smaller margin, and the margin in points
+    betByBig: true, byHigh: 12, // to win by the bigger margin, and that margin
+  },
 };

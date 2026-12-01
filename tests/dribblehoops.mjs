@@ -1,0 +1,141 @@
+// DribbleHoops on the Sports Book's TV (docs/DRIBBLEHOOPS.md): the court and the teams, the faceoff, shots, plays,
+// the clocks, fouls, the coaches, the bets and the broadcast's order. Each check names the requirement it covers.
+import { TUNING } from '../js/content/tuning.js';
+import * as DH from '../js/sport/dribblehoops.js';
+import * as R from '../js/run.js';
+import * as D from '../js/data.js';
+import { screen, TV_W, TV_H, TONES } from '../js/ui/pix.js';
+import { dribblehoopsChannel, dribblehoopsStudio } from '../js/ui/channels/dribblehoops.js';
+import { HOOPS, POSITIONS, PLAYS } from '../js/content/hoopteams.js';
+import { KIT_PATTERNS } from '../js/content/clubs.js';
+import { ANIMALS } from '../js/content/packers.js';
+import { t } from '../js/text.js';
+
+const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
+const T = TUNING.dribblehoops;
+const named = (k) => !t(k).startsWith(k.split('.')[0] + '.');
+
+// DH-0: DribbleHoops is on the wall, with its bets on the board
+ok(D.SPORTS.some((s) => s.id === 'dribblehoops' && s.name === 'DribbleHoops'), 'DH-0 the sport is named DribbleHoops');
+ok(R.tvGame('dribblehoops') && R.marketsOf('dribblehoops').join() === 'win,by6,by12' && ['by6', 'by12'].every((m) => named(`floor.col.${m}`) && named(`run.market.${m}`)), 'DH-0 DribbleHoops plays on the TV, with its three bets named');
+
+// DF-1, DF-2: the court, and a place's range from the basket being attacked
+ok(DH.LEN === 94 && DH.WID === 50 && DH.hoopOf(0, 1)[0] === 94 - 5.25 && DH.hoopOf(1, 1)[0] === 5.25 && DH.hoopOf(0, 3)[0] === 5.25, 'DF-1 the court is 94 by 50, a basket 5.25 in from each baseline, the sides changing ends at half time');
+{ const at = (out, across) => DH.rangeOf(DH.spotAt(0, 1, out, across), 0, 1);
+  ok(at(2, 0) === 'rim' && at(8, 3) === 'close' && at(17, 12) === 'mid' && at(25, 0) === 'three' && at(2, 23) === 'three' && at(30, 0) === 'deep' && at(60, 0) === 'heave', 'DF-2 rim, close, mid-range, three (the corner too), deep, and the back court'); }
+
+// DC-1, DC-2, DC-3, DP-1, DP-2: the league
+ok(HOOPS.length === 12 && new Set(HOOPS.map((x) => x.name)).size === 12 && new Set(HOOPS.map((x) => x.code)).size === 12 && HOOPS.every((x) => x.code.length === 3), 'DC-1 twelve teams, each with a name and a code of its own');
+for (const tm of HOOPS) {
+  ok(tm.squad.length === 10 && tm.squad.every((p, i) => p.pos === POSITIONS[i % 5] && p.name.length <= 10 && ANIMALS.includes(p.animal)) && ANIMALS.includes(tm.coach), `DC-1 ${tm.name}: a five and a bench, a backup for each position, a coach; everyone an animal`);
+  ok(new Set(tm.squad.map((p) => p.animal)).size > 3 && KIT_PATTERNS.includes(tm.kit.pattern) && ['light', 'dark'].includes(tm.kit.shirt), `DC-2 ${tm.name} mixes the animals, in a kit of the six tones`);
+  const worth = (p) => p.spd + p.handle + p.pass + p.close + p.mid + p.three + p.hands + p.reb;
+  ok([0, 1, 2, 3, 4].every((i) => worth(tm.squad[i]) > worth(tm.squad[i + 5])), `DP-1 ${tm.name}: the starting five are its five best`);
+  ok(tm.squad[4].ft > tm.squad[0].ft + 0.5 && tm.squad[0].handle > tm.squad[4].handle && tm.squad[1].three > tm.squad[4].three && tm.squad[4].reb > tm.squad[0].reb, `DP-2 ${tm.name}: the positions are built as they play`);
+  ok(DH.PICKUPS.includes(tm.press) && ['man', 'zone'].includes(tm.def) && PLAYS.every((p) => tm.plays[p] > 0), `DC-3 ${tm.name} has its own way of playing`);
+}
+ok(DH.PICKUPS.every((p) => HOOPS.some((x) => x.press === p)) && ['man', 'zone'].every((d) => HOOPS.some((x) => x.def === d)), 'DC-3 every way of playing has a team');
+ok(DH.canDunk(HOOPS[0].squad[2]) && !DH.canDunk(HOOPS[0].squad[0]), 'DR-14 the hops or the height to dunk: a small forward can, a point guard cannot');
+
+// DR-1: the faceoff's table
+ok(DH.CARRIER.join() === 'run,juke,pass,shoot,play' && DH.MARKER.join() === 'steal,chase,block' && DH.BEATS.run === 'steal' && DH.BEATS.juke === 'chase' && DH.BEATS.pass === 'block' && DH.BEATS.shoot === 'block' && !DH.BEATS.play, 'DR-1 steal beats run, chase beats juke, block beats pass and spoils the shot; nothing beats the call');
+
+// a run of matches, played out
+const N = 10, got = {}, add = (k, v = 1) => { got[k] = (got[k] || 0) + v; };
+const ACTS = new Set(['period', 'tip', 'inb', 'adv', 'face', 'pass', 'shot', 'reb', 'loose', 'foul', 'ft', 'viol', 'play', 'screen', 'cut', 'to', 'sub', 'end']);
+const FACE = { 'run:steal': 'strip', 'run:chase': 'gain', 'run:block': 'by', 'juke:steal': 'dodge', 'juke:chase': 'stay', 'juke:block': 'dodge' }, LOOK = { steal: 'open', chase: 'covered', block: 'marked' };
+let first = null;
+for (let n = 1; n <= N; n++) {
+  const teams = [n % 12, (n + 5) % 12], m = DH.simulate(Math.imul(n, 7919) >>> 0, [0, 0], teams); first ||= m;
+  const pts = [0, 0], tos = [0, 0]; let q = 0, out = new Set();
+  ok(m.periods >= 4 && m.score[0] !== m.score[1] && m.winner === (m.score[0] > m.score[1] ? 0 : 1), 'DR-34 four periods, then overtime until one side is ahead: never a draw');
+  if (m.periods > 4) add('ot');
+  m.ev.forEach((e, i) => {
+    ok(ACTS.has(e.act), `the match is made of known events (${e.act})`); add(e.act);
+    if (e.act === 'period') { q = e.q; if (q === 3) { tos[0] = 0; tos[1] = 0; } }
+    ok(e.pos.length === 20 && e.pos.every((v, k) => v >= -0.01 && v <= (k % 2 ? DH.WID : DH.LEN) + 0.01), 'DF-1 everyone has a place on the court, through every event');
+    ok(e.sc >= -4 && e.sc <= T.shotClock + T.holdMax + 0.01, 'DR-21 the shot clock runs from 24');
+    if (e.act === 'face') { if (e.res !== 'foul') ok(FACE[`${e.pick}:${e.def}`] === e.res, `DR-1 ${e.pick} against ${e.def} is ${FACE[`${e.pick}:${e.def}`]}, not ${e.res}`); add(`face.${e.res}`); ok(e.hold >= 0 && e.hold <= T.holdMax + 1e-9, 'DR-2 the carrier sizes it up, then the move'); }
+    if (e.act === 'pass') { if (e.def === 'block') ok(e.res === 'tip', 'DR-1 a block always tips the pass'); if (e.safe) ok(e.res === 'ok', 'DR-18 the pass back is never cut out'); add(`pass.${e.res}`); }
+    if (e.act === 'shot') {
+      ok((e.pts === 3) === (e.kind === 'three' || e.kind === 'deep') && DH.KINDS.includes(e.kind) && DH.LOOKS.includes(e.look), 'DR-13 three from behind the arc, two inside it');
+      if (e.pick === 'shoot') ok(e.look === LOOK[e.def], 'DR-1 a marked carrier\'s shot is open against a reach, covered against a chase, marked against raised hands');
+      if (e.kind === 'dunk') ok(DH.canDunk(DH.playerOf(teams[e.off], e.on[e.off][e.who])), 'DR-14 only those with the hops or the height dunk');
+      if (e.res === 'make' || e.res === 'and1') pts[e.off] += e.pts;
+      if (e.res === 'foul' || e.res === 'and1') { const f = m.ev[i + 1]; ok(f.act === 'foul' && f.shots === (e.res === 'and1' ? 1 : e.pts), 'DR-30 a fouled shot: two free throws (three on a three), or the basket and one'); }
+      if (e.res === 'charge') ok(m.ev[i + 1].act === 'foul' && m.ev[i + 1].kind === 'charge' && m.ev[i + 1].team === e.off && m.ev[i + 1].shots === 0, 'DR-16 a charge is the driver\'s foul and the defence\'s ball');
+      if (e.sp) ok(['go', 'pull'].includes(e.sp) && ['set', 'jump'].includes(e.dp) && (e.sp !== 'pull' || e.kind === 'close'), 'DR-16 at the rim: go through or pull up, against set or jump');
+      add(`shot.${e.res}`); add(`kind.${e.kind}`); add(`look.${e.look}`); if (e.step) add('step'); if (e.brk) add('brk'); if (e.buzzer) add('buzzer');
+    }
+    if (e.act === 'ft' && e.made) pts[e.team]++;
+    if (e.act === 'foul') { ok(e.pf <= T.foulOut, 'DR-31 nobody plays on past their last foul'); if (e.out) out.add(`${e.team}:${e.id}`); if (e.kind === 'mark' && e.shots) ok(e.tf >= T.bonus, 'DR-30 a foul on the mark is free throws only in the bonus'); add(`foul.${e.kind}`); }
+    if (e.act === 'sub') { ok((e.was % 5 === e.now % 5 || e.why === 'out') && e.was !== e.now, 'DP-8 a player comes off for the other in their position'); add(`sub.${e.why}`); }
+    for (const k of [0, 1]) for (const id of e.on[k]) if (!['foul', 'ft', 'shot', 'sub'].includes(e.act)) ok(!out.has(`${k}:${id}`) || m.ev[i - 1]?.act === 'foul' || m.ev[i - 1]?.act === 'ft', 'DR-31 a player who has fouled out is off the court');
+    if (e.act === 'to') { tos[e.team]++; const left = DH.periodSecs(e.q) - e.t; ok(tos[e.team] <= Math.max(1, T.timeouts) && left <= T.toWindow + T.inbSecs + 1 && (e.q === 2 || e.q >= 4), 'DR-36 timeouts are called near the end of a half, no more than each coach has'); }
+    if (e.act === 'inb' && e.kind === 'play') { ok(['shooter', 'rim', 'safe'].includes(e.tgt) && ['shooter', 'rim', 'safe'].includes(e.cov), 'DR-37 the inbounds play: the shooter, the rim or the safe man, against which one is covered'); add('inbplay'); if (e.last && e.res === 'ok') ok(m.ev[i + 1].act === 'shot', 'DR-38 with seconds left the catch is a shot'); }
+    if (e.act === 'inb' && e.kind === 'base') add(`pick.${e.pick}`);
+    if (e.act === 'viol') add(`viol.${e.kind}`);
+    if (e.act === 'play') add(`play.${e.play}`);
+    if (e.act === 'adv' && e.step) ok(m.ev[i + 1].act === 'shot' && m.ev[i + 1].pts === 3 && m.ev[i + 1].step, 'DR-35 a step back is behind the arc, and a three');
+  });
+  ok(pts[0] === m.score[0] && pts[1] === m.score[1], 'DR-13 the score is the baskets and the free throws');
+  ok(m.players.every((side, k) => side.reduce((a, p) => a + p.pts, 0) === m.score[k] && side.every((p) => p.pf <= T.foulOut)), 'DR-31 points and fouls are kept by player');
+  ok(m.players.every((side) => side.slice(0, 5).reduce((a, p) => a + p.secs, 0) > side.slice(5).reduce((a, p) => a + p.secs, 0)), 'DP-8 the starters play most of the match');
+  ok(m.lines.every((l, k) => l.reduce((a, b) => a + (b || 0), 0) === m.score[k]), 'the points by period add up');
+}
+ok(['strip', 'gain', 'by', 'dodge', 'stay'].every((r) => got[`face.${r}`] > 0) && got['pass.tip'] > 0 && got['pass.cut'] > 0, 'DR-1 every outcome of the faceoff comes up');
+ok(DH.KINDS.every((k) => got[`kind.${k}`] > 0) && DH.LOOKS.every((l) => got[`look.${l}`] > 0) && got['shot.block'] > 0 && got['shot.make'] > got['shot.block'], 'DR-12 every kind of shot and every look comes up');
+ok(DH.PICKUPS.every((p) => got[`pick.${p}`] > 0), 'DR-22 the ball is picked up full court, at half court and sat back');
+ok(['reset', ...PLAYS].every((p) => got[`play.${p}`] > 0) && got.screen > 0 && got.cut > 0, 'DR-17 every play is called');
+ok(got.reb > 0 && got.loose > 0 && got.ft > 0 && got['foul.mark'] > 0 && got['foul.shot'] > 0 && got.brk > 0, 'rebounds, loose balls, fouls, free throws and fast breaks all happen');
+ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coaches rest the tired, bring them back, and sit a player in foul trouble');
+{ const score = (got['shot.make'] + got['shot.and1']) / N; ok(score > 70 && score < 140, `DS-7 matches score like basketball (${score.toFixed(0)} baskets a match)`); }
+
+// DS-1: the seed is the match
+{ const a = DH.simulate(4242, [0, 0], [2, 9]), b = DH.simulate(4242, [0, 0], [2, 9]), c = DH.simulate(4242, [0, 0], [2, 9], true);
+  ok(a.score.join() === b.score.join() && a.ev.length === b.ev.length && c.score.join() === a.score.join() && c.ev.length === a.ev.length && !c.ev[5].pos, 'DS-1 the same seed plays the same match, watched or not'); }
+// DS-2, DS-3: the ladder
+{ const m = { score: [100, 91], winner: 0 }; ok(DH.hoopHit(m, 0) && DH.hoopHit(m, 0, 'by6') && !DH.hoopHit(m, 0, 'by12') && !DH.hoopHit(m, 1), 'DS-2 to win, by 6 or more, by 12 or more');
+  const was = T.byLow; T.byLow = 10; ok(!DH.hoopHit(m, 0, 'by6'), 'SB-9 the margins are the tuned ones'); T.byLow = was;
+  const ch = DH.hoopChances([0, 0], 5, 12); ok(ch.every((c) => c.win >= c.by6 && c.by6 >= c.by12) && Math.abs(ch[0].win + ch[1].win - 1) < 1e-9, 'DS-3 each bet up the ladder lands less often');
+  const sc = DH.script(99, [{ p: 0.5, team: 1 }, { p: 0.5, team: 4 }]); ok(sc.teams.join() === '1,4' && sc.ev.length > 500, 'DS-3 the match a bet watches is played from its seed'); }
+
+// the broadcast
+{ const teams = first.teams, bc = DH.broadcast(first), B = bc.beats, ch = dribblehoopsChannel(bc, { teams }), scr = screen(TV_W, TV_H);
+  ok(B[0].kind === 'ad' && B[1].card === 'pre' && B[2].card === 'five' && B[3].card === 'five' && B[3].team === 1 && B[4].kind === 'tip', 'DB-17 commercials, the two teams, each starting five (the home side\'s last), the tip-off');
+  ok(B.at(-2).scene === 'final' && B.at(-1).card === 'result', 'DB-19 the winners, then the result');
+  ok(B.some((b) => b.card === 'half' && b.tops.length === 2) && B.some((b) => b.scene === 'desk'), 'DB-18 at half time: the desk and the half\'s numbers');
+  ok(B.every((b, i) => i === 0 || Math.abs(B[i - 1].t + B[i - 1].dur - b.t) < 1e-6) && Math.abs(bc.total - (B.at(-1).t + B.at(-1).dur)) < 1e-6, 'the beats run end to end');
+  ok(bc.total > 15 * 60 && bc.total < 45 * 60, `DB-20 a match is about half an hour on screen (${(bc.total / 60).toFixed(1)} minutes)`);
+  const over = B.filter((b) => b.rp && b.kind !== 'replay');
+  ok(over.length > 10 && over.every((b) => b.kind === 'inb' || b.kind === 'adv'), 'DB-4 a basket is shown again only over the throw-in and the walk up: never over a faceoff');
+  ok(over.every((b) => first.ev[b.rp.i].act === 'shot' && first.ev[b.rp.i].res === 'make' && b.e.pick !== 'full'), 'DB-4 … and not against a full-court press');
+  ok(B.some((b) => b.kind === 'replay'), 'DB-4 a great defensive play is shown again at a break in play');
+  let cut = -9, cam = 'court', quick = 0; for (const b of B) { if (b.scene !== 'court' || !b.e || b.kind !== b.e.act || ['ft', 'tip', 'sub'].includes(b.kind)) { cam = 'court'; cut = b.t; continue; } if (b.cam !== cam) { if (b.t - cut < 2 - 1e-6) quick++; cam = b.cam; cut = b.t; } }
+  ok(quick === 0, `DB-3 no cut within two seconds of the last (${quick})`);
+  ok(B.filter((b) => b.kind === 'ft').every((b) => b.cam === 'ft') && B.filter((b) => b.kind === 'timeout' || b.kind === 'sub').every((b) => b.cam === 'bench'), 'DB-3 free throws and the benches have their own cameras');
+  for (const b of B) if (b.call) ok(named(b.call.key), `DB-22 the call ${b.call.key} is written`);
+  ok(B.every((b) => b.tf.every((n) => n >= 0) && b.tos.every((n) => n >= 0 && n <= Math.max(1, T.timeouts)) && b.q >= 1), 'DB-21 the bar has each side\'s fouls and timeouts');
+  // every kind of beat draws, in the six tones
+  const seen = new Set(); let drawn = 0;
+  for (const b of B) { const key = `${b.kind}:${b.cam}:${b.card || ''}:${b.rp ? 'rp' : ''}:${b.e?.kind || b.e?.res || ''}`; if (seen.has(key)) continue; seen.add(key); for (const k of [0.1, 0.5, 0.9]) { ch.draw(scr, b.t + b.dur * k); drawn++; ok(scr.px.every((c) => c < TONES), `TV-6 ${key} is drawn in the six tones`); } }
+  ok(drawn > 100 && ['court', 'tip', 'ft', 'bench'].every((c) => B.some((b) => b.cam === c)), 'DB-5 every camera draws');
+  ok(bc.clips.length > 5 && bc.clips.every((c) => c.t1 > c.t0 && DH.isHighlight(first.ev[c.i])), 'DB-16 the highlights: dunks, threes, blocks, baskets through a foul, shots at the buzzer');
+  ok(bc.cast.desk.length === 2 && ANIMALS.includes(bc.cast.ref), 'DB-14 a referee and two announcers, drawn each match');
+  ok(bc.finale > 0 && bc.finale < bc.total, 'DB-20 a match settled while you were away picks up in its last minute'); }
+// the studio show
+{ const st = dribblehoopsStudio(77), scr = screen(TV_W, TV_H); let hl = 0;
+  for (const g of st.segs.slice(0, 14)) { st.draw(scr, g.t + g.dur / 2); if (g.kind === 'hl') hl++; ok(scr.px.every((c) => c < TONES), 'DB-15 the studio show draws in the six tones'); }
+  ok(hl > 0 && st.cast.length === 2, 'DB-15 highlights from around the league, and the desk'); }
+
+// the Book
+{ const store = new Map(); globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const st = R.hoopStats(HOOPS[0].name); ok(st.w === HOOPS[0].w && st.l === HOOPS[0].l && R.hoopRecord(HOOPS[0].name).join() === `${HOOPS[0].w},${HOOPS[0].l}`, 'DC-4 a team\'s record starts from before the House kept count');
+  ok(R.hoopsPrice(HOOPS[1].name, HOOPS[10].name) > 0.5 && R.hoopsChance(0.8) === 0.5 + 0.3 * (T.trueOdds ?? 0), 'DS-4 the odds lean to form and the records'); }
+
+// DS-6: every number is in the tuner, with a hover
+for (const k of Object.keys(T)) ok(named(`tuner.dribblehoops.${k}`) && named(`help.tuner.dribblehoops.${k}`), `DS-6 ${k} is in the tuner with a hover`);
+ok(named('tuner.dribblehoops') && named('tuner.dribblehoops.about'), 'DS-6 the tuner has a DribbleHoops section');
+
+if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
+console.log('ok, DribbleHoops: the court, the teams, the faceoff, shots, plays, the clocks, fouls, the coaches, the bets and the broadcast');

@@ -16,6 +16,7 @@
     "report:fastcar": "node tests/fastcar-report.mjs",
     "report:globall": "node tests/globall-report.mjs",
     "report:kickball": "node tests/kickball-report.mjs",
+    "report:dribblehoops": "node tests/dribblehoops-report.mjs",
     "report:beastrace": "node tests/beastrace-report.mjs"
   },
   "devDependencies": {

@@ -12,6 +12,8 @@ import * as GL from './sport/globall.js';
 import { CLUBS } from './content/clubs.js';
 import * as KB from './sport/kickball.js';
 import { TEAMS } from './content/teams.js';
+import * as DH from './sport/dribblehoops.js';
+import { HOOPS } from './content/hoopteams.js';
 import { DRIVERS } from './content/drivers.js';
 import { CIRCUIT } from './sport/track.js';
 import * as BR from './sport/beastrace.js';
@@ -224,6 +226,7 @@ export function enterFloor(run, floor) {
   leagueDay(run, [], -1); // (a new floor, a new day in the Prize Packing league: everyone's records move on)
   clubDay(run, [], -1); // (and in Globall's)
   teamDay(run, [], -1); // (and in Kickball's)
+  hoopDay(run, [], -1); // (and in DribbleHoops')
   beastDay(run, null, -1); // (and a card run at Paradise Downs)
   run.fs = {
     tables: F.worth.map((w, i) => ({ opp: genOpponent(run, floor, Math.round(w * (0.9 + rng.next() * 0.2)), rosterOpts(seat(i), { name: names[i] })), beaten: false, seen: i === 0, felt: rng.pick(D.FELT_POOL) })),
@@ -508,13 +511,13 @@ function oddsFor(p) { const fair = (1 / p - 1) * D.TUNING.book.houseEdge; let be
 // stands).
 function offer(p, real, gated) { const o = oddsFor(Math.max(p, 1e-4)); return { p, real, ...o, off: gated && (o.pay <= 1 || p < 0.002) }; }
 // the bets each sport takes: the winner, or a ladder (Packing) or places (Fastcar)
-export const MARKETS = { packing: PACK_MARKETS, fastcar: FC.MARKET_IDS, globall: GL.GL_MARKETS, kickball: KB.KB_MARKETS, beast: BR.MARKET_IDS };
+export const MARKETS = { packing: PACK_MARKETS, fastcar: FC.MARKET_IDS, globall: GL.GL_MARKETS, kickball: KB.KB_MARKETS, dribblehoops: DH.DH_MARKETS, beast: BR.MARKET_IDS };
 // which of them the Book takes: each bet past the plain win has its switch in the sport's tuning (all priced either way)
-const OFFERED = { packing: { finish: 'betFinish', r1: 'betRound', r2: 'betRound', r3: 'betRound' }, fastcar: { podium: 'betPodium', top10: 'betTop' }, globall: { reg: 'betReg', by2: 'betBy' }, kickball: { runs2: 'betRuns', runs5: 'betRunsBig' }, beast: { place: 'betPlace', show: 'betShow' } };
+const OFFERED = { packing: { finish: 'betFinish', r1: 'betRound', r2: 'betRound', r3: 'betRound' }, fastcar: { podium: 'betPodium', top10: 'betTop' }, globall: { reg: 'betReg', by2: 'betBy' }, kickball: { runs2: 'betRuns', runs5: 'betRunsBig' }, dribblehoops: { by6: 'betBy', by12: 'betByBig' }, beast: { place: 'betPlace', show: 'betShow' } };
 export const marketsOf = (sport) => (MARKETS[sport] || ['win']).filter((m) => { const k = OFFERED[sport]?.[m]; return !k || D.TUNING[sport]?.[k] !== false; });
 // how many places or how big a margin a bet asks for, as its name says it (the tuned number)
 export const marketN = (sport, market) => ({ podium: () => FC.placesOf('podium'), top10: () => FC.placesOf('top10'), by2: () => D.TUNING.globall.byGoals ?? 2,
-  runs2: () => D.TUNING.kickball.runsLow ?? 2, runs5: () => D.TUNING.kickball.runsHigh ?? 5, place: () => BR.placesOf('place'), show: () => BR.placesOf('show') })[market]?.() ?? null;
+  runs2: () => D.TUNING.kickball.runsLow ?? 2, runs5: () => D.TUNING.kickball.runsHigh ?? 5, by6: () => D.TUNING.dribblehoops.byLow ?? 6, by12: () => D.TUNING.dribblehoops.byHigh ?? 12, place: () => BR.placesOf('place'), show: () => BR.placesOf('show') })[market]?.() ?? null;
 // the Book's games on a floor: the sports whose TVs the tuner puts there (floors past the fourth as the fourth), at
 // most as many as that floor's screens
 const tvFloor = (floor) => Math.max(1, Math.min(4, floor | 0));
@@ -527,6 +530,7 @@ function genBook(run, floor, sports = null) {
     if (sp.id === 'packing') field = packingField(rng);
     else if (sp.id === 'globall') field = globallField(rng);
     else if (sp.id === 'kickball') field = kickballField(rng);
+    else if (sp.id === 'dribblehoops') field = hoopsField(rng);
     else if (sp.id === 'fastcar') { const fc = fastcarField(run, floor); field = fc.field; extra = { qseed: fc.qseed, forms: fc.forms, track: fc.track }; }
     else if (sp.id === 'beast') { const bf = beastField(run, floor); field = bf.field; extra = { bseed: bf.bseed, card: bf.card }; }
     else if (sp.field === 2) { const p = 0.25 + rng.next() * 0.5; const names = sp.unit === 'team' ? rng.shuffle(D.TEAM_WORDS[0]).slice(0, 2).map((a) => `${a} ${rng.pick(D.TEAM_WORDS[1])}`) : rng.shuffle(D.RACER_WORDS).slice(0, 2); field = [{ name: names[0], p }, { name: names[1], p: 1 - p }]; }
@@ -665,6 +669,11 @@ const KBL = league('rollingparadise.teams.v1', TEAMS, () => D.TUNING.kickball, {
 export const teamStats = KBL.stats, kickballPrice = KBL.price, kickballChance = KBL.chance, teamDay = KBL.day;
 export const teamRecord = (name) => { const st = teamStats(name); return [st.w, st.l]; };
 const kickballField = (rng) => KBL.field(rng, 'team');
+// DribbleHoops' league (docs/DRIBBLEHOOPS.md, DC-5, DS-4): twelve teams of its own; a match nobody watches is played without keeping where everyone stood
+const DHL = league('rollingparadise.hoops.v1', HOOPS, () => D.TUNING.dribblehoops, { strengthOf: DH.strengthOf, chances: DH.hoopChances, play: (seed, field) => DH.script(seed, field, true), as: 'team' }, DH.DH_MARKETS, [4409, 70123]);
+export const hoopStats = DHL.stats, hoopsPrice = DHL.price, hoopsChance = DHL.chance, hoopDay = DHL.day;
+export const hoopRecord = (name) => { const st = hoopStats(name); return [st.w, st.l]; };
+const hoopsField = (rng) => DHL.field(rng, 'team');
 // ---------- FastCar's drivers, and its circuit ----------
 // Every driver's career (content/drivers.js) and every race since, kept in this browser across runs: starts, wins,
 // podiums, and form (−2 … +2: a podium lifts it, the back half of the field drops it). Qualifying is run from a seed
@@ -764,6 +773,7 @@ const TV_GAMES = {
   // (kept without its plays: the same seed plays them again for the screen, GL.simulate(match.seed, match.s))
   globall: (seed, ev) => { const { ev: _plays, ...m } = GL.script(seed, ev.field); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form) }; },
   kickball: (seed, ev) => { const { ev: _plays, ...m } = KB.script(seed, ev.field); return { kind: 'kickball', ...m, records: ev.field.map((x) => teamRecord(x.name)), forms: ev.field.map((x) => teamStats(x.name).form) }; },
+  dribblehoops: (seed, ev) => { const { ev: _plays, ...m } = DH.script(seed, ev.field, true); return { kind: 'dribblehoops', ...m, records: ev.field.map((x) => hoopRecord(x.name)), forms: ev.field.map((x) => hoopStats(x.name).form) }; },
   // (the race is run again from its seed for the screen: BR.replay(match))
   beast: (seed, ev) => ({ kind: 'beast', ...BR.script(seed, beastRunners(ev), { going: ev.card.going, wind: ev.card.wind }) }),
 };
@@ -798,6 +808,7 @@ function betHits(ev, winner, bet = ev.bet) {
   if (ev.sport === 'packing' && ev.match) return packHit(ev.match, bet.pick, m);
   if (ev.sport === 'globall' && ev.match) return GL.globHit(ev.match, bet.pick, m);
   if (ev.sport === 'kickball' && ev.match) return KB.kickHit(ev.match, bet.pick, m);
+  if (ev.sport === 'dribblehoops' && ev.match) return DH.hoopHit(ev.match, bet.pick, m);
   return winner === bet.pick;
 }
 // One game's result, settled once: pays each winning ticket on it into your purse. → its news lines, and its tickets
@@ -810,6 +821,7 @@ function settleGame(run, ev) {
   if (ev.sport === 'beast' && ev.match) { recordBeasts(ev.card.runners, ev.match.order); beastDay(run, ev.card, ev.key); } // (and the undercard is run too)
   if (ev.sport === 'globall' && ev.match) { recordClubs(ev.field.map((x) => x.name), ev.match.score, winner); clubDay(run, ev.field.map((x) => x.name), ev.key); }
   if (ev.sport === 'kickball' && ev.match) { KBL.record(ev.field.map((x) => x.name), ev.match.score, winner); teamDay(run, ev.field.map((x) => x.name), ev.key); }
+  if (ev.sport === 'dribblehoops' && ev.match) { DHL.record(ev.field.map((x) => x.name), ev.match.score, winner); hoopDay(run, ev.field.map((x) => x.name), ev.key); }
   const sp0 = D.SPORTS.find((s) => s.id === ev.sport), sp = { ...sp0, name: eventName(ev, sp0) }, tickets = [], lines = [];
   for (const bet of ticketsOf(ev)) {
     const market = bet.market || 'win', mine = ev.field[bet.pick], price = priceOf(mine, market), won = betHits(ev, winner, bet), pay = won ? Math.round(bet.stake * (1 + price.pay)) : 0;
