@@ -33,8 +33,8 @@ The pitch is a grid of **zones**: five long (own box, own half, midfield, oppone
 
 ### The players
 
-Eleven a side: **a goalkeeper and ten outfield players in three units**, defenders, midfielders and forwards. Each side
-lines up in a **formation of its own, drawn for the match**: 4-4-2, 4-3-3, 3-5-2, 4-5-1, 5-3-2, 3-4-3, 5-4-1 or 4-2-4.
+Eleven a side: **a goalkeeper and ten outfield players in three units**, defenders, midfielders and forwards. **Each
+club plays its own formation**, every match: 4-4-2, 4-3-3, 3-5-2, 4-5-1, 5-3-2, 3-4-3, 5-4-1 or 4-2-4.
 Each plays their own range of the pitch, moving up with possession and back without it.
 
 | Position | Range |
@@ -51,7 +51,7 @@ Each plays their own range of the pitch, moving up with possession and back with
 | GP-4 | Without the ball, everyone is drawn toward it as far as their place allows: the side of the pitch the ball is on fills up and the far side opens. | Auto |
 | GP-5 | The defence holds its line a little up the field to catch forwards offside, and the forwards wait on the brink of it, as far forward as they can stand onside. | Auto |
 | GP-3 | Midfielders and forwards can shoot; defenders can, rarely; the goalkeeper never does (but in a shootout, GR-24). | Auto |
-| GP-6 | **Formations**: before a match each side draws one of the eight formations (from the match's seed, so the same match always lines up the same way). The squad fills it in order: the goalkeeper, the defenders left to right, the midfielders, the forwards; the same shirt can be a midfielder in one match and a forward in the next. Full backs and wide midfielders stand a step up, a lone central midfielder a step back, a centre forward ahead of his wingers. Kick-offs, goal kicks, rolls, the offside line and the shootout's order all follow the side's own formation. | Auto · Report · Lab |
+| GP-6 | **Formations**: every club has its own (`js/content/clubs.js`), one of the eight, and plays it every match; every formation has at least one club. The squad fills it in order: the goalkeeper, the defenders left to right, the midfielders, the forwards. Full backs and wide midfielders stand a step up, a lone central midfielder a step back, a centre forward ahead of his wingers. Kick-offs, goal kicks, rolls, the offside line and the shootout's order all follow the side's own formation. The formations are kept with the match, so it plays again the same. (A match with no clubs named, in a test or the report, draws each side's from its seed.) | Auto · Report · Lab |
 | GP-7 | **Nobody moves as one**: within a unit every player follows the ball up the field and across it by their own measure, pushes on with it or drops off without it by their own, reacts to each play a moment late by their own (up to about half a second) and wanders a little round their place. A line bends and straightens as the ball moves; no two players start, turn or stop together. The man on the ball, his marker and whoever the ball is going to are on time. | Auto · Lab |
 
 ### The clubs
@@ -101,7 +101,8 @@ carrier's; against the other two, the carrier's move goes through.
 | GR-28 | **Mark or give ground**: a defender comes to mark the carrier to force the pass; while nobody has, the carrier **advances**. Unmarked, they take the ground in front of them and play it on only to a man clear ahead of them (ten units or more), or across into the box from the final third. | Auto · Report |
 | GR-8 | An unmarked pass may go any way, forward too; it can still be intercepted, more likely the further up the field it is played into the defence. | Auto |
 | GR-9 | Players shoot only when unmarked and with the ball, and tend to only near or in the box: the chance of shooting rises steeply from outside the penalty box in, and free in the goal box they hit it first time. | Auto · Report |
-| GR-29 | **A mark beaten, a shot on: they just shoot.** A carrier who jukes their mark with a shot on hits it at once, out of the sidestep, in the same move: the juke is quick, the ball is on its way with nothing between, and no covering defender gets across first. How likely is the unmarked chance from there (GR-9: the penalty box and goal box chances in the tuner), a little less for each defender still in the way (a light weight), and such a shot misses a little more often than one they had time to set. A shot's flight takes longer the further out it is hit. | Auto · Report |
+| GR-29 | **A mark beaten, a shot on: they just shoot.** A carrier who jukes their mark with a shot on hits it at once, out of the sidestep, in the same move: the juke is quick, the ball is on its way with nothing between, and no covering defender gets across first. In the box that is always (GR-31); from outside it, as likely as the unmarked chance from there, a little less for each defender still in the way (a light weight). Such a shot misses a little more often than one they had time to set. A shot's flight takes longer the further out it is hit. | Auto · Report |
+| GR-31 | **Nobody passes in the penalty box.** Whoever has the ball free in the box (defender, midfielder or forward) **always shoots**: 100% in the penalty box and in the goal box (the tuner's two box chances, both 100% as they come). Under a mark in the box the carrier picks only press or juke, to work the shot; never the pass, never the ball back. Out wide of the box a cross into it is still on, and from outside the box players shoot rarely (*Shoots from outside the box*), less the further out. | Auto · Report |
 
 ### The shot
 
@@ -211,8 +212,11 @@ Five angles across the pitch decide what a shot can aim at:
    way.
 3. **Order of a shot**: the miss roll first, then any block, then the goalkeeper's read.
 4. **Corners** as a faceoff: near post / penalty spot / far post against the defence crowding one.
-5. **Formations** are drawn for each side each match, from eight (GP-6), so a club is not tied to one. Say if each club
-   should have its own (a defensive club always in a 5-4-1, say), or its own two or three to draw from.
+5. **Formations** belong to the clubs (GP-6): Burien Boogeys and Polar Markers 4-4-2, Paradise Rollers and Felt High
+   Rollers 4-3-3, Haven Rascals and Urban Pit Bosses 3-5-2, Lunar Snake Eyes and Satin Antes 4-5-1, Basement Hustlers
+   5-4-1, Alley Pips 5-3-2, Royal Sharks 3-4-3, Molten Boxcars 4-2-4. Which club has which was my pick; say if any
+   should swap. In the Book the winner is still drawn from the odds (GS-3), so a formation shapes how a club plays, not
+   how often its ticket comes in.
 6. **Clubs**: a league of twelve clubs of mixed animals, rather than one animal to a team. Say if each club should be
    one animal.
 7. **Extra time** two periods of 22:30; **shootout** five a side, then sudden death.
@@ -259,20 +263,21 @@ Five angles across the pitch decide what a shot can aim at:
     keen to play it back as to press.
 25. **Unmarked means advance.** An unmarked carrier used to pass about three times in four; now they run unless a man is
     clear ahead. With the marking chance turned up to always, nearly every run ends in a mark and a faceoff.
-26. **The shot off a beaten mark** uses the same chances as a free shot from there, so *Shoots when free in the box* at
-    100% means every mark beaten in the penalty box is a shot, and the goal box (90%) a little less, as asked.
+26. **The box is for shooting** (GR-31): both box chances are 100% as they come, for every outfield position, and a
+    marked carrier there cannot pick the pass. The price is more shots that miss: about 20 of 35 a match.
 27. **Throw-ins come only from pokes** for now (about 18 a match). A pass or a shot never goes out over the touchline.
     Say if a tackle, a clearance or a long pass should be able to as well.
 28. **The reaction time** each player has (GP-7) is in the picture only; the rules read the shape without it.
 
 ## As built: the numbers the report shows
 
-With the tuner's defaults, 400 matches (`npm run report:globall 400`): 2.97 goals a match in normal time (3.34 with
-extra time); about 29 shots a match (3.3 goals, 8.0 saved, 15.4 missed, 2.7 blocked), 12 of them hit straight off a
-beaten mark (1 goal), 2.5 headers and 6 corners; by angle 0.15 from each far side, 6.7 from left and right, 15.8 from
-the centre. About 160 unmarked runs and 245 passes a match (139 find their man), 39 balls back to the man behind, and
-about 325 faceoffs (40 tackles, 77 balls poked away, 54 marks juked); 18 pokes go out for a throw-in. 54% of plays are
-made under a mark. 76% of matches are settled in normal time, 16% in extra time, 8% on penalties. A match runs about 16
-minutes on screen with its breaks. To hold the score there with the quicker shooting, the defaults moved: the marker
-reads the carrier a fifth of the time whatever the guess, a press gains 3 to 7 units, cover after a juke 70%, passes
-into the defence are cut out more (depth 0.28), offside 12%, the goalkeeper's read 78%.
+With the tuner's defaults, 400 matches (`npm run report:globall 400`): 2.83 goals a match in normal time (3.18 with
+extra time); about 35 shots a match (3.2 goals, 9.4 saved, 20.1 missed, 2.7 blocked), 12 of them hit straight off a
+beaten mark (0.8 goals), 2.9 headers and 7 corners; by angle next to none from the far sides, 10.5 from left and right,
+14.4 from the centre. About 157 unmarked runs and 223 passes a match (108 find their man), 20 balls back to the man
+behind, and about 300 faceoffs (47 tackles, 77 balls poked away, 43 marks juked); 19 pokes go out for a throw-in. 52%
+of plays are made under a mark. 76% of matches are settled in normal time, 15% in extra time, 9% on penalties. A match
+runs about 16 minutes on screen with its breaks. To hold the score there with everyone shooting in the box, the
+defaults moved: the marker reads the carrier three times in ten whatever the guess, an unmarked run is 5 to 12 units,
+a press gains 3 to 7, cover after a juke 70%, passes into the defence are cut out more (depth 0.5), offside 12%, the
+goalkeeper's read 80%.

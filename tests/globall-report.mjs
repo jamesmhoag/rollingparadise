@@ -17,7 +17,7 @@ for (let k = 1; k <= N; k++) {
     if (e.act === 'shot' && e.s0) add(`angle.${G.ANGLES[G.angleOf(e.s0.y)]}`);
     if (e.act === 'face') { add('faceoffs'); add(`face.${e.res}`); }
   }
-  add(`end.${m.end}`); if (m.winner === 0) add('club0'); for (const f of m.forms) forms[f] = (forms[f] || 0) + 1;
+  add(`end.${m.end}`); if (m.winner === 0) add('club0'); for (const f of m.formations) forms[f] = (forms[f] || 0) + 1;
   if (k <= 60) mins.push(G.broadcast(m).total / 60);
 }
 const per = (k) => ((sum[k] || 0) / N).toFixed(2), pc = (k) => `${(((sum[k] || 0) / N) * 100).toFixed(1)}%`;

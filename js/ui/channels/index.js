@@ -31,7 +31,7 @@ export function liveGame(ev, sp) {
   if (ev.sport === 'packing') return packingChannel(broadcast(ev.match), { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: ev.match.records, streaks: ev.match.streaks });
   if (ev.sport === 'fastcar') return fastcarChannel(raceShow(ev.match), ev.field.map((x) => x.driver));
   // (Globall's match is kept without its plays: its seed plays them again)
-  if (ev.sport === 'globall') return globallChannel(glBroadcast({ ...ev.match, ev: glSimulate(ev.match.seed, ev.match.s).ev }), { clubs: ev.field.map((x) => x.club), records: ev.match.records, forms: ev.match.forms });
+  if (ev.sport === 'globall') return globallChannel(glBroadcast({ ...ev.match, ev: glSimulate(ev.match.seed, ev.match.s, ev.match.formations).ev }), { clubs: ev.field.map((x) => x.club), records: ev.match.records, forms: ev.match.forms });
   if (ev.sport === 'kickball') return kickballChannel(kbBroadcast({ ...ev.match, ev: kbSimulate(ev.match.seed, ev.match.s, ev.match.teams).ev }), { teams: ev.match.teams, records: ev.match.records, forms: ev.match.forms }); // (kept without its rolls, as Globall's)
   if (ev.sport === 'beast') return beastChannel(brShow(ev.match), beastWho(ev));
   return testCard(sp.name);

@@ -5,8 +5,9 @@
 //
 // kit: { shirt: 'light' | 'dark', pattern: one of KIT_PATTERNS }; w, l: matches won and lost (every match is settled,
 // on penalties if it has to be); gf, ga: goals for and against; form: how the club comes in (−2 … +2).
-// The squad, in formation order (FORMATION in sport/globall.js: the goalkeeper, four defenders, four midfielders, two
-// forwards): each { name (10 letters at most), num, animal }.
+// formation: the club's own (one of FORMATIONS in sport/globall.js: defenders-midfielders-forwards), played every match.
+// The squad, in formation order (the goalkeeper, then the defenders, the midfielders and the forwards, as many of each as
+// the club's formation has): each { name (10 letters at most), num, animal }.
 import { ANIMALS } from './packers.js';
 
 export const KIT_PATTERNS = ['plain', 'stripes', 'hoops', 'halves', 'sash'];
@@ -25,21 +26,21 @@ const SQUADS = [
   'Zuck Arno Bay Cuff Dibb Ebb Fyfe Grove Hoad Itch Jinx',
   'Kemp Loft Mudd Nock Oddy Pell Quirk Roost Spry Tull Voke',
 ];
-const club = (k, name, code, shirt, pattern, w, l, gf, ga, form) => ({
-  name, code, kit: { shirt, pattern }, w, l, gf, ga, form,
+const club = (k, name, code, formation, shirt, pattern, w, l, gf, ga, form) => ({
+  name, code, formation, kit: { shirt, pattern }, w, l, gf, ga, form,
   squad: SQUADS[k].split(' ').map((n, i) => ({ name: n, num: NUMS[i], animal: ANIMALS[(k * 5 + i * 7) % ANIMALS.length] })),
 });
 export const CLUBS = [
-  club(0, 'Burien Boogeys', 'BUR', 'light', 'stripes', 14, 8, 41, 30, 1),
-  club(1, 'Paradise Rollers', 'PAR', 'dark', 'plain', 16, 6, 44, 24, 2),
-  club(2, 'Basement Hustlers', 'BAS', 'dark', 'hoops', 9, 13, 27, 38, -1),
-  club(3, 'Haven Rascals', 'HAV', 'light', 'plain', 11, 11, 33, 33, 0),
-  club(4, 'Royal Sharks', 'ROY', 'light', 'sash', 13, 9, 36, 29, 1),
-  club(5, 'Alley Pips', 'ALL', 'dark', 'stripes', 7, 15, 22, 43, -2),
-  club(6, 'Lunar Snake Eyes', 'LUN', 'dark', 'halves', 12, 10, 35, 31, 0),
-  club(7, 'Molten Boxcars', 'MOL', 'light', 'hoops', 10, 12, 30, 34, -1),
-  club(8, 'Felt High Rollers', 'FEL', 'dark', 'sash', 15, 7, 39, 25, 1),
-  club(9, 'Satin Antes', 'SAT', 'light', 'halves', 8, 14, 25, 40, -1),
-  club(10, 'Polar Markers', 'POL', 'light', 'plain', 11, 11, 31, 32, 0),
-  club(11, 'Urban Pit Bosses', 'URB', 'dark', 'plain', 12, 10, 34, 30, 1),
+  club(0, 'Burien Boogeys', 'BUR', '4-4-2', 'light', 'stripes', 14, 8, 41, 30, 1),
+  club(1, 'Paradise Rollers', 'PAR', '4-3-3', 'dark', 'plain', 16, 6, 44, 24, 2),
+  club(2, 'Basement Hustlers', 'BAS', '5-4-1', 'dark', 'hoops', 9, 13, 27, 38, -1),
+  club(3, 'Haven Rascals', 'HAV', '3-5-2', 'light', 'plain', 11, 11, 33, 33, 0),
+  club(4, 'Royal Sharks', 'ROY', '3-4-3', 'light', 'sash', 13, 9, 36, 29, 1),
+  club(5, 'Alley Pips', 'ALL', '5-3-2', 'dark', 'stripes', 7, 15, 22, 43, -2),
+  club(6, 'Lunar Snake Eyes', 'LUN', '4-5-1', 'dark', 'halves', 12, 10, 35, 31, 0),
+  club(7, 'Molten Boxcars', 'MOL', '4-2-4', 'light', 'hoops', 10, 12, 30, 34, -1),
+  club(8, 'Felt High Rollers', 'FEL', '4-3-3', 'dark', 'sash', 15, 7, 39, 25, 1),
+  club(9, 'Satin Antes', 'SAT', '4-5-1', 'light', 'halves', 8, 14, 25, 40, -1),
+  club(10, 'Polar Markers', 'POL', '4-4-2', 'light', 'plain', 11, 11, 31, 32, 0),
+  club(11, 'Urban Pit Bosses', 'URB', '3-5-2', 'dark', 'plain', 12, 10, 34, 30, 1),
 ];

@@ -872,7 +872,7 @@ export function globallStudio(seed) {
     const out = [];
     for (let tries = 0; out.length < n && tries < 12; tries++) {
       const a = rng.int(CLUBS.length), b = (a + 1 + rng.int(CLUBS.length - 1)) % CLUBS.length;
-      const bc = GL.broadcast(GL.script(rng.int(2 ** 31), [{ p: 0.5 }, { p: 0.5 }]));
+      const bc = GL.broadcast(GL.script(rng.int(2 ** 31), [{ p: 0.5, club: a }, { p: 0.5, club: b }]));
       out.push(...asClips(GL.highlights(bc).slice(0, 2), bc, (cut) => globallChannel(cut, { clubs: [a, b] }, { replay: true })));
     }
     return out;

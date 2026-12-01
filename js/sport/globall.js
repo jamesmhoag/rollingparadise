@@ -17,6 +17,7 @@
 import { RNG, clamp } from '../util.js';
 import { TUNING } from '../content/tuning.js';
 import { sampleChances, crew, scriptBet, wrapUp } from './packing.js';
+import { CLUBS } from '../content/clubs.js';
 
 const G = () => TUNING.globall;
 // where each position plays (in its own frame)
@@ -44,8 +45,12 @@ export function lineup(id = '4-4-2', vary = null) {
 }
 export const DEFAULT = lineup();
 export const FORMATION = DEFAULT.roles; // (the plain 4-4-2)
+// the formations of a match nobody named the clubs of: drawn from its seed (the draw is its own, so the plays do not turn on it)
+export const drawnFormations = (seed) => { const r = new RNG((seed ^ 0x3c6ef372) >>> 0); return [r.pick(FORMATIONS), r.pick(FORMATIONS)]; };
+// each club plays its own formation (content/clubs.js): a field's two (field: [{ club }, { club }]), or null without clubs
+export const formationsOf = (field) => (field?.every((x) => CLUBS[x.club]?.formation) ? field.map((x) => CLUBS[x.club].formation) : null);
 // both sides' lineups for a match: its formations, each player's traits drawn from the match's seed
-export const lineups = (m) => [0, 1].map((k) => lineup(m.forms?.[k], new RNG(((m.seed ^ 0x51ed27) + k * 7919) >>> 0)));
+export const lineups = (m) => { const f = m.formations ?? drawnFormations(m.seed); return [0, 1].map((k) => lineup(f[k], new RNG(((m.seed ^ 0x51ed27) + k * 7919) >>> 0))); };
 // the faceoff (text `tv.gl.move.<id>`): each marker's move beats one of the carrier's
 export const CARRY = ['pass', 'press', 'juke'], MARK = ['tackle', 'chase', 'poke'];
 export const BEATS = { tackle: 'press', chase: 'juke', poke: 'pass' };
@@ -144,13 +149,17 @@ const carryTaste = (x) => { const p = G().passTaste; return x < 35 ? { pass: 2.4
 export const backTaste = (x, open) => G().backPass * (x < 40 ? 1.4 : x > 70 ? 0.5 : 1) * (open == null ? 1.6 : 1 - open * 0.6);
 // A carrier who has just beaten their mark hits it at once if the shot is on: as keen as an unmarked carrier there
 // (shootChance), a little less for each defender still in the way
-export const snapChance = (d, y, role, blockers) => shootChance(d, y, role) * clamp(1 - G().shootCover * blockers, 0.4, 1);
+export const snapChance = (d, y, role, blockers) => shootChance(d, y, role) * (inBox(d, y) ? 1 : clamp(1 - G().shootCover * blockers, 0.4, 1));
 // how keen an unmarked carrier is to shoot from d units out (nobody from beyond the range, a few from its edge)
+// In the penalty box nobody passes: whoever has it there with a shot on shoots (the tuner's box chances, 100% as they
+// come), whatever their position. Out wide of the box and from outside it, by position and angle, falling away to none
+// at the range.
+export const inBox = (d, y) => d <= 16 && y >= 0.16 && y <= 0.84;
 export function shootChance(d, y, role) {
   const T = G(), r = { gk: 0, df: 0.3, mf: 1, fw: 1.3 }[role] ?? 1, lane = [0.35, 0.75, 1, 0.75, 0.35][angleOf(y)];
-  if (d > T.shootRange) return 0;
-  if (d <= 6) return clamp(T.goalBox * (lane > 0.5 ? 1 : 0.7) * Math.min(1, r), 0, 0.98); // (free in the goal box: hit it)
-  return clamp((d <= 16 ? T.shootBox : T.shootBox * Math.pow((T.shootRange - d) / (T.shootRange - 16), 2) * 0.35) * r * lane, 0, 0.95);
+  if (d > T.shootRange || role === 'gk') return 0;
+  if (inBox(d, y)) return clamp(d <= 6 ? T.goalBox : T.shootBox, 0, 1);
+  return clamp(T.shootFar * (d <= 16 ? 2 : Math.pow((T.shootRange - d) / (T.shootRange - 16), 2)) * r * lane, 0, 0.95);
 }
 export const missChance = (d, header = false, y = 0.5) => clamp(G().missBase + G().missPer * d + (header ? G().headerMiss : 0) + (FAR_TARGETS === targetsFrom(y) ? G().angleMiss : 0), 0, 0.92);
 // a strength from a chance to win: 0 at evens, ±1 at certain
@@ -164,11 +173,12 @@ export const strengthOf = (p) => clamp((p - 0.5) * 2, -1, 1);
 // man behind, picked in a faceoff) | 'face' (c, m: the picks; res; shoots: the mark beaten and the shot hit at once) |
 // 'loose' | 'out' (knocked over the touchline: tx, ty) | 'throwin' | 'shot' (target, dive, covered, res, block, header,
 // open, snap: straight off a beaten mark) | 'free' (after an offside) | 'goalkick' | 'corner' (cross, crowd, res) |
-// 'punt' | 'roll' | 'keeper' (res) | 'whistle' | 'pen'. forms: each side's formation (lineups(m): who plays where).
-export function simulate(seed, s = [0, 0]) {
+// 'punt' | 'roll' | 'keeper' (res) | 'whistle' | 'pen'. formations: each side's (its club's; drawn from the seed when no
+// clubs are named), and lineups(m) who plays where in them.
+export function simulate(seed, s = [0, 0], formations = null) {
   const T = G(), rng = new RNG(seed), ev = [], score = [0, 0], stop = [], first = rng.int(2);
-  // each side's formation, drawn for the match (the draw is its own, so the plays do not turn on it), and its lineup
-  const frng = new RNG((seed ^ 0x3c6ef372) >>> 0), forms = [frng.pick(FORMATIONS), frng.pick(FORMATIONS)], L = lineups({ seed, forms });
+  formations ??= drawnFormations(seed);
+  const L = lineups({ seed, formations });
   const nearOf = (side, bx, by, attacking, pt, out = []) => nearest(bx, by, attacking, pt, out, L[side], L[1 - side]);
   const markerOf = (team, x, y) => markerFor(x, y, L[team], L[1 - team]), manFor = (team, x, y, who) => openMan(x, y, who, L[team], L[1 - team]);
   const nearY = (ids, team, y) => ids.reduce((a, i) => (Math.abs(L[team].home[i][1] - y) < Math.abs(L[team].home[a][1] - y) ? i : a));
@@ -230,7 +240,7 @@ export function simulate(seed, s = [0, 0]) {
     // nobody has come to mark them: they take the ground in front of them, and play it early only to a man clear ahead
     // of them (a ball through, or across into the box)
     const man = manFor(team, x, y, who);
-    if (man && (man.x >= x + T.throughGain || (man.x > 84 && x > 70)) && rng.chance(T.passFwd * (0.5 + man.open))) return through(man);
+    if (man && !inBox(100 - x, y) && (man.x >= x + T.throughGain || (man.x > 84 && x > 70)) && rng.chance(T.passFwd * (0.5 + man.open))) return through(man);
     const x2 = Math.max(x, Math.min(97, x + span(T.runMin, T.runMax))), y2 = clamp(y + (0.5 - y) * (x2 > 70 ? 0.3 : 0.1) + (rng.next() - 0.5) * 0.12, 0.05, 0.95);
     push('run', span(9, 15), { team, who, x: x2, y: y2, mk: marked(team, x2, y2) });
   }
@@ -265,11 +275,12 @@ export function simulate(seed, s = [0, 0]) {
     const man = manFor(team, x, y, who), behind = backMan(x, y, who, L[team], L[def]);
     if (behind) taste.back = backTaste(x, man ? man.open : null);
     if (!man && !behind) taste.pass = 0; // (nobody to give it to: take them on)
+    if (inBox(100 - x, y)) { taste.pass = 0; delete taste.back; } // (in the penalty box nobody passes: they work the shot, press or juke)
     let c = rng.weighted(Object.keys(taste), (m) => taste[m]), m = rng.weighted(MARK, (k) => taste[BEATS[k]]);
     if (c === 'back') return back(behind, { m });
     const lean = T.markRead + (T.edge * (s[def] - s[team])) / 2;
     if (lean > 0 && rng.chance(lean)) m = COUNTER[c];
-    else if (lean < 0 && rng.chance(-lean)) c = rng.pick(CARRY.filter((k) => BEATS[m] !== k && (k !== 'pass' || man || behind)));
+    else if (lean < 0 && rng.chance(-lean)) c = rng.pick(CARRY.filter((k) => BEATS[m] !== k && taste[k] > 0));
     const o = { c, m, res: '' }, dt = span(3, 6);
     if (c === 'pass') {
       if (m === 'poke') {
@@ -349,7 +360,7 @@ export function simulate(seed, s = [0, 0]) {
     }
   }
   const winner = score[0] !== score[1] ? (score[0] > score[1] ? 0 : 1) : pens[0] > pens[1] ? 0 : 1;
-  return { seed, s, ev, score, reg, pens, kicks, winner, end, stop, first, kfirst, forms };
+  return { seed, s, ev, score, reg, pens, kicks, winner, end, stop, first, kfirst, formations };
 }
 
 // ---------- the bets ----------
@@ -364,7 +375,7 @@ export function globHit(m, pick, market = 'win') {
 // The match a bet will watch: whether the bet comes in is drawn from its real chance (field[pick].mk[market].real; with
 // no bet, the first club's chance to win), then the first match from the seed's line that agrees, so the screen and the
 // ticket agree.
-export const script = (seed, field, bet = null) => scriptBet(seed, field, bet, simulate, globHit, 3000);
+export const script = (seed, field, bet = null) => { const f = formationsOf(field); return scriptBet(seed, field, bet, (sd, st) => simulate(sd, st, f), globHit, 3000); };
 // each club's chance of landing each bet at strengths s, by sampling matches between them → [{ win, reg, by2 }, …]
 export const globChances = (s, seed = 1, N = 240) => sampleChances(simulate, globHit, GL_MARKETS, s, seed, N, 0x9e3779b1);
 

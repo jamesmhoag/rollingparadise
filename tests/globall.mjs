@@ -12,6 +12,7 @@ import { mix } from '../js/ui/pix.js';
 import { CLUBS, KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
+import { liveGame } from '../js/ui/channels/index.js';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 const T = TUNING.globall, keep = { ...T };
@@ -40,11 +41,13 @@ for (const id of G.FORMATIONS) { const L = G.lineup(id), n = id.split('-').map(N
   ok(L.roles.length === 11 && L.roles[0] === 'gk' && L.df.length === n[0] && L.mf.length === n[1] && L.fw.length === n[2] && n[0] + n[1] + n[2] === 10, `GP-6 ${id}: a goalkeeper and ten in three units`);
   ok(L.home.every(([x, y], i) => x >= G.RANGE[L.roles[i]][0] && x <= G.RANGE[L.roles[i]][1] && y > 0 && y < 1) && new Set(L.home.map((h) => h.join())).size === 11, `GP-6 ${id}: everyone has a place of their own in their range`);
   for (let i = 0; i < 11; i++) for (let bx = 0; bx <= 100; bx += 20) { const [lo, hi] = G.RANGE[L.roles[i]], [x] = G.homeOf(i, bx, 0.3, bx > 50, L); ok(x >= lo && x <= hi, `GP-6 ${id}: player ${i} stays in range`); } }
-{ const ms = Array.from({ length: 60 }, (_, k) => G.simulate(500 + k * 11)), seen = new Set(ms.flatMap((m) => m.forms));
-  ok(ms.every((m) => m.forms.length === 2 && m.forms.every((f) => G.FORMATIONS.includes(f))) && seen.size >= 5 && ms.some((m) => m.forms[0] !== m.forms[1]), `GP-6 each side lines up in a formation drawn for the match (${[...seen].join(' ')})`);
-  ok(G.simulate(733).forms.join() === G.simulate(733).forms.join(), 'GP-6 the same seed, the same formations'); }
+ok(CLUBS.every((c) => G.FORMATIONS.includes(c.formation)) && new Set(CLUBS.map((c) => c.formation)).size === G.FORMATIONS.length, 'GP-6 every club has a formation of its own, and every formation a club');
+ok(G.formationsOf([{ club: 2 }, { club: 7 }]).join() === `${CLUBS[2].formation},${CLUBS[7].formation}` && G.formationsOf([{ p: 0.5 }, { p: 0.5 }]) === null && G.simulate(9, [0, 0], ['5-4-1', '4-2-4']).formations.join() === '5-4-1,4-2-4', 'GP-6 a match between clubs is played in their formations');
+{ const ms = Array.from({ length: 60 }, (_, k) => G.simulate(500 + k * 11)), seen = new Set(ms.flatMap((m) => m.formations));
+  ok(ms.every((m) => m.formations.length === 2 && m.formations.every((f) => G.FORMATIONS.includes(f))) && seen.size >= 5 && ms.some((m) => m.formations[0] !== m.formations[1]), `GP-6 with no clubs named, each side's formation is drawn from the seed (${[...seen].join(' ')})`);
+  ok(G.simulate(733).formations.join() === G.simulate(733).formations.join(), 'GP-6 the same seed, the same formations'); }
 // GP-7: nobody moves as one: within a line each player follows the ball by their own measure and reacts at their own moment
-{ const L = G.lineups({ seed: 4242, forms: ['4-4-2', '4-4-2'] })[0], moved = L.df.map((i) => G.homeOf(i, 70, 0.5, true, L)[0] - G.homeOf(i, 30, 0.5, true, L)[0]);
+{ const L = G.lineups({ seed: 4242, formations: ['4-4-2', '4-4-2'] })[0], moved = L.df.map((i) => G.homeOf(i, 70, 0.5, true, L)[0] - G.homeOf(i, 30, 0.5, true, L)[0]);
   ok(new Set(moved.map((x) => x.toFixed(2))).size === moved.length && Math.max(...moved) - Math.min(...moved) > 0.5, `GP-7 a line's players move up by different amounts (${moved.map((x) => x.toFixed(1)).join(' ')})`);
   ok(new Set(L.trait.slice(1).map((tr) => tr.lag.toFixed(3))).size >= 9 && L.trait.slice(1).every((tr) => tr.lag >= 0 && tr.lag <= 0.6 && tr.roam > 0), 'GP-7 each player has their own reaction time and wander'); }
 
@@ -81,13 +84,17 @@ ok(faces.filter((e) => e.res === 'tackled').every((e) => e.s1.team !== e.s0.team
   let chosen = 0, avg = 0, n = 0;
   for (const [x, y] of [[30, 0.3], [50, 0.5], [60, 0.8], [75, 0.2], [40, 0.6]]) { const sh = G.shape(x, y), man = G.openMan(x, y, 6); if (!man) continue; const cand = [1, 2, 3, 4, 5, 7, 8, 9, 10].filter((i) => sh.att[i][0] >= x - 2); chosen += man.open; avg += cand.reduce((a, i) => a + G.openness(sh, i), 0) / cand.length; n++; }
   ok(n > 0 && chosen / n > avg / n, `GR-25 the pass goes to the open man (${(chosen / n).toFixed(2)} open against ${(avg / n).toFixed(2)} on average)`);
-  ok(got.length > faces.length * 0.4, 'GR-25 players pass a lot'); }
+  ok(got.length > faces.length * 0.25, 'GR-25 players pass a lot'); }
 // GP-5, GR-27: the defence holds its line up, the forwards wait on the brink of it, and a pass to them can be offside
 { const sh = G.shape(55, 0.5); ok([9, 10].every((i) => Math.abs(sh.att[i][0] - (sh.line - 0.8)) < 1e-9 || sh.att[i][0] === G.RANGE.fw[1] || sh.att[i][0] === G.RANGE.fw[0]), 'GP-5 the forwards stand on the brink of the defence');
   const offs = plays.filter((e) => e.res === 'offside'); ok(offs.length > 0, 'GR-27 some passes are offside');
   ok(sims.every((m) => m.ev.every((e, i) => e.res !== 'offside' || ['free', 'whistle'].includes(m.ev[i + 1]?.act))), 'GR-27 an offside is a free kick to the defence'); }
 // GR-9: free in the goal box, they hit it
-ok(G.shootChance(4, 0.5, 'fw') > 0.8 && G.shootChance(4, 0.5, 'fw') > G.shootChance(12, 0.5, 'fw') * 2, 'GR-9 free in the goal box, a player shoots first time');
+ok(G.shootChance(4, 0.5, 'fw') === 1 && G.shootChance(20, 0.5, 'fw') < 0.2 && G.shootChance(20, 0.5, 'fw') > G.shootChance(28, 0.5, 'fw'), 'GR-9 free in the goal box, a player shoots first time; from outside the box, rarely, and less the further out');
+// GR-31: in the penalty box nobody passes: free there, every outfield player shoots; under a mark they press or juke
+ok(['df', 'mf', 'fw'].every((r) => [3, 10, 16].every((d) => [0.2, 0.5, 0.8].every((y) => G.shootChance(d, y, r) === 1))) && G.shootChance(10, 0.5, 'gk') === 0 && G.shootChance(10, 0.05, 'fw') < 1, 'GR-31 free in the penalty box, anyone but the goalkeeper always shoots; out wide of it, not always');
+{ const boxed = sims.flatMap((m) => m.ev).filter((e) => e.s0 && !e.s0.open && G.inBox(100 - e.s0.x, e.s0.y) && ['run', 'pass', 'back', 'face', 'shot'].includes(e.act));
+  ok(boxed.length > 100 && boxed.every((e) => (e.s0.mk < 0 ? e.act === 'shot' : e.act === 'face' && (e.c === 'press' || e.c === 'juke'))), 'GR-31 with the ball in the box: a shot if free, a press or a juke under a mark, never a pass'); }
 // GR-13: blocks by the head, the body or a foot, by the target
 ok(plays.filter((e) => e.act === 'shot' && e.res === 'blocked').every((e) => e.block === G.BLOCK[e.target]) && ['header', 'body', 'foot'].every((k) => plays.some((e) => e.block === k)), 'GR-13 blocks with the head, the body and a foot');
 // GP-4: the defence is drawn toward the ball, within its places
@@ -123,8 +130,8 @@ ok(sims.every((m) => m.ev.filter((e) => e.act === 'roll').every((e) => roleOf(m,
 { const snaps = sims.flatMap((m) => m.ev.map((e, i) => [e, m.ev[i - 1]]).filter(([e]) => e.act === 'shot' && e.snap));
   ok(snaps.length > 0 && snaps.every(([e, was]) => was.act === 'face' && was.res === 'dodged' && was.shoots && was.s1.mk === -1 && was.s1.who === e.who && e.c0 === was.c1), 'GR-29 a shot straight off a beaten mark follows the juke with nothing between');
   ok(snaps.every(([e, was]) => was.c1 - was.c0 <= 3 && e.c1 - e.c0 - e.rest < 12), 'GR-29 the juke is quick and the ball is on its way at once');
-  ok(G.snapChance(10, 0.5, 'fw', 0) === G.shootChance(10, 0.5, 'fw') && G.snapChance(10, 0.5, 'fw', 2) < G.snapChance(10, 0.5, 'fw', 0) && G.snapChance(10, 0.5, 'fw', 2) > G.snapChance(10, 0.5, 'fw', 0) * 0.7, 'GR-29 defenders in the way make it a little less likely, no more');
-  ok(withRules({ shootBox: 1 }, () => G.snapChance(12, 0.5, 'mf', 0)) >= 0.95 && G.snapChance(40, 0.5, 'fw', 0) === 0, 'GR-29 with the box set to always, a beaten mark in the box always shoots; never from out of range');
+  ok(G.snapChance(20, 0.5, 'fw', 0) === G.shootChance(20, 0.5, 'fw') && G.snapChance(20, 0.5, 'fw', 2) < G.snapChance(20, 0.5, 'fw', 0) && G.snapChance(20, 0.5, 'fw', 2) > G.snapChance(20, 0.5, 'fw', 0) * 0.7 && G.snapChance(10, 0.5, 'fw', 5) === 1, 'GR-29 outside the box defenders in the way make it a little less likely, no more; in the box it is always a shot');
+  ok(G.snapChance(12, 0.5, 'mf', 0) === 1 && withRules({ shootBox: 0.5 }, () => G.snapChance(12, 0.5, 'mf', 0)) === 0.5 && G.snapChance(40, 0.5, 'fw', 0) === 0, 'GR-29 a mark beaten in the box always shoots (the tuner can lower it); never from out of range');
   const dodgedInBox = faces.filter((e) => e.res === 'dodged' && 100 - e.s1.x <= 6), took = dodgedInBox.filter((e) => e.shoots).length / Math.max(1, dodgedInBox.length);
   ok(took > 0.5, `GR-29 a mark beaten in the goal box is nearly always a shot (${(took * 100).toFixed(0)}%)`); }
 // GR-30: a poke knocks the ball away from the carrier; knocked over the touchline it is out of play: a throw-in
@@ -186,7 +193,11 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
     ok(['reg', 'by2'].every((m) => x.mk[m].off || x.mk[m].pay > 1), 'GS-3 nothing up the ladder at even money or less');
   }
   ok(R.placeBet(run, ev.key, 0, run.fs.book.min, 'win') && ev.match && ev.match.kind === 'globall' && !ev.match.ev, 'GS-3 a bet scripts the match (kept without its plays)');
-  ok(G.simulate(ev.match.seed, ev.match.s).winner === ev.match.winner, 'GS-1 the kept match plays again from its seed');
+  ok(G.simulate(ev.match.seed, ev.match.s, ev.match.formations).winner === ev.match.winner, 'GS-1 the kept match plays again from its seed');
+  // GP-6: each club plays its own formation, kept with the match; the club's form (a number) is kept beside it, not over it
+  ok(ev.match.formations.join() === ev.field.map((x) => CLUBS[x.club].formation).join() && ev.match.forms.every((f) => typeof f === 'number'), `GP-6 the match is played in the two clubs' formations (${ev.match.formations.join(' v ')})`);
+  { const live = liveGame(ev, { name: 'Globall' }), scr2 = screen(TV_W, TV_H); let threw = null; try { for (let s2 = 0; s2 < live.total; s2 += 7.3) live.draw(scr2, s2); } catch (x) { threw = x.message; }
+    ok(!threw, `GP-6 the Book's own match draws start to finish in its clubs' formations${threw ? ` (${threw})` : ''}`); }
   ok(ev.match.records.every((r, i) => r.join() === R.clubRecord(ev.field[i].name).join()), 'GC-3 the records as they stood when the bet went on');
   const before = run.purse, ticket = R.settleWatched(run, ev.key);
   ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.settleWatched(run, ev.key) === null, 'TV-10 watched to the end it settles once, with the TV\'s winner'); }
