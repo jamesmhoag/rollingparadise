@@ -36,9 +36,9 @@ four body parts: **waist, leg, head, arm**.
 
 | Depth | Attacker | Defender | Defense right | Defense wrong |
 | --- | --- | --- | --- | --- |
-| Neutral | Grabs a part | Protects a part | **Blocked**; the wrestlers swap roles | **Takedown** into that grip (T1); the attacker is in control |
-| T1, in a grip | Goes for a part: the grip and the part make the hold (below) | Reads the part | **Escape**: the attacker scores 2; the escaper attacks next | **The hold goes on** (T2) |
-| T2, in a hold | Works a part to control it ("trying to get the head controlled") | Slips that part | **Escape** ("slips the head and escapes"): the attacker scores 4; the escaper attacks next | **The hold finishes**: its end state, a pin or a submission, fought to the last; the match ends |
+| Neutral | Grabs a part | Protects a part | **Blocked**; the wrestlers swap roles | **Takedown** into that grip (T1): the attacker scores 2 and is in control |
+| T1, in a grip | Goes for a part: the grip and the part make the hold (below) | Reads the part | **Escape** (no points); the escaper attacks next | **The hold goes on** (T2): the attacker scores 2 more |
+| T2, in a hold | Works a part to control it ("trying to get the head controlled") | Slips that part | **Escape** ("slips the head and escapes", no points); the escaper attacks next | **The hold finishes**: its end state, a pin or a submission, fought to the last; the match ends |
 
 The holds, from each grip (row) going for each part (column). *Pin* holds finish with the shoulders down; *sub*
 holds finish with a tap.
@@ -55,7 +55,7 @@ holds finish with a tap.
 | PP-1 | The same four parts at every depth, each named; sixteen holds, one per grip and part, each finishing as a pin or a submission, placed as in the table. | Auto |
 | PP-2 | A right guess at neutral blocks the shoot and the other wrestler attacks next. | Auto |
 | PP-3 | A wrong guess at neutral takes them down into the grip picked; a wrong guess in the grip puts on the hold that grip and part make. | Auto |
-| PP-4 | A right guess in a grip or a hold escapes, scores for the attacker, and the escaper attacks next. | Auto |
+| PP-4 | Points go to the attacker for what they do, as they do it: a takedown scores 2, a hold put on 2 more. A right guess in a grip or a hold escapes (no points) and the escaper attacks next. | Auto |
 | PP-5 | Three wrong guesses in a row finish the match by the hold's own end: a pin or a submission. | Auto |
 | PP-6 | 3 rounds of 20 shoots. With no finish, the higher score wins. Tied: the higher-value move, then the last to score, then the referee's call. | Auto |
 | PP-7 | A lead of the technical-superiority margin ends the match early. | Auto |
@@ -127,8 +127,8 @@ These were read one way to get something on screen; each is a tuner number, a ta
 
 1. **The clock.** 20 shoots of 10 seconds is 3:20, but the clock was asked to start at 2:00. Each round starts at
    2:00 and each shoot takes 6 clock seconds (round clock ÷ shoots).
-2. **Who scores on an escape.** Read as the attacker scoring for the takedown they held (2 from a grip, 4 from a hold),
-   with the escaper attacking next.
+2. **Scoring.** Points go to the attacker for the offence, as it happens: 2 for a takedown, 2 more for a hold put on
+   (a takedown to danger, 4 in all). An escape scores nothing.
 3. **Pin or submission, where it was not said.** The armlock behind the back finishes as a submission; the trip and
    ride as a pin (flattened and ridden).
 4. **Names.** Where no name was given the hold is named for what it looks like: Lift and slam (leg to waist),

@@ -89,8 +89,8 @@ export const TUNING = {
     read1: 0.78, // … from a grip: reads the part the hold goes for, and escapes before it goes on
     read2: 0.8, // … from a hold: slips the part being worked, and escapes before the pin or the tap
     edge: 0.2, // how far the favourite's odds lift their reads (and lower their opponent's)
-    ptsHold: 2, // what the attacker scores when the defense escapes a grip
-    ptsDanger: 4, // … escapes a hold (a takedown to danger)
+    ptsTakedown: 2, // what the attacker scores for a takedown into a grip
+    ptsHoldOn: 2, // … for putting a hold on from the grip (a takedown to danger: 4 in all)
     techLead: 15, // a lead this big ends the match (0: never)
     holdMin: 1.2, // shortest wriggle before a shoot resolves, in seconds
     holdMax: 4.8, // longest

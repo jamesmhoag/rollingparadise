@@ -40,15 +40,15 @@ withRules({ read0: 0, read1: 0, read2: 0, edge: 0 }, () => {
     ok(a.att === b.att && b.att === c.att && m.winner === a.att && m.end === K.finishOf(b.hold), 'PP-5 the attacker keeps control and wins by the hold\'s own finish');
   }
 });
-// PP-4: missed at neutral, read from the grip → an escape, points to the attacker, the escaper attacks next
+// PP-4: missed at neutral, read from the grip → the takedown scores for the attacker; the escape scores nothing, and the escaper attacks next
 withRules({ read0: 0, read1: 1, read2: 1, edge: 0, techLead: 0 }, () => {
   const m = K.simulate(5), [a, b, c] = m.ex;
-  ok(a.res === 'takedown' && b.res === 'escape' && b.pts === T.ptsHold, 'PP-4 an escape from a grip scores the grip\'s points for the attacker');
+  ok(a.res === 'takedown' && a.pts === T.ptsTakedown && b.res === 'escape' && b.pts === 0, 'PP-4 the takedown scores for the attacker; the escape from the grip scores nothing');
   ok(c.att === 1 - b.att && c.depth === 0, 'PP-4 the escaper attacks next, from neutral');
-  ok(m.score[0] + m.score[1] === m.ex.filter((e) => e.res === 'escape' || e.res === 'bell').reduce((s, e) => s + e.pts, 0), 'PP-4 the score is the sum of escapes');
+  ok(m.score[0] + m.score[1] === m.ex.filter((e) => e.res === 'takedown' || e.res === 'hold').reduce((s, e) => s + e.pts, 0), 'PP-4 the score is the sum of takedowns and holds put on');
 });
 withRules({ read0: 0, read1: 0, read2: 1, edge: 0, techLead: 0 }, () => {
-  const m = K.simulate(9); ok(m.ex[2].res === 'escape' && m.ex[2].pts === T.ptsDanger, 'PP-4 an escape from a hold scores the danger points');
+  const m = K.simulate(9); ok(m.ex[1].res === 'hold' && m.ex[1].pts === T.ptsHoldOn && m.ex[2].res === 'escape' && m.ex[2].pts === 0 && m.ex[0].att === m.ex[1].att && m.ex[0].pts === T.ptsTakedown, 'PP-4 the hold put on scores on top of the takedown; the escape from it scores nothing');
 });
 // PP-7: a lead of the margin ends it
 withRules({ read0: 0, read1: 0.5, read2: 1, techLead: 6, edge: 0 }, () => {

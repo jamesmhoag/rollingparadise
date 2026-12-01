@@ -294,7 +294,7 @@ function referee(scr, b, k, sec, hype, animal, wrist) {
   // three-quarters on to the camera, so both arms show in a call
   const fj = snap(j); const shade = HEAD_LOOK.style === 'shade', px = headFor(animal, fj, x < MID + b.cx ? 1 : -1, REF_POSE[sig]); figure(scr, fj, REF_LOOK, Z, shade ? shaded(px) : px, !shade, { kind: 'three', dir });
   // fingers up for the points
-  if ((sig === 'escape' || sig === 'points') && b.pts) for (let i = 0; i < Math.min(4, b.pts); i++) scr.set(fj[HF][0] - 1 + i, fj[HF][1] - 2 - (i % 2), W);
+  if ((sig === 'takedown' || sig === 'danger' || sig === 'points') && b.pts) for (let i = 0; i < Math.min(4, b.pts); i++) scr.set(fj[HF][0] - 1 + i, fj[HF][1] - 2 - (i % 2), W);
   scr.rect(fj[HF][0] - 1, fj[HF][1], 2, 1, E); // (the wristband)
 }
 
