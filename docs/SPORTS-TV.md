@@ -102,6 +102,25 @@ The roster (`js/content/packers.js`, two packers to an animal) gives each packer
 | BC-15 | A highlight is any escape from a grip or a hold (T2 and up) and any hold put on or finish (a T2 execution and up): from a moment before the move through its call (the pin or the tap for a finish). | Auto |
 | BC-16 | Before a bet, Prize Packing's set shows the studio show, round and round: highlights from other matches around the league (marked Highlights, Replay in place of Live), the two announcers at the studio desk (three-quarters on to the camera, turned to each other, talking with their hands), a commercial break, the desk again, more highlights. A bet cuts it to the match, which opens on its commercials. | Auto (order) · Lab (Studio) · Game |
 
+## Stage 4 — The Book's settings
+
+Every number the Book runs on is in Build → Tuner, each with its hover: **Sports Book** (what it pays and takes, its TVs
+on each floor, tickets a game), **Sports Book TVs** (which floors each sport is on) and each sport's own section (the
+bets it takes past the plain win, and the numbers those bets are named by). `npm test` checks them (`tests/book.mjs`).
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| SB-1 | Each sport's TV is on the floors the tuner puts it on, and only those (floors past the fourth as the fourth). | Auto |
+| SB-2 | Each floor has as many TVs as the tuner gives it, each a game, never more than that floor's sports; a floor with none says so. | Auto · Game |
+| SB-3 | The least stake on a floor is the tuned number times the floor's number squared. | Auto |
+| SB-4 | Several tickets on one game (up to the tuned number), any mix of runners and bets: clicked onto the game's slip, each at the stake when it was clicked, and placed together; the same bet twice, more than the limit, or a ticket under the minimum puts none on. Once a game has tickets it takes no more (it is live). At one ticket a game, a price places at once. | Auto · Game |
+| SB-5 | The game is played to its longest-priced ticket, drawn from that ticket's real chance; the rest are read off the game it plays. | Auto |
+| SB-6 | Each ticket settles by the game played, every winning one paid in, a ticket and a news line each; never twice. | Auto · Game |
+| SB-7 | New games (developer mode) hand back every open ticket's stake. | Auto |
+| SB-8 | Each bet past the plain win switches on and off in its sport's section; off, it is gone from the board and cannot be placed (still priced, so turning it back on needs nothing more). | Auto |
+| SB-9 | The bets' numbers are tuned: FastCar's podium and winnings places, Globall's winning margin, Kickball's two margins in runs. The bets land by them, are priced by them and are named by them on the board ("Top 6", "to win by 3 or more"). | Auto |
+| SB-10 | Every one of these settings has a hover. | Auto |
+
 ## Interpretations to confirm
 
 These were read one way to get something on screen; each is a tuner number, a table cell or a single line to change.
@@ -119,7 +138,9 @@ These were read one way to get something on screen; each is a tuner number, a ta
 6. **Rounds 3 × 20 shoots** as asked; the Olympics use 2 × 3:00.
 7. **"A pin" in the escalating bets** read as any finish, a pin or a submission (half the holds end in a tap). Say if
    pins and submissions should be separate bets.
-8. **One bet per match**, one tier of the ladder.
+8. **Several bets a match** (was one): up to three tickets a game by default, placed together before it starts. Read
+   as closing the game once it is live, so a bet is never placed on a game already being watched. The game is played to
+   the longest-priced ticket, so a ticket on each side of the same match never both come in.
 
 ## References
 

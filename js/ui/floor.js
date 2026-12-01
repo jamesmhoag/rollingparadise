@@ -107,7 +107,7 @@ export function hubScene(root) {
     out.push({ k: 'trader', ico: '🃏', name: t('floor.trader.name'), sub: t('floor.trader.sub', { n: fs.shop.length }), tag: R.memberOf(run, 'trader') ? t('floor.trader.member') : null, tip: t('floor.trader.tip'), on: () => traderPanel() });
     out.push({ k: 'exchange', ico: '🪙', name: t('floor.exchange.name'), sub: t('floor.exchange.sub', { max: R.maxDenom(run.floor) }), tip: t('floor.exchange.tip'), on: () => exchangePanel() });
     out.push({ k: 'lounge', ico: '🍹', name: t('floor.lounge.name'), sub: t(fs.lounge.happy ? 'floor.lounge.happy' : 'floor.lounge.sub'), tag: run.drink ? `${run.drink.name}` : null, tip: t('floor.lounge.tip'), on: () => loungePanel() });
-    const open = fs.book.events.filter((e) => e.bet && !e.done).length;
+    const open = fs.book.events.filter((e) => e.bet && !e.done).reduce((n, e) => n + R.ticketsOf(e).length, 0);
     out.push({ k: 'book', ico: '🏇', name: t('floor.book.name'), sub: open ? t('floor.book.riding', { n: open }) : t('floor.book.sub'), tip: t('floor.book.tip'), on: () => bookPanel() });
     out.push({ k: 'search', cls: fs.searched ? 'done' : '', ico: '🔎', name: t('floor.search.name'), sub: t(fs.searched ? 'floor.search.done' : 'floor.search.sub'), tip: t('floor.search.tip'),
       on: () => searchCorner() });
@@ -319,17 +319,29 @@ function bookPanel() {
   const run = app.run, B = run.fs.book; let stake = Math.min(Math.max(B.min, 0), run.purse);
   const stakeNum = h('b', { class: 'num gold-t' });
   const done = after(render);
+  const max = () => Math.max(1, D.TUNING.book.maxBets ?? 1);
   const setStake = (v) => { stake = Math.max(B.min, Math.min(run.purse, Math.round(v))); render(); };
-  // a ticket from the board: this runner, this bet, at the stake
-  const pick = (ev, i, m) => { if (ev.bet || R.priceOf(ev.field[i], m).off) return; if (stake > run.purse || stake < B.min) return toast(tx('floor.the-minimum-bet-is', { min: cents(B.min) }), 'warn'); R.placeBet(run, ev.key, i, stake, m); stake = Math.min(stake, Math.max(B.min, run.purse)); done(); };
-  const ticketTip = (ev, i, m) => { const x = ev.field[i], pr = R.priceOf(x, m); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx('floor.a-winning-ticket-pays', { name: m === 'win' ? x.name : tx('run.bet-market', { name: x.name, market: tx(`run.market.${m}`) }), label: pr.label, stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))) }); };
-  const rows = B.events.map((ev) => { const sp = D.SPORTS.find((s) => s.id === ev.sport); const status = h('small', { class: 'dim fade-t' });
+  // a game's slip: the tickets picked on it, not yet placed (each at the stake when it was picked). With one ticket a
+  // game a price places at once; with more, prices go on the slip and Place puts them all on together.
+  const slips = new Map(), slipOf = (ev) => slips.get(ev.key) || [];
+  const placeSlip = (ev) => { const slip = slipOf(ev), total = slip.reduce((n, b) => n + b.stake, 0);
+    if (total > run.purse) return toast(tx('floor.slip-short', { total: cents(total) }), 'warn');
+    if (!R.placeBets(run, ev.key, slip.map((b) => ({ ...b })))) return toast(tx('floor.the-minimum-bet-is', { min: cents(B.min) }), 'warn');
+    slips.delete(ev.key); stake = Math.min(stake, Math.max(B.min, run.purse)); done(); };
+  const pick = (ev, i, m) => { if (ev.bet || R.priceOf(ev.field[i], m).off) return; if (stake > run.purse || stake < B.min) return toast(tx('floor.the-minimum-bet-is', { min: cents(B.min) }), 'warn');
+    if (max() === 1) { slips.set(ev.key, [{ pick: i, market: m, stake }]); return placeSlip(ev); }
+    const slip = slipOf(ev), at = slip.findIndex((b) => b.pick === i && b.market === m);
+    if (at >= 0) slip.splice(at, 1); else if (slip.length >= max()) return toast(tx('floor.slip-full', { n: max() }), 'warn'); else slip.push({ pick: i, market: m, stake });
+    slips.set(ev.key, slip); render(); };
+  const ticketTip = (ev, i, m) => { const x = ev.field[i], pr = R.priceOf(x, m); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx(max() === 1 ? 'floor.a-winning-ticket-pays' : 'floor.a-winning-ticket-slip', { name: R.betName(ev, { pick: i, market: m }), label: pr.label, stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))), n: max() }); };
+  const rows = B.events.map((ev) => { const sp = D.SPORTS.find((s) => s.id === ev.sport); const status = h('small', { class: 'dim fade-t' }), slipBar = h('div', { class: 'row wrap book-slip' });
     const set = tv({ label: R.eventName(ev, sp) }), board = oddsBoard(ev, sp, (i, m) => pick(ev, i, m), (i, m) => ticketTip(ev, i, m));
-    return { ev, sp, set, status, board, el: h('div', { class: 'book-slot' }, set.el, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: R.eventName(ev, sp) }), h('small', { class: 'dim', text: `“${R.eventLine(ev, sp)}”` })), status), board.el) }; });
+    return { ev, sp, set, status, board, slipBar, el: h('div', { class: 'book-slot' }, set.el, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: R.eventName(ev, sp) }), h('small', { class: 'dim', text: `“${R.eventLine(ev, sp)}”` })), status), board.el, slipBar) }; });
   // a set with a bet on comes on (straight on if it already was when you walked up), tuned to its game, live
   const watched = (ev, sp) => {
     const ticket = R.settleWatched(run, ev.key); if (!ticket) return;
-    sfx(ticket.won ? 'pay' : 'lost', { n: 4 }); toast(ticket.won ? tx('floor.tv-won', { sport: sp.name, name: ticket.winner, pay: cents(ticket.pay) }) : tx('floor.tv-lost', { sport: sp.name, name: ticket.winner, pick: ticket.pick }), ticket.won ? '' : 'warn'); done();
+    const many = ticket.tickets.length > 1;
+    sfx(ticket.won ? 'pay' : 'lost', { n: 4 }); toast(ticket.won ? tx(many ? 'floor.tv-won-n' : 'floor.tv-won', { sport: sp.name, name: ticket.winner, pay: cents(ticket.pay), won: ticket.tickets.filter((k) => k.won).length, n: ticket.tickets.length }) : tx(many ? 'floor.tv-lost-n' : 'floor.tv-lost', { sport: sp.name, name: ticket.winner, pick: ticket.pick, n: ticket.tickets.length }), ticket.won ? '' : 'warn'); done();
   };
   function tune(r, instant) {
     const { ev, sp, set } = r;
@@ -348,11 +360,17 @@ function bookPanel() {
   function render() {
     tween(stakeNum, stake, cents, 250);
     for (const r of rows) {
-      const { ev, status, set, sp, board } = r;
-      // the board: your ticket lit, the rest spent once you have one (or out of reach below the minimum)
-      for (const c of board.cells) { const on = !!ev.bet && ev.bet.pick === c.i && (ev.bet.market || 'win') === c.m; c.b.classList.toggle('on', on); c.b.classList.toggle('off', !on && (c.off || !!ev.bet || run.purse < B.min)); c.row.classList.toggle('mine', !!ev.bet && ev.bet.pick === c.i); }
-      const riding = ev.bet && ((ev.bet.market || 'win') === 'win' ? tx('floor.riding-on', { stake: cents(ev.bet.stake), name: ev.field[ev.bet.pick].name }) : tx('floor.riding-on-market', { stake: cents(ev.bet.stake), name: ev.field[ev.bet.pick].name, market: tx(`run.market.${ev.bet.market}`) }));
-      swapText(status, ev.done ? ((ev.won ?? ev.winner === ev.bet.pick) ? tx('floor.paid-out') : tx('floor.lost-won', { name: ev.field[ev.winner].name })) : ev.bet ? riding : tx('floor.no-bet-placed'));
+      const { ev, status, set, sp, board, slipBar } = r, mine = R.ticketsOf(ev), slip = slipOf(ev);
+      // the board: your tickets lit, the slip's marked, the rest spent once the game has tickets (or out of reach below the minimum)
+      for (const c of board.cells) { const on = mine.some((b) => b.pick === c.i && (b.market || 'win') === c.m), picked = slip.some((b) => b.pick === c.i && b.market === c.m);
+        c.b.classList.toggle('on', on); c.b.classList.toggle('picked', picked); c.b.classList.toggle('off', !on && !picked && (c.off || !!ev.bet || run.purse < B.min)); c.row.classList.toggle('mine', mine.some((b) => b.pick === c.i)); }
+      const staked = mine.reduce((n, b) => n + b.stake, 0), riding = mine.length > 1 ? tx('floor.riding-n', { n: mine.length, stake: cents(staked) }) : mine[0] ? tx('floor.riding-on', { stake: cents(mine[0].stake), name: R.betName(ev, mine[0]) }) : '';
+      swapText(status, ev.done ? (ev.won ? tx('floor.paid-out-n', { pay: cents(ev.paid ?? 0) }) : tx('floor.lost-won', { name: ev.field[ev.winner].name })) : ev.bet ? riding : slip.length ? '' : tx('floor.no-bet-placed'));
+      // under the board: the slip (each ticket on it, its total, Place), or the tickets riding on the game and how each went
+      const total = slip.reduce((n, b) => n + b.stake, 0), line = (b, end) => h('li', { class: end || '' }, h('b', { class: 'num', text: cents(b.stake) }), h('span', { text: R.betName(ev, b) }), h('span', { class: 'dim', text: R.priceOf(ev.field[b.pick], b.market).label }));
+      slipBar.replaceChildren(...(slip.length && !ev.bet ? [h('ul', { class: 'slip-list' }, ...slip.map((b) => line(b))), h('div', { class: 'row wrap' }, h('span', { class: 'cap', text: tx('floor.slip', { n: slip.length, max: max() }) }), h('b', { class: 'num gold-t', text: cents(total) }), h('span', { class: 'bb-gap' }),
+        btn(tx('floor.slip-place', { n: slip.length }), () => placeSlip(ev), () => tx('floor.slip-place.tip', { n: max() }), 'small go'), btn(tx('floor.slip-clear'), () => { slips.delete(ev.key); render(); }, null, 'small'))]
+        : mine.length > 1 ? [h('ul', { class: 'slip-list' }, ...mine.map((b) => line(b, ev.done ? (b.won ? 'won' : 'lost') : '')))] : []));
       tune(r, false);
       tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : ev.sport === 'fastcar' ? 'floor.tv-quali' : R.tvGame(ev.sport) ? 'floor.tv-studio' : 'floor.tv-test', { sport: sp.name }));
     }
@@ -361,7 +379,7 @@ function bookPanel() {
   render();
   openPanel(h('div', {}, head(tx('tuner.book'), tx('floor.are-you-here-to'), 'book'),
     h('div', { class: 'row', style: { marginBottom: '12px' } }, h('span', { class: 'cap', text: tx('floor.stake-per-ticket') }), btn('−', () => setStake(stake / 2), null, 'small'), stakeNum, btn('+', () => setStake(stake * 2), null, 'small'), btn(tx('floor.min'), () => setStake(B.min), null, 'small'), btn(tx('floor.10-of-purse'), () => setStake(run.purse * 0.1), null, 'small'), btn(tx('floor.half'), () => setStake(run.purse / 2), null, 'small'),
-      h('span', { class: 'dim', text: tx('floor.minimum-on-this-floor', { min: cents(B.min) }) })), h('div', { class: 'book-wall' }, rows.map((r) => r.el))), { wide: true });
+      h('span', { class: 'dim', text: tx('floor.minimum-on-this-floor', { min: cents(B.min) }) }), max() > 1 ? h('span', { class: 'dim', text: tx('floor.tickets-a-game', { n: max() }) }) : null), B.events.length ? h('div', { class: 'book-wall' }, rows.map((r) => r.el)) : h('p', { class: 'sub', text: tx('floor.book-dark') })), { wide: true });
 }
 
 // The odds board under a set: a row for each runner (Fastcar's in grid order, with the car's number), a column for each
@@ -369,7 +387,8 @@ function bookPanel() {
 // will not take is a dash. Long fields scroll under a header that stays put.
 function oddsBoard(ev, sp, onPick, tipFor) {
   const markets = R.marketsOf(ev.sport), cells = [];
-  const head = h('tr', {}, h('th', { class: 'runner', text: tx(`floor.col.unit.${sp.unit}`) }), ...markets.map((m) => guided(h('th', { text: tx(`floor.col.${m}`), tip: () => tx('floor.market.tip', { market: tx(`floor.col.${m}`), what: tx(`run.market.${m}`) }) }), 'btn:betkind')));
+  const col = (m) => tx(`floor.col.${m}`, { n: R.marketN(ev.sport, m) });
+  const head = h('tr', {}, h('th', { class: 'runner', text: tx(`floor.col.unit.${sp.unit}`) }), ...markets.map((m) => guided(h('th', { text: col(m), tip: () => tx('floor.market.tip', { market: col(m), what: R.marketName(ev.sport, m) }) }), 'btn:betkind')));
   const body = ev.field.map((x, i) => {
     const tr = h('tr', {}, h('td', { class: 'runner' }, x.grid != null ? h('span', { class: 'grid-at', text: `P${x.grid + 1}` }) : null, x.num != null ? h('span', { class: 'car-no', text: String(x.num) }) : null, x.name));
     for (const m of markets) { const pr = R.priceOf(x, m), b = guided(btn(pr.off ? '—' : pr.label, () => onPick(i, m), () => tipFor(i, m), `small odd${pr.off ? ' none' : ''}`), 'btn:bet'); cells.push({ i, m, b, off: pr.off, row: tr }); tr.append(h('td', {}, b)); }

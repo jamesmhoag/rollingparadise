@@ -349,7 +349,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
 export const KB_MARKETS = ['win', 'runs2', 'runs5'];
 export function kickHit(m, pick, market = 'win') {
   const d = m.score[pick] - m.score[1 - pick];
-  return market === 'win' ? m.winner === pick : d >= (market === 'runs2' ? 2 : 5);
+  return market === 'win' ? m.winner === pick : d >= (market === 'runs2' ? K().runsLow ?? 2 : K().runsHigh ?? 5); // (by the tuned margins: runs2 the smaller, runs5 the bigger)
 }
 const teamsOf = (field) => field.map((x, i) => x.team ?? i);
 // The match a bet will watch: whether the bet comes in is drawn from its real chance, then the first match from the

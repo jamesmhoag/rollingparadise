@@ -74,7 +74,12 @@ export const TUNING = {
   // the Sports Book
   book: {
     houseEdge: 0.95, // odds pay this share of the fair price
+    minStake: 10, // the least stake on a floor: this × the floor's number squared
+    screens: [5, 5, 5, 5], // TVs on the Book's wall, floor by floor (each a game; as many as the sports on that floor allow)
+    maxBets: 3, // most tickets on one game, placed together before it starts (1: one bet a game)
   },
+  // the Sports Book's TVs: which floors each sport's game is on (the Book draws its games from these)
+  bookTvs: { packing: [1, 2, 3, 4], fastcar: [1, 2, 3, 4], globall: [1, 2, 3, 4], kickball: [1, 2, 3, 4], gridiron: [1, 2, 3, 4], dribblehoops: [1, 2, 3, 4], beast: [1, 2, 3, 4] },
   // Prize Packing on the Sports Book's TV (docs/SPORTS-TV.md; the rules are in sport/packing.js)
   packing: {
     rounds: 3, // rounds in a match
@@ -97,6 +102,9 @@ export const TUNING = {
     recordEdge: 0.2, // how far they lean to the better record when the streaks are level, at most
     recordScale: 12, // the record gap (wins less losses) that leans them three quarters of that way
     trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
+    // the bets the Book takes on a match, besides the plain win
+    betFinish: true, // to win by a finish (a pin or a submission)
+    betRound: true, // to win by a finish in a named round
   },
   // FastCar on the Sports Book's TV (docs/FASTCAR.md; the rules are in sport/fastcar.js, the track in sport/track.js)
   fastcar: {
@@ -151,6 +159,12 @@ export const TUNING = {
     trueOdds: 0, // how much the odds really say who finishes where: 0 every driver even whatever the price, 1 just as priced
     scriptEdge: 0.1, // how hard a race is steered to the drawn finish of the driver bet on (raised each try until it agrees)
     pace: 1, // playback speed of the broadcast
+    breakEvery: 300, // seconds of the race between commercial breaks (at pace 1)
+    deskEvery: 210, // seconds between visits to the Paradise Sports desk
+    deskSecs: 24, // about how long each desk visit lasts
+    // the bets the Book takes on a race, besides the win: a finish in the top places
+    betPodium: true, podium: 3, // a podium finish, and how many places it pays down to
+    betTop: true, top: 10, // a finish in the winnings, and how many places that pays down to
   },
   // Globall on the Sports Book's TV (docs/GLOBALL.md; the rules are in sport/globall.js)
   globall: {
@@ -207,6 +221,9 @@ export const TUNING = {
     recordEdge: 0.15, // … to the better record (wins less losses), at most
     recordScale: 12, // the record gap that leans them three quarters of that way
     trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
+    // the bets the Book takes on a match, besides the win (after extra time or penalties)
+    betReg: true, // to win in normal time
+    betBy: true, byGoals: 2, // to win by a margin in normal time, and the margin in goals
   },
   // Kickball on the Sports Book's TV (docs/KICKBALL.md; the rules are in sport/kickball.js). The field is in units: the
   // bases 60 apart; times in seconds.
@@ -284,5 +301,8 @@ export const TUNING = {
     recordEdge: 0.15, // … to the better record (wins less losses), at most
     recordScale: 12, // the record gap that leans them three quarters of that way
     trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
+    // the bets the Book takes on a match, besides the win: to win by a margin, two of them
+    betRuns: true, runsLow: 2, // to win by the smaller margin, and the margin in runs
+    betRunsBig: true, runsHigh: 5, // to win by the bigger margin, and that margin
   },
 };

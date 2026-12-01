@@ -557,7 +557,8 @@ what you own, carry or wear is marked.
   the last High Roller is the way into the Paradise Ascent) and so are the Resist Cards. The High Rollers' business
   cards (their traits) are listed in the Cards section too.
 - Lounge: the drink list with sips; buy, or play the barfly for it once per floor.
-- Sports Book: the seven sports, the odds table, one bet per game, settled while you are at the table. A wall of TVs,
+- Sports Book: the seven sports, the odds table, several tickets a game off a slip (docs/SPORTS-TV.md, Stage 4),
+  settled while you are at the table. A wall of TVs,
   one per game: a set comes on when you bet and shows the game live; Prize Packing is played out on screen as
   Olympic-style wrestling and settles when you watch it to the end (docs/SPORTS-TV.md).
 - Commitment: Challenge and Cheat tilts switched on or off (each adds or takes its share of the multiplier, and on a
@@ -1810,3 +1811,16 @@ its copies over (run.v 2).
   - Matte, satin or shiny (`whipFinish`).
   - Fluted as a can's star tip leaves it: eight deep flutes in its shape, and fine twisting ridges between them in a
     normal map.
+
+## Round 45: the Sports Book's settings in Build
+
+- **Sports Book** (Tuner): the least stake (× the floor squared), TVs on the wall floor by floor, and tickets a game.
+- **Sports Book TVs** (Tuner): which floors each sport's TV is on; the Book draws its games from those, as many as the
+  floor has TVs.
+- **Several tickets a game**: prices go on the game's slip (dashed gold), Place puts them all on together, and the game
+  goes live. It is played to the longest-priced ticket; each ticket then settles, pays and is listed on its own, under
+  the board and at the settlement.
+- **Each sport's bets**: switch each bet past the plain win on or off. Their numbers are tuned and the board names
+  them by them: FastCar's podium and winnings places, Globall's winning margin, Kickball's two margins.
+- **FastCar's broadcast**: seconds between commercial breaks, between desk visits, and each visit's length.
+- Every new setting has a hover (tests/fieldhelp.mjs); the rules are checked in tests/book.mjs.

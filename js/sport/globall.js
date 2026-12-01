@@ -280,7 +280,7 @@ export const GL_MARKETS = ['win', 'reg', 'by2'];
 export function globHit(m, pick, market = 'win') {
   if (market === 'win') return m.winner === pick;
   const d = m.reg[pick] - m.reg[1 - pick];
-  return market === 'reg' ? d > 0 : d >= 2;
+  return market === 'reg' ? d > 0 : d >= (G().byGoals ?? 2); // (by2: by the tuned margin, two unless changed)
 }
 // The match a bet will watch: whether the bet comes in is drawn from its real chance (field[pick].mk[market].real; with
 // no bet, the first club's chance to win), then the first match from the seed's line that agrees, so the screen and the

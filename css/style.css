@@ -1774,6 +1774,16 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .odds tbody tr.mine td { background: rgba(125, 243, 255, .09); }
 .odds .btn.odd { min-width: 40px; padding: 1px 4px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .odds .btn.odd.none { opacity: .3; pointer-events: none; }
+/* a price on the game's slip, picked but not yet placed: dashed, the gold of a stake */
+.odds .btn.odd.picked { outline: 1px dashed var(--gold); outline-offset: 1px; color: var(--gold); }
+.book-slip { flex-direction: column; align-items: stretch; gap: 6px; margin-top: 6px; }
+.book-slip:empty { display: none; }
+.book-slip > .row { gap: 8px; align-items: center; }
+.book-slip .bb-gap { flex: 1; }
+.slip-list { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.slip-list li { display: grid; grid-template-columns: 4.5em 1fr auto; gap: 8px; padding: 2px 6px; border-top: 1px solid rgba(255, 255, 255, .05); }
+.slip-list li .num { color: var(--gold); text-align: right; }
+.slip-list li.won span:nth-child(2) { color: var(--cream); } .slip-list li.lost { opacity: .45; text-decoration: line-through; }
 .tv { --glow: #4c7a55; --glow-a: 0; position: relative; }
 /* the light the screen throws on the wall: the picture's colour, as bright as the picture */
 .tv::before { content: ''; position: absolute; inset: -40px -48px -54px; z-index: -1; pointer-events: none; border-radius: 50%; opacity: var(--glow-a); transition: opacity .25s;

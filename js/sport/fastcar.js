@@ -22,9 +22,10 @@ const P = () => TUNING.fastcar;
 export const RUN = 0, PITTING = 1, OUT = 2; // a car's status
 export const COOL = 60; // beats after the chequered flag, the field slowing round
 // the bets: a driver to finish in the top n
-export const MARKETS = { win: 1, podium: 3, top10: 10 };
-export const MARKET_IDS = Object.keys(MARKETS);
-export const hits = (order, pick, market) => { const r = order.indexOf(pick); return r >= 0 && r < MARKETS[market]; };
+// the bets: to win, a podium, a finish in the winnings; each the places it pays down to (the last two tuned)
+export const MARKET_IDS = ['win', 'podium', 'top10'];
+export const placesOf = (market) => (market === 'podium' ? P().podium ?? 3 : market === 'top10' ? P().top ?? 10 : 1);
+export const hits = (order, pick, market) => { const r = order.indexOf(pick); return r >= 0 && r < placesOf(market); };
 // screen and race seconds
 export const beatsPerLap = () => LAP / 2;
 export const beatSecs = () => P().lapSecs / beatsPerLap() / (P().pace || 1);
@@ -45,22 +46,22 @@ export function qualify(seed, drivers, track = CIRCUIT[0]) {
 
 // ---------- the odds ----------
 // The House's price for each car, in grid order (forms: each car's form, pole first), for each bet: the chance it
-// finishes in the top 1, 3 or 10, as the price has it, leaning to the front of the grid and to form (a car's weight in
+// finishes in the top 1, the podium's places or the winnings' (3 and 10 unless tuned), as the price has it, leaning to the front of the grid and to form (a car's weight in
 // a draw of the finishing order, Plackett–Luce, sampled). → [{ win, podium, top10 }]
 export function prices(forms, seed = 1) {
   const T = P(), n = forms.length, rng = new RNG(seed >>> 0), w = forms.map((f, i) => Math.exp(-T.gridLean * i + T.formLean * (f || 0)));
-  const got = forms.map(() => ({ win: 0, podium: 0, top10: 0 })), N = 3000;
+  const got = forms.map(() => ({ win: 0, podium: 0, top10: 0 })), N = 3000, pod = placesOf('podium'), top = placesOf('top10');
   for (let s = 0; s < N; s++) {
     const left = [...Array(n).keys()];
-    for (let place = 0; place < Math.min(10, n); place++) {
+    for (let place = 0; place < Math.min(Math.max(pod, top), n); place++) {
       const pick = rng.weighted(left, (i) => w[i]); left.splice(left.indexOf(pick), 1);
-      if (place < 1) got[pick].win++; if (place < 3) got[pick].podium++; got[pick].top10++;
+      if (place < 1) got[pick].win++; if (place < pod) got[pick].podium++; if (place < top) got[pick].top10++;
     }
   }
   return got.map((g) => ({ win: g.win / N, podium: g.podium / N, top10: g.top10 / N }));
 }
 // how likely a car priced at p really is to land the bet: trueOdds of the way from every car even to the price
-export const realChance = (p, market, n) => { const even = Math.min(1, MARKETS[market] / n); return even + (p - even) * (P().trueOdds ?? 0); };
+export const realChance = (p, market, n) => { const even = Math.min(1, placesOf(market) / n); return even + (p - even) * (P().trueOdds ?? 0); };
 
 // ---------- the race ----------
 // opts: n (cars, default 24), laps, favour ({ car, sign: +1 helped / −1 hindered, edge 0 … 1 }: how a scripted race
@@ -342,7 +343,7 @@ export function simulate(seed, opts = {}) {
 // again, for the screen). With no bet: the race the seed runs.
 export function script(seed, field = null, bet = null, aggr = null, track = CIRCUIT[0]) {
   if (!bet) { const r = simulate(seed, { aggr, track }); return { simSeed: seed >>> 0, track, favour: null, immune: [], aggr, hit: null, order: r.finish.order, winner: r.finish.winner }; }
-  const T = P(), rng = new RNG(seed >>> 0), chance = field?.[bet.pick]?.[bet.market]?.real ?? MARKETS[bet.market] / 24, hit = rng.chance(chance);
+  const T = P(), rng = new RNG(seed >>> 0), chance = field?.[bet.pick]?.[bet.market]?.real ?? placesOf(bet.market) / 24, hit = rng.chance(chance);
   let last = null;
   for (let k = 0; k < 16; k++) {
     const simSeed = (seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, favour = { car: bet.pick, sign: hit ? 1 : -1, edge: Math.min(1, T.scriptEdge * (1 + k * 0.6)) }, immune = hit ? [bet.pick] : [];

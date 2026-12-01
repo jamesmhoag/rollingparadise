@@ -288,7 +288,8 @@ spots with the wide entries). Average finish by aggression 10.1 / 10.8 / 10.6. A
 10. **The finish**: everyone else placed where they stand when the leader crosses the line.
 11. **Track layout** in Stage 4 is a first design to the brief; names and lengths are open. In the drawing the front
     straight is stretched a little so the loop closes; the rules' lengths are exact.
-12. **One bet or several**: one ticket per event, on one driver and one of the three bets.
+12. **One bet or several**: up to the Book's tickets a game (docs/SPORTS-TV.md, SB-4), any drivers and bets, placed
+    together before the race. The podium's and the winnings' places are tuned (3 and 10 unless changed).
 13. **Form**: a driver's form moves with results (a podium +1, the back half of the field −1, between −2 and +2), so
     qualifying and the odds drift race to race.
 14. **Aggression's benefit and cost**: pushing through the corners (a few percent of corner speed) and attacking more

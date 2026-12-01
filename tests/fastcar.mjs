@@ -279,7 +279,7 @@ for (const cam of K.CAMERAS) { if (cam.id === 'pits') continue;
 // FB-25: commercial breaks every few minutes, and the Paradise Sports desk now and then (cut away from for the lead
 // pack's action, then back), never in the last ten laps
 { const brk = shots.filter((x) => x.cam === 'ad' && x.why === 'break'), dsk = shots.filter((x) => x.cam === 'desk'), lastTen = (show.r.finish.b - 10 * F.beatsPerLap()) * bs;
-  ok(brk.length >= Math.floor(raceSeg.dur / BC.BREAK_EVERY) - 2 && brk.every((x) => x.ads?.length === 3), `FB-25 a commercial break every few minutes (${brk.length})`);
+  ok(brk.length >= Math.floor(raceSeg.dur / TUNING.fastcar.breakEvery) - 2 && brk.every((x) => x.ads?.length === 3), `FB-25 a commercial break every few minutes (${brk.length})`);
   ok(dsk.length >= 3 && dsk.every((x) => x.t0 < lastTen), `FB-25 the desk now and then, not in the last ten laps (${dsk.length})`);
 }
 // FB-22: replays: a lead change or a crash shown again from a chase camera, marked, about five seconds
