@@ -191,7 +191,7 @@ room fails (held up) rather than making contact.
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| FB-7 | **Static cameras** stationed round the track at different heights and angles: high over the start line; on Turn 1 looking at the cars coming at it, then watching them away; low on the wall at the chute, panning with them; high over the hairpin; wide and high on the back straight with the land behind; in the pit lane; outside Turn 4 looking in; in the infield at the Carousel. A static camera is a **locked composition**: it does not turn with the cars at all — one framing of its whole stretch, the cars driving into and out of it. Only the two turning cameras (Turn 1 and the chute) pan, and only from spots with a clear line to every lane of their stretch. Every camera stands where stands, boards, the bridge and the garages don't block its stretch (Auto: at least 85% of its stretch seen and in frame; the turning ones 98%). About half the static cameras on each track stand low by the track, close to it (eye level with the cars), the others higher; none inside a stand. | Auto (sight lines) · Lab |
+| FB-7 | **Static cameras** stationed round the track at different heights and angles: high over the start line; on Turn 1 looking at the cars coming at it, then watching them away; low on the wall at the chute, panning with them; high over the hairpin; wide and high on the back straight with the land behind; in the pit lane; outside Turn 4 looking in; in the infield at the Carousel. A static camera is a **locked composition**: it does not turn with the cars at all — one framing of its stretch, the cars driving into and out of it. **Framed on the road**: the picture is fitted to the road's own outline (both edges), turned and zoomed until the road fills it between the bug and the bar, so no camera stands further off than its stretch needs; the last eighth of the stretch at the end nearer the camera runs out of the frame (held in, that end takes half the picture and leaves the rest a thin band); a stretch that still comes out a band (seen from low down, side on) sits below the middle of the picture, so what is left over is the stands and the land beyond, not the empty ground in front. The turning cameras (Turn 1, the chute, and the close ones of FB-27) pan, and only from spots with a clear line to every lane of their stretch. Every camera stands where stands, boards, the bridge and the garages don't block its stretch (Auto: at least 85% of its stretch seen, 80% of it in frame; the turning ones 98%). About half the static cameras on each track stand low by the track, close to it (eye level with the cars), the others higher; none inside a stand. | Auto (sight lines) · Lab |
 | FB-8 | **Chase cameras** (from behind, and alongside, panning with the cars) for tense moments only: a fight for the lead in the last ten laps, the last lap; and for replays. | Auto (shot log) · Lab |
 | FB-9 | The director stays on the lead pack by default, in **composed static shots**: the camera whose stretch the pack is coming into takes it, the cars driving into and out of the frame, then hands it to the next camera. Twelve static cameras round the track (start line, Turn 1, the chute, the sweeper, the Neck, the hairpin, the back straight wide, the bridge, the pit lane, Turn 4, the Carousel, its exit). Most of the race is static shots. | Auto (shot log) · Lab |
 | FB-10 | It cuts to action elsewhere: a crash, a lead change, a stop by a car near the front, packs coming together, the start and restarts; unless something is happening in the lead pack at the same time, which wins. So not every moment of the race is seen, but action is. | Auto (shot log) |
@@ -199,8 +199,11 @@ room fails (held up) rather than making contact.
 | FB-23 | **The pits**: a stop by a car in the top 8 is watched on the pit lane's camera, close on the box, the crew working, until the car is back out. | Auto (shot log) · Lab |
 | FB-25 | **Commercial breaks and the Paradise Sports desk**: a break of three ads every five minutes or so of the race, and the Paradise Sports desk (two announcers, the race live behind them) every three and a half minutes for about 24 seconds; the desk is cut away from for the lead pack's action and comes back; neither in the last ten laps. The bar and the running order stay up at the desk. | Auto (shot log) · Lab |
 | FB-24 | **Commercial breaks under the caution**: after a crash, the crash, its replay, then a break of three ads while the field circulates (the race runs on off screen). | Auto (shot log) |
-| FB-11 | **The last lap is the leader's**: from the white flag the director follows the leader the whole lap, whatever happens elsewhere, and is on the line for the chequered flag. | Auto (shot log) |
+| FB-11 | **The last lap is the leader's**: from the white flag the director follows the leader the whole lap, whatever happens elsewhere, and is on the line for the chequered flag (from the gantry over it, FB-28). | Auto (shot log) |
 | FB-12 | Shots last long enough to read: no cut within 2 seconds of the last (but a crash, the white flag or the chequered flag), a static camera takes the cars as they come into its stretch and hands them on as they leave it, a held shot is moved on after about 12. The picture moves between beats smoothly: cars glide, they do not jump a cell at a time. Their drawn speed and lane are averaged over about three beats round the moment, so they brake, settle and pick up speed over a second or two instead of stepping between +1, +2 and +3 (the speed changes about a ninth as sharply); a car drifting across holds off alongside another rather than running through it. Drawing only: the race itself is unchanged. | Auto (shot log) · Lab |
+| FB-26 | **An action cut is timed by its action**, not by a clock. The director knows what is coming, so it cuts to a pass, a change of leader or a late fight for the lead a moment **before** it happens (1.5 seconds; a crash a second at most), on a camera that will still have the car in its picture when it does: the action happens in the shot, never just before it. The shot is held while that car is in the action (to a little over a second after, and on through anything more it does meanwhile) and no longer than its longest (7 seconds), then goes back to the lead pack. Action seen coming too soon after the last cut is cut to as soon as it can be, while it is still to come. A static camera hands on when the car leaves its **picture** (FB-7), not the end of its stretch, and the next camera is picked by what it frames. Both numbers are in the tuner (*Cuts to action ahead by*, *Longest action shot*). | Auto (shot log) · Lab |
+| FB-27 | **Close cameras, up looking down**, on every track, among the composed shots: two **towers** by the wall at the end of a corner, high and close, looking back down on the cars and following the one they are on in under themselves; one in front of the **main grandstand**, looking down on the run to the line; and the **gantry** over the line (a truss across the road, the camera on a mast above it): it watches a car come up the straight, tips down as it nears and follows it under, squared to the road, the line across the picture and the road seen wall to wall, so cars crossing together are seen side by side on it. | Auto (sight lines, shot log) · Lab · `node tools/tv-shots.mjs fastcar cams out.png paradise` |
+| FB-28 | **The finish and the photo**: the chequered flag is seen from the gantry, the winner coming at it and under it; then the line from the infield as before. When second crosses within a car's length of the winner (tuner: *Photo finish within*), the **photo** goes up first: the still at the line from the top of the infield wall, square to it, a line down the winner's nose, the margin in thousandths of a second, about five seconds. | Auto (shot log, draws) · Lab |
 | FB-13 | In qualifying the director follows the one car round, by the same static and chase cameras. | Lab |
 
 ### On screen
@@ -233,7 +236,8 @@ room fails (held up) rather than making contact.
 - About half a minute a lap, some 50 minutes a race; an odds board to bet from.
 - Aggression hidden: not on screen and not in the odds.
 - Commercial breaks under the caution.
-- Static, composed camera work by default; chase cameras for tense moments and replays.
+- Static, composed camera work by default; chase cameras for tense moments and replays
+- Cameras framed on the road, close ones up looking down, the gantry at the flag; action cuts ahead of the action, held by it..
 - Lane changes and passes drift; cars rotate only with the bends.
 
 ## As built: the numbers the report shows
@@ -243,6 +247,10 @@ one crash a race; stops every 19–26 laps, about 4 a car; the field together ea
 the end (7 at lap 95) as fights and stops separate it, the biggest pack about 13 cars at half distance. By aggression
 (cautious / middling / aggressive): average finish 13.6 / 10.6 / 10.6; passes 11.5 / 14.8 / 19.5; laps between stops
 24.0 / 22.3 / 20.7. The broadcast: about 90–95% static camera time; 15–20 replays a race.
+
+**The cameras and the cuts** (10 races, two a track): about 83% of the race on static cameras (10% of it the close
+ones of FB-27), 4% on the chase cameras. Before, 3 action cuts in 100 had their action in the shot (the cut came the
+beat after it); now every one is on air before it, 1.2 seconds ahead on average, and stays 1.3 after.
 
 **Lead changes** are changes of 1st place (the race leader), counted three ways (10 races): the front of the order
 flipping at all, about 75 a race (half of them back within 7 seconds, two cars side by side); a clean change, the new
@@ -314,3 +322,14 @@ the Carousel the outside's speed makes up its extra distance: as quick as the in
 17. **The leader on screen** is the called leader (a length clear), not whoever is a fraction ahead this second.
 15. **The odds board** replaces the bet-type buttons: one table, every bet at once, so nothing is hidden behind a
     selector.
+23. **Closer, not close**: "the cameras are further out than they need to be; don't come in too much, reframe" read as:
+    the same camera spots, each one's picture refitted to its road (FB-7) rather than moved. The low trackside cameras
+    still show their stretch as a band, lower in the picture now; say which of them should move nearer or lose part of
+    their stretch.
+24. **"Up looking down, close"** read as four turning cameras a track (FB-27): two towers, the grandstand's and the
+    gantry's. Tower spots are a first pick (Paradise: Turn 1 and Turn 4); say which corners should have them.
+25. **The photo** needs second within a car's length, and as the race runs that is rare (30 races at Sunset: the closest
+    finish two lengths). The gantry shows every finish from above either way. *Photo finish within* in the tuner widens
+    it; say if finishes themselves should be closer.
+26. **Cutting ahead of the action** means the director is on a pass before it is made, as a live director could not be.
+    Say if that reads as too knowing; at 0 the cut comes after, as it did.

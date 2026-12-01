@@ -117,6 +117,15 @@ const sample = Array.from({ length: 30 }, (_, k) => { const c = BR.card(k * 31 +
   ok(cams[0] === 'gate' && cams.at(-1) === 'wire' && ['pan', 'turn', 'back', 'over', 'head'].every((x) => cams.includes(x)), 'BB-10 the gate for the break, the turn, the backstretch, overhead, head on, the wire');
   ok(dur('pan') / all > 0.5 && show.shots.every((x, k) => !k || Math.abs(x.t0 - show.shots[k - 1].t1) < 1e-6), 'BB-10 most of the race is the pan camera, the shots end to end');
   ok(show.shots.every((x) => x.t1 - x.t0 >= BS.SHOT_MIN - 1e-6 || x.cam === 'wire' || x.cam === 'gate'), 'BB-11 no cut within two seconds of the last but the break and the wire');
+  // BB-24: the cutaways are timed by the race: on air before the move they go to, held through it, never past their longest
+  { const P0 = TUNING.beast, bsec = BR.beatSecs(); let n = 0, hit = 0, capped = true, moved = false, base = null;
+    for (let s2 = 1; s2 <= 30; s2++) { const c2 = BR.card(s2), sh = BS.raceShow(BR.script(s2 * 3, null, null, BR.runnersOf(c2), c2)), leads = sh.r.events.filter((e) => e.kind === 'lead' && !e.first).map((e) => e.b * bsec);
+      for (const x of sh.shots) { if (!['turn', 'back', 'over', 'head'].includes(x.cam)) continue; if (x.t1 - x.t0 > BS.CUT_MAX() + 1e-6) capped = false; if (x.cam !== 'back' && x.cam !== 'over') continue;
+        const key = `${x.cam}${(x.t1 - x.t0).toFixed(2)}`; if (base == null) base = key; else if (key !== base) moved = true;
+        for (const t0 of leads) if (t0 > x.t0 - 4 && t0 < x.t1 + 4 && t0 > sh.shots.find((y) => y.cam === 'turn').t1 + 6) { n++; if (t0 >= x.t0 && t0 <= x.t1) hit++; } } }
+    ok(capped, 'BB-24 no cutaway longer than its longest'); ok(moved, 'BB-24 the cutaways differ race to race, by what happens in them');
+    ok(n === 0 || hit / n > 0.6, `BB-24 a change of leader by a cutaway is in it, not either side of it (${hit}/${n})`);
+    const keep = P0.cutMax; P0.cutMax = 4; const short = BS.direct(show.r); P0.cutMax = keep; ok(short.filter((x) => ['turn', 'back', 'over', 'head'].includes(x.cam)).every((x) => x.t1 - x.t0 <= 4 + 1e-6), 'BB-24 the longest cutaway is tuned'); }
   ok(show.calls[0].key === 'off' && show.calls.some((x) => x.key === 'stretch') && show.calls.some((x) => x.key.startsWith('frac.')) && show.calls.every((x, k) => !k || x.t >= show.calls[k - 1].t), 'BB-16 BB-22 the calls: off, the fractions, down the stretch, in order');
   let named = true; for (let s = 1; s <= 40; s++) { const c2 = BR.card(s), sh = BS.raceShow(BR.script(s * 5, null, null, BR.runnersOf(c2), c2)); for (const x of sh.calls) if (!keys.has(`tv.br.call.${x.key}`)) named = false; }
   ok(named && ['allIn', 'wins', 'photo', 'inquiry', 'stands', 'down', 'byMargin'].every((k) => keys.has(`tv.br.call.${k}`)), 'BB-22 every call has its line');

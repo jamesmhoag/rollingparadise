@@ -223,7 +223,7 @@ Nobody falls, nobody is unseated and nothing is hurt. Trouble is a runner **chec
 | BB-2 | **Gaits**, by body plan: standing (never still), the walk (the paddock and the parade), the run (the gallop, hind pair then fore pair; the bear's bound; the elephant's amble; the sprawlers' swing; the wave of legs; the wingbeat, the vulture's glide, the wasp's blur), the drive when asked (the neck out and down, the jockey pushing), tiring, and pulling up after the wire. | Auto (every gait builds) · Lab |
 | BB-3 | **The jockey**: a small figure in cap, silks, white breeches and black boots, sat on the steed as that kind is ridden (on the withers; low between the crocodile's shoulders; behind the elephant's head; on the beetle's wing cases; between the wings). Poses: sat up at the walk, crouched in the race, pushing when asked, an arm up after a win. No whip is drawn. Twelve silks, no two alike, from patterns in the six tones (hoops, a sash, stars, quarters, checks, a diamond, chevrons, halves) with the cap to match. Close up (the paddock, the parade, the winner's circle) the jockey's own animal head is drawn on it, in profile. | Auto (cast) · Lab |
 | BB-4 | **Told apart**: each runner by its kind's silhouette and tone, its silks, and the number on its saddle cloth (drawn when the runner is big enough to read it). Dirt kicks up behind the runners on the ground. | Lab |
-| BB-5 | **Scale for each camera**: on the pan camera the field is small (a runner 3 to 8 pixels long); on the backstretch, head-on and wire cameras 10 to 16; in the paddock, the parade and the winner's circle 45 and up. | Lab |
+| BB-5 | **Scale for each camera**: on the pan camera a runner is 5 to 12 pixels long (16 down the stretch): it holds the front of the field, the leader to the sixth runner, and the back markers run out of the picture before a runner is let go to a blob; overhead 12; on the clubhouse-turn, backstretch and head-on cameras 9 to 20; at the wire 30 and up; in the paddock, the parade and the winner's circle 45 and up. | Lab |
 | BB-6 | Nothing reads as cruel: no whip, no fall, no runner down. | Lab |
 
 ### The place
@@ -240,7 +240,7 @@ moment, and it comes back.
 
 | Camera | Where | Takes |
 | --- | --- | --- |
-| **Pan** | High in the grandstand near the wire | The whole race: turns with the field all the way round, tighter when it is bunched, wider when strung out; the far side seen across the infield |
+| **Pan** | High in the grandstand near the wire | The whole race: turns with the front of the field all the way round, tighter when it is bunched, wider when strung out (never so wide a runner is a blob); the far side seen across the infield |
 | **Gate** | Low, inside the rail a little ahead of the gate | Loading, the break |
 | **Clubhouse turn** | On the outside of the turn, looking back up the stretch | The field coming at it into the first turn |
 | **Backstretch** | On the far side, tracking alongside outside the fence | The leaders close up down the back, the stands across the infield behind them |
@@ -253,7 +253,8 @@ moment, and it comes back.
 | --- | --- | --- |
 | BB-9 | The cameras stand where the table puts them; every one draws at every moment it is used. | Auto (every camera draws) · Lab |
 | BB-10 | **The race, shot by shot**: the gate camera for the break; the pan camera past the stands; the clubhouse-turn camera as they come into the turn; the pan camera round it; the backstretch camera for the leaders; the pan camera to the far turn; the overhead for the turn; the pan camera at the quarter pole; the head-on for the turn for home; the pan camera, tight, down the stretch; the wire camera for the last strides. Most of the race is the pan camera. | Auto (shot log) · Lab |
-| BB-11 | A cutaway down the backstretch or overhead is dropped for a change of leader. No cut within 2 seconds of the last except the break and the wire (FB-12); between beats the picture moves smoothly, runners gliding, strides in time with their pace. | Auto (shot log) · Lab |
+| BB-11 | No cut within 2 seconds of the last except the break and the wire (FB-12); between beats the picture moves smoothly, runners gliding, strides in time with their pace. | Auto (shot log) · Lab |
+| BB-24 | **A cutaway is timed by the race**, not by the clock. The backstretch camera and the overhead each have their part of the track, and inside it they go to the moves made there (a pass, a change of leader, a runner shut off, bumped or asked, among the first six): on air a moment before the move (1.5 seconds), held while the moves keep coming and a second and a half past the last, no shorter than three and a half seconds and no longer than the longest a cutaway may be (8 seconds); of a run of moves too long to hold, the busiest stretch. A change of leader in a cutaway is seen in it: the cutaway is not dropped for it. The clubhouse turn is held until the leader is nearly on the camera, the head-on to the eighth pole, each within the same longest. With no move to go to, a cutaway takes its usual place and is kept short. Both numbers are in the tuner (*Cuts to action ahead by*, *Longest cutaway*). | Auto (shot log) · Lab |
 | BB-12 | **The stretch is the leaders'**: from the eighth pole nothing cuts away from the first runners but the wire camera for the finish. | Auto (shot log) |
 | BB-13 | **Replays**, marked Replay, after the gallop out: the stretch run from the head-on camera, then the finish from the wire camera, slowed. For a photo: the photo itself (the still at the wire, a line down the winner's nose). For an inquiry: the bump from overhead, then head on. | Auto (order) · Lab |
 
@@ -357,6 +358,11 @@ From the brief:
 21. **The running order** shows all twelve numbers in a row, in place of FastCar's four-at-a-time box.
 22. **The name**: the Book's table had the sport as *Beast Racing* ("Tiny jockeys compete on frothing beasts"), and the
     game keeps it. Say if it should read *Beast Race*.
+23. **Closer**: "the angles are right but so far away the animals are a blob; not an extreme correction" read as every
+    camera where it stood on a longer lens, about half as big again (BB-5). The pan camera now frames the leader to the
+    sixth runner, so the tail of a strung-out field is out of the picture; say if the whole field should stay in.
+24. **Cutaways by the action** (BB-24) replaces "a cutaway is dropped for a change of leader": the close camera is
+    where a change of leader is best seen, so it is held through it.
 
 ## As built: the numbers the report shows
 

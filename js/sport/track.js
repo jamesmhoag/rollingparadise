@@ -23,6 +23,11 @@ const hard7 = [3, 4, 5, 7, 8, 9, 10], hard5 = (m) => [3, 4, m, m + 2, m + 3];
 // and how high, the stretch it covers, and whether it turns)
 const S = (id, len, width = 7) => ({ id, len, kind: 'straight', width }), C = (id, len, kind, dir, turn, lanes, width = 7) => ({ id, len, kind, dir, width, lanes, turn });
 const cam = (id, p, side, off, y, from, to, pan = false) => ({ id, p, side, off, y, cover: [from, to], ...(pan ? { pan } : {}) });
+// (the close ones, up looking down, all turning: `hi`, on a tower by the wall at the end of a stretch, looking back
+// down on it and following the car in under itself; `gantry`, on a mast on the gantry over the line, high enough to see the road from wall to wall under it, watching the cars come up the straight
+// and tipping down to follow them under it: every track has one, and the finish is seen from it)
+const HI_OFF = 0.8, HI_Y = 2.6, hi = (id, p, side, from, to) => ({ ...cam(id, p, side, HI_OFF, HI_Y, from, to, true), close: true });
+export const GANTRY_Y = 2.4, gantry = () => ({ ...cam('gantry', 0, 0, 0, GANTRY_Y, 91, 0.6, true), close: true });
 export const TRACKS = [
   { // a road course, mostly right-handers, clockwise
     id: 'paradise', close: ['front', 'back'], pit: { from: 55, to: 60 },
@@ -55,6 +60,7 @@ export const TRACKS = [
       cam('turn4', 78, -1, 2.13, 3, 63, 77), // inside Turn 4, from the short straight, the cars swinging round it
       cam('carousel', 73.5, -1, 2.6, 0.45, 76.5, 92.5), // at track level outside the Carousel, the cars swinging round it
       cam('exit', 102, 1, 1, 0.8, 87, 99), // low by the line, looking back up the home straight at the Carousel's exit
+      hi('t1top', 20, -1, 10.5, 20.5), hi('t4top', 75, 1, 64.5, 75.5), hi('stand', 1, -1, 90, 1.5), gantry(),
     ],
   },
   { // a tri-oval: three long sweeping right-handers, full width all the way round, flat out in the draft
@@ -79,6 +85,7 @@ export const TRACKS = [
       cam('dogleg', 71.5, -1, 1.2, 0.45, 75.5, 86.5),
       cam('home7', 81.5, -1, 6, 2.5, 85.5, 92.5),
       cam('pits', 42, -1, 2.6, 1.2, 33, 45),
+      hi('t1top', 18.5, -1, 8, 19), hi('t3top', 62.5, -1, 52, 63), hi('stand', 1, -1, 90, 1.5), gantry(),
     ],
   },
   { // a street circuit: square corners round the blocks, narrow but for the harbour front and the start
@@ -108,6 +115,7 @@ export const TRACKS = [
       cam('cross', 61.5, -1, 8, 2.5, 63.5, 75.5),
       cam('t6', 70.5, 1, 1.2, 0.45, 74.5, 92.5),
       cam('pits', 43, -1, 2.6, 1.2, 34, 46),
+      hi('t2top', 30, -1, 19.5, 30.5), hi('t3top', 60, -1, 49.5, 60.5), hi('stand', 1, -1, 90, 1.5), gantry(),
     ],
   },
   { // anticlockwise round a lake: left-handers, a chicane, the esses
@@ -137,6 +145,7 @@ export const TRACKS = [
       cam('drop', 78.5, -1, 8, 3.5, 63.5, 75.5),
       cam('t4', 83.5, 1, 4, 5, 74.5, 92.5),
       cam('pits', 53, -1, 2.6, 1.2, 44, 56),
+      hi('t1top', 16, 1, 5.5, 16.5), hi('t3top', 65.5, 1, 55, 66), hi('stand', 1, -1, 90, 1.5), gantry(),
     ],
   },
   { // long straights through a canyon: a flat-out kink, a tight hairpin and a long sweeper back
@@ -163,6 +172,7 @@ export const TRACKS = [
       cam('sweeper', 68.5, -1, 8, 5, 67.5, 80.5),
       cam('t4', 96.5, 1, 1.8, 0.45, 79.5, 92.5),
       cam('pits', 62, -1, 2.6, 1.2, 53, 65),
+      hi('t1top', 23, -1, 12.5, 23.5), hi('hairpintop', 49, -1, 38.5, 49.5), hi('stand', 1, -1, 90, 1.5), gantry(),
     ],
   },
 ];
@@ -256,6 +266,17 @@ export const edges = (p) => { const s = sectionAt(p); return [laneLat(1) + LANE_
 // where a static camera stands, as [progress, lateral offset] (side 0: over the road, on the bridge)
 export const camSpot = (cam) => { const [r, l] = edges(cam.p); return [cam.p, cam.side > 0 ? r + cam.off : cam.side < 0 ? l - cam.off : cam.off]; };
 export const camCovers = (cam, p) => { const q = wrap(p), [a, b] = cam.cover; return a <= b ? q >= a && q < b : q >= a || q < b; };
+// What a locked camera's one picture holds of its stretch: all of it but a little at each end, more at the end nearer
+// the camera, where the cars come into the picture or leave it big and quick (held in, that end would take half the
+// picture and leave the rest a thin band). camEnds(): the share of the stretch left out at its start and at its end;
+// camFrames(): whether a car at p is in the picture (a turning camera: anywhere on its stretch).
+export const FRAME_NEAR = 0.12, FRAME_FAR = 0.03;
+export function camEnds(cam) {
+  if (cam.ends) return cam.ends;
+  const [a, b] = cam.cover, len = wrap(b - a) || LAP, [cp, lat] = camSpot(cam), me = at(cp, lat), d = (p) => { const q = at(p); return Math.hypot(q.x - me.x, q.z - me.z); }, da = d(a), db = d(a + len), dm = d(a + len / 2), mid = (FRAME_NEAR + FRAME_FAR) / 2;
+  return (cam.ends = cam.pan ? [0, 0] : dm < Math.min(da, db) ? [mid, mid] : da < db ? [FRAME_NEAR, FRAME_FAR] : [FRAME_FAR, FRAME_NEAR]);
+}
+export const camFrames = (cam, p) => { const [a, b] = cam.cover, len = wrap(b - a) || LAP, e = camEnds(cam), k = wrap(p - a) / len; return camCovers(cam, p) && k >= e[0] && k <= 1 - e[1]; };
 
 // ---------- the circuit ----------
 // Put a track in use (by id; the first one when it isn't known): the sections, the pit lane, the look-up tables, the

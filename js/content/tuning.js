@@ -165,6 +165,9 @@ export const TUNING = {
     breakEvery: 300, // seconds of the race between commercial breaks (at pace 1)
     deskEvery: 210, // seconds between visits to the Paradise Sports desk
     deskSecs: 24, // about how long each desk visit lasts
+    cutLead: 1.5, // seconds before a pass or a lead change the director cuts to it (0: after it has happened)
+    cutMax: 7, // the longest an action shot is held on its car, in seconds, before going back to the lead pack
+    photoGap: 1, // a photo finish is shown when second crosses the line within this many increments of the winner (a car is about one long)
     // the bets the Book takes on a race, besides the win: a finish in the top places
     betPodium: true, podium: 3, // a podium finish, and how many places it pays down to
     betTop: true, top: 10, // a finish in the winnings, and how many places that pays down to
@@ -224,6 +227,8 @@ export const TUNING = {
     raceSecs: 150, // screen seconds a race run at the cruising pace takes, at pace 1
     clock: 124, // race seconds that race stands for on the clock (a usual Derby, a little quicker, reads about 2:02)
     pace: 1, // playback speed of the broadcast
+    cutLead: 1.5, // seconds before a move the director cuts away from the pan camera to it (0: as it happens)
+    cutMax: 8, // the longest a cutaway from the pan camera is held, in seconds
     formLean: 0.18, // how far the odds lean to each point of form
     recordLean: 1.2, // … to a beast's share of its starts won
     trueOdds: 0, // how much the odds really say who finishes where: 0 every runner even whatever the price, 1 just as priced
