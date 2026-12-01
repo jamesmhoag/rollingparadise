@@ -305,13 +305,13 @@ ok(qk.every((x, i) => x.kind === ['qintro', 'qlap', 'qdone', 'ad'][i % 4] && x.w
 ok(qk.filter((x) => x.kind === 'qlap').every((x) => Math.abs(x.dur / qk[1].dur - qb.times[x.who] / qb.times[qk[1].who]) < 1e-9), 'FQ-2 a lap takes its time');
 ok(qs.segs[96].kind === 'qfinal' && qs.total === Infinity && BC.frame(qs, qs.loopFrom + qs.loopLen * 3.5).seg.kind !== undefined, 'FQ-3 then the grid, round and round');
 const st = BC.standings(qb, 5); ok(st.run.length === 5 && st.waiting.length === 19 && st.run.every((d, i) => i === 0 || qb.times[st.run[i - 1]] <= qb.times[d]), 'FQ-3 those who have run, quickest first, then those still to go');
-// every picture draws, in the four colours
+// every picture draws, in the six tones
 const scr = screen(160, 120), fc = fastcarChannel(show, ev.field.map((x) => x.driver)), qc = qualiChannel(qs);
 ok(fc.finale === show.finale, 'FB-21 the channel knows where to pick up');
-let bad = 0; const look = () => { for (const v of scr.px) if (v > 3) bad++; };
+let bad = 0; const look = () => { for (const v of scr.px) if (v > 5) bad++; };
 for (let k = 0; k <= 40; k++) { fc.draw(scr, (show.total * k) / 40); look(); }
 for (const x of qs.segs.slice(0, 12).concat(qs.segs.slice(96, 98))) { qc.draw(scr, x.t + x.dur / 2); look(); }
-ok(bad === 0, 'TV-6 every picture in the four colours');
+ok(bad === 0, 'TV-6 every picture in the six tones');
 
 // ---------- the circuit: five tracks, each a different shape ----------
 ok(K.CIRCUIT.length === 5 && new Set(K.TRACKS.map((x) => x.id)).size === 5, 'FT-5 five tracks in the circuit');
@@ -343,8 +343,8 @@ for (const id of K.CIRCUIT) {
   const sh2 = BC.raceShow({ simSeed: 9000 + id.length, track: id, favour: null, immune: [], aggr: null }); let st2 = 0, all3 = 0; for (const x of sh2.shots) { if (x.cam === 'ad') continue; all3 += x.t1 - x.t0; if (K.CAMERAS.some((c) => c.id === x.cam)) st2 += x.t1 - x.t0; }
   deskCuts += cutAway(sh2.shots);
   ok(sh2.track === id && st2 / all3 > 0.7, `FB-9 mostly static cameras (${Math.round((100 * st2) / all3)}%) ${tag2}`);
-  const ch2 = fastcarChannel(sh2, [...Array(24).keys()]); let bad2 = 0; for (let k = 0; k <= 8; k++) { ch2.draw(scr, (sh2.total * k) / 8); for (const v of scr.px) if (v > 3) bad2++; }
-  ok(bad2 === 0, `TV-6 its pictures in the four colours ${tag2}`);
+  const ch2 = fastcarChannel(sh2, [...Array(24).keys()]); let bad2 = 0; for (let k = 0; k <= 8; k++) { ch2.draw(scr, (sh2.total * k) / 8); for (const v of scr.px) if (v > 5) bad2++; }
+  ok(bad2 === 0, `TV-6 its pictures in the six tones ${tag2}`);
   ok(K.SECTIONS.every((x) => !t(`tv.fc.turn.${id}.${x.id}`).startsWith('tv.')) && !t(`tv.fc.track.${id}`).startsWith('tv.'), `FB-14 every part of it has a name for the calls ${tag2}`);
 }
 ok(shapes.size === 5 && K.TRACKS.some((x) => x.sections.filter((q) => q.dir === 'left').reduce((a, q) => a + q.turn, 0) > x.sections.filter((q) => q.dir === 'right').reduce((a, q) => a + q.turn, 0)), 'FT-5 five different shapes, one of them run anticlockwise');

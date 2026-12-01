@@ -1,5 +1,5 @@
 // The TV: a monitor with curved glass for the Sports Book wall (and wherever else the space needs a screen).
-// A channel draws a low-resolution four-colour picture (ui/pix.js); the TV shows it through a CRT pass (curve,
+// A channel draws a low-resolution six-tone picture (ui/pix.js); the TV shows it through a CRT pass (curve,
 // scanlines, shadow mask, bloom, flicker, vignette), switches on and off like a tube, and throws the picture's
 // colour onto the wall around it. Without WebGL it shows the picture scaled up, with scanlines in CSS.
 //   const set = tv(); set.tune(channel, () => secondsIn, onEnd); set.power(true);

@@ -1,10 +1,10 @@
-// FastCar on the Sports Book's TV: draws a show (sport/fastcar-broadcast.js) at any moment, in four colours at
+// FastCar on the Sports Book's TV: draws a show (sport/fastcar-broadcast.js) at any moment, in six tones of green at
 // 160 × 120, through the 3D renderer in ui/pix3d.js. The world: grass and hills, the road with its kerbs (no lane lines),
 // and start line, the pit lane and garages, walls, grandstands full of crowd, billboards and a bridge carrying the
 // House's ads, trees, the starter's stand and its flags; the cars, open-wheelers in their liveries. Over it the
 // broadcast's overlay: the status bar, the running order and the track map. Everything is a function of the moment.
-import { W, E, S, K, TV_W as SW, TV_H as SH, textWidth, figure, place, snap } from '../pix.js';
-import { camera, poly, line3, onScreen, painter, outline, checker, dots, toView, project, text3 } from '../pix3d.js';
+import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, figure, place, snap } from '../pix.js';
+import { camera, poly, line3, onScreen, painter, outline, checker, dots, toView, project, text3, SUN, faceTone, shadowFill } from '../pix3d.js';
 import * as TR from '../../sport/track.js';
 import { carsAt, orderAt, frame, shotAt, callAt, gapAt, lapOf, standings } from '../../sport/fastcar-broadcast.js';
 import { OUT, PITTING, beatSecs } from '../../sport/fastcar.js';
@@ -125,26 +125,36 @@ export { wp };
 // window and signs, blocks of buildings along the streets; Lakeside, a lake in the infield, pines; Canyon, red rock
 // walls and mesas, boulders and cactus. horizon(): one column of the skyline at bearing a; plant: what grows (or
 // stands) beside the road.
-const tower = (scr, x, top, h, lit, col = K) => { for (let y = Math.max(0, top - h); y < top; y++) scr.px[y * SW + x] = lit && (y % 3 === 1) && ((x + y) % 2 === 0) ? W : col; };
+// One column of a tower on the skyline: its wall, lit window by window. The skyline is in two layers, the far one
+// hazed (a tone lighter, its windows dim) behind the near one.
+const tower = (scr, x, top, h, lit, col = K) => { for (let y = Math.max(0, top - h); y < top; y++) scr.px[y * SW + x] = lit && (y % 3 === 1) && ((x + y) % 2 === 0) ? (col === K || col === S ? ((x * 7 + y) % 5 ? W : H) : H) : col; };
 const THEMES = {
-  paradise: { ridge: 0.6, ridgeCol: S, plant: 'palm', sign: 'PARADISE',
-    horizon(scr, x, a, top) { // (the resort: towers crowned with three points, a dome or two)
-      if (a < -0.3 || a > 2.4) return; const tw = Math.floor(a * 26), w = hash(tw); if (w < 0.25) return;
-      const h = 8 + Math.round(hash(tw + 3) * 16), xi = Math.floor(a * 26 * 6) % 6; tower(scr, x, top, h, true);
-      if (w > 0.7 && (xi === 1 || xi === 3 || xi === 5)) for (let y = top - h - 3; y < top - h; y++) if (y >= 0) scr.px[y * SW + x] = E; // (the crown's points)
-      if (w > 0.45 && w <= 0.7 && xi >= 2 && xi <= 3) for (let y = top - h - 2; y < top - h; y++) if (y >= 0) scr.px[y * SW + x] = S; } },
-  sunset: { ridge: 0.7, ridgeCol: S, plant: 'cactus', sign: 'SUNSET',
-    horizon(scr, x, a, top, hz, F) { // (a low sun, banded, over flat-topped mesas)
-      const d = a - 2.2, r = 0.16; if (Math.abs(d) < r) { const hh = Math.round(F * Math.sqrt(r * r - d * d) * 0.9); for (let y = Math.max(0, top - hh); y < top; y++) scr.px[y * SW + x] = (top - y) % 4 === 1 ? W : E; }
-      const m = Math.floor(a * 5), mh = hash(m + 40) > 0.55 ? 4 + Math.round(hash(m) * 5) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = S; } },
-  neon: { ridge: 0, ridgeCol: S, plant: 'block', sign: 'NEON',
-    horizon(scr, x, a, top) { // (towers all round, lit, a sign on some)
+  paradise: { ridge: 0.6, ridgeCol: S, plant: 'palm', sign: 'PARADISE', sky: [H, W],
+    horizon(scr, x, a, top) { // (the resort: towers crowned with three points, a dome or two; more of them behind, in the haze)
+      if (a < -0.3 || a > 2.4) return;
+      { const tw = Math.floor(a * 17 + 0.4), w = hash(tw + 90); if (w > 0.45) tower(scr, x, top, 14 + Math.round(hash(tw + 93) * 14), true, M); }
+      const tw = Math.floor(a * 26), w = hash(tw); if (w < 0.25) return;
+      const h = 8 + Math.round(hash(tw + 3) * 16), xi = Math.floor(a * 26 * 6) % 6; tower(scr, x, top, h, true, xi === 5 ? K : S); // (each tower's far side in shade)
+      if (w > 0.7 && (xi === 1 || xi === 3 || xi === 5)) for (let y = top - h - 3; y < top - h; y++) if (y >= 0) scr.px[y * SW + x] = H; // (the crown's points, catching the sun)
+      if (w > 0.45 && w <= 0.7 && xi >= 2 && xi <= 3) for (let y = top - h - 2; y < top - h; y++) if (y >= 0) scr.px[y * SW + x] = E; } },
+  sunset: { ridge: 0.7, ridgeCol: S, plant: 'cactus', sign: 'SUNSET', sky: [E, H, W],
+    horizon(scr, x, a, top, hz, F) { // (a low sun, banded, over flat-topped mesas; its glow in the sky round it)
+      const d = a - 2.2, r = 0.16;
+      if (Math.abs(d) < r * 2.2) { const gh = Math.round(F * Math.sqrt(r * r * 4.84 - d * d) * 0.8); for (let y = Math.max(0, top - gh); y < top; y++) if ((x + y) % 2 === 0 || top - y < gh * 0.5) scr.px[y * SW + x] = W; }
+      if (Math.abs(d) < r) { const hh = Math.round(F * Math.sqrt(r * r - d * d) * 0.9); for (let y = Math.max(0, top - hh); y < top; y++) scr.px[y * SW + x] = (top - y) % 4 === 1 ? E : (top - y) % 4 === 2 ? H : W; }
+      { const m = Math.floor(a * 3 + 0.5), mh = hash(m + 70) > 0.4 ? 7 + Math.round(hash(m + 9) * 6) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = M; } // (the far mesas, hazed)
+      const m = Math.floor(a * 5), mh = hash(m + 40) > 0.55 ? 4 + Math.round(hash(m) * 5) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = top - y === mh ? K : S; } },
+  neon: { ridge: 0, ridgeCol: S, plant: 'block', sign: 'NEON', sky: [M, E, H],
+    horizon(scr, x, a, top) { // (towers all round, lit, a sign on some; a second rank of them behind)
+      { const tw = Math.floor(a * 19 + 0.3), w = hash(tw + 51); if (w > 0.3) tower(scr, x, top, 22 + Math.round(hash(tw + 57) * 22), true, S); }
       const tw = Math.floor(a * 30), w = hash(tw + 7), h = 10 + Math.round(hash(tw + 11) * 26); if (w < 0.15) return; tower(scr, x, top, h, true);
-      if (w > 0.8) for (let y = top - h + 2; y < top - h + 5; y++) if (y >= 0) scr.px[y * SW + x] = (x + y) % 2 ? W : E; } },
-  lakeside: { ridge: 1.1, ridgeCol: S, plant: 'pine', sign: 'LAKESIDE', lake: true,
-    horizon(scr, x, a, top) { const j = Math.floor(a * 60), hh = 2 + ((j * 7) % 5); for (let y = Math.max(0, top - hh); y < top; y++) if (Math.abs((x % 4) - 2) * 2 <= top - y + 1) scr.px[y * SW + x] = K; } }, // (pines along the ridge)
-  canyon: { ridge: 2.4, ridgeCol: S, plant: 'rock', sign: 'CANYON',
-    horizon(scr, x, a, top) { const m = Math.floor(a * 8), mh = hash(m + 5) > 0.4 ? 6 + Math.round(hash(m + 1) * 10) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = (y % 5 === 0) ? K : S; } }, // (red rock: banded mesas over the canyon rim)
+      if (w > 0.8) for (let y = top - h + 2; y < top - h + 5; y++) if (y >= 0) scr.px[y * SW + x] = (x + y) % 2 ? W : H; } },
+  lakeside: { ridge: 1.1, ridgeCol: S, plant: 'pine', sign: 'LAKESIDE', lake: true, sky: [H, W],
+    horizon(scr, x, a, top) { const j = Math.floor(a * 60), hh = 2 + ((j * 7) % 5); for (let y = Math.max(0, top - hh); y < top; y++) if (Math.abs((x % 4) - 2) * 2 <= top - y + 1) scr.px[y * SW + x] = x % 4 < 2 ? K : S; } }, // (pines along the ridge, one side of each in the light)
+  canyon: { ridge: 2.4, ridgeCol: S, plant: 'rock', sign: 'CANYON', sky: [H, W],
+    horizon(scr, x, a, top) { // (red rock: banded mesas over the canyon rim, paler ones far off)
+      { const m = Math.floor(a * 5 + 0.5), mh = hash(m + 25) > 0.35 ? 12 + Math.round(hash(m + 21) * 9) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = (y % 6 === 0) ? S : M; }
+      const m = Math.floor(a * 8), mh = hash(m + 5) > 0.4 ? 6 + Math.round(hash(m + 1) * 10) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = (y % 5 === 0) ? K : (y % 5 === 2 && (x + y) % 2) ? M : S; } },
 };
 const THEME = () => THEMES[TR.TRACK.id] || THEMES.paradise;
 // the lake, for a track that has one: the widest open stretch of the infield, as [x, z, radius] on the ground
@@ -161,31 +171,40 @@ function lakeOf() {
 // horizon
 function backdrop(scr, c, sec) {
   const { F, cx, cy, at } = c, far = [at[0] + c.f[0] * 1000, at[1], at[2] + c.f[2] * 1000], hz = project(c, toView(c, far))[1];
+  const th = THEME(), sky = th.sky || [H, W], hzr = Math.max(8, hz);
   for (let y = 0; y < SH; y++) {
     const row = y * SW;
+    // the sky: deepest overhead, paling to the horizon, each tone dithered into the next
+    const sf = Math.min(0.999, Math.max(0, y / hzr)) * (sky.length - 1), si = Math.floor(sf), sk = sf - si;
     for (let x = 0; x < SW; x++) {
       const dx = (x + 0.5 - cx) / F, dy = -(y + 0.5 - cy) / F;
       const d1 = c.f[1] + c.r[1] * dx + c.u[1] * dy;
-      if (d1 >= -1e-4) { scr.px[row + x] = W; continue; }
-      const k = -at[1] / d1; if (k > FAR) { scr.px[row + x] = E; continue; }
+      if (d1 >= -1e-4) { scr.px[row + x] = sk > 0.75 || (sk > 0.5 && (x + y) % 2 === 0) || (sk > 0.3 && x % 2 === 0 && y % 2 === 0) ? sky[si + 1] : sky[si]; continue; }
+      const k = -at[1] / d1; if (k > FAR) { scr.px[row + x] = k > FAR * 2.5 || (x + y) % 2 === 0 ? H : E; continue; } // (far off, the ground pales into the haze)
       const gx = at[0] + k * (c.f[0] + c.r[0] * dx + c.u[0] * dy), gz = at[2] + k * (c.f[2] + c.r[2] * dx + c.u[2] * dy);
-      if (LAKE && Math.hypot(gx - LAKE[0], gz - LAKE[1]) < LAKE[2]) { scr.px[row + x] = y % 5 === 0 && (x + Math.floor(gx * 3 + sec * 2)) % 6 === 0 ? W : (x + y) % 3 ? S : E; continue; } // (the lake: dark water, glints moving on it)
+      if (LAKE) { const ld = Math.hypot(gx - LAKE[0], gz - LAKE[1]) - LAKE[2]; if (ld < 0) { // (the lake: deep in the middle, shallows at the shore, glints moving on it)
+        scr.px[row + x] = y % 4 === 0 && (x + Math.floor(gx * 3 + sec * 2)) % 6 === 0 ? W : y % 4 === 2 && (x + Math.floor(gx * 2 - sec)) % 7 === 0 ? H : ld > -0.5 ? E : ld > -1.6 ? M : (x + y) % 3 ? S : M; continue; }
+        if (ld < 0.35) { scr.px[row + x] = H; continue; } } // (its beach)
       const tile = (Math.floor(gx / 2) + Math.floor(gz / 2)) & 1;
-      scr.px[row + x] = tile && k < 26 && (x + y * 2) % 4 === 0 ? S : E;
+      // the grass, mown in squares (a world-anchored check); further off the check fades out, then the haze comes in
+      scr.px[row + x] = k < 30 ? (tile ? M : E) : k < 44 ? (tile && (x + y) % 2 === 0 ? M : E) : k > 58 && (x + y * 2) % 4 === 0 ? H : E;
     }
   }
-  // the horizon, by compass bearing, in the track's own look (THEMES)
-  const th = THEME();
+  // the horizon, by compass bearing, in the track's own look (THEMES): a far ridge in the haze, the near one over it
   for (let x = 0; x < SW; x++) {
     const dx = (x + 0.5 - cx) / F, bx = c.f[0] + c.r[0] * dx, bz = c.f[2] + c.r[2] * dx, a = Math.atan2(bz, bx);
     const rise = th.ridge * (0.035 + 0.022 * Math.sin(a * 3) + 0.014 * Math.sin(a * 7 + 1)), top = Math.round(hz - F * rise);
+    const rise2 = th.ridge * (0.062 + 0.03 * Math.sin(a * 2.3 + 2) + 0.012 * Math.sin(a * 9)), top2 = Math.round(hz - F * rise2);
+    for (let y = Math.max(0, top2); y < Math.min(SH, Math.round(hz)); y++) scr.px[y * SW + x] = M;
     for (let y = Math.max(0, top); y < Math.min(SH, Math.round(hz)); y++) scr.px[y * SW + x] = th.ridgeCol;
     th.horizon(scr, x, a, top, hz, F, sec);
   }
-  // a cloud or two drifting
-  for (let i = 0; i < 3; i++) { const bx = ((i * 70 + sec * 2) % 220) - 30, by = 8 + i * 9; if (by < hz - 10) for (const [ox, oy, rx] of [[0, 0, 9], [8, -2, 6], [-8, 1, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, E); }
+  // a cloud or two drifting: white on top, a tone down underneath
+  for (let i = 0; i < 3; i++) { const bx = ((i * 70 + sec * 2) % 220) - 30, by = 8 + i * 9; if (by < hz - 10) { for (const [ox, oy, rx] of [[0, 1, 9], [8, -1, 6], [-8, 2, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, sky[0] === H ? E : H); for (const [ox, oy, rx] of [[0, 0, 9], [8, -2, 6], [-8, 1, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, W); } }
 }
 
+// where a billboard stands: off the edge of the road on its side
+const boardLat = (bd) => { const [r, l] = TR.edges(bd.p); return (bd.side > 0 ? r : l) + bd.side * 0.9; };
 // the flat things on the ground: the road, the pit lane, kerbs, lines, the start line
 function flats(pp, scr, c) {
   for (let k = 0; k < ROAD.length; k++) {
@@ -193,16 +212,20 @@ function flats(pp, scr, c) {
     if (mid[2] < -6 || mid[2] > FAR || Math.abs(mid[0]) > mid[2] * 1.4 + 6) continue;
     const z = mid[2];
     pp.add(z + 0.2, () => poly(scr, c, [wp(a.p, a.r), wp(b.p, b.r), wp(b.p, b.l), wp(a.p, a.l)], S));
-    if (inPit(a.p)) pp.add(z + 0.15, () => poly(scr, c, [wp(a.p, a.l - 0.1), wp(b.p, b.l - 0.1), wp(b.p, b.l - 1.1), wp(a.p, a.l - 1.1)], K));
+    if (inPit(a.p)) pp.add(z + 0.15, () => { poly(scr, c, [wp(a.p, a.l - 0.1), wp(b.p, b.l - 0.1), wp(b.p, b.l - 1.1), wp(a.p, a.l - 1.1)], M); if (z < 30 && Math.round(a.p * 2) % 3 === 0) poly(scr, c, [wp(a.p, a.l - 0.3), wp(a.p + 0.06, a.l - 0.3), wp(a.p + 0.06, a.l - 0.95), wp(a.p, a.l - 0.95)], H); }); // (the pit lane's concrete, a box marked every so often)
     if (z < 26) pp.add(z, () => {
       // the edges, and kerbs on the corners (in blocks); no lane lines
       const kerb = a.sec.kind !== 'straight';
       for (const [e0, e1, side] of [[a.r, b.r, 1], [a.l, b.l, -1]]) {
-        if (kerb) poly(scr, c, [wp(a.p, e0), wp(b.p, e1), wp(b.p, e1 + side * 0.18), wp(a.p, e0 + side * 0.18)], k & 1 ? W : K);
+        if (kerb) poly(scr, c, [wp(a.p, e0), wp(b.p, e1), wp(b.p, e1 + side * 0.18), wp(a.p, e0 + side * 0.18)], k & 1 ? W : M);
         else line3(scr, c, wp(a.p, e0 - side * 0.04, 0.001), wp(b.p, e1 - side * 0.04, 0.001), W);
       }
     });
   }
+  // shadows on the ground: under the bridge, behind each board (away from the sun)
+  const shade = shadowFill(scr), lay = (pts, dz) => { const z = toView(c, pts[0])[2]; if (z > -2 && z < FAR * 0.7) pp.add(z + dz, () => poly(scr, c, pts.map(([x, , zz]) => [x, 0.003, zz]), shade)); };
+  if (BRIDGE) { const [r, l] = TR.edges(BRIDGE.p), a = wp(BRIDGE.p - 0.25, r + 0.8), b = wp(BRIDGE.p - 0.25, l - 0.8), a2 = wp(BRIDGE.p + 0.25, r + 0.8), b2 = wp(BRIDGE.p + 0.25, l - 0.8), o = [-SUN[0] * 1.1, 0, -SUN[2] * 1.1]; lay([a, b, b2, a2].map((q) => [q[0] + o[0], 0, q[2] + o[2]]), -0.3); }
+  for (const bd of BOARDS) { const lat = boardLat(bd), a = wp(bd.p - 1.3, lat), b = wp(bd.p + 1.3, lat), o = [-SUN[0] * 0.7, 0, -SUN[2] * 0.7]; lay([a, b, [b[0] + o[0], 0, b[2] + o[2]], [a[0] + o[0], 0, a[2] + o[2]]], -0.3); }
   // the start/finish line: a chequered strip across
   const z0 = toView(c, wp(0, 0))[2];
   if (z0 > -2 && z0 < FAR) pp.add(z0 - 0.1, () => { const [r, l] = TR.edges(0), n = 10; for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const la = r + ((l - r) * i) / n, lb = r + ((l - r) * (i + 1)) / n, pa = -0.15 + j * 0.15; poly(scr, c, [wp(pa, la, 0.002), wp(pa + 0.15, la, 0.002), wp(pa + 0.15, lb, 0.002), wp(pa, lb, 0.002)], (i + j) & 1 ? K : W); } });
@@ -218,7 +241,7 @@ function box(scr, c, o, along, across, len, wid, y0, y1, cols, mark = null) {
     if (col == null) continue;
     const m = ix.map((i) => v[i]), cxp = m.reduce((s, p) => s + p[0], 0) / 4, cyp = m.reduce((s, p) => s + p[1], 0) / 4, czp = m.reduce((s, p) => s + p[2], 0) / 4;
     if ((c.at[0] - cxp) * nrm[0] + (c.at[1] - cyp) * nrm[1] + (c.at[2] - czp) * nrm[2] <= 0) continue;
-    const r = poly(scr, c, m, col, mark); if (r) bb = bb ? [Math.min(bb[0], r[0]), Math.min(bb[1], r[1]), Math.max(bb[2], r[2]), Math.max(bb[3], r[3])] : r;
+    const r = poly(scr, c, m, nrm[1] ? col : faceTone((nrm[0] * SUN[0] + nrm[2] * SUN[2] < -0.2 && cols.dark) || col, nrm), mark); // (cols.dark: what a patterned side shows turned from the sun) if (r) bb = bb ? [Math.min(bb[0], r[0]), Math.min(bb[1], r[1]), Math.max(bb[2], r[2]), Math.max(bb[3], r[3])] : r;
   }
   return bb;
 }
@@ -233,7 +256,8 @@ function scenery(pp, scr, c, sec, hype, flag) {
       const pit = side === PIT_SIDE && inPit(a.p), off = pit ? -0.08 : side * 0.55, la = (side > 0 ? a.r : a.l) + off, lb = (side > 0 ? b.r : b.l) + off;
       const z = seen(wp(a.p + 0.5, la)); if (z == null) continue;
       const hgt = pit ? 0.12 : 0.22;
-      pp.add(z, () => { poly(scr, c, [wp(a.p, la, 0), wp(b.p, lb, 0), wp(b.p, lb, hgt), wp(a.p, la, hgt)], pit ? W : E); line3(scr, c, wp(a.p, la, hgt), wp(b.p, lb, hgt), W); });
+      pp.add(z, () => { const rt = rightOf(TR.at(a.p).h), seenIn = ((c.at[0] - wp(a.p, la)[0]) * rt[0] + (c.at[2] - wp(a.p, la)[2]) * rt[2]) * side < 0, n = rt.map((v) => v * (seenIn ? -side : side)); // (the face the camera sees, toward the sun or away)
+        poly(scr, c, [wp(a.p, la, 0), wp(b.p, lb, 0), wp(b.p, lb, hgt), wp(a.p, la, hgt)], faceTone(pit ? W : H, n)); line3(scr, c, wp(a.p, la, hgt), wp(b.p, lb, hgt), W); if (!pit && z < 14 && (k >> 1) % 4 === 0) line3(scr, c, wp(a.p, la, 0), wp(a.p, la, hgt), M); });
     }
   }
   // the stands: stepped banks of crowd facing the road, laid along the track's curve in strips so a stand runs on
@@ -245,11 +269,13 @@ function scenery(pp, scr, c, sec, hype, flag) {
       const rows = 4;
       for (let i = rows - 1; i >= 0; i--) {
         const a0 = e0 + st.side * (st.deep * i) / rows, a1 = e0 + st.side * (st.deep * (i + 1)) / rows, b0 = e1 + st.side * (st.deep * i) / rows, b1 = e1 + st.side * (st.deep * (i + 1)) / rows, y1 = (st.h * (i + 1)) / rows;
-        if (c.at[1] > y1) poly(scr, c, [wp(p, a0, y1), wp(q, b0, y1), wp(q, b1, y1), wp(p, a1, y1)], S); // (the step's top, where the crowd stands)
-        poly(scr, c, [wp(p, a0, 0), wp(q, b0, 0), wp(q, b0, y1), wp(p, a0, y1)], K); // (the riser; the rows nearer the road drawn over the ones behind)
-        crowd(scr, c, p, q, a0, a1, b0, b1, y1, Math.round(p * 4) * 31 + i, sec, hype);
+        const under = st.roof && i >= 1; // (under the roof: in its shade)
+        if (c.at[1] > y1) poly(scr, c, [wp(p, a0, y1), wp(q, b0, y1), wp(q, b1, y1), wp(p, a1, y1)], under ? S : M); // (the step's top, where the crowd stands)
+        poly(scr, c, [wp(p, a0, 0), wp(q, b0, 0), wp(q, b0, y1), wp(p, a0, y1)], i === 0 ? S : K); if (i === 0) line3(scr, c, wp(p, a0, y1), wp(q, b0, y1), E); // (the riser; the rows nearer the road drawn over the ones behind)
+        crowd(scr, c, p, q, a0, a1, b0, b1, y1, Math.round(p * 4) * 31 + i, sec, hype, under);
       }
-      if (st.roof) poly(scr, c, [wp(p, e0 + st.side * st.deep * 0.2, st.h + 0.8), wp(q, e1 + st.side * st.deep * 0.2, st.h + 0.8), wp(q, e1 + st.side * st.deep * 1.05, st.h + 0.8), wp(p, e0 + st.side * st.deep * 1.05, st.h + 0.8)], K);
+      if (st.roof) { const ry = st.h + 0.8, f0 = st.side * st.deep * 0.2, f1 = st.side * st.deep * 1.05; poly(scr, c, [wp(p, e0 + f0, ry), wp(q, e1 + f0, ry), wp(q, e1 + f1, ry), wp(p, e0 + f1, ry)], c.at[1] > ry ? M : K); line3(scr, c, wp(p, e0 + f0, ry), wp(q, e1 + f0, ry), H); // (the roof: its top in the sun, its underside dark, its front edge bright)
+        if (Math.round(p / STAND_STEP) % 4 === 0) line3(scr, c, wp(p, e0 + f1, st.h), wp(p, e0 + f1, ry), S); }
     });
   }
   // the track's name, high over the main grandstand on the straight to the line
@@ -260,28 +286,31 @@ function scenery(pp, scr, c, sec, hype, flag) {
   }); }
   // billboards on posts: the House's advertisers
   for (const bd of BOARDS) {
-    const [r, l] = TR.edges(bd.p), lat = (bd.side > 0 ? r : l) + bd.side * 0.9, z = seen(wp(bd.p, lat)); if (z == null) continue;
+    const lat = boardLat(bd), z = seen(wp(bd.p, lat)); if (z == null) continue;
     pp.add(z, () => {
       const a = wp(bd.p - 1.3, lat), b = wp(bd.p + 1.3, lat);
       line3(scr, c, wp(bd.p - 1.1, lat, 0), wp(bd.p - 1.1, lat, 0.4), K); line3(scr, c, wp(bd.p + 1.1, lat, 0), wp(bd.p + 1.1, lat, 0.4), K);
-      const bb = poly(scr, c, [[a[0], 0.4, a[2]], [b[0], 0.4, b[2]], [b[0], 0.95, b[2]], [a[0], 0.95, a[2]]], adStyle(bd.ad).bg);
+      const nb = rightOf(TR.at(bd.p).h).map((v) => -v * bd.side), front = facing(c, wp(bd.p, lat, 0.6), nb);
+      poly(scr, c, [[a[0], 0.36, a[2]], [b[0], 0.36, b[2]], [b[0], 0.99, b[2]], [a[0], 0.99, a[2]]], K); // (its frame)
+      const bb = poly(scr, c, [[a[0], 0.4, a[2]], [b[0], 0.4, b[2]], [b[0], 0.95, b[2]], [a[0], 0.95, a[2]]], front ? adStyle(bd.ad).bg : S);
+      if (bb && !front) { line3(scr, c, [a[0], 0.67, a[2]], [b[0], 0.67, b[2]], M); line3(scr, c, wp(bd.p, lat, 0.4), wp(bd.p, lat, 0.95), M); } // (from behind: its struts)
       if (bb) boardText(scr, c, wp(bd.p, lat, 0.675), rightOf(TR.at(bd.p).h).map((v) => -v * bd.side), 2.6, 0.55, bd.ad, bb);
     });
   }
   // the bridge over the back straight
   if (BRIDGE) { const [r, l] = TR.edges(BRIDGE.p), z = seen(wp(BRIDGE.p, 0)); if (z != null) pp.add(z, () => {
-    for (const lat of [r + 0.5, l - 0.5]) { const o = wp(BRIDGE.p - 0.3, lat); box(scr, c, o, fwdOf(TR.at(BRIDGE.p).h), rightOf(TR.at(BRIDGE.p).h), 0.6, 0.3, 0, 1.6, { top: E, side: S }); }
+    for (const lat of [r + 0.5, l - 0.5]) { const o = wp(BRIDGE.p - 0.3, lat); box(scr, c, o, fwdOf(TR.at(BRIDGE.p).h), rightOf(TR.at(BRIDGE.p).h), 0.6, 0.3, 0, 1.6, { top: E, side: M, end: M }); }
     const a = wp(BRIDGE.p, r + 0.8), b = wp(BRIDGE.p, l - 0.8), bb = poly(scr, c, [[a[0], 1.25, a[2]], [b[0], 1.25, b[2]], [b[0], 1.65, b[2]], [a[0], 1.65, a[2]]], adStyle(BRIDGE.ad).bg);
     if (bb) boardText(scr, c, wp(BRIDGE.p, 0, 1.45), fwdOf(TR.at(BRIDGE.p).h).map((v) => -v), r - l + 1.6, 0.4, BRIDGE.ad, bb);
-    line3(scr, c, [a[0], 1.25, a[2]], [b[0], 1.25, b[2]], K);
+    line3(scr, c, [a[0], 1.25, a[2]], [b[0], 1.25, b[2]], K); line3(scr, c, [a[0], 1.65, a[2]], [b[0], 1.65, b[2]], K); line3(scr, c, [a[0], 1.72, a[2]], [b[0], 1.72, b[2]], M); // (its rail)
   }); }
   // the garages behind the pit lane, doors open
   for (let p = TR.PIT.from - 1; p < TR.PIT.to + 1; p += 1.5) {
     const [, l] = TR.edges(p), z = seen(wp(p, l - 1.6)); if (z == null) continue;
     pp.add(z + 0.5, () => {
-      const o = wp(p, l - 1.4), h = TR.at(p).h, f = fwdOf(h), out = rightOf(h).map((v) => -v); box(scr, c, o, f, out, 1.4, 0.9, 0, 0.6, { top: W, side: S, end: S });
+      const o = wp(p, l - 1.4), h = TR.at(p).h, f = fwdOf(h), out = rightOf(h).map((v) => -v); box(scr, c, o, f, out, 1.4, 0.9, 0, 0.6, { top: H, side: E, end: E });
       // the open door on the face to the pit lane (seen only from that side)
-      if ((c.at[0] - o[0]) * -out[0] + (c.at[2] - o[2]) * -out[2] > 0) { const q = (a, y) => [o[0] + f[0] * a - out[0] * 0.01, y, o[2] + f[2] * a - out[2] * 0.01]; poly(scr, c, [q(0.25, 0), q(1.15, 0), q(1.15, 0.45), q(0.25, 0.45)], K); }
+      if ((c.at[0] - o[0]) * -out[0] + (c.at[2] - o[2]) * -out[2] > 0) { const q = (a, y) => [o[0] + f[0] * a - out[0] * 0.01, y, o[2] + f[2] * a - out[2] * 0.01]; poly(scr, c, [q(0.25, 0), q(1.15, 0), q(1.15, 0.45), q(0.25, 0.45)], K); poly(scr, c, [q(0.25, 0.45), q(1.15, 0.45), q(1.15, 0.5), q(0.25, 0.5)], W); poly(scr, c, [q(0.4, 0), q(1.0, 0), q(1.0, 0.16), q(0.4, 0.16)], S); } // (the door, its lintel, the gear inside)
     });
   }
   // what stands beside the road: trees of the track's kind, or the city's blocks
@@ -292,38 +321,41 @@ function scenery(pp, scr, c, sec, hype, flag) {
   }
   // the starter's stand over the line, and its flag
   { const [, l] = TR.edges(0), lat = l - 0.75, z = seen(wp(0, lat)); if (z != null) pp.add(z - 0.05, () => {
-    const h = TR.at(0).h, o = wp(-0.3, lat); box(scr, c, o, fwdOf(h), rightOf(h), 0.6, 0.6, 0, 1.3, { top: W, side: K });
+    const h = TR.at(0).h, o = wp(-0.3, lat); box(scr, c, o, fwdOf(h), rightOf(h), 0.6, 0.6, 0, 1.3, { top: W, side: S, end: S });
     if (!flag) return;
     const pole = onScreen(c, wp(0, lat + 0.5, 1.3)), tip = onScreen(c, wp(0, lat + 0.5, 1.9)); if (!pole || !tip) return;
     const s = Math.max(2, Math.round((c.F * 0.32) / tip[2])), fx = Math.round(tip[0]), fy = Math.round(tip[1]);
     scr.line(pole[0], pole[1], tip[0], tip[1], K, 1);
-    for (let y = 0; y < s; y++) for (let x = 0; x < s * 1.5; x++) { const yy = fy + y + Math.round(wave(sec * 1.0 + x * 0.6, 9) * s * 0.12); const col = flag === 'green' ? E : flag === 'white' ? W : flag === 'caution' ? ((x + y) % 4 < 2 ? W : E) : ((Math.floor(x / Math.max(1, s / 3)) + Math.floor(y / Math.max(1, s / 3))) & 1 ? K : W); scr.set(fx + x, yy, col); }
+    for (let y = 0; y < s; y++) for (let x = 0; x < s * 1.5; x++) { const yy = fy + y + Math.round(wave(sec * 1.0 + x * 0.6, 9) * s * 0.12); const fold = wave(sec * 1.0 + x * 0.6, 9) < -0.3, col = flag === 'green' ? (fold ? M : E) : flag === 'white' ? (fold ? H : W) : flag === 'caution' ? ((x + y) % 4 < 2 ? W : fold ? E : H) : ((Math.floor(x / Math.max(1, s / 3)) + Math.floor(y / Math.max(1, s / 3))) & 1 ? K : W); scr.set(fx + x, yy, col); }
   }); }
 }
 // One of the things beside the road, by the track's look
 function drawPlant(scr, c, kind, tr, z) {
-  if (kind === 'block') { // (a city block: a tower, lit window by window, a sign along its top now and then)
+  if (kind === 'block') { // (a city block: a tower, lit window by window, a sign along its top now and then; the side turned from the sun darker, its windows dimmer)
     const f = [Math.cos(tr.h), 0, -Math.sin(tr.h)], r2 = [Math.sin(tr.h), 0, Math.cos(tr.h)], hgt = 1.6 + tr.seed * 3.2, w = 1.4 + tr.r;
-    const o = [tr.pt[0] - f[0] * w / 2, 0, tr.pt[2] - f[2] * w / 2], lit = (x, y) => ((x % 3 === 1 && y % 3 === 1) ? ((x * 7 + y * 3) % 5 ? W : E) : K);
-    box(scr, c, o, f, r2, w, w, 0, hgt, { top: S, side: lit, end: lit });
-    if (tr.seed > 0.6) { const a = onScreen(c, [tr.pt[0], hgt + 0.25, tr.pt[2]]); if (a) { const ww = Math.max(2, Math.round((c.F * w * 0.8) / a[2])), hh = Math.max(1, Math.round((c.F * 0.2) / a[2])); scr.rect(Math.round(a[0] - ww / 2), Math.round(a[1] - hh), ww, hh, (Math.floor(tr.seed * 99) % 2) ? W : E); } }
+    const o = [tr.pt[0] - f[0] * w / 2, 0, tr.pt[2] - f[2] * w / 2], lit = (x, y) => ((x % 3 === 1 && y % 3 === 1) ? ((x * 7 + y * 3) % 5 ? W : H) : S), dim = (x, y) => ((x % 3 === 1 && y % 3 === 1) ? ((x * 7 + y * 3) % 5 ? H : E) : K);
+    box(scr, c, o, f, r2, w, w, 0, hgt, { top: M, side: lit, end: lit, dark: dim });
+    if (tr.seed > 0.6) { const a = onScreen(c, [tr.pt[0], hgt + 0.25, tr.pt[2]]); if (a) { const ww = Math.max(2, Math.round((c.F * w * 0.8) / a[2])), hh = Math.max(1, Math.round((c.F * 0.2) / a[2])); scr.rect(Math.round(a[0] - ww / 2), Math.round(a[1] - hh), ww, hh, (Math.floor(tr.seed * 99) % 2) ? W : H); if (hh > 1) scr.rect(Math.round(a[0] - ww / 2), Math.round(a[1] - 1), ww, 1, E); } }
     return;
   }
   const base = onScreen(c, tr.pt), top = onScreen(c, [tr.pt[0], tr.tall + tr.r, tr.pt[2]]); if (!base || !top) return;
   const rr = Math.max(1, Math.round((c.F * tr.r) / z)), bx = Math.round(base[0]), tx = Math.round(top[0]), ty = Math.round(top[1]);
-  if (kind === 'palm') { // (a curved trunk, fronds drooping from the top)
-    const lean = Math.round(rr * (tr.seed - 0.5)); scr.line(bx, base[1], tx + lean, ty, K, Math.max(1, Math.round(rr / 3)));
-    for (const [dx, dy] of [[-1, 0.6], [1, 0.6], [-0.7, 0.2], [0.7, 0.2], [0, -0.3]]) scr.line(tx + lean, ty, tx + lean + Math.round(dx * rr * 1.6), ty + Math.round(dy * rr * 1.2), S, Math.max(1, Math.round(rr / 3)));
+  // its shadow on the ground, away from the sun
+  { const sh = onScreen(c, [tr.pt[0] - SUN[0] * tr.r * 1.5, 0, tr.pt[2] - SUN[2] * tr.r * 1.5]); if (sh && rr > 1) scr.toneEllipse(Math.round(sh[0]), Math.round(sh[1]), rr + 1, Math.max(1, Math.round(rr / 3)), 1); }
+  if (kind === 'palm') { // (a curved trunk, ringed; fronds drooping from the top, the upper ones in the sun)
+    const lean = Math.round(rr * (tr.seed - 0.5)), tw = Math.max(1, Math.round(rr / 3)); scr.line(bx, base[1], tx + lean, ty, K, tw); if (tw > 1) scr.line(bx, base[1], tx + lean, ty, S, 1);
+    for (const [dx, dy, col] of [[-1, 0.6, S], [1, 0.6, S], [-0.7, 0.2, M], [0.7, 0.2, S], [0, -0.3, M]]) { scr.line(tx + lean, ty, tx + lean + Math.round(dx * rr * 1.6), ty + Math.round(dy * rr * 1.2), col, tw); if (tw > 1 && col === M) scr.line(tx + lean, ty - 1, tx + lean + Math.round(dx * rr * 1.6), ty - 1 + Math.round(dy * rr * 1.2), E, 1); }
     return;
   }
-  if (kind === 'pine') { // (a dark cone on a short trunk)
-    for (let y = 0; y <= rr * 3; y++) { const w = Math.round((y / (rr * 3)) * rr * 1.2); scr.rect(tx - w, ty - rr + y, w * 2 + 1, 1, y === rr * 3 ? K : S); } scr.line(bx, base[1], bx, ty + rr * 2, K, 1); return;
+  if (kind === 'pine') { // (a dark cone on a short trunk, its sunny side a tone up)
+    for (let y = 0; y <= rr * 3; y++) { const w = Math.round((y / (rr * 3)) * rr * 1.2); scr.rect(tx - w, ty - rr + y, w * 2 + 1, 1, y === rr * 3 ? K : S); if (w > 0 && y < rr * 3) scr.rect(tx - w, ty - rr + y, Math.max(1, Math.round(w * 0.7)), 1, y % 3 === 2 ? S : M); } scr.line(bx, base[1], bx, ty + rr * 2, K, 1); return;
   }
-  if (kind === 'cactus') { // (a saguaro: a column and two arms)
-    const t = Math.max(1, Math.round(rr / 2)); scr.line(bx, base[1], tx, ty, S, t); scr.line(tx - rr, ty + rr * 2, tx - rr, ty + rr, S, t); scr.line(tx - rr, ty + rr * 2, tx, ty + rr * 2, S, t); scr.line(tx + rr, ty + rr * 3, tx + rr, ty + rr * 2, S, t); scr.line(tx + rr, ty + rr * 3, tx, ty + rr * 3, S, t); return;
+  if (kind === 'cactus') { // (a saguaro: a column and two arms, ribbed, lit down one side)
+    const t = Math.max(1, Math.round(rr / 2)), arm = (x0, y0, x1, y1) => { scr.line(x0, y0, x1, y1, S, t); if (t > 1) scr.line(x0 - Math.floor((t - 1) / 2), y0 - Math.floor((t - 1) / 2), x1 - Math.floor((t - 1) / 2), y1 - Math.floor((t - 1) / 2), M, 1); };
+    arm(bx, base[1], tx, ty); arm(tx - rr, ty + rr * 2, tx - rr, ty + rr); arm(tx - rr, ty + rr * 2, tx, ty + rr * 2); arm(tx + rr, ty + rr * 3, tx + rr, ty + rr * 2); arm(tx + rr, ty + rr * 3, tx, ty + rr * 3); return;
   }
-  if (kind === 'rock') { scr.disc(bx, Math.round(base[1] - rr * 0.6), rr + 1, K); scr.disc(bx, Math.round(base[1] - rr * 0.6), rr, S); if (rr > 2) scr.rect(bx - rr + 1, Math.round(base[1] - rr), rr, 1, E); return; } // (a boulder)
-  scr.line(base[0], base[1], base[0], top[1] + rr, K, Math.max(1, Math.round(rr / 3))); scr.disc(tx, Math.round(top[1] + rr * 0.6), rr + 1, K); scr.disc(tx, Math.round(top[1] + rr * 0.6), rr, S); if (rr > 2) scr.disc(Math.round(top[0] - rr / 3), Math.round(top[1] + rr * 0.3), Math.max(1, rr >> 1), E);
+  if (kind === 'rock') { const cy = Math.round(base[1] - rr * 0.6); scr.disc(bx, cy, rr + 1, K); scr.disc(bx, cy, rr, S); if (rr > 1) scr.disc(bx - Math.round(rr / 3), cy - Math.round(rr / 3), Math.max(1, Math.round(rr * 0.6)), M); if (rr > 2) { scr.rect(bx - rr + 1, cy - Math.round(rr * 0.5), rr, 1, E); scr.line(bx, cy + 1, bx + rr - 1, cy - 1, K, 1); } return; } // (a boulder: its top in the sun, a crack across it)
+  scr.line(base[0], base[1], base[0], top[1] + rr, K, Math.max(1, Math.round(rr / 3))); scr.disc(tx, Math.round(top[1] + rr * 0.6), rr + 1, K); scr.disc(tx, Math.round(top[1] + rr * 0.6), rr, S); if (rr > 1) scr.disc(Math.round(top[0] - rr / 4), Math.round(top[1] + rr * 0.4), Math.max(1, Math.round(rr * 0.65)), M); if (rr > 2) scr.disc(Math.round(top[0] - rr / 3), Math.round(top[1] + rr * 0.25), Math.max(1, rr >> 1), E);
 }
 // A board's ad, painted on its face in the world: the name across it, read from the front (the face's normal, n, points
 // out of the front), seen in perspective with the board; from behind, nothing; too far to read, a stripe.
@@ -331,9 +363,9 @@ function drawPlant(scr, c, kind, tr, z) {
 // band top and bottom, stripes at the ends, a light panel behind the name, or a mark beside it (a diamond, a ring, a
 // star). All painted on the board's face in the world, seen in perspective with it.
 const AD_STYLES = [
-  { bg: W, ink: K, stripes: S }, { bg: K, ink: W, band: E }, { bg: S, ink: W, mark: 'diamond', markCol: W }, { bg: E, ink: K, stripes: K },
-  { bg: K, ink: E, mark: 'ring', markCol: W }, { bg: S, ink: K, panel: W }, { bg: E, ink: W, mark: 'star', markCol: K, band: S }, { bg: W, ink: S, band: K },
-  { bg: K, ink: W, mark: 'star', markCol: E }, { bg: S, ink: E, stripes: K }, { bg: K, ink: W, panel: S, band: E },
+  { bg: W, ink: K, stripes: M }, { bg: K, ink: W, band: E }, { bg: S, ink: W, mark: 'diamond', markCol: H }, { bg: H, ink: K, stripes: S },
+  { bg: K, ink: H, mark: 'ring', markCol: W }, { bg: M, ink: K, panel: W }, { bg: E, ink: W, mark: 'star', markCol: K, band: S }, { bg: W, ink: S, band: M },
+  { bg: K, ink: W, mark: 'star', markCol: H }, { bg: M, ink: W, stripes: K }, { bg: K, ink: W, panel: S, band: H },
 ];
 const adStyle = (ad) => AD_STYLES[((ad % AD_STYLES.length) + AD_STYLES.length) % AD_STYLES.length];
 const facing = (c, pt, n) => (c.at[0] - pt[0]) * n[0] + (c.at[2] - pt[2]) * n[2] > 0; // (whether a face, normal n, is towards the camera)
@@ -362,13 +394,13 @@ function paintWord(scr, c, center, n, len, hgt, word, col, bb) {
 // A step's crowd: heads placed along it in the world (so they hold still as the camera moves), many and small, a
 // pixel each at TV distance, in the animals' colours by chance; up on their feet when it is loud. No faces.
 const STAND_STEP = 0.5;
-function crowd(scr, c, p, q, a0, a1, b0, b1, y, seed, sec, hype) {
+function crowd(scr, c, p, q, a0, a1, b0, b1, y, seed, sec, hype, under = false) {
   for (let k = 0; k < 5; k++) {
     const n = hash(seed * 7 + k), u = (k + 0.5) / 5 + (n - 0.5) * 0.1, w = 0.35 + hash(seed + k * 3) * 0.3, up = hype > 0.6 && wave(sec, 9 + n * 4, n * 6) > 0.4;
     const pp2 = p + (q - p) * u, lat = (a0 + (a1 - a0) * w) * (1 - u) + (b0 + (b1 - b0) * w) * u, pt = onScreen(c, wp(pp2, lat, y + (up ? 0.07 : 0.03))); if (!pt) continue;
-    const r = (c.F * 0.028) / pt[2], col = n > 0.7 ? W : n > 0.35 ? E : K, x = Math.round(pt[0]), yy = Math.round(pt[1]);
-    if (r < 1.2) { scr.set(x, yy, col); if (r > 0.6) scr.set(x, yy + 1, K); continue; }
-    const rr = Math.min(2, Math.round(r)); scr.rect(x - rr, yy, rr * 2 + 1, rr + 1, K); scr.disc(x, yy - rr, rr, col);
+    const lit = n > 0.75 ? W : n > 0.55 ? H : n > 0.35 ? E : n > 0.18 ? M : K, col = under ? darker(lit) : lit, x = Math.round(pt[0]), yy = Math.round(pt[1]), r = (c.F * 0.028) / pt[2];
+    if (r < 1.2) { scr.set(x, yy, col); if (r > 0.6) scr.set(x, yy + 1, n > 0.5 ? S : K); continue; }
+    const rr = Math.min(2, Math.round(r)), coat = [M, S, E, K][Math.floor(n * 97) % 4]; scr.rect(x - rr, yy, rr * 2 + 1, rr + 1, under ? darker(coat) : coat); scr.disc(x, yy - rr, rr, col); if (rr > 1) scr.set(x + 1, yy - rr + 1, darker(col)); // (a head over its shoulders)
   }
 }
 
@@ -377,29 +409,39 @@ function crowd(scr, c, p, q, a0, a1, b0, b1, y, seed, sec, hype) {
 // the tub and sidepods, the airbox over the helmet, the engine cover, the rear wing on its struts, four wheels standing
 // out. Each part a box in the livery's colours, the pattern laid on as more boxes or a fill.
 function livery(dr) {
-  const lv = dr.livery, body = lv.body === 'light' ? W : S, acc = lv.accent === 'ever' ? E : lv.body === 'light' ? S : W;
+  const lv = dr.livery, body = lv.body === 'light' ? W : M, acc = lv.accent === 'ever' ? E : lv.body === 'light' ? S : W;
   return { body, acc, helmet: lv.body === 'light' ? E : W, num: lv.body === 'light' ? K : W, pattern: lv.pattern };
 }
 function carParts(dr) {
   const L = livery(dr), b = L.body, a = L.acc, pat = L.pattern;
   const top = (fill) => ({ top: fill, side: fill }), side = pat === 'checks' ? checker(b, a, 1) : pat === 'dots' ? dots(b, a) : pat === 'halves' ? a : b;
+  const nose = pat === 'nose' || pat === 'chevron' ? a : b, pod = (fill) => ({ top: fill, side: fill, end: K }); // (a sidepod: its intake dark)
   const parts = [
     // [x0, x1, z0, z1, y0, y1, colours]
-    [0.24, 0.42, -0.028, 0.028, 0.035, 0.07, top(pat === 'nose' || pat === 'chevron' ? a : b)], // nose
-    [0.36, 0.44, -0.15, 0.15, 0.012, 0.032, top(pat === 'nose' || pat === 'chevron' ? a : b)], // front wing
+    [0.24, 0.42, -0.028, 0.028, 0.035, 0.07, top(nose)], // nose
+    [0.42, 0.48, -0.015, 0.015, 0.03, 0.055, top(nose)], // its tip, lower and finer
+    [0.36, 0.44, -0.15, 0.15, 0.012, 0.032, top(nose)], // front wing
+    [0.345, 0.45, -0.158, -0.148, 0.012, 0.062, top(a)], [0.345, 0.45, 0.148, 0.158, 0.012, 0.062, top(a)], // its endplates
     [-0.06, 0.26, -0.055, 0.055, 0.03, 0.095, top(b)], // tub
-    [-0.2, 0.06, -0.11, -0.055, 0.03, 0.08, top(pat === 'sash' ? a : side)], // sidepods
-    [-0.2, 0.06, 0.055, 0.11, 0.03, 0.08, top(side)],
+    [0.04, 0.15, -0.032, 0.032, 0.095, 0.098, top(K)], // the cockpit's opening
+    [-0.2, 0.06, -0.11, -0.055, 0.03, 0.08, pod(pat === 'sash' ? a : side)], // sidepods
+    [-0.2, 0.06, 0.055, 0.11, 0.03, 0.08, pod(side)],
+    [-0.4, -0.2, -0.085, 0.085, 0.02, 0.04, top(K)], // the floor and diffuser, low behind
     [-0.32, -0.06, -0.042, 0.042, 0.035, 0.115, top(pat === 'halves' ? a : b)], // engine cover
-    [-0.15, -0.03, -0.024, 0.024, 0.095, 0.15, top(pat === 'halves' ? a : b)], // airbox
+    [-0.15, -0.03, -0.024, 0.024, 0.095, 0.15, { ...top(pat === 'halves' ? a : b), end: K }], // airbox (its mouth dark)
+    [-0.34, -0.15, -0.006, 0.006, 0.115, 0.148, top(a)], // the fin down the engine cover
     [-0.02, 0.05, -0.027, 0.027, 0.095, 0.14, { top: L.helmet, side: L.helmet, end: K }], // helmet
-    [-0.44, -0.37, -0.13, 0.13, 0.13, 0.165, top(pat === 'nose' ? a : a)], // rear wing
+    [-0.44, -0.37, -0.13, 0.13, 0.13, 0.165, top(a)], // rear wing
+    [-0.455, -0.355, -0.14, -0.13, 0.085, 0.175, top(b)], [-0.455, -0.355, 0.13, 0.14, 0.085, 0.175, top(b)], // its endplates
     [-0.43, -0.39, -0.012, 0.012, 0.07, 0.13, top(K)], // its strut
   ];
   if (pat === 'stripe' || pat === 'chevron') parts.push([-0.32, 0.42, -0.012, 0.012, 0.0951, 0.118, top(a)]);
   if (pat === 'twin') { parts.push([-0.32, 0.4, -0.038, -0.022, 0.0951, 0.117, top(a)]); parts.push([-0.32, 0.4, 0.022, 0.038, 0.0951, 0.117, top(a)]); }
-  // the wheels: fat at the back
-  for (const [x0, x1, w] of [[0.2, 0.31, 0.055], [-0.35, -0.22, 0.065]]) for (const s of [-1, 1]) parts.push([x0, x1, s > 0 ? 0.105 : -0.105 - w, s > 0 ? 0.105 + w : -0.105, 0, 0.1, { top: K, side: K }]);
+  // the wheels: fat at the back, each with its hub
+  for (const [x0, x1, w] of [[0.2, 0.31, 0.055], [-0.35, -0.22, 0.065]]) for (const s of [-1, 1]) {
+    parts.push([x0, x1, s > 0 ? 0.105 : -0.105 - w, s > 0 ? 0.105 + w : -0.105, 0, 0.1, { top: K, side: K }]);
+    parts.push([x0 + 0.035, x1 - 0.035, s > 0 ? 0.105 + w : -0.105 - w - 0.004, s > 0 ? 0.105 + w + 0.004 : -0.105 - w, 0.03, 0.07, { top: M, side: M, end: M }]);
+  }
   return { parts, L };
 }
 const PARTS = DRIVERS.map(carParts);
@@ -409,6 +451,8 @@ function drawCar(scr, c, dr, pos, h, mark) {
   const { parts, L } = PARTS[dr], f = fwdOf(h), r = rightOf(h);
   const v = toView(c, pos), near = v[2] < 9;
   let bb = null;
+  // its shadow on the road, thrown away from the sun
+  if (v[2] < 30) { const g = (x, z) => [pos[0] + f[0] * x + r[0] * z - SUN[0] * 0.07, 0.002, pos[2] + f[2] * x + r[2] * z - SUN[2] * 0.07]; poly(scr, c, [g(-0.46, -0.17), g(0.46, -0.17), g(0.46, 0.17), g(-0.46, 0.17)], shadowFill(scr)); }
   // far parts first: sorted by the camera's distance to each part's middle
   const order = parts.map((q, i) => { const mx = (q[0] + q[1]) / 2, mz = (q[2] + q[3]) / 2, m = [pos[0] + f[0] * mx + r[0] * mz, 0.06, pos[2] + f[2] * mx + r[2] * mz]; return [Math.hypot(m[0] - c.at[0], m[1] - c.at[1], m[2] - c.at[2]), i]; }).sort((a, b) => b[0] - a[0]);
   for (const [, i] of order) {
@@ -502,7 +546,7 @@ function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = [] } = {})
   }
   pp.flush();
 }
-function smoke(scr, c, pos, sec) { for (let i = 0; i < 4; i++) { const pt = onScreen(c, [pos[0], 0.2 + ((sec * 0.6 + i * 0.25) % 1) * 1.2, pos[2]]); if (pt) { const r = Math.max(1, Math.round((c.F * 0.12) / pt[2])); scr.disc(Math.round(pt[0] + wave(sec + i, 2) * r), Math.round(pt[1]), r, i % 2 ? E : S); } } }
+function smoke(scr, c, pos, sec) { for (let i = 0; i < 4; i++) { const pt = onScreen(c, [pos[0], 0.2 + ((sec * 0.6 + i * 0.25) % 1) * 1.2, pos[2]]); if (pt) { const r = Math.max(1, Math.round((c.F * 0.12) / pt[2])); const sx = Math.round(pt[0] + wave(sec + i, 2) * r), sy = Math.round(pt[1]); scr.disc(sx, sy, r, [S, M, E, H][i]); if (r > 1) scr.disc(sx - 1, sy - 1, r - 1, [M, E, H, W][i]); } } } // (smoke: dark and thick low down, thinning and paling as it rises)
 
 // ---------- the overlay ----------
 const nameOf = (dr) => DRIVERS[dr].name.toUpperCase(), tag = (dr) => `${DRIVERS[dr].num} ${nameOf(dr)}`;
@@ -515,9 +559,9 @@ const lapTime = (x) => x.toFixed(3);
 // line too long for it runs across as a ticker.
 const BAR_W = 99;
 function bar(scr, left, mid, right, line, lineCol = W, blink = false, sec = 0, w = SW) {
-  const y = 108; scr.rect(0, y, w, 12, K); scr.rect(0, y, w, 1, E);
+  const y = 108; scr.rect(0, y, w, 12, K); scr.rect(0, y, w, 1, E); scr.rect(0, y + 1, w, 1, S);
   scr.text(left, 2, y + 2, W); if (mid) scr.text(mid, Math.round((w - textWidth(mid)) / 2), y + 2, W);
-  if (right && (!blink || wave(sec, 6) > -0.3)) scr.text(right, w - 2 - textWidth(right), y + 2, E);
+  if (right && (!blink || wave(sec, 6) > -0.3)) scr.text(right, w - 2 - textWidth(right), y + 2, H);
   if (textWidth(line) <= w - 4) return w === SW ? centred(scr, line, y + 7, lineCol) : scr.text(line, 2, y + 7, lineCol);
   // (the ticker: the line runs right to left, round again after a gap, clipped to the bar)
   const run = textWidth(line) + 24, x0 = 2 - Math.floor((sec * 22) % run), clip = scr.px.slice((y + 7) * SW, (y + 13) * SW);
@@ -530,10 +574,10 @@ const ORDER = { x: BAR_W, y: 92 };
 function orderBox(scr, rows, sec, every = 2.6) {
   const { x, y } = ORDER, w = SW - x, pages = Math.max(1, Math.ceil(rows.length / 4)), pg = Math.floor(sec / every) % pages;
   scr.rect(x, y, w, SH - y, K); scr.rect(x, y, w, 1, E); scr.rect(x, y, 1, SH - y, E);
-  for (let i = 0; i < pages; i++) scr.set(x + 3 + i * 3, y + 2, i === pg ? W : S);
+  for (let i = 0; i < pages; i++) scr.set(x + 3 + i * 3, y + 2, i === pg ? W : M);
   rows.slice(pg * 4, pg * 4 + 4).forEach(([pos, dr, mk], k) => {
     const yy = y + 4 + k * 6, nm = nameOf(dr).slice(0, mk ? 7 : 8);
-    scr.text(pos, x + 2, yy, mk === 'out' ? S : W); scr.text(pad2(DRIVERS[dr].num), x + 11, yy, E); scr.text(nm, x + 21, yy, mk === 'out' ? S : W);
+    scr.text(pos, x + 2, yy, mk === 'out' ? M : W); scr.text(pad2(DRIVERS[dr].num), x + 11, yy, mk === 'out' ? M : H); scr.text(nm, x + 21, yy, mk === 'out' ? M : W);
     if (mk) scr.text(mk === 'pit' ? 'P' : mk === 'wait' ? '-' : 'X', SW - 4, yy, E);
   });
 }
@@ -553,19 +597,20 @@ function trackMap(scr, cars, lead, caution, sec) {
 }
 function bug(scr, sec, live = true, replay = false) {
   const b = t('tuner.fastcar').toUpperCase(); scr.rect(0, 0, textWidth(b) + 5, 8, K); scr.text(b, 2, 1, W);
-  if (live) { const l = t('tv.live').toUpperCase(); if (wave(sec, 4) > -0.5) scr.disc(SW - 22, 4, 1, W); scr.text(l, SW - 18, 2, W); }
+  if (live) { const l = t('tv.live').toUpperCase(); scr.rect(SW - 26, 0, 26, 8, K); if (wave(sec, 4) > -0.5) scr.disc(SW - 22, 4, 1, W); scr.text(l, SW - 18, 2, W); }
   if (replay) { const l = t('tv.replay').toUpperCase(), w = textWidth(l) + 5; scr.rect(SW - w, 0, w, 8, W); scr.text(l, SW - w + 3, 1, K); }
 }
 // a card over the picture: a title and lines
 function card(scr, title, lines, cols = 1) {
   const h = Math.min(100, 14 + Math.ceil(lines.length / cols) * 6), y = Math.max(4, Math.round((106 - h) / 2));
-  scr.rect(4, y, SW - 8, h, K); scr.rect(4, y, SW - 8, 1, W); centred(scr, title, y + 3, W);
+  scr.tone(6, y + 2, SW - 8, h, 1); scr.rect(4, y, SW - 8, h, K); scr.rect(4, y, SW - 8, 1, W); scr.rect(4, y + 1, SW - 8, 1, M); scr.rect(4, y + 9, SW - 8, 1, S); centred(scr, title, y + 3, W);
   const per = Math.ceil(lines.length / cols);
-  lines.forEach((l, i) => scr.text(l, 8 + Math.floor(i / per) * ((SW - 16) / cols), y + 11 + (i % per) * 6, i === 0 ? W : E));
+  lines.forEach((l, i) => scr.text(l, 8 + Math.floor(i / per) * ((SW - 16) / cols), y + 11 + (i % per) * 6, i === 0 ? W : H));
 }
 // a list of drivers on a card (a result, the grid): place, number, name; the bar under it
 function listCard(scr, sec, title, drivers, left, line, lineCol = W, live = true) {
-  scr.fill(S); card(scr, title, drivers.map((dr, k) => `${pad2(k + 1)} ${pad2(DRIVERS[dr].num)} ${nameOf(dr)}`), 2);
+  scr.fill(S); for (let y = 0; y < 108; y++) for (let x = 0; x < SW; x++) if ((x + y) % 12 < 5) scr.px[y * SW + x] = (x + y) % 12 === 0 ? E : M; // (the card's ground: the series' stripes)
+  card(scr, title, drivers.map((dr, k) => `${pad2(k + 1)} ${pad2(DRIVERS[dr].num)} ${nameOf(dr)}`), 2);
   bar(scr, left, '', '', line, lineCol); bug(scr, sec, live);
 }
 // a channel: a show read at each moment, its commercial breaks drawn the same way for every segment kind
@@ -580,21 +625,30 @@ function callText(call) {
 }
 
 // ---------- the podium ----------
-const SUIT = { skin: W, suit: E, legs: E, shoes: K };
+const SUIT = { skin: W, suit: H, legs: H, shoes: K, sleeve: H };
 function podium(scr, order, sec) {
   scr.fill(S);
-  for (let y = 4; y < 60; y += 2) for (let x = 0; x < SW; x++) { const n = hash(x * 3 + y * 7); scr.set(x, y, n > 0.7 ? (wave(sec, 8 + n * 5, n * 9) > 0.5 ? W : K) : n > 0.4 ? E : S); } // (the stands, standing)
-  scr.rect(0, 60, SW, 48, E);
+  // the stands behind, on their feet: the rows higher up darker, under the roof
+  for (let y = 4; y < 60; y += 2) for (let x = 0; x < SW; x++) { const n = hash(x * 3 + y * 7), lit = n > 0.7 ? (wave(sec, 8 + n * 5, n * 9) > 0.5 ? W : K) : n > 0.55 ? H : n > 0.4 ? E : n > 0.25 ? M : S; scr.set(x, y, y < 22 ? darker(lit, lit === K ? 0 : 1) : lit); }
+  scr.rect(0, 0, SW, 4, K); scr.rect(0, 3, SW, 1, M);
+  // the floor: lit where the podium stands, darker out to the sides and toward the camera
+  scr.rect(0, 60, SW, 48, E); scr.rect(0, 60, SW, 1, K); scr.rect(0, 61, SW, 1, M);
+  scr.relight(0, 62, SW - 1, 107, (x, y) => { const d = Math.abs(x - 80) / 80 + (y - 62) / 110; return d > 0.9 ? 1 : d > 0.7 && (x + y) % 2 === 0 ? 1 : d < 0.25 && (x + y) % 2 === 0 ? -1 : 0; });
   const spots = [[80, 62, 0], [46, 70, 1], [114, 76, 2]];
+  // three spotlights down onto the steps
+  for (const [x] of spots) scr.relight(x - 26, 4, x + 26, 59, (px, py) => (Math.abs(px - x) < 4 + (py - 4) * 0.36 && (px + py * 2) % 4 === 0 ? -1 : 0));
   for (const [x, top, place_] of spots) {
     const dr = order[place_]; if (dr == null) continue;
-    scr.rect(x - 15, top, 31, 108 - top, W); scr.rect(x - 15, top, 31, 1, K); scr.text(String(place_ + 1), x - 1, top + 4, K);
-    const up = place_ === 0 ? (wave(sec, 3) > 0 ? -2 : 0) : 0, j = place(place_ === 0 ? POSE.champ : POSE.stand, x, top + up, 1, 1.4);
-    figure(scr, snap(j), SUIT, 1.4, null, true, { kind: 'front' });
-    const [hx, hy] = snap(j)[0]; scr.disc(hx, hy, 3, K); scr.disc(hx, hy, 2, livery(DRIVERS[dr]).helmet === W ? W : E); scr.rect(hx - 2, hy, 5, 1, K); // (a helmet, visor down)
-    const nm = `${DRIVERS[dr].num}`; scr.text(nm, x - Math.round(textWidth(nm) / 2), top + 12, K);
+    // the step: its front in the light, its right side and its foot in shade, the top's edge bright
+    scr.tone(x - 13, 106, 34, 2, 1); scr.rect(x - 15, top, 31, 108 - top, W); scr.rect(x + 12, top, 4, 108 - top, H); scr.rect(x - 15, top, 31, 1, K); scr.rect(x - 15, top + 1, 27, 1, W); scr.rect(x - 15, top + 2, 27, 1, H);
+    scr.relight(x - 15, 96, x + 15, 107, (px, py) => (py > 102 || (px + py) % 2 === 0 ? 1 : 0));
+    scr.text(String(place_ + 1), x - 1, top + 5, K);
+    const up = place_ === 0 ? (wave(sec, 3) > 0 ? -2 : 0) : 0, j = place(place_ === 0 ? POSE.champ : POSE.stand, x, top + up, 1, 1.5);
+    figure(scr, snap(j), SUIT, 1.5, null, true, { kind: 'front' });
+    const [hx, hy] = snap(j)[0], shell = livery(DRIVERS[dr]).helmet === W ? W : E; scr.disc(hx, hy, 3, K); scr.disc(hx, hy, 2, shell); scr.set(hx + 1, hy - 1, darker(shell)); scr.set(hx - 1, hy - 2, shell === W ? W : H); scr.rect(hx - 2, hy, 5, 1, K); scr.set(hx - 1, hy, M); // (a helmet, visor down, a glint on it)
+    const nm = `${DRIVERS[dr].num}`; scr.text(nm, x - Math.round(textWidth(nm) / 2), top + 13, M);
   }
-  for (let i = 0; i < 40; i++) { const x = Math.floor(hash(i) * SW), y = Math.floor((hash(i + 50) * 100 + sec * (14 + hash(i + 9) * 10)) % 100); scr.set(x + Math.round(wave(sec + i, 3) * 2), y, i % 3 ? W : E); } // (confetti)
+  for (let i = 0; i < 40; i++) { const x = Math.floor(hash(i) * SW), y = Math.floor((hash(i + 50) * 100 + sec * (14 + hash(i + 9) * 10)) % 100); scr.set(x + Math.round(wave(sec + i, 3) * 2), y, [W, H, E, W][i % 4]); if (i % 5 === 0) scr.set(x + Math.round(wave(sec + i, 3) * 2) + 1, y, H); } // (confetti)
 }
 const POSE = { stand: [[0, -19], [0, -16], [0, -9], [-3, -13], [-4, -9], [3, -13], [4, -9], [-1, -5], [-2, 0], [1, -5], [2, 0]], champ: [[0, -19], [0, -16], [0, -9], [-4, -18], [-5, -23], [4, -18], [5, -23], [-1, -5], [-2, 0], [1, -5], [2, 0]] };
 

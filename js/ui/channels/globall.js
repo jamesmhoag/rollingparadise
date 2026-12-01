@@ -1,15 +1,15 @@
-// Globall on the Sports Book's TV (docs/GLOBALL.md): draws a broadcast (sport/globall.js) at any moment, in four
-// colours at 160 × 120. The stadium camera, locked high in the main stand, slides along to follow the ball goal to goal:
+// Globall on the Sports Book's TV (docs/GLOBALL.md): draws a broadcast (sport/globall.js) at any moment, in six
+// tones of green at 160 × 120. The stadium camera, locked high in the main stand, slides along to follow the ball goal to goal:
 // the far stand and its boards, the pitch in perspective with the 22 small players round the ball, the near crowd, and
 // the broadcast bar along the top. Close-ups for the celebrations, the frustration and the goalkeeper's punt; a closer
 // view for each kick-off; the shootout from behind the kicker. Everyone is one of the twelve animals.
 // Everything here is a function of the moment, so the same second always draws the same picture.
-import { W, E, S, K, TV_W as SW, TV_H as SH, figure, place, mix, snap, textWidth, NECK, HIP, HB, HF, FB, FF } from '../pix.js';
+import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, figure, place, mix, snap, textWidth, NECK, HIP, HB, HF, FB, FF } from '../pix.js';
 import { frame } from '../../sport/packing.js';
 import { ANIMALS } from '../../content/packers.js';
 import * as GL from '../../sport/globall.js';
 import { CLUBS } from '../../content/clubs.js';
-import { commercial, anchors, headFor, hash, animalAt, crowdHead, centred, studioShow, bottomLine } from './packing.js';
+import { commercial, anchors, headFor, hash, animalAt, crowdHead, centred, studioShow, bottomLine, studioWall } from './packing.js';
 import { RNG, clamp } from '../../util.js';
 import { t } from '../../text.js';
 
@@ -76,27 +76,29 @@ const F = {
 // how each pose holds its head (packing.js headFor): face down diving, bowed when down, square on looking along
 const HEAD_AS = { dive: 'flat', ready: 'flexFront', crouch: 'flexFront' };
 // (the kits: shirt and sleeves, shorts on the thighs, socks on the shins, black boots; the arms the animal's own tone)
-const LOOKS = { light: { skin: E, sleeve: W, suit: W, thigh: K, legs: W, shoes: K }, dark: { skin: E, sleeve: K, suit: K, thigh: W, legs: K, shoes: K } };
-const ACCENT = { light: E, dark: S };
-const keeperLook = (tone) => ({ skin: W, sleeve: S, suit: S, thigh: tone === 'light' ? K : W, legs: S, shoes: K }); // (gloves white)
-const REF = { skin: E, sleeve: K, suit: K, thigh: K, legs: K, shoes: K };
+const LOOKS = { light: { skin: H, sleeve: W, suit: W, thigh: K, legs: W, shoes: K }, dark: { skin: H, sleeve: K, suit: K, thigh: W, legs: K, shoes: K } };
+const ACCENT = { light: E, dark: M };
+const keeperLook = (tone) => ({ skin: W, sleeve: M, suit: M, thigh: tone === 'light' ? K : W, legs: M, shoes: K }); // (gloves white)
+const REF = { skin: H, sleeve: K, suit: K, thigh: K, legs: K, shoes: K };
 
-// a kit's pattern over the shirt: stripes, hoops, halves or a sash, in the accent colour
-function kitPattern(scr, j, z, look, pat, accent) {
-  if (!pat || pat === 'plain') return;
+// a kit's pattern over the shirt: stripes, hoops, halves or a sash, in the accent colour. → a painter for figure():
+// it paints the figure's own layer before the figure is lit, so the light falls across the pattern too
+function kitPattern(j, z, look, pat, accent) {
+  if (!pat || pat === 'plain') return null;
   const half = Math.round(2.5 * z), [nx, ny] = j[NECK], [hx, hy] = j[HIP];
-  for (let y = Math.min(ny, hy); y <= Math.max(ny, hy); y++) for (let x = Math.min(nx, hx) - half; x <= Math.max(nx, hx) + half; x++) {
-    if (x < 0 || y < 0 || x >= SW || y >= SH || scr.px[y * SW + x] !== look.suit) continue;
-    const u = x - nx, v = y - ny, m4 = (n) => ((n % 4) + 4) % 4;
-    if (pat === 'stripes' ? m4(u) < 2 : pat === 'hoops' ? m4(v) < 2 : pat === 'halves' ? u < 0 : Math.abs(u + v * 0.7) < z * 1.3) scr.set(x, y, accent);
-  }
+  return (L) => {
+    for (let y = Math.min(ny, hy); y <= Math.max(ny, hy); y++) for (let x = Math.min(nx, hx) - half; x <= Math.max(nx, hx) + half; x++) {
+      if (x < 0 || y < 0 || x >= SW || y >= SH || L.px[y * SW + x] !== look.suit) continue;
+      const u = x - nx, v = y - ny, m4 = (n) => ((n % 4) + 4) % 4;
+      if (pat === 'stripes' ? m4(u) < 2 : pat === 'hoops' ? m4(v) < 2 : pat === 'halves' ? u < 0 : Math.abs(u + v * 0.7) < z * 1.3) L.set(x, y, accent);
+    }
+  };
 }
 // one big figure: a pose at (x, y) facing dir, z its size, in a look, with its animal's head
 function big(scr, key, x, y, dir, z, look, animal, sec, o = {}) {
   const j = o.joints || snap(place(F[key], x, y, dir, z)), as = HEAD_AS[key] || key;
   const hd = headFor(animal, j, dir, as, sec, z >= 2.6 ? 2 : 1), view = o.view ? { kind: o.view } : null;
-  figure(scr, j, look, z, hd, true, view);
-  if (o.pat) kitPattern(scr, j, z, look, o.pat, o.accent);
+  figure(scr, j, look, z, hd, true, view, o.pat ? kitPattern(j, z, look, o.pat, o.accent) : null);
   return j;
 }
 const bob = (key, sec, ph, amp = 1) => { const j = F[key].map((p) => p.slice()); for (const i of [HB, HF]) j[i][1] += Math.round(wave(sec, 6, ph) * amp); return j; };
@@ -129,24 +131,54 @@ const seg = (scr, a, b, cam, c = W) => { const p = P(a[0], a[1], cam), q = P(b[0
 const path = (scr, pts, cam) => { for (let i = 1; i < pts.length; i++) seg(scr, pts[i - 1], pts[i], cam); };
 const arc = (cx, cy, r, a0, a1) => Array.from({ length: 17 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / 16; return [cx + Math.cos(a) * r, cy + (Math.sin(a) * r) / 65]; });
 
-// the far stand: rows of heads, each end its own club's colours, on their feet when their side is on the attack
+// The afternoon sun is behind the main stand (the camera's): its roof throws a shadow across the far stand's crowd and
+// down onto the far side of the pitch, its edge running at a slant across the grass. Everything under it is a tone
+// darker: the crowd, the boards, the grass and its lines, the players who run into it.
+const shadeEdge = (wx) => 0.3 - wx * 0.0022; // (how far down the pitch the shadow reaches, at each place along it)
+const SHADE_ROW = ROWS.map(([y, wy]) => [y, wy]);
+function standShade(scr, cam) {
+  scr.tone(0, 12, SW, FAR_Y - 12, 1); // (the far stand, under the roof's shadow)
+  for (const [y, wy] of SHADE_ROW) {
+    if (wy > 0.34) break;
+    const sc = scaleAt(wy);
+    scr.relight(0, y, SW - 1, y, (x) => { const wx = cam + (x - 80) / (PXU * sc), e = shadeEdge(wx); return wy < e - 0.012 ? 1 : wy < e && (x + y) % 2 === 0 ? 1 : 0; });
+  }
+}
+// the far stand: rows of heads, each end its own club's colours, on their feet when their side is on the attack; the
+// roof over it, its front edge in the sun and its girders, and the dark of the stand's back wall under it
 function farStand(scr, cam, sec, hype, cheer, sd) {
   scr.rect(0, 11, SW, FAR_Y - 11, K);
+  for (let row = 0; row < 6; row++) scr.rect(0, 28 - row * 3 + 1, SW, 1, S); // (the steps the rows stand on)
   for (let row = 0; row < 6; row++) for (let i = 0; i < 120; i++) {
     const wx = -30 + i * 1.35 + (row % 2) * 0.6, sc = 0.5 - row * 0.025, x = Math.round(80 + (wx - cam) * PXU * sc); if (x < 0 || x >= SW) continue;
     const r = hash(row * 300 + i), end = wx < 50 ? 0 : 1, up = (cheer === end && r < 0.4 + hype * 0.5) || hype > 0.8 + r * 0.3;
-    const y = 28 - row * 3 - (up && wave(sec, 7 + r * 5, r * 9) > 0 ? 1 : 0), c = r < 0.2 ? S : end === 0 ? (sd.tone[0] === 'light' ? W : E) : sd.tone[1] === 'light' ? W : E;
-    scr.set(x, y, c); if (r > 0.6) scr.set(x + 1, y, c);
+    const club = sd.tone[end] === 'light' ? (r > 0.55 ? W : H) : r > 0.55 ? E : M;
+    const y = 28 - row * 3 - (up && wave(sec, 7 + r * 5, r * 9) > 0 ? 1 : 0), c = r < 0.14 ? S : r < 0.24 ? M : club;
+    scr.set(x, y, c); if (r > 0.6) scr.set(x + 1, y, c); if (r > 0.3) scr.set(x, y + 1, darker(c, 2)); // (a head, and the shoulders under it)
   }
-  // the boards along the far touchline, the House's advertisers in panels
-  for (let i = -4; i < 14; i++) { const a = P(i * 9, 0, cam), b = P(i * 9 + 9, 0, cam), x0 = Math.round(a[0]), x1 = Math.round(b[0]); scr.rect(x0, FAR_Y - 4, x1 - x0, 3, i % 2 ? W : S); scr.rect(x0 + 2, FAR_Y - 3, Math.max(0, x1 - x0 - 4), 1, i % 2 ? S : E); }
+  // the roof: a dark underside, girders down to the stand, its front edge bright
+  scr.rect(0, 11, SW, 3, S); scr.rect(0, 11, SW, 1, M);
+  for (let i = -3; i < 14; i++) { const x = Math.round(80 + (i * 10 - cam) * PXU * 0.42); scr.rect(x, 12, 1, 5, M); scr.set(x + 1, 13, M); scr.set(x - 1, 13, M); }
+  // the boards along the far touchline, the House's advertisers in panels: each its own ground and a block of lettering
+  for (let i = -4; i < 14; i++) {
+    const a = P(i * 9, 0, cam), b = P(i * 9 + 9, 0, cam), x0 = Math.round(a[0]), x1 = Math.round(b[0]), k = ((i % 4) + 4) % 4, bg = [W, M, H, S][k], ink = [M, W, S, H][k];
+    scr.rect(x0, FAR_Y - 5, x1 - x0, 4, bg); scr.rect(x0, FAR_Y - 5, x1 - x0, 1, darker(bg, -1)); scr.rect(x1 - 1, FAR_Y - 5, 1, 4, K);
+    scr.rect(x0 + 2, FAR_Y - 3, Math.max(0, x1 - x0 - 5), 1, ink); if (k % 2) scr.rect(x0 + 2, FAR_Y - 4, 2, 1, ink);
+  }
   scr.rect(0, FAR_Y - 1, SW, 1, K);
 }
+// the pitch: mown in bands across it, light and dark turn about, the surround darker; the lines; a strip of shadow at
+// the foot of the boards
+const BANDS = 16;
 function pitch(scr, cam) {
   for (const [y, wy] of ROWS) {
-    const l = Math.round(P(0, wy, cam)[0]), r = Math.round(P(100, wy, cam)[0]);
-    scr.rect(0, y, SW, 1, S); scr.rect(l, y, r - l, 1, E);
+    const sc = scaleAt(wy), l = Math.round(P(0, wy, cam)[0]), r = Math.round(P(100, wy, cam)[0]);
+    scr.rect(0, y, SW, 1, S);
+    for (let n = 0; n < BANDS; n++) { const xa = Math.max(l, Math.round(80 + ((n * 100) / BANDS - cam) * PXU * sc)), xb = Math.min(r, Math.round(80 + (((n + 1) * 100) / BANDS - cam) * PXU * sc)); if (xb > xa && xa < SW && xb > 0) scr.rect(xa, y, xb - xa, 1, n % 2 ? M : E); }
+    // (the surround: worn grass and the track round it, a little lighter by the touchlines)
+    if (l > 0) scr.rect(Math.max(0, l - 3), y, Math.min(3, l), 1, M); if (r < SW) scr.rect(r, y, 3, 1, M);
   }
+  scr.tone(0, FAR_Y, SW, 2, 1); // (the boards' shadow)
   path(scr, [[0, 0], [100, 0], [100, 1], [0, 1], [0, 0]], cam); seg(scr, [50, 0], [50, 1], cam);
   path(scr, arc(50, 0.5, 9, 0, Math.PI * 2), cam);
   for (const g of [0, 100]) {
@@ -154,24 +186,24 @@ function pitch(scr, cam) {
     path(scr, [[g, 0.2], [x(16), 0.2], [x(16), 0.8], [g, 0.8]], cam); path(scr, [[g, 0.37], [x(5.5), 0.37], [x(5.5), 0.63], [g, 0.63]], cam);
     const s = P(x(11), 0.5, cam); scr.set(Math.round(s[0]), Math.round(s[1]), W);
     path(scr, arc(x(11), 0.5, 9, g ? Math.PI - 0.93 : -0.93, g ? Math.PI + 0.93 : 0.93), cam);
-    for (const wy of [0, 1]) { const f = P(g, wy, cam); scr.rect(Math.round(f[0]), Math.round(f[1]) - 4, 1, 4, W); scr.rect(Math.round(f[0]) + d, Math.round(f[1]) - 4, 2 * d, 2, E); } // (the corner flags)
+    for (const wy of [0, 1]) { const f = P(g, wy, cam); scr.rect(Math.round(f[0]), Math.round(f[1]) - 4, 1, 4, W); scr.rect(Math.round(f[0]) + d, Math.round(f[1]) - 4, 2 * d, 2, H); scr.set(Math.round(f[0]) + 1, Math.round(f[1]), S); } // (the corner flags)
   }
 }
 // a goal on its line: the net behind, the posts and the bar
 function goal(scr, g, cam) {
   const d = g ? 1 : -1, a = P(g, 0.444, cam), b = P(g, 0.556, cam), h = Math.round(10 * a[2]);
   const na = P(g + d * 2.5, 0.444, cam), nb = P(g + d * 2.5, 0.556, cam);
-  for (let y = Math.round(a[1]) - h; y <= Math.round(b[1]); y++) for (let x = Math.round(Math.min(a[0], na[0], nb[0])); x <= Math.round(Math.max(a[0], na[0], nb[0])); x++) if ((x + y) % 2 === 0 && (x - Math.round(a[0])) * d > 0) scr.set(x, y, (x + y) % 4 ? E : W);
-  scr.rect(Math.round(a[0]), Math.round(a[1]) - h, 1, h + 1, W); scr.rect(Math.round(b[0]), Math.round(b[1]) - h, 1, h + 1, W);
+  for (let y = Math.round(a[1]) - h; y <= Math.round(b[1]); y++) for (let x = Math.round(Math.min(a[0], na[0], nb[0])); x <= Math.round(Math.max(a[0], na[0], nb[0])); x++) if ((x - Math.round(a[0])) * d > 0) scr.set(x, y, (x + y) % 2 === 0 ? ((x + y) % 4 ? H : W) : darker(scr.px[y * SW + x] ?? E));
+  scr.rect(Math.round(a[0]), Math.round(a[1]) - h, 1, h + 1, H); scr.rect(Math.round(b[0]), Math.round(b[1]) - h, 1, h + 1, W); scr.rect(Math.round(b[0]) + 1, Math.round(b[1]), 3, 1, S);
   scr.line(Math.round(a[0]), Math.round(a[1]) - h, Math.round(b[0]), Math.round(b[1]) - h, W);
 }
 // the near crowd along the bottom, in silhouette, up for the big moments
 function nearCrowd(scr, cam, sec, hype, cheer) {
-  scr.rect(0, 105, SW, 15, K);
+  scr.rect(0, 105, SW, 15, K); scr.rect(0, 105, SW, 1, S); scr.tone(0, 103, SW, 2, 1, (x, y) => (x + y) % 2 === 0);
   for (let i = 0; i < 40; i++) {
     const wx = -20 + i * 3.6, x = Math.round(80 + (wx - cam) * PXU * 1.25), r = hash(i + 4100); if (x < -4 || x > SW + 4) continue;
     const end = wx < 50 ? 0 : 1, jump = (cheer === end || hype > 0.85) && r < 0.3 + hype * 0.6 ? Math.round(Math.max(0, wave(sec, 5 + r * 3, r * 7)) * 3) : 0;
-    scr.rect(x - 4, 111 - jump, 9, 9, S); crowdHead(scr, x, 108 - jump, animalAt(hash(i + 77)), r > 0.5 ? 1 : -1, 0.5, false);
+    scr.rect(x - 4, 111 - jump, 9, 9, S); scr.rect(x - 3, 111 - jump, 7, 1, M); scr.rect(x + 4, 112 - jump, 1, 8, K); crowdHead(scr, x, 108 - jump, animalAt(hash(i + 77)), r > 0.5 ? 1 : -1, 0.5, false);
   }
 }
 
@@ -191,13 +223,14 @@ const SPR = {
 };
 // (outlined in black, a pixel out, like every figure on the TV)
 function sprite(scr, key, x, y, dir, look) {
-  const rows = SPR[key], w = rows[0].length, x0 = Math.round(x - w / 2), y0 = Math.round(y) - rows.length + 1, col = { h: S, s: look.suit, p: look.legs, k: K };
+  const rows = SPR[key], w = rows[0].length, x0 = Math.round(x - w / 2), y0 = Math.round(y) - rows.length + 1, col = { h: look.head ?? M, s: look.suit, p: look.legs, k: K };
   const each = (f) => rows.forEach((row, r) => { for (let c = 0; c < w; c++) { const ch = row[dir < 0 ? w - 1 - c : c]; if (ch !== '.') f(x0 + c, y0 + r, col[ch]); } });
+  scr.tone(x0 + 1, Math.round(y), w + 1, 1, 1); scr.tone(x0 + 2, Math.round(y) + 1, w - 1, 1, 1); // (a shadow on the grass, toward the camera and away from the sun)
   each((px, py, c) => { if (c !== K) { scr.set(px - 1, py, K); scr.set(px + 1, py, K); scr.set(px, py - 1, K); } }); // (the legs are their own outline)
   each((px, py, c) => scr.set(px, py, c));
 }
 // (at this size a kit is one tone, shirt and shorts: the light side white, the dark side black; the goalkeepers dark green)
-const smallLook = (sd, team, i) => (i === 0 ? { suit: S, legs: S } : sd.tone[team] === 'light' ? { suit: W, legs: W } : { suit: K, legs: S });
+const smallLook = (sd, team, i) => (i === 0 ? { suit: M, legs: S, head: H } : sd.tone[team] === 'light' ? { suit: W, legs: H, head: M } : { suit: K, legs: S, head: E });
 
 // Where everyone is at the start or end of a play: each side in its shape round the ball, the carrier on it, the
 // marker goal side of them. ball: [x, y] on the pitch; st: { team, who, mk }; ph: the phase.
@@ -283,13 +316,13 @@ function ballAt(b, k, ctx) {
 function inNet(scr, bp, b, cam) {
   const d = b.line ? 1 : -1, past = (bp[0] - b.line) * d; if (past <= 0) return;
   const p = P(bp[0], bp[1], cam), x = Math.round(p[0]), y = Math.round(p[1] - bp[2] * 2.2 * p[2]);
-  for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if ((x + i + y + j) % 2 === 0 && i * i + j * j <= 9) scr.set(x + i, y + j, (x + i + y + j) % 4 ? E : W);
+  for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if ((x + i + y + j) % 2 === 0 && i * i + j * j <= 9) scr.set(x + i, y + j, (x + i + y + j) % 4 ? H : W);
   for (let j = -2; j <= 2; j++) scr.set(x + d * (4 + (Math.abs(j) < 2 ? 1 : 0)), y + j, W); // (the bulge)
 }
 function drawBall(scr, bp, cam) {
   const p = P(bp[0], bp[1], cam), x = Math.round(p[0]), y = Math.round(p[1]), up = Math.round(bp[2] * 2.2 * p[2]);
-  if (up > 0) scr.rect(x - 1, y, 2, 1, K);
-  scr.rect(x - 2, y - 1 - up, 4, 2, K); scr.rect(x - 1, y - 2 - up, 2, 4, K); scr.rect(x - 1, y - 1 - up, 2, 2, W);
+  if (up > 0) scr.tone(x - 1, y, 3, 1, 2); else scr.tone(x, y + 1, 3, 1, 1);
+  scr.rect(x - 2, y - 1 - up, 4, 2, K); scr.rect(x - 1, y - 2 - up, 2, 4, K); scr.rect(x - 1, y - 1 - up, 2, 2, W); scr.set(x, y - up, H);
 }
 function stadium(scr, b, k, sec, sd, opts = {}) {
   const ctx = opts.ctx, bp = opts.ball || (b.ball ? ballAt(b, k, ctx) : [50, 0.5, 0]), cam = opts.cam ?? camFor(bp[0]);
@@ -302,6 +335,7 @@ function stadium(scr, b, k, sec, sd, opts = {}) {
     const p = P(pl.x, pl.y, cam); sprite(scr, pl.key, p[0], p[1], pl.dir, smallLook(sd, pl.team, pl.i));
   }
   drawBall(scr, bp, cam); if (b.net) inNet(scr, bp, b, cam);
+  standShade(scr, cam);
   nearCrowd(scr, cam, sec, b.hype, b.cheer);
 }
 // everyone in their places for the kick-off (and the walk out to them from the tunnel)
@@ -315,26 +349,39 @@ const lineUp = (ph, kickTeam) => layout([50, 0.5], { team: kickTeam, who: 9, mk:
 const BODY = 2.8, LIMB = 2, FEET = 114;
 function closeBack(scr, sec, hype, cheer, sd, pan = 0) {
   scr.fill(S);
-  // the crowd, out of focus behind the player (soft blobs of colour, the near end's club colours), up on the big moments
+  // the crowd, out of focus behind the player (soft blobs of colour, the near end's club colours), up on the big
+  // moments; the rows higher up the stand are deeper under the roof, darker
   const cp = pan * 0.45, c0 = Math.floor(cp / 5) - 2;
   for (let row = 0; row < 6; row++) for (let n = c0; n < c0 + 36; n++) {
     const r = hash(row * 997 + n * 31 + 900), x = Math.round(n * 5 + (row % 2) * 2 - cp), end = r < 0.5 ? 0 : 1, up = (cheer === end && r < 0.3 + hype * 0.5) || hype > 0.85 + r * 0.2;
     const y = 13 + row * 6 - (up && wave(sec, 6 + r * 4, r * 8) > 0 ? 1 : 0), tone = sd.tone[end];
-    scr.rect(x, y, 4, 5, r < 0.3 ? K : r < 0.55 ? E : tone === 'light' && r > 0.8 ? W : S === 0 ? E : (tone === 'light' ? E : K));
+    const c = r < 0.22 ? K : r < 0.4 ? M : r < 0.55 ? E : tone === 'light' ? (r > 0.8 ? W : H) : r > 0.8 ? E : K;
+    scr.rect(x, y + 1, 4, 4, c); scr.rect(x + 1, y, 2, 1, c); scr.rect(x, y + 4, 4, 1, darker(c)); // (a soft blob: rounded on top, darker under)
     if (r > 0.9) scr.rect(x + 1, y - 1, 2, 1, W);
   }
+  scr.tone(0, 12, SW, 8, 2); scr.tone(0, 20, SW, 6, 1); scr.tone(0, 26, SW, 4, 1, (x, y) => (x + y) % 2 === 0); // (the roof's shadow down the stand)
+  scr.rect(0, 43, SW, 3, K); scr.rect(0, 43, SW, 1, S);
+  // the boards: each panel its own ground, a block of lettering and a mark, their top edge in the light
   const b0 = Math.floor(pan / 30) - 1;
-  for (let n = b0; n < b0 + 7; n++) { const x = Math.round(n * 30 - pan), r = hash(n + 300); scr.rect(x, 46, 29, 7, r < 0.5 ? W : K); scr.rect(x + 3, 48, 17 + Math.round(r * 6), 3, r < 0.5 ? S : E); if (r > 0.7) scr.disc(x + 24, 49, 1, r < 0.5 ? K : W); }
+  for (let n = b0; n < b0 + 7; n++) {
+    const x = Math.round(n * 30 - pan), r = hash(n + 300), k = Math.floor(r * 4), bg = [W, K, H, M][k], ink = [S, E, K, W][k];
+    scr.rect(x, 46, 29, 7, bg); scr.rect(x, 46, 29, 1, k === 1 ? S : darker(bg, -1)); scr.rect(x, 52, 29, 1, darker(bg));
+    scr.rect(x + 3, 48, 17 + Math.round(r * 6), 3, ink); scr.rect(x + 3, 50, 17 + Math.round(r * 6), 1, darker(ink)); if (r > 0.7) scr.disc(x + 24, 49, 1, bg === W ? K : W);
+    scr.rect(x + 29, 46, 1, 7, K);
+  }
   scr.rect(0, 53, SW, 1, K); scr.rect(0, 54, SW, SH - 54, E);
-  // the mown stripes, nearer rows sliding faster (the grass is a floor seen at an angle)
-  for (let y = 56; y < SH; y += 2) { const par = 0.8 + ((y - 55) / 65) * 0.7, w = 14 + (y - 55) * 0.3, o = pan * par; for (let x = (y / 2) % 2; x < SW; x += 2) if (Math.floor((x + o) / w) % 2) scr.set(x, y, S); }
+  // the grass: mown in bands, light and dark turn about, nearer rows sliding faster (a floor seen at an angle); the
+  // boards' shadow along the far edge of it
+  for (let y = 54; y < SH; y++) { const par = 0.8 + ((y - 55) / 65) * 0.7, w = 14 + (y - 55) * 0.3, o = pan * par; for (let x = 0; x < SW; x++) { const band = ((Math.floor((x + o) / w) % 2) + 2) % 2, f = (x + o) / w - Math.floor((x + o) / w); scr.px[y * SW + x] = band ? (f < 0.08 && (x + y) % 2 ? E : M) : E; } }
+  scr.tone(0, 54, SW, 2, 1); scr.tone(0, 56, SW, 2, 1, (x, y) => (x + y) % 2 === 0);
+  for (let i = 0; i < 26; i++) { const r = hash(i * 13 + 5), y = 60 + Math.floor(r * 56), x = ((Math.floor(hash(i + 70) * 400 - pan * (0.8 + ((y - 55) / 65) * 0.7)) % 200) + 200) % 200 - 20; scr.set(x, y, H); scr.set(x + 1, y - 1, H); } // (blades catching the sun)
 }
 // a figure of the close-ups: joints (placed), the player's look and kit pattern, their animal's head (headAs: how the
 // head sits for the pose, packing.js headFor), view: 'front' or 'back' when square to the camera
 function body(scr, j, look, animal, dir, sec, o = {}) {
   const hd = headFor(animal, j, dir, o.as || 'stand', sec, o.big ?? 2), z = o.limb ?? LIMB;
-  figure(scr, j, look, z, hd, true, o.view ? { kind: o.view } : null);
-  if (o.pat) kitPattern(scr, j, z, look, o.pat, o.accent);
+  if (o.shadow !== false) { let fx0 = Infinity, fx1 = -Infinity, fy = -Infinity; for (const i of [FB, FF, HIP]) { fx0 = Math.min(fx0, j[i][0]); fx1 = Math.max(fx1, j[i][0]); } for (const i of [FB, FF]) fy = Math.max(fy, j[i][1]); scr.toneEllipse(Math.round((fx0 + fx1) / 2) + 2, Math.min(SH - 2, (o.floor ?? fy) + 1), Math.round((fx1 - fx0) / 2 + 3 * z), Math.max(1, Math.round(z)), 1); } // (their shadow on the grass)
+  figure(scr, j, look, z, hd, true, o.view ? { kind: o.view } : null, o.pat ? kitPattern(j, z, look, o.pat, o.accent) : null);
 }
 // a pose from the table, or as given; a run of frames by time; keyframes eased between, a frame at a time
 const poseOf = (p, s) => (typeof p === 'string' ? F[p] : typeof p === 'function' ? poseOf(p(s), s) : p);
@@ -356,7 +403,7 @@ function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   return j;
 }
 // spray off the grass behind a knee slide
-function spray(scr, x, s, dir) { for (let i = 0; i < 9; i++) { const r = hash(i * 7 + Math.floor(s * 12)), px = x - dir * (4 + r * 16), py = FEET - 1 - Math.round(hash(i + 50 + Math.floor(s * 12)) * 7); scr.set(Math.round(px), py, r < 0.5 ? W : E); } }
+function spray(scr, x, s, dir) { for (let i = 0; i < 9; i++) { const r = hash(i * 7 + Math.floor(s * 12)), px = x - dir * (4 + r * 16), py = FEET - 1 - Math.round(hash(i + 50 + Math.floor(s * 12)) * 7); scr.set(Math.round(px), py, r < 0.35 ? W : r < 0.7 ? H : M); } }
 
 // The celebrations: run in with the camera, then the knee slide (dropping onto the knees, sliding, leaning back with the
 // arms flung wide, then roaring with fists), the arms-back sprint, the duck under the corner flag, or the leap with
@@ -376,8 +423,8 @@ function celebrate(scr, b, s, sec, sd) {
     x = runTo(s, 85, 1.3, 0.5); pan = Math.min(x, 85 * 0.9) - 55; const flagX = 85 * 1.3 + 85 * 0.25 + 18 - pan;
     const keys = [[0, RUN], [1.3, RUN], [1.5, 'brake'], [1.75, 'duck'], [2.2, (q) => (Math.floor(q * 4) % 2 ? 'duck' : 'duckPump')]];
     draw = () => {
-      scr.rect(Math.round(flagX), FEET - 52, 2, 53, W); scr.rect(Math.round(flagX) + 2, FEET - 52, 1, 53, E);
-      for (let i = 0; i < 9; i++) scr.rect(Math.round(flagX) + 3, FEET - 51 + i, 11 - i + Math.round(wave(sec, 7, i * 0.5) * 1.5), 1, i % 2 ? E : W);
+      scr.toneEllipse(Math.round(flagX) + 4, FEET + 1, 6, 1, 1); scr.rect(Math.round(flagX), FEET - 52, 2, 53, W); scr.rect(Math.round(flagX) + 2, FEET - 52, 1, 53, H); scr.rect(Math.round(flagX) + 3, FEET - 52, 1, 53, K);
+      for (let i = 0; i < 9; i++) { const fw = 11 - i + Math.round(wave(sec, 7, i * 0.5) * 1.5); scr.rect(Math.round(flagX) + 3, FEET - 51 + i, fw, 1, i % 2 ? E : W); scr.rect(Math.round(flagX) + 3 + Math.max(0, fw - 3), FEET - 51 + i, Math.min(3, fw), 1, i % 2 ? M : H); } // (the flag, its fold in shade)
       drawAt(scr, keys, s, x - pan, 1, me, sec, { as: 'duck' });
     };
   } else { // the leap: up with both fists, down, and square to the camera, arms wide, roaring
@@ -404,8 +451,9 @@ function gutted(scr, b, s, sec, sd) {
   closeBack(scr, sec, b.hype, b.cheer, sd, 0);
   if (b.close === 'gutted') {
     // (the goal behind them: a post, the net)
-    for (let y = 30; y < FEET; y += 4) scr.rect(100, y, 60, 1, S); for (let x2 = 102; x2 < SW; x2 += 4) scr.rect(x2, 30, 1, FEET - 30, S);
-    scr.rect(98, 28, 3, FEET - 27, W); scr.rect(98, 28, SW - 98, 3, W);
+    scr.tone(101, 31, 59, FEET - 31, 1, (x, y) => (x + y) % 2 === 0); // (seen through the net: everything behind it dimmed)
+    for (let y = 30; y < FEET; y += 4) scr.rect(100, y, 60, 1, M); for (let x2 = 102; x2 < SW; x2 += 4) scr.rect(x2, 30, 1, FEET - 30, M);
+    scr.rect(98, 28, 3, FEET - 27, W); scr.rect(100, 31, 1, FEET - 30, H); scr.rect(98, 28, SW - 98, 3, W); scr.rect(101, 30, SW - 101, 1, H); scr.toneEllipse(104, FEET + 1, 8, 1, 1);
     drawAt(scr, (q) => (Math.floor(q * 2.5) % 2 ? 'satSlap' : 'sat'), s, 112, -1, kitOf(sd, team, 0), sec, { as: 'sat' });
     drawAt(scr, HEADWALK, s, 76 - s * 14, -1, kitOf(sd, team, 3), sec, { scale: BODY * 0.95, y: FEET - 3, as: 'head' });
     return;
@@ -421,7 +469,13 @@ function punt(scr, b, s, sec, sd) {
   const keys = [[0, 'hold'], [0.15 * D, 'step1'], [0.3 * D, 'step2'], [0.45 * D, 'drop2'], [0.55 * D, 'strike'], [0.68 * D, 'follow']];
   const j = drawAt(scr, keys, s, x, 1, kit, sec);
   const held = k < 0.45, bx = held ? (j[HB][0] + j[HF][0]) / 2 + 3 : k < 0.55 ? j[FF][0] + 2 : j[FF][0] + (k - 0.55) * D * 180, by = held ? (j[HB][1] + j[HF][1]) / 2 : k < 0.55 ? j[HF][1] + (k - 0.45) * 160 : j[FF][1] - (k - 0.55) * D * 170;
-  if (by > 2) { scr.disc(Math.round(bx), Math.round(by), 3, K); scr.disc(Math.round(bx), Math.round(by), 2, W); scr.set(Math.round(bx) - 1, Math.round(by), S); }
+  if (by > 2) ball(scr, Math.round(bx), Math.round(by), 2);
+}
+// a ball seen close: white, a panel or two, its underside in shade
+function ball(scr, x, y, r) {
+  scr.disc(x, y, r + 1, K); scr.disc(x, y, r, W);
+  if (r >= 2) { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * 0.8 && (j >= r - (r > 3 ? 1 : 0) || i + j >= r + 1)) scr.set(x + i, y + j, H); scr.set(x - 1, y, M); if (r > 3) { scr.set(x + 1, y - 2, M); scr.set(x - 2, y + 2, M); scr.set(x, y, K); } }
+  else scr.set(x, y + 1, H);
 }
 function closeUp(scr, b, k, sec, sd) {
   const s = k * b.dur;
@@ -445,7 +499,8 @@ function kickoffView(scr, b, k, sec, sd) {
   const s = k * b.dur, kt = b.e.s0.team, ot = 1 - kt, kd = GL.attacksRight(kt, b.ph) ? 1 : -1, at = (n) => 80 + kd * n;
   const whistle = 0.25 * b.dur, tap = 0.45 * b.dur, sc = 1.7;
   closeBack(scr, sec, b.hype, -1, sd, 0);
-  scr.line(80, 54, 80, 119, W); scr.ellipse(80, 100, 64, 13, W); scr.ellipse(80, 100, 63, 12, E); scr.rect(78, 54, 5, 1, W);
+  { const keep = new Uint8Array(scr.px); scr.ellipse(80, 100, 64, 13, W); for (let y = 86; y < SH; y++) for (let x = 14; x < 146; x++) { const d = ((x - 80) * (x - 80)) / (63 * 63) + ((y - 100) * (y - 100)) / (12 * 12); if (d < 1) scr.px[y * SW + x] = keep[y * SW + x]; } } // (the centre circle, the mown grass through it)
+  scr.line(80, 54, 80, 119, W); scr.rect(78, 54, 5, 1, W);
   // the back of the picture: the others in their places, closing in once it is played
   const go = Math.max(0, s - tap);
   for (const [team, i, n, y] of [[kt, 2, -70, 76], [kt, 7, -46, 78], [ot, 3, 72, 76], [ot, 6, 48, 78], [ot, 5, 24, 80]]) {
@@ -458,7 +513,7 @@ function kickoffView(scr, b, k, sec, sd) {
   const mx = at(-34) + Math.max(0, s - tap) * kd * 14, bx = s < tap ? 80 : 80 - kd * Math.min(30, (s - tap) * 46);
   drawAt(scr, s < tap ? (q) => (Math.floor(q * 3) % 2 ? 'ready2' : 'stand') : RUN, s, mx, kd, kitOf(sd, kt, 6), sec, { scale: sc, limb: 1.7, big: 1, y: 112 });
   drawAt(scr, s < tap - 0.15 ? (q) => (Math.floor(q * 3) % 2 ? 'ready2' : 'stand') : s < tap + 0.35 ? 'tap' : 'stand', s, at(-6), kd, kitOf(sd, kt, 9), sec, { scale: sc + 0.1, limb: 1.8, big: 1, y: 116 });
-  scr.disc(Math.round(bx), 113, 2, K); scr.disc(Math.round(bx), 112, 1, W);
+  scr.toneEllipse(Math.round(bx) + 1, 114, 3, 1, 1); ball(scr, Math.round(bx), 112, 1);
 }
 // The goal from behind the net: the ball comes in at the camera, hits the net, which balloons toward us and swallows
 // its pace, and it drops, rolling a touch back out.
@@ -475,22 +530,24 @@ function netView(scr, b, k, sec, sd) {
   const fly = clamp(s / hit, 0, 1), br = Math.round(1 + fly * fly * 5);
   let bx = 80 + (ix - 80) * fly, by = 64 + (iy - 64) * fly, r = br;
   if (after > 0) { const fall = Math.min(1, after / 0.6); by = iy + (108 - iy) * fall * fall; bx = ix + (80 - ix) * Math.max(0, after - 0.6) * 0.15; r = 6 - Math.min(2, Math.max(0, after - 0.6) * 2); }
-  if (after < 0) { scr.disc(Math.round(bx), Math.round(by), r + 1, K); scr.disc(Math.round(bx), Math.round(by), r, W); }
+  if (after < 0) ball(scr, Math.round(bx), Math.round(by), r);
   // the net, nearest the camera: a mesh of cords, pushed out where the ball hit it
-  if (after >= 0) { const [x, y] = shift(ix, iy); scr.ellipse(Math.round(x), Math.round(y) + 2, Math.round(4 + amp), Math.round(3 + amp * 0.6), S); } // (the pocket the ball makes)
-  for (let gy = 12; gy <= 116; gy += 8) for (let gx = 6; gx <= 154; gx += 2) { const [x, y] = shift(gx, gy); scr.set(Math.round(x), Math.round(y), W); }
-  for (let gx = 6; gx <= 154; gx += 8) for (let gy = 12; gy <= 116; gy += 2) { const [x, y] = shift(gx, gy); scr.set(Math.round(x), Math.round(y), W); }
-  if (after >= 0) { const [x, y] = shift(bx, by); scr.disc(Math.round(x), Math.round(y), Math.round(r) + 1, K); scr.disc(Math.round(x), Math.round(y), Math.round(r), W); scr.set(Math.round(x) - 1, Math.round(y) - 1, E); }
+  if (after >= 0) { const [x, y] = shift(ix, iy); scr.toneEllipse(Math.round(x), Math.round(y) + 2, Math.round(7 + amp), Math.round(5 + amp * 0.6), 1); scr.toneEllipse(Math.round(x), Math.round(y) + 2, Math.round(4 + amp), Math.round(3 + amp * 0.6), 1); } // (the pocket the ball makes: deeper, darker)
+  scr.tone(6, 10, 148, 108, 1, (x, y) => (x + y * 3) % 4 === 0); // (the far side seen through the mesh)
+  for (let gy = 12; gy <= 116; gy += 8) for (let gx = 6; gx <= 154; gx += 1) { const [x, y] = shift(gx, gy); scr.set(Math.round(x), Math.round(y), gx % 2 ? H : W); }
+  for (let gx = 6; gx <= 154; gx += 8) for (let gy = 12; gy <= 116; gy += 1) { const [x, y] = shift(gx, gy); scr.set(Math.round(x), Math.round(y), gy % 2 ? H : W); }
+  if (after >= 0) { const [x, y] = shift(bx, by); ball(scr, Math.round(x), Math.round(y), Math.round(r)); }
   // the frame: the posts and the bar, from behind
-  scr.rect(2, 6, 4, 112, W); scr.rect(154, 6, 4, 112, W); scr.rect(2, 6, 156, 4, W); scr.rect(2, 10, 156, 1, E);
+  scr.rect(2, 6, 4, 112, W); scr.rect(154, 6, 4, 112, W); scr.rect(2, 6, 156, 4, W); scr.rect(6, 9, 148, 1, H); scr.rect(6, 10, 148, 1, M); scr.rect(5, 10, 1, 108, H); scr.rect(157, 10, 1, 108, H); // (the frame, round: the light on top of the bar, its underside and the posts' far sides in shade)
 }
 // the shootout: from behind the kicker, the goalkeeper head on in the goal
 function pensView(scr, b, k, sec, sd) {
   closeBack(scr, sec, b.hype, b.cheer, sd);
   const e = b.e, kt = e.team, gt = 1 - kt, s = k * b.dur, res = b.kind === 'penRes', strike = res || s > 1.7, fly = res ? 1 : clamp((s - 1.7) / 0.5, 0, 1);
   // the goal: the net, the posts and the bar
-  scr.rect(34, 40, 93, 52, K); for (let y = 42; y < 92; y += 4) scr.rect(35, y, 91, 1, S); for (let x = 37; x < 126; x += 4) scr.rect(x, 41, 1, 51, S);
-  scr.rect(32, 38, 97, 3, W); scr.rect(32, 38, 3, 55, W); scr.rect(126, 38, 3, 55, W);
+  scr.rect(34, 40, 93, 52, K); scr.tone(34, 78, 93, 14, -1, (x, y) => (x + y) % 2 === 0); scr.rect(34, 86, 93, 6, S); // (the back of the net, its floor catching some light)
+  for (let y = 42; y < 92; y += 4) scr.rect(35, y, 91, 1, y > 76 ? M : S); for (let x = 37; x < 126; x += 4) scr.rect(x, 41, 1, 51, S);
+  scr.rect(32, 38, 97, 3, W); scr.rect(35, 40, 91, 1, H); scr.rect(32, 38, 3, 55, W); scr.rect(126, 38, 3, 55, W); scr.rect(34, 41, 1, 52, H); scr.rect(128, 41, 1, 52, H); scr.tone(29, 93, 104, 2, 1);
   scr.rect(60, 112, 41, 1, W); scr.disc(80, 113, 1, W);
   const side = e.n % 2, [ta, tu] = GL.targetAt(e.target, side), [da, du] = GL.targetAt(e.dive, side);
   const tx = 34 + ta * 92, ty = 40 + tu * 52, dx = 34 + da * 92, dy = 40 + du * 52;
@@ -503,7 +560,7 @@ function pensView(scr, b, k, sec, sd) {
   // the ball: on the spot, then to its target (in the net, saved and out, or wide)
   const saved = e.res === 'saved', bx = 80 + (tx - 80) * fly, by = 113 + (ty - 113) * fly - Math.sin(Math.PI * fly) * 8;
   const out = saved && fly >= 1 ? [bx + (bx < 80 ? -14 : 14), by + 10] : [bx, by];
-  scr.disc(Math.round(out[0]), Math.round(out[1]), 2, K); scr.disc(Math.round(out[0]), Math.round(out[1]), 1, W);
+  ball(scr, Math.round(out[0]), Math.round(out[1]), 1 + Math.round((1 - fly) * 1.5));
   // the kicker from behind: the run-up, the strike
   const kp = playerOf(sd, kt, e.who), kx = Math.round(strike ? 76 : 54 + Math.min(1, s / 1.6) * 22), ky = 140;
   big(scr, 'stand', kx, ky, 1, 3, lookOf(sd, kt, e.who), kp.animal, sec, { view: 'back', joints: snap(place(strike ? F.stand : Math.floor(sec * 8) % 2 ? F.run1 : F.run2, kx, ky, 1, 3)), pat: e.who ? sd.pat[kt] : null, accent: sd.accent[kt] });
@@ -517,10 +574,10 @@ const clockOf = (b, f) => {
   return `${b.ph >= 2 ? `${t('tv.gl.et')} ` : ''}${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 };
 function bar(scr, f, sd, stop, sec, replay, callT) {
-  const b = f.b, y = 1; scr.rect(0, 0, SW, 11, K); scr.rect(0, 11, SW, 1, E);
+  const b = f.b, y = 1; scr.rect(0, 0, SW, 11, K); scr.rect(0, 11, SW, 1, E); scr.rect(0, 10, SW, 1, S);
   const sc = b.score, a = sd.c[0].code, z = sd.c[1].code;
   let x = 3; x += scr.text(a, x, y + 2, W) + 3;
-  for (const [i, v] of [[0, sc[0]], [1, sc[1]]]) { const s = String(v), w = textWidth(s) + 4; scr.rect(x, y + 1, w, 7, i ? S : E); scr.text(s, x + 2, y + 2, W); x += w + (i ? 3 : 1); }
+  for (const [i, v] of [[0, sc[0]], [1, sc[1]]]) { const s = String(v), w = textWidth(s) + 4; scr.rect(x, y + 1, w, 7, i ? M : E); scr.rect(x, y + 7, w, 1, i ? S : M); scr.text(s, x + 2, y + 2, W); x += w + (i ? 3 : 1); }
   scr.text(z, x, y + 2, W);
   const fin = b.scene === 'final' || (b.scene === 'card' && b.card === 'result');
   const clk = fin ? t('tv.gl.ft') : b.kind === 'whistle' && b.ph === 0 && f.k > 0.5 || (b.scene === 'desk' && b.kind === 'desk') ? t('tv.gl.ht') : clockOf(b, f);
@@ -529,7 +586,7 @@ function bar(scr, f, sd, stop, sec, replay, callT) {
   // the shootout: each side's kicks, scored and missed, a mark each
   if (b.ph > 3 || b.scene === 'pens') {
     scr.rect(0, 12, SW, 14, K);
-    for (const team of [0, 1]) { const row = 14 + team * 6; scr.text(sd.c[team].code, 3, row, E); (b.pens?.[team] || []).forEach((g, i) => { scr.rect(20 + i * 5, row, 4, 4, g ? W : S); if (!g) scr.line(20 + i * 5, row, 23 + i * 5, row + 3, K); }); }
+    for (const team of [0, 1]) { const row = 14 + team * 6; scr.text(sd.c[team].code, 3, row, H); (b.pens?.[team] || []).forEach((g, i) => { scr.rect(20 + i * 5, row, 4, 4, g ? W : M); if (g) scr.rect(20 + i * 5, row + 3, 4, 1, H); if (!g) scr.line(20 + i * 5, row, 23 + i * 5, row + 3, K); }); }
   }
   // the call under the bar, for a few seconds after it is made
   const line = callText(b.call, sd).toUpperCase();
@@ -541,14 +598,16 @@ function bar(scr, f, sd, stop, sec, replay, callT) {
 }
 function card(scr, lines) {
   const w = Math.min(152, Math.max(...lines.map((l) => textWidth(l))) + 12), x = Math.round((SW - w) / 2), h = lines.length * 7 + 6, y = Math.round(62 - h / 2);
-  scr.rect(x, y, w, h, K); scr.rect(x, y, w, 1, W); scr.rect(x, y + h - 1, w, 1, E);
-  lines.forEach((l, i) => centred(scr, l, y + 4 + i * 7, i === 0 ? W : E));
+  scr.tone(x + 2, y + 2, w, h, 1); scr.rect(x, y, w, h, K); scr.rect(x, y, w, 1, W); scr.rect(x, y + 1, w, 1, M); scr.rect(x, y + h - 1, w, 1, E);
+  lines.forEach((l, i) => centred(scr, l, y + 4 + i * 7, i === 0 ? W : H));
 }
 const recText = (sd, i) => { const r = sd.records[i], f = sd.forms[i] ?? 0; return `${r ? `W${r[0]} L${r[1]}` : ''} ${t('tv.gl.form', { n: f > 0 ? `+${f}` : f })}`.trim(); };
 function desk(scr, s, sec, cast, line) {
   scr.fill(K);
-  for (let i = 0; i < 8; i++) { scr.rect(i * 20 + 9, 1, 2, 74, S); scr.rect(i * 20 + 4, 2, 12, 1, W); }
-  scr.ellipse(80, 30, 18, 18, E); scr.ellipse(80, 30, 18, 6, S); scr.rect(62, 30, 37, 1, S); scr.rect(80, 12, 1, 37, S); // (the globe on the studio's screen)
+  studioWall(scr, sec);
+  scr.rect(58, 9, 45, 51, K); // (the studio's screen)
+  scr.ellipse(80, 30, 18, 18, E); scr.relight(62, 12, 98, 48, (x, y) => { const dx = (x - 80) / 18, dy = (y - 30) / 18, d = dx * dx + dy * dy; if (d > 1) return 0; const l = dx * -0.5 + dy * -0.6; return l > 0.42 ? -1 : l < -0.45 ? 1 : l < -0.25 && (x + y) % 2 ? 1 : 0; }); // (the globe: lit from the upper left, its far side in shade)
+  for (const ry of [6, 12]) for (let a = 0; a < 80; a++) { const x = Math.round(80 + Math.cos((a / 80) * 6.2832) * 18), y = Math.round(30 + Math.sin((a / 80) * 6.2832) * ry); scr.set(x, y, S); } scr.rect(62, 30, 37, 1, S); scr.rect(80, 12, 1, 37, S); for (let a = 0; a < 60; a++) { const x = Math.round(80 + Math.cos((a / 60) * 6.2832) * 9), y = Math.round(30 + Math.sin((a / 60) * 6.2832) * 18); scr.set(x, y, S); }
   const words = t('tuner.globall').toUpperCase(); scr.text(words, Math.round((SW - textWidth(words)) / 2), 52, W);
   anchors(scr, s, sec, cast, t('tv.bug').toUpperCase()); bottomLine(scr, line);
 }

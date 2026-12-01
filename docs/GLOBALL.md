@@ -1,7 +1,7 @@
 # Globall
 
 The Sports Book's football, renamed from Xoccer: **Globall**. Eleven a side on a full pitch, on the same TV as Prize
-Packing and FastCar (docs/SPORTS-TV.md; Stage 1 holds for it). Same 160×120 picture, same four colours, same CRT, same
+Packing and FastCar (docs/SPORTS-TV.md; Stage 1 holds for it). Same 160×120 picture, same six tones, same CRT, same
 low-res pixel style. The rules are a faceoff like Packing's (both sides pick at once, a read decides it), but played
 across a pitch by 22 players: the ball carrier against whoever marks them, up the field to a shot, and a goalkeeper who
 reads the shot. A locked stadium camera follows the ball goal to goal; close-ups for the moments; a pre-match, announcers,
@@ -54,7 +54,7 @@ pitch, moving up with possession and back without it.
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| GC-1 | A league of clubs (`js/content/clubs.js`), each with a name, a kit (in the four colours: light or dark shirt, a pattern), a squad of 11 with names, numbers and positions, and a record (played, won, lost, goals for and against) and form. | Auto |
+| GC-1 | A league of clubs (`js/content/clubs.js`), each with a name, a kit (in the six tones: light or dark shirt, a pattern), a squad of 11 with names, numbers and positions, and a record (played, won, lost, goals for and against) and form. | Auto |
 | GC-2 | Every player is one of the twelve animals (owl, hog, fox, ant, yak, emu, olm, eel, cod, bat, asp, fly); a squad mixes them. | Auto |
 | GC-3 | A match puts up two different clubs. A settled match adds to both records, kept in this browser across runs; the record before the match is shown as it stood when the bet went on. | Auto |
 | GC-4 | The league: whenever a Globall match settles, and on every new floor, the other clubs play too, so records drift apart. | Auto |

@@ -21,7 +21,8 @@ Each requirement has an ID and says how to check it. **Auto** means `npm test` c
 | TV-3 | Every set on the wall is on before any bet, showing what its sport has on. A set turned on: a CRT switch-on (a line that opens to the full picture), then the picture glows. | Lab: power on · Game |
 | TV-4 | The picture runs through a CRT pass: scanlines, a shadow mask, barrel curve, vignette, flicker and bloom. The curve is overscanned so the picture fills the screen to its corners (no dark gaps between the picture and the glass); the status bar sits up off the bottom edge so the curve never trims it. | Lab: toggle CRT |
 | TV-5 | A lit screen glows onto the wall around it, in the picture's colour, brighter as the picture brightens. | Lab · Game |
-| TV-6 | The scene uses four colours only: white tint, evergreen, shade evergreen, black. White and black never reach pure white or black. | Auto (palette) · Lab |
+| TV-6 | The scene uses six tones of one green only, light to dark: white, hint of green, tint green, mid green, shade green, black. White and black never reach pure white or black. Every tone is a clear step from the next. | Auto (palette) · Lab |
+| TV-11 | **Light.** The six tones are used to light every scene, not just to colour it. Figures: the arm and leg behind the body one tone down (not two); every part fullest at its muscle (upper arm, forearm, thigh, calf), its under edge a tone darker, a sheen along the top of anything black; the near arm throws a line of shadow on the body; close-up heads doubled with their diagonals rounded. Scenes: a shadow under everyone and everything that stands on the ground; light falls off with distance (the hall's back rows, the stand under its roof); surfaces turned from the light are a tone down. Packing: cones of light from the roof, a pool of light on the mat. Globall: the pitch mown in two tones, the main stand's shadow across the far crowd and a slant of the pitch (players who run into it darken). FastCar: a graded sky, haze at the horizon and a second skyline behind the first, faces of cars, walls and buildings lit by one sun, shadows under cars, the bridge, boards and trees. | Auto (tones) · Lab |
 | TV-7 | Without WebGL the TV still plays (the pixel picture scaled up with CSS scanlines). | Lab: `?gl=0` |
 | TV-8 | A sport with no game built yet shows a test card, before a bet and after. | Game |
 | TV-9 | The match is live: leave the Book and come back and it has moved on by the time you were away. | Game |
@@ -124,4 +125,4 @@ These were read one way to get something on screen; each is a tuner number, a ta
 - Mat layout (12 m square, 7 m circle with a 1 m centre circle, orange passivity zone, red and blue corners), scoring and
   the fall signal (whistle and a slap of the mat): Wrestling Canada's spectator guide, wrestling.ca/spectator-guide.
 - Venue and corners (wrestlers report to their corner and return there between periods): NBC's Wrestling 101: venue.
-- Look: four-colour green handheld palettes, 1-pixel black outlines on sprites about 20 pixels tall.
+- Look: green handheld palettes (four tones at first, six now), 1-pixel black outlines on sprites about 20 pixels tall.

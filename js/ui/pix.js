@@ -1,10 +1,23 @@
-// The TV's pixels: a low-resolution picture in four colours (an index per pixel), the shapes and the 3×5 font it is
-// drawn with, and the humanoid figure (eleven joints) the sports are played by. No DOM until toImage(), so the
+// The TV's pixels: a low-resolution picture in six tones of one green (an index per pixel), the shapes and the 3×5 font
+// it is drawn with, and the humanoid figure (eleven joints) the sports are played by. No DOM until toImage(), so the
 // pictures can be drawn and checked headless.
 
-// white tint, evergreen, shade evergreen, black: the white and the black stop short of full (docs/SPORTS-TV.md, TV-6)
-export const PALETTE = { white: '#d3e2c8', ever: '#4c7a55', shade: '#21402e', black: '#0d1a12' };
-export const W = 0, E = 1, S = 2, K = 3; // the colours by index
+// One hue, six tones, light to dark: white, a hint of green, tint green, mid green, shade green, black; the white and
+// the black stop short of full (docs/SPORTS-TV.md, TV-6). The first four keep the indexes they had when there were four
+// (W, E, S, K); the hint (H, between white and the tint) and the mid (M, between the tint and the shade) came after.
+export const PALETTE = { white: '#d3e2c8', ever: '#4c7a55', shade: '#21402e', black: '#0d1a12', hint: '#96b893', mid: '#365c42' };
+export const W = 0, E = 1, S = 2, K = 3, H = 4, M = 5; // the colours by index
+export const TONES = 6;
+// the tones in order, light to dark, and a step along them: darker(c) (n steps), lighter(c). Lighting is done with
+// these: a shadow is a step darker, a pool of light a step lighter.
+export const LADDER = [W, H, E, M, S, K];
+const RANK = []; LADDER.forEach((c, i) => { RANK[c] = i; });
+export const darker = (c, n = 1) => LADDER[Math.max(0, Math.min(TONES - 1, RANK[c] + n))];
+export const lighter = (c, n = 1) => darker(c, -n);
+// a soft step for shading a form: a tone darker, but never into the black of the outlines; and the sheen on a dark thing
+const SHADE1 = []; for (const c of LADDER) SHADE1[c] = c === S || c === K ? c : darker(c);
+const LIT1 = []; for (const c of LADDER) LIT1[c] = c === K ? S : c === S ? M : c;
+export const shadeOf = (c) => SHADE1[c], sheenOf = (c) => LIT1[c];
 export const TV_W = 160, TV_H = 120; // the TV's picture, in pixels
 const RGB = Object.values(PALETTE).map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
 
@@ -42,10 +55,16 @@ export function screen(w, h) {
   };
   const fill = (c) => px.fill(c);
   // the share of the picture in each colour, and so the mean colour it throws (the glow on the wall)
-  const mean = () => { const n = [0, 0, 0, 0]; for (let i = 0; i < px.length; i += 7) n[px[i]]++; const tot = n[0] + n[1] + n[2] + n[3];
+  const mean = () => { const n = [0, 0, 0, 0, 0, 0]; for (let i = 0; i < px.length; i += 7) n[px[i]]++; const tot = n.reduce((a, b) => a + b, 0);
     return [0, 1, 2].map((ch) => Math.round(RGB.reduce((s, c, i) => s + c[ch] * n[i], 0) / tot)); };
   const toImage = (img) => { const d = img.data; for (let i = 0; i < px.length; i++) { const c = RGB[px[i]]; d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; } return img; };
-  return { w, h, px, set, rect, line, disc, ellipse, text, fill, mean, toImage };
+  // Lighting: what is already drawn, moved along the tones. tone(): a rectangle n steps darker (n < 0: lighter);
+  // relight(): the same by a function of the place ((x, y) → steps, 0 to leave it); toneEllipse(): a soft-edged pool of
+  // shadow or light (the last ring dithered). pat: (x, y) → whether this pixel takes it (for a dithered edge).
+  const relight = (x0, y0, x1, y1, f) => { for (let y = Math.max(0, y0 | 0); y <= Math.min(h - 1, y1 | 0); y++) for (let x = Math.max(0, x0 | 0); x <= Math.min(w - 1, x1 | 0); x++) { const n = f(x, y); if (n) px[y * w + x] = darker(px[y * w + x], n); } };
+  const tone = (x, y, rw, rh, n = 1, pat = null) => relight(x, y, x + rw - 1, y + rh - 1, pat ? (i, j) => (pat(i, j) ? n : 0) : () => n);
+  const toneEllipse = (cx, cy, rx, ry, n = 1) => relight(cx - rx, cy - ry, cx + rx, cy + ry, (x, y) => { const d = ((x - cx) * (x - cx)) / (rx * rx + 0.01) + ((y - cy) * (y - cy)) / (ry * ry + 0.01); return d <= 0.6 ? n : d <= 1 && (x + y) % 2 === 0 ? n : 0; });
+  return { w, h, px, set, rect, line, disc, ellipse, text, fill, mean, toImage, relight, tone, toneEllipse };
 }
 export const textWidth = (str, sc = 1) => String(str).length * 4 * sc - sc;
 
@@ -53,8 +72,9 @@ export const textWidth = (str, sc = 1) => String(str).length * 4 * sc - sc;
 // Eleven joints, facing right, feet at y 0: head, neck, hip, then the far arm (elbow, hand), the near arm, the far leg
 // (knee, foot) and the near leg. A figure about 21 pixels tall.
 export const HEAD = 0, NECK = 1, HIP = 2, EB = 3, HB = 4, EF = 5, HF = 6, KB = 7, FB = 8, KF = 9, FF = 10;
-// look: { skin, suit, legs, hair, shoes, sleeve, thigh }: the colours of each part (sleeve: the upper arm, skin if not
-// given; thigh: the upper leg, the suit if not given, as shorts); the outline is black. z: how big (1: 21 pixels tall;
+// look: { skin, suit, legs, hair, shoes, sleeve, thigh, bare }: the colours of each part (sleeve: the upper arm, skin if
+// not given; thigh: the upper leg, the suit if not given, as shorts; bare: a singlet, the shoulders and the top of the
+// chest skin, a strap over them); the outline is black. z: how big (1: 21 pixels tall;
 // the joints are placed at that size already, z sets how thick the limbs are drawn). head: the figure's own head, as
 // pixels [dx, dy, colour] around the head joint (an animal's, see ui/channels); without one, a round human head. The
 // head is part of the body: outlined with it (or not: headOutline false, for a head shaded in its own pixels), drawn
@@ -63,37 +83,84 @@ export const HEAD = 0, NECK = 1, HIP = 2, EB = 3, HB = 4, EF = 5, HF = 6, KB = 7
 // or 'back': square to the camera, the chest (or back) its full width, arms and legs from either side of it, both
 // sides lit alike, and the head over the arms (nothing covers the face). { kind: 'three', dir }: three-quarters on,
 // the far arm stepped out behind the body so both arms show (dir: the way the body faces).
-export function figure(scr, j, look, z = 1, head = null, headOutline = true, view = null) {
+// paint: (layer) → paints a pattern over the suit (a kit's stripes), before the figure is lit.
+//
+// Form and light (a figure big enough to carry it, limbs three pixels thick and up): every part is fullest at its
+// belly (the upper arm, the forearm, the thigh, the calf: the muscle); the light comes from above and the left, so the
+// under and right-hand edge of every part is a tone darker and a black part has a sheen along its top; the arm and leg
+// behind the body are one tone darker all over, flat; and the near arm and leg throw a line of shadow on the body
+// behind them. A figure is drawn on a layer of its own, lit there, then put on the picture.
+const EMPTY = 255, OUT = 8, FLAT = 16, HEADF = 32, CAST = 64;
+const LAYERS = new Map();
+function layersFor(scr) { const k = `${scr.w}x${scr.h}`; if (!LAYERS.has(k)) LAYERS.set(k, [screen(scr.w, scr.h), screen(scr.w, scr.h)]); return LAYERS.get(k); }
+export function figure(scr, j, look, z = 1, head = null, headOutline = true, view = null, paint = null) {
   const v = view?.kind, wide = v === 'front' || v === 'back', three = v === 'three', d = view?.dir || 1;
   const th = Math.max(2, Math.round(2 * z)), body = Math.round(4 * z) - (z > 1 ? 1 : 0) + (wide ? Math.round(2.5 * z) : three ? Math.round(z) : 0), hr = Math.round(2 * z);
   if (three) { j = j.map((p) => p.slice()); for (const i of [EB, HB]) j[i][0] -= d * Math.round(3.5 * z); }
+  const form = th >= 3, bel = form ? Math.max(1, Math.round(th / 4)) : 0, W_ = scr.w, H_ = scr.h;
+  const [A, B] = layersFor(scr), [hx, hy] = j[HEAD];
+  // the part of the picture the figure can reach, and both layers cleared there
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const reach = (x, y, pad) => { x0 = Math.min(x0, x - pad); y0 = Math.min(y0, y - pad); x1 = Math.max(x1, x + pad); y1 = Math.max(y1, y + pad); };
+  for (const p of j) reach(p[0], p[1], body + th + 4); if (head) for (const p of head) reach(hx + p[0], hy + p[1], 2);
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(W_ - 1, Math.ceil(x1)); y1 = Math.min(H_ - 1, Math.ceil(y1));
+  if (x0 > x1 || y0 > y1) return;
+  for (let y = y0; y <= y1; y++) { A.px.fill(EMPTY, y * W_ + x0, y * W_ + x1 + 1); B.px.fill(EMPTY, y * W_ + x0, y * W_ + x1 + 1); }
   // where each limb leaves the body: the middle of it side on; its edge, square on
   const half = Math.floor(body / 2), side = (i, root) => Math.sign(j[i][0] - j[root][0]) || (i === EB || i === KB ? -1 : 1);
   const rootOf = (e, root) => (wide ? [j[root][0] + side(e, root) * (root === NECK ? half : Math.max(1, half - 2)), j[root][1] + (root === NECK ? 1 : 0)]
     : three && root === NECK ? [j[root][0] + (e === EB ? -d : d) * Math.floor(half / 2), j[root][1] + 1] : j[root]);
-  const seg = (a, b, c, w) => scr.line(a[0], a[1], b[0], b[1], c, w);
-  const limbs = [[EB, HB, NECK], [KB, FB, HIP], [KF, FF, HIP], [EF, HF, NECK]]; // (far first)
-  const [hx, hy] = j[HEAD];
-  // the outline: everything one pixel fatter all round, in black
-  for (const [e, hnd, root] of limbs) { seg(rootOf(e, root), j[e], K, th + 2); seg(j[e], j[hnd], K, th + 2); }
-  seg(j[NECK], j[HIP], K, body + 2);
-  const ring = () => { for (const [dx, dy, c] of head) if (c !== K) for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K); }; // (black details are outline already)
-  if (head && headOutline) ring(); else scr.disc(hx, hy, hr + 1, K);
-  const limb = ([e, hnd, root], far) => {
-    const arm = root === NECK, upper = arm ? look.sleeve ?? look.skin : look.thigh ?? look.suit, lower = arm ? look.skin : look.legs, dim = far && !wide;
-    seg(rootOf(e, root), j[e], dim && upper === W ? E : upper, th); seg(j[e], j[hnd], dim && lower === W ? E : lower, th);
-    if (!arm && look.shoes != null) scr.rect(j[hnd][0] - 1, j[hnd][1] - 1, th, th, look.shoes);
+  const seg = (L, a, b, c, w) => L.line(a[0], a[1], b[0], b[1], c, w);
+  // one part of a limb, a to b, w thick, fullest at its belly (f: how far along; sgn: 1 on the lit side, −1 under)
+  const part = (L, a, b, c, w, f, sgn) => {
+    seg(L, a, b, c, w); if (!bel) return;
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < th + 1) return;
+    let nx = -dy / l, ny = dx / l; if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny; } // (up, or to the left)
+    const o = Math.floor((w - 1) / 2); L.rect(Math.round(a[0] + dx * f + nx * bel * sgn) - o, Math.round(a[1] + dy * f + ny * bel * sgn) - o, w, w, c);
   };
-  const drawHead = () => { if (head) for (const [dx, dy, c] of head) scr.set(hx + dx, hy + dy, c); else scr.disc(hx, hy, hr, look.skin); };
+  const limbs = [[EB, HB, NECK], [KB, FB, HIP], [KF, FF, HIP], [EF, HF, NECK]]; // (far first)
+  const bellies = (root) => (root === NECK ? [0.45, 1, 0.3, 1] : [0.4, 1, 0.35, -1]); // (the bicep and the forearm; the thigh in front, the calf behind)
+  // the outline: everything one pixel fatter all round, in black
+  for (const [e, hnd, root] of limbs) { const [f0, s0, f1, s1] = bellies(root); part(A, rootOf(e, root), j[e], K | OUT, th + 2, f0, s0); part(A, j[e], j[hnd], K | OUT, th + 2, f1, s1); }
+  seg(A, j[NECK], j[HIP], K | OUT, body + 2);
+  const ring = () => { for (const [dx, dy, c] of head) if (c !== K) for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) A.set(hx + dx + ox, hy + dy + oy, K | OUT); }; // (black details are outline already)
+  if (head && headOutline) ring(); else A.disc(hx, hy, hr + 1, K | OUT);
+  const limb = (L, [e, hnd, root], far) => {
+    const arm = root === NECK, upper = arm ? look.sleeve ?? look.skin : look.thigh ?? look.suit, lower = arm ? look.skin : look.legs, dim = far && !wide, [f0, s0, f1, s1] = bellies(root);
+    const col = (c) => (dim ? SHADE1[c] | FLAT : c);
+    part(L, rootOf(e, root), j[e], col(upper), th, f0, s0); part(L, j[e], j[hnd], col(lower), th, f1, s1);
+    if (!arm && look.shoes != null) L.rect(j[hnd][0] - 1, j[hnd][1] - 1, th, th, look.shoes | (dim ? FLAT : 0));
+  };
+  const torso = () => {
+    seg(A, j[NECK], j[HIP], look.suit, body);
+    if (look.bare) { // (a singlet: the shoulders and the top of the chest bare, a strap over them)
+      const m = [j[NECK][0] + (j[HIP][0] - j[NECK][0]) * 0.3, j[NECK][1] + (j[HIP][1] - j[NECK][1]) * 0.3];
+      seg(A, j[NECK], m, look.skin, body);
+      if (wide) for (const s of [-1, 1]) { const o = s * Math.max(1, half - 2); A.line(j[NECK][0] + o, j[NECK][1], m[0] + o, m[1], look.suit, 1); } else seg(A, j[NECK], m, look.suit, Math.max(1, Math.round(body / 4)));
+    }
+    if (paint) paint(A);
+  };
+  const drawHead = () => { if (head) for (const [dx, dy, c] of head) A.set(hx + dx, hy + dy, c === K ? K | OUT : c | HEADF); else A.disc(hx, hy, hr, look.skin | HEADF); };
   if (wide) { // (the arms first, then the head over them, outlined again where an arm crossed its outline)
-    limb(limbs[1], true); limb(limbs[2], true); seg(j[NECK], j[HIP], look.suit, body); limb(limbs[0], true); limb(limbs[3], true);
-    if (head && headOutline) { ring(); drawHead(); }
-    drawHead(); return;
+    limb(A, limbs[1], true); limb(A, limbs[2], true); torso(); limb(A, limbs[0], true); limb(A, limbs[3], true);
+    if (head && headOutline) ring();
+    drawHead();
+  } else {
+    limb(A, limbs[0], true); limb(A, limbs[1], true);
+    torso(); drawHead();
+    limb(B, limbs[2], false); limb(B, limbs[3], false); if (paint) paint(B);
   }
-  limb(limbs[0], true); limb(limbs[1], true);
-  seg(j[NECK], j[HIP], look.suit, body);
-  drawHead();
-  limb(limbs[2], false); limb(limbs[3], false);
+  // the light: the near limbs' shadow on the body, then each layer's own edges
+  const a = A.px, b = B.px, edge = (L, i) => L[i] === EMPTY || (L[i] & OUT) !== 0;
+  if (form) {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W_ + x, t = i + W_ + 1; if (b[i] !== EMPTY && b[t] === EMPTY && a[t] !== EMPTY && !(a[t] & (OUT | FLAT))) a[t] = SHADE1[a[t] & 7] | (a[t] & HEADF) | CAST; }
+    for (const L of [a, b]) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = y * W_ + x, c = L[i]; if (c === EMPTY || c & (OUT | FLAT | CAST)) continue;
+      const below = y === y1 || edge(L, i + W_), right = x === x1 || edge(L, i + 1), above = y === y0 || edge(L, i - W_), left = x === x0 || edge(L, i - 1), headPx = (c & HEADF) !== 0, soft = wide || headPx;
+      if (below || (right && !soft)) L[i] = (SHADE1[c & 7]) | 128; // (128: lit already, so the next pixel reads it as body)
+      else if ((above || (left && !soft)) && !headPx) L[i] = LIT1[c & 7] | 128;
+    }
+  }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * W_ + x, c = b[i] !== EMPTY ? b[i] : a[i]; if (c !== EMPTY) scr.px[i] = c & 7; }
 }
 // a pose placed: joints scaled by z, moved by (x, y) and turned to face left (dir -1) or right
 export const place = (pose, x, y, dir = 1, z = 1) => pose.map(([px, py]) => [x + px * dir * z, y + py * z]);

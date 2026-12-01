@@ -172,9 +172,10 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   ok(bc.cast.desk.every((a) => ANIMALS.includes(a)) && ANIMALS.includes(bc.cast.ref), 'GB-12 the referee and announcers are animals');
   // GB-16, GB-17: the calls under the bar all have words
   for (const b of bc.beats) if (b.call) ok(named(b.call.key), `GB-17 the call ${b.call.key} has words`);
-  // the channel draws every beat in the four colours
-  const ch = globallChannel(bc, { clubs: [0, 1], records: [[1, 2], [3, 4]], forms: [0, 1] }), scr = screen(TV_W, TV_H);
-  for (const b of bc.beats) { ch.draw(scr, b.t + b.dur / 2); ok(scr.px.every((c) => c >= 0 && c < 4), `TV-6 ${b.kind} drawn in the four colours`); } }
+  // the channel draws every beat in the six tones, and uses them all over a match
+  const ch = globallChannel(bc, { clubs: [0, 1], records: [[1, 2], [3, 4]], forms: [0, 1] }), scr = screen(TV_W, TV_H), tones = new Set();
+  for (const b of bc.beats) { ch.draw(scr, b.t + b.dur / 2); ok(scr.px.every((c) => c >= 0 && c < 6), `TV-6 ${b.kind} drawn in the six tones`); for (const c of scr.px) tones.add(c); }
+  ok(tones.size === 6, 'TV-6 a match uses all six tones'); }
 // GB-18: about 15 minutes on screen for a match settled in normal time
 { const lens = []; for (let s = 1; s < 30; s++) { const m = G.simulate(s * 31); if (m.end === 'reg') lens.push(G.broadcast(m).total / 60); }
   const avg = lens.reduce((a, b) => a + b, 0) / lens.length; ok(avg > 13 && avg < 20, `GB-18 a match runs about ${avg.toFixed(1)} minutes on screen`); }

@@ -1,9 +1,9 @@
-// A small 3D renderer for the TV's four-colour picture (ui/pix.js): a camera, polygons clipped at the near plane and
+// A small 3D renderer for the TV's six-tone picture (ui/pix.js): a camera, polygons clipped at the near plane and
 // filled solid or in a pattern, and painter's-order drawing (far first). Used by FastCar's broadcast
 // (ui/channels/fastcar.js). No DOM.
 //
 // World: x and z across the ground, y up. A camera looks from `at` towards `look`; fov is the full horizontal angle.
-import { W, E, S, K, TV_W, TV_H, glyphOf } from './pix.js';
+import { W, E, S, K, H, M, darker, TV_W, TV_H, glyphOf } from './pix.js';
 
 export const NEAR = 0.05;
 export function camera(at, look, fov = 1.1, w = TV_W, h = TV_H) {
@@ -28,7 +28,7 @@ function clipNear(vs) {
   }
   return out;
 }
-// A filled polygon on screen (points [x, y]), in a colour or a pattern: fill is a colour (0–3) or (x, y) → colour,
+// A filled polygon on screen (points [x, y]), in a colour or a pattern: fill is a colour (0–5) or (x, y) → colour,
 // or −1 for "leave it". → the pixels' bounding box [x0, y0, x1, y1] (or null)
 export function fillPoly(scr, pts, fill, mark = null) {
   if (pts.length < 3) return null;
@@ -91,4 +91,11 @@ export function outline(scr, mark, box) {
   }
   for (let y = Math.max(0, y0 - 1); y <= Math.min(scr.h - 1, y1 + 1); y++) for (let x = Math.max(0, x0 - 1); x <= Math.min(w - 1, x1 + 1); x++) mark[y * w + x] = 0;
 }
-export { W, E, S, K };
+// The sun: where the light comes from (a unit vector along the ground, toward the sun), and a colour as a face turned
+// to it or away from it shows it: away, a tone darker (never into the black of the outlines); toward, a dark thing a tone up.
+export const SUN = [0.82, 0, 0.57];
+const AWAY = { [W]: H, [H]: E, [E]: M, [M]: S, [S]: S, [K]: K };
+export const faceTone = (col, nrm) => { if (typeof col !== 'number') return col; const d = nrm[0] * SUN[0] + nrm[2] * SUN[2]; return d < -0.2 ? AWAY[col] : d > 0.2 && col === S ? M : col; };
+// a fill that darkens what is already there by n tones: a shadow lying on the ground
+export const shadowFill = (scr, n = 1) => (x, y) => darker(scr.px[y * scr.w + x], n);
+export { W, E, S, K, H, M };

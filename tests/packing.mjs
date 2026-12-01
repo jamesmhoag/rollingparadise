@@ -3,7 +3,7 @@
 import { TUNING } from '../js/content/tuning.js';
 import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
-import { PALETTE } from '../js/ui/pix.js';
+import { PALETTE, TONES, LADDER, darker, lighter, screen, figure } from '../js/ui/pix.js';
 import { hasPose, upright, studioChannel } from '../js/ui/channels/packing.js';
 import { ANIMALS, PACKERS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
@@ -126,8 +126,16 @@ withRules({ pace: 2 }, () => ok(Math.abs(K.broadcast(m).total * 2 - bc.total) < 
 // every call fills in
 for (const b of B) if (b.call) ok(!t(b.call.key, { name: 'X', name2: 'W', move: 'Y', guard: 'Z', part: 'P', hold: 'H', n: 1 }).startsWith('tv.'), `call text ${b.call.key}`);
 
-// TV-6: four colours, the white short of white and the black short of black
-ok(Object.keys(PALETTE).length === 4, 'TV-6 four colours');
+// TV-6: six tones of one green, light to dark, the white short of white and the black short of black
+ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
+{ const rgb = (c) => [1, 3, 5].map((i) => parseInt(Object.values(PALETTE)[c].slice(i, i + 2), 16)), lum = (c) => { const [r, g, b] = rgb(c); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  ok(LADDER.length === 6 && new Set(LADDER).size === 6 && LADDER.every((c, i) => i === 0 || lum(c) < lum(LADDER[i - 1]) - 12), 'TV-6 the tones run light to dark, each a clear step from the last');
+  ok(LADDER.every((c) => { const [r, g, b] = rgb(c); return g >= r && g >= b; }), 'TV-6 one hue: every tone a green');
+  ok(darker(LADDER[0]) === LADDER[1] && lighter(LADDER[5]) === LADDER[4] && darker(LADDER[5]) === LADDER[5] && lighter(LADDER[0]) === LADDER[0] && darker(LADDER[1], 2) === LADDER[3], 'TV-6 a shadow is a step down the tones, a light a step up');
+  // lighting: a figure's far arm and leg a tone down, its form shaded; a pool of shadow darkens what is there
+  const s2 = screen(40, 40); s2.fill(LADDER[2]); s2.toneEllipse(20, 20, 6, 3, 1); ok(s2.px[20 * 40 + 20] === LADDER[3] && s2.px[0] === LADDER[2], 'TV-6 a shadow darkens the picture under it by a tone');
+  const s3 = screen(60, 60); s3.fill(LADDER[2]); figure(s3, [[30, 12], [30, 17], [30, 30], [33, 23], [36, 28], [27, 23], [24, 28], [33, 38], [35, 46], [27, 38], [25, 46]], { skin: LADDER[0], suit: LADDER[5], legs: LADDER[0], shoes: LADDER[5] }, 1.5);
+  const used = new Set(s3.px); ok(used.has(LADDER[0]) && used.has(LADDER[1]) && used.has(LADDER[4]), 'TV-6 a figure is lit: white skin with a tone of shade, a sheen on the black'); }
 { const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); const w = lum(PALETTE.white), k = lum(PALETTE.black);
   ok(Math.max(...w) < 255 && Math.min(...w) > 180 && Math.max(...k) > 0 && Math.max(...k) < 40, 'TV-6 white and black stop short'); }
 

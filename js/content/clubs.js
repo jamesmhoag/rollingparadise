@@ -1,5 +1,5 @@
 // Globall's clubs (docs/GLOBALL.md, GC-1). Twelve clubs, each with a name, a three-letter code for the broadcast bar,
-// a kit in the four colours, a squad of eleven and a record from before the House started keeping count (run.js adds
+// a kit in the six tones, a squad of eleven and a record from before the House started keeping count (run.js adds
 // every match since, the league's and the ones on your TVs). Every player is one of the twelve animals everyone in the
 // building is, and a squad mixes them.
 //
