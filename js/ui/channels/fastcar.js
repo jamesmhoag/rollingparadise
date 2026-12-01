@@ -15,6 +15,7 @@ import { t } from '../../text.js';
 
 const FAR = 70; // nothing further than this is drawn
 const MAP = { x: 113, y: 64, w: 47, h: 28 }; // (the track map's box, over the running order: see the overlay)
+export const SHOW_MAP = false; // (the map from above: off for now, more of the picture shown instead; kept for later)
 const wp = (p, lat, y = 0) => { const a = TR.at(p, lat); return [a.x, y, -a.z]; }; // (the track's z runs the other way to the world's)
 const fwdOf = (h) => [Math.cos(h), 0, -Math.sin(h)], rightOf = (h) => [Math.sin(h), 0, Math.cos(h)];
 const centred = (scr, str, y, c) => scr.text(str, Math.round((SW - textWidth(str)) / 2), y, c);
@@ -138,13 +139,12 @@ function flats(pp, scr, c) {
     pp.add(z + 0.2, () => poly(scr, c, [wp(a.p, a.r), wp(b.p, b.r), wp(b.p, b.l), wp(a.p, a.l)], S));
     if (inPit(a.p)) pp.add(z + 0.15, () => poly(scr, c, [wp(a.p, a.l - 0.1), wp(b.p, b.l - 0.1), wp(b.p, b.l - 1.1), wp(a.p, a.l - 1.1)], K));
     if (z < 26) pp.add(z, () => {
-      // the edges, kerbs on the corners (in blocks), dashed lanes between
+      // the edges, and kerbs on the corners (in blocks); no lane lines
       const kerb = a.sec.kind !== 'straight';
       for (const [e0, e1, side] of [[a.r, b.r, 1], [a.l, b.l, -1]]) {
         if (kerb) poly(scr, c, [wp(a.p, e0), wp(b.p, e1), wp(b.p, e1 + side * 0.18), wp(a.p, e0 + side * 0.18)], k & 1 ? W : K);
         else line3(scr, c, wp(a.p, e0 - side * 0.04, 0.001), wp(b.p, e1 - side * 0.04, 0.001), W);
       }
-      if (z < 16 && (k & 1)) for (let l = 1; l < a.sec.width; l++) { const lat = TR.laneLat(l) - TR.LANE_W / 2; line3(scr, c, wp(a.p, lat, 0.001), wp(a.p + STEP * 0.6, lat, 0.001), W); }
     });
   }
   // the start/finish line: a chequered strip across
@@ -524,7 +524,7 @@ export function fastcarChannel(show, field) {
     const b = Math.floor(bf), order = orderAt(r, b), lead = order[0], lap = lapOf(live[lead].p);
     const rows = order.map((i, k) => [pad2(k + 1), drOf(i), r.S[b * r.n + i] === OUT ? 'out' : r.S[b * r.n + i] === PITTING ? 'pit' : null]);
     orderBox(scr, rows, sec);
-    trackMap(scr, live, lead, caution, sec);
+    if (SHOW_MAP) trackMap(scr, live, lead, caution, sec);
     const call = seg.kind === 'flag' ? { key: 'tv.fc.wins', cars: [r.finish.winner] } : callAt(show, rs), mapped = call ? { ...call, cars: (call.cars || []).map(drOf) } : null;
     bar(scr, `${t('tv.fc.lap').toUpperCase()} ${lap}/${r.laps}`, '', caution ? t('tv.fc.yellow').toUpperCase() : `${DRIVERS[drOf(lead)].num} +${secs(gapAt(r, bf))}`, callText(mapped), W, caution, sec, BAR_W);
     bug(scr, sec, shot.from == null, shot.from != null);

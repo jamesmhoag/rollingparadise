@@ -19,7 +19,8 @@ const withRules = (o, f) => { Object.assign(T, o); try { return f(); } finally {
 const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
 const at = (r, b, i) => r.D[b * r.n + i], laneAt = (r, b, i) => r.L[b * r.n + i];
 // one beat (or a few) of a laid-out scene: cars at { d, lane }, picks forced by `choose`
-const scene = (start, choose = null, beats = 1, extra = {}) => withRules({ readEdge: 0, ...extra.rules }, () => F.simulate(7, { n: start.length, start, choose, beats, ...extra }));
+// (the rule checks run at the rules' own pace: cars already at a steady +2, top speed 2, so every move is the table's)
+const scene = (start, choose = null, beats = 1, extra = {}) => withRules({ readEdge: 0, topSpeed: 2, accel: 9, brakeWear: 0, ...extra.rules }, () => F.simulate(7, { n: start.length, start: start.map((c) => ({ vel: 2, ...c })), choose, beats, ...extra }));
 const force = (table) => (i, y, opts) => { const f = table[i]; if (f?.seen) f.seen(opts); return f ? { pick: f.pick, cover: f.cover } : null; };
 
 // ---------- Stage 4: the track ----------
@@ -103,6 +104,15 @@ for (const r of races) {
   const wideIn = scene([{ d: 4, lane: 3 }], null, 6), tightIn = scene([{ d: 4, lane: 1 }], null, 6, { rules: { lineWide: 0 } }), past = (r) => { let k = 0; while (k < r.B && r.D[k * r.n] < 19) k++; return k + (19 - r.D[(k - 1) * r.n]) / Math.max(1e-6, r.D[k * r.n] - r.D[(k - 1) * r.n]); };
   ok(past(wideIn) < past(tightIn), `FR-15 out-in-out beats staying tight through Turn 1 (${past(wideIn).toFixed(2)} v ${past(tightIn).toFixed(2)} beats)`);
   { let keep = Infinity; const sim = scene([{ d: 4, lane: 3 }], null, 6); for (let k = 0; k < sim.B; k++) if (K.sectionAt(sim.D[k * sim.n]).id === 't1') keep = Math.min(keep, sim.L[k * sim.n]); ok(keep === 1, 'FR-15 it turns in to the inside at the apex'); }
+  // FR-16: speed: accelerating out of a corner up to top speed on a straight, braking into the next corner (from far
+  // enough out to arrive at its speed); an aggressive driver brakes later and harder, through quicker, at a cost in tyres
+  const solo = (ag, beats = 60, at0 = 47) => F.simulate(7, { n: 1, start: [{ d: at0, lane: 4, vel: 1 }], beats, aggr: [ag] });
+  { const r = solo(0.5), sp = (b) => at(r, b + 1, 0) - at(r, b, 0); let up = 0; for (let b = 0; b < 4; b++) if (sp(b + 1) > sp(b) + 0.2 && sp(b + 1) - sp(b) <= T.accel * 1.1 + 1e-9) up++;
+    ok(up >= 2, 'FR-16 out of a corner a car accelerates, a little a beat');
+    let top = 0; for (let b = 0; b < r.B; b++) if (K.sectionAt(at(r, b, 0)).kind === 'straight') top = Math.max(top, sp(b)); ok(top > T.topSpeed - 0.05 && top <= T.topSpeed + T.tow + 1e-9, `FR-16 flat out on a straight, top speed (${top.toFixed(2)})`);
+    let braking = 0; for (let b = 1; b < r.B; b++) { const c = K.nextCorner(at(r, b, 0)); if (c.dist > 0 && c.dist < 12 && sp(b) < sp(b - 1) - 0.2) braking++; } ok(braking >= 2, 'FR-16 it brakes into the corners, before it gets there'); }
+  { const fast = solo(1, 60), slow = solo(0, 60); ok(at(fast, 60, 0) > at(slow, 60, 0), 'FR-16 an aggressive driver gets into and out of the corners quicker');
+    const wearOf = (r) => T.tyreLaps * K.LAP - r.tyre[0] - (at(r, r.B, 0) - 20); ok(wearOf(fast) > wearOf(slow) * 1.5, 'FR-16 and its late braking wears the tyres'); }
   // FR-12: the leader catching a lapped car attacks it like any other
   const lapped = scene([{ d: 196, lane: 4 }, { d: 95.5, lane: 4 }], force({ 1: { pick: 'out', cover: 'out' } }));
   ok(lapped.events.some((e) => e.kind === 'attack' && e.car === 1 && e.def === 0), 'FR-12 a lapped car is raced like any other car ahead');
@@ -245,7 +255,7 @@ delete globalThis.localStorage;
 const show = BC.raceShow(ev.match), segs = show.segs, bs = F.beatSecs();
 ok(segs.map((x) => x.kind).join() === 'ad,grid,build,race,flag,podium,result', 'FB-17, FB-18 the build-up (a commercial, the grid, the build-up), the race, the flag, the podium, the result');
 ok(segs.every((x, i) => i === 0 || Math.abs(x.t - (segs[i - 1].t + segs[i - 1].dur)) < 1e-9) && Math.abs(show.total - (segs.at(-1).t + segs.at(-1).dur)) < 1e-9, 'the show runs end to end');
-const raceSeg = segs.find((x) => x.kind === 'race'), perLap = raceSeg.dur / T.laps; ok(perLap > 26 && perLap < 36 && raceSeg.dur > 45 * 60, `FB-20 about half a minute a lap, the race some 50 minutes (${perLap.toFixed(1)}s a lap)`);
+const raceSeg = segs.find((x) => x.kind === 'race'), perLap = raceSeg.dur / T.laps; ok(perLap > 18 && perLap < 36 && raceSeg.dur > 30 * 60, `FB-20 20-30 seconds a lap, the race some 40 minutes (${perLap.toFixed(1)}s a lap)`);
 const shots = show.shots, flagT = show.r.finish.b * bs, white = show.r.events.find((e) => e.kind === 'white').b * bs;
 ok(shots.every((x, i) => i === 0 || Math.abs(x.t0 - shots[i - 1].t1) < 1e-9), 'FB-12 the shots run end to end');
 ok(shots.slice(0, -1).every((x, i) => x.t1 - x.t0 >= BC.HANDOFF - 1e-9 || ['crash', 'flag', 'last lap'].includes(shots[i + 1].why)), 'FB-12 no shot shorter than 2 seconds (but a cut to a crash, the white flag or the chequered flag)');

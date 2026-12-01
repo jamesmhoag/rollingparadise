@@ -582,10 +582,16 @@ export function driverStats(name) {
   const base = DRIVERS.find((x) => x.name === name) || {}, g = savedDrivers()[name] || {};
   return { starts: (base.starts || 0) + (g.starts || 0), wins: (base.wins || 0) + (g.wins || 0), podiums: (base.podiums || 0) + (g.podiums || 0), form: g.form ?? base.form ?? 0 };
 }
-// The circuit: a race at each of its tracks in turn, round and round (the round kept with the records; with nowhere to
-// keep it, a track drawn from the seed).
+// The circuit: a race at each of its tracks in turn, round and round: each FastCar event the Book posts goes to the
+// next track (a new Book in developer mode too). The place in the circuit is kept with the records; with nowhere to
+// keep it, it counts on from the seed.
+let circuitAt = null;
 export const circuitRound = () => savedDrivers()._round || 0;
-const trackFor = (qseed) => CIRCUIT[(store() ? circuitRound() : qseed) % CIRCUIT.length];
+function trackFor(qseed) {
+  const all = savedDrivers(), k = store() ? all._round || 0 : (circuitAt ??= qseed % CIRCUIT.length);
+  if (store()) { all._round = k + 1; try { store().setItem(DRIVER_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ } } else circuitAt = k + 1;
+  return CIRCUIT[k % CIRCUIT.length];
+}
 // an event's name on the Book: FastCar at the Paradise 100; the rest by their sport's
 export const eventName = (ev, sp) => (ev.sport === 'fastcar' ? tx('tv.fc.event', { track: tx(`tv.fc.track.${ev.track || CIRCUIT[0]}`) }) : sp.name);
 export const eventLine = (ev, sp) => (ev.sport === 'fastcar' ? tx(`tv.fc.line.${ev.track || CIRCUIT[0]}`) : sp.line);
@@ -603,7 +609,6 @@ function recordRace(field, order, all = savedDrivers()) {
     g.starts = (g.starts || 0) + 1; if (place === 0) g.wins = (g.wins || 0) + 1; if (place < 3) g.podiums = (g.podiums || 0) + 1;
     g.form = clamp((g.form ?? base.form ?? 0) + (place < 3 ? 1 : place >= order.length / 2 ? -1 : 0), -2, 2); all[name] = g;
   });
-  all._round = (all._round || 0) + 1; // (on to the circuit's next track)
   try { store()?.setItem(DRIVER_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
   return all;
 }

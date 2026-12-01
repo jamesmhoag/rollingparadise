@@ -103,7 +103,7 @@ export const TUNING = {
     laps: 100, // laps in a race
     reach: 2, // a car this many increments or fewer behind another in its lane must attack it
     attackGap: 10, // beats a driver of middling aggression takes to set up its next attack (it sits in the draft between them)
-    aggrEdge: 0.12, // the read leans to the more aggressive of attacker and defender: this chance per point of aggression between them
+    aggrEdge: 0.04, // the read leans to the more aggressive of attacker and defender: this chance per point of aggression between them
     aggrGap: 0.6, // how far an aggressive driver shortens that (and a cautious one lengthens it): at most this share either way
     readEdge: 0.65, // extra chance a defender reads the attack whatever the attacker picks (0: the guess alone)
     insideLean: 2.5, // how much attackers and defenders lean to the inside before a corner
@@ -112,6 +112,12 @@ export const TUNING = {
     towReach: 8, // … close: within this many increments
     cornerPush: 0.02, // corner speed an aggressive driver gains by pushing (a cautious one gives up as much): at most this share
     cornerWear: 0.3, // extra tyre wear through a hard corner for a driver of middling aggression (half in a soft one; 0 at no aggression, double at full)
+    topSpeed: 3.5, // cells a beat flat out on a straight (corners about 2, less on a tight line)
+    accel: 0.8, // speed a car gains a beat, accelerating out of a corner
+    brake: 1.2, // speed a car sheds a beat, braking into a corner (it brakes from as far out as this needs)
+    brakeAggr: 0.05, // an aggressive driver brakes later and harder (a cautious one earlier and gentler): at most this share
+    accelAggr: 0.03, // an aggressive driver gets on the power sooner: at most this share more acceleration
+    brakeWear: 1.5, // tyre wear for each cell a beat shed braking, at middling aggression (0 at none, double at full)
     cornerRadius: 0.85, // corner speed by the line's radius: (its lane length over the middle lane's) to this power (0: every lane the same speed, so the inside's shorter way wins outright; 1: every lane the same time)
     tightWear: 1, // extra tyre wear through a corner on a line tighter than the middle lane, per unit of tightness (middle length over the line's, less 1)
     tightFade: 0.5, // how much harder fading tyres slow a tight line: grip to the power (1 + this × tightness)
@@ -127,7 +133,7 @@ export const TUNING = {
     crewMax: 5, // most
     tightSlack: 2, // a tight spot: every lane taken but this many, among the cars round a fight
     tightMin: 3, // … and never fewer lanes taken than this
-    crashBase: 0.0003, // chance a pass or thwart roll in a tight spot crashes, before the factors
+    crashBase: 0.0012, // chance a pass or thwart roll in a tight spot crashes, before the factors
     crashAbreast: 0.6, // … more for each car abreast beyond two
     crashTyre: 1.5, // … more on spent tyres (in proportion to the wear)
     crashHard: 2, // … times this in a hard corner
