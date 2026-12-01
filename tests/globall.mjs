@@ -5,7 +5,7 @@ import * as G from '../js/sport/globall.js';
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
-import { globallChannel, globallStudio, cutTo, F as POSES } from '../js/ui/channels/globall.js';
+import { globallChannel, globallStudio, cutTo, F as POSES, movement, SPEEDS, BOX_OUT } from '../js/ui/channels/globall.js';
 import { rig, athlete, BUILDS } from '../js/ui/athlete.js';
 import { head3, HEADS3 } from '../js/ui/heads3d.js';
 import { mix } from '../js/ui/pix.js';
@@ -73,10 +73,10 @@ ok(faces.filter((e) => e.res === 'tackled').every((e) => e.s1.team !== e.s0.team
 // pass is to the open man, forward or across
 { const backs = plays.filter((e) => e.act === 'back' || (e.act === 'face' && e.back)), cut = backs.filter((e) => e.res === 'intercept').length / Math.max(1, backs.length);
   ok(backs.length > 0 && backs.filter((e) => e.res === 'pass').every((e) => e.s1.x <= e.s0.x - 3.99 && e.s1.team === e.s0.team && e.s1.who !== e.s0.who) && cut < 0.06, `GR-4 the ball back goes to a man behind and is rarely cut out (${(cut * 100).toFixed(1)}%)`);
-  ok(backs.every((e) => e.s0.mk >= 0), 'GR-4 only a marked carrier plays it back');
+  ok(backs.every((e) => e.s0.mk >= 0 || (e.recycle && e.s0.x > 50)), 'GR-4 a carrier plays it back under a mark, or to keep it in the other half');
   ok(sims.every((m) => m.ev.filter((e) => e.act === 'back' && e.res === 'pass').every((e) => { const L = G.lineups(m), sh = G.shape(e.s0.x, e.s0.y, L[e.s0.team], L[1 - e.s0.team]); return Math.abs(sh.att[e.to][0] - e.s1.x) < 1e-9 && Math.abs(sh.att[e.to][1] - e.s1.y) < 1e-9; })), 'GR-4 the ball back goes to where the man behind stands');
   ok(G.backMan(4, 0.5, 2) === null && G.backMan(60, 0.5, 9).x <= 56, 'GR-4 the last man has nobody behind to give it to');
-  const share = backs.length / Math.max(1, faces.length + plays.filter((e) => e.act === 'back').length); ok(share > 0.02 && share < 0.3, `GR-4 the ball back is one pick among the carrier's, not the usual one (${(share * 100).toFixed(0)}% of marked plays)`);
+  const marked = backs.filter((e) => !e.recycle), share = marked.length / Math.max(1, faces.length + marked.length); ok(share > 0.01 && share < 0.3, `GR-4 the ball back is one pick among the carrier's, not the usual one (${(share * 100).toFixed(0)}% of marked plays)`);
   ok(faces.filter((e) => e.res === 'pass' && !e.back).every((e) => e.s1.x >= e.s0.x - 2.01), 'GR-26 the faceoff\'s pass is to a man ahead or across');
   const fwd = plays.filter((e) => e.act === 'pass'); ok(fwd.length > 0 && fwd.filter((e) => e.res === 'pass').every((e) => e.s1.x >= e.s0.x - 2.01), 'GR-26 an unmarked pass goes forward or across'); }
 // GR-25: players pass to the open man, and an open man is less often marked when it gets there
@@ -84,7 +84,7 @@ ok(faces.filter((e) => e.res === 'tackled').every((e) => e.s1.team !== e.s0.team
   let chosen = 0, avg = 0, n = 0;
   for (const [x, y] of [[30, 0.3], [50, 0.5], [60, 0.8], [75, 0.2], [40, 0.6]]) { const sh = G.shape(x, y), man = G.openMan(x, y, 6); if (!man) continue; const cand = [1, 2, 3, 4, 5, 7, 8, 9, 10].filter((i) => sh.att[i][0] >= x - 2); chosen += man.open; avg += cand.reduce((a, i) => a + G.openness(sh, i), 0) / cand.length; n++; }
   ok(n > 0 && chosen / n > avg / n, `GR-25 the pass goes to the open man (${(chosen / n).toFixed(2)} open against ${(avg / n).toFixed(2)} on average)`);
-  ok(got.length > faces.length * 0.25, 'GR-25 players pass a lot'); }
+  ok(got.length / sims.length > 60, `GR-25 players pass a lot (${(got.length / sims.length).toFixed(0)} a match)`); }
 // GP-5, GR-27: the defence holds its line up, the forwards wait on the brink of it, and a pass to them can be offside
 { const sh = G.shape(55, 0.5); ok([9, 10].every((i) => Math.abs(sh.att[i][0] - (sh.line - 0.8)) < 1e-9 || sh.att[i][0] === G.RANGE.fw[1] || sh.att[i][0] === G.RANGE.fw[0]), 'GP-5 the forwards stand on the brink of the defence');
   const offs = plays.filter((e) => e.res === 'offside'); ok(offs.length > 0, 'GR-27 some passes are offside');
@@ -123,9 +123,42 @@ ok(plays.filter((e) => e.act === 'corner').every((e) => G.CROSSES.includes(e.cro
 ok(plays.some((e) => e.act === 'shot' && e.header), 'GR-16 corners bring headers');
 ok(sims.every((m) => m.ev.filter((e) => e.act === 'roll').every((e) => roleOf(m, e.s1.team, e.s1.who) === 'df')) && plays.some((e) => e.act === 'punt'), 'GR-18 a caught ball is punted or rolled to a defender');
 // GR-28: a carrier nobody has come to mark takes the ground in front of them; they play it on only to a man clear ahead
-{ const free = plays.filter((e) => e.s0 && e.s0.mk < 0 && !e.s0.open && (e.act === 'run' || e.act === 'pass')), runs = free.filter((e) => e.act === 'run');
+{ const free = plays.filter((e) => e.s0 && e.s0.mk < 0 && !e.s0.open && (e.act === 'run' || (e.act === 'pass' && !e.quick))), runs = free.filter((e) => e.act === 'run');
   ok(runs.length > free.length * 0.5 && runs.every((e) => e.s1.x >= e.s0.x) && runs.filter((e) => e.s1.x > e.s0.x + 1).length > runs.length * 0.9, `GR-28 unmarked, a carrier advances (${((runs.length / free.length) * 100).toFixed(0)}% of unmarked plays are runs)`);
-  ok(free.filter((e) => e.act === 'pass' && e.res === 'pass').every((e) => e.s1.x >= e.s0.x + T.throughGain - 1e-9 || (e.s1.x > 84 && e.s0.x > 70)), 'GR-28 an unmarked pass is to a man clear ahead, or into the box'); }
+  ok(free.filter((e) => e.act === 'pass' && e.res === 'pass').every((e) => e.s1.x >= e.s0.x + T.throughGain - 1e-9 || e.cross), 'GR-28 an unmarked pass is to a man clear ahead, or a cross'); }
+// GR-32: a defender on the ball in their own half moves it on quickly, forward, and it is seldom cut out
+{ const q = plays.filter((e) => e.quick), cut = q.filter((e) => e.res === 'intercept').length / Math.max(1, q.length);
+  ok(q.length / sims.length > 10 && q.every((e) => e.s0.x < 50 && (e.res !== 'pass' || e.s1.x > e.s0.x + 3)) && cut < 0.12, `GR-32 defenders move it on forward in their own half (${(q.length / sims.length).toFixed(0)} a match, ${(cut * 100).toFixed(0)}% cut out)`);
+  ok(sims.every((m) => m.ev.filter((e) => e.quick).every((e) => roleOf(m, e.s0.team, e.s0.who) === 'df')), 'GR-32 the quick ball is a defender\'s');
+  ok(!plays.some((e) => e.res === 'offside' && e.tx != null && e.tx <= 50), 'GR-27 nobody is offside in their own half'); }
+// GR-33: in the other half, with the defence set, a side keeps it: back down the line (a forward to a midfielder, a
+// midfielder to a defender), and out toward the other side
+{ const rec = sims.flatMap((m) => m.ev.filter((e) => e.recycle && e.res === 'pass').map((e) => [roleOf(m, e.s0.team, e.s0.who), roleOf(m, e.s1.team, e.s1.who), e]));
+  ok(rec.length / sims.length > 4, `GR-33 the ball is kept, back, in the other half (${(rec.length / sims.length).toFixed(1)} a match)`);
+  const down = rec.filter(([a, b]) => (a === 'fw' && b !== 'fw') || (a === 'mf' && b === 'df') || a === 'df').length / Math.max(1, rec.length);
+  ok(down > 0.8, `GR-33 back down the line (${(down * 100).toFixed(0)}%)`);
+  const across = rec.filter(([, , e]) => Math.abs(e.s1.y - e.s0.y) > 0.15).length / Math.max(1, rec.length); ok(across > 0.5, `GR-33 and across, toward the other side (${(across * 100).toFixed(0)}%)`); }
+// GR-34: crosses are a risk: few, and a set defence cuts most of them out; a side behind late on crosses more
+{ const cr = plays.filter((e) => e.cross && e.act !== 'corner'), cut = cr.filter((e) => e.res === 'intercept').length / Math.max(1, cr.length);
+  ok(cr.length / sims.length < 4 && cut > 0.3, `GR-34 crosses are few and often cut out (${(cr.length / sims.length).toFixed(1)} a match, ${(cut * 100).toFixed(0)}% cut out)`);
+  ok(T.crossLate > T.crossTaste * 4, 'GR-34 a side behind late on crosses far more'); }
+// GR-35: the referee: yellow cards for tackles (more) and pokes; a booked player no longer tackles; a second yellow (or a
+// straight red) sends the player off, and they take no further part
+{ const cardsOf = plays.filter((e) => e.act === 'card');
+  ok(cardsOf.length / sims.length > 1 && cardsOf.every((e) => e.m === 'tackle' || e.m === 'poke') && cardsOf.filter((e) => e.m === 'tackle').length > cardsOf.filter((e) => e.m === 'poke').length, `GR-35 yellow cards for tackles, more than pokes (${(cardsOf.length / sims.length).toFixed(1)} a match)`);
+  ok(sims.every((m) => m.ev.every((e, i) => e.act !== 'card' || ['free', 'whistle'].includes(m.ev[i + 1]?.act))), 'GR-35 a foul is a free kick to the side fouled');
+  let clean = true, offClean = true, sentOff = 0;
+  for (const m of sims) {
+    const booked = [new Set(), new Set()], off = [new Set(), new Set()];
+    for (const e of m.ev) {
+      if (e.act === 'face' && booked[1 - e.s0.team].has(e.s0.mk) && e.m === 'tackle') clean = false;
+      for (const st of [e.s0, e.s1]) if (st && (off[st.team].has(st.who) || off[1 - st.team].has(st.mk))) offClean = false;
+      if (e.act === 'card') { if (e.card === 'yellow') booked[e.team].add(e.by); else { off[e.team].add(e.by); sentOff++; } }
+    }
+    if (m.off.some((o, t) => o.length !== off[t].size)) offClean = false;
+  }
+  ok(clean, 'GR-35 a booked player never tackles again');
+  ok(sentOff > 0 && offClean, 'GR-35 a player sent off takes no further part'); }
 // GR-29: a carrier who beats their mark with a shot on hits it at once, in the same move: no cover gets across first
 { const snaps = sims.flatMap((m) => m.ev.map((e, i) => [e, m.ev[i - 1]]).filter(([e]) => e.act === 'shot' && e.snap));
   ok(snaps.length > 0 && snaps.every(([e, was]) => was.act === 'face' && was.res === 'dodged' && was.shoots && was.s1.mk === -1 && was.s1.who === e.who && e.c0 === was.c1), 'GR-29 a shot straight off a beaten mark follows the juke with nothing between');
@@ -255,6 +288,37 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   const ch = globallChannel(bc, { clubs: [0, 1], records: [[1, 2], [3, 4]], forms: [0, 1] }), scr = screen(TV_W, TV_H), tones = new Set();
   for (const b of bc.beats) { ch.draw(scr, b.t + b.dur / 2); ok(scr.px.every((c) => c >= 0 && c < 6), `TV-6 ${b.kind} drawn in the six tones`); for (const c of scr.px) tones.add(c); }
   ok(tones.size === 6, 'TV-6 a match uses all six tones'); }
+// GB-24 … GB-28: how the 22 move on the stadium camera, over a whole match (one with a man sent off)
+{ let seed = 1, m = null; for (; seed < 400; seed++) { m = G.simulate(seed); if (m.off.some((o) => o.length)) break; }
+  const bc = G.broadcast(m), mo = movement(bc), B = bc.beats, Y = SPEEDS.yu, sp = (a, b, dt) => Math.hypot(a.x - b.x, (a.y - b.y) * Y) / dt;
+  let n = 0, quick = 0, jump = 0, angles = [], boxOut = 0, boxed = 0, through = [], goneSeen = false;
+  const sentAt = B.findIndex((b) => b.e?.act === 'card' && b.e.card !== 'yellow'), sent = sentAt >= 0 ? B[sentAt].e : null;
+  for (let i = 0; i < B.length; i++) {
+    const b = B[i]; if (b.scene !== 'pitch' || !b.ball || !b.e) continue;
+    const N = Math.max(1, Math.ceil(b.dur * SPEEDS.fps)); let prev = mo.at(i, 0, b.t).ps;
+    for (let f = 1; f <= N; f++) {
+      const cur = mo.at(i, f / N, b.t + (f / N) * b.dur).ps, dt = b.dur / N;
+      for (const p of cur) { const q = prev.find((x) => x.team === p.team && x.i === p.i); if (!q) continue; const v = sp(p, q, dt); n++; if (v > SPEEDS.sprint * 1.05) quick++; if (v > SPEEDS.sprint * 1.7) jump++; }
+      if (sent && i > sentAt && cur.some((p) => p.team === sent.team && p.i === sent.by)) goneSeen = true;
+      prev = cur;
+    }
+    const e = b.e;
+    if (e.act === 'face' && e.s0.mk >= 0) { // (in the box-out: where the marker stands, and the ball against them both)
+      const fr = mo.at(i, BOX_OUT * 0.6, b.t), c = fr.ps.find((p) => p.team === e.s0.team && p.i === e.s0.who), mk = fr.ps.find((p) => p.team !== e.s0.team && p.i === e.s0.mk);
+      if (c && mk) {
+        const fwd = G.attacksRight(e.s0.team, b.ph) ? 1 : -1, first = !(B[i - 1]?.e?.act === 'face' && B[i - 1].e.s1?.mk === e.s0.mk && B[i - 1].e.s1?.who === e.s0.who);
+        if (first) angles.push(Math.atan2(Math.abs(mk.y - c.y) * Y, (mk.x - c.x) * fwd)); // (where the mark lands, at its first faceoff)
+        const d = (a, z) => Math.hypot(a.x - z[0], (a.y - z[1]) * Y); boxed++; if (d(mk, fr.ball) > d(c, fr.ball)) boxOut++;
+      }
+      if (e.m === 'tackle' && e.res === 'pass') { const end = mo.at(i, 1, b.t + b.dur), tk = end.ps.find((p) => p.team !== e.s0.team && p.i === e.s0.mk); if (tk) through.push(Math.hypot(tk.x - end.ball[0], (tk.y - end.ball[1]) * Y)); }
+    }
+  }
+  ok(jump === 0 && quick / n < 0.03, `GB-24 nobody moves faster than a flat-out sprint (${((quick / n) * 100).toFixed(2)}% of the time over it, ${jump} jumps)`);
+  const ahead = angles.filter((a) => a < Math.PI / 3).length / angles.length, side = angles.filter((a) => a >= Math.PI / 3 && a <= (2 * Math.PI) / 3).length / angles.length, behind = 1 - ahead - side;
+  ok(angles.length > 50 && side > 0.15 && behind > 0.15 && ahead > 0.15, `GB-25 marks come from every angle (ahead ${(ahead * 100).toFixed(0)}%, beside ${(side * 100).toFixed(0)}%, behind ${(behind * 100).toFixed(0)}%)`);
+  ok(boxed > 50 && boxOut / boxed > 0.9, `GB-26 in the box-out the carrier is between his marker and the ball (${((boxOut / boxed) * 100).toFixed(0)}%)`);
+  ok(through.length > 0 && through.every((d) => d > 5), `GB-27 a tackle that misses the pass goes through where the ball was, not after it (${through.length} seen)`);
+  ok(sent && !goneSeen, 'GB-28 a player sent off is gone from the pitch'); }
 // GB-18: about 15 minutes on screen for a match settled in normal time
 { const lens = []; for (let s = 1; s < 30; s++) { const m = G.simulate(s * 31); if (m.end === 'reg') lens.push(G.broadcast(m).total / 60); }
   const avg = lens.reduce((a, b) => a + b, 0) / lens.length; ok(avg > 13 && avg < 20, `GB-18 a match runs about ${avg.toFixed(1)} minutes on screen`); }

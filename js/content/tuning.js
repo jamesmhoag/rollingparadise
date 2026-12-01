@@ -249,6 +249,16 @@ export const TUNING = {
     throughGain: 10, // how far ahead of the ball (units) that man has to be: nearer, the carrier takes the ground themselves
     passTaste: 1.4, // how keen a marked carrier is to pass it (1: as keen as to press or juke, in midfield)
     press: 0.35, // how far defenders are drawn toward the ball, within their place (0: they hold their shape)
+    dfPass: 0.75, // chance a defender on the ball in their own half moves it on at once to the nearest free man ahead
+    dfSafe: 0.35, // … which is cut out this share as often as another forward pass
+    recycle: 0.5, // chance a carrier in the other half with nobody open ahead keeps it: back down the line, out to the other side
+    crossTaste: 0.1, // how keen a side is to cross from out wide into the box (1: as keen as any pass), as a rule …
+    crossLate: 1.2, // … and when they are behind late on (the last stretch of the second half, and extra time)
+    crossCut: 0.9, // most a cross is cut out, into a set defence (fewer defenders in the box, less)
+    yellowTackle: 0.06, // chance a tackle is a foul worth a yellow card (a free kick to the side fouled)
+    yellowPoke: 0.015, // … a poke
+    straightRed: 0.02, // share of those tackles worth a straight red instead
+    manDown: 0.08, // how much less often a side marks for each man it is down
     backPass: 0.5, // how keen a marked carrier is to play it back to the man behind, against their other picks (1: as keen as to press; more in their own half, less with a man open ahead)
     cover: 0.7, // chance another defender steps across to mark a carrier who has juked their mark, near the box (less further out)
     lineUp: 4, // how far the defence holds its line up the field, to catch forwards offside
@@ -258,6 +268,7 @@ export const TUNING = {
     interceptBack: 0.02, // chance the safe ball back is intercepted
     backRelief: 0.3, // a pass back takes the pressure off: the chance the receiver is marked is this share of usual
     looseDef: 0.58, // chance the defending side wins a loose ball
+    pokeLong: 0.4, // share of pokes knocked well away (half as far again), up off the grass
     pokeMin: 5, // nearest a poke knocks the ball away from the carrier (units; the pitch is 60 across)
     pokeMax: 16, // furthest (over the touchline it is out of play: a throw-in)
     pokeRun: 2.5, // a poke knocked toward the nearer touchline, where nobody is, runs on this many times as far across
