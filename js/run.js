@@ -515,21 +515,36 @@ export function refillDrink(run) {
 }
 
 // ---------- sports book ----------
-// The House's margin on a market of n sides (docs/BOOK.md, BK-3): its prices' chances add to this (two-sided games the
-// tuned vig2, fields of 12 or more vigBig, between them in proportion)
-export const overround = (n = 2) => { const B = D.TUNING.book, lo = B.vig2 ?? 1.07, hi = B.vigBig ?? 1.1; return n <= 2 ? lo : n >= 12 ? hi : lo + ((hi - lo) * (n - 2)) / 10; };
-// The price for a chance p in a market of n (BK-4): the fair price after the vig, rounded up the ladder (D.ODDS:
-// [profit per 1 staked, as shown], shortest first) to the step at or above it, the player's way; where the ladder is
-// sparse (a longshot) and that step is more than a tenth over, the step below
-export function oddsFor(p, n = 2) {
-  const fair = 1 / (Math.max(p, 1e-4) * overround(n)) - 1, i = D.ODDS.findIndex((x) => x[0] >= fair - 1e-9);
-  const o = i < 0 ? D.ODDS[D.ODDS.length - 1] : i > 0 && (1 + D.ODDS[i][0]) / (1 + fair) > 1.1 ? D.ODDS[i - 1] : D.ODDS[i];
-  return { pay: o[0], label: o[1] };
+// The House's margin, from what it knows (docs/BOOK.md, BK-3). The more history the House has on a game (the sides'
+// lifetime records, its players' seasons) and the steadier the sides, the thinner its cut; thin records, sides on a run
+// or a slump, or key players with few games this season, and it takes more. ctx: { n: runners, known: games of history
+// on the thinner side, swing: 0 … 1 how hard form and streaks pull, thin: key players barely seen this season }
+export function marginOf(ctx = {}) {
+  const B = D.TUNING.book, race = (ctx.n ?? 2) >= (B.fieldAt ?? 8), lo = race ? B.vigFieldLo ?? 0.08 : B.vigLo ?? 0.05, hi = race ? B.vigFieldHi ?? 0.15 : B.vigHi ?? 0.12;
+  const known = Math.max(0, ctx.known ?? 0), k = known / (known + (B.knowAt ?? 20));
+  return Math.min(hi + 0.03, lo + (hi - lo) * (1 - k) + (B.swingVig ?? 0.02) * clamp(ctx.swing ?? 0, 0, 1) + (ctx.thin ? B.thinVig ?? 0.01 : 0));
 }
-// A bet's price and its real chance → { p, real, pay, label, off }. off: not offered (a bet up the ladder that would pay
-// even money or less, or that the House has never seen happen). gated: whether those rules apply (a plain win always
-// stands).
-function offer(p, real, gated, n = 2) { const o = oddsFor(p, n); return { p, real, ...o, off: gated && (o.pay <= 1 || p < 0.002) }; }
+// a margin as the overround the board shows (its prices' chances add to about this)
+export const overround = (n = 2, ctx = {}) => 1 + marginOf({ n, ...ctx });
+// The price for a bet (BK-4): from its real chance (how often the game, played out, lands it), the House's margin on
+// top, and, when that chance was sampled from N games, `shade` standard errors more, so a lucky sample never pays
+// over the odds; then rounded down the ladder (D.ODDS: [profit per 1 staked, as shown], shortest first) to the step at
+// or below it, the House's way. A chance too short for the ladder's first step is not offered (null).
+export function quote(real, vig, N = Infinity) {
+  const r = clamp(real, 0, 1), se = Number.isFinite(N) && N > 0 ? Math.sqrt(Math.max(r * (1 - r), 1 / N) / N) : 0;
+  const q = Math.min(1, r * (1 + vig) + (D.TUNING.book.shade ?? 1) * se), fair = 1 / Math.max(q, 1e-6) - 1;
+  let o = null; for (const x of D.ODDS) if (x[0] <= fair + 1e-9) o = x;
+  return { q, pay: o ? o[0] : D.ODDS[0][0], label: o ? o[1] : D.ODDS[0][1], short: !o };
+}
+// the plain price of a chance known exactly (a sport with no TV game yet: its winner is drawn from it)
+export function oddsFor(p, n = 2, ctx = {}) { const o = quote(p, marginOf({ n, ...ctx })); return { pay: o.pay, label: o.label }; }
+// A bet's price → { p, real, pay, label, off, vig }. real: its real chance; N: the games it was counted from. off: not
+// offered (too short for the ladder, a bet up the ladder that would pay even money or less, or one the House has never
+// seen happen). gated: whether the up-the-ladder rules apply (a plain win always stands unless it is too short).
+function offer(p, real, gated, n = 2, ctx = {}) {
+  const vig = ctx.vig ?? marginOf({ n, ...ctx }), o = quote(real, vig, ctx.N);
+  return { p: o.q, real, pay: o.pay, label: o.label, vig, off: o.short || real < 0.002 || (gated && o.pay <= 1) };
+}
 // a two-sided game's price held inside the Book's band (BK-2: most games live, an upset common)
 const banded = (p) => clamp(p, D.TUNING.book.bandLo ?? 0.25, D.TUNING.book.bandHi ?? 0.75);
 // the bets each sport takes: the winner, or a ladder (Packing) or places (Fastcar)
@@ -594,8 +609,11 @@ function packingField(rng) {
   const a = rng.pick(D.PACKERS), b = rng.pick(D.PACKERS.filter((x) => x.animal !== a.animal)), p = packingPrice(a.name, b.name);
   const field = [{ name: a.name, animal: a.animal, p, win: packingChance(p) }, { name: b.name, animal: b.animal, p: 1 - p, win: 1 - packingChance(p) }];
   // (sampled at the strengths each is played at, BK-1; one sampling for both when the price is the real chance)
-  const seed = seedOf(a.name, b.name), priced = packChances(strengthsFor(field[0].p), seed), real = Math.abs(field[0].win - field[0].p) < 1e-9 ? priced : packChances(strengthsFor(field[0].win), seed + 1);
-  field.forEach((x, i) => { x.mk = Object.fromEntries(PACK_MARKETS.map((m) => [m, m === 'win' ? offer(x.p, x.win, false) : offer((x.p * priced[i][m]) / Math.max(1e-6, priced[i].win), (x.win * real[i][m]) / Math.max(1e-6, real[i].win), true)])); });
+  const seed = seedOf(a.name, b.name), priced = packChances(strengthsFor(field[0].p), seed, 2000), real = Math.abs(field[0].win - field[0].p) < 1e-9 ? priced : packChances(strengthsFor(field[0].win), seed + 1, 2000);
+  // the margin from what the House knows of the two: their lifetime matches, and how far their streaks pull (BK-3)
+  const A = packerStats(a.name), Bs = packerStats(b.name), ctx = { known: Math.min(A.w + A.l, Bs.w + Bs.l), swing: Math.min(1, (Math.abs(A.s) + Math.abs(Bs.s)) / 8) }, vig = marginOf(ctx);
+  field.forEach((x, i) => { x.mk = Object.fromEntries(PACK_MARKETS.map((m) => [m, m === 'win' ? offer(x.p, x.win, false, 2, { vig, N: 2000 }) : offer((x.p * priced[i][m]) / Math.max(1e-6, priced[i].win), (x.win * real[i][m]) / Math.max(1e-6, real[i].win), true, 2, { vig, N: 2000 })])); });
+  field.vig = vig;
   return field;
 }
 // a match counted: a win and a streak for the winner, a loss and a streak for the loser
@@ -661,7 +679,11 @@ function league(key, list, tune, G, markets, [pf, pd]) {
     const A = stats(a.name), B = stats(b.name), H = G.home ?? 0, note = (st, home) => (home ? tx('run.home-note', { w: st.hw, l: st.hl }) : tx('run.road-note', { w: st.aw, l: st.al }));
     const out = [{ name: a.name, [as]: list.indexOf(a), p, win: chance(p), home: H === 0, note: note(A, H === 0) }, { name: b.name, [as]: list.indexOf(b), p: 1 - p, win: 1 - chance(p), home: H === 1, note: note(B, H === 1) }];
     const priced = chances(p), real = chances(out[0].win);
-    out.forEach((x, i) => { x.mk = Object.fromEntries(markets.map((m) => [m, m === 'win' ? offer(x.p, x.win, false) : offer((x.p * priced[i][m]) / Math.max(1e-6, priced[i].win), (x.win * real[i][m]) / Math.max(1e-6, real[i].win), true)])); });
+    // the margin from what the House knows: the sides' lifetime records, how far form pulls, and whether either side's key
+    // player has barely played this season (BK-3)
+    const fa = stats(a.name), fb = stats(b.name), kp = (n) => (G.id ? keyPlayers(G.id, n, 1)[0] : null);
+    const ctx = { known: Math.min(fa.w + fa.l, fb.w + fb.l), swing: Math.min(1, (Math.abs(fa.form || 0) + Math.abs(fb.form || 0)) / 6), thin: !!G.id && [a.name, b.name].some((n) => (kp(n)?.gp ?? 0) < 3) }, vig = marginOf(ctx), N = G.sampleN ?? 240;
+    out.forEach((x, i) => { x.mk = Object.fromEntries(markets.map((m) => [m, m === 'win' ? offer(x.p, x.win, false, 2, { vig, N: 2000 }) : offer((x.p * priced[i][m]) / Math.max(1e-6, priced[i].win), (x.win * real[i][m]) / Math.max(1e-6, real[i].win), true, 2, { vig, N })])); });
     return out;
   };
   // a match counted: a win or a loss, the score and the form, for both sides
@@ -712,12 +734,12 @@ export const keyPlayers = (sport, team, n = 2) => keyOf(season(), sport, team, n
 // the home side of a game on the wall (its index), or null (a race, a bout)
 export const homeOf = (ev) => { const i = ev?.field?.findIndex((x) => x.home); return i >= 0 ? i : null; };
 const globallField = (rng) => GLL.field(rng, 'club'), recordClubs = GLL.record;
-const KBL = league('rollingparadise.teams.v1', TEAMS, () => D.TUNING.kickball, { id: 'kickball', home: 1, strengthsFor: KB.strengthsFor, chances: KB.kickChances, play: KB.script, as: 'team' }, KB.KB_MARKETS, [5449, 81611]);
+const KBL = league('rollingparadise.teams.v1', TEAMS, () => D.TUNING.kickball, { id: 'kickball', home: 1, sampleN: 160, strengthsFor: KB.strengthsFor, chances: KB.kickChances, play: KB.script, as: 'team' }, KB.KB_MARKETS, [5449, 81611]);
 export const teamStats = KBL.stats, kickballPrice = KBL.price, kickballChance = KBL.chance, teamDay = KBL.day;
 export const teamRecord = (name) => { const st = teamStats(name); return [st.w, st.l]; };
 const kickballField = (rng) => KBL.field(rng, 'team');
 // DribbleHoops' league (docs/DRIBBLEHOOPS.md, DC-5, DS-4): twelve teams of its own; a match nobody watches is played without keeping where everyone stood
-const DHL = league('rollingparadise.hoops.v1', HOOPS, () => D.TUNING.dribblehoops, { id: 'dribblehoops', strengthsFor: DH.strengthsFor, chances: DH.hoopChances, play: (seed, field) => DH.script(seed, field, true), as: 'team' }, DH.DH_MARKETS, [4409, 70123]);
+const DHL = league('rollingparadise.hoops.v1', HOOPS, () => D.TUNING.dribblehoops, { id: 'dribblehoops', sampleN: 40, strengthsFor: DH.strengthsFor, chances: DH.hoopChances, play: (seed, field) => DH.script(seed, field, true), as: 'team' }, DH.DH_MARKETS, [4409, 70123]);
 export const hoopStats = DHL.stats, hoopsPrice = DHL.price, hoopsChance = DHL.chance, hoopDay = DHL.day;
 export const hoopRecord = (name) => { const st = hoopStats(name); return [st.w, st.l]; };
 const hoopsField = (rng) => DHL.field(rng, 'team');
@@ -747,7 +769,8 @@ export const eventLine = (ev, sp) => (ev.sport === 'fastcar' ? tx(`tv.fc.line.${
 function fastcarField(run, floor) {
   const qseed = seedOf(run.seed >>> 0, floor, run.nextId, 'fastcar'), track = trackFor(qseed), drivers = DRIVERS.map((d) => ({ ...d, form: driverStats(d.name).form })), q = FC.qualify(qseed, drivers, track);
   const pr = FC.prices(q.grid.map((i) => drivers[i].form), qseed ^ 0x5f3759df), n = q.grid.length;
-  const field = q.grid.map((dr, k) => { const d = DRIVERS[dr], mk = Object.fromEntries(FC.MARKET_IDS.map((m) => [m, offer(pr[k][m], FC.realChance(pr[k][m], m, n), true, n)])); return { name: d.name, driver: dr, num: d.num, animal: d.animal, grid: k, time: q.times[dr], p: pr[k].win, win: mk.win.real, mk }; });
+  const known = Math.round(q.grid.reduce((t, dr) => t + driverStats(DRIVERS[dr].name).starts, 0) / n), vig = marginOf({ n, known }); // (the field's average career starts: how well the House knows them)
+  const field = q.grid.map((dr, k) => { const d = DRIVERS[dr], mk = Object.fromEntries(FC.MARKET_IDS.map((m) => [m, offer(pr[k][m], FC.realChance(pr[k][m], m, n), true, n, { vig, N: 600 })])); return { name: d.name, driver: dr, num: d.num, animal: d.animal, grid: k, time: q.times[dr], p: pr[k].win, win: mk.win.real, mk }; });
   return { field, qseed, track, forms: Object.fromEntries(drivers.map((d) => [d.name, d.form])) };
 }
 export const fastcarQuali = (ev) => FC.qualify(ev.qseed, DRIVERS.map((d) => ({ ...d, form: ev.forms?.[d.name] ?? driverStats(d.name).form })), ev.track);
@@ -779,7 +802,8 @@ function beastField(run, floor) {
   const st = c.runners.map((x) => beastStats(BEASTS[x.beast].name, all)), runners = BR.runnersOf(c).map((x, k) => ({ ...x, form: st[k].form }));
   // the House's price: how the card ran when the House ran it (sport/beastrace.js chances()); the price is the chance
   const pr = BR.chances(runners, c, bseed ^ 0x5f3759df);
-  const field = c.runners.map((x, k) => { const b = BEASTS[x.beast], j = JOCKEYS[x.jockey], mk = Object.fromEntries(BR.MARKET_IDS.map((m) => [m, offer(pr[k][m], pr[k][m], true, c.runners.length)]));
+  const nR = c.runners.length, vig = marginOf({ n: nR, known: Math.round(st.reduce((t, x) => t + x.starts, 0) / nR), swing: Math.min(1, st.reduce((t, x) => t + Math.abs(x.form || 0), 0) / nR / 3) });
+  const field = c.runners.map((x, k) => { const b = BEASTS[x.beast], j = JOCKEYS[x.jockey], mk = Object.fromEntries(BR.MARKET_IDS.map((m) => [m, offer(pr[k][m], pr[k][m], true, nR, { vig, N: D.TUNING.beast?.priceRaces ?? 100 })]));
     return { name: b.name, beast: x.beast, jockey: x.jockey, kind: b.kind, num: k + 1, note: tx('run.beast-note', { kind: tx(`tv.br.kind.${b.kind}`), jockey: j.name }), record: [st[k].starts, st[k].wins, st[k].places, st[k].shows], form: st[k].form, p: pr[k].win, win: pr[k].win, mk }; });
   return { field, bseed, card: c };
 }

@@ -73,8 +73,15 @@ export const TUNING = {
   occupancy: { t1: 1, t2: 1, both: 1, capTop: 2, capOther: 1 },
   // the Sports Book
   book: {
-    vig2: 1.07, // the House's margin on a two-sided market: its prices' chances add to this (docs/BOOK.md, BK-3)
-    vigBig: 1.15, // … on a field of 12 or more (between, in proportion)
+    vigLo: 0.04, // the House's margin on a game between two it knows well (long records, a steady season): every bet priced as if its chance were this much more (docs/BOOK.md, BK-3)
+    vigHi: 0.1, // … on one it barely knows (new sides, thin records)
+    vigFieldLo: 0.08, // the margin on a race (a field of fieldAt or more) of runners it knows well
+    vigFieldHi: 0.14, // … of runners it barely knows
+    fieldAt: 8, // a field this big or bigger is priced as a race
+    knowAt: 10, // games of history (the thinner side's lifetime record, a race field's average starts) that take the margin halfway from Hi to Lo
+    swingVig: 0.02, // more margin when form and streaks pull hard (a side on a run, or in a slump)
+    thinVig: 0.01, // more margin when a side's key player has played fewer than 3 games this season
+    shade: 0.5, // a chance the House sampled (played out a few hundred times) is priced this many standard errors shorter again, so a lucky sample never pays more than fair
     bandLo: 0.25, // the shortest chance a two-sided game prices a side at (BK-2, parity)
     bandHi: 0.75, // the longest
     minStake: 10, // the least stake on a floor: this × the floor's number squared
@@ -248,7 +255,7 @@ export const TUNING = {
     clock: 124, // race seconds that race stands for on the clock (a usual Derby, a little quicker, reads about 2:02)
     pace: 1, // playback speed of the broadcast
     formPace: 0.0008, // share of pace a beast gains for each point of form (and loses for each point against)
-    priceRaces: 100, // how many times the House runs a card to price it (more: truer prices, a slower Book)
+    priceRaces: 300, // how many times the House runs a card to price it (more: truer prices, a slower Book)
     cutLead: 1.5, // seconds before a move the director cuts away from the pan camera to it (0: as it happens)
     cutMax: 8, // the longest a cutaway from the pan camera is held, in seconds
     // the bets the Book takes on a race, besides the win

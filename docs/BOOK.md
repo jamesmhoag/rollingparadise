@@ -4,9 +4,14 @@ Stage 1 of the Sports Book, tickets and broadcast requirements (the project's `b
 the prices only. Built 1 December 2026. The ticket rules (BK-6, no opposing bets on a ticket; BK-7, stacked bets) and
 everything about tickets and the wallet (TK-) are built in another thread (`bookie-and-broadcast-split.md`).
 
-**Decided** (the same evening): the margins only need to make the Book playable, to be tuned later; prices are tidy, a
-bookmaker's board, and rounded the player's way. It is play money; the board should feel right, and nobody knows the
-true odds anyway. Spreads, to make mismatches worth betting, are the next idea (below).
+**Decided** (1 December): prices are tidy, a bookmaker's board. **Changed 2 December:** every bet is priced from its
+real chance (how often the game, played out, lands it), with a margin set by how much the House knows about the game,
+and rounded the House's way; no bet pays over the odds. Spreads, to make mismatches worth betting, are the next idea
+(below).
+
+**What a Roller gets back** (the Book's real boards, a new browser): the plain win about 0.90 of the stake in a game
+between two; bets up the ladder 0.75–0.85 (rarer, so more shaded); races 0.75–0.85. As the league plays on and the
+House's records grow, its margins thin.
 
 **Auto** means `npm test` checks it (`tests/bookmath.mjs`; `BOOK_N` sets the games played for BK-1, 2,000 by default).
 
@@ -14,9 +19,9 @@ true odds anyway. Spreads, to make mismatches worth betting, are the next idea (
 | --- | --- | --- |
 | BK-1 | **Prices mean something.** Every TV sport is played with each side at the strength its price says (`trueOdds` 1 by default; 0 is a coin flip whatever the price). The two-sided sports are calibrated: `tools/calibrate-book.mjs` plays each at strengths [s, −s] over random pairings of the league's sides and writes how often the first (home) side wins (`js/content/calibration.js`); a side priced at p is played at the strength that wins p of the time (`strengthsFor`). FastCar's prices come from how often each grid slot was measured to win (P1 about three times P24: `gridLean` 0.05); form is in the grid already, through qualifying, so it leans the odds no further (`formLean` 0). Beast Racing's prices were always run off the race itself. | Auto (every two-sided sport: three brackets of chance, each within 5 points) |
 | BK-2 | **Parity.** Records, form and streaks move a two-sided game's price only inside a band (25%–75% by default, tuner *Shortest* / *Longest chance offered*), so most games are live and an upset is common. Races keep their long fields. | Auto |
-| BK-3 | **A margin on every market.** Each price is worked from the chance times the overround (two-sided 1.07; fields of 12 or more 1.15; between, in proportion), so a market's prices add to more than 1 and the House keeps a margin. | Auto |
-| BK-4 | **A bookmaker's ladder, rounded the player's way.** Prices are the steps a board shows (1:5, 2:9, 1:4 … 4:6, 8:11, 4:5, 5:6, 10:11, Evens, 11:10, 6:5, 5:4, 11:8, 6:4, 13:8, 7:4 … 500:1), the fair price after the margin rounded up to the next step. Where the ladder is sparse (a longshot) and that step is more than a tenth over, the step below. A bet up the ladder (a margin, a finish, a place) at even money or less is still not offered. | Auto |
-| BK-5 | **The House wins in the long run, gently.** On the Book's real boards a bet returns under its stake on average, and no single bet returns more than 1.15 of it. | Auto |
+| BK-3 | **A margin from what the House knows.** Every bet is priced as if its real chance were the margin more. The margin runs from `vigHi` (10%, a game the House barely knows) to `vigLo` (4%, one it knows well), half way at `knowAt` (10) games of history on the thinner side's lifetime record; `swingVig` (2%) more when form and streaks pull hard; `thinVig` (1%) more when either side's key player has played under 3 games this season. Races run from `vigFieldHi` (14%) to `vigFieldLo` (8%) by the field's average career starts. A chance the House sampled is shaded `shade` (half a) standard error further. | Auto |
+| BK-4 | **A bookmaker's ladder, rounded the House's way.** Prices are the steps a board shows (1:5, 2:9, 1:4 … 4:6, 8:11, 4:5, 5:6, 10:11, Evens, 11:10 … 500:1), the fair price after the margin rounded down to the step at or below it. A chance too short for the first step (1:5) is not offered; a bet up the ladder (a margin, a finish, a place) at even money or less is not offered. | Auto |
+| BK-5 | **No bet pays over the odds.** On the Book's real boards every bet returns under its stake (by its real chance), and under 0.97 on average. | Auto |
 | BK-8 | The margins and the band are in the tuner (Sports Book), each with a hover. | Auto |
 
 ## Next: spreads (proposed)

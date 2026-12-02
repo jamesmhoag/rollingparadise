@@ -12,13 +12,13 @@ import { t } from '../js/text.js';
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); }, keep = JSON.stringify(TUNING);
 const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standard', seed); run.phase = 'floor'; R.enterFloor(run, floor); run.purse = 1e9; return run; };
 
-// BK-4: a bookmaker's ladder, rising; a price is the step at or above the fair price after the vig (the player's way)
+// BK-4: a bookmaker's ladder, rising; a price is the step at or below the fair price after the margin (the House's way)
 ok(D.ODDS.every((o, i) => i === 0 || o[0] > D.ODDS[i - 1][0]), 'BK-4 the ladder rises');
 ok(D.ODDS.every((o) => /^(\d+:\d+|Evens)$/.test(o[1]) && o[1].length <= 7), 'BK-4 tidy prices');
 for (const p of [0.03, 0.1, 0.27, 0.4, 0.5, 0.62, 0.74]) for (const n of [2, 6, 12, 24]) {
-  const o = R.oddsFor(p, n), fair = 1 / (p * R.overround(n)) - 1, prev = [...D.ODDS].reverse().find((x) => x[0] < o.pay - 1e-9);
-  const up = D.ODDS.find((x) => x[0] >= fair - 1e-9);
-  ok(o.pay >= fair - 1e-9 ? !prev || prev[0] < fair + 1e-9 : !!up && (1 + up[0]) / (1 + fair) > 1.1 && D.ODDS[D.ODDS.indexOf(up) - 1][0] === o.pay, `BK-4 ${p} of ${n}: ${o.label} is the step at or above fair after the vig, or the one below where the ladder is sparse (${fair.toFixed(3)})`);
+  const o = R.oddsFor(p, n), fair = 1 / (p * R.overround(n)) - 1, next = D.ODDS.find((x) => x[0] > o.pay + 1e-9);
+  if (fair < D.ODDS[0][0]) continue; // (too short for the ladder: not offered)
+  ok(o.pay <= fair + 1e-9 && (!next || next[0] > fair - 1e-9), `BK-4 ${p} of ${n}: ${o.label} is the step at or below fair after the margin (${fair.toFixed(3)})`);
 }
 
 // BK-2 / BK-3 / BK-5: on the Book's real boards (many runs, every floor): two-sided prices inside the band; each win
@@ -36,8 +36,16 @@ for (const ev of evs) {
   }
 }
 const mean = rets.reduce((a, [, r]) => a + r, 0) / rets.length, worst = rets.reduce((a, b) => (b[1] > a[1] ? b : a));
-ok(mean < 1 && mean > 0.85, `BK-5 a bet returns under its stake on average (${mean.toFixed(3)})`);
-ok(worst[1] <= 1.15, `BK-5 no bet is a steal (best: ${worst[0]} returns ${worst[1].toFixed(3)})`);
+ok(mean < 0.97 && mean > 0.8, `BK-5 a bet returns under its stake on average (${mean.toFixed(3)})`);
+ok(worst[1] < 1, `BK-5 no bet pays over the odds (best: ${worst[0]} returns ${worst[1].toFixed(3)})`);
+
+// BK-3: the margin from what the House knows: thin history, a fat margin; a long one, thin; form pulling, a little more
+{ const B = TUNING.book, m0 = R.marginOf({ known: 0 }), m1 = R.marginOf({ known: 400 }), half = R.marginOf({ known: B.knowAt });
+  ok(Math.abs(m0 - B.vigHi) < 1e-9 && m1 < B.vigLo + 0.005 && Math.abs(half - (B.vigLo + B.vigHi) / 2) < 1e-9, `BK-3 the margin runs from ${B.vigHi} (nothing known) to ${B.vigLo} (much known), half way at ${B.knowAt} games`);
+  ok(R.marginOf({ known: 40, swing: 1 }) > R.marginOf({ known: 40 }) && R.marginOf({ known: 40, thin: true }) > R.marginOf({ known: 40 }), 'BK-3 form pulling hard, or a key player barely seen, adds to it');
+  ok(R.marginOf({ n: 12, known: 0 }) === B.vigFieldHi && R.marginOf({ n: 12, known: 1e6 }) < B.vigFieldLo + 0.001, 'BK-3 a race has its own range');
+  const vigs = evs.map((e) => e.field[0].mk?.win?.vig).filter((v) => v != null);
+  ok(vigs.length > 50 && Math.max(...vigs) > Math.min(...vigs), `BK-3 boards carry their own margins (${Math.min(...vigs).toFixed(3)} … ${Math.max(...vigs).toFixed(3)})`); }
 ok(evs.length > 100, `BK-5 checked on ${evs.length} boards`);
 
 // BK-1: prices mean something: a side priced at p wins about p of the time (each sport's games played from their seeds
@@ -61,8 +69,8 @@ for (const [sport, go] of Object.entries(play)) {
 // (BK-6 and BK-7, the ticket rules, are the tickets and wallet work's: docs/BOOK.md)
 
 // BK-8: every number in the tuner, with a hover
-ok(['vig2', 'vigBig', 'bandLo', 'bandHi'].every((k) => k in TUNING.book && t(`help.tuner.book.${k}`) !== `help.tuner.book.${k}` && t(`tuner.book.${k}`) !== `tuner.book.${k}`), 'BK-8 the Book\'s numbers in the tuner, each with a hover');
+ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig', 'thinVig', 'shade', 'bandLo', 'bandHi'].every((k) => k in TUNING.book && t(`help.tuner.book.${k}`) !== `help.tuner.book.${k}` && t(`tuner.book.${k}`) !== `tuner.book.${k}`), 'BK-8 the Book\'s numbers in the tuner, each with a hover');
 
 ok(JSON.stringify(TUNING) === keep, 'the checks put the tuning back');
 if (fails.length) { for (const f of fails) console.log('FAIL', f); process.exit(1); }
-console.log('ok, the Book\'s math: prices that mean it, parity, the margin, a tidy ladder the player\'s way, the House ahead in the long run');
+console.log('ok, the Book\'s math: prices that mean it, parity, a margin from what the House knows, a tidy ladder the House\'s way, no bet over the odds');
