@@ -14,7 +14,7 @@ import { frame } from '../../sport/packing.js';
 import { ANIMALS } from '../../content/packers.js';
 import * as GL from '../../sport/globall.js';
 import { CLUBS } from '../../content/clubs.js';
-import { commercial, anchors, headFor, hash, animalAt, crowdHead, centred, studioShow, bottomLine, studioWall } from './packing.js';
+import { commercial, anchors, headFor, hash, animalAt, crowdHead, centred, studioShow, bottomLine, studioWall, bigScreen } from './packing.js';
 import { RNG, clamp } from '../../util.js';
 import { t } from '../../text.js';
 
@@ -1216,9 +1216,10 @@ export function card(scr, lines) {
 }
 // (the cards, the calls' timing and the studio's clips are Kickball's too)
 export const recText = (sd, i) => { const r = sd.records[i], f = sd.forms[i] ?? 0; return `${r ? `W${r[0]} L${r[1]}` : ''} ${t('tv.gl.form', { n: f > 0 ? `+${f}` : f })}`.trim(); };
-function desk(scr, s, sec, cast, line) {
+function desk(scr, s, sec, cast, line, shot = null) {
   scr.fill(K);
   studioWall(scr, sec);
+  if (shot) { bigScreen(scr, sec, [], shot); anchors(scr, s, sec, cast, t('tv.bug').toUpperCase()); bottomLine(scr, line); return; } // (the studio show: its clip on the big screen, DK-5)
   scr.rect(58, 9, 45, 51, K); // (the studio's screen)
   scr.ellipse(80, 30, 18, 18, E); scr.relight(62, 12, 98, 48, (x, y) => { const dx = (x - 80) / 18, dy = (y - 30) / 18, d = dx * dx + dy * dy; if (d > 1) return 0; const l = dx * -0.5 + dy * -0.6; return l > 0.42 ? -1 : l < -0.45 ? 1 : l < -0.25 && (x + y) % 2 ? 1 : 0; }); // (the globe: lit from the upper left, its far side in shade)
   for (const ry of [6, 12]) for (let a = 0; a < 80; a++) { const x = Math.round(80 + Math.cos((a / 80) * 6.2832) * 18), y = Math.round(30 + Math.sin((a / 80) * 6.2832) * ry); scr.set(x, y, S); } scr.rect(62, 30, 37, 1, S); scr.rect(80, 12, 1, 37, S); for (let a = 0; a < 60; a++) { const x = Math.round(80 + Math.cos((a / 60) * 6.2832) * 9), y = Math.round(30 + Math.sin((a / 60) * 6.2832) * 18); scr.set(x, y, S); }
@@ -1324,7 +1325,13 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
       if (b.scene === 'recap') { paint(scr, b.from + k * b.dur, true); const h = t('tv.gl.thisMatch').toUpperCase(), tw = textWidth(t('tv.replay')) + 6, x = SW - tw - textWidth(h) - 10; scr.rect(x, 2, textWidth(h) + 6, 9, K); scr.text(h, x + 3, 4, H); return; }
       if (b.scene === 'stats') { statsView(scr, b, k, sec, sd, cast.desk, m); return; }
       if (b.scene === 'update') { updateView(scr, b, k, sec, sd, LU, m); bar(scr, f, sd, m.stop, sec, false, Infinity); return; }
-      if (view) { view(scr, b, k, sec, sd); if (b.scene === 'ad') return; }
+      if (b.scene === 'final' && b.wide && k * b.dur < b.wide) { // (PO-1: the stadium camera first, the winners running together)
+        const into = k * b.dur, u = Math.min(1, into / (b.wide * 0.8)), hub = [b.team === 0 ? 62 : 38, 0.5];
+        const ps = lineUp(0, m.first, LU).map((p) => { if (p.team !== b.team) return { ...p, key: 'stand' }; const to = [hub[0] + Math.cos(p.i * 1.7) * 4, hub[1] + Math.sin(p.i * 1.7) * 0.12]; return { ...p, x: p.x + (to[0] - p.x) * u, y: p.y + (to[1] - p.y) * u, key: u < 1 ? (Math.floor(sec * 8 + p.i) % 2 ? 'run1' : 'run2') : Math.floor(sec * 5 + p.i) % 2 ? 'run1' : 'stand', dir: to[0] >= p.x ? 1 : -1 }; });
+        stadium(scr, b, k, sec, sd, { ball: [50, 0.5, 0], cam: hub[0], players: ps }); bar(scr, f, sd, m.stop, sec, false, calls[f.i]); return;
+      }
+      if (b.scene === 'final' && b.wide) { const into = k * b.dur - b.wide, d = b.dur - b.wide; view(scr, { ...b, dur: d }, into / d, sec, sd); }
+      else if (view) { view(scr, b, k, sec, sd); if (b.scene === 'ad') return; }
       else if (b.scene === 'desk') { desk(scr, k * b.dur, sec, cast.desk, `${sd.c[0].code} ${b.score[0]}-${b.score[1]} ${sd.c[1].code}`); }
       else if (b.scene === 'pre' || b.scene === 'walk' || b.scene === 'card') {
         const kick = m.first, lined = lineUp(0, kick, LU), u = b.scene === 'walk' ? Math.min(1, k * 1.15) : 1;
@@ -1363,7 +1370,7 @@ export function globallStudio(seed) {
   };
   const show = studioShow(rng, rundown(goals),
     (scr) => { const h = t('tv.highlights').toUpperCase(), w = textWidth(h) + 6, x0 = SW - textWidth(t('tv.replay').toUpperCase()) - 6 - 2 - w - 2; scr.rect(x0, 2, w, 9, K); scr.text(h, x0 + 3, 4, H); },
-    (scr, into, sec, line) => desk(scr, into, sec, cast, t(`tv.gl.studio.${line}`, deskNames(cast))));
+    (scr, into, sec, line, shot) => desk(scr, into, sec, cast, t(`tv.gl.studio.${line}`, deskNames(cast)), shot));
   return { ...show, cast };
 }
 // (for the tests: the restarts' shapes, and a ball's way through the air or along the grass)

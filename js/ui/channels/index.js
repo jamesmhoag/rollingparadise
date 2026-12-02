@@ -60,25 +60,24 @@ export function liveGame(ev, sp, run = null) {
   const ch = gameChannel(ev, sp), rec = recOf(ev); if (!rec || !ch.show) return ch;
   let post = null;
   const after = () => post ??= postShow(rec, (run?.fs?.book?.events || []).filter((e) => e.done && e.key !== ev.key).map(recOf).filter(Boolean), (rec.match.seed ?? rec.match.simSeed ?? 1) ^ 0x5f3759df, ch.show) || ch;
-  // the end (PO-1 … PO-3): the camera holds back on the last of the action before it cuts in to the winners; then the
-  // crowd starts to leave, the edges first, slower after a home win (the home fans stay for it)
-  const fin = ch.show.beats?.find((b) => b.scene === 'final'), WIDE = 2.5;
+  // the end (PO-2): after the wide shot of the winners (each sport's own, PO-1), the crowd starts to leave, the edges
+  // first, slower after a home win (the home fans stay for it)
+  const fin = ch.show.beats?.find((b) => b.scene === 'final'), WIDE = fin?.wide ?? 0;
   const drawGame = (scr, sec) => {
-    if (!fin || sec < fin.t) return ch.draw(scr, sec);
-    if (sec < fin.t + WIDE) { setLeaving(0); return ch.draw(scr, fin.t - 0.05); }
+    if (!fin || sec < fin.t + WIDE) return ch.draw(scr, sec);
     setLeaving(Math.min(fin.home ? 0.35 : 0.7, ((sec - fin.t - WIDE) / Math.max(1, ch.total - fin.t)) * (fin.home ? 0.5 : 1.1)));
     try { ch.draw(scr, sec); } finally { setLeaving(0); }
   };
   const game = { ...ch, draw(scr, sec) { if (sec < ch.total + POST_AFTER || !ev.done) return drawGame(scr, sec); after().draw(scr, sec - ch.total - POST_AFTER); }, get post() { return post; } };
   // the pregame first (PG-1, PG-2): the desk and the tale of the tape, then the game's own opening
-  const pre = pregameOf(ev); if (!pre) return game;
+  const pre = pregameOf(ev, ch); if (!pre) return game;
   const P = pre.dur;
   return { ...game, total: ch.total + P, finale: ch.finale != null ? ch.finale + P : ch.finale, pregame: P, inner: game,
     draw(scr, sec) { if (sec < P) return pre.draw(scr, sec, sec); game.draw(scr, sec - P); }, get post() { return post; } };
 }
 // What the desk says before a game between two, read off the league as it stood when the ticket went on: the records,
 // home and road, form and streaks, and who the House favours. (A race's field is set up by its own show.)
-function pregameOf(ev) {
+function pregameOf(ev, ch = null) {
   if (!['globall', 'kickball', 'dribblehoops', 'packing'].includes(ev.sport) || ev.field.length !== 2) return null;
   const names = ev.field.map((x) => x.name), rec = ev.match?.records || [], forms = ev.match?.forms || [], streaks = ev.match?.streaks || [];
   const H = ev.field.findIndex((x) => x.home), ha = H >= 0 ? names.map((n) => homeAway(ev.sport, n)) : null;
@@ -99,7 +98,11 @@ function pregameOf(ev) {
   const team = (i) => ev.sport === 'globall' ? CLUBS[ev.field[i].club] : ev.sport === 'kickball' ? TEAMS[ev.field[i].team] : ev.sport === 'dribblehoops' ? HOOPS[ev.field[i].team] : null;
   const keys = [0, 1].flatMap((i) => { const tm = team(i); if (!tm) return []; return keyPlayers(ev.sport, names[i], 1).map((k) => { const pl = [...(tm.squad || []), ...(tm.pen || [])].find((x) => x.name === k.name) || {}; return { side: i, name: k.name, num: k.num ?? pl.num, animal: pl.animal, kit: tm.kit, say: k.say }; }); });
   const recent = team(0) ? [0, 1].map((i) => leagueRec(ev.sport, (ev.key * 2654435761 + i * 97) >>> 0, null, ev.field[i].club ?? ev.field[i].team)).filter(Boolean) : [];
-  return pregameShow({ sport: ev.sport, names, lines, rows, keys, recent, seed: ev.key * 7919 + 1 });
+  // the warm-up on the field (PG-3): the game's own picture of the sides coming out (Globall's walk-out, Kickball's
+  // fielders running out, DribbleHoops' tip), looping, under the player's name
+  const warmB = ch?.show?.beats?.find((b) => b.scene === 'walk' || b.move === 'take' || b.kind === 'tip');
+  const field = warmB ? (scr, s) => ch.draw(scr, warmB.t + (s % Math.max(1, warmB.dur))) : null;
+  return pregameShow({ sport: ev.sport, names, lines, rows, keys, recent, field, seed: ev.key * 7919 + 1 });
 }
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);

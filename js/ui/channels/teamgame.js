@@ -49,6 +49,6 @@ export function teamStudio(seed, n, match, desk, o = {}) {
     return out;
   };
   const mark = (scr) => { const h = t('tv.highlights').toUpperCase(), x = SW - textWidth(h) - 6; scr.rect(x, 111, SW - x, 9, K); scr.text(h, x + 3, 113, W); };
-  const show = studioShow(rng, rundown(clips), mark, (scr, into, sec, line) => desk(scr, into, sec, line, cast, home));
+  const show = studioShow(rng, rundown(clips), mark, (scr, into, sec, line, shot) => desk(scr, into, sec, line, cast, home, shot));
   return { ...show, cast: cast.desk };
 }

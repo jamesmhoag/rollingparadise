@@ -291,7 +291,12 @@ export function pregameShow(o) {
   const codes = o.names.map((n) => up(String(n)).split(' ').pop().slice(0, 7)), screenWords = o.names.length === 2 ? [codes[0], t('tv.pg.vs', { b: codes[1] })] : [t(`tuner.${o.sport}`)];
   const segs = [fixed('desk', PRE_DESK, (scr, into, sec) => { const k = Math.min(Math.floor(into / per), Math.ceil(lines.length / 2) - 1); desk(scr, into, sec, cast, screenWords, lines[k * 2] || '', lines[k * 2 + 1] || ''); }),
     fixed('tape', PRE_CARD, (scr, into, sec) => statsCard(scr, into / PRE_CARD, sec, { rows: o.rows }, o.names, t('tv.pg.tape')))];
-  for (const p of o.keys || []) segs.push(fixed('key', PRE_KEY, (scr, into, sec) => desk(scr, into, sec, cast, [], t('tv.pg.warm', { name: p.name, team: o.names[p.side] }), p.say, (s2, s) => portrait(s2, s, p))));
+  for (const p of o.keys || []) {
+    // the side warming up on the field, the player named under it with their season and close up in the corner (PG-3),
+    // then the desk talking about them with the close-up on the big screen (DK-4)
+    if (o.field) segs.push(fixed('warm', PRE_KEY, (scr, into, sec) => warmUp(scr, into, sec, o.field, p, o.names[p.side])));
+    segs.push(fixed('key', PRE_KEY, (scr, into, sec) => desk(scr, into, sec, cast, [], t('tv.pg.warm', { name: p.name, team: o.names[p.side] }), p.say, (s2, s) => portrait(s2, s, p))));
+  }
   for (const rec of o.recent || []) { const d = readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').sort((a, c) => legacyScore(c) - legacyScore(a)).slice(0, 1)); if (d) for (const m of d.clips) segs.push(clipSeg(d.ch, m, labelOf(m, d.names), up(t('tv.pg.last')))); }
   if (o.names.length === 2) segs.push(fixed('anthem', PRE_ANTHEM, (scr, into, sec) => anthemCard(scr, into / PRE_ANTHEM, sec, o)));
   let at = 0; for (const g of segs) { g.t = at; at += g.dur; }
@@ -309,6 +314,13 @@ function portrait(scr, sec, p) {
   const n = String(p.num ?? ''); scr.text(n, 80 + sway - Math.round(textWidth(n, 3) / 2), 92, dark ? W : K, 3);
   bigHead(scr, 80 + sway, 50, p.animal || 'owl', 4, 1);
   scr.rect(0, 104, SW, 16, K); centred(scr, up(p.name).slice(0, 30), 108, W);
+}
+// the warm-up on the field: the game's own picture, the player's head in a box in the corner, the name and season under it
+function warmUp(scr, into, sec, field, p, team) {
+  try { field(scr, into); } catch { scr.fill(M); }
+  scr.rect(4, 70, 34, 34, K); scr.rect(5, 71, 32, 32, p.kit?.shirt === 'dark' ? S : H); bigHead(scr, 21, 92, p.animal || 'owl', 2, 1);
+  scr.rect(0, 104, SW, 16, K); scr.text(up(t('tv.pg.warmup')), 3, 106, H); const n = up(`${p.num != null ? `#${p.num} ` : ''}${p.name} - ${team}`).slice(0, 26); scr.text(n, SW - textWidth(n) - 3, 106, W);
+  centred(scr, up(p.say || '').slice(0, 38), 113, E);
 }
 // The anthem (PG-5): the crowd on its feet, the Paradise banner flying over the ground, both sides named either side
 function anthemCard(scr, k, sec, o) {

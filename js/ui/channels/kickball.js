@@ -12,7 +12,7 @@ import * as KB from '../../sport/kickball.js';
 import { TEAMS, ORDER } from '../../content/teams.js';
 import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
-import { commercial, anchors, hash, centred, studioShow, bottomLine } from './packing.js';
+import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
 import { sides, sprite, closeBack, drawAt, RUN, RUN_FRAMES, cycle, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn } from '../fieldcam.js';
@@ -322,6 +322,10 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
     // the winning run: the bench out to the plate to meet it, at once if nothing can stop it, else once it is in
     if (b.win && !b.replay) { const from = b.win.sure ? Math.max(0.6, b.win.t - 3) : b.win.t + 0.4;
       for (let n = 0; n < 7 && tt > from; n++) { const u = clamp((tt - from - n * 0.12) / 2.2, 0, 1), to = [4 + Math.cos(n * 0.9) * 6, -5 + Math.sin(n * 0.9) * 4], at = mid(dug, to, u); put(at[0], at[1], u < 1 ? step(sec, n) : bounce(n), facing(at[0], to), sd.small[kt], (n + 3) % 8, u < 1 ? [to[0] - dug[0], to[1] - dug[1]] : null); } }
+  } else if (b.move === 'celebrate') { // (PO-1: the winners out to the mound, jumping on each other; the others off to their dugout)
+    const w = b.team, u = clamp(k * 1.4, 0, 1);
+    ORDER.forEach((pos, n) => { const st = KB.STATION[pos], to = [Math.cos(n * 0.7) * 5, 30 + Math.sin(n * 0.7) * 4], at = mid(st, to, u); put(at[0], at[1], u < 1 ? step(sec, n) : bounce(n), facing(at[0], to), sd.small[w]); });
+    ORDER.forEach((pos, n) => { const st = KB.STATION[pos], at = mid(st, DUGOUT[1 - w], u * 0.8); put(at[0], at[1], u < 1 ? step(sec, n + 3) : 'stand', facing(at[0], DUGOUT[1 - w]), sd.small[1 - w]); });
   } else if (b.move === 'take') { stations(1, 8, clamp(k * 1.3, 0, 1), DUGOUT[1]); }
   else if (b.move === 'swap') { // one side jogs in, the other out
     const u = clamp(k * 1.2, 0, 1), was = ft, now = kt, tr = p ? tracks(p) : null, t1 = p ? p.end + 2.1 : 0; // (from where the last play left them)
@@ -570,9 +574,9 @@ function bar(scr, f, sd, sec, replay, callT) {
   if (!rp && wave(sec, 4, 0) > -0.5) scr.disc(BOX_X + 4, ty + 4, 1, W);
 }
 // the announcers at their desk, the field behind them bright and washed out, the players still to be made out
-function desk(scr, b, k, sec, sd, cast, line) {
+function desk(scr, b, k, sec, sd, cast, line, shot = null) {
   fieldView(scr, { ...b, move: b.move || null, kind: 'desk', e: null, pt: null }, k, sec, sd, cast, { still: true });
-  washOut(scr);
+  washOut(scr); if (shot) bigScreen(scr, sec, [], shot); // (the studio show: its clip on a big screen behind them, DK-5)
   anchors(scr, k * b.dur, sec, cast.desk, t('tv.bug').toUpperCase()); bottomLine(scr, line);
 }
 
@@ -591,7 +595,8 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
       else if (b.scene === 'close') closeUp(scr, b, k, sec, sd, cast);
       else if (b.scene === 'change') changeBeat(scr, b, k, sec, sd, cast);
       else if (b.scene === 'dugout') dugout(scr, b, k, sec, sd);
-      else if (b.scene === 'final') finalUp(scr, b, k, sec, sd);
+      else if (b.scene === 'final' && b.wide && k * b.dur < b.wide) fieldView(scr, { ...b, move: 'celebrate', kind: 'final', e: null, pt: null }, (k * b.dur) / b.wide, sec, sd, cast, { still: true });
+      else if (b.scene === 'final') { const d = b.dur - (b.wide || 0); finalUp(scr, { ...b, dur: d }, (k * b.dur - (b.wide || 0)) / d, sec, sd); }
       else if (b.scene === 'desk') desk(scr, b, k, sec, sd, cast, scoreLine(sd, b));
       else { // a card over the empty field: the two sides, a kicking order, the result
         fieldView(scr, { ...b, move: 'card', e: null }, k, sec, sd, cast, { still: true });
@@ -610,5 +615,5 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
 export function kickballStudio(seed) {
   let sd = null; const still = { kt: 0, rl: 8, on: [-1, -1, -1], hype: 0.3, cheer: -1, dur: 10 };
   return teamStudio(seed, TEAMS.length, (sd2, teams) => { const bc = KB.broadcast(KB.script(sd2, teams.map((team) => ({ p: 0.5, team })))); return { bc, clips: KB.highlights(bc), channel: (cut) => kickballChannel(cut, { teams }, { replay: true }) }; },
-    (scr, into, sec, line, cast, home) => { sd ||= people({ teams: home }); desk(scr, still, into / still.dur, sec, sd, cast, t(`tv.kb.studio.${line}`, deskNames(cast.desk))); });
+    (scr, into, sec, line, cast, home, shot) => { sd ||= people({ teams: home }); desk(scr, still, into / still.dur, sec, sd, cast, t(`tv.kb.studio.${line}`, deskNames(cast.desk)), shot); });
 }

@@ -747,7 +747,7 @@ export function broadcast(m) {
   // the end: the winners celebrating, then the announcers with the match's numbers (and the result); the post-game show
   // follows, from its commercial break
   const finale = t;
-  add('final', m.winner === 0 ? 8.5 : 5.5, { scene: 'final', team: m.winner, hype: 1, cheer: m.winner, home: m.winner === 0, call: { key: WON[m.end], team: m.winner } }); // (a home win: a bigger celebration, PO-3)
+  add('final', 2.5 + (m.winner === 0 ? 8.5 : 5.5), { scene: 'final', team: m.winner, hype: 1, cheer: m.winner, home: m.winner === 0, wide: 2.5, call: { key: WON[m.end], team: m.winner } }); // (a home win: a bigger celebration, PO-3)
   add('stats', STATS_SECS + 1.5, { scene: 'stats', title: m.end === 'pens' ? 'pens' : m.end === 'et' ? 'aet' : 'ft', stats: statsOf(m.ev), team: m.winner, hype: 0.5, cheer: m.winner, call: null });
   for (const b of beats) { b.t /= pace; b.dur /= pace; if (b.from != null && b.scene === 'recap') b.from /= pace; }
   return { beats, total: t / pace, finale: finale / pace, match: m, cast };

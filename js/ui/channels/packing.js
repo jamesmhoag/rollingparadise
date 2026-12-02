@@ -742,8 +742,8 @@ export function testCard(sport) {
 // announcers on the studio set between them, and the commercials: highlights, the desk, a break, the desk, highlights,
 // round and round. seed: which matches and which announcers.
 const ANNC = { skin: E, suit: M, legs: K, shoes: K, sleeve: M }; // (dark jackets, a white collar and a tie under the head)
-function studio(scr, s, sec, cast, line) {
-  studioSet(scr, s, sec, cast, t('tuner.packing').split(' '));
+function studio(scr, s, sec, cast, line, shot = null) {
+  studioSet(scr, s, sec, cast, t('tuner.packing').split(' '), shot);
   bottomLine(scr, t(`tv.studio.${line}`, { a: t(`packing.animal.${cast[0]}`), b: t(`packing.animal.${cast[1]}`) }));
 }
 // The studio set (docs/BOOKIE.md, DK-1 … DK-3): the back wall of screens, the show's big screen between the two at the
@@ -843,7 +843,9 @@ export function studioShow(rng, build, mark, desk) {
       const g = segs[lo], into = s - g.t;
       if (g.kind === 'hl') { g.ch.draw(scr, g.from + into); return mark(scr); }
       if (g.kind === 'ad') return commercial(scr, g, into / g.dur, sec);
-      desk(scr, into, sec, g.line);
+      // (the desk's big screen: the clip they are talking about, the one just shown or the next, looping, DK-5)
+      let c = null; for (let i = lo - 1; i >= 0 && !c; i--) if (segs[i].kind === 'hl') c = segs[i]; c ||= segs.find((x) => x.kind === 'hl');
+      desk(scr, into, sec, g.line, c ? (s2, s3) => c.ch.draw(s2, c.from + (s3 % Math.max(0.5, c.dur))) : null);
     },
   };
 }
@@ -862,6 +864,6 @@ export function studioChannel(seed) {
   };
   const show = studioShow(rng, ({ add, adBreak, talk }) => {
     for (let c = 0; c < 6; c++) { fill(3); for (const x of reel.splice(0, 3)) add(x); talk(); adBreak(); talk(); fill(2); for (const x of reel.splice(0, 2)) add(x); }
-  }, (scr) => { const h = t('tv.highlights').toUpperCase(); scr.rect(0, 0, textWidth(h) + 6, 9, K); scr.text(h, 3, 2, W); }, (scr, into, sec, line) => studio(scr, into, sec, cast, line));
+  }, (scr) => { const h = t('tv.highlights').toUpperCase(); scr.rect(0, 0, textWidth(h) + 6, 9, K); scr.text(h, 3, 2, W); }, (scr, into, sec, line, shot) => studio(scr, into, sec, cast, line, shot));
   return { ...show, cast };
 }

@@ -21,9 +21,10 @@ the tape, each side's key player warming up with their season, each side's last 
 opening with its commercials), the end of the game (PO-1 the camera holding back on the last of the action, PO-2 the
 stands emptying from the edges, PO-3 a home win's longer celebration with the home fans staying), and the stats sheet
 and player of the game in every post-game show (PO-4, PO-5, ST-1 … ST-6 including the races' laps led, cautions, pit
-stops, fastest lap, time, margins and quarters; MV-1 … MV-7), with players' season stats (ST-7). **Still to do:** DK-5
-(the studio shows' own desks putting the sport and players on their screens; they keep their words), and a warm-up
-drawn on the field (the key players are shown close up with their season instead).
+stops, fastest lap, time, margins and quarters; MV-1 … MV-7), with players' season stats (ST-7). All four studio shows now put their clips on the desk's big screen (DK-5); the pregame shows each key player's side
+warming up on the field (Globall's walk-out, Kickball's fielders running out, DribbleHoops' tip) with the player named
+under it, before the desk's close-up; Globall and Kickball end on a moving wide shot of the winners running together
+and celebrating (2.5 s) before the close-ups, which run 5.5 s (8.5 s after a home win).
 
 ## How it works (read before changing it)
 

@@ -2494,6 +2494,7 @@ export default {
   "tv.st.photo": "Photo finish",
   "tv.pg.vs": "v {b}",
   "tv.pg.warm": "{name} warming up for {team}.",
+  "tv.pg.warmup": "Warming up",
   "tv.pg.last": "Last time out",
   "tv.pg.anthem": "Please rise for the anthem",
   "tv.pg.tape": "Tale of the tape",

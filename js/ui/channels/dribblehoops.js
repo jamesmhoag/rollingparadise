@@ -13,7 +13,7 @@ import * as DH from '../../sport/dribblehoops.js';
 import { HOOPS } from '../../content/hoopteams.js';
 import { TUNING } from '../../content/tuning.js';
 import { bodyOf, rigOf, move, mix, ballIn, RELEASE } from '../hooper.js';
-import { commercial, anchors, hash, bottomLine } from './packing.js';
+import { commercial, anchors, hash, bottomLine, bigScreen } from './packing.js';
 import { sides, card, callTimes, preCard, callLine, deskNames } from './globall.js';
 import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid } from './teamgame.js';
 import { camera, onScreen, poly, line3 } from '../pix3d.js';
@@ -404,10 +404,10 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
 export function dribblehoopsStudio(seed) {
   let ch = null;
   return teamStudio(seed, HOOPS.length, (sd2, teams) => { const bc = DH.broadcast(DH.script(sd2, teams.map((team) => ({ p: 0.5, team })))); return { bc, clips: DH.highlights(bc), channel: (cut) => dribblehoopsChannel(cut, { teams }, { replay: true }) }; },
-    (scr, into, sec, line, cast, home) => {
+    (scr, into, sec, line, cast, home, shot) => {
       ch ||= people({ teams: home });
       const still = { scene: 'desk', kind: 'desk', q: 1, hype: 0.3, cheer: -1, dur: 10, p0: null, on: null, off: -1 }, sc = scene(still, 0, sec, ch, { ref: cast.ump, desk: cast.desk }, { empty: true });
-      paint(scr, cameraFor('court', { fx: 0 }), sc, still, sec, ch, null, 0); washOut(scr);
+      paint(scr, cameraFor('court', { fx: 0 }), sc, still, sec, ch, null, 0); washOut(scr); if (shot) bigScreen(scr, sec, [], shot); // (its clip on a big screen behind them, DK-5)
       anchors(scr, into, sec, cast.desk, t('tv.bug').toUpperCase()); bottomLine(scr, t(`tv.dh.studio.${line}`, deskNames(cast.desk)));
     });
 }
