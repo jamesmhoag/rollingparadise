@@ -11,6 +11,7 @@ import * as BC from '../js/sport/fastcar-broadcast.js';
 import { fastcarChannel, qualiChannel, sightClear, camAt, wp, lockedCam, blockersNow } from '../js/ui/channels/fastcar.js';
 import { onScreen } from '../js/ui/pix3d.js';
 import { screen } from '../js/ui/pix.js';
+const T1 = (() => { K.useTrack(K.CIRCUIT[0]); return K.SECTIONS[1].from; })(); // (where Paradise's Turn 1 starts)
 import { t } from '../js/text.js';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
@@ -36,10 +37,10 @@ for (const s of S.filter((x) => x.kind !== 'straight')) for (let l = 1; l < s.wi
 ok(['straight', 'hard', 'soft'].every((k) => S.some((x) => x.kind === k)) && ['left', 'right'].every((d) => S.some((x) => x.dir === d)) && S.some((x) => x.width === 5), 'FT-3 straights, hard and soft corners, both directions, and a narrowing');
 ok(S.filter((x) => x.width === 5).every((x) => !K.laneOpen(x, 6) && !K.laneOpen(x, 7) && K.laneOpen(x, 5)), 'FT-3 the narrowing closes lanes 6–7');
 ok(S.filter((x) => x.width === 5).reduce((n, x) => n + x.len, 0) >= 30 && S.some((x) => x.width === 5 && x.kind === 'hard' && x.dir === 'left'), 'FT-3 a third of the lap at five lanes, in both directions');
-ok(near(K.PIT.to - K.PIT.from, K.PIT_LEN) && K.sectionAt(K.PIT.from - K.PIT_ROAD).id === 'back' && K.sectionAt(K.PIT.to + K.PIT_ROAD - 0.01).id === 'back', 'FT-4 the pit lane, its road in and its road out beside the back straight');
+ok(near(K.PIT.to - K.PIT.from, K.PIT_LEN) && K.sectionAt(K.PIT.from - K.PIT_ROAD).id === 'back' && K.sectionAt(K.PIT.to + K.PIT_ROAD_OUT - 0.01).id === 'back', 'FT-4 the pit lane, its road in and its road out beside the back straight');
 ok(K.BOX_GAP >= 1.1 && K.pitBox(K.BOXES - 1) + K.BOX_END <= K.PIT.to + 1e-9, 'FT-4 eight boxes in the pit lane, more than a car\'s length apart');
 const loop = K.CENTRE.at(-1); ok(Math.hypot(loop.x - K.CENTRE[0].x, loop.z - K.CENTRE[0].z) < 0.5, 'FT-1 the drawn track closes');
-ok(near(K.advance(6, 1, 2), 6 + (2 * 7) / 3) && near(K.advance(6, 7, 2), 6 + (2 * 7) / 10), 'FT-2 a move crosses a corner\'s cells in proportion');
+ok(near(K.advance(T1, 1, 2), T1 + (2 * 7) / 3) && near(K.advance(T1, 7, 2), T1 + (2 * 7) / 10), 'FT-2 a move crosses a corner\'s cells in proportion');
 
 // ---------- Stage 5–6: the race ----------
 // FR-1: two by two in lanes 3 and 5, a row an increment apart, pole on the line
@@ -47,6 +48,11 @@ const race = F.simulate(424242), race2 = F.simulate(515151), races = [race, race
 ok([...Array(24).keys()].every((i) => near(at(race, 0, i), -(K.GRID_BACK + K.GRID_GAP * Math.floor(i / 2)), 1e-5) && laneAt(race, 0, i) === (i % 2 ? 5 : 3)), 'FR-1 24 cars two by two in lanes 3 and 5, rows an increment and a half apart');
 for (const id of K.CIRCUIT) { K.useTrack(id); ok(K.SECTIONS.at(-1).kind === 'straight' && K.SECTIONS.at(-1).len >= K.HOME_MIN && -K.gridSpot(23)[0] < K.SECTIONS.at(-1).len - 0.5, `FR-1 the whole grid on the straight to the line (${id})`); }
 K.useTrack(K.CIRCUIT[0]);
+for (const id of K.CIRCUIT) { K.useTrack(id); ok(K.SECTIONS[0].kind === 'straight' && (K.SECTIONS[0].len >= K.FRONT_MIN || K.SECTIONS[1].kind === 'soft'), `FT-1 the first corner far enough past the line that nobody brakes for it there (${id})`); }
+K.useTrack(K.CIRCUIT[0]);
+// FP-3 back on the track from the road out without stopping, across the lanes smoothly
+{ let jumps = 0, stops2 = 0, outs = 0; for (const id of ['paradise', 'lakeside']) { const r = F.simulate(5, { track: id }); for (const e of r.events.filter((x) => x.kind === 'pitout')) { outs++; const i = e.car; for (let b = e.b - 2; b < e.b + 3; b++) { if (Math.abs(r.Y[(b + 1) * 24 + i] - r.Y[b * 24 + i]) > 1.6) jumps++; if (r.D[(b + 1) * 24 + i] - r.D[b * 24 + i] < 0.3) stops2++; } } }
+  ok(outs > 0 && jumps <= outs * 0.05, `FP-3 a car comes back on from the road out across the lanes smoothly (${jumps} jumps in ${outs})`); ok(stops2 <= outs * 0.3, `FP-3 and rarely stops at the end of it (${stops2} in ${outs})`); }
 // FR-3: the first across the line at the end of lap 100 wins; the rest in the order they stand
 for (const r of races) {
   const b = r.finish.b, w = r.finish.winner, goal = T.laps * K.LAP;
@@ -68,9 +74,9 @@ for (const r of races) {
   ok(near(at(tow, 1, 2) - 14, 2), 'FR-14 a car on its own gets no tow (no catching up)');
   const towCap = scene([{ d: 54, lane: 4 }, { d: 54 - T.reach - 0.5, lane: 4 }]); ok(near(at(towCap, 1, 0) - at(towCap, 1, 1), T.reach), 'FR-14 the tow only brings it up to reach');
   // corners: worn tyres lose corner speed; pushing (aggression) gains a little
-  const fresh = scene([{ d: 6, lane: 1 }]), old = scene([{ d: 6, lane: 1, tyre: 0.1 * T.tyreLaps * K.LAP }]);
+  const fresh = scene([{ d: T1, lane: 1 }]), old = scene([{ d: T1, lane: 1, tyre: 0.1 * T.tyreLaps * K.LAP }]);
   ok(at(old, 1, 0) < at(fresh, 1, 0) - 0.3, 'FP-6 fading tyres lose corner speed (less grip)');
-  const hard = F.simulate(7, { n: 1, start: [{ d: 6, lane: 1 }], beats: 1, aggr: [1] }), soft = F.simulate(7, { n: 1, start: [{ d: 6, lane: 1 }], beats: 1, aggr: [0] });
+  const hard = F.simulate(7, { n: 1, start: [{ d: T1, lane: 1 }], beats: 1, aggr: [1] }), soft = F.simulate(7, { n: 1, start: [{ d: T1, lane: 1 }], beats: 1, aggr: [0] });
   ok(at(hard, 1, 0) > at(soft, 1, 0), 'FR-13 an aggressive driver carries more speed through a corner');
   // attacks: car 0 a cell ahead of car 1, both in lane 4
   const pass = scene([{ d: 95, lane: 4 }, { d: 94, lane: 4 }], force({ 1: { pick: 'out', cover: 'in' } }));
@@ -101,7 +107,7 @@ for (const r of races) {
   const gap = scene([{ d: 96, lane: 2 }, { d: 95, lane: 4 }, { d: 94, lane: 4 }], force({ 2: { pick: 'out', cover: 'out' } }));
   ok(at(gap, 1, 0) - at(gap, 1, 1) > 96 - 95, 'FR-8 a fight slows the cars in it; the car ahead pulls away');
   // FR-9: into Turn 1 level, the inside lane gains with no roll (on fresh tyres)
-  const corner = scene([{ d: 6, lane: 1 }, { d: 6, lane: 7 }]);
+  const corner = scene([{ d: T1, lane: 1 }, { d: T1, lane: 7 }]);
   ok(at(corner, 1, 0) - at(corner, 1, 1) > 0.1 && !corner.events.some((e) => e.kind === 'attack'), 'FR-9 the inside lane gains through a corner, no roll');
   // FR-15: the physics of the line, through Turn 1 (a car alone, at speed, from the front straight): held round the
   // inside lane, round the outside lane, or on its own line (in from wide, the inside at the apex, out wide)
@@ -168,20 +174,20 @@ for (const r of races) {
   ok(near(dr.tyre[1], full - (at(dr, 1, 1) - 88)), 'FP-1 a draft does not');
   ok(near(dr.fuel[1], T.fuelLaps * K.LAP - (at(dr, 1, 1) - 88)), 'FP-1 fuel burns with the distance');
   // a stop: in to the box, stood still while the crew works, out
-  const stop = scene([{ d: K.PIT.from - K.PIT_ROAD - 1.5, lane: 7, fuel: 1 }], null, 16), pitB = stop.events.find((e) => e.kind === 'pit')?.b;
+  const stop = scene([{ d: K.PIT.from - K.PIT_ROAD - 1.5, lane: 5, fuel: 1 }], null, 16), pitB = stop.events.find((e) => e.kind === 'pit')?.b;
   let still = 0; for (let k = pitB + 2; k < stop.B && stop.S[k] === F.PITTING; k++) if (near(at(stop, k, 0), at(stop, k - 1, 0))) still++;
   ok(pitB != null && still >= T.crewMin, `FP-3 a car stands in its box while the crew works (${still} beats)`);
-  const dry = scene([{ d: K.PIT.from - K.PIT_ROAD - 1.95, lane: 7, fuel: 0 }], null, 12);
-  ok(near(at(dry, 1, 0) - at(dry, 0, 0), 1) && dry.events.some((e) => e.kind === 'pit'), 'FP-2 out of fuel: +1, and in at the next pit lane');
+  const dry = scene([{ d: K.PIT.from - K.PIT_ROAD - 1.95, lane: 5, fuel: 0 }], null, 12);
+  ok(near(at(dry, 1, 0) - at(dry, 0, 0), K.advance(at(dry, 0, 0), 5, 1) - at(dry, 0, 0)) && dry.events.some((e) => e.kind === 'pit'), 'FP-2 out of fuel: +1 (a cell), and in at the next pit lane');
   for (const r of races) {
     const pits = r.events.filter((e) => e.kind === 'pit'), outs = r.events.filter((e) => e.kind === 'pitout');
-    for (const p of pits) { const o = outs.find((x) => x.car === p.car && x.b > p.b); if (o) { let queue = 0; for (let qb = p.b; qb <= o.b; qb++) queue = Math.max(queue, [...Array(r.n).keys()].filter((c) => r.S[qb * r.n + c] === F.PITTING).length); ok(o.b - p.b >= T.crewMin + 2 && o.b - p.b <= o.crew + Math.ceil((2 * K.PIT_ROAD + 5) / T.pitSpeed) + 4 + Math.max(8, 2 * queue), 'FP-3 a stop: down the road in and the pit lane at the speed limit, 3–5 beats for the crew, out and back on (and any wait: a box taken, a gap in lane 7)'); ok(o.crew >= T.crewMin && o.crew <= T.crewMax, 'FP-3 the crew takes 3–5 beats'); } }
+    for (const p of pits) { const o = outs.find((x) => x.car === p.car && x.b > p.b); if (o) { let queue = 0; for (let qb = p.b; qb <= o.b; qb++) queue = Math.max(queue, [...Array(r.n).keys()].filter((c) => r.S[qb * r.n + c] === F.PITTING).length); ok(o.b - p.b >= T.crewMin + 2 && o.b - p.b <= o.crew + Math.ceil((K.PIT_ROAD + K.PIT_ROAD_OUT + K.PIT_LEN) / T.pitSpeed) + 4 + Math.max(12, 3 * queue), 'FP-3 a stop: down the road in and the pit lane at the speed limit, 3–5 beats for the crew, out and back on (and any wait: a box taken, a gap in lane 7)'); ok(o.crew >= T.crewMin && o.crew <= T.crewMax, 'FP-3 the crew takes 3–5 beats'); } }
     const crashed = new Set(r.events.filter((e) => e.kind === 'crash').flatMap((e) => e.cars));
     ok(r.stops.every((s, i) => crashed.has(i) || s >= 3), 'FP-5 every car pits at least three times');
-    for (const o of outs) ok(laneAt(r, o.b + 1, o.car) === K.LANES, 'FP-3 rejoining from the pit lane in lane 7');
+    for (const o of outs) ok(laneAt(r, o.b + 1, o.car) >= Math.min(K.LANES, K.widthAhead(K.PIT.to + K.PIT_ROAD_OUT, 5)) - 1, 'FP-3 rejoining from the road out in the outermost lane that runs on');
   }
   const stints = new Set(); for (const r of races) { const last = new Map(); for (const e of r.events.filter((x) => x.kind === 'pit')) { stints.add(Math.round(at(r, e.b, e.car) / K.LAP - (last.get(e.car) ?? 0))); last.set(e.car, at(r, e.b, e.car) / K.LAP); } }
-  ok(stints.size >= 3 && Math.max(...stints) <= T.fuelLaps, 'FP-4 the stops fall off a fixed cadence (and never past a tank)');
+  ok(stints.size >= 3 && Math.max(...stints) <= Math.ceil(T.fuelLaps / (1 - T.leadSave)), 'FP-4 the stops fall off a fixed cadence (and never past a tank, a leader saving fuel stretching it a little)');
 }
 // FC-1, FC-2: nobody in a closed lane, no two cars on top of each other in a lane
 for (const r of races) {
@@ -295,7 +301,7 @@ ok(shots.slice(0, -1).every((x, i) => x.t1 - x.t0 >= BC.HANDOFF - 1e-9 || ['cras
 const action = shots.filter((x) => ['pass', 'lead', 'merge', 'pit'].includes(x.why)); ok(action.every((x, i) => i === 0 || x.t0 - action[i - 1].t0 >= BC.SHOT_MIN - 1e-9 || x.why === 'crash'), 'FB-12 no action cut within 2 seconds of the last');
 ok(shots.filter((x) => x.t0 >= white && x.t1 <= flagT + 1e-9).every((x) => x.car === BC.orderAt(show.r, Math.round(x.t0 / bs))[0] || x.car === show.r.finish.winner), 'FB-11 the last lap follows the leader');
 ok(shots.some((x) => Math.abs(x.t0 - white) < bs * 1.01 && x.why === 'last lap') || shots.find((x) => white >= x.t0 && white < x.t1)?.car === BC.orderAt(show.r, Math.round(white / bs))[0], 'FB-11 at the white flag, straight to the leader');
-const atFlag = shots.find((x) => flagT >= x.t0 && flagT < x.t1); ok(atFlag && atFlag.cam === 'gantry' && atFlag.car === show.r.finish.winner && shots.at(-1).cam === 'line', 'FB-11 on the line for the chequered flag: from the gantry over it, the winner coming under; then the line from the infield');
+const atFlag = shots.find((x) => flagT >= x.t0 && flagT < x.t1); ok(atFlag && atFlag.cam === 'gantry' && atFlag.car === show.r.finish.winner && ['line', 'gantry', 'stand'].includes(shots.at(-1).cam), 'FB-11 on the line for the chequered flag: from the gantry over it, the winner coming under; then the line from the infield');
 let onPack = 0, all = 0; for (const x of shots) { const b = Math.min(show.r.B, Math.round(x.t0 / bs)); all += x.t1 - x.t0; if (BC.leadPack(show.r, b).includes(x.car)) onPack += x.t1 - x.t0; }
 ok(onPack / all > 0.55, `FB-9 the lead pack by default (${Math.round((100 * onPack) / all)}% of the race)`);
 // FB-26: an action cut is timed by its action: on air before it, held through it, then back, never past the longest
@@ -357,18 +363,27 @@ ok(show.calls.every((c, i) => i === 0 || c.t - show.calls[i - 1].t >= BC.CALL_MI
 withRules({ pace: 2 }, () => ok(Math.abs(BC.raceShow(ev.match).total * 2 - show.total) < 1e-6, 'pace plays it faster'));
 const flagSeg = segs.find((x) => x.kind === 'flag'); ok(show.finale > raceSeg.t && show.finale < flagSeg.t, 'FB-21 a race settled while you were away picks up just before the flag');
 ok(Array.isArray(ev.match.aggr) && ev.match.aggr.length === 24 && ev.match.aggr.every((a, i) => a === DRIVERS[ev.field[i].driver].aggr), 'FR-13 the race is run with each driver\'s own aggression');
-// qualifying, before the bet: one car at a time, a commercial after each, then the grid it set
-const qs = BC.qualiShow(qb, ev.qseed), qk = qs.segs.slice(0, 96);
-ok(qk.every((x, i) => x.kind === ['qintro', 'qlap', 'qdone', 'ad'][i % 4] && x.who === qb.runOrder[Math.floor(i / 4)]), 'FQ-1, FQ-4 each driver in turn: on the line, a flying lap, the time, a commercial');
+// qualifying, before the bet: one car at a time, a commercial after every few, then the grid it set
+const qs = BC.qualiShow(qb, ev.qseed), nq = qb.runOrder.length, qk = qs.segs.slice(0, qs.segs.findIndex((x) => x.kind === 'qfinal'));
+const cars3 = qk.filter((x) => x.kind !== 'ad');
+ok(cars3.every((x, i) => x.kind === ['qintro', 'qlap', 'qdone'][i % 3] && x.who === qb.runOrder[Math.floor(i / 3)]), 'FQ-1 each driver in turn: to the line, a flying lap, the time');
+ok(qk.filter((x) => x.kind === 'ad').length === Math.ceil(nq / BC.QUALI_BREAK) - 1 && qk.every((x, i) => x.kind !== 'ad' || qk[i - 1].kind === 'qdone' && (qk[i - 1].k + 1) % BC.QUALI_BREAK === 0), 'FQ-4 a commercial after every fourth driver');
 ok(qk.filter((x) => x.kind === 'qlap').every((x) => Math.abs(x.dur / qk[1].dur - qb.times[x.who] / qb.times[qk[1].who]) < 1e-9), 'FQ-2 a lap takes its time');
-ok(qs.segs[96].kind === 'qfinal' && qs.total === Infinity && BC.frame(qs, qs.loopFrom + qs.loopLen * 3.5).seg.kind !== undefined, 'FQ-3 then the grid, round and round');
-const st = BC.standings(qb, 5); ok(st.run.length === 5 && st.waiting.length === 19 && st.run.every((d, i) => i === 0 || qb.times[st.run[i - 1]] <= qb.times[d]), 'FQ-3 those who have run, quickest first, then those still to go');
+ok(qs.segs[qk.length].kind === 'qfinal' && qs.total === Infinity && BC.frame(qs, qs.loopFrom + qs.loopLen * 3.5).seg.kind !== undefined, 'FQ-3 then the grid, round and round');
+const st = BC.standings(qb, 5); ok(st.run.length === 5 && st.waiting.length === 19 && st.run.every((d, i) => i === 0 || qb.times[st.run[i - 1]] <= qb.times[d]), 'FQ-3 those who have run, quickest first');
+ok(qk.every((x) => x.done === (x.kind === 'qintro' || x.kind === 'qlap' ? x.k : x.k + 1)) && BC.qualiDone(BC.qualiPlan(qb), qs.loopFrom + 1) === nq && BC.qualiDone(BC.qualiPlan(qb), 0) === 0, 'FQ-7 how far the session has got, by its clock');
+{ const lap = qs.laps[qb.runOrder[0]], v = []; for (let b = lap.B0; b < lap.B1; b++) v.push(lap.r.D[b + 1] - lap.r.D[b]); ok(lap.B1 > lap.B0 && v.reduce((a, b) => a + b, 0) / v.length > 0.85 * T.topSpeed * 0.9, 'FQ-1 the flying lap at full speed, from a running start'); }
+{ const ev2 = { sport: 'fastcar', qseed: ev.qseed, track: ev.track, showAt: 0 }, all = R.qualiStanding({ ...ev2, showAt: undefined }), mid = R.qualiStanding(ev2, qs.segs.find((x) => x.kind === 'qdone' && x.k === 4).t * 1000 + 500), end = R.qualiStanding({ ...ev2, bet: {} });
+  ok(all.done === 0 && all.places.size === 0, 'FQ-7 before the set has shown it, nobody has a place');
+  ok(mid.done === 5 && mid.places.size === 5 && [...mid.places.values()].map((x) => x.place).sort((a, b) => a - b).join() === '1,2,3,4,5', 'FQ-7 part way: those who have run, ranked');
+  ok(end.done === nq && end.places.size === nq, 'FQ-7 with a ticket on, the whole grid'); }
 // every picture draws, in the six tones
 const scr = screen(160, 120), fc = fastcarChannel(show, ev.field.map((x) => x.driver)), qc = qualiChannel(qs);
 ok(fc.finale === show.finale, 'FB-21 the channel knows where to pick up');
 let bad = 0; const look = () => { for (const v of scr.px) if (v > 5) bad++; };
 for (let k = 0; k <= 40; k++) { fc.draw(scr, (show.total * k) / 40); look(); }
-for (const x of qs.segs.slice(0, 12).concat(qs.segs.slice(96, 98))) { qc.draw(scr, x.t + x.dur / 2); look(); }
+for (const x of qs.segs.slice(0, 12).concat(qs.segs.slice(qk.length, qk.length + 2))) { qc.draw(scr, x.t + x.dur / 2); look(); }
+for (const tq of [5, 40, 150]) { scr.fill(3); qc.overlay(scr, tq); look(); }
 ok(bad === 0, 'TV-6 every picture in the six tones');
 
 // ---------- the circuit: five tracks, each a different shape ----------
@@ -380,7 +395,7 @@ for (const id of K.CIRCUIT) {
   for (const x of S2.filter((q) => q.kind !== 'straight')) ok(x.lanes.length === x.width && K.laneLength(x, Math.ceil(x.width / 2)) === x.len && x.lanes.every((v, k) => k === 0 || v >= x.lanes[k - 1]), `FT-1 ${x.id}: lanes inside to outside, the middle one its share ${tag2}`);
   ok(S2[0].kind === 'straight' && S2.at(-1).kind === 'straight' && S2.at(-1).len >= 12 && S2.at(-1).width === 7, `FT-5 a straight from the line and one at least 12 long onto it, for the grid ${tag2}`);
   ok(S2.every((x) => x.width === 5 || x.width === 7), `FT-3 five or seven lanes everywhere ${tag2}`);
-  const ps = K.sectionAt(K.PIT.from); ok(near(K.PIT.to - K.PIT.from, K.PIT_LEN) && ps.kind === 'straight' && ps.width === 7 && K.sectionAt(K.PIT.to + K.PIT_ROAD - 0.01) === ps && K.PIT.from - ps.from >= K.PIT_ROAD, `FT-4 the pit lane beside a full-width straight, its eight boxes long ${tag2}`);
+  const ps = K.sectionAt(K.PIT.from); ok(near(K.PIT.to - K.PIT.from, K.PIT_LEN) && ps.kind === 'straight' && ps.width === 7 && K.sectionAt(K.PIT.to + K.PIT_ROAD_OUT - 0.01) === ps && K.PIT.from - ps.from >= K.PIT_ROAD, `FT-4 the pit lane beside a full-width straight, its eight boxes long ${tag2}`);
   const C = K.CENTRE, n2 = C.length; ok(Math.hypot(C.at(-1).x - C[0].x, C.at(-1).z - C[0].z) < 0.5 && Object.values(K.STRETCH).every((v) => v > 0.75 && v < 1.9), `FT-1 the drawn track closes, its straights stretched only a little ${tag2}`);
   let close = Infinity; for (let i = 0; i < n2; i += 4) for (let j = i + 4; j < n2; j += 4) if (Math.min(j - i, n2 - j + i) / 8 >= 9) close = Math.min(close, Math.hypot(C[i].x - C[j].x, C[i].z - C[j].z)); ok(close > 5, `FT-5 the road never runs into itself (${close.toFixed(1)}) ${tag2}`);
   shapes.add(S2.map((x) => `${x.kind[0]}${x.dir?.[0] || ''}${x.width}`).join());

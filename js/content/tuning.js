@@ -329,6 +329,8 @@ export const TUNING = {
     holdMax: 28, // most
     counterBoot: 0.6, // chance a goalkeeper who catches a shot off a fast break boots it at once three quarters of the way up the field
     breakSecs: 60, // a shot this soon (match seconds) after winning the ball in their own half is off a fast break
+    pressRoom: 10, // a defender this near (units) is closing on an unmarked carrier …
+    spacePass: 0.6, // … and with a man in space, the chance he gives it to him rather than run on into the mark
     yellowTackle: 0.06, // chance a tackle is a foul worth a yellow card (a free kick to the side fouled)
     yellowPoke: 0.015, // … a poke
     straightRed: 0.02, // share of those tackles worth a straight red instead
@@ -368,7 +370,7 @@ export const TUNING = {
     puntWin: 0.5, // chance the punting side wins the punt where it lands
     penMiss: 0.1, // chance a penalty misses
     penSave: 1 / 6, // chance a penalty on target is saved
-    restGoal: 80, // match seconds after a goal before the kick-off (the reaction, the celebration, the replay)
+    restGoal: 100, // match seconds after a goal before the kick-off (the reaction, the celebration, the replays)
     restShot: 21, // … after a shot (a miss again from behind the net, the reaction)
     pace: 1, // playback speed of the broadcast
     // the odds (run.js, globallPrice): from form and the records

@@ -30,22 +30,26 @@ const HI_OFF = 0.8, HI_Y = 2.6, hi = (id, p, side, from, to) => ({ ...cam(id, p,
 export const GANTRY_Y = 2.4, gantry = () => ({ ...cam('gantry', 0, 0, 0, GANTRY_Y, 91, 0.6, true), close: true, line: true });
 // The grid: two columns of twelve behind the line (pole on the right, lane 3; lane 5 beside it), a row every GRID_GAP
 // increments, pole's nose on the line. → where the car on grid slot k (0: pole) starts: [progress, lane]
-export const GRID_GAP = 1.5, GRID_BACK = 0.5, GRID_ROWS = 12, HOME_MIN = 18;
+export const GRID_GAP = 1.5, GRID_BACK = 0.5, GRID_ROWS = 12, HOME_MIN = 18, FRONT_MIN = 8;
 export const gridSpot = (k) => [-(GRID_BACK + GRID_GAP * Math.floor(k / 2)), k % 2 ? 5 : 3];
 // The pit lane: eight boxes down it, each shared by three teams (car i's: i mod 8), BOX_GAP apart, with room at
 // each end; PIT_LEN long.
+export const PIT_ROAD = 2.5, PIT_ROAD_OUT = 3.5, PIT_FAST = 8.05, PIT_BOX = 9.3; // (the road out longer than the road in: a car picks up speed down it and comes across the lanes)
 export const BOXES = 8, BOX_GAP = 1.15, BOX_END = 0.55, PIT_LEN = BOX_END * 2 + BOX_GAP * (BOXES - 1);
 // A track as laid out (in TRACKS) with its line moved forward so the whole grid stands on the straight to it (HOME_MIN
 // long at least): grid.shift increments of the straight from the line become the end of the home straight, and
 // grid.take: increments taken from other straights (where the line alone cannot move far enough) and added to it.
+// grid.front: increments taken from other straights and added to the straight after the line, so the first corner is
+// far enough on (FRONT_MIN) that nobody is braking for it at the line.
 // Everything placed by progress (stands, boards, the bridge, the cameras) stays where it stood in the world, moved to
 // its new progress; things that belong to the line (line: true: the main grandstand, the cameras on it) move with it.
 // The pit lane is given at its new place (from; PIT_LEN long).
 function regrid(def) {
-  const g = def.grid || {}, k = g.shift || 0, take = g.take || {}, secs = def.sections.map((x) => ({ ...x }));
+  const g = def.grid || {}, k = g.shift || 0, take = g.take || {}, fore = g.front || {}, secs = def.sections.map((x) => ({ ...x }));
   const olds = []; { let at = 0; for (const x of secs) { olds.push({ id: x.id, from: at, len: x.len }); at += x.len; } }
-  const front = secs[0], home = secs.at(-1), extra = Object.values(take).reduce((a, b) => a + b, 0);
-  front.len -= k; home.len += k + extra; for (const [id, amt] of Object.entries(take)) secs.find((x) => x.id === id).len -= amt;
+  const front = secs[0], home = secs.at(-1), sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  front.len += sum(fore) - k; home.len += k + sum(take);
+  for (const [id, amt] of [...Object.entries(take), ...Object.entries(fore)]) secs.find((x) => x.id === id).len -= amt;
   const news = []; { let at = 0; for (const x of secs) { news.push({ from: at, len: x.len }); at += x.len; } }
   const map = (p0) => {
     const turns = Math.floor(p0 / LAP), p = p0 - turns * LAP;
@@ -55,8 +59,9 @@ function regrid(def) {
     return nw.from + u * (j === olds.length - 1 ? nw.len - k : nw.len) + turns * LAP;
   };
   const span = (a, b) => { const x = map(a), y = map(b); return [x, y < x - 1e-9 ? y + LAP : y]; };
-  const cams = def.cameras.map((c) => { if (c.line) return c.id === 'line' ? { ...c, p: map(c.p) % LAP } : c; const [a, b] = span(c.cover[0], c.cover[1]); return { ...c, p: map(c.p) % LAP, cover: [a % LAP, b % LAP] }; }).filter((c) => c.id !== 'pits'); // (the line's own camera stands where it stood, still on the line)
-  const from = def.pit.from, pit = { from, to: from + PIT_LEN };
+  const cams = def.cameras.map((c) => { if (c.line) return c.id === 'line' ? { ...c, p: map(c.p) % LAP, cover: [c.cover[0], Math.max(c.cover[1], news[0].len + 1.5)] } : c; /* (the line's camera on down the straight after it, to the first corner) */ const [a, b] = span(c.cover[0], c.cover[1]); return { ...c, p: map(c.p) % LAP, cover: [a % LAP, b % LAP] }; }).filter((c) => c.id !== 'pits'); // (the line's own camera stands where it stood, still on the line)
+  // (the pit lane on its straight, a little nearer the start of it than the end: more room to come back on)
+  const ps = news[secs.findIndex((x) => x.id === def.pit.on)], from = Math.round((ps.from + PIT_ROAD + Math.max(0.6, (ps.len - PIT_LEN - PIT_ROAD - PIT_ROAD_OUT) * 0.3)) * 10) / 10, pit = { from, to: from + PIT_LEN };
   cams.push(cam('pits', pit.to + 1, -1, 2.6, 1.2, from - 3, pit.to + 3));
   const out = { ...def, sections: secs, pit, cameras: cams };
   if (def.stands) out.stands = def.stands.map((x) => { if (x.line) return x; const [a, b] = span(x.from, x.to); return { ...x, from: a, to: b }; });
@@ -64,9 +69,9 @@ function regrid(def) {
   if (def.bridge) out.bridge = { ...def.bridge, p: map(def.bridge.p) % LAP };
   return out;
 }
-export const TRACKS = [
+export const LAYOUTS = [
   { // a road course, mostly right-handers, clockwise
-    id: 'paradise', close: ['front', 'back'], pit: { from: 45.5 }, grid: { shift: 6 },
+    id: 'paradise', close: ['chute', 'home'], pit: { on: 'back' }, grid: { shift: 6, front: { back: 3, neck: 3 } },
     sections: [
       S('front', 12),
       C('t1', 7, 'hard', 'right', 120, hard7),
@@ -100,7 +105,7 @@ export const TRACKS = [
     ],
   },
   { // a tri-oval: three long sweeping right-handers, full width all the way round, flat out in the draft
-    id: 'sunset', close: ['back', 'run'], pit: { from: 29.5 }, grid: { shift: 4 },
+    id: 'sunset', close: ['back', 'run'], pit: { on: 'back' }, grid: { shift: 4 }, // (its first corner a long sweeper: nobody brakes for it at the line)
     sections: [
       S('front', 8),
       C('t1', 20, 'soft', 'right', 160, [17, 18, 19, 20, 21, 22, 23]),
@@ -125,7 +130,7 @@ export const TRACKS = [
     ],
   },
   { // a street circuit: square corners round the blocks, narrow but for the harbour front and the start
-    id: 'neon', close: ['harbour', 'avenue'], pit: { from: 31 }, grid: { shift: 2, take: { harbour: 4 } },
+    id: 'neon', close: ['harbour', 'avenue'], pit: { on: 'harbour' }, grid: { shift: 2, take: { harbour: 4 }, front: { avenue: 1, alley: 2, cross: 3 } },
     sections: [
       S('front', 6),
       C('t1', 5, 'hard', 'right', 90, hard5(5), 5),
@@ -148,14 +153,14 @@ export const TRACKS = [
       cam('harbour', 23.5, -1, 1.8, 0.45, 27.5, 40.5),
       cam('harbour2', 56.5, -1, 8, 3.5, 39.5, 52.5),
       cam('alley', 47.5, -1, 2.6, 0.45, 51.5, 64.5),
-      cam('cross', 61.5, -1, 8, 2.5, 63.5, 75.5),
+      cam('cross', 61.5, -1, 4, 3, 63.5, 75.5),
       cam('t6', 70.5, 1, 1.2, 0.45, 74.5, 92.5),
       cam('pits', 43, -1, 2.6, 1.2, 34, 46),
       hi('t2top', 30, -1, 19.5, 30.5), hi('t3top', 60, -1, 49.5, 60.5), ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
     ],
   },
   { // anticlockwise round a lake: left-handers, a chicane, the esses
-    id: 'lakeside', close: ['back', 'drop'], pit: { from: 41 }, grid: { shift: 2, take: { drop: 2, shore: 2 } },
+    id: 'lakeside', close: ['back', 'drop'], pit: { on: 'back' }, grid: { shift: 2, take: { drop: 2, shore: 2 }, front: { shore: 2, back: 1, drop: 2 } },
     sections: [
       S('front', 6),
       C('t1', 7, 'hard', 'left', 80, hard7),
@@ -177,7 +182,7 @@ export const TRACKS = [
       cam('shore', 35.5, 1, 4, 2.5, 19.5, 31.5),
       cam('t2', 45.5, 1, 2.6, 0.45, 30.5, 41.5),
       cam('back', 36.5, 1, 2.5, 2.5, 40.5, 53.5),
-      cam('t3', 68.5, 1, 2.6, 0.45, 52.5, 64.5),
+      cam('t3', 68.5, 1, 1.6, 2, 52.5, 64.5),
       cam('drop', 78.5, -1, 8, 3.5, 63.5, 75.5),
       cam('t4', 83.5, 1, 4, 5, 74.5, 92.5),
       cam('pits', 53, -1, 2.6, 1.2, 44, 56),
@@ -185,7 +190,7 @@ export const TRACKS = [
     ],
   },
   { // long straights through a canyon: a flat-out kink, a tight hairpin and a long sweeper back
-    id: 'canyon', close: ['home', 'canyon'], pit: { from: 50 }, grid: { shift: 5 },
+    id: 'canyon', close: ['home', 'canyon'], pit: { on: 'canyon' }, grid: { shift: 5 },
     sections: [
       S('front', 13),
       C('t1', 7, 'hard', 'right', 80, hard7),
@@ -211,14 +216,15 @@ export const TRACKS = [
       hi('t1top', 23, -1, 12.5, 23.5), hi('hairpintop', 49, -1, 38.5, 49.5), ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
     ],
   },
-].map(regrid);
+];
+export const TRACKS = LAYOUTS.map(regrid);
+export { regrid };
 export const CIRCUIT = TRACKS.map((x) => x.id);
 // the track in use (useTrack()): everything below reads it
 export let TRACK, SECTIONS, PIT;
 // The pit lane's road, beside the track on the left: a road in (PIT_ROAD increments before the pit lane, off lane 7)
 // and a road out (as long, back onto lane 7), and in the pit lane two lanes, across the road as lane numbers past lane
 // 7 (beyond the pit wall): the fast lane cars drive down, and the boxes beside it where they stop.
-export const PIT_ROAD = 2.5, PIT_FAST = 8.05, PIT_BOX = 9.3;
 // car i's box (BOXES of them down the pit lane, each shared by three teams)
 export const pitBox = (i) => PIT.from + BOX_END + (i % BOXES) * BOX_GAP;
 export const wrap = (p) => ((p % LAP) + LAP) % LAP;

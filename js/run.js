@@ -9,6 +9,7 @@ import { t as tx } from './text.js';
 import { script as scriptPacking, packHit, PACK_MARKETS, covers } from './sport/packing.js';
 import * as LN from './sport/lines.js';
 import * as FC from './sport/fastcar.js';
+import { qualiPlan, qualiDone } from './sport/fastcar-broadcast.js';
 import { statsOf as sheetOf, addSeason, keyPlayers as keyOf } from './sport/stats.js';
 import * as GL from './sport/globall.js';
 import { CLUBS } from './content/clubs.js';
@@ -786,6 +787,17 @@ function fastcarField(run, floor) {
   const known = Math.round(q.grid.reduce((t, dr) => t + driverStats(DRIVERS[dr].name).starts, 0) / n), vig = marginOf({ n, known }); // (the field's average career starts: how well the House knows them)
   const field = q.grid.map((dr, k) => { const d = DRIVERS[dr], mk = Object.fromEntries(FC.MARKET_IDS.map((m) => [m, offer(pr[k][m], FC.realChance(pr[k][m], m, n), true, n, { vig, N: 600 })])); return { name: d.name, driver: dr, num: d.num, animal: d.animal, grid: k, time: q.times[dr], p: pr[k].win, win: mk.win.real, mk }; });
   return { field, qseed, track, forms: Object.fromEntries(drivers.map((d) => [d.name, d.form])) };
+}
+// How far FastCar's qualifying has got on the Book's set (it runs from when the set first showed it, never stopped:
+// docs/FASTCAR.md FQ-6, FQ-7): { done: how many have their time, n, places: driver → { place, time } for those who do }.
+// Before the set has shown it, nobody; with a ticket on, or once it is over, everyone.
+const QPLANS = new Map();
+export function qualiStanding(ev, now = Date.now()) {
+  if (ev.sport !== 'fastcar' || ev.qseed == null) return null;
+  const q = fastcarQuali(ev), n = q.runOrder.length, key = `${ev.qseed}:${ev.track}`; let plan = QPLANS.get(key); if (!plan) { plan = qualiPlan(q); QPLANS.set(key, plan); }
+  const done = ev.bet || ev.done ? n : ev.showAt == null ? 0 : qualiDone(plan, Math.max(0, (now - ev.showAt) / 1000));
+  const ran = q.runOrder.slice(0, done).sort((a, b) => q.times[a] - q.times[b] || a - b), places = new Map(ran.map((dr, k) => [dr, { place: k + 1, time: q.times[dr] }]));
+  return { done, n, places, runOrder: q.runOrder };
 }
 export const fastcarQuali = (ev) => FC.qualify(ev.qseed, DRIVERS.map((d) => ({ ...d, form: ev.forms?.[d.name] ?? driverStats(d.name).form })), ev.track);
 // a race counted: a start for everyone, a win for the winner, podiums for the top three, form up or down
