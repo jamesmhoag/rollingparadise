@@ -183,7 +183,7 @@ const short = (s) => String(s).toUpperCase().slice(0, 18);
 function callText(call, sd) {
   if (!call) return '';
   const club = sd.c[call.team ?? 0], p = call.who != null && call.who >= 0 ? club.squad[call.who] : null;
-  return t(call.key, { name: p ? p.name : '', team: club.name, code: club.code });
+  return t(call.key, { name: p ? p.name : '', team: club.name, code: club.code, n: call.n });
 }
 
 // ---------- the stadium camera ----------

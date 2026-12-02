@@ -178,7 +178,9 @@ for (const r of races) {
   let still = 0; for (let k = pitB + 2; k < stop.B && stop.S[k] === F.PITTING; k++) if (near(at(stop, k, 0), at(stop, k - 1, 0))) still++;
   ok(pitB != null && still >= T.crewMin, `FP-3 a car stands in its box while the crew works (${still} beats)`);
   const dry = scene([{ d: K.PIT.from - K.PIT_ROAD - 1.95, lane: 5, fuel: 0 }], null, 12);
-  ok(near(at(dry, 1, 0) - at(dry, 0, 0), K.advance(at(dry, 0, 0), 5, 1) - at(dry, 0, 0)) && dry.events.some((e) => e.kind === 'pit'), 'FP-2 out of fuel: +1 (a cell), and in at the next pit lane');
+  ok(at(dry, 1, 0) - at(dry, 0, 0) > K.advance(at(dry, 0, 0), 5, 1) - at(dry, 0, 0) + 0.2 && dry.events.some((e) => e.kind === 'pit'), 'FP-2 out of fuel: it drives on (no crawl), and in at the next pit lane');
+  { const fight = (fuel) => scene([{ d: 89, lane: 4, fuel }, { d: 88, lane: 4 }], () => ({ pick: 'in', cover: 'in' }), 1).events.find((e) => e.kind === 'attack');
+    ok(fight(T.fuelLaps * K.LAP)?.got === false && fight(0)?.got === true, 'FP-2 out of fuel: every challenge on it is lost, even one it reads'); }
   for (const r of races) {
     const pits = r.events.filter((e) => e.kind === 'pit'), outs = r.events.filter((e) => e.kind === 'pitout');
     for (const p of pits) { const o = outs.find((x) => x.car === p.car && x.b > p.b); if (o) { let queue = 0; for (let qb = p.b; qb <= o.b; qb++) queue = Math.max(queue, [...Array(r.n).keys()].filter((c) => r.S[qb * r.n + c] === F.PITTING).length); ok(o.b - p.b >= T.crewMin + 2 && o.b - p.b <= o.crew + Math.ceil((K.PIT_ROAD + K.PIT_ROAD_OUT + K.PIT_LEN) / T.pitSpeed) + 4 + Math.max(12, 3 * queue), 'FP-3 a stop: down the road in and the pit lane at the speed limit, 3–5 beats for the crew, out and back on (and any wait: a box taken, a gap in lane 7)'); ok(o.crew >= T.crewMin && o.crew <= T.crewMax, 'FP-3 the crew takes 3–5 beats'); } }

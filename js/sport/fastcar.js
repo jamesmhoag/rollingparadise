@@ -2,7 +2,8 @@
 // the tracks of its circuit are in sport/track.js).
 //
 // A race is a run of beats. Every beat each car moves once: +2 cells on open road (less through the corners on worn
-// tyres), +1 worn out. A car with another in reach ahead in its lane attacks it:
+// tyres), +1 on tyres worn out; out of fuel it drives on but loses every challenge. A car with another in reach ahead in
+// its lane attacks it:
 // inside, outside or draft, against the defender's cover inside, cover outside or hold the line.
 //   Defence wrong: the attacker gains a cell on the defender (+2 / +1), coming alongside when it was a cell behind;
 //     from alongside, with nobody ahead in reach, it completes the pass next beat.
@@ -285,7 +286,7 @@ export function simulate(seed, opts = {}) {
       }
       if (flagged[i] || caution) { // under caution (or after its flag): slow, in line, no passing; round a wreck in its lane, merging for a narrowing
         const want = lineLane(i);
-        if (wreckAhead(i, lane[i]) < 9) { for (const l of [lane[i] - 1, lane[i] + 1]) if (canTake(i, l, 2.2) && wreckAhead(i, l) >= 9) { ln[i] = l; break; } }
+        if (wreckAhead(i, lane[i]) < 9) { for (const l of [lane[i] - 1, lane[i] + 1]) if (l >= 1 && l <= widthAhead(d[i], 3) && canTake(i, l, 2.2) && wreckAhead(i, l) >= 9) { ln[i] = l; break; } }
         else if (want < lane[i] && canTake(i, lane[i] - 1, 2.2)) ln[i] = lane[i] - 1;
         // the pace: the leader at the caution's (the pace car's), the rest closing up behind the car ahead, a length back
         // (the car ahead: the nearest already moved this beat, the order being worked front to back)
@@ -315,6 +316,7 @@ export function simulate(seed, opts = {}) {
           const lean2 = T.aggrEdge * (ag(i) - ag(y)); if (!forced && lean2 && rng.chance(Math.abs(lean2))) read = lean2 < 0;
           read = (read);
         }
+        if (fuel[y] <= 0 && opts2.length > 1) read = false; // (out of fuel: it cannot hold anyone off; every challenge on it is lost)
         if (pick !== 'draft') fightWear(i); if (cover !== 'draft') fightWear(y);
         const cc = crashChance(i, y); if (cc > 0 && rng.chance(cc)) { crash([i, y], d[y], 'fight'); if (st[i] === OUT) return out(); }
         const dy = dn[y] - d[y], g = sd(d[i], d[y]);
@@ -347,7 +349,7 @@ export function simulate(seed, opts = {}) {
         let edge = Infinity; for (let x = 0; x <= 3; x += 0.25) if (sectionAt(d[i] + x).width < lane[i]) { edge = d[i] + x - 0.05; break; }
         dn[i] = room(i, ln[i], Math.max(d[i], Math.min(advance(d[i], ln[i], 1), edge))); return out();
       }
-      if (fuel[i] <= 0 || tyre[i] <= 0) { const st2 = Math.sign(lineLane(i) - lane[i]); if (st2 && canTake(i, lane[i] + st2, 2.6)) ln[i] = lane[i] + st2; dn[i] = room(i, ln[i], advance(d[i], ln[i], 1)); return out(); } // (worn out: +1 to the pits, a lane at a time for its line)
+      if (tyre[i] <= 0) { const st2 = Math.sign(lineLane(i) - lane[i]); if (st2 && canTake(i, lane[i] + st2, 2.6)) ln[i] = lane[i] + st2; dn[i] = room(i, ln[i], advance(d[i], ln[i], 1)); return out(); } // (tyres worn out: +1 to the pits, a lane at a time for its line)
       // a wreck sliding ahead in its lane: it makes for a lane clear of it (and brakes for it, room() below, if it cannot)
       const wa = wreckAhead(i, lane[i]); let dodge = null;
       if (wa < 10) for (const l of [lane[i] - 1, lane[i] + 1, lane[i] - 2, lane[i] + 2]) if (l >= 1 && l <= widthAhead(d[i], 3) && wreckAhead(i, l) >= 10) { dodge = l; break; }
