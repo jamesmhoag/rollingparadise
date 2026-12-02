@@ -90,6 +90,20 @@ export function simulate(seed, s = [0, 0]) {
 // ---------- the bets ----------
 // The ladder, each a longer price than the one before: to win; to win by a finish (a pin or a submission); to win by a
 // finish in a named round. A ticket comes in only if every part does.
+// Each round's own result: who won it (more points in it; level, the last to score in it; nobody scoring, nobody) and
+// what each packer did in it: points, takedowns, holds put on, escapes. A mechanism of the match, for the broadcast
+// (the round's stats, the desk's word on it, the round winner's highlights); the match itself is still won on the
+// whole (the finish, or the points). → [{ r, pts, td, holds, esc, winner }], one a round they wrestled
+export function roundsOf(m) {
+  const out = [];
+  for (const e of m.ex) {
+    const R = out[e.r] || (out[e.r] = { r: e.r, pts: [0, 0], td: [0, 0], holds: [0, 0], esc: [0, 0], last: null, winner: null });
+    if (e.pts) { R.pts[e.att] += e.pts; R.last = e.att; }
+    if (e.res === 'takedown') R.td[e.att]++; else if (e.res === 'hold') R.holds[e.att]++; else if (e.res === 'escape') R.esc[1 - e.att]++;
+  }
+  for (const R of out) if (R) R.winner = R.pts[0] !== R.pts[1] ? (R.pts[0] > R.pts[1] ? 0 : 1) : R.last;
+  return out.filter(Boolean);
+}
 export const PACK_MARKETS = ['win', 'finish', 'r1', 'r2', 'r3'];
 export function packHit(m, pick, market = 'win') {
   if (m.winner !== pick) return false;
@@ -140,6 +154,14 @@ const WON = { pin: 'tv.call.won.pin', sub: 'tv.call.won.sub', tech: 'tv.call.won
 // the pose of a packer in control: holding a grip at T1, a hold at T2
 // the holds that put the defender up over the attacker's shoulder: escaped, they come down over it, on the far side
 export const OVER_SHOULDER = new Set(['fireman']);
+// Every break (a grab blocked, a grip or a hold escaped) shows what was being done first: the grab lands, the hold goes
+// on (a slam goes up and lands), the hold goes deeper. Then the escaper breaks out the way their momentum takes them:
+// through or past the attacker to the far side (they change sides), or out the side they are on. Which way, by the
+// state they break from (breakKey): standing, the way they face (a packer held from behind breaks away forward);
+// lying, a roll over the shoulder their head is on; up over the shoulder, down the far side. (Worked out from the
+// drawings' own poses; tests/packing.mjs checks the two agree.)
+export const breakKey = (e) => (e.res === 'block' ? `grip:${PARTS[e.move]}` : e.depth === 1 ? `hold:${e.hold}` : `end:${e.hold}`);
+export const BREAK_ACROSS = new Set(['grip:leg', 'grip:head', 'hold:suplex', 'end:suplex', 'hold:fireman', 'end:fireman', 'hold:legslam', 'end:legslam', 'hold:legcrank', 'hold:headlock', 'end:headlock', 'end:halfnelson', 'hold:cradle', 'end:cradle', 'hold:frontslam', 'end:frontslam', 'hold:armbar', 'end:armbar', 'hold:dragsweep', 'end:dragsweep', 'hold:headthrow', 'end:headthrow']);
 export const poseOf = (depth, grip, hold) => (depth >= 2 ? `hold:${hold}` : depth === 1 ? `grip:${PARTS[grip]}` : 'stance');
 
 // Who is working a broadcast (the referee's and the two announcers' animals), and its commercial breaks: each a break
@@ -167,32 +189,49 @@ export function broadcast(m) {
   const drift = (n) => clamp(cx + (rng.next() - 0.5) * n, -14, 14);
   // who is working the match, and the commercials: a break of three before the match and after each round, no ad twice
   const { cast, adBreak } = crew(rng, add);
-  // from the bet: the commercials, then the packers sat by their chairs while the match is introduced, then out
+  // from the bet: the commercials, then the packers sat by their chairs while the match is introduced, a close-up of
+  // each with their card (name, record, height, weight), then out
   adBreak();
   add('pre', PRE_SECS, { scene: 'pre', pose: 'sit', ref: 'idle', hype: 0.2, call: { key: 'tv.call.shortly' } });
+  for (const w of [0, 1]) add('intro', 4.2, { scene: 'intro', w, hype: 0.25 });
   walkOut();
+  // between rounds, before the break: a close-up of both at their chairs with the round's stats and the match's, the
+  // desk on the round, then the round winner's best moments in it again (BC-19)
+  const rounds = roundsOf(m), moves = [];
+  const roundBreak = (n) => {
+    const R = rounds[n]; if (!R) return;
+    add('roundstats', 5.5, { scene: 'stats', rs: R, hype: 0.25 });
+    add('rounddesk', 6, { scene: 'desk', rs: R, total: score.slice(), hype: 0.2 });
+    if (R.winner == null) return;
+    // (the winner's moves in it, the best first: a finish, a hold, an escape from a hold, a takedown, an escape, a block)
+    const did = (x) => (x.e.res === 'escape' || x.e.res === 'block' ? 1 - x.e.att : x.e.att) === R.winner;
+    const worth = (x) => ({ hold: 5, takedown: 3, escape: x.e.depth >= 2 ? 4 : 2, block: 1 }[x.e.res] ?? 0);
+    const best = moves.filter((x) => x.e.r === n && did(x) && worth(x) > 0).sort((p, q) => worth(q) - worth(p) || p.b.t - q.b.t).slice(0, 2).sort((p, q) => p.b.t - q.b.t);
+    for (const x of best) { const t0 = Math.max(x.prev.t, x.b.t - 1.6), t1 = x.after.t + x.after.dur; add('replay', t1 - t0, { scene: 'replay', src: [t0, t1], rs: R }); }
+  };
   for (const e of m.ex) {
     if (e.r !== r) { // between rounds: back to the chairs, then out again
       add('corner', 5 + rng.next() * 2, { pose: 'sit', ref: 'idle', hype: 0.2, call: { key: 'tv.call.round', n: e.r + 1 } });
-      adBreak(); r = e.r; clock = T.roundClock; walkOut();
+      roundBreak(r); adBreak(); r = e.r; clock = T.roundClock; walkOut();
     }
     const c0 = clock, c1 = Math.max(0, clock - step), here = poseOf(e.depth, e.grip, e.hold), hype = 0.15 + e.depth * 0.2, def = 1 - e.att;
     if (e.res === 'bell') { add('bell', 2.2, { ref: 'idle', w: e.att, hype: 0.6, clock: [0, 0], call: { key: 'tv.call.bell', w: e.att } }); add('reset', 1, { pose: 'escape', att: e.att }); add('apart', 1, { pose: 'apart', att: def }); continue; }
     const mid = c0 - (c0 - c1) * 0.8, part = PARTS[e.move];
     add('idle', wriggle(), { pose: here, att: e.att, hype, clock: [c0, mid] });
     // the move, and its call: a grab blocked or taken down, a hold escaped or put on, a part worked for the finish
-    const next = e.res === 'block' ? 'block' : e.res === 'escape' ? 'escape' : e.res === 'takedown' ? `grip:${part}` : e.res === 'hold' ? `hold:${e.hold}` : `end:${e.hold}`;
+    const brk = e.res === 'block' || (e.res === 'escape' && e.depth > 0), across = brk && BREAK_ACROSS.has(breakKey(e));
+    const next = brk ? (across ? 'escapeX' : 'escape') : e.res === 'escape' ? 'escape' : e.res === 'takedown' ? `grip:${part}` : e.res === 'hold' ? `hold:${e.hold}` : `end:${e.hold}`;
     const said = e.depth === 2 ? { key: 'tv.call.works', w: e.att, part }
       : e.res === 'block' ? { key: 'tv.call.blocks', w: def, guard: PARTS[e.guard] }
       : e.depth === 0 ? { key: 'tv.call.executes', w: e.att, move: part }
       : { key: e.res === 'escape' ? 'tv.call.escapes' : 'tv.call.puts', w: e.res === 'escape' ? def : e.att, hold: e.hold };
     const slam = e.res === 'hold' && finishOf(e.hold) === 'pin'; // (a slam goes up through the air and lands: a longer move)
-    // an escape from a grip or a hold is fought out: the hold starts (or goes deeper) before they break out of it, so a
-    // longer move; and a slam escaped is landed on the far side, and a hold over the shoulder escaped comes down over it
-    // (they change sides)
-    const fought = e.res === 'escape' && e.depth > 0, landed = fought && ((e.depth === 1 && finishOf(e.hold) === 'pin') || OVER_SHOULDER.has(e.hold));
-    add('move', (slam ? 1.1 : fought ? 1.25 : 0.5) + rng.next() * 0.35, { swap: e.res === 'takedown' && PARTS[e.move] === 'waist' || landed ? !swap : swap, pose: next, att: e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
-    clock = c1;
+    // a break is fought out (a longer move): the grab lands, the hold goes on (a slam up and down) or deeper, then they
+    // break out, across to the far side or out their own side (BREAK_ACROSS)
+    const fought = brk, lands = e.res === 'escape' && e.depth === 1 && finishOf(e.hold) === 'pin';
+    const prev = beats.at(-1);
+    const mv = add('move', (slam ? 1.1 : lands ? 2.2 : e.res === 'block' ? 1.3 : fought ? 1.8 : 0.5) + rng.next() * 0.35, { swap: (e.res === 'takedown' && (PARTS[e.move] === 'waist' || PARTS[e.move] === 'arm')) || across ? !swap : swap, pose: next, att: e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
+    clock = c1; moves.push({ e, b: mv, prev, get after() { return beats[beats.indexOf(mv) + 1] || mv; } });
     if (e.res === 'block') {
       // the break: the blocker shoves off, they settle into the crouch apart, and close in again
       add('react', 0.9 + rng.next() * 0.6, { pose: 'apart', att: def, ref: 'block', hype: 0.35, cx: drift(14), clock: [c1, c1] }); engage();
@@ -216,7 +255,7 @@ export function broadcast(m) {
   beats.at(-1).score = m.score.slice();
   add('flex', 3.6, { scene: 'final', pose: 'flex', ref: 'idle', hype: 1 });
   add('flexback', 3.6, { scene: 'final', pose: 'flexback', ref: 'idle', hype: 0.9 });
-  for (const b of beats) b.t /= T.pace || 1, b.dur /= T.pace || 1;
+  for (const b of beats) { b.t /= T.pace || 1; b.dur /= T.pace || 1; if (b.src) b.src = b.src.map((x) => x / (T.pace || 1)); }
   return { beats, total: t / (T.pace || 1), match: m, cast };
 }
 

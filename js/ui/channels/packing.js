@@ -5,7 +5,7 @@
 import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth } from '../pix.js';
 import { athlete, unplace, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
-import { frame, AD_CARD, AD_EACH, AD_SECS, ADS, script, broadcast, highlights } from '../../sport/packing.js';
+import { frame, AD_CARD, AD_EACH, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDER } from '../../sport/packing.js';
 import { ANIMALS, PACKERS } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
@@ -88,6 +88,8 @@ export const F = {
   pushoff: pose('-3,-14 -2,-12 0,-7 3,-11 7,-11 3,-10 7,-10 3,-4 4,0 -3,-3 -6,0'),
   // escapes, bigger: the attacker sprawls forward onto a hand; the escaper bursts away past the recovery, limbs flung
   sprawlFwd: pose('10,-7 8,-7 1,-6 9,-3 11,0 8,-3 10,0 4,-2 7,0 -3,-3 -7,0'),
+  // a roll: tucked up in a ball (rolled whole along the mat, see breakOut)
+  tuck: pose('3,-6 1,-7 -3,-4 2,-5 3,-3 2,-4 4,-2 1,-7 -1,-1 2,-6 0,-1'),
   burst: pose('-5,-14 -4,-12 -1,-7 -1,-14 3,-17 -6,-11 -9,-14 1,-4 3,0 -5,-4 -9,-2'),
   // the end: the winner square to the stands (front, then back: drawn square on, see pix.js figure), fists up either
   // side of the head; the loser slumped, then sat with head in hands
@@ -118,13 +120,15 @@ export const PAIRS = {
   stance: { a: ['stance', -7, 1], d: ['stance', 7, -1], wig: ['fight', 'fight'] },
   lunge: { a: ['lunge', -6, 1], d: ['stance', 6, -1], wig: ['fight', 'fight'] },
   block: { a: ['lunge', -6, 1], d: ['sprawl', 3, -1], front: 'd', wig: ['grind', 'grind'] },
-  // the break from a hold or a blocked shot: the defender drives away the way they were struggling, the attacker
-  // loses the grip and stumbles after them; nobody stands up
-  escape: { a: ['sprawlFwd', -2, 1], d: ['burst', 14, -1], wig: ['grind', 'fight'] },
-  'grip:waist': { a: ['wrap', -3, 1], d: ['base', 1, 1], wig: ['grind', 'struggle'] },
+  // the break from a hold or a blocked shot, with the momentum: the escaper away and still going the way they broke
+  // (arms flung back); the attacker sprawled forward after them (out their own side), or on the way they were going
+  // as the escaper goes past and across (escapeX: the sides changed); nobody stands up
+  escape: { a: ['sprawlFwd', -2, 1], d: ['burst', 14, 1], wig: ['grind', 'fight'] },
+  escapeX: { a: ['sprawlFwd', -2, -1], d: ['burst', 14, 1], wig: ['grind', 'fight'] },
+  'grip:waist': { a: ['wrap', -3, 1], d: ['base', 1, 1], front: 'd', wig: ['grind', 'struggle'] },
   'grip:leg': { a: ['legDart', -4, 1], d: ['snared', 4, -1], wig: ['grind', 'struggle'] },
   'grip:head': { a: ['fha', -4, 1], d: ['fhd', 4, -1], wig: ['grind', 'struggle'] },
-  'grip:arm': { a: ['wrap', -3, 1], d: ['base', 1, 1, -1], wig: ['grind', 'struggle'] },
+  'grip:arm': { a: ['wrap', -3, 1], d: ['base', 1, 1], front: 'd', wig: ['grind', 'struggle'] },
   // the holds (T2), by the grip they come from, and their end states: the pin or the submission, fought to the last.
   // A pin's hold is on the mat: a slam goes up through the air (its air: pose, on the way) and lands there. A
   // submission can be held standing (the fireman's rack, the standing arm wrap) but most go to the mat.
@@ -161,7 +165,7 @@ export const PAIRS = {
   'end:armbar': { a: ['armaLie', 2, 1], d: ['backArm', 2, 1], wig: ['press', 'struggle'] },
   'hold:armwrap': { a: ['wrapSide', -3, 1], d: ['twist', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
   'end:armwrap': { a: ['wrapTight', -3, 1], d: ['buckle', 0, 1], front: 'd', wig: ['grind', 'struggle'] },
-  'air:dragsweep': { a: ['sweepA', -4, 1], d: ['toppling', 3, 1, -1], wig: ['grind', 'kick'] }, // (from behind: tipped back over the sweeping leg)
+  'air:dragsweep': { a: ['sweepA', -4, 1], d: ['toppling', 3, 1], wig: ['grind', 'kick'] }, // (from behind: tipped back over the sweeping leg)
   'hold:dragsweep': { a: ['halfMat', 2, 1], d: ['backUp', 2, 1], wig: ['press', 'bridge'] },
   'end:dragsweep': { a: ['slama', 0, 1], d: ['back', 0, 1], wig: ['press', 'bridge'] },
   'air:headthrow': { a: ['toss', -2, 1], d: ['thrown', 2, 1], front: 'd', wig: ['grind', 'kick'] },
@@ -222,7 +226,8 @@ function placePair(key, att, cx, swap = false) {
   const A = at(P.a), Dj = at(P.d), [wa, wd] = P.wig, mine = (x, y) => (P.home || att === 0 ? [x, y] : [y, x]);
   const front = P.home ? 1 : (P.front === 'd') === (att === 0) ? 1 : 0;
   // (and each packer's figure and the way it faces, for its head)
-  return { j: mine(A, Dj), front, wig: mine(wa, wd), fig: mine(P.a[0], P.d[0]), dir: mine((P.a[3] ?? P.a[2]) * flip, (P.d[3] ?? P.d[2]) * flip) };
+  // (the head always faces the way its body does; the attacker's near arm over the defender, when the defender is in front)
+  return { j: mine(A, Dj), front, wig: mine(wa, wd), fig: mine(P.a[0], P.d[0]), dir: mine(P.a[2] * flip, P.d[2] * flip), wrap: P.front === 'd' && !P.home ? att : null };
 }
 // how far a beat has moved its pose along: low-res, in steps of an eighth of a second
 const STEP = 8;
@@ -252,6 +257,7 @@ function packers(b, k, sec) {
     j = [0, 1].map((i) => mix(from.j[i], to.j[i], at(i)));
     return { j, front: w, wig: [0, 1].map((i) => (i !== w && b.kind === 'flex' && slow < 1 ? 'walk' : to.wig[i])), fig: [0, 1].map((i) => (at(i) >= 0.5 ? to.fig : from.fig)[i]), dir: [0, 1].map((i) => (at(i) >= 0.5 ? to.dir : from.dir)[i]) };
   }
+  if (b.kind === 'move' && (b.ex?.res === 'block' || (b.ex?.res === 'escape' && b.ex.depth > 0))) return breakOut(b, k, from, to);
   // an escape from a grip or a hold is fought: the hold starts (or goes deeper) before they break out of it
   const fought = b.kind === 'move' && b.ex?.res === 'escape' && b.ex.depth > 0 ? (b.ex.depth === 1 ? (PAIRS[`air:${b.ex.hold}`] ? `air:${b.ex.hold}` : `hold:${b.ex.hold}`) : `end:${b.ex.hold}`) : null;
   const air = b.kind === 'move' && b.ex?.res === 'hold' && PAIRS[`air:${b.ex.hold}`] ? `air:${b.ex.hold}` : null; // (a slam: up, then down)
@@ -270,7 +276,40 @@ function packers(b, k, sec) {
   else j = [0, 1].map((i) => mix(from.j[i], to.j[i], tk));
   const walking = b.kind === 'walk' && tk < 1;
   const late = tk >= 0.5;
-  return { j, front: late ? to.front : from.front, wig: walking ? ['walk', 'walk'] : tk < 1 ? ['breathe', 'breathe'] : to.wig, fig: late ? to.fig : from.fig, dir: late ? to.dir : from.dir };
+  return { j, front: late ? to.front : from.front, wig: walking ? ['walk', 'walk'] : tk < 1 ? ['breathe', 'breathe'] : to.wig, fig: late ? to.fig : from.fig, dir: late ? to.dir : from.dir, wrap: late ? to.wrap : from.wrap };
+}
+
+// A break (BC-17): what was being done happens first (the grab lands; the hold goes on, a slam up and down onto the
+// mat; the hold goes deeper), then the escaper breaks out with their momentum: from the mat, a roll over the shoulder
+// (to the far side or out their own); from up over the shoulder, over and down the far side; standing, ducking through
+// to the far side or driving out forward. The attacker, losing it, sprawls after them.
+const TUCK_R = 4;
+const rolled = (J, cx, cy, th) => { const c = Math.cos(th), s = Math.sin(th); return J.map(([x, y]) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]); };
+const tuckFig = (th) => ['tuck', 'tuckD', 'tuckF', 'tuckU'][Math.round(((th % (2 * Math.PI)) + 2 * Math.PI) / (Math.PI / 2)) % 4];
+export function breakOut(b, k, from, to) {
+  const e = b.ex, d = 1 - b.att, a = b.att, cx = b.cxFrom ?? b.cx;
+  const keys = e.res === 'block' ? [`grip:${PARTS[e.move]}`] : e.depth === 1 ? [PAIRS[`air:${e.hold}`] ? `air:${e.hold}` : null, `hold:${e.hold}`].filter(Boolean) : [`end:${e.hold}`];
+  const vias = keys.map((key) => placePair(key, b.att, cx, b.swapFrom)), tk = stepped(k, b.dur), held = 0.58; // (the grab or the hold on, until here; then the break)
+  const frames = [from, ...vias], times = vias.length === 1 ? [0, 0.38] : [0, 0.26, 0.46];
+  if (tk < held) {
+    let n = 0; while (n < times.length - 1 && times[n + 1] <= tk) n++;
+    const A = frames[n], Bf = frames[Math.min(n + 1, frames.length - 1)], u = n + 1 < times.length ? Math.min(1, (tk - times[n]) / (times[n + 1] - times[n])) : 1, P = u < 0.5 ? A : Bf;
+    return { j: [0, 1].map((i) => mix(A.j[i], Bf.j[i], u)), front: P.front, wig: Bf.wig, fig: P.fig, dir: P.dir, wrap: P.wrap };
+  }
+  const last = vias.at(-1), u = (tk - held) / (1 - held), j = [], fig = [], dir = [];
+  j[a] = mix(last.j[a], to.j[a], u); fig[a] = u < 0.5 ? last.fig[a] : to.fig[a]; dir[a] = u < 0.5 ? last.dir[a] : to.dir[a];
+  const lying = F[last.fig[d]][HIP][1] > -5, x0 = last.j[d][HIP][0], x1 = to.j[d][HIP][0], way = Math.sign(x1 - x0) || to.dir[d];
+  fig[d] = u < 0.5 ? last.fig[d] : to.fig[d]; dir[d] = u < 0.5 ? last.dir[d] : to.dir[d];
+  if (lying) { // tucked (to 0.2), rolled along the mat (to 0.8), and up (to the end)
+    const cy = GROUND - TUCK_R * Z, ball = (x, th) => rolled(place(F.tuck, x, GROUND, way, Z), x, cy, th);
+    if (u < 0.2) { j[d] = mix(last.j[d], ball(x0, 0), u / 0.2); fig[d] = 'tuck'; dir[d] = way; }
+    else if (u < 0.8) { const r = (u - 0.2) / 0.6, th = 2 * Math.PI * r; j[d] = ball(x0 + (x1 - x0) * r, th * way); fig[d] = tuckFig(th); dir[d] = way; }
+    else j[d] = mix(ball(x1, 0), to.j[d], (u - 0.8) / 0.2);
+  } else {
+    const across = b.swap !== b.swapFrom, up = OVER_SHOULDER.has(e.hold) ? 9 : across ? -3 : 0; // (over the top, or ducking under)
+    j[d] = mix(last.j[d], to.j[d], u).map(([x, y]) => [x, y - Math.sin(Math.PI * u) * up]);
+  }
+  return { j, front: to.front, wig: u < 1 ? ['breathe', 'breathe'] : to.wig, fig, dir, wrap: null };
 }
 
 // ---------- the people of the mat, as athletes ----------
@@ -286,7 +325,7 @@ function person(scr, J, gy, dir, look, animal, fig, sec, cam, o = {}) {
   const x = cam ? 80 + (off * Math.cos(th) + (o.near || 0) * Math.sin(th) * Z) * zoom : hx, y = cam ? cam.gy + (gy - GROUND) * zoom + depth * Math.sin(cam.pitch) * Z * zoom : gy;
   const z = Z * zoom, yaw = sq ? undefined : dir * th + (o.turn || 0), round = sq || Math.abs(yaw) > 0.25, shade = HEAD_LOOK.style === 'shade';
   const head = round ? { head3: head3(animal, { turn: sq ? Math.sin(sec * 1.3) * 0.5 : -(o.turn || 0) * 0.6, size: 1.25 }) } : { head: (Jr) => { const px = headFor(animal, Jr, dir, fig, sec, z >= 3.6 ? 2 : z >= 2.3 ? 1.5 : 1); return shade ? shaded(px) : px; } };
-  return athlete(scr, unplace(J, hx, gy, dir * far, Z), look, { x: Math.round(x), y: Math.round(y), z, dir, plane: sq, yaw, pitch: cam?.pitch || 0, build: o.build || BUILDS.packing, ...head });
+  return athlete(scr, unplace(J, hx, gy, dir * far, Z), look, { x: Math.round(x), y: Math.round(y), z, dir, plane: sq, yaw, pitch: cam?.pitch || 0, build: o.build || BUILDS.packing, only: o.only, ...head });
 }
 // The cameras (BC-18). The main one is side on to the mat, wide. A hold put on is watched from closer; the fight at
 // the end, the pin or the tap, from close in; and a highlight in the studio show from a camera on the far side of the
@@ -390,7 +429,7 @@ function pixelsOf(animal, scale = 1) {
 // in the air it is flipped. Everyone else, bent over or upright, looks straight ahead the way the body faces.
 const LIE = { back: 'up', backArm: 'up', backLegsUp: 'up', backUp: 'up', curled: 'up', racked: 'up', armaLie: 'up',
   flat: 'down', flatArm: 'down', flatNelson: 'down', slama: 'down', chest: 'down', sprawl: 'down', carried: 'down', inverted: 'flip', thrown: 'flip',
-  flexFront: 'front', flexBack: 'back', slump: 'bow', sitHead: 'bow' };
+  flexFront: 'front', flexBack: 'back', slump: 'bow', sitHead: 'bow', tuckD: 'down', tuckF: 'flip', tuckU: 'up' }; // (tuck…: a roll, a quarter turn at a time)
 // Where each head meets its neck: a point in its art (the back of the jaw, or the end of its neck nub). The head is put
 // on the body there, halfway up the body's own neck (from the shoulders to the head joint), so it sits on the neck the
 // way the body is bent: on top when upright, out in front when crouched, beyond the shoulders lying down.
@@ -529,17 +568,19 @@ export const upright = (key) => [PAIRS[key]?.a?.[0], PAIRS[key]?.d?.[0]].some((f
 // (for the lab and the checks: a head's pixels, facing right)
 export const headPixels = (animal, scale = 1) => pixelsOf(animal, scale);
 export const centred = (scr, str, y, c) => scr.text(str, Math.round((SW - textWidth(str)) / 2), y, c);
-// the status bar: each packer's score at their edge of the screen, their names inward, the clock between them; under
-// it the play-by-play, centred (before the match, it turns over to their lifetime records)
+// the status bar: each packer's name at their edge of the screen (a little in from it), their scores inward beside the
+// round and clock in the middle, brighter than the names; under it the play-by-play, centred (before the match, it
+// turns over to their lifetime records)
 function overlay(scr, f, who, sec, replay) {
   const b = f.b, y = 105; scr.rect(0, y, SW, SH - y, K); scr.rect(0, y, SW, 1, E); scr.rect(0, y - 1, SW, 1, S); // (up off the bottom edge: the glass's curve trims it)
-  const flash = b.kind === 'react' && b.pts && f.k < 0.6 && wave(sec, 18, 0) > 0;
+  const flash = b.kind === 'react' && b.pts && f.k < 0.6 && wave(sec, 18, 0) > 0, mid = b.scene === 'final' ? t('tv.final') : `${t('tv.round', { n: b.r + 1 })} ${clockText(f.clock)}`, half = Math.ceil(textWidth(mid) / 2) + 4, EDGE = 4;
   for (const i of [0, 1]) {
-    const sc = String(b.score[i]), boxW = textWidth(sc) + 4, lit = flash && b.w === i, bx = i ? SW - 1 - boxW : 1, name = short(who.names[i]);
-    scr.rect(bx, y + 1, boxW, 5, lit ? W : E); if (!lit) scr.rect(bx, y + 5, boxW, 1, M); scr.text(sc, bx + 2, y + 1, lit ? K : W);
-    scr.text(name, i ? bx - 3 - textWidth(name) : bx + boxW + 3, y + 1, W);
+    const sc = String(b.score[i]), boxW = textWidth(sc) + 4, lit = flash && b.w === i, bx = i ? MID + half : MID - half - boxW;
+    scr.rect(bx, y + 1, boxW, 5, lit ? E : W); scr.text(sc, bx + 2, y + 1, lit ? W : K); // (the score: dark on light, the brightest thing on the bar)
+    const room = Math.floor(((i ? SW - EDGE - (bx + boxW + 3) : bx - 3 - EDGE) + 1) / 4), name = short(who.names[i]).slice(0, Math.max(0, room));
+    scr.text(name, i ? SW - EDGE - textWidth(name) : EDGE, y + 1, H);
   }
-  centred(scr, b.scene === 'final' ? t('tv.final') : `${t('tv.round', { n: b.r + 1 })} ${clockText(f.clock)}`, y + 1, W);
+  centred(scr, mid, y + 1, W);
   const pre = b.scene === 'pre' && Math.floor(sec / 3) % 2 === 1;
   const line = (pre ? t('tv.call.records', { name: short(who.names[0]), rec: rec(who.records[0]), name2: short(who.names[1]), rec2: rec(who.records[1]) }) : callText(b.call, who)).toUpperCase();
   const max = Math.floor((SW - 4) / 4); centred(scr, line.length > max ? line.slice(0, max - 1) + '.' : line, y + 7, pre ? H : W);
@@ -595,27 +636,85 @@ const SQUARE = { flexFront: 'front', flexBack: 'back' }; // (figures drawn squar
 export function packingChannel(bc, who, { replay = false } = {}) {
   const cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'] };
   who = { names: who.names, animals: who.names.map((n, i) => who.animals?.[i] || animalAt(hash(String(n).length * 31 + i))), records: who.records || [], streaks: who.streaks || [] };
+  // the mat at `sec` (rep: seen again, from the replay camera)
+  const matAt = (scr, sec, rep) => {
+    const f = frame(bc, sec), b = f.b, k = f.k;
+    const hype = b.kind === 'react' || b.kind === 'end' || b.kind === 'endfight' ? b.hype * (1 - 0.35 * k) : b.hype;
+    const P = packers(b, k, sec);
+    const order = P.front === 1 ? [0, 1] : [1, 0];
+    const J = [0, 1].map((i) => snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype)));
+    const cam = cameraFor(b, rep, (J[0][HIP][0] + J[1][HIP][0]) / 2);
+    if (cam) closeRoom(scr, sec, hype, cam); else { room(scr, sec, hype); mat(scr); chairs(scr); }
+    if (b.scene !== 'pre') referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF], cam); // (not while the title card is up: he would stand behind it; behind the packers, even down at the shoulders for a pin)
+    if (!cam) for (const i of [0, 1]) matShadow(scr, J[i]);
+    else for (const i of [0, 1]) { const lo = Math.min(J[i][HIP][0], J[i][FB][0], J[i][FF][0]), hi = Math.max(J[i][HIP][0], J[i][FB][0], J[i][FF][0]); scr.toneEllipse(Math.round(80 + ((lo + hi) / 2 - cam.cx) * (cam.far ? -1 : 1) * cam.zoom), cam.gy + 1, Math.round(((hi - lo) / 2 + 5) * cam.zoom), Math.round(2 * cam.zoom), 1); }
+    for (const i of order) person(scr, J[i], GROUND, P.dir[i], LOOKS[i], who.animals[i], P.fig[i], sec, cam, { near: i === order[1] ? 0.9 : -0.9 }); // (each the way its body faces: in a stance, each other)
+    if (P.wrap != null) { const a = P.wrap; person(scr, J[a], GROUND, P.dir[a], LOOKS[a], who.animals[a], P.fig[a], sec, cam, { near: -0.9, only: [24, 25] }); } // (holding from behind: the near arm round the front)
+    if (!cam) frontCrowd(scr, sec, hype);
+    if (b.scene === 'pre') titleCard(scr, who);
+    if (!cam) desk(scr, sec, hype, cast);
+    overlay(scr, f, who, sec, rep);
+  };
   return {
     total: bc.total,
     draw(scr, sec) {
       const f = frame(bc, sec), b = f.b, k = f.k;
       if (b.scene === 'ad') return commercial(scr, b, k, sec);
-      const hype = b.kind === 'react' || b.kind === 'end' || b.kind === 'endfight' ? b.hype * (1 - 0.35 * k) : b.hype;
-      const P = packers(b, k, sec);
-      const order = P.front === 1 ? [0, 1] : [1, 0];
-      const J = [0, 1].map((i) => snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype)));
-      const cam = cameraFor(b, replay, (J[0][HIP][0] + J[1][HIP][0]) / 2);
-      if (cam) closeRoom(scr, sec, hype, cam); else { room(scr, sec, hype); mat(scr); chairs(scr); }
-      if (b.scene !== 'pre') referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF], cam); // (not while the title card is up: he would stand behind it; behind the packers, even down at the shoulders for a pin)
-      if (!cam) for (const i of [0, 1]) matShadow(scr, J[i]);
-      else for (const i of [0, 1]) { const lo = Math.min(J[i][HIP][0], J[i][FB][0], J[i][FF][0]), hi = Math.max(J[i][HIP][0], J[i][FB][0], J[i][FF][0]); scr.toneEllipse(Math.round(80 + ((lo + hi) / 2 - cam.cx) * (cam.far ? -1 : 1) * cam.zoom), cam.gy + 1, Math.round(((hi - lo) / 2 + 5) * cam.zoom), Math.round(2 * cam.zoom), 1); }
-      for (const i of order) person(scr, J[i], GROUND, P.dir[i], LOOKS[i], who.animals[i], P.fig[i], sec, cam, { near: i === order[1] ? 0.9 : -0.9 }); // (each the way its body faces: in a stance, each other)
-      if (!cam) frontCrowd(scr, sec, hype);
-      if (b.scene === 'pre') titleCard(scr, who);
-      if (!cam) desk(scr, sec, hype, cast);
-      overlay(scr, f, who, sec, replay);
+      if (b.scene === 'intro' || b.scene === 'stats') return closeUps(scr, f, who, sec);
+      if (b.scene === 'desk') return roundDesk(scr, b, k * b.dur, sec, cast, who);
+      if (b.scene === 'replay') { // the round winner's moments, again
+        matAt(scr, b.src[0] + (b.src[1] - b.src[0]) * k, true);
+        const h = t('tv.round.hl', { n: b.rs.r + 1 }).toUpperCase(); scr.rect(0, 0, textWidth(h) + 6, 9, K); scr.text(h, 3, 2, W); return;
+      }
+      matAt(scr, sec, replay);
     },
   };
+}
+// A close camera on the packers in their chairs (BC-19): before the match, one and then the other, big at one side of
+// the picture with their card at the other (name, animal, record and streak, height and weight); between rounds, both
+// at once, either side of the round's stats.
+const sizeOf = (name) => PACKERS.find((p) => p.name === name);
+function closeUps(scr, f, who, sec) {
+  const b = f.b, k = f.k, P = packers(b, k, sec), J = [0, 1].map((i) => snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, b.hype)));
+  const intro = b.scene === 'intro', ws = intro ? [b.w] : [0, 1], zoom = intro ? 2.5 : 2.1, off = intro ? 14 : 24;
+  const camOf = (i) => ({ zoom, yaw: 0, pitch: 0, gy: 122, cx: J[i][HIP][0] + (i ? -off : off), far: false });
+  closeRoom(scr, sec, b.hype, camOf(ws[0]));
+  for (const i of ws) { // (the chair under them)
+    const c = camOf(i), x = Math.round(80 + (J[i][HIP][0] - c.cx) * zoom), y = Math.round(c.gy + (J[i][HIP][1] - GROUND) * zoom) + 3, half = Math.round(5 * zoom);
+    scr.rect(x - half - 1, y - 1, half * 2 + 3, 5, K); scr.rect(x - half, y, half * 2 + 1, 3, M); scr.rect(x - half, y, half * 2 + 1, 1, E);
+    for (const lx of [x - half + 1, x + half - 2]) { scr.rect(lx - 1, y + 3, 4, SH, K); scr.rect(lx, y + 3, 2, SH, S); }
+  }
+  for (const i of ws) person(scr, J[i], GROUND, P.dir[i], LOOKS[i], who.animals[i], P.fig[i], sec, camOf(i));
+  if (intro) { // the card
+    const i = b.w, me = sizeOf(who.names[i]), streak = (n) => (n > 0 ? t('tv.streak.won', { n }) : n < 0 ? t('tv.streak.lost', { n: -n }) : '');
+    const lines = [[short(who.names[i]), W], [t(`packing.animal.${who.animals[i]}`).toUpperCase(), H], [`${rec(who.records[i])} ${streak(who.streaks[i] || 0)}`.trim(), W], me ? [t('tv.size', { ft: Math.floor(me.h / 12), in: me.h % 12, lb: me.lb }), H] : null].filter((l) => l && l[0]);
+    const w = Math.max(...lines.map(([l]) => textWidth(l))) + 10, x = i ? 6 : SW - 6 - w, y = 30;
+    scr.tone(x + 2, y + 2, w, lines.length * 8 + 5, 1); scr.rect(x, y, w, lines.length * 8 + 5, K); scr.rect(x, y, w, 1, W); scr.rect(x, y + 1, w, 1, M);
+    lines.forEach(([l, c], n) => scr.text(l, x + 5, y + 5 + n * 8, c));
+  } else statsPanel(scr, b.rs, b.score, who);
+  overlay(scr, f, who, sec, false);
+}
+// the round's stats between the two close-ups: each packer's points, takedowns, holds put on and escapes in it, the
+// match score, and who won the round
+function statsPanel(scr, R, total, who) {
+  const x = 52, w = 56, rows = [['tv.stat.pts', R.pts], ['tv.stat.td', R.td], ['tv.stat.holds', R.holds], ['tv.stat.esc', R.esc], ['tv.stat.match', total]];
+  scr.tone(x + 2, 18, w, 80, 1); scr.rect(x, 16, w, 80, K); scr.rect(x, 16, w, 1, W); scr.rect(x, 17, w, 1, M);
+  const mid = (str, y, c) => scr.text(str, x + Math.round((w - textWidth(str)) / 2), y, c);
+  mid(t('tv.stat.round', { n: R.r + 1 }).toUpperCase(), 20, W);
+  rows.forEach(([key, v], n) => { const y = 30 + n * 9; mid(t(key).toUpperCase().slice(0, 9), y, M); scr.text(String(v[0]), x + 2, y, W); const r = String(v[1]); scr.text(r, x + w - 1 - textWidth(r), y, W); if (n === rows.length - 1) scr.rect(x + 2, y - 2, w - 4, 1, S); });
+  const end = R.winner == null ? [t('tv.stat.even', { n: R.r + 1 }).toUpperCase()] : [t('tv.stat.to', { n: R.r + 1, name: '' }).toUpperCase().trim(), short(who.names[R.winner])];
+  end.forEach((l, n) => mid(l.slice(0, 13), 78 + n * 7, n ? W : H));
+}
+// the desk on the round just gone: the two announcers, the round on the screen behind them, and their word on it, then
+// on where the match stands
+function roundDesk(scr, b, s, sec, cast, who) {
+  const R = b.rs, n = R.r + 1, [a, c] = R.pts, win = R.winner, name = win == null ? '' : short(who.names[win]);
+  studioSet(scr, s, sec, cast.desk, [t('tv.stat.round', { n }), win == null ? t('tv.stat.even', { n: '' }).trim() : name]);
+  const hi = Math.max(a, c), lo = Math.min(a, c), [ta, tb] = b.total, lead = ta === tb ? null : ta > tb ? 0 : 1;
+  const line = s < b.dur / 2
+    ? t(win == null || a === c ? 'tv.desk.round.even' : hi - lo >= 6 ? 'tv.desk.round.big' : 'tv.desk.round.close', { n, name, a: hi, b: lo })
+    : lead == null ? t('tv.desk.round.tied', { n, a: ta, b: tb }) : t('tv.desk.round.lead', { n, name: short(who.names[lead]), a: Math.max(ta, tb), b: Math.min(ta, tb) });
+  bottomLine(scr, line);
 }
 // a sport with no game on the TV yet: a test card in the six tones
 export function testCard(sport) {

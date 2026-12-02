@@ -125,7 +125,7 @@ export function rig(pose, plane = 'side', B = BUILDS.globall) {
 // A layer the size of the picture: for every pixel the depth of what is nearest there, its tone, how the light falls
 // on it (a band: lit, plain, in shade) and which part of the body it is.
 const EMPTY = 255, FLAT = 64, HEADP = 1, TORSO = 2;
-let LW = 0, LH = 0, DEP, TON, BND, PRT, bx0, by0, bx1, by1;
+let LW = 0, LH = 0, DEP, TON, BND, PRT, bx0, by0, bx1, by1, ONLY = null; // (ONLY: the parts to draw, when only some are wanted)
 function layer(w, h) { if (LW !== w || LH !== h) { LW = w; LH = h; DEP = new Float32Array(w * h); TON = new Uint8Array(w * h).fill(EMPTY); BND = new Int8Array(w * h); PRT = new Uint8Array(w * h); } bx0 = w; by0 = h; bx1 = -1; by1 = -1; }
 const LX = -0.42, LY = -0.74, LZ = 0.52; // (the light: from above and the left, a little toward us)
 // one sphere: centre and radius in pixels, depth toward us. tone: a tone, or (nx, ny, nz) → a tone (a kit's pattern)
@@ -133,7 +133,7 @@ function ball(cx, cy, cd, r, tone, part) {
   const rr = Math.max(r, 0.62), r2 = rr * rr, x0 = Math.max(0, Math.floor(cx - rr)), x1 = Math.min(LW - 1, Math.ceil(cx + rr)), y0 = Math.max(0, Math.floor(cy - rr)), y1 = Math.min(LH - 1, Math.ceil(cy + rr)), fn = typeof tone === 'function';
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const dx = x + 0.5 - cx, dy = y + 0.5 - cy, q = r2 - dx * dx - dy * dy; if (q < 0) continue;
-    const hgt = Math.sqrt(q), d = cd + hgt, i = y * LW + x; if (TON[i] !== EMPTY && d <= DEP[i]) continue;
+    const hgt = Math.sqrt(q), d = cd + hgt, i = y * LW + x; if (ONLY && !ONLY.has(part)) continue; if (TON[i] !== EMPTY && d <= DEP[i]) continue;
     const nx = dx / rr, ny = dy / rr, nz = hgt / rr, lam = nx * LX + ny * LY + nz * LZ;
     DEP[i] = d; TON[i] = fn ? tone(nx, ny, nz) : tone; PRT[i] = part; BND[i] = rr < 1.25 ? 0 : lam > 0.6 ? 1 : lam < 0.04 ? -1 : 0;
     if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
@@ -146,7 +146,8 @@ function ball(cx, cy, cd, r, tone, part) {
 // by default as the pose was drawn), pitch: how far above it we look down from; build; head: (the head, neck and hip
 // on the picture) → the head's pixels [dx, dy, tone] about the head joint (an animal's, in profile), or
 // head3: a head built of spheres (heads3d.js), turned with the body; pat, accent: the kit's pattern on the shirt;
-// headTurn: the head turned on the neck (radians). → where the joints came out on the picture.
+// headTurn: the head turned on the neck (radians); only: the parts to draw and no others (by their numbers: the arms
+// 20, 21 far and 24, 25 near; the legs 10–12 and 14–16; 1 the head, 2 the trunk). → where the joints came out on the picture.
 export function athlete(scr, pose, look, o = {}) {
   const B = o.build || BUILDS.globall, sk = o.sk || rig(pose, o.plane || 'side', B), z = o.z ?? 2.6, dir = o.dir ?? 1;
   const yaw = o.yaw ?? (o.plane === 'front' ? Math.PI / 2 : o.plane === 'back' ? -Math.PI / 2 : 0), ph = o.pitch || 0;
@@ -160,7 +161,7 @@ export function athlete(scr, pose, look, o = {}) {
   [[KB, FB], [KF, FF]].forEach(([k, f], n) => { out[k] = pr(sk.legs[n].knee); out[f] = pr(sk.legs[n].ankle); });
   const joints = out.map((q) => [Math.round(q[0]), Math.round(q[1])]);
   if (o.dry) return joints; // (only where the joints come out)
-  layer(scr.w, scr.h);
+  layer(scr.w, scr.h); ONLY = o.only ? new Set(o.only) : null;
   const dot3 = (v, n) => v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
   const sph = (c, r, tone, part) => { const q = pr(c); ball(q[0], q[1], q[2], r * z, tone, part); };
   // a run of spheres from a to b, the radius going from ra to rb
@@ -222,6 +223,7 @@ export function athlete(scr, pose, look, o = {}) {
   // ----- the head -----
   const hp = out[HEAD];
   if (o.head3) o.head3({ sk, turn, pr, z, ball, part: HEADP, yaw, dir });
+  else if (ONLY && !ONLY.has(HEADP)) { /* (not wanted) */ }
   else if (o.head) { const hx = Math.round(hp[0]), hy = Math.round(hp[1]); for (const [dx, dy, c] of o.head(joints)) { const x = hx + dx, y = hy + dy; if (x < 0 || y < 0 || x >= LW || y >= LH) continue; const i = y * LW + x; if (TON[i] !== EMPTY && DEP[i] > hp[2] + 1.2 * z) continue; DEP[i] = hp[2] + 1.2 * z; TON[i] = c; PRT[i] = HEADP; BND[i] = c === K ? 0 : -2; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; } }
   else sph(sk.head, 1.5, skin, HEADP);
   // ----- the light, the line of shadow where one part crosses another, the outline; and onto the picture -----
@@ -247,6 +249,7 @@ export function athlete(scr, pose, look, o = {}) {
     }
     for (let y = by0; y <= by1; y++) TON.fill(EMPTY, y * LW + bx0, y * LW + bx1 + 1);
   }
+  ONLY = null;
   return joints;
 }
 // joints placed on the picture (pix.js place(): z pixels a unit, facing dir, about (ax, gy)) → the pose they are of

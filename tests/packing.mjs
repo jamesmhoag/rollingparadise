@@ -4,7 +4,7 @@ import { TUNING } from '../js/content/tuning.js';
 import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
 import { PALETTE, TONES, LADDER, darker, lighter, screen, figure } from '../js/ui/pix.js';
-import { hasPose, upright, studioChannel, packingChannel, PAIRS } from '../js/ui/channels/packing.js';
+import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG } from '../js/ui/channels/packing.js';
 import { ANIMALS, PACKERS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
 
@@ -78,11 +78,33 @@ const m = K.script(4242, [{ p: 0.55 }, { p: 0.45 }]), bc = K.broadcast(m), B = b
 // BC-3, BC-4: from the bet, a commercial break; then the match introduced (2:00, both sat by their chairs, "starts
 // shortly"), then out, a handshake and on
 ok(B[0].kind === 'ad' && B[1].kind === 'pre' && B[1].clock[0] === T.roundClock && B[1].pose === 'sit' && B[1].call.key === 'tv.call.shortly', 'BC-3 commercials first, then 2:00, sat by the chairs, starting shortly');
-ok(B[2].kind === 'walk' && B[3].kind === 'shake' && B[4].kind === 'ready' && B[4].pose === 'apart' && B[5].kind === 'engage' && B[5].pose === 'stance', 'BC-4 then the walk out, the handshake, back off into the crouch apart, and close in');
-// BC-17: escaping a hold over the shoulder (or a slam) changes sides; the waist grab goes round behind
-for (let s = 1; s < 60; s++) for (const b of K.broadcast(K.simulate(s * 29)).beats) if (b.kind === 'move' && b.ex?.res === 'escape' && b.ex.depth > 0) {
-  const over = K.OVER_SHOULDER.has(b.ex.hold) || (b.ex.depth === 1 && K.finishOf(b.ex.hold) === 'pin');
-  ok((b.swap !== b.swapFrom) === over, `BC-17 escaping the ${b.ex.hold} ${over ? 'changes' : 'keeps'} sides`); }
+ok(B[2].kind === 'intro' && B[2].w === 0 && B[3].kind === 'intro' && B[3].w === 1, 'BC-19 a close-up of each packer with their card, before the walk out');
+ok(B[4].kind === 'walk' && B[5].kind === 'shake' && B[6].kind === 'ready' && B[6].pose === 'apart' && B[7].kind === 'engage' && B[7].pose === 'stance', 'BC-4 then the walk out, the handshake, back off into the crouch apart, and close in');
+ok(PACKERS.every((p) => p.h >= 60 && p.h <= 80 && p.lb >= 120 && p.lb <= 300), 'BC-19 every packer has a height and a weight');
+// BC-17: every break (a block, an escape from a grip or a hold) shows the grab or the hold first, then breaks with
+// the momentum: across to the far side (the sides change) or out its own side, as BREAK_ACROSS says; and BREAK_ACROSS
+// agrees with the drawings: standing, the way the escaper faces; lying, the side their head is on; up over the
+// shoulder, across
+for (const key of Object.keys(PAIRS).filter((k) => /^(grip|hold|end):/.test(k))) {
+  const P = PAIRS[key], fd = FIG[P.d[0]], lying = fd[2][1] > -5, side = Math.sign(P.a[1] - P.d[1]);
+  const across = /fireman/.test(key) || (lying ? side === 0 || Math.sign((fd[0][0] - fd[2][0]) * P.d[2]) === side : side === 0 || Math.sign(P.d[2]) === side);
+  ok(K.BREAK_ACROSS.has(key) === across, `BC-17 breaking from ${key} goes ${across ? 'across' : 'out its own side'}`);
+}
+for (let s = 1; s < 60; s++) for (const b of K.broadcast(K.simulate(s * 29)).beats) if (b.kind === 'move' && (b.ex?.res === 'block' || (b.ex?.res === 'escape' && b.ex.depth > 0))) {
+  const across = K.BREAK_ACROSS.has(K.breakKey(b.ex));
+  ok((b.swap !== b.swapFrom) === across && b.pose === (across ? 'escapeX' : 'escape'), `BC-17 breaking from ${K.breakKey(b.ex)} ${across ? 'changes' : 'keeps'} sides`); }
+// BC-19: between rounds, before the break: the round's stats, the desk on it, then the round winner's moments again
+{ let seen = 0;
+  for (let s = 1; s < 40; s++) { const bc = K.broadcast(K.simulate(s)), bb = bc.beats, rounds = K.roundsOf(bc.match);
+    bb.forEach((b, i) => { if (b.kind !== 'roundstats') return; seen++;
+      const R = b.rs, n = bb.findIndex((x, j) => j > i && x.kind === 'ad');
+      ok(bb[i - 1].kind === 'corner' && bb[i + 1].kind === 'rounddesk' && bb.slice(i + 2, n).every((x) => x.kind === 'replay'), 'BC-19 stats, the desk, replays, then the commercials');
+      ok(R.winner == null ? R.pts[0] === R.pts[1] : R.pts[R.winner] >= R.pts[1 - R.winner], 'BC-19 the round goes to whoever scored more in it');
+      for (const x of bb.slice(i + 2, n)) ok(x.src[1] <= b.t && x.src[0] < x.src[1] && bb.some((m) => m.kind === 'move' && m.t >= x.src[0] && m.t < x.src[1] && m.ex.r === R.r && (m.ex.res === 'escape' || m.ex.res === 'block' ? 1 - m.ex.att : m.ex.att) === R.winner), 'BC-19 a replay is of the round winner in that round');
+    });
+    ok(rounds.reduce((a, R) => a + R.pts[0] + R.pts[1], 0) === bc.match.score[0] + bc.match.score[1], 'BC-19 the rounds add up to the match');
+  }
+  ok(seen > 10, 'BC-19 round breaks seen'); }
 // BC-15: the highlights: every T2 escape or better and every T2 execution or better, and nothing else
 for (let s = 1; s < 20; s++) { const bb = K.broadcast(K.simulate(s * 17)), hl = K.highlights(bb), want = bb.beats.filter((b) => b.kind === 'move' && b.ex && ((b.ex.res === 'escape' && b.ex.depth >= 1) || (b.ex.res === 'hold' && b.ex.depth === 1) || b.ex.res === 'finish'));
   ok(hl.length === want.length && hl.every((c, n) => c.ex === want[n].ex && c.t0 < want[n].t && c.t1 > want[n].t + want[n].dur), 'BC-15 a highlight for each T2+ escape or execution, around its move'); }
@@ -94,7 +116,7 @@ for (let s = 1; s < 20; s++) { const bb = K.broadcast(K.simulate(s * 17)), hl = 
 // in the match nobody stands upright (only walking out, at the handshake, at the chairs and at the end)
 for (let s2 = 1; s2 < 30; s2++) { const bb = K.broadcast(K.simulate(s2 * 23)).beats;
   bb.forEach((b, i) => { if (b.kind === 'move' && (b.ex?.res === 'block' || b.ex?.res === 'escape')) ok(bb[i + 1].kind === 'react' && bb[i + 1].pose === 'apart' && bb[i + 2].kind === 'engage' && bb[i + 2].pose === 'stance', 'BC-14 a break: apart, then closing in'); });
-  for (const b of bb) if (!['walk', 'shake', 'corner', 'result', 'flex', 'flexback', 'pre', 'ad'].includes(b.kind)) ok(!upright(b.pose), `BC-14 nobody upright in a ${b.kind} (${b.pose})`); }
+  for (const b of bb) if (!['walk', 'shake', 'corner', 'result', 'flex', 'flexback', 'pre', 'ad', 'intro', 'roundstats', 'rounddesk', 'replay'].includes(b.kind)) ok(!upright(b.pose), `BC-14 nobody upright in a ${b.kind} (${b.pose})`); }
 // BC-12: a break of three ads before the match and after every round played, never the same ad twice in a match
 for (let s = 1; s < 40; s++) { const mm = K.simulate(s * 11), bb = K.broadcast(mm), breaks = bb.beats.filter((b) => b.kind === 'ad'), rounds = new Set(mm.ex.map((e) => e.r)).size, ads = breaks.flatMap((b) => b.ads);
   ok(breaks.length === rounds && breaks.every((b) => b.ads.length === 3) && new Set(ads).size === ads.length && ads.every((a) => a >= 0 && a < K.ADS), 'BC-12 three ads a break, one break a round, none repeated');
