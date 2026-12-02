@@ -277,9 +277,9 @@ ok(shut >= 0 && shut < 6 && !R.placeBet(run, ev.key, shut, run.fs.book.min, 'top
 const pick = ev.field.findIndex((x) => !x.mk.podium.off), before = ev.field.map((x) => R.driverStats(x.name));
 ok(R.placeBet(run, ev.key, pick, 1000, 'podium') && ev.match?.kind === 'fastcar' && ev.bet.market === 'podium', 'FS-4 a bet goes on and the race is scripted');
 const rr = F.replay(ev.match); ok(rr.finish.order.join() === ev.match.order.join(), 'FS-1 the stored race replays from its seed');
-const purse0 = run.purse, tk = R.settleWatched(run, ev.key);
+const purse0 = run.purse, tk = R.finishAndCheck(run, ev.key);
 ok(tk && tk.won === F.hits(ev.match.order, pick, 'podium') && run.purse === purse0 + tk.pay && tk.pay === (tk.won ? Math.round(1000 * (1 + ev.field[pick].mk.podium.pay)) : 0), 'FS-4 the ticket settles by the race the TV played, at the bet\'s own odds');
-ok(R.settleWatched(run, ev.key) === null && R.resolveBets(run).tickets.length === 0, 'TV-10 never settled twice');
+ok(R.finishAndCheck(run, ev.key) === null && R.resolveBets(run).length === 0, 'TV-10 never settled twice');
 const after = ev.field.map((x) => R.driverStats(x.name)), o = ev.match.order;
 ok(after.every((a, i) => a.starts === before[i].starts + 1) && after[o[0]].wins === before[o[0]].wins + 1 && o.slice(0, 3).every((i) => after[i].podiums === before[i].podiums + 1) && after[o[5]].podiums === before[o[5]].podiums, 'FD-3 a race adds a start to all, a win to the winner, podiums to the top three');
 delete globalThis.localStorage;

@@ -132,6 +132,7 @@ export function gearMaker(key, redraw) {
   const rules = wallet ? [
     field('name', text(['name'], X.name), ['name']),
     field('slots', bounded(['slots'], Math.min(LOOK_BOUNDS.slots[1], X.slots ?? 0), 'slots'), ['slots']), field('passes', bounded(['passes'], Math.max(1, Math.min(LOOK_BOUNDS.passes[1], X.passes ?? 1)), 'passes'), ['passes']),
+    field('tickets', bounded(['tickets'], Math.max(LOOK_BOUNDS.tickets[0], Math.min(LOOK_BOUNDS.tickets[1], X.tickets ?? 3)), 'tickets'), ['tickets']),
     field('keep', bounded(['keep'], Math.max(LOOK_BOUNDS.keep[0], Math.min(LOOK_BOUNDS.keep[1], X.keep ?? 10)), 'keep'), ['keep']),
     ...sold, field('crown', check(['crown'], X.crown), ['crown'])]
     : [field('name', text(['name'], X.name), ['name']), field('effect', text(['effect'], X.effect), ['effect']),

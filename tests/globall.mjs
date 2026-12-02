@@ -267,8 +267,8 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   { const live = liveGame(ev, { name: 'Globall' }), scr2 = screen(TV_W, TV_H); let threw = null; try { for (let s2 = 0; s2 < live.total; s2 += 7.3) live.draw(scr2, s2); } catch (x) { threw = x.message; }
     ok(!threw, `GP-6 the Book's own match draws start to finish in its clubs' formations${threw ? ` (${threw})` : ''}`); }
   ok(ev.match.records.every((r, i) => r.join() === R.clubRecord(ev.field[i].name).join()), 'GC-3 the records as they stood when the bet went on');
-  const before = run.purse, ticket = R.settleWatched(run, ev.key);
-  ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.settleWatched(run, ev.key) === null, 'TV-10 watched to the end it settles once, with the TV\'s winner'); }
+  const before = run.purse, ticket = R.finishAndCheck(run, ev.key);
+  ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.finishAndCheck(run, ev.key) === null, 'TV-10 watched to the end and checked it settles once, with the TV\'s winner'); }
 { const field = [{ p: 0.5, win: 0.5 }, { p: 0.5, win: 0.5 }], want = G.globChances(G.strengthsFor(0.5), 0x61c88647)[0]; // (each bet's chance as the Book samples it, at the strengths the match is played at: docs/BOOK.md BK-1)
   for (const [market, real] of [['win', 0.5], ['reg', want.reg], ['by2', want.by2]]) {
     let hits = 0; const N = 200; for (let s = 1; s <= N; s++) { const m = G.script(s * 7919, field, { pick: 0, market }); if (G.globHit(m, 0, market)) hits++; }

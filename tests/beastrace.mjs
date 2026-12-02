@@ -157,12 +157,12 @@ const sample = Array.from({ length: 30 }, (_, k) => { const c = BR.card(k * 31 +
   const ev = R.bookEvent(run, 'beast'); run.fs.book.events.push(ev);
   ok(ev.field.length === 12 && ev.field.every((x, k) => x.num === k + 1 && x.mk.win && x.mk.place && x.mk.show && x.note) && ev.card && new Set(ev.field.map((x) => x.kind)).size === 12, 'BS-6 BJ-4 the board: twelve runners in post order, each with its three prices');
   ok(R.eventName(ev, { name: 'Beast Racing' }).includes('Paradise Derby') && R.beastWho(ev).runners.length === 12, 'BE-0 the event is the Paradise Derby');
-  const min = run.fs.book.min, slip = [{ pick: 2, stake: min, market: 'win' }, { pick: 2, stake: min, market: 'show' }, { pick: 7, stake: min, market: 'place' }, { pick: 10, stake: min, market: 'win' }].filter((b) => !ev.field[b.pick].mk[b.market].off).slice(0, 3);
+  const min = run.fs.book.min, slip = [{ pick: 2, stake: min, market: 'win' }, { pick: 2, stake: min, market: 'show' }, { pick: 7, stake: min, market: 'place' }, { pick: 9, stake: min, market: 'show' }].filter((b) => !ev.field[b.pick].mk[b.market].off).slice(0, 3);
   ok(R.placeBets(run, ev.key, slip) && ev.match?.kind === 'beast' && ev.match.order.length === 12, 'SB-4 a slip goes on and the race is run');
   { const r2 = R.newRun('hustler', 'standard', 5); r2.phase = 'floor'; R.enterFloor(r2, 1); r2.purse = 1e7; const e2 = R.bookEvent(r2, 'beast'); r2.fs.book.events.push(e2); const p2 = e2.field.findIndex((x) => !x.mk.win.off);
     ok(e2.field.map((x) => x.mk.win.p).join() === ev.field.map((x) => x.mk.win.p).join() && R.placeBets(r2, e2.key, [{ pick: p2, stake: min, market: 'win' }]) && e2.match.order.join() === ev.match.order.join(), 'BS-4 the same race whatever tickets are on it'); }
-  const before = run.purse, tk = R.settleWatched(run, ev.key), hits = R.ticketsOf(ev).map((b) => BR.hits(ev.match.order, b.pick, b.market));
-  ok(tk && tk.tickets.every((k, i) => k.won === hits[i]) && run.purse === before + tk.tickets.reduce((n, k) => n + k.pay, 0) && !R.settleWatched(run, ev.key), 'BR-27 SB-6 tickets settle by the official order, once');
+  const before = run.purse, hits = R.ticketsOf(ev).map((b) => BR.hits(ev.match.order, b.pick, b.market)), tk = R.finishAndCheck(run, ev.key);
+  ok(tk && tk.legs.every((k, i) => k === hits[i]) && run.purse === before + tk.pay && !R.finishAndCheck(run, ev.key), 'BR-27 SB-6 tickets settle by the official order, once');
   TUNING.beast.betShow = false; ok(R.marketsOf('beast').join() === 'win,place', 'SB-8 a bet switched off is off the board'); TUNING.beast.betShow = true;
   TUNING.beast.show = 4; ok(BR.hits([1, 2, 3, 4], 4, 'show') && R.marketN('beast', 'show') === 4, 'SB-9 the show\'s places are tuned'); TUNING.beast.show = 3;
   ok(Object.keys(T).every((k) => keys.has(`tuner.beast.${k}`) && keys.has(`help.tuner.beast.${k}`)) && t('tuner.beast') === 'Beast Racing', 'BS-7 every number is in the tuner, each with its hover'); }

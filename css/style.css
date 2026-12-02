@@ -1805,3 +1805,29 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .dev-row.dev-shop { width: max-content; margin-top: 8px; }
 .dev-row.dev-bout { position: absolute; left: 26px; top: 26px; z-index: 990; background: rgba(4, 10, 8, .88); }
 .dev-row .dev-toggle.on { background: rgba(125, 255, 181, .18); border-color: #7dffb5; color: #7dffb5; }
+
+/* ---------- Book tickets (docs/BOOKIE.md, Stage 2): a paper ticket, perforated at the top, in the wallet's fold ---------- */
+.book-fold { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: linear-gradient(180deg, rgba(60, 38, 18, .35), rgba(20, 12, 6, .5)); }
+.tk-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.bticket { position: relative; flex: none; width: 230px; display: flex; flex-direction: column; gap: 4px; padding: 10px 10px 8px; color: #2a2116; font-size: 12px;
+  background: radial-gradient(circle 3px at 6px 0, #160f22 98%, transparent) 0 0 / 12px 6px repeat-x, linear-gradient(180deg, #f3ead2, #e6d9b6); border-radius: 3px; box-shadow: 0 3px 10px rgba(0, 0, 0, .45); }
+.bticket.parlay { background: radial-gradient(circle 3px at 6px 0, #160f22 98%, transparent) 0 0 / 12px 6px repeat-x, linear-gradient(180deg, #e9f1dc, #cfe0b8); }
+.bticket.found { filter: sepia(.35) saturate(.8); transform: rotate(-1.2deg); }
+.bticket.ready { box-shadow: 0 0 0 2px var(--gold), 0 3px 12px rgba(0, 0, 0, .5); }
+.bticket.draft { width: auto; border: 1px dashed rgba(42, 33, 22, .45); }
+.bticket .tk-head { display: flex; flex-direction: column; gap: 1px; border-bottom: 1px dashed rgba(42, 33, 22, .35); padding-bottom: 4px; }
+.bticket .tk-head b { font-family: var(--display, inherit); letter-spacing: .04em; text-transform: uppercase; font-size: 11px; }
+.bticket .tk-head .dim, .bticket .dim { color: rgba(42, 33, 22, .65); }
+.bticket .tk-legs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.bticket .tk-legs li { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: baseline; }
+.bticket .tk-price { font-weight: 700; }
+.bticket .tk-foot { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-top: 1px dashed rgba(42, 33, 22, .35); padding-top: 4px; }
+.bticket .tk-foot .gold-t, .bticket .gold-t { color: #8a5a00; }
+.bticket .warn-t { color: #a32b1d; flex-basis: 100%; }
+.bticket .btn { color: inherit; }
+.bticket .btn.off { opacity: .4; pointer-events: none; }
+.book-draft:empty, .book-stub:empty, .book-parlay:empty { display: none; }
+.book-parlay { margin-bottom: 12px; max-width: 420px; }
+.odds-wrap.idle { opacity: .55; transition: opacity .2s; } .odds-wrap.idle:hover { opacity: .9; }
+.row.seg .btn.on { outline: 1px solid var(--gold); color: var(--gold); }
+.bticket .tk-toss { margin-left: auto; padding: 0 6px; opacity: .55; } .bticket .tk-toss:hover { opacity: 1; }

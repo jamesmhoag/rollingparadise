@@ -170,10 +170,12 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   ok(R.placeBet(run, ev.key, 0, run.fs.book.min) && ev.match && ev.match.on > 0, 'TV-3 a bet turns the match on');
   ok(ev.match.records.length === 2 && ev.match.records.every((r, i) => r.join() === R.packerRecord(ev.field[i].name).join()), 'PK-3 the match keeps both lifetime records as they stood');
   ok(K.simulate(ev.match.seed, ev.match.s).winner === ev.match.winner, 'PP-8 the stored match replays from its seed');
-  const before = run.purse, ticket = R.settleWatched(run, ev.key);
-  ok(ticket && ev.done && ev.winner === ev.match.winner, 'TV-10 watching to the end settles the ticket with the TV\'s winner');
-  ok(run.purse === before + ticket.pay, 'TV-10 a won ticket is paid in at once');
-  ok(R.settleWatched(run, ev.key) === null && R.resolveBets(run).tickets.length === 0, 'TV-10 never settled twice');
+  const before = run.purse, fin = R.settleWatched(run, ev.key), tk0 = R.ticketsHeld(run)[0];
+  ok(fin && ev.done && ev.winner === ev.match.winner, 'TV-10 watching to the end finishes the game with the TV\'s winner');
+  ok(run.purse === before && R.ticketReady(run, tk0), 'TK-5 nothing is paid until the ticket is checked at the Book');
+  const ticket = R.checkTicket(run, tk0.id);
+  ok(ticket && run.purse === before + ticket.pay && ticket.won === K.packHit(ev.match, 0, 'win'), 'TK-5 checked, a winner is paid in (a loser thrown out)');
+  ok(!R.settleWatched(run, ev.key) && R.checkTicket(run, tk0.id) === null && R.resolveBets(run).length === 0 && !R.ticketsHeld(run).length, 'TV-10 TK-6 never settled twice');
 }
 
 // PK-4: a settled match counts in both packers' lifetime records (kept in the browser across runs)
@@ -224,7 +226,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   }
   const open = ['finish', 'r1', 'r2', 'r3'].find((mk) => !ev.field[0].mk[mk].off);
   ok(R.placeBet(run, ev.key, 0, run.fs.book.min, open) && ev.bet.market === open, 'PP-11 a bet up the ladder goes on');
-  const tk = R.settleWatched(run, ev.key); ok(tk && tk.won === K.packHit(ev.match, 0, open) && ev.won === tk.won, 'PP-12 it settles by the match the TV played');
+  const tk = R.finishAndCheck(run, ev.key); ok(tk && tk.won === K.packHit(ev.match, 0, open), 'PP-12 it settles by the match the TV played');
   // the match is played from its seed; over many, a finish comes about as often as the sampled price says
   let agree = 0, hit = 0; const N = 60, field = [{ p: 0.5, win: 0.5, mk: { finish: { real: 0.3 } } }, { p: 0.5, win: 0.5 }];
   for (let k = 0; k < N; k++) { const m = K.script(300 + k, field, { pick: 0, market: 'finish' }); const h = K.packHit(m, 0, 'finish'); if (h) hit++; agree++; }

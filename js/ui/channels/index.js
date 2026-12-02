@@ -72,3 +72,17 @@ function gameChannel(ev, sp) {
 }
 // a channel and the broadcast it draws (kept for the post-game show's replays: the game is not played again for them)
 const withShow = (show, make) => ({ ...make(show), show });
+
+// When the segment on screen at `sec` ends (docs/BOOKIE.md, WV-4): a bet waits for it before the set cuts to the match.
+// The highlights between a show's breaks, the montage, or the show's own segment (a desk, a clip, a commercial, a
+// qualifying lap); a set with no segments (a test card) cuts at once. → the show's clock at the cut
+export function cutAt(ch, sec) {
+  if (ch?.advance && ch.inner) { const st = ch.advance(sec); if (st.pieces) return st.at + st.pieces[st.i].dur; const b = st.base + (sec - st.at); return Math.min(st.at + (st.until - st.base), sec + (segEnd(ch.inner, b) - b)); }
+  return segEnd(ch, sec);
+}
+function segEnd(ch, b) {
+  const show = ch?.segs ? ch : ch?.show, segs = show?.segs; if (!segs?.length) return b;
+  const end = segs.at(-1).t + segs.at(-1).dur, from = show.loopFrom ?? 0, len = show.loopLen ?? end - from;
+  let x = b; if (x >= end && len > 0) x = from + ((x - from) % len);
+  const s = segs.find((g) => x >= g.t && x < g.t + g.dur); return s ? b + (s.t + s.dur - x) : b;
+}

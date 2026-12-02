@@ -147,8 +147,8 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   const again = KB.simulate(ev.match.seed, ev.match.s, ev.match.teams);
   ok(again.winner === ev.match.winner && again.score.join() === ev.match.score.join() && ev.match.teams.join() === ev.field.map((x) => x.team).join(), 'KS-1 the kept match plays again from its seed, with its two teams');
   ok(ev.match.records.every((r, i) => r.join() === R.teamRecord(ev.field[i].name).join()), 'KC-3 the records as they stood when the bet went on');
-  const before = run.purse, ticket = R.settleWatched(run, ev.key);
-  ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.settleWatched(run, ev.key) === null, 'TV-10 watched to the end it settles once, with the TV\'s winner'); }
+  const before = run.purse, ticket = R.finishAndCheck(run, ev.key);
+  ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.finishAndCheck(run, ev.key) === null, 'TV-10 watched to the end and checked it settles once, with the TV\'s winner'); }
 { const field = [{ p: 0.5, win: 0.5, team: 3, mk: { runs2: { real: 0.3 }, runs5: { real: 0.08 } } }, { p: 0.5, win: 0.5, team: 8 }];
   const chances = KB.kickChances(field.map((x) => KB.strengthOf(x.win)), 99, 500, [3, 8])[0]; // (what the Book works its odds from: the same matches, sampled)
   for (const market of ['win', 'runs2', 'runs5']) {

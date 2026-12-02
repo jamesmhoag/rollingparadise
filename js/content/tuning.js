@@ -79,7 +79,10 @@ export const TUNING = {
     bandHi: 0.75, // the longest
     minStake: 10, // the least stake on a floor: this × the floor's number squared
     screens: [5, 5, 5, 5], // TVs on the Book's wall, floor by floor (each a game; as many as the sports on that floor allow)
-    maxBets: 3, // most tickets on one game, placed together before it starts (1: one bet a game)
+    maxBets: 3, // most bets on one game on a ticket (a plain ticket's bets, or a parlay's legs on that game)
+    stackVig: 0.05, // BK-7: a second or third bet on the same side of one game pays this much less of its price (they tend to land together)
+    parlayVig: 0.05, // BK-9: each leg of a parlay after the first takes this much off its price before the prices are multiplied
+    cutWait: 20, // WV-4: a set with a new ticket finishes the segment on screen before cutting to the match, waiting at most this many seconds
   },
   // the Sports Book's TVs: which floors each sport's game is on (the Book draws its games from these)
   bookTvs: { packing: [1, 2, 3, 4], fastcar: [1, 2, 3, 4], globall: [1, 2, 3, 4], kickball: [1, 2, 3, 4], gridiron: [1, 2, 3, 4], dribblehoops: [1, 2, 3, 4], beast: [1, 2, 3, 4] },

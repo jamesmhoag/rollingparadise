@@ -31,6 +31,14 @@ export const saveRun = (run) => { try { store()?.setItem(RUN_KEY, JSON.stringify
 export const clearRun = () => { try { store()?.removeItem(RUN_KEY); } catch { /* storage unavailable */ } };
 // shop chips renamed after the workbook's chip list: carry owned counts over to the new ids
 function migrate(run) {
+  if (!run.tickets) { // bets placed before tickets were kept in the wallet: each game's become a plain ticket, settled or not
+    run.tickets = [];
+    for (const ev of run.fs?.book?.events || []) if (ev.bets?.length || ev.bet) { const bets = ev.bets || [ev.bet];
+      if (ev.done) continue; // (those were paid out as they settled)
+      run.tickets.push({ id: (run.nextTicket = (run.nextTicket || 0) + 1), parlay: false, stake: bets.reduce((n, b) => n + (b.stake || 0), 0), at: Date.now(), floor: run.floor,
+        legs: bets.map((b) => { const pr = ev.field[b.pick]?.mk?.[b.market || 'win'] || ev.field[b.pick] || {}; return { key: ev.key, sport: ev.sport, pick: b.pick, market: b.market || 'win', stake: b.stake, pay: pr.pay ?? 1, label: pr.label ?? '', real: pr.real ?? pr.p ?? 0.5, p: pr.p ?? 0.5 }; }) });
+      ev.bets = run.tickets[run.tickets.length - 1].legs; }
+  }
   if (run.pass == null) { // the Royal Card became the Casino Pass; a run already on a floor holds that floor's pass, unless the card was dropped
     run.pass = run.cards?.includes('royal') ? Math.max(1, run.floor || 0) : 0; if (run.cards) run.cards = run.cards.filter((c) => c !== 'royal'); }
   if (run.cards) run.cards = run.cards.filter((c) => !D.RETIRED_CARDS.includes(c)); // Business Cards became High Roller traits; Paradise and Resist cards are gone
@@ -222,6 +230,7 @@ export function enterFloor(run, floor) {
   const byName = new Map(names.map((n, i) => [n, i])), pool = rosterFor(floor, null).sort((x, y) => (byName.get(D.ROSTER[x].name) ?? 1e9) - (byName.get(D.ROSTER[y].name) ?? 1e9)), seat = (i) => { const k = pool.findIndex((id) => !D.ROSTER[id].tables || D.ROSTER[id].tables.includes(i)); return k < 0 ? null : pool.splice(k, 1)[0]; };
   // a High Roller whose business card you hold (won this run, or kept and brought back in) does not sit down again
   const held = bizRollers(run), every = rosterFor(floor, 'boss'), free = every.filter((id) => !held.includes(id)), bosses = free.length ? free : every;
+  keepGames(run); // (the games your tickets ride on come with you)
   run.floor = floor; run.phase = 'floor'; run.suiteKey = false;
   leagueDay(run, [], -1); // (a new floor, a new day in the Prize Packing league: everyone's records move on)
   clubDay(run, [], -1); // (and in Globall's)
@@ -792,29 +801,107 @@ const TV_GAMES = {
 };
 export const tvGame = (sport) => !!TV_GAMES[sport];
 // a field entry's price on a bet (its plain odds where the sport has no others)
-export const priceOf = (x, market = 'win') => x.mk?.[market] || { p: x.p, pay: x.pay, label: x.label, off: false };
-// One bet on a game (placeBets with one ticket).
-export const placeBet = (run, key, pick, stake, market = 'win') => placeBets(run, key, [{ pick, stake, market }]);
-// Tickets on a game, placed together before it starts (slip: [{ pick, stake, market }], at most the Book's maxBets, no
-// two the same bet): then the game is closed to more. Each must be offered and at least the floor's minimum, and all of
-// them paid for, or none go on. → whether they went on
-export function placeBets(run, key, slip) {
-  const ev = run.fs.book.events.find((e) => e.key === key), max = Math.max(1, D.TUNING.book.maxBets ?? 1);
-  if (!ev || ev.bet || !slip.length || slip.length > max) return false;
-  const same = new Set(slip.map((b) => `${b.pick}:${b.market || 'win'}`)); if (same.size < slip.length) return false;
-  for (const b of slip) { b.market ||= 'win'; if (!ev.field[b.pick] || b.stake < run.fs.book.min || !marketsOf(ev.sport).includes(b.market) || priceOf(ev.field[b.pick], b.market).off) return false; }
-  const total = slip.reduce((n, b) => n + b.stake, 0); if (total > run.purse) return false;
-  for (const b of slip) if (!spend(run, b.stake, tx('run.bet-on', { name: ev.field[b.pick].name }))) return false;
-  ev.bets = slip.map(({ pick, stake, market }) => ({ pick, stake, market }));
-  ev.bet = ev.bets[0]; // (the game has tickets on it: it is closed to more)
-  // a game on the TV is played out now, and goes live: on screen from this moment (with the records as they stood, for
-  // the screen before it)
-  if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 1, 0x85ebca6b)) >>> 0, ev), on: Date.now() };
-  return true;
+export const priceOf = (x, market = 'win') => x.mk?.[market] || { p: x.p, pay: x.pay, label: x.label, off: false, real: x.p };
+
+// ---------- tickets (docs/BOOKIE.md, Stage 2) ----------
+// Bets go on as tickets, kept in the wallet's large fold (run.tickets) until you settle them at the Book. A ticket is
+// plain or a parlay:
+//   plain: up to `maxBets` bets on one game, each with its own stake, each won or lost by itself at its own price (a
+//          second or third bet on the same side pays `stackVig` less: those land together);
+//   parlay: one stake on up to `maxBets` legs on each game, across as many games as the wallet holds tickets; it pays
+//           only if every leg lands, at the legs' prices multiplied (each leg after the first `parlayVig` less). Legs on
+//           one game are priced as the least likely of them (the joint chance is never more than that), so a parlay
+//           never pays over the odds for bets that land together.
+// One open ticket a sport (a parlay holds a slot for each sport it covers), never more than the wallet holds. Bets on
+// one ticket must be able to land together (BK-6). Placing a ticket starts its games (each played out from its seed
+// there and then, SB-5); a game finishes when its broadcast does (watched or not) or while you are at a table, and a
+// ticket is settled only when you check it at the Book (TK-5). Found tickets (the Dodgy Corner, TK-8) sit in the same
+// fold and settle the same way, but hold no sport's slot.
+export const ticketCap = (run) => Math.max(1, walletOf(run).tickets ?? 3);
+export const legsAGame = () => Math.max(1, D.TUNING.book.maxBets ?? 3);
+const nextTicketId = (run) => (run.nextTicket = (run.nextTicket || 0) + 1);
+// an event by its key: on this floor's wall, or one a ticket still holds from an earlier floor (run.games)
+export const eventOf = (run, key) => run.fs?.book?.events.find((e) => e.key === key) || run.games?.[key] || null;
+export const ticketsHeld = (run) => (run.tickets || []);
+export const ownTickets = (run) => ticketsHeld(run).filter((t) => !t.found);
+// the sports your open tickets hold
+export const sportsHeld = (run) => new Set(ownTickets(run).flatMap((t) => t.legs.map((l) => l.sport)));
+// a game's tickets: every leg on it, from every ticket in the wallet
+export const ticketsOf = (ev) => ev.bets || [];
+// whether two bets on one game can land together (BK-6): one side of a game between two (Packing's rounds apart, each
+// excludes the others); in a race, two runners can't both win
+function together(ev, a, b) {
+  if (a.pick === b.pick) return !(ev.sport === 'packing' && /^r\d$/.test(a.market) && /^r\d$/.test(b.market) && a.market !== b.market);
+  if (ev.field.length === 2) return false;
+  return !(a.market === 'win' && b.market === 'win');
 }
-export const ticketsOf = (ev) => ev.bets || (ev.bet ? [ev.bet] : []);
+// a bet's price, at the moment it goes on a slip (stacked on the same side: a little less, BK-7)
+function legPrice(ev, leg, before) {
+  const pr = priceOf(ev.field[leg.pick], leg.market), stacked = before.some((b) => b.key === leg.key && b.pick === leg.pick);
+  const pay = stacked ? Math.max(0, pr.pay * (1 - (D.TUNING.book.stackVig ?? 0.05))) : pr.pay;
+  return { pay: Math.round(pay * 1e4) / 1e4, label: stacked ? stepBelow(pay).label : pr.label, real: pr.real ?? pr.p, p: pr.p };
+}
+// the ladder's step at or below a payout (D.ODDS: [profit per 1 staked, as shown], shortest first)
+function stepBelow(pay) { let o = D.ODDS[0]; for (const x of D.ODDS) if (x[0] <= pay + 1e-9) o = x; return { pay: o[0], label: o[1] }; }
+// a parlay's price from its legs (BK-9): each game the least likely of its legs (its longest price: the legs on one
+// game land together at no better than that); the games' prices multiplied, each leg after the first `parlayVig` less;
+// rounded down the ladder (no more than its longest step). → { pay, label, real }
+export function parlayPrice(run, legs) {
+  const games = new Map();
+  for (const l of legs) { const ev = eventOf(run, l.key); if (!ev) continue; const pr = priceOf(ev.field[l.pick], l.market), g = games.get(l.key); if (!g || pr.pay > g.pay) games.set(l.key, { pay: pr.pay, real: pr.real ?? pr.p }); }
+  let back = 1, real = 1; for (const g of games.values()) { back *= 1 + g.pay; real *= g.real; }
+  back *= Math.pow(1 - (D.TUNING.book.parlayVig ?? 0.05), Math.max(0, legs.length - 1));
+  return { ...stepBelow(Math.max(0, back - 1)), real };
+}
+// Can this slip go on? slip: { parlay, stake (a parlay's), legs: [{ key, pick, market, stake (a plain bet's) }] }.
+// → { ok, why (a text key), cost, price (a parlay's) }
+export function slipCheck(run, slip) {
+  const legs = slip.legs || [], min = run.fs?.book?.min ?? 0, no = (why, o = {}) => ({ ok: false, why, ...o });
+  if (!legs.length) return no('book.why.empty');
+  const keys = [...new Set(legs.map((l) => l.key))], evs = keys.map((k) => eventOf(run, k));
+  if (evs.some((ev) => !ev || ev.bet || ev.done)) return no('book.why.live');
+  for (const l of legs) { const ev = eventOf(run, l.key); l.market ||= 'win'; if (!ev.field[l.pick] || !marketsOf(ev.sport).includes(l.market) || priceOf(ev.field[l.pick], l.market).off) return no('book.why.off'); l.sport = ev.sport; }
+  if (new Set(legs.map((l) => `${l.key}:${l.pick}:${l.market}`)).size < legs.length) return no('book.why.twice');
+  for (const k of keys) { const on = legs.filter((l) => l.key === k), ev = eventOf(run, k);
+    if (on.length > legsAGame()) return no('book.why.full', { n: legsAGame() });
+    for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) if (!together(ev, on[i], on[j])) return no('book.why.opposed'); }
+  const sports = [...new Set(evs.map((e) => e.sport))], held = sportsHeld(run);
+  if (sports.some((s) => held.has(s))) return no('book.why.sport');
+  if (new Set(evs.map((e) => e.sport)).size < keys.length) return no('book.why.sport'); // (two games of one sport on one ticket would hold one slot twice)
+  if (ownTickets(run).length >= ticketCap(run)) return no('book.why.wallet', { n: ticketCap(run) });
+  if (slip.parlay) {
+    if (legs.length < 2) return no('book.why.parlay1');
+    if (keys.length > ticketCap(run)) return no('book.why.parlayGames', { n: ticketCap(run) });
+    if (!(slip.stake >= min)) return no('book.why.min');
+    if (slip.stake > run.purse) return no('book.why.short');
+    return { ok: true, cost: slip.stake, price: parlayPrice(run, legs) };
+  }
+  if (keys.length > 1) return no('book.why.oneGame');
+  if (legs.some((l) => !(l.stake >= min))) return no('book.why.min');
+  const cost = legs.reduce((n, l) => n + l.stake, 0); if (cost > run.purse) return no('book.why.short');
+  return { ok: true, cost };
+}
+// Put a slip on as a ticket: stakes paid, prices kept on it, and its games started (live from now, or from when the
+// screen is ready to cut to them: startAt(ev) → a time). → the ticket, or null
+export function placeTicket(run, slip, startAt = null) {
+  const chk = slipCheck(run, slip); if (!chk.ok) return null;
+  const legs = [];
+  for (const l of slip.legs) { const ev = eventOf(run, l.key); legs.push({ key: l.key, sport: ev.sport, pick: l.pick, market: l.market, stake: slip.parlay ? 0 : l.stake, ...legPrice(ev, l, legs) }); }
+  if (!spend(run, chk.cost, tx('run.bet-on', { name: legs.map((l) => eventOf(run, l.key).field[l.pick].name).join(', ') }))) return null;
+  const ticket = { id: nextTicketId(run), parlay: !!slip.parlay, stake: slip.parlay ? slip.stake : chk.cost, legs, at: Date.now(), floor: run.floor, ...(slip.parlay ? { pay: chk.price.pay, label: chk.price.label } : {}) };
+  (run.tickets ||= []).push(ticket);
+  for (const key of new Set(legs.map((l) => l.key))) {
+    const ev = eventOf(run, key);
+    ev.bets = legs.filter((l) => l.key === key); ev.bet = ev.bets[0]; ev.ticket = ticket.id; // (the game has a ticket on it: it is closed to more)
+    if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 1, 0x85ebca6b)) >>> 0, ev), on: startAt ? startAt(ev) : Date.now() };
+  }
+  return ticket;
+}
+// One bet on a game, and several on one game off a slip, as plain tickets (the checks and developer mode)
+export const placeBet = (run, key, pick, stake, market = 'win') => !!placeTicket(run, { legs: [{ key, pick, stake, market }] });
+export const placeBets = (run, key, slip) => !!placeTicket(run, { legs: slip.map((b) => ({ key, ...b })) });
 // whether a settled game's result lands a bet
-function betHits(ev, winner, bet = ev.bet) {
+function betHits(ev, bet) {
   const m = bet.market || 'win';
   if (ev.sport === 'fastcar' && ev.match) return FC.hits(ev.match.order, bet.pick, m);
   if (ev.sport === 'beast' && ev.match) return BR.hits(ev.match.order, bet.pick, m);
@@ -822,46 +909,108 @@ function betHits(ev, winner, bet = ev.bet) {
   if (ev.sport === 'globall' && ev.match) return GL.globHit(ev.match, bet.pick, m);
   if (ev.sport === 'kickball' && ev.match) return KB.kickHit(ev.match, bet.pick, m);
   if (ev.sport === 'dribblehoops' && ev.match) return DH.hoopHit(ev.match, bet.pick, m);
-  return winner === bet.pick;
+  return ev.winner === bet.pick;
 }
-// One game's result, settled once: pays each winning ticket on it into your purse. → its news lines, and its tickets
-// ({ sport, pick, odds, winner, won, stake, pay }) for the settlement to show at their size. A game the TV played keeps
-// the TV's winner; the rest are drawn from the odds now.
-function settleGame(run, ev) {
-  const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner;
+// A game finishes, once: its winner (the TV's, or drawn from the odds for a sport with no game yet), the records and
+// the league's day. Nothing is paid: tickets wait to be checked. → whether it finished just now
+export function finishGame(run, ev) {
+  if (!ev || ev.done || !ev.bet) return false;
+  const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner; ev.doneAt = Date.now();
   if (ev.sport === 'packing') { recordMatch(ev.field, winner); leagueDay(run, ev.field.map((x) => x.name), ev.key); } // (and the rest of the league wrestles today too)
   if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order);
   if (ev.sport === 'beast' && ev.match) { recordBeasts(ev.card.runners, ev.match.order); beastDay(run, ev.card, ev.key); } // (and the undercard is run too)
   if (ev.sport === 'globall' && ev.match) { recordClubs(ev.field.map((x) => x.name), ev.match.score, winner); clubDay(run, ev.field.map((x) => x.name), ev.key); }
   if (ev.sport === 'kickball' && ev.match) { KBL.record(ev.field.map((x) => x.name), ev.match.score, winner); teamDay(run, ev.field.map((x) => x.name), ev.key); }
   if (ev.sport === 'dribblehoops' && ev.match) { DHL.record(ev.field.map((x) => x.name), ev.match.score, winner); hoopDay(run, ev.field.map((x) => x.name), ev.key); }
-  const sp0 = D.SPORTS.find((s) => s.id === ev.sport), sp = { ...sp0, name: eventName(ev, sp0) }, tickets = [], lines = [];
-  for (const bet of ticketsOf(ev)) {
-    const market = bet.market || 'win', mine = ev.field[bet.pick], price = priceOf(mine, market), won = betHits(ev, winner, bet), pay = won ? Math.round(bet.stake * (1 + price.pay)) : 0;
-    const pick = betName(ev, bet); bet.won = won; bet.pay = pay;
-    tickets.push({ sport: sp.name, pick, odds: price.label, winner: ev.field[winner].name, won, stake: bet.stake, pay });
-    if (won) { run.purse += pay; ledger(run, tx('run.bet-won', { name: sp.name }), pay); lines.push(tx('run.wins-your-ticket-pays', { name: sp.name, name2: pick, label: price.label, pay: pay.toLocaleString() })); }
-    else lines.push(tx('run.wins-your-ticket-on', { name: sp.name, name2: ev.field[winner].name, name3: pick }));
-  }
-  ev.won = tickets.some((k) => k.won); ev.paid = tickets.reduce((n, k) => n + k.pay, 0); ev.doneAt = Date.now();
-  return { tickets, lines };
+  return true;
 }
+// a ticket is ready to check when every game on it has finished
+export const ticketReady = (run, t) => t.legs.every((l) => eventOf(run, l.key)?.done);
+// how a ticket went: each leg landed or not, whether it pays and what. → { won, pay, legs: [bool] }
+export function ticketResult(run, t) {
+  const hit = t.legs.map((l) => { const ev = eventOf(run, l.key); return !!ev?.done && betHits(ev, l); });
+  if (t.parlay) { const won = hit.every(Boolean); return { won, pay: won ? Math.round(t.stake * (1 + t.pay)) : 0, legs: hit }; }
+  const pay = t.legs.reduce((n, l, i) => n + (hit[i] ? Math.round(l.stake * (1 + l.pay)) : 0), 0);
+  return { won: pay > 0, pay, legs: hit };
+}
+// Check a ticket at the Book (TK-5): a winner pays into your purse, a loser is thrown out; either way it leaves the
+// wallet, once. → { ticket, won, pay, legs } or null (not yours to check, or not ready)
+export function checkTicket(run, id) {
+  const t = ticketsHeld(run).find((x) => x.id === id); if (!t || !ticketReady(run, t)) return null;
+  const r = ticketResult(run, t);
+  run.tickets = run.tickets.filter((x) => x !== t);
+  if (r.won) { run.purse += r.pay; ledger(run, tx('run.bet-won', { name: ticketName(run, t) }), r.pay); }
+  pruneGames(run);
+  return { ticket: t, ...r };
+}
+// a ticket's name: its game, or its games
+export const ticketName = (run, t) => [...new Set(t.legs.map((l) => { const ev = eventOf(run, l.key), sp = D.SPORTS.find((s) => s.id === l.sport) || { name: l.sport }; return ev ? eventName(ev, sp) : sp.name; }))].join(' · ');
+// a game an old floor's ticket still needs is kept; once no ticket needs it, it goes
+function pruneGames(run) { if (!run.games) return; const need = new Set(ticketsHeld(run).flatMap((t) => t.legs.map((l) => l.key))); for (const k of Object.keys(run.games)) if (!need.has(Number(k))) delete run.games[k]; }
 // a ticket's name: the runner, and the bet when it is more than the plain win ("Hogan, to win by two or more")
 export const betName = (ev, bet) => { const mine = ev.field[bet.pick], m = bet.market || 'win'; return m === 'win' ? mine.name : tx('run.bet-market', { name: mine.name, market: marketName(ev.sport, m) }); };
 export const marketName = (sport, m) => tx(`run.market.${m}`, { n: marketN(sport, m) });
-// games are played while you are at the table
-// → the news lines, and out.tickets: each bet as a ticket for the settlement to show at its size
+// Games are played while you are at a table: every game with a ticket on it finishes. Nothing is paid; the news says
+// each is final, and your tickets wait in the wallet. → the news lines
 export function resolveBets(run) {
   const out = []; out.tickets = [];
-  for (const ev of run.fs?.book.events || []) { if (!ev.bet || ev.done) continue; const { tickets, lines } = settleGame(run, ev); out.tickets.push(...tickets); out.push(...lines); }
+  for (const ev of run.fs?.book.events || []) if (finishGame(run, ev)) { const sp0 = D.SPORTS.find((s) => s.id === ev.sport); out.push(tx('run.game-final', { name: eventName(ev, sp0), winner: ev.field[ev.winner].name })); }
   return out;
 }
-// a game watched to its end on the TV settles there and then → its tickets in one (won: any came in; pay: all they
-// paid; tickets: each), or null (no bet, or already settled)
-export function settleWatched(run, key) {
-  const ev = run.fs?.book.events.find((e) => e.key === key); if (!ev?.bet || ev.done || !ev.match) return null;
-  const { tickets } = settleGame(run, ev);
-  return { ...tickets[0], won: tickets.some((k) => k.won), pay: tickets.reduce((n, k) => n + k.pay, 0), stake: tickets.reduce((n, k) => n + k.stake, 0), tickets };
+// a game watched to its end on the TV finishes there and then → true if it did just now (its ticket waits to be checked)
+export function settleWatched(run, key) { const ev = eventOf(run, key); return ev?.match ? finishGame(run, ev) : false; }
+// A game watched to its end and every ticket on it that is now ready checked at once (the checks, developer mode).
+// → { won, pay, legs, tickets: each checked ticket's result } or null (no ticket on it was ready)
+export function finishAndCheck(run, key) {
+  settleWatched(run, key);
+  const got = ticketsHeld(run).filter((t) => t.legs.some((l) => l.key === key) && ticketReady(run, t)).map((t) => checkTicket(run, t.id)).filter(Boolean);
+  if (!got.length) return null;
+  return { won: got.some((g) => g.won), pay: got.reduce((n, g) => n + g.pay, 0), legs: got.flatMap((g) => g.legs), tickets: got };
+}
+// ---------- tickets in the Dodgy Corner (TK-8 … TK-10) ----------
+// A ticket given up (thrown away from the fold) or lost (left in the wallet when the run ends) goes on the world's lost
+// pile, with the games it needs, and can turn up in a Dodgy Corner, in this run or a later one (like a lost pass)
+const LOST_TICKETS = 12;
+function lostTicketPile(run, meta, tk) {
+  if (!meta) return; const games = Object.fromEntries(tk.legs.map((l) => [l.key, eventOf(run, l.key)]).filter(([, ev]) => ev?.match));
+  if (!Object.keys(games).length) return;
+  for (const ev of Object.values(games)) finishGame(run, ev); // (played out by the time anyone finds it)
+  meta.lostTickets = [...(meta.lostTickets || []), { ticket: { ...tk, found: true }, games: JSON.parse(JSON.stringify(games)) }].slice(-LOST_TICKETS);
+}
+// give a ticket up: out of the fold and onto the lost pile
+export function loseTicket(run, id, meta) {
+  const tk = ticketsHeld(run).find((x) => x.id === id); if (!tk) return false;
+  run.tickets = run.tickets.filter((x) => x !== tk); lostTicketPile(run, meta, tk); pruneGames(run); if (meta) saveMeta(meta); return true;
+}
+// a stranger's ticket: on one of today's games (one of this floor's sports, played out from its seed now, a game of
+// the league's), mostly a loser: a winner turns up D.SHADY.ticketWin of the time, its stake a floor's minimum or two
+function strangerTicket(run) {
+  const rng = run.rng, sports = bookSports(run.floor).filter((sp) => TV_GAMES[sp.id] && sp.id !== 'fastcar'); if (!sports.length) return null; // (a race takes too long to run here)
+  const ev = genBook(run, run.floor, [rng.pick(sports)]).events[0], bets = [];
+  for (const [i, x] of ev.field.entries()) for (const m of marketsOf(ev.sport)) if (!priceOf(x, m).off) bets.push({ pick: i, market: m });
+  if (!bets.length) return null;
+  ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 7, 0x85ebca6b)) >>> 0, ev), on: Date.now() - 864e5 };
+  ev.bets = [bets[0]]; ev.bet = bets[0]; finishGame(run, ev); // (a game of the day, played out: the league's records count it)
+  const want = rng.chance(D.SHADY.ticketWin ?? 1 / 6), fit = bets.filter((b) => betHits(ev, b) === want), b = rng.pick(fit.length ? fit : bets);
+  const stake = (run.fs.book?.min || 10) * (1 + rng.int(2)), leg = { key: ev.key, sport: ev.sport, pick: b.pick, market: b.market, stake, ...legPrice(ev, { key: ev.key, ...b }, []) };
+  ev.bets = [leg]; ev.bet = leg; (run.games ||= {})[ev.key] = ev;
+  return { id: nextTicketId(run), parlay: false, stake, legs: [leg], at: Date.now(), floor: run.floor, found: true };
+}
+// a ticket found in the corner: one lost (D.SHADY.mine the chance, when any are), else a stranger's. Into the fold.
+export function findTicket(run, meta) {
+  const lost = meta?.lostTickets || []; let tk = null;
+  if (lost.length && run.rng.chance(D.SHADY.mine ?? 0.5)) {
+    const got = run.rng.pick(lost); meta.lostTickets = lost.filter((x) => x !== got); if (meta) saveMeta(meta);
+    for (const [k, ev] of Object.entries(got.games)) if (!eventOf(run, Number(k))) (run.games ||= {})[k] = ev;
+    tk = { ...got.ticket, id: nextTicketId(run), found: true };
+  } else tk = strangerTicket(run);
+  if (!tk) return null;
+  (run.tickets ||= []).push(tk); return tk;
+}
+// Leaving a floor: the games your tickets ride on are played out on the way (finished), and kept with the run so the
+// tickets can be checked at the next Book
+function keepGames(run) {
+  for (const ev of run.fs?.book?.events || []) if (ev.bet && ticketsHeld(run).some((t) => t.legs.some((l) => l.key === ev.key))) { finishGame(run, ev); (run.games ||= {})[ev.key] = ev; }
 }
 // ---------- developer mode (ui/dev.js) ----------
 // Nothing here is reachable in play. Free: every shop price is 0 while it is on (run.dev.free). The rest put a shop,
@@ -877,7 +1026,9 @@ const RESTOCK = {
   // the Book: new games and new odds. Open tickets are handed back (the stake refunded), and Prize Packing is always on
   // the board so a match can be watched again
   book: (run, fs) => {
-    for (const ev of fs.book.events) if (ev.bet && !ev.done) for (const b of ticketsOf(ev)) run.purse += b.stake;
+    const here = new Set(fs.book.events.filter((ev) => ev.bet && !ev.done).map((ev) => ev.key));
+    for (const t of ticketsHeld(run)) if (!t.found && t.legs.some((l) => here.has(l.key))) run.purse += t.stake; // (every open ticket on the old wall handed back)
+    run.tickets = ticketsHeld(run).filter((t) => t.found || !t.legs.some((l) => here.has(l.key)));
     fs.book = genBook(run, run.floor);
     if (TV_GAMES.packing && !fs.book.events.some((e) => e.sport === 'packing')) fs.book.events[0] = bookEvent(run, 'packing');
   },
@@ -905,10 +1056,12 @@ export function searchFloor(run, meta) {
   // (or a Bone die someone left behind, already rolled: its trait is set where it came up, D.SHADY.bone its weight)
   const pool = D.FIND_CARDS.filter((id) => !hasCard(run, id)), none = D.SHADY.nothing || 0;
   // (or a Coat Check pass: one you lost, or a High Roller's; D.SHADY.claim its weight)
-  const id = run.rng.weighted([...pool, '__none', '__bone', '__claim'], (x) => (x === '__none' ? none : x === '__bone' ? D.SHADY.bone || 0 : x === '__claim' ? D.SHADY.claim || 0 : D.CARDS[x].corner || 0));
+  // (or a betting ticket: a stranger's, or one you lost; D.SHADY.ticket its weight, TK-8)
+  const id = run.rng.weighted([...pool, '__none', '__bone', '__claim', '__ticket'], (x) => (x === '__none' ? none : x === '__bone' ? D.SHADY.bone || 0 : x === '__claim' ? D.SHADY.claim || 0 : x === '__ticket' ? (run.fs.book?.events.some((e) => TV_GAMES[e.sport]) ? D.SHADY.ticket || 0 : 0) : D.CARDS[x].corner || 0));
   // (what was found is kept in fs.found, so developer mode can put it back and search again)
   run.fs.found = { kind: 'none' };
   if (!id || id === '__none') return 'none';
+  if (id === '__ticket') { const tk = findTicket(run, meta); if (!tk) return 'none'; run.fs.found = { kind: 'ticket', id: tk.id }; return 'ticket'; }
   if (id === '__claim') { const got = findClaim(run, meta); if (!got) return 'none'; run.fs.foundClaim = got; run.fs.found = { kind: 'claim', no: got.claim?.no }; return 'claim'; }
   if (id === '__bone') { const types = D.COMPLEXITY.filter((t) => (D.DICE_SHOP.from[t] || 1) <= run.floor), b = setBone(run, { type: run.rng.pick(types), mat: 'bone', bone: run.rng.pick(Object.keys(D.BONE)), up: [] }).die;
     const die = { ...b, id: run.nextId++ }; run.dice.push(die); run.fs.foundDie = die.id; run.fs.found = { kind: 'bone', id: die.id }; return 'bone'; }
@@ -1333,7 +1486,7 @@ export function settle(run, ctx, bout) {
     if (run.fs) run.fs.lastWin = null;
     ledger(run, tx('run.lost-to', { name: ctx.opp.name }), -start);
   }
-  { const bets = resolveBets(run); res.news.push(...bets); res.tickets = bets.tickets; }
+  { const bets = resolveBets(run); res.news.push(...bets); res.tickets = []; }
   res.total = sm.win ? res.base + res.winnings : run.purse;
   return res;
 }
@@ -1413,6 +1566,7 @@ export function endRun(run, meta, name = 'You', kept = [], keptPass = 0, keptCla
   // and its Coat Check passes; any not held on to are lost (and may turn up again in a Dodgy Corner)
   const still = new Set((keptClaims || []).map((c) => c.no)); meta.keptClaims = claimsOf(run).filter((c) => still.has(c.no));
   for (const c of [...(run.lostClaims || []), ...claimsOf(run)]) if (!still.has(c.no)) lostPile(meta, c);
+  for (const tk of ownTickets(run)) lostTicketPile(run, meta, tk); // (and the tickets in its fold, unchecked: TK-9)
   if (hasCard(run, 'debit')) meta.debit = true;
   meta.runs++; meta.best = Math.max(meta.best, run.floor);
   const reached = run.phase === 'paradise' || run.phase === 'fallen' || run.phase === 'ascent';
