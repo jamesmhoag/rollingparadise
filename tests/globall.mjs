@@ -5,7 +5,7 @@ import * as G from '../js/sport/globall.js';
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
-import { globallChannel, globallStudio, cutTo, F as POSES, movement, SPEEDS, BOX_OUT } from '../js/ui/channels/globall.js';
+import { globallChannel, globallStudio, cutTo, F as POSES, movement, SPEEDS, BOX_OUT, restartShape, flown, SPR } from '../js/ui/channels/globall.js';
 import { rig, athlete, BUILDS } from '../js/ui/athlete.js';
 import { head3, HEADS3 } from '../js/ui/heads3d.js';
 import { mix } from '../js/ui/pix.js';
@@ -63,10 +63,10 @@ for (const c of CLUBS) {
 const sims = Array.from({ length: 120 }, (_, k) => G.simulate(1000 + k * 37));
 const plays = sims.flatMap((m) => m.ev);
 const faces = plays.filter((e) => e.act === 'face');
-ok(faces.length > 0 && faces.every((e) => G.CARRY.includes(e.c) && G.MARK.includes(e.m)), 'GR-1 every faceoff is pass, press or juke against tackle, chase or poke');
+ok(faces.length > 0 && faces.every((e) => (G.CARRY.includes(e.c) || (e.c === 'clear' && e.res === 'charged' && e.m === 'poke')) && G.MARK.includes(e.m)), 'GR-1 every faceoff is pass, press or juke (or a defender\'s clearance, charged down by a poke) against tackle, chase or poke');
 const rolesOf = new Map(sims.map((m) => [m, G.lineups(m)])), roleOf = (m, team, who) => rolesOf.get(m)[team].roles[who];
 const RES = { 'press,tackle': 'tackled', 'juke,chase': 'chased', 'pass,poke': 'poked', 'press,chase': 'press', 'press,poke': 'press', 'juke,tackle': 'dodged', 'juke,poke': 'dodged' };
-ok(faces.every((e) => (RES[`${e.c},${e.m}`] ? e.res === RES[`${e.c},${e.m}`] : ['pass', 'intercept', 'offside'].includes(e.res))), 'GR-1 tackle beats press, chase beats juke, poke beats pass; otherwise the move goes through');
+ok(faces.filter((e) => e.c !== 'clear').every((e) => (RES[`${e.c},${e.m}`] ? e.res === RES[`${e.c},${e.m}`] : ['pass', 'intercept', 'offside'].includes(e.res))), 'GR-1 tackle beats press, chase beats juke, poke beats pass; otherwise the move goes through');
 ok(faces.filter((e) => e.res === 'press').every((e) => e.s1.mk === e.s0.mk && e.s1.x >= e.s0.x) && faces.filter((e) => e.res === 'dodged').every((e) => e.s1.mk !== e.s0.mk), 'GR-2 a press gains ground and stays marked; a juke shakes the mark (a cover may step across)');
 ok(faces.filter((e) => e.res === 'tackled').every((e) => e.s1.team !== e.s0.team && e.s1.who === e.s0.mk && e.s1.x >= Math.min(97, 100 - e.s0.x + 2)), 'GR-1 a tackle goes through the ball and past the carrier: the marker comes out the far side with it');
 // GR-4, GR-26: the ball back is picked under a mark, goes to a man behind and is hardly ever cut out; the faceoff's
@@ -96,7 +96,7 @@ ok(['df', 'mf', 'fw'].every((r) => [3, 10, 16].every((d) => [0.2, 0.5, 0.8].ever
 { const boxed = sims.flatMap((m) => m.ev).filter((e) => e.s0 && !e.s0.open && G.inBox(100 - e.s0.x, e.s0.y) && ['run', 'pass', 'back', 'face', 'shot'].includes(e.act));
   ok(boxed.length > 100 && boxed.every((e) => (e.s0.mk < 0 ? e.act === 'shot' : e.act === 'face' && (e.c === 'press' || e.c === 'juke'))), 'GR-31 with the ball in the box: a shot if free, a press or a juke under a mark, never a pass'); }
 // GR-13: blocks by the head, the body or a foot, by the target
-ok(plays.filter((e) => e.act === 'shot' && e.res === 'blocked').every((e) => e.block === G.BLOCK[e.target]) && ['header', 'body', 'foot'].every((k) => plays.some((e) => e.block === k)), 'GR-13 blocks with the head, the body and a foot');
+ok(plays.filter((e) => e.act === 'shot' && e.res === 'blocked' && !e.wallHit).every((e) => e.block === G.BLOCK[e.target]) && ['header', 'body', 'foot'].every((k) => plays.some((e) => e.block === k)), 'GR-13 blocks with the head, the body and a foot');
 // GP-4: the defence is drawn toward the ball, within its places
 ok(G.homeOf(8, 50, 0.1, false)[1] < G.homeOf(8, 50, 0.1, true)[1], 'GP-4 without the ball, a side is drawn toward it');
 ok(plays.filter((e) => e.act === 'shot' && !e.open && e.s0).every((e) => e.s0.mk === -1), 'GR-3 nobody shoots marked');
@@ -115,7 +115,7 @@ ok(plays.some((e) => e.act === 'pass' && e.res === 'pass' && e.s1.x > e.s0.x) &&
   ok(shots.filter((e) => e.res === 'miss').length > 0 && sims.every((m) => m.ev.every((e, i) => e.act !== 'shot' || e.res !== 'miss' || ['goalkick', 'whistle'].includes(m.ev[i + 1]?.act))), 'GR-10 a miss is a goal kick');
   ok(shots.filter((e) => e.res === 'goal' && !e.open).every((e) => e.dive !== e.target) && shots.filter((e) => e.res === 'caught' || e.res === 'parried').every((e) => e.dive === e.target), 'GR-11 the same target is a save, any other a goal');
   ok(shots.filter((e) => e.target && !['wide', 'over'].includes(e.target)).every((e) => G.targetsFrom(e.s0?.y ?? 0.5).includes(e.target)), 'GR-12 every shot goes at a target open from where it was taken');
-  ok(shots.filter((e) => e.res === 'blocked').every((e) => e.covered.includes(e.target)) && shots.filter((e) => e.res === 'goal').every((e) => !e.covered.includes(e.target)), 'GR-13 a covered target is blocked');
+  ok(shots.filter((e) => e.res === 'blocked' && !e.wallHit).every((e) => e.covered.includes(e.target)) && shots.filter((e) => e.res === 'goal').every((e) => !e.covered.includes(e.target)), 'GR-13 a covered target is blocked');
   ok(shots.filter((e) => e.covered.length).every((e) => e.covered.length <= T.coverMax && 6 - e.covered.length >= 2), 'GR-12 defenders leave at least two targets');
   ok(shots.some((e) => e.res === 'caught') && shots.some((e) => e.res === 'parried'), 'GR-14 saves are caught or parried'); }
 ok(sims.every((m) => m.ev.filter((e) => e.act === 'goalkick').every((e) => e.s0.who === 0 && roleOf(m, e.s1.team, e.s1.who) === 'df' && e.s1.mk === -1 && e.s1.team === e.s0.team)), 'GR-15 a goal kick: the goalkeeper to a defender, unmarked');
@@ -123,7 +123,7 @@ ok(plays.filter((e) => e.act === 'corner').every((e) => G.CROSSES.includes(e.cro
 ok(plays.some((e) => e.act === 'shot' && e.header), 'GR-16 corners bring headers');
 ok(sims.every((m) => m.ev.filter((e) => e.act === 'roll').every((e) => roleOf(m, e.s1.team, e.s1.who) === 'df')) && plays.some((e) => e.act === 'punt'), 'GR-18 a caught ball is punted or rolled to a defender');
 // GR-28: a carrier nobody has come to mark takes the ground in front of them; they play it on only to a man clear ahead
-{ const free = plays.filter((e) => e.s0 && e.s0.mk < 0 && !e.s0.open && (e.act === 'run' || (e.act === 'pass' && !e.quick))), runs = free.filter((e) => e.act === 'run');
+{ const free = plays.filter((e) => e.s0 && e.s0.mk < 0 && !e.s0.open && (e.act === 'run' || (e.act === 'pass' && !e.quick && !e.loft))), runs = free.filter((e) => e.act === 'run'); // (a lofted ball and a defender's clearance: GR-36, GR-37)
   ok(runs.length > free.length * 0.5 && runs.every((e) => e.s1.x >= e.s0.x) && runs.filter((e) => e.s1.x > e.s0.x + 1).length > runs.length * 0.9, `GR-28 unmarked, a carrier advances (${((runs.length / free.length) * 100).toFixed(0)}% of unmarked plays are runs)`);
   ok(free.filter((e) => e.act === 'pass' && e.res === 'pass').every((e) => e.s1.x >= e.s0.x + T.throughGain - 1e-9 || e.cross), 'GR-28 an unmarked pass is to a man clear ahead, or a cross'); }
 // GR-32: a defender on the ball in their own half moves it on quickly, forward, and it is seldom cut out
@@ -139,14 +139,14 @@ ok(sims.every((m) => m.ev.filter((e) => e.act === 'roll').every((e) => roleOf(m,
   ok(down > 0.8, `GR-33 back down the line (${(down * 100).toFixed(0)}%)`);
   const across = rec.filter(([, , e]) => Math.abs(e.s1.y - e.s0.y) > 0.15).length / Math.max(1, rec.length); ok(across > 0.5, `GR-33 and across, toward the other side (${(across * 100).toFixed(0)}%)`); }
 // GR-34: crosses are a risk: few, and a set defence cuts most of them out; a side behind late on crosses more
-{ const cr = plays.filter((e) => e.cross && e.act !== 'corner'), cut = cr.filter((e) => e.res === 'intercept').length / Math.max(1, cr.length);
+{ const cr = plays.filter((e) => e.cross && e.act !== 'corner' && e.act !== 'fkcross'), cut = cr.filter((e) => e.res === 'intercept').length / Math.max(1, cr.length);
   ok(cr.length / sims.length < 4 && cut > 0.3, `GR-34 crosses are few and often cut out (${(cr.length / sims.length).toFixed(1)} a match, ${(cut * 100).toFixed(0)}% cut out)`);
   ok(T.crossLate > T.crossTaste * 4, 'GR-34 a side behind late on crosses far more'); }
 // GR-35: the referee: yellow cards for tackles (more) and pokes; a booked player no longer tackles; a second yellow (or a
 // straight red) sends the player off, and they take no further part
 { const cardsOf = plays.filter((e) => e.act === 'card');
   ok(cardsOf.length / sims.length > 1 && cardsOf.every((e) => e.m === 'tackle' || e.m === 'poke') && cardsOf.filter((e) => e.m === 'tackle').length > cardsOf.filter((e) => e.m === 'poke').length, `GR-35 yellow cards for tackles, more than pokes (${(cardsOf.length / sims.length).toFixed(1)} a match)`);
-  ok(sims.every((m) => m.ev.every((e, i) => e.act !== 'card' || ['free', 'whistle'].includes(m.ev[i + 1]?.act))), 'GR-35 a foul is a free kick to the side fouled');
+  ok(sims.every((m) => m.ev.every((e, i) => (e.act !== 'card' && e.act !== 'foul') || ['free', 'fk', 'fkcross', 'penalty', 'whistle'].includes(m.ev[i + 1]?.act))), 'GR-35 a foul is a free kick to the side fouled (a set piece near the box, a penalty in it)');
   let clean = true, offClean = true, sentOff = 0;
   for (const m of sims) {
     const booked = [new Set(), new Set()], off = [new Set(), new Set()];
@@ -159,6 +159,41 @@ ok(sims.every((m) => m.ev.filter((e) => e.act === 'roll').every((e) => roleOf(m,
   }
   ok(clean, 'GR-35 a booked player never tackles again');
   ok(sentOff > 0 && offClean, 'GR-35 a player sent off takes no further part'); }
+// GR-36: a defender in his own half never runs with it: he moves it on, lofts it, or clears it (the deeper, the keener)
+{ const dfRuns = sims.flatMap((m) => m.ev.filter((e) => e.act === 'run' && e.s0.x < 50 && roleOf(m, e.s0.team, e.s0.who) === 'df'));
+  const cl = plays.filter((e) => e.act === 'clear'), kinds = new Set(cl.map((e) => e.res));
+  ok(dfRuns.length === 0, `GR-36 a defender never runs with it in his own half (${dfRuns.length} runs)`);
+  ok(cl.length / sims.length > 5 && ['won', 'lost', 'touch'].every((k) => kinds.has(k)) && sims.every((m) => m.ev.filter((e) => e.act === 'clear').every((e) => roleOf(m, e.s0.team, e.s0.who) === 'df' && e.s0.x < T.clearLine)), `GR-36 defenders clear it: up the field, into touch, won or lost where it lands (${(cl.length / sims.length).toFixed(1)} a match)`);
+  ok(sims.every((m) => m.ev.every((e, i) => e.act !== 'clear' || e.res !== 'touch' || (m.ev[i + 1]?.act === 'throwin' && m.ev[i + 1].s0.team !== e.s0.team) || m.ev[i + 1]?.act === 'whistle')), 'GR-36 a clearance into touch is the other side\'s throw-in');
+  ok(G.clearTaste(10) > G.clearTaste(30) && G.clearTaste(30) > G.clearTaste(44) && G.clearTaste(T.clearLine) === 0, 'GR-36 the deeper the defender, the keener to clear'); }
+// GR-37: lofted up a line or two, to a man free, and cut out less than along the grass
+{ const lob = plays.filter((e) => e.loft), fw = plays.filter((e) => e.act === 'pass' && !e.loft && !e.quick && !e.cross && !e.recycle);
+  const cutOf = (xs) => xs.filter((e) => e.res === 'intercept').length / Math.max(1, xs.length);
+  ok(lob.length / sims.length > 5 && lob.every((e) => e.res !== 'pass' || (e.s1.x >= e.s0.x + 10 && e.s1.x <= e.s0.x + 47)), `GR-37 lofted passes go up a line or two (${(lob.length / sims.length).toFixed(1)} a match)`);
+  ok(cutOf(lob) < cutOf(fw) * 0.7, `GR-37 a lofted pass is cut out less (${(cutOf(lob) * 100).toFixed(0)}% against ${(cutOf(fw) * 100).toFixed(0)}%)`); }
+// GR-38: a pass takes longer the further it goes, and longer again through the air
+{ const ps = plays.filter((e) => (e.act === 'pass' || e.act === 'back') && e.res === 'pass'), far = (e) => Math.hypot(e.s1.x - e.s0.x, (e.s1.y - e.s0.y) * 60);
+  ok(ps.length > 100 && ps.every((e) => { const d = e.c1 - e.c0, f = G.flightOf(far(e), !!e.loft); return d >= f - 2 - 1e-9 && d <= f + 1.6; }), 'GR-38 a pass takes its time by how far it goes');
+  ok(G.flightOf(30, true) > G.flightOf(30) && G.flightOf(30) > G.flightOf(10), 'GR-38 further takes longer, and in the air longer again'); }
+// GR-39 … GR-41: fouls, free kicks at a wall, penalties
+{ const fouls = sims.flatMap((m) => m.ev.map((e, i) => [e, m.ev[i + 1]]).filter(([e]) => e.act === 'foul' || e.act === 'card')), inBox = (e) => G.inBox(100 - e.s0.x, e.s0.y);
+  ok(fouls.filter(([e]) => e.act === 'foul').length > fouls.filter(([e]) => e.act === 'card').length, `GR-39 most fouls are just fouls (${(fouls.length / sims.length).toFixed(1)} a match)`);
+  ok(fouls.every(([e, nx]) => nx.act === 'whistle' || (inBox(e) ? nx.act === 'penalty' && nx.team === e.s0.team : nx.act !== 'penalty')), 'GR-39 a foul in the box is a penalty, anywhere else a free kick');
+  const faces = plays.filter((e) => e.act === 'face'), boxShare = faces.filter(inBox).length / faces.length, foulShare = fouls.filter(([e]) => inBox(e)).length / fouls.length;
+  ok(foulShare < boxShare * 0.4, `GR-39 defenders foul less in their own box (${(foulShare * 100).toFixed(0)}% of fouls there, ${(boxShare * 100).toFixed(0)}% of faceoffs)`);
+  const fk = sims.flatMap((m) => m.ev.map((e, i) => [e, m.ev[i + 1]]).filter(([e]) => e.act === 'fk' || e.act === 'fkcross'));
+  ok(fk.length > 0 && fk.every(([e, nx]) => e.wall >= 2 && e.wall <= 5 && 100 - e.s0.x <= T.fkRange && (e.act === 'fkcross' || (nx.act === 'shot' && nx.wall === e.wall && nx.s0.who === e.s0.who))), `GR-40 near the box a free kick is a set piece: a wall, struck at goal or crossed in (${(fk.length / sims.length).toFixed(1)} a match)`);
+  ok(plays.some((e) => e.wallHit) && plays.filter((e) => e.act === 'shot' && e.wall).every((e) => !e.covered.length), 'GR-40 the wall stops some free kicks');
+  const pens = sims.flatMap((m) => m.ev.map((e, i) => [e, m.ev[i + 1], m.ev[i + 2]]).filter(([e]) => e.act === 'penalty'));
+  ok(pens.length > 0 && pens.every(([e, nx, nx2]) => e.s0.x === 89 && e.s0.y === 0.5 && ['goal', 'saved', 'miss'].includes(e.res) && (!nx || nx.act === 'whistle' || (e.res === 'goal' ? nx.act === 'kickoff' && nx.s0.team !== e.team : e.res === 'miss' ? nx.act === 'goalkick' : e.caught ? ['hold', 'punt'].includes(nx.act) : nx.act === 'corner'))), `GR-41 a penalty in play, then play on (${(pens.length / sims.length).toFixed(2)} a match)`); }
+// GR-42: the goalkeeper's ball: held while the field resets, walked up to the edge of his box, then out; off a fast
+// break now and then booted at once three quarters of the way up the field
+{ const caught = sims.flatMap((m) => m.ev.map((e, i) => [e, m.ev[i + 1], m.ev[i + 2]]).filter(([e]) => e.act === 'shot' && e.res === 'caught'));
+  ok(caught.every(([e, nx, nx2]) => !nx || nx.act === 'whistle' || (nx.act === 'hold' && nx.s1.who === 0 && nx.s1.x === 15 && ['roll', 'punt'].includes(nx2?.act)) || (nx.act === 'punt' && nx.boot)), 'GR-42 a caught ball is held (then rolled or punted), or booted at once');
+  ok(caught.filter(([, nx]) => nx?.act === 'hold').length > caught.length * 0.6 && plays.filter((e) => e.boot).every((e) => e.tx >= 70 && e.tx <= 80) && plays.some((e) => e.boot), 'GR-42 usually held; a quick boot goes three quarters of the way'); }
+// GR-43: every restart has its taker and its time to set up; the goal kick is the goalkeeper's
+{ const R = ['goalkick', 'throwin', 'free', 'corner', 'fk', 'fkcross', 'penalty', 'hold'];
+  ok(plays.filter((e) => R.includes(e.act)).every((e) => e.set > 0 && e.c1 - e.c0 >= e.set - 1e-9) && plays.filter((e) => e.act === 'goalkick').every((e) => e.s0.who === 0), 'GR-43 every restart is set up before it is taken, the goal kick by the goalkeeper'); }
 // GR-29: a carrier who beats their mark with a shot on hits it at once, in the same move: no cover gets across first
 { const snaps = sims.flatMap((m) => m.ev.map((e, i) => [e, m.ev[i - 1]]).filter(([e]) => e.act === 'shot' && e.snap));
   ok(snaps.length > 0 && snaps.every(([e, was]) => was.act === 'face' && was.res === 'dodged' && was.shoots && was.s1.mk === -1 && was.s1.who === e.who && e.c0 === was.c1), 'GR-29 a shot straight off a beaten mark follows the juke with nothing between');
@@ -197,7 +232,7 @@ for (const m of sims) {
 }
 ok(Math.abs(G.phaseLen(2) - G.phaseLen(0) / 2) < 1e-9, 'GR-21 a period of extra time is half a half');
 // GR-22, GR-23, GR-24: the shootout
-{ const pens = withRules({ missBase: 1, missPer: 0, keeperOut: 0, keeperRead: 1 }, () => G.simulate(4242)); // (every shot missed: 0-0, to penalties)
+{ const pens = withRules({ missBase: 1, missPer: 0, keeperOut: 0, keeperRead: 1, foulTackle: 0, foulPoke: 0, yellowTackle: 0, yellowPoke: 0 }, () => G.simulate(4242)); // (every shot missed: 0-0, to penalties)
   ok(pens.end === 'pens' && pens.kicks, 'GR-22 a 0-0 goes to penalties');
   const k = pens.kicks, n = [k[0].length, k[1].length], g = pens.pens;
   ok(n.every((x) => x >= 3) && g[0] !== g[1] && (n[0] <= 5 && n[1] <= 5 ? true : n[0] === n[1]), 'GR-22 five each, then one each until one leads');
@@ -206,7 +241,7 @@ ok(Math.abs(G.phaseLen(2) - G.phaseLen(0) / 2) < 1e-9, 'GR-21 a period of extra 
     ok(mine.every((w, n) => w === order[n % 11]) && Lk.roles[order[0]] === 'fw' && order.map((i) => Lk.roles[i]).join('').replace(/(fw)+(mf)+(df)+gk/, '') === '', 'GR-24 the forwards kick first, then the midfielders, in the side\'s own formation'); }
   ok(G.PEN_ORDER[10] === 0 && G.PEN_ORDER.slice(6, 10).every((i) => G.FORMATION[i] === 'df'), 'GR-24 the defenders, then the goalkeeper eleventh');
   ok(pens.winner === (g[0] > g[1] ? 0 : 1), 'GR-22 the shootout decides it'); }
-{ let miss = 0, save = 0, n = 0; for (let s = 1; s < 400; s++) { const m = withRules({ missBase: 1, missPer: 0, keeperOut: 0, keeperRead: 1 }, () => G.simulate(s * 13)); for (const e of m.ev) if (e.act === 'pen') { n++; if (e.res === 'miss') miss++; if (e.res === 'saved') save++; } }
+{ let miss = 0, save = 0, n = 0; for (let s = 1; s < 400; s++) { const m = withRules({ missBase: 1, missPer: 0, keeperOut: 0, keeperRead: 1, foulTackle: 0, foulPoke: 0, yellowTackle: 0, yellowPoke: 0 }, () => G.simulate(s * 13)); for (const e of m.ev) if (e.act === 'pen') { n++; if (e.res === 'miss') miss++; if (e.res === 'saved') save++; } }
   ok(Math.abs(miss / n - 0.1) < 0.025 && Math.abs(save / (n - miss) - 1 / 6) < 0.03, `GR-23 penalties: ${(miss / n * 100).toFixed(1)}% missed, ${(save / (n - miss) * 100).toFixed(1)}% of the rest saved`); }
 
 // GS-1: the same seed plays the same match
@@ -280,7 +315,7 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   ok(G.postSide('farPost', 0.05, 0) === 1 && G.postSide('farCorner', 0.95, 1) === 0 && [0, 1].every((f) => G.postSide('highPost', 0.5, f) === f && G.postSide('legs', 0.3, f) === f), 'GB-19 from far out wide the far side; from the centre either post');
   ok(G.strikeSecs(3) < G.strikeSecs(20) && G.strikeOf({ header: true }, 4) === 'header' && G.strikeOf({}, 5) === 'tap' && G.strikeOf({ open: true }, 14) === 'tap' && G.strikeOf({}, 18) === 'shot', 'GB-22 a header, a tap-in from close in or into an open goal, or a shot');
   if (m.pens) ok(bc.beats.filter((b) => b.kind === 'pen').length === m.ev.filter((e) => e.act === 'pen').length && bc.beats.filter((b) => b.kind === 'pen').every((b) => b.scene === 'pens'), 'GB-6 every penalty in the shootout view');
-  ok(kinds.at(-2) === 'final' && kinds.at(-1) === 'result' && bc.finale === bc.beats.at(-2).t, 'GB-15 the end: the winners, then the result');
+  ok(kinds.at(-2) === 'final' && kinds.at(-1) === 'stats' && bc.beats.at(-1).title && bc.finale === bc.beats.at(-2).t, 'GB-15 the end: the winners, then the announcers with the result and the match\'s numbers');
   ok(bc.cast.desk.every((a) => ANIMALS.includes(a)) && ANIMALS.includes(bc.cast.ref), 'GB-12 the referee and announcers are animals');
   // GB-16, GB-17: the calls under the bar all have words
   for (const b of bc.beats) if (b.call) ok(named(b.call.key), `GB-17 the call ${b.call.key} has words`);
@@ -288,6 +323,51 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   const ch = globallChannel(bc, { clubs: [0, 1], records: [[1, 2], [3, 4]], forms: [0, 1] }), scr = screen(TV_W, TV_H), tones = new Set();
   for (const b of bc.beats) { ch.draw(scr, b.t + b.dur / 2); ok(scr.px.every((c) => c >= 0 && c < 6), `TV-6 ${b.kind} drawn in the six tones`); for (const c of scr.px) tones.add(c); }
   ok(tones.size === 6, 'TV-6 a match uses all six tones'); }
+// GB-29 … GB-34: restarts set up, the corner from behind the taker, the ball, the numbers, the breaks, home and away
+{ const m = G.simulate(4), bc = G.broadcast(m), B = bc.beats, L = G.lineups(m);
+  const setups = B.filter((b) => b.kind === 'setup'), kinds = new Set(setups.map((b) => b.set));
+  ok(['goalkick', 'throw', 'free', 'corner', 'hold'].every((k) => kinds.has(k)) && setups.every((b) => b.dur > 0.5 && b.call), `GB-29 every restart is set up on the stadium camera first (${[...kinds].join(' ')})`);
+  ok(B.every((b, i) => b.kind !== 'setup' || b.set === 'hold' || b.e.act === 'fk' || b.set === 'pen' || b.set === 'corner' || B[i + 1].from === b.set), 'GR-29 the kick starts from the restart\'s shape');
+  // the shapes: who stands where for each kind of restart, by side, in the taker's frame
+  const inBox = (team, ph, p, att) => { const R = G.attacksRight(team, ph), x = R ? p[0] : 100 - p[0], y = R ? p[1] : 1 - p[1], fx = att ? x : 100 - x; return fx > 83.5 && y > 0.205 && y < 0.795; };
+  for (const ph of [0, 1]) for (const team of [0, 1]) {
+    const R = G.attacksRight(team, ph), at = (x, y) => (R ? [x, y] : [100 - x, 1 - y]), D = 1 - team, of = (sh, side, i) => sh[side * 11 + i];
+    const gk = restartShape('goalkick', at(5.5, 0.5), team, 0, ph, L);
+    ok([...Array(11).keys()].every((i) => !inBox(team, ph, of(gk, D, i), false) || i === 0) && L[team].df.every((i) => { const p = of(gk, team, i), x = R ? p[0] : 100 - p[0]; return x >= 18.9; }), `GB-29 a goal kick: the box cleared, the defenders out wide of it (${ph}, ${team})`);
+    const pen = restartShape('pen', at(89, 0.5), team, 9, ph, L), spot = at(89, 0.5), far = (p) => Math.hypot(p[0] - spot[0], (p[1] - spot[1]) * 60);
+    ok(pen.every((p, n) => (n === team * 11 + 9 || n === D * 11) || (!inBox(team, ph, p, true) && far(p) >= 9)), `GB-29 a penalty: the kicker and the goalkeeper, everyone else out of the box (${ph}, ${team})`);
+    const fk = restartShape('wall', at(76, 0.45), team, 6, ph, L, 4), ball = at(76, 0.45), dist = (p) => Math.hypot(p[0] - ball[0], (p[1] - ball[1]) * 60);
+    ok(fk.wall.length === 4 && fk.wall.every((n) => Math.abs(dist(fk[n]) - 9.2) < 2.6 && n >= D * 11 && n < D * 11 + 11) && [...Array(10).keys()].every((j) => dist(of(fk, D, j + 1)) >= 9 - 1e-6), `GB-29 a free kick near the box: a wall of four ten yards off, nobody nearer (${ph}, ${team})`);
+    const co = restartShape('corner', at(99, 0.02), team, 10, ph, L);
+    ok([...Array(11).keys()].filter((i) => inBox(team, ph, of(co, team, i), true)).length >= 4, `GB-29 a corner: the box filled (${ph}, ${team})`);
+  }
+  // GB-30: a corner from behind the taker, then back to the stadium camera with the ball on its way from the flag
+  const ck = B.map((b, i) => [b, B[i + 1]]).filter(([b]) => b.kind === 'cornerkick');
+  ok(ck.length > 0 && ck.every(([b, nx]) => b.scene === 'close' && b.close === 'corner' && nx.kind === 'corner' && nx.from === 'corner' && nx.scene === 'pitch' && Math.abs(nx.t - b.t - b.dur) < 1e-6), 'GB-30 a corner: close up from behind the taker, then the stadium camera as the ball goes in');
+  // GB-31: the ball along the grass slows as it goes; in the air it keeps its pace, rising and falling
+  const g = [0, 0.25, 0.5, 0.75, 1].map((u) => flown([0, 0.5, 40, 0.5, 0], u)[0]), a = [0, 0.25, 0.5, 0.75, 1].map((u) => flown([0, 0.5, 40, 0.5, 8], u));
+  ok(g[1] - g[0] > g[2] - g[1] && g[2] - g[1] > g[3] - g[2] && g[3] - g[2] > g[4] - g[3] && g[4] === 40, 'GB-31 along the grass the ball slows as it goes, and gets there');
+  ok(Math.abs(a[1][0] - 10) < 1e-9 && Math.abs(a[2][0] - 20) < 1e-9 && a[2][2] === 8 && a[1][2] === a[3][2] && a[4][2] === 0, 'GB-31 in the air it keeps its pace across the ground, and only rises and falls');
+  ok(!!SPR.trap, 'GB-31 a man stopped on the ball has his foot on it');
+  // GB-32: the numbers, with the announcers: at half time, before extra time and penalties, and at the end
+  const st = B.filter((b) => b.kind === 'stats'), at = (k) => B.findIndex((b) => b.kind === k);
+  ok(st.length >= 2 && st[0].title === 'ht' && B[B.indexOf(st[0]) - 1].kind === 'whistle' && st.at(-1) === B.at(-1) && B.at(-2).kind === 'final', 'GB-32 the numbers at half time and at the end, after the winners celebrate');
+  const ft = st.at(-1).stats; ok(ft[0].goals === m.score[0] && ft[1].goals === m.score[1] && ft[0].poss + ft[1].poss === 100 && ft.every((x) => x.shots >= x.onTarget && x.passes >= x.passesMade && x.onTarget >= x.goals), 'GB-32 the numbers add up: goals, shots, on target, passes, possession');
+  { const et = G.simulate([...Array(400).keys()].find((k) => G.simulate(k + 1).end === 'pens') + 1), eb = G.broadcast(et).beats, titles = eb.filter((b) => b.kind === 'stats').map((b) => b.title);
+    ok(titles.join() === 'ht,reg,aet,pens', `GB-32 numbers at half time, before extra time, before the penalties, at the end (${titles.join()})`);
+    // GB-33: back from each break, the match's goals so far (or its chances), then the score
+    const backs = eb.map((b, i) => [b, i]).filter(([b], n, all) => b.kind === 'ad' && n > 0).map(([, i]) => i);
+    ok(backs.length === 3 && backs.every((i) => { let j = i + 1; while (eb[j].kind === 'recap') j++; return eb[j].kind === 'update' && j > i + 1 && eb[j + 1].scene !== 'ad'; }), 'GB-33 back from each break: this match again, then the score');
+    ok(eb.filter((b) => b.kind === 'recap').every((b) => b.from < b.t && eb.some((x) => (x.kind === 'shot' || x.kind === 'spot') && x.t >= b.from && x.t < b.from + b.dur)), 'GB-33 the recap is of this match\'s own chances'); }
+  { const gm = G.simulate(5), gb = G.broadcast(gm).beats, half = gb.findIndex((b) => b.kind === 'update'), before = gb.slice(0, half).filter((b) => b.kind === 'shot' && b.e.res === 'goal' || b.kind === 'spotRes' && b.e.res === 'goal').length, shown = gb.slice(0, half).filter((b) => b.kind === 'recap').length;
+    ok(before === 0 || shown === Math.min(G.RECAP_MAX, before), `GB-33 the goals so far are all shown again (${shown} of ${before})`); }
+  // GB-34: home and away: the first club's crowd cheers its side's steals and chances, jeers the visitors'
+  const steals = B.filter((b) => b.e?.act === 'face' && ['tackled', 'poked'].includes(b.e.res) && b.scene === 'pitch');
+  ok(steals.length > 0 && steals.every((b) => b.cheer === 1 - b.e.s0.team), 'GB-34 the crowd is up for a steal (the home end cheering, or jeering the visitors\')');
+  // GB-16: the match display in the top left, LIVE in the top right; the period by the clock
+  const ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H), mid = B.find((b) => b.kind === 'run' && b.ph === 1); ch.draw(scr, mid.t + 0.1);
+  ok(scr.px[3 * TV_W + 3] === 3 && scr.px[3 * TV_W + TV_W - 4] === 3 && scr.px[60 * TV_W + 3] !== 3, 'GB-16 the match display top left, LIVE top right');
+  ok(['0', '1', '2', '3'].every((p) => named(`tv.gl.period.${p}`)), 'GB-16 each period has its name by the clock'); }
 // GB-24 … GB-28: how the 22 move on the stadium camera, over a whole match (one with a man sent off)
 { let seed = 1, m = null; for (; seed < 400; seed++) { m = G.simulate(seed); if (m.off.some((o) => o.length)) break; }
   const bc = G.broadcast(m), mo = movement(bc), B = bc.beats, Y = SPEEDS.yu, sp = (a, b, dt) => Math.hypot(a.x - b.x, (a.y - b.y) * Y) / dt;

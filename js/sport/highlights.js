@@ -77,7 +77,11 @@ function globall(bc) {
   const lastShot = B.findLastIndex((b) => b.kind === 'shot');
   let lastPlay = B.findLastIndex((b) => b.scene === 'pitch' && b.e && b.e.act !== 'whistle');
   B.forEach((b, i) => {
-    const e = b.e; if (!e || b.kind !== e.act && !(b.kind === 'shot' && e.act === 'shot') && !(b.kind === 'pen')) return;
+    const e = b.e; if (!e || b.kind !== e.act && !(b.kind === 'shot' && e.act === 'shot') && !(b.kind === 'pen') && !(b.kind === 'spot')) return;
+    if (b.kind === 'spot') { // a penalty in play, scored: a goal (its kick close up)
+      if (e.res === 'goal' && B[i + 1]?.kind === 'spotRes') out.push(mk('globall', 'goal', { side: e.team, t0: b.t, tk: B[i + 1].t + 0.2, t1: endOf(B[i + 1]) + (B[i + 2]?.kind === 'celebrate' ? Math.min(2.5, B[i + 2].dur) : 0), score: e.score.slice(), tags: ['penalty'] }));
+      return;
+    }
     if (b.kind === 'shot') {
       const t0 = playStart(B, i, onPitch, 7), tk = b.t + b.dur * 0.8, d = 100 - e.s0.x;
       if (e.res === 'goal') {

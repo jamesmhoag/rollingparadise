@@ -5,7 +5,7 @@
 // view for each kick-off; the shootout from behind the kicker; and, for a goal shown again in the studio show, a camera
 // somewhere else in the ground. Everyone is one of the twelve animals, and an athlete (ui/athlete.js).
 // Everything here is a function of the moment, so the same second always draws the same picture.
-import { W, E, S, K, H, M, HEAD, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF } from '../pix.js';
+import { W, E, S, K, H, M, HEAD, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen } from '../pix.js';
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
 import { camera, onScreen, line3 } from '../pix3d.js';
@@ -156,9 +156,10 @@ function farStand(scr, cam, sec, hype, cheer, sd) {
   for (let row = 0; row < 6; row++) scr.rect(0, 28 - row * 3 + 1, SW, 1, S); // (the steps the rows stand on)
   for (let row = 0; row < 6; row++) for (let i = 0; i < 120; i++) {
     const wx = -30 + i * 1.35 + (row % 2) * 0.6, sc = 0.5 - row * 0.025, x = Math.round(80 + (wx - cam) * PXU * sc); if (x < 0 || x >= SW) continue;
-    const r = hash(row * 300 + i), end = wx < 50 ? 0 : 1, up = (cheer === end && r < 0.4 + hype * 0.5) || hype > 0.8 + r * 0.3;
+    const r = hash(row * 300 + i), end = awayEnd(wx), up = (cheer === end && r < 0.4 + hype * 0.5) || hype > 0.8 + r * 0.3, jeer = !up && end === 0 && cheer === 1 && r < 0.75;
     const club = sd.tone[end] === 'light' ? (r > 0.55 ? W : H) : r > 0.55 ? E : M;
     const y = 28 - row * 3 - (up && wave(sec, 7 + r * 5, r * 9) > 0 ? 1 : 0), c = r < 0.14 ? S : r < 0.24 ? M : club;
+    if (jeer) { scr.set(x + (wave(sec, 11 + r * 6, r * 7) > 0 ? 1 : -1), y - 1, K); } // (on their feet, fists shaking at it)
     scr.set(x, y, c); if (r > 0.6) scr.set(x + 1, y, c); if (r > 0.3) scr.set(x, y + 1, darker(c, 2)); // (a head, and the shoulders under it)
   }
   // the roof: a dark underside, girders down to the stand, its front edge bright
@@ -202,13 +203,17 @@ function goal(scr, g, cam) {
   scr.rect(Math.round(a[0]), Math.round(a[1]) - h, 1, h + 1, H); scr.rect(Math.round(b[0]), Math.round(b[1]) - h, 1, h + 1, W); scr.rect(Math.round(b[0]) + 1, Math.round(b[1]), 3, 1, S);
   scr.line(Math.round(a[0]), Math.round(a[1]) - h, Math.round(b[0]), Math.round(b[1]) - h, W);
 }
-// the near crowd along the bottom, in silhouette, up for the big moments
+// The ground is the first club's: its fans fill it, but for the visitors' corner of the far stand at the right-hand end
+// (0 home, 1 the visitors). The home crowd is up for its side's moments and on its feet jeering the other side's.
+const awayEnd = (wx) => (wx > 84 && wx < 106 ? 1 : 0);
+// the near crowd along the bottom, in silhouette, up for the big moments, jeering the visitors'
 function nearCrowd(scr, cam, sec, hype, cheer) {
   scr.rect(0, 105, SW, 15, K); scr.rect(0, 105, SW, 1, S); scr.tone(0, 103, SW, 2, 1, (x, y) => (x + y) % 2 === 0);
   for (let i = 0; i < 40; i++) {
     const wx = -20 + i * 3.6, x = Math.round(80 + (wx - cam) * PXU * 1.25), r = hash(i + 4100); if (x < -4 || x > SW + 4) continue;
-    const end = wx < 50 ? 0 : 1, jump = (cheer === end || hype > 0.85) && r < 0.3 + hype * 0.6 ? Math.round(Math.max(0, wave(sec, 5 + r * 3, r * 7)) * 3) : 0;
+    const jump = (cheer === 0 || hype > 0.85) && r < 0.3 + hype * 0.6 ? Math.round(Math.max(0, wave(sec, 5 + r * 3, r * 7)) * 3) : 0, jeer = cheer === 1 && hype <= 0.85 && r < 0.7;
     scr.rect(x - 4, 111 - jump, 9, 9, S); scr.rect(x - 3, 111 - jump, 7, 1, M); scr.rect(x + 4, 112 - jump, 1, 8, K); crowdHead(scr, x, 108 - jump, animalAt(hash(i + 77)), r > 0.5 ? 1 : -1, 0.5, false);
+    if (jeer) { const sh = wave(sec, 9 + r * 4, r * 5) > 0 ? 1 : 0; for (const d of [-1, 1]) { scr.rect(x + d * 5, 105 - sh, 1, 5, S); scr.rect(x + d * 5 - (d < 0 ? 1 : 0), 104 - sh, 2, 2, M); } } // (fists up and shaking)
   }
 }
 
@@ -228,6 +233,7 @@ export const SPR = {
   dive: ['hh......', 'hhsssppk', '.......k'],
   point: ['.hh..', '.hhss', 'ssss.', 'ssss.', '.ss..', '.pp..', '.kk..', '.kk..', '.kk..'],
   up: ['...s', '.hhs', '.hhs', 'ssss', 'ssss', '.ss.', '.pp.', '.kk.', '.kk.', '.kk.'],
+  trap: ['.hh..', '.hh..', 'ssss.', '.sss.', '.ss..', '.pp..', '.k.k.', '.k..k', '.k...'], // (stood on the ball, a foot on it: the man on it, stopped)
   hook: ['........', 'hh...k..', 'hhs.pk..', '.sssppkk'], // (a slide, feet first: one foot out for the base, the other knee up)
   reach: ['.hh......', 'shhsssppk', '........k'], // (a slide, head first: a hand out for the base)
 };
@@ -257,6 +263,74 @@ function layout(ball, st, ph, L = [GL.DEFAULT, GL.DEFAULT]) {
   }
   return out;
 }
+// Where everyone goes for a restart, the ball on its spot (pitch coordinates), the side taking it `team` (who: the
+// taker): kind 'goalkick' or 'hold' (the goalkeeper's ball: his defenders out wide of the box, the other side back out
+// of it, its forwards paired off with his midfielders), 'free' (the other side ten yards off the ball), 'wall' (a free
+// kick near the box: a wall ten yards off on the line to goal, the attackers along the edge of the box, the goalkeeper
+// on his line), 'pen' (the kicker and the goalkeeper, everyone else outside the box), 'corner' (the attackers in the box,
+// the defenders marking them, the taker at the flag), 'throw' (in shape round the ball). → 22 [x, y], with .wall: the
+// men in the wall.
+const TEN = 9.2; // (ten yards, in units)
+function setLayout(kind, spot, team, who, ph, L, wall = 0) {
+  const R = GL.attacksRight(team, ph), fr = (x, y) => (R ? [x, y] : [100 - x, 1 - y]), [bx, by] = fr(spot[0], spot[1]), D = 1 - team, out = Array(22);
+  if (kind === 'throw' || !L) return Object.assign(layout(spot, { team, who, mk: -1 }, ph, L), { wall: [] });
+  // (x, y in that side's own frame)
+  const put = (side, i, x, y) => { const p = side === team ? fr(x, y) : fr(100 - x, 1 - y); out[side * 11 + i] = [p[0], clamp(p[1], 0.02, 0.98)]; };
+  const at = (side, i, x, y, att) => GL.homeOf(i, side === team ? x : 100 - x, side === team ? y : 1 - y, att, L[side]); // (a place in the shape, the ball at (x, y) in the taker's frame)
+  // (whoever is too near the ball stands off it, ten yards)
+  const off = (x, y, side) => { const tx = side === team ? x : 100 - x, ty = side === team ? y : 1 - y, dx = tx - bx, dy = (ty - by) * 60, d = Math.hypot(dx, dy); if (d >= TEN) return [x, y]; const k = TEN / (d || 1), nx = bx + (d ? dx : -1) * k, ny = by + (d ? dy : 0) * k / 60; return side === team ? [nx, ny] : [100 - nx, 1 - ny]; };
+  const walls = [];
+  if (kind === 'goalkick' || kind === 'hold') {
+    for (let i = 0; i < 11; i++) {
+      if (i === 0) { put(team, 0, kind === 'goalkick' ? bx - 1.2 : bx, by); continue; }
+      let [x, y] = at(team, i, 28, 0.5, true); if (L[team].roles[i] === 'df') { x = Math.max(x, 19); y = 0.5 + (y - 0.5) * 1.4; } put(team, i, x, y);
+    }
+    const mids = L[team].mf.map((i) => fr(...out[team * 11 + i])); // (his midfielders, in his frame)
+    L[D].fw.forEach((i, j) => { const m = mids[j % mids.length] || [40, 0.5]; put(D, i, 100 - m[0] + 1.5, 1 - m[1] + (j % 2 ? 0.05 : -0.05)); }); // (paired off with his midfielders)
+    for (let i = 0; i < 11; i++) if (!L[D].fw.includes(i)) { const [x, y] = at(D, i, 28, 0.5, false); put(D, i, Math.min(x, 80), y); }
+  } else if (kind === 'pen') {
+    for (const side of [team, D]) for (let i = 0; i < 11; i++) {
+      if (side === team && i === who) { put(team, i, bx - 1.4, by); continue; }
+      if (side === D && i === 0) { put(D, 0, 0.7, 0.5); continue; }
+      let [x, y] = at(side, i, 70, 0.5, side === team); if (side === team) x = Math.min(x, 81); else x = Math.max(x, 19); // (outside the box, behind the ball)
+      const tx = side === team ? x : 100 - x; if (Math.hypot(tx - bx, ((side === team ? y : 1 - y) - by) * 60) < TEN) { if (side === team) x = bx - TEN; else x = 100 - bx + TEN; }
+      put(side, i, x, y);
+    }
+  } else if (kind === 'corner') {
+    const SLOTS = [[94, 0.42], [92, 0.57], [89, 0.47], [95, 0.6], [87, 0.36], [90, 0.66], [86, 0.53], [93, 0.47], [88, 0.6]], box = [];
+    let n = 0, back = 0;
+    for (let i = 1; i < 11; i++) {
+      if (i === who) { put(team, i, Math.min(100.4, bx + 0.8), by < 0.5 ? -0.01 : 1.01); continue; }
+      if (L[team].roles[i] === 'df') { put(team, i, back < 2 ? 50 + back * 3 : 62, back % 2 ? 0.36 : 0.64); back++; continue; }
+      const sl = SLOTS[n++ % SLOTS.length]; box.push(sl); put(team, i, sl[0], sl[1]);
+    }
+    put(team, 0, 12, 0.5);
+    let k = 0;
+    for (let i = 0; i < 11; i++) {
+      if (i === 0) { put(D, 0, 0.8, 0.5); continue; }
+      if (L[D].roles[i] === 'fw') { put(D, i, 42, k++ % 2 ? 0.4 : 0.62); continue; } // (up for the break)
+      const a = box[k++ % Math.max(1, box.length)] || [90, 0.5]; put(D, i, 100 - a[0] - 1.6, 1 - a[1] + 0.02); // (goal side of a man in the box)
+    }
+  } else { // 'free' and 'wall'
+    for (let i = 0; i < 11; i++) { const [x, y] = at(team, i, bx, by, true); put(team, i, x, y); }
+    put(team, who, bx - 1.4, by);
+    for (let i = 0; i < 11; i++) { const [x, y] = at(D, i, bx, by, false); put(D, i, x, y); }
+    if (kind === 'wall') {
+      // the wall: ten yards off on the line from the ball to the middle of the goal, shoulder to shoulder
+      const dx = 100 - bx, dy = (0.5 - by) * 60, l = Math.hypot(dx, dy) || 1, cx = bx + (dx / l) * TEN, cy = by + ((dy / l) * TEN) / 60, px = -dy / l, py = dx / l;
+      const pool = [...Array(10).keys()].map((j) => j + 1).filter((i) => !L[D].off?.has(i)).sort((a, c) => { const pa = out[D * 11 + a], pc = out[D * 11 + c], q = fr(...pa), r = fr(...pc); return Math.hypot(q[0] - cx, (q[1] - cy) * 60) - Math.hypot(r[0] - cx, (r[1] - cy) * 60); });
+      pool.slice(0, wall).forEach((i, j) => { const o = (j - (wall - 1) / 2) * 1.25; put(D, i, 100 - (cx + px * o), 1 - (cy + (py * o) / 60)); walls.push(D * 11 + i); });
+      // the attackers along the edge of the box; the rest of the defence goal side of them
+      let k = 0; const edge = [];
+      for (let i = 1; i < 11; i++) if (i !== who && L[team].roles[i] !== 'df') { const y = 0.32 + ((k++ * 0.37) % 0.4); edge.push([84 + (k % 3), y]); put(team, i, 84 + (k % 3), y); }
+      let e = 0; for (let i = 1; i < 11; i++) if (!walls.includes(D * 11 + i)) { const a = edge[e++ % Math.max(1, edge.length)] || [88, 0.5]; put(D, i, 100 - a[0] - 1.8, 1 - a[1]); }
+      put(D, 0, 0.8, 0.5 + (by - 0.5) * 0.1);
+    }
+    // nobody of the other side within ten yards of the ball
+    for (let i = 1; i < 11; i++) { if (walls.includes(D * 11 + i)) continue; const q = fr(...out[D * 11 + i]), p = off(100 - q[0], 1 - q[1], D); put(D, i, p[0], p[1]); }
+  }
+  return Object.assign(out, { wall: walls });
+}
 // Smooth motion through the plays: every player's place at the start and end of each beat (layout) are keys, joined
 // by a curve whose speed carries on from one play into the next (a Hermite curve, its slopes from the keys either
 // side), so nobody stops dead at the end of a play and starts again: a mark won or lost runs straight on into the next.
@@ -273,8 +347,14 @@ function keysOf(bc) {
   return bc.beats.map((b) => {
     if (b.scene !== 'pitch' || !b.ball) return (last = null);
     if (!b.e || b.kind === 'goalreact') return last && { ...last, A: last.B, dur: b.dur, dribble: false }; // (a whistle, or a goal sinking in: everyone where the last play left them)
-    const s0 = b.e.s0, s1 = b.e.s1 || s0;
-    return (last = { L, st: [s0, s1], A: layout([b.ball[0], b.ball[1]], s0, b.ph, L), B: layout([b.ball[2], b.ball[3]], s1, b.ph, L), dur: b.dur, ball: [[b.ball[0], b.ball[1]], [b.ball[2], b.ball[3]]], dribble: DRIBBLE.has(b.kind) && !['pass', 'intercept'].includes(b.e.res) });
+    const s0 = b.e.s0, s1 = b.e.s1 || s0, ends = [[b.ball[0], b.ball[1]], [b.ball[2], b.ball[3]]];
+    if (b.kind === 'setup') { // a restart set up: from where the last play left everyone to the restart's shape
+      const tk = { ...(b.set === 'hold' ? s1 : s0), mk: -1 }, B = setLayout(b.set, ends[1], tk.team, tk.who, b.ph, L, b.wall);
+      return (last = { L, st: [tk, tk], A: last ? last.B : layout(ends[0], tk, b.ph, L), B, dur: b.dur, ball: ends, dribble: false, set: b.set, wall: B.wall });
+    }
+    // (a restart's kick starts from its shape)
+    const A = b.from ? setLayout(b.from, ends[0], s0.team, s0.who, b.ph, L, b.e.wall) : layout(ends[0], s0, b.ph, L);
+    return (last = { L, st: [s0, s1], A, B: layout(ends[1], s1, b.ph, L), dur: b.dur, ball: ends, dribble: DRIBBLE.has(b.kind) && !['pass', 'intercept'].includes(b.e.res), wall: A.wall || [] });
   });
 }
 // the players at a moment of a beat (ctx: its key and the ones either side), each one's sprite and facing; the verbs
@@ -342,7 +422,7 @@ function reaction(e, team, i, x, y, k, sec, ph, ballNow, scorer) {
 // Worked out a frame at a time (MOVE_FPS a second of screen) from the first play after a cut, the same every time.
 const MOVE_FPS = 15, V_JOG = 6, V_SPRINT = 10.5, ACC = 30, YU = 62, ZONE = 14, TETHER = 9, BOX = 0.35;
 export const BOX_OUT = BOX; // (how far into a faceoff the box-out lasts before its move: ballAt holds the ball till then)
-const PINNED_RATE = 14, MARK_GAP = 2.4, GOAL_SIDE = 0.5, CURVE_IN = 0.8; // (CURVE_IN: how hard a marker curves his run to come in goal side) // (GOAL_SIDE: how fast a marker works round goal side of his man, radians a second)
+const PINNED_RATE = 14, MARK_GAP = 2.4, GOAL_SIDE = 0.5, CURVE_IN = 0.3; // (CURVE_IN: how hard a marker curves his run to come in goal side) // (GOAL_SIDE: how fast a marker works round goal side of his man, radians a second)
 const _gs = 0; // (how far off the carrier a marker stands: two bodies, not one) // (how quickly a man the play puts somewhere gets there: a stride, not a jump)
 // the curve through a beat's keys for player n at u, each reacting a moment late by their own measure (lag)
 function baseAt(ctx, n, u) {
@@ -363,7 +443,9 @@ function beatFrames(b, ctx, st) {
   const handed = s1 && s0 && (s1.team !== s0.team || s1.who !== s0.who), r = handed ? id(s1.team, s1.who) : -1;
   const m1 = s1 && s1.mk >= 0 ? id(1 - s1.team, s1.mk) : -1, defTeam = s0 ? 1 - s0.team : -1;
   const face = e?.act === 'face', passy = PASSY.has(b.kind) || (face && ['pass', 'intercept', 'offside', 'poked'].includes(e.res)) || b.kind === 'back';
-  const loose = b.kind === 'loose', card = b.kind === 'card', react = b.kind === 'goalreact', shot = b.kind === 'shot';
+  const loose = b.kind === 'loose', card = b.kind === 'card', react = b.kind === 'goalreact', shot = b.kind === 'shot', setup = b.kind === 'setup';
+  // (a setup: the taker, and the goalkeeper who shouts at his wall; a kick at a wall: the men in it)
+  const taker = setup ? (b.set === 'hold' ? id(s1.team, s1.who) : c0) : -1, yeller = setup && b.set === 'wall' ? id(1 - s0.team, 0) : -1, wallMen = new Set(ctx.key?.wall || []);
   const kickAt = face ? BOX : 0, kickEnd = kickAt + 0.18;
   const ballP = (u) => ballAt(b, clamp(u, 0, 1), ctx);
   const frames = [];
@@ -375,7 +457,7 @@ function beatFrames(b, ctx, st) {
     const bdir = bsp > 0.5 ? [bdx / bl, bdy / bl] : [s0 ? (GL.attacksRight(s0.team, b.ph) ? 1 : -1) : 1, 0];
     let ball = [P[0], P[1], P[2]];
     // the frame as it stands
-    const row = st.map((p, n) => ({ team: n < 11 ? 0 : 1, i: n % 11, x: p.x, y: p.y / YU, vx: p.vx, vy: p.vy, key: p.key || 'stand', dir: p.dir || 1, gone: gone(n) }));
+    const row = st.map((p, n) => ({ team: n < 11 ? 0 : 1, i: n % 11, x: p.x, y: p.y / YU, vx: p.vx, vy: p.vy, key: p.key || 'stand', dir: p.dir || 1, gone: gone(n), yell: !!p.yell }));
     // the marker's angle in a faceoff (where he came in from), set as it starts
     if (face && m0 >= 0 && c0 >= 0 && st[m0].ang == null) st[m0].ang = Math.atan2(st[m0].y - P[1] * YU, st[m0].x - P[0]);
     const mAng = m0 >= 0 ? st[m0].ang ?? Math.atan2(0.3, GL.attacksRight(defTeam, b.ph) ? -1 : 1) : 0, md = [Math.cos(mAng), Math.sin(mAng)];
@@ -422,6 +504,15 @@ function beatFrames(b, ctx, st) {
         continue;
       }
       if (p.down > 0) { p.down -= dt; p.vx *= 0.6; p.vy *= 0.6; p.x += p.vx * dt; p.y += p.vy * dt; p.key = p.down > 0.18 ? p.downKey : 'low'; continue; } // (down after a slide, or off balance)
+      p.yell = false;
+      if (setup) { // a restart set up: the taker to the ball (the goalkeeper carries his), everyone to his place in its shape, the far ones at a run
+        const goal = ctx.key.B[n], d = Math.hypot(goal[0] - p.x, goal[1] * YU - p.y);
+        if (n === taker && b.set === 'hold') { pin(n, Q[0] - fwd(team) * 0.4, Q[1], Math.hypot(Q[0] - P[0], (Q[1] - P[1]) * YU) > 0.05 ? 'run' : 'stand', fwd(team)); continue; }
+        run(n, goal[0], goal[1] * YU, d > 10 ? V_SPRINT * 0.85 : V_JOG);
+        if (n === taker && d < 1.2) { p.key = b.set === 'throw' ? 'up' : 'stand'; p.dir = fwd(team); } // (stood over it; a throw, the ball up over the head)
+        if (n === yeller && d < 4) { p.key = Math.floor((b.t + u1 * b.dur) * 5) % 2 ? 'up' : 'point'; p.dir = Math.sign(Q[0] - p.x) || 1; p.yell = true; } // (on at his wall: it is never right)
+        continue;
+      }
       if (react) { // a goal, the moment after: the old reaction, run to
         const sc = st[scorer] ? [st[scorer].x, st[scorer].y / YU] : [Q[0], Q[1]], rr = reaction(e, team, i, tgt[n][0], tgt[n][1] / YU, u1, b.t + u1 * b.dur, b.ph, Q, sc);
         run(n, rr.x, rr.y * YU, V_SPRINT); p.key = rr.spr; p.dir = rr.dir; continue;
@@ -456,7 +547,7 @@ function beatFrames(b, ctx, st) {
         if (n === m1) { const a = p.ang ?? mAng; pin(n, Q[0] + Math.cos(a) * MARK_GAP, Q[1] + (Math.sin(a) * MARK_GAP) / YU, 'low', -fwd(1 - team)); continue; }
         p.ang = null; run(n, tgt[n][0], tgt[n][1], V_JOG); continue;
       }
-      if (n === c0 && !passy && !loose) { pin(n, Q[0] - bdir[0] * 0.6, Q[1] - (bdir[1] * 0.6) / YU, bsp > 1.5 ? 'run' : 'stand', Math.sign(bdir[0]) || fwd(team)); continue; } // (running with it)
+      if (n === c0 && !passy && !loose) { pin(n, Q[0] - bdir[0] * 0.6, Q[1] - (bdir[1] * 0.6) / YU, bsp > 1.5 ? 'run' : 'trap', Math.sign(bdir[0]) || fwd(team)); continue; } // (running with it; stopped, a foot on it)
       if (n === c0 && passy && u1 < kickAt + 0.18) { pin(n, b.ball[0], b.ball[1], b.kind === 'throwin' ? 'up' : e?.header ? 'jump' : 'kick', fwd(team)); continue; } // (the kick, the throw, the header: where it was struck from, as the ball goes)
       if (n === r || (loose && n === r)) { // whoever the ball is going to: there as it arrives
         const E = loose ? [Q[0], Q[1]] : [b.ball[2], b.ball[3]];
@@ -469,6 +560,7 @@ function beatFrames(b, ctx, st) {
         p.ang = Math.atan2(dy, dx); run(n, E[0] + (dx / k) * MARK_GAP, E[1] + (dy / k) * MARK_GAP, V_SPRINT); continue;
       }
       if (shot && i === 0 && team !== e.team && e.dive && u1 > 0.42) { run(n, tgt[n][0], Q[1] * YU, V_SPRINT); p.key = 'dive'; continue; }
+      if (wallMen.has(n) && shot && u1 < 0.45) { pin(n, ctx.key.A[n][0], ctx.key.A[n][1], u1 > 0.05 && u1 < 0.35 ? 'jump' : 'stand', -fwd(1 - team)); continue; } // (the wall goes up as it is struck)
       if (loose && team !== s1?.team) { // the nearest of the other side goes for a loose ball too
         let near = true; for (let a = team * 11 + 1; a < team * 11 + 11; a++) if (a !== n && !gone(a) && Math.hypot(st[a].x - Q[0], st[a].y - Q[1] * YU) < Math.hypot(p.x - Q[0], p.y - Q[1] * YU)) { near = false; break; }
         if (near && i) { run(n, Q[0], Q[1] * YU, V_SPRINT); continue; }
@@ -506,7 +598,7 @@ function motion(bc, keys) {
       A.row.forEach((a, n) => {
         if (a.gone) return; const z = Z.row[n], x = a.x + (z.x - a.x) * w, y = a.y + (z.y - a.y) * w, sp = Math.hypot(z.vx, z.vy), nk = near.row[n].key;
         const key = nk === 'run' ? (Math.floor(sec * (sp > 7 ? 10 : 7) + n) % 2 ? 'run1' : 'run2') : nk;
-        ps.push({ team: a.team, i: a.i, x, y, key, dir: near.row[n].dir, go: sp > 1.4 ? [z.vx * 0.06, z.vy * 0.06 * (68 / YU)] : null });
+        ps.push({ team: a.team, i: a.i, x, y, key, dir: near.row[n].dir, go: sp > 1.4 ? [z.vx * 0.06, z.vy * 0.06 * (68 / YU)] : null, yell: near.row[n].yell });
       });
       return { ps, ball: [A.ball[0] + (Z.ball[0] - A.ball[0]) * w, A.ball[1] + (Z.ball[1] - A.ball[1]) * w, A.ball[2] + (Z.ball[2] - A.ball[2]) * w] };
     },
@@ -537,13 +629,21 @@ function ballAt(b, k, ctx) {
   }
   const key = ctx?.key;
   let uu = u;
-  if (b.e?.act === 'face') { uu = clamp((u - BOX_OUT) / (1 - BOX_OUT), 0, 1); if (!key?.dribble) return [x0 + (x1 - x0) * uu, y0 + (y1 - y0) * uu, (h || 0) * Math.sin(Math.PI * uu)]; } // (held close through the box-out)
+  if (b.kind === 'setup') { const f = b.set === 'hold' ? u : 1 - Math.pow(1 - u, 3); return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, b.set === 'hold' ? 1.3 : 0]; } // (rolled to its spot, easing to a stop; the goalkeeper's in his hands)
+  if (b.e?.act === 'face') { uu = clamp((u - BOX_OUT) / (1 - BOX_OUT), 0, 1); if (!key?.dribble) return flown(b.ball, uu); } // (held close through the box-out)
   if (key?.dribble) { // (the ball at the carrier's feet, touched on ahead)
     const sl = (ka) => [(ka.ball[1][0] - ka.ball[0][0]) / ka.dur, (ka.ball[1][1] - ka.ball[0][1]) / ka.dur];
     const m0 = ctx.prev?.dribble ? sl(ctx.prev).map((v, i) => (v + sl(key)[i]) / 2) : sl(key), m1 = ctx.next?.dribble ? sl(ctx.next).map((v, i) => (v + sl(key)[i]) / 2) : sl(key);
     const [a, c] = key.ball; return [hermite(a[0], c[0], m0[0], m1[0], uu, key.dur), hermite(a[1], c[1], m0[1], m1[1], uu, key.dur), 0];
   }
-  return [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, (h || 0) * Math.sin(Math.PI * Math.min(1, u))];
+  return flown(b.ball, u);
+}
+// A ball on its way: along the grass it slows as it goes (a quarter of the pace it set off with left as it arrives); in the air it keeps
+// its pace across the ground and only rises and falls (gravity)
+const SLOWS = 0.6;
+function flown([x0, y0, x1, y1, h], u) {
+  u = clamp(u, 0, 1); const air = (h || 0) > 1.5, f = air ? u : u * (1 + SLOWS) - SLOWS * u * u;
+  return [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, (h || 0) * 4 * u * (1 - u)];
 }
 // the net over a ball in it: the mesh drawn in front of the ball, bulging out behind it
 function inNet(scr, bp, b, cam) {
@@ -552,23 +652,39 @@ function inNet(scr, bp, b, cam) {
   for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if ((x + i + y + j) % 2 === 0 && i * i + j * j <= 9) scr.set(x + i, y + j, (x + i + y + j) % 4 ? H : W);
   for (let j = -2; j <= 2; j++) scr.set(x + d * (4 + (Math.abs(j) < 2 ? 1 : 0)), y + j, W); // (the bulge)
 }
+// the ball's shadow on the grass, under it wherever it is (drawn before the players, who stand on it): dark and round
+// on the ground, smaller and fainter the higher the ball goes, so a ball in the air can be followed by it
+function ballShadow(scr, bp, cam) {
+  const p = P(bp[0], bp[1], cam), x = Math.round(p[0]) + 1, y = Math.round(p[1]), hi = bp[2] > 3;
+  scr.tone(x - 2, y, 5, 1, 1); scr.tone(x - 1, y, 3, 1, hi ? 1 : 2); if (!hi) scr.tone(x - 1, y + 1, 3, 1, 1);
+}
 function drawBall(scr, bp, cam) {
   const p = P(bp[0], bp[1], cam), x = Math.round(p[0]), y = Math.round(p[1]), up = Math.round(bp[2] * 2.2 * p[2]);
-  if (up > 0) scr.tone(x - 1, y, 3, 1, 2); else scr.tone(x, y + 1, 3, 1, 1);
   scr.rect(x - 2, y - 1 - up, 4, 2, K); scr.rect(x - 1, y - 2 - up, 2, 4, K); scr.rect(x - 1, y - 1 - up, 2, 2, W); scr.set(x, y - up, H);
 }
+// a goalkeeper on at his wall: the shout, in marks over his head
+function shout(scr, x, y, sec) { if (Math.floor(sec * 6) % 3 === 2) return; const sx = Math.round(x) + 3, sy = Math.round(y) - 15; scr.rect(sx - 1, sy - 1, 3, 6, K); scr.rect(sx, sy, 1, 3, W); scr.set(sx, sy + 4, W); }
+// (a free kick at a wall, or a penalty, set up: the camera eases a little toward the goal, to have the wall and the
+// goalkeeper in the picture, and keeps there as it is struck)
+const SET_LOOK = 12;
+const lookAhead = (b, k) => { const set = b.kind === 'setup' && (b.set === 'wall' || b.set === 'pen') ? Math.min(1, k / 0.4) : b.from === 'wall' ? 1 : 0; return set ? set * SET_LOOK * (GL.attacksRight(b.e.s0.team, b.ph) ? 1 : -1) : 0; };
 function stadium(scr, b, k, sec, sd, opts = {}) {
-  const ctx = opts.ctx, bp = opts.ball || (b.ball ? ballAt(b, k, ctx) : [50, 0.5, 0]), cam = opts.cam ?? camFor(bp[0]);
+  const ctx = opts.ctx, bp = opts.ball || (b.ball ? ballAt(b, k, ctx) : [50, 0.5, 0]), cam = opts.cam ?? camFor(bp[0] + (b.e ? lookAhead(b, k) : 0));
   farStand(scr, cam, sec, b.hype, b.cheer, sd); pitch(scr, cam);
   goal(scr, 0, cam); goal(scr, 100, cam);
   const mv = !opts.players && ctx?.key && ctx.mo ? ctx.mo.at(ctx.i, k, sec) : null;
   const ps = opts.players || (mv ? mv.ps : ctx?.key ? players(b, k, sec, bp, ctx) : []), drawn = mv ? mv.ball : bp;
   const ref = opts.noRef ? null : { ref: true, y: clamp(bp[1] + 0.18, 0.05, 0.95) };
-  for (const pl of [...ps, ...(ref ? [ref] : [])].sort((a, c) => a.y - c.y)) {
+  // the ball's shadow on the grass first; then everyone and the ball, the furthest first, so whoever stands between the
+  // camera and the ball hides it
+  ballShadow(scr, drawn, cam);
+  for (const pl of [...ps, ...(ref ? [ref] : []), { ball: true, y: drawn[1] + 1e-3 }].sort((a, c) => a.y - c.y)) {
+    if (pl.ball) { drawBall(scr, drawn, cam); continue; }
     if (pl.ref) { referee(scr, bp, b.ball ? b : { ...b, ball: [bp[0], bp[1], bp[0], bp[1]] }, cam, sec); continue; }
     const p = P(pl.x, pl.y, cam); sprite(scr, pl.key, p[0], p[1], pl.dir, smallLook(sd, pl.team, pl.i));
+    if (pl.yell) shout(scr, p[0], p[1], sec);
   }
-  drawBall(scr, drawn, cam); if (b.net) inNet(scr, bp, b, cam);
+  if (b.net) inNet(scr, bp, b, cam);
   standShade(scr, cam);
   nearCrowd(scr, cam, sec, b.hype, b.cheer);
 }
@@ -840,6 +956,7 @@ export function ball(scr, x, y, r) {
 }
 function closeUp(scr, b, k, sec, sd) {
   const s = k * b.dur;
+  if (b.close === 'corner') return cornerView(scr, b, k, sec, sd);
   if (b.close === 'punt') return punt(scr, b, s, sec, sd);
   if (b.close === 'strike') return strike(scr, b, s, sec, sd);
   if (b.close === 'gutted' || b.close === 'head' || b.close === 'squat') return gutted(scr, b, s, sec, sd);
@@ -931,7 +1048,7 @@ function netView(scr, b, k, sec, sd) {
 // the shootout: from behind the kicker, the goalkeeper head on in the goal
 function pensView(scr, b, k, sec, sd) {
   closeBack(scr, sec, b.hype, b.cheer, sd);
-  const e = b.e, kt = e.team, gt = 1 - kt, s = k * b.dur, res = b.kind === 'penRes', strike = res || s > 1.7, fly = res ? 1 : clamp((s - 1.7) / 0.5, 0, 1);
+  const e = b.e, kt = e.team, gt = 1 - kt, s = k * b.dur, res = b.kind === 'penRes' || b.kind === 'spotRes', strike = res || s > 1.7, fly = res ? 1 : clamp((s - 1.7) / 0.5, 0, 1);
   // the goal: the net, the posts and the bar
   scr.rect(34, 40, 93, 52, K); scr.tone(34, 78, 93, 14, -1, (x, y) => (x + y) % 2 === 0); scr.rect(34, 86, 93, 6, S); // (the back of the net, its floor catching some light)
   for (let y = 42; y < 92; y += 4) scr.rect(35, y, 91, 1, y > 76 ? M : S); for (let x = 37; x < 126; x += 4) scr.rect(x, 41, 1, 51, S);
@@ -956,14 +1073,13 @@ function pensView(scr, b, k, sec, sd) {
 
 // ---------- the bar and the cards ----------
 // the match clock: minutes and seconds since the kick-off (on past the half's time in stoppage), ET in extra time
-const clockOf = (b, f) => {
-  if (b.ph > 3) return t('tv.gl.pens');
-  const n = Math.floor(GL.phaseBase(b.ph) + Math.max(0, f.clock));
-  return `${b.ph >= 2 ? `${t('tv.gl.et')} ` : ''}${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
-};
-// The match display, stacked in the top right-hand corner: the score on top (BUR 1-0 PAR), the clock under it, with
-// the stoppage beside it once it is called (a minute before the half's time is up) and on through it; in the
-// shootout, each side's kicks under that. The calls run along the bottom; LIVE (or REPLAY) in the top left.
+// the match clock with the period it is in: 1ST 23:12, 2ND 67:12, ET1 97:00, ET2 112:30; PENS in the shootout
+const mmss = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n) % 60).padStart(2, '0')}`;
+const clockOf = (b, f) => (b.ph > 3 ? t('tv.gl.pens') : `${t(`tv.gl.period.${b.ph}`)} ${mmss(Math.floor(GL.phaseBase(b.ph) + Math.max(0, f.clock)))}`);
+// The match display, stacked in the top left-hand corner: the score on top, the home club first (BUR 1-0 PAR), the
+// period and the clock under it (2ND 67:12), with the stoppage beside it once it is called (a minute before the half's
+// time is up) and on through it; in the shootout, each side's kicks under that. The calls run along the bottom; LIVE
+// (or REPLAY) in the top right.
 // a call as the screen shows it, for a few seconds after it is made: in capitals, cut to the screen's width; '' once it
 // has gone (Kickball's too)
 export function callLine(text, sec, callT, b) {
@@ -976,8 +1092,8 @@ function bar(scr, f, sd, stop, sec, replay, callT) {
   const ht = b.kind === 'whistle' && b.ph === 0 && f.k > 0.5 || (b.scene === 'desk' && b.kind === 'desk');
   let clk = fin ? t('tv.gl.ft') : ht ? t('tv.gl.ht') : clockOf(b, f);
   if (!fin && !ht && b.ph < 4 && f.clock >= GL.phaseLen(b.ph) - 60 && stop[b.ph]) clk += ` +${stop[b.ph]}`;
-  const pens = b.ph > 3 || b.scene === 'pens', marks = pens ? Math.max(5, ...(b.pens || [[], []]).map((p) => p.length)) : 0;
-  const w = Math.max(textWidth(top), textWidth(clk), pens ? 14 + marks * 5 : 0) + 6, x = SW - w - 2, h = pens ? 30 : 17;
+  const pens = b.ph > 3, marks = pens ? Math.max(5, ...(b.pens || [[], []]).map((p) => p.length)) : 0;
+  const w = Math.max(textWidth(top), textWidth(clk), pens ? 14 + marks * 5 : 0) + 6, x = 2, h = pens ? 30 : 17;
   scr.tone(x + 1, 3, w, h, 1); scr.rect(x, 2, w, h, K); scr.rect(x, 2, w, 1, M); scr.rect(x, 10, w, 1, S);
   scr.text(top, x + w - 3 - textWidth(top), 4, W);
   scr.text(clk, x + w - 3 - textWidth(clk), 12, clk.includes('+') ? W : H);
@@ -989,9 +1105,9 @@ function bar(scr, f, sd, stop, sec, replay, callT) {
   const str = callLine(callText(b.call, sd), sec, callT, b);
   if (str) { scr.tone(0, 109, SW, 11, 1); scr.rect(0, 111, SW, 9, K); scr.rect(0, 111, SW, 1, M); centred(scr, str, 113, W); }
   // live (or a replay, in the highlights)
-  const tag = (replay ? t('tv.replay') : t('tv.live')).toUpperCase(), tw = textWidth(tag) + (replay ? 6 : 10);
-  scr.rect(2, 2, tw, 9, K); if (!replay && wave(sec, 4, 0) > -0.5) scr.disc(6, 6, 1, W);
-  scr.text(tag, replay ? 5 : 9, 4, W);
+  const tag = (replay ? t('tv.replay') : t('tv.live')).toUpperCase(), tw = textWidth(tag) + (replay ? 6 : 12), tx = SW - tw - 2;
+  scr.rect(tx, 2, tw, 9, K); if (!replay && wave(sec, 4, 0) > -0.5) scr.disc(tx + 4, 6, 1, W);
+  scr.text(tag, tx + (replay ? 3 : 9), 4, W);
 }
 export function card(scr, lines) {
   const w = Math.min(152, Math.max(...lines.map((l) => textWidth(l))) + 12), x = Math.round((SW - w) / 2), h = lines.length * 7 + 6, y = Math.round(62 - h / 2);
@@ -1010,6 +1126,69 @@ function desk(scr, s, sec, cast, line) {
   anchors(scr, s, sec, cast, t('tv.bug').toUpperCase()); bottomLine(scr, line);
 }
 
+// The match's numbers with the announcers (at half time, at the end of normal time, after extra time and at the end):
+// the board up on the studio's wall, the two at the desk under it. Home club on the left.
+const STAT_ROWS = [['poss', (a) => a.poss], ['shots', (a) => a.shots], ['onTarget', (a) => a.onTarget], ['offTarget', (a) => a.shots - a.onTarget], ['saves', (a) => a.saves], ['passes', (a) => `${a.passesMade}/${a.passes}`],
+  ['tackles', (a) => a.tackles], ['corners', (a) => a.corners], ['fouls', (a) => a.fouls], ['yellow', (a) => a.yellow], ['red', (a) => a.red], ['offsides', (a) => a.offsides]];
+const STAT_PAGE = 6; // (rows a page: the board turns over halfway through)
+export const statRows = (st) => STAT_ROWS.map(([k, f]) => [t(`tv.gl.stat.${k}`), String(f(st[0])), String(f(st[1]))]);
+const DESK_DROP = 17;
+function statsView(scr, b, k, sec, sd, cast, m) {
+  scr.fill(K); studioWall(scr, sec);
+  const st = b.stats || GL.statsOf([]), x0 = 6, w = SW - 12, y0 = 2, h = 47, page = k < 0.5 ? 0 : 1;
+  scr.tone(x0 + 2, y0 + 2, w, h, 1); scr.rect(x0, y0, w, h, K); scr.rect(x0, y0, w, 1, W); scr.rect(x0, y0 + 1, w, 1, M); scr.rect(x0, y0 + h - 1, w, 1, E);
+  // the title and the score along the top, each club's code over its column
+  const pens = b.title === 'pens' && m.pens ? ` (${m.pens[0]}-${m.pens[1]})` : '', head = `${t(`tv.gl.statsTitle.${b.title}`)} ${b.score[0]}-${b.score[1]}${pens}`.toUpperCase();
+  scr.text(sd.c[0].code, x0 + 4, y0 + 4, W); scr.text(sd.c[1].code, x0 + w - 4 - textWidth(sd.c[1].code), y0 + 4, W); centred(scr, head, y0 + 4, H);
+  scr.rect(x0 + 3, y0 + 10, w - 6, 1, S);
+  statRows(st).slice(page * STAT_PAGE, (page + 1) * STAT_PAGE).forEach(([label, a, c], r) => {
+    const y = y0 + 13 + r * 6;
+    if (r % 2) scr.rect(x0 + 2, y - 1, w - 4, 7, S); // (every other row a tone up, to read across)
+    scr.text(a, x0 + 4, y, W); scr.text(c, x0 + w - 4 - textWidth(c), y, W); centred(scr, label.toUpperCase(), y, H);
+  });
+  // the two at the desk in front of the board, the desk lower in the picture than at the desk's own shot so the board's
+  // rows stand clear over their heads
+  const pane = screen(SW, SH); pane.px.fill(255); anchors(pane, k * b.dur, sec, cast, '');
+  for (let y = 0; y < SH - DESK_DROP; y++) for (let x = 0; x < SW; x++) { const c = pane.px[y * SW + x]; if (c !== 255) scr.px[(y + DESK_DROP) * SW + x] = c; }
+  bottomLine(scr, b.team == null ? t(`tv.gl.statsLine.${b.title}`) : t(`tv.gl.won.${m.end}`, { team: sd.c[b.team].name })); // (at the end, who won and how)
+}
+// Back from the break, before play: the score up big, the time and what comes next (the second half, extra time, penalties)
+function updateView(scr, b, k, sec, sd, LU, m) {
+  const kick = b.next === 4 ? m.first : b.next % 2 === 0 ? m.first : 1 - m.first;
+  stadium(scr, b, k, sec, sd, { ball: [50, 0.5, 0], cam: 50, players: lineUp(b.next < 4 ? b.next : 0, kick, LU), noRef: false });
+  const x0 = 16, w = SW - 32, y0 = 30, h = 52;
+  scr.tone(x0 + 3, y0 + 3, w, h, 2); scr.rect(x0, y0, w, h, K); scr.rect(x0, y0, w, 2, W); scr.rect(x0, y0 + 2, w, 1, M); scr.rect(x0, y0 + h - 2, w, 2, E);
+  centred(scr, t(`tv.gl.update.${b.next}`).toUpperCase(), y0 + 6, H);
+  const a = String(b.score[0]), c = String(b.score[1]), mid = SW / 2;
+  scr.text(sd.c[0].code, x0 + 6, y0 + 20, W, 2); scr.text(sd.c[1].code, x0 + w - 6 - textWidth(sd.c[1].code, 2), y0 + 20, W, 2);
+  scr.text(a, Math.round(mid - 7 - textWidth(a, 3)), y0 + 17, W, 3); scr.rect(Math.round(mid) - 3, y0 + 23, 5, 2, H); scr.text(c, Math.round(mid + 6), y0 + 17, W, 3);
+  const clk = b.next === 1 ? `${t('tv.gl.ht')} 45:00` : b.next === 2 ? `${t('tv.gl.ft')} 90:00` : `${t('tv.gl.aet').toUpperCase()} 120:00`;
+  centred(scr, clk.toUpperCase(), y0 + 40, H);
+}
+// A corner, from behind the taker at the flag: the goal line running away to the goal, the box full, and the taker's
+// run-up and kick, the ball away toward the box at the end of it (when the picture goes back to the stadium camera)
+function cornerView(scr, b, k, sec, sd) {
+  const s = k * b.dur, D = b.dur, kt = b.team, dt = 1 - kt, hit = D * 0.7, flip = (b.side ?? 0) > 0.5 ? -1 : 1, X = (x) => Math.round(flip > 0 ? x : SW - 1 - x);
+  closeBack(scr, sec, b.hype, b.cheer, sd, 0);
+  // the goal line from the flag at our feet away to the goal; the box's lines off it; the goal, the net behind it
+  for (let i = 0; i <= 60; i++) { const u = i / 60; scr.rect(X(14 + u * 104), Math.round(118 - u * 62), 2, 1, W); }
+  scr.line(X(97), 68, X(64), 71, W); scr.line(X(112), 59, X(96), 60, W);
+  const g0 = X(116), g1 = X(142), gl = Math.min(g0, g1), gw = Math.abs(g1 - g0);
+  scr.tone(gl + 1, 33, gw - 1, 24, 1, (x, y) => (x + y) % 2 === 0); for (let y = 35; y < 57; y += 3) scr.rect(gl + 1, y, gw - 1, 1, M);
+  scr.rect(g0, 31, 2, 26, W); scr.rect(g1, 33, 1, 24, H); scr.rect(gl, 31, gw + 1, 2, W);
+  // the box, crowded: attackers and defenders jostling in front of the goal, the goalkeeper on his line
+  drawAt(scr, (q) => (Math.floor(q * 2) % 2 ? 'ready' : 'ready2'), s, X(129), -flip, kitOf(sd, dt, 0), sec, { scale: 0.62, y: 57, big: 1 });
+  for (let n = 0; n < 10; n++) { const team = n % 2 ? dt : kt, i = n % 2 ? 2 + (n >> 1) : 6 + (n >> 1) % 5, x = X(84 + ((n * 9) % 46) + Math.round(wave(sec, 2 + n * 0.3, n) * 2)), y = 59 + ((n * 3) % 9); drawAt(scr, (q) => (Math.floor(q * 3 + n) % 2 ? 'ready2' : 'stand'), s, x, -flip, kitOf(sd, team, i), sec, { scale: 0.55, y, big: 1 }); }
+  // the flag
+  const fx = X(10); scr.rect(fx, 74, 2, 45, W); scr.rect(fx + 2, 74, 1, 45, K); for (let i = 0; i < 8; i++) { const fw = 10 - i + Math.round(wave(sec, 7, i * 0.5) * 1.5); scr.rect(flip > 0 ? fx + 3 : fx - fw, 75 + i, fw, 1, i % 2 ? E : W); }
+  // the taker from behind: the run-up, the strike, the follow-through; the ball on the arc, then away into the box
+  const run = Math.min(1, s / hit), kx = X(34 + run * 26), kicked = s > hit - 0.05;
+  const pose = s > hit + 0.18 ? F.follow : kicked ? F.strike : s > hit - 0.2 ? F.drop2 : Math.floor(s * 8) % 2 ? F.run1 : F.run2;
+  const bx = X(66), by = 114, f = clamp((s - hit) / Math.max(0.2, D - hit), 0, 1);
+  if (!kicked) { scr.toneEllipse(bx + 1, by + 3, 3, 1, 1); ball(scr, bx, by, 2); }
+  big(scr, 'stand', kx, 119, flip, 2.3, lookOf(sd, kt, b.who), playerOf(sd, kt, b.who).animal, sec, { view: 'back', pose, pat: b.who ? sd.pat[kt] : null, accent: sd.accent[kt] });
+  if (kicked) { const tx = X(104), ty = 50, px = bx + (tx - bx) * f, py = by + (ty - by) * f - Math.sin(Math.PI * f) * 34; burst(scr, bx, by - 2, (s - hit) / 0.3); for (let i = 1; i < 5 && f > 0.05; i++) { const q = Math.max(0, f - i * 0.03); scr.set(Math.round(bx + (tx - bx) * q), Math.round(by + (ty - by) * q - Math.sin(Math.PI * q) * 34), i % 2 ? W : H); } ball(scr, Math.round(px), Math.round(py), Math.max(1, Math.round(2 - f * 1.5))); }
+}
 // when each beat's call was made (the line under the bar shows for a few seconds after)
 export const callTimes = (bc) => { let callT = 0; return bc.beats.map((b, i) => { if (i === 0 || b.call !== bc.beats[i - 1].call) callT = b.t; return callT; }); };
 // the card before a match: the game, the two sides and how each comes in
@@ -1039,10 +1218,12 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   const keys = keysOf(bc), mo = motion(bc, keys), ctxAt = (i) => ({ ...ctxOf(bc.beats, keys, i), mo, i }), LU = GL.lineups(m);
   // (the shot a beat of a highlight belongs to: its own, or the one it leads up to; the highlight's camera is chosen by it)
   const shotOf = (i) => { const B = bc.beats; for (const n of [i, i + 1, i - 1, i + 2]) if (B[n]?.kind === 'shot') return B[n]; return null; };
-  return {
-    total: bc.total, finale: bc.finale,
-    draw(scr, sec) {
+  // (again: the picture is a moment shown again, after a break, marked Replay)
+  const paint = (scr, sec, again) => {
       const f = frame(bc, sec), { b, k } = f, view = VIEWS[b.scene];
+      if (b.scene === 'recap') { paint(scr, b.from + k * b.dur, true); const h = t('tv.gl.thisMatch').toUpperCase(), tw = textWidth(t('tv.replay')) + 6, x = SW - tw - textWidth(h) - 10; scr.rect(x, 2, textWidth(h) + 6, 9, K); scr.text(h, x + 3, 4, H); return; }
+      if (b.scene === 'stats') { statsView(scr, b, k, sec, sd, cast.desk, m); return; }
+      if (b.scene === 'update') { updateView(scr, b, k, sec, sd, LU, m); bar(scr, f, sd, m.stop, sec, false, Infinity); return; }
       if (view) { view(scr, b, k, sec, sd); if (b.scene === 'ad') return; }
       else if (b.scene === 'desk') { desk(scr, k * b.dur, sec, cast.desk, `${sd.c[0].code} ${b.score[0]}-${b.score[1]} ${sd.c[1].code}`); }
       else if (b.scene === 'pre' || b.scene === 'walk' || b.scene === 'card') {
@@ -1057,9 +1238,9 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
         }
       } else if (cams) fieldCam(scr, b, k, sec, sd, ctxAt(f.i), shotOf(f.i)); // (a highlight: from another camera)
       else stadium(scr, b, k, sec, sd, { ctx: ctxAt(f.i) });
-      bar(scr, f, sd, m.stop, sec, replay || !!b.replay, calls[f.i]); // (a goal again, after its celebration, is marked Replay too)
-    },
+      bar(scr, f, sd, m.stop, sec, replay || again || !!b.replay, calls[f.i]); // (a goal again, after its celebration, is marked Replay too)
   };
+  return { total: bc.total, finale: bc.finale, draw: (scr, sec) => paint(scr, sec, false) };
 }
 
 // ---------- before a bet: the studio show ----------
@@ -1079,7 +1260,9 @@ export function globallStudio(seed) {
     return out;
   };
   const show = studioShow(rng, rundown(goals),
-    (scr) => { const h = t('tv.highlights').toUpperCase(), w = textWidth(h) + 6, x0 = textWidth(t('tv.replay')) + 10; scr.rect(x0, 2, w, 9, K); scr.text(h, x0 + 3, 4, H); },
+    (scr) => { const h = t('tv.highlights').toUpperCase(), w = textWidth(h) + 6, x0 = SW - textWidth(t('tv.replay').toUpperCase()) - 6 - 2 - w - 2; scr.rect(x0, 2, w, 9, K); scr.text(h, x0 + 3, 4, H); },
     (scr, into, sec, line) => desk(scr, into, sec, cast, t(`tv.gl.studio.${line}`, deskNames(cast))));
   return { ...show, cast };
 }
+// (for the tests: the restarts' shapes, and a ball's way through the air or along the grass)
+export { setLayout as restartShape, flown };

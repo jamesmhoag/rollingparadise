@@ -273,6 +273,36 @@ export const TUNING = {
     crossTaste: 0.1, // how keen a side is to cross from out wide into the box (1: as keen as any pass), as a rule …
     crossLate: 1.2, // … and when they are behind late on (the last stretch of the second half, and extra time)
     crossCut: 0.9, // most a cross is cut out, into a set defence (fewer defenders in the box, less)
+    passBase: 1.5, // match seconds any pass takes, however short …
+    passPer: 0.38, // … and more for each unit it travels along the grass
+    loftPer: 0.52, // … or in the air (a lofted ball, a clearance, a cross: slower across the ground)
+    loft: 0.2, // chance a carrier with a man free a line or two ahead lofts it up to him
+    loftSafe: 0.4, // a lofted pass is cut out this share as often as one along the grass
+    clearTaste: 1, // how keen a defender in his own half is to clear it rather than pass (deep in his box: half as keen again)
+    clearLine: 50, // how far up the field defenders still clear it, and never run with it (halfway: their own half)
+    clearMin: 25, // shortest a clearance goes (units)
+    clearMax: 45, // longest (past the other goal line: a goal kick to them)
+    clearTouch: 0.15, // chance a clearance goes out over the touchline (a throw-in to the other side): more from out wide
+    clearLoss: 0.55, // chance the other side wins a clearance where it lands
+    dfTakeOn: 0.2, // how keen a defender in his own half is to press or juke, against the usual (he gets rid of it)
+    chargeDown: 0.3, // chance a poke charges down a clearance struck under a mark
+    foulTackle: 0.13, // chance a tackle is a foul (no card): a free kick, a penalty in the box
+    foulPoke: 0.05, // … a poke
+    boxFoul: 0.1, // in his own box a defender fouls (or is booked) this share as often (a foul there is a penalty)
+    fkRange: 32, // furthest out (units from goal) a free kick is a set piece against a wall
+    fkShot: 0.55, // chance a set-piece free kick is struck at goal (the rest crossed in); less out wide
+    fkMiss: 0.55, // chance a free kick struck at goal over the wall misses (wide or over)
+    wallBlock: 0.25, // chance the wall stops a free kick struck at goal
+    setGoalKick: 16, // match seconds a goal kick takes to set up (the goalkeeper to the ball, the box cleared)
+    setCorner: 16, // … a corner (the taker to the flag, the box filling)
+    setFree: 10, // … a free kick in play (the other side back ten yards)
+    setWall: 28, // … a free kick against a wall (the wall lined up, the goalkeeper shouting at it)
+    setThrow: 8, // … a throw-in (the taker to the line)
+    setPen: 36, // … a penalty (everyone out of the box but the kicker and the goalkeeper)
+    holdMin: 18, // fewest match seconds a goalkeeper holds a caught ball while the other side gets back
+    holdMax: 28, // most
+    counterBoot: 0.6, // chance a goalkeeper who catches a shot off a fast break boots it at once three quarters of the way up the field
+    breakSecs: 60, // a shot this soon (match seconds) after winning the ball in their own half is off a fast break
     yellowTackle: 0.06, // chance a tackle is a foul worth a yellow card (a free kick to the side fouled)
     yellowPoke: 0.015, // … a poke
     straightRed: 0.02, // share of those tackles worth a straight red instead

@@ -14,9 +14,13 @@ for (let k = 1; k <= N; k++) {
     if (e.s0 && ['run', 'pass', 'face', 'back', 'shot'].includes(e.act)) add(e.s0.mk >= 0 ? 'marked' : 'free');
     if (e.act === 'corner') add('corners');
     if (e.act === 'back') { add('backs'); if (e.recycle) add('recycles'); }
-    if (e.cross && e.act !== 'corner') { add('crosses'); if (e.res === 'intercept') add('crossesCut'); }
+    if (e.cross && e.act !== 'corner' && e.act !== 'fkcross') { add('crosses'); if (e.res === 'intercept') add('crossesCut'); }
     if (e.quick) add('dfquick');
     if (e.act === 'card') add(`card.${e.card}`);
+    if (e.act === 'foul' || e.act === 'card') add('fouls'); if (e.act === 'penalty') { add('pens'); if (e.res === 'goal') add('pens.goal'); }
+    if (e.act === 'fk') add('fk.shot'); if (e.act === 'fkcross') add('fk.cross'); if (e.wallHit) add('fk.wall'); if (e.act === 'shot' && e.wall && e.res === 'goal') add('fk.goal');
+    if (e.act === 'clear') { add('clears'); add(`clear.${e.res}`); } if (e.loft) { add('lofts'); if (e.res === 'intercept') add('lofts.cut'); }
+    if (e.act === 'hold') add('holds'); if (e.act === 'punt' && e.boot) add('boots'); if (e.act === 'goalkick') add('goalkicks');
     if (e.act === 'pass' || (e.act === 'face' && e.c === 'pass')) { add('passes'); if (e.res === 'pass') add('passes.made'); }
     if (e.act === 'shot' && e.s0) add(`angle.${G.ANGLES[G.angleOf(e.s0.y)]}`);
     if (e.act === 'face') { add('faceoffs'); add(`face.${e.res}`); }
@@ -32,6 +36,9 @@ console.log(`passes ${per('passes')} (${per('passes.made')} found their man); sh
 console.log(`unmarked runs ${per('runs')}; balls back to the man behind ${per('backs')}; plays made under a mark ${(((sum.marked || 0) / ((sum.marked || 0) + (sum.free || 0))) * 100).toFixed(0)}%; shots straight off a beaten mark ${per('snaps')} (goals ${per('snaps.goal')}); pokes out of play ${per('outs')} (throw-ins ${per('throws')})`);
 console.log(`formations (sides): ${Object.keys(forms).sort().map((f) => `${f} ${forms[f]}`).join(', ')}`);
 console.log(`balls back ${per('backs')} (${per('recycles')} kept in the other half), defenders' quick balls ${per('dfquick')}, crosses ${per('crosses')} (${per('crossesCut')} cut out)`);
+console.log(`fouls ${per('fouls')}; penalties ${per('pens')} (${per('pens.goal')} scored); free kicks at a wall: struck ${per('fk.shot')} (${per('fk.wall')} into the wall, ${per('fk.goal')} goals), crossed ${per('fk.cross')}`);
+console.log(`clearances ${per('clears')} (won ${per('clear.won')}, lost ${per('clear.lost')}, into touch ${per('clear.touch')}, over the end line ${per('clear.long')}); lofted passes ${per('lofts')} (${per('lofts.cut')} cut out)`);
+console.log(`goal kicks ${per('goalkicks')}; goalkeeper holds ${per('holds')}, quick boots ${per('boots')}`);
 console.log(`cards: yellow ${per('card.yellow')}, second yellow ${per('card.second')}, straight red ${per('card.red')}`);
 console.log(`corners ${per('corners')}; faceoffs ${per('faceoffs')} (tackled ${per('face.tackled')}, poked ${per('face.poked')}, dodged ${per('face.dodged')})`);
 console.log(`settled in normal time ${pc('end.reg')}, in extra time ${pc('end.et')}, on penalties ${pc('end.pens')}; the first club wins ${pc('club0')}`);
