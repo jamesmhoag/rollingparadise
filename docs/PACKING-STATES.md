@@ -95,9 +95,22 @@ fought to the last).
 
 ## 4. Outcomes
 
-What each guess leads to, the way it is animated, the call and the points (to A unless said). **Breaks** (a block, an
-escape) always show what was being done first, then the escaper breaks with their momentum: across to the far side
-(the sides change) or out their own side; from the mat, a roll over the shoulder; then both settle apart (S-02).
+What each guess leads to, the way it is animated, the call and the points (to A unless said). Every shoot plays out
+in order: both pick their play; the attacker's move is played out to its end (the grab lands; the hold goes on, a
+slam up and down; the hold goes deeper) and held there a moment; only then is the defender's play shown. Held: the
+next shoot starts from that hold. **Breaks** (a block, an escape): from that end spot the escaper breaks out with
+their momentum, across to the far side (the sides change) or out their own side, one of the ways in the table below
+(E-01..07); then both settle apart (S-02). Reversed: section 6.
+
+| ID | Escaper at the end of the move | The ways out (picked by the seed) |
+| --- | --- | --- |
+| E-01 | Standing or crouched | Drive out (through, past or away), or spin out, turned toward the camera on the way |
+| E-02 | On the back | Roll back over the shoulder and up; or shrimp: hips slide out along the mat, sit up, up a knee at a time |
+| E-03 | Face down | Sit out (sit through, turned away), then up a knee at a time; stand up out of it; or roll |
+| E-04 | On the knees or all fours | Sit out, then up; or stand up, a knee at a time |
+| E-05 | Low on the mat | Roll; or stand up |
+| E-06 | In the air | Drive out (over the top and down the far side, from over the shoulder) |
+| E-07 | Every way | The attacker, losing it, goes through their own in-betweens (section 8) to their sprawl |
 
 | ID | Outcome | Animated | Call | Points |
 | --- | --- | --- | --- | --- |
@@ -186,7 +199,9 @@ technical superiority, or on points over the whole match.
 
 A defender who reads the move breaks out through one of the three other parts (by their own taste; the tuner's
 *Reversals* sets how much they favour the opposite one). Through the part **opposite** the one attacked (head against
-waist, arm against leg) it is a **reversal**: the move goes on as it would, then the defender turns it, both coming
+waist, arm against leg) it is a **reversal**: the move is played out to its end as it would be and held there a moment, then the defender turns it from
+that spot to the start of their own move (a shot, for a grab; their grip, for a hold), then plays that move out
+(their slam up and down), both coming
 round (turning through the angles between, never flipped), the reverser up and over the top, into the reverser's own
 grip or hold on the one who was attacking. A grab or a hold going on reverses into a grip (T1); a finish going on
 reverses into a hold (T2): the hold the reverser's grip makes on the part that was being worked. Only the reverser
@@ -327,7 +342,8 @@ and the reversals, the bell (up off the mat), the referee's raise (the winner an
 
 ## 9. Reversals: how they are turned
 
-After the move goes on (section 6), the reverser turns it one of these ways, by where they are and where they end up,
+After the move is played out to its end (section 6), the reverser turns it to the start of their own move (their shot
+for a T1, their grip for a T2) one of these ways, both bodies through the in-betweens, then plays their move out; they turn it, by where they are and where they end up,
 picked by the seed:
 
 | ID | Where | The ways |

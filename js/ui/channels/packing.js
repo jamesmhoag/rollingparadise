@@ -404,45 +404,64 @@ function moveOn(b, k, from, a, held, times1, times2) {
   const A = frames[n], Bf = frames[Math.min(n + 1, frames.length - 1)], u = n + 1 < times.length ? Math.min(1, (tk - times[n]) / (times[n + 1] - times[n])) : 1, P = u < 0.5 ? A : Bf;
   return { vias, tk, done: { ...bridgedPair(A, Bf, u, seedOf(b) + n), front: P.front, wig: Bf.wig, wrap: P.wrap } };
 }
+// An escape (BC-17), in order: the attacker's move played out to its end and held there a moment, then the defender's
+// escape from that spot, with the momentum, one of the ways that fits where they are (picked by the seed): standing,
+// driving out or ducking through, or spinning out; on the back, rolling back over the shoulder, or shrimping out along
+// the mat and sitting up; face down or on the knees, sitting out (sitting through, turned away) and up, standing up
+// out of it a knee at a time, or rolling. The attacker, losing it, through their own in-betweens.
+export const ESCAPES = { stand: ['drive', 'spin'], back: ['roll', 'shrimp'], front: ['sitout', 'standup', 'roll'], knees: ['sitout', 'standup'], low: ['roll', 'standup'], crouch: ['drive', 'spin'], air: ['drive'] };
+export function escapeWay(b, fig) { const w = ESCAPES[posture(fig)] || ['drive']; return w[Math.floor(hash(seedOf(b) * 5 + 2) * w.length) % w.length]; }
 export function breakOut(b, k, from, to) {
-  const e = b.ex, d = 1 - b.att, a = b.att, held = 0.58; // (the grab or the hold on, until here; then the break)
-  const { vias, tk, done } = moveOn(b, k, from, a, held, [0, 0.38], [0, 0.26, 0.46]); if (done) return done;
+  const e = b.ex, d = 1 - b.att, a = b.att, held = 0.45; // (the move at its end, held, until here; then the escape)
+  const { vias, tk, done } = moveOn(b, k, from, a, held, [0, 0.32], [0, 0.2, 0.36]); if (done) return done;
   const last = vias.at(-1), u = (tk - held) / (1 - held), j = [], fig = [], dir = [];
   const turn = [0, 0], TA = along(bridgeKeys(last.j[a], last.dir[a], last.fig[a], to.j[a], to.dir[a], to.fig[a], seedOf(b)), u); j[a] = TA.j; dir[a] = TA.dir; turn[a] = TA.turn; fig[a] = TA.fig; // (the attacker, losing it, through their in-betweens)
-  const lying = F[last.fig[d]][HIP][1] > -5, x0 = last.j[d][HIP][0], x1 = to.j[d][HIP][0], way = Math.sign(x1 - x0) || to.dir[d];
-  fig[d] = u < 0.5 ? last.fig[d] : to.fig[d]; dir[d] = u < 0.5 ? last.dir[d] : to.dir[d];
-  if (lying) { // tucked (to 0.2), rolled along the mat (to 0.8), and up (to the end)
+  const x0 = last.j[d][HIP][0], x1 = to.j[d][HIP][0], way = Math.sign(x1 - x0) || to.dir[d], how = escapeWay(b, last.fig[d]);
+  const at = (f, r, dr) => ({ j: place(F[f], x0 + (x1 - x0) * r, GROUND, dr, Z), dir: dr, fig: f }), end = { j: to.j[d], dir: to.dir[d], fig: to.fig[d] }, start = { j: last.j[d], dir: last.dir[d], fig: last.fig[d] };
+  if (how === 'roll') { // tucked (to 0.2), rolled along the mat (to 0.8), and up (to the end)
     const cy = GROUND - TUCK_R * Z, ball = (x, th) => rolled(place(F.tuck, x, GROUND, way, Z), x, cy, th);
+    fig[d] = u < 0.5 ? last.fig[d] : to.fig[d]; dir[d] = u < 0.5 ? last.dir[d] : to.dir[d];
     if (u < 0.2) { j[d] = mix(last.j[d], ball(x0, 0), u / 0.2); fig[d] = 'tuck'; dir[d] = way; }
     else if (u < 0.8) { const r = (u - 0.2) / 0.6, th = 2 * Math.PI * r; j[d] = ball(x0 + (x1 - x0) * r, th * way); fig[d] = tuckFig(th); dir[d] = way; }
     else j[d] = mix(ball(x1, 0), to.j[d], (u - 0.8) / 0.2);
   } else {
-    const across = b.swap !== b.swapFrom, up = OVER_SHOULDER.has(e.hold) ? 9 : across ? -3 : 0; // (over the top, or ducking under)
-    const TD = along(bridgeKeys(last.j[d], last.dir[d], last.fig[d], to.j[d], to.dir[d], to.fig[d], seedOf(b) + 3), u); dir[d] = TD.dir; turn[d] = TD.turn; fig[d] = TD.fig; // (round as they go, never flipped; up through their in-betweens)
-    j[d] = TD.j.map(([x, y]) => [x, y - Math.sin(Math.PI * u) * up]);
+    // the escaper's own key poses for the way out, then through them at an even speed
+    const keys = how === 'shrimp' ? [start, { ...start, j: start.j.map(([x, y]) => [x + (x1 - x0) * 0.3, y]) }, at('sitUp', 0.5, way), at('kneelUp', 0.75, way), end]
+      : how === 'sitout' ? [start, at('sitUp', 0.25, way), at('kneelUp', 0.6, way), end]
+      : how === 'standup' ? [start, at('kneel', 0.1, last.dir[d]), at('kneelUp', 0.45, way), end]
+      : bridgeKeys(last.j[d], last.dir[d], last.fig[d], to.j[d], to.dir[d], to.fig[d], seedOf(b) + 3);
+    const TD = along(keys, u); dir[d] = TD.dir; turn[d] = TD.turn; fig[d] = TD.fig; // (round as they go, never flipped)
+    const arc = Math.sin(Math.PI * u), across = b.swap !== b.swapFrom, up = OVER_SHOULDER.has(e.hold) ? 9 : how === 'drive' && across ? -3 : 0; // (over the top, or ducking under)
+    j[d] = TD.j.map(([x, y]) => [x + (how === 'spin' ? arc * 4 * way : 0), y - arc * up]);
+    if (how === 'spin') turn[d] = Math.max(turn[d], (arc * Math.PI) / 2); // (spun out, turned toward us on the way)
   }
-  return { j, front: to.front, wig: u < 1 ? ['breathe', 'breathe'] : to.wig, fig, dir, turn, wrap: null };
+  return { j, front: to.front, wig: u < 1 ? ['breathe', 'breathe'] : to.wig, fig, dir, turn, wrap: null, how };
 }
 
-// A reversal (BC-21): the move goes on first, as it would (the grab lands; the hold goes on, a slam up and down; the
-// hold goes deeper), then the defender turns it: both come round, each turning through the angles between (never
-// flipped), the reverser up and over the top, into the reverser's own grip or hold on the one who was attacking.
+// A reversal (BC-21), in order: the attacker's move played out to its end and held there a moment; then the reverser
+// turns it, from that spot to the start of their own move (a shot, for a grab; their grip, for a hold), both bodies
+// through their in-betweens; then their move played out (a slam up and down) into their grip or hold on the one who
+// was attacking. The turn is one of the ways that fits: standing, ducking under the arm and coming up behind (when
+// they end the other side of the attacker), swinging wide round behind, or pivoting the attacker down and round them
+// (when they stay their side); on the mat, coming over the top, or bridging up and turning in underneath.
 export function reverseOut(b, k, from, to) {
-  const a = b.ex.att, r = 1 - a, held = 0.5, { vias, tk, done } = moveOn(b, k, from, a, held, [0, 0.32], [0, 0.22, 0.4]); if (done) return done; // (the move on)
-  const last = vias.at(-1), u = ease((tk - held) / (1 - held)), T = bridgedPair(last, to, u, seedOf(b)), arc = Math.sin(Math.PI * u);
-  // How the reverser turns it, by what it is and where they end up, and the seed: standing, ducking under the arm and
-  // coming up behind (when they end the other side of the attacker), swinging wide round behind, or pivoting the
-  // attacker down and round them (when they stay their side); on the mat, coming over the top, or bridging up and
-  // turning in underneath.
+  const e = b.ex, a = e.att, r = 1 - a, held = 0.34, { vias, tk, done } = moveOn(b, k, from, a, held, [0, 0.24], [0, 0.14, 0.26]); if (done) return done; // (the move to its end)
+  const last = vias.at(-1), turned = 0.6, rev = (key) => placePair(key, r, b.cx, b.swap);
+  const start = rev(e.rev === 2 ? `grip:${PARTS[e.route]}` : 'lunge'), own = [start, ...(e.rev === 2 && PAIRS[`air:${e.revHold}`] ? [rev(`air:${e.revHold}`)] : []), to];
+  if (tk >= turned) { // (their own move, played out)
+    const v = ease((tk - turned) / (1 - turned)) * (own.length - 1), n = Math.min(own.length - 2, Math.floor(v)), w = v - n, P = w < 0.5 ? own[n] : own[n + 1];
+    return { ...bridgedPair(own[n], own[n + 1], w, seedOf(b) + 9 + n), front: P.front, wig: w < 1 ? ['grind', 'grind'] : to.wig, wrap: P.wrap };
+  }
+  const u = ease((tk - held) / (turned - held)), T = bridgedPair(last, start, u, seedOf(b)), arc = Math.sin(Math.PI * u);
   const up = (f) => ['crouch', 'stand'].includes(posture(f)), side = (P) => Math.sign(P.j[r][HIP][0] - P.j[a][HIP][0]);
-  const ways = up(last.fig[r]) ? (side(last) !== side(to) ? ['duck', 'spin'] : ['pivot', 'spin']) : ['over', 'bridge'];
+  const ways = up(last.fig[r]) ? (side(last) !== side(start) ? ['duck', 'spin'] : ['pivot', 'spin']) : ['over', 'bridge'];
   const how = ways[Math.floor(hash(seedOf(b) * 3 + 1) * ways.length) % ways.length], away = side(T) || 1;
   if (how === 'duck') T.j[r] = T.j[r].map(([x, y]) => [x, y + arc * (y < GROUND - 6 * Z ? 4 : 1)]); // (head and shoulders down under the arm)
   else if (how === 'spin') { T.j[r] = T.j[r].map(([x, y]) => [x + arc * 5 * away, y - arc * 2]); T.turn[r] = Math.max(T.turn[r], (arc * Math.PI) / 2); } // (swung wide round, turned toward us on the way)
   else if (how === 'pivot') { T.j[a] = T.j[a].map(([x, y]) => [x, y + arc * 3]); T.turn[a] = Math.max(T.turn[a], (arc * Math.PI) / 2); } // (the attacker dragged down and round)
   else if (how === 'over') T.j[r] = T.j[r].map(([x, y]) => [x, y - arc * 5]); // (over the top)
   else { for (const n of [HIP, KB, KF]) T.j[r][n] = [T.j[r][n][0], T.j[r][n][1] - arc * 5]; T.j[a] = T.j[a].map(([x, y]) => [x, y - arc * 2]); } // (a bridge: the hips up under them, turning in)
-  return { ...T, how, front: u < 0.5 ? last.front : to.front, wig: u < 1 ? ['grind', 'grind'] : to.wig, wrap: u < 0.5 ? last.wrap : to.wrap };
+  return { ...T, how, front: u < 0.5 ? last.front : start.front, wig: ['grind', 'grind'], wrap: u < 0.5 ? last.wrap : start.wrap };
 }
 
 // ---------- the people of the mat, as athletes ----------

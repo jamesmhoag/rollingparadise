@@ -270,14 +270,16 @@ export function broadcast(m) {
       : e.depth === 0 ? { key: 'tv.call.executes', w: e.att, move: part }
       : { key: e.res === 'escape' ? 'tv.call.escapes' : 'tv.call.puts', w: e.res === 'escape' ? def : e.att, hold: e.hold };
     const slam = e.res === 'hold' && AIR_HOLDS.has(e.hold); // (a slam goes up through the air and lands: a longer move)
-    // a break is fought out (a longer move): the grab lands, the hold goes on (a slam up and down) or deeper, then they
-    // break out, across to the far side or out their own side (BREAK_ACROSS)
+    // A shoot plays out in order: the attacker's move to its end (the grab lands; the hold goes on, a slam up and down;
+    // the hold goes deeper), then the defender's answer from there: held (the next shoot starts in it), an escape out
+    // with the momentum (across to the far side or out their own side: BREAK_ACROSS), or a reversal (from there to the
+    // start of their own move, then that move played out). So a break or a reversal is a longer move.
     const fought = brk, lands = e.res === 'escape' && e.depth === 1 && AIR_HOLDS.has(e.hold);
     const prev = beats.at(-1);
     // (a reversal: the move goes on, then the defender turns it, coming round into their own grip or hold: the sides
     // kept, unless their grip goes round behind)
     const behind = (p) => p === 'waist' || p === 'arm', turns = rev ? e.rev === 1 && behind(PARTS[e.route]) : (e.res === 'takedown' && behind(part)) || across;
-    const mv = add('move', (rev ? 1.9 + (e.depth === 1 && AIR_HOLDS.has(e.hold) ? 0.4 : 0) : slam ? 1.1 : lands ? 2.2 : e.res === 'block' ? 1.3 : fought ? 1.8 : 0.5) + rng.next() * 0.35, { swap: turns ? !swap : swap, pose: next, att: rev ? def : e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
+    const mv = add('move', (rev ? 2.8 + (e.depth === 1 && AIR_HOLDS.has(e.hold) ? 0.5 : 0) + (e.rev === 2 && AIR_HOLDS.has(e.revHold) ? 0.4 : 0) : slam ? 1.1 : lands ? 2.8 : e.res === 'block' ? 1.8 : fought ? 2.3 : 0.5) + rng.next() * 0.35, { swap: turns ? !swap : swap, pose: next, att: rev ? def : e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
     clock = c1; moves.push({ e, b: mv, prev, get after() { return beats[beats.indexOf(mv) + 1] || mv; } });
     if (e.res === 'block') {
       // the break: the blocker shoves off, they settle into the crouch apart, and close in again
