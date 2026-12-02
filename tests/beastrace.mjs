@@ -4,13 +4,14 @@ import { TUNING } from '../js/content/tuning.js';
 import * as CO from '../js/sport/course.js';
 import * as BR from '../js/sport/beastrace.js';
 import * as BS from '../js/sport/beastrace-broadcast.js';
-import { BEASTS, KINDS, KIND_IDS, STYLES, styleOf } from '../js/content/beasts.js';
+import { BEASTS, KINDS, KIND_IDS, STYLES, REALMS, styleOf, realmOf } from '../js/content/beasts.js';
 import { JOCKEYS, SILKS } from '../js/content/jockeys.js';
 import { ANIMALS } from '../js/content/packers.js';
-import { beastChannel, paddockChannel, castOf } from '../js/ui/channels/beastrace.js';
+import { beastChannel, paddockChannel, cardChannel, castOf, castsOf } from '../js/ui/channels/beastrace.js';
 import { steed } from '../js/ui/steed.js';
 import { steedSheet } from '../js/ui/steed-sheet.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
+const XF = BS.XFADE;
 import * as R from '../js/run.js';
 import { t, keysOf } from '../js/text.js';
 
@@ -30,16 +31,23 @@ const plain = (n = 12, o = {}) => Array.from({ length: n }, () => ({ kind: 'hors
   ok(CO.poles().filter((x) => x.frac).map((x) => x.at).join() === '160,320,480,640' && CO.poles().at(-1).at === 720, 'BT-3 the fractions at each quarter of a mile, the eighth pole a furlong out'); }
 
 // ---- the stable, the jockeys, the card ----
-{ ok(KIND_IDS.length === 12 && BEASTS.length === 24 && KIND_IDS.every((k) => BEASTS.filter((b) => b.kind === k).length === 2), 'BA-1 twelve kinds, a stable of 24, two to a kind');
-  ok(BEASTS.every((b) => b.name && STYLES.includes(styleOf(b)) && b.starts >= b.wins + b.places + b.shows && Math.abs(b.form) <= 2) && new Set(BEASTS.map((b) => b.name)).size === 24, 'BA-1 each beast a name, a style, a record and form');
+{ ok(KIND_IDS.length === 20 && BEASTS.length === 100 && KIND_IDS.every((k) => BEASTS.filter((b) => b.kind === k).length >= 2) && REALMS.every((r) => BEASTS.filter((b) => realmOf(b.kind) === r).length >= 20), 'BA-1 twenty kinds in three realms, a stable of 100, twenty or more of each realm (a heat of twenty)');
+  ok(BEASTS.every((b) => b.name && STYLES.includes(styleOf(b)) && b.starts >= b.wins + b.places + b.shows && Math.abs(b.form) <= 2) && new Set(BEASTS.map((b) => b.name)).size === BEASTS.length && BEASTS.every((b) => b.name.length <= 10), 'BA-1 each beast a name, a style, a record and form');
   ok(KIND_IDS.every((k) => ['four', 'sprawl', 'legs', 'wing'].includes(KINDS[k].plan) && ['heavy', 'middle', 'light'].includes(KINDS[k].build) && KINDS[k].base > 0.98 && KINDS[k].base < 1.02), 'BA-3 every kind has its plan, its build and its own way, set against the horse');
-  ok(Object.keys(KINDS.horse).filter((k) => !['plan', 'build', 'coat', 'style', 'base'].includes(k)).length === 0, 'BA-3 the horse has no trait at all');
-  ok(JOCKEYS.length === 24 && ANIMALS.every((a) => JOCKEYS.filter((j) => j.animal === a).length === 2) && JOCKEYS.every((j) => j.nerve >= 0 && j.nerve <= 1), 'BJ-1 24 jockeys, two to each of the building\'s animals, each with nerve');
-  ok(SILKS.length === 12 && new Set(SILKS.map((s) => `${s.body}:${s.pattern}:${s.accent}`)).size === 12, 'BB-3 twelve silks, no two alike');
+  ok(Object.keys(KINDS.horse).filter((k) => !['plan', 'realm', 'build', 'coat', 'style', 'base'].includes(k)).length === 0, 'BA-3 the horse has no trait at all');
+  ok(JOCKEYS.length === 36 && ANIMALS.every((a) => JOCKEYS.filter((j) => j.animal === a).length === 3) && JOCKEYS.every((j) => j.nerve >= 0 && j.nerve <= 1), 'BJ-1 36 jockeys, three to each of the building\'s animals, each with nerve');
+  ok(SILKS.length === 20 && new Set(SILKS.map((s) => `${s.body}:${s.pattern}:${s.accent}`)).size === 20, 'BB-3 twenty silks, no two alike');
   const goings = new Set(), winds = new Set(); let good = true;
-  for (let s = 1; s <= 200; s++) { const c = BR.card(s); goings.add(c.going); winds.add(c.wind);
-    if (c.runners.length !== 12 || new Set(c.runners.map((x) => BEASTS[x.beast].kind)).size !== 12 || new Set(c.runners.map((x) => JOCKEYS[x.jockey].animal)).size !== 12) good = false; }
-  ok(good, 'BA-2 BJ-1 a Derby is one beast of each kind under one jockey of each animal');
+  const sizes = new Set(), dists = new Set(); let realms = true;
+  for (let s = 1; s <= 120; s++) { const M = BR.meet(s); if (M.races.map((c) => c.heat).at(-1) !== 'zoo' || new Set(M.races.map((c) => c.heat)).size !== 4) good = false;
+    const used = M.races.flatMap((c) => c.runners.map((x) => x.beast)); if (new Set(used).size !== used.length) good = false;
+    for (const c of M.races) { goings.add(c.going); winds.add(c.wind); sizes.add(c.runners.length); dists.add(c.furlongs);
+      if (c.runners.length < T.heatMin || c.runners.length > T.heatMax || new Set(c.runners.map((x) => x.jockey)).size !== c.runners.length) good = false;
+      if (c.heat !== 'zoo' && !c.runners.every((x) => realmOf(BEASTS[x.beast].kind) === BR.HEAT_REALM[c.heat])) realms = false;
+      if ((c.heat === 'dry' && c.going > 1) || (c.heat === 'wet' && c.going < 2)) realms = false; } }
+  ok(good, 'BC-1 a card of four heats, the zoo heat last; no beast twice on a card, no jockey twice in a heat, 8 to 20 in each');
+  ok(realms, 'BC-2 the dry land heat is run by land beasts on a fast or good track, the wet heat by wet beasts on a muddy or sloppy one, the flying heat by fliers');
+  ok(sizes.has(8) && sizes.has(20) && dists.size === 4, 'BC-3 heats of every size from 8 to 20, at 8½ to 10 furlongs');
   ok(goings.size === 4 && winds.size === 3, 'BT-5 BT-6 the going and the wind are drawn for the day');
   ok(JSON.stringify(BR.card(77)) === JSON.stringify(BR.card(77)) && JSON.stringify(BR.card(77)) !== JSON.stringify(BR.card(78)), 'BJ-4 BS-1 the card comes from the seed'); }
 
@@ -58,7 +66,7 @@ const sample = Array.from({ length: 30 }, (_, k) => { const c = BR.card(k * 31 +
   ok(sample.every(({ r }) => { const a = r.events.filter((e) => e.kind === 'asked').map((e) => e.i); return a.length >= r.n - 2 && new Set(a).size === a.length; }), 'BR-17 a jockey asks once in the race, and no more');
   const at = sample.flatMap(({ r }) => r.events.filter((e) => e.kind === 'asked').map((e) => e.at)); ok(Math.max(...at) - Math.min(...at) > 80, 'BR-17 where they ask is spread, never the same place');
   ok(sample.every(({ r }) => r.finish.order.length === r.n && r.finish.order.every((i, k) => !k || r.finish.times[i] > r.finish.times[r.finish.order[k - 1]])), 'BR-24 placed as they cross the wire, and never a dead heat');
-  ok(sample.every(({ r }) => r.finish.secs > 110 && r.finish.secs < 135 && r.fracs.length === 4 && r.fracs.every((x, k) => !k || x > r.fracs[k - 1])), 'BR-26 the clock reads about two minutes, with its four fractions'); }
+  ok(sample.every(({ r }) => r.finish.secs > 92 && r.finish.secs < 135 && r.fracs.length === 4 && r.fracs.every((x, k) => !k || x > r.fracs[k - 1])), 'BR-26 the clock reads about two minutes, with its four fractions'); }
 // the tank's gears
 { const run = (o) => BR.simulate(5, { runners: plain(1), noBreak: true, still: true, ...o });
   const a = run({ start: [{ p: 300, path: 1, vel: T.cruise, tank: 0 }], beats: 6 }); ok(a.G[6] === BR.SPENT && Math.abs(a.P[6] - a.P[5] - T.spent) < 0.3, 'BR-11 a spent runner backs up at the spent pace');
@@ -114,7 +122,7 @@ const sample = Array.from({ length: 30 }, (_, k) => { const c = BR.card(k * 31 +
 
 // ---- Stage 16: the broadcast ----
 { const c = BR.card(7), m = BR.script(7, BR.runnersOf(c), c), show = BS.raceShow(m), who = castOf(c), kinds = show.segs.map((g) => g.kind);
-  ok(kinds.slice(0, 7).join() === 'ad,bugle,parade,jog,load,race,gallop' && kinds.includes('back') && kinds.slice(-3).join() === 'official,circle,result' && kinds.includes('replay') && kinds.includes('wire'), 'BB-15 BB-17 a break, the post parade, loading, the race, the gallop out, the replays, official, the winner\'s circle, the result');
+  ok(kinds.slice(0, 8).join() === 'ad,title,bugle,parade,jog,load,race,gallop' && kinds.includes('back') && kinds.slice(-3).join() === 'official,circle,result' && kinds.includes('replay') && kinds.includes('wire'), 'BB-15 BB-17 a break, the post parade, loading, the race, the gallop out, the replays, official, the winner\'s circle, the result');
   ok(show.total > 200 && show.total < 620 && show.finale > show.t0 && show.finale < show.t0 + show.r.finish.b * BR.beatSecs(), 'BB-19 some minutes from the bet to the result; a race settled away picks up at the eighth pole');
   const cams = show.shots.map((x) => x.cam), dur = (cam) => show.shots.filter((x) => x.cam === cam).reduce((n, x) => n + x.t1 - x.t0, 0), all = show.shots.reduce((n, x) => n + x.t1 - x.t0, 0);
   ok(cams[0] === 'gate' && cams.at(-1) === 'wire' && ['pan', 'turn', 'back', 'over', 'head'].every((x) => cams.includes(x)), 'BB-10 the gate for the break, the turn, the backstretch, overhead, head on, the wire');
@@ -122,7 +130,7 @@ const sample = Array.from({ length: 30 }, (_, k) => { const c = BR.card(k * 31 +
   ok(show.shots.every((x) => x.t1 - x.t0 >= BS.SHOT_MIN - 1e-6 || x.cam === 'wire' || x.cam === 'gate'), 'BB-11 no cut within two seconds of the last but the break and the wire');
   // BB-24: the cutaways are timed by the race: on air before the move they go to, held through it, never past their longest
   { const P0 = TUNING.beast, bsec = BR.beatSecs(); let n = 0, hit = 0, capped = true, moved = false, base = null;
-    for (let s2 = 1; s2 <= 30; s2++) { const c2 = BR.card(s2), sh = BS.raceShow(BR.script(s2 * 3, BR.runnersOf(c2), c2)), leads = sh.r.events.filter((e) => e.kind === 'lead' && !e.first).map((e) => e.b * bsec);
+    for (let s2 = 1; s2 <= 30; s2++) { const c2 = BR.card(s2, { n: 12, furlongs: 10 }), sh = BS.raceShow(BR.script(s2 * 3, BR.runnersOf(c2), c2)), leads = sh.r.events.filter((e) => e.kind === 'lead' && !e.first).map((e) => e.b * bsec);
       for (const x of sh.shots) { if (!['turn', 'back', 'over', 'head'].includes(x.cam)) continue; if (x.t1 - x.t0 > BS.CUT_MAX() + 1e-6) capped = false; if (x.cam !== 'back' && x.cam !== 'over') continue;
         const key = `${x.cam}${(x.t1 - x.t0).toFixed(2)}`; if (base == null) base = key; else if (key !== base) moved = true;
         for (const t0 of leads) if (t0 > x.t0 - 4 && t0 < x.t1 + 4 && t0 > sh.shots.find((y) => y.cam === 'turn').t1 + 6) { n++; if (t0 >= x.t0 && t0 <= x.t1) hit++; } } }
@@ -133,7 +141,7 @@ const sample = Array.from({ length: 30 }, (_, k) => { const c = BR.card(k * 31 +
   let named = true; for (let s = 1; s <= 40; s++) { const c2 = BR.card(s), sh = BS.raceShow(BR.script(s * 5, BR.runnersOf(c2), c2)); for (const x of sh.calls) if (!keys.has(`tv.br.call.${x.key}`)) named = false; }
   ok(named && ['allIn', 'wins', 'photo', 'inquiry', 'stands', 'down', 'byMargin'].every((k) => keys.has(`tv.br.call.${k}`)), 'BB-22 every call has its line');
   ok(KIND_IDS.every((k) => keys.has(`tv.br.kind.${k}`)) && BR.GOINGS.every((g) => keys.has(`tv.br.going.${g}`)) && STYLES.every((s) => keys.has(`tv.br.style.${s}`)), 'BB-14 every kind, going and style is named');
-  const L = BS.leaderAt(show.r, show.r.finish.b / 2); ok(L.lead >= 0 && L.by >= 0 && BS.orderAt(show.r, 50).length === 12, 'BB-20 BB-23 the running order and the called leader at any beat');
+  const L = BS.leaderAt(show.r, show.r.finish.b / 2); ok(L.lead >= 0 && L.by >= 0 && BS.orderAt(show.r, 50).length === show.r.n, 'BB-20 BB-23 the running order and the called leader at any beat');
   // every segment and every camera draws, in the six tones
   const scr = screen(TV_W, TV_H), ch = beastChannel(show, who), tones = () => scr.px.every((x) => x >= 0 && x <= 5); let drew = true;
   for (const g of show.segs) for (const k of [0.1, 0.5, 0.9]) { scr.fill(9); ch.draw(scr, g.t + g.dur * k); if (!tones()) drew = false; }
@@ -142,26 +150,41 @@ const sample = Array.from({ length: 30 }, (_, k) => { const c = BR.card(k * 31 +
   let inq = null; for (let s = 1; s < 400 && !inq; s++) { const c2 = BR.card(s), sh = BS.raceShow(BR.script(s * 7 + 1, BR.runnersOf(c2), c2)); if (sh.r.finish.inquiry && sh.r.finish.photo) inq = [sh, castOf(c2)]; }
   if (inq) { const ks = inq[0].segs.map((g) => g.kind), ch2 = beastChannel(...inq); let d2 = true; for (const g of inq[0].segs) { scr.fill(9); ch2.draw(scr, g.t + g.dur * 0.6); if (!tones()) d2 = false; }
     ok(ks.includes('photo') && ks.indexOf('inquiry') < ks.indexOf('ruling') && ks.indexOf('ruling') < ks.indexOf('official') && d2, 'BB-13 BB-17 a photo and an inquiry each get their pictures before the result is official'); } else ok(false, 'BB-17 no race with a photo and an inquiry found to check');
-  const pad = BS.paddockShow(7, c), pch = paddockChannel(pad, who), pk = pad.segs.map((g) => g.kind); let pd = true;
-  for (const g of pad.segs) { scr.fill(9); pch.draw(scr, g.t + g.dur * 0.5); if (!tones()) pd = false; }
-  ok(pad.segs.filter((g) => g.kind === 'walk').map((g) => g.who).join() === [...Array(12).keys()].join() && pk.includes('desk') && pk.includes('hl') && pk.includes('ad') && pch.total === Infinity && pd, 'BB-14 before a bet: every runner round the ring, the desk, highlights, a break, round and round'); }
+  const M = BR.meet(7), whos = castsOf(M), pad = BS.paddockShow(7, M), pch = paddockChannel(pad, whos), pk = pad.segs.map((g) => g.kind); let pd = true;
+  for (const g of pad.segs) for (const k of [0.1, 0.6]) { scr.fill(9); pch.draw(scr, g.t + g.dur * k); if (!tones()) pd = false; }
+  ok(M.races.every((c, race) => pad.segs.filter((g) => g.kind === 'walk' && g.race === race).map((g) => g.who).join() === [...Array(c.runners.length).keys()].join()) && ['title', 'barn', 'board', 'desk', 'hl', 'ad'].every((k) => pk.includes(k)) && pch.total === Infinity && pd, 'BB-14 before a bet: every runner of every race round the ring, out of the barn and back, the board, the desk, highlights, a break, round and round');
+  // BP-1: nobody is put on the paddock: each walks out of the barn door and back in, and is on the ring while its card is up
+  { let fromDoor = true, onRing = true; for (const tr of pad.trips) { const a = BS.tripAt(tr, tr.leave + 0.01), b = BS.tripAt(tr, tr.leave + BS.tripSecs() - 0.01); if (!a?.inside || !b?.inside || Math.abs(a.pos[2] + BS.TRIP.door) > 0.1) fromDoor = false; }
+    for (const g of pad.segs.filter((x) => x.kind === 'walk')) { const tr = pad.trips.find((x) => x.race === g.race && x.who === g.who), at = BS.tripAt(tr, g.t + g.dur / 2); if (!at || at.inside) onRing = false; }
+    ok(fromDoor && onRing, 'BP-1 each runner comes out of the barn and goes back into it; it is out on the ring while its card is up'); }
+  // BP-2 BP-3: every change of place dissolves; the race opens and closes with the field off the picture
+  { const g = show.segs.find((x) => x.kind === 'bugle'), [a, mid, b] = [g.t - 0.05, g.t + XF / 2, g.t + XF + 0.2].map((x) => { const s2 = screen(TV_W, TV_H); ch.draw(s2, x); return s2; });
+    let fromA = 0, fromB = 0; for (let i = 0; i < mid.px.length; i++) { if (mid.px[i] === a.px[i] && a.px[i] !== b.px[i]) fromA++; if (mid.px[i] === b.px[i] && a.px[i] !== b.px[i]) fromB++; }
+    ok(fromA > 500 && fromB > 500, 'BP-2 a change of scene dissolves: halfway through it, the picture is part the old scene and part the new'); }
+  { const pg = show.segs.find((x) => x.kind === 'parade'), lg = show.segs.find((x) => x.kind === 'load'); ok(pg.intro > 0 && lg.lead > 0, 'BP-3 the parade and the gate have a lead-in, the field walking into a still picture'); }
+  // BC-4: the races bet on are run one after another, each with its whole broadcast, the desk and a highlight between
+  { const ms = M.races.map((c2, race) => ({ m: BR.script(race + 5, BR.runnersOf(c2), c2), race, of: 4 })), cs = BS.cardShow([ms[0], ms[2], ms[3]], 7), cc = cardChannel(cs, whos), ck = cs.segs.map((x) => x.kind);
+    ok(cs.parts.length === 3 && cs.parts.every((p, k) => !k || p.t >= cs.parts[k - 1].t + cs.parts[k - 1].show.total) && ck.filter((k) => k === 'race').length === 3 && ck.filter((k) => k === 'title').length === 3 && ck.filter((k) => k === 'result').length === 3 && ck.filter((k) => k === 'next').length === 2 && cs.finale > cs.parts[2].t, 'BC-4 the races bet on, one after another, each from its title to its result, the desk between');
+    let cd = true; for (const g of cs.segs.filter((x, k) => k % 3 === 0 || x.kind === 'next' || x.kind === 'hl')) { scr.fill(9); cc.draw(scr, g.t + g.dur * 0.5); if (!tones()) cd = false; } ok(cd, 'BC-4 every part of the card draws'); } }
 // the steeds
 { let all = true; for (const k of KIND_IDS) for (const gait of ['stand', 'walk', 'run', 'drive', 'tire', 'pull']) { const m = steed(k, { phase: 0.3, gait, jockey: { silks: SILKS[0], pose: 'crouch' } }); if (!m.items.length || !m.seat || m.items.some((it) => it.flat().some((v) => typeof v === 'number' && !isFinite(v)))) all = false; }
   ok(all, 'BB-1 BB-2 every kind has its body in every gait, with its jockey up');
   ok(['vulture', 'wasp', 'raven'].every((k) => steed(k).flier) && !steed('beetle').flier, 'BB-1 three fliers; the beetle runs');
-  ok(steedSheet().length === 48, 'BB-1 the model sheet: every kind from four sides'); }
+  ok(steedSheet().length === KIND_IDS.length * 4, 'BB-1 the model sheet: every kind from four sides'); }
 
 // ---- the Book ----
 { const run = R.newRun('hustler', 'standard', 5); run.phase = 'floor'; R.enterFloor(run, 1); run.purse = 1e7;
   ok(R.tvGame('beast') && R.marketsOf('beast').join() === 'win,place,show', 'BE-0 Beast Racing has its game on the Book\'s wall, with its three bets');
   const ev = R.bookEvent(run, 'beast'); run.fs.book.events.push(ev);
-  ok(ev.field.length === 12 && ev.field.every((x, k) => x.num === k + 1 && x.mk.win && x.mk.place && x.mk.show && x.note) && ev.card && new Set(ev.field.map((x) => x.kind)).size === 12, 'BS-6 BJ-4 the board: twelve runners in post order, each with its three prices');
-  ok(R.eventName(ev, { name: 'Beast Racing' }).includes('Paradise Derby') && R.beastWho(ev).runners.length === 12, 'BE-0 the event is the Paradise Derby');
-  const min = run.fs.book.min, slip = [{ pick: 2, stake: min, market: 'win' }, { pick: 2, stake: min, market: 'show' }, { pick: 7, stake: min, market: 'place' }, { pick: 9, stake: min, market: 'show' }].filter((b) => !ev.field[b.pick].mk[b.market].off).slice(0, 3);
-  ok(R.placeBets(run, ev.key, slip) && ev.match?.kind === 'beast' && ev.match.order.length === 12, 'SB-4 a slip goes on and the race is run');
-  { const r2 = R.newRun('hustler', 'standard', 5); r2.phase = 'floor'; R.enterFloor(r2, 1); r2.purse = 1e7; const e2 = R.bookEvent(r2, 'beast'); r2.fs.book.events.push(e2); const p2 = e2.field.findIndex((x) => !x.mk.win.off);
-    ok(e2.field.map((x) => x.mk.win.p).join() === ev.field.map((x) => x.mk.win.p).join() && R.placeBets(r2, e2.key, [{ pick: p2, stake: min, market: 'win' }]) && e2.match.order.join() === ev.match.order.join(), 'BS-4 the same race whatever tickets are on it'); }
-  const before = run.purse, hits = R.ticketsOf(ev).map((b) => BR.hits(ev.match.order, b.pick, b.market)), tk = R.finishAndCheck(run, ev.key);
+  const races = ev.card.races;
+  ok(races.length === 4 && ev.field.length === races.reduce((n, c) => n + c.runners.length, 0) && races.every((c, k) => R.raceField(ev, k).every((x, j) => x.num === j + 1 && x.at === j && x.mk.win && x.mk.place && x.mk.show && x.note && x.group)), 'BS-6 BC-5 the board: every race in turn, its runners in post order, each with its three prices');
+  ok(R.eventName(ev, { name: 'Beast Racing' }).includes('card of 4') && R.beastWho(ev, 1).runners.length === races[1].runners.length, 'BE-0 the event is a card of four at Paradise Downs');
+  const min = run.fs.book.min, pickIn = (race, m) => ev.field.findIndex((x) => x.race === race && !x.mk[m].off);
+  const slip = [{ pick: pickIn(0, 'win'), stake: min, market: 'win' }, { pick: pickIn(1, 'win'), stake: min, market: 'win' }, { pick: pickIn(3, 'show'), stake: min, market: 'show' }];
+  ok(R.placeBets(run, ev.key, slip) && ev.match?.kind === 'beast' && ev.match.races.length === 4 && ev.match.watch.join() === '0,1,3' && ev.match.races.every((m, k) => m.order.length === races[k].runners.length), 'SB-4 BC-4 a slip on three races goes on: every race is run, the three bet on are watched in turn');
+  { const r2 = R.newRun('hustler', 'standard', 5); r2.phase = 'floor'; R.enterFloor(r2, 1); r2.purse = 1e7; const e2 = R.bookEvent(r2, 'beast'); r2.fs.book.events.push(e2);
+    ok(e2.field.map((x) => x.mk.win.p).join() === ev.field.map((x) => x.mk.win.p).join() && R.placeBets(r2, e2.key, [slip[0]]) && e2.match.races.every((m, k) => m.order.join() === ev.match.races[k].order.join()), 'BS-4 the same races whatever tickets are on them'); }
+  const before = run.purse, hits = R.ticketsOf(ev).map((b) => BR.hits(ev.match.races[ev.field[b.pick].race].order, ev.field[b.pick].at, b.market)), tk = R.finishAndCheck(run, ev.key);
   ok(tk && tk.legs.every((k, i) => k === hits[i]) && run.purse === before + tk.pay && !R.finishAndCheck(run, ev.key), 'BR-27 SB-6 tickets settle by the official order, once');
   TUNING.beast.betShow = false; ok(R.marketsOf('beast').join() === 'win,place', 'SB-8 a bet switched off is off the board'); TUNING.beast.betShow = true;
   TUNING.beast.show = 4; ok(BR.hits([1, 2, 3, 4], 4, 'show') && R.marketN('beast', 'show') === 4, 'SB-9 the show\'s places are tuned'); TUNING.beast.show = 3;

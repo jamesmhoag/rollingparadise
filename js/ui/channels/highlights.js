@@ -43,7 +43,7 @@ function showOf(rec) {
     case 'kickball': return KB.broadcast({ ...m, ev: m.ev || KB.simulate(m.seed, m.s, m.teams).ev });
     case 'dribblehoops': return DH.broadcast({ ...m, ev: m.ev || DH.simulate(m.seed, m.s, m.teams).ev });
     case 'fastcar': return fcShow(m);
-    case 'beast': return brShow(m);
+    case 'beast': return brShow(m, m.simSeed, { race: rec.who?.race ?? 0, of: rec.who?.of ?? 1 });
   }
   return null;
 }

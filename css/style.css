@@ -1766,6 +1766,7 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .odds { width: 100%; border-collapse: collapse; font-size: 12px; }
 .odds th { white-space: nowrap; position: sticky; top: 0; z-index: 1; background: #0c1410; color: var(--dim); font-weight: 600; font-size: 10px; letter-spacing: .07em; text-transform: uppercase; padding: 5px 4px; text-align: center; border-bottom: 1px solid var(--line); }
 .odds th.runner, .odds td.runner { text-align: left; padding-left: 8px; }
+.odds tr.odds-group th { position: static; text-align: left; padding: 7px 8px 4px; color: var(--gold, #e6c77a); background: rgba(12, 20, 16, .9); letter-spacing: .04em; text-transform: none; font-size: 11px; }
 .odds td { padding: 2px 3px; text-align: center; border-top: 1px solid rgba(255, 255, 255, .04); white-space: nowrap; }
 .odds td.runner { width: 100%; color: var(--cream); }
 .odds td.runner .grid-at { display: inline-block; width: 2.3em; color: var(--dim); font-variant-numeric: tabular-nums; }

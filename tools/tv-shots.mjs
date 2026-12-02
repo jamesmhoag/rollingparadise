@@ -32,14 +32,16 @@ const snapOf = (ch, sec) => { const s = screen(TV_W, TV_H); ch.draw(s, sec); ret
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   const [sport = 'globall', what = 'close', out = 'shots.png', seedArg = '7', perArg = '4'] = process.argv.slice(2), seed = Number(seedArg), per = Number(perArg);
   const frames = [];
-  if (sport === 'beast') { // Beast Racing: `race` a frame or two of every segment and shot; `paddock` the show before a bet; `model` the steeds
-    const B = await import('../js/sport/beastrace.js'), S = await import('../js/sport/beastrace-broadcast.js'), C = await import('../js/ui/channels/beastrace.js');
-    const c = B.card(seed), who = C.castOf(c);
+  if (sport === 'beast') { // Beast Racing: `race` a frame or two of every segment and shot of the card's first race (`race2` … the others); `paddock` the show before a bet; `card` each segment of a card of every race; `model` the steeds
+    const B = await import('../js/sport/beastrace.js'), S = await import('../js/sport/beastrace-broadcast.js'), C = await import('../js/ui/channels/beastrace.js'), F = await import('../js/sport/fastcar-broadcast.js');
+    const M = B.meet(seed), whos = C.castsOf(M), mOf = (race) => B.script((seed ^ Math.imul(race + 1, 0x632be5ab)) >>> 0, B.runnersOf(M.races[race]), M.races[race]);
     if (what === 'model') { const { steedSheet } = await import('../js/ui/steed-sheet.js'); frames.push(...steedSheet()); sheet(frames, out, 4, 2); }
-    else if (what === 'paddock') { const sh = S.paddockShow(seed, c), ch = C.paddockChannel(sh, who); for (const g of sh.segs.slice(0, 8)) for (let n = 0; n < 2; n++) frames.push(snapOf(ch, g.t + ((n + 0.5) * g.dur) / 2)); sheet(frames, out, 4, 3); }
-    else { const sh = S.raceShow(B.script(seed, B.runnersOf(c), c)), ch = C.beastChannel(sh, who);
-      for (const g of sh.segs) { if (g.kind === 'race') for (const x of sh.shots) for (let n = 0; n < 2; n++) frames.push(snapOf(ch, sh.t0 + x.t0 + ((n + 0.5) * (x.t1 - x.t0)) / 2)); else if (g.kind !== 'ad') for (let n = 0; n < 2; n++) frames.push(snapOf(ch, g.t + ((n + 0.5) * g.dur) / 2)); }
-      sheet(frames, out, 4, 3); }
+    else if (what === 'paddock') { const sh = S.paddockShow(seed, M), ch = C.paddockChannel(sh, whos); for (const g of sh.segs.slice(0, Number(perArg) > 8 ? Number(perArg) : 16)) for (let n = 0; n < 2; n++) frames.push(snapOf(ch, g.t + ((n + 0.5) * g.dur) / 2)); sheet(frames, out, 4, 3); }
+    else if (what === 'card') { const sh = S.cardShow(M.races.map((_, race) => ({ m: mOf(race), race, of: M.races.length })), seed), ch = C.cardChannel(sh, whos);
+      for (const g of sh.segs) if (g.kind !== 'ad' && g.kind !== 'race') frames.push(snapOf(ch, g.t + g.dur * 0.5)); sheet(frames, out, 6, 2); }
+    else { const race = Math.max(0, Number(what.replace('race', '') || 1) - 1), sh = S.raceShow(mOf(race), seed, { race, of: M.races.length }), ch = C.beastChannel(sh, whos[race]);
+      for (const g of sh.segs) { if (g.kind === 'race') for (const x of sh.shots) for (let n = 0; n < 2; n++) frames.push(snapOf(ch, sh.t0 + x.t0 + ((n + 0.5) * (x.t1 - x.t0)) / 2)); else if (g.kind !== 'ad') for (let n = 0; n < 3; n++) frames.push(snapOf(ch, g.t + ((n + 0.5) * g.dur) / 3)); }
+      sheet(frames, out, 6, 2); }
   }
   else if (sport === 'fastcar') { // FastCar: `cams` each static camera's picture, a line of cars through its stretch; `race` three frames of each kind of shot in a race
     const track = seedArg === '7' && isNaN(Number(perArg)) ? perArg : isNaN(Number(seedArg)) ? seedArg : 'paradise', sd = isNaN(Number(seedArg)) ? 7 : seed;

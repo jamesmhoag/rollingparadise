@@ -206,7 +206,9 @@ export const TUNING = {
   // sport/course.js, each kind of beast's own way of running in content/beasts.js)
   beast: {
     furlong: 80, // lengths in a furlong (80 in life)
-    furlongs: 10, // furlongs in the race (the Derby: a mile and a quarter)
+    furlongs: 10, // furlongs in the longest heat (a mile and a quarter); the screen and the clock are set by it
+    heatMin: 8, // fewest runners in a heat on the card
+    heatMax: 20, // most runners in a heat on the card
     turnGround: 1.5, // lengths further round a turn for each path out from the middle (about as in life)
     rated: 3.8, // lengths a beat held back off the pace
     cruise: 4, // … at the beast's own pace
@@ -258,7 +260,8 @@ export const TUNING = {
     clock: 124, // race seconds that race stands for on the clock (a usual Derby, a little quicker, reads about 2:02)
     pace: 1, // playback speed of the broadcast
     formPace: 0.0008, // share of pace a beast gains for each point of form (and loses for each point against)
-    priceRaces: 300, // how many times the House runs a card to price it (more: truer prices, a slower Book)
+    priceRaces: 80, // how many times the House runs each heat on the card to price it (more: truer prices, a slower Book)
+    shade: 0.2, // how many of its sampling errors the House adds to a heat's price, against a lucky count (the Book's own is for every sport)
     cutLead: 1.5, // seconds before a move the director cuts away from the pan camera to it (0: as it happens)
     cutMax: 8, // the longest a cutaway from the pan camera is held, in seconds
     // the bets the Book takes on a race, besides the win

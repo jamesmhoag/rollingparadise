@@ -410,10 +410,12 @@ function oddsBoard(ev, sp, onPick, tipFor) {
   const markets = R.marketsOf(ev.sport), cells = [];
   const col = (m) => tx(`floor.col.${m}`, { n: R.marketN(ev.sport, m) });
   const head = h('tr', {}, h('th', { class: 'runner', text: tx(`floor.col.unit.${sp.unit}`) }), ...markets.map((m) => guided(h('th', { text: col(m), tip: () => tx('floor.market.tip', { market: col(m), what: R.marketName(ev.sport, m) }) }), 'btn:betkind')));
-  const body = ev.field.map((x, i) => {
+  const body = ev.field.flatMap((x, i) => {
+    // (a card of races: a header row over each race's runners)
+    const head2 = x.group && x.group !== ev.field[i - 1]?.group ? h('tr', { class: 'odds-group' }, h('th', { colspan: String(markets.length + 1), text: x.group })) : null;
     const tr = h('tr', {}, h('td', { class: 'runner' }, x.grid != null ? h('span', { class: 'grid-at', text: `P${x.grid + 1}` }) : null, x.num != null ? h('span', { class: 'car-no', text: String(x.num) }) : null, x.name, x.note ? h('small', { class: 'dim', text: ` ${x.note}` }) : null));
     for (const m of markets) { const pr = R.priceOf(x, m), b = guided(btn(pr.off ? '—' : pr.cell ?? pr.label, () => onPick(i, m), () => tipFor(i, m), `small odd${pr.off ? ' none' : ''}`), 'btn:bet'); cells.push({ i, m, b, off: pr.off, row: tr }); tr.append(h('td', {}, b)); }
-    return tr;
+    return head2 ? [head2, tr] : [tr];
   });
   const lines = h('div', { class: `odds-wrap${ev.field.length > 8 ? ' long' : ''}` }, h('table', { class: 'odds' }, h('thead', {}, head), h('tbody', {}, ...body)));
   // the props (BK-12), a tier each: T2 the game's and each side's counts, T3 a player's; each a line, over or under

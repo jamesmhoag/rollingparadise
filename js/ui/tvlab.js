@@ -22,10 +22,11 @@ import { script as dhScript, broadcast as dhBroadcast, periodSecs } from '../spo
 import { HOOPS } from '../content/hoopteams.js';
 import { script as kbScript, broadcast as kbBroadcast } from '../sport/kickball.js';
 import { TEAMS } from '../content/teams.js';
-import { beastChannel, paddockChannel, castOf } from './channels/beastrace.js';
+import { cardChannel, paddockChannel, castsOf } from './channels/beastrace.js';
 import { blendBench, BENCH_POSES } from './blendbench.js';
-import { raceShow as brShow, paddockShow, frame as brFrame } from '../sport/beastrace-broadcast.js';
-import { card as brCard, script as brScript, runnersOf, GOINGS } from '../sport/beastrace.js';
+import { cardShow, paddockShow, frame as brFrame } from '../sport/beastrace-broadcast.js';
+import { segAt as cardAt } from '../sport/fastcar-broadcast.js';
+import { meet as brMeet, script as brScript, runnersOf, GOINGS } from '../sport/beastrace.js';
 
 const q = new URLSearchParams(location.search), gl = q.get('gl') !== '0';
 let seed = Number(q.get('seed') || 7), fav = Number(q.get('p') || 0.6);
@@ -93,15 +94,16 @@ function loadHoops(kind) {
   main.tune(dribblehoopsChannel(gbc, whoOf(teams, HOOPS)), () => sec);
   listBeats(gbc, (x) => `${x.cam !== 'court' ? `${x.cam} ` : ''}${x.rp ? 'replay ' : ''}${x.e && x.kind === x.e.act ? `Q${x.q}  ${[x.e.pick, x.e.def, x.e.kind, x.e.look, x.e.res, x.e.play].filter(Boolean).join(' ')}` : ''}`);
 }
-// Beast Racing (docs/BEASTRACE.md): the paddock show (before a bet) or a Derby (from the bet), with its segments, the
-// director's shots and every call to jump to
+// Beast Racing (docs/BEASTRACE.md): the paddock show for the whole card (before a bet), or the card's races one after
+// another as a ticket on every race would show them, with its segments, the director's shots and every call to jump to
 let bshow = null, bcard = null;
 function loadBeast(kind) {
-  bcard = brCard(seed); const who = castOf(bcard); mode = kind; sec = 0;
-  if (kind === 'paddock') { bshow = paddockShow(seed, bcard); main.tune(paddockChannel(bshow, who), () => sec); end = slider.max = bshow.loop; beats.replaceChildren(...bshow.segs.map((g) => h('div', { onclick: () => { sec = g.t + 0.01; }, text: `${g.t.toFixed(1).padStart(6)}s ${g.kind}${g.who != null ? `  ${who.runners[g.who].num} ${who.runners[g.who].name}` : ''}` }))); return; }
-  bshow = brShow(brScript(seed, runnersOf(bcard), bcard)); main.tune(beastChannel(bshow, who), () => sec); end = slider.max = bshow.total;
-  const rows = bshow.segs.map((g) => [g.t, `${g.t.toFixed(1).padStart(6)}s ${g.kind}`]).concat(bshow.shots.map((x) => [bshow.t0 + x.t0, `${(bshow.t0 + x.t0).toFixed(1).padStart(6)}s   shot ${x.cam.padEnd(5)} ${x.why}`]), bshow.calls.map((x) => [bshow.t0 + x.t, `${(bshow.t0 + x.t).toFixed(1).padStart(6)}s     call ${x.key}${x.i != null ? ` ${who.runners[x.i].name}` : ''}`]));
-  jumpList(rows);
+  const M = brMeet(seed), whos = castsOf(M); bcard = M.races[0]; mode = kind; sec = 0;
+  if (kind === 'paddock') { bshow = paddockShow(seed, M); main.tune(paddockChannel(bshow, whos), () => sec); end = slider.max = bshow.loop; beats.replaceChildren(...bshow.segs.map((g) => h('div', { onclick: () => { sec = g.t + 0.01; }, text: `${g.t.toFixed(1).padStart(6)}s ${g.kind}${g.race != null ? ` R${g.race + 1}` : ''}${g.who != null ? `  ${whos[g.race].runners[g.who].num} ${whos[g.race].runners[g.who].name}` : ''}` }))); return; }
+  bshow = cardShow(M.races.map((c, race) => ({ m: brScript((seed ^ Math.imul(race + 1, 0x632be5ab)) >>> 0, runnersOf(c), c), race, of: M.races.length })), seed); main.tune(cardChannel(bshow, whos), () => sec); end = slider.max = bshow.total;
+  const rows = bshow.segs.map((g) => [g.t, `${g.t.toFixed(1).padStart(6)}s ${g.part >= 0 ? `R${bshow.parts[g.part].race + 1} ` : ''}${g.kind}`]);
+  for (const p of bshow.parts) { const w = whos[p.race], o = p.t + p.show.t0; rows.push(...p.show.shots.map((x) => [o + x.t0, `${(o + x.t0).toFixed(1).padStart(6)}s   shot ${x.cam.padEnd(5)} ${x.why}`]), ...p.show.calls.map((x) => [o + x.t, `${(o + x.t).toFixed(1).padStart(6)}s     call ${x.key}${x.i != null ? ` ${w.runners[x.i].name}` : ''}`])); }
+  jumpList(rows.sort((a, b) => a[0] - b[0]));
 }
 const play = btnEl('Pause', () => { playing = !playing; play.textContent = playing ? 'Pause' : 'Play'; });
 lab.append(h('div', { class: 'lab' },
@@ -127,8 +129,9 @@ load(); main.power(true); wall[1].power(true); wall[2].power(true);
   if (mode === 'globall' || mode === 'glstudio') return teamGame(mode === 'glstudio', (g, m) => `clock ${(g.clock / 60).toFixed(1)} min   score ${g.b.score.join('-')}   ${m.end}, ${m.score.join('-')}${m.pens ? ` (${m.pens.join('-')} pens)` : ''}`);
   if (mode === 'bench') { readout.textContent = `${sec.toFixed(1)}s   ${bench.a} → ${bench.b} over ${bench.secs}s, eased, at 12 frames a second`; requestAnimationFrame(tick); return; }
   if (mode !== 'packing') { // (a show of segments: FastCar's, Beast Racing's)
-    const beast = mode === 'beast' || mode === 'paddock', show = beast ? bshow : fshow, f = (beast ? brFrame : fcFrame)(show, sec), shot = (mode === 'race' || (mode === 'beast' && f.seg.kind === 'race')) && sec >= show.t0 ? shotAt(show, sec - show.t0) : null, fin = beast ? bshow.r?.finish : null;
-    readout.textContent = `${sec.toFixed(1)} / ${end.toFixed(1)}s   ${f.seg.kind} (${(f.k * 100).toFixed(0)}%)${shot ? `   camera ${shot.cam}${shot.car != null ? ` on car ${shot.car}` : ''}: ${shot.why}` : ''}${beast ? `   going ${GOINGS[bcard.going]}, wind ${bcard.wind}` : ''}${fin ? `   official ${fin.official.slice(0, 3).map((i) => i + 1).join(' ')}${fin.photo ? ', photo' : ''}${fin.inquiry ? `, inquiry (${fin.inquiry.down ? 'taken down' : 'stands'})` : ''}` : ''}`;
+    const beast = mode === 'beast' || mode === 'paddock', cardPart = mode === 'beast' ? bshow.parts[Math.max(0, cardAt(bshow, Math.min(sec, bshow.total - 1e-6)).seg.part)] : null, show = cardPart ? cardPart.show : beast ? bshow : fshow, at = cardPart ? sec - cardPart.t : sec;
+    const f = mode === 'beast' ? cardAt(bshow, Math.min(sec, bshow.total - 1e-6)) : (beast ? brFrame : fcFrame)(show, at), shot = (mode === 'race' || (mode === 'beast' && f.seg.kind === 'race')) && at >= show.t0 ? shotAt(show, at - show.t0) : null, fin = cardPart ? show.r?.finish : null;
+    readout.textContent = `${sec.toFixed(1)} / ${end.toFixed(1)}s   ${f.seg.kind} (${(f.k * 100).toFixed(0)}%)${shot ? `   camera ${shot.cam}${shot.car != null ? ` on car ${shot.car}` : ''}: ${shot.why}` : ''}${cardPart ? `   race ${cardPart.race + 1}: going ${GOINGS[show.r.day.going | 0]}, wind ${show.r.day.wind | 0}, ${show.r.day.furlongs}F` : ''}${fin ? `   official ${fin.official.slice(0, 3).map((i) => i + 1).join(' ')}${fin.photo ? ', photo' : ''}${fin.inquiry ? `, inquiry (${fin.inquiry.down ? 'taken down' : 'stands'})` : ''}` : ''}`;
     requestAnimationFrame(tick); return;
   }
   const f = frame(bc, sec), b = f.b;

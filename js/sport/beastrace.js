@@ -17,9 +17,9 @@
 // the card; simulate() runs a race; script() is the race a bet will watch.
 import { RNG, clamp } from '../util.js';
 import { TUNING } from '../content/tuning.js';
-import { KINDS, KIND_IDS, BEASTS, styleOf } from '../content/beasts.js';
+import { KINDS, KIND_IDS, BEASTS, styleOf, realmOf } from '../content/beasts.js';
 import { JOCKEYS } from '../content/jockeys.js';
-import { PATHS, GOAL, inTurn, sectionAt, advance, progressPer, poles, chute } from './course.js';
+import { PATHS, GOAL, REF, DISTANCES, withRace, inTurn, sectionAt, advance, progressPer, poles, chute } from './course.js';
 
 const P = () => TUNING.beast;
 export const RATED = 0, CRUISE = 1, SENT = 2, ASKED = 3, SPENT = 4, CHECKED = 5, PULLED = 6; // a runner's gear, as it is logged
@@ -30,7 +30,8 @@ export const MARKET_IDS = ['win', 'place', 'show'];
 export const placesOf = (market) => (market === 'place' ? P().place ?? 2 : market === 'show' ? P().show ?? 3 : 1);
 export const hits = (official, pick, market) => { const r = official.indexOf(pick); return r >= 0 && r < placesOf(market); };
 // screen and race seconds: a race run at the cruising pace takes raceSecs on screen and reads `clock` on the clock
-export const parBeats = () => GOAL() / P().cruise;
+// (set by the tuned race, the Derby's distance: a shorter heat takes less time on screen and reads less on the clock)
+export const parBeats = () => REF() / P().cruise;
 export const beatSecs = () => P().raceSecs / parBeats() / (P().pace || 1);
 export const clockOf = (beats) => (beats * P().clock) / parBeats();
 // how far behind the leader each style sits, in lengths: [at least, at most]
@@ -40,16 +41,34 @@ export const marginOf = (x) => (x < 0.08 ? 'nose' : x < 0.18 ? 'head' : x <= 0.3
 const HEAVY = { heavy: 2, middle: 1, light: 0 };
 
 // ---------- the card ----------
-// The day, the field, the rides and the posts, drawn from the event's seed when the Book opens (BT-5, BT-6, BA-2, BJ-1,
-// BJ-2, BJ-4). → { going (0 fast … 3 sloppy), wind (0 still; 1 down the stretch, against the runners there; −1 down the
-// backstretch), runners: [{ beast, jockey }] (indexes into the stable and the jockeys) in post order }: one beast of
-// each kind, one jockey of each animal.
-export function card(seed, beasts = BEASTS, jockeys = JOCKEYS) {
-  const T = P(), rng = new RNG(seed >>> 0), u = rng.next();
-  const going = u < T.fast ? 0 : u < T.fast + T.good ? 1 : u < T.fast + T.good + T.muddy ? 2 : 3, wind = rng.chance(T.windy) ? (rng.chance(0.5) ? 1 : -1) : 0;
-  const oneOf = (list, key) => [...new Set(list.map((x) => x[key]))].map((k) => rng.pick(list.map((x, i) => [x, i]).filter(([x]) => x[key] === k))[1]);
-  const steeds = rng.shuffle(oneOf(beasts, 'kind')), riders = rng.shuffle(oneOf(jockeys, 'animal'));
-  return { going, wind, runners: steeds.map((b, k) => ({ beast: b, jockey: riders[k % riders.length] })) };
+// A card of heats, each drawn from the event's seed when the Book opens (BT-5, BT-6, BA-2, BJ-1, BJ-2, BJ-4): a dry land
+// heat, a wet heat and a flying heat in an order of the day, then the zoo heat, everyone, as the feature. Each heat
+// fields 8 to 20 (tuned), at 8½ to 10 furlongs, on its own going (dry land fast or good; the wet heat muddy or sloppy;
+// the others as the day draws it) with the day's wind. No beast runs twice on a card; a jockey may ride in every heat,
+// never twice in one.
+export const HEATS = ['dry', 'wet', 'fly', 'zoo'];
+export const HEAT_REALM = { dry: 'land', wet: 'wet', fly: 'air', zoo: null };
+// One heat. o: { heat ('zoo' when not given), used (beasts already on the card: left out), n (the field, when set),
+// furlongs }. → { heat, furlongs, going (0 fast … 3 sloppy), wind (0 still; 1 down the stretch, against the runners
+// there; −1 down the backstretch), runners: [{ beast, jockey }] (indexes into the stable and the jockeys) in post order }
+export function card(seed, o = {}, beasts = BEASTS, jockeys = JOCKEYS) {
+  const T = P(), rng = new RNG(seed >>> 0), u = rng.next(), heat = o.heat || 'zoo', realm = HEAT_REALM[heat];
+  let going = u < T.fast ? 0 : u < T.fast + T.good ? 1 : u < T.fast + T.good + T.muddy ? 2 : 3;
+  if (heat === 'dry') going = Math.min(going, 1); else if (heat === 'wet') going = Math.max(2, going === 3 || rng.chance(0.55) ? 3 : 2);
+  const wind = rng.chance(T.windy) ? (rng.chance(0.5) ? 1 : -1) : 0, furlongs = o.furlongs ?? rng.pick(DISTANCES);
+  // the field: a spread of the realm's kinds (one of each kind round, then another round), none of them on the card already
+  const pool = rng.shuffle(beasts.map((_, i) => i).filter((i) => !o.used?.has(i) && (!realm || realmOf(beasts[i].kind) === realm)));
+  const lo = Math.max(2, T.heatMin ?? 8), hi = Math.max(lo, T.heatMax ?? 20), n = Math.min(pool.length, o.n ?? lo + rng.int(hi - lo + 1));
+  const byKind = new Map(); for (const i of pool) { const k = beasts[i].kind; if (!byKind.has(k)) byKind.set(k, []); byKind.get(k).push(i); }
+  const steeds = []; for (let round = 0; steeds.length < n; round++) { let got = false; for (const list of byKind.values()) if (list[round] != null && steeds.length < n) { steeds.push(list[round]); got = true; } if (!got) break; }
+  const riders = rng.shuffle(jockeys.map((_, i) => i));
+  return { heat, furlongs, going, wind, runners: rng.shuffle(steeds).map((b, k) => ({ beast: b, jockey: riders[k % riders.length] })) };
+}
+// The card: four heats, the zoo heat last. → { races: [heat card, …] }
+export function meet(seed, beasts = BEASTS, jockeys = JOCKEYS) {
+  const rng = new RNG((seed ^ 0x6a09e667) >>> 0), order = [...rng.shuffle(HEATS.filter((h) => h !== 'zoo')), 'zoo'], used = new Set(), races = [];
+  for (const heat of order) { const c = card((seed + Math.imul(races.length + 1, 0x9e3779b1)) >>> 0, { heat, used }, beasts, jockeys); c.runners.forEach((x) => used.add(x.beast)); races.push(c); }
+  return { races };
 }
 // the runners a card puts in the gate, as the race needs them: [{ kind, style, nerve }] in post order
 export const runnersOf = (c, beasts = BEASTS, jockeys = JOCKEYS) => c.runners.map((r) => ({ kind: beasts[r.beast].kind, style: styleOf(beasts[r.beast]), nerve: jockeys[r.jockey].nerve, form: beasts[r.beast].form || 0 }));
@@ -62,7 +81,7 @@ export const runnersOf = (c, beasts = BEASTS, jockeys = JOCKEYS) => c.runners.ma
 // sliver of a chance, so the longest shot on the board can be backed. → [{ win, place, show }]
 export function chances(runners, day, seed = 1, N = P().priceRaces ?? 100) {
   const n = runners.length, ids = MARKET_IDS, got = runners.map(() => [0, 0, 0]), deep = ids.map(placesOf);
-  for (let s = 0; s < N; s++) simulate((seed + Math.imul(s + 1, 0x2c1b3c6d)) >>> 0, { runners, day, quick: true }).finish.official.forEach((i, at) => { deep.forEach((d, k) => { if (at < d) got[i][k]++; }); });
+  for (let s = 0; s < N; s++) simulate((seed + Math.imul(s + 1, 0x2c1b3c6d)) >>> 0, { runners, day, quick: true, bare: true }).finish.official.forEach((i, at) => { deep.forEach((d, k) => { if (at < d) got[i][k]++; }); });
   return got.map((g) => Object.fromEntries(ids.map((id, k) => [id, (g[k] + (3 * deep[k]) / n) / (N + 3)])));
 }
 
@@ -76,7 +95,8 @@ export function chances(runners, day, seed = 1, N = P().priceRaces ?? 100) {
 // number, fractional in the chute), G (gears), K (the tank left, 0 … 100), events, fouls, day, runners,
 // finish: { b, order (as they crossed the wire), official (after the stewards), times (beats, by runner), margins
 // (lengths behind the one in front, by place), photo, inquiry ({ by, on, lost, margin, down } or null), secs } }
-export function simulate(seed, opts = {}) {
+export function simulate(seed, opts = {}) { return withRace(opts.day, () => run(seed, opts)); }
+function run(seed, opts) {
   const R = opts.runners || KIND_IDS.map((kind) => ({ kind, style: KINDS[kind].style, nerve: 0.5 })), rng = new RNG(seed >>> 0), T = P();
   const n = R.length, goal = GOAL(), day = opts.day || { going: 0, wind: 0 }, off = day.going | 0;
   const K = R.map((r) => KINDS[r.kind] || KINDS.horse), nerve = (i) => R[i].nerve ?? 0.5;
@@ -88,7 +108,7 @@ export function simulate(seed, opts = {}) {
   const gear = new Uint8Array(n).fill(CRUISE), asked = new Uint8Array(n), check = new Int8Array(n), cool = new Int16Array(n), latCool = new Int8Array(n), kickOn = new Int8Array(n);
   const fin = new Uint8Array(n), tfin = new Float64Array(n).fill(Infinity), chasing = new Int16Array(n).fill(-1), chaseT = new Int16Array(n), said = new Int16Array(n).fill(-99), wideIn = new Int16Array(n).fill(-1), tired = new Uint8Array(n);
   const events = [], fouls = []; let b = 0;
-  const ev = (kind, o) => events.push({ b, kind, ...o });
+  const bare = !!opts.bare, ev = bare ? () => {} : (kind, o) => events.push({ b, kind, ...o }); // (bare: only the finish wanted, for the House's prices: nothing logged)
   // the gate: twelve stalls across the track, closing into the seven paths down the chute; each runner's break
   const HOW = { sharp: 1, clean: 0, slow: -1, stumble: -2 };
   for (let i = 0; i < n; i++) {
@@ -101,32 +121,34 @@ export function simulate(seed, opts = {}) {
   (opts.start || []).forEach((c, i) => { p[i] = c.p; path[i] = c.path; lat0[i] = c.path; if (c.vel != null) vel[i] = c.vel; if (c.tank != null) tank[i] = full[i] * c.tank; if (c.asked) asked[i] = 1; });
   let cap = 700, PP = new Float32Array((cap + 1) * n), Y = new Float32Array((cap + 1) * n), G = new Uint8Array((cap + 1) * n), KK = new Uint8Array((cap + 1) * n);
   const C0 = chute();
-  const log = () => { for (let i = 0; i < n; i++) { const k = b * n + i; PP[k] = p[i]; Y[k] = p[i] < C0 && !opts.start ? lat0[i] + (path[i] - lat0[i]) * clamp(p[i] / C0, 0, 1) : path[i]; G[k] = gear[i]; KK[k] = Math.round(clamp(tank[i] / full[i], 0, 1) * 100); } };
+  const log = () => { if (bare) return; for (let i = 0; i < n; i++) { const k = b * n + i; PP[k] = p[i]; Y[k] = p[i] < C0 && !opts.start ? lat0[i] + (path[i] - lat0[i]) * clamp(p[i] / C0, 0, 1) : path[i]; G[k] = gear[i]; KK[k] = Math.round(clamp(tank[i] / full[i], 0, 1) * 100); } };
   log();
   const dn = new Float64Array(n), done = new Uint8Array(n);
   const pos = (i) => (done[i] ? dn[i] : p[i]);
   // the nearest runner ahead of i in path l, within `within` lengths, as the beat began (now: by where the ones ahead
   // have already moved to this beat, for the room it has to run into) → [runner, gap] or null
-  const aheadIn = (i, l, within, now = false) => { let best = -1, bd = within; for (let o = 0; o < n; o++) { if (o === i || path[o] !== l) continue; const x = (now ? pos(o) : p[o]) - p[i]; if ((x > 1e-6 || (x > -1e-6 && o < i)) && x <= bd) { bd = x; best = o; } } return best < 0 ? null : [best, bd]; };
+  // (→ the runner, or −1; its gap is left in `gapAhead`: asked for every runner several times a beat, so no array is made)
+  let gapAhead = 0;
+  const aheadIn = (i, l, within, now = false) => { let best = -1, bd = within; const pi = p[i]; for (let o = 0; o < n; o++) { if (o === i || path[o] !== l) continue; const x = (now ? pos(o) : p[o]) - pi; if ((x > 1e-6 || (x > -1e-6 && o < i)) && x <= bd) { bd = x; best = o; } } gapAhead = bd; return best; };
   // is path l clear for runner i from lo behind to hi ahead of where it is?
   const clear = (i, l, lo, hi) => { if (l < 1 || l > PATHS) return false; for (let o = 0; o < n; o++) { if (o === i || path[o] !== l) continue; const x = p[o] - p[i]; if (x > lo && x < hi) return false; } return true; };
   const leaderNow = () => { let best = 0; for (let i = 1; i < n; i++) if (p[i] > p[best]) best = i; return best; };
   // covered up: one in reach ahead in its path that gives cover, and no dirt in the face on an off track
-  const coverOf = (i) => { const k = K[i], a = aheadIn(i, path[i], T.reach); if (!a || (k.cover ?? 1) === 0) return 0; if (off >= 2 && !(k.dust || k.flier || K[a[0]].flier)) return 0; return T.cover * (k.cover ?? 1) * (K[a[0]].shade ?? 1); };
+  const coverOf = (i) => { const k = K[i], a = aheadIn(i, path[i], T.reach); if (a < 0 || (k.cover ?? 1) === 0) return 0; if (off >= 2 && !(k.dust || k.flier || K[a].flier)) return 0; return T.cover * (k.cover ?? 1) * (K[a].shade ?? 1); };
   // head and head: another runner within half a length, in the path next door or its own
   const beside = (i) => { for (let o = 0; o < n; o++) if (o !== i && Math.abs(path[o] - path[i]) <= 1 && Math.abs(p[o] - p[i]) < 0.6) return o; return -1; };
   const paceOf = (i, g) => {
     const k = K[i]; if (g === SPENT) return T.spent; if (g === PULLED) return Math.max(1.2, vel[i] - 0.25);
     let v = [T.rated, T.cruise, T.sent, T.asked][g] * dayK[i] * (1 + (inTurn(p[i]) ? k.turns || 0 : k.straights || 0));
     if (g === SENT) v *= 1 + (k.early || 0);
-    if (g === ASKED) { v *= 1 + (k.kick || 0); if (k.pack) { const a = aheadIn(i, path[i], T.reach * 2); if (a && tired[a[0]]) v *= 1 + k.pack; } }
+    if (g === ASKED) { v *= 1 + (k.kick || 0); if (k.pack) { const a = aheadIn(i, path[i], T.reach * 2); if (a >= 0 && tired[a]) v *= 1 + k.pack; } }
     return v;
   };
   const costOf = (i, g, lead, second) => {
     const k = K[i], base = [T.costRated, T.costCruise, T.costSent, T.costAsked][g]; if (base == null) return 0;
     let m = 1 - coverOf(i);
     if (g === SENT || g === ASKED) { for (let o = 0; o < n; o++) if (o !== i && gear[o] === g && Math.abs(p[o] - p[i]) < (g === SENT ? 1.5 : 0.6) && (g === SENT || Math.abs(path[o] - path[i]) <= 1)) { m += T.duel; break; } } // (a duel)
-    if (k.glide && !aheadIn(i, path[i], T.reach)) m -= k.glide;
+    if (k.glide && aheadIn(i, path[i], T.reach) < 0) m -= k.glide;
     if (k.lone && i === lead && p[i] - p[second] > 2) m += k.lone;
     if (k.flier && day.wind) { const id = sectionAt(p[i]).id, into = id === 'back' ? -day.wind : id === 'clubhouse' || id === 'far' ? 0 : day.wind; m += into * T.wind * (k.wind || 1); }
     return base * Math.max(0.2, m);
@@ -225,14 +247,14 @@ export function simulate(seed, opts = {}) {
       // one in reach ahead in its path: sit covered up, or, wanting more pace than it has, make a move
       if (!fin[i] && cool[i] <= 0 && check[i] <= 0 && p[i] > C0) {
         const a = aheadIn(i, path[i], T.reach + 1.5);
-        if (a && want > vel[a[0]] + 0.15 && !fin[a[0]]) move(i, a[0], a[1]);
+        if (a >= 0 && want > vel[a] + 0.15 && !fin[a]) move(i, a, gapAhead);
       }
       if (cool[i] > 0) cool[i]--; if (latCool[i] > 0) latCool[i]--;
       if (check[i] === T.checkBeats) { v = Math.min(v, T.checked * (1 + (k.firm || 0))); g = CHECKED; }
       else if (g !== CHECKED) drift(i);
       // as far as its pace takes it, but never within a length of the one ahead in its path
       let to = advance(p[i], path[i], v); const a = aheadIn(i, path[i], 12, true);
-      if (a) { const lim = pos(a[0]) - 1; if (to > lim) { to = Math.max(p[i], lim); v = Math.max(0, (to - p[i]) / progressPer(p[i], path[i])); } }
+      if (a >= 0) { const lim = pos(a) - 1; if (to > lim) { to = Math.max(p[i], lim); v = Math.max(0, (to - p[i]) / progressPer(p[i], path[i])); } }
       tank[i] -= costOf(i, g === CHECKED ? CRUISE : g, lead, second);
       if (tank[i] <= 0 && !tired[i] && !fin[i]) { tank[i] = 0; tired[i] = 1; if (goal - p[i] > 40) ev('tiring', { i }); }
       dn[i] = to; done[i] = 1; vel[i] = v; gear[i] = g;

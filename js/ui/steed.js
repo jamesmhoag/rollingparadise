@@ -1,4 +1,4 @@
-// The steeds: the twelve kinds of beast Beast Racing is run by, and the jockey each carries, built in three dimensions
+// The steeds: the twenty kinds of beast Beast Racing is run by, and the jockey each carries, built in three dimensions
 // and drawn through a camera (ui/pix3d.js) in the six tones, so a runner is seen from any side (docs/BEASTRACE.md,
 // BB-1 to BB-5). No DOM.
 //
@@ -7,6 +7,8 @@
 // antlers) and flat triangles ['t', a, b, c, tone] (wings, ears). Four body plans: four legs (bear, elk, horse, wolf,
 // elephant), sprawled (crocodile, newt: legs out to the side, the body and tail swinging against them), many legs
 // (beetle six, scorpion eight, in waves) and fliers (vulture, raven, wasp: wings, legs tucked, a shadow under them).
+// The card's heats brought eight more: the heron, the moth and the goose (fliers); the frog and the turtle (sprawled);
+// the otter, the hippo and the camel (four legs).
 // steed(kind, o) builds one at a moment of its gait; draw() puts it on the picture, far forms first, each ball shaded
 // (a tone darker under it, the light from above and the left), with a black outline round the whole when it is near.
 import { W, E, S, K, H, M, shadeOf, sheenOf } from './pix.js';
@@ -188,6 +190,92 @@ const BODIES = {
       for (const x of [0.16, 0.06, -0.02]) stick(out, [x, y - 0.08, s * 0.06], [x - 0.08, fly ? y - 0.3 : 0, s * 0.12], 0.02, K); }
     return [0.06, y + 0.17];
   },
+  // ---- the card's other kinds (the wet and the air, and the camel) ----
+  heron(out, o, c) {
+    const fly = o.gait !== 'stand', y = (fly ? (o.gait === 'walk' ? 0.56 : 0.64) : 0.62) + sin(TAU * o.phase) * (fly ? 0.03 : 0.01);
+    const lift = fly ? sin(TAU * o.phase) * 0.36 : o.flourish ? 0.5 : -0.2, span = fly || o.flourish ? 0.8 : 0.18;
+    chain(out, [-0.18, y - 0.02, 0], [0.12, y, 0], 0.1, 0.11, c, 2);
+    const nk = fly ? [[0.18, y + 0.02], [0.28, y + 0.08], [0.36, y + 0.06]] : [[0.18, y + 0.04], [0.22, y + 0.24], [0.32, y + 0.36]]; // (the neck folded back in flight, up in an S on the ground)
+    stick(out, [nk[0][0], nk[0][1], 0], [nk[1][0], nk[1][1], 0], 0.05, c); stick(out, [nk[1][0], nk[1][1], 0], [nk[2][0], nk[2][1], 0], 0.045, c);
+    ball(out, nk[2][0] + 0.03, nk[2][1] + 0.02, 0, 0.055, W); stick(out, [nk[2][0] + 0.06, nk[2][1] + 0.02, 0], [nk[2][0] + 0.26, nk[2][1] - 0.02, 0], 0.025, K); // (the head, the dagger of a bill)
+    stick(out, [nk[2][0] + 0.02, nk[2][1] + 0.05, 0], [nk[2][0] - 0.1, nk[2][1] + 0.06, 0], 0.015, K); // (the plume)
+    if (fly || o.flourish) for (const s of [-1, 1]) { const sh = [0.08, y + 0.06, s * 0.08], tip = [-0.1, y + 0.06 + lift, s * span], mid = [0.0, y + 0.06 + lift * 0.55, s * span * 0.55];
+      stick(out, sh, mid, 0.05, c); stick(out, mid, tip, 0.04, c); tri(out, sh, mid, [-0.3, y + lift * 0.3, s * span * 0.45], c); tri(out, mid, tip, [-0.3, y + lift * 0.3, s * span * 0.45], c); tri(out, tip, [-0.22, y + 0.04 + lift * 0.9, s * span * 0.95], [-0.3, y + lift * 0.3, s * span * 0.45], K); }
+    if (fly) for (const s of [-1, 1]) stick(out, [-0.16, y - 0.04, s * 0.04], [-0.62, y - 0.08, s * 0.05], 0.025, K); // (the long legs trailed behind)
+    else for (const s of [-1, 1]) { const a = sin(TAU * (o.phase + (s > 0 ? 0.5 : 0))) * 0.08; stick(out, [-0.02, y - 0.06, s * 0.05], [-0.06 + a, y * 0.45, s * 0.06], 0.025, K); stick(out, [-0.06 + a, y * 0.45, s * 0.06], [a * 1.4, 0.01, s * 0.07], 0.022, K); }
+    tri(out, [-0.18, y, 0], [-0.36, y - 0.02, 0.08], [-0.36, y - 0.02, -0.08], c);
+    return [-0.02, y + 0.14];
+  },
+  moth(out, o, c) {
+    const fly = o.gait !== 'stand', y = (fly ? (o.gait === 'walk' ? 0.5 : 0.56) : 0.32) + sin(TAU * o.phase * 2.5) * (fly ? 0.04 : 0.008), wob = fly ? sin(TAU * o.phase * 1.7) * 0.03 : 0;
+    ball(out, 0.18, y + 0.02, wob, 0.11, H); ball(out, 0.3, y + 0.03, wob, 0.08, c); for (const s of [-1, 1]) ball(out, 0.34, y + 0.06, wob + s * 0.05, 0.035, K); // (the furry thorax, the head, the eyes)
+    for (const s of [-1, 1]) { stick(out, [0.34, y + 0.1, wob + s * 0.03], [0.46, y + 0.26, wob + s * 0.14], 0.02, K); for (let k = 1; k <= 3; k++) stick(out, [0.34 + k * 0.04, y + 0.1 + k * 0.05, wob + s * (0.03 + k * 0.037)], [0.3 + k * 0.04, y + 0.14 + k * 0.05, wob + s * (0.06 + k * 0.037)], 0.012, K); } // (the feathered antennae)
+    for (let k = 0; k < 4; k++) ball(out, 0.04 - k * 0.1, y - k * 0.02, wob, 0.1 - k * 0.016, k % 2 ? c : M); // (the fat abdomen)
+    const up = fly ? sin(TAU * o.phase * 3) * 0.42 : o.flourish ? 0.4 : 0.04, span = fly || o.flourish ? 0.62 : 0.3;
+    for (const s of [-1, 1]) { const sh = [0.18, y + 0.08, wob + s * 0.06], fore = [0.24, y + 0.08 + up, wob + s * span], back = [-0.2, y + 0.06 + up * 0.7, wob + s * span * 0.85], hind = [-0.26, y + up * 0.4, wob + s * span * 0.5];
+      tri(out, sh, fore, back, c); tri(out, sh, back, hind, M); ball(out, (sh[0] + fore[0] + back[0]) / 3, (sh[1] + fore[1] + back[1]) / 3, (sh[2] + fore[2] + back[2]) / 3, 0.05, W); } // (broad soft wings, an eye spot on each)
+    if (!fly) for (const s of [-1, 1]) for (const x of [0.24, 0.14, 0.04]) stick(out, [x, y - 0.06, s * 0.05], [x + 0.02, 0, s * 0.14], 0.018, K);
+    return [0.12, y + 0.15];
+  },
+  goose(out, o, c) {
+    const fly = o.gait !== 'stand', y = (fly ? (o.gait === 'walk' ? 0.52 : 0.58) : 0.36) + sin(TAU * o.phase * 2) * (fly ? 0.025 : 0.01);
+    chain(out, [-0.22, y - 0.02, 0], [0.14, y + 0.02, 0], 0.13, 0.12, c, 2);
+    stick(out, [0.18, y + 0.04, 0], fly ? [0.5, y + 0.08, 0] : [0.3, y + 0.34, 0], 0.05, K); ball(out, fly ? 0.53 : 0.32, fly ? y + 0.09 : y + 0.37, 0, 0.06, K); ball(out, fly ? 0.52 : 0.31, fly ? y + 0.07 : y + 0.34, 0.04, 0.025, W); // (the long black neck and head, the white cheek)
+    stick(out, fly ? [0.57, y + 0.08, 0] : [0.36, y + 0.36, 0], fly ? [0.65, y + 0.06, 0] : [0.44, y + 0.33, 0], 0.03, H); // (the bill)
+    const lift = fly ? sin(TAU * o.phase * 2) * 0.46 : o.flourish ? 0.5 : -0.18, span = fly || o.flourish ? 0.7 : 0.16;
+    if (fly || o.flourish) for (const s of [-1, 1]) { const sh = [0.08, y + 0.06, s * 0.08], tip = [-0.08, y + 0.06 + lift, s * span]; stick(out, sh, tip, 0.06, c); tri(out, sh, tip, [-0.28, y + lift * 0.3, s * span * 0.45], c); tri(out, tip, [-0.2, y + 0.04 + lift * 0.9, s * span * 0.95], [-0.28, y + lift * 0.3, s * span * 0.45], M); }
+    tri(out, [-0.26, y, 0], [-0.44, y + 0.04, 0.07], [-0.44, y + 0.04, -0.07], M);
+    if (!fly) perched(out, y, o.flourish ? null : 0.8, c, H, sin(TAU * o.phase) * 0.01);
+    return [0, y + 0.16];
+  },
+  frog(out, o, c) {
+    const run = o.gait !== 'stand' && o.gait !== 'walk', hop = run ? Math.max(0, sin(TAU * o.phase)) : 0, y = 0.24 + hop * 0.2 + bob(o) * 0.4, tuck = run ? cos(TAU * o.phase) : 0;
+    ball(out, -0.08, y, 0, 0.2, c); ball(out, 0.12, y + 0.02, 0, 0.17, c); ball(out, -0.1, y + 0.1, 0, 0.12, H); // (the squat body, a paler back)
+    ball(out, 0.3, y + 0.04, 0, 0.13, c); for (const s of [-1, 1]) { ball(out, 0.34, y + 0.15, s * 0.08, 0.06, H); ball(out, 0.37, y + 0.16, s * 0.09, 0.03, K); } // (the wide head, the bulging eyes)
+    stick(out, [0.42, y - 0.01, -0.08], [0.42, y - 0.01, 0.08], 0.02, K); // (the long mouth)
+    for (const s of [-1, 1]) { // (the great hind legs: folded at the hop's start, thrown out behind at its top)
+      const hip = [-0.22, y - 0.02, s * 0.12], knee = [-0.04 - tuck * 0.12, y * 0.55 + 0.04, s * 0.3], ank = [-0.34 - Math.max(0, -tuck) * 0.2, Math.max(0.03, y * 0.25 - hop * 0.05), s * 0.26], toe = [ank[0] + 0.12, Math.max(0, ank[1] - 0.04), s * 0.3];
+      stick(out, hip, knee, 0.07, s < 0 ? shadeOf(c) : c); stick(out, knee, ank, 0.06, s < 0 ? shadeOf(c) : c); stick(out, ank, toe, 0.04, M);
+      const sh = [0.2, y - 0.06, s * 0.1], fh = [0.3 + hop * 0.08, Math.max(0, y - 0.24 - hop * 0.05), s * 0.18]; stick(out, sh, fh, 0.045, c); ball(out, fh[0], fh[1] + 0.01, fh[2], 0.03, M); }
+    return [0.0, y + 0.2];
+  },
+  otter(out, o, c) {
+    const y = 0.32 + bob(o) * 1.2, r = reach(o) * 0.6, sw = sin(TAU * o.phase) * 0.04;
+    chain(out, [-0.3, y, 0], [0.22, y + 0.02, 0], 0.12, 0.12, c, 4); ball(out, 0.1, y - 0.04, 0, 0.09, H); // (the long low body, a pale belly)
+    stick(out, [0.28, y + 0.04, 0], [0.4 + r, y + 0.1 - r, 0], 0.11, c); ball(out, 0.44 + r, y + 0.11 - r, 0, 0.09, c); ball(out, 0.54 + r, y + 0.08 - r, 0, 0.05, H); ball(out, 0.58 + r, y + 0.09 - r, 0, 0.025, K);
+    for (const s of [-1, 1]) { ball(out, 0.42 + r, y + 0.19 - r, s * 0.07, 0.03, c); stick(out, [0.56 + r, y + 0.07 - r, s * 0.03], [0.6 + r, y + 0.06 - r, s * 0.12], 0.008, W); } // (the small ears, the whiskers)
+    chain(out, [-0.38, y - 0.01, 0], [-0.78, y - 0.12 + sw, sw], 0.09, 0.035, c, 4); // (the thick tapering rudder of a tail)
+    fourLegs(out, o, { fx: 0.18, hx: -0.24, top: y - 0.06, len: 0.28, z: 0.09, w: 0.06, tone: c });
+    return [0.0, y + 0.15];
+  },
+  hippo(out, o, c) {
+    const y = 0.5 + bob(o) * 0.8, r = reach(o) * 0.4;
+    chain(out, [-0.3, y, 0], [0.16, y + 0.02, 0], 0.27, 0.26, c, 3); ball(out, -0.04, y - 0.1, 0, 0.2, H); // (the barrel, the paler belly)
+    ball(out, 0.4 + r, y + 0.06 - r, 0, 0.18, c); ball(out, 0.6 + r, y - 0.02 - r, 0, 0.16, c); ball(out, 0.62 + r, y - 0.1 - r, 0, 0.12, H); // (the great head and muzzle)
+    for (const s of [-1, 1]) { ball(out, 0.46 + r, y + 0.2 - r, s * 0.09, 0.035, K); ball(out, 0.38 + r, y + 0.24 - r, s * 0.12, 0.035, c); ball(out, 0.74 + r, y + 0.04 - r, s * 0.05, 0.025, K); } // (eyes up top, ears, nostrils)
+    stick(out, [-0.56, y + 0.04, 0], [-0.64, y - 0.06, 0], 0.03, c);
+    fourLegs(out, o, { fx: 0.24, hx: -0.28, top: y - 0.12, len: 0.38, z: 0.15, w: 0.13, tone: c, amble: o.gait === 'walk' });
+    return [0.04, y + 0.36];
+  },
+  turtle(out, o, c) {
+    const run = o.gait !== 'stand', y = 0.28 + bob(o) * 0.4, sw = (k) => sin(TAU * o.phase + k) * (run ? 0.05 : 0.01);
+    ball(out, -0.04, y + 0.08, 0, 0.3, c); ball(out, -0.04, y + 0.2, 0, 0.22, c); ball(out, -0.04, y - 0.08, 0, 0.27, H); // (the dome of the shell, its pale rim)
+    for (const [x, z] of [[-0.04, 0], [0.1, 0.12], [0.1, -0.12], [-0.18, 0.12], [-0.18, -0.12]]) ball(out, x, y + 0.3, z, 0.06, M); // (the scutes)
+    stick(out, [0.24, y, 0], [0.46, y + 0.1 + sw(0), sw(0)], 0.07, M); ball(out, 0.5, y + 0.12 + sw(0), sw(0), 0.08, M); ball(out, 0.56, y + 0.14 + sw(0), sw(0) + 0.04, 0.02, K);
+    [[0.18, -1, 0], [0.18, 1, 0.5], [-0.24, -1, 0.5], [-0.24, 1, 0]].forEach(([x, s, off]) => { const a = sin(TAU * (o.phase + off)) * (run ? 0.12 : 0.02), up = Math.max(0, cos(TAU * (o.phase + off))) * (run ? 0.05 : 0);
+      stick(out, [x, y - 0.06, s * 0.2], [x + a, up, s * 0.32], 0.08, M); ball(out, x + a, up + 0.02, s * 0.32, 0.05, M); });
+    stick(out, [-0.32, y - 0.04, 0], [-0.44, y - 0.1, sw(2)], 0.035, M);
+    return [-0.04, y + 0.42];
+  },
+  camel(out, o, c) {
+    const y = 0.74 + bob(o), r = reach(o) * 0.6;
+    chain(out, [-0.26, y, 0], [0.2, y + 0.02, 0], 0.16, 0.15, c, 3); ball(out, -0.02, y + 0.2, 0, 0.14, c); // (the body, the hump)
+    stick(out, [0.28, y, 0], [0.44 + r, y - 0.12 - r, 0], 0.09, c); stick(out, [0.44 + r, y - 0.12 - r, 0], [0.52 + r, y + 0.2 - r, 0], 0.08, c); // (the neck: down and forward, then up)
+    ball(out, 0.56 + r, y + 0.24 - r, 0, 0.07, c); ball(out, 0.66 + r, y + 0.2 - r, 0, 0.05, c); ball(out, 0.7 + r, y + 0.19 - r, 0, 0.025, K); for (const s of [-1, 1]) ball(out, 0.52 + r, y + 0.31 - r, s * 0.04, 0.02, c);
+    stick(out, [-0.4, y + 0.04, 0], [-0.46, y - 0.2, 0], 0.03, c); ball(out, -0.46, y - 0.22, 0, 0.03, K);
+    fourLegs(out, o, { fx: 0.2, hx: -0.24, top: y - 0.08, len: 0.66, z: 0.08, w: 0.05, tone: c, amble: o.gait === 'run' || o.gait === 'walk' });
+    return [0.16, y + 0.24];
+  },
 };
 // a jockey's own head, in the round (ui/heads3d.js: the building's twelve animals, built of the same forms), at the
 // jockey's size: its parts put on the neck at (x, y), facing the way the steed does
@@ -211,7 +299,7 @@ const silkTones = (silks) => {
 export function steed(kind, o = {}) {
   const K_ = KINDS[kind] || KINDS.horse, out = [], c = TONES[K_.coat] ?? M, q = { phase: 0, gait: 'run', ...o };
   const seat = (BODIES[kind] || BODIES.horse)(out, q, c), [sx, sy] = seat;
-  if (o.cloth !== false) for (const s of [-1, 1]) ball(out, sx - 0.04, sy - 0.1, s * (kind === 'elephant' || kind === 'beetle' || kind === 'bear' ? 0.2 : 0.13), 0.085, W); // (the saddle cloth, a flank each side)
+  if (o.cloth !== false) for (const s of [-1, 1]) ball(out, sx - 0.04, sy - 0.1, s * (['elephant', 'beetle', 'bear', 'hippo', 'turtle'].includes(kind) ? 0.22 : 0.13), 0.085, W); // (the saddle cloth, a flank each side)
   if (o.garland) for (let k = 0; k < 7; k++) { const a = (k / 6 - 0.5) * 2.6; ball(out, sx + 0.2, sy - 0.02 - cos(a) * 0.16, sin(a) * 0.22, 0.05, k % 2 ? W : H); }
   // the bear's own flourish: up on its hind legs (the whole of it turned about its haunches)
   if (kind === 'bear' && o.flourish) { const a = 0.95, px = -0.26, py = 0.3, ca = cos(a), sa = sin(a), turn = (p) => { const x = p[0] - px, y = p[1] - py; return [px + x * ca - y * sa, Math.max(0, py + x * sa + y * ca), p[2]]; };

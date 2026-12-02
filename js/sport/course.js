@@ -10,7 +10,15 @@ import { TUNING } from '../content/tuning.js';
 const P = () => TUNING.beast;
 export const PATHS = 7, MID = 4;
 export const furlong = () => P().furlong ?? 80;
-export const GOAL = () => furlong() * (P().furlongs ?? 10); // the wire, the second time
+// The race being run or drawn may be set shorter than the tuned distance (a heat on the card: 8½ to 10 furlongs, each
+// from the chute at the head of the stretch). Whatever runs or draws a race sets its distance for as long as it works on
+// it (withRace), so everything here reads the race in hand.
+let RACE = null;
+export const DISTANCES = [8.5, 9, 9.5, 10]; // the distances a heat is run at: a gate in the chute, a lap and a bit
+export const furlongsOf = (day) => day?.furlongs ?? P().furlongs ?? 10;
+export function withRace(day, fn) { const was = RACE; RACE = day?.furlongs ?? null; try { return fn(); } finally { RACE = was; } }
+export const GOAL = () => furlong() * (RACE ?? P().furlongs ?? 10); // the wire, the second time
+export const REF = () => furlong() * (P().furlongs ?? 10); // the tuned race, by which the clock and the screen are set
 export const LAP = () => furlong() * 8;
 const Q = () => furlong() * 2; // a quarter of a mile: each straight and each turn of the oval, down the middle
 export const chute = () => furlong() / 4; // the chute before the head of the stretch
@@ -18,6 +26,8 @@ const past = () => furlong() / 4; // from the wire on to the turn
 // how far before the wire the race starts, in laps and a bit: the Derby's 10 furlongs are a lap and a quarter, so the
 // gate stands a quarter of a mile before the wire, in the chute
 const START = () => ((GOAL() % LAP()) || LAP());
+export const firstWire = START; // the wire the first time past it (two furlongs from the gate in the Derby)
+export const shift = () => START() - 2 * furlong(); // how much later in the race each place round the lap comes than in the Derby
 
 // The race's sections, from the gate (0) to the wire (GOAL): { id, kind: 'straight' | 'turn', from, to }.
 export function sections() {
@@ -37,7 +47,11 @@ export function sections() {
   return out;
 }
 // where on the oval a place in the race is: s, lengths round from the head of the stretch (negative: in the chute)
-const lapAt = (p) => { const s = p - (START() - (Q() - past())); return s < 0 ? s : s % LAP(); };
+// (the numbers lapAt and inTurn need, kept while the race in hand and the furlong stay the same: they are asked every
+// beat for every runner)
+let GK = null, G0 = 0, GQ = 0, GL = 0;
+const geomOf = () => { const f = furlong(), key = (RACE ?? P().furlongs ?? 10) * 1000 + f; if (key !== GK) { GK = key; GQ = Q(); GL = LAP(); G0 = START() - (GQ - past()); } };
+const lapAt = (p) => { geomOf(); const s = p - G0; return s < 0 ? s : s % GL; };
 // the section a place in the race is in (past the wire it runs on round the clubhouse turn: the gallop out)
 export function sectionAt(p) {
   const s = lapAt(p), q = Q();
@@ -47,7 +61,7 @@ export function sectionAt(p) {
   if (s < 3 * q) return { id: 'back', kind: 'straight' };
   return { id: 'far', kind: 'turn' };
 }
-export const inTurn = (p) => sectionAt(p).kind === 'turn';
+export const inTurn = (p) => { const s = lapAt(p); return s >= GQ && (s < 2 * GQ || s >= 3 * GQ); };
 // a turn's length on each path (the middle path its share of the race), and so how far a runner on that path gets
 // along the race for each length it runs
 export const turnLen = (path) => Q() + (P().turnGround ?? 3) * (path - MID);

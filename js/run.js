@@ -531,9 +531,9 @@ export const overround = (n = 2, ctx = {}) => 1 + marginOf({ n, ...ctx });
 // top, and, when that chance was sampled from N games, `shade` standard errors more, so a lucky sample never pays
 // over the odds; then rounded down the ladder (D.ODDS: [profit per 1 staked, as shown], shortest first) to the step at
 // or below it, the House's way. A chance too short for the ladder's first step is not offered (null).
-export function quote(real, vig, N = Infinity) {
+export function quote(real, vig, N = Infinity, shade = D.TUNING.book.shade ?? 1) {
   const r = clamp(real, 0, 1), se = Number.isFinite(N) && N > 0 ? Math.sqrt(Math.max(r * (1 - r), 1 / N) / N) : 0;
-  const q = Math.min(1, r * (1 + vig) + (D.TUNING.book.shade ?? 1) * se), fair = 1 / Math.max(q, 1e-6) - 1;
+  const q = Math.min(1, r * (1 + vig) + shade * se), fair = 1 / Math.max(q, 1e-6) - 1;
   let o = null; for (const x of D.ODDS) if (x[0] <= fair + 1e-9) o = x;
   return { q, pay: o ? o[0] : D.ODDS[0][0], label: o ? o[1] : D.ODDS[0][1], short: !o };
 }
@@ -543,7 +543,7 @@ export function oddsFor(p, n = 2, ctx = {}) { const o = quote(p, marginOf({ n, .
 // offered (too short for the ladder, a bet up the ladder that would pay even money or less, or one the House has never
 // seen happen). gated: whether the up-the-ladder rules apply (a plain win always stands unless it is too short).
 function offer(p, real, gated, n = 2, ctx = {}) {
-  const vig = ctx.vig ?? marginOf({ n, ...ctx }), o = quote(real, vig, ctx.N);
+  const vig = ctx.vig ?? marginOf({ n, ...ctx }), o = quote(real, vig, ctx.N, ctx.shade);
   return { p: o.q, real, pay: o.pay, label: o.label, vig, off: o.short || real < 0.002 || (gated && o.pay <= 1) };
 }
 // A two-sided game's spread (BK-10), on both sides: the half-point line nearest the model's margin (sport/lines.js), each
@@ -778,7 +778,7 @@ function trackFor(qseed) {
   return CIRCUIT[k % CIRCUIT.length];
 }
 // an event's name on the Book: FastCar at the Paradise 100; the rest by their sport's
-export const eventName = (ev, sp) => (ev.sport === 'fastcar' ? tx('tv.fc.event', { track: tx(`tv.fc.track.${ev.track || CIRCUIT[0]}`) }) : ev.sport === 'beast' ? tx('tv.br.event', { sport: sp.name }) : sp.name);
+export const eventName = (ev, sp) => (ev.sport === 'fastcar' ? tx('tv.fc.event', { track: tx(`tv.fc.track.${ev.track || CIRCUIT[0]}`) }) : ev.sport === 'beast' ? tx('tv.br.event', { sport: sp.name, n: ev.card?.races?.length ?? 4 }) : sp.name);
 export const eventLine = (ev, sp) => (ev.sport === 'fastcar' ? tx(`tv.fc.line.${ev.track || CIRCUIT[0]}`) : sp.line);
 function fastcarField(run, floor) {
   const qseed = seedOf(run.seed >>> 0, floor, run.nextId, 'fastcar'), track = trackFor(qseed), drivers = DRIVERS.map((d) => ({ ...d, form: driverStats(d.name).form })), q = FC.qualify(qseed, drivers, track);
@@ -811,21 +811,35 @@ export function beastStats(name, all = savedBeasts()) {
   return { starts: (base.starts || 0) + (g.starts || 0), wins: (base.wins || 0) + (g.wins || 0), places: (base.places || 0) + (g.places || 0), shows: (base.shows || 0) + (g.shows || 0), form: g.form ?? base.form ?? 0 };
 }
 export function jockeyStats(name, all = savedBeasts()) { const base = JOCKEYS.find((x) => x.name === name) || {}, g = all.j?.[name] || {}; return { rides: (base.rides || 0) + (g.rides || 0), wins: (base.wins || 0) + (g.wins || 0) }; }
+// A card of heats (docs/BEASTRACE.md, BC-1): the dry land, the wet and the flying heats, then the zoo heat. The board is
+// one long list, race by race (each runner's race on its entry, its number its post in that race); a bet is on a
+// runner in one race. ev.card: { races: [heat card] }; ev.cards: the races as cards (the same).
 function beastField(run, floor) {
-  const bseed = seedOf(run.seed >>> 0, floor, run.nextId, 'beast'), c = BR.card(bseed), all = savedBeasts();
-  const st = c.runners.map((x) => beastStats(BEASTS[x.beast].name, all)), runners = BR.runnersOf(c).map((x, k) => ({ ...x, form: st[k].form }));
-  // the House's price: how the card ran when the House ran it (sport/beastrace.js chances()); the price is the chance
-  const pr = BR.chances(runners, c, bseed ^ 0x5f3759df);
-  const nR = c.runners.length, vig = marginOf({ n: nR, known: Math.round(st.reduce((t, x) => t + x.starts, 0) / nR), swing: Math.min(1, st.reduce((t, x) => t + Math.abs(x.form || 0), 0) / nR / 3) });
-  const field = c.runners.map((x, k) => { const b = BEASTS[x.beast], j = JOCKEYS[x.jockey], mk = Object.fromEntries(BR.MARKET_IDS.map((m) => [m, offer(pr[k][m], pr[k][m], true, nR, { vig, N: D.TUNING.beast?.priceRaces ?? 100 })]));
-    return { name: b.name, beast: x.beast, jockey: x.jockey, kind: b.kind, num: k + 1, note: tx('run.beast-note', { kind: tx(`tv.br.kind.${b.kind}`), jockey: j.name }), record: [st[k].starts, st[k].wins, st[k].places, st[k].shows], form: st[k].form, p: pr[k].win, win: pr[k].win, mk }; });
-  return { field, bseed, card: c };
+  const bseed = seedOf(run.seed >>> 0, floor, run.nextId, 'beast'), M = BR.meet(bseed), all = savedBeasts(), field = [];
+  M.races.forEach((c, race) => {
+    const st = c.runners.map((x) => beastStats(BEASTS[x.beast].name, all)), runners = BR.runnersOf(c).map((x, k) => ({ ...x, form: st[k].form }));
+    // the House's price: how the heat ran when the House ran it (sport/beastrace.js chances()); the price is the chance
+    const pr = BR.chances(runners, c, (bseed ^ 0x5f3759df ^ Math.imul(race + 1, 0x27d4eb2d)) >>> 0);
+    const nR = c.runners.length, vig = marginOf({ n: nR, known: Math.round(st.reduce((t, x) => t + x.starts, 0) / nR), swing: Math.min(1, st.reduce((t, x) => t + Math.abs(x.form || 0), 0) / nR / 3) });
+    c.runners.forEach((x, k) => { const b = BEASTS[x.beast], j = JOCKEYS[x.jockey], mk = Object.fromEntries(BR.MARKET_IDS.map((m) => [m, offer(pr[k][m], pr[k][m], true, nR, { vig, N: D.TUNING.beast?.priceRaces ?? 100, shade: D.TUNING.beast?.shade })]));
+      field.push({ name: b.name, beast: x.beast, jockey: x.jockey, kind: b.kind, num: k + 1, race, at: k, group: raceName(c, race), note: tx('run.beast-note', { kind: tx(`tv.br.kind.${b.kind}`), jockey: j.name }), record: [st[k].starts, st[k].wins, st[k].places, st[k].shows], form: st[k].form, p: pr[k].win, win: pr[k].win, mk }); });
+  });
+  return { field, bseed, card: M };
 }
-// the runners of a Beast Racing game as its race needs them: the card's, with their form as it stood when it was posted
-const beastRunners = (ev) => BR.runnersOf(ev.card).map((x, k) => ({ ...x, form: ev.field[k].form }));
-// who is in a Beast Racing game, as its pictures need them (ui/channels/beastrace.js)
-export const beastWho = (ev) => ({ day: { going: ev.card.going, wind: ev.card.wind }, runners: ev.field.map((x, k) => ({ name: x.name, kind: x.kind, num: x.num, silks: SILKS[k % SILKS.length], jockey: JOCKEYS[x.jockey], record: x.record, form: x.form, style: styleOf(BEASTS[x.beast]),
-  odds: x.mk.win.label, price: x.mk.win.p, pays: BR.MARKET_IDS.map((m) => (x.mk[m].off ? '' : x.mk[m].label)) })) });
+// a heat as the board and the TV name it: "Race 2 · The Wet Heat · 9F · Sloppy"
+export const raceName = (c, race) => tx('tv.br.raceName', { n: race + 1, heat: tx(`tv.br.heat.${c.heat || 'zoo'}`), f: fmtFurlongs(c.furlongs ?? 10), going: tx(`tv.br.going.${BR.GOINGS[c.going | 0]}`) });
+export const fmtFurlongs = (f) => `${Math.floor(f)}${f % 1 ? '½' : ''}F`;
+// a Beast Racing game's runners in one race: the entries on the board for it (in post order)
+export const raceField = (ev, race) => ev.field.filter((x) => x.race === race);
+// the runners of a race as its simulation needs them: the card's, with their form as it stood when it was posted
+const beastRunners = (ev, race) => { const f = raceField(ev, race); return BR.runnersOf(ev.card.races[race]).map((x, k) => ({ ...x, form: f[k].form })); };
+// who is in a race, as its pictures need them (ui/channels/beastrace.js)
+export const beastWho = (ev, race = beastFeature(ev)) => { const c = ev.card.races[race]; return { race, of: ev.card.races.length, heat: c.heat, furlongs: c.furlongs, day: { going: c.going, wind: c.wind, furlongs: c.furlongs, heat: c.heat }, title: raceName(c, race),
+  runners: raceField(ev, race).map((x, k) => ({ name: x.name, kind: x.kind, num: x.num, silks: SILKS[k % SILKS.length], jockey: JOCKEYS[x.jockey], record: x.record, form: x.form, style: styleOf(BEASTS[x.beast]),
+    odds: x.mk.win.label, price: x.mk.win.p, pays: BR.MARKET_IDS.map((m) => (x.mk[m].off ? '' : x.mk[m].label)) })) }; };
+// the races a ticket has bets in, in the card's order (they are run on the TV one after another), and the last of them
+export const beastRaces = (ev) => [...new Set((ev.bets || []).map((b) => ev.field[b.pick]?.race).filter((x) => x != null))].sort((a, b) => a - b);
+export const beastFeature = (ev) => beastRaces(ev).at(-1) ?? ev.card.races.length - 1;
 // a race counted: a start for every beast, a win, place or show for the first three, form up or down; a ride for
 // every jockey and a win for the winner's
 function recordBeasts(runners, order, all = savedBeasts()) {
@@ -839,15 +853,18 @@ function recordBeasts(runners, order, all = savedBeasts()) {
   try { store()?.setItem(BEAST_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
   return all;
 }
-// The meet (BA-6): whenever a Derby settles, and on every new floor, the undercard is run too: the twelve beasts not
-// in the Derby (not in a card drawn for the day, on a new floor), under the twelve jockeys not riding it.
-export function beastDay(run, c = null, day = 0) {
-  const seed = seedOf(run.seed >>> 0, run.floor | 0, day, 'undercard'), main = c || BR.card(seed), rng = new RNG(seed);
-  const inB = new Set(main.runners.map((x) => x.beast)), inJ = new Set(main.runners.map((x) => x.jockey));
-  const bs = rng.shuffle(BEASTS.map((_, i) => i).filter((i) => !inB.has(i))), js = rng.shuffle(JOCKEYS.map((_, i) => i).filter((i) => !inJ.has(i)));
-  const under = { going: main.going, wind: main.wind, runners: bs.map((b, k) => ({ beast: b, jockey: js[k % js.length] })) };
-  const r = BR.simulate(seed ^ 0x2c1b3c6d, { runners: BR.runnersOf(under), day: under });
-  return recordBeasts(under.runners, r.finish.official);
+// The meet (BA-6): whenever a card settles, and on every new floor, the undercard is run too: the beasts not on the
+// card (not on a card drawn for the day, on a new floor), in zoo heats of up to twenty, under any jockeys.
+export function beastDay(run, M = null, day = 0) {
+  const seed = seedOf(run.seed >>> 0, run.floor | 0, day, 'undercard'), main = M || BR.meet(seed), rng = new RNG(seed);
+  const inB = new Set(main.races.flatMap((c) => c.runners.map((x) => x.beast))), bs = rng.shuffle(BEASTS.map((_, i) => i).filter((i) => !inB.has(i))), cap = Math.max(2, D.TUNING.beast?.heatMax ?? 20);
+  let all = savedBeasts();
+  for (let k = 0; k + 1 < bs.length; k += cap) {
+    const c0 = main.races.at(-1), js = rng.shuffle(JOCKEYS.map((_, i) => i)), under = { going: c0.going, wind: c0.wind, runners: bs.slice(k, k + cap).map((b, j) => ({ beast: b, jockey: js[j % js.length] })) };
+    const r = BR.simulate((seed ^ Math.imul(k + 1, 0x2c1b3c6d)) >>> 0, { runners: BR.runnersOf(under), day: under });
+    all = recordBeasts(under.runners, r.finish.official, all);
+  }
+  return all;
 }
 
 // the sports with a game on the Sports Book's TV: id → the match it plays, simulated from its seed when the tickets go
@@ -859,8 +876,10 @@ const TV_GAMES = {
   globall: (seed, ev) => { const { ev: _plays, ...m } = GL.script(seed, ev.field); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form) }; },
   kickball: (seed, ev) => { const { ev: _plays, ...m } = KB.script(seed, ev.field); return { kind: 'kickball', ...m, records: ev.field.map((x) => teamRecord(x.name)), forms: ev.field.map((x) => teamStats(x.name).form) }; },
   dribblehoops: (seed, ev) => { const { ev: _plays, ...m } = DH.script(seed, ev.field, true); return { kind: 'dribblehoops', ...m, records: ev.field.map((x) => hoopRecord(x.name)), forms: ev.field.map((x) => hoopStats(x.name).form) }; },
-  // (the race is run again from its seed for the screen: BR.replay(match))
-  beast: (seed, ev) => ({ kind: 'beast', ...BR.script(seed, beastRunners(ev), { going: ev.card.going, wind: ev.card.wind }) }),
+  // (every race on the card is run, each from its own seed; the TV shows the ones bet on, one after another, and the
+  // last of them is the game's own for its highlights. Each is run again from its seed for the screen: BR.replay())
+  beast: (seed, ev) => { const races = ev.card.races.map((c, k) => BR.script((seed ^ Math.imul(k + 1, 0x632be5ab)) >>> 0, beastRunners(ev, k), { going: c.going, wind: c.wind, furlongs: c.furlongs, heat: c.heat }));
+    const watch = beastRaces(ev), fk = beastFeature(ev), f = races[fk]; return { kind: 'beast', ...f, winner: ev.field.findIndex((x) => x.race === fk && x.at === f.winner), races, watch: watch.length ? watch : [ev.card.races.length - 1] }; },
 };
 export const tvGame = (sport) => !!TV_GAMES[sport];
 // a field entry's price on a bet (its plain odds where the sport has no others)
@@ -904,6 +923,7 @@ function together(ev, a, b) {
     if (ev.sport === 'packing') return true;
     return line > 0 && (marketN(ev.sport, other.market) ?? 1) < line;
   }
+  if (ev.sport === 'beast' && ev.field[a.pick]?.race !== ev.field[b.pick]?.race) return true; // (a card: two races, both can land)
   return !(a.market === 'win' && b.market === 'win');
 }
 // a bet's price, at the moment it goes on a slip (stacked on the same side: a little less, BK-7)
@@ -985,7 +1005,7 @@ function betHits(ev, bet) {
   if (m === 'spread') return !!ev.match?.score && covers(ev.match, bet.pick, ev.field[bet.pick].mk.spread.line); // (BK-10)
   if (m.startsWith('prop:')) { const pr = propOf(ev, m), n = propCountOf(ev, pr); return n != null && (bet.pick === 0 ? n > pr.line : n < pr.line); } // (BK-12: 0 over, 1 under)
   if (ev.sport === 'fastcar' && ev.match) return FC.hits(ev.match.order, bet.pick, m);
-  if (ev.sport === 'beast' && ev.match) return BR.hits(ev.match.order, bet.pick, m);
+  if (ev.sport === 'beast' && ev.match) { const x = ev.field[bet.pick]; return BR.hits(ev.match.races[x.race].order, x.at, m); }
   if (ev.sport === 'packing' && ev.match) return packHit(ev.match, bet.pick, m);
   if (ev.sport === 'globall' && ev.match) return GL.globHit(ev.match, bet.pick, m);
   if (ev.sport === 'kickball' && ev.match) return KB.kickHit(ev.match, bet.pick, m);
@@ -999,7 +1019,7 @@ export function finishGame(run, ev) {
   const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner; ev.doneAt = Date.now();
   if (ev.sport === 'packing') { recordMatch(ev.field, winner); leagueDay(run, ev.field.map((x) => x.name), ev.key); } // (and the rest of the league wrestles today too)
   if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order);
-  if (ev.sport === 'beast' && ev.match) { recordBeasts(ev.card.runners, ev.match.order); beastDay(run, ev.card, ev.key); } // (and the undercard is run too)
+  if (ev.sport === 'beast' && ev.match) { ev.card.races.forEach((c, k) => recordBeasts(c.runners, ev.match.races[k].order)); beastDay(run, ev.card, ev.key); } // (every race on the card counts, and the undercard is run too)
   if (['globall', 'kickball', 'dribblehoops'].includes(ev.sport) && ev.match) seasonGame(ev.sport, ev.field.map((x) => x.name), ev.match, ev.field.map((x) => x.club ?? x.team)); // (ST-7)
   if (ev.sport === 'globall' && ev.match) { recordClubs(ev.field.map((x) => x.name), ev.match.score, winner); clubDay(run, ev.field.map((x) => x.name), ev.key); }
   if (ev.sport === 'kickball' && ev.match) { KBL.record(ev.field.map((x) => x.name), ev.match.score, winner); teamDay(run, ev.field.map((x) => x.name), ev.key); }

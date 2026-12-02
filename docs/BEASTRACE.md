@@ -1,7 +1,8 @@
 # Beast Racing
 
 The Sports Book's horse racing: **Beast Racing** (the brief's *Beast Race*; the Book's table already called the sport
-Beast Racing, and the game takes over its set). Twelve beasts, one of each of twelve kinds (bear, elk, horse,
+Beast Racing, and the game takes over its set). (Stage 17 grew this to a card of four heats of 8 to 20 from twenty kinds; the rest of
+Stages 14 to 16 hold for each heat.) Twelve beasts, one of each of twelve kinds (bear, elk, horse,
 crocodile, newt, vulture, wolf, elephant, beetle, wasp, scorpion, raven), each ridden by a jockey: one of the
 building's small animal-headed people in racing silks. One race, the **Paradise Derby**: a mile and a quarter on dirt,
 left-handed, from a starting gate, run and settled by Derby rules (win, place and show; a photo at the wire; a
@@ -290,6 +291,31 @@ moment, and it comes back.
 | BB-22 | **The calls**: "They're all in", "And they're off!", "*3 Name* breaks on top", "*7 Name* stumbles at the start", "*Name* goes to the lead", "*Name* leads by 2 into the turn", "The half in :49.6", "*Name* and *Name*, head and head", "*Name* is shut off on the rail", "*Name* is carried wide", "*Name* is boxed in", "*Name* goes 4 wide", "*Name* is asked", "*Name* is flying on the outside", "*Name* comes through on the rail", "*Name* goes by *Name* on the outside", "*Name* bumps *Name*", "*Name* is tiring", "Down the stretch they come", "*Name* by a neck", "Photo finish", "Inquiry: *5* and *9*", "The result stands", "*5 Name* is taken down, placed 4", "*Name* wins the Paradise Derby". Moves are called near the front (the first six), and a runner making up five places or more. | Auto (messages) · Lab |
 | BB-23 | The leader on the bar is the called leader: a new one once it is a neck clear, so two head and head do not flicker it (FB-14). | Auto |
 
+## Stage 17 — The card, and the broadcast's transitions
+
+The Book no longer runs one Derby: it runs a **card of four heats**, and each is shown as a whole broadcast. The
+paddock show has a barn the runners come out of and go back into, and no scene puts a runner on the picture where it
+was not a moment before.
+
+### The card
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| BC-1 | A **card of four heats** (`meet()` in `js/sport/beastrace.js`): the **dry land heat**, the **wet heat** and the **flying heat** in an order drawn for the day, then the **zoo heat** (every realm together) as the feature. Each heat fields **8 to 20** (tuned: *Fewest / Most runners in a heat*), at **8½, 9, 9½ or 10 furlongs**, every one from a gate the same distance before the wire (the gate stands on the stretch for the shorter ones). No beast runs twice on a card; no jockey rides twice in one heat. | Auto |
+| BC-2 | **Realms**: every kind is of the land, the wet or the air (`realm` in `KINDS`). The dry land heat is land beasts on a fast or good track; the wet heat wet beasts on a muddy or sloppy one; the flying heat fliers on the day's going; the zoo heat anyone. | Auto |
+| BC-3 | **More of them**: twenty kinds (the twelve, and the heron, moth and goose in the air; the frog, otter, hippo and turtle in the wet; the camel on land), each with its own way (`KINDS`) and its own body (`js/ui/steed.js`); a stable of 100, five to each new kind; 36 jockeys, three to each animal; twenty silks, one for each post. | Auto · `node tools/tv-shots.mjs beast model sheet.png` |
+| BC-4 | **The races bet on are played one after another** (`cardShow()`), each with its whole broadcast: its commercials, its title over the track, the call to the post, the parade, the gate, the race, the replays, the stewards, the winner's circle and the result. Between two of them the desk ("coming up, race 3") and a race from round the meet. Every race on the card is run when the ticket goes on, watched or not; the last race bet on is the game's own for its highlights and the post-game show. | Auto · Lab |
+| BC-5 | **The board** lists every race in turn under its own heading (race, heat, distance, going), each runner by its post in its race. A ticket's bets can be in different races (two to win in different races can both land); the Book's limit of bets on one game still holds. Each race is priced by running it, as BS-5. | Auto · Game |
+
+### The paddock and the cuts
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| BP-1 | **The paddock show** (before a bet) covers the whole card: each race's title, then its field in groups of about four. A group **comes out of the barn** at the back of the paddock (the wide shot), walks the ring together while the camera goes round outside the ring with each in turn, its card up (the camera **pans** from one to the next, it does not cut), and **goes back into the barn** while the set cuts away: the tote board with the race's prices, the desk, or a race from round the meet, with a commercial break every other group. | Auto · Lab |
+| BP-2 | **Every change of place dissolves** (an ordered dither over 0.6 s), so the set never jumps from one place to another. A cut that keeps the place is left as it is: loading into the break, the race into the gallop out, one runner to the next round the ring. | Auto · Lab |
+| BP-3 | **Nobody appears.** The post parade walks out from the horse path into a still picture from off its edge, then each runner close up, the camera panning back along the line; the jog is the field turning and cantering away out of the picture; loading opens on the empty gate and they walk in behind it from off the picture; the beaten walk back into a still picture from one side and out of the other; the winner is led into the winner's circle. | Auto (lead-ins) · Lab |
+| BP-4 | **The track from above**: in the corner of the race picture (not on the gate or wire cameras), the oval, the wire, and a dot for every runner, the leader brighter, so the whole field can be placed while the camera is on the front of it. The running order along the bottom keeps every number: up to fourteen with room round them, to twenty packed edge to edge, a gap of three lengths a bright tick. | Lab |
+
 ## Not built yet
 
 - **The steeds' bodies** have solved legs and a muscle at each, but the trunks are still runs of balls, not the
@@ -360,8 +386,15 @@ From the brief:
     a ticket on a runner taken down loses, and one on the runner moved up wins.
 18. **Before the bet** the set shows the paddock show, not a session to watch as FastCar's qualifying is. Say if you
     want morning gallops (each beast alone on the track against the clock) in its place.
-19. **Length**: about four and a half minutes from the bet, the shortest of the sports. Say if the Book should run a
-    card of several races instead of one.
+19. **Length**: about five minutes a race from the bet, so a ticket on three races of the card is about a quarter of an
+    hour on the TV. The card replaces the single Derby (Stage 17).
+25. **"A book for this one"** read as a card of races on the Book's board, one game with every race listed, rather than
+    four separate games on the wall (which would take four of the Book's screens and four of the wallet's tickets).
+26. **Flying, wet and dry land heats and a zoo heat** read as heats by realm: the realm decides who runs and, for the
+    wet and dry heats, the going. Eight new kinds were added so every realm can field twenty. Say if the realms should
+    be a different split (the crocodile and the newt as wet, for instance, is a guess).
+27. **"Racer overview on the track not being used for FastCar"** read as FastCar's track map (built but switched off
+    there), put on Beast Racing's race picture as dots.
 20. **The pan camera** carries most of the race, unlike FastCar's cut-to-cut statics, because that is how a horse race
     is shown.
 21. **The running order** shows all twelve numbers in a row, in place of FastCar's four-at-a-time box.
