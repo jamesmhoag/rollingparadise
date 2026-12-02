@@ -6,7 +6,7 @@ import { h } from './core.js';
 import { tv } from './tv.js';
 import { packingChannel, studioChannel, HEAD_LOOK } from './channels/packing.js';
 import { script, broadcast, frame, PARTS } from '../sport/packing.js';
-import { PACKERS } from '../data.js';
+import { PACKERS, rivalsOf } from '../data.js';
 import { packerRecord, packerStats } from '../run.js';
 import { fastcarChannel, qualiChannel } from './channels/fastcar.js';
 import { qualiShow, raceShow, frame as fcFrame, shotAt } from '../sport/fastcar-broadcast.js';
@@ -38,7 +38,7 @@ const btnEl = (text, on) => h('button', { class: 'btn small', onclick: on, text 
 const num = (label, value, on, attrs = {}) => h('label', {}, label, h('input', { type: 'number', value, style: { width: '80px' }, onchange: (e) => on(Number(e.target.value)), ...attrs }));
 
 function load() {
-  const pick = [PACKERS[seed % PACKERS.length], PACKERS[(seed * 7 + 3) % PACKERS.length]]; if (pick[1].animal === pick[0].animal) pick[1] = PACKERS[(seed * 7 + 5) % PACKERS.length];
+  const a = PACKERS[seed % PACKERS.length], rv = rivalsOf(a), pick = [a, rv[(seed * 7 + 3) % rv.length]]; // (a pair of one weight class)
   who = { names: pick.map((x) => x.name), animals: pick.map((x) => x.animal), records: pick.map((x) => packerRecord(x.name)), streaks: pick.map((x) => packerStats(x.name).s) }; names = who.names;
   mode = 'packing'; bc = broadcast(script(seed, [{ p: fav }, { p: 1 - fav }])); sec = 0; slider.max = end = bc.total;
   main.tune(packingChannel(bc, who), () => sec, () => {}); wall[2].tune(packingChannel(bc, who), () => sec);

@@ -6,7 +6,7 @@ import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, 
 import { athlete, unplace, BUILDS } from '../athlete.js';
 import { head3, roundHeight } from '../heads3d.js';
 import { frame, AD_CARD, AD_EACH, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDER } from '../../sport/packing.js';
-import { ANIMALS, PACKERS } from '../../content/packers.js';
+import { ANIMALS, PACKERS, classOf, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
 import { PIPS } from '../../dice.js';
@@ -290,6 +290,7 @@ function packers(b, k, sec) {
     return { j: T.map((x) => x.j), front: w, wig: [0, 1].map((i) => (i !== w && b.kind === 'flex' && slow < 1 ? 'walk' : to.wig[i])), fig: [0, 1].map((i) => (at(i) >= 0.5 ? to.fig : from.fig)[i]), dir: T.map((x) => x.dir), turn: T.map((x) => x.turn) };
   }
   if (b.kind === 'move' && (b.ex?.res === 'block' || (b.ex?.res === 'escape' && b.ex.depth > 0))) return breakOut(b, k, from, to);
+  if (b.kind === 'move' && b.ex?.res === 'reverse') return reverseOut(b, k, from, to);
   // an escape from a grip or a hold is fought: the hold starts (or goes deeper) before they break out of it
   const fought = b.kind === 'move' && b.ex?.res === 'escape' && b.ex.depth > 0 ? (b.ex.depth === 1 ? (PAIRS[`air:${b.ex.hold}`] ? `air:${b.ex.hold}` : `hold:${b.ex.hold}`) : `end:${b.ex.hold}`) : null;
   const air = b.kind === 'move' && b.ex?.res === 'hold' && PAIRS[`air:${b.ex.hold}`] ? `air:${b.ex.hold}` : null; // (a slam: up, then down)
@@ -327,16 +328,20 @@ function packers(b, k, sec) {
 const TUCK_R = 4;
 const rolled = (J, cx, cy, th) => { const c = Math.cos(th), s = Math.sin(th); return J.map(([x, y]) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]); };
 const tuckFig = (th) => ['tuck', 'tuckD', 'tuckF', 'tuckU'][Math.round(((th % (2 * Math.PI)) + 2 * Math.PI) / (Math.PI / 2)) % 4];
+// The first part of a break or a reversal: the move going on, as it would (the grab lands; the hold goes on, a slam up
+// and down; the hold goes deeper), from the attacker `a`, in time to `held` of the beat. → { vias, tk, done } (done:
+// the pair at that moment, while it is still going on; else null)
+function moveOn(b, k, from, a, held, times1, times2) {
+  const e = b.ex, keys = e.depth === 0 ? [`grip:${PARTS[e.move]}`] : e.depth === 1 ? [PAIRS[`air:${e.hold}`] ? `air:${e.hold}` : null, `hold:${e.hold}`].filter(Boolean) : [`end:${e.hold}`];
+  const vias = keys.map((key) => placePair(key, a, b.cxFrom ?? b.cx, b.swapFrom)), tk = stepped(k, b.dur), frames = [from, ...vias], times = vias.length === 1 ? times1 : times2;
+  if (tk >= held) return { vias, tk, done: null };
+  let n = 0; while (n < times.length - 1 && times[n + 1] <= tk) n++;
+  const A = frames[n], Bf = frames[Math.min(n + 1, frames.length - 1)], u = n + 1 < times.length ? Math.min(1, (tk - times[n]) / (times[n + 1] - times[n])) : 1, P = u < 0.5 ? A : Bf;
+  return { vias, tk, done: { ...turnPair(A, Bf, u), front: P.front, wig: Bf.wig, fig: P.fig, wrap: P.wrap } };
+}
 export function breakOut(b, k, from, to) {
-  const e = b.ex, d = 1 - b.att, a = b.att, cx = b.cxFrom ?? b.cx;
-  const keys = e.res === 'block' ? [`grip:${PARTS[e.move]}`] : e.depth === 1 ? [PAIRS[`air:${e.hold}`] ? `air:${e.hold}` : null, `hold:${e.hold}`].filter(Boolean) : [`end:${e.hold}`];
-  const vias = keys.map((key) => placePair(key, b.att, cx, b.swapFrom)), tk = stepped(k, b.dur), held = 0.58; // (the grab or the hold on, until here; then the break)
-  const frames = [from, ...vias], times = vias.length === 1 ? [0, 0.38] : [0, 0.26, 0.46];
-  if (tk < held) {
-    let n = 0; while (n < times.length - 1 && times[n + 1] <= tk) n++;
-    const A = frames[n], Bf = frames[Math.min(n + 1, frames.length - 1)], u = n + 1 < times.length ? Math.min(1, (tk - times[n]) / (times[n + 1] - times[n])) : 1, P = u < 0.5 ? A : Bf;
-    return { ...turnPair(A, Bf, u), front: P.front, wig: Bf.wig, fig: P.fig, wrap: P.wrap };
-  }
+  const e = b.ex, d = 1 - b.att, a = b.att, held = 0.58; // (the grab or the hold on, until here; then the break)
+  const { vias, tk, done } = moveOn(b, k, from, a, held, [0, 0.38], [0, 0.26, 0.46]); if (done) return done;
   const last = vias.at(-1), u = (tk - held) / (1 - held), j = [], fig = [], dir = [];
   const turn = [0, 0], TA = turning(last.j[a], to.j[a], last.dir[a], to.dir[a], u); j[a] = TA.j; dir[a] = TA.dir; turn[a] = TA.turn; fig[a] = u < 0.5 ? last.fig[a] : to.fig[a];
   const lying = F[last.fig[d]][HIP][1] > -5, x0 = last.j[d][HIP][0], x1 = to.j[d][HIP][0], way = Math.sign(x1 - x0) || to.dir[d];
@@ -352,6 +357,16 @@ export function breakOut(b, k, from, to) {
     j[d] = TD.j.map(([x, y]) => [x, y - Math.sin(Math.PI * u) * up]);
   }
   return { j, front: to.front, wig: u < 1 ? ['breathe', 'breathe'] : to.wig, fig, dir, turn, wrap: null };
+}
+
+// A reversal (BC-21): the move goes on first, as it would (the grab lands; the hold goes on, a slam up and down; the
+// hold goes deeper), then the defender turns it: both come round, each turning through the angles between (never
+// flipped), the reverser up and over the top, into the reverser's own grip or hold on the one who was attacking.
+export function reverseOut(b, k, from, to) {
+  const a = b.ex.att, held = 0.5, { vias, tk, done } = moveOn(b, k, from, a, held, [0, 0.32], [0, 0.22, 0.4]); if (done) return done; // (the move on)
+  const last = vias.at(-1), u = ease((tk - held) / (1 - held)), T = turnPair(last, to, u), r = 1 - a; // (turned: the reverser comes over the top)
+  T.j[r] = T.j[r].map(([x, y]) => [x, y - Math.sin(Math.PI * u) * 5]);
+  return { ...T, front: u < 0.5 ? last.front : to.front, wig: u < 1 ? ['grind', 'grind'] : to.wig, fig: [0, 1].map((i) => (u < 0.5 ? last : to).fig[i]), wrap: u < 0.5 ? last.wrap : to.wrap };
 }
 
 // ---------- the people of the mat, as athletes ----------
@@ -675,9 +690,11 @@ function titleCard(scr, who) {
   const streak = (n) => (n > 0 ? t('tv.streak.won', { n }) : n < 0 ? t('tv.streak.lost', { n: -n }) : '');
   const line = (i) => `${short(who.names[i])} - ${t(`packing.animal.${who.animals[i]}`).toUpperCase()} ${rec(who.records[i])} ${streak(who.streaks[i] || 0)}`.trim();
   // (between the two chairs: it never covers the packers sat in them)
-  const lines = [t('tuner.packing').toUpperCase(), line(0), t('tv.vs').toUpperCase(), line(1)], w = Math.min(104, Math.max(...lines.map((l) => textWidth(l))) + 10), x = Math.round((SW - w) / 2);
-  scr.tone(x + 2, 49, w, 29, 1); scr.rect(x, 47, w, 29, K); scr.rect(x, 47, w, 1, W); scr.rect(x, 48, w, 1, M); scr.rect(x, 75, w, 1, E); // (a shadow under the card)
-  lines.forEach((l, i) => centred(scr, l, 50 + i * 6, i === 0 ? W : i === 2 ? M : H));
+  const me = sizeOf(who.names[0]), cls = me ? t(`packing.class.${classOf(me)}`).toUpperCase() : null; // (the weight class they wrestle at)
+  const lines = [[t('tuner.packing').toUpperCase(), W], cls ? [cls, M] : null, [line(0), H], [t('tv.vs').toUpperCase(), M], [line(1), H]].filter(Boolean);
+  const w = Math.min(104, Math.max(...lines.map(([l]) => textWidth(l))) + 10), x = Math.round((SW - w) / 2), h = lines.length * 6 + 5;
+  scr.tone(x + 2, 49, w, h, 1); scr.rect(x, 47, w, h, K); scr.rect(x, 47, w, 1, W); scr.rect(x, 48, w, 1, M); scr.rect(x, 46 + h, w, 1, E); // (a shadow under the card)
+  lines.forEach(([l, c], i) => centred(scr, l, 50 + i * 6, c));
 }
 // the commercial breaks: a card, then three of the House's ads, each drawn from a few shapes
 const ADS_ART = [
@@ -768,7 +785,7 @@ function closeUps(scr, f, who, sec) {
   for (const i of ws) person(scr, J[i], GROUND, P.dir[i], LOOKS[i], who.animals[i], P.fig[i], sec, camOf(i), { turn: P.turn?.[i] || 0 });
   if (intro) { // the card
     const i = b.w, me = sizeOf(who.names[i]), streak = (n) => (n > 0 ? t('tv.streak.won', { n }) : n < 0 ? t('tv.streak.lost', { n: -n }) : '');
-    const lines = [[short(who.names[i]), W], [t(`packing.animal.${who.animals[i]}`).toUpperCase(), H], [`${rec(who.records[i])} ${streak(who.streaks[i] || 0)}`.trim(), W], me ? [t('tv.size', { ft: Math.floor(me.h / 12), in: me.h % 12, lb: me.lb }), H] : null].filter((l) => l && l[0]);
+    const lines = [[short(who.names[i]), W], [t(`packing.animal.${who.animals[i]}`).toUpperCase(), H], [`${rec(who.records[i])} ${streak(who.streaks[i] || 0)}`.trim(), W], me ? [t(`packing.class.${classOf(me)}`).toUpperCase(), M] : null, me ? [t('tv.size', { ft: Math.floor(me.h / 12), in: me.h % 12, lb: me.lb }), H] : null].filter((l) => l && l[0]);
     const w = Math.max(...lines.map(([l]) => textWidth(l))) + 10, x = i ? 6 : SW - 6 - w, y = 30;
     scr.tone(x + 2, y + 2, w, lines.length * 8 + 5, 1); scr.rect(x, y, w, lines.length * 8 + 5, K); scr.rect(x, y, w, 1, W); scr.rect(x, y + 1, w, 1, M);
     lines.forEach(([l, c], n) => scr.text(l, x + 5, y + 5 + n * 8, c));
@@ -778,11 +795,11 @@ function closeUps(scr, f, who, sec) {
 // the round's stats between the two close-ups: each packer's points, takedowns, holds put on and escapes in it, the
 // match score, and who won the round
 function statsPanel(scr, R, total, who) {
-  const x = 52, w = 56, rows = [['tv.stat.pts', R.pts], ['tv.stat.td', R.td], ['tv.stat.holds', R.holds], ['tv.stat.esc', R.esc], ['tv.stat.match', total]];
+  const x = 52, w = 56, rows = [['tv.stat.pts', R.pts], ['tv.stat.td', R.td], ['tv.stat.holds', R.holds], ['tv.stat.esc', R.esc], ['tv.stat.rev', R.rev || [0, 0]], ['tv.stat.match', total]];
   scr.tone(x + 2, 18, w, 80, 1); scr.rect(x, 16, w, 80, K); scr.rect(x, 16, w, 1, W); scr.rect(x, 17, w, 1, M);
   const mid = (str, y, c) => scr.text(str, x + Math.round((w - textWidth(str)) / 2), y, c);
   mid(t('tv.stat.round', { n: R.r + 1 }).toUpperCase(), 20, W);
-  rows.forEach(([key, v], n) => { const y = 30 + n * 9; mid(t(key).toUpperCase().slice(0, 9), y, M); scr.text(String(v[0]), x + 2, y, W); const r = String(v[1]); scr.text(r, x + w - 1 - textWidth(r), y, W); if (n === rows.length - 1) scr.rect(x + 2, y - 2, w - 4, 1, S); });
+  rows.forEach(([key, v], n) => { const y = 28 + n * 8; mid(t(key).toUpperCase().slice(0, 9), y, M); scr.text(String(v[0]), x + 2, y, W); const r = String(v[1]); scr.text(r, x + w - 1 - textWidth(r), y, W); if (n === rows.length - 1) scr.rect(x + 2, y - 2, w - 4, 1, S); });
   const end = R.winner == null ? [t('tv.stat.even', { n: R.r + 1 }).toUpperCase()] : [t('tv.stat.to', { n: R.r + 1, name: '' }).toUpperCase().trim(), short(who.names[R.winner])];
   end.forEach((l, n) => mid(l.slice(0, 13), 78 + n * 7, n ? W : H));
 }
@@ -944,7 +961,7 @@ export function studioChannel(seed) {
   const reel = [];
   const fill = (n) => {
     while (reel.length < n) {
-      const a = rng.int(PACKERS.length), b = (a + 1 + rng.int(PACKERS.length - 1)) % PACKERS.length, two = [PACKERS[a], PACKERS[b]];
+      const a = PACKERS[rng.int(PACKERS.length)], rv = rivalsOf(a), two = [a, rv[rng.int(rv.length)]]; // (a pair of one weight class)
       const bc = broadcast(script(rng.int(2 ** 31), [{ p: 0.5 }, { p: 0.5 }]));
       const ch = packingChannel(bc, { names: two.map((x) => x.name), animals: two.map((x) => x.animal), records: two.map((x) => [x.w, x.l]), streaks: two.map((x) => x.s) }, { replay: true });
       const hl = highlights(bc); for (let i = 0; i < 2 && hl.length; i++) { const c = hl.splice(rng.int(hl.length), 1)[0]; reel.push({ kind: 'hl', dur: c.t1 - c.t0, from: c.t0, ch }); }

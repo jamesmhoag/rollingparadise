@@ -611,11 +611,11 @@ export function packingPrice(a, b) {
 }
 // how likely the packer priced at p really is to win
 export const packingChance = (p) => 0.5 + (p - 0.5) * (PK().trueOdds ?? 0);
-// Prize Packing's two packers: two of the roster, never the same animal. p: the price (the odds); win: the real chance.
+// Prize Packing's two packers: two of the roster in the same weight class, never the same animal. p: the price (the odds); win: the real chance.
 // Each packer's price on the ladder: the plain win from the odds, the rest that far down by how often matches between
 // them end that way (sampled at the price's strengths for the price, at the real ones for the real chance).
 function packingField(rng) {
-  const a = rng.pick(D.PACKERS), b = rng.pick(D.PACKERS.filter((x) => x.animal !== a.animal)), p = packingPrice(a.name, b.name);
+  const a = rng.pick(D.PACKERS), b = rng.pick(D.rivalsOf(a)), p = packingPrice(a.name, b.name);
   const field = [{ name: a.name, animal: a.animal, p, win: packingChance(p) }, { name: b.name, animal: b.animal, p: 1 - p, win: 1 - packingChance(p) }];
   // (sampled at the strengths each is played at, BK-1; one sampling for both when the price is the real chance)
   const seed = seedOf(a.name, b.name), priced = packChances(strengthsFor(field[0].p), seed, 2000), real = Math.abs(field[0].win - field[0].p) < 1e-9 ? priced : packChances(strengthsFor(field[0].win), seed + 1, 2000);
@@ -635,21 +635,23 @@ function recordMatch(field, winner, all = savedRecords(), save = true) {
   if (save) { try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ } }
   return all;
 }
-// A league day: everyone wrestles someone, paired at random, but for 2, 4, 6 or 8 who sit it out (so lifetime match
+// A league day: everyone wrestles someone of their weight class, paired at random, but for 2, 4, 6 or 8 who sit it out (so lifetime match
 // counts drift apart). `played`: the names already in a match today (the one on your TV), left out of the draw. Each
 // winner is drawn from the real chances. Seeded by the run, the floor and the day, so it costs the run's dice nothing.
 export function leagueDay(run, played = [], day = 0) {
   if (!store()) return 0; // (nowhere to keep it: nothing to play for)
   const rng = new RNG(((run.seed >>> 0) + Math.imul(run.floor || 1, 7919) + Math.imul(day + 1, 104729)) >>> 0), all = savedRecords();
-  const pool = rng.shuffle(D.PACKERS.filter((x) => !played.includes(x.name))), out = rng.pick([2, 4, 6, 8]);
-  const go = pool.slice(0, Math.max(0, pool.length - out)); if (go.length % 2) go.pop();
-  for (let i = 0; i < go.length; i += 2) {
+  // (paired within each weight class, never two of an animal; then 1–4 of the pairs sit it out)
+  const pool = rng.shuffle(D.PACKERS.filter((x) => !played.includes(x.name))), out = rng.pick([2, 4, 6, 8]), pairs = [];
+  for (const c of D.PACKER_CLASSES) { const left = pool.filter((x) => D.classOf(x) === c.id); while (left.length > 1) { const a = left.shift(), k = left.findIndex((x) => x.animal !== a.animal); if (k < 0) break; pairs.push([a, left.splice(k, 1)[0]]); } }
+  const go = rng.shuffle(pairs).slice(0, Math.max(0, pairs.length - out / 2));
+  for (const [a, b] of go) {
     // (each of them a match played, shoot by shoot, not a draw: sport/packing.js)
-    const [a, b] = [go[i], go[i + 1]], p = packingChance(packingPrice(a.name, b.name));
+    const p = packingChance(packingPrice(a.name, b.name));
     recordMatch([a, b], scriptPacking(rng.int(2 ** 31), [{ p }, { p: 1 - p }]).winner, all, false);
   }
   try { store()?.setItem(RECORD_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
-  return go.length / 2;
+  return go.length;
 }
 // ---------- Globall's league, and Kickball's ----------
 // A league of sides: every one's record (content/clubs.js, content/teams.js) and every match since, kept in this browser

@@ -177,7 +177,121 @@ escape) always show what was being done first, then the escaper breaks with thei
 
 ## 5. Rounds
 
-A round goes to whoever scored more points in it; level, the last to score in it; nobody scoring, it is even. The
+A round's stats count each packer's points, takedowns, holds, escapes and reversals in it. A round goes to whoever
+scored more points in it; level, the last to score in it; nobody scoring, it is even. The
 round's winner gets the round's highlights (B-15). Rounds do not decide the match: it is won by a finish, by
 technical superiority, or on points over the whole match.
 
+## 6. Reversals
+
+A defender who reads the move breaks out through one of the three other parts (by their own taste; the tuner's
+*Reversals* sets how much they favour the opposite one). Through the part **opposite** the one attacked (head against
+waist, arm against leg) it is a **reversal**: the move goes on as it would, then the defender turns it, both coming
+round (turning through the angles between, never flipped), the reverser up and over the top, into the reverser's own
+grip or hold on the one who was attacking. A grab or a hold going on reverses into a grip (T1); a finish going on
+reverses into a hold (T2): the hold the reverser's grip makes on the part that was being worked. Only the reverser
+scores, as that takedown is: 2 for a grip, 4 for a hold. The sides stay as they are, unless the reverser's grip goes
+round behind (waist, arm). The reversed packer gets the usual chance on the next shoot: escape, or reverse it back.
+
+| ID | Reversal | Animated | Call | Points |
+| --- | --- | --- | --- | --- |
+| O-74 | A's waist grab reversed (through the head) | The waist grab lands (`grip:waist`), then D turns it and comes round into `grip:head` (S-09) on A. | {D} reverses: Grab head | 2 to D |
+| O-75 | A's leg grab reversed (through the arm) | The leg grab lands (`grip:leg`), then D turns it and comes round into `grip:arm` (S-10) on A. | {D} reverses: Grab arm | 2 to D |
+| O-76 | A's head grab reversed (through the waist) | The head grab lands (`grip:head`), then D turns it and comes round into `grip:waist` (S-07) on A. | {D} reverses: Grab waist | 2 to D |
+| O-77 | A's arm grab reversed (through the leg) | The arm grab lands (`grip:arm`), then D turns it and comes round into `grip:leg` (S-08) on A. | {D} reverses: Grab leg | 2 to D |
+| O-78 | Suplex reversed (through the head) | the slam goes up (`air:suplex`) and down (`hold:suplex`), then D turns it and comes round into `grip:head` (S-09) on A. | {D} reverses: Grab head | 2 to D |
+| O-79 | Armlock behind the back reversed (through the leg) | the hold goes on (`hold:armlock`), then D turns it and comes round into `grip:leg` (S-08) on A. | {D} reverses: Grab leg | 2 to D |
+| O-80 | Trip and ride reversed (through the arm) | the slam goes up (`air:trip`) and down (`hold:trip`), then D turns it and comes round into `grip:arm` (S-10) on A. | {D} reverses: Grab arm | 2 to D |
+| O-81 | Full nelson reversed (through the waist) | the hold goes on (`hold:nelson`), then D turns it and comes round into `grip:waist` (S-07) on A. | {D} reverses: Grab waist | 2 to D |
+| O-82 | Leg lift slam reversed (through the arm) | the slam goes up (`air:leglift`) and down (`hold:leglift`), then D turns it and comes round into `grip:arm` (S-10) on A. | {D} reverses: Grab arm | 2 to D |
+| O-83 | Fireman's rack reversed (through the leg) | the hold goes on (`hold:fireman`), then D turns it and comes round into `grip:leg` (S-08) on A. | {D} reverses: Grab leg | 2 to D |
+| O-84 | Lift and slam reversed (through the head) | the slam goes up (`air:legslam`) and down (`hold:legslam`), then D turns it and comes round into `grip:head` (S-09) on A. | {D} reverses: Grab head | 2 to D |
+| O-85 | Leg-and-neck crank reversed (through the waist) | the hold goes on (`hold:legcrank`), then D turns it and comes round into `grip:waist` (S-07) on A. | {D} reverses: Grab waist | 2 to D |
+| O-86 | Headlock squeeze reversed (through the waist) | the hold goes on (`hold:headlock`), then D turns it and comes round into `grip:waist` (S-07) on A. | {D} reverses: Grab waist | 2 to D |
+| O-87 | Half nelson reversed (through the leg) | the hold goes on (`hold:halfnelson`), then D turns it and comes round into `grip:leg` (S-08) on A. | {D} reverses: Grab leg | 2 to D |
+| O-88 | Cradle reversed (through the arm) | the hold goes on (`hold:cradle`), then D turns it and comes round into `grip:arm` (S-10) on A. | {D} reverses: Grab arm | 2 to D |
+| O-89 | Front lift slam reversed (through the head) | the slam goes up (`air:frontslam`) and down (`hold:frontslam`), then D turns it and comes round into `grip:head` (S-09) on A. | {D} reverses: Grab head | 2 to D |
+| O-90 | Arm bar reversed (through the leg) | the hold goes on (`hold:armbar`), then D turns it and comes round into `grip:leg` (S-08) on A. | {D} reverses: Grab leg | 2 to D |
+| O-91 | Standing arm wrap reversed (through the head) | the hold goes on (`hold:armwrap`), then D turns it and comes round into `grip:head` (S-09) on A. | {D} reverses: Grab head | 2 to D |
+| O-92 | Drag and sweep reversed (through the arm) | the slam goes up (`air:dragsweep`) and down (`hold:dragsweep`), then D turns it and comes round into `grip:arm` (S-10) on A. | {D} reverses: Grab arm | 2 to D |
+| O-93 | Headlock throw reversed (through the waist) | the slam goes up (`air:headthrow`) and down (`hold:headthrow`), then D turns it and comes round into `grip:waist` (S-07) on A. | {D} reverses: Grab waist | 2 to D |
+
+A finish going on, reversed: by the hold A is in and the part A works, the hold D reverses into (D's grip is the
+opposite of the part worked). Animated: the hold goes deeper (`end:…`), then D turns it into their hold. Call: *{D}
+reverses into the {hold}*. 4 to D.
+
+| ID | A's hold | Works the waist → D's hold | Works the leg → | Works the head → | Works the arm → |
+| --- | --- | --- | --- | --- | --- |
+| O-94 | Suplex | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-95 | Armlock behind the back | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-96 | Trip and ride | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-97 | Full nelson | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-98 | Leg lift slam | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-99 | Fireman's rack | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-100 | Lift and slam | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-101 | Leg-and-neck crank | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-102 | Headlock squeeze | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-103 | Half nelson | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-104 | Cradle | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-105 | Front lift slam | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-106 | Arm bar | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-107 | Standing arm wrap | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-108 | Drag and sweep | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+| O-109 | Headlock throw | Front lift slam (grip head, `hold:frontslam`) | Drag and sweep (grip arm, `hold:dragsweep`) | Full nelson (grip waist, `hold:nelson`) | Fireman's rack (grip leg, `hold:fireman`) |
+
+## 7. Every move, start to finish
+
+Each move by what is seen when it is **triggered**, when the defender **breaks** it (a block, or an escape), when
+they **reverse** it, and when it is **executed**; then what can follow from there. IDs as above (S- for a pose, O-
+for an outcome).
+
+### The grabs (T1)
+
+| ID | Move | Triggered | Broken | Reversed | Executed | Follow-ups |
+| --- | --- | --- | --- | --- | --- | --- |
+| M-01 | Grab waist | A shoots in (S-03) for the waist | Blocked: the grab lands, then D breaks out (O-01) | Through the head: D comes round into their head grab (O-74) | `grip:waist` (S-07), 2 to A (O-05) | From the waist grip: Suplex (going for the waist), Trip and ride (going for the leg), Full nelson (going for the head), Armlock behind the back (going for the arm); or D escapes or reverses |
+| M-02 | Grab leg | A shoots in (S-03) for the leg | Blocked: the grab lands, then D breaks out (O-02) | Through the arm: D comes round into their arm grab (O-75) | `grip:leg` (S-08), 2 to A (O-06) | From the leg grip: Lift and slam (going for the waist), Leg lift slam (going for the leg), Leg-and-neck crank (going for the head), Fireman's rack (going for the arm); or D escapes or reverses |
+| M-03 | Grab head | A shoots in (S-03) for the head | Blocked: the grab lands, then D breaks out (O-03) | Through the waist: D comes round into their waist grab (O-76) | `grip:head` (S-09), 2 to A (O-07) | From the head grip: Front lift slam (going for the waist), Cradle (going for the leg), Headlock squeeze (going for the head), Half nelson (going for the arm); or D escapes or reverses |
+| M-04 | Grab arm | A shoots in (S-03) for the arm | Blocked: the grab lands, then D breaks out (O-04) | Through the leg: D comes round into their leg grab (O-77) | `grip:arm` (S-10), 2 to A (O-08) | From the arm grip: Standing arm wrap (going for the waist), Drag and sweep (going for the leg), Headlock throw (going for the head), Arm bar (going for the arm); or D escapes or reverses |
+
+### The holds (T2)
+
+| ID | Hold | Triggered | Broken | Reversed | Executed | Follow-ups |
+| --- | --- | --- | --- | --- | --- | --- |
+| M-05 | Suplex | From the waist grip (S-07), A goes for the waist | Escaped: the hold goes on, then D breaks out, 2 to A (O-25) | Through the head: D comes round into their head grab (O-78) | `air:suplex` (S-11) then `hold:suplex` (S-12), 2 to A (O-09) | A works any part for the finish (O-57); D slips it (O-41) or reverses it (section 6) |
+| M-06 | Armlock behind the back | From the waist grip (S-07), A goes for the arm | Escaped: the hold goes on, then D breaks out, 2 to A (O-26) | Through the leg: D comes round into their leg grab (O-79) | `hold:armlock` (S-14), 2 to A (O-10) | A works any part for the finish (O-58); D slips it (O-42) or reverses it (section 6) |
+| M-07 | Trip and ride | From the waist grip (S-07), A goes for the leg | Escaped: the hold goes on, then D breaks out, 2 to A (O-27) | Through the arm: D comes round into their arm grab (O-80) | `air:trip` (S-16) then `hold:trip` (S-17), 2 to A (O-11) | A works any part for the finish (O-59); D slips it (O-43) or reverses it (section 6) |
+| M-08 | Full nelson | From the waist grip (S-07), A goes for the head | Escaped: the hold goes on, then D breaks out, 2 to A (O-28) | Through the waist: D comes round into their waist grab (O-81) | `hold:nelson` (S-19), 2 to A (O-12) | A works any part for the finish (O-60); D slips it (O-44) or reverses it (section 6) |
+| M-09 | Leg lift slam | From the leg grip (S-08), A goes for the leg | Escaped: the hold goes on, then D breaks out, 2 to A (O-29) | Through the arm: D comes round into their arm grab (O-82) | `air:leglift` (S-21) then `hold:leglift` (S-22), 2 to A (O-13) | A works any part for the finish (O-61); D slips it (O-45) or reverses it (section 6) |
+| M-10 | Fireman's rack | From the leg grip (S-08), A goes for the arm | Escaped: the hold goes on, then D breaks out, 2 to A (O-30) | Through the leg: D comes round into their leg grab (O-83) | `hold:fireman` (S-24), 2 to A (O-14) | A works any part for the finish (O-62); D slips it (O-46) or reverses it (section 6) |
+| M-11 | Lift and slam | From the leg grip (S-08), A goes for the waist | Escaped: the hold goes on, then D breaks out, 2 to A (O-31) | Through the head: D comes round into their head grab (O-84) | `air:legslam` (S-26) then `hold:legslam` (S-27), 2 to A (O-15) | A works any part for the finish (O-63); D slips it (O-47) or reverses it (section 6) |
+| M-12 | Leg-and-neck crank | From the leg grip (S-08), A goes for the head | Escaped: the hold goes on, then D breaks out, 2 to A (O-32) | Through the waist: D comes round into their waist grab (O-85) | `hold:legcrank` (S-29), 2 to A (O-16) | A works any part for the finish (O-64); D slips it (O-48) or reverses it (section 6) |
+| M-13 | Headlock squeeze | From the head grip (S-09), A goes for the head | Escaped: the hold goes on, then D breaks out, 2 to A (O-33) | Through the waist: D comes round into their waist grab (O-86) | `hold:headlock` (S-31), 2 to A (O-17) | A works any part for the finish (O-65); D slips it (O-49) or reverses it (section 6) |
+| M-14 | Half nelson | From the head grip (S-09), A goes for the arm | Escaped: the hold goes on, then D breaks out, 2 to A (O-34) | Through the leg: D comes round into their leg grab (O-87) | `hold:halfnelson` (S-33), 2 to A (O-18) | A works any part for the finish (O-66); D slips it (O-50) or reverses it (section 6) |
+| M-15 | Cradle | From the head grip (S-09), A goes for the leg | Escaped: the hold goes on, then D breaks out, 2 to A (O-35) | Through the arm: D comes round into their arm grab (O-88) | `hold:cradle` (S-35), 2 to A (O-19) | A works any part for the finish (O-67); D slips it (O-51) or reverses it (section 6) |
+| M-16 | Front lift slam | From the head grip (S-09), A goes for the waist | Escaped: the hold goes on, then D breaks out, 2 to A (O-36) | Through the head: D comes round into their head grab (O-89) | `air:frontslam` (S-37) then `hold:frontslam` (S-38), 2 to A (O-20) | A works any part for the finish (O-68); D slips it (O-52) or reverses it (section 6) |
+| M-17 | Arm bar | From the arm grip (S-10), A goes for the arm | Escaped: the hold goes on, then D breaks out, 2 to A (O-37) | Through the leg: D comes round into their leg grab (O-90) | `hold:armbar` (S-40), 2 to A (O-21) | A works any part for the finish (O-69); D slips it (O-53) or reverses it (section 6) |
+| M-18 | Standing arm wrap | From the arm grip (S-10), A goes for the waist | Escaped: the hold goes on, then D breaks out, 2 to A (O-38) | Through the head: D comes round into their head grab (O-91) | `hold:armwrap` (S-42), 2 to A (O-22) | A works any part for the finish (O-70); D slips it (O-54) or reverses it (section 6) |
+| M-19 | Drag and sweep | From the arm grip (S-10), A goes for the leg | Escaped: the hold goes on, then D breaks out, 2 to A (O-39) | Through the arm: D comes round into their arm grab (O-92) | `air:dragsweep` (S-44) then `hold:dragsweep` (S-45), 2 to A (O-23) | A works any part for the finish (O-71); D slips it (O-55) or reverses it (section 6) |
+| M-20 | Headlock throw | From the arm grip (S-10), A goes for the head | Escaped: the hold goes on, then D breaks out, 2 to A (O-40) | Through the waist: D comes round into their waist grab (O-93) | `air:headthrow` (S-47) then `hold:headthrow` (S-48), 2 to A (O-24) | A works any part for the finish (O-72); D slips it (O-56) or reverses it (section 6) |
+
+### The finishes (T3)
+
+| ID | Finish | Triggered | Broken | Reversed | Executed | Follow-ups |
+| --- | --- | --- | --- | --- | --- | --- |
+| M-21 | Suplex: pin | In the hold (S-12), A works a part | Slipped: the hold goes deeper (`end:suplex`, S-13), then D breaks out, 4 to A (O-41) | Through the part opposite the one worked: D into their hold (section 6, the Suplex row) | `end:suplex` (S-13) fought to the last, then the pin (O-57) | The match ends (B-17, B-18) |
+| M-22 | Armlock behind the back: submission | In the hold (S-14), A works a part | Slipped: the hold goes deeper (`end:armlock`, S-15), then D breaks out, 4 to A (O-42) | Through the part opposite the one worked: D into their hold (section 6, the Armlock behind the back row) | `end:armlock` (S-15) fought to the last, then the tap (O-58) | The match ends (B-17, B-18) |
+| M-23 | Trip and ride: pin | In the hold (S-17), A works a part | Slipped: the hold goes deeper (`end:trip`, S-18), then D breaks out, 4 to A (O-43) | Through the part opposite the one worked: D into their hold (section 6, the Trip and ride row) | `end:trip` (S-18) fought to the last, then the pin (O-59) | The match ends (B-17, B-18) |
+| M-24 | Full nelson: submission | In the hold (S-19), A works a part | Slipped: the hold goes deeper (`end:nelson`, S-20), then D breaks out, 4 to A (O-44) | Through the part opposite the one worked: D into their hold (section 6, the Full nelson row) | `end:nelson` (S-20) fought to the last, then the tap (O-60) | The match ends (B-17, B-18) |
+| M-25 | Leg lift slam: pin | In the hold (S-22), A works a part | Slipped: the hold goes deeper (`end:leglift`, S-23), then D breaks out, 4 to A (O-45) | Through the part opposite the one worked: D into their hold (section 6, the Leg lift slam row) | `end:leglift` (S-23) fought to the last, then the pin (O-61) | The match ends (B-17, B-18) |
+| M-26 | Fireman's rack: submission | In the hold (S-24), A works a part | Slipped: the hold goes deeper (`end:fireman`, S-25), then D breaks out, 4 to A (O-46) | Through the part opposite the one worked: D into their hold (section 6, the Fireman's rack row) | `end:fireman` (S-25) fought to the last, then the tap (O-62) | The match ends (B-17, B-18) |
+| M-27 | Lift and slam: pin | In the hold (S-27), A works a part | Slipped: the hold goes deeper (`end:legslam`, S-28), then D breaks out, 4 to A (O-47) | Through the part opposite the one worked: D into their hold (section 6, the Lift and slam row) | `end:legslam` (S-28) fought to the last, then the pin (O-63) | The match ends (B-17, B-18) |
+| M-28 | Leg-and-neck crank: submission | In the hold (S-29), A works a part | Slipped: the hold goes deeper (`end:legcrank`, S-30), then D breaks out, 4 to A (O-48) | Through the part opposite the one worked: D into their hold (section 6, the Leg-and-neck crank row) | `end:legcrank` (S-30) fought to the last, then the tap (O-64) | The match ends (B-17, B-18) |
+| M-29 | Headlock squeeze: submission | In the hold (S-31), A works a part | Slipped: the hold goes deeper (`end:headlock`, S-32), then D breaks out, 4 to A (O-49) | Through the part opposite the one worked: D into their hold (section 6, the Headlock squeeze row) | `end:headlock` (S-32) fought to the last, then the tap (O-65) | The match ends (B-17, B-18) |
+| M-30 | Half nelson: submission | In the hold (S-33), A works a part | Slipped: the hold goes deeper (`end:halfnelson`, S-34), then D breaks out, 4 to A (O-50) | Through the part opposite the one worked: D into their hold (section 6, the Half nelson row) | `end:halfnelson` (S-34) fought to the last, then the tap (O-66) | The match ends (B-17, B-18) |
+| M-31 | Cradle: submission | In the hold (S-35), A works a part | Slipped: the hold goes deeper (`end:cradle`, S-36), then D breaks out, 4 to A (O-51) | Through the part opposite the one worked: D into their hold (section 6, the Cradle row) | `end:cradle` (S-36) fought to the last, then the tap (O-67) | The match ends (B-17, B-18) |
+| M-32 | Front lift slam: pin | In the hold (S-38), A works a part | Slipped: the hold goes deeper (`end:frontslam`, S-39), then D breaks out, 4 to A (O-52) | Through the part opposite the one worked: D into their hold (section 6, the Front lift slam row) | `end:frontslam` (S-39) fought to the last, then the pin (O-68) | The match ends (B-17, B-18) |
+| M-33 | Arm bar: submission | In the hold (S-40), A works a part | Slipped: the hold goes deeper (`end:armbar`, S-41), then D breaks out, 4 to A (O-53) | Through the part opposite the one worked: D into their hold (section 6, the Arm bar row) | `end:armbar` (S-41) fought to the last, then the tap (O-69) | The match ends (B-17, B-18) |
+| M-34 | Standing arm wrap: submission | In the hold (S-42), A works a part | Slipped: the hold goes deeper (`end:armwrap`, S-43), then D breaks out, 4 to A (O-54) | Through the part opposite the one worked: D into their hold (section 6, the Standing arm wrap row) | `end:armwrap` (S-43) fought to the last, then the tap (O-70) | The match ends (B-17, B-18) |
+| M-35 | Drag and sweep: pin | In the hold (S-45), A works a part | Slipped: the hold goes deeper (`end:dragsweep`, S-46), then D breaks out, 4 to A (O-55) | Through the part opposite the one worked: D into their hold (section 6, the Drag and sweep row) | `end:dragsweep` (S-46) fought to the last, then the pin (O-71) | The match ends (B-17, B-18) |
+| M-36 | Headlock throw: pin | In the hold (S-48), A works a part | Slipped: the hold goes deeper (`end:headthrow`, S-49), then D breaks out, 4 to A (O-56) | Through the part opposite the one worked: D into their hold (section 6, the Headlock throw row) | `end:headthrow` (S-49) fought to the last, then the pin (O-72) | The match ends (B-17, B-18) |

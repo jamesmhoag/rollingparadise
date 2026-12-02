@@ -107,6 +107,7 @@ export const TUNING = {
     ptsHoldOn: 2, // … for putting a hold on from the grip (a takedown to danger: 4 in all)
     ptsHold: 2, // what the attacker scores when the defense escapes a grip
     ptsDanger: 4, // … escapes a hold (a takedown to danger)
+    reverse: 1, // how much a defender who reads the move favours breaking out through its opposite part (a reversal) over each of the other two (1: no more or less; 0: never)
     techLead: 15, // a lead this big ends the match (0: never)
     holdMin: 1.2, // shortest wriggle before a shoot resolves, in seconds
     holdMax: 4.8, // longest

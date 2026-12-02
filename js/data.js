@@ -780,8 +780,8 @@ export const SPORTS = [
 export const ODDS = [[0.2, '1:5'], [0.22222, '2:9'], [0.25, '1:4'], [0.28571, '2:7'], [0.33333, '1:3'], [0.36364, '4:11'], [0.4, '2:5'], [0.44444, '4:9'], [0.5, '1:2'], [0.53333, '8:15'], [0.57143, '4:7'], [0.61538, '8:13'], [0.66667, '4:6'], [0.72727, '8:11'], [0.8, '4:5'], [0.83333, '5:6'], [0.90909, '10:11'], [1, 'Evens'], [1.1, '11:10'], [1.2, '6:5'], [1.25, '5:4'], [1.375, '11:8'], [1.5, '6:4'], [1.625, '13:8'], [1.75, '7:4'], [1.875, '15:8'], [2, '2:1'], [2.25, '9:4'], [2.5, '5:2'], [2.75, '11:4'], [3, '3:1'], [3.33333, '10:3'], [3.5, '7:2'], [4, '4:1'], [4.5, '9:2'], [5, '5:1'], [5.5, '11:2'], [6, '6:1'], [6.5, '13:2'], [7, '7:1'], [7.5, '15:2'], [8, '8:1'], [8.5, '17:2'], [9, '9:1'], [10, '10:1'], [11, '11:1'], [12, '12:1'], [14, '14:1'], [16, '16:1'], [18, '18:1'], [20, '20:1'], [25, '25:1'], [28, '28:1'], [33, '33:1'], [40, '40:1'], [50, '50:1'], [66, '66:1'], [80, '80:1'], [100, '100:1'], [125, '125:1'], [150, '150:1'], [200, '200:1'], [250, '250:1'], [300, '300:1'], [500, '500:1']];
 export const TEAM_WORDS = [['Burien', 'Paradise', 'Basement', 'Haven', 'Royal', 'Alley', 'Lunar', 'Molten', 'Felt', 'Satin', 'Polar', 'Urban'],
   ['Boogeys', 'Rollers', 'Hustlers', 'Rascals', 'Sharks', 'Pips', 'Snake Eyes', 'Boxcars', 'High Rollers', 'Antes', 'Markers', 'Pit Bosses']];
-import { ANIMALS, PACKERS } from './content/packers.js';
-export { ANIMALS, PACKERS };
+import { ANIMALS, PACKERS, CLASSES as PACKER_CLASSES, classOf, rivalsOf } from './content/packers.js';
+export { ANIMALS, PACKERS, PACKER_CLASSES, classOf, rivalsOf };
 export const RACER_WORDS = ['Lucky Seven', 'Hard Eight', 'Loose Change', 'Double Down', 'Cold Streak', 'Hot Hand', 'Long Shot', 'Sure Thing', 'Snake Eyes', 'Boxcar',
   'Little Joe', 'Big Red', 'Yo Eleven', 'Easy Six', 'Midnight', 'Ace Deuce', 'House Edge', 'Bad Beat'];
 

@@ -23,7 +23,7 @@ const SHOWS = {
   fastcar: (s) => FB.raceShow(FC.script(s, DRIVERS.map((d) => d.aggr))),
   beast: (s) => { const c = BR.card(s); return BB.raceShow(BR.script(s, BR.runnersOf(c), c)); },
 };
-const SEEDS = { packing: [3, 5, 8, 11, 14, 21], globall: [3, 5, 8, 13], kickball: [3, 5, 8, 13], dribblehoops: [3, 5, 8], fastcar: [5], beast: [3, 5, 8] };
+const SEEDS = { packing: [3, 4, 5, 8, 11, 14, 21], globall: [3, 5, 8, 13], kickball: [3, 5, 8, 13], dribblehoops: [3, 5, 8], fastcar: [5], beast: [3, 5, 8] };
 
 // HL-2: each sport's key moments, marked from the game as it was played: each a known kind, the lead-up before the key
 // instant before the end, all inside the broadcast; every game has its last word (a decider) and its labels have words

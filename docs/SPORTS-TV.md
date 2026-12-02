@@ -37,9 +37,9 @@ four body parts: **waist, leg, head, arm**.
 
 | Depth | Attacker | Defender | Defense right | Defense wrong |
 | --- | --- | --- | --- | --- |
-| Neutral | Grabs a part | Protects a part | **Blocked**; the wrestlers swap roles | **Takedown** into that grip (T1): the attacker scores 2 and is in control |
-| T1, in a grip | Goes for a part: the grip and the part make the hold (below) | Reads the part | **Escape**: the attacker scores 2; the escaper attacks next | **The hold goes on** (T2): the attacker scores 2 more |
-| T2, in a hold | Works a part to control it ("trying to get the head controlled") | Slips that part | **Escape** ("slips the head and escapes"): the attacker scores 4; the escaper attacks next | **The hold finishes**: its end state, a pin or a submission, fought to the last; the match ends |
+| Neutral | Grabs a part | Protects a part | **Blocked**; the wrestlers swap roles (or, broken out through the opposite part, a **reversal**: see below) | **Takedown** into that grip (T1): the attacker scores 2 and is in control |
+| T1, in a grip | Goes for a part: the grip and the part make the hold (below) | Reads the part | **Escape**: the attacker scores 2; the escaper attacks next (or a **reversal**) | **The hold goes on** (T2): the attacker scores 2 more |
+| T2, in a hold | Works a part to control it ("trying to get the head controlled") | Slips that part | **Escape** ("slips the head and escapes"): the attacker scores 4; the escaper attacks next (or a **reversal**) | **The hold finishes**: its end state, a pin or a submission, fought to the last; the match ends |
 
 The holds, from each grip (row) going for each part (column). *Pin* holds finish with the shoulders down; *sub*
 holds finish with a tap.
@@ -64,6 +64,7 @@ holds finish with a tap.
 | PP-9 | The match is played, not drawn: when the tickets go on, the match its seed plays is the match, and its result is the result. A packer's strength is set so that over many played matches each wins about as often as their real chance (the price, or a coin flip: PK-5). | Auto |
 | PP-11 | **Escalating bets** on a packer, each a longer price than the one before: **to win**; **to win by a finish** (a pin or a submission); **to win by a finish in a named round** (1, 2 or 3). The ticket comes in only if every part does. | Auto · Game |
 | PP-12 | A bet up the ladder is priced from how often it lands when matches between the two are played (sampled). Nothing is drawn for it: the match is played and the ticket lands or it does not. A bet that would pay even money or less is not offered (the plain win always stands: a coin-flip match pays 1:2). | Auto |
+| PP-13 | **Reversals.** A defender who reads the move right breaks out through one of the three other parts (by their own taste; the tuner's *Reversals* weights the opposite one, 1 by default: about one break in three). Through the part opposite the one attacked (head against waist, arm against leg) it is a reversal: the defender turns the move into their own: from a grab or a hold going on (T1, T2), into their grip of that part (T1); from a finish going on (T3), into a hold (T2: the hold their grip makes on the part that was worked). Only the reverser scores, as that takedown is: 2 for a grip, 4 for a hold. The other two ways out are a block or an escape, scored as ever. The reversed packer can't escape the reversal itself, but defends the next shoot with the usual chances: escape, or reverse it back. Every reversal by ID: docs/PACKING-STATES.md sections 6 and 7. | Auto |
 | PP-10 | Every number above is in the Gameplay tuner (Build → Tuner → Prize Packing). | Auto (hovers) |
 
 ### The packers
@@ -79,6 +80,7 @@ The roster (`js/content/packers.js`, two packers to an animal) gives each packer
 | PK-6 | The league: whenever a Prize Packing match settles, and on every new floor, everyone else wrestles too, paired at random, but for 2, 4, 6 or 8 who sit it out, so lifetime match counts drift apart. Each of those is a match played, shoot by shoot, like the one on your set: never a result drawn. | Auto |
 | PK-3 | Each packer's lifetime record and streak (career plus every match since, the league's and your TVs', kept in this browser across runs) is shown before the match, as it stood when the bet went on. | Auto · Lab |
 | PK-4 | A settled match adds a win to the winner's record and a loss to the loser's. | Auto |
+| PK-7 | **Weight classes.** Every packer is a human size (5'4"–6'5", 126–281 lb) and in one of five classes by weight: Featherweight (to 145 lb), Welterweight (to 170), Heavyweight (to 205), Super heavyweight (to 245), Ultra heavyweight (to 285); each class an even number of packers, never two of an animal. A match, a league day's pairs and the studio's highlights are always two of one class. The class is on the title card and each packer's close-up card, with their height and weight. | Auto · Lab |
 
 ## Stage 3 — The broadcast
 
@@ -100,6 +102,7 @@ The roster (`js/content/packers.js`, two packers to an animal) gives each packer
 | BC-13 | Packers, referee, announcers and crowd all have animal heads, drawn as part of the body (outlined with it, under the near arm), in profile, the packers facing each other; lying down, the head lies with the body; the crowd's are smaller and face either way; the referee and the two announcers are any of the twelve, drawn for each match; both packers wear black singlets, their heads telling them apart, and the second packer's skin a tone down from the first's, so two bodies locked in a hold can be told apart limb by limb. The packers stand about 40 pixels tall on the mat (they were 31), their heads the size they were. Heads are outlined like the bodies (the TV lab can switch to shading instead, for comparison). Each head faces the way its own body does, always; held from behind, the holder's near arm is drawn over the front of the one held. | Auto (cast) · Lab |
 
 | BC-17 | **Breaks with the momentum.** Every break (a grab blocked, a grip or a hold escaped) shows what was being done first: the grab lands; the hold goes on (a slam goes up and lands on the mat); the hold goes deeper. Then the escaper breaks out the way their momentum takes them: standing, the way they face (through or past the attacker to the far side, or, held from behind, away forward); from the mat, a roll over the shoulder their head is on, then up; from over the shoulder, over and down the far side. When they go past, the sides change and the attacker sprawls on the way they were going; out their own side, the attacker sprawls after them. The escaper ends still going the way they broke, never turned back to face the attacker until they settle apart. The waist grab and the arm grab go round behind (the sides change). Walking back to the chairs, each faces the way they walk, then turns and sits. Which breaks go across: `BREAK_ACROSS` (sport/packing.js), checked against the drawings. Every state and outcome, by ID: docs/PACKING-STATES.md. | Auto · Lab |
+| BC-21 | **Reversals on screen.** The move goes on first, as it would (the grab lands; the hold goes on, a slam up through the air and down; the hold goes deeper), then the defender turns it: both come round (each turning through the angles between, never flipped), the reverser up and over the top, into their own grip or hold on the one who was attacking. The sides stay as they are, unless the reverser's grip goes round behind (waist, arm). The call names the reverser and what they reversed into ("*Name* reverses: Grab head", "*Name* reverses into the Full nelson"); the referee signals the points; a reversal from a grip or a hold is a highlight, and counts in the round's stats. | Auto · Lab |
 | BC-15 | A highlight is any escape from a grip or a hold (T2 and up) and any hold put on or finish (a T2 execution and up): from a moment before the move through its call (the pin or the tap for a finish). | Auto |
 | BC-16 | Before a bet, Prize Packing's set shows the studio show, round and round: highlights from other matches around the league (marked Highlights, Replay in place of Live), the two announcers at the studio desk (three-quarters on to the camera, turned to each other, talking with their hands), a commercial break, the desk again, more highlights. A bet cuts it to the match, which opens on its commercials. | Auto (order) · Lab (Studio) · Game |
 | BC-18 | **The cameras.** The main camera is wide and side on to the mat (BC-1). **A hold put on** (in a hold, T2) is watched from a closer camera on the same side: the pair half as big again, the mat filling the floor, the crowd soft in the dark beyond, the referee in the picture when he is near. **The finish** cuts closer still (nearly twice the size): the fight on the mat to the last, the referee down at the shoulders slapping the mat for a pin or in close waving it off at the tap; back to the main camera for the arm raised. **A highlight in the studio show** (BC-16) is seen from a camera on the far side of the mat (everything left for right), closer than the main one. On every close camera the score bar and the play-by-play stay up; the announcers' desk and the front crowd are the main camera's only. | Auto (which camera, every hold on each) · Lab |
@@ -157,10 +160,15 @@ These were read one way to get something on screen; each is a tuner number, a ta
     stretching. `packing` in `js/ui/athlete.js` is the build to tune.
 11. **The second packer's skin** a tone down is new (heads alone told them apart before). Say if both should be the
     same again, or if each body should take its animal's own tone.
-12. **Rounds won** are a mechanism of the broadcast (the round's stats, the desk's word, the round winner's
-    highlights), not of the result: the match is still won by a finish, technical superiority or the points over the
-    whole match. Say if rounds won should decide it.
-13. **Heights and weights** were made up per packer, to suit their animal (the yaks heaviest, the flies lightest).
+12. **Decided: rounds won** are a mechanism of the broadcast (the round's stats, the desk's word, the round winner's
+    highlights), not of the result.
+13. **Decided: weight classes** (PK-7), human sizes; the names follow boxing's and wrestling's, with Super and Ultra
+    heavyweight above Heavyweight.
+14. **Decided: the arm grab** goes round behind, like the waist grab (the sides change).
+15. **Reversals** (PP-13): the tiers read as T1 → T1, T2 → T1, T3 → T2 (a finish reversed lands a hold, never a
+    finish); only the reverser scores. The extra scoring makes for more finishes and fewer decisions on points (of 600
+    matches: decisions 126 → 46, pins 95 → 152, submissions 134 → 175, technical superiority 245 → 227), and the
+    prices were measured again so a packer priced at 70% still wins about 70% (js/content/calibration.js).
 
 ## References
 

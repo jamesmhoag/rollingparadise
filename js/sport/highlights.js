@@ -20,7 +20,7 @@ export const RACES = new Set(['fastcar', 'beast']);
 // Each sport's key moments (docs/HIGHLIGHTS.md, HL-2): kind → its weight (what it does to a game), and whether it is a
 // game's decider (the last word: a finish, the flag, the wire, the final out, the game winner).
 export const KINDS = {
-  packing: { takedown: 2, slam: 4, slamEscape: 4, escape: 3, pin: 6, sub: 6, celebrate: 2 },
+  packing: { takedown: 2, slam: 4, slamEscape: 4, escape: 3, reversal: 4, pin: 6, sub: 6, celebrate: 2 },
   fastcar: { pass: 2, lead: 4, crash: 4, flag: 6 },
   beast: { pass: 2, lead: 4, bump: 2, wire: 6 },
   globall: { goal: 5, header: 5, corner: 2, freekick: 2.5, card: 2.5, miss: 2, steal: 1, last: 3, shootout: 5, celebrate: 2 },
@@ -62,6 +62,7 @@ function packing(bc) {
     const e = b.ex, t0 = Math.max(B[i - 1]?.t ?? b.t, b.t - 2.2), tk = b.t + b.dur * 0.75, react = B[i + 1] ? endOf(B[i + 1]) : endOf(b), side = e.att;
     if (e.res === 'takedown') out.push(mk('packing', 'takedown', { side, t0, tk, t1: react, hold: null }));
     else if (e.res === 'hold' && finishOf(e.hold) === 'pin') out.push(mk('packing', 'slam', { side, t0, tk, t1: react, hold: e.hold })); // (a pin hold goes up through the air and lands)
+    else if (e.res === 'reverse') out.push(mk('packing', 'reversal', { side: 1 - e.att, t0, tk, t1: react, hold: e.revHold || e.hold }));
     else if (e.res === 'escape' && e.depth >= 1) { const slam = e.depth === 1 && finishOf(e.hold) === 'pin'; out.push(mk('packing', slam ? 'slamEscape' : 'escape', { side: 1 - e.att, t0, tk, t1: react, hold: e.hold })); }
     else if (e.res === 'finish') { let n = i + 1; while (n < B.length - 1 && B[n].kind !== 'end') n++; out.push(mk('packing', finishOf(e.hold) === 'pin' ? 'pin' : 'sub', { side: e.att, t0, tk: B[n].t + 0.4, t1: endOf(B[n]), hold: e.hold })); }
   });

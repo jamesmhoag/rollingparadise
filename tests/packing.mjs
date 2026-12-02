@@ -5,7 +5,7 @@ import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
 import { PALETTE, TONES, LADDER, darker, lighter, screen, figure } from '../js/ui/pix.js';
 import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG } from '../js/ui/channels/packing.js';
-import { ANIMALS, PACKERS } from '../js/content/packers.js';
+import { ANIMALS, PACKERS, CLASSES, classOf, rivalsOf } from '../js/content/packers.js';
 import { t } from '../js/text.js';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
@@ -24,7 +24,7 @@ for (const g of K.PARTS) ok(hasPose(`grip:${g}`), `BC-2 a pose for the ${g} grip
 for (const id of K.HOLD_IDS) { ok(hasPose(`hold:${id}`), `BC-2 a pose for the ${id}`); ok(hasPose(`end:${id}`), `BC-2 an end state for the ${id}`); }
 
 // PP-2: always read → every shoot is blocked, attackers alternate, nobody scores
-withRules({ read0: 1, read1: 1, read2: 1, edge: 0 }, () => {
+withRules({ read0: 1, read1: 1, read2: 1, edge: 0, reverse: 0 }, () => {
   const m = K.simulate(11);
   ok(m.ex.every((e) => e.res === 'block'), 'PP-2 a read shoot is blocked');
   ok(m.ex.every((e, i) => i === 0 || e.att !== m.ex[i - 1].att), 'PP-2 after a block the other packer attacks');
@@ -41,15 +41,33 @@ withRules({ read0: 0, read1: 0, read2: 0, edge: 0 }, () => {
   }
 });
 // PP-4: missed at neutral, read from the grip → the takedown scores for the attacker, the escape scores the grip's points for the attacker, and the escaper attacks next
-withRules({ read0: 0, read1: 1, read2: 1, edge: 0, techLead: 0 }, () => {
+withRules({ read0: 0, read1: 1, read2: 1, edge: 0, techLead: 0, reverse: 0 }, () => {
   const m = K.simulate(5), [a, b, c] = m.ex;
   ok(a.res === 'takedown' && a.pts === T.ptsTakedown && b.res === 'escape' && b.pts === T.ptsHold, 'PP-4 the takedown scores for the attacker; an escape from a grip scores the grip\'s points for the attacker');
   ok(c.att === 1 - b.att && c.depth === 0, 'PP-4 the escaper attacks next, from neutral');
   ok(m.score[0] + m.score[1] === m.ex.filter((e) => e.res === 'takedown' || e.res === 'hold' || e.res === 'escape').reduce((s, e) => s + e.pts, 0), 'PP-4 the score is the sum of takedowns, holds put on and escapes');
 });
-withRules({ read0: 0, read1: 0, read2: 1, edge: 0, techLead: 0 }, () => {
+withRules({ read0: 0, read1: 0, read2: 1, edge: 0, techLead: 0, reverse: 0 }, () => {
   const m = K.simulate(9); ok(m.ex[1].res === 'hold' && m.ex[1].pts === T.ptsHoldOn && m.ex[2].res === 'escape' && m.ex[2].pts === T.ptsDanger && m.ex[0].att === m.ex[1].att && m.ex[0].pts === T.ptsTakedown, 'PP-4 the hold put on scores on top of the takedown; an escape from a hold scores the danger points');
 });
+// PP-13: reversals. A right read breaks out through one of the three other parts; through the part opposite the one
+// attacked (head against waist, arm against leg) it is a reversal: from a grab or a hold going on, into the
+// reverser's grip (T1) of that part; from a finish going on, into the hold that grip makes on the part worked (T2).
+// The reverser scores as that takedown is (2, or 2 + 2); the reversed packer defends next, with the usual chances.
+{ let seen = [0, 0, 0];
+  for (let seed = 1; seed < 400; seed++) { const m = K.simulate(seed); let sc = [0, 0];
+    m.ex.forEach((e, i) => { if (e.pts) sc[K.scorerOf(e)] += e.pts; if (e.res !== 'reverse') return; seen[e.depth]++;
+      const def = 1 - e.att, nx = m.ex[i + 1];
+      ok(e.guard === e.move && e.route === K.OPPOSITE[e.move], 'PP-13 a reversal is a right read, broken out through the opposite part');
+      ok(e.rev === (e.depth === 2 ? 2 : 1) && (e.rev === 1 ? e.revHold === null : e.revHold === K.holdAt(e.route, e.move)), 'PP-13 T1 and T2 reverse into a grip, T3 into a hold');
+      ok(e.pts === T.ptsTakedown + (e.rev === 2 ? T.ptsHoldOn : 0), 'PP-13 a reversal scores as the takedown it lands');
+      if (nx && nx.r === e.r && nx.res !== 'bell') ok(nx.att === def && nx.depth === e.rev && nx.grip === e.route && (e.rev === 1 || nx.hold === e.revHold), 'PP-13 the reverser attacks next, from where the reversal put them'); });
+    ok(sc[0] === m.score[0] && sc[1] === m.score[1], 'PP-13 the score is every shoot\'s points to whoever scored them'); }
+  ok(seen.every((n) => n > 10), `PP-13 reversals at every tier (${seen})`);
+  for (let seed = 1; seed < 300; seed++) for (const e of K.simulate(seed).ex) if (e.guard === e.move && e.res !== 'reverse' && e.res !== 'bell') ok(e.route !== K.OPPOSITE[e.move] && e.route !== e.move, 'PP-13 the other two ways out are a block or an escape');
+  withRules({ reverse: 0 }, () => { let n = 0; for (let seed = 1; seed < 100; seed++) n += K.simulate(seed).ex.filter((e) => e.res === 'reverse').length; ok(n === 0, 'PP-13 reversals off at 0'); });
+  let reads = 0, revs = 0; for (let seed = 1; seed < 400; seed++) for (const e of K.simulate(seed).ex) if (e.guard === e.move) { reads++; revs += e.res === 'reverse'; }
+  ok(revs / reads > 0.25 && revs / reads < 0.42, `PP-13 about one right read in three is a reversal (${(revs / reads * 100).toFixed(0)}%)`); }
 // PP-7: a lead of the margin ends it
 withRules({ read0: 0, read1: 0.5, read2: 1, techLead: 6, edge: 0 }, () => {
   let seen = 0; for (let seed = 1; seed < 60; seed++) { const m = K.simulate(seed); if (m.end === 'tech') { seen++; ok(Math.abs(m.score[0] - m.score[1]) >= 6 && m.score[m.winner] > m.score[1 - m.winner], 'PP-7 technical superiority goes to the leader'); } }
@@ -64,7 +82,7 @@ ok(JSON.stringify(K.simulate(1234, [0.3, -0.3])) === JSON.stringify(K.simulate(1
   ok(Math.abs(fav / N - 0.7) < 0.05, `PP-9 the favourite at 70% wins about 70% (${(fav / N * 100).toFixed(1)}%)`); }
 // a sensible spread of endings on the shipped numbers (not every match a pin, not none)
 { const end = { pin: 0, sub: 0, tech: 0, decision: 0 }; for (let i = 0; i < 600; i++) end[K.simulate(i * 31 + 7).end]++;
-  ok(end.pin > 30 && end.sub > 30 && end.pin + end.sub < 480 && end.decision > 60, `endings spread: ${JSON.stringify(end)}`); }
+  ok(end.pin > 30 && end.sub > 30 && end.pin + end.sub < 480 && end.decision > 30, `endings spread: ${JSON.stringify(end)}`); }
 
 // PK-1: twelve animals, every one with packers of its own; every packer one animal, named to fit the overlay
 ok(ANIMALS.length === 12 && ANIMALS.every((a) => !t(`packing.animal.${a}`).startsWith('packing.')), 'PK-1 twelve animals, each named');
@@ -81,6 +99,11 @@ ok(B[0].kind === 'ad' && B[1].kind === 'pre' && B[1].clock[0] === T.roundClock &
 ok(B[2].kind === 'intro' && B[2].w === 0 && B[3].kind === 'intro' && B[3].w === 1, 'BC-19 a close-up of each packer with their card, before the walk out');
 ok(B[4].kind === 'walk' && B[5].kind === 'shake' && B[6].kind === 'ready' && B[6].pose === 'apart' && B[7].kind === 'engage' && B[7].pose === 'stance', 'BC-4 then the walk out, the handshake, back off into the crouch apart, and close in');
 ok(PACKERS.every((p) => p.h >= 60 && p.h <= 80 && p.lb >= 120 && p.lb <= 300), 'BC-19 every packer has a height and a weight');
+// PK-7: weight classes: every packer in one by their weight, each class an even number with no animal twice, and every
+// packer with rivals in their class
+ok(CLASSES.length === 5 && CLASSES.every((c, i) => !t(`packing.class.${c.id}`).startsWith('packing.') && (i === 0 || c.max > CLASSES[i - 1].max)), 'PK-7 five weight classes, named, lightest first');
+for (const c of CLASSES) { const in_ = PACKERS.filter((p) => classOf(p) === c.id); ok(in_.length >= 2 && in_.length % 2 === 0 && new Set(in_.map((p) => p.animal)).size === in_.length, `PK-7 the ${c.id} class: an even number, no animal twice (${in_.length})`); }
+ok(PACKERS.every((p) => rivalsOf(p).length >= 1 && rivalsOf(p).every((x) => classOf(x) === classOf(p) && x.animal !== p.animal)), 'PK-7 every packer has rivals of their own class and another animal');
 // BC-17: every break (a block, an escape from a grip or a hold) shows the grab or the hold first, then breaks with
 // the momentum: across to the far side (the sides change) or out its own side, as BREAK_ACROSS says; and BREAK_ACROSS
 // agrees with the drawings: standing, the way the escaper faces; lying, the side their head is on; up over the
@@ -100,13 +123,13 @@ for (let s = 1; s < 60; s++) for (const b of K.broadcast(K.simulate(s * 29)).bea
       const R = b.rs, n = bb.findIndex((x, j) => j > i && x.kind === 'ad');
       ok(bb[i - 1].kind === 'corner' && bb[i + 1].kind === 'rounddesk' && bb.slice(i + 2, n).every((x) => x.kind === 'replay'), 'BC-19 stats, the desk, replays, then the commercials');
       ok(R.winner == null ? R.pts[0] === R.pts[1] : R.pts[R.winner] >= R.pts[1 - R.winner], 'BC-19 the round goes to whoever scored more in it');
-      for (const x of bb.slice(i + 2, n)) ok(x.src[1] <= b.t && x.src[0] < x.src[1] && bb.some((m) => m.kind === 'move' && m.t >= x.src[0] && m.t < x.src[1] && m.ex.r === R.r && (m.ex.res === 'escape' || m.ex.res === 'block' ? 1 - m.ex.att : m.ex.att) === R.winner), 'BC-19 a replay is of the round winner in that round');
+      for (const x of bb.slice(i + 2, n)) ok(x.src[1] <= b.t && x.src[0] < x.src[1] && bb.some((m) => m.kind === 'move' && m.t >= x.src[0] && m.t < x.src[1] && m.ex.r === R.r && (m.ex.res === 'escape' || m.ex.res === 'block' || m.ex.res === 'reverse' ? 1 - m.ex.att : m.ex.att) === R.winner), 'BC-19 a replay is of the round winner in that round');
     });
     ok(rounds.reduce((a, R) => a + R.pts[0] + R.pts[1], 0) === bc.match.score[0] + bc.match.score[1], 'BC-19 the rounds add up to the match');
   }
   ok(seen > 10, 'BC-19 round breaks seen'); }
 // BC-15: the highlights: every T2 escape or better and every T2 execution or better, and nothing else
-for (let s = 1; s < 20; s++) { const bb = K.broadcast(K.simulate(s * 17)), hl = K.highlights(bb), want = bb.beats.filter((b) => b.kind === 'move' && b.ex && ((b.ex.res === 'escape' && b.ex.depth >= 1) || (b.ex.res === 'hold' && b.ex.depth === 1) || b.ex.res === 'finish'));
+for (let s = 1; s < 20; s++) { const bb = K.broadcast(K.simulate(s * 17)), hl = K.highlights(bb), want = bb.beats.filter((b) => b.kind === 'move' && b.ex && (((b.ex.res === 'escape' || b.ex.res === 'reverse') && b.ex.depth >= 1) || (b.ex.res === 'hold' && b.ex.depth === 1) || b.ex.res === 'finish'));
   ok(hl.length === want.length && hl.every((c, n) => c.ex === want[n].ex && c.t0 < want[n].t && c.t1 > want[n].t + want[n].dur), 'BC-15 a highlight for each T2+ escape or execution, around its move'); }
 // BC-16: before a bet: highlights, the desk, a commercial break, the desk, highlights, and round again
 { const st = studioChannel(99), kinds = st.segs.map((g) => g.kind).join(' ');
@@ -131,8 +154,9 @@ ok(B.every((b, i) => i === 0 || Math.abs(b.t - (B[i - 1].t + B[i - 1].dur)) < 1e
   ok(lo < T.holdMin && hi > T.holdMin * 2 && distinct > holds.length * 0.8 && hi <= T.holdMax + 1e-9, `BC-6 the wriggle varies (${lo.toFixed(2)}–${hi.toFixed(2)}s, ${distinct} lengths)`); }
 // BC-10: every shoot is called by name; the clock runs down a shoot at a time within a round
 { const moves = B.filter((b) => b.kind === 'move' && b.ex);
-  ok(moves.every((b) => ['tv.call.executes', 'tv.call.puts', 'tv.call.escapes', 'tv.call.blocks', 'tv.call.works'].includes(b.call?.key)), 'BC-10 every shoot is called');
+  ok(moves.every((b) => ['tv.call.executes', 'tv.call.puts', 'tv.call.escapes', 'tv.call.blocks', 'tv.call.works', 'tv.call.reverses', 'tv.call.reversesHold'].includes(b.call?.key)), 'BC-10 every shoot is called');
   for (const b of moves) { const e = b.ex;
+    if (e.res === 'reverse') { ok(b.call.w === 1 - e.att && (e.rev === 2 ? b.call.hold === e.revHold : b.call.move === K.PARTS[e.route]), 'BC-21 a reversal names the reverser and the grip or hold they reverse into'); continue; }
     if (e.depth === 0 && e.res === 'takedown') ok(b.call.move === K.PARTS[e.move], 'BC-10 a takedown names the grab');
     if (e.depth === 1) ok(b.call.hold === e.hold, 'BC-10 a hold, put on or escaped, is named');
     if (e.depth === 2) ok(b.call.part === K.PARTS[e.move], 'BC-10 the part worked for the finish is named'); }
@@ -166,7 +190,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   const run = R.newRun('hustler', 'standard', 77); run.phase = 'floor'; R.enterFloor(run, 1); run.purse = 100000;
   const ev = run.fs.book.events.find((e) => e.sport === 'packing') || Object.assign(run.fs.book.events[0], { sport: 'packing' });
   ok(R.tvGame('packing') && !R.tvGame('gridiron'), 'TV-8 only Prize Packing has a game on the TV so far');
-  if (ev.field[0].animal) ok(ev.field.every((x) => PACKERS.some((p) => p.name === x.name && p.animal === x.animal)) && ev.field[0].animal !== ev.field[1].animal, 'PK-2 a match is two packers of the roster, of different animals');
+  if (ev.field[0].animal) ok(ev.field.every((x) => PACKERS.some((p) => p.name === x.name && p.animal === x.animal)) && ev.field[0].animal !== ev.field[1].animal && classOf(PACKERS.find((p) => p.name === ev.field[0].name)) === classOf(PACKERS.find((p) => p.name === ev.field[1].name)), 'PK-2 a match is two packers of the roster, of different animals, of one weight class');
   ok(R.placeBet(run, ev.key, 0, run.fs.book.min) && ev.match && ev.match.on > 0, 'TV-3 a bet turns the match on');
   ok(ev.match.records.length === 2 && ev.match.records.every((r, i) => r.join() === R.packerRecord(ev.field[i].name).join()), 'PK-3 the match keeps both lifetime records as they stood');
   ok(K.simulate(ev.match.seed, ev.match.s).winner === ev.match.winner, 'PP-8 the stored match replays from its seed');

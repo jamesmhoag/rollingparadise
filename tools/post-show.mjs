@@ -14,7 +14,7 @@ import { liveGame } from '../js/ui/channels/index.js';
 const two = () => [0, 1].map((i) => ({ name: `side ${i}`, p: 0.5, team: i, club: i }));
 const lean = (sport, m) => { const { ev: _plays, ...rest } = m; return { kind: sport, ...rest }; };
 const EVS = {
-  packing: (s) => { const f = [PACKERS[0], PACKERS[3]].map((x) => ({ ...x, p: 0.5 })); return { field: f, match: { ...P.script(s, f), records: [[1, 2], [3, 4]], streaks: [0, 0] } }; },
+  packing: (s) => { const f = [PACKERS[0], PACKERS[4]].map((x) => ({ ...x, p: 0.5 })); return { field: f, match: { ...P.script(s, f), records: [[1, 2], [3, 4]], streaks: [0, 0] } }; },
   globall: (s) => { const f = two(); return { field: f, match: lean('globall', G.script(s, f)) }; },
   kickball: (s) => { const f = two(); return { field: f, match: lean('kickball', KB.script(s, f)) }; },
   dribblehoops: (s) => { const f = two(); return { field: f, match: lean('dribblehoops', DH.script(s, f, true)) }; },

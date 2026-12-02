@@ -21,6 +21,10 @@ import { ANIMALS } from '../content/packers.js';
 // the four parts: each depth is a guess between them (text: `packing.part.<id>`, the grab `packing.move.<id>`, the
 // defense at neutral `packing.guard.<id>`)
 export const PARTS = ['waist', 'leg', 'head', 'arm'];
+// each part's opposite, the one a move is turned with: head against the waist, arm against the leg (by index)
+export const OPPOSITE = [2, 3, 0, 1];
+// who a shoot's points went to: the reverser on a reversal, the attacker otherwise
+export const scorerOf = (e) => (e.res === 'reverse' ? 1 - e.att : e.att);
 // the holds: from each grip, going for each part → [id, how it finishes: 'pin' or 'sub' (a submission)] (text:
 // `packing.hold.<id>`)
 export const HOLDS = {
@@ -45,7 +49,7 @@ export const readChance = (depth, gap) => clamp(P()[`read${Math.min(depth, 2)}`]
 // A packer's strength from their chance to win: 0 at evens, ±1 at certain. The match is played, not drawn, so the
 // strength is the one at which the packer wins about that often when matches are played (measured at the stock reads
 // and edge: [chance, strength] points, a straight line between them).
-const WINS_AT = [[0.5, 0], [0.549, 0.05], [0.61, 0.1], [0.662, 0.15], [0.71, 0.2], [0.795, 0.3], [0.86, 0.4], [0.953, 0.6], [0.987, 0.8], [1, 1]];
+const WINS_AT = [[0.5, 0], [0.549, 0.05], [0.58, 0.1], [0.617, 0.15], [0.658, 0.2], [0.728, 0.3], [0.789, 0.4], [0.887, 0.6], [0.949, 0.8], [0.988, 1], [1, 1.2]]; // (measured with reversals on)
 export const strengthOf = (p) => { const q = clamp(Math.abs(p - 0.5) + 0.5, 0.5, 1), k = Math.max(1, WINS_AT.findIndex(([w]) => w >= q)), [w0, s0] = WINS_AT[k - 1], [w1, s1] = WINS_AT[k]; return Math.sign(p - 0.5) * (s0 + ((s1 - s0) * (q - w0)) / (w1 - w0)); };
 
 // One match from a seed. s: both packers' strengths. → { ex: [the exchanges], score, winner, end, tie, first }, end
@@ -64,7 +68,16 @@ export function simulate(seed, s = [0, 0]) {
       const guard = rng.chance(readChance(depth, s[def] - s[att])) ? move : rng.pick(all.filter((m) => m !== move));
       const e = { r, i, att, depth, grip, hold: depth === 1 ? holdAt(grip, move) : hold, move, guard, res: '', pts: 0 };
       if (guard === move) {
-        if (depth === 0) e.res = 'block';
+        // read right: the defender breaks out through one of the three other parts (by their taste). Through the part
+        // opposite the one attacked, it is a reversal: the defender turns the move into their own, a grip (from a grab
+        // or a hold going on: T1) or a hold (from a finish going on: T2, the hold their grip makes on the part worked),
+        // scored as that takedown is; the other way, a block or an escape as ever. The reversed packer gets the usual
+        // chance to escape it (or reverse it back) on the next shoot.
+        const route = rng.weighted(all.filter((m) => m !== move), (m) => taste[def][depth][m] * (m === OPPOSITE[move] ? T.reverse ?? 1 : 1)); e.route = route;
+        if (route === OPPOSITE[move]) {
+          e.res = 'reverse'; e.rev = depth === 2 ? 2 : 1; grip = route; hold = e.rev === 2 ? holdAt(route, move) : null; depth = e.rev; e.revHold = hold;
+          e.pts = movePoints('takedown') + (e.rev === 2 ? movePoints('hold') : 0); scoreFor(def, e.pts);
+        } else if (depth === 0) e.res = 'block';
         else { e.res = 'escape'; e.pts = escapePoints(depth); scoreFor(att, e.pts); depth = 0; grip = -1; hold = null; }
         att = def;
       } else if (depth === 0) { e.res = 'takedown'; depth = 1; grip = move; e.pts = movePoints('takedown'); scoreFor(att, e.pts); }
@@ -92,15 +105,15 @@ export function simulate(seed, s = [0, 0]) {
 // The ladder, each a longer price than the one before: to win; to win by a finish (a pin or a submission); to win by a
 // finish in a named round. A ticket comes in only if every part does.
 // Each round's own result: who won it (more points in it; level, the last to score in it; nobody scoring, nobody) and
-// what each packer did in it: points, takedowns, holds put on, escapes. A mechanism of the match, for the broadcast
+// what each packer did in it: points, takedowns, holds put on, escapes, reversals. A mechanism of the match, for the broadcast
 // (the round's stats, the desk's word on it, the round winner's highlights); the match itself is still won on the
 // whole (the finish, or the points). → [{ r, pts, td, holds, esc, winner }], one a round they wrestled
 export function roundsOf(m) {
   const out = [];
   for (const e of m.ex) {
-    const R = out[e.r] || (out[e.r] = { r: e.r, pts: [0, 0], td: [0, 0], holds: [0, 0], esc: [0, 0], last: null, winner: null });
-    if (e.pts) { R.pts[e.att] += e.pts; R.last = e.att; }
-    if (e.res === 'takedown') R.td[e.att]++; else if (e.res === 'hold') R.holds[e.att]++; else if (e.res === 'escape') R.esc[1 - e.att]++;
+    const R = out[e.r] || (out[e.r] = { r: e.r, pts: [0, 0], td: [0, 0], holds: [0, 0], esc: [0, 0], rev: [0, 0], last: null, winner: null });
+    if (e.pts) { R.pts[scorerOf(e)] += e.pts; R.last = scorerOf(e); }
+    if (e.res === 'takedown') R.td[e.att]++; else if (e.res === 'hold') R.holds[e.att]++; else if (e.res === 'escape') R.esc[1 - e.att]++; else if (e.res === 'reverse') R.rev[1 - e.att]++;
   }
   for (const R of out) if (R) R.winner = R.pts[0] !== R.pts[1] ? (R.pts[0] > R.pts[1] ? 0 : 1) : R.last;
   return out.filter(Boolean);
@@ -232,8 +245,8 @@ export function broadcast(m) {
     add('rounddesk', 6, { scene: 'desk', rs: R, total: score.slice(), hype: 0.2 });
     if (R.winner == null) return;
     // (the winner's moves in it, the best first: a finish, a hold, an escape from a hold, a takedown, an escape, a block)
-    const did = (x) => (x.e.res === 'escape' || x.e.res === 'block' ? 1 - x.e.att : x.e.att) === R.winner;
-    const worth = (x) => ({ hold: 5, takedown: 3, escape: x.e.depth >= 2 ? 4 : 2, block: 1 }[x.e.res] ?? 0);
+    const did = (x) => (x.e.res === 'escape' || x.e.res === 'block' || x.e.res === 'reverse' ? 1 - x.e.att : x.e.att) === R.winner;
+    const worth = (x) => ({ reverse: 5, hold: 5, takedown: 3, escape: x.e.depth >= 2 ? 4 : 2, block: 1 }[x.e.res] ?? 0);
     const best = moves.filter((x) => x.e.r === n && did(x) && worth(x) > 0).sort((p, q) => worth(q) - worth(p) || p.b.t - q.b.t).slice(0, 2).sort((p, q) => p.b.t - q.b.t);
     for (const x of best) { const t0 = Math.max(x.prev.t, x.b.t - 1.6), t1 = x.after.t + x.after.dur; add('replay', t1 - t0, { scene: 'replay', src: [t0, t1], rs: R }); }
   };
@@ -248,8 +261,9 @@ export function broadcast(m) {
     add('idle', wriggle(), { pose: here, att: e.att, hype, clock: [c0, mid] });
     // the move, and its call: a grab blocked or taken down, a hold escaped or put on, a part worked for the finish
     const brk = e.res === 'block' || (e.res === 'escape' && e.depth > 0), across = brk && BREAK_ACROSS.has(breakKey(e));
-    const next = brk ? (across ? 'escapeX' : 'escape') : e.res === 'escape' ? 'escape' : e.res === 'takedown' ? `grip:${part}` : e.res === 'hold' ? `hold:${e.hold}` : `end:${e.hold}`;
-    const said = e.depth === 2 ? { key: 'tv.call.works', w: e.att, part }
+    const rev = e.res === 'reverse', next = rev ? (e.rev === 2 ? `hold:${e.revHold}` : `grip:${PARTS[e.route]}`) : brk ? (across ? 'escapeX' : 'escape') : e.res === 'escape' ? 'escape' : e.res === 'takedown' ? `grip:${part}` : e.res === 'hold' ? `hold:${e.hold}` : `end:${e.hold}`;
+    const said = rev ? (e.rev === 2 ? { key: 'tv.call.reversesHold', w: def, w2: e.att, hold: e.revHold } : { key: 'tv.call.reverses', w: def, w2: e.att, move: PARTS[e.route] })
+      : e.depth === 2 ? { key: 'tv.call.works', w: e.att, part }
       : e.res === 'block' ? { key: 'tv.call.blocks', w: def, guard: PARTS[e.guard] }
       : e.depth === 0 ? { key: 'tv.call.executes', w: e.att, move: part }
       : { key: e.res === 'escape' ? 'tv.call.escapes' : 'tv.call.puts', w: e.res === 'escape' ? def : e.att, hold: e.hold };
@@ -258,7 +272,10 @@ export function broadcast(m) {
     // break out, across to the far side or out their own side (BREAK_ACROSS)
     const fought = brk, lands = e.res === 'escape' && e.depth === 1 && finishOf(e.hold) === 'pin';
     const prev = beats.at(-1);
-    const mv = add('move', (slam ? 1.1 : lands ? 2.2 : e.res === 'block' ? 1.3 : fought ? 1.8 : 0.5) + rng.next() * 0.35, { swap: (e.res === 'takedown' && (PARTS[e.move] === 'waist' || PARTS[e.move] === 'arm')) || across ? !swap : swap, pose: next, att: e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
+    // (a reversal: the move goes on, then the defender turns it, coming round into their own grip or hold: the sides
+    // kept, unless their grip goes round behind)
+    const behind = (p) => p === 'waist' || p === 'arm', turns = rev ? e.rev === 1 && behind(PARTS[e.route]) : (e.res === 'takedown' && behind(part)) || across;
+    const mv = add('move', (rev ? 1.9 + (e.depth === 1 && finishOf(e.hold) === 'pin' ? 0.4 : 0) : slam ? 1.1 : lands ? 2.2 : e.res === 'block' ? 1.3 : fought ? 1.8 : 0.5) + rng.next() * 0.35, { swap: turns ? !swap : swap, pose: next, att: rev ? def : e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
     clock = c1; moves.push({ e, b: mv, prev, get after() { return beats[beats.indexOf(mv) + 1] || mv; } });
     if (e.res === 'block') {
       // the break: the blocker shoves off, they settle into the crouch apart, and close in again
@@ -267,6 +284,9 @@ export function broadcast(m) {
       score[e.att] += e.pts;
       add('react', 1.8 + rng.next() * 0.7, { pose: 'apart', att: def, ref: 'escape', pts: e.pts, w: e.att, hype: 0.85, cx: drift(10), clock: [c1, c1],
         ...(e.depth === 2 ? { call: { key: 'tv.call.slips', w: def, part } } : {}) }); engage();
+    } else if (rev) { // the reverser scores as the takedown they landed (a grip, or a hold)
+      score[def] += e.pts;
+      add('react', 1.3 + rng.next() * 0.6, { ref: e.rev === 2 ? 'danger' : 'takedown', pts: e.pts, w: def, hype: 0.9, clock: [c1, c1] });
     } else if (e.res === 'finish') { // the end state of the hold, fought to the last: the shoulders down, or the tap
       const pin = finishOf(e.hold) === 'pin';
       add('endfight', 2.4 + rng.next() * 1.6, { ref: pin ? 'down' : 'close', hype: 1, clock: [c1, c1] });
@@ -287,9 +307,9 @@ export function broadcast(m) {
   return { beats, total: t / (T.pace || 1), match: m, cast };
 }
 
-// The highlights of a broadcast: any escape from a grip or a hold (T2 and up), any hold put on and any finish (a T2
+// The highlights of a broadcast: any escape or reversal from a grip or a hold (T2 and up), any hold put on and any finish (a T2
 // execution and up). Each a clip [t0, t1]: a moment before the move, through the call after it (the pin or the tap).
-export const isHighlight = (e) => !!e && ((e.res === 'escape' && e.depth >= 1) || (e.res === 'hold' && e.depth === 1) || e.res === 'finish');
+export const isHighlight = (e) => !!e && (((e.res === 'escape' || e.res === 'reverse') && e.depth >= 1) || (e.res === 'hold' && e.depth === 1) || e.res === 'finish');
 export function highlights(bc) {
   const B = bc.beats, out = [];
   B.forEach((b, i) => {

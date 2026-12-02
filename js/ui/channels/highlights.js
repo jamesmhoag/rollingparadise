@@ -23,7 +23,7 @@ import { DRIVERS } from '../../content/drivers.js';
 import { CLUBS } from '../../content/clubs.js';
 import { TEAMS } from '../../content/teams.js';
 import { HOOPS } from '../../content/hoopteams.js';
-import { ANIMALS, PACKERS } from '../../content/packers.js';
+import { ANIMALS, PACKERS, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
 import { statsOf } from '../../sport/stats.js';
@@ -188,7 +188,7 @@ export function matchSeg(rec, tag = null) {
 // the seed draws, FastCar on the day's track), played from the seed. → a rec, as recOf() gives for the Book's games
 export function leagueRec(sport, seed, track = null, side = null) {
   const rng = new RNG(seed >>> 0), pair = (n) => { const a = side ?? rng.int(n); return [a, (a + 1 + rng.int(n - 1)) % n]; }, key = `${sport}:league:${seed >>> 0}`;
-  if (sport === 'packing') { let [a, b] = pair(PACKERS.length); while (PACKERS[a].animal === PACKERS[b].animal) b = (b + 1) % PACKERS.length; const two = [PACKERS[a], PACKERS[b]];
+  if (sport === 'packing') { const [a] = pair(PACKERS.length), rv = rivalsOf(PACKERS[a]), two = [PACKERS[a], rv[rng.int(rv.length)]]; // (a pair of one weight class)
     return { sport, key, match: pkScript(seed, two.map((x) => ({ ...x, p: 0.5 }))), who: { names: two.map((x) => x.name), animals: two.map((x) => x.animal), records: two.map((x) => [x.w, x.l]), streaks: two.map((x) => x.s) } }; }
   if (sport === 'globall') { const c = pair(CLUBS.length); return { sport, key, match: GL.script(seed, c.map((club) => ({ p: 0.5, club }))), who: { clubs: c } }; }
   if (sport === 'kickball') { const c = pair(TEAMS.length); return { sport, key, match: KB.script(seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
