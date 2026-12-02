@@ -48,6 +48,16 @@ for (const sp of HL.SPORTS) for (const s of SEEDS[sp]) {
   const secs = rc.clips.reduce((n, m) => n + HL.replaySecs(m), 0); ok(secs <= HL.RECAP_SECS + 30, `HL-5 ${sp} ${s}: the recap runs ${secs.toFixed(0)}s`);
   const ks = rc.clips.map((m, i) => (m.kind === 'k' ? i : -1)).filter((i) => i >= 0); ok(ks.every((i, n) => n === 0 || i === ks[n - 1] + 1), `HL-5 ${sp} ${s}: strikeouts cut together`);
   const rest = rc.clips.filter((m) => m.kind !== 'k'); ok(rest.every((m, i) => i === 0 || rest[i - 1].tk <= m.tk), `HL-5 ${sp} ${s}: the recap in the order it happened`);
+  // HL-10: the match highlights: every highlight in order (plays that run into each other one stretch, never two
+  // overlapping), inside the time; every scoring play in it when it fits; only scoring plays slowed, a few at most
+  const mr = HL.matchReelOf(sp, show, ms);
+  ok(mr.clips.every((c, i) => i === 0 || mr.clips[i - 1].live[1] <= c.live[0] + 1e-9), `HL-10 ${sp} ${s}: in order, none overlapping`);
+  ok(mr.secs <= HL.MATCH_SECS + 1e-6 || mr.clips.every((c) => c.ms.every((m) => m.kind === 'celebrate' || m.kind === 'last' || HL.DECIDERS.has(m.kind) || m.tags.includes('decider'))), `HL-10 ${sp} ${s}: inside its time (${mr.secs.toFixed(0)}s)`);
+  ok(mr.clips.every((c) => !c.slow || HL.isScoring(c.m)) && mr.clips.filter((c) => c.slow).length <= HL.MATCH_SLOW, `HL-10 ${sp} ${s}: only the bigger scoring plays slowed`);
+  const inReel = new Set(mr.clips.flatMap((c) => c.ms));
+  if (ms.reduce((n, m) => n + HL.replaySecs(m), 0) <= HL.MATCH_SECS * 0.8) ok(ms.every((m) => inReel.has(m)), `HL-10 ${sp} ${s}: every highlight, when they fit`);
+  ok(ms.filter((m) => HL.isScoring(m) && m.w >= 5).every((m) => inReel.has(m)) || mr.secs > HL.MATCH_SECS * 0.9, `HL-10 ${sp} ${s}: the big scoring plays all in`);
+  ok(ms.filter(HL.isScoring).length === 0 || mr.clips.some((c) => c.slow), `HL-10 ${sp} ${s}: a scoring play slowed`);
 }
 const WANT = { packing: ['takedown', 'slamEscape'], globall: ['goal', 'corner', 'steal', 'celebrate'], kickball: ['dinger', 'score', 'dp', 'k'], dribblehoops: ['dunk', 'three', 'steal', 'break', 'last'], fastcar: ['pass', 'lead', 'flag'], beast: ['pass', 'wire'] };
 for (const [sp, ks] of Object.entries(WANT)) for (const k of ks) ok(seen[sp]?.has(k), `HL-2 ${sp}: ${k} is marked in the games played`);
@@ -75,7 +85,7 @@ HL.clearLegacy();
 // HL-8: the post-game show: once the game is over, commercials, the open, the desk (the result, the story), the game's
 // replays, then round and round the day's results and highlights, the legacy reel and the montage; every part draws
 const { liveGame, recOf, POST_AFTER, beforeBet } = await import('../js/ui/channels/index.js');
-const { withMontage, legacyMontage } = await import('../js/ui/channels/highlights.js');
+const { withHighlights, legacyMontage, matchSeg } = await import('../js/ui/channels/highlights.js');
 const { evOf } = await import('../tools/post-show.mjs');
 const day = [evOf('kickball', 8, 20), evOf('packing', 14, 21), evOf('beast', 5, 22)];
 for (const sp of HL.SPORTS) {
@@ -87,21 +97,36 @@ for (const sp of HL.SPORTS) {
   const post = ch.post; ok(!threw && post, `HL-8 ${sp}: the post-game show comes on after the game (${threw?.stack?.split('\n').slice(0, 3).join(' ')})`);
   if (!post) continue;
   const kinds = post.segs.map((g) => g.kind).join(' ');
-  ok(/^ad open desk desk (clip )+.*desk ad (bumper )?desk results/.test(kinds), `HL-8 ${sp}: the running order (${kinds})`);
+  ok(/^ad open desk desk title (clip |desk )+final desk ad (bumper )?desk results/.test(kinds), `HL-8 ${sp}: the running order (${kinds})`);
   ok(post.segs.slice(0, post.segs.findIndex((x) => x.kind === 'results')).filter((g) => g.kind === 'clip').length >= 2, `HL-8 ${sp}: the game's replays before the day's`);
   ok(post.rows.length === run.fs.book.events.length, `HL-8 ${sp}: the day's results, every finished game`);
   for (const g of post.segs) for (const k of [0.1, 0.6, 0.95]) { try { ch.draw(scr, ch.total + POST_AFTER + g.t + g.dur * k); } catch (e) { threw = e; } }
   ok(!threw, `HL-8 ${sp}: every part of the show draws (${threw?.stack?.split('\n').slice(0, 3).join(' ')})`);
   ok(post.length > 60 && post.total === Infinity, `HL-8 ${sp}: round and round`);
 }
-// HL-7: the legacy montage after a studio show's commercials (with something kept), and none with nothing kept
+// HL-7 / HL-11: before the bet, every sport's show (its studio, FastCar's qualifying, Beast Racing's paddock) comes back
+// from its commercials on the legacy montage (with something kept) and a game's match highlights, cycling through
+// the games, then the show again where it left off; with nothing kept, no montage
 ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to the legacy reel');
 { const mont = legacyMontage('packing'); ok(mont && mont.shots.length >= 1, 'HL-7 a montage from the legacy reel');
-  const fakeShow = { total: Infinity, segs: [{ kind: 'hl', t: 0, dur: 5 }, { kind: 'ad', t: 5, dur: 4 }, { kind: 'talk', t: 9, dur: 3 }], draw() {} };
-  const w = withMontage(fakeShow, 'packing'); ok(w.segs.map((g) => g.kind).join(' ') === 'hl ad bumper talk', 'HL-7 back from the commercials on the montage');
   const scr = screen(TV_W, TV_H); let threw = null; try { for (let s = 0; s < mont.dur; s += 0.4) mont.draw(scr, s, s); } catch (e) { threw = e; } ok(!threw, `HL-7 the montage draws (${threw?.message})`);
-  HL.clearLegacy(); ok(withMontage(fakeShow, 'packing') === fakeShow, 'HL-7 nothing kept, no montage');
-  ok(typeof beforeBet === 'function', 'HL-7 the studio shows go through it'); }
+  const drawn = []; const fakeShow = { total: Infinity, segs: [{ kind: 'hl', t: 0, dur: 5 }, { kind: 'ad', t: 5, dur: 4 }, { kind: 'talk', t: 9, dur: 3 }], draw(scr, sec) { drawn.push(sec); } };
+  const games = [evOf('kickball', 8, 30), evOf('packing', 14, 31)].map(recOf);
+  const w = withHighlights(fakeShow, 'packing', games), plan = w.plan(400).map(([k]) => k).join(' ');
+  ok(/^show bumper match show bumper match show/.test(plan), `HL-11 back from the commercials on the montage, then a game's highlights (${plan})`);
+  const m1 = w.plan(400).filter(([k]) => k === 'match').map(([, x]) => x);
+  ok(w.advance(m1[0] + 1).pieces[w.advance(m1[0] + 1).i].rec.key !== w.advance(m1[1] + 1).pieces[w.advance(m1[1] + 1).i].rec.key, 'HL-11 the games cycle');
+  const at = w.plan(400).find(([k], i, all) => k === 'show' && i > 0)[1]; drawn.length = 0; w.draw(scr, at + 0.5); ok(drawn[0] >= 9 && drawn[0] < 10.01, `HL-11 the show picks up where it left off, after the break (${drawn[0]})`);
+  HL.clearLegacy(); ok(!/bumper/.test(withHighlights(fakeShow, 'packing', games).plan(200).map(([k]) => k).join(' ')), 'HL-7 nothing kept, no montage');
+  // a game's match highlights: its title, every play in order, the final
+  const seg = matchSeg(games[0]); ok(seg.segs[0].kind === 'title' && seg.segs.at(-1).kind === 'final' && seg.segs.slice(1, -1).every((g) => g.kind === 'clip'), 'HL-10 the match highlights: title, plays, final');
+  threw = null; try { for (const g of seg.segs) seg.draw(scr, g.t + g.dur * 0.7, 0); } catch (e) { threw = e; } ok(!threw, `HL-10 every play draws (${threw?.message})`); }
+// HL-11: the Book's own pre-bet shows, every sport: the match highlights come round
+{ const R = await import('../js/run.js');
+  for (const sp of HL.SPORTS) { const run = R.newRun('hustler', 'standard', 7); run.phase = 'floor'; R.enterFloor(run, 3); const ev = R.bookEvent(run, sp);
+    const ch = beforeBet(run, ev, { name: sp }), plan = ch.plan ? ch.plan(sp === 'fastcar' ? 300 : 500) : [];
+    ok(plan.some(([k]) => k === 'match'), `HL-11 ${sp}: the match highlights cycle before the bet (${plan.map(([k, x]) => k + '@' + x).join(' ')})`);
+    let threw = null; const scr = screen(TV_W, TV_H); const m = plan.find(([k]) => k === 'match'); try { if (m) for (let x = 0; x < 30; x += 3) ch.draw(scr, m[1] + x); } catch (e) { threw = e; } ok(!threw, `HL-11 ${sp}: they draw (${threw?.stack?.split('\n').slice(0, 3).join(' ')})`); } }
 
 if (fails.length) { console.log('FAIL ' + fails.slice(0, 40).join('\nFAIL ')); process.exit(1); }
-console.log('ok, highlights: key moments in every sport, the replays, the story, the recap, the legacy reel and the post-game show');
+console.log('ok, highlights: key moments in every sport, the replays, the story, the recap, the match highlights, the legacy reel, the post-game show and the shows before the bet');

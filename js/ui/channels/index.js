@@ -14,21 +14,27 @@ import { broadcast as dhBroadcast, simulate as dhSimulate } from '../../sport/dr
 import { beastChannel, paddockChannel } from './beastrace.js';
 import { raceShow as brShow, paddockShow } from '../../sport/beastrace-broadcast.js';
 import { fastcarQuali, beastWho, tvGame } from '../../run.js';
-import { postShow, withMontage } from './highlights.js';
+import { postShow, withHighlights, leagueRec } from './highlights.js';
 
 // A studio show is built once for its event and kept while that event is the sport's (one a sport): coming back to
 // the Book, or the wall being laid out again, tunes the set to the show it had rather than playing a dozen matches over.
 const STUDIOS = new Map();
 // (a studio show comes back from each commercial break on the legacy montage, docs/HIGHLIGHTS.md HL-7)
-function studio(sport, seed, make) { const had = STUDIOS.get(sport); if (had?.seed === seed) return had.ch; const ch = withMontage(make(seed), sport); STUDIOS.set(sport, { seed, ch }); return ch; }
+// (each sport's show before the bet has the highlights cycling through it after its commercial breaks: the legacy
+// montage, then the match highlights of a game: today's of this sport on the Book's wall, and two from around the
+// league; docs/HIGHLIGHTS.md HL-7, HL-11)
+function studio(sport, seed, make, games = () => []) { const had = STUDIOS.get(sport); if (had?.seed === seed) return had.ch; const ch = withHighlights(make(seed), sport, games); STUDIOS.set(sport, { seed, ch }); return ch; }
+const gamesFor = (run, ev, seed) => () => [...(run?.fs?.book?.events || []).filter((e) => e.done && e.sport === ev.sport && e.key !== ev.key).map(recOf).filter(Boolean),
+  ...[1, 2].map((k) => leagueRec(ev.sport, (seed ^ Math.imul(k, 0x85ebca6b)) >>> 0, ev.track))].filter(Boolean);
 export function beforeBet(run, ev, sp) {
   const seedOf = (n) => ((run.seed >>> 0) ^ Math.imul(ev.key + n, 0x9e3779b1)) >>> 0;
-  if (ev.sport === 'packing') return studio('packing', seedOf(7), studioChannel);
-  if (ev.sport === 'fastcar' && ev.qseed != null) return qualiChannel(qualiShow(fastcarQuali(ev), ev.qseed));
-  if (ev.sport === 'globall') return studio('globall', seedOf(11), globallStudio);
-  if (ev.sport === 'kickball') return studio('kickball', seedOf(13), kickballStudio);
-  if (ev.sport === 'dribblehoops') return studio('dribblehoops', seedOf(17), dribblehoopsStudio);
-  if (ev.sport === 'beast' && ev.card) return studio('beast', ev.bseed, () => paddockChannel(paddockShow(ev.bseed, ev.card), beastWho(ev)));
+  const go = (sport, seed, make) => studio(sport, seed, make, gamesFor(run, ev, seed));
+  if (ev.sport === 'packing') return go('packing', seedOf(7), studioChannel);
+  if (ev.sport === 'fastcar' && ev.qseed != null) return go('fastcar', ev.qseed, () => qualiChannel(qualiShow(fastcarQuali(ev), ev.qseed)));
+  if (ev.sport === 'globall') return go('globall', seedOf(11), globallStudio);
+  if (ev.sport === 'kickball') return go('kickball', seedOf(13), kickballStudio);
+  if (ev.sport === 'dribblehoops') return go('dribblehoops', seedOf(17), dribblehoopsStudio);
+  if (ev.sport === 'beast' && ev.card) return go('beast', ev.bseed, () => paddockChannel(paddockShow(ev.bseed, ev.card), beastWho(ev)));
   return testCard(sp.name);
 }
 // What it takes to play a game on the Book's wall again (its highlights, the legacy reel): { sport, key, match, who }
