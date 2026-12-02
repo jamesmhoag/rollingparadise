@@ -475,27 +475,31 @@ for (const [what, fr] of [['run', RUN_FRAMES], ['sprint', SPRINT_FRAMES]]) {
   const step = Math.max(...fr.map((f, i) => Math.max(...POSES[f].map((p, j) => Math.hypot(p[0] - POSES[fr[(i + 1) % fr.length]][j][0], p[1] - POSES[fr[(i + 1) % fr.length]][j][1]))))), kinds = new Set(fr.map((f) => POSES[f].join()));
   const air = fr.some((f) => Math.max(...[8, 10].map((j) => POSES[f][j][1])) < -1); // (a frame with both feet off the grass)
   ok(fr.length === 8 && kinds.size === 8 && step <= 9 && air, `GB-3 the ${what} is a stride of eight frames, both feet off the grass in the up (largest step ${step.toFixed(1)})`); }
-// GB-35, GB-37: replays of more than goals (a save, the dive; a block; a booking's foul, the slide or the poke). None
-// cuts in straight after what it shows: a foul's is shown as its own free kick or penalty is set up; the rest wait their
-// turn, for a quiet stoppage (a goal kick, a throw-in, a free kick away from goal, the goalkeeper holding it) or a lull
-// in midfield (the ball passed back or across, or carried up through the middle), the play going on under it
-{ let saves = 0, saveRp = 0, cards = 0, cardRp = 0, placed = 0, all = 0, gap = 0, lulls = 0, threw = null; const QUIET = ['goalkick', 'throw', 'free', 'hold'];
-  for (const seed of [1, 4, 7, 9, 11]) { const m = G.simulate(seed), bc = G.broadcast(m), B = bc.beats, ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H);
-    B.forEach((b, i) => {
-      if (b.kind === 'shot' && (b.e.res === 'caught' || b.e.res === 'parried')) { saves++; if (B.some((r) => r.kind === 'saveReplay' && r.e === b.e)) saveRp++; }
-      if (b.kind === 'card' && b.e) { cards++; if (B.some((r) => r.kind === 'foulReplay' && r.e === b.e && r.who === b.e.by && r.on === b.e.s0.who)) cardRp++; }
-      if (!/^(save|foul|block)Replay$/.test(b.kind)) return;
-      all++; const p = B[i - 1], src = m.ev.indexOf(b.e), was = B.findIndex((x) => x.e === b.e && x.scene === 'pitch');
-      const own = b.kind === 'foulReplay' && p.kind === 'setup' && p.e.replay?.of === src; // (as its own restart is set up)
-      const stop = p.kind === 'setup' && QUIET.includes(p.set) && B[i + 1].kind === 'setup';
-      const lull = p.scene === 'pitch' && p.kind !== 'setup' && B[i + 1].scene === 'pitch' && m.ev.some((x) => x.lull?.of === src); if (lull) lulls++;
-      if (b.replay && (own || stop || lull)) placed++;
-      if (was >= 0 && was < i - 1 && (own || b.e.c1 + T.replayGap <= p.e.c1 + 1e-6 || lull)) gap++;
-      for (const k of [0.1, 0.5, 0.9]) { try { ch.draw(scr, b.t + b.dur * k); } catch (e) { threw = e.message; } }
+// GB-35, GB-37: replays of more than goals (a save, the dive; a block; a booking's foul, the slide or the poke), over
+// live play: the match goes on under them (the broadcast's beats run as if there were none, and a small live picture
+// shows it in the corner). None cuts in straight after what it shows: a foul's is shown as its own free kick or penalty
+// is set up; the rest wait for a calm moment (a goal kick, throw-in or free kick in play being set up, the goalkeeper
+// holding it, or the ball moved about between the boxes), and every one is off before anything that matters
+{ let saves = 0, saveRp = 0, cards = 0, cardRp = 0, placed = 0, all = 0, gap = 0, clash = 0, inset = 0, threw = null;
+  for (const seed of [1, 4, 7, 9, 11]) { const m = G.simulate(seed), bc = G.broadcast(m), B = bc.beats, O = bc.overlays, ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H);
+    const plain = globallChannel(bc, { clubs: [0, 1] }, { replay: true, cams: false }), end = (b) => b.t + b.dur;
+    B.forEach((b) => {
+      if (b.kind === 'shot' && (b.e.res === 'caught' || b.e.res === 'parried')) { saves++; if (O.some((o) => o.kind === 'save' && o.e === b.e)) saveRp++; }
+      if (b.kind === 'card' && b.e) { cards++; if (O.some((o) => o.kind === 'foul' && o.e === b.e && o.who === b.e.by && o.on === b.e.s0.who)) cardRp++; }
+    });
+    O.forEach((o, n) => {
+      all++; const under = B.filter((b) => b.t < o.t1 - 1e-9 && end(b) > o.t0 + 1e-9), src = B.filter((b) => b.e === o.e).at(-1);
+      const own = o.kind === 'foul' && under.length === 1 && under[0].kind === 'setup' && under[0].e.cause === m.ev.indexOf(o.e);
+      if (own || under.every(G.calmBeat)) placed++;
+      if (o.t0 >= end(src) + 0.5 && (own || under[0].clock[0] >= o.e.c1 + T.replayGap - 1e-6)) gap++;
+      if (n && O[n - 1].t1 > o.t0 + 1e-9) clash++;
+      for (const k of [0.1, 0.5, 0.9]) { try { ch.draw(scr, o.t0 + o.dur * k); } catch (e) { threw = e.message; } }
+      // (the live picture in the corner is the match, under the replay)
+      plain.draw(scr2, o.t0 + o.dur * 0.5); ch.draw(scr, o.t0 + o.dur * 0.5); if (scr.px.some((v, i) => v !== scr2.px[i])) inset++;
     }); }
-  ok(saves > 0 && saveRp >= saves * 0.5, `GB-35 a save is shown again close up, the dive (${saveRp} of ${saves}; the rest found no moment for it in time)`);
-  ok(cards > 0 && cardRp === cards && !threw, `GB-35 every booking's foul is shown again close up, as its free kick is set up (${cardRp} of ${cards})${threw ? ` ${threw}` : ''}`);
-  ok(all > 0 && placed === all && gap === all, `GB-37 every replay waits its turn: its own restart, a quiet stoppage or a lull, never straight after (${placed} placed, ${gap} after a gap, of ${all}; ${lulls} in a lull)`); }
+  ok(saves > 0 && saveRp >= saves * 0.6, `GB-35 a save is shown again close up, the dive (${saveRp} of ${saves}; the rest found no calm moment in time)`);
+  ok(cards > 0 && cardRp === cards && !threw, `GB-35 every booking's foul is shown again close up (${cardRp} of ${cards})${threw ? ` ${threw}` : ''}`);
+  ok(all > 0 && placed === all && gap === all && !clash && inset === all, `GB-37 every replay plays over live play in a calm moment or its own restart's set-up, never straight after, one at a time (${placed} placed, ${gap} after a gap, ${clash} overlapping, of ${all})`); }
 // GB-9, HL-2: the highlights have more than goals: bookings, free kicks at a wall and corners, each opening on the pitch
 { const kinds = new Set(), mk = new Set(); let onPitch = true;
   for (const seed of [1, 4, 5, 7]) { const bc = G.broadcast(G.simulate(seed)), at = (sec) => bc.beats.findLast((b) => b.t <= sec + 1e-9);

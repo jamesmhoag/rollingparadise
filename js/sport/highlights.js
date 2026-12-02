@@ -84,9 +84,8 @@ function globall(bc) {
       out.push(mk('globall', 'freekick', { side: e.s0.team, t0: b.t + Math.max(0, b.dur - 1.6), tk: nx.t + 0.2, t1: endOf(then) + 0.8, score: (then.e?.res === 'goal' ? then.e.score : b.score).slice(), w: then.e?.res === 'goal' ? 3 : then.e?.wall && then.e.res !== 'miss' ? 2.5 : 2, tags: then.e?.wallHit ? ['wall'] : [] }));
       return;
     }
-    if (b.kind === 'card' && e) { // a booking: the foul, the card, the foul again close up
-      const r = B[i + 1]?.kind === 'foulReplay' ? B[i + 1] : b;
-      out.push(mk('globall', 'card', { side: e.team, t0: Math.max(playStart(B, i, onPitch, 2.5), b.t - 2.5), tk: b.t + 0.3, t1: endOf(r), score: b.score.slice(), w: e.card === 'yellow' ? 2.5 : 4, tags: [e.card] }));
+    if (b.kind === 'card' && e) { // a booking: the foul, the card
+      out.push(mk('globall', 'card', { side: e.team, t0: Math.max(playStart(B, i, onPitch, 2.5), b.t - 2.5), tk: b.t + 0.3, t1: endOf(b), score: b.score.slice(), w: e.card === 'yellow' ? 2.5 : 4, tags: [e.card] }));
       return;
     }
     if (!e || b.kind !== e.act && !(b.kind === 'shot' && e.act === 'shot') && !(b.kind === 'pen') && !(b.kind === 'spot')) return;

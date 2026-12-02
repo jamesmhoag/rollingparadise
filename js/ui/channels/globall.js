@@ -1500,6 +1500,8 @@ export const preCard = (scr, sd, title) => card(scr, [title.toUpperCase(), short
 // (The run-in goes back at least to where that stretch of play began, after the last cut: everyone's movement is worked
 // out from there, motion() above.)
 const RUN_IN = 10;
+// the live picture in the corner under a replay: a third the size, above the calls
+export const INSET = { w: 53, h: 40, y: 66 };
 const onPitch = (b) => b.scene === 'pitch' && !!b.ball;
 export function cutTo(bc, cs) {
   const B = bc.beats, keep = new Set(), at = (sec) => { let i = 0; while (i < B.length - 1 && B[i + 1].t <= sec) i++; return i; };
@@ -1519,7 +1521,7 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   const shotOf = (i) => { const B = bc.beats; for (const n of [i, i + 1, i - 1, i + 2]) if (B[n]?.kind === 'shot') return B[n]; return null; };
   // (again: the picture is a moment shown again, after a break, marked Replay)
   // (again: the picture is a moment shown again, marked Replay; field: from the replay's cameras in the ground)
-  const paint = (scr, sec, again, field = false) => {
+  const paint = (scr, sec, again, field = false, bare = false) => {
       const f = frame(bc, sec), { b, k } = f, view = VIEWS[b.scene];
       if (b.scene === 'slowmo') { // a goal again, slowed: cued to a moment before the shot, held there, then the ball on its way slowly, from a camera in the ground
         paint(scr, b.from + Math.max(0, k * b.dur - b.hold) * b.speed, true, true); const h = t('tv.hl.slowmo').toUpperCase(), tw = textWidth(t('tv.replay')) + 6, x = SW - tw - textWidth(h) - 10; scr.rect(x, 2, textWidth(h) + 6, 9, K); scr.text(h, x + 3, 4, H); return;
@@ -1547,15 +1549,28 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
         }
       } else if (cams || field) fieldCam(scr, b, k, sec, sd, ctxAt(f.i), shotOf(f.i)); // (a highlight: from another camera)
       else stadium(scr, b, k, sec, sd, { ctx: ctxAt(f.i) });
-      bar(scr, f, sd, m.stop, sec, replay || again || !!b.replay, calls[f.i]); // (a goal again, after its celebration, is marked Replay too)
+      if (!bare) bar(scr, f, sd, m.stop, sec, replay || again || !!b.replay, calls[f.i]); // (a goal again, after its celebration, is marked Replay too)
   };
+  // A replay over live play (GB-37): the moment again close up, marked Replay, the match going on under it in a small
+  // live picture in the bottom right-hand corner; the match display runs on with the live clock.
+  const overs = replay || cams ? [] : bc.overlays || [], under = screen(SW, SH);
+  const over = (scr, sec, o) => {
+    closeUp(scr, o, (sec - o.t0) / o.dur, sec, sd);
+    under.fill(K); paint(under, sec, false, false, true);
+    const x0 = SW - INSET.w - 3, y0 = INSET.y;
+    scr.rect(x0 - 1, y0 - 1, INSET.w + 2, INSET.h + 2, W);
+    for (let y = 0; y < INSET.h; y++) for (let x = 0; x < INSET.w; x++) scr.set(x0 + x, y0 + y, under.px[Math.min(SH - 1, y * 3 + 1) * SW + Math.min(SW - 1, x * 3 + 1)]);
+    const tag = t('tv.live').toUpperCase(), tw = textWidth(tag) + 9; scr.rect(x0, y0, tw, 7, K); if (wave(sec, 4, 0) > -0.5) scr.disc(x0 + 3, y0 + 3, 1, W); scr.text(tag, x0 + 7, y0 + 1, W);
+    const f = frame(bc, sec); bar(scr, { ...f, b: { ...f.b, call: o.call } }, sd, m.stop, sec, true, o.t0);
+  };
+  const overAt = (sec) => overs.find((o) => sec >= o.t0 && sec < o.t1);
   // where the ball is on the picture at sec (the highlights' close-ups frame on it and the feet round it), or null
   const focus = (sec) => {
     const f = frame(bc, sec), { b, k } = f; if (b.scene !== 'pitch' || !b.ball || cams) return null;
     const ctx = ctxAt(f.i), bp = ballAt(b, k, ctx), mv = ctx.key ? ctx.mo.at(f.i, k, sec) : null, d = mv ? mv.ball : bp, p = P(d[0], d[1], camFor(bp[0] + (b.e ? lookAhead(b, k) : 0)));
     return [p[0], p[1]];
   };
-  return { total: bc.total, finale: bc.finale, draw: (scr, sec) => paint(scr, sec, false), focus };
+  return { total: bc.total, finale: bc.finale, draw: (scr, sec) => { const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); }, focus, overAt };
 }
 
 // ---------- before a bet: the studio show ----------
