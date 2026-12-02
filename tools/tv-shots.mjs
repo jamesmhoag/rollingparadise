@@ -49,7 +49,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
         for (const u of cam.pan ? [0.15, 0.5, 0.85] : [0.5]) { const s = screen(TV_W, TV_H), cars = [...Array(8).keys()].map((i) => ({ i, dr: i, p: a + len * (cam.pan ? u : 0.5) + (3.5 - i) * (cam.pan ? 0.7 : len / 9), lane: 2 + ((i * 3) % Math.max(1, T.sectionAt(a + len / 2).width - 2)), st: 0, still: false }));
           C.scene(s, C.staticCam(cam.id, C.wp(cars[3].p + 0.6, T.laneLat(cars[3].lane), 0.05)), cars, 1, {}); s.text(cam.id.toUpperCase(), 2, 2, 0); frames.push(s); } }
       sheet(frames, out, 4, 3); }
-    else { const q = F.qualify(sd, DRIVERS, track), show = S.raceShow(F.script(sd, null, null, null, track)), ch = C.fastcarChannel(show, q.grid), seen = new Map();
+    else { const q = F.qualify(sd, DRIVERS, track), show = S.raceShow(F.script(sd, null, track)), ch = C.fastcarChannel(show, q.grid), seen = new Map();
       for (const x of show.shots) { if (x.cam === 'ad' || x.cam === 'desk') continue; const k = x.from != null ? `replay:${x.cam}` : x.cam; if (seen.has(k)) continue; seen.set(k, 1); for (const u of [0.15, 0.5, 0.85]) frames.push(snapOf(ch, show.t0 + x.t0 + (x.t1 - x.t0) * u)); }
       sheet(frames, out, 6, 2); }
   }

@@ -117,6 +117,7 @@ export const TUNING = {
     chasePush: 0.1, // and how much more of its grip it uses (a share): quicker through the corners, harder on its tyres
     leadCalm: 0.25, // how much less aggressive the leader drives with nobody within half the chase gap behind it
     leadSave: 0.08, // the share of fuel and tyre the leader saves driving within itself: to make a stop fewer
+    lateAggr: 0.3, // how much more aggressive every driver but the leader gets by the end of the race (rising with the square of the distance run)
     attackGap: 10, // beats a driver of middling aggression takes to set up its next attack (it sits in the draft between them)
     aggrEdge: 0.04, // the read leans to the more aggressive of attacker and defender: this chance per point of aggression between them
     aggrGap: 0.6, // how far an aggressive driver shortens that (and a cautious one lengthens it): at most this share either way
@@ -139,24 +140,31 @@ export const TUNING = {
     lineWide: 3, // lanes out from the inside a car swings to before a corner (the wide entry of out-in-out)
     fade: 0.5, // past this share of a set's life gone, tyres start losing corner speed
     fadeMin: 0.7, // … down to this share of it at the end of their life
-    fuelLaps: 30, // laps on a full tank
-    tyreLaps: 30, // laps on a set of tyres, driven clean
+    fuelLaps: 25, // laps on a full tank
+    tyreLaps: 25, // laps on a set of tyres, driven clean
     tyreFight: 0.015, // laps of tyre wear for each inside or outside attack or cover, on new tyres
     wearGrowth: 3, // … more as the tyres age: this much more again on a set at the end of its life
     pitWindow: 3, // laps of fuel or tyres left when a car starts thinking about pitting
+    pitEager: 0.45, // the most likely a car is to come in at a chance to, short of the last one it has (most run on past the pits once or twice)
     pitSpeed: 1.5, // the pit lane's speed limit, cells a beat: cars slow to it on the road in and keep to it down the pit lane and out
     crewMin: 3, // fewest beats the crew takes over a stop
     crewMax: 5, // most
-    tightSlack: 2, // a tight spot: every lane taken but this many, among the cars round a fight
-    tightMin: 3, // … and never fewer lanes taken than this
-    crashBase: 0.01, // chance a pass or thwart roll in a tight spot crashes, before the factors
+    crashBase: 0.00002, // chance a fight goes wrong, at middling aggression on new tyres, before the factors
+    crashAggr: 2, // … the attacker's aggression (against middling) to this power: a driver pushing hard far more often
+    crashWear: 4, // … more on worn tyres (with the square of the wear: a car running long before a stop it needs)
     crashAbreast: 0.6, // … more for each car abreast beyond two
-    crashTyre: 1.5, // … more on spent tyres (in proportion to the wear)
     crashHard: 2, // … times this in a hard corner
     crashSoft: 1.3, // … times this in a soft corner
     crashNarrow: 1.5, // … times this where the road narrows
-    collect: 0.3, // chance the car right behind a crash in its lane is collected
-    cautionLaps: 1, // laps under the caution after a crash
+    collect: 0.35, // chance the car right behind a crash in its lane is collected (half that beside it; less for a cautious driver)
+    contactCrash: 0.25, // chance two cars that touch in one lane (the one behind running into the one ahead) crash
+    crashFlip: 0.18, // chance the car that starts a crash at speed goes over (the rest: a wheel off, into the wall, a spin)
+    slideDecel: 0.78, // a wreck keeps this share of its speed each beat as it slides
+    slideAcross: 0.35, // … and goes this share of the way across to where it comes to rest each beat
+    cautionLaps: 2, // laps under the caution after a crash (the leader's): a lap round to the wreck, and one more
+    cautionPace: 1.4, // cells a beat behind the pace car under caution (the rest close up to it, a length apart)
+    coolPace: 1.6, // cells a beat a car cruises round after its chequered flag
+    clearLap: 0.4, // a wreck is cleared away as the leader comes round to it, at least this many laps after the crash
     lapSecs: 33.5, // screen seconds 100 increments take at pace 1 (the inside lines make a lap about 30)
     raceLap: 33.5, // race seconds 100 increments stand for (the gaps on screen): the same as the screen's, so a gap is real time
     qualiLapSecs: 30, // screen seconds a qualifying lap takes

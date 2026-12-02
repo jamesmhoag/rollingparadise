@@ -3,10 +3,10 @@
 // and start line, the pit lane and garages, walls, grandstands full of crowd, billboards and a bridge carrying the
 // House's ads, trees, the starter's stand and its flags; the cars, open-wheelers in their liveries. Over it the
 // broadcast's overlay: the status bar, the running order and the track map. Everything is a function of the moment.
-import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, figure, place, snap } from '../pix.js';
+import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, figure, place, snap, HB, EB, FB, KB, FF, KF, HF } from '../pix.js';
 import { camera, poly, line3, onScreen, painter, outline, checker, dots, toView, project, text3, SUN, faceTone, shadowFill } from '../pix3d.js';
 import * as TR from '../../sport/track.js';
-import { carsAt, orderAt, movesAt, frame, shotAt, callAt, gapAt, lapOf, standings } from '../../sport/fastcar-broadcast.js';
+import { carsAt, orderAt, movesAt, frame, shotAt, callAt, gapAt, lapOf, standings, CLEAR_SECS } from '../../sport/fastcar-broadcast.js';
 import { OUT, PITTING, beatSecs } from '../../sport/fastcar.js';
 import { DRIVERS } from '../../content/drivers.js';
 import { commercial, anchors, centred } from './packing.js';
@@ -82,15 +82,22 @@ function trees() {
   for (let p = 0; p < TR.LAP; p += 1.7) for (const side of [-1, 1]) {
     if (rng.chance(0.45) || inStand(p, side) || (side === PIT_SIDE && inPit(p))) continue;
     const [r, l] = TR.edges(p), off = (side > 0 ? r : l) + side * (3 + rng.next() * 6), pt = wp(p, off);
-    // (not on the road elsewhere on the lap)
-    if (ROAD.some((q) => Math.hypot(...[0, 2].map((k) => wp(q.p, 0)[k] - pt[k])) < 3.2)) continue;
-    if (CAM_VIEWS.some(([a, b]) => segDist(pt, a, b) < 1.1)) continue; // (none between a camera and its stretch of track)
+    // (not on the road elsewhere on the lap, nor over its wall: every corner of what stands there clear of it; a city
+    // block is big, and stands out from its spot away from the road)
+    const tr0 = { pt, r: 0.35 + rng.next() * 0.35, tall: 0.6 + rng.next() * 0.6, h: wrapH(p, side), seed: rng.next() };
+    if (footprint(tr0).some((q) => ROAD.some((rd) => { const c0 = wp(rd.p, 0); return Math.hypot(c0[0] - q[0], c0[2] - q[2]) < Math.max(Math.abs(rd.r), Math.abs(rd.l)) + 0.9; }))) continue;
+    if (footprint(tr0).some((q) => CAM_VIEWS.some(([a, b]) => segDist(q, a, b) < 1.1))) continue; // (none between a camera and its stretch of track)
     if (LAKE && Math.hypot(pt[0] - LAKE[0], pt[2] - LAKE[1]) < LAKE[2] + 1) continue; // (nor in the lake)
-    out.push({ pt, r: 0.35 + rng.next() * 0.35, tall: 0.6 + rng.next() * 0.6, h: wrapH(p, side), seed: rng.next() });
+    out.push(tr0);
   }
   return out;
 }
 
+// the ground a thing beside the road stands on: its corners (a city block: the box drawPlant() draws), or round a tree
+function footprint(tr) {
+  if (THEME().plant === 'block') { const f = [Math.cos(tr.h), 0, -Math.sin(tr.h)], r2 = [Math.sin(tr.h), 0, Math.cos(tr.h)], w = 1.4 + tr.r; return [[-0.5, 0], [0.5, 0], [-0.5, 1], [0.5, 1], [0, 0.5]].map(([a, b2]) => [tr.pt[0] + f[0] * a * w + r2[0] * b2 * w, 0, tr.pt[2] + f[2] * a * w + r2[2] * b2 * w]); }
+  return [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b2]) => [tr.pt[0] + a * tr.r, 0, tr.pt[2] + b2 * tr.r]);
+}
 // The solid things a camera can be blocked by, as boxes (o: a corner, along and across: unit directions, len and wid:
 // sizes, y0 … y1): stands, billboards, the bridge, the garages, the starter's stand. For checking the cameras' lines
 // of sight (tests/fastcar.mjs).
@@ -240,7 +247,25 @@ function box(scr, c, o, along, across, len, wid, y0, y1, cols, mark = null) {
     if (col == null) continue;
     const m = ix.map((i) => v[i]), cxp = m.reduce((s, p) => s + p[0], 0) / 4, cyp = m.reduce((s, p) => s + p[1], 0) / 4, czp = m.reduce((s, p) => s + p[2], 0) / 4;
     if ((c.at[0] - cxp) * nrm[0] + (c.at[1] - cyp) * nrm[1] + (c.at[2] - czp) * nrm[2] <= 0) continue;
-    const r = poly(scr, c, m, nrm[1] ? col : faceTone((nrm[0] * SUN[0] + nrm[2] * SUN[2] < -0.2 && cols.dark) || col, nrm), mark); // (cols.dark: what a patterned side shows turned from the sun) if (r) bb = bb ? [Math.min(bb[0], r[0]), Math.min(bb[1], r[1]), Math.max(bb[2], r[2]), Math.max(bb[3], r[3])] : r;
+    const r = poly(scr, c, m, nrm[1] ? col : faceTone((nrm[0] * SUN[0] + nrm[2] * SUN[2] < -0.2 && cols.dark) || col, nrm), mark); // (cols.dark: what a patterned side shows turned from the sun)
+    if (r) bb = bb ? [Math.min(bb[0], r[0]), Math.min(bb[1], r[1]), Math.max(bb[2], r[2]), Math.max(bb[3], r[3])] : r;
+  }
+  return bb;
+}
+
+// a box at any angle: corner o, its edges along ax, ay, az (unit) la, lb, lc long; the faces turned from the camera left
+// out; the face along +az takes cols.top, −az the dark underside
+function obox(scr, c, o, ax, ay, az, la, lb, lc, cols, mark = null) {
+  const P = (a, b, y) => [o[0] + ax[0] * a + ay[0] * b + az[0] * y, o[1] + ax[1] * a + ay[1] * b + az[1] * y, o[2] + ax[2] * a + ay[2] * b + az[2] * y];
+  const v = [P(0, 0, 0), P(la, 0, 0), P(la, lb, 0), P(0, lb, 0), P(0, 0, lc), P(la, 0, lc), P(la, lb, lc), P(0, lb, lc)], neg = (x) => x.map((k) => -k);
+  const faces = [[[4, 5, 6, 7], az, cols.top], [[0, 3, 2, 1], neg(az), K], [[0, 1, 5, 4], neg(ay), cols.side], [[2, 3, 7, 6], ay, cols.side], [[1, 2, 6, 5], ax, cols.end ?? cols.side], [[3, 0, 4, 7], neg(ax), cols.end ?? cols.side]];
+  let bb = null;
+  for (const [ix, nrm, col] of faces) {
+    if (col == null) continue;
+    const m = ix.map((i) => v[i]), cxp = m.reduce((s2, p2) => s2 + p2[0], 0) / 4, cyp = m.reduce((s2, p2) => s2 + p2[1], 0) / 4, czp = m.reduce((s2, p2) => s2 + p2[2], 0) / 4;
+    if ((c.at[0] - cxp) * nrm[0] + (c.at[1] - cyp) * nrm[1] + (c.at[2] - czp) * nrm[2] <= 0) continue;
+    const got = poly(scr, c, m, Math.abs(nrm[1]) > 0.7 ? col : faceTone(col, nrm), mark);
+    if (got) bb = bb ? [Math.min(bb[0], got[0]), Math.min(bb[1], got[1]), Math.max(bb[2], got[2]), Math.max(bb[3], got[3])] : got;
   }
   return bb;
 }
@@ -272,7 +297,7 @@ function scenery(pp, scr, c, sec, hype, flag) {
         const under = st.roof && i >= 1; // (under the roof: in its shade)
         if (c.at[1] > y1) poly(scr, c, [wp(p, a0, y1), wp(q, b0, y1), wp(q, b1, y1), wp(p, a1, y1)], under ? S : M); // (the step's top, where the crowd stands)
         poly(scr, c, [wp(p, a0, 0), wp(q, b0, 0), wp(q, b0, y1), wp(p, a0, y1)], i === 0 ? S : K); if (i === 0) line3(scr, c, wp(p, a0, y1), wp(q, b0, y1), E); // (the riser; the rows nearer the road drawn over the ones behind)
-        crowd(scr, c, p, q, a0, a1, b0, b1, y1, Math.round(p * 4) * 31 + i, sec, hype, under);
+        crowdBand(scr, c, p, q, (a0 + a1) / 2, (b0 + b1) / 2, y1, i, sec, hype, under);
       }
       if (st.roof) { const ry = st.h + 0.8, f0 = st.side * st.deep * 0.2, f1 = st.side * st.deep * 1.05; poly(scr, c, [wp(p, e0 + f0, ry), wp(q, e1 + f0, ry), wp(q, e1 + f1, ry), wp(p, e0 + f1, ry)], c.at[1] > ry ? M : K); line3(scr, c, wp(p, e0 + f0, ry), wp(q, e1 + f0, ry), H); // (the roof: its top in the sun, its underside dark, its front edge bright)
         if (Math.round(p / STAND_STEP) % 4 === 0) line3(scr, c, wp(p, e0 + f1, st.h), wp(p, e0 + f1, ry), S); }
@@ -400,17 +425,27 @@ function paintWord(scr, c, center, n, len, hgt, word, col, bb) {
   const cell = Math.min((len * 0.88) / (word.length * 4 - 1), (hgt * 0.6) / 5), u = [n[2], 0, -n[0]];
   if (!text3(scr, c, [center[0] + n[0] * 0.01, center[1], center[2] + n[2] * 0.01], u, [0, 1, 0], word, cell, col) && bb[3] - bb[1] >= 2) scr.rect(bb[0] + 1, Math.round((bb[1] + bb[3]) / 2), Math.max(1, bb[2] - bb[0] - 1), 1, col);
 }
-// A step's crowd: heads placed along it in the world (so they hold still as the camera moves), many and small, a
-// pixel each at TV distance, in the animals' colours by chance; up on their feet when it is loud. No faces.
-const STAND_STEP = 0.5;
-function crowd(scr, c, p, q, a0, a1, b0, b1, y, seed, sec, hype, under = false) {
-  for (let k = 0; k < 5; k++) {
-    const n = hash(seed * 7 + k), u = (k + 0.5) / 5 + (n - 0.5) * 0.1, w = 0.35 + hash(seed + k * 3) * 0.3, up = hype > 0.6 && wave(sec, 9 + n * 4, n * 6) > 0.4;
-    const pp2 = p + (q - p) * u, lat = (a0 + (a1 - a0) * w) * (1 - u) + (b0 + (b1 - b0) * w) * u, pt = onScreen(c, wp(pp2, lat, y + (up ? 0.07 : 0.03))); if (!pt) continue;
-    const lit = n > 0.75 ? W : n > 0.55 ? H : n > 0.35 ? E : n > 0.18 ? M : K, col = under ? darker(lit) : lit, x = Math.round(pt[0]), yy = Math.round(pt[1]), r = (c.F * 0.028) / pt[2];
-    if (r < 1.2) { scr.set(x, yy, col); if (r > 0.6) scr.set(x, yy + 1, n > 0.5 ? S : K); continue; }
-    const rr = Math.min(2, Math.round(r)), coat = [M, S, E, K][Math.floor(n * 97) % 4]; scr.rect(x - rr, yy, rr * 2 + 1, rr + 1, under ? darker(coat) : coat); scr.disc(x, yy - rr, rr, col); if (rr > 1) scr.set(x + 1, yy - rr + 1, darker(col)); // (a head over its shoulders)
-  }
+// A step's crowd: a band of people standing along it, painted pixel by pixel from where each pixel lands on the band in
+// the world (so the crowd stays put on the stand as the camera moves, and never crawls): a person every so often
+// along the stand, a head over a coat, each in the animals' colours by chance; up on their feet, bobbing, when it is
+// loud. Far off, neighbours are taken together, so a person is never less than a pixel and a half wide.
+const STAND_STEP = 0.5, CROWD_DENS = 14, CROWD_H = 0.13;
+function crowdBand(scr, c, p, q, am, bm, y, row, sec, hype, under) {
+  const P = wp(p, am, y), Q = wp(q, bm, y), ux = Q[0] - P[0], uz = Q[2] - P[2], ul = Math.hypot(ux, uz) || 1, nx = -uz / ul, nz = ux / ul;
+  const mid = toView(c, [(P[0] + Q[0]) / 2, y, (P[2] + Q[2]) / 2]); if (mid[2] < 0.3) return;
+  const colPx = (c.F * (q - p) / CROWD_DENS / Math.max(1e-3, q - p)) / mid[2]; let lod = 1; while ((colPx * lod) < 1.5 && lod < 64) lod *= 2;
+  const loud = hype > 0.6, hb = CROWD_H, { F, cx, cy, at } = c, den = (q - p);
+  const fill = (x, yy) => {
+    const dx = (x + 0.5 - cx) / F, dy = -(yy + 0.5 - cy) / F, d0 = c.f[0] + c.r[0] * dx + c.u[0] * dy, d1 = c.f[1] + c.r[1] * dx + c.u[1] * dy, d2 = c.f[2] + c.r[2] * dx + c.u[2] * dy;
+    const dn = d0 * nx + d2 * nz; if (Math.abs(dn) < 1e-6) return K;
+    const k = ((P[0] - at[0]) * nx + (P[2] - at[2]) * nz) / dn, X = at[0] + d0 * k, Y = at[1] + d1 * k, Z = at[2] + d2 * k;
+    const u = ((X - P[0]) * ux + (Z - P[2]) * uz) / (ul * ul), g = (p + den * u) * CROWD_DENS / lod, col = Math.floor(g), fr = g - col, n = hash(col * 13 + row * 101 + lod * 7);
+    const bob = loud ? Math.max(0, wave(sec, 9 + n * 4, n * 6)) * 0.3 : 0, hh = (Y - y) / hb - bob;
+    if (lod === 1 && (fr < 0.12 || fr > 0.88)) return under ? S : M; // (between two people)
+    const lit = n > 0.75 ? W : n > 0.55 ? H : n > 0.35 ? E : n > 0.18 ? M : K, coat = [M, S, E, K][Math.floor(n * 97) % 4];
+    const out = hh > 0.62 ? lit : hh < 0 ? (under ? S : M) : coat; return under ? darker(out) : out;
+  };
+  poly(scr, c, [wp(p, am, y), wp(q, bm, y), wp(q, bm, y + hb * (loud ? 1.3 : 1)), wp(p, am, y + hb * (loud ? 1.3 : 1))], fill);
 }
 
 // ---------- the cars ----------
@@ -456,23 +491,29 @@ function carParts(dr) {
 const PARTS = DRIVERS.map(carParts);
 // A car drawn: at progress p, lane (fractional), heading h (with any steer), on the road or (pit) down the pit lane;
 // near enough, its number on the sidepod and a black outline. mark: a scratch buffer for the outline.
-function drawCar(scr, c, dr, pos, h, mark) {
-  const { parts, L } = PARTS[dr], f = fwdOf(h), r = rightOf(h);
+// A crashed car is drawn turned over (roll: about its length) or in the air (lift), and may have lost a wheel (lose:
+// 0 … 3, front left, front right, rear left, rear right).
+function drawCar(scr, c, dr, pos, h, mark, { roll = 0, lift = 0, lose = -1 } = {}) {
+  const { parts, L } = PARTS[dr], f = fwdOf(h), r0 = rightOf(h), tumbled = roll !== 0 || lift > 0;
+  const cr = Math.cos(roll), sr = Math.sin(roll), r = tumbled ? [r0[0] * cr, sr, r0[2] * cr] : r0, u = tumbled ? [-r0[0] * sr, cr, -r0[2] * sr] : [0, 1, 0];
   const v = toView(c, pos), near = v[2] < 9;
   let bb = null;
   // its shadow on the road, thrown away from the sun
-  if (v[2] < 30) { const g = (x, z) => [pos[0] + f[0] * x + r[0] * z - SUN[0] * 0.07, 0.002, pos[2] + f[2] * x + r[2] * z - SUN[2] * 0.07]; poly(scr, c, [g(-0.46, -0.17), g(0.46, -0.17), g(0.46, 0.17), g(-0.46, 0.17)], shadowFill(scr)); }
+  if (v[2] < 30) { const g = (x, z) => [pos[0] + f[0] * x + r0[0] * z - SUN[0] * (0.07 + lift), 0.002, pos[2] + f[2] * x + r0[2] * z - SUN[2] * (0.07 + lift)]; poly(scr, c, [g(-0.46, -0.17), g(0.46, -0.17), g(0.46, 0.17), g(-0.46, 0.17)], shadowFill(scr)); }
   // far parts first: sorted by the camera's distance to each part's middle
-  const order = parts.map((q, i) => { const mx = (q[0] + q[1]) / 2, mz = (q[2] + q[3]) / 2, m = [pos[0] + f[0] * mx + r[0] * mz, 0.06, pos[2] + f[2] * mx + r[2] * mz]; return [Math.hypot(m[0] - c.at[0], m[1] - c.at[1], m[2] - c.at[2]), i]; }).sort((a, b) => b[0] - a[0]);
+  const skip = lose >= 0 ? parts.length - 8 + lose * 2 : -9; // (the wheel torn off: its tyre and its hub)
+  const order = parts.map((q, i) => { const mx = (q[0] + q[1]) / 2, mz = (q[2] + q[3]) / 2, my = (q[4] + q[5]) / 2 + lift, m = [pos[0] + f[0] * mx + r[0] * mz + u[0] * my, r[1] * mz + u[1] * my, pos[2] + f[2] * mx + r[2] * mz + u[2] * my]; return [Math.hypot(m[0] - c.at[0], m[1] - c.at[1], m[2] - c.at[2]), i]; }).sort((a, b) => b[0] - a[0]);
   for (const [, i] of order) {
-    const q = parts[i], o = [pos[0] + f[0] * q[0] + r[0] * q[2], 0, pos[2] + f[2] * q[0] + r[2] * q[2]];
-    const got = box(scr, c, o, f, r, q[1] - q[0], q[3] - q[2], q[4], q[5], q[6], near ? mark : null);
+    if (i === skip || i === skip + 1) continue;
+    const q = parts[i];
+    const got = tumbled ? obox(scr, c, [pos[0] + f[0] * q[0] + r[0] * q[2] + u[0] * (q[4] + lift), r[1] * q[2] + u[1] * q[4] + lift + (1 - u[1]) * 0.09, pos[2] + f[2] * q[0] + r[2] * q[2] + u[2] * (q[4] + lift)], f, r, u, q[1] - q[0], q[3] - q[2], q[5] - q[4], q[6], near ? mark : null)
+      : box(scr, c, [pos[0] + f[0] * q[0] + r[0] * q[2], 0, pos[2] + f[2] * q[0] + r[2] * q[2]], f, r, q[1] - q[0], q[3] - q[2], q[4], q[5], q[6], near ? mark : null);
     if (got) bb = bb ? [Math.min(bb[0], got[0]), Math.min(bb[1], got[1]), Math.max(bb[2], got[2]), Math.max(bb[3], got[3])] : got;
   }
   if (!bb) return;
   if (near) outline(scr, mark, bb);
   // its number on the side facing the camera, once it is big enough to carry it
-  if (bb[2] - bb[0] > 34) {
+  if (!tumbled && bb[2] - bb[0] > 34) {
     const sideSign = (c.at[0] - pos[0]) * r[0] + (c.at[2] - pos[2]) * r[2] > 0 ? 1 : -1, nrm = r.map((v) => v * sideSign);
     text3(scr, c, [pos[0] - f[0] * 0.07 + nrm[0] * 0.112, 0.056, pos[2] - f[2] * 0.07 + nrm[2] * 0.112], [nrm[2], 0, -nrm[0]], [0, 1, 0], String(DRIVERS[dr].num), 0.0095, L.num);
   }
@@ -501,18 +542,26 @@ const helmetOf = (animal, big, face) => {
   return out;
 };
 const INKS = { k: K, w: W, e: E, s: S };
-// (at work round a car stood in its box; as a car comes in or pulls away they stand clear, back by the garage, out of
-// its way and out of the pit lane's)
+// Where the crew are round their box (along, across: from the box, forward and to the right; the pit lane's fast lane
+// is to the right, the garage to the left). They wait by the garage as the car comes in, run to the wheels and the
+// nose once it has stopped (the two on the far side round its nose and its tail), and as the work is done run clear
+// before it pulls out: the far side's two back behind it (it leaves forwards), the rest to the garage.
+const WAIT = [[0.62, -0.62], [0.3, -0.62], [-0.62, -0.62], [-0.3, -0.65], [0.85, -0.55]];
 const AT_WORK = [[0.27, 0.3, KNEEL, -1], [0.27, -0.3, KNEEL, 1], [-0.28, 0.32, KNEEL, -1], [-0.28, -0.32, KNEEL, 1], [0.62, -0.15, STAND, -1]];
-const CLEAR = [[0.35, -0.5, STAND, 1], [0.05, -0.55, STAND, 1], [-0.25, -0.5, STAND, 1], [-0.55, -0.55, STAND, 1], [0.65, -0.55, STAND, 1]];
-function crew(scr, c, pos, h, sec, animal = 'owl', working = true) {
-  const f = fwdOf(h), r = rightOf(h), spots = working ? AT_WORK : CLEAR;
-  spots.forEach(([a, b, pose, face], k) => {
+const VIA_IN = [[0.66, 0.3], null, [-0.66, 0.32], null, null], DONE = [[-0.74, 0.34], [0.3, -0.62], [-0.88, 0.05], [-0.3, -0.65], [0.85, -0.55]];
+const RUN_IN = 0.45, RUN_OUT = 0.4; // (seconds: to the car once it stops; clear, before it pulls out)
+const along2 = (a, via, b2, k) => { if (!via) return [a[0] + (b2[0] - a[0]) * k, a[1] + (b2[1] - a[1]) * k]; const m = k < 0.5 ? [a, via, k * 2] : [via, b2, k * 2 - 1]; return [m[0][0] + (m[1][0] - m[0][0]) * m[2], m[0][1] + (m[1][1] - m[0][1]) * m[2]]; };
+function crew(scr, c, pos, h, sec, animal = 'owl', box = null) {
+  const f = fwdOf(h), r = rightOf(h), t0 = box ? box.t0 : -1, t1 = box ? box.t1 : 9;
+  const kin = Math.max(0, Math.min(1, t0 / RUN_IN)), kout = Math.max(0, Math.min(1, (RUN_OUT + 0.05 - t1) / RUN_OUT));
+  AT_WORK.forEach(([wa, wb, wpose, face], k) => {
+    const [a, b] = kout > 0 ? along2([wa, wb], null, DONE[k], kout) : along2(WAIT[k], VIA_IN[k], [wa, wb], kin), running = (kin > 0 && kin < 1) || (kout > 0 && kout < 1), working = kin >= 1 && kout === 0;
     const pt = [pos[0] + f[0] * a + r[0] * b, 0, pos[2] + f[2] * a + r[2] * b], s = onScreen(c, pt); if (!s) return;
     const z = (c.F * 0.22) / s[2] / 21; if (z < 0.2) return;
     if (z < 0.45) { scr.rect(Math.round(s[0]), Math.round(s[1] - 2), 1, 2, E); scr.set(Math.round(s[0]), Math.round(s[1] - 3), E); return; }
     const dir = r[0] * (c.at[0] - pt[0]) + r[2] * (c.at[2] - pt[2]) > 0 ? -face : face;
-    const j = place(pose, s[0], s[1], dir, z).map(([x, y], i) => (i === 4 || i === 6 ? [x, y + Math.round(Math.sin(sec * 12 + k) * z)] : [x, y]));
+    const stride = Math.sin(sec * 22 + k * 1.7), pose = working ? wpose : running ? STAND.map((q, i) => (i === FB || i === KB ? [q[0] - stride * 3, q[1] - (stride > 0 ? 2 : 0)] : i === FF || i === KF ? [q[0] + stride * 3, q[1] - (stride < 0 ? 2 : 0)] : i === HB ? [q[0] + stride * 2, q[1]] : i === HF ? [q[0] - stride * 2, q[1]] : q)) : STAND;
+    const j = place(pose, s[0], s[1] - (running ? Math.abs(stride) * z : 0), dir, z).map(([x, y], i) => (working && (i === 4 || i === 6) ? [x, y + Math.round(Math.sin(sec * 12 + k) * z)] : [x, y]));
     figure(scr, snap(j), CREW, z, helmetOf(animal, z >= 0.75, dir));
   });
 }
@@ -576,30 +625,105 @@ function sideCam(p, lane) {
   const from = Math.max(el - 0.4, Math.min(er + 0.4, lat + side * 2.4)), d = Math.abs(from - lat);
   return camera(wp(p + 0.6, from, 0.42), wp(p - 0.05, lat, 0.06), Math.max(0.7, Math.min(1.3, 2 * Math.atan(0.9 / Math.max(0.3, d)))));
 }
+// a wreck: from a crane over the road behind it, looking down the road at it (the field coming by underneath)
+function wreckCam(car) {
+  const lat = TR.laneLat(car.lane);
+  return camera(wp(car.p - 3.6, lat * 0.35, 1.5), wp(car.p + 0.6, lat * 0.9, 0.1), 0.95);
+}
+// the wrecks on the track at beat vb: by car, { w, t (seconds since the crash), slide (seconds it slid), clearIn
+// (seconds till it is gone: towed away) }; none once it has gone
+function wrecksAt(r, vb) {
+  const bs = beatSecs(), out = new Map();
+  for (const w of r.wrecks || []) { if (w.b > vb) continue; const clearIn = w.clear > 0 ? (w.clear - vb) * bs : Infinity; if (clearIn < -1.2) continue; out.set(w.car, { w, t: (vb - w.b) * bs, slide: ((w.rest > 0 ? w.rest : w.b + 8) - w.b) * bs, clearIn }); }
+  return out;
+}
 // the pit box: close, from the edge of the pit lane in front of the garages, the car and its crew
 function pitCam(car) { const [, l] = TR.edges(car.p); return camera(wp(car.p + 1.5, l + 0.05, 0.85), wp(car.p, TR.laneLat(car.lane), 0.08), 0.95); } // (up on the pit wall, ahead of it, looking back down the pit lane at it)
 
 // One picture of the track: the camera, the cars at a moment (carsAt()), and what flag the starter shows.
 const MARK = new Uint8Array(SW * SH);
-function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = [] } = {}) {
+function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = null } = {}) {
   sync();
   backdrop(scr, c, sec);
   const flat = painter(); flats(flat, scr, c); flat.flush();
   const pp = painter(); scenery(pp, scr, c, sec, hype, flag);
   for (const car of cars) {
-    if (car.st === OUT && !wrecks.includes(car.i)) continue;
-    const { pos, h } = car.st === OUT ? { pos: wp(car.p, (TR.edges(car.p)[car.i % 2 ? 0 : 1]) * 1.15), h: TR.at(car.p).h + 1.4 } : placeCar(car);
+    if (car.st === OUT) { const info = wrecks?.get(car.i); if (info) drawWreck(pp, scr, c, car, info, sec); continue; } // (a wreck, until it is towed away)
+    const { pos, h } = placeCar(car);
     const v = toView(c, pos); if (v[2] < 0.15 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 1.5) continue;
-    pp.add(v[2], () => { drawCar(scr, c, car.dr ?? car.i, pos, h, MARK); if (car.st === OUT) smoke(scr, c, pos, sec); });
+    pp.add(v[2], () => drawCar(scr, c, car.dr ?? car.i, pos, h, MARK));
     // its crew, at its box while it is coming in, stopped or pulling away: at work round it only while it is stood still
     if (car.st === PITTING && Math.abs(TR.wrap(car.p) - TR.pitBox(car.i)) < 1.6) {
-      const at2 = wp(TR.pitBox(car.i), TR.laneLat(TR.PIT_BOX)), bh = TR.at(TR.pitBox(car.i)).h, working = car.still && car.lane > TR.PIT_BOX - 0.1 && Math.abs(TR.wrap(car.p) - TR.pitBox(car.i)) < 0.05, v2 = toView(c, at2);
-      if (v2[2] > 0.15 && v2[2] < FAR) pp.add(v2[2] - (working ? 0.3 : -0.2), () => crew(scr, c, at2, bh, sec, DRIVERS[car.dr ?? car.i]?.animal, working));
+      const at2 = wp(TR.pitBox(car.i), TR.laneLat(TR.PIT_BOX)), bh = TR.at(TR.pitBox(car.i)).h, v2 = toView(c, at2), bx = car.box ?? null, working = bx && bx.t0 >= RUN_IN && bx.t1 > RUN_OUT;
+      if (v2[2] > 0.15 && v2[2] < FAR) pp.add(v2[2] - (working ? 0.3 : -0.2), () => crew(scr, c, at2, bh, sec, DRIVERS[car.dr ?? car.i]?.animal, bx));
     }
   }
   pp.flush();
 }
-function smoke(scr, c, pos, sec) { for (let i = 0; i < 4; i++) { const pt = onScreen(c, [pos[0], 0.2 + ((sec * 0.6 + i * 0.25) % 1) * 1.2, pos[2]]); if (pt) { const r = Math.max(1, Math.round((c.F * 0.12) / pt[2])); const sx = Math.round(pt[0] + wave(sec + i, 2) * r), sy = Math.round(pt[1]); scr.disc(sx, sy, r, [S, M, E, H][i]); if (r > 1) scr.disc(sx - 1, sy - 1, r - 1, [M, E, H, W][i]); } } } // (smoke: dark and thick low down, thinning and paling as it rises)
+// ---------- crashes ----------
+// A wreck at a moment: how it lies (yaw against the road, roll, lift off the ground, a wheel gone), from what kind of
+// crash it was (fastcar.js wrecks) and t, seconds since it began, over the slide (seconds it took to come to rest).
+const ease2 = (u) => 1 - (1 - u) ** 2;
+function wreckPose(w, t, slide) {
+  const u = Math.max(0, Math.min(1, t / Math.max(0.3, slide))), e = ease2(u), d = w.dir;
+  if (w.kind === 'spin') return { yaw: d * (w.turns * Math.PI * 2 + 0.5) * e };
+  if (w.kind === 'wall') return { yaw: d * (0.8 * Math.sin((Math.min(1, u * 2.5) * Math.PI) / 2) - 0.35 * Math.max(0, u - 0.4)) };
+  if (w.kind === 'wheel') return { yaw: d * (0.3 * Math.sin(t * 11) * (1 - e) + 0.55 * e), lose: d > 0 ? 1 : 0 };
+  // over: up in the air and rolling, down on its back
+  const air = Math.min(slide * 0.6, 1.3), k = Math.min(1, t / air);
+  return { yaw: d * 0.5 * e, roll: d * Math.PI * (2 * w.turns - 1) * k, lift: t < air ? 0.5 * Math.sin(Math.PI * k) : 0 };
+}
+// A wreck drawn, and what goes on round it: sparks and debris as it slides, smoke once it stops, the torn-off wheel
+// bouncing on down the road; the driver climbing out and waving (all right); then, as the field comes round under the
+// caution, the tow truck pulling up beside it, the crew hooking it on, and the truck towing it away.
+const TRUCK = (k) => ({ top: k, side: k, end: K });
+function drawWreck(pp, scr, c, car, info, sec) {
+  const { w, t, slide, clearIn } = info, ps = wreckPose(w, t, slide), lat0 = TR.laneLat(car.lane), side = w.side > 0 ? -1 : 1; // (side: which way across is towards the road, world units: lanes count leftwards)
+  const tIn = CLEAR_SECS - clearIn, tow = tIn > 3.5 ? 2.5 * (tIn - 3.5) ** 2 : 0, toLat = lat0 + side * 0.55, k2 = Math.max(0, Math.min(1, tIn - 3.5));
+  const p = car.p + tow, lat = lat0 + (toLat - lat0) * k2 * 0.6, base = TR.at(p, lat), pos = [base.x, 0, -base.z], h = base.h + ps.yaw;
+  const v = toView(c, pos); if (v[2] < 0.15 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 1.5) return;
+  pp.add(v[2], () => {
+    drawCar(scr, c, car.dr ?? car.i, pos, h, MARK, ps);
+    const z = v[2], sliding = t < slide;
+    if (sliding) for (let i = 0; i < 6; i++) { const q = onScreen(c, [pos[0] + Math.sin(sec * 31 + i * 2.1) * 0.25, 0.02 + hash(Math.floor(sec * 20) + i) * 0.15, pos[2] + Math.cos(sec * 29 + i) * 0.25]); if (q) scr.set(Math.round(q[0]), Math.round(q[1]), i % 2 ? W : H); } // (sparks)
+    if (!sliding || w.kind === 'wall' || w.kind === 'flip') smoke(scr, c, pos, sec);
+  });
+  // the wheel torn off: on ahead of the car, bouncing, to rest by the wall
+  if (ps.lose != null && tIn < 3.5) {
+    const u = Math.min(1, t / Math.max(0.3, slide * 1.2)), f = fwdOf(TR.at(car.p).h), wl = [pos[0] + f[0] * (0.4 + 2.2 * ease2(u)), 0.05 + 0.3 * Math.abs(Math.sin(t * 7)) * (1 - u), pos[2] + f[2] * (0.4 + 2.2 * ease2(u))], q = onScreen(c, wl);
+    if (q) pp.add(q[2], () => { const rr = Math.max(1, Math.round((c.F * 0.05) / q[2])); scr.disc(Math.round(q[0]), Math.round(q[1]), rr, K); if (rr > 1) scr.disc(Math.round(q[0]), Math.round(q[1]), Math.max(1, rr >> 1), M); });
+  }
+  // the driver: out of the car, beside its nose, a fist in the air
+  if (t > slide + 0.7 && tIn < 1.2) person(pp, scr, c, TR.at(car.p + 0.62, lat0 - side * 0.05), sec, 'pump', DRIVERS[car.dr ?? car.i]);
+  // the tow truck, and its crew
+  if (tIn > 0) {
+    const tp = tIn < 2 ? car.p - 6 + 7.3 * ease2(tIn / 2) : car.p + 1.3 + tow, tb = TR.at(tp, toLat), to = [tb.x, 0, -tb.z], tv = toView(c, to);
+    if (tv[2] > 0.15 && tv[2] < FAR) pp.add(tv[2], () => {
+      const f = fwdOf(tb.h), r = rightOf(tb.h), at = (a, b2) => [to[0] + f[0] * a + r[0] * b2, 0, to[2] + f[2] * a + r[2] * b2];
+      for (const [a, b2] of [[-0.32, -0.17], [-0.32, 0.13], [0.22, -0.17], [0.22, 0.13]]) box(scr, c, at(a, b2), f, r, 0.14, 0.04, 0, 0.1, TRUCK(K));
+      box(scr, c, at(-0.5, -0.15), f, r, 0.95, 0.3, 0.06, 0.13, TRUCK(S)); // (the chassis)
+      box(scr, c, at(-0.5, -0.15), f, r, 0.58, 0.3, 0.13, 0.2, TRUCK(H)); // (the bed)
+      box(scr, c, at(0.1, -0.14), f, r, 0.32, 0.28, 0.13, 0.42, { top: W, side: W, end: K }); // (the cab, its windscreen dark)
+      line3(scr, c, [at(-0.45, 0)[0], 0.2, at(-0.45, 0)[2]], [at(-0.62, 0)[0], 0.45, at(-0.62, 0)[2]], K); // (the boom)
+      const bc = onScreen(c, [at(0.26, 0)[0], 0.46, at(0.26, 0)[2]]); if (bc) scr.set(Math.round(bc[0]), Math.round(bc[1]), wave(sec, 9) > 0 ? W : E); // (its light, flashing)
+    });
+    if (tIn > 2 && tIn < 3.6) for (const [a, b2] of [[0.1, 0.32], [-0.35, 0.3]]) person(pp, scr, c, TR.at(car.p + a, lat0 + side * b2), sec, 'crew');
+  }
+}
+// someone standing on the track: the driver (pump: a fist in the air, in its overalls and helmet) or the crew
+function person(pp, scr, c, at, sec, how, dr = null) {
+  const pt = [at.x, 0, -at.z], s2 = onScreen(c, pt); if (!s2) return;
+  pp.add(s2[2] - 0.05, () => {
+    const z = (c.F * 0.22) / s2[2] / 21; if (z < 0.2) return;
+    if (z < 0.45) { scr.rect(Math.round(s2[0]), Math.round(s2[1] - 2), 1, 2, how === 'pump' ? W : E); scr.set(Math.round(s2[0]), Math.round(s2[1] - 3), how === 'pump' ? W : E); return; }
+    const up = wave(sec, 7) > 0, pose = how === 'pump' ? PUMP.map((q, i) => (i === HB ? [q[0], q[1] + (up ? 0 : 4)] : i === EB ? [q[0], q[1] + (up ? 0 : 2)] : q)) : STAND;
+    const j = place(pose, s2[0], s2[1], 1, z);
+    if (how === 'pump') { figure(scr, snap(j), SUIT, z, helmetOf('owl', z >= 0.75, 1).filter((q) => q[1] > -3 || z < 0.75)); return; }
+    figure(scr, snap(j), CREW, z, helmetOf('owl', z >= 0.75, 1));
+  });
+}
+const PUMP = [[0, -19], [0, -16], [0, -9], [2, -20], [3, -25], [3, -13], [4, -9], [-1, -5], [-1, 0], [1, -5], [1, 0]];
+function smoke(scr, c, pos, sec) { for (let i = 0; i < 4; i++) { const pt = onScreen(c, [pos[0], 0.2 + ((sec * 0.6 + i * 0.25) % 1) * 1.2, pos[2]]); if (pt) { const r = Math.max(1, Math.min(4, Math.round((c.F * 0.08) / pt[2]))); const sx = Math.round(pt[0] + wave(sec + i, 2) * r), sy = Math.round(pt[1]); scr.disc(sx, sy, r, [S, M, E, H][i]); if (r > 1) scr.disc(sx - 1, sy - 1, r - 1, [M, E, H, W][i]); } } } // (smoke: dark and thick low down, thinning and paling as it rises)
 
 // ---------- the overlay ----------
 const nameOf = (dr) => DRIVERS[dr].name.toUpperCase(), tag = (dr) => `${DRIVERS[dr].num} ${nameOf(dr)}`;
@@ -610,24 +734,34 @@ const lapTime = (x) => x.toFixed(3);
 // The status bar: two lines along the bottom. In the race and qualifying it is short (BAR_W), beside the running order
 // and the map, which come down to the bottom right corner, so the overlay covers as little of the picture as it can: a
 // line too long for it runs across as a ticker.
-const BAR_W = 94; // (the running order beside it wide enough for every name in full, and a move's arrow)
+const BAR_W = 93; // (the running order beside it wide enough for every name in full, and a move's arrow)
+// The play-by-play line (the ticker) on top, the lap, the leader and the gap under it.
 function bar(scr, left, mid, right, line, lineCol = W, blink = false, sec = 0, w = SW) {
-  const y = 108; scr.rect(0, y, w, 12, K); scr.rect(0, y, w, 1, E); scr.rect(0, y + 1, w, 1, S);
-  scr.text(left, 2, y + 2, W); if (mid) scr.text(mid, Math.round((w - textWidth(mid)) / 2), y + 2, W);
-  if (right && (!blink || wave(sec, 6) > -0.3)) scr.text(right, w - 2 - textWidth(right), y + 2, H);
-  if (textWidth(line) <= w - 4) return w === SW ? centred(scr, line, y + 7, lineCol) : scr.text(line, 2, y + 7, lineCol);
+  const y = 108, ty = y + 2, ly = y + 7; scr.rect(0, y, w, 12, K); scr.rect(0, y, w, 1, E); scr.rect(0, y + 1, w, 1, S);
+  scr.text(left, 2, ly, W); if (mid) scr.text(mid, Math.round((w - textWidth(mid)) / 2), ly, W);
+  if (right && (!blink || wave(sec, 6) > -0.3)) scr.text(right, w - 2 - textWidth(right), ly, H);
+  if (textWidth(line) <= w - 4) return w === SW ? centred(scr, line, ty, lineCol) : scr.text(line, 2, ty, lineCol);
   // (the ticker: the line runs right to left, round again after a gap, clipped to the bar)
-  const run = textWidth(line) + 24, x0 = 2 - Math.floor((sec * 22) % run), clip = scr.px.slice((y + 7) * SW, (y + 13) * SW);
-  scr.text(line, x0, y + 7, lineCol); scr.text(line, x0 + run, y + 7, lineCol);
-  for (let yy = y + 7; yy < y + 13; yy++) for (let x = w; x < SW; x++) scr.px[yy * SW + x] = clip[(yy - y - 7) * SW + x];
-  for (let yy = y + 7; yy < y + 13; yy++) for (let x = 0; x < 2; x++) scr.px[yy * SW + x] = K;
+  const run = textWidth(line) + 24, x0 = 2 - Math.floor((sec * 22) % run), clip = scr.px.slice(ty * SW, (ty + 5) * SW);
+  scr.text(line, x0, ty, lineCol); scr.text(line, x0 + run, ty, lineCol);
+  for (let yy = ty; yy < ty + 5; yy++) for (let x = w; x < SW; x++) scr.px[yy * SW + x] = clip[(yy - ty) * SW + x];
+  for (let yy = ty; yy < ty + 5; yy++) for (let x = 0; x < 2; x++) scr.px[yy * SW + x] = K;
+}
+// The race's state, up top between the bug and LIVE when it is not plain racing: the caution (flashing, a yellow
+// flag's stripes either side), the last lap (a white flag), the chequered flag
+function stateTag(scr, state, sec) {
+  if (!state) return;
+  const word = t(`tv.fc.state.${state}`).toUpperCase(), w = textWidth(word) + 16, x = Math.round((SW - w) / 2), on = state !== 'caution' || wave(sec, 5) > -0.4;
+  scr.rect(x, 0, w, 9, K); scr.rect(x, 8, w, 1, state === 'caution' ? (on ? W : E) : H);
+  for (const fx of [x + 2, x + w - 7]) for (let yy = 0; yy < 5; yy++) for (let xx = 0; xx < 5; xx++) scr.set(fx + xx, 2 + yy, state === 'caution' ? ((xx + yy) % 3 === 0 ? K : on ? W : H) : state === 'final' ? W : ((xx >> 1) + (yy >> 1)) % 2 ? K : W);
+  if (on) scr.text(word, x + 8, 2, W);
 }
 // the running order in the bottom right corner: four at a time, turning over; rows: [pos label, driver, mark]
 const ORDER = { x: BAR_W, y: 92 };
-// an up arrow (gained a place) or a down one (lost it): a head of three pixels on a stem, four tall
+// gained a place: a triangle pointing up, in the lightest tone; lost one: pointing down, a tone darker
 function arrow(scr, x, y, dir) {
-  const art = dir > 0 ? ['.x.', 'xxx', '.x.', '.x.'] : ['.x.', '.x.', 'xxx', '.x.'], col = dir > 0 ? E : M;
-  art.forEach((row, k) => { for (let dx = 0; dx < 3; dx++) if (row[dx] === 'x') scr.set(x + dx, y + k, col); });
+  const art = dir > 0 ? ['..x..', '.xxx.', 'xxxxx'] : ['xxxxx', '.xxx.', '..x..'], col = dir > 0 ? W : H;
+  art.forEach((row, k) => { for (let dx = 0; dx < 5; dx++) if (row[dx] === 'x') scr.set(x + dx, y + 1 + k, col); });
 }
 function orderBox(scr, rows, sec, every = 2.6) {
   const { x, y } = ORDER, w = SW - x, pages = Math.max(1, Math.ceil(rows.length / 4)), pg = Math.floor(sec / every) % pages;
@@ -635,10 +769,37 @@ function orderBox(scr, rows, sec, every = 2.6) {
   for (let i = 0; i < pages; i++) scr.set(x + 3 + i * 3, y + 2, i === pg ? W : M);
   rows.slice(pg * 4, pg * 4 + 4).forEach(([pos, dr, mk], k) => {
     const yy = y + 4 + k * 6, nm = nameOf(dr), mv = rows[pg * 4 + k][3] || 0;
-    scr.text(pos, x + 2, yy, mk === 'out' ? M : W); scr.text(pad2(DRIVERS[dr].num), x + 15, yy, mk === 'out' ? M : H); scr.text(nm, x + 25, yy, mk === 'out' ? M : W);
+    scr.text(pos, x + 2, yy, mk === 'out' ? M : W); scr.text(pad2(DRIVERS[dr].num), x + 16, yy, mk === 'out' ? M : H); scr.text(nm, x + 26, yy, mk === 'out' ? M : W);
     if (mv) arrow(scr, x + 10, yy, mv); // (up or down a place: until its next challenge leaves it where it is)
-    if (mk) scr.text(mk === 'pit' ? 'P' : mk === 'wait' ? '-' : 'X', SW - 4, yy, E);
+    if (mk === 'fin') { for (let a = 0; a < 3; a++) for (let b2 = 0; b2 < 4; b2++) scr.set(SW - 4 + a, yy + b2, (a + b2) % 2 ? K : W); } // (taken the chequered flag)
+    else if (mk) scr.text(mk === 'pit' ? 'P' : mk === 'wait' ? '-' : 'X', SW - 4, yy, E);
   });
+}
+// The pit clocks, over the bar on the left: each car in the pits (the two nearest the front), its number and how long
+// it has been in, counting; held a moment once it is back out
+function pitClocks(scr, r, bf, drOf, order) {
+  const bs = beatSecs(), stops = stopsOf(r), now = stops.filter((x) => bf >= x.b0 && bf <= x.b1 + 2.5 / bs).sort((a, c) => order.indexOf(a.car) - order.indexOf(c.car)).slice(0, 2);
+  now.forEach((x, k) => {
+    const y = 100 - k * 8, secs2 = (Math.min(bf, x.b1) - x.b0) * bs, done2 = bf > x.b1, txt = `${DRIVERS[drOf(x.car)].num}`, tm = `${secs2.toFixed(1)}S`;
+    scr.rect(0, y, 46, 8, K); scr.rect(0, y, 2, 8, done2 ? W : E); scr.text('PIT', 4, y + 2, E); scr.text(txt, 17, y + 2, W); scr.text(tm, 44 - textWidth(tm), y + 2, done2 ? W : H);
+  });
+}
+// the beat each car took its chequered flag (Infinity: not yet, or never)
+const HOMES = new WeakMap();
+function homeBy(r) { let h = HOMES.get(r); if (h) return h; h = new Float64Array(r.n).fill(Infinity); for (const e of r.events) if (e.kind === 'home') h[e.car] = e.b; HOMES.set(r, h); return h; }
+// each stop a car made: from the road in (b0) to back on the track (b1)
+const STOPS = new WeakMap();
+function stopsOf(r) {
+  let s2 = STOPS.get(r); if (s2) return s2; s2 = [];
+  for (const e of r.events) if (e.kind === 'pit') { const o = r.events.find((x) => x.kind === 'pitout' && x.car === e.car && x.b > e.b); s2.push({ car: e.car, b0: e.b, b1: o ? o.b : r.B }); }
+  STOPS.set(r, s2); return s2;
+}
+// a car in its box: seconds since it stopped there (t0) and till it pulls out (t1), or null
+function boxTimes(r, i, bf) {
+  const n = r.n, b = Math.max(0, Math.min(r.B, Math.round(bf))), at = (bb) => bb >= 0 && bb <= r.B && Math.abs(r.Y[bb * n + i] - TR.PIT_BOX) < 1e-3;
+  let k = b; if (!at(k)) { let f = -1; for (let d2 = 1; d2 <= 8 && f < 0; d2++) { if (at(b + d2)) f = b + d2; else if (at(b - d2)) f = b - d2; } if (f < 0) return null; k = f; }
+  let b0 = k, b1 = k; while (at(b0 - 1)) b0--; while (at(b1 + 1)) b1++;
+  const bs = beatSecs(); return { t0: (bf - b0) * bs, t1: (b1 + 0.6 - bf) * bs };
 }
 // the track from above, over the running order: every car a dot (no numbers), the leader a
 // ring, cars in the pits hollow, the caution a flag
@@ -686,10 +847,10 @@ function callText(call) {
 
 // ---------- the podium ----------
 const SUIT = { skin: W, suit: H, legs: H, shoes: K, sleeve: H };
-function podium(scr, order, sec) {
+function podium(scr, order, sec, s = 0) {
   scr.fill(S);
   // the stands behind, on their feet: the rows higher up darker, under the roof
-  for (let y = 4; y < 60; y += 2) for (let x = 0; x < SW; x++) { const n = hash(x * 3 + y * 7), lit = n > 0.7 ? (wave(sec, 8 + n * 5, n * 9) > 0.5 ? W : K) : n > 0.55 ? H : n > 0.4 ? E : n > 0.25 ? M : S; scr.set(x, y, y < 22 ? darker(lit, lit === K ? 0 : 1) : lit); }
+  for (let y = 4; y < 60; y += 2) for (let x = 0; x < SW; x++) { const n = hash(x * 3 + y * 7), lit = n > 0.85 ? (wave(sec, 8 + n * 5, n * 9) > 0.5 ? E : K) : n > 0.6 ? M : n > 0.35 ? S : K; scr.set(x, y, y < 22 ? darker(lit, lit === K ? 0 : 1) : lit); } // (in the dark beyond the lights: the champagne shows against it)
   scr.rect(0, 0, SW, 4, K); scr.rect(0, 3, SW, 1, M);
   // the floor: lit where the podium stands, darker out to the sides and toward the camera
   scr.rect(0, 60, SW, 48, E); scr.rect(0, 60, SW, 1, K); scr.rect(0, 61, SW, 1, M);
@@ -707,8 +868,29 @@ function podium(scr, order, sec) {
     figure(scr, snap(j), SUIT, 1.5, null, true, { kind: 'front' });
     const [hx, hy] = snap(j)[0], shell = livery(DRIVERS[dr]).helmet === W ? W : E; scr.disc(hx, hy, 3, K); scr.disc(hx, hy, 2, shell); scr.set(hx + 1, hy - 1, darker(shell)); scr.set(hx - 1, hy - 2, shell === W ? W : H); scr.rect(hx - 2, hy, 5, 1, K); scr.set(hx - 1, hy, M); // (a helmet, visor down, a glint on it)
     const nm = `${DRIVERS[dr].num}`; scr.text(nm, x - Math.round(textWidth(nm) / 2), top + 13, M);
+    champagne(scr, snap(j), place_, x, s, sec);
   }
   for (let i = 0; i < 40; i++) { const x = Math.floor(hash(i) * SW), y = Math.floor((hash(i + 50) * 100 + sec * (14 + hash(i + 9) * 10)) % 100); scr.set(x + Math.round(wave(sec + i, 3) * 2), y, [W, H, E, W][i % 4]); if (i % 5 === 0) scr.set(x + Math.round(wave(sec + i, 3) * 2) + 1, y, H); } // (confetti)
+}
+// The champagne: each of the three with a bottle; after a few seconds the winner's cork goes, then all three spray,
+// the winner at the other two in turn, the other two at the winner and up into the air: arcs of foam, falling.
+const POP = 3.2;
+function champagne(scr, j, place_, x, s, sec) {
+  const [hx, hy0] = j[HF], hy = hy0 - 3, open = s >= POP + (place_ === 0 ? 0 : 0.7), top = [hx, hy - 8];
+  scr.rect(hx - 2, hy - 6, 5, 8, K); scr.rect(hx - 1, hy - 5, 3, 6, S); scr.rect(hx - 1, hy - 3, 3, 2, H); scr.rect(hx, hy - 8, 1, 2, K); scr.set(hx, hy - 9, open ? K : W); // (the bottle, in the fist: dark glass, its label, the foil till it is open) // (the bottle: dark glass, its label, the foil till it is open)
+  if (place_ === 0 && s >= POP && s < POP + 1.4) { const u = (s - POP) / 1.4; scr.rect(Math.round(top[0] + u * 16), Math.round(top[1] - 26 * u + 30 * u * u), 2, 2, W); } // (the cork)
+  if (!open) return;
+  // the spray: streams of foam in an arc towards the target, broken as it comes in bursts, drops falling off it
+  const aim = place_ === 0 ? (Math.floor((s - POP) / 1.6) % 2 ? 36 : -36) : place_ === 1 ? 32 : -32, up = place_ === 0 ? 26 : 30, reach = Math.min(1, (s - POP) * 2.5);
+  for (let k = -1; k <= 1; k++) {
+    let last = null;
+    for (let u = 0; u <= reach + 1e-6; u += 0.03) {
+      const px = top[0] + (aim + k * 4) * u, py = top[1] - up * u + (up + 10) * u * u + k, on = (u * 30 - sec * 14 + k * 5) % 4 > -1.2 + (((u * 30 - sec * 14) % 4 + 4) % 4 < 1 ? 9 : 0);
+      if (last && on) scr.line(Math.round(last[0]), Math.round(last[1]), Math.round(px), Math.round(py), k ? H : W, 1);
+      last = [px, py];
+    }
+  }
+  for (let i = 0; i < 14; i++) { const u = hash(i * 13 + Math.floor(sec * 6)) * reach, px = top[0] + aim * u + (hash(i + 3) - 0.5) * 8, py = top[1] - up * u + (up + 10) * u * u + ((sec * 30 + i * 7) % 16); if (py < 106) scr.set(Math.round(px), Math.round(py), W); } // (drops, falling)
 }
 const POSE = { stand: [[0, -19], [0, -16], [0, -9], [-3, -13], [-4, -9], [3, -13], [4, -9], [-1, -5], [-2, 0], [1, -5], [2, 0]], champ: [[0, -19], [0, -16], [0, -9], [-4, -18], [-5, -23], [4, -18], [5, -23], [-1, -5], [-2, 0], [1, -5], [2, 0]] };
 
@@ -718,22 +900,23 @@ export function fastcarChannel(show, field, { replay = false } = {}) {
   const bug = (scr, sec, live = true, rp = false) => liveBug(scr, sec, live && !replay, rp || replay); // (replay: the race shown again, in the highlights)
   const r = show.r, bs = beatSecs(), drOf = (i) => field[i];
   const withDr = (cs) => cs.map((c) => ({ ...c, dr: drOf(c.i) }));
+  const white0 = r.events.find((e) => e.kind === 'white')?.b ?? -1;
   const grid = withDr(carsAt(r, 0)), cautionAt = (b) => !!r.C[Math.max(0, Math.min(r.B, Math.floor(b)))];
   const flagAt = (rs) => { const b = rs / bs; if (rs < 2.2) return 'green'; if (cautionAt(b)) return 'caution'; const w = r.events.find((e) => e.kind === 'white'); if (w && b >= w.b) return b >= r.finish.b ? 'chequered' : 'white'; return null; };
   const wins = callText({ key: 'tv.fc.wins', cars: [drOf(show.order[0])] }), deskCast = [ANIMALS[(r.seed >>> 0) % ANIMALS.length], ANIMALS[((r.seed >>> 0) + 5) % ANIMALS.length]];
   return channelOf(show, show.total, (scr, sec, f, seg) => {
-    if (seg.kind === 'podium') { podium(scr, show.order.map(drOf), sec); bar(scr, t('tv.fc.podium').toUpperCase(), '', '', wins); return bug(scr, sec); }
+    if (seg.kind === 'podium') { podium(scr, show.order.map(drOf), sec, f.s); bar(scr, t('tv.fc.podium').toUpperCase(), '', '', wins); return bug(scr, sec); }
     if (seg.kind === 'result') return listCard(scr, sec, t('tv.fc.result').toUpperCase(), show.order.slice(0, 10).map(drOf), t('tv.final').toUpperCase(), wins);
     if (seg.kind === 'grid') {
       // the grid introduced: the whole field from the grandstand; each row in turn, each from its own angle (alongside
       // from either side, three-quarters from the front and from behind, from above); then from the front, looking back
       // down the whole field
-      const s = f.k * seg.dur, rowT = (seg.dur - 12) / 12, [gr, gl] = TR.edges(-5);
+      const s = f.k * seg.dur, rowT = (seg.dur - 12) / 12, mid = TR.gridSpot(11)[0] / 2, [gr, gl] = TR.edges(mid);
       let c, row = -1;
-      if (s < 6) c = camera(wp(-5 + s * 0.3, gl - 2.4, 2.4), wp(-5.5, 0.4, 0), 1.25);
-      else if (s >= seg.dur - 6) { const u = (s - (seg.dur - 6)) / 6; c = camera(wp(3.6 - u * 0.6, 0.2, 0.75), wp(-9, 0, 0), 0.95); }
+      if (s < 6) c = camera(wp(mid + s * 0.3, gl - 2.4, 2.4), wp(mid - 0.5, 0.4, 0), 1.3);
+      else if (s >= seg.dur - 6) { const u = (s - (seg.dur - 6)) / 6; c = camera(wp(3.6 - u * 0.6, 0.2, 0.75), wp(mid * 1.6, 0, 0), 0.95); }
       else {
-        row = Math.min(11, Math.floor((s - 6) / rowT)); const u = (s - 6 - row * rowT) / rowT, rp = -row, drift = u * 0.4;
+        row = Math.min(11, Math.floor((s - 6) / rowT)); const u = (s - 6 - row * rowT) / rowT, rp = TR.gridSpot(row * 2)[0], drift = u * 0.4;
         c = [() => camera(wp(rp + 0.3 + drift, gr + 1.7, 0.42), wp(rp, 0, 0.05), 0.8), () => camera(wp(rp + 1.7, 1.5 - drift, 0.36), wp(rp, 0, 0.06), 0.8),
           () => camera(wp(rp - 0.9 + drift, 0.3, 2.4), wp(rp + 0.2, 0, 0), 0.9), () => camera(wp(rp - 1.3 + drift, gl - 0.8, 0.9), wp(rp + 0.2, 0, 0.06), 0.8),
           () => camera(wp(rp + 0.3 - drift, gl - 0.85, 0.42), wp(rp, 0.5, 0.05), 0.8)][row % 5]();
@@ -748,7 +931,7 @@ export function fastcarChannel(show, field, { replay = false } = {}) {
       // the build-up: over the whole field from the back to the front, the grandstand behind the cars on the line, then
       // the starter's flag going up
       const s = f.k * seg.dur, shot = s < 5 ? 0 : s < 8.5 ? 1 : 2, hype = 0.5 + f.k * 0.5, u = s / 5;
-      const c = shot === 0 ? camera(wp(-14 + u * 15, 0.4, 2.6), wp(-10 + u * 15, 0, 0), 1.1) : shot === 1 ? camera(wp(7, 4.5, 3.2), wp(-4, -0.5, 0), 1.1) : camera(wp(1.6, 2.9, 0.55), wp(-0.4, 0, 0.12), 0.75);
+      const back = TR.gridSpot(23)[0], c = shot === 0 ? camera(wp(back - 2 + u * (2 - back), 0.4, 2.6), wp(back + 2 + u * (2 - back), 0, 0), 1.1) : shot === 1 ? camera(wp(7, 4.5, 3.6), wp(back / 2, -0.5, 0), 1.1) : camera(wp(1.6, 2.9, 0.55), wp(-0.6, 0, 0.12), 0.75);
       scene(scr, c, grid, sec, { hype, flag: shot === 2 ? 'green' : null });
       bar(scr, t('tv.fc.laps', { n: r.laps }).toUpperCase(), '', '', shot === 0 ? eventTitle() : (shot === 2 ? t('tv.fc.engines') : t('tv.fc.build')).toUpperCase(), shot === 2 ? W : E);
       return bug(scr, sec);
@@ -771,24 +954,27 @@ export function fastcarChannel(show, field, { replay = false } = {}) {
     }
     // a replay shows the moment again (the bar, the order and the map stay live)
     const vb = shot.from != null ? Math.min(r.B, (shot.from + rs - shot.t0) / bs) : bf, cars = withDr(carsAt(r, vb)), live = shot.from != null ? withDr(carsAt(r, bf)) : cars;
+    for (const cr of cars) if (cr.st === PITTING) cr.box = boxTimes(r, cr.i, vb); // (the crew's timing)
     const target = cars[shot.car] || cars[0], caution = cautionAt(bf);
     let c;
     if (shot.cam === 'desk') { const cm = TR.CAMERAS.find((x) => x.id !== 'pits' && TR.camCovers(x, target.p)) || TR.CAMERAS[0]; c = staticCam(cm.id, wp(target.p + 0.6, TR.laneLat(target.lane), 0.05)); } // (the race live behind the desk)
     else if (shot.cam === 'chase') c = chaseCam(target.p, target.lane);
     else if (shot.cam === 'pits' && target.st === PITTING) c = pitCam(target);
     else if (shot.cam === 'side') c = sideCam(target.p, target.lane);
+    else if (shot.cam === 'wreck') c = wreckCam(target);
     else { const look = target.st === PITTING ? placeCar(target).pos : wp(target.p + 0.6, TR.laneLat(target.lane), 0.05); c = staticCam(shot.cam, look); }
-    const hype = 0.3 + (shot.pri || 0) * 0.1, wrecks = cautionAt(vb) || shot.from != null ? r.events.filter((e) => e.kind === 'crash' && e.b <= vb).flatMap((e) => e.cars) : [];
+    const hype = 0.3 + (shot.pri || 0) * 0.1, wrecks = wrecksAt(r, vb);
     scene(scr, c, cars, sec, { hype, flag: flagAt(vb * bs), wrecks });
     if (shot.cam === 'desk') anchors(scr, rs - shot.t0, sec, deskCast, t('tv.fc.desk').toUpperCase(), 80); // (the Paradise Sports desk, in front of it)
     // the bar: lap, leader, gap; the play-by-play; the running order and the map
     const b = Math.floor(bf), order = orderAt(r, b), lead = order[0], lap = lapOf(live[lead].p);
-    const mv = movesAt(r, b), rows = order.map((i, k) => [pad2(k + 1), drOf(i), r.S[b * r.n + i] === OUT ? 'out' : r.S[b * r.n + i] === PITTING ? 'pit' : null, r.S[b * r.n + i] === OUT ? 0 : mv[i]]);
-    orderBox(scr, rows, sec);
+    const mv = movesAt(r, b), home = homeBy(r), rows = order.map((i, k) => [pad2(k + 1), drOf(i), r.S[b * r.n + i] === OUT ? 'out' : home[i] <= b ? 'fin' : r.S[b * r.n + i] === PITTING ? 'pit' : null, r.S[b * r.n + i] === OUT ? 0 : mv[i]]);
+    orderBox(scr, rows, sec); pitClocks(scr, r, bf, drOf, order);
     if (SHOW_MAP) trackMap(scr, live, lead, caution, sec);
     const call = seg.kind === 'flag' ? { key: 'tv.fc.wins', cars: [r.finish.winner] } : callAt(show, rs), mapped = call ? { ...call, cars: (call.cars || []).map(drOf) } : null;
     bar(scr, `${t('tv.fc.lap').toUpperCase()} ${lap}/${r.laps}`, '', caution ? t('tv.fc.yellow').toUpperCase() : `${DRIVERS[drOf(lead)].num} +${secs(gapAt(r, bf))}`, callText(mapped), W, caution, sec, BAR_W);
     bug(scr, sec, shot.from == null, shot.from != null);
+    stateTag(scr, bf >= r.finish.b ? 'flag' : caution ? 'caution' : white0 >= 0 && bf >= white0 ? 'final' : null, sec);
   });
 }
 

@@ -14,6 +14,9 @@
 import { LAP, LANE_W, MID_LANE, sectionAt, laneLength, insideOf, inwardStep, widthAhead, wrap, SECTIONS, TRACK } from './track.js';
 
 const RES = 8, STEPS = 8;
+// how far past the middle of the outermost lane free to it a car may run (in lanes): short of the next car, a car being
+// about six tenths of a lane wide: two cars side by side, each at its edge, still clear
+const EDGE = 0.2;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ang = (sec) => (sec.turn * Math.PI) / 180;
 // lane l's radius round a corner (fractional lanes in between)
@@ -80,7 +83,7 @@ export function drive(car, { lo, hi, top, grip, accel, brake, line, look = 14, e
   // the car on its heading and arrives on the line along it)
   const X = ease, m0 = Math.tan(clamp(car.head, -1.2, 1.2)) / along(sectionAt(p0), l0) / LANE_W, l1 = lineAt(line, p0 + X), m1 = (lineAt(line, p0 + X + 0.25) - lineAt(line, p0 + X - 0.25)) / 0.5;
   const way = (x) => { if (x >= X) return clamp(lineAt(line, p0 + x), 1, sectionAt(p0 + x).width); const t = x / X, h = (2 * t - 3) * t * t + 1; return clamp(h * l0 + (t * t * t - 2 * t * t + t) * X * m0 + (1 - h) * l1 + (t * t * t - t * t) * X * m1, 1, sectionAt(p0 + x).width); };
-  const plan = (x) => clamp(way(x), lo - 0.45, hi + 0.45); // (this beat, inside the lanes free to it)
+  const plan = (x) => clamp(way(x), lo - EDGE, hi + EDGE); // (this beat, inside the lanes free to it)
   const want = Math.min(top, speedFor(car, way, grip, brake, look));
   let { p, lf, head, v } = car, load = 0, scrub = 0;
   // speed: on the power or the brakes (spread over the beat's steps)
@@ -98,11 +101,11 @@ export function drive(car, { lo, hi, top, grip, accel, brake, line, look = 14, e
     const dl = (Math.sin(head) * ds) / spacing(sec, lf);
     let nl = lf + dl;
     // the lanes free to it are its walls: a car squeezed there follows its lane, slower if its grip will not hold that
-    if (nl < lo - 0.45 || nl > hi + 0.45) {
-      nl = clamp(nl, lo - 0.45, hi + 0.45); head = 0;
+    if (nl < lo - EDGE || nl > hi + EDGE) {
+      nl = clamp(nl, lo - EDGE, hi + EDGE); head = 0;
       const need = Math.abs(road); if (need * v * v > grip) { const v2 = Math.sqrt(grip / need); scrub += v - v2; v = v2; }
     }
-    lf = clamp(nl, 1, sec.width + 0.45);
+    lf = clamp(nl, 1, sec.width + EDGE);
     p += Math.cos(head) * ds * along(sec, lf);
   }
   return { p, lf, head, v, load, scrub };

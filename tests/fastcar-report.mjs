@@ -16,7 +16,7 @@ export function packsAt(r, b) {
   if (size) packs.push(size); return packs;
 }
 function runTrack(track) {
-const sum = { pits: 0, leadLaps: [], why: { pitLeader: 0, pitOut: 0, crash: 0, track: 0, corner: 0 }, tights: 0, byAggr: [0, 1, 2].map(() => ({ cars: 0, place: 0, stops: 0, passes: 0, stints: [] })), stints: [], ms: 0, beats: 0, crashes: 0, out: 0, cautions: 0, passes: 0, leads: 0, stops: [], under3: 0, packs: { 10: [], 25: [], 50: [], 75: [], 95: [] }, biggest: { 50: [] } };
+const sum = { crashQ: [0, 0, 0, 0], kinds: {}, contacts: 0, pits: 0, leadLaps: [], why: { pitLeader: 0, pitOut: 0, crash: 0, track: 0, corner: 0 }, tights: 0, byAggr: [0, 1, 2].map(() => ({ cars: 0, place: 0, stops: 0, passes: 0, stints: [] })), stints: [], ms: 0, beats: 0, crashes: 0, out: 0, cautions: 0, passes: 0, leads: 0, stops: [], under3: 0, packs: { 10: [], 25: [], 50: [], 75: [], 95: [] }, biggest: { 50: [] } };
 for (let k = 0; k < races; k++) {
   // the field from the roster in a shuffled grid, each car its driver's aggression
   const grid = new RNG(77 + k).shuffle(DRIVERS.map((d) => d.aggr)), t0 = Date.now(), r = F.simulate(1000 + k * 7919, { aggr: grid, track }); sum.ms += Date.now() - t0;
@@ -24,7 +24,8 @@ for (let k = 0; k < races; k++) {
   const third = (a) => (a < 0.4 ? 0 : a < 0.7 ? 1 : 2), crashedSet = new Set(r.events.filter((e) => e.kind === 'crash').flatMap((e) => e.cars));
   grid.forEach((a, i) => { if (crashedSet.has(i)) return; const g = sum.byAggr[third(a)]; g.cars++; g.place += r.finish.order.indexOf(i) + 1; g.stops += r.stops[i]; g.passes += r.events.filter((e) => e.kind === 'pass' && e.car === i).length; });
   { const last = new Map(); for (const e of r.events.filter((x) => x.kind === 'pit')) { const lapNow = r.D[e.b * r.n + e.car] / LAP; sum.byAggr[third(grid[e.car])].stints.push(lapNow - (last.get(e.car) ?? 0)); last.set(e.car, lapNow); } }
-  sum.beats += r.finish.b; sum.crashes += r.crashes;
+  sum.beats += r.finish.b; sum.crashes += r.crashes; sum.contacts += r.contacts || 0;
+  for (const e of r.events.filter((x) => x.kind === 'crash')) { sum.crashQ[Math.min(3, Math.floor(r.D[e.b * r.n + r.finish.winner] / LAP / 25))]++; for (const k of e.kinds || []) sum.kinds[k] = (sum.kinds[k] || 0) + 1; }
   const out = new Set(r.events.filter((e) => e.kind === 'crash').flatMap((e) => e.cars)); sum.out += out.size;
   for (const e of r.events) { if (e.kind === 'caution') sum.cautions++; if (e.kind === 'pass') sum.passes++; if (e.kind === 'lead') sum.leads++; if (e.kind === 'pit') sum.pits++; }
   // why the lead changed hands: the leader was in the pits (or had just come out behind), a car took it coming out of
@@ -58,7 +59,8 @@ const hist = (a) => { const h = {}; for (const x of a) h[x] = (h[x] || 0) + 1; r
 console.log(`FastCar report: ${races} races of ${T.laps} laps, ${circuit[0][0]} in detail`);
 console.log(`  time to run a race     ${(sum.ms / races).toFixed(0)} ms`);
 console.log(`  beats to the flag      ${(sum.beats / races).toFixed(0)} (${(sum.beats / races / T.laps).toFixed(1)} a lap; ${((sum.beats / races) * F.beatSecs() / 60).toFixed(1)} screen minutes)`);
-console.log(`  crashes a race         ${(sum.crashes / races).toFixed(2)} (cars out ${(sum.out / races).toFixed(2)}, cautions ${(sum.cautions / races).toFixed(2)}; fights in a tight spot ${(sum.tights / races).toFixed(1)})`);
+console.log(`  crashes a race         ${(sum.crashes / races).toFixed(2)} (cars out ${(sum.out / races).toFixed(2)}, cautions ${(sum.cautions / races).toFixed(2)}; fights three or more abreast ${(sum.tights / races).toFixed(1)})`);
+console.log(`  crashes by laps        1-25: ${(sum.crashQ[0] / races).toFixed(2)}, 26-50: ${(sum.crashQ[1] / races).toFixed(2)}, 51-75: ${(sum.crashQ[2] / races).toFixed(2)}, 76-100: ${(sum.crashQ[3] / races).toFixed(2)}; kinds ${Object.entries(sum.kinds).map(([k, v]) => `${k} ${v}`).join(', ')}; cars touching ${(sum.contacts / races).toFixed(1)}`);
 console.log(`  passes a race          ${(sum.passes / races).toFixed(0)}, lead changes ${(sum.leads / races).toFixed(1)}`);
 const w = sum.why, per = (x) => (x / races).toFixed(1);
 console.log(`  lead changes, why      leader in or just out of the pits ${per(w.pitLeader)}, taken coming out of a stop ${per(w.pitOut)}, a crash ${per(w.crash)}, a pass ${per(w.track)}, gained in the corners or the leader held up in a fight ${per(w.corner)}`);
