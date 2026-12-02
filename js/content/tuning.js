@@ -521,7 +521,7 @@ export const TUNING = {
     ftBase: 0.8, // how often a middling shooter makes a free throw
     ftSkill: 0.6, // … and how much the shooter's own free throw moves it
     homeFt: 0, // how much worse the visitors' free throws are for the crowd
-    ftSecs: 1.2, // seconds a free throw takes on screen
+    ftSecs: 3.6, // seconds a free throw takes on screen
     edge: 0.06, // how far the favourite's odds lift its shots and reads
     clockRun: 1.25, // seconds of the game clock to a second of play while the ball is brought up or a break is run
     clockSet: 2, // … and once the ball is over halfway and the offence is set

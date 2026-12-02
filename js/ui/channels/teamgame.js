@@ -14,11 +14,12 @@ export const lerp = (a, b, u) => a + (b - a) * u, mid = (a, b, u) => [lerp(a[0],
 export const pose = (s) => s.split(' ').map((p) => p.split(',').map(Number));
 export const scoreLine = (sd, b) => `${sd.c[0].code} ${b.score[0]}-${b.score[1]} ${sd.c[1].code}`;
 // Both sides and their scores in a row: each code, then its score in a box. lit: the side drawn brighter (the one with
-// the ball, the one kicking). o: where the row starts (x, y), the gap after each side, the boxes' tones. → where the
+// the ball, the one kicking). o: where the row starts (x, y), the gap after each side, the boxes' tones, order: which
+// side is written first ([0, 1] unless said: a sport whose sides change ends can keep each on its own side). → where the
 // row ends, for whatever the bar puts next
 export function scoreBoxes(scr, sd, score, lit, o = {}) {
   const y = o.y ?? 3, tones = o.tones || [E, M]; let x = o.x ?? 2;
-  for (const i of [0, 1]) { const s = String(score[i]), w = textWidth(s) + 4; x += scr.text(sd.c[i].code, x, y, lit === i ? W : H) + 2; scr.rect(x, y - 1, w, 7, tones[i]); scr.text(s, x + 2, y, W); x += w + (o.gap ?? 3); }
+  for (const i of o.order || [0, 1]) { const s = String(score[i]), w = textWidth(s) + 4; x += scr.text(sd.c[i].code, x, y, lit === i ? W : H) + 2; scr.rect(x, y - 1, w, 7, tones[i]); scr.text(s, x + 2, y, W); x += w + (o.gap ?? 3); }
   return x;
 }
 // The call in a strip (o.callY: its top), and LIVE (or REPLAY: rp) as a tag (o.tagX, o.tagY: its corner), a light

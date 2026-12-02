@@ -4,6 +4,7 @@
 //   node tools/tv-shots.mjs kickball roll out.png      Kickball's roll camera, and so on: the second word is a scene
 //   node tools/tv-shots.mjs globall hl out.png         highlights as the studio show replays them
 //   node tools/tv-shots.mjs model globall out.png      the athlete's model sheet: every view, and the poses
+//   node tools/tv-shots.mjs dribblehoops ft out.png 7 8   free throws; `cams`: baskets shown again from the close cameras
 //   node tools/tv-shots.mjs model hoopers out.png      DribbleHoops' own athletes: a five at their heights, then every move
 //   node tools/tv-shots.mjs fastcar cams out.png paradise   FastCar: every static camera of a track, cars along its stretch (also: race, a race's shots)
 //   node tools/tv-shots.mjs dribblehoops court out.png   DribbleHoops: a beat of each kind of play (close: its close cameras and replays)
@@ -63,7 +64,11 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
     if (sport === 'globall') { const G = await import('../js/sport/globall.js'), C = await import('../js/ui/channels/globall.js'); bc = G.broadcast(G.script(seed, [{ p: 0.6 }, { p: 0.4 }])); ch = C.globallChannel(bc, { clubs: [seed % 12, (seed + 5) % 12] }); studio = () => C.globallStudio(seed); }
     else if (sport === 'dribblehoops') { const G = await import('../js/sport/dribblehoops.js'), C = await import('../js/ui/channels/dribblehoops.js'); const teams = [seed % 12, (seed + 5) % 12]; bc = G.broadcast(G.script(seed, teams.map((team, i) => ({ p: i ? 0.4 : 0.6, team })))); ch = C.dribblehoopsChannel(bc, { teams }); studio = () => C.dribblehoopsStudio(seed); }
     else { const K = await import('../js/sport/kickball.js'), C = await import('../js/ui/channels/kickball.js'); const teams = [seed % 12, (seed + 5) % 12]; bc = K.broadcast(K.script(seed, teams.map((team, i) => ({ p: i ? 0.4 : 0.6, team })))); ch = C.kickballChannel(bc, { teams }); studio = () => C.kickballStudio(seed); }
-    if (what === 'hl') { const st = studio(); for (const g of st.segs.filter((x) => x.kind === 'hl').slice(0, 6)) for (let n = 0; n < per; n++) frames.push(snapOf(st, g.t + ((n + 0.5) * g.dur) / per)); }
+    if (sport === 'dribblehoops' && what === 'ft') { // the first free throws: the walk to the line, each throw start to finish, and what comes after
+      const n = bc.beats.findIndex((b) => b.kind === 'lineup'); for (const b of bc.beats.slice(n, n + 4)) for (let k = 0; k < per; k++) frames.push(snapOf(ch, b.t + ((k + 0.5) * b.dur) / per)); }
+    else if (sport === 'dribblehoops' && what === 'cams') { // baskets shown again: one from each of the first sixteen, through the replay
+      const seen = new Set(); for (const b of bc.beats) { if (!b.rp || seen.has(b.rp.i) || seen.size >= 16) continue; seen.add(b.rp.i); for (let k = 0; k < per; k++) frames.push(snapOf(ch, b.rp.t0 + ((k + 0.5) * b.rp.dur) / per)); } }
+    else if (what === 'hl') { const st = studio(); for (const g of st.segs.filter((x) => x.kind === 'hl').slice(0, 6)) for (let n = 0; n < per; n++) frames.push(snapOf(st, g.t + ((n + 0.5) * g.dur) / per)); }
     else { const seen = new Map();
       for (const b of bc.beats) { const key = what === 'close' ? (b.scene === 'close' || b.scene === 'final' || b.scene === 'kickoff' || b.scene === 'net' || b.scene === 'pens' || b.scene === 'dugout' ? `${b.scene}:${b.close || b.cam || ''}:${b.how || ''}` : b.scene === 'court' && (b.cam !== 'court' || b.rp) ? `${b.cam}:${b.kind}:${b.rp ? b.e?.kind || 'rp' : ''}` : null) : b.scene === what ? `${b.kind}:${b.e?.res || ''}:${b.phase || ''}` : null;
         if (!key || (seen.get(key) || 0) >= 1) continue; seen.set(key, 1); for (let n = 0; n < per; n++) frames.push(snapOf(ch, b.t + ((n + 0.5) * b.dur) / per)); } }

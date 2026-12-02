@@ -124,13 +124,13 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
   // DB-9: nobody covers the floor faster than a player can run, in any beat of play
   { let worst = 0; for (const b of livePlay) for (let n = 0; n < 20; n += 2) worst = Math.max(worst, (Math.hypot(b.p1[n] - b.p0[n], b.p1[n + 1] - b.p0[n + 1]) - 1.5) / b.dur); ok(worst <= T.speed + T.speedSpan + 2, `DB-9 everyone moves at a speed they can run (${worst.toFixed(1)} feet a second at most)`); }
   ok(livePlay.every((b) => Math.abs(b.dur - Math.max(b.dur - (b.e.still || 0), 0) - (b.e.still || 0)) < 1e-9 && b.dur + 1e-9 >= b.e.rt), 'DB-20 play is shown as long as it takes: only the clock is quick');
-  ok(B.filter((b) => b.kind === 'ft').every((b) => b.cam === 'ft') && B.filter((b) => b.kind === 'timeout' || b.kind === 'sub').every((b) => b.cam === 'bench'), 'DB-3 free throws and the benches have their own cameras');
+  ok(B.filter((b) => b.kind === 'ft' || b.kind === 'lineup').every((b) => b.cam === 'court') && B.some((b) => b.kind === 'lineup') && B.filter((b) => b.kind === 'timeout' || b.kind === 'sub').every((b) => b.cam === 'bench'), 'DB-3 free throws are seen from centre court, the walk to the line with them; the benches have their own camera');
   for (const b of B) if (b.call) ok(named(b.call.key), `DB-22 the call ${b.call.key} is written`);
   ok(B.every((b) => b.tf.every((n) => n >= 0) && b.tos.every((n) => n >= 0 && n <= Math.max(1, T.timeouts)) && b.q >= 1), 'DB-21 the bar has each side\'s fouls and timeouts');
   // every kind of beat draws, in the six tones
   const seen = new Set(); let drawn = 0;
   for (const b of B) { const key = `${b.kind}:${b.cam}:${b.card || ''}:${b.rp ? 'rp' : ''}:${b.e?.kind || b.e?.res || ''}`; if (seen.has(key)) continue; seen.add(key); for (const k of [0.1, 0.5, 0.9]) { ch.draw(scr, b.t + b.dur * k); drawn++; ok(scr.px.every((c) => c < TONES), `TV-6 ${key} is drawn in the six tones`); } }
-  ok(drawn > 100 && ['court', 'ft', 'bench'].every((c) => B.some((b) => b.cam === c)), 'DB-5 every camera draws');
+  ok(drawn > 100 && ['court', 'bench'].every((c) => B.some((b) => b.cam === c)), 'DB-5 every camera draws');
   ok(bc.clips.length > 5 && bc.clips.every((c) => c.t1 > c.t0 && DH.isHighlight(first.ev[c.i])), 'DB-16 the highlights: dunks, threes, blocks, baskets through a foul, shots at the buzzer');
   ok(bc.cast.desk.length === 2 && ANIMALS.includes(bc.cast.ref), 'DB-14 a referee and two announcers, drawn each match');
   ok(bc.finale > 0 && bc.finale < bc.total, 'DB-20 a match settled while you were away picks up in its last minute'); }

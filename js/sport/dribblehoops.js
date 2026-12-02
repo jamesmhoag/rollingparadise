@@ -141,7 +141,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
 
   // ---- a possession ----
   const fresh = (k, c, live) => ({ off: k, c, mk: -1, sc: T.shotClock, back: isBack(k, pos[k][c]), back8: 0, pick: 'half', press: false, man: [0, 1, 2, 3, 4], lost: [0, 0, 0, 0, 0], beat: [0, 0, 0, 0, 0],
-    wob: SET.map(() => [span(-2, 2), span(-2, 2)]), flip: [], dead: false, plays: 0, play: null, tri: 0, brk: false, live, born: now, isNew: true, moment: 0, drive: false, hot: null, putback: false, mis: false, moved: 0, passed: -9 });
+    wob: SET.map(() => [span(-2, 2), span(-2, 2)]), flip: [], dead: false, plays: 0, play: null, tri: 0, brk: false, live, born: now, isNew: true, came: false, moment: 0, drive: false, hot: null, putback: false, mis: false, moved: 0, passed: -9 });
   // DR-22, DR-23: where the defence picks the ball up, by the team's habit, the score, the clock and its wind
   const pickUp = (d, dead) => {
     // (full court is a risk a side takes only when it is behind late, and only from a dead ball)
@@ -352,7 +352,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       let z = -1, zd = T.helpReach + 6; for (let x = 0; x < 5; x++) { const dd = dist(pos[d][x], b); if (dd < zd && P.lost[x] <= now) { zd = dd; z = x; } }
       if (z >= 0 && Math.abs(a[1] - b[1]) >= 14 && rng.chance(T.zoneLate)) P.lost[z] = now + 0.9; else P.mk = z;
     }
-    advance(dt); fin(e, dt);
+    advance(dt); fin(e, dt); P.came = false;
     // DR-42: the ball moves faster than the defence: every pass, each defender off the ball may be late to where they should now be, more to one swung a long way and more again when the ball has just been moved
     P.moved = now - P.passed < T.cycleSecs ? Math.min(3, P.moved + 1) : 1; P.passed = now;
     if (!P.back) ballWatch(T.swing * clamp(l / 18, 0.4, 1.6) * P.moved);
@@ -461,16 +461,17 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const k = P.off, i = P.c, dt = 0.8, e = push('adv', { who: i, brk: brk && P.brk });
     const stop = P.mk >= 0 ? Math.max(0, dist(pos[k][i], pos[1 - k][P.mk]) - 2.6) : 99;
     pos[k][i] = inCourt(toward(pos[k][i], to, Math.min(vel(k, i) * T.dribble * dt * (P.back && !P.live && !P.press ? T.walkUp : 1), stop, Math.max(0, dist(pos[k][i], to) - (to === hoop(k) || dist(to, hoop(k)) < 1 ? 3 : 0)))));
-    advance(dt); fin(e, dt);
+    advance(dt); fin(e, dt); P.came = true;
     if (P.back && !isBack(k, pos[k][i])) crossed();
   }
   // DR-1: marked: the faceoff
   function face() {
     const k = P.off, d = 1 - k, i = P.c, j = P.mk, me = pl(k, i), him = pl(d, j), c = pos[k][i], hp = hoop(k), dh = dist(c, hp), eff = Math.min(P.sc, left()), rg = rangeOf(c, k, q);
     const need = needNow(), evM = P.back || rg === 'heave' ? 0 : evOf(i, 'covered'), early = P.isNew && !P.back;
-    P.isNew = false;
-    // the carrier sizes it up, the ball protected, before the move (less in the back court, and never past the clock)
-    held = clamp(span(T.holdMin, T.holdMax) * (P.back ? 0.4 : 1), 0, Math.max(0, (eff - 1.5) / rate())); { const c0 = t; advance(held); heldC = t - c0; }
+    // DR-2: met on the move (a carrier coming up the floor as the defender arrives): no sizing up, it is decided at once and at speed
+    const onMove = P.came && !P.dead; P.isNew = false; P.came = false;
+    // otherwise the carrier sizes it up, the ball protected, before the move (less in the back court, and never past the clock)
+    held = onMove ? 0 : clamp(span(T.holdMin, T.holdMax) * (P.back ? 0.4 : 1), 0, Math.max(0, (eff - 1.5) / rate())); { const c0 = t; advance(held); heldC = t - c0; }
     // DR-40: the dribble picked up: no run, no juke, no play to call: a pass or a shot, and the others get open for it
     if (P.dead) { const d2 = 1 - k; for (let x = 0; x < 5; x++) { if (x === i || dist(pos[k][x], c) > 30) continue; const dj = zone(d2) ? pos[d2].reduce((a, p, n) => (dist(p, pos[k][x]) < dist(pos[d2][a], pos[k][x]) ? n : a), 0) : P.man.indexOf(x); if (dj >= 0 && dj !== j && rng.chance(T.outlet)) P.lost[dj] = Math.max(P.lost[dj], now + 1); } }
     const live = P.dead ? 0 : 1, best = bestPass(i);
@@ -498,21 +499,21 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (pick === 'shoot') return shoot(i, { look: def === 'steal' ? 'open' : def === 'chase' ? 'covered' : 'marked', by: j, pick, def });
     if (pick === 'pass') return passTo(best ? best.j : (i + 1) % 5, { pick, def, tip: def === 'block' });
     if (pick === 'play') return callPlay(early, def);
-    const e = push('face', { who: i, by: j, pick, def, res: 'stay' });
+    const e = push('face', { who: i, by: j, pick, def, res: 'stay', move: onMove });
     if (pick === 'run' && def === 'steal') { // stripped: the marker has it, or it is knocked loose
       if (!rng.chance(clamp(T.strip * (0.5 + him.hands) * (1.25 - 0.5 * me.handle), 0, 1))) { e.res = 'stop'; P.dead = true; advance(0.7); return fin(e, 0.7); } // the feet were set: the ball kept, the dribble not
       e.res = 'strip'; advance(0.7); fin(e, 0.7);
       return rng.chance(T.stripHas) ? turn(d, j) : loose(inCourt([c[0] + span(-6, 6), c[1] + span(-6, 6)]), d);
     }
     if (pick === 'run' && def === 'chase') { // a few feet, still marked
-      e.res = 'gain'; pos[k][i] = inCourt(toward(c, hp, Math.min(span(3, 6), Math.max(0, dh - 3)))); pos[d][j] = toward(pos[k][i], hp, 2.5); advance(1); fin(e, 1);
+      e.res = 'gain'; pos[k][i] = inCourt(toward(c, hp, Math.min(span(3, 6), Math.max(0, dh - 3)))); { const spot = toward(pos[k][i], hp, 2.5); pos[d][j] = toward(pos[d][j], spot, Math.min(dist(pos[d][j], spot), 2)); } advance(1); fin(e, 1); // (the marker stays in front, as far as their legs take them)
       if (dist(pos[k][i], hp) <= 5.5) P.hot = { by: j, margin: span(-0.2, 0.6) };
     } else if (pick === 'run') { // by them: the hands were up, the feet were not
       e.res = 'by'; P.beat[j] = now + T.recover; P.mk = -1; P.drive = true; pos[k][i] = inCourt(toward(c, hp, Math.min(6, Math.max(0, dh - 3)))); advance(0.8); fin(e, 0.8); ballWatch(2);
     } else if (def === 'chase') { e.res = 'stay'; P.dead = true; advance(0.9); fin(e, 0.9); } // stayed with: the space is gone, and so is the dribble
     else { // dodged: a moment unmarked
       e.res = 'dodge'; P.beat[j] = now + T.jukeFree; P.mk = -1; P.moment = now + T.jukeFree + 0.3; const side = c[1] > WID / 2 ? -1 : 1;
-      pos[k][i] = inCourt([c[0], c[1] + side * 3.5]); advance(0.7); fin(e, 0.7); ballWatch(2);
+      pos[k][i] = onMove ? inCourt((() => { const f = toward(c, hp, Math.min(5, Math.max(0, dh - 6))); return [f[0], f[1] + side * 2.5]; })()) : inCourt([c[0], c[1] + side * 3.5]); advance(0.7); fin(e, 0.7); ballWatch(2); // (on the move: round them and on)
     }
     if (P.back && !isBack(k, pos[k][i])) crossed();
   }
@@ -563,7 +564,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       go[k][sf] = toward(hoop(k), pos[k][sf], 3.5);
       if (stripped(T.playSteal * T.wingSecs * 0.6)) { e2.res = 'strip'; advance(T.wingSecs * 0.5); clearGo(); fin(e2); return turn(d, j); }
       advance(T.wingSecs); fin(e2);
-      if (free) { passTo(sf, {}); if (P && P.off === k && P.c === sf) pos[k][sf] = toward(hoop(k), pos[k][sf], 3.5); }
+      if (free) { passTo(sf, {}); if (P && P.off === k && P.c === sf && dist(pos[k][sf], hoop(k)) < 9) pos[k][sf] = toward(hoop(k), pos[k][sf], 3.5); } // (caught at the rim, if the cut got them there)
       return clearGo();
     }
     P.tri = 3; // the triangle: quick short passes on one side until someone is open
@@ -667,7 +668,10 @@ export function broadcast(m) {
   for (let i = 0; i < E.length; i++) {
     const e = E[i], nx = E.slice(i + 1, i + 4).find((x) => x.act !== 'sub'), d = 1 - e.off;
     if (e.on) st.on = e.on;
-    if (e.act === 'line') { last = e.pos; continue; } // (everyone took their places while the picture was elsewhere)
+    if (e.act === 'line') { // everyone takes their places: for free throws it is seen (the walk to the line); out of a huddle or a break it happened while the picture was elsewhere
+      if (E[i + 1]?.act === 'ft' && last) { let far = 0; for (let n = 0; n < 20; n += 2) far = Math.max(far, Math.hypot(e.pos[n] - last[n], e.pos[n + 1] - last[n + 1])); add('lineup', clamp(far / 11, 1.2, 9), { p1: e.pos, e: null, hype: 0.3 }); }
+      last = e.pos; continue;
+    }
     if (e.act === 'period') { st.q = e.q; st.tf = [0, 0]; clk = 0; if (e.q === 3) st.tos = [T.timeouts, T.timeouts]; if (e.q > 4) st.tos = st.tos.map((x) => Math.max(1, x)); continue; }
     if (st.q >= 4 && !finale && e.t >= periodSecs(st.q) - 60) finale = t;
     if (e.act === 'tip') { live(e, i, { hype: 0.6, ref: 'toss', call: { key: 'tv.dh.call.tip', team: e.win } }); continue; }
@@ -696,9 +700,7 @@ export function broadcast(m) {
       again(); continue;
     }
     if (e.act === 'ft') {
-      cutTo('ft', true);
       live(e, i, { hype: 0.45, cheer: e.made ? e.team : 1 - e.team, ref: 'ft', call: { key: e.made ? 'tv.dh.call.ftmake' : 'tv.dh.call.ftmiss', team: e.team, who: id(e, e.team, e.who), n: e.n } });
-      if (nx?.act !== 'ft') cutTo('court', true);
       continue;
     }
     if (e.act === 'viol') { live(e, i, { ref: e.kind, hype: 0.5, cheer: d, call: { key: e.kind === 'shot' ? 'tv.dh.call.shotclock' : 'tv.dh.call.eight' } }); again(); continue; }

@@ -42,6 +42,7 @@ export function hooperSheet(team = 0) {
   strip('crossover', 'juke', [0.2, 0.4, 0.55, 0.8], 0, Math.PI / 2, { sec: 0 }); strip('bounce pass', 'bounce', [0, 0.14, 0.3, 0.7], 5, 0.25);
   // off the court: the bench, a change, the coach, the referee's signals (in the body of someone not in kit)
   const suit = bodyOfSuit(), stills = (label, names, who, yaw, plain) => { const s2 = page(label); names.forEach((k, i) => put(s2, plain ? suit : squad[(who + i) % 10], k, { sec: i }, 22 + i * 38, yaw, 10.5, i % 2 === 1, plain)); };
+  strip('defence: on the ball', 'guard', [0, 0.2, 0.4, 0.6], 0, Math.PI / 2, { sec: 0 }); strip('defence: giving ground', 'retreat', [0, 0.1, 0.2, 0.3], 2, 0.4, { v: 6, sec: 0 }); stills('defence: closing out; a clap, a fist', ['close', 'close', 'clap', 'fist'], 3, 0.6);
   stills('the bench', ['sit', 'towel', 'drink', 'leanin'], 5, 0.7); stills('a change, a cheer', ['kneel', 'slap', 'cheer', 'box'], 5, 0.5);
   stills('the coach', ['point', 'wide', 'head', 'knees'], 0, 1, true); stills('signals 1', ['sigTwo', 'sigThree', 'sigFoul', 'sigCharge'], 0, 1.2, true); stills('signals 2', ['sigBlock', 'sigTime', 'sigClock', 'sigEight'], 0, 1.2, true);
   return out;

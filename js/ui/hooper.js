@@ -103,6 +103,10 @@ const DRIBBLE = mk({ hip: [0, 0.92, 0], lean: 0.14, fL: [0.1, 0, 0.06], fR: [-0.
 const JUKE = mk({ hip: [0, 0.74, -0.1], lean: 0.32, bend: -0.2, fL: [-0.1, 0, 0.42], fR: [0.22, 0, 0.1], hL: [0.3, -0.4, 0.5], eL: [-0.3, -0.5, 0.8], hR: [0.3, -0.72, 0.3], eR: [-0.7, -0.2, 0.6], kn: 0.3 });
 // the defender's stance: wide and low, a hand at the ball and a hand in the passing lane, the head up
 const STANCE = mk({ hip: [0, 0.76, 0], lean: 0.3, fL: [0, 0, 0.36], fR: [0, 0, 0.36], hL: [0.3, -0.2, 0.8], hR: [0.6, -0.45, 0.25], eL: [-0.2, -0.9, 0.3], eR: [-0.2, -0.8, 0.5], kn: 0.5, toe: 0.3 });
+// on the ball: broken down in front of the carrier, the arms spread as wide as they go, palms out
+const GUARD = mk({ hip: [0, 0.72, 0], lean: 0.26, fL: [0.06, 0, 0.4], fR: [-0.06, 0, 0.4], hL: [0.3, -0.18, 0.86], hR: [0.3, -0.18, 0.86], eL: [-0.2, -0.9, 0.3], eR: [-0.2, -0.9, 0.3], kn: 0.5, toe: 0.3 });
+// closing out on a shooter: short choppy steps, the weight back, a hand high and a hand low
+const CLOSE = mk({ hip: [-0.05, 0.8, 0], lean: 0.1, fL: [-0.12, 0, 0.22], fR: [0.2, 0, 0.18], hR: [0.3, 0.86, 0.1], hL: [0.3, -0.3, 0.7], kn: 0.3, toe: 0.2 });
 const REACH = mk({ hip: [0.12, 0.72, 0], lean: 0.5, fL: [-0.2, 0, 0.3], fR: [0.34, 0, 0.16], hL: [0.2, -0.3, 0.7], hR: [0.93, -0.3, -0.1], kn: 0.3, toe: 0.2 });
 const HAND = mk({ hip: [0, 0.975, 0], lean: 0, fL: [0, 0, 0.06], fR: [0, 0, 0.06], hR: [0.14, 0.97, 0], hL: [0.3, -0.1, 0.5], eL: [-0.2, -0.8, 0.5] }); // (a hand up to a shot)
 const WALL = mk({ hip: [0, 0.975, 0], lean: 0, fL: [0, 0, 0.08], fR: [0, 0, 0.08], hR: [0.06, 0.98, 0.02], hL: [0.06, 0.98, 0.02] }); // (straight up, both)
@@ -152,13 +156,14 @@ const KNEEL = mk({ hip: [0, 0.44, 0], lean: 0.12, fR: [0.32, 0, 0.05], fL: [-0.4
 const SLAP = mk({ ...STAND, hR: [0.36, 0.6, 0.25], eR: [0.2, -0.5, 0.8] });
 const CHEER = mk({ ...STAND, lean: -0.04, hL: [0.15, 0.9, 0.25], hR: [0.15, 0.9, 0.25], fL: [0, 0, 0.08], fR: [0, 0, 0.08] });
 const WIDE = mk({ ...STAND, hL: [0.12, -0.15, 0.92], hR: [0.12, -0.15, 0.92] }), HEAD = mk({ ...STAND, lean: -0.05, hL: [0.05, 0.6, -0.2], hR: [0.05, 0.6, -0.2], eL: [0, 0.2, 1], eR: [0, 0.2, 1] });
+const CLAP = mk({ ...SIT, lean: 0.2, hL: [0.5, 0.05, -0.5], hR: [0.5, 0.05, -0.5], eL: [0, -0.6, 0.8], eR: [0, -0.6, 0.8] }), FIST = mk({ ...STAND, lean: 0.06, hR: [0.3, 0.5, 0.15], eR: [0.3, -0.7, 0.6], hL: [0.2, -0.6, 0.2] }); // (a clap from the seat; one fist, pumped)
 const HIP = [0, -0.52, 0.2], HIP_E = [-0.6, 0, 1], POINT = mk({ ...STAND, hR: [0.92, 0.1, 0.08], hL: HIP, eL: HIP_E });
 // the referee's signals: a basket (an arm straight up), a three (both), a foul (a fist up, the other arm at who did it), a
 // charge (a hand behind the head), a blocking foul (hands on hips), a timeout (a T), the shot clock (a tap on the head),
 // eight seconds (both hands out, fingers up)
 const SIGNS = { sigTwo: { hR: [0.05, 0.98, 0.05] }, sigThree: { hR: [0.05, 0.98, 0.08], hL: [0.05, 0.98, 0.08] }, sigFoul: { hR: [0.05, 0.96, 0.05], hL: [0.92, 0, 0.1] }, sigCharge: { hR: [-0.1, 0.46, -0.25], eR: [0, 0.3, 1], hL: [0.92, 0, 0.1] },
   sigBlock: { hR: HIP, eR: HIP_E, hL: HIP, eL: HIP_E }, sigTime: { hR: [0.45, 0.2, -0.36], eR: [0, -0.5, 1], hL: [0.45, 0.02, -0.3], eL: [0, 0, 1] }, sigClock: { hR: [0.05, 0.6, -0.16], eR: [0.2, 0.2, 1] }, sigEight: { hR: [0.5, 0.5, 0.2], hL: [0.5, 0.5, 0.2] } };
-const STILL = { sit: SIT, towel: TOWEL, drink: DRINK, leanin: LEANIN, kneel: KNEEL, slap: SLAP, cheer: CHEER, wide: WIDE, head: HEAD, point: POINT, ...Object.fromEntries(Object.entries(SIGNS).map(([k, o]) => [k, mk({ ...STAND, ...o })])), stand: STAND, ready: READY, knees: KNEES, call: CALL, triple: TRIPLE, juke: JUKE, stance: STANCE, reach: REACH, hand: HAND, wall: WALL, screen: SCREEN, box: BOX, down: DOWN, stumble: STUMBLE, chin: CHIN, catch: CATCH };
+const STILL = { guard: GUARD, close: CLOSE, clap: CLAP, fist: FIST, sit: SIT, towel: TOWEL, drink: DRINK, leanin: LEANIN, kneel: KNEEL, slap: SLAP, cheer: CHEER, wide: WIDE, head: HEAD, point: POINT, ...Object.fromEntries(Object.entries(SIGNS).map(([k, o]) => [k, mk({ ...STAND, ...o })])), stand: STAND, ready: READY, knees: KNEES, call: CALL, triple: TRIPLE, juke: JUKE, stance: STANCE, reach: REACH, hand: HAND, wall: WALL, screen: SCREEN, box: BOX, down: DOWN, stumble: STUMBLE, chin: CHIN, catch: CATCH };
 const hump = (u) => Math.sin(Math.PI * clamp(u, 0, 1));
 export const RELEASE = { shot: 0.36, layup: 0.6, dunk: 0.66, pass: 0.14, bounce: 0.14, over: 0.2 }; // (when the ball leaves the hand in each)
 
@@ -173,7 +178,7 @@ function runAt(B, sec, v, n) {
 const bounced = (p, b, drop = 0.24) => ({ pose: { ...p, hR: [p.hR[0], p.hR[1] - drop * (1 - clamp(b * 1.5, 0, 1)), p.hR[2]] }, ball: { on: 'R', bounce: b, drop: drop * (1 - clamp(b * 1.5, 0, 1)) } });
 
 // A move at a moment. name: one of the stills, or a clip ('shot', 'ft', 'layup', 'dunk', 'pass', 'over', 'rebound',
-// 'bounce' (a pass off the floor), 'run', 'dribble', 'drive', 'protect', 'juke', 'slide', 'idle'); o: { u: how far through a clip, sec: the time, v: speed in
+// 'bounce' (a pass off the floor), 'run', 'dribble', 'drive', 'protect', 'juke', 'slide', 'retreat', 'guard', 'idle'); o: { u: how far through a clip, sec: the time, v: speed in
 // feet a second, n: a number of their own (so no two move as one), side: which way a slide goes (−1 left, 1 right), top:
 // how high a clip's jump goes, in feet }. → { pose, ball: how the ball is held ({ on: 'R' | 'both', … }) or null, up: feet off the floor }
 export function move(B, name, o = {}) {
@@ -200,6 +205,13 @@ export function move(B, name, o = {}) {
     const ps = sec * (4 + v * 0.5) + n, s = o.side ?? 1, lead = [0, 0.05 * Math.max(0, Math.cos(ps)), 0.36 + 0.13 * Math.sin(ps)], trail = [0, 0.05 * Math.max(0, Math.cos(ps - 1.3)), 0.36 - 0.13 * Math.sin(ps - 1.3)];
     pose = { ...STANCE, hip: [0, 0.76 + 0.015 * Math.sin(ps * 2), 0.03 * s * Math.sin(ps)], fR: s > 0 ? lead : trail, fL: s > 0 ? trail : lead };
   }
+  else if (name === 'retreat') { // giving ground in front of a carrier: backwards, low, the arms out, ready to go up
+    const ps = sec * (5 + v * 0.35) + n, foot = (a) => { const sn = Math.sin(a), c = Math.cos(a); return [-0.2 * c, sn < 0 ? 0.07 * -sn : 0, 0.2]; };
+    pose = { ...GUARD, hip: [-0.04, 0.76 + 0.015 * Math.cos(ps * 2), 0], lean: 0.12, fL: foot(ps), fR: foot(ps + Math.PI), hL: [0.3, -0.05 + 0.05 * Math.sin(ps), 0.8], hR: [0.36, 0.2 - 0.05 * Math.sin(ps), 0.6] };
+  }
+  else if (name === 'guard') pose = { ...GUARD, hip: [0, 0.72 + 0.012 * Math.sin(sec * 9 + n), 0.02 * Math.sin(sec * 4.5 + n)], hL: [0.3, -0.18 + 0.06 * Math.sin(sec * 6 + n), 0.86], hR: [0.3, -0.18 - 0.06 * Math.sin(sec * 6 + n), 0.86] }; // (never still: the feet alive, the hands going)
+  else if (name === 'clap') { const c = 0.5 + 0.5 * Math.sin(sec * 11 + n); pose = { ...CLAP, hL: [0.5, 0.05, -0.5 + 0.3 * c], hR: [0.5, 0.05, -0.5 + 0.3 * c] }; }
+  else if (name === 'fist') { const c = Math.max(0, Math.sin(sec * 9 + n)); pose = { ...FIST, hR: [0.3, 0.42 + 0.3 * c, 0.15] }; }
   else if (name === 'idle') pose = mix(READY, STAND, 0.5 + 0.5 * Math.sin(sec * 1.3 + n * 1.7));
   else if (name === 'triple') { pose = TRIPLE; ball = { on: 'both' }; }
   else if (name === 'chin') { pose = CHIN; ball = { on: 'both' }; }

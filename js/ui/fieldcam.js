@@ -41,12 +41,13 @@ export function stood(scr, c, x, z, heading, unit, pose, look, o = {}) {
 // off to make anyone out (a speckle); light: the colours they wear; lively(r) → what this one is doing now: nothing
 // (false), on their feet (true, or 'up'), 'wave' (an arm up, swung from side to side: to put off a shooter) or 'jeer'
 // (both arms out, rocking: a call they do not like). Each is a head and shoulders in their row, the dark of the stand
-// between them.
-export function crowd(along, h, far, px, py, light, lively, sec) {
+// between them. rough (0 … 1): how uneven the stand is (rows that do not line up, empty seats), so no pattern shows.
+export function crowd(along, h, far, px, py, light, lively, sec, rough = 0) {
   if (far) { const r = hash(px * 7 + py * 131 + Math.floor(along / 3)); return r < 0.5 ? K : r < 0.82 ? S : r < 0.95 ? M : light ? H : E; }
-  const row = Math.floor(h / 0.95), a = along / 0.85 + (row % 2) * 0.5, col = Math.floor(a), r = hash(row * 613 + col * 31 + 5);
+  const row = Math.floor(h / 0.95), a = along / 0.85 + (rough ? hash(row * 71 + 3) * 3 : (row % 2) * 0.5), col = Math.floor(a), r = hash(row * 613 + col * 31 + 5);
+  if (rough && hash(row * 97 + col * 13 + 1) < rough * 0.22) return K; // (rough: rows that do not line up, empty seats, nobody quite in the middle of theirs)
   const mood = lively(r), up = mood === true || mood === 'up', beat = Math.sin(sec * (7 + r * 5) + r * 9);
-  const u = a - col - 0.5 - (mood === 'jeer' ? beat * 0.06 : 0), v = h / 0.95 - row - (up && beat > 0 ? 0.14 : 0);
+  const u = a - col - 0.5 - (mood === 'jeer' ? beat * 0.06 : 0) + (rough ? (hash(col * 7 + row * 3) - 0.5) * 0.3 * rough : 0), v = h / 0.95 - row - (up && beat > 0 ? 0.14 : 0) + (rough ? (r - 0.5) * 0.24 * rough : 0);
   const c = r < 0.3 ? S : r < 0.62 ? M : r < 0.9 ? (light ? H : E) : light ? W : H;
   if (u * u + (v - 0.7) * (v - 0.7) < 0.07) return c;
   if (v < 0.46 && v > 0 && Math.abs(u) < 0.38) return darker(c, 1);
@@ -55,10 +56,12 @@ export function crowd(along, h, far, px, py, light, lively, sec) {
   return K;
 }
 // Everything stood on a field, drawn far to near. cast(): a list; .add(depth, draw); .ball(at, radius, put): a ball
-// in the air at `at` ([x, y, z]), its shadow under it, drawn by put(x, y, r) in its turn; .flush() draws them all.
+// in the air at `at` ([x, y, z]), its shadow under it, drawn by put(x, y, r) in its turn (flat: in the turn of the spot
+// on the ground under it, as everyone stood on the ground is: so a body nearer the camera hides it however high it
+// is); .flush() draws them all.
 export function cast(scr, c) {
   const list = [];
   return { add(depth, draw) { list.push([depth, draw]); },
-    ball(at, radius, put) { const s = onScreen(c, at), sh = onScreen(c, [at[0], 0, at[2]]); if (s) list.push([s[2], () => { if (sh) scr.tone(Math.round(sh[0]) - 1, Math.round(sh[1]), 3, 1, 1); put(Math.round(s[0]), Math.round(s[1]), Math.max(1, Math.round((c.F * radius) / s[2]))); }]); },
+    ball(at, radius, put, flat = false) { const s = onScreen(c, at), sh = onScreen(c, [at[0], 0, at[2]]); if (s) list.push([flat && sh ? sh[2] : s[2], () => { if (sh) scr.tone(Math.round(sh[0]) - 1, Math.round(sh[1]), 3, 1, 1); put(Math.round(s[0]), Math.round(s[1]), Math.max(1, Math.round((c.F * radius) / s[2]))); }]); },
     flush() { for (const [, draw] of list.sort((a, b) => b[0] - a[0])) draw(); } };
 }
