@@ -4049,6 +4049,8 @@ export default {
   "help.tuner.globall.spacePass": "With a defender closing and a teammate in space (open enough), the chance an unmarked carrier passes to him rather than running on into the mark. Otherwise he runs into the lane with the most room.",
   "tuner.globall.replayTime": "Replay: stoppage it takes",
   "help.tuner.globall.replayTime": "Match seconds a replay (a save, a booking's foul) adds to the quiet stoppage it waits for and is shown in: a goal kick, a throw-in, a free kick away from goal, the goalkeeper holding it.",
+  "tuner.globall.replayGap": "Replay: not straight after",
+  "help.tuner.globall.replayGap": "Match seconds at least between a moment (a save, a block) and its replay, so a replay never cuts in straight after what it shows. A foul's replay is the exception: it is shown as its own free kick or penalty is set up.",
   "tuner.globall.replayStale": "Replay: let go after",
   "help.tuner.globall.replayStale": "A replay that has not found a quiet stoppage this many match seconds after what it shows is let go (and at the end of a half).",
   "tuner.globall.breakSecs": "Fast break: how soon",
