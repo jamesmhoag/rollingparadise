@@ -14,7 +14,7 @@ import { frame } from '../../sport/packing.js';
 import { ANIMALS } from '../../content/packers.js';
 import * as GL from '../../sport/globall.js';
 import { CLUBS } from '../../content/clubs.js';
-import { commercial, anchors, headFor, hash, animalAt, crowdHead, centred, studioShow, bottomLine, studioWall, bigScreen } from './packing.js';
+import { commercial, anchors, headFor, headScale, roundSize, hash, animalAt, crowdHead, centred, studioShow, bottomLine, studioWall, bigScreen } from './packing.js';
 import { RNG, clamp } from '../../util.js';
 import { t } from '../../text.js';
 
@@ -107,7 +107,7 @@ function actor(scr, pose, x, y, dir, z, look, animal, sec, o = {}) {
   const build = BUILDS[o.build] || BUILDS.globall, sk = rig(pose, o.plane || 'side', build);
   // (side on, the head is its drawing, in profile; square to the camera it is in the round, face or back of the head to
   // us, looking a little along the stands one way and then the other)
-  const round = o.plane === 'front' || o.plane === 'back', heads = round ? { head3: head3(animal, { turn: Math.sin(sec * 1.3 + x) * 0.5, size: z >= 2.4 ? 1.4 : 1.3 }) } : { head: (J) => headFor(animal, J, dir, o.as || 'stand', sec, Math.min(o.big ?? 2, z >= 3.6 ? 2 : z >= 2.2 ? 1.5 : 1)) }; // (a head half as big again close up: at twice the size it was too big for the body)
+  const round = o.plane === 'front' || o.plane === 'back' || Math.abs(o.turn || 0) > 0.25, heads = round ? { head3: head3(animal, { turn: Math.sin(sec * 1.3 + x) * 0.5, size: roundSize(animal) }) } : { head: (J) => headFor(animal, J, dir, o.as || 'stand', sec, headScale(z)) }; // (one size against the body at every zoom, either way it faces: AN-10, AN-11)
   const at = { x: Math.round(x), y: Math.round(y), z, dir, plane: o.plane, build, sk, pat: o.pat, accent: o.accent, ...heads };
   const j = athlete(scr, pose, look, { ...at, dry: true });
   if (o.draw === false) return j; // (only where the pose puts its joints)

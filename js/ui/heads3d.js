@@ -26,6 +26,12 @@ export const HEADS3 = {
   asp: [['cc', [-0.5, 1.9, 0.5], [3.0, 1.6, 0.25], 1.3, 0.8, S], ['c', [-0.3, 1.0, 0], [2.6, 1.0, 0], 1.0, 0.5, E], ['c', [0, -1.2, 0], [-0.3, 1.2, 0], 0.85, 0.95, E], eye(1.95, 2.3, 1.05, 0.32, W), ['c', [3.5, 1.35, 0], [4.5, 1.5, 0], 0.16, 0.14, E], ['cc', [4.5, 1.5, 0], [5.0, 1.7, 0.3], 0.14, 0.12, E]],
   fly: [['s', [0.2, 2.0, 0], 1.5, S], ['ss', [0.9, 2.2, 1.05], 1.45, stripes], ['c', [1.6, 1.0, 0], [2.2, -0.3, 0], 0.4, 0.5, S], ['cc', [0.6, 3.4, 0.4], [1.0, 4.7, 0.7], 0.17, 0.15, K]],
 };
+// How tall a head stands in the round at size 1, in the body's units: from the lowest of its parts to the highest
+export function roundHeight(animal) {
+  const parts = HEADS3[animal] || HEADS3.owl; let lo = Infinity, hi = -Infinity;
+  for (const pt of parts) { const pts = pt[0][0] === 's' ? [[pt[1], pt[2]]] : [[pt[1], pt[3]], [pt[2], pt[4]]]; for (const [c, r] of pts) { lo = Math.min(lo, c[1] - r); hi = Math.max(hi, c[1] + r); } }
+  return hi - lo;
+}
 // A head for athlete(): head3(animal, { turn: the head turned on the neck (radians, to its right), nod: tipped down,
 // size }) → what athlete() calls to put it on the body, with what it draws by.
 export function head3(animal, { turn = 0, nod = 0, size = 1 } = {}) {

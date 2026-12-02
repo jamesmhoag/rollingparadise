@@ -1,0 +1,188 @@
+# Animation pass: transitions, bodies, running, and each sport's missing moves
+
+The sports on the Book's TV (Prize Packing, Kickball, DribbleHoops, FastCar, Globall) play right but move stiffly: poses
+swap rather than flow, a turn is a snap, the same few moves repeat, heads change size against bodies, and every run is
+one run. This pass fixes that in two layers. **Stage A** is shared: how any figure gets from one pose to the next, one
+scale for head and body, a full set of runs with their starts, stops and cuts, and two bodies in contact drawn as one.
+**Stages B–F** are each sport's own moves, which build on Stage A.
+
+Same checks as the other docs: **Auto** (`npm test`), **Report** (the sport's balance report), **Lab** (`tv.html`,
+the sport's match and studio), **Game** (in the Sports Book). Same TV, same 160×120 picture, same six tones, same CRT;
+"transitions between poses animate in a few low-res frames" (SPORTS-TV BC-7) still holds: the frames stay low-res,
+what changes is which frames.
+
+Where it lives: the body in `js/ui/athlete.js` (the rig and the drawing), the heads in `js/ui/heads3d.js` and the
+drawn profile heads in `js/ui/channels/packing.js` (`headFor`, `pixelsOf`), the hooper's keyed moves in
+`js/ui/hooper.js`, each sport's poses and broadcast in `js/ui/channels/<sport>.js`.
+
+## What the code does now (why it looks the way it does)
+
+- **Poses are mixed straight across, in even steps.** Packing moves a pose along in steps of an eighth of a second
+  (`STEP = 8`, `stepped()`), mixing the two drawings' joints linearly in the picture. No easing, no settle, and the mix
+  always starts from the beat's stored pose, not from where the figure actually is. DribbleHoops' `keyed()` does ease
+  between keys, which is why its moves already read smoother.
+- **A turn is a flip at the halfway frame.** Every `fig`/`dir` in Packing's `packers()` switches when the mix passes
+  0.5 (`u < 0.5 ? from.dir : to.dir`): the body is mirrored in one frame.
+- **Heads do not scale with bodies.** The body is drawn at the camera's zoom `z`, continuously. A side-on head is a
+  drawn picture at one of **three fixed sizes** (1×, 1.5×, 2×), picked by thresholds on `z` (Globall: 2.2 and 3.6;
+  Packing: 2.3 and 3.6). A square-on head is the round head (`head3`), which *does* scale with `z`, at a size of
+  1.25–1.4 depending on the sport. So as a camera pushes in, the body grows smoothly while the head holds, then jumps;
+  and a figure that turns from side on to square on swaps one head for the other at a different size.
+- **Two packers are two separate drawings,** each with its own depth, layered whole (`front` says which is on top).
+  An arm round a waist cannot be in front of one body and behind the other.
+
+## Stage A — Shared: how every figure moves
+
+### Transitions
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AN-1 | **Blend from where you are.** Every change of action blends from the figure's *current* pose (wherever the last move left it, mid-way or not) to the new one. Never from a stored start pose, never a swap. | Auto · Lab |
+| AN-2 | **Eased, timed by the size of the move.** A blend eases out of the old pose and into the new one (slow-fast-slow), and takes longer the further the body has to go: a hand shift about 0.12 s, a change of stance about 0.25 s, standing to the mat about 0.4 s (tuner). The low-res stepping stays (8–12 frames a second), but the frames are taken along the eased curve, so the steps bunch at the ends and stretch in the middle. | Auto · Lab |
+| AN-3 | **Blended on the skeleton, not the picture.** Two poses are mixed on the 3D rig (hand and foot targets, the trunk's lean and turn), and the elbows and knees solved again each frame, so a limb never shrinks or bends backward part-way through, as it can when 2D joint positions are mixed. | Auto (bone lengths held through every blend) |
+| AN-4 | **Feet stay planted.** A foot on the ground stays where it is through a blend until the move lifts it; a change of stance is made by stepping, one foot then the other, not by sliding both. | Auto · Lab |
+| AN-5 | **Turning is animated.** Facing never flips in a frame. A figure turns through the angles in between: the head first, then the shoulders, then the hips, the feet stepping round; a quarter turn about 0.2 s, a half turn about 0.35 s, longer walking, quicker in a scramble (tuner). The in-between frames are the athlete seen three-quarters on (it already draws from any side), with the round head (AN-11). | Auto (no frame where facing changes by more than 45°) · Lab |
+| AN-6 | **Anticipation and settle.** A move from rest gets a small wind-up (weight shifts the other way first); a move that ends gets a settle (the hips and arms carry a touch past the end pose and come back). Sized to the move: none for a hand fight, plenty for a slam or a dunk landing. | Lab |
+| AN-7 | **No two the same.** Every move that repeats in a match has at least three variants, picked by the seed and never the same one twice running, with its timing varied ±15%. Coming back to a ready pose blends from whatever came before (AN-1), so the return looks different each time too. | Auto (spread) · Lab |
+| AN-8 | **Nobody freezes.** Between moves every figure on a close camera breathes, shifts its weight or looks about; the idle blends in under the pose rather than replacing it. | Lab |
+| AN-9 | **The transition bench** in `tv.html`: pick any two poses (or a move and the ready pose) and watch the blend at speed and slowed, with the frames laid side by side. | Lab |
+
+### One scale for head and body
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AN-10 | **The head scales with the body, continuously.** A head is drawn at the same zoom as the body it sits on, with no steps by camera distance. One number per build (the head's size against the body, in the tuner) sets it for every camera. | Auto |
+| AN-11 | **One head, whichever way it faces.** The profile head and the round head of an animal are the same size on the same body at the same zoom, so turning from side on to square on (or through AN-5's in-between frames) never changes the head's size. At the close cameras the round head is used throughout; the drawn profile head only where the figure is too small for the round one to read, and then scaled to the body from one large master drawing (no longer three stored sizes). | Auto · Lab |
+| AN-12 | **Height scales the body, not the head.** A tall player is a longer body under the same head (DribbleHoops draws each player at their height), as people are; a tall player's head is a little smaller against them, never larger. | Auto · Lab |
+| AN-13 | **Checked across every camera.** A test draws each animal on each build at every zoom from the widest to the closest camera, side on, square on and from behind, and measures the head against the body: within 8% (or a pixel, at the smallest) of the build's number everywhere. | Auto |
+
+### Running
+
+The run is the most seen thing on the TV and today it is one cycle at one look. Runs are made from the classic four keys
+a stride (contact, down, passing, up), taken from reference (Muybridge's *Animal Locomotion* sequences of runners and
+sprinters are public domain and cover most of these), and blended by speed.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AN-20 | **A run by speed, not a run.** Walk, jog, run, sprint and all-out are one continuous blend driven by the figure's speed. As speed rises: longer stride, quicker cadence, more forward lean, higher knee and heel, bigger arm swing, the arms going from bent and loose to driving straight back. Each sport's build adds its own (a ball player's heavier, a hooper's long and loose). | Auto (pose by speed) · Lab |
+| AN-21 | **The stride is the ground covered.** The cycle advances by distance travelled over stride length, so a foot on the ground stays put while the body passes over it (no skating), at any speed and any zoom. | Auto |
+| AN-22 | **Starting**: from standing or a crouch, a forward drive (low, leaning, short quick steps lengthening over the first five or six) into the run. | Lab |
+| AN-23 | **Stopping**, from each speed: from a jog, two easy steps; from a run, a plant and lean back over two or three steps; from a sprint or all-out, a hard braking stride, the body back, arms out, sometimes a skip step to hold it. | Lab |
+| AN-24 | **Cutting** at speed: the outside foot planted wide, the hips low, the body leaning into the new direction, a crossover step out of it. The sharper the cut and the faster the run, the lower and longer it is; above a tuned angle the runner slows into it. | Lab |
+| AN-25 | **Turning back** at speed: stop (AN-23) and pivot round on the planted foot, or for a short turn a drop step, then the start (AN-22) the other way. | Lab |
+| AN-26 | **Diving** from a sprint: launch off one foot, body flat and arms out, land on the chest and forearms and slide, then up (Globall's keeper and headers, Kickball's catches and head-first slides). | Lab |
+| AN-27 | **Backpedal and shuffle**: backing up (defenders, fielders going back on a fly) and side-stepping (a hooper's slide, a keeper across the line) are their own cycles, not a run played backwards. | Lab |
+| AN-28 | **Running with the ball** blends with the run (DribbleHoops' bounce, Globall's touches): the ball's rhythm is tied to the stride, more often near a defender, further ahead in open space (AD-8, AG-14). | Lab |
+
+### Two bodies in contact
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AN-30 | **Bodies in contact are posed as one.** Where two figures hold or hit each other (Packing's grips and holds, a tackle, a tag, a collision at the plate, a block or a strip), one pose places both skeletons in one shared space, with its **contact points** named (A's right hand on D's left wrist, A's arms round D's waist). The two are solved together, so a grip stays on the wrist through every blend and turn rather than each body moving on its own. | Auto (contacts held through blends) · Lab |
+| AN-31 | **Drawn in one pass.** Both bodies are drawn into the same depth-tested layer (the athlete's spheres already are), so limbs interleave as they would: an arm round a waist is in front of one body and behind the other, and the outline goes round the pair where they touch. No whole-figure layering. | Lab |
+
+## Stage B — Prize Packing
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AP-1 | **The pair as one** (AN-30/31): every grip, hold, slam and end state (PACKING-STATES S-07 … S-49) is a pair pose with its contact points; the moves between them blend the pair, so a hold going deeper (`hold:` to `end:`) never lets go and takes hold again. | Auto · Lab |
+| AP-2 | **Turns animated** (AN-5): the walk back to the chairs and the turn to sit (B-12), the winner's turn to each stand (B-19, B-20), going round behind on the waist and arm grabs (S-07, S-10), and every change of sides on a break (S-05). | Lab |
+| AP-3 | **Breaking out, then back to ready, blended.** After a break (S-04, S-05, S-06) both carry their momentum on (a stumble step, a hand down, a sprawl pushed up from) and blend from there into the crouch apart (S-02), by one of several resets picked by the seed: shaking the arms out, a hand wiped on the singlet, a step round in a half circle, a slap of the thigh, a roll of the neck. The time it takes varies. | Auto (spread) · Lab |
+| AP-4 | **Hand fighting with variety** (S-01, S-02): swipes, a collar tie, wrist control, a snap down, level changes, feet circling; never a loop of the same two. | Lab |
+| AP-5 | **The referee moves with the match**: circles to keep a view of the pair, drops to a knee to watch a hold and down flat at the shoulders for a pin (B-17), signals points with the arm and fingers, starts them (B-06) and waves it off with clear, eased motions; at least three ways of watching between. | Lab |
+| AP-6 | **The announcers are animated at the desk** (B-14): they turn to each other and to camera, point to the screen behind, lean in on a point and back on a laugh, hands on the desk, a nod; the speaker's mouth moves; never frozen, every gesture blended. | Lab |
+
+## Stage C — Kickball
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AK-1 | **To the wall on a deep fly.** On a fly or liner heading for the fence, the nearest outfielders run back for it. **Close** (coming down within reach just over the fence, tuned): back to the wall, a jump with the hand up at it, and now and then it is caught: **a dinger robbed** is a catch (an amendment to KR-15, its chance tuned, the report printing robbed dingers a match). **Way off**: they pull up short of the wall and turn to watch it go, hands on hips. Seen from high home and in the dinger's replay and highlights (KB-22, KB-17). | Auto · Report · Lab |
+| AK-2 | **Slides start earlier.** A slide begins a tuned distance before the bag (about two body lengths) so it carries the runner into the base; the moment the runner reaches it is what the play already decided, only the start of the animation moves back. Both slides (KR-36). | Auto · Lab |
+| AK-3 | **Through first and back** (KR-34, built but not seen on screen): the kicker runs on past first down the line, slowing over several strides (AN-23), turns (AN-5) and walks back to the bag if safe and stopping there, or peels off at a jog to the dugout if out. | Lab |
+| AK-4 | **First base clear of the runner.** The first baseman sets a foot on the inside corner of the bag and stretches toward the throw, reaching to take it early, a long stretch (near the splits) on a close play; never stood in the runner's lane. | Auto (no overlap with the runner's path) · Lab |
+| AK-5 | **Tags**: the fielder sets up at the bag, takes the throw and swipes the tag down at the runner's lead foot or hand, then braces (low, knees bent) for the runner's arrival. **Into the catcher** (KR-35): both plant and brace for the collision, a pair pose (AN-30), and the catcher absorbs it or the ball comes loose. | Lab |
+| AK-6 | Base runners use the full run (AN-20–25): the start out of the box, rounding (KR-33) with the lean into it, the stop on a base, the turn back on a hold. | Lab |
+
+## Stage D — DribbleHoops
+
+### Dunks and finishes
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AD-1 | **A family of dunks**, not one two-handed one under the rim: two hands; one-hand tomahawk; **reverse** (backwards) and **spinning** (a 360) on an open break; a **long one from about the free-throw line** for a player with top hops on an open break; a **power dunk** to end a dominant juke in the paint. Picked by the situation and the player's hops and height, the showy ones only unmarked. Which dunk it is never changes whether it goes in (DR-14's table). | Auto (spread) · Lab |
+| AD-2 | **Off the run at full speed**: the take-off carries the run's momentum into a longer, flatter flight, no stop to gather. | Lab |
+| AD-3 | **The two-step gather** at speed: the ball picked up mid-stride, two long steps, then the layup or the slam (DR-16's go through). | Lab |
+| AD-4 | **The alley-oop**: on the Wing play's pass over the top, a cutter who can dunk takes it in the air at the rim and finishes it in one motion; otherwise a catch and layup as now. | Auto · Lab |
+| AD-5 | **The pull-up off an all-out run**: one or two hard braking steps (a hop stop) and straight up into the jumper. | Lab |
+| AD-6 | **Post moves for a better look**: a forward or centre with their back to the basket in the paint can go to a **fadeaway**, a **sky hook** or a **turnaround** jumper. Taken from the post, it counts as one step better a look than the faceoff gave (covered as open, marked as covered; tuned), by the player's close shooting. The report prints post moves and their make rate. | Auto · Report · Lab |
+
+### Defence, breaks and the bench
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AD-7 | **Defenders' feet move.** In the stance a marker slides, drop-steps and backs off as the carrier pivots, jukes or backs up; never glides with still feet (AN-21). Hands are busy: one high, one low, mirroring the ball, a swipe now and then; and they blend straight into the steal reach or the jump to block (DR-15). | Lab |
+| AD-8 | **The fast break runs faster** and looks it: the sprint gait leaning well forward, the ball pushed far out ahead on the bounce and run onto. The break's speed goes up (tuned), which should give more breaks a match; the report prints breaks a match and their finishes. | Auto · Report · Lab |
+| AD-9 | **Steal attempts can go out**: a tip on the dribble or a strip goes out of bounds now and then as tipped passes do (DR-11), the players chasing it to the line. | Auto · Report |
+| AD-10 | **The coach close up** at dead balls out of bounds: pointing, yelling, arms out wide, clapping, hands on head, a crouch at the sideline, a stomp. Each gesture eased in and held long enough to read (about a second), two or three to a cut, the cut two to three seconds, and not every dead ball. | Auto (when) · Lab |
+
+## Stage E — FastCar
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AF-1 | **Particles**, drawn as pixels in the scene in the six tones and through the same picture pass (the CRT and pixel look) as everything else, never laid over it: dust and debris for wrecks (bits and a wheel off, FC-5), tyre smoke on hard braking and in skids, wheelspin smoke at the start, smoke and a puff of the air guns at pit stops (FP-3, FB-23), dust and gravel off the run-off. | Lab |
+| AF-2 | **Marks left on the track**: dark streaks from hard braking, skids, wrecks, the start's launch and the pit box's, staying on the road and fading over laps. | Lab |
+| AF-3 | **A shadow under every car**, offset by the track's sun, moving with it on the road and the run-off. | Lab |
+| AF-4 | **Shadows on the course**: the grandstands, walls, bridges and scenery cast shadows from the track's sun (long at Sunset). A car driving into a shadow is drawn a tone darker, part way as it crosses the edge, and back into the bright as it comes out. | Lab |
+
+## Stage F — Globall
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| AG-1 | **Headers**: a jumping header (the run, the leap, the neck snapping through it); a **diving header** low and flat for a ball at waist height; **headers in traffic** on corners, two or three going up together, a pair pose (AN-30) where they meet, one winning it. Which by the ball's height and pace as it arrives. | Lab |
+| AG-2 | **The goalkeeper's set**: the set position, shuffling across, dives low and high either side, a tip over the bar, a punch clear on a corner, a catch gathered to the chest, smothering at feet, coming off the line; the reaction a beat after the strike, seen. | Lab |
+| AG-3 | **The goalkeeper stands out**: bright gloves (the lightest tone) and a jersey neither side wears. | Auto (kit clash) · Lab |
+| AG-4 | **Tackles close up**, slide and standing, both players going down or stumbling as the tackle has them, and getting up naturally: rolling to a knee, pushing up, now and then a hand up from a team-mate; never popping back to standing. | Lab |
+| AG-5 | **Pokes and steals close up**: a leg reaching in, the ball toed away, both turning to chase it. | Lab |
+| AG-6 | **Jukes close up**: the step-over, the drag-back, the body feint, the cut; the marker biting (weight going the wrong way) then recovering. | Lab |
+| AG-7 | **The redirect**: a player in the box stuck in the line of a low ball (a pass, a cross, a shot) sticks out a foot and turns it toward goal: a finish of its own, tuned, in the report. | Auto · Report · Lab |
+| AG-8 | **Mistakes**: a miscontrol off the shin, a deflection that wrong-foots the keeper, and now and then an **own goal** off a defender's redirect; all rare, tuned, in the report. | Auto · Report |
+| AG-9 | **Hand balls**: an arm in the way of a ball is a foul (GR-39), a penalty in the box (GR-41); rare, tuned. | Auto · Report |
+| AG-10 | **Reactions to being hit by the ball**: a flinch, a turn away, a hand to the face, rubbing a shin; after a block or a ball struck into them. | Lab |
+| AG-11 | **The bicycle kick**: off a ball popped up in the box at head height or above, the player back to goal; rare. | Auto · Report · Lab |
+| AG-12 | **Wing play**: the wide forwards drive down the touchline and cross it into the middle, where the central forward or midfielder arrives in front of goal to finish it by a diving or jumping header, a leaping volley or a redirect (AG-7). | Auto · Report · Lab |
+| AG-13 | **Running close up** uses the whole set (AN-20–27) with its starts, stops and cuts. | Lab |
+| AG-14 | **Dribbling at a run**: a touch every three or four strides in open space, pushed further ahead at a sprint; shorter, quicker touches near a marker (AN-28). | Lab |
+
+## Order of work
+
+Stage A first, because it fixes most of the list at once: the blend (AN-1–5) and the head scale (AN-10–13) touch every
+sport, the run (AN-20–28) is the bulk of Globall's, Kickball's and DribbleHoops' screen time, and the pair (AN-30–31)
+is both Packing's fix and the base for tackles, tags, collisions and headers in traffic. Then each sport's stage; the
+ones that change the rules as well as the look (AK-1, AD-6, AD-8, AG-7, AG-8, AG-9, AG-12) want a report run before
+and after.
+
+## Interpretations to confirm
+
+1. **A robbed dinger is a real catch** (AK-1): a ball just over the fence can be caught at the wall, which changes
+   outcomes and the odds a little. The other way to read it is animation only (they leap and miss unless the play was
+   already a catch). Which?
+2. **What "a higher percentage shot" means for post moves** (AD-6): one step better a look, for forwards and centres in
+   the post. Say if it should be every player, or a fixed boost.
+3. **More fast breaks** (AD-8) by making the break quicker, so more of them beat the defence back. How many a match is
+   the target? Today's report has the number to start from.
+4. **Wing play against GR-34**: Globall's rules say crosses are rare and a set defence cuts most out. AG-12 asks for
+   wingers driving wide and crossing as a regular pattern. Read here as: more crosses when the winger is clear and a
+   team-mate is arriving in front of goal; still cut out by a packed box. Say if crosses should simply be common.
+5. **Which dunk never changes the odds** (AD-1); the showy ones are only chosen when the dunk is already open. Say if a
+   reverse or a 360 should miss more.
+6. **Head size against height** (AN-12): heads the same size on every player of a build, so tall players look taller
+   rather than bigger.
+7. **The round head at every close camera** (AN-11), the drawn profile head only for small figures. That changes how
+   side-on players look close up in Globall, Kickball and Packing. Say if the drawn profile heads should stay at close
+   range, scaled to match.
+8. **The "traveling" two-step** (AD-3) read as the legal gather and two steps, never called. Say if it should sometimes
+   be a travelling call.
+9. **The goalkeeper's colours** (AG-3) within six tones: the lightest tone for the gloves and a kit pattern neither
+   side has. Say if the keeper should have a colour of their own outside the six.
+10. **Where FastCar's shadows come from** (AF-4): one fixed sun a track, shadows laid on the track once, cars darkened
+    by where they are. No moving sun through the race.

@@ -4,7 +4,7 @@
 // Everything here is a function of the moment, so the same second always draws the same picture.
 import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth, screen } from '../pix.js';
 import { athlete, unplace, BUILDS } from '../athlete.js';
-import { head3 } from '../heads3d.js';
+import { head3, roundHeight } from '../heads3d.js';
 import { frame, AD_CARD, AD_EACH, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDER } from '../../sport/packing.js';
 import { ANIMALS, PACKERS } from '../../content/packers.js';
 import { RNG } from '../../util.js';
@@ -195,7 +195,22 @@ const ALL = [HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF], TOP = [HEAD, NECK
 const WIG = {
   breathe: (j, t, ph) => shift(j, [HEAD, NECK], 0, Math.round(wave(t, 2.2, ph) * 0.6)),
   walk: (j, t, ph) => { const s = wave(t, 9, ph) > 0 ? 1 : -1; j[FB][0] += s * 2; j[FF][0] -= s * 2; j[KB][0] += s; j[KF][0] -= s; shift(j, TOP, 0, s > 0 ? 0 : -1); j[HB][0] -= s; j[HF][0] += s; },
-  fight: (j, t, ph, hype) => { shift(j, ALL, wave(t, 1.3, ph) * 1.6, wave(t, 3.1, ph) * 0.5); j[HB][0] += wave(t, 6 + hype * 4, ph) * 1.4; j[HF][1] += wave(t, 5.3, ph + 1) * 1.3; j[HEAD][0] += wave(t, 2.5, ph) * 0.6; },
+  // hand fighting (AP-4): the sway and the hands, and every second or so one of the fight's moves, eased in and out of
+  // it, picked fresh each time: a swipe at the other's hands, a collar tie, wrist control, a level change, a snap down
+  fight: (j, t, ph, hype) => { shift(j, ALL, wave(t, 1.3, ph) * 1.6, wave(t, 3.1, ph) * 0.5); j[HB][0] += wave(t, 6 + hype * 4, ph) * 1.4; j[HF][1] += wave(t, 5.3, ph + 1) * 1.3; j[HEAD][0] += wave(t, 2.5, ph) * 0.6;
+    const span = 1.15, n = Math.floor((t + ph * 3) / span), u = ((t + ph * 3) / span) % 1, w = Math.sin(Math.PI * Math.min(1, u / 0.7)) ** 2, m = Math.floor(hash(n * 7 + Math.round(ph * 10)) * 6);
+    if (m === 0) { j[HF][0] += 4 * w; j[HF][1] -= 1 * w; j[EF][0] += 2 * w; } // (a swipe)
+    else if (m === 1) { j[HF][0] += 3 * w; j[HF][1] -= 4 * w; j[EF][1] -= 2 * w; } // (a collar tie)
+    else if (m === 2) { j[HB][0] += 3 * w; j[HF][0] += 2 * w; j[HB][1] += 1 * w; } // (wrist control)
+    else if (m === 3) { shift(j, [HEAD, NECK, EB, HB, EF, HF, HIP], 0, 2.5 * w); j[KB][1] += w; j[KF][1] += w; } // (a level change)
+    else if (m === 4) { j[HF][1] += 3 * w; j[HB][1] += 2 * w; shift(j, [HEAD, NECK], 1 * w, 1 * w); } }, // (a snap down)
+  // ways of resetting after a break (AP-3), before the crouch: shaking the arms out, a hand wiped across the face, a slap
+  // of the thigh, a roll of the neck, a step round
+  shakeout: (j, t, ph) => { shift(j, [HB, HF], wave(t, 16, ph) * 1.2, 4 + wave(t, 13, ph) * 1); shift(j, [EB, EF], 0, 2); shift(j, [HEAD, NECK], 0, 1); },
+  wipe: (j, t, ph) => { const u = (wave(t, 2.4, ph) + 1) / 2; j[HF][0] = j[HF][0] + (j[HEAD][0] - j[HF][0]) * u * 0.8; j[HF][1] = j[HF][1] + (j[HEAD][1] + 2 - j[HF][1]) * u * 0.8; j[EF][1] -= u * 2; },
+  slapthigh: (j, t, ph) => { const s = wave(t, 7, ph) > 0.3; j[HF][0] = s ? (j[KF][0] + j[HIP][0]) / 2 : j[HF][0]; j[HF][1] = s ? (j[KF][1] + j[HIP][1]) / 2 : j[HF][1]; shift(j, [HEAD, NECK], 0, s ? 1 : 0); },
+  neckroll: (j, t, ph) => { j[HEAD][0] += wave(t, 3.2, ph) * 1.6; j[HEAD][1] += wave(t, 3.2, ph + 1.57) * 1.1; },
+  circle: (j, t, ph) => { const d = wave(t, 1.6, ph) * 3; shift(j, ALL, d, 0); j[FB][0] += wave(t, 6, ph) * 1.5; j[FF][0] -= wave(t, 6, ph) * 1.5; },
   grind: (j, t, ph) => { shift(j, ALL, wave(t, 4, ph) * 0.9, 0); shift(j, HANDS, wave(t, 7, ph) * 0.6, wave(t, 5, ph) * 0.6); },
   struggle: (j, t, ph, hype) => { shift(j, [HIP, KB, KF, FB, FF], wave(t, 5 + hype * 3, ph) * 1.2, 0); shift(j, [HEAD, NECK], wave(t, 3.7, ph) * 0.8, wave(t, 4.4, ph) * 0.7); shift(j, HANDS, 0, wave(t, 8, ph) * 1.2); },
   hop: (j, t, ph) => { shift(j, ALL, 0, -Math.abs(wave(t, 7, ph)) * 2.2); shift(j, HANDS, wave(t, 9, ph) * 1.5, 0); },
@@ -209,6 +224,7 @@ const WIG = {
   slap: (j, t) => { const s = wave(t, 12, 0) > 0; j[HF][1] += s ? -6 : 0; j[EF][1] += s ? -3 : 0; },
   sweep: (j, t, ph) => { j[HF][0] += wave(t, 6, ph) * 2; j[HF][1] += wave(t, 6, ph + 1.6) * 2; },
 };
+const RESETS = ['shakeout', 'wipe', 'slapthigh', 'neckroll', 'circle', 'breathe'];
 const idle = (j, kind, t, ph, hype) => { const out = j.map((p) => p.slice()); (WIG[kind] || WIG.breathe)(out, t, ph, hype); return out; };
 
 // ---------- placing the pair ----------
@@ -231,7 +247,19 @@ function placePair(key, att, cx, swap = false) {
 }
 // how far a beat has moved its pose along: low-res, in steps of an eighth of a second
 const STEP = 8;
-const stepped = (k, dur) => Math.min(1, Math.floor(k * dur * STEP) / Math.max(1, dur * STEP - 1));
+const ease = (t) => t * t * (3 - 2 * t);
+// (the steps stay low-res, but are taken along an eased curve: slow out of the old pose, quick through the middle, slow into the new: AN-2)
+const stepped = (k, dur) => ease(Math.min(1, Math.floor(k * dur * STEP) / Math.max(1, dur * STEP - 1)));
+// A figure turning round (AN-5): never mirrored in a frame. The first half it turns from facing one way to square on to
+// us, the pose blending toward the new one in its own body; at square on it is handed to the new facing; the second half
+// it turns on round into it. j0, j1: the figure's joints before and after, d0, d1 their facings; u how far through.
+// → { j, dir, turn } (turn: how far it is turned toward us, for person())
+const mirrorAt = (J) => { const cx = J[HIP][0]; return J.map(([x, y]) => [2 * cx - x, y]); };
+export function turning(j0, j1, d0, d1, u) {
+  if (d0 === d1 || u <= 0 || u >= 1) return { j: mix(j0, j1, u), dir: u >= 0.5 ? d1 : d0, turn: 0 };
+  const sq = Math.sin(Math.PI * u) * (Math.PI / 2); // (0 → square on → 0)
+  return u < 0.5 ? { j: mix(j0, mirrorAt(j1), u), dir: d0, turn: sq } : { j: mix(mirrorAt(j0), j1, u), dir: d1, turn: sq };
+}
 function transit(b, k) {
   if (b.kind === 'walk' || b.kind === 'move') return stepped(k, b.dur);
   if (b.kind === 'react') return stepped(Math.min(1, (k * b.dur) / 1.1), 1.1); // (recovering from a break takes a while)
@@ -254,8 +282,8 @@ function packers(b, k, sec) {
   if (b.kind === 'flex' || b.kind === 'flexback') { // the winner turns quickly; the loser trudges to the chair (or sits)
     const w = b.att, fast = stepped(Math.min(1, (k * b.dur) / 0.45), 0.45), slow = b.kind === 'flex' ? stepped(Math.min(1, (k * b.dur) / 2.8), 2.8) : stepped(Math.min(1, (k * b.dur) / 0.6), 0.6);
     const at = (i) => (i === w ? fast : slow);
-    j = [0, 1].map((i) => mix(from.j[i], to.j[i], at(i)));
-    return { j, front: w, wig: [0, 1].map((i) => (i !== w && b.kind === 'flex' && slow < 1 ? 'walk' : to.wig[i])), fig: [0, 1].map((i) => (at(i) >= 0.5 ? to.fig : from.fig)[i]), dir: [0, 1].map((i) => (at(i) >= 0.5 ? to.dir : from.dir)[i]) };
+    const T = [0, 1].map((i) => turning(from.j[i], to.j[i], from.dir[i], to.dir[i], at(i)));
+    return { j: T.map((x) => x.j), front: w, wig: [0, 1].map((i) => (i !== w && b.kind === 'flex' && slow < 1 ? 'walk' : to.wig[i])), fig: [0, 1].map((i) => (at(i) >= 0.5 ? to.fig : from.fig)[i]), dir: T.map((x) => x.dir), turn: T.map((x) => x.turn) };
   }
   if (b.kind === 'move' && (b.ex?.res === 'block' || (b.ex?.res === 'escape' && b.ex.depth > 0))) return breakOut(b, k, from, to);
   // an escape from a grip or a hold is fought: the hold starts (or goes deeper) before they break out of it
@@ -266,7 +294,9 @@ function packers(b, k, sec) {
     const v = placePair(via, b.att, b.cx), w = stepped(Math.min(1, (k * b.dur) / 2.5), 2.5), s = stepped(Math.max(0, Math.min(1, (k * b.dur - 2.5) / 0.6)), 0.6);
     const way = [0, 1].map((i) => Math.sign(v.j[i][HIP][0] - from.j[i][HIP][0]) || v.dir[i]), walkTo = [0, 1].map((i) => place(F.up, v.j[i][HIP][0], GROUND, way[i], Z));
     j = [0, 1].map((i) => (w < 1 ? mix(from.j[i], walkTo[i], w) : mix(walkTo[i], to.j[i], s)));
-    return { j, front: to.front, wig: w < 1 ? ['walk', 'walk'] : to.wig, fig: w < 1 || s < 0.5 ? v.fig : to.fig, dir: w < 1 || s < 0.5 ? way : to.dir };
+    const dir = w < 1 || s < 0.5 ? way.slice() : to.dir.slice(), turn = [0, 0];
+    if (w >= 1) for (const i of [0, 1]) if (way[i] !== to.dir[i]) { const T = turning(walkTo[i], to.j[i], way[i], to.dir[i], s); j[i] = T.j; dir[i] = T.dir; turn[i] = T.turn; } // (turned round to sit)
+    return { j, front: to.front, wig: w < 1 ? ['walk', 'walk'] : to.wig, fig: w < 1 || s < 0.5 ? v.fig : to.fig, dir, turn };
   }
   const tk = transit(b, k);
   if (via) { const v = placePair(via, b.att, b.cxFrom ?? b.cx, b.swapFrom); j = [0, 1].map((i) => (tk < split ? mix(from.j[i], v.j[i], tk / split) : mix(v.j[i], to.j[i], (tk - split) / (1 - split))));
@@ -275,8 +305,13 @@ function packers(b, k, sec) {
   }
   else j = [0, 1].map((i) => mix(from.j[i], to.j[i], tk));
   const walking = b.kind === 'walk' && tk < 1;
-  const late = tk >= 0.5;
-  return { j, front: late ? to.front : from.front, wig: walking ? ['walk', 'walk'] : tk < 1 ? ['breathe', 'breathe'] : to.wig, fig: late ? to.fig : from.fig, dir: late ? to.dir : from.dir, wrap: late ? to.wrap : from.wrap };
+  const late = tk >= 0.5, dir = late ? to.dir.slice() : from.dir.slice(), turn = [0, 0];
+  if (b.kind === 'react' && b.pose === 'apart') { // (reset after a break, each their own way, laid over the blend into the crouch: AP-3)
+    const s = k * b.dur;
+    if (s > 0.35 && s < b.dur - 0.25) return { j, front: to.front, wig: [0, 1].map((i) => RESETS[Math.floor(hash(Math.round(b.t * 10) * 3 + i) * RESETS.length)]), fig: to.fig, dir, turn, wrap: to.wrap };
+  }
+  if (!via) for (const i of [0, 1]) if (from.dir[i] !== to.dir[i]) { const T = turning(from.j[i], to.j[i], from.dir[i], to.dir[i], tk); j[i] = T.j; dir[i] = T.dir; turn[i] = T.turn; }
+  return { j, front: late ? to.front : from.front, wig: walking ? ['walk', 'walk'] : tk < 1 ? ['breathe', 'breathe'] : to.wig, fig: late ? to.fig : from.fig, dir, turn, wrap: late ? to.wrap : from.wrap };
 }
 
 // A break (BC-17): what was being done happens first (the grab lands; the hold goes on, a slam up and down onto the
@@ -324,8 +359,8 @@ function person(scr, J, gy, dir, look, animal, fig, sec, cam, o = {}) {
   const hx = J[HIP][0], sq = SQUARE[fig], zoom = cam?.zoom ?? 1, th = cam?.yaw ?? 0, off = cam ? (hx - cam.cx) * far : 0, depth = off * Math.sin(th) / Z + (o.near || 0);
   const x = cam ? 80 + (off * Math.cos(th) + (o.near || 0) * Math.sin(th) * Z) * zoom : hx, y = cam ? cam.gy + (gy - GROUND) * zoom + depth * Math.sin(cam.pitch) * Z * zoom : gy;
   const z = Z * zoom, yaw = sq ? undefined : dir * th + (o.turn || 0), round = sq || Math.abs(yaw) > 0.25, shade = HEAD_LOOK.style === 'shade';
-  const head = round ? { head3: head3(animal, { turn: sq ? Math.sin(sec * 1.3) * 0.5 : -(o.turn || 0) * 0.6, size: 1.25 }) } : { head: (Jr) => { const px = headFor(animal, Jr, dir, fig, sec, z >= 3.6 ? 2 : z >= 2.3 ? 1.5 : 1); return shade ? shaded(px) : px; } };
-  return athlete(scr, unplace(J, hx, gy, dir * far, Z), look, { x: Math.round(x), y: Math.round(y), z, dir, plane: sq, yaw, pitch: cam?.pitch || 0, build: o.build || BUILDS.packing, only: o.only, ...head });
+  const head = round ? { head3: head3(animal, { turn: sq ? Math.sin(sec * 1.3) * 0.5 : -(o.turn || 0) * 0.6, size: roundSize(animal) }) } : { head: (Jr) => { const px = headFor(animal, Jr, dir, fig, sec, headScale(z)); return shade ? shaded(px) : px; } };
+  return athlete(scr, unplace(J, hx, gy, dir * far, Z), look, { x: Math.round(x), y: Math.round(y), z, dir, plane: sq, yaw, pitch: cam?.pitch || 0, build: o.build || BUILDS.packing, only: o.only, near: o.depth || 0, hold: o.hold, join: o.join, ...head });
 }
 // The cameras (BC-18). The main one is side on to the mat, wide. A hold put on is watched from closer; the fight at
 // the end, the pin or the tap, from close in; and a highlight in the studio show from a camera on the far side of the
@@ -444,10 +479,11 @@ function midSize(px, scale) {
   const out = shrunk(px.filter((p) => p[2] !== K), scale), seen = new Set(out.map(([x, y]) => `${x},${y}`));
   return [...out.map(([x, y, c]) => (dark.has(`${x},${y}`) ? [x, y, K] : [x, y, c])), ...[...dark].filter((k) => !seen.has(k)).map((k) => [...k.split(',').map(Number), K])];
 }
+const bounds = (px) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of px) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; };
 function doubled(animal, px) {
   if (BIG.has(animal)) return BIG.get(animal);
   const at = new Map(px.map(([x, y, c]) => [`${x},${y}`, c])), g = (x, y) => at.get(`${x},${y}`) ?? -1, out = [];
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of px) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const [x0, y0, x1, y1] = bounds(px);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const P = g(x, y), A = g(x, y - 1), B = g(x + 1, y), C = g(x - 1, y), D = g(x, y + 1);
     const q = [C === A && C !== D && A !== B ? A : P, A === B && A !== C && B !== D ? B : P, D === C && D !== B && C !== A ? C : P, B === D && B !== A && D !== C ? D : P];
@@ -455,11 +491,35 @@ function doubled(animal, px) {
   }
   BIG.set(animal, out); return out;
 }
+// A drawn head at any size (docs: animation AN-10): s pixels to each pixel of the drawing, in steps of an eighth so it
+// follows the camera's zoom smoothly. Under 1 the drawing brought down; up to 2 the doubled drawing brought down (its
+// eye and dark details kept); past 2 the doubled drawing blown up, each of its pixels taking the cells it covers.
+function scaledHead(animal, px, s) {
+  const q = Math.max(0.5, Math.round(s * 8) / 8); if (q === 1) return px;
+  const key = `${animal}:${q}`; if (MID_SIZE.has(key)) return MID_SIZE.get(key);
+  let out;
+  if (q < 1) out = midSize(px, q);
+  else { const D = doubled(animal, px); out = q === 2 ? D : q < 2 ? midSize(D, q / 2) : blownUp(D, q / 2); }
+  MID_SIZE.set(key, out); return out;
+}
+function blownUp(px, f) {
+  const at = new Map(px.map(([x, y, c]) => [`${x},${y}`, c])), out = [];
+  const [x0, y0, x1, y1] = bounds(px);
+  for (let ty = Math.floor(y0 * f); ty < Math.ceil((y1 + 1) * f); ty++) for (let tx = Math.floor(x0 * f); tx < Math.ceil((x1 + 1) * f); tx++) { const c = at.get(`${Math.floor(tx / f)},${Math.floor(ty / f)}`); if (c !== undefined) out.push([tx, ty, c]); }
+  return out;
+}
+// One size for every head (AN-10, AN-11): a head is HEAD_SIZE.units of the body's units tall (the average animal's;
+// each keeps its own drawing's height against the others), at whatever zoom the body is drawn, and the same whether it
+// is its drawing, side on, or in the round. headScale(z): the drawing's pixels per pixel at zoom z; roundSize(animal):
+// the size to give heads3d's head3 so it stands as tall as that animal's drawing.
+export const HEAD_SIZE = { units: 5.6 };
+const DRAWN_AVG = Object.values(HEADS).reduce((a, h) => a + h.art.length, 0) / Object.keys(HEADS).length;
+export const headScale = (z) => (HEAD_SIZE.units * z) / DRAWN_AVG;
+export const roundSize = (animal) => ((HEADS[animal] || HEADS.owl).art.length / DRAWN_AVG) * HEAD_SIZE.units / roundHeight(animal);
 export function headFor(animal, j, dir, fig, sec = 0, big = 1) {
   const H = HEADS[animal] || HEADS.owl, n = NECKS[animal] || [H.at[0], H.at[1] + 3], nx = n[0] - H.at[0], ny = n[1] - H.at[1];
   let px = pixelsOf(animal).map(([x, y, c]) => [x - nx, y - ny, c]); // (from the neck point)
-  if (big > 1) px = doubled(animal, px); // (twice the size, close up)
-  if (big > 1 && big < 2) { const key = `${animal}:${big}`; if (!MID_SIZE.has(key)) MID_SIZE.set(key, midSize(px, big / 2)); px = MID_SIZE.get(key); } // (or half as big again: the doubled head brought down, its eye and its dark details kept)
+  px = scaledHead(animal, px, big); // (any size: from the drawing, or the doubled drawing brought down or up)
   const lie = LIE[fig], toward = j[NECK][0] < j[HIP][0] ? -1 : 1; // (which way the top of the head points, lying down)
   const ox = Math.round((j[NECK][0] - j[HEAD][0]) * 0.5), oy = Math.round((j[NECK][1] - j[HEAD][1]) * 0.5), at = (x, y, c) => [x + ox, y + oy, c];
   if (lie === 'up') return px.map(([x, y, c]) => (toward < 0 ? at(y, -x, c) : at(-y, -x, c)));
@@ -654,7 +714,7 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
     if (b.scene !== 'pre') referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF], cam); // (not while the title card is up: he would stand behind it; behind the packers, even down at the shoulders for a pin)
     if (!cam) for (const i of [0, 1]) matShadow(scr, J[i]);
     else for (const i of [0, 1]) { const lo = Math.min(J[i][HIP][0], J[i][FB][0], J[i][FF][0]), hi = Math.max(J[i][HIP][0], J[i][FB][0], J[i][FF][0]); scr.toneEllipse(Math.round(80 + ((lo + hi) / 2 - cam.cx) * (cam.far ? -1 : 1) * cam.zoom), cam.gy + 1, Math.round(((hi - lo) / 2 + 5) * cam.zoom), Math.round(2 * cam.zoom), 1); }
-    for (const i of order) person(scr, J[i], GROUND, P.dir[i], LOOKS[i], who.animals[i], P.fig[i], sec, cam, { near: i === order[1] ? 0.9 : -0.9 }); // (each the way its body faces: in a stance, each other)
+    order.forEach((i, n) => person(scr, J[i], GROUND, P.dir[i], LOOKS[i], who.animals[i], P.fig[i], sec, cam, { near: n ? 0.9 : -0.9, depth: n ? 0.9 : -0.9, hold: !n, join: !!n, turn: P.turn?.[i] || 0 })); // (each the way its body faces: in a stance, each other; the two drawn as one, so where they hold each other their limbs pass in front of and behind each other as bodies do: AN-30, AN-31)
     if (P.wrap != null) { const a = P.wrap; person(scr, J[a], GROUND, P.dir[a], LOOKS[a], who.animals[a], P.fig[a], sec, cam, { near: -0.9, only: [24, 25] }); } // (holding from behind: the near arm round the front)
     if (!cam) frontCrowd(scr, sec, hype);
     if (b.scene === 'pre') titleCard(scr, who);
@@ -690,7 +750,7 @@ function closeUps(scr, f, who, sec) {
     scr.rect(x - half - 1, y - 1, half * 2 + 3, 5, K); scr.rect(x - half, y, half * 2 + 1, 3, M); scr.rect(x - half, y, half * 2 + 1, 1, E);
     for (const lx of [x - half + 1, x + half - 2]) { scr.rect(lx - 1, y + 3, 4, SH, K); scr.rect(lx, y + 3, 2, SH, S); }
   }
-  for (const i of ws) person(scr, J[i], GROUND, P.dir[i], LOOKS[i], who.animals[i], P.fig[i], sec, camOf(i));
+  for (const i of ws) person(scr, J[i], GROUND, P.dir[i], LOOKS[i], who.animals[i], P.fig[i], sec, camOf(i), { turn: P.turn?.[i] || 0 });
   if (intro) { // the card
     const i = b.w, me = sizeOf(who.names[i]), streak = (n) => (n > 0 ? t('tv.streak.won', { n }) : n < 0 ? t('tv.streak.lost', { n: -n }) : '');
     const lines = [[short(who.names[i]), W], [t(`packing.animal.${who.animals[i]}`).toUpperCase(), H], [`${rec(who.records[i])} ${streak(who.streaks[i] || 0)}`.trim(), W], me ? [t('tv.size', { ft: Math.floor(me.h / 12), in: me.h % 12, lb: me.lb }), H] : null].filter((l) => l && l[0]);

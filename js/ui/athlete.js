@@ -125,8 +125,8 @@ export function rig(pose, plane = 'side', B = BUILDS.globall) {
 // A layer the size of the picture: for every pixel the depth of what is nearest there, its tone, how the light falls
 // on it (a band: lit, plain, in shade) and which part of the body it is.
 const EMPTY = 255, FLAT = 64, HEADP = 1, TORSO = 2;
-let LW = 0, LH = 0, DEP, TON, BND, PRT, bx0, by0, bx1, by1, ONLY = null; // (ONLY: the parts to draw, when only some are wanted)
-function layer(w, h) { if (LW !== w || LH !== h) { LW = w; LH = h; DEP = new Float32Array(w * h); TON = new Uint8Array(w * h).fill(EMPTY); BND = new Int8Array(w * h); PRT = new Uint8Array(w * h); } bx0 = w; by0 = h; bx1 = -1; by1 = -1; }
+let LW = 0, LH = 0, DEP, TON, BND, PRT, bx0, by0, bx1, by1, ONLY = null, PB = 0, FAR = []; // (PB: the figure's part numbers start here, when several share a layer; FAR: the far parts of all of them) // (ONLY: the parts to draw, when only some are wanted)
+function layer(w, h) { FAR = []; if (LW !== w || LH !== h) { LW = w; LH = h; DEP = new Float32Array(w * h); TON = new Uint8Array(w * h).fill(EMPTY); BND = new Int8Array(w * h); PRT = new Uint8Array(w * h); } bx0 = w; by0 = h; bx1 = -1; by1 = -1; }
 const LX = -0.42, LY = -0.74, LZ = 0.52; // (the light: from above and the left, a little toward us)
 // one sphere: centre and radius in pixels, depth toward us. tone: a tone, or (nx, ny, nz) → a tone (a kit's pattern)
 function ball(cx, cy, cd, r, tone, part) {
@@ -135,7 +135,7 @@ function ball(cx, cy, cd, r, tone, part) {
     const dx = x + 0.5 - cx, dy = y + 0.5 - cy, q = r2 - dx * dx - dy * dy; if (q < 0) continue;
     const hgt = Math.sqrt(q), d = cd + hgt, i = y * LW + x; if (ONLY && !ONLY.has(part)) continue; if (TON[i] !== EMPTY && d <= DEP[i]) continue;
     const nx = dx / rr, ny = dy / rr, nz = hgt / rr, lam = nx * LX + ny * LY + nz * LZ;
-    DEP[i] = d; TON[i] = fn ? tone(nx, ny, nz) : tone; PRT[i] = part; BND[i] = rr < 1.25 ? 0 : lam > 0.6 ? 1 : lam < 0.04 ? -1 : 0;
+    DEP[i] = d; TON[i] = fn ? tone(nx, ny, nz) : tone; PRT[i] = part + PB; BND[i] = rr < 1.25 ? 0 : lam > 0.6 ? 1 : lam < 0.04 ? -1 : 0;
     if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
   }
 }
@@ -154,14 +154,14 @@ export function athlete(scr, pose, look, o = {}) {
   const cy_ = Math.cos(yaw), sy_ = Math.sin(yaw), cp = Math.cos(ph), sp = Math.sin(ph), ax = o.x ?? 80, ay = (o.y ?? 100) + 1;
   // a point of the body on the picture: [x, y, depth toward us], and a direction likewise
   const turn = (v) => { const d = v[0] * sy_ + v[2] * cy_; return [dir * (v[0] * cy_ - v[2] * sy_), -(v[1] * cp - d * sp), d * cp + v[1] * sp]; };
-  const pr = (v) => { const t = turn(v); return [ax + t[0] * z, ay + t[1] * z, t[2] * z]; };
+  const dz = (o.near || 0) * z, pr = (v) => { const t = turn(v); return [ax + t[0] * z, ay + t[1] * z, t[2] * z + dz]; }; // (near: the whole figure that much nearer us, in units)
   // where the old figure's joints are, for whoever hangs something on them (a ball in the hands, spray off a knee)
   const out = []; out[HEAD] = pr(sk.head); out[NECK] = pr(sk.chest); out[HIP] = pr(sk.pelvis);
   [[EB, HB], [EF, HF]].forEach(([e, hd], n) => { out[e] = pr(sk.arms[n].elbow); out[hd] = pr(sk.arms[n].hand); });
   [[KB, FB], [KF, FF]].forEach(([k, f], n) => { out[k] = pr(sk.legs[n].knee); out[f] = pr(sk.legs[n].ankle); });
   const joints = out.map((q) => [Math.round(q[0]), Math.round(q[1])]);
   if (o.dry) return joints; // (only where the joints come out)
-  layer(scr.w, scr.h); ONLY = o.only ? new Set(o.only) : null;
+  if (!o.join || LW !== scr.w || LH !== scr.h) layer(scr.w, scr.h); ONLY = o.only ? new Set(o.only) : null; PB = o.join ? 32 : 0; // (join: drawn into the layer the last figure held, as one with it: AN-31)
   const dot3 = (v, n) => v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
   const sph = (c, r, tone, part) => { const q = pr(c); ball(q[0], q[1], q[2], r * z, tone, part); };
   // a run of spheres from a to b, the radius going from ra to rb
@@ -224,19 +224,21 @@ export function athlete(scr, pose, look, o = {}) {
   const hp = out[HEAD];
   if (o.head3) o.head3({ sk, turn, pr, z, ball, part: HEADP, yaw, dir });
   else if (ONLY && !ONLY.has(HEADP)) { /* (not wanted) */ }
-  else if (o.head) { const hx = Math.round(hp[0]), hy = Math.round(hp[1]); for (const [dx, dy, c] of o.head(joints)) { const x = hx + dx, y = hy + dy; if (x < 0 || y < 0 || x >= LW || y >= LH) continue; const i = y * LW + x; if (TON[i] !== EMPTY && DEP[i] > hp[2] + 1.2 * z) continue; DEP[i] = hp[2] + 1.2 * z; TON[i] = c; PRT[i] = HEADP; BND[i] = c === K ? 0 : -2; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; } }
+  else if (o.head) { const hx = Math.round(hp[0]), hy = Math.round(hp[1]); for (const [dx, dy, c] of o.head(joints)) { const x = hx + dx, y = hy + dy; if (x < 0 || y < 0 || x >= LW || y >= LH) continue; const i = y * LW + x; if (TON[i] !== EMPTY && DEP[i] > hp[2] + 1.2 * z) continue; DEP[i] = hp[2] + 1.2 * z; TON[i] = c; PRT[i] = HEADP + PB; BND[i] = c === K ? 0 : -2; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; } }
   else sph(sk.head, 1.5, skin, HEADP);
+  far.forEach((v, k) => { if (v) FAR[k + PB] = true; }); PB = 0;
+  if (o.hold) { ONLY = null; return joints; } // (held: another figure is drawn into the same layer before it goes onto the picture)
   // ----- the light, the line of shadow where one part crosses another, the outline; and onto the picture -----
   if (bx1 >= bx0) {
     const gap = 0.75 * z;
     for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) {
       const i = y * LW + x; let c = TON[i]; if (c === EMPTY) continue;
       const part = PRT[i], band = BND[i];
-      if (far[part]) c = shadeOf(c) | FLAT;
+      if (FAR[part]) c = shadeOf(c) | FLAT;
       else if (band === -2) { if (y === LH - 1 || TON[i + LW] === EMPTY) c = shadeOf(c); } // (a drawn head: shade along its under edge only)
       else {
         // (the part in front, up and to the left, throws a line of shadow here)
-        let cast = false; for (const off of [-LW - 1, -1, -LW]) { const t = i + off; if (t >= 0 && x > 0 && TON[t] !== EMPTY && PRT[t] !== part && DEP[t] - DEP[i] > gap && !(PRT[t] === HEADP && part === TORSO)) { cast = true; break; } }
+        let cast = false; for (const off of [-LW - 1, -1, -LW]) { const t = i + off; if (t >= 0 && x > 0 && TON[t] !== EMPTY && PRT[t] !== part && DEP[t] - DEP[i] > gap && !(PRT[t] % 32 === HEADP && part % 32 === TORSO)) { cast = true; break; } }
         c = cast || band < 0 ? shadeOf(c) : band > 0 ? sheenOf(c) : c;
         // (black on black: the edge of the nearer part catches the light instead)
         if (c === K) for (const off of [LW + 1, 1, LW]) { const t = i + off; if (t < LW * LH && TON[t] !== EMPTY && PRT[t] !== part && DEP[i] - DEP[t] > gap && (TON[t] & 7) === K) { c = sheenOf(K); break; } }
