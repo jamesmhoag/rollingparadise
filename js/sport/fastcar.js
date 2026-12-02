@@ -286,7 +286,7 @@ export function simulate(seed, opts = {}) {
       }
       if (flagged[i] || caution) { // under caution (or after its flag): slow, in line, no passing; round a wreck in its lane, merging for a narrowing
         const want = lineLane(i);
-        if (wreckAhead(i, lane[i]) < 9) { for (const l of [lane[i] - 1, lane[i] + 1]) if (canTake(i, l, 2.2) && wreckAhead(i, l) >= 9) { ln[i] = l; break; } }
+        if (wreckAhead(i, lane[i]) < 9) { for (const l of [lane[i] - 1, lane[i] + 1]) if (l >= 1 && l <= widthAhead(d[i], 3) && canTake(i, l, 2.2) && wreckAhead(i, l) >= 9) { ln[i] = l; break; } }
         else if (want < lane[i] && canTake(i, lane[i] - 1, 2.2)) ln[i] = lane[i] - 1;
         // the pace: the leader at the caution's (the pace car's), the rest closing up behind the car ahead, a length back
         // (the car ahead: the nearest already moved this beat, the order being worked front to back)
@@ -310,13 +310,13 @@ export function simulate(seed, opts = {}) {
         const pick = forced?.pick ?? rng.weighted(opts2, (o) => lean(i, o)), cover = forced?.cover ?? rng.weighted(opts2, (o) => lean(y, o));
         let read = cover === pick || (!forced && rng.chance(T.readEdge));
         if (opts2.length === 1) read = true; // (boxed in: nowhere to go but the draft, no slingshot)
-        if (fuel[y] <= 0 && opts2.length > 1) read = false; // (out of fuel: it cannot hold anyone off; every challenge on it is lost)
         else {
           // the more aggressive of the two has the edge: an attacker committing harder than its defender gets read less
           // often, a defender more aggressive than its attacker reads it more often
           const lean2 = T.aggrEdge * (ag(i) - ag(y)); if (!forced && lean2 && rng.chance(Math.abs(lean2))) read = lean2 < 0;
           read = (read);
         }
+        if (fuel[y] <= 0 && opts2.length > 1) read = false; // (out of fuel: it cannot hold anyone off; every challenge on it is lost)
         if (pick !== 'draft') fightWear(i); if (cover !== 'draft') fightWear(y);
         const cc = crashChance(i, y); if (cc > 0 && rng.chance(cc)) { crash([i, y], d[y], 'fight'); if (st[i] === OUT) return out(); }
         const dy = dn[y] - d[y], g = sd(d[i], d[y]);
