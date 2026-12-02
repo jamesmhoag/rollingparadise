@@ -9,19 +9,21 @@ import { globallChannel, cutTo } from './globall.js';
 import { kickballChannel } from './kickball.js';
 import { dribblehoopsChannel } from './dribblehoops.js';
 import { fastcarChannel } from './fastcar.js';
-import { beastChannel } from './beastrace.js';
-import { AD_SECS, ADS, broadcast as pkBroadcast } from '../../sport/packing.js';
+import { beastChannel, castOf } from './beastrace.js';
+import { AD_SECS, ADS, broadcast as pkBroadcast, script as pkScript } from '../../sport/packing.js';
+import * as FC from '../../sport/fastcar.js';
+import * as BR from '../../sport/beastrace.js';
 import * as GL from '../../sport/globall.js';
 import * as KB from '../../sport/kickball.js';
 import * as DH from '../../sport/dribblehoops.js';
 import { raceShow as fcShow } from '../../sport/fastcar-broadcast.js';
 import { raceShow as brShow } from '../../sport/beastrace-broadcast.js';
-import { momentsOf, recapOf, replayOf, replaySecs, legacyOf, offerLegacy, legacyScore, RACES } from '../../sport/highlights.js';
+import { momentsOf, recapOf, replayOf, matchReelOf, legacyOf, offerLegacy, legacyScore, RACES } from '../../sport/highlights.js';
 import { DRIVERS } from '../../content/drivers.js';
 import { CLUBS } from '../../content/clubs.js';
 import { TEAMS } from '../../content/teams.js';
 import { HOOPS } from '../../content/hoopteams.js';
-import { ANIMALS } from '../../content/packers.js';
+import { ANIMALS, PACKERS } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
 
@@ -44,9 +46,9 @@ function showOf(rec) {
   }
   return null;
 }
-// the channel for a game's replays (marked Replay); a team game's cut down to the clips it plays (cs: [{ t0, t1 }])
-function channelOf(rec, show, cs) {
-  const o = { replay: true };
+// the channel for a game's replays (marked Replay; o.cams false: in the match's own cameras, not the replay's); a team
+// game's cut down to the clips it plays (cs: [{ t0, t1 }])
+function channelOf(rec, show, cs, o = { replay: true }) {
   switch (rec.sport) {
     case 'packing': return packingChannel(show, rec.who, o);
     case 'globall': return globallChannel(cutTo(show, cs), rec.who, o);
@@ -79,9 +81,10 @@ export function readGame(rec, want = (ms, rc) => rc.clips, had = null) {
     const moments = momentsOf(rec.sport, show), recap = recapOf(rec.sport, show, undefined, moments);
     READ.set(rec.key, { rec, show, moments, recap, chans: new Map() }); while (READ.size > KEEP) READ.delete(READ.keys().next().value);
   }
-  const g = READ.get(rec.key), clips = want(g.moments, g.recap), ck = clips.map((m) => m.id).join(',');
-  if (!g.chans.has(ck)) g.chans.set(ck, channelOf(rec, g.show, clips.map((m) => { const r = replayOf(m); return { t0: Math.min(r.live[0], r.slow?.[0] ?? Infinity) - 0.5, t1: Math.max(r.live[1], r.slow?.[1] ?? 0) + 0.5 }; })));
-  return { ...g, clips, ch: g.chans.get(ck), names: namesOf(rec) };
+  const g = READ.get(rec.key), clips = want(g.moments, g.recap);
+  const chan = (ranges, o) => { const ck = `${ranges.map((r) => `${r.t0.toFixed(1)}-${r.t1.toFixed(1)}`).join(',')}|${o.cams}`; if (!g.chans.has(ck)) g.chans.set(ck, channelOf(rec, g.show, ranges, o)); return g.chans.get(ck); };
+  const around = (m) => { const r = replayOf(m); return { t0: Math.min(r.live[0], r.slow?.[0] ?? Infinity) - 0.5, t1: Math.max(r.live[1], r.slow?.[1] ?? 0) + 0.5 }; };
+  return { ...g, clips, ch: chan(clips.map(around), { replay: true }), chan, names: namesOf(rec) };
 }
 
 // ---------- a replay: the play at speed, then the moment close and slow ----------
@@ -128,9 +131,12 @@ function closeUp(scr, ch, ts, corner, zoom) {
 // the marks over a replay: at speed, the broadcast's own (each sport's channel marks it Replay); close up, Slow mo at
 // the top and the moment's name along the bottom. tag: whose show it came from (Legacy, the sport), top left
 function marks(scr, sec, slow, label, tag) {
-  if (slow) { const r = up(t('tv.hl.slowmo')), w = textWidth(r) + 6; scr.rect(SW - w - 2, 2, w, 9, K); scr.text(r, SW - w + 1, 4, Math.floor(sec * 2) % 2 ? H : W); }
   if (tag) { const tw = textWidth(tag) + 6; scr.rect(2, 2, tw, 9, W); scr.text(tag, 5, 4, K); }
-  if (slow && label) { scr.rect(0, 107, SW, 13, K); scr.rect(0, 107, SW, 1, E); scr.rect(0, 108, 3, 12, W); scr.text(label.slice(0, 38), 6, 111, W); }
+  if (!slow) return;
+  // (slowed: a strip along the bottom, Slow mo in it, blinking, then what the moment was)
+  const r = up(t('tv.hl.slowmo')), w = textWidth(r) + 6;
+  scr.rect(0, 107, SW, 13, K); scr.rect(0, 107, SW, 1, E); scr.rect(2, 109, w, 9, Math.floor(sec * 2) % 2 ? H : W); scr.text(r, 5, 111, K);
+  if (label) scr.text(label.slice(0, 36 - r.length), w + 6, 111, W);
 }
 // A moment as a segment of a show: { kind: 'clip', dur, draw(scr, into, sec) }. tag: a mark top left (Legacy, Today).
 export function clipSeg(ch, m, label, tag = null) {
@@ -143,6 +149,52 @@ export function clipSeg(ch, m, label, tag = null) {
       const ts = r.slow[0] + (into - live) * r.speed; closeUp(scr, ch, ts, frame(ts), r.zoom); marks(scr, sec, true, label, tag);
     },
   };
+}
+
+// ---------- the match highlights (HL-10) ----------
+// Every highlight of a game in order (sport/highlights.js matchReelOf): each play at speed in the match's own cameras,
+// and the bigger scoring plays again, slowed, in the replay's cameras (a race's, which has none, close up on the match
+// camera). Opens on its title (the two sides and the score) and closes on the final. → segments
+const HAS_REPLAY_CAMS = new Set(['packing', 'globall', 'kickball', 'dribblehoops']);
+export const MATCH_TITLE = 3, MATCH_FINAL = 3;
+export function matchSegs(g, tag = null) {
+  const sport = g.rec.sport, mr = matchReelOf(sport, g.show, g.moments), cams = HAS_REPLAY_CAMS.has(sport);
+  const ranges = mr.clips.flatMap((c) => [{ t0: c.live[0] - 0.5, t1: c.live[1] + 0.5 }, ...(c.slow ? [{ t0: c.slow.slow[0] - 0.5, t1: c.slow.slow[1] + 0.5 }] : [])]);
+  const live = g.chan(ranges, { replay: true, cams: false }), slow = cams ? g.chan(ranges, { replay: true, cams: true }) : live, result = resultLine(g.rec, g);
+  const head = up(t('tv.hl.match')), hl = tag; // (the at-speed plays carry the channel's own Replay mark)
+  const segs = [fixed('title', MATCH_TITLE, (scr, into, sec) => titleCard(scr, into / MATCH_TITLE, sec, head, result))];
+  for (const c of mr.clips) {
+    const lw = c.live[1] - c.live[0], sw = c.slow ? (c.slow.slow[1] - c.slow.slow[0]) / c.slow.speed : 0, label = labelOf(c.m, g.names), r = c.slow && { ...c.slow, zoom: cams ? 1 : c.slow.zoom };
+    let frame = null;
+    segs.push({ kind: 'clip', dur: lw + sw, m: c.m, ms: c.ms, slowed: !!c.slow, label, draw(scr, into, sec) {
+      if (into < lw || !r) { live.draw(scr, c.live[0] + into); return marks(scr, sec, false, label, hl); }
+      const ts = r.slow[0] + (into - lw) * r.speed;
+      if (r.zoom > 1) { frame ||= framer(live, sport, r); closeUp(scr, live, ts, frame(ts), r.zoom); } else slow.draw(scr, ts);
+      marks(scr, sec, true, label, hl);
+    } });
+  }
+  segs.push(fixed('final', MATCH_FINAL, (scr, into, sec) => titleCard(scr, into / MATCH_FINAL, sec, t('tv.final'), result)));
+  return segs;
+}
+// A game's match highlights as one segment of a show: { kind: 'match', dur, draw }
+export function matchSeg(rec, tag = null) {
+  const g = readGame(rec); if (!g) return null;
+  const segs = matchSegs(g, tag), r = reel(segs, 0);
+  return { kind: 'match', dur: r.length, rec, segs, draw: (scr, into, sec) => r.draw(scr, Math.min(into, r.length - 1e-3)) };
+}
+
+// A game from around the league, for the shows before a bet (HL-11): two sides picked by the seed (a race: the field
+// the seed draws, FastCar on the day's track), played from the seed. → a rec, as recOf() gives for the Book's games
+export function leagueRec(sport, seed, track = null) {
+  const rng = new RNG(seed >>> 0), pair = (n) => { const a = rng.int(n); return [a, (a + 1 + rng.int(n - 1)) % n]; }, key = `${sport}:league:${seed >>> 0}`;
+  if (sport === 'packing') { let [a, b] = pair(PACKERS.length); while (PACKERS[a].animal === PACKERS[b].animal) b = (b + 1) % PACKERS.length; const two = [PACKERS[a], PACKERS[b]];
+    return { sport, key, match: pkScript(seed, two.map((x) => ({ ...x, p: 0.5 }))), who: { names: two.map((x) => x.name), animals: two.map((x) => x.animal), records: two.map((x) => [x.w, x.l]), streaks: two.map((x) => x.s) } }; }
+  if (sport === 'globall') { const c = pair(CLUBS.length); return { sport, key, match: GL.script(seed, c.map((club) => ({ p: 0.5, club }))), who: { clubs: c } }; }
+  if (sport === 'kickball') { const c = pair(TEAMS.length); return { sport, key, match: KB.script(seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
+  if (sport === 'dribblehoops') { const c = pair(HOOPS.length); return { sport, key, match: DH.script(seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
+  if (sport === 'fastcar') return { sport, key, match: FC.script(seed, DRIVERS.map((d) => d.aggr), ...(track ? [track] : [])), who: DRIVERS.map((_, i) => i) };
+  if (sport === 'beast') { const c = BR.card(seed); return { sport, key, match: BR.script(seed, BR.runnersOf(c), c), who: castOf(c) }; }
+  return null;
 }
 
 // ---------- the Paradise Sports pieces ----------
@@ -227,13 +279,51 @@ export function legacyMontage(sport, n = 4) {
     },
   };
 }
-// A studio show with the legacy montage after each commercial break: the show's own segments played as they were,
-// the montage between (none while nothing is kept)
-export function withMontage(show, sport) {
-  const mont = legacyMontage(sport); if (!mont || !show?.segs) return show;
-  const segs = [];
-  for (const g of show.segs) { segs.push(fixed(g.kind, g.dur, (scr, into, sec) => show.draw(scr, g.t + into))); if (g.kind === 'ad') segs.push(mont); }
-  return { ...reel(segs, 0), cast: show.cast, inner: show };
+// A sport's show before the bet (its studio, FastCar's qualifying, Beast Racing's paddock) with the highlights
+// cycling through it (HL-7, HL-11): after each of its commercial breaks, the legacy montage, then the match highlights
+// of a game (the next of `games`, round and round: recs, or a function giving them, built when first wanted), then the
+// show again where it left off. The show's own clock only runs while it is on. A game is read during the break before
+// it, so the reading falls in the commercials. → a channel (the show itself, with no break to come back from)
+export function withHighlights(ch, sport, games = []) {
+  const show = ch?.segs ? ch : ch?.show, segs = show?.segs; if (!segs?.length) return ch;
+  const ads = segs.filter((g) => g.kind === 'ad').map((g) => g.t + g.dur); if (!ads.length) return ch;
+  const end = segs.at(-1).t + segs.at(-1).dur, from = show.loopFrom ?? 0, len = show.loopLen ?? end - from;
+  // (the end of the next commercial break after b on the show's own clock, through its loop)
+  const nextBreak = (b) => { const first = ads.find((e) => e > b + 1e-6); if (first != null && (b < end || len <= 0)) return first;
+    const lap = Math.max(0, Math.floor((b - from) / len)), loop = ads.filter((e) => e > from);
+    for (let k = lap; k < lap + 3; k++) for (const e of loop) { const x = e + k * len; if (x > b + 1e-6) return x; } return Infinity; };
+  let list = null, n = 0; const made = new Map();
+  const recs = () => (list ??= (typeof games === 'function' ? games() : games) || []);
+  const gameSeg = (k) => { const r = recs(); if (!r.length) return null; const rec = r[k % r.length]; if (!made.has(rec.key)) made.set(rec.key, matchSeg(rec)); return made.get(rec.key); };
+  // (where it is: the show from base, or the pieces between two stretches of it)
+  let st = null;
+  const reset = () => { st = { at: 0, base: 0, until: nextBreak(0), pieces: null, i: 0 }; n = 0; }; // (from the start: the first game first again)
+  const between = () => { const out = [], mont = legacyMontage(sport); if (mont) out.push(mont); const g = gameSeg(n++); if (g) out.push(g); return out; };
+  const out = {
+    ...ch, total: Infinity, inner: ch,
+    advance(sec) {
+      if (!st || sec < st.at) reset();
+      for (let guard = 0; guard < 50; guard++) {
+        if (!st.pieces) { const upTo = st.at + (st.until - st.base); if (sec < upTo) break; st.base = st.until; st.at = upTo; st.pieces = between(); st.i = 0; if (!st.pieces.length) { st.pieces = null; st.until = nextBreak(st.base); } continue; }
+        const p = st.pieces[st.i]; if (sec < st.at + p.dur) break;
+        st.at += p.dur; st.i++; if (st.i >= st.pieces.length) { st.pieces = null; st.until = nextBreak(st.base); }
+      }
+      return st;
+    },
+    draw(scr, sec) {
+      this.advance(sec);
+      if (!st.pieces) {
+        const b = st.base + (sec - st.at); ch.draw(scr, b);
+        // (in the break before them, the next game is read, out of the frame being drawn where it can be)
+        if (st.until - b < 20 && !made.has(recs()[n % Math.max(1, recs().length)]?.key)) { const k = n; const go = () => gameSeg(k); if (typeof setTimeout === 'function' && typeof window !== 'undefined') setTimeout(go, 0); }
+        return;
+      }
+      const p = st.pieces[st.i]; p.draw(scr, sec - st.at, sec);
+    },
+    // what comes on, in order, from the start: [kind, seconds] (the lab and the tests)
+    plan(upTo = 600) { const s0 = st, n0 = n; reset(); const seen = []; let last = null; for (let x = 0; x < upTo; x += 0.5) { this.advance(x); const k = st.pieces ? st.pieces[st.i].kind : 'show'; if (k !== last) seen.push([k, x]); last = k; } st = s0; n = n0; return seen; }, // (and leaves where it was as it was)
+  };
+  return out;
 }
 
 // ---------- the Paradise Sports post-game show (HL-8) ----------
@@ -250,7 +340,9 @@ export function postShow(rec, today = [], seed = 1, show = null) {
   const talk = (a, b, dur = 6) => fixed('desk', dur, (scr, into, sec) => desk(scr, into, sec, cast, scoreLines(rec, g), a, b));
   const segs = [ads(), fixed('open', 4, (scr, into, sec) => opener(scr, into / 4, sec, sportName, t('tv.hl.postgame'))),
     talk(result, t('tv.hl.final', { sport: sportName })), talk(t(`tv.hl.story.${RACES.has(sport) ? 'race.' : ''}${st.kind}`, story), t('tv.hl.recap'))];
-  g.clips.forEach((m, i) => { segs.push(clipSeg(g.ch, m, labelOf(m, names))); if (i === Math.floor(g.clips.length / 2) - 1 && g.clips.length > 3) segs.push(talk(t('tv.hl.more'), story.w ? t('tv.hl.more.2', story) : '', 4)); });
+  // the game's highlights, every one in order (the bigger scoring plays slowed), the anchors once between
+  const ms = matchSegs(g), half = ms.findIndex((x, i) => x.kind === 'clip' && i >= ms.length / 2);
+  ms.forEach((x, i) => { if (i === half && ms.length > 8) segs.push(talk(t('tv.hl.more'), story.w ? t('tv.hl.more.2', story) : '', 4)); segs.push(x); });
   segs.push(talk(result, t('tv.hl.wrap')));
   const loopFrom = segs.length;
   // the day: the results card, then a moment or two from each game (its best by the legacy score)
@@ -276,7 +368,8 @@ const CODES = { globall: CLUBS, kickball: TEAMS, dribblehoops: HOOPS };
 function resultLine(rec, g, fit = Infinity) {
   const st = g.recap.story, long = g.names, list = CODES[rec.sport], codes = list && (rec.who?.clubs || rec.who?.teams || []).map((i) => list[i % list.length].code);
   const n = codes && line(long).length > fit ? codes : long;
-  function line(x) { return RACES.has(rec.sport) ? t('tv.hl.result.race', { w: x[st.winner] ?? '' }) : t('tv.hl.result', { w: x[st.winner] ?? '', l: x[st.loser] ?? '', score: `${st.score[st.winner]}-${st.score[st.loser]}` }); }
+  function line(x) { if (st.end === 'pin' || st.end === 'sub') return t(`tv.hl.result.${st.end}`, { w: x[st.winner] ?? '', l: x[st.loser] ?? '' });
+    return RACES.has(rec.sport) ? t('tv.hl.result.race', { w: x[st.winner] ?? '' }) : t('tv.hl.result', { w: x[st.winner] ?? '', l: x[st.loser] ?? '', score: `${st.score[st.winner]}-${st.score[st.loser]}` }); }
   return line(n);
 }
 // the screen between the anchors: Final, and the score (or the winner of a race)

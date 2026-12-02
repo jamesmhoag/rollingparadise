@@ -349,7 +349,7 @@ const closeOf = (e) => { if (e.act !== 'shot') return 'player'; if (e.res === 'b
 const LEAD_CAMS = ['player', 'baseline', 'floor']; // (the ones that can show the move before the shot as well)
 // The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
 // replay: a clip in the studio show (marked Replay, and seen from the close cameras).
-export function dribblehoopsChannel(bc, who, { replay = false } = {}) {
+export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } = {}) { // (cams: the replay's cameras)
   const sd = people(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'] }, calls = callTimes(bc), B = bc.beats;
   const ixOf = new Map(B.map((b, n) => [b, n])), byEv = new Map(); B.forEach((b, n) => { if (b.e && b.i != null && b.kind === b.e.act) byEv.set(b.i, n); });
   // where the ball is at a moment (for the camera, which eases after it)
@@ -392,7 +392,7 @@ export function dribblehoopsChannel(bc, who, { replay = false } = {}) {
           card(scr, [t('tv.dh.final').toUpperCase(), scoreLine(sd, b), ...(m.periods > 4 ? [t('tv.dh.ot', { n: m.periods - 4 }).toUpperCase()] : []), ...tops.map((top, tm) => topLine(sd, tm, top)), t('tv.dh.call.wins', { team: short(sd.c[b.team].name) }).toUpperCase()]); }
       } else if (b.rp && again(scr, b.rp, sec)) { /* a basket or a stop again, over the walk up or at a whistle */ }
       else if (b.cam === 'bench') shoot(scr, b, k, sec, 'bench', { bench: b.team ?? 0 });
-      else shoot(scr, b, k, sec, replay && b.kind === b.e?.act ? clipCam(f.i) : b.cam || 'court');
+      else shoot(scr, b, k, sec, cams && b.kind === b.e?.act ? clipCam(f.i) : b.cam || 'court');
       bar(scr, f, sd, sec, replay, calls[f.i]);
   };
   return { total: bc.total, finale: bc.finale, draw: (scr, sec) => { const f = frame(bc, sec); if (f.b.scene === 'ad') commercial(scr, f.b, f.k, sec); else view(scr, f, sec); } };

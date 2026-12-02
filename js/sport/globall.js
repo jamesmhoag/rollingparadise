@@ -206,6 +206,9 @@ export const strengthOf = (p) => clamp((p - 0.5) * 2, -1, 1);
 // open, snap: straight off a beaten mark) | 'free' (after an offside) | 'goalkick' | 'corner' (cross, crowd, res) |
 // 'punt' | 'roll' | 'keeper' (res) | 'whistle' | 'pen'. formations: each side's (its club's; drawn from the seed when no
 // clubs are named), and lineups(m) who plays where in them.
+// how far up the goalkeeper walks holding a caught ball: to the edge of the penalty box (its line at 16), the big box;
+// the goal box is the small one in front of the goal
+export const HOLD_X = 15.7;
 export const PEN_KICK = 44; // match seconds a penalty's kick takes (the run-up and the strike, close up)
 export function simulate(seed, s = [0, 0], formations = null) {
   const T = G(), rng = new RNG(seed), ev = [], score = [0, 0], stop = [], first = rng.int(2);
@@ -463,7 +466,7 @@ export function simulate(seed, s = [0, 0], formations = null) {
       // the goalkeeper's own ball: held, walked up to the edge of his box while the other side gets back (unless he boots
       // it at once, off a fast break), then rolled to a defender or punted deep
       st = { team: r.team, who: 0, x: 8, y: 0.5, mk: -1 };
-      if (r.hold) { const hold = span(T.holdMin, T.holdMax); push('hold', hold, { team: r.team, who: 0, x: 15, y: 0.5, mk: -1 }, { set: hold, then: r.kind }); }
+      if (r.hold) { const hold = span(T.holdMin, T.holdMax); push('hold', hold, { team: r.team, who: 0, x: HOLD_X, y: 0.5, mk: -1 }, { set: hold, then: r.kind }); }
       if (r.kind === 'roll') { const y = rng.pick([0.2, 0.8]); return push('roll', flightOf(far(st.x, 0.5, 24, y)) + 2, { team: r.team, who: nearY(L[r.team].df, r.team, y), x: 24, y, mk: -1 }); }
       const x2 = r.boot ? span(70, 80) : span(55, 72), y2 = 0.3 + rng.next() * 0.4; push('punt', flightOf(x2 - st.x, true) + span(4, 8), null, { tx: x2, ty: y2, boot: !!r.boot });
       return loose(r.team, x2, y2, 1 - T.puntWin * (r.boot ? 1.15 : 1), 'punt');

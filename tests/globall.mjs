@@ -189,7 +189,7 @@ ok(sims.every((m) => m.ev.filter((e) => e.act === 'roll').every((e) => roleOf(m,
 // GR-42: the goalkeeper's ball: held while the field resets, walked up to the edge of his box, then out; off a fast
 // break now and then booted at once three quarters of the way up the field
 { const caught = sims.flatMap((m) => m.ev.map((e, i) => [e, m.ev[i + 1], m.ev[i + 2]]).filter(([e]) => e.act === 'shot' && e.res === 'caught'));
-  ok(caught.every(([e, nx, nx2]) => !nx || nx.act === 'whistle' || (nx.act === 'hold' && nx.s1.who === 0 && nx.s1.x === 15 && ['roll', 'punt'].includes(nx2?.act)) || (nx.act === 'punt' && nx.boot)), 'GR-42 a caught ball is held (then rolled or punted), or booted at once');
+  ok(caught.every(([e, nx, nx2]) => !nx || nx.act === 'whistle' || (nx.act === 'hold' && nx.s1.who === 0 && nx.s1.x === G.HOLD_X && G.HOLD_X > 15 && G.HOLD_X < 16 && ['roll', 'punt'].includes(nx2?.act)) || (nx.act === 'punt' && nx.boot)), 'GR-42 a caught ball is held, walked up to the edge of the penalty box (then rolled or punted), or booted at once');
   ok(caught.filter(([, nx]) => nx?.act === 'hold').length > caught.length * 0.6 && plays.filter((e) => e.boot).every((e) => e.tx >= 70 && e.tx <= 80) && plays.some((e) => e.boot), 'GR-42 usually held; a quick boot goes three quarters of the way'); }
 // GR-43: every restart has its taker and its time to set up; the goal kick is the goalkeeper's
 { const R = ['goalkick', 'throwin', 'free', 'corner', 'fk', 'fkcross', 'penalty', 'hold'];

@@ -633,17 +633,17 @@ export function commercial(scr, b, k, sec) {
 // The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { names, animals,
 // records } of the two packers (records: their lifetime [wins, losses] before the match).
 const SQUARE = { flexFront: 'front', flexBack: 'back' }; // (figures drawn square to the camera)
-export function packingChannel(bc, who, { replay = false } = {}) {
+export function packingChannel(bc, who, { replay = false, cams = replay } = {}) { // (cams: the replay's cameras; replay with cams off: a replay in the match's own)
   const cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'] };
   who = { names: who.names, animals: who.names.map((n, i) => who.animals?.[i] || animalAt(hash(String(n).length * 31 + i))), records: who.records || [], streaks: who.streaks || [] };
-  // the mat at `sec` (rep: seen again, from the replay camera)
-  const matAt = (scr, sec, rep) => {
+  // the mat at `sec` (rep: seen again, marked Replay; far: from the replay's cameras)
+  const matAt = (scr, sec, rep, far = rep) => {
     const f = frame(bc, sec), b = f.b, k = f.k;
     const hype = b.kind === 'react' || b.kind === 'end' || b.kind === 'endfight' ? b.hype * (1 - 0.35 * k) : b.hype;
     const P = packers(b, k, sec);
     const order = P.front === 1 ? [0, 1] : [1, 0];
     const J = [0, 1].map((i) => snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype)));
-    const cam = cameraFor(b, rep, (J[0][HIP][0] + J[1][HIP][0]) / 2);
+    const cam = cameraFor(b, far, (J[0][HIP][0] + J[1][HIP][0]) / 2);
     if (cam) closeRoom(scr, sec, hype, cam); else { room(scr, sec, hype); mat(scr); chairs(scr); }
     if (b.scene !== 'pre') referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF], cam); // (not while the title card is up: he would stand behind it; behind the packers, even down at the shoulders for a pin)
     if (!cam) for (const i of [0, 1]) matShadow(scr, J[i]);
@@ -666,7 +666,7 @@ export function packingChannel(bc, who, { replay = false } = {}) {
         matAt(scr, b.src[0] + (b.src[1] - b.src[0]) * k, true);
         const h = t('tv.round.hl', { n: b.rs.r + 1 }).toUpperCase(); scr.rect(0, 0, textWidth(h) + 6, 9, K); scr.text(h, 3, 2, W); return;
       }
-      matAt(scr, sec, replay);
+      matAt(scr, sec, replay, cams);
     },
   };
 }

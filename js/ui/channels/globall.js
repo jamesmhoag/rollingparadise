@@ -195,13 +195,36 @@ function pitch(scr, cam) {
     for (const wy of [0, 1]) { const f = P(g, wy, cam); scr.rect(Math.round(f[0]), Math.round(f[1]) - 4, 1, 4, W); scr.rect(Math.round(f[0]) + d, Math.round(f[1]) - 4, 2 * d, 2, H); scr.set(Math.round(f[0]) + 1, Math.round(f[1]), S); } // (the corner flags)
   }
 }
-// a goal on its line: the net behind, the posts and the bar
+// A goal on its line, as the main stand sees it: a frame you can see into. The posts and the bar white; the net
+// behind as cords (the far side, the back and the roof slanting down to the stanchions), the inside a tone darker, and
+// the near side's cords over it all; the back stanchions and the ground bar in shade.
+const GOAL_H = 10.5, GOAL_DEEP = 2.6, BACK_UP = 0.55, POSTS = [0.444, 0.556];
+const lerp2 = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+const inQuad = (q, x, y) => { let s = 0; for (let i = 0; i < 4; i++) { const [ax, ay] = q[i], [bx, by] = q[(i + 1) % 4], c = (bx - ax) * (y - ay) - (by - ay) * (x - ax); if (c) { if (s && Math.sign(c) !== s) return false; s = Math.sign(c); } } return true; };
+function shadeQuad(scr, q, n) { const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]); scr.relight(Math.floor(Math.min(...xs)), Math.floor(Math.min(...ys)), Math.ceil(Math.max(...xs)), Math.ceil(Math.max(...ys)), (x, y) => (inQuad(q, x + 0.5, y + 0.5) ? n : 0)); }
+// the cords of a panel of net (q: its corners in order), a mesh apart each way
+const MESH = 3; // (pixels between cords: the net's mesh, however near or far the goal)
+function cords(scr, q, c, thin = false) {
+  const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), nu = Math.max(1, Math.round(Math.max(len(q[0], q[1]), len(q[3], q[2])) / MESH)), nv = Math.max(1, Math.round(Math.max(len(q[0], q[3]), len(q[1], q[2])) / MESH));
+  const cord = (a, b) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])))); for (let i = 0; i <= n; i++) { const x = Math.round(a[0] + ((b[0] - a[0]) * i) / n), y = Math.round(a[1] + ((b[1] - a[1]) * i) / n); if (!thin || (x + y) % 2 === 0) scr.set(x, y, c); } };
+  for (let i = 0; i <= nu; i++) cord(lerp2(q[0], q[1], i / nu), lerp2(q[3], q[2], i / nu));
+  for (let j = 0; j <= nv; j++) cord(lerp2(q[0], q[3], j / nv), lerp2(q[1], q[2], j / nv));
+}
 function goal(scr, g, cam) {
-  const d = g ? 1 : -1, a = P(g, 0.444, cam), b = P(g, 0.556, cam), h = Math.round(10 * a[2]);
-  const na = P(g + d * 2.5, 0.444, cam), nb = P(g + d * 2.5, 0.556, cam);
-  for (let y = Math.round(a[1]) - h; y <= Math.round(b[1]); y++) for (let x = Math.round(Math.min(a[0], na[0], nb[0])); x <= Math.round(Math.max(a[0], na[0], nb[0])); x++) if ((x - Math.round(a[0])) * d > 0) scr.set(x, y, (x + y) % 2 === 0 ? ((x + y) % 4 ? H : W) : darker(scr.px[y * SW + x] ?? E));
-  scr.rect(Math.round(a[0]), Math.round(a[1]) - h, 1, h + 1, H); scr.rect(Math.round(b[0]), Math.round(b[1]) - h, 1, h + 1, W); scr.rect(Math.round(b[0]) + 1, Math.round(b[1]), 3, 1, S);
-  scr.line(Math.round(a[0]), Math.round(a[1]) - h, Math.round(b[0]), Math.round(b[1]) - h, W);
+  const d = g ? 1 : -1, at = (x, wy, up) => { const p = P(x, wy, cam); return [p[0], p[1] - up * GOAL_H * p[2]]; };
+  const [y0, y1] = POSTS, bx = g + d * GOAL_DEEP;
+  const G0 = at(g, y0, 0), F0 = at(g, y0, 1), G1 = at(g, y1, 0), F1 = at(g, y1, 1), C0 = at(bx, y0, 0), B0 = at(bx, y0, BACK_UP), C1 = at(bx, y1, 0), B1 = at(bx, y1, BACK_UP);
+  const far = [G0, F0, B0, C0], back = [C0, B0, B1, C1], roof = [F0, F1, B1, B0], near = [G1, F1, B1, C1];
+  // inside the goal, in the net's shade; then the far side, the back and the roof
+  for (const q of [far, back, roof]) shadeQuad(scr, q, 1);
+  cords(scr, far, M); cords(scr, back, M); cords(scr, roof, H, true); // (the cords nearer the camera see-through: every other knot)
+  scr.line(Math.round(C0[0]), Math.round(C0[1]), Math.round(B0[0]), Math.round(B0[1]), S); scr.line(Math.round(C0[0]), Math.round(C0[1]), Math.round(C1[0]), Math.round(C1[1]), S); // (the back stanchion, the ground bar)
+  // the near side's cords over everything behind them, its stanchion
+  cords(scr, near, W, true); scr.line(Math.round(C1[0]), Math.round(C1[1]), Math.round(B1[0]), Math.round(B1[1]), H);
+  // the frame: the far post, the bar, the near post nearest of all (a pixel of shadow at its foot)
+  scr.line(Math.round(G0[0]), Math.round(G0[1]), Math.round(F0[0]), Math.round(F0[1]), H);
+  scr.line(Math.round(F0[0]), Math.round(F0[1]), Math.round(F1[0]), Math.round(F1[1]), W);
+  scr.line(Math.round(G1[0]), Math.round(G1[1]), Math.round(F1[0]), Math.round(F1[1]), W); scr.rect(Math.round(G1[0]) + 1, Math.round(G1[1]), 3, 1, S);
 }
 // The ground is the first club's: its fans fill it, but for the visitors' corner of the far stand at the right-hand end
 // (0 home, 1 the visitors). The home crowd is up for its side's moments and on its feet jeering the other side's.
@@ -461,7 +484,7 @@ function beatFrames(b, ctx, st) {
     // the marker's angle in a faceoff (where he came in from), set as it starts
     if (face && m0 >= 0 && c0 >= 0 && st[m0].ang == null) st[m0].ang = Math.atan2(st[m0].y - P[1] * YU, st[m0].x - P[0]);
     const mAng = m0 >= 0 ? st[m0].ang ?? Math.atan2(0.3, GL.attacksRight(defTeam, b.ph) ? -1 : 1) : 0, md = [Math.cos(mAng), Math.sin(mAng)];
-    if (face && c0 >= 0 && m0 >= 0 && u < BOX) { ball = [P[0] - md[0] * 0.55, P[1] - (md[1] * 0.55) / YU, 0]; } // (shielded: on the far side of the carrier from his marker)
+    if (face && c0 >= 0 && m0 >= 0 && u < BOX) { const w = Math.min(1, (u / BOX) * 2), cx = P[0] + (st[c0].x - P[0]) * w, cy = P[1] + (st[c0].y / YU - P[1]) * w; ball = [cx - md[0] * 0.7, cy - (md[1] * 0.7) / YU, 0]; } // (drawn in to his feet, shielded: on the far side of the carrier from his marker)
     else if (!passy && !loose && c0 >= 0 && bsp > 3) { const lead = 2.3 * Math.pow(1 - ((b.t + u * b.dur) * 1.7 - Math.floor((b.t + u * b.dur) * 1.7)), 2); ball = [P[0] + bdir[0] * lead, P[1] + (bdir[1] * lead) / YU, 0]; } // (knocked ahead, run onto)
     frames.push({ row, ball });
     if (f === N) break;
@@ -507,7 +530,7 @@ function beatFrames(b, ctx, st) {
       p.yell = false;
       if (setup) { // a restart set up: the taker to the ball (the goalkeeper carries his), everyone to his place in its shape, the far ones at a run
         const goal = ctx.key.B[n], d = Math.hypot(goal[0] - p.x, goal[1] * YU - p.y);
-        if (n === taker && b.set === 'hold') { pin(n, Q[0] - fwd(team) * 0.4, Q[1], Math.hypot(Q[0] - P[0], (Q[1] - P[1]) * YU) > 0.05 ? 'run' : 'stand', fwd(team)); continue; }
+        if (n === taker && b.set === 'hold') { pin(n, Q[0] - fwd(team) * 0.2, Q[1], Math.hypot(Q[0] - P[0], (Q[1] - P[1]) * YU) > 0.05 ? 'run' : 'stand', fwd(team)); continue; }
         run(n, goal[0], goal[1] * YU, d > 10 ? V_SPRINT * 0.85 : V_JOG);
         if (n === taker && d < 1.2) { p.key = b.set === 'throw' ? 'up' : 'stand'; p.dir = fwd(team); } // (stood over it; a throw, the ball up over the head)
         if (n === yeller && d < 4) { p.key = Math.floor((b.t + u1 * b.dur) * 5) % 2 ? 'up' : 'point'; p.dir = Math.sign(Q[0] - p.x) || 1; p.yell = true; } // (on at his wall: it is never right)
@@ -649,8 +672,8 @@ function flown([x0, y0, x1, y1, h], u) {
 function inNet(scr, bp, b, cam) {
   const d = b.line ? 1 : -1, past = (bp[0] - b.line) * d; if (past <= 0) return;
   const p = P(bp[0], bp[1], cam), x = Math.round(p[0]), y = Math.round(p[1] - bp[2] * 2.2 * p[2]);
-  for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if ((x + i + y + j) % 2 === 0 && i * i + j * j <= 9) scr.set(x + i, y + j, (x + i + y + j) % 4 ? H : W);
-  for (let j = -2; j <= 2; j++) scr.set(x + d * (4 + (Math.abs(j) < 2 ? 1 : 0)), y + j, W); // (the bulge)
+  for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (i * i + j * j <= 9 && (((x + i) % 3 + 3) % 3 === 0 || ((y + j) % 3 + 3) % 3 === 0)) scr.set(x + i, y + j, H); // (the cords in front of it)
+  for (let j = -3; j <= 3; j++) { const o = 4 + (Math.abs(j) < 2 ? 1 : Math.abs(j) < 3 ? 0 : -1); scr.set(x + d * o, y + j, W); if (j % 2 === 0) scr.set(x + d * (o - 1), y + j, H); } // (the net bulging out behind it)
 }
 // the ball's shadow on the grass, under it wherever it is (drawn before the players, who stand on it): dark and round
 // on the ground, smaller and fainter the higher the ball goes, so a ball in the air can be followed by it

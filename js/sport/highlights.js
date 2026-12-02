@@ -23,7 +23,7 @@ export const KINDS = {
   packing: { takedown: 2, slam: 4, slamEscape: 4, escape: 3, pin: 6, sub: 6, celebrate: 2 },
   fastcar: { pass: 2, lead: 4, crash: 4, flag: 6 },
   beast: { pass: 2, lead: 4, bump: 2, wire: 6 },
-  globall: { goal: 5, header: 5, corner: 1.5, miss: 2, steal: 1.5, last: 3, shootout: 5, celebrate: 2 },
+  globall: { goal: 5, header: 5, corner: 1.5, miss: 2, steal: 1, last: 3, shootout: 5, celebrate: 2 },
   kickball: { dinger: 5, score: 3, dp: 4, k: 1.5, last: 4 },
   dribblehoops: { dunk: 3, three: 2.5, steal: 2, break: 2.5, block: 2, winner: 6, last: 4 },
 };
@@ -96,7 +96,7 @@ function globall(bc) {
     if (b.kind === 'corner') out.push(mk('globall', 'corner', { side: e.s0.team, t0: b.t - 0.6, tk: b.t + b.dur * 0.5, t1: endOf(B[i + 1] || b) + 1.5, score: b.score.slice(), w: e.res === 'chance' ? 2 : 1.5 }));
     else if (b.kind === 'face' && (e.res === 'tackled' || e.res === 'poked' || e.res === 'intercept') || b.kind === 'pass' && e.res === 'intercept') {
       const late = (e.ph % 2 === 1 || e.ph === 3) && e.c1 > phaseLen(e.ph) - 120;
-      out.push(mk('globall', 'steal', { side: 1 - (e.s0?.team ?? e.team), t0: Math.max(B[i - 1]?.t ?? b.t, b.t - 2.5), tk: b.t + b.dur * 0.6, t1: endOf(b) + 0.6, score: b.score.slice(), w: late ? 2.5 : 1.5, tags: late ? ['late'] : [] }));
+      out.push(mk('globall', 'steal', { side: 1 - (e.s0?.team ?? e.team), t0: Math.max(B[i - 1]?.t ?? b.t, b.t - 2.5), tk: b.t + b.dur * 0.6, t1: endOf(b) + 0.6, score: b.score.slice(), w: late ? 2.5 : 1, tags: late ? ['late'] : [] }));
     } else if (b.kind === 'pen' && B[i + 1]?.kind === 'penRes') {
       const last = !B.slice(i + 2).some((x) => x.kind === 'pen');
       if (last) out.push(mk('globall', 'shootout', { side: bc.match.winner, t0: b.t, tk: B[i + 1].t + 0.3, t1: endOf(B[i + 1]), score: b.score.slice(), tags: ['shootout'] }));
@@ -263,6 +263,42 @@ export function recapOf(sport, show, budget = RECAP_SECS, moments = momentsOf(sp
   const out = [...pick].sort((a, c) => a.tk - c.tk), k0 = out.findIndex((x) => x.kind === 'k');
   if (k0 >= 0) { const kk = out.filter((x) => x.kind === 'k'), rest = out.filter((x) => x.kind !== 'k'); rest.splice(out.slice(0, k0).length, 0, ...kk); return { story: st, clips: rest }; }
   return { story: st, clips: out };
+}
+
+// ---------- the match highlights (HL-10) ----------
+// Every highlight of a game, in the order it happened, each play at speed as the match's own cameras saw it; the bigger
+// scoring plays (SCORING: a goal, a home run or a run that takes the lead, a dunk, a three, the game winner, a slam, a
+// pin, a submission, a lead change, the flag, the wire, any decider) then again slowed. Plays that run into each other
+// are one stretch. Inside `budget` seconds.
+export const MATCH_SECS = 150, MATCH_GAP = 0.8, MATCH_SLOW = 6;
+export const SCORING = { packing: ['slam', 'pin', 'sub'], fastcar: ['lead', 'flag', 'crash'], beast: ['lead', 'wire'], globall: ['goal', 'header', 'shootout'], kickball: ['dinger'], dribblehoops: ['dunk', 'three', 'winner'] };
+export const isScoring = (m) => SCORING[m.sport]?.includes(m.kind) || m.tags.includes('decider') || m.tags.includes('walkoff') || m.tags.includes('grandslam') || (m.kind === 'score' && (m.runs >= 2 || m.tags.includes('lead')));
+// The slowed stretches: the biggest scoring plays (the decider first), MATCH_SLOW of them at most
+export function matchReelOf(sport, show, moments = momentsOf(sport, show), budget = MATCH_SECS) {
+  const keep = moments.slice(), must = (m) => m.kind === 'celebrate' || m.kind === 'last' || DECIDERS.has(m.kind) || m.tags.includes('decider');
+  const big = (m) => m.w + legacyScore(m) / 10 + (must(m) ? 10 : 0);
+  const build = () => {
+    const clips = [];
+    for (const m of keep.slice().sort((a, c) => a.tk - c.tk)) {
+      const live = replayOf(m).live, prev = clips.at(-1);
+      if (prev && live[0] <= prev.live[1] + MATCH_GAP && m.kind !== 'celebrate') { prev.live[1] = Math.max(prev.live[1], live[1]); prev.ms.push(m); }
+      else clips.push({ live: live.slice(), ms: [m] });
+    }
+    for (const c of clips) { c.m = c.ms.slice().sort((a, b) => (isScoring(b) - isScoring(a)) || b.w - a.w)[0]; c.slow = null; }
+    const slows = clips.filter((c) => isScoring(c.m) && replayOf(c.m).slow).sort((a, b) => big(b.m) - big(a.m)).slice(0, MATCH_SLOW);
+    for (const c of slows) { const r = replayOf(c.m); c.slow = { slow: r.slow, speed: r.speed, zoom: r.zoom }; }
+    return clips;
+  };
+  const secs = (cs) => cs.reduce((n, c) => n + c.live[1] - c.live[0] + (c.slow ? (c.slow.slow[1] - c.slow.slow[0]) / c.slow.speed : 0), 0);
+  let clips = build();
+  // (over the time: the plays that matter least go, the lesser kinds before the scoring ones; of a kind there are many
+  // of, the one nearest another of its kind, so what is left is every kind of play the game had, spread through it)
+  while (secs(clips) > budget) {
+    const count = (k) => keep.filter((m) => m.kind === k).length, gap = (m) => Math.min(...keep.filter((x) => x !== m && x.kind === m.kind).map((x) => Math.abs(x.tk - m.tk)), Infinity);
+    const drop = keep.filter((m) => !must(m)).sort((a, c) => (isScoring(a) - isScoring(c)) || a.w - c.w || count(c.kind) - count(a.kind) || gap(a) - gap(c))[0]; if (!drop) break;
+    keep.splice(keep.indexOf(drop), 1); clips = build();
+  }
+  return { clips, secs: secs(clips), story: storyOf(sport, show, moments) };
 }
 
 // ---------- the legacy reel (HL-6) ----------
