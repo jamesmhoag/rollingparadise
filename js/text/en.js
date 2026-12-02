@@ -3670,7 +3670,7 @@ export default {
   "packing.part.arm": "arm",
   "packing.hold.suplex": "Suplex",
   "packing.hold.armlock": "Armlock behind the back",
-  "packing.hold.trip": "Trip and ride",
+  "packing.hold.trip": "Ankle lock",
   "packing.hold.nelson": "Full nelson",
   "packing.hold.leglift": "Leg lift slam",
   "packing.hold.fireman": "Fireman's rack",

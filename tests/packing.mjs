@@ -4,7 +4,7 @@ import { TUNING } from '../js/content/tuning.js';
 import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
 import { PALETTE, TONES, LADDER, darker, lighter, screen, figure } from '../js/ui/pix.js';
-import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG } from '../js/ui/channels/packing.js';
+import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG, posture, bridgeFigs } from '../js/ui/channels/packing.js';
 import { ANIMALS, PACKERS, CLASSES, classOf, rivalsOf } from '../js/content/packers.js';
 import { t } from '../js/text.js';
 
@@ -88,8 +88,27 @@ ok(JSON.stringify(K.simulate(1234, [0.3, -0.3])) === JSON.stringify(K.simulate(1
 ok(ANIMALS.length === 12 && ANIMALS.every((a) => !t(`packing.animal.${a}`).startsWith('packing.')), 'PK-1 twelve animals, each named');
 for (const a of ANIMALS) ok(PACKERS.some((x) => x.animal === a), `PK-1 a packer for the ${a}`);
 ok(new Set(PACKERS.map((x) => x.name)).size === PACKERS.length && PACKERS.every((x) => ANIMALS.includes(x.animal) && x.name.length <= 11 && x.w >= 0 && x.l >= 0), 'PK-1 packers: unique names, 11 letters at most, one animal, a career');
-// BC-2: a slam goes up through the air on its way to the mat; every pin's hold is on the mat (an air pose of its own)
-for (const id of K.HOLD_IDS) if (K.finishOf(id) === 'pin') ok(hasPose(`air:${id}`), `BC-2 the ${id} goes up through the air`);
+// BC-2: a slam (a throw, a trip) goes up through the air on its way to the mat: every hold that does has an air pose of
+// its own, and no other has one
+for (const id of K.HOLD_IDS) ok(hasPose(`air:${id}`) === K.AIR_HOLDS.has(id), `BC-2 the ${id} ${K.AIR_HOLDS.has(id) ? 'goes' : 'does not go'} up through the air`);
+// PP-1: the finishes as decided: the cradle, the headlock squeeze, the leg-and-neck crank and the half nelson pin; the
+// ankle lock (from the trip) is a submission
+for (const [id, f] of [['cradle', 'pin'], ['headlock', 'pin'], ['legcrank', 'pin'], ['halfnelson', 'pin'], ['trip', 'sub']]) ok(K.finishOf(id) === f, `PP-1 the ${id} finishes by ${f}`);
+ok(t('packing.hold.trip') === 'Ankle lock', 'PP-1 the trip finishes as the ankle lock');
+// AP-7: in-betweens. Every blend between postures more than a step apart goes through the ones between, so nobody is
+// up off their back (or down onto it) in one blend; the way is picked from the poses and the seed, and varies
+{ const LV = { back: 1, front: 1, low: 2, knees: 3, crouch: 4, stand: 5 }, BL = { tuck: 1.5, backUp: 1.2, sitUp: 2, pushUp: 2, allFours: 3, kneel: 3, kneelUp: 3.5 };
+  const figs = [...new Set(Object.values(PAIRS).flatMap((P) => (P.a && P.d ? [P.a[0], P.d[0]] : [])))].filter((f) => posture(f) !== 'air');
+  let jumps = 0, checked = 0;
+  for (const f0 of figs) for (const f1 of figs) for (const way of [1, -1]) {
+    const lv = [LV[posture(f0)], ...bridgeFigs(f0, f1, way, 3).map((f) => BL[f]), LV[posture(f1)]];
+    checked++; for (let n = 1; n < lv.length; n++) if (Math.abs(lv[n] - lv[n - 1]) > 2) jumps++;
+  }
+  ok(checked > 1000 && jumps === 0, `AP-7 no blend jumps more than a step of posture without its in-betweens (${jumps} of ${checked})`);
+  const ups = new Set([...Array(30).keys()].map((n) => bridgeFigs('back', 'stance', 1, n).join()));
+  ok(ups.size >= 3, `AP-7 getting up off the back goes more than one way (${[...ups].join(' / ')})`);
+  ok(bridgeFigs('back', 'stance', -1, 1)[0] === 'tuck' && bridgeFigs('back', 'stance', 1, 1)[0] !== 'tuck', 'AP-7 a roll goes over the shoulder the way the body is going');
+  ok(bridgeFigs('stance', 'back', 1, 1).at(-1) !== undefined && bridgeFigs('stance', 'flat', 1, 1).length > 0, 'AP-7 going down to the mat has its in-betweens too'); }
 
 // ---------- the broadcast ----------
 const m = K.script(4242, [{ p: 0.55 }, { p: 0.45 }]), bc = K.broadcast(m), B = bc.beats;

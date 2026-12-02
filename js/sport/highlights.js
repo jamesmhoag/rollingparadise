@@ -6,7 +6,7 @@
 // A moment: { sport, kind, side (the team or runner it was for), t0 (the play starts: the lead-up the replay opens on),
 // tk (the key instant), t1 (the play is over), w (how much it mattered), tags, score (after it, a team game) }. Times
 // are seconds into the game's broadcast, so a moment is replayed by drawing that broadcast's own channel from t0.
-import { finishOf } from './packing.js';
+import { finishOf, AIR_HOLDS } from './packing.js';
 import { beatSecs as fcBeatSecs } from './fastcar.js';
 import { orderAt as fcOrderAt } from './fastcar-broadcast.js';
 import { beatSecs as brBeatSecs } from './beastrace.js';
@@ -61,9 +61,9 @@ function packing(bc) {
     if (b.kind !== 'move' || !b.ex) return;
     const e = b.ex, t0 = Math.max(B[i - 1]?.t ?? b.t, b.t - 2.2), tk = b.t + b.dur * 0.75, react = B[i + 1] ? endOf(B[i + 1]) : endOf(b), side = e.att;
     if (e.res === 'takedown') out.push(mk('packing', 'takedown', { side, t0, tk, t1: react, hold: null }));
-    else if (e.res === 'hold' && finishOf(e.hold) === 'pin') out.push(mk('packing', 'slam', { side, t0, tk, t1: react, hold: e.hold })); // (a pin hold goes up through the air and lands)
+    else if (e.res === 'hold' && AIR_HOLDS.has(e.hold)) out.push(mk('packing', 'slam', { side, t0, tk, t1: react, hold: e.hold })); // (a pin hold goes up through the air and lands)
     else if (e.res === 'reverse') out.push(mk('packing', 'reversal', { side: 1 - e.att, t0, tk, t1: react, hold: e.revHold || e.hold }));
-    else if (e.res === 'escape' && e.depth >= 1) { const slam = e.depth === 1 && finishOf(e.hold) === 'pin'; out.push(mk('packing', slam ? 'slamEscape' : 'escape', { side: 1 - e.att, t0, tk, t1: react, hold: e.hold })); }
+    else if (e.res === 'escape' && e.depth >= 1) { const slam = e.depth === 1 && AIR_HOLDS.has(e.hold); out.push(mk('packing', slam ? 'slamEscape' : 'escape', { side: 1 - e.att, t0, tk, t1: react, hold: e.hold })); }
     else if (e.res === 'finish') { let n = i + 1; while (n < B.length - 1 && B[n].kind !== 'end') n++; out.push(mk('packing', finishOf(e.hold) === 'pin' ? 'pin' : 'sub', { side: e.att, t0, tk: B[n].t + 0.4, t1: endOf(B[n]), hold: e.hold })); }
   });
   for (const x of out) { const b = B.find((y) => y.t >= x.t1 - 1e-6) || B.at(-1); x.score = (b.score || m.score).slice(); }
