@@ -1,0 +1,148 @@
+// The Sports Book's pieces shared by the Book and the lounge (docs/BOOKIE.md): a TV following a game on the wall (its
+// show before the bet, the cut to the match at the end of the segment on screen, the match live, its finish), a ticket
+// as it lies in the wallet's fold, and a TV held up close.
+import { h, btn, tip } from './core.js';
+import { tv } from './tv.js';
+import { beforeBet, liveGame, cutAt } from './channels/index.js';
+import * as D from '../data.js';
+import * as R from '../run.js';
+import { cents } from '../util.js';
+import { t as tx } from '../text.js';
+
+const sportOf = (id) => D.SPORTS.find((s) => s.id === id) || { id, name: id, unit: 'team' };
+// Follow a game on a set: before a ticket, what the sport has on; with one, that show until its segment ends (WV-4),
+// then the match, live from then; at its end the game finishes (its ticket waits in the wallet, TK-5). r: the set's own
+// state, kept between calls ({ set, pre }). onFinal: when the game finishes on this set.
+export function follow(run, ev, r, onFinal, instant = false) {
+  const { set } = r, sp = sportOf(ev.sport), now = Date.now();
+  const starting = ev.match && ev.match.on > now && !ev.done;
+  if (!ev.bet || starting) {
+    if (!r.pre) { r.pre = true; ev.showAt ??= now; set.tune(beforeBet(run, ev, sp), () => (Date.now() - ev.showAt) / 1000); set.power(true, instant); }
+    return;
+  }
+  if (!set.channel || r.pre || r.key !== ev.key) {
+    r.pre = false; r.key = ev.key;
+    const ch = liveGame(ev, sp, run), live = () => (Date.now() - (ev.match?.on ?? ev.betAt ?? Date.now())) / 1000;
+    r.ch = ch;
+    set.tune(ch, () => { const s = live(); return ev.done && ev.doneAt && ch.finale != null && s < ch.finale ? ch.finale + (Date.now() - ev.doneAt) / 1000 : s; }, () => { if (R.settleWatched(run, ev.key)) onFinal?.(ev); });
+    set.power(true, instant);
+  }
+}
+// A game whose broadcast has run its length finishes, whether or not a set is showing it (TV-9)
+export function finishIfOver(run, ev, ch) {
+  if (!ev.match || ev.done || !ch || !Number.isFinite(ch.total)) return false;
+  return (Date.now() - ev.match.on) / 1000 >= ch.total ? R.settleWatched(run, ev.key) : false;
+}
+// When a ticket placed now should start its games: at the end of the segment each game's set has on (at most the
+// Book's wait), else at once (WV-4). sets: key → the set showing that game
+export function startAtFor(sets) {
+  const wait = Math.max(0, D.TUNING.book.cutWait ?? 20) * 1000;
+  return (ev) => {
+    const set = sets.get(ev.key), ch = set?.channel, now = Date.now(); if (!ch || !ev.showAt) return now;
+    const sec = (now - ev.showAt) / 1000; let at;
+    try { at = cutAt(ch, sec); } catch { at = sec; }
+    return now + Math.min(wait, Math.max(0, (at - sec) * 1000));
+  };
+}
+// A ticket as it lies in the fold: the games and bets on it, their prices, the stake, and how it stands (Live, Starting,
+// or ready to check). o.check: what Check does (the Book); without it the ticket only says it is ready.
+export function ticketEl(run, tk, o = {}) {
+  const ready = R.ticketReady(run, tk), starting = !ready && tk.legs.some((l) => { const ev = R.eventOf(run, l.key); return ev?.match && ev.match.on > Date.now(); });
+  const legs = tk.legs.map((l) => { const ev = R.eventOf(run, l.key); return h('li', {}, h('span', { class: 'tk-bet', text: ev ? R.betName(ev, l) : '?' }), h('span', { class: 'tk-price num', text: l.label }), !tk.parlay ? h('b', { class: 'num', text: cents(l.stake) }) : null); });
+  const pays = tk.parlay ? Math.round(tk.stake * (1 + tk.pay)) : tk.legs.reduce((n, l) => n + Math.round(l.stake * (1 + l.pay)), 0);
+  const state = ready ? tx('book.tk.ready') : starting ? tx('book.tk.starting') : tx('book.tk.live');
+  const el = h('div', { class: `bticket${tk.parlay ? ' parlay' : ''}${ready ? ' ready' : ''}${tk.found ? ' found' : ''}` },
+    h('div', { class: 'tk-head' }, h('b', { text: tk.parlay ? tx('book.tk.parlay', { n: tk.legs.length, label: tk.label }) : tx('book.tk.plain') }), h('small', { class: 'dim', text: R.ticketName(run, tk) })),
+    h('ul', { class: 'tk-legs' }, ...legs),
+    h('div', { class: 'tk-foot' }, h('span', { class: 'cap', text: tk.found ? tx('book.tk.found') : tx('book.tk.stake', { stake: cents(tk.stake) }) }), h('span', { class: 'dim', text: tx('book.tk.pays', { pay: cents(pays) }) }), h('span', { class: `tk-state${ready ? ' gold-t' : ''}`, text: state }),
+      o.check && ready ? btn(tx('book.tk.check'), () => o.check(tk), () => tx('book.tk.check.tip'), 'small go') : null,
+      o.toss ? btn('✕', () => o.toss(tk), () => tx('book.tk.toss.tip'), 'small tk-toss') : null));
+  tip(el, () => tx(tk.parlay ? 'book.tk.parlay.tip' : 'book.tk.plain.tip'));
+  return el;
+}
+// A ticket being drawn up above a game's board (TK-1): its bets so far, with their prices, and what Place puts on
+export function draftEl(run, legs, { parlay, stake, price, place, clear, why }) {
+  const rows = legs.map((l) => { const ev = R.eventOf(run, l.key), pr = R.priceOf(ev.field[l.pick], l.market); return h('li', {}, h('span', { class: 'tk-bet', text: R.betName(ev, l) }), h('span', { class: 'tk-price num', text: pr.label }), !parlay ? h('b', { class: 'num', text: cents(l.stake) }) : null); });
+  const cost = parlay ? stake : legs.reduce((n, l) => n + l.stake, 0), pays = parlay && price ? Math.round(stake * (1 + price.pay)) : legs.reduce((n, l) => { const ev = R.eventOf(run, l.key); return n + Math.round(l.stake * (1 + R.priceOf(ev.field[l.pick], l.market).pay)); }, 0);
+  return h('div', { class: `bticket draft${parlay ? ' parlay' : ''}` },
+    h('div', { class: 'tk-head' }, h('b', { text: parlay ? tx('book.draft.parlay', { n: legs.length, label: price?.label ?? '—' }) : tx('book.draft.plain', { n: legs.length, max: R.legsAGame() }) })),
+    h('ul', { class: 'tk-legs' }, ...rows),
+    h('div', { class: 'tk-foot' }, h('b', { class: 'num gold-t', text: cents(cost) }), h('span', { class: 'dim', text: tx('book.tk.pays', { pay: cents(pays) }) }), why ? h('small', { class: 'warn-t', text: why }) : null,
+      btn(tx('book.draft.place'), place, () => tx(parlay ? 'book.draft.place.parlay' : 'book.draft.place.tip'), `small go${why ? ' off' : ''}`), btn(tx('floor.slip-clear'), clear, null, 'small')));
+}
+// Hold a TV up close (WV-3): click it and it lifts toward you, filling three quarters of the window's height (kept 4:3);
+// click again, right-click or press Escape and it goes back to its place. It plays on through the lift.
+let held = null;
+export function liftable(set) {
+  const el = set.el; el.classList.add('liftable');
+  el.addEventListener('click', (e) => { if (e.target.closest('button, a')) return; e.stopPropagation(); if (held?.el === el) putBack(); else lift(el); });
+  return set;
+}
+function lift(el) {
+  putBack();
+  const r = el.getBoundingClientRect(), place = h('div', { class: 'tv-place', style: { width: `${r.width}px`, height: `${r.height}px` } });
+  el.parentNode.insertBefore(place, el);
+  const vh = window.innerHeight, vw = window.innerWidth, H = Math.min(vh * 0.75, (vw * 0.92 * 3) / 4), W = (H * 4) / 3;
+  const veil = h('div', { class: 'tv-veil', onclick: () => putBack() }); document.body.append(veil);
+  document.body.append(el);
+  Object.assign(el.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, zIndex: 9000 });
+  el.classList.add('held');
+  void el.getBoundingClientRect(); // (laid out where it was, then off to the middle)
+  setTimeout(() => Object.assign(el.style, { left: `${(vw - W) / 2}px`, top: `${(vh - H) / 2}px`, width: `${W}px` }), 16);
+  held = { el, place, veil, watch: setInterval(() => { if (held?.place === place && !place.isConnected) putBack(); }, 300) };
+}
+export function putBack() {
+  if (!held) return false; const { el, place, veil, watch } = held; held = null; clearInterval(watch);
+  const r = place.isConnected ? place.getBoundingClientRect() : null;
+  if (r) Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px` });
+  veil.remove();
+  const done = () => { el.classList.remove('held'); Object.assign(el.style, { position: '', left: '', top: '', width: '', zIndex: '' }); if (place.isConnected) place.replaceWith(el); else el.remove(); };
+  if (r) setTimeout(done, 260); else done();
+  return true;
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && held) { e.stopImmediatePropagation(); e.preventDefault(); putBack(); } }, true);
+  document.addEventListener('contextmenu', (e) => { if (held) { e.preventDefault(); putBack(); } }, true);
+}
+
+// ---------- screens away from the Book (WV-1, WV-2) ----------
+// The games to show away from the Book: those your tickets ride on (newest first), then the rest of the wall
+function gamesToShow(run) {
+  const evs = run.fs?.book?.events || [], mine = [...R.ticketsHeld(run)].reverse().flatMap((t) => t.legs.map((l) => R.eventOf(run, l.key))).filter(Boolean);
+  return [...new Set([...mine, ...evs])];
+}
+// The lounge's screens over the bar: up to n, each showing a game you hold a ticket on (live, its finish, its post-game
+// show), the spares the rest of the Book's wall; a switch under each picks its game. Every set can be held up close.
+export function loungeScreens(run, n = 3) {
+  const games = gamesToShow(run), picks = games.slice(0, n).map((ev) => ev.key), slots = [];
+  const root = h('div', { class: 'lounge-screens' });
+  const mk = (k) => {
+    const r = { set: liftable(tv({ label: '' })), key: picks[k] }, sel = h('select', { onchange: (e) => { r.key = Number(e.target.value); r.pre = false; r.set.tune(null); draw(); } });
+    r.el = h('div', { class: 'ls-slot' }, r.set.el, sel); r.sel = sel; return r;
+  };
+  for (let k = 0; k < Math.min(n, games.length); k++) slots.push(mk(k));
+  const draw = () => {
+    const all = gamesToShow(run);
+    for (const r of slots) {
+      const ev = R.eventOf(run, r.key) || all[0]; if (!ev) continue;
+      const held = R.ticketsHeld(run).some((t) => t.legs.some((l) => l.key === ev.key));
+      const sig = `${ev.key}|${all.map((e) => `${e.key}:${R.ticketsHeld(run).some((t) => t.legs.some((l) => l.key === e.key))}`).join()}`;
+      if (r.sel._sig !== sig) r.sel._sig = sig, r.sel.replaceChildren(...all.map((e) => { const sp = sportOf(e.sport), o = h('option', { value: String(e.key), text: `${R.eventName(e, sp)}${R.ticketsHeld(run).some((t) => t.legs.some((l) => l.key === e.key)) ? ' · ' + tx('lounge.screen.yours') : ''}` }); if (e.key === ev.key) o.selected = true; return o; }));
+      finishIfOver(run, ev, r.ch); follow(run, ev, r, null, !r.seen); r.seen = true;
+      tip(r.set.el, () => tx(held ? 'lounge.screen.tip.yours' : 'lounge.screen.tip', { sport: sportOf(ev.sport).name }) + tx('book.tv.lift'));
+    }
+  };
+  if (!slots.length) root.append(h('small', { class: 'dim', text: tx('lounge.screens.dark') })); else root.append(...slots.map((r) => r.el));
+  draw();
+  const tick = setInterval(() => { if (!root.isConnected) return clearInterval(tick); draw(); }, 2000);
+  return root;
+}
+// A bar bout in the lounge keeps the lounge's screen in view at the edge of the table (WV-2): your game, if you hold a
+// ticket, else the first game on the wall
+export function boutScreen(run) {
+  const ev = gamesToShow(run)[0]; if (!ev) return null;
+  const r = { set: liftable(tv({ label: R.eventName(ev, sportOf(ev.sport)) })) }, el = h('div', { class: 'bout-screen' }, r.set.el);
+  follow(run, ev, r, null, true);
+  const tick = setInterval(() => { if (!el.isConnected) return clearInterval(tick); finishIfOver(run, ev, r.ch); follow(run, ev, r, null); }, 2000);
+  return el;
+}

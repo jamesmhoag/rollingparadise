@@ -70,7 +70,7 @@ const STYLE = { blazer: { collar: 'lapel', closure: 'buttons', buttons: 2, lengt
   puffer: { collar: 'stand', closure: 'zip', buttons: 0, length: 3, pockets: 2, ribbed: false, cuff: 'band', cuffDepth: 3 },
   tux: { collar: 'shawl', closure: 'buttons', buttons: 1, length: 2, pockets: 2, ribbed: false, cuff: 'none', cuffDepth: 3 } };
 // bounds for the numbers a look can set (kept to what the drawn shapes can show)
-export const LOOK_BOUNDS = { hwSize: [0.6, 1.6], links: [8, 40], buttons: [0, 4], flap: [8, 26], round: [2, 14], length: [0, 12], cuffDepth: [2, 7], pockets: [0, 2], slots: [0, 8], keep: [2, 24], passes: [1, 6] };
+export const LOOK_BOUNDS = { hwSize: [0.6, 1.6], links: [8, 40], buttons: [0, 4], flap: [8, 26], round: [2, 14], length: [0, 12], cuffDepth: [2, 7], pockets: [0, 2], slots: [0, 8], keep: [2, 24], passes: [1, 6], tickets: [1, 8] };
 const GUESS = [['leather', 'leather'], ['suede', 'suede'], ['velvet', 'velvet'], ['denim', 'denim'], ['silk', 'silk'], ['royal', 'silk'], ['cloth', 'canvas'], ['bomber', 'canvas'], ['tape', 'tape'], ['dragon', 'dragon'], ['neon', 'vinyl'], ['rain', 'vinyl'],
   ['silver', 'metal'], ['magnetic', 'metal'], ['diamond', 'diamond'], ['down', 'silk'], ['sports', 'silk'], ['long', 'wool'], ['reading', 'wool'], ['standard', 'wool']];
 const guessMat = (name, id) => (GUESS.find(([w]) => `${id} ${name}`.toLowerCase().includes(w)) || [0, 'canvas'])[1];
@@ -124,7 +124,7 @@ export function jacketLook(id, J = {}, journey = 0) {
       color: hex(L.patch?.color, '#141414'), ink: hex(L.patch?.ink, '#f2f2f2'), edge: hex(L.patch?.edge, '#c9c9c9') } : null };
 }
 // a new wallet or jacket from the Gear maker starts as this
-export const NEW_WALLET = { name: 'New Wallet', color: '#7a4b2a', slots: 2, keep: 8, passes: 1, price: 1000, level: 0, look: { type: 'billfold', mat: 'leather', stitch: true } };
+export const NEW_WALLET = { name: 'New Wallet', color: '#7a4b2a', slots: 2, keep: 8, passes: 1, tickets: 3, price: 1000, level: 0, look: { type: 'billfold', mat: 'leather', stitch: true } };
 export const NEW_JACKET = { name: 'New Jacket', color: '#5b6378', effect: 'New · Untested', mods: {}, price: 200, level: 0, look: { style: 'blazer', mat: 'wool' } };
 
 // ---------- drinks ----------

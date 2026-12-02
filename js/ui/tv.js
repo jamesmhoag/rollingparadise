@@ -49,6 +49,8 @@ function glScreen(canvas) {
   gl.uniform2f(U.src, TV_W, TV_H);
   return {
     upload(img) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); },
+    // let the GPU have the context back (a browser keeps only so many: the Book's wall and the lounge's screens would use them up)
+    dispose() { try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* already gone */ } },
     render(time, power, flick) { gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform1f(U.time, time); gl.uniform1f(U.power, power); gl.uniform1f(U.flick, flick); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); },
   };
 }
@@ -57,7 +59,7 @@ function glScreen(canvas) {
 const live = new Set(); let looping = false;
 function loop(now) {
   // (a set whose picture throws is skipped for that frame, said once: the loop and the other sets carry on)
-  for (const set of live) { if (!set.el.isConnected) { live.delete(set); continue; } try { set.tick(now / 1000); } catch (e) { if (!set.faulted) { set.faulted = true; console.error('TV: a picture failed to draw', e); } } }
+  for (const set of live) { if (!set.el.isConnected) { live.delete(set); set.gone?.(); continue; } try { set.tick(now / 1000); } catch (e) { if (!set.faulted) { set.faulted = true; console.error('TV: a picture failed to draw', e); } } }
   looping = live.size > 0; if (looping) requestAnimationFrame(loop);
 }
 const wake = (set) => { live.add(set); if (!looping && typeof requestAnimationFrame === 'function') { looping = true; requestAnimationFrame(loop); } };
@@ -78,6 +80,8 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
     // turn it on or off (instant: no tube animation, as when a screen is already on when you walk up)
     power(want, instant) { on = !!want; if (instant) power = on ? 1 : 0; el.classList.toggle('on', on); wake(set); return set; },
     pause(p) { paused = !!p; },
+    // a set taken off the screen for good (its panel closed) gives its picture's context back
+    gone() { if (!el.isConnected && crt) setTimeout(() => { if (!el.isConnected) crt.dispose(); }, 1500); },
     tick(now) {
       // the tube: on in ~0.7s, off in ~0.3s
       const target = on ? 1 : 0; power += Math.sign(target - power) * Math.min(Math.abs(target - power), on ? 1 / 42 : 1 / 18);

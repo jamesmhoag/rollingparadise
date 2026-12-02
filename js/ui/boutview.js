@@ -21,6 +21,8 @@ import { bookBar, bookView, onBook, pouchBar, pouchView, onPouch } from './bookb
 import { t as tx } from '../text.js';
 import { devBoutBar } from './dev.js';
 import { decideBout } from '../run.js';
+import { app } from './app.js';
+import { boutScreen } from './bookui.js';
 
 // the table: the House's phase track runs along the top edge (y 100-124), the positions below it, and between them
 // the Pit (right under the House's arms), each Roller's pot, and the ledger of bids and tapped pieces
@@ -48,6 +50,7 @@ export function boutScene(root, bout, ctx, onDone) {
   const feltBg = h('div', { class: 'table-felt', style: feltStyle(ctx?.felt || 'felt'), tip: () => { const F = D.feltOf(ctx?.felt || 'felt'); return tx('table.felt-no-board-effect', { name: F.name, line: F.line }) + flavorP('FELTS', D.feltId(ctx?.felt || 'felt')); } });
   root.append(feltBg);
   const fxLayer = h('div', { class: 'fx-chips' }); root.append(fxLayer); // effect chips lie on the table, under the stacks
+  if (ctx?.kind === 'lounge' && app?.run) { const scr = boutScreen(app.run); if (scr) document.body.append(scr); const gone = () => { if (!root.isConnected) { scr?.remove(); return; } setTimeout(gone, 1000); }; setTimeout(gone, 1000); } // (the lounge's screen stays in view, WV-2)
 
   // ---------- geometry ----------
   const cellPos = (side, r, c) => ({ x: side === 0 ? PX - (r + 1) * cw[0] : OX + r * cw[1], y: TOP + c * CH, w: cw[side] });

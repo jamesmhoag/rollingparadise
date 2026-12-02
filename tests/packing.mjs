@@ -1,5 +1,6 @@
 // Prize Packing and the Sports Book's TV (docs/SPORTS-TV.md): the rules, the broadcast's order and timing, the
 // palette, and the bets the TV settles. Each check names the requirement it covers.
+import * as D from '../js/data.js';
 import { TUNING } from '../js/content/tuning.js';
 import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
@@ -148,10 +149,12 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   ok(R.placeBet(run, ev.key, 0, run.fs.book.min) && ev.match && ev.match.on > 0, 'TV-3 a bet turns the match on');
   ok(ev.match.records.length === 2 && ev.match.records.every((r, i) => r.join() === R.packerRecord(ev.field[i].name).join()), 'PK-3 the match keeps both lifetime records as they stood');
   ok(K.simulate(ev.match.seed, ev.match.s).winner === ev.match.winner, 'PP-8 the stored match replays from its seed');
-  const before = run.purse, ticket = R.settleWatched(run, ev.key);
-  ok(ticket && ev.done && ev.winner === ev.match.winner, 'TV-10 watching to the end settles the ticket with the TV\'s winner');
-  ok(run.purse === before + ticket.pay, 'TV-10 a won ticket is paid in at once');
-  ok(R.settleWatched(run, ev.key) === null && R.resolveBets(run).tickets.length === 0, 'TV-10 never settled twice');
+  const before = run.purse, fin = R.settleWatched(run, ev.key), tk0 = R.ticketsHeld(run)[0];
+  ok(fin && ev.done && ev.winner === ev.match.winner, 'TV-10 watching to the end finishes the game with the TV\'s winner');
+  ok(run.purse === before && R.ticketReady(run, tk0), 'TK-5 nothing is paid until the ticket is checked at the Book');
+  const ticket = R.checkTicket(run, tk0.id);
+  ok(ticket && run.purse === before + ticket.pay && ticket.won === K.packHit(ev.match, 0, 'win'), 'TK-5 checked, a winner is paid in (a loser thrown out)');
+  ok(!R.settleWatched(run, ev.key) && R.checkTicket(run, tk0.id) === null && R.resolveBets(run).length === 0 && !R.ticketsHeld(run).length, 'TV-10 TK-6 never settled twice');
 }
 
 // PK-4: a settled match counts in both packers' lifetime records (kept in the browser across runs)
@@ -168,11 +171,13 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
 { const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const put = (o) => mem.set('rollingparadise.packers.v1', JSON.stringify(o));
   put({ 'Midnight': { s: 4 }, 'Big Eyes': { s: -3 }, 'Red Ace': { s: 1 } });
+  TUNING.book.bandLo = 0.02; TUNING.book.bandHi = 0.98; // (wide enough not to cap the lean)
   const far = R.packingPrice('Midnight', 'Big Eyes'), near = R.packingPrice('Midnight', 'Red Ace');
   ok(far > near && near > 0.5 && R.packingPrice('Big Eyes', 'Midnight') < 0.5, `PK-5 the better streak is the favourite, the wider gap the longer price (${far.toFixed(2)} > ${near.toFixed(2)})`);
   put({ 'Codfather': { s: 2 }, 'Cold Streak': { s: 2 } });
   const rec = R.packingPrice('Codfather', 'Cold Streak'); ok(rec > 0.5 && rec - 0.5 <= TUNING.packing.recordEdge + 1e-9, `PK-5 level streaks: the better record, gently (${rec.toFixed(2)})`);
-  ok(R.packingChance(0.85) === 0.5, 'PK-5 by default the real chance is a coin flip, whatever the price');
+  TUNING.book.bandLo = 0.25; TUNING.book.bandHi = 0.75; ok(R.packingPrice('Midnight', 'Big Eyes') <= 0.75 + 1e-9, 'BK-2 parity: the band caps the lean');
+  ok(R.packingChance(0.85) === 0.85, 'PK-5 BK-1 by default packers win as often as priced');
   withRules({ trueOdds: 1 }, () => ok(R.packingChance(0.85) === 0.85, 'PK-5 trueOdds 1: packers win as often as priced'));
   // a win and a loss move the streaks: a winner on a losing run starts again at +1
   const run = R.newRun('hustler', 'standard', 91); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 100000; put({});
@@ -198,11 +203,11 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   for (const x of ev.field) {
     ok(K.PACK_MARKETS.every((mk) => x.mk[mk] && x.mk[mk].label), 'PP-11 every rung priced');
     ok(x.mk.win.p >= x.mk.finish.p && ['r1', 'r2', 'r3'].every((r) => x.mk[r].p <= x.mk.finish.p + 1e-9) && x.mk.win.pay <= x.mk.finish.pay, 'PP-11 each rung a longer price than the one before');
-    ok(!x.mk.win.off && K.PACK_MARKETS.every((mk) => mk === 'win' || x.mk[mk].off === (x.mk[mk].pay <= 1 || x.mk[mk].p < 0.002)), 'PP-12 no bet at even money or less, past the plain win');
+    ok(!x.mk.win.off && K.PACK_MARKETS.every((mk) => mk === 'win' || x.mk[mk].off === (x.mk[mk].pay <= 1 || x.mk[mk].real < 0.002 || x.mk[mk].p > 1 / (1 + D.ODDS[D.ODDS.length - 1][1]))), 'PP-12 no bet at even money or less, past the plain win');
   }
   const open = ['finish', 'r1', 'r2', 'r3'].find((mk) => !ev.field[0].mk[mk].off);
   ok(R.placeBet(run, ev.key, 0, run.fs.book.min, open) && ev.bet.market === open, 'PP-11 a bet up the ladder goes on');
-  const tk = R.settleWatched(run, ev.key); ok(tk && tk.won === K.packHit(ev.match, 0, open) && ev.won === tk.won, 'PP-12 it settles by the match the TV played');
+  const tk = R.finishAndCheck(run, ev.key); ok(tk && tk.won === K.packHit(ev.match, 0, open), 'PP-12 it settles by the match the TV played');
   // the match is played from its seed; over many, a finish comes about as often as the sampled price says
   let agree = 0, hit = 0; const N = 60, field = [{ p: 0.5, win: 0.5, mk: { finish: { real: 0.3 } } }, { p: 0.5, win: 0.5 }];
   for (let k = 0; k < N; k++) { const m = K.script(300 + k, field, { pick: 0, market: 'finish' }); const h = K.packHit(m, 0, 'finish'); if (h) hit++; agree++; }

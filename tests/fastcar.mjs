@@ -1,6 +1,7 @@
 // FastCar (docs/FASTCAR.md): the circuit's tracks, the race rules, wear and pits, crashes and cautions, the seed and the
 // scripted bets, the drivers and qualifying, the broadcast's order and the director's shots. Each check names the
 // requirement it covers.
+import * as D from '../js/data.js';
 import { TUNING } from '../js/content/tuning.js';
 import * as F from '../js/sport/fastcar.js';
 import * as K from '../js/sport/track.js';
@@ -270,16 +271,16 @@ const qb = R.fastcarQuali(ev); ok(ev.field.map((x) => x.driver).join() === qb.gr
 ok(ev.field[0].p > ev.field[23].p, 'FD-2 the odds lean to the front of the grid');
 for (const x of ev.field) {
   ok(x.mk.win.p <= x.mk.podium.p + 1e-9 && x.mk.podium.p <= x.mk.top10.p + 1e-9 && x.mk.win.pay >= x.mk.podium.pay && x.mk.podium.pay >= x.mk.top10.pay, 'FS-2 to win, a podium, the top 10: each a shorter price than the one before');
-  for (const m of F.MARKET_IDS) ok(x.mk[m].off === (x.mk[m].pay <= 1 || x.mk[m].p < 0.002), 'FS-3 no bet at even money or less');
+  for (const m of F.MARKET_IDS) ok(x.mk[m].off === (x.mk[m].pay <= 1 || x.mk[m].real < 0.002 || x.mk[m].p > 1 / (1 + D.ODDS[D.ODDS.length - 1][1])), 'FS-3 no bet at even money or less');
 }
 const shut = ev.field.findIndex((x) => x.mk.top10.off);
 ok(shut >= 0 && shut < 6 && !R.placeBet(run, ev.key, shut, run.fs.book.min, 'top10') && !ev.bet, 'FS-3 a front-runner\'s top-10 bet is not offered, and cannot be placed');
 const pick = ev.field.findIndex((x) => !x.mk.podium.off), before = ev.field.map((x) => R.driverStats(x.name));
 ok(R.placeBet(run, ev.key, pick, 1000, 'podium') && ev.match?.kind === 'fastcar' && ev.bet.market === 'podium', 'FS-4 a bet goes on and the race is scripted');
 const rr = F.replay(ev.match); ok(rr.finish.order.join() === ev.match.order.join(), 'FS-1 the stored race replays from its seed');
-const purse0 = run.purse, tk = R.settleWatched(run, ev.key);
+const purse0 = run.purse, tk = R.finishAndCheck(run, ev.key);
 ok(tk && tk.won === F.hits(ev.match.order, pick, 'podium') && run.purse === purse0 + tk.pay && tk.pay === (tk.won ? Math.round(1000 * (1 + ev.field[pick].mk.podium.pay)) : 0), 'FS-4 the ticket settles by the race the TV played, at the bet\'s own odds');
-ok(R.settleWatched(run, ev.key) === null && R.resolveBets(run).tickets.length === 0, 'TV-10 never settled twice');
+ok(R.finishAndCheck(run, ev.key) === null && R.resolveBets(run).length === 0, 'TV-10 never settled twice');
 const after = ev.field.map((x) => R.driverStats(x.name)), o = ev.match.order;
 ok(after.every((a, i) => a.starts === before[i].starts + 1) && after[o[0]].wins === before[o[0]].wins + 1 && o.slice(0, 3).every((i) => after[i].podiums === before[i].podiums + 1) && after[o[5]].podiums === before[o[5]].podiums, 'FD-3 a race adds a start to all, a win to the winner, podiums to the top three');
 delete globalThis.localStorage;

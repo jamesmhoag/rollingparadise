@@ -73,10 +73,19 @@ export const TUNING = {
   occupancy: { t1: 1, t2: 1, both: 1, capTop: 2, capOther: 1 },
   // the Sports Book
   book: {
-    houseEdge: 0.95, // odds pay this share of the fair price
+    vig: 0.07, // the House's margin on a game between two (BK-3): each side's chance is priced this much over its real chance
+    vigField: 0.1, // … and on a race (a field of fieldAt runners or more): bigger fields, bigger margin, as at a track
+    fieldAt: 8, // a field this big or bigger is priced with vigField
+    shade: 1, // a chance the House sampled (played out a few hundred times) is priced this many standard errors shorter still, so a lucky sample never pays more than fair
+    bandLo: 0.25, // parity (BK-2): the least a side is priced to win a game between two, however poor its form and record
+    bandHi: 0.75, // … and the most
+    homeEdge: 0.03, // HA-2: what home field adds to the home side's price in a team game (Kickball, Globall, DribbleHoops)
+    stackVig: 0.05, // BK-7: a second or third bet on the same side of one game pays this much less of its price (they tend to land together)
+    cutWait: 20, // WV-4: a set with a new ticket finishes the segment on screen before cutting to the match, waiting at most this many seconds
+    parlayVig: 0.05, // each leg after the first on a parlay takes this much off its price (BK-9)
     minStake: 10, // the least stake on a floor: this × the floor's number squared
     screens: [5, 5, 5, 5], // TVs on the Book's wall, floor by floor (each a game; as many as the sports on that floor allow)
-    maxBets: 3, // most tickets on one game, placed together before it starts (1: one bet a game)
+    maxBets: 3, // most bets on one game on a ticket (a plain ticket's bets, or a parlay's legs on that game)
   },
   // the Sports Book's TVs: which floors each sport's game is on (the Book draws its games from these)
   bookTvs: { packing: [1, 2, 3, 4], fastcar: [1, 2, 3, 4], globall: [1, 2, 3, 4], kickball: [1, 2, 3, 4], gridiron: [1, 2, 3, 4], dribblehoops: [1, 2, 3, 4], beast: [1, 2, 3, 4] },
@@ -103,7 +112,7 @@ export const TUNING = {
     streakScale: 4, // the streak gap that leans them three quarters of that way
     recordEdge: 0.2, // how far they lean to the better record when the streaks are level, at most
     recordScale: 12, // the record gap (wins less losses) that leans them three quarters of that way
-    trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
+    trueOdds: 1, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
     // the bets the Book takes on a match, besides the plain win
     betFinish: true, // to win by a finish (a pin or a submission)
     betRound: true, // to win by a finish in a named round
@@ -172,7 +181,7 @@ export const TUNING = {
     qualiSpread: 0.8, // seconds between the quickest and slowest qualifier, about
     gridLean: 0.11, // how far the odds lean to each place nearer the front of the grid
     formLean: 0.15, // … to each point of form
-    trueOdds: 0, // how much the odds really say who finishes where: 0 every driver even whatever the price, 1 just as priced
+    trueOdds: 1, // how much the odds really say who finishes where: 0 every driver even whatever the price, 1 just as priced
     scriptEdge: 0.1, // how hard a race is steered to the drawn finish of the driver bet on (raised each try until it agrees)
     pace: 1, // playback speed of the broadcast
     breakEvery: 300, // seconds of the race between commercial breaks (at pace 1)
@@ -241,7 +250,7 @@ export const TUNING = {
     clock: 124, // race seconds that race stands for on the clock (a usual Derby, a little quicker, reads about 2:02)
     pace: 1, // playback speed of the broadcast
     formPace: 0.0008, // share of pace a beast gains for each point of form (and loses for each point against)
-    priceRaces: 100, // how many times the House runs a card to price it (more: truer prices, a slower Book)
+    priceRaces: 400, // how many times the House runs a card to price it (more: truer prices, a slower Book)
     cutLead: 1.5, // seconds before a move the director cuts away from the pan camera to it (0: as it happens)
     cutMax: 8, // the longest a cutaway from the pan camera is held, in seconds
     // the bets the Book takes on a race, besides the win
@@ -350,7 +359,7 @@ export const TUNING = {
     formScale: 2, // the form gap that leans them three quarters of that way
     recordEdge: 0.15, // … to the better record (wins less losses), at most
     recordScale: 12, // the record gap that leans them three quarters of that way
-    trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
+    trueOdds: 1, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
     // the bets the Book takes on a match, besides the win (after extra time or penalties)
     betReg: true, // to win in normal time
     betBy: true, byGoals: 2, // to win by a margin in normal time, and the margin in goals
@@ -445,7 +454,7 @@ export const TUNING = {
     formScale: 2, // the form gap that leans them three quarters of that way
     recordEdge: 0.15, // … to the better record (wins less losses), at most
     recordScale: 12, // the record gap that leans them three quarters of that way
-    trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
+    trueOdds: 1, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
     // the bets the Book takes on a match, besides the win: to win by a margin, two of them
     betRuns: true, runsLow: 2, // to win by the smaller margin, and the margin in runs
     betRunsBig: true, runsHigh: 5, // to win by the bigger margin, and that margin
@@ -585,7 +594,7 @@ export const TUNING = {
     formScale: 2, // the form gap that leans them three quarters of that way
     recordEdge: 0.15, // … to the better record (wins less losses), at most
     recordScale: 12, // the record gap that leans them three quarters of that way
-    trueOdds: 0, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
+    trueOdds: 1, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
     // the bets the Book takes on a match, besides the win: to win by a margin, two of them
     betBy: true, byLow: 6, // to win by the smaller margin, and the margin in points
     betByBig: true, byHigh: 12, // to win by the bigger margin, and that margin

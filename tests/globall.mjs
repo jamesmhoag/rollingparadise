@@ -267,17 +267,17 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   { const live = liveGame(ev, { name: 'Globall' }), scr2 = screen(TV_W, TV_H); let threw = null; try { for (let s2 = 0; s2 < live.total; s2 += 7.3) live.draw(scr2, s2); } catch (x) { threw = x.message; }
     ok(!threw, `GP-6 the Book's own match draws start to finish in its clubs' formations${threw ? ` (${threw})` : ''}`); }
   ok(ev.match.records.every((r, i) => r.join() === R.clubRecord(ev.field[i].name).join()), 'GC-3 the records as they stood when the bet went on');
-  const before = run.purse, ticket = R.settleWatched(run, ev.key);
-  ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.settleWatched(run, ev.key) === null, 'TV-10 watched to the end it settles once, with the TV\'s winner'); }
+  const before = run.purse, ticket = R.finishAndCheck(run, ev.key);
+  ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.finishAndCheck(run, ev.key) === null, 'TV-10 watched to the end and checked it settles once, with the TV\'s winner'); }
 { const field = [{ p: 0.5, win: 0.5, mk: { reg: { real: 0.3 }, by2: { real: 0.12 } } }, { p: 0.5, win: 0.5 }];
   for (const [market, real] of [['win', 0.5], ['reg', 0.3], ['by2', 0.12]]) {
     let hits = 0; const N = 200; for (let s = 1; s <= N; s++) { const m = G.script(s * 7919, field, { pick: 0, market }); if (G.globHit(m, 0, market)) hits++; }
     ok(Math.abs(hits / N - real) < 0.09, `GS-3 ${market} comes in about as often as its odds say (${hits}/${N} against ${real})`);
   } }
-// GS-4: the odds lean to form and the records; by default the match is a coin flip
+// GS-4: the odds lean to form and the records; by default the match is played at its price (BK-1)
 { const hot = CLUBS.find((c) => c.form === 2), cold = CLUBS.find((c) => c.form === -2);
   ok(R.globallPrice(hot.name, cold.name) > 0.6 && R.globallPrice(cold.name, hot.name) < 0.4, 'GS-4 the odds lean to the club in form');
-  ok(T.trueOdds === 0 && R.globallChance(0.8) === 0.5, 'GS-4 by default every match is a coin flip'); }
+  ok(T.trueOdds === 1 && R.globallChance(0.7) === 0.7, 'GS-4 BK-1 by default every match is played at its price'); }
 // GC-3, GC-4: a settled match counts for both clubs, and the league plays too
 { const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const run = R.newRun('hustler', 'standard', 52); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 1e7;

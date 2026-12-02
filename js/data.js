@@ -774,9 +774,10 @@ export const SPORTS = [
   { id: 'beast', name: 'Beast Racing', line: 'Tiny jockeys compete on frothing beasts.', field: 12, unit: 'beast' },
   { id: 'packing', name: 'Prize Packing', line: 'Gratuitous violence as a poorly named sport.', field: 2, unit: 'packer' },
 ];
-// chance bracket -> payout (profit per 1 staked), straight from the odds table
-export const ODDS = [[0.005, 500, '500:1'], [0.01, 250, '250:1'], [0.02, 100, '100:1'], [0.03, 50, '50:1'], [0.05, 20, '20:1'], [0.1, 10, '10:1'],
-  [0.25, 5, '5:1'], [0.42, 2, '2:1'], [0.48, 1, '1:1'], [0.52, 0.5, '1:2'], [0.58, 1 / 3, '1:3']];
+// The Book's odds ladder (BK-4), longest first: [the chance it is fair at (1 / (1 + payout)), payout per 1 staked, the odds as
+// shown]. A price is the longest step that pays no more than the market's fair price after the vig: always rounded
+// toward the House. A chance too short for the last step is not offered.
+export const ODDS = [[0.001996, 500, '500:1'], [0.002494, 400, '400:1'], [0.003322, 300, '300:1'], [0.003984, 250, '250:1'], [0.004975, 200, '200:1'], [0.006623, 150, '150:1'], [0.009901, 100, '100:1'], [0.012346, 80, '80:1'], [0.014925, 66, '66:1'], [0.019608, 50, '50:1'], [0.02439, 40, '40:1'], [0.029412, 33, '33:1'], [0.034483, 28, '28:1'], [0.038462, 25, '25:1'], [0.043478, 22, '22:1'], [0.047619, 20, '20:1'], [0.052632, 18, '18:1'], [0.058824, 16, '16:1'], [0.0625, 15, '15:1'], [0.066667, 14, '14:1'], [0.071429, 13, '13:1'], [0.076923, 12, '12:1'], [0.083333, 11, '11:1'], [0.090909, 10, '10:1'], [0.1, 9, '9:1'], [0.111111, 8, '8:1'], [0.125, 7, '7:1'], [0.133333, 6.5, '13:2'], [0.142857, 6, '6:1'], [0.153846, 5.5, '11:2'], [0.166667, 5, '5:1'], [0.181818, 4.5, '9:2'], [0.2, 4, '4:1'], [0.222222, 3.5, '7:2'], [0.25, 3, '3:1'], [0.266667, 2.75, '11:4'], [0.285714, 2.5, '5:2'], [0.307692, 2.25, '9:4'], [0.333333, 2, '2:1'], [0.347826, 1.875, '15:8'], [0.363636, 1.75, '7:4'], [0.380952, 1.625, '13:8'], [0.4, 1.5, '6:4'], [0.421053, 1.375, '11:8'], [0.444444, 1.25, '5:4'], [0.454545, 1.2, '6:5'], [0.47619, 1.1, '11:10'], [0.5, 1, 'Evens'], [0.52381, 0.909091, '10:11'], [0.545455, 0.833333, '5:6'], [0.555556, 0.8, '4:5'], [0.578947, 0.727273, '8:11'], [0.6, 0.666667, '4:6'], [0.619048, 0.615385, '8:13'], [0.636364, 0.571429, '4:7'], [0.666667, 0.5, '1:2'], [0.692308, 0.444444, '4:9'], [0.714286, 0.4, '2:5'], [0.733333, 0.363636, '4:11'], [0.75, 0.333333, '1:3'], [0.777778, 0.285714, '2:7'], [0.8, 0.25, '1:4'], [0.818182, 0.222222, '2:9'], [0.833333, 0.2, '1:5'], [0.857143, 0.166667, '1:6'], [0.888889, 0.125, '1:8'], [0.909091, 0.1, '1:10']];
 export const TEAM_WORDS = [['Burien', 'Paradise', 'Basement', 'Haven', 'Royal', 'Alley', 'Lunar', 'Molten', 'Felt', 'Satin', 'Polar', 'Urban'],
   ['Boogeys', 'Rollers', 'Hustlers', 'Rascals', 'Sharks', 'Pips', 'Snake Eyes', 'Boxcars', 'High Rollers', 'Antes', 'Markers', 'Pit Bosses']];
 import { ANIMALS, PACKERS } from './content/packers.js';
@@ -810,18 +811,19 @@ import { BOSS_LOTS, bossNoteId } from './content/claims.js';
 export { BOSS_LOTS, bossNoteId };
 // Wallets hold the cards that grant benefits. `slots`: cards it holds. `passes`: passes it holds, each in its own pass
 // slot (cards never use them). `keep` is the total two of your dice must reach in the alley to retain them.
+// `tickets`: how many betting tickets its large fold holds (one a sport at most), and how many games a parlay can span
 export const WALLETS = {
-  worn_cloth: { name: 'Worn Cloth', color: '#8d8478', slots: 2, keep: 14, passes: 1, price: 0, level: 0 },
-  duct_tape: { name: 'Duct Tape', color: '#a2a6ad', slots: 1, keep: 10, passes: 1, price: 0, level: 0 },
-  silver_clip: { name: 'Silver Clip', color: '#d6dde6', slots: 4, keep: 14, passes: 1, price: 1000, level: 0 },
-  chained_snap: { name: 'Chained Snap', color: '#5a5f6b', slots: 2, keep: 7, passes: 1, price: 1000, level: 0 },
-  neon_zip: { name: 'Neon Zip', color: '#ff86ea', slots: 1, keep: 6, passes: 1, price: 1000, level: 0 },
-  worn_leather: { name: 'Worn Leather', color: '#7a4b2a', slots: 3, keep: 10, passes: 1, price: 1000, level: 0 },
-  diamond_clip: { name: 'Diamond Clip', color: '#bff3ff', slots: 3, keep: 7, passes: 1, price: 100000, level: 2 },
-  magnetic_snap: { name: 'Magnetic Snap', color: '#3c4a6b', slots: 1, keep: 4, passes: 1, price: 100000, level: 2 },
-  velvet_zip: { name: 'Velvet Zip', color: '#8a2d5a', slots: 2, keep: 6, passes: 1, price: 100000, level: 2 },
-  fine_leather: { name: 'Fine Leather', color: '#4a2412', slots: 4, keep: 12, passes: 1, price: 100000, level: 2 },
-  royal_luxury: { name: 'Royal Luxury', color: '#ffd76a', slots: 4, keep: 7, passes: 1, price: 10000000, level: 4, crown: true },
+  worn_cloth: { name: 'Worn Cloth', color: '#8d8478', slots: 2, keep: 14, passes: 1, tickets: 2, price: 0, level: 0 },
+  duct_tape: { name: 'Duct Tape', color: '#a2a6ad', slots: 1, keep: 10, passes: 1, tickets: 2, price: 0, level: 0 },
+  silver_clip: { name: 'Silver Clip', color: '#d6dde6', slots: 4, keep: 14, passes: 1, tickets: 3, price: 1000, level: 0 },
+  chained_snap: { name: 'Chained Snap', color: '#5a5f6b', slots: 2, keep: 7, passes: 1, tickets: 3, price: 1000, level: 0 },
+  neon_zip: { name: 'Neon Zip', color: '#ff86ea', slots: 1, keep: 6, passes: 1, tickets: 2, price: 1000, level: 0 },
+  worn_leather: { name: 'Worn Leather', color: '#7a4b2a', slots: 3, keep: 10, passes: 1, tickets: 3, price: 1000, level: 0 },
+  diamond_clip: { name: 'Diamond Clip', color: '#bff3ff', slots: 3, keep: 7, passes: 1, tickets: 4, price: 100000, level: 2 },
+  magnetic_snap: { name: 'Magnetic Snap', color: '#3c4a6b', slots: 1, keep: 4, passes: 1, tickets: 3, price: 100000, level: 2 },
+  velvet_zip: { name: 'Velvet Zip', color: '#8a2d5a', slots: 2, keep: 6, passes: 1, tickets: 4, price: 100000, level: 2 },
+  fine_leather: { name: 'Fine Leather', color: '#4a2412', slots: 4, keep: 12, passes: 1, tickets: 5, price: 100000, level: 2 },
+  royal_luxury: { name: 'Royal Luxury', color: '#ffd76a', slots: 4, keep: 7, passes: 1, tickets: 6, price: 10000000, level: 4, crown: true },
 };
 // Card lists worked out from CARDS: dealt at the start (starter), found in the Dodgy Corner (corner > 0). Rebuilt after
 // changes. (LANYARD_CARDS is always empty now: the lanyard is gone, and everything collected is a card or a pass.)

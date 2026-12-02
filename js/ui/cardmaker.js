@@ -138,6 +138,7 @@ function cornerPage(redraw) {
   const num = (path, v) => numIn(v ?? 0, (x) => { B.setValue(path, x); redraw(); }, { step: 0.01, min: 0, w: '80px', blank: 0 });
   return h('div', { class: 'b-maker' }, h('div', { class: 'b-fields' }, h('p', { class: 'sub', text: t('cards.corner.about') }),
     fieldRow(lab('cards.corner.nothing'), h('div', { class: 'row' }, num('SHADY.nothing', D.SHADY.nothing), h('small', { class: 'dim', text: pct(D.SHADY.nothing) }))),
+    fieldRow(lab('cards.corner.ticket'), h('div', { class: 'row' }, num('SHADY.ticket', D.SHADY.ticket))), fieldRow(lab('cards.corner.ticketWin'), h('div', { class: 'row' }, num('SHADY.ticketWin', D.SHADY.ticketWin))),
     h('table', { class: 'b-shop' }, h('tr', {}, h('th', { text: t('cards.corner.card') }), h('th', { text: t('cards.corner.weight') }), h('th', { text: t('cards.corner.chance') })),
       ...ids.map((k) => { const c = cardEl(k, 'mini'); c._tip = () => cardTip(k); c.classList.add('has-tip');
         return h('tr', {}, h('td', {}, h('span', { class: 'row' }, c, h('b', { text: D.CARDS[k].name }))), h('td', {}, num(D.subPath(D.subPath('CARDS', k), 'corner'), D.CARDS[k].corner)), h('td', { text: D.CARDS[k].corner ? pct(D.CARDS[k].corner) : '—' })); }))), h('div'));

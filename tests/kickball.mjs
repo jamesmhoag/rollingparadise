@@ -147,8 +147,8 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   const again = KB.simulate(ev.match.seed, ev.match.s, ev.match.teams);
   ok(again.winner === ev.match.winner && again.score.join() === ev.match.score.join() && ev.match.teams.join() === ev.field.map((x) => x.team).join(), 'KS-1 the kept match plays again from its seed, with its two teams');
   ok(ev.match.records.every((r, i) => r.join() === R.teamRecord(ev.field[i].name).join()), 'KC-3 the records as they stood when the bet went on');
-  const before = run.purse, ticket = R.settleWatched(run, ev.key);
-  ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.settleWatched(run, ev.key) === null, 'TV-10 watched to the end it settles once, with the TV\'s winner'); }
+  const before = run.purse, ticket = R.finishAndCheck(run, ev.key);
+  ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.finishAndCheck(run, ev.key) === null, 'TV-10 watched to the end and checked it settles once, with the TV\'s winner'); }
 { const field = [{ p: 0.5, win: 0.5, team: 3, mk: { runs2: { real: 0.3 }, runs5: { real: 0.08 } } }, { p: 0.5, win: 0.5, team: 8 }];
   const chances = KB.kickChances(field.map((x) => KB.strengthOf(x.win)), 99, 500, [3, 8])[0]; // (what the Book works its odds from: the same matches, sampled)
   for (const market of ['win', 'runs2', 'runs5']) {
@@ -157,10 +157,10 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   }
   const ch = KB.kickChances([0, 0], 5, 120);
   ok(ch.every((c) => c.win >= c.runs2 && c.runs2 >= c.runs5 && c.runs5 > 0) && Math.abs(ch[0].win + ch[1].win - 1) < 1e-9, 'KS-2 to win, to win by two or more, to win by five or more: each rarer than the last'); }
-// KS-4: the odds lean to form and the records; by default the match is a coin flip
+// KS-4: the odds lean to form and the records; by default the match is played at its price (BK-1)
 { const hot = TEAMS.find((c) => c.form === 2), cold = TEAMS.find((c) => c.form === -2);
   ok(R.kickballPrice(hot.name, cold.name) > 0.6 && R.kickballPrice(cold.name, hot.name) < 0.4, 'KS-4 the odds lean to the team in form');
-  ok(T.trueOdds === 0 && R.kickballChance(0.8) === 0.5, 'KS-4 by default every match is a coin flip'); }
+  ok(T.trueOdds === 1 && R.kickballChance(0.7) === 0.7, 'KS-4 BK-1 by default every match is played at its price'); }
 // KC-3, KC-4: a settled match counts for both teams, and the league plays too
 { const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const run = R.newRun('hustler', 'standard', 52); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 1e7;

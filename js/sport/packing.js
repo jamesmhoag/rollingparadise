@@ -110,7 +110,8 @@ export const packChances = (s, seed = 1, N = 300) => sampleChances(simulate, pac
 // The match a bet will watch: the one the seed plays, between the two as strong as their real chances make them. Nothing
 // is drawn first and nothing is steered: the tickets are on, the match is played, and the result is the result.
 // (also a team game's, Globall's and Kickball's: sim(seed, strengths) plays one)
-export function scriptBet(seed, field, sim) { return firstOnLine(seed, field.map((x) => strengthOf(x.win ?? x.p)), sim, () => true, 1); }
+// (a side's strength is its own when the Book has worked one out for its sport, `s`, else Prize Packing's for its chance)
+export function scriptBet(seed, field, sim) { return firstOnLine(seed, field.map((x) => x.s ?? strengthOf(x.win ?? x.p)), sim, () => true, 1); }
 export const script = (seed, field) => scriptBet(seed, field, simulate);
 // the end of a team game's broadcast (Globall's and Kickball's): the winners, then the result card; and the whole of it
 // at its pace

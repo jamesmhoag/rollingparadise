@@ -56,7 +56,7 @@ export const CARDS = {
 // bone: the weight of finding a Bone die someone left, already rolled. claim: the weight of finding a Coat Check pass;
 // mine: the chance a found pass is one you lost (when you have lost any), else a High Roller's. drawer: the chance the
 // Suite's drawer has a pass in it (the floor's High Rollers' coats, or one you lost)
-export const SHADY = { nothing: 0, bone: 0.08, claim: 0.07, mine: 0.5, drawer: 0.6 };
+export const SHADY = { nothing: 0, bone: 0.08, claim: 0.07, ticket: 0.12, ticketWin: 0.17, mine: 0.5, drawer: 0.6 };
 // a new card from the Cards section starts as this, for its kind
 export const NEW_CARD = {
   discount: { kind: 'discount', shop: 'trader', pct: 10, name: 'New Discount Card', look: look(['#2aa7c4', '#16607a'], '%', { pattern: 'stripes' }) },
