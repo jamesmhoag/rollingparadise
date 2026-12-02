@@ -67,7 +67,7 @@ for (const r of races) {
 // FR-4, FR-5 on the home straight (no corner near: every cell an increment; inside is towards lane 1, Turn 1 being a right)
 {
   const lone = scene([{ d: 87, lane: 4 }]); ok(near(at(lone, 1, 0), 89), 'FR-4 open road: +2');
-  const worn = scene([{ d: 87, lane: 4, fuel: 0 }]); ok(near(at(worn, 1, 0), 88), 'FR-4 worn out: +1');
+  const worn = scene([{ d: 87, lane: 4, tyre: 0 }]); ok(near(at(worn, 1, 0), 88), 'FR-4 tyres worn out: +1');
   // the tow: a car a few lengths behind another in its lane, on a straight, gains on it, only up to reach; alone, nothing
   const tow = scene([{ d: 54, lane: 4 }, { d: 50, lane: 4 }, { d: 14, lane: 4 }]);
   ok(near(at(tow, 1, 1) - 50, 2 + T.tow) && near(at(tow, 1, 0) - 54, 2), 'FR-14 the tow: close behind on a straight, a car gains');
