@@ -333,6 +333,7 @@ export const TUNING = {
     spacePass: 0.6, // … and with a man in space, the chance he gives it to him rather than run on into the mark
     replayTime: 15, // match seconds a replay (a save, a booking) adds to the quiet stoppage it is shown in
     replayStale: 150, // a replay not shown this many match seconds after what it shows is let go
+    replayGap: 25, // match seconds at least between a moment and its replay (but a foul's, shown as its own free kick or penalty is set up)
     yellowTackle: 0.06, // chance a tackle is a foul worth a yellow card (a free kick to the side fouled)
     yellowPoke: 0.015, // … a poke
     straightRed: 0.02, // share of those tackles worth a straight red instead
