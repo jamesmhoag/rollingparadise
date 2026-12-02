@@ -415,6 +415,8 @@ export const TUNING = {
     foulCatch: 0.08, // chance a fly or a pop kicked foul is caught for an out
     doubleOff: 0.05, // chance a liner caught in the infield doubles a runner off their base
     hopOver: 0.25, // chance a ball that lands near the fence bounces over (two bases)
+    robReach: 6, // how far over the fence a fly can still be pulled back at the wall (units)
+    rob: 0.3, // chance an outfielder there in time pulls back a fly that is only just over: a robbed dinger is a catch
     runBase: 17, // a runner's speed (units a second, the slowest)
     runSpd: 5, // … and how much more the quickest
     jump: 0.45, // seconds before the kicker is away

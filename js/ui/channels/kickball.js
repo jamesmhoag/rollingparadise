@@ -264,15 +264,24 @@ function ballIn(p, tt) {
 }
 // where each fielder goes through a play: to the ball, to the base a throw is coming to, to their own base
 const TRACKS = new WeakMap(), DUTY = { '1B': 1, '3B': 3, C: 0 };
+// where a fielder stands to take a throw at a base: at first, a stride inside the bag, a foot on it, out of the runner's
+// lane (they run through it: AK-4)
+const onBag = (b) => (b === KB.BASES[1] || (b[0] === KB.BASES[1][0] && b[1] === KB.BASES[1][1]) ? [b[0] - 3.5, b[1] + 0.5] : b);
 function tracks(p) {
   if (TRACKS.has(p)) return TRACKS.get(p);
   const out = {}, bx = p.at?.[0] ?? p.land?.[0] ?? 0, aim = p.at || p.land || [0, 100];
   for (const pos of ORDER) out[pos] = [[0.3, KB.STATION[pos]]];
   if (p.at && p.by) out[p.by].push([p.tf, p.at]);
-  for (const g of p.ball) if (g.kind === 'throw' && g.by) out[g.by].push([Math.max(g.t0, out[g.by].at(-1)[0] + 0.2), g.b]);
+  for (const g of p.ball) if (g.kind === 'throw' && g.by) out[g.by].push([Math.max(g.t0, out[g.by].at(-1)[0] + 0.2), onBag(g.b)]);
+  // a ball going out (AK-1): the outfielder nearest goes back to the wall for it. Only just over, they get there and
+  // leap (and a robbed one is a catch, above); well over, they pull up short and turn to watch it go
+  const gone = p.res === 'dinger' || p.res === 'gr2', far = gone ? Math.hypot(aim[0], aim[1]) : 0, fence = TUNING.kickball.fence;
+  if (gone) { const wallMan = ['LF', 'CF', 'RF'].reduce((a, q) => (Math.hypot(KB.STATION[q][0] - aim[0], KB.STATION[q][1] - aim[1]) < Math.hypot(KB.STATION[a][0] - aim[0], KB.STATION[a][1] - aim[1]) ? q : a)), u = (fence - 2) / far;
+    const wall = [aim[0] * u, aim[1] * u], close = far < fence + 2 * TUNING.kickball.robReach, stop = close ? wall : mid(KB.STATION[wallMan], wall, 0.55);
+    out[wallMan].push([Math.max(0.6, (p.hang || 2) - (close ? 0.15 : 1.1)), stop]); out[wallMan].wall = { close, t: p.hang || 2 }; }
   for (const pos of ORDER) {
     if (out[pos].length > 1) continue;
-    const st = KB.STATION[pos], to = DUTY[pos] != null ? KB.BASES[DUTY[pos]] : pos === 'R' ? st : pos === KB.coverOf(2, p.by, bx) ? KB.BASES[2] : mid(st, aim, pos === 'SS' || pos === '2B' ? 0.45 : 0.3);
+    const st = KB.STATION[pos], to = DUTY[pos] != null ? onBag(KB.BASES[DUTY[pos]]) : pos === 'R' ? st : pos === KB.coverOf(2, p.by, bx) ? KB.BASES[2] : mid(st, aim, pos === 'SS' || pos === '2B' ? 0.45 : 0.3);
     out[pos].push([Math.min(2.4, (p.tf || 2) + 0.4), to]);
   }
   TRACKS.set(p, out); return out;
@@ -311,7 +320,9 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
     for (const pos of ORDER) {
       const at = homeward(p, tr, pos, back0, tt), nx = homeward(p, tr, pos, back0, tt + 0.2), mv = Math.hypot(nx[0] - at[0], nx[1] - at[1]) > 0.4;
       const mine = pos === p.by, got = mine && Math.abs(tt - p.tf) < 0.35, thr = p.ball.some((g) => g.kind === 'throw' && g.from === pos && Math.abs(tt - g.t0) < 0.25) || (back0 != null && p.back.some((g) => g.from === pos && Math.abs(tt - back0 - g.t0) < 0.25));
-      put(at[0], at[1], got ? (p.dive ? 'dive' : p.res === 'caught' ? 'jump' : 'lunge') : thr ? 'point' : mv ? step(sec, pos.length) : 'stand', mv ? facing(at[0], nx) : facing(at[0], [ball[0], 0]), sd.small[ft], idOf(pos, e.rl, sd.c[ft]), mv ? [nx[0] - at[0], nx[1] - at[1]] : null);
+      const wall = tr[pos].wall, leap = wall && wall.close && Math.abs(tt - wall.t) < 0.3, watch = wall && !wall.close && tt > wall.t - 1.1; // (at the wall: the leap, or pulled up watching it go)
+      const taking = p.ball.find((g) => g.kind === 'throw' && g.by === pos && tt > g.t1 - 0.4 && tt < g.t1 + 0.15); // (stretched out for a throw coming in)
+      put(at[0], at[1], got ? (p.dive ? 'dive' : p.res === 'caught' ? 'jump' : 'lunge') : leap ? 'jump' : watch && !mv ? 'stand' : taking ? 'lunge' : thr ? 'point' : mv ? step(sec, pos.length) : 'stand', mv ? facing(at[0], nx) : facing(at[0], [ball[0], 0]), sd.small[ft], idOf(pos, e.rl, sd.c[ft]), mv ? [nx[0] - at[0], nx[1] - at[1]] : null);
     }
     for (const r of p.runners) {
       const stay = b.win?.id === r.id, w = KB.runnerAt(p, r, tt, dug, stay); if (w.how === 'gone') continue;
@@ -433,6 +444,7 @@ function mob(scr, s, sec, sd, team, from, skip) {
 // kicker runs through the bag. Anywhere else they slide: feet first on a force or ahead of the throw (one foot out for
 // the base, the other knee up), head first under a tag (a hand out for it, the ball coming down on them). At the plate
 // with the catcher holding the ball and no force, no slide: shoulder down and into them, the ball jarred loose or not.
+const SLIDE_SECS = 0.55; // (how long a slide lasts before the bag: AK-2)
 function baseCam(scr, b, k, sec, sd, cast) {
   const c = b.c, e = b.e, kt = e.kt, ft = 1 - kt, s = k * b.dur, at = b.at - b.pt[0] + 0.0001, safe = !!c.safe, home = c.base === 4, first = c.base === 1 && c.how === 'force';
   const me = kit(sd, kt, c.id), them = kit(sd, ft, idOf(home ? 'C' : KB.coverOf(c.base, null, 0), e.rl, sd.c[ft])), v = 78, x0 = 96 - v * at, called = s > at + (c.charge ? 0.5 : 0.25);
@@ -451,15 +463,20 @@ function baseCam(scr, b, k, sec, sd, cast) {
   }
   // the throw: in before the runner if they are out (well before, for a tag), after if they are safe (but waiting, if they got in under it)
   const tag = c.how === 'tag', slide = first ? null : KB.slideOf(c, c.id), tb = at + (c.under ? -0.2 : safe ? 0.22 : tag ? -0.3 : -0.12), f = clamp((s - (tb - 0.5)) / 0.5, 0, 1);
-  const fj = drawAt(scr, tag ? [[0, 'ready'], [tb - 0.25, P.reach], [tb + 0.05, P.reach], [Math.max(tb + 0.2, at + (c.under ? 0.12 : -0.02)), P.tag], [at + 0.6, P.tag], [at + 0.9, 'stand']] : [[0, 'ready'], [tb - 0.25, P.reach], [tb + 0.3, P.reach], [tb + 0.6, 'stand']], s, 115, -1, them, sec, { as: 'stand' });
+  // (at first: a foot on the inside of the bag, out of the runner's lane, and stretched out for the throw early: AK-4.
+  // A tag: set at the bag, the throw taken, the tag swiped down at the runner, braced for them coming in: AK-5)
+  const fj = drawAt(scr, tag ? [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.05, P.reach], [Math.max(tb + 0.15, at - 0.12), P.tag], [at + 0.6, P.tag], [at + 0.9, 'stand']] : first ? [[0, 'ready'], [tb - 0.55, 'ready'], [tb - 0.3, P.reach], [tb + 0.35, P.reach], [tb + 0.7, 'stand']] : [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.3, P.reach], [tb + 0.6, 'stand']], s, first ? 118 : 115, -1, them, sec, { as: 'stand', y: first ? FEET - 3 : undefined });
   if (s > tb - 0.5 && s < tb) bigBall(scr, Math.round(lerp(170, fj[6][0], f)), Math.round(lerp(40, fj[6][1], f) - Math.sin(Math.PI * f) * 6), 3);
   else if (s >= tb) bigBall(scr, fj[6][0], fj[6][1], 3);
   if (first) { const x = x0 + v * s; if (x < SW + 20) drawAt(scr, RUN, s, x, 1, me, sec, { as: 'run' }); return; } // (through the bag)
   // down a stride out, and in: the foot (or the hand) on the base as it is called
-  const dive = slide === 'dive', reach = dive ? 15 : 11, end = 100 - reach, down = s > at - 0.3, x = Math.min(x0 + v * s, end);
-  const up = at + 0.9, anim = dive ? [[0, RUN], [at - 0.4, RUN], [at - 0.28, P.ram], [at - 0.12, P.headfirst], [up, P.headfirst], [up + 0.4, safe ? (won != null ? 'roar2' : 'kneel') : 'squat']] : [[0, RUN], [at - 0.4, RUN], [at - 0.25, 'drop'], [at - 0.1, P.hook], [up, P.hook], [up + 0.4, safe ? 'roar2' : 'squat']];
+  // (the slide starts a couple of body lengths out and carries them in, slowing from the run's speed to the bag as it
+  // is called: AK-2)
+  const dive = slide === 'dive', reach = dive ? 15 : 11, end = 100 - reach, ls = SLIDE_SECS, ta = at - 0.05, ts = ta - ls, xs = end - (v * ls) / 2;
+  const x = s < ts ? xs - v * (ts - s) : end - (end - xs) * (1 - Math.min(1, (s - ts) / ls)) ** 2, down = s > ts;
+  const up = at + 0.9, anim = dive ? [[0, RUN], [ts, RUN], [ts + 0.1, P.ram], [ts + 0.22, P.headfirst], [up, P.headfirst], [up + 0.4, safe ? (won != null ? 'roar2' : 'kneel') : 'squat']] : [[0, RUN], [ts, RUN], [ts + 0.1, 'drop'], [ts + 0.22, P.hook], [up, P.hook], [up + 0.4, safe ? 'roar2' : 'squat']];
   const j = drawAt(scr, anim, s, x, 1, me, sec, { as: down && s < up + 0.2 ? (dive ? 'flat' : 'slideBack') : 'run' });
-  if (down && s < at + 0.25) spray(scr, j[2][0] - 4, s, 1);
+  if (down && s < ta + 0.2) spray(scr, j[2][0] - 4, s, 1);
   if (won != null) mob(scr, s, sec, sd, kt, won, c.id);
 }
 // A run across the plate with nobody to stop it (b.id: whose; b.at: when). They run across and pump a fist: one fist on

@@ -175,15 +175,22 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
     const air = AIR.has(k.kind);
     if (air) {
       const land = polar(k.th, k.d); play.land = land;
-      if ((k.kind === 'fly' || k.kind === 'liner') && k.d >= T.fence) { // a dinger: out of the yard on the fly
-        play.res = 'dinger'; play.ball.push({ t0: 0, t1: k.hang, a: [0, 0], b: land, h: k.up * 1.2, kind: 'air' }); t = k.hang * 0.5; free(4, 0.62); return finish();
+      let robbed = null;
+      if ((k.kind === 'fly' || k.kind === 'liner') && k.d >= T.fence) { // a dinger: out of the yard on the fly …
+        // … unless it is only just over and an outfielder is at the wall in time to leap for it (AK-1): then, now and
+        // then, pulled back, a catch
+        const wall = polar(k.th, T.fence - 1);
+        if (k.d < T.fence + T.robReach) for (const pos of ['LF', 'CF', 'RF']) if (dist(F[pos].at, wall) / legs(F[pos].p) + T.react < k.hang && (!robbed || dist(F[pos].at, wall) < dist(F[robbed].at, wall))) robbed = pos;
+        if (!robbed || !rng.chance(T.rob)) { play.res = 'dinger'; play.ball.push({ t0: 0, t1: k.hang, a: [0, 0], b: land, h: k.up * 1.2, kind: 'air' }); t = k.hang * 0.5; free(4, 0.62); return finish(); }
       }
       // a catch is being there: each at their own speed; a good fielder (quick, a good arm) makes up a little more with a dive or a leap
       let best = null; for (const pos of ORDER) { const raw = dist(F[pos].at, land) / legs(F[pos].p) + T.react, need = raw - T.reach * glove(F[pos].p); if (!best || need < best.need) best = { pos, need, raw }; }
       hard = k.hang - best.need < T.hardCatch;
-      caught = rng.chance(Math.min(T.catchMax, 1 / (1 + Math.exp(-(k.hang - best.need) / T.catchSoft)))); by = best.pos;
-      play.ball.push({ t0: 0, t1: k.hang, a: [0, 0], b: land, h: k.up, kind: 'air' });
-      if (caught) { tf = k.hang; spot = land; play.dive = k.hang - best.raw < 0.2; play.star = k.hang - best.raw < 0; } // (star: only a dive or a leap got there)
+      caught = robbed ? true : rng.chance(Math.min(T.catchMax, 1 / (1 + Math.exp(-(k.hang - best.need) / T.catchSoft)))); by = robbed || best.pos;
+      if (robbed) { play.robbed = true; play.land = polar(k.th, T.fence - 1); }
+      play.ball.push({ t0: 0, t1: k.hang, a: [0, 0], b: robbed ? play.land : land, h: k.up, kind: 'air' });
+      if (robbed) { tf = k.hang; spot = play.land; play.dive = false; play.star = true; }
+      else if (caught) { tf = k.hang; spot = land; play.dive = k.hang - best.raw < 0.2; play.star = k.hang - best.raw < 0; } // (star: only a dive or a leap got there)
       else {
         if (k.d > T.fence - 16 && rng.chance(T.hopOver)) { play.res = 'gr2'; play.ball.push({ t0: k.hang, t1: k.hang + 0.9, a: land, b: polar(k.th, T.fence + 6), h: 9, kind: 'bounce' }); t = k.hang; free(2, 0.85); t += 1; return finish(); }
         const rest = polar(k.th, Math.min(T.fence - 3, k.d * (k.kind === 'liner' ? 1.3 : 1.12)));
@@ -466,7 +473,7 @@ export const slideOf = (c, id) => (c.how === 'force' ? 'hook' : c.under || (!c.s
 // are running on through (pre, over the last preU of the path) and after it (post, over the first postU); wider out of
 // third (third, thirdU: onto the grass); how far through the bag they run at first (through) and through the plate
 // (cross).
-export const ROUND = { pre: 5.5, preU: 0.3, post: 6.5, postU: 0.34, third: 10, thirdU: 0.52, through: 11, cross: 9, look: 9 };
+export const ROUND = { pre: 5.5, preU: 0.3, post: 6.5, postU: 0.34, third: 10, thirdU: 0.52, through: 18, cross: 9, look: 9 }; // (through: how far past first the kicker runs on, slowing, before coming back or off: AK-3)
 const OUTWARD = [0, 1, 2, 3].map((a) => { const A = BASES[a], B = BASES[(a + 1) % 4]; return [(B[1] - A[1]) / BASE, -(B[0] - A[0]) / BASE]; }); // (off each base path, away from the infield)
 const easeOut = (u) => u * (2 - u);
 // A runner (one of play.runners) tt seconds into the play → { at: [x, y], how }. how: 'kick' (the kicker, not yet away) |
@@ -498,7 +505,7 @@ export function runnerAt(p, r, tt, dug, stay = false) {
     if (now <= tEnd) { // on the way
       const u = (now - g.t0) * v, near = tEnd - now, off = bend(u);
       const how = uEnd < 1 ? 'run' : home === 'trot' || (trot && !home) ? 'trot' : home === 'charge' ? (near < 0.5 ? 'charge' : 'run')
-        : c && g.b > 1 && near < 0.32 && home !== 'clear' ? slideOf(c, r.id) : 'run';
+        : c && g.b > 1 && near < 0.55 && home !== 'clear' ? slideOf(c, r.id) : 'run'; // (down a couple of body lengths out: AK-2)
       return { at: on(u, off), how };
     }
     const tau = now - tEnd;
@@ -515,9 +522,9 @@ export function runnerAt(p, r, tt, dug, stay = false) {
       return { at: [B[0] + (C[0] - B[0]) * k, B[1] + (C[1] - B[1]) * k], how: f >= 1 ? 'stand' : f < 0.35 ? 'run' : 'walk' };
     }
     if (g.b === 1 && r.from === 0) { // first: through the bag, and (safe) back to it
-      if (r.out && i === L.length - 1) return { at: on(1, 0, ROUND.through * easeOut(Math.min(1, tau / 0.7))), how: tau < 0.7 ? 'run' : 'walk' };
-      const nx = L[i + 1], w = Math.min(nx ? nx.t0 - tEnd : 2.2, 2.2), f = tau / w, amp = ROUND.through * Math.min(1, w / 1.4);
-      return f < 1 ? { at: on(1, 0, amp * (f < 0.4 ? easeOut(f / 0.4) : 1 - (f - 0.4) / 0.6)), how: f < 0.4 ? 'run' : 'walk' } : { at: on(1), how: 'stand' };
+      if (r.out && i === L.length - 1) return { at: on(1, 0, ROUND.through * easeOut(Math.min(1, tau / 1.1))), how: tau < 0.9 ? 'run' : 'walk' };
+      const nx = L[i + 1], w = Math.min(nx ? nx.t0 - tEnd : 3.4, 3.4), f = tau / w, amp = ROUND.through * Math.min(1, w / 2.4);
+      return f < 1 ? { at: on(1, 0, amp * (f < 0.5 ? easeOut(f / 0.5) : 1 - (f - 0.5) / 0.5)), how: f < 0.45 ? 'run' : 'walk' } : { at: on(1), how: 'stand' };
     }
     return { at: on(1), how: c && tau < 0.5 ? slideOf(c, r.id) : 'stand' };
   };

@@ -262,7 +262,8 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   ok(trips.length > 20 && trips.every(({ p, x }) => p.res === 'caught' && x.part <= 0.5 + 1e-6 && x.back > x.t1) && trips.some(({ r }) => r.out?.how === 'doubled'), `KR-41 a catch that looks hard sends the runners half-way; it is made, and they go back, now and then too late (${trips.length})`);
   const f2t = P.filter(({ p }) => p.took === 1 && !p.err && Math.hypot(...p.at) < T.deep && p.runners.some((r) => r.from === 1 && r.end >= 3));
   ok(f2t.length === 0, `KR-42 first to third on a single takes an error, or a ball deep (${f2t.length})`);
-  ok(P.some(({ p }) => p.star) && P.filter(({ p }) => p.star).every(({ p }) => p.dive && p.res === 'caught'), 'KR-43 a catch only a dive or a leap could reach');
+  ok(P.some(({ p }) => p.star) && P.filter(({ p }) => p.star).every(({ p }) => (p.dive || p.robbed) && p.res === 'caught'), 'KR-43 a catch only a dive or a leap could reach');
+ok(P.some(({ p }) => p.robbed) && P.filter(({ p }) => p.robbed).every(({ p }) => p.res === 'caught' && Math.hypot(...p.land) < TUNING.kickball.fence), `AK-1 a fly only just over is now and then pulled back at the wall: a catch (${P.filter(({ p }) => p.robbed).length})`);
   let jump = 0, bad = 0, dashes = 0;
   for (const m of M.slice(0, 30)) { for (const e of m.ev) if (e.dash) for (const r of e.dash.runners) { let prev = null; for (let tt = 0; tt < e.dash.end + 4; tt += 0.05) { const w = KB.runnerAt(e.dash, r, tt, KB.DUGOUTS[e.kt]); if (prev && Math.hypot(w.at[0] - prev[0], w.at[1] - prev[1]) > 2.2) jump++; prev = w.at; } }
     const B = KB.broadcast(m).beats; B.forEach((b, i) => { if (b.kind !== 'dash') return; dashes++; if (B[i - 1].kind !== 'roll' || B[i + 1].kind !== 'settle' || b.dur < 2 - 1e-6 || !b.call || b.p !== b.e.dash) bad++; }); }

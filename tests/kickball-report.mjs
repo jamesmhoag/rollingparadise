@@ -19,7 +19,7 @@ for (let n = 1; n <= N; n++) {
     if (e.res !== 'play') continue;
     const p = e.play; add(`kind.${p.kind}`); add(`res2.${p.res}`);
     if (p.took) { add('hits'); add(`took.${p.took}`); S.ob++; S.tb += p.took; if (p.res === 'dinger') S.hr++; }
-    if (p.dp) add('dp'); if (p.sac) add('sac'); if (p.err) add('err');
+    if (p.dp) add('dp'); if (p.sac) add('sac'); if (p.err) add('err'); if (p.robbed) add('robbed');
     for (const r of p.runners) if (r.out && r.from > 0) add(`out.${r.out.how}`);
     for (const r of p.runners) if (r.end === 4) add(`home.${KB.homeHow(p, r)}`); for (const c of p.calls) if (c.charge) add(c.safe ? 'jar' : 'held'); add(`back.${p.back.length}`);
   }
@@ -27,7 +27,7 @@ for (let n = 1; n <= N; n++) {
 }
 const per = (k) => ((sum[k] || 0) / N).toFixed(2), pc = (k) => `${(((sum[k] || 0) / N) * 100).toFixed(1)}%`;
 console.log(`Kickball, ${N} matches`);
-console.log(`runs a match ${per('runs')}; hits ${per('hits')} (singles ${per('took.1')}, doubles ${per('took.2')}, triples ${per('took.3')}, all the way ${per('took.4')}); dingers ${per('res2.dinger')}; bounced over ${per('res2.gr2')}`);
+console.log(`runs a match ${per('runs')}; hits ${per('hits')} (singles ${per('took.1')}, doubles ${per('took.2')}, triples ${per('took.3')}, all the way ${per('took.4')}); dingers ${per('res2.dinger')}; bounced over ${per('res2.gr2')}; robbed at the wall ${per('robbed')}`);
 console.log(`rolls ${per('rolls')}, kickers ${per('pa')}: balls ${per('res.ball')}, called strikes ${per('res.called')}, misses ${per('res.miss')}, fouls ${per('res.foul')} (caught ${per('res.foulout')}), in play ${per('res.play')}`);
 console.log(`kicks: square ${per('q.square')}, a step off ${per('q.off')}, hooked ${per('q.hook')}, weak ${per('q.weak')}; the delivery read on ${((sum.read / (sum.rolls - sum['res.ball'] - sum['res.called'])) * 100).toFixed(0)}% of kicks; hits of balls in play: ${Object.keys(byQ).map((q) => `${q} ${(byQ[q].h / byQ[q].n).toFixed(2)}`).join(', ')}`);
 console.log(`walks ${per('end.walk')}, strikeouts ${per('end.k')}; caught ${per('res2.caught')}; double plays ${per('dp')}, sac flies ${per('sac')}, errors ${per('err')}; runners out: forced ${per('out.force')}, tagged ${per('out.tag')}, doubled off ${per('out.doubled')}`);
