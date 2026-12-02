@@ -38,6 +38,24 @@ const P = {
   ram: pose('6,-13 4,-12 0,-8 5,-9 8,-8 5,-8 9,-6 3,-4 5,0 -3,-4 -6,0'), // shoulder down, into the catcher
   flat: pose('-9,-3 -6,-3 0,-2 -6,-1 -9,0 -4,-4 -2,-6 4,-4 6,0 4,-2 9,-1'), // on their back in the dirt
   pump: pose('1,-19 1,-16 0,-9 -2,-13 -3,-10 3,-17 5,-22 2,-5 4,0 -2,-5 -4,-1'), // a fist up, on the run
+  // the roller's finish, by delivery: the arm on up and the back leg across behind (a roll); the arm across the body and
+  // the back leg kicked out (a spin)
+  bowlEnd: pose('0,-17 0,-14 0,-7 -4,-11 -7,-8 3,-15 4,-21 -1,-3 3,0 2,-4 4,0'),
+  spinEnd: pose('0,-16 0,-13 0,-7 -4,-10 -7,-12 2,-11 -5,-12 -4,-3 -8,-2 2,-3 3,0'),
+  scoop: pose('0,-13 0,-11 0,-6 -3,-7 -1,-3 3,-7 1,-3 -4,-3 -4,0 4,-3 4,0'), // the catcher down on the ball, both hands
+};
+// The kick, square to the camera (it is kicked out at us). The kicking leg is the one drawn on the right; mirrored for the
+// other foot. A step in; the other foot planted beside the ball, the kicking leg drawn back with the knee bent, the
+// opposite arm out for balance; the thigh through first and the shin after it; the ball met with the leg all but
+// straight; the leg on through and up across the body, the body up off the planted foot; down on the kicking foot.
+const KICK = {
+  step: pose('0,-19 0,-16 0,-9 -4,-13 -6,-10 4,-13 5,-9 -2,-4 -3,0 2,-5 3,-3'),
+  plant: pose('0,-20 0,-17 0,-9 -6,-14 -10,-12 4,-14 7,-17 -2,-4 -3,0 3,-5 5,-8'),
+  swing: pose('0,-19 0,-16 0,-9 -6,-14 -9,-11 4,-13 7,-14 -2,-4 -3,0 4,-5 4,-4'),
+  meet: pose('0,-18 0,-15 0,-9 -5,-13 -7,-9 4,-13 6,-11 -2,-4 -3,0 2,-4 1,0'),
+  through: pose('1,-20 1,-17 0,-10 -3,-14 1,-12 5,-14 9,-12 -2,-5 -3,0 1,-8 -2,-10'),
+  high: pose('1,-21 1,-18 0,-11 -2,-15 2,-14 5,-15 9,-14 -2,-6 -3,0 0,-10 -4,-14'),
+  land: pose('0,-18 0,-15 0,-8 -4,-12 -5,-8 4,-12 6,-9 -3,-4 -4,-2 2,-3 2,0'),
 };
 // (the umpire: a light shirt over black, to stand out against the backstop)
 const REF = { skin: H, sleeve: H, suit: H, thigh: K, legs: K, shoes: K };
@@ -84,15 +102,16 @@ function rollBack(scr, sec, hype, cheer) {
   scr.ellipse(PLATE[0], PLATE[1] + 1, 44, 12, H); scr.tone(PLATE[0] - 44, PLATE[1] + 9, 89, 5, 1, (x, y) => (x + y) % 2 === 0); // (the dirt round the plate)
   scr.line(PLATE[0] - 3, PLATE[1] + 1, -20, 104, W); scr.line(PLATE[0] + 3, PLATE[1] + 1, 190, 96, W); // (the lines out to first and third)
   scr.rect(PLATE[0] - 3, PLATE[1] - 1, 7, 2, W); scr.rect(PLATE[0] - 2, PLATE[1] + 1, 5, 1, W); scr.rect(PLATE[0] - 3, PLATE[1] + 2, 7, 1, E);
-  scr.ellipse(147, 68, 8, 2, H); // (the on-deck circle)
   scr.ellipse(HAND[0] - 10, 122, 48, 9, H); scr.rect(42, 116, 26, 2, W); scr.rect(42, 118, 26, 1, E); // (the roller's strip)
 }
 // where the kicker stands (a right-footer on our right of the plate, facing in), and how far off it the ball crosses
 const kickSide = (p) => (p.foot === 'R' ? 1 : -1);
 const lineX = (line, side) => PLATE[0] + (line - 2) * 3 * side;
+// where across the strip the roller lets it go: the side the roll is headed for
+const letGo = (e, side) => (e.line - 2) * 2.5 * side;
 // the roll on its way in, u 0 … 1: straight along the ground, curving for a spin, hopping for a bounce. → [x, y, r, up]
 function rolled(e, u, side) {
-  const f = (u * 2.2) / (1 + 1.2 * u), x = lerp(HAND[0], lineX(e.line, side), f), y = lerp(HAND[1], PLATE[1], f);
+  const f = (u * 2.2) / (1 + 1.2 * u), x = lerp(HAND[0] + letGo(e, side), lineX(e.line, side), f), y = lerp(HAND[1], PLATE[1], f);
   const curl = e.del === 1 ? Math.sin(Math.PI * f) * 8 * side : 0, hop = e.del === 2 ? Math.abs(Math.sin(u * Math.PI * 3)) * 7 * (1 - 0.5 * u) : 0;
   return [x + curl, y, 4 - 2.2 * f, hop];
 }
@@ -102,47 +121,78 @@ function smallBall(scr, x, y, r, up = 0) {
 }
 const UMP = { set: BOUNCE, strike: P.punch, punch: (q) => (Math.floor(q * 5) % 2 ? 'whistle' : P.punch), ball: 'stand', ball4: P.punch, foul: 'fists', out: 'whistle', up: 'whistle' };
 // one frame of the roll camera. o: what everyone is doing (roller, kicker, ump: poses; ball: [x, y, r, up] or null;
-// kx: how far the kicker stands off the plate; deck: whether the next kicker waits on deck)
+// kx, ky: how far the kicker stands off the plate, and nearer us; kside: 1 or −1, the kicker side on and facing that
+// way (else square to us, looking out at the roll); cx: where the catcher is; held: the catcher has the ball in hand)
 function rollView(scr, b, sec, sd, cast, o) {
   const kt = b.kt, ft = 1 - kt, who = man(sd, kt, b.who), side = kickSide(who);
   rollBack(scr, sec, b.hype, b.cheer);
-  if (o.deck !== false) drawAt(scr, BOUNCE, sec + 0.4, 147, -1, kit(sd, kt, o.deck ?? (b.slot + 1) % 9), sec, { scale: 1, y: 68, big: 1 });
   drawAt(scr, o.ump ?? UMP[b.ump] ?? 'stand', sec, PLATE[0] - side * 6, b.ump === 'ball4' ? -1 : 1, official(cast.ump), sec, { scale: 1.15, y: PLATE[1] - 15, big: 1, view: 'front', as: 'flexFront' });
-  drawAt(scr, o.catcher || 'crouch', sec, PLATE[0], 1, kit(sd, ft, idOf('C', 0, sd.c[ft])), sec, { scale: 1, y: PLATE[1] - 5, big: 1, view: 'front', as: 'flexFront' });
+  const cj = drawAt(scr, o.catcher || 'crouch', o.s ?? sec, o.cx ?? PLATE[0], 1, kit(sd, ft, idOf('C', 0, sd.c[ft])), sec, { scale: 1, y: PLATE[1] - 5, big: 1, view: 'front', as: 'flexFront' });
+  if (o.held) smallBall(scr, Math.round((cj[4][0] + cj[6][0]) / 2), Math.min(cj[4][1], cj[6][1]) - 1, 2, 0);
   if (o.ball && o.ball[4] !== 'near') smallBall(scr, ...o.ball);
-  if (o.kicker) drawAt(scr, o.kicker, o.s ?? sec, o.kat ?? PLATE[0] + side * (o.kx ?? 17), -side, kit(sd, kt, b.who), sec, { scale: 1.3, y: PLATE[1] + 4, big: 1, as: o.kas || 'stand' });
+  if (o.kicker) drawAt(scr, o.kicker, o.s ?? sec, o.kat ?? PLATE[0] + side * (o.kx ?? 17), o.kside || -side, kit(sd, kt, b.who), sec, { scale: 1.3, y: PLATE[1] + 4 + (o.ky || 0), big: 1, lift: o.klift || 0, ...(o.kside ? { as: o.kas || 'run' } : { view: 'front', as: 'flexFront' }) });
   if (o.extra) o.extra();
-  if (o.roller !== null) drawAt(scr, o.roller || 'hold', o.s ?? sec, o.rat ?? HAND[0] - 12, 1, kit(sd, ft, o.rid ?? b.rl), sec, { scale: 2.4, y: 126, big: 2, view: 'back', as: 'flexBack', shadow: false });
+  if (o.roller !== null) drawAt(scr, o.roller || 'hold', o.s ?? sec, o.rat ?? HAND[0] - 12, 1, kit(sd, ft, o.rid ?? b.rl), sec, { scale: 2.4, y: 126, big: 2, lift: o.rlift || 0, view: 'back', as: 'flexBack', shadow: false });
   if (o.ball && o.ball[4] === 'near') smallBall(scr, ...o.ball);
 }
-const RELEASE = [P.bowl, P.flick, P.bowl], WINDUP = [P.wind, P.wind, P.skip];
+// The delivery is a bowler's: steps up the strip with the ball swinging back, down low on the front knee to let it go
+// along the ground, and a finish. How quick the approach is the roll's speed; where across the strip it is let go is its
+// line; the finish is the delivery (a roll: the arm on up, the back leg across behind; a spin: side-arm, the arm across
+// the body and the leg kicked out; a bounce: let go from up high, and a hop).
+const RELEASE = [P.bowl, P.flick, P.skip], FINISH = [P.bowlEnd, P.spinEnd, P.bowl], APPROACH = [1.1, 0.9, 0.72];
+const sway = (q) => (wave(q, 2.2, 0) > 0.6 ? 'step1' : 'hold');
 function rollBeat(scr, b, k, sec, sd, cast) {
-  const e = b.e, s = k * b.dur, tc = b.wind + b.travel, side = kickSide(man(sd, b.kt, b.who)), u = (s - b.wind) / b.travel;
-  const roller = [[0, (q) => (wave(q, 2.2, 0) > 0.6 ? 'step1' : 'hold')], [b.wind - 0.55, 'hold'], [b.wind - 0.28, WINDUP[e.del]], [b.wind, RELEASE[e.del]], [b.wind + 0.35, RELEASE[e.del]], [b.wind + 0.6, 'ready']];
-  // the kicker: on their toes, then two steps into it and the swing (or the foot stays down)
-  const kicker = e.take ? [[0, BOUNCE], [tc - 0.3, 'ready2'], [tc, 'stand']] : [[0, BOUNCE], [tc - 0.5, 'ready2'], [tc - 0.36, 'step1'], [tc - 0.2, 'step2'], [tc - 0.08, 'drop2'], [tc, 'strike']];
-  const kx = e.take ? 17 : lerp(19, 9, clamp((s - (tc - 0.5)) / 0.5, 0, 1));
-  rollView(scr, b, sec, sd, cast, { roller, kicker, kx, s, ball: u >= 0 ? rolled(e, clamp(u, 0, 1), side) : null });
+  const e = b.e, s = k * b.dur, w = b.wind, tc = w + b.travel, side = kickSide(man(sd, b.kt, b.who)), u = (s - w) / b.travel, A = Math.min(APPROACH[e.speed], w - 0.2);
+  const fresh = b.newBall && w - A > 1.05; // (a new ball from the umpire first: thrown out from behind the catcher)
+  const roller = [[0, fresh ? 'ready' : sway], ...(fresh ? [[0.65, 'ready'], [0.8, P.mitt], [1, 'hold']] : []), [w - A, 'hold'], [w - A * 0.72, 'step1'], [w - A * 0.45, P.wind], [w - 0.12, P.wind], [w, RELEASE[e.del]], [w + 0.2, FINISH[e.del]], [w + 0.6, FINISH[e.del]], [w + 0.9, 'ready']];
+  const adv = clamp((s - (w - A)) / A, 0, 1), rat = HAND[0] - 12 + letGo(e, side) * adv, hop = e.del === 2 && s > w && s < w + 0.4 ? Math.round(Math.sin(((s - w) / 0.4) * Math.PI) * 4) : 0;
+  // the kicker, looking out at it: on their toes; two steps in, the plant, the swing, on through it and (in play) away for first
+  const met = s - tc, play = e.res === 'play', runs = play && met > 0.46;
+  const kicker = e.take ? [[0, BOUNCE], [tc - 0.3, 'ready2'], [tc, 'stand']] : runs ? RUN
+    : [[0, BOUNCE], [tc - 0.7, 'ready2'], [tc - 0.54, KICK.step], [tc - 0.38, 'step1'], [tc - 0.22, KICK.plant], [tc - 0.07, KICK.swing], [tc, KICK.meet], [tc + 0.1, KICK.through], [tc + 0.22, KICK.high], [tc + 0.4, KICK.land]];
+  const inn = e.take ? 0 : clamp((s - (tc - 0.6)) / 0.5, 0, 1), kx = lerp(17, 12, inn), ky = lerp(-2, 1, inn);
+  // (first base is to our left from out here)
+  const kat = runs ? PLATE[0] + side * 12 - (met - 0.46) * 70 : undefined, klift = !e.take && met > 0.06 && met < 0.36 ? Math.round(Math.sin(((met - 0.06) / 0.3) * Math.PI) * 2) : 0;
+  let ball = u >= 0 && met <= 0 ? rolled(e, clamp(u, 0, 1), side) : null;
+  if (play && met > 0) { // off the foot, out at us: up and over for one in the air, along the ground for the rest
+    const f = met / KB.KICK_TAIL, p = e.play, at = rolled(e, 1, side), up = AIRY.has(p.kind) ? Math.sin(f * Math.PI * 0.5) * (p.kind === 'pop' ? 62 : 44) : 0;
+    ball = [at[0] - (p.th / 45) * 46 * f, at[1] + f * (up ? 26 : 50), 2 + f * 3.5, up, 'near'];
+  }
+  const ump = fresh && s < 0.75 ? [[0, 'stand'], [0.12, P.wind], [0.3, P.toss], [0.6, 'stand']] : undefined;
+  const thrown = fresh && s > 0.3 && s < 0.82 ? (() => { const f = (s - 0.3) / 0.52; return [lerp(PLATE[0] - side * 6, HAND[0], f), lerp(PLATE[1] - 30, HAND[1] - 14, f), 2 + 2 * f, Math.sin(Math.PI * f) * 12, 'near']; })() : null;
+  // the catcher across to the line it is coming in on
+  const cx = lerp(PLATE[0], lineX(e.line, side), clamp((u - 0.5) / 0.4, 0, 1));
+  rollView(scr, b, sec, sd, cast, { roller, rat, rlift: hop, kicker, kx, ky, kat, klift, kside: runs ? -1 : 0, ump, s, cx, ball: thrown || ball, catcher: u > 0.75 && (e.take || e.res === 'miss') ? P.scoop : 'crouch' });
 }
-// after a roll that was not put in play: the ball through to the catcher and back, or off foul; the umpire's call
+const AIRY = new Set(['fly', 'liner', 'pop', 'slice']);
+// After a roll that was not put in play. A take or a miss: the catcher down on the ball (across to its line), up with it
+// in hand, a step and a throw back to the roller, the kicker out of the box meanwhile. A foul: off the foot and away.
+// The umpire's call. Struck out: the kicker hangs their head, kicks at the dirt and walks off.
 function callBeat(scr, b, k, sec, sd, cast) {
   const e = b.e, s = k * b.dur, side = kickSide(man(sd, b.kt, b.who)), at = rolled(e, 1, side), foul = e.res.startsWith('foul');
-  const dir = foul ? Math.sign(e.play.th) || 1 : 0;
+  const dir = foul ? Math.sign(e.play.th) || 1 : 0, gone = e.end === 'k' || e.end === 'walk' || e.end === 'out', kd = b.kt === 0 ? 1 : -1; // (kd: the way to their dugout, across the picture)
   let ball = null;
   if (foul) { const f = s / 0.7; if (f < 1) ball = [at[0] - dir * f * 110, at[1] - f * 44 - Math.sin(Math.PI * f) * 10, 2 + f * 2, 0]; }
-  else if (s < 0.12) ball = [lerp(at[0], PLATE[0], s / 0.12), lerp(at[1], PLATE[1] - 9, s / 0.12), 2, 0];
-  else if (s > 0.9 && s < 1.4) { const f = (s - 0.9) / 0.5; ball = [lerp(PLATE[0], HAND[0], f), lerp(PLATE[1] - 12, HAND[1] - 6, f), 2 + 2 * f, Math.sin(Math.PI * f) * 8, 'near']; }
-  const gone = e.end === 'k' || e.end === 'walk' || e.end === 'out';
-  const kicker = e.take ? (gone && e.end === 'k' ? [[0, 'stand'], [0.5, 'head']] : gone ? [[0, 'stand'], [0.5, WALK]] : [[0, 'stand'], [0.4, 'lookUp'], [1.1, BOUNCE]])
-    : e.res === 'miss' ? [[0, 'strike'], [0.18, 'follow'], [0.5, 'brake'], [0.9, gone ? 'head' : 'stand']] : [[0, 'strike'], [0.2, 'follow'], [0.8, e.end === 'out' ? 'head' : 'stand']];
-  const kat = e.end === 'walk' && s > 0.5 ? PLATE[0] + side * 17 - (s - 0.5) * 30 : undefined;
-  rollView(scr, b, sec, sd, cast, { roller: s > 1.3 ? 'hold' : 'ready', kicker, kx: e.take ? 17 : 9, kat, s, ball, catcher: !foul && s > 0.1 && s < 0.9 ? 'ready' : 'crouch' });
+  else if (s > 1 && s < 1.5) { const f = (s - 1) / 0.5; ball = [lerp(at[0], HAND[0], f), lerp(PLATE[1] - 20, HAND[1] - 12, f), 2 + 2 * f, Math.sin(Math.PI * f) * 10, 'near']; }
+  const swung = [[0, KICK.meet], [0.1, KICK.through], [0.22, KICK.high], [0.42, KICK.land]];
+  const kicker = e.end === 'k' ? [...(e.take ? [[0, 'stand']] : swung), [0.8, 'head'], [1.25, 'head'], [1.4, KICK.swing], [1.55, KICK.meet], [1.8, 'stand']] // (… and a kick at the dirt)
+    : e.take ? (gone ? [[0, 'stand'], [0.5, 'stand']] : [[0, 'stand'], [0.4, 'lookUp'], [1.1, BOUNCE]])
+    : e.res === 'miss' ? [...swung, [0.7, 'brake'], [1.1, 'stand']] : [...swung, [0.8, e.end === 'out' ? 'head' : 'stand']];
+  // out of the box while the ball goes back (so it is seen); away to first on ball four; off to the dugout, struck out
+  const away = e.end === 'k' ? Math.max(0, s - 1.85) : e.end === 'walk' ? Math.max(0, s - 0.5) : 0, walks = away > 0;
+  const out = !gone && !foul ? side * 9 * clamp((s - 0.3) / 0.3, 0, 1) * clamp((b.dur - 0.1 - s) / 0.3, 0, 1) : 0;
+  const kat = PLATE[0] + side * (e.take ? 17 : 12) + out + (e.end === 'k' ? kd * away * 40 : e.end === 'walk' ? -away * 30 : 0);
+  const held = !foul && s > 0.08 && s <= 1;
+  const catcher = foul ? 'crouch' : [[0, P.scoop], [0.35, P.scoop], [0.6, 'stand'], [0.8, P.wind], [0.98, P.toss], [1.25, 'ready'], [1.5, 'crouch']];
+  rollView(scr, b, sec, sd, cast, { roller: foul ? 'ready' : [[0, 'ready'], [1.3, 'ready'], [1.45, P.mitt], [1.6, 'hold']], kicker: walks ? WALK : kicker, kat, kside: walks ? (e.end === 'k' ? kd : -1) : 0, kas: 'stand', s, ball, catcher, held, cx: foul ? PLATE[0] : lerp(lineX(e.line, side), PLATE[0], clamp((s - 1.1) / 0.3, 0, 1)) });
 }
-// a new kicker walks in from the on-deck circle; the umpire's "Kicker up!"
+// a new kicker walks in from their side's dugout (off the picture) to the plate, and turns to face the roll; the umpire's "Kicker up!"
 function upBeat(scr, b, k, sec, sd, cast) {
-  const side = kickSide(man(sd, b.kt, b.who)), to = PLATE[0] + side * 17, u = clamp(k * 1.25, 0, 1);
-  rollView(scr, b, sec, sd, cast, b.kind === 'kickerup' ? { kicker: null, deck: b.slot } : { kicker: u < 1 ? WALK : BOUNCE, kat: lerp(147, to, u), deck: false, roller: (q) => (wave(q, 2.2, 0) > 0.6 ? 'step1' : 'hold') });
+  const side = kickSide(man(sd, b.kt, b.who)), to = PLATE[0] + side * 17, from = b.kt === 0 ? 176 : -16, u = clamp(k * 1.25, 0, 1);
+  rollView(scr, b, sec, sd, cast, b.kind === 'kickerup' ? { kicker: null } : { kicker: u < 1 ? WALK : BOUNCE, kat: lerp(from, to, u), kside: u < 1 ? Math.sign(to - from) : 0, kas: 'stand', roller: sway });
 }
+// (shown again: the kick, off the end of its roll)
+const kickAgain = (scr, b, k, sec, sd, cast) => rollBeat(scr, { ...b.src, score: b.score, count: b.count }, (b.from + k * b.dur) / b.src.dur, sec, sd, cast);
 // a relief roller: the manager out to the strip and the roller away with their head down; then the new arm warming up
 function changeBeat(scr, b, k, sec, sd, cast) {
   const s = k * b.dur, team = b.team, boss = { look: sd.look[team], animal: TEAMS[sd.ix[team]].manager, build: 'kickball' };
@@ -284,12 +334,25 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
       const u = clamp(k * 1.15, 0, 1), ids = [e.who, ...e.on], was = [0, 1, 2, 3];
       ids.forEach((id, i) => { if (id < 0) return; const to = i === 0 ? 1 : e.after.on.indexOf(id) + 1 || 4, at = mid(KB.BASES[was[i]], KB.BASES[to % 4], to === was[i] ? 0 : u); put(at[0], at[1] - 1, to !== was[i] && u < 1 ? step(sec, i) : 'stand', 1, sd.small[kt]); });
     } else onBase(b.on);
+    if (b.move === 'kback') { // struck out: the long walk back to the dugout, the ball back to the roller
+      const from = [3, -2], d = Math.hypot(DUGOUT[kt][0] - from[0], DUGOUT[kt][1] - from[1]), at = mid(from, DUGOUT[kt], clamp((s * 20) / d, 0, 1));
+      put(at[0], at[1], step(sec * 0.6, 1), facing(at[0], DUGOUT[kt]), sd.small[kt], e.who);
+      const f = clamp((s - 0.3) / 0.8, 0, 1), bb = mid(KB.STATION.C, KB.STATION.R, f); ball = [bb[0], bb[1], 1.2 + Math.sin(Math.PI * f) * 5];
+    }
+    if (b.move === 'foul') { // a foul: where it went. A ball boy out from the wall for it (or a fielder under it, caught)
+      const fp = e.play, th = (fp.th * Math.PI) / 180, sn = Math.abs(Math.sin(th)), cs = Math.cos(th), r = clamp(Math.min(fp.d || 60, 30 / Math.max(0.05, sn - cs)), 28, 110), to = [Math.sin(th) * r, cs * r], sg = Math.sign(fp.th) || 1;
+      const f = clamp(s / 1.1, 0, 1), bb = mid([0, 0], to, f), high = AIRY.has(fp.kind) ? 16 : 3;
+      if (fp.res === 'caught') { const pos = ['C', sg > 0 ? '1B' : '3B', sg > 0 ? 'RF' : 'LF'].sort((a, c) => Math.hypot(KB.STATION[a][0] - to[0], KB.STATION[a][1] - to[1]) - Math.hypot(KB.STATION[c][0] - to[0], KB.STATION[c][1] - to[1]))[0], at = mid(KB.STATION[pos], to, f); put(at[0], at[1] + 1, f < 1 ? step(sec, 2) : 'jump', sg, sd.small[ft], idOf(pos, b.rl, sd.c[ft])); ball = f < 1 ? [bb[0], bb[1], 1.2 + Math.sin(Math.PI * f) * high] : [to[0], to[1], 4]; }
+      else { const wall = [to[0] + sg * 14, to[1] - 14], g = clamp((s - 0.5) / 1, 0, 1), back = clamp((s - 1.6) / 0.6, 0, 1), at = back > 0 ? mid(to, wall, back) : mid(wall, to, g);
+        put(at[0], at[1] + 1, g < 1 || back > 0 ? step(sec, 3) : 'lunge', back > 0 ? sg : -sg, { suit: H, legs: M, head: W });
+        ball = back > 0 ? [at[0], at[1], 3] : [bb[0], bb[1], 1.2 + Math.sin(Math.PI * f) * high]; }
+    }
   }
   // the umpire behind the plate, the base coaches in their boxes (windmilling a runner on, or both hands up), the kicker on deck
   put(0, -11, 'stand', 1, { suit: K, legs: K, head: H });
-  if (!b.move || b.move === 'walk') {
+  if (!b.move || b.move === 'walk' || b.move === 'foul' || b.move === 'kback') {
     for (const c of [1, 3]) { const sig = live && p ? p.sig.filter((x) => x.coach === c && x.t <= tt && tt - x.t < 1.2).at(-1) : null; put(COACH[c][0], COACH[c][1], sig ? (sig.go ? (Math.floor(sec * 8) % 2 ? 'up' : 'point') : 'jump') : 'stand', c === 1 ? -1 : 1, sd.small[kt]); }
-    put(DECK[kt][0], DECK[kt][1], 'stand', kt ? -1 : 1, sd.small[kt]);
+    put(DECK[kt][0], DECK[kt][1], Math.floor(sec * 1.6) % 4 === 0 ? 'kick' : 'stand', kt ? -1 : 1, sd.small[kt]); // (the kicker on deck, swinging a leg)
   }
   if (opts.cam3 && live && p && ball) return field3(scr, b, sec, sd, cast, A, ball, p); // (shown again: from another camera)
   // the camera follows the ball: across a little, and up when it is deep
@@ -513,7 +576,7 @@ function desk(scr, b, k, sec, sd, cast, line) {
   anchors(scr, k * b.dur, sec, cast.desk, t('tv.bug').toUpperCase()); bottomLine(scr, line);
 }
 
-const ROLL = { roll: rollBeat, call: callBeat, up: upBeat, kickerup: upBeat };
+const ROLL = { roll: rollBeat, call: callBeat, up: upBeat, kickerup: upBeat, replay: kickAgain };
 // The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
 export function kickballChannel(bc, who, { replay = false, cams = replay } = {}) {
   const sd = people(who), m = bc.match, cast = bc.cast || { ump: 'owl', desk: ['hog', 'fox'] };

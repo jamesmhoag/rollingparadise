@@ -528,6 +528,7 @@ export function runnerAt(p, r, tt, dug, stay = false) {
 // ---------- the broadcast ----------
 // Beats, each { kind, t, dur, scene, ... } in seconds from the screen turning on. scene: 'ad' | 'card' (card: 'pre' |
 // 'lineup' | 'result') | 'roll' (the camera behind the roller) | 'field' (high behind home plate) | 'close' (cam:
+// 'foulball' (where a foul went), 'kback' (a kicker struck out, back to the dugout);
 // (a 'dash': a steal or a wild roll, seen from high home like a play in small; p: what happens in it)
 // 'catch' | 'base' | 'fence' | 'home' (a run across the plate) | 'getball' (the roller taking the ball back) | 'nextup'
 // (the next kicker)) | 'desk' | 'dugout' | 'change' (a relief roller) | 'final'. Each carries the game as the
@@ -541,6 +542,9 @@ export function runnerAt(p, r, tt, dug, stay = false) {
 // from when the ball starts back): the runners who are out or home clear the field, the fielders go back to their
 // places, the ball is thrown in to the roller. Then a replay, or a close-up (the roller taking it, or the next kicker),
 // and only then the roll camera. On the third out (retire) nothing goes back: the side jogs off from where it stands.
+// The kick is seen out on the roll camera: the swing, the follow-through and the first strides for first (KICK_TAIL
+// seconds past the ball being met); the cut to high home comes then, the ball already on its way.
+export const KICK_TAIL = 0.7;
 export const PRE_SECS = 7, CARD_SECS = 5, TAKE_SECS = 4.5, UP_SECS = 1.8, UP_QUICK = 1.2, DESK_SECS = 2.6, SETTLE_SECS = [2, 3.2], READY_SECS = 2;
 // what a run does to the score: mine, the scoring side's runs with it; other, the other side's
 export const liftOf = (mine, other, last) => (mine === other + 1 ? (last ? 'win' : 'lead') : mine === other ? 'tie' : 'add');
@@ -552,7 +556,7 @@ export const isHighlight = (p) => !!p && !p.foul && (p.res === 'dinger' || p.dp 
 export function broadcast(m) {
   const T = K(), rng = new RNG((m.seed ^ 0x165667b1) >>> 0), beats = [], clips = [], pace = T.pace || 1;
   const st = { inn: 1, half: 0, kt: 0, count: [0, 0], outs: 0, on: [-1, -1, -1], score: [0, 0], who: 0, slot: 0, rls: [8, 8], arms: [1, 1] };
-  let t = 0, call = null, rolls = 0, fresh = true, finale = 0, quick = false, prev = null; // (quick: the next kicker has just been seen close up; prev: the roll before)
+  let t = 0, call = null, rolls = 0, fresh = true, finale = 0, quick = false, prev = null, newBall = false; // (newBall: the last one went foul: the umpire throws the roller another) // (quick: the next kicker has just been seen close up; prev: the roll before)
   const lastRoll = m.ev.findLast((x) => x.act === 'roll');
   const add = (kind, dur, o = {}) => {
     const b = { kind, t, dur, scene: 'roll', call, hype: 0.2, cheer: -1, ump: 'set', clock: [rolls, rolls], inn: st.inn, half: st.half, kt: st.kt, count: st.count.slice(), outs: st.outs, on: st.on.slice(), score: st.score.slice(), who: st.who, slot: st.slot, rl: st.rls[1 - st.kt], arm: st.arms[1 - st.kt], ...o };
@@ -586,7 +590,7 @@ export function broadcast(m) {
     fresh = !!e.end; quick = false; prev = e;
     const wind = span(T.windMin, T.windMax), travel = T.rollSecs * [1.3, 1, 0.75][e.speed], ft = 1 - e.kt, p = e.play;
     const tense = 0.25 + (e.on[1] >= 0 || e.on[2] >= 0 ? 0.15 : 0) + (e.st === 2 ? 0.1 : 0) + (e.inn >= 8 ? 0.1 : 0), t0 = t;
-    add('roll', wind + travel, { e, wind, travel, hype: tense }); rolls++; finale = t0;
+    const tail = e.res === 'play' ? KICK_TAIL : 0, rb = add('roll', wind + travel + tail, { e, wind, travel, tail, newBall, hype: tense }); rolls++; finale = t0; newBall = false;
     const after = () => { st.count = [e.after.b, e.after.st]; st.outs = e.after.outs; st.on = e.after.on.slice(); st.score = e.after.score.slice(); st.arms[ft] = e.arm; };
     if (e.dash) { // a runner off with the roll, or a roll by the catcher: out to the high camera for it, and the ball back
       const d = e.dash, total = d.end + 0.6, retire = e.after.outs >= 3, back = d.back.at(-1).t1, secs = retire ? 1.5 : clamp(back + 0.35, ...SETTLE_SECS);
@@ -602,8 +606,13 @@ export function broadcast(m) {
       after();
       const k = e.end === 'k', said = e.end === 'walk' ? { key: 'tv.kb.call.walk', team: e.kt, who: e.who } : k ? { key: 'tv.kb.call.k', team: e.kt, who: e.who }
         : e.res === 'ball' ? { key: 'tv.kb.call.ball' } : e.res === 'foul' ? { key: 'tv.kb.call.foul' } : e.res === 'foulout' ? { key: 'tv.kb.call.foulout', team: e.kt, who: e.who } : { key: 'tv.kb.call.strike' };
-      add('call', k ? 2.6 : e.res === 'ball' ? 1.5 : 1.9, { e, call: said, ump: e.res === 'ball' ? (e.end ? 'ball4' : 'ball') : e.res.startsWith('foul') ? (e.end ? 'out' : 'foul') : k ? 'punch' : 'strike', hype: k || e.end === 'out' ? 0.7 : tense, cheer: k || e.end === 'out' ? ft : -1, count: k || e.end ? [e.b + (e.res === 'ball' ? 1 : 0), Math.min(3, e.st + (e.res === 'ball' ? 0 : 1))] : st.count.slice() });
+      const foul = e.res.startsWith('foul');
+      add('call', k ? 2.6 : e.res === 'ball' ? 1.5 : foul ? 2 : 1.9, { e, call: said, ump: e.res === 'ball' ? (e.end ? 'ball4' : 'ball') : e.res.startsWith('foul') ? (e.end ? 'out' : 'foul') : k ? 'punch' : 'strike', hype: k || e.end === 'out' ? 0.7 : tense, cheer: k || e.end === 'out' ? ft : -1, count: k || e.end ? [e.b + (e.res === 'ball' ? 1 : 0), Math.min(3, e.st + (e.res === 'ball' ? 0 : 1))] : st.count.slice() });
       if (e.end === 'walk') add('walk', 2.8, { scene: 'field', move: 'walk', e, on: e.on.slice(), hype: 0.4, cheer: e.kt });
+      // a foul leaves the picture: out to high home to see where it went (a ball boy has it, or a fielder under it), and the umpire throws the roller a new one
+      if (foul) { add('foulball', 2.2, { scene: 'field', move: 'foul', e, hype: e.end ? 0.7 : 0.3, cheer: e.end ? ft : -1 }); newBall = true; }
+      // struck out: back to the dugout, seen from high home (the third out is the change of sides)
+      if (k && e.after.outs < 3) add('kback', 2.4, { scene: 'field', move: 'kback', e, hype: 0.4, cheer: ft });
       continue;
     }
     // a ball in play: high behind home, cutting to a close camera for the moment of it (two a play at most)
@@ -631,7 +640,7 @@ export function broadcast(m) {
     const wins = [], near = (a, b, but) => wins.find((x) => x !== but && a < x.b + 2 && b > x.a - 2);
     for (const w of cands) {
       if (wins.length === 2) break;
-      let a = Math.max(2, w.t0), hit = near(a, Math.max(a + 2, w.t1));
+      let a = Math.max(KICK_TAIL + 2, w.t0), hit = near(a, Math.max(a + 2, w.t1));
       if (hit && hit.b + 2 <= w.at - 0.4) { a = hit.b + 2; hit = near(a, Math.max(a + 2, w.t1), hit); }
       if (!hit && w.at >= a + 0.4) wins.push({ ...w, a, b: Math.max(a + 2, w.t1) });
     }
@@ -645,28 +654,31 @@ export function broadcast(m) {
     const said = p.res === 'dinger' ? { key: 'tv.kb.call.dinger', team: e.kt, who: e.who, n: p.runs } : p.res === 'gr2' ? { key: 'tv.kb.call.gr2' }
       : p.dp ? { key: 'tv.kb.call.dp' } : p.sac ? { key: 'tv.kb.call.sac', team: e.kt, who: lead?.id ?? e.who }
       : p.jar && lead ? { key: 'tv.kb.call.jar', team: e.kt, who: p.calls.find((c) => c.how === 'jar').id }
+      : p.runners.some((r) => r.out?.how === 'doubled') ? { key: 'tv.kb.call.doubled', team: e.kt, who: p.runners.find((r) => r.out?.how === 'doubled').id }
       : p.res === 'caught' ? { key: p.dive ? 'tv.kb.call.dive' : 'tv.kb.call.caught', ...fielder } : p.err && p.took ? { key: 'tv.kb.call.error', team: e.kt, who: e.who }
       : !p.took ? { key: OUT_AT[(last?.base ?? 1) % 4] } : p.runs ? { key: 'tv.kb.call.scores', team: e.kt, n: p.runs } : TOOK[p.took] ? { key: TOOK[p.took], team: e.kt, who: e.who }
       : last ? { key: (last.safe ? SAFE_AT : OUT_AT)[last.base % 4] } : first;
     const hype = p.res === 'dinger' || (lift && lift !== 'add') ? 1 : big ? 0.85 : 0.6, cheer = p.took || p.runs ? e.kt : ft;
     const shot = (kind, scene, a, b, o = {}) => add(kind, b - a, { scene, e, pt: [a, b], hype, cheer, lifts, win, ...o });
-    let cur = 0;
-    for (const w of wins) { shot('play', 'field', cur, w.a, { call: cur ? said : first }); shot('play', 'close', w.a, w.b, { cam: w.cam, c: w.c, id: w.id, call: cur ? said : first, said, at: w.at }); cur = w.b; }
-    if (cur < over) shot('play', 'field', cur, over, { call: cur ? said : first, said });
+    let cur = KICK_TAIL; const seen = () => cur > KICK_TAIL;
+    for (const w of wins) { shot('play', 'field', cur, w.a, { call: seen() ? said : first }); shot('play', 'close', w.a, w.b, { cam: w.cam, c: w.c, id: w.id, call: seen() ? said : first, said, at: w.at }); cur = w.b; }
+    if (cur < over) shot('play', 'field', cur, over, { call: seen() ? said : first, said });
     after();
     // then the field clears and the ball goes back (not on the third out, nor when the game is won)
     const back = p.back.length ? p.back.at(-1).t1 : 0, secs = retire ? 1.5 : clamp(back + 0.35, ...SETTLE_SECS);
     if (!walkoff) shot('settle', 'field', over, over + secs, { back0: retire ? null : over, retire, call: said, hype: big ? 0.9 : 0.4 });
     if (isHighlight(p)) clips.push({ t0: t0 + wind - 0.4, t1: t, team: e.kt });
     if (p.res === 'dinger' && !walkoff) add('dugout', 2.6, { scene: 'dugout', team: e.kt, hype: 1, cheer: e.kt });
-    // again, from the other camera: a dinger, a double play, a play at the plate (not the run that wins it: that stays
-    // on the plate and the bench round it, until the result)
-    const again = !walkoff && (p.res === 'dinger' || p.dp || plate);
+    // Again, cut up: the kick (the roll camera), the ball fielded (another camera), and the base it was run to if there
+    // was a call there. For a dinger, a double play, a play at the plate, an extra-base hit, a catch only a dive could
+    // reach. (Not the run that wins it: that stays on the plate and the bench round it, until the result.)
+    const again = !walkoff && (p.res === 'dinger' || p.dp || plate || p.took >= 2 || p.star);
     if (again) {
-      const c = plate || p.calls[0], view = { e, replay: true, hype: 0.6, lifts, win };
-      if (wins.length && wins[0].cam !== 'fence' && !p.dp) add('replay', Math.min(5, total), { scene: 'field', pt: [0, Math.min(5, total)], ...view });
-      else if (c) add('replay', 2.6, { scene: 'close', cam: 'base', c, pt: [c.t - 1.1, c.t + 1.5], at: c.t, ...view });
-      else add('replay', Math.min(4.5, p.hang + 1), { scene: 'field', pt: [0, Math.min(4.5, p.hang + 1)], ...view });
+      const c = plate || p.calls.findLast((x) => x.how !== 'caught' && x.how !== 'doubled'), view = { e, replay: true, hype: 0.6, lifts, win };
+      add('replay', 1.5, { scene: 'roll', src: rb, from: rb.dur - 1.5, ...view });
+      if (p.res === 'dinger') add('replay', Math.min(4.5, p.hang + 1), { scene: 'field', pt: [0.3, Math.min(4.8, p.hang + 1.3)], ...view });
+      else add('replay', 2.2, { scene: 'field', pt: [Math.max(0.3, p.tf - 1.3), Math.max(0.3, p.tf - 1.3) + 2.2], ...view });
+      if (c) add('replay', 2.6, { scene: 'close', cam: 'base', c, pt: [c.t - 1.1, c.t + 1.5], at: c.t, ...view });
     }
     // or a close-up while it gets there: the roller taking the ball back (always, when it is still in the air), or the
     // next kicker on their way up

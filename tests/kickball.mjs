@@ -183,7 +183,8 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   ok(kinds.filter((k) => k === 'up').length === m.ev.filter((e) => e.act === 'roll' && e.end).length + (m.ev.filter((e) => e.act === 'roll').at(-1).end ? 0 : 1) && B.filter((b) => b.kind === 'up').every((b) => b.call.n === b.e.slot + 1), 'KB-19 each new kicker walks in and is named with their spot');
   // KB-1, KB-2, KB-3: every roll from behind the roller; a ball in play cuts to high home; fouls, misses and takes stay
   ok(B.filter((b) => b.kind === 'roll').every((b) => b.scene === 'roll' && b.wind >= T.windMin && b.wind <= T.windMax), 'KB-1 every roll is seen from behind the roller');
-  ok(B.every((b, i) => b.kind !== 'roll' || b.e.dash || (b.e.res === 'play' ? B[i + 1].kind === 'play' && B[i + 1].scene === 'field' && B[i + 1].pt[0] === 0 : B[i + 1].kind === 'call' && B[i + 1].scene === 'roll')), 'KB-2, KB-3 a ball in play cuts to high behind home; a foul, a miss or a take never leaves the roll camera (but for a steal or a wild roll)');
+  ok(B.every((b, i) => b.kind !== 'roll' || b.e.dash || (b.e.res === 'play' ? B[i + 1].kind === 'play' && B[i + 1].scene === 'field' && B[i + 1].pt[0] === KB.KICK_TAIL && Math.abs(b.dur - b.wind - b.travel - KB.KICK_TAIL) < 1e-9 : B[i + 1].kind === 'call' && B[i + 1].scene === 'roll')), 'KB-2, KB-3 a ball in play cuts to high behind home; the kick is seen out before it; a miss or a take never leaves the roll camera (but for a steal or a wild roll)');
+  ok(B.every((b, i) => b.kind !== 'call' || (b.e.res.startsWith('foul') ? B[i + 1].kind === 'foulball' && B.slice(i + 2).find((x) => x.kind === 'roll')?.newBall !== false : true)) && B.filter((b) => b.kind === 'roll' && b.newBall).length > 5 && B.every((b, i) => b.kind !== 'kback' || (B[i - 1].kind === 'call' && b.e.end === 'k' && b.e.after.outs < 3)) && B.some((b) => b.kind === 'kback'), 'KB-34, KB-35 a foul is followed out of the picture, and the umpire throws a new ball; a kicker struck out is seen back to the dugout');
   { const winds = B.filter((b) => b.kind === 'roll').map((b) => b.wind.toFixed(1)), travel = [0, 1, 2].map((v) => B.find((b) => b.kind === 'roll' && b.e.speed === v)?.travel);
     ok(new Set(winds).size > 8 && travel[0] > travel[1] && travel[1] > travel[2], 'KB-7, KB-8 rolls wait a varied time, and slow, moderate and fast take visibly different times'); }
   const close = B.filter((b) => b.scene === 'close');
@@ -197,7 +198,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   // KB-14, KB-21, KB-22: the relief change, the desk, the dugout, replays
   ok(B.filter((b) => b.kind === 'hook').length === changes && B.every((b, i) => b.kind !== 'hook' || (B[i + 1].kind === 'ad' && B[i + 2].kind === 'warm' && B[i + 2].call.key === 'tv.kb.call.rolling' && B[i + 2].now === b.now)), 'KB-14 a relief change: the manager out, an ad, the new roller warming up');
   ok(B.filter((b) => b.scene === 'desk').length >= sides - 1 && B.every((b, i) => b.kind !== 'swap' || (B[i + 1].kind === 'ad' && B[i + 2].scene === 'desk')), 'KB-21 the announcers after each change of sides');
-  ok(B.every((b, i) => b.kind !== 'dugout' || B.slice(i + 1, i + 3).some((x) => x.replay)) && B.some((b) => b.kind === 'dugout') && B.filter((b) => b.replay).every((b) => b.e.play.res === 'dinger' || b.e.play.dp || b.e.play.calls.some((c) => c.base === 4)), 'KB-22 a dinger, a double play or a play at the plate is shown again');
+  ok(B.every((b, i) => b.kind !== 'dugout' || B.slice(i + 1, i + 3).some((x) => x.replay)) && B.some((b) => b.kind === 'dugout') && B.filter((b) => b.replay).every((b) => b.e.play.res === 'dinger' || b.e.play.dp || b.e.play.calls.some((c) => c.base === 4) || b.e.play.took >= 2 || b.e.play.star) && B.every((b, i) => !(b.replay && !B[i - 1].replay) || (b.scene === 'roll' && b.src.e === b.e && B[i + 1].replay && B[i + 1].scene === 'field')), 'KB-22 a dinger, a double play, a play at the plate, an extra-base hit or a great catch is shown again, cut up: the kick, then the ball fielded');
   // KB-24, KB-25: the bar's game and the calls
   ok(B.every((b) => b.score.length === 2 && b.count.length === 2 && b.outs >= 0 && b.outs <= 3 && b.on.length === 3 && b.arm >= 0 && b.arm <= 1 && b.inn >= 1), 'KB-24 every beat carries the score, the inning, the bases, the count, the outs and the arm');
   ok(B.at(-1).score.join() === m.score.join(), 'KB-24 the bar ends on the final score');
@@ -273,7 +274,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
 { let bad = 0, homes = 0, readies = new Set(), lifts = new Set(), wins = 0, two = 0;
   for (const m of M.slice(0, 30)) { const B = KB.broadcast(m).beats, last = m.ev.findLast((e) => e.act === 'roll');
     B.forEach((b, i) => {
-      if (b.kind === 'play' && b.pt[0] === 0) { const p = b.e.play; for (const v of Object.values(b.lifts)) lifts.add(v);
+      if (b.kind === 'play' && b.pt[0] === KB.KICK_TAIL) { const p = b.e.play; for (const v of Object.values(b.lifts)) lifts.add(v);
         const j = B.findIndex((x, n) => n > i && x.kind !== 'play'), shots = B.slice(i, j), nx = B[j]; if (shots.filter((x) => x.scene === 'close').length > 2) bad++; if (shots.filter((x) => x.scene === 'close').length === 2) two++;
         if (Object.values(b.lifts).includes('win') !== !!b.win || (b.win && b.e !== last)) bad++;
         if (b.win) { wins++; const r = p.runners.find((x) => x.id === b.win.id); if (b.win.sure !== ['trot', 'clear'].includes(KB.homeHow(p, r)) || nx.kind !== 'final') bad++; }
