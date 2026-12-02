@@ -12,11 +12,10 @@ import { frame } from '../../sport/packing.js';
 import * as DH from '../../sport/dribblehoops.js';
 import { HOOPS } from '../../content/hoopteams.js';
 import { TUNING } from '../../content/tuning.js';
-import { BUILDS } from '../athlete.js';
-import { bodyOf, rigOf, move, ballIn, RELEASE } from '../hooper.js';
+import { bodyOf, rigOf, move, mix, ballIn, RELEASE } from '../hooper.js';
 import { commercial, anchors, hash, bottomLine } from './packing.js';
-import { sides, F, RUN, card, callTimes, preCard, callLine, deskNames } from './globall.js';
-import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid, pose } from './teamgame.js';
+import { sides, card, callTimes, preCard, callLine, deskNames } from './globall.js';
+import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid } from './teamgame.js';
 import { camera, onScreen, poly, line3 } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn } from '../fieldcam.js';
 import { clamp } from '../../util.js';
@@ -24,33 +23,9 @@ import { t } from '../../text.js';
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], unit = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
 const hump = (u) => Math.sin(Math.PI * clamp(u, 0, 1));
-// the old figure's poses that are basketball's own (the rest are Globall's, by name), for everyone who is not playing:
-// the bench, the referee, a change of players. The ten on the court move by ui/hooper.js.
-const P = {
-  bench: pose('0,-14 0,-11 0,-5 1,-8 3,-6 1,-8 3,-5 4,-5 4,0 3,-5 3,0'), // sat on the bench
-  towel: pose('0,-14 0,-11 0,-5 1,-10 1,-14 1,-8 3,-5 4,-5 4,0 3,-5 3,0'), // … wiping down
-  drink: pose('0,-14 0,-11 0,-5 2,-9 2,-13 1,-8 3,-5 4,-5 4,0 3,-5 3,0'),
-  lean: pose('2,-13 1,-10 0,-5 2,-7 4,-5 2,-7 4,-4 4,-5 4,0 3,-5 3,0'), // … leaning in
-  point: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 3,-15 7,-16 1,-5 1,0 -1,-5 -1,0'),
-  kneel: pose('1,-13 1,-10 0,-4 2,-7 3,-4 2,-7 4,-5 3,-4 3,0 -1,-1 -5,0'), // down on a knee at the table, waiting to go in
-  slap: pose('1,-19 1,-16 0,-9 -1,-12 -1,-9 3,-17 6,-20 1,-5 2,0 -1,-5 -2,0'), // a hand up to the one coming the other way
-  // the referee's own signals: a basket (an arm straight up), a three (both), a foul (a fist up, the other arm at who
-  // did it), a charge (a hand behind the head), a blocking foul (hands on hips), a timeout (a T), the shot clock (a tap
-  // on the head), eight seconds (both hands out, fingers up)
-  sigTwo: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 1,-20 1,-24 1,-5 1,0 -1,-5 -1,0'),
-  sigThree: pose('0,-19 0,-16 0,-9 -2,-20 -2,-24 2,-20 2,-24 1,-5 1,0 -1,-5 -1,0'),
-  sigFoul: pose('0,-19 0,-16 0,-9 -1,-20 -1,-24 3,-15 7,-14 1,-5 1,0 -1,-5 -1,0'),
-  sigCharge: pose('0,-19 0,-16 0,-9 4,-19 1,-20 -3,-15 -7,-15 1,-5 1,0 -1,-5 -1,0'),
-  sigBlock: pose('0,-19 0,-16 0,-9 -4,-12 -1,-9 4,-12 1,-9 1,-5 2,0 -1,-5 -2,0'),
-  sigTime: pose('0,-19 0,-16 0,-9 0,-15 0,-21 4,-21 -3,-21 1,-5 1,0 -1,-5 -1,0'),
-  sigClock: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 3,-21 0,-22 1,-5 1,0 -1,-5 -1,0'),
-  sigEight: pose('0,-19 0,-16 0,-9 3,-17 6,-21 3,-16 6,-20 1,-5 1,0 -1,-5 -1,0'),
-};
-const poseOf = (p) => (typeof p === 'string' ? P[p] || F[p] || F.stand : p);
-const WALK = ['r1', 'r2', 'r3', 'r4'], step = (sec, n, rate = 11) => (rate === 11 ? RUN(sec + n * 0.13) : WALK[Math.floor(sec * rate + n) % 4]);
 // (the referee: a striped shirt over black; the coaches and the announcers in dark suits)
 const STRIPES = { skin: H, sleeve: W, suit: W, thigh: K, legs: K, shoes: K }, SUITED = { skin: H, sleeve: S, suit: S, thigh: S, legs: S, shoes: K };
-const BOTH = { on: 'both' }, UNITS = 25.2; // (how tall the basketball build stands, in its own units)
+const BOTH = { on: 'both' };
 
 // ---------- the match's people ----------
 // who: { teams: [two team indexes, the second at home], records, forms }. The home side changes tone if both wear the same.
@@ -153,13 +128,15 @@ function verbs(b, k, sec, at, G) {
       set(off, e.who, { mv: lost ? 'stumble' : e.res === 'stop' && u > 0.5 ? 'triple' : e.pick === 'juke' ? 'juke' : 'drive', u, face: e.pick === 'juke' || e.res === 'stop' ? at(def, e.by) : null }); ball = lost ? has(def, e.by) : has(off, e.who);
     }
   } else if (e.act === 'pass' || e.act === 'inb') {
-    const mv = e.act === 'inb' ? 'over' : 'pass', from = start(off, e.who), to2 = e.res === 'ok' ? end(off, e.to) : e.res === 'cut' ? end(def, e.by) : mid(from, end(off, e.to), 0.4), to = [...toward(to2, from, 1.3), e.res === 'tip' ? 1 : 4.3], len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const low = e.act === 'pass' && e.low && e.res === 'ok', mv = e.act === 'inb' ? 'over' : low ? 'bounce' : 'pass', from = start(off, e.who), to2 = e.res === 'ok' ? end(off, e.to) : e.res === 'cut' ? end(def, e.by) : mid(from, end(off, e.to), 0.4), to = [...toward(to2, from, 1.3), e.res === 'tip' ? 1 : 4.3], len = Math.hypot(to[0] - from[0], to[1] - from[1]);
     if (!go) ball = e.act === 'inb' ? has(off, e.who) : sized(e.who, e.mk);
     else {
       if (e.act === 'pass' && e.mk >= 0 && e.def) marker(e.mk, e.def);
       set(off, e.who, { mv, u, face: to });
       if (e.res === 'ok' && u > 0.55) set(off, e.to, { mv: 'catch', face: from }); if (e.res === 'cut' && u > 0.5) set(def, e.by, { mv: 'reach', face: from });
-      const r = RELEASE[mv]; ball = u < r ? has(off, e.who) : flown(G(off, e.who, mv, { u: r }, at(off, e.who), to), to, (u - r) / (1 - r), e.res === 'tip' ? 3 : len / 14);
+      const r = RELEASE[mv], v = (u - r) / (1 - r), let2 = () => G(off, e.who, mv, { u: r }, at(off, e.who), to);
+      // (to a player with a defender on them, from close: off the floor, two thirds of the way there)
+      if (u < r) ball = has(off, e.who); else if (low) { const fl = [...mid(from, to, 0.62), 0.42]; ball = v < 0.62 ? flown(let2(), fl, v / 0.62, 0) : flown(fl, [to[0], to[1], 3.2], (v - 0.62) / 0.38, 0.3); } else ball = flown(let2(), to, v, e.res === 'tip' ? 3 : len / 14);
     }
     if (e.act === 'inb' && !go) set(off, e.who, { mv: 'held' });
   } else if (e.act === 'shot') {
@@ -201,50 +178,73 @@ const toward = (a, b2, d) => { const v = unit(sub(b2, a)); return [a[0] + v[0] *
 // the benches across the court (the home side's on our left), each coach on their feet, the two at the table
 const BENCH = [70, 24], TABLE = [CX, DH.WID + 4.5];
 const REF_POSE = { toss: 'sigThree', foul: 'sigFoul', two: 'sigTwo', three: 'sigThree', charge: 'sigCharge', blocking: 'sigBlock', end: 'sigTwo', timeout: 'sigTime', shot: 'sigClock', eight: 'sigEight', ft: 'sigTwo' };
-// a scene: everyone to draw ({ x, y, hx, hy, pose, kit, up }) and the ball. o.bench: a side gathered at its bench
-function scene(b, k, sec, sd, cast, o = {}) {
-  const A = [], live = !!b.p0 && !o.empty, at = (tm, i) => mid([b.p0[tm * 10 + i * 2], b.p0[tm * 10 + i * 2 + 1]], [b.p1[tm * 10 + i * 2], b.p1[tm * 10 + i * 2 + 1]], k);
-  const kit = (tm, id) => kitOf(sd, tm, id);
-  // a player in a move, at p, heading for `face`: their skeleton; and where the ball is in their hands
-  const fig = (tm, i, name, mo, p, face, up) => { const kt = kit(tm, b.on[tm][i]), m = move(kt.B, name, { sec, n: tm * 5 + i, ...mo }), f = sub(face, p), h = Math.hypot(f[0], f[1]) < 0.01 ? [1, 0] : unit(f); return { kt, m, sk: rigOf(kt.B, m.pose), h, p, up: up ?? m.up }; };
-  const hold = (f) => { const q = ballIn(f.sk, f.m.ball || BOTH), u = f.kt.B.unit; return [f.p[0] + (f.h[0] * q[0] + f.h[1] * q[2]) * u, f.p[1] + (f.h[1] * q[0] - f.h[0] * q[2]) * u, f.up + q[1] * u]; };
-  const V = live ? verbs(b, k, sec, at, (tm, i, name, mo, p, face) => hold(fig(tm, i, name, mo, p, face))) : { who: {}, ball: null }, vb = V.ball, bx = !vb ? CX : vb.tm != null ? at(vb.tm, vb.i)[0] : vb[0], by = !vb ? CZ : vb.tm != null ? at(vb.tm, vb.i)[1] : vb[1];
-  let ball = o.bench != null || !vb ? null : vb.tm != null ? null : vb;
-  const put = (x, y, h, pz, kt, up = 0) => A.push({ x, y, hx: h[0], hy: h[1], pose: poseOf(pz), kit: kt, up });
-  const change = b.kind === 'sub' && b.e ? b.e : null, huddle = (tm) => !change && o.bench != null;
-  if (live) for (const tm of [0, 1]) for (let i = 0; i < 5; i++) {
-    const id = b.on[tm][i], v = V.who[tm * 5 + i]; if (change && change.team === tm && id === change.now) continue;
-    if (huddle(tm)) { const a = (i - 2) * 0.5; put(BENCH[tm] + Math.sin(a) * 7, DH.WID + 0.5 - Math.cos(a) * 3.5, [-Math.sin(a), 1], Math.floor(sec * 2 + i) % 2 ? 'stand' : 'ready2', kit(tm, id)); continue; }
-    // (nothing of their own to do: they run, a defender slides, or they stand ready, by how fast they are going and which way)
-    const p = at(tm, i), n = tm * 10 + i * 2, mv = [b.p1[n] - b.p0[n], b.p1[n + 1] - b.p0[n + 1]], sp = Math.hypot(mv[0], mv[1]) / Math.max(0.2, b.dur), toBall = sub([bx, by], p), isDef = tm !== b.off && b.off >= 0;
-    const name = v?.mv ?? (sp > 5 || (sp > 2.2 && !isDef) ? 'run' : isDef ? (sp > 1 ? 'slide' : 'stance') : hash(tm * 31 + i * 7 + Math.floor(sec / 3)) < 0.18 ? 'call' : 'idle');
-    const face = v?.face ? v.face : name === 'run' || ((name === 'dribble' || name === 'drive') && sp > 2) ? [p[0] + mv[0], p[1] + mv[1]] : name === 'dribble' || name === 'drive' ? DH.hoopOf(tm, b.q) : [bx, by], hd = unit(sub(face, p));
-    const f = fig(tm, i, name, { u: v?.u, v: sp, top: v?.top, side: Math.sign(mv[0] * hd[1] - mv[1] * hd[0]) || 1 }, p, Math.hypot(toBall[0], toBall[1]) < 0.01 && !v?.face ? [p[0] + 1, p[1]] : face, v?.up);
-    A.push({ x: p[0], y: p[1], hx: f.h[0], hy: f.h[1], sk: f.sk, kit: f.kt, up: f.up });
-    if (vb && vb.tm === tm && vb.i === i && o.bench == null) ball = hold(f);
+// anyone drawn: who they are (kt: their look and their body), in a move, at p, heading h (a unit), up off the floor
+const actor = (kt, name, mo, p, h, up) => { const m = move(kt.B, name, mo); return { kt, m, pose: m.pose, p, h, up: up ?? m.up }; };
+const skOf = (f) => f.sk || (f.sk = rigOf(f.kt.B, f.pose));
+// where the ball is in someone's hands, on the court
+const hold = (f) => { const q = ballIn(skOf(f), f.m.ball || BOTH), u = f.kt.B.unit; return [f.p[0] + (f.h[0] * q[0] + f.h[1] * q[2]) * u, f.p[1] + (f.h[1] * q[0] - f.h[0] * q[2]) * u, f.up + q[1] * u]; };
+const heading = (face, p) => { const f = sub(face, p); return Math.hypot(f[0], f[1]) < 0.01 ? [1, 0] : unit(f); };
+// the ten on the court at k through a beat: each one's move ({ [side × 5 + place]: actor }), and the ball as verbs() has it.
+// only: just the one with the ball (for the camera, which only wants to know where the ball is)
+function ten(b, k, sec, sd, skip, only) {
+  const at = (tm, i) => mid([b.p0[tm * 10 + i * 2], b.p0[tm * 10 + i * 2 + 1]], [b.p1[tm * 10 + i * 2], b.p1[tm * 10 + i * 2 + 1]], k);
+  const fig = (tm, i, name, mo, p, face, up) => actor(kitOf(sd, tm, b.on[tm][i]), name, { sec, n: tm * 5 + i, ...mo }, p, heading(face, p), up);
+  const V = verbs(b, k, sec, at, (tm, i, name, mo, p, face) => hold(fig(tm, i, name, mo, p, face))), vb = V.ball, bp = !vb ? [CX, CZ] : vb.tm != null ? at(vb.tm, vb.i) : vb, F = {};
+  const rim = b.off >= 0 ? DH.hoopOf(b.off, b.q) : null, air = b.e && b.kind === b.e.act && (b.kind === 'reb' || (b.kind === 'shot' && k > 0.55));
+  for (const tm of [0, 1]) for (let i = 0; i < 5; i++) {
+    const v = V.who[tm * 5 + i]; if (skip(tm, b.on[tm][i]) || (only && !(vb && vb.tm === tm && vb.i === i))) continue;
+    // (nothing of their own to do: they run, a defender slides or puts a body on someone under a shot, or they stand ready: by how fast they are going and which way)
+    const p = at(tm, i), n = tm * 10 + i * 2, mv = [b.p1[n] - b.p0[n], b.p1[n + 1] - b.p0[n + 1]], sp = Math.hypot(mv[0], mv[1]) / Math.max(0.2, b.dur), isDef = tm !== b.off && b.off >= 0;
+    const box = air && isDef && !v && sp < 6 && Math.hypot(p[0] - rim[0], p[1] - rim[1]) < 12;
+    const name = v?.mv ?? (box ? 'box' : sp > 5 || (sp > 2.2 && !isDef) ? 'run' : isDef ? (sp > 1 ? 'slide' : 'stance') : hash(tm * 31 + i * 7 + Math.floor(sec / 3)) < 0.18 ? 'call' : 'idle');
+    const face = v?.face ? v.face : box ? rim : name === 'run' || ((name === 'dribble' || name === 'drive') && sp > 2) ? [p[0] + mv[0], p[1] + mv[1]] : name === 'dribble' || name === 'drive' ? DH.hoopOf(tm, b.q) : bp, hd = heading(face, p);
+    F[tm * 5 + i] = fig(tm, i, name, { u: v?.u, v: sp, top: v?.top, side: Math.sign(mv[0] * hd[1] - mv[1] * hd[0]) || 1 }, p, face, v?.up);
   }
+  return { F, vb, bp };
+}
+const BLEND = 0.22; // (seconds a move takes to come out of the one before it)
+const SUIT = (name, num, ft) => bodyOf({ name, num, ft, pos: 'SF' }, true);
+// a scene: everyone to draw ({ p, h, kt, pose or sk, up }) and the ball. o.bench: a side gathered at its bench; o.prev:
+// the beat before (each player's move comes out of the one they were in); o.only: only whoever has the ball
+function scene(b, k, sec, sd, cast, o = {}) {
+  const A = [], live = !!b.p0 && !o.empty, kit = (tm, id) => kitOf(sd, tm, id);
+  const put = (x, y, h, name, kt, up, mo) => A.push(actor(kt, name, { sec, n: A.length, ...mo }, [x, y], heading([x + h[0], y + h[1]], [x, y]), up));
+  const change = b.kind === 'sub' && b.e ? b.e : null, huddle = (tm) => !change && o.bench != null;
+  const T = live ? ten(b, k, sec, sd, (tm, id) => huddle(tm) || (change && change.team === tm && id === change.now), o.only) : { F: {}, vb: null, bp: [CX, CZ] }, bx = T.bp[0], by = T.bp[1];
+  // each move comes out of the one before it: for its first moments a player is between where the last beat left them and this one
+  const t0 = k * b.dur, pb = o.prev;
+  if (live && !o.only && pb && pb.p1 && pb.on && pb.scene === b.scene && t0 < BLEND) {
+    const was = ten(pb, 0.999, sec - t0, sd, () => false).F, w = t0 / BLEND, e = w * w * (3 - 2 * w);
+    for (const key of Object.keys(T.F)) { const f = T.F[key], g = was[key], n = Math.floor(key / 5) * 10 + (key % 5) * 2;
+      if (!g || g.kt !== f.kt || Math.hypot(pb.p1[n] - b.p0[n], pb.p1[n + 1] - b.p0[n + 1]) > 1.5) continue;
+      f.pose = mix(g.pose, f.pose, e); f.h = heading([g.h[0] * (1 - e) + f.h[0] * e, g.h[1] * (1 - e) + f.h[1] * e], [0, 0]); f.up = g.up * (1 - e) + f.up * e; f.sk = null; }
+  }
+  for (const f of Object.values(T.F)) A.push(f);
+  const vb = T.vb, ball = o.bench != null || !vb ? null : vb.tm != null ? (T.F[vb.tm * 5 + vb.i] ? hold(T.F[vb.tm * 5 + vb.i]) : null) : vb;
+  if (o.only) return { A, ball };
+  if (live) for (const tm of [0, 1]) if (huddle(tm)) for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.5; put(BENCH[tm] + Math.sin(a) * 7, DH.WID + 0.5 - Math.cos(a) * 3.5, [-Math.sin(a), 1], i % 2 ? 'knees' : 'idle', kit(tm, b.on[tm][i])); }
   // the referee, down the near sideline with the ball
-  if (live && o.bench == null) put(clamp(bx * 0.8 + CX * 0.2, 5, DH.LEN - 5), 2.5, REF_POSE[b.ref] && k < 0.85 ? [bx < CX ? 1 : -1, 0] : [0, 1], REF_POSE[b.ref] && k < 0.85 ? REF_POSE[b.ref] : 'stand', { look: STRIPES, pat: 'stripes', accent: K, animal: cast.ref, ft: 6.2 });
+  if (live && o.bench == null) { const sig = REF_POSE[b.ref] && k < 0.85; put(clamp(bx * 0.8 + CX * 0.2, 5, DH.LEN - 5), 2.5, sig ? [bx < CX ? 1 : -1, 0] : [0, 1], sig ? REF_POSE[b.ref] : 'stand', { look: STRIPES, pat: 'stripes', accent: K, animal: cast.ref, B: SUIT('referee', 0, 6.2) }); }
   for (const tm of [0, 1]) {
     // the five on the bench: wiping down, drinking, leaning in; up for their own side's big moments
     const sat = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((id) => (!b.on || !b.on[tm].includes(id)) && !(change && change.team === tm && id === change.was)).slice(0, 5), up = b.cheer === tm && b.hype >= 0.75;
     if (change && change.team === tm) { // the one going in kneels at the table end of the bench, up and out to the line; a slap of hands; the one coming off to a towel and the bench
       const side = tm ? 1 : -1, wait = [BENCH[tm] + side * 10, DH.WID + 1.6], line = [BENCH[tm] + side * 5, DH.WID - 1.5], inn = [line[0], DH.WID - 12], seat = [BENCH[tm] + side * 8.5, DH.WID + 4.6];
       const a = k < 0.3 ? wait : k < 0.6 ? mid(wait, line, (k - 0.3) / 0.3) : mid(line, inn, (k - 0.6) / 0.4), z = k < 0.55 ? mid(inn, line, k / 0.55) : mid(line, seat, (k - 0.55) / 0.45), meet = k > 0.45 && k < 0.66;
-      put(a[0], a[1], k < 0.3 ? [0, -1] : sub(k < 0.6 ? line : inn, a), k < 0.3 ? 'kneel' : meet ? 'slap' : step(sec, 1), kit(tm, change.now));
-      put(z[0], z[1], k > 0.9 ? [0, -1] : sub(k < 0.55 ? line : seat, z), meet ? 'slap' : k > 0.9 ? 'towel' : step(sec, 2, 6), kit(tm, change.was));
+      put(a[0], a[1], k < 0.3 ? [0, -1] : sub(k < 0.6 ? line : inn, a), k < 0.3 ? 'kneel' : meet ? 'slap' : 'run', kit(tm, change.now), 0, { v: 9 });
+      put(z[0], z[1], k > 0.9 ? [0, -1] : sub(k < 0.55 ? line : seat, z), meet ? 'slap' : k > 0.9 ? 'towel' : 'run', kit(tm, change.was), 0, { v: 5 });
     }
-    sat.forEach((id, n) => { const r = hash(id * 17 + tm * 91 + Math.floor(sec / 3.5)), x = BENCH[tm] + (n - 2) * 3.4; put(x, DH.WID + 4.6, [0, -1], up ? (Math.floor(sec * 5 + n) % 2 ? 'fists' : 'leap') : r < 0.2 ? 'towel' : r < 0.35 ? 'drink' : r < 0.55 ? 'lean' : 'bench', kit(tm, id), up ? Math.max(0, Math.sin(sec * 8 + n)) * 0.8 : 0); });
+    sat.forEach((id, n) => { const r = hash(id * 17 + tm * 91 + Math.floor(sec / 3.5)), x = BENCH[tm] + (n - 2) * 3.4; put(x, DH.WID + 4.6, [0, -1], up ? 'cheer' : r < 0.2 ? 'towel' : r < 0.35 ? 'drink' : r < 0.55 ? 'leanin' : 'sit', kit(tm, id), up ? Math.max(0, Math.sin(sec * 8 + n)) * 0.8 : 0); });
     // the coach: pacing with the ball, pointing, arms out at a call against them, down in the middle of a huddle
-    const c = TEAMS_COACH(sd, tm), cx = BENCH[tm] + clamp((bx - BENCH[tm]) * 0.3, -11, 11), against = b.kind === 'whistle' && b.e?.team === tm, pacing = Math.abs(Math.sin(sec * 0.7 + tm * 2)) > 0.55;
-    const cp = huddle(tm) ? 'squat' : against ? 'wide' : b.cheer === tm && b.hype >= 0.7 ? 'fists' : b.cheer === 1 - tm && b.hype >= 0.85 ? 'head' : pacing ? step(sec, tm, 5) : hash(Math.floor(sec / 2.2) + tm * 7) < 0.5 ? 'point' : 'stand';
-    put(huddle(tm) ? BENCH[tm] : cx, DH.WID + (huddle(tm) ? 0.2 : 1.8), huddle(tm) ? [0, 1] : pacing ? [Math.cos(sec * 0.7 + tm * 2) > 0 ? 1 : -1, 0] : [bx - cx, -6], cp, c);
+    const c = coachOf(sd, tm), cx = BENCH[tm] + clamp((bx - BENCH[tm]) * 0.3, -11, 11), against = b.kind === 'whistle' && b.e?.team === tm, pacing = Math.abs(Math.sin(sec * 0.7 + tm * 2)) > 0.55;
+    const cp = huddle(tm) ? 'knees' : against ? 'wide' : b.cheer === tm && b.hype >= 0.7 ? 'cheer' : b.cheer === 1 - tm && b.hype >= 0.85 ? 'head' : pacing ? 'run' : hash(Math.floor(sec / 2.2) + tm * 7) < 0.5 ? 'point' : 'stand';
+    put(huddle(tm) ? BENCH[tm] : cx, DH.WID + (huddle(tm) ? 0.2 : 1.8), huddle(tm) ? [0, 1] : pacing ? [Math.cos(sec * 0.7 + tm * 2) > 0 ? 1 : -1, 0] : [bx - cx, -6], cp, c, 0, { v: 4 });
   }
   // the two announcers at their table, facing us
-  cast.desk.forEach((animal, n) => put(TABLE[0] + (n ? 2.6 : -2.6), TABLE[1] + 1.2, [0, -1], hash(n * 5 + Math.floor(sec / 1.7)) < 0.3 ? 'lean' : 'bench', { look: SUITED, animal, ft: 6 }));
+  cast.desk.forEach((animal, n) => put(TABLE[0] + (n ? 2.6 : -2.6), TABLE[1] + 1.2, [0, -1], hash(n * 5 + Math.floor(sec / 1.7)) < 0.3 ? 'leanin' : 'sit', { look: SUITED, animal, B: SUIT('desk', n, 6) }));
   return { A, ball };
 }
-const TEAMS_COACH = (sd, tm) => ({ look: SUITED, animal: sd.c[tm].coach, ft: 6.1 });
+const coachOf = (sd, tm) => ({ look: SUITED, animal: sd.c[tm].coach, B: SUIT(sd.c[tm].coach, tm + 1, 6.1) });
 
 // ---------- the cameras ----------
 // name → a camera for this moment. g: { ball: [x, y, h] (court), fx: where the main camera is looking along the
@@ -270,10 +270,9 @@ function paint(scr, c, sc, b, sec, sd, clocks, swish, near = null) {
   for (const s of [-1, 1]) basket(scr, c, list, s, clocks, swish === s, sec);
   for (const tm of [0, 1]) slab(scr, c, list, wx(BENCH[tm]) - 9, wx(BENCH[tm]) + 9, -CZ - 6.4, -CZ - 4.6, 1.5, M, S);
   slab(scr, c, list, -6, 6, -CZ - 4.6, -CZ - 2.6, 2.7, H, K);
-  for (const a of sc.A) {
-    const x = wx(a.x), z = wz(a.y), on = onScreen(c, [x, 0, z]); if (!on) continue;
-    const B = a.kit.B; // (a player: their own body, in a move of basketball's or a pose of the old figure's; anyone else: the old figure)
-    list.add(on[2], () => stood(scr, c, x, z, [a.hx, -a.hy], B ? B.unit : a.kit.ft / UNITS, a.pose, a.kit.look, { animal: a.kit.animal, pat: a.kit.pat, accent: a.kit.accent, build: B || BUILDS.hoops, up: a.up, sk: a.sk, headSize: B?.headSize, headTurn: a.sk ? a.sk.look * (B.left ? -1 : 1) : 0, nod: a.sk?.nod }));
+  for (const a of sc.A) { // (everyone is a hooper: their own body in a move of basketball's)
+    const x = wx(a.p[0]), z = wz(a.p[1]), on = onScreen(c, [x, 0, z]), B = a.kt.B; if (!on) continue;
+    list.add(on[2], () => { const sk = skOf(a); stood(scr, c, x, z, [a.h[0], -a.h[1]], B.unit, null, a.kt.look, { animal: a.kt.animal, pat: a.kt.pat, accent: a.kt.accent, build: B, up: a.up, sk, headSize: B.headSize, headTurn: sk.look * (B.left ? -1 : 1), nod: sk.nod }); });
   }
   if (sc.ball) list.ball([wx(sc.ball[0]), Math.max(0.4, sc.ball[2]), wz(sc.ball[1])], 0.42, (x, y, r) => hoopBall(scr, x, y, r));
   list.flush();
@@ -313,14 +312,14 @@ const closeOf = (e) => (e.act !== 'shot' ? 'player' : e.res === 'block' || e.res
 // replay: a clip in the studio show (marked Replay, and seen from the close cameras).
 export function dribblehoopsChannel(bc, who, { replay = false } = {}) {
   const sd = people(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'] }, calls = callTimes(bc), B = bc.beats;
-  const byEv = new Map(); B.forEach((b, n) => { if (b.e && b.i != null && b.kind === b.e.act) byEv.set(b.i, n); });
+  const ixOf = new Map(B.map((b, n) => [b, n])), byEv = new Map(); B.forEach((b, n) => { if (b.e && b.i != null && b.kind === b.e.act) byEv.set(b.i, n); });
   // where the ball is at a moment (for the camera, which eases after it)
-  const ballAt = (sec) => { const f = frame(bc, sec), b = f.b; if (!b.p0 || b.scene !== 'court') return null; return scene(b, f.k, sec, sd, cast).ball; };
+  const ballAt = (sec) => { const f = frame(bc, sec), b = f.b; if (!b.p0 || b.scene !== 'court') return null; return scene(b, f.k, sec, sd, cast, { only: true }).ball; };
   const focus = (sec) => { let n = 0, x = 0; for (const d of [-0.45, -0.3, -0.15, 0, 0.12]) { const p = ballAt(sec + d); if (p) { x += p[0]; n++; } } return n ? wx(x / n) : 0; };
   const endOf = (b, e) => (e && e.off >= 0 ? (DH.hoopOf(e.act === 'ft' ? e.team : e.off, b.q)[0] > CX ? 1 : -1) : 1);
   // one beat of the court from a camera
   const shoot = (scr, b, k, sec, name, o = {}) => {
-    const sc = scene(b, k, sec, sd, cast, o), e = b.e, s = endOf(b, e), act = e && b.kind === e.act ? e : null;
+    const sc = scene(b, k, sec, sd, cast, { ...o, prev: B[ixOf.get(b) - 1] }), e = b.e, s = endOf(b, e), act = e && b.kind === e.act ? e : null;
     const who = act && b.p1 ? (() => { const tm = act.act === 'face' && act.res === 'strip' ? 1 - act.off : act.off, i = act.act === 'face' && act.res === 'strip' ? act.by : act.who ?? act.c ?? 0, n = tm * 10 + Math.max(0, i) * 2; return mid([b.p0[n], b.p0[n + 1]], [b.p1[n], b.p1[n + 1]], k); })() : null;
     const c = cameraFor(name, { ball: sc.ball, fx: name === 'court' ? focus(sec) : 0, s, who, team: o.bench ?? b.team });
     const made = act && ((act.act === 'shot' && (act.res === 'make' || act.res === 'and1')) || (act.act === 'ft' && act.made)) && k > 0.8;
@@ -340,7 +339,7 @@ export function dribblehoopsChannel(bc, who, { replay = false } = {}) {
       const { b, k } = f;
       if (b.scene === 'final') { // the winners together and jumping, the bench on the court
         const w = b.team, still = { ...b, p0: null, e: null, cheer: w, hype: 1 }, sc = scene(still, k, sec, sd, cast, { empty: true });
-        for (let i = 0; i < 7; i++) sc.A.push({ x: CX + (i - 3) * 3.2, y: CZ + (i % 2) * 3, hx: 0, hy: -1, pose: poseOf(Math.sin(sec * 7 + i * 1.7) > 0 ? 'leap' : 'wide'), kit: kitOf(sd, w, i), up: Math.max(0, Math.sin(sec * 7 + i * 1.7)) * 1.6 });
+        for (let i = 0; i < 7; i++) { const jump = Math.sin(sec * 7 + i * 1.7); sc.A.push(actor(kitOf(sd, w, i), jump > 0 ? 'cheer' : 'wide', { sec, n: i }, [CX + (i - 3) * 3.2, CZ + (i % 2) * 3], [0, -1], Math.max(0, jump) * 1.6)); }
         paint(scr, cameraFor('final', {}), sc, still, sec, sd, null, 0);
       } else if (b.scene === 'desk') { shoot(scr, { ...b, e: null, cam: 'court' }, k, sec, 'court', { empty: true }); washOut(scr); anchors(scr, k * b.dur, sec, cast.desk, t('tv.bug').toUpperCase()); bottomLine(scr, scoreLine(sd, b)); }
       else if (b.scene === 'card') {

@@ -59,7 +59,8 @@ for (let n = 1; n <= N; n++) {
     if (e.act === 'viol' && e.kind === 'shot') { add('clock'); ok(m.ev[i - 1]?.act === 'loose', 'DR-21 the shot clock only runs out on a shot that was knocked down: otherwise the shot goes up'); }
     if (e.act === 'face' && (e.res === 'stay' || e.res === 'stop')) { const nx = m.ev[i + 1]; if (nx && nx.q === e.q && nx.off === e.off && nx.c === e.c && ['face', 'pass', 'shot', 'play'].includes(nx.act)) ok(nx.dead, 'DR-40 a carrier who was stopped has lost their dribble'); }
     if (e.act === 'face' && e.res === 'gain') { const nx = m.ev[i + 1]; if (nx && nx.c === e.c && nx.off === e.off) ok(!nx.dead, 'DR-40 a carrier who made ground still has their dribble'); }
-    if (e.act === 'pass') { if (e.def === 'block') ok(e.res === 'tip' || e.open, 'DR-1 raised hands tip a pass, unless it goes to an open player'); if (e.dead) add('deadpass'); if (e.res === 'tip') ok(!e.open, 'DR-40 a pass to an open player is never tipped'); if (e.safe) ok(e.res === 'ok', 'DR-18 the pass back is never cut out'); add(`pass.${e.res}`); }
+    if (e.act === 'pass' && e.low) { add('lowpass'); ok(!e.open && e.len <= 20, 'DB-27 a bounce pass is a short one to a player with a defender on them'); }
+    if (e.act === 'pass') { if (e.def === 'block') ok(e.res === 'tip' || e.open || !e.way, 'DR-1 raised hands tip a pass that goes past them, unless it goes to an open player'); if (e.res === 'tip') ok(e.way, 'DR-41 a pass that goes away from the marker is never tipped'); if (e.res === 'cut') ok(e.lane > 0, 'DR-41 a pass is only cut out by a defender in its way'); if (e.lane === 0 && e.res === 'ok') add('clearpass'); if (e.dead) add('deadpass'); if (e.res === 'tip') ok(!e.open, 'DR-40 a pass to an open player is never tipped'); if (e.safe) ok(e.res === 'ok', 'DR-18 the pass back is never cut out'); add(`pass.${e.res}`); }
     if (e.act === 'shot') {
       ok((e.pts === 3) === (e.kind === 'three' || e.kind === 'deep') && DH.KINDS.includes(e.kind) && DH.LOOKS.includes(e.look), 'DR-13 three from behind the arc, two inside it');
       if (e.act === 'shot' && e.pick === 'shoot') ok(e.look === LOOK[e.def], 'DR-1 a marked carrier\'s shot is open against a reach, covered against a chase, marked against raised hands');
@@ -91,6 +92,8 @@ ok(['strip', 'gain', 'by', 'dodge', 'stay'].every((r) => got[`face.${r}`] > 0) &
 ok(DH.KINDS.every((k) => got[`kind.${k}`] > 0) && DH.LOOKS.every((l) => got[`look.${l}`] > 0) && got['shot.block'] > 0 && got['shot.make'] > got['shot.block'], 'DR-12 every kind of shot and every look comes up');
 ok(DH.PICKUPS.every((p) => got[`pick.${p}`] > 0) && got['pick.full'] < got['pick.half'] / 4, 'DR-22 the ball is picked up at half court and sat back, and full court by a side behind late');
 ok(got.deadpass > 10, 'DR-40 carriers pick up their dribble and have to pass');
+ok(got.lowpass > 0, 'DB-27 bounce passes are thrown');
+ok(got.clearpass > got['pass.ok'] * 0.5, 'DR-41 most passes are ones nobody is in the way of');
 ok(['reset', ...PLAYS].every((p) => got[`play.${p}`] > 0) && got.screen > 0 && got.cut > 0, 'DR-17 every play is called');
 ok(got.reb > 0 && got.loose > 0 && got.ft > 0 && got['foul.mark'] > 0 && got['foul.shot'] > 0 && got.brk > 0, 'rebounds, loose balls, fouls, free throws and fast breaks all happen');
 ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coaches rest the tired, bring them back, and sit a player in foul trouble');
@@ -153,7 +156,7 @@ ok(named('tuner.dribblehoops') && named('tuner.dribblehoops.about'), 'DS-6 the t
   ok(bodies.every((B, n) => Math.abs(B.unit * TALL - all[n].ft) < 1e-9 && span(B) > 1 && span(B) < 1.12), 'DB-23 every player stands their own height, with a wingspan a little over it');
   ok(by('C', (B) => B.chestR) > by('PG', (B) => B.chestR) * 1.08 && by('C', (B) => B.thigh + B.shin) > by('PG', (B) => B.thigh + B.shin) && by('PG', (B) => B.headSize) > by('C', (B) => B.headSize), 'DB-23 a centre is heavier and longer in the leg than a point guard, with a smaller head for their size');
   ok(new Set(bodies.map((B) => `${B.chestR.toFixed(2)}|${B.shW.toFixed(2)}|${(B.thigh / B.torso).toFixed(2)}`)).size > all.length * 0.9 && bodies.some((B) => B.left) && bodies.some((B) => !B.left), 'DB-23 no two bodies alike, and some are left handed');
-  const MOVES = ['shot', 'ft', 'layup', 'dunk', 'pass', 'over', 'rebound', 'run', 'dribble', 'drive', 'protect', 'juke', 'slide', 'idle', 'triple', 'stance', 'reach', 'hand', 'wall', 'screen', 'box', 'down', 'stumble', 'chin', 'catch', 'call', 'knees', 'held'];
+  const MOVES = ['shot', 'ft', 'layup', 'dunk', 'pass', 'over', 'rebound', 'run', 'dribble', 'drive', 'protect', 'juke', 'slide', 'idle', 'triple', 'stance', 'reach', 'hand', 'wall', 'screen', 'box', 'down', 'stumble', 'chin', 'catch', 'call', 'knees', 'held', 'bounce', 'sit', 'towel', 'drink', 'leanin', 'kneel', 'slap', 'cheer', 'wide', 'head', 'point', 'sigTwo', 'sigThree', 'sigFoul', 'sigCharge', 'sigBlock', 'sigTime', 'sigClock', 'sigEight'];
   let bones = true, floor = true, held = true, wide = true;
   for (const p of [all[0], all[4], all[12], all[23]]) { const B = bodyOf(p);
     for (const name of MOVES) for (let u = 0; u <= 1; u += 0.125) { const m = move(B, name, { u, sec: u * 0.7, v: 14 }), sk = rigOf(B, m.pose);
@@ -167,6 +170,11 @@ ok(named('tuner.dribblehoops') && named('tuner.dribblehoops.about'), 'DS-6 the t
     ok(shot(RELEASE.shot).hand[1] > rigOf(B, move(B, 'shot', { u: RELEASE.shot }).pose).head[1] && move(B, 'shot', { u: RELEASE.shot + 0.01 }).ball === null && move(B, 'shot', { u: RELEASE.shot - 0.02 }).ball, 'DB-25 a jump shot is let go over the head, at the release');
     ok(move(B, 'shot', { u: RELEASE.shot }).up > 0 && move(B, 'shot', { u: RELEASE.shot }).up < move(B, 'shot', { u: 0.45 }).up, 'DB-25 … on the way up, not at the top of the jump');
     const d = move(B, 'dunk', { u: RELEASE.dunk }), dk = rigOf(B, d.pose); ok(Math.abs(d.up - rimUp(B) * Math.sin(Math.PI * (RELEASE.dunk - 0.38) / 0.52)) < 1e-9 && rimUp(B) + dk.arms[B.left ? 0 : 1].hand[1] * B.unit > 9.6, 'DB-25 a dunk gets the hand to the rim, however tall the dunker');
+  }
+  { // the crossover: the ball starts under one hand, touches the floor in front and ends in the other
+    const B = bodyOf(all[0]), at = (u) => { const m = move(B, 'juke', { u, sec: 0 }), sk = rigOf(B, m.pose); return { q: ballIn(sk, m.ball), R: sk.arms[B.left ? 0 : 1].hand, L: sk.arms[B.left ? 1 : 0].hand }; }, a = at(0.1), mid2 = at(0.475), z = at(0.9);
+    ok(Math.abs(a.q[2] - a.R[2]) < 0.01 && dist3(z.q, z.L) < B.ballR * 1.2 && mid2.q[1] < B.ballR * 1.3, 'DB-27 a juke crosses the ball over, off the floor, from one hand to the other');
+    const plain = bodyOf({ name: 'referee', num: 0, ft: 6.2, pos: 'SF' }, true); ok(plain.shorts === 1 && bodyOf(all[0]).shorts < 1, 'DB-28 someone not in kit wears long trousers on the same body');
   }
   ok(bones, 'DB-24 no bone changes length, in any move'); ok(floor, 'DB-24 no foot goes through the floor'); ok(held, 'DB-26 the ball is in the hands that have it, and a dribble is between the hand and the floor'); ok(wide, 'DB-25 a defender\'s stance is wide and low');
   ok(bodyOf(all[4]).jump < bodyOf(all[2]).jump && rimUp(bodyOf(all[4])) < rimUp(bodyOf(all[0])), 'DB-23 hops decide how high they get, and a taller player needs less of it at the rim');

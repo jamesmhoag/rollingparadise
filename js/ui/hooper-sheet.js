@@ -8,15 +8,15 @@ import { head3 } from './heads3d.js';
 import { HOOPS } from '../content/hoopteams.js';
 
 const LOOKS = [{ skin: H, sleeve: H, suit: W, thigh: W, legs: W, shoes: K, bare: true }, { skin: H, sleeve: H, suit: K, thigh: K, legs: W, shoes: W, bare: true }];
-const GROUND = 104;
+const SUITED = { skin: H, sleeve: S, suit: S, thigh: S, legs: S, shoes: K }, GROUND = 104;
 // one hooper on a page: p: the player, name and o: the move (hooper.js move()), x: where, yaw, zoom: pixels a foot
-function put(s, p, name, o, x, yaw, zoom, dark) {
-  const B = bodyOf(p), m = move(B, name, o), sk = rigOf(B, m.pose), z = zoom * B.unit, y = GROUND - Math.round(m.up * zoom);
+function put(s, p, name, o, x, yaw, zoom, dark, plain = false) {
+  const B = bodyOf(p, plain), m = move(B, name, o), sk = rigOf(B, m.pose), z = zoom * B.unit, y = GROUND - Math.round(m.up * zoom);
   const at = (v) => [x + (v[0] * Math.cos(yaw) - v[2] * Math.sin(yaw)) * z, y + 1 - v[1] * z, v[0] * Math.sin(yaw) + v[2] * Math.cos(yaw)];
   const b = m.ball ? ballIn(sk, m.ball) : null, q = b && at(b), behind = q && q[2] < at(sk.pelvis)[2] - 0.5;
   const ball = () => { if (!q) return; const r = Math.max(1, Math.round(B.ballR * z)); s.disc(Math.round(q[0]), Math.round(q[1]), r + 1, K); s.disc(Math.round(q[0]), Math.round(q[1]), r, M); };
   if (behind) ball();
-  athlete(s, null, LOOKS[dark ? 1 : 0], { sk, build: B, x: Math.round(x), y, z, yaw, pat: dark ? 'plain' : 'stripes', accent: E, head3: head3(p.animal, { turn: sk.look * (B.left ? -1 : 1), nod: sk.nod, size: B.headSize }) });
+  athlete(s, null, plain ? SUITED : LOOKS[dark ? 1 : 0], { sk, build: B, x: Math.round(x), y, z, yaw, pat: dark ? 'plain' : 'stripes', accent: E, head3: head3(p.animal, { turn: sk.look * (B.left ? -1 : 1), nod: sk.nod, size: B.headSize }) });
   if (!behind) ball();
 }
 export function hooperSheet(team = 0) {
@@ -39,5 +39,11 @@ export function hooperSheet(team = 0) {
   let s = page('stills 1'); ['triple', 'reach', 'hand', 'wall'].forEach((k, i) => put(s, squad[i], k, {}, 22 + i * 38, 0.4, 10.5, i % 2 === 1));
   s = page('stills 2'); ['screen', 'box', 'down', 'catch'].forEach((k, i) => put(s, squad[(i + 2) % 5], k, {}, 22 + i * 38, 0.4, 10.5, i % 2 === 1));
   s = page('stills 3'); ['ready', 'knees', 'call', 'stumble'].forEach((k, i) => put(s, squad[(i + 1) % 5], k, {}, 22 + i * 38, 0.9, 10.5, i % 2 === 1));
+  strip('crossover', 'juke', [0.2, 0.4, 0.55, 0.8], 0, Math.PI / 2, { sec: 0 }); strip('bounce pass', 'bounce', [0, 0.14, 0.3, 0.7], 5, 0.25);
+  // off the court: the bench, a change, the coach, the referee's signals (in the body of someone not in kit)
+  const suit = bodyOfSuit(), stills = (label, names, who, yaw, plain) => { const s2 = page(label); names.forEach((k, i) => put(s2, plain ? suit : squad[(who + i) % 10], k, { sec: i }, 22 + i * 38, yaw, 10.5, i % 2 === 1, plain)); };
+  stills('the bench', ['sit', 'towel', 'drink', 'leanin'], 5, 0.7); stills('a change, a cheer', ['kneel', 'slap', 'cheer', 'box'], 5, 0.5);
+  stills('the coach', ['point', 'wide', 'head', 'knees'], 0, 1, true); stills('signals 1', ['sigTwo', 'sigThree', 'sigFoul', 'sigCharge'], 0, 1.2, true); stills('signals 2', ['sigBlock', 'sigTime', 'sigClock', 'sigEight'], 0, 1.2, true);
   return out;
 }
+const bodyOfSuit = () => ({ name: 'referee', num: 0, ft: 6.2, pos: 'SF', animal: 'owl' });

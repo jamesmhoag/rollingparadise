@@ -94,12 +94,12 @@ away the clean look). Each of the marker's picks beats one of the carrier's.
 | --- | --- | --- | --- |
 | **Run** | **Stripped** (about half the time, by hands against handle): the marker has it, or it is knocked loose (DR-11). Otherwise **stopped**: the feet were set, the ball is kept and the dribble is gone (DR-40) | Gains a few feet toward the basket; still marked | **By them**: the hands were up, the feet were not. Unmarked, going to the rim |
 | **Juke** | **Dodged**: the reach missed; unmarked for a moment, where they stood | **Stayed with**: the space was taken away. Nothing gained, still marked, and the dribble is gone (DR-40) | **Dodged**: a step to the side; unmarked for a moment |
-| **Pass** | The pass goes (DR-7) | The pass goes | **Tipped**: always. A loose ball (DR-11) |
+| **Pass** | The pass goes (DR-7) | The pass goes | **Tipped**, if the pass has to go past the marker to a player who is not open (DR-41): a loose ball (DR-11). Otherwise the pass goes |
 | **Shoot** | An **open** look: the hand went down as the shot went up | A **covered** look: a late hand | A **marked** shot: blocked, or much harder (DR-15) |
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| DR-1 | A marked carrier and their marker pick at once, resolved as in the table: steal beats run, chase beats juke, block beats a pass that is forced and spoils the shot. **A pass to an open player goes round raised hands**: it is never tipped. | Auto |
+| DR-1 | A marked carrier and their marker pick at once, resolved as in the table: steal beats run, chase beats juke, block beats a pass that is forced past it and spoils the shot. **Raised hands are only in the way of a pass that goes past them**: one that goes away from the marker (back, or out to the side), or to an open player, is never tipped (DR-41). | Auto |
 | DR-2 | The carrier sizes it up with the ball protected (half a second to a second, less in the back court), then the move: no pause between the hold and what comes of it. | Auto · Lab |
 | DR-3 | Run gains ground and (against block) the rim; juke gains no ground but a moment unmarked, enough to shoot or pass from; near the paint a helper may step across (DP-4). | Auto |
 | DR-4 | **The fifth pick: call a play** (DR-17). No marker's pick beats it, but it takes about a second with the ball protected, and in that second a marker going for the steal has one go at the ball at a small chance. It is the only way to the **pass back** (DR-18). | Auto · Report |
@@ -111,8 +111,11 @@ away the clean look). Each of the marker's picks beats one of the carrier's.
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| DR-7 | **Players pass to the best pass they see**: each teammate is weighed by how open they are, how good a shot they have from where they stand, and how safe the ball is on the way (short is safer; a defender near the line of the pass or near the receiver makes it worse). A clearly open player far away is passed to: the long pass is on. Carriers pass a lot. | Auto · Report |
-| DR-8 | **A pass cut out**: the chance rises with the pass's length and with each defender near its line or its receiver. An interception is the defender's ball, going the other way (often a break, DR-27). | Auto |
+| DR-7 | **Players pass to the best pass they see**: each teammate is weighed by how good a shot they have from where they stand and how open they are, by whether anybody is in the way of the pass (DR-41), and by whether it has to go past the carrier's own marker. **A pass nobody is in the way of is the one they like**, and a marked carrier with one on offer passes more. A clearly open player far away is passed to: the long pass is on. Carriers pass a lot: about three passes a possession. | Auto · Report |
+| DR-8 | **A pass cut out**: only by a defender **in its way** (DR-41). With one or more there, the chance rises with each of them and with the pass's length. An interception is that defender's ball, going the other way (often a break, DR-27). | Auto |
+| DR-41 | **In the way, or not.** Every defender either is in the way of a pass or is not. In the way: stood in its lane (within three feet of its line, between passer and receiver, past the passer's own reach and short of the catch) and paying attention (not one who has lost their player or just been beaten). **A defender who is not in the way cannot cut the pass out, whatever else.** The carrier's own marker is in the way only of a pass that goes past them (within about 45° of where they stand). So **the pass back, and the pass out to the side, are safe**, and they are the ones carriers prefer when no shot is on. Most passes (over half) have nobody in their way. | Auto · Report |
+| DR-42 | **The ball moves faster than the defence.** Every pass that is caught, each defender off the ball may be late to where they should now be (DP-6): more to a long pass swung across the court, and more again when the ball has only just been moved (a second and a third pass inside three seconds each count for more). A defender who is late has lost their player for a second or so: a shooter left like that steps into the space, and **the small forward cuts for the basket**. So moving the ball, by passes that are safe, is what finds the pass to a better shot. | Auto · Report |
+| DR-43 | **An outside shot is the last thing looked for.** A shot from outside the paint (mid-range, three, deep) has to be worth more than a shot from inside it would before it is taken, and it waits for any pass that is worth more than it. With the shot clock running down it goes up as any shot does (DR-21). | Auto · Report |
 | DR-9 | An unmarked carrier chooses **run** (toward the basket until a defender comes to mark), **pass** or **shoot**. **Mark or give ground**: while nobody has come, they keep coming, and every foot is a better shot. With no defender between them and the basket, they go. | Auto |
 | DR-10 | **Shots go up the closer the player is**, open or covered: a shot is taken when what it is worth on average (its chance times its points) is over what the clock asks, and that falls to nothing as the shot clock runs down to its last six seconds. At the rim, always. Under six seconds on either clock, whoever has it shoots. | Auto · Report |
 | DR-35 | **Stepping back for three**: a player with the ball, open, within four feet inside the arc, steps back behind the line and takes the three when their three from there is worth more than their two, which for a great shooter it nearly always is and for most bigs never. The step takes a moment; if a defender closes in it the look is covered, not open. | Auto · Report |
@@ -128,13 +131,13 @@ How often a shot goes in, by where and how clean the look is, for a middling sho
 | **Layup** (at the rim) | 90% | 76% | 54% |
 | **Close** (the paint) | 64% | 50% | 36% |
 | **Mid-range** | 50% | 38% | 27% |
-| **Three** | 38% | 28% | 17% |
-| **Deep** | 26% | 17% | 9% |
+| **Three** | 34% | 24% | 14% |
+| **Deep** | 22% | 14% | 7% |
 | **Free throw** | 80% | | |
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| DR-12 | A shot goes in by its range and its look, as in the table, moved by the shooter's own shooting from that range, by their wind, and a little down when taken straight off a juke. **A hand in the face costs a lot**, and what it costs depends on the shooter: a great shooter loses about three quarters of what the table takes off, a poor one a third more than it. So a contested shot is a bad shot unless a great shooter takes it or the shooter has got clear (a dodge, a step back, a pass to an open player). Layups and dunks are near certain unless fouled or marked; a free throw is about four in five. | Auto · Report |
+| DR-12 | A shot goes in by its range and its look, as in the table, moved by the shooter's own shooting from that range, by their wind, and a little down when taken straight off a juke. **A hand in the face costs a lot**, and what it costs depends on the shooter: a great shooter loses about four fifths of what the table takes off, a poor one a fifth more than it. So a contested shot is a bad shot unless a great shooter takes it or the shooter has got clear (a dodge, a step back, a pass to an open player). Layups and dunks are near certain unless fouled or marked; a free throw is about four in five. | Auto · Report |
 | DR-13 | **Points**: two for a basket, three from behind the arc, one for a free throw. | Auto |
 | DR-14 | **The dunk**: at the rim a player with the hops or the height (hops, and half of every foot over six, over a tuned mark) dunks instead of laying it in when the look is not marked: on a fast break, or off a juke or a run in the paint. | Auto · Report |
 | DR-15 | **A shot with a defender set on it**: the defender jumps straight up with a hand to it. A **block is rare** (about one marked shot in fourteen between two of a height, more for a taller defender with hops): then it is a loose ball (DR-11). Otherwise it goes up as a marked shot. A defender still arriving makes it covered, not marked. | Auto |
@@ -246,7 +249,7 @@ it; everyone on it is an athlete (TV-12) at their own height, turned as that cam
 | DB-7 | **Every verb reads**: the dribble, the protected dribble under a mark (turned away, an arm out), the juke, the drive, the pass and the catch, the ball held over the head to throw it in, the jump shot (the ball brought up, let go, the hand left hanging), the layup, the dunk, the screen and the charge taken (feet set, arms in, and the fall back from it); the defender's slide, the reach, hands up, the jump straight up; the jump for a rebound and for the tip. | Lab |
 | DB-8 | **The ball and the basket**: a shot's arc is higher the further out it is hit; in, it drops through and the net kicks; out, it comes off the rim to where the rebound will be (DR-26); a block sends it back the way it came; a pass is flatter the shorter it is. | Lab |
 | DB-9 | **Nobody is moved faster than they can run.** Play is shown as long as it takes: every beat lasts what its event took, and everyone crosses the floor at their own speed from where they stood to where they stand (the run back after a basket included). Where everyone has to be somewhere else at once (lined up for free throws, out of a huddle), it happens across a cut. A throw-in from the sideline waits for the thrower to walk to the line. | Auto (no player over their top speed in any beat of play) · Lab |
-| DB-10 | **The referee**, in stripes, follows the ball down the near sideline and turns side on to signal: a basket (an arm straight up; both for a three), a foul (a fist up, the other arm at who did it), a charge (a hand behind the head), a blocking foul (hands on hips), a timeout (a T), the shot clock (a tap on the head), eight seconds (both hands out). | Lab |
+| DB-10 | **The referee**, in stripes, follows the ball down the near sideline and turns side on to signal: a basket (an arm straight up; both for a three), a foul (a fist up, the other arm at who did it), a charge (a hand behind the head), a blocking foul (hands on hips), a timeout (a T), the shot clock (a tap on the head), eight seconds (both hands out). A hooper's body in long trousers (DB-28). | Lab |
 | DB-11 | **The benches**: the five not playing sit by their coach and are never still: wiping down with a towel, drinking, leaning in; up on their feet for their own side's big plays. In a timeout the five on the court stand round their coach at the bench. **A change**: the one going in kneels at the table end of the bench, then up and out to the line; a slap of hands as they pass; the one coming off to the bench and a towel. | Lab |
 | DB-12 | **The coaches** stand, and move with the game: pacing the sideline with the ball, pointing, arms out at a foul against them, fists up for their side's big moment, hands on head at the other's, down on one knee in the middle of a huddle. | Lab |
 | DB-13 | **The crowd is the home side's.** It is up for a home basket (most for a dunk, a three, a block or a steal); it **jeers** a visitors' big basket and a foul called against the home side (arms out, rocking); behind the basket it **waves** an arm to put off a visitor's free throw and holds still for a home one. (The gestures are the crowd's in `js/ui/fieldcam.js`, any sport's to use.) | Lab |
@@ -273,6 +276,8 @@ it; everyone on it is an athlete (TV-12) at their own height, turned as that cam
 | DB-24 | **The hooper's rig.** A pose is in three dimensions from the start: where the hips are, how the trunk leans, bends and twists, where each foot and hand goes (forward, up, out to its side), where each elbow points. Feet are placed in leg lengths and hands in arm lengths, so every body makes the same move at its own size. No bone changes length; knees and elbows fold one way and never past straight; no foot or hand goes through the floor; the head stays up over a trunk that leans. What Globall's athlete had solved is reused, not copied: the two-bone limb, the muscle, the light and the outline (`js/ui/athlete.js`, which now takes long shorts, short socks and a head size as parameters). | Auto · Lab |
 | DB-25 | **The moves are basketball's**, blended between keyed poses, not two drawings swapped. **The jump shot**: the catch, the dip (knees to about 105°, the ball at the waist), the lift, the set point (the ball over the forehead, the elbow folded under it, the other hand on its side), let go with the arm at about 55° **on the way up, not at the top**, the hand left hanging, the landing. **The free throw**: the same with the feet down. **The layup**: the gather off the last dribble, the plant, the knee driven up, the ball laid up off one hand. **The dunk**: the ball cocked back, thrown down, a moment hanging; the jump is as high as that player needs to get a hand over the rim. **The dribble**: one bounce to two steps on the run, the hand going down with the ball; under a mark, side on, the near arm a bar and the ball low on the far hand. **The dribble gone**: the ball in both hands at the hip. **Defence**: wide and low, a hand at the ball and a hand in the lane, shuffled without crossing the feet; the reach; a hand up to a shot; both straight up at the rim. **Also**: the chest pass with a step, the throw-in from over the head, the catch, the rebound (up with both hands and down with the ball under the chin), the screen, the charge taken and the sit down from it. **Running** is by speed: a taller player turns their legs over slower and strides longer. | Auto · Lab |
 | DB-26 | **The ball is where the hands are.** While a player has it, it is drawn in their hands as the move has them (between both, on the shooting hand, on a palm, between the hand and the floor in a dribble). A shot, a pass or a layup leaves from where the hand was at the release, and a rebound arrives in the hands. | Auto · Lab |
+| DB-27 | **More of basketball's moves.** **The crossover**: a juke throws the weight one way and then the other, and the ball goes across low in front, off the floor, from one hand to the other. **The bounce pass**: a short pass (under 20 feet) to a player with a defender on them is pushed down at the floor and comes up to them. **The box-out**: with a shot in the air and through the rebound, every defender near the basket who is not going for the ball puts their body on someone, wide and low, arms out and back, facing the rim. **A move comes out of the one before it**: for the first fifth of a second of a beat each player is between the pose the last beat left them in and this beat's, turning from the way they faced to the way they face, so nobody snaps from one move to the next. | Auto · Lab |
+| DB-28 | **Everyone in the building is a hooper.** The bench (sat, wiping down, drinking, leaning in, up with both fists), a change of players (on a knee at the table, the slap of hands, the walk on and off), the huddle, the winners at the end, the coaches (pointing, arms out, hands on head, pacing, down in the huddle), the referee and his signals, and the announcers are all on the hooper's rig with moves of their own; those not in kit have the same kind of body in long trousers. The old figure is not used by DribbleHoops any more. | Auto · Lab |
 
 ## Not built yet
 
@@ -284,12 +289,8 @@ it; everyone on it is an athlete (TV-12) at their own height, turned as that cam
   but the others hold their spots.
 - **The coach's board** in the huddle, a towel over the shoulders of a player sat for fouls, the crowd leaving when the
   home side has lost.
-- **Hoopers off the court**: the bench, a change of players and the winners at the end have their own bodies but the
-  old figure's poses; the referee, the coaches and the announcers are the old figure.
-- **A move running into the next**: each beat's move starts from its own first pose; nothing blends one beat's last
-  pose into the next beat's first.
-- **Moves that are not there yet**: the crossover from hand to hand, the bounce pass, a hook shot, a pump fake, a
-  defender running backwards, a box-out on every rebound (the pose exists; nobody is told to use it).
+- **Moves that are not there yet**: a hook shot, a pump fake, a behind-the-back dribble, a defender running backwards,
+  a rebounder fighting through a box-out (the box-out is a pose taken up; nobody is pushed by it).
 
 ## Decided
 
@@ -359,6 +360,16 @@ From your notes on the second build:
 - **DribbleHoops' athletes are their own**: new bodies by player, a new rig and basketball's own moves
   (DB-23 to DB-26).
 
+From your notes on the third build:
+
+- **Passing is better than shooting from outside**: outside shots wait for a better pass (DR-43), and the three goes
+  in less (34% open, 24% covered, 14% marked).
+- **A defender is in the way of a pass or is not**, and one who is not cannot cut it out; the pass back and the pass
+  to the side are of that kind and are preferred (DR-41).
+- **Moving the ball makes the defence late**, which is what frees the pass to a better shot (DR-42).
+- **Everyone is on the new rig**, moves come out of one another, and the crossover, the bounce pass and the box-out
+  are in (DB-27, DB-28).
+
 ## Interpretations to confirm
 
 1. **The positions.** Your notes stopped after the point guard. The other four rows of the table are mine.
@@ -373,8 +384,8 @@ From your notes on the second build:
 4. **What counts as a failed move** (DR-40): a juke that was stayed with, and a run into a reach that did not take
    the ball. A run that gains a few feet against a defender sliding with it is not one: the dribble is kept. A reach
    that reads a run takes the ball about half the time; before, it always did.
-5. **Raised hands and passes** (DR-1): a pass to an open player is never tipped; one to a covered or marked player
-   always is. Tipped passes went from about 60 a match to 10.
+5. **Raised hands and passes** (DR-1, DR-41): a pass is tipped only when the marker's hands are up, it has to go past
+   them, and the receiver is not open. About 8 a match; cut out, 4.
 6. **Shoot is a fourth pick** under a mark, and **call a play the fifth**. **Sizing it up** (DR-2) is mine.
 7. **Shooter against defender at the rim** (DR-16): the shooter has a pick too (go through or pull up).
 8. **A fouled shot** goes in at a sixth of its usual chance: a little under one basket through a foul a match.
@@ -402,50 +413,46 @@ From your notes on the second build:
 
 With the tuner's defaults, 300 matches (`npm run report:dribblehoops 300`), both sides together unless said:
 
-- **Scoring**: 111 points a side on 96 possessions; 206 shots a match, 41% made (a shot fouled and missed counts as a
-  miss here); 36 free throws at 77%; a basket through a foul about once a match.
-- **By kind**, tried and made: dunks 13 (90%), layups 18 (48%), close 57 (48%), mid-range 34 (34%), threes 78 (32%),
-  deep 8 (18%). 94 points in the paint, 10 on fast breaks.
-- **By look**: open 55, covered 95, marked 56. A close shot goes in 65% open, 52% covered, 32% marked; a mid-range
-  48%, 34%, 20%; a three 41%, 32%, 20%.
-- **The faceoff**: 240 a match: stripped 8, stopped 7, a few feet 81, by them 28, dodged 30, stayed with 71, fouled 17.
-- **The dribble gone**: 77 times a match (a stay or a stop); from it 62 passes and 13 shots.
-- **Passes**: 478; 8 cut out, 13 tipped. **Blocks 4**, charges 2.
+- **Scoring**: 104 points a side on 87 possessions; 189 shots a match, 44% made (a shot fouled and missed counts as a
+  miss here); 32 free throws at 76%; a basket through a foul about once a match.
+- **By kind**, tried and made: dunks 19 (91%), layups 20 (50%), close 57 (49%), mid-range 28 (35%), threes 60 (28%),
+  deep 4 (11%). 111 points in the paint, 12 on fast breaks. Threes and deep shots are a third of all shots.
+- **By look**: open 54, covered 82, marked 53. A close shot goes in 66% open, 52% covered, 31% marked; a mid-range
+  50%, 36%, 20%; a three 39%, 28%, 16%.
+- **The faceoff**: 229 a match: stripped 8, stopped 6, a few feet 76, by them 26, dodged 29, stayed with 68, fouled 17.
+- **The dribble gone**: 74 times a match; from it 63 passes and 9 shots.
+- **Passes**: 517, about three a possession; **4 cut out, 8 tipped**; 47 assists. Blocks 4, charges 2.
 - **Rebounds**: the defence takes 69%.
-- **Violations**: the shot clock once in four matches (always after a block), eight seconds once in three or four.
-- **Fouls**: 32; a player fouled out in one match in five. Starters are on the court 68% of the time.
-- **Plays** called a match, and how often the shot off them goes in: the wing's cut 15 (61%), screen 13 (50%), give
-  and go 13 (46%), triangle 9 (39%), loop 8 (31%), reset 6.
-- **By position**, points a match for both sides: point guards 31, shooting guards 64, small forwards 24, power
-  forwards 25, centres 51.
-- **The press**: full court after 2.9 baskets a match.
-- **Late**: 1.6 timeouts a match; a shot at the buzzer to tie or win in 22% of matches, made 34% of the time; overtime
-  in 4%.
-- **The margin**: won by 6 or more 69%, by 12 or more 42%. The home side wins 57%.
-- **The ways of playing**, over 500 matches of mixed pairings: man-to-man teams win 53%, zone teams 45%; teams that
-  pick up at half court 51%, that sit back 49%.
-- **On screen**: 41 minutes (39 to 44).
+- **Violations**: the shot clock once in four matches (always after a block), eight seconds once in four.
+- **Fouls**: 32; a player fouled out in one match in five. Starters are on the court 69% of the time.
+- **Plays** called a match, and how often the shot off them goes in: the wing's cut 14 (62%), screen 12 (52%), give
+  and go 12 (49%), triangle 8 (43%), loop 7 (34%), reset 6.
+- **By position**, points a match for both sides: point guards 23, shooting guards 48, small forwards 35, power
+  forwards 26, centres 51.
+- **The press**: full court after 2.7 baskets a match.
+- **Late**: 1.6 timeouts a match; a shot at the buzzer to tie or win in 20% of matches, made 24% of the time; overtime
+  in 6%.
+- **The margin**: won by 6 or more 68%, by 12 or more 38%. The home side wins 49%.
+- **The ways of playing**, over 500 matches of mixed pairings: man-to-man teams win 50%, zone teams 49%; teams that
+  pick up at half court 53%, that sit back 46%.
+- **On screen**: 41 minutes (40 to 42).
 
 ### How close the scores are
 
-Looked into, not changed. Over 300 matches of mixed pairings the final margin spreads 15 points (13.5 when a team plays
-itself), against 16.5 if every possession were independent: the side ahead easing off (DP-6) already pulls matches
-together a little. The first half's margin says nothing about the second's (a correlation of about minus 0.1), so
-nothing snowballs. After three periods a third of matches are within six points, and in one match in six the side
-behind after three wins. Professional basketball spreads about 13 to 14 points, with roughly four matches in ten won
-by 12 or more, so this is close to the real thing and a little wide. Three things would tighten it, each with a cost:
+Fewer threes and more passing closed the scores up without anything being done to them directly. Over 300 matches of
+mixed pairings the final margin now spreads 12 points (it was 15), against 15 if every possession were independent:
+the side ahead easing off (DP-6) pulls matches together. The first half's margin runs slightly against the second's
+(a correlation of about minus 0.2), so nothing snowballs. After three periods more than four matches in ten are within
+six points, and in one match in five the side behind after three wins. That is a little closer than the professional
+game as I remember it (a spread of 13 or 14 points); I have not looked that figure up. Two things would still move it:
 
-1. **Fewer threes.** A possession here is worth 0, 2 or 3 with a spread of 1.19 points; threes are 41% of shots. Fewer
-   of them narrows every match.
-2. **Teams nearer each other.** The best team wins 64% and the worst 34%. That gap is the squads' numbers and the
-   teams' ways of playing; pulling them together makes matches closer and the bets less readable.
-3. **More easing off** by the side ahead (DP-6), which is the only one of the three that changes how a match feels
-   late: more comebacks, fewer blowouts.
+1. **Teams nearer each other, or further apart.** That gap is the squads' numbers and the teams' ways of playing.
+2. **More or less easing off** by the side ahead (DP-6), which changes how a match feels late: more comebacks, fewer
+   blowouts.
 
-What that says is still off: shooting guards score far more than anyone (a hand in the face costs a great shooter
-least, and they are the great shooters) and small forwards the least; the zone is the worse way to defend; layups
-under a hand go in too seldom to match "almost sure"; offensive rebounds are many (33 a match) because misses are;
-passes are tipped about as often as before (13 a match).
+What that says is still off: shooting guards and centres still score the most (48 and 51) and point guards the least
+(23); layups under a hand go in too seldom to match "almost sure" (56% covered); offensive rebounds are many (29 a
+match) because misses are; sitting back is still the worse place to pick the ball up.
 
 ## Lines to change in the other docs
 

@@ -110,7 +110,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const offSpot = (i) => {
     const k = P.off; if (P.press && P.back) return up(k, BREAK[i][0], BREAK[i][1]);
     const sp = SET[i], w = P.wob[i], at = spot(k, sp[0] + w[0], sp[1] * (P.flip[i] ? -1 : 1) + w[1]), dj = P.man.indexOf(i);
-    if (dj >= 0 && P.lost[dj] > now) return inCourt(toward(at, pos[1 - k][dj], -4));
+    // (lost by their defender: a shooter steps away into the space; the small forward cuts for the basket)
+    if (dj >= 0 && P.lost[dj] > now) return i === 2 && !P.back ? toward(hoop(k), at, 4) : inCourt(toward(at, pos[1 - k][dj], -4));
     // the carrier has picked up their dribble: the two nearest come to the ball to be passed to
     if (P.dead && i !== P.c) { const mine = dist(pos[k][i], pos[k][P.c]), nearer = pos[k].filter((p, x) => x !== P.c && x !== i && dist(p, pos[k][P.c]) < mine).length; if (nearer < 2 && mine > 11) return toward(at, pos[k][P.c], 6); }
     return at;
@@ -140,7 +141,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
 
   // ---- a possession ----
   const fresh = (k, c, live) => ({ off: k, c, mk: -1, sc: T.shotClock, back: isBack(k, pos[k][c]), back8: 0, pick: 'half', press: false, man: [0, 1, 2, 3, 4], lost: [0, 0, 0, 0, 0], beat: [0, 0, 0, 0, 0],
-    wob: SET.map(() => [span(-2, 2), span(-2, 2)]), flip: [], dead: false, plays: 0, play: null, tri: 0, brk: false, live, born: now, isNew: true, moment: 0, drive: false, hot: null, putback: false, mis: false });
+    wob: SET.map(() => [span(-2, 2), span(-2, 2)]), flip: [], dead: false, plays: 0, play: null, tri: 0, brk: false, live, born: now, isNew: true, moment: 0, drive: false, hot: null, putback: false, mis: false, moved: 0, passed: -9 });
   // DR-22, DR-23: where the defence picks the ball up, by the team's habit, the score, the clock and its wind
   const pickUp = (d, dead) => {
     // (full court is a risk a side takes only when it is behind late, and only from a dead ball)
@@ -164,10 +165,17 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const evOf = (i, look, juke) => { const k = P.off, kind = kindAt(k, i, look); return rangeOf(pos[k][i], k, q) === 'heave' ? 0.05 : (kind === 'three' || kind === 'deep' ? 3 : 2) * pMake(k, i, kind, look, juke); };
   // how good a shot has to be to take it now: a good one early, anything late; holding for the last shot of a period
   const needNow = () => { const eff = Math.min(P.sc, left()); return left() < P.sc && left() > 6 ? 1.6 : T.need * clamp((eff - T.rush) / T.patience, 0, 1) * (1 - 0.08 * TM[P.off].pace); };
+  // DR-41: a defender is in the way of a pass, or is not: in its lane (near its line, between the two of them, past the
+  // passer's own reach and short of the catch) and not one who has lost their player or been beaten. One who is not in
+  // the way cannot cut it out, whatever else
+  const inWay = (p, a, b, x) => { if (P.lost[x] > now || P.beat[x] > now) return false; const vx = b[0] - a[0], vy = b[1] - a[1], u = ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy || 1); return u > 0.1 && u < 0.92 && Math.hypot(p[0] - a[0] - vx * u, p[1] - a[1] - vy * u) <= T.lane; };
+  // (the marker, whose hands are up: in the way of a pass that goes past them, not of one that goes away from them)
+  const markWay = (a, b) => { if (P.mk < 0) return false; const m = pos[1 - P.off][P.mk], l = dist(a, b) || 1, dm = dist(a, m) || 1; return ((m[0] - a[0]) * (b[0] - a[0]) + (m[1] - a[1]) * (b[1] - a[1])) / (l * dm) > T.markLane; };
   // DR-8: the chance a pass is cut out, by its length and the defenders near its line and its receiver
   const pCut = (i, j) => {
     const k = P.off, d = 1 - k, a = pos[k][i], b = pos[k][j], l = dist(a, b); let n = 0;
-    for (let x = 0; x < 5; x++) { if (P.lost[x] > now || x === P.mk) continue; const p = pos[d][x]; n += segDist(p, a, b) <= 3.5 ? 1 : dist(p, b) <= 3 ? 0.5 : 0; }
+    for (let x = 0; x < 5; x++) if (x !== P.mk && inWay(pos[d][x], a, b, x)) n++;
+    if (!n) return 0; // nobody in its way: it cannot be cut out
     return clamp((T.cut * n * (0.5 + l / 40) + T.cutLong * Math.max(0, l - 30) / 30) * (1.25 - 0.5 * pl(k, i).pass) * (P.press && P.back ? T.trapCut : 1), 0, 0.6);
   };
   // DR-7: the best pass a carrier sees
@@ -179,8 +187,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       const clear = pos[1 - k].every((p, x) => P.beat[x] > now || dist(p, hp) >= far - 1); // (nobody between them and the basket)
       let v = P.back ? (clear && ahead > 10 && P.live ? 1.6 : P.press ? (ahead > 8 ? 0.7 + ahead / 60 : 0.2) + (lk.look === 'open' ? 0.4 : 0) : 0) : evOf(j, lk.look);
       if (lk.look === 'marked') v *= 0.6;
-      v *= 1 - pCut(i, j);
-      if (!best || v > best.v) best = { j, v, look: lk.look };
+      const cut = pCut(i, j), past = markWay(pos[k][i], pos[k][j]), free = cut === 0 && !past;
+      v = v * (1 - cut) * (past && lk.look !== 'open' ? T.pastMark : 1) + (free && !P.back ? T.clearPass : 0); // DR-41: a pass nobody is in the way of is the one they like
+      if (!best || v > best.v) best = { j, v, look: lk.look, clear: free };
     }
     return best;
   };
@@ -328,13 +337,13 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // o.safe: never cut out (the pass back, an outlet); o.tip: a block read it
   function passTo(j, o = {}) {
     const k = P.off, d = 1 - k, i = P.c, a = pos[k][i].slice(), b = pos[k][j], l = dist(a, b), dt = 0.25 + l / T.passSpeed;
-    const open = lookOf(j).look === 'open';
-    const e = push('pass', { who: i, to: j, res: 'ok', len: Math.round(l), pick: o.pick, def: o.def, play: P.play, safe: !!o.safe, open, over: P.press && P.back && !isBack(k, b) });
+    const open = lookOf(j).look === 'open', way = markWay(a, b), lane = [0, 1, 2, 3, 4].filter((x) => x !== P.mk && inWay(pos[d][x], a, b, x));
+    const e = push('pass', { who: i, to: j, res: 'ok', len: Math.round(l), pick: o.pick, def: o.def, play: P.play, safe: !!o.safe, open, way, lane: lane.length, low: !open && l < 20 && !P.back, over: P.press && P.back && !isBack(k, b) });
     P.dead = false;
-    // raised hands tip a pass that is forced; one to an open player goes round them
-    if (o.tip && !open) { e.res = 'tip'; e.by = P.mk; advance(0.4); fin(e, 0.4); return loose(inCourt([a[0] + (b[0] - a[0]) * 0.3 + span(-5, 5), a[1] + (b[1] - a[1]) * 0.3 + span(-5, 5)]), d, T.tipOut, k); }
-    if (!o.safe && rng.chance(pCut(i, j))) { // cut out: the defender nearest its line has it, going the other way
-      let by = 0, bd = 1e9; for (let x = 0; x < 5; x++) { const dd = segDist(pos[d][x], a, b); if (dd < bd && x !== P.mk) { bd = dd; by = x; } }
+    // raised hands tip a pass that goes past them to a player who is not open; one that goes away from them, or to an open player, they cannot reach
+    if (o.tip && way && !open) { e.res = 'tip'; e.by = P.mk; advance(0.4); fin(e, 0.4); return loose(inCourt([a[0] + (b[0] - a[0]) * 0.3 + span(-5, 5), a[1] + (b[1] - a[1]) * 0.3 + span(-5, 5)]), d, T.tipOut, k); }
+    if (!o.safe && lane.length && rng.chance(pCut(i, j))) { // cut out: the defender in its way nearest its line has it, going the other way
+      let by = lane[0], bd = 1e9; for (const x of lane) { const dd = segDist(pos[d][x], a, b); if (dd < bd) { bd = dd; by = x; } }
       e.res = 'cut'; e.by = by; go[d][by] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; advance(dt * 0.6); clearGo(); fin(e, dt * 0.6); return turn(d, by);
     }
     // the zone is a step late to a ball swung across it
@@ -344,6 +353,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       if (z >= 0 && Math.abs(a[1] - b[1]) >= 14 && rng.chance(T.zoneLate)) P.lost[z] = now + 0.9; else P.mk = z;
     }
     advance(dt); fin(e, dt);
+    // DR-42: the ball moves faster than the defence: every pass, each defender off the ball may be late to where they should now be, more to one swung a long way and more again when the ball has just been moved
+    P.moved = now - P.passed < T.cycleSecs ? Math.min(3, P.moved + 1) : 1; P.passed = now;
+    if (!P.back) ballWatch(T.swing * clamp(l / 18, 0.4, 1.6) * P.moved);
     if (P.back && !isBack(k, pos[k][j])) crossed();
     P.drive = false; P.mis = false; ballWatch(rangeOf(b, k, q) === 'close' || rangeOf(b, k, q) === 'rim' ? 2 : 1);
   }
@@ -438,8 +450,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       const e = push('adv', { who: i, step: true }); pos[k][i] = behind; advance(0.6); fin(e, 0.6);
       return shoot(i, { ...lookOf(i), step: true });
     }
-    if (!P.back && mine + span(-0.1, 0.1) >= need) return shoot(i, lk);
-    const best = bestPass(i);
+    // DR-43: an outside shot is the last thing looked for: it has to be a better one, and it waits for any pass worth more
+    const best = bestPass(i), outside = rg === 'mid' || rg === 'three' || rg === 'deep';
+    if (!P.back && mine + span(-0.1, 0.1) >= need * (outside ? 1 + T.outside : 1) && !(outside && best && best.v > mine)) return shoot(i, lk);
     if (best && best.v > mine + T.passMargin && (P.back ? best.v > 0.6 : best.v >= need * 0.8 || rng.chance(0.25))) return passTo(best.j);
     return run(dh > 30 && !P.brk ? spot(k, SET[0][0], SET[0][1]) : hp, false);
   }
@@ -464,8 +477,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const w = {
       run: live * T.wRun * (0.6 + 0.8 * me.handle) * (dh < 20 ? 1.3 : 1) * (P.back ? 1.3 : 1),
       juke: live * T.wJuke * (0.5 + me.handle) * (P.mis ? 1.5 : 1),
-      pass: T.wPass * (0.5 + me.pass) * (best && best.look !== 'marked' ? 1.5 : 0.8) * (P.dead ? 2 : 1),
-      shoot: P.back ? 0 : eff <= T.rush ? 60 : T.wShoot * Math.max(0.03, evM - need * 0.85) * 3,
+      pass: T.wPass * (0.5 + me.pass) * (best && best.look !== 'marked' ? 1.5 : 0.8) * (best && best.clear ? 1 + T.cycle : 1) * (P.dead ? 2 : 1),
+      shoot: P.back ? 0 : T.wShoot * Math.max(0.03, evM - need * 0.85 * (rg === 'rim' || rg === 'close' ? 1 : 1 + T.outside)) * 3,
       play: live && !P.back && eff > 9 && P.plays < 2 ? T.wPlay * (i === 0 ? 1.6 : 0.5) * (early ? 2 : 1) : 0,
     };
     // DR-21: with the clock running down the shot goes up, whatever the look (one pass first, with the time for it, to somebody open)
