@@ -90,7 +90,7 @@ export function simulate(seed, opts = {}) {
   // car keeps a length behind the car ahead in the fast lane.
   const boxOf = pitBox, ENTRY = PIT.from - PIT_ROAD, EXIT = PIT.to + PIT_ROAD_OUT, OUT_LANE = Math.min(LANES, widthAhead(EXIT, 5)); // (the road out brings a car to the outermost lane that runs on past it: lane 5 where the road narrows just after)
   const forPits = (i) => wantPit[i] && !finish && st[i] === RUN && ahead(d[i], ENTRY) < 16; // (heading for the road in: it makes for lane 7)
-  const toRoadIn = (i) => forPits(i) && ((sectionAt(d[i]).kind === 'straight' && nextCorner(d[i]).dist > ahead(d[i], ENTRY)) || ahead(d[i], ENTRY) < 3.5); // (making for lane 7: on the straight to the road in, no corner between; or running wide out of the corner just before it)
+  const toRoadIn = (i) => forPits(i) && ((sectionAt(d[i]).kind === 'straight' && nextCorner(d[i]).dist > ahead(d[i], ENTRY)) || ahead(d[i], ENTRY) < 3); // (making for lane 7: on the straight to the road in, no corner between; or running wide out of the corner just before it)
   const phase = new Uint8Array(n); // (in the pits: 1 driving in, 2 in its box, 3 driving out, 4 at the end of the road out)
   const pitAhead = (i, at) => { let lim = Infinity; for (let o = 0; o < n; o++) { if (o === i || st[o] !== PITTING || phase[o] === 2) continue; const x = sd(at, pos(o)); if (x > 1e-6 || (x > -1e-6 && o < i)) lim = Math.min(lim, at + x - 1); } return lim; };
   const boxTaken = (i) => { for (let o = 0; o < n; o++) if (o !== i && st[o] === PITTING && phase[o] === 2 && o % BOXES === i % BOXES) return true; return false; };
@@ -374,7 +374,7 @@ export function simulate(seed, opts = {}) {
       if (fuel[i] <= 0 || tyre[i] <= 0) wantPit[i] = 1;
       const p0 = wrap(d[i]), p1 = p0 + moved;
       if (!finish && p0 < ENTRY - 12 && p1 >= ENTRY - 12 && !wantPit[i]) wantPit[i] = decidePit(i) ? 1 : 0; // (decided a little before the road in)
-      if (!finish && wantPit[i] && p0 < ENTRY && p1 >= ENTRY && ln[i] >= LANES - 2) { // (off at the road in, from lane 7, or 6 or 5 cutting across)
+      if (!finish && wantPit[i] && p0 < ENTRY && p1 >= ENTRY && ln[i] >= LANES - (Math.min(fuel[i] / full(T.fuelLaps) * T.fuelLaps, tyre[i] / full(T.tyreLaps) * T.tyreLaps) < 1.1 ? 3 : 2)) { // (off at the road in, from lane 7, or 6 or 5 cutting across; from 4 if it would not make another lap)
         st[i] = PITTING; phase[i] = 1; crew[i] = T.crewMin + rng.int(T.crewMax - T.crewMin + 1); pitT[i] = crew[i]; stops[i]++;
         dn[i] = d[i] + (ENTRY - p0); ln[i] = LANES; along[i] = -1; ev('pit', { car: i });
       }
