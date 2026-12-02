@@ -34,7 +34,7 @@ export const GRID_GAP = 1.5, GRID_BACK = 0.5, GRID_ROWS = 12, HOME_MIN = 18, FRO
 export const gridSpot = (k) => [-(GRID_BACK + GRID_GAP * Math.floor(k / 2)), k % 2 ? 5 : 3];
 // The pit lane: eight boxes down it, each shared by three teams (car i's: i mod 8), BOX_GAP apart, with room at
 // each end; PIT_LEN long.
-export const PIT_ROAD = 2.5, PIT_FAST = 8.05, PIT_BOX = 9.3;
+export const PIT_ROAD = 2.5, PIT_ROAD_OUT = 3.5, PIT_FAST = 8.05, PIT_BOX = 9.3; // (the road out longer than the road in: a car picks up speed down it and comes across the lanes)
 export const BOXES = 8, BOX_GAP = 1.15, BOX_END = 0.55, PIT_LEN = BOX_END * 2 + BOX_GAP * (BOXES - 1);
 // A track as laid out (in TRACKS) with its line moved forward so the whole grid stands on the straight to it (HOME_MIN
 // long at least): grid.shift increments of the straight from the line become the end of the home straight, and
@@ -61,7 +61,7 @@ function regrid(def) {
   const span = (a, b) => { const x = map(a), y = map(b); return [x, y < x - 1e-9 ? y + LAP : y]; };
   const cams = def.cameras.map((c) => { if (c.line) return c.id === 'line' ? { ...c, p: map(c.p) % LAP, cover: [c.cover[0], Math.max(c.cover[1], news[0].len + 1.5)] } : c; /* (the line's camera on down the straight after it, to the first corner) */ const [a, b] = span(c.cover[0], c.cover[1]); return { ...c, p: map(c.p) % LAP, cover: [a % LAP, b % LAP] }; }).filter((c) => c.id !== 'pits'); // (the line's own camera stands where it stood, still on the line)
   // (the pit lane on its straight, a little nearer the start of it than the end: more room to come back on)
-  const ps = news[secs.findIndex((x) => x.id === def.pit.on)], from = Math.round((ps.from + PIT_ROAD + Math.max(0.6, (ps.len - PIT_LEN - 2 * PIT_ROAD) * 0.3)) * 10) / 10, pit = { from, to: from + PIT_LEN };
+  const ps = news[secs.findIndex((x) => x.id === def.pit.on)], from = Math.round((ps.from + PIT_ROAD + Math.max(0.6, (ps.len - PIT_LEN - PIT_ROAD - PIT_ROAD_OUT) * 0.3)) * 10) / 10, pit = { from, to: from + PIT_LEN };
   cams.push(cam('pits', pit.to + 1, -1, 2.6, 1.2, from - 3, pit.to + 3));
   const out = { ...def, sections: secs, pit, cameras: cams };
   if (def.stands) out.stands = def.stands.map((x) => { if (x.line) return x; const [a, b] = span(x.from, x.to); return { ...x, from: a, to: b }; });
