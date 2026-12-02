@@ -186,3 +186,31 @@ and after.
    side has. Say if the keeper should have a colour of their own outside the six.
 10. **Where FastCar's shadows come from** (AF-4): one fixed sun a track, shadows laid on the track once, cars darkened
     by where they are. No moving sun through the race.
+
+## As built (December 2026)
+
+Built and on main, with the commit that carries each:
+
+- **Shared**: one head size against the body at every zoom and either way it faces (AN-10 – AN-13; `tests/animation.mjs`);
+  Packing's eased steps and turns through square on (AN-2, AN-5); two bodies drawn into one depth pass (AN-31) and
+  posed together in Packing (AN-30, through the existing pair poses).
+- **Packing**: AP-1 (one pass), AP-2, AP-3, AP-4.
+- **Kickball**: AK-1 (with robbed dingers: tuner `robReach`, `rob`; about 0.1 a match), AK-2, AK-3, AK-4, AK-5.
+- **DribbleHoops**: AD-1, AD-2, AD-4, AD-5, AD-6 (post moves: tuner `postMove`; about 8 a match, 57% made), AD-7 (on the
+  ball), AD-8 (tuner `breakOne`, `breakPush`; fast-break points 13.6 → 19.6 a match), AD-9 (tuner `stripOut`), AD-10. The
+  model sheet (`node tools/tv-shots.mjs model hoopers`) shows every new move.
+- **FastCar**: AF-1, AF-2, AF-4 (AF-3 was already there).
+- **Globall**: AG-1, AG-2 (tip over the bar; the rest of the keeper's set as it was), AG-3, AG-4, AG-5, AG-6, AG-7,
+  AG-8, AG-9, AG-10, AG-11, AG-12 (tuner `wingCross`, `redirect`, `bicycle`, `ownGoal`, `handBall`; crosses 1.0 → 3.6 a
+  match, goals unchanged).
+
+Not built yet:
+
+- **The run** (AN-20 – AN-28): the speed-blended run with its starts, stops, cuts, turns back and dives, and the stride
+  tied to the ground covered. Globall, Kickball and the hooper still run on their own cycles. This is the biggest piece
+  left, and AG-13, AG-14 and AK-6 wait on it.
+- **The rest of the blend** outside Packing: blending from the current pose rather than the stored one (AN-1), on the
+  rig (AN-3), feet locked through a blend (AN-4), anticipation and settle (AN-6), three variants of every repeated move
+  (AN-7), the idle laid under every pose (AN-8), and the transition bench in `tv.html` (AN-9).
+- **Packing's officials and desk**: the referee circling and dropping to the mat (AP-5), the announcers' gestures (AP-6).
+- **Globall's keeper**: punching a corner clear, smothering at feet and coming off the line (the rest of AG-2).
