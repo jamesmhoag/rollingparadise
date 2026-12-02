@@ -109,6 +109,8 @@ export const F = {
   point: pose('0,-19 0,-16 0,-9 -1,-13 -3,-10 4,-14 8,-15 1,-5 2,0 -1,-5 -1,0'),
   wave: pose('0,-19 0,-16 0,-9 -1,-14 -3,-15 3,-13 6,-14 1,-5 2,0 -1,-5 -1,0'),
   kneelRef: pose('3,-9 2,-7 0,-3 4,-5 6,-2 3,-5 5,-1 2,0 -1,0 3,0 -2,-1'),
+  refLow: pose('2,-13 1,-11 -1,-6 2,-8 3,-4 1,-8 4,-2 1,-3 2,0 -3,-3 -3,0'),
+  refFold: pose('0,-19 0,-16 0,-9 2,-13 -1,-12 -2,-13 1,-12 1,-5 2,0 -1,-5 -1,0'),
 };
 // ---------- the pair's poses: the attacker on the left facing right (mirrored when the attacker is the right packer) ----------
 // a, d: [figure pose, x, facing, and the head's facing when it differs]; front: who is drawn over the other; wig: each one's idle
@@ -260,6 +262,8 @@ export function turning(j0, j1, d0, d1, u) {
   const sq = Math.sin(Math.PI * u) * (Math.PI / 2); // (0 → square on → 0)
   return u < 0.5 ? { j: mix(j0, mirrorAt(j1), u), dir: d0, turn: sq } : { j: mix(mirrorAt(j0), j1, u), dir: d1, turn: sq };
 }
+// both packers from pair pose A to B (u: how far), each turning round where their facing changes (AN-5) → a result's j, dir, turn
+const turnPair = (A, B, u, only = [0, 1]) => { const T = [0, 1].map((i) => (only.includes(i) ? turning(A.j[i], B.j[i], A.dir[i], B.dir[i], u) : { j: mix(A.j[i], B.j[i], u), dir: (u < 0.5 ? A : B).dir[i], turn: 0 })); return { j: T.map((t) => t.j), dir: T.map((t) => t.dir), turn: T.map((t) => t.turn) }; };
 function transit(b, k) {
   if (b.kind === 'walk' || b.kind === 'move') return stepped(k, b.dur);
   if (b.kind === 'react') return stepped(Math.min(1, (k * b.dur) / 1.1), 1.1); // (recovering from a break takes a while)
@@ -271,13 +275,13 @@ function packers(b, k, sec) {
   let j;
   if (b.kind === 'walk' && b.from === 'sit') { // up off the chair, then out to the middle
     const v = placePair('corner', b.att, b.cx), s = k * b.dur, u = stepped(Math.min(1, s / 0.5), 0.5), w = stepped(Math.max(0, Math.min(1, (s - 0.5) / (b.dur - 0.5))), b.dur - 0.5);
-    j = [0, 1].map((i) => (u < 1 ? mix(from.j[i], v.j[i], u) : mix(v.j[i], to.j[i], w)));
-    return { j, front: to.front, wig: u < 1 ? ['breathe', 'breathe'] : ['walk', 'walk'], fig: u < 0.5 ? from.fig : to.fig, dir: u < 0.5 ? from.dir : to.dir };
+    const T = u < 1 ? turnPair(from, v, u) : turnPair(v, to, w);
+    return { ...T, front: to.front, wig: u < 1 ? ['breathe', 'breathe'] : ['walk', 'walk'], fig: u < 0.5 ? from.fig : to.fig };
   }
   if (b.kind === 'result') { // up off the mat beside the referee, the wrist taken, then the arm raised
     const lo = placePair('raiseLow', b.att, b.cx, b.swap), s = k * b.dur, a = stepped(Math.min(1, s / 0.6), 0.6), r = stepped(Math.max(0, Math.min(1, (s - 0.9) / 0.5)), 0.5);
-    j = [0, 1].map((i) => (a < 1 ? mix(from.j[i], lo.j[i], a) : mix(lo.j[i], to.j[i], r)));
-    return { j, front: to.front, wig: to.wig, fig: a < 0.5 ? from.fig : to.fig, dir: a < 0.5 ? from.dir : to.dir };
+    const T = a < 1 ? turnPair(from, lo, a) : turnPair(lo, to, r);
+    return { ...T, front: to.front, wig: to.wig, fig: a < 0.5 ? from.fig : to.fig };
   }
   if (b.kind === 'flex' || b.kind === 'flexback') { // the winner turns quickly; the loser trudges to the chair (or sits)
     const w = b.att, fast = stepped(Math.min(1, (k * b.dur) / 0.45), 0.45), slow = b.kind === 'flex' ? stepped(Math.min(1, (k * b.dur) / 2.8), 2.8) : stepped(Math.min(1, (k * b.dur) / 0.6), 0.6);
@@ -299,7 +303,8 @@ function packers(b, k, sec) {
     return { j, front: to.front, wig: w < 1 ? ['walk', 'walk'] : to.wig, fig: w < 1 || s < 0.5 ? v.fig : to.fig, dir, turn };
   }
   const tk = transit(b, k);
-  if (via) { const v = placePair(via, b.att, b.cxFrom ?? b.cx, b.swapFrom); j = [0, 1].map((i) => (tk < split ? mix(from.j[i], v.j[i], tk / split) : mix(v.j[i], to.j[i], (tk - split) / (1 - split))));
+  let viaT = null;
+  if (via) { const v = placePair(via, b.att, b.cxFrom ?? b.cx, b.swapFrom); viaT = tk < split ? turnPair(from, v, tk / split) : turnPair(v, to, (tk - split) / (1 - split)); j = viaT.j;
     // an escape that changes sides goes up and over the attacker on the way across
     if (fought && b.swap !== b.swapFrom && tk > split) { const d = 1 - b.att, u = (tk - split) / (1 - split); j[d] = j[d].map(([x, y]) => [x, y - Math.sin(Math.PI * u) * 9]); }
   }
@@ -310,6 +315,7 @@ function packers(b, k, sec) {
     const s = k * b.dur;
     if (s > 0.35 && s < b.dur - 0.25) return { j, front: to.front, wig: [0, 1].map((i) => RESETS[Math.floor(hash(Math.round(b.t * 10) * 3 + i) * RESETS.length)]), fig: to.fig, dir, turn, wrap: to.wrap };
   }
+  if (viaT) for (const i of [0, 1]) { dir[i] = viaT.dir[i]; turn[i] = viaT.turn[i]; }
   if (!via) for (const i of [0, 1]) if (from.dir[i] !== to.dir[i]) { const T = turning(from.j[i], to.j[i], from.dir[i], to.dir[i], tk); j[i] = T.j; dir[i] = T.dir; turn[i] = T.turn; }
   return { j, front: late ? to.front : from.front, wig: walking ? ['walk', 'walk'] : tk < 1 ? ['breathe', 'breathe'] : to.wig, fig: late ? to.fig : from.fig, dir, turn, wrap: late ? to.wrap : from.wrap };
 }
@@ -329,10 +335,10 @@ export function breakOut(b, k, from, to) {
   if (tk < held) {
     let n = 0; while (n < times.length - 1 && times[n + 1] <= tk) n++;
     const A = frames[n], Bf = frames[Math.min(n + 1, frames.length - 1)], u = n + 1 < times.length ? Math.min(1, (tk - times[n]) / (times[n + 1] - times[n])) : 1, P = u < 0.5 ? A : Bf;
-    return { j: [0, 1].map((i) => mix(A.j[i], Bf.j[i], u)), front: P.front, wig: Bf.wig, fig: P.fig, dir: P.dir, wrap: P.wrap };
+    return { ...turnPair(A, Bf, u), front: P.front, wig: Bf.wig, fig: P.fig, wrap: P.wrap };
   }
   const last = vias.at(-1), u = (tk - held) / (1 - held), j = [], fig = [], dir = [];
-  j[a] = mix(last.j[a], to.j[a], u); fig[a] = u < 0.5 ? last.fig[a] : to.fig[a]; dir[a] = u < 0.5 ? last.dir[a] : to.dir[a];
+  const turn = [0, 0], TA = turning(last.j[a], to.j[a], last.dir[a], to.dir[a], u); j[a] = TA.j; dir[a] = TA.dir; turn[a] = TA.turn; fig[a] = u < 0.5 ? last.fig[a] : to.fig[a];
   const lying = F[last.fig[d]][HIP][1] > -5, x0 = last.j[d][HIP][0], x1 = to.j[d][HIP][0], way = Math.sign(x1 - x0) || to.dir[d];
   fig[d] = u < 0.5 ? last.fig[d] : to.fig[d]; dir[d] = u < 0.5 ? last.dir[d] : to.dir[d];
   if (lying) { // tucked (to 0.2), rolled along the mat (to 0.8), and up (to the end)
@@ -342,9 +348,10 @@ export function breakOut(b, k, from, to) {
     else j[d] = mix(ball(x1, 0), to.j[d], (u - 0.8) / 0.2);
   } else {
     const across = b.swap !== b.swapFrom, up = OVER_SHOULDER.has(e.hold) ? 9 : across ? -3 : 0; // (over the top, or ducking under)
-    j[d] = mix(last.j[d], to.j[d], u).map(([x, y]) => [x, y - Math.sin(Math.PI * u) * up]);
+    const TD = turning(last.j[d], to.j[d], last.dir[d], to.dir[d], u); dir[d] = TD.dir; turn[d] = TD.turn; // (round as they go, never flipped)
+    j[d] = TD.j.map(([x, y]) => [x, y - Math.sin(Math.PI * u) * up]);
   }
-  return { j, front: to.front, wig: u < 1 ? ['breathe', 'breathe'] : to.wig, fig, dir, wrap: null };
+  return { j, front: to.front, wig: u < 1 ? ['breathe', 'breathe'] : to.wig, fig, dir, turn, wrap: null };
 }
 
 // ---------- the people of the mat, as athletes ----------
@@ -405,13 +412,21 @@ function referee(scr, b, k, sec, hype, animal, wrist, cam) {
   // the start: an arm up, then swept down between them; a signal held up, then back to watching
   let sig = b.ref; if (sig === 'start') sig = k < 0.5 ? 'points' : 'start';
   if ((sig === 'takedown' || sig === 'escape' || sig === 'danger') && k > 0.85) sig = 'watch';
-  const dir = m < 1 ? d0 : d1, j = idle(place(F[REF_POSE[sig] || 'watch'], Math.round(x), Math.round(y), dir, Z), REF_WIG[sig] || 'breathe', sec, 1.3, hype);
+  // AP-5 never a swap: each signal eased in from watching over a quarter second and, once given, eased back; while
+  // watching, one of several ways of it (bent with hands on knees, low with a hand down, upright with arms folded), and
+  // stepping round the pair to keep a view; a change of side is a turn, not a flip
+  const pName = REF_POSE[sig] || 'watch', watching = pName === 'watch' || pName === 'rest', s0 = k * b.dur;
+  const wv = ['watch', 'refLow', 'refFold'][Math.floor(hash(Math.round(b.t * 10) + 7) * 3)], base = F[watching ? (pName === 'rest' ? 'rest' : wv) : 'watch'];
+  const inW = watching ? 1 : ease(Math.min(1, s0 / 0.25)), body = watching ? base : mix(base, F[pName], inW);
+  const circ = watching && b.kind !== 'pre' ? Math.sin(sec * 0.45 + b.t) * 7 : 0, xc = Math.round(x + circ);
+  const T = turning(place(body, xc, Math.round(y), d0, Z), place(body, xc, Math.round(y), d1, Z), d0, d1, d0 === d1 ? 1 : m), dir = T.dir;
+  const j = idle(T.j, REF_WIG[sig] || 'breathe', sec, 1.3, hype);
   // pointing at who scored: the attacker's side
   if (sig === 'takedown' || sig === 'danger' || sig === 'points' && b.w != null) { const toward = (b.w === 0) === (x > MID + b.cx) ? -1 : 1; if (toward !== dir) for (const i of [EF, HF]) j[i][0] = j[NECK][0] + (j[NECK][0] - j[i][0]); }
   // the raise: the winner's wrist in the referee's hand, low and then up with it
   if (wrist && b.kind === 'result' && k * b.dur > 0.6) { j[HF] = [wrist[0], wrist[1] + 1]; j[EF] = [(j[NECK][0] + wrist[0]) / 2, Math.min(j[NECK][1] + 2, (j[NECK][1] + wrist[1]) / 2)]; }
   // three-quarters on to the camera, so both arms show in a call
-  const fj = person(scr, snap(j), Math.round(y), dir, REF_LOOK, animal, REF_POSE[sig], sec, cam, { turn: 0.6, build: BUILDS.kickball });
+  const fj = person(scr, snap(j), Math.round(y), dir, REF_LOOK, animal, REF_POSE[sig], sec, cam, { turn: 0.6 + T.turn, build: BUILDS.kickball });
   // fingers up for the points
   if ((sig === 'takedown' || sig === 'danger' || sig === 'escape' || sig === 'points') && b.pts) for (let i = 0; i < Math.min(4, b.pts); i++) scr.set(fj[HF][0] - 1 + i, fj[HF][1] - 2 - (i % 2), W);
   scr.rect(fj[HF][0] - 1, fj[HF][1], 2, 1, E); // (the wristband)
@@ -869,9 +884,22 @@ export function anchors(scr, s, sec, cast, label, labelY = 86) {
     const [nx0, ny0] = j[NECK];
     j[EF] = [nx0 - dir * 10, ny0 + 12]; j[HF] = [nx0 - dir * 4, ny0 + 22];
     j[EB] = [nx0 + dir * 8, ny0 + 13]; j[HB] = [nx0 + dir * 15, ny0 + 20];
-    if (on) { j[HB][0] += Math.round(wave(sec, 5, i) * 3) * dir; j[HB][1] += Math.round(wave(sec, 3.7, i)) * 3 - 2; j[EB][1] += Math.round(wave(sec, 3.7, i)); }
-    else j[HF][0] += Math.round(wave(sec, 2.1, i)) * dir; // (the listener's near hand taps the desk)
-    shift(j, [HEAD], 0, on ? Math.round(wave(sec, 7, i)) : wave(sec, 1.2, i) > 0.7 ? 1 : 0); // (talking, or nodding along)
+    // AP-6 each line its own gesture, eased in at its start and out at its end: the talker points across at the screen
+    // behind, opens both hands, counts a point off with a hand up, chops the desk, or just talks with the inner hand; the
+    // listener nods, leans back laughing, leans in on the desk, or turns to the camera
+    const seg = Math.floor(s / 3.2), f = (s / 3.2) % 1, w = ease(Math.min(1, f / 0.14, (1 - f) / 0.14)), g = Math.floor(hash(seg * 5 + i * 17) * 5), lean = (dx) => shift(j, [HEAD, NECK, EB, HB, EF, HF], Math.round(dx * dir * w), 0);
+    if (on) {
+      j[HB][0] += Math.round(wave(sec, 5, i) * 2) * dir; j[HB][1] += Math.round(wave(sec, 3.7, i) * 2) - 1;
+      if (g === 0) { j[HB][0] += Math.round(10 * w) * dir; j[HB][1] -= Math.round(12 * w); j[EB][1] -= Math.round(5 * w); } // (pointing to the screen)
+      else if (g === 1) { j[HB][0] += Math.round(4 * w) * dir; j[HB][1] -= Math.round(5 * w); j[HF][0] -= Math.round(5 * w) * dir; j[HF][1] -= Math.round(6 * w); } // (both hands open)
+      else if (g === 2) { j[HB][1] -= Math.round(14 * w); j[EB][1] -= Math.round(6 * w); } // (a hand up, counting it off)
+      else if (g === 3) { j[HB][1] += Math.round((Math.abs(wave(sec, 2.6, i)) * 4 - 3) * w); lean(1); } // (chopping the desk)
+    } else {
+      j[HF][0] += Math.round(wave(sec, 2.1, i)) * dir; // (the near hand taps the desk)
+      if (g === 1) { lean(-2); shift(j, [HEAD], 0, -Math.round(w)); } // (leaning back, laughing)
+      else if (g === 2) lean(2); // (leaning in on the desk)
+    }
+    shift(j, [HEAD], 0, on ? Math.round(wave(sec, 7, i)) : g === 0 && wave(sec, 2.4, i) > 0.3 ? 1 : 0); // (talking, or nodding along)
     const fj = snap(j);
     const [nx, ny] = fj[NECK], collar = (c) => { scr.rect(nx - 4, ny + 1, 9, 4, c); }; // (drawn under the head: the head sits in the collar)
     figure(scr, fj, ANNC, 3, [], true, { kind: 'three', dir, open: true }); collar(W); scr.rect(nx - 4, ny + 4, 9, 1, H); scr.rect(nx - 1, ny + 3, 3, 9, E); scr.rect(nx + 1, ny + 3, 1, 9, S); scr.line(nx - 5, ny + 2, nx - 2, ny + 11, S, 1); scr.line(nx + 5, ny + 2, nx + 2, ny + 11, S, 1); // (the collar, the tie, the jacket's lapels) // (no head of the body's own: the animal's goes on below)
