@@ -19,7 +19,8 @@ import { TUNING } from '../content/tuning.js';
 import { ANIMALS } from '../content/packers.js';
 import { clamp, RNG } from '../util.js';
 import { adReel, aired, teamsOf } from './teamgame.js';
-import { wrapUp, sampleChances, scriptBet } from './packing.js';
+import { wrapUp, sampleChances, scriptBet, calibrated } from './packing.js';
+import { CALIBRATION } from '../content/calibration.js';
 
 const H = () => TUNING.dribblehoops;
 export const LEN = 94, WID = 50, RIM = 5.25, ARC = 23.75, CORNER = 22, PAINT_W = 16, PAINT_L = 19, FT_LINE = 13.75;
@@ -616,7 +617,9 @@ export const DH_MARKETS = ['win', 'by6', 'by12'];
 const marginOf = (market) => (market === 'by6' ? H().byLow ?? 6 : H().byHigh ?? 12); // (the tuned margins)
 export const hoopHit = (m, pick, market = 'win') => (market === 'win' ? m.winner === pick : m.score[pick] - m.score[1 - pick] >= marginOf(market));
 // The match a bet will watch: the one the seed plays (lite: without where everyone stood, for a match nobody watches).
-export function script(seed, field, lite = false) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, teams, lite)); }
+// the strengths a side priced at p is played at (BK-1): calibrated, so it wins about p of the time
+export const strengthsFor = calibrated(CALIBRATION.dribblehoops);
+export function script(seed, field, lite = false) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, teams, lite), strengthsFor); }
 export const hoopChances = (s, seed = 1, N = 40, teams = [0, 1]) => sampleChances((sd, st) => simulate(sd, st, teams, true), hoopHit, DH_MARKETS, s, seed, N, 0x7f4a7c15);
 
 // ---------- the broadcast ----------

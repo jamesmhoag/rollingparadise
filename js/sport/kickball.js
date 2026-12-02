@@ -26,7 +26,8 @@
 // broadcast() lays a match out as timed beats for the screen.
 import { RNG, clamp } from '../util.js';
 import { TUNING } from '../content/tuning.js';
-import { sampleChances, scriptBet, wrapUp } from './packing.js';
+import { sampleChances, scriptBet, wrapUp, calibrated } from './packing.js';
+import { CALIBRATION } from '../content/calibration.js';
 import { teamsOf, adReel, aired } from './teamgame.js';
 import { ANIMALS } from '../content/packers.js';
 import { TEAMS, ORDER } from '../content/teams.js';
@@ -442,7 +443,9 @@ export function kickHit(m, pick, market = 'win') {
 }
 // The match a bet will watch: whether the bet comes in is drawn from its real chance, then the first match from the
 // seed's line that agrees, so the screen and the ticket agree (as Globall's).
-export function script(seed, field) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, teams)); }
+// the strengths a side priced at p is played at (BK-1): calibrated, so it wins about p of the time
+export const strengthsFor = calibrated(CALIBRATION.kickball);
+export function script(seed, field) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, teams), strengthsFor); }
 // each side's chance of landing each bet at strengths s, by sampling matches → [{ win, runs2, runs5 }, …]
 export const kickChances = (s, seed = 1, N = 160, teams = [0, 1]) => sampleChances((sd, st) => simulate(sd, st, teams), kickHit, KB_MARKETS, s, seed, N, 0x9e3779b1);
 

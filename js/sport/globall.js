@@ -16,7 +16,8 @@
 // that agrees with the bet drawn from the odds; broadcast() lays a match out as timed beats for the screen.
 import { RNG, clamp } from '../util.js';
 import { TUNING } from '../content/tuning.js';
-import { sampleChances, crew, scriptBet } from './packing.js';
+import { sampleChances, crew, scriptBet, calibrated } from './packing.js';
+import { CALIBRATION } from '../content/calibration.js';
 import { CLUBS } from '../content/clubs.js';
 
 const G = () => TUNING.globall;
@@ -534,7 +535,9 @@ export function globHit(m, pick, market = 'win') {
 // The match a bet will watch: whether the bet comes in is drawn from its real chance (field[pick].mk[market].real; with
 // no bet, the first club's chance to win), then the first match from the seed's line that agrees, so the screen and the
 // ticket agree.
-export const script = (seed, field) => { const f = formationsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, f)); };
+// the strengths a side priced at p is played at (BK-1): calibrated, so it wins about p of the time
+export const strengthsFor = calibrated(CALIBRATION.globall);
+export const script = (seed, field) => { const f = formationsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, f), strengthsFor); };
 // each club's chance of landing each bet at strengths s, by sampling matches between them → [{ win, reg, by2 }, …]
 export const globChances = (s, seed = 1, N = 240) => sampleChances(simulate, globHit, GL_MARKETS, s, seed, N, 0x9e3779b1);
 

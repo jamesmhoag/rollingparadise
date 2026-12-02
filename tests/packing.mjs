@@ -186,16 +186,16 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   delete globalThis.localStorage; }
 
 // PK-5: the odds follow the streaks (the better streak is the favourite, a wider gap a longer price); level streaks fall
-// back to the records, more gently; the real chance is a coin flip by default
+// back to the records, more gently; the real chance is the price by default
 { const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const put = (o) => mem.set('rollingparadise.packers.v1', JSON.stringify(o));
   put({ 'Midnight': { s: 4 }, 'Big Eyes': { s: -3 }, 'Red Ace': { s: 1 } });
   const far = R.packingPrice('Midnight', 'Big Eyes'), near = R.packingPrice('Midnight', 'Red Ace');
-  ok(far > near && near > 0.5 && R.packingPrice('Big Eyes', 'Midnight') < 0.5, `PK-5 the better streak is the favourite, the wider gap the longer price (${far.toFixed(2)} > ${near.toFixed(2)})`);
+  ok(far >= near && near > 0.5 && far <= TUNING.book.bandHi + 1e-9 && R.packingPrice('Big Eyes', 'Midnight') < 0.5, `PK-5 the better streak is the favourite, the wider gap the longer price, inside the Book's band (${far.toFixed(2)} >= ${near.toFixed(2)})`);
   put({ 'Codfather': { s: 2 }, 'Cold Streak': { s: 2 } });
   const rec = R.packingPrice('Codfather', 'Cold Streak'); ok(rec > 0.5 && rec - 0.5 <= TUNING.packing.recordEdge + 1e-9, `PK-5 level streaks: the better record, gently (${rec.toFixed(2)})`);
-  ok(R.packingChance(0.85) === 0.5, 'PK-5 by default the real chance is a coin flip, whatever the price');
-  withRules({ trueOdds: 1 }, () => ok(R.packingChance(0.85) === 0.85, 'PK-5 trueOdds 1: packers win as often as priced'));
+  ok(R.packingChance(0.7) === 0.7, 'PK-5 by default packers win as often as priced (docs/BOOK.md BK-1)');
+  withRules({ trueOdds: 0 }, () => ok(R.packingChance(0.7) === 0.5, 'PK-5 trueOdds 0: a coin flip, whatever the price'));
   // a win and a loss move the streaks: a winner on a losing run starts again at +1
   const run = R.newRun('hustler', 'standard', 91); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 100000; put({});
   const ev = run.fs.book.events.find((e) => e.sport === 'packing');

@@ -14,6 +14,7 @@
 // simulate() plays a match from a seed; script() finds the match that ends with the winner drawn from the odds;
 // broadcast() lays a match out as timed beats for the screen and frame() reads it at a moment.
 import { RNG, clamp } from '../util.js';
+import { CALIBRATION } from '../content/calibration.js';
 import { TUNING } from '../content/tuning.js';
 import { ANIMALS } from '../content/packers.js';
 
@@ -124,8 +125,19 @@ export const packChances = (s, seed = 1, N = 300) => sampleChances(simulate, pac
 // The match a bet will watch: the one the seed plays, between the two as strong as their real chances make them. Nothing
 // is drawn first and nothing is steered: the tickets are on, the match is played, and the result is the result.
 // (also a team game's, Globall's and Kickball's: sim(seed, strengths) plays one)
-export function scriptBet(seed, field, sim) { return firstOnLine(seed, field.map((x) => strengthOf(x.win ?? x.p)), sim, () => true, 1); }
-export const script = (seed, field) => scriptBet(seed, field, simulate);
+export function scriptBet(seed, field, sim, str = null) { return firstOnLine(seed, str ? str(field[0].win ?? field[0].p) : field.map((x) => strengthOf(x.win ?? x.p)), sim, () => true, 1); }
+// A two-sided team game's strengths for the first side's chance p, calibrated (content/calibration.js, docs/BOOK.md
+// BK-1): the first side at the strength that wins p of the time over the league's pairings, the other at the opposite.
+// table: [[how often the first side wins, its strength] …], rising. → (p) → [s, −s]
+export const calibrated = (table) => (p) => {
+  if (!table?.length) { const s = clamp((p - 0.5) * 2, -1, 1); return [s, -s]; }
+  const q = clamp(p, table[0][0], table.at(-1)[0]); let i = 1; while (i < table.length - 1 && table[i][0] < q) i++;
+  const [p0, s0] = table[i - 1], [p1, s1] = table[i], s = p1 > p0 ? s0 + ((q - p0) / (p1 - p0)) * (s1 - s0) : (s0 + s1) / 2;
+  return [s, -s];
+};
+// the strengths a packer priced at p is played at (docs/BOOK.md BK-1): calibrated, so they win about p of the time
+export const strengthsFor = (p) => calibrated(CALIBRATION.packing)(p);
+export const script = (seed, field) => scriptBet(seed, field, simulate, strengthsFor);
 // the end of a team game's broadcast (Globall's and Kickball's): the winners, then the result card; and the whole of it
 // at its pace
 export function wrapUp(add, beats, pace, winner, call) {

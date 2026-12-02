@@ -160,7 +160,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
 // KS-4: the odds lean to form and the records; by default the match is a coin flip
 { const hot = TEAMS.find((c) => c.form === 2), cold = TEAMS.find((c) => c.form === -2);
   ok(R.kickballPrice(hot.name, cold.name) > 0.6 && R.kickballPrice(cold.name, hot.name) < 0.4, 'KS-4 the odds lean to the team in form');
-  ok(T.trueOdds === 0 && R.kickballChance(0.8) === 0.5, 'KS-4 by default every match is a coin flip'); }
+  ok(T.trueOdds === 1 && R.kickballChance(0.7) === 0.7, 'KS-4 by default a side wins as often as priced (docs/BOOK.md BK-1)'); }
 // KC-3, KC-4: a settled match counts for both teams, and the league plays too
 { const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const run = R.newRun('hustler', 'standard', 52); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 1e7;
