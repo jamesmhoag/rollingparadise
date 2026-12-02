@@ -140,8 +140,9 @@ export const strengthsFor = (p) => calibrated(CALIBRATION.packing)(p);
 export const script = (seed, field) => scriptBet(seed, field, simulate, strengthsFor);
 // the end of a team game's broadcast (Globall's and Kickball's): the winners, then the result card; and the whole of it
 // at its pace
-export function wrapUp(add, beats, pace, winner, call) {
-  add('final', 5.5, { scene: 'final', team: winner, hype: 1, cheer: winner, call });
+// (a home win is a bigger celebration, PO-3: the team and the fans stay at it longer; home: the side at home)
+export function wrapUp(add, beats, pace, winner, call, home = null) {
+  add('final', winner === home ? 8.5 : 5.5, { scene: 'final', team: winner, hype: 1, cheer: winner, call, home: winner === home });
   add('result', 4.5, { scene: 'card', card: 'result', team: winner, hype: 0.8, cheer: winner });
   for (const b of beats) { b.t /= pace; b.dur /= pace; }
 }

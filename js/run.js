@@ -8,7 +8,7 @@ import { forgePlan, castOut, castFaces, dyePrice } from './forge.js';
 import { t as tx } from './text.js';
 import { script as scriptPacking, packChances, packHit, PACK_MARKETS, strengthsFor } from './sport/packing.js';
 import * as FC from './sport/fastcar.js';
-import { statsOf as sheetOf } from './sport/stats.js';
+import { statsOf as sheetOf, addSeason, keyPlayers as keyOf } from './sport/stats.js';
 import * as GL from './sport/globall.js';
 import { CLUBS } from './content/clubs.js';
 import * as KB from './sport/kickball.js';
@@ -683,14 +683,14 @@ function league(key, list, tune, G, markets, [pf, pd]) {
     const go = rng.shuffle(list.filter((x) => !played.includes(x.name))); if (go.length % 2) go.pop();
     for (let i = 0; i < go.length; i += 2) {
       const [a, b] = [go[i].name, go[i + 1].name], p = chance(price(a, b)), m = G.play(rng.int(2 ** 31), [go[i], go[i + 1]].map((x, k) => ({ name: x.name, [G.as]: list.indexOf(x), p: k ? 1 - p : p })));
-      record([a, b], m.score, m.winner, all, false);
+      record([a, b], m.score, m.winner, all, false); if (G.id) seasonGame(G.id, [a, b], m, [list.indexOf(go[i]), list.indexOf(go[i + 1])]);
     }
     keep(all);
     return go.length / 2;
   };
   return { stats, price, chance, field, record, day };
 }
-const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { strengthsFor: GL.strengthsFor, chances: GL.globChances, play: GL.script, as: 'club' }, GL.GL_MARKETS, [6271, 92821]);
+const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { id: 'globall', strengthsFor: GL.strengthsFor, chances: GL.globChances, play: GL.script, as: 'club' }, GL.GL_MARKETS, [6271, 92821]);
 export const clubStats = GLL.stats, globallPrice = GLL.price, globallChance = GLL.chance, clubDay = GLL.day;
 export const clubRecord = (name) => { const st = clubStats(name); return [st.w, st.l]; };
 // a side's home and road records (HA-1), by sport: [home won, home lost, road won, road lost]
@@ -699,15 +699,25 @@ export const homeAway = (sport, name) => { const st = (sport === 'globall' ? clu
 // sheet is read off its broadcast's moments, ui/channels/highlights.js)
 export const statsOf = (ev) => (ev?.done && ev.match ? sheetOf(ev.sport, ev.match, { clubs: ev.field.map((x) => x.club), names: ev.field.map((x) => x.name) }) : null);
 export const mvpOf = (ev) => statsOf(ev)?.mvp || null;
+// Players' season stats (ST-7): every game played since, yours and the league's, kept in this browser across runs
+const SEASON_KEY = 'rollingparadise.season.v1';
+export const season = () => { try { return JSON.parse(store()?.getItem(SEASON_KEY) || '{}'); } catch { return {}; } };
+export function seasonGame(sport, names, match, idx = null) {
+  if (!store() || !['globall', 'kickball', 'dribblehoops'].includes(sport)) return;
+  const sheet = sheetOf(sport, match, { clubs: idx }); if (!sheet) return;
+  try { store().setItem(SEASON_KEY, JSON.stringify(addSeason(season(), sport, names, sheet))); } catch { /* storage unavailable */ }
+}
+// a side's key players this season, best first ({ name, num, gp, say }), for the pregame and the desk
+export const keyPlayers = (sport, team, n = 2) => keyOf(season(), sport, team, n);
 // the home side of a game on the wall (its index), or null (a race, a bout)
 export const homeOf = (ev) => { const i = ev?.field?.findIndex((x) => x.home); return i >= 0 ? i : null; };
 const globallField = (rng) => GLL.field(rng, 'club'), recordClubs = GLL.record;
-const KBL = league('rollingparadise.teams.v1', TEAMS, () => D.TUNING.kickball, { home: 1, strengthsFor: KB.strengthsFor, chances: KB.kickChances, play: KB.script, as: 'team' }, KB.KB_MARKETS, [5449, 81611]);
+const KBL = league('rollingparadise.teams.v1', TEAMS, () => D.TUNING.kickball, { id: 'kickball', home: 1, strengthsFor: KB.strengthsFor, chances: KB.kickChances, play: KB.script, as: 'team' }, KB.KB_MARKETS, [5449, 81611]);
 export const teamStats = KBL.stats, kickballPrice = KBL.price, kickballChance = KBL.chance, teamDay = KBL.day;
 export const teamRecord = (name) => { const st = teamStats(name); return [st.w, st.l]; };
 const kickballField = (rng) => KBL.field(rng, 'team');
 // DribbleHoops' league (docs/DRIBBLEHOOPS.md, DC-5, DS-4): twelve teams of its own; a match nobody watches is played without keeping where everyone stood
-const DHL = league('rollingparadise.hoops.v1', HOOPS, () => D.TUNING.dribblehoops, { strengthsFor: DH.strengthsFor, chances: DH.hoopChances, play: (seed, field) => DH.script(seed, field, true), as: 'team' }, DH.DH_MARKETS, [4409, 70123]);
+const DHL = league('rollingparadise.hoops.v1', HOOPS, () => D.TUNING.dribblehoops, { id: 'dribblehoops', strengthsFor: DH.strengthsFor, chances: DH.hoopChances, play: (seed, field) => DH.script(seed, field, true), as: 'team' }, DH.DH_MARKETS, [4409, 70123]);
 export const hoopStats = DHL.stats, hoopsPrice = DHL.price, hoopsChance = DHL.chance, hoopDay = DHL.day;
 export const hoopRecord = (name) => { const st = hoopStats(name); return [st.w, st.l]; };
 const hoopsField = (rng) => DHL.field(rng, 'team');
@@ -934,6 +944,7 @@ export function finishGame(run, ev) {
   if (ev.sport === 'packing') { recordMatch(ev.field, winner); leagueDay(run, ev.field.map((x) => x.name), ev.key); } // (and the rest of the league wrestles today too)
   if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order);
   if (ev.sport === 'beast' && ev.match) { recordBeasts(ev.card.runners, ev.match.order); beastDay(run, ev.card, ev.key); } // (and the undercard is run too)
+  if (['globall', 'kickball', 'dribblehoops'].includes(ev.sport) && ev.match) seasonGame(ev.sport, ev.field.map((x) => x.name), ev.match, ev.field.map((x) => x.club ?? x.team)); // (ST-7)
   if (ev.sport === 'globall' && ev.match) { recordClubs(ev.field.map((x) => x.name), ev.match.score, winner); clubDay(run, ev.field.map((x) => x.name), ev.key); }
   if (ev.sport === 'kickball' && ev.match) { KBL.record(ev.field.map((x) => x.name), ev.match.score, winner); teamDay(run, ev.field.map((x) => x.name), ev.key); }
   if (ev.sport === 'dribblehoops' && ev.match) { DHL.record(ev.field.map((x) => x.name), ev.match.score, winner); hoopDay(run, ev.field.map((x) => x.name), ev.key); }

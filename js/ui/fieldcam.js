@@ -42,7 +42,11 @@ export function stood(scr, c, x, z, heading, unit, pose, look, o = {}) {
 // (false), on their feet (true, or 'up'), 'wave' (an arm up, swung from side to side: to put off a shooter) or 'jeer'
 // (both arms out, rocking: a call they do not like). Each is a head and shoulders in their row, the dark of the stand
 // between them. rough (0 … 1): how uneven the stand is (rows that do not line up, empty seats), so no pattern shows.
+// the crowd leaving after the game (PO-2): this share of the seats empty, the edges first; set by the channel being drawn
+let LEAVE = 0;
+export const setLeaving = (x) => { LEAVE = Math.max(0, Math.min(1, x || 0)); };
 export function crowd(along, h, far, px, py, light, lively, sec, rough = 0) {
+  if (LEAVE > 0 && hash(Math.floor(along / 0.85) * 37 + Math.floor(h / 0.95) * 131 + 11) < LEAVE * (0.6 + 0.4 * Math.min(1, Math.abs(along) / 60))) return far ? K : S; // (an empty seat)
   if (far) { const r = hash(px * 7 + py * 131 + Math.floor(along / 3)); return r < 0.5 ? K : r < 0.82 ? S : r < 0.95 ? M : light ? H : E; }
   const row = Math.floor(h / 0.95), a = along / 0.85 + (rough ? hash(row * 71 + 3) * 3 : (row % 2) * 0.5), col = Math.floor(a), r = hash(row * 613 + col * 31 + 5);
   if (rough && hash(row * 97 + col * 13 + 1) < rough * 0.22) return K; // (rough: rows that do not line up, empty seats, nobody quite in the middle of theirs)

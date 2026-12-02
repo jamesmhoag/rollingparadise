@@ -43,5 +43,28 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   ok(a.px.some((v, i) => v !== b.px[i]), 'DK-1 something on the wall is always moving');
   const c = screen(TV_W, TV_H); ok(inset(c, (s) => s.rect(0, 0, TV_W, TV_H, 0), 0, 10, 10, 40, 30) && c.px[20 * TV_W + 20] === 0, 'DK-3 a picture of the game drawn small on the big screen'); }
 
+// ST-7: players' season stats add up over every game played (the league's and yours), and name a side's key players
+{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const run = R.newRun('hustler', 'standard', 41); run.phase = 'floor'; R.enterFloor(run, 1);
+  const S = R.season(), teams = Object.keys(S.globall || {});
+  ok(['globall', 'kickball', 'dribblehoops'].every((sp) => Object.keys(S[sp] || {}).length >= 10), 'ST-7 the league\'s games count toward every side\'s season');
+  const key = R.keyPlayers('globall', teams[0], 2); ok(key.length === 2 && key[0].say && key[0].gp >= 1, 'ST-7 a side\'s key players, with their season');
+  const g0 = Object.values(S.globall[teams[0]]).reduce((n, x) => n + x.goals, 0); R.enterFloor(run, 2); const g1 = Object.values(R.season().globall[teams[0]]).reduce((n, x) => n + x.goals, 0);
+  ok(g1 >= g0, 'ST-7 the season only grows'); delete globalThis.localStorage; }
+// PG-3 … PG-5: key players warming up (close up), the last game each side played, the anthem
+{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const { run, ev } = game('globall', 9), ch = liveGame(ev, { name: 'Globall' }, run);
+  const scr = screen(TV_W, TV_H); let threw = null; try { for (let s = 0; s < ch.pregame; s += 1.3) ch.draw(scr, s); } catch (e) { threw = e.message; }
+  ok(!threw && ch.pregame > 30, `PG-3 PG-4 PG-5 the pregame runs its key players, last games and anthem (${Math.round(ch.pregame)}s)${threw ? ` ${threw}` : ''}`);
+  delete globalThis.localStorage; }
+// ST-5, ST-6: the races' sheets: laps led, cautions, pit stops, fastest lap; the time, margins and quarters
+{ for (const sport of ['fastcar', 'beast']) { const { run, ev } = game(sport, 4); R.resolveBets(run); const show = postShow(recOf(ev), [], 5), st = show.segs.find((x) => x.kind === 'stats');
+    ok(!!st, `ST-5 ST-6 ${sport}: a stats sheet after the race`); } }
+// PO-1, PO-2: the camera holds back first; the crowd leaves
+{ const { setLeaving, crowd } = await import('../js/ui/fieldcam.js'); let empty0 = 0, empty1 = 0;
+  for (let a = 0; a < 200; a++) { if (crowd(a, 2, false, a, 2, true, () => false, 1) === 2) empty0++; }
+  setLeaving(0.7); for (let a = 0; a < 200; a++) { if (crowd(a, 2, false, a, 2, true, () => false, 1) === 2) empty1++; } setLeaving(0);
+  ok(empty1 > empty0 + 40, `PO-2 the stands empty as the crowd leaves (${empty0} → ${empty1} empty seats)`); }
+
 if (fails.length) { for (const f of fails) console.log('FAIL', f); process.exit(1); }
 console.log('ok, the broadcast round a game: the desk\'s screens, the pregame, the stats sheet and the player of the game');

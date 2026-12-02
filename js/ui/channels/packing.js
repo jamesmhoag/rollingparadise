@@ -475,6 +475,12 @@ export function headFor(animal, j, dir, fig, sec = 0, big = 1) {
 export const hash = (n) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; return ((Math.imul(x, 0xc2b2ae35) ^ (x >>> 16)) >>> 0) / 4294967296; };
 export const animalAt = (r) => ANIMALS[Math.floor(r * ANIMALS.length) % ANIMALS.length];
 // a small head in the crowd, facing left or right (outlined when it is near the camera)
+// an animal's head drawn big (each pixel a square of side k), outlined: a player's close-up (docs/BOOKIE.md, DK-4)
+export function bigHead(scr, x, y, animal, k = 3, dir = 1) {
+  const px = pixelsOf(animal);
+  for (const [dx, dy, c] of px) if (c !== K) scr.rect(x + dx * dir * k - 1, y + dy * k - 1, k + 2, k + 2, K);
+  for (const [dx, dy, c] of px) scr.rect(x + dx * dir * k, y + dy * k, k, k, c);
+}
 export function crowdHead(scr, x, y, animal, dir, scale, outline) {
   const px = pixelsOf(animal, scale);
   if (outline) for (const [dx, dy, c] of px) if (c !== K) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(x + dx * dir + ox, y + dy + oy, K);

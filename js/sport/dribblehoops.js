@@ -743,7 +743,7 @@ export function broadcast(m) {
       if (secs >= 2) over = { i, until: j - 1, t0: null, dur: 0 };
     }
   }
-  wrapUp(add, beats, pace, m.winner, { key: 'tv.dh.call.wins', team: m.winner });
+  wrapUp(add, beats, pace, m.winner, { key: 'tv.dh.call.wins', team: m.winner }, 0);
   for (const b of beats) if (b.rp && !b.rp.scaled) { b.rp.scaled = true; b.rp.t0 /= pace; b.rp.dur /= pace; }
   return aired(beats, t, finale, pace, m, cast, clips);
 }

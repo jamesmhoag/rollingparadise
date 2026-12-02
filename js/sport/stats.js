@@ -17,7 +17,7 @@ const by = (n, f) => { const out = [0, 0]; for (const x of n) { const k = f(x); 
 
 // ---------- Globall (ST-4, MV-4) ----------
 export function globallStats(m, clubs) {
-  const run = GL.simulate(m.seed, m.s, m.formations), E = run.ev, sq = (t) => CLUBS[clubs?.[t] ?? t]?.squad || [];
+  const run = m.ev ? m : GL.simulate(m.seed, m.s, m.formations), E = run.ev, sq = (t) => CLUBS[clubs?.[t] ?? t]?.squad || [];
   const P = [0, 1].map(() => new Map()), pl = (t, w) => { const k = P[t]; if (!k.has(w)) k.set(w, { goals: 0, assists: 0, shots: 0, on: 0, tackles: 0, saves: 0, key: 0 }); return k.get(w); };
   const poss = [0, 0], shots = [0, 0], on = [0, 0], corners = [0, 0], fouls = [0, 0], cards = [0, 0], saves = [0, 0];
   let lastPass = null;
@@ -46,12 +46,13 @@ export function globallStats(m, clubs) {
   for (const t of [0, 1]) for (const [w, p] of P[t]) { const score = p.goals * 10 + p.assists * 6 + p.on * 1.5 + p.key + p.tackles * 0.6 + p.saves * 2.5 + (t === run.winner ? 3 : 0); if (!best || score > best.score) best = { t, w, p, score }; }
   const mvp = best && { side: best.t, name: sq(best.t)[best.w]?.name || `#${best.w + 1}`, sub: CLUBS[clubs?.[best.t] ?? best.t]?.name, line: best.w === 0 && best.p.saves ? [['Saves', best.p.saves], ['Clean sheet', run.score[1 - best.t] === 0 ? 'yes' : 'no']] : [['Goals', best.p.goals], ['Assists', best.p.assists], ['Shots', best.p.shots], ['Key passes', best.p.key], ['Tackles', best.p.tackles]],
     notes: best.p.goals >= 3 ? ['Hat trick'] : best.p.goals === 2 ? ['A brace'] : [] };
-  return { rows, mvp };
+  const players = [0, 1].map((t) => [...P[t]].map(([w, p]) => ({ name: sq(t)[w]?.name || `#${w + 1}`, num: sq(t)[w]?.num, line: { goals: p.goals, assists: p.assists, shots: p.shots, tackles: p.tackles, saves: p.saves } })));
+  return { rows, mvp, players };
 }
 
 // ---------- Kickball (ST-1, MV-1) ----------
 export function kickballStats(m) {
-  const run = KB.simulate(m.seed, m.s, m.teams), E = run.ev, teams = m.teams || [0, 1];
+  const run = m.ev ? m : KB.simulate(m.seed, m.s, m.teams), E = run.ev, teams = m.teams || [0, 1];
   const hits = [0, 0], hr = [0, 0], k = [0, 0], bb = [0, 0], err = [0, 0];
   const kick = [0, 1].map(() => new Map()), roll = [0, 1].map(() => new Map());
   const kp = (t, w) => { const x = kick[t]; if (!x.has(w)) x.set(w, { ab: 0, h: 0, hr: 0, rbi: 0, bb: 0, k: 0 }); return x.get(w); };
@@ -81,12 +82,16 @@ export function kickballStats(m) {
   const mvp = best && { side: best.t, name: name(best.t, best.w), sub: TEAMS[teams[best.t] % TEAMS.length]?.name,
     line: best.kind === 'roll' ? [['Innings', inn(best.p)], ['Pitches', best.p.pitches], ['Strikeouts', best.p.k], ['Walks', best.p.bb], ['Hits', best.p.h], ['ERA', era(best.p)]] : [['Hits', `${best.p.h}-${best.p.ab}`], ['RBI', best.p.rbi], ['Home runs', best.p.hr], ['Walks', best.p.bb]],
     notes: [...(best.kind === 'roll' && best.p.h === 0 && best.p.outs >= 27 ? ['No-hitter'] : []), ...(best.kind === 'kick' && best.p.hr >= 2 ? ['Multi-homer game'] : [])] };
-  return { rows, mvp, lines: run.lines };
+  const players = [0, 1].map((t) => { const out = new Map(), at = (w) => { const pl = KB.playerOf(teams[t], w); const k = pl?.name || `#${w + 1}`; if (!out.has(k)) out.set(k, { name: k, num: pl?.num, line: { ab: 0, h: 0, hr: 0, rbi: 0, bb: 0, outs: 0, k: 0, r: 0 } }); return out.get(k).line; };
+    for (const [w, p] of kick[t]) { const L = at(w); L.ab += p.ab; L.h += p.h; L.hr += p.hr; L.rbi += p.rbi; L.bb += p.bb; }
+    for (const [w, p] of roll[t]) { const L = at(w); L.outs += p.outs; L.k += p.k; L.r += p.r; }
+    return [...out.values()]; });
+  return { rows, mvp, lines: run.lines, players };
 }
 
 // ---------- DribbleHoops (ST-2, MV-2) ----------
 export function hoopsStats(m) {
-  const run = DH.simulate(m.seed, m.s, m.teams, true), E = run.ev, teams = m.teams || [0, 1];
+  const run = m.ev ? m : DH.simulate(m.seed, m.s, m.teams, true), E = run.ev, teams = m.teams || [0, 1];
   const P = [0, 1].map((t) => (run.players?.[t] || []).map((x) => ({ pts: x.pts || 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0 })));
   const fg = [[0, 0], [0, 0]], three = [[0, 0], [0, 0]], ft = [[0, 0], [0, 0]], reb = [0, 0], stl = [0, 0], tov = [0, 0], from3 = [0, 0];
   let lastPass = null, lead = 0, changes = 0, big = [0, 0];
@@ -114,7 +119,8 @@ export function hoopsStats(m) {
   const sqd = (t) => HOOPS[teams[t] % HOOPS.length]?.squad || [];
   const notes = []; if (best) { const tens = ['pts', 'reb', 'ast', 'stl', 'blk'].filter((k) => best.p[k] >= 10).length; if (tens >= 3) notes.push('Triple-double'); else if (tens === 2) notes.push('Double-double'); if (best.p.pts >= 30) notes.push(`${best.p.pts}-point night`); if (best.p.ast >= 10) notes.push(`${best.p.ast} assists`); }
   const mvp = best && { side: best.t, name: sqd(best.t)[best.w]?.name || `#${best.w + 1}`, sub: HOOPS[teams[best.t] % HOOPS.length]?.name, line: [['Points', best.p.pts], ['Rebounds', best.p.reb], ['Assists', best.p.ast], ['Steals', best.p.stl], ['FG', `${best.p.fgm}-${best.p.fga}`]], notes };
-  return { rows, mvp };
+  const players = [0, 1].map((t) => P[t].map((p, w) => (p ? { name: sqd(t)[w]?.name || `#${w + 1}`, num: sqd(t)[w]?.num, line: { pts: p.pts, reb: p.reb, ast: p.ast, stl: p.stl } } : null)).filter(Boolean));
+  return { rows, mvp, players };
 }
 
 // ---------- Prize Packing (ST-3, MV-3) ----------
@@ -154,4 +160,26 @@ export function statsOf(sport, match, who = {}) {
     if (sport === 'packing') return packingStats(match, who.names);
   } catch { return null; }
   return null;
+}
+
+// ---------- the season (ST-7) ----------
+// Every player's numbers over every game played since (yours on the Book's TV and the league's), added up by team and
+// player, kept in this browser across runs like the records. A pure fold: the store is the caller's.
+// season: { [sport]: { [team]: { [player]: { gp, num, ...the line's numbers summed } } } }
+export function addSeason(season, sport, teams, sheet) {
+  if (!sheet?.players) return season;
+  const S = (season[sport] ||= {});
+  sheet.players.forEach((list, t) => { const T = (S[teams[t]] ||= {});
+    for (const p of list) { const x = (T[p.name] ||= { gp: 0 }); x.gp++; if (p.num != null) x.num = p.num; for (const [k, v] of Object.entries(p.line)) x[k] = (x[k] || 0) + v; } });
+  return season;
+}
+// how much a player's season stands out, by sport (the key players: the best of a side)
+const WORTH = { globall: (x) => x.goals * 3 + x.assists * 2 + x.tackles * 0.3 + x.saves * 0.8, kickball: (x) => x.h * 2 + x.hr * 4 + x.rbi * 2 + x.k * 1.5 + x.outs * 0.2 - x.r, dribblehoops: (x) => x.pts + x.reb * 1.2 + x.ast * 1.5 + x.stl * 2 };
+// a team's key players this season, best first: [{ name, num, gp, line, say }] (say: the line the desk reads)
+export function keyPlayers(season, sport, team, n = 2) {
+  const T = season?.[sport]?.[team]; if (!T) return [];
+  const per = (x, k) => (x.gp ? x[k] / x.gp : 0);
+  return Object.entries(T).map(([name, x]) => ({ name, num: x.num, gp: x.gp, line: x, worth: (WORTH[sport]?.(x) || 0) / Math.max(1, x.gp) })).sort((a, b) => b.worth - a.worth).slice(0, n)
+    .map((p) => ({ ...p, say: sport === 'globall' ? `${p.line.goals || 0} goals, ${p.line.assists || 0} assists in ${p.gp}` : sport === 'kickball' ? (p.line.outs > p.line.ab ? `${p.line.k || 0} strikeouts, ERA ${p.line.outs ? ((p.line.r * 27) / p.line.outs).toFixed(2) : '0.00'}` : `${p.line.h || 0}-${p.line.ab || 0}, ${p.line.hr || 0} HR, ${p.line.rbi || 0} RBI`)
+      : `${per(p.line, 'pts').toFixed(1)} pts, ${per(p.line, 'reb').toFixed(1)} reb, ${per(p.line, 'ast').toFixed(1)} ast` }));
 }

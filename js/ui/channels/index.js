@@ -13,7 +13,11 @@ import { broadcast as kbBroadcast, simulate as kbSimulate } from '../../sport/ki
 import { broadcast as dhBroadcast, simulate as dhSimulate } from '../../sport/dribblehoops.js';
 import { beastChannel, paddockChannel } from './beastrace.js';
 import { raceShow as brShow, paddockShow } from '../../sport/beastrace-broadcast.js';
-import { fastcarQuali, beastWho, tvGame, homeAway } from '../../run.js';
+import { fastcarQuali, beastWho, tvGame, homeAway, keyPlayers } from '../../run.js';
+import { CLUBS } from '../../content/clubs.js';
+import { setLeaving } from '../fieldcam.js';
+import { TEAMS } from '../../content/teams.js';
+import { HOOPS } from '../../content/hoopteams.js';
 import { postShow, withHighlights, leagueRec, pregameShow } from './highlights.js';
 import { t } from '../../text.js';
 
@@ -56,7 +60,16 @@ export function liveGame(ev, sp, run = null) {
   const ch = gameChannel(ev, sp), rec = recOf(ev); if (!rec || !ch.show) return ch;
   let post = null;
   const after = () => post ??= postShow(rec, (run?.fs?.book?.events || []).filter((e) => e.done && e.key !== ev.key).map(recOf).filter(Boolean), (rec.match.seed ?? rec.match.simSeed ?? 1) ^ 0x5f3759df, ch.show) || ch;
-  const game = { ...ch, draw(scr, sec) { if (sec < ch.total + POST_AFTER || !ev.done) return ch.draw(scr, sec); after().draw(scr, sec - ch.total - POST_AFTER); }, get post() { return post; } };
+  // the end (PO-1 … PO-3): the camera holds back on the last of the action before it cuts in to the winners; then the
+  // crowd starts to leave, the edges first, slower after a home win (the home fans stay for it)
+  const fin = ch.show.beats?.find((b) => b.scene === 'final'), WIDE = 2.5;
+  const drawGame = (scr, sec) => {
+    if (!fin || sec < fin.t) return ch.draw(scr, sec);
+    if (sec < fin.t + WIDE) { setLeaving(0); return ch.draw(scr, fin.t - 0.05); }
+    setLeaving(Math.min(fin.home ? 0.35 : 0.7, ((sec - fin.t - WIDE) / Math.max(1, ch.total - fin.t)) * (fin.home ? 0.5 : 1.1)));
+    try { ch.draw(scr, sec); } finally { setLeaving(0); }
+  };
+  const game = { ...ch, draw(scr, sec) { if (sec < ch.total + POST_AFTER || !ev.done) return drawGame(scr, sec); after().draw(scr, sec - ch.total - POST_AFTER); }, get post() { return post; } };
   // the pregame first (PG-1, PG-2): the desk and the tale of the tape, then the game's own opening
   const pre = pregameOf(ev); if (!pre) return game;
   const P = pre.dur;
@@ -82,7 +95,11 @@ function pregameOf(ev) {
   if (forms.length === 2) rows.push([t('tv.pg.row.form'), ...forms.map((f) => (f > 0 ? `+${f}` : String(f)))]);
   if (streaks.length === 2) rows.push([t('tv.pg.row.form'), ...streaks.map((s) => (s > 0 ? `W${s}` : s < 0 ? `L${-s}` : '-'))]);
   rows.push([t('tv.pg.row.price'), ...ev.field.map((x) => x.mk?.win?.label ?? '')]);
-  return pregameShow({ sport: ev.sport, names, lines, rows, seed: ev.key * 7919 + 1 });
+  // each side's key player this season, warming up (PG-3, DK-4), and the last game each side played (PG-4)
+  const team = (i) => ev.sport === 'globall' ? CLUBS[ev.field[i].club] : ev.sport === 'kickball' ? TEAMS[ev.field[i].team] : ev.sport === 'dribblehoops' ? HOOPS[ev.field[i].team] : null;
+  const keys = [0, 1].flatMap((i) => { const tm = team(i); if (!tm) return []; return keyPlayers(ev.sport, names[i], 1).map((k) => { const pl = [...(tm.squad || []), ...(tm.pen || [])].find((x) => x.name === k.name) || {}; return { side: i, name: k.name, num: k.num ?? pl.num, animal: pl.animal, kit: tm.kit, say: k.say }; }); });
+  const recent = team(0) ? [0, 1].map((i) => leagueRec(ev.sport, (ev.key * 2654435761 + i * 97) >>> 0, null, ev.field[i].club ?? ev.field[i].team)).filter(Boolean) : [];
+  return pregameShow({ sport: ev.sport, names, lines, rows, keys, recent, seed: ev.key * 7919 + 1 });
 }
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);

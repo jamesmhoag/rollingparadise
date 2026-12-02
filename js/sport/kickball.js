@@ -692,7 +692,7 @@ export function broadcast(m) {
     if (p.res === 'dinger' && !walkoff) add('desk', DESK_SECS, { scene: 'desk', hype: 0.8 });
   }
   const end = t;
-  wrapUp(add, beats, pace, m.winner, { key: 'tv.kb.call.wins', team: m.winner });
+  wrapUp(add, beats, pace, m.winner, { key: 'tv.kb.call.wins', team: m.winner }, 1);
   return aired(beats, t, Math.min(finale, end), pace, m, cast, clips);
 }
 // the highlights of a broadcast: each a clip [t0, t1], from the roll through the call
