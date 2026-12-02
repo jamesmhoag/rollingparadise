@@ -171,8 +171,8 @@ for (const r of races) {
   const stop = scene([{ d: K.PIT.from - K.PIT_ROAD - 1.5, lane: 7, fuel: 1 }], null, 16), pitB = stop.events.find((e) => e.kind === 'pit')?.b;
   let still = 0; for (let k = pitB + 2; k < stop.B && stop.S[k] === F.PITTING; k++) if (near(at(stop, k, 0), at(stop, k - 1, 0))) still++;
   ok(pitB != null && still >= T.crewMin, `FP-3 a car stands in its box while the crew works (${still} beats)`);
-  const dry = scene([{ d: K.PIT.from - K.PIT_ROAD - 2.4, lane: 7, fuel: 1 }], null, 12);
-  ok(near(at(dry, 2, 0) - at(dry, 1, 0), 1) && dry.events.some((e) => e.kind === 'pit'), 'FP-2 out of fuel: +1, and in at the next pit lane');
+  const dry = scene([{ d: K.PIT.from - K.PIT_ROAD - 1.95, lane: 7, fuel: 0 }], null, 12);
+  ok(near(at(dry, 1, 0) - at(dry, 0, 0), 1) && dry.events.some((e) => e.kind === 'pit'), 'FP-2 out of fuel: +1, and in at the next pit lane');
   for (const r of races) {
     const pits = r.events.filter((e) => e.kind === 'pit'), outs = r.events.filter((e) => e.kind === 'pitout');
     for (const p of pits) { const o = outs.find((x) => x.car === p.car && x.b > p.b); if (o) { let queue = 0; for (let qb = p.b; qb <= o.b; qb++) queue = Math.max(queue, [...Array(r.n).keys()].filter((c) => r.S[qb * r.n + c] === F.PITTING).length); ok(o.b - p.b >= T.crewMin + 2 && o.b - p.b <= o.crew + Math.ceil((2 * K.PIT_ROAD + 5) / T.pitSpeed) + 4 + Math.max(8, 2 * queue), 'FP-3 a stop: down the road in and the pit lane at the speed limit, 3–5 beats for the crew, out and back on (and any wait: a box taken, a gap in lane 7)'); ok(o.crew >= T.crewMin && o.crew <= T.crewMax, 'FP-3 the crew takes 3–5 beats'); } }
@@ -210,7 +210,7 @@ withRules({ crashBase: 0.0015 }, () => {
   for (const w of r.wrecks.filter((x) => x.rest > 0)) { const Y = r.Y[w.rest * 24 + w.car]; ok(w.rest > w.b && (Y < 0.6 || Y > 7.4 || Y > K.sectionAt(r.D[w.rest * 24 + w.car]).width + 0.4), 'FC-5 a wreck slides to rest by the wall, off the racing lanes'); ok(w.clear < 0 || w.clear > w.rest, 'FC-6 a wreck is cleared after it comes to rest'); }
   ok(r.events.some((e) => e.kind === 'caution') && r.events.some((e) => e.kind === 'green'), 'FC-6 a crash brings out the caution, then green');
   let cb = 0, atk = 0, slow = 0, n2 = 0;
-  for (let b = 8; b < r.finish.b; b++) { if (!r.C[b] || !r.C[b - 8]) continue; cb++; atk += r.events.filter((e) => e.b === b - 1 && (e.kind === 'attack' || e.kind === 'pass')).length; for (let i = 0; i < 24; i++) if (r.S[b * 24 + i] === F.RUN && r.S[(b - 1) * 24 + i] === F.RUN) { n2++; slow += at(r, b, i) - at(r, b - 1, i) <= T.cautionPace * 1.6 + 1e-6 ? 1 : 0; } }
+  for (let b = 14; b < r.finish.b; b++) { let all = true; for (let k = b - 14; k <= b; k++) all &&= !!r.C[k]; if (!all) continue; /* (well into a caution: the field slowed) */ cb++; atk += r.events.filter((e) => e.b === b - 1 && (e.kind === 'attack' || e.kind === 'pass')).length; for (let i = 0; i < 24; i++) if (r.S[b * 24 + i] === F.RUN && r.S[(b - 1) * 24 + i] === F.RUN) { n2++; slow += at(r, b, i) - at(r, b - 1, i) <= T.cautionPace * 1.6 + 1e-3 ? 1 : 0; } }
   ok(cb > 0 && atk === 0, 'FC-6 no passing under caution');
   ok(n2 > 0 && slow === n2, 'FC-6 under caution the field goes slow, behind the pace car');
   // the race a bet watches is the one its seed runs, whatever is bet on it

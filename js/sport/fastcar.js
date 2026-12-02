@@ -215,7 +215,7 @@ export function simulate(seed, opts = {}) {
   // a wreck's slide this beat: on down the road, slowing, across towards where it comes to rest
   function slide(i) {
     if (wst[i] === 1) {
-      dn[i] = d[i] + wv[i]; wv[i] *= T.slideDecel; lf[i] += (wrest[i] - lf[i]) * T.slideAcross; ln[i] = clamp(Math.round(lf[i]), 1, LANES);
+      dn[i] = d[i] + wv[i]; wv[i] *= T.slideDecel; if (wrest[i] > 1) wrest[i] = sectionAt(dn[i]).width + 0.95; lf[i] += (wrest[i] - lf[i]) * T.slideAcross; // (by the wall on its side: the road's width where it is now) ln[i] = clamp(Math.round(lf[i]), 1, LANES);
       if (wv[i] < 0.06 && Math.abs(wrest[i] - lf[i]) < 0.08) { wst[i] = 2; lf[i] = wrest[i]; const w = wrecks.find((x) => x.car === i); if (w) w.rest = b + 1; }
     }
   }
@@ -289,8 +289,9 @@ export function simulate(seed, opts = {}) {
         // (the car ahead: the nearest already moved this beat, the order being worked front to back)
         let ahead1 = -1, ga = Infinity; for (let o = 0; o < n; o++) { if (o === i || !onTrack(o) || done[o] !== 1) continue; const x = sd(d[i], dn[o]); if (x > 0.05 && x < ga) { ga = x; ahead1 = o; } }
         const pace = flagged[i] ? T.coolPace : T.cautionPace, target = i !== lead && !flagged[i] && ga > 2.5 ? pace * 1.6 : pace;
-        const v = vel[i] > target ? Math.max(target, vel[i] - brakeOf(i) * 0.7) : Math.min(target, vel[i] + accelOf(i) * 0.5);
-        dn[i] = room(i, ln[i], advance(d[i], ln[i], v));
+        const vp = b > 0 ? d[i] - D[(b - 1) * n + i] : 0; // (speeds here along the road, whatever the lane: its last beat's)
+        const v = vp > target ? Math.max(target, vp - brakeOf(i) * 0.7) : Math.min(target, vp + accelOf(i) * 0.5);
+        dn[i] = room(i, ln[i], d[i] + v);
         // (never past the car ahead: a length behind it in its lane, at most level beside it; but a car held up where its
         // lane closes is let by, or the cars beside it and it would wait on each other for ever)
         if (ahead1 >= 0 && caution && !flagged[i] && ga < 6 && lnOf(ahead1) <= widthAhead(pos(ahead1), 4)) dn[i] = Math.max(d[i], Math.min(dn[i], d[i] + ga - (lnOf(ahead1) === ln[i] ? 1.2 : 0.05)));
