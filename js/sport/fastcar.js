@@ -2,7 +2,8 @@
 // the tracks of its circuit are in sport/track.js).
 //
 // A race is a run of beats. Every beat each car moves once: +2 cells on open road (less through the corners on worn
-// tyres), +1 worn out. A car with another in reach ahead in its lane attacks it:
+// tyres), +1 on tyres worn out; out of fuel it drives on but loses every challenge. A car with another in reach ahead in
+// its lane attacks it:
 // inside, outside or draft, against the defender's cover inside, cover outside or hold the line.
 //   Defence wrong: the attacker gains a cell on the defender (+2 / +1), coming alongside when it was a cell behind;
 //     from alongside, with nobody ahead in reach, it completes the pass next beat.
@@ -309,6 +310,7 @@ export function simulate(seed, opts = {}) {
         const pick = forced?.pick ?? rng.weighted(opts2, (o) => lean(i, o)), cover = forced?.cover ?? rng.weighted(opts2, (o) => lean(y, o));
         let read = cover === pick || (!forced && rng.chance(T.readEdge));
         if (opts2.length === 1) read = true; // (boxed in: nowhere to go but the draft, no slingshot)
+        if (fuel[y] <= 0 && opts2.length > 1) read = false; // (out of fuel: it cannot hold anyone off; every challenge on it is lost)
         else {
           // the more aggressive of the two has the edge: an attacker committing harder than its defender gets read less
           // often, a defender more aggressive than its attacker reads it more often
@@ -347,7 +349,7 @@ export function simulate(seed, opts = {}) {
         let edge = Infinity; for (let x = 0; x <= 3; x += 0.25) if (sectionAt(d[i] + x).width < lane[i]) { edge = d[i] + x - 0.05; break; }
         dn[i] = room(i, ln[i], Math.max(d[i], Math.min(advance(d[i], ln[i], 1), edge))); return out();
       }
-      if (fuel[i] <= 0 || tyre[i] <= 0) { const st2 = Math.sign(lineLane(i) - lane[i]); if (st2 && canTake(i, lane[i] + st2, 2.6)) ln[i] = lane[i] + st2; dn[i] = room(i, ln[i], advance(d[i], ln[i], 1)); return out(); } // (worn out: +1 to the pits, a lane at a time for its line)
+      if (tyre[i] <= 0) { const st2 = Math.sign(lineLane(i) - lane[i]); if (st2 && canTake(i, lane[i] + st2, 2.6)) ln[i] = lane[i] + st2; dn[i] = room(i, ln[i], advance(d[i], ln[i], 1)); return out(); } // (tyres worn out: +1 to the pits, a lane at a time for its line)
       // a wreck sliding ahead in its lane: it makes for a lane clear of it (and brakes for it, room() below, if it cannot)
       const wa = wreckAhead(i, lane[i]); let dodge = null;
       if (wa < 10) for (const l of [lane[i] - 1, lane[i] + 1, lane[i] - 2, lane[i] + 2]) if (l >= 1 && l <= widthAhead(d[i], 3) && wreckAhead(i, l) >= 10) { dodge = l; break; }
