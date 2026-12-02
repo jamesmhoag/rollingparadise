@@ -28,7 +28,7 @@ export const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
 // how big), the billboards (at p, each its ad), the bridge over the road, trees anywhere else, and the solid things a
 // camera can be blocked by. sync() puts the track's world in place before anything is drawn or checked.
 const STEP = 0.5, PIT_SIDE = -1, WORLDS = new Map();
-let ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, built = null;
+let ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, SHADE, built = null;
 const inPit = (p) => { const q = TR.wrap(p); return q >= PIT_IN && q <= PIT_OUT; };
 const inStand = (p, side) => STANDS.some((x) => x.side === side && TR.wrap(p - x.from) <= x.to - x.from);
 // the scenery a track has, or one laid out from its shape: the main grandstand along the line on the left, a stand on
@@ -66,12 +66,31 @@ function sync() {
     w = { ROAD: road, PIT_IN: TR.PIT.from - TR.PIT_ROAD, PIT_OUT: TR.PIT.to + TR.PIT_ROAD, STANDS: sc.stands, BOARDS: sc.boards, BRIDGE: sc.bridge, LOCKED: new Map() };
     WORLDS.set(TR.TRACK.id, w);
     ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, LOCKED } = w);
-    w.LAKE = lakeOf(); LAKE = w.LAKE; w.TREES = trees(); w.BLOCKERS = blockers();
+    w.LAKE = lakeOf(); LAKE = w.LAKE; w.TREES = trees(); w.BLOCKERS = blockers(); w.SHADE = shades();
     const B = TR.BOUNDS, k = Math.min((MAP.w - 6) / (B.x1 - B.x0), (MAP.h - 6) / (B.z1 - B.z0)), ox = (MAP.w - 6 - (B.x1 - B.x0) * k) / 2, oy = (MAP.h - 6 - (B.z1 - B.z0) * k) / 2;
     w.MAP_PT = (x, z) => [Math.round(MAP.x + 3 + ox + (x - B.x0) * k), Math.round(MAP.y + MAP.h - 3 - oy - (z - B.z0) * k)];
   }
-  ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, LAKE } = w);
+  ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, LAKE, SHADE } = w);
 }
+// AF-4 the shadows the course throws on the ground, from the track's sun: under the bridge, behind each board, and off
+// each grandstand (as long as the stand is tall, out the side away from the sun: onto the road, where the sun is behind
+// the stand). Each a quad on the ground [[x, z] × 4]; a car whose part is in one is drawn a tone down there.
+const SHADOW_LEN = 0.55; // (a shadow's length for each unit of height: the sun is high)
+function shades() {
+  const out = [], o = (k) => [-SUN[0] * k, -SUN[2] * k], q = (pts) => out.push(pts.map((v) => [v[0], v[2]]));
+  if (BRIDGE) { const [r, l] = TR.edges(BRIDGE.p), d = o(1.1); q([wp(BRIDGE.p - 0.25, r + 0.8), wp(BRIDGE.p - 0.25, l - 0.8), wp(BRIDGE.p + 0.25, l - 0.8), wp(BRIDGE.p + 0.25, r + 0.8)].map((v) => [v[0] + d[0], 0, v[2] + d[1]])); }
+  for (const bd of BOARDS) { const lat = boardLat(bd), a = wp(bd.p - 1.3, lat), b = wp(bd.p + 1.3, lat), d = o(0.7); q([a, b, [b[0] + d[0], 0, b[2] + d[1]], [a[0] + d[0], 0, a[2] + d[1]]]); }
+  for (const st of STANDS) for (let p = st.from; p < st.to - 1e-6; p += 1) {
+    const e = (pp) => { const [r, l] = TR.edges(pp); return (st.side > 0 ? r : l) + st.side * 1.1; }, a = wp(p, e(p)), b = wp(p + 1, e(p + 1)), d = o((st.h + (st.roof ? 0.8 : 0)) * SHADOW_LEN);
+    if (d[0] * (a[0] - wp(p, 0)[0]) + d[1] * (a[2] - wp(p, 0)[2]) > 0) continue; // (thrown away from the road: nothing on it)
+    q([a, b, [b[0] + d[0], 0, b[2] + d[1]], [a[0] + d[0], 0, a[2] + d[1]]]);
+  }
+  return out;
+}
+const inQuad = (x, z, Q) => { let sgn = 0; for (let i = 0; i < 4; i++) { const [ax, az] = Q[i], [bx, bz] = Q[(i + 1) % 4], cr = (bx - ax) * (z - az) - (bz - az) * (x - ax); if (cr !== 0) { if (sgn && Math.sign(cr) !== sgn) return false; sgn = Math.sign(cr); } } return true; };
+const inShade = (x, z) => SHADE.some((Q) => inQuad(x, z, Q));
+const dim = (col) => (col == null ? col : typeof col === 'function' ? (x, y) => darker(col(x, y)) : darker(col));
+const dimCols = (cols) => { const o = {}; for (const k of Object.keys(cols)) o[k] = dim(cols[k]); return o; };
 const segDist = (p, a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p[0] - a[0] - dx * k, p[2] - a[2] - dz * k); };
 let CAM_VIEWS = [];
 const wrapH = (p, side) => TR.at(p).h + (side > 0 ? 0 : Math.PI); // (which way the road is from it)
@@ -232,6 +251,7 @@ function flats(pp, scr, c) {
   const shade = shadowFill(scr), lay = (pts, dz) => { const z = toView(c, pts[0])[2]; if (z > -2 && z < FAR * 0.7) pp.add(z + dz, () => poly(scr, c, pts.map(([x, , zz]) => [x, 0.003, zz]), shade)); };
   if (BRIDGE) { const [r, l] = TR.edges(BRIDGE.p), a = wp(BRIDGE.p - 0.25, r + 0.8), b = wp(BRIDGE.p - 0.25, l - 0.8), a2 = wp(BRIDGE.p + 0.25, r + 0.8), b2 = wp(BRIDGE.p + 0.25, l - 0.8), o = [-SUN[0] * 1.1, 0, -SUN[2] * 1.1]; lay([a, b, b2, a2].map((q) => [q[0] + o[0], 0, q[2] + o[2]]), -0.3); }
   for (const bd of BOARDS) { const lat = boardLat(bd), a = wp(bd.p - 1.3, lat), b = wp(bd.p + 1.3, lat), o = [-SUN[0] * 0.7, 0, -SUN[2] * 0.7]; lay([a, b, [b[0] + o[0], 0, b[2] + o[2]], [a[0] + o[0], 0, a[2] + o[2]]], -0.3); }
+  for (const Q of SHADE.slice((BRIDGE ? 1 : 0) + BOARDS.length)) lay(Q.map(([x, z]) => [x, 0, z]), -0.3); // (the grandstands', across the road: AF-4)
   // the start/finish line: a chequered strip across
   const z0 = toView(c, wp(0, 0))[2];
   if (z0 > -2 && z0 < FAR) pp.add(z0 - 0.1, () => { const [r, l] = TR.edges(0), n = 10; for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const la = r + ((l - r) * i) / n, lb = r + ((l - r) * (i + 1)) / n, pa = -0.15 + j * 0.15; poly(scr, c, [wp(pa, la, 0.002), wp(pa + 0.15, la, 0.002), wp(pa + 0.15, lb, 0.002), wp(pa, lb, 0.002)], (i + j) & 1 ? K : W); } });
@@ -505,7 +525,7 @@ function drawCar(scr, c, dr, pos, h, mark, { roll = 0, lift = 0, lose = -1 } = {
   const order = parts.map((q, i) => { const mx = (q[0] + q[1]) / 2, mz = (q[2] + q[3]) / 2, my = (q[4] + q[5]) / 2 + lift, m = [pos[0] + f[0] * mx + r[0] * mz + u[0] * my, r[1] * mz + u[1] * my, pos[2] + f[2] * mx + r[2] * mz + u[2] * my]; return [Math.hypot(m[0] - c.at[0], m[1] - c.at[1], m[2] - c.at[2]), i]; }).sort((a, b) => b[0] - a[0]);
   for (const [, i] of order) {
     if (i === skip || i === skip + 1) continue;
-    const q = parts[i];
+    const q0 = parts[i], mx = (q0[0] + q0[1]) / 2, mz = (q0[2] + q0[3]) / 2, q = inShade(pos[0] + f[0] * mx + r0[0] * mz, pos[2] + f[2] * mx + r0[2] * mz) ? [...q0.slice(0, 6), dimCols(q0[6])] : q0; // (in a shadow on the course: a tone down, part by part as it drives in and out)
     const got = tumbled ? obox(scr, c, [pos[0] + f[0] * q[0] + r[0] * q[2] + u[0] * (q[4] + lift), r[1] * q[2] + u[1] * q[4] + lift + (1 - u[1]) * 0.09, pos[2] + f[2] * q[0] + r[2] * q[2] + u[2] * (q[4] + lift)], f, r, u, q[1] - q[0], q[3] - q[2], q[5] - q[4], q[6], near ? mark : null)
       : box(scr, c, [pos[0] + f[0] * q[0] + r[0] * q[2], 0, pos[2] + f[2] * q[0] + r[2] * q[2]], f, r, q[1] - q[0], q[3] - q[2], q[4], q[5], q[6], near ? mark : null);
     if (got) bb = bb ? [Math.min(bb[0], got[0]), Math.min(bb[1], got[1]), Math.max(bb[2], got[2]), Math.max(bb[3], got[3])] : got;
@@ -642,20 +662,29 @@ function pitCam(car) { const [, l] = TR.edges(car.p); return camera(wp(car.p + 1
 
 // One picture of the track: the camera, the cars at a moment (carsAt()), and what flag the starter shows.
 const MARK = new Uint8Array(SW * SH);
-function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = null } = {}) {
+function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = null, marks = null, vb = 0 } = {}) {
   sync();
   backdrop(scr, c, sec);
   const flat = painter(); flats(flat, scr, c); flat.flush();
   const pp = painter(); scenery(pp, scr, c, sec, hype, flag);
+  if (marks) { // the marks on the road (AF-2): the last couple of laps' worth, darker the fresher
+    let lo = 0, hi = marks.length; while (lo < hi) { const m2 = (lo + hi) >> 1; if (marks[m2].b < vb - MARK_AGE) lo = m2 + 1; else hi = m2; }
+    const shade1 = shadowFill(scr), shade2 = shadowFill(scr, 2);
+    for (let k = lo; k < marks.length && marks[k].b <= vb; k++) { const mk = marks[k], z = toView(c, wp(mk.p, mk.lat))[2]; if (z < 0.2 || z > 34) continue;
+      const fill = vb - mk.b < MARK_AGE * 0.3 ? shade2 : shade1;
+      pp.add(z + 0.12, () => { for (const o of [-0.12, 0.12]) poly(scr, c, [wp(mk.p - mk.len, mk.lat + o - 0.025, 0.002), wp(mk.p, mk.lat + o - 0.025, 0.002), wp(mk.p, mk.lat + o + 0.025, 0.002), wp(mk.p - mk.len, mk.lat + o + 0.025, 0.002)], fill); }); }
+  }
   for (const car of cars) {
     if (car.st === OUT) { const info = wrecks?.get(car.i); if (info) drawWreck(pp, scr, c, car, info, sec); continue; } // (a wreck, until it is towed away)
     const { pos, h } = placeCar(car);
     const v = toView(c, pos); if (v[2] < 0.15 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 1.5) continue;
     pp.add(v[2], () => drawCar(scr, c, car.dr ?? car.i, pos, h, MARK));
+    if (car.tyre && v[2] < 40) pp.add(v[2] + 0.05, () => puffs(scr, c, pos, h, sec, 'tyre', car.i)); // (smoke off the tyres: AF-1)
     // its crew, at its box while it is coming in, stopped or pulling away: at work round it only while it is stood still
     if (car.st === PITTING && Math.abs(TR.wrap(car.p) - TR.pitBox(car.i)) < 1.6) {
       const at2 = wp(TR.pitBox(car.i), TR.laneLat(TR.PIT_BOX)), bh = TR.at(TR.pitBox(car.i)).h, v2 = toView(c, at2), bx = car.box ?? null, working = bx && bx.t0 >= RUN_IN && bx.t1 > RUN_OUT;
       if (v2[2] > 0.15 && v2[2] < FAR) pp.add(v2[2] - (working ? 0.3 : -0.2), () => crew(scr, c, at2, bh, sec, DRIVERS[car.dr ?? car.i]?.animal, bx));
+      if (working && v2[2] > 0.15 && v2[2] < 30) pp.add(v2[2] - 0.35, () => puffs(scr, c, at2, bh, sec, 'gun', car.i)); // (the air guns at the wheels)
     }
   }
   pp.flush();
@@ -686,6 +715,7 @@ function drawWreck(pp, scr, c, car, info, sec) {
     drawCar(scr, c, car.dr ?? car.i, pos, h, MARK, ps);
     const z = v[2], sliding = t < slide;
     if (sliding) for (let i = 0; i < 6; i++) { const q = onScreen(c, [pos[0] + Math.sin(sec * 31 + i * 2.1) * 0.25, 0.02 + hash(Math.floor(sec * 20) + i) * 0.15, pos[2] + Math.cos(sec * 29 + i) * 0.25]); if (q) scr.set(Math.round(q[0]), Math.round(q[1]), i % 2 ? W : H); } // (sparks)
+    if (sliding || t < slide + 1.2) puffs(scr, c, pos, h, sec, 'dust', car.i); // (dust and grit thrown up as it goes off and comes to rest: AF-1)
     if (!sliding || w.kind === 'wall' || w.kind === 'flip') smoke(scr, c, pos, sec);
   });
   // the wheel torn off: on ahead of the car, bouncing, to rest by the wall
@@ -723,6 +753,38 @@ function person(pp, scr, c, at, sec, how, dr = null) {
   });
 }
 const PUMP = [[0, -19], [0, -16], [0, -9], [2, -20], [3, -25], [3, -13], [4, -9], [-1, -5], [-1, 0], [1, -5], [1, 0]];
+// AF-1 particles, drawn into the picture like everything else (so the screen's own look goes over them): a puff is a
+// little cloud that grows, rises a touch and drifts back, lighter as it thins. kind: 'tyre' (hard on the brakes, a
+// wheelspin start: low and grey-white off the rear wheels), 'dust' (a wreck, the run-off: light and spreading wide),
+// 'gun' (the air guns at a stop: quick white bursts at each wheel)
+function puffs(scr, c, pos, h, sec, kind, seed = 0) {
+  const f = fwdOf(h), rt = rightOf(h), n = kind === 'dust' ? 9 : kind === 'gun' ? 4 : 6, life = kind === 'dust' ? 1.6 : kind === 'gun' ? 0.35 : 0.9;
+  for (let i = 0; i < n; i++) {
+    const age = ((sec + hash(seed * 13 + i) * life) % life) / life, side = kind === 'gun' ? (i & 1 ? 1 : -1) : i & 1 ? 1 : -1, ax = kind === 'gun' ? (i < 2 ? 0.3 : -0.3) : -0.33, spread = kind === 'dust' ? 0.7 : 0.18;
+    const back = kind === 'dust' ? (hash(seed * 7 + i * 3) - 0.5) * 1.2 : -age * 0.9, out = side * (0.13 + age * spread * hash(seed + i * 5));
+    const pt = onScreen(c, [pos[0] + f[0] * (ax + back) + rt[0] * out, 0.03 + age * (kind === 'dust' ? 0.55 : 0.22), pos[2] + f[2] * (ax + back) + rt[2] * out]); if (!pt) continue;
+    const r = Math.max(1, Math.min(5, Math.round(((kind === 'dust' ? 0.1 : 0.06) * (0.5 + age) * c.F) / pt[2]))), tone = kind === 'dust' ? [H, E, M][Math.min(2, Math.floor(age * 3))] : [W, H, E][Math.min(2, Math.floor(age * 3))];
+    if (age > 0.85) { if ((Math.round(pt[0]) + Math.round(pt[1])) & 1) scr.disc(Math.round(pt[0]), Math.round(pt[1]), Math.max(1, r - 1), tone); } // (thinning: broken up)
+    else scr.disc(Math.round(pt[0]), Math.round(pt[1]), r, tone);
+  }
+}
+// AF-2 the marks left on the road: dark streaks where a car braked hard, a start's launch, a stop's pull-away; each from
+// the race itself (so the same at any moment of it), staying on the road and fading over a couple of laps
+const MARKS = new WeakMap(), MARK_DECEL = 1.45, MARK_AGE = 110;
+function marksOf(r) {
+  let m = MARKS.get(r); if (m) return m; m = []; const n = r.n;
+  for (let b = 1; b < r.B - 1; b++) for (let i = 0; i < n; i++) {
+    const st = r.S[b * n + i]; if (st === OUT) continue;
+    const v0 = r.D[b * n + i] - r.D[(b - 1) * n + i], v1 = r.D[(b + 1) * n + i] - r.D[b * n + i];
+    if (v0 - v1 > MARK_DECEL || (b < 3 && v1 > v0 + 0.3) || (st === PITTING && v1 > v0 + 0.6 && v0 < 0.3)) m.push({ b, p: r.D[b * n + i], lat: TR.laneLat((r.Y || r.L)[b * n + i]), len: Math.min(1.3, Math.max(0.4, Math.abs(v0 - v1) * 0.45)) });
+  }
+  MARKS.set(r, m); return m;
+}
+// whether a car is on the brakes hard, or spinning its wheels away, at beat bf → 'tyre' or null
+function tyresAt(r, i, bf) {
+  const n = r.n, b = Math.max(1, Math.min(r.B - 2, Math.floor(bf))), v0 = r.D[b * n + i] - r.D[(b - 1) * n + i], v1 = r.D[(b + 1) * n + i] - r.D[b * n + i], st = r.S[b * n + i];
+  return st !== OUT && (v0 - v1 > MARK_DECEL || (b < 3 && bf < 3) || (st === PITTING && v1 > v0 + 0.6 && v0 < 0.3)) ? 'tyre' : null;
+}
 function smoke(scr, c, pos, sec) { for (let i = 0; i < 4; i++) { const pt = onScreen(c, [pos[0], 0.2 + ((sec * 0.6 + i * 0.25) % 1) * 1.2, pos[2]]); if (pt) { const r = Math.max(1, Math.min(4, Math.round((c.F * 0.08) / pt[2]))); const sx = Math.round(pt[0] + wave(sec + i, 2) * r), sy = Math.round(pt[1]); scr.disc(sx, sy, r, [S, M, E, H][i]); if (r > 1) scr.disc(sx - 1, sy - 1, r - 1, [M, E, H, W][i]); } } } // (smoke: dark and thick low down, thinning and paling as it rises)
 
 // ---------- the overlay ----------
@@ -955,6 +1017,7 @@ export function fastcarChannel(show, field, { replay = false } = {}) {
     // a replay shows the moment again (the bar, the order and the map stay live)
     const vb = shot.from != null ? Math.min(r.B, (shot.from + rs - shot.t0) / bs) : bf, cars = withDr(carsAt(r, vb)), live = shot.from != null ? withDr(carsAt(r, bf)) : cars;
     for (const cr of cars) if (cr.st === PITTING) cr.box = boxTimes(r, cr.i, vb); // (the crew's timing)
+    for (const cr of cars) cr.tyre = tyresAt(r, cr.i, vb); // (on the brakes hard, or spinning away: smoke off the tyres)
     const target = cars[shot.car] || cars[0], caution = cautionAt(bf);
     let c;
     if (shot.cam === 'desk') { const cm = TR.CAMERAS.find((x) => x.id !== 'pits' && TR.camCovers(x, target.p)) || TR.CAMERAS[0]; c = staticCam(cm.id, wp(target.p + 0.6, TR.laneLat(target.lane), 0.05)); } // (the race live behind the desk)
@@ -964,7 +1027,7 @@ export function fastcarChannel(show, field, { replay = false } = {}) {
     else if (shot.cam === 'wreck') c = wreckCam(target);
     else { const look = target.st === PITTING ? placeCar(target).pos : wp(target.p + 0.6, TR.laneLat(target.lane), 0.05); c = staticCam(shot.cam, look); }
     const hype = 0.3 + (shot.pri || 0) * 0.1, wrecks = wrecksAt(r, vb);
-    scene(scr, c, cars, sec, { hype, flag: flagAt(vb * bs), wrecks });
+    scene(scr, c, cars, sec, { hype, flag: flagAt(vb * bs), wrecks, marks: marksOf(r), vb });
     if (shot.cam === 'desk') anchors(scr, rs - shot.t0, sec, deskCast, t('tv.fc.desk').toUpperCase(), 80); // (the Paradise Sports desk, in front of it)
     // the bar: lap, leader, gap; the play-by-play; the running order and the map
     const b = Math.floor(bf), order = orderAt(r, b), lead = order[0], lap = lapOf(live[lead].p);
