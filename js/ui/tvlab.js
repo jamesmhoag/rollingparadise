@@ -23,6 +23,7 @@ import { HOOPS } from '../content/hoopteams.js';
 import { script as kbScript, broadcast as kbBroadcast } from '../sport/kickball.js';
 import { TEAMS } from '../content/teams.js';
 import { beastChannel, paddockChannel, castOf } from './channels/beastrace.js';
+import { blendBench, BENCH_POSES } from './blendbench.js';
 import { raceShow as brShow, paddockShow, frame as brFrame } from '../sport/beastrace-broadcast.js';
 import { card as brCard, script as brScript, runnersOf, GOINGS } from '../sport/beastrace.js';
 
@@ -61,6 +62,9 @@ function jumpList(rows) { beats.replaceChildren(...rows.sort((a, c) => a[0] - c[
 // a broadcast's beats, each a place to jump to (more: what else to say of a beat)
 const listBeats = (bc, more) => beats.replaceChildren(...bc.beats.map((x) => h('div', { onclick: () => { sec = x.t + 0.01; }, text: `${x.t.toFixed(1).padStart(6)}s ${x.kind.padEnd(10)} ${x.scene.padEnd(8)}${more(x)}` })));
 // Globall (docs/GLOBALL.md): a match (from the bet) with its beats to jump to, or the studio show (before a bet)
+// the transition bench (AN-9): two poses and the blend between them
+const bench = { a: 'gait 72', b: 'brake', secs: 0.3 };
+function loadBench() { mode = 'bench'; sec = 0; end = slider.max = 3600; main.tune(blendBench(bench), () => sec); beats.replaceChildren(); }
 let gbc = null;
 function loadGloball(kind) {
   mode = kind === 'glcams' ? 'globall' : kind; sec = 0; const a = seed % CLUBS.length, b = (a + 1 + (seed % (CLUBS.length - 1))) % CLUBS.length;
@@ -107,6 +111,7 @@ lab.append(h('div', { class: 'lab' },
     h('div', { class: 'ctl' }, slider),
     h('div', { class: 'ctl' }, num('Seed', seed, (v) => { seed = v; load(); }), num('Favourite odds', fav, (v) => { fav = v; load(); }, { step: 0.05, min: 0.05, max: 0.95 }), btnEl('Next match', () => { seed++; load(); }), btnEl('Studio (before a bet)', () => { sec = 0; slider.max = 600; main.tune(studioChannel(seed), () => sec); }), btnEl('Match', () => load())),
     h('div', { class: 'ctl' }, h('select', { onchange: (e) => { trackId = e.target.value; loadFastcar(mode === 'quali' ? 'quali' : 'race'); } }, ...CIRCUIT.map((id) => h('option', { value: id, text: id }))), btnEl('FastCar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('Globall: match', () => loadGloball('globall')), btnEl('Globall: studio (before a bet)', () => loadGloball('glstudio')), btnEl("Globall: the highlights' cameras", () => loadGloball('glcams')), btnEl('Kickball: match', () => loadKickball('kickball')), btnEl('Kickball: studio (before a bet)', () => loadKickball('kbstudio')), btnEl("Kickball: the replays' cameras", () => loadKickball('kbcams')), btnEl('DribbleHoops: match', () => loadHoops('dribblehoops')), btnEl('DribbleHoops: studio (before a bet)', () => loadHoops('dhstudio')), btnEl('FastCar: race', () => loadFastcar('race')), btnEl('Beast Racing: paddock (before a bet)', () => loadBeast('paddock')), btnEl('Beast Racing: race', () => loadBeast('beast'))),
+    h('div', { class: 'ctl' }, btnEl('Transition bench', () => loadBench()), h('select', { onchange: (e) => { bench.a = e.target.value; loadBench(); } }, ...BENCH_POSES.map((k) => h('option', { value: k, text: k, selected: k === bench.a }))), h('select', { onchange: (e) => { bench.b = e.target.value; loadBench(); } }, ...BENCH_POSES.map((k) => h('option', { value: k, text: k, selected: k === bench.b }))), num('Blend secs', bench.secs, (v) => { bench.secs = v; }, { step: 0.05, min: 0.05, max: 3 })),
     readout,
     h('div', { class: 'book-wall' }, wall.map((s) => s.el))),
   beats));
@@ -120,6 +125,7 @@ load(); main.power(true); wall[1].power(true); wall[2].power(true);
   if (mode === 'kickball' || mode === 'kbstudio') return teamGame(mode === 'kbstudio', (g, m) => `${g.b.half ? 'bottom' : 'top'} of ${g.b.inn}, ${g.b.outs} out, ${g.b.count.join('-')}   score ${g.b.score.join('-')}   ends ${m.score.join('-')} in ${m.innings}`);
   if (mode === 'dribblehoops' || mode === 'dhstudio') return teamGame(mode === 'dhstudio', (g, m) => `Q${g.b.q} ${Math.max(0, periodSecs(g.b.q) - g.clock).toFixed(0)}s left, shot clock ${Math.max(0, g.b.sc[0] + (g.b.sc[1] - g.b.sc[0]) * g.k).toFixed(0)}   score ${g.b.score.join('-')}   ends ${m.score.join('-')}${m.periods > 4 ? ' in overtime' : ''}`);
   if (mode === 'globall' || mode === 'glstudio') return teamGame(mode === 'glstudio', (g, m) => `clock ${(g.clock / 60).toFixed(1)} min   score ${g.b.score.join('-')}   ${m.end}, ${m.score.join('-')}${m.pens ? ` (${m.pens.join('-')} pens)` : ''}`);
+  if (mode === 'bench') { readout.textContent = `${sec.toFixed(1)}s   ${bench.a} → ${bench.b} over ${bench.secs}s, eased, at 12 frames a second`; requestAnimationFrame(tick); return; }
   if (mode !== 'packing') { // (a show of segments: FastCar's, Beast Racing's)
     const beast = mode === 'beast' || mode === 'paddock', show = beast ? bshow : fshow, f = (beast ? brFrame : fcFrame)(show, sec), shot = (mode === 'race' || (mode === 'beast' && f.seg.kind === 'race')) && sec >= show.t0 ? shotAt(show, sec - show.t0) : null, fin = beast ? bshow.r?.finish : null;
     readout.textContent = `${sec.toFixed(1)} / ${end.toFixed(1)}s   ${f.seg.kind} (${(f.k * 100).toFixed(0)}%)${shot ? `   camera ${shot.cam}${shot.car != null ? ` on car ${shot.car}` : ''}: ${shot.why}` : ''}${beast ? `   going ${GOINGS[bcard.going]}, wind ${bcard.wind}` : ''}${fin ? `   official ${fin.official.slice(0, 3).map((i) => i + 1).join(' ')}${fin.photo ? ', photo' : ''}${fin.inquiry ? `, inquiry (${fin.inquiry.down ? 'taken down' : 'stands'})` : ''}` : ''}`;

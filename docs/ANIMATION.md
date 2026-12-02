@@ -204,13 +204,18 @@ Built and on main, with the commit that carries each:
   AG-8, AG-9, AG-10, AG-11, AG-12 (tuner `wingCross`, `redirect`, `bicycle`, `ownGoal`, `handBall`; crosses 1.0 → 3.6 a
   match, goals unchanged).
 
-Not built yet:
+Since then, also on main:
 
-- **The run** (AN-20 – AN-28): the speed-blended run with its starts, stops, cuts, turns back and dives, and the stride
-  tied to the ground covered. Globall, Kickball and the hooper still run on their own cycles. This is the biggest piece
-  left, and AG-13, AG-14 and AK-6 wait on it.
-- **The rest of the blend** outside Packing: blending from the current pose rather than the stored one (AN-1), on the
-  rig (AN-3), feet locked through a blend (AN-4), anticipation and settle (AN-6), three variants of every repeated move
-  (AN-7), the idle laid under every pose (AN-8), and the transition bench in `tv.html` (AN-9).
-- **Packing's officials and desk**: the referee circling and dropping to the mat (AP-5), the announcers' gestures (AP-6).
-- **Globall's keeper**: punching a corner clear, smothering at feet and coming off the line (the rest of AG-2).
+- **Packing**: no facing ever flips in a frame any more (the chair, the result, every break-out); the referee and the
+  desk animated (AP-5, AP-6).
+- **The run** for the close-ups' figures (Globall, Kickball): walk, jog, run and sprint as one blend by speed, the stride
+  run through by the ground covered and each frame mixed into the next (AN-20, AN-21); the start's drive, the stop, the
+  cut and the backpedal (AN-22 – AN-25, AN-27), used in the celebrations, the strikes, the duels and the plays at a base.
+  The hooper's run was already by speed.
+- **Blends** in Globall's and Kickball's close-ups are eased (AN-2), as Packing's and the hooper's are.
+- **The transition bench** in `tv.html` (AN-9): any two poses, or a run at a speed, and the blend between them.
+- **The goalkeeper**: punching corners clear (tuner `keeperPunch`), and the rush off the line and the smother at feet.
+
+Still open: blending from wherever the last move left a figure in the team sports (AN-1), feet locked through every blend
+(AN-4), anticipation and settle as a library (AN-6), three variants of every repeated move (AN-7), and a dive out of a
+sprint for outfield players (AN-26).

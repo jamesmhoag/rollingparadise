@@ -13,7 +13,7 @@ import { TEAMS, ORDER } from '../../content/teams.js';
 import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
-import { sides, sprite, closeBack, drawAt, RUN, RUN_FRAMES, cycle, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
+import { sides, sprite, closeBack, drawAt, RUN, gait, RUN_FRAMES, cycle, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn } from '../fieldcam.js';
 import { RNG, clamp } from '../../util.js';
@@ -468,13 +468,14 @@ function baseCam(scr, b, k, sec, sd, cast) {
   const fj = drawAt(scr, tag ? [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.05, P.reach], [Math.max(tb + 0.15, at - 0.12), P.tag], [at + 0.6, P.tag], [at + 0.9, 'stand']] : first ? [[0, 'ready'], [tb - 0.55, 'ready'], [tb - 0.3, P.reach], [tb + 0.35, P.reach], [tb + 0.7, 'stand']] : [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.3, P.reach], [tb + 0.6, 'stand']], s, first ? 118 : 115, -1, them, sec, { as: 'stand', y: first ? FEET - 3 : undefined });
   if (s > tb - 0.5 && s < tb) bigBall(scr, Math.round(lerp(170, fj[6][0], f)), Math.round(lerp(40, fj[6][1], f) - Math.sin(Math.PI * f) * 6), 3);
   else if (s >= tb) bigBall(scr, fj[6][0], fj[6][1], 3);
-  if (first) { const x = x0 + v * s; if (x < SW + 20) drawAt(scr, RUN, s, x, 1, me, sec, { as: 'run' }); return; } // (through the bag)
+  if (first) { const x = x0 + v * s; if (x < SW + 20) drawAt(scr, gait(v), s, x, 1, me, sec, { as: 'run' }); return; } // (through the bag)
   // down a stride out, and in: the foot (or the hand) on the base as it is called
   // (the slide starts a couple of body lengths out and carries them in, slowing from the run's speed to the bag as it
   // is called: AK-2)
   const dive = slide === 'dive', reach = dive ? 15 : 11, end = 100 - reach, ls = SLIDE_SECS, ta = at - 0.05, ts = ta - ls, xs = end - (v * ls) / 2;
   const x = s < ts ? xs - v * (ts - s) : end - (end - xs) * (1 - Math.min(1, (s - ts) / ls)) ** 2, down = s > ts;
-  const up = at + 0.9, anim = dive ? [[0, RUN], [ts, RUN], [ts + 0.1, P.ram], [ts + 0.22, P.headfirst], [up, P.headfirst], [up + 0.4, safe ? (won != null ? 'roar2' : 'kneel') : 'squat']] : [[0, RUN], [ts, RUN], [ts + 0.1, 'drop'], [ts + 0.22, P.hook], [up, P.hook], [up + 0.4, safe ? 'roar2' : 'squat']];
+  const PACE = gait(v); // (at the runner's own pace, the stride by the ground covered)
+  const up = at + 0.9, anim = dive ? [[0, PACE], [ts, PACE], [ts + 0.1, P.ram], [ts + 0.22, P.headfirst], [up, P.headfirst], [up + 0.4, safe ? (won != null ? 'roar2' : 'kneel') : 'squat']] : [[0, PACE], [ts, PACE], [ts + 0.1, 'drop'], [ts + 0.22, P.hook], [up, P.hook], [up + 0.4, safe ? 'roar2' : 'squat']];
   const j = drawAt(scr, anim, s, x, 1, me, sec, { as: down && s < up + 0.2 ? (dive ? 'flat' : 'slideBack') : 'run' });
   if (down && s < ta + 0.2) spray(scr, j[2][0] - 4, s, 1);
   if (won != null) mob(scr, s, sec, sd, kt, won, c.id);
@@ -485,7 +486,7 @@ function baseCam(scr, b, k, sec, sd, cast) {
 // they trot in, jump and stomp on it.
 function homeCam(scr, b, k, sec, sd) {
   const e = b.e, kt = e.kt, s = k * b.dur, at = b.at - b.pt[0], lift = b.lifts[b.id], trot = KB.homeHow(e.play, e.play.runners.find((r) => r.id === b.id)) === 'trot', win = lift === 'win', big = win || lift === 'lead' || lift === 'tie';
-  const v = trot || win ? 44 : 78, q = s - at, me = kit(sd, kt, b.id), go = trot || win ? TROT : RUN;
+  const v = trot || win ? 44 : 78, q = s - at, me = kit(sd, kt, b.id), go = trot || win ? TROT : gait(v);
   closeBack(scr, sec, b.hype, kt, sd, 0); dirt(scr, 100);
   if (win) { // … the leap onto the plate, and everyone on them
     const x = q < -0.35 ? 100 + v * (q + 0.35) - 14 : q < 0 ? lerp(86, 100, (q + 0.35) / 0.35) : 100, up = q > -0.35 && q < 0 ? Math.round(Math.sin(((q + 0.35) / 0.35) * Math.PI) * 14) : q > 0.5 ? Math.round(Math.max(0, wave(sec, 8, 0)) * 8) : 0;

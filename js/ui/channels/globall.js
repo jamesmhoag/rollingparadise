@@ -45,6 +45,38 @@ export const F = {
     '7,-16 5,-14 0,-8 | -1,-13 -6,-13 | -2,-12 -7,-11 | 2,-5 -1,-3 | 0,-4 -1,0',
     '7,-17 5,-15 0,-9 | -1,-14 -6,-14 | -2,-13 -7,-12 | 4,-6 4,-2 | -1,-6 -4,-2',
   ], true),
+  // (the animation pass, AN-20 – AN-27) the other gaits, by the same four keys of a step: the walk (upright, the arms
+  // hanging and swinging a little, a foot always down), the jog (a short low stride, the arms bent and loose), and the
+  // sprint (leant well over, the knee driven high, the arms pumping hard and straight)
+  ...stride('w', [
+    '1,-19 1,-16 0,-9 | 1,-12 2,-9 | -1,-12 -2,-9 | -1,-5 -3,0 | 2,-5 3,0',
+    '1,-19 1,-16 0,-9 | 0,-12 1,-9 | 0,-12 -1,-9 | -1,-5 -2,0 | 1,-5 2,-1',
+    '1,-20 1,-17 0,-10 | -1,-13 -1,-10 | 1,-13 1,-10 | 0,-5 0,0 | 1,-6 0,-2',
+    '1,-20 1,-17 0,-10 | -1,-13 -2,-10 | 1,-13 2,-10 | 2,-5 3,-1 | -1,-5 -2,0',
+  ]),
+  ...stride('j', [
+    '3,-19 2,-16 0,-9 | 3,-12 5,-11 | -1,-12 -3,-11 | -1,-5 -3,-2 | 2,-5 4,0',
+    '3,-18 2,-15 0,-8 | 2,-12 4,-11 | -1,-12 -2,-11 | -1,-4 -4,-2 | 1,-4 1,0',
+    '3,-19 2,-16 0,-9 | 1,-12 2,-10 | 0,-12 -1,-10 | 1,-6 0,-3 | 0,-5 -1,0',
+    '3,-19 2,-16 0,-9 | -1,-13 -3,-11 | 3,-13 5,-12 | 3,-6 3,-2 | -1,-5 -3,-2',
+  ]),
+  ...stride('p', [
+    '6,-18 4,-15 0,-9 | 5,-14 6,-17 | -2,-13 -6,-11 | -3,-5 -7,-3 | 3,-5 6,0',
+    '6,-17 4,-14 0,-8 | 4,-13 5,-16 | -2,-12 -5,-10 | -3,-4 -8,-4 | 2,-4 2,0',
+    '6,-18 4,-15 0,-9 | 1,-13 2,-10 | 0,-13 -2,-10 | 3,-7 1,-4 | 0,-5 -1,0',
+    '6,-19 4,-16 0,-10 | -2,-14 -6,-12 | 5,-15 6,-18 | 6,-8 6,-4 | -2,-6 -6,-3',
+  ]),
+  // backpedalling: upright, a little sat back, short steps behind; the start's drive (low, leant over, the arms pumping);
+  // the stop (planted, leant back against it, arms out); the cut (the outside foot planted wide, the hips low, leaning in)
+  ...stride('b', [
+    '-1,-18 -1,-15 0,-8 | 2,-12 4,-11 | -2,-12 -3,-10 | -2,-4 -4,0 | 2,-4 1,-1',
+    '-1,-18 -1,-15 0,-8 | 1,-12 3,-11 | -1,-12 -2,-10 | -1,-4 -3,0 | 1,-4 1,-2',
+    '-1,-19 -1,-16 0,-9 | 0,-12 1,-10 | 0,-12 -1,-10 | 0,-5 0,-1 | 0,-5 -1,0',
+    '-1,-19 -1,-16 0,-9 | -2,-12 -3,-10 | 2,-12 4,-11 | 1,-5 2,-2 | -2,-5 -3,0',
+  ]),
+  drive: pose('7,-15 5,-13 0,-7 6,-11 7,-14 -2,-10 -5,-8 4,-5 5,0 -3,-4 -7,-3'),
+  brake: pose('-2,-18 -2,-15 0,-8 3,-12 6,-12 -3,-12 -6,-11 3,-4 6,0 -2,-4 -2,0'),
+  cut: pose('3,-16 2,-13 0,-7 3,-10 6,-8 -2,-10 -4,-12 3,-4 2,0 -3,-4 -7,0'),
   // walking off with both hands on the head
   hw1: pose('0,-18 0,-15 0,-8 -3,-16 -1,-19 3,-16 1,-19 -1,-4 -2,0 1,-4 2,0'),
   hw2: pose('0,-19 0,-16 0,-9 -3,-17 -1,-20 3,-17 1,-20 1,-5 1,0 -1,-5 -1,0'),
@@ -895,11 +927,24 @@ const poseOf = (p, s) => (typeof p === 'string' ? F[p] || F.stand : typeof p ===
 export const cycle = (frames, rate) => (s) => frames[((Math.floor(s * rate) % frames.length) + frames.length) % frames.length];
 // (a stride's eight frames at 15 a second, the sprint's at 18: low-frame, but every pose of the step is there)
 export const RUN_FRAMES = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `r${n}`), SPRINT_FRAMES = RUN_FRAMES.map((r) => r.replace('r', 'n'));
-export const RUN = cycle(RUN_FRAMES, 15), SPRINT = cycle(SPRINT_FRAMES, 18), HEADWALK = cycle(['hw1', 'hw2'], 3);
+// AN-20, AN-21 the run by speed: v in pixels a second at the close-ups' scale. Walk, jog, run and sprint are one blend:
+// the stride lengthens and quickens with v, the lean and the arms go with it, and the eight frames of a stride are run
+// through by the ground covered (a stride's length each time round), each one mixed into the next, so the foot that is
+// down stays down as the body passes over it. gait(v) is a pose key like RUN (a function of the seconds into a shot).
+const GAITS = [[0, 'w'], [26, 'w'], [42, 'j'], [66, 'r'], [96, 'p']], strideLen = (v) => 16 + Math.max(0, v) * 0.3;
+export function gaitPose(v, dist, n = 0) {
+  const cyc = dist / strideLen(v) + n * 0.37, f8 = (((cyc % 1) + 1) % 1) * 8, i = Math.floor(f8), u = f8 - i, at = (g) => mix(F[`${g}${i + 1}`], F[`${g}${((i + 1) % 8) + 1}`], u);
+  let k = 0; while (k < GAITS.length - 2 && v > GAITS[k + 1][0]) k++;
+  const [v0, g0] = GAITS[k], [v1, g1] = GAITS[k + 1], t = clamp((v - v0) / Math.max(1, v1 - v0), 0, 1);
+  return g0 === g1 ? at(g0) : mix(at(g0), at(g1), t);
+}
+export const gait = (v, n = 0) => (s) => gaitPose(v, v * s, n);
+export const BACKPEDAL = (s) => mix(F[`b${(Math.floor(s * 10) % 8) + 1}`], F[`b${((Math.floor(s * 10) + 1) % 8) + 1}`], (s * 10) % 1);
+export const RUN = gait(72), SPRINT = cycle(SPRINT_FRAMES, 18), HEADWALK = cycle(['hw1', 'hw2'], 3);
 function keyed(keys, s) {
   const q = Math.floor(s * 12) / 12; let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= q) i++;
   const [t0, a] = keys[i], nx = keys[i + 1]; if (!nx) return poseOf(a, s);
-  return mix(poseOf(a, s), poseOf(nx[1], s), clamp((q - t0) / (nx[0] - t0), 0, 1));
+  const u = clamp((q - t0) / (nx[0] - t0), 0, 1); return mix(poseOf(a, s), poseOf(nx[1], s), u * u * (3 - 2 * u)); // (eased out of one and into the next: AN-2)
 }
 // where a runner is along a run that slows to a stop: v px a second until t1, then easing to rest over `stop` seconds
 const runTo = (s, v, t1, stop) => (s < t1 ? v * s : v * t1 + v * Math.min(stop, s - t1) * (1 - Math.min(stop, s - t1) / (2 * stop)));
@@ -922,7 +967,7 @@ function celebrate(scr, b, s, sec, sd) {
   if (b.close === 'slide') {
     v = s < 1.2 ? 85 : s < 2 ? 85 * (2 - s) : 0; bk = (s - 1.3) / 0.55;
     x = 44 + runTo(s, 85, 1.2, 1.1); pan = Math.max(0, x - 70 - Math.min(1, Math.max(0, s - 1.2) / 1.1) * 25);
-    const keys = [[0, RUN], [1.2, RUN], [1.3, 'drop'], [1.45, 'kneel'], [1.75, 'slideBack'], [2.3, 'slideBack'], [2.5, (q) => (Math.floor(q * 4) % 2 ? 'roar1' : 'roar2')]];
+    const keys = [[0, gait(85)], [1.1, gait(85)], [1.2, 'drive'], [1.3, 'drop'], [1.45, 'kneel'], [1.75, 'slideBack'], [2.3, 'slideBack'], [2.5, (q) => (Math.floor(q * 4) % 2 ? 'roar1' : 'roar2')]];
     draw = () => { const j = drawAt(scr, keys, s, x - pan, 1, me, sec, { as: s > 1.3 ? 'slideBack' : 'run' }); if (s > 1.35 && s < 2.3) spray(scr, j[FB][0], s, 1); };
   } else if (b.close === 'naruto') {
     v = s < D - 1.3 ? 95 : 0; bk = (s - (D - 0.35)) / 0.5;
@@ -932,7 +977,7 @@ function celebrate(scr, b, s, sec, sd) {
   } else if (b.close === 'flag') {
     v = s < 1.2 ? 85 : 0; bk = (s - 1.75) / 0.45;
     x = runTo(s, 85, 1.3, 0.5); pan = Math.min(x, 85 * 0.9) - 55; const flagX = 85 * 1.3 + 85 * 0.25 + 18 - pan;
-    const keys = [[0, RUN], [1.3, RUN], [1.5, 'brake'], [1.75, 'duck'], [2.2, (q) => (Math.floor(q * 4) % 2 ? 'duck' : 'duckPump')]];
+    const keys = [[0, gait(85)], [1.3, gait(60)], [1.5, 'brake'], [1.75, 'duck'], [2.2, (q) => (Math.floor(q * 4) % 2 ? 'duck' : 'duckPump')]];
     draw = () => {
       scr.toneEllipse(Math.round(flagX) + 4, FEET + 1, 6, 1, 1); scr.rect(Math.round(flagX), FEET - 52, 2, 53, W); scr.rect(Math.round(flagX) + 2, FEET - 52, 1, 53, H); scr.rect(Math.round(flagX) + 3, FEET - 52, 1, 53, K);
       for (let i = 0; i < 9; i++) { const fw = 11 - i + Math.round(wave(sec, 7, i * 0.5) * 1.5); scr.rect(Math.round(flagX) + 3, FEET - 51 + i, fw, 1, i % 2 ? E : W); scr.rect(Math.round(flagX) + 3 + Math.max(0, fw - 3), FEET - 51 + i, Math.min(3, fw), 1, i % 2 ? M : H); } // (the flag, its fold in shade)
@@ -942,7 +987,7 @@ function celebrate(scr, b, s, sec, sd) {
     v = s < 1 ? 80 : 0; bk = (s - 1.15) / 0.5;
     x = runTo(s, 80, 1, 0.4); pan = Math.min(x, 80) - 60;
     const air = s > 1.05 && s < 1.7 ? Math.sin(((s - 1.05) / 0.65) * Math.PI) * 16 : 0;
-    const keys = [[0, RUN], [1.0, RUN], [1.05, 'crouchUp'], [1.2, 'leap'], [1.65, 'leap'], [1.75, 'land'], [1.95, 'wide'], [2.4, (q) => (Math.floor(q * 3) % 2 ? 'wide' : 'wide2')]];
+    const keys = [[0, gait(85)], [1.0, gait(70)], [1.05, 'crouchUp'], [1.2, 'leap'], [1.65, 'leap'], [1.75, 'land'], [1.95, 'wide'], [2.4, (q) => (Math.floor(q * 3) % 2 ? 'wide' : 'wide2')]];
     draw = () => drawAt(scr, keys, s, x - pan, 1, me, sec, { lift: Math.round(air), view: s > 1.9 ? 'front' : null, as: s > 1.9 ? 'flexFront' : 'run' });
   }
   closeBack(scr, sec, b.hype, team, sd, pan); speedLines(scr, s, v); burst(scr, x - pan, FEET - 45, bk);
@@ -974,7 +1019,7 @@ function gutted(scr, b, s, sec, sd) {
     return;
   }
   const me = kitOf(sd, team, b.who ?? 9), x = 30 + runTo(s, 60, 0.4, 0.5), turned = s > 2.2;
-  const keys = [[0, RUN], [0.4, 'brake'], [0.75, 'head'], [2.0, 'head'], [2.4, 'squat'], [3.2, 'squat'], [3.5, 'lookUp']];
+  const keys = [[0, gait(60)], [0.4, 'brake'], [0.75, 'head'], [2.0, 'head'], [2.4, 'squat'], [3.2, 'squat'], [3.5, 'lookUp']];
   speedLines(scr, s, s < 0.4 ? 60 : 0);
   const j = drawAt(scr, keys, s, x, turned ? -1 : 1, me, sec, { as: s > 2.3 && s < 3.4 ? 'sitHead' : 'stand' });
   if (s > 0.8) gloom(scr, j, sec);
@@ -1000,12 +1045,13 @@ function strike(scr, b, s, sec, sd) {
   // (AG-1 headers: jumping, the low diving one, up in traffic on a corner; AG-7, AG-8, AG-12 the volley, a foot stuck
   // out to turn it in, the bicycle kick with the back to goal)
   const head = how === 'header' || how === 'traffic' || how === 'dive', back = how === 'bicycle' ? -1 : 1;
-  const keys = how === 'header' || how === 'traffic' ? [[0, RUN], [hit - 0.36, 'crouchUp'], [hit - 0.16, 'leap'], [hit + 0.3, 'leap'], [hit + 0.45, 'land']]
-    : how === 'dive' ? [[0, RUN], [hit - 0.3, 'crouchUp'], [hit - 0.1, 'diveHead'], [hit + 0.35, 'diveHead'], [hit + 0.55, 'sprawl'], [hit + 0.9, 'upKnee']]
-    : how === 'volley' ? [[0, RUN], [hit - 0.32, 'crouchUp'], [hit - 0.12, 'leap'], [hit, 'volley'], [hit + 0.3, 'volley'], [hit + 0.5, 'land']]
-    : how === 'redirect' ? [[0, RUN], [hit - 0.2, 'step1'], [hit - 0.05, 'poke'], [hit + 0.35, 'poke'], [hit + 0.55, RUN]]
+  const RUNIN = gait(62); // (the run-in to the ball, at its pace)
+  const keys = how === 'header' || how === 'traffic' ? [[0, RUNIN], [hit - 0.36, 'crouchUp'], [hit - 0.16, 'leap'], [hit + 0.3, 'leap'], [hit + 0.45, 'land']]
+    : how === 'dive' ? [[0, RUNIN], [hit - 0.3, 'crouchUp'], [hit - 0.1, 'diveHead'], [hit + 0.35, 'diveHead'], [hit + 0.55, 'sprawl'], [hit + 0.9, 'upKnee']]
+    : how === 'volley' ? [[0, RUNIN], [hit - 0.32, 'crouchUp'], [hit - 0.12, 'leap'], [hit, 'volley'], [hit + 0.3, 'volley'], [hit + 0.5, 'land']]
+    : how === 'redirect' ? [[0, RUNIN], [hit - 0.2, 'step1'], [hit - 0.05, 'poke'], [hit + 0.35, 'poke'], [hit + 0.55, RUNIN]]
     : how === 'bicycle' ? [[0, 'ready2'], [hit - 0.3, 'crouchUp'], [hit - 0.12, 'leap'], [hit - 0.02, 'bicycle'], [hit + 0.3, 'bicycle'], [hit + 0.55, 'sprawl']]
-    : how === 'tap' ? [[0, RUN], [hit - 0.14, 'step1'], [hit + 0.3, 'step1'], [hit + 0.45, RUN]] : [[0, RUN], [hit - 0.3, 'step2'], [hit - 0.14, 'drop2'], [hit, 'strike'], [hit + 0.22, 'follow']];
+    : how === 'tap' ? [[0, RUNIN], [hit - 0.14, 'step1'], [hit + 0.3, 'step1'], [hit + 0.45, RUNIN]] : [[0, RUNIN], [hit - 0.3, 'step2'], [hit - 0.14, 'drop2'], [hit, 'strike'], [hit + 0.22, 'follow']];
   const hop = (h, w = 0.7, from = 0.3) => Math.round(Math.sin(clamp((s - (hit - from)) / w, 0, 1) * Math.PI) * h);
   const air = how === 'header' || how === 'traffic' ? hop(18) : how === 'dive' ? hop(7, 0.55, 0.2) : how === 'volley' ? hop(14) : how === 'bicycle' ? hop(20, 0.75) : 0;
   // headers in traffic: two of the other side up with them, one each side, a beat behind
@@ -1165,21 +1211,21 @@ function duel(scr, b, s, sec, sd) {
   closeBack(scr, sec, b.hype, b.cheer, sd, s * 40); speedLines(scr, s, after < 0 ? 60 : 0);
   const cx = 40 + Math.min(1, s / hit) * 34, mx = 132 - Math.min(1, s / hit) * 34;
   if (m === 'tackled') {
-    const ckeys = [[0, RUN], [hit, RUN], [hit + 0.06, 'tumble'], [hit + 0.4, 'sprawl'], [hit + 0.9, 'sprawl'], [hit + 1.2, 'upKnee'], [hit + 1.5, 'crouchUp'], [hit + 1.8, 'stand']];
-    const tkeys = [[0, RUN], [hit - 0.4, 'tackle'], [hit + 0.5, 'tackle'], [hit + 0.8, 'upKnee'], [hit + 1.05, 'crouchUp'], [hit + 1.3, RUN]];
+    const ckeys = [[0, gait(45)], [hit, gait(45)], [hit + 0.06, 'tumble'], [hit + 0.4, 'sprawl'], [hit + 0.9, 'sprawl'], [hit + 1.2, 'upKnee'], [hit + 1.5, 'crouchUp'], [hit + 1.8, 'stand']];
+    const tkeys = [[0, RUN], [hit - 0.4, 'tackle'], [hit + 0.5, 'tackle'], [hit + 0.8, 'upKnee'], [hit + 1.05, 'crouchUp'], [hit + 1.2, 'drive'], [hit + 1.45, gait(60)]];
     const tx = after < 0 ? mx : mx - 20 + Math.max(0, after - 1.1) * 60, bx = after < 0 ? cx + 9 : Math.max(tx - 12, cx + 9 - after * 40);
     drawAt(scr, ckeys, s, Math.round(cx + Math.min(0.3, Math.max(0, after)) * 30), 1, on, sec, { as: after > 0 && after < 1.2 ? 'flat' : 'run' });
     if (s > hit - 0.4 && s < hit + 0.5) spray(scr, Math.round(tx) - 6, s, -1);
     drawAt(scr, tkeys, s, Math.round(tx), after > 1.1 ? 1 : -1, by, sec, { as: 'run' });
     burst(scr, cx + 12, FEET - 8, after / 0.3); ball(scr, Math.round(bx), FEET - 4, 3);
   } else if (m === 'poked') {
-    const tkeys = [[0, 'ready'], [hit - 0.2, 'ready'], [hit - 0.05, 'poke'], [hit + 0.3, 'poke'], [hit + 0.5, RUN]], ckeys = [[0, RUN], [hit + 0.2, RUN], [hit + 0.35, 'brake'], [hit + 0.55, RUN]];
+    const tkeys = [[0, 'ready'], [hit - 0.2, 'ready'], [hit - 0.05, 'poke'], [hit + 0.3, 'poke'], [hit + 0.45, 'cut'], [hit + 0.6, 'drive'], [hit + 0.8, gait(60)]], ckeys = [[0, gait(40)], [hit + 0.2, gait(40)], [hit + 0.35, 'brake'], [hit + 0.5, 'cut'], [hit + 0.65, 'drive'], [hit + 0.85, gait(60)]];
     const turn = after > 0.45, bx = after < 0 ? cx + 9 : cx + 9 + after * 70, bh = after < 0 ? 0 : Math.sin(Math.min(1, after / 0.6) * Math.PI) * 6;
     drawAt(scr, ckeys, s, Math.round(cx + Math.max(0, after - 0.5) * 50), 1, on, sec, { as: 'run' });
     drawAt(scr, tkeys, s, Math.round(mx + Math.max(0, after - 0.5) * 50), turn ? 1 : -1, by, sec, { as: 'run' });
     burst(scr, cx + 10, FEET - 4, after / 0.25); ball(scr, Math.round(bx), Math.round(FEET - 4 - bh), 3);
   } else { // dodged: the step-over, and away
-    const ckeys = [[0, RUN], [hit - 0.25, 'step1'], [hit - 0.1, 'step2'], [hit + 0.05, 'step1'], [hit + 0.25, RUN]], sway = after > -0.2 && after < 0.6 ? Math.sin(clamp((after + 0.2) / 0.8, 0, 1) * Math.PI) * 9 : 0;
+    const ckeys = [[0, gait(40)], [hit - 0.25, 'step1'], [hit - 0.1, 'step2'], [hit + 0.05, 'cut'], [hit + 0.22, 'drive'], [hit + 0.45, gait(70)]], sway = after > -0.2 && after < 0.6 ? Math.sin(clamp((after + 0.2) / 0.8, 0, 1) * Math.PI) * 9 : 0;
     const tkeys = [[0, 'ready'], [hit - 0.1, 'ready'], [hit + 0.1, 'tumble'], [hit + 0.45, 'crouchUp'], [hit + 0.8, RUN]];
     drawAt(scr, tkeys, s, Math.round(mx - sway), -1, by, sec, { as: 'run' }); // (the weight thrown the wrong way, then back after them)
     const px = cx + Math.max(0, after) * 70; drawAt(scr, ckeys, s, Math.round(px), 1, on, sec, { as: 'run' }); ball(scr, Math.round(px + 9 + Math.sin(s * 14) * 2), FEET - 4, 3);
