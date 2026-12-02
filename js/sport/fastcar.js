@@ -116,7 +116,7 @@ export function simulate(seed, opts = {}) {
   const line = idealLine(T.lineWide, T.lineReach), plans = new Map(), PIT_LINE = new Float32Array(LAP * 8).fill(LANES);
   const planLine = (i) => { if (!plans.has(i)) plans.set(i, Float32Array.from({ length: LAP * 8 }, (_, k) => opts.plan(i, k / 8))); return plans.get(i); }; // (the checks' own line)
   let cap = Math.ceil(laps * beatsPerLap() * 1.6) + COOL + 400, D = new Float32Array((cap + 1) * n), L = new Int8Array((cap + 1) * n), Y = new Float32Array((cap + 1) * n), S = new Uint8Array((cap + 1) * n), C = new Uint8Array(cap + 1);
-  const grow = () => { const c2 = cap * 2, grow1 = (A, Ty, k) => { const B2 = new Ty((c2 + 1) * k); B2.set(A); return B2; }; D = grow1(D, Float32Array, n); L = grow1(L, Int8Array, n); Y = grow1(Y, Float32Array, n); S = grow1(S, Uint8Array, n); C = grow1(C, Uint8Array, 1); cap = c2; };
+  const cap0 = cap, grow = () => { const c2 = cap * 2, grow1 = (A, Ty, k) => { const B2 = new Ty((c2 + 1) * k); B2.set(A); return B2; }; D = grow1(D, Float32Array, n); L = grow1(L, Int8Array, n); Y = grow1(Y, Float32Array, n); S = grow1(S, Uint8Array, n); C = grow1(C, Uint8Array, 1); cap = c2; };
   const log = (b) => { for (let i = 0; i < n; i++) { D[b * n + i] = d[i]; L[b * n + i] = lane[i]; Y[b * n + i] = st[i] === PITTING ? pitY(i) : lf[i]; S[b * n + i] = st[i]; } };
   log(0);
   const events = []; let b = 0, cautionEnd = -1, finish = null, cool = 0, crashes = 0, white = false, lastLeader = 0, contacts = 0, nudges = 0;
@@ -290,7 +290,9 @@ export function simulate(seed, opts = {}) {
         const pace = flagged[i] ? T.coolPace : T.cautionPace, target = i !== lead && !flagged[i] && ga > 2.5 ? pace * 1.6 : pace;
         const v = vel[i] > target ? Math.max(target, vel[i] - brakeOf(i) * 0.7) : Math.min(target, vel[i] + accelOf(i) * 0.5);
         dn[i] = room(i, ln[i], advance(d[i], ln[i], v));
-        if (ahead1 >= 0 && caution && !flagged[i] && ga < 6) dn[i] = Math.max(d[i], Math.min(dn[i], d[i] + ga - (lnOf(ahead1) === ln[i] ? 1.2 : 0.5)));
+        // (never past the car ahead: a length behind it in its lane, at most level beside it; but a car held up where its
+        // lane closes is let by, or the cars beside it and it would wait on each other for ever)
+        if (ahead1 >= 0 && caution && !flagged[i] && ga < 6 && lnOf(ahead1) <= widthAhead(pos(ahead1), 4)) dn[i] = Math.max(d[i], Math.min(dn[i], d[i] + ga - (lnOf(ahead1) === ln[i] ? 1.2 : 0.05)));
         return out();
       }
       const y = tgt[i];
@@ -421,7 +423,7 @@ export function simulate(seed, opts = {}) {
     if (finish && [...Array(n).keys()].every((i) => st[i] === OUT || flagged[i])) { if (++cool >= COOL) break; }
     if (finish && b > finish.b + 3 * beatsPerLap()) break; // (never in practice: a car stranded)
     if (opts.beats && b >= opts.beats) break;
-    if (b > cap * 4 || leaderNow() < 0) break; // (never in practice: every car out)
+    if (b > cap0 * 4 || leaderNow() < 0) { if (b > cap0 * 4 && opts.onStuck) opts.onStuck(b); break; } // (never in practice: every car out, or the field stuck)
   }
   const B = b;
   // the result: by laps done when each car took its flag, then by when it took it; the crashed last, the last to go out
