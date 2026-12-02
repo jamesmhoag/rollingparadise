@@ -81,7 +81,7 @@ export const TRACKS = [
       S('home', 12),
     ],
     stands: [{ from: 86, to: 112, side: -1, h: 2.2, deep: 2.6, roof: true, line: true }, { from: 12, to: 19, side: -1, h: 1.2, deep: 1.6 }, { from: 40, to: 48, side: -1, h: 1.4, deep: 1.8 }, { from: 66, to: 74, side: 1, h: 1.1, deep: 1.5 }, { from: 79, to: 87, side: -1, h: 1.3, deep: 1.6 }],
-    boards: [{ p: 19.5, side: -1, ad: 0 }, { p: 27, side: 1, ad: 4 }, { p: 36, side: 1, ad: 1 }, { p: 49, side: 1, ad: 2 }, { p: 57, side: 1, ad: 3 }, { p: 76, side: -1, ad: 5 }, { p: 91, side: 1, ad: 6 }, { p: 8, side: 1, ad: 7 }, { p: 70, side: -1, ad: 8 }],
+    boards: [{ p: 19.5, side: -1, ad: 0 }, { p: 27, side: 1, ad: 4 }, { p: 36, side: 1, ad: 1 }, { p: 49, side: 1, ad: 2 }, { p: 57, side: 1, ad: 3 }, { p: 82, side: -1, ad: 5 }, { p: 91, side: 1, ad: 6 }, { p: 8, side: 1, ad: 7 }, { p: 70, side: -1, ad: 8 }],
     bridge: { p: 64, ad: 10 },
     cameras: [
       cam('line', 12, 1, 3, 3.2, 92, 8), // over the start line from the infield, the main grandstand behind the cars
@@ -90,13 +90,13 @@ export const TRACKS = [
       cam('sweeper', 36, 1, 4, 3.5, 24, 35), // outside the Turn 2 sweeper, the cars curling towards it into the Neck
       cam('neck', 44, -1, 0.8, 0.8, 35, 42), // low, at the end of the Neck, the cars coming down it at the camera
       cam('hairpin', 44, 1, 4, 6, 40, 50), // high over the hairpin, from inside it
-      cam('back', 36.5, -1, 2.6, 1.3, 40.5, 54.5), // by the track out of the hairpin, up over the boards, the cars going away down the back straight
+      cam('back', 35, -1, 1.6, 2.4, 40.5, 54.5), // by the track out of the hairpin, up over the boards, the cars going away down the back straight
       cam('bridge', 64, 0, 0, 1.9, 54, 63), // on the bridge, looking back down the back straight at the cars coming
       cam('pits', 61, -1, 2.6, 1.2, 52, 64), // in the pit lane
       cam('turn4', 78, -1, 2.13, 3, 63, 77), // inside Turn 4, from the short straight, the cars swinging round it
-      cam('carousel', 76.5, 1, 3, 0.5, 77.5, 92.5), // at track level inside the Carousel, the cars swinging round it, the stand behind them
+      cam('carousel', 73.5, -1, 2.6, 0.45, 76.5, 92.5), // at track level outside the Carousel, the cars swinging round it
       cam('exit', 102, 1, 1, 0.8, 87, 99), // low by the line, looking back up the home straight at the Carousel's exit
-      hi('t1top', 20, -1, 10.5, 20.5), hi('t4top', 75, 1, 64.5, 75.5), ({ ...hi('stand', 1, -1, 90, 1.5), line: true }), gantry(),
+      hi('t1top', 20, -1, 10.5, 20.5), hi('t4top', 75, 1, 64.5, 75.5), ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
     ],
   },
   { // a tri-oval: three long sweeping right-handers, full width all the way round, flat out in the draft
@@ -121,7 +121,7 @@ export const TRACKS = [
       cam('dogleg', 71.5, -1, 1.2, 0.45, 75.5, 86.5),
       cam('home7', 81.5, -1, 6, 2.5, 85.5, 92.5),
       cam('pits', 42, -1, 2.6, 1.2, 33, 45),
-      hi('t1top', 18.5, -1, 8, 19), hi('t3top', 62.5, -1, 52, 63), ({ ...hi('stand', 1, -1, 90, 1.5), line: true }), gantry(),
+      hi('t1top', 18.5, -1, 8, 19), hi('t3top', 62.5, -1, 52, 63), ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
     ],
   },
   { // a street circuit: square corners round the blocks, narrow but for the harbour front and the start
@@ -151,11 +151,11 @@ export const TRACKS = [
       cam('cross', 61.5, -1, 8, 2.5, 63.5, 75.5),
       cam('t6', 70.5, 1, 1.2, 0.45, 74.5, 92.5),
       cam('pits', 43, -1, 2.6, 1.2, 34, 46),
-      hi('t2top', 30, -1, 19.5, 30.5), hi('t3top', 60, -1, 49.5, 60.5), ({ ...hi('stand', 1, -1, 90, 1.5), line: true }), gantry(),
+      hi('t2top', 30, -1, 19.5, 30.5), hi('t3top', 60, -1, 49.5, 60.5), ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
     ],
   },
   { // anticlockwise round a lake: left-handers, a chicane, the esses
-    id: 'lakeside', close: ['back', 'drop'], pit: { from: 43 }, grid: { shift: 2, take: { drop: 4 } },
+    id: 'lakeside', close: ['back', 'drop'], pit: { from: 41 }, grid: { shift: 2, take: { drop: 2, shore: 2 } },
     sections: [
       S('front', 6),
       C('t1', 7, 'hard', 'left', 80, hard7),
@@ -181,11 +181,11 @@ export const TRACKS = [
       cam('drop', 78.5, -1, 8, 3.5, 63.5, 75.5),
       cam('t4', 83.5, 1, 4, 5, 74.5, 92.5),
       cam('pits', 53, -1, 2.6, 1.2, 44, 56),
-      hi('t1top', 16, 1, 5.5, 16.5), hi('t3top', 65.5, 1, 55, 66), ({ ...hi('stand', 1, -1, 90, 1.5), line: true }), gantry(),
+      hi('t1top', 16, 1, 5.5, 16.5), hi('t3top', 65.5, 1, 55, 66), ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
     ],
   },
   { // long straights through a canyon: a flat-out kink, a tight hairpin and a long sweeper back
-    id: 'canyon', close: ['front', 'canyon'], pit: { from: 50 }, grid: { shift: 5 },
+    id: 'canyon', close: ['home', 'canyon'], pit: { from: 50 }, grid: { shift: 5 },
     sections: [
       S('front', 13),
       C('t1', 7, 'hard', 'right', 80, hard7),
@@ -208,7 +208,7 @@ export const TRACKS = [
       cam('sweeper', 68.5, -1, 8, 5, 67.5, 80.5),
       cam('t4', 96.5, 1, 1.8, 0.45, 79.5, 92.5),
       cam('pits', 62, -1, 2.6, 1.2, 53, 65),
-      hi('t1top', 23, -1, 12.5, 23.5), hi('hairpintop', 49, -1, 38.5, 49.5), ({ ...hi('stand', 1, -1, 90, 1.5), line: true }), gantry(),
+      hi('t1top', 23, -1, 12.5, 23.5), hi('hairpintop', 49, -1, 38.5, 49.5), ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
     ],
   },
 ].map(regrid);
@@ -320,7 +320,7 @@ export const camFrames = (cam, p) => { const [a, b] = cam.cover, len = wrap(b - 
 // corner's turn-in too: cars slowing for nothing they can be seen to turn into look wrong.
 export const TURN_IN = 2.5;
 function turnIn(cam) {
-  if (cam.pan || cam.id === 'pits') return cam;
+  if (cam.pan || cam.line || cam.id === 'pits') return cam;
   const [a, b] = cam.cover, len = wrap(b - a) || LAP, end = a + len * (1 - FRAME_NEAR), sec = sectionAt(end), nc = nextCorner(end); // (the most the picture leaves out at that end)
   if (sec.kind !== 'straight' || nc.dist >= 5) return cam;
   const to = a + (end - a + nc.dist + TURN_IN) / (1 - FRAME_NEAR);

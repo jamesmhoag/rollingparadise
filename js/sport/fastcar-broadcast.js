@@ -174,7 +174,7 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
   const under = flagB + secs(0.7), photo = photoOf(r), homes = r.events.filter((e) => e.kind === 'home' && e.b > flagB); // (the winner under the gantry; then the photo, if it was close; then the rest home)
   const lapB = beatsPerLap(), closing = flagB - 10 * lapB; // (the last ten laps)
   const OUT_B = secs(ACTION_OUT), MAX_B = secs(ACTION_MAX());
-  let cur = null, packs = packCount(r, 0), pending = null, waiting = null, quiet = 0, nextBreak = secs(BREAK_EVERY() / pace()), nextDesk = secs((DESK_EVERY() * 0.6) / pace()), deskUntil = -1;
+  let laterClear = null, cur = null, packs = packCount(r, 0), pending = null, waiting = null, quiet = 0, nextBreak = secs(BREAK_EVERY() / pace()), nextDesk = secs((DESK_EVERY() * 0.6) / pace()), deskUntil = -1;
   const cut = (b, cam, car, why, pri, o = {}) => { if (cur) cur.t1 = at(b); cur = { t0: at(b), t1: at(end), cam, car, why, pri, b0: b, ...o }; shots.push(cur); };
   const age = (b) => (b - cur.b0) * bs;
   const leaderAt = (b) => orderAt(r, b)[0];
@@ -205,9 +205,13 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
     if (b >= white) { if (cur.car !== lead && (b === white || age(b) >= SHOT_MIN)) cut(b, camFor(r, lead, b, rng, 'tense'), lead, 'last lap', 8); else if (age(b) >= SHOT_MAX / 2 || (age(b) >= SHOT_MIN && !camHolds(cur, b))) cut(b, camFor(r, lead, b, rng, 'tense'), lead, 'last lap', 8); continue; }
     // a replay or a break runs its length (only a crash cuts in)
     const now = soon.get(b) || [], crashNow = now.some((e) => e.kind === 'crash');
+    const clearing = now.find((e) => e.kind === 'clearing');
+    if (clearing && cur.until && b < cur.until && cur.cam !== 'wreck') laterClear = clearing; // (a wreck cleared away while a replay runs: seen once it is done)
     if (cur.until && b < cur.until && !crashNow) continue;
     if (cur.until && b >= cur.until) { // (then the break, if one follows, or back to the race, live)
-      if (cur.next) { const nx = cur.next; cur.next = null; cut(b, nx.cam, nx.car, nx.why, nx.pri, nx.o); } else cut(b, camFor(r, lead, b, rng), lead, 'lead pack', 0);
+      if (cur.next) { const nx = cur.next; cur.next = null; cut(b, nx.cam, nx.car, nx.why, nx.pri, nx.o); }
+      else if (laterClear && b < laterClear.b + secs(CLEAR_SECS)) { cut(b, 'wreck', laterClear.car, 'clear', 5, { until: laterClear.b + secs(CLEAR_SECS + 1) }); laterClear = null; }
+      else cut(b, camFor(r, lead, b, rng), lead, 'lead pack', 0);
       continue;
     }
     // what is about to happen, and how much it matters (eb: the beat it happens)

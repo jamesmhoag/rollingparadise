@@ -90,6 +90,7 @@ export function simulate(seed, opts = {}) {
   // car keeps a length behind the car ahead in the fast lane.
   const boxOf = pitBox, ENTRY = PIT.from - PIT_ROAD, EXIT = PIT.to + PIT_ROAD;
   const forPits = (i) => wantPit[i] && !finish && st[i] === RUN && ahead(d[i], ENTRY) < 16; // (heading for the road in: it makes for lane 7)
+  const toRoadIn = (i) => forPits(i) && sectionAt(d[i]).kind === 'straight' && (nextCorner(d[i]).dist > ahead(d[i], ENTRY)); // (making for lane 7: on the straight to the road in, no corner between)
   const phase = new Uint8Array(n); // (in the pits: 1 driving in, 2 in its box, 3 driving out, 4 at the end of the road out)
   const pitAhead = (i, at) => { let lim = Infinity; for (let o = 0; o < n; o++) { if (o === i || st[o] !== PITTING || phase[o] === 2) continue; const x = sd(at, pos(o)); if (x > 1e-6 || (x > -1e-6 && o < i)) lim = Math.min(lim, at + x - 1); } return lim; };
   const boxTaken = (i) => { for (let o = 0; o < n; o++) if (o !== i && st[o] === PITTING && phase[o] === 2 && o % BOXES === i % BOXES) return true; return false; };
@@ -150,7 +151,7 @@ export function simulate(seed, opts = {}) {
   // narrowing. Only the plan: how fast it goes round is the path it actually drives.
   const lineLane = (i) => {
     if (opts.plan) return opts.plan(i, d[i]); // (the checks: a line laid down for it)
-    if (forPits(i)) return LANES; // (for the road in)
+    if (toRoadIn(i)) return LANES; // (for the road in, once past the last corner before it)
     const p = d[i], sec = sectionAt(p), c = nextCorner(p), narrow = widthAhead(p, 10);
     if (lane[i] > narrow) return narrow;
     if (c.dist === 0) { const into = (wrap(p) - sec.from) / sec.len; return into < 0.5 ? insideOf(sec) : clamp(insideOf(sec) - T.lineWide * inwardStep(sec), 1, sec.width); }
@@ -351,7 +352,7 @@ export function simulate(seed, opts = {}) {
       const held = atk[i] >= 0 || passed[i], w = sectionAt(d[i]).width;
       const loL = canTake(i, lane[i] - 1, 2.6) ? lane[i] - 1 : lane[i], hiL = Math.min(w, widthAhead(d[i], 3), canTake(i, lane[i] + 1, 2.6) ? lane[i] + 1 : lane[i]);
       const top = held ? Math.min(1, T.topSpeed) : T.topSpeed + (sectionAt(d[i]).kind === 'straight' ? towOf(i) : 0);
-      const m = drive({ p: d[i], lf: lf[i], head: head[i], v: vel[i] }, { lo: Math.min(loL, lane[i]), hi: Math.max(lane[i], hiL), top, grip: gripOf(i), accel: accelOf(i), brake: brakeOf(i), line: opts.plan ? planLine(i) : dodge != null ? laneLine(dodge) : forPits(i) ? PIT_LINE : line, ease: dodge != null ? 1.5 : 3 });
+      const m = drive({ p: d[i], lf: lf[i], head: head[i], v: vel[i] }, { lo: Math.min(loL, lane[i]), hi: Math.max(lane[i], hiL), top, grip: gripOf(i), accel: accelOf(i), brake: brakeOf(i), line: opts.plan ? planLine(i) : dodge != null ? laneLine(dodge) : toRoadIn(i) ? PIT_LINE : line, ease: dodge != null ? 1.5 : 3 });
       ln[i] = clamp(Math.round(m.lf), 1, w); dn[i] = room(i, ln[i], m.p); drove[i] = 1;
       lf[i] = m.lf; head[i] = m.head; vel[i] = dn[i] < m.p - 1e-6 ? Math.max(0.3, dn[i] - d[i]) : m.v; // (held up by the car ahead: down to its pace)
       tyre[i] -= LAP * 0.01 * (T.loadWear * m.load + T.slideWear * m.scrub);
@@ -370,7 +371,7 @@ export function simulate(seed, opts = {}) {
       if (fuel[i] <= 0 || tyre[i] <= 0) wantPit[i] = 1;
       const p0 = wrap(d[i]), p1 = p0 + moved;
       if (!finish && p0 < ENTRY - 12 && p1 >= ENTRY - 12 && !wantPit[i]) wantPit[i] = decidePit(i) ? 1 : 0; // (decided a little before the road in)
-      if (!finish && wantPit[i] && p0 < ENTRY && p1 >= ENTRY && ln[i] >= LANES - 1) { // (off at the road in, from lane 7, or 6 cutting across)
+      if (!finish && wantPit[i] && p0 < ENTRY && p1 >= ENTRY && ln[i] >= LANES - 2) { // (off at the road in, from lane 7, or 6 or 5 cutting across)
         st[i] = PITTING; phase[i] = 1; crew[i] = T.crewMin + rng.int(T.crewMax - T.crewMin + 1); pitT[i] = crew[i]; stops[i]++;
         dn[i] = d[i] + (ENTRY - p0); ln[i] = LANES; along[i] = -1; ev('pit', { car: i });
       }

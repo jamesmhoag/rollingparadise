@@ -36,7 +36,7 @@ const inStand = (p, side) => STANDS.some((x) => x.side === side && TR.wrap(p - x
 // pit one
 function sceneryOf(tr) {
   if (tr.stands) return { stands: tr.stands, boards: tr.boards, bridge: tr.bridge };
-  const stands = [{ from: -14, to: 12, side: -1, h: 2.2, deep: 2.6, roof: true }], boards = [];
+  const stands = [{ from: -16, to: 4, side: -1, h: 2.2, deep: 2.6, roof: true }], boards = [];
   let ad = 0;
   for (const x of TR.SECTIONS) {
     if (x.kind === 'hard' || (x.kind === 'soft' && x.turn >= 90)) { const side = x.dir === 'right' ? -1 : 1, from = x.from + 1, to = Math.min(x.to + 2, from + 8); if (!(side === PIT_SIDE && TR.wrap(from - TR.PIT.from) < TR.PIT.to - TR.PIT.from + 3)) stands.push({ from, to, side, h: 1.1 + (x.i % 3) * 0.15, deep: 1.5 }); }
