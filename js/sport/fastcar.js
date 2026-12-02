@@ -88,7 +88,7 @@ export function simulate(seed, opts = {}) {
   // waits behind it), across into the box, stood there while the crew works, back out into the fast lane and down to
   // the end of the road out, and onto lane 7 once there is room. No car in the pits is on the track; in the pit lane a
   // car keeps a length behind the car ahead in the fast lane.
-  const boxOf = pitBox, ENTRY = PIT.from - PIT_ROAD, EXIT = PIT.to + PIT_ROAD;
+  const boxOf = pitBox, ENTRY = PIT.from - PIT_ROAD, EXIT = PIT.to + PIT_ROAD, OUT_LANE = Math.min(LANES, widthAhead(EXIT, 5)); // (the road out brings a car to the outermost lane that runs on past it: lane 5 where the road narrows just after)
   const forPits = (i) => wantPit[i] && !finish && st[i] === RUN && ahead(d[i], ENTRY) < 16; // (heading for the road in: it makes for lane 7)
   const toRoadIn = (i) => forPits(i) && sectionAt(d[i]).kind === 'straight' && (nextCorner(d[i]).dist > ahead(d[i], ENTRY)); // (making for lane 7: on the straight to the road in, no corner between)
   const phase = new Uint8Array(n); // (in the pits: 1 driving in, 2 in its box, 3 driving out, 4 at the end of the road out)
@@ -102,7 +102,7 @@ export function simulate(seed, opts = {}) {
     if (phase[i] === 1 && q < PIT.from) return ease(LANES, PIT_FAST, (q - ENTRY) / PIT_ROAD);
     if (phase[i] === 2) return PIT_BOX;
     if (phase[i] <= 3 && Math.abs(q - bx) < 0.8) return ease(PIT_BOX, PIT_FAST, Math.abs(q - bx) / 0.8);
-    if (q > PIT.to) return ease(PIT_FAST, LANES + 0.75, (q - PIT.to) / PIT_ROAD);
+    if (q > PIT.to) return ease(PIT_FAST, OUT_LANE + 0.75, (q - PIT.to) / PIT_ROAD);
     return PIT_FAST;
   };
   // ---- driving: the physics of the car's own path (sport/drive.js) ----
@@ -237,7 +237,7 @@ export function simulate(seed, opts = {}) {
     done.fill(0); tgt.fill(-1); atk.fill(-1); drove.fill(0); fin2.fill(0);
     { const top = leaderNow(); for (let i = 0; i < n; i++) {
       let gapA = Infinity, gapB = Infinity; if (onTrack(i)) for (let o = 0; o < n; o++) { if (o === i || !onTrack(o)) continue; const x = sd(d[i], d[o]); if (x > 0) gapA = Math.min(gapA, x); else gapB = Math.min(gapB, -x); }
-      const chase = gapA > reachOf(i) && gapA < T.chaseGap, cruise = i === top && gapB > T.chaseGap / 2 && cautionEnd < 0;
+      const chase = gapA > reachOf(i) && gapA < T.chaseGap, cruise = i === top && gapB > T.chaseGap / 2 && cautionEnd < 0 && !opts.solo; // (a car alone, qualifying, never eases off)
       // (and the later in the race, the harder they push: all but the leader, who has the race to lose)
       const late = i === top ? 0 : (T.lateAggr ?? 0) * clamp(d[i] / goal, 0, 1) ** 2;
       saving[i] = cruise ? 1 : 0; chasing[i] = chase ? 1 : 0; agNow[i] = clamp(base(i) + late + (chase ? T.chaseAggr : 0) - (cruise ? T.leadCalm : 0), 0, 1);
@@ -269,12 +269,14 @@ export function simulate(seed, opts = {}) {
           if (--pitT[i] <= 0) { phase[i] = 3; vel[i] = 0; fuel[i] = full(T.fuelLaps); tyre[i] = full(T.tyreLaps); wantPit[i] = 0; }
           return out();
         }
-        if (phase[i] === 4) { // at the end of the road out: onto lane 7 when there is room
-          if (clear(i, LANES, -2.6, 1.3)) { st[i] = RUN; phase[i] = 0; ln[i] = LANES; lf[i] = LANES + 0.75; head[i] = 0; vel[i] = T.pitSpeed; drove[i] = 1; /* (it drives on from the edge of the road out) */ ev('pitout', { car: i, crew: crew[i] }); }
-          return out();
-        }
-        // driving: in to its box, or out to the end of the road out, at the speed limit (slowing to it, or pulling away)
-        const v = phase[i] === 1 ? Math.max(T.pitSpeed, vel[i] - brakeOf(i)) : Math.min(T.pitSpeed, vel[i] + accelOf(i)), goal2 = lap0 + (phase[i] === 1 ? boxOf(i) : EXIT);
+        // back on the track: from the road out (from halfway down it, at the speed it has built up, where it is across) as
+        // soon as lane 7 has room beside and behind it; at the end of it, it waits rolling for room
+        const join = () => { st[i] = RUN; phase[i] = 0; ln[i] = OUT_LANE; lf[i] = pitY(i); head[i] = 0; drove[i] = 1; ev('pitout', { car: i, crew: crew[i] }); };
+        if (phase[i] === 4) { if (clear(i, OUT_LANE, -2.6, 1.3)) { join(); dn[i] = room(i, OUT_LANE, d[i] + Math.max(0.8, vel[i] + accelOf(i))); vel[i] = dn[i] - d[i]; } else vel[i] *= 0.5; return out(); }
+        // driving: in to its box at the speed limit (slowing to it); out of it at the limit down the pit lane, then
+        // pulling away down the road out
+        const onRoad = phase[i] === 3 && wrap(d[i]) >= PIT.to - 1e-9, v = phase[i] === 1 ? Math.max(T.pitSpeed, vel[i] - brakeOf(i)) : onRoad ? Math.min(T.topSpeed * 0.85, vel[i] + accelOf(i)) : Math.min(T.pitSpeed, vel[i] + accelOf(i)), goal2 = lap0 + (phase[i] === 1 ? boxOf(i) : EXIT);
+        if (onRoad && wrap(d[i]) >= PIT.to + PIT_ROAD * 0.4 && clear(i, OUT_LANE, -2.6, 1.3)) { join(); dn[i] = room(i, OUT_LANE, d[i] + v); vel[i] = dn[i] - d[i]; return out(); }
         let to = Math.min(d[i] + v, goal2, pitAhead(i, d[i]));
         if (phase[i] === 1 && to >= goal2 - 1e-9) { if (boxTaken(i)) to = Math.min(to, goal2 - 0.9); else { phase[i] = 2; to = goal2; } }
         else if (phase[i] === 3 && to >= goal2 - 1e-9) { phase[i] = 4; to = goal2; }
@@ -446,4 +448,5 @@ export function script(seed, aggr = null, track = CIRCUIT[0]) {
 // the race a scripted result runs (for the screen and the checks)
 export const replay = (m) => simulate(m.simSeed, { aggr: m.aggr, track: m.track });
 // a qualifying lap: one car alone round the racing line (for the screen)
-export const soloLap = (seed, track) => simulate(seed, { n: 1, laps: 2, solo: true, track });
+// A car alone on the track, qualifying: an out lap, then its flying lap flat out (as aggressive as a driver gets)
+export const soloLap = (seed, track) => simulate(seed, { n: 1, laps: 3, solo: true, track, aggr: [1] });

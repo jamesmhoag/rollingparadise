@@ -404,16 +404,19 @@ export function withHighlights(ch, sport, games = []) {
   const gameSeg = (k) => { const r = recs(); if (!r.length) return null; const rec = r[k % r.length]; if (!made.has(rec.key)) made.set(rec.key, matchSeg(rec)); return made.get(rec.key); };
   // (where it is: the show from base, or the pieces between two stretches of it)
   let st = null;
-  const reset = () => { st = { at: 0, base: 0, until: nextBreak(0), pieces: null, i: 0 }; n = 0; }; // (from the start: the first game first again)
+  // (a show with an overlay runs on under the pieces, its clock never stopped, its overlay drawn over them: FastCar's
+  // qualifying, whose session goes on while the set shows replays; FQ-6)
+  const live = typeof ch?.overlay === 'function';
+  const reset = () => { st = { at: 0, base: 0, until: nextBreak(0), pieces: null, i: 0, p0: 0 }; n = 0; }; // (from the start: the first game first again)
   const between = () => { const out = [], mont = legacyMontage(sport); if (mont) out.push(mont); const g = gameSeg(n++); if (g) out.push(g); return out; };
   const out = {
     ...ch, total: Infinity, inner: ch,
     advance(sec) {
       if (!st || sec < st.at) reset();
       for (let guard = 0; guard < 50; guard++) {
-        if (!st.pieces) { const upTo = st.at + (st.until - st.base); if (sec < upTo) break; st.base = st.until; st.at = upTo; st.pieces = between(); st.i = 0; if (!st.pieces.length) { st.pieces = null; st.until = nextBreak(st.base); } continue; }
+        if (!st.pieces) { const upTo = st.at + (st.until - st.base); if (sec < upTo) break; st.base = st.until; st.at = upTo; st.p0 = upTo; st.pieces = between(); st.i = 0; if (!st.pieces.length) { st.pieces = null; st.until = nextBreak(st.base); } continue; }
         const p = st.pieces[st.i]; if (sec < st.at + p.dur) break;
-        st.at += p.dur; st.i++; if (st.i >= st.pieces.length) { st.pieces = null; st.until = nextBreak(st.base); }
+        st.at += p.dur; st.i++; if (st.i >= st.pieces.length) { st.pieces = null; if (live) st.base += st.at - st.p0; st.until = nextBreak(st.base); }
       }
       return st;
     },
@@ -426,7 +429,10 @@ export function withHighlights(ch, sport, games = []) {
         return;
       }
       const p = st.pieces[st.i]; p.draw(scr, sec - st.at, sec);
+      if (live) ch.overlay(scr, st.base + (sec - st.p0));
     },
+    // the show's own second at sec (a live show's runs on under the pieces)
+    baseAt(sec) { this.advance(sec); return !st.pieces ? st.base + (sec - st.at) : live ? st.base + (sec - st.p0) : st.base; },
     // what comes on, in order, from the start: [kind, seconds] (the lab and the tests)
     plan(upTo = 600) { const s0 = st, n0 = n; reset(); const seen = []; let last = null; for (let x = 0; x < upTo; x += 0.5) { this.advance(x); const k = st.pieces ? st.pieces[st.i].kind : 'show'; if (k !== last) seen.push([k, x]); last = k; } st = s0; n = n0; return seen; }, // (and leaves where it was as it was)
   };

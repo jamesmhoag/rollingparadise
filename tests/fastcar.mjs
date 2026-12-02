@@ -47,6 +47,11 @@ const race = F.simulate(424242), race2 = F.simulate(515151), races = [race, race
 ok([...Array(24).keys()].every((i) => near(at(race, 0, i), -(K.GRID_BACK + K.GRID_GAP * Math.floor(i / 2)), 1e-5) && laneAt(race, 0, i) === (i % 2 ? 5 : 3)), 'FR-1 24 cars two by two in lanes 3 and 5, rows an increment and a half apart');
 for (const id of K.CIRCUIT) { K.useTrack(id); ok(K.SECTIONS.at(-1).kind === 'straight' && K.SECTIONS.at(-1).len >= K.HOME_MIN && -K.gridSpot(23)[0] < K.SECTIONS.at(-1).len - 0.5, `FR-1 the whole grid on the straight to the line (${id})`); }
 K.useTrack(K.CIRCUIT[0]);
+for (const id of K.CIRCUIT) { K.useTrack(id); ok(K.SECTIONS[0].kind === 'straight' && (K.SECTIONS[0].len >= K.FRONT_MIN || K.SECTIONS[1].kind === 'soft'), `FT-1 the first corner far enough past the line that nobody brakes for it there (${id})`); }
+K.useTrack(K.CIRCUIT[0]);
+// FP-3 back on the track from the road out without stopping, across the lanes smoothly
+{ let jumps = 0, stops2 = 0, outs = 0; for (const id of ['paradise', 'lakeside']) { const r = F.simulate(5, { track: id }); for (const e of r.events.filter((x) => x.kind === 'pitout')) { outs++; const i = e.car; for (let b = e.b - 2; b < e.b + 3; b++) { if (Math.abs(r.Y[(b + 1) * 24 + i] - r.Y[b * 24 + i]) > 1.6) jumps++; if (r.D[(b + 1) * 24 + i] - r.D[b * 24 + i] < 0.3) stops2++; } } }
+  ok(outs > 0 && jumps === 0, `FP-3 a car comes back on from the road out across the lanes smoothly (${jumps} jumps in ${outs})`); ok(stops2 <= outs * 0.3, `FP-3 and rarely stops at the end of it (${stops2} in ${outs})`); }
 // FR-3: the first across the line at the end of lap 100 wins; the rest in the order they stand
 for (const r of races) {
   const b = r.finish.b, w = r.finish.winner, goal = T.laps * K.LAP;
@@ -357,18 +362,27 @@ ok(show.calls.every((c, i) => i === 0 || c.t - show.calls[i - 1].t >= BC.CALL_MI
 withRules({ pace: 2 }, () => ok(Math.abs(BC.raceShow(ev.match).total * 2 - show.total) < 1e-6, 'pace plays it faster'));
 const flagSeg = segs.find((x) => x.kind === 'flag'); ok(show.finale > raceSeg.t && show.finale < flagSeg.t, 'FB-21 a race settled while you were away picks up just before the flag');
 ok(Array.isArray(ev.match.aggr) && ev.match.aggr.length === 24 && ev.match.aggr.every((a, i) => a === DRIVERS[ev.field[i].driver].aggr), 'FR-13 the race is run with each driver\'s own aggression');
-// qualifying, before the bet: one car at a time, a commercial after each, then the grid it set
-const qs = BC.qualiShow(qb, ev.qseed), qk = qs.segs.slice(0, 96);
-ok(qk.every((x, i) => x.kind === ['qintro', 'qlap', 'qdone', 'ad'][i % 4] && x.who === qb.runOrder[Math.floor(i / 4)]), 'FQ-1, FQ-4 each driver in turn: on the line, a flying lap, the time, a commercial');
+// qualifying, before the bet: one car at a time, a commercial after every few, then the grid it set
+const qs = BC.qualiShow(qb, ev.qseed), nq = qb.runOrder.length, qk = qs.segs.slice(0, qs.segs.findIndex((x) => x.kind === 'qfinal'));
+const cars3 = qk.filter((x) => x.kind !== 'ad');
+ok(cars3.every((x, i) => x.kind === ['qintro', 'qlap', 'qdone'][i % 3] && x.who === qb.runOrder[Math.floor(i / 3)]), 'FQ-1 each driver in turn: to the line, a flying lap, the time');
+ok(qk.filter((x) => x.kind === 'ad').length === Math.ceil(nq / BC.QUALI_BREAK) - 1 && qk.every((x, i) => x.kind !== 'ad' || qk[i - 1].kind === 'qdone' && (qk[i - 1].k + 1) % BC.QUALI_BREAK === 0), 'FQ-4 a commercial after every fourth driver');
 ok(qk.filter((x) => x.kind === 'qlap').every((x) => Math.abs(x.dur / qk[1].dur - qb.times[x.who] / qb.times[qk[1].who]) < 1e-9), 'FQ-2 a lap takes its time');
-ok(qs.segs[96].kind === 'qfinal' && qs.total === Infinity && BC.frame(qs, qs.loopFrom + qs.loopLen * 3.5).seg.kind !== undefined, 'FQ-3 then the grid, round and round');
-const st = BC.standings(qb, 5); ok(st.run.length === 5 && st.waiting.length === 19 && st.run.every((d, i) => i === 0 || qb.times[st.run[i - 1]] <= qb.times[d]), 'FQ-3 those who have run, quickest first, then those still to go');
+ok(qs.segs[qk.length].kind === 'qfinal' && qs.total === Infinity && BC.frame(qs, qs.loopFrom + qs.loopLen * 3.5).seg.kind !== undefined, 'FQ-3 then the grid, round and round');
+const st = BC.standings(qb, 5); ok(st.run.length === 5 && st.waiting.length === 19 && st.run.every((d, i) => i === 0 || qb.times[st.run[i - 1]] <= qb.times[d]), 'FQ-3 those who have run, quickest first');
+ok(qk.every((x) => x.done === (x.kind === 'qintro' || x.kind === 'qlap' ? x.k : x.k + 1)) && BC.qualiDone(BC.qualiPlan(qb), qs.loopFrom + 1) === nq && BC.qualiDone(BC.qualiPlan(qb), 0) === 0, 'FQ-7 how far the session has got, by its clock');
+{ const lap = qs.laps[qb.runOrder[0]], v = []; for (let b = lap.B0; b < lap.B1; b++) v.push(lap.r.D[b + 1] - lap.r.D[b]); ok(lap.B1 > lap.B0 && v.reduce((a, b) => a + b, 0) / v.length > 0.85 * T.topSpeed * 0.9, 'FQ-1 the flying lap at full speed, from a running start'); }
+{ const ev2 = { sport: 'fastcar', qseed: ev.qseed, track: ev.track, showAt: 0 }, all = R.qualiStanding({ ...ev2, showAt: undefined }), mid = R.qualiStanding(ev2, qs.segs.find((x) => x.kind === 'qdone' && x.k === 4).t * 1000 + 500), end = R.qualiStanding({ ...ev2, bet: {} });
+  ok(all.done === 0 && all.places.size === 0, 'FQ-7 before the set has shown it, nobody has a place');
+  ok(mid.done === 5 && mid.places.size === 5 && [...mid.places.values()].map((x) => x.place).sort((a, b) => a - b).join() === '1,2,3,4,5', 'FQ-7 part way: those who have run, ranked');
+  ok(end.done === nq && end.places.size === nq, 'FQ-7 with a ticket on, the whole grid'); }
 // every picture draws, in the six tones
 const scr = screen(160, 120), fc = fastcarChannel(show, ev.field.map((x) => x.driver)), qc = qualiChannel(qs);
 ok(fc.finale === show.finale, 'FB-21 the channel knows where to pick up');
 let bad = 0; const look = () => { for (const v of scr.px) if (v > 5) bad++; };
 for (let k = 0; k <= 40; k++) { fc.draw(scr, (show.total * k) / 40); look(); }
-for (const x of qs.segs.slice(0, 12).concat(qs.segs.slice(96, 98))) { qc.draw(scr, x.t + x.dur / 2); look(); }
+for (const x of qs.segs.slice(0, 12).concat(qs.segs.slice(qk.length, qk.length + 2))) { qc.draw(scr, x.t + x.dur / 2); look(); }
+for (const tq of [5, 40, 150]) { scr.fill(3); qc.overlay(scr, tq); look(); }
 ok(bad === 0, 'TV-6 every picture in the six tones');
 
 // ---------- the circuit: five tracks, each a different shape ----------

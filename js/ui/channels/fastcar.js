@@ -39,7 +39,7 @@ function sceneryOf(tr) {
   const stands = [{ from: -16, to: 4, side: -1, h: 2.2, deep: 2.6, roof: true }], boards = [];
   let ad = 0;
   for (const x of TR.SECTIONS) {
-    if (x.kind === 'hard' || (x.kind === 'soft' && x.turn >= 90)) { const side = x.dir === 'right' ? -1 : 1, from = x.from + 1, to = Math.min(x.to + 2, from + 8); if (!(side === PIT_SIDE && TR.wrap(from - TR.PIT.from) < TR.PIT.to - TR.PIT.from + 3)) stands.push({ from, to, side, h: 1.1 + (x.i % 3) * 0.15, deep: 1.5 }); }
+    if ((x.kind === 'hard' && x.turn >= 45) || (x.kind === 'soft' && x.turn >= 90)) { /* (a corner worth a stand: not a kink, whose outside is the inside of the bend before it) */ const side = x.dir === 'right' ? -1 : 1, from = x.from + 1, to = Math.min(x.to + 2, from + 8); if (!(side === PIT_SIDE && TR.wrap(from - TR.PIT.from) < TR.PIT.to - TR.PIT.from + 3)) stands.push({ from, to, side, h: 1.1 + (x.i % 3) * 0.15, deep: 1.5 }); }
     if (x.kind === 'straight' && x.len >= 6 && x.id !== 'front') boards.push({ p: x.to - 2.5, side: 1, ad: ad++ % 10 });
   }
   const straights = TR.SECTIONS.filter((x) => x.kind === 'straight' && x.len >= 8 && !(TR.PIT.from >= x.from && TR.PIT.from < x.to) && x.id !== 'home' && x.id !== 'front').sort((a2, b2) => b2.len - a2.len);
@@ -662,7 +662,7 @@ function pitCam(car) { const [, l] = TR.edges(car.p); return camera(wp(car.p + 1
 
 // One picture of the track: the camera, the cars at a moment (carsAt()), and what flag the starter shows.
 const MARK = new Uint8Array(SW * SH);
-function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = null, marks = null, vb = 0 } = {}) {
+function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = null, marks = null, vb = 0, fx = null } = {}) {
   sync();
   backdrop(scr, c, sec);
   const flat = painter(); flats(flat, scr, c); flat.flush();
@@ -674,17 +674,16 @@ function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = null, mark
       const fill = vb - mk.b < MARK_AGE * 0.3 ? shade2 : shade1;
       pp.add(z + 0.12, () => { for (const o of [-0.12, 0.12]) poly(scr, c, [wp(mk.p - mk.len, mk.lat + o - 0.025, 0.002), wp(mk.p, mk.lat + o - 0.025, 0.002), wp(mk.p, mk.lat + o + 0.025, 0.002), wp(mk.p - mk.len, mk.lat + o + 0.025, 0.002)], fill); }); }
   }
+  if (fx) drawFx(pp, scr, c, fx);
   for (const car of cars) {
     if (car.st === OUT) { const info = wrecks?.get(car.i); if (info) drawWreck(pp, scr, c, car, info, sec); continue; } // (a wreck, until it is towed away)
     const { pos, h } = placeCar(car);
     const v = toView(c, pos); if (v[2] < 0.15 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 1.5) continue;
     pp.add(v[2], () => drawCar(scr, c, car.dr ?? car.i, pos, h, MARK));
-    if (car.tyre && v[2] < 40) pp.add(v[2] + 0.05, () => puffs(scr, c, pos, h, sec, 'tyre', car.i)); // (smoke off the tyres: AF-1)
     // its crew, at its box while it is coming in, stopped or pulling away: at work round it only while it is stood still
     if (car.st === PITTING && Math.abs(TR.wrap(car.p) - TR.pitBox(car.i)) < 1.6) {
       const at2 = wp(TR.pitBox(car.i), TR.laneLat(TR.PIT_BOX)), bh = TR.at(TR.pitBox(car.i)).h, v2 = toView(c, at2), bx = car.box ?? null, working = bx && bx.t0 >= RUN_IN && bx.t1 > RUN_OUT;
       if (v2[2] > 0.15 && v2[2] < FAR) pp.add(v2[2] - (working ? 0.3 : -0.2), () => crew(scr, c, at2, bh, sec, DRIVERS[car.dr ?? car.i]?.animal, bx));
-      if (working && v2[2] > 0.15 && v2[2] < 30) pp.add(v2[2] - 0.35, () => puffs(scr, c, at2, bh, sec, 'gun', car.i)); // (the air guns at the wheels)
     }
   }
   pp.flush();
@@ -715,8 +714,6 @@ function drawWreck(pp, scr, c, car, info, sec) {
     drawCar(scr, c, car.dr ?? car.i, pos, h, MARK, ps);
     const z = v[2], sliding = t < slide;
     if (sliding) for (let i = 0; i < 6; i++) { const q = onScreen(c, [pos[0] + Math.sin(sec * 31 + i * 2.1) * 0.25, 0.02 + hash(Math.floor(sec * 20) + i) * 0.15, pos[2] + Math.cos(sec * 29 + i) * 0.25]); if (q) scr.set(Math.round(q[0]), Math.round(q[1]), i % 2 ? W : H); } // (sparks)
-    if (sliding || t < slide + 1.2) puffs(scr, c, pos, h, sec, 'dust', car.i); // (dust and grit thrown up as it goes off and comes to rest: AF-1)
-    if (!sliding || w.kind === 'wall' || w.kind === 'flip') smoke(scr, c, pos, sec);
   });
   // the wheel torn off: on ahead of the car, bouncing, to rest by the wall
   if (ps.lose != null && tIn < 3.5) {
@@ -753,19 +750,81 @@ function person(pp, scr, c, at, sec, how, dr = null) {
   });
 }
 const PUMP = [[0, -19], [0, -16], [0, -9], [2, -20], [3, -25], [3, -13], [4, -9], [-1, -5], [-1, 0], [1, -5], [1, 0]];
-// AF-1 particles, drawn into the picture like everything else (so the screen's own look goes over them): a puff is a
-// little cloud that grows, rises a touch and drifts back, lighter as it thins. kind: 'tyre' (hard on the brakes, a
-// wheelspin start: low and grey-white off the rear wheels), 'dust' (a wreck, the run-off: light and spreading wide),
-// 'gun' (the air guns at a stop: quick white bursts at each wheel)
-function puffs(scr, c, pos, h, sec, kind, seed = 0) {
-  const f = fwdOf(h), rt = rightOf(h), n = kind === 'dust' ? 9 : kind === 'gun' ? 4 : 6, life = kind === 'dust' ? 1.6 : kind === 'gun' ? 0.35 : 0.9;
+// AF-1 particles, drawn into the picture like everything else (so the screen's own look goes over them). Each is let go
+// into the world where its car was at that moment and stays there (a trail of smoke left behind a car braking, not a
+// cloud carried along with it), growing, rising and drifting as it ages, paling and thinning out (fewer of its pixels
+// drawn) until it is gone. How many are let go rises and falls with what makes them, eased in and out, never switched:
+// tyre smoke with how hard a car is braking (and the wheelspin at the start and away from its box); a wreck's dust with
+// how fast it is sliding; its smoke, building once it has stopped and dying away over the caution; the air guns, a
+// quick burst at each wheel as the crew start work. fxAt() works them out for a moment of the race; drawFx() draws them.
+const FX_DT = 0.12; // (beats between one particle and the next a source may let go)
+const FX = { tyre: { life: 2.2, grow: 0.16, rise: 0.12, drift: 0.25, r0: 0.05, tones: [W, H, E, M] }, dust: { life: 2.6, grow: 0.3, rise: 0.25, drift: 0.5, r0: 0.07, tones: [H, E, E, M] },
+  smoke: { life: 4, grow: 0.26, rise: 1.3, drift: 0.3, r0: 0.06, tones: [S, M, E, H] }, gun: { life: 0.6, grow: 0.08, rise: 0.05, drift: 0.05, r0: 0.035, tones: [W, W, H, E] } };
+const lerpAt = (arr, n, i, bf, B) => { const b0 = Math.max(0, Math.min(B, Math.floor(bf))), b1 = Math.min(B, b0 + 1), k = Math.max(0, Math.min(1, bf - b0)); return arr[b0 * n + i] * (1 - k) + arr[b1 * n + i] * k; };
+// where car i was at beat bf, in the world (D and Y between beats), and which way it pointed
+function carWorld(r, i, bf) { const p = lerpAt(r.D, r.n, i, bf, r.B), y = lerpAt(r.Y || r.L, r.n, i, bf, r.B), at = TR.at(p, TR.laneLat(y)); return { pos: [at.x, 0, -at.z], h: at.h, p }; }
+const speedAt = (r, i, bf) => lerpAt(r.D, r.n, i, bf + 0.5, r.B) - lerpAt(r.D, r.n, i, bf - 0.5, r.B);
+const smooth01 = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
+// how hard car i is making tyre smoke at beat bf, 0 … 1: braking hard (eased in from a firm stop to a heavy one), the
+// wheelspin away from the grid and from its box
+function tyreSmoke(r, i, bf) {
+  const b = Math.floor(bf), st = r.S[Math.max(0, Math.min(r.B, b)) * r.n + i]; if (st === OUT) return 0;
+  const dec = speedAt(r, i, bf - 0.5) - speedAt(r, i, bf + 0.5), brake = smooth01((dec - 0.55) / 0.9);
+  const grid = bf < 4 ? 1 - smooth01(bf / 4) : 0, box = st === PITTING ? boxPull(r, i, bf) : 0;
+  return Math.max(brake, grid * 0.9, box);
+}
+// the wheelspin pulling out of the box: strong as it goes, fading over a beat and a half
+function boxPull(r, i, bf) { const n = r.n, at = (bb) => bb >= 0 && bb <= r.B && Math.abs(r.Y[bb * n + i] - TR.PIT_BOX) < 1e-3, b = Math.floor(bf); for (let k = 0; k <= 2; k++) if (at(b - k) && !at(b - k + 1)) { const x = bf - (b - k); return x < 0 ? 0 : 1 - smooth01(x / 1.6); } return 0; }
+// the particles alive at beat vb (each: where it is, its size in the world, its tone, how thinned out)
+function fxAt(r, vb) {
+  const out = [], n = r.n;
+  const emit = (kind, seed, from, upTo, rate, srcAt, power) => { // (a source: its particles let go from beat `from` to vb, at most `rate` a slot)
+    const F2 = FX[kind], lifeB = F2.life / beatSecs(), lo = Math.max(from, vb - lifeB, 0);
+    for (let s0 = Math.ceil(lo / FX_DT); s0 * FX_DT <= Math.min(vb, upTo); s0++) {
+      const te = s0 * FX_DT, pw = power(te); if (pw <= 0.02) continue;
+      for (let k = 0; k < rate; k++) {
+        if (hash(seed * 7919 + s0 * 31 + k * 977) > pw) continue;
+        const src = srcAt(te, k); if (!src) continue;
+        const age = (vb - te) / lifeB, jx = hash(seed + s0 * 13 + k) - 0.5, jz = hash(seed * 3 + s0 * 7 + k) - 0.5, f = fwdOf(src.h);
+        out.push({ kind, pos: [src.pos[0] - f[0] * age * F2.drift + jx * (0.1 + age * F2.grow), src.pos[1] + 0.03 + age * F2.rise * (0.7 + 0.6 * hash(s0 + k * 5)), src.pos[2] - f[2] * age * F2.drift + jz * (0.1 + age * F2.grow)], rad: F2.r0 + age * F2.grow, age, seed: s0 * 17 + k });
+      }
+    }
+  };
   for (let i = 0; i < n; i++) {
-    const age = ((sec + hash(seed * 13 + i) * life) % life) / life, side = kind === 'gun' ? (i & 1 ? 1 : -1) : i & 1 ? 1 : -1, ax = kind === 'gun' ? (i < 2 ? 0.3 : -0.3) : -0.33, spread = kind === 'dust' ? 0.7 : 0.18;
-    const back = kind === 'dust' ? (hash(seed * 7 + i * 3) - 0.5) * 1.2 : -age * 0.9, out = side * (0.13 + age * spread * hash(seed + i * 5));
-    const pt = onScreen(c, [pos[0] + f[0] * (ax + back) + rt[0] * out, 0.03 + age * (kind === 'dust' ? 0.55 : 0.22), pos[2] + f[2] * (ax + back) + rt[2] * out]); if (!pt) continue;
-    const r = Math.max(1, Math.min(5, Math.round(((kind === 'dust' ? 0.1 : 0.06) * (0.5 + age) * c.F) / pt[2]))), tone = kind === 'dust' ? [H, E, M][Math.min(2, Math.floor(age * 3))] : [W, H, E][Math.min(2, Math.floor(age * 3))];
-    if (age > 0.85) { if ((Math.round(pt[0]) + Math.round(pt[1])) & 1) scr.disc(Math.round(pt[0]), Math.round(pt[1]), Math.max(1, r - 1), tone); } // (thinning: broken up)
-    else scr.disc(Math.round(pt[0]), Math.round(pt[1]), r, tone);
+    // the tyres: off the rear wheels, both sides
+    const rear = (te, k) => { const w = carWorld(r, i, te), f = fwdOf(w.h), rt = rightOf(w.h), side = k & 1 ? 1 : -1; return { pos: [w.pos[0] - f[0] * 0.33 + rt[0] * side * 0.14, 0, w.pos[2] - f[2] * 0.33 + rt[2] * side * 0.14], h: w.h }; };
+    emit('tyre', i + 1, 0, vb, 2, rear, (te) => tyreSmoke(r, i, te));
+  }
+  for (const w of r.wrecks || []) {
+    if (w.b > vb) continue; const restB = w.rest > 0 ? w.rest : w.b + 8, gone = w.clear > 0 ? w.clear : Infinity;
+    const at = (te) => carWorld(r, w.car, te);
+    // dust thrown up as it slides, with its speed; smoke from it once it stops, building and dying away
+    emit('dust', 500 + w.car, w.b, Math.min(restB + 2, gone), 3, (te) => at(te), (te) => smooth01(Math.abs(speedAt(r, w.car, te)) / 1.5) * (te < restB + 1.5 ? 1 : 0));
+    emit('smoke', 900 + w.car, restB - 1, gone - 4, 1, (te) => at(Math.max(te, restB)), (te) => smooth01((te - restB + 1) / 3) * (1 - smooth01((te - restB - 25) / 40)));
+  }
+  // the air guns: a quick burst at each wheel in turn, as the crew get to the car in its box
+  for (const x of stopsOf(r)) {
+    const bt = boxTimes(r, x.car, Math.min(vb, x.b1)); if (!bt || bt.t0 < 0) continue; const b0 = vb - bt.t0 / beatSecs();
+    for (let wh = 0; wh < 4; wh++) { const tw = b0 + (RUN_IN + 0.3 + wh * 0.45) / beatSecs(), len = 0.35 / beatSecs();
+      emit('gun', 1300 + x.car * 4 + wh, tw, tw + len, 2, () => { const bx = TR.pitBox(x.car), at2 = wp(bx + (wh < 2 ? 0.3 : -0.3), TR.laneLat(TR.PIT_BOX) + (wh & 1 ? 0.18 : -0.18) * -1); return { pos: at2, h: TR.at(bx).h }; }, (te) => (te >= tw && te <= tw + len ? 1 : 0)); }
+  }
+  return out;
+}
+// the particles drawn: a soft round blob each, its size from how far off it is, its tone by its age, thinned out (only
+// some of its pixels, scattered) as it nears the end
+function drawFx(pp, scr, c, fx) {
+  for (const q of fx) {
+    const pt = onScreen(c, q.pos); if (!pt || pt[2] < 0.3 || pt[2] > 45) continue;
+    const F2 = FX[q.kind], rad = Math.max(0.6, (q.rad * c.F) / pt[2]); if (rad > 14) continue;
+    pp.add(pt[2] - 0.02, () => {
+      const tone = F2.tones[Math.min(3, Math.floor(q.age * 4))], keep = 1 - q.age * q.age, cx = pt[0], cy = pt[1], R = Math.ceil(rad);
+      for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+        const d2 = (x * x + y * y) / (rad * rad); if (d2 > 1) continue;
+        const px = Math.round(cx + x), py = Math.round(cy + y);
+        if (hash(px * 7 + py * 131 + q.seed) > keep * (1.15 - d2 * 0.6)) continue; // (thinner at its edge, and as it ages)
+        scr.set(px, py, d2 < 0.3 && q.age < 0.4 && F2.tones[0] !== K ? F2.tones[0] : tone);
+      }
+    });
   }
 }
 // AF-2 the marks left on the road: dark streaks where a car braked hard, a start's launch, a stop's pull-away; each from
@@ -785,7 +844,6 @@ function tyresAt(r, i, bf) {
   const n = r.n, b = Math.max(1, Math.min(r.B - 2, Math.floor(bf))), v0 = r.D[b * n + i] - r.D[(b - 1) * n + i], v1 = r.D[(b + 1) * n + i] - r.D[b * n + i], st = r.S[b * n + i];
   return st !== OUT && (v0 - v1 > MARK_DECEL || (b < 3 && bf < 3) || (st === PITTING && v1 > v0 + 0.6 && v0 < 0.3)) ? 'tyre' : null;
 }
-function smoke(scr, c, pos, sec) { for (let i = 0; i < 4; i++) { const pt = onScreen(c, [pos[0], 0.2 + ((sec * 0.6 + i * 0.25) % 1) * 1.2, pos[2]]); if (pt) { const r = Math.max(1, Math.min(4, Math.round((c.F * 0.08) / pt[2]))); const sx = Math.round(pt[0] + wave(sec + i, 2) * r), sy = Math.round(pt[1]); scr.disc(sx, sy, r, [S, M, E, H][i]); if (r > 1) scr.disc(sx - 1, sy - 1, r - 1, [M, E, H, W][i]); } } } // (smoke: dark and thick low down, thinning and paling as it rises)
 
 // ---------- the overlay ----------
 const nameOf = (dr) => DRIVERS[dr].name.toUpperCase(), tag = (dr) => `${DRIVERS[dr].num} ${nameOf(dr)}`;
@@ -877,9 +935,11 @@ function trackMap(scr, cars, lead, caution, sec) {
   }
   if (caution && wave(sec, 5) > 0) { scr.rect(MAP.x + 2, MAP.y + 3, 1, 7, W); scr.rect(MAP.x + 3, MAP.y + 3, 5, 3, W); }
 }
-// the bug: the sport's name top left, LIVE or REPLAY top right (also Beast Racing's)
-export function bug(scr, sec, live = true, replay = false, name = t('tuner.fastcar')) {
-  const b = name.toUpperCase(); scr.rect(0, 0, textWidth(b) + 5, 8, K); scr.text(b, 2, 1, W);
+// the bug: the sport's name top left, LIVE or REPLAY top right (also Beast Racing's); FastCar's with the race under
+// it on the right (the Paradise 100)
+export function bug(scr, sec, live = true, replay = false, name = null) {
+  const b = (name ?? t('tuner.fastcar')).toUpperCase(); scr.rect(0, 0, textWidth(b) + 5, 8, K); scr.text(b, 2, 1, W);
+  if (name == null) { const race = t('tv.fc.race', { track: t(`tv.fc.track.${TR.TRACK.id}`) }).toUpperCase(), w = textWidth(race) + 5; scr.rect(SW - w, 8, w, 7, S); scr.rect(SW - w, 14, w, 1, K); scr.text(race, SW - w + 3, 9, H); }
   if (live) { const l = t('tv.live').toUpperCase(); scr.rect(SW - 26, 0, 26, 8, K); if (wave(sec, 4) > -0.5) scr.disc(SW - 22, 4, 1, W); scr.text(l, SW - 18, 2, W); }
   if (replay) { const l = t('tv.replay').toUpperCase(), w = textWidth(l) + 5; scr.rect(SW - w, 0, w, 8, W); scr.text(l, SW - w + 3, 1, K); }
 }
@@ -1017,7 +1077,6 @@ export function fastcarChannel(show, field, { replay = false } = {}) {
     // a replay shows the moment again (the bar, the order and the map stay live)
     const vb = shot.from != null ? Math.min(r.B, (shot.from + rs - shot.t0) / bs) : bf, cars = withDr(carsAt(r, vb)), live = shot.from != null ? withDr(carsAt(r, bf)) : cars;
     for (const cr of cars) if (cr.st === PITTING) cr.box = boxTimes(r, cr.i, vb); // (the crew's timing)
-    for (const cr of cars) cr.tyre = tyresAt(r, cr.i, vb); // (on the brakes hard, or spinning away: smoke off the tyres)
     const target = cars[shot.car] || cars[0], caution = cautionAt(bf);
     let c;
     if (shot.cam === 'desk') { const cm = TR.CAMERAS.find((x) => x.id !== 'pits' && TR.camCovers(x, target.p)) || TR.CAMERAS[0]; c = staticCam(cm.id, wp(target.p + 0.6, TR.laneLat(target.lane), 0.05)); } // (the race live behind the desk)
@@ -1026,8 +1085,8 @@ export function fastcarChannel(show, field, { replay = false } = {}) {
     else if (shot.cam === 'side') c = sideCam(target.p, target.lane);
     else if (shot.cam === 'wreck') c = wreckCam(target);
     else { const look = target.st === PITTING ? placeCar(target).pos : wp(target.p + 0.6, TR.laneLat(target.lane), 0.05); c = staticCam(shot.cam, look); }
-    const hype = 0.3 + (shot.pri || 0) * 0.1, wrecks = wrecksAt(r, vb);
-    scene(scr, c, cars, sec, { hype, flag: flagAt(vb * bs), wrecks, marks: marksOf(r), vb });
+    const hype = 0.3 + (shot.pri || 0) * 0.1, wrecks = wrecksAt(r, vb), fx = fxAt(r, vb);
+    scene(scr, c, cars, sec, { hype, flag: flagAt(vb * bs), wrecks, marks: marksOf(r), vb, fx });
     if (shot.cam === 'desk') anchors(scr, rs - shot.t0, sec, deskCast, t('tv.fc.desk').toUpperCase(), 80); // (the Paradise Sports desk, in front of it)
     // the bar: lap, leader, gap; the play-by-play; the running order and the map
     const b = Math.floor(bf), order = orderAt(r, b), lead = order[0], lap = lapOf(live[lead].p);
@@ -1041,36 +1100,64 @@ export function fastcarChannel(show, field, { replay = false } = {}) {
   });
 }
 
-// ---------- qualifying, before the bet ----------
-// show: qualiShow() (its q holds the times by driver).
 const liveBug = (...a) => bug(...a);
+// ---------- qualifying, before the bet ----------
+// show: qualiShow() (its q holds the times by driver). The timing tower on the right: the drivers who have their time,
+// quickest first (the pole's time, the rest's gap to it), and the car on its lap under them, its time running and its
+// gap to the pole at each split; nobody who has not run yet (the session is not given away before it is done). The bar
+// on the left: the car on track. The session runs on under the replays the set shows between its breaks, the tower
+// and the bar over them (overlay), so it is never behind; only a commercial covers it.
+const QBAR_W = 76, QROWS = 4, QPAGE = 3;
+function qualiTower(scr, q, done, who, run, sec) {
+  const x = QBAR_W, y = ORDER.y, w = SW - x, st = standings(q, done), pole = st.run[0], timed = st.run.map((dr, k) => [pad2(k + 1), dr, k === 0 ? lapTime(q.times[dr]) : `+${(q.times[dr] - q.times[pole]).toFixed(3)}`, false]);
+  // (pages of the times, the car on track kept on the last row)
+  const per = run ? QROWS - 1 : QROWS, pages = Math.max(1, Math.ceil(timed.length / per)), pg = Math.floor(sec / QPAGE) % pages, rows = timed.slice(pg * per, pg * per + per);
+  if (run) rows.push(run);
+  scr.rect(x, y, w, SH - y, K); scr.rect(x, y, w, 1, E); scr.rect(x, y, 1, SH - y, E);
+  for (let i = 0; i < pages; i++) scr.set(x + 3 + i * 3, y + 2, i === pg ? W : M);
+  rows.forEach(([pos, dr, tm, live], k) => {
+    const yy = y + 4 + k * 6, tx2 = SW - 2 - textWidth(tm), nm = nameOf(dr);
+    if (live) scr.rect(x + 1, yy - 1, w - 1, 6, S);
+    scr.text(pos, x + 2, yy, W); scr.text(pad2(DRIVERS[dr].num), x + 11, yy, H);
+    let shown = nm; while (shown.length && x + 21 + textWidth(shown) > tx2 - 2) shown = shown.slice(0, -1); scr.text(shown, x + 21, yy, live ? W : H);
+    scr.text(tm, tx2, yy, live ? W : k === 0 && pg === 0 ? W : E);
+  });
+}
+// what the session shows at second b of its own clock: the tower, the bar and the bug (nothing in a break)
+function qualiOverlay(scr, show, b, sec) {
+  const q = show.q, f = frame(show, b), seg = f.seg; if (seg.kind === 'ad') return;
+  const n = q.runOrder.length, who = seg.who, done = seg.done ?? n;
+  let run = null, line;
+  if (seg.kind === 'qfinal') line = t('tv.fc.qresult');
+  else if (seg.kind === 'qintro') { line = t('tv.fc.next', { car: tag(who) }); run = ['--', who, '0.000', true]; }
+  else if (seg.kind === 'qdone') { const place_ = standings(q, done).run.indexOf(who) + 1; line = t('tv.fc.qtime', { time: lapTime(q.times[who]), n: place_ }); }
+  else {
+    // on its lap: the clock running, and its gap to the pole at the splits as it passes them
+    const into = f.k * q.times[who], split = q.splits[who], at = into >= split[1] ? 1 : into >= split[0] ? 0 : -1, pole = standings(q, done).run[0];
+    if (at < 0) line = t('tv.fc.onTrack');
+    else { const mine = split[at], best = pole != null ? q.splits[pole][at] : null, d = best == null ? null : mine - best; line = t('tv.fc.split', { n: at + 1, gap: d == null ? lapTime(mine) : `${d < 0 ? '-' : '+'}${Math.abs(d).toFixed(3)}` }); }
+    run = ['--', who, at >= 0 && pole != null ? (() => { const d = split[at] - q.splits[pole][at]; return `${d < 0 ? '-' : '+'}${Math.abs(d).toFixed(2)}`; })() : into.toFixed(1), true];
+  }
+  qualiTower(scr, q, done, who, run, sec);
+  bar(scr, t('tv.fc.qualifying').toUpperCase(), '', who != null && seg.kind !== 'qfinal' ? `${DRIVERS[who].num}` : '', `${who != null && seg.kind !== 'qfinal' ? `${tag(who)}  ` : ''}${line.toUpperCase()}`, W, false, sec, QBAR_W);
+  bug(scr, sec);
+}
 export function qualiChannel(show) {
   const q = show.q;
-  const done = (seg) => (seg.kind === 'qfinal' || seg.k == null ? q.runOrder.length : seg.kind === 'qdone' || seg.kind === 'ad' ? seg.k + 1 : seg.k);
-  return channelOf(show, Infinity, (scr, sec, f, seg) => {
+  const ch = channelOf(show, Infinity, (scr, sec, f, seg) => {
     if (seg.kind === 'qfinal') return listCard(scr, sec, t('tv.fc.qresult').toUpperCase(), q.grid, t('tv.fc.qualifying').toUpperCase(), t('tv.fc.betsOpen').toUpperCase(), E, false);
-    const who = seg.who, lap = show.laps[who], k = done(seg), st = standings(q, k), pole = st.run[0];
-    // the car: on the line, round its lap, then slowing past the line
-    const bq = seg.kind === 'qintro' ? 0 : seg.kind === 'qlap' ? f.k * lap.B : lap.B + f.s / beatSecs() * 0.6;
-    const car = { ...carsAt(lap.r, Math.min(lap.r.B, bq))[0], i: who, dr: who };
-    if (seg.kind === 'qintro') car.p = -0.6 + f.k * 0.5;
+    const who = seg.who, lap = show.laps[who], rate = (lap.B1 - lap.B0) / lap.dur; // (beats of the run a second of the lap shows)
+    // the car: coming up to the line at the end of its out lap, round its flying lap flat out, then easing off past the line
+    const bq = seg.kind === 'qintro' ? lap.B0 - (1 - f.k) * seg.dur * rate : seg.kind === 'qlap' ? lap.B0 + f.k * (lap.B1 - lap.B0) : lap.B1 + f.s * rate * 0.7;
+    const car = { ...carsAt(lap.r, Math.max(0, Math.min(lap.r.B, bq)))[0], i: who, dr: who };
     const cam = TR.CAMERAS.find((x) => x.id !== 'pits' && TR.camCovers(x, car.p + 1)), look = wp(car.p + 0.6, TR.laneLat(car.lane), 0.05);
-    const c = seg.kind !== 'qlap' ? staticCam('line', look) : cam && Math.floor(car.p / 33) % 2 === 0 ? staticCam(cam.id, look) : (Math.floor(car.p / 20) % 2 ? chaseCam(car.p, car.lane) : sideCam(car.p, car.lane));
+    // (coming up to the line: from the gantry over it, watching it come; over it, the line's camera)
+    const c = seg.kind === 'qintro' ? staticCam('gantry', look) : seg.kind === 'qdone' ? staticCam('line', look) : cam && Math.floor(car.p / 33) % 2 === 0 ? staticCam(cam.id, look) : (Math.floor(car.p / 20) % 2 ? chaseCam(car.p, car.lane) : sideCam(car.p, car.lane));
     scene(scr, c, [car], sec, { hype: 0.25 + (seg.kind === 'qdone' ? 0.4 : 0) });
-    // standings: who has run, quickest first, then who is still to go
-    const rows = st.run.map((dr, i) => [pad2(i + 1), dr, null]).concat(st.waiting.filter((dr) => dr !== who || seg.kind !== 'qlap').map((dr) => [' -', dr, 'wait']));
-    orderBox(scr, rows, sec, 3);
-    // the bar: the driver, and the pace against the provisional pole, through the lap
-    let line;
-    if (seg.kind === 'qintro') line = t('tv.fc.next', { car: tag(who) });
-    else if (seg.kind === 'qdone') { const place_ = standings(q, seg.k + 1).run.indexOf(who) + 1; line = t('tv.fc.qtime', { time: lapTime(q.times[who]), n: place_ }); }
-    else {
-      const into = f.k * q.times[who], split = q.splits[who], at = into >= split[1] ? 1 : into >= split[0] ? 0 : -1;
-      if (at < 0) line = t('tv.fc.onTrack');
-      else { const mine = split[at], best = pole != null ? q.splits[pole][at] : null, d = best == null ? null : mine - best; line = t('tv.fc.split', { n: at + 1, gap: d == null ? lapTime(mine) : `${d < 0 ? '-' : '+'}${Math.abs(d).toFixed(3)}` }); }
-    }
-    bar(scr, t('tv.fc.qualifying').toUpperCase(), '', `${DRIVERS[who].num}`, `${tag(who)}  ${line.toUpperCase()}`, W, false, sec, BAR_W);
-    bug(scr, sec);
+    qualiOverlay(scr, show, sec, sec);
   });
+  // (drawn over whatever the set shows instead, at the session's own second b)
+  ch.overlay = (scr, b) => { TR.useTrack(show.track); qualiOverlay(scr, show, b, b); };
+  return ch;
 }
 export { scene, staticCam, chaseCam, sideCam };

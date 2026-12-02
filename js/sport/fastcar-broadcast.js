@@ -343,20 +343,35 @@ export function raceShow(m, seed = m.simSeed) {
 
 // ---------- the qualifying show ----------
 // q: qualify()'s result; seed: for the laps' lines, the ads and the cameras. → { kind: 'quali', segs, loopFrom,
-// total: Infinity, laps (each driver's lap: { r (a solo run), B (beats to the line), dur }) }. Segments: 'qintro',
-// 'qlap', 'qdone' and 'ad' for each driver in the order they run ({ k: their place in that order, who: the driver });
-// then 'qfinal' and 'ad', round and round from loopFrom.
-export function qualiShow(q, seed) {
-  const rng = new RNG((seed ^ 0x1b873593) >>> 0), ads = adReel(rng), segs = [], laps = [];
-  let t = 0; const add = (kind, dur, o = {}) => { segs.push({ kind, t, dur, ...o }); t += dur; };
+// total: Infinity, laps (each driver's flying lap: { r (a solo run), B0 … B1 (its beats from the line to the line), dur }) }.
+// Segments: 'qintro', 'qlap' and 'qdone' for each driver in the order they run ({ k: their place in that order, who:
+// the driver }), a break ('ad') after every QUALI_BREAK; then 'qfinal' and 'ad', round and round from loopFrom.
+export const QUALI_BREAK = 4; // drivers between one commercial break and the next
+// The session's running order on the clock, without the laps themselves (so the Book can follow it as cheaply as the
+// set does): each driver in turn, on the line, a flying lap that takes its time, the time; a break after every few;
+// once all have run, the result and a break, round and round. Every part knows how many drivers had their time by then
+// (done).
+export function qualiPlan(q) {
+  const segs = []; let t = 0; const add = (kind, dur, o = {}) => { segs.push({ kind, t, dur, ...o }); t += dur; }, n = q.runOrder.length;
   q.runOrder.forEach((who, k) => {
-    const r = soloLap((seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, q.track); let B = 0; while (B < r.B && r.D[B] < LAP) B++;
-    const dur = (P().qualiLapSecs * q.times[who]) / P().qualiBase / pace(); laps[who] = { r, B, dur };
-    add('qintro', Q_INTRO / pace(), { k, who }); add('qlap', dur, { k, who }); add('qdone', Q_DONE / pace(), { k, who }); add('ad', AD_SECS / pace(), { k, who, ads: ads() });
+    add('qintro', Q_INTRO / pace(), { k, who, done: k }); add('qlap', (P().qualiLapSecs * q.times[who]) / P().qualiBase / pace(), { k, who, done: k }); add('qdone', Q_DONE / pace(), { k, who, done: k + 1 });
+    if ((k + 1) % QUALI_BREAK === 0 && k + 1 < n) add('ad', AD_SECS / pace(), { k, who, done: k + 1 });
   });
   const loopFrom = t;
-  for (let i = 0; i < 4; i++) { add('qfinal', Q_FINAL / pace()); add('ad', AD_SECS / pace(), { ads: ads() }); }
-  useTrack(q.track); return { kind: 'quali', track: q.track, segs, loopFrom, loopLen: t - loopFrom, total: Infinity, laps, q };
+  for (let i = 0; i < 4; i++) { add('qfinal', Q_FINAL / pace(), { done: n }); add('ad', AD_SECS / pace(), { done: n }); }
+  return { segs, loopFrom, loopLen: t - loopFrom };
+}
+// how far through the session at second sec of it: how many drivers have their time
+export function qualiDone(plan, sec) { if (sec >= plan.loopFrom) return plan.segs.at(-1).done; const { seg } = segAt(plan, sec); return seg.done; }
+export function qualiShow(q, seed) {
+  const rng = new RNG((seed ^ 0x1b873593) >>> 0), ads = adReel(rng), plan = qualiPlan(q), laps = [];
+  for (const g of plan.segs) if (g.kind === 'ad') g.ads = ads();
+  q.runOrder.forEach((who, k) => {
+    // (the flying lap: the second of the car's run, from the line to the line)
+    const r = soloLap((seed + Math.imul(k + 1, 0x9e3779b1)) >>> 0, q.track); let B0 = 0; while (B0 < r.B && r.D[B0] < LAP) B0++; let B1 = B0; while (B1 < r.B && r.D[B1] < 2 * LAP) B1++;
+    laps[who] = { r, B0, B1, dur: plan.segs.find((g) => g.kind === 'qlap' && g.who === who).dur };
+  });
+  useTrack(q.track); return { kind: 'quali', track: q.track, segs: plan.segs, loopFrom: plan.loopFrom, loopLen: plan.loopLen, total: Infinity, laps, q };
 }
 // The standings at a moment of the session: who has run (with their times, quickest first) and who has not yet.
 // k: how many have finished their laps.
