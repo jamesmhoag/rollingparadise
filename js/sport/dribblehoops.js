@@ -299,17 +299,21 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // pick, def, sp, dp (the picks that led to it), step (off a step back)
   function shoot(i, o = {}) {
     const k = P.off, d = 1 - k, p0 = pos[k][i], hp = hoop(k), lk = o.look ? o : lookOf(i), look = lk.look, by = lk.by ?? -1;
-    const kind = o.kind || kindAt(k, i, look), pts = kind === 'three' || kind === 'deep' ? 3 : 2, near = kind === 'dunk' || kind === 'layup' || kind === 'close', heave = rangeOf(p0, k, q) === 'heave';
+    let kind = o.kind || kindAt(k, i, look), look2 = look;
+    // AD-6: a forward or centre close in with a hand on them can go to a post move: a cleaner look
+    const post = kind === 'close' && i >= 3 && look !== 'open' && !o.sp && !o.pick && rng.chance(T.postMove) ? ['fade', 'hook', 'turn'][Math.floor(rng.next() * 3)] : null;
+    if (post) look2 = look === 'marked' ? 'covered' : 'open';
+    const pts = kind === 'three' || kind === 'deep' ? 3 : 2, near = kind === 'dunk' || kind === 'layup' || kind === 'close', heave = rangeOf(p0, k, q) === 'heave';
     const flight = 0.5 + dist(p0, hp) / 36, buzzer = left() < flight * rate() + 1.2;
-    const e = push('shot', { who: i, kind, look, pts, by, res: 'miss', juke: !!(o.juke || P.moment > now), brk: P.brk, buzzer, step: !!o.step, sp: o.sp, dp: o.dp, pick: o.pick, def: o.def, play: P.play });
-    const p = pMake(k, i, kind, look, e.juke) * (heave ? 0.1 : 1);
-    const pf = by >= 0 ? T.foulShot * (look === 'marked' ? 1 : look === 'covered' ? T.foulCov : T.foulCov * 0.5) * (near ? T.foulRim : 1) * (1 + T.foulTired * tired(d, by)) : 0;
+    const e = push('shot', { who: i, kind, look: look2, pts, by, res: 'miss', juke: !!(o.juke || P.moment > now), brk: P.brk, buzzer, step: !!o.step, sp: o.sp, dp: o.dp, pick: o.pick, def: o.def, play: P.play, post });
+    const p = pMake(k, i, kind, look2, e.juke) * (heave ? 0.1 : 1);
+    const pf = by >= 0 ? T.foulShot * (look2 === 'marked' ? 1 : look2 === 'covered' ? T.foulCov : T.foulCov * 0.5) * (near ? T.foulRim : 1) * (1 + T.foulTired * tired(d, by)) : 0;
     if (o.foul || rng.chance(pf)) { // DR-30: a foul on the shot: a hard basket to make, and one more if it goes; else the line
       const made = rng.chance(p * T.andOne); e.res = made ? 'and1' : 'foul'; if (made) points(k, i, pts);
       crash(); advance(flight); fin(e, flight);
       foulOn(d, by, o.foul ? 'block' : 'shot', made ? 1 : pts); return freeThrows(k, i, made ? 1 : pts);
     }
-    if (look === 'marked' && by >= 0) { // DR-15: a hand to it: blocked, or it goes up as a marked shot
+    if (look2 === 'marked' && by >= 0) { // DR-15: a hand to it: blocked, or it goes up as a marked shot
       const me = pl(k, i), him = pl(d, by), pb = T.block * (near ? 1.5 : 1) * (kind === 'dunk' ? 0.5 : 1) * clamp(1 + (him.ft - me.ft) + (him.hops - me.hops) * 0.8, 0.3, 2.5);
       if (rng.chance(pb)) { e.res = 'block'; advance(0.5); fin(e, 0.5); return loose(inCourt([p0[0] + span(-7, 7), p0[1] + span(-7, 7)]), d); }
     }
@@ -443,6 +447,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (rg === 'rim') return shoot(i, lk);
     if (eff <= T.rush) return shoot(i, lk);
     if (backN === 0 && dh > 5) { if (P.live && now - P.born < 7) P.brk = true; return run(hp, true); }
+    // AD-8: one back, the ball won in play and pushed hard: still a break, attacking the one before the rest get back
+    if (backN === 1 && dh > 18 && P.live && now - P.born < 5 && (P.brk || rng.chance(T.breakOne))) { P.brk = true; return run(hp, true); }
     if (P.drive && eff > T.rush + 1) return run(hp, false); // past their marker: on to the rim
     const mine = P.back || rg === 'heave' ? 0 : evOf(i, lk.look, moment);
     // DR-35: a step or two inside the arc, open, with a good chance at both: back behind the line for three
@@ -461,7 +467,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   function run(to, brk) {
     const k = P.off, i = P.c, dt = 0.8, e = push('adv', { who: i, brk: brk && P.brk });
     const stop = P.mk >= 0 ? Math.max(0, dist(pos[k][i], pos[1 - k][P.mk]) - 2.6) : 99;
-    pos[k][i] = inCourt(toward(pos[k][i], to, Math.min(vel(k, i) * T.dribble * dt * (P.back && !P.live && !P.press ? T.walkUp : 1), stop, Math.max(0, dist(pos[k][i], to) - (to === hoop(k) || dist(to, hoop(k)) < 1 ? 3 : 0)))));
+    pos[k][i] = inCourt(toward(pos[k][i], to, Math.min(vel(k, i) * T.dribble * dt * (P.back && !P.live && !P.press ? T.walkUp : 1) * (brk && P.brk ? T.breakPush : 1), stop, Math.max(0, dist(pos[k][i], to) - (to === hoop(k) || dist(to, hoop(k)) < 1 ? 3 : 0)))));
     advance(dt); fin(e, dt); P.came = true;
     if (P.back && !isBack(k, pos[k][i])) crossed();
   }
@@ -504,7 +510,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (pick === 'run' && def === 'steal') { // stripped: the marker has it, or it is knocked loose
       if (!rng.chance(clamp(T.strip * (0.5 + him.hands) * (1.25 - 0.5 * me.handle), 0, 1))) { e.res = 'stop'; P.dead = true; advance(0.7); return fin(e, 0.7); } // the feet were set: the ball kept, the dribble not
       e.res = 'strip'; advance(0.7); fin(e, 0.7);
-      return rng.chance(T.stripHas) ? turn(d, j) : loose(inCourt([c[0] + span(-6, 6), c[1] + span(-6, 6)]), d);
+      return rng.chance(T.stripHas) ? turn(d, j) : loose(inCourt([c[0] + span(-6, 6), c[1] + span(-6, 6)]), d, T.stripOut); // (AD-9: a strip knocked loose goes out more often than a loose ball does)
     }
     if (pick === 'run' && def === 'chase') { // a few feet, still marked
       e.res = 'gain'; pos[k][i] = inCourt(toward(c, hp, Math.min(span(3, 6), Math.max(0, dh - 3)))); { const spot = toward(pos[k][i], hp, 2.5); pos[d][j] = toward(pos[d][j], spot, Math.min(dist(pos[d][j], spot), 2)); } advance(1); fin(e, 1); // (the marker stays in front, as far as their legs take them)
@@ -735,6 +741,8 @@ export function broadcast(m) {
     // the director: live play is centre court's; the close cameras are for breaks in play and for replays
     cutTo('court', true);
     const b = live(e, i, o);
+    // AD-10 a ball out of bounds: often a close camera on the coach of the side that lost it, pointing and yelling
+    if (e.act === 'loose' && e.oob && rng.chance(0.7)) add('coach', 2.8, { cam: 'coach', team: 1 - e.team, hype: 0.55, call: b.call });
     if (isHighlight(e)) clips.push({ t0: beats.at(-2)?.e && beats.at(-2).scene === 'court' ? beats.at(-2).t : b.t, t1: t, team: e.off, i });
     if (stopOf(e) || (e.act === 'shot' && e.res === 'and1')) pending = { i, at: clk, q: st.q };
     // a basket, shown again while the ball is thrown in and walked up, if there is time: not against a press

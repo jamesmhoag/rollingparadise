@@ -29,6 +29,10 @@ export function hooperSheet(team = 0) {
   strip('free throw', 'ft', [0.1, 0.3, 0.36, 0.5], 4, 0.2);
   strip('layup 1', 'layup', [0.1, 0.3, 0.42, 0.5], 0, 0.3, { v: 15 }); strip('layup 2', 'layup', [0.56, 0.62, 0.74, 0.92], 0, 0.3, { v: 15 });
   strip('dunk', 'dunk', [0.42, 0.56, 0.66, 0.8], 2, 0.3, { v: 15, top: 2.6 });
+  // (the animation pass: every dunk, the other jumpers, the break)
+  for (const st of ['two', 'tomahawk', 'power', 'reverse', 'spin', 'long', 'alley']) strip(`dunk: ${st}`, 'dunk', [0.42, 0.56, 0.66, 0.8], 2, 0.3, { v: 15, top: 2.6, style: st });
+  for (const st of ['pull', 'fade', 'turn', 'hook']) strip(`shot: ${st}`, 'shot', [0.05, 0.2, 0.31, 0.48], 3, 0.35, { style: st });
+  strip('fast break', 'push', [0, 0.12, 0.24, 0.36], 0, 0.3, { v: 20, sec: 0 });
   strip('run', 'run', [0, 0.12, 0.24, 0.36], 2, 0.2, { v: 19, sec: 0 }); strip('jog', 'run', [0, 0.2, 0.4, 0.6], 4, 0.2, { v: 7, sec: 0 });
   strip('dribble', 'dribble', [0, 0.12, 0.24, 0.36], 0, 0.4, { v: 14, sec: 0 }); strip('dribble, stood', 'dribble', [0, 0.1, 0.2, 0.3], 0, 1.1, { v: 0, sec: 0 });
   strip('protect', 'protect', [0, 0.1, 0.2, 0.3], 5, 0.3, { sec: 0 }); strip('protect, front', 'protect', [0, 0.1, 0.2, 0.3], 0, Math.PI / 2, { sec: 0 });

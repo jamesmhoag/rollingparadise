@@ -134,7 +134,7 @@ function verbs(b, k, sec, at, G) {
   const rimOf = (tm) => { const r = DH.hoopOf(tm, q); return [r[0], r[1], 10]; }, through = (r, v, made) => { if (made) net = clamp(v, 0, 1); return made ? [r[0], r[1], lerp(10, 1.2, v)] : [r[0], r[1], 10 + hump(v) * 1.5]; };
   // a defender gone to a shooter: up against them as the shot goes up, and back to their own spot after
   const upTo = (i, sh, rim, d) => { const w = clamp(u * 2.4, 0, 1) * clamp((1 - u) / 0.15, 0, 1), to = toward(at(off, sh), rim, d); return mid(at(def, i), to, w * w * (3 - 2 * w)); };
-  if (e.act === 'adv') { set(off, e.who, { mv: 'dribble' }); ball = has(off, e.who); if (e.mk >= 0 && gap(at(off, e.who), at(def, e.mk)) < 9) set(def, e.mk, { mv: pace(def, e.mk) > 1 ? 'retreat' : 'guard', face: at(off, e.who) }); }
+  if (e.act === 'adv') { set(off, e.who, { mv: e.brk ? 'push' : 'dribble' }); ball = has(off, e.who); if (e.mk >= 0 && gap(at(off, e.who), at(def, e.mk)) < 9) set(def, e.mk, { mv: pace(def, e.mk) > 1 ? 'retreat' : 'guard', face: at(off, e.who) }); }
   else if (e.act === 'play' || e.act === 'cut') ball = e.act === 'play' ? sized(e.who, e.by ?? -1) : has(off, e.c);
   else if (e.act === 'screen') { ball = k < 0.7 ? sized(e.who, e.by) : has(off, e.who); if (k >= 0.7) set(off, e.who, { mv: 'drive' }); if (k > 0.55) set(off, e.scr, { mv: 'screen', face: at(def, e.by) }); }
   else if (e.act === 'face') {
@@ -159,7 +159,7 @@ function verbs(b, k, sec, at, G) {
     if (!go) ball = sized(sh, e.by ?? -1);
     else if (near) { // run in and up: laid in off the glass, or thrown down; whoever is there goes up with them, bodies together
       const r = RELEASE[e.kind], mine = { mv: e.kind, u }, rise = hump((u - 0.38) / 0.52), was = (u0) => G(off, sh, e.kind, { u: u0 }, mid(start(off, sh), end(off, sh), hk + u0 * (1 - hk)), rim);
-      set(off, sh, e.res === 'charge' && u > 0.5 ? { mv: 'stumble', face: rim } : { ...mine, face: rim });
+      set(off, sh, e.res === 'charge' && u > 0.5 ? { mv: 'stumble', face: rim } : { ...mine, face: rim, style: e.kind === 'dunk' ? dunkStyle(e) : null, brk: e.brk });
       ball = e.res === 'charge' ? has(off, sh) : e.res === 'block' && u > 0.5 ? flown(was(0.5), [...mid(was(0.5), start(off, sh), 1.4), 1], (u - 0.5) / 0.5, 2)
         : u < r ? has(off, sh) : u < 0.76 ? flown(was(r), rim, (u - r) / (0.76 - r), e.kind === 'dunk' ? 0 : 0.7) : through(rim, (u - 0.76) / 0.24, made);
       if (on) set(def, e.by, e.res === 'charge' ? { mv: u < 0.5 ? 'screen' : 'down', face: at(off, sh) } : { mv: e.look === 'marked' ? 'wall' : 'hand', up: rise * (e.look === 'marked' ? 2.3 : 1.7), at: upTo(e.by, sh, rim, 1.9), face: at(off, sh) });
@@ -167,7 +167,7 @@ function verbs(b, k, sec, at, G) {
       if (e.res !== 'charge') { let j = -1, bd = 9; for (let x = 0; x < 5; x++) { const dd = gap(at(def, x), rim); if (x !== e.by && dd < bd) { bd = dd; j = x; } } if (j >= 0) set(def, j, { mv: 'wall', up: hump((u - 0.46) / 0.5) * 1.8, at: upTo(j, sh, rim, 3.4), face: at(off, sh) }); }
     } else { // the jump shot: the dip, the set point, let go on the way up, the hand left hanging
       const from = at(off, sh), r = RELEASE.shot;
-      set(off, sh, { mv: 'shot', u, face: rim });
+      set(off, sh, { mv: 'shot', u, face: rim, style: e.post || (e.sp === 'pull' || e.brk ? 'pull' : null) });
       if (on) set(def, e.by, e.look === 'marked' ? { mv: 'hand', up: hump((u - 0.22) / 0.42) * 1.9, at: upTo(e.by, sh, rim, 2.2), face: from } : { mv: u < 0.6 ? 'close' : 'stance', at: upTo(e.by, sh, rim, 3.6), face: from });
       const v = (u - r) / (0.86 - r), let2 = G(off, sh, 'shot', { u: r }, from, rim);
       ball = u < r ? has(off, sh) : e.res === 'block' && v > 0.2 ? flown([...mid(from, rim, 0.2), 10.5], [...mid(from, rim, -0.3), 1], (v - 0.2) / 0.8, 1.5)
@@ -190,6 +190,15 @@ function verbs(b, k, sec, at, G) {
     ball = k < 0.5 ? [CX, CZ, 5 + hump(k) * 9] : flown([CX, CZ, 12], [...end(e.win, 0), 4], (k - 0.5) / 0.5, 0);
   }
   return { who, ball, net };
+}
+// AD-1 which dunk: an alley-oop off the wing play's lob; on an open break the showy ones (reverse, spin, the long one
+// from the line, a tomahawk); out of a juke in the paint the power dunk; otherwise one hand or two, the tomahawk now and then
+function dunkStyle(e) {
+  const r = hash(e.who * 37 + Math.round((e.rt || 0) * 100) + (e.score ? e.score[0] * 3 + e.score[1] : 0));
+  if (e.play === 'wing') return 'alley';
+  if (e.brk && e.look === 'open') return ['reverse', 'spin', 'long', 'tomahawk', 'long', 'two'][Math.floor(r * 6)];
+  if (e.juke) return r < 0.6 ? 'power' : 'tomahawk';
+  return e.look === 'marked' ? (r < 0.5 ? 'two' : 'power') : ['one', 'two', 'tomahawk'][Math.floor(r * 3)];
 }
 // where the referee stands for a free throw: on the baseline beside the basket, on our side of it
 const ftRef = (team, q) => { const r = DH.hoopOf(team, q), s = r[0] > CX ? 1 : -1; return [r[0] + s * 3.5, CZ - 9]; };
@@ -219,7 +228,7 @@ function ten(b, k, sec, sd, skip, only) {
     // (a defender: runs when it is far; gives ground backwards in front of the ball coming at them; slides across; stood, the one on the ball is broken down with the arms spread and the others have a hand in the lane)
     const name = v?.mv ?? (b.kind === 'ft' ? (Math.hypot(p[0] - rim[0], p[1] - rim[1]) < 15 ? 'ready' : hash(tm * 13 + i * 5) < 0.4 ? 'knees' : 'stand') : box ? 'box' : sp > (isDef && away ? 8 : 5) || (sp > 2.2 && !isDef) ? 'run' : isDef ? (sp > 1 ? (away ? 'retreat' : 'slide') : i === onBall ? 'guard' : 'stance') : hash(tm * 31 + i * 7 + Math.floor(sec / 3)) < 0.18 ? 'call' : 'idle');
     const face = v?.face ? v.face : box || b.kind === 'ft' ? rim : name === 'run' || ((name === 'dribble' || name === 'drive') && sp > 2) ? [p[0] + mv[0], p[1] + mv[1]] : name === 'dribble' || name === 'drive' ? DH.hoopOf(tm, b.q) : bp, hd = heading(face, p);
-    F[tm * 5 + i] = fig(tm, i, name, { u: v?.u, v: sp, top: v?.top, side: Math.sign(mv[0] * hd[1] - mv[1] * hd[0]) || 1 }, p, face, v?.up);
+    F[tm * 5 + i] = fig(tm, i, name, { u: v?.u, v: sp, top: v?.top, style: v?.style, brk: v?.brk, side: Math.sign(mv[0] * hd[1] - mv[1] * hd[0]) || 1 }, p, face, v?.up);
   }
   return { F, vb, bp, net: V.net };
 }
@@ -262,13 +271,15 @@ function scene(b, k, sec, sd, cast, o = {}) {
       put(x, DH.WID + 4.6, [0, -1], how ?? (b.cheer === tm && b.hype >= 0.5 && own < 0.3 ? 'clap' : r < 0.2 ? 'towel' : r < 0.35 ? 'drink' : r < 0.55 ? 'leanin' : 'sit'), kit(tm, id), how === 'cheer' ? Math.max(0, Math.sin(sec * (6 + own * 5) + own * 9)) * (0.4 + own) : 0); });
     // the coach: pacing with the ball, pointing, arms out at a call against them, down in the middle of a huddle
     const c = coachOf(sd, tm), cx = BENCH[tm] + clamp((bx - BENCH[tm]) * 0.3, -11, 11), against = b.kind === 'whistle' && b.e?.team === tm, pacing = Math.abs(Math.sin(sec * 0.7 + tm * 2)) > 0.55;
-    const cp = huddle(tm) ? 'knees' : against ? 'wide' : b.cheer === tm && b.hype >= 0.7 ? 'fist' : b.cheer === 1 - tm && b.hype >= 0.85 ? 'head' : pacing ? 'run' : hash(Math.floor(sec / 2.2) + tm * 7) < 0.5 ? 'point' : 'stand';
-    put(huddle(tm) ? BENCH[tm] : cx, DH.WID + (huddle(tm) ? 0.2 : 1.8), huddle(tm) ? [0, 1] : pacing ? [Math.cos(sec * 0.7 + tm * 2) > 0 ? 1 : -1, 0] : [bx - cx, -6], cp, c, 0, { v: 4 });
+    const yell = b.kind === 'coach' && b.team === tm, cp = yell ? 'gestures' : huddle(tm) ? 'knees' : against ? 'wide' : b.cheer === tm && b.hype >= 0.7 ? 'fist' : b.cheer === 1 - tm && b.hype >= 0.85 ? 'head' : pacing ? 'run' : hash(Math.floor(sec / 2.2) + tm * 7) < 0.5 ? 'point' : 'stand';
+    put(yell ? BENCH[tm] : huddle(tm) ? BENCH[tm] : cx, DH.WID + (huddle(tm) ? 0.2 : 1.8), yell ? [0.6, -1] : huddle(tm) ? [0, 1] : pacing ? [Math.cos(sec * 0.7 + tm * 2) > 0 ? 1 : -1, 0] : [bx - cx, -6], cp, c, 0, { v: 4, u: k, seq: yell ? COACH_SEQS[Math.floor(hash(Math.round(b.t * 10)) * COACH_SEQS.length)] : null });
   }
   // the two announcers at their table, facing us
   cast.desk.forEach((animal, n) => put(TABLE[0] + (n ? 2.6 : -2.6), TABLE[1] + 1.2, [0, -1], hash(n * 5 + Math.floor(sec / 1.7)) < 0.3 ? 'leanin' : 'sit', { look: SUITED, animal, B: SUIT('desk', n, 6) }));
   return { A, ball, net: T.net };
 }
+// what a coach does in their close-up (AD-10): a few gestures in turn, each eased into and held long enough to read
+const COACH_SEQS = [['point', 'yell', 'wide'], ['wide', 'head', 'point'], ['yell', 'point', 'stclap'], ['head', 'yell', 'point'], ['point', 'stclap', 'yell']];
 const coachOf = (sd, tm) => ({ look: SUITED, animal: sd.c[tm].coach, B: SUIT(sd.c[tm].coach, tm + 1, 6.1) });
 
 // ---------- the cameras ----------
@@ -282,6 +293,7 @@ function cameraFor(name, g) {
   if (name === 'stands') return camera([s * (HOOP_X - 34), 36, CZ + 74], [s * (HOOP_X - 2), 7.5, 0], 0.17); // (a long lens from the top of the stand, tight on the rim)
   if (name === 'flight') { const p = g.who || [CX, CZ], back = [wx(p[0]) - s * 8, 7.6, wz(p[1]) + 2.5]; return camera(back, [lerp(bw[0], s * HOOP_X, 0.35), Math.max(6.5, bw[1]), bw[2] * 0.65], 0.72); } // (behind the shooter, following the ball off the hand to the rim)
   if (name === 'basket') return camera([s * (CX - 4.6), 14.4, 0.01], [s * (CX - 10.5), 0, 0], 1); // (over the top of the backboard, looking down past the rim at the floor)
+  if (name === 'coach') { const x = wx(BENCH[g.team ?? 0]); return camera([x + 3, 5, wz(DH.WID - 14)], [x, 4, wz(DH.WID + 1.8)], 0.62); } // (AD-10: close on a coach at the sideline)
   if (name === 'bench') return camera([wx(BENCH[g.team ?? 0]), 6, -4], [wx(BENCH[g.team ?? 0]), 3.2, -CZ - 5], 0.95);
   if (name === 'ball') return camera([bw[0] * 0.75, 13, CZ + 16], [bw[0], Math.max(4, bw[1] * 0.8), bw[2]], 0.42);
   if (name === 'player') { const p = g.who || [CX, CZ]; return camera([wx(p[0]) - s * 5, 10, wz(p[1]) + 24], [wx(p[0]), 4.2, wz(p[1])], 0.6); }
@@ -392,6 +404,7 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
           card(scr, [t('tv.dh.final').toUpperCase(), scoreLine(sd, b), ...(m.periods > 4 ? [t('tv.dh.ot', { n: m.periods - 4 }).toUpperCase()] : []), ...tops.map((top, tm) => topLine(sd, tm, top)), t('tv.dh.call.wins', { team: short(sd.c[b.team].name) }).toUpperCase()]); }
       } else if (b.rp && again(scr, b.rp, sec)) { /* a basket or a stop again, over the walk up or at a whistle */ }
       else if (b.cam === 'bench') shoot(scr, b, k, sec, 'bench', { bench: b.team ?? 0 });
+      else if (b.cam === 'coach') shoot(scr, b, k, sec, 'coach');
       else shoot(scr, b, k, sec, cams && b.kind === b.e?.act ? clipCam(f.i) : b.cam || 'court');
       bar(scr, f, sd, sec, replay, calls[f.i]);
   };

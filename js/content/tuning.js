@@ -514,6 +514,7 @@ export const TUNING = {
     trapSteal: 1.6, // how much more a marker goes for the steal in a full-court press's trap
     trapCut: 1.3, // how much more often a pass out of the trap is cut out
     stripHas: 0.55, // chance a strip is the marker's ball (the rest are knocked loose)
+    stripOut: 0.35, // chance a strip knocked loose goes out of bounds (the offence throws it in)
     strip: 0.55, // chance a reach that read the run takes the ball, between middling hands and a middling handle (else the carrier is stopped, the dribble gone)
     outlet: 0.4, // chance each teammate near a carrier with no dribble shakes their defender to be passed to
     playSteal: 0.04, // chance the marker gets the ball while a play is called (a second)
@@ -552,6 +553,9 @@ export const TUNING = {
     dunkNeed: 1, // the hops and height it takes to dunk (hops, and half of every foot over six)
     block: 0.07, // chance a marked shot is blocked, between two of a height
     goThrough: 0.6, // chance a driver goes through, not pulling up
+    postMove: 0.55, // chance a forward or centre with a close shot under a hand goes to a post move (a fadeaway, a sky hook, a turnaround): a look one step cleaner
+    breakOne: 0.55, // chance a carrier with only one defender back, the ball just won in play, pushes it as a break anyway
+    breakPush: 1.4, // how much faster a carrier on a fast break pushes the ball up the floor than their dribble otherwise goes
     setFeet: 0.35, // chance the defender at the rim sets their feet, not jumping
     rimRead: 0.15, // chance the defender at the rim reads the driver
     setTime: 0.2, // how long before the driver the feet have to be set for a charge (seconds)
