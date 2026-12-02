@@ -164,8 +164,9 @@ export const TUNING = {
     pitWindow: 3, // laps of fuel or tyres left when a car starts thinking about pitting
     pitEager: 0.45, // the most likely a car is to come in at a chance to, short of the last one it has (most run on past the pits once or twice)
     pitSpeed: 1.5, // the pit lane's speed limit, cells a beat: cars slow to it on the road in and keep to it down the pit lane and out
-    crewMin: 3, // fewest beats the crew takes over a stop
-    crewMax: 5, // most
+    crewMin: 5, // fewest beats the crew takes over a stop
+    crewMax: 7, // most
+    crewSpent: 3, // beats more for a car come in out of fuel or on worn-out tyres
     crashBase: 0.00002, // chance a fight goes wrong, at middling aggression on new tyres, before the factors
     crashAggr: 2, // … the attacker's aggression (against middling) to this power: a driver pushing hard far more often
     crashWear: 4, // … more on worn tyres (with the square of the wear: a car running long before a stop it needs)
