@@ -13,6 +13,7 @@ import { TEAMS, ORDER } from '../../content/teams.js';
 import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
+import { DIVE } from '../animstate.js';
 import { sides, sprite, closeBack, drawAt, RUN, gait, RUN_FRAMES, cycle, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn } from '../fieldcam.js';
@@ -449,7 +450,7 @@ function baseCam(scr, b, k, sec, sd, cast) {
   const c = b.c, e = b.e, kt = e.kt, ft = 1 - kt, s = k * b.dur, at = b.at - b.pt[0] + 0.0001, safe = !!c.safe, home = c.base === 4, first = c.base === 1 && c.how === 'force';
   const me = kit(sd, kt, c.id), them = kit(sd, ft, idOf(home ? 'C' : KB.coverOf(c.base, null, 0), e.rl, sd.c[ft])), v = 78, x0 = 96 - v * at, called = s > at + (c.charge ? 0.5 : 0.25);
   closeBack(scr, sec, b.hype, b.cheer, sd, 0); dirt(scr, 100);
-  drawAt(scr, called ? (safe ? P.safe : 'whistle') : 'ready2', s, 140, -1, official(cast.ump), sec, { scale: 2, y: FEET - 20, big: 1, view: called ? 'front' : null, as: called ? 'flexFront' : 'stand' });
+  drawAt(scr, called ? (safe ? P.safe : 'whistle') : 'ready2', s, 140, -1, official(cast.ump), sec, { scale: 2, y: FEET - 20, big: 1, view: called ? 'front' : null, as: called ? 'flexFront' : 'stand', vary: Math.round(b.t * 10) }); // (AN-7: the call made one of three ways)
   const won = b.win && safe && !b.replay ? at + 0.7 : null;
   if (c.charge) { // the catcher has it, set in front of the plate; the runner does not slide
     const hit = s >= at, q = s - at, back = hit ? Math.min(safe ? 30 : 6, q * 50) : 0;
@@ -474,9 +475,15 @@ function baseCam(scr, b, k, sec, sd, cast) {
   // is called: AK-2)
   const dive = slide === 'dive', reach = dive ? 15 : 11, end = 100 - reach, ls = SLIDE_SECS, ta = at - 0.05, ts = ta - ls, xs = end - (v * ls) / 2;
   const x = s < ts ? xs - v * (ts - s) : end - (end - xs) * (1 - Math.min(1, (s - ts) / ls)) ** 2, down = s > ts;
-  const PACE = gait(v); // (at the runner's own pace, the stride by the ground covered)
-  const up = at + 0.9, anim = dive ? [[0, PACE], [ts, PACE], [ts + 0.1, P.ram], [ts + 0.22, P.headfirst], [up, P.headfirst], [up + 0.4, safe ? (won != null ? 'roar2' : 'kneel') : 'squat']] : [[0, PACE], [ts, PACE], [ts + 0.1, 'drop'], [ts + 0.22, P.hook], [up, P.hook], [up + 0.4, safe ? 'roar2' : 'squat']];
-  const j = drawAt(scr, anim, s, x, 1, me, sec, { as: down && s < up + 0.2 ? (dive ? 'flat' : 'slideBack') : 'run' });
+  // (by state, animstate.js: running at their own pace; down into the slide the moment they are a slide's length out from
+  // the bag (a shoulder dipped into it, the planted foot left where it was); into the hook or the hand out; and up as it
+  // is called, a different way each time)
+  const xRun = (t) => xs - v * (ts - t), slideLen = 100 - xs;
+  const anim = [{ pose: gait(v) },
+    { pose: dive ? P.ram : 'drop', when: (t) => 100 - xRun(t) <= slideLen + 0.01, blend: 0.1, windup: { secs: 0.12, kind: 'dip' }, plant: true },
+    { pose: dive ? P.headfirst : P.hook, after: 0.12, blend: 0.12 },
+    { pose: safe ? (dive && won == null ? 'kneel' : 'roar2') : 'squat', at: at + 0.9, blend: 0.4, settle: 0.12, vary: c.id * 7 + Math.round(at * 10) }];
+  const up = at + 0.9, j = drawAt(scr, anim, s, x, 1, me, sec, { as: down && s < up + 0.2 ? (dive ? 'flat' : 'slideBack') : 'run', xAt: (t) => (t < ts ? xRun(t) : end - (end - xs) * (1 - Math.min(1, (t - ts) / ls)) ** 2) });
   if (down && s < ta + 0.2) spray(scr, j[2][0] - 4, s, 1);
   if (won != null) mob(scr, s, sec, sd, kt, won, c.id);
 }
@@ -523,7 +530,10 @@ function catchCam(scr, b, k, sec, sd) {
   const { e, p, s, at, ft } = deepShot(b, k), who = kit(sd, ft, idOf(p.by, e.rl, sd.c[ft]));
   const x = 40 + Math.min(s, at) * 34, pan = Math.max(0, x - 70);
   closeBack(scr, sec, b.hype, ft, sd, pan);
-  const anim = p.dive ? [[0, RUN], [at - 0.3, RUN], [at - 0.12, 'dive'], [at + 0.7, 'dive'], [at + 1, 'kneel']] : [[0, RUN], [at - 0.45, RUN], [at - 0.25, 'brake'], [at - 0.1, P.mitt], [at + 0.5, P.mitt], [at + 0.8, 'hold']];
+  // (AN-26 the dive out of the sprint, by state: launched off the last stride, laid out reaching for it, down on the chest
+  // sliding with it, then up a knee at a time; a catch on the run pulls up hard into it, the stop's lean back first)
+  const anim = p.dive ? [{ pose: gait(34) }, { pose: DIVE.launch, at: at - 0.24, blend: 0.08, windup: { secs: 0.1, kind: 'dip' }, plant: true }, { pose: DIVE.flight, after: 0.12, blend: 0.1 }, { pose: DIVE.chest, at: at + 0.18, blend: 0.16 }, { pose: 'upKnee', at: at + 0.75, blend: 0.3 }, { pose: 'kneel', after: 0.3, blend: 0.25 }]
+    : [{ pose: gait(34) }, { pose: 'brake', at: at - 0.3, blend: 0.14, windup: { secs: 0.1, kind: 'leanBack' }, plant: true }, { pose: P.mitt, after: 0.18, blend: 0.12 }, { pose: 'hold', at: at + 0.6, blend: 0.25, settle: 0.1 }];
   const j = drawAt(scr, anim, s, x - pan, 1, who, sec, { as: p.dive && s > at - 0.12 && s < at + 0.7 ? 'flat' : 'run', lift: p.dive && s > at - 0.12 && s < at + 0.1 ? 8 : 0 });
   const f = clamp(s / at, 0, 1), hx = (j[4][0] + j[6][0]) / 2, hy = Math.min(j[4][1], j[6][1]) - 2;
   bigBall(scr, Math.round(s < at ? lerp(hx - 30, hx, f) : hx), Math.round(s < at ? lerp(-10, hy, f * f) : hy), 4);

@@ -216,6 +216,24 @@ Since then, also on main:
 - **The transition bench** in `tv.html` (AN-9): any two poses, or a run at a speed, and the blend between them.
 - **The goalkeeper**: punching corners clear (tuner `keeperPunch`), and the rush off the line and the smother at feet.
 
-Still open: blending from wherever the last move left a figure in the team sports (AN-1), feet locked through every blend
-(AN-4), anticipation and settle as a library (AN-6), three variants of every repeated move (AN-7), and a dive out of a
-sprint for outfield players (AN-26).
+Then, the state animator and take-off by distance:
+
+- **`js/ui/animstate.js`**: an actor's moves as states, each entered by a time, so long after the last, or a check on
+  the play (within so many pixels of the bag, of the ball, of the man), found on the first frame it holds. Each state
+  blends out of the pose the body is actually in when it begins (AN-1), feet that are down stay on their spot of ground
+  through the blend (AN-4), the shared wind-ups (crouch, lean back, draw back, dip, reach back) and the settle past a
+  pose and back (AN-6), three variants of a move (AN-7), and the dive out of a sprint (AN-26).
+  Used by: Kickball's slide (down a slide's length from the bag), its outfield catches (the dive out of the sprint, the
+  pull-up into a catch on the run), the umpire's calls; Globall's strikes (a header leaves the grass a stride and a half
+  out, a diving header goes out of the sprint further out, a shot's leg drawn back as the ball comes), the tackle (to
+  ground at a slide's length from the man), the celebrations' last pose.
+- **DribbleHoops take-off** (AD-2, with the game): a dunker's take-off distance is worked out in the play, from their
+  hops and how fast they are coming (tuner `takeoffBase`, `takeoffHops`, `takeoffSpeed`, `takeoffMax`: up to 15 feet,
+  the free-throw line, at full tilt); a break's run now stops at their gather point (`gatherFt` out from that) and the
+  dunk is taken from there. The dunk's gather and take-off are timed from that distance, so the further out the longer
+  the flight (and the higher); from 11 feet out it is the long one, from 8 the reverse, the spin or the tomahawk.
+- **Fast breaks faster**: pushed at up to an all-out sprint (tuner `sprint`, 1.3 × running speed; `breakPush` 1.7).
+  Fast-break points 20.6 a match, shots off a break 15.3.
+
+Still open: moving the remaining keyed close-ups onto states (the celebrations' runs, the faceoff duels' carriers, the
+foul replays), and variants on more of the repeated moves.

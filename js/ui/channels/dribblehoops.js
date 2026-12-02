@@ -12,7 +12,7 @@ import { frame } from '../../sport/packing.js';
 import * as DH from '../../sport/dribblehoops.js';
 import { HOOPS } from '../../content/hoopteams.js';
 import { TUNING } from '../../content/tuning.js';
-import { bodyOf, rigOf, move, mix, ballIn, RELEASE } from '../hooper.js';
+import { bodyOf, rigOf, move, mix, ballIn, RELEASE, timed, dunkKeys } from '../hooper.js';
 import { commercial, anchors, hash, bottomLine, bigScreen } from './packing.js';
 import { sides, card, callTimes, preCard, callLine, deskNames } from './globall.js';
 import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid } from './teamgame.js';
@@ -158,10 +158,13 @@ function verbs(b, k, sec, at, G) {
     const sh = e.who, rim = rimOf(off), made = e.res === 'make' || e.res === 'and1', near = e.kind === 'dunk' || e.kind === 'layup', d = gap(rim, start(off, sh)), on = e.by >= 0 && e.look !== 'open';
     if (!go) ball = sized(sh, e.by ?? -1);
     else if (near) { // run in and up: laid in off the glass, or thrown down; whoever is there goes up with them, bodies together
-      const r = RELEASE[e.kind], mine = { mv: e.kind, u }, rise = hump((u - 0.38) / 0.52), was = (u0) => G(off, sh, e.kind, { u: u0 }, mid(start(off, sh), end(off, sh), hk + u0 * (1 - hk)), rim);
-      set(off, sh, e.res === 'charge' && u > 0.5 ? { mv: 'stumble', face: rim } : { ...mine, face: rim, style: e.kind === 'dunk' ? dunkStyle(e) : null, brk: e.brk });
+      // (a take-off from the game: where along the run they pick it up and leave the floor, from the distance it puts them at)
+      const dEnd = gap(rim, end(off, sh)), span2 = Math.max(0.5, d - dEnd), tk = e.take ? { gather: clamp((d - e.take - e.gather) / span2, 0, 0.9), take: clamp((d - e.take) / span2, 0.05, 0.95), reach: e.take } : {};
+      const style = e.kind === 'dunk' ? dunkStyle(e) : null, KK = dunkKeys(e.kind, style), uu = timed(KK, u, tk), rawAt = (x) => { let a = 0, z = 1; for (let n = 0; n < 20; n++) { const m = (a + z) / 2; if (timed(KK, m, tk) < x) a = m; else z = m; } return (a + z) / 2; }; // (rawAt: the beat's own clock where the move's reaches x)
+      const r = RELEASE[e.kind], mine = { mv: e.kind, u, ...tk }, rise = hump((uu - 0.38) / 0.52), was = (u0) => G(off, sh, e.kind, { u: u0, ...tk }, mid(start(off, sh), end(off, sh), hk + u0 * (1 - hk)), rim);
+      set(off, sh, e.res === 'charge' && u > 0.5 ? { mv: 'stumble', face: rim } : { ...mine, face: rim, style, brk: e.brk });
       ball = e.res === 'charge' ? has(off, sh) : e.res === 'block' && u > 0.5 ? flown(was(0.5), [...mid(was(0.5), start(off, sh), 1.4), 1], (u - 0.5) / 0.5, 2)
-        : u < r ? has(off, sh) : u < 0.76 ? flown(was(r), rim, (u - r) / (0.76 - r), e.kind === 'dunk' ? 0 : 0.7) : through(rim, (u - 0.76) / 0.24, made);
+        : uu < r ? has(off, sh) : uu < 0.76 ? flown(was(rawAt(r)), rim, (uu - r) / (0.76 - r), e.kind === 'dunk' ? 0 : 0.7) : through(rim, (uu - 0.76) / 0.24, made);
       if (on) set(def, e.by, e.res === 'charge' ? { mv: u < 0.5 ? 'screen' : 'down', face: at(off, sh) } : { mv: e.look === 'marked' ? 'wall' : 'hand', up: rise * (e.look === 'marked' ? 2.3 : 1.7), at: upTo(e.by, sh, rim, 1.9), face: at(off, sh) });
       // (and the nearest other defender under the basket goes up too, a moment after)
       if (e.res !== 'charge') { let j = -1, bd = 9; for (let x = 0; x < 5; x++) { const dd = gap(at(def, x), rim); if (x !== e.by && dd < bd) { bd = dd; j = x; } } if (j >= 0) set(def, j, { mv: 'wall', up: hump((u - 0.46) / 0.5) * 1.8, at: upTo(j, sh, rim, 3.4), face: at(off, sh) }); }
@@ -196,7 +199,9 @@ function verbs(b, k, sec, at, G) {
 function dunkStyle(e) {
   const r = hash(e.who * 37 + Math.round((e.rt || 0) * 100) + (e.score ? e.score[0] * 3 + e.score[1] : 0));
   if (e.play === 'wing') return 'alley';
-  if (e.brk && e.look === 'open') return ['reverse', 'spin', 'long', 'tomahawk', 'long', 'two'][Math.floor(r * 6)];
+  if (e.take >= 11) return 'long'; // (from out by the line: the long one, off one foot in a stride)
+  if (e.take >= 8) return ['reverse', 'spin', 'tomahawk', 'two'][Math.floor(r * 4)]; // (room in the air for the showy ones)
+  if (e.brk && e.look === 'open') return ['tomahawk', 'two', 'one'][Math.floor(r * 3)];
   if (e.juke) return r < 0.6 ? 'power' : 'tomahawk';
   return e.look === 'marked' ? (r < 0.5 ? 'two' : 'power') : ['one', 'two', 'tomahawk'][Math.floor(r * 3)];
 }
@@ -228,7 +233,7 @@ function ten(b, k, sec, sd, skip, only) {
     // (a defender: runs when it is far; gives ground backwards in front of the ball coming at them; slides across; stood, the one on the ball is broken down with the arms spread and the others have a hand in the lane)
     const name = v?.mv ?? (b.kind === 'ft' ? (Math.hypot(p[0] - rim[0], p[1] - rim[1]) < 15 ? 'ready' : hash(tm * 13 + i * 5) < 0.4 ? 'knees' : 'stand') : box ? 'box' : sp > (isDef && away ? 8 : 5) || (sp > 2.2 && !isDef) ? 'run' : isDef ? (sp > 1 ? (away ? 'retreat' : 'slide') : i === onBall ? 'guard' : 'stance') : hash(tm * 31 + i * 7 + Math.floor(sec / 3)) < 0.18 ? 'call' : 'idle');
     const face = v?.face ? v.face : box || b.kind === 'ft' ? rim : name === 'run' || ((name === 'dribble' || name === 'drive') && sp > 2) ? [p[0] + mv[0], p[1] + mv[1]] : name === 'dribble' || name === 'drive' ? DH.hoopOf(tm, b.q) : bp, hd = heading(face, p);
-    F[tm * 5 + i] = fig(tm, i, name, { u: v?.u, v: sp, top: v?.top, style: v?.style, brk: v?.brk, side: Math.sign(mv[0] * hd[1] - mv[1] * hd[0]) || 1 }, p, face, v?.up);
+    F[tm * 5 + i] = fig(tm, i, name, { u: v?.u, v: sp, top: v?.top, style: v?.style, brk: v?.brk, take: v?.take, gather: v?.gather, reach: v?.reach, side: Math.sign(mv[0] * hd[1] - mv[1] * hd[0]) || 1 }, p, face, v?.up);
   }
   return { F, vb, bp, net: V.net };
 }

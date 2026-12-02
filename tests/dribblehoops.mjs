@@ -122,7 +122,7 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
   const livePlay = B.filter((b) => b.scene === 'court' && b.e && b.kind === b.e.act && !['ft', 'sub'].includes(b.kind));
   ok(livePlay.length > 500 && livePlay.every((b) => b.cam === 'court'), 'DB-3 live play never leaves the centre-court camera: the close ones are for breaks in play and replays');
   // DB-9: nobody covers the floor faster than a player can run, in any beat of play
-  { let worst = 0; for (const b of livePlay) for (let n = 0; n < 20; n += 2) worst = Math.max(worst, (Math.hypot(b.p1[n] - b.p0[n], b.p1[n + 1] - b.p0[n + 1]) - 1.5) / b.dur); ok(worst <= T.speed + T.speedSpan + 2, `DB-9 everyone moves at a speed they can run (${worst.toFixed(1)} feet a second at most)`); }
+  { let worst = 0; for (const b of livePlay) for (let n = 0; n < 20; n += 2) worst = Math.max(worst, (Math.hypot(b.p1[n] - b.p0[n], b.p1[n + 1] - b.p0[n + 1]) - 1.5) / b.dur); ok(worst <= (T.speed + T.speedSpan) * T.sprint + 2, `DB-9 everyone moves at a speed they can run (a fast break all out) (${worst.toFixed(1)} feet a second at most)`); }
   ok(livePlay.every((b) => Math.abs(b.dur - Math.max(b.dur - (b.e.still || 0), 0) - (b.e.still || 0)) < 1e-9 && b.dur + 1e-9 >= b.e.rt), 'DB-20 play is shown as long as it takes: only the clock is quick');
   ok(B.filter((b) => b.kind === 'ft' || b.kind === 'lineup').every((b) => b.cam === 'court') && B.some((b) => b.kind === 'lineup') && B.filter((b) => b.kind === 'timeout' || b.kind === 'sub').every((b) => b.cam === 'bench'), 'DB-3 free throws are seen from centre court, the walk to the line with them; the benches have their own camera');
   for (const b of B) if (b.call) ok(named(b.call.key), `DB-22 the call ${b.call.key} is written`);

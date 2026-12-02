@@ -5,6 +5,7 @@
 // view for each kick-off; the shootout from behind the kicker; and, for a goal shown again in the studio show, a camera
 // somewhere else in the ground. Everyone is one of the twelve animals, and an athlete (ui/athlete.js).
 // Everything here is a function of the moment, so the same second always draws the same picture.
+import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
 import { W, E, S, K, H, M, HEAD, NECK, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen } from '../pix.js';
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
@@ -952,7 +953,9 @@ const runTo = (s, v, t1, stop) => (s < t1 ? v * s : v * t1 + v * Math.min(stop, 
 function kitOf(sd, team, i) { return { look: lookOf(sd, team, i), pat: i ? sd.pat[team] : 'hoops', accent: i ? sd.accent[team] : K, animal: playerOf(sd, team, i).animal }; }
 const isKeys = (a) => Array.isArray(a) && Array.isArray(a[0]) && typeof a[0][1] !== 'number';
 export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
-  const p = isKeys(anim) ? keyed(anim, s) : poseOf(anim, s);
+  // (a track of states, animstate.js: each blended out of what the body is doing when it begins, triggered by the play)
+  const p0 = Array.isArray(anim) && anim[0] && anim[0].pose !== undefined ? trackPose(anim, s, F, { x: o.xAt, dir, scale: o.scale ?? BODY }) : isKeys(anim) ? keyed(anim, s) : poseOf(anim, s);
+  const p = o.vary != null ? variant(p0, o.vary) : p0; // (AN-7: one of the move's three)
   return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, plane: o.view, pat: kit.pat, accent: kit.accent, build: kit.build, floor: o.floor ?? (o.lift ? o.y ?? FEET : undefined) });
 }
 // spray off the grass behind a knee slide
@@ -968,7 +971,8 @@ function celebrate(scr, b, s, sec, sd) {
     v = s < 1.2 ? 85 : s < 2 ? 85 * (2 - s) : 0; bk = (s - 1.3) / 0.55;
     x = 44 + runTo(s, 85, 1.2, 1.1); pan = Math.max(0, x - 70 - Math.min(1, Math.max(0, s - 1.2) / 1.1) * 25);
     const keys = [[0, gait(85)], [1.1, gait(85)], [1.2, 'drive'], [1.3, 'drop'], [1.45, 'kneel'], [1.75, 'slideBack'], [2.3, 'slideBack'], [2.5, (q) => (Math.floor(q * 4) % 2 ? 'roar1' : 'roar2')]];
-    draw = () => { const j = drawAt(scr, keys, s, x - pan, 1, me, sec, { as: s > 1.3 ? 'slideBack' : 'run' }); if (s > 1.35 && s < 2.3) spray(scr, j[FB][0], s, 1); };
+    const vr = s > 2.3 ? (b.who ?? 9) * 7 + Math.round(b.t) : undefined; // (AN-7: the roar at the end one of three ways)
+    draw = () => { const j = drawAt(scr, keys, s, x - pan, 1, me, sec, { as: s > 1.3 ? 'slideBack' : 'run', vary: vr }); if (s > 1.35 && s < 2.3) spray(scr, j[FB][0], s, 1); };
   } else if (b.close === 'naruto') {
     v = s < D - 1.3 ? 95 : 0; bk = (s - (D - 0.35)) / 0.5;
     x = runTo(s, 95, D - 1.3, 1.1); pan = x - 78 + Math.sin(s * 2) * 3;
@@ -988,7 +992,7 @@ function celebrate(scr, b, s, sec, sd) {
     x = runTo(s, 80, 1, 0.4); pan = Math.min(x, 80) - 60;
     const air = s > 1.05 && s < 1.7 ? Math.sin(((s - 1.05) / 0.65) * Math.PI) * 16 : 0;
     const keys = [[0, gait(85)], [1.0, gait(70)], [1.05, 'crouchUp'], [1.2, 'leap'], [1.65, 'leap'], [1.75, 'land'], [1.95, 'wide'], [2.4, (q) => (Math.floor(q * 3) % 2 ? 'wide' : 'wide2')]];
-    draw = () => drawAt(scr, keys, s, x - pan, 1, me, sec, { lift: Math.round(air), view: s > 1.9 ? 'front' : null, as: s > 1.9 ? 'flexFront' : 'run' });
+    draw = () => drawAt(scr, keys, s, x - pan, 1, me, sec, { lift: Math.round(air), view: s > 1.9 ? 'front' : null, as: s > 1.9 ? 'flexFront' : 'run', vary: s > 1.9 ? (b.who ?? 9) * 7 + Math.round(b.t) : undefined });
   }
   closeBack(scr, sec, b.hype, team, sd, pan); speedLines(scr, s, v); burst(scr, x - pan, FEET - 45, bk);
   // the teammates, a stride behind the camera's subject (smaller, further off): running in until they reach the
@@ -1045,8 +1049,19 @@ function strike(scr, b, s, sec, sd) {
   // (AG-1 headers: jumping, the low diving one, up in traffic on a corner; AG-7, AG-8, AG-12 the volley, a foot stuck
   // out to turn it in, the bicycle kick with the back to goal)
   const head = how === 'header' || how === 'traffic' || how === 'dive', back = how === 'bicycle' ? -1 : 1;
-  const RUNIN = gait(62); // (the run-in to the ball, at its pace)
-  const keys = how === 'header' || how === 'traffic' ? [[0, RUNIN], [hit - 0.36, 'crouchUp'], [hit - 0.16, 'leap'], [hit + 0.3, 'leap'], [hit + 0.45, 'land']]
+  const RUNIN = gait(56); // (the run-in to the ball, at its pace: 56 pixels a second)
+  // (by state, animstate.js, each triggered by how far the ball's meeting point is: a jumping header leaves the grass a
+  // stride and a half out, sunk into it first; a diving one goes out of the sprint further out still, flat and reaching,
+  // down on the chest and up a knee at a time; a strike's leg is drawn back as the ball comes; landings carry through)
+  const out = (px2) => (t) => (hit - t) * 56 <= px2, vary = (b.who ?? 9) * 13 + Math.round(b.t * 10);
+  const tracks = {
+    header: [{ pose: RUNIN }, { pose: 'leap', when: out(17), blend: 0.14, windup: { secs: 0.18, kind: 'crouch' }, plant: true }, { pose: 'land', at: hit + 0.38, blend: 0.14, settle: 0.14 }, { pose: 'stand', after: 0.35, blend: 0.3, vary }],
+    dive: [{ pose: RUNIN }, { pose: DIVE.launch, when: out(24), blend: 0.08, windup: { secs: 0.1, kind: 'dip' }, plant: true }, { pose: 'diveHead', after: 0.14, blend: 0.1 }, { pose: DIVE.chest, at: hit + 0.38, blend: 0.14 }, { pose: 'upKnee', after: 0.5, blend: 0.3 }, { pose: 'crouchUp', after: 0.32, blend: 0.25 }],
+    volley: [{ pose: RUNIN }, { pose: 'leap', when: out(16), blend: 0.12, windup: { secs: 0.16, kind: 'crouch' }, plant: true }, { pose: 'volley', at: hit, blend: 0.08, windup: { secs: 0.1, kind: 'drawBack' } }, { pose: 'land', at: hit + 0.45, blend: 0.14, settle: 0.12 }],
+    shot: [{ pose: RUNIN }, { pose: 'step2', when: out(16), blend: 0.1, plant: true }, { pose: 'drop2', after: 0.16, blend: 0.08 }, { pose: 'strike', at: hit, blend: 0.06, windup: { secs: 0.1, kind: 'drawBack' } }, { pose: 'follow', after: 0.22, blend: 0.12, settle: 0.15, vary }],
+  };
+  tracks.traffic = tracks.header;
+  const keys = tracks[how] ? tracks[how] : how === 'header' || how === 'traffic' ? [[0, RUNIN], [hit - 0.36, 'crouchUp'], [hit - 0.16, 'leap'], [hit + 0.3, 'leap'], [hit + 0.45, 'land']]
     : how === 'dive' ? [[0, RUNIN], [hit - 0.3, 'crouchUp'], [hit - 0.1, 'diveHead'], [hit + 0.35, 'diveHead'], [hit + 0.55, 'sprawl'], [hit + 0.9, 'upKnee']]
     : how === 'volley' ? [[0, RUNIN], [hit - 0.32, 'crouchUp'], [hit - 0.12, 'leap'], [hit, 'volley'], [hit + 0.3, 'volley'], [hit + 0.5, 'land']]
     : how === 'redirect' ? [[0, RUNIN], [hit - 0.2, 'step1'], [hit - 0.05, 'poke'], [hit + 0.35, 'poke'], [hit + 0.55, RUNIN]]
@@ -1057,7 +1072,8 @@ function strike(scr, b, s, sec, sd) {
   // headers in traffic: two of the other side up with them, one each side, a beat behind
   if (how === 'traffic') for (const [dx, lag] of [[-17, 0.06], [18, 0.12]]) { const dk = kitOf(sd, 1 - b.team, dx < 0 ? 3 : 4); drawAt(scr, [[0, RUN], [hit - 0.36 + lag, 'crouchUp'], [hit - 0.16 + lag, 'leap'], [hit + 0.3, 'leap'], [hit + 0.45, 'land']], s, px + dx, dx < 0 ? 1 : -1, dk, sec, { lift: Math.round(hop(15) * 0.9), as: 'run' }); }
   // where it is met: the head, or the boot
-  const j = drawAt(scr, keys, s, px, back, me, sec, { lift: air, as: how === 'dive' ? 'flat' : 'run', draw: false });
+  const xAt = (t) => 34 + Math.min(t, hit + 0.15) * 56 - pan; // (where they are at t, on this frame's picture)
+  const j = drawAt(scr, keys, s, px, back, me, sec, { lift: air, as: how === 'dive' ? 'flat' : 'run', draw: false, xAt });
   const at = head ? [j[HEAD][0] + 7, j[HEAD][1] - 2] : how === 'bicycle' || how === 'volley' ? [j[FF][0] + 4, j[FF][1] - 2] : [j[FF][0] + 5, FEET - 4];
   let bx, by, r = 3;
   if (since < 0) { // on its way to them: across from a corner, along the grass from a pass, or run on to at their feet
@@ -1068,7 +1084,7 @@ function strike(scr, b, s, sec, sd) {
     for (let i = 1; i < 7; i++) scr.line(Math.round(bx - i * 7), Math.round(by + (i * 7 * rise) / 330), Math.round(bx - i * 7 - 4), Math.round(by + ((i * 7 + 4) * rise) / 330), i % 2 ? W : H); // (its trail)
   }
   burst(scr, at[0], at[1], since / 0.32);
-  drawAt(scr, keys, s, px, back, me, sec, { lift: air, as: how === 'dive' ? 'flat' : 'run' });
+  drawAt(scr, keys, s, px, back, me, sec, { lift: air, as: how === 'dive' ? 'flat' : 'run', xAt });
   if (by > -6 && bx < SW + 8) ball(scr, Math.round(bx), Math.round(by), Math.round(r));
 }
 // a ball seen close: white, a panel or two, its underside in shade
@@ -1212,7 +1228,10 @@ function duel(scr, b, s, sec, sd) {
   const cx = 40 + Math.min(1, s / hit) * 34, mx = 132 - Math.min(1, s / hit) * 34;
   if (m === 'tackled') {
     const ckeys = [[0, gait(45)], [hit, gait(45)], [hit + 0.06, 'tumble'], [hit + 0.4, 'sprawl'], [hit + 0.9, 'sprawl'], [hit + 1.2, 'upKnee'], [hit + 1.5, 'crouchUp'], [hit + 1.8, 'stand']];
-    const tkeys = [[0, RUN], [hit - 0.4, 'tackle'], [hit + 0.5, 'tackle'], [hit + 0.8, 'upKnee'], [hit + 1.05, 'crouchUp'], [hit + 1.2, 'drive'], [hit + 1.45, gait(60)]];
+    // (the tackler goes to ground the moment the man is a slide's length away, a shoulder dropped into it; up a knee at a
+    // time; away with it out of the drive) (cx, mx: where each is, closing at 68 pixels a second between them)
+    const gapAt = (t) => (132 - Math.min(1, t / hit) * 34) - (40 + Math.min(1, t / hit) * 34);
+    const tkeys = [{ pose: gait(34) }, { pose: 'tackle', when: (t) => gapAt(t) <= 26, blend: 0.12, windup: { secs: 0.12, kind: 'dip' }, plant: true }, { pose: 'upKnee', at: hit + 0.8, blend: 0.3 }, { pose: 'crouchUp', after: 0.25, blend: 0.22 }, { pose: 'drive', after: 0.15, blend: 0.12 }, { pose: gait(60), after: 0.25, blend: 0.2 }];
     const tx = after < 0 ? mx : mx - 20 + Math.max(0, after - 1.1) * 60, bx = after < 0 ? cx + 9 : Math.max(tx - 12, cx + 9 - after * 40);
     drawAt(scr, ckeys, s, Math.round(cx + Math.min(0.3, Math.max(0, after)) * 30), 1, on, sec, { as: after > 0 && after < 1.2 ? 'flat' : 'run' });
     if (s > hit - 0.4 && s < hit + 0.5) spray(scr, Math.round(tx) - 6, s, -1);

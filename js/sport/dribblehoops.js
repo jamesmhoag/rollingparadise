@@ -84,6 +84,12 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const pl = (k, i) => TM[k].squad[on[k][i]], ps = (k, i) => S[k][on[k][i]];
   const tired = (k, i) => clamp((T.tiredAt - ps(k, i).wind) / T.tiredAt, 0, 1);
   const vel = (k, i) => (T.speed + T.speedSpan * pl(k, i).spd) * (1 - T.tiredSlow * tired(k, i));
+  // AD-2 how far out a dunker leaves the floor: by their hops, and how fast they are coming (a break at full tilt: from up
+  // to the free-throw line); and where they pick it up, two steps before that. The run stops there, and the dunk is taken
+  // from there, so the further out it is the further they fly.
+  const runIn = (k, i, brk) => Math.min(vel(k, i) * T.sprint, vel(k, i) * T.dribble * (brk ? T.breakPush : 1)); // (a break pushed as hard as they can sprint, never harder)
+  const takeoff = (k, i, brk) => clamp(T.takeoffBase + T.takeoffHops * pl(k, i).hops + T.takeoffSpeed * Math.max(0, runIn(k, i, brk) - 14), T.takeoffBase, T.takeoffMax);
+  const gatherAt = (k, i, brk) => (canDunk(pl(k, i)) ? takeoff(k, i, brk) + T.gatherFt : 3);
   const left = () => len - t, hoop = (k) => hoopOf(k, q), spot = (k, a, b) => spotAt(k, q, a, b), up = (k, a, b) => upAt(k, q, a, b);
   const isBack = (k, p) => (dirOf(k, q) > 0 ? p[0] : LEN - p[0]) < LEN / 2;
   const zone = (d) => TM[d].def === 'zone';
@@ -305,7 +311,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (post) look2 = look === 'marked' ? 'covered' : 'open';
     const pts = kind === 'three' || kind === 'deep' ? 3 : 2, near = kind === 'dunk' || kind === 'layup' || kind === 'close', heave = rangeOf(p0, k, q) === 'heave';
     const flight = 0.5 + dist(p0, hp) / 36, buzzer = left() < flight * rate() + 1.2;
-    const e = push('shot', { who: i, kind, look: look2, pts, by, res: 'miss', juke: !!(o.juke || P.moment > now), brk: P.brk, buzzer, step: !!o.step, sp: o.sp, dp: o.dp, pick: o.pick, def: o.def, play: P.play, post });
+    const e = push('shot', { who: i, kind, look: look2, pts, by, res: 'miss', juke: !!(o.juke || P.moment > now), brk: P.brk, buzzer, step: !!o.step, sp: o.sp, dp: o.dp, pick: o.pick, def: o.def, play: P.play, post, ...(o.take ? { take: o.take, gather: o.gather, v: o.v } : {}) });
     const p = pMake(k, i, kind, look2, e.juke) * (heave ? 0.1 : 1);
     const pf = by >= 0 ? T.foulShot * (look2 === 'marked' ? 1 : look2 === 'covered' ? T.foulCov : T.foulCov * 0.5) * (near ? T.foulRim : 1) * (1 + T.foulTired * tired(d, by)) : 0;
     if (o.foul || rng.chance(pf)) { // DR-30: a foul on the shot: a hard basket to make, and one more if it goes; else the line
@@ -444,6 +450,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const lk = lookOf(i), rg = rangeOf(c, k, q), need = needNow() * (moment ? 0.9 : 1);
     // nobody back: go (a fast break, if the ball was won in play)
     const backN = pos[1 - k].filter((p, j) => P.beat[j] <= now && dist(p, hp) < dh - 2).length;
+    if (P.brk && canDunk(pl(k, i)) && lk.look !== 'marked' && dh <= gatherAt(k, i, true) + 0.6) return shoot(i, { ...lk, kind: 'dunk', take: takeoff(k, i, true), gather: T.gatherFt, v: runIn(k, i, true) }); // (a break: up off two steps from where the run stopped)
     if (rg === 'rim') return shoot(i, lk);
     if (eff <= T.rush) return shoot(i, lk);
     if (backN === 0 && dh > 5) { if (P.live && now - P.born < 7) P.brk = true; return run(hp, true); }
@@ -467,7 +474,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   function run(to, brk) {
     const k = P.off, i = P.c, dt = 0.8, e = push('adv', { who: i, brk: brk && P.brk });
     const stop = P.mk >= 0 ? Math.max(0, dist(pos[k][i], pos[1 - k][P.mk]) - 2.6) : 99;
-    pos[k][i] = inCourt(toward(pos[k][i], to, Math.min(vel(k, i) * T.dribble * dt * (P.back && !P.live && !P.press ? T.walkUp : 1) * (brk && P.brk ? T.breakPush : 1), stop, Math.max(0, dist(pos[k][i], to) - (to === hoop(k) || dist(to, hoop(k)) < 1 ? 3 : 0)))));
+    pos[k][i] = inCourt(toward(pos[k][i], to, Math.min((brk && P.brk ? runIn(k, i, true) : vel(k, i) * T.dribble) * dt * (P.back && !P.live && !P.press ? T.walkUp : 1), stop, Math.max(0, dist(pos[k][i], to) - (to === hoop(k) || dist(to, hoop(k)) < 1 ? (brk && P.brk ? gatherAt(k, i, true) : 3) : 0)))));
     advance(dt); fin(e, dt); P.came = true;
     if (P.back && !isBack(k, pos[k][i])) crossed();
   }

@@ -34,3 +34,21 @@ const ZOOMS = [1.5, 2, 2.6, 3.2, 3.8, 4.5, 5.5];
 
 if (failed) { console.log(`${failed} animation check(s) failed`); process.exit(1); }
 console.log('ok, the animation pass: heads to scale, turns');
+
+// AN-1, AN-4, AN-6, AN-7, AN-26: the state animator
+{ const A = await import('../js/ui/animstate.js'), { F: GF, gait } = await import('../js/ui/channels/globall.js');
+  // a state begins from where the body is when it does: broken off part-way through a blend, the next blend starts from part-way
+  const tr = [{ pose: 'stand' }, { pose: 'leap', at: 1, blend: 0.4 }, { pose: 'land', at: 1.2, blend: 0.3 }];
+  const mid = A.poseOf(tr, 1.2, GF), stored = GF.leap; ok(mid.some((p, i) => Math.abs(p[1] - stored[i][1]) > 0.5), 'AN-1 a move broken off part-way is left from part-way, not from its stored pose');
+  ok(Math.abs(A.poseOf(tr, 1.2001, GF)[0][1] - mid[0][1]) < 0.6, 'AN-1 no jump at the moment a state begins');
+  // a trigger by distance lands on the first frame it holds
+  const T = A.startsOf([{ pose: 'stand' }, { pose: 'leap', when: (t) => (2 - t) * 50 <= 20 }]); ok(Math.abs(T[1] - 1.6) < 1 / 30, `AN state triggered by distance at the frame it first holds (${T[1].toFixed(3)} s)`);
+  // a planted foot stays on the same spot of ground through the blend while the body moves on
+  const xAt = (t) => 40 + 60 * t, pl = [{ pose: gait(60) }, { pose: 'brake', at: 0.5, blend: 0.3, plant: true }], at = (t) => xAt(t) + A.poseOf(pl, t, GF, { x: xAt, scale: 3 })[10][0] * 3;
+  const down = A.poseOf(pl, 0.5, GF)[10][1] > -0.8; ok(!down || Math.abs(at(0.55) - at(0.7)) < 1, 'AN-4 a foot down when a move begins stays where it is on the ground');
+  // a wind-up loads before the move: sunk before the leap
+  const wu = [{ pose: 'stand' }, { pose: 'leap', at: 1, windup: { secs: 0.2, kind: 'crouch' } }]; ok(A.poseOf(wu, 0.95, GF)[2][1] > GF.stand[2][1] + 0.5, 'AN-6 a body sinks before it jumps');
+  ok(new Set([0, 1, 2, 3, 4, 5, 6, 7].map((n) => JSON.stringify(A.variant(GF.roar2, n)))).size === 3, 'AN-7 three variants of a move');
+  ok(A.DIVE.flight.every((p) => p[1] < 0) && A.DIVE.chest[2][1] > -6, 'AN-26 the dive out of a sprint: laid out flat, then down on the chest'); }
+if (failed) { console.log(`${failed} animation check(s) failed`); process.exit(1); }
+console.log('ok, the state animator');

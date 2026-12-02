@@ -169,6 +169,14 @@ const SHOTS = {
   hook: [[0, mk({ ...TRIPLE, turn: 1.25 })], [0.14, mk({ ...J1, turn: 1.25, hR: [0.1, -0.2, 0.9], eR: [0, -1, 0.2], hL: [0.5, 0.25, -0.6] })], [0.26, mk({ ...J3, turn: 1.25, lean: -0.1, bend: -0.25, hR: [0.08, 0.7, 0.62], eR: [0, 0, 1], hL: [0.55, 0.3, -0.7] })],
     [0.36, mk({ ...J4, turn: 1.25, lean: -0.1, bend: -0.3, hR: [0.02, 1, 0.1], eR: [0, 0.3, 1], hL: [0.55, 0.25, -0.7] })], [0.5, mk({ ...J5, turn: 1.25, bend: -0.2, hR: [-0.05, 0.92, -0.2], hL: [0.5, 0.1, -0.6] })], [0.7, mk({ ...J6, turn: 0.6 })], [0.9, READY]],
 };
+// A move's own clock, put onto the game's (AN, AD-2): the gather at o.gather and the take-off at o.take (fractions of the
+// beat, from the distance the play has the player at); between and after, its keys in proportion. Without them, as is.
+export function timed(K, u, o = {}) {
+  if (o.take == null || o.gather == null || o.take <= o.gather) return u;
+  const g0 = K[0][0], t0 = K[1][0], ug = clamp(o.gather, 0.02, 0.9), ut = clamp(o.take, ug + 0.02, 0.95);
+  return u < ug ? (u * g0) / ug : u < ut ? g0 + ((u - ug) * (t0 - g0)) / (ut - ug) : t0 + ((u - ut) * (1 - t0)) / (1 - ut);
+}
+export const dunkKeys = (name, style) => (name === 'dunk' ? DUNKS[style] || DUNK : LAYUP);
 // passes: from the chest (a step into it, the arms thrown straight), over the head (thrown in from out of bounds)
 const P0 = mk({ hip: [0, 0.9, 0], lean: 0.12, fL: [0, 0, 0.1], fR: [0, 0, 0.1], hR: [0.28, -0.32, -0.2], hL: [0.28, -0.32, -0.2], eR: [-0.2, -0.3, 1], eL: [-0.2, -0.3, 1] });
 const P1 = mk({ hip: [0.14, 0.86, 0], lean: 0.26, fL: [-0.2, 0, 0.1], fR: [0.34, 0, 0.06], hR: [0.95, -0.1, -0.14], hL: [0.95, -0.1, -0.14] });
@@ -217,15 +225,18 @@ const bounced = (p, b, drop = 0.24) => ({ pose: { ...p, hR: [p.hR[0], p.hR[1] - 
 // feet a second, n: a number of their own (so no two move as one), side: which way a slide goes (−1 left, 1 right), top:
 // how high a clip's jump goes, in feet }. → { pose, ball: how the ball is held ({ on: 'R' | 'both', … }) or null, up: feet off the floor }
 export function move(B, name, o = {}) {
-  const u = o.u ?? 0, sec = o.sec ?? 0, n = o.n ?? 0, v = o.v ?? 0; let pose, ball = null, up = 0;
+  let u = o.u ?? 0; const sec = o.sec ?? 0, n = o.n ?? 0, v = o.v ?? 0; let pose, ball = null, up = 0;
   if (name === 'shot' || name === 'ft') { pose = keyed(name === 'shot' && SHOTS[o.style] ? SHOTS[o.style] : SHOT, u); ball = u < RELEASE.shot ? (o.style === 'hook' ? { on: 'palm', w: clamp((u - 0.12) / 0.1, 0, 1) } : { on: 'set', w: clamp((u - (o.style === 'pull' ? 0.24 : 0.2)) / 0.1, 0, 1) }) : null; up = name === 'ft' ? 0 : (o.top ?? 0.5 * B.jump) * hump((u - 0.27) / 0.37); if (name === 'ft') pose = { ...pose, fL: [-0.03, 0, 0.08], fR: [0.06, 0, 0.08] }; }
   else if (name === 'layup' || name === 'dunk') {
-    // (AD-2: off a break they take off at full speed, the run carried into the jump; the long one leaves earlier)
-    const K = name === 'dunk' ? DUNKS[o.style] || DUNK : LAYUP, g0 = K[0][0], fast = o.style === 'long' || o.brk;
+    // (AD-2: off a break they take off at full speed, the run carried into the jump; the long one leaves earlier. With a
+    // take-off from the game (o.gather, o.take: how far through the beat they pick it up and leave the floor, from the
+    // distance the play has them at), the move's own gather and take-off are put there: further out, a longer flight)
+    const K = name === 'dunk' ? DUNKS[o.style] || DUNK : LAYUP, fast = o.style === 'long' || o.brk;
+    u = timed(K, u, o); const g0 = K[0][0];
     if (u < g0) { const r = runAt(B, sec, Math.max(v, fast ? 18 : 12), n), b = bounced(mix(r.pose, DRIBBLE, 0.3), Math.abs(Math.sin(r.ph / 2))); pose = mix(b.pose, K[0][1], ease(clamp((u - g0 + 0.1) / 0.1, 0, 1))); ball = u < g0 - 0.06 ? b.ball : { on: 'both' }; }
     else { pose = keyed(K, u); ball = u < RELEASE[name] ? (u < 0.42 || o.style === 'two' || o.style === 'power' || o.style === 'reverse' || o.style === 'alley' ? { on: 'both' } : { on: 'palm', w: clamp((u - 0.42) / 0.08, 0, 1) }) : null; }
     const lift = o.style === 'long' ? 0.3 : 0.38;
-    up = (o.top ?? (name === 'dunk' ? rimUp(B) * (o.style === 'spin' || o.style === 'reverse' ? 1.08 : 1) : 0.75 * B.jump)) * hump((u - lift) / (0.9 - lift));
+    up = (o.top ?? (name === 'dunk' ? rimUp(B) * (o.style === 'spin' || o.style === 'reverse' ? 1.08 : 1) : 0.75 * B.jump)) * (1 + 0.18 * clamp(((o.reach || 0) - 6) / 9, 0, 1)) * hump((u - lift) / (0.9 - lift));
   }
   else if (name === 'pass' || name === 'bounce') { const out = name === 'pass' ? P1 : P2; pose = keyed([[0, P0], [RELEASE.pass, out], [0.45, out], [0.8, READY]], u); ball = u < RELEASE.pass ? { on: 'both' } : null; }
   else if (name === 'over') { pose = keyed([[0, O0], [RELEASE.over, O1], [0.5, O1], [0.85, READY]], u); ball = u < RELEASE.over ? { on: 'both' } : null; }

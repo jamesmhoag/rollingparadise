@@ -568,7 +568,13 @@ export const TUNING = {
     goThrough: 0.6, // chance a driver goes through, not pulling up
     postMove: 0.55, // chance a forward or centre with a close shot under a hand goes to a post move (a fadeaway, a sky hook, a turnaround): a look one step cleaner
     breakOne: 0.55, // chance a carrier with only one defender back, the ball just won in play, pushes it as a break anyway
-    breakPush: 1.4, // how much faster a carrier on a fast break pushes the ball up the floor than their dribble otherwise goes
+    sprint: 1.3, // a player's all-out sprint (a fast break), against their ordinary running speed: the fastest anyone goes
+    takeoffBase: 4, // a dunk's take-off: feet from the rim at the least …
+    takeoffHops: 6, // … and as many more for a player's hops (0 … 1) …
+    takeoffSpeed: 0.5, // … and for each foot a second they are coming in at over 14 (a long dunk off a break: up to the free-throw line)
+    takeoffMax: 15, // the furthest out anyone leaves the floor for a dunk (the free-throw line)
+    gatherFt: 3.5, // the ground a dunker covers picking the ball up and taking the two steps before they leave the floor
+    breakPush: 1.7, // how much faster a carrier on a fast break pushes the ball up the floor than their dribble otherwise goes
     setFeet: 0.35, // chance the defender at the rim sets their feet, not jumping
     rimRead: 0.15, // chance the defender at the rim reads the driver
     setTime: 0.2, // how long before the driver the feet have to be set for a charge (seconds)
