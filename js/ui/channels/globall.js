@@ -484,7 +484,7 @@ function beatFrames(b, ctx, st) {
     // the marker's angle in a faceoff (where he came in from), set as it starts
     if (face && m0 >= 0 && c0 >= 0 && st[m0].ang == null) st[m0].ang = Math.atan2(st[m0].y - P[1] * YU, st[m0].x - P[0]);
     const mAng = m0 >= 0 ? st[m0].ang ?? Math.atan2(0.3, GL.attacksRight(defTeam, b.ph) ? -1 : 1) : 0, md = [Math.cos(mAng), Math.sin(mAng)];
-    if (face && c0 >= 0 && m0 >= 0 && u < BOX) { ball = [P[0] - md[0] * 0.55, P[1] - (md[1] * 0.55) / YU, 0]; } // (shielded: on the far side of the carrier from his marker)
+    if (face && c0 >= 0 && m0 >= 0 && u < BOX) { const w = Math.min(1, (u / BOX) * 2), cx = P[0] + (st[c0].x - P[0]) * w, cy = P[1] + (st[c0].y / YU - P[1]) * w; ball = [cx - md[0] * 0.7, cy - (md[1] * 0.7) / YU, 0]; } // (drawn in to his feet, shielded: on the far side of the carrier from his marker)
     else if (!passy && !loose && c0 >= 0 && bsp > 3) { const lead = 2.3 * Math.pow(1 - ((b.t + u * b.dur) * 1.7 - Math.floor((b.t + u * b.dur) * 1.7)), 2); ball = [P[0] + bdir[0] * lead, P[1] + (bdir[1] * lead) / YU, 0]; } // (knocked ahead, run onto)
     frames.push({ row, ball });
     if (f === N) break;
@@ -530,7 +530,7 @@ function beatFrames(b, ctx, st) {
       p.yell = false;
       if (setup) { // a restart set up: the taker to the ball (the goalkeeper carries his), everyone to his place in its shape, the far ones at a run
         const goal = ctx.key.B[n], d = Math.hypot(goal[0] - p.x, goal[1] * YU - p.y);
-        if (n === taker && b.set === 'hold') { pin(n, Q[0] - fwd(team) * 0.4, Q[1], Math.hypot(Q[0] - P[0], (Q[1] - P[1]) * YU) > 0.05 ? 'run' : 'stand', fwd(team)); continue; }
+        if (n === taker && b.set === 'hold') { pin(n, Q[0] - fwd(team) * 0.2, Q[1], Math.hypot(Q[0] - P[0], (Q[1] - P[1]) * YU) > 0.05 ? 'run' : 'stand', fwd(team)); continue; }
         run(n, goal[0], goal[1] * YU, d > 10 ? V_SPRINT * 0.85 : V_JOG);
         if (n === taker && d < 1.2) { p.key = b.set === 'throw' ? 'up' : 'stand'; p.dir = fwd(team); } // (stood over it; a throw, the ball up over the head)
         if (n === yeller && d < 4) { p.key = Math.floor((b.t + u1 * b.dur) * 5) % 2 ? 'up' : 'point'; p.dir = Math.sign(Q[0] - p.x) || 1; p.yell = true; } // (on at his wall: it is never right)

@@ -150,7 +150,7 @@ Five angles across the pitch decide what a shot can aim at:
 | --- | --- | --- |
 | GR-17 | The goalkeeper stays in the penalty box; coming out to a through ball is a risk: win it, or leave the goal open (a shot into an empty goal from there cannot be saved). | Auto |
 | GR-18 | A caught ball goes back into play as a **punt** deep up the field (to whoever wins it) or a **roll** to a defender. | Auto |
-| GR-42 | **The goalkeeper holds it**: after a catch (not a punch away) he usually holds the ball, walking up to the edge of his box while the other side gets back and his defenders get out wide of the box, then rolls it to a defender or punts it. Off a fast break (a shot soon after the other side won the ball in its own half) he sometimes boots it at once, three quarters of the way up the field, before they can get back. | Auto · Report |
+| GR-42 | **The goalkeeper holds it**: after a catch (not a punch away) he usually holds the ball, walking up to the edge of his penalty box (the big box, not the small goal box) while the other side gets back and his defenders get out wide of the box, then rolls it to a defender or punts it. Off a fast break (a shot soon after the other side won the ball in its own half) he sometimes boots it at once, three quarters of the way up the field, before they can get back. | Auto · Report |
 
 ### Kick-offs, time and the result
 
@@ -295,9 +295,9 @@ Five angles across the pitch decide what a shot can aim at:
     (GB-34). The bar always had it first; now the crowd is its too.
 30. **"Penalty kicks are the same"** is read as: a penalty in play is taken as a shootout's kick, shown from the same
     camera behind the kicker (GR-41).
-31. **The goalkeeper "way up in the goal box"** is read as walking up to the edge of the penalty box (16 units out)
-    while he holds it, and the forwards "pair around where the midfielders are" as each of the other side's forwards
-    standing by one of his midfielders.
+31. **How far the goalkeeper walks up** holding a caught ball: right to the edge of the penalty box (the big box,
+    its line 16 units out), not the goal box (the small one in front of the goal). The other side's forwards each stand
+    by one of his midfielders.
 32. **The numbers at the end** come after the winners celebrate, with the announcers, and the post-game show (its
     commercial break, then the highlights) follows. "Misses" is *Off target*; possession is the share of the ball's
     time in play.
