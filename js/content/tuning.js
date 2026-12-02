@@ -523,8 +523,9 @@ export const TUNING = {
     restLead: 18, // ahead by this many in the last period, the starters sit
     breakWind: 0.12, // wind everyone gets back between periods
     halfWind: 0.3, // … and at half time
-    holdMin: 0.5, // seconds a marked carrier sizes it up before the move, at least
-    holdMax: 1.1, // … and at most
+    holdMin: 0.25, // seconds a marked carrier sizes it up before the move, at least
+    holdMax: 0.5, // … and at most
+    callSecs: 0.5, // seconds it takes to call a play, the ball protected (unless it is called as they set)
     wRun: 1, // a marked carrier's lean to run
     wJuke: 0.9, // … to juke
     wPass: 1, // … to pass
@@ -547,6 +548,9 @@ export const TUNING = {
     patience: 11, // … and how many seconds of the clock, from there down to the rush, it takes to stop being choosy
     rush: 6, // with this little on the clock, whoever has it shoots
     passMargin: 0.15, // how much better a teammate's shot has to be to pass to it
+    hurryAt: 12, // from this much on the shot clock down to the rush, a pass has to be more and more clearly better than the shot in hand (seconds)
+    hurryMargin: 0.3, // … how much better, at the rush (points a shot)
+    passHold: 0.12, // seconds a pass takes over its flight: the throw and the catch (the pass was picked before it could be made)
     stepBack: 4, // how far inside the arc an open shooter will step back from (feet)
     cut: 0.025, // chance a pass is cut out, for each defender on its line
     cutLong: 0.1, // … more for a long pass (at 60 feet)
@@ -602,14 +606,22 @@ export const TUNING = {
     pressWindow: 240, // a side behind presses full court only this close to the end of the match (seconds)
     pressLate: 0.9, // … and this often, from a dead ball
     pressInb: 0.06, // chance a full-court press cuts out the throw-in
-    inbSecs: 2.4, // seconds from a basket to the ball being thrown in
+    inbSecs: 0.7, // seconds the throw-in takes once the inbounder has the ball
+    handSecs: 0.4, // seconds the referee takes to hand the ball to the inbounder
+    refSpeed: 15, // the referee's top speed, jogging (feet a second): play waits for him to get to the ball, and to the line
+    stopLast: 120, // in the last this many seconds of the match (and of an overtime), the clock stops after a basket until the throw-in is touched
+    ftBack: 1.3, // seconds the ball takes to come back to the referee between free throws
     rebReach: 5, // how fast a rebounder's chance falls off with distance (feet)
     boxOut: 1.9, // the defence's edge on a rebound, being inside
     leak: 0.25, // chance a guard of the defending side leaks out as a shot goes up
     foulMark: 0.03, // chance of a foul on a faceoff
-    foulShot: 0.1, // … on a marked shot
+    foulShot: 0.12, // … on a marked shot
     foulCov: 0.35, // … on a covered one, against a marked one
-    foulRim: 1.6, // … how much more at the rim and close in
+    foulRim: 2, // … how much more at the rim (a close shot: as it is)
+    foulMid: 0.3, // … a mid-range jump shot, against a close shot
+    foulThree: 0.12, // … a three, against a close shot
+    bankClose: 0.5, // chance a close shot from the angle goes off the glass
+    bankMid: 0.25, // … a mid-range shot from the angle (more for a good mid-range shooter)
     foulTired: 1, // … how much more from a spent defender
     andOne: 0.16, // a fouled shot goes in at this much of its usual chance
     bonus: 5, // from this foul by a side in a period, a foul on the mark is two free throws

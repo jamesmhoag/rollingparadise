@@ -14,7 +14,7 @@ for (let n = 1; n <= N; n++) {
     if (e.off >= 0 && e.off !== had && !['sub', 'foul', 'period', 'end', 'to'].includes(e.act)) { had = e.off; add('poss'); if (pick) add(`pp.${pick}.n`); }
     if (e.act === 'inb' && e.kind === 'base') { pick = e.pick; add(`pick.${pick}`); } else if (e.act === 'inb' || e.act === 'reb' || e.act === 'tip') pick = e.act === 'reb' && !e.offb ? null : pick;
     if (e.act === 'shot') {
-      add('fga'); add(`k.${e.kind}`); add(`l.${e.look}`); add(`kl.${e.kind}.${e.look}`); if (e.res === 'block') add('blocks'); if (e.res === 'charge') add('charges'); if (e.res === 'and1') add('and1'); if (e.step) add('step');
+      add('fga'); add(`k.${e.kind}`); { const sc = Math.min(e.sc, DH.periodSecs(e.q) - e.t); add(sc >= 10 ? 'sc.10' : sc > 4 ? 'sc.5' : 'sc.4'); } if (e.bank) { add('bank'); if (made(e)) add('bankm'); } if (e.res === 'foul' || e.res === 'and1') add(`fouled.${e.kind}`); add(`l.${e.look}`); add(`kl.${e.kind}.${e.look}`); if (e.res === 'block') add('blocks'); if (e.res === 'charge') add('charges'); if (e.res === 'and1') add('and1'); if (e.step) add('step');
       if (made(e)) { add('fgm'); add(`m.${e.kind}`); add(`ml.${e.kind}.${e.look}`); add(`pos.${e.who}`, e.pts); if (e.brk) add('brkpts', e.pts); if (e.kind === 'dunk' || e.kind === 'layup' || e.kind === 'close') add('paint', e.pts); if (m.ev[i - 1]?.act === 'pass') add('assists'); if (pick) add(`pp.${pick}.pts`, e.pts); if (e.step) add('stepm'); }
       if (e.post) { add('post'); if (made(e)) add('postm'); } if (e.brk) { add('brkfga'); }
       if (e.buzzer && e.q >= 4 && Math.abs(e.score[0] - e.score[1]) <= 3) { add('buzz'); if (made(e)) add('buzzm'); }
@@ -30,6 +30,8 @@ for (let n = 1; n <= N; n++) {
     if (e.act === 'foul') { add('fouls'); add(`foul.${e.kind}`); if (e.out) add('fouledout'); }
     if (e.act === 'sub') add(`sub.${e.why}`);
     if (e.act === 'to') add('timeouts');
+    if (e.act === 'fetch' || e.act === 'carry') add('fetch', e.rt);
+    if (e.act === 'inb' && e.kind === 'base') add('baseIns');
     if (e.act === 'inb' && e.kind === 'play') { add('inbplay'); add(`inb.${e.res}`); }
     if (e.act === 'loose' && !e.oob && e.team !== e.off) add('loosewon');
   });
@@ -41,6 +43,8 @@ console.log(`DribbleHoops, ${N} matches (both sides together unless said)`);
 console.log(`points a side ${(sum.pts / N / 2).toFixed(1)}; possessions a side ${(sum.poss / N / 2).toFixed(0)}; shots ${per('fga')} (${pc('fgm', 'fga')} made); free throws ${per('fta')} (${pc('ftm', 'fta')}); baskets through a foul ${per('and1', 2)}`);
 console.log(`by kind, tried and made: ${DH.KINDS.map((k) => `${k} ${per(`k.${k}`)} ${pc(`m.${k}`, `k.${k}`)}`).join(', ')}`);
 console.log(`by look: ${DH.LOOKS.map((l) => `${l} ${per(`l.${l}`)}`).join(', ')}; made by kind and look: ${DH.KINDS.map((k) => `${k} ${DH.LOOKS.map((l) => pc(`ml.${k}.${l}`, `kl.${k}.${l}`)).join('/')}`).join(', ')}`);
+console.log(`the shot clock at the shot (DR-44): 10 or more ${pc('sc.10', 'fga')}, 5 to 9 ${pc('sc.5', 'fga')}, 4 or fewer ${pc('sc.4', 'fga')}; fouled shots by kind (DR-29): ${DH.KINDS.map((k) => `${k} ${per(`fouled.${k}`, 2)}`).join(', ')}; bank shots (DB-33) ${per('bank')} (${pc('bankm', 'bank')} made)`);
+console.log(`after a basket, the referee getting the ball out (DB-35): ${((sum.fetch || 0) / Math.max(1, sum.baseIns || 0)).toFixed(1)} seconds on average`);
 console.log(`threes off a step back ${per('step')} (${pc('stepm', 'step')}); points in the paint ${per('paint')}; fast-break points ${per('brkpts')} (shots off a break ${per('brkfga')}); post moves ${per('post')} (${pc('postm', 'post')}); assists ${per('assists')}`);
 console.log(`rebounds: defensive ${per('dreb')}, offensive ${per('oreb')} (the defence takes ${(((sum.dreb || 0) / Math.max(1, (sum.dreb || 0) + (sum.oreb || 0))) * 100).toFixed(0)}%)`);
 console.log(`faceoffs ${per('faces')}: stripped ${per('f.strip')}, stopped ${per('f.stop')}, a few feet ${per('f.gain')}, by them ${per('f.by')}, dodged ${per('f.dodge')}, stayed with ${per('f.stay')}, fouled ${per('f.foul')}`);

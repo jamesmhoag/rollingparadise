@@ -40,6 +40,10 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const toward = (a, b, d) => { const l = dist(a, b); return l <= d || l < 1e-6 ? b.slice() : [a[0] + ((b[0] - a[0]) * d) / l, a[1] + ((b[1] - a[1]) * d) / l]; };
 const segDist = (p, a, b) => { const vx = b[0] - a[0], vy = b[1] - a[1], u = clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy || 1), 0, 1); return Math.hypot(p[0] - a[0] - vx * u, p[1] - a[1] - vy * u); };
 const inCourt = (p) => [clamp(p[0], 1, LEN - 1), clamp(p[1], 1, WID - 1)];
+// the referee's lane: just off the near sideline (and, for a job at an end, just behind that baseline)
+export const REF_Y = -1.5, REF_OUT = 1.5;
+// … and where he stands for free throws: just behind the baseline beside the basket, on our side of it
+export const ftSpot = (team, q) => [hoopOf(team, q)[0] > LEN / 2 ? LEN + REF_OUT : -REF_OUT, WID / 2 - 7];
 // the way a side attacks in a period (+1: toward x 94), the basket it attacks, and a place given from that basket
 export const dirOf = (team, q) => ((team === 0) === (q <= 2) ? 1 : -1);
 export const hoopOf = (team, q) => [dirOf(team, q) > 0 ? LEN - RIM : RIM, WID / 2];
@@ -80,6 +84,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const pos = [0, 1].map((k) => [0, 1, 2, 3, 4].map((i) => [LEN / 2 + (k ? 7 : -7), 15 + i * 5]));
   const score = [0, 0], lines = [[], []], tos = [T.timeouts, T.timeouts], go = [[], []];
   let tf = [0, 0], q = 1, t = 0, len = T.periodMins * 60, now = 0, P = null, arrow = 0, held = 0, heldC = 0;
+  // DB-10, DB-35: the referee has a place on the floor like everyone else and jogs from one to the next at his own top
+  // speed, never faster: down the near sideline with the ball, or to a job (the ball after a basket, the line for free
+  // throws), and play waits for him. frozen: the clock stopped after a basket in the last two minutes (DR-33)
+  let ref = [LEN / 2, REF_Y], refGo = null, frozen = false;
   const span = (a, b) => a + rng.next() * (b - a), ALL = [0, 1].flatMap((tm) => [0, 1, 2, 3, 4].map((i) => [tm, i]));
   const pl = (k, i) => TM[k].squad[on[k][i]], ps = (k, i) => S[k][on[k][i]];
   const tired = (k, i) => clamp((T.tiredAt - ps(k, i).wind) / T.tiredAt, 0, 1);
@@ -97,7 +105,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // (hold: the seconds a marked carrier sized it up before this, counted into the event)
   const push = (act, o = {}) => { const e = { act, q, t: t - heldC, n0: now - held, dt: 0, rt: 0, hold: held, sc: P ? P.sc + heldC : 0, off: P ? P.off : -1, c: P ? P.c : -1, mk: P ? P.mk : -1, dead: !!P?.dead, ...o }; held = 0; heldC = 0; ev.push(e); return e; };
   // (dt: the seconds of the game clock it ran; rt: the seconds it took, as it is seen)
-  const fin = (e, _dt = 0, still = 0) => { e.dt = Math.max(0, t - e.t); e.rt = Math.max(0, now - e.n0); if (still) e.still = still; if (!lite) { e.pos = snap(); e.on = [on[0].slice(), on[1].slice()]; } e.score = score.slice(); e.off1 = P ? P.off : -1; e.c1 = P ? P.c : -1; return e; };
+  const fin = (e, _dt = 0, still = 0) => { e.dt = Math.max(0, t - e.t); e.rt = Math.max(0, now - e.n0); if (still) e.still = still; if (!lite) { e.pos = snap(); e.on = [on[0].slice(), on[1].slice()]; e.ref = [Math.round(ref[0] * 100) / 100, Math.round(ref[1] * 100) / 100]; } e.score = score.slice(); e.off1 = P ? P.off : -1; e.c1 = P ? P.c : -1; return e; };
   const points = (k, i, n) => { score[k] += n; ps(k, i).pts += n; lines[k][q - 1] = (lines[k][q - 1] || 0) + n; };
 
   // ---- time, wind, and everyone moving ----
@@ -106,12 +114,28 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // in the half court.
   const rate = () => (P && !P.back && !P.brk ? T.clockSet : T.clockRun);
   const spend = (real) => {
-    const dt = real * rate(); t += dt; now += real; if (P) { P.sc -= dt; if (P.back) P.back8 += dt; }
+    const dt = frozen ? 0 : real * rate(); t += dt; now += real; refStep(real); if (P && !P.wait) { P.sc -= dt; if (P.back) P.back8 += dt; }
     for (const k of [0, 1]) {
       const hard = P && k !== P.off && P.press ? T.pressCost : P && P.brk ? 1.4 : 1;
       TM[k].squad.forEach((p, id) => { const st = S[k][id]; if (on[k].includes(id)) { st.wind = Math.max(0, st.wind - (dt * hard) / (60 * T.windMins * (0.6 + 0.8 * p.stam))); st.secs += dt; } else st.wind = Math.min(1, st.wind + dt / (60 * T.restMins)); });
     }
   };
+  // the referee: where he is going (his job, or level with the ball down the near sideline), along the lanes off the
+  // court (a job behind a baseline is reached along the sideline to the corner and up the baseline, and left the same
+  // way, so he is never in the way of a rebound); at his top speed and no faster
+  const refFollow = () => { const bx = P ? pos[P.off][P.c][0] : ref[0]; return [clamp(bx * 0.8 + (LEN / 2) * 0.2, 5, LEN - 5), REF_Y]; };
+  const behind = (p) => p[0] < 0 || p[0] > LEN;
+  const refStep = (real) => {
+    const goal = refGo || refFollow(); let dd = T.refSpeed * real;
+    for (let n = 0; n < 3 && dd > 1e-9; n++) {
+      let tg = goal;
+      if (behind(ref) && !behind(goal) && goal[1] < 0 && Math.abs(ref[1] - goal[1]) > 0.05) tg = [ref[0], goal[1]]; // (out along the baseline to the corner first)
+      else if (behind(goal) && ref[1] < 0 && !behind(ref) && Math.abs(ref[0] - goal[0]) > 0.05) tg = [goal[0], ref[1]]; // (along the sideline to the corner first)
+      const l = dist(ref, tg); if (l <= dd) { ref = tg.slice(); dd -= l; } else { ref = toward(ref, tg, dd); dd = 0; }
+    }
+  };
+  // play waits while the referee jogs to his job (and while `also` is not yet so): the seconds it took
+  const walkRef = (also = () => true) => { let n = 0; while ((dist(ref, refGo) > 0.05 || !also()) && n++ < 80) advance(0.2); return n * 0.2; };
   // where a player without the ball is going: their spot in the set (or against the press), a step away from a
   // defender who has lost them
   const offSpot = (i) => {
@@ -235,7 +259,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     P.c = i; P.mk = -1; P.drive = false; P.tri = 0; P.dead = false;
     if (P.sc <= 0.05 && left() > 0) viol('shot'); // DR-21: knocked down with no time left to get another up
   };
-  const spendOnly = (real) => { const dt = real * rate(); t += dt; now += real; if (P) P.sc -= dt; };
+  const spendOnly = (real) => { const dt = real * rate(); t += dt; now += real; refStep(real); if (P) P.sc -= dt; };
 
   // ---- the coaches: who is on the court ----
   // DP-8: at a dead ball, a tired player off for their backup and back when rested; one whose fouls are ahead of the
@@ -270,14 +294,20 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     go[k][i] = [hp[0] - dr * FT_LINE, WID / 2];
     let lane = 0; for (let x = 4; x >= 0; x--) { if (x !== i && lane < 2) { go[k][x] = [hp[0] - dr * 7, WID / 2 + (lane ? 8 : -8)]; lane++; } else if (x !== i) go[k][x] = [hp[0] - dr * (26 + x * 3), 12 + x * 9]; }
     go[d][4] = [hp[0] - dr * 3, WID / 2 - 8]; go[d][3] = [hp[0] - dr * 3, WID / 2 + 8]; go[d][2] = [hp[0] - dr * 11, WID / 2 - 8]; go[d][1] = [hp[0] - dr * 24, WID / 2 + 6]; go[d][0] = [hp[0] - dr * 30, WID / 2 - 4];
-    moveAll(6); coach(); moveAll(2); fin(push('line', { off: k }), 0, 0.01); // (lined up while the picture was elsewhere)
+    moveAll(6); coach(); moveAll(2);
+    // DB-29: the ball goes to the referee, who jogs it to the baseline beside the basket: everyone walks to their places
+    // and the line waits for him (the seconds he takes, in walk)
+    refGo = ftSpot(k, q); let walk = 0; while (dist(ref, refGo) > 0.05 && walk < 20) { refStep(0.1); walk += 0.1; }
+    fin(push('line', { off: k, walk: Math.round(walk * 10) / 10 }), 0, 0.01);
     let made = false;
     for (let x = 1; x <= n; x++) {
       made = rng.chance(clamp(T.ftBase + T.ftSkill * (pl(k, i).fts - 0.8) - (k === 0 ? T.homeFt : 0), 0.3, 0.98));
-      const e = push('ft', { team: k, who: i, n: x, of: n, made, off: k, c: i }); if (made) points(k, i, 1); fin(e, 0, T.ftSecs);
+      // (between free throws the ball comes back to the referee: a player in the lane fetches it and passes it to him)
+      const e = push('ft', { team: k, who: i, n: x, of: n, made, off: k, c: i }); if (made) points(k, i, 1); fin(e, 0, T.ftSecs + (x < n ? T.ftBack : 0));
     }
     clearGo();
-    if (made) return baseIn(d);
+    if (made) return baseIn(d); // (the last one made: a basket like any other)
+    refGo = null; // (the last one missed is live: he leaves along the baseline and stays out of the rebound)
     P = fresh(k, i, true); P.c = i; rebound('ft');
   };
 
@@ -311,9 +341,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (post) look2 = look === 'marked' ? 'covered' : 'open';
     const pts = kind === 'three' || kind === 'deep' ? 3 : 2, near = kind === 'dunk' || kind === 'layup' || kind === 'close', heave = rangeOf(p0, k, q) === 'heave';
     const flight = 0.5 + dist(p0, hp) / 36, buzzer = left() < flight * rate() + 1.2;
-    const e = push('shot', { who: i, kind, look: look2, pts, by, res: 'miss', juke: !!(o.juke || P.moment > now), brk: P.brk, buzzer, step: !!o.step, sp: o.sp, dp: o.dp, pick: o.pick, def: o.def, play: P.play, post, ...(o.take ? { take: o.take, gather: o.gather, v: o.v } : {}) });
+    const e = push('shot', { who: i, kind, look: look2, pts, by, res: 'miss', at: [Math.round(p0[0] * 100) / 100, Math.round(p0[1] * 100) / 100], bank: bankOf(k, i, kind, p0), juke: !!(o.juke || P.moment > now), brk: P.brk, buzzer, step: !!o.step, sp: o.sp, dp: o.dp, pick: o.pick, def: o.def, play: P.play, post, ...(o.take ? { take: o.take, gather: o.gather, v: o.v } : {}) });
     const p = pMake(k, i, kind, look2, e.juke) * (heave ? 0.1 : 1);
-    const pf = by >= 0 ? T.foulShot * (look2 === 'marked' ? 1 : look2 === 'covered' ? T.foulCov : T.foulCov * 0.5) * (near ? T.foulRim : 1) * (1 + T.foulTired * tired(d, by)) : 0;
+    // DR-29: by where it is taken: most at the rim, less close in, rare on a jump shot from outside (a closeout too far)
+    const pf = by >= 0 ? T.foulShot * (look2 === 'marked' ? 1 : look2 === 'covered' ? T.foulCov : T.foulCov * 0.5) * (kind === 'dunk' || kind === 'layup' ? T.foulRim : kind === 'close' ? 1 : kind === 'mid' ? T.foulMid : T.foulThree) * (1 + T.foulTired * tired(d, by)) : 0;
     if (o.foul || rng.chance(pf)) { // DR-30: a foul on the shot: a hard basket to make, and one more if it goes; else the line
       const made = rng.chance(p * T.andOne); e.res = made ? 'and1' : 'foul'; if (made) points(k, i, pts);
       crash(); advance(flight); fin(e, flight);
@@ -327,6 +358,14 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (rng.chance(p)) { e.res = 'make'; points(k, i, pts); advance(flight); fin(e, flight); return baseIn(d); }
     advance(flight); fin(e, flight); rebound(kind);
   }
+  // DB-33: off the glass? A layup from the side always; a close shot from the angle about half the time, a mid-range one
+  // now and then (more for a good mid-range shooter); never from straight on, the top, or behind the arc
+  function bankOf(k, i, kind, p) {
+    const hp = hoop(k), a = (Math.atan2(Math.abs(p[1] - hp[1]), Math.abs(hp[0] - p[0])) * 180) / Math.PI;
+    if (kind === 'layup') return a > 15;
+    if (a < 30 || a > 60) return false;
+    return kind === 'close' ? rng.chance(T.bankClose) : kind === 'mid' ? rng.chance(T.bankMid * (0.5 + pl(k, i).mid)) : false;
+  }
   // DR-16: going to the rim with a defender in the way: go through or pull up, against set or jump
   function rimFace(by, margin) {
     const k = P.off, d = 1 - k, i = P.c, me = pl(k, i), hp = hoop(k);
@@ -337,7 +376,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     pos[k][i] = toward(hp, pos[k][i], 3);
     if (dp === 'jump') return shoot(i, { look: 'marked', by, sp, dp });
     if (margin >= T.setTime) { // the feet were set: a charge, the defence's ball
-      const e = push('shot', { who: i, kind: 'layup', look: 'marked', pts: 2, by, res: 'charge', sp, dp, brk: P.brk }); advance(0.6); fin(e, 0.6);
+      const e = push('shot', { who: i, kind: 'layup', look: 'marked', pts: 2, by, res: 'charge', sp, dp, brk: P.brk, at: [Math.round(pos[k][i][0] * 100) / 100, Math.round(pos[k][i][1] * 100) / 100], bank: false }); advance(0.6); fin(e, 0.6);
       const st = ps(k, i); st.pf++; tf[k]++; fin(push('foul', { team: k, slot: i, id: on[k][i], kind: 'charge', shots: 0, pf: st.pf, tf: tf[k], out: st.pf >= T.foulOut }), 0, 1.3);
       return sideIn(d, pos[k][i]);
     }
@@ -347,7 +386,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // ---- passes ----
   // o.safe: never cut out (the pass back, an outlet); o.tip: a block read it
   function passTo(j, o = {}) {
-    const k = P.off, d = 1 - k, i = P.c, a = pos[k][i].slice(), b = pos[k][j], l = dist(a, b), dt = 0.25 + l / T.passSpeed;
+    const k = P.off, d = 1 - k, i = P.c, a = pos[k][i].slice(), b = pos[k][j], l = dist(a, b), dt = T.passHold + l / T.passSpeed; // (DR-44: the pass was picked before it could be thrown, and the catch goes straight into what comes next)
     const open = lookOf(j).look === 'open', way = markWay(a, b), lane = [0, 1, 2, 3, 4].filter((x) => x !== P.mk && inWay(pos[d][x], a, b, x));
     const e = push('pass', { who: i, to: j, res: 'ok', len: Math.round(l), pick: o.pick, def: o.def, play: P.play, safe: !!o.safe, open, way, lane: lane.length, low: !open && l < 20 && !P.back, over: P.press && P.back && !isBack(k, b) });
     P.dead = false;
@@ -380,16 +419,24 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (q < 4 || Math.abs(score[0] - score[1]) > T.toMargin || score[k] > score[1 - k] + 2) return false;
     return rng.chance(left() <= 30 ? T.toLast : T.toCall);
   };
-  // after a basket (or a made free throw): thrown in from under their own basket, the clock running
+  // DR-22, DB-35: after a basket (or a made last free throw) the referee picks the ball up under the basket, carries it
+  // out behind that baseline and hands it to the inbounder (the big nearest that baseline), who throws it in, generally
+  // to the point guard. Play waits for him. The clock runs through it, except in the last two minutes, when it stops
+  // until the throw-in is touched; the shot clock starts on the touch.
   function baseIn(k) {
-    const d = 1 - k; clearGo(); P = fresh(k, 3, false);
+    const d = 1 - k, line = up(k, 1, 6); clearGo();
+    const who = dist(pos[k][3], line) <= dist(pos[k][4], line) ? 3 : 4; P = fresh(k, who, false);
     if (wantTimeout(k)) return timeout(k);
     P.pick = pickUp(d, true); P.press = P.pick === 'full'; if (P.press) P.man = [0, 0, 1, 3, 4];
-    P.back = true; go[k][3] = up(k, -1.5, 6); go[k][0] = up(k, 13, -3);
-    const e = push('inb', { kind: 'base', who: 3, to: 0, res: 'ok', pick: P.pick, off: k, c: 3 });
-    advance(T.inbSecs); P.back8 = 0; P.sc = T.shotClock;
-    if (P.press && rng.chance(T.pressInb)) { e.res = 'cut'; e.by = 0; fin(e, T.inbSecs); clearGo(); return turn(d, 0); }
-    P.c = 0; P.mk = -1; pos[k][3] = up(k, 1, 6); clearGo(); fin(e, T.inbSecs);
+    P.back = true; go[k][who] = line; go[k][0] = up(k, 13, -3);
+    frozen = q >= 4 && left() <= T.stopLast; P.wait = true; // (the shot clock waits for the touch)
+    const ball = up(k, 3.6, span(-1.5, 1.5)), hand = up(k, -REF_OUT, 3.5);
+    const f = push('fetch', { at: [Math.round(ball[0] * 100) / 100, Math.round(ball[1] * 100) / 100], who, pick: P.pick, off: k, c: who }); refGo = ball; walkRef(); fin(f);
+    const c = push('carry', { who, pick: P.pick, off: k, c: who }); refGo = hand; walkRef(() => dist(pos[k][who], line) < 0.8); fin(c);
+    const e = push('inb', { kind: 'base', who, to: 0, res: 'ok', pick: P.pick, off: k, c: who, hand: T.handSecs });
+    advance(T.handSecs + T.inbSecs); P.back8 = 0; P.sc = T.shotClock; P.wait = false; frozen = false; refGo = null;
+    if (P.press && rng.chance(T.pressInb)) { e.res = 'cut'; e.by = 0; fin(e); clearGo(); return turn(d, 0); }
+    P.c = 0; P.mk = -1; pos[k][who] = line; clearGo(); fin(e);
   }
   // from the sideline, the clock stopped. keep: the same side still has it (the shot clock as it was, 14 at least)
   function sideIn(k, at, keep = false) {
@@ -403,7 +450,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     P.back = isBack(k, [x, y]);
     const e = push('inb', { kind: 'side', who: 1, to: 0, res: 'ok', pick: P.pick, off: k, c: 1 });
     // the thrower walks to the line and everyone to their places, the clock stopped: as long as that takes
-    let walk = 0; while (walk < T.setSecs && dist(pos[k][1], [x, y]) > 1.5) { moveAll(0.25); walk += 0.25; }
+    let walk = 0; while (walk < T.setSecs && dist(pos[k][1], [x, y]) > 1.5) { moveAll(0.25); refStep(0.25); walk += 0.25; }
     P.c = 0; P.mk = -1; clearGo(); advance(0.6); P.back8 = 0; e.walk = walk; fin(e, 0.6, walk + 0.5);
   }
   // DR-36 to DR-38: the timeout, then the inbounds play: the shooter, the rim or the safe man, against which one the
@@ -415,7 +462,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     coach(); clearGo(); P = fresh(k, 1, false); P.pick = 'half'; P.back = false;
     const hp = hoop(k), dr = dirOf(k, q), from = [hp[0] - dr * 26, 0.5], need = score[d] - score[k], last = left() < T.lastSecs;
     const best = [0, 1, 2].reduce((a, b) => (pl(k, a).three >= pl(k, b).three ? a : b)), big = pl(k, 4).close >= pl(k, 3).close ? 4 : 3, thrower = best === 2 ? 1 : 2, safe = best === 0 ? (thrower === 1 ? 2 : 1) : 0;
-    P.c = thrower; pos[k][thrower] = from;
+    P.c = thrower; pos[k][thrower] = from; ref = [from[0] - dr * 5, REF_Y]; refGo = null;
     for (let i = 0; i < 5; i++) if (i !== thrower) pos[k][i] = spot(k, SET[i][0], SET[i][1]);
     pos[k][best] = spot(k, 16, -19); pos[k][big] = [hp[0] - dr * 3, WID / 2 - 3]; pos[k][safe] = [hp[0] - dr * 34, 14];
     for (let i = 0; i < 5; i++) pos[d][i] = toward(pos[k][i], hp, 4);
@@ -437,7 +484,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   function tipoff() {
     clearGo(); P = null;
     for (const k of [0, 1]) { const dr = dirOf(k, q); pos[k][4] = [LEN / 2 - dr * 1.5, WID / 2]; pos[k][0] = [LEN / 2 - dr * 14, WID / 2]; pos[k][1] = [LEN / 2 - dr * 5, WID / 2 + 9]; pos[k][2] = [LEN / 2 - dr * 5, WID / 2 - 9]; pos[k][3] = [LEN / 2 + dr * 6, WID / 2 + 3]; }
-    fin(push('line', { off: -1 }), 0, 0.01);
+    ref = [LEN / 2, WID / 2 - 1.2]; refGo = null; fin(push('line', { off: -1 }), 0, 0.01);
     const w = (k) => (pl(k, 4).ft - 6) + pl(k, 4).hops + rng.next() * 0.8, win = w(0) >= w(1) ? 0 : 1;
     const e = push('tip', { win, off: win, c: 0 }); P = fresh(win, 0, true); P.pick = pickUp(1 - win, false); arrow = 1 - win; fin(e, 0, 2.4);
   }
@@ -465,9 +512,11 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       return shoot(i, { ...lookOf(i), step: true });
     }
     // DR-43: an outside shot is the last thing looked for: it has to be a better one, and it waits for any pass worth more
-    const best = bestPass(i), outside = rg === 'mid' || rg === 'three' || rg === 'deep';
-    if (!P.back && mine + span(-0.1, 0.1) >= need * (outside ? 1 + T.outside : 1) && !(outside && best && best.v > mine)) return shoot(i, lk);
-    if (best && best.v > mine + T.passMargin && (P.back ? best.v > 0.6 : best.v >= need * 0.8 || rng.chance(0.25))) return passTo(best.j);
+    // DR-44: with the clock going, a pass has to be clearly better than the shot in hand: nobody passes up a fair look to
+    // hunt a slightly better one while the clock runs down
+    const best = bestPass(i), outside = rg === 'mid' || rg === 'three' || rg === 'deep', hurry = clamp((T.hurryAt - eff) / Math.max(1, T.hurryAt - T.rush), 0, 1);
+    if (!P.back && mine + span(-0.1, 0.1) >= need * (outside ? 1 + T.outside : 1) && !(outside && best && best.v > mine + T.hurryMargin * hurry)) return shoot(i, lk);
+    if (best && best.v > mine + T.passMargin + T.hurryMargin * hurry && (P.back ? best.v > 0.6 : best.v >= need * 0.8 || rng.chance(0.25))) return passTo(best.j);
     return run(dh > 30 && !P.brk ? spot(k, SET[0][0], SET[0][1]) : hp, false);
   }
   // the carrier takes the ground in front of them, until a defender comes
@@ -513,7 +562,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (pick === 'shoot') return shoot(i, { look: def === 'steal' ? 'open' : def === 'chase' ? 'covered' : 'marked', by: j, pick, def });
     if (pick === 'pass') return passTo(best ? best.j : (i + 1) % 5, { pick, def, tip: def === 'block' });
     if (pick === 'play') return callPlay(early, def);
-    const e = push('face', { who: i, by: j, pick, def, res: 'stay', move: onMove });
+    // DB-36: which juke, by the player and the place: the spin for the bigs and into the paint, the quick side step for a
+    // shooter at the arc, the crossover for the rest; and a dodge against a handle well over the hands puts the marker down
+    const jk = pick !== 'juke' ? null : i >= 3 || dh < 14 ? 'spin' : rg === 'three' || (dh >= 19 && me.three >= 0.62) ? 'side' : 'cross';
+    const e = push('face', { who: i, by: j, pick, def, res: 'stay', move: onMove, ...(jk ? { jk, big: me.handle - him.hands > 0.3 } : {}) });
     if (pick === 'run' && def === 'steal') { // stripped: the marker has it, or it is knocked loose
       if (!rng.chance(clamp(T.strip * (0.5 + him.hands) * (1.25 - 0.5 * me.handle), 0, 1))) { e.res = 'stop'; P.dead = true; advance(0.7); return fin(e, 0.7); } // the feet were set: the ball kept, the dribble not
       e.res = 'strip'; advance(0.7); fin(e, 0.7);
@@ -541,8 +593,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const play = rng.weighted(['reset', ...PLAYS], (x) => w[x]), e = push('play', { play, who: i, by: j, early, def });
     P.plays++; P.play = play;
     const stripped = (p) => { if (!rng.chance(p * (0.5 + pl(d, j).hands))) return false; return true; };
-    if (!early) { advance(1); if (def === 'steal' && stripped(T.playSteal)) { e.res = 'strip'; fin(e, 1); return turn(d, j); } }
-    fin(e, early ? 0.3 : 1);
+    if (!early) { advance(T.callSecs); if (def === 'steal' && stripped(T.playSteal * T.callSecs)) { e.res = 'strip'; fin(e); return turn(d, j); } }
+    fin(e);
     if (play === 'reset') return passTo(i === 0 ? 1 : 0, { safe: true }); // DR-18: the pass back, never cut out
     if (play === 'screen') { // DR-20: a race: the big has to get there while the carrier still has it
       const scr = dist(pos[k][3], pos[k][i]) <= dist(pos[k][4], pos[k][i]) ? 3 : 4, sd = P.man.indexOf(scr);
@@ -613,7 +665,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     t = 0; len = (q <= 4 ? T.periodMins : T.otMins) * 60; tf = [0, 0];
     if (q === 3) { tos[0] = T.timeouts; tos[1] = T.timeouts; } if (q > 4) { tos[0] = Math.max(tos[0], 1); tos[1] = Math.max(tos[1], 1); }
     fin(push('period', { off: -1 }), 0, 0.01);
-    if (q === 1 || q > 4) tipoff(); else { coach(); sideIn(arrow, [LEN / 2, 0]); arrow = 1 - arrow; }
+    if (q === 1 || q > 4) tipoff(); else { ref = [LEN / 2 + 6, REF_Y]; refGo = null; coach(); fin(push('line', { off: -1 }), 0, 0.01); sideIn(arrow, [LEN / 2, 0]); arrow = 1 - arrow; }
     for (let guard = 0; t < len && guard < 6000; guard++) step();
     P = null; clearGo(); fin(push('end', { off: -1 }), 0, 0.01);
     if (q >= 4 && score[0] !== score[1]) break;
@@ -647,7 +699,8 @@ export const hoopChances = (s, seed = 1, N = 40, teams = [0, 1]) => sampleChance
 // Play is shown as it happens (an event's rt seconds); the game clock runs faster than that (its dt), at the phase's rate.
 export const PRE_SECS = 7, CARD_SECS = 5, REPLAY_SECS = 2.6;
 const END_OF = ['tv.dh.call.end1', 'tv.dh.call.half', 'tv.dh.call.end3', 'tv.dh.call.full'];
-const PLAY_CALL = { givego: 'tv.dh.call.givego', loop: 'tv.dh.call.loop', triangle: 'tv.dh.call.triangle', wing: 'tv.dh.call.wing' };
+// DB-22: what a player does in a play is called as it happens; a play's own name never is
+const CUT_CALL = { givego: 'tv.dh.call.cuts', loop: 'tv.dh.call.loop', wing: 'tv.dh.call.wing' };
 const MIN_DUR = { shot: 0.8, pass: 0.32, face: 0.7, adv: 0.3, reb: 0.45, loose: 0.5, play: 0.4, screen: 0.6, cut: 0.5, inb: 0.9 };
 // what makes the highlights: a dunk, a three, a basket through a foul, a shot at the buzzer, a block
 export const isHighlight = (e) => e.act === 'shot' && ((e.res === 'make' && (e.kind === 'dunk' || e.pts === 3 || e.buzzer)) || e.res === 'and1' || e.res === 'block');
@@ -658,9 +711,9 @@ export function broadcast(m) {
   const T = H(), rng = new RNG((m.seed ^ 0x51ed270b) >>> 0), beats = [], clips = [], pace = T.pace || 1, E = m.ev;
   const st = { q: 1, score: [0, 0], tf: [0, 0], tos: [T.timeouts, T.timeouts], off: -1, on: [[0, 1, 2, 3, 4], [0, 1, 2, 3, 4]], has: [-1, -1] }, pts = [Array(10).fill(0), Array(10).fill(0)];
   const tops = () => pts.map((side) => { const who = side.indexOf(Math.max(...side)); return { who, n: side[who] }; });
-  let t = 0, call = null, last = E.find((e) => e.pos)?.pos || null, clk = 0, scl = T.shotClock, finale = 0, cutAt = -9, cam = 'court', pending = null, over = null, run = { team: -1, n: 0 };
+  let t = 0, call = null, last = E.find((e) => e.pos)?.pos || null, lastRef = E.find((e) => e.ref)?.ref || null, clk = 0, scl = T.shotClock, finale = 0, cutAt = -9, cam = 'court', pending = null, over = null, run = { team: -1, n: 0 };
   const add = (kind, dur, o = {}) => {
-    const b = { kind, t, dur, scene: 'court', cam: 'court', call, hype: 0.25, cheer: -1, ref: null, clock: [clk, clk], sc: [scl, scl], q: st.q, score: st.score.slice(), tf: st.tf.slice(), tos: st.tos.slice(), off: st.off, on: st.on, has: st.has, p0: last, p1: last, ...o };
+    const b = { kind, t, dur, scene: 'court', cam: 'court', call, hype: 0.25, cheer: -1, ref: null, clock: [clk, clk], sc: [scl, scl], q: st.q, score: st.score.slice(), tf: st.tf.slice(), tos: st.tos.slice(), off: st.off, on: st.on, has: st.has, p0: last, p1: last, r0: lastRef, r1: lastRef, ...o };
     if (!o.e || kind !== o.e.act || kind === 'sub') { cam = 'court'; cutAt = t; } // (a break in play: back to centre court after it)
     beats.push(b); t += dur; call = b.call; return b;
   };
@@ -670,8 +723,9 @@ export function broadcast(m) {
   const live = (e, i, o = {}) => {
     const dur = Math.max(MIN_DUR[e.act] || 0.3, e.rt) + (e.still || 0);
     if (over && i <= over.until) { o.rp = over; if (over.t0 == null) over.t0 = t; over.dur = t + dur - over.t0; } else over = null;
-    const b = add(e.act, dur, { e, i, clock: [e.t, e.t + e.dt], sc: [e.sc, e.sc - e.dt], p1: e.pos, off: e.off, cam, ...o });
-    last = e.pos; clk = e.t + e.dt; scl = e.sc - e.dt; st.score = e.score.slice(); st.off = e.off; st.has = [e.off1, e.c1];
+    const waits = e.act === 'fetch' || e.act === 'carry' || (e.act === 'inb' && e.kind === 'base'); // (the shot clock waits for the throw-in to be touched)
+    const b = add(e.act, dur, { e, i, clock: [e.t, e.t + e.dt], sc: waits ? [e.sc, e.sc] : [e.sc, e.sc - e.dt], p1: e.pos, r1: e.ref || lastRef, off: e.off, cam, ...o });
+    last = e.pos; if (e.ref) lastRef = e.ref; clk = e.t + e.dt; scl = waits ? e.sc : e.sc - e.dt; st.score = e.score.slice(); st.off = e.off; st.has = [e.off1, e.c1];
     if (e.act === 'ft' && e.made) pts[e.team][id(e, e.team, e.who)]++; if (e.act === 'shot' && (e.res === 'make' || e.res === 'and1')) pts[e.off][id(e, e.off, e.who)] += e.pts;
     return b;
   };
@@ -685,8 +739,9 @@ export function broadcast(m) {
     const e = E[i], nx = E.slice(i + 1, i + 4).find((x) => x.act !== 'sub'), d = 1 - e.off;
     if (e.on) st.on = e.on;
     if (e.act === 'line') { // everyone takes their places: for free throws it is seen (the walk to the line); out of a huddle or a break it happened while the picture was elsewhere
-      if (E[i + 1]?.act === 'ft' && last) { let far = 0; for (let n = 0; n < 20; n += 2) far = Math.max(far, Math.hypot(e.pos[n] - last[n], e.pos[n + 1] - last[n + 1])); add('lineup', clamp(far / 11, 1.2, 9), { p1: e.pos, e: null, hype: 0.3 }); }
-      last = e.pos; continue;
+      // (… and for free throws the referee jogs the ball to the baseline: the line waits for him)
+      if (E[i + 1]?.act === 'ft' && last) { let far = 0; for (let n = 0; n < 20; n += 2) far = Math.max(far, Math.hypot(e.pos[n] - last[n], e.pos[n + 1] - last[n + 1])); add('lineup', Math.max(clamp(far / 11, 1.2, 9), (e.walk || 0) + 0.5), { p1: e.pos, r1: e.ref || lastRef, e: null, hype: 0.3, ft: E[i + 1] }); }
+      last = e.pos; if (e.ref) lastRef = e.ref; continue;
     }
     if (e.act === 'period') { st.q = e.q; st.tf = [0, 0]; clk = 0; if (e.q === 3) st.tos = [T.timeouts, T.timeouts]; if (e.q > 4) st.tos = st.tos.map((x) => Math.max(1, x)); continue; }
     if (st.q >= 4 && !finale && e.t >= periodSecs(st.q) - 60) finale = t;
@@ -726,12 +781,18 @@ export function broadcast(m) {
       if (e.kind === 'base' && run.n >= 10 && run.said !== run.n) { o.call = { key: 'tv.dh.call.run', team: run.team, n: run.n }; run.said = run.n; }
       else if (e.kind === 'base' && e.pick === 'full') o.call = { key: 'tv.dh.call.press', team: d };
       else if (e.kind === 'play') { o.call = { key: 'tv.dh.call.inbounds', team: e.off, n: Math.max(0, Math.round((periodSecs(e.q) - e.t) * 10) / 10) }; o.hype = 0.8; }
-    } else if (e.act === 'adv') { if (e.brk) { o.call = { key: 'tv.dh.call.break', team: e.off }; o.hype = 0.6; o.cheer = e.off; } }
-    else if (e.act === 'face') { if (e.res === 'strip') { o.call = { key: 'tv.dh.call.steal', team: d, who: id(e, d, e.by) }; o.hype = 0.8; o.cheer = d; } }
+    } else if (e.act === 'adv') { if (e.brk && E[i - 1]?.act !== 'adv') { o.call = { key: 'tv.dh.call.break', team: e.off, who: id(e, e.off, e.who) }; o.hype = 0.6; o.cheer = e.off; } }
+    else if (e.act === 'face') {
+      if (e.res === 'strip') { o.call = { key: 'tv.dh.call.steal', team: d, who: id(e, d, e.by) }; o.hype = 0.8; o.cheer = d; }
+      else if (e.res === 'dodge' && e.jk === 'spin') { o.call = { key: 'tv.dh.call.spins', team: e.off, who: id(e, e.off, e.who), who2: id(e, d, e.by), other: d }; o.hype = 0.55; }
+      else if (e.res === 'dodge' && e.jk === 'cross') { o.call = { key: 'tv.dh.call.crosses', team: e.off, who: id(e, e.off, e.who) }; o.hype = 0.5; }
+      else if (e.res === 'by') { o.call = { key: 'tv.dh.call.drives', team: e.off, who: id(e, e.off, e.who) }; o.hype = 0.5; }
+    }
     else if (e.act === 'pass') {
       if (e.res === 'tip') { o.call = { key: 'tv.dh.call.tipped', team: d, who: id(e, d, e.by) }; o.hype = 0.5; }
       else if (e.over) { o.call = { key: 'tv.dh.call.over', team: e.off }; o.hype = 0.5; }
-    } else if (e.act === 'play') { if (PLAY_CALL[e.play]) o.call = { key: PLAY_CALL[e.play], team: e.off, who: id(e, e.off, e.play === 'loop' ? 1 : e.play === 'wing' ? 2 : e.who) }; }
+      else if (e.res === 'ok' && E[i - 1]?.act === 'cut' && E[i - 1].free && E[i - 1].who === e.to && !E[i - 1].loop && !E[i - 1].wing) o.call = { key: 'tv.dh.call.back', team: e.off, who: id(e, e.off, e.to) }; // (the give and go: the cutter gets it back)
+    } else if (e.act === 'cut') { const kind = e.loop ? 'loop' : e.wing ? 'wing' : 'givego'; o.call = { key: CUT_CALL[kind], team: e.off, who: id(e, e.off, e.who) }; }
     else if (e.act === 'screen') o.call = { key: 'tv.dh.call.screen', team: e.off, who: id(e, e.off, e.scr) };
     else if (e.act === 'reb') { o.call = { key: e.offb ? 'tv.dh.call.oreb' : 'tv.dh.call.reb', team: e.team, who: id(e, e.team, e.slot) }; o.hype = 0.4; }
     else if (e.act === 'shot') {
@@ -739,7 +800,7 @@ export function broadcast(m) {
       o.call = e.res === 'block' ? { key: 'tv.dh.call.block', team: d, who: id(e, d, e.by) } : e.res === 'charge' || e.res === 'foul' ? call
         : e.res === 'and1' ? { key: 'tv.dh.call.andone', team: e.off, who } : !made ? { key: 'tv.dh.call.miss', team: e.off, who }
         : e.buzzer ? { key: 'tv.dh.call.buzzer', team: e.off, who } : e.kind === 'dunk' ? { key: 'tv.dh.call.slam', team: e.off, who } : e.pts === 3 ? { key: e.step ? 'tv.dh.call.stepback' : 'tv.dh.call.three', team: e.off, who }
-        : e.kind === 'layup' ? { key: e.sc > T.orebClock - 0.5 && E[i - 1]?.act === 'reb' ? 'tv.dh.call.putback' : 'tv.dh.call.layup', team: e.off, who } : { key: 'tv.dh.call.scores', team: e.off, who };
+        : e.kind === 'layup' && e.sc > T.orebClock - 0.5 && E[i - 1]?.act === 'reb' ? { key: 'tv.dh.call.putback', team: e.off, who } : e.bank ? { key: 'tv.dh.call.glass', team: e.off, who } : e.kind === 'layup' ? { key: 'tv.dh.call.layup', team: e.off, who } : { key: 'tv.dh.call.scores', team: e.off, who };
       o.hype = made ? (e.kind === 'dunk' || e.buzzer || e.res === 'and1' ? 1 : e.pts === 3 ? 0.9 : 0.7) : e.res === 'block' ? 0.85 : 0.4; o.cheer = made ? e.off : e.res === 'miss' ? -1 : d;
       o.ref = made ? (e.pts === 3 ? 'three' : 'two') : null; o.made = made;
       if (made) { if (run.team === e.off) run.n += e.pts; else run = { team: e.off, n: e.pts }; }
@@ -753,8 +814,10 @@ export function broadcast(m) {
     if (isHighlight(e)) clips.push({ t0: beats.at(-2)?.e && beats.at(-2).scene === 'court' ? beats.at(-2).t : b.t, t1: t, team: e.off, i });
     if (stopOf(e) || (e.act === 'shot' && e.res === 'and1')) pending = { i, at: clk, q: st.q };
     // a basket, shown again while the ball is thrown in and walked up, if there is time: not against a press
-    if (e.act === 'shot' && e.res === 'make' && nx?.act === 'inb' && nx.kind === 'base' && nx.pick !== 'full' && nx.res === 'ok') {
-      let j = i + 1, secs = 0; while (j < E.length && secs < T.replaySecs && (E[j].act === 'inb' || (E[j].act === 'adv' && !E[j].brk && !E[j].step))) { secs += Math.max(MIN_DUR[E[j].act], E[j].rt); j++; }
+    // (the referee bringing the ball out, the throw-in and the walk up)
+    const inb = E.slice(i + 1, i + 6).find((x) => x.act === 'inb');
+    if (e.act === 'shot' && e.res === 'make' && nx?.act === 'fetch' && inb?.kind === 'base' && inb.pick !== 'full' && inb.res === 'ok') {
+      let j = i + 1, secs = 0; while (j < E.length && secs < T.replaySecs && (E[j].act === 'fetch' || E[j].act === 'carry' || E[j].act === 'inb' || (E[j].act === 'adv' && !E[j].brk && !E[j].step))) { secs += Math.max(MIN_DUR[E[j].act] || 0.3, E[j].rt); j++; }
       if (secs >= 2) over = { i, until: j - 1, t0: null, dur: 0 };
     }
   }

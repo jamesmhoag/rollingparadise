@@ -5,7 +5,7 @@ import * as DH from '../js/sport/dribblehoops.js';
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H, TONES } from '../js/ui/pix.js';
-import { dribblehoopsChannel, dribblehoopsStudio } from '../js/ui/channels/dribblehoops.js';
+import { dribblehoopsChannel, dribblehoopsStudio, flightOf, arcOf, APEX, RING_R, BALL_R, BLOCK_V } from '../js/ui/channels/dribblehoops.js';
 import { HOOPS, POSITIONS, PLAYS } from '../js/content/hoopteams.js';
 import { KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
@@ -42,7 +42,7 @@ ok(DH.CARRIER.join() === 'run,juke,pass,shoot,play' && DH.MARKER.join() === 'ste
 
 // a run of matches, played out
 const N = 10, got = {}, add = (k, v = 1) => { got[k] = (got[k] || 0) + v; };
-const ACTS = new Set(['period', 'tip', 'inb', 'adv', 'face', 'pass', 'shot', 'reb', 'loose', 'foul', 'ft', 'viol', 'play', 'screen', 'cut', 'to', 'sub', 'end', 'line']);
+const ACTS = new Set(['period', 'tip', 'fetch', 'carry', 'inb', 'adv', 'face', 'pass', 'shot', 'reb', 'loose', 'foul', 'ft', 'viol', 'play', 'screen', 'cut', 'to', 'sub', 'end', 'line']);
 const FACE = { 'run:steal': 'strip|stop', 'run:chase': 'gain', 'run:block': 'by', 'juke:steal': 'dodge', 'juke:chase': 'stay', 'juke:block': 'dodge' }, LOOK = { steal: 'open', chase: 'covered', block: 'marked' };
 let first = null;
 for (let n = 1; n <= N; n++) {
@@ -81,6 +81,19 @@ for (let n = 1; n <= N; n++) {
     if (e.act === 'inb' && e.kind === 'base') add(`pick.${e.pick}`);
     if (e.act === 'viol') add(`viol.${e.kind}`);
     if (e.act === 'play') add(`play.${e.play}`);
+    // DB-35: after every basket the referee picks the ball up under it, carries it out behind that baseline and hands it to the inbounder; the shot clock starts on the touch
+    if (e.act === 'shot' && e.res === 'make' && i > 0 && m.ev[i - 1].act !== 'to') { const nx = m.ev.slice(i + 1).filter((x) => x.act !== 'sub'); if (nx[0].act !== 'to') { ok(nx[0].act === 'fetch' && nx[1].act === 'carry' && nx[2].act === 'inb' && nx[2].kind === 'base', 'DB-35 after a basket: the referee fetches the ball, carries it out, and it is thrown in'); add('fetched'); } }
+    if (e.act === 'fetch') { ok(Math.hypot(e.ref[0] - e.at[0], e.ref[1] - e.at[1]) < 0.1, 'DB-35 the referee gets to the ball'); if (e.q >= 4 && DH.periodSecs(e.q) - e.t <= T.stopLast) { ok(e.dt === 0, 'DR-33 in the last two minutes the clock stops after a basket'); add('frozen'); } }
+    if (e.act === 'carry') { const hp = DH.hoopOf(1 - e.off, e.q); ok((e.ref[0] < 0 || e.ref[0] > DH.LEN) && Math.abs(e.ref[0] - hp[0]) < 8, 'DB-35 … out of bounds behind the baseline of the basket it went through'); }
+    if (e.act === 'inb' && e.kind === 'base' && e.res === 'ok') { const nx = m.ev[i + 1]; ok([3, 4].includes(e.who) && (!nx || nx.off !== e.off || Math.abs(nx.sc - T.shotClock) < 1e-6 || nx.q !== e.q), 'DB-35 a big throws it in, and the shot clock starts on the touch'); }
+    if (e.act === 'line' && m.ev[i + 1]?.act === 'ft') { const sp = DH.ftSpot(m.ev[i + 1].team, e.q); ok(Math.hypot(e.ref[0] - sp[0], e.ref[1] - sp[1]) < 0.1 && e.walk >= 0, 'DB-29 the referee is at the baseline with the ball for free throws'); }
+    if (i > 0 && e.ref && m.ev[i - 1].ref && !['line', 'tip'].includes(e.act) && m.ev[i - 1].act !== 'period') { const p = m.ev[i - 1].ref, gap = Math.hypot(e.ref[0] - p[0], e.ref[1] - p[1]); ok(gap <= T.refSpeed * (e.rt + (e.still || 0)) + 0.1, `DB-10 the referee never moves faster than he can jog (${gap.toFixed(1)} feet in ${e.rt.toFixed(2)}s, ${e.act})`); }
+    if (e.act === 'shot' && (e.res === 'foul' || e.res === 'and1')) add(`fouled.${e.kind}`);
+    if (e.act === 'shot') { const sc = Math.min(e.sc, DH.periodSecs(e.q) - e.t); add(sc >= 10 ? 'sc10' : sc <= 4 ? 'sc4' : 'scmid');
+      const hp = DH.hoopOf(e.off, e.q), a = (Math.atan2(Math.abs(e.at[1] - hp[1]), Math.abs(hp[0] - e.at[0])) * 180) / Math.PI;
+      if (e.kind === 'layup' && e.res !== 'charge') ok(e.bank === a > 15, 'DB-33 a layup from the side goes off the glass, one from straight on does not');
+      if (e.bank) { ok(e.kind === 'layup' || (a >= 30 && a <= 60 && ['close', 'mid'].includes(e.kind)), 'DB-33 a shot banks only from the angle, and never from behind the arc'); add('bank'); } }
+    if (e.act === 'face' && e.pick === 'juke' && e.res !== 'foul') { const big = e.who >= 3; ok(['cross', 'spin', 'side'].includes(e.jk) && (!big || e.jk === 'spin'), 'DB-36 a juke is a crossover, a spin or a side step; the bigs spin'); add(`jk.${e.jk}`); }
     if (e.act === 'adv' && e.step) ok(m.ev[i + 1].act === 'shot' && m.ev[i + 1].pts === 3 && m.ev[i + 1].step, 'DR-35 a step back is behind the arc, and a three');
   });
   ok(pts[0] === m.score[0] && pts[1] === m.score[1], 'DR-13 the score is the baskets and the free throws');
@@ -91,6 +104,11 @@ for (let n = 1; n <= N; n++) {
 ok(['strip', 'gain', 'by', 'dodge', 'stay'].every((r) => got[`face.${r}`] > 0) && got['pass.tip'] > 0 && got['pass.cut'] > 0, 'DR-1 every outcome of the faceoff comes up');
 ok(DH.KINDS.every((k) => got[`kind.${k}`] > 0) && DH.LOOKS.every((l) => got[`look.${l}`] > 0) && got['shot.block'] > 0 && got['shot.make'] > got['shot.block'], 'DR-12 every kind of shot and every look comes up');
 ok(DH.PICKUPS.every((p) => got[`pick.${p}`] > 0) && got['pick.full'] < got['pick.half'] / 4, 'DR-22 the ball is picked up at half court and sat back, and full court by a side behind late');
+ok(got.fetched > 50 && got.frozen > 0, 'DB-35 the referee brings the ball out after the baskets');
+ok(['cross', 'spin', 'side'].every((k) => got[`jk.${k}`] > 0), 'DB-36 all three jukes are made');
+ok(got.bank > 0, 'DB-33 shots go off the glass');
+{ const sh = got.sc10 + got.sc4 + got.scmid; ok(got.sc10 / sh > 0.5 && got.sc4 / sh < 0.14, `DR-44 the shot clock is not run down by waiting: ${((got.sc10 / sh) * 100).toFixed(0)}% of shots with 10 or more on it, ${((got.sc4 / sh) * 100).toFixed(0)}% with 4 or fewer`); }
+{ const f3 = (got['fouled.three'] || 0) + (got['fouled.deep'] || 0), fr = (got['fouled.layup'] || 0) + (got['fouled.dunk'] || 0); ok(f3 / N < 1 && fr > f3 * 4 && f3 / ((got['kind.three'] || 0) + (got['kind.deep'] || 0)) < 0.02, `DR-29 a fouled three is rare (${(f3 / N).toFixed(2)} a match); most shot fouls are at the rim`); }
 ok(got.deadpass > 10, 'DR-40 carriers pick up their dribble and have to pass');
 ok(got.lowpass > 0, 'DB-27 bounce passes are thrown');
 ok(got.clearpass > got['pass.ok'] * 0.5, 'DR-41 most passes are ones nobody is in the way of');
@@ -114,9 +132,9 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
   ok(B.at(-2).scene === 'final' && B.at(-1).card === 'result', 'DB-19 the winners, then the result');
   ok(B.some((b) => b.card === 'half' && b.tops.length === 2) && B.some((b) => b.scene === 'desk'), 'DB-18 at half time: the desk and the half\'s numbers');
   ok(B.every((b, i) => i === 0 || Math.abs(B[i - 1].t + B[i - 1].dur - b.t) < 1e-6) && Math.abs(bc.total - (B.at(-1).t + B.at(-1).dur)) < 1e-6, 'the beats run end to end');
-  ok(bc.total > 15 * 60 && bc.total < 45 * 60, `DB-20 a match is about half an hour on screen (${(bc.total / 60).toFixed(1)} minutes)`);
+  ok(bc.total > 15 * 60 && bc.total < 55 * 60, `DB-20 a match is about three quarters of an hour on screen (${(bc.total / 60).toFixed(1)} minutes)`);
   const over = B.filter((b) => b.rp && b.kind !== 'replay');
-  ok(over.length > 10 && over.every((b) => b.kind === 'inb' || b.kind === 'adv'), 'DB-4 a basket is shown again only over the throw-in and the walk up: never over a faceoff');
+  ok(over.length > 10 && over.every((b) => ['fetch', 'carry', 'inb', 'adv'].includes(b.kind)), 'DB-4 a basket is shown again only over the referee bringing the ball out, the throw-in and the walk up: never over a faceoff');
   ok(over.every((b) => first.ev[b.rp.i].act === 'shot' && first.ev[b.rp.i].res === 'make' && b.e.pick !== 'full'), 'DB-4 … and not against a full-court press');
   ok(B.some((b) => b.kind === 'replay'), 'DB-4 a great defensive play is shown again at a break in play');
   const livePlay = B.filter((b) => b.scene === 'court' && b.e && b.kind === b.e.act && !['ft', 'sub'].includes(b.kind));
@@ -126,6 +144,12 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
   ok(livePlay.every((b) => Math.abs(b.dur - Math.max(b.dur - (b.e.still || 0), 0) - (b.e.still || 0)) < 1e-9 && b.dur + 1e-9 >= b.e.rt), 'DB-20 play is shown as long as it takes: only the clock is quick');
   ok(B.filter((b) => b.kind === 'ft' || b.kind === 'lineup').every((b) => b.cam === 'court') && B.some((b) => b.kind === 'lineup') && B.filter((b) => b.kind === 'timeout' || b.kind === 'sub').every((b) => b.cam === 'bench'), 'DB-3 free throws are seen from centre court, the walk to the line with them; the benches have their own camera');
   for (const b of B) if (b.call) ok(named(b.call.key), `DB-22 the call ${b.call.key} is written`);
+  ok(B.every((b) => !b.call || !/givego|triangle|tv\.dh\.call\.wing$|^tv\.dh\.call\.play/.test(b.call.key) || b.call.who >= 0) && B.filter((b) => b.kind === 'play').every((b) => b.call === B[B.indexOf(b) - 1]?.call), 'DB-22 the announcers call what players do, never a team\'s play');
+  // DB-10: the referee is never moved faster than he can jog, and never jumps from one place to another while the
+  // centre-court camera is on him: only across a cut away (the benches, the ads, a card)
+  { let worst = 0, jumps = 0; B.forEach((b, i) => { if (!b.r0) return; worst = Math.max(worst, Math.hypot(b.r1[0] - b.r0[0], b.r1[1] - b.r0[1]) / b.dur); const a = B[i - 1];
+      if (a?.r1 && Math.hypot(b.r0[0] - a.r1[0], b.r0[1] - a.r1[1]) > 0.05 && a.scene === 'court' && a.cam === 'court' && b.scene === 'court' && b.cam === 'court') jumps++; });
+    ok(worst <= T.refSpeed + 0.05 && jumps === 0, `DB-10 the referee jogs at his own speed and never jumps (${worst.toFixed(1)} feet a second at most, ${jumps} jumps)`); }
   ok(B.every((b) => b.tf.every((n) => n >= 0) && b.tos.every((n) => n >= 0 && n <= Math.max(1, T.timeouts)) && b.q >= 1), 'DB-21 the bar has each side\'s fouls and timeouts');
   // every kind of beat draws, in the six tones
   const seen = new Set(); let drawn = 0;
@@ -134,6 +158,26 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
   ok(bc.clips.length > 5 && bc.clips.every((c) => c.t1 > c.t0 && DH.isHighlight(first.ev[c.i])), 'DB-16 the highlights: dunks, threes, blocks, baskets through a foul, shots at the buzzer');
   ok(bc.cast.desk.length === 2 && ANIMALS.includes(bc.cast.ref), 'DB-14 a referee and two announcers, drawn each match');
   ok(bc.finale > 0 && bc.finale < bc.total, 'DB-20 a match settled while you were away picks up in its last minute'); }
+// DB-32, DB-33, DR-45: every shot's flight goes up over the rim and comes down into it from above; nothing crosses the ring
+{ const rim = [88.75, 25, 10]; let bad = [], n = 0;
+  for (const kind of ['ft', 'close', 'mid', 'three', 'deep', 'layup', 'dunk']) for (const ang of [0, 20, 45, 75]) for (const made of [true, false]) for (const bank of [false, true]) {
+    if (bank && !(['layup', 'close', 'mid'].includes(kind) && ang >= 20)) continue;
+    const far = { ft: 13.75, close: 7, mid: 16, three: 24, deep: 29, layup: 3, dunk: 1.5 }[kind], a = (ang * Math.PI) / 180, from = [rim[0] - Math.cos(a) * far, rim[1] + Math.sin(a) * far, kind === 'ft' ? 8.3 : kind === 'layup' ? 10.6 : kind === 'dunk' ? 10.9 : 9];
+    const f = flightOf(kind, from, rim, bank, made, n++); let top = 0, prev = null, steep = 90;
+    for (let v = 0; v <= 1.0001; v += 0.002) { const p = f.fly(v), dh = Math.hypot(p[0] - rim[0], p[1] - rim[1]); top = Math.max(top, p[2]);
+      if (Math.abs(dh - RING_R) < BALL_R - 0.05 && p[2] - BALL_R < 10 - 0.02 && !(v > 0.999)) bad.push(`${kind} ${ang}° ${made ? 'in' : 'out'}${bank ? ' bank' : ''}: through the ring at v ${v.toFixed(3)}`);
+      if (prev && v > 0.95) { const run = Math.hypot(p[0] - prev[0], p[1] - prev[1]), drop = prev[2] - p[2]; if (run > 1e-6) steep = Math.min(steep, (Math.atan2(drop, run) * 180) / Math.PI); }
+      prev = p; }
+    if (kind !== 'dunk' && !bank && made && top - 10 < (APEX[kind] ?? 4) - 0.05 && kind !== 'layup') bad.push(`${kind} ${ang}°: the top of the arc only ${(top - 10).toFixed(1)} over the rim`);
+    if (['ft', 'close', 'mid', 'three', 'deep'].includes(kind) && !bank && made && (steep < 35 || steep > (kind === "close" ? 70 : 60))) bad.push(`${kind} ${ang}°: comes into the ring at ${steep.toFixed(0)}°`);
+    if (kind === 'dunk') { if (f.fly(0.999)[2] < 10) bad.push('a dunk comes up into the ring'); }
+  }
+  ok(!bad.length, `DB-32 every shot arcs over the rim and drops into it from above${bad.length ? `: ${bad.slice(0, 4).join('; ')}` : ''}`);
+  // DR-45: a blocked jump shot is met still rising, short of the top of its arc and far from the rim
+  const f = flightOf('mid', [72, 30, 9], rim, false, false, 1), a = f.fly(BLOCK_V), b2 = f.fly(BLOCK_V + 0.01);
+  ok(b2[2] > a[2] && Math.hypot(a[0] - rim[0], a[1] - rim[1]) > 10, 'DR-45 a block is on the way up, never a ball coming down to the basket');
+  const g = flightOf('layup', [86.5, 21, 10.6], rim, true, true, 2); ok(g.glass && Math.abs(g.glass[0] - (rim[0] + 1.25)) < 1e-9 && g.glass[2] > 10 && g.glass[2] < 11.5 && Math.abs(g.fly(0.8)[2] - g.glass[2]) < 1e-9, 'DB-33 off the glass: the top of the square, on the shooter\'s side, then down into the ring'); }
+
 // the studio show
 { const st = dribblehoopsStudio(77), scr = screen(TV_W, TV_H); let hl = 0;
   for (const g of st.segs.slice(0, 14)) { st.draw(scr, g.t + g.dur / 2); if (g.kind === 'hl') hl++; ok(scr.px.every((c) => c < TONES), 'DB-15 the studio show draws in the six tones'); }
@@ -156,7 +200,7 @@ ok(named('tuner.dribblehoops') && named('tuner.dribblehoops.about'), 'DS-6 the t
   ok(bodies.every((B, n) => Math.abs(B.unit * TALL - all[n].ft) < 1e-9 && span(B) > 1 && span(B) < 1.12), 'DB-23 every player stands their own height, with a wingspan a little over it');
   ok(by('C', (B) => B.chestR) > by('PG', (B) => B.chestR) * 1.08 && by('C', (B) => B.thigh + B.shin) > by('PG', (B) => B.thigh + B.shin) && by('PG', (B) => B.headSize) > by('C', (B) => B.headSize), 'DB-23 a centre is heavier and longer in the leg than a point guard, with a smaller head for their size');
   ok(new Set(bodies.map((B) => `${B.chestR.toFixed(2)}|${B.shW.toFixed(2)}|${(B.thigh / B.torso).toFixed(2)}`)).size > all.length * 0.9 && bodies.some((B) => B.left) && bodies.some((B) => !B.left), 'DB-23 no two bodies alike, and some are left handed');
-  const MOVES = ['shot', 'ft', 'layup', 'dunk', 'pass', 'over', 'rebound', 'run', 'dribble', 'drive', 'protect', 'juke', 'slide', 'idle', 'triple', 'stance', 'reach', 'hand', 'wall', 'screen', 'box', 'down', 'stumble', 'chin', 'catch', 'call', 'knees', 'held', 'bounce', 'sit', 'towel', 'drink', 'leanin', 'kneel', 'slap', 'cheer', 'wide', 'head', 'point', 'sigTwo', 'sigThree', 'sigFoul', 'sigCharge', 'sigBlock', 'sigTime', 'sigClock', 'sigEight'];
+  const MOVES = ['spin', 'sidestep', 'bite', 'jumpstop', 'shot', 'ft', 'layup', 'dunk', 'pass', 'over', 'rebound', 'run', 'dribble', 'drive', 'protect', 'juke', 'slide', 'idle', 'triple', 'stance', 'reach', 'hand', 'wall', 'screen', 'box', 'down', 'stumble', 'chin', 'catch', 'call', 'knees', 'held', 'bounce', 'sit', 'towel', 'drink', 'leanin', 'kneel', 'slap', 'cheer', 'wide', 'head', 'point', 'sigTwo', 'sigThree', 'sigFoul', 'sigCharge', 'sigBlock', 'sigTime', 'sigClock', 'sigEight'];
   let bones = true, floor = true, held = true, wide = true;
   for (const p of [all[0], all[4], all[12], all[23]]) { const B = bodyOf(p);
     for (const name of MOVES) for (let u = 0; u <= 1; u += 0.125) { const m = move(B, name, { u, sec: u * 0.7, v: 14 }), sk = rigOf(B, m.pose);

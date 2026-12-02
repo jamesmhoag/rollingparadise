@@ -252,6 +252,19 @@ export function move(B, name, o = {}) {
   }
   // (a juke: the weight thrown one way and then the other, and the ball crossed over low in front from one hand to the other)
   else if (name === 'juke') { const w = ease(clamp((u - 0.25) / 0.45, 0, 1)); ({ pose, ball } = bounced(mix(JUKE, flip(JUKE), w), w > 0 && w < 1 ? 1 : Math.abs(Math.sin(sec * 8.5 + n)), 0.2)); ball.cross = w; }
+  // DB-36 the spin: the back turned to the marker, a full turn round them, the ball pulled round low on the far hand
+  else if (name === 'spin') { const w = ease(clamp((u - 0.12) / 0.62, 0, 1)); ({ pose, ball } = bounced({ ...PROTECT, turn: PROTECT.turn + w * 2 * Math.PI, look: -0.9 * (1 - w) }, w > 0 && w < 1 ? 0.75 : Math.abs(Math.sin(sec * 8.5 + n)), 0.2)); }
+  // … the quick side step: a hop to the side on both feet, the ball held in both hands through it
+  else if (name === 'sidestep') { const w = clamp((u - 0.15) / 0.45, 0, 1); pose = mix(TRIPLE, mk({ ...TRIPLE, hip: [0, 0.8, 0], lean: 0.2, fL: [0.02, 0, 0.16], fR: [0.02, 0, 0.16] }), hump(w)); ball = { on: 'both' }; up = 0.35 * hump(w); }
+  // … and the defender it beat: the weight thrown to the side of the fake, a lunge that way with a hand reaching where the
+  // ball was, on the wrong foot, then the turn to recover (fall: a hand down to the floor)
+  else if (name === 'bite') {
+    const sd = (o.side ?? 1) * (B.left ? -1 : 1), L = mk({ ...REACH, hip: [0.04, 0.68, 0.2 * sd], lean: 0.42, bend: -0.3 * sd, fL: sd > 0 ? [0.05, 0, 0.18] : [-0.05, 0, 0.5], fR: sd > 0 ? [-0.05, 0, 0.5] : [0.05, 0, 0.18], hR: [0.6, -0.4, 0.55 * sd], hL: [0.3, -0.3, 0.6 * sd], kn: 0.4 });
+    const F = mk({ ...L, hip: [0.08, 0.5, 0.3 * sd], lean: 0.62, hL: [0.5, -0.9, 0.5 * sd], hR: [0.3, -0.2, 0.7 * sd] });
+    pose = keyed(o.fall ? [[0, GUARD], [0.3, L], [0.55, F], [0.8, F], [1, STANCE]] : [[0, GUARD], [0.3, L], [0.7, L], [1, STANCE]], u);
+  }
+  // DB-36 stopped: the run pulled up into a jump stop, the ball up into both hands, a pivot looking for the pass
+  else if (name === 'jumpstop') { pose = keyed([[0, DRIBBLE], [0.25, STOP], [0.55, TRIPLE], [1, mk({ ...TRIPLE, turn: 0.7 })]], u); ball = u < 0.18 ? bounced(DRIBBLE, 0.6).ball : { on: 'both' }; }
   else if (name === 'protect') ({ pose, ball } = bounced(PROTECT, Math.abs(Math.sin(sec * 8.5 + n)), 0.2));
   else if (name === 'slide') { // the stance, shuffled: the lead foot out, the trail foot after it, never crossed
     const ps = sec * (4 + v * 0.5) + n, s = o.side ?? 1, lead = [0, 0.05 * Math.max(0, Math.cos(ps)), 0.36 + 0.13 * Math.sin(ps)], trail = [0, 0.05 * Math.max(0, Math.cos(ps - 1.3)), 0.36 - 0.13 * Math.sin(ps - 1.3)];
@@ -277,6 +290,8 @@ export function move(B, name, o = {}) {
   else if (name === 'triple') { pose = TRIPLE; ball = { on: 'both' }; }
   else if (name === 'chin') { pose = CHIN; ball = { on: 'both' }; }
   else pose = STILL[name] || READY;
+  // (arms: another move's arms over this one's legs: the referee signalling, or carrying the ball, on the run)
+  if (o.arms && STILL[o.arms]) { const a = STILL[o.arms]; pose = { ...pose, hL: a.hL, hR: a.hR, eL: a.eL, eR: a.eR }; if (o.arms === 'chin' || o.arms === 'catch') ball = { on: 'both' }; }
   return { pose: B.left ? flip(pose) : pose, ball, up };
 }
 
