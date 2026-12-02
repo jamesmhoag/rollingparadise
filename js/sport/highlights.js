@@ -23,7 +23,7 @@ export const KINDS = {
   packing: { takedown: 2, slam: 4, slamEscape: 4, escape: 3, pin: 6, sub: 6, celebrate: 2 },
   fastcar: { pass: 2, lead: 4, crash: 4, flag: 6 },
   beast: { pass: 2, lead: 4, bump: 2, wire: 6 },
-  globall: { goal: 5, header: 5, corner: 1.5, miss: 2, steal: 1, last: 3, shootout: 5, celebrate: 2 },
+  globall: { goal: 5, header: 5, corner: 2, freekick: 2.5, card: 2.5, miss: 2, steal: 1, last: 3, shootout: 5, celebrate: 2 },
   kickball: { dinger: 5, score: 3, dp: 4, k: 1.5, last: 4 },
   dribblehoops: { dunk: 3, three: 2.5, steal: 2, break: 2.5, block: 2, winner: 6, last: 4 },
 };
@@ -77,7 +77,18 @@ function globall(bc) {
   const lastShot = B.findLastIndex((b) => b.kind === 'shot');
   let lastPlay = B.findLastIndex((b) => b.scene === 'pitch' && b.e && b.e.act !== 'whistle');
   B.forEach((b, i) => {
-    const e = b.e; if (!e || b.kind !== e.act && !(b.kind === 'shot' && e.act === 'shot') && !(b.kind === 'pen') && !(b.kind === 'spot')) return;
+    const e = b.e;
+    if (b.kind === 'setup' && b.set === 'wall') { // a free kick at a wall: the wall lined up, the kick, where it went
+      const nx = B[i + 1], then = nx?.kind === 'shot' ? nx : B[i + 2]?.kind === 'shot' ? B[i + 2] : nx; if (!nx) return;
+      out.push(mk('globall', 'freekick', { side: e.s0.team, t0: b.t + Math.max(0, b.dur - 1.6), tk: nx.t + 0.2, t1: endOf(then) + 0.8, score: (then.e?.res === 'goal' ? then.e.score : b.score).slice(), w: then.e?.res === 'goal' ? 3 : then.e?.wall && then.e.res !== 'miss' ? 2.5 : 2, tags: then.e?.wallHit ? ['wall'] : [] }));
+      return;
+    }
+    if (b.kind === 'card' && e) { // a booking: the foul, the card, the foul again close up
+      const r = B[i + 1]?.kind === 'foulReplay' ? B[i + 1] : b;
+      out.push(mk('globall', 'card', { side: e.team, t0: Math.max(playStart(B, i, onPitch, 2.5), b.t - 2.5), tk: b.t + 0.3, t1: endOf(r), score: b.score.slice(), w: e.card === 'yellow' ? 2.5 : 4, tags: [e.card] }));
+      return;
+    }
+    if (!e || b.kind !== e.act && !(b.kind === 'shot' && e.act === 'shot') && !(b.kind === 'pen') && !(b.kind === 'spot')) return;
     if (b.kind === 'spot') { // a penalty in play, scored: a goal (its kick close up)
       if (e.res === 'goal' && B[i + 1]?.kind === 'spotRes') out.push(mk('globall', 'goal', { side: e.team, t0: b.t, tk: B[i + 1].t + 0.2, t1: endOf(B[i + 1]) + (B[i + 2]?.kind === 'celebrate' ? Math.min(2.5, B[i + 2].dur) : 0), score: e.score.slice(), tags: ['penalty'] }));
       return;
@@ -93,7 +104,7 @@ function globall(bc) {
       else if (i === lastShot) out.push(mk('globall', 'last', { side: e.team, t0, tk, t1: endOf(B[i + 1] || b), score: b.score.slice() }));
       return;
     }
-    if (b.kind === 'corner') out.push(mk('globall', 'corner', { side: e.s0.team, t0: b.t - 0.6, tk: b.t + b.dur * 0.5, t1: endOf(B[i + 1] || b) + 1.5, score: b.score.slice(), w: e.res === 'chance' ? 2 : 1.5 }));
+    if (b.kind === 'corner') out.push(mk('globall', 'corner', { side: e.s0.team, t0: B[i - 2]?.kind === 'setup' ? B[i - 2].t + Math.max(0, B[i - 2].dur - 1.2) : b.t - 0.6, tk: b.t + b.dur * 0.5, t1: endOf(B[i + 1] || b) + 1.5, score: b.score.slice(), w: e.res === 'chance' ? 2 : 1.5 }));
     else if (b.kind === 'face' && (e.res === 'tackled' || e.res === 'poked' || e.res === 'intercept') || b.kind === 'pass' && e.res === 'intercept') {
       const late = (e.ph % 2 === 1 || e.ph === 3) && e.c1 > phaseLen(e.ph) - 120;
       out.push(mk('globall', 'steal', { side: 1 - (e.s0?.team ?? e.team), t0: Math.max(B[i - 1]?.t ?? b.t, b.t - 2.5), tk: b.t + b.dur * 0.6, t1: endOf(b) + 0.6, score: b.score.slice(), w: late ? 2.5 : 1, tags: late ? ['late'] : [] }));

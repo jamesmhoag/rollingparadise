@@ -579,6 +579,7 @@ const goalOf = (team, ph) => (attacksRight(team, ph) ? 100 : 0);
 // carries the same in b.from, so the picture starts it from that shape).
 const SET_OF = { goalkick: 'goalkick', throwin: 'throw', free: 'free', fk: 'wall', fkcross: 'wall', corner: 'corner', hold: 'hold', penalty: 'pen' };
 const SPOT_CALL = { goal: 'tv.gl.call.spot.goal', saved: 'tv.gl.call.spot.saved', miss: 'tv.gl.call.spot.miss' };
+export const REPLAY_SECS = 2.2; // (a save or a booking again, close up: seconds on screen)
 export const STATS_SECS = 7, UPDATE_SECS = 3.4, RECAP_MAX = 4, CORNER_SECS = 1.4;
 // A stretch of a broadcast shown again (after a break, the match's goals so far): { t0, t1 } in its seconds.
 // From a moment before the shot (no further back than the play it came from) through the ball in the net and the
@@ -691,7 +692,11 @@ export function broadcast(m) {
         const nd = Math.min(rest * 0.5, 1.4 * T.rate);
         play(e, 'netcam', nd, { scene: 'net', side, replay: true, bonk: rng.chance(0.5), hype: 0.7, cheer: 1 - e.team });
         play(e, 'gutted', rest - nd, { scene: 'close', close: rng.pick(['head', 'squat']), team: e.team, who: e.who, hype: 0.6 });
-      } else if (rest > 0) play(e, 'settle', rest, { ball: [to[0], to[1], to[0], to[1], 0], hype: 0.5, cheer: 1 - e.team });
+      } else if (rest > 0) { // a save: the ball dead in his hands (or out), then the save again close up, marked Replay
+        const rp = e.res === 'caught' || e.res === 'parried' ? Math.min(rest * 0.85, REPLAY_SECS * T.rate) : 0;
+        play(e, 'settle', rest - rp, { ball: [to[0], to[1], to[0], to[1], 0], hype: 0.5, cheer: 1 - e.team });
+        if (rp > 0) play(e, 'saveReplay', rp, { scene: 'close', close: 'save', team: 1 - e.team, who: 0, side, replay: true, hype: 0.7, cheer: 1 - e.team, call: { key: 'tv.gl.call.saveAgain', team: 1 - e.team, who: 0 } });
+      }
       continue;
     }
     if (e.act === 'punt') { // a close-up of the goalkeeper punting it (booted at once off a fast break), then the ball deep up the field
@@ -719,9 +724,12 @@ export function broadcast(m) {
     // the home crowd (and the visitors' corner) at the moments: a steal, a foul, a card, a chance
     const near = Math.max(s0.x, s1.team === s0.team ? s1.x : 0), hype = 0.2 + clamp((near - 50) / 50, 0, 1) * 0.5;
     const fans = steal ? 1 - s0.team : e.act === 'foul' || e.act === 'card' ? 1 - e.team : near > 70 ? s0.team : -1;
-    play(e, e.act, live, { ball: b, hype: steal ? Math.max(hype, 0.55) : hype, cheer: fans, ...(said ? { call: said } : {}), ...(from ? { from } : {}), ...(e.act === 'card' ? { ref: e.card === 'yellow' ? 'yellow' : 'red', hype: 0.6 } : e.act === 'foul' ? { ref: 'whistle', hype: 0.5 } : e.act === 'corner' || e.act === 'goalkick' || e.act === 'free' || e.act === 'throwin' ? { ref: 'point' } : e.act === 'out' ? { ref: 'whistle' } : e.res === 'offside' ? { ref: 'whistle' } : {}) });
+    // a booking: the foul again, close up, marked Replay, while the referee's card is out
+    const rp = e.act === 'card' ? Math.min(live * 0.6, REPLAY_SECS * T.rate) : 0;
+    play(e, e.act, live - rp, { ball: b, hype: steal ? Math.max(hype, 0.55) : hype, cheer: fans, ...(said ? { call: said } : {}), ...(from ? { from } : {}), ...(e.act === 'card' ? { ref: e.card === 'yellow' ? 'yellow' : 'red', hype: 0.6 } : e.act === 'foul' ? { ref: 'whistle', hype: 0.5 } : e.act === 'corner' || e.act === 'goalkick' || e.act === 'free' || e.act === 'throwin' ? { ref: 'point' } : e.act === 'out' ? { ref: 'whistle' } : e.res === 'offside' ? { ref: 'whistle' } : {}) });
     // the fourth official's board, a minute before the half's time is up: the stoppage called
     if (ph < 4 && !called[ph] && clock >= phaseLen(ph) - 60) { called[ph] = true; const bb = beats.at(-1); bb.call = { key: 'tv.gl.call.added', n: m.stop[ph] }; call = bb.call; }
+    if (rp > 0) play(e, 'foulReplay', rp, { scene: 'close', close: 'foul', team: e.team, who: e.by, onTeam: s0.team, on: s0.who, m: e.m, replay: true, hype: 0.6, cheer: s0.team, call: null });
     if (e.act === 'card' && e.card !== 'yellow') off = off.map((o, k) => (k === e.team ? [...o, e.by] : o)); // (shown the card, they are gone from the next play on)
     last = b;
   }
@@ -745,14 +753,20 @@ export function broadcast(m) {
   return { beats, total: t / pace, finale: finale / pace, match: m, cast };
 }
 
-// The highlights of a broadcast: every goal, from a moment before the shot through the celebration and its replay. Each a clip
-// [t0, t1].
+// The highlights of a broadcast, the studio show's clips: every goal (from a moment before the shot through the
+// celebration and its replay), booking, free kick at a wall and corner. Each { kind, t0, t1, team }.
 export function highlights(bc) {
-  const B = bc.beats, out = [];
+  const B = bc.beats, out = [], end = (b) => b.t + b.dur, pitch = (b) => b?.scene === 'pitch';
   B.forEach((b, i) => {
-    if (b.kind !== 'shot' || b.e.res !== 'goal') return;
-    let n = i + 1; while (n < B.length - 1 && ['goalreact', 'celebrate', 'strike', 'netcam'].includes(B[n].kind)) n++;
-    out.push({ t0: Math.max(B[i - 1]?.t ?? b.t, b.t - 2.5), t1: B[n].t, team: b.e.team });
+    if (b.kind === 'shot' && b.e.res === 'goal') {
+      let n = i + 1; while (n < B.length - 1 && ['goalreact', 'celebrate', 'strike', 'netcam'].includes(B[n].kind)) n++;
+      out.push({ kind: 'goal', t0: Math.max(B[i - 1]?.t ?? b.t, b.t - 2.5), t1: B[n].t, team: b.e.team });
+    }
+    // a booking (the foul, the card out, the foul again close up); a free kick at a wall (the wall, the kick and where it
+    // went); a corner (the box filling, the kick from behind the taker, the ball in); each opening on the pitch
+    if (b.kind === 'card' && pitch(b)) out.push({ kind: 'card', t0: Math.max(pitch(B[i - 1]) ? B[i - 1].t : b.t, b.t - 2), t1: end(B[i + 1]?.kind === 'foulReplay' ? B[i + 1] : b), team: b.e.team });
+    if (b.kind === 'setup' && b.set === 'wall' && B[i + 1]) { const n = B[i + 2]?.kind === 'shot' ? i + 2 : i + 1; out.push({ kind: 'freekick', t0: b.t + Math.max(0, b.dur - 1.5), t1: Math.min(end(B[n]) + 0.8, end(B[n]) + (B[n + 1]?.dur ?? 0)), team: b.e.s0.team }); }
+    if (b.kind === 'setup' && b.set === 'corner' && B[i + 2]?.kind === 'corner') out.push({ kind: 'corner', t0: b.t + Math.max(0, b.dur - 1.2), t1: end(B[i + 2]) + Math.min(1.5, B[i + 3]?.dur ?? 0), team: b.e.s0.team });
   });
   return out;
 }

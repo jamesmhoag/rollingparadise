@@ -13,7 +13,7 @@ import { TEAMS, ORDER } from '../../content/teams.js';
 import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine } from './packing.js';
-import { sides, sprite, closeBack, drawAt, RUN, cycle, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
+import { sides, sprite, closeBack, drawAt, RUN, RUN_FRAMES, cycle, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn } from '../fieldcam.js';
 import { RNG, clamp } from '../../util.js';
@@ -59,7 +59,7 @@ const KICK = {
 };
 // (the umpire: a light shirt over black, to stand out against the backstop)
 const REF = { skin: H, sleeve: H, suit: H, thigh: K, legs: K, shoes: K };
-const WALK = cycle(['r1', 'r2', 'r3', 'r4'], 6), TROT = cycle(['r1', 'r2', 'r3', 'r4'], 8), BOUNCE = (q) => (Math.floor(q * 3) % 2 ? 'ready2' : 'stand'), CHEER = (q) => (Math.floor(q * 4) % 2 ? 'leap' : 'wide');
+const WALK = cycle(RUN_FRAMES, 10), TROT = cycle(RUN_FRAMES, 13), BOUNCE = (q) => (Math.floor(q * 3) % 2 ? 'ready2' : 'stand'), CHEER = (q) => (Math.floor(q * 4) % 2 ? 'leap' : 'wide');
 
 // ---------- the match's people ----------
 // who: { teams: [two team indexes], records, forms }. The home side changes tone if both wear the same.

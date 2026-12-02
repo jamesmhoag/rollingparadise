@@ -8,7 +8,7 @@
 import { W, E, S, K, H, M, HEAD, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen } from '../pix.js';
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
-import { camera, onScreen, line3 } from '../pix3d.js';
+import { camera, onScreen, line3, poly, shadowFill } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast } from '../fieldcam.js';
 import { frame } from '../../sport/packing.js';
 import { ANIMALS } from '../../content/packers.js';
@@ -20,21 +20,31 @@ import { t } from '../../text.js';
 
 const wave = (s, f, ph) => Math.sin(s * f + ph);
 const pose = (s) => s.split(' ').map((p) => p.split(',').map(Number));
+// A running stride as eight poses (name1 … name8) from the four of one foot's step (contact, down, passing, up), each
+// 'head neck hip | arm A | arm B | leg A | leg B'; the second step is the first with A and B swapped. (fixed: the arms
+// held as they are, both back, through both steps)
+const stride = (name, steps, fixed = false) => {
+  const out = {}, parts = steps.map((st) => st.split('|').map((g) => pose(g.trim())));
+  parts.forEach(([body, aA, aB, lA, lB], i) => { out[`${name}${i + 1}`] = [...body, ...aA, ...aB, ...lA, ...lB]; out[`${name}${i + 5}`] = [...body, ...(fixed ? aA : aB), ...(fixed ? aB : aA), ...lB, ...lA]; });
+  return out;
+};
 // ---------- the big figures (close-ups, kick-offs, the shootout): poses facing right, feet at 0 ----------
 export const F = {
   stand: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 1,-12 1,-9 1,-5 1,0 -1,-5 -1,0'),
   run1: pose('2,-18 1,-16 0,-9 -2,-13 -4,-10 3,-13 5,-15 3,-5 5,-2 -2,-5 -4,-1'),
   run2: pose('2,-18 1,-16 0,-9 3,-13 5,-15 -2,-13 -4,-10 -2,-5 -4,-1 3,-5 5,-2'),
-  // the run, four frames: the near foot down, pushing off, the far foot down, pushing off (arms against the legs)
-  r1: pose('4,-19 3,-16 0,-9 4,-13 6,-11 -1,-13 -4,-11 -2,-5 -5,-2 3,-5 6,-1'),
-  r2: pose('4,-18 3,-15 0,-8 3,-12 5,-10 -1,-12 -3,-10 -2,-4 -6,-3 2,-4 1,0'),
-  r3: pose('4,-19 3,-16 0,-9 -1,-13 -4,-11 4,-13 6,-11 3,-5 6,-1 -2,-5 -5,-2'),
-  r4: pose('4,-18 3,-15 0,-8 -1,-12 -3,-10 3,-12 5,-10 2,-4 1,0 -2,-4 -6,-3'),
-  // the arms-back sprint: leant right over, both arms straight out behind
-  n1: pose('7,-16 5,-14 0,-8 -1,-13 -6,-13 -2,-12 -7,-11 -3,-4 -6,-2 4,-4 7,-1'),
-  n2: pose('7,-15 5,-13 0,-7 -1,-12 -6,-12 -2,-11 -7,-10 -3,-3 -7,-3 3,-3 2,0'),
-  n3: pose('7,-16 5,-14 0,-8 -1,-13 -6,-13 -2,-12 -7,-11 4,-4 7,-1 -3,-4 -6,-2'),
-  n4: pose('7,-15 5,-13 0,-7 -1,-12 -6,-12 -2,-11 -7,-10 3,-3 2,0 -3,-3 -7,-3'),
+  ...stride('r', [ // the run, a stride in eight frames (four a foot, the other four the same with the legs and arms swapped):
+    '4,-19 3,-16 0,-9 | 4,-13 6,-11 | -1,-13 -4,-11 | -2,-5 -5,-3 | 3,-5 5,0', // contact: the front foot reaching down, heel first, the back foot just off
+    '4,-18 3,-15 0,-8 | 3,-12 5,-10 | -1,-12 -3,-10 | -2,-4 -6,-3 | 2,-4 1,0', // down: the weight on it, the knee bent, the back heel kicking up behind
+    '4,-19 3,-16 0,-9 | 1,-13 2,-10 | 0,-13 -2,-10 | 2,-6 -1,-4 | 0,-5 -1,0', // passing: the swinging knee coming through under the hips, the foot tucked high
+    '4,-20 3,-17 0,-10 | -1,-14 -4,-12 | 4,-14 6,-12 | 4,-7 4,-3 | -1,-6 -4,-2', // up: pushed off, both feet off the grass, the knee driving forward
+  ]),
+  ...stride('n', [ // the arms-back sprint: leant right over, both arms straight out behind, the same stride under it
+    '7,-16 5,-14 0,-8 | -1,-13 -6,-13 | -2,-12 -7,-11 | -2,-4 -5,-2 | 3,-4 5,0',
+    '7,-15 5,-13 0,-7 | -1,-12 -6,-12 | -2,-11 -7,-10 | -2,-3 -6,-3 | 2,-3 1,0',
+    '7,-16 5,-14 0,-8 | -1,-13 -6,-13 | -2,-12 -7,-11 | 2,-5 -1,-3 | 0,-4 -1,0',
+    '7,-17 5,-15 0,-9 | -1,-14 -6,-14 | -2,-13 -7,-12 | 4,-6 4,-2 | -1,-6 -4,-2',
+  ], true),
   // walking off with both hands on the head
   hw1: pose('0,-18 0,-15 0,-8 -3,-16 -1,-19 3,-16 1,-19 -1,-4 -2,0 1,-4 2,0'),
   hw2: pose('0,-19 0,-16 0,-9 -3,-17 -1,-20 3,-17 1,-20 1,-5 1,0 -1,-5 -1,0'),
@@ -77,6 +87,9 @@ export const F = {
   ready: pose('0,-18 0,-15 0,-8 -4,-12 -7,-11 4,-12 7,-11 -3,-4 -4,0 3,-4 4,0'),
   dive: pose('10,-9 7,-9 0,-8 10,-11 14,-12 10,-10 14,-10 -4,-8 -8,-7 -4,-9 -8,-10'),
   crouch: pose('0,-13 0,-11 0,-6 -3,-8 -4,-4 3,-8 4,-4 -3,-3 -4,0 3,-3 4,0'),
+  // brought down: going over forward, arms out to break the fall, a leg taken away behind; then sprawled on the grass
+  tumble: pose('7,-11 5,-10 0,-9 7,-7 9,-4 6,-8 9,-6 -3,-11 -6,-14 -1,-6 -2,-2'),
+  sprawl: pose('9,-5 7,-5 0,-5 8,-3 11,-2 7,-4 10,-3 -4,-4 -8,-3 -4,-3 -8,-2'),
 };
 // how each pose holds its head (packing.js headFor): face down diving, bowed when down, square on looking along
 const HEAD_AS = { dive: 'flat', ready: 'flexFront', crouch: 'flexFront' };
@@ -755,19 +768,36 @@ function fieldCamera(bp, seed, g) {
   if (r < 0.7) return camera([gx + out * 3, 1.9, flip ? PW + 3 : -3], [bx * 0.85 + gx * 0.15, 1, bz * 0.85 + (PW / 2) * 0.15], 0.5); // (low, by a corner flag, on a long lens)
   return camera([gx - out * 19, 2.6, PW + 6], [bx * 0.85 + gx * 0.15, 1, bz], 0.52); // (low on the touchline, level with the box)
 }
-// a goal as the camera sees it: the posts and the bar, the stanchions and a few cords of the net
+// A goal as the camera sees it, netted as the stadium camera's and the view from behind it are: the net's inside in
+// shade, then its cords (a mesh of about 40 cm) over the roof running back from the bar, the back dropping to the
+// ground two metres behind the line and the two sides; the stanchions; the posts and the bar in white.
+const NET_ROOF = [1.1, 2.2], NET_DEEP = 2, CORD = 0.4;
 function goal3(scr, c, g) {
   const gx = g ? PL : 0, d = g ? 1 : -1, z0 = PW / 2 - 3.66, z1 = PW / 2 + 3.66, at = (x, y, z) => [gx + d * x, y, z];
-  for (let n = 0; n <= 8; n++) { const z = z0 + ((z1 - z0) * n) / 8; line3(scr, c, at(0, 2.44, z), at(2, 0, z), n % 2 ? H : M); }
-  for (const y of [0.6, 1.2, 1.8]) { const x = 2 * (1 - y / 2.44); line3(scr, c, at(x, y, z0), at(x, y, z1), M); }
-  for (const z of [z0, z1]) { line3(scr, c, at(0, 2.44, z), at(2, 0, z), H); line3(scr, c, at(0, 0, z), at(0, 2.44, z), W); }
-  line3(scr, c, at(0, 2.44, z0), at(0, 2.44, z1), W); line3(scr, c, at(2, 0, z0), at(2, 0, z1), H);
+  const prof = [[0, 2.44], NET_ROOF, [NET_DEEP, 0]], len = prof.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - prof[i][0], p[1] - prof[i][1]), 0);
+  const along = (u) => { let r = u * len; for (let i = 1; i < prof.length; i++) { const a = prof[i - 1], b = prof[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (r <= l || i === prof.length - 1) { const k = Math.min(1, r / l); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; } r -= l; } return prof.at(-1); };
+  const side = (z) => [at(0, 0, z), at(0, 2.44, z), at(...NET_ROOF, z), at(NET_DEEP, 0, z)];
+  const dim = shadowFill(scr, 1);
+  poly(scr, c, [at(0, 2.44, z0), at(0, 2.44, z1), at(...NET_ROOF, z1), at(...NET_ROOF, z0)], dim); poly(scr, c, [at(...NET_ROOF, z0), at(...NET_ROOF, z1), at(NET_DEEP, 0, z1), at(NET_DEEP, 0, z0)], dim);
+  for (const z of [z0, z1]) poly(scr, c, side(z), dim);
+  // the cords: across the roof and the back, and down them; on the sides, upright and level
+  const nz = Math.round((z1 - z0) / CORD), nu = Math.round(len / CORD);
+  for (let n = 0; n <= nz; n++) { const z = z0 + ((z1 - z0) * n) / nz; for (let i = 1; i < prof.length; i++) line3(scr, c, at(...prof[i - 1], z), at(...prof[i], z), M); }
+  for (let n = 1; n <= nu; n++) { const [x, y] = along(n / nu); line3(scr, c, at(x, y, z0), at(x, y, z1), M); }
+  for (const z of [z0, z1]) {
+    for (let x = CORD; x < NET_DEEP; x += CORD) { const top = x <= NET_ROOF[0] ? 2.44 + (NET_ROOF[1] - 2.44) * (x / NET_ROOF[0]) : NET_ROOF[1] * (1 - (x - NET_ROOF[0]) / (NET_DEEP - NET_ROOF[0])); line3(scr, c, at(x, 0, z), at(x, top, z), H); }
+    for (let y = CORD; y < 2.44; y += CORD) { const back = y <= NET_ROOF[1] ? NET_ROOF[0] + (NET_DEEP - NET_ROOF[0]) * (1 - y / NET_ROOF[1]) : NET_ROOF[0] * (2.44 - y) / (2.44 - NET_ROOF[1]); line3(scr, c, at(0, y, z), at(back, y, z), H); }
+    line3(scr, c, at(...NET_ROOF, z), at(NET_DEEP, 0, z), S); line3(scr, c, at(0, 2.44, z), at(...NET_ROOF, z), S); // (the stanchions)
+  }
+  line3(scr, c, at(NET_DEEP, 0, z0), at(NET_DEEP, 0, z1), S);
+  for (const z of [z0, z1]) line3(scr, c, at(0, 0, z), at(0, 2.44, z), W);
+  line3(scr, c, at(0, 2.44, z0), at(0, 2.44, z1), W);
 }
 // a small player's verb as a pose for the athlete (n: who, so no two run in step)
-const HL_RUN = ['r1', 'r2', 'r3', 'r4'];
+const HL_RUN = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `r${n}`);
 // (the slide tackle: down on one hip, the leading leg out along the grass)
 F.tackle = pose('-6,-7 -4,-5 0,-3 -6,-2 -7,0 -3,-1 -2,0 3,-3 6,-1 5,-1 10,0');
-export const verbPose = (key, sec, n) => (key === 'run1' || key === 'run2' ? F[HL_RUN[Math.floor(sec * 11 + n * 1.7) % 4]] : key === 'stand' ? (Math.floor(sec * 2 + n * 0.6) % 2 ? F.ready2 : F.stand)
+export const verbPose = (key, sec, n) => (key === 'run1' || key === 'run2' ? F[HL_RUN[Math.floor(sec * 15 + n * 3.4) % 8]] : key === 'stand' ? (Math.floor(sec * 2 + n * 0.6) % 2 ? F.ready2 : F.stand)
   : F[{ kick: 'strike', jump: 'leap', slide: 'tackle', stumble: 'land', lunge: 'tap', poke: 'tap', low: 'crouch', dive: 'dive', point: 'whistle', up: 'fists' }[key]] || F.stand);
 function fieldCam(scr, b, k, sec, sd, ctx, shot) {
   const bp = b.ball ? ballAt(b, k, ctx) : [50, 0.5, 0], g = shot?.line ?? (b.ball && b.ball[2] < b.ball[0] ? 0 : 100), c = fieldCamera(bp, shot?.e?.c0 ?? b.clock?.[0] ?? 0, g);
@@ -780,7 +810,7 @@ function fieldCam(scr, b, k, sec, sd, ctx, shot) {
     const s = onScreen(c, [x, 0, z]); if (s) list.add(s[2], () => stood(scr, c, x, z, heading, UNIT, verbPose(pl.key, sec, pl.team * 11 + pl.i), look, { animal: playerOf(sd, pl.team, pl.i).animal, pat: pl.i ? sd.pat[pl.team] : null, accent: sd.accent[pl.team], up: pl.key === 'jump' ? 0.5 : 0 }));
   }
   { const x = bw[0] + (b.ball && b.ball[2] > b.ball[0] ? -7 : 7), z = clamp(bp[1] + 0.18, 0.05, 0.95) * PW, s = onScreen(c, [x, 0, z]); // (the referee, as on the stadium camera)
-    if (s) list.add(s[2], () => stood(scr, c, x, z, [bw[0] - x, bw[1] - z], UNIT, b.ref === 'whistle' || b.ref === 'point' ? F.whistle : F[HL_RUN[Math.floor(sec * 9) % 4]], REF, { animal: sd.ref })); }
+    if (s) list.add(s[2], () => stood(scr, c, x, z, [bw[0] - x, bw[1] - z], UNIT, b.ref === 'whistle' || b.ref === 'point' ? F.whistle : F[HL_RUN[Math.floor(sec * 13) % 8]], REF, { animal: sd.ref })); }
   list.ball([bw[0], bp[2] * 0.44 + 0.12, bw[1]], 0.17, (x, y, r) => ball(scr, x, y, r)); list.flush();
   for (const gg of [0, 100]) if (behind(gg)) goal3(scr, c, gg);
 }
@@ -853,7 +883,9 @@ export function closeBack(scr, sec, hype, cheer, sd, pan = 0) {
 // (a name the table does not have stands the player up rather than stopping the picture; tests/globall.mjs draws every close-up through)
 const poseOf = (p, s) => (typeof p === 'string' ? F[p] || F.stand : typeof p === 'function' ? poseOf(p(s), s) : p);
 export const cycle = (frames, rate) => (s) => frames[((Math.floor(s * rate) % frames.length) + frames.length) % frames.length];
-export const RUN = cycle(['r1', 'r2', 'r3', 'r4'], 11), SPRINT = cycle(['n1', 'n2', 'n3', 'n4'], 13), HEADWALK = cycle(['hw1', 'hw2'], 3);
+// (a stride's eight frames at 15 a second, the sprint's at 18: low-frame, but every pose of the step is there)
+export const RUN_FRAMES = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `r${n}`), SPRINT_FRAMES = RUN_FRAMES.map((r) => r.replace('r', 'n'));
+export const RUN = cycle(RUN_FRAMES, 15), SPRINT = cycle(SPRINT_FRAMES, 18), HEADWALK = cycle(['hw1', 'hw2'], 3);
 function keyed(keys, s) {
   const q = Math.floor(s * 12) / 12; let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= q) i++;
   const [t0, a] = keys[i], nx = keys[i + 1]; if (!nx) return poseOf(a, s);
@@ -906,11 +938,13 @@ function celebrate(scr, b, s, sec, sd) {
   closeBack(scr, sec, b.hype, team, sd, pan); speedLines(scr, s, v); burst(scr, x - pan, FEET - 45, bk);
   // the teammates, a stride behind the camera's subject (smaller, further off): running in until they reach the
   // scorer, then one leans in to grab them and the other stands arms wide to the crowd
+  // the teammates, behind the camera's subject (smaller, further off): running with the scorer the whole way, a few
+  // strides back, closing the gap once he stops, then one leans in to grab him and the other stands arms wide
   const meet = Math.max(1.8, D * 0.58);
-  for (const [mate, gap, delay, hug] of [[m2, 58, 0.35, false], [m1, 24, 0, true]]) {
-    if (s < meet - 1.4 + delay) continue;
-    const mx = x - pan - gap - Math.max(0, meet + delay - s) * 75, arrived = s > meet + delay;
-    drawAt(scr, arrived ? (hug ? 'hug' : (q) => (Math.floor(q * 3) % 2 ? 'wide' : 'wide2')) : RUN, s, mx, 1, mate, sec, { scale: BODY * 0.72, y: FEET - 12, big: 1, as: 'run', view: arrived && !hug ? 'front' : null });
+  for (const [mate, gap, delay, hug, trail] of [[m2, 58, 0.35, false, 34], [m1, 24, 0, true, 22]]) {
+    const close = clamp((meet + delay - s) / 1.1, 0, 1), mx = x - pan - gap - trail * close, arrived = s > meet + delay;
+    if (mx < -30) continue;
+    drawAt(scr, arrived ? (hug ? 'hug' : (q) => (Math.floor(q * 3) % 2 ? 'wide' : 'wide2')) : (q) => RUN(q + delay * 0.37 + 0.2), s, mx, 1, mate, sec, { scale: BODY * 0.72, y: FEET - 12, big: 1, as: 'run', view: arrived && !hug ? 'front' : null });
   }
   draw();
 }
@@ -981,6 +1015,8 @@ function closeUp(scr, b, k, sec, sd) {
   const s = k * b.dur;
   if (b.close === 'corner') return cornerView(scr, b, k, sec, sd);
   if (b.close === 'punt') return punt(scr, b, s, sec, sd);
+  if (b.close === 'save') return saveReplay(scr, b, s, sec, sd);
+  if (b.close === 'foul') return foulReplay(scr, b, s, sec, sd);
   if (b.close === 'strike') return strike(scr, b, s, sec, sd);
   if (b.close === 'gutted' || b.close === 'head' || b.close === 'squat') return gutted(scr, b, s, sec, sd);
   celebrate(scr, b, s, sec, sd);
@@ -1069,13 +1105,54 @@ function netView(scr, b, k, sec, sd) {
   scr.rect(2 + q, 6, 4, 112, W); scr.rect(154 + q, 6, 4, 112, W); scr.rect(2, 6 + q, 156, 4, W); scr.rect(6, 9 + q, 148, 1, H); scr.rect(6, 10 + q, 148, 1, M); scr.rect(5 + q, 10, 1, 108, H); scr.rect(157 + q, 10, 1, 108, H); // (the frame, round: the light on top of the bar, its underside and the posts' far sides in shade)
 }
 // the shootout: from behind the kicker, the goalkeeper head on in the goal
+// a goal seen head on (its mouth x, y, w wide and h high): the back of the net in the dark, its floor catching some light,
+// the cords, the posts and the bar, their shadow on the grass
+function goalFront(scr, x, y, w, h) {
+  scr.rect(x, y, w + 1, h, K); scr.tone(x, y + h - 14, w + 1, 14, -1, (a, c) => (a + c) % 2 === 0); scr.rect(x, y + h - 6, w + 1, 6, S);
+  for (let yy = y + 2; yy < y + h; yy += 4) scr.rect(x + 1, yy, w - 1, 1, yy > y + h - 16 ? M : S); for (let xx = x + 3; xx < x + w; xx += 4) scr.rect(xx, y + 1, 1, h - 1, S);
+  scr.rect(x - 2, y - 2, w + 5, 3, W); scr.rect(x + 1, y, w - 1, 1, H); scr.rect(x - 2, y - 2, 3, h + 3, W); scr.rect(x + w, y - 2, 3, h + 3, W); scr.rect(x, y + 1, 1, h, H); scr.rect(x + w + 2, y + 1, 1, h, H); scr.tone(x - 5, y + h + 1, w + 12, 2, 1);
+}
+// A save again, close (a replay): the goalkeeper head on in his goal, set, loading, then the dive full stretch to the
+// ball (up for a high one, down for one at his legs); the ball coming at him from the shooter, growing; the burst as it
+// meets his gloves. Caught: clutched as he comes down. Parried: away off his hands, wide of the post.
+function saveReplay(scr, b, s, sec, sd) {
+  const D = b.dur, hit = Math.min(D * 0.55, 1.1), e = b.e, gt = b.team, kl = keeperLook(sd.tone[gt]), ka = playerOf(sd, gt, 0).animal;
+  closeBack(scr, sec, b.hype, b.cheer, sd, 0); goalFront(scr, 12, 24, 136, 80);
+  const [ta, tu] = GL.targetAt(e.target, b.side ?? 0), tx = 12 + ta * 136, ty = 24 + tu * 80, d = tx < 80 ? -1 : 1, go = clamp((s - (hit - 0.15)) / 0.3, 0, 1), after = s - hit;
+  const side = e.target === 'high' || e.target === 'legs', pose = s < hit - 0.3 ? 'ready' : s < hit - 0.15 ? 'crouch' : e.target === 'high' ? 'fists' : e.target === 'legs' ? 'crouch' : after > 0.5 ? (e.res === 'caught' ? 'hold' : 'sprawl') : 'dive';
+  // (the dive: launched from where he stands so that his gloves arrive at the ball, then down to the grass; up for a high one)
+  const reach = [d * 14 * 2.6, -11 * 2.6], fall = clamp((after - 0.5) / 0.3, 0, 1), at = [tx - reach[0], ty - reach[1]];
+  const kx = Math.round(side ? 80 : 80 + (at[0] - 80) * go), ky = Math.round(pose === 'fists' ? 104 - Math.sin(clamp((s - (hit - 0.15)) / 0.75, 0, 1) * Math.PI) * 14 : side || s < hit - 0.15 ? 104 : at[1] + (104 - at[1]) * (1 - go) + (104 - at[1]) * fall);
+  const sideOn = pose === 'dive' || pose === 'sprawl' || pose === 'hold'; // (up off the grass with it clutched to his chest, side on)
+  big(scr, pose, kx, ky, sideOn ? d : 1, 2.6, kl, ka, sec, { view: sideOn ? null : 'front', pose: pose === 'ready' ? bob('ready', sec, 0, 1) : undefined });
+  // the ball: from the shooter toward the camera's side of the goal, growing; then held, or away off his hands
+  const f = clamp(s / hit, 0, 1), held = side ? [kx, ky - 30] : pose === 'hold' ? [kx + d * 7, ky - 32] : [kx + reach[0], ky + reach[1]], bx = after < 0 ? 80 + (tx - 80) * f : e.res === 'caught' ? held[0] : tx + d * after * 150, by = after < 0 ? 118 + (ty - 118) * f - Math.sin(Math.PI * f) * 10 : e.res === 'caught' ? held[1] : ty - after * 70;
+  if (after < 0) for (let i = 1; i < 5; i++) { const q = Math.max(0, f - i * 0.05); scr.set(Math.round(80 + (tx - 80) * q), Math.round(118 + (ty - 118) * q - Math.sin(Math.PI * q) * 10), i % 2 ? W : H); } // (its trail)
+  burst(scr, tx, ty, after / 0.3);
+  if (bx > -6 && bx < SW + 6) ball(scr, Math.round(bx), Math.round(by), Math.max(1, Math.round(1 + f * 3)));
+}
+// A foul again, close (a replay), side on and running with them: the man on the ball across the picture with it at his
+// feet, the defender coming in from the other way, then the slide along the grass with the spray off it (or, a poke, the
+// lunge), through the ball and the man's legs, the burst at the contact; the man going over and sprawled, the ball loose.
+function foulReplay(scr, b, s, sec, sd) {
+  const D = b.dur, hit = Math.min(D * 0.55, 1.1), on = kitOf(sd, b.onTeam, b.on ?? 9), by = kitOf(sd, b.team, b.who ?? 4), poke = b.m === 'poke', after = s - hit;
+  closeBack(scr, sec, b.hype, b.cheer, sd, s * 50); speedLines(scr, s, after < 0 ? 70 : 0);
+  const cx = 44 + Math.min(1, s / hit) * 30 + clamp(after / 0.4, 0, 1) * 14, hx = 44 + 30 + 4;
+  // the defender: running in from the right, then the slide (or the lunge) through where the ball is, past the man
+  const start = hit - (poke ? 0.2 : 0.45), tx = s < start ? 176 - (176 - 136) * (s / Math.max(0.01, start)) : s < hit ? 136 + (hx - 136) * ((s - start) / (hit - start)) : hx - (poke ? 4 : 22) * clamp(after / 0.4, 0, 1);
+  const tkeys = poke ? [[0, RUN], [start, 'tap'], [hit + 0.3, 'tap'], [hit + 0.5, 'stand']] : [[0, RUN], [start, 'tackle'], [hit + 0.6, 'tackle'], [hit + 0.8, 'land']];
+  const ckeys = [[0, RUN], [hit, RUN], [hit + 0.06, 'tumble'], [hit + 0.4, 'sprawl']];
+  const bx = after < 0 ? cx + 9 : hx + 9 - after * 110, bh = after < 0 ? 0 : Math.sin(Math.min(1, after / 0.5) * Math.PI) * 18;
+  drawAt(scr, ckeys, s, Math.round(cx), 1, on, sec, { as: 'run' });
+  if (!poke && s > start && s < hit + 0.6) spray(scr, Math.round(tx) - 6, s, -1);
+  drawAt(scr, tkeys, s, Math.round(tx), -1, by, sec, { as: 'run' });
+  burst(scr, hx + 4, FEET - 10, after / 0.3);
+  ball(scr, Math.round(bx), Math.round(FEET - 4 - bh), 3);
+}
 function pensView(scr, b, k, sec, sd) {
   closeBack(scr, sec, b.hype, b.cheer, sd);
   const e = b.e, kt = e.team, gt = 1 - kt, s = k * b.dur, res = b.kind === 'penRes' || b.kind === 'spotRes', strike = res || s > 1.7, fly = res ? 1 : clamp((s - 1.7) / 0.5, 0, 1);
-  // the goal: the net, the posts and the bar
-  scr.rect(34, 40, 93, 52, K); scr.tone(34, 78, 93, 14, -1, (x, y) => (x + y) % 2 === 0); scr.rect(34, 86, 93, 6, S); // (the back of the net, its floor catching some light)
-  for (let y = 42; y < 92; y += 4) scr.rect(35, y, 91, 1, y > 76 ? M : S); for (let x = 37; x < 126; x += 4) scr.rect(x, 41, 1, 51, S);
-  scr.rect(32, 38, 97, 3, W); scr.rect(35, 40, 91, 1, H); scr.rect(32, 38, 3, 55, W); scr.rect(126, 38, 3, 55, W); scr.rect(34, 41, 1, 52, H); scr.rect(128, 41, 1, 52, H); scr.tone(29, 93, 104, 2, 1);
+  goalFront(scr, 34, 40, 92, 52);
   scr.rect(60, 112, 41, 1, W); scr.disc(80, 113, 1, W);
   const side = e.n % 2, [ta, tu] = GL.targetAt(e.target, side), [da, du] = GL.targetAt(e.dive, side);
   const tx = 34 + ta * 92, ty = 40 + tu * 52, dx = 34 + da * 92, dy = 40 + du * 52;
@@ -1091,7 +1168,7 @@ function pensView(scr, b, k, sec, sd) {
   ball(scr, Math.round(out[0]), Math.round(out[1]), 1 + Math.round((1 - fly) * 1.5));
   // the kicker from behind: the run-up, the strike
   const kp = playerOf(sd, kt, e.who), kx = Math.round(strike ? 76 : 54 + Math.min(1, s / 1.6) * 22), ky = 140;
-  big(scr, 'stand', kx, ky, 1, 3, lookOf(sd, kt, e.who), kp.animal, sec, { view: 'back', pose: strike ? F.stand : Math.floor(sec * 8) % 2 ? F.run1 : F.run2, pat: e.who ? sd.pat[kt] : null, accent: sd.accent[kt] });
+  big(scr, 'stand', kx, ky, 1, 3, lookOf(sd, kt, e.who), kp.animal, sec, { view: 'back', pose: strike ? F.stand : F[RUN(sec)], pat: e.who ? sd.pat[kt] : null, accent: sd.accent[kt] });
 }
 
 // ---------- the bar and the cards ----------
@@ -1206,7 +1283,7 @@ function cornerView(scr, b, k, sec, sd) {
   const fx = X(10); scr.rect(fx, 74, 2, 45, W); scr.rect(fx + 2, 74, 1, 45, K); for (let i = 0; i < 8; i++) { const fw = 10 - i + Math.round(wave(sec, 7, i * 0.5) * 1.5); scr.rect(flip > 0 ? fx + 3 : fx - fw, 75 + i, fw, 1, i % 2 ? E : W); }
   // the taker from behind: the run-up, the strike, the follow-through; the ball on the arc, then away into the box
   const run = Math.min(1, s / hit), kx = X(34 + run * 26), kicked = s > hit - 0.05;
-  const pose = s > hit + 0.18 ? F.follow : kicked ? F.strike : s > hit - 0.2 ? F.drop2 : Math.floor(s * 8) % 2 ? F.run1 : F.run2;
+  const pose = s > hit + 0.18 ? F.follow : kicked ? F.strike : s > hit - 0.2 ? F.drop2 : F[RUN(s)];
   const bx = X(66), by = 114, f = clamp((s - hit) / Math.max(0.2, D - hit), 0, 1);
   if (!kicked) { scr.toneEllipse(bx + 1, by + 3, 3, 1, 1); ball(scr, bx, by, 2); }
   big(scr, 'stand', kx, 119, flip, 2.3, lookOf(sd, kt, b.who), playerOf(sd, kt, b.who).animal, sec, { view: 'back', pose, pat: b.who ? sd.pat[kt] : null, accent: sd.accent[kt] });
@@ -1278,7 +1355,9 @@ export function globallStudio(seed) {
     for (let tries = 0; out.length < n && tries < 12; tries++) {
       const a = rng.int(CLUBS.length), b = (a + 1 + rng.int(CLUBS.length - 1)) % CLUBS.length;
       const bc = GL.broadcast(GL.script(rng.int(2 ** 31), [{ p: 0.5, club: a }, { p: 0.5, club: b }]));
-      out.push(...asClips(GL.highlights(bc).slice(0, 2), bc, (cut) => globallChannel(cut, { clubs: [a, b] }, { replay: true })));
+      // (a match's goals, two at most, and one of its bookings, free kicks or corners)
+      const all = GL.highlights(bc), set = all.filter((c) => c.kind !== 'goal'), cs = [...all.filter((c) => c.kind === 'goal').slice(0, 2), ...(set.length ? [set[rng.int(set.length)]] : [])].sort((x, y) => x.t0 - y.t0);
+      out.push(...asClips(cs, bc, (cut) => globallChannel(cut, { clubs: [a, b] }, { replay: true })));
     }
     return out;
   };

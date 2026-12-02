@@ -5,8 +5,9 @@ import * as G from '../js/sport/globall.js';
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
-import { globallChannel, globallStudio, cutTo, F as POSES, movement, SPEEDS, BOX_OUT, restartShape, flown, SPR } from '../js/ui/channels/globall.js';
+import { globallChannel, globallStudio, cutTo, F as POSES, movement, SPEEDS, BOX_OUT, restartShape, flown, SPR, RUN_FRAMES, SPRINT_FRAMES } from '../js/ui/channels/globall.js';
 import { rig, athlete, BUILDS } from '../js/ui/athlete.js';
+import { momentsOf } from '../js/sport/highlights.js';
 import { head3, HEADS3 } from '../js/ui/heads3d.js';
 import { mix } from '../js/ui/pix.js';
 import { CLUBS, KIT_PATTERNS } from '../js/content/clubs.js';
@@ -461,6 +462,29 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
     for (const c of G.highlights(bc)) { shots++; for (let s = c.t0; s < c.t1 && !threw; s += 0.2) { try { hl.draw(scr, s); live.draw(scr2, s); } catch (e) { threw = e.message; } if (!scr.px.every((v) => v >= 0 && v < 6)) threw ||= 'a tone'; }
       hl.draw(scr, c.t0 + 0.1); live.draw(scr2, c.t0 + 0.1); if (scr.px.some((v, i) => v !== scr2.px[i])) differ++; } }
   ok(shots > 0 && !threw && differ === shots, `GB-23 every highlight draws from its own camera, not the main stand's${threw ? ` (${threw})` : ''}`); }
+// GB-3: the run in the close-ups is a whole stride, every pose of each step there (contact, down, passing, up, then
+// the other foot): eight frames, no two the same, and no joint jumping far from one frame to the next
+for (const [what, fr] of [['run', RUN_FRAMES], ['sprint', SPRINT_FRAMES]]) {
+  const step = Math.max(...fr.map((f, i) => Math.max(...POSES[f].map((p, j) => Math.hypot(p[0] - POSES[fr[(i + 1) % fr.length]][j][0], p[1] - POSES[fr[(i + 1) % fr.length]][j][1]))))), kinds = new Set(fr.map((f) => POSES[f].join()));
+  const air = fr.some((f) => Math.max(...[8, 10].map((j) => POSES[f][j][1])) < -1); // (a frame with both feet off the grass)
+  ok(fr.length === 8 && kinds.size === 8 && step <= 9 && air, `GB-3 the ${what} is a stride of eight frames, both feet off the grass in the up (largest step ${step.toFixed(1)})`); }
+// GB-35: replays of more than goals: a save, close up (the dive), and a booking's foul, close up (the slide or the poke)
+{ let saves = 0, saveRp = 0, cards = 0, cardRp = 0, threw = null;
+  for (const seed of [1, 4, 7]) { const bc = G.broadcast(G.simulate(seed)), B = bc.beats, ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H);
+    B.forEach((b, i) => {
+      if (b.kind === 'shot' && (b.e.res === 'caught' || b.e.res === 'parried')) { saves++; const r = B[i + 2]; if (B[i + 1]?.kind === 'settle' && r?.kind === 'saveReplay' && r.replay && r.close === 'save') saveRp++; }
+      if (b.kind === 'card' && b.e) { cards++; const r = B[i + 1]; if (r?.kind === 'foulReplay' && r.replay && r.close === 'foul' && r.who === b.e.by && r.on === b.e.s0.who) cardRp++; }
+      if (b.kind === 'saveReplay' || b.kind === 'foulReplay') for (const k of [0.1, 0.5, 0.9]) { try { ch.draw(scr, b.t + b.dur * k); } catch (e) { threw = e.message; } }
+    }); }
+  ok(saves > 0 && saveRp === saves, `GB-35 every save is shown again close up, the dive (${saveRp} of ${saves})`);
+  ok(cards > 0 && cardRp === cards && !threw, `GB-35 every booking's foul is shown again close up (${cardRp} of ${cards})${threw ? ` ${threw}` : ''}`); }
+// GB-9, HL-2: the highlights have more than goals: bookings, free kicks at a wall and corners, each opening on the pitch
+{ const kinds = new Set(), mk = new Set(); let onPitch = true;
+  for (const seed of [1, 4, 5, 7]) { const bc = G.broadcast(G.simulate(seed)), at = (sec) => bc.beats.findLast((b) => b.t <= sec + 1e-9);
+    for (const c of G.highlights(bc)) { kinds.add(c.kind); if (at(c.t0 + 0.05).scene !== 'pitch') onPitch = false; }
+    for (const m of momentsOf('globall', bc)) mk.add(m.kind); }
+  ok(['goal', 'card', 'freekick', 'corner'].every((k) => kinds.has(k)) && onPitch, `GB-9 the studio's clips: goals, bookings, free kicks and corners, each opening on the pitch (${[...kinds].join(' ')})`);
+  ok(['card', 'freekick', 'corner'].every((k) => mk.has(k) && named(`tv.hl.kind.globall.${k}`)), 'HL-2 bookings, free kicks and corners are moments of a match'); }
 // GS-6: every number is in the tuner, with a hover
 for (const k of Object.keys(T)) ok(named(`tuner.globall.${k}`) && named(`help.tuner.globall.${k}`), `GS-6 ${k} is in the tuner with a hover`);
 
