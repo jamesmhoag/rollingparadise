@@ -2,8 +2,8 @@
 // the tracks of its circuit are in sport/track.js).
 //
 // A race is a run of beats. Every beat each car moves once: +2 cells on open road (less through the corners on worn
-// tyres), +1 on tyres worn out; out of fuel it drives on but loses every challenge. A car with another in reach ahead in
-// its lane attacks it:
+// tyres). Out of fuel or on worn-out tyres it drives on but loses every challenge. A car with another in reach ahead in
+// its lane attacks it (unless boxed in, with nowhere to go but the draft: then it keeps pace in the tow):
 // inside, outside or draft, against the defender's cover inside, cover outside or hold the line.
 //   Defence wrong: the attacker gains a cell on the defender (+2 / +1), coming alongside when it was a cell behind;
 //     from alongside, with nobody ahead in reach, it completes the pass next beat.
@@ -82,6 +82,8 @@ export function simulate(seed, opts = {}) {
   // through a corner an aggressive driver pushes: carries a little more speed (and works its tyres harder for it)
   const push = (i) => 1 + T.cornerPush * (2 * ag(i) - 1);
   // grip: past the fade point a set of tyres loses corner speed, down to fadeMin of it at the end of its life
+  // spent: out of fuel or on worn-out tyres (either, not more for both): it loses every challenge until it has pitted
+  const spent = (i) => fuel[i] <= 0 || tyre[i] <= 0;
   const grip = (i) => { const f = clamp(tyre[i] / full(T.tyreLaps), 0, 1); return f >= T.fade ? 1 : T.fadeMin + (1 - T.fadeMin) * (f / T.fade); };
   // where a car stops in the pit lane: its own box, between the entry and the exit
   // A stop, as the cars drive it: off lane 7 at the road in (PIT_ROAD before the pit lane), slowing to the speed limit;
@@ -244,8 +246,9 @@ export function simulate(seed, opts = {}) {
       saving[i] = cruise ? 1 : 0; chasing[i] = chase ? 1 : 0; agNow[i] = clamp(base(i) + late + (chase ? T.chaseAggr : 0) - (cruise ? T.leadCalm : 0), 0, 1);
     } }
     // who attacks whom (not under caution, nor once the flag is out, nor a worn car)
-    if (!caution && !opts.solo) for (let i = 0; i < n; i++) { if (!onTrack(i) || flagged[i] || fuel[i] <= 0 || tyre[i] <= 0 || forPits(i)) continue; const y = reachAhead(i); // (a car making for the road in races nobody; and nobody races a car that has taken the flag)
-      if (y >= 0 && !flagged[y]) { tgt[i] = y; if (atk[y] < 0 || sd(d[atk[y]], d[y]) > sd(d[i], d[y])) atk[y] = i; } }
+    if (!caution && !opts.solo) for (let i = 0; i < n; i++) { if (!onTrack(i) || flagged[i] || spent(i) || forPits(i)) continue; const y = reachAhead(i); // (a car making for the road in races nobody; and nobody races a car that has taken the flag)
+      // (boxed in, nowhere to go but the draft: no attack; it keeps pace in the tow until a lane opens)
+      if (y >= 0 && !flagged[y] && options(i, y).length > 1) { tgt[i] = y; if (atk[y] < 0 || sd(d[atk[y]], d[y]) > sd(d[i], d[y])) atk[y] = i; } }
     for (let i = 0; i < n; i++) if (tgt[i] >= 0 && atk[tgt[i]] !== i) tgt[i] = -1; // (only the nearest car behind in a lane attacks)
     // a car setting up its next attack sits in the draft: its car ahead is not under attack this beat
     for (let i = 0; i < n; i++) { if (wait[i] > 0) { wait[i]--; if (tgt[i] >= 0) atk[tgt[i]] = -1; } }
@@ -316,7 +319,7 @@ export function simulate(seed, opts = {}) {
           const lean2 = T.aggrEdge * (ag(i) - ag(y)); if (!forced && lean2 && rng.chance(Math.abs(lean2))) read = lean2 < 0;
           read = (read);
         }
-        if (fuel[y] <= 0 && opts2.length > 1) read = false; // (out of fuel: it cannot hold anyone off; every challenge on it is lost)
+        if (spent(y) && opts2.length > 1) read = false; // (out of fuel or on worn-out tyres: it cannot hold anyone off; every challenge on it is lost)
         if (pick !== 'draft') fightWear(i); if (cover !== 'draft') fightWear(y);
         const cc = crashChance(i, y); if (cc > 0 && rng.chance(cc)) { crash([i, y], d[y], 'fight'); if (st[i] === OUT) return out(); }
         const dy = dn[y] - d[y], g = sd(d[i], d[y]);
@@ -349,7 +352,6 @@ export function simulate(seed, opts = {}) {
         let edge = Infinity; for (let x = 0; x <= 3; x += 0.25) if (sectionAt(d[i] + x).width < lane[i]) { edge = d[i] + x - 0.05; break; }
         dn[i] = room(i, ln[i], Math.max(d[i], Math.min(advance(d[i], ln[i], 1), edge))); return out();
       }
-      if (tyre[i] <= 0) { const st2 = Math.sign(lineLane(i) - lane[i]); if (st2 && canTake(i, lane[i] + st2, 2.6)) ln[i] = lane[i] + st2; dn[i] = room(i, ln[i], advance(d[i], ln[i], 1)); return out(); } // (tyres worn out: +1 to the pits, a lane at a time for its line)
       // a wreck sliding ahead in its lane: it makes for a lane clear of it (and brakes for it, room() below, if it cannot)
       const wa = wreckAhead(i, lane[i]); let dodge = null;
       if (wa < 10) for (const l of [lane[i] - 1, lane[i] + 1, lane[i] - 2, lane[i] + 2]) if (l >= 1 && l <= widthAhead(d[i], 3) && wreckAhead(i, l) >= 10) { dodge = l; break; }
@@ -373,11 +375,11 @@ export function simulate(seed, opts = {}) {
       // braking hard wears the tyres (the more aggressive, the more)
       if (!drove[i]) { const v1 = moved / Math.max(1e-6, advance(d[i], ln[i], 1) - d[i]); if (v1 < vel[i] - 0.2) tyre[i] -= (vel[i] - v1) * T.brakeWear * 2 * ag(i); vel[i] = v1; lf[i] = ln[i]; head[i] = 0; }
       else if (fin2[i]) { lf[i] = ln[i]; head[i] = 0; } // (its lane change called off: back in its lane)
-      if (fuel[i] <= 0 || tyre[i] <= 0) wantPit[i] = 1;
+      if (spent(i)) wantPit[i] = 1;
       const p0 = wrap(d[i]), p1 = p0 + moved;
       if (!finish && p0 < ENTRY - 12 && p1 >= ENTRY - 12 && !wantPit[i]) wantPit[i] = decidePit(i) ? 1 : 0; // (decided a little before the road in)
       if (!finish && wantPit[i] && p0 < ENTRY && p1 >= ENTRY && ln[i] >= LANES - (Math.min(fuel[i] / full(T.fuelLaps) * T.fuelLaps, tyre[i] / full(T.tyreLaps) * T.tyreLaps) < 1.1 ? 3 : 2)) { // (off at the road in, from lane 7, or 6 or 5 cutting across; from 4 if it would not make another lap)
-        st[i] = PITTING; phase[i] = 1; crew[i] = T.crewMin + rng.int(T.crewMax - T.crewMin + 1); pitT[i] = crew[i]; stops[i]++;
+        st[i] = PITTING; phase[i] = 1; crew[i] = T.crewMin + rng.int(T.crewMax - T.crewMin + 1) + (spent(i) ? T.crewSpent : 0); pitT[i] = crew[i]; /* (longer for a car come in dry or on worn-out tyres) */ stops[i]++;
         dn[i] = d[i] + (ENTRY - p0); ln[i] = LANES; along[i] = -1; ev('pit', { car: i });
       }
     }

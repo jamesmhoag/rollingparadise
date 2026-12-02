@@ -67,7 +67,7 @@ for (const r of races) {
 // FR-4, FR-5 on the home straight (no corner near: every cell an increment; inside is towards lane 1, Turn 1 being a right)
 {
   const lone = scene([{ d: 87, lane: 4 }]); ok(near(at(lone, 1, 0), 89), 'FR-4 open road: +2');
-  const worn = scene([{ d: 87, lane: 4, tyre: 0 }]); ok(near(at(worn, 1, 0), 88), 'FR-4 tyres worn out: +1');
+  const worn = scene([{ d: 87, lane: 4, tyre: 0 }]); ok(at(worn, 1, 0) - 87 > 1.2, 'FP-2 on worn-out tyres it drives on (no crawl)');
   // the tow: a car a few lengths behind another in its lane, on a straight, gains on it, only up to reach; alone, nothing
   const tow = scene([{ d: 54, lane: 4 }, { d: 50, lane: 4 }, { d: 14, lane: 4 }]);
   ok(near(at(tow, 1, 1) - 50, 2 + T.tow) && near(at(tow, 1, 0) - 54, 2), 'FR-14 the tow: close behind on a straight, a car gains');
@@ -180,10 +180,15 @@ for (const r of races) {
   const dry = scene([{ d: K.PIT.from - K.PIT_ROAD - 1.95, lane: 5, fuel: 0 }], null, 12);
   ok(at(dry, 1, 0) - at(dry, 0, 0) > K.advance(at(dry, 0, 0), 5, 1) - at(dry, 0, 0) + 0.2 && dry.events.some((e) => e.kind === 'pit'), 'FP-2 out of fuel: it drives on (no crawl), and in at the next pit lane');
   { const fight = (fuel) => scene([{ d: 89, lane: 4, fuel }, { d: 88, lane: 4 }], () => ({ pick: 'in', cover: 'in' }), 1).events.find((e) => e.kind === 'attack');
-    ok(fight(T.fuelLaps * K.LAP)?.got === false && fight(0)?.got === true, 'FP-2 out of fuel: every challenge on it is lost, even one it reads'); }
+    ok(fight(T.fuelLaps * K.LAP)?.got === false && fight(0)?.got === true, 'FP-2 out of fuel: every challenge on it is lost, even one it reads');
+    const worn2 = scene([{ d: 89, lane: 4, tyre: 0 }, { d: 88, lane: 4 }], () => ({ pick: 'in', cover: 'in' }), 1).events.find((e) => e.kind === 'attack'), both = scene([{ d: 89, lane: 4, tyre: 0, fuel: 0 }, { d: 88, lane: 4 }], () => ({ pick: 'in', cover: 'in' }), 1).events.find((e) => e.kind === 'attack');
+    ok(worn2?.got === true && both?.got === true, 'FP-2 on worn-out tyres the same; both no worse than one');
+    // boxed in (a car beside it, one ahead): no attack, it keeps pace in the tow
+    const box = scene([{ d: 89, lane: 1 }, { d: 88, lane: 1 }, { d: 88, lane: 2 }], null, 3);
+    ok(!box.events.some((e) => e.kind === 'attack' && e.car === 1) && at(box, 3, 1) - 88 > 3, 'FR-5 boxed in, no attack: it keeps pace until a lane opens'); }
   for (const r of races) {
     const pits = r.events.filter((e) => e.kind === 'pit'), outs = r.events.filter((e) => e.kind === 'pitout');
-    for (const p of pits) { const o = outs.find((x) => x.car === p.car && x.b > p.b); if (o) { let queue = 0; for (let qb = p.b; qb <= o.b; qb++) queue = Math.max(queue, [...Array(r.n).keys()].filter((c) => r.S[qb * r.n + c] === F.PITTING).length); ok(o.b - p.b >= T.crewMin + 2 && o.b - p.b <= o.crew + Math.ceil((K.PIT_ROAD + K.PIT_ROAD_OUT + K.PIT_LEN) / T.pitSpeed) + 4 + Math.max(12, 3 * queue), 'FP-3 a stop: down the road in and the pit lane at the speed limit, 3–5 beats for the crew, out and back on (and any wait: a box taken, a gap in lane 7)'); ok(o.crew >= T.crewMin && o.crew <= T.crewMax, 'FP-3 the crew takes 3–5 beats'); } }
+    for (const p of pits) { const o = outs.find((x) => x.car === p.car && x.b > p.b); if (o) { let queue = 0; for (let qb = p.b; qb <= o.b; qb++) queue = Math.max(queue, [...Array(r.n).keys()].filter((c) => r.S[qb * r.n + c] === F.PITTING).length); ok(o.b - p.b >= T.crewMin + 2 && o.b - p.b <= o.crew + Math.ceil((K.PIT_ROAD + K.PIT_ROAD_OUT + K.PIT_LEN) / T.pitSpeed) + 4 + Math.max(12, 3 * queue), 'FP-3 a stop: down the road in and the pit lane at the speed limit, 3–5 beats for the crew, out and back on (and any wait: a box taken, a gap in lane 7)'); ok(o.crew >= T.crewMin && o.crew <= T.crewMax + T.crewSpent, 'FP-3 the crew takes 5–7 beats (3 more for a car come in spent)'); } }
     const crashed = new Set(r.events.filter((e) => e.kind === 'crash').flatMap((e) => e.cars));
     ok(r.stops.every((s, i) => crashed.has(i) || s >= 3), 'FP-5 every car pits at least three times');
     for (const o of outs) ok(laneAt(r, o.b + 1, o.car) >= Math.min(K.LANES, K.widthAhead(K.PIT.to + K.PIT_ROAD_OUT, 5)) - 1, 'FP-3 rejoining from the road out in the outermost lane that runs on');

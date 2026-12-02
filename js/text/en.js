@@ -3501,6 +3501,8 @@ export default {
   "help.tuner.fastcar.crewMin": "Fewest beats the crew takes. A stop is a beat to stop, the crew, and a beat to rejoin.",
   "tuner.fastcar.crewMax": "Slowest stop (beats)",
   "help.tuner.fastcar.crewMax": "Most beats the crew takes.",
+  "tuner.fastcar.crewSpent": "Stop: dry or worn out (beats)",
+  "help.tuner.fastcar.crewSpent": "Beats more the crew takes for a car that comes in out of fuel or on worn-out tyres.",
   "tuner.fastcar.crashBase": "Crash chance",
   "help.tuner.fastcar.crashBase": "Chance a fight goes wrong, at middling aggression on new tyres, before the factors below.",
   "tuner.fastcar.crashAggr": "Crash: aggression power",
