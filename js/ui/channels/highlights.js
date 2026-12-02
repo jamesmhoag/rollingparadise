@@ -103,6 +103,8 @@ function framer(ch, sport, r) {
   const mid = [Math.round((SW - ww) / 2), Math.round(Math.max(y0, Math.min(y1 - wh, (y0 + y1 - wh) / 2)))], pts = [];
   for (let n = 0; n < 4; n++) {
     const ts = r.slow[0] + ((r.slow[1] - r.slow[0]) * (n + 0.5)) / 4;
+    // (a channel that knows where its ball is: framed on the ball, low in the window so the feet round it are in the middle)
+    const fo = ch.focus?.(ts); if (fo) { pts.push([ts, [Math.round(Math.max(0, Math.min(SW - ww, fo[0] - ww / 2))), Math.round(Math.max(y0, Math.min(y1 - wh, fo[1] - wh * 0.62)))]]); continue; }
     ch.draw(a, ts); ch.draw(b, ts + 0.12);
     // (the moving pixels, counted into an integral image, and the window with the most of them)
     const I = new Int32Array((SW + 1) * (SH + 1)); let moved = 0;
