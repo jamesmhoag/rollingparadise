@@ -142,6 +142,7 @@ How often a shot goes in, by where and how clean the look is, for a middling sho
 | ID | Requirement | Check |
 | --- | --- | --- |
 | DR-12 | A shot goes in by its range and its look, as in the table, moved by the shooter's own shooting from that range, by their wind, and a little down when taken straight off a juke. **A hand in the face costs a lot**, and what it costs depends on the shooter: a great shooter loses about four fifths of what the table takes off, a poor one a fifth more than it. So a contested shot is a bad shot unless a great shooter takes it or the shooter has got clear (a dodge, a step back, a pass to an open player). Layups and dunks are near certain unless fouled or marked; a free throw is about four in five. | Auto · Report |
+| DR-46 | **A set defence contests harder.** A hand in the face costs more with time on the shot clock (the defence is set, the hand there sooner and higher) than with it nearly gone: the table's cost at six seconds, up to 1.8 times it from sixteen (tuner: *A set defence contests harder*). And it costs a long shot most: a three 1.4 times what it costs a shot in the paint, a deep one 1.7 times, a mid-range shot halfway. So a quick contested shot early in the clock is a bad one, a contested deep shot nearly hopeless, and **the pass to an open player is worth more** (a pass nobody is in the way of is liked more, and an outside shot has to be a little better to be taken, DR-43): possessions take a little longer, and more shots miss. | Auto · Report |
 | DR-13 | **Points**: two for a basket, three from behind the arc, one for a free throw. | Auto |
 | DR-14 | **The dunk**: at the rim a player with the hops or the height (hops, and half of every foot over six, over a tuned mark) dunks instead of laying it in when the look is not marked: on a fast break, or off a juke or a run in the paint. | Auto · Report |
 | DR-15 | **A shot with a defender set on it**: the defender jumps straight up with a hand to it. A **block is rare** (about one marked shot in fourteen between two of a height, more for a taller defender with hops): then it is a loose ball (DR-11). A block is **at the hand or on the way up** (DR-45). Otherwise it goes up as a marked shot. A defender still arriving makes it covered, not marked. | Auto |
@@ -190,6 +191,7 @@ How often a shot goes in, by where and how clean the look is, for a middling sho
 | --- | --- | --- |
 | DR-25 | **A shot in the air**: the bigs of both sides go to the paint and fight for the inside place, the small forward crashes or not as their team has them do (DC-3), the point guard gets back; a guard of the defending side may leak out up the court. | Auto · Lab |
 | DR-26 | **A miss** comes off the rim (or the backboard, DB-33) to a place (long shots come off long); it goes to the player who gets to it with the best of place, height, hops and rebounding. The defence, already inside, wins about seven in ten. **An offensive rebound** at the rim is put straight back up (a marked layup, or covered if nobody is on them); further out it is a new possession with 14 on the shot clock. | Auto · Report |
+| DR-47 | **Both sides fight for the rebound.** The offence's bigs go for it as hard as the defence's; the defence's edge for being inside is smaller than it was, so it takes about two in three, not seven in ten. **And a ball can be batted out**: about one miss in eight is knocked out of the scrum off someone's hands and pops out to the perimeter, to whoever is nearest where it goes, of either side, the offence a little more often (its shooters are spaced out there). Theirs, it is a new 14 on the shot clock; the defence's, it goes the other way. Called "Batted out to *Name*". | Auto · Report |
 | DR-27 | **The fast break**: off a defensive rebound, a steal or a pass cut out, a carrier with no defender between them and the basket runs it, and one who sees a teammate clear ahead throws it to them: it ends at the rim, in a dunk for one who can. Getting back is by speed, wind and where each player was. | Auto · Report |
 | DR-28 | A missed last free throw is rebounded as any miss, the defence with the inside places. | Auto |
 
@@ -425,6 +427,12 @@ From your notes on the fifth build:
   made before the player can act on it, then done at once: the catch goes straight into the shot, the pass or the
   move, and the sizing up and the call of a play are shorter (DR-44, DR-2, DR-4).
 
+From your notes on the scoring after it:
+
+- **With the decisions quicker and time on the clock, the contest is tougher**, most of all on deep shots (DR-46).
+- **The offence fights for rebounds**, and balls are batted out to players on the perimeter (DR-47).
+- **More misses, more reason to pass to the open player, a little more time to score** (DR-46, DR-43).
+
 ## Interpretations to confirm
 
 1. **The positions.** Your notes stopped after the point guard. The other four rows of the table are mine.
@@ -484,32 +492,34 @@ From your notes on the fifth build:
 28. **The juke's three kinds** (DB-36) are chosen by position and place, and only change how it looks: the rule is
     the same juke (DR-1). **The bank** (DB-33) is how a shot goes in, not whether.
 29. **"Fast break"** was a team's call; it is now "*Name* on the break" (DB-22).
+30. **How much harder a set defence contests** (DR-46): 1.8 times the table's cost from sixteen seconds on the shot
+    clock, falling to the table's at six; a three 1.4 times a paint shot's cost, a deep one 1.7. With it scoring is
+    back to about 113 a side. Mine, to tune against.
+31. **Batted out** (DR-47): one miss in eight, never a free throw. The defence now takes about 65% of rebounds; the
+    professional game is nearer 75%, so this leans the way your note asked. Say if it should come back.
 
 ## As built: the numbers the report shows
 
-With the tuner's defaults, 300 matches (`npm run report:dribblehoops 300`), both sides together unless said. The fifth
-build's.
+With the tuner's defaults, 300 matches (`npm run report:dribblehoops 300`), both sides together unless said: the fifth
+build with the tougher contest and the fight for rebounds (DR-46, DR-47).
 
-- **Scoring**: 122 points a side on 97 possessions (it was 104 on 87: decisions are quicker, so fewer shots are forced
-  late, and more go in); 205 shots a match, 50% made; 30 free throws at 75%; a basket through a foul about once a match.
-- **The shot clock at the shot** (DR-44): 10 or more on it 58%, 5 to 9 31%, 4 or fewer 11% (it was 14% before the
-  quicker decisions).
-- **Fouled shots by kind** (DR-29): at the rim 6.8 a match (layups 4.8, dunks 2.0), close 3.1, mid-range 0.3, **threes
-  0.25** (one match in four). Fouls 35 a match.
-- **By kind**, tried and made: dunks 34 (93%), layups 28 (52%), close 61 (51%), mid-range 24 (35%), threes 54 (31%),
-  deep 5 (11%). **Bank shots** (DB-33) 38 a match, 52% made.
+- **Scoring**: 113 points a side on 93 possessions (122 on 97 before the tougher contest, 104 on 87 before the fifth
+  build); 201 shots a match, 47% made; 29 free throws at 76%; a basket through a foul about once a match.
+- **By look**, made: a three 38% open, 23% covered, 7% marked; a deep one 15%, 5%, 1%; a mid-range shot 47%, 31%, 16%;
+  a close one 65%, 46%, 21%. Open looks are up (87 a match, from 79) as the ball is passed to them.
+- **The shot clock at the shot** (DR-44): 10 or more on it 51%, 5 to 9 35%, 4 or fewer 14%.
+- **Rebounds**: the defence takes 65% (62 to 34 a match); about 11 misses a match are batted out to the perimeter.
+- **Fouled shots by kind** (DR-29): at the rim 6.8 a match, close 2.7, mid-range 0.3, **threes 0.24**. Fouls 35.
+- **By kind**, tried and made: dunks 36 (92%), layups 29 (47%), close 52 (46%), mid-range 25 (33%), threes 54 (27%),
+  deep 6 (10%). **Bank shots** (DB-33) 37 a match.
 - **After a basket** (DB-35) the referee takes 2.6 seconds on average to get the ball out to the inbounder.
-- **The faceoff**: 291 a match: stripped 10, stopped 8, a few feet 97, by them 32, dodged 37, stayed with 86, fouled 22.
-- **Passes**: 613, about three a possession; 5 cut out, 8 tipped; 54 assists. Blocks 4, charges 2.5.
-- **Rebounds**: the defence takes 69%. **Violations**: the shot clock once in seven matches, eight seconds once in six.
-- **Plays**, called a match and how often the shot off them goes in: the wing's cut 18 (64%), screen 15 (53%), give
-  and go 15 (55%), triangle 12 (51%), loop 10 (39%), reset 7.
-- **By position**, points a match for both sides: point guards 22, shooting guards 52, small forwards 46, power
-  forwards 31, centres 72.
-- **Late**: 2 timeouts a match; a shot at the buzzer to tie or win in 24% of matches, made 30%; overtime in 3%.
-- **The margin**: won by 6 or more 65%, by 12 or more 29%. The home side wins 50%. The Book's calibration
-  (`node tools/calibrate-book.mjs 400 dribblehoops`) was run again for the new rules.
-- **On screen**: 46 minutes (44 to 49).
+- **Passes**: 644, about three and a half a possession; 5 cut out, 8 tipped; 52 assists. Blocks 4, charges 2.6.
+- **By position**, points a match for both sides: point guards 20, shooting guards 45, small forwards 48, power
+  forwards 29, centres 61.
+- **Late**: 2 timeouts a match; a shot at the buzzer to tie or win in 27% of matches, made 20%; overtime in 5%.
+- **The margin**: won by 6 or more 62%, by 12 or more 33%. The home side wins 52%. The Book's calibration was run
+  again for these rules.
+- **On screen**: 45 minutes (43 to 48).
 
 ### How close the scores are
 

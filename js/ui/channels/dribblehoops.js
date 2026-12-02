@@ -253,6 +253,11 @@ function verbs(b, k, sec, at, G) {
       ball = a2 < 1 ? flown(lie, [...fl, 3.6], a2, e.made ? 0.6 : 0.4) : a2 < 1.25 ? hand : a2 < 1.9 ? flown(hand, [rf[0], rf[1], 4], (a2 - 1.25) / 0.65, 1) : REF;
       if (a2 > 1.6) ref = { mv: 'stand', arms: 'catch', face: p0 };
     }
+  } else if (e.act === 'reb' && e.bat) { // DR-47 hands up from both sides, and it is batted out of the scrum to the perimeter
+    const rim = rimOf(off), [bt, bi] = e.bat, tp = at(bt, bi), hit = [...toward(tp, rim, 0.6), 11.3], got = end(e.team, e.slot);
+    if (!(bt === e.team && bi === e.slot)) set(bt, bi, { mv: 'tip', u: clamp(k / 0.5, 0, 1), face: rim });
+    set(e.team, e.slot, k > 0.72 ? { mv: 'catch', face: hit } : { mv: 'run' });
+    ball = k < 0.3 ? flown(offRim(rim), hit, k / 0.3, 0.6) : k < 0.85 ? flown(hit, [...toward(got, hit, 1), 4.2], (k - 0.3) / 0.55, 2.2) : has(e.team, e.slot);
   } else if (e.act === 'reb') {
     const rim = rimOf(off), got = mid(start(e.team, e.slot), end(e.team, e.slot), 0.55);
     set(e.team, e.slot, { mv: 'rebound', u: k, face: rim });

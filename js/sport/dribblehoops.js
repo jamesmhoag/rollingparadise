@@ -190,7 +190,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // DR-12: how often a shot goes in
   const pMake = (k, i, kind, look, juke = false) => {
     const p = pl(k, i), skill = kind === 'three' || kind === 'deep' ? p.three : kind === 'mid' ? p.mid : p.close, soft = kind === 'dunk' || kind === 'layup' ? 0.4 : 1;
-    const open = TABLE[kind][0], cost = (open - TABLE[kind][LOOKS.indexOf(look)]) * clamp(1 + T.contest * (0.72 - skill), 0.4, 1.6);
+    // DR-46: a set defence contests harder: with time on the shot clock the hand is there sooner and higher, and it costs
+    // a long shot most (a deep one more than a three)
+    const set = P ? clamp((Math.min(P.sc, left()) - T.setFrom) / T.setSpan, 0, 1) : 0, far = kind === 'deep' ? T.deepContest : kind === 'three' ? T.threeContest : kind === 'mid' ? 1 + (T.threeContest - 1) * 0.5 : 1;
+    const open = TABLE[kind][0], cost = (open - TABLE[kind][LOOKS.indexOf(look)]) * clamp(1 + T.contest * (0.72 - skill), 0.4, 1.6) * (1 + T.setContest * set) * far;
     return clamp(open - cost + T.skill * soft * (skill - 0.6) - T.tiredShot * tired(k, i) - (juke ? T.jukeShot : 0) + T.edge * (s[k] - s[1 - k]) * 0.5, 0.02, 0.99);
   };
   const evOf = (i, look, juke) => { const k = P.off, kind = kindAt(k, i, look); return rangeOf(pos[k][i], k, q) === 'heave' ? 0.05 : (kind === 'three' || kind === 'deep' ? 3 : 2) * pMake(k, i, kind, look, juke); };
@@ -317,7 +320,19 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   function rebound(kind) {
     const k = P.off, d = 1 - k, hp = hoop(k), dr = dirOf(k, q), far = kind === 'three' || kind === 'deep' ? 13 : kind === 'ft' ? 6 : 8;
     const land = inCourt([hp[0] - dr * span(1.5, far), WID / 2 + span(-1, 1) * far * 0.8]);
-    const [tm, i] = rng.weighted(ALL, ([a, b]) => { const p = pl(a, b); return (0.3 + p.reb) * (0.6 + (p.ft - 6) * 0.5 + p.hops * 0.3) * Math.exp(-dist(pos[a][b], land) / T.rebReach) * (a === d ? T.boxOut * (kind === 'ft' ? 1.5 : 1) : 1) * (1 - 0.3 * tired(a, b)); });
+    const fight = ([a, b]) => { const p = pl(a, b); return (0.3 + p.reb) * (0.6 + (p.ft - 6) * 0.5 + p.hops * 0.3) * Math.exp(-dist(pos[a][b], land) / T.rebReach) * (a === d ? T.boxOut * (kind === 'ft' ? 1.5 : 1) : 1) * (1 - 0.3 * tired(a, b)); };
+    // DR-47: the offence goes for it too: hands go up from both sides, and now and then it is batted out of the scrum, off
+    // someone's hands, to whoever is out on the perimeter (either side, by who is nearest where it pops to)
+    if (kind !== 'ft' && rng.chance(T.batOut)) {
+      const [bt, bi] = rng.weighted(ALL, fight), a = span(-1.25, 1.25), r = span(15, 23), spot = inCourt([hp[0] - dr * Math.cos(a) * r, WID / 2 + Math.sin(a) * r]);
+      const [tm, i] = rng.weighted(ALL, ([x, y]) => 1 / (dist(pos[x][y], spot) + 2) ** 3 * (x === k ? T.batOff : 1));
+      const e = push('reb', { team: tm, slot: i, offb: tm === k, land: spot.map(Math.round), bat: [bt, bi] });
+      go[tm][i] = spot; advance(1.2); clearGo(); fin(e, 1.2);
+      if (tm === k) { P.c = i; P.mk = -1; P.sc = T.orebClock; P.drive = false; P.tri = 0; P.play = null; P.moment = 0; P.hot = null; P.dead = false; P.putback = false; P.back = false; }
+      else turn(d, i);
+      return;
+    }
+    const [tm, i] = rng.weighted(ALL, fight);
     const e = push('reb', { team: tm, slot: i, offb: tm === k, land: land.map(Math.round) });
     go[tm][i] = land; advance(0.8); clearGo(); fin(e, 0.8);
     if (tm === k) { P.c = i; P.mk = -1; P.sc = T.orebClock; P.drive = false; P.tri = 0; P.play = null; P.moment = 0; P.hot = null; P.dead = false; P.putback = dist(pos[k][i], hp) <= 6.5; P.back = false; }
@@ -794,7 +809,7 @@ export function broadcast(m) {
       else if (e.res === 'ok' && E[i - 1]?.act === 'cut' && E[i - 1].free && E[i - 1].who === e.to && !E[i - 1].loop && !E[i - 1].wing) o.call = { key: 'tv.dh.call.back', team: e.off, who: id(e, e.off, e.to) }; // (the give and go: the cutter gets it back)
     } else if (e.act === 'cut') { const kind = e.loop ? 'loop' : e.wing ? 'wing' : 'givego'; o.call = { key: CUT_CALL[kind], team: e.off, who: id(e, e.off, e.who) }; }
     else if (e.act === 'screen') o.call = { key: 'tv.dh.call.screen', team: e.off, who: id(e, e.off, e.scr) };
-    else if (e.act === 'reb') { o.call = { key: e.offb ? 'tv.dh.call.oreb' : 'tv.dh.call.reb', team: e.team, who: id(e, e.team, e.slot) }; o.hype = 0.4; }
+    else if (e.act === 'reb') { o.call = { key: e.bat ? 'tv.dh.call.batted' : e.offb ? 'tv.dh.call.oreb' : 'tv.dh.call.reb', team: e.team, who: id(e, e.team, e.slot) }; o.hype = e.bat ? 0.5 : 0.4; }
     else if (e.act === 'shot') {
       const who = id(e, e.off, e.who), made = e.res === 'make' || e.res === 'and1';
       o.call = e.res === 'block' ? { key: 'tv.dh.call.block', team: d, who: id(e, d, e.by) } : e.res === 'charge' || e.res === 'foul' ? call

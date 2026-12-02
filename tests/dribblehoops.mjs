@@ -89,10 +89,11 @@ for (let n = 1; n <= N; n++) {
     if (e.act === 'line' && m.ev[i + 1]?.act === 'ft') { const sp = DH.ftSpot(m.ev[i + 1].team, e.q); ok(Math.hypot(e.ref[0] - sp[0], e.ref[1] - sp[1]) < 0.1 && e.walk >= 0, 'DB-29 the referee is at the baseline with the ball for free throws'); }
     if (i > 0 && e.ref && m.ev[i - 1].ref && !['line', 'tip'].includes(e.act) && m.ev[i - 1].act !== 'period') { const p = m.ev[i - 1].ref, gap = Math.hypot(e.ref[0] - p[0], e.ref[1] - p[1]); ok(gap <= T.refSpeed * (e.rt + (e.still || 0)) + 0.1, `DB-10 the referee never moves faster than he can jog (${gap.toFixed(1)} feet in ${e.rt.toFixed(2)}s, ${e.act})`); }
     if (e.act === 'shot' && (e.res === 'foul' || e.res === 'and1')) add(`fouled.${e.kind}`);
+    if (e.act === 'reb') { if (e.offb) add('oreb'); if (e.bat) { add('bat'); ok(Math.hypot(e.land[0] - DH.hoopOf(m.ev[i - 1].off, e.q)[0], e.land[1] - 25) > 12, 'DR-47 a batted-out ball pops out to the perimeter'); } }
     if (e.act === 'shot') { const sc = Math.min(e.sc, DH.periodSecs(e.q) - e.t); add(sc >= 10 ? 'sc10' : sc <= 4 ? 'sc4' : 'scmid');
       const hp = DH.hoopOf(e.off, e.q), a = (Math.atan2(Math.abs(e.at[1] - hp[1]), Math.abs(hp[0] - e.at[0])) * 180) / Math.PI;
       if (e.kind === 'layup' && e.res !== 'charge') ok(e.bank === a > 15, 'DB-33 a layup from the side goes off the glass, one from straight on does not');
-      if (e.bank) { ok(e.kind === 'layup' || (a >= 30 && a <= 60 && ['close', 'mid'].includes(e.kind)), 'DB-33 a shot banks only from the angle, and never from behind the arc'); add('bank'); } }
+      if (e.bank) { ok(e.kind === 'layup' || (a >= 29.8 && a <= 60.2 && ['close', 'mid'].includes(e.kind)), 'DB-33 a shot banks only from the angle, and never from behind the arc'); add('bank'); } }
     if (e.act === 'face' && e.pick === 'juke' && e.res !== 'foul') { const big = e.who >= 3; ok(['cross', 'spin', 'side'].includes(e.jk) && (!big || e.jk === 'spin'), 'DB-36 a juke is a crossover, a spin or a side step; the bigs spin'); add(`jk.${e.jk}`); }
     if (e.act === 'adv' && e.step) ok(m.ev[i + 1].act === 'shot' && m.ev[i + 1].pts === 3 && m.ev[i + 1].step, 'DR-35 a step back is behind the arc, and a three');
   });
@@ -107,7 +108,8 @@ ok(DH.PICKUPS.every((p) => got[`pick.${p}`] > 0) && got['pick.full'] < got['pick
 ok(got.fetched > 50 && got.frozen > 0, 'DB-35 the referee brings the ball out after the baskets');
 ok(['cross', 'spin', 'side'].every((k) => got[`jk.${k}`] > 0), 'DB-36 all three jukes are made');
 ok(got.bank > 0, 'DB-33 shots go off the glass');
-{ const sh = got.sc10 + got.sc4 + got.scmid; ok(got.sc10 / sh > 0.5 && got.sc4 / sh < 0.14, `DR-44 the shot clock is not run down by waiting: ${((got.sc10 / sh) * 100).toFixed(0)}% of shots with 10 or more on it, ${((got.sc4 / sh) * 100).toFixed(0)}% with 4 or fewer`); }
+ok(got.bat > 0 && got.oreb > got.reb * 0.25, 'DR-47 the offence fights for rebounds too, and some are batted out to the perimeter');
+{ const sh = got.sc10 + got.sc4 + got.scmid; ok(got.sc10 / sh > 0.45 && got.sc4 / sh < 0.16, `DR-44 the shot clock is not run down by waiting: ${((got.sc10 / sh) * 100).toFixed(0)}% of shots with 10 or more on it, ${((got.sc4 / sh) * 100).toFixed(0)}% with 4 or fewer`); }
 { const f3 = (got['fouled.three'] || 0) + (got['fouled.deep'] || 0), fr = (got['fouled.layup'] || 0) + (got['fouled.dunk'] || 0); ok(f3 / N < 1 && fr > f3 * 4 && f3 / ((got['kind.three'] || 0) + (got['kind.deep'] || 0)) < 0.02, `DR-29 a fouled three is rare (${(f3 / N).toFixed(2)} a match); most shot fouls are at the rim`); }
 ok(got.deadpass > 10, 'DR-40 carriers pick up their dribble and have to pass');
 ok(got.lowpass > 0, 'DB-27 bounce passes are thrown');

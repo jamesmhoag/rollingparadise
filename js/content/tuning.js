@@ -552,7 +552,7 @@ export const TUNING = {
     rush: 6, // with this little on the clock, whoever has it shoots
     passMargin: 0.15, // how much better a teammate's shot has to be to pass to it
     hurryAt: 12, // from this much on the shot clock down to the rush, a pass has to be more and more clearly better than the shot in hand (seconds)
-    hurryMargin: 0.3, // … how much better, at the rush (points a shot)
+    hurryMargin: 0.5, // … how much better, at the rush (points a shot)
     passHold: 0.12, // seconds a pass takes over its flight: the throw and the catch (the pass was picked before it could be made)
     stepBack: 4, // how far inside the arc an open shooter will step back from (feet)
     cut: 0.025, // chance a pass is cut out, for each defender on its line
@@ -575,12 +575,19 @@ export const TUNING = {
     lane: 3, // feet from a pass's line a defender between the two is in its way (one who is not cannot cut it out)
     markLane: 0.7, // how nearly a pass must go past the marker for raised hands to be in its way (the cosine of the angle)
     pastMark: 0.6, // how much less a carrier likes a pass that has to go past their marker to a player who is not open
-    clearPass: 0.12, // how much more a carrier likes a pass nobody is in the way of (points a shot)
+    clearPass: 0.2, // how much more a carrier likes a pass nobody is in the way of (points a shot)
     cycle: 0.6, // how much more a marked carrier passes when a pass is clear
     swing: 2.2, // how much more a defender off the ball is late after a pass than at any other moment (more for a long one)
     cycleSecs: 3, // seconds in which a second pass counts as the ball being moved (each makes the defence later, up to three)
-    outside: 0.18, // how much better a shot from outside the paint has to be before it is taken
+    outside: 0.25, // how much better a shot from outside the paint has to be before it is taken
     contest: 1, // how much less a defender's hand costs a great shooter, and more a poor one
+    setContest: 0.8, // how much more a hand costs with the defence set (time on the shot clock), against with the clock nearly gone
+    setFrom: 6, // … no more than the table's cost with this little on the shot clock (seconds)
+    setSpan: 10, // … and the full extra from this many seconds more
+    threeContest: 1.4, // how much more a hand costs a three than a shot in the paint (a mid-range shot: halfway)
+    deepContest: 1.7, // … a deep one
+    batOut: 0.12, // chance a missed shot is batted out of the scrum to the perimeter instead of being rebounded
+    batOff: 1.3, // … how much the offence's spacing makes it theirs (the perimeter is where its shooters stand)
     jukeShot: 0.03, // how much worse a shot is straight off a juke
     dunkNeed: 1, // the hops and height it takes to dunk (hops, and half of every foot over six)
     block: 0.07, // chance a marked shot is blocked, between two of a height
@@ -615,7 +622,7 @@ export const TUNING = {
     stopLast: 120, // in the last this many seconds of the match (and of an overtime), the clock stops after a basket until the throw-in is touched
     ftBack: 1.3, // seconds the ball takes to come back to the referee between free throws
     rebReach: 5, // how fast a rebounder's chance falls off with distance (feet)
-    boxOut: 1.9, // the defence's edge on a rebound, being inside
+    boxOut: 1.7, // the defence's edge on a rebound, being inside
     leak: 0.25, // chance a guard of the defending side leaks out as a shot goes up
     foulMark: 0.03, // chance of a foul on a faceoff
     foulShot: 0.12, // … on a marked shot
