@@ -70,6 +70,25 @@ export function draftEl(run, legs, { parlay, stake, price, place, clear, why }) 
     h('div', { class: 'tk-foot' }, h('b', { class: 'num gold-t', text: cents(cost) }), h('span', { class: 'dim', text: tx('book.tk.pays', { pay: cents(pays) }) }), why ? h('small', { class: 'warn-t', text: why }) : null,
       btn(tx('book.draft.place'), place, () => tx(parlay ? 'book.draft.place.parlay' : 'book.draft.place.tip'), `small go${why ? ' off' : ''}`), btn(tx('floor.slip-clear'), clear, null, 'small')));
 }
+// A parlay as it is drawn up (BK-9): its legs linked game to game, the price climbing as each link goes on: each game a
+// link with its bet and price, the running price after it, a bar that grows with it. → the chain, and each game's
+// place on it (key → { n, label }) for its board to wear
+export function parlayChain(run, legs) {
+  const games = [], at = new Map();
+  for (const l of legs) { if (!at.has(l.key)) { at.set(l.key, games.length); games.push([]); } games[at.get(l.key)].push(l); }
+  const marks = new Map(), links = []; let back = 1, n = 0;
+  games.forEach((gl, k) => {
+    const ev = R.eventOf(run, gl[0].key), pays = gl.map((l) => R.priceOf(ev.field[l.pick], l.market).pay);
+    back *= 1 + Math.max(...pays); n += gl.length;
+    const so = k === games.length - 1 ? R.parlayPrice(run, legs) : { pay: back * Math.pow(1 - (D.TUNING.book.parlayVig ?? 0.05), Math.max(0, n - 1)) - 1 };
+    const x = `×${(1 + so.pay).toFixed(1)}`, lift = Math.min(1, Math.log(1 + so.pay) / Math.log(40));
+    marks.set(gl[0].key, { n: k + 1, label: x });
+    if (k) links.push(h('span', { class: 'pl-link', text: '⛓' }));
+    links.push(h('div', { class: 'pl-node' }, h('div', { class: 'pl-bar', style: { height: `${Math.round(10 + lift * 34)}px` } }), h('small', { class: 'pl-game', text: sportOf(ev.sport).name }),
+      ...gl.map((l) => h('span', { class: 'pl-bet', text: `${R.betName(ev, l)} ${R.priceOf(ev.field[l.pick], l.market).label}` })), h('b', { class: 'pl-x num gold-t', text: x })));
+  });
+  return { el: h('div', { class: 'parlay-chain' }, ...links), marks };
+}
 // Hold a TV up close (WV-3): click it and it lifts toward you, filling three quarters of the window's height (kept 4:3);
 // click again, right-click or press Escape and it goes back to its place. It plays on through the lift.
 let held = null;

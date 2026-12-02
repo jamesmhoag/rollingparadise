@@ -2,7 +2,7 @@
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
 import { devShopRow } from './dev.js';
-import { follow, finishIfOver, startAtFor, ticketEl, draftEl, liftable, loungeScreens } from './bookui.js';
+import { follow, finishIfOver, startAtFor, ticketEl, draftEl, parlayChain, liftable, loungeScreens } from './bookui.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
 import { openPack } from './foilpack.js';
@@ -346,7 +346,8 @@ function bookPanel() {
   const ticketTip = (ev, i, m) => { const x = ev.field[i], pr = R.priceOf(x, m); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx(parlay ? 'book.pick.parlay.tip' : 'floor.a-winning-ticket-slip', { name: R.betName(ev, { pick: i, market: m }), label: pr.label, stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))), n: R.legsAGame() }); };
   const rows = B.events.map((ev) => { const sp = D.SPORTS.find((s) => s.id === ev.sport); const status = h('small', { class: 'dim fade-t' }), draft = h('div', { class: 'book-draft' }), stub = h('div', { class: 'book-stub' });
     const set = liftable(tv({ label: R.eventName(ev, sp) })), board = oddsBoard(ev, sp, (i, m) => pick(ev, i, m), (i, m) => ticketTip(ev, i, m)); sets.set(ev.key, set);
-    return { ev, sp, set, status, board, draft, stub, el: h('div', { class: 'book-slot' }, set.el, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: R.eventName(ev, sp) }), h('small', { class: 'dim', text: `“${R.eventLine(ev, sp)}”` })), status), draft, board.el, stub) }; });
+    const badge = h('div', { class: 'book-badge' });
+    return { ev, sp, set, status, board, draft, stub, badge, el: h('div', { class: 'book-slot' }, set.el, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: R.eventName(ev, sp) }), h('small', { class: 'dim', text: `“${R.eventLine(ev, sp)}”` })), status), badge, draft, board.el, stub) }; });
   // your tickets, along the top (TK-3): every one in the wallet's fold, from this floor or any before it
   const fold = h('div', { class: 'book-fold' }), parBar = h('div', { class: 'book-parlay' });
   const modeBtns = h('div', { class: 'row seg' });
@@ -362,15 +363,24 @@ function bookPanel() {
     put(modeBtns, String(parlay), () => [btn(tx('book.mode.plain'), () => { parlay = false; par = []; render(); }, () => tx('book.mode.plain.tip', { n: R.legsAGame() }), `small${parlay ? '' : ' on'}`),
       btn(tx('book.mode.parlay'), () => { parlay = true; drafts.clear(); render(); }, () => tx('book.mode.parlay.tip', { n: R.ticketCap(run), legs: R.legsAGame() }), `small${parlay ? ' on' : ''}`)]);
     if (parlay && par.length) { const slip = { parlay: true, stake, legs: par.map((l) => ({ ...l })) }, c = R.slipCheck(run, slip);
-      put(parBar, `${stake}|${run.purse}|${JSON.stringify(par)}|${c.why}`, () => [draftEl(run, par, { parlay: true, stake, price: R.parlayPrice(run, par), why: whyText(c), place: () => place(slip, () => { par = []; }), clear: () => { par = []; render(); } })]); }
+      put(parBar, `${stake}|${run.purse}|${JSON.stringify(par)}|${c.why}`, () => [parlayChain(run, par).el, draftEl(run, par, { parlay: true, stake, price: R.parlayPrice(run, par), why: whyText(c), place: () => place(slip, () => { par = []; }), clear: () => { par = []; render(); } })]); }
     else put(parBar, '', () => []);
+    const chain = parlay && par.length ? parlayChain(run, par) : { marks: new Map() };
+    // why a game cannot join the parlay being drawn up (its sport already ticketed, the wallet's games used up …), or ''
+    const parlayShut = (ev) => { const x = ev.field.findIndex((f) => !R.priceOf(f, 'win').off); if (x < 0) return tx('book.why.off');
+      const c = R.slipCheck(run, { parlay: true, stake, legs: [...par.map((l) => ({ ...l })), { key: ev.key, pick: x, market: 'win', stake }] });
+      return c.ok || ['book.why.parlay1', 'book.why.short', 'book.why.min'].includes(c.why) ? '' : whyText(c); };
     for (const r of rows) {
       const { ev, status, set, sp, board, draft, stub } = r, mine = R.ticketsOf(ev), legs = parlay ? par.filter((l) => l.key === ev.key) : draftOf(ev);
       finishIfOver(run, ev, r.ch);
       // the board: there until a ticket goes on the game (TK-4), dim with nothing picked; the picks on the draft marked
       board.el.style.display = ev.bet ? 'none' : ''; board.el.classList.toggle('idle', !legs.length);
+      // (drawing up a parlay: a game it cannot take is shut, saying why; one on it is linked, its place on the chain)
+      const shut = parlay && !ev.bet && !legs.length ? parlayShut(ev) : '', link = parlay && legs.length ? chain.marks.get(ev.key) : null;
+      board.el.classList.toggle('locked', !!shut); r.el.classList.toggle('linked', !!link);
+      put(r.badge, `${shut}|${link?.n}|${link?.label}`, () => (shut ? [h('small', { class: 'dim', text: shut })] : link ? [h('span', { class: 'pl-badge', text: tx('book.parlay.link', { n: link.n, x: link.label }) })] : []));
       for (const c of board.cells) { const picked = legs.some((l) => l.pick === c.i && l.market === c.m);
-        c.b.classList.toggle('picked', picked); c.b.classList.toggle('off', !picked && (c.off || run.purse < B.min)); c.row.classList.toggle('mine', legs.some((l) => l.pick === c.i)); }
+        c.b.classList.toggle('picked', picked); c.b.classList.toggle('off', !picked && (c.off || run.purse < B.min)); c.row.classList.toggle('mine', c.prop ? legs.some((l) => l.market === c.m) : legs.some((l) => l.pick === c.i && !String(l.market).startsWith('prop:'))); }
       // above it, the ticket being drawn up (a plain one; a parlay's legs are drawn here too, its whole along the top)
       if (!ev.bet && legs.length && !parlay) { const slip = { legs: legs.map((l) => ({ ...l })) }, c = R.slipCheck(run, slip);
         put(draft, `p|${run.purse}|${JSON.stringify(legs)}|${c.why}`, () => [draftEl(run, legs, { parlay: false, why: whyText(c), place: () => place(slip, () => drafts.delete(ev.key)), clear: () => { drafts.delete(ev.key); render(); } })]); }
@@ -405,7 +415,21 @@ function oddsBoard(ev, sp, onPick, tipFor) {
     for (const m of markets) { const pr = R.priceOf(x, m), b = guided(btn(pr.off ? '—' : pr.cell ?? pr.label, () => onPick(i, m), () => tipFor(i, m), `small odd${pr.off ? ' none' : ''}`), 'btn:bet'); cells.push({ i, m, b, off: pr.off, row: tr }); tr.append(h('td', {}, b)); }
     return tr;
   });
-  return { el: h('div', { class: `odds-wrap${ev.field.length > 8 ? ' long' : ''}` }, h('table', { class: 'odds' }, h('thead', {}, head), h('tbody', {}, ...body))), cells };
+  const lines = h('div', { class: `odds-wrap${ev.field.length > 8 ? ' long' : ''}` }, h('table', { class: 'odds' }, h('thead', {}, head), h('tbody', {}, ...body)));
+  // the props (BK-12), a tier each: T2 the game's and each side's counts, T3 a player's; each a line, over or under
+  const props = R.propsOn(ev.sport) ? ev.props || [] : [];
+  if (!props.length) return { el: h('div', { class: 'odds-board' }, lines), cells };
+  const tier = (n) => {
+    const trs = props.filter((p) => p.tier === n).map((p) => { const m = `prop:${p.id}`, tr = h('tr', {}, h('td', { class: 'runner', text: R.propWhat(ev, p) }), h('td', { class: 'pl-line num', text: String(p.line) }));
+      for (const i of [0, 1]) { const pr = R.priceOf(ev.field[i], m), b = guided(btn(pr.off ? '—' : `${tx(i ? 'book.prop.under' : 'book.prop.over')} ${pr.label}`, () => onPick(i, m), () => tipFor(i, m), `small odd${pr.off ? ' none' : ''}`), 'btn:bet'); cells.push({ i, m, b, off: pr.off, row: tr, prop: true }); tr.append(h('td', {}, b)); }
+      return tr; });
+    return h('div', { class: 'odds-wrap' }, h('table', { class: 'odds proptab' }, h('thead', {}, h('tr', {}, h('th', { class: 'runner', text: tx(`book.tier.${n}.head`) }), h('th', { text: tx('book.prop.line') }), h('th', { text: tx('book.prop.over') }), h('th', { text: tx('book.prop.under') }))), h('tbody', {}, ...trs)));
+  };
+  const panes = [lines, tier(2), tier(3)], tabs = h('div', { class: 'row seg tier-tabs' });
+  const show = (k) => { panes.forEach((p, j) => { p.style.display = j === k ? '' : 'none'; }); [...tabs.children].forEach((b, j) => b.classList.toggle('on', j === k)); };
+  tabs.append(...[1, 2, 3].map((n, k) => btn(tx(`book.tier.${n}`), () => show(k), () => tx(`book.tier.${n}.tip`), 'small')));
+  show(0);
+  return { el: h('div', { class: 'odds-board' }, tabs, ...panes), cells };
 }
 
 // a pet name for one of your dice: a field that names it as you type (empty: no pet name, it goes by what it is)

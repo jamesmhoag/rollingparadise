@@ -92,16 +92,16 @@ export function kickballStats(m) {
 // ---------- DribbleHoops (ST-2, MV-2) ----------
 export function hoopsStats(m) {
   const run = m.ev ? m : DH.simulate(m.seed, m.s, m.teams, true), E = run.ev, teams = m.teams || [0, 1];
-  const P = [0, 1].map((t) => (run.players?.[t] || []).map((x) => ({ pts: x.pts || 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0 })));
+  const P = [0, 1].map((t) => (run.players?.[t] || []).map((x) => ({ pts: x.pts || 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0 })));
   const fg = [[0, 0], [0, 0]], three = [[0, 0], [0, 0]], ft = [[0, 0], [0, 0]], reb = [0, 0], stl = [0, 0], tov = [0, 0], from3 = [0, 0];
   let lastPass = null, lead = 0, changes = 0, big = [0, 0];
-  const at = (t, w) => P[t]?.[w] || (P[t][w] = { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0 });
+  const at = (t, w) => P[t]?.[w] || (P[t][w] = { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0 });
   for (const e of E) {
     const t = e.off;
     if (e.act === 'pass' && e.res === 'ok') lastPass = { t, who: e.who, to: e.to };
     if (e.act === 'shot' && (t === 0 || t === 1) && e.res !== 'foul') {
       const made = e.res === 'make' || e.res === 'and1', p = at(t, e.who); fg[t][1]++; p.fga++; if (made) { fg[t][0]++; p.fgm++; }
-      if (e.kind === 'three') { three[t][1]++; if (made) { three[t][0]++; from3[t] += 3; } }
+      if (e.kind === 'three') { three[t][1]++; if (made) { three[t][0]++; from3[t] += 3; p.tpm++; } }
       if (made && lastPass && lastPass.t === t && lastPass.to === e.who) at(t, lastPass.who).ast++;
       if (e.res === 'block' && e.by >= 0) at(1 - t, e.by).blk++;
       lastPass = null;
@@ -119,7 +119,7 @@ export function hoopsStats(m) {
   const sqd = (t) => HOOPS[teams[t] % HOOPS.length]?.squad || [];
   const notes = []; if (best) { const tens = ['pts', 'reb', 'ast', 'stl', 'blk'].filter((k) => best.p[k] >= 10).length; if (tens >= 3) notes.push('Triple-double'); else if (tens === 2) notes.push('Double-double'); if (best.p.pts >= 30) notes.push(`${best.p.pts}-point night`); if (best.p.ast >= 10) notes.push(`${best.p.ast} assists`); }
   const mvp = best && { side: best.t, name: sqd(best.t)[best.w]?.name || `#${best.w + 1}`, sub: HOOPS[teams[best.t] % HOOPS.length]?.name, line: [['Points', best.p.pts], ['Rebounds', best.p.reb], ['Assists', best.p.ast], ['Steals', best.p.stl], ['FG', `${best.p.fgm}-${best.p.fga}`]], notes };
-  const players = [0, 1].map((t) => P[t].map((p, w) => (p ? { name: sqd(t)[w]?.name || `#${w + 1}`, num: sqd(t)[w]?.num, line: { pts: p.pts, reb: p.reb, ast: p.ast, stl: p.stl } } : null)).filter(Boolean));
+  const players = [0, 1].map((t) => P[t].map((p, w) => (p ? { name: sqd(t)[w]?.name || `#${w + 1}`, num: sqd(t)[w]?.num, line: { pts: p.pts, reb: p.reb, ast: p.ast, stl: p.stl, tpm: p.tpm } } : null)).filter(Boolean));
   return { rows, mvp, players };
 }
 
