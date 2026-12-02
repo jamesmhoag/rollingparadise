@@ -54,7 +54,7 @@ const man = (sd, team, id) => KB.playerOf(sd.ix[team], id);
 const kit = (sd, team, id) => ({ look: sd.look[team], pat: sd.pat[team], accent: sd.accent[team], animal: man(sd, team, id).animal, build: 'kickball' });
 const official = (animal) => ({ look: REF, animal, build: 'kickball' });
 // who plays a position for the side in the field, with this roller on the strip
-const idOf = (pos, rl) => (pos === 'R' ? rl : ORDER.indexOf(pos));
+const idOf = (pos, rl, tm) => (pos === 'R' ? rl : tm.squad.findIndex((x) => x.pos === pos)); // (tm: the side's team: each fields its order its own way)
 const short = (s) => String(s).toUpperCase().slice(0, 18);
 function callText(call, sd) {
   if (!call) return '';
@@ -108,7 +108,7 @@ function rollView(scr, b, sec, sd, cast, o) {
   rollBack(scr, sec, b.hype, b.cheer);
   if (o.deck !== false) drawAt(scr, BOUNCE, sec + 0.4, 147, -1, kit(sd, kt, o.deck ?? (b.slot + 1) % 9), sec, { scale: 1, y: 68, big: 1 });
   drawAt(scr, o.ump ?? UMP[b.ump] ?? 'stand', sec, PLATE[0] - side * 6, b.ump === 'ball4' ? -1 : 1, official(cast.ump), sec, { scale: 1.15, y: PLATE[1] - 15, big: 1, view: 'front', as: 'flexFront' });
-  drawAt(scr, o.catcher || 'crouch', sec, PLATE[0], 1, kit(sd, ft, ORDER.indexOf('C')), sec, { scale: 1, y: PLATE[1] - 5, big: 1, view: 'front', as: 'flexFront' });
+  drawAt(scr, o.catcher || 'crouch', sec, PLATE[0], 1, kit(sd, ft, idOf('C', 0, sd.c[ft])), sec, { scale: 1, y: PLATE[1] - 5, big: 1, view: 'front', as: 'flexFront' });
   if (o.ball && o.ball[4] !== 'near') smallBall(scr, ...o.ball);
   if (o.kicker) drawAt(scr, o.kicker, o.s ?? sec, o.kat ?? PLATE[0] + side * (o.kx ?? 17), -side, kit(sd, kt, b.who), sec, { scale: 1.3, y: PLATE[1] + 4, big: 1, as: o.kas || 'stand' });
   if (o.extra) o.extra();
@@ -248,20 +248,20 @@ function ballBack(p, tau) {
 }
 const step = (sec, n) => (Math.floor(sec * 8 + n) % 2 ? 'run1' : 'run2');
 function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
-  const kt = b.kt, ft = 1 - kt, e = b.e, p = e?.play && !e.play.foul ? e.play : null, s = k * b.dur, A = [];
-  const tt = b.pt ? lerp(b.pt[0], b.pt[1], k) : 0, live = b.kind === 'play' || b.kind === 'replay' || b.kind === 'settle', back0 = b.kind === 'settle' ? b.back0 : null;
+  const kt = b.kt, ft = 1 - kt, e = b.e, p = b.p || (e?.play && !e.play.foul ? e.play : null), s = k * b.dur, A = [];
+  const tt = b.pt ? lerp(b.pt[0], b.pt[1], k) : 0, live = b.kind === 'play' || b.kind === 'replay' || b.kind === 'settle' || b.kind === 'dash', back0 = b.kind === 'settle' ? b.back0 : null;
   const bounce = (n) => (Math.floor(sec * 5 + n) % 2 ? 'jump' : 'up');
   const put = (x, y, key, dir, look, id = -1, go = null) => A.push({ x, y, key, dir, look, id, go });
   const facing = (x, to) => (to[0] >= x ? 1 : -1);
   let ball = null;
-  const stations = (team, rl, u = 1, from = null) => { for (const pos of ORDER) { const st = KB.STATION[pos], at = from ? mid(from, st, u) : st; put(at[0], at[1], u < 1 ? step(sec, pos.length) : 'stand', from ? facing(from[0], st) : 1, sd.small[team], idOf(pos, rl)); } };
+  const stations = (team, rl, u = 1, from = null) => { for (const pos of ORDER) { const st = KB.STATION[pos], at = from ? mid(from, st, u) : st; put(at[0], at[1], u < 1 ? step(sec, pos.length) : 'stand', from ? facing(from[0], st) : 1, sd.small[team], idOf(pos, rl, sd.c[team])); } };
   const onBase = (on) => on.forEach((id, i) => { if (id >= 0) put(KB.BASES[i + 1][0], KB.BASES[i + 1][1] - 1, 'stand', 1, sd.small[kt]); });
   if (live && p) {
     const tr = tracks(p), dug = DUGOUT[kt]; ball = back0 != null ? ballBack(p, tt - back0) : ballIn(p, tt);
     for (const pos of ORDER) {
       const at = homeward(p, tr, pos, back0, tt), nx = homeward(p, tr, pos, back0, tt + 0.2), mv = Math.hypot(nx[0] - at[0], nx[1] - at[1]) > 0.4;
       const mine = pos === p.by, got = mine && Math.abs(tt - p.tf) < 0.35, thr = p.ball.some((g) => g.kind === 'throw' && g.from === pos && Math.abs(tt - g.t0) < 0.25) || (back0 != null && p.back.some((g) => g.from === pos && Math.abs(tt - back0 - g.t0) < 0.25));
-      put(at[0], at[1], got ? (p.dive ? 'dive' : p.res === 'caught' ? 'jump' : 'lunge') : thr ? 'point' : mv ? step(sec, pos.length) : 'stand', mv ? facing(at[0], nx) : facing(at[0], [ball[0], 0]), sd.small[ft], idOf(pos, e.rl), mv ? [nx[0] - at[0], nx[1] - at[1]] : null);
+      put(at[0], at[1], got ? (p.dive ? 'dive' : p.res === 'caught' ? 'jump' : 'lunge') : thr ? 'point' : mv ? step(sec, pos.length) : 'stand', mv ? facing(at[0], nx) : facing(at[0], [ball[0], 0]), sd.small[ft], idOf(pos, e.rl, sd.c[ft]), mv ? [nx[0] - at[0], nx[1] - at[1]] : null);
     }
     for (const r of p.runners) {
       const stay = b.win?.id === r.id, w = KB.runnerAt(p, r, tt, dug, stay); if (w.how === 'gone') continue;
@@ -368,7 +368,7 @@ function mob(scr, s, sec, sd, team, from, skip) {
 // with the catcher holding the ball and no force, no slide: shoulder down and into them, the ball jarred loose or not.
 function baseCam(scr, b, k, sec, sd, cast) {
   const c = b.c, e = b.e, kt = e.kt, ft = 1 - kt, s = k * b.dur, at = b.at - b.pt[0] + 0.0001, safe = !!c.safe, home = c.base === 4, first = c.base === 1 && c.how === 'force';
-  const me = kit(sd, kt, c.id), them = kit(sd, ft, idOf(home ? 'C' : KB.coverOf(c.base, null, 0), e.rl)), v = 78, x0 = 96 - v * at, called = s > at + (c.charge ? 0.5 : 0.25);
+  const me = kit(sd, kt, c.id), them = kit(sd, ft, idOf(home ? 'C' : KB.coverOf(c.base, null, 0), e.rl, sd.c[ft])), v = 78, x0 = 96 - v * at, called = s > at + (c.charge ? 0.5 : 0.25);
   closeBack(scr, sec, b.hype, b.cheer, sd, 0); dirt(scr, 100);
   drawAt(scr, called ? (safe ? P.safe : 'whistle') : 'ready2', s, 140, -1, official(cast.ump), sec, { scale: 2, y: FEET - 20, big: 1, view: called ? 'front' : null, as: called ? 'flexFront' : 'stand' });
   const won = b.win && safe && !b.replay ? at + 0.7 : null;
@@ -419,7 +419,7 @@ function homeCam(scr, b, k, sec, sd) {
 }
 // while the ball is on its way back: the roller on the strip, taking the throw in (from the side it comes from)
 function getBall(scr, b, k, sec, sd) {
-  const e = b.e, s = k * b.dur, ft = 1 - e.kt, side = (b.from ?? e.play.held.at)[0] < 0 ? -1 : 1, at = 0.95, f = clamp(s / at, 0, 1);
+  const e = b.e, s = k * b.dur, ft = 1 - e.kt, side = (b.from ?? (b.p || e.play).held.at)[0] < 0 ? -1 : 1, at = 0.95, f = clamp(s / at, 0, 1);
   closeBack(scr, sec, b.hype, -1, sd, 0); scr.rect(62, FEET + 1, 36, 2, W); scr.rect(62, FEET + 3, 36, 1, E);
   const j = drawAt(scr, [[0, 'ready2'], [at - 0.4, 'ready2'], [at - 0.15, P.mitt], [at + 0.15, P.mitt], [at + 0.45, 'hold'], [at + 0.9, 'stand']], s, 80, side, kit(sd, ft, e.rl), sec, { as: 'stand' });
   const hx = Math.round((j[4][0] + j[6][0]) / 2), hy = Math.min(j[4][1], j[6][1]) - 2;
@@ -435,7 +435,7 @@ function nextUp(scr, b, k, sec, sd) {
 // (an outfield close-up's moment: the play, how far into the shot we are, and when the ball comes down in it)
 const deepShot = (b, k) => ({ e: b.e, p: b.e.play, s: k * b.dur, at: b.e.play.hang - b.pt[0], ft: 1 - b.e.kt });
 function catchCam(scr, b, k, sec, sd) {
-  const { e, p, s, at, ft } = deepShot(b, k), who = kit(sd, ft, idOf(p.by, e.rl));
+  const { e, p, s, at, ft } = deepShot(b, k), who = kit(sd, ft, idOf(p.by, e.rl, sd.c[ft]));
   const x = 40 + Math.min(s, at) * 34, pan = Math.max(0, x - 70);
   closeBack(scr, sec, b.hype, ft, sd, pan);
   const anim = p.dive ? [[0, RUN], [at - 0.3, RUN], [at - 0.12, 'dive'], [at + 0.7, 'dive'], [at + 1, 'kneel']] : [[0, RUN], [at - 0.45, RUN], [at - 0.25, 'brake'], [at - 0.1, P.mitt], [at + 0.5, P.mitt], [at + 0.8, 'hold']];
@@ -447,7 +447,7 @@ function catchCam(scr, b, k, sec, sd) {
 function fenceCam(scr, b, k, sec, sd) {
   const { e, p, s, at, ft } = deepShot(b, k), x = 30 + Math.min(s, at - 0.2) * 40;
   closeBack(scr, sec, 1, e.kt, sd, x * 0.6);
-  drawAt(scr, [[0, RUN], [at - 0.3, RUN], [at - 0.15, 'brake'], [at, 'lookUp'], [at + 0.5, 'head']], s, 40 + x * 0.4, 1, kit(sd, ft, ORDER.indexOf(p.th < -15 ? 'LF' : p.th > 15 ? 'RF' : 'CF')), sec, { as: 'stand' });
+  drawAt(scr, [[0, RUN], [at - 0.3, RUN], [at - 0.15, 'brake'], [at, 'lookUp'], [at + 0.5, 'head']], s, 40 + x * 0.4, 1, kit(sd, ft, idOf(p.th < -15 ? 'LF' : p.th > 15 ? 'RF' : 'CF', 0, sd.c[ft])), sec, { as: 'stand' });
   const f = s / at, bx = lerp(-10, 150, f * 0.75), by = 20 + (f - 0.6) * (f - 0.6) * 60;
   if (f < 1.25) bigBall(scr, Math.round(bx), Math.round(by), Math.max(1, Math.round(5 - f * 3)));
 }

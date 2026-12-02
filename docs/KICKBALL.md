@@ -59,6 +59,7 @@ Nine kickers, in an order set before the match and never changed (a relief rolle
 | --- | --- | --- |
 | KP-4 | The order is fixed for the match and comes round in turn, carrying on from inning to inning; the next kicker waits **on deck**. | Auto |
 | KP-5 | Volume kickers (1–2) put more balls in play and reach base more; boopers (3–5) miss more and hit further, with the most dingers. The report shows on-base and slugging by spot in the order. | Auto · Report |
+| KP-6 | **Each side fields its order its own way**: the kicking spots are the same kinds of kicker for everyone (KP-4, the table above), but who plays where is the team's own, within what suits them: the quick kickers (1–2) up the middle (centre field, shortstop, second) or in left; the boopers (3–5) at the corners (first, third, left, right) or catching; the rest wherever is left; the roller ninth. An arm goes with the position. | Auto |
 
 ### The teams
 
@@ -160,14 +161,14 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| KR-18 | Runners stay on their base until the ball is kicked: no leading off, no stealing. A runner who is not forced edges off while the ball is on the ground. | Auto |
+| KR-18 | Runners **lead off**: a few steps off the base as the ball is rolled. A runner who is not forced edges further while the ball is on the ground. | Auto |
 | KR-19 | **Forced**: a runner must go to the next base when the kicker, or a forced runner behind them, is coming to theirs. A forced runner (and the kicker at first) is out when the ball is held on the base ahead of them. A force this close either way is the umpire's call. | Auto |
 | KR-20 | **Not forced**: the runner must be **tagged** with the ball, which takes a moment longer. Put the kicker or a runner behind out, and the force is off everyone ahead. | Auto |
 | KR-21 | **The double play**: a grounder with a force on, thrown to the lead base and on to first, both in time. With two out the fielder takes the surest out instead. | Auto |
-| KR-22 | **A ball in the air**: runners wait part-way. Caught, they are back on their bases and may tag up; a liner snagged in the infield now and then doubles a runner off. Dropped, everyone forced runs and the coaches look at the rest. | Auto |
+| KR-22 | **A ball in the air**, fewer than two out: runners wait on their bases to tag up. If the catch looks hard they go half-way and keep going if it drops; if it is made they have to get back, and one who went too far is thrown out going back (doubled off). A liner snagged in the infield now and then doubles a runner off too. **With two out** everyone runs on anything kicked. | Auto |
 | KR-23 | **The sac fly**: on a fly caught deep enough, a runner tags up and goes; the fielder throws to that base (third, home or second) to get them. | Auto |
 | KR-24 | **The base coaches**: for a runner on a base with the next one open, the coach (the first-base coach for the run to second, the third-base coach for third and home) picks **send** or **hold**, by how far the ball is from that base against how fast the runner is, read imperfectly; bolder with two out. They look again whenever the ball changes hands. | Auto |
-| KR-25 | **The throw**: the fielder with the ball picks where it goes: the base ahead of the lead runner if there is a good chance of them, else the surest out, else nowhere. Thrown where a runner is going: a play at the base, ball against runner (tag or force). Thrown elsewhere: that runner is safe, and the coaches may send again (a runner going on the throw). Now and then the fielder picks the wrong base. | Auto |
+| KR-25 | **The throw**: the fielder with the ball turns it quickly, and goes for **the out worth most that is sure**: the runner furthest round the ball will beat by a clear margin. With none sure: if a run that would tie the game or put the other side ahead is coming home late in the game, they try for it at the plate and risk it; otherwise the surest out (first, as a rule). So with second in doubt it goes to first; with second sure it goes to second, and on to first for two (KR-21). With two out, the surest: any out ends it. Thrown elsewhere, that runner is safe, and the coaches may send again (a runner going on the throw). Now and then the fielder picks the wrong base. | Auto |
 | KR-26 | **The cut-off and the relay**: a long throw from the outfield goes to the cut-off, who relays it to the base where there is a play, or holds it and the runners stop. With no time for that, it goes straight through, a little slower for the distance. | Auto |
 | KR-27 | A run scores when a runner reaches home safely. No run scores on a play whose third out is a force, a catch, or the kicker out before first; on a tag, only what crossed before it. | Auto |
 | KR-33 | **Rounding the bases**: a runner who is already going on to the next base keeps their speed through the bag and rounds it: out wide of the base path before it, the bag cut on the inside, wide again after. They stay on the dirt, except out of third, where the bend takes them onto the grass a little. | Auto · Lab |
@@ -175,6 +176,12 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 | KR-35 | **Coming home**: with no throw coming, across at a run; on a dinger (or a ball bounced over), at a trot; with the ball coming in, or on a force, a slide; and if the catcher is already holding the ball and it is not a force, no slide: the runner goes into the catcher to jar the ball loose. It comes loose now and then (tuned, 15%), and then the runner is safe and the run counts; otherwise they are out. | Auto |
 | KR-36 | **Slides** are one of two, never on both knees: feet first (one foot out for the base, the other knee up) on a force or ahead of the throw; head first (a hand out for the base) under a tag, and most times a tag is waiting. | Auto · Lab |
 | KR-37 | **The ball back**: when a play ends the ball is wherever the play left it. It goes back to the roller by hand: thrown in by whoever holds it, by way of the cut-off if it is deep; carried, if the roller has it. After a dinger or a ball bounced over, a new ball comes by way of the catcher. | Auto |
+| KR-38 | **Steals**: the lead runner, with the base ahead open, may go with the roll (second or third, never home): more often the quicker they are, with two out, in a close game. If the roll is not kicked the catcher throws: a **fast roll** of any kind is in the catcher's hands at once and an easy throw-out; a **slow one**, and one **outside**, gives the runner the time, a quick runner above all. Kicked foul, they go back. Kicked fair, they have their head start. Caught for the third out, the same kicker is up first next inning. | Auto · Report |
+| KR-39 | **Wild rolls**: a roll that is not kicked now and then gets by the catcher with runners on, and everyone moves up a base (a run from third). Mostly fast rolls off the plate outside, of any delivery. | Auto · Report |
+| KR-40 | **Two out**: runners go at the kick on anything (KR-22). | Auto |
+| KR-41 | **A hard catch**: see KR-22. Runners who went half-way come back at their own speed; the throw to their base can beat them. | Auto |
+| KR-42 | **Arms**: throws are fast and got away quickly. A runner on first does not reach third on a single unless there is an error or the ball is deep: they round second, look, and go back. | Auto |
+| KR-43 | **Fielding is being there**: every fielder has their own top speed, to a ball and on the bases, and a catch or a stop is almost wholly a matter of getting there in time. A good fielder (quick, a good arm) makes up a little more with a dive or a leap: now and then a catch only that could reach. | Auto · Report |
 
 ### Innings and the result
 
@@ -255,6 +262,8 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 | KB-29 | **The winning run** (the home side going ahead in the last of the ninth or later): the bench clears to the plate. If nothing can stop the run (a dinger, a sac fly, no throw to the plate) they are out at once and waiting, and the runner trots in, jumps and stomps on the plate. If there is a play on it they wait until it is called. The picture stays on the plate until the result; no replay. | Auto (when) · Lab |
 | KB-30 | **Before the next roll** the ball is never just back in the roller's hand. From high home the play carries on: the runners who are out or home walk off to the dugout, the fielders go back to their places, the ball is thrown in (KR-37). Then a replay (KB-22), or a two-second close-up: the roller taking the throw, or the next kicker on their way up; then the roll camera. On the third out nothing goes back: the sides change over from where they stand. | Auto (order) · Lab |
 | KB-31 | A play has two close cameras at most, each at least two seconds and two seconds apart (KB-6), chosen in this order: the fence for a dinger, a play at the plate, the run that wins it, takes the lead or ties it, a catch in the outfield, any other run across the plate, the last close call at a base. | Auto |
+| KB-32 | **A steal or a wild roll** leaves the roll camera for high home: the runner going, the catcher's throw (or the ball at the backstop), the call; then the ball back (KB-30). | Auto · Lab |
+| KB-33 | **Who is seen waiting** is who kicks next: at "Kicker up!", after a change of sides and through a relief change, the kicker at the plate is the one about to kick. | Auto |
 
 ## Decided
 
@@ -263,7 +272,8 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 - **Roll, spin, bounce**: the kicker guesses the delivery. Right, they do what they want by their place in the order:
   a deep fly, a hard liner, a grounder or a bunt. Wrong, the roll decides the outcome. Either way the speed and the
   direction still modify it (square, pulled, pushed, hooked, weak, missed).
-- Force outs at the base; everyone else has to be tagged. No leading off, no stealing.
+- Force outs at the base; everyone else has to be tagged.
+- Lead-offs, steals and throw-outs are in; wild rolls too.
 - One relief roller at a time, two a team; a tiring arm improves the kicker's chance of a good kick.
 
 ## Interpretations to confirm

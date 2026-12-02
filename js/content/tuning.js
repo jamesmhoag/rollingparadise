@@ -360,37 +360,51 @@ export const TUNING = {
     powMod: 0.8, // … off a moderate one
     powFast: 1, // … off a fast one
     offPow: 0.72, // … and a kick a step off, against a square one
-    place: 4, // places a square kick picks from (it goes to the one furthest from a fielder)
+    place: 5, // places a square kick picks from (it goes to the one furthest from a fielder)
     sliceCurl: 10, // degrees a sliced kick (a spin misread) curls toward the kicker's pull side
     flyMin: 138, // the shortest a square fly off a fast roll carries
     flySpan: 80, // … and how much further the longest
     hangBase: 1.3, // seconds a fly hangs, kicked no distance
     hangPer: 70, // … and a second more for each this many units it carries
-    chase: 14, // a fielder's speed to a ball (units a second, the slowest)
-    range: 14, // an infielder's speed across to a grounder
+    chase: 13, // a fielder's speed to a ball (units a second, the slowest)
+    range: 11.5, // an infielder's speed across to a grounder
     react: 0.35, // seconds before a fielder moves
     catchSoft: 0.35, // how sharply a catch goes from sure to hopeless as the time runs out (seconds)
     catchMax: 0.97, // the surest catch
-    pickup: 0.7, // seconds to gather a ball that is down
+    pickup: 0.8, // seconds to gather a ball that is down
     bobble: 0.03, // chance a fielder bobbles it (an error)
     wild: 0.02, // chance a throw to a base is wild (every runner a base more)
     misthrow: 0.05, // chance the fielder throws to the wrong base
     foulCatch: 0.08, // chance a fly or a pop kicked foul is caught for an out
-    doubleOff: 0.1, // chance a liner caught in the infield doubles a runner off their base
+    doubleOff: 0.05, // chance a liner caught in the infield doubles a runner off their base
     hopOver: 0.25, // chance a ball that lands near the fence bounces over (two bases)
     runBase: 17, // a runner's speed (units a second, the slowest)
     runSpd: 5, // … and how much more the quickest
     jump: 0.45, // seconds before the kicker is away
     lead: 9, // how far off the base a runner edges while the ball is on the ground
-    throwBase: 51, // a throw's speed (units a second, the weakest arm)
-    throwArm: 16, // … and how much more the strongest
-    release: 0.55, // seconds to get a throw away
+    throwBase: 62, // a throw's speed (units a second, the weakest arm)
+    throwArm: 20, // … and how much more the strongest
+    release: 0.45, // seconds to get a throw away
     tag: 0.25, // seconds a tag takes (a force takes none)
+    leadoff: 5, // how far off the base a runner stands as the ball is rolled
+    steal: 0.05, // chance a runner of middling speed goes with the roll, the base ahead open (the quickest, three times that)
+    stealJump: 14, // how far off the base a runner stealing is as the roll crosses the plate
+    stealSlow: 0.4, // seconds a slow roll gives a runner stealing before the catcher has it
+    stealMod: 0.3, // … a moderate one
+    stealFast: 0.1, // … a fast one
+    stealOut: 0.25, // … and more for one outside (the catcher reaching across)
+    stealPop: 0.5, // seconds the catcher takes to get the throw away
+    stealNoise: 0.4, // how far a steal's timing can be out either way (seconds)
+    wildRoll: 0.004, // chance a roll not kicked gets by the catcher with runners on (a fast one off the plate outside, fifteen times that)
+    reach: 0.12, // seconds a good fielder makes up with a dive or a leap
+    hardCatch: 0.15, // a fly this close to not being caught sends the runners half-way (seconds)
+    deep: 150, // a ball fielded nearer than this never gets a runner from first to third without an error
+    sure: 0.25, // how far ahead of the runner the ball has to be for the out to be sure (seconds)
     jar: 0.15, // chance a runner charging the catcher at the plate jars the ball loose (and is safe)
     bang: 0.1, // how close a force has to be for the umpire's call to go either way (seconds)
     tryFor: 0.25, // how far behind the runner a fielder still throws (seconds)
     cutDist: 105, // a throw longer than this goes through the cut-off, unless there is no time
-    sendMargin: 0.12, // how safe a base coach wants a runner to be before sending them (seconds)
+    sendMargin: 0.04, // how safe a base coach wants a runner to be before sending them (seconds)
     coachNoise: 0.5, // how far out a coach's judgement of that can be (seconds)
     rollSecs: 1.15, // seconds a moderate roll takes to the plate, on screen
     windMin: 1.3, // shortest wait before a roll

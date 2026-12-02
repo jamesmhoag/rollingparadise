@@ -11,6 +11,7 @@ for (let n = 1; n <= N; n++) {
   add('relief', m.rollers[0].length + m.rollers[1].length - 2);
   for (const e of m.ev) {
     if (e.act !== 'roll') continue;
+    if (e.steal) add(e.steal.safe ? 'sb' : 'cs'); if (e.wild) add('wildroll'); if (e.play?.star) add('star'); if (e.play?.dive) add('dive');
     add('rolls'); add(`res.${e.res}`); if (e.q) add(`q.${e.q}`); if (!e.take && e.guess === e.del) add('read');
     if (e.play && !e.play.foul) { const a = (byQ[e.q] ||= { n: 0, h: 0 }); a.n++; if (e.play.took) a.h++; }
     if (!e.end) continue;
@@ -30,6 +31,7 @@ console.log(`runs a match ${per('runs')}; hits ${per('hits')} (singles ${per('to
 console.log(`rolls ${per('rolls')}, kickers ${per('pa')}: balls ${per('res.ball')}, called strikes ${per('res.called')}, misses ${per('res.miss')}, fouls ${per('res.foul')} (caught ${per('res.foulout')}), in play ${per('res.play')}`);
 console.log(`kicks: square ${per('q.square')}, a step off ${per('q.off')}, hooked ${per('q.hook')}, weak ${per('q.weak')}; the delivery read on ${((sum.read / (sum.rolls - sum['res.ball'] - sum['res.called'])) * 100).toFixed(0)}% of kicks; hits of balls in play: ${Object.keys(byQ).map((q) => `${q} ${(byQ[q].h / byQ[q].n).toFixed(2)}`).join(', ')}`);
 console.log(`walks ${per('end.walk')}, strikeouts ${per('end.k')}; caught ${per('res2.caught')}; double plays ${per('dp')}, sac flies ${per('sac')}, errors ${per('err')}; runners out: forced ${per('out.force')}, tagged ${per('out.tag')}, doubled off ${per('out.doubled')}`);
+console.log(`on the bases: stolen ${per('sb')}, caught stealing ${per('cs')}, wild rolls ${per('wildroll')}, doubled off ${per('out.doubled')}; catches with a dive ${per('dive')}, that only a dive or a leap reached ${per('star')}`);
 console.log(`runs home: at a run ${per('home.clear')}, at a trot ${per('home.trot')}, sliding ${per('home.slide')}, off the catcher ${per('home.charge')}; into the catcher ${((sum.jar || 0) + (sum.held || 0)) / N} a match, the ball jarred loose ${per('jar')}; the ball back to the roller: carried ${per('back.0')}, one throw ${per('back.1')}, by the cut-off ${per('back.2')}`);
 console.log(`in play: ${['fly', 'liner', 'grounder', 'bunt', 'slice', 'pop', 'dribbler'].map((k) => `${k} ${per(`kind.${k}`)}`).join(', ')}`);
 console.log(`relief changes ${per('relief')}; extra innings ${pc('extras')}; the visitors win ${pc('away')}; won by two or more ${pc('by2')}, by five or more ${pc('by5')} (either side)`);
