@@ -116,7 +116,7 @@ ok(plays.some((e) => e.act === 'pass' && e.res === 'pass' && e.s1.x > e.s0.x) &&
   ok(shots.filter((e) => e.res === 'miss').length > 0 && sims.every((m) => m.ev.every((e, i) => e.act !== 'shot' || e.res !== 'miss' || ['goalkick', 'whistle'].includes(m.ev[i + 1]?.act))), 'GR-10 a miss is a goal kick');
   ok(shots.filter((e) => e.res === 'goal' && !e.open).every((e) => e.dive !== e.target) && shots.filter((e) => e.res === 'caught' || e.res === 'parried').every((e) => e.dive === e.target), 'GR-11 the same target is a save, any other a goal');
   ok(shots.filter((e) => e.target && !['wide', 'over'].includes(e.target)).every((e) => G.targetsFrom(e.s0?.y ?? 0.5).includes(e.target)), 'GR-12 every shot goes at a target open from where it was taken');
-  ok(shots.filter((e) => e.res === 'blocked' && !e.wallHit).every((e) => e.covered.includes(e.target)) && shots.filter((e) => e.res === 'goal').every((e) => !e.covered.includes(e.target)), 'GR-13 a covered target is blocked');
+  ok(shots.filter((e) => e.res === 'blocked' && !e.wallHit).every((e) => e.covered.includes(e.target)) && shots.filter((e) => e.res === 'goal' && !e.og).every((e) => !e.covered.includes(e.target)), 'GR-13 a covered target is blocked (but now and then in off the man who blocked it: AG-8)');
   ok(shots.filter((e) => e.covered.length).every((e) => e.covered.length <= T.coverMax && 6 - e.covered.length >= 2), 'GR-12 defenders leave at least two targets');
   ok(shots.some((e) => e.res === 'caught') && shots.some((e) => e.res === 'parried'), 'GR-14 saves are caught or parried'); }
 ok(sims.every((m) => m.ev.filter((e) => e.act === 'goalkick').every((e) => e.s0.who === 0 && roleOf(m, e.s1.team, e.s1.who) === 'df' && e.s1.mk === -1 && e.s1.team === e.s0.team)), 'GR-15 a goal kick: the goalkeeper to a defender, unmarked');
@@ -270,9 +270,9 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   ok(ev.match.records.every((r, i) => r.join() === R.clubRecord(ev.field[i].name).join()), 'GC-3 the records as they stood when the bet went on');
   const before = run.purse, ticket = R.finishAndCheck(run, ev.key);
   ok(ticket && ev.done && ev.winner === ev.match.winner && run.purse === before + ticket.pay && R.finishAndCheck(run, ev.key) === null, 'TV-10 watched to the end and checked it settles once, with the TV\'s winner'); }
-{ const field = [{ p: 0.5, win: 0.5 }, { p: 0.5, win: 0.5 }], want = G.globChances(G.strengthsFor(0.5), 0x61c88647)[0]; // (each bet's chance as the Book samples it, at the strengths the match is played at: docs/BOOK.md BK-1)
+{ const field = [{ p: 0.5, win: 0.5 }, { p: 0.5, win: 0.5 }], want = (() => { const xs = [0x61c88647, 1, 2, 3].map((sd) => G.globChances(G.strengthsFor(0.5), sd)[0]); return Object.fromEntries(Object.keys(xs[0]).map((k) => [k, xs.reduce((a, x) => a + x[k], 0) / xs.length])); })(); // (each bet's chance as the Book samples it, at the strengths the match is played at: docs/BOOK.md BK-1)
   for (const [market, real] of [['win', 0.5], ['reg', want.reg], ['by2', want.by2]]) {
-    let hits = 0; const N = 200; for (let s = 1; s <= N; s++) { const m = G.script(s * 7919, field, { pick: 0, market }); if (G.globHit(m, 0, market)) hits++; }
+    let hits = 0; const N = 400; for (let s = 1; s <= N; s++) { const m = G.script(s * 7919, field, { pick: 0, market }); if (G.globHit(m, 0, market)) hits++; }
     ok(Math.abs(hits / N - real) < 0.09, `GS-3 ${market} comes in about as often as its odds say (${hits}/${N} against ${real})`);
   } }
 // GS-4: the odds lean to form and the records; by default the match is a coin flip
