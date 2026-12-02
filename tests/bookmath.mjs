@@ -8,6 +8,8 @@ import * as G from '../js/sport/globall.js';
 import * as KB from '../js/sport/kickball.js';
 import * as DH from '../js/sport/dribblehoops.js';
 import { t } from '../js/text.js';
+import * as LN from '../js/sport/lines.js';
+import * as STATS from '../js/sport/stats.js';
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); }, keep = JSON.stringify(TUNING);
 const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standard', seed); run.phase = 'floor'; R.enterFloor(run, floor); run.purse = 1e9; return run; };
@@ -101,6 +103,52 @@ ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig
     for (let r = 0; r < 6; r++) { const mm = r ? KB.script((k * 104729 + r * 31) >>> 0, ev.field) : m; n++; if (mm.score[fav] - mm.score[1 - fav] + ev.field[fav].mk.spread.line > 0) hit++; want += ev.field[fav].mk.spread.real; } }
   ok(Math.abs(hit / n - want / n) < 0.08, `BK-10 the favourite covers about as often as priced (${(hit / n).toFixed(2)} against ${(want / n).toFixed(2)}, ${n} games)`); }
 
+// BK-11: the lines are made up from the price, not played for: a whole Book is priced in a moment
+{ const t0 = Date.now(); for (let k = 0; k < 6; k++) fresh(500 + k, 3); const ms = (Date.now() - t0) / 6;
+  ok(ms < 400, `BK-11 a floor's Book is priced in a moment (${ms.toFixed(0)} ms)`); }
+
+// BK-12: props on every two-sided game: T2 the game's and each side's count, T3 a key player's; a half-point line, over
+// and under both priced; settled off the game's stats sheet; on a ticket with anything but the other side of the same
+// prop; in a parlay like any bet
+{ const run = fresh(61, 2), evs2 = ['packing', 'globall', 'kickball', 'dribblehoops'].map((sp) => R.bookEvent(run, sp));
+  for (const ev of evs2) {
+    const props = ev.props || [];
+    ok(props.some((p) => p.tier === 2) && props.some((p) => p.tier === 3), `BK-12 ${ev.sport}: game and player props (${props.map((p) => p.id)})`);
+    ok(props.every((p) => Math.abs(p.line % 1 - 0.5) < 1e-9 && !R.priceOf(ev.field[0], `prop:${p.id}`).off && !R.priceOf(ev.field[1], `prop:${p.id}`).off), `BK-12 ${ev.sport}: half-point lines, over and under priced`);
+    ok(props.filter((p) => p.tier === 3).every((p) => p.player), `BK-12 ${ev.sport}: a player prop names its player`);
+    ok(/^Over \d+\.5 /.test(R.betName(ev, { pick: 0, market: `prop:${props[0].id}` })), `BK-12 ${ev.sport}: the ticket names the prop (${R.betName(ev, { pick: 0, market: `prop:${props[0].id}` })})`);
+  }
+  // settled off the stats: play the games, count, and each prop's over lands exactly when the count is past the line
+  const r2 = fresh(62, 2); let checked = 0;
+  for (const sp of ['packing', 'globall', 'kickball', 'dribblehoops']) {
+    const ev = R.bookEvent(r2, sp); r2.fs.book.events.push(ev); const min = r2.fs.book.min, pr = ev.props.find((p) => p.tier === 3) || ev.props[0], m = `prop:${pr.id}`;
+    const tk = R.placeTicket(r2, { legs: [{ key: ev.key, pick: 0, market: m, stake: min }] }); ok(!!tk, `BK-12 ${sp}: a prop bet goes on`); if (!tk) continue;
+    R.finishGame(r2, ev); const sheet = R.statsOf(ev), n = LN.propCount(sp, pr, sheet, ev.match), res = R.ticketResult(r2, tk);
+    ok(res.won === n > pr.line, `BK-12 ${sp}: over ${pr.line} settles by the count (${n})`); checked++;
+    R.checkTicket(r2, tk.id);
+  }
+  ok(checked === 4, 'BK-12 every sport settled a prop');
+  // what can share a ticket
+  const r3 = fresh(63, 2), ev = R.bookEvent(r3, 'dribblehoops'); r3.fs.book.events.push(ev); const min = r3.fs.book.min, m0 = `prop:${ev.props[0].id}`, m1 = `prop:${ev.props[1].id}`;
+  ok(!R.slipCheck(r3, { legs: [{ key: ev.key, pick: 0, market: m0, stake: min }, { key: ev.key, pick: 1, market: m0, stake: min }] }).ok, 'BK-12 over and under of one prop: refused');
+  ok(R.slipCheck(r3, { legs: [{ key: ev.key, pick: 0, market: m0, stake: min }, { key: ev.key, pick: 1, market: m1, stake: min }, { key: ev.key, pick: 0, market: 'win', stake: min }] }).ok, 'BK-12 props with each other and the lines: one ticket');
+  const ev2 = R.bookEvent(r3, 'kickball'); r3.fs.book.events.push(ev2);
+  const pc = R.slipCheck(r3, { parlay: true, stake: min, legs: [{ key: ev.key, pick: 0, market: m0 }, { key: ev2.key, pick: 1, market: `prop:${ev2.props.find((p) => p.tier === 3).id}` }] });
+  ok(pc.ok && pc.price.pay > 1, `BK-12 props make a parlay (${pc.why ?? pc.price.label})`);
+  TUNING.kickball.betProps = false; ok(!R.slipCheck(r3, { legs: [{ key: ev2.key, pick: 0, market: `prop:${ev2.props[0].id}`, stake: min }] }).ok, 'BK-12 props switched off in the tuner: not taken'); TUNING.kickball.betProps = true; }
+// BK-11 / BK-12: the made-up lines hold up: over games played at a price, the spread, the totals and the players' props land
+// about as often as their lines say
+{ const play = { packing: (sd, p) => [P.script(sd, [{ p }, { p: 1 - p }]), { names: ['a', 'b'] }], kickball: (sd, p, a, b) => [KB.script(sd, [{ p, team: a }, { p: 1 - p, team: b }]), { teams: [a, b] }], globall: (sd, p, a, b) => [G.script(sd, [{ p, club: a }, { p: 1 - p, club: b }]), { clubs: [a, b] }] };
+  for (const [sp, go] of Object.entries(play)) {
+    const acc = {}; const add = (k, want, hit) => { const x = (acc[k] ||= [0, 0, 0]); x[0]++; x[1] += want; x[2] += hit ? 1 : 0; };
+    for (let n = 0; n < 90; n++) for (const p of [0.35, 0.5, 0.65]) {
+      const a = n % 12, b = (a + 1 + (n % 11)) % 12, [m, who] = go((0x3c6ef372 + n * 7919 + Math.round(p * 100) * 31) >>> 0, p, a, b), sheet = STATS.statsOf(sp, m, who), spd = LN.spreadOf(sp, p);
+      add('spread', spd.cover[0], m.score[0] - m.score[1] + spd.line > 0);
+      for (const pr of LN.propsOf(sp, p, who)) add(`T${pr.tier}`, pr.over, LN.propCount(sp, pr, sheet, m) > pr.line);
+    }
+    ok(Object.values(acc).every(([c, w, h]) => Math.abs(h / c - w / c) < 0.09), `BK-11 ${sp}: the lines land about as often as they say (${Object.entries(acc).map(([k, [c, w, h]]) => `${k} ${(w / c).toFixed(2)} → ${(h / c).toFixed(2)}`).join(', ')})`);
+  } }
+
 ok(JSON.stringify(TUNING) === keep, 'the checks put the tuning back');
 if (fails.length) { for (const f of fails) console.log('FAIL', f); process.exit(1); }
-console.log('ok, the Book\'s math: prices that mean it, parity, a margin from what the House knows, a tidy ladder the House\'s way, no bet over the odds, spreads');
+console.log('ok, the Book\'s math: prices that mean it, parity, a margin from what the House knows, a tidy ladder the House\'s way, no bet over the odds, spreads, made-up lines and props');

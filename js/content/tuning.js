@@ -121,6 +121,7 @@ export const TUNING = {
     trueOdds: 1, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
     // the bets the Book takes on a match, besides the plain win
     betFinish: true, // to win by a finish (a pin or a submission)
+    betProps: true, // props: how many of a stat, the game's or a side's (T2) and a player's (T3), over or under a line (docs/BOOK.md BK-12)
     betSpread: true, // the spread on points: the favourite to win by more than the line, the underdog to lose by less (docs/BOOK.md BK-10)
     betRound: true, // to win by a finish in a named round
   },
@@ -375,6 +376,7 @@ export const TUNING = {
     trueOdds: 1, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
     // the bets the Book takes on a match, besides the win (after extra time or penalties)
     betReg: true, // to win in normal time
+    betProps: true, // props: how many of a stat, the game's or a side's (T2) and a player's (T3), over or under a line (docs/BOOK.md BK-12)
     betSpread: true, // the spread in goals (BK-10)
     betBy: true, byGoals: 2, // to win by a margin in normal time, and the margin in goals
   },
@@ -473,6 +475,7 @@ export const TUNING = {
     trueOdds: 1, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
     // the bets the Book takes on a match, besides the win: to win by a margin, two of them
     betRuns: true, runsLow: 2, // to win by the smaller margin, and the margin in runs
+    betProps: true, // props: how many of a stat, the game's or a side's (T2) and a player's (T3), over or under a line (docs/BOOK.md BK-12)
     betSpread: true, // the spread in runs (BK-10)
     betRunsBig: true, runsHigh: 5, // to win by the bigger margin, and that margin
   },
@@ -624,6 +627,7 @@ export const TUNING = {
     trueOdds: 1, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
     // the bets the Book takes on a match, besides the win: to win by a margin, two of them
     betBy: true, byLow: 6, // to win by the smaller margin, and the margin in points
+    betProps: true, // props: how many of a stat, the game's or a side's (T2) and a player's (T3), over or under a line (docs/BOOK.md BK-12)
     betSpread: true, // the spread in points (BK-10)
     betByBig: true, byHigh: 12, // to win by the bigger margin, and that margin
   },

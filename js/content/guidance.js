@@ -199,6 +199,8 @@ export const GUIDE = {
   'opp-kit': { name: 'Their kit', def: 'Your opponent\'s Book and Pouch.',
     how: ['Hover it to see what they could play against you.'] },
   // ---------- buttons ----------
+  'btn:book-tier': { name: 'Bet tier', def: 'Which of a game\'s bets the board shows: the lines (to win, by a margin, the spread), the game\'s props or the players\'.', labels: ['book.tier.1', 'book.tier.2', 'book.tier.3'],
+    how: ['A prop is a count against the House\'s number: take Over or Under it.', 'Game props count the whole game or one side (threes, home runs, strikeouts, goals, takedowns); player props one named player.', 'Props go on a ticket with the lines and into parlays; never both sides of one prop.'] },
   'btn:buy': { name: 'Buy', def: 'Buys the item next to it.', labels: ['shop.buy'],
     how: ['Make sure you keep enough in your purse for your next position.'] },
   'btn:sell': { name: 'Sell', def: 'Sells the item next to it.', labels: ['floor.sell'],

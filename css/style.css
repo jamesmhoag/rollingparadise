@@ -1828,7 +1828,25 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .bticket .btn.off { opacity: .4; pointer-events: none; }
 .book-draft:empty, .book-stub:empty, .book-parlay:empty { display: none; }
 .book-parlay { margin-bottom: 12px; max-width: 420px; }
-.odds-wrap.idle { opacity: .55; transition: opacity .2s; } .odds-wrap.idle:hover { opacity: .9; }
+.odds-board.idle .odds-wrap { opacity: .55; transition: opacity .2s; } .odds-board.idle .odds-wrap:hover { opacity: .9; }
+/* the board's tiers (lines; T2 the game's props; T3 a player's), and a game a parlay cannot take, shut */
+.odds-board { display: flex; flex-direction: column; gap: 6px; }
+.tier-tabs .btn { font-size: 11px; padding: 2px 8px; }
+.odds.proptab td.runner { white-space: normal; font-size: 11px; line-height: 1.25; max-width: none; overflow: visible; }
+.odds .pl-line { color: var(--gold); }
+.odds-board.locked { opacity: .28; filter: grayscale(.8); pointer-events: none; }
+.odds td.runner { max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* a parlay drawn up: its games linked, the price climbing link by link */
+.book-slot.linked { outline: 1px solid var(--gold); outline-offset: 8px; border-radius: 10px; box-shadow: 0 0 0 9px rgba(232, 196, 104, .06); }
+.book-badge:empty { display: none; }
+.pl-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; background: rgba(232, 196, 104, .14); border: 1px dashed var(--gold); color: var(--gold); font-size: 11px; letter-spacing: .04em; }
+.parlay-chain { display: flex; align-items: flex-end; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.pl-node { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border: 1px solid var(--gold); border-radius: 8px; background: rgba(232, 196, 104, .07); min-width: 110px; max-width: 170px; }
+.pl-bar { width: 100%; border-radius: 3px; background: linear-gradient(0deg, rgba(232, 196, 104, .15), rgba(232, 196, 104, .65)); transition: height .3s; }
+.pl-game { color: var(--dim); text-transform: uppercase; letter-spacing: .08em; font-size: 9px; }
+.pl-bet { font-size: 11px; color: var(--cream); }
+.pl-x { font-size: 14px; }
+.pl-link { align-self: center; color: var(--gold); font-size: 16px; }
 .row.seg .btn.on { outline: 1px solid var(--gold); color: var(--gold); }
 .bticket .tk-toss { margin-left: auto; padding: 0 6px; opacity: .55; } .bticket .tk-toss:hover { opacity: 1; }
 
