@@ -71,6 +71,36 @@ for (const [sport, go] of Object.entries(play)) {
 // BK-8: every number in the tuner, with a hover
 ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig', 'thinVig', 'shade', 'bandLo', 'bandHi'].every((k) => k in TUNING.book && t(`help.tuner.book.${k}`) !== `help.tuner.book.${k}` && t(`tuner.book.${k}`) !== `tuner.book.${k}`), 'BK-8 the Book\'s numbers in the tuner, each with a hover');
 
+// BK-10: the spread on every two-sided game: both sides, the lines opposite and half a point, the favourite giving it,
+// set about even, priced like any bet; a side covers when its margin plus its line is above 0; opposite sides' bets go
+// on one ticket only where both can land
+{ const two = evs.filter((e) => e.field.length === 2), bad = [];
+  for (const ev of two) {
+    const [a, b] = ev.field.map((x) => x.mk.spread); if (!a || !b) { bad.push(`${ev.sport}: no spread`); continue; }
+    if (a.line !== -b.line || Math.abs(Math.abs(a.line) % 1 - 0.5) > 1e-9) bad.push(`${ev.sport}: lines ${a.line} / ${b.line}`);
+    const fav = ev.field[0].p - ev.field[1].p >= 0.2 ? 0 : ev.field[1].p - ev.field[0].p >= 0.2 ? 1 : -1; if (fav >= 0 && ev.field[fav].mk.spread.line > 0.5) // (a clear favourite: a close game's line can go either way) bad.push(`${ev.sport}: the favourite takes points (${ev.field[fav].mk.spread.line})`);
+    if (Math.abs(a.p - 0.5) > (ev.sport === 'globall' ? 0.25 : 0.15)) bad.push(`${ev.sport}: the line is far from even (${a.p.toFixed(2)})`);
+  }
+  ok(two.length > 50 && !bad.length, `BK-10 a spread on every two-sided board, about even (${two.length} boards; ${bad.slice(0, 4).join('; ')})`);
+  ok(['packing', 'globall', 'kickball', 'dribblehoops'].every((sp) => R.marketsOf(sp).includes('spread')) && !R.marketsOf('fastcar').includes('spread'), 'BK-10 on the two-sided sports, not the races');
+  ok(R.fmtLine(-2.5) === '−2.5' && R.fmtLine(2.5) === '+2.5', 'BK-10 a line written −2.5 / +2.5');
+  // covering, settling, and what can share a ticket
+  const run = fresh(41), ev = R.bookEvent(run, 'kickball'); run.fs.book.events.push(ev);
+  const fav = ev.field[0].mk.spread.line < 0 ? 0 : 1, dog = 1 - fav, L = Math.abs(ev.field[fav].mk.spread.line), min = run.fs.book.min;
+  ok(R.betName(ev, { pick: fav, market: 'spread' }).includes(`−${L}`), 'BK-10 the ticket names the line');
+  ok(!R.slipCheck(run, { legs: [{ key: ev.key, pick: fav, market: 'spread', stake: min }, { key: ev.key, pick: dog, market: 'spread', stake: min }] }).ok, 'BK-10 both sides of the spread: refused');
+  ok(!R.slipCheck(run, { legs: [{ key: ev.key, pick: fav, market: 'spread', stake: min }, { key: ev.key, pick: dog, market: 'win', stake: min }] }).ok, 'BK-10 the favourite giving points with the underdog to win: refused');
+  ok(R.slipCheck(run, { legs: [{ key: ev.key, pick: dog, market: 'spread', stake: min }, { key: ev.key, pick: fav, market: 'win', stake: min }] }).ok === (L > 1), 'BK-10 the underdog taking points with the favourite to win: one ticket, where both can land');
+  const t1 = R.placeTicket(run, { legs: [{ key: ev.key, pick: fav, market: 'spread', stake: min }] });
+  ok(!!t1, 'BK-10 a spread bet goes on');
+  const sc = [0, 0]; sc[fav] = Math.ceil(L) + 3; sc[dog] = 3; ev.match.score = sc; ev.match.winner = fav; R.finishGame(run, ev);
+  ok(R.ticketResult(run, t1).won, `BK-10 the favourite winning by ${Math.ceil(L)} covers ${-L}`);
+  sc[fav] = 3 + Math.floor(L); const r2 = R.ticketResult(run, t1); ok(!r2.won, `BK-10 winning by ${Math.floor(L)} does not cover ${-L}`); }
+// BK-10: a line means what it says: over Kickball games played at a price, the favourite covers about as often as priced
+{ let n = 0, hit = 0, want = 0; for (let k = 0; k < 40; k++) { const run = fresh(100 + k, 1 + (k % 3)), ev = R.bookEvent(run, 'kickball'), m = ev.match || KB.script((k * 7919 + 13) >>> 0, ev.field), fav = ev.field[0].mk.spread.line < 0 ? 0 : 1;
+    for (let r = 0; r < 6; r++) { const mm = r ? KB.script((k * 104729 + r * 31) >>> 0, ev.field) : m; n++; if (mm.score[fav] - mm.score[1 - fav] + ev.field[fav].mk.spread.line > 0) hit++; want += ev.field[fav].mk.spread.real; } }
+  ok(Math.abs(hit / n - want / n) < 0.08, `BK-10 the favourite covers about as often as priced (${(hit / n).toFixed(2)} against ${(want / n).toFixed(2)}, ${n} games)`); }
+
 ok(JSON.stringify(TUNING) === keep, 'the checks put the tuning back');
 if (fails.length) { for (const f of fails) console.log('FAIL', f); process.exit(1); }
-console.log('ok, the Book\'s math: prices that mean it, parity, a margin from what the House knows, a tidy ladder the House\'s way, no bet over the odds');
+console.log('ok, the Book\'s math: prices that mean it, parity, a margin from what the House knows, a tidy ladder the House\'s way, no bet over the odds, spreads');

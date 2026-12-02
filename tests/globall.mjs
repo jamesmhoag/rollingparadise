@@ -22,7 +22,7 @@ const named = (k) => !t(k).startsWith(k.split('.')[0] + '.');
 
 // GL-0: Xoccer is Globall, with its bets on the board
 ok(D.SPORTS.some((s) => s.id === 'globall' && s.name === 'Globall') && !D.SPORTS.some((s) => /xoccer/i.test(s.id + s.name)), 'GL-0 Xoccer is renamed Globall');
-ok(R.tvGame('globall') && R.marketsOf('globall').join() === 'win,reg,by2' && ['reg', 'by2'].every((m) => named(`floor.col.${m}`) && named(`run.market.${m}`)), 'GL-0 Globall plays on the TV, with its three bets named');
+ok(R.tvGame('globall') && R.marketsOf('globall').join() === 'win,reg,by2,spread' && ['reg', 'by2'].every((m) => named(`floor.col.${m}`) && named(`run.market.${m}`)), 'GL-0 Globall plays on the TV, with its three bets named, and the spread (docs/BOOK.md BK-10)');
 
 // GF-2, GR-12: from a side four targets, from the centre all six
 ok(G.ANGLES.length === 5 && G.targetsFrom(0.3).length === 4 && G.targetsFrom(0.7).length === 4 && G.targetsFrom(0.5).length === 6, 'GR-12 four targets from left or right, six from the centre');

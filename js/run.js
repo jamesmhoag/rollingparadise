@@ -6,7 +6,7 @@ import { createBout, summary, barCapacity } from './bout.js';
 import { rollDie, boutCopy, matOf, dieName, boneDie, facesOf, upgrade } from './dice.js';
 import { forgePlan, castOut, castFaces, dyePrice } from './forge.js';
 import { t as tx } from './text.js';
-import { script as scriptPacking, packChances, packHit, PACK_MARKETS, strengthsFor } from './sport/packing.js';
+import { script as scriptPacking, packChances, packHit, PACK_MARKETS, strengthsFor, spreadOf, covers } from './sport/packing.js';
 import * as FC from './sport/fastcar.js';
 import { statsOf as sheetOf, addSeason, keyPlayers as keyOf } from './sport/stats.js';
 import * as GL from './sport/globall.js';
@@ -545,12 +545,21 @@ function offer(p, real, gated, n = 2, ctx = {}) {
   const vig = ctx.vig ?? marginOf({ n, ...ctx }), o = quote(real, vig, ctx.N);
   return { p: o.q, real, pay: o.pay, label: o.label, vig, off: o.short || real < 0.002 || (gated && o.pay <= 1) };
 }
+// A two-sided game's spread (BK-10), on both sides: the line set where the priced matches make it about even, each side
+// priced from how often the real ones cover it. → [mk.spread for the first side, for the second]
+function spreadMarket(priced, real, vig, N) {
+  const sp = spreadOf(priced.margins), line = [sp.line, -sp.line], rm = real.margins || [];
+  const cover = rm.length ? [0, 1].map((i) => rm.filter((d) => (i ? -d : d) + line[i] > 0).length / rm.length) : sp.cover;
+  return [0, 1].map((i) => { const o = offer(sp.cover[i], cover[i], false, 2, { vig, N }); return { ...o, line: line[i], cell: `${fmtLine(line[i])} ${o.label}` }; });
+}
+// a line as the board writes it: −1.5, +1.5
+export const fmtLine = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)}`;
 // a two-sided game's price held inside the Book's band (BK-2: most games live, an upset common)
 const banded = (p) => clamp(p, D.TUNING.book.bandLo ?? 0.25, D.TUNING.book.bandHi ?? 0.75);
 // the bets each sport takes: the winner, or a ladder (Packing) or places (Fastcar)
-export const MARKETS = { packing: PACK_MARKETS, fastcar: FC.MARKET_IDS, globall: GL.GL_MARKETS, kickball: KB.KB_MARKETS, dribblehoops: DH.DH_MARKETS, beast: BR.MARKET_IDS };
+export const MARKETS = { packing: [...PACK_MARKETS, 'spread'], fastcar: FC.MARKET_IDS, globall: [...GL.GL_MARKETS, 'spread'], kickball: [...KB.KB_MARKETS, 'spread'], dribblehoops: [...DH.DH_MARKETS, 'spread'], beast: BR.MARKET_IDS };
 // which of them the Book takes: each bet past the plain win has its switch in the sport's tuning (all priced either way)
-const OFFERED = { packing: { finish: 'betFinish', r1: 'betRound', r2: 'betRound', r3: 'betRound' }, fastcar: { podium: 'betPodium', top10: 'betTop' }, globall: { reg: 'betReg', by2: 'betBy' }, kickball: { runs2: 'betRuns', runs5: 'betRunsBig' }, dribblehoops: { by6: 'betBy', by12: 'betByBig' }, beast: { place: 'betPlace', show: 'betShow' } };
+const OFFERED = { packing: { finish: 'betFinish', r1: 'betRound', r2: 'betRound', r3: 'betRound', spread: 'betSpread' }, fastcar: { podium: 'betPodium', top10: 'betTop' }, globall: { reg: 'betReg', by2: 'betBy', spread: 'betSpread' }, kickball: { runs2: 'betRuns', runs5: 'betRunsBig', spread: 'betSpread' }, dribblehoops: { by6: 'betBy', by12: 'betByBig', spread: 'betSpread' }, beast: { place: 'betPlace', show: 'betShow' } };
 export const marketsOf = (sport) => (MARKETS[sport] || ['win']).filter((m) => { const k = OFFERED[sport]?.[m]; return !k || D.TUNING[sport]?.[k] !== false; });
 // how many places or how big a margin a bet asks for, as its name says it (the tuned number)
 export const marketN = (sport, market) => ({ podium: () => FC.placesOf('podium'), top10: () => FC.placesOf('top10'), by2: () => D.TUNING.globall.byGoals ?? 2,
@@ -613,6 +622,7 @@ function packingField(rng) {
   // the margin from what the House knows of the two: their lifetime matches, and how far their streaks pull (BK-3)
   const A = packerStats(a.name), Bs = packerStats(b.name), ctx = { known: Math.min(A.w + A.l, Bs.w + Bs.l), swing: Math.min(1, (Math.abs(A.s) + Math.abs(Bs.s)) / 8) }, vig = marginOf(ctx);
   field.forEach((x, i) => { x.mk = Object.fromEntries(PACK_MARKETS.map((m) => [m, m === 'win' ? offer(x.p, x.win, false, 2, { vig, N: 2000 }) : offer((x.p * priced[i][m]) / Math.max(1e-6, priced[i].win), (x.win * real[i][m]) / Math.max(1e-6, real[i].win), true, 2, { vig, N: 2000 })])); });
+  spreadMarket(priced, real, vig, 2000).forEach((sp, i) => { field[i].mk.spread = sp; }); // (on points: BK-10)
   field.vig = vig;
   return field;
 }
@@ -684,6 +694,7 @@ function league(key, list, tune, G, markets, [pf, pd]) {
     const fa = stats(a.name), fb = stats(b.name), kp = (n) => (G.id ? keyPlayers(G.id, n, 1)[0] : null);
     const ctx = { known: Math.min(fa.w + fa.l, fb.w + fb.l), swing: Math.min(1, (Math.abs(fa.form || 0) + Math.abs(fb.form || 0)) / 6), thin: !!G.id && [a.name, b.name].some((n) => (kp(n)?.gp ?? 0) < 3) }, vig = marginOf(ctx), N = G.sampleN ?? 240;
     out.forEach((x, i) => { x.mk = Object.fromEntries(markets.map((m) => [m, m === 'win' ? offer(x.p, x.win, false, 2, { vig, N: 2000 }) : offer((x.p * priced[i][m]) / Math.max(1e-6, priced[i].win), (x.win * real[i][m]) / Math.max(1e-6, real[i].win), true, 2, { vig, N })])); });
+    spreadMarket(priced, real, vig, N).forEach((sp, i) => { out[i].mk.spread = sp; }); // (BK-10)
     return out;
   };
   // a match counted: a win or a loss, the score and the form, for both sides
@@ -881,7 +892,14 @@ export const ticketsOf = (ev) => ev.bets || [];
 // excludes the others); in a race, two runners can't both win
 function together(ev, a, b) {
   if (a.pick === b.pick) return !(ev.sport === 'packing' && /^r\d$/.test(a.market) && /^r\d$/.test(b.market) && a.market !== b.market);
-  if (ev.field.length === 2) return false;
+  if (ev.field.length === 2) {
+    // (opposite sides: never both spreads; a spread with the other side's bet only where both can land: the underdog
+    // taking points with the favourite to win by fewer, or Prize Packing, where a finish can come from behind on points)
+    const sa = a.market === 'spread', sb = b.market === 'spread'; if (sa === sb) return false;
+    const [sp, other] = sa ? [a, b] : [b, a], line = ev.field[sp.pick].mk.spread.line;
+    if (ev.sport === 'packing') return true;
+    return line > 0 && (marketN(ev.sport, other.market) ?? 1) < line;
+  }
   return !(a.market === 'win' && b.market === 'win');
 }
 // a bet's price, at the moment it goes on a slip (stacked on the same side: a little less, BK-7)
@@ -952,6 +970,7 @@ export const placeBets = (run, key, slip) => !!placeTicket(run, { legs: slip.map
 // whether a settled game's result lands a bet
 function betHits(ev, bet) {
   const m = bet.market || 'win';
+  if (m === 'spread') return !!ev.match?.score && covers(ev.match, bet.pick, ev.field[bet.pick].mk.spread.line); // (BK-10)
   if (ev.sport === 'fastcar' && ev.match) return FC.hits(ev.match.order, bet.pick, m);
   if (ev.sport === 'beast' && ev.match) return BR.hits(ev.match.order, bet.pick, m);
   if (ev.sport === 'packing' && ev.match) return packHit(ev.match, bet.pick, m);
@@ -998,7 +1017,7 @@ export const ticketName = (run, t) => [...new Set(t.legs.map((l) => { const ev =
 // a game an old floor's ticket still needs is kept; once no ticket needs it, it goes
 function pruneGames(run) { if (!run.games) return; const need = new Set(ticketsHeld(run).flatMap((t) => t.legs.map((l) => l.key))); for (const k of Object.keys(run.games)) if (!need.has(Number(k))) delete run.games[k]; }
 // a ticket's name: the runner, and the bet when it is more than the plain win ("Hogan, to win by two or more")
-export const betName = (ev, bet) => { const mine = ev.field[bet.pick], m = bet.market || 'win'; return m === 'win' ? mine.name : tx('run.bet-market', { name: mine.name, market: marketName(ev.sport, m) }); };
+export const betName = (ev, bet) => { const mine = ev.field[bet.pick], m = bet.market || 'win'; return m === 'win' ? mine.name : m === 'spread' ? tx('run.bet-spread', { name: mine.name, line: fmtLine(mine.mk.spread.line) }) : tx('run.bet-market', { name: mine.name, market: marketName(ev.sport, m) }); };
 export const marketName = (sport, m) => tx(`run.market.${m}`, { n: marketN(sport, m) });
 // Games are played while you are at a table: every game with a ticket on it finishes. Nothing is paid; the news says
 // each is final, and your tickets wait in the wallet. → the news lines

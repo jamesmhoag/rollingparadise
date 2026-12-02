@@ -213,7 +213,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
 // PP-11, PP-12: the ladder of bets: to win, by a finish, by a finish in a named round; each a longer price; drawn from its
 // odds, the match played out to agree; a bet that would pay even money or less is not offered (but the plain win)
 {
-  ok(R.marketsOf('packing').join() === 'win,finish,r1,r2,r3' && R.marketsOf('gridiron').join() === 'win', 'PP-11 the ladder: to win, by a finish, by a finish in round 1, 2 or 3');
+  ok(R.marketsOf('packing').join() === 'win,finish,r1,r2,r3,spread' && R.marketsOf('gridiron').join() === 'win', 'PP-11 the ladder: to win, by a finish, by a finish in round 1, 2 or 3; and the spread (docs/BOOK.md BK-10)');
   const m0 = { winner: 1, end: 'pin', ex: [{ r: 0 }, { r: 1 }] };
   ok(K.packHit(m0, 1, 'win') && K.packHit(m0, 1, 'finish') && K.packHit(m0, 1, 'r2') && !K.packHit(m0, 1, 'r1') && !K.packHit(m0, 0, 'win'), 'PP-11 a ticket comes in only if every part does');
   ok(!K.packHit({ winner: 0, end: 'decision', ex: [{ r: 2 }] }, 0, 'finish') && K.packHit({ winner: 0, end: 'sub', ex: [{ r: 2 }] }, 0, 'r3'), 'PP-11 a submission is a finish; a decision is not');

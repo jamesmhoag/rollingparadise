@@ -17,7 +17,7 @@ const named = (k) => !t(k).startsWith(k.split('.')[0] + '.');
 
 // DH-0: DribbleHoops is on the wall, with its bets on the board
 ok(D.SPORTS.some((s) => s.id === 'dribblehoops' && s.name === 'DribbleHoops'), 'DH-0 the sport is named DribbleHoops');
-ok(R.tvGame('dribblehoops') && R.marketsOf('dribblehoops').join() === 'win,by6,by12' && ['by6', 'by12'].every((m) => named(`floor.col.${m}`) && named(`run.market.${m}`)), 'DH-0 DribbleHoops plays on the TV, with its three bets named');
+ok(R.tvGame('dribblehoops') && R.marketsOf('dribblehoops').join() === 'win,by6,by12,spread' && ['by6', 'by12'].every((m) => named(`floor.col.${m}`) && named(`run.market.${m}`)), 'DH-0 DribbleHoops plays on the TV, with its three bets named, and the spread (docs/BOOK.md BK-10)');
 
 // DF-1, DF-2: the court, and a place's range from the basket being attacked
 ok(DH.LEN === 94 && DH.WID === 50 && DH.hoopOf(0, 1)[0] === 94 - 5.25 && DH.hoopOf(1, 1)[0] === 5.25 && DH.hoopOf(0, 3)[0] === 5.25, 'DF-1 the court is 94 by 50, a basket 5.25 in from each baseline, the sides changing ends at half time');

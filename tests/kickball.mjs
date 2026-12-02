@@ -18,7 +18,7 @@ const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 // KU-0: Kickball is on the wall, with its bets on the board
 ok(D.SPORTS.some((s) => s.id === 'kickball' && s.name === 'Kickball'), 'KU-0 the sport is named Kickball');
-ok(R.tvGame('kickball') && R.marketsOf('kickball').join() === 'win,runs2,runs5' && ['runs2', 'runs5'].every((m) => named(`floor.col.${m}`) && named(`run.market.${m}`)), 'KU-0 Kickball plays on the TV, with its three bets named');
+ok(R.tvGame('kickball') && R.marketsOf('kickball').join() === 'win,runs2,runs5,spread' && ['runs2', 'runs5'].every((m) => named(`floor.col.${m}`) && named(`run.market.${m}`)), 'KU-0 Kickball plays on the TV, with its three bets named, and the spread (docs/BOOK.md BK-10)');
 
 // KF-1, KF-3, KP-1: the diamond, five lines with the middle three the zone, nine stations
 ok(KB.BASES.length === 4 && KB.BASES.slice(1).every((b, i) => Math.abs(Math.hypot(b[0] - KB.BASES[i][0], b[1] - KB.BASES[i][1]) - KB.BASE) < 1e-6), 'KF-1 the bases a base path apart, round the diamond');

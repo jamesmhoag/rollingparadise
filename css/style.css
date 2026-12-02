@@ -1772,7 +1772,7 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .odds td.runner .car-no { display: inline-block; width: 1.4em; margin-right: 6px; color: var(--gold); font-variant-numeric: tabular-nums; text-align: right; }
 .odds tbody tr:hover td { background: rgba(125, 243, 255, .05); }
 .odds tbody tr.mine td { background: rgba(125, 243, 255, .09); }
-.odds .btn.odd { min-width: 40px; padding: 1px 4px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.odds .btn.odd { min-width: 40px; padding: 1px 4px; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .odds .btn.odd.none { opacity: .3; pointer-events: none; }
 /* a price on the game's slip, picked but not yet placed: dashed, the gold of a stake */
 .odds .btn.odd.picked { outline: 1px dashed var(--gold); outline-offset: 1px; color: var(--gold); }

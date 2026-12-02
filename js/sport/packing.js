@@ -115,10 +115,23 @@ export function packHit(m, pick, market = 'win') {
 // Each of two sides' chance of landing each bet (markets) at strengths s, by sampling N games between them with sim
 // (seed, s), each landing or not by hit(game, side, market) → [{ market: chance, … }, …]. Also Globall's.
 export function sampleChances(sim, hit, markets, s, seed, N, step = 0x2c1b3c6d) {
-  const got = [0, 1].map(() => Object.fromEntries(markets.map((k) => [k, 0])));
-  for (let k = 0; k < N; k++) { const m = sim((seed + Math.imul(k + 1, step)) >>> 0, s); for (const i of [0, 1]) for (const mk of markets) if (hit(m, i, mk)) got[i][mk]++; }
-  return got.map((g) => Object.fromEntries(markets.map((k) => [k, g[k] / N])));
+  const got = [0, 1].map(() => Object.fromEntries(markets.map((k) => [k, 0]))), margins = [];
+  for (let k = 0; k < N; k++) { const m = sim((seed + Math.imul(k + 1, step)) >>> 0, s); for (const i of [0, 1]) for (const mk of markets) if (hit(m, i, mk)) got[i][mk]++; if (m.score) margins.push(m.score[0] - m.score[1]); }
+  // (and how the first side finished against the second, match by match: the spread's line is set from it)
+  return Object.assign(got.map((g) => Object.fromEntries(markets.map((k) => [k, g[k] / N]))), { margins });
 }
+// The spread (docs/BOOK.md, BK-10): the half-point line that makes a game about even to cover, from the first side's
+// margins in sampled matches. A side covers when its margin plus its line is above 0: the favourite gives the line
+// (−), the underdog takes it (+). → { line (the first side's), cover: [the first side's chance, the second's] }
+export function spreadOf(margins) {
+  if (!margins?.length) return { line: -0.5, cover: [0.5, 0.5] };
+  const n = margins.length, over = (x) => margins.filter((d) => d + x > 0).length / n, lo = Math.min(...margins), hi = Math.max(...margins);
+  let best = 0.5, gap = Infinity;
+  for (let k = -hi - 1; k <= -lo; k++) { const x = k + 0.5, g = Math.abs(over(x) - 0.5); if (g < gap - 1e-9 || (Math.abs(g - gap) < 1e-9 && Math.abs(x) < Math.abs(best))) { gap = g; best = x; } }
+  return { line: best, cover: [over(best), 1 - over(best)] };
+}
+// whether a side covered a line (its margin plus the line above 0)
+export const covers = (m, pick, line) => m.score[pick] - m.score[1 - pick] + line > 0;
 // Each packer's chance of landing each bet at strengths s, by sampling matches between them → [{ win, finish, r1, … }]
 export const packChances = (s, seed = 1, N = 300) => sampleChances(simulate, packHit, PACK_MARKETS, s, seed, N);
 

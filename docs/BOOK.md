@@ -24,10 +24,10 @@ House's records grow, its margins thin.
 | BK-5 | **No bet pays over the odds.** On the Book's real boards every bet returns under its stake (by its real chance), and under 0.97 on average. | Auto |
 | BK-8 | The margins and the band are in the tuner (Sports Book), each with a hover. | Auto |
 
-## Next: spreads (proposed)
+## Spreads
 
-A **spread** on each two-sided game: the favourite to win by more than a line, the underdog to lose by less than it
-(or win), the line set so the two are about even (Globall in goals, Kickball in runs, DribbleHoops in points, Prize
-Packing in points). It makes a mismatch worth betting either way, and lets the band (BK-2) widen without the board
-going dead. It needs a line per game, carried on the game and named on the board, and a hit rule per sport; the board
-and the ticket are the other thread's, so it is to be agreed there first.
+Added 2 December 2026, from the brief: *add spreads to the existing systems* (spreads help with outmatched teams).
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| BK-10 | **The spread** on every two-sided game (Prize Packing in points, Globall in goals, Kickball in runs, DribbleHoops in points): the favourite to win by more than a half-point line, the underdog to lose by less than it or win. The line is set where the game's sampled matches make the two about even (`spreadOf`, from the same samples as the rest of the ladder; Globall's goals are few, so its lines are ±0.5 or ±1.5 and can sit further from even), each side priced from how often the real matches cover it, with the game's margin, like any bet. The board has a *Spread* column, each cell the line and its price (*−6.5 4:5*); the ticket names it (*Easy Six −6.5*). A side covers when its margin plus its line is above 0. On one ticket: never both sides of the spread; the underdog taking points can go with the favourite to win (or by a margin smaller than the line), where both can land; the favourite giving points cannot go with the underdog to win (but in Prize Packing, where a finish can come from behind on points, it can). Each sport's tuner has *Take bets: the spread*. | Auto (`tests/bookmath.mjs`: every two-sided board, the lines, covering and settling, the slip, the favourite covering about as often as priced) |
