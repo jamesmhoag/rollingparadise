@@ -1040,6 +1040,7 @@ function closeUp(scr, b, k, sec, sd) {
   if (b.close === 'strike') return strike(scr, b, s, sec, sd);
   if (b.close === 'gutted' || b.close === 'head' || b.close === 'squat') return gutted(scr, b, s, sec, sd);
   if (b.close === 'duel') return duel(scr, b, s, sec, sd);
+  if (b.close === 'punch') return punchClear(scr, b, s, sec, sd);
   if (b.close === 'blocked') return blockedReplay(scr, b, s, sec, sd);
   celebrate(scr, b, s, sec, sd);
 }
@@ -1138,6 +1139,7 @@ function goalFront(scr, x, y, w, h) {
 // ball (up for a high one, down for one at his legs); the ball coming at him from the shooter, growing; the burst as it
 // meets his gloves. Caught: clutched as he comes down. Parried: away off his hands, wide of the post.
 function saveReplay(scr, b, s, sec, sd) {
+  if (b.e && (b.e.snap || b.e.finish === 'redirect') && b.e.res === 'caught') return smother(scr, b, s, sec, sd);
   const D = b.dur, hit = Math.min(D * 0.55, 1.1), e = b.e, gt = b.team, kl = keeperLook(sd.tone[gt]), ka = playerOf(sd, gt, 0).animal;
   closeBack(scr, sec, b.hype, b.cheer, sd, 0); goalFront(scr, 12, 24, 136, 80);
   const [ta, tu] = GL.targetAt(e.target, b.side ?? 0), tx = 12 + ta * 136, ty = 24 + tu * 80, d = tx < 80 ? -1 : 1, go = clamp((s - (hit - 0.15)) / 0.3, 0, 1), after = s - hit;
@@ -1183,6 +1185,18 @@ function duel(scr, b, s, sec, sd) {
     const px = cx + Math.max(0, after) * 70; drawAt(scr, ckeys, s, Math.round(px), 1, on, sec, { as: 'run' }); ball(scr, Math.round(px + 9 + Math.sin(s * 14) * 2), FEET - 4, 3);
   }
 }
+// The keeper off his line on a corner (AG-2): out through the crowd in the box, up off one foot above them with both
+// fists, the ball punched away high, and down among them
+function punchClear(scr, b, s, sec, sd) {
+  const hit = 0.75, after = s - hit, kl = keeperLook(sd.tone[b.team]), ka = playerOf(sd, b.team, 0).animal;
+  closeBack(scr, sec, b.hype, b.cheer, sd, 0);
+  for (const [x, i, lag] of [[48, 3, 0.1], [112, 9, 0.18]]) { const atk = i === 9, kt = kitOf(sd, atk ? 1 - b.team : b.team, i); drawAt(scr, [[0, 'ready2'], [hit - 0.35 + lag, 'crouchUp'], [hit - 0.12 + lag, 'leap'], [hit + 0.3, 'leap'], [hit + 0.5, 'land']], s, x, atk ? -1 : 1, kt, sec, { lift: Math.round(Math.sin(clamp((s - hit + 0.3 - lag) / 0.7, 0, 1) * Math.PI) * 12), as: 'run' }); }
+  const kx = Math.round(70 + Math.min(1, s / hit) * 12), lift = Math.round(Math.sin(clamp((s - hit + 0.32) / 0.8, 0, 1) * Math.PI) * 22);
+  const pose = s < hit - 0.35 ? RUN : s < hit - 0.15 ? 'crouchUp' : after < 0.35 ? 'fists' : 'land';
+  big(scr, pose === RUN ? 'ready' : pose, kx, FEET - lift, 1, 2.6, kl, ka, sec, { view: pose === 'fists' ? 'front' : null });
+  const top = [kx, FEET - lift - 64], f = clamp(s / hit, 0, 1), bx = after < 0 ? -10 + (top[0] + 10) * f : top[0] + after * 60, by = after < 0 ? 10 + (top[1] - 10) * f : top[1] - after * 90 + after * after * 60;
+  burst(scr, top[0], top[1], after / 0.3); if (by > -6 && bx < SW + 6) ball(scr, Math.round(bx), Math.round(by), 3);
+}
 // A shot blocked, again close (AG-10): struck at the defender, who turns away from it, hands to the face, and it hits him
 function blockedReplay(scr, b, s, sec, sd) {
   const D = b.dur, hit = Math.min(D * 0.5, 0.8), me = kitOf(sd, 1 - b.team, b.who ?? 4), after = s - hit;
@@ -1191,6 +1205,17 @@ function blockedReplay(scr, b, s, sec, sd) {
   const j = drawAt(scr, keys, s, 92, -1, me, sec, { as: 'run' }), at = [j[NECK][0] - 2, j[NECK][1] + 4];
   const f = clamp(s / hit, 0, 1), bx = after < 0 ? 10 + (at[0] - 10) * f : at[0] - after * 120, by = after < 0 ? FEET - 6 + (at[1] - FEET + 6) * f : at[1] - after * 30 + after * after * 160;
   burst(scr, at[0], at[1], after / 0.3); if (by < SH && bx > -6) ball(scr, Math.round(bx), Math.round(by), 3);
+}
+// A shot from close in, smothered (AG-2): the keeper off his line at the striker, growing as he comes, then down flat
+// and sideways at the striker's feet, the ball gathered in to his chest
+function smother(scr, b, s, sec, sd) {
+  const D = b.dur, hit = Math.min(D * 0.55, 1.0), after = s - hit, gt = b.team, kl = keeperLook(sd.tone[gt]), ka = playerOf(sd, gt, 0).animal;
+  closeBack(scr, sec, b.hype, b.cheer, sd, 0); goalFront(scr, 12, 24, 136, 80);
+  const come = clamp(s / hit, 0, 1), z = 1.9 + come * 0.9, pose = s < hit - 0.2 ? 'ready' : after < 0.45 ? 'dive' : 'hold', d = (Math.round(b.t * 10) & 1) ? 1 : -1;
+  const kx = Math.round(80 + (pose === 'ready' ? 0 : d * 10 * clamp((s - hit + 0.2) / 0.3, 0, 1))), ky = Math.round(96 + come * 14);
+  big(scr, pose === 'ready' ? 'crouch' : pose, kx, ky, pose === 'ready' ? 1 : d, z, kl, ka, sec, { view: pose === 'ready' ? 'front' : null, pose: pose === 'ready' ? bob('crouch', sec, 0, 1) : undefined });
+  const bx = after < 0 ? 80 + d * 18 * come : kx + d * 12, by = after < 0 ? 118 - come * 4 : ky - 18;
+  burst(scr, Math.round(bx), Math.round(by), after / 0.3); ball(scr, Math.round(bx), Math.round(by), 3);
 }
 // A foul again, close (a replay), side on and running with them: the man on the ball across the picture with it at his
 // feet, the defender coming in from the other way, then the slide along the grass with the spray off it (or, a poke, the

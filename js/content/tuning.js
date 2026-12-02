@@ -280,6 +280,7 @@ export const TUNING = {
     crossTaste: 0.1, // how keen a side is to cross from out wide into the box (1: as keen as any pass), as a rule …
     crossLate: 1.2, // … and when they are behind late on (the last stretch of the second half, and extra time)
     crossCut: 0.9, // most a cross is cut out, into a set defence (fewer defenders in the box, less)
+    keeperPunch: 0.4, // chance a corner the defence reads is punched clear by the keeper, up through the crowd (rather than headed clear)
     wingCross: 0.7, // how keen a winger (a wide forward or midfielder, deep in the other half) is to drive on down the touchline and cross it into the middle
     redirect: 0.25, // chance a ball crossed in is turned in with a foot stuck out (a redirect, hit at once) rather than headed or volleyed
     bicycle: 0.04, // chance a shot in the box off a ball popped up is a bicycle kick (more often wide or over)

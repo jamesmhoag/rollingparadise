@@ -419,7 +419,7 @@ export function simulate(seed, s = [0, 0], formations = null) {
   function setCross(act, set, o = {}) {
     const { team, who, x, y } = st, cross = rng.pick(CROSSES), crowd = rng.pick(CROSSES), near = y < 0.5 ? 0.36 : 0.64;
     const spot = { near: [95, near], spot: [89, 0.5], far: [94, 1 - near] }[cross], dt = set + flightOf(far(x, y, spot[0], spot[1]), true);
-    if (cross === crowd) { push(act, dt, null, { ...o, cross, crowd, res: 'cleared', set, tx: spot[0], ty: spot[1] }); st = { ...st, x: spot[0], y: spot[1], mk: -1 }; return loose(team, 82, spot[1], T.clearDef, 'clear'); }
+    if (cross === crowd) { push(act, dt, null, { ...o, cross, crowd, res: 'cleared', set, tx: spot[0], ty: spot[1], punch: rng.chance(T.keeperPunch) }); st = { ...st, x: spot[0], y: spot[1], mk: -1 }; return loose(team, 82, spot[1], T.clearDef, 'clear'); }
     const to = nearOf(team, spot[0], spot[1], true, spot, [0, who]);
     push(act, dt, { team, who: to, x: spot[0], y: spot[1], mk: -1 }, { ...o, cross, crowd, res: 'chance', to, set });
     shot({ header: rng.chance(T.header) });
@@ -718,7 +718,9 @@ export function broadcast(m) {
       const ck = Math.min(live * 0.45, CORNER_SECS * T.rate);
       play(e, 'cornerkick', ck, { scene: 'close', close: 'corner', team: s0.team, who: s0.who, side: e.side, hype: 0.6, cheer: s0.team });
       const fly = live - ck, a = absOf(s0.team, e.ph, s0.x, s0.y), z = e.res === 'chance' ? absOf(s1.team, e.ph, s1.x, s1.y) : absOf(s0.team, e.ph, e.tx, e.ty);
-      play(e, 'corner', fly, { ball: [a[0], a[1], z[0], z[1], 8], hype: 0.7, cheer: s0.team, from: 'corner' }); last = beats.at(-1).ball; continue;
+      play(e, 'corner', fly, { ball: [a[0], a[1], z[0], z[1], 8], hype: 0.7, cheer: s0.team, from: 'corner' }); last = beats.at(-1).ball;
+      if (e.punch) play(e, 'punch', 1.9, { scene: 'close', close: 'punch', team: 1 - s0.team, who: 0, hype: 0.6, cheer: 1 - s0.team, call: { key: 'tv.gl.call.punch', team: 1 - s0.team, who: 0 } }); // (the keeper up through them, punching it clear: AG-2)
+      continue;
     }
     const crossed = (e.act === 'pass' || e.act === 'face') && e.res !== 'poked' && e.to != null && s1.x > 80 && Math.abs(s1.y - s0.y) > 0.3; // (a ball into the middle goes in the air)
     // (a poke knocked well away goes up off the grass; a lofted ball and a clearance go up high)
