@@ -428,6 +428,8 @@ export function simulate(seed, opts = {}) {
     if (b > cap0 * 4 || leaderNow() < 0) { if (b > cap0 * 4 && opts.onStuck) opts.onStuck(b); break; } // (never in practice: every car out, or the field stuck)
   }
   const B = b;
+  // (a race that never reached the flag, every car out or the field stuck: settled where it stands)
+  if (!finish) { const lead3 = [...Array(n).keys()].sort((a, c) => (st[a] === OUT) - (st[c] === OUT) || d[c] - d[a])[0]; finish = { b: B, order: null, winner: lead3, short: true }; }
   // the result: by laps done when each car took its flag, then by when it took it; the crashed last, the last to go out
   // first of them
   if (finish) finish.order = [...Array(n).keys()].filter((i) => st[i] !== OUT).sort((a, c) => flagged[c] - flagged[a] || finLaps[c] - finLaps[a] || finAt[a] - finAt[c] || d[c] - d[a]).concat(crashed.slice().reverse());
