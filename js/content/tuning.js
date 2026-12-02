@@ -80,6 +80,7 @@ export const TUNING = {
     minStake: 10, // the least stake on a floor: this × the floor's number squared
     screens: [5, 5, 5, 5], // TVs on the Book's wall, floor by floor (each a game; as many as the sports on that floor allow)
     maxBets: 3, // most bets on one game on a ticket (a plain ticket's bets, or a parlay's legs on that game)
+    homeEdge: 0.03, // HA-2: what home field adds to the home side's price in a team game (Kickball, Globall, DribbleHoops)
     stackVig: 0.05, // BK-7: a second or third bet on the same side of one game pays this much less of its price (they tend to land together)
     parlayVig: 0.05, // BK-9: each leg of a parlay after the first takes this much off its price before the prices are multiplied
     cutWait: 20, // WV-4: a set with a new ticket finishes the segment on screen before cutting to the match, waiting at most this many seconds

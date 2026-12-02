@@ -8,6 +8,7 @@ import { forgePlan, castOut, castFaces, dyePrice } from './forge.js';
 import { t as tx } from './text.js';
 import { script as scriptPacking, packChances, packHit, PACK_MARKETS, strengthsFor } from './sport/packing.js';
 import * as FC from './sport/fastcar.js';
+import { statsOf as sheetOf } from './sport/stats.js';
 import * as GL from './sport/globall.js';
 import { CLUBS } from './content/clubs.js';
 import * as KB from './sport/kickball.js';
@@ -635,10 +636,14 @@ function league(key, list, tune, G, markets, [pf, pd]) {
   const keep = (all) => { try { store()?.setItem(key, JSON.stringify(all)); } catch { /* storage unavailable */ } };
   const stats = (name) => {
     const base = list.find((x) => x.name === name) || {}, g = saved()[name] || {};
-    return { w: (base.w || 0) + (g.w || 0), l: (base.l || 0) + (g.l || 0), gf: (base.gf || 0) + (g.gf || 0), ga: (base.ga || 0) + (g.ga || 0), form: g.form ?? base.form ?? 0 };
+    // home and road (HA-1): the career record split as most sides' are (a little better at home), then every match since
+    const bw = base.w || 0, bl = base.l || 0, bhw = base.hw ?? Math.round(bw * 0.55), bhl = base.hl ?? Math.round(bl * 0.45);
+    return { w: bw + (g.w || 0), l: bl + (g.l || 0), gf: (base.gf || 0) + (g.gf || 0), ga: (base.ga || 0) + (g.ga || 0), form: g.form ?? base.form ?? 0,
+      hw: bhw + (g.hw || 0), hl: bhl + (g.hl || 0), aw: bw - bhw + (g.aw || 0), al: bl - bhl + (g.al || 0) };
   };
-  // the House's price on side a beating side b, and how likely the side priced at p really is to win
-  const price = (a, b) => { const A = stats(a), B = stats(b), T = tune(); return banded(0.5 + T.formEdge * Math.tanh((A.form - B.form) / T.formScale) + T.recordEdge * Math.tanh((A.w - A.l - (B.w - B.l)) / T.recordScale)); };
+  // the House's price on side a beating side b, and how likely the side priced at p really is to win. The home side
+  // (the first listed; Kickball's second: it kicks last, as its game plays it) gets the Book's homeEdge (HA-2).
+  const price = (a, b) => { const A = stats(a), B = stats(b), T = tune(); return banded(0.5 + (G.home === 1 ? -1 : 1) * (D.TUNING.book.homeEdge ?? 0.03) + T.formEdge * Math.tanh((A.form - B.form) / T.formScale) + T.recordEdge * Math.tanh((A.w - A.l - (B.w - B.l)) / T.recordScale)); };
   const chance = (p) => 0.5 + (p - 0.5) * (tune().trueOdds ?? 0);
   // how often matches between sides of these chances end each way (sampled once for each pair of chances, to the
   // nearest twentieth, and kept)
@@ -653,7 +658,8 @@ function league(key, list, tune, G, markets, [pf, pd]) {
   // called on its field entry.
   const field = (rng, as) => {
     const a = rng.pick(list), b = rng.pick(list.filter((x) => x !== a)), p = price(a.name, b.name);
-    const out = [{ name: a.name, [as]: list.indexOf(a), p, win: chance(p) }, { name: b.name, [as]: list.indexOf(b), p: 1 - p, win: 1 - chance(p) }];
+    const A = stats(a.name), B = stats(b.name), H = G.home ?? 0, note = (st, home) => (home ? tx('run.home-note', { w: st.hw, l: st.hl }) : tx('run.road-note', { w: st.aw, l: st.al }));
+    const out = [{ name: a.name, [as]: list.indexOf(a), p, win: chance(p), home: H === 0, note: note(A, H === 0) }, { name: b.name, [as]: list.indexOf(b), p: 1 - p, win: 1 - chance(p), home: H === 1, note: note(B, H === 1) }];
     const priced = chances(p), real = chances(out[0].win);
     out.forEach((x, i) => { x.mk = Object.fromEntries(markets.map((m) => [m, m === 'win' ? offer(x.p, x.win, false) : offer((x.p * priced[i][m]) / Math.max(1e-6, priced[i].win), (x.win * real[i][m]) / Math.max(1e-6, real[i].win), true)])); });
     return out;
@@ -663,6 +669,7 @@ function league(key, list, tune, G, markets, [pf, pd]) {
     names.forEach((name, i) => {
       const g = all[name] || {}, base = list.find((x) => x.name === name) || {}, won = i === winner;
       g.w = (g.w || 0) + (won ? 1 : 0); g.l = (g.l || 0) + (won ? 0 : 1); g.gf = (g.gf || 0) + score[i]; g.ga = (g.ga || 0) + score[1 - i];
+      if (i === (G.home ?? 0)) { g.hw = (g.hw || 0) + (won ? 1 : 0); g.hl = (g.hl || 0) + (won ? 0 : 1); } else { g.aw = (g.aw || 0) + (won ? 1 : 0); g.al = (g.al || 0) + (won ? 0 : 1); } // (HA-1)
       g.form = clamp((g.form ?? base.form ?? 0) + (won ? 1 : -1), -2, 2); all[name] = g;
     });
     if (save) keep(all);
@@ -686,8 +693,16 @@ function league(key, list, tune, G, markets, [pf, pd]) {
 const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { strengthsFor: GL.strengthsFor, chances: GL.globChances, play: GL.script, as: 'club' }, GL.GL_MARKETS, [6271, 92821]);
 export const clubStats = GLL.stats, globallPrice = GLL.price, globallChance = GLL.chance, clubDay = GLL.day;
 export const clubRecord = (name) => { const st = clubStats(name); return [st.w, st.l]; };
+// a side's home and road records (HA-1), by sport: [home won, home lost, road won, road lost]
+export const homeAway = (sport, name) => { const st = (sport === 'globall' ? clubStats : sport === 'kickball' ? teamStats : hoopStats)(name); return [st.hw, st.hl, st.aw, st.al]; };
+// a finished game's stats sheet and player of the game (ST-, MV-; sport/stats.js), or null (not over, or a race: its
+// sheet is read off its broadcast's moments, ui/channels/highlights.js)
+export const statsOf = (ev) => (ev?.done && ev.match ? sheetOf(ev.sport, ev.match, { clubs: ev.field.map((x) => x.club), names: ev.field.map((x) => x.name) }) : null);
+export const mvpOf = (ev) => statsOf(ev)?.mvp || null;
+// the home side of a game on the wall (its index), or null (a race, a bout)
+export const homeOf = (ev) => { const i = ev?.field?.findIndex((x) => x.home); return i >= 0 ? i : null; };
 const globallField = (rng) => GLL.field(rng, 'club'), recordClubs = GLL.record;
-const KBL = league('rollingparadise.teams.v1', TEAMS, () => D.TUNING.kickball, { strengthsFor: KB.strengthsFor, chances: KB.kickChances, play: KB.script, as: 'team' }, KB.KB_MARKETS, [5449, 81611]);
+const KBL = league('rollingparadise.teams.v1', TEAMS, () => D.TUNING.kickball, { home: 1, strengthsFor: KB.strengthsFor, chances: KB.kickChances, play: KB.script, as: 'team' }, KB.KB_MARKETS, [5449, 81611]);
 export const teamStats = KBL.stats, kickballPrice = KBL.price, kickballChance = KBL.chance, teamDay = KBL.day;
 export const teamRecord = (name) => { const st = teamStats(name); return [st.w, st.l]; };
 const kickballField = (rng) => KBL.field(rng, 'team');

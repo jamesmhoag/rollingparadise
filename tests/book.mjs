@@ -85,6 +85,14 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
   ok(R.ticketsHeld(run).length === 1 && R.eventOf(run, ev.key)?.done && R.ticketReady(run, tk), 'TK-7 a ticket comes with you to the next floor, its game played out');
   ok(R.checkTicket(run, tk.id) && !R.ticketsHeld(run).length && !Object.keys(run.games || {}).length, 'TK-7 and is checked at the next Book (and the old game let go)');
   restore(); }
+// SIM-1: a game finished without a frame drawn is the game the screen plays: its seed plays it once, and the result,
+// the score and the order are the same played again
+{ for (const sport of ['packing', 'globall', 'kickball', 'fastcar', 'beast']) {
+    const run = fresh(31), ev = R.bookEvent(run, sport); run.fs.book.events.push(ev); const i = ev.field.findIndex((x) => !R.priceOf(x, 'win').off);
+    R.placeBet(run, ev.key, i, run.fs.book.min, 'win'); const m = ev.match; R.resolveBets(run);
+    const again = sport === 'globall' ? GL.simulate(m.seed, m.s, m.formations) : sport === 'kickball' ? KB.simulate(m.seed, m.s, m.teams) : sport === 'fastcar' ? FC.replay(m) : null;
+    ok(ev.done && ev.winner === m.winner && (!again || (again.winner ?? again.finish?.winner) === m.winner) && (!again?.score || again.score.join() === m.score.join()), `SIM-1 ${sport}: unwatched, the same game the screen plays`); }
+  restore(); }
 // WV-4: a ticket placed mid-segment starts its game at the end of the segment on screen (at most the Book's wait)
 { const { cutAt } = await import('../js/ui/channels/index.js');
   const show = { segs: [{ kind: 'desk', t: 0, dur: 10 }, { kind: 'hl', t: 10, dur: 6 }, { kind: 'ad', t: 16, dur: 14 }], total: Infinity };
@@ -104,6 +112,18 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
   ok(back && back.found && back.legs[0].key === mine.legs[0].key && !meta.lostTickets.length && R.ticketReady(run, back), 'TK-9 and turns up again in a Dodgy Corner, its game played out');
   const was2 = { ...D.SHADY }; Object.assign(D.SHADY, { ticket: 1e9 }); const run2 = fresh(241), got = R.searchFloor(run2, meta); Object.assign(D.SHADY, was2);
   ok(got === 'ticket' && R.ticketsHeld(run2).length === 1, 'TK-8 searching the corner can find a ticket');
+  delete globalThis.localStorage; restore(); }
+// HA-1 … HA-3: home and away
+{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const run = fresh(250), ev = R.bookEvent(run, 'globall'); run.fs.book.events.push(ev);
+  const [a, b] = ev.field.map((x) => x.name), ha0 = R.homeAway('globall', a), hb0 = R.homeAway('globall', b), st = R.clubStats(a);
+  ok(ha0[0] + ha0[2] === st.w && ha0[1] + ha0[3] === st.l, 'HA-1 home and road records add up to the record');
+  ok(ev.field[0].home && /home/.test(ev.field[0].note) && /road/.test(ev.field[1].note), 'HA-3 the first side is at home, and the board says so with the records that apply');
+  R.placeBet(run, ev.key, 0, run.fs.book.min, 'win'); R.resolveBets(run); const w = ev.winner;
+  const ha1 = R.homeAway('globall', a), hb1 = R.homeAway('globall', b);
+  ok(ha1[0] + ha1[1] === ha0[0] + ha0[1] + 1 && ha1[2] + ha1[3] === ha0[2] + ha0[3] && hb1[2] + hb1[3] === hb0[2] + hb0[3] + 1 && (w === 0 ? ha1[0] === ha0[0] + 1 : hb1[2] === hb0[2] + 1), 'HA-1 a settled game counts at home for one, on the road for the other');
+  const p0 = R.globallPrice(a, b); TUNING.book.homeEdge = 0; const p1 = R.globallPrice(a, b);
+  ok(p0 > p1 - 1e-9 && (p0 - p1 < 0.031 || p0 >= TUNING.book.bandHi - 1e-9), 'HA-2 home field adds the Book\'s edge to the home side');
   delete globalThis.localStorage; restore(); }
 // SB-7: new games hand back every open ticket's stake
 { const run = fresh(13), ev = run.fs.book.events[0], min = run.fs.book.min, i = ev.field.findIndex((x) => !R.priceOf(x, 'win').off);

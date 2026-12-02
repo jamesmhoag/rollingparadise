@@ -97,7 +97,7 @@ for (const sp of HL.SPORTS) {
   const post = ch.post; ok(!threw && post, `HL-8 ${sp}: the post-game show comes on after the game (${threw?.stack?.split('\n').slice(0, 3).join(' ')})`);
   if (!post) continue;
   const kinds = post.segs.map((g) => g.kind).join(' ');
-  ok(/^ad open desk desk title (clip |desk )+final desk ad (bumper )?desk results/.test(kinds), `HL-8 ${sp}: the running order (${kinds})`);
+  ok(/^ad open desk desk desk stats mvp title (clip |desk )+final desk ad (bumper )?desk results/.test(kinds), `HL-8 ${sp}: the running order (${kinds})`);
   ok(post.segs.slice(0, post.segs.findIndex((x) => x.kind === 'results')).filter((g) => g.kind === 'clip').length >= 2, `HL-8 ${sp}: the game's replays before the day's`);
   ok(post.rows.length === run.fs.book.events.length, `HL-8 ${sp}: the day's results, every finished game`);
   for (const g of post.segs) for (const k of [0.1, 0.6, 0.95]) { try { ch.draw(scr, ch.total + POST_AFTER + g.t + g.dur * k); } catch (e) { threw = e; } }

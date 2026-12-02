@@ -13,8 +13,9 @@ import { broadcast as kbBroadcast, simulate as kbSimulate } from '../../sport/ki
 import { broadcast as dhBroadcast, simulate as dhSimulate } from '../../sport/dribblehoops.js';
 import { beastChannel, paddockChannel } from './beastrace.js';
 import { raceShow as brShow, paddockShow } from '../../sport/beastrace-broadcast.js';
-import { fastcarQuali, beastWho, tvGame } from '../../run.js';
-import { postShow, withHighlights, leagueRec } from './highlights.js';
+import { fastcarQuali, beastWho, tvGame, homeAway } from '../../run.js';
+import { postShow, withHighlights, leagueRec, pregameShow } from './highlights.js';
+import { t } from '../../text.js';
 
 // A studio show is built once for its event and kept while that event is the sport's (one a sport): coming back to
 // the Book, or the wall being laid out again, tunes the set to the show it had rather than playing a dozen matches over.
@@ -55,7 +56,33 @@ export function liveGame(ev, sp, run = null) {
   const ch = gameChannel(ev, sp), rec = recOf(ev); if (!rec || !ch.show) return ch;
   let post = null;
   const after = () => post ??= postShow(rec, (run?.fs?.book?.events || []).filter((e) => e.done && e.key !== ev.key).map(recOf).filter(Boolean), (rec.match.seed ?? rec.match.simSeed ?? 1) ^ 0x5f3759df, ch.show) || ch;
-  return { ...ch, draw(scr, sec) { if (sec < ch.total + POST_AFTER || !ev.done) return ch.draw(scr, sec); after().draw(scr, sec - ch.total - POST_AFTER); }, get post() { return post; } };
+  const game = { ...ch, draw(scr, sec) { if (sec < ch.total + POST_AFTER || !ev.done) return ch.draw(scr, sec); after().draw(scr, sec - ch.total - POST_AFTER); }, get post() { return post; } };
+  // the pregame first (PG-1, PG-2): the desk and the tale of the tape, then the game's own opening
+  const pre = pregameOf(ev); if (!pre) return game;
+  const P = pre.dur;
+  return { ...game, total: ch.total + P, finale: ch.finale != null ? ch.finale + P : ch.finale, pregame: P, inner: game,
+    draw(scr, sec) { if (sec < P) return pre.draw(scr, sec, sec); game.draw(scr, sec - P); }, get post() { return post; } };
+}
+// What the desk says before a game between two, read off the league as it stood when the ticket went on: the records,
+// home and road, form and streaks, and who the House favours. (A race's field is set up by its own show.)
+function pregameOf(ev) {
+  if (!['globall', 'kickball', 'dribblehoops', 'packing'].includes(ev.sport) || ev.field.length !== 2) return null;
+  const names = ev.field.map((x) => x.name), rec = ev.match?.records || [], forms = ev.match?.forms || [], streaks = ev.match?.streaks || [];
+  const H = ev.field.findIndex((x) => x.home), ha = H >= 0 ? names.map((n) => homeAway(ev.sport, n)) : null;
+  const lines = [];
+  if (H >= 0) lines.push(t('tv.pg.host', { a: names[H], b: names[1 - H] }));
+  if (rec.length === 2) lines.push(t('tv.pg.records', { a: names[0], b: names[1], ra: rec[0].join('-'), rb: rec[1].join('-') }));
+  if (ha) lines.push(t('tv.pg.homeRoad', { a: names[H], b: names[1 - H], hw: ha[H][0], hl: ha[H][1], aw: ha[1 - H][2], al: ha[1 - H][3] }));
+  [0, 1].forEach((i) => { const s = streaks[i]; if (s >= 3) lines.push(t('tv.pg.streakHot', { name: names[i], n: s })); else if (s <= -3) lines.push(t('tv.pg.streakCold', { name: names[i], n: -s }));
+    if (forms[i] >= 2) lines.push(t('tv.pg.hot', { name: names[i], n: 2 })); else if (forms[i] <= -2) lines.push(t('tv.pg.cold', { name: names[i], n: 2 })); });
+  const fav = ev.field[0].p > 0.52 ? 0 : ev.field[0].p < 0.48 ? 1 : -1; lines.push(fav < 0 ? t('tv.pg.even') : t('tv.pg.fav', { name: names[fav] }));
+  const rows = [];
+  if (rec.length === 2) rows.push([t('tv.pg.row.record'), rec[0].join('-'), rec[1].join('-')]);
+  if (ha) rows.push([t('tv.pg.row.home'), ...[0, 1].map((i) => (i === H ? `H ${ha[i][0]}-${ha[i][1]}` : `R ${ha[i][2]}-${ha[i][3]}`))]);
+  if (forms.length === 2) rows.push([t('tv.pg.row.form'), ...forms.map((f) => (f > 0 ? `+${f}` : String(f)))]);
+  if (streaks.length === 2) rows.push([t('tv.pg.row.form'), ...streaks.map((s) => (s > 0 ? `W${s}` : s < 0 ? `L${-s}` : '-'))]);
+  rows.push([t('tv.pg.row.price'), ...ev.field.map((x) => x.mk?.win?.label ?? '')]);
+  return pregameShow({ sport: ev.sport, names, lines, rows, seed: ev.key * 7919 + 1 });
 }
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);

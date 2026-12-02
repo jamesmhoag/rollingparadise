@@ -1831,3 +1831,15 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .odds-wrap.idle { opacity: .55; transition: opacity .2s; } .odds-wrap.idle:hover { opacity: .9; }
 .row.seg .btn.on { outline: 1px solid var(--gold); color: var(--gold); }
 .bticket .tk-toss { margin-left: auto; padding: 0 6px; opacity: .55; } .bticket .tk-toss:hover { opacity: 1; }
+
+/* a TV held up close (WV-3) */
+.tv.liftable { cursor: zoom-in; }
+.tv.held { cursor: zoom-out; transition: left .25s ease, top .25s ease, width .25s ease; }
+.tv-veil { position: fixed; inset: 0; z-index: 8999; background: rgba(0, 0, 0, .6); backdrop-filter: blur(2px); }
+.tv-place { flex: none; }
+/* the lounge's screens over the bar (WV-1), and the one in view at a bar bout (WV-2) */
+.lounge-screens { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 12px; padding: 14px; border-radius: 10px; background: radial-gradient(ellipse at 50% 0%, #1c1522, #08060b 80%); }
+.lounge-screens .ls-slot { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lounge-screens select { font-size: 11px; background: #120d16; color: var(--cream); border: 1px solid var(--line); border-radius: 4px; }
+.bout-screen { position: fixed; right: 14px; bottom: 14px; width: 220px; z-index: 50; opacity: .92; }
+.bout-screen .tv { width: 100%; }

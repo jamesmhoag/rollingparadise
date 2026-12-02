@@ -2,7 +2,7 @@
 // 160 × 120. Layers back to front: the back crowd under the lights, the announcers' desk, the mat with the packers and
 // the referee, the front of the platform, the front crowd, and the sportscast overlay along the bottom.
 // Everything here is a function of the moment, so the same second always draws the same picture.
-import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth } from '../pix.js';
+import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth, screen } from '../pix.js';
 import { athlete, unplace, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
 import { frame, AD_CARD, AD_EACH, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDER } from '../../sport/packing.js';
@@ -740,23 +740,54 @@ function studio(scr, s, sec, cast, line) {
   studioSet(scr, s, sec, cast, t('tuner.packing').split(' '));
   bottomLine(scr, t(`tv.studio.${line}`, { a: t(`packing.animal.${cast[0]}`), b: t(`packing.animal.${cast[1]}`) }));
 }
-// The studio set: the back wall, the show's screen between the two at the desk (lines on it: two at most), and the
-// anchors. Also the Paradise Sports post-game desk (ui/channels/highlights.js).
-export function studioSet(scr, s, sec, cast, lines) {
+// The studio set (docs/BOOKIE.md, DK-1 … DK-3): the back wall of screens, the show's big screen between the two at the
+// desk, and the anchors. On the big screen: a picture of the game being talked about when the show has one (shot:
+// (screen, sec) → draws a full picture, shown there small, a frame off the game's own broadcast), else the show's
+// words (two lines at most). Also the Paradise Sports post-game desk (ui/channels/highlights.js).
+export function studioSet(scr, s, sec, cast, lines, shot = null) {
   scr.fill(K);
   studioWall(scr, sec);
-  scr.rect(54, 12, 52, 32, K); scr.rect(56, 14, 48, 28, E); scr.rect(56, 14, 48, 1, H); scr.rect(56, 38, 48, 4, M); scr.tone(50, 44, 60, 3, -1, (x, y) => (x + y) % 2 === 0); // (the show's screen between them, its glow on the wall under it)
-  lines.slice(0, 2).forEach((w, i) => centred(scr, String(w).toUpperCase().slice(0, 11), 19 + i * 8, W));
+  bigScreen(scr, sec, lines, shot);
   anchors(scr, s, sec, cast, t('tv.bug').toUpperCase());
 }
-// the studio's back wall: dark panels, each washed by the light over it (brightest at the top, falling away down the wall)
+// the big screen: 72 × 40 between the anchors (twice the old one), framed, its glow on the wall and the floor under it
+const BIG_SCREEN = { x: 44, y: 5, w: 72, h: 42 };
+export function bigScreen(scr, sec, lines = [], shot = null) {
+  const { x, y, w, h } = BIG_SCREEN;
+  scr.rect(x - 2, y - 2, w + 4, h + 4, K); scr.rect(x - 1, y - 1, w + 2, h + 2, S); scr.rect(x, y, w, h, M);
+  if (shot && inset(scr, shot, sec, x, y, w, h)) { scr.rect(x, y, w, 1, H); }
+  else { scr.rect(x, y, w, h, E); scr.rect(x, y, w, 1, H); scr.rect(x, y + h - 6, w, 6, M); lines.slice(0, 2).forEach((l, i) => centred(scr, String(l).toUpperCase().slice(0, 16), y + 12 + i * 9, W)); }
+  scr.tone(x - 4, y + h + 2, w + 8, 3, -1, (px, py) => (px + py) % 2 === 0);
+}
+// a full picture drawn small into a rectangle of the screen (every n-th pixel of it), → whether it drew
+const OFF = screen(SW, SH);
+export function inset(scr, draw, sec, x, y, w, h) {
+  try { OFF.fill(K); draw(OFF, sec); } catch { return false; }
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) scr.set(x + i, y + j, OFF.px[Math.floor((j * SH) / h) * SW + Math.floor((i * SW) / w)]);
+  return true;
+}
+// The studio's back wall (DK-1): a light rig along the top, a wall of monitors in a frame, each always busy (a scan,
+// bars rising and falling, the network's initials, a ticker), lit from above, and a floor that catches their glow.
 export function studioWall(scr, sec) {
-  for (let i = 0; i < 8; i++) {
-    const x = i * 20;
-    scr.rect(x + 1, 6, 18, 74, K); scr.rect(x, 6, 1, 74, S); scr.rect(x + 1, 6, 18, 1, S);
-    scr.relight(x + 1, 7, x + 18, 60, (px, py) => { const dx = Math.abs(px - (x + 10)), reach = 30 - dx * 2.2 - (py - 7); return reach > 14 ? -2 : reach > 4 ? ((px + py) % 2 === 0 ? -2 : -1) : reach > -8 ? -1 : reach > -16 && (px + py) % 2 === 0 ? -1 : 0; });
-    scr.rect(x + 6, 1, 8, 2, W); scr.rect(x + 7, 3, 6, 1, H); scr.rect(x + 5, 0, 10, 1, S);
+  scr.rect(0, 0, SW, 80, K);
+  // the light rig: a bar of lamps, one running along it
+  scr.rect(0, 0, SW, 3, S); const run = Math.floor((sec * 22) % (SW + 40)) - 20;
+  for (let i = 4; i < SW; i += 12) { scr.rect(i, 1, 6, 1, Math.abs(i - run) < 10 ? W : H); }
+  // the monitor wall: a frame, then rows of screens, the middle left for the big screen
+  scr.rect(0, 4, SW, 1, S);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) {
+    const x = 2 + c * 20, y = 7 + r * 16, mid = x + 18 > 40 && x < 120 && y < 52; if (mid) continue;
+    scr.rect(x, y, 18, 13, S); scr.rect(x + 1, y + 1, 16, 11, K);
+    const kind = (r * 5 + c * 3) % 4, ph = sec * (0.6 + ((r + c) % 3) * 0.25) + r + c * 1.7;
+    if (kind === 0) { const yy = y + 1 + Math.floor((ph * 6) % 11); scr.rect(x + 1, yy, 16, 1, E); scr.rect(x + 1, y + 1, 16, 11, M); scr.rect(x + 1, yy, 16, 2, H); } // (a scan)
+    else if (kind === 1) { for (let b = 0; b < 5; b++) { const bh = 2 + Math.floor(4.5 + 4 * Math.sin(ph * 2 + b * 1.3)); scr.rect(x + 2 + b * 3, y + 12 - bh, 2, bh, b % 2 ? E : H); } } // (bars)
+    else if (kind === 2) { scr.rect(x + 1, y + 1, 16, 11, S); scr.text('PS', x + 5, y + 4, Math.floor(ph) % 2 ? W : H); } // (the network)
+    else { const o = Math.floor(ph * 8) % 6; for (let d = 0; d < 16; d += 3) scr.rect(x + 1 + ((d + o) % 16), y + 6, 2, 1, E); scr.rect(x + 1, y + 2, 16, 2, M); } // (a ticker)
   }
+  // lit from above: the top of the wall brighter, falling away
+  scr.relight(0, 5, SW - 1, 70, (px, py) => (py > 58 ? 1 : py > 48 && (px + py) % 2 === 0 ? 1 : 0));
+  // the floor: a sheen of the screens' light
+  scr.rect(0, 70, SW, 10, S); for (let i = 0; i < SW; i += 4) scr.set(i + (Math.floor(sec * 3) % 4), 72 + (i % 3), M);
 }
 // the studio's line along the bottom (also Globall's desk)
 export function bottomLine(scr, text) { scr.rect(0, 105, SW, 15, K); scr.rect(0, 105, SW, 1, E); scr.rect(0, 106, SW, 1, S); centred(scr, String(text).toUpperCase().slice(0, 39), 109, W); }

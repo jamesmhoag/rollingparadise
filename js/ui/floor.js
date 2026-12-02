@@ -2,7 +2,7 @@
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
 import { devShopRow } from './dev.js';
-import { follow, finishIfOver, startAtFor, ticketEl, draftEl } from './bookui.js';
+import { follow, finishIfOver, startAtFor, ticketEl, draftEl, liftable, loungeScreens } from './bookui.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
 import { openPack } from './foilpack.js';
@@ -308,7 +308,7 @@ function loungePanel() {
     el.lastChild.classList.toggle('off', n <= 0 || run.purse < cost);
   }
   render();
-  openPanel(h('div', {}, head('Lounge', L.happy ? tx('floor.happy-hour-everything-is') : tx('floor.loosen-up-before-your'), 'lounge'), list, refill, mine));
+  openPanel(h('div', {}, head('Lounge', L.happy ? tx('floor.happy-hour-everything-is') : tx('floor.loosen-up-before-your'), 'lounge'), loungeScreens(run), list, refill, mine), { wide: true });
 }
 
 // The Sports Book (docs/BOOKIE.md): a wall of TVs, one per game on offer, all on, each showing what its sport has on
@@ -345,7 +345,7 @@ function bookPanel() {
   const toss = (tk) => { if (!R.loseTicket(run, tk.id, app.meta)) return; sfx('lost', { n: 1 }); toast(tx('book.tossed', { name: R.ticketName(run, tk) })); done(); };
   const ticketTip = (ev, i, m) => { const x = ev.field[i], pr = R.priceOf(x, m); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx(parlay ? 'book.pick.parlay.tip' : 'floor.a-winning-ticket-slip', { name: R.betName(ev, { pick: i, market: m }), label: pr.label, stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))), n: R.legsAGame() }); };
   const rows = B.events.map((ev) => { const sp = D.SPORTS.find((s) => s.id === ev.sport); const status = h('small', { class: 'dim fade-t' }), draft = h('div', { class: 'book-draft' }), stub = h('div', { class: 'book-stub' });
-    const set = tv({ label: R.eventName(ev, sp) }), board = oddsBoard(ev, sp, (i, m) => pick(ev, i, m), (i, m) => ticketTip(ev, i, m)); sets.set(ev.key, set);
+    const set = liftable(tv({ label: R.eventName(ev, sp) })), board = oddsBoard(ev, sp, (i, m) => pick(ev, i, m), (i, m) => ticketTip(ev, i, m)); sets.set(ev.key, set);
     return { ev, sp, set, status, board, draft, stub, el: h('div', { class: 'book-slot' }, set.el, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: R.eventName(ev, sp) }), h('small', { class: 'dim', text: `“${R.eventLine(ev, sp)}”` })), status), draft, board.el, stub) }; });
   // your tickets, along the top (TK-3): every one in the wallet's fold, from this floor or any before it
   const fold = h('div', { class: 'book-fold' }), parBar = h('div', { class: 'book-parlay' });
@@ -381,7 +381,7 @@ function bookPanel() {
       // once a ticket is on: its stub, and Check once the game is over (TK-5)
       put(stub, `${!!ev.bet}|${tk ? stateOf(tk) : ''}|${!!ev.done}`, () => (ev.bet && tk ? [h('div', { class: 'row wrap between' }, h('small', { class: 'dim', text: tx(tk.parlay ? 'book.stub.parlay' : 'book.stub', { n: tk.legs.length, stake: cents(tk.stake) }) }), R.ticketReady(run, tk) ? btn(tx('book.tk.check'), () => check(tk), () => tx('book.tk.check.tip'), 'small go') : null)] : ev.bet && ev.done ? [h('small', { class: 'dim', text: tx('book.stub.settled') })] : []));
       follow(run, ev, r, final);
-      tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : ev.sport === 'fastcar' ? 'floor.tv-quali' : ev.sport === 'beast' ? 'floor.tv-paddock' : R.tvGame(ev.sport) ? 'floor.tv-studio' : 'floor.tv-test', { sport: sp.name }));
+      tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : ev.sport === 'fastcar' ? 'floor.tv-quali' : ev.sport === 'beast' ? 'floor.tv-paddock' : R.tvGame(ev.sport) ? 'floor.tv-studio' : 'floor.tv-test', { sport: sp.name }) + tx('book.tv.lift'));
     }
   }
   for (const r of rows) follow(run, r.ev, r, final, true);
