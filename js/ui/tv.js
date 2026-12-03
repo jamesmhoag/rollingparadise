@@ -11,9 +11,10 @@ const FPS = 12; // the picture's own frame rate: low-res motion, a step at a tim
 const VERT = 'attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x, -p.y) * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }';
 const FRAG = `precision mediump float;
 uniform sampler2D tex; uniform vec2 src; uniform float time, power, flick; varying vec2 uv;
-// the glass's curve, overscanned so the picture fills the screen to its corners (as a tube's bezel crops it): the
-// corners land on the picture's corners, the middle of each edge loses a sliver
-vec2 curve(vec2 q){ q = q * 2.0 - 1.0; q *= 1.0 + vec2(q.y * q.y, q.x * q.x) * 0.045; return q / 1.045 * 0.5 + 0.5; }
+const float SAFE = 0.935;
+// the glass's curve, underscanned (BC-21): the whole picture sits inside the glass with a dark margin round it, so a
+// broadcast's bars and the words at its edges are never cut by the screen's edge or its curve
+vec2 curve(vec2 q){ q = q * 2.0 - 1.0; q *= 1.0 + vec2(q.y * q.y, q.x * q.x) * 0.045; return q / SAFE * 0.5 + 0.5; }
 float rnd(vec2 q){ return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
   vec2 q = curve(uv);
