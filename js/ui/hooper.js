@@ -104,7 +104,10 @@ const TRIPLE = mk({ hip: [0, 0.84, 0], lean: 0.26, twist: 0.25, fR: [0.16, 0, 0.
 // the dribble kept from a marker: side on, the near arm a bar, the ball bounced low on the far hand
 const PROTECT = mk({ hip: [0, 0.8, 0], lean: 0.2, turn: 1.05, look: -0.9, fL: [0, 0, 0.24], fR: [0, 0, 0.24], hL: [0.2, -0.22, 0.55], eL: [0, -1, 0.3], hR: [0.12, -0.62, 0.3], eR: [-0.7, -0.2, 0.6], kn: 0.3, toe: 0.25 });
 const DRIBBLE = mk({ hip: [0, 0.92, 0], lean: 0.14, fL: [0.1, 0, 0.06], fR: [-0.08, 0, 0.08], hL: [0.3, -0.45, 0.2], eL: [-0.4, -0.5, 0.7], hR: [0.3, -0.6, 0.22], eR: [-0.7, -0.2, 0.6] });
-const JUKE = mk({ hip: [0, 0.74, -0.1], lean: 0.32, bend: -0.2, fL: [-0.1, 0, 0.42], fR: [0.22, 0, 0.1], hL: [0.3, -0.4, 0.5], eL: [-0.3, -0.5, 0.8], hR: [0.3, -0.72, 0.3], eR: [-0.7, -0.2, 0.6], kn: 0.3 });
+// (the crossover, from slow-motion reference: the hard step to the ball's side, the stance twice the shoulders and the hips
+// right down, the trunk well forward, the head and shoulders selling it that way, the ball out wide at the knee; then
+// snapped across low in front to the other hand, and the body pushed off the outside foot the other way)
+const JUKE = mk({ hip: [0, 0.69, 0.12], lean: 0.38, bend: 0.22, fL: [0.18, 0, 0.12], fR: [-0.08, 0, 0.56], hL: [0.32, -0.38, 0.48], eL: [-0.3, -0.5, 0.8], hR: [0.24, -0.76, 0.48], eR: [-0.7, -0.2, 0.6], kn: 0.36 });
 // the defender's stance: wide and low, a hand at the ball and a hand in the passing lane, the head up
 const STANCE = mk({ hip: [0, 0.76, 0], lean: 0.3, fL: [0, 0, 0.36], fR: [0, 0, 0.36], hL: [0.3, -0.2, 0.8], hR: [0.6, -0.45, 0.25], eL: [-0.2, -0.9, 0.3], eR: [-0.2, -0.8, 0.5], kn: 0.5, toe: 0.3 });
 // on the ball: broken down in front of the carrier, the arms spread as wide as they go, palms out
@@ -277,7 +280,8 @@ export function move(B, name, o = {}) {
     else { const r = runAt(B, sec, v, n); ({ pose, ball } = bounced({ ...r.pose, lean: r.pose.lean + (name === 'drive' ? 0.14 : 0), hR: [0.42, -0.56, 0.2], eR: [-0.7, -0.2, 0.6] }, Math.abs(Math.sin(r.ph / 2)))); }
   }
   // (a juke: the weight thrown one way and then the other, and the ball crossed over low in front from one hand to the other)
-  else if (name === 'juke') { const w = ease(clamp((u - 0.25) / 0.45, 0, 1)); ({ pose, ball } = bounced(mix(JUKE, flip(JUKE), w), w > 0 && w < 1 ? 1 : Math.abs(Math.sin(sec * 8.5 + n)), 0.2)); ball.cross = w; }
+  // (the juke: the sell held, the cross quick)
+  else if (name === 'juke') { const w = ease(clamp((u - 0.36) / 0.22, 0, 1)); ({ pose, ball } = bounced(mix(JUKE, flip(JUKE), w), w > 0 && w < 1 ? 1 : Math.abs(Math.sin(sec * 8.5 + n)), 0.2)); ball.cross = w; }
   // DB-36 the spin: the back turned to the marker, a full turn round them, the ball pulled round low on the far hand
   else if (name === 'spin') { const w = ease(clamp((u - 0.12) / 0.62, 0, 1)); ({ pose, ball } = bounced({ ...PROTECT, turn: PROTECT.turn + w * 2 * Math.PI, look: -0.9 * (1 - w) }, w > 0 && w < 1 ? 0.75 : Math.abs(Math.sin(sec * 8.5 + n)), 0.2)); }
   // … the quick side step: a hop to the side on both feet, the ball held in both hands through it

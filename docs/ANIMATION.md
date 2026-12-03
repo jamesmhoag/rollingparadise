@@ -274,8 +274,15 @@ differed from what the reference shows:
   grid or out of its box (about 2.5° and 2°: a pixel or two on the near cameras), eased in and out with what makes it, as
   the tyre smoke is; the wheels stay on the road and the helmet is carried forward and back with it.
 
-Still to study from reference: strikes for Packing's boxing and UFC styles (its moves today are all grappling), the
-goalkeeper's dive, the crossover and the layup, the gate break, the pit crew at work. Football (Gridiron) is next.
+- **DribbleHoops, the crossover** (a slow-motion breakdown of a famous one). The sell was the wrong way round: the
+  weight thrown one way with the ball low in the other hand. Now the hard step goes to the ball's side, the stance about
+  twice the shoulders and the hips right down, the trunk well forward, the head and shoulders leaning into it, the ball
+  out wide at the knee; the sell is held, then the ball is snapped across low in front in under a quarter of the move and
+  the body goes the other way off the outside foot.
+
+Still to study from reference: the goalkeeper's dive, the layup's finish, the gate break, the pit crew at work. (Packing's
+strikes are not wanted: it stays a grappling sport, the other combat sports only reference for like moments.) Football
+(Gridiron) is next.
 
 ## More frames (December 2026)
 
