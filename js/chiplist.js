@@ -369,7 +369,7 @@ export const CHIP_LIST = [
 "source": "Stack Conversion",
 "text": "Chip Conversion that generates more boosting influence that turn",
 "status": "built",
-"note": "Power chip: made at the table by Empower (Investment). In each Investment phase, +1 to your roll effects per chip, while it lasts.",
+"note": "Power chip: made at the table by Empower (Investment). In each Investment phase, +1 to your roll effects per chip, while it lasts. Effect value 1: each lends +1 effect value to every chip of another kind in its stack, up to the Roller's Balance.",
 "show": {
 "kind": "std",
 "value": 1,
