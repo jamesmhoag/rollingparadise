@@ -898,7 +898,9 @@ function fieldCam(scr, b, k, sec, sd, ctx, shot) {
   const bw = [bp[0] * 1.05, bp[1] * PW];
   for (const pl of ctx?.key ? players(b, k, sec, bp, ctx) : []) {
     const x = pl.x * 1.05, z = pl.y * PW, look = lookOf(sd, pl.team, pl.i), heading = pl.key === 'dive' ? [0, Math.sign(bw[1] - z) || 1] : pl.go || (pl.key === 'stand' ? [bw[0] - x, bw[1] - z] : [pl.dir, 0]);
-    const s = onScreen(c, [x, 0, z]); if (s) list.add(s[2], () => stood(scr, c, x, z, heading, UNIT, verbPose(pl.i === 0 && pl.key === 'stand' ? 'set' : pl.key, sec, pl.team * 11 + pl.i), look, { animal: playerOf(sd, pl.team, pl.i).animal, pat: pl.i ? sd.pat[pl.team] : null, accent: sd.accent[pl.team], up: pl.key === 'jump' ? 0.5 : 0 }));
+    // (FT-7 a kick by how far it goes: a short pass a side-foot touch, a long ball the whole strike)
+    const kd = pl.key === 'kick' && b.ball ? Math.hypot((b.ball[2] - b.ball[0]) * 1.05, ((b.ball[3] ?? b.ball[1]) - b.ball[1]) * PW) : 30, kp = pl.key === 'kick' ? mix(F.tap, F.strike, clamp((kd - 12) / 22, 0, 1)) : null;
+    const s = onScreen(c, [x, 0, z]); if (s) list.add(s[2], () => stood(scr, c, x, z, heading, UNIT, kp || verbPose(pl.i === 0 && pl.key === 'stand' ? 'set' : pl.key, sec, pl.team * 11 + pl.i), look, { animal: playerOf(sd, pl.team, pl.i).animal, pat: pl.i ? sd.pat[pl.team] : null, accent: sd.accent[pl.team], up: pl.key === 'jump' ? 0.5 : 0 }));
   }
   { const x = bw[0] + (b.ball && b.ball[2] > b.ball[0] ? -7 : 7), z = clamp(bp[1] + 0.18, 0.05, 0.95) * PW, s = onScreen(c, [x, 0, z]); // (the referee, as on the stadium camera)
     if (s) list.add(s[2], () => stood(scr, c, x, z, [bw[0] - x, bw[1] - z], UNIT, b.ref === 'whistle' || b.ref === 'point' ? F.whistle : F[HL_RUN[Math.floor(sec * 13) % 8]], REF, { animal: sd.ref })); }

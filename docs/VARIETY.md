@@ -340,3 +340,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   to full stretch, held longer after. The ball leaves the hands at the same moment, so the timing is unchanged.
   Kickball's throws in the replay cameras likewise (VK-3): by the length of the throw the fielder is letting go, a short
   one flipped sidearm from low, a long one from deep stepped into on a crow hop, the body after it.
+  Globall's kicks in its field cameras: by how far the ball goes, from a side-foot touch for a short pass to the whole
+  strike for a long ball.
