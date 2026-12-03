@@ -10,7 +10,7 @@
 // The way it plays (GT-2): run (0 … 1: how much it runs against passing), aggr (0 … 1: fourth downs and two-point tries),
 // blitz (0 … 1: how often its defence sends an extra man).
 // A player: { name (10 letters at most), num, animal, pos, and 0 … 1 each: spd, str, agi, hands, blk, rush, cov, tkl,
-// arm, acc, leg, aim, disc, stam, tec (technique: GM-1), and ty: his ten matchup types (TYPES) }. The squad is in this order: OFFENCE, then DEFENCE, then K and P.
+// arm, acc, leg, aim, disc, stam, tec (technique: GM-1), ty: his ten matchup types (TYPES), and el: how elusive he is (GM-21) }. The squad is in this order: OFFENCE, then DEFENCE, then K and P.
 import { ANIMALS } from './packers.js';
 import { frac, r2 } from './hoopteams.js';
 
@@ -83,13 +83,17 @@ const MAKE = {
   rush: (p) => 0.6 * p.rush + 0.25 * p.spd + 0.15 * p.agi, cover: (p) => 0.7 * p.cov + 0.15 * p.spd + 0.15 * p.agi,
   pocket: (p) => 0.55 * p.rush + 0.45 * p.str, shed: (p) => 0.45 * p.rush + 0.25 * p.str + 0.3 * p.tec,
 };
+// GM-21 how he goes about it: elusive (1: goes round what is in his way to where he is going, if his numbers let him) or
+// aggressive (0: takes on whatever is in the way), by his position's way, his agility against his power, and himself
+const EL = { qb: 0.5, rb: 0.65, wr: 0.75, te: 0.3, ol: 0.1, dl: 0.4, lb: 0.35, db: 0.65, k: 0.6 };
+export const elusiveOf = (p, salt = 0) => r2(Math.min(1, Math.max(0, EL[GROUP(p.pos)] + 0.6 * (p.agi - p.str) + (frac(salt * 17 + p.num * 7) - 0.5) * 0.3)));
 // (a player's ten, made once: his numbers worked up by his position's training, scaled so his own trade sits near his best numbers)
 const typesOf = (p) => { const g = GROUP(p.pos), o = {}; for (const ty of TYPES) o[ty] = r2(Math.min(1, MAKE[ty](p) * TRAIN[ty][g] * 1.15)); return o; };
 const team = (k, name, code, stadium, shirt, pattern, mascot, w, l, gf, ga, form, run, aggr, blitz) => {
   const squad = NAMES[k].split(' ').map((n, i) => {
     const pos = SQUAD[i], S = shapeOf(pos), p = { name: n.slice(0, 10), num: NUMS[i], animal: ANIMALS[(k * 5 + i * 7 + 3) % ANIMALS.length], pos };
     KEYS.forEach((key, n2) => { p[key] = r2(S[key] + (frac(k * 31 + i * 13 + n2 * 3) - 0.5) * 0.2); });
-    p.ty = typesOf(p); return p;
+    p.ty = typesOf(p); p.el = elusiveOf(p, k * 31 + i); return p;
   });
   const coach = (n) => ANIMALS[(k * 7 + n * 5 + 1) % ANIMALS.length];
   return { name, code, stadium, kit: { shirt, pattern }, mascot, w, l, gf, ga, form, squad, bench: benchOf(k), coach: coach(0), oc: coach(1), dc: coach(2), run, aggr, blitz };
@@ -102,7 +106,7 @@ export const BENCH_FOR = SQUAD.map((pos) => (pos === 'QB' ? 0 : pos === 'RB' ? 1
 const PRE = ['Bram', 'Cole', 'Dax', 'Fen', 'Gus', 'Hux', 'Ike', 'Jax', 'Kip', 'Lux', 'Moe', 'Nix'], SUF = ['ley', 'ton', 'ard', 'ick', 'er', 'son'];
 const STAND_IN = { QB: 'QB', RB: 'RB', WR: 'WR', OL: 'LG', DL: 'DT', DB: 'CB' };
 const benchOf = (k) => BENCH.map((g, j) => { const pos = STAND_IN[g], S = shapeOf(pos), p = { name: PRE[(k * 5 + j * 7) % 12] + SUF[(k + j) % 6], num: [7, 35, 84, 68, 98, 26][j], animal: ANIMALS[(k * 3 + j * 5 + 7) % ANIMALS.length], pos, bench: g };
-  KEYS.forEach((key, n2) => { p[key] = r2((S[key] + (frac(k * 37 + j * 11 + n2 * 5) - 0.5) * 0.2) * 0.9); }); p.ty = typesOf(p); return p; });
+  KEYS.forEach((key, n2) => { p[key] = r2((S[key] + (frac(k * 37 + j * 11 + n2 * 5) - 0.5) * 0.2) * 0.9); }); p.ty = typesOf(p); p.el = elusiveOf(p, k * 37 + j + 200); return p; });
 // (the season before the House: seventeen games a team)
 export const GRID = [
   team(0, 'Paradise Bears', 'PAR', 'Royal Paradise Field', 'dark', 'plain', 'bear', 11, 6, 402, 341, 1, 0.5, 0.55, 0.35),

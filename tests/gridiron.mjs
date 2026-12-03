@@ -63,6 +63,16 @@ ok(GI.PLAYS.every((p) => calls[p] > 0) && GI.DEFS.every((d) => defs[d] > 0), 'GR
 const passShare = (f) => { const x = snaps.filter(f); return x.filter((e) => !GI.RUNS.has(e.o)).length / Math.max(1, x.length); };
 ok(passShare((e) => e.down === 3 && e.togo >= 8) > passShare((e) => e.down === 3 && e.togo <= 2) + 0.3, 'GR-3 third and long passes, third and short runs');
 ok(snaps.filter((e) => e.down === 3 && e.togo >= 8).filter((e) => e.def === 'box').length / Math.max(1, snaps.filter((e) => e.down === 3 && e.togo >= 8).length) < snaps.filter((e) => e.togo <= 2).filter((e) => e.def === 'box').length / Math.max(1, snaps.filter((e) => e.togo <= 2).length), 'GR-4 the defence stacks the box on short yardage, not on third and long');
+// Stage 24 the situation: down and distance, the field, the score and the time
+{ const ctx = new Map(); for (const m of games) { let sc = [0, 0]; for (const e of m.ev) { if (e.act === 'snap') ctx.set(e, { lead: sc[e.off] - sc[1 - e.off], left: GI.quarterSecs(e.q) - e.t }); if (e.score) sc = e.score; } }
+  const ps = passShare, late = (e) => e.q === 4 && ctx.get(e).left < 300;
+  ok(ps((e) => e.down === 1 && e.togo <= 10) < 0.5 && ps((e) => e.down === 1 && e.togo >= 15) > 0.6 && ps((e) => e.down === 2 && e.togo <= 7) < 0.5 && ps((e) => e.down === 2 && e.togo >= 10) > 0.6 && ps((e) => e.down === 3 && e.togo <= 1) < 0.4 && ps((e) => e.down === 3 && e.togo >= 3) > 0.65, 'GK-2 runs at the short distances, passes at the long ones, down by down');
+  const deepOf = (f) => { const x = snaps.filter((e) => f(e) && !GI.RUNS.has(e.o)); return x.filter((e) => e.o === 'deep').length / Math.max(1, x.length); };
+  ok(ps((e) => e.yl < 10) < ps((e) => e.yl >= 10 && e.yl < 40) && deepOf((e) => e.yl >= 10 && e.yl < 40) > deepOf((e) => e.yl > 40 && e.yl <= 60) && deepOf((e) => e.yl >= 80) < deepOf((e) => e.yl >= 10 && e.yl < 40), 'GK-3 the goal line runs; its own 10 to 40 throws deep; midfield short; the red zone no deep shots');
+  ok(ps((e) => late(e) && ctx.get(e).lead <= -9) > ps((e) => late(e) && ctx.get(e).lead >= 9) + 0.3, 'GK-4 GK-6 behind late, passing; ahead late, running');
+  ok(snaps.some((e) => e.play === 'draw') && snaps.filter((e) => e.play === 'draw').every((e) => e.o === 'in'), 'GK-1 a draw on a passing down');
+  const oob = (f) => { const x = snaps.filter((e) => f(e) && (e.kind === 'run' || e.caught) && !e.td); return x.filter((e) => e.res === 'oob').length / Math.max(1, x.length); };
+  ok(oob((e) => late(e) && ctx.get(e).lead < 0) > oob((e) => late(e) && ctx.get(e).lead > 0), 'GK-6 behind late, the runner gets out of bounds; ahead, he stays in'); }
 // GR-5 the read leans the play
 const ypp = (f) => { const x = snaps.filter((e) => f(e) && !e.pen); return x.reduce((a, e) => a + (e.yds || 0), 0) / Math.max(1, x.length); };
 ok(ypp((e) => e.o === 'in' && e.def === 'prevent') > ypp((e) => e.o === 'in' && e.def === 'box'), 'GR-5 a run goes better against prevent than into a stacked box');
@@ -83,6 +93,9 @@ ok(['fake', 'route', 'block', 'pump'].every((oi) => moves.some((m) => m.kind ===
 ok(moves.some((m) => m.kind === 'sack' && m.all?.length > 1) && moves.some((m) => m.kind === 'escape' || m.kind === 'stepup') && moves.some((m) => m.kind === 'slide'), 'GM-13 a gang sack goes down as one; a passer escapes the rush; a running passer slides');
 ok(moves.some((m) => m.kind === 'adjust' && m.res === 'win') && moves.some((m) => m.kind === 'adjust' && m.res !== 'win') && moves.some((m) => m.kind === 'close' && m.res === 'there') && moves.some((m) => m.kind === 'close' && m.res === 'late'), 'GM-14 an off-target ball is a receiver against the throw; a defender off him must close the gap to play the ball');
 ok(snaps.filter((e) => e.res === 'slide').every((e) => e.kind === 'scramble' || e.car === 0), 'GM-13 only a running passer slides');
+ok(moves.some((m) => m.kind === 'slip') && moves.some((m) => m.kind === 'cut' && m.miss), 'GM-21 elusive men slip blocks and make tacklers miss in space');
+{ const sq = GRID.flatMap((tm) => tm.squad), el = (pos) => { const x = sq.filter((p) => pos.includes(p.pos)); return x.reduce((a, p) => a + p.el, 0) / x.length; };
+  ok(sq.every((p) => p.el >= 0 && p.el <= 1) && el(['WR', 'CB']) > el(['LT', 'LG', 'C', 'RG', 'RT', 'DT']) + 0.3, 'GM-21 receivers and corners elusive, linemen aggressive, each his own'); }
 ok(snaps.filter((e) => e.o !== 'kneel' && e.tracks).length > snaps.length * 0.9 && snaps.filter((e) => e.tracks).every((e) => e.tracks.length === 22 && e.states.length === 22 && e.ball.length / 3 === e.tracks[0].length / 2), 'GM-18 every snap keeps where all twenty-two and the ball were, every tenth of a second');
 { const rets = games.flatMap((m) => m.ev.filter((e) => (e.act === 'kick' || e.act === 'punt') && e.res === 'ret'));
   ok(rets.length > 0 && rets.every((e) => e.tracks?.length === 22 && e.rix?.[0]?.[0] === e.who), 'GM-19 a returned kick is played by the matchups, the returner first of his eleven'); }

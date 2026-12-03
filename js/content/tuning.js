@@ -726,6 +726,7 @@ export const TUNING = {
     square: 0.35, // GM-3 a holder who reads the move squares up again: this much of the ground taken back (yards along, and the part of it beside)
     pastAlong: 0.8, // GM-3 a man this far past the one holding him is free (yards)
     pastSide: 1.8, // … or this far beside him (yards)
+    rushPast: 0.55, // GM-3 a pass rusher is free round his blocker this much sooner (times the two above): the blocker is backing up, not driving
     routeSep: 3, // GM-14 a route's won ground is this much separation, times
     recover: 1.2, // GM-14 a cover behind closes the gap (yards a second, by how much quicker he is)
     avoid: 0.25, // GM-1 a quicker man makes one who cannot turn with him miss before they meet (by the gap in agility)
@@ -746,6 +747,15 @@ export const TUNING = {
     bite: 0.6, // GM-20 seconds a defender who bites on a fake plays it (more by the margin)
     pumpTry: 0.35, // GM-20 a passer whose read is covered pump fakes at the cover
     slideAt: 3, // GM-13 a running passer past the line slides when a tackler is this near (yards)
+    ppRun: 0.35, // GK-2 a pass is this likely at a running distance (1st and 10 or less, 2nd and 7 or less, 3rd and 1) …
+    ppPass: 0.75, // … and this at a passing one (1st and 15, 2nd and 10, 3rd and 3 or more); between, between
+    concede: 0.5, // GK-4 a comfortable offence (13 up, not aggressive) passes on 3rd and long this much as often
+    draw: 0.35, // GK-1 an inside run on a passing down is a draw
+    toFirst: 0.7, // GK-6 chasing in the last two minutes, a timeout after a first down
+    deepPunt: 0.15, // GK-3 a punt from inside his own 10 is blocked more, by this much a yard nearer
+    styleLean: 0.6, // GM-21 how much an aggressive man leans to power and an elusive one to agility and speed
+    clockLean: 1.5, // GK-6 how hard a runner goes for the sideline (chasing) or stays off it (protecting)
+    stripLate: 1.6, // GK-6 a defence chasing late goes for the ball this much more
     screenOff: 0.9, // GM-16 a screen's line lets the rush go and leaks out after (seconds)
     checkOut: 0.9, // GM-12 a back checking for the blitz goes out to his route after (seconds)
     routeReach: 8, // GM-14 a cover this near a receiver plays his route's steps (yards)
