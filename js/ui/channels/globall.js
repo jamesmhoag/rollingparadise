@@ -1069,8 +1069,10 @@ function celebrate(scr, b, s, sec, sd) {
   const x = xOf(s);
   closeBack(scr, sec, b.hype, team, sd, pan); speedLines(scr, s, v); burst(scr, x - pan, FEET - 45, bk);
   // the flag (its fold in shade), drawn after the scorer when he is round behind it
-  const flag = () => { if (flagAt == null) return; const fx = Math.round(flagAt); scr.toneEllipse(fx + 4, FEET + 1, 6, 1, 1); scr.rect(fx, FEET - 52, 2, 53, W); scr.rect(fx + 2, FEET - 52, 1, 53, H); scr.rect(fx + 3, FEET - 52, 1, 53, K);
-    for (let i = 0; i < 9; i++) { const fw = 11 - i + Math.round(wave(sec, 7, i * 0.5) * 1.5); scr.rect(fx + 3, FEET - 51 + i, fw, 1, i % 2 ? E : W); scr.rect(fx + 3 + Math.max(0, fw - 3), FEET - 51 + i, Math.min(3, fw), 1, i % 2 ? M : H); } };
+  // (BP-7 the pole brushed as they duck under it: it whips over and back on its spring and settles, the flag with it)
+  const flag = () => { if (flagAt == null) return; const fx = Math.round(flagAt), q = s - 1.68, sway = q > 0 ? 5 * Math.exp(-q * 2.6) * Math.sin(q * 13) : 0, off = (y) => Math.round(sway * (1 - (y - (FEET - 52)) / 53));
+    scr.toneEllipse(fx + 4, FEET + 1, 6, 1, 1); for (let y = FEET - 52; y <= FEET; y++) { const o = off(y); scr.rect(fx + o, y, 2, 1, W); scr.set(fx + o + 2, y, H); scr.set(fx + o + 3, y, K); }
+    for (let i = 0; i < 9; i++) { const o = off(FEET - 51 + i), fw = 11 - i + Math.round(wave(sec, 7, i * 0.5) * 1.5) - Math.round(sway * 0.4); scr.rect(fx + 3 + o, FEET - 51 + i, Math.max(1, fw), 1, i % 2 ? E : W); scr.rect(fx + 3 + o + Math.max(0, fw - 3), FEET - 51 + i, Math.max(1, Math.min(3, fw)), 1, i % 2 ? M : H); } };
   // The teammates, behind the camera's subject (smaller, further off): they do what the scorer does a moment after him
   // and a few strides back, so they run when he runs, sprint arms back when he does, slide in when he slides; when he
   // stops they catch up, then one leans in to grab him and the other stands arms wide.
