@@ -858,7 +858,7 @@ export function broadcast(m) {
       const dg = g ? 1 : -1, slope = (gy - ay) / Math.max(0.5, Math.abs(g - ax)), into = slope ? Math.min(2.3, Math.max(0.15, ((slope > 0 ? POSTS_IN[1] : POSTS_IN[0]) - gy) / slope)) : 2.3, deep = gy + slope * into, wy = gy + (gy - ay) * (3 / Math.max(1, Math.abs(g - ax)));
       const to = wallAt || (e.res === 'blocked' ? [ax + (g ? 3 : -3), ay] : e.res === 'caught' ? [g ? 98 : 2, gy] : e.res === 'parried' ? [g ? 99.5 : 0.5, gy < 0.5 ? gy - 0.16 : gy + 0.16] : e.res === 'goal' ? [g + dg * into, deep] : e.target === 'wide' ? [g + dg * 3, wy] : [g + dg * 3, gy]);
       const said = e.og ? { key: 'tv.gl.call.og', team: 1 - e.team, who: e.by } : e.hand ? { key: 'tv.gl.call.hand', team: 1 - e.team, who: e.by } : e.res === 'goal' ? { key: e.open ? 'tv.gl.call.open' : 'tv.gl.call.scores', team: e.team, who: e.who }
-        : e.res === 'miss' ? { key: e.target === 'wide' ? 'tv.gl.call.wide' : 'tv.gl.call.over', team: e.team, who: e.who }
+        : e.res === 'miss' ? { key: e.post === 'bar' ? 'tv.gl.call.bar' : e.post ? 'tv.gl.call.post' : e.target === 'wide' ? 'tv.gl.call.wide' : 'tv.gl.call.over', team: e.team, who: e.who }
         : e.res === 'blocked' ? { key: e.wallHit ? 'tv.gl.call.wallHit' : BLOCK_CALL[e.block], team: 1 - e.team, who: e.by }
         : { key: 'tv.gl.call.saved', team: 1 - e.team, who: 0 };
       play(e, 'shot', live, { ball: [ax, ay, to[0], to[1], e.target === 'over' ? 12 : e.header ? 3 : e.wall ? 7 : 4 + (1 - up) * 4], up, side, net: e.res === 'goal', line: g, hype: e.res === 'goal' ? 1 : 0.85, cheer: e.res === 'goal' || e.res === 'miss' ? (e.res === 'goal' ? e.team : 1 - e.team) : 1 - e.team, call: said, ...(from ? { from } : {}) });
@@ -883,12 +883,13 @@ export function broadcast(m) {
         cut('celebrate', cd, { scene: 'close', close: how, team: e.team, who: e.who });
         cut('slowmo', sl, { scene: 'slowmo', from: cue, hold: SLOW.hold, speed: SLOW.speed, replay: true, call: null });
         cut('strike', sd, { scene: 'close', close: 'strike', how: strikeOf(e, d, fed), fed, up, team: e.team, who: e.who, replay: true });
-        cut('netcam', nd, { scene: 'net', side, replay: true });
+        cut('netcam', nd, { scene: 'net', side, replay: true, bonk: !!e.post }); // (in off the post or the bar: seen hitting it)
         cut('gutted', Math.min(rest - used - DESK_SECS * 0.5 * R, 1.6 * R), { scene: 'close', close: 'gutted', team: 1 - e.team, who: 0, hype: 0.8 });
         cut('react', rest - used, { scene: 'desk' });
       } else if (e.res === 'miss') { // again from behind the net (off the post or the bar, or past it), then the shooter
         const nd = Math.min(rest * 0.5, 1.4 * T.rate);
-        play(e, 'netcam', nd, { scene: 'net', side, replay: true, bonk: rng.chance(0.5), hype: 0.7, cheer: 1 - e.team });
+        const _ = rng.chance(0.5); // (kept so the broadcast's later picks are as they were)
+        play(e, 'netcam', nd, { scene: 'net', side, replay: true, bonk: !!e.post, hype: 0.7, cheer: 1 - e.team }); // (off the woodwork only if it was)
         play(e, 'gutted', rest - nd, { scene: 'close', close: rng.pick(['head', 'squat']), team: e.team, who: e.who, hype: 0.6 });
       } else if (rest > 0) play(e, 'settle', rest, { ball: [to[0], to[1], to[0], to[1], 0], hype: 0.5, cheer: 1 - e.team }); // (a save or a block: shown again later, over a calm moment)
       sideOf[n] = side;

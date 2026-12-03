@@ -4516,6 +4516,8 @@ export default {
   "tv.gl.call.saved": "Saved by {name}",
   "tv.gl.call.wide": "{name} shoots wide",
   "tv.gl.call.over": "{name} fires over the bar",
+  "tv.gl.call.post": "{name} hits the post!",
+  "tv.gl.call.bar": "{name} rattles the bar!",
   "tv.gl.call.corner": "Corner to {team}",
   "tv.gl.call.goalkick": "Goal kick",
   "tv.gl.call.tackle": "Tackled by {name}",

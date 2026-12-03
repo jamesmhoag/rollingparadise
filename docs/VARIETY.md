@@ -240,7 +240,7 @@ Then the ball (Stage B), in the sims as much as the drawing:
   400 matches: goals 2.50 → 2.90 a match in normal time (2.83 → 3.27 with extra time), saves held 45% → 29%, spilled
   loose 1.83 a match, off the woodwork 2.09 (0.41 in, 0.96 back into play), corners 5.38 → 4.68, settled in normal time
   72.5% → 76.8%, on penalties 10.3% → 7.8%. Every booking's replay is now placed first, at its own restart.
-- Not yet drawn: the woodwork and the spill on Globall's picture (they show as a miss and a save), nets and props that respond
+- Not yet drawn: nets and props that respond
   (BP-6, BP-7), the ball seen spinning (BP-5), and the fit stage (FT).
 
 Then the other sports' athletes and grounds:
@@ -307,3 +307,7 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   at a walk or stood, swinging a little after each step (`o.trail` to let it down slowly as they pull up).
 - **The rim's carom drawn** (VD-3): a miss now comes up off the side of the rim the sim sent it toward (back, front or
   across to the weak side), the shot's own last moment and the rebound's first meeting there with no jump at the cut.
+- **Globall's woodwork and spill drawn**: the replay from behind the net shows the ball off the post or the bar only
+  when it was (it was a coin toss before); one in off the woodwork is seen striking the inside of the post or the
+  underside of the bar and dropping in, the net taking it a moment later; the call says it hit the post or rattled the
+  bar. A spilled save drops off the gloves in front of goal and bobbles there loose, not pushed wide.

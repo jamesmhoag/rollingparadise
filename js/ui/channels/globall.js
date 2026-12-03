@@ -1327,19 +1327,24 @@ function netView(scr, b, k, sec, sd) {
   const hit = Math.min(b.dur * 0.6, 0.35 + (1 - near) * 0.45), after = s - hit, side = b.side ?? 1;
   let [ta, tu] = GL.targetAt(e.target, side);
   if (!goal && b.bonk) { if (e.target === 'over') tu = -0.06; else ta = side ? 1.03 : -0.03; } // (onto the woodwork)
+  // (in off the woodwork: onto the inside of the post nearest the target, or the underside of the bar for a high one,
+  // and down and in from there a moment later)
+  const inOff = goal && b.bonk, wood = inOff ? (tu < 0.3 ? mouth(clamp(ta, 0.08, 0.92), -0.02) : mouth(ta < 0.5 ? -0.01 : 1.01, tu)) : null, OFF = 0.12;
   const [ix, iy] = mouth(ta, tu), from = [clamp(80 + (0.5 - y0) * 300, -20, 180), 58 + near * 16];
-  const shake = !goal && b.bonk && after > 0 && after < 0.3 ? (Math.floor(after * 24) % 2 ? 1 : -1) : 0;
+  const shake = b.bonk && after > 0 && after < 0.3 ? (Math.floor(after * 24) % 2 ? 1 : -1) : 0, ag = inOff ? after - OFF : after; // (ag: since it went into the net)
   closeBack(scr, sec, b.hype, b.cheer, sd, 0);
   scr.rect(0, 54, SW, 1, W); // (the goal line, far side)
   scr.tone(6, 10, 148, 108, 1, (x, y) => (x + y * 3) % 4 === 0); // (the far side seen through the mesh: the goalkeeper and the ball, on the line, are left clear)
   // the bulge: how far the net is pushed out at the point it was hit, springing back
-  const amp = !goal || after < 0 ? 0 : 12 * Math.exp(-after * 2.2) * Math.cos(after * 4.5) + 4 * Math.exp(-after * 0.8);
+  const amp = !goal || ag < 0 ? 0 : 12 * Math.exp(-ag * 2.2) * Math.cos(ag * 4.5) + 4 * Math.exp(-ag * 0.8);
   const shift = (x, y) => { const dx = x - ix, dy = y - iy, d = Math.hypot(dx, dy) + 1, f = amp * Math.exp(-(d * d) / 650); return [x + (dx / d) * f, y + (dy / d) * f + f * 0.4]; };
   // the ball: from the shooter, far off and small, growing as it comes; then into the net, down, and a little roll back
   // out; or back off the woodwork the way it came; or on past the frame
   const fly = clamp(s / hit, 0, 1), arc = Math.sin(Math.PI * fly) * (e.header ? 3 : 7) * (1 - near * 0.6);
-  let bx = from[0] + (ix - from[0]) * fly, by = from[1] + (iy - from[1]) * fly - arc, r = 1 + near * 1.5 + fly * fly * (4.5 - near * 1.5), where = fly < 0.8 ? 'far' : 'mid';
-  if (after > 0 && goal) { const fall = Math.min(1, after / 0.6); by = iy + (108 - iy) * fall * fall; bx = ix + (80 - ix) * Math.max(0, after - 0.6) * 0.15; r = 6 - Math.min(2, Math.max(0, after - 0.6) * 2); where = 'net'; }
+  const aim = wood || [ix, iy];
+  let bx = from[0] + (aim[0] - from[0]) * fly, by = from[1] + (aim[1] - from[1]) * fly - arc, r = 1 + near * 1.5 + fly * fly * (4.5 - near * 1.5), where = fly < 0.8 ? 'far' : 'mid';
+  if (inOff && after > 0 && ag < 0) { const v = after / OFF; bx = wood[0] + (ix - wood[0]) * v; by = wood[1] + (iy - wood[1]) * v; r = 6; where = 'mid'; }
+  else if (ag > 0 && goal) { const after = ag, fall = Math.min(1, after / 0.6); by = iy + (108 - iy) * fall * fall; bx = ix + (80 - ix) * Math.max(0, after - 0.6) * 0.15; r = 6 - Math.min(2, Math.max(0, after - 0.6) * 2); where = 'net'; }
   else if (after > 0 && b.bonk) { const v = Math.min(1, after / 0.7); bx = ix + (from[0] - ix) * 0.45 * v + (e.target === 'over' ? 0 : (ix < 80 ? 1 : -1) * 22 * v); by = iy + (e.target === 'over' ? -26 * Math.sin(Math.PI * v) : 0) + (100 - iy) * v * v * (e.target === 'over' ? 0.2 : 0.8); r = 6 - 3.5 * v; where = 'far'; }
   else if (after > 0) { const v = 1 + after / hit; bx = from[0] + (ix - from[0]) * v; by = from[1] + (iy - from[1]) * v; r = 6 + after * 6; where = 'net'; }
   const put = () => ball(scr, Math.round(bx), Math.round(by), Math.max(1, Math.round(r)));
@@ -1356,9 +1361,9 @@ function netView(scr, b, k, sec, sd) {
     else { const land = clamp((after - 0.15) / 0.3, 0, 1), top = Math.min(110, dy + 18); drawAt(scr, 'dive', s, 80 + dir * go * clamp(Math.abs(dx - 80) * 0.7, 16, 46), dir, kit, sec, { ...o, y: Math.round(114 + (top - 114) * go * (1 - land)), as: 'flat' }); }
   }
   if (where === 'mid') put();
-  if (!goal && b.bonk) burst(scr, Math.round(ix), Math.round(iy), after / 0.3);
+  if (b.bonk) burst(scr, Math.round((wood || [ix])[0]), Math.round((wood || [0, iy])[1]), after / 0.3);
   // the net, nearest the camera: a mesh of cords, pushed out where the ball hit it
-  if (goal && after >= 0) { const [x, y] = shift(ix, iy); scr.toneEllipse(Math.round(x), Math.round(y) + 2, Math.round(7 + amp), Math.round(5 + amp * 0.6), 1); scr.toneEllipse(Math.round(x), Math.round(y) + 2, Math.round(4 + amp), Math.round(3 + amp * 0.6), 1); } // (the pocket the ball makes: deeper, darker)
+  if (goal && ag >= 0) { const [x, y] = shift(ix, iy); scr.toneEllipse(Math.round(x), Math.round(y) + 2, Math.round(7 + amp), Math.round(5 + amp * 0.6), 1); scr.toneEllipse(Math.round(x), Math.round(y) + 2, Math.round(4 + amp), Math.round(3 + amp * 0.6), 1); } // (the pocket the ball makes: deeper, darker)
   for (let gy = 12; gy <= 116; gy += 8) for (let gx = 6; gx <= 154; gx += 1) { const [x, y] = shift(gx, gy); scr.set(Math.round(x), Math.round(y), gx % 2 ? H : W); }
   for (let gx = 6; gx <= 154; gx += 8) for (let gy = 12; gy <= 116; gy += 1) { const [x, y] = shift(gx, gy); scr.set(Math.round(x), Math.round(y), gy % 2 ? H : W); }
   if (where === 'net') { const [x, y] = goal ? shift(bx, by) : [bx, by]; ball(scr, Math.round(x), Math.round(y), Math.max(1, Math.round(r))); }
@@ -1394,7 +1399,9 @@ function saveReplay(scr, b, s, sec, sd) {
   const kj = big(scr, pose, kx, ky, dirK, 2.6, kl, ka, sec, { view: sideOn ? null : 'front', pose: Pm });
   // the ball: from the shooter toward the camera's side of the goal, growing; then held (in his gloves), or away off his hands
   const gl = [(kj[HB][0] + kj[HF][0]) / 2, Math.min(kj[HB][1], kj[HF][1])];
-  const f = clamp(s / hit, 0, 1), held = pose === 'hold' ? [kx + d * 7, ky - 32] : meet ? gl : side ? [kx, ky - 30] : [kx + reach[0], ky + reach[1]], bx = after < 0 ? 80 + (tx - 80) * f : e.res === 'caught' ? held[0] : tx + d * after * 150, by = after < 0 ? 118 + (ty - 118) * f - Math.sin(Math.PI * f) * 10 : e.res === 'caught' ? held[1] : ty - after * 70;
+  // (spilled: not pushed wide but dropped, down off the gloves in front of goal and bobbling there, loose: BP-4)
+  const spilt = (a) => { const t1 = 0.32, g = 104; if (a < t1) return [tx - d * a * 30, ty + (g - ty) * (a / t1) ** 2]; const q = a - t1; return [tx - d * (t1 * 30 + q * 18), g - Math.abs(Math.sin(q * 8)) * 12 * Math.exp(-q * 2.5)]; };
+  const f = clamp(s / hit, 0, 1), held = pose === 'hold' ? [kx + d * 7, ky - 32] : meet ? gl : side ? [kx, ky - 30] : [kx + reach[0], ky + reach[1]], bx = after < 0 ? 80 + (tx - 80) * f : e.res === 'caught' ? held[0] : e.spill ? spilt(after)[0] : tx + d * after * 150, by = after < 0 ? 118 + (ty - 118) * f - Math.sin(Math.PI * f) * 10 : e.res === 'caught' ? held[1] : e.spill ? spilt(after)[1] : ty - after * 70;
   if (after < 0) for (let i = 1; i < 5; i++) { const q = Math.max(0, f - i * 0.05); scr.set(Math.round(80 + (tx - 80) * q), Math.round(118 + (ty - 118) * q - Math.sin(Math.PI * q) * 10), i % 2 ? W : H); } // (its trail)
   burst(scr, tx, ty, after / 0.3);
   if (bx > -6 && bx < SW + 6) ball(scr, Math.round(bx), Math.round(by), Math.max(1, Math.round(1 + f * 3)));
