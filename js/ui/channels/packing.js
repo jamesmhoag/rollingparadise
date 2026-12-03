@@ -232,9 +232,11 @@ const REF_LOOK = { skin: H, suit: W, legs: K, shoes: K };
 const wave = (t, f, ph) => Math.sin(t * f + ph);
 const shift = (j, idx, dx, dy) => { for (const i of idx) { j[i][0] += dx; j[i][1] += dy; } };
 const ALL = [HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF], TOP = [HEAD, NECK, EB, HB, EF, HF], HANDS = [HB, HF], LEGS = [KB, FB, KF, FF];
+// a smooth pulse: 0 below `at`, rising quickly but smoothly to 1 (in place of an on/off switch)
+const pulse = (w, at) => { const u = Math.max(0, Math.min(1, (w - at) * 4)); return u * u * (3 - 2 * u); };
 const WIG = {
   breathe: (j, t, ph) => shift(j, [HEAD, NECK], 0, Math.round(wave(t, 2.2, ph) * 0.6)),
-  walk: (j, t, ph) => { const s = wave(t, 9, ph) > 0 ? 1 : -1; j[FB][0] += s * 2; j[FF][0] -= s * 2; j[KB][0] += s; j[KF][0] -= s; shift(j, TOP, 0, s > 0 ? 0 : -1); j[HB][0] -= s; j[HF][0] += s; },
+  walk: (j, t, ph) => { const s = Math.max(-1, Math.min(1, wave(t, 9, ph) * 2.2)); j[FB][0] += s * 2; j[FF][0] -= s * 2; j[KB][0] += s; j[KF][0] -= s; shift(j, TOP, 0, -(1 - s) / 2); j[HB][0] -= s; j[HF][0] += s; }, // (each step swung through, not switched)
   // hand fighting (AP-4): the sway and the hands, and every second or so one of the fight's moves, eased in and out of
   // it, picked fresh each time: a swipe at the other's hands, a collar tie, wrist control, a level change, a snap down
   // hand fighting (AP-4, VP-1): the sway and the hands, and every second or so one of the fight's moves, eased in and
@@ -261,7 +263,7 @@ const WIG = {
   // of the thigh, a roll of the neck, a step round
   shakeout: (j, t, ph) => { shift(j, [HB, HF], wave(t, 16, ph) * 1.2, 4 + wave(t, 13, ph) * 1); shift(j, [EB, EF], 0, 2); shift(j, [HEAD, NECK], 0, 1); },
   wipe: (j, t, ph) => { const u = (wave(t, 2.4, ph) + 1) / 2; j[HF][0] = j[HF][0] + (j[HEAD][0] - j[HF][0]) * u * 0.8; j[HF][1] = j[HF][1] + (j[HEAD][1] + 2 - j[HF][1]) * u * 0.8; j[EF][1] -= u * 2; },
-  slapthigh: (j, t, ph) => { const s = wave(t, 7, ph) > 0.3; j[HF][0] = s ? (j[KF][0] + j[HIP][0]) / 2 : j[HF][0]; j[HF][1] = s ? (j[KF][1] + j[HIP][1]) / 2 : j[HF][1]; shift(j, [HEAD, NECK], 0, s ? 1 : 0); },
+  slapthigh: (j, t, ph) => { const s = pulse(wave(t, 7, ph), 0.3); j[HF][0] += ((j[KF][0] + j[HIP][0]) / 2 - j[HF][0]) * s; j[HF][1] += ((j[KF][1] + j[HIP][1]) / 2 - j[HF][1]) * s; shift(j, [HEAD, NECK], 0, s); },
   neckroll: (j, t, ph) => { j[HEAD][0] += wave(t, 3.2, ph) * 1.6; j[HEAD][1] += wave(t, 3.2, ph + 1.57) * 1.1; },
   circle: (j, t, ph) => { const d = wave(t, 1.6, ph) * 3; shift(j, ALL, d, 0); j[FB][0] += wave(t, 6, ph) * 1.5; j[FF][0] -= wave(t, 6, ph) * 1.5; },
   grind: (j, t, ph) => { shift(j, ALL, wave(t, 4, ph) * 0.9, 0); shift(j, HANDS, wave(t, 7, ph) * 0.6, wave(t, 5, ph) * 0.6); },
@@ -271,17 +273,19 @@ const WIG = {
   bridge: (j, t, ph, hype) => { const lift = Math.abs(wave(t, 2.6 + hype * 2, ph)) * (1 + hype); shift(j, [HIP, KB, KF], 0, -lift); shift(j, [FB, FF], wave(t, 8, ph) * 1.5, 0); shift(j, HANDS, wave(t, 7, ph) * 1, wave(t, 5, ph + 1) * 1.5); },
   press: (j, t, ph) => { shift(j, ALL, wave(t, 3.3, ph) * 0.6, wave(t, 2.1, ph) * 0.6); shift(j, HANDS, 0, wave(t, 6, ph) * 0.7); },
   shift: (j, t, ph) => { shift(j, ALL, Math.round(wave(t, 0.9, ph) * 1), 0); shift(j, [EB, HB], wave(t, 1.7, ph) * 1.5, wave(t, 1.7, ph + 1) * 1.5); j[HEAD][1] += wave(t, 2, ph) * 0.5; },
-  drink: (j, t, ph) => { const up = wave(t, 0.6, ph) > 0.4; j[HB][1] += up ? -2 : 3; j[HB][0] += up ? -1 : 1; j[HEAD][1] += up ? 0 : 0.5; shift(j, LEGS, wave(t, 3, ph) * 0.6, 0); },
-  pump: (j, t) => { const up = wave(t, 5, 0) > 0; for (const i of [HB, HF]) j[i][1] += up ? -2 : 0; for (const i of [EB, EF]) j[i][1] += up ? -1 : 0; shift(j, ALL, 0, up ? -1 : 0); }, // (both fists together)
-  sob: (j, t, ph) => shift(j, [HEAD, NECK, EB, HB, EF, HF], 0, wave(t, 7, ph) > 0 ? 1 : 0),
-  slap: (j, t) => { const s = wave(t, 12, 0) > 0; j[HF][1] += s ? -6 : 0; j[EF][1] += s ? -3 : 0; },
+  drink: (j, t, ph) => { const up = pulse(wave(t, 0.6, ph), 0.4); j[HB][1] += 3 - 5 * up; j[HB][0] += 1 - 2 * up; j[HEAD][1] += 0.5 * (1 - up); shift(j, LEGS, wave(t, 3, ph) * 0.6, 0); },
+  pump: (j, t) => { const up = pulse(wave(t, 5, 0), 0); for (const i of [HB, HF]) j[i][1] -= 2 * up; for (const i of [EB, EF]) j[i][1] -= up; shift(j, ALL, 0, -up); }, // (both fists together)
+  sob: (j, t, ph) => shift(j, [HEAD, NECK, EB, HB, EF, HF], 0, pulse(wave(t, 7, ph), 0)),
+  slap: (j, t) => { const s = pulse(wave(t, 12, 0), 0); j[HF][1] -= 6 * s; j[EF][1] -= 3 * s; },
   sweep: (j, t, ph) => { j[HF][0] += wave(t, 6, ph) * 2; j[HF][1] += wave(t, 6, ph + 1.6) * 2; },
   // (VP-5, VP-8 the moments round the wrestling, from boxing's and the show's: an arm out pointing to the crowd; slapping
   // the chest; the arms flung wide, roaring; a strut, chest up and slow; bowed, both arms out to the house; at the
   // stare-down a bounce on the toes, the head cocked, the chin up and the chest out, a look away; in the corner leant back
   // with the arms out along the chair, elbows on the knees with the head down, breathing hard)
   point: (j, t, ph) => { const u = (wave(t, 1.1, ph) + 1) / 2; j[HF] = [j[NECK][0] + 6, j[NECK][1] - 5 - 2 * u]; j[EF] = [j[NECK][0] + 3, j[NECK][1] - 2]; shift(j, [HEAD], 0.5, -0.5); },
-  chest: (j, t, ph) => { const s = wave(t, 7, ph) > 0; j[s ? HF : HB] = [j[NECK][0] + (s ? 1 : 0), j[NECK][1] + 2]; j[s ? EF : EB] = [j[NECK][0] + 3, j[NECK][1] + 3]; shift(j, [HEAD, NECK], 0, s ? -1 : 0); },
+  chest: (j, t, ph) => { const u = Math.max(-1, Math.min(1, wave(t, 7, ph) * 2.5)), wr = Math.max(0, u), wl = Math.max(0, -u); // (one hand then the other, each swung to the chest and back)
+    const to = (h, e, w, dx) => { j[h] = [j[h][0] + (j[NECK][0] + dx - j[h][0]) * w, j[h][1] + (j[NECK][1] + 2 - j[h][1]) * w]; j[e] = [j[e][0] + (j[NECK][0] + 3 - j[e][0]) * w, j[e][1] + (j[NECK][1] + 3 - j[e][1]) * w]; };
+    to(HF, EF, wr, 1); to(HB, EB, wl, 0); shift(j, [HEAD, NECK], 0, -wr); },
   wide: (j, t, ph) => { const u = 0.6 + 0.4 * Math.abs(wave(t, 3, ph)); j[HB] = [j[NECK][0] - 7 * u, j[NECK][1] - 4]; j[HF] = [j[NECK][0] + 7 * u, j[NECK][1] - 4]; j[EB] = [j[NECK][0] - 4, j[NECK][1] - 1]; j[EF] = [j[NECK][0] + 4, j[NECK][1] - 1]; shift(j, [HEAD], -0.5, -1); },
   strut: (j, t, ph) => { WIG.walk(j, t * 0.7, ph); shift(j, [HEAD, NECK, EB, EF, HB, HF], -0.6, -0.8); shift(j, [HB, HF], 0, 1); },
   bow: (j, t, ph) => { const u = (wave(t, 0.9, ph) + 1) / 2; shift(j, [HEAD, NECK], 2 * u, 2.5 * u); j[HB] = [j[NECK][0] - 6, j[NECK][1] + 1]; j[HF] = [j[NECK][0] + 6, j[NECK][1] + 1]; },
@@ -352,9 +356,12 @@ function variedWigs(b, k, P) {
   return wig;
 }
 // each packer's joints at this moment: their idle, at their own tempo, in their own manner (VA-2, VA-3)
-function bodies(b, P, sec, hype) {
+// fade: [the idle each was in before, how far into the new one (0 … 1)] while one idle gives way to another: the two
+// mixed, so a gesture or a reset is eased in and out, never switched on
+function bodies(b, P, sec, hype, fade = null) {
   const V = VARIED.get(b), m = V?.bout.m || [null, null];
-  return [0, 1].map((i) => { const tempo = 1 + 0.15 * (m[i]?.tempo ?? 0), j = idle(P.j[i], P.wig[i], sec * tempo, i * 2.3 + 0.7, hype, m[i]);
+  return [0, 1].map((i) => { const tempo = 1 + 0.15 * (m[i]?.tempo ?? 0), at = (w) => idle(P.j[i], w, sec * tempo, i * 2.3 + 0.7, hype, m[i]);
+    const j = fade && fade[0][i] !== P.wig[i] && fade[1][i] < 1 ? mix(at(fade[0][i]), at(P.wig[i]), ease(fade[1][i])) : at(P.wig[i]);
     return snap(m[i] && STYLED.has(P.fig[i]) ? styled(j, m[i], null, Z, P.dir[i]) : j); });
 }
 
@@ -376,8 +383,9 @@ function placePair(key, att, cx, swap = false) {
   // (the head always faces the way its body does; the attacker's near arm over the defender, when the defender is in front)
   return { j: mine(A, Dj), front, wig: mine(wa, wd), fig: mine(P.a[0], P.d[0]), dir: mine(P.a[2] * flip, P.d[2] * flip), wrap: P.front === 'd' && !P.home ? att : null };
 }
-// how far a beat has moved its pose along: low-res, in steps of an eighth of a second
-const STEP = 8;
+// how far a beat has moved its pose along: in steps of a twenty-fourth of a second (it was an eighth: more in-between
+// frames now, the same timing and the same places)
+const STEP = 24;
 const ease = (t) => t * t * (3 - 2 * t);
 // (the steps stay low-res, but are taken along an eased curve: slow out of the old pose, quick through the middle, slow into the new: AN-2)
 const stepped = (k, dur) => ease(Math.min(1, Math.floor(k * dur * STEP) / Math.max(1, dur * STEP - 1)));
@@ -1056,13 +1064,21 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
   varietyOf(bc, who); const hall = hallOf(bc, who);
   // (how loud the house was at a moment: the crowd's reaction reaches the far seats a little after the near ones)
   const hypeAt = (t) => { const f = frame(bc, Math.max(0, t)), b = f.b; return b.kind === 'react' || b.kind === 'end' || b.kind === 'endfight' ? b.hype * (1 - 0.35 * f.k) : b.hype; };
+  // each packer's idle at a moment, and how one gave way to the next: the idle they had FADE seconds before, and how far
+  // into the new one they are now (found by halving the time between)
+  const FADE = 0.3, wigAt = (t) => { const f = frame(bc, Math.max(0, t)), P0 = packers(f.b, f.k, t); return variedWigs(f.b, f.k, P0); };
+  const wigFade = (sec, now) => {
+    const was = wigAt(sec - FADE); if (was[0] === now[0] && was[1] === now[1]) return null;
+    const into = [0, 1].map((i) => { if (was[i] === now[i]) return 1; let lo = sec - FADE, hi = sec; for (let n = 0; n < 5; n++) { const m = (lo + hi) / 2; if (wigAt(m)[i] === now[i]) hi = m; else lo = m; } return (sec - hi) / FADE; });
+    return [was, into];
+  };
   // the mat at `sec` (rep: seen again, marked Replay; far: from the replay's cameras)
   const matAt = (scr, sec, rep, far = rep) => {
     const f = frame(bc, sec), b = f.b, k = f.k;
     const hype = b.kind === 'react' || b.kind === 'end' || b.kind === 'endfight' ? b.hype * (1 - 0.35 * k) : b.hype;
     const P = packers(b, k, sec); P.wig = variedWigs(b, k, P);
     const order = P.front === 1 ? [0, 1] : [1, 0];
-    const J = bodies(b, P, sec, hype);
+    const J = bodies(b, P, sec, hype, wigFade(sec, P.wig));
     const mood = moodsOf(b, k), V = VARIED.get(b), tapping = b.kind === 'end' && b.ref === 'stop' && V?.tap != null;
     if (b.kind === 'endfight' || (b.kind === 'end' && k < 0.6 && !tapping)) { // (the held one struggling under it: hands and feet thrashing, a beat apart)
       const d = 1 - b.att, f = Math.floor(sec * 9); J[d] = J[d].map((p, n) => ([HB, HF, FB, FF].includes(n) ? [p[0] + ((f + n) % 2 ? 1 : -1), p[1] - ((f + n) % 3 === 0 ? 1 : 0)] : p));

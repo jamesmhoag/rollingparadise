@@ -339,6 +339,9 @@ function scene(b, k, sec, sd, cast, o = {}) {
     const name = job.mv ?? (moving ? 'run' : sig ?? 'stand'), arms = job.arms ?? (moving && sig ? sig : null);
     const face = job.face ?? (moving ? [at[0] + go[0], at[1] + go[1]] : sig ? [at[0] + (bx < CX ? 1 : -1), at[1]] : [bx, by]);
     refFig = actor(kt, name, { sec, n: 97, v, u: job.u, arms }, at, heading(face, at));
+    if (sig && name === sig && !arms) { // (a signal eased up over a fifth of a second and back down before the beat ends, never switched)
+      const s0 = k * b.dur, w = Math.min(1, s0 / 0.2, Math.max(0, (0.85 * b.dur - s0) / 0.2)), e = w * w * (3 - 2 * w);
+      if (e < 1) refFig.pose = mix(move(kt.B, 'stand', { sec, n: 97 }).pose, refFig.pose, e); }
   }
   // each move comes out of the one before it: for its first moments a player is between where the last beat left them and this one
   const t0 = k * b.dur, pb = o.prev;

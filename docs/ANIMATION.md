@@ -276,3 +276,21 @@ differed from what the reference shows:
 
 Still to study from reference: strikes for Packing's boxing and UFC styles (its moves today are all grappling), the
 goalkeeper's dive, the crossover and the layup, the gate break, the pit crew at work. Football (Gridiron) is next.
+
+## More frames (December 2026)
+
+The picture's own frame rate is up from 12 to 24 a second (`ui/tv.js` FPS; SPORTS-TV BC-7's "a few low-res frames"
+now twice as many), and with it the steps the moves are taken in: Prize Packing's pose steps from an eighth of a second
+to a twenty-fourth, the close-ups' keyed moves from a twelfth to a twenty-fourth. Same timing, same places: only more
+of the frames between. The longest frame to draw is FastCar's, about 6 ms. And the poses that still flipped:
+
+- **Packing's idles** move through, never switch: the walk's steps swung, the thigh slapped, the bottle raised, the
+  fists pumped, the chest slapped one hand then the other, the sobs; and one idle gives way to the next over 0.3 s (the
+  entrances' gestures, the resets after a break, the corner, the celebrations).
+- **Globall's and Kickball's two-pose alternations** (the roar, the arms wide, the keeper slapping the grass, the duck
+  and the pump at the flag, the kickers on their toes, the umpire's punch and whistle, the cheering bench: twelve of
+  them) swing between their two poses through the poses between (`swing()`), and the frame cycles (the sprint, the walk
+  and trot, the walk off with hands on head) mix each frame into the next (`flow()`).
+- **DribbleHoops' referee** eases each signal up and back down rather than switching it.
+
+Still stepped on purpose: the far cameras' small figures (a few drawings each, at their size).

@@ -983,9 +983,17 @@ export function gaitPose(v, dist, n = 0) {
 }
 export const gait = (v, n = 0) => (s) => gaitPose(v, v * s, n);
 export const BACKPEDAL = (s) => mix(F[`b${(Math.floor(s * 10) % 8) + 1}`], F[`b${((Math.floor(s * 10) + 1) % 8) + 1}`], (s * 10) % 1);
-export const RUN = gait(72), SPRINT = cycle(SPRINT_FRAMES, 18), HEADWALK = cycle(['hw1', 'hw2'], 3);
+// (the pose a key names, or the pose itself)
+const asPose = (p) => (typeof p === 'string' ? F[p] || F.stand : p);
+// a swing between two poses at `rate` (a on the odd counts, b on the even, held a moment at each), eased through the
+// poses between, in place of flipping from one drawing to the other
+export const swing = (b, a, rate) => (q) => { const x = (((q * rate) % 2) + 2) % 2, e = (u) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
+  const w = x < 0.25 ? 1 - e((x + 0.25) / 0.5) : x < 0.75 ? 0 : x < 1.25 ? e((x - 0.75) / 0.5) : x < 1.75 ? 1 : 1 - e((x - 1.75) / 0.5); return mix(asPose(b), asPose(a), w); };
+// a run of frames at `rate` a second, each mixed into the next (in place of cycle(), which steps from one to the next)
+export const flow = (frames, rate) => (s) => { const f = s * rate, i = Math.floor(f), n = frames.length, at = (k) => asPose(frames[((k % n) + n) % n]); return mix(at(i), at(i + 1), f - i); };
+export const RUN = gait(72), SPRINT = flow(SPRINT_FRAMES, 18), HEADWALK = flow(['hw1', 'hw2'], 3);
 function keyed(keys, s) {
-  const q = Math.floor(s * 12) / 12; let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= q) i++;
+  const q = Math.floor(s * 24) / 24; let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= q) i++;
   const [t0, a] = keys[i], nx = keys[i + 1]; if (!nx) return poseOf(a, s);
   const u = clamp((q - t0) / (nx[0] - t0), 0, 1); return mix(poseOf(a, s), poseOf(nx[1], s), u * u * (3 - 2 * u)); // (eased out of one and into the next: AN-2)
 }
@@ -1019,7 +1027,7 @@ function celebrate(scr, b, s, sec, sd) {
   if (b.close === 'slide') {
     v = s < 1.2 ? 85 : s < 2 ? 85 * (2 - s) : 0; bk = (s - 1.3) / 0.55; still = 2.3;
     xOf = (t) => 44 + runTo(t, 85, 1.2, 1.1); pan = Math.max(0, xOf(s) - 70 - Math.min(1, Math.max(0, s - 1.2) / 1.1) * 25);
-    keys = [[0, gait(85)], [1.1, gait(85)], [1.2, 'drive'], [1.3, 'drop'], [1.45, 'kneel'], [1.75, 'slideBack'], [2.3, 'slideBack'], [2.5, (q) => (Math.floor(q * 4) % 2 ? 'roar1' : 'roar2')]];
+    keys = [[0, gait(85)], [1.1, gait(85)], [1.2, 'drive'], [1.3, 'drop'], [1.45, 'kneel'], [1.75, 'slideBack'], [2.3, 'slideBack'], [2.5, swing('roar2', 'roar1', 4)]];
     const vr = s > 2.3 ? who * 7 + Math.round(b.t) : undefined; // (AN-7: the roar at the end one of three ways)
     opts = (t) => ({ as: t > 1.3 ? 'slideBack' : 'run', vary: vr });
     extra = (j, t) => { if (t > 1.35 && t < 2.3) spray(scr, j[FB][0], t, 1); };
@@ -1035,7 +1043,7 @@ function celebrate(scr, b, s, sec, sd) {
     xOf = (t) => (t < 1.75 ? runTo(t, 85, 1.3, 0.5) : t < still ? flagW + R * Math.cos(round(t)) : flagW + R * Math.cos(round(still)));
     pan = Math.min(runTo(s, 85, 1.3, 0.5), 85 * 0.9) - 55; flagAt = flagW - pan;
     const circling = (t) => t >= 1.75 && t < still;
-    keys = [[0, gait(85)], [1.3, gait(60)], [1.5, 'brake'], [1.65, 'duck'], [1.75, RUN], [still, RUN], [still + 0.1, (q) => (Math.floor(q * 4) % 2 ? 'duck' : 'duckPump')]];
+    keys = [[0, gait(85)], [1.3, gait(60)], [1.5, 'brake'], [1.65, 'duck'], [1.75, RUN], [still, RUN], [still + 0.1, swing('duckPump', 'duck', 4)]];
     opts = (t) => { const a = round(Math.min(t, still)), z = circling(t) ? Math.sin(a) : 0; return { as: t < 1.75 ? 'duck' : 'run', y: FEET + Math.round(z * 5), scale: BODY * (1 + z * 0.12), dir: circling(t) ? (-Math.sin(a) >= 0 ? 1 : -1) : 1, behind: z < 0 }; };
   } else if (b.close === 'shush') { // to the other side's fans at a run, pulled up, turned square to them: a finger to the lips, held
     v = s < 1 ? 82 : 0; bk = (s - 1.3) / 0.5; still = 1.45;
@@ -1051,7 +1059,7 @@ function celebrate(scr, b, s, sec, sd) {
   } else { // the leap: up with both fists, down, and square to the camera, arms wide, roaring
     v = s < 1 ? 80 : 0; bk = (s - 1.15) / 0.5; still = 1.75;
     xOf = (t) => runTo(t, 80, 1, 0.4); pan = Math.min(xOf(s), 80) - 60;
-    keys = [[0, gait(85)], [1.0, gait(70)], [1.05, 'crouchUp'], [1.2, 'leap'], [1.65, 'leap'], [1.75, 'land'], [1.95, 'wide'], [2.4, (q) => (Math.floor(q * 3) % 2 ? 'wide' : 'wide2')]];
+    keys = [[0, gait(85)], [1.0, gait(70)], [1.05, 'crouchUp'], [1.2, 'leap'], [1.65, 'leap'], [1.75, 'land'], [1.95, 'wide'], [2.4, swing('wide2', 'wide', 3)]];
     opts = (t) => ({ lift: Math.round(t > 1.05 && t < 1.7 ? Math.sin(((t - 1.05) / 0.65) * Math.PI) * 16 : 0), view: t > 1.9 ? 'front' : null, as: t > 1.9 ? 'flexFront' : 'run', vary: t > 1.9 ? who * 7 + Math.round(b.t) : undefined });
   }
   const x = xOf(s);
@@ -1065,7 +1073,7 @@ function celebrate(scr, b, s, sec, sd) {
   for (const [mate, gap, lag, hug] of [[m2, 52, 0.45, false], [m1, 22, 0.25, true]]) {
     const t = s - lag, closing = t > still, there = s > still + lag + 0.5, mx = (t < 0 ? xOf(0) - (0 - t) * 80 : xOf(Math.min(t, still))) - pan - gap * (1 - 0.3 * clamp((t - still) / 0.5, 0, 1)), o = opts(Math.min(t, still));
     if (mx < -30) continue;
-    const pose = there ? (hug ? 'hug' : (q) => (Math.floor(q * 3) % 2 ? 'wide' : 'wide2')) : t < 0 || closing ? RUN : keys; // (then the last strides in to him)
+    const pose = there ? (hug ? 'hug' : swing('wide2', 'wide', 3)) : t < 0 || closing ? RUN : keys; // (then the last strides in to him)
     drawAt(scr, pose, there ? s : Math.max(0, Math.min(t, still)), mx, 1, mate, sec, { scale: BODY * 0.72, y: FEET - 12, big: 1, as: there ? 'run' : o.as || 'run', view: there && !hug ? 'front' : o.view ?? null, lift: there ? 0 : o.lift ? Math.round(o.lift * 0.7) : 0 });
   }
   const o = opts(s);
@@ -1084,7 +1092,7 @@ function gutted(scr, b, s, sec, sd) {
     scr.tone(101, 31, 59, FEET - 31, 1, (x, y) => (x + y) % 2 === 0); // (seen through the net: everything behind it dimmed)
     for (let y = 30; y < FEET; y += 4) scr.rect(100, y, 60, 1, M); for (let x2 = 102; x2 < SW; x2 += 4) scr.rect(x2, 30, 1, FEET - 30, M);
     scr.rect(98, 28, 3, FEET - 27, W); scr.rect(100, 31, 1, FEET - 30, H); scr.rect(98, 28, SW - 98, 3, W); scr.rect(101, 30, SW - 101, 1, H); scr.toneEllipse(104, FEET + 1, 8, 1, 1);
-    const kj = drawAt(scr, (q) => (Math.floor(q * 2.5) % 2 ? 'satSlap' : 'sat'), s, 112, -1, kitOf(sd, team, 0), sec, { as: 'sat' });
+    const kj = drawAt(scr, swing('sat', 'satSlap', 2.5), s, 112, -1, kitOf(sd, team, 0), sec, { as: 'sat' });
     const dj = drawAt(scr, HEADWALK, s, 76 - s * 14, -1, kitOf(sd, team, 3), sec, { scale: BODY * 0.95, y: FEET - 3, as: 'head' });
     gloom(scr, kj, sec); gloom(scr, dj, sec + 1);
     return;
@@ -1288,14 +1296,14 @@ function kickoffView(scr, b, k, sec, sd) {
   const go = Math.max(0, s - tap);
   for (const [team, i, n, y] of [[kt, 2, -70, 76], [kt, 7, -46, 78], [ot, 3, 72, 76], [ot, 6, 48, 78], [ot, 5, 24, 80]]) {
     const d = team === kt ? kd : -kd, moving = go > 0 && team === ot;
-    drawAt(scr, moving ? RUN : (q) => (Math.floor(q * 2 + i) % 2 ? 'ready2' : 'stand'), s, at(n) - (moving ? d * -1 : 0) - (moving ? kd * go * 9 : 0), d, kitOf(sd, team, i), sec, { scale: 1.15, y, big: 1 });
+    drawAt(scr, moving ? RUN : (q) => swing('stand', 'ready2', 2)(q + i / 2), s, at(n) - (moving ? d * -1 : 0) - (moving ? kd * go * 9 : 0), d, kitOf(sd, team, i), sec, { scale: 1.15, y, big: 1 });
   }
   // the referee: whistle to the mouth, an arm up, and away
   drawAt(scr, s > whistle && s < tap + 0.4 ? 'whistle' : 'stand', s, at(-12), kd, { look: REF, animal: sd.ref }, sec, { scale: 1.3, y: 84, big: 1 });
   // the kickers: up on their toes, the tap back, the midfielder onto it
   const mx = at(-34) + Math.max(0, s - tap) * kd * 14, bx = s < tap ? 80 : 80 - kd * Math.min(30, (s - tap) * 46);
-  drawAt(scr, s < tap ? (q) => (Math.floor(q * 3) % 2 ? 'ready2' : 'stand') : RUN, s, mx, kd, kitOf(sd, kt, 6), sec, { scale: sc, big: 1, y: 112 });
-  drawAt(scr, s < tap - 0.15 ? (q) => (Math.floor(q * 3) % 2 ? 'ready2' : 'stand') : s < tap + 0.35 ? 'tap' : 'stand', s, at(-6), kd, kitOf(sd, kt, 9), sec, { scale: sc + 0.1, big: 1, y: 116 });
+  drawAt(scr, s < tap ? swing('stand', 'ready2', 3) : RUN, s, mx, kd, kitOf(sd, kt, 6), sec, { scale: sc, big: 1, y: 112 });
+  drawAt(scr, s < tap - 0.15 ? swing('stand', 'ready2', 3) : s < tap + 0.35 ? 'tap' : 'stand', s, at(-6), kd, kitOf(sd, kt, 9), sec, { scale: sc + 0.1, big: 1, y: 116 });
   scr.toneEllipse(Math.round(bx) + 1, 114, 3, 1, 1); ball(scr, Math.round(bx), 112, 1);
 }
 // A shot again from behind the net (a replay): the ball comes in from where it was struck (a shot from the shooter's
@@ -1333,7 +1341,7 @@ function netView(scr, b, k, sec, sd) {
   else {
     const pick = e.dive || (e.target === 'over' ? 'high' : 'lowPost'), [da, du] = GL.targetAt(pick, side), [dx, dy] = mouth(da, du), kit = kitOf(sd, 1 - e.team, 0);
     const go = clamp((s - (hit - 0.3)) / 0.34, 0, 1), dir = dx < 80 ? -1 : 1, o = { scale: 2.5, big: 2, shadow: false };
-    if (go <= 0) drawAt(scr, (q) => (Math.floor(q * 4) % 2 ? 'ready' : 'crouch'), s, 80, 1, kit, sec, { ...o, y: 114, view: 'back', as: 'flexBack' });
+    if (go <= 0) drawAt(scr, swing('crouch', 'ready', 4), s, 80, 1, kit, sec, { ...o, y: 114, view: 'back', as: 'flexBack' });
     else if (pick === 'high') drawAt(scr, 'fists', s, 80, 1, kit, sec, { ...o, y: 114, lift: Math.round(Math.sin(Math.PI * Math.min(1, (s - (hit - 0.3)) / 0.8)) * 16), view: 'back', as: 'flexBack' });
     else if (pick === 'legs') drawAt(scr, go < 1 ? 'crouch' : 'squat', s, 80, 1, kit, sec, { ...o, y: 114, view: 'back', as: 'flexBack' });
     else { const land = clamp((after - 0.15) / 0.3, 0, 1), top = Math.min(110, dy + 18); drawAt(scr, 'dive', s, 80 + dir * go * clamp(Math.abs(dx - 80) * 0.7, 16, 46), dir, kit, sec, { ...o, y: Math.round(114 + (top - 114) * go * (1 - land)), as: 'flat' }); }
@@ -1605,8 +1613,8 @@ function cornerView(scr, b, k, sec, sd) {
   scr.tone(gl + 1, 33, gw - 1, 24, 1, (x, y) => (x + y) % 2 === 0); for (let y = 35; y < 57; y += 3) scr.rect(gl + 1, y, gw - 1, 1, M);
   scr.rect(g0, 31, 2, 26, W); scr.rect(g1, 33, 1, 24, H); scr.rect(gl, 31, gw + 1, 2, W);
   // the box, crowded: attackers and defenders jostling in front of the goal, the goalkeeper on his line
-  drawAt(scr, (q) => (Math.floor(q * 2) % 2 ? 'ready' : 'ready2'), s, X(129), -flip, kitOf(sd, dt, 0), sec, { scale: 0.62, y: 57, big: 1 });
-  for (let n = 0; n < 10; n++) { const team = n % 2 ? dt : kt, i = n % 2 ? 2 + (n >> 1) : 6 + (n >> 1) % 5, x = X(84 + ((n * 9) % 46) + Math.round(wave(sec, 2 + n * 0.3, n) * 2)), y = 59 + ((n * 3) % 9); drawAt(scr, (q) => (Math.floor(q * 3 + n) % 2 ? 'ready2' : 'stand'), s, x, -flip, kitOf(sd, team, i), sec, { scale: 0.55, y, big: 1 }); }
+  drawAt(scr, swing('ready2', 'ready', 2), s, X(129), -flip, kitOf(sd, dt, 0), sec, { scale: 0.62, y: 57, big: 1 });
+  for (let n = 0; n < 10; n++) { const team = n % 2 ? dt : kt, i = n % 2 ? 2 + (n >> 1) : 6 + (n >> 1) % 5, x = X(84 + ((n * 9) % 46) + Math.round(wave(sec, 2 + n * 0.3, n) * 2)), y = 59 + ((n * 3) % 9); drawAt(scr, (q) => swing('stand', 'ready2', 3)(q + n / 3), s, x, -flip, kitOf(sd, team, i), sec, { scale: 0.55, y, big: 1 }); }
   // the flag
   const fx = X(10); scr.rect(fx, 74, 2, 45, W); scr.rect(fx + 2, 74, 1, 45, K); for (let i = 0; i < 8; i++) { const fw = 10 - i + Math.round(wave(sec, 7, i * 0.5) * 1.5); scr.rect(flip > 0 ? fx + 3 : fx - fw, 75 + i, fw, 1, i % 2 ? E : W); }
   // the taker from behind: the run-up, the strike, the follow-through; the ball on the arc, then away into the box

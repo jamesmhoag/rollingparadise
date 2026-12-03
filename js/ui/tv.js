@@ -7,7 +7,7 @@
 import { h } from './core.js';
 import { screen, TV_W, TV_H } from './pix.js';
 
-const FPS = 12; // the picture's own frame rate: low-res motion, a step at a time
+const FPS = 24; // the picture's own frame rate: still a step at a time, with twice the in-between frames it had at 12
 const VERT = 'attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x, -p.y) * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }';
 const FRAG = `precision mediump float;
 uniform sampler2D tex; uniform vec2 src; uniform float time, power, flick; varying vec2 uv;

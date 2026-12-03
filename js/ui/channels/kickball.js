@@ -15,7 +15,7 @@ import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
 import { DIVE } from '../animstate.js';
-import { sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
+import { sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
 import { RNG, clamp } from '../../util.js';
@@ -76,7 +76,7 @@ const followOf = (kind) => (kind === 'grounder' ? FOLLOW.low : kind === 'bunt' ?
 const HOPS = new Set(['fly', 'pop', 'liner', 'slice', undefined]); // (the kicks that come off the plant foot: the airborne ones, and a whiff)
 // (the umpire: a light shirt over black, to stand out against the backstop)
 const REF = { skin: H, sleeve: H, suit: H, thigh: K, legs: K, shoes: K };
-const WALK = cycle(RUN_FRAMES, 10), TROT = cycle(RUN_FRAMES, 13), BOUNCE = (q) => (Math.floor(q * 3) % 2 ? 'ready2' : 'stand'), CHEER = (q) => (Math.floor(q * 4) % 2 ? 'leap' : 'wide');
+const WALK = flow(RUN_FRAMES, 10), TROT = flow(RUN_FRAMES, 13), BOUNCE = swing('stand', 'ready2', 3), CHEER = swing('wide', 'leap', 4);
 
 // ---------- the match's people ----------
 // who: { teams: [two team indexes], records, forms }. The home side changes tone if both wear the same.
@@ -138,7 +138,7 @@ function smallBall(scr, x, y, r, up = 0) {
   scr.toneEllipse(Math.round(x) + 1, Math.round(y) + Math.round(r), Math.round(r) + 1, 1, 1);
   bigBall(scr, Math.round(x), Math.round(y - up), Math.max(1, Math.round(r)));
 }
-const UMP = { set: BOUNCE, strike: P.punch, punch: (q) => (Math.floor(q * 5) % 2 ? 'whistle' : P.punch), ball: 'stand', ball4: P.punch, foul: 'fists', out: 'whistle', up: 'whistle' };
+const UMP = { set: BOUNCE, strike: P.punch, punch: swing(P.punch, 'whistle', 5), ball: 'stand', ball4: P.punch, foul: 'fists', out: 'whistle', up: 'whistle' };
 // one frame of the roll camera. o: what everyone is doing (roller, kicker, ump: poses; ball: [x, y, r, up] or null;
 // kx, ky: how far the kicker stands off the plate, and nearer us; kside: 1 or −1, the kicker side on and facing that
 // way (else square to us, looking out at the roll); cx: where the catcher is; held: the catcher has the ball in hand)
@@ -218,7 +218,7 @@ function changeBeat(scr, b, k, sec, sd, cast) {
   const s = k * b.dur, team = b.team, boss = { look: sd.look[team], animal: TEAMS[sd.ix[team]].manager, build: 'kickball' };
   if (b.phase === 'out') {
     const mx = lerp(170, 96, clamp(s / 1.8, 0, 1)), away = Math.max(0, s - 2.2);
-    rollView(scr, b, sec, sd, cast, { kicker: BOUNCE, rid: b.was, rat: HAND[0] - 12 - away * 34, roller: away > 0 ? cycle(['hw1', 'hw2'], 3) : 'hold',
+    rollView(scr, b, sec, sd, cast, { kicker: BOUNCE, rid: b.was, rat: HAND[0] - 12 - away * 34, roller: away > 0 ? flow(['hw1', 'hw2'], 3) : 'hold',
       extra: () => drawAt(scr, s < 1.8 ? WALK : 'hug', s, mx, -1, boss, sec, { scale: 2, y: 122, big: 2 }) });
     return;
   }
