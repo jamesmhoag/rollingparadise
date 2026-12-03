@@ -708,7 +708,7 @@ export const TUNING = {
     d_prevent: 1, // … prevent
     pickSharp: 3, // GM-1 how hard a player leans to his best move (1: a little, 4: nearly always it)
     readSharp: 0.6, // GM-2 how well technique reads the move coming (times his technique)
-    reverse: 0.13, // GM-2 a right read turns it round (times the reader's number in the opposite move over the move's)
+    reverse: 0.11, // GM-2 a right read turns it round (times the reader's number in the opposite move over the move's)
     breakTackle: 0.35, // … a runner reading the tackle right makes him miss (in place of the line above)
     sideline: 0.5, // … less by the sideline (times)
     pushOut: 2, // a tackle this near the sideline drives him out of bounds (yards)
@@ -739,7 +739,13 @@ export const TUNING = {
     fitS: 0.4, // … the safeties come down
     fitCB: 0.4, // … the corners leave their men
     comboOff: 0.5, // GM-5 a double team's second blocker comes off it to the second level after (seconds)
-    paBite: 1.2, // GM-16 seconds the backers play a play-action fake as a run
+    missYds: 3, // GM-14 a throw off target comes down this far from him (yards, more the deeper it goes)
+    adjustReach: 3.5, // GM-14 … he can get to one this near (yards), by beating the throw
+    closeReach: 4.5, // GM-14 a defender this near the catch can try to close on it (yards)
+    closeGain: 2.5, // GM-14 … his won ground, times this, against the gap to the ball
+    bite: 0.6, // GM-20 seconds a defender who bites on a fake plays it (more by the margin)
+    pumpTry: 0.35, // GM-20 a passer whose read is covered pump fakes at the cover
+    slideAt: 3, // GM-13 a running passer past the line slides when a tackler is this near (yards)
     screenOff: 0.9, // GM-16 a screen's line lets the rush go and leaks out after (seconds)
     checkOut: 0.9, // GM-12 a back checking for the blitz goes out to his route after (seconds)
     routeReach: 8, // GM-14 a cover this near a receiver plays his route's steps (yards)
