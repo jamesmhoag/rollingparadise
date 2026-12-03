@@ -90,8 +90,9 @@ Per sport, the cutaway bank:
 - **Tests** (`tests/broadcast.mjs`): every plan from its bank, none repeated, none under 1.5 s; every sport's
   stoppages over 4 s cut as two shots or more, the first two different pictures; no shot under 1.5 s in DribbleHoops
   and Kickball, nor between plays in Grid Iron.
-- **Still to do**: ED-3 (no cut within a third of a second before a kick, shot or snap) is not yet measured; ED-4's
-  transitions come with the station's stinger (BR-2).
+- **ED-3** measured: in DribbleHoops no cut lands on a shot or a free throw; Grid Iron's field goals and punts come
+  after a line-up beat already on the kicking camera; a cut to Kickball's roll camera comes with the roller's windup
+  still to go before the kick. ED-4: the stinger, below.
 
 ## Stage B — The station's brand
 
@@ -130,7 +131,10 @@ Per sport, the cutaway bank:
 - **Promos**: about one break in two, the middle spot is the station's own: the Sports Book, or what is on.
 - **Cards**: every match card carries the logo in a band across its top; the highlights' title cards the logo over
   the title.
-- **Still to do**: the stinger in Prize Packing, FastCar and Beast Racing; a sport's own trailer among the promos.
+- **Since**: the stinger in Prize Packing (a round's moments again), FastCar (a pass or a crash again) and Beast
+  Racing (the stretch and the wire again, an inquiry: the dissolve gives way to it there); a sport's own trailer
+  among the promos (Globall, Kickball, DribbleHoops or Grid Iron: its round-up's clips cut every 1.6 s, clean and
+  letterboxed, its name slammed over them).
 
 ## Stage G — Grid Iron to the same polish
 
@@ -156,9 +160,12 @@ Everything docs/ANIMATION.md and docs/VARIETY.md did for the other sports, for G
 - **GA-2**: every change of move eased over 0.14 s (the move a moment ago found by halving the time between).
 - **GA-5**: eyes on the ball, every head turned to it.
 - **GA-6**: the chain crew (the box and the two rods at the line to gain, poles up) and the home side's cheerleaders.
-- **Still to do**: GA-3 variety (banks of ways, manners per player), GA-4 fit (the catch to the ball's point, throws by
-  distance, tackles to the carrier's body), fatigue and loose parts (GA-5), the band and photographers (GA-6), and the
-  referees' signals.
+- **Since**: the catch reaches both hands to the ball's real point (GA-4); throws by distance, a flick to the whole
+  arm back (GA-4); tackles of three ways, wrapped, a shoulder through, a dive at the legs (GA-3); a scorer's own
+  celebration, arms up, the spike, a finger to the sky, a flex (GA-3); the officials' signals, touchdown and first
+  down (GA-1); hands on the hips between snaps more and more as the quarters go (GA-5); photographers along the end
+  lines (GA-6).
+- **Still to do**: loose parts (towels, jersey tails), the band.
 
 ## Order of work
 
