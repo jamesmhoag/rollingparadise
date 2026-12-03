@@ -18,7 +18,7 @@ import { replay, soloLap, beatSecs, raceSecsPerIncrement, beatsPerLap, OUT, PITT
 
 const P = () => TUNING.fastcar;
 // the track guide before the grid: the opening from the blimp, then this long on each corner and straight
-export const TOUR_OPEN = 6, TOUR_SEC = 3.4;
+export const TOUR_SEC = 3.4, BLIMP_IN = 7, BLIMP_OUT = 6;
 export const GRID_SECS = 48, BUILD_SECS = 12, PODIUM_SECS = 13, RESULT_SECS = 8, Q_INTRO = 2.5, Q_DONE = 3.5, Q_FINAL = 10;
 // no cut sooner than SHOT_MIN after the last (a static camera handing the pack on as it goes by included, HANDOFF); a
 // held shot is moved on after about SHOT_MAX
@@ -331,13 +331,16 @@ export function segList() { const L = { segs: [], t: 0, add(kind, dur, o = {}) {
 
 // ---------- the race show ----------
 // m: the scripted race (sport/fastcar.js script()); seed: for the ads and the cameras. → { kind: 'race', segs, total,
-// r (the race), t0 (when the green flag drops), shots, calls }. Each segment { kind, t, dur, ads? }: 'ad', 'tour',
-// 'grid', 'build', 'race', 'flag', 'podium', 'result'.
+// r (the race), t0 (when the green flag drops), shots, calls }. Each segment { kind, t, dur, ads? }: 'ad', 'blimp',
+// 'grid', 'tour', 'blimpOut', 'ad', 'build', 'race', 'flag', 'podium', 'result'.
 export function raceShow(m, seed = m.simSeed) {
   const r = replay(m); useTrack(r.track); const rng = new RNG((seed ^ 0x68e31da4) >>> 0), ads = adReel(rng), L = segList(), { segs, add } = L, bs = beatSecs();
   add('ad', AD_SECS / pace(), { ads: ads() }); // (qualifying completes during the break)
-  add('tour', (TOUR_OPEN + SECTIONS.length * TOUR_SEC) / pace()); // (the track guide: from the blimp, then each corner and straight in turn)
-  add('grid', GRID_SECS / pace()); add('build', BUILD_SECS / pace());
+  add('blimp', BLIMP_IN / pace()); // (the whole track from the blimp, drifting in)
+  add('grid', GRID_SECS / pace()); // (the field, row by row)
+  add('tour', (SECTIONS.length * TOUR_SEC) / pace()); // (the track guide: each corner and straight in turn)
+  add('blimpOut', BLIMP_OUT / pace()); add('ad', AD_SECS / pace(), { ads: ads() }); // (the blimp pulling out, into the last break before the start)
+  add('build', BUILD_SECS / pace());
   const t0 = L.t; add('race', r.finish.b * bs); add('flag', (r.B - r.finish.b) * bs); // (the flag: till the last car has taken it)
   add('podium', PODIUM_SECS / pace()); add('result', RESULT_SECS / pace());
   // finale: where the show picks up for a race settled while you were away (the flag)

@@ -299,8 +299,8 @@ delete globalThis.localStorage;
 
 // ---------- the broadcast ----------
 const show = BC.raceShow(ev.match), segs = show.segs, bs = F.beatSecs();
-ok(segs.map((x) => x.kind).join() === 'ad,tour,grid,build,race,flag,podium,result', 'FB-17, FB-18 the build-up (a commercial, the track guide, the grid, the build-up), the race, the flag, the podium, the result');
-{ const tour = segs.find((x) => x.kind === 'tour'), was = K.TRACK.id; ok(tour.dur > 20 && tour.dur < 120, `FB-30 the track guide before the grid (${tour.dur.toFixed(0)}s)`);
+ok(segs.map((x) => x.kind).join() === 'ad,blimp,grid,tour,blimpOut,ad,build,race,flag,podium,result', 'FB-17, FB-18 the build-up (a commercial, the blimp, the grid, the track guide, the blimp out, a commercial, the start), the race, the flag, the podium, the result');
+{ const tour = segs.find((x) => x.kind === 'tour'), was = K.TRACK.id; ok(tour.dur > 20 && tour.dur < 120, `FB-30 the track guide after the grid (${tour.dur.toFixed(0)}s)`);
   for (const id of K.TRACKS.map((x) => x.id)) { K.useTrack(id); ok(K.SECTIONS.every((x) => !t(`tv.fc.sec.${id}.${x.id}`).startsWith('tv.')), `FB-30 every turn and straight at ${id} has its name`); }
   K.useTrack(was); }
 ok(segs.every((x, i) => i === 0 || Math.abs(x.t - (segs[i - 1].t + segs[i - 1].dur)) < 1e-9) && Math.abs(show.total - (segs.at(-1).t + segs.at(-1).dur)) < 1e-9, 'the show runs end to end');
@@ -392,7 +392,8 @@ const scr = screen(160, 120), fc = fastcarChannel(show, ev.field.map((x) => x.dr
 ok(fc.finale === show.finale, 'FB-21 the channel knows where to pick up');
 let bad = 0; const look = () => { for (const v of scr.px) if (v > 5) bad++; };
 for (let k = 0; k <= 40; k++) { fc.draw(scr, (show.total * k) / 40); look(); }
-{ const tour = segs.find((x) => x.kind === 'tour'); for (let u = 0.02; u < 1; u += 0.07) { fc.draw(scr, tour.t + tour.dur * u); look(); } }
+for (const g of segs.filter((x) => ['blimp', 'tour', 'blimpOut'].includes(x.kind))) for (let u = 0.02; u < 1; u += 0.07) { fc.draw(scr, g.t + g.dur * u); look(); }
+{ const g = segs.find((x) => x.kind === 'blimp'); let prev = null, still = 0; for (let k = 0; k <= 12; k++) { fc.draw(scr, g.t + (g.dur * k) / 12); const px = scr.px.slice(0, 160 * 100).join(); if (px === prev) still++; prev = px; } ok(still === 0, 'FB-30 the blimp moves all through its shot, frame to frame (no held frames)'); }
 for (const x of qs.segs.filter((y) => y.kind === 'qlap' && y.k % 3 === 1).slice(0, 2)) { qc.draw(scr, x.t + x.dur * 0.5); look(); }
 for (const x of qs.segs.slice(0, 12).concat(qs.segs.slice(qk.length, qk.length + 2))) { qc.draw(scr, x.t + x.dur / 2); look(); }
 for (const tq of [5, 40, 150]) { scr.fill(3); qc.overlay(scr, tq); look(); }
