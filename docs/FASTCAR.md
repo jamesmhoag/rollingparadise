@@ -26,22 +26,28 @@ car through that corner's share of the 100 in proportion.
 ### The circuit
 
 Five tracks, raced in turn: the Book's FastCar event is at the circuit's next track (the round kept with the drivers'
-records, so it carries on run to run; a race settled moves it on). Every one is **300 increments** a lap (a car is
-about one long), 5 or 7 lanes wide, opens with a straight of at least 10 from the line and closes with one of at least
-18 for the grid, and has its pit lane beside a full-width straight on the left. A lap still takes about half a minute
-on screen, so the cars cover the ground quickly. In the drawing two of its straights are stretched a little so the
-loop closes (each corner's angle chosen with them so it closes with little stretch and no part of the road comes near
-another). Each has its own scenery (the main grandstand on the line, stands on the outside of its big corners, boards
-at the ends of its straights, a bridge over its longest other straight) and its own cameras: the line's, a locked
-camera on each of fourteen stretches round the lap (alternately low by the track and high), towers at its three
-sharpest corners, the grandstand's and the gantry, all placed by a search for spots that see and frame their stretch.
+records, so it carries on run to run; a race settled moves it on). **Each track is its own length** (Paradise 358
+increments, Sunset 326, Neon 330, Lakeside 320, Canyon 300; a car is about one long); a beat is the same on every
+track, so a longer lap takes longer (about 33 seconds on screen for 300 increments), and a longer track's
+qualifying laps and race times are longer too. Every track is 5 or 7 lanes wide, opens with a straight of at least 10
+from the line and closes with one of at least 18 for the grid, and has its pit lane beside a full-width straight on
+the left. **Folded in on itself**: where a plain loop would leave open ground, the track turns in and back out (the
+island tracks dive into a bay and round the Bowl and back; Neon steps in a block; Lakeside winds in through the
+Esses), so the lap is longer and the place round it busier. In the drawing two of its straights are stretched a
+little so the loop closes (each corner's angle chosen with them so it closes with little stretch and no part of the
+road comes near another). Each has its own scenery: **the main grandstand**, deep and tall under its roof, along the
+run to the line and past it, **a second facing it** across the road, big stands on the outside of its big corners
+(each cut back where it would reach the road beside it), boards at the ends of its straights, a bridge over its
+longest other straight; and its own cameras: the line's, a locked camera on each stretch of about 20 increments
+round the lap (alternately low by the track and high), towers at up to three of its sharpest corners (not in a
+U-turn), the grandstand's and the gantry, all placed by a search for spots that see and frame their stretch.
 
 | Track | Shape | Corners |
 | --- | --- | --- |
-| **Paradise** | road course round the resort, clockwise, mostly right-handers ("feel the excitement of right hand turns"): Turn 1, the kink and the Esses, the Neck into the hairpin, Turn 4, the Lagoon and the Boulevard, Casino Row's jog, the back straight, the Marina and the Carousel | 12 |
-| **Sunset** | beachfront tri-oval, the city across the bay: Turns 1–2 and 3–4 long sweeping rights (45 and 40 long), a chicane on the back stretch, a kink on the boardwalk run and the dogleg home; full width all the way round | 6 |
-| **Neon** | street circuit, square corners round the blocks: ten of them (seven right, three left), the Avenue, the Block, Side Street, Harbour Drive, the Alley, the Jog, Cross Street, the Mall, Market Street; narrow (5 lanes) but the start and the harbour front | 10 |
-| **Lakeside** | anticlockwise round the lake and **over it**: the lake (its shore baying and jutting, not a circle) cuts in across the track and the road crosses it on the Lake Bridge (the deck's edge over the water, a rail along it, piers down into the lake); Turn 1, the chicane, the Shore, the bridge, the back straight, the Drop, the Esses (right-left-right), the Woods | 11 |
+| **Paradise** | road course round the resort, clockwise, mostly right-handers ("feel the excitement of right hand turns"): Turn 1, the kink and the Esses, the Neck into the hairpin, Turn 4, the Lagoon and the Boulevard, Casino Row's jog, the back straight, the Marina and the Carousel, then the Dive into the bay, round the Bowl and back up the home straight; the resort's hotels and pools filling the island | 13 |
+| **Sunset** | beachfront tri-oval, the city across the bay: Turns 1–2 and 3–4 long sweeping rights, a chicane on the back stretch, a kink on the boardwalk run, the dogleg, the Dive and the Bowl and back up the home stretch; hotels and pools on the plaza | 7 |
+| **Neon** | street circuit, square corners round the blocks: ten of them, stepping in a block at Harbour Drive (the Alley up and the long Jog back); the streets in two districts at an angle to each other, the blocks of all sizes, the towers stepping back as they rise, all heights | 10 |
+| **Lakeside** | anticlockwise round the lake and **over it**: the lake (its shore baying and jutting) cuts in across the track and the road crosses it on the Lake Bridge (the deck's edge over the water, a rail along it, piers down into the lake); Turn 1, the chicane, the Shore, the bridge, the back straight, then in through the Esses (left, a long right, left) and down through the Woods | 11 |
 | **Canyon** | back and forth down the canyon's levels: Turns 1 and 2 down to the Canyon straight and its kinks, the hairpin, the Gulch and its chicane, the long Sweeper, the Ledge, Turns 3 and 4 up onto the home straight | 10 |
 
 ### Paradise
@@ -50,34 +56,36 @@ Mostly right-handers, run clockwise ("feel the excitement of right hand turns"):
 
 | From → to | Section | Kind | Width | Lane lengths, inside → outside |
 | --- | --- | --- | --- | --- |
-| 0 → 30 | The Front Straight (start/finish line at 0, main grandstand) | straight | 7 | 30 |
-| 30 → 37 | Turn 1 | hard right, 120° | 7 | 3 4 5 7 8 9 10 |
-| 37 → 55 | The Chute | straight | 7 | 18 |
-| 55 → 63 | The Kink | soft left, 26° | 5 | 7 7 8 9 9 |
-| 63 → 70 | The Esses | soft right, 25° | 5 | 6 6 7 8 8 |
-| 70 → 74 | The Esses, Middle | straight | 5 | 4 |
-| 74 → 81 | The Esses Out | soft left, 31° | 5 | 6 6 7 8 8 |
-| 81 → 97 | The Neck | straight | 5 | 16 |
-| 97 → 109 | The Hairpin | hard right, 130° | 5 | 3 8 12 14 15 |
-| 109 → 119 | Poolside | straight | 5 | 10 |
-| 119 → 125 | Turn 4 | hard left, 72° | 5 | 3 5 6 8 9 |
-| 125 → 141 | The Lagoon | straight | 7 | 16 |
-| 141 → 153 | The Lagoon Bend | soft right, 28° | 7 | 10 11 11 12 13 13 14 |
-| 153 → 177 | The Boulevard | straight | 7 | 24 |
-| 177 → 184 | Turn 6 | hard right, 94° | 7 | 3 4 5 7 8 9 10 |
-| 184 → 192 | Casino Row | straight | 5 | 8 |
-| 192 → 198 | Turn 7 | hard left, 65° | 5 | 3 5 6 8 9 |
-| 198 → 206 | The Strip | straight | 5 | 8 |
-| 206 → 212 | Turn 8 | hard right, 75° | 5 | 3 5 6 8 9 |
-| 212 → 234 | The Back Straight (the pit lane alongside) | straight | 7 | 22 |
-| 234 → 244 | The Marina Bend | soft right, 17° | 7 | 8 9 9 10 11 11 12 |
-| 244 → 250 | The Marina | straight | 7 | 6 |
-| 250 → 270 | The Carousel | soft right, 65° | 7 | 18 19 19 20 21 21 22 |
-| 270 → 300 | The Home Straight | straight | 7 | 30 |
+| 0 → 26 | The Front Straight (start/finish line at 0, main grandstand) | straight | 7 | 26 |
+| 26 → 33 | Turn 1 | hard right, 120° | 7 | 3 4 5 7 8 9 10 |
+| 33 → 51 | The Chute | straight | 7 | 18 |
+| 51 → 59 | The Kink | soft left, 16° | 5 | 7 7 8 9 9 |
+| 59 → 66 | The Esses | soft right, 58° | 5 | 6 6 7 8 8 |
+| 66 → 70 | The Esses, Middle | straight | 5 | 4 |
+| 70 → 77 | The Esses Out | soft left, 32° | 5 | 6 6 7 8 8 |
+| 77 → 93 | The Neck | straight | 5 | 16 |
+| 93 → 105 | The Hairpin | hard right, 145° | 5 | 3 8 12 14 15 |
+| 105 → 115 | Poolside | straight | 5 | 10 |
+| 115 → 121 | Turn 4 | hard left, 68° | 5 | 3 5 6 8 9 |
+| 121 → 137 | The Lagoon | straight | 7 | 16 |
+| 137 → 149 | The Lagoon Bend | soft right, 44° | 7 | 10 11 11 12 13 13 14 |
+| 149 → 173 | The Boulevard | straight | 7 | 24 |
+| 173 → 180 | Turn 6 | hard right, 90° | 7 | 3 4 5 7 8 9 10 |
+| 180 → 188 | Casino Row | straight | 5 | 8 |
+| 188 → 194 | Turn 7 | hard left, 46° | 5 | 3 5 6 8 9 |
+| 194 → 202 | The Strip | straight | 5 | 8 |
+| 202 → 208 | Turn 8 | hard right, 62° | 5 | 3 5 6 8 9 |
+| 208 → 230 | The Back Straight (the pit lane alongside) | straight | 7 | 22 |
+| 230 → 240 | The Marina Bend | soft right, 32° | 7 | 8 9 9 10 11 11 12 |
+| 240 → 246 | The Marina | straight | 7 | 6 |
+| 246 → 266 | The Carousel | soft right, 141° | 7 | 18 19 19 20 21 21 22 |
+| 266 → 306 | The Dive | straight | 7 | 40 |
+| 306 → 328 | The Bowl | soft left, 170° | 7 | 20 21 21 22 23 23 24 |
+| 328 → 358 | The Home Straight | straight | 7 | 30 |
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| FT-1 | The sections add up to 300 increments; every corner's middle lane is its share of the lap. **The first corner is far enough past the line** that nobody is braking for it there: the straight after the line at least 10 increments long on every track. The pit lane sits on its straight a little nearer the start of it than the end. | Auto |
+| FT-1 | The sections add up to the track's own lap (each track its own length); every corner's middle lane is its share of the lap. **The first corner is far enough past the line** that nobody is braking for it there: the straight after the line at least 10 increments long on every track. The pit lane sits on its straight a little nearer the start of it than the end. | Auto |
 | FT-2 | Corners are shorter on the inside: a hard corner at full width runs 3 on the inside lane to 10 on the outside; a soft corner closer together; a narrow section has fewer lanes and so a shorter outside. | Auto |
 | FT-3 | Straights, hard and soft corners, both directions, and narrowings: a third of the lap at 5 lanes (at Paradise the Kink through Turn 4, and Casino Row's jog), lanes 6–7 closed. | Auto · Lab |
 | FT-4 | The pit lane runs beside a full-width straight on every track (the back straight at Paradise), long enough for its eight boxes with room between them (9.2 increments), with a road in 2.5 increments long and a road out 3.5. | Auto |
@@ -204,7 +212,7 @@ room fails (held up) rather than making contact.
 | FB-2 | Each car drawn from enough angles for every camera (from behind, three-quarter, side, three-quarter front, head on, both sides), in a few sizes by distance, 1-pixel black outline on the near sizes. | Lab |
 | FB-3 | 24 liveries, no two alike, from patterns in the six tones (stripe, twin stripe, chevron, halves, checks, dots, sash, nose cone) on a light or dark body, with the number on the nose and sidepod. | Auto (cast) · Lab |
 | FB-4 | Advertising on the cars (sidepods and rear wing, each car its sponsor), and round the track: wall boards, billboards, a bridge over the track, banners on the grandstands, from the same brands as the commercial breaks. All lettering in the world (boards, the bridge, car numbers) is painted on its surface and drawn in 3D with it: it turns, shrinks and foreshortens with the camera like the board it is on, and is simply not drawn when it would come out under half a pixel. No screen font in the scene (the bar, the order and the map are the only flat text). Each advertiser's board has its own colours: a light or dark ground with the name in a colour that stands out on it, and on some a band top and bottom, stripes at the ends, a panel behind the name, or a mark beside it (a diamond, a ring, a star). | Lab |
-| FB-5 | The place: the road with its lane marks, kerbs on the corners, walls, run-off, grandstands and bleachers full of crowd (painted pixel by pixel from where each pixel lands on the stand in the world, so the crowd stays put as the camera moves and never crawls; far off, neighbours are taken together), the pit lane and garages, and land beyond (trees, hills, a skyline) that tells the cameras apart. Nothing beside the road stands over it or its wall (Neon's blocks of buildings included). No lane lines on any track. The grandstands are laid along the track in strips, so a stand runs on unbroken round a bend (stands that nearly meet are one), the crowd a band of small people on every step, many of them. Each track has its own look, and its name in big letters over the main grandstand. **Nothing stands on the road**: every tree, rock, tower and plateau is placed only on clear ground: off the road and its wall, clear of the pit lane, its roads and the garages, the stands, boards and the bridge's legs (with room round them), the tram's line, and every camera's view of its stretch; Neon's towers stand on the lots between its streets, square to them. **The whole place is painted in it, out to the horizon**, in the six tones (patterns and dithers, no new colours): the ground knows how far every spot is from the road and whether it is in the infield, so the same place shows from the blimp and from every camera by the track. **Paradise at sunrise**: the resort's island, lawns mown in stripes in the infield; outside the road a white beach with the surf lapping it, the light coral shallows (the reef in dark patches), a quick drop to the dark sea, waves rolling in here and there, the sun coming up over the sea and its glitter across the water; palms only on the land; the rest of the resort (crowned towers) across the bay. **Neon by night**: a night sky with stars (no clouds), black streets everywhere in a grid, their centre lines dashed, pools of lamplight at the corners, the city lit window by window all round; its set pieces glowing over the skyline: the big wheel turning, its rim lit bulb by bulb; spires with their beacons blinking; searchlights swinging; lit signs on the towers, their letters chasing. **Canyon at sunset**: pale sand all round, speckled and rippled, the run-off packed hard, cactus and boulders, plateaus standing out in the sand (sheer banded sides, flat tops, clear of every camera's view), the sun going down behind the banded mesas. **Lakeside**: a dark lake in the infield (deep in the middle, glints moving on it), mown grass by the road, the forest floor beyond under tall dark pines, many of them, and the pines along the ridge. **Sunset, the beach at sundown and the city on the bay**: a boardwalk along the road and a plaza paved in squares with palms in the infield; outside, a wide pale beach, the surf, sandy shallows and the sea, the sun going down into it with its path of light across the water; across the bay the city's towers in silhouette against the glow, a hazed rank behind, windows coming on. | Lab |
+| FB-5 | The place: the road with its lane marks, kerbs on the corners, walls, run-off, grandstands and bleachers full of crowd (painted pixel by pixel from where each pixel lands on the stand in the world, so the crowd stays put as the camera moves and never crawls; far off, neighbours are taken together), the pit lane and garages, and land beyond (trees, hills, a skyline) that tells the cameras apart. Nothing beside the road stands over it or its wall (Neon's blocks of buildings included). No lane lines on any track. The grandstands are laid along the track in strips, so a stand runs on unbroken round a bend (stands that nearly meet are one), the crowd a band of small people on every step, many of them. Each track has its own look, and its name in big letters over the main grandstand. **Nothing stands on the road**: every tree, rock, tower and plateau is placed only on clear ground: off the road and its wall, clear of the pit lane, its roads and the garages, the stands, boards and the bridge's legs (with room round them), the tram's line, and every camera's view of its stretch; Neon's towers stand on the lots between its streets, square to them (each district's own grid; a big lot two towers). **The whole place is painted in it, out to the horizon**, in the six tones (patterns and dithers, no new colours): the ground knows how far every spot is from the road and whether it is in the infield, so the same place shows from the blimp and from every camera by the track. **Paradise at sunrise**: the resort's island, lawns mown in stripes in the infield; outside the road a white beach with the surf lapping it, the light coral shallows (the reef in dark patches), a quick drop to the dark sea, waves rolling in here and there, the sun coming up over the sea and its glitter across the water; palms only on the land; the rest of the resort (crowned towers) across the bay. **Neon by night**: a night sky with stars (no clouds), black streets everywhere in a grid, their centre lines dashed, pools of lamplight at the corners, the city lit window by window all round; its set pieces glowing over the skyline: the big wheel turning, its rim lit bulb by bulb; spires with their beacons blinking; searchlights swinging; lit signs on the towers, their letters chasing. **Canyon at sunset**: pale sand all round, speckled and rippled, the run-off packed hard, cactus and boulders, plateaus standing out in the sand (sheer banded sides, flat tops, clear of every camera's view), the sun going down behind the banded mesas. **Lakeside**: a dark lake in the infield (deep in the middle, glints moving on it), mown grass by the road, the forest floor beyond under tall dark pines, many of them, and the pines along the ridge. **Sunset, the beach at sundown and the city on the bay**: a boardwalk along the road and a plaza paved in squares with palms in the infield; outside, a wide pale beach, the surf, sandy shallows and the sea, the sun going down into it with its path of light across the water; across the bay the city's towers in silhouette against the glow, a hazed rank behind, windows coming on. | Lab |
 | FB-6 | Nobody's face is seen: drivers in helmets (in the car and on the podium), the crowd a mass in the stands at TV distance, the pit crews in helmets (four at the wheels and one at the nose, working round a stopped car). The pit crews' heads are crash helmets with a dark visor, their team's animal showing through (ears, horns, feelers). The Paradise Sports announcers have only their animal heads (no round head behind). | Lab |
 
 ### Cameras and the director

@@ -9,7 +9,10 @@
 // kept exactly; two straights are stretched a little in the drawing only, so the loop closes (worked out when a track
 // is first put in use, useTrack()).
 
-export const LAP = 300, LANES = 7, MID_LANE = 4;
+// LAP: the lap of the track in use, in increments (each track its own: useTrack()); REF_LAP the one a lap's screen time
+// is set by (a longer lap takes longer, at the same speeds)
+export let LAP = 300;
+export const REF_LAP = 300, LANES = 7, MID_LANE = 4;
 // world units across one lane, and the drawn car's size (a car is about an increment long)
 export const LANE_W = 0.55;
 // world units along the road for one increment (a car is about one long)
@@ -29,9 +32,9 @@ const cam = (id, p, side, off, y, from, to, pan = false) => ({ id, p, side, off,
 // down on it and following the car in under itself; `gantry`, on a mast on the gantry over the line, high enough to see the road from wall to wall under it, watching the cars come up the straight
 // and tipping down to follow them under it: every track has one, and the finish is seen from it)
 const HI_OFF = 0.8, HI_Y = 2.6, hi = (id, p, side, from, to) => ({ ...cam(id, p, side, HI_OFF, HI_Y, from, to, true), close: true });
-export const GANTRY_Y = 2.4, gantry = () => ({ ...cam('gantry', 0, 0, 0, GANTRY_Y, LAP - 9, 0.6, true), close: true, line: true });
+export const GANTRY_Y = 2.4, gantry = () => ({ ...cam('gantry', 0, 0, 0, GANTRY_Y, -9, 0.6, true), close: true, line: true });
 // (the grandstand's tower over the run to the line, and the line's camera across it)
-const standCam = () => ({ ...hi('stand', 1, -1, LAP - 14, 1.5), line: true }), lineCam = (p, side, off, y) => cam('line', p, side, off, y, LAP - 8, 8);
+const standCam = () => ({ ...hi('stand', 1, -1, -14, 1.5), line: true }), lineCam = (p, side, off, y) => cam('line', p, side, off, y, -8, 8); // (a cover from below 0: that far short of the line, the lap's own length known in regrid())
 // The grid: two columns of twelve behind the line (pole on the right, lane 3; lane 5 beside it), a row every GRID_GAP
 // increments, pole's nose on the line. → where the car on grid slot k (0: pole) starts: [progress, lane]
 export const GRID_GAP = 1.5, GRID_BACK = 0.5, GRID_ROWS = 12, HOME_MIN = 18, FRONT_MIN = 10;
@@ -50,6 +53,9 @@ export const BOXES = 8, BOX_GAP = 1.15, BOX_END = 0.55, PIT_LEN = BOX_END * 2 + 
 // its new progress; things that belong to the line (line: true: the main grandstand, the cameras on it) move with it.
 // The pit lane is given at its new place (from; PIT_LEN long).
 function regrid(def) {
+  const LAP = def.sections.reduce((t, x) => t + x.len, 0); // (this track's own lap)
+  const stretchesOver = (spots) => { const len = (LAP - 16) / spots.length; return spots.map(([p, side, off, y], k) => cam(`s${k + 1}`, p, side, off, y, 7.5 + k * len, 8.5 + (k + 1) * len)); };
+  def = { ...def, cameras: def.cameras.flatMap((c) => (c.stretches ? stretchesOver(c.stretches) : [c])).map((c) => (c.cover[0] < 0 || c.cover[1] < 0 ? { ...c, p: c.p < 0 ? c.p + LAP : c.p, cover: c.cover.map((v) => (v < 0 ? v + LAP : v)) } : c)) };
   const g = def.grid || {}, k = g.shift || 0, take = g.take || {}, fore = g.front || {}, secs = def.sections.map((x) => ({ ...x }));
   const olds = []; { let at = 0; for (const x of secs) { olds.push({ id: x.id, from: at, len: x.len }); at += x.len; } }
   const front = secs[0], home = secs.at(-1), sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -69,7 +75,7 @@ function regrid(def) {
   // (the pit lane on its straight, a little nearer the start of it than the end: more room to come back on)
   const ps = news[secs.findIndex((x) => x.id === def.pit.on)], from = Math.round((ps.from + PIT_ROAD + Math.max(0.6, (ps.len - PIT_LEN - PIT_ROAD - PIT_ROAD_OUT) * 0.3)) * 10) / 10, pit = { from, to: from + PIT_LEN };
   cams.push(cam('pits', pit.to + 1, -1, 2.6, 1.2, from - 3, pit.to + 3));
-  const out = { ...def, sections: secs, pit, cameras: cams };
+  const out = { ...def, lap: LAP, sections: secs, pit, cameras: cams };
   if (def.stands) out.stands = def.stands.map((x) => { if (x.line) return x; const [a, b] = span(x.from, x.to); return { ...x, from: a, to: b }; });
   if (def.boards) out.boards = def.boards.map((x) => ({ ...x, p: map(x.p) % LAP }));
   if (def.bridge) out.bridge = { ...def.bridge, p: map(def.bridge.p) % LAP };
@@ -82,70 +88,72 @@ const sf7 = (n) => [n - 2, n - 1, n - 1, n, n + 1, n + 1, n + 2], sf5 = (n) => [
 const R = 'right', L = 'left', hard = (id, n, dir, turn, w = 7) => C(id, n, 'hard', dir, turn, w === 7 ? hd7(n) : hd5(n), w), soft = (id, n, dir, turn, w = 7) => C(id, n, 'soft', dir, turn, w === 7 ? sf7(n) : sf5(n), w);
 // (a locked camera on each stretch of the lap from 8 to LAP − 8, an increment over at each end, the stretches
 // alike: where each stands as [progress, side, off, height])
-const stretches = (spots) => { const len = (LAP - 16) / spots.length; return spots.map(([p, side, off, y], k) => cam(`s${k + 1}`, p, side, off, y, 7.5 + k * len, 8.5 + (k + 1) * len)); };
+const stretches = (spots) => ({ stretches: spots }); // (laid out over the lap in regrid())
 export const LAYOUTS = [
   { // a road course round the resort, mostly right-handers, clockwise: Turn 1, the kink and the Esses, the Neck into the
     // hairpin, the lagoon and the Boulevard, the casino's jog, the back straight, the marina and the Carousel
-    id: 'paradise', close: ['front', 'back'], pit: { on: 'back' },
+    id: 'paradise', close: ['boulevard', 'dive'], pit: { on: 'back' },
     sections: [
-      S('front', 30), hard('t1', 7, R, 120), S('chute', 18), soft('t2', 8, L, 26, 5), soft('es1', 7, R, 25, 5), S('link', 4, 5), soft('es2', 7, L, 31, 5), S('neck', 16, 5),
-      hard('hairpin', 12, R, 130, 5), S('pool', 10, 5), hard('t4', 6, L, 72, 5), S('lagoon', 16), soft('t5', 12, R, 28), S('boulevard', 24), hard('t6', 7, R, 94),
-      S('casino', 8, 5), hard('t7', 6, L, 65, 5), S('strip', 8, 5), hard('t8', 6, R, 75, 5), S('back', 22), soft('t9', 10, R, 17), S('marina', 6), soft('carousel', 20, R, 65), S('home', 30),
+      S('front', 26), hard('t1', 7, R, 120), S('chute', 18), soft('t2', 8, L, 16, 5), soft('es1', 7, R, 58, 5), S('link', 4, 5), soft('es2', 7, L, 32, 5), S('neck', 16, 5),
+      hard('hairpin', 12, R, 145, 5), S('pool', 10, 5), hard('t4', 6, L, 68, 5), S('lagoon', 16), soft('t5', 12, R, 44), S('boulevard', 24), hard('t6', 7, R, 90),
+      S('casino', 8, 5), hard('t7', 6, L, 46, 5), S('strip', 8, 5), hard('t8', 6, R, 62, 5), S('back', 22), soft('t9', 10, R, 32), S('marina', 6), soft('carousel', 20, R, 141), S('dive', 40), soft('bowl', 22, L, 170), S('home', 30),
     ],
     cameras: [
-      ...stretches([[31.8, -1, 1.2, 0.45], [24.8, -1, 1.2, 2.5], [45.1, -1, 1.2, 0.45], [91.1, 1, 4.5, 7], [111.4, -1, 2, 0.45], [131.7, 1, 1.2, 7], [153.5, -1, 1.2, 0.45], [148, 1, 1.2, 2.5], [166.8, -1, 1.2, 0.45], [212.9, -1, 1.2, 7], [234.6, -1, 1.2, 0.45], [253.4, -1, 1.2, 3.5], [247.9, -1, 1.2, 0.45], [294, 1, 1.2, 5]]),
-      lineCam(14, 1, 4, 2.4),
-      hi('hairpintop', 110, 1, 95.5, 110),
-      hi('t1top', 38, -1, 28.5, 38),
-      hi('t6top', 185, 1, 175.5, 185),
+      stretches([[6, 1, 4.5, 0.45], [24.6, -1, 1.2, 2.5], [71.9, 1, 1.2, 0.45], [66.4, 1, 4.5, 7], [110.6, -1, 2, 0.45], [118.6, 1, 4.5, 7], [152.3, -1, 1.2, 0.45], [172.4, 1, 1.2, 2.5], [196.5, 1, 1.2, 7], [211.2, -1, 2, 7], [232.8, -1, 1.2, 0.45], [227.3, -1, 1.2, 7], [273, -1, 1.2, 0.45], [267.5, 1, 2, 5], [286.1, 1, 1.2, 0.45], [319.8, 1, 2, 7], [326.4, 1, 1.2, 0.45]]),
+      lineCam(20, 1, 2, 2.4),
+      hi('hairpintop', 106, 1, 91.5, 106),
+      hi('carouseltop', 267, -1, 244.5, 267),
+      hi('t1top', 34, -1, 24.5, 34),
       standCam(), gantry(),
     ],
   },
   { // the beach at sundown: a tri-oval, two long sweeping right-handers, a chicane on the back stretch, a kink on the
     // boardwalk run and the dogleg home; flat out in the draft
-    id: 'sunset', close: ['back2', 'home'], pit: { on: 'back2' },
+    id: 'sunset', close: ['back2', 'dive'], pit: { on: 'back2' },
     sections: [
-      S('front', 40), soft('t1', 45, R, 154), S('back1', 25), hard('c1', 5, R, 30), hard('c2', 5, L, 35), S('back2', 30), soft('t3', 40, R, 113), S('run', 30),
-      soft('kink', 8, L, 13), soft('dogleg', 20, R, 111), S('home', 52),
+      S('front', 26), soft('t1', 45, R, 183), S('back1', 25), hard('c1', 5, R, 56), hard('c2', 5, L, 37), S('back2', 30), soft('t3', 40, R, 146), S('run', 30),
+      soft('kink', 8, L, 12), soft('dogleg', 20, R, 194), S('dive', 40), soft('bowl', 22, L, 170), S('home', 30),
     ],
     cameras: [
-      ...stretches([[31.8, 1, 1.2, 0.45], [50.6, -1, 2, 7], [72.4, -1, 1.2, 0.45], [91.1, -1, 1.2, 7], [112.9, -1, 1.2, 0.45], [107.4, 1, 1.2, 5], [153.5, 1, 1.2, 0.45], [172.3, -1, 2, 7], [194.1, -1, 1.2, 0.45], [212.9, 1, 1.2, 7], [207.4, -1, 1.2, 0.45], [253.4, -1, 1.2, 7], [275.2, 1, 1.2, 0.45], [294, 1, 2, 7]]),
-      lineCam(13, 1, 3, 2.4),
-      hi('t1top', 86, -1, 38.5, 86),
-      hi('t3top', 191, -1, 148.5, 191),
-      hi('doglegtop', 249, -1, 226.5, 249),
+      stretches([[30.9, 1, 1.2, 0.45], [48.8, -1, 2, 3.5], [69.6, -1, 1.2, 0.45], [87.5, -1, 2, 7], [108.4, 1, 1.2, 0.45], [126.3, 1, 2, 5], [147.1, 1, 1.2, 0.45], [165, -1, 2, 7], [185.9, 1, 1.2, 0.45], [203.8, 1, 2, 7], [198.3, 1, 1.2, 0.45], [242.5, -1, 2, 7], [263.4, 1, 1.2, 0.45], [257.9, 1, 1.2, 7], [300.6, 1, 8, 0.45], [320, 1, 2, 7]]),
+      lineCam(20, 1, 2, 2.4),
+      hi('t1top', 72, -1, 24.5, 72),
+      hi('c1top', 102, -1, 94.5, 102),
+      hi('c2top', 107, 1, 99.5, 107),
       standCam(), gantry(),
     ],
   },
   { // a street circuit: square corners round the blocks, narrow but for Harbour Drive and the start
-    id: 'neon', close: ['side', 'harbour'], pit: { on: 'harbour' },
+    id: 'neon', close: ['side', 'jog'], pit: { on: 'harbour' },
     sections: [
-      S('front', 24), hard('t1', 6, R, 90, 5), S('avenue', 20, 5), hard('t2', 6, L, 90, 5), S('block', 14, 5), hard('t3', 6, R, 90, 5), S('side', 22, 5), hard('t4', 6, R, 90),
-      S('harbour', 60), hard('t5', 6, R, 90, 5), S('alley', 16, 5), hard('t6', 6, L, 90, 5), S('jog', 14, 5), hard('t7', 6, R, 90, 5), S('cross', 18, 5), hard('t8', 6, R, 90, 5),
+      S('front', 24), hard('t1', 6, R, 90, 5), S('avenue', 22, 5), hard('t2', 6, L, 90, 5), S('block', 14, 5), hard('t3', 6, R, 90, 5), S('side', 36, 5), hard('t4', 6, R, 90),
+      S('harbour', 34), hard('t5', 6, R, 90, 5), S('alley', 30, 5), hard('t6', 6, L, 90, 5), S('jog', 40, 5), hard('t7', 6, R, 90, 5), S('cross', 18, 5), hard('t8', 6, R, 90, 5),
       S('mall', 10, 5), hard('t9', 6, L, 90, 5), S('market', 10, 5), hard('t10', 6, R, 90, 5), S('home', 32),
     ],
     cameras: [
-      ...stretches([[4.5, 1, 1.2, 0.45], [52.1, 1, 4.5, 2.5], [45.1, 1, 1.2, 0.45], [66.9, -1, 2, 7], [112.9, -1, 1.2, 0.45], [131.7, 1, 1.2, 7], [153.5, 1, 1.2, 0.45], [172.3, -1, 2, 7], [168.3, -1, 2, 1.6], [212.9, -1, 2, 2.5], [234.6, -1, 2, 1.6], [254.9, 1, 1.2, 2.5], [273.7, -1, 1.2, 0.45], [294, 1, 1.2, 5]]),
-      lineCam(13, 1, 3, 2.4),
+      stretches([[6, 1, 4.5, 0.45], [49.3, 1, 1.2, 7], [43.8, 1, 1.2, 0.45], [76.7, -1, 3, 7], [109.6, 1, 1.2, 0.45], [115.9, -1, 3, 7], [148.9, 1, 1.2, 0.45], [155.2, -1, 3, 7], [161.5, 1, 1.2, 0.45], [181.1, 1, 2, 2.5], [227.4, 1, 1.2, 0.45], [245.5, -1, 2, 5], [241.5, 1, 1.2, 0.45], [284.8, 1, 1.2, 7], [279.3, -1, 2, 0.45], [324, 1, 1.2, 5]]),
+      lineCam(20, 1, 2, 2.4),
       hi('t1top', 31, 1, 22.5, 31),
-      hi('t2top', 57, 1, 48.5, 57),
-      hi('t3top', 77, 1, 68.5, 77),
+      hi('t2top', 59, 1, 50.5, 59),
+      hi('t3top', 79, 1, 70.5, 79),
+      hi('t4top', 121, -1, 112.5, 121),
       standCam(), gantry(),
     ],
   },
   { // anticlockwise round the lake and over it: left-handers, the chicane, the bridge across the lake, the Esses
-    id: 'lakeside', close: ['back', 'drop'], pit: { on: 'back' }, lake: { on: 'bridge', r: 22 },
+    id: 'lakeside', close: ['bridge', 'home'], pit: { on: 'back' }, lake: { on: 'bridge', r: 22 },
     sections: [
-      S('front', 30), hard('t1', 7, L, 76), S('lake', 14), hard('c1', 5, R, 53, 5), hard('c2', 5, L, 61, 5), S('shore', 18, 5), soft('t2', 12, L, 63), S('bridge', 36),
-      soft('t3', 10, L, 30), S('back', 36), hard('t4', 7, L, 98, 5), S('drop', 18, 5), soft('es1', 7, R, 51, 5), soft('es2', 8, L, 95, 5), soft('es3', 7, R, 45, 5),
-      S('woods', 20, 5), hard('t5', 6, R, 35, 5), soft('t6', 14, L, 121), S('home', 40),
+      S('front', 30), hard('t1', 7, L, 67), S('lake', 14), hard('c1', 5, R, 51, 5), hard('c2', 5, L, 68, 5), S('shore', 18, 5), soft('t2', 12, L, 61), S('bridge', 36),
+      soft('t3', 10, L, 33), S('back', 26), hard('t4', 7, L, 84, 5), S('drop', 10, 5), soft('es1', 9, L, 66, 5), S('link', 14, 5), soft('es2', 16, R, 150, 5), S('link2', 12, 5), soft('es3', 9, L, 78, 5),
+      S('woods', 20, 5), hard('t5', 6, R, 23, 5), soft('t6', 14, L, 127), S('home', 40),
     ],
     cameras: [
-      ...stretches([[4.5, 1, 1.2, 0.45], [26.3, 1, 1.2, 3.5], [45.1, 1, 1.2, 0.45], [91.1, 1, 1.2, 3.5], [85.6, 1, 1.2, 0.45], [131.7, -1, 3, 7], [126.2, 1, 1.2, 0.45], [172.3, 1, 1.2, 7], [168.3, 1, 1.2, 0.45], [214.4, 1, 1.2, 2.5], [234.6, -1, 2, 0.45], [254.9, -1, 1.2, 7], [275.2, 1, 1.2, 0.45], [294, 1, 1.2, 5]]),
-      lineCam(13, 1, 3, 2.4),
-      hi('t6top', 261, 1, 244.5, 261),
-      hi('t4top', 181, 1, 171.5, 181),
-      hi('es2top', 214, 1, 203.5, 214),
+      stretches([[31.8, -1, 1.2, 0.45], [26.3, 1, 1.2, 7], [70.8, 1, 6, 7], [91.1, 1, 1.2, 3.5], [85.6, 1, 1.2, 0.45], [131.6, 1, 1.2, 3.5], [126.1, 1, 1.2, 0.45], [173.6, 1, 1.2, 2.5], [193.9, 1, 1.2, 0.45], [212.7, -1, 2, 3.5], [234.4, 1, 1.2, 0.45], [253.2, 1, 1.2, 3.5], [247.7, 1, 1.2, 0.45], [268, 1, 1.2, 2.5], [288.2, 1, 1.2, 0.45]]),
+      lineCam(20, 1, 2, 2.4),
+      hi('es2top', 220, 1, 201.5, 220),
+      hi('t6top', 281, 1, 264.5, 281),
+      hi('t4top', 171, 1, 161.5, 171),
+      hi('es3top', 241, 1, 229.5, 241),
       standCam(), gantry(),
     ],
   },
@@ -158,11 +166,10 @@ export const LAYOUTS = [
       hard('t3', 6, R, 90, 5), S('climb', 12, 5), hard('t4', 6, R, 90, 5), S('home', 32),
     ],
     cameras: [
-      ...stretches([[31.8, -1, 1.2, 0.45], [26.3, -1, 1.2, 7], [45.1, 1, 1.2, 0.45], [91.1, 1, 1.2, 5], [112.9, -1, 1.2, 0.45], [131.7, 1, 1.2, 5], [127.7, -1, 1.2, 0.45], [172.3, 1, 3, 5], [194.1, 1, 1.2, 1.6], [200.7, 1, 2, 7], [234.6, 1, 1.2, 0.45], [253.4, -1, 2, 7], [273.7, -1, 1.2, 0.45], [294, 1, 1.2, 5]]),
-      lineCam(13, 1, 3, 2.4),
-      hi('hairpintop', 149, 1, 131.5, 149),
-      hi('sweepertop', 205, 1, 186.5, 205),
+      stretches([[31.8, -1, 1.2, 0.45], [26.3, -1, 1.2, 7], [45.1, 1, 1.2, 0.45], [91.1, 1, 1.2, 5], [112.9, -1, 1.2, 0.45], [131.7, 1, 1.2, 5], [127.7, -1, 1.2, 0.45], [172.3, 1, 3, 5], [192.6, -1, 1.2, 1.6], [200.7, 1, 2, 7], [234.6, 1, 1.2, 0.45], [253.4, -1, 2, 7], [249.4, 1, 1.2, 0.45], [294, 1, 1.2, 5]]),
+      lineCam(20, 1, 2, 2.4),
       hi('t1top', 38, 1, 28.5, 38),
+      hi('t2top', 74, -1, 65.5, 74),
       standCam(), gantry(),
     ],
   },
@@ -290,7 +297,7 @@ const BUILT = new Map();
 export function useTrack(id = CIRCUIT[0]) {
   const def = TRACKS.find((x) => x.id === id) || TRACKS[0];
   if (TRACK === def) return def;
-  TRACK = def; PIT = { ...def.pit, side: 'left' };
+  TRACK = def; PIT = { ...def.pit, side: 'left' }; LAP = def.lap;
   let got = BUILT.get(def.id);
   if (!got) {
     let at = 0; const secs = def.sections.map((x, i) => { const o = { ...x, i, from: at, to: at + x.len, turn: x.turn || 0 }; at += x.len; return o; });

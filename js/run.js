@@ -20,7 +20,7 @@ import { TEAMS } from './content/teams.js';
 import * as DH from './sport/dribblehoops.js';
 import { HOOPS } from './content/hoopteams.js';
 import { DRIVERS } from './content/drivers.js';
-import { CIRCUIT } from './sport/track.js';
+import { CIRCUIT, TRACKS, REF_LAP } from './sport/track.js';
 import * as BR from './sport/beastrace.js';
 import { BEASTS, styleOf } from './content/beasts.js';
 import { JOCKEYS, SILKS } from './content/jockeys.js';
@@ -799,14 +799,14 @@ export const seasonOf = (round) => Math.floor(round / CIRCUIT.length) + 1;
 // winner has won somewhere); the races since are kept with the records. → { pts, best (a place, or null), lap (seconds,
 // or null), race (seconds, or null), races }
 // (a winning race's time at each track, about, in seconds: what the years before the game are drawn round)
-const RACE_TYPICAL = { paradise: 2592, sunset: 2520, neon: 2643, lakeside: 2713, canyon: 2606 };
+const lapShare = (track) => (TRACKS.find((x) => x.id === track)?.lap ?? REF_LAP) / REF_LAP, RACE_TYPICAL = (track) => D.TUNING.fastcar.laps * D.TUNING.fastcar.lapSecs * 0.78 * lapShare(track); // (about: the field runs a little quicker than two cells a beat)
 export function driverCard(name, track, season, all = savedDrivers()) {
   const base = DRIVERS.find((x) => x.name === name) || {}, g = all[name] || {}, here = g.tracks?.[track] || {}, T = D.TUNING.fastcar;
   const h = (k) => { let x = 2166136261; for (const ch of `${name}:${track}:${k}`) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return ((x >>> 0) % 10000) / 10000; };
   const starts = base.starts || 0, was = Math.floor(starts / CIRCUIT.length + h(0) * 0.99);
   let wasBest = null; if (was > 0) { const u = h(1); wasBest = u < (5 * (base.wins || 0)) / Math.max(1, starts) ? 1 : u < (5 * (base.podiums || 0)) / Math.max(1, starts) ? 2 + Math.floor(h(2) * 2) : 4 + Math.floor(h(3) * 12); }
-  const wasRace = was > 0 ? Math.round(RACE_TYPICAL[track] * (1.004 + 0.025 * h(5)) * 10) / 10 : null;
-  const wasLap = was > 0 ? Math.round((T.qualiBase + T.qualiSpread * (0.25 + 0.75 * h(4)) - (base.form || 0) * 0.06) * 1000) / 1000 : null;
+  const wasRace = was > 0 ? Math.round(RACE_TYPICAL(track) * (1.004 + 0.025 * h(5)) * 10) / 10 : null;
+  const wasLap = was > 0 ? Math.round((T.qualiBase + T.qualiSpread * (0.25 + 0.75 * h(4)) - (base.form || 0) * 0.06) * lapShare(track) * 1000) / 1000 : null;
   const best = [wasBest, here.best].filter((x) => x != null), lap = [wasLap, here.lap].filter((x) => x != null), race = [wasRace, here.race].filter((x) => x != null);
   return { pts: g.season?.n === season ? g.season.pts : 0, best: best.length ? Math.min(...best) : null, lap: lap.length ? Math.min(...lap) : null, race: race.length ? Math.min(...race) : null, races: was + (here.n || 0) };
 }

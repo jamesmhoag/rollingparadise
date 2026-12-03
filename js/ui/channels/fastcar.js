@@ -28,7 +28,7 @@ export const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
 // how big), the billboards (at p, each its ad), the bridge over the road, trees anywhere else, and the solid things a
 // camera can be blocked by. sync() puts the track's world in place before anything is drawn or checked.
 const STEP = 0.5, PIT_SIDE = -1, WORLDS = new Map();
-let ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, SHADE, FIELD, MESAS = [], TRAM = null, built = null;
+let ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, SHADE, FIELD, MESAS = [], RESORT = [], TRAM = null, built = null;
 const inPit = (p) => { const q = TR.wrap(p); return q >= PIT_IN && q <= PIT_OUT; };
 const inStand = (p, side) => STANDS.some((x) => x.side === side && TR.wrap(p - x.from) <= x.to - x.from);
 // the scenery a track has, or one laid out from its shape: the main grandstand along the line on the left, a stand on
@@ -36,10 +36,10 @@ const inStand = (p, side) => STANDS.some((x) => x.side === side && TR.wrap(p - x
 // pit one
 function sceneryOf(tr) {
   if (tr.stands) return { stands: tr.stands, boards: tr.boards, bridge: tr.bridge };
-  const stands = [{ from: -16, to: 4, side: -1, h: 2.2, deep: 2.6, roof: true }], boards = [];
+  const stands = [{ from: -32, to: 10, side: -1, h: 3.4, deep: 4.2, roof: true }, { from: -24, to: 6, side: 1, h: 2.4, deep: 3, roof: true }], boards = []; // (the main grandstand along the run to the line and past it, and one facing it across the road)
   let ad = 0;
   for (const x of TR.SECTIONS) {
-    if ((x.kind === 'hard' && x.turn >= 45) || (x.kind === 'soft' && x.turn >= 90)) { /* (a corner worth a stand: not a kink, whose outside is the inside of the bend before it) */ const side = x.dir === 'right' ? -1 : 1, from = x.from + 1, to = Math.min(x.to + 2, from + 8); if (!(side === PIT_SIDE && TR.wrap(from - TR.PIT.from) < TR.PIT.to - TR.PIT.from + 3)) stands.push({ from, to, side, h: 1.1 + (x.i % 3) * 0.15, deep: 1.5 }); }
+    if ((x.kind === 'hard' && x.turn >= 45) || (x.kind === 'soft' && x.turn >= 90)) { /* (a corner worth a stand: not a kink, whose outside is the inside of the bend before it) */ const side = x.dir === 'right' ? -1 : 1, from = x.from - 2, to = Math.min(x.to + 5, from + 16); if (!(side === PIT_SIDE && TR.wrap(from - TR.PIT.from) < TR.PIT.to - TR.PIT.from + 3)) stands.push({ from, to, side, h: 1.6 + (x.i % 3) * 0.25, deep: 2.4 }); }
     if (x.kind === 'straight' && x.len >= 6 && x.id !== 'front') boards.push({ p: x.to - 2.5, side: 1, ad: ad++ % 10 });
   }
   const straights = TR.SECTIONS.filter((x) => x.kind === 'straight' && x.len >= 8 && !(TR.PIT.from >= x.from && TR.PIT.from < x.to) && x.id !== 'home' && x.id !== 'front').sort((a2, b2) => b2.len - a2.len);
@@ -47,6 +47,16 @@ function sceneryOf(tr) {
   return { stands, boards, bridge };
 }
 // stands on one side of the road that meet or nearly meet are one stand, running on round the bend between them
+// a stand only where it stands clear of the road's other parts (where the track folds back on itself, a deep stand
+// would reach across onto the road beside it): each cut to its clear runs, the short scraps left out
+function clearStands(stands) {
+  const cen = []; for (let p = 0; p < TR.LAP; p += 1) cen.push([p, wp(p, 0)]);
+  const clear = (st, p) => { const [r, l] = TR.edges(p), e = (st.side > 0 ? r : l) + st.side * (1.1 + st.deep + 0.8), q = wp(p, e), hw = TR.LANES * TR.LANE_W / 2 + 1.2;
+    return cen.every(([cp, c0]) => Math.abs(TR.wrap(cp - p + TR.LAP / 2) - TR.LAP / 2) < 12 || Math.hypot(c0[0] - q[0], c0[2] - q[2]) > hw); };
+  const out = [];
+  for (const st of stands) { let run = null; for (let p = st.from; p <= st.to + 1e-6; p += 1) { if (p <= st.to - 1e-6 && clear(st, p)) { run ??= { ...st, from: p }; run.to = Math.min(st.to, p + 1); } else { if (run && run.to - run.from >= 4) out.push(run); run = null; } } }
+  return out;
+}
 function joinStands(stands) {
   const out = [];
   for (const side of [-1, 1]) {
@@ -62,15 +72,15 @@ function sync() {
   let w = WORLDS.get(TR.TRACK.id);
   if (!w) {
     const road = Array.from({ length: TR.LAP / STEP }, (_, k) => { const p = k * STEP, [r, l] = TR.edges(p); return { p, r, l, sec: TR.sectionAt(p) }; });
-    const sc = sceneryOf(TR.TRACK); sc.stands = joinStands(sc.stands);
+    const sc = sceneryOf(TR.TRACK); sc.stands = clearStands(joinStands(sc.stands));
     w = { ROAD: road, PIT_IN: TR.PIT.from - TR.PIT_ROAD, PIT_OUT: TR.PIT.to + TR.PIT_ROAD_OUT, STANDS: sc.stands, BOARDS: sc.boards, BRIDGE: sc.bridge, LOCKED: new Map() };
     WORLDS.set(TR.TRACK.id, w);
     ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, LOCKED } = w);
-    w.FIELD = fieldOf(); FIELD = w.FIELD; w.LAKE = lakeOf(); LAKE = w.LAKE; w.TRAM = tramLine(); TRAM = w.TRAM; w.BLOCKERS = BLOCKERS = blockers(); w.TREES = trees(); w.MESAS = mesas(); w.SHADE = shades();
+    w.FIELD = fieldOf(); FIELD = w.FIELD; w.LAKE = lakeOf(); LAKE = w.LAKE; w.TRAM = tramLine(); TRAM = w.TRAM; w.CITY = CITY = cityOf(); w.BLOCKERS = BLOCKERS = blockers(); w.TREES = trees(); w.MESAS = mesas(); w.RESORT = resort(); w.SHADE = shades();
     const B = TR.BOUNDS, k = Math.min((MAP.w - 6) / (B.x1 - B.x0), (MAP.h - 6) / (B.z1 - B.z0)), ox = (MAP.w - 6 - (B.x1 - B.x0) * k) / 2, oy = (MAP.h - 6 - (B.z1 - B.z0) * k) / 2;
     w.MAP_PT = (x, z) => [Math.round(MAP.x + 3 + ox + (x - B.x0) * k), Math.round(MAP.y + MAP.h - 3 - oy - (z - B.z0) * k)];
   }
-  ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, LAKE, SHADE, FIELD, MESAS, TRAM } = w);
+  ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, LAKE, SHADE, FIELD, MESAS, TRAM, CITY, RESORT } = w);
 }
 // AF-4 the shadows the course throws on the ground, from the track's sun: under the bridge, behind each board, and off
 // each grandstand (as long as the stand is tall, out the side away from the sun: onto the road, where the sun is behind
@@ -106,16 +116,42 @@ function clearSpot(q) {
 // Neon's city: towers on the lots between its streets (the ground's grid, ground()), every lot whose ground is clear of
 // the road, the pits, the stands, the tram's line and the cameras' views; built up near the road and on out, lower
 // in the middle of the loop
-const LOT = 5, STREET = 1.6;
+// Neon's streets: two districts, each its own grid at its own angle (the second turned some 30° to the first), the
+// line between them across the middle of the city; in each, streets at uneven spacing (blocks from 4 to 9 across)
+// so the blocks are of all sizes. city.at(x, z) → the district there and the spot in its frame (u along, v across) with
+// the nearest street each way (du, dv: how far, and the lot's edges)
+const STREET = 1.4;
+function cityOf() {
+  if (THEME().plant !== 'block') return null;
+  const f = FIELD, rng = new RNG(9137), cx = f.x0 + (f.nx * FIELD_CELL) / 2, cz = f.z0 + (f.nz * FIELD_CELL) / 2, R = Math.hypot(f.nx, f.nz) * FIELD_CELL;
+  const lines = (n0) => { const out = []; let x = -R; while (x < R) { out.push(x); x += 4 + STREET + rng.next() * 5; } return out; };
+  const districts = [0, 0.52].map((ang) => ({ ang, c: Math.cos(ang), s: Math.sin(ang), us: lines(), vs: lines() })), split = [Math.cos(1.1), Math.sin(1.1)];
+  const near = (arr, x) => { let lo = 0, hi = arr.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arr[m] <= x) lo = m; else hi = m; } return [arr[lo], arr[hi]]; };
+  const at = (x, z) => { const k = (x - cx) * split[0] + (z - cz) * split[1] > 0 ? 1 : 0, D = districts[k], dx = x - cx, dz = z - cz, u = dx * D.c + dz * D.s, v = -dx * D.s + dz * D.c;
+    const [u0, u1] = near(D.us, u), [v0, v1] = near(D.vs, v); return { k, D, u, v, u0, u1, v0, v1, du: Math.min(u - u0, u1 - u), dv: Math.min(v - v0, v1 - v) }; };
+  const world = (D, u, v) => [cx + u * D.c - v * D.s, 0, cz + u * D.s + v * D.c];
+  return { districts, at, world, split, cx, cz };
+}
+let CITY = null;
+// the towers on the lots between the streets: every lot whose ground is clear of the road, the pits, the stands, the
+// tram's line and the cameras' views (and on its own district's side of the line); built up near the road and on out,
+// lower in the middle of the loop. Each its lot's shape, some lots two towers.
 function cityBlocks() {
-  const out = [], rng = new RNG(5150), f = FIELD, x0 = Math.floor(f.x0 / LOT), x1 = Math.ceil((f.x0 + f.nx * FIELD_CELL) / LOT), z0 = Math.floor(f.z0 / LOT), z1 = Math.ceil((f.z0 + f.nz * FIELD_CELL) / LOT);
-  for (let i = x0; i < x1; i++) for (let j = z0; j < z1; j++) {
-    const a = i * LOT + STREET + 0.2, b = j * LOT + STREET + 0.2, size = LOT - STREET - 0.4, mid = [a + size / 2, 0, b + size / 2], g = fieldAt(mid[0], mid[2]);
-    if (g.d > 28 || rng.chance(0.12)) continue;
-    const corners = [[a, 0, b], [a + size, 0, b], [a, 0, b + size], [a + size, 0, b + size], mid, [a + size / 2, 0, b], [a, 0, b + size / 2], [a + size, 0, b + size / 2], [a + size / 2, 0, b + size]];
-    if (!corners.every(clearSpot) || (TRAM && corners.some((q) => TRAM.near(q))) || corners.some((q) => CAM_VIEWS.some(([u, v]) => segDist(q, u, v) < 0.8))) continue;
-    out.push({ pt: [a + size / 2, 0, b], size, r: 0, h: 0, seed: g.inside ? rng.next() * 0.5 : 0.2 + rng.next() * 0.8, tall: 0 });
-  }
+  const out = [], rng = new RNG(5150);
+  CITY.districts.forEach((D, k) => {
+    for (let a = 0; a < D.us.length - 1; a++) for (let b = 0; b < D.vs.length - 1; b++) {
+      const u0 = D.us[a] + STREET / 2 + 0.2, u1 = D.us[a + 1] - STREET / 2 - 0.2, v0 = D.vs[b] + STREET / 2 + 0.2, v1 = D.vs[b + 1] - STREET / 2 - 0.2, mid = CITY.world(D, (u0 + u1) / 2, (v0 + v1) / 2);
+      if (CITY.at(mid[0], mid[2]).k !== k) continue; const g = fieldAt(mid[0], mid[2]); if (g.d > 30 || rng.chance(0.1)) continue;
+      // (a big lot shared by two towers, side by side)
+      const parts = u1 - u0 > 5.5 && rng.chance(0.6) ? [[u0, (u0 + u1) / 2 - 0.3], [(u0 + u1) / 2 + 0.3, u1]] : [[u0, u1]];
+      for (const [pa, pb] of parts) {
+        const corners = [[pa, v0], [pb, v0], [pa, v1], [pb, v1], [(pa + pb) / 2, (v0 + v1) / 2], [(pa + pb) / 2, v0], [(pa + pb) / 2, v1], [pa, (v0 + v1) / 2], [pb, (v0 + v1) / 2]].map(([u, v]) => CITY.world(D, u, v));
+        if (!corners.every(clearSpot) || corners.some((q) => CITY.at(q[0], q[2]).k !== k) || (TRAM && corners.some((q) => TRAM.near(q))) || corners.some((q) => CAM_VIEWS.some(([e, f2]) => segDist(q, e, f2) < 0.8))) continue;
+        const w = pb - pa, dpt = v1 - v0, pt = CITY.world(D, (pa + pb) / 2, v0), tall = g.inside ? 0.25 + rng.next() * 0.5 : 0.3 + rng.next() ** 1.6 * 1.7;
+        out.push({ pt, w, dpt, size: w, r: 0, h: -D.ang, seed: rng.next(), tall, tiers: rng.chance(0.55) ? 1 + rng.int(2) : 0 });
+      }
+    }
+  });
   return out;
 }
 function trees() {
@@ -172,6 +208,21 @@ function fieldOf() {
 function fieldAt(x, z) {
   const f = FIELD; if (!f) return FAR_FIELD; const i = Math.floor((x - f.x0) / FIELD_CELL), j = Math.floor((z - f.z0) / FIELD_CELL);
   if (i < 0 || j < 0 || i >= f.nx || j >= f.nz) return FAR_FIELD; const k = j * f.nx + i; FIELD_AT.d = f.D[k]; FIELD_AT.inside = f.IN[k] === 1; FIELD_AT.p = f.P[k]; return FIELD_AT; // (one object, filled again each call: read it before the next)
+}
+// The resort (the island tracks, Paradise and Sunset): its hotels, low and white, balconies down their faces, each with
+// its pool beside it, filling the land in the loop and the land round it, on a loose grid; only on clear ground, out
+// of the cameras' views, off the sand
+function resort() {
+  if (!THEME().resort) return [];
+  const out = [], rng = new RNG(2718), f = FIELD, step = 6.5;
+  for (let x = f.x0; x < f.x0 + f.nx * FIELD_CELL; x += step) for (let z = f.z0; z < f.z0 + f.nz * FIELD_CELL; z += step) {
+    const cx = x + rng.next() * 4, cz = z + rng.next() * 4, g = fieldAt(cx, cz); if (!(g.inside || g.d < THEME().landTo) || g.d < 3) continue;
+    const ang = rng.next() * Math.PI, w = 3 + rng.next() * 2.5, dp = 1.8 + rng.next() * 1.2, f2 = [Math.cos(ang), 0, Math.sin(ang)], r2 = [-Math.sin(ang), 0, Math.cos(ang)];
+    const at = (u, v) => [cx + f2[0] * u + r2[0] * v, 0, cz + f2[2] * u + r2[2] * v], foot = [at(-w / 2, -1.6), at(w / 2, -1.6), at(-w / 2, dp + 2.4), at(w / 2, dp + 2.4), at(0, dp / 2)];
+    if (!foot.every((q) => { const g2 = fieldAt(q[0], q[2]); return clearSpot(q) && (g2.inside || g2.d < THEME().landTo) && g2.d > 2.5; }) || foot.some((q) => CAM_VIEWS.some(([a, b]) => segDist(q, a, b) < 1))) continue;
+    out.push({ at, w, dp, hgt: 0.7 + rng.next() * 1.4, f: f2, r: r2, seed: rng.next(), mid: at(0, dp / 2) });
+  }
+  return out;
 }
 // a track's plateaus (Canyon): big flat-topped mesas standing out in the sand, well back from the road and clear of
 // every camera's view of its stretch
@@ -241,7 +292,7 @@ export function courseView(scr, id, view, sec, day = 0) {
 export const landmarks = (id) => { TR.useTrack(id); sync(); return { lake: LAKE, sunA: THEMES[id]?.sunA ?? SUN_A, tramP: TRAM ? tramP : null, tramOut: TRAM_OUT }; };
 // the ground a thing beside the road stands on: its corners (a city block: the box drawPlant() draws), or round a tree
 function footprint(tr) {
-  if (THEME().plant === 'block') { const f = [Math.cos(tr.h), 0, -Math.sin(tr.h)], r2 = [Math.sin(tr.h), 0, Math.cos(tr.h)], w = tr.size ?? 1.4 + tr.r; return [[-0.5, 0], [0.5, 0], [-0.5, 1], [0.5, 1], [0, 0.5]].map(([a, b2]) => [tr.pt[0] + f[0] * a * w + r2[0] * b2 * w, 0, tr.pt[2] + f[2] * a * w + r2[2] * b2 * w]); }
+  if (THEME().plant === 'block') { const f = [Math.cos(tr.h), 0, -Math.sin(tr.h)], r2 = [Math.sin(tr.h), 0, Math.cos(tr.h)], w = tr.w ?? tr.size ?? 1.4 + tr.r, dp = tr.dpt ?? w; return [[-0.5, 0], [0.5, 0], [-0.5, 1], [0.5, 1], [0, 0.5]].map(([a, b2]) => [tr.pt[0] + f[0] * a * w + r2[0] * b2 * dp, 0, tr.pt[2] + f[2] * a * w + r2[2] * b2 * dp]); }
   return [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b2]) => [tr.pt[0] + a * tr.r, 0, tr.pt[2] + b2 * tr.r]);
 }
 // The solid things a camera can be blocked by, as boxes (o: a corner, along and across: unit directions, len and wid:
@@ -328,7 +379,7 @@ const THEMES = {
   // Paradise at sunrise: the resort on its island, lawns in the infield; outside the road a white beach, the coral
   // shallows (light, the coral in dark patches), a quick drop and the dark sea, waves rolling in now and then, the
   // sun coming up over it and its glitter across the water
-  paradise: { ridge: 0, ridgeCol: S, plant: 'palm', sign: 'PARADISE', sky: [M, E, H, W], haze: [E, M], sunA: SUN_A,
+  paradise: { resort: true, landTo: 2.6, ridge: 0, ridgeCol: S, plant: 'palm', sign: 'PARADISE', sky: [M, E, H, W], haze: [E, M], sunA: SUN_A,
     treeOn: (g) => g.inside || g.d < 2.7, treeReach: 1.5,
     ground(g, gx, gz, x, y, k, sec, ray) {
       if (g.inside) { const st = Math.floor((gx + gz) / 1.5) & 1; return g.d < 0.6 ? H : st ? E : (x + y) % 3 === 0 ? M : E; } // (the lawns, mown in stripes)
@@ -344,7 +395,7 @@ const THEMES = {
   // Sunset: the beach at sundown and the city on the bay. A boardwalk and a plaza of palms in the infield; outside
   // the road a wide pale beach, the surf, the sandy shallows and the sea, the sun going down into it, its path of light
   // across the water; across the bay the city's towers in silhouette against the glow, their windows coming on.
-  sunset: { ridge: 0, ridgeCol: S, plant: 'palm', sign: 'SUNSET', sky: [M, E, H, W], haze: [H, E], sunA: SUN_A,
+  sunset: { resort: true, landTo: 3.2, ridge: 0, ridgeCol: S, plant: 'palm', sign: 'SUNSET', sky: [M, E, H, W], haze: [H, E], sunA: SUN_A,
     treeOn: (g) => g.inside || g.d < 3.2, treeReach: 2,
     ground(g, gx, gz, x, y, k, sec, ray) {
       if (g.inside) { if (g.d < 1.6) { const plank = Math.floor((g.p * 3) % 2) ? H : W; return (Math.floor(g.d * 4) % 2 === 0 && k < 26) ? E : plank; } // (the boardwalk along the road)
@@ -361,12 +412,12 @@ const THEMES = {
   // its set pieces glowing over it (a wheel turning, a spire with its beacon, the searchlights, a sign on a tower)
   neon: { ridge: 0, ridgeCol: K, plant: 'block', sign: 'NEON', sky: [K, K, S, M], haze: [S, K], night: true,
     ground(g, gx, gz, x, y, k) {
-      if (g.d < 0.7) return K;
-      const u = ((gx % 5) + 5) % 5, v = ((gz % 5) + 5) % 5, street = u < 1.6 || v < 1.6;
-      if (street) { if ((Math.abs(u - 0.8) < 0.07 && v > 1.6 && Math.floor(gz * 1.4) % 2) || (Math.abs(v - 0.8) < 0.07 && u > 1.6 && Math.floor(gx * 1.4) % 2)) return k < 36 ? M : K; return K; } // (the road, its centre line dashed)
-      const cu = Math.min(Math.abs(u - 1.6), Math.abs(u - 5)), cv = Math.min(Math.abs(v - 1.6), Math.abs(v - 5)), lamp = Math.hypot(cu, cv);
+      if (g.d < 0.7 || !CITY) return K;
+      const q = CITY.at(gx, gz), hs = STREET / 2;
+      if (q.du < hs || q.dv < hs) { const centre = q.du < hs ? Math.abs(q.du) < 0.07 && Math.floor(q.v * 1.4) % 2 : Math.abs(q.dv) < 0.07 && Math.floor(q.u * 1.4) % 2; return centre && k < 36 ? M : K; } // (the road, its centre line dashed)
+      const lamp = Math.hypot(q.du - hs, q.dv - hs);
       if (lamp < 0.5) return (x + y) % 2 ? E : M; if (lamp < 1.1 && (x + y) % 2 === 0) return M; // (a pool of lamplight at each corner)
-      return (u < 1.8 || v < 1.8) && k < 40 ? M : S; }, // (the kerb, the pavement)
+      return (q.du < hs + 0.25 || q.dv < hs + 0.25) && k < 40 ? M : S; }, // (the kerb, the pavement)
     horizon(scr, x, a, top) { // (towers all round, lit, a sign on some; a second rank of them behind)
       { const tw = Math.floor(a * 19 + 0.3), w = hash(tw + 51); if (w > 0.2) tower(scr, x, top, 22 + Math.round(hash(tw + 57) * 22), true, S); }
       const tw = Math.floor(a * 30), w = hash(tw + 7), h = 10 + Math.round(hash(tw + 11) * 26); if (w < 0.1) return; tower(scr, x, top, h, true);
@@ -622,6 +673,14 @@ function growth(pp, scr, c) {
     const v = toView(c, tr.pt); if (v[2] < 0.3 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 2) continue;
     pp.add(v[2], () => drawPlant(scr, c, plant, tr, v[2]));
   }
+  // the resort's hotels, each with its pool in front of it
+  for (const ho of RESORT) {
+    const v = toView(c, ho.mid); if (v[2] < 0.5 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 6) continue;
+    pp.add(v[2] + 1.5, () => { const pool = [ho.at(-ho.w * 0.35, -1.4), ho.at(ho.w * 0.35, -1.4), ho.at(ho.w * 0.35, -0.3), ho.at(-ho.w * 0.35, -0.3)].map((q) => [q[0], 0.004, q[2]]);
+      poly(scr, c, pool, W); poly(scr, c, [ho.at(-ho.w * 0.3, -1.3), ho.at(ho.w * 0.3, -1.3), ho.at(ho.w * 0.3, -0.4), ho.at(-ho.w * 0.3, -0.4)].map((q) => [q[0], 0.006, q[2]]), (x, y) => ((x + y * 2) % 5 === 0 ? W : y % 3 === 0 ? H : E)); // (the pool: its white edge, the water)
+      const face = (x, y) => (y % 3 === 0 ? M : x % 4 === 0 ? E : W), dark = (x, y) => (y % 3 === 0 ? S : x % 4 === 0 ? M : H);
+      box(scr, c, ho.at(-ho.w / 2, 0), ho.f, ho.r, ho.w, ho.dp, 0, ho.hgt, { top: H, side: face, end: face, dark }); }); // (white walls, balconies along each floor)
+  }
   // the plateaus out in the sand: sheer banded sides, the sunny ones lighter, flat tops
   for (const m of MESAS) {
     const v = toView(c, m.pt); if (v[2] < 0.5 || v[2] > FAR * 1.5 || Math.abs(v[0]) > v[2] * 1.4 + m.w * 2) continue;
@@ -632,11 +691,18 @@ function growth(pp, scr, c) {
 }
 // One of the things beside the road, by the track's look
 function drawPlant(scr, c, kind, tr, z) {
-  if (kind === 'block') { // (a city block: a tower, lit window by window, a sign along its top now and then; the side turned from the sun darker, its windows dimmer)
-    const f = [Math.cos(tr.h), 0, -Math.sin(tr.h)], r2 = [Math.sin(tr.h), 0, Math.cos(tr.h)], hgt = 1.6 + tr.seed * 3.2, w = tr.size ?? 1.4 + tr.r;
-    const o = [tr.pt[0] - f[0] * w / 2, 0, tr.pt[2] - f[2] * w / 2], lit = (x, y) => ((x % 3 === 1 && y % 3 === 1) ? ((x * 7 + y * 3) % 5 ? W : H) : S), dim = (x, y) => ((x % 3 === 1 && y % 3 === 1) ? ((x * 7 + y * 3) % 5 ? H : E) : K);
-    box(scr, c, o, f, r2, w, w, 0, hgt, { top: M, side: lit, end: lit, dark: dim });
-    if (tr.seed > 0.6) { const a = onScreen(c, [tr.pt[0], hgt + 0.25, tr.pt[2]]); if (a) { const ww = Math.max(2, Math.round((c.F * w * 0.8) / a[2])), hh = Math.max(1, Math.round((c.F * 0.2) / a[2])); scr.rect(Math.round(a[0] - ww / 2), Math.round(a[1] - hh), ww, hh, (Math.floor(tr.seed * 99) % 2) ? W : H); if (hh > 1) scr.rect(Math.round(a[0] - ww / 2), Math.round(a[1] - 1), ww, 1, E); } }
+  if (kind === 'block') { // (a city block: a tower on its lot, lit window by window, stepping back as it rises (one or two setbacks), a sign along its top now and then; the side turned from the sun darker, its windows dimmer)
+    const f = [Math.cos(tr.h), 0, -Math.sin(tr.h)], r2 = [Math.sin(tr.h), 0, Math.cos(tr.h)], w = tr.w ?? tr.size ?? 1.4 + tr.r, dp = tr.dpt ?? w, hgt = tr.tall ? 1.2 + tr.tall * 3 : 1.6 + tr.seed * 3.2;
+    const lit = (x, y) => ((x % 3 === 1 && y % 3 === 1) ? ((x * 7 + y * 3) % 5 ? W : H) : S), dim = (x, y) => ((x % 3 === 1 && y % 3 === 1) ? ((x * 7 + y * 3) % 5 ? H : E) : K);
+    const at = (u, v) => [tr.pt[0] + f[0] * u + r2[0] * v, 0, tr.pt[2] + f[2] * u + r2[2] * v];
+    let y0 = 0, ww = w, dd = dp, top = hgt; const tiers = tr.tiers || 0;
+    for (let t2 = 0; t2 <= tiers; t2++) {
+      const y1 = t2 === tiers ? top : y0 + (top - y0) * (0.45 + 0.15 * hash(tr.seed * 99 + t2)); // (each tier up to a setback, the last to the top)
+      box(scr, c, at(-ww / 2, (dp - dd) / 2), f, r2, ww, dd, y0, y1, { top: M, side: lit, end: lit, dark: dim });
+      y0 = y1; ww *= 0.62 + 0.12 * hash(tr.seed * 31 + t2); dd *= 0.62 + 0.12 * hash(tr.seed * 47 + t2); top = t2 + 1 === tiers ? hgt * (1.15 + 0.4 * hash(tr.seed * 7)) : top; // (narrower and on up)
+    }
+    if (tr.seed > 0.6) { const a = onScreen(c, [tr.pt[0] + r2[0] * dp / 2, y0 + 0.25, tr.pt[2] + r2[2] * dp / 2]); if (a) { const sw = Math.max(2, Math.round((c.F * ww * 0.8) / a[2])), hh = Math.max(1, Math.round((c.F * 0.2) / a[2])); scr.rect(Math.round(a[0] - sw / 2), Math.round(a[1] - hh), sw, hh, (Math.floor(tr.seed * 99) % 2) ? W : H); if (hh > 1) scr.rect(Math.round(a[0] - sw / 2), Math.round(a[1] - 1), sw, 1, E); } }
+    else if (tiers && tr.seed < 0.25) { const a = onScreen(c, [tr.pt[0] + r2[0] * dp / 2, y0, tr.pt[2] + r2[2] * dp / 2]), b = onScreen(c, [tr.pt[0] + r2[0] * dp / 2, y0 + 0.9, tr.pt[2] + r2[2] * dp / 2]); if (a && b) { scr.line(a[0], a[1], b[0], b[1], S, 1); scr.set(Math.round(b[0]), Math.round(b[1]), W); } } // (a mast with its light)
     return;
   }
   const base = onScreen(c, tr.pt), top = onScreen(c, [tr.pt[0], tr.tall + tr.r, tr.pt[2]]); if (!base || !top) return;
@@ -1548,4 +1614,4 @@ export function qualiChannel(show) {
   ch.overlay = (scr, b) => { TR.useTrack(show.track); qualiOverlay(scr, show, b, b, true); };
   return ch;
 }
-export { scene, staticCam, chaseCam, sideCam };
+export { scene, staticCam, chaseCam, sideCam, blimpCam };

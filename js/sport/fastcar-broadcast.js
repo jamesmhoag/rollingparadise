@@ -27,7 +27,7 @@ export const SHOT_MIN = 2, HANDOFF = 2, SHOT_MAX = 12;
 // a challenge near the front is cut to about this often (seconds), at most
 export const CHALLENGE_EVERY = 14;
 // the share of quiet hand-ons that go to a follow shot of the lead pack instead (5–9 seconds)
-export const FOLLOW_SHARE = 0.05;
+export const FOLLOW_SHARE = 0.02;
 // an action shot runs at least this long (seconds), so a challenge is seen through, not glimpsed
 export const ACTION_MIN = 4;
 // a crash: after its replay, the driver out of the car and all right, this long; the wreck being cleared away: the
@@ -226,7 +226,7 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
     const rankOf = (c) => orderAt(r, b).indexOf(c);
     for (const e of now) {
       if (e.kind === 'crash') offer(6, e.cars[0], 'crash', 'static', e.b);
-      else if (e.kind === 'clearing') offer(5, e.car, 'clear', 'wreck', e.b, e.till);
+      else if (e.kind === 'clearing') offer(6, e.car, 'clear', 'wreck', e.b, e.till); // (on air whenever it comes: it happens once)
       else if (e.kind === 'lead') offer(4, e.car, 'lead', b >= closing ? 'tense' : 'static', e.b);
       else if (e.kind === 'green') offer(4, lead, 'restart', 'static', e.b);
       else if (e.kind === 'pit' && rankOf(e.car) < 8) offer(e.car === lead ? 4 : 3, e.car, 'pit');
@@ -264,7 +264,7 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
     // a pit stop is watched through, on the pit lane's camera, until the car is back out
     if (cur.cam === 'pits' && r.S[Math.min(r.B, b) * n + cur.car] === PITTING) continue;
     // the replay, when it has gone quiet for a couple of seconds (or straight after a crash shot has run)
-    if (pending && b > pending.b + OUT_B && age(b) >= (pending.crash ? 4 : SHOT_MIN) && (pending.crash ? !acting(b) : quiet >= secs(2)) && b - pending.b < secs(30)) {
+    if (pending && b > pending.b + OUT_B && age(b) >= SHOT_MIN && (pending.crash ? !acting(b) : quiet >= secs(2)) && b - pending.b < secs(30)) {
       const pr = pending, len = secs(5); pending = null;
       cut(b, rng.chance(0.5) ? 'chase' : 'side', pr.car, 'replay', 2, { from: at(pr.from), until: b + len });
       if (pr.crash) cur.next = { cam: 'wreck', car: pr.car, why: 'ok', pri: 2, o: { until: b + len + secs(OK_SECS) } }; // (then the driver out of the car, waving: all right)

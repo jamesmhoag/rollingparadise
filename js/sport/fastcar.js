@@ -18,7 +18,7 @@
 import { drive, idealLine } from './drive.js';
 import { RNG, clamp, placeChances, realChanceOf } from '../util.js';
 import { TUNING } from '../content/tuning.js';
-import { LAP, LANES, MID_LANE, PIT, PIT_ROAD, PIT_ROAD_OUT, PIT_FAST, PIT_BOX, pitBox, BOXES, gridSpot, SECTIONS, TRACK, CIRCUIT, useTrack, sectionAt, wrap, ahead, nextCorner, inwardStep, insideOf, widthAhead, advance } from './track.js';
+import { LAP, REF_LAP, TRACKS, LANES, MID_LANE, PIT, PIT_ROAD, PIT_ROAD_OUT, PIT_FAST, PIT_BOX, pitBox, BOXES, gridSpot, SECTIONS, TRACK, CIRCUIT, useTrack, sectionAt, wrap, ahead, nextCorner, inwardStep, insideOf, widthAhead, advance } from './track.js';
 
 const P = () => TUNING.fastcar;
 export const RUN = 0, PITTING = 1, OUT = 2; // a car's status
@@ -30,8 +30,8 @@ export const placesOf = (market) => (market === 'podium' ? P().podium ?? 3 : mar
 export const hits = (order, pick, market) => { const r = order.indexOf(pick); return r >= 0 && r < placesOf(market); };
 // screen and race seconds
 export const beatsPerLap = () => LAP / 2;
-export const beatSecs = () => P().lapSecs / beatsPerLap() / (P().pace || 1);
-export const raceSecsPerIncrement = () => P().raceLap / LAP;
+export const beatSecs = () => P().lapSecs / (REF_LAP / 2) / (P().pace || 1); // (a beat the same on every track: a longer lap takes longer)
+export const raceSecsPerIncrement = () => P().raceLap / REF_LAP;
 // the signed distance round the track from a to b (−50 … 50): how far b is ahead of a
 const sd = (a, b) => { let x = b - a; if (x > LAP / 2 || x < -LAP / 2) x -= LAP * Math.round(x / LAP); return x; };
 
@@ -39,8 +39,8 @@ const sd = (a, b) => { let x = b - a; if (x > LAP / 2 || x < -LAP / 2) x -= LAP 
 // One flying lap each, in an order drawn from the seed. → { runOrder (driver indexes, first out first), times (race
 // seconds, by driver), splits ([at a third, at two thirds], by driver), grid (driver indexes, pole first) }
 export function qualify(seed, drivers, track = CIRCUIT[0]) {
-  const T = P(), rng = new RNG(seed >>> 0), n = drivers.length, runOrder = rng.shuffle([...Array(n).keys()]);
-  const times = drivers.map((d) => Math.round((T.qualiBase + T.qualiSpread * (0.85 * rng.next() + 0.15 * rng.next()) - (d.form || 0) * 0.08) * 1000) / 1000);
+  const T = P(), rng = new RNG(seed >>> 0), n = drivers.length, runOrder = rng.shuffle([...Array(n).keys()]), len = (TRACKS.find((x) => x.id === track) || TRACKS[0]).lap / REF_LAP; // (a longer lap, a longer time)
+  const times = drivers.map((d) => Math.round((T.qualiBase + T.qualiSpread * (0.85 * rng.next() + 0.15 * rng.next()) - (d.form || 0) * 0.08) * len * 1000) / 1000);
   const splits = times.map((t) => [t * (0.31 + rng.next() * 0.03), t * (0.64 + rng.next() * 0.03)]);
   const grid = [...Array(n).keys()].sort((a, b) => times[a] - times[b] || a - b);
   return { track, runOrder, times, splits, grid };
