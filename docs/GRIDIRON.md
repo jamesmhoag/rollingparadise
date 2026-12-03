@@ -267,16 +267,16 @@ action fake pulls the backers up as a run for a moment.
 ## As built: the numbers the report shows
 
 With the tuner's defaults, 300 games (`npm run report:gridiron 300`), every snap and return played by the matchups
-(Stage 23), the players moving by their numbers and every shoot worth ground: 54 points a game; a side runs about 62
-plays for 385 yards (274 passing, 111 rushing), 12.6 first downs, converts 4.3 of 15 third downs, scores 3.3 touchdowns
-and 1.3 field goals (of 1.6 tried), punts 6.3 times, turns it over once, is sacked about 3 times and draws about 3 flags
-for 20 yards. **Runs**: 4.4 yards a carry; the middle run 4 yards, a quarter of them 6 or more; 41% gain 3 to 5, 34%
-less, 8% 10 or more. Quick passes 8.7 a snap, deep passes 9.6 (a quarter of them 20 yards or more), screens 1.5; about
-56% of passes are caught, the middle catch about 10 yards. 6% of games go to overtime; a margin of 7 or more in 67%, of
-14 or more in 34%. A game takes about a tenth of a second to play out. Still to tune: the passing game is long (more
-points than football's 45, and first downs short of its 20: more short, steady completions), and screens.
+(Stage 23), the players moving by their numbers, every shoot worth ground and the reads at a distance in: 45 points a
+game; a side runs about 61 plays for 348 yards (235 passing, 113 rushing), 13 first downs, converts 4.2 of 14.4 third
+downs, scores 2.6 touchdowns and 1.5 field goals (of 1.8 tried), punts 6.3 times, turns it over 1.2 times, is sacked 2.6
+times and draws about 3 flags for 18 yards. **Runs**: 4.8 yards a carry; the middle run 4 yards; 38% gain 3 to 5, 36%
+less, 17% 6 to 9, 10% 10 or more. Quick passes 6.6 a snap, deep passes 9.2, play action 7.7, screens 1.9; about 60% of
+passes are caught, the middle catch 9 yards. 4% of games go to overtime; a margin of 7 or more in 64%, of 14 or more in
+34%. A game takes about a tenth of a second to play out. Still to tune: first downs short of football's 20 (more short,
+steady gains), and screens.
 
-The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 78%.
+The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 85%.
 
 ## Not built yet
 
