@@ -55,11 +55,21 @@ function glScreen(canvas) {
   };
 }
 
-// every TV that is showing, drawn by one loop that stops when none are left on the page
-const live = new Set(); let looping = false;
+// every TV that is showing, drawn by one loop that stops when none are left on the page. The sets take their pictures
+// at staggered moments (each its own phase of the 24 a second), and a frame draws new pictures only while its budget
+// lasts, the longest-waiting first: a wall of five never piles every picture into one frame. (A set past the budget
+// draws a frame later.)
+const live = new Set(); let looping = false, phases = 0;
+const BUDGET = 7; // ms of a frame for the pictures (one is always drawn)
+const ms = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 function loop(now) {
+  const t0 = ms(), due = [];
   // (a set whose picture throws is skipped for that frame, said once: the loop and the other sets carry on)
-  for (const set of live) { if (!set.el.isConnected) { live.delete(set); set.gone?.(); continue; } try { set.tick(now / 1000); } catch (e) { if (!set.faulted) { set.faulted = true; console.error('TV: a picture failed to draw', e); } } }
+  const safely = (set, f) => { try { f(); } catch (e) { if (!set.faulted) { set.faulted = true; console.error('TV: a picture failed to draw', e); } } };
+  for (const set of live) { if (!set.el.isConnected) { live.delete(set); set.gone?.(); continue; } safely(set, () => { if (set.tick(now / 1000)) due.push(set); }); }
+  due.sort((a, b) => a.waited - b.waited);
+  for (const set of due) { if (set !== due[0] && ms() - t0 > BUDGET) break; safely(set, () => set.picture(now / 1000)); }
+  for (const set of live) safely(set, () => set.show(now / 1000));
   looping = live.size > 0; if (looping) requestAnimationFrame(loop);
 }
 const wake = (set) => { live.add(set); if (!looping && typeof requestAnimationFrame === 'function') { looping = true; requestAnimationFrame(loop); } };
@@ -71,31 +81,50 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
   const scr = screen(TV_W, TV_H), low = document.createElement('canvas'); low.width = TV_W; low.height = TV_H;
   const lctx = low.getContext('2d'), img = lctx.createImageData(TV_W, TV_H);
   const crt = useGl ? glScreen(pic) : null, flat = crt ? null : pic.getContext('2d'); el.classList.toggle('nogl', !crt);
-  let channel = null, clock = () => 0, onEnd = null, ended = false, on = false, power = 0, lastPic = -1, paused = false;
+  let channel = null, clock = () => 0, onEnd = null, ended = false, on = false, power = 0, lastPic = -1, paused = false, fresh = true, glowAt = -1, glowKey = '';
+  const phase = (phases++ * 0.381966) % 1; // (its moment in each 24th of a second)
+  // (the glass is drawn near the size it is shown, two to four of its pixels to one of the picture's, a whole number so
+  // every pixel is the same size: a set on the wall is a third the size of one held up close, and the CRT pass is paid
+  // per pixel)
+  const fit = () => { const r = pic.getBoundingClientRect(); if (!r.width) return; const W = TV_W * Math.max(2, Math.min(4, Math.round((r.width * Math.min(2, globalThis.devicePixelRatio || 1)) / TV_W)));
+    if (W !== pic.width) { pic.width = W; pic.height = Math.round((W * TV_H) / TV_W); fresh = true; } };
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(pic);
   const set = {
     el, scr,
     get channel() { return channel; }, get on() { return on; },
     // what it shows: a channel, the clock it reads (seconds into it) and what to do when it ends
-    tune(ch, clk, end) { channel = ch; clock = clk || (() => 0); onEnd = end || null; ended = false; lastPic = -1; if (on) wake(set); return set; },
+    tune(ch, clk, end) { channel = ch; clock = clk || (() => 0); onEnd = end || null; ended = false; lastPic = -1; fresh = true; if (on) wake(set); return set; },
     // turn it on or off (instant: no tube animation, as when a screen is already on when you walk up)
     power(want, instant) { on = !!want; if (instant) power = on ? 1 : 0; el.classList.toggle('on', on); wake(set); return set; },
     pause(p) { paused = !!p; },
     // a set taken off the screen for good (its panel closed) gives its picture's context back
     gone() { if (!el.isConnected && crt) setTimeout(() => { if (!el.isConnected) crt.dispose(); }, 1500); },
+    get waited() { return lastPic; },
+    // each frame: the tube warming or cooling; → whether a new picture is due (picture() draws it, the loop's budget allowing)
     tick(now) {
       // the tube: on in ~0.7s, off in ~0.3s
-      const target = on ? 1 : 0; power += Math.sign(target - power) * Math.min(Math.abs(target - power), on ? 1 / 42 : 1 / 18);
-      if (!on && power <= 0) { el.style.setProperty('--glow-a', 0); pic.style.opacity = 0; live.delete(set); return; }
-      pic.style.opacity = 1; if (!crt) pic.style.transform = `scale(${Math.min(1, power * 5)}, ${Math.max(0.01, power * 1.4 - 0.25)})`;
-      const sec = clock();
-      if (channel && !paused && Math.floor(now * FPS) !== lastPic) { // a new picture, a step at a time
-        lastPic = Math.floor(now * FPS); channel.draw(scr, sec);
-        scr.toImage(img); lctx.putImageData(img, 0, 0); if (crt) crt.upload(low); else { flat.imageSmoothingEnabled = false; flat.drawImage(low, 0, 0, pic.width, pic.height); }
-        const [r, g, b] = scr.mean(), lift = 255 / Math.max(r, g, b, 1); // (the glow is the picture's hue, at full strength)
-        el.style.setProperty('--glow', `rgb(${Math.round(r * lift)} ${Math.round(g * lift)} ${Math.round(b * lift)})`); el.style.setProperty('--glow-a', (power * Math.min(1, 0.3 + ((r + g + b) / 765) * 1.6)).toFixed(3));
-      }
-      if (crt) crt.render(now % 100, power, 0.96 + Math.sin(now * 60) * 0.015 + (Math.random() < 0.02 ? -0.05 : 0));
-      if (channel && onEnd && !ended && sec >= channel.total) { ended = true; onEnd(); }
+      const target = on ? 1 : 0, was = power; power += Math.sign(target - power) * Math.min(Math.abs(target - power), on ? 1 / 42 : 1 / 18);
+      if (power !== was) fresh = true;
+      if (!on && power <= 0) { el.style.setProperty('--glow-a', 0); pic.style.opacity = 0; live.delete(set); return false; }
+      if (pic.style.opacity !== '1') pic.style.opacity = 1; if (!crt && fresh) pic.style.transform = `scale(${Math.min(1, power * 5)}, ${Math.max(0.01, power * 1.4 - 0.25)})`;
+      if (channel && onEnd && !ended && clock() >= channel.total) { ended = true; onEnd(); }
+      return !!channel && !paused && Math.floor(now * FPS + phase) !== lastPic; // a new picture, a step at a time
+    },
+    picture(now) {
+      lastPic = Math.floor(now * FPS + phase); channel.draw(scr, clock());
+      scr.toImage(img); lctx.putImageData(img, 0, 0); if (crt) crt.upload(low); else { flat.imageSmoothingEnabled = false; flat.drawImage(low, 0, 0, pic.width, pic.height); }
+      fresh = true;
+      // (the glow is the picture's hue, at full strength: the wall around it is lit a few times a second, not every
+      // picture, and only when it has changed enough to see; it is a large blurred light, costly to paint)
+      if (now - glowAt < 0.25) return; glowAt = now;
+      const [r, g, b] = scr.mean(), lift = 255 / Math.max(r, g, b, 1), q = (x) => Math.round((x * lift) / 8) * 8, a = Math.round(power * Math.min(1, 0.3 + ((r + g + b) / 765) * 1.6) * 20) / 20;
+      const key = `${q(r)},${q(g)},${q(b)},${a}`; if (key === glowKey) return; glowKey = key;
+      el.style.setProperty('--glow', `rgb(${Math.min(255, q(r))} ${Math.min(255, q(g))} ${Math.min(255, q(b))})`); el.style.setProperty('--glow-a', a.toFixed(2));
+    },
+    // the glass: drawn again only when there is something new on it (a picture, the tube warming), not every frame
+    show(now) {
+      if (!crt || !fresh) return; fresh = false;
+      crt.render(now % 100, power, 0.96 + Math.sin(now * 60) * 0.015 + (Math.random() < 0.02 ? -0.05 : 0));
     },
   };
   return set;

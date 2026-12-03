@@ -21,6 +21,7 @@ import * as GL from '../../sport/globall.js';
 import { CLUBS } from '../../content/clubs.js';
 import { commercial, anchors, headFor, headScale, roundSize, hash, animalAt, crowdHead, centred, studioShow, bottomLine, studioWall, bigScreen } from './packing.js';
 import { RNG, clamp } from '../../util.js';
+import { costly } from './soon.js';
 import { drawFlag } from '../flag.js';
 import { SEASON0 } from '../../content/season0.js';
 import { t } from '../../text.js';
@@ -1845,7 +1846,7 @@ export function globallStudio(seed) {
     const out = [];
     for (let tries = 0; out.length < n && tries < 12; tries++) {
       const a = rng.int(CLUBS.length), b = (a + 1 + rng.int(CLUBS.length - 1)) % CLUBS.length;
-      const bc = GL.broadcast(GL.script(rng.int(2 ** 31), [{ p: 0.5, club: a }, { p: 0.5, club: b }]));
+      const sd = rng.int(2 ** 31), bc = costly(`studio:globall:${sd}:${a},${b}`, () => GL.broadcast(GL.script(sd, [{ p: 0.5, club: a }, { p: 0.5, club: b }])));
       // (a match's goals, two at most, and one of its bookings, free kicks or corners)
       const all = GL.highlights(bc), set = all.filter((c) => c.kind !== 'goal'), cs = [...all.filter((c) => c.kind === 'goal').slice(0, 2), ...(set.length ? [set[rng.int(set.length)]] : [])].sort((x, y) => x.t0 - y.t0);
       out.push(...asClips(cs, bc, (cut) => globallChannel(cut, { clubs: [a, b] }, { replay: true })));

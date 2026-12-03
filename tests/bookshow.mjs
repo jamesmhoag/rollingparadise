@@ -77,5 +77,16 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   setLeaving(0.7); for (let a = 0; a < 200; a++) { if (crowd(a, 2, false, a, 2, true, () => false, 1) === 2) empty1++; } setLeaving(0);
   ok(empty1 > empty0 + 40, `PO-2 the stands empty as the crowd leaves (${empty0} → ${empty1} empty seats)`); }
 
+// TV-13: a set's channel made a game at a time, as the page makes it between frames, comes out as made in one go
+{ const { inTurns, forget } = await import('../js/ui/channels/soon.js'), { beforeBet } = await import('../js/ui/channels/index.js');
+  const pics = (ch, from) => { const scr = screen(TV_W, TV_H); return [0, 7, 31, 95, 180].map((s) => { ch.draw(scr, from + s); return scr.px.join(''); }).join('|'); };
+  for (const sport of ['gridiron', 'globall', 'packing']) {
+    const { run, ev } = game(sport, 9); forget(); const one = pics(liveGame(ev, { name: sport }, run), 0);
+    forget(); const t = inTurns(() => liveGame(ev, { name: sport }, run));
+    ok((sport === 'packing' || t.turns > 1) && pics(t.v, 0) === one, `TV-13 ${sport}'s game made a game at a time (${t.turns} turns) draws as made at once`); }
+  { const run = R.newRun('hustler', 'standard', 4); run.phase = 'floor'; R.enterFloor(run, 1); const ev = R.bookEvent(run, 'kickball');
+    forget(); const t = inTurns(() => beforeBet(run, ev, { name: 'Kickball' }));
+    ok(t.turns > 2 && pics(t.v, 0).length > 0, `TV-13 Kickball's studio show made a game at a time (${t.turns} turns)`); } }
+
 if (fails.length) { for (const f of fails) console.log('FAIL', f); process.exit(1); }
 console.log('ok, the broadcast round a game: the desk\'s screens, the pregame, the stats sheet and the player of the game');

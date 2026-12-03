@@ -25,6 +25,8 @@ import { HOOPS } from '../../content/hoopteams.js';
 import { GRID } from '../../content/gridteams.js';
 import { postShow, withHighlights, leagueRec, pregameShow, withCutaways, namesOf } from './highlights.js';
 import { t } from '../../text.js';
+import { costly, lazy, LIVE } from './soon.js';
+import { K, S, M, E } from '../pix.js';
 
 // A studio show is built once for its event and kept while that event is the sport's (one a sport): coming back to
 // the Book, or the wall being laid out again, tunes the set to the show it had rather than playing a dozen matches over.
@@ -68,8 +70,11 @@ export function recOf(ev) {
 export const POST_AFTER = 2; // seconds the last picture of the game holds before the show
 export function liveGame(ev, sp, run = null) {
   const rec = recOf(ev), ch = withCutaways(gameChannel(ev, sp), ev.sport, rec ? namesOf(rec) : null, rec); if (!rec || !ch.show) return ch; // (cutaways while the game stops: BC-22)
-  let post = null;
-  const after = () => post ??= postShow(rec, (run?.fs?.book?.events || []).filter((e) => e.done && e.key !== ev.key).map(recOf).filter(Boolean), (rec.match.seed ?? rec.match.simSeed ?? 1) ^ 0x5f3759df, ch.show) || ch;
+  // (the post-game show is made a slice at a time from a little before the end, ui/channels/soon.js: until it is, the
+  // last picture of the game holds)
+  const postOf = lazy(`post:${rec.key}`, () => postShow(rec, (run?.fs?.book?.events || []).filter((e) => e.done && e.key !== ev.key).map(recOf).filter(Boolean), (rec.match.seed ?? rec.match.simSeed ?? 1) ^ 0x5f3759df, ch.show) || ch);
+  let post = null; const after = () => (post ??= postOf());
+  void ch.cutaways; // (the stoppages' cutaways, worked out with the game rather than in its first frame)
   // the end (PO-2): after the wide shot of the winners (each sport's own, PO-1), the crowd starts to leave, the edges
   // first, slower after a home win (the home fans stay for it)
   const fin = ch.show.beats?.find((b) => b.scene === 'final'), WIDE = fin?.wide ?? 0;
@@ -78,7 +83,7 @@ export function liveGame(ev, sp, run = null) {
     setLeaving(Math.min(fin.home ? 0.35 : 0.7, ((sec - fin.t - WIDE) / Math.max(1, ch.total - fin.t)) * (fin.home ? 0.5 : 1.1)));
     try { ch.draw(scr, sec); } finally { setLeaving(0); setHouse(null); setLight(null); }
   };
-  const game = { ...ch, draw(scr, sec) { if (sec < ch.total + POST_AFTER || !ev.done) return drawGame(scr, sec); after().draw(scr, sec - ch.total - POST_AFTER); }, get post() { return post; } };
+  const game = { ...ch, draw(scr, sec) { if (LIVE && sec > ch.total - 45) after(); if (sec < ch.total + POST_AFTER || !ev.done) return drawGame(scr, sec); const p = after(); if (!p) return drawGame(scr, ch.total - 1e-3); p.draw(scr, sec - ch.total - POST_AFTER); }, get post() { return post; } };
   // the pregame first (PG-1, PG-2): the desk and the tale of the tape, then the game's own opening
   const pre = pregameOf(ev); if (!pre) return game;
   const P = pre.dur;
@@ -115,21 +120,26 @@ function pregameOf(ev) {
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);
   if (ev.sport === 'packing') return withShow(broadcast(ev.match), (bc) => packingChannel(bc, { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: ev.match.records, streaks: ev.match.streaks }));
-  if (ev.sport === 'fastcar') return withShow(raceShow(ev.match), (sh) => fastcarChannel(sh, ev.field.map((x) => x.driver), { cards: ev.cards, season: ev.season ?? 1 }));
+  if (ev.sport === 'fastcar') return withShow(costly(`race:${ev.key}:${ev.match.simSeed}:${ev.match.track}`, () => raceShow(ev.match)), (sh) => fastcarChannel(sh, ev.field.map((x) => x.driver), { cards: ev.cards, season: ev.season ?? 1 }));
   // (Globall's match is kept without its plays: its seed plays them again)
-  if (ev.sport === 'globall') return withShow(glBroadcast({ ...ev.match, ev: glSimulate(ev.match.seed, ev.match.s, ev.match.formations).ev }), (bc) => globallChannel(bc, { clubs: ev.field.map((x) => x.club), records: ev.match.records, forms: ev.match.forms, seasons: ev.match.seasons }));
+  if (ev.sport === 'globall') return withShow(glBroadcast({ ...ev.match, ev: played(ev, () => glSimulate(ev.match.seed, ev.match.s, ev.match.formations)).ev }), (bc) => globallChannel(bc, { clubs: ev.field.map((x) => x.club), records: ev.match.records, forms: ev.match.forms, seasons: ev.match.seasons }));
   // (a team game is kept without its plays, as Globall's: its seed plays them again)
-  const again = (simulate) => ({ ...ev.match, ev: simulate(ev.match.seed, ev.match.s, ev.match.teams).ev }), sides = () => ({ teams: ev.match.teams, records: ev.match.records, forms: ev.match.forms });
+  const again = (simulate) => ({ ...ev.match, ev: played(ev, () => simulate(ev.match.seed, ev.match.s, ev.match.teams)).ev }), sides = () => ({ teams: ev.match.teams, records: ev.match.records, forms: ev.match.forms });
   // (DB-37: each starter's card for the introductions, from their season and how they have done against tonight's side)
   const hoopCards = () => hoopsCards(ev.match.teams, season(), ev.field.map((x) => x.name));
   if (ev.sport === 'kickball') return withShow(kbBroadcast(again(kbSimulate)), (bc) => kickballChannel(bc, sides()));
   if (ev.sport === 'dribblehoops') return withShow(dhBroadcast(again(dhSimulate)), (bc) => dribblehoopsChannel(bc, { ...sides(), cards: hoopCards() }));
-  if (ev.sport === 'gridiron') { const full = giSimulate(ev.match.seed, ev.match.s, ev.match.teams); return withShow(giBroadcast({ ...ev.match, ev: full.ev, stats: full.stats }), (bc) => gridironChannel(bc, sides())); }
+  if (ev.sport === 'gridiron') { const full = played(ev, () => giSimulate(ev.match.seed, ev.match.s, ev.match.teams)); return withShow(giBroadcast({ ...ev.match, ev: full.ev, stats: full.stats }), (bc) => gridironChannel(bc, sides())); }
   // (the races bet on, one after another, each with all of its own broadcast; the last of them is the game's own show,
   // for the post-game show's replays)
   if (ev.sport === 'beast') { const sh = cardShow(ev.match.watch.map((race) => ({ m: ev.match.races[race], race, of: ev.card.races.length })), ev.match.simSeed); return { ...cardChannel(sh, ev.card.races.map((_, k) => beastWho(ev, k))), show: sh.parts.at(-1).show }; }
   return testCard(sp.name);
 }
+// a game on the wall played out again from its seed for its broadcast (kept: ui/channels/soon.js)
+const played = (ev, play) => costly(`live:${ev.sport}:${ev.key}:${ev.match.seed}`, play);
+// What a set shows while its channel is being made (ui/channels/soon.js): the snow of a tube between stations
+export const snow = { total: Infinity, draw(scr, sec) { let x = (Math.floor(sec * 24) * 2654435761) >>> 0; const px = scr.px, T = [K, K, S, M, E];
+  for (let i = 0; i < px.length; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; px[i] = T[(x >>> 0) % 5]; } } };
 // a channel and the broadcast it draws (kept for the post-game show's replays: the game is not played again for them)
 const withShow = (show, make) => ({ ...make(show), show });
 

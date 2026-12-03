@@ -28,6 +28,7 @@ import { HOOPS } from '../../content/hoopteams.js';
 import { GRID } from '../../content/gridteams.js';
 import { ANIMALS, PACKERS, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
+import { costly, ready, lazy, soon, LIVE } from './soon.js';
 import { t } from '../../text.js';
 import { statsOf } from '../../sport/stats.js';
 import * as FORM from '../../sport/form.js';
@@ -39,7 +40,9 @@ const PIC = { packing: [8, 100], globall: [18, 110], kickball: [10, 84], dribble
 // ---------- a game, from what it takes to play it again ----------
 // rec: { sport, key, match, who } (match: as the Book keeps it; who: what the sport's channel is handed). A game is
 // played again from its seed (Globall's, Kickball's and DribbleHoops' plays are not kept: their seeds play them again).
-function showOf(rec) {
+// (the game played out again for its broadcast: costly, kept, ui/channels/soon.js)
+const showOf = (rec) => costly(`show:${rec.key}`, () => playShow(rec));
+function playShow(rec) {
   const m = rec.match;
   switch (rec.sport) {
     case 'packing': return pkBroadcast(m);
@@ -82,7 +85,7 @@ export function namesOf(rec) {
 }
 // A game read for its highlights: its moments, its story and its recap, and a channel cut to the clips asked for
 // (want(moments, recap) → the moments whose replays it will play). Kept for the few games a show is made of.
-const READ = new Map(), KEEP = 8;
+const READ = new Map(), KEEP = 24;
 export function readGame(rec, want = (ms, rc) => rc.clips, had = null) {
   if (!READ.has(rec.key)) {
     const show = had || showOf(rec); if (!show) return null;
@@ -298,7 +301,8 @@ export function matchSeg(rec, tag = null) {
 
 // A game from around the league, for the shows before a bet (HL-11): two sides picked by the seed (a race: the field
 // the seed draws, FastCar on the day's track), played from the seed. → a rec, as recOf() gives for the Book's games
-export function leagueRec(sport, seed, track = null, side = null) {
+export const leagueRec = (sport, seed, track = null, side = null) => costly(`league:${sport}:${seed >>> 0}:${track}:${side}`, () => playLeague(sport, seed, track, side));
+function playLeague(sport, seed, track, side) {
   const rng = new RNG(seed >>> 0), pair = (n) => { const a = side ?? rng.int(n); return [a, (a + 1 + rng.int(n - 1)) % n]; }, key = `${sport}:league:${seed >>> 0}`;
   if (sport === 'packing') { const [a] = pair(PACKERS.length), rv = rivalsOf(PACKERS[a]), two = [PACKERS[a], rv[rng.int(rv.length)]]; // (a pair of one weight class)
     return { sport, key, match: pkScript(seed, two.map((x) => ({ ...x, p: 0.5 }))), who: { names: two.map((x) => x.name), animals: two.map((x) => x.animal), records: two.map((x) => [x.w, x.l]), streaks: two.map((x) => x.s) } }; }
@@ -551,6 +555,7 @@ export function legacyMontage(sport, n = 4) {
 // of a game (the next of `games`, round and round: recs, or a function giving them, built when first wanted), then the
 // show again where it left off. The show's own clock only runs while it is on. A game is read during the break before
 // it, so the reading falls in the commercials. → a channel (the show itself, with no break to come back from)
+let shows = 0;
 export function withHighlights(ch, sport, games = []) {
   const show = ch?.segs ? ch : ch?.show, segs = show?.segs; if (!segs?.length) return ch;
   const ads = segs.filter((g) => g.kind === 'ad').map((g) => g.t + g.dur); if (!ads.length) return ch;
@@ -559,16 +564,19 @@ export function withHighlights(ch, sport, games = []) {
   const nextBreak = (b) => { const first = ads.find((e) => e > b + 1e-6); if (first != null && (b < end || len <= 0)) return first;
     const lap = Math.max(0, Math.floor((b - from) / len)), loop = ads.filter((e) => e > from);
     for (let k = lap; k < lap + 3; k++) for (const e of loop) { const x = e + k * len; if (x > b + 1e-6) return x; } return Infinity; };
-  let list = null, n = 0; const made = new Map();
-  const recs = () => (list ??= (typeof games === 'function' ? games() : games) || []);
-  const gameSeg = (k) => { const r = recs(); if (!r.length) return null; const rec = r[k % r.length]; if (!made.has(rec.key)) made.set(rec.key, matchSeg(rec)); return made.get(rec.key); };
+  // (the games between the breaks are played out a slice at a time, ahead of the break they follow, never in the
+  // frame being drawn: ui/channels/soon.js. One not made yet when its break ends waits for the next.)
+  let n = 0, warmed = null, mont = null; const made = new Map(), id = ++shows;
+  const recs = lazy(`hl:${id}:games`, () => (typeof games === 'function' ? games() : games) || []);
+  const gameSeg = (k) => { const r = recs(); if (!r?.length) return null; const rec = r[k % r.length]; if (!made.has(rec.key)) made.set(rec.key, lazy(`hl:${rec.key}`, () => matchSeg(rec))); return made.get(rec.key)(); };
+  const montage = () => { const m = mont ?? ready(`hl:montage:${sport}`, () => legacyMontage(sport)); mont = null; return m; };
   // (where it is: the show from base, or the pieces between two stretches of it)
   let st = null;
   // (a show with an overlay runs on under the pieces, its clock never stopped, its overlay drawn over them: FastCar's
   // qualifying, whose session goes on while the set shows replays; FQ-6)
   const live = typeof ch?.overlay === 'function';
   const reset = () => { st = { at: 0, base: 0, until: nextBreak(0), pieces: null, i: 0, p0: 0 }; n = 0; }; // (from the start: the first game first again)
-  const between = () => { const out = [], mont = legacyMontage(sport); if (mont) out.push(mont); const g = gameSeg(n++); if (g) out.push(g); return out; };
+  const between = () => { const out = [], mont = montage(); if (mont) out.push(mont); const g = gameSeg(n); if (g) { n++; out.push(g); } return out; };
   const out = {
     ...ch, total: Infinity, inner: ch,
     advance(sec) {
@@ -584,8 +592,8 @@ export function withHighlights(ch, sport, games = []) {
       this.advance(sec);
       if (!st.pieces) {
         const b = st.base + (sec - st.at); ch.draw(scr, b);
-        // (in the break before them, the next game is read, out of the frame being drawn where it can be)
-        if (st.until - b < 20 && !made.has(recs()[n % Math.max(1, recs().length)]?.key)) { const k = n; const go = () => gameSeg(k); if (typeof setTimeout === 'function' && typeof window !== 'undefined') setTimeout(go, 0); }
+        // (in the stretch before them, the next game and the montage are made, a slice at a time)
+        if (LIVE && st.until - b < 40 && warmed !== st.until) { warmed = st.until; gameSeg(n); soon(`hl:montage:${sport}`, () => legacyMontage(sport), (m) => { mont = m; }); }
         return;
       }
       const p = st.pieces[st.i]; p.draw(scr, sec - st.at, sec);

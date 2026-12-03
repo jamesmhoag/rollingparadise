@@ -8,6 +8,7 @@ import { head3, roundHeight } from '../heads3d.js';
 import { frame, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDER } from '../../sport/packing.js';
 import { ANIMALS, PACKERS, classOf, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
+import { costly } from './soon.js';
 import { t } from '../../text.js';
 import { commercial } from './ads.js';
 import { mannerOf, assign, jitter, styled, lagOf } from '../variety.js';
@@ -1364,7 +1365,7 @@ export function studioChannel(seed) {
   const fill = (n) => {
     while (reel.length < n) {
       const a = PACKERS[rng.int(PACKERS.length)], rv = rivalsOf(a), two = [a, rv[rng.int(rv.length)]]; // (a pair of one weight class)
-      const bc = broadcast(script(rng.int(2 ** 31), [{ p: 0.5 }, { p: 0.5 }]));
+      const sd = rng.int(2 ** 31), bc = costly(`studio:packing:${sd}`, () => broadcast(script(sd, [{ p: 0.5 }, { p: 0.5 }])));
       const ch = packingChannel(bc, { names: two.map((x) => x.name), animals: two.map((x) => x.animal), records: two.map((x) => [x.w, x.l]), streaks: two.map((x) => x.s) }, { replay: true });
       const hl = highlights(bc); for (let i = 0; i < 2 && hl.length; i++) { const c = hl.splice(rng.int(hl.length), 1)[0]; reel.push({ kind: 'hl', dur: c.t1 - c.t0, from: c.t0, ch }); }
     }
