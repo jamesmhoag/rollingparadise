@@ -30,7 +30,7 @@ const HI_OFF = 0.8, HI_Y = 2.6, hi = (id, p, side, from, to) => ({ ...cam(id, p,
 export const GANTRY_Y = 2.4, gantry = () => ({ ...cam('gantry', 0, 0, 0, GANTRY_Y, 91, 0.6, true), close: true, line: true });
 // The grid: two columns of twelve behind the line (pole on the right, lane 3; lane 5 beside it), a row every GRID_GAP
 // increments, pole's nose on the line. → where the car on grid slot k (0: pole) starts: [progress, lane]
-export const GRID_GAP = 1.5, GRID_BACK = 0.5, GRID_ROWS = 12, HOME_MIN = 18, FRONT_MIN = 8;
+export const GRID_GAP = 1.5, GRID_BACK = 0.5, GRID_ROWS = 12, HOME_MIN = 18, FRONT_MIN = 10;
 export const gridSpot = (k) => [-(GRID_BACK + GRID_GAP * Math.floor(k / 2)), k % 2 ? 5 : 3];
 // The pit lane: eight boxes down it, each shared by three teams (car i's: i mod 8), BOX_GAP apart, with room at
 // each end; PIT_LEN long.
@@ -39,8 +39,9 @@ export const BOXES = 8, BOX_GAP = 1.15, BOX_END = 0.55, PIT_LEN = BOX_END * 2 + 
 // A track as laid out (in TRACKS) with its line moved forward so the whole grid stands on the straight to it (HOME_MIN
 // long at least): grid.shift increments of the straight from the line become the end of the home straight, and
 // grid.take: increments taken from other straights (where the line alone cannot move far enough) and added to it.
-// grid.front: increments taken from other straights and added to the straight after the line, so the first corner is
-// far enough on (FRONT_MIN) that nobody is braking for it at the line.
+// grid.front: increments taken from other straights (or a long sweeper, made a little tighter) and added to the straight
+// after the line, so the first corner is far enough on (FRONT_MIN, on every track) that nobody is turning or braking for
+// it at the line.
 // Everything placed by progress (stands, boards, the bridge, the cameras) stays where it stood in the world, moved to
 // its new progress; things that belong to the line (line: true: the main grandstand, the cameras on it) move with it.
 // The pit lane is given at its new place (from; PIT_LEN long).
@@ -49,7 +50,8 @@ function regrid(def) {
   const olds = []; { let at = 0; for (const x of secs) { olds.push({ id: x.id, from: at, len: x.len }); at += x.len; } }
   const front = secs[0], home = secs.at(-1), sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   front.len += sum(fore) - k; home.len += k + sum(take);
-  for (const [id, amt] of [...Object.entries(take), ...Object.entries(fore)]) secs.find((x) => x.id === id).len -= amt;
+  // (a corner gives up length as a tighter bend: every lane of it shorter by as much)
+  for (const [id, amt] of [...Object.entries(take), ...Object.entries(fore)]) { const x = secs.find((y) => y.id === id); x.len -= amt; if (x.lanes) x.lanes = x.lanes.map((l) => l - amt); }
   const news = []; { let at = 0; for (const x of secs) { news.push({ from: at, len: x.len }); at += x.len; } }
   const map = (p0) => {
     const turns = Math.floor(p0 / LAP), p = p0 - turns * LAP;
@@ -105,7 +107,7 @@ export const LAYOUTS = [
     ],
   },
   { // a tri-oval: three long sweeping right-handers, full width all the way round, flat out in the draft
-    id: 'sunset', close: ['back', 'run'], pit: { on: 'back' }, grid: { shift: 4 }, // (its first corner a long sweeper: nobody brakes for it at the line)
+    id: 'sunset', close: ['back', 'home'], pit: { on: 'back' }, grid: { shift: 4, front: { t1: 5, run: 1 } },
     sections: [
       S('front', 8),
       C('t1', 20, 'soft', 'right', 160, [17, 18, 19, 20, 21, 22, 23]),
@@ -118,7 +120,7 @@ export const LAYOUTS = [
     cameras: [
       cam('line', 88, 1, 4, 3.2, 92, 8),
       cam('t1', 22.5, -1, 2.6, 0.45, 7.5, 20.5),
-      cam('t12', 16.5, -1, 8, 2.5, 19.5, 28.5),
+      cam('t12', 16.5, -1, 8, 4, 19.5, 28.5),
       cam('back', 23.5, -1, 1.2, 0.45, 27.5, 40.5),
       cam('back2', 56.5, -1, 1.5, 2.5, 39.5, 52.5),
       cam('t3', 47.5, -1, 1.8, 0.45, 51.5, 64.5),
@@ -160,7 +162,7 @@ export const LAYOUTS = [
     ],
   },
   { // anticlockwise round a lake: left-handers, a chicane, the esses
-    id: 'lakeside', close: ['back', 'drop'], pit: { on: 'back' }, grid: { shift: 2, take: { drop: 2, shore: 2 }, front: { shore: 2, back: 1, drop: 2 } },
+    id: 'lakeside', close: ['back', 'drop'], pit: { on: 'back' }, grid: { shift: 2, take: { drop: 2, shore: 2 }, front: { shore: 2, t2: 2, drop: 2 } },
     sections: [
       S('front', 6),
       C('t1', 7, 'hard', 'left', 80, hard7),
@@ -190,7 +192,7 @@ export const LAYOUTS = [
     ],
   },
   { // long straights through a canyon: a flat-out kink, a tight hairpin and a long sweeper back
-    id: 'canyon', close: ['home', 'canyon'], pit: { on: 'canyon' }, grid: { shift: 5 },
+    id: 'canyon', close: ['mesa', 'canyon'], pit: { on: 'canyon' }, grid: { shift: 5, front: { ridge: 2 } },
     sections: [
       S('front', 13),
       C('t1', 7, 'hard', 'right', 80, hard7),

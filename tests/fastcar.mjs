@@ -48,7 +48,7 @@ const race = F.simulate(424242), race2 = F.simulate(515151), races = [race, race
 ok([...Array(24).keys()].every((i) => near(at(race, 0, i), -(K.GRID_BACK + K.GRID_GAP * Math.floor(i / 2)), 1e-5) && laneAt(race, 0, i) === (i % 2 ? 5 : 3)), 'FR-1 24 cars two by two in lanes 3 and 5, rows an increment and a half apart');
 for (const id of K.CIRCUIT) { K.useTrack(id); ok(K.SECTIONS.at(-1).kind === 'straight' && K.SECTIONS.at(-1).len >= K.HOME_MIN && -K.gridSpot(23)[0] < K.SECTIONS.at(-1).len - 0.5, `FR-1 the whole grid on the straight to the line (${id})`); }
 K.useTrack(K.CIRCUIT[0]);
-for (const id of K.CIRCUIT) { K.useTrack(id); ok(K.SECTIONS[0].kind === 'straight' && (K.SECTIONS[0].len >= K.FRONT_MIN || K.SECTIONS[1].kind === 'soft'), `FT-1 the first corner far enough past the line that nobody brakes for it there (${id})`); }
+for (const id of K.CIRCUIT) { K.useTrack(id); ok(K.SECTIONS[0].kind === 'straight' && K.SECTIONS[0].len >= K.FRONT_MIN, `FT-1 a straight after the line long enough that nobody is turning or braking for the first corner there (${id})`); }
 K.useTrack(K.CIRCUIT[0]);
 // FP-3 back on the track from the road out without stopping, across the lanes smoothly
 { let jumps = 0, stops2 = 0, outs = 0; for (const id of ['paradise', 'lakeside']) { const r = F.simulate(5, { track: id }); for (const e of r.events.filter((x) => x.kind === 'pitout')) { outs++; const i = e.car; for (let b = e.b - 2; b < e.b + 3; b++) { if (Math.abs(r.Y[(b + 1) * 24 + i] - r.Y[b * 24 + i]) > 1.6) jumps++; if (r.D[(b + 1) * 24 + i] - r.D[b * 24 + i] < 0.3) stops2++; } } }
