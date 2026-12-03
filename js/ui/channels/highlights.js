@@ -158,9 +158,11 @@ export function framer(ch, m, r) {
     }
     path.push([x.ts, [Math.round(c[0] - ww / 2), Math.round(c[1] - wh / 2)]]);
   }
-  return { zoom, at: (ts) => { let i = 0; while (i < path.length - 1 && path[i + 1][0] <= ts) i++; const [ta, pa] = path[i], [tb, pb] = path[Math.min(path.length - 1, i + 1)], k = tb > ta ? Math.max(0, Math.min(1, (ts - ta) / (tb - ta))) : 0;
-    return [Math.round(pa[0] + (pb[0] - pa[0]) * k), Math.round(pa[1] + (pb[1] - pa[1]) * k)]; } };
+  return { zoom, at: eased(path) };
 }
+// a camera easing between its samples ([[t, [x, y]]]) → (t) → [x, y]
+const eased = (pts) => (ts) => { let i = 0; while (i < pts.length - 1 && pts[i + 1][0] <= ts) i++; const [ta, pa] = pts[i], [tb, pb] = pts[Math.min(pts.length - 1, i + 1)], k = tb > ta ? Math.max(0, Math.min(1, (ts - ta) / (tb - ta))) : 0;
+  return [Math.round(pa[0] + (pb[0] - pa[0]) * k), Math.round(pa[1] + (pb[1] - pa[1]) * k)]; };
 // (where on the picture things are moving, sampled through the slowed stretch: a cut or a pan in it moves everything,
 // and there the close-up holds the middle)
 function motionFramer(ch, sport, r) {
@@ -185,8 +187,7 @@ function motionFramer(ch, sport, r) {
   pts.forEach((p, i) => { if (!p[1]) p[1] = pts.slice(i).find((q) => q[1])?.[1] || pts.slice(0, i).reverse().find((q) => q[1])?.[1] || null; });
   for (const p of pts) p[1] ||= mid;
   // (a camera eases between the samples)
-  return (ts) => { let i = 0; while (i < pts.length - 1 && pts[i + 1][0] <= ts) i++; const [ta, pa] = pts[i], [tb, pb] = pts[Math.min(pts.length - 1, i + 1)], k = tb > ta ? Math.max(0, Math.min(1, (ts - ta) / (tb - ta))) : 0;
-    return [Math.round(pa[0] + (pb[0] - pa[0]) * k), Math.round(pa[1] + (pb[1] - pa[1]) * k)]; };
+  return eased(pts);
 }
 const BACK = screen(SW, SH);
 // one frame of a moment close up: the broadcast drawn whole, then the window blown up to the picture
