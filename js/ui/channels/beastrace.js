@@ -4,6 +4,7 @@
 // spires, the gate; the runners, each a steed of its kind with its jockey up (ui/steed.js). Over it the broadcast's
 // overlay: the bar, the call and the running order. Everything is a function of the moment.
 import { stopPlan, shotIn } from '../cutaway.js';
+import { stinger, stingerAt, replayEdges } from '../station.js';
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { camera, poly, line3, onScreen, painter, outline, text3, shadowFill, dither } from '../pix3d.js';
 import * as CO from '../../sport/course.js';
@@ -177,7 +178,7 @@ function camFor(cam, xs, lead) {
 // A change of place dissolves, a moment of the old picture breaking up into the new (an ordered dither), so the set never
 // jumps from one place to another. A cut that keeps the place (the gate's loading to its break, the race to its gallop
 // out, one runner to the next round the paddock ring: there the camera pans) is left as it is.
-const CONT = new Set(['load>race', 'race>gallop', 'walk>walk']);
+const CONT = new Set(['load>race', 'race>gallop', 'walk>walk']), AGAIN = new Set(['replay', 'wire', 'inquiry']);
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 let XBUF = null;
 // draw(scr, sec) with a dissolve at each change of segment: segsAt(sec) → { segs, x (the show's clock), i (the segment) }
@@ -185,7 +186,8 @@ function xfaded(segsAt, draw) {
   return (scr, sec) => {
     draw(scr, sec);
     const { segs, x, i } = segsAt(sec), seg = segs[i], s = x - seg.t, prev = segs[i - 1];
-    if (!prev || s >= XFADE || CONT.has(`${prev.kind}>${seg.kind}`) || prev.dur < XFADE) return;
+    // (no dissolve on a cut to or from the race again: that has the stinger instead)
+    if (!prev || s >= XFADE || CONT.has(`${prev.kind}>${seg.kind}`) || prev.dur < XFADE || AGAIN.has(prev.kind) !== AGAIN.has(seg.kind)) return;
     const a = (XBUF ||= screen(SW, SH)); draw(a, sec - s - 1e-3);
     const th = (s / XFADE) * 16;
     for (let y = 0; y < SH; y++) for (let x2 = 0; x2 < SW; x2++) if (BAYER[(y & 3) * 4 + (x2 & 3)] >= th) scr.px[y * SW + x2] = a.px[y * SW + x2];
@@ -443,9 +445,11 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
     scene(scr, c, who, [{ i: winner, pos, fwd: [1, 0, 0], gait: walk > 0 ? 'walk' : 'stand', v: 1.1, pose: walk > 0 ? 'sit' : wave(sec, 2.5) > -0.3 ? 'win' : 'sit', flourish: walk <= 0 && wave(sec, 1.3) > 0, garland: walk <= 0 }], sec, { hype: 0.9 });
     bar(scr, up(t('tv.br.circle')), clockText(fin.secs), wins, sec); orderRow(scr, who, off, [], 3); return bug(scr, sec, 'official');
   });
+  // (BR-2, ED-4 the station's stinger over the cut to the race again, and back)
+  const edges = replay ? [] : replayEdges(show.segs, (g) => AGAIN.has(g.kind)), faded = xfaded((sec) => { const f = frame(show, sec); return { segs: show.segs, x: sec, i: f.i }; }, draw);
   return {
     total: show.total, show, finale: show.finale,
-    draw: xfade ? xfaded((sec) => { const f = frame(show, sec); return { segs: show.segs, x: sec, i: f.i }; }, draw) : draw,
+    draw: (scr, sec) => { (xfade ? faded : draw)(scr, sec); const u = stingerAt(edges, sec); if (u != null) stinger(scr, u); },
   };
 }
 

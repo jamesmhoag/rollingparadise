@@ -2,7 +2,7 @@
 // 160 × 120. Layers back to front: the back crowd under the lights, the announcers' desk, the mat with the packers and
 // the referee, the front of the platform, the front crowd, and the sportscast overlay along the bottom.
 // Everything here is a function of the moment, so the same second always draws the same picture.
-import { emblem, logo, lockupSize } from '../station.js';
+import { emblem, logo, lockupSize, stinger, stingerAt, replayEdges } from '../station.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, unplace, BUILDS } from '../athlete.js';
@@ -1163,9 +1163,9 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
     if (!cam) desk(scr, sec, hype, cast);
     overlay(scr, f, who, sec, rep);
   };
-  return {
-    total: bc.total,
-    draw(scr, sec) {
+  // (BR-2, ED-4 the station's stinger over every cut into and out of a round's moments again)
+  const edges = replay ? [] : replayEdges(bc.beats, (b) => b.scene === 'replay');
+  const live = (scr, sec) => {
       const f = frame(bc, sec), b = f.b, k = f.k;
       if (b.scene === 'ad') return commercial(scr, b, k, sec);
       if (b.scene === 'intro' || b.scene === 'stats') return closeUps(scr, f, who, sec);
@@ -1175,8 +1175,8 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
         const h = t('tv.round.hl', { n: b.rs.r + 1 }).toUpperCase(); scr.rect(0, 0, textWidth(h) + 6, 9, K); scr.text(h, 3, 2, W); return;
       }
       matAt(scr, sec, replay, cams);
-    },
   };
+  return { total: bc.total, draw(scr, sec) { live(scr, sec); const u = stingerAt(edges, sec); if (u != null) stinger(scr, u); } };
 }
 // A close camera on the packers in their chairs (BC-19): before the match, one and then the other, big at one side of
 // the picture with their card at the other (name, animal, record and streak, height and weight); between rounds, both

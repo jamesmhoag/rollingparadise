@@ -3,6 +3,7 @@
 // and start line, the pit lane and garages, walls, grandstands full of crowd, billboards and a bridge carrying the
 // House's ads, trees, the starter's stand and its flags; the cars, open-wheelers in their liveries. Over it the
 // broadcast's overlay: the status bar, the running order and the track map. Everything is a function of the moment.
+import { stinger, stingerAt } from '../station.js';
 import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, figure, place, snap, HB, EB, FB, KB, FF, KF, HF, SAFE_X, SAFE_Y } from '../pix.js';
 import { camera, poly, line3, onScreen, painter, outline, checker, dots, toView, project, text3, SUN, faceTone, shadowFill } from '../pix3d.js';
 import * as TR from '../../sport/track.js';
@@ -1459,8 +1460,10 @@ function listCard(scr, sec, title, drivers, left, line, lineCol = W, live = true
   bar(scr, left, '', '', line, lineCol); bug(scr, sec, live);
 }
 // a channel: a show read at each moment, its commercial breaks drawn the same way for every segment kind
-function channelOf(show, total, drawSeg) {
-  return { total, show, finale: show.finale, draw(scr, sec) { TR.useTrack(show.track); DAY = dayOf(show, sec); const f = frame(show, sec); if (f.seg.kind === 'ad') { if (f.k > 0.5) blimpFit(15, 108); return commercial(scr, f.seg, f.k, sec); } /* (the blimp's framing worked out during a break, before it is wanted) */ return drawSeg(scr, sec, f, f.seg); } };
+function channelOf(show, total, drawSeg, replay = false) {
+  // (BR-2, ED-4 the station's stinger over every cut to a moment again and back to the race)
+  const sh = replay ? [] : show.shots || [], edges = sh.filter((x, i) => i && (x.why === 'replay') !== (sh[i - 1].why === 'replay')).map((x) => show.t0 + x.t0);
+  return { total, show, finale: show.finale, draw(scr, sec) { TR.useTrack(show.track); DAY = dayOf(show, sec); const f = frame(show, sec); if (f.seg.kind === 'ad') { if (f.k > 0.5) blimpFit(15, 108); return commercial(scr, f.seg, f.k, sec); } /* (the blimp's framing worked out during a break, before it is wanted) */ drawSeg(scr, sec, f, f.seg); if (f.seg.kind === 'race') { const u = stingerAt(edges, sec); if (u != null) stinger(scr, u); } } };
 }
 // what a call says, filled from the drivers it names
 function callText(call) {
@@ -1637,7 +1640,7 @@ export function fastcarChannel(show, field, { replay = false, cards = null, seas
     bar(scr, `${t('tv.fc.lap').toUpperCase()} ${lap}/${r.laps}`, '', caution ? t('tv.fc.yellow').toUpperCase() : `${DRIVERS[drOf(lead)].num} +${secs(gapAt(r, bf))}`, callText(mapped), W, caution, sec, BAR_W);
     bug(scr, sec, shot.from == null, shot.from != null);
     stateTag(scr, bf >= r.finish.b ? 'flag' : caution ? 'caution' : white0 >= 0 && bf >= white0 ? 'final' : null, sec);
-  });
+  }, replay);
 }
 
 const liveBug = (...a) => bug(...a);
