@@ -1,7 +1,7 @@
 // What the team games' pictures share (Kickball, DribbleHoops): small maths, poses written as text, the pieces of a
 // score bar, the washed-out picture behind the announcers, and the studio show before a bet. Each piece takes what
 // differs from sport to sport as its arguments, so a new sport fits it to itself rather than copying it.
-import { W, E, S, K, H, M, TV_W as SW, textWidth } from '../pix.js';
+import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { ANIMALS } from '../../content/packers.js';
 import { centred, studioShow } from './packing.js';
 import { rundown, asClips } from './globall.js';
@@ -18,7 +18,7 @@ export const scoreLine = (sd, b) => `${sd.c[0].code} ${b.score[0]}-${b.score[1]}
 // side is written first ([0, 1] unless said: a sport whose sides change ends can keep each on its own side). → where the
 // row ends, for whatever the bar puts next
 export function scoreBoxes(scr, sd, score, lit, o = {}) {
-  const y = o.y ?? 3, tones = o.tones || [E, M]; let x = o.x ?? 2;
+  const y = o.y ?? SAFE_Y, tones = o.tones || [E, M]; let x = o.x ?? SAFE_X;
   for (const i of o.order || [0, 1]) { const s = String(score[i]), w = textWidth(s) + 4; x += scr.text(sd.c[i].code, x, y, lit === i ? W : H) + 2; scr.rect(x, y - 1, w, 7, tones[i]); scr.text(s, x + 2, y, W); x += w + (o.gap ?? 3); }
   return x;
 }
@@ -27,9 +27,11 @@ export function scoreBoxes(scr, sd, score, lit, o = {}) {
 export function underBar(scr, line, rp, sec, o = {}) {
   const cy = o.callY ?? 13, tx = o.tagX ?? 0, ty = o.tagY ?? 111;
   if (line) { scr.rect(0, cy, SW, 8, K); centred(scr, line, cy + 2, W); }
-  const tag = (rp ? t('tv.replay') : t('tv.live')).toUpperCase();
-  scr.rect(tx, ty, textWidth(tag) + (rp ? 6 : 11), 9, K); scr.text(tag, tx + (rp ? 3 : 8), ty + 2, W);
-  if (!rp && Math.sin(sec * 4) > -0.5) scr.disc(tx + 4, ty + 4, 1, W);
+  // (its words kept inside the safe area, BC-23: the box grows out to the edge round them)
+  const tag = (rp ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = rp ? 3 : 8, x = Math.min(SW - SAFE_X - textWidth(tag), Math.max(SAFE_X, tx + pad)), y = Math.min(SH - SAFE_Y - 5, Math.max(SAFE_Y, ty + 2));
+  const x0 = x - pad <= SAFE_X ? 0 : x - pad, y0 = y - 2 <= SAFE_Y ? 0 : y - 2, x1 = x + textWidth(tag) + 3 >= SW - SAFE_X ? SW : x + textWidth(tag) + 3, y1 = y + 7 >= SH - SAFE_Y ? SH : y + 7;
+  scr.rect(x0, y0, x1 - x0, y1 - y0, K); scr.text(tag, x, y, W);
+  if (!rp && Math.sin(sec * 4) > -0.5) scr.disc(x - 4, y + 2, 1, W);
 }
 // a picture washed out, as behind the announcers: the lightest tones only
 export function washOut(scr) {
@@ -48,7 +50,7 @@ export function teamStudio(seed, n, match, desk, o = {}) {
     for (let tries = 0; out.length < k && tries < 8; tries++) { const teams = pair(), g = match(rng.int(2 ** 31), teams); out.push(...asClips(rng.shuffle(g.clips).slice(0, o.each ?? 2), g.bc, g.channel)); }
     return out;
   };
-  const mark = (scr) => { const h = t('tv.highlights').toUpperCase(), x = SW - textWidth(h) - 6; scr.rect(x, 111, SW - x, 9, K); scr.text(h, x + 3, 113, W); };
+  const mark = (scr) => { const h = t('tv.highlights').toUpperCase(), x = SW - SAFE_X - textWidth(h), y = SH - SAFE_Y - 6; scr.rect(x - 3, y - 2, SW - x + 3, SH - y + 2, K); scr.text(h, x, y, W); };
   const show = studioShow(rng, rundown(clips), mark, (scr, into, sec, line, shot) => desk(scr, into, sec, line, cast, home, shot));
   return { ...show, cast: cast.desk };
 }

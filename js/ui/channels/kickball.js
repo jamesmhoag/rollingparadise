@@ -5,7 +5,7 @@
 // for a close throw, the fence for a dinger). The announcers' desk has the field behind it, bright and washed out.
 // Everyone is one of the twelve animals. Everything here is a function of the moment, so the same second always draws
 // the same picture.
-import { W, E, S, K, H, M, lighter, darker, TV_W as SW, TV_H as SH, textWidth } from '../pix.js';
+import { W, E, S, K, H, M, lighter, darker, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { frame } from '../../sport/packing.js';
 import { ANIMALS } from '../../content/packers.js';
 import * as KB from '../../sport/kickball.js';
@@ -574,7 +574,7 @@ function closeUp(scr, b, k, sec, sd, cast) { return CLOSE[b.cam](scr, b, k, sec,
 // brighter); the inning (an arrow up for the top, down for the bottom) and the count (balls–strikes); the outs and a
 // diamond with the occupied bases lit; along the bottom edge, the roller's arm. Not over a card (the two sides, a
 // kicking order, the result).
-const BOX_H = 32, BOX_X = 1, BOX_Y = SH - BOX_H - 1;
+const BOX_H = 32, BOX_X = SAFE_X - 1, BOX_Y = SH - SAFE_Y - BOX_H + 2; // (inside the safe area, BC-23)
 function scoreBox(scr, b, sd) {
   const BOX_W = Math.max(...b.score) > 9 ? 51 : 45, half = (BOX_W + 1) / 2, x0 = BOX_X, y0 = BOX_Y, x1 = x0 + BOX_W, // (wider once a side is in double figures)
      fin = b.scene === 'final' || b.card === 'result';
@@ -598,9 +598,9 @@ const centredIn = (scr, s, x, w, y, c) => scr.text(s, x + Math.round((w - textWi
 function bar(scr, f, sd, sec, replay, callT) {
   const b = f.b, boxed = b.scene !== 'card'; if (boxed) scoreBox(scr, b, sd);
   const line = callLine(callText(b.call, sd), sec, callT, b);
-  if (line) { scr.rect(0, 0, SW, 9, K); scr.rect(0, 9, SW, 1, S); centred(scr, line, 2, W); }
+  if (line) { scr.rect(0, 0, SW, SAFE_Y + 7, K); scr.rect(0, SAFE_Y + 7, SW, 1, S); centred(scr, line, SAFE_Y, W); }
   const tag = (replay || b.replay ? t('tv.replay') : t('tv.live')).toUpperCase(), rp = replay || b.replay;
-  const ty = boxed ? BOX_Y - 9 : SH - 10; scr.rect(BOX_X, ty, textWidth(tag) + (rp ? 6 : 11), 9, K); scr.text(tag, BOX_X + (rp ? 3 : 8), ty + 2, W);
+  const ty = boxed ? BOX_Y - 9 : SH - SAFE_Y - 7; scr.rect(BOX_X, ty, textWidth(tag) + (rp ? 6 : 11), 9, K); scr.text(tag, BOX_X + (rp ? 3 : 8), ty + 2, W);
   if (!rp && wave(sec, 4, 0) > -0.5) scr.disc(BOX_X + 4, ty + 4, 1, W);
 }
 // the announcers at their desk, the field behind them bright and washed out, the players still to be made out

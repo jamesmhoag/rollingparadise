@@ -3,7 +3,7 @@
 // its game is over (commercials, the Paradise Sports open, the desk, the game's replays, then the day's highlights and
 // the legacy reel round and round, the anchors between), and the legacy montage a studio show comes back from its
 // commercials on. The moments, the story and the legacy are sport/highlights.js; this is the pictures.
-import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, screen } from '../pix.js';
+import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { commercial, studioSet, studioWall, centred, packingChannel, bigHead, crowdHead } from './packing.js';
 import { globallChannel, cutTo } from './globall.js';
 import { kickballChannel } from './kickball.js';
@@ -198,12 +198,12 @@ function closeUp(scr, ch, ts, corner, zoom) {
 // the marks over a replay: at speed, the broadcast's own (each sport's channel marks it Replay); close up, Slow mo at
 // the top and the moment's name along the bottom. tag: whose show it came from (Legacy, the sport), top left
 function marks(scr, sec, slow, label, tag) {
-  if (tag) { const tw = textWidth(tag) + 6; scr.rect(2, 2, tw, 9, W); scr.text(tag, 5, 4, K); }
+  if (tag) { const tw = textWidth(tag) + 6; scr.rect(SAFE_X - 3, SAFE_Y - 2, tw, 9, W); scr.text(tag, SAFE_X, SAFE_Y, K); } // (inside the safe area, BC-23)
   if (!slow) return;
   // (slowed: a strip along the bottom, Slow mo in it, blinking, then what the moment was)
   const r = up(t('tv.hl.slowmo')), w = textWidth(r) + 6;
-  scr.rect(0, 107, SW, 13, K); scr.rect(0, 107, SW, 1, E); scr.rect(2, 109, w, 9, Math.floor(sec * 2) % 2 ? H : W); scr.text(r, 5, 111, K);
-  if (label) scr.text(label.slice(0, 36 - r.length), w + 6, 111, W);
+  const y = SH - SAFE_Y - 7; scr.rect(0, y - 4, SW, SH - y + 4, K); scr.rect(0, y - 4, SW, 1, E); scr.rect(SAFE_X - 3, y - 2, w, 9, Math.floor(sec * 2) % 2 ? H : W); scr.text(r, SAFE_X, y, K);
+  if (label) scr.text(label.slice(0, Math.floor((SW - SAFE_X * 2 - w - 4) / 4)), SAFE_X - 3 + w + 4, y, W);
 }
 // A moment as a segment of a show: { kind: 'clip', dur, draw(scr, into, sec) }. tag: a mark top left (Legacy, Today).
 export function clipSeg(ch, m, label, tag = null) {
@@ -277,11 +277,11 @@ function opener(scr, k, sec, sport, what) {
   if (k > 0.35) { centred(scr, up(sport), 72, H); centred(scr, up(what), 82, E); }
 }
 // a two-line strip along the bottom of the desk shot (a first line too long for the strip runs on into the second)
-const LINE = 37;
+const LINE = 36; // (a strip's line: inside the safe area, BC-23)
 export function wrap(s, n = LINE) { const words = up(s).split(' '), out = ['']; for (const w of words) { const l = out.at(-1); if (l && (l + ' ' + w).length > n) out.push(w); else out[out.length - 1] = l ? `${l} ${w}` : w; } return out; }
 function strip(scr, a, b) {
   const [a1, a2] = wrap(a), lines = a2 ? [a1, a2] : [a1, b ? up(b) : ''];
-  scr.rect(0, 100, SW, 20, K); scr.rect(0, 100, SW, 1, E); scr.rect(0, 101, 4, 19, W); scr.text(lines[0].slice(0, LINE + 1), 7, 104, W); if (lines[1]) scr.text(lines[1].slice(0, LINE + 1), 7, 112, a2 ? W : H);
+  const y = SH - SAFE_Y - 15; scr.rect(0, y - 4, SW, SH - y + 4, K); scr.rect(0, y - 4, SW, 1, E); scr.rect(SAFE_X - 4, y - 3, 2, 17, W); scr.text(lines[0].slice(0, LINE + 1), SAFE_X + 1, y, W); if (lines[1]) scr.text(lines[1].slice(0, LINE + 1), SAFE_X + 1, y + 8, a2 ? W : H);
 }
 // The desk: the studio wall, the show's screen between the two (the score, or the sport), the anchors talking with
 // their hands, and what they are saying along the bottom
@@ -450,7 +450,7 @@ function titleCard(scr, k, sec, a, b) {
   scr.fill(K); for (let i = 0; i < 6; i++) scr.rect(0, 30 + i * 10, Math.round(SW * Math.min(1, k * 3 + i * 0.1)), 4, i % 2 ? S : M);
   scr.rect(0, 46, SW, 26, K); scr.rect(0, 46, SW, 1, W); scr.rect(0, 71, SW, 1, W);
   scr.text(up(a), Math.round((SW - textWidth(up(a), 2)) / 2), 49, W, 2); if (b) centred(scr, up(b), 64, H);
-  scr.text(up(t('tv.bug')), 4, 110, E);
+  scr.text(up(t('tv.bug')), SAFE_X, SH - SAFE_Y - 6, E);
 }
 
 // ---------- a show of segments, round and round from a point ----------
@@ -492,8 +492,8 @@ export function legacyMontage(sport, n = 4) {
       x.frame ||= framer(x.ch, x.e.m, x.r); closeUp(scr, x.ch, ts, x.frame.at(ts), x.frame.zoom);
       // (the cut: a white flash and a band of the network's stripes across)
       if (k < 0.08) scr.fill(i % 2 ? H : W);
-      scr.rect(0, 0, SW, 9, K); scr.text(up(t('tv.hl.legacy')), 3, 2, W); scr.rect(0, 9, Math.round(SW * k), 1, W);
-      scr.rect(0, 108, SW, 12, K); scr.text(x.label.slice(0, 38), 4, 111, H);
+      scr.rect(0, 0, SW, SAFE_Y + 7, K); scr.text(up(t('tv.hl.legacy')), SAFE_X, SAFE_Y, W); scr.rect(0, SAFE_Y + 7, Math.round(SW * k), 1, W);
+      const ly = SH - SAFE_Y - 6; scr.rect(0, ly - 3, SW, SH - ly + 3, K); scr.text(x.label.slice(0, Math.floor((SW - SAFE_X * 2) / 4)), SAFE_X, ly, H);
     },
   };
 }
@@ -696,7 +696,7 @@ export function fanShot(scr, sec, w) {
     bigHead(scr, x, y + 2, animal, 4, shake >= 0 ? 1 : -1);
   });
   if (w.mood === 'jeer') { const b = up(t('tv.cut.boo')); scr.rect(4, 4, textWidth(b, 2) + 6, 14, K); scr.text(b, 7 + Math.round(Math.sin(sec * 9)), 6, W, 2); }
-  const tag = up(t('tv.live')); scr.rect(SW - textWidth(tag) - 8, 4, textWidth(tag) + 6, 9, K); scr.text(tag, SW - textWidth(tag) - 5, 6, W);
+  const tag = up(t('tv.live')); scr.rect(SW - SAFE_X - textWidth(tag) - 3, SAFE_Y - 2, textWidth(tag) + 6, 9, K); scr.text(tag, SW - SAFE_X - textWidth(tag), SAFE_Y, W);
 }
 // A live game's channel with its cutaways laid over it (the game's own clock runs on under them)
 export function withCutaways(ch, sport, names = null, rec = null) {

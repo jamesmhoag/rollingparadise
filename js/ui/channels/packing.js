@@ -2,7 +2,7 @@
 // 160 × 120. Layers back to front: the back crowd under the lights, the announcers' desk, the mat with the packers and
 // the referee, the front of the platform, the front crowd, and the sportscast overlay along the bottom.
 // Everything here is a function of the moment, so the same second always draws the same picture.
-import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth, screen } from '../pix.js';
+import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, unplace, BUILDS } from '../athlete.js';
 import { head3, roundHeight } from '../heads3d.js';
 import { frame, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDER } from '../../sport/packing.js';
@@ -759,13 +759,14 @@ export const hasPose = (key) => !!PAIRS[key];
 export const upright = (key) => [PAIRS[key]?.a?.[0], PAIRS[key]?.d?.[0]].some((f) => ['up', 'shake', 'uparm', 'stagger', 'slump', 'flexFront', 'flexBack'].includes(f));
 // (for the lab and the checks: a head's pixels, facing right)
 export const headPixels = (animal, scale = 1) => pixelsOf(animal, scale);
-export const centred = (scr, str, y, c) => scr.text(str, Math.round((SW - textWidth(str)) / 2), y, c);
+// (centred, and cut to the safe area's width: a line too long for it loses its end, BC-23)
+export const centred = (scr, str, y, c) => { let s = String(str); while (s.length > 1 && textWidth(s) > SW - SAFE_X * 2) s = s.slice(0, -1); return scr.text(s, Math.round((SW - textWidth(s)) / 2), y, c); };
 // the status bar: each packer's name at their edge of the screen (a little in from it), their scores inward beside the
 // round and clock in the middle, brighter than the names; under it the play-by-play, centred (before the match, it
 // turns over to their lifetime records)
 function overlay(scr, f, who, sec, replay) {
-  const b = f.b, y = 105; scr.rect(0, y, SW, SH - y, K); scr.rect(0, y, SW, 1, E); scr.rect(0, y - 1, SW, 1, S); // (up off the bottom edge: the glass's curve trims it)
-  const flash = b.kind === 'react' && b.pts && f.k < 0.6 && wave(sec, 18, 0) > 0, mid = b.scene === 'final' ? t('tv.final') : `${t('tv.round', { n: b.r + 1 })} ${clockText(f.clock)}`, half = Math.ceil(textWidth(mid) / 2) + 4, EDGE = 4;
+  const b = f.b, y = SH - SAFE_Y - 14; scr.rect(0, y, SW, SH - y, K); scr.rect(0, y, SW, 1, E); scr.rect(0, y - 1, SW, 1, S); // (its words inside the safe area, BC-23)
+  const flash = b.kind === 'react' && b.pts && f.k < 0.6 && wave(sec, 18, 0) > 0, mid = b.scene === 'final' ? t('tv.final') : `${t('tv.round', { n: b.r + 1 })} ${clockText(f.clock)}`, half = Math.ceil(textWidth(mid) / 2) + 4, EDGE = SAFE_X;
   for (const i of [0, 1]) {
     const sc = String(b.score[i]), boxW = textWidth(sc) + 4, lit = flash && b.w === i, bx = i ? MID + half : MID - half - boxW;
     scr.rect(bx, y + 1, boxW, 5, lit ? E : W); scr.text(sc, bx + 2, y + 1, lit ? W : K); // (the score: dark on light, the brightest thing on the bar)
@@ -775,10 +776,10 @@ function overlay(scr, f, who, sec, replay) {
   centred(scr, mid, y + 1, W);
   const pre = b.scene === 'pre' && Math.floor(sec / 3) % 2 === 1;
   const line = (pre ? t('tv.call.records', { name: short(who.names[0]), rec: rec(who.records[0]), name2: short(who.names[1]), rec2: rec(who.records[1]) }) : callText(b.call, who)).toUpperCase();
-  const max = Math.floor((SW - 4) / 4); centred(scr, line.length > max ? line.slice(0, max - 1) + '.' : line, y + 7, pre ? H : W);
+  const max = Math.floor((SW - SAFE_X * 2) / 4); centred(scr, line.length > max ? line.slice(0, max - 1) + '.' : line, y + 7, pre ? H : W);
   // live
-  if (replay) { const r = t('tv.replay').toUpperCase(); scr.text(r, SW - 4 - textWidth(r), 5, W); return; }
-  if (wave(sec, 4, 0) > -0.5) scr.disc(SW - 26, 7, 1, W); scr.text(t('tv.live'), SW - 22, 5, W);
+  if (replay) { const r = t('tv.replay').toUpperCase(); scr.text(r, SW - SAFE_X - textWidth(r), SAFE_Y, W); return; }
+  const lv = t('tv.live').toUpperCase(), lx = SW - SAFE_X - textWidth(lv); if (wave(sec, 4, 0) > -0.5) scr.disc(lx - 4, SAFE_Y + 2, 1, W); scr.text(lv, lx, SAFE_Y, W);
 }
 // before the match: the title over the mat, the two packers, their animals, lifetime records and streaks (W3: three
 // straight wins, L2: two straight losses)
@@ -1036,6 +1037,6 @@ export function studioChannel(seed) {
   };
   const show = studioShow(rng, ({ add, adBreak, talk }) => {
     for (let c = 0; c < 6; c++) { fill(3); for (const x of reel.splice(0, 3)) add(x); talk(); adBreak(); talk(); fill(2); for (const x of reel.splice(0, 2)) add(x); }
-  }, (scr) => { const h = t('tv.highlights').toUpperCase(); scr.rect(0, 0, textWidth(h) + 6, 9, K); scr.text(h, 3, 2, W); }, (scr, into, sec, line, shot) => studio(scr, into, sec, cast, line, shot));
+  }, (scr) => { const h = t('tv.highlights').toUpperCase(); scr.rect(0, 0, SAFE_X + textWidth(h) + 3, SAFE_Y + 7, K); scr.text(h, SAFE_X, SAFE_Y, W); }, (scr, into, sec, line, shot) => studio(scr, into, sec, cast, line, shot));
   return { ...show, cast };
 }

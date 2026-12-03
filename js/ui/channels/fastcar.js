@@ -3,7 +3,7 @@
 // and start line, the pit lane and garages, walls, grandstands full of crowd, billboards and a bridge carrying the
 // House's ads, trees, the starter's stand and its flags; the cars, open-wheelers in their liveries. Over it the
 // broadcast's overlay: the status bar, the running order and the track map. Everything is a function of the moment.
-import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, figure, place, snap, HB, EB, FB, KB, FF, KF, HF } from '../pix.js';
+import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, figure, place, snap, HB, EB, FB, KB, FF, KF, HF, SAFE_X, SAFE_Y } from '../pix.js';
 import { camera, poly, line3, onScreen, painter, outline, checker, dots, toView, project, text3, SUN, faceTone, shadowFill } from '../pix3d.js';
 import * as TR from '../../sport/track.js';
 import { carsAt, orderAt, movesAt, frame, shotAt, callAt, gapAt, lapOf, standings, CLEAR_SECS } from '../../sport/fastcar-broadcast.js';
@@ -15,7 +15,7 @@ import { RNG } from '../../util.js';
 import { t } from '../../text.js';
 
 let FAR = 70; // nothing further than this is drawn (further from the blimp, high over the whole circuit: scene())
-const MAP = { x: 113, y: 64, w: 47, h: 28 }; // (the track map's box, over the running order: see the overlay)
+const MAP = { x: 113, y: 120 - 5 - 28 - 28, w: 47, h: 28 }; // (the track map's box, its bottom on the running order's top: ORDER, BC-23)
 export const SHOW_MAP = false; // (the map from above: off for now, more of the picture shown instead; kept for later)
 const wp = (p, lat, y = 0) => { const a = TR.at(p, lat); return [a.x, y, -a.z]; }; // (the track's z runs the other way to the world's)
 const fwdOf = (h) => [Math.cos(h), 0, -Math.sin(h)], rightOf = (h) => [Math.sin(h), 0, Math.cos(h)];
@@ -1048,30 +1048,31 @@ const lapTime = (x) => x.toFixed(3);
 // The status bar: two lines along the bottom. In the race and qualifying it is short (BAR_W), beside the running order
 // and the map, which come down to the bottom right corner, so the overlay covers as little of the picture as it can: a
 // line too long for it runs across as a ticker.
-const BAR_W = 93; // (the running order beside it wide enough for every name in full, and a move's arrow)
+const BAR_W = 93, BAR_Y = SH - SAFE_Y - 12; // (the running order beside it wide enough for every name in full, and a move's arrow)
 // The play-by-play line (the ticker) on top, the lap, the leader and the gap under it.
 function bar(scr, left, mid, right, line, lineCol = W, blink = false, sec = 0, w = SW) {
-  const y = 108, ty = y + 2, ly = y + 7; scr.rect(0, y, w, 12, K); scr.rect(0, y, w, 1, E); scr.rect(0, y + 1, w, 1, S);
-  scr.text(left, 2, ly, W); if (mid) scr.text(mid, Math.round((w - textWidth(mid)) / 2), ly, W);
-  if (right && (!blink || wave(sec, 6) > -0.3)) scr.text(right, w - 2 - textWidth(right), ly, H);
-  if (textWidth(line) <= w - 4) return w === SW ? centred(scr, line, ty, lineCol) : scr.text(line, 2, ty, lineCol);
-  // (the ticker: the line runs right to left, round again after a gap, clipped to the bar)
-  const run = textWidth(line) + 24, x0 = 2 - Math.floor((sec * 22) % run), clip = scr.px.slice(ty * SW, (ty + 5) * SW);
+  // (its words inside the safe area, BC-23: the bar runs on to the edges, what is written on it keeps clear of them)
+  const y = BAR_Y, ty = y + 2, ly = y + 7, R = w === SW ? SW - SAFE_X : w - 2; scr.rect(0, y, w, SH - y, K); scr.rect(0, y, w, 1, E); scr.rect(0, y + 1, w, 1, S);
+  scr.text(left, SAFE_X, ly, W); if (mid) scr.text(mid, Math.round((w - textWidth(mid)) / 2), ly, W);
+  if (right && (!blink || wave(sec, 6) > -0.3)) scr.text(right, R - textWidth(right), ly, H);
+  if (textWidth(line) <= R - SAFE_X) return w === SW ? centred(scr, line, ty, lineCol) : scr.text(line, SAFE_X, ty, lineCol);
+  // (the ticker: the line runs right to left, round again after a gap, clipped to the bar inside the safe area)
+  const run = textWidth(line) + 24, x0 = SAFE_X - Math.floor((sec * 22) % run), clip = scr.px.slice(ty * SW, (ty + 5) * SW);
   scr.text(line, x0, ty, lineCol); scr.text(line, x0 + run, ty, lineCol);
-  for (let yy = ty; yy < ty + 5; yy++) for (let x = w; x < SW; x++) scr.px[yy * SW + x] = clip[(yy - ty) * SW + x];
-  for (let yy = ty; yy < ty + 5; yy++) for (let x = 0; x < 2; x++) scr.px[yy * SW + x] = K;
+  for (let yy = ty; yy < ty + 5; yy++) for (let x = R; x < SW; x++) scr.px[yy * SW + x] = x < w ? K : clip[(yy - ty) * SW + x];
+  for (let yy = ty; yy < ty + 5; yy++) for (let x = 0; x < SAFE_X; x++) scr.px[yy * SW + x] = K;
 }
 // The race's state, up top between the bug and LIVE when it is not plain racing: the caution (flashing, a yellow
 // flag's stripes either side), the last lap (a white flag), the chequered flag
 function stateTag(scr, state, sec) {
   if (!state) return;
   const word = t(`tv.fc.state.${state}`).toUpperCase(), w = textWidth(word) + 16, x = Math.round((SW - w) / 2), on = state !== 'caution' || wave(sec, 5) > -0.4;
-  scr.rect(x, 0, w, 9, K); scr.rect(x, 8, w, 1, state === 'caution' ? (on ? W : E) : H);
-  for (const fx of [x + 2, x + w - 7]) for (let yy = 0; yy < 5; yy++) for (let xx = 0; xx < 5; xx++) scr.set(fx + xx, 2 + yy, state === 'caution' ? ((xx + yy) % 3 === 0 ? K : on ? W : H) : state === 'final' ? W : ((xx >> 1) + (yy >> 1)) % 2 ? K : W);
-  if (on) scr.text(word, x + 8, 2, W);
+  const y0 = SAFE_Y - 2; scr.rect(x, 0, w, y0 + 9, K); scr.rect(x, y0 + 8, w, 1, state === 'caution' ? (on ? W : E) : H);
+  for (const fx of [x + 2, x + w - 7]) for (let yy = 0; yy < 5; yy++) for (let xx = 0; xx < 5; xx++) scr.set(fx + xx, y0 + 2 + yy, state === 'caution' ? ((xx + yy) % 3 === 0 ? K : on ? W : H) : state === 'final' ? W : ((xx >> 1) + (yy >> 1)) % 2 ? K : W);
+  if (on) scr.text(word, x + 8, y0 + 2, W);
 }
 // the running order in the bottom right corner: four at a time, turning over; rows: [pos label, driver, mark]
-const ORDER = { x: BAR_W, y: 92 };
+const ORDER = { x: BAR_W, y: SH - SAFE_Y - 28 }; // (four rows, the last inside the safe area)
 // gained a place: a triangle pointing up, in the lightest tone; lost one: pointing down, a tone darker
 function arrow(scr, x, y, dir) {
   const art = dir > 0 ? ['..x..', '.xxx.', 'xxxxx'] : ['xxxxx', '.xxx.', '..x..'], col = dir > 0 ? W : H;
@@ -1085,8 +1086,8 @@ function orderBox(scr, rows, sec, every = 2.6) {
     const yy = y + 4 + k * 6, nm = nameOf(dr), mv = rows[pg * 4 + k][3] || 0;
     scr.text(pos, x + 2, yy, mk === 'out' ? M : W); scr.text(pad2(DRIVERS[dr].num), x + 16, yy, mk === 'out' ? M : H); scr.text(nm, x + 26, yy, mk === 'out' ? M : W);
     if (mv) arrow(scr, x + 10, yy, mv); // (up or down a place: until its next challenge leaves it where it is)
-    if (mk === 'fin') { for (let a = 0; a < 3; a++) for (let b2 = 0; b2 < 4; b2++) scr.set(SW - 4 + a, yy + b2, (a + b2) % 2 ? K : W); } // (taken the chequered flag)
-    else if (mk) scr.text(mk === 'pit' ? 'P' : mk === 'wait' ? '-' : 'X', SW - 4, yy, E);
+    if (mk === 'fin') { for (let a = 0; a < 3; a++) for (let b2 = 0; b2 < 4; b2++) scr.set(SW - SAFE_X - 3 + a, yy + b2, (a + b2) % 2 ? K : W); } // (taken the chequered flag)
+    else if (mk) scr.text(mk === 'pit' ? 'P' : mk === 'wait' ? '-' : 'X', SW - SAFE_X - 3, yy, E);
   });
 }
 // The pit clocks, over the bar on the left: each car in the pits (the two nearest the front), its number and how long
@@ -1094,8 +1095,8 @@ function orderBox(scr, rows, sec, every = 2.6) {
 function pitClocks(scr, r, bf, drOf, order) {
   const bs = beatSecs(), stops = stopsOf(r), now = stops.filter((x) => bf >= x.b0 && bf <= x.b1 + 2.5 / bs).sort((a, c) => order.indexOf(a.car) - order.indexOf(c.car)).slice(0, 2);
   now.forEach((x, k) => {
-    const y = 100 - k * 8, secs2 = (Math.min(bf, x.b1) - x.b0) * bs, done2 = bf > x.b1, txt = `${DRIVERS[drOf(x.car)].num}`, tm = `${secs2.toFixed(1)}S`;
-    scr.rect(0, y, 46, 8, K); scr.rect(0, y, 2, 8, done2 ? W : E); scr.text('PIT', 4, y + 2, E); scr.text(txt, 17, y + 2, W); scr.text(tm, 44 - textWidth(tm), y + 2, done2 ? W : H);
+    const y = BAR_Y - 10 - k * 8, secs2 = (Math.min(bf, x.b1) - x.b0) * bs, done2 = bf > x.b1, txt = `${DRIVERS[drOf(x.car)].num}`, tm = `${secs2.toFixed(1)}S`;
+    scr.rect(0, y, SAFE_X + 44, 8, K); scr.rect(SAFE_X - 4, y, 2, 8, done2 ? W : E); scr.text('PIT', SAFE_X, y + 2, E); scr.text(txt, SAFE_X + 13, y + 2, W); scr.text(tm, SAFE_X + 42 - textWidth(tm), y + 2, done2 ? W : H);
   });
 }
 // the beat each car took its chequered flag (Infinity: not yet, or never)
@@ -1137,12 +1138,13 @@ function trackMap(scr, cars, lead, caution, sec) {
 let BUG_W = 0;
 const bugW = () => BUG_W ||= Math.max(textWidth(t('tuner.fastcar').toUpperCase()), ...TR.CIRCUIT.flatMap((id) => [t('tv.fc.race', { track: t(`tv.fc.track.${id}`) }), t('tv.fc.replayOf', { track: t(`tv.fc.track.${id}`) })].map((x) => textWidth(x.toUpperCase())))) + 5;
 export function bug(scr, sec, live = true, replay = false, name = null) {
+  // (inside the safe area, BC-23: the box runs on to the corner, its words clear of the glass's edge)
   const b = (name ?? t('tuner.fastcar')).toUpperCase();
-  if (name != null) { scr.rect(0, 0, textWidth(b) + 5, 8, K); scr.text(b, 2, 1, W); }
-  else { const w = bugW(), race = (replay ? t('tv.fc.replayOf', { track: t(`tv.fc.track.${TR.TRACK.id}`) }) : t('tv.fc.race', { track: t(`tv.fc.track.${TR.TRACK.id}`) })).toUpperCase();
-    scr.rect(0, 0, w, 8, K); scr.text(b, 2, 1, W); scr.rect(0, 8, w, 7, S); scr.rect(0, 14, w, 1, K); scr.rect(w - 1, 8, 1, 7, K); scr.text(race, 2, 9, H); }
-  if (live) { const l = t('tv.live').toUpperCase(); scr.rect(SW - 26, 0, 26, 8, K); if (wave(sec, 4) > -0.5) scr.disc(SW - 22, 4, 1, W); scr.text(l, SW - 18, 2, W); }
-  if (replay) { const l = t('tv.replay').toUpperCase(), w = textWidth(l) + 5; scr.rect(SW - w, 0, w, 8, W); scr.text(l, SW - w + 3, 1, K); }
+  if (name != null) { scr.rect(0, 0, SAFE_X + textWidth(b) + 3, SAFE_Y + 7, K); scr.text(b, SAFE_X, SAFE_Y, W); }
+  else { const w = SAFE_X - 2 + bugW(), race = (replay ? t('tv.fc.replayOf', { track: t(`tv.fc.track.${TR.TRACK.id}`) }) : t('tv.fc.race', { track: t(`tv.fc.track.${TR.TRACK.id}`) })).toUpperCase();
+    scr.rect(0, 0, w, SAFE_Y + 7, K); scr.text(b, SAFE_X, SAFE_Y, W); scr.rect(0, SAFE_Y + 7, w, 7, S); scr.rect(0, SAFE_Y + 13, w, 1, K); scr.rect(w - 1, SAFE_Y + 7, 1, 7, K); scr.text(race, SAFE_X, SAFE_Y + 8, H); }
+  if (live) { const l = t('tv.live').toUpperCase(), lx = SW - SAFE_X - textWidth(l); scr.rect(lx - 8, 0, SW - lx + 8, SAFE_Y + 7, K); if (wave(sec, 4) > -0.5) scr.disc(lx - 4, SAFE_Y + 2, 1, W); scr.text(l, lx, SAFE_Y, W); }
+  if (replay) { const l = t('tv.replay').toUpperCase(), lx = SW - SAFE_X - textWidth(l); scr.rect(lx - 3, 0, SW - lx + 3, SAFE_Y + 7, W); scr.text(l, lx, SAFE_Y, K); }
 }
 // a card over the picture: a title and lines
 function card(scr, title, lines, cols = 1) {
@@ -1336,7 +1338,7 @@ function qualiTower(scr, q, done, who, run, sec) {
   scr.rect(x, y, w, SH - y, K); scr.rect(x, y, w, 1, E); scr.rect(x, y, 1, SH - y, E);
   for (let i = 0; i < pages; i++) scr.set(x + 3 + i * 3, y + 2, i === pg ? W : M);
   rows.forEach(([pos, dr, tm, live], k) => {
-    const yy = y + 4 + k * 6, tx2 = SW - 2 - textWidth(tm), nm = nameOf(dr);
+    const yy = y + 4 + k * 6, tx2 = SW - SAFE_X - textWidth(tm), nm = nameOf(dr);
     if (live) scr.rect(x + 1, yy - 1, w - 1, 6, S);
     scr.text(pos, x + 2, yy, W); scr.text(pad2(DRIVERS[dr].num), x + 11, yy, H);
     let shown = nm; while (shown.length && x + 21 + textWidth(shown) > tx2 - 2) shown = shown.slice(0, -1); scr.text(shown, x + 21, yy, live ? W : H);

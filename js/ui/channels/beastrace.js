@@ -3,7 +3,7 @@
 // the dirt oval with its rails, poles and wire, the infield with its lake and tote board, the grandstand and its
 // spires, the gate; the runners, each a steed of its kind with its jockey up (ui/steed.js). Over it the broadcast's
 // overlay: the bar, the call and the running order. Everything is a function of the moment.
-import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth } from '../pix.js';
+import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { camera, poly, line3, onScreen, painter, outline, text3, shadowFill, dither } from '../pix3d.js';
 import * as CO from '../../sport/course.js';
 import { runnersAt, orderAt, leaderAt, frame, shotAt, callAt, clockAt, fractionAt, toRun, tripAt, XFADE } from '../../sport/beastrace-broadcast.js';
@@ -159,33 +159,37 @@ const lerp3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 // the bug: LIVE or REPLAY as FastCar's; PHOTO and INQUIRY blinking, OFFICIAL and PADDOCK steady, in its place
 function bug(scr, sec, mode = 'live') {
   fcBug(scr, sec, mode === 'live', mode === 'replay', t('tuner.beast')); if (mode === 'live' || mode === 'replay' || !mode) return;
-  const l = up(t(`tv.br.bug.${mode}`)), w = textWidth(l) + 5, on = mode === 'official' || mode === 'paddock' || wave(sec, 6) > -0.2; scr.rect(SW - w, 0, w, 8, on ? W : K); scr.text(l, SW - w + 3, 1, on ? K : W);
+  const l = up(t(`tv.br.bug.${mode}`)), lx = SW - SAFE_X - textWidth(l), on = mode === 'official' || mode === 'paddock' || wave(sec, 6) > -0.2; scr.rect(lx - 3, 0, SW - lx + 3, SAFE_Y + 7, on ? W : K); scr.text(l, lx, SAFE_Y, on ? K : W);
 }
 // the running order along the bottom: every saddle-cloth number in the order they run, leader on the left, a gap in
 // the row where the field has a gap of three lengths or more (hold: the first three, lit, after the wire). Up to
 // fourteen a square each with room round it; a bigger field (to twenty) packs them edge to edge, a gap shown as a
 // bright tick between two squares.
+const ORDER_Y = SH - SAFE_Y - 8; // (the running order's squares: their numbers clear of the bottom, BC-23)
 function orderRow(scr, who, order, gaps = [], hold = 0, mark = -1) {
-  scr.rect(0, 111, SW, 9, K); const wide = order.length <= 14, cw = wide ? 11 : 8; let x = wide ? 2 : 0;
+  // (inside the safe area, BC-23: the row's squares fit between its sides, the numbers clear of the bottom)
+  const y = ORDER_Y, room = SW - SAFE_X * 2, wide = order.length * 11 + 12 <= room, cw = wide ? 11 : Math.min(8, Math.floor(room / Math.max(1, order.length))); let x = SAFE_X;
+  scr.rect(0, y - 1, SW, SH - y + 1, K);
   order.forEach((i, k) => {
-    if (k && gaps[k]) { if (wide) x += 2; else scr.rect(x - 1, 112, 1, 7, W); }
+    if (k && gaps[k]) { if (wide) x += 2; else scr.rect(x - 1, y, 1, 7, W); }
     const info = who.runners[i], bg = TONES[info.silks?.body] ?? W, fg = bg === W || bg === H ? K : W, s = String(info.num), lit = hold && k < hold;
-    scr.rect(x, 112, cw - 1, 7, hold && !lit ? S : bg === K ? S : bg); scr.text(s, x + Math.round((cw - 1 - textWidth(s)) / 2), 113, hold && !lit ? M : fg); if (lit || i === mark) scr.rect(x, 119, cw - 1, 1, W);
+    scr.rect(x, y, cw - 1, 7, hold && !lit ? S : bg === K ? S : bg); scr.text(s, x + Math.round((cw - 1 - textWidth(s)) / 2), y + 1, hold && !lit ? M : fg); if (lit || i === mark) scr.rect(x, y + 7, cw - 1, 1, W);
     x += cw;
   });
 }
 // the bar above it: the leader and its lead, the clock, the fraction or the distance to run; under them the call
 function bar(scr, left, right, line, sec, lineCol = W) {
-  const y = 97; scr.rect(0, y, SW, 14, K); scr.rect(0, y, SW, 1, E);
-  scr.text(left, 2, y + 2, W); if (right) scr.text(right, SW - 2 - textWidth(right), y + 2, H);
-  if (textWidth(line) <= SW - 4) return scr.text(line, 2, y + 8, lineCol);
-  const run = textWidth(line) + 24, x0 = 2 - Math.floor((sec * 26) % run); scr.text(line, x0, y + 8, lineCol); scr.text(line, x0 + run, y + 8, lineCol); // (a ticker when it is longer than the bar)
+  const y = ORDER_Y - 15; scr.rect(0, y, SW, 14, K); scr.rect(0, y, SW, 1, E);
+  scr.text(left, SAFE_X, y + 2, W); if (right) scr.text(right, SW - SAFE_X - textWidth(right), y + 2, H);
+  if (textWidth(line) <= SW - SAFE_X * 2) return scr.text(line, SAFE_X, y + 8, lineCol);
+  const run = textWidth(line) + 24, x0 = SAFE_X - Math.floor((sec * 26) % run); scr.text(line, x0, y + 8, lineCol); scr.text(line, x0 + run, y + 8, lineCol); // (a ticker when it is longer than the bar)
+  for (let yy = y + 8; yy < y + 13; yy++) for (let x = 0; x < SW; x++) if (x < SAFE_X || x >= SW - SAFE_X) scr.px[yy * SW + x] = K; // (clipped to the safe area)
 }
 // The track from above, in the corner of the picture over the running order: the oval, the wire, and a dot for every
 // runner (the leader a bigger, brighter one), so where the whole field is can be seen while the camera is on the front
 // of it. xs: the runners (as runnersAt gives them); lead: the leader.
 // (bottom left, see-through: no box, the picture shows round the oval; scaled up so the dots in a bunch stand apart)
-const MAP = { x: 2, y: 50, w: 92, h: 46 };
+const MAP = { x: SAFE_X - 2, y: 120 - 5 - 8 - 15 - 48, w: 92, h: 46 }; // (over the bar: ORDER_Y, BC-23)
 function trackMap(scr, xs, lead) {
   const G = geo(), X = G.hw + G.far + 1, Z = G.far + 1, k = Math.min((MAP.w - 4) / (2 * X), (MAP.h - 4) / (2 * Z)), cx = MAP.x + MAP.w / 2, cy = MAP.y + MAP.h / 2;
   const pt = (a) => [Math.round(cx + a.x * k), Math.round(cy - a.z * k)];

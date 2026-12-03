@@ -374,7 +374,7 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   ok(steals.length > 0 && steals.every((b) => b.cheer === 1 - b.e.s0.team), 'GB-34 the crowd is up for a steal (the home end cheering, or jeering the visitors\')');
   // GB-16: the match display in the top left, LIVE in the top right; the period by the clock
   const ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H), mid = B.find((b) => b.kind === 'run' && b.ph === 1); ch.draw(scr, mid.t + 0.1);
-  ok(scr.px[3 * TV_W + 3] === 3 && scr.px[3 * TV_W + TV_W - 4] === 3 && scr.px[60 * TV_W + 3] !== 3, 'GB-16 the match display top left, LIVE top right');
+  ok(scr.px[4 * TV_W + 4] === 3 && scr.px[4 * TV_W + TV_W - 4] === 3 && scr.px[60 * TV_W + 3] !== 3, 'GB-16 the match display top left, LIVE top right');
   ok(['0', '1', '2', '3'].every((p) => named(`tv.gl.period.${p}`)), 'GB-16 each period has its name by the clock'); }
 // GB-24 … GB-28: how the 22 move on the stadium camera, over a whole match (one with a man sent off)
 { let seed = 1, m = null; for (; seed < 400; seed++) { m = G.simulate(seed); if (m.off.some((o) => o.length)) break; }

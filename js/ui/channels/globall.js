@@ -6,7 +6,7 @@
 // somewhere else in the ground. Everyone is one of the twelve animals, and an athlete (ui/athlete.js).
 // Everything here is a function of the moment, so the same second always draws the same picture.
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
-import { W, E, S, K, H, M, HEAD, NECK, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen } from '../pix.js';
+import { W, E, S, K, H, M, HEAD, NECK, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
 import { camera, onScreen, line3, line3 as draw3, poly, shadowFill } from '../pix3d.js';
@@ -1383,7 +1383,7 @@ const clockOf = (b, f) => (b.ph > 3 ? t('tv.gl.pens') : `${t(`tv.gl.period.${b.p
 // a call as the screen shows it, for a few seconds after it is made: in capitals, cut to the screen's width; '' once it
 // has gone (Kickball's too)
 export function callLine(text, sec, callT, b) {
-  const line = String(text).toUpperCase(), max = Math.floor((SW - 6) / 4);
+  const line = String(text).toUpperCase(), max = Math.floor((SW - SAFE_X * 2) / 4);
   return line && sec - callT < 4 && b.scene !== 'ad' ? (line.length > max ? `${line.slice(0, max - 1)}.` : line) : '';
 }
 function bar(scr, f, sd, stop, sec, replay, callT) {
@@ -1393,22 +1393,25 @@ function bar(scr, f, sd, stop, sec, replay, callT) {
   let clk = fin ? t('tv.gl.ft') : ht ? t('tv.gl.ht') : clockOf(b, f);
   if (!fin && !ht && b.ph < 4 && f.clock >= GL.phaseLen(b.ph) - 60 && stop[b.ph]) clk += ` +${stop[b.ph]}`;
   const pens = b.ph > 3, marks = pens ? Math.max(5, ...(b.pens || [[], []]).map((p) => p.length)) : 0;
-  const w = Math.max(textWidth(top), textWidth(clk), pens ? 14 + marks * 5 : 0) + 6, x = 2, h = pens ? 30 : 17;
-  scr.tone(x + 1, 3, w, h, 1); scr.rect(x, 2, w, h, K); scr.rect(x, 2, w, 1, M); scr.rect(x, 10, w, 1, S);
-  scr.text(top, x + w - 3 - textWidth(top), 4, W);
-  scr.text(clk, x + w - 3 - textWidth(clk), 12, clk.includes('+') ? W : H);
+  // (the box's words inside the safe area, BC-23)
+  const w = Math.max(textWidth(top), textWidth(clk), pens ? 14 + marks * 5 : 0) + 6, x = SAFE_X - 3, y = SAFE_Y - 2, h = pens ? 30 : 17;
+  scr.tone(x + 1, y + 1, w, h, 1); scr.rect(x, y, w, h, K); scr.rect(x, y, w, 1, M); scr.rect(x, y + 8, w, 1, S);
+  scr.text(top, x + w - 3 - textWidth(top), y + 2, W);
+  scr.text(clk, x + w - 3 - textWidth(clk), y + 10, clk.includes('+') ? W : H);
   if (pens) for (const team of [0, 1]) {
-    const row = 20 + team * 6; scr.text(sd.c[team].code.slice(0, 1), x + 3, row, H);
+    const row = y + 18 + team * 6; scr.text(sd.c[team].code.slice(0, 1), x + 3, row, H);
     (b.pens?.[team] || []).forEach((g, i) => { const mx = x + 10 + i * 5; scr.rect(mx, row, 4, 4, g ? W : M); if (!g) scr.line(mx, row, mx + 3, row + 3, K); });
   }
   // the call along the bottom, for a few seconds after it is made
   const str = callLine(callText(b.call, sd), sec, callT, b);
-  if (str) { scr.tone(0, 109, SW, 11, 1); scr.rect(0, 111, SW, 9, K); scr.rect(0, 111, SW, 1, M); centred(scr, str, 113, W); }
+  const cy = SH - SAFE_Y - 6; if (str) { scr.tone(0, cy - 4, SW, SH - cy + 4, 1); scr.rect(0, cy - 2, SW, SH - cy + 2, K); scr.rect(0, cy - 2, SW, 1, M); centred(scr, str, cy, W); }
   // live (or a replay, in the highlights)
-  const tag = (replay ? t('tv.replay') : t('tv.live')).toUpperCase(), tw = textWidth(tag) + (replay ? 6 : 12), tx = SW - tw - 2;
-  scr.rect(tx, 2, tw, 9, K); if (!replay && wave(sec, 4, 0) > -0.5) scr.disc(tx + 4, 6, 1, W);
-  scr.text(tag, tx + (replay ? 3 : 9), 4, W);
+  const tag = (replay ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = replay ? 3 : 9, tx = SW - SAFE_X - textWidth(tag) - pad;
+  scr.rect(tx, SAFE_Y - 2, SW - tx, 9, K); if (!replay && wave(sec, 4, 0) > -0.5) scr.disc(tx + 4, SAFE_Y + 2, 1, W);
+  scr.text(tag, tx + pad, SAFE_Y, W);
 }
+// where a mark goes beside the REPLAY tag in the top corner (its box's left edge)
+const tagMark = (h) => SW - SAFE_X - textWidth(t('tv.replay').toUpperCase()) - 3 - 4 - (textWidth(h) + 6);
 export function card(scr, lines) {
   const w = Math.min(152, Math.max(...lines.map((l) => textWidth(l))) + 12), x = Math.round((SW - w) / 2), h = lines.length * 7 + 6, y = Math.round(62 - h / 2);
   scr.tone(x + 2, y + 2, w, h, 1); scr.rect(x, y, w, h, K); scr.rect(x, y, w, 1, W); scr.rect(x, y + 1, w, 1, M); scr.rect(x, y + h - 1, w, 1, E);
@@ -1526,9 +1529,9 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   const paint = (scr, sec, again, field = false, bare = false) => {
       const f = frame(bc, sec), { b, k } = f, view = VIEWS[b.scene];
       if (b.scene === 'slowmo') { // a goal again, slowed: cued to a moment before the shot, held there, then the ball on its way slowly, from a camera in the ground
-        paint(scr, b.from + Math.max(0, k * b.dur - b.hold) * b.speed, true, true); const h = t('tv.hl.slowmo').toUpperCase(), tw = textWidth(t('tv.replay')) + 6, x = SW - tw - textWidth(h) - 10; scr.rect(x, 2, textWidth(h) + 6, 9, K); scr.text(h, x + 3, 4, H); return;
+        paint(scr, b.from + Math.max(0, k * b.dur - b.hold) * b.speed, true, true); const h = t('tv.hl.slowmo').toUpperCase(), x = tagMark(h); scr.rect(x, SAFE_Y - 2, textWidth(h) + 6, 9, K); scr.text(h, x + 3, SAFE_Y, H); return;
       }
-      if (b.scene === 'recap') { paint(scr, b.from + k * b.dur, true); const h = t('tv.gl.thisMatch').toUpperCase(), tw = textWidth(t('tv.replay')) + 6, x = SW - tw - textWidth(h) - 10; scr.rect(x, 2, textWidth(h) + 6, 9, K); scr.text(h, x + 3, 4, H); return; }
+      if (b.scene === 'recap') { paint(scr, b.from + k * b.dur, true); const h = t('tv.gl.thisMatch').toUpperCase(), x = tagMark(h); scr.rect(x, SAFE_Y - 2, textWidth(h) + 6, 9, K); scr.text(h, x + 3, SAFE_Y, H); return; }
       if (b.scene === 'stats') { statsView(scr, b, k, sec, sd, cast.desk, m); return; }
       if (b.scene === 'update') { updateView(scr, b, k, sec, sd, LU, m); bar(scr, f, sd, m.stop, sec, false, Infinity); return; }
       if (b.scene === 'final' && b.wide && k * b.dur < b.wide) { // (PO-1: the stadium camera first, the winners running together)
@@ -1594,7 +1597,7 @@ export function globallStudio(seed) {
     return out;
   };
   const show = studioShow(rng, rundown(goals),
-    (scr) => { const h = t('tv.highlights').toUpperCase(), w = textWidth(h) + 6, x0 = SW - textWidth(t('tv.replay').toUpperCase()) - 6 - 2 - w - 2; scr.rect(x0, 2, w, 9, K); scr.text(h, x0 + 3, 4, H); },
+    (scr) => { const h = t('tv.highlights').toUpperCase(), x0 = tagMark(h); scr.rect(x0, SAFE_Y - 2, textWidth(h) + 6, 9, K); scr.text(h, x0 + 3, SAFE_Y, H); },
     (scr, into, sec, line, shot) => desk(scr, into, sec, cast, t(`tv.gl.studio.${line}`, deskNames(cast)), shot));
   return { ...show, cast };
 }

@@ -7,7 +7,7 @@
 // Every player is a hooper (ui/hooper.js): their own body, by their height and build, moving as basketball is played,
 // with one of the twelve animals' heads. Everything here is a function of
 // the moment, so the same second always draws the same picture.
-import { W, E, S, K, H, M, darker, TV_W as SW, textWidth } from '../pix.js';
+import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { frame } from '../../sport/packing.js';
 import * as DH from '../../sport/dribblehoops.js';
 import { HOOPS } from '../../content/hoopteams.js';
@@ -423,13 +423,13 @@ function paint(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
 // change over at half time with the teams; the side with the ball brighter), the period and the game clock, each side's
 // fouls this period (lit once it is giving up free throws) and timeouts left, the shot clock. The call in a strip over
 // it; LIVE or REPLAY in the top corner.
-const BAR_Y = 108;
+const BAR_Y = SH - SAFE_Y - 11; // (its words inside the safe area, BC-23; the bar runs on to the bottom edge)
 function bar(scr, f, sd, sec, replay, callT) {
   const b = f.b, T = TUNING.dribblehoops, done = b.scene === 'final' || b.card === 'result', scored = b.e && b.kind === b.e.act && f.k > 0.86 ? b.e.score : b.score, y = BAR_Y;
   const order = DH.hoopOf(0, b.q)[0] > CX ? [0, 1] : [1, 0]; // (whoever is going right is defending the left)
-  scr.rect(0, y, SW, 12, K); scr.rect(0, y, SW, 1, E);
+  scr.rect(0, y, SW, SH - y, K); scr.rect(0, y, SW, 1, E);
   let x = scoreBoxes(scr, sd, scored, b.off, { y: y + 3, order }) + 1;
-  if (done) { const s = t('tv.dh.final').toUpperCase(); scr.text(s, SW - 3 - textWidth(s), y + 3, W); }
+  if (done) { const s = t('tv.dh.final').toUpperCase(); scr.text(s, SW - SAFE_X - textWidth(s), y + 3, W); }
   else {
     const left = Math.max(0, DH.periodSecs(b.q) - f.clock), per = b.q <= 4 ? `Q${b.q}` : b.q > 5 ? `OT${b.q - 4}` : 'OT';
     x += scr.text(per, x, y + 3, H) + 4; x += scr.text(left < 60 ? left.toFixed(1) : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, x, y + 3, W) + 5;
@@ -438,7 +438,7 @@ function bar(scr, f, sd, sec, replay, callT) {
       for (let n = 0; n < T.timeouts; n++) scr.rect(x + T.bonus * 3 + 2 + n * 3, y + 3 + i * 4, 2, 1, n < b.tos[tm] ? W : S);
     });
     const sc = Math.max(0, lerp(b.sc[0], b.sc[1], f.k)), str = String(Math.ceil(sc)).padStart(2, ' ');
-    scr.rect(SW - 13, y + 2, 12, 9, sc < 5 && Math.floor(sec * 4) % 2 ? M : S); scr.text(str, SW - 11, y + 4, W);
+    scr.rect(SW - SAFE_X - 10, y + 1, 12, 9, sc < 5 && Math.floor(sec * 4) % 2 ? M : S); scr.text(str, SW - SAFE_X - 8, y + 3, W);
   }
   underBar(scr, callLine(callText(b.call, sd), sec, callT, b), replay || b.replay || !!b.rp, sec, { callY: y - 9, tagX: 0, tagY: 0 });
 }
