@@ -455,8 +455,8 @@ export function broadcast(m) {
     }
     // the breaks' windows (BC-26): the two-minute warning, a timeout, an injury; after a score (before the kickoff)
     // and after a punt is returned
-    if (e.act === 'warn') { add('warn', 2.2, { e, cam: 'coach', team: st.off, hype: 0.5, call: { key: 'tv.gi.call.warning' } }); tv.window('warning', true); continue; }
-    if (e.act === 'to') { st.tos = e.tos.slice(); add('timeout', 2.8, { e, cam: 'coach', team: e.team, hype: 0.5, call: { key: e.why === 'ice' ? 'tv.gi.call.ice' : 'tv.gi.call.timeout', team: e.team } }); if (e.why !== 'call') tv.window('timeout'); continue; }
+    if (e.act === 'warn') { add('warn', 6, { e, cam: 'coach', team: st.off, hype: 0.5, call: { key: 'tv.gi.call.warning' } }); tv.window('warning', true); continue; }
+    if (e.act === 'to') { st.tos = e.tos.slice(); add('timeout', 7, { e, cam: 'coach', team: e.team, hype: 0.5, call: { key: e.why === 'ice' ? 'tv.gi.call.ice' : 'tv.gi.call.timeout', team: e.team } }); if (e.why !== 'call') tv.window('timeout'); continue; }
     if (e.act === 'inj') { // GR-20 a man down: the trainers out to him, a break, then helped off (or carted) and his backup on
       const who = { team: e.team, who: e.who, who2: e.sub, ids: true };
       add('injury', 3, { e, i, hype: 0.15, cheer: -1, call: { key: 'tv.gi.call.hurt', ...who } });

@@ -4,7 +4,7 @@ import * as D from '../js/sport/dribblehoops.js';
 import * as GI from '../js/sport/gridiron.js';
 import { globallChannel, HT_BANK } from '../js/ui/channels/globall.js';
 import { dribblehoopsChannel } from '../js/ui/channels/dribblehoops.js';
-import { gridironChannel } from '../js/ui/channels/gridiron.js';
+import { gridironChannel, STOP_BANK as GI_STOPS } from '../js/ui/channels/gridiron.js';
 import { followTrack, liveliness } from '../js/ui/follow.js';
 import { stopPlan, shotIn } from '../js/ui/cutaway.js';
 import { STOP_BANK as DH_STOPS } from '../js/ui/channels/dribblehoops.js';
@@ -48,6 +48,7 @@ function cutsAway(label, bc, ch, bankOf) {
 { const bc = D.broadcast(D.simulate(5)); cutsAway('DribbleHoops\' timeouts and breaks', bc, dribblehoopsChannel(bc, { teams: [0, 1] }), (b) => DH_STOPS[b.kind]); }
 { const bc = KB.broadcast(KB.simulate(4)); cutsAway('Kickball\'s changes of sides', bc, kickballChannel(bc, { teams: [0, 1] }), (b) => (b.kind === 'swap' ? KB_SWAP : null)); }
 { const bc = G.broadcast(G.simulate(8)); cutsAway('Globall\'s half time', bc, globallChannel(bc, { clubs: [0, 1] }), (b) => (b.kind === 'whistle' && b.ph % 2 === 0 ? HT_BANK : null)); }
+{ const bc = GI.broadcast(GI.simulate(7)); cutsAway('Grid Iron\'s timeouts and the two-minute warning', bc, gridironChannel(bc, { teams: [0, 1] }), (b) => (b.scene !== 'desk' ? GI_STOPS[b.kind] : null)); }
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log('ok, broadcast: cameras that hold, stoppages cut away');

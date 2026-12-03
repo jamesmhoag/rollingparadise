@@ -20,6 +20,7 @@ import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } fro
 import { steed, draw as drawSteed } from '../steed.js';
 import { clamp } from '../../util.js';
 import { followTrack } from '../follow.js';
+import { stopPlan, shotIn } from '../cutaway.js';
 import { t } from '../../text.js';
 
 const { LEN, WID, MID, END } = GI;
@@ -269,6 +270,9 @@ function poseOf(key, sec, n, v = 6, dist = 0) {
 
 // ---------- the cameras ----------
 // main (GB-1): high in the home stands at the 50, sliding along with the ball (eased), looking down across the field
+// ED-1 the cutaways at a timeout and the two-minute warning: the side's play caller first, then the huddle, the home
+// stand, the other sideline, the other side's huddle
+export const STOP_BANK = { timeout: ['coach', 'huddle', 'crowd', 'other', 'theirs'], warn: ['coach', 'theirs', 'crowd', 'other', 'huddle'] };
 const mainCam = (bx, bz = 0) => { const x = clamp(bx, -48, 48); return camera([x * 0.94, 12.5, MID + 15], [x, 0, clamp(bz * 1.35, -32, 16) - 1], 0.6); };
 // behind the end zone the play is going toward, up high, looking up the field at the ball
 const endCam = (sgn, b) => camera([sgn * (ENDL + 4), 11, clamp(b[1] * 0.5, -10, 10)], [b[0], 1, b[1]], 0.62);
@@ -392,7 +396,11 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     paint(scr, camFor(s), sd, b, sec, A, s.ball, null, s.car != null && b.kind === e.act ? s.list.find((a) => a.i === s.car && a.team === (s.carTeam ?? s.team)) : null);
   };
   const view = (scr, f, sec) => {
-    const { b, k } = f;
+    let { b, k } = f;
+    if (STOP_BANK[b.kind] && b.scene !== 'desk') { // ED-1 a timeout or the two-minute warning cut as shots from the bank
+      const sh = shotIn(stopPlan(b.dur, STOP_BANK[b.kind], Math.round(b.t * 10)), k * b.dur), tm = b.team ?? 0;
+      b = { ...b, cam: sh.name === 'other' ? 'coach' : sh.name === 'theirs' ? 'huddle' : sh.name, team: sh.name === 'other' || sh.name === 'theirs' ? 1 - tm : tm };
+    }
     if (b.scene === 'card') {
       scr.fill(K); paint(scr, mainCam(0), sd, { hype: 0.3, cheer: -1 }, sec, sidelines(sd, sec, 0.3, -1), null); washOut(scr);
       if (b.card === 'pre') { preCard(scr, sd, t('tuner.gridiron')); scr.rect(0, 104, SW, 9, K); centred(scr, short(sd.c[0].stadium), 106, H); }
@@ -433,7 +441,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       paint(scr, close([hx - sgn * 5, 2.4, hz + 4.5], [hx, 0.8, hz], 0.75), sd, b, sec, A, null); return;
     }
     if (b.cam === 'crowd') { // the home stand on its feet (GB-14)
-      const c = close([0, 3, MID + 2], [0, 9, MID + 40], 0.7); paint(scr, c, sd, { ...b, cheer: b.cheer < 0 ? 0 : b.cheer }, sec, [], null); return;
+      const c = close([4, 2.4, MID - 16], [-2, 7, MID + 30], 0.9); paint(scr, c, sd, { ...b, cheer: b.cheer < 0 ? 0 : b.cheer }, sec, sidelines(sd, sec, b.hype, b.cheer), null); return;
     }
     if (b.kind === 'injury' || b.kind === 'helped') return injured(scr, b, k, sec);
     // ---- the plays ----
