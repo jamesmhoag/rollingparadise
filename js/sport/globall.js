@@ -274,7 +274,7 @@ export function simulate(seed, s = [0, 0], formations = null) {
   };
   const span = (a, b) => a + rng.next() * (b - a);
   const far = (x, y, x2, y2) => Math.hypot(x2 - x, (y2 - y) * 60);
-  const marked = (team, x, y, k = 1) => (rng.chance(markChance(x) * k * (1 - T.manDown * L[1 - team].off.size)) ? markerOf(team, x, y) : -1); // (a man down, the defence is stretched)
+  const marked = (team, x, y, k = 1) => (rng.chance(markChance(x) * k * (1 - T.manDown * L[1 - team].off.size) * (L[team].pulled ? 1 - T.pulledPress : 1)) ? markerOf(team, x, y) : -1); // (a man down, the defence is stretched)
   // the ball to the other side at (x, y) in the side that had it's frame
   const turn = (team, who, x, y, k = 0.5) => ({ team: 1 - team, who, x: 100 - x, y: 1 - y, mk: marked(1 - team, 100 - x, 1 - y, k) });
   // a loose ball at (x, y) in `team`'s frame: the other side wins it `def` of the time; the nearest player gets it
@@ -333,7 +333,8 @@ export function simulate(seed, s = [0, 0], formations = null) {
     if (o.open) { e.res = 'goal'; } else {
       const read = clamp(T.keeperRead + (T.edge * (s[def] - s[team])) / 2, 0, 1);
       e.dive = rng.chance(read) || open.length === 1 ? e.target : rng.pick(open.filter((tg) => tg !== e.target));
-      e.res = e.dive === e.target ? (rng.chance(T.catch) ? 'caught' : 'parried') : 'goal';
+      if (L[def].pulled) e.standIn = true;
+      e.res = e.dive === e.target && !(L[def].pulled && !rng.chance(T.standInSave)) ? (rng.chance(T.catch) ? 'caught' : 'parried') : 'goal'; // (GL-2: a stand-in in goal reads it but often cannot keep it out)
     }
     if (e.res === 'goal') return scored();
     const p = push('shot', fly() + T.restShot * 0.6, null, e); p.rest = T.restShot * 0.6;
@@ -488,9 +489,20 @@ export function simulate(seed, s = [0, 0], formations = null) {
   // GL-1 substitutions, at a stoppage in the second half or extra time (never for a penalty): each side brings off its
   // players tired past subLegs (and with them any nearly as tired), the most tired first, for bench players of their place (or the next place up or back),
   // up to its subs and its stoppages to make them in
+  // GL-2 all out: a goal down in the last minutes of normal time or of extra time, a side may take its goalkeeper off for
+  // another forward: a defender goes in goal in the keeper's shirt, the forward takes the defender's place, and the side
+  // throws everyone forward (marked less on the ball), with a stand-in in goal who saves far less
+  const pullFor = (t, X, et) => {
+    if (X.pulled || ph % 2 === 0 || score[1 - t] - score[t] !== 1 || clock < phaseLen(ph) - T.pullMins * 60 || X.off.has(0)) return null;
+    const j = ['fw', 'mf'].map((r) => BENCH_ROLES.findIndex((b, k) => b === r && !X.used.has(11 + k))).find((k) => k >= 0), d = X.df.find((i) => !X.off.has(i));
+    if (j == null || d == null || !rng.chance(T.pullKeeper)) return null;
+    return [{ slot: 0, off: X.sq[0], on: X.sq[d], move: true }, { slot: d, off: X.sq[d], on: 11 + j, move: true }];
+  };
   const subsAt = () => {
     for (const t of [0, 1]) {
       const X = L[t], et = ph >= 2 ? 1 : 0; if (X.subs >= T.subs + et || X.windows >= T.subWindows + et) continue;
+      const all = pullFor(t, X, et);
+      if (all) { X.windows++; X.subs++; X.pulled = true; X.used.add(all[1].on); (changes ||= []).push({ team: t, subs: all, pulled: true }); X.sq[0] = all[0].on; X.sq[all[1].slot] = all[1].on; X.legs[0] = X.legs[all[1].slot]; X.legs[all[1].slot] = 1; cards[t].set(0, cards[t].get(all[1].slot)); cards[t].delete(all[1].slot); continue; }
       const fresh = X.roles.map((_, i) => i).filter((i) => i > 0 && !X.off.has(i)), worst = Math.min(...fresh.map((i) => X.legs[i])); if (!(worst < T.subLegs)) continue;
       const tired = fresh.filter((i) => X.legs[i] < T.subLegs + 0.06).sort((a, b) => X.legs[a] - X.legs[b]), go = []; // (with one to come off, those nearly as tired go too)
       for (const i of tired) {
@@ -775,8 +787,8 @@ export function broadcast(m) {
     // GL-1: a stoppage's substitutions first, each side's: the board held up by the touchline, the numbers off and on;
     // then on the stadium camera as they swap
     for (const c of e.changes || []) {
-      const g0 = c.subs[0], at = last ? [last[2], last[3]] : [50, 0.5], secs = (e.subSecs || 0) / e.changes.length;
-      play(e, 'sub', secs * 0.6, { scene: 'close', close: 'sub', team: c.team, subs: c.subs, hype: 0.3, cheer: -1, call: { key: c.subs.length > 1 ? 'tv.gl.call.subs' : 'tv.gl.call.sub', team: c.team, off: g0.off, on: g0.on, n: c.subs.length - 1 } });
+      const shown = c.pulled ? [{ slot: 0, off: c.subs[0].off, on: c.subs[1].on }] : c.subs, g0 = shown[0], at = last ? [last[2], last[3]] : [50, 0.5], secs = (e.subSecs || 0) / e.changes.length; // (GL-2: the board shows the keeper off, the forward on)
+      play(e, 'sub', secs * 0.6, { scene: 'close', close: 'sub', team: c.team, subs: shown, pulled: !!c.pulled, hype: c.pulled ? 0.7 : 0.3, cheer: c.pulled ? c.team : -1, call: { key: c.pulled ? 'tv.gl.call.allOut' : shown.length > 1 ? 'tv.gl.call.subs' : 'tv.gl.call.sub', team: c.team, off: g0.off, on: g0.on, n: shown.length - 1 } });
       play(e, 'subRun', secs * 0.4, { team: c.team, subs: c.subs, ball: [at[0], at[1], at[0], at[1], 0], ref: 'point', hype: 0.25 });
       on = on.map((x, k) => (k === c.team ? x.map((sq, i) => c.subs.find((g) => g.slot === i)?.on ?? sq) : x));
     }

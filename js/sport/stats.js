@@ -34,7 +34,7 @@ export function globallStats(m, clubs) {
   for (const e of E) {
     const t0 = e.s0?.team; if (t0 === 0 || t0 === 1) poss[t0] += Math.max(0, (e.c1 ?? 0) - (e.c0 ?? 0));
     if (e.act === 'whistle') { for (const t of [0, 1]) for (let i = 0; i < 11; i++) { played(t, i, e.c0, e.ph); from[t][i] = 0; } continue; }
-    for (const c of e.changes || []) for (const g of c.subs) { played(c.team, g.slot, e.c0, e.ph); cur[c.team][g.slot] = g.on; from[c.team][g.slot] = Math.min(e.c0, len(e.ph)); at(c.team, g.slot).sub = 1; } // (GL-1: before the restart is taken)
+    for (const c of e.changes || []) for (const g of c.subs) { played(c.team, g.slot, e.c0, e.ph); cur[c.team][g.slot] = g.on; from[c.team][g.slot] = Math.min(e.c0, len(e.ph)); if (g.on >= 11) at(c.team, g.slot).sub = 1; } // (GL-2: a defender moved into goal is no substitute) // (GL-1: before the restart is taken)
     if ((e.act === 'pass' || e.act === 'back') && e.res === 'pass' && e.s1) lastPass = { team: e.s0.team, who: cur[e.s0.team][e.s0.who], to: e.s1.who };
     if ((e.act === 'pass' || e.act === 'back') && e.res === 'intercept' && e.by != null && (t0 === 0 || t0 === 1)) at(1 - t0, e.by).ints++;
     if (e.act === 'clear' && (t0 === 0 || t0 === 1)) at(t0, e.s0.who).clears++;
@@ -59,7 +59,7 @@ export function globallStats(m, clubs) {
     }
     if (e.act === 'face' && (e.res === 'tackled' || e.res === 'poked' || e.res === 'intercept') && (t0 === 0 || t0 === 1) && e.s0?.mk >= 0) at(1 - t0, e.s0.mk).tackles++; // (won by the carrier's marker)
   }
-  for (const t of [0, 1]) { const k = at(t, 0); k.gc = run.score[1 - t]; k.cs = run.score[1 - t] === 0 ? 1 : 0; for (const p of P[t].values()) p.min = Math.round(p.min); }
+  for (const t of [0, 1]) { const k = pl(t, 0); k.gc = run.score[1 - t]; k.cs = run.score[1 - t] === 0 ? 1 : 0; for (const p of P[t].values()) p.min = Math.round(p.min); }
   const tot = poss[0] + poss[1] || 1;
   const rows = [['Score', ...run.score], ['Shots', ...shots], ['On target', ...on], ['Possession', pct(poss[0], tot), pct(poss[1], tot)], ['Corners', ...corners], ['Fouls', ...fouls], ['Cards', ...cards], ['Saves', ...saves]];
   if (run.pens) rows.push(['Penalties', ...run.pens]);

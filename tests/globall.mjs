@@ -120,7 +120,7 @@ ok(plays.some((e) => e.act === 'pass' && e.res === 'pass' && e.s1.x > e.s0.x) &&
 // GR-10, GR-11, GR-13, GR-14, GR-15: the shot
 { const shots = plays.filter((e) => e.act === 'shot');
   ok(shots.filter((e) => e.res === 'miss').length > 0 && sims.every((m) => m.ev.every((e, i) => e.act !== 'shot' || e.res !== 'miss' || ['goalkick', 'whistle'].includes(m.ev[i + 1]?.act))), 'GR-10 a miss is a goal kick');
-  ok(shots.filter((e) => e.res === 'goal' && !e.open).every((e) => e.dive !== e.target) && shots.filter((e) => e.res === 'caught' || e.res === 'parried').every((e) => e.dive === e.target), 'GR-11 the same target is a save, any other a goal');
+  ok(shots.filter((e) => e.res === 'goal' && !e.open && !e.og && !e.standIn).every((e) => e.dive !== e.target) && shots.filter((e) => e.res === 'caught' || e.res === 'parried').every((e) => e.dive === e.target), 'GR-11 the same target is a save, any other a goal (but past a defender stood in goal, GL-2)');
   ok(shots.filter((e) => e.target && !['wide', 'over'].includes(e.target)).every((e) => G.targetsFrom(e.s0?.y ?? 0.5).includes(e.target)), 'GR-12 every shot goes at a target open from where it was taken');
   ok(shots.filter((e) => e.res === 'blocked' && !e.wallHit).every((e) => e.covered.includes(e.target)) && shots.filter((e) => e.res === 'goal' && !e.og).every((e) => !e.covered.includes(e.target)), 'GR-13 a covered target is blocked (but now and then in off the man who blocked it: AG-8)');
   ok(shots.filter((e) => e.covered.length).every((e) => e.covered.length <= T.coverMax && 6 - e.covered.length >= 2), 'GR-12 defenders leave at least two targets');
@@ -553,7 +553,7 @@ ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a go
     const m = G.simulate(seed, [0, 0], ['4-4-2', '3-5-2']), L = G.lineups(m), used = [0, 0], wins = [0, 0];
     for (const e of m.ev) for (const c of e.changes || []) {
       wins[c.team]++; if (e.ph < 1 || e.act === 'penalty' || e.act === 'pen') ok1 = false;
-      for (const g of c.subs) { used[c.team]++; subs++; const role = L[c.team].roles[g.slot], benchRole = G.BENCH_ROLES[g.on - 11]; if (g.on < 11 || role === 'gk' || ![role, ...({ fw: ['mf'], mf: ['fw', 'df'], df: ['mf'] }[role])].includes(benchRole)) ok2 = false; }
+      for (const g of c.subs) { if (g.move) continue; used[c.team]++; subs++; const role = L[c.team].roles[g.slot], benchRole = G.BENCH_ROLES[g.on - 11]; if (g.on < 11 || role === 'gk' || ![role, ...({ fw: ['mf'], mf: ['fw', 'df'], df: ['mf'] }[role])].includes(benchRole)) ok2 = false; }
     }
     const et = m.end !== 'reg' ? 1 : 0; if (used.some((u) => u > T.subs + et) || wins.some((w) => w > T.subWindows + et)) ok1 = false;
     const sh = statsOf('globall', m, { clubs: [0, 10] }), expect = (G.phaseLen(0) * 2 + (m.end !== 'reg' ? G.phaseLen(2) * 2 : 0)) / 60;
@@ -572,6 +572,20 @@ ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a go
   bc.beats.forEach((b, i) => { if (b.kind !== 'sub') return; seen = true; if (b.scene !== 'close' || bc.beats[i + 1].kind !== 'subRun') named = false; ch.draw(scr, b.t + b.dur / 2);
     const after = bc.beats.slice(i + 2).find((x) => x.on); for (const g of b.subs) if (after.on[b.team][g.slot] !== g.on) named = false; });
   ok(seen && named, 'GL-1 a substitution on the screen: the board, the swap, and the substitute in his place after'); }
+// GL-2: all out: a goal down in the last minutes, a side may take its goalkeeper off for a forward; a defender goes in
+// goal, the forward takes his place, and the board shows the keeper off and the forward on
+{ let seen = 0, right = true, board = true;
+  for (let seed = 1; seed <= 200 && seen < 4; seed++) {
+    const m = G.simulate(seed), L = G.lineups(m), i = m.ev.findIndex((e) => e.changes?.some((c) => c.pulled)); if (i < 0) continue; seen++;
+    const e = m.ev[i], c = e.changes.find((x) => x.pulled), was = m.ev[i - 1].score, on = G.onField(m.ev, i + 1)[c.team];
+    if (e.ph % 2 === 0 || was[1 - c.team] - was[c.team] !== 1 || e.c0 < G.phaseLen(e.ph) - T.pullMins * 60) right = false;
+    if (L[c.team].roles[c.subs[1].slot] !== 'df' || on[0] !== c.subs[1].off || on[c.subs[1].slot] < 11 || !['fw', 'mf'].includes(G.BENCH_ROLES[on[c.subs[1].slot] - 11])) right = false;
+    const sh = statsOf('globall', m, { clubs: [0, 1] }), q = CLUBS[c.team].squad, inGoal = sh.players[c.team].find((p) => p.name === q[c.subs[1].off].name);
+    if (!inGoal || inGoal.line.sub) right = false;
+    const bc = G.broadcast(m), b = bc.beats.find((x) => x.kind === 'sub' && x.pulled); if (!b || b.subs.length !== 1 || b.subs[0].off !== 0 || b.call.key !== 'tv.gl.call.allOut') board = false;
+  }
+  ok(seen > 0 && right, `GL-2 a goal down late, the goalkeeper off for a forward, a defender in goal (${seen} seen)`);
+  ok(board, 'GL-2 the board: the keeper off, the forward on, all out'); }
 // GB-38: the league's flag carries no words, only the emblem: the field, the dark sun half risen from its foot, the white
 // palm (the title sign's) up through it; the cloth moves and the emblem with it, never the same twice
 { const parts = new Set(FLAG.EMBLEM), { w, h } = FLAG.CLOTH, at = (x, y) => FLAG.EMBLEM[y * w + x];

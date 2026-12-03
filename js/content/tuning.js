@@ -341,6 +341,10 @@ export const TUNING = {
     subLegs: 0.62, // a player this tired comes off at the next stoppage (second half and extra time), if the bench has one for his place
     subs: 5, // substitutions a side may make (one more in extra time)
     subWindows: 3, // stoppages a side may make them in (one more in extra time)
+    pullMins: 7, // GL-2: minutes from the end of normal time (or extra time) a side a goal down may take its goalkeeper off for a forward
+    pullKeeper: 0.35, // the chance it does, at each stoppage then, with a forward or a midfielder still on the bench
+    standInSave: 0.45, // a stand-in in goal who reads the shot right keeps it out this often (a goalkeeper always does)
+    pulledPress: 0.3, // how much less a side all out is marked on the ball (an extra man going forward)
     subSecs: 30, // match seconds a substitution takes (the board up, one off, one on)
     replayGap: 25, // match seconds at least between a moment and its replay (but a foul's, shown over its own free kick or penalty being set up)
     yellowTackle: 0.06, // chance a tackle is a foul worth a yellow card (a free kick to the side fouled)
