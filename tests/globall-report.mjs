@@ -9,7 +9,7 @@ for (let k = 1; k <= N; k++) {
   const m = G.simulate(Math.imul(k, 7919) >>> 0), g = m.reg[0] + m.reg[1];
   goals[g] = (goals[g] || 0) + 1; add('goals', m.score[0] + m.score[1]); add('reg', g);
   for (const e of m.ev) {
-    if (e.act === 'shot') { add('shots'); add(`shot.${e.res}`); if (e.header) add('headers'); if (e.snap) { add('snaps'); if (e.res === 'goal') add('snaps.goal'); } }
+    if (e.act === 'shot') { add('shots'); add(`shot.${e.res}`); if (e.header) add('headers'); if (e.post) { add('post'); if (e.res === 'goal') add('post.in'); if (e.back) add('post.back'); } if (e.spill) add('spill'); if (e.skid) add('skid'); if (e.snap) { add('snaps'); if (e.res === 'goal') add('snaps.goal'); } }
     if (e.act === 'run') add('runs'); if (e.act === 'back' || (e.act === 'face' && e.back)) add('backs'); if (e.act === 'out') add('outs'); if (e.act === 'throwin') add('throws');
     if (e.s0 && ['run', 'pass', 'face', 'back', 'shot'].includes(e.act)) add(e.s0.mk >= 0 ? 'marked' : 'free');
     if (e.act === 'corner') add('corners');
@@ -34,6 +34,7 @@ const per = (k) => ((sum[k] || 0) / N).toFixed(2), pc = (k) => `${(((sum[k] || 0
 console.log(`Globall, ${N} matches`);
 console.log(`goals a match ${per('reg')} in normal time (${per('goals')} with extra time)`);
 console.log(`shots ${per('shots')}: goals ${per('shot.goal')}, saved ${(((sum['shot.caught'] || 0) + (sum['shot.parried'] || 0)) / N).toFixed(2)}, missed ${per('shot.miss')}, blocked ${per('shot.blocked')}; headers ${per('headers')}`);
+console.log(`the ball (BP-4): saves held ${per('shot.caught')}, parried ${per('shot.parried')} (spilled loose ${per('spill')}); saves off a bounce in front of the keeper ${per('skid')}; off the woodwork ${per('post')} (in ${per('post.in')}, back into play ${per('post.back')})`);
 console.log(`passes ${per('passes')} (${per('passes.made')} found their man); shots by angle ${G.ANGLES.map((a) => `${a} ${per(`angle.${a}`)}`).join(', ')}`);
 console.log(`unmarked runs ${per('runs')}; balls back to the man behind ${per('backs')}; plays made under a mark ${(((sum.marked || 0) / ((sum.marked || 0) + (sum.free || 0))) * 100).toFixed(0)}%; shots straight off a beaten mark ${per('snaps')} (goals ${per('snaps.goal')}); pokes out of play ${per('outs')} (throw-ins ${per('throws')})`);
 console.log(`formations (sides): ${Object.keys(forms).sort().map((f) => `${f} ${forms[f]}`).join(', ')}`);

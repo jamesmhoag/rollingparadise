@@ -19,6 +19,7 @@ import { TUNING } from '../content/tuning.js';
 import { sampleChances, crew, scriptBet, calibrated } from './packing.js';
 import { CALIBRATION } from '../content/calibration.js';
 import { CLUBS } from '../content/clubs.js';
+import * as BALL from './ball.js';
 
 const G = () => TUNING.globall;
 // where each position plays (in its own frame)
@@ -310,6 +311,13 @@ export function simulate(seed, s = [0, 0], formations = null) {
     }
     if (rng.chance(o.wall ? T.fkMiss : clamp(missChance(d, o.header, y) + T.tiredMiss * (1 - L[team].legs[who]) + (o.snap || finish === 'redirect' ? T.snapMiss : 0) + (finish === 'bicycle' ? 0.2 : 0), 0, 0.92) * (o.open ? 0.5 : 1))) { // (hit at once, it is less often on target)
       e.res = 'miss'; e.target = rng.chance(0.5) ? 'wide' : 'over';
+      // BP-4 now and then a miss is only just one, off the woodwork: off the inside of the post and in, back out into
+      // play (a loose ball in front of goal), or away behind
+      if (!o.wall && rng.chance(T.woodwork * (inBox(d, y) ? 1.3 : 1))) {
+        e.post = e.target === 'over' ? 'bar' : 'post'; const r = rng.next();
+        if (r < T.postIn) { e.res = 'goal'; e.target = rng.pick(viable); return scored(); }
+        if (r < T.postIn + T.postBack) { e.back = true; const p = push('shot', Math.min(fly(), 6) + 4, null, e); p.rest = 4; loose(team, Math.max(x, 90), 0.5 + (y - 0.5) * 0.4, T.looseDef, 'post'); return; }
+      }
       const p = push('shot', fly() + T.restShot, null, e); p.rest = T.restShot; restart = { kind: 'goalkick', team: def }; return;
     }
     // the defenders in the line: each goes for a target to block (more of them in the middle); the shooter picks theirs
@@ -334,11 +342,24 @@ export function simulate(seed, s = [0, 0], formations = null) {
       const read = clamp(T.keeperRead + (T.edge * (s[def] - s[team])) / 2, 0, 1);
       e.dive = rng.chance(read) || open.length === 1 ? e.target : rng.pick(open.filter((tg) => tg !== e.target));
       if (L[def].pulled) e.standIn = true;
-      e.res = e.dive === e.target && !(L[def].pulled && !rng.chance(T.standInSave)) ? (rng.chance(T.catch) ? 'caught' : 'parried') : 'goal'; // (GL-2: a stand-in in goal reads it but often cannot keep it out)
+      const saved = e.dive === e.target && !(L[def].pulled && !rng.chance(T.standInSave)); // (GL-2: a stand-in in goal reads it but often cannot keep it out)
+      if (saved) { // BP-4 held or parried by the ball as it arrives: its pace, and whether it bounced up in front of him
+        const f = flightTo(d, o.header); e.pace = Math.round(f.pace); if (f.bounced) e.skid = true;
+        e.res = rng.chance(T.catch * clamp(1.5 - f.pace / 90, 0.45, 1.25) * (f.bounced ? 0.6 : 1)) ? 'caught' : 'parried';
+        if (e.res === 'parried' && rng.chance(Math.min(0.9, T.spill * (f.bounced ? 1.5 : 1) * clamp(f.pace / 70, 0.5, 1.4)))) e.spill = true; // (spilled in front of him, not out)
+      } else e.res = 'goal';
     }
     if (e.res === 'goal') return scored();
-    const p = push('shot', fly() + T.restShot * 0.6, null, e); p.rest = T.restShot * 0.6;
-    if (e.res === 'caught') keeperBall(def, fast); else restart = { kind: 'corner', team, y };
+    const p = push('shot', (e.spill ? Math.min(fly(), 6) + 3 : fly() + T.restShot * 0.6), null, e); p.rest = e.spill ? 3 : T.restShot * 0.6;
+    if (e.res === 'caught') keeperBall(def, fast); else if (e.spill) loose(team, 95, 0.5 + (y - 0.5) * 0.3, T.looseDef, 'spill'); else restart = { kind: 'corner', team, y };
+  }
+  // BP-4 a shot's ball (sport/ball.js): struck at its pace (a header softer, from up at the head), skimming or rising; how
+  // hard it arrives at the goal line d out (pitch units: metres), and whether it bounced in the last few yards in front
+  // of the goalkeeper. → { pace (ft/s), bounced }
+  function flightTo(d, header) {
+    const v = header ? span(36, 50) : span(60, 92), P = BALL.path({ v, el: header ? span(-0.25, 0.1) : span(-0.02, 0.2), spin: span(-0.2, 0.5), ball: BALL.BALLS.globall, surf: () => 'grass', h0: header ? 6 : 0.4, max: 4 });
+    const ft = d * 3.28, t = Math.min(BALL.tAt(P, ft), P.t.at(-1)), i = Math.max(1, Math.min(P.t.length - 1, Math.round(t * 120)));
+    return { pace: Math.hypot(P.r[i] - P.r[i - 1], P.h[i] - P.h[i - 1]) * 120, bounced: P.hops.some((hp) => hp.r < ft && hp.r > ft - 20) };
   }
   function unmarked() {
     const { team, who, x, y } = st, role = L[team].roles[who];
@@ -715,29 +736,35 @@ export const calmBeat = (b) => {
 function replaysOver(B, owed, m, sideOf, pace) {
   const T = G(), out = [], end = (b) => b.t + b.dur, min = OVER.min * pace, max = OVER.max * pace;
   const runEnd = (i) => { let j = i; while (j < B.length - 1 && calmBeat(B[j + 1]) && Math.abs(end(B[j]) - B[j + 1].t) < 1e-6) j++; return end(B[j]); };
-  let free = 0;
-  const place = (o, src, t0, t1) => {
-    const a = Math.max(t0, free), z = Math.min(t1, a + max); if (z - a < min) return false;
+  // (the replays placed so far, as [from, to]: a new one goes in the first gap long enough between them; the bookings'
+  // are placed first, so the saves and blocks that the ball now brings more of fit round them, never crowd one out)
+  const taken = [];
+  const place = (o, src, t0, t1, least = min) => {
+    let a = t0, moved = true; while (moved) { moved = false; for (const [x, y] of taken) if (a < y && a + least > x) { a = y; moved = true; } }
+    const next = Math.min(...taken.filter(([x]) => x >= a).map(([x]) => x), Infinity), z = Math.min(t1, a + max, next); if (z - a < least) return false;
     const by = { save: { close: 'save', team: 1 - src.team, who: 0, side: sideOf[o.n] ?? 0, call: { key: 'tv.gl.call.saveAgain', team: 1 - src.team, who: 0 } },
       block: { close: 'blocked', team: src.team, who: src.by ?? 4, call: null },
       foul: { close: 'foul', team: src.team, who: src.by, onTeam: src.s0.team, on: src.s0.who, m: src.m, call: { key: 'tv.gl.call.foulAgain', team: src.team, who: src.by } } }[o.kind];
-    out.push({ kind: o.kind, t0: a, t1: z, e: src, scene: 'close', replay: true, hype: 0.55, cheer: -1, on: B.find((b) => b.e === src)?.on, ...by }); free = z; return true;
+    out.push({ kind: o.kind, t0: a, t1: z, e: src, scene: 'close', replay: true, hype: 0.55, cheer: -1, on: B.find((b) => b.e === src)?.on, ...by }); taken.push([a, z]); return true;
   };
-  for (const o of owed) {
-    const src = m.ev[o.n]; let si = -1; B.forEach((b, i) => { if (b.e === src) si = i; }); if (si < 0) continue;
-    if (o.kind === 'foul') { // as its own restart is set up (a plain foul's only when that is a penalty or a free kick at a wall)
-      const r = B.find((b, i) => i > si && b.kind === 'setup' && b.e.cause === o.n);
-      if (!r || (src.act !== 'card' && r.set !== 'pen' && r.set !== 'wall')) continue;
-      if (place(o, src, r.t + OVER.lead * pace, end(r))) continue;
-      if (src.act !== 'card') continue;
-    }
+  // (in turn: every booking at its own restart's set-up; then any booking that found no room there, at a calm moment
+  // after; then the rest in order, round them)
+  const isCard = (o) => o.kind === 'foul' && m.ev[o.n]?.act === 'card', done = new Set(), srcOf = (o) => { const src = m.ev[o.n]; let si = -1; B.forEach((b, i) => { if (b.e === src) si = i; }); return [src, si]; };
+  const own = (o) => { const [src, si] = srcOf(o); if (si < 0) return true;
+    const r = B.find((b, i) => i > si && b.kind === 'setup' && b.e.cause === o.n);
+    if (!r || (src.act !== 'card' && r.set !== 'pen' && r.set !== 'wall')) return src.act !== 'card';
+    const lead = src.act === 'card' ? Math.min(OVER.lead * pace, Math.max(0.5, r.dur - OVER.min * pace)) : OVER.lead * pace; // (a booking's on a short set-up: in with it, not after a beat)
+    return place(o, src, r.t + lead, end(r), src.act === 'card' ? 0.9 * pace : min) || src.act !== 'card'; }; // (a booking's may be short, to be had at all)
+  const later = (o) => { const [src, si] = srcOf(o); if (si < 0) return;
     for (let i = si + 1; i < B.length; i++) {
       const b = B[i]; if (b.ph !== src.ph || (b.e && b.clock[0] - src.c1 > T.replayStale)) break;
-      if (!calmBeat(b) || b.clock[0] < src.c1 + T.replayGap || end(b) <= free) continue;
+      if (!calmBeat(b) || b.clock[0] < src.c1 + T.replayGap) continue;
       if (place(o, src, b.t, runEnd(i))) break;
-    }
-  }
-  return out;
+    } };
+  for (const o of owed.filter(isCard)) if (own(o)) done.add(o);
+  for (const o of owed.filter(isCard)) if (!done.has(o)) later(o);
+  for (const o of owed.filter((x) => !isCard(x))) { if (o.kind === 'foul') { own(o); continue; } later(o); }
+  return out.sort((p, q) => p.t0 - q.t0);
 }
 
 export function broadcast(m) {

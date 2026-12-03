@@ -119,7 +119,7 @@ ok(plays.some((e) => e.act === 'pass' && e.res === 'pass' && e.s1.x > e.s0.x) &&
   ok(d.every((x) => x <= T.shootRange + 0.01) && d.filter((x) => x <= 18).length > d.length * 0.6, 'GR-9 shots come near and in the box'); }
 // GR-10, GR-11, GR-13, GR-14, GR-15: the shot
 { const shots = plays.filter((e) => e.act === 'shot');
-  ok(shots.filter((e) => e.res === 'miss').length > 0 && sims.every((m) => m.ev.every((e, i) => e.act !== 'shot' || e.res !== 'miss' || ['goalkick', 'whistle'].includes(m.ev[i + 1]?.act))), 'GR-10 a miss is a goal kick');
+  ok(shots.filter((e) => e.res === 'miss').length > 0 && sims.every((m) => m.ev.every((e, i) => e.act !== 'shot' || e.res !== 'miss' || (e.back ? m.ev[i + 1]?.act === 'loose' : ['goalkick', 'whistle'].includes(m.ev[i + 1]?.act)))), 'GR-10 a miss is a goal kick (BP-4: unless it comes back off the woodwork, a loose ball)');
   ok(shots.filter((e) => e.res === 'goal' && !e.open && !e.og && !e.standIn).every((e) => e.dive !== e.target) && shots.filter((e) => e.res === 'caught' || e.res === 'parried').every((e) => e.dive === e.target), 'GR-11 the same target is a save, any other a goal (but past a defender stood in goal, GL-2)');
   ok(shots.filter((e) => e.target && !['wide', 'over'].includes(e.target)).every((e) => G.targetsFrom(e.s0?.y ?? 0.5).includes(e.target)), 'GR-12 every shot goes at a target open from where it was taken');
   ok(shots.filter((e) => e.res === 'blocked' && !e.wallHit).every((e) => e.covered.includes(e.target)) && shots.filter((e) => e.res === 'goal' && !e.og).every((e) => !e.covered.includes(e.target)), 'GR-13 a covered target is blocked (but now and then in off the man who blocked it: AG-8)');
@@ -566,7 +566,7 @@ ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a go
   ok(tiredLast / n > 4, `GL-1 by the end, players are tiring (${(tiredLast / n).toFixed(1)} a match below three quarters)`); }
 // GL-1: fresher legs win more faceoffs and tired legs miss more: the same match played with fatigue off and on differs
 { const was = { ...T }; Object.assign(T, { tireRate: 0, tireWork: 0 }); const a = G.simulate(77); Object.assign(T, was); const b = G.simulate(77);
-  ok(a.ev.every((e) => !e.changes) && b.ev.some((e) => e.changes), 'GL-1 nobody comes off without tiring'); }
+  ok(a.ev.every((e) => !(e.changes || []).some((c) => !c.pulled)) && b.ev.some((e) => e.changes), 'GL-1 nobody comes off without tiring (a goalkeeper pulled for an attacker late on is not a tired man)'); }
 // GL-1: on the broadcast, a change: the board up close by the touchline, then the swap; the names from then on are the substitute's
 { let seen = false, named = true; const m = G.simulate(3), bc = G.broadcast(m), ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H);
   bc.beats.forEach((b, i) => { if (b.kind !== 'sub') return; seen = true; if (b.scene !== 'close' || bc.beats[i + 1].kind !== 'subRun') named = false; ch.draw(scr, b.t + b.dur / 2);

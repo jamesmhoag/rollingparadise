@@ -376,7 +376,11 @@ export const TUNING = {
     angleMiss: 0.12, // … more from a tight angle out wide (where only the far post and far corner are open)
     coverMax: 4, // most targets defenders can take away from a shot from the centre (at least two stay open)
     keeperRead: 0.8, // extra chance the goalkeeper reads the target whatever the guess
-    catch: 0.45, // share of saves caught (the rest parried out for a corner)
+    catch: 0.45, // share of saves caught, at an ordinary pace (the rest parried): fewer of a hard shot or one that bounces up in front of him (sport/ball.js)
+    spill: 0.3, // … of the parried, the share spilled loose in front of goal rather than out for a corner (more off a bounce, a hard one)
+    woodwork: 0.1, // share of misses only just one, off the post or the bar
+    postIn: 0.2, // … of those, off the inside and in
+    postBack: 0.45, // … back out into play, a loose ball in front of goal (the rest away behind)
     blockCorner: 0.65, // share of blocked shots knocked out for a corner (the rest loose)
     clearDef: 0.7, // chance the defence wins the ball when a corner is headed clear
     header: 0.6, // share of chances from a corner taken with the head
