@@ -403,7 +403,7 @@ export function buyPack(run, q) {
   // the floor's packs were sealed when it was made (so a trade can point into one): the next of this set, else a fresh one
   const k = run.fs.taken?.[`pack:${q}`] || 0, sealed = run.fs.packRolls?.[q]?.[k];
   takeStock(run, `pack:${q}`); bought(run, 'trader', `pack:${q}`, cost);
-  const got = sealed ? sealed.map((t) => ({ ...t })) : rollPack(run, q); run.tricks.push(...got); run.fs.pack = { q, uids: got.map((t) => t.uid) }; return got;
+  const got = sealed ? sealed.map((t) => ({ ...t, uid: run.nextId++ })) : rollPack(run, q); run.tricks.push(...got); run.fs.pack = { q, uids: got.map((t) => t.uid) }; return got;
 }
 // what a trick sells for: its quality and the floor, times its condition (Poor does not sell)
 export const trickValue = (run, t) => Math.round(25 * Math.max(1, run.floor) * D.qOf(t) * D.CONDITIONS[D.condOf(t)].sell);
@@ -447,8 +447,9 @@ function rarePrint(rng, id) {
 const isRare = (t) => !!(t.foil || (t.rar && t.rar !== 'basic'));
 // The floor's packs, sealed when it is made: for each set open here, as many packs as the Trader stocks
 function sealPacks(run) {
-  const out = {}, rng = sideRng(run, run.floor, 1);
+  const out = {}, rng = sideRng(run, run.floor, 1), id0 = run.nextId;
   for (const P of D.PACKS.slice(1)) if (packOpen(run, P.q)) out[P.q] = Array.from({ length: packLeft(run, P.q) }, () => rollPack(run, P.q, rng));
+  run.nextId = id0; // (sealed tricks take their uids when they come out: the run's other ids are as they were)
   return out;
 }
 // where a trick can be found on this floor: { id, src: 'book' | 'pack' | 'table', q (a pack's set), k (pack or table) }
@@ -489,14 +490,15 @@ function genTrade(run, n, rng, taken) {
   const pool = D.TRICK_IDS.filter(fits); if (!pool.length) return null;
   const gap = Math.min(...pool.map((id) => Math.abs(qOfId(id) - prizeQ))), id = rng.pick(pool.filter((x) => Math.abs(qOfId(x) - prizeQ) === gap));
   const print = rare || qOfId(id) <= top ? rarePrint(rng, id) : {};
-  return { key: run.nextId++, prize: mkTrick(run, id, { ...print, wear: D.WEAR.mint, gem: rng.chance(D.TUNING.shops.gemChance) }), asks, fee: D.perFloor(TS().tradeFee, run.floor, 25) * Math.max(1, qOfId(id)), done: false };
+  return { key: 0, prize: mkTrick(run, id, { ...print, wear: D.WEAR.mint, gem: rng.chance(D.TUNING.shops.gemChance) }), asks, fee: D.perFloor(TS().tradeFee, run.floor, 25) * Math.max(1, qOfId(id)), done: false };
 }
 // 1 to 3 trades a floor (`trades`), of different sizes where there are several: a cheap one and a better one
 function genTrades(run) {
   const rng = sideRng(run, run.floor, 2), n = clamp(D.perFloor(TS().trades, run.floor, 3), 0, 3);
   const sizes = n >= 3 ? [2, 3, 4] : n === 2 ? rng.pick([[2, 3], [3, 4], [2, 4]]) : n === 1 ? [rng.range(2, 4)] : [];
-  const out = [], taken = new Set();
-  for (const k of sizes) { const T = genTrade(run, k, rng, taken); if (T) { out.push(T); for (const a of T.asks) taken.add(a.id); } }
+  const out = [], taken = new Set(), id0 = run.nextId;
+  for (const k of sizes) { const T = genTrade(run, k, rng, taken); if (T) { T.key = out.length + 1; out.push(T); for (const a of T.asks) taken.add(a.id); } }
+  run.nextId = id0; // (the prize takes its uid when it is traded for: the run's other ids are as they were)
   return out;
 }
 // the copies of your Book a trade would take: for each trick asked, the worst copy you hold (lowest wear, a Basic
