@@ -5654,6 +5654,7 @@ export default {
   "tv.promo.book.3": "Bet it at the Book",
   "tv.promo.next": "Next on Paradise Sports",
   "tv.promo.live": "Live, all day",
+  "tv.promo.trailer": "Every game live on Paradise Sports",
   "tv.testcard": "Coverage soon",
   "floor.tv-test": "<b>{sport}</b><p>Nothing on yet but the test card. Bet on this game and it cuts to the game.</p>",
   "floor.tv-studio": "<b>{sport}</b><p>Highlights and the studio desk. Bet on this game and it cuts to the match.</p>",

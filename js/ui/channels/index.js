@@ -25,6 +25,17 @@ import { HOOPS } from '../../content/hoopteams.js';
 import { GRID } from '../../content/gridteams.js';
 import { postShow, withHighlights, leagueRec, pregameShow, withCutaways, namesOf } from './highlights.js';
 import { t } from '../../text.js';
+import { setPromoFootage } from './ads.js';
+
+// BR-3 a sport's trailer among the commercials is cut from its league round-up's clips (each studio made once, when
+// a trailer first wants it)
+const TRAILER_SHOWS = { globall: globallStudio, kickball: kickballStudio, dribblehoops: dribblehoopsStudio, gridiron: gridironStudio }, trailerClips = {};
+setPromoFootage((sport, scr, u, n) => {
+  const make = TRAILER_SHOWS[sport]; if (!make) return false;
+  const clips = (trailerClips[sport] ||= make(4242).segs.filter((g) => g.kind === 'hl' && g.dur > 1.2)); if (!clips.length) return false;
+  // (the play itself, clean: no bars, bugs or replay marks over it)
+  const c = clips[((n % clips.length) + clips.length) % clips.length], was = scr.clean; scr.clean = true; try { c.ch.draw(scr, c.from + Math.min(u, c.dur - 0.05)); } finally { scr.clean = was; } return true;
+});
 
 // A studio show is built once for its event and kept while that event is the sport's (one a sport): coming back to
 // the Book, or the wall being laid out again, tunes the set to the show it had rather than playing a dozen matches over.

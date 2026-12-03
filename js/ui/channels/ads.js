@@ -615,7 +615,16 @@ const SPORTS7 = ['globall', 'kickball', 'dribblehoops', 'gridiron', 'packing', '
 function promo(scr, kind, u, sec) {
   field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5 - Math.max(0, 1 - Math.abs(y - 58) / 40) * 1.4); rays(scr, 80, 58, 14, u * 0.25, -0.7, 0, 0, SW - 1, SH - 1);
   if (u < 2.6) { STN.logoCentred(scr, 44, 'big', { build: Math.min(1, u / 1.8), gleam: u > 1.9 ? (u - 1.9) / 0.7 : null }); return; }
-  if (u > AD_EACH - 2.6) { STN.logoCentred(scr, 30, 'mid', { gleam: (u - (AD_EACH - 2.6)) / 2.6 }); slam(scr, up(t(kind === 'book' ? 'tv.promo.book.3' : 'tv.promo.live')), 'marquee', 10, 80, 80, u, AD_EACH - 2.4); return; }
+  if (u > AD_EACH - 2.6) { STN.logoCentred(scr, 30, 'mid', { gleam: (u - (AD_EACH - 2.6)) / 2.6 }); slam(scr, up(t(kind === 'book' ? 'tv.promo.book.3' : kind.startsWith('trailer:') ? `tuner.${kind.slice(8)}` : 'tv.promo.live')), 'marquee', 10, 80, 80, u, AD_EACH - 2.4); return; }
+  if (kind.startsWith('trailer:')) { // a sport's own trailer: its best footage cut quick, letterboxed, its name slammed over it
+    const sport = kind.slice(8), n = Math.floor((u - 2.6) / 1.6), into = u - 2.6 - n * 1.6;
+    if (!FOOTAGE || !FOOTAGE(sport, scr, into, n)) scr.fill(K);
+    scr.rect(0, 0, SW, 14, K); scr.rect(0, SH - 14, SW, 14, K);
+    if (into < 0.12 && n > 0) scr.tone(0, 14, SW, SH - 28, -1);
+    slam(scr, up(t(`tuner.${sport}`)), 'marquee', 12, 80, 60, u, 5.2, { until: 7.4, shake: true });
+    if (u > 7.6) words(scr, up(t('tv.promo.trailer')), 'display', 7, 80, SH - 8, { c: H });
+    return;
+  }
   if (kind === 'book') {
     slam(scr, up(t('tv.promo.book.1')), 'marquee', 12, 80, 40, u, 2.7, { until: 6.4, shake: true });
     words(scr, up(t('tv.promo.book.2')), 'display', 7, 80, 62, { c: H });
@@ -634,7 +643,12 @@ function shotsOf(n) {
 export const spotLength = (n) => shotsOf(n).reduce((a, x) => a + x.d, 0);
 // one spot at second u of it (the TV lab and the checks draw one on its own)
 export function drawSpot(scr, n, u) { run(scr, shotsOf(n), Math.max(0, Math.min(AD_EACH - 0.001, u))); }
-export const promoOf = (t0) => { const r = rnd(Math.round(t0 * 10) + 17); return r < 0.25 ? 'book' : r < 0.5 ? 'next' : null; };
+// (the footage a sport's trailer is cut from: set by whoever has the sports' shows, ui/channels/index.js:
+// (sport, scr, u, n) draws the n-th clip of that sport at u seconds in, → whether it could)
+let FOOTAGE = null;
+export const setPromoFootage = (fn) => { FOOTAGE = fn; };
+export const TRAILERS = ['globall', 'kickball', 'dribblehoops', 'gridiron'];
+export const promoOf = (t0) => { const r = rnd(Math.round(t0 * 10) + 17); return r < 0.2 ? 'book' : r < 0.35 ? 'next' : r < 0.5 ? (FOOTAGE ? `trailer:${TRAILERS[Math.floor(rnd(Math.round(t0 * 10) + 41) * TRAILERS.length)]}` : 'next') : null; };
 export function commercial(scr, b, k, sec) {
   const s = k * b.dur; wantSports();
   if (s < AD_CARD) return breakCard(scr, s, sec);
