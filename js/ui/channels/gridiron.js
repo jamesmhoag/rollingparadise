@@ -314,6 +314,7 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'up') return Math.floor(sec * 3 + n) % 2 ? GP.armsUp : F.leap;
   if (key === 'clap') return Math.floor(sec * 5 + n) % 2 ? F.fists : F.stand;
   if (key === 'huddle') return GP.bend;
+  if (key === 'shoot') return F.crouch;
   if (key === 'sigTD') return GP.armsUp;
   if (key === 'sigFirst') return GP.sigFirst;
   if (key === 'coach') return Math.floor(sec * 0.7 + n) % 3 === 0 ? F.whistle : F.stand;
@@ -387,7 +388,7 @@ const LYING = new Set(['down', 'pile', 'tumble', 'sprawl', 'dive', 'kneel']);
 // GA-6 the field's edges: the chain crew on the far sideline (the box at the line of scrimmage, the two rods ten
 // yards apart ending at the line to gain, in white bibs, each with his pole up), and the home side's cheerleaders in
 // the near corners, clapping through the play and up for the home side's big moments
-const BIB = { skin: H, sleeve: K, suit: W, thigh: K, legs: K, shoes: K }, CREW = ['owl', 'yak', 'hog'];
+const PRESS = { skin: H, sleeve: K, suit: S, thigh: K, legs: K, shoes: K }, BIB = { skin: H, sleeve: K, suit: W, thigh: K, legs: K, shoes: K }, CREW = ['owl', 'yak', 'hog'];
 function edgesOf(sd, e, b, sec) {
   const A = [];
   if (e.act === 'snap' && b.togo && b.off >= 0) { const xs = [at(b.off, e.q, b.yl ?? e.yl, MID)[0], at(b.off, e.q, (b.yl ?? e.yl) + b.togo - 10, MID)[0], at(b.off, e.q, (b.yl ?? e.yl) + b.togo, MID)[0]];
@@ -395,6 +396,9 @@ function edgesOf(sd, e, b, sec) {
   const look = { skin: H, sleeve: sd.look?.[0]?.suit ?? W, suit: sd.look?.[0]?.suit ?? W, thigh: W, legs: H, shoes: W }, up = b.cheer === 0 && (b.hype ?? 0) > 0.6;
   for (let n = 0; n < 6; n++) { const end = n < 3 ? -1 : 1, x = end * (27 + (n % 3) * 3.2), beat = Math.floor(sec * 2.2 + n * 0.5) % 2;
     A.push({ team: -1, at: [x, MID + 3 + (n % 2) * 0.8], key: up ? 'up' : beat ? 'clap' : 'set', head: [0, 0], look, animal: ['fox', 'cat', 'doe'][n % 3], size: 0.92, up: up && beat ? 0.3 : 0 }); }
+  // (the photographers knelt along each end line either side of the posts, lenses after the ball)
+  for (const end of [-1, 1]) for (let n = 0; n < 4; n++) { const z = (n < 2 ? -1 : 1) * (6 + (n % 2) * 5 + hash(n * 13 + end + 9) * 2), x = end * (ENDL + 1.6);
+    A.push({ team: -1, at: [x, z], key: 'shoot', head: null, look: PRESS, animal: CREW[(n + (end > 0 ? 1 : 0)) % 3], size: 0.95 }); }
   return A;
 }
 function sidelines(sd, sec, hype, cheer, only = null) {
