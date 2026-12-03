@@ -6,6 +6,7 @@
 // home team's name in both end zones; goal posts on the end lines; the two benches on opposite sidelines; the stands
 // full round all four sides. Every player is an athlete (ui/athlete.js) padded up, in a leather helmet over one of the
 // twelve animals' heads. Everything here is a function of the moment, so the same second always draws the same picture.
+import { stinger, stingerAt, replayEdges } from '../station.js';
 import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y, glyphOf } from '../pix.js';
 import { frame } from '../../sport/packing.js';
 import * as GI from '../../sport/gridiron.js';
@@ -503,7 +504,9 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     });
     if (u >= 1) bottomLine(scr, t(`tv.gi.race.${order[0]}`, { beast: mascot }));
   };
-  return { total: bc.total, finale: bc.finale, aimX, ballNow, draw(scr, sec) { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') return commercial(scr, f.b, f.k, sec); sd.lu = f.b.lu || null; view(scr, f, sec); bar(scr, f, sd, sec, replay, calls[f.i]); } };
+  // (BR-2, ED-4 the station's stinger over every cut into and out of a replay)
+  const edges = replay ? [] : replayEdges(bc.beats, (b) => b.replay);
+  return { total: bc.total, finale: bc.finale, aimX, ballNow, draw(scr, sec) { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') return commercial(scr, f.b, f.k, sec); sd.lu = f.b.lu || null; view(scr, f, sec); bar(scr, f, sd, sec, replay, calls[f.i]); const u = stingerAt(edges, sec); if (u != null) stinger(scr, u); } };
 }
 
 // ---------- before a bet: the studio show (GB-13) ----------

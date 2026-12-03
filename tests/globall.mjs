@@ -541,7 +541,8 @@ ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a go
 // GB-36: a goal again, slowed: cued a moment before the shot in the play it came from, held, then slowly, marked Slow mo
 { const bc = G.broadcast(G.simulate(4)), B = bc.beats, sl = B.filter((b) => b.kind === 'slowmo'), goals = B.filter((b) => b.kind === 'shot' && b.e.res === 'goal');
   ok(sl.length === goals.length && sl.every((b) => b.replay && b.hold > 0 && b.speed < 0.6 && goals.some((g) => b.from < g.t && b.from >= g.t - G.SLOW.before - 1e-6) && B.findLast((x) => x.t <= b.from + 1e-9).scene === 'pitch'), `GB-36 every goal again, slowed, from a moment before the shot (${sl.length} of ${goals.length})`);
-  const ch = globallChannel(bc, { clubs: [0, 1] }), a = screen(TV_W, TV_H), c = screen(TV_W, TV_H), b0 = sl[0]; ch.draw(a, b0.t + 0.05); ch.draw(c, b0.t + b0.hold * 0.8);
+  // (looked at once the station's stinger has gone by, BR-2)
+  const ch = globallChannel(bc, { clubs: [0, 1] }), a = screen(TV_W, TV_H), c = screen(TV_W, TV_H), b0 = sl[0]; ch.draw(a, b0.t + 0.45); ch.draw(c, b0.t + b0.hold * 0.95);
   ok(a.px.every((v, i) => v === c.px[i] || i < 12 * TV_W || i > 108 * TV_W), 'GB-36 the slowed replay holds on its cue before it moves');
   // HL-3: the post-game close-ups frame on the ball and the feet round it
   const sh = B.find((b) => b.kind === 'run'), f = ch.focus(sh.t + sh.dur / 2); ok(f && f[0] >= 0 && f[0] <= TV_W && f[1] > 20 && f[1] < 110, 'HL-3 the close-ups know where the ball is on the picture'); }

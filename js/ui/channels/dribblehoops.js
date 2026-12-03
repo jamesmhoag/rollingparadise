@@ -7,6 +7,7 @@
 // Every player is a hooper (ui/hooper.js): their own body, by their height and build, moving as basketball is played,
 // with one of the twelve animals' heads. Everything here is a function of
 // the moment, so the same second always draws the same picture.
+import { stinger, stingerAt, replayEdges } from '../station.js';
 import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { frame } from '../../sport/packing.js';
 import * as DH from '../../sport/dribblehoops.js';
@@ -645,7 +646,9 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
       bar(scr, f, sd, sec, replay, calls[f.i]);
   };
   const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0);
-  return { total: bc.total, finale: bc.finale, courtAim, playX, draw: (scr, sec) => { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') commercial(scr, f.b, f.k, sec); else view(scr, f, sec); } };
+  // (BR-2, ED-4 the station's stinger over every cut into and out of a replay)
+  const edges = replay ? [] : replayEdges(B, (b) => b.replay);
+  return { total: bc.total, finale: bc.finale, courtAim, playX, draw: (scr, sec) => { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') commercial(scr, f.b, f.k, sec); else view(scr, f, sec); const u = stingerAt(edges, sec); if (u != null) stinger(scr, u); } };
 }
 
 // ---------- before a bet: the studio show ----------

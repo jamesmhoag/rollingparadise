@@ -85,11 +85,17 @@ export function ident(scr, s, sec, line = '') {
 // the cut under it lands unseen
 export const STINGER_SECS = 0.8;
 export function stinger(scr, u) {
-  const v = clamp(u, 0, 1), x = Math.round(-90 + v * (scr.w + 180)), w = 70;
-  for (let y = 0; y < scr.h; y++) { const sk = Math.round((y - scr.h / 2) * 0.35), x0 = x + sk; scr.rect(x0 - w, y, w, 1, K); scr.rect(x0 - w - 6, y, 3, 1, E); scr.rect(x0, y, 3, 1, H); scr.rect(x0 + 3, y, 2, 1, W); }
-  // (the middle of the wipe covers it all: the cut happens under it)
-  if (v > 0.38 && v < 0.62) scr.fill(K);
-  emblem(scr, x - 30, Math.round(scr.h / 2) - 4, 12);
+  // (a dark panel sweeps in from the left until it covers the picture, the cut lands under it, and it sweeps on out to
+  // the right, showing the new picture behind it; its edges lit, the emblem riding in it)
+  const v = clamp(u, 0, 1), span = scr.w + 50, into = v < 0.5;
+  const edge = Math.round((into ? v * 2 : (v - 0.5) * 2) * span) - 25;
+  for (let y = 0; y < scr.h; y++) {
+    const sk = Math.round((scr.h / 2 - y) * 0.3), e = edge + sk;
+    if (into) { if (e > 0) scr.rect(0, y, Math.min(scr.w, e), 1, K); scr.rect(e, y, 2, 1, W); scr.rect(e + 2, y, 2, 1, E); }
+    else { if (e < scr.w) scr.rect(Math.max(0, e), y, scr.w - Math.max(0, e), 1, K); scr.rect(e - 2, y, 2, 1, W); scr.rect(e - 4, y, 2, 1, E); }
+  }
+  const mid = into ? Math.min(Math.round(scr.w / 2), edge - 30) : Math.max(Math.round(scr.w / 2), edge + 30);
+  emblem(scr, mid, Math.round(scr.h / 2) - 6, 12);
 }
 // the bumper into a break ("back after this") or out of it ("Paradise Sports"): 2 s, the logo on its backdrop
 export const BUMPER_SECS = 2;
@@ -98,4 +104,13 @@ export function bumper(scr, s, sec, line) {
   backdrop(scr, u, sec);
   logoCentred(scr, 30, 'mid', { gleam: u });
   if (line) { const str = String(line).toUpperCase().slice(0, 38), tw = textWidth(str); scr.rect(0, 70, scr.w, 11, S); scr.text(str, Math.round((scr.w - tw) / 2), 73, W); }
+}
+// where a broadcast cuts between the live picture and a replay (beats: [{ t, … }], in order; isRep(beat): whether it
+// is a replay) → the moments of those cuts
+export function replayEdges(beats, isRep) { const out = []; for (let i = 1; i < beats.length; i++) if (!!isRep(beats[i]) !== !!isRep(beats[i - 1])) out.push(beats[i].t); return out; }
+// the stinger's progress at sec if one of those cuts is within half a stinger of it (u: 0 … 1, the cut at 0.5), else null
+export function stingerAt(edges, sec) {
+  let lo = 0, hi = edges.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (edges[m] < sec - STINGER_SECS / 2) lo = m + 1; else hi = m; }
+  const t = edges[lo]; return t != null && Math.abs(sec - t) < STINGER_SECS / 2 ? 0.5 + (sec - t) / STINGER_SECS : null;
 }

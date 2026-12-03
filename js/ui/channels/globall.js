@@ -5,6 +5,7 @@
 // view for each kick-off; the shootout from behind the kicker; and, for a goal shown again in the studio show, a camera
 // somewhere else in the ground. Everyone is one of the twelve animals, and an athlete (ui/athlete.js).
 // Everything here is a function of the moment, so the same second always draws the same picture.
+import { stinger, stingerAt, replayEdges } from '../station.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
 import { mannerOf, styled, tire, tiredAt } from '../variety.js';
@@ -1831,7 +1832,9 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   const playAt = (sec) => { const f = frame(bc, sec), { b, k } = f; if (b.scene !== 'pitch' || !b.ball) return null; const bp = ballAt(b, k, ctxAt(f.i)); return bp[0] + (b.e ? lookAhead(b, k) : 0); };
   const aimAt = (sec) => (track || (track = followTrack(playAt, 0, bc.total, { dead: 9, vmax: 20, acc: 24, lo: 24, hi: 76 })))(sec);
   const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0); const light = lightOf(bc.match?.seed ?? 1, [0, -1]); // (ST-3 the sun behind the main stand: the shadows fall toward the far side)
-  return { total: bc.total, finale: bc.finale, aimAt, playAt, draw: (scr, sec) => { setHouse(house); setLight(light); const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); }, focus, overAt };
+  // (BR-2, ED-4 the station's stinger over every cut into and out of a replay: one over live play, or a goal again)
+  const edges = replay || cams ? [] : [...overs.flatMap((o) => [o.t0, o.t1]), ...replayEdges(bc.beats, (b) => b.replay || b.scene === 'slowmo')].sort((a, b) => a - b);
+  return { total: bc.total, finale: bc.finale, aimAt, playAt, draw: (scr, sec) => { setHouse(house); setLight(light); const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); const u = scr.clean ? null : stingerAt(edges, sec); if (u != null) stinger(scr, u); }, focus, overAt };
 }
 
 // ---------- before a bet: the studio show ----------

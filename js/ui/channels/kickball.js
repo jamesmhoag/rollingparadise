@@ -5,6 +5,7 @@
 // for a close throw, the fence for a dinger). The announcers' desk has the field behind it, bright and washed out.
 // Everyone is one of the twelve animals. Everything here is a function of the moment, so the same second always draws
 // the same picture.
+import { stinger, stingerAt, replayEdges } from '../station.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { W, E, S, K, H, M, lighter, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { frame } from '../../sport/packing.js';
@@ -761,6 +762,8 @@ const ROLL = { roll: rollBeat, call: callBeat, up: upBeat, kickerup: upBeat, rep
 export function kickballChannel(bc, who, { replay = false, cams = replay } = {}) {
   const sd = people(who), m = bc.match, cast = bc.cast || { ump: 'owl', desk: ['hog', 'fox'] };
   const calls = callTimes(bc), house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0); const light = lightOf(bc.match?.seed ?? 1);
+  // (BR-2, ED-4 the station's stinger over every cut into and out of a replay)
+  const edges = replay ? [] : replayEdges(bc.beats, (b) => b.replay);
   return {
     total: bc.total, finale: bc.finale,
     draw(scr, sec) {
@@ -790,6 +793,7 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
         else card(scr, [t('tv.kb.final').toUpperCase(), scoreLine(sd, b), ...(m.innings > TUNING.kickball.innings ? [t('tv.kb.extras', { n: m.innings }).toUpperCase()] : []), t('tv.kb.call.wins', { team: short(sd.c[b.team].name) }).toUpperCase()]);
       }
       bar(scr, f, sd, sec, replay, calls[f.i]);
+      const u = stingerAt(edges, sec); if (u != null) stinger(scr, u);
     },
   };
 }

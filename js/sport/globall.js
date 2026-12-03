@@ -702,7 +702,7 @@ const SET_OF = { goalkick: 'goalkick', throwin: 'throw', free: 'free', fk: 'wall
 const SPOT_CALL = { goal: 'tv.gl.call.spot.goal', saved: 'tv.gl.call.spot.saved', miss: 'tv.gl.call.spot.miss' };
 // a goal again, slowed (the screen seconds it takes; cued this many seconds of the play before the shot, held there, then
 // at this speed)
-export const SLOW = { secs: 2.8, before: 0.7, hold: 0.45, speed: 0.4 }; // (a save or a booking again, close up: seconds on screen)
+export const SLOW = { secs: 2.8, before: 0.7, hold: 0.9, speed: 0.4 }; // (a save or a booking again, close up: seconds on screen)
 export const STATS_SECS = 7, UPDATE_SECS = 3.4, RECAP_MAX = 4, CORNER_SECS = 1.4;
 // A stretch of a broadcast shown again (after a break, the match's goals so far): { t0, t1 } in its seconds.
 // From a moment before the shot (no further back than the play it came from) through the ball in the net and the
