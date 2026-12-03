@@ -695,7 +695,6 @@ export const TUNING = {
     skill: 0.55, // how much the two players' numbers lean a one-on-one
     legs: 0.25, // how much fresher legs lean it
     mood: 0.12, // how much a frustrated side loses of them
-    read: 1, // how much the call's read (the table in docs/GRIDIRON.md GR-5) leans the play
     w_in: 1, // the offence calls: an inside run
     w_out: 1, // … an outside run
     w_quick: 1, // … a quick pass
@@ -707,39 +706,65 @@ export const TUNING = {
     d_man: 1, // … man
     d_blitz: 1, // … a blitz
     d_prevent: 1, // … prevent
-    blockRun: 0.66, // a run block holds for the hole
-    breakBase: 0.27, // a runner breaks a tackle (before the numbers)
-    oobRun: 0.16, // an outside run is pushed out of bounds at each man
-    outrun: 0.18, // a runner in the clear outruns the pursuit to the end zone
-    fumble: 0.009, // a ball carrier fumbles on a hit
-    fumbleLost: 0.5, // a fumble is the defence's ball
-    pocket: 3.3, // seconds the line holds a pass rush, about
-    pocketSkill: 2.2, // … more for the better line against the rush
-    pocketSpread: 2.4, // … give or take
-    blitzFast: 0.8, // a blitz gets home sooner by (seconds)
-    screenBlock: 0.15, // a screen's blockers lean the runner's one-on-ones
-    scramble: 0.32, // a quarterback under pressure escapes and runs
-    throwAway: 0.35, // … or throws it away
-    sackFumble: 0.08, // a sack knocks the ball loose
-    sepSkill: 0.9, // how much a receiver's speed and moves against his man's cover make him open
-    sepSpread: 0.7, // … give or take
-    sepYds: 4, // an open receiver's yards of room before his man gets to him (at the most open)
-    acc: 0.6, // a throw is on the money
+    breakBase: 0.27, // a returner breaks a tackle (before the numbers; the kicks are still played as one-on-ones)
+    oobRun: 0.16, // a returner is pushed out of bounds at each man
+    outrun: 0.18, // a returner in the clear outruns the coverage to the end zone
+    fumble: 0.009, // a returner fumbles on a hit
+    pickSharp: 3, // GM-1 how hard a player leans to his best move (1: a little, 4: nearly always it)
+    readSharp: 0.6, // GM-2 how well technique reads the move coming (times his technique)
+    reverse: 0.18, // GM-2 a right read turns it round (times the reader's number in the opposite move over the move's)
+    breakTackle: 0.35, // … a runner reading the tackle right makes him miss (in place of the line above)
+    sideline: 0.5, // … less by the sideline (times)
+    fallOn: 1.4, // yards a tackled runner falls forward, times
+    pushOut: 2, // a tackle this near the sideline drives him out of bounds (yards)
+    contest: 2.2, // GM-2 a wrong read: how much the gap in their numbers decides it
+    doubleBoost: 1.3, // GM-5 two on one: the better of the two's number, times
+    extraSteps: 1, // GM-3 steps past the need before a matchup is a stand-off
+    stepsLine: 2, // GM-3 steps a run block needs
+    stepsRush: 3, // … a pass rusher needs to beat his blocker
+    stepsClimb: 2, // … a block at the second level, or a receiver's
+    stepsTackle: 1, // … a tackle (and one more if he is wrapped up)
+    stepsRoute: 1, // … a route's release or break
+    stepsSack: 1, // … a rusher on the quarterback
+    stepsBall: 1, // … the play on the ball at the catch
+    accel: 13, // how quickly a player gets up to speed and turns (yards a second, each second)
+    carrySpeed: 0.96, // a ball carrier's speed, times his own (the ball in his arm)
+    reach: 1.1, // GM-10 how close a tackler comes before the tackle is a matchup (yards)
+    diveReach: 2.2, // … a dive from further off (yards)
+    diveTry: 0.3, // … a tackler a step short dives (each tenth of a second)
+    fitLB: 0.4, // GM-15 seconds after the handoff the linebackers read the run before they fit it
+    fitS: 0.1, // … the safeties come down
+    fitCB: 0.4, // … the corners leave their men
+    comboOff: 0.5, // GM-5 a double team's second blocker comes off it to the second level after (seconds)
+    screenOff: 0.9, // GM-16 a screen's line lets the rush go and leaks out after (seconds)
+    checkOut: 0.9, // GM-12 a back checking for the blitz goes out to his route after (seconds)
+    routeReach: 8, // GM-14 a cover this near a receiver plays his route's steps (yards)
+    routeWin: 1.2, // … a won step puts him this far behind (yards, and more by the margin)
+    openTrail: 1, // GM-13 a man-covered receiver is open his man this far behind
+    openNear: 1.8, // … and nobody nearer than (yards)
+    holdOn: 2.2, // GM-13 after his reads, seconds a quarterback hangs on before he throws it away
+    qbRun: 0.25, // … he runs when there is room
+    scrambleBack: 3, // … receivers come back toward him (yards)
+    acc: 0.88, // a throw is on target
     accSkill: 0.6, // … more for the better passer
-    accDeep: 0.4, // … less for a deep one (at 30 yards)
-    tip: 0.025, // a pass is tipped at the line
-    catchOn: 0.8, // a throw on the money is caught
-    catchOff: 0.25, // … one off target
+    accFall: 0.025, // … less each yard past 12
+    hurry: 0.25, // … less hurried
+    breakOn: 0.25, // GM-14 seconds before the cover breaks on a ball in the air
+    breakRange: 16, // … from as far as (yards)
+    ballReach: 1.6, // … a defender this near where it comes down plays the ball (yards)
+    pickAt: 0.35, // … a won play on the ball is a pick (undercut or high-pointed)
+    catchOn: 0.85, // a throw on target with no one on the ball is caught
     handsSkill: 0.4, // … more for better hands
-    intBase: 0.012, // a throw is picked off
-    intTight: 0.02, // … more into tight cover
-    intOff: 0.018, // … more off target
-    intDeep: 0.01, // … more deep
+    sackStrip: 0.15, // GM-11 a sack with a swipe knocks the ball out
+    strip: 0.12, // … a tackle with a strip
+    hitFumble: 0.03, // … a big hit
+    holdTry: 0.05, // GM-17 a beaten blocker grabs (more for the tired, the frustrated, the undisciplined)
+    holdSeen: 0.6, // … and the flag flies
     preFlag: 0.022, // a flag before the snap (false start, offside, delay)
-    playFlag: 0.018, // holding on a play
-    dpi: 0.08, // a broken-up pass draws interference
+    playFlag: 0.018, // a defender holds on a pass play (at this, times)
+    dpi: 0.15, // GM-14 a won play on the ball with a hit draws interference
     roughFlag: 0.012, // roughing the passer on a sack or a hurry
-    maskFlag: 0.004, // a face mask on a tackle
+    maskFlag: 0.01, // GM-17 a big hit grabs the face mask
     tiredFlags: 1.2, // tired players draw more flags
     injury: 0.006, // a hit hurts a man (more for the tired, less for those with stamina)
     injShort: 0.6, // … he is off a few snaps

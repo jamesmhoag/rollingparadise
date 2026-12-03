@@ -1,11 +1,11 @@
 // Grid Iron: the Sports Book's American football, played out for its TV. Pure logic, no DOM (docs/GRIDIRON.md).
 //
-// Eleven a side, four quarters of 15:00. The heart of it is the faceoff every Sports Book game has, twice a snap. The
-// call: the offence's play (inside run, outside run, quick pass, deep pass, screen, play action) against the defence's
-// (stack the box, zone, man, blitz, prevent), each leaning the play one way or the other (READ). Then the play is run
-// as a chain of one-on-ones (the line against the rush, the runner against each man who reaches him, the route against
-// the cover, the throw, the catch, the ball against whoever is ripping at it), each a roll of the two players' numbers,
-// the read, the sides' strengths and their legs. Every yard is the sum of those.
+// Eleven a side, four quarters of 15:00. The call: the offence's play (inside run, outside run, quick pass, deep pass,
+// screen, play action: each a family of plays, GM-16) against the defence's (stack the box, zone, man, blitz,
+// prevent). Then the snap is played out by the engine (gridsim.js, Stage 23): all twenty-two moving, every meeting of
+// two of them a matchup played as Prize Packing's shoot is played, the line against the line, the blocker against the
+// backer, the route against the cover, the tackler against the runner; every yard is what those make. The kicks and
+// their returns are still played as a chain of one-on-ones (runOn).
 //   Everything is kept in yards. The ball's spot is `yl`, yards from the side with the ball's own goal line (0 … 100);
 // across the field `w` runs from the far sideline (0, the visitors') to the near one (53⅓, the home side's). Where a
 // side attacks in a quarter is dirOf(): the picture turns a side's yards into the field's.
@@ -15,13 +15,14 @@ import { TUNING } from '../content/tuning.js';
 import { ANIMALS } from '../content/packers.js';
 import { clamp, RNG } from '../util.js';
 import { tvBreaks, teamBets, signOff } from './teamgame.js';
+import { playSnap, PLAYS_OF } from './gridsim.js';
 import { CALIBRATION } from '../content/calibration.js';
 
 const G = () => TUNING.gridiron;
 export const LEN = 100, WID = 160 / 3, END = 10, HASH = [23.58, 29.75], MID = WID / 2;
 export const PLAYS = ['in', 'out', 'quick', 'deep', 'screen', 'pa'], DEFS = ['box', 'zone', 'man', 'blitz', 'prevent'];
-export const RUNS = new Set(['in', 'out']);
-// GR-5 the read: how each offensive play goes against each defence (+: the offence's way), times the tuner's read weight
+// GR-5 the read: how each offensive call fares against each defence (+: the offence's way). The matchups decide the
+// play (GM-16); this is what the sideline sees coming, so a side calls a timeout to get out of a bad one (GR-18)
 export const READ = {
   in: { box: -0.25, zone: 0.05, man: 0.05, blitz: -0.05, prevent: 0.25 },
   out: { box: -0.12, zone: 0, man: 0.08, blitz: 0.1, prevent: 0.2 },
@@ -112,7 +113,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     return rng.weighted(DEFS, (d) => wts[d] * (T[`d_${d}`] ?? 1));
   };
   // ---- the play (GR-6) ----
-  const D = 11; // (the defence's first place in a squad)
+  const D = 11, OFF_ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], DEF_ALL = OFF_ALL.map((i) => i + D); // (the defence's first place in a squad)
+  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble']), CALLED = new Set(['tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'open', 'jumped', 'scramble']);
   const at = (d, ww) => [Math.round(d * 10) / 10, Math.round(clamp(ww, -1, WID + 1) * 10) / 10];
   // the runner from (d0, w0) at tt0 against the defenders the play brings to him; → { path, moves, end d, w, tt, res, tk }
   const runOn = (k, car, d0, w0, tt0, rd, line, inside = true, lead = 0) => {
@@ -145,70 +147,18 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (d + more >= goal) { go(goal + 0.8, ww + (rng.next() - 0.5) * 5); moves.push({ tt: Math.round(tt * 100) / 100, kind: 'outrun', by: chaser }); return { path, moves, d, w: ww, tt, res: 'td', tk: -1 }; }
     go(d + more, ww + (rng.next() - 0.5) * 6); moves.push({ tt: Math.round(tt * 100) / 100, kind: 'tackle', by: chaser }); return { path, moves, d, w: ww, tt, res: 'tackle', tk: chaser };
   };
-  // a run: the handoff, the line's block for the hole, the runner from there
-  const runPlay = (o, rd, form) => {
-    const k = off, dk = 1 - k, inside = o === 'in', side = rng.chance(0.5) ? 1 : -1, car = RB;
-    const hole = w + side * (inside ? 1.5 + rng.next() * 2.5 : 8 + rng.next() * 5), line = inside ? (side > 0 ? 13 : 12) : side > 0 ? 14 : 11;
-    const blocker = inside ? (side > 0 ? 9 : 7) : side > 0 ? 10 : 6, held = duel(T.blockRun, pl(k, blocker).blk + pl(k, blocker).str * 0.3, pl(dk, line).str * 0.6 + pl(dk, line).rush * 0.5, k, blocker, dk, line, rd);
-    tire(k, [6, 7, 8, 9, 10], 0.012); tire(dk, [11, 12, 13, 14], 0.012);
-    const hand = form === 'gun' ? 0.55 : 0.75, d0 = held ? 0 : -0.4 - rng.next() * 1.6, start = [-(form === 'gun' ? 5 : 7), w];
-    const r = runOn(k, car, d0, hole, hand + (held ? 0.9 : 0.6) + (inside ? 0 : 0.4), rd + (held ? 0.08 : -0.15), held ? null : line, inside);
-    r.path.unshift([0, ...at(start[0], start[1])], [hand, ...at(start[0] + 2, w + side * 0.5)]);
-    return { kind: 'run', car, hand, ...r };
-  };
-  // a pass: the drop, the rush against the protection, who is open, the throw, the catch, the run after it
-  const passPlay = (o, dc, rd, form) => {
-    const k = off, dk = 1 - k, qbP = pl(k, QB), blitz = dc === 'blitz';
-    const drop = Math.max(form === 'gun' ? -6 : o === 'quick' ? -5 : -7, -yl + 1.5), throwAt = { quick: 1.25, deep: 2.7, screen: 1.0, pa: 2.9 }[o] + rng.next() * 0.4;
-    // the rush (GR-6): the time the line holds, by its blocks against the four (five on a blitz) coming
-    const rushers = blitz ? [11, 12, 13, 14, rng.chance(0.5) ? 15 : 17] : [11, 12, 13, 14];
-    const holdLine = [6, 7, 8, 9, 10].reduce((a, i) => a + pl(k, i).blk * legs(k, i), 0) / 5, rushPow = rushers.reduce((a, i) => a + pl(dk, i).rush * legs(dk, i), 0) / 4.2;
-    const pocket = clamp(T.pocket + T.pocketSkill * (holdLine - rushPow) + (blitz ? -T.blitzFast : 0) + edge(k) - edge(dk) + rd * 2 + (rng.next() - 0.5) * T.pocketSpread, 0.7, 6);
-    tire(k, [6, 7, 8, 9, 10], 0.012); tire(dk, rushers, 0.016);
-    const path = [[0, ...at(form === 'gun' ? -5 : -1, w)], [0.9, ...at(drop, w)]], qbMoves = [];
-    if (o === 'pa') path.splice(1, 0, [0.6, ...at(drop * 0.5, w + 1.5)]);
-    if (pocket < throwAt) { // the rush gets home first
-      const by = rng.pick(rushers), sp = pocket;
-      if (rng.chance(clamp(T.scramble * (qbP.agi + qbP.spd) / 1.2, 0.03, 0.6))) { // he escapes and runs
-        qbMoves.push({ tt: Math.round(sp * 100) / 100, kind: 'spin', by });
-        const r = runOn(k, QB, drop + 1, w + (rng.chance(0.5) ? 6 : -6), sp + 0.6, rd, null, false); r.path.unshift(...path); r.moves.unshift(...qbMoves);
-        return { kind: 'scramble', car: QB, ...r };
-      }
-      if (rng.chance(T.throwAway)) { path.push([sp + 0.3, ...at(drop + 0.5, w)]); return { kind: 'pass', car: QB, path, moves: [], d: drop, w, tt: sp + 0.4, res: 'inc', thr: { t: sp + 0.25, from: at(drop, w), to: at(drop + 12, w < MID ? -2 : WID + 2), air: 1, res: 'away' }, tk: -1, pressure: by }; }
-      const back = Math.max(drop - rng.next() * 2.5, -yl - 1.5 + rng.next() * 3); path.push([sp + 0.4, ...at(back, w + (rng.next() - 0.5) * 3)]);
-      const fum = rng.chance(T.sackFumble);
-      return { kind: 'sack', car: QB, path, moves: [{ tt: Math.round((sp + 0.4) * 100) / 100, kind: fum ? 'strip' : 'tackle', by }], d: back, w, tt: sp + 0.5, res: fum ? 'fum' : 'sack', tk: by };
-    }
-    // who is open: each target's separation from his man, by his route against the cover
-    const cover = { [WR1]: 18, [WR2]: 19, [WR3]: dc === 'man' ? 21 : 17, [TE]: 15, [RB]: 16 };
-    const tgts = o === 'screen' ? [RB] : o === 'quick' ? [WR1, WR2, WR3, TE, RB] : o === 'deep' ? [WR1, WR2, WR3, TE] : [WR1, WR2, TE, WR3];
-    const deep = o === 'deep' || o === 'pa', soft = dc === 'prevent' ? (deep ? -0.25 : 0.25) : dc === 'zone' ? 0.05 : blitz ? 0.15 : 0;
-    const sep = tgts.map((r) => { const R = pl(k, r), C = pl(dk, cover[r]); return { r, by: cover[r], v: T.sepSkill * ((R.spd + R.agi) / 2 * legs(k, r) - C.cov * legs(dk, cover[r])) + soft + rd + (rng.next() - 0.5) * T.sepSpread + edge(k) - edge(dk) }; });
-    const pick = sep.reduce((a, x) => (x.v + (x.r === RB ? -0.1 : 0) > a.v ? x : a), sep[0]), R = pl(k, pick.r);
-    const depth = o === 'screen' ? -1.5 + rng.next() * 2.5 : o === 'quick' ? 1.5 + rng.next() * 6 : o === 'deep' ? 16 + rng.next() * 26 : 9 + rng.next() * 15;
-    const land = Math.min(depth, 100 - yl + 8), tw = clamp(pick.r === WR1 ? 6 + rng.next() * 6 : pick.r === WR2 ? WID - 6 - rng.next() * 6 : w + (rng.next() - 0.5) * 18, 2, WID - 2);
-    const air = 0.25 + Math.abs(land - drop) / (17 + qbP.arm * 9), from = at(drop, w), to = at(land, tw), thr = { t: Math.round(throwAt * 100) / 100, from, to, air: Math.round(air * 100) / 100, tgt: pick.r, by: pick.by };
-    path.push([throwAt, ...from]);
-    // the throw and the catch (GR-6): on the money or off; caught, broken up, tipped, or picked
-    const acc = clamp(T.acc + T.accSkill * (qbP.acc * legs(k, QB) - 0.7) - (deep ? T.accDeep : 0) * (land / 30) + rd * 0.6, 0.15, 0.95);
-    if (rng.chance(T.tip * (o === 'quick' ? 1.4 : 1))) { thr.res = 'tip'; thr.by = rng.pick([11, 12, 13, 14]); const pickd = rng.chance(0.18); return { kind: 'pass', car: QB, path, moves: [], d: drop, w, tt: throwAt + 0.6, res: pickd ? 'int' : 'inc', thr: { ...thr, to: at(drop + 4, w), air: 0.6 }, tk: -1, picked: pickd ? thr.by : -1 }; }
-    const onMoney = rng.chance(acc), cvd = pick.v < 0;
-    const intP = clamp(T.intBase + (cvd ? T.intTight : 0) + (onMoney ? -T.intBase * 0.7 : T.intOff) + (deep ? T.intDeep : 0) + pl(dk, pick.by).hands * 0.03 - rd * 0.08, 0.003, 0.3);
-    if (rng.chance(intP)) { // picked off: the return
-      thr.res = 'int'; const r = runOn(dk, pick.by, 0, tw, throwAt + air, 0, null, false);
-      return { kind: 'pass', car: QB, path, moves: [], d: land, w: tw, tt: throwAt + air, res: 'int', thr, tk: -1, picked: pick.by, ret: r };
-    }
-    const catchP = clamp((onMoney ? T.catchOn : T.catchOff) + T.handsSkill * (R.hands - 0.7) + pick.v * 0.6, 0.05, 0.97);
-    tire(k, [pick.r], 0.02); tire(dk, [pick.by], 0.02);
-    if (!rng.chance(catchP)) {
-      // a defender in close enough to have interfered with the catch (GR-10: pass interference, drawn by the frustrated)
-      thr.res = cvd && rng.chance(0.5) ? 'pbu' : 'inc';
-      return { kind: 'pass', car: QB, path, moves: [], d: land, w: tw, tt: throwAt + air + 0.3, res: 'inc', thr, tk: -1, broke: thr.res === 'pbu' ? pick.by : -1, tgt: pick.r };
-    }
-    thr.res = 'catch';
-    const r = runOn(k, pick.r, land, tw, throwAt + air, rd + (o === 'screen' ? T.screenBlock : 0), o === 'screen' ? null : pick.by, false, o === 'screen' ? 1 + rng.next() * 3 : Math.max(0, pick.v) * T.sepYds);
-    r.path.unshift([0, ...at(-1, w)]); // (the receiver's own path from the snap is the route: the picture draws it, to where the ball meets him)
-    return { kind: 'pass', car: pick.r, path, rpath: r.path, moves: r.moves, d: r.d, w: r.w, tt: r.tt, res: r.res, thr, tk: r.tk, tgt: pick.r, caught: true };
+  // a snap played out (Stage 23): the call's play, the twenty-two at their numbers, each man's edge, legs and mood
+  // folded into his (ctx.num); every man tires by his part in it, every hit can hurt either man (GR-20)
+  const play = (o, dc, form, yl0 = yl) => {
+    const k = off, dk = 1 - k, name = rng.pick(PLAYS_OF[o]);
+    const num = (kk, i) => clamp(1 + edge(kk) + T.legs * (legs(kk, i) - 1) - T.mood * mood[kk] * 0.5, 0.5, 1.5);
+    const r = playSnap({ rng, T, play: name, def: dc, yl: yl0, w0: w, form, off: Array.from({ length: 11 }, (_, i) => pl(k, i)), dfn: Array.from({ length: 11 }, (_, i) => pl(dk, D + i)),
+      num: (side, i) => num(side ? dk : k, i), lite });
+    const sideOf = (i) => (i < D ? k : dk);
+    tire(k, OFF_ALL, 0.008); tire(dk, DEF_ALL, 0.008);
+    for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) { tire(sideOf(m.by), [m.by], 0.012); tire(sideOf(m.of), [m.of], 0.012); hit(sideOf(m.by), m.by); hit(sideOf(m.of), m.of); }
+    if (r.states) r.states = r.states.map((x) => x.join(''));
+    return r;
   };
   // ---- injuries (GR-20): a hit can hurt either man; he goes down, the game stops for him, and his group's backup comes
   // on: for a few snaps, the rest of the game, or longer (weeks, kept with the event) ----
@@ -269,9 +219,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       const good = rng.chance(fgChance(33, k) * (1 - T.blockKick)), e = push('fg', { kind: 'pat', off: k, yl: 85, dist: 33, good, rt: 3.6 });
       if (good) points(k, 1); ps(k, K_AT).xp += good ? 1 : 0; fin(e);
     } else {
-      yl = 98; const o = rng.chance(0.5) ? 'in' : 'quick', d = defCall(), rd = T.read * READ[o][d], e = push('snap', { o, def: d, try: true, form: o === 'in' ? 'under' : 'gun', yl: 98, down: 1, togo: 2 });
-      const r = RUNS.has(o) ? runPlay(o, rd, e.form) : passPlay(o, d, rd, e.form); Object.assign(e, r); e.rt = r.tt + 0.6;
-      e.good = r.res === 'td' || (r.res !== 'inc' && r.res !== 'int' && r.res !== 'fum' && r.res !== 'sack' && r.d >= 2);
+      yl = 98; const o = rng.chance(0.5) ? 'in' : 'quick', d = defCall(), e = push('snap', { o, def: d, try: true, form: o === 'in' ? 'under' : 'gun', yl: 98, down: 1, togo: 2 });
+      const r = play(o, d, e.form); Object.assign(e, outcome(r)); e.rt = r.tt + 0.6;
+      e.good = r.poss === 0 && (r.res === 'td' || (r.res !== 'inc' && r.res !== 'sack' && r.d >= 2));
       if (e.good) points(k, 2); fin(e);
     }
     if (q >= 5 && otDone()) { over = true; return ev.at(-1); }
@@ -314,53 +264,52 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     let o = offCall(), d = defCall();
     if (READ[o][d] <= -0.2 && tos[k] > 0 && !(h2 && mins < 2.5) && rng.chance(T.toBadCall)) { tos[k]--; running = false; fin(push('to', { team: k, why: 'call' })); o = offCall(); }
     const form = o === 'in' || o === 'pa' ? (rng.chance(0.6) ? 'under' : 'gun') : o === 'out' ? (rng.chance(0.4) ? 'under' : 'gun') : 'gun';
-    const rd = T.read * READ[o][d], e = push('snap', { o, def: d, form, hurry, pc, ran });
-    const r = RUNS.has(o) ? runPlay(o, rd, form) : passPlay(o, d, rd, form);
-    Object.assign(e, r); delete e.ret; if (r.ret) e.ret = r.ret;
-    // (how long the play takes, as it is seen: to the end of the run, the return or the ball on the ground, and a moment after)
-    const ends = r.ret ? r.ret.tt : r.tt; e.rt = Math.round((ends + 0.6) * 100) / 100;
+    const e = push('snap', { o, def: d, form, hurry, pc, ran });
+    const r = play(o, d, form); Object.assign(e, outcome(r));
+    e.rt = Math.round((r.tt + 0.6) * 100) / 100; // (how long the play takes, as it is seen: to the whistle and a moment after)
     ST[k].plays++;
-    let yds = Math.round(r.d), endW = r.w, stop = false, poss = false;
-    // after the whistle: the flags thrown on the play (GR-10)
+    let yds = Math.round(r.d), stop = false;
+    const endW = r.w, turned = r.poss === 1;
+    // the flags (GR-10, GM-17): the ones the matchups drew (a beaten blocker's hold, a hit on the ball before it got
+    // there, a hand in the face mask on the tackle), and a defender holding or a late hit on the passer
     let pen = null;
-    const holdBy = flagged(k, T.playFlag, [6, 7, 8, 9, 10, TE]);
-    if (holdBy >= 0 && yds > 0 && r.res !== 'td' || (holdBy >= 0 && r.res === 'td' && rng.chance(0.3))) pen = { kind: 'hold', team: k, who: holdBy, yds: -Math.min(10, Math.floor(yl / 2)) };
-    if (!pen && r.res === 'inc' && r.thr && r.broke >= 0 && rng.chance(T.dpi * (1 + T.moodFlags * mood[dk]))) pen = { kind: 'dpi', team: dk, who: r.broke, yds: Math.max(1, Math.min(Math.round(r.thr.to[0]), 99 - yl)) };
-    if (!pen && (r.kind === 'sack' || (r.kind === 'pass' && r.pressure != null))) { const by = flagged(dk, T.roughFlag, [11, 12, 13, 14]); if (by >= 0) pen = { kind: 'rough', team: dk, who: by, yds: Math.min(15, Math.floor((100 - yl) / 2)) }; }
-    if (!pen && r.res === 'tackle' && r.tk >= 0) { const by = flagged(dk, T.maskFlag, [r.tk]); if (by >= 0) pen = { kind: 'mask', team: dk, who: by, yds: Math.min(15, Math.floor((100 - Math.min(99, yl + Math.max(0, yds))) / 2)) }; }
-    if (!pen && r.kind === 'pass' && (r.res === 'inc' || r.caught) && yds < 10) { const by = flagged(dk, T.playFlag * 0.4, [18, 19, 20, 21, 15, 17]); if (by >= 0) pen = { kind: 'dhold', team: dk, who: by, yds: Math.min(5, Math.floor((100 - yl) / 2)) }; }
+    const pf = (kind) => r.pens.find((x) => x.kind === kind);
+    if (pf('hold') && !turned && (yds > 0 || r.res === 'td')) pen = { kind: 'hold', team: k, who: pf('hold').who, yds: -Math.min(10, Math.floor(yl / 2)) };
+    if (!pen && pf('dpi') && r.res === 'inc') pen = { kind: 'dpi', team: dk, who: pf('dpi').who, yds: Math.max(1, Math.min(Math.round(pf('dpi').at), 99 - yl)) };
+    if (!pen && (r.kind === 'sack' || r.moves.some((m) => m.kind === 'hurry'))) { const by = flagged(dk, T.roughFlag, [11, 12, 13, 14]); if (by >= 0) pen = { kind: 'rough', team: dk, who: by, yds: Math.min(15, Math.floor((100 - yl) / 2)) }; }
+    if (!pen && pf('mask') && r.res === 'tackle' && !turned) pen = { kind: 'mask', team: dk, who: pf('mask').who, yds: Math.min(15, Math.floor((100 - Math.min(99, yl + Math.max(0, yds))) / 2)) };
+    if (!pen && r.kind === 'pass' && !turned && (r.res === 'inc' || r.caught) && yds < 10) { const by = flagged(dk, T.playFlag * 0.4, [18, 19, 20, 21, 15, 17]); if (by >= 0) pen = { kind: 'dhold', team: dk, who: by, yds: Math.min(5, Math.floor((100 - yl) / 2)) }; }
     if (pen) { // enforced: the offence's back from the spot of the snap; the defence's on top of the play (from where it ended for a face mask)
       e.pen = pen; ST[pen.team].pen++; ST[pen.team].penYds += Math.abs(pen.yds); mood[pen.team] = Math.min(1, mood[pen.team] + 0.1);
+      tick(Math.ceil(r.tt));
       if (pen.team === k) { yl += pen.yds; togo -= pen.yds; e.res = 'pen'; e.yds = pen.yds; running = false; fin(e); return; }
       const base = pen.kind === 'mask' && (r.res === 'tackle') ? Math.max(0, yds) : 0; yl = Math.min(99, yl + base + pen.yds); e.yds = base + pen.yds; e.res = 'pen';
       if (PENALTIES[pen.kind].first || base + pen.yds >= togo) firstDown(); else togo -= base + pen.yds; running = false; fin(e); return;
     }
     // the result (GR-7, GR-9, GR-11, GR-13)
-    if (r.kind === 'run' || r.kind === 'scramble') { ps(k, r.car).car++; ps(k, r.car).ryd += yds; ST[k].rush += yds; }
-    if (r.kind === 'pass' || (r.kind === 'sack')) { if (r.kind === 'pass') { ps(k, QB).att++; if (r.tgt != null) ps(k, r.tgt).tgt++; } }
-    if (r.kind === 'sack') { ST[dk].sacks++; ps(dk, r.tk).sk++; ST[k].pass += yds; }
-    if (r.res === 'int') { // picked: the other side's ball where the return ends
-      ps(k, QB).int++; ps(dk, r.picked).pick++; ST[k].to++; e.yds = 0;
-      const ret = r.ret, from = yl + (r.thr ? r.thr.to[0] : 0), retD = ret ? (ret.res === 'td' ? 999 : ret.d) : 0, newYl = 100 - clamp(from, 1, 99) + retD;
-      e.retEnd = ret ? ret.res : null; mood[k] = Math.min(1, mood[k] + 0.15); mood[dk] = Math.max(0, mood[dk] - 0.1);
-      tick(Math.ceil(r.tt + (ret ? ret.tt : 0)));
-      if (newYl >= 100) { turnover(99); yl = 100; points(dk, 6); ST[dk].td++; e.td = true; e.pick6 = true; fin(e); tryAfter(dk, e); return; }
-      turnover(newYl, ret ? ret.w : endW); fin(e); return;
+    const thrown = r.kind === 'pass' && !!r.thr;
+    if (thrown) { ps(k, QB).att++; if (r.thr.tgt >= 0) ps(k, r.thr.tgt).tgt++; }
+    if (r.tk >= D && !turned) ps(dk, r.tk).tkl++;
+    tick(Math.ceil(r.tt));
+    if (turned) { // the ball is theirs: picked, or a fumble they came up with (GM-11); where their man was downed, or in for six
+      const spot = clamp(yl + r.d, 1, 99);
+      if (r.res === 'int' || r.thr?.res === 'int') { ps(k, QB).int++; ps(dk, r.picked).pick++; e.res = 'int'; }
+      else { e.res = 'fum'; e.lost = true; const by = r.moves.find((m) => m.kind === 'fumble')?.by; if (by >= D) ps(dk, by).ff++; }
+      ST[k].to++; e.yds = 0; mood[k] = Math.min(1, mood[k] + 0.15); mood[dk] = Math.max(0, mood[dk] - 0.1); e.recBy = dk;
+      if (r.td === 1) { turnover(99); yl = 100; points(dk, 6); ST[dk].td++; e.td = true; if (e.res === 'int') e.pick6 = true; fin(e); tryAfter(dk, e); return; }
+      turnover(100 - spot, endW); fin(e); return;
     }
-    if (r.res === 'inc') { ps(k, QB).att += 0; tick(Math.ceil(r.tt)); running = false; down++; e.yds = 0; yds = 0; stop = true; }
+    if (r.res === 'fum') { e.recBy = k; e.lost = false; const by = r.moves.find((m) => m.kind === 'fumble')?.by; if (by >= D) ps(dk, by).ff++; }
+    if (r.res === 'inc') { running = false; down++; e.yds = 0; yds = 0; stop = true; }
     else {
-      if (r.kind === 'pass' && r.caught) { ps(k, QB).cmp++; ps(k, QB).pyd += yds; ps(k, r.car).rec++; ps(k, r.car).cyd += yds; ST[k].pass += yds; }
-      if (r.tk >= 0) ps(dk, r.tk).tkl++;
-      ST[k].yds += yds; e.yds = yds; tick(Math.ceil(r.tt));
-      const td = yl + yds >= 100 || r.res === 'td';
-      if (r.res === 'fum') { // a loose ball: either side (GR-9)
-        const theirs = rng.chance(T.fumbleLost); e.lost = theirs; ps(dk, r.tk >= 0 ? r.tk : 11).ff++;
-        if (theirs) { ST[k].to++; mood[k] = Math.min(1, mood[k] + 0.15); const spot = clamp(yl + yds, 1, 99); turnover(100 - spot, endW); e.recBy = 1 - k; fin(e); return; }
-        e.recBy = k;
-      }
+      if (r.kind === 'run' || r.kind === 'scramble') { ps(k, e.car).car++; ps(k, e.car).ryd += yds; ST[k].rush += yds; }
+      if (r.kind === 'sack') { ST[dk].sacks++; if (r.tk >= D) ps(dk, r.tk).sk++; ST[k].pass += yds; }
+      if (r.kind === 'pass' && r.caught) { ps(k, QB).cmp++; ps(k, QB).pyd += yds; ps(k, e.car).rec++; ps(k, e.car).cyd += yds; ST[k].pass += yds; }
+      ST[k].yds += yds; e.yds = yds;
+      const td = yl + yds >= 100 || r.td === 0;
       if (td) {
         yl = 100; e.td = true; points(k, 6); ST[k].td++; mood[dk] = Math.min(1, mood[dk] + 0.12); mood[k] = Math.max(0, mood[k] - 0.1);
-        if (r.kind === 'pass') { ps(k, QB).ptd++; ps(k, r.car).ctd++; } else ps(k, r.car).rtd++;
+        if (r.kind === 'pass') { ps(k, QB).ptd++; ps(k, e.car).ctd++; } else ps(k, e.car).rtd++;
         fin(e); tryAfter(k, e); return;
       }
       if (yl + yds <= 0) { // tackled in his own end zone: a safety (GR-13)
@@ -372,9 +321,16 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       else down++;
     }
     if (stop) running = false;
-    tire(k, [QB, RB, WR1, WR2, WR3, TE], 0.006); tire(dk, [15, 16, 17, 18, 19, 20, 21], 0.006);
     if (down > 4) { fin(e); e.downs = true; mood[k] = Math.min(1, mood[k] + 0.1); turnover(100 - yl, w); return; } // (a turnover on downs)
     fin(e);
+  };
+  // the engine's play as the event keeps it: the play's name, its kind and end, who had the ball (the offence's man:
+  // the one who lost it, if it changed hands), who brought him down, the throw, the matchups worth a call, and the
+  // tracks the picture plays back (GM-18)
+  const outcome = (r) => {
+    const fum = r.moves.find((m) => m.kind === 'fumble'), lostBy = r.poss === 1 ? (r.thr?.res === 'int' ? QB : fum ? fum.of : QB) : r.car;
+    return { play: r.play, kind: r.kind, res: r.res, d: r.d, w: r.w, tt: r.tt, car: lostBy, carSide: r.carSide, runner: r.car, poss: r.poss, tk: fum && r.res === 'fum' ? fum.by : r.tk, thr: r.thr, moves: r.moves.filter((m) => CALLED.has(m.kind) || m.miss), picked: r.picked, caught: r.caught,
+      tracks: r.tracks, states: r.states, ball: r.ball };
   };
   const fieldGoal = (dist) => {
     const k = off, dk = 1 - k, iced = q === 4 && left() < 60 && Math.abs(lead(k)) <= 3 && tos[dk] > 0 && rng.chance(T.ice);
@@ -440,7 +396,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   }
   if (over || ev.at(-1).act !== 'end') fin(push('end', { off: -1, q }));
   const winner = score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : rng.int(2);
-  if (lite) for (const e of ev) { delete e.path; delete e.rpath; delete e.thr; delete e.ret; delete e.moves; }
+  if (lite) for (const e of ev) { delete e.path; delete e.thr; delete e.ret; delete e.moves; }
   return { seed, s, teams, ev, score, lines, winner, periods: q, stats: ST, players: PL };
 }
 

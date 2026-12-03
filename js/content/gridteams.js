@@ -10,7 +10,7 @@
 // The way it plays (GT-2): run (0 … 1: how much it runs against passing), aggr (0 … 1: fourth downs and two-point tries),
 // blitz (0 … 1: how often its defence sends an extra man).
 // A player: { name (10 letters at most), num, animal, pos, and 0 … 1 each: spd, str, agi, hands, blk, rush, cov, tkl,
-// arm, acc, leg, aim, disc, stam }. The squad is in this order: OFFENCE, then DEFENCE, then K and P.
+// arm, acc, leg, aim, disc, stam, tec (technique: GM-1) }. The squad is in this order: OFFENCE, then DEFENCE, then K and P.
 import { ANIMALS } from './packers.js';
 import { frac, r2 } from './hoopteams.js';
 
@@ -21,22 +21,24 @@ export const QB = 0, RB = 1, WR1 = 2, WR2 = 3, WR3 = 4, TE = 5, K_AT = 22, P_AT 
 const NUMS = [12, 28, 81, 11, 17, 87, 71, 66, 52, 64, 77, 94, 97, 93, 91, 55, 54, 58, 24, 21, 31, 33, 3, 8];
 // what each position is built like (a player is his position's, give or take)
 const SHAPE = {
-  QB: { spd: 0.45, str: 0.4, agi: 0.45, hands: 0.4, blk: 0.1, rush: 0.1, cov: 0.1, tkl: 0.15, arm: 0.85, acc: 0.8, leg: 0.1, aim: 0.1, disc: 0.8, stam: 0.7 },
-  RB: { spd: 0.85, str: 0.65, agi: 0.85, hands: 0.6, blk: 0.4, rush: 0.2, cov: 0.2, tkl: 0.2, arm: 0.2, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.65, stam: 0.6 },
-  WR: { spd: 0.9, str: 0.4, agi: 0.8, hands: 0.82, blk: 0.3, rush: 0.1, cov: 0.25, tkl: 0.15, arm: 0.2, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.65, stam: 0.7 },
-  TE: { spd: 0.6, str: 0.75, agi: 0.5, hands: 0.72, blk: 0.7, rush: 0.2, cov: 0.2, tkl: 0.25, arm: 0.1, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.7, stam: 0.65 },
-  OL: { spd: 0.25, str: 0.9, agi: 0.3, hands: 0.2, blk: 0.82, rush: 0.2, cov: 0.05, tkl: 0.2, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.62, stam: 0.6 },
-  DE: { spd: 0.6, str: 0.8, agi: 0.6, hands: 0.3, blk: 0.2, rush: 0.82, cov: 0.2, tkl: 0.72, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.6, stam: 0.55 },
-  DT: { spd: 0.35, str: 0.92, agi: 0.35, hands: 0.2, blk: 0.2, rush: 0.72, cov: 0.1, tkl: 0.7, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.6, stam: 0.5 },
-  OLB: { spd: 0.7, str: 0.65, agi: 0.6, hands: 0.4, blk: 0.2, rush: 0.62, cov: 0.55, tkl: 0.78, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.65, stam: 0.65 },
-  MLB: { spd: 0.62, str: 0.72, agi: 0.55, hands: 0.45, blk: 0.2, rush: 0.5, cov: 0.55, tkl: 0.86, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.7, stam: 0.65 },
-  CB: { spd: 0.9, str: 0.4, agi: 0.85, hands: 0.55, blk: 0.1, rush: 0.2, cov: 0.82, tkl: 0.55, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.62, stam: 0.7 },
-  FS: { spd: 0.82, str: 0.5, agi: 0.7, hands: 0.6, blk: 0.1, rush: 0.2, cov: 0.75, tkl: 0.65, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.68, stam: 0.7 },
-  SS: { spd: 0.75, str: 0.62, agi: 0.6, hands: 0.5, blk: 0.1, rush: 0.35, cov: 0.65, tkl: 0.8, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.62, stam: 0.7 },
-  K: { spd: 0.3, str: 0.3, agi: 0.3, hands: 0.3, blk: 0.05, rush: 0.05, cov: 0.05, tkl: 0.15, arm: 0.1, acc: 0.1, leg: 0.8, aim: 0.82, disc: 0.85, stam: 0.9 },
-  P: { spd: 0.3, str: 0.3, agi: 0.3, hands: 0.6, blk: 0.05, rush: 0.05, cov: 0.05, tkl: 0.15, arm: 0.2, acc: 0.2, leg: 0.8, aim: 0.72, disc: 0.85, stam: 0.9 },
+  QB: { spd: 0.45, str: 0.4, agi: 0.45, hands: 0.4, blk: 0.1, rush: 0.1, cov: 0.1, tkl: 0.15, arm: 0.85, acc: 0.8, leg: 0.1, aim: 0.1, disc: 0.8, stam: 0.7, tec: 0.75 },
+  RB: { spd: 0.85, str: 0.65, agi: 0.85, hands: 0.6, blk: 0.4, rush: 0.2, cov: 0.2, tkl: 0.2, arm: 0.2, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.65, stam: 0.6, tec: 0.5 },
+  WR: { spd: 0.9, str: 0.4, agi: 0.8, hands: 0.82, blk: 0.3, rush: 0.1, cov: 0.25, tkl: 0.15, arm: 0.2, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.65, stam: 0.7, tec: 0.6 },
+  TE: { spd: 0.6, str: 0.75, agi: 0.5, hands: 0.72, blk: 0.7, rush: 0.2, cov: 0.2, tkl: 0.25, arm: 0.1, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.7, stam: 0.65, tec: 0.55 },
+  OL: { spd: 0.25, str: 0.9, agi: 0.3, hands: 0.2, blk: 0.82, rush: 0.2, cov: 0.05, tkl: 0.2, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.62, stam: 0.6, tec: 0.62 },
+  DE: { spd: 0.6, str: 0.8, agi: 0.6, hands: 0.3, blk: 0.2, rush: 0.82, cov: 0.2, tkl: 0.72, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.6, stam: 0.55, tec: 0.58 },
+  DT: { spd: 0.35, str: 0.92, agi: 0.35, hands: 0.2, blk: 0.2, rush: 0.72, cov: 0.1, tkl: 0.7, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.6, stam: 0.5, tec: 0.52 },
+  OLB: { spd: 0.7, str: 0.65, agi: 0.6, hands: 0.4, blk: 0.2, rush: 0.62, cov: 0.55, tkl: 0.78, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.65, stam: 0.65, tec: 0.55 },
+  MLB: { spd: 0.62, str: 0.72, agi: 0.55, hands: 0.45, blk: 0.2, rush: 0.5, cov: 0.55, tkl: 0.86, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.7, stam: 0.65, tec: 0.66 },
+  CB: { spd: 0.9, str: 0.4, agi: 0.85, hands: 0.55, blk: 0.1, rush: 0.2, cov: 0.82, tkl: 0.55, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.62, stam: 0.7, tec: 0.66 },
+  FS: { spd: 0.82, str: 0.5, agi: 0.7, hands: 0.6, blk: 0.1, rush: 0.2, cov: 0.75, tkl: 0.65, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.68, stam: 0.7, tec: 0.66 },
+  SS: { spd: 0.75, str: 0.62, agi: 0.6, hands: 0.5, blk: 0.1, rush: 0.35, cov: 0.65, tkl: 0.8, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.62, stam: 0.7, tec: 0.6 },
+  K: { spd: 0.3, str: 0.3, agi: 0.3, hands: 0.3, blk: 0.05, rush: 0.05, cov: 0.05, tkl: 0.15, arm: 0.1, acc: 0.1, leg: 0.8, aim: 0.82, disc: 0.85, stam: 0.9, tec: 0.3 },
+  P: { spd: 0.3, str: 0.3, agi: 0.3, hands: 0.6, blk: 0.05, rush: 0.05, cov: 0.05, tkl: 0.15, arm: 0.2, acc: 0.2, leg: 0.8, aim: 0.72, disc: 0.85, stam: 0.9, tec: 0.3 },
 };
-const shapeOf = (pos) => SHAPE[pos] || SHAPE[['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 'OL' : 'WR'];
+// (the line's tackles are quicker and more technical than its guards, the centre the most technical: GM-1)
+const LINE = { LT: { agi: 0.1, tec: 0.08, str: -0.04 }, RT: { agi: 0.08, tec: 0.06, str: -0.03 }, C: { tec: 0.1 } };
+const shapeOf = (pos) => { const S = SHAPE[pos] || SHAPE[['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 'OL' : 'WR'], d = LINE[pos]; if (!d) return S; const o = { ...S }; for (const k in d) o[k] = S[k] + d[k]; return o; };
 // each team's 24, in squad order (SQUAD)
 const NAMES = [
   'Hale Bruno Dash Spark Wick Tank Boulder Anvil Slab Girder Ox Crush Pillar Mauler Rampart Steel Hatch Rook Blink Vane Hawke Crest Boot Hang',

@@ -125,6 +125,70 @@ animals), a way of playing, a squad, and a record from before the House started 
 | GS-5 | Every number in Stage 21 is in the Gameplay tuner (Build → Tuner → Grid Iron), with a label and a hover. | Auto |
 | GS-6 | Games score like football: the report prints points a game, plays and yards a side, first downs, passing and rushing, sacks, turnovers, penalties, punts and field goals, kickoff results, fourth-down tries, how often a game goes to overtime, and the rules are tuned from it. | Report |
 
+## Stage 23 — The play, played: matchups
+
+Every snap is played out on the field, not drawn: twenty-two players, each with a job, moving every tenth of a second,
+and every meeting of two of them settled by a **matchup**. The yards, the sacks, the picks and the tackles are what the
+matchups make, and the picture shows the players where the play put them (`js/sport/gridsim.js`).
+
+### The matchup
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-1 | **Four moves**: **power**, **speed**, **agility** and **technique**. Every player has a number for each (power from his strength, speed, agility, and a new **technique**), and a skill for each kind of matchup (blocking, rushing, coverage, tackling, routes, carrying, passing). The skill multiplies the four in that kind of matchup, so **the offence is better at the offence's things** (running past, routes, passing, protection) and **the defence at the defence's** (tackling, coverage, collapsing the pocket, getting off blocks). Kickers and punters have the four like anyone but none of the skills: they tackle, and run, poorly. | Auto |
+| GM-2 | **A step** is played as Prize Packing's shoot is (Stage 2): the **aggressor picks a move** and the **reader guesses** it at once. Each picks by their own numbers (a man with no power seldom tries power; a reader guesses toward what the aggressor is good at, his technique sharpening the guess). **Read wrong**: the move goes through **only if the aggressor's number in it beats the reader's** (by a roll weighted to the gap): a step won; else nothing gained. **Read right**: the reader **holds** (the step is lost to the aggressor), or now and then **reverses**: breaks out through the **opposite** move (power and agility, speed and technique are opposites) and wins the matchup outright. The size of a win follows the gap in the numbers. | Auto |
+| GM-3 | **Steps to win** by kind (tuner): the **line** (an offensive against a defensive lineman) 2 to 3; a **block at the second level** 2; the **runner and a tackler** 1, and a second if he is **wrapped up**; a **route** one at the release and one at the break; the **rush on the quarterback** 1; the **catch point** 1. A matchup that runs out of steps with neither winning is a **stalemate** (a block held; a route covered). Each step takes about half a second, so it can be seen. | Auto |
+| GM-4 | **Who is the aggressor**: on a **run** the blockers (the offence's line, a lead blocker, a receiver blocking downfield); on a **pass** the rushers (the defence's line, a blitzer) against the protection; a **receiver** against his cover; **a tackler** against the runner; the **rusher** against the quarterback; the **defender at the catch point** against the receiver. | Auto |
+| GM-5 | **Doubles**: two blockers on one man (or two in coverage on one receiver). Each of the two reads; the one man wins only if both read **the same** move and he chose **its opposite**: then he reverses through both, a star for a play. | Auto · Report |
+
+### Who meets whom
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-6 | **Before the snap**, the play's assignments make the first matchups: each blocker his man (or a double, or the second level), each rusher his gap, each defender in man coverage his receiver, the zones their areas. **During the play** new ones form as the play breaks down: a man who wins is **free** and goes on to his next job (a lineman who drives his man climbs to a **linebacker**; a rusher who beats his block goes for the quarterback; a defender who sheds a block gets a **free look at the runner**); anyone free who reaches the ball carrier is a tackler; a free blocker in front of the runner takes the nearest defender coming at him; a zone defender takes the receiver who comes into his area. | Auto |
+| GM-7 | **Nobody stands around**: every player does his job until the whistle, and changes it as the play breaks down: blockers sustain or climb, the beaten chase, defenders pursue to where they can cut the runner off (the slower are left behind), receivers on a broken play come back to the quarterback or cross the field, and on a **turnover** every defender becomes a blocker or the runner and every offensive player a tackler, until the ball is down. | Auto · Lab |
+| GM-8 | **A blocker beaten after the defender reversed** him gets the defender to the ball carrier at once (a tackle matchup); beaten without a reversal, the defender is past but must still catch the runner, at his own speed. | Auto |
+
+### The ball carrier and the tackle
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-9 | **The runner** follows his play's path to its hole, reads his blocks (the side with fewer free defenders ahead, a cutback when the play side fills), and goes downfield. Anyone can carry it: backs, receivers, tight ends, the quarterback, a lineman who picks up a fumble, a kicker; each with his own numbers. | Auto |
+| GM-10 | **The tackle** is the tackler's move: a **big hit** (power: a loss, the ball knocked loose sometimes), a **diving tackle** (speed: at his legs), a **strip** (agility: the ball punched out) or a **sure tackle** (technique: wrapped up). The runner reads it with a **stiff arm** (power), a **sprint** (speed), a **spin** (agility) or a **cut** (technique). Read right, he is through (a reversal leaves the tackler on the grass); read wrong and the tackle is good, the runner is down (a big hit drives him back; a strip that wins can be a **fumble**); if the tackler's number fell short, the runner is **wrapped up** and plays a second step: win it and he breaks free for more, lose it and he gets nothing more and is driven back. | Auto · Report |
+| GM-11 | **A loose ball** bounces; the nearest of each side go for it, and if two arrive together a scramble (power and agility) decides it. The side that comes up with it runs with it. | Auto |
+
+### The pass
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-12 | **The protection**: the line (and a back or tight end the play keeps in) against the rush; a rusher who wins, or is not picked up, comes free at the quarterback. | Auto |
+| GM-13 | **The quarterback's reads**: each pass play has a **first and a second read** (a quick game reads them early; a deep one later, after a longer drop). At each, he looks at his man: **open** (his route won its step, or no defender near him in a zone) and he throws. A rusher reaching him is a matchup: he **steps up**, **slides**, **rolls out** or **gets it out** against the rusher's move; read right, the throw is not disturbed (or he escapes the pocket); read wrong, a **sack**, or a hurried throw. **Both reads covered** and the play still alive: he **runs** if there is room, or, with the receivers coming back to him and crossing, **reads again**, or throws it away. | Auto · Report |
+| GM-14 | **Routes against coverage**: a receiver plays his cover at the **release** and at **the break** (the two steps); won, he is open by as much as he won by; read right, the defender stays on him; reversed, the defender is **under the route** (a pick if it comes his way). A defender beaten but in reach when the ball is thrown to his man gets **a play on the ball** at the catch point (a break-up, a pick, a hit) against the receiver's hands. | Auto · Report |
+| GM-15 | **Linebackers** cover the middle: the tight end and the backs coming out; against a run they fill, but a lineman who has won up front climbs to them and a linebacker must win that matchup to make the tackle. | Auto |
+
+### The plays
+
+Every team can run every play (more to come). Each run and each pass concept is a set of jobs for the eleven.
+
+| Play | What it is |
+| --- | --- |
+| **Dive** / **Dive counter** | Behind the centre; the counter steps the other way first |
+| **Off tackle** / **Off tackle counter** | Between the guard and the tackle |
+| **Sweep** (a toss) / **Sweep counter** | Around the tackle and the tight end |
+| **Quick** | Three-step: slants and a flat; five protect |
+| **Stick** | A tight end's stick and a flat, a back checking down; five protect |
+| **Mesh** | Two crossers under, a corner over the top; five protect |
+| **Smash** | A hitch outside and a corner behind it; six protect |
+| **Verticals** | Four go routes from a deep drop; six protect |
+| **Play action shot** | A fake to the back, a post and a deep cross; seven protect |
+| **Screen** | The line lets the rush through, the back slips out behind a wall of blockers |
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-16 | The offence's call (GR-3) picks one of the plays; the defence's call (GR-4) sets its front and coverage: **stack the box** (eight up, man behind), **zone** (four under, two deep), **man** (man under, one deep), **blitz** (a linebacker or safety rushes; man behind with no help), **prevent** (deep zones). The read table (GR-5) is now what the play's matchups make of the call, not a lean added on. | Auto · Report |
+| GM-17 | **Flags from the matchups** (GR-10): a lineman beaten in a step may **hold** to save it (more for the tired, the frustrated and the undisciplined; seen and called or not); a defender beaten at the catch point may **interfere**; a rusher who wins late on the quarterback may **rough** him; a big hit may take **the face mask**. | Auto · Report |
+| GM-18 | **The picture plays the play**: every player is drawn where the engine had him, every tenth of a second, in the pose of what he was doing (in his stance, driving, engaged and leaning, beaten and turning, running, cutting, spinning, diving, wrapped, on the ground), so what is seen is what happened. | Auto · Lab |
+
 ## Stage 22 — The broadcast
 
 | ID | Requirement | Check |
@@ -191,6 +255,9 @@ percentile about 11; DribbleHoops' 6 and 13). Injuries about 1.6 a game, about o
 The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 74%.
 
 ## Not built yet
+
+- Kicks and their returns (Stage 21) are not yet played by the matchup engine (Stage 23): the returner and the
+  coverage still come from the older runner's rolls. Snaps (runs, passes, screens, scrambles, the try for two) are.
 
 - The players' numbers on the jerseys show on the close cameras only as the name card's number; on the bodies they are
   too small to draw at the main camera's distance (GT-1).
