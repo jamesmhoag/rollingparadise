@@ -2,7 +2,7 @@
 //   tones    a level along the ladder (0 white … 5 black) laid down dithered, so light falls off smoothly: field()
 //            paints one, glow() moves what is drawn lighter or darker by one (a pool of light, a vignette, a beam)
 //   time     span() and the easings: each shot is timed in its own seconds, 0 … its length
-//   solids   a small 3D kit over ui/pix3d.js: dice (pips on their faces), chips (edge spots, an inlay), coins (a
+//   solids   a small 3D kit over ui/pix3d.js: chips (edge spots, an inlay), coins (a
 //            reeded rim), boxes; each face lit by one light, outlined in black, clipped to a plane (sinking into a pool)
 //   stamps   pictures of text in the game's faces (ui/brand.js) put on the picture: scaled, outlined, with a drop
 //            shadow and a shimmer running across them; slams, bursts, lower thirds and sparkles
@@ -11,7 +11,6 @@
 import { screen, W, E, S, K, H, M, LADDER, darker, TV_W as SW, TV_H as SH } from '../pix.js';
 import { camera, toView, project, NEAR, fillPoly, poly, clipAt } from '../pix3d.js';
 import { brandPixels, fontPixels } from '../brand.js';
-import { PIPS } from '../../dice.js';
 
 export { SW, SH, W, E, S, K, H, M, camera };
 const RANK = []; LADDER.forEach((c, i) => { RANK[c] = i; });
@@ -98,19 +97,6 @@ export function stage(cam) {
 let OBJ = 0; export const nextObj = () => (OBJ = (OBJ + 1) % 30000);
 // a quad on a face: centre c, axes a and b (half sizes), each a vector
 const quad = (c, a, b) => [[c[0] - a[0] - b[0], c[1] - a[1] - b[1], c[2] - a[2] - b[2]], [c[0] + a[0] - b[0], c[1] + a[1] - b[1], c[2] + a[2] - b[2]], [c[0] + a[0] + b[0], c[1] + a[1] + b[1], c[2] + a[2] + b[2]], [c[0] - a[0] + b[0], c[1] - a[1] + b[1], c[2] - a[2] + b[2]]];
-// the six faces of a die (+y shows six when it sits square), each with the axes its pips are laid along
-const DIE_FACES = [[[0, 1, 0], 6, [1, 0, 0], [0, 0, 1]], [[0, -1, 0], 1, [1, 0, 0], [0, 0, 1]], [[1, 0, 0], 3, [0, 0, 1], [0, 1, 0]], [[-1, 0, 0], 4, [0, 0, 1], [0, 1, 0]], [[0, 0, 1], 2, [1, 0, 0], [0, 1, 0]], [[0, 0, -1], 5, [1, 0, 0], [0, 1, 0]]];
-// a die: at p, half size s, turned by m; body its tone (pips K, or W on a dark die); hot: lit from within (steps up);
-// floor: hidden under the plane y = floor
-export function die3(st, p, s, m, body = W, o = {}) {
-  const obj = nextObj(), pipC = o.pip ?? (RANK[body] >= 3 ? W : K), at = (v) => { const r = mul(m, v); return [p[0] + r[0] * s, p[1] + r[1] * s, p[2] + r[2] * s]; };
-  for (const [n, val, ua, va] of DIE_FACES) {
-    const nw = mul(m, n), c = at(n), A = mul(m, ua).map((v) => v * s), B = mul(m, va).map((v) => v * s);
-    st.face(quad(c, A, B), litTone(body, nw, o.hot || 0), nw, obj, o.floor);
-    for (const [px, py] of PIPS[val]) { const pc = [c[0] + (A[0] * px + B[0] * py) * 0.52 + nw[0] * s * 0.01, c[1] + (A[1] * px + B[1] * py) * 0.52 + nw[1] * s * 0.01, c[2] + (A[2] * px + B[2] * py) * 0.52 + nw[2] * s * 0.01];
-      st.face(quad(pc, A.map((v) => v * 0.17), B.map((v) => v * 0.17)), pipC, nw, obj, o.floor); }
-  }
-}
 // a disc on its side or flat: a chip or a coin. r radius, h thickness; m turns it (its axis +y); n sides
 // rim(i): the tone of side i (edge spots, reeding); top: the tone of its face, inlay: a ring's tone inside it
 export function disc3(st, p, r, h, m, { n = 20, rim, top, inlay = null, under = null, floor = null, spots = 0 } = {}) {

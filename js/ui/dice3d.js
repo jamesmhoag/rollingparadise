@@ -601,14 +601,19 @@ export function renderGroup(grp, { w, h, view, turn }) {
 // Bodies filmed through a camera in the room and its light (the TV commercials' shots, ui/channels/filmed.js): each
 // item { root, at: [x, y, z], turn: [x, y, z] degrees, scale (a number, or [x, y, z]) }, the camera at `at` looking at `look`, fov degrees (up
 // and down), the picture w × h. The bodies are the very ones the game shows (gear3d's models). → the canvas
+// (it.m: a turn as a 3×3 matrix, rows first, in place of `turn`; floor: nothing under the plane y = floor is seen, a
+// die sinking into a pool)
 let filmCam = null;
-export function filmGroups(items, { w, h, at, look, fov = 30 }) {
+export function filmGroups(items, { w, h, at, look, fov = 30, floor = null }) {
   const { renderer, scene, canvas } = R3; filmCam ||= new T.PerspectiveCamera(fov, w / h, 0.05, 80);
   Object.assign(filmCam, { fov, aspect: w / h }); filmCam.position.set(...at); filmCam.lookAt(...look); filmCam.updateProjectionMatrix();
   const E = new T.Euler(), Q = new T.Quaternion(), V = new T.Vector3();
-  for (const it of items) { E.set(...(it.turn || [0, 0, 0]).map((d) => (d * Math.PI) / 180)); it.root.matrixAutoUpdate = false; it.root.matrix.compose(V.set(...(it.at || [0, 0, 0])), Q.setFromEuler(E), Array.isArray(it.scale) ? new T.Vector3(...it.scale) : new T.Vector3().setScalar(it.scale ?? 1)); scene.add(it.root); }
+  for (const it of items) { E.set(...(it.turn || [0, 0, 0]).map((d) => (d * Math.PI) / 180)); it.root.matrixAutoUpdate = false; const S = Array.isArray(it.scale) ? new T.Vector3(...it.scale) : new T.Vector3().setScalar(it.scale ?? 1), P = V.set(...(it.at || [0, 0, 0]));
+    if (it.m) { const m = it.m; it.root.matrix.set(m[0], m[1], m[2], P.x, m[3], m[4], m[5], P.y, m[6], m[7], m[8], P.z, 0, 0, 0, 1).multiply(new T.Matrix4().makeScale(S.x, S.y, S.z)); } else it.root.matrix.compose(P, Q.setFromEuler(E), S);
+    scene.add(it.root); }
   if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
-  renderer.render(scene, filmCam); for (const it of items) scene.remove(it.root); return canvas;
+  renderer.clippingPlanes = floor == null ? [] : [new T.Plane(new T.Vector3(0, 1, 0), -floor)];
+  renderer.render(scene, filmCam); renderer.clippingPlanes = []; for (const it of items) scene.remove(it.root); return canvas;
 }
 // render die d (with these face labels) turned by m (a DOMMatrix in CSS's axes) at px pixels; returns the canvas
 function render(d, labels, m, px, time = 0) {
@@ -626,6 +631,8 @@ function frontOf(type, i, tilt = true) {
   const M = turn(f.n, [0, 0, 1]), v = nrm(ap(M, f.v)), front = turn(v, [0, 1, 0], [0, 0, 1]).multiply(M);
   return tilt ? new DOMMatrix().rotateSelf(-16, 20, 0).multiply(front) : front;
 }
+// a die's body as the game draws it (its shape, its material, its faces), a copy of its own (its parts shared) to film
+export function dieBody(d) { const g = model(d, labelsOf(d)).clone(); g.matrixAutoUpdate = false; return g; }
 const labelsOf = (d, value) => { const L = facesOf(d).map(faceValue); if (value != null && !L.some((x) => String(x) === String(value))) L[0] = value; return L; };
 
 // A static die element: render it once for its look and size, and set the picture on it (the CSS die stays until then).

@@ -19,12 +19,12 @@ import { t } from '../../text.js';
 import { AD_CARD, AD_EACH } from '../../sport/packing.js';
 import { brandOfAd } from '../../content/brands.js';
 import {
-  SW, SH, W, E, S, K, H, M, camera, field, glow, pool, vignette, rays, shimmer, sparkle, twinkles, rotM, mulM, litTone, stage, die3, disc3, box3, pt,
+  SW, SH, W, E, S, K, H, M, camera, field, glow, pool, vignette, rays, shimmer, sparkle, twinkles, rotM, mulM, litTone, stage, disc3, box3, pt,
   stamp, words, slam, burst, polyFill, lowerThird, logo, run, shake, ripple, letterbox, inset, span, easeOut, easeIn, easeIo, backOut, lerp, rnd, rankOf, toneAt, bay,
 } from './adkit.js';
 import { fontPixels } from '../brand.js';
 import { screen } from '../pix.js';
-import { shoot, prop } from './filmed.js';
+import { shoot, prop, vfov } from './filmed.js';
 import { drinkLook } from '../../content/finishes.js';
 
 const say = (n, k) => t(`tv.ad.${n}.${k}`);
@@ -54,6 +54,12 @@ const sweep = (scr, cx = 80, cy = 50, lift = 2.2, base = 4.8) => field(scr, 0, 0
 const shelf = (scr, x, y, w) => { scr.rect(x, y, w, 3, S); scr.rect(x, y, w, 1, H); scr.rect(x, y + 3, w, 1, K); glow(scr, x, y + 4, x + w - 1, y + 8, (i, j) => 1.4 - (j - y - 4) * 0.3); };
 
 // ---------- things ----------
+// the game's own dice (ui/dice3d.js), filmed: every shape it rolls (d4 … d20), in its materials. size: how big (a d6 of
+// size 1 about as big as a cube two across); the nth die of its kind in the shot
+const TYPES = Object.keys(D.DICE), MATS = Object.keys(D.MATERIALS);
+const die = (type, mat, at, m, size = 1, n = 0) => ({ spec: { die: { type, mat }, n }, at, m, scale: size * 1.7 });
+const film = (cam) => ({ at: cam.at, look: cam.look, fov: vfov(cam.fov) }); // (a TV camera's shot, as the film camera takes it)
+const view = (at, look, fov) => ({ at, look, fov }); // (where a filmed shot is from: the TV camera's angle, across)
 // a die thrown: from (xs, zs) to rest at (xt, zt), turning (nx, nz whole turns) to sit square, six up; launched at t0,
 // from h0 up. → [position, turn]
 function thrown(u, o) {
@@ -64,7 +70,7 @@ function thrown(u, o) {
 }
 // a pour of dice: n of them, landing over a w × d patch
 const pourOf = (n, seed, w = 18, d = 12, from = -14) => Array.from({ length: n }, (_, i) => { const r = (k) => rnd(seed + i * 17 + k), xt = (i % 8) * (w / 7.5) - w / 2 + (r(1) - 0.5) * 1.2, zt = Math.floor(i / 8) * (d / 5) - d / 2 + 2 + (r(2) - 0.5) * 1.2;
-  return { xs: from + r(3) * 4, zs: zt - 2 + r(4) * 2, xt, zt, h0: 4 + r(5) * 4, t0: i * 0.035, nx: 2 + Math.floor(r(6) * 3), nz: 1 + Math.floor(r(7) * 3), yaw: r(8) * 6, spin: 4 + r(9) * 6, body: r(10) < 0.2 ? S : r(10) < 0.3 ? E : W }; });
+  return { xs: from + r(3) * 4, zs: zt - 2 + r(4) * 2, xt, zt, h0: 4 + r(5) * 4, t0: i * 0.035, nx: 2 + Math.floor(r(6) * 3), nz: 1 + Math.floor(r(7) * 3), yaw: r(8) * 6, spin: 4 + r(9) * 6, s: 0.8, type: TYPES[i % TYPES.length], mat: r(10) < 0.55 ? 'plastic' : MATS[Math.floor(r(11) * 7)] }; });
 // a chip: its tone, its edge spots, its inlay
 const CHIPS = [[W, S], [E, W], [S, W], [M, H], [H, K], [K, H]];
 function chip(st, p, m, kind, o = {}) { const [c, sp] = CHIPS[kind % CHIPS.length]; disc3(st, p, 1.6, 0.34, m, { n: 18, rim: (i) => (i % 3 === 0 ? sp : c), top: c, inlay: sp === K ? M : darker1(c), spots: 6, floor: o.floor }); }
@@ -231,13 +237,14 @@ spot(1, [
     const cam = camera([0, 3.4, 12], [0, 1, 0], 1.05);
     ground(scr, cam, (x, z) => { const r = Math.hypot(x * 0.8, z * 1.3); return r > 8.6 ? 4.2 - Math.max(0, 1 - (r - 8.6) / 4) * 1.6 : r > 8 ? 2.6 : lava(x * 2.2, z * 3, u); }, (x, y) => 5.1 - Math.max(0, (y - 10) / 40) * 2.6);
     for (const cx of [20, 46, 118, 142]) for (let y = 0; y < 28; y += 3) { scr.rect(cx, y, 2, 2, K); scr.set(cx, y + 2, S); }
-    const st = stage(cam), drops = [[-3, 0.15], [1.5, 0.55], [-0.5, 0.95], [3.4, 1.3]];
-    drops.forEach(([x, at], i) => { const fall = u - at; if (fall < 0) return; const land = 0.38, y = fall < land ? 9 - (fall / land) ** 2 * 9 + 1 : 1 - (fall - land) * 1.4, heat = Math.max(0, Math.min(3, (fall - land) * 3)); if (y < -1.2) return;
-      die3(st, [x, y, (i % 2) * 1.5 - 1], 0.9, rotM(fall * 3 + i, fall * 2, fall * 4 * (i % 2 ? 1 : -1)), toneAt(Math.max(0, 1.2 - heat)), { floor: 0, hot: Math.round(heat / 2) }); });
-    const mask = st.draw(scr);
+    const drops = [[-3, 0.15, 'd20'], [1.5, 0.55, 'd6'], [-0.5, 0.95, 'd12'], [3.4, 1.3, 'd8']], cast = [];
+    drops.forEach(([x, at, type], i) => { const fall = u - at; if (fall < 0) return; const land = 0.38, y = fall < land ? 9 - (fall / land) ** 2 * 9 + 1 : 1 - (fall - land) * 1.4; if (y < -1.4) return;
+      cast.push(die(type, i % 2 ? 'metal' : 'plastic', [x, y, (i % 2) * 1.5 - 1], rotM(fall * 3 + i, fall * 2, fall * 4 * (i % 2 ? 1 : -1)), 0.95, i)); });
+    shoot(scr, cast, { ...film({ at: [0, 3.4, 12], look: [0, 1, 0], fov: 1.05 }), floor: 0 }, u); // (under the surface: gone into the pool)
+    drops.forEach(([x, at], i) => { const s = u - at - 0.38; if (s > 0 && s < 1.2) pool(scr, ...(pt(cam, [x, 0, (i % 2) * 1.5 - 1]) || [-99, -99]).slice(0, 2).map(Math.round), 14, 5, -1.6 * (1 - s / 1.2)); }); // (where one went in, the pool flares)
     drops.forEach(([x, at], i) => { const s = u - at - 0.38; if (s < 0 || s > 0.6) return; for (let j = 0; j < 12; j++) { const a = (j / 12) * Math.PI * 2, v = 2 + rnd(j + i) * 2, p = pt(cam, [x + Math.cos(a) * v * s * 1.6, Math.max(0, 6 * s - 14 * s * s) * (1 + rnd(j)), (i % 2) * 1.5 - 1 + Math.sin(a) * v * s]); if (p) scr.rect(Math.round(p[0]), Math.round(p[1]), 2, 2, j % 3 ? W : H); }
       for (let j = 0; j < 24; j++) { const a = (j / 24) * Math.PI * 2, p = pt(cam, [x + Math.cos(a) * s * 4, 0, (i % 2) * 1.5 - 1 + Math.sin(a) * s * 4]); if (p) scr.set(Math.round(p[0]), Math.round(p[1]), W); } });
-    shimmer(scr, mask, u * 120 - 20, 4, 1); ripple(scr, 0, 50, u, 1, 0.4);
+    ripple(scr, 0, 50, u, 1, 0.4);
   } },
   { d: 1.8, cut: 'cut', draw(scr, u) { // the pour into the cast
     field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5 - 3.2 * Math.max(0, 1 - Math.hypot((x - 84) / 80, (y - 86) / 60)) - Math.max(0, 1 - Math.hypot((x - 60) / 40, (y - 28) / 20)) * 1.6);
@@ -261,9 +268,8 @@ spot(1, [
     field(scr, 0, 0, SW - 1, SH - 1, () => 5); const open = easeOut(span(u, 0, 0.5)), gap = Math.round(open * 56);
     rays(scr, 80, 60, 16, u * (1 + u * 2), -2.2, 80 - gap, 0, 80 + gap, SH - 1); pool(scr, 80, 60, 20 + gap, 50, -2.2);
     casts(scr, gap, (side, x0) => (x, y) => 3.4 + (y - 27) / 60 - (side < 0 ? (x - x0) / 60 : (x0 + 70 - x) / 60) * 1.8);
-    const cam = camera([0, 0.5, 9], [0, 0, 0], 1.0), st = stage(cam), spin = 1.2 * u + 7 * u ** 3, rise = easeOut(span(u, 0.2, 1.2));
-    die3(st, [0, -2 + rise * 2.2, 0], 1.3 + rise * 0.5, rotM(0.5 + spin * 0.4, spin, 0.3), W, { hot: 1 });
-    const mask = st.draw(scr); shimmer(scr, mask, (u * 200) % 220 - 40, 5, 2);
+    const spin = 1.2 * u + 7 * u ** 3, rise = easeOut(span(u, 0.2, 1.2)); // (the super die: a d20, sparkling)
+    shoot(scr, [die('d20', 'sparkling', [0, -2 + rise * 2.2, 0], rotM(0.5 + spin * 0.4, spin, 0.3), 1.3 + rise * 0.5)], film({ at: [0, 0.5, 9], look: [0, 0, 0], fov: 1.0 }), u);
     for (let i = 0; i < 3; i++) { const r = ((u * 1.5 + i / 3) % 1) * 60; for (let a = 0; a < 40; a++) { const th = (a / 40) * Math.PI * 2; scr.set(Math.round(80 + Math.cos(th) * r), Math.round(56 + Math.sin(th) * r * 0.4), r < 30 ? W : H); } }
     if (u > 1.1) for (let i = 0; i < 20; i++) { const a = rnd(i) * Math.PI * 2, l = 30 + rnd(i * 3) * 40; scr.line(80 + Math.cos(a) * l, 56 + Math.sin(a) * l * 0.7, 80 + Math.cos(a) * (l + 8 + u * 6), 56 + Math.sin(a) * (l + 8 + u * 6) * 0.7, H, 1); }
     slam(scr, say(1, 'c4'), 'comic', 11, 80, 106, u, 0.9); if (u > 1.85) glow(scr, 0, 0, SW - 1, SH - 1, () => -(u - 1.85) * 30);
@@ -350,33 +356,29 @@ spot(3, [
 // 4 · Dice Shop
 spot(4, [
   { d: 1.8, draw(scr, u) { // one die tumbling down the felt, the camera running with it
-    const o = { xs: -10, zs: 0, xt: 6, zt: 0, h0: 5, t0: 0, nx: 3, nz: 2, yaw: 0.6, spin: 5 }, [p, m] = thrown(u, o);
-    const cam = camera([p[0] - 3, 3, 8], [p[0] + 1, 1, 0], 1.0), st = stage(cam); ground(scr, cam, felt(p[0], 0, 7), () => 4.8);
+    const o = { xs: -10, zs: 0, xt: 6, zt: 0, h0: 5, t0: 0, nx: 3, nz: 2, yaw: 0.6, spin: 5, s: 1.1 }, [p, m] = thrown(u, o);
+    const v = view([p[0] - 3, 3, 8], [p[0] + 1, 1, 0], 1.0), cam = camera(v.at, v.look, v.fov); ground(scr, cam, felt(p[0], 0, 7), () => 4.8);
     { const s = pt(cam, [p[0], 0, p[2]]); if (s) scr.toneEllipse(Math.round(s[0]), Math.round(s[1]), 12, 3, 1); }
-    die3(st, p, 1, m, W); const mask = st.draw(scr); shimmer(scr, mask, (u * 130) % 220 - 40, 4, 1); vignette(scr);
+    shoot(scr, [die('d20', 'glass', p, m, 1.05)], film(v), u); vignette(scr);
   } },
   { d: 2.6, cut: 'whip', draw(scr, u) { // the pour: dozens at once
-    const cam = camera([0, 13, 13], [0, 0, -1.5], 1.05), st = stage(cam), dice = pourOf(40, 7); ground(scr, cam, felt(0, 0, 14));
-    for (const o of dice) { const [p, m] = thrown(u, o); die3(st, p, 0.8, m, o.body); }
-    const mask = st.draw(scr); shimmer(scr, mask, (u * 120) % 220 - 40, 4, 1); slam(scr, say(4, 'c1'), 'comic', 12, 80, 16, u, 0.5); shake(scr, u, 0.15, 0.8, 2);
+    const v = view([0, 13, 13], [0, 0, -1.5], 1.05), dice = pourOf(40, 7); ground(scr, camera(v.at, v.look, v.fov), felt(0, 0, 14));
+    shoot(scr, dice.map((o, i) => { const [p, m] = thrown(u, o); return die(o.type, o.mat, p, m, 0.6, i); }), film(v), u); slam(scr, say(4, 'c1'), 'comic', 12, 80, 16, u, 0.5); shake(scr, u, 0.15, 0.8, 2);
   } },
-  { d: 1.6, cut: 'cut', draw(scr, u) { // from above: every one of them a six
-    const h = 19 - easeOut(span(u, 0, 1.6)) * 5, cam = camera([0, h, 0.01], [0, 0, -1], 1.0), st = stage(cam), dice = pourOf(40, 7);
-    ground(scr, cam, felt(0, 0, 16)); for (const o of dice) { const [p, m] = thrown(9, o); die3(st, p, 0.8, m, o.body); }
-    st.draw(scr); burst(scr, 80, 60, 28, 12, u, 0.35, say(4, 'c2'), { px: 11 });
+  { d: 1.6, cut: 'cut', draw(scr, u) { // from above: every shape the House rolls
+    const h = 19 - easeOut(span(u, 0, 1.6)) * 5, v = view([0, h, 0.01], [0, 0, -1], 1.0), dice = pourOf(40, 7);
+    ground(scr, camera(v.at, v.look, v.fov), felt(0, 0, 16)); shoot(scr, dice.map((o, i) => { const [p, m] = thrown(9, o); return die(o.type, o.mat, p, m, 0.6, i); }), film(v), u); slam(scr, say(4, 'c2'), 'comic', 16, 80, 60, u, 0.35);
   } },
-  { d: 1.6, cut: 'slide', draw(scr, u) { // the shelves: a die of every material, lit as the light passes
-    field(scr, 0, 0, SW - 1, SH - 1, (x) => 4.5 + ((x - 6) % 37 < 2 ? 0.6 : 0)); const mats = Object.values(D.MATERIALS).map((m) => m.name);
-    const cam = camera([0, 0, 14], [0, 0, 0], 1.0), st = stage(cam), rows = [2.1, -2.9], tones = [W, H, E, M, S, W, H, W];
-    for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) { const k = r * 4 + i; die3(st, [-6.3 + i * 4.2, rows[r], 0], 0.85, rotM(0.45, u * 1.4 + k, 0.15), tones[k]); }
-    const mask = st.draw(scr); shimmer(scr, mask, (u * 160) % 200 - 30, 6, 2);
-    rows.forEach((ry, r) => { const y = Math.round(pt(cam, [0, ry - 1.25, 0])[1]); shelf(scr, 4, y, 152); for (let i = 0; i < 4; i++) words(scr, up(mats[r * 4 + i] || ''), 'display', 4, Math.round(pt(cam, [-6.3 + i * 4.2, 0, 0])[0]), y + 6, { c: H, shadow: false }); });
+  { d: 1.6, cut: 'slide', draw(scr, u) { // the shelves: every shape, in every material, turning as the light passes
+    field(scr, 0, 0, SW - 1, SH - 1, (x) => 4.5 + ((x - 6) % 37 < 2 ? 0.6 : 0)); const v = view([0, 0, 14], [0, 0, 0], 1.0), cam = camera(v.at, v.look, v.fov), rows = [2.1, -2.9];
+    const shown = (r, i) => [TYPES[(r * 4 + i) % TYPES.length], MATS[r * 4 + i]];
+    shoot(scr, [0, 1].flatMap((r) => [0, 1, 2, 3].map((i) => { const [type, mat] = shown(r, i); return die(type, mat, [-6.3 + i * 4.2, rows[r], 0], rotM(0.45, u * 1.4 + r * 4 + i, 0.15), 0.85, r * 4 + i); })), film(v), u);
+    rows.forEach((ry, r) => { const y = Math.round(pt(cam, [0, ry - 1.25, 0])[1]); shelf(scr, 4, y, 152); for (let i = 0; i < 4; i++) { const [type, mat] = shown(r, i); words(scr, up(type), 'display', 6, Math.round(pt(cam, [-6.3 + i * 4.2, 0, 0])[0]), y + 6, { c: H, shadow: false }); } });
     glow(scr, 0, 0, SW - 1, SH - 1, (x) => (Math.abs(x - u * 110) < 18 ? -1 : 0)); lowerThird(scr, say(4, 'c4'), u, 0.4, 1.6, 104);
   } },
   { d: 1.4, cut: 'zoom', draw(scr, u) { // two at the camera: boxcars
-    const cam = camera([0, 3, 9], [0, 0.8, 0], 1.0), st = stage(cam); ground(scr, cam, felt(0, 0, 8), () => 4.9);
-    [[-1.4, 0], [1.4, 1]].forEach(([x, i]) => { const [p, m] = thrown(u, { xs: x * 2, zs: -12, xt: x, zt: 2, h0: 3, t0: i * 0.08, nx: 2, nz: 1, yaw: 0.3 - i * 0.6, spin: 3 }); die3(st, p, 1, m, W); });
-    st.draw(scr); slam(scr, say(4, 'c3'), 'comic', 14, 80, 22, u, 0.85); shake(scr, u, 0.85, 0.3, 3);
+    const v = view([0, 3, 9], [0, 0.8, 0], 1.0); ground(scr, camera(v.at, v.look, v.fov), felt(0, 0, 8), () => 4.9);
+    shoot(scr, [[-1.4, 0], [1.4, 1]].map(([x, i]) => { const [p, m] = thrown(u, { xs: x * 2, zs: -12, xt: x, zt: 2, h0: 3, t0: i * 0.08, nx: 2, nz: 1, yaw: 0.3 - i * 0.6, spin: 3 }); return die('d6', 'plastic', p, m, 1, i); }), film(v), u); slam(scr, say(4, 'c3'), 'comic', 14, 80, 22, u, 0.85); shake(scr, u, 0.85, 0.3, 3);
   } },
   { d: 3.0, cut: 'flash', draw(scr, u) { endCard(scr, 4, u, 3, 'rays'); } },
 ]);
@@ -462,7 +464,7 @@ spot(7, [
   { d: 2.2, cut: 'fade', draw(scr, u) { // a torch finds things on the ground
     field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5 - ((x * 3 + y * 7) % 23 === 0 ? 0.7 : 0)); const bx = 20 + Math.sin(u * 1.6) * 60 + u * 30, by = 72 + Math.cos(u * 2) * 10;
     const things = [[42, 70, 'card'], [86, 84, 'ticket'], [118, 66, 'bone'], [70, 94, 'chip']];
-    for (const [x, y, k] of things) { if (Math.hypot(x - bx, y - by) > 34) continue; if (k === 'card') card(scr, x, y, 0.6, '', 0.2); else if (k === 'ticket') { scr.rect(x - 9, y - 5, 18, 10, K); scr.rect(x - 8, y - 4, 16, 8, H); scr.rect(x - 8, y - 1, 16, 1, M); } else if (k === 'bone') { const cam = camera([0, 3, 6], [0, 0, 0], 1), st = stage(cam); die3(st, [(x - 80) / 13, 0.5, (y - 70) / 13], 0.6, rotM(0.4, 0.8, 0.2), H); st.draw(scr); } else coin2(scr, x, y, 4, 0.3); }
+    for (const [x, y, k] of things) { if (Math.hypot(x - bx, y - by) > 34) continue; if (k === 'card') card(scr, x, y, 0.6, '', 0.2); else if (k === 'ticket') { scr.rect(x - 9, y - 5, 18, 10, K); scr.rect(x - 8, y - 4, 16, 8, H); scr.rect(x - 8, y - 1, 16, 1, M); } else if (k === 'bone') { shoot(scr, [die('d6', 'bone', [(x - 80) / 13, 0.5, (y - 70) / 13], rotM(0.4, 0.8, 0.2), 0.6)], film({ at: [0, 3, 6], look: [0, 0, 0], fov: 1 }), u); } else coin2(scr, x, y, 4, 0.3); }
     glow(scr, 0, 0, SW - 1, SH - 1, (x, y) => { const d = Math.hypot((x - bx) / 36, (y - by) / 24); return d < 1 ? -2.2 * (1 - d * d) : 0.6; }); rain(scr, u, 20);
   } },
   { d: 1.6, cut: 'iris', draw(scr, u) { // through the glass: a closer look
@@ -509,7 +511,7 @@ spot(8, [
     sweep(scr, 80, 60, 2, 4.6); const turn = u * 5, cx = 64, cy = 62;
     for (let r = 40; r >= 0; r--) for (let a = 0; a < 90; a++) { const th = (a / 90) * Math.PI * 2 + turn; if (r < 14) { scr.set(Math.round(cx + Math.cos(th) * r), Math.round(cy + Math.sin(th) * r * 0.55), r < 4 ? W : M); continue; } scr.set(Math.round(cx + Math.cos(th) * r), Math.round(cy + Math.sin(th) * r * 0.55), r > 36 ? S : (a % 6) < 3 ? K : r > 30 ? H : E); }
     const bth = -turn * 1.6; scr.disc(Math.round(cx + Math.cos(bth) * 33), Math.round(cy + Math.sin(bth) * 18), 2, W);
-    const cam = camera([0, 2, 10], [0, 1, 0], 1), st = stage(cam); for (let i = 0; i < 2; i++) die3(st, [3 + i * 1.6, 2.5 + Math.sin(u * 4 + i) * 1.2, 1], 0.6, rotM(u * 5 + i, u * 3, u * 4), W); st.draw(scr);
+    shoot(scr, [0, 1].map((i) => die(i ? 'd20' : 'd6', 'plastic', [3 + i * 1.6, 2.5 + Math.sin(u * 4 + i) * 1.2, 1], rotM(u * 5 + i, u * 3, u * 4), 0.6, i)), film({ at: [0, 2, 10], look: [0, 1, 0], fov: 1 }), u);
     slam(scr, say(8, 'c3'), 'comic', 14, 124, 24, u, 0.3);
   } },
   { d: 1.4, cut: 'slide', draw(scr, u) { // the trip planned: ticked off, booked

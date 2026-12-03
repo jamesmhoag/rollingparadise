@@ -1,7 +1,8 @@
 // The House's own things filmed for the TV: the very bodies the game shows (gear3d's drinks, made of the materials,
 // in the room and its light, ui/dice3d.js), placed in a shot and filmed through a camera, and the picture put through
 // the TV: brought down to its 160×120 and read in its six tones, dithered. Nothing here draws a thing itself.
-//   shoot(scr, cast, cam, u)  cast: [{ spec (as gear3d takes it), at, turn (degrees), scale }], cam: { at, look, fov };
+//   shoot(scr, cast, cam, u)  cast: [{ spec (as gear3d takes it, or a die: { die: { type, mat }, n }), at, turn (degrees)
+//                             or m (a 3×3 turn), scale }], cam: { at, look, fov (degrees, up and down), floor };
 //                             u the shot's second (what lives in a body, its fizz, its flame, goes on in step with it).
 //                             → false until every body is made (its shot shows its set alone till then, and the bodies
 //                             are made in the background), or without a renderer (the headless checks)
@@ -12,12 +13,16 @@ import { bay } from './adkit.js';
 let G = null, asked = false, failed = false;
 const BODIES = new Map(), LIFE = new Map();
 const keyOf = (spec) => JSON.stringify(spec);
+// the TV's cameras (ui/pix3d.js) measure their angle across; a film camera's is up and down: → degrees
+export const vfov = (across) => (2 * Math.atan(Math.tan(across / 2) * (SH / SW)) * 180) / Math.PI;
 function want() {
   if (asked || typeof document === 'undefined') return; asked = true;
   Promise.all([import('../gear3d.js'), import('../dice3d.js')]).then(async ([G3, D3]) => { await D3.load(); G = { G3, D3, T: D3.three() }; }).catch(() => { failed = true; });
 }
-// a body for its spec: made once (in the background), null till it is
+// a body for its spec: made once (in the background), null till it is. A die ({ die: { type, mat }, n }) is the game's
+// own die, the nth copy of it in the shot
 function bodyFor(spec) {
+  if (spec.die) { const k = `die|${spec.die.type}|${spec.die.mat}|${spec.n || 0}`; if (!BODIES.has(k)) BODIES.set(k, { root: G.D3.dieBody({ type: spec.die.type, mat: spec.die.mat, up: [] }) }); return BODIES.get(k); }
   const k = keyOf(spec); if (BODIES.has(k)) return BODIES.get(k);
   BODIES.set(k, null); G.G3.modelFor(spec).then((M) => BODIES.set(k, M)).catch(() => BODIES.delete(k)); return null;
 }
@@ -50,7 +55,7 @@ export function shoot(scr, cast, cam, u) {
     const M = it.M; if (!M.frame || !M.live) continue; const k = keyOf(it.spec), L = LIFE.get(k) || { S: M.state(), u: -1 }; LIFE.set(k, L);
     const dt = L.u < 0 || u < L.u || u - L.u > 0.5 ? 1 / 12 : u - L.u; L.u = u; M.frame(L.S, dt, new DOMMatrix().rotateSelf(-28, it.turn?.[1] || 0, 0));
   }
-  toTV(scr, G.D3.filmGroups(items.map((it) => ({ root: it.M.root, at: it.at, turn: it.turn, scale: it.scale })), { w: FW, h: FH, ...cam }));
+  toTV(scr, G.D3.filmGroups(items.map((it) => ({ root: it.M.root, at: it.at, turn: it.turn, m: it.m, scale: it.scale })), { w: FW, h: FH, ...cam }));
   return true;
 }
 // whether the bodies can be filmed at all here (a renderer, a page)

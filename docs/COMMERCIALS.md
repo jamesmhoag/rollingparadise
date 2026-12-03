@@ -14,7 +14,7 @@ is drawn two ways (`js/ui/brand.js`):
 A commercial break is the card, then three spots of `AD_EACH` (12) seconds each (`js/sport/packing.js`). Each spot
 (`js/ui/channels/ads.js`) is a list of shots cut together (cut, flash, whip pan, iris, zoom punch, glitch, slide,
 fade), with slammed titles, bursts, lower thirds, shimmer and sparkles (`js/ui/channels/adkit.js`), ending on the
-brand's logo and its line. They are made from the game's own things. The drinks are filmed, not drawn: the very drink bodies the game shows
+brand's logo and its line. They are made from the game's own things. The drinks and the dice are filmed, not drawn: the very drink and die bodies the game shows
 (gear3d's models, in the renderer's room and light) are placed on a bar top and shot through a camera
 (`js/ui/channels/filmed.js`, `filmGroups` in `js/ui/dice3d.js`), and the picture is put through the TV: brought down
 to 160×120 and read in its six tones, dithered. Until a body is made its shot shows its set alone.
@@ -22,10 +22,10 @@ to 160×120 and read in its six tones, dithered. Until a body is made its shot s
 | # | Brand | What it shows |
 | --- | --- | --- |
 | 0 | The Lounge | the lounge, the games on its TVs over the bar, a round slid along it; the finest selection going round, each named; a pour; the Paradise Special dressed over the top (umbrella, cherries, sugar rim, starfish); the Royal Blend alight; Diamond Drop |
-| 1 | Diesmith Foundry | the foundry lit by its molten pool; dice dropped in, sinking and glowing; the pour; the cast slammed shut; a super die spinning faster and faster |
+| 1 | Diesmith Foundry | the foundry lit by its molten pool; the game's dice (d20, d6, d12, d8) dropped in, sinking; the pour; the cast slammed shut; a sparkling super d20 spinning faster and faster |
 | 2 | Chip Exchange | through towers of chips; close on a stack; chips raining onto the stacks; one spinning down; the tiers' board |
 | 3 | Trick Trader | the Royal set foil pack turning; torn open; tricks flying out; a rare pull; the fan |
-| 4 | Dice Shop | one die tumbling; forty poured out; every one a six; a die of every material; boxcars |
+| 4 | Dice Shop | a glass d20 tumbling; forty of every shape (d4 to d20) poured out; the shelves, every shape in every finish; boxcars |
 | 5 | Coat Check | the coats going round; the claim ticket; the bell; handed back; the rail |
 | 6 | Gift Shop | down the jacket rack (every jacket's colour and price); the wallet wall; a jacket turning; a wallet opening; the exit |
 | 7 | Dodgy Corner | rain on the corner; a torch finding what was dropped; a closer look; snapped |
