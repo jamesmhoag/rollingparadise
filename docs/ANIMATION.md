@@ -289,7 +289,13 @@ differed from what the reference shows:
   Now the first strides are short and choppy, each hoof down longer, the two hinds driving off together, and more dirt
   thrown up behind; it settles into the gallop by three and a half lengths out (`o.brk`).
 
-Still to study from reference: the layup's finish, the pit crew at work. (Packing's
+- **FastCar, the pit crew** (a slow-motion pit-stop breakdown). A changer used to snap from the run straight into one
+  held kneel and out again. Now the run eases down onto the knee over its last stretch and up off it as the run out
+  begins, and at the wheel the work goes round as it does: gun on (the hands shaking with it), the wheel pulled off
+  leaning back, the new one pushed on leaning in, gun on again. At the pit-lane camera's distance it is a few pixels, so
+  mostly it reads as no snap.
+
+Still to study from reference: the layup's finish. (Packing's
 strikes are not wanted: it stays a grappling sport, the other combat sports only reference for like moments.) Football
 (Gridiron) is next.
 

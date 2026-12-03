@@ -867,6 +867,18 @@ function placeCar(car) {
 // the nose with the board; in helmets (nobody's face is seen). Small figures, scaled to the camera.
 const CREW = { skin: W, suit: E, legs: S, shoes: K };
 const KNEEL = [[0, -13], [0, -11], [-1, -6], [2, -9], [4, -7], [1, -9], [3, -6], [2, -3], [3, 0], [-2, -2], [-4, 0]];
+// (from slow-motion pit-stop reference: down on one knee right at the wheel, the gun held at the hub; gun on, the wheel
+// pulled off leaning back, the new one pushed on leaning in, gun on again; then up and away. KNEEL is the gun on)
+const KNEEL_PULL = KNEEL.map(([x, y], i) => (i <= 1 ? [x - 2, y + 1] : i === 3 || i === 5 ? [x - 2, y] : i === 4 || i === 6 ? [x - 3, y] : [x, y]));
+const KNEEL_PUSH = KNEEL.map(([x, y], i) => (i <= 1 ? [x + 1, y] : i === 4 || i === 6 ? [x + 1, y] : [x, y]));
+const mixJ = (a, b, k) => a.map((p, i) => [p[0] + (b[i][0] - p[0]) * k, p[1] + (b[i][1] - p[1]) * k]);
+const easeJ = (k) => k * k * (3 - 2 * k);
+// a changer's pose at u (0 … 1 through the time at the car), and whether the gun is on
+function changing(u) {
+  const keys = [[0, KNEEL], [0.22, KNEEL], [0.38, KNEEL_PULL], [0.5, KNEEL_PULL], [0.64, KNEEL_PUSH], [0.74, KNEEL], [1, KNEEL]];
+  for (let n = 1; n < keys.length; n++) if (u <= keys[n][0]) { const [t0, a] = keys[n - 1], [t1, b] = keys[n]; return [mixJ(a, b, easeJ((u - t0) / Math.max(1e-6, t1 - t0))), u < 0.22 || (u > 0.74 && u < 0.92)]; }
+  return [KNEEL, false];
+}
 const STAND = [[0, -19], [0, -16], [0, -9], [2, -13], [4, -17], [-1, -12], [-1, -9], [1, -5], [1, 0], [-1, -5], [-1, 0]];
 // Their heads: crash helmets, the team's animal showing (its ears, horns or feelers through the shell), a dark visor
 // across the front; facing right, mirrored to face the other way. Two sizes, by how big the crew is drawn.
@@ -898,8 +910,12 @@ function crew(scr, c, pos, h, sec, animal = 'owl', box = null) {
     const z = (c.F * 0.22) / s[2] / 21; if (z < 0.2) return;
     if (z < 0.45) { scr.rect(Math.round(s[0]), Math.round(s[1] - 2), 1, 2, E); scr.set(Math.round(s[0]), Math.round(s[1] - 3), E); return; }
     const dir = r[0] * (c.at[0] - pt[0]) + r[2] * (c.at[2] - pt[2]) > 0 ? -face : face;
-    const stride = Math.sin(sec * 22 + k * 1.7), pose = working ? wpose : running ? STAND.map((q, i) => (i === FB || i === KB ? [q[0] - stride * 3, q[1] - (stride > 0 ? 2 : 0)] : i === FF || i === KF ? [q[0] + stride * 3, q[1] - (stride < 0 ? 2 : 0)] : i === HB ? [q[0] + stride * 2, q[1]] : i === HF ? [q[0] - stride * 2, q[1]] : q)) : STAND;
-    const j = place(pose, s[0], s[1] - (running ? Math.abs(stride) * z : 0), dir, z).map(([x, y], i) => (working && (i === 4 || i === 6) ? [x, y + Math.round(Math.sin(sec * 12 + k) * z)] : [x, y]));
+    const stride = Math.sin(sec * 22 + k * 1.7), runPose = STAND.map((q, i) => (i === FB || i === KB ? [q[0] - stride * 3, q[1] - (stride > 0 ? 2 : 0)] : i === FF || i === KF ? [q[0] + stride * 3, q[1] - (stride < 0 ? 2 : 0)] : i === HB ? [q[0] + stride * 2, q[1]] : i === HF ? [q[0] - stride * 2, q[1]] : q));
+    // (at the car: a changer's cycle, the gun shaking their hands while it is on; arriving, the run eased down onto the knee
+    // over its last stretch, and up off it again as the run out begins: no snap between the run and the work)
+    const total = box ? box.t0 + box.t1 : 3, uw = Math.max(0, Math.min(1, (t0 - RUN_IN) / Math.max(0.3, total - RUN_IN - RUN_OUT))), [work, gun] = k < 4 ? changing(uw) : [wpose, false];
+    const into = kout > 0 ? 1 - Math.min(1, kout / 0.3) : Math.max(0, Math.min(1, (kin - 0.7) / 0.3)), pose = working ? work : mixJ(runPose, wpose, easeJ(into));
+    const j = place(pose, s[0], s[1] - (running ? Math.abs(stride) * z * (1 - into) : 0), dir, z).map(([x, y], i) => (working && gun && (i === 4 || i === 6) ? [x, y + Math.round(Math.sin(sec * 40 + k) * 0.6 * z)] : [x, y]));
     figure(scr, snap(j), CREW, z, helmetOf(animal, z >= 0.75, dir));
   });
 }
