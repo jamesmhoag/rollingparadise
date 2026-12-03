@@ -3,6 +3,7 @@
 // the dirt oval with its rails, poles and wire, the infield with its lake and tote board, the grandstand and its
 // spires, the gate; the runners, each a steed of its kind with its jockey up (ui/steed.js). Over it the broadcast's
 // overlay: the bar, the call and the running order. Everything is a function of the moment.
+import { stopPlan, shotIn } from '../cutaway.js';
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { camera, poly, line3, onScreen, painter, outline, text3, shadowFill, dither } from '../pix3d.js';
 import * as CO from '../../sport/course.js';
@@ -151,6 +152,8 @@ function scene(scr, c, who, xs, sec, o = {}) {
 // runner), tighter when they are bunched, wider when they are strung out, never so wide that a runner is a blob (a
 // length is at least PAN.min pixels: the back markers run out of the picture first). The rest stand where the table
 // in docs/BEASTRACE.md puts them, each on a lens that shows a runner at the size given here (pixels a length).
+// ED-1 the cutaways before the off: the field cantering away to the gate first, then the grandstand from the rail, the tote board
+export const JOG_BANK = ['jog', 'stands', 'board'];
 const PAN = { min: 5.2, max: 12.5, fit: 150, tight: 1.3 }, CLOSE = { turn: 13, back: 15, over: 12, head: [9, 20, 3900], gate: 0.9, wire: 0.72 };
 const lensFor = (px, d) => 2 * Math.atan(SW / 2 / (px * d)); // the lens that shows a length `px` pixels long at distance d
 function panCam(xs, lead, tight = 1) {
@@ -367,6 +370,13 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
       scene(scr, c, who, xs, sec, { hype: 0.3, board: favs });
       if (k >= 0) { introCard(scr, who, k, (s - intro - k * each - 0.5) / 0.35); return bug(scr, sec); } // (each runner close up with its card: no bar)
       bar(scr, title, up(goingOf(who)), up(t('tv.br.parade')), sec); orderRow(scr, who, all); return bug(scr, sec);
+    }
+    if (seg.kind === 'jog' && !replay) { // ED-1 before the off: the field cantering away, cut with the stand and the tote board
+      const sh = shotIn(stopPlan(seg.dur, JOG_BANK, Math.round(seg.t * 10)), s), G = geo();
+      if (sh.name === 'stands') { const x = G.hw * 0.4 - sh.k * 3, c = camera(C(-G.hw * 0.7 + sh.k * 2, 7, -(G.far - 6)), C(G.hw * 0.6, 3.5, -(G.far + 5)), 0.85, SW, PIC_H);
+        scene(scr, c, who, [], sec, { hype: 0.45, board: favs }); bar(scr, title, up(furlongsOf(who)), up(t('tv.br.jog')), sec); orderRow(scr, who, all); return bug(scr, sec); }
+      if (sh.name === 'board') { const bx = G.hw * 0.25, c = camera(C(bx - 9, 2.2, -(G.R * 0.8 + 30)), C(bx, 4.2, -(G.R * 0.8)), 0.8, SW, PIC_H);
+        scene(scr, c, who, [], sec, { hype: 0.4, board: favs }); bar(scr, title, up(furlongsOf(who)), up(t('tv.br.jog')), sec); orderRow(scr, who, all); return bug(scr, sec); }
     }
     if (seg.kind === 'jog') {
       // they turn and canter away, back up the stretch toward the gate: the picture stays put and they leave it

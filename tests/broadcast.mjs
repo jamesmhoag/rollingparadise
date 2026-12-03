@@ -51,6 +51,9 @@ function cutsAway(label, bc, ch, bankOf) {
 { const bc = GI.broadcast(GI.simulate(7)); cutsAway('Grid Iron\'s timeouts and the two-minute warning', bc, gridironChannel(bc, { teams: [0, 1] }), (b) => (b.scene !== 'desk' ? GI_STOPS[b.kind] : null)); }
 { const PK = await import('../js/sport/packing.js'), PC = await import('../js/ui/channels/packing.js'), bc = PK.broadcast(PK.script(53 * 7, [{ p: 0.5 }, { p: 0.5 }]));
   cutsAway('Prize Packing\'s breaks between rounds', bc, PC.packingChannel(bc, { names: ['A', 'B'], animals: ['fox', 'yak'] }), (b) => (b.kind === 'corner' ? PC.CORNER_BANK : null)); }
+{ const B = await import('../js/sport/beastrace.js'), S = await import('../js/sport/beastrace-broadcast.js'), BC = await import('../js/ui/channels/beastrace.js');
+  const seed = 7, M = B.meet(seed), m = B.script((seed ^ Math.imul(1, 0x632be5ab)) >>> 0, B.runnersOf(M.races[0]), M.races[0]), sh = S.raceShow(m, seed, { race: 0, of: M.races.length });
+  cutsAway('Beast Racing before the off', { beats: sh.segs }, BC.beastChannel(sh, BC.castsOf(M)[0]), (g) => (g.kind === 'jog' ? BC.JOG_BANK : null)); }
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log('ok, broadcast: cameras that hold, stoppages cut away');
