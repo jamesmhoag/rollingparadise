@@ -64,7 +64,10 @@ export function screen(w, h) {
   const relight = (x0, y0, x1, y1, f) => { for (let y = Math.max(0, y0 | 0); y <= Math.min(h - 1, y1 | 0); y++) for (let x = Math.max(0, x0 | 0); x <= Math.min(w - 1, x1 | 0); x++) { const n = f(x, y); if (n) px[y * w + x] = darker(px[y * w + x], n); } };
   const tone = (x, y, rw, rh, n = 1, pat = null) => relight(x, y, x + rw - 1, y + rh - 1, pat ? (i, j) => (pat(i, j) ? n : 0) : () => n);
   const toneEllipse = (cx, cy, rx, ry, n = 1) => relight(cx - rx, cy - ry, cx + rx, cy + ry, (x, y) => { const d = ((x - cx) * (x - cx)) / (rx * rx + 0.01) + ((y - cy) * (y - cy)) / (ry * ry + 0.01); return d <= 0.6 ? n : d <= 1 && (x + y) % 2 === 0 ? n : 0; });
-  return { w, h, px, set, rect, line, disc, ellipse, text, fill, mean, toImage, relight, tone, toneEllipse };
+  // what a picture shows, for the highlights' framing (docs/HIGHLIGHTS.md, HL-12): a channel notes where it drew the ball
+  // and each player ({ kind: 'ball' | 'actor', x, y (screen), side, id, gk }) while a probe is listening (notes: an array)
+  const out = { w, h, px, set, rect, line, disc, ellipse, text, fill, mean, toImage, relight, tone, toneEllipse, notes: null, note(kind, x, y, o) { if (out.notes) out.notes.push({ kind, x, y, ...o }); } };
+  return out;
 }
 export const textWidth = (str, sc = 1) => String(str).length * 4 * sc - sc;
 

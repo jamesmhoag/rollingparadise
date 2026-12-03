@@ -96,15 +96,77 @@ export function labelOf(m, names) {
   const who = names?.[m.side];
   return up(who ? `${what}: ${who}` : what);
 }
-// the close-up's framing: where on the picture things are moving, sampled through the slowed stretch (a cut or a pan
-// in it moves everything: there the close-up holds the middle). → (t) → [x, y] of the window's corner
-function framer(ch, sport, r) {
+// ---------- what a replay is about (HL-12): the ball and the key actors, tracked ----------
+// Each sport's channel notes where it drew the ball and each player (pix.js note()); a probe draws a frame and reads
+// them. The key actors: a team game's the moment's own side near the ball (the kicker, the shooter, the one on the
+// ball: never a defender, but a goalkeeper close to the ball), both packers, a race's runner or car and the one it
+// passed, bumped or crashed into. → { ball, key: [{ x, y }], seen (anything noted at all) }
+const PROBE = screen(SW, SH);
+export function focusOf(ch, ts, m) {
+  PROBE.notes = []; ch.draw(PROBE, ts); const n = PROBE.notes; PROBE.notes = null;
+  const [y0, y1] = PIC[m.sport] || [10, 104], inPic = (p) => p.x >= -2 && p.x < SW + 2 && p.y >= y0 - 6 && p.y < y1 + 4;
+  const ball = n.find((p) => p.kind === 'ball' && inPic(p)) || null, acts = n.filter((p) => p.kind !== 'ball' && inPic(p));
+  let key;
+  if (m.sport === 'packing') key = acts;
+  else if (RACES.has(m.sport)) { const ids = new Set([m.side, m.other, ...(m.cars || [])].filter((x) => x != null)); key = acts.filter((a) => ids.has(a.side)); }
+  else {
+    const near = (a) => (ball ? Math.hypot(a.x - ball.x, a.y - ball.y) : 0), mine = acts.filter((a) => a.side === m.side).sort((a, b) => near(a) - near(b));
+    key = ball ? mine.filter((a) => near(a) < 48).slice(0, 2) : mine.slice(0, 2);
+    const gk = ball && acts.find((a) => a.gk && a.side !== m.side && near(a) < 36); if (gk) key.push(gk);
+  }
+  return { ball, key, seen: n.length > 0, any: !!ball || key.length > 0 };
+}
+// HL-13: a clip opens and closes on what it is about: past a lead-up or a run-off where nothing of the play is in the
+// picture (a defender alone, the crowd, an empty bit of field) it is cut, so the ball or a key actor is in it within
+// HOLD of its start and of its end. A clip with nothing noted at all (a sport's camera that notes nothing) is kept as it is.
+export const HOLD = 0.5;
+const TRIM = new WeakMap();
+export function trimLive(ch, ms, live, step = 0.1) {
+  const ck = `${ms.map((m) => m.id).join(',')}|${live[0].toFixed(2)}|${live[1].toFixed(2)}`; let memo = TRIM.get(ch); if (!memo) TRIM.set(ch, (memo = new Map()));
+  if (memo.has(ck)) return memo.get(ck);
+  const first = ms[0], last = ms.at(-1), span = live[1] - live[0];
+  let a = live[0], b = live[1];
+  for (let ts = live[0]; ts < Math.min(live[1], first.tk) - 0.2; ts += step) { if (focusOf(ch, ts, first).any) { a = Math.max(live[0], ts - HOLD * 0.7); break; } a = ts + step; }
+  for (let ts = live[1]; ts > Math.max(a, last.tk); ts -= step) { if (focusOf(ch, ts, last).any) { b = Math.min(live[1], ts + HOLD * 0.7); break; } b = ts - step; }
+  const out = b - a >= Math.min(1.2, span) ? [a, Math.max(b, Math.min(live[1], last.tk + 0.2))] : live;
+  memo.set(ck, out); return out;
+}
+// The close-up's framing: a camera that keeps the ball (the prop is what it centres on) with room round it, holding
+// still while the ball moves about inside a dead zone (so the picture does not shift about), and keeps the key actors
+// in the window, tracked more closely; the zoom is set once for the clip, as close as keeps them all in. A moment
+// with nothing noted falls back to where the picture is moving. → { at(t) → [x, y] of the window's corner, zoom }
+const MARGIN = 6, DEAD = [0.22, 0.18];
+export function framer(ch, m, r) {
+  const [y0, y1] = PIC[m.sport] || [10, 104], dt = 1 / 12, fs = [];
+  for (let ts = r.slow[0]; ts <= r.slow[1] + 1e-9; ts += dt) { const f = focusOf(ch, ts, m), pts = [...(f.ball ? [f.ball] : []), ...f.key]; fs.push({ ts, f, pts }); }
+  const had = fs.filter((x) => x.pts.length);
+  if (had.length < fs.length * 0.4) return { at: motionFramer(ch, m.sport, r), zoom: r.zoom };
+  // (the zoom: as close as r.zoom, but never so close the key points will not fit, with a margin, in most frames)
+  const need = had.map(({ pts }) => { const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y); return Math.min(SW / (Math.max(...xs) - Math.min(...xs) + MARGIN * 2 + 8), (y1 - y0) / (Math.max(...ys) - Math.min(...ys) + MARGIN * 2 + 14)); }).sort((a, b) => a - b);
+  const zoom = Math.max(1.25, Math.min(r.zoom, need[Math.floor(need.length * 0.2)])), ww = SW / zoom, wh = SH / zoom;
+  const clampC = (c) => [Math.max(ww / 2, Math.min(SW - ww / 2, c[0])), Math.max(y0 + wh / 2, Math.min(Math.max(y0 + wh / 2, y1 - wh / 2), c[1]))];
+  const target = (x) => { if (!x.pts.length) return null; const b = x.f.ball; if (b) return [b.x, b.y]; const n = x.pts.length; return [x.pts.reduce((s, p) => s + p.x, 0) / n, x.pts.reduce((s, p) => s + p.y, 0) / n]; };
+  let c = clampC(target(had[0])); const path = [];
+  for (const x of fs) {
+    const tg = target(x);
+    if (tg) {
+      const want = c.slice();
+      for (const k of [0, 1]) { const dz = (k ? wh : ww) * DEAD[k], d = tg[k] - c[k]; if (Math.abs(d) > dz) want[k] = tg[k] - Math.sign(d) * dz; } // (the ball out of the dead zone: the camera follows it back to the zone's edge)
+      for (const p of x.f.key) for (const k of [0, 1]) { const half = (k ? wh : ww) / 2 - MARGIN, v = k ? p.y - 4 : p.x; if (v < want[k] - half) want[k] = v + half; if (v > want[k] + half) want[k] = v - half; } // (the actors kept in, with room)
+      const ease = 0.45; c = clampC([c[0] + (want[0] - c[0]) * ease, c[1] + (want[1] - c[1]) * ease]);
+    }
+    path.push([x.ts, [Math.round(c[0] - ww / 2), Math.round(c[1] - wh / 2)]]);
+  }
+  return { zoom, at: (ts) => { let i = 0; while (i < path.length - 1 && path[i + 1][0] <= ts) i++; const [ta, pa] = path[i], [tb, pb] = path[Math.min(path.length - 1, i + 1)], k = tb > ta ? Math.max(0, Math.min(1, (ts - ta) / (tb - ta))) : 0;
+    return [Math.round(pa[0] + (pb[0] - pa[0]) * k), Math.round(pa[1] + (pb[1] - pa[1]) * k)]; } };
+}
+// (where on the picture things are moving, sampled through the slowed stretch: a cut or a pan in it moves everything,
+// and there the close-up holds the middle)
+function motionFramer(ch, sport, r) {
   const [y0, y1] = PIC[sport] || [10, 104], ww = Math.round(SW / r.zoom), wh = Math.round(SH / r.zoom), a = screen(SW, SH), b = screen(SW, SH);
   const mid = [Math.round((SW - ww) / 2), Math.round(Math.max(y0, Math.min(y1 - wh, (y0 + y1 - wh) / 2)))], pts = [];
   for (let n = 0; n < 4; n++) {
     const ts = r.slow[0] + ((r.slow[1] - r.slow[0]) * (n + 0.5)) / 4;
-    // (a channel that knows where its ball is: framed on the ball, low in the window so the feet round it are in the middle)
-    const fo = ch.focus?.(ts); if (fo) { pts.push([ts, [Math.round(Math.max(0, Math.min(SW - ww, fo[0] - ww / 2))), Math.round(Math.max(y0, Math.min(y1 - wh, fo[1] - wh * 0.62)))]]); continue; }
     ch.draw(a, ts); ch.draw(b, ts + 0.12);
     // (the moving pixels, counted into an integral image, and the window with the most of them)
     const I = new Int32Array((SW + 1) * (SH + 1)); let moved = 0;
@@ -143,13 +205,13 @@ function marks(scr, sec, slow, label, tag) {
 }
 // A moment as a segment of a show: { kind: 'clip', dur, draw(scr, into, sec) }. tag: a mark top left (Legacy, Today).
 export function clipSeg(ch, m, label, tag = null) {
-  const r = replayOf(m), live = r.live[1] - r.live[0], slow = r.slow ? (r.slow[1] - r.slow[0]) / r.speed : 0; let frame = null;
+  const r0 = replayOf(m), r = { ...r0, live: trimLive(ch, [m], r0.live) }, live = r.live[1] - r.live[0], slow = r.slow ? (r.slow[1] - r.slow[0]) / r.speed : 0; let frame = null;
   return {
     kind: 'clip', dur: live + slow, m, label,
     draw(scr, into, sec) {
       if (into < live || !r.slow) { ch.draw(scr, r.live[0] + into); return marks(scr, sec, false, label, tag); }
-      frame ||= framer(ch, m.sport, r);
-      const ts = r.slow[0] + (into - live) * r.speed; closeUp(scr, ch, ts, frame(ts), r.zoom); marks(scr, sec, true, label, tag);
+      frame ||= framer(ch, m, r);
+      const ts = r.slow[0] + (into - live) * r.speed; closeUp(scr, ch, ts, frame.at(ts), frame.zoom); marks(scr, sec, true, label, tag);
     },
   };
 }
@@ -167,12 +229,14 @@ export function matchSegs(g, tag = null) {
   const head = up(t('tv.hl.match')), hl = tag; // (the at-speed plays carry the channel's own Replay mark)
   const segs = [fixed('title', MATCH_TITLE, (scr, into, sec) => titleCard(scr, into / MATCH_TITLE, sec, head, result))];
   for (const c of mr.clips) {
-    const lw = c.live[1] - c.live[0], sw = c.slow ? (c.slow.slow[1] - c.slow.slow[0]) / c.slow.speed : 0, label = labelOf(c.m, g.names), r = c.slow && { ...c.slow, zoom: cams ? 1 : c.slow.zoom };
+    // (HL-12: the replay's camera only where it has the action in it; else close up on the match camera, framed on it)
+    const ta = c.m.ta ?? c.m.tk - 0.5, inCams = cams && c.slow && [ta - 0.2, ta, ta + 0.2].filter((x) => focusOf(slow, x, c.m).any).length >= 2;
+    const L = trimLive(live, c.ms?.length ? c.ms : [c.m], c.live), lw = L[1] - L[0], sw = c.slow ? (c.slow.slow[1] - c.slow.slow[0]) / c.slow.speed : 0, label = labelOf(c.m, g.names), r = c.slow && { ...c.slow, zoom: inCams ? 1 : Math.max(2, c.slow.zoom) };
     let frame = null;
     segs.push({ kind: 'clip', dur: lw + sw, m: c.m, ms: c.ms, slowed: !!c.slow, label, draw(scr, into, sec) {
-      if (into < lw || !r) { live.draw(scr, c.live[0] + into); return marks(scr, sec, false, label, hl); }
+      if (into < lw || !r) { live.draw(scr, L[0] + into); return marks(scr, sec, false, label, hl); }
       const ts = r.slow[0] + (into - lw) * r.speed;
-      if (r.zoom > 1) { frame ||= framer(live, sport, r); closeUp(scr, live, ts, frame(ts), r.zoom); } else slow.draw(scr, ts);
+      if (r.zoom > 1) { frame ||= framer(live, c.m, r); closeUp(scr, live, ts, frame.at(ts), frame.zoom); } else slow.draw(scr, ts);
       marks(scr, sec, true, label, hl);
     } });
   }
@@ -377,8 +441,8 @@ export function legacyMontage(sport, n = 4) {
     draw(scr, into, sec) {
       const i = Math.floor(into / BUMPER_EACH);
       if (i >= shots.length) return opener(scr, Math.min(1, 0.5 + (into - shots.length * BUMPER_EACH) / BUMPER_LOGO), sec, t('tv.hl.legacy'), t(`tuner.${sport}`));
-      const x = shots[i], k = (into - i * BUMPER_EACH) / BUMPER_EACH, ts = x.e.m.tk - 0.3 + k * BUMPER_EACH * x.r.speed;
-      x.frame ||= framer(x.ch, x.e.sport, x.r); closeUp(scr, x.ch, ts, x.frame(ts), x.r.zoom);
+      const x = shots[i], k = (into - i * BUMPER_EACH) / BUMPER_EACH, ts = (x.e.m.ta ?? x.e.m.tk - 0.5) - 0.15 + k * BUMPER_EACH * x.r.speed; // (HL-13: on the action that made it)
+      x.frame ||= framer(x.ch, x.e.m, x.r); closeUp(scr, x.ch, ts, x.frame.at(ts), x.frame.zoom);
       // (the cut: a white flash and a band of the network's stripes across)
       if (k < 0.08) scr.fill(i % 2 ? H : W);
       scr.rect(0, 0, SW, 9, K); scr.text(up(t('tv.hl.legacy')), 3, 2, W); scr.rect(0, 9, Math.round(SW * k), 1, W);

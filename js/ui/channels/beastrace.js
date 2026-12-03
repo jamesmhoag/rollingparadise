@@ -90,6 +90,7 @@ const MARK = new Uint8Array(SW * SH);
 const res9 = (c, pos) => { const v = onScreen(c, [pos[0], 0.5, pos[2]]); return !!v && c.F / v[2] >= 9; };
 function runner(scr, c, who, x, sec, pp, depth) {
   const info = who.runners[x.i], pos = x.pos || wp(x.p, x.lat), d = depth(pos); if (d <= 0 || d > 420) return;
+  { const sp = onScreen(c, [pos[0], 0.8, pos[2]]); if (sp) scr.note('actor', Math.round(sp[0]), Math.round(sp[1]), { side: x.i }); } // (HL-12)
   pp.add(d, () => {
     const gait = gaitOf(x), fwd = x.fwd || fwdOf(x.p, x.lat), rate = gait === 'stand' ? 0.5 : gait === 'walk' ? 1 : 1.2 + (x.v ?? 4) * 0.28;
     const model = steed(info.kind, { phase: (sec * rate + x.i * 0.37) % 1, gait, flourish: x.flourish, garland: x.garland, low: x.low, mud: x.mud ?? (going.wet && x.p != null ? Math.min(1, Math.max(0, x.p) / CO.GOAL()) * (going.wet > 1 ? 1 : 0.6) : 0), jockey: x.jockey === false ? null : { silks: info.silks, animal: res9(c, pos) ? info.jockey?.animal : null, head: headTone(info.jockey?.animal), pose: x.pose || (gait === 'drive' ? 'drive' : gait === 'walk' || gait === 'stand' || gait === 'pull' ? 'sit' : 'crouch') } });

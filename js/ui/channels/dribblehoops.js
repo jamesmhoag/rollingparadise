@@ -32,7 +32,7 @@ const BOTH = { on: 'both' };
 function people(who) { const sd = sides({ clubs: who.teams, records: who.records, forms: who.forms }, HOOPS); sd.ix = who.teams; sd.bare = sd.look.map((l) => ({ ...l, bare: true, sleeve: l.skin })); return sd; } // (a singlet: the arms and shoulders bare)
 const man = (sd, team, id) => DH.playerOf(sd.ix[team], id);
 // (a player as drawn: their side's colours on their own body)
-const kitOf = (sd, tm, id) => { const p = man(sd, tm, id); return { look: sd.bare[tm], pat: sd.pat[tm], accent: sd.accent[tm], animal: p.animal, ft: p.ft, B: bodyOf(p) }; };
+const kitOf = (sd, tm, id) => { const p = man(sd, tm, id); return { side: tm, id, look: sd.bare[tm], pat: sd.pat[tm], accent: sd.accent[tm], animal: p.animal, ft: p.ft, B: bodyOf(p) }; };
 const short = (s) => String(s).toUpperCase().slice(0, 20);
 function callText(call, sd) {
   if (!call) return '';
@@ -113,7 +113,7 @@ function slab(scr, c, list, x0, x1, z0, z1, h, top, face) {
   const d = onScreen(c, [(x0 + x1) / 2, h, (z0 + z1) / 2]); if (!d) return;
   list.add(d[2] + 0.3, () => { const zf = c.at[2] > z1 ? z1 : z0; poly(scr, c, [[x0, 0, zf], [x0, h, zf], [x1, h, zf], [x1, 0, zf]], face); poly(scr, c, [[x0, h, z0], [x0, h, z1], [x1, h, z1], [x1, h, z0]], top); });
 }
-function hoopBall(scr, x, y, r) { scr.disc(x, y, r + 1, K); scr.disc(x, y, r, H); if (r >= 2) { scr.rect(x - r, y, r * 2 + 1, 1, S); scr.rect(x, y - r, 1, r * 2 + 1, S); } else scr.set(x, y, W); }
+function hoopBall(scr, x, y, r) { scr.note('ball', x, y); scr.disc(x, y, r + 1, K); scr.disc(x, y, r, H); if (r >= 2) { scr.rect(x - r, y, r * 2 + 1, 1, S); scr.rect(x, y - r, 1, r * 2 + 1, S); } else scr.set(x, y, W); }
 
 // ---------- the ball's flight to the basket ----------
 // DB-32: every shot goes up over the rim and comes down into it from above. The top of the arc over the rim, by the shot
@@ -404,6 +404,7 @@ function paint(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
   slab(scr, c, list, -6, 6, -CZ - 4.6, -CZ - 2.6, 2.7, H, K);
   for (const a of sc.A) { // (everyone is a hooper: their own body in a move of basketball's)
     const x = wx(a.p[0]), z = wz(a.p[1]), on = onScreen(c, [x, 0, z]), B = a.kt.B; if (!on || on[2] < 6) continue; // (nobody right up against a lens)
+    if (a.kt.side != null) scr.note('actor', on[0], on[1] - 8, { side: a.kt.side, id: a.kt.id });
     list.add(on[2], () => { const sk = skOf(a); stood(scr, c, x, z, [a.h[0], -a.h[1]], B.unit, null, a.kt.look, { animal: a.kt.animal, pat: a.kt.pat, accent: a.kt.accent, build: B, up: a.up, sk, headSize: B.headSize, headTurn: sk.look * (B.left ? -1 : 1), nod: sk.nod }); });
   }
   if (sc.ball) list.ball([wx(sc.ball[0]), Math.max(0.4, sc.ball[2]), wz(sc.ball[1])], 0.42, (x, y, r) => hoopBall(scr, x, y, r), true); // (in the turn of the spot under it: a body in front of it hides it)

@@ -4,7 +4,8 @@
 // ui/channels/highlights.js, which plays these moments back off each sport's own broadcast.
 //
 // A moment: { sport, kind, side (the team or runner it was for), t0 (the play starts: the lead-up the replay opens on),
-// tk (the key instant), t1 (the play is over), w (how much it mattered), tags, score (after it, a team game) }. Times
+// ta (the action that made it: the kick, the release, the move; HL-13's slow motion is on it), tk (the key instant: the
+// ball in the net, the run home, the finish), t1 (the play is over), w (how much it mattered), tags, score (after it, a team game) }. Times
 // are seconds into the game's broadcast, so a moment is replayed by drawing that broadcast's own channel from t0.
 import { finishOf, AIR_HOLDS } from './packing.js';
 import { beatSecs as fcBeatSecs } from './fastcar.js';
@@ -35,15 +36,22 @@ export const DECIDERS = new Set(['pin', 'sub', 'flag', 'wire', 'last', 'shootout
 // one rule; a strikeout is the strike three alone (they are cut together, one after another); a race's moment opens a
 // few seconds before it (the run up to the pass); a celebration is not slowed.
 export const SLOW = 0.4, ZOOM = 2;
+// HL-13: a clip ends as its key instant lands and a few hundred ms more (AFTER); the slow motion is on the action that
+// made it (from just before ta), through the key instant when that follows close on (within NEAR), else just the action
+export const AFTER = 0.4, BEFORE = 0.4, NEAR = 1.3, ACTION = 0.9;
+export function slowOf(m) {
+  const ta = m.ta ?? m.tk - 0.5, a = ta - BEFORE;
+  return m.tk - ta <= NEAR ? [a, m.tk + 0.35] : [a, ta + ACTION];
+}
 export function replayOf(m) {
-  const k = m.kind, pre = m.tk - m.t0, live = [m.t0, Math.max(m.t1, m.tk + 0.6)];
+  const k = m.kind, live = [m.t0, m.tk + AFTER];
   if (k === 'k') return { live: [m.tk - 1.6, m.tk + 1.1], slow: null };
   if (k === 'celebrate') return { live: [m.t0, m.t1], slow: null };
   if (RACES.has(m.sport)) {
     const lead = k === 'flag' || k === 'wire' ? 5 : 3.2;
-    return { live: [m.tk - lead, m.tk + (k === 'crash' ? 2.4 : 1.4)], slow: [m.tk - (k === 'crash' ? 1.2 : 0.9), m.tk + 0.6], speed: k === 'flag' || k === 'wire' ? 0.3 : SLOW, zoom: ZOOM };
+    return { live: [m.tk - lead, m.tk + (k === 'crash' ? 1.6 : AFTER + 0.1)], slow: [m.tk - (k === 'crash' ? 1.2 : 0.9), m.tk + 0.4], speed: k === 'flag' || k === 'wire' ? 0.3 : SLOW, zoom: ZOOM };
   }
-  return { live: [live[0], Math.min(live[1], m.t0 + Math.max(pre + 2.2, 4))], slow: [m.tk - Math.min(1.1, pre), m.tk + 0.7], speed: SLOW, zoom: ZOOM };
+  return { live, slow: slowOf(m), speed: SLOW, zoom: ZOOM };
 }
 // how long a moment's replay runs on screen
 export const replaySecs = (m, r = replayOf(m)) => r.live[1] - r.live[0] + (r.slow ? (r.slow[1] - r.slow[0]) / r.speed : 0);
@@ -59,12 +67,12 @@ function packing(bc) {
   const B = bc.beats, out = [], m = bc.match;
   B.forEach((b, i) => {
     if (b.kind !== 'move' || !b.ex) return;
-    const e = b.ex, t0 = Math.max(B[i - 1]?.t ?? b.t, b.t - 2.2), tk = b.t + b.dur * 0.75, react = B[i + 1] ? endOf(B[i + 1]) : endOf(b), side = e.att;
-    if (e.res === 'takedown') out.push(mk('packing', 'takedown', { side, t0, tk, t1: react, hold: null }));
-    else if (e.res === 'hold' && AIR_HOLDS.has(e.hold)) out.push(mk('packing', 'slam', { side, t0, tk, t1: react, hold: e.hold })); // (a pin hold goes up through the air and lands)
-    else if (e.res === 'reverse') out.push(mk('packing', 'reversal', { side: 1 - e.att, t0, tk, t1: react, hold: e.revHold || e.hold }));
-    else if (e.res === 'escape' && e.depth >= 1) { const slam = e.depth === 1 && AIR_HOLDS.has(e.hold); out.push(mk('packing', slam ? 'slamEscape' : 'escape', { side: 1 - e.att, t0, tk, t1: react, hold: e.hold })); }
-    else if (e.res === 'finish') { let n = i + 1; while (n < B.length - 1 && B[n].kind !== 'end') n++; out.push(mk('packing', finishOf(e.hold) === 'pin' ? 'pin' : 'sub', { side: e.att, t0, tk: B[n].t + 0.4, t1: endOf(B[n]), hold: e.hold })); }
+    const e = b.ex, t0 = Math.max(B[i - 1]?.t ?? b.t, b.t - 2.2), tk = b.t + b.dur * 0.75, ta = b.t + b.dur * 0.35, react = B[i + 1] ? endOf(B[i + 1]) : endOf(b), side = e.att;
+    if (e.res === 'takedown') out.push(mk('packing', 'takedown', { side, t0, ta, tk, t1: react, hold: null }));
+    else if (e.res === 'hold' && AIR_HOLDS.has(e.hold)) out.push(mk('packing', 'slam', { side, t0, ta, tk, t1: react, hold: e.hold })); // (a pin hold goes up through the air and lands)
+    else if (e.res === 'reverse') out.push(mk('packing', 'reversal', { side: 1 - e.att, t0, ta, tk, t1: react, hold: e.revHold || e.hold }));
+    else if (e.res === 'escape' && e.depth >= 1) { const slam = e.depth === 1 && AIR_HOLDS.has(e.hold); out.push(mk('packing', slam ? 'slamEscape' : 'escape', { side: 1 - e.att, t0, ta, tk, t1: react, hold: e.hold })); }
+    else if (e.res === 'finish') { let n = i + 1; while (n < B.length - 1 && B[n].kind !== 'end') n++; out.push(mk('packing', finishOf(e.hold) === 'pin' ? 'pin' : 'sub', { side: e.att, t0, ta: B[n].t - 0.3, tk: B[n].t + 0.4, t1: endOf(B[n]), hold: e.hold })); }
   });
   for (const x of out) { const b = B.find((y) => y.t >= x.t1 - 1e-6) || B.at(-1); x.score = (b.score || m.score).slice(); }
   // won on points: the winner's last score is the decider; then the arm raised
@@ -81,7 +89,7 @@ function globall(bc) {
     const e = b.e;
     if (b.kind === 'setup' && b.set === 'wall') { // a free kick at a wall: the wall lined up, the kick, where it went
       const nx = B[i + 1], then = nx?.kind === 'shot' ? nx : B[i + 2]?.kind === 'shot' ? B[i + 2] : nx; if (!nx) return;
-      out.push(mk('globall', 'freekick', { side: e.s0.team, t0: b.t + Math.max(0, b.dur - 1.6), tk: nx.t + 0.2, t1: endOf(then) + 0.8, score: (then.e?.res === 'goal' ? then.e.score : b.score).slice(), w: then.e?.res === 'goal' ? 3 : then.e?.wall && then.e.res !== 'miss' ? 2.5 : 2, tags: then.e?.wallHit ? ['wall'] : [] }));
+      out.push(mk('globall', 'freekick', { side: e.s0.team, t0: b.t + Math.max(0, b.dur - 1.6), ta: nx.t, tk: nx.t + 0.2, t1: endOf(then) + 0.8, score: (then.e?.res === 'goal' ? then.e.score : b.score).slice(), w: then.e?.res === 'goal' ? 3 : then.e?.wall && then.e.res !== 'miss' ? 2.5 : 2, tags: then.e?.wallHit ? ['wall'] : [] }));
       return;
     }
     if (b.kind === 'card' && e) { // a booking: the foul, the card
@@ -90,18 +98,18 @@ function globall(bc) {
     }
     if (!e || b.kind !== e.act && !(b.kind === 'shot' && e.act === 'shot') && !(b.kind === 'pen') && !(b.kind === 'spot')) return;
     if (b.kind === 'spot') { // a penalty in play, scored: a goal (its kick close up)
-      if (e.res === 'goal' && B[i + 1]?.kind === 'spotRes') out.push(mk('globall', 'goal', { side: e.team, t0: b.t, tk: B[i + 1].t + 0.2, t1: endOf(B[i + 1]) + (B[i + 2]?.kind === 'celebrate' ? Math.min(2.5, B[i + 2].dur) : 0), score: e.score.slice(), tags: ['penalty'] }));
+      if (e.res === 'goal' && B[i + 1]?.kind === 'spotRes') out.push(mk('globall', 'goal', { side: e.team, t0: b.t, ta: B[i + 1].t - 0.3, tk: B[i + 1].t + 0.2, t1: endOf(B[i + 1]) + (B[i + 2]?.kind === 'celebrate' ? Math.min(2.5, B[i + 2].dur) : 0), score: e.score.slice(), tags: ['penalty'] }));
       return;
     }
     if (b.kind === 'shot') {
-      const t0 = playStart(B, i, onPitch, 7), tk = b.t + b.dur * 0.8, d = 100 - e.s0.x;
+      const t0 = playStart(B, i, onPitch, 7), tk = b.t + b.dur * 0.8, ta = b.t + Math.min(0.25, b.dur * 0.15), d = 100 - e.s0.x;
       if (e.res === 'goal') {
         let n = i + 1; while (n < B.length - 1 && ['goalreact', 'celebrate'].includes(B[n].kind)) n++; // (through the celebration, not its replay)
-        const x = mk('globall', e.header ? 'header' : 'goal', { side: e.team, t0, tk, t1: B[n].t, score: e.score.slice() });
+        const x = mk('globall', e.header ? 'header' : 'goal', { side: e.team, t0, ta, tk, t1: B[n].t, score: e.score.slice() });
         if (!inBox(d, e.s0.y)) { x.tags.push('outside'); x.w += 2; }
         out.push(x);
-      } else if (e.res === 'miss' && (d <= 9 || e.open)) out.push(mk('globall', 'miss', { side: e.team, t0, tk, t1: endOf(b) + 1.2, score: b.score.slice() }));
-      else if (i === lastShot) out.push(mk('globall', 'last', { side: e.team, t0, tk, t1: endOf(B[i + 1] || b), score: b.score.slice() }));
+      } else if (e.res === 'miss' && (d <= 9 || e.open)) out.push(mk('globall', 'miss', { side: e.team, t0, ta, tk, t1: endOf(b) + 1.2, score: b.score.slice() }));
+      else if (i === lastShot) out.push(mk('globall', 'last', { side: e.team, t0, ta, tk, t1: endOf(B[i + 1] || b), score: b.score.slice() }));
       return;
     }
     if (b.kind === 'corner') out.push(mk('globall', 'corner', { side: e.s0.team, t0: B[i - 2]?.kind === 'setup' ? B[i - 2].t + Math.max(0, B[i - 2].dur - 1.2) : b.t - 0.6, tk: b.t + b.dur * 0.5, t1: endOf(B[i + 1] || b) + 1.5, score: b.score.slice(), w: e.res === 'chance' ? 2 : 1.5 }));
@@ -146,14 +154,14 @@ function kickball(bc) {
     let n = i + 1; while (n < B.length && B[n].e === e && ['play', 'settle'].includes(B[n].kind)) n++;
     const close = B.slice(i + 1, n).find((x) => x.scene === 'close' && x.at != null), wind = b.wind ?? 0;
     const tk = close ? close.t + ((close.at - close.pt[0]) / (close.pt[1] - close.pt[0])) * close.dur : (B[i + 1]?.t ?? endOf(b)) + 0.6;
-    const t0 = b.t + wind * (b.dur / (b.wind + b.travel || 1)) - 0.4, t1 = endOf(B[n - 1]), side = e.kt, score = e.after.score.slice();
+    const ta = b.t + wind * (b.dur / (b.wind + b.travel || 1)), t0 = ta - 0.4, t1 = endOf(B[n - 1]), side = e.kt, score = e.after.score.slice();
     const walkoff = final && e.half === 1 && e.after.score[1] > e.after.score[0], lead = p.runs > 0 && Math.sign(e.after.score[e.kt] - e.after.score[1 - e.kt]) !== Math.sign(e.score[e.kt] - e.score[1 - e.kt]);
     const tags = []; if (walkoff) tags.push('walkoff', 'decider'); if (lead && !walkoff) tags.push('lead');
-    if (p.res === 'dinger') { const x = mk('kickball', 'dinger', { side, t0, tk, t1, score, runs: p.runs, tags }); if (p.runs >= 4) { x.tags.push('grandslam'); x.w += 3; } out.push(x); }
-    else if (p.dp) out.push(mk('kickball', 'dp', { side: 1 - e.kt, t0, tk, t1, score, tags }));
-    else if (p.runs > 0) out.push(mk('kickball', 'score', { side, t0, tk, t1, score, runs: p.runs, tags, w: KINDS.kickball.score + (lead ? 1 : 0) }));
-    if (final && !walkoff) out.push(mk('kickball', 'last', { side: 1 - e.kt, t0, tk, t1, score }));
-    else if (walkoff) { const x = out.at(-1); if (x?.tk !== tk) out.push(mk('kickball', 'last', { side, t0, tk, t1, score, tags })); else x.w = Math.max(x.w, 7); }
+    if (p.res === 'dinger') { const x = mk('kickball', 'dinger', { side, t0, ta, tk, t1, score, runs: p.runs, tags }); if (p.runs >= 4) { x.tags.push('grandslam'); x.w += 3; } out.push(x); }
+    else if (p.dp) out.push(mk('kickball', 'dp', { side: 1 - e.kt, t0, ta, tk, t1, score, tags }));
+    else if (p.runs > 0) out.push(mk('kickball', 'score', { side, t0, ta, tk, t1, score, runs: p.runs, tags, w: KINDS.kickball.score + (lead ? 1 : 0) }));
+    if (final && !walkoff) out.push(mk('kickball', 'last', { side: 1 - e.kt, t0, ta, tk, t1, score }));
+    else if (walkoff) { const x = out.at(-1); if (x?.tk !== tk) out.push(mk('kickball', 'last', { side, t0, ta, tk, t1, score, tags })); else x.w = Math.max(x.w, 7); }
   }
   // a game where a side never got a hit: the no-hitter, told on the last out
   const nohit = [0, 1].filter((s) => hits[s] === 0 && m.score[s] === 0).map((s) => 1 - s);
@@ -167,16 +175,16 @@ function dribblehoops(bc) {
   const lastShot = shots.at(-1);
   B.forEach((b, i) => {
     const e = b.e; if (!e || b.kind !== e.act) return;
-    const t0 = playStart(B, i, isPlay, 6), tk = b.t + b.dur * 0.75, t1 = endOf(b) + 1.2, score = (B[i + 1]?.score || b.score).slice();
+    const t0 = playStart(B, i, isPlay, 6), tk = b.t + b.dur * 0.75, ta = b.t + b.dur * 0.4, t1 = endOf(b) + 1.2, score = (B[i + 1]?.score || b.score).slice();
     if (b.kind === 'shot') {
       const made = e.res === 'make' || e.res === 'and1', tags = [];
       if (e.look && e.look !== 'open') tags.push(e.look === 'marked' ? 'traffic' : 'covered');
       if (e.buzzer) tags.push('buzzer');
-      if (made && e.kind === 'dunk') out.push(mk('dribblehoops', 'dunk', { side: e.off, t0, tk, t1, score, tags, w: 3 + (e.look === 'marked' ? 2 : e.look === 'covered' ? 1 : 0) }));
-      else if (made && e.pts === 3) out.push(mk('dribblehoops', 'three', { side: e.off, t0, tk, t1, score, tags, w: 2.5 + (e.look === 'marked' ? 2 : e.look === 'covered' ? 1 : 0) + (e.buzzer ? 2 : 0) }));
-      else if (made && e.brk) out.push(mk('dribblehoops', 'break', { side: e.off, t0, tk, t1, score, tags }));
-      else if (e.res === 'block') out.push(mk('dribblehoops', 'block', { side: 1 - e.off, t0, tk, t1, score, tags }));
-      if (i === lastShot) out.push(mk('dribblehoops', 'last', { side: e.off, t0, tk, t1: t1 + 0.8, score, tags: tags.slice() }));
+      if (made && e.kind === 'dunk') out.push(mk('dribblehoops', 'dunk', { side: e.off, t0, ta, tk, t1, score, tags, w: 3 + (e.look === 'marked' ? 2 : e.look === 'covered' ? 1 : 0) }));
+      else if (made && e.pts === 3) out.push(mk('dribblehoops', 'three', { side: e.off, t0, ta, tk, t1, score, tags, w: 2.5 + (e.look === 'marked' ? 2 : e.look === 'covered' ? 1 : 0) + (e.buzzer ? 2 : 0) }));
+      else if (made && e.brk) out.push(mk('dribblehoops', 'break', { side: e.off, t0, ta, tk, t1, score, tags }));
+      else if (e.res === 'block') out.push(mk('dribblehoops', 'block', { side: 1 - e.off, t0, ta, tk, t1, score, tags }));
+      if (i === lastShot) out.push(mk('dribblehoops', 'last', { side: e.off, t0, ta, tk, t1: t1 + 0.8, score, tags: tags.slice() }));
     } else if ((b.kind === 'face' && e.res === 'strip') || (b.kind === 'pass' && e.res === 'cut')) out.push(mk('dribblehoops', 'steal', { side: 1 - e.off, t0: Math.max(t0, b.t - 3), tk: b.t + b.dur * 0.6, t1: endOf(b) + 0.8, score }));
   });
   // the game winner: the basket that put the winner ahead for good, in the last minute
@@ -184,7 +192,7 @@ function dribblehoops(bc) {
   for (const i of shots) { const b = B[i], s = (B[i + 1]?.score || b.score); if (s[w] > s[1 - w] && prev[w] <= prev[1 - w] && b.e.off === w) go = { i, s: s.slice() }; prev = s; }
   if (go) { const b = B[go.i], e = b.e, late = e.q >= 4 && e.t >= periodSecs(e.q) - 60;
     if (late) { const at = out.find((x) => x.kind !== 'last' && Math.abs(x.tk - (b.t + b.dur * 0.75)) < 1e-6); const tags = ['decider', ...(at?.tags || [])];
-      out.push(mk('dribblehoops', 'winner', { side: w, t0: playStart(B, go.i, isPlay, 7), tk: b.t + b.dur * 0.75, t1: endOf(b) + 2, score: go.s, tags })); if (at) at.w = 0; } }
+      out.push(mk('dribblehoops', 'winner', { side: w, t0: playStart(B, go.i, isPlay, 7), ta: b.t + b.dur * 0.4, tk: b.t + b.dur * 0.75, t1: endOf(b) + 2, score: go.s, tags })); if (at) at.w = 0; } }
   return out.filter((x) => x.w > 0).sort((a, c) => a.tk - c.tk);
 }
 

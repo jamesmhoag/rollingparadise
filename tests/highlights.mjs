@@ -40,7 +40,7 @@ for (const sp of HL.SPORTS) for (const s of SEEDS[sp]) {
   ok(ms.some((m) => HL.DECIDERS.has(m.kind) || m.tags.includes('decider')), `HL-2 ${sp} ${s}: a decider`);
   // HL-3: the replay: the play at speed from its lead-up, then the key instant slowed (a strikeout and a celebration not)
   for (const m of ms) { const r = HL.replayOf(m); ok(r.live[0] <= m.tk && r.live[1] > r.live[0], `HL-3 ${sp}: ${m.kind} played from before its moment`);
-    if (r.slow) ok(r.slow[0] < m.tk && m.tk < r.slow[1] && r.speed < 1 && r.zoom > 1, `HL-3 ${sp}: ${m.kind} close and slow round its moment`); else ok(m.kind === 'k' || m.kind === 'celebrate', `HL-3 ${sp}: only a strikeout or a celebration unslowed`); }
+    if (r.slow) { const ta = m.ta ?? m.tk - 0.5; ok(r.slow[0] < ta && ta < r.slow[1] && (m.tk - ta > HL.NEAR || m.tk < r.slow[1]) && r.speed < 1 && r.zoom > 1, `HL-3 / HL-13 ${sp}: ${m.kind} close and slow on the action that made it (and its moment, close after)`); ok(HL.RACES.has(sp) || r.live[1] <= m.tk + HL.AFTER + 1e-9 || r.live[1] <= m.t1 + 1e-9, `HL-13 ${sp}: ${m.kind} ends as it lands`); } else ok(m.kind === 'k' || m.kind === 'celebrate', `HL-3 ${sp}: only a strikeout or a celebration unslowed`); }
   // HL-4 / HL-5: the story, and the recap: the decider in it, in order (strikeouts together), inside its time
   const rc = HL.recapOf(sp, show, HL.RECAP_SECS, ms), st = rc.story; (stories[sp] ||= new Set()).add(st.kind);
   ok(['comeback', 'dominant', 'battle'].includes(st.kind), `HL-4 ${sp}: a story`);
@@ -127,6 +127,23 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
     const ch = beforeBet(run, ev, { name: sp }), plan = ch.plan ? ch.plan(sp === 'fastcar' ? 300 : 500) : [];
     ok(plan.some(([k]) => k === 'match'), `HL-11 ${sp}: the match highlights cycle before the bet (${plan.map(([k, x]) => k + '@' + x).join(' ')})`);
     let threw = null; const scr = screen(TV_W, TV_H); const m = plan.find(([k]) => k === 'match'); try { if (m) for (let x = 0; x < 30; x += 3) ch.draw(scr, m[1] + x); } catch (e) { threw = e; } ok(!threw, `HL-11 ${sp}: they draw (${threw?.stack?.split('\n').slice(0, 3).join(' ')})`); } }
+
+// HL-12 / HL-13: replays about their play: a clip at speed has the ball or a key actor in it within HOLD of its start and
+// of its end; close up and slowed, the ball (where the picture has one) stays in the window, and the key actors with it
+{ const HC = await import('../js/ui/channels/highlights.js');
+  for (const sp of HL.SPORTS) {
+    const rec = HC.leagueRec(sp, 11), g = HC.readGame(rec, (ms) => ms), slowed = g.moments.filter((m) => HL.replayOf(m).slow && m.kind !== 'celebrate').slice(0, 4);
+    let ends = 0, held = 0, frames = 0, inWin = 0;
+    for (const m of slowed) {
+      const r = HL.replayOf(m), ch = g.chan([{ t0: r.live[0] - 0.5, t1: r.live[1] + 0.5 }, { t0: r.slow[0] - 0.5, t1: r.slow[1] + 0.5 }], { replay: true, cams: false }), L = HC.trimLive(ch, [m], r.live);
+      const near = (a, b) => { for (let x = a; x <= b + 1e-9; x += 0.1) if (HC.focusOf(ch, x, m).any) return true; return false; };
+      ends++; if (near(L[0], L[0] + HC.HOLD) && near(L[1] - HC.HOLD, L[1])) held++;
+      const f = HC.framer(ch, m, r), ww = TV_W / f.zoom, wh = TV_H / f.zoom;
+      for (let x = r.slow[0]; x <= r.slow[1]; x += 0.15) { const fo = HC.focusOf(ch, x, m), [cx, cy] = f.at(x), pts = [...(fo.ball ? [fo.ball] : []), ...fo.key]; if (!pts.length) continue; frames++; if (pts.every((p) => p.x >= cx - 2 && p.x <= cx + ww + 2 && p.y >= cy - 10 && p.y <= cy + wh + 4)) inWin++; }
+    }
+    ok(held >= ends - 1, `HL-13 ${sp}: clips open and close on the play (${held} of ${ends})`);
+    ok(frames > 0 && inWin / frames >= 0.75, `HL-12 ${sp}: close up, the ball and the key actors stay in the window (${inWin} of ${frames} frames)`);
+  } }
 
 if (fails.length) { console.log('FAIL ' + fails.slice(0, 40).join('\nFAIL ')); process.exit(1); }
 console.log('ok, highlights: key moments in every sport, the replays, the story, the recap, the match highlights, the legacy reel, the post-game show and the shows before the bet');

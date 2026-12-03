@@ -70,7 +70,7 @@ function people(who) {
   return sd;
 }
 const man = (sd, team, id) => KB.playerOf(sd.ix[team], id);
-const kit = (sd, team, id) => ({ look: sd.look[team], pat: sd.pat[team], accent: sd.accent[team], animal: man(sd, team, id).animal, build: 'kickball' });
+const kit = (sd, team, id) => ({ side: team, id, look: sd.look[team], pat: sd.pat[team], accent: sd.accent[team], animal: man(sd, team, id).animal, build: 'kickball' });
 const official = (animal) => ({ look: REF, animal, build: 'kickball' });
 // who plays a position for the side in the field, with this roller on the strip
 const idOf = (pos, rl, tm) => (pos === 'R' ? rl : tm.squad.findIndex((x) => x.pos === pos)); // (tm: the side's team: each fields its order its own way)
@@ -421,6 +421,7 @@ function field3(scr, b, sec, sd, cast, A, ball, p) {
   const list = castOn(scr, c), teamOf = (look) => (look === sd.small[0] ? 0 : look === sd.small[1] ? 1 : -1);
   for (const a of A) {
     const team = teamOf(a.look), x = a.x, z = -a.y, s = onScreen(c, [x, 0, z]); if (!s) continue;
+    if (team >= 0) scr.note('actor', s[0], s[1] - 6, { side: team, id: a.id });
     const who = team < 0 ? official(cast.ump) : kit(sd, team, a.id >= 0 ? a.id : 0), go = a.go ? [a.go[0], -a.go[1]] : a.key === 'stand' || a.key === 'jump' ? [bw[0] - x, bw[1] - z] : [a.dir, 0];
     list.add(s[2], () => stood(scr, c, x, z, go, FT, a.key === 'point' ? P.toss : a.key === 'hook' ? P.hook : a.key === 'reach' ? P.headfirst : a.key === 'jump' && a.id >= 0 && team !== b.kt ? P.mitt : verbPose(a.key, sec, a.id + team * 9 + 20), who.look, { animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball }));
   }

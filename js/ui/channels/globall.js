@@ -750,7 +750,7 @@ function ballShadow(scr, bp, cam) {
   scr.tone(x - 2, y, 5, 1, 1); scr.tone(x - 1, y, 3, 1, hi ? 1 : 2); if (!hi) scr.tone(x - 1, y + 1, 3, 1, 1);
 }
 function drawBall(scr, bp, cam) {
-  const p = P(bp[0], bp[1], cam), x = Math.round(p[0]), y = Math.round(p[1]), up = Math.round(bp[2] * 2.2 * p[2]);
+  const p = P(bp[0], bp[1], cam), x = Math.round(p[0]), y = Math.round(p[1]), up = Math.round(bp[2] * 2.2 * p[2]); scr.note('ball', x, y - up);
   scr.rect(x - 2, y - 1 - up, 4, 2, K); scr.rect(x - 1, y - 2 - up, 2, 4, K); scr.rect(x - 1, y - 1 - up, 2, 2, W); scr.set(x, y - up, H);
 }
 // a goalkeeper on at his wall: the shout, in marks over his head
@@ -772,7 +772,7 @@ function stadium(scr, b, k, sec, sd, opts = {}) {
   for (const pl of [...ps, ...(ref ? [ref] : []), { ball: true, y: drawn[1] + 1e-3 }].sort((a, c) => a.y - c.y)) {
     if (pl.ball) { drawBall(scr, drawn, cam); continue; }
     if (pl.ref) { referee(scr, bp, b.ball ? b : { ...b, ball: [bp[0], bp[1], bp[0], bp[1]] }, cam, sec); continue; }
-    const p = P(pl.x, pl.y, cam); sprite(scr, pl.i === 0 && pl.key === 'stand' ? 'set' : pl.key, p[0], p[1], pl.dir, smallLook(sd, pl.team, pl.i)); // (a goalkeeper stood is set, arms out wide)
+    const p = P(pl.x, pl.y, cam); scr.note('actor', p[0], p[1] - 4, { side: pl.team, id: pl.i, gk: pl.i === 0 }); sprite(scr, pl.i === 0 && pl.key === 'stand' ? 'set' : pl.key, p[0], p[1], pl.dir, smallLook(sd, pl.team, pl.i)); // (a goalkeeper stood is set, arms out wide)
     if (pl.yell) shout(scr, p[0], p[1], sec);
   }
   if (b.net) inNet(scr, bp, b, cam);
@@ -976,12 +976,13 @@ function keyed(keys, s) {
 // where a runner is along a run that slows to a stop: v px a second until t1, then easing to rest over `stop` seconds
 const runTo = (s, v, t1, stop) => (s < t1 ? v * s : v * t1 + v * Math.min(stop, s - t1) * (1 - Math.min(stop, s - t1) / (2 * stop)));
 // a club's player in a close-up: their team's look and pattern
-function kitOf(sd, team, i) { return { look: lookOf(sd, team, i), pat: i ? sd.pat[team] : 'hoops', accent: i ? sd.accent[team] : K, animal: playerOf(sd, team, i).animal }; }
+function kitOf(sd, team, i) { return { side: team, id: i, look: lookOf(sd, team, i), pat: i ? sd.pat[team] : 'hoops', accent: i ? sd.accent[team] : K, animal: playerOf(sd, team, i).animal }; }
 const isKeys = (a) => Array.isArray(a) && Array.isArray(a[0]) && typeof a[0][1] !== 'number';
 export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   // (a track of states, animstate.js: each blended out of what the body is doing when it begins, triggered by the play)
   const p0 = Array.isArray(anim) && anim[0] && anim[0].pose !== undefined ? trackPose(anim, s, F, { x: o.xAt, dir, scale: o.scale ?? BODY }) : isKeys(anim) ? keyed(anim, s) : poseOf(anim, s);
   const p = o.vary != null ? variant(p0, o.vary) : p0; // (AN-7: one of the move's three)
+  if (kit.side != null && o.draw !== false) scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops' });
   return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, plane: o.view, pat: kit.pat, accent: kit.accent, build: kit.build, floor: o.floor ?? (o.lift ? o.y ?? FEET : undefined) });
 }
 // spray off the grass behind a knee slide
@@ -1124,6 +1125,7 @@ function strike(scr, b, s, sec, sd) {
 }
 // a ball seen close: white, a panel or two, its underside in shade
 export function ball(scr, x, y, r) {
+  scr.note('ball', x, y);
   scr.disc(x, y, r + 1, K); scr.disc(x, y, r, W);
   if (r >= 2) { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * 0.8 && (j >= r - (r > 3 ? 1 : 0) || i + j >= r + 1)) scr.set(x + i, y + j, H); scr.set(x - 1, y, M); if (r > 3) { scr.set(x + 1, y - 2, M); scr.set(x - 2, y + 2, M); scr.set(x, y, K); } }
   else scr.set(x, y + 1, H);

@@ -679,6 +679,7 @@ function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = null, mark
     if (car.st === OUT) { const info = wrecks?.get(car.i); if (info) drawWreck(pp, scr, c, car, info, sec); continue; } // (a wreck, until it is towed away)
     const { pos, h } = placeCar(car);
     const v = toView(c, pos); if (v[2] < 0.15 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 1.5) continue;
+    { const sp = onScreen(c, pos); if (sp) scr.note('actor', Math.round(sp[0]), Math.round(sp[1]), { side: car.i }); } // (HL-12)
     pp.add(v[2], () => drawCar(scr, c, car.dr ?? car.i, pos, h, MARK));
     // its crew, at its box while it is coming in, stopped or pulling away: at work round it only while it is stood still
     if (car.st === PITTING && Math.abs(TR.wrap(car.p) - TR.pitBox(car.i)) < 1.6) {
