@@ -1,0 +1,96 @@
+# Broadcast polish: calm cameras, clean cuts, a station with a face, and Grid Iron brought up to the rest
+
+The sports on the Book's TV now move well (docs/ANIMATION.md) and vary (docs/VARIETY.md). What lets the broadcasts down
+now is how they are shot and cut, and the station around them:
+
+1. **The cameras are too lively.** The main cameras chase the ball, so a pass back and forth swings the whole picture
+   back and forth, for no reason a viewer can see.
+2. **Stoppages stay on one shot.** A timeout is the huddle and nothing else; a break between quarters, innings, rounds or
+   under a caution is one picture held. A real broadcast cuts away: the crowd, the stadium, the other bench, the coach,
+   the mascot and cheerleaders, the teams from other angles.
+3. **The cut timing is uneven** across the live game, the replays, the highlights and the classic footage: some shots
+   are too short to read, some cuts land on the moment that matters, and transitions differ from show to show.
+4. **The station has no face.** Paradise Sports is white letters on black. Its studio set is a wall of 28 little
+   screens of bar graphs, tickers and scan lines, so nothing on it tells you which segment you are watching.
+5. **Grid Iron** plays and broadcasts, but its players borrow Globall's soccer poses throughout. It has no stance,
+   snap, throw, catch or tackle of its own.
+
+Same checks as the other docs: **Auto** (`npm test`), **Report**, **Lab** (`tv.html`), **Game**. Same TV, same 160×120
+picture, same six tones. Same rule: everything a function of the seed and the moment. None of this changes a result.
+
+## Stage C — Cameras that hold
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| CC-1 | **A dead zone.** A following camera holds still while the play stays inside the middle of its frame (about the middle 40% across). It moves only to keep the play framed, never to centre it. | Auto · Lab |
+| CC-2 | **Damped, never chasing.** When it moves, it eases into the move and out of it, by where the play has been over the last second or two, not where the ball is this frame. A pass back and forth inside the dead zone moves it not at all; a long ball moves it once, smoothly. | Auto · Lab |
+| CC-3 | **No needless reversals.** A main camera does not change direction twice within two seconds unless play itself has gone well past the dead zone both ways. Measured: reversals a minute, and the camera's travel against the ball's. | Auto |
+| CC-4 | **Every following camera.** Globall's broadcast camera and its field cameras, Kickball's, DribbleHoops', Grid Iron's main camera, FastCar's and Beast Racing's panning cameras, the replay cameras. Close-ups lock off or move with their subject only. | Auto · Lab |
+
+## Stage E — Editing: cutaways and clean cuts
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| ED-1 | **Cut away at every stoppage.** A timeout, a break between quarters, halves, innings or rounds, an injury, a caution, a review: the huddle or the corner is one of the shots, cut with others from the bank: the crowd (its home end, its away end), the stadium wide, the other side's bench or corner, a coach, the mascot and cheerleaders, the scoreboard, a player close up. Each sport's bank below. | Auto (every stoppage over 4 s has at least two different shots) · Lab |
+| ED-2 | **Shots long enough to read.** No shot under 1.5 s except an action cut inside a play (a replay's second angle, a goal's reaction), and none over 8 s at a stoppage without a cut. | Auto |
+| ED-3 | **Cuts land between moments.** Never within a third of a second before a kick, shot, snap, catch or finish; on a replay, the cut to the second angle comes after the moment, not on it. | Auto |
+| ED-4 | **One house style.** Live to replay and back, into and out of highlights and classic footage, into and out of a break: each with the station's own transition (BR-2), the same everywhere. Bugs, bars and replay marks in the same places on every sport. | Lab |
+| ED-5 | **Seen from different perspectives.** At a stoppage the teams are shown from more than one camera (the huddle close, the bench from across, the players from behind the bench), not one angle held. | Lab |
+
+Per sport, the cutaway bank:
+
+- **DribbleHoops**: the huddle (as now), the other bench, the coach, the cheerleaders on the floor and the mascot (VD-5),
+  the home crowd, the arena wide from the rafters, the scoreboard.
+- **Globall**: the players at the touchline taking water, the manager in the technical area, each end's fans, the
+  stadium wide, the substitutes warming up; at half time the tunnel.
+- **Kickball**: between innings the fielders running off and on, the dugouts, the crowd, the park wide, the scoreboard.
+- **Prize Packing**: between rounds the corners (as now), the other corner, the ring announcer, the house, the hall wide.
+- **Grid Iron**: timeouts and quarter breaks: the huddle, the sideline, the play caller, the crowd, the cheerleaders,
+  the stadium wide, the band; injuries: the trainers out (as now) and the players kneeling.
+- **FastCar**: a caution: the wreck, the safety car, the pits, the crowd, the track wide; **Beast Racing**: before the
+  off, the stands, the paddock, the tote board.
+
+## Stage B — The station's brand
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| BR-1 | **A logo of its own.** Paradise Sports gets an emblem and wordmark in the House's brand style (`js/content/brands.js`, `ui/brand.js`), drawn at the TV's size in the six tones. Used on the bug, the title cards, the studio set, the desk front. | Lab |
+| BR-2 | **Idents and stingers.** An opening ident for each show (the emblem built up, a sweep of light), a stinger into and out of every replay (the emblem wiping across), a bumper into and out of every break ("Paradise Sports … back after this"). Short: an ident 2–3 s, a stinger under a second. | Auto (each used where it should be) · Lab |
+| BR-3 | **The station's own spots in the breaks.** Among the House's commercials, promos of Paradise Sports itself: what is on next (the sport, the two sides close up, the time), the Sports Book (bet the match), a sport's own trailer cut from its best footage. | Lab |
+| BR-4 | **One family of titles.** Every card (pre-game, final, stats, player of the game, today's results, legacy) in one layout family with the emblem, not plain text on black. | Lab |
+
+## Stage S — The studio set
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| SS-1 | **A few screens, composed.** The wall of 28 small screens goes. In its place a few large screens set into the wall with the logo lit between them: one main screen behind the desk, a pair either side at most. Framed by the shot: the two-shot, a single on whoever is talking, over a shoulder to the main screen. | Lab |
+| SS-2 | **Screens show what the segment is about, not graphs.** No bars, scan lines or tickers. The screens show the station's logo, the sport's emblem, and close-ups of the athletes the segment is about: the two sides' stars before a match, the scorer or winner after, the player of the game for that card, each match's star for the day's results. | Lab |
+| SS-3 | **You can tell the segment from the set.** Without reading the bar: a different arrangement of what is on the screens for the preview, the result, the stats, the player of the game, the highlights intro, the legacy, the round-up. | Lab |
+| SS-4 | **Lit as a set.** The screens light the desk and the anchors a tone up on their side; the logo glows; the floor takes the screens' reflection. Still, no flicker. | Lab |
+
+## Stage G — Grid Iron to the same polish
+
+Everything docs/ANIMATION.md and docs/VARIETY.md did for the other sports, for Grid Iron:
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GA-1 | **Its own moves, from reference.** Studied from slow-motion footage, as the others were: the three-point and two-point stance, the snap, the quarterback's drop (three and five step), the throw, the handoff and the fake, the catch (by height and over the shoulder), the run with the ball tucked, the stiff arm, the juke and the spin, blocks (pass set, drive block), tackles (form, wrap, dive, gang), the kick and the punt, the hold, the long snap, the huddle break, the celebrations, the referees' signals. | Lab |
+| GA-2 | **More frames.** At 24 frames a second, every pose change blended (the shared animator), no flips. | Auto · Lab |
+| GA-3 | **Variety.** Banks of ways for each repeated move, manners per player (a showy receiver, a calm quarterback), never the same way twice running. | Auto (spread) |
+| GA-4 | **Fit.** The catch to the ball's real point; tackles to the carrier's body; throws by distance (a flick to a heave); blocks meeting the man; kicks met where the ball is held. | Auto · Lab |
+| GA-5 | **Fatigue, eyes, loose parts.** Tired late in a drive and the game; heads on the ball or the man; towels, jersey tails. | Lab |
+| GA-6 | **The edges.** The chain crew, cheerleaders, the band, photographers, the sideline (EX-4). | Lab |
+
+## Order of work
+
+1. **Stage C** first: the most seen thing, and it touches every sport.
+2. **Stage E**: the cutaways at stoppages (DribbleHoops first, as asked), then cut timing across live, replays,
+   highlights and classics.
+3. **Stage S and B**: the studio set's screens, then the station's logo, idents, stingers and promos.
+4. **Stage G**: Grid Iron, in the order the other sports went (reference, frames, variety, fit, extras).
+
+## Interpretations to confirm
+
+1. **The dead zone's size** (CC-1): the middle 40% across. Wider is calmer; narrower follows play more closely.
+2. **How many screens** on the studio set (SS-1): one main and up to two either side, five at most.
+3. **Station promos** (BR-3) take one of each break's three spots, about one break in two, the House's own brands the rest.
