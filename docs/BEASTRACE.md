@@ -280,7 +280,7 @@ moment, and it comes back.
 | BB-16 | **The points of call**: the break, the quarter, into the clubhouse turn, the half, three-quarters, the mile, the turn for home, the eighth pole, the wire. | Auto (messages) |
 | BB-17 | **After the wire**: the gallop out (the winner's jockey with an arm up); "Photo" and the still if it was close; the replays; the beaten walked back past the stands, heads low; "Inquiry", the bump again, a commercial, the stewards' ruling, if there is one; "Official" and the first four with their margins and the time; the winner's circle (the garland over the beast, the jockey's arm up, the beast's own flourish where it has one: the bear up on its hind legs, the elephant's trunk raised, wings spread, the scorpion's tail high); the result with the first three, the price each paid at, and the fractions. | Auto (order) · Lab |
 | BB-18 | A commercial break before the race, three ads, and one ad while the stewards look at an inquiry; none repeated in a race. | Auto |
-| BB-19 | From the bet to the result is about five minutes on screen: the race itself about two and a half. Nobody has to watch it: play a table and the ticket settles after it, as before. A race settled while you were away picks up, when you come back, at the eighth pole. | Auto · Game |
+| BB-19 | From the bet to the result is about five minutes on screen: the race itself about two and a half. Nobody has to watch it: play a table and the ticket settles after it, as before. A race settled while you were away picks up, when you come back, at the eighth pole. The length is what the show comes to, **not a requirement** (docs/SPORTS-TV.md): it can run as long as a real broadcast of the sport. | Auto · Game |
 
 ### On screen
 

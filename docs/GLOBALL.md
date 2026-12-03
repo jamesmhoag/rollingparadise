@@ -232,7 +232,7 @@ Five angles across the pitch decide what a shot can aim at:
 | --- | --- | --- |
 | GB-16 | **The match display**, stacked in the top left-hand corner: the score on top, the home club first (*BUR 1-0 PAR*), the period and the match clock under it (*1ST 23:12*, *2ND 67:12*, *ET1 97:00*, *ET2 112:30*; *HT* and *FT*); the stoppage beside the clock (*2ND 90:12 +3*) from the moment it is called, a minute before the half's time is up, and on through it; in the shootout, each side's kicks under it as a row of marks (scored, missed). LIVE (or REPLAY) in the top right. | Auto · Lab |
 | GB-17 | Calls along the bottom for the moments: "*Name* scores!", "Saved by *Name*", "Wide", "Corner", "Goal kick", "Offside", "Headed away by *Name*", "*n* minutes added", "Half time", "Full time". | Auto (messages) · Lab |
-| GB-18 | A match runs some 17 minutes on screen with its breaks (the clock runs seven match minutes a minute, through the close-ups too). Nobody has to watch it all: play a table and the ticket settles after it, as before. | Auto |
+| GB-18 | A match runs some 17 minutes on screen with its breaks (the clock runs seven match minutes a minute, through the close-ups too). Nobody has to watch it all: play a table and the ticket settles after it, as before. The length is what the show comes to, **not a requirement** (docs/SPORTS-TV.md): it can run as long as a real broadcast of the sport. | Auto |
 
 ## Interpretations to confirm
 

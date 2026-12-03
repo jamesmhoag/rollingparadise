@@ -10,6 +10,14 @@ either way, and a ticket settles when its game ends (on screen, or while you are
 The first game built for the screen is **Prize Packing**, played as Olympic-style wrestling; the second, **FastCar**,
 has its own requirements (docs/FASTCAR.md), and so do the third, **Globall** (football, once Xoccer; docs/GLOBALL.md), the fourth, **Kickball** (docs/KICKBALL.md), the fifth, **Beast Racing** (docs/BEASTRACE.md), and the sixth, **DribbleHoops** (basketball; docs/DRIBBLEHOOPS.md). The other sports get the TV and a test card until their games are built.
 
+**How long a broadcast runs does not matter** (every sport, every show on these sets: the studio shows, qualifying,
+the paddock, the games). A broadcast may run as long as its real-world counterpart, a two-hour race, a full match
+with its build-up and breaks, and should not be cut short to fit the floor. That is the joke and the point: every
+game on the Book comes down to what could be faked with a weighted coin flip, and the broadcast round it is as over
+the top as the real thing, and then some. Nobody has to watch it all: bet, play a table, and the ticket settles when
+the game ends. So no length is a requirement in itself; a sport's own requirements give its pace (how quick the play
+looks) and the shape of its show, and where a doc names a length it is what the show comes to, not a limit.
+
 Each requirement has an ID and says how to check it. **Auto** means `npm test` checks it (`tests/packing.mjs`);
 **Lab** means open `tv.html` (the TV lab, served with `npm start`) and look; **Game** means play it in the Sports Book.
 

@@ -141,7 +141,7 @@ animals), a way of playing, a squad, and a record from before the House started 
 | GB-12 | **The stats** the broadcast keeps (shown at half time and at the end): total yards, passing and rushing, first downs, third-down conversions, turnovers, sacks, penalties and yards, time of possession. | Auto · Lab |
 | GB-13 | **The studio show** before a bet, as the other team sports': highlights from games around the league (touchdowns, picks, sacks, long field goals), the announcers at the desk, the commercials, round and round. | Auto · Lab |
 | GB-14 | **The crowd** cheers its side's moments: **touchdowns** loudest, then **takeaways**, **defensive stops** (a three and out, a stop on fourth down, a sack) and a long drive; and boos the visitors' and the flags against the home side. | Lab |
-| GB-15 | A game runs some 20 minutes on screen with its breaks (the clock between plays is not all shown: the huddle, the line-up and the play are; the rest is cut). Nobody has to watch it all: play a table and the ticket settles after it. | Auto · Report |
+| GB-15 | A game runs some 20 minutes on screen with its breaks (the clock between plays is not all shown: the huddle, the line-up and the play are; the rest is cut). Nobody has to watch it all: play a table and the ticket settles after it. The length is what the show comes to, **not a requirement** (docs/SPORTS-TV.md): it can run as long as a real broadcast of the sport. | Auto · Report |
 
 ## Interpretations to confirm
 
