@@ -394,6 +394,7 @@ function bookPanel() {
   const drafts = new Map(), draftOf = (ev) => drafts.get(ev.key) || [];
   let par = [];
   const sets = new Map(), whyText = (c) => (c.ok ? '' : tx(c.why, { n: c.n }));
+  const OK_DRAFT = ['book.why.parlay1', 'book.why.short', 'book.why.min', 'book.why.wallet']; // (a ticket still being drawn up)
   const place = (slip, clear) => { const c = R.slipCheck(run, slip); if (!c.ok) { if (c.why === 'book.why.wallet') { bbWallet.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); bbWallet.classList.remove('flash'); void bbWallet.offsetWidth; bbWallet.classList.add('flash'); } return toast(whyText(c), 'warn'); }
     const tk = R.placeTicket(run, slip, startAtFor(sets)); if (!tk) return toast(tx('book.why.off'), 'warn');
     clear(); sfx('chip', { n: 2 }); toast(tx(tk.parlay ? 'book.placed.parlay' : 'book.placed', { label: tk.label ?? '', n: tk.legs.length }));
@@ -401,16 +402,15 @@ function bookPanel() {
   const pick = (ev, i, m) => {
     if (ev.bet || R.priceOf(ev.field[i], m).off) return;
     if (stake > run.purse || stake < B.min) return toast(tx('floor.the-minimum-bet-is', { min: cents(B.min) }), 'warn');
-    const list = parlay ? par : draftOf(ev), at = list.findIndex((l) => l.key === ev.key && l.pick === i && l.market === m);
-    if (at >= 0) list.splice(at, 1);
-    else { const leg = { key: ev.key, pick: i, market: m, stake }, c = R.slipCheck(run, { parlay, stake, legs: [...list, leg] });
-      if (!c.ok && !['book.why.parlay1', 'book.why.short', 'book.why.min', 'book.why.wallet'].includes(c.why)) return toast(whyText(c), 'warn');
-      list.push(leg); }
-    if (!parlay) drafts.set(ev.key, list); render(); };
+    // (BK-21: a pick in a tier taken swaps it, a side taken off takes its stats with it; only what the board cannot fix
+    // is refused)
+    const list = parlay ? par : draftOf(ev), next = R.pickLeg(run, list, { key: ev.key, pick: i, market: m });
+    if (next.length > list.length) { const c = R.slipCheck(run, { parlay, stake, legs: next.map((l) => ({ ...l })) }); if (!c.ok && !OK_DRAFT.includes(c.why)) return toast(whyText(c), 'warn'); }
+    if (parlay) par = next; else drafts.set(ev.key, next); render(); };
   const check = (tk) => { const r = R.checkTicket(run, tk.id); if (!r) return;
     sfx(r.won ? 'pay' : 'lost', { n: 4 }); toast(r.won ? tx('book.checked.won', { pay: cents(r.pay), name: R.ticketName(run, tk) }) : tx('book.checked.lost', { name: R.ticketName(run, tk) }), r.won ? '' : 'warn'); done(); };
   const toss = (tk) => { if (!R.loseTicket(run, tk.id, app.meta)) return; sfx('lost', { n: 1 }); toast(tx('book.tossed', { name: R.ticketName(run, tk) })); done(); };
-  const ticketTip = (ev, i, m) => { const x = ev.field[i], pr = R.priceOf(x, m); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx(parlay ? 'book.pick.parlay.tip' : 'floor.a-winning-ticket-slip', { name: R.betName(ev, { pick: i, market: m }), label: pr.label, next: parlay ? R.parlayPrice(run, [...par.filter((l) => !(l.key === ev.key && l.pick === i && l.market === m)), { key: ev.key, pick: i, market: m }]).label : '', legs: par.length + 1, chance: parlay ? Math.round(1 + R.parlayPrice(run, [...par, { key: ev.key, pick: i, market: m }]).pay) : 0, stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))), n: R.legsAGame() }) + historyHtml(R.betHistory(ev, i, m)); }; // (BK-15: what the bet rests on)
+  const ticketTip = (ev, i, m) => { const x = ev.field[i], pr = R.priceOf(x, m); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx(parlay || draftOf(ev).length ? 'book.pick.parlay.tip' : 'floor.a-winning-ticket-slip', { name: R.betName(ev, { pick: i, market: m }), label: pr.label, next: R.slipPrice(run, R.pickLeg(run, parlay ? par : draftOf(ev), { key: ev.key, pick: i, market: m })).label, legs: R.pickLeg(run, parlay ? par : draftOf(ev), { key: ev.key, pick: i, market: m }).length, chance: Math.round(1 + R.slipPrice(run, R.pickLeg(run, parlay ? par : draftOf(ev), { key: ev.key, pick: i, market: m })).pay), stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))), n: R.legsAGame() }) + historyHtml(R.betHistory(ev, i, m)); }; // (BK-15: what the bet rests on)
   // one set a game, made once; it moves between its place on the wall and the big board's frame (the same picture)
   const rows = [], rowOf = new Map();
   const mkRow = (ev, away = false) => { const sp = D.SPORTS.find((s) => s.id === ev.sport), status = h('small', { class: 'dim fade-t' });
@@ -484,22 +484,24 @@ function bookPanel() {
     if (ev.bet || r.away) { put(bbBoard, '', () => []); put(bbDraft, '', () => []); put(parBar, '', () => []); put(bbBadge, '', () => []); return; }
     const board = boardOf(r); if (board.el.parentNode !== bbBoard) { bbBoard.replaceChildren(board.el); bbBoard._sig = null; }
     board.update?.(); board.el.classList.toggle('idle', !legs.length);
+    board.open?.(legs.some((l) => R.legTier(ev, l) === 1)); // (BK-21: the game's and players' stats once a side is picked)
     // (drawing up a parlay: a game it cannot take is shut, saying why; one on it is linked, its place on the chain)
     const parlayShut = () => { const x = ev.field.findIndex((f) => !R.priceOf(f, 'win').off); if (x < 0) return tx('book.why.off');
       const c = R.slipCheck(run, { parlay: true, stake, legs: [...par.map((l) => ({ ...l })), { key: ev.key, pick: x, market: 'win', stake }] });
-      return c.ok || ['book.why.parlay1', 'book.why.short', 'book.why.min', 'book.why.wallet'].includes(c.why) ? '' : whyText(c); };
+      return c.ok || OK_DRAFT.includes(c.why) ? '' : whyText(c); };
     const chain = parlay && par.length ? parlayChain(run, par) : { marks: new Map() };
     const shut = parlay && !legs.length ? parlayShut() : '', link = parlay && legs.length ? chain.marks.get(ev.key) : null;
     board.el.classList.toggle('locked', !!shut);
     put(bbBadge, `${shut}|${link?.n}|${link?.label}`, () => (shut ? [h('small', { class: 'dim', text: shut })] : link ? [h('span', { class: 'pl-badge', text: tx('book.parlay.link', { n: link.n, x: link.label }) })] : []));
     for (const c of board.cells) { const picked = legs.some((l) => l.pick === c.i && l.market === c.m);
       // (drawing up a parlay: each price shows what the whole parlay would pay with it on, BK-9)
-      const next = parlay && par.length && !picked && !c.off && !shut ? `${c.lead}${R.parlayPrice(run, [...par, { key: ev.key, pick: c.i, market: c.m }]).label}` : c.std;
+      const cur = parlay ? par : legs, with_ = !picked && !c.off && !shut && cur.length ? R.pickLeg(run, cur, { key: ev.key, pick: c.i, market: c.m }) : null;
+      const next = with_ && with_.length > 1 ? `${c.lead}${R.parlayPrice(run, with_).label}` : c.std;
       if (c.b.textContent !== next) c.b.textContent = next; c.b.classList.toggle('pl-next', next !== c.std);
       c.b.classList.toggle('picked', picked); c.b.classList.toggle('off', !picked && (c.off || run.purse < B.min)); c.row.classList.toggle('mine', c.prop ? legs.some((l) => l.market === c.m) : legs.some((l) => l.pick === c.i && !String(l.market).startsWith('prop:'))); }
     // the ticket being drawn up on this game; a parlay's whole chain under it, its legs from every game
-    if (legs.length && !parlay) { const slip = { legs: legs.map((l) => ({ ...l })) }, c = R.slipCheck(run, slip);
-      put(bbDraft, `p|${ev.key}|${run.purse}|${JSON.stringify(legs)}|${c.why}`, () => [draftEl(run, legs, { parlay: false, why: whyText(c), place: () => place(slip, () => drafts.delete(ev.key)), clear: () => { drafts.delete(ev.key); render(); } })]); }
+    if (legs.length && !parlay) { const slip = { stake, legs: legs.map((l) => ({ ...l })) }, c = R.slipCheck(run, slip);
+      put(bbDraft, `p|${ev.key}|${stake}|${run.purse}|${JSON.stringify(legs)}|${c.why}`, () => [draftEl(run, legs, { parlay: legs.length > 1, stake, price: R.slipPrice(run, legs), why: whyText(c), place: () => place(slip, () => drafts.delete(ev.key)), clear: () => { drafts.delete(ev.key); render(); } })]); }
     else put(bbDraft, '', () => []);
     if (parlay && par.length) { const slip = { parlay: true, stake, legs: par.map((l) => ({ ...l })) }, c = R.slipCheck(run, slip);
       put(parBar, `${stake}|${run.purse}|${JSON.stringify(par)}|${c.why}`, () => [parlayChain(run, par).el, draftEl(run, par, { parlay: true, stake, price: R.parlayPrice(run, par), why: whyText(c), place: () => place(slip, () => { par = []; }), clear: () => { par = []; render(); } })]); }
@@ -515,7 +517,7 @@ function bookPanel() {
 // bet the game takes (the winner; Packing's ladder; Fastcar's places), each cell a ticket at its price. A bet the House
 // will not take is a dash. Long fields scroll under a header that stays put.
 function oddsBoard(ev, sp, onPick, tipFor) {
-  const markets = R.marketsOf(ev.sport), cells = [];
+  const markets = R.boardMarkets(ev.sport), cells = [];
   const col = (m) => tx(`floor.col.${m}`, { n: R.marketN(ev.sport, m) });
   const head = h('tr', {}, h('th', { class: 'runner', text: tx(`floor.col.unit.${sp.unit}`) }), ...markets.map((m) => guided(h('th', { text: col(m), tip: () => tx('floor.market.tip', { market: col(m), what: R.marketName(ev.sport, m) }) }), 'btn:betkind')));
   const gridAt = [], timeAt = [];
@@ -547,11 +549,11 @@ function oddsBoard(ev, sp, onPick, tipFor) {
       return tr; });
     return h('div', { class: 'odds-wrap' }, h('table', { class: 'odds proptab' }, h('thead', {}, h('tr', {}, h('th', { class: 'runner', text: tx(`book.tier.${n}.head`) }), h('th', { text: tx('book.prop.line') }), h('th', { text: tx('book.prop.over') }), h('th', { text: tx('book.prop.under') }))), h('tbody', {}, ...trs)));
   };
-  const panes = [lines, tier(2), tier(3)], tabs = h('div', { class: 'row seg tier-tabs' });
-  const show = (k) => { panes.forEach((p, j) => { p.style.display = j === k ? '' : 'none'; }); [...tabs.children].forEach((b, j) => b.classList.toggle('on', j === k)); };
-  tabs.append(...[1, 2, 3].map((n, k) => btn(tx(`book.tier.${n}`), () => show(k), () => tx(`book.tier.${n}.tip`), 'small')));
-  show(0);
-  return { el: h('div', { class: 'odds-board' }, tabs, ...panes), cells, update };
+  // (BK-21: the stats open once a side is picked: three of the game's, three of the players', a pick each)
+  const stats = h('div', { class: 'odds-stats' }, tier(2), tier(3)), shut = h('p', { class: 'dim odds-stats-shut', text: tx('book.stats.shut') });
+  const open = (on) => { stats.style.display = on ? '' : 'none'; shut.style.display = on ? 'none' : ''; };
+  open(false);
+  return { el: h('div', { class: 'odds-board' }, lines, shut, stats), cells, update, open };
 }
 
 // a pet name for one of your dice: a field that names it as you type (empty: no pet name, it goes by what it is)

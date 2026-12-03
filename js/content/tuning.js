@@ -93,7 +93,6 @@ export const TUNING = {
     screens: [5, 5, 5, 5], // TVs on the Book's wall, floor by floor (each a game; as many as the sports on that floor allow)
     maxBets: 3, // most bets on one game on a ticket (a plain ticket's bets, or a parlay's legs on that game)
     homeEdge: 0.03, // HA-2: what home field adds to the home side's price in a team game (Kickball, Globall, DribbleHoops)
-    stackVig: 0.05, // BK-7: a second or third bet on the same side of one game pays this much less of its price (they tend to land together)
     parlayVig: 0.05, // BK-9: each leg of a parlay after the first takes this much off its price before the prices are multiplied
     propTell: true, // BK-18: the props on a game's board are picked by how the game goes (it is played from its seed already): of each three, propTrue come true
     propTrue: 2, // BK-18: how many of each three props shown come true over their line (the rest do not): 2, two truths and a lie

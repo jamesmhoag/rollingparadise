@@ -99,10 +99,10 @@ const MIN = { goals: 0.22, shots: 1.6, assists: 0.25, saves: 2, tackles: 99, h: 
 // a stat counted as the sum of others (Grid Iron's touchdowns: run in and caught; a pass thrown for one is the catch's)
 const PARTS = { td: ['rtd', 'ctd'] };
 const statOf = (line, st) => (PARTS[st] ? PARTS[st].reduce((n, k) => n + (line?.[k] || 0), 0) : line?.[st] || 0);
-// how many props the board shows: the game's three, three players a side (BK-18: two of each three come true)
-export const SHOWN_GAME = 3, SHOWN_SIDE = 3;
+// how many props the board shows (BK-21): three of the game's, three of the players' (BK-18: two of each three come true)
+export const SHOWN_GAME = 3, SHOWN_PLAYERS = 3;
 const rng = (seed) => { let x = seed >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; };
-// → the pool to show them from: [{ id, tier, group ('game', 's0', 's1'), stat, side, player, mean, n, line, over }],
+// → the pool to show them from: [{ id, tier, group ('game', 'pl'), stat, side, player, mean, n, line, over }],
 // each group in the order the House would pick them. pickProps() takes the shown ones; the Book picks them by how
 // the game went instead (run.js, BK-18).
 export function propsOf(sport, p, who = {}, o = {}) {
@@ -120,7 +120,8 @@ export function propsOf(sport, p, who = {}, o = {}) {
   const first = R() < 0.5 ? 0 : 1;
   for (let k = 0; k < Math.max(sc[0].length, sc[1].length); k++) for (const i of [first, 1 - first]) { const c = sc[i][k]; if (c) add({ id: `${c.st}${c.i}`, tier: 2, group: 'game', stat: c.st, side: c.i, player: null, mean: sideMean(c.i, c.st) }); }
   // T3: each side's players, each for what they are known for, the more they stand out the likelier picked (a player
-  // once and a stat once a side first, then the rest)
+  // once and a stat once a side first, then the rest); the two sides' turn about
+  const per = [[], []];
   for (const i of [0, 1]) {
     const list = [];
     if (sport === 'packing') { const nm = who.names?.[i]; if (nm) for (const st of ['takedowns', 'escapes', 'holds']) { const m = F.playerLine('packing', 0, nm, season)[st] * leanOf(st, win[i]); if (m >= MIN[st]) list.push({ name: nm, st, m, w: 1 + R() }); } }
@@ -131,14 +132,16 @@ export function propsOf(sport, p, who = {}, o = {}) {
     }
     list.sort((a, b) => b.w - a.w); const used = new Set(), stats = new Set(), took = new Set(); let k = 0;
     for (const pass of [0, 1, 2]) for (const c of list) { if (k >= 10) break; const ck = `${c.name}:${c.st}`; if (took.has(ck) || (pass < 2 && used.has(c.name)) || (!pass && stats.has(c.st))) continue;
-      if (!add({ id: `p${i}${k}`, tier: 3, group: `s${i}`, stat: c.st, side: i, player: c.name, mean: c.m })) continue; took.add(ck); used.add(c.name); stats.add(c.st); k++; }
+      const L = lineFor(c.st, c.m); if (L.over < 0.27 || L.over > 0.7) continue; per[i].push({ id: `p${i}${k}`, tier: 3, group: 'pl', stat: c.st, side: i, player: c.name, mean: c.m, ...L }); took.add(ck); used.add(c.name); stats.add(c.st); k++; }
   }
+  const lead = R() < 0.5 ? 0 : 1;
+  for (let k = 0; k < Math.max(per[0].length, per[1].length); k++) for (const i of [lead, 1 - lead]) if (per[i][k]) out.push(per[i][k]);
   return out;
 }
 // The props shown from a pool, the House's own way (no game played yet): the first of each group, a player once
 export function pickProps(pool) {
   const out = [];
-  for (const g of ['game', 's0', 's1']) { const want = g === 'game' ? SHOWN_GAME : SHOWN_SIDE, used = new Set(); let n = 0;
+  for (const g of ['game', 'pl']) { const want = g === 'game' ? SHOWN_GAME : SHOWN_PLAYERS, used = new Set(); let n = 0;
     for (const x of pool) { if (x.group !== g || n >= want || (x.player && used.has(x.player) && pool.some((y) => y.group === g && !out.includes(y) && y.player && !used.has(y.player)))) continue; out.push(x); if (x.player) used.add(x.player); n++; } }
   return out;
 }

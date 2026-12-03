@@ -85,12 +85,12 @@ export function ticketsOn(run, key, o = {}) {
 }
 // A ticket being drawn up above a game's board (TK-1): its bets so far, with their prices, and what Place puts on
 export function draftEl(run, legs, { parlay, stake, price, place, clear, why }) {
-  const rows = legs.map((l) => { const ev = R.eventOf(run, l.key), pr = R.priceOf(ev.field[l.pick], l.market); return h('li', {}, h('span', { class: 'tk-bet', text: R.betName(ev, l) }), h('span', { class: 'tk-price num', text: pr.label }), !parlay ? h('b', { class: 'num', text: cents(l.stake) }) : null); });
-  const cost = parlay ? stake : legs.reduce((n, l) => n + l.stake, 0), pays = parlay && price ? Math.round(stake * (1 + price.pay)) : legs.reduce((n, l) => { const ev = R.eventOf(run, l.key); return n + Math.round(l.stake * (1 + R.priceOf(ev.field[l.pick], l.market).pay)); }, 0);
+  const rows = legs.map((l) => { const ev = R.eventOf(run, l.key), pr = R.priceOf(ev.field[l.pick], l.market); return h('li', {}, h('span', { class: 'tk-bet', text: R.betName(ev, l) }), h('span', { class: 'tk-price num', text: pr.label })); });
+  const pr = price || R.slipPrice(run, legs), pays = Math.round(stake * (1 + pr.pay));
   return h('div', { class: `bticket draft${parlay ? ' parlay' : ''}` },
-    h('div', { class: 'tk-head' }, h('b', { text: parlay ? tx('book.draft.parlay', { n: legs.length, label: price?.label ?? '—' }) : tx('book.draft.plain', { n: legs.length, max: R.legsAGame() }) })),
+    h('div', { class: 'tk-head' }, h('b', { text: parlay ? tx('book.draft.parlay', { n: legs.length, label: pr.label ?? '—' }) : tx('book.draft.plain', { n: legs.length, max: R.legsAGame() }) })),
     h('ul', { class: 'tk-legs' }, ...rows),
-    h('div', { class: 'tk-foot' }, h('b', { class: 'num gold-t', text: cents(cost) }), h('span', { class: 'dim', text: tx('book.tk.pays', { pay: cents(pays) }) }), why ? h('small', { class: 'warn-t', text: why }) : null,
+    h('div', { class: 'tk-foot' }, h('b', { class: 'num gold-t', text: cents(stake) }), h('span', { class: 'dim', text: tx('book.tk.pays', { pay: cents(pays) }) }), why ? h('small', { class: 'warn-t', text: why }) : null,
       btn(tx('book.draft.place'), place, () => tx(parlay ? 'book.draft.place.parlay' : 'book.draft.place.tip'), `small go${why ? ' off' : ''}`), btn(tx('floor.slip-clear'), clear, null, 'small')));
 }
 // A parlay as it is drawn up (BK-9): its legs linked game to game, the price climbing as each link goes on: each game a
@@ -101,8 +101,8 @@ export function parlayChain(run, legs) {
   for (const l of legs) { if (!at.has(l.key)) { at.set(l.key, games.length); games.push([]); } games[at.get(l.key)].push(l); }
   const marks = new Map(), links = []; let back = 1, n = 0;
   games.forEach((gl, k) => {
-    const ev = R.eventOf(run, gl[0].key), pays = gl.map((l) => R.priceOf(ev.field[l.pick], l.market).pay);
-    back *= 1 + Math.max(...pays); n += gl.length;
+    const ev = R.eventOf(run, gl[0].key);
+    for (const l of gl) back *= 1 + R.priceOf(ev.field[l.pick], l.market).pay; n += gl.length; // (every pick multiplies, BK-21)
     const so = k === games.length - 1 ? R.parlayPrice(run, legs) : { pay: back * Math.pow(1 - (D.TUNING.book.parlayVig ?? 0.05), Math.max(0, n - 1)) - 1 };
     const x = `×${(1 + so.pay).toFixed(1)}`, lift = Math.min(1, Math.log(1 + so.pay) / Math.log(40));
     marks.set(gl[0].key, { n: k + 1, label: x });

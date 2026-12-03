@@ -92,7 +92,7 @@ ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig
   ok(R.betName(ev, { pick: fav, market: 'spread' }).includes(`−${L}`), 'BK-10 the ticket names the line');
   ok(!R.slipCheck(run, { legs: [{ key: ev.key, pick: fav, market: 'spread', stake: min }, { key: ev.key, pick: dog, market: 'spread', stake: min }] }).ok, 'BK-10 both sides of the spread: refused');
   ok(!R.slipCheck(run, { legs: [{ key: ev.key, pick: fav, market: 'spread', stake: min }, { key: ev.key, pick: dog, market: 'win', stake: min }] }).ok, 'BK-10 the favourite giving points with the underdog to win: refused');
-  ok(R.slipCheck(run, { legs: [{ key: ev.key, pick: dog, market: 'spread', stake: min }, { key: ev.key, pick: fav, market: 'win', stake: min }] }).ok === (L > 1), 'BK-10 the underdog taking points with the favourite to win: one ticket, where both can land');
+  ok(!R.slipCheck(run, { legs: [{ key: ev.key, pick: dog, market: 'spread', stake: min }, { key: ev.key, pick: fav, market: 'win', stake: min }] }).ok, 'BK-10 BK-21 one side a game: the underdog\'s points and the favourite\'s win are one tier');
   const t1 = R.placeTicket(run, { legs: [{ key: ev.key, pick: fav, market: 'spread', stake: min }] });
   ok(!!t1, 'BK-10 a spread bet goes on');
   const sc = [0, 0]; sc[fav] = Math.ceil(L) + 3; sc[dog] = 3; ev.match.score = sc; ev.match.winner = fav; R.finishGame(run, ev);
@@ -126,18 +126,18 @@ ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig
   const r2 = fresh(62, 2); let checked = 0;
   for (const sp of ['packing', 'globall', 'kickball', 'dribblehoops']) {
     const ev = R.bookEvent(r2, sp); r2.fs.book.events.push(ev); const min = r2.fs.book.min, pr = ev.props.find((p) => p.tier === 3) || ev.props[0], m = `prop:${pr.id}`;
-    const tk = R.placeTicket(r2, { legs: [{ key: ev.key, pick: 0, market: m, stake: min }] }); ok(!!tk, `BK-12 ${sp}: a prop bet goes on`); if (!tk) continue;
+    const tk = R.placeTicket(r2, { stake: min, legs: [{ key: ev.key, pick: 0, market: 'win' }, { key: ev.key, pick: 0, market: m }] }); ok(!!tk, `BK-12 ${sp}: a prop bet goes on (with a side, BK-21)`); if (!tk) continue;
     R.finishGame(r2, ev); const sheet = R.statsOf(ev), n = LN.propCount(sp, pr, sheet, ev.match), res = R.ticketResult(r2, tk);
-    ok(res.won === n > pr.line, `BK-12 ${sp}: over ${pr.line} settles by the count (${n})`); checked++;
+    ok(res.legs[1] === n > pr.line, `BK-12 ${sp}: over ${pr.line} settles by the count (${n})`); checked++;
     R.checkTicket(r2, tk.id);
   }
   ok(checked === 4, 'BK-12 every sport settled a prop');
   // what can share a ticket
-  const r3 = fresh(63, 2), ev = R.bookEvent(r3, 'dribblehoops'); r3.fs.book.events.push(ev); const min = r3.fs.book.min, m0 = `prop:${ev.props[0].id}`, m1 = `prop:${ev.props[1].id}`;
+  const r3 = fresh(63, 2), ev = R.bookEvent(r3, 'dribblehoops'); r3.fs.book.events.push(ev); const min = r3.fs.book.min, m0 = `prop:${ev.props.find((p) => p.tier === 2).id}`, m1 = `prop:${ev.props.find((p) => p.tier === 3).id}`;
   ok(!R.slipCheck(r3, { legs: [{ key: ev.key, pick: 0, market: m0, stake: min }, { key: ev.key, pick: 1, market: m0, stake: min }] }).ok, 'BK-12 over and under of one prop: refused');
-  ok(R.slipCheck(r3, { legs: [{ key: ev.key, pick: 0, market: m0, stake: min }, { key: ev.key, pick: 1, market: m1, stake: min }, { key: ev.key, pick: 0, market: 'win', stake: min }] }).ok, 'BK-12 props with each other and the lines: one ticket');
+  ok(R.slipCheck(r3, { legs: [{ key: ev.key, pick: 0, market: m0, stake: min }, { key: ev.key, pick: 1, market: m1, stake: min }, { key: ev.key, pick: 0, market: 'win', stake: min }] }).ok, 'BK-12 BK-21 a side, a game stat and a player stat: one ticket');
   const ev2 = R.bookEvent(r3, 'kickball'); r3.fs.book.events.push(ev2);
-  const pc = R.slipCheck(r3, { parlay: true, stake: min, legs: [{ key: ev.key, pick: 0, market: m0 }, { key: ev2.key, pick: 1, market: `prop:${ev2.props.find((p) => p.tier === 3).id}` }] });
+  const pc = R.slipCheck(r3, { parlay: true, stake: min, legs: [{ key: ev.key, pick: 0, market: 'win' }, { key: ev.key, pick: 0, market: m0 }, { key: ev2.key, pick: 0, market: 'win' }, { key: ev2.key, pick: 1, market: `prop:${ev2.props.find((p) => p.tier === 3).id}` }] });
   ok(pc.ok && pc.price.pay > 1, `BK-12 props make a parlay (${pc.why ?? pc.price.label})`);
   TUNING.kickball.betProps = false; ok(!R.slipCheck(r3, { legs: [{ key: ev2.key, pick: 0, market: `prop:${ev2.props[0].id}`, stake: min }] }).ok, 'BK-12 props switched off in the tuner: not taken'); TUNING.kickball.betProps = true; }
 // BK-11 / BK-12: the made-up lines hold up: over games played at a price, the spread, the totals and the players' props land

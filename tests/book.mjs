@@ -30,30 +30,46 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
 // SB-3: the least stake is the tuned number times the floor squared
 { TUNING.book.minStake = 25; ok(fresh(5, 2).fs.book.min === 100, 'SB-3 the least stake: minStake × floor²'); restore(); }
 
-// SB-4, TK-2: up to three bets on one game, on one plain ticket, placed together; then the game takes no more
+// SB-4, TK-2, BK-21: one pick a tier on a game (a side, a game stat, a player stat), placed as one ticket; a parlay on
+// the one game when there is more than one; then the game takes no more
 { const run = fresh(11), ev = R.bookEvent(run, 'kickball'); run.fs.book.events.push(ev); const min = run.fs.book.min, purse = run.purse;
-  const open = R.marketsOf('kickball').filter((m) => !ev.field[0].mk[m].off);
+  const g2 = ev.props.find((p) => p.tier === 2), p3 = ev.props.find((p) => p.tier === 3), m2 = `prop:${g2.id}`, m3 = `prop:${p3.id}`;
   ok(!R.placeBets(run, ev.key, [{ pick: 0, stake: min, market: 'win' }, { pick: 0, stake: min, market: 'win' }]) && !ev.bet, 'SB-4 the same bet twice on a ticket is refused');
-  ok(!R.placeBets(run, ev.key, [{ pick: 0, stake: min, market: 'win' }, { pick: 1, stake: min, market: 'win' }]) && !ev.bet, 'BK-6 both sides of one game on one ticket are refused');
-  TUNING.book.maxBets = 1;
-  ok(!R.placeBets(run, ev.key, open.slice(0, 2).map((m) => ({ pick: 0, stake: min, market: m }))) && !ev.bet, 'SB-4 no more bets on a game than a ticket holds');
-  TUNING.book.maxBets = 3;
-  ok(!R.placeBets(run, ev.key, [{ pick: 0, stake: min, market: 'win' }, { pick: 0, stake: min - 1, market: open[1] || 'win' }]) && run.purse === purse, 'SB-4 every bet at least the minimum, or none go on');
-  const slip = open.slice(0, 3).map((m, k) => ({ pick: 0, stake: (k + 1) * min, market: m })), staked = slip.reduce((n, b) => n + b.stake, 0);
-  ok(R.placeBets(run, ev.key, slip) && R.ticketsHeld(run).length === 1 && R.ticketsOf(ev).length === slip.length && run.purse === purse - staked && ev.match?.kind === 'kickball', 'SB-4 TK-3 a ticket goes on together, every stake paid, into the wallet, and the game starts');
-  ok(R.ticketsHeld(run)[0].legs.slice(1).every((l, k) => l.pay <= R.priceOf(ev.field[0], slip[k + 1].market).pay * (1 - TUNING.book.stackVig) + 1e-3), 'BK-7 a second or third bet on the same side pays a little less');
+  ok(R.slipCheck(run, { stake: min, legs: [{ key: ev.key, pick: 0 }, { key: ev.key, pick: 1, market: 'spread' }] }).why === 'book.why.tier', 'BK-21 one side a game: the win and the other side\'s spread are one tier');
+  ok(R.slipCheck(run, { stake: min, legs: [{ key: ev.key, pick: 0, market: m2 }] }).why === 'book.why.first', 'BK-21 the stats open on a side picked');
+  ok(!R.placeBets(run, ev.key, [{ pick: 0, stake: min - 1, market: 'win' }]) && run.purse === purse, 'SB-4 at least the minimum, or nothing goes on');
+  // (the board's way: a pick in a tier taken swaps it; the side taken off takes the stats with it)
+  let legs = R.pickLeg(run, [], { key: ev.key, pick: 0, market: 'win' }); legs = R.pickLeg(run, legs, { key: ev.key, pick: 0, market: m2 }); legs = R.pickLeg(run, legs, { key: ev.key, pick: 1, market: 'spread' });
+  ok(legs.length === 2 && legs.some((l) => l.pick === 1 && l.market === 'spread') && legs.some((l) => l.market === m2), 'BK-21 a pick in a tier taken swaps it, and the stats stay on the new side');
+  ok(R.pickLeg(run, legs, { key: ev.key, pick: 1, market: 'spread' }).length === 0, 'BK-21 the side taken off takes its stats with it');
+  const slip = [{ pick: 0, stake: min, market: 'win' }, { pick: 0, market: m2 }, { pick: 1, market: m3 }];
+  ok(R.placeBets(run, ev.key, slip) && R.ticketsHeld(run).length === 1 && R.ticketsOf(ev).length === 3 && run.purse === purse - min && ev.match?.kind === 'kickball', 'SB-4 TK-3 a ticket goes on together, one stake paid, into the wallet, and the game starts');
+  const tk = R.ticketsHeld(run)[0], each = tk.legs.map((l) => 1 + l.pay).reduce((x, y) => x * y, 1) * Math.pow(1 - TUNING.book.parlayVig, 2);
+  ok(tk.parlay && tk.pay <= each - 1 + 1e-9 && tk.pay > Math.max(...tk.legs.map((l) => l.pay)), `BK-21 three picks on a game: one parlay, every price multiplied (${tk.label})`);
   { const other = fresh(11), ev2 = R.bookEvent(other, 'kickball'); other.fs.book.events.push(ev2); R.placeBets(other, ev2.key, [{ pick: 1, stake: min, market: 'win' }]);
     ok(ev2.match.winner === ev.match.winner && ev2.match.score.join() === ev.match.score.join(), 'SB-5 the game is simulated from its seed: the same game whatever tickets are on it'); }
   ok(!R.placeBet(run, ev.key, 0, min, 'win'), 'SB-4 once a game has a ticket it takes no more');
   const ev3 = R.bookEvent(run, 'kickball'); run.fs.book.events.push(ev3);
   ok(R.slipCheck(run, { legs: [{ key: ev3.key, pick: 0, stake: min }] }).ok, 'TK-2 one ticket a game, not a sport: another Kickball game takes its own');
-  const before = run.purse, tk = R.ticketsHeld(run)[0];
+  const before = run.purse;
   ok(R.checkTicket(run, tk.id) === null, 'TK-5 a ticket is not checked before its game is over');
   ok(R.resolveBets(run).length === 1 && ev.done && run.purse === before && R.ticketReady(run, tk), 'TK-5 the game finishes at the table, and nothing settles itself');
-  const hits = tk.legs.map((l) => KB.kickHit(ev.match, l.pick, l.market)), pay = tk.legs.reduce((n, l, i) => n + (hits[i] ? Math.round(l.stake * (1 + l.pay)) : 0), 0), r = R.checkTicket(run, tk.id);
-  ok(r && r.legs.join() === hits.join() && r.pay === pay && run.purse === before + pay && !R.ticketsHeld(run).length, 'SB-6 TK-5 checked at the Book: each bet by the game as played, paid in, the ticket gone');
+  const r = R.checkTicket(run, tk.id), pay = r && r.legs.every(Boolean) ? Math.round(min * (1 + tk.pay)) : 0;
+  ok(r && r.legs.length === 3 && r.pay === pay && run.purse === before + pay && !R.ticketsHeld(run).length, 'SB-6 TK-5 checked at the Book: every pick by the game as played, paid in only if all land, the ticket gone');
   ok(R.checkTicket(run, tk.id) === null && R.resolveBets(run).length === 0, 'TK-6 never settled twice');
   restore(); }
+// BK-21: a race: a winner, a podium and a top ten, a runner once; a card's races each their own
+{ const run = fresh(13), fc = R.bookEvent(run, 'fastcar'); run.fs.book.events.push(fc); const min = run.fs.book.min;
+  ok(R.boardMarkets('fastcar').join() === 'win,podium,top10' && R.boardMarkets('beast').join() === 'win,place,show' && R.boardMarkets('globall').join() === 'win,spread', `BK-21 the board's bets (${R.boardMarkets('kickball')})`);
+  const open = (m) => fc.field.map((x, i) => i).filter((i) => !R.priceOf(fc.field[i], m).off);
+  const [a, b, c] = [open('win')[0], open('podium').find((i) => i !== open('win')[0]), open('top10').find((i) => i !== open('win')[0] && i !== open('podium').find((j) => j !== open('win')[0]))];
+  let legs = [['win', a], ['podium', b], ['top10', c]].reduce((ls, [m, i]) => R.pickLeg(run, ls, { key: fc.key, pick: i, market: m }), []);
+  ok(legs.length === 3 && R.slipCheck(run, { stake: min, legs }).ok, 'BK-21 a winner, a podium and a top ten: one parlay');
+  legs = R.pickLeg(run, legs, { key: fc.key, pick: a, market: 'podium' });
+  ok(legs.length === 2 && !legs.some((l) => l.pick === b) && legs.filter((l) => l.pick === a).length === 1, 'BK-21 a runner once: put on the podium, it comes off the win, and the podium\'s other runner swaps out');
+  const bc = R.bookEvent(run, 'beast'); run.fs.book.events.push(bc);
+  const r0 = bc.field.findIndex((x) => x.race === 0 && !R.priceOf(x, 'win').off), r1 = bc.field.findIndex((x) => x.race === 1 && !R.priceOf(x, 'win').off);
+  if (r0 >= 0 && r1 >= 0) ok(R.pickLeg(run, R.pickLeg(run, [], { key: bc.key, pick: r0, market: 'win' }), { key: bc.key, pick: r1, market: 'win' }).length === 2, 'BK-21 a card: a winner in each race'); }
 // TK-2: the wallet's fold holds so many tickets
 { const run = fresh(12); run.wallet = 'duct_tape'; const cap = R.ticketCap(run), evs = run.fs.book.events; let n = 0;
   for (const ev of evs) { const i = ev.field.findIndex((x) => !R.priceOf(x, 'win').off); if (i >= 0 && R.placeBet(run, ev.key, i, run.fs.book.min, 'win')) n++; }
@@ -167,18 +183,18 @@ ok(JSON.stringify(TUNING) === JSON.stringify(keep), 'the checks put the tuning b
   const v = fresh(22), ev = R.bookEvent(v, 'globall'); v.fs.book.events.push(ev); R.placeBet(v, ev.key, 0, v.fs.book.min, 'win');
   const t3 = R.ticketsHeld(v)[0]; v.fs.book.events = v.fs.book.events.filter((e) => e.key !== ev.key); const purse = v.purse, r = R.checkTicket(v, t3.id);
   ok(r && v.purse === purse + t3.stake && !R.ticketsHeld(v).length, 'TK-11 a game gone voids the ticket: checkable, the stake handed back'); }
-// BK-18: two truths and a lie: of each three props a board shows (the game's, each side's players'), two come true over
+// BK-18: two truths and a lie: of each three props a board shows (the game's, the players'), two come true over
 // their line and one does not, as the game is played; Grid Iron takes props too (the game's, the teams', the players')
 { const LNm = await import('../js/sport/lines.js'); let groups = 0, bad = 0, short = 0;
   for (const sport of ['globall', 'kickball', 'dribblehoops', 'gridiron']) for (let s = 1; s <= 4; s++) {
     const run = fresh(40 + s), ev = R.bookEvent(run, sport); run.fs.book.events.push(ev); R.placeBet(run, ev.key, 0, run.fs.book.min, 'win'); R.resolveBets(run);
     const sheet = R.statsOf(ev), by = {};
-    for (const pr of ev.props) (by[pr.tier === 2 ? 'game' : `s${pr.side}`] ||= []).push(LNm.propCount(sport, pr, sheet, ev.match) >= pr.n);
+    for (const pr of ev.props) (by[pr.tier === 2 ? 'game' : 'pl'] ||= []).push(LNm.propCount(sport, pr, sheet, ev.match) >= pr.n);
     for (const l of Object.values(by)) { groups++; if (l.length === 2 ? l.filter(Boolean).length !== 1 : l.length !== 3 || l.filter(Boolean).length !== 2) bad++; if (l.length !== 3) short++; } // (a group short of truths: one truth and one lie)
     ok(Object.keys(ev.field[0].mk).filter((m) => m.startsWith('prop:')).length === ev.props.length, `BK-18 ${sport}: only the props shown are priced`); }
-  ok(groups >= 40 && !bad && short <= groups / 10, `BK-18 every three props shown: two come true and one does not (${bad} of ${groups} groups off, ${short} of two)`);
-  const gi = R.bookEvent(fresh(5), 'gridiron'); ok(gi.props.some((p) => p.tier === 2 && p.side != null) && gi.props.filter((p) => p.tier === 3).length >= 4 && gi.props.every((p) => !t(`run.prop.stat.gridiron.${p.stat}`).startsWith('run.')), 'BK-12 Grid Iron: team and player props, each named');
-  TUNING.book.propTell = false; const blind = R.bookEvent(fresh(6), 'kickball'); ok(blind.props.length === 9, 'BK-18 off: the House picks the props blind'); restore(); }
+  ok(groups >= 30 && !bad && short <= groups / 10, `BK-18 every three props shown: two come true and one does not (${bad} of ${groups} groups off, ${short} of two)`);
+  const gi = R.bookEvent(fresh(5), 'gridiron'); ok(gi.props.some((p) => p.tier === 2 && p.side != null) && gi.props.filter((p) => p.tier === 3).length === 3 && gi.props.every((p) => !t(`run.prop.stat.gridiron.${p.stat}`).startsWith('run.')), 'BK-12 Grid Iron: team and player props, each named');
+  TUNING.book.propTell = false; const blind = R.bookEvent(fresh(6), 'kickball'); ok(blind.props.length === 6, 'BK-18 off: the House picks the props blind, three and three'); restore(); }
 
 // every sport's markets have their column on the board and their name on a ticket (no raw keys like floor.col.by7)
 for (const sp of D.SPORTS) for (const m of R.marketsOf(sp.id)) { const col = t(`floor.col.${m}`, { n: 1 }), nm = t(`run.market.${m}`, { n: 1 });

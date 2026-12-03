@@ -1895,7 +1895,8 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .bb-odds .odds-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-items: start; }
 .bb-odds .odds-wrap, .bb-odds .odds-wrap.long { max-height: none; overflow: visible; }
 .bb-odds .odds-board > .odds-wrap { display: block !important; }
-.bb-odds .odds-board > .tier-tabs { display: none; }
+.bb-odds .odds-stats { display: contents; }
+.odds-stats-shut { margin: 4px 0; align-self: center; }
 @media (max-width: 760px) { .bb-main { grid-template-columns: minmax(0, 1fr); padding: 10px; } .bb-screen { position: static; } }
 /* the wallet along the top of the big board (TK-11): every ticket held, Check or ✕ on each; full, it says so */
 .bb-wallet .wallet { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, .22); border: 1px solid rgba(232, 196, 104, .18); }
