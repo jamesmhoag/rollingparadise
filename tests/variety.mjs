@@ -52,6 +52,16 @@ const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
   ok(new Set(halls.map((h) => h.lights.length)).size >= 3 && new Set(halls.map((h) => h.full.toFixed(2))).size > 10, 'VP-6 the hall differs from bout to bout: its lights, how full it is');
   ok(halls.every((h) => h.lights.length >= 6 && h.lights.length <= 9 && h.full >= 0.55 && h.full <= 1), 'VP-6 six to nine lights, the house at least half full'); }
 
+// VA-5 tired shows: a packer's fatigue only climbs through a round and comes down at the chairs, and a long bout tires more
+{ let bad = 0, rested = 0, corners = 0; const ends = [];
+  for (let seed = 1; seed <= 20; seed++) { const A = PACKERS[seed % PACKERS.length], B = PACKERS[(seed * 7 + 3) % PACKERS.length], bc = K.broadcast(K.script(seed * 53, [{ p: 0.5 }, { p: 0.5 }]));
+    varietyOf(bc, { names: [A.name, B.name] });
+    for (const b of bc.beats) { const T = picksOf(b)?.tired; if (!T) continue; for (const i of [0, 1]) { if (b.kind === 'corner') { corners++; if (T[1][i] < T[0][i] || T[0][i] === 0) rested++; } else if (T[1][i] < T[0][i] - 1e-9) bad++; } }
+    ends.push([bc.beats.filter((b) => b.kind === 'corner').length, Math.max(...picksOf(bc.beats.at(-1)).tired[1])]); }
+  const short = ends.filter(([c]) => c === 0).map(([, f]) => f), long = ends.filter(([c]) => c >= 2).map(([, f]) => f), avg = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+  ok(bad === 0 && rested === corners, `VA-5 fatigue climbs through a round, down at the chairs (${bad} drops mid-round, ${rested}/${corners} rested)`);
+  ok(!long.length || avg(long) > avg(short), `VA-5 a long bout tires more (${avg(short).toFixed(2)} after one round, ${avg(long).toFixed(2)} after three)`); }
+
 // the channel still draws every moment of a bout with all of it on, and the same bout drawn twice is the same picture
 // (the picks are kept on the beats and made the same each time)
 { let threw = false; const A = PACKERS[3], B = PACKERS[11], who = { names: [A.name, B.name], animals: [A.animal, B.animal] };

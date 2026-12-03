@@ -236,7 +236,7 @@ const ALL = [HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF], TOP = [HEAD, NECK
 // a smooth pulse: 0 below `at`, rising quickly but smoothly to 1 (in place of an on/off switch)
 const pulse = (w, at) => { const u = Math.max(0, Math.min(1, (w - at) * 4)); return u * u * (3 - 2 * u); };
 const WIG = {
-  breathe: (j, t, ph) => shift(j, [HEAD, NECK], 0, Math.round(wave(t, 2.2, ph) * 0.6)),
+  breathe: (j, t, ph, hype, m) => shift(j, [HEAD, NECK], 0, Math.round(wave(t, 2.2 + 1.6 * (m?.tired ?? 0), ph) * (0.6 + 1.4 * (m?.tired ?? 0)))),
   walk: (j, t, ph) => { const s = Math.max(-1, Math.min(1, wave(t, 9, ph) * 2.2)); j[FB][0] += s * 2; j[FF][0] -= s * 2; j[KB][0] += s; j[KF][0] -= s; shift(j, TOP, 0, -(1 - s) / 2); j[HB][0] -= s; j[HF][0] += s; }, // (each step swung through, not switched)
   // hand fighting (AP-4): the sway and the hands, and every second or so one of the fight's moves, eased in and out of
   // it, picked fresh each time: a swipe at the other's hands, a collar tie, wrist control, a level change, a snap down
@@ -330,8 +330,14 @@ export function varietyOf(bc, who) {
   }
   const fl = (i) => bout.m[i].flair, showy = (i, plainAt) => (n) => (plainAt.includes(n) ? 1.2 - 0.8 * fl(i) : 1 + 0.8 * fl(i));
   let corner = null;
+  // VA-5 tired shows: each packer's fatigue (0 … 1) climbs through a round with the work (the one shooting or holding,
+  // and the one held and fighting it, more), and comes down at the chairs between rounds, never all the way
+  const tired = [0, 0], FIGHT = new Set(['engage', 'idle', 'move', 'react', 'endfight', 'end', 'ready', 'bell', 'reset', 'apart']);
   assign(bc.beats, bc.match?.seed ?? 7, (b, pick) => {
-    const o = { bout, j: jitter(Math.round(b.t * 10) + 3) }, e = b.ex;
+    const o = { bout, j: jitter(Math.round(b.t * 10) + 3) }, e = b.ex, t0 = tired.slice();
+    if (FIGHT.has(b.kind)) for (const i of [0, 1]) { const working = b.att === i && (b.kind === 'move' || b.kind === 'idle'), fighting = b.kind === 'endfight'; tired[i] = cl(tired[i] + b.dur * (0.002 + (working ? 0.003 : 0) + (fighting ? 0.005 : 0)) * (1 - 0.3 * (bout.m[i].tempo ?? 0)), 0, 1); }
+    if (b.kind === 'corner') for (const i of [0, 1]) tired[i] *= 0.55;
+    o.tired = [t0, tired.slice()];
     if (b.kind === 'move' && e?.res === 'takedown') o.shot = pick(`p${e.att}`, 'shot', SHOT_WAYS.length, SHOT_LIKES[PARTS[e.move]]);
     if (b.kind === 'move' && e?.res === 'hold' && e.hold === 'suplex') o.suplex = pick(`p${e.att}`, 'suplex', SUPLEX_WAYS.length, [1.5, 1.2, 0.4 + 2 * Math.max(0, fl(e.att)), 1, 1]);
     if (b.kind === 'react' && b.pose === 'apart') o.reset = [0, 1].map((i) => pick(`p${i}`, 'reset', RESETS.length));
@@ -360,7 +366,9 @@ function variedWigs(b, k, P) {
 // fade: [the idle each was in before, how far into the new one (0 … 1)] while one idle gives way to another: the two
 // mixed, so a gesture or a reset is eased in and out, never switched on
 function bodies(b, P, sec, hype, fade = null) {
-  const V = VARIED.get(b), m = V?.bout.m || [null, null];
+  const V0 = VARIED.get(b), k = cl((sec - b.t) / Math.max(0.01, b.dur), 0, 1);
+  // (VA-5 the more tired, the lower the carriage and the harder the breathing)
+  const m = (V0?.bout.m || [null, null]).map((x, i) => { const f = V0?.tired ? V0.tired[0][i] + (V0.tired[1][i] - V0.tired[0][i]) * k : 0; return f > 0.02 ? { ...(x || {}), carriage: (x?.carriage ?? 0) - 1.1 * f, tired: f } : x; });
   return [0, 1].map((i) => { const tempo = 1 + 0.15 * (m[i]?.tempo ?? 0), at = (w) => idle(P.j[i], w, sec * tempo, i * 2.3 + 0.7, hype, m[i]);
     const j = fade && fade[0][i] !== P.wig[i] && fade[1][i] < 1 ? mix(at(fade[0][i]), at(P.wig[i]), ease(fade[1][i])) : at(P.wig[i]);
     return snap(m[i] && STYLED.has(P.fig[i]) ? styled(j, m[i], null, Z, P.dir[i]) : j); });
