@@ -19,6 +19,7 @@ import { replay, soloLap, beatSecs, raceSecsPerIncrement, beatsPerLap, OUT, PITT
 const P = () => TUNING.fastcar;
 // the track guide before the grid: the opening from the blimp, then this long on each corner and straight
 export const TOUR_SEC = 3.4, BLIMP_IN = 7, BLIMP_OUT = 6;
+export const BREAK_BLIMP = 3.5; // seconds on the blimp going into a commercial break in the race, and coming back from it
 export const GRID_SECS = 94, BUILD_SECS = 12, PODIUM_SECS = 13, RESULT_SECS = 8, Q_INTRO = 2.5, Q_DONE = 3.5, Q_FINAL = 10;
 // no cut sooner than SHOT_MIN after the last (a static camera handing the pack on as it goes by included, HANDOFF); a
 // held shot is moved on after about SHOT_MAX
@@ -271,7 +272,9 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
     if (atDesk) { if (b >= deskUntil && age(b) >= SHOT_MIN) cut(b, camFor(r, lead, b, rng), lead, 'lead pack', 0); continue; }
     if (deskUntil - b >= secs(SHOT_MIN + 1) && b < closing && !pending && !acting(b) && age(b) >= 4 && !r.C[Math.min(r.B, b)]) { cut(b, 'desk', lead, 'desk', 0); continue; } // (back to the desk)
     if (b < closing && !pending && quiet >= secs(3) && age(b) >= SHOT_MIN && !r.C[Math.min(r.B, b)]) {
-      if (b >= nextBreak) { nextBreak = b + secs(jitter(BREAK_EVERY()) / pace()); cut(b, 'ad', lead, 'break', 2, { ads: ads(), until: b + secs(AD_SECS / pace()) }); continue; }
+      if (b >= nextBreak) { // (into the break from the blimp, pulling out: we'll be right back; the break; back from it on the blimp, drifting in)
+        nextBreak = b + secs(jitter(BREAK_EVERY()) / pace()); const out = b + secs(BREAK_BLIMP / pace()), adEnd = out + secs(AD_SECS / pace());
+        cut(b, 'blimp', lead, 'break', 2, { until: out, push: -1, next: { cam: 'ad', car: lead, why: 'break', pri: 2, o: { ads: ads(), until: adEnd, next: { cam: 'blimp', car: lead, why: 'back', pri: 2, o: { until: adEnd + secs(BREAK_BLIMP / pace()), push: 1 } } } } }); continue; }
       if (b >= nextDesk) { nextDesk = b + secs(jitter(DESK_EVERY()) / pace()); deskUntil = b + secs(jitter(DESK_SECS()) / pace()); cut(b, 'desk', lead, 'desk', 0); continue; }
     }
     // back to the lead pack once an action shot's action is over (or it has run its longest)
@@ -351,7 +354,8 @@ export function raceShow(m, seed = m.simSeed) {
 // q: qualify()'s result; seed: for the laps' lines, the ads and the cameras. → { kind: 'quali', segs, loopFrom,
 // total: Infinity, laps (each driver's flying lap: { r (a solo run), B0 … B1 (its beats from the line to the line), dur }) }.
 // Segments: 'qintro', 'qlap' and 'qdone' for each driver in the order they run ({ k: their place in that order, who:
-// the driver }), a break ('ad') after every QUALI_BREAK; then 'qfinal' and 'ad', round and round from loopFrom.
+// the driver }), a break ('ad') after every QUALI_BREAK, the blimp going into it ('qout') and coming back ('qin');
+// then 'qfinal' and 'ad', round and round from loopFrom.
 export const QUALI_BREAK = 4; // drivers between one commercial break and the next
 // The session's running order on the clock, without the laps themselves (so the Book can follow it as cheaply as the
 // set does): each driver in turn, on the line, a flying lap that takes its time, the time; a break after every few;
@@ -361,7 +365,7 @@ export function qualiPlan(q) {
   const segs = []; let t = 0; const add = (kind, dur, o = {}) => { segs.push({ kind, t, dur, ...o }); t += dur; }, n = q.runOrder.length;
   q.runOrder.forEach((who, k) => {
     add('qintro', Q_INTRO / pace(), { k, who, done: k }); add('qlap', (P().qualiLapSecs * q.times[who]) / P().qualiBase / pace(), { k, who, done: k }); add('qdone', Q_DONE / pace(), { k, who, done: k + 1 });
-    if ((k + 1) % QUALI_BREAK === 0 && k + 1 < n) add('ad', AD_SECS / pace(), { k, who, done: k + 1 });
+    if ((k + 1) % QUALI_BREAK === 0 && k + 1 < n) { add('qout', BREAK_BLIMP / pace(), { k, who, done: k + 1 }); add('ad', AD_SECS / pace(), { k, who, done: k + 1 }); add('qin', BREAK_BLIMP / pace(), { k, who, done: k + 1 }); } // (out to the blimp, the break, back on the blimp)
   });
   const loopFrom = t;
   for (let i = 0; i < 4; i++) { add('qfinal', Q_FINAL / pace(), { done: n }); add('ad', AD_SECS / pace(), { done: n }); }

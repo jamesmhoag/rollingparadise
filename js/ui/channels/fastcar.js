@@ -1398,10 +1398,12 @@ export function fastcarChannel(show, field, { replay = false, cards = null, seas
     else if (shot.cam === 'pits' && target.st === PITTING) c = pitCam(target);
     else if (shot.cam === 'side') c = sideCam(target.p, target.lane);
     else if (shot.cam === 'wreck') c = wreckCam(target);
+    else if (shot.cam === 'blimp') c = blimpCam((rs - shot.t0) / Math.max(0.01, shot.t1 - shot.t0), { push: shot.push || 0 }); // (into a break and back from it: FB-25)
     else { const look = target.st === PITTING ? placeCar(target).pos : wp(target.p + 0.6, TR.laneLat(target.lane), 0.05); c = staticCam(shot.cam, look); }
     const hype = 0.3 + (shot.pri || 0) * 0.1, wrecks = wrecksAt(r, vb), fx = fxAt(r, vb);
     scene(scr, c, cars, sec, { hype, flag: flagAt(vb * bs), wrecks, marks: marksOf(r), vb, fx });
     if (shot.cam === 'desk') anchors(scr, rs - shot.t0, sec, deskCast, t('tv.fc.desk').toUpperCase(), 80); // (the Paradise Sports desk, in front of it)
+    if (shot.cam === 'blimp') { blimpMark(scr, c, cars[orderAt(r, Math.floor(bf))[0]]); if (shot.why === 'break') { const msg = t('tv.fc.rightBack').toUpperCase(); scr.rect(0, 16, SW, 9, K); centred(scr, msg, 18, W); } } // (the leader marked; going out: we'll be right back)
     // the bar: lap, leader, gap; the play-by-play; the running order and the map
     const b = Math.floor(bf), order = orderAt(r, b), lead = order[0], lap = lapOf(live[lead].p);
     const mv = movesAt(r, b), home = homeBy(r), rows = order.map((i, k) => [pad2(k + 1), drOf(i), r.S[b * r.n + i] === OUT ? 'out' : home[i] <= b ? 'fin' : r.S[b * r.n + i] === PITTING ? 'pit' : null, r.S[b * r.n + i] === OUT ? 0 : mv[i]]);
@@ -1447,6 +1449,8 @@ function qualiOverlay(scr, show, b, sec, over = false) {
   const n = q.runOrder.length, who = seg.who, done = seg.done ?? n;
   let run = null, line;
   if (seg.kind === 'qfinal') line = t('tv.fc.qresult');
+  else if (seg.kind === 'qout') line = t('tv.fc.rightBack');
+  else if (seg.kind === 'qin') { const nx = q.runOrder[seg.k + 1]; line = nx != null ? t('tv.fc.next', { car: tag(nx) }) : t('tv.fc.qresult'); }
   else if (seg.kind === 'qintro') { line = t('tv.fc.next', { car: tag(who) }); run = ['--', who, '0.000', true]; }
   else if (seg.kind === 'qdone') { const place_ = standings(q, done).run.indexOf(who) + 1; line = t('tv.fc.qtime', { time: lapTime(q.times[who]), n: place_ }); }
   else {
@@ -1457,12 +1461,18 @@ function qualiOverlay(scr, show, b, sec, over = false) {
     run = ['--', who, at >= 0 && pole != null ? (() => { const d = split[at] - q.splits[pole][at]; return `${d < 0 ? '-' : '+'}${Math.abs(d).toFixed(2)}`; })() : into.toFixed(1), true];
   }
   qualiTower(scr, q, done, who, run, sec);
-  bar(scr, t('tv.fc.qualifying').toUpperCase(), '', who != null && seg.kind !== 'qfinal' ? `${DRIVERS[who].num}` : '', `${who != null && seg.kind !== 'qfinal' ? `${tag(who)}  ` : ''}${line.toUpperCase()}`, W, false, sec, QBAR_W);
+  const solo = who != null && !['qfinal', 'qout', 'qin'].includes(seg.kind); // (a driver on the bar: not at the result, nor on the blimp between drivers)
+  bar(scr, t('tv.fc.qualifying').toUpperCase(), '', solo ? `${DRIVERS[who].num}` : '', `${solo ? `${tag(who)}  ` : ''}${line.toUpperCase()}`, W, false, sec, QBAR_W);
   if (!over) bug(scr, sec); // (over a replay, the replay's own bug: Replay, and which race it is)
 }
 export function qualiChannel(show) {
   const q = show.q;
   const ch = channelOf(show, Infinity, (scr, sec, f, seg) => {
+    if (seg.kind === 'qout' || seg.kind === 'qin') { // (into the break from the blimp, pulling out, and back from it, drifting in: the track empty between drivers)
+      const c = blimpCam(f.k, { push: seg.kind === 'qout' ? -1 : 1, y1: 94 }); scene(scr, c, [], sec, { hype: 0.2 });
+      if (seg.kind === 'qout') { const msg = t('tv.fc.rightBack').toUpperCase(); scr.rect(0, 16, SW, 9, K); centred(scr, msg, 18, W); }
+      return qualiOverlay(scr, show, sec, sec);
+    }
     if (seg.kind === 'qfinal') return listCard(scr, sec, t('tv.fc.qresult').toUpperCase(), q.grid, t('tv.fc.qualifying').toUpperCase(), t('tv.fc.betsOpen').toUpperCase(), E, false);
     const who = seg.who, lap = show.laps[who], rate = (lap.B1 - lap.B0) / lap.dur; // (beats of the run a second of the lap shows)
     // the car: coming up to the line at the end of its out lap, round its flying lap flat out, then easing off past the line

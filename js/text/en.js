@@ -3747,6 +3747,7 @@ export default {
   "tv.fc.card.racet": "Race",
   "tv.fc.card.races": "Races",
   "tv.fc.card.at": "Best at {track}",
+  "tv.fc.rightBack": "We'll be right back",
   "tv.fc.race": "{track} 100",
   "floor.q-waiting": "yet to run",
   "tv.fc.desk": "Paradise Sports",

@@ -380,9 +380,10 @@ const flagSeg = segs.find((x) => x.kind === 'flag'); ok(show.finale > raceSeg.t 
 ok(Array.isArray(ev.match.aggr) && ev.match.aggr.length === 24 && ev.match.aggr.every((a, i) => a === DRIVERS[ev.field[i].driver].aggr), 'FR-13 the race is run with each driver\'s own aggression');
 // qualifying, before the bet: one car at a time, a commercial after every few, then the grid it set
 const qs = BC.qualiShow(qb, ev.qseed), nq = qb.runOrder.length, qk = qs.segs.slice(0, qs.segs.findIndex((x) => x.kind === 'qfinal'));
-const cars3 = qk.filter((x) => x.kind !== 'ad');
+const cars3 = qk.filter((x) => !['ad', 'qout', 'qin'].includes(x.kind));
 ok(cars3.every((x, i) => x.kind === ['qintro', 'qlap', 'qdone'][i % 3] && x.who === qb.runOrder[Math.floor(i / 3)]), 'FQ-1 each driver in turn: to the line, a flying lap, the time');
-ok(qk.filter((x) => x.kind === 'ad').length === Math.ceil(nq / BC.QUALI_BREAK) - 1 && qk.every((x, i) => x.kind !== 'ad' || qk[i - 1].kind === 'qdone' && (qk[i - 1].k + 1) % BC.QUALI_BREAK === 0), 'FQ-4 a commercial after every fourth driver');
+ok(qk.filter((x) => x.kind === 'ad').length === Math.ceil(nq / BC.QUALI_BREAK) - 1 && qk.every((x, i) => x.kind !== 'ad' || qk[i - 1].kind === 'qout' && qk[i - 2].kind === 'qdone' && qk[i + 1].kind === 'qin' && (qk[i - 2].k + 1) % BC.QUALI_BREAK === 0), 'FQ-4 a commercial after every fourth driver, into it from the blimp and back');
+{ const brk = show.shots.filter((x) => x.cam === 'ad'); ok(brk.length > 0 && brk.every((x) => { const k = show.shots.indexOf(x); return show.shots[k - 1].cam === 'blimp' && show.shots[k - 1].why === 'break' && (k === show.shots.length - 1 || x.t1 < show.shots[k].t1 + 1e-9 && (show.shots[k + 1].cam === 'blimp' && show.shots[k + 1].why === 'back' || show.shots[k + 1].why === 'crash')); }), 'FB-25 into every break from the blimp, back from it on the blimp'); }
 ok(qk.filter((x) => x.kind === 'qlap').every((x) => Math.abs(x.dur / qk[1].dur - qb.times[x.who] / qb.times[qk[1].who]) < 1e-9), 'FQ-2 a lap takes its time');
 ok(qs.segs[qk.length].kind === 'qfinal' && qs.total === Infinity && BC.frame(qs, qs.loopFrom + qs.loopLen * 3.5).seg.kind !== undefined, 'FQ-3 then the grid, round and round');
 const st = BC.standings(qb, 5); ok(st.run.length === 5 && st.waiting.length === 19 && st.run.every((d, i) => i === 0 || qb.times[st.run[i - 1]] <= qb.times[d]), 'FQ-3 those who have run, quickest first');
