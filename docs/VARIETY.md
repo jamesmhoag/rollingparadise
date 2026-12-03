@@ -311,3 +311,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   when it was (it was a coin toss before); one in off the woodwork is seen striking the inside of the post or the
   underside of the bar and dropping in, the net taking it a moment later; the call says it hit the post or rattled the
   bar. A spilled save drops off the gloves in front of goal and bobbles there loose, not pushed wide.
+- **The rim rattled** (BP-6): a miss that comes off the iron sets the rim ringing and the net jostling for under half a
+  second from the moment the ball was on the ring (found by looking back over where the ball has just been), less than
+  a make's kick and never drawn bold. A make's kick and a dunk's shake as before.

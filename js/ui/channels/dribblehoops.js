@@ -90,8 +90,9 @@ function arena(sd, sec, mood) {
 function basket(scr, c, list, s, clock, swish, sec, kick = null) {
   const bx = s * (CX - 4), rx = s * HOOP_X, d = onScreen(c, [rx, 10, 0]), g = onScreen(c, [rx, 0, 0]); if (!d) return;
   const depth = g ? g[2] : d[2], fine = c.F / d[2] > 2.4, N = fine ? 12 : 8, RINGS = fine ? 4 : 2, live = swish >= 0, ku = kick ? clamp(kick.u, 0, 1) : 1, dunk = kick?.dunk;
-  const amp = kick ? (dunk ? 0.8 : kick.clean ? 1.05 : 0.75) : 0, L = kick ? amp * (Math.sin(Math.PI * Math.min(1, ku * 2.4)) * (1 - ku) ** 1.2 + 0.35 * Math.sin(ku * 19) * (1 - ku) ** 2) : 0, bold = kick && ku < 0.34;
-  const shake = (dunk && kick ? (1 - ku) : 0) * 0.14 * Math.sin(sec * 55);
+  // (BP-6 a miss off the iron: kick.rattle: the rim rings and the net is jostled, less than a make's kick, never bold)
+  const rat = kick?.rattle, amp = kick ? (rat ? 0.28 : dunk ? 0.8 : kick.clean ? 1.05 : 0.75) : 0, L = kick ? amp * (Math.sin(Math.PI * Math.min(1, ku * 2.4)) * (1 - ku) ** 1.2 + 0.35 * Math.sin(ku * 19) * (1 - ku) ** 2) : 0, bold = kick && !rat && ku < 0.34;
+  const shake = (kick && (dunk || rat) ? (1 - ku) : 0) * (rat ? 0.08 : 0.14) * Math.sin(sec * 55);
   const at = (i, ring) => { const tt = ring / RINGS, a = (i / N) * Math.PI * 2, pull = live ? (dunk ? 0.6 : 0.3) * hump(swish) * tt : 0, r = lerp(0.75, 0.42, tt ** 0.7) + (live ? 0.3 * Math.exp(-(((tt - swish * 1.5) / 0.3) ** 2)) : 0) + Math.max(0, L) * 0.5 * tt;
     return [rx + Math.cos(a) * r, 10 - 1.55 * tt - pull + L * 1.4 * tt ** 1.4 + (ring === 0 ? shake : shake * (1 - tt)), Math.sin(a) * r + (live || kick ? Math.sin(sec * 28 + ring) * 0.1 * tt * (kick ? 1 - ku : 1) : 0)]; };
   const nearSide = (i) => { const a = ((i + 0.25) / N) * Math.PI * 2; return Math.cos(a) * (c.at[0] - rx) + Math.sin(a) * c.at[2] > 0; };
@@ -498,7 +499,7 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
     const sc = scene(b, k, sec, sd, cast, { ...o, prev: B[ixOf.get(b) - 1] }), e = b.e, s = endOf(b, e), act = e && b.kind === e.act ? e : null;
     const who = act && b.p1 ? (() => { const tm = act.act === 'face' && act.res === 'strip' ? 1 - act.off : act.off, i = act.act === 'face' && act.res === 'strip' ? act.by : act.who ?? act.c ?? 0, n = tm * 10 + Math.max(0, i) * 2; return mid([b.p0[n], b.p0[n + 1]], [b.p1[n], b.p1[n + 1]], k); })() : null;
     const c = cameraFor(name, { ball: sc.ball, fx: name === 'court' ? focus(sec) : 0, s, who, team: o.bench ?? b.team });
-    paint(scr, c, sc, b, sec, sd, b.scene === 'court' && b.sc ? lerp(b.sc[0], b.sc[1], k) : null, s, name === 'court' ? c.at[0] : null, kickAt(b, sec));
+    paint(scr, c, sc, b, sec, sd, b.scene === 'court' && b.sc ? lerp(b.sc[0], b.sc[1], k) : null, s, name === 'court' ? c.at[0] : null, kickAt(b, sec) || rattleAt(sec));
   };
   // DB-34 the net's kick: from the moment the ball has gone through it (the end of a made shot's beat, or a made free
   // throw's drop), for KICK seconds
@@ -507,6 +508,11 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
       const made = (e.act === 'shot' && (e.res === 'make' || e.res === 'and1')) || (e.act === 'ft' && e.made); if (!made) continue;
       const t0 = e.act === 'ft' ? a.t + 3.35 : a.t + a.dur, u = (sec - t0) / KICK; if (u < 0 || u >= 1) return null;
       return { u, dunk: e.kind === 'dunk', clean: hash(seedOf(e)) < 0.5, s: DH.hoopOf(e.act === 'ft' ? e.team : e.off, a.q)[0] > CX ? 1 : -1 }; }
+    return null; };
+  // BP-6 the rim rattled: the last time in the past moment the ball was at the iron (on the ring, not through the middle
+  // of it), looked back for in steps; the rim rings and the net jostles from then for RATTLE seconds
+  const RATTLE = 0.45, rattleAt = (sec) => { for (let j = 0; j * 0.05 < RATTLE; j++) { const p = ballAt(sec - j * 0.05); if (!Array.isArray(p)) continue;
+    for (const s of [-1, 1]) { const r = Math.hypot(p[0] - (CX + s * HOOP_X), p[1] - CZ); if (Math.abs(r - 0.75) < 0.45 && Math.abs(p[2] - 10.3) < 0.8) return { u: (j * 0.05) / RATTLE, rattle: true, s }; } }
     return null; };
   // a play shown again: the move before it, then the play, from a close camera
   const again = (scr, rp, sec) => {
