@@ -15,6 +15,7 @@ import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
 import { DIVE } from '../animstate.js';
+import { reach, byHeight } from '../fit.js';
 import { sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
@@ -33,6 +34,8 @@ const P = {
   safe: pose('0,-18 0,-15 0,-9 -5,-13 -9,-12 5,-13 9,-12 2,-5 3,0 -2,-5 -3,0'), // … arms out flat
   reach: pose('2,-18 1,-15 0,-9 3,-14 7,-15 3,-13 7,-13 3,-5 5,0 -2,-5 -4,0'), // the stretch for a throw
   mitt: pose('0,-19 0,-16 0,-9 -2,-17 -1,-21 2,-17 1,-21 1,-5 1,0 -1,-5 -1,0'), // both hands up under a fly
+  chestC: pose('0,-19 0,-16 0,-9 2,-14 4,-15 2,-14 4,-15 1,-5 1,0 -1,-5 -1,0'), // (FT-2, FT-5) a liner taken at the chest
+  basket: pose('1,-17 1,-14 0,-8 2,-11 4,-10 2,-11 4,-10 1,-4 2,0 -2,-4 -2,0'), // … a short one taken low, at the waist, knees bent
   toss: pose('1,-19 1,-16 0,-9 -2,-13 -4,-15 4,-15 8,-13 1,-5 2,0 -1,-5 -3,0'), // a throw let go
   hook: pose('-8,-10 -6,-8 0,-3 -7,-4 -10,-1 -4,-10 -2,-14 4,-8 2,-2 5,-2 11,-1'), // a slide, feet first: one foot out for the base, the other knee up
   headfirst: pose('9,-4 6,-3 0,-2 9,-3 13,-3 10,-2 15,-1 -5,-2 -9,-3 -5,-1 -10,-1'), // a slide, head first: a hand out for the base, under the tag
@@ -550,6 +553,10 @@ function nextUp(scr, b, k, sec, sd) {
 // a fly run down in the outfield: under it, hands up, in; or the dive
 // (an outfield close-up's moment: the play, how far into the shot we are, and when the ball comes down in it)
 const deepShot = (b, k) => ({ e: b.e, p: b.e.play, s: k * b.dur, at: b.e.play.hang - b.pt[0], ft: 1 - b.e.kt });
+// FT-2, FT-3, FT-5 a catch shaped by how the ball is coming down: a pop or a fly dropping steeply taken overhead, a slice at
+// the shoulder, a liner flat at the chest, one that has dropped short at the waist; the hands put where the ball is
+const CATCH_H = { pop: 1, fly: 0.9, slice: 0.65, liner: 0.4 };
+const catchPose = (p) => { const h = p.hard ? 0.1 : CATCH_H[p.kind] ?? 0.8; return reach(byHeight(P.basket, P.chestC, P.mitt, h), 'both', [3.5, -(10 + 12 * h)]); };
 function catchCam(scr, b, k, sec, sd) {
   const { e, p, s, at, ft } = deepShot(b, k), who = kit(sd, ft, idOf(p.by, e.rl, sd.c[ft]));
   const x = 40 + Math.min(s, at) * 34, pan = Math.max(0, x - 70);
@@ -557,7 +564,7 @@ function catchCam(scr, b, k, sec, sd) {
   // (AN-26 the dive out of the sprint, by state: launched off the last stride, laid out reaching for it, down on the chest
   // sliding with it, then up a knee at a time; a catch on the run pulls up hard into it, the stop's lean back first)
   const anim = p.dive ? [{ pose: gait(34) }, { pose: DIVE.launch, at: at - 0.24, blend: 0.08, windup: { secs: 0.1, kind: 'dip' }, plant: true }, { pose: DIVE.flight, after: 0.12, blend: 0.1 }, { pose: DIVE.chest, at: at + 0.18, blend: 0.16 }, { pose: 'upKnee', at: at + 0.75, blend: 0.3 }, { pose: 'kneel', after: 0.3, blend: 0.25 }]
-    : [{ pose: gait(34) }, { pose: 'brake', at: at - 0.3, blend: 0.14, windup: { secs: 0.1, kind: 'leanBack' }, plant: true }, { pose: P.mitt, after: 0.18, blend: 0.12 }, { pose: 'hold', at: at + 0.6, blend: 0.25, settle: 0.1 }];
+    : [{ pose: gait(34) }, { pose: 'brake', at: at - 0.3, blend: 0.14, windup: { secs: 0.1, kind: 'leanBack' }, plant: true }, { pose: catchPose(p), after: 0.18, blend: 0.12 }, { pose: 'hold', at: at + 0.6, blend: 0.25, settle: 0.1 }];
   const j = drawAt(scr, anim, s, x - pan, 1, who, sec, { as: p.dive && s > at - 0.12 && s < at + 0.7 ? 'flat' : 'run', lift: p.dive && s > at - 0.12 && s < at + 0.1 ? 8 : 0 });
   const f = clamp(s / at, 0, 1), hx = (j[4][0] + j[6][0]) / 2, hy = Math.min(j[4][1], j[6][1]) - 2;
   bigBall(scr, Math.round(s < at ? lerp(hx - 30, hx, f) : hx), Math.round(s < at ? lerp(-10, hy, f * f) : hy), 4);

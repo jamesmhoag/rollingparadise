@@ -266,3 +266,15 @@ Still to come: the remaining shared pieces (fatigue VA-5, eyes on the ball VA-6,
 nets and props that respond (BP-6, BP-7) and the woodwork, the spill and the rim's carom drawn, light and its changes
 (ST-3, ST-4) for the grounds, the edges of the field (ST-6), backgrounds (ST-7), and the officials, benches and extras of
 the other sports (EX), with VG-1 – VG-5, VK-1 – VK-5, VD-1, VD-4, VD-5, VR-1, VR-3, VR-4 and VF-1 – VF-3.
+
+Then more frames, the first of the reference pass's remainder, and the fit begun:
+
+- **More frames** (docs/ANIMATION.md, More frames): the TV at 24 frames a second; Prize Packing's steps at 24; no pose
+  flipping between two drawings in Globall and Kickball (`swing()`, `flow()`), Packing's idles continuous and eased
+  into each other, DribbleHoops' referee's signals eased.
+- **Reference**: DribbleHoops' layup and dunk take-off drive the knee up to the waist (a slow-motion layup clip).
+- **`js/ui/fit.js`** (Stage F): `reach()` puts a hand or both on a target, the arm's lengths kept, leaning in when it is
+  out of reach (FT-3); `byHeight()` blends a move's low, middle and high poses (FT-2, FT-5); `strideTo()` times a run so
+  a chosen foot comes down at a chosen moment (FT-4). Used by: Kickball's outfield catch (a short one at the waist, a
+  liner at the chest, a slice at the shoulder, a fly or a pop overhead, the hands where the ball comes down), Globall's
+  strike (the run-in's strides timed so the plant foot comes down as the plant begins).

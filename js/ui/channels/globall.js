@@ -7,6 +7,7 @@
 // Everything here is a function of the moment, so the same second always draws the same picture.
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
 import { mannerOf, styled } from '../variety.js';
+import { strideTo } from '../fit.js';
 import { W, E, S, K, H, M, HEAD, NECK, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
@@ -975,6 +976,7 @@ export const RUN_FRAMES = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `r${n}`), SPRINT_F
 // through by the ground covered (a stride's length each time round), each one mixed into the next, so the foot that is
 // down stays down as the body passes over it. gait(v) is a pose key like RUN (a function of the seconds into a shot).
 const GAITS = [[0, 'w'], [26, 'w'], [42, 'j'], [66, 'r'], [96, 'p']], strideLen = (v) => 16 + Math.max(0, v) * 0.3;
+export { strideLen };
 export function gaitPose(v, dist, n = 0) {
   const cyc = dist / strideLen(v) + n * 0.37, f8 = (((cyc % 1) + 1) % 1) * 8, i = Math.floor(f8), u = f8 - i, at = (g) => mix(F[`${g}${i + 1}`], F[`${g}${((i + 1) % 8) + 1}`], u);
   let k = 0; while (k < GAITS.length - 2 && v > GAITS[k + 1][0]) k++;
@@ -1124,7 +1126,9 @@ function strike(scr, b, s, sec, sd) {
   // (AG-1 headers: jumping, the low diving one, up in traffic on a corner; AG-7, AG-8, AG-12 the volley, a foot stuck
   // out to turn it in, the bicycle kick with the back to goal)
   const head = how === 'header' || how === 'traffic' || how === 'dive', back = how === 'bicycle' ? -1 : 1;
-  const RUNIN = gait(56); // (the run-in to the ball, at its pace: 56 pixels a second)
+  // (the run-in to the ball, at its pace: 56 pixels a second; FT-4 its strides timed so the plant foot is coming down as
+  // the plant begins, 16 pixels out, not wherever the stride happened to be)
+  const RUNIN = gait(56, strideTo(56, hit - 16 / 56, strideLen(56), 0.5));
   // (by state, animstate.js, each triggered by how far the ball's meeting point is: a jumping header leaves the grass a
   // stride and a half out, sunk into it first; a diving one goes out of the sprint further out still, flat and reaching,
   // down on the chest and up a knee at a time; a strike's leg is drawn back as the ball comes; landings carry through)
