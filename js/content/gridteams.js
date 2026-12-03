@@ -1,0 +1,79 @@
+// Grid Iron's teams (docs/GRIDIRON.md, Stage 20). Twelve teams of their own, each with a name, a three-letter code for
+// the score bar, a stadium, a uniform in the six tones, a mascot that is one of Beast Racing's beasts (content/beasts.js
+// KINDS), a head coach and two coordinators, its own way of playing, a squad of 24 (the eleven on offence, the eleven
+// on defence, a kicker and a punter) and a record from before the House started keeping count (run.js adds every game
+// since, the league's and the ones on your TVs). Everyone is one of the twelve animals everyone in the building is, and
+// a squad mixes them.
+//
+// kit: { shirt: 'light' | 'dark', pattern: one of clubs.js's KIT_PATTERNS }; w, l: games won and lost; gf, ga: points
+// for and against; form: how the team comes in (−2 … +2).
+// The way it plays (GT-2): run (0 … 1: how much it runs against passing), aggr (0 … 1: fourth downs and two-point tries),
+// blitz (0 … 1: how often its defence sends an extra man).
+// A player: { name (10 letters at most), num, animal, pos, and 0 … 1 each: spd, str, agi, hands, blk, rush, cov, tkl,
+// arm, acc, leg, aim, disc, stam }. The squad is in this order: OFFENCE, then DEFENCE, then K and P.
+import { ANIMALS } from './packers.js';
+import { frac, r2 } from './hoopteams.js';
+
+export const OFFENCE = ['QB', 'RB', 'WR', 'WR', 'WR', 'TE', 'LT', 'LG', 'C', 'RG', 'RT'];
+export const DEFENCE = ['DE', 'DT', 'DT', 'DE', 'OLB', 'MLB', 'OLB', 'CB', 'CB', 'FS', 'SS'];
+export const SQUAD = [...OFFENCE, ...DEFENCE, 'K', 'P'];
+export const QB = 0, RB = 1, WR1 = 2, WR2 = 3, WR3 = 4, TE = 5, K_AT = 22, P_AT = 23; // (places in the squad)
+const NUMS = [12, 28, 81, 11, 17, 87, 71, 66, 52, 64, 77, 94, 97, 93, 91, 55, 54, 58, 24, 21, 31, 33, 3, 8];
+// what each position is built like (a player is his position's, give or take)
+const SHAPE = {
+  QB: { spd: 0.45, str: 0.4, agi: 0.45, hands: 0.4, blk: 0.1, rush: 0.1, cov: 0.1, tkl: 0.15, arm: 0.85, acc: 0.8, leg: 0.1, aim: 0.1, disc: 0.8, stam: 0.7 },
+  RB: { spd: 0.85, str: 0.65, agi: 0.85, hands: 0.6, blk: 0.4, rush: 0.2, cov: 0.2, tkl: 0.2, arm: 0.2, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.65, stam: 0.6 },
+  WR: { spd: 0.9, str: 0.4, agi: 0.8, hands: 0.82, blk: 0.3, rush: 0.1, cov: 0.25, tkl: 0.15, arm: 0.2, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.65, stam: 0.7 },
+  TE: { spd: 0.6, str: 0.75, agi: 0.5, hands: 0.72, blk: 0.7, rush: 0.2, cov: 0.2, tkl: 0.25, arm: 0.1, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.7, stam: 0.65 },
+  OL: { spd: 0.25, str: 0.9, agi: 0.3, hands: 0.2, blk: 0.82, rush: 0.2, cov: 0.05, tkl: 0.2, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.62, stam: 0.6 },
+  DE: { spd: 0.6, str: 0.8, agi: 0.6, hands: 0.3, blk: 0.2, rush: 0.82, cov: 0.2, tkl: 0.72, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.6, stam: 0.55 },
+  DT: { spd: 0.35, str: 0.92, agi: 0.35, hands: 0.2, blk: 0.2, rush: 0.72, cov: 0.1, tkl: 0.7, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.6, stam: 0.5 },
+  OLB: { spd: 0.7, str: 0.65, agi: 0.6, hands: 0.4, blk: 0.2, rush: 0.62, cov: 0.55, tkl: 0.78, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.65, stam: 0.65 },
+  MLB: { spd: 0.62, str: 0.72, agi: 0.55, hands: 0.45, blk: 0.2, rush: 0.5, cov: 0.55, tkl: 0.86, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.7, stam: 0.65 },
+  CB: { spd: 0.9, str: 0.4, agi: 0.85, hands: 0.55, blk: 0.1, rush: 0.2, cov: 0.82, tkl: 0.55, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.62, stam: 0.7 },
+  FS: { spd: 0.82, str: 0.5, agi: 0.7, hands: 0.6, blk: 0.1, rush: 0.2, cov: 0.75, tkl: 0.65, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.68, stam: 0.7 },
+  SS: { spd: 0.75, str: 0.62, agi: 0.6, hands: 0.5, blk: 0.1, rush: 0.35, cov: 0.65, tkl: 0.8, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.62, stam: 0.7 },
+  K: { spd: 0.3, str: 0.3, agi: 0.3, hands: 0.3, blk: 0.05, rush: 0.05, cov: 0.05, tkl: 0.15, arm: 0.1, acc: 0.1, leg: 0.8, aim: 0.82, disc: 0.85, stam: 0.9 },
+  P: { spd: 0.3, str: 0.3, agi: 0.3, hands: 0.6, blk: 0.05, rush: 0.05, cov: 0.05, tkl: 0.15, arm: 0.2, acc: 0.2, leg: 0.8, aim: 0.72, disc: 0.85, stam: 0.9 },
+};
+const shapeOf = (pos) => SHAPE[pos] || SHAPE[['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 'OL' : 'WR'];
+// each team's 24, in squad order (SQUAD)
+const NAMES = [
+  'Hale Bruno Dash Spark Wick Tank Boulder Anvil Slab Girder Ox Crush Pillar Mauler Rampart Steel Hatch Rook Blink Vane Hawke Crest Boot Hang',
+  'Gunner Plow Rocket Skip Jett Hulk Mack Brick Keel Stout Bulwark Wreck Mound Barrel Wrath Talon Brace Lurch Swipe Lynx Ward Scout Toe Lofty',
+  'Ace Trundle Zoom Flick Arrow Bash Granite Stack Hinge Rivet Stump Rumble Silo Quarry Havoc Grip Bolt Rook Shade Flint Lock Dunn Spike Hover',
+  'Sling Burl Bolt Whisk Glide Sledge Bastion Trunk Cog Clamp Brawn Fury Boulder Tusk Gnash Clasp Pike Blaze Shadow Fox Knox Haven Punt Soar',
+  'Cannon Bowl Flash Strut Veer Ram Turret Plank Pivot Beam Wall Storm Kiln Bulk Ravage Snare Hook Scamp Mirror Trace Guard Strong Arc Arch',
+  'Laser Rumbo Comet Sprite Lark Bison Tower Mortar Spindle Truss Forge Thunder Crag Mass Rampage Claw Prowl Dart Sticky Glint Prowler Mason Hoist Sky',
+  'Duke Barrow Streak Darter Wren Moose Ridge Cinder Axle Joist Kodiak Blitz Butte Hulking Maraud Seize Pounce Zip Cling Watch Vigil Brock Lift Rainbow',
+  'Rifle Tumble Blur Swerve Kite Brute Summit Slate Socket Strut Bunker Riot Mesa Boulder Prow Fang Stalk Whip Hound Sentry Patrol Hart Swing Drift',
+  'Marksman Thump Dashel Fleet Feather Hammer Fortress Cobble Axis Brace Trench Tempest Plateau Heft Sack Snatch Lurk Swift Tether Scope Rover Mill Kick Float',
+  'General Churn Rocketa Nimble Plume Oxen Citadel Flag Gear Spar Moat Gale Atlas Brunt Raze Gripper Hunt Jinx Glue Beacon Lantern Rowe Leg Glider',
+  'Sniper Grinder Turbo Twist Swallow Bullock Keep Paver Crank Lintel Dyke Squall Colossus Hefty Blight Hold Chase Vapor Leech Owl Sentinel Thorne Pegg Loft',
+  'Captain Trucker Bullet Slip Wisp Steer Rampart Tile Ratchet Rafter Levee Cyclone Monolith Bulky Plunder Vise Stalker Flit Shadower Signal Warden Gale Blast Sail',
+];
+const KEYS = Object.keys(SHAPE.QB);
+const team = (k, name, code, stadium, shirt, pattern, mascot, w, l, gf, ga, form, run, aggr, blitz) => {
+  const squad = NAMES[k].split(' ').map((n, i) => {
+    const pos = SQUAD[i], S = shapeOf(pos), p = { name: n.slice(0, 10), num: NUMS[i], animal: ANIMALS[(k * 5 + i * 7 + 3) % ANIMALS.length], pos };
+    KEYS.forEach((key, n2) => { p[key] = r2(S[key] + (frac(k * 31 + i * 13 + n2 * 3) - 0.5) * 0.2); });
+    return p;
+  });
+  const coach = (n) => ANIMALS[(k * 7 + n * 5 + 1) % ANIMALS.length];
+  return { name, code, stadium, kit: { shirt, pattern }, mascot, w, l, gf, ga, form, squad, coach: coach(0), oc: coach(1), dc: coach(2), run, aggr, blitz };
+};
+// (the season before the House: seventeen games a team)
+export const GRID = [
+  team(0, 'Paradise Bears', 'PAR', 'Royal Paradise Field', 'dark', 'plain', 'bear', 11, 6, 402, 341, 1, 0.5, 0.55, 0.35),
+  team(1, 'Boardwalk Elks', 'BWK', 'Boardwalk Bowl', 'light', 'stripes', 'elk', 9, 8, 371, 366, 0, 0.55, 0.4, 0.3),
+  team(2, 'Neon Wolves', 'NEO', 'Neon Dome', 'dark', 'sash', 'wolf', 12, 5, 418, 322, 2, 0.4, 0.6, 0.45),
+  team(3, 'Marina Crocodiles', 'MAR', 'Marina Park', 'light', 'hoops', 'crocodile', 7, 10, 330, 377, -1, 0.6, 0.35, 0.25),
+  team(4, 'Canyon Vultures', 'CAN', 'Canyon Stadium', 'dark', 'halves', 'vulture', 8, 9, 352, 361, 0, 0.45, 0.5, 0.4),
+  team(5, 'Velvet Elephants', 'VEL', 'Velvet Field', 'light', 'plain', 'elephant', 10, 7, 380, 349, 1, 0.65, 0.3, 0.2),
+  team(6, 'Mesa Scorpions', 'MES', 'Mesa Memorial', 'dark', 'stripes', 'scorpion', 6, 11, 318, 392, -2, 0.4, 0.65, 0.5),
+  team(7, 'Harbor Herons', 'HAR', 'Harbor Field', 'light', 'sash', 'heron', 9, 8, 364, 358, 0, 0.35, 0.45, 0.35),
+  team(8, 'Copper Hippos', 'COP', 'Copper Coliseum', 'dark', 'hoops', 'hippo', 10, 7, 376, 340, 1, 0.7, 0.4, 0.3),
+  team(9, 'Lagoon Otters', 'LAG', 'Lagoon Stadium', 'light', 'halves', 'otter', 5, 12, 301, 410, -1, 0.5, 0.55, 0.3),
+  team(10, 'Glacier Ravens', 'GLA', 'Glacier Field', 'dark', 'plain', 'raven', 8, 9, 345, 355, 0, 0.45, 0.45, 0.55),
+  team(11, 'Sunset Camels', 'SUN', 'Sunset Bowl', 'light', 'stripes', 'camel', 7, 10, 339, 371, -1, 0.55, 0.5, 0.25),
+];

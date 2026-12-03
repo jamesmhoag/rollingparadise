@@ -26,6 +26,7 @@ export const LINES = {
   globall: { lean: 1.45, sd: 1.65, reg: 0.76 },
   kickball: { lean: 2.9, sd: 4, tail: [3.15, 4] },
   dribblehoops: { lean: 12, sd: 11 },
+  gridiron: { lean: 12, sd: 14 },
 };
 
 // Kickball's games never end level, so its margins are modelled from the winner's side instead: a side wins by n or more
@@ -94,6 +95,7 @@ const HEAD = { globall: 'goals', kickball: 'hr', dribblehoops: 'tpm', packing: '
 const MIN = { goals: 0.22, shots: 1.6, assists: 0.25, saves: 2, tackles: 99, h: 1.3, hr: 0.25, rbi: 0.6, so: 0.55, k: 3, pts: 7, tpm: 1, reb: 4.5, ast: 3, stl: 1.5, takedowns: 0.5, escapes: 0.8 };
 const rng = (seed) => { let x = seed >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; };
 export function propsOf(sport, p, who = {}, o = {}) {
+  if (!HEAD[sport]) return []; // (a sport without props yet: Grid Iron's, docs/GRIDIRON.md)
   const win = [p, 1 - p], out = [], R = rng((o.seed ?? 1) * 2654435761 + 97), ids = who.clubs || who.teams || [0, 1], season = o.season || null;
   // (a count nobody can set a fair line on, where even the best line is too long or too short both ways, is not a prop)
   const add = (x) => { const L = lineFor(x.stat, x.mean); if (L.over < 0.27 || L.over > 0.7) return false; /* (with the margin on, both sides stay on the ladder) */ out.push({ ...x, ...L }); return true; };

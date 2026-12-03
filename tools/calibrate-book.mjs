@@ -1,18 +1,20 @@
 // The Book's calibration (docs/BOOK.md, BK-1): how often the first side (the home side) wins a team game played at
 // strengths [s, −s], over random pairings of the league's sides, for s from −1 to 1. run.js plays a side priced at p at
 // the strength this table gives for p, so a price means what it says. Writes js/content/calibration.js.
-//   node tools/calibrate-book.mjs [games a point, default 600] [sports, default globall,kickball,dribblehoops]
+//   node tools/calibrate-book.mjs [games a point, default 600] [sports, default globall,kickball,dribblehoops,gridiron]
 import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import * as G from '../js/sport/globall.js';
 import * as KB from '../js/sport/kickball.js';
 import * as DH from '../js/sport/dribblehoops.js';
+import * as GI from '../js/sport/gridiron.js';
 import * as P from '../js/sport/packing.js';
 import { CLUBS } from '../js/content/clubs.js';
 import { TEAMS } from '../js/content/teams.js';
 import { HOOPS } from '../js/content/hoopteams.js';
+import { GRID } from '../js/content/gridteams.js';
 
-const N = Number(process.argv[2] || 600), want = (process.argv[3] || 'globall,kickball,dribblehoops').split(',');
-const SIM = { packing: [2, (sd, s) => P.simulate(sd, s)], globall: [CLUBS.length, (sd, s) => G.simulate(sd, s, null)], kickball: [TEAMS.length, (sd, s, t) => KB.simulate(sd, s, t)], dribblehoops: [HOOPS.length, (sd, s, t) => DH.simulate(sd, s, t, true)] };
+const N = Number(process.argv[2] || 600), want = (process.argv[3] || 'globall,kickball,dribblehoops,gridiron').split(',');
+const SIM = { packing: [2, (sd, s) => P.simulate(sd, s)], globall: [CLUBS.length, (sd, s) => G.simulate(sd, s, null)], kickball: [TEAMS.length, (sd, s, t) => KB.simulate(sd, s, t)], dribblehoops: [HOOPS.length, (sd, s, t) => DH.simulate(sd, s, t, true)] , gridiron: [GRID.length, (sd, s, t) => GI.simulate(sd, s, t, true)] };
 const file = new URL('../js/content/calibration.js', import.meta.url), had = {};
 if (existsSync(file)) { const m = readFileSync(file, 'utf8').match(/CALIBRATION = (\{[\s\S]*\});/); if (m) Object.assign(had, JSON.parse(m[1])); }
 const S = Array.from({ length: 21 }, (_, i) => Math.round((i / 10 - 1) * 10) / 10);

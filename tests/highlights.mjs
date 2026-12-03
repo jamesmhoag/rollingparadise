@@ -5,6 +5,7 @@ import * as P from '../js/sport/packing.js';
 import * as G from '../js/sport/globall.js';
 import * as KB from '../js/sport/kickball.js';
 import * as DH from '../js/sport/dribblehoops.js';
+import * as GI from '../js/sport/gridiron.js';
 import * as FC from '../js/sport/fastcar.js';
 import * as FB from '../js/sport/fastcar-broadcast.js';
 import * as BR from '../js/sport/beastrace.js';
@@ -20,10 +21,11 @@ const SHOWS = {
   globall: (s) => G.broadcast(G.script(s, two('c'))),
   kickball: (s) => KB.broadcast(KB.script(s, two('k'))),
   dribblehoops: (s) => DH.broadcast(DH.script(s, two('d'))),
+  gridiron: (s) => GI.broadcast(GI.script(s, two('g'))),
   fastcar: (s) => FB.raceShow(FC.script(s, DRIVERS.map((d) => d.aggr))),
   beast: (s) => { const c = BR.card(s); return BB.raceShow(BR.script(s, BR.runnersOf(c), c)); },
 };
-const SEEDS = { packing: [3, 4, 5, 8, 11, 14, 21], globall: [3, 5, 8, 13], kickball: [3, 5, 8, 13], dribblehoops: [3, 5, 8], fastcar: [5], beast: [3, 5, 8] };
+const SEEDS = { packing: [3, 4, 5, 8, 11, 14, 21], globall: [3, 5, 8, 13], kickball: [3, 5, 8, 13], dribblehoops: [3, 5, 8], gridiron: [3, 5, 8], fastcar: [5], beast: [3, 5, 8] };
 
 // HL-2: each sport's key moments, marked from the game as it was played: each a known kind, the lead-up before the key
 // instant before the end, all inside the broadcast; every game has its last word (a decider) and its labels have words
@@ -59,7 +61,7 @@ for (const sp of HL.SPORTS) for (const s of SEEDS[sp]) {
   ok(ms.filter((m) => HL.isScoring(m) && m.w >= 5).every((m) => inReel.has(m)) || mr.secs > HL.MATCH_SECS * 0.9, `HL-10 ${sp} ${s}: the big scoring plays all in`);
   ok(ms.filter(HL.isScoring).length === 0 || mr.clips.some((c) => c.slow), `HL-10 ${sp} ${s}: a scoring play slowed`);
 }
-const WANT = { packing: ['takedown', 'slamEscape'], globall: ['goal', 'corner', 'steal', 'celebrate'], kickball: ['dinger', 'score', 'dp', 'k'], dribblehoops: ['dunk', 'three', 'steal', 'break', 'last'], fastcar: ['pass', 'lead', 'flag'], beast: ['pass', 'wire'] };
+const WANT = { packing: ['takedown', 'slamEscape'], globall: ['goal', 'corner', 'steal', 'celebrate'], kickball: ['dinger', 'score', 'dp', 'k'], dribblehoops: ['dunk', 'three', 'steal', 'break', 'last'], gridiron: ['td', 'winner'], fastcar: ['pass', 'lead', 'flag'], beast: ['pass', 'wire'] };
 for (const [sp, ks] of Object.entries(WANT)) for (const k of ks) ok(seen[sp]?.has(k), `HL-2 ${sp}: ${k} is marked in the games played`);
 ok(stories.packing.has('comeback') && stories.packing.has('battle'), 'HL-4 Prize Packing tells a comeback and a battle');
 ok(stories.beast.has('comeback'), 'HL-4 Beast Racing tells a comeback');

@@ -15,7 +15,7 @@ import { orderAt as brOrderAt } from './beastrace-broadcast.js';
 import { inBox, phaseLen } from './globall.js';
 import { periodSecs } from './dribblehoops.js';
 
-export const SPORTS = ['packing', 'fastcar', 'globall', 'kickball', 'beast', 'dribblehoops'];
+export const SPORTS = ['packing', 'fastcar', 'globall', 'kickball', 'beast', 'dribblehoops', 'gridiron'];
 export const RACES = new Set(['fastcar', 'beast']);
 
 // Each sport's key moments (docs/HIGHLIGHTS.md, HL-2): kind → its weight (what it does to a game), and whether it is a
@@ -27,6 +27,7 @@ export const KINDS = {
   globall: { goal: 5, header: 5, corner: 2, freekick: 2.5, card: 2.5, miss: 2, steal: 1, last: 3, shootout: 5, celebrate: 2 },
   kickball: { dinger: 5, score: 3, dp: 4, k: 1.5, last: 4 },
   dribblehoops: { dunk: 3, three: 2.5, steal: 2, break: 2.5, block: 2, winner: 6, last: 4 },
+  gridiron: { td: 5, pick: 4, fumble: 3, sack: 2, fg: 2.5, big: 2.5, stop: 2.5, winner: 6 },
 };
 export const DECIDERS = new Set(['pin', 'sub', 'flag', 'wire', 'last', 'shootout', 'winner']);
 
@@ -225,7 +226,30 @@ function beast(show) {
   return out;
 }
 
-const BY = { packing, globall, kickball, dribblehoops, fastcar, beast };
+// Grid Iron (docs/GRIDIRON.md): touchdowns, takeaways, sacks, long field goals, big plays, a stop on downs; the score
+// that put the winner ahead for good is the game winner
+function gridiron(bc) {
+  const B = bc.beats, out = [], m = bc.match, isPlay = (b) => !!b.e && (b.kind === b.e.act || b.kind === 'line');
+  let go = null, prev = [0, 0];
+  B.forEach((b, i) => {
+    const e = b.e; if (!e || b.kind !== e.act || b.rp) return;
+    const t0 = playStart(B, i, isPlay, 4), ta = b.t + b.dur * 0.3, tk = b.t + b.dur * 0.85, t1 = endOf(b) + 1, score = (B[i + 1]?.score || b.score).slice(), d = 1 - e.off;
+    if (e.td) out.push(mk('gridiron', 'td', { side: e.pick6 ? d : e.act === 'kick' ? e.rec : e.act === 'punt' ? d : e.off, t0, ta, tk, t1, score, tags: e.pick6 ? ['pick6'] : [], w: 5 + (e.yds >= 30 ? 1 : 0) }));
+    else if (e.res === 'int') out.push(mk('gridiron', 'pick', { side: d, t0, ta, tk, t1, score }));
+    else if (e.res === 'fum' && e.lost) out.push(mk('gridiron', 'fumble', { side: d, t0, ta, tk, t1, score }));
+    else if (e.res === 'sack') out.push(mk('gridiron', 'sack', { side: d, t0, ta, tk, t1, score }));
+    else if (e.act === 'fg' && e.kind === 'fg' && e.good && e.dist >= 45) out.push(mk('gridiron', 'fg', { side: e.off, t0, ta, tk, t1, score }));
+    else if (e.downs) out.push(mk('gridiron', 'stop', { side: d, t0, ta, tk, t1, score }));
+    else if (e.act === 'snap' && e.yds >= 25) out.push(mk('gridiron', 'big', { side: e.off, t0, ta, tk, t1, score }));
+    const s = b.e.score || score, w = m.winner;
+    if (s[w] > s[1 - w] && prev[w] <= prev[1 - w]) go = { i, t0, ta, tk, t1, s: s.slice() };
+    prev = s;
+  });
+  if (go) { const at = out.find((x) => Math.abs(x.tk - go.tk) < 1e-6); out.push(mk('gridiron', 'winner', { side: m.winner, t0: go.t0, ta: go.ta, tk: go.tk, t1: go.t1 + 1, score: go.s, tags: ['decider', ...(at?.tags || [])] })); if (at) at.w = 0; }
+  return out.filter((x) => x.w > 0).sort((a, c) => a.tk - c.tk);
+}
+
+const BY = { packing, globall, kickball, dribblehoops, gridiron, fastcar, beast };
 // A game's key moments, in the order they happened. show: the sport's broadcast (sport/<sport>.js broadcast(), or a
 // race's raceShow()).
 export function momentsOf(sport, show) { const f = BY[sport]; return f ? f(show).map((x) => ({ ...x, id: `${x.kind}@${Math.round(x.tk * 10)}` })).sort((a, c) => a.tk - c.tk) : []; }
@@ -235,7 +259,7 @@ export function momentsOf(sport, show) { const f = BY[sport]; return f ? f(show)
 // `rout` or more), or a 'battle' (anything closer). A race: the winner came from `from`th or further back (a
 // comeback), led `share` of the way and won clear (dominant), or a battle (a photo, or the lead changing hands).
 export const STORY = {
-  packing: { come: 4, rout: 8 }, globall: { come: 2, rout: 3 }, kickball: { come: 3, rout: 6 }, dribblehoops: { come: 10, rout: 16 },
+  packing: { come: 4, rout: 8 }, globall: { come: 2, rout: 3 }, kickball: { come: 3, rout: 6 }, dribblehoops: { come: 10, rout: 16 }, gridiron: { come: 10, rout: 17 },
   fastcar: { from: 5, share: 0.7 }, beast: { from: 5, share: 0.7 },
 };
 export function storyOf(sport, show, moments = momentsOf(sport, show)) {
@@ -290,7 +314,7 @@ export function recapOf(sport, show, budget = RECAP_SECS, moments = momentsOf(sp
 // pin, a submission, a lead change, the flag, the wire, any decider) then again slowed. Plays that run into each other
 // are one stretch. Inside `budget` seconds.
 export const MATCH_SECS = 150, MATCH_GAP = 0.8, MATCH_SLOW = 6;
-export const SCORING = { packing: ['slam', 'pin', 'sub'], fastcar: ['lead', 'flag', 'crash'], beast: ['lead', 'wire'], globall: ['goal', 'header', 'shootout'], kickball: ['dinger'], dribblehoops: ['dunk', 'three', 'winner'] };
+export const SCORING = { packing: ['slam', 'pin', 'sub'], fastcar: ['lead', 'flag', 'crash'], beast: ['lead', 'wire'], globall: ['goal', 'header', 'shootout'], kickball: ['dinger'], dribblehoops: ['dunk', 'three', 'winner'] , gridiron: ['td', 'fg', 'winner'] };
 export const isScoring = (m) => SCORING[m.sport]?.includes(m.kind) || m.tags.includes('decider') || m.tags.includes('walkoff') || m.tags.includes('grandslam') || (m.kind === 'score' && (m.runs >= 2 || m.tags.includes('lead')));
 // The slowed stretches: the biggest scoring plays (the decider first), MATCH_SLOW of them at most
 export function matchReelOf(sport, show, moments = momentsOf(sport, show), budget = MATCH_SECS) {

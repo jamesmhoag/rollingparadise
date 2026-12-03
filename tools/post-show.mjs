@@ -4,6 +4,7 @@ import * as P from '../js/sport/packing.js';
 import * as G from '../js/sport/globall.js';
 import * as KB from '../js/sport/kickball.js';
 import * as DH from '../js/sport/dribblehoops.js';
+import * as GI from '../js/sport/gridiron.js';
 import * as FC from '../js/sport/fastcar.js';
 import * as BR from '../js/sport/beastrace.js';
 import { DRIVERS } from '../js/content/drivers.js';
@@ -18,6 +19,7 @@ const EVS = {
   globall: (s) => { const f = two(); return { field: f, match: lean('globall', G.script(s, f)) }; },
   kickball: (s) => { const f = two(); return { field: f, match: lean('kickball', KB.script(s, f)) }; },
   dribblehoops: (s) => { const f = two(); return { field: f, match: lean('dribblehoops', DH.script(s, f, true)) }; },
+  gridiron: (s) => { const f = two(); return { field: f, match: lean('gridiron', GI.script(s, f, true)) }; },
   fastcar: (s) => ({ field: DRIVERS.map((d, i) => ({ name: d.name, driver: i, p: 1 / DRIVERS.length })), match: { kind: 'fastcar', ...FC.script(s, DRIVERS.map((d) => d.aggr)) } }),
   beast: (s) => { const M = BR.meet(s), field = M.races.flatMap((c, race) => c.runners.map((r, k) => ({ name: BEASTS[r.beast].name, kind: BEASTS[r.beast].kind, beast: r.beast, num: k + 1, race, at: k, jockey: r.jockey, record: [0, 0, 0, 0], form: 0, mk: { win: { label: '2-1', p: 0.1 }, place: { label: '1-1' }, show: { label: '1-2' } } })));
     const races = M.races.map((c, k) => BR.script((s ^ Math.imul(k + 1, 0x632be5ab)) >>> 0, BR.runnersOf(c), c)), last = M.races.length - 1, bets = [{ pick: field.findIndex((x) => x.race === last), market: 'win' }];

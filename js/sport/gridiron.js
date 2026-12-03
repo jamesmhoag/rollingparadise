@@ -1,0 +1,529 @@
+// Grid Iron: the Sports Book's American football, played out for its TV. Pure logic, no DOM (docs/GRIDIRON.md).
+//
+// Eleven a side, four quarters of 15:00. The heart of it is the faceoff every Sports Book game has, twice a snap. The
+// call: the offence's play (inside run, outside run, quick pass, deep pass, screen, play action) against the defence's
+// (stack the box, zone, man, blitz, prevent), each leaning the play one way or the other (READ). Then the play is run
+// as a chain of one-on-ones (the line against the rush, the runner against each man who reaches him, the route against
+// the cover, the throw, the catch, the ball against whoever is ripping at it), each a roll of the two players' numbers,
+// the read, the sides' strengths and their legs. Every yard is the sum of those.
+//   Everything is kept in yards. The ball's spot is `yl`, yards from the side with the ball's own goal line (0 … 100);
+// across the field `w` runs from the far sideline (0, the visitors') to the near one (53⅓, the home side's). Where a
+// side attacks in a quarter is dirOf(): the picture turns a side's yards into the field's.
+// simulate() plays a game from a seed; script() is the game a bet watches; broadcast() lays a game out as timed beats.
+import { GRID, OFFENCE, DEFENCE, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../content/gridteams.js';
+import { TUNING } from '../content/tuning.js';
+import { ANIMALS } from '../content/packers.js';
+import { clamp, RNG } from '../util.js';
+import { adReel, teamBets, signOff } from './teamgame.js';
+import { CALIBRATION } from '../content/calibration.js';
+
+const G = () => TUNING.gridiron;
+export const LEN = 100, WID = 160 / 3, END = 10, HASH = [23.58, 29.75], MID = WID / 2;
+export const PLAYS = ['in', 'out', 'quick', 'deep', 'screen', 'pa'], DEFS = ['box', 'zone', 'man', 'blitz', 'prevent'];
+export const RUNS = new Set(['in', 'out']);
+// GR-5 the read: how each offensive play goes against each defence (+: the offence's way), times the tuner's read weight
+export const READ = {
+  in: { box: -0.25, zone: 0.05, man: 0.05, blitz: -0.05, prevent: 0.25 },
+  out: { box: -0.12, zone: 0, man: 0.08, blitz: 0.1, prevent: 0.2 },
+  quick: { box: 0.1, zone: -0.05, man: -0.05, blitz: 0.2, prevent: 0.15 },
+  deep: { box: 0.2, zone: -0.1, man: 0, blitz: 0, prevent: -0.3 },
+  screen: { box: -0.05, zone: -0.1, man: 0.05, blitz: 0.3, prevent: 0.05 },
+  pa: { box: 0.3, zone: -0.1, man: 0, blitz: -0.15, prevent: -0.15 },
+};
+export const PENALTIES = { false: { yds: -5, on: 'o', pre: true }, offside: { yds: 5, on: 'd', pre: true }, delay: { yds: -5, on: 'o', pre: true }, hold: { yds: -10, on: 'o' },
+  dhold: { yds: 5, on: 'd', first: true }, dpi: { yds: 0, on: 'd', first: true, spot: true }, rough: { yds: 15, on: 'd', first: true }, mask: { yds: 15, on: 'd', first: true } };
+export const playerOf = (teamIx, i) => GRID[teamIx % GRID.length].squad[i];
+// where a side attacks: toward the right-hand goal (+1) or the left (−1). The sides change ends each quarter.
+export const dirOf = (team, q) => ((team === 0) === (q % 2 === 1) ? 1 : -1);
+// a side's yard line on the field: the field's x (0: the left goal line, 100: the right)
+export const fieldX = (team, q, yl) => (dirOf(team, q) > 0 ? yl : LEN - yl);
+// a yard line as football says it: own 25, the 50, their 30 (side: whose half)
+export const spotName = (yl) => { const y = Math.round(yl); return y === 50 ? { n: 50, own: null } : y < 50 ? { n: y, own: true } : { n: 100 - y, own: false }; };
+export const quarterSecs = (q) => (q <= 4 ? G().quarterMins : G().otMins) * 60;
+const hashOf = (w) => clamp(w, HASH[0], WID - HASH[0]);
+
+// One game from a seed. s: both sides' strengths (−1 … 1); teams: their indexes in GRID (the first is at home).
+// → { seed, s, teams, ev, score, lines (points by quarter), winner, periods, stats (each side's), players (each side's
+// lines, by squad place) }. Each event: { act, q, t (seconds into the quarter at its start), dt (game clock it ran), rt
+// (seconds it takes, as it is seen), off (the side with the ball, or kicking), down, togo, yl, score (after), tos (both
+// sides' timeouts left), spot, next (the ball's spot and whose it is after) } and by act:
+//   'toss' (call, won, defer, rec); 'kick' (kind 'kick' | 'onside' | 'free', rec, land, res 'ret' | 'tb' | 'short' |
+//   'oob' | 'onside', ret: the return path, who, by, td, fum); 'snap' (o, d, form, res, yds, car, path, thr, moves, tk,
+//   sack, pen, first, td, try; def: the defence's call, d: where the play ended, in yards past the line); 'punt' (land, res 'ret' | 'fc' | 'tb' | 'oob' | 'block' | 'muff' | 'down', ret, who,
+//   by); 'fg' (dist, good, kind 'fg' | 'pat', blocked); 'to' (team, why); 'warn'; 'flag' (a pre-snap penalty: pen);
+//   'period' and 'end'.
+export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
+  const T = G(), rng = new RNG(seed >>> 0), ev = [], TM = teams.map((i) => GRID[i % GRID.length]);
+  const score = [0, 0], lines = [[], []], tos = [T.timeouts, T.timeouts];
+  const wind = TM.map((tm) => tm.squad.map(() => 1)), mood = [0, 0]; // (legs; frustration, 0 … 1)
+  const ST = [0, 1].map(() => ({ plays: 0, yds: 0, pass: 0, rush: 0, first: 0, third: 0, thirdAtt: 0, fourth: 0, fourthAtt: 0, to: 0, sacks: 0, pen: 0, penYds: 0, top: 0, punts: 0, fg: 0, fga: 0, td: 0 }));
+  const PL = TM.map((tm) => tm.squad.map(() => ({ att: 0, cmp: 0, pyd: 0, ptd: 0, int: 0, car: 0, ryd: 0, rtd: 0, rec: 0, tgt: 0, cyd: 0, ctd: 0, tkl: 0, sk: 0, pick: 0, ff: 0, fgm: 0, fga: 0, xp: 0 })));
+  let q = 1, t = 0, off = 0, yl = 25, down = 1, togo = 10, w = MID, running = false, warned = false, hurry = false, otPoss = [0, 0], over = false, lastScore = -1;
+  const pl = (k, i) => TM[k].squad[i], legs = (k, i) => wind[k][i];
+  const edge = (k) => T.edge * s[k];
+  const left = () => quarterSecs(q) - t, half = () => (q <= 2 ? 1 : q <= 4 ? 2 : 3), lead = (k) => score[k] - score[1 - k];
+  const late = (k, secs) => (q === 4 || q === 2) && left() <= secs;
+  const push = (act, o = {}) => { const e = { act, q, t, dt: 0, rt: 0, off, down, togo, yl, w, ...o }; ev.push(e); return e; };
+  const fin = (e) => { e.score = score.slice(); e.tos = tos.slice(); e.spot = yl; e.next = off; e.nw = w; e.down1 = down; e.togo1 = togo; return e; };
+  const points = (k, n) => { score[k] += n; lines[k][q - 1] = (lines[k][q - 1] || 0) + n; lastScore = k; };
+  const tire = (k, idx, amt) => { for (const i of idx) wind[k][i] = Math.max(0.35, wind[k][i] - amt / (0.6 + 0.8 * pl(k, i).stam)); };
+  const rest = (amt) => { for (const k of [0, 1]) wind[k] = wind[k].map((x) => Math.min(1, x + amt)); };
+  // a one-on-one: a's number against b's, the read and the sides' strengths and legs → whether a wins
+  const duel = (base, a, b, ka, ia, kb, ib, rd = 0) => rng.chance(clamp(base + T.skill * (a - b) + rd + edge(ka) - edge(kb) + T.legs * (legs(ka, ia) - legs(kb, ib)) - T.mood * (mood[ka] - mood[kb]) * 0.5, 0.03, 0.97));
+  // ---- the clock ----
+  // a play's game time; then, if the clock is still running, the time to the next snap (the play clock's use: a huddle,
+  // no huddle, or bleeding it)
+  const runoff = () => (hurry ? T.hurrySecs : T.huddleSecs) + rng.next() * T.snapSpread;
+  const tick = (secs) => {
+    const before = left(); t = Math.min(quarterSecs(q), t + secs); ST[off].top += Math.min(secs, before);
+    if (!warned && (q === 2 || q === 4) && before > 120 && left() <= 120) { t = quarterSecs(q) - 120; warned = 'due'; }
+  };
+  const between = () => { if (running && left() > 0 && warned !== 'due') tick(runoff()); if (warned === 'due') { warned = true; running = false; push('warn', { dt: 0, rt: 0 }); fin(ev.at(-1)); } };
+  // ---- possession ----
+  const turnover = (spotForNew, nw = w) => { off = 1 - off; yl = clamp(Math.round(spotForNew), 1, 99); down = 1; togo = Math.min(10, 100 - yl); w = hashOf(nw); running = false; hurry = false; if (q >= 5) otPoss[off]++; };
+  const firstDown = () => { down = 1; togo = Math.min(10, 100 - yl); };
+  // ---- the calls (GR-3, GR-4) ----
+  const offCall = () => {
+    const tm = TM[off], behind = lead(off) < 0, mins = left() / 60, hurryNow = behind && (q === 4 || q >= 5) && mins < 4 || (q === 2 && mins < 2 && yl < 80);
+    const wts = { in: 1.1, out: 0.75, quick: 1, deep: 0.32, screen: 0.3, pa: 0.4 }, run = tm.run * 2;
+    wts.in *= run; wts.out *= run; wts.pa *= 0.6 + run * 0.4;
+    if (down === 3 || down === 4) { if (togo >= 7) { wts.in *= 0.15; wts.out *= 0.2; wts.deep *= 1.8; wts.quick *= 1.2; wts.pa *= 0.4; } else if (togo <= 2) { wts.in *= 2.4; wts.out *= 1.2; wts.deep *= 0.4; wts.screen *= 0.3; } }
+    if (down === 1) { wts.pa *= 1.6; wts.in *= 1.1; }
+    if (down === 2 && togo >= 8) { wts.quick *= 1.4; wts.screen *= 1.4; }
+    if (yl >= 92) { wts.deep *= 0.25; wts.in *= 1.4; }
+    if (yl <= 8) { wts.deep *= 0.3; wts.pa *= 0.3; wts.in *= 1.5; }
+    if (hurryNow) { wts.in *= 0.25; wts.out *= 0.5; wts.deep *= 1.6; wts.quick *= 1.6; wts.pa *= 0.4; }
+    if (lead(off) > 0 && (q === 4) && mins < 5) { wts.in *= 2.2; wts.out *= 1.5; wts.deep *= 0.3; }
+    return rng.weighted(PLAYS, (p) => wts[p] * (T[`w_${p}`] ?? 1));
+  };
+  const defCall = () => {
+    const tm = TM[1 - off], mins = left() / 60;
+    const wts = { box: 0.8, zone: 1.3, man: 1, blitz: 0.4 + tm.blitz, prevent: 0.15 };
+    if ((down === 3 || down === 4) && togo >= 7) { wts.box *= 0.2; wts.zone *= 1.3; wts.blitz *= 1.3; wts.prevent *= 1.5; }
+    if (togo <= 2) { wts.box *= 3; wts.prevent *= 0.1; }
+    if (down === 1) wts.box *= 1.3;
+    if (lead(1 - off) > 0 && (q === 4 || q === 2) && mins < 2) { wts.prevent *= 8; wts.blitz *= 0.3; }
+    return rng.weighted(DEFS, (d) => wts[d] * (T[`d_${d}`] ?? 1));
+  };
+  // ---- the play (GR-6) ----
+  const D = 11; // (the defence's first place in a squad)
+  const at = (d, ww) => [Math.round(d * 10) / 10, Math.round(clamp(ww, -1, WID + 1) * 10) / 10];
+  // the runner from (d0, w0) at tt0 against the defenders the play brings to him; → { path, moves, end d, w, tt, res, tk }
+  const runOn = (k, car, d0, w0, tt0, rd, line, inside = true, lead = 0) => {
+    const dk = 1 - k, path = [[tt0, ...at(d0, w0)]], moves = [];
+    const sp = 6.4 + 2.6 * pl(k, car).spd * legs(k, car), side = w0 > MID ? 1 : -1;
+    let d = d0, ww = w0, tt = tt0, goal = 100 - yl;
+    const go = (nd, nw2) => { tt += Math.hypot(nd - d, nw2 - ww) / sp; d = nd; ww = clamp(nw2, 0.5, WID - 0.5); path.push([Math.round(tt * 100) / 100, ...at(d, ww)]); };
+    // who comes to him, in turn: the line's man (from where the play broke it), the backers, the safeties, the corners
+    const lvl = [line, ...(inside ? [16, 15, 17] : [side > 0 ? 17 : 15, 16]), ...(inside ? [21, 20] : [21]), rng.chance(0.5) ? 18 : 19, 20].filter((x, i, a) => x != null && a.indexOf(x) === i);
+    const depth = [0, 2, 3.5, 5.5, 8, 11, 15, 20];
+    for (let n = 0; n < lvl.length; n++) {
+      const lv = n + (line == null ? 1 : 0), by = lvl[n], reach = d0 + lead + depth[Math.min(lv, depth.length - 1)] + rng.next() * (lv ? 3 : 1.5) + (lv > 1 ? rng.next() * lv * 1.6 : 0);
+      if (reach >= goal) break;
+      go(reach, ww + (rng.next() - 0.5) * (inside ? 2 : 4));
+      if (!inside && rng.chance(T.oobRun * (lv >= 1 ? 1 : 0.3))) { go(d + 1 + rng.next() * 2, ww > MID ? WID + 0.3 : -0.3); return { path, moves, d, w: ww, tt, res: 'oob', tk: by }; }
+      // the runner's move against the tackle (GR-6): juke, spin, stiff arm, run him over; or he is brought down
+      const P = pl(k, car), mv = rng.weighted(['juke', 'spin', 'stiff', 'truck'], (m) => (m === 'juke' ? P.agi : m === 'spin' ? P.agi * 0.5 : m === 'stiff' ? P.str * 0.7 : P.str * 0.6));
+      const mine = mv === 'juke' || mv === 'spin' ? P.agi : P.str, tk = pl(dk, by).tkl;
+      const broke = duel(T.breakBase - lv * 0.02, mine, tk, k, car, dk, by, rd);
+      tire(k, [car], 0.03); tire(dk, [by], 0.02);
+      // a fumble on the hit (GR-9): the ball knocked loose before he is down
+      if (rng.chance(T.fumble * (1.6 - P.hands) * (0.6 + pl(dk, by).str * 0.8) * (broke ? 0.4 : 1))) { moves.push({ tt: Math.round(tt * 100) / 100, kind: 'strip', by }); return { path, moves, d, w: ww, tt, res: 'fum', tk: by }; }
+      if (broke) { moves.push({ tt: Math.round(tt * 100) / 100, kind: mv, by }); if (mv === 'juke' || mv === 'spin') ww += (rng.chance(0.5) ? 1 : -1) * (2 + rng.next() * 2); continue; }
+      const fall = 0.3 + rng.next() * (0.8 + P.str * 1.8) - pl(dk, by).str * 0.6;
+      go(d + Math.max(-0.5, fall), ww); moves.push({ tt: Math.round(tt * 100) / 100, kind: 'tackle', by }); return { path, moves, d, w: ww, tt, res: 'tackle', tk: by };
+    }
+    // nobody left in front of him: a race with the pursuit (the quickest defender's speed against his)
+    const chaser = [18, 19, 20, 21, 15, 17].reduce((a, i) => (pl(dk, i).spd * legs(dk, i) > pl(dk, a).spd * legs(dk, a) ? i : a), 18), gap = pl(k, car).spd * legs(k, car) - pl(dk, chaser).spd * legs(dk, chaser);
+    const more = rng.chance(clamp(T.outrun + gap * 1.2 + edge(k), 0.05, 0.9)) ? goal - d + 1 : 4 + rng.next() * 18;
+    if (d + more >= goal) { go(goal + 0.8, ww + (rng.next() - 0.5) * 5); moves.push({ tt: Math.round(tt * 100) / 100, kind: 'outrun', by: chaser }); return { path, moves, d, w: ww, tt, res: 'td', tk: -1 }; }
+    go(d + more, ww + (rng.next() - 0.5) * 6); moves.push({ tt: Math.round(tt * 100) / 100, kind: 'tackle', by: chaser }); return { path, moves, d, w: ww, tt, res: 'tackle', tk: chaser };
+  };
+  // a run: the handoff, the line's block for the hole, the runner from there
+  const runPlay = (o, rd, form) => {
+    const k = off, dk = 1 - k, inside = o === 'in', side = rng.chance(0.5) ? 1 : -1, car = RB;
+    const hole = w + side * (inside ? 1.5 + rng.next() * 2.5 : 8 + rng.next() * 5), line = inside ? (side > 0 ? 13 : 12) : side > 0 ? 14 : 11;
+    const blocker = inside ? (side > 0 ? 9 : 7) : side > 0 ? 10 : 6, held = duel(T.blockRun, pl(k, blocker).blk + pl(k, blocker).str * 0.3, pl(dk, line).str * 0.6 + pl(dk, line).rush * 0.5, k, blocker, dk, line, rd);
+    tire(k, [6, 7, 8, 9, 10], 0.012); tire(dk, [11, 12, 13, 14], 0.012);
+    const hand = form === 'gun' ? 0.55 : 0.75, d0 = held ? 0 : -0.4 - rng.next() * 1.6, start = [-(form === 'gun' ? 5 : 7), w];
+    const r = runOn(k, car, d0, hole, hand + (held ? 0.9 : 0.6) + (inside ? 0 : 0.4), rd + (held ? 0.08 : -0.15), held ? null : line, inside);
+    r.path.unshift([0, ...at(start[0], start[1])], [hand, ...at(start[0] + 2, w + side * 0.5)]);
+    return { kind: 'run', car, hand, ...r };
+  };
+  // a pass: the drop, the rush against the protection, who is open, the throw, the catch, the run after it
+  const passPlay = (o, dc, rd, form) => {
+    const k = off, dk = 1 - k, qbP = pl(k, QB), blitz = dc === 'blitz';
+    const drop = Math.max(form === 'gun' ? -6 : o === 'quick' ? -5 : -7, -yl + 1.5), throwAt = { quick: 1.25, deep: 2.7, screen: 1.0, pa: 2.9 }[o] + rng.next() * 0.4;
+    // the rush (GR-6): the time the line holds, by its blocks against the four (five on a blitz) coming
+    const rushers = blitz ? [11, 12, 13, 14, rng.chance(0.5) ? 15 : 17] : [11, 12, 13, 14];
+    const holdLine = [6, 7, 8, 9, 10].reduce((a, i) => a + pl(k, i).blk * legs(k, i), 0) / 5, rushPow = rushers.reduce((a, i) => a + pl(dk, i).rush * legs(dk, i), 0) / 4.2;
+    const pocket = clamp(T.pocket + T.pocketSkill * (holdLine - rushPow) + (blitz ? -T.blitzFast : 0) + edge(k) - edge(dk) + rd * 2 + (rng.next() - 0.5) * T.pocketSpread, 0.7, 6);
+    tire(k, [6, 7, 8, 9, 10], 0.012); tire(dk, rushers, 0.016);
+    const path = [[0, ...at(form === 'gun' ? -5 : -1, w)], [0.9, ...at(drop, w)]], qbMoves = [];
+    if (o === 'pa') path.splice(1, 0, [0.6, ...at(drop * 0.5, w + 1.5)]);
+    if (pocket < throwAt) { // the rush gets home first
+      const by = rng.pick(rushers), sp = pocket;
+      if (rng.chance(clamp(T.scramble * (qbP.agi + qbP.spd) / 1.2, 0.03, 0.6))) { // he escapes and runs
+        qbMoves.push({ tt: Math.round(sp * 100) / 100, kind: 'spin', by });
+        const r = runOn(k, QB, drop + 1, w + (rng.chance(0.5) ? 6 : -6), sp + 0.6, rd, null, false); r.path.unshift(...path); r.moves.unshift(...qbMoves);
+        return { kind: 'scramble', car: QB, ...r };
+      }
+      if (rng.chance(T.throwAway)) { path.push([sp + 0.3, ...at(drop + 0.5, w)]); return { kind: 'pass', car: QB, path, moves: [], d: drop, w, tt: sp + 0.4, res: 'inc', thr: { t: sp + 0.25, from: at(drop, w), to: at(drop + 12, w < MID ? -2 : WID + 2), air: 1, res: 'away' }, tk: -1, pressure: by }; }
+      const back = Math.max(drop - rng.next() * 2.5, -yl - 1.5 + rng.next() * 3); path.push([sp + 0.4, ...at(back, w + (rng.next() - 0.5) * 3)]);
+      const fum = rng.chance(T.sackFumble);
+      return { kind: 'sack', car: QB, path, moves: [{ tt: Math.round((sp + 0.4) * 100) / 100, kind: fum ? 'strip' : 'tackle', by }], d: back, w, tt: sp + 0.5, res: fum ? 'fum' : 'sack', tk: by };
+    }
+    // who is open: each target's separation from his man, by his route against the cover
+    const cover = { [WR1]: 18, [WR2]: 19, [WR3]: dc === 'man' ? 21 : 17, [TE]: 15, [RB]: 16 };
+    const tgts = o === 'screen' ? [RB] : o === 'quick' ? [WR1, WR2, WR3, TE, RB] : o === 'deep' ? [WR1, WR2, WR3, TE] : [WR1, WR2, TE, WR3];
+    const deep = o === 'deep' || o === 'pa', soft = dc === 'prevent' ? (deep ? -0.25 : 0.25) : dc === 'zone' ? 0.05 : blitz ? 0.15 : 0;
+    const sep = tgts.map((r) => { const R = pl(k, r), C = pl(dk, cover[r]); return { r, by: cover[r], v: T.sepSkill * ((R.spd + R.agi) / 2 * legs(k, r) - C.cov * legs(dk, cover[r])) + soft + rd + (rng.next() - 0.5) * T.sepSpread + edge(k) - edge(dk) }; });
+    const pick = sep.reduce((a, x) => (x.v + (x.r === RB ? -0.1 : 0) > a.v ? x : a), sep[0]), R = pl(k, pick.r);
+    const depth = o === 'screen' ? -1.5 + rng.next() * 2.5 : o === 'quick' ? 1.5 + rng.next() * 6 : o === 'deep' ? 16 + rng.next() * 26 : 9 + rng.next() * 15;
+    const land = Math.min(depth, 100 - yl + 8), tw = clamp(pick.r === WR1 ? 6 + rng.next() * 6 : pick.r === WR2 ? WID - 6 - rng.next() * 6 : w + (rng.next() - 0.5) * 18, 2, WID - 2);
+    const air = 0.25 + Math.abs(land - drop) / (17 + qbP.arm * 9), from = at(drop, w), to = at(land, tw), thr = { t: Math.round(throwAt * 100) / 100, from, to, air: Math.round(air * 100) / 100, tgt: pick.r, by: pick.by };
+    path.push([throwAt, ...from]);
+    // the throw and the catch (GR-6): on the money or off; caught, broken up, tipped, or picked
+    const acc = clamp(T.acc + T.accSkill * (qbP.acc * legs(k, QB) - 0.7) - (deep ? T.accDeep : 0) * (land / 30) + rd * 0.6, 0.15, 0.95);
+    if (rng.chance(T.tip * (o === 'quick' ? 1.4 : 1))) { thr.res = 'tip'; thr.by = rng.pick([11, 12, 13, 14]); const pickd = rng.chance(0.18); return { kind: 'pass', car: QB, path, moves: [], d: drop, w, tt: throwAt + 0.6, res: pickd ? 'int' : 'inc', thr: { ...thr, to: at(drop + 4, w), air: 0.6 }, tk: -1, picked: pickd ? thr.by : -1 }; }
+    const onMoney = rng.chance(acc), cvd = pick.v < 0;
+    const intP = clamp(T.intBase + (cvd ? T.intTight : 0) + (onMoney ? -T.intBase * 0.7 : T.intOff) + (deep ? T.intDeep : 0) + pl(dk, pick.by).hands * 0.03 - rd * 0.08, 0.003, 0.3);
+    if (rng.chance(intP)) { // picked off: the return
+      thr.res = 'int'; const r = runOn(dk, pick.by, 0, tw, throwAt + air, 0, null, false);
+      return { kind: 'pass', car: QB, path, moves: [], d: land, w: tw, tt: throwAt + air, res: 'int', thr, tk: -1, picked: pick.by, ret: r };
+    }
+    const catchP = clamp((onMoney ? T.catchOn : T.catchOff) + T.handsSkill * (R.hands - 0.7) + pick.v * 0.6, 0.05, 0.97);
+    tire(k, [pick.r], 0.02); tire(dk, [pick.by], 0.02);
+    if (!rng.chance(catchP)) {
+      // a defender in close enough to have interfered with the catch (GR-10: pass interference, drawn by the frustrated)
+      thr.res = cvd && rng.chance(0.5) ? 'pbu' : 'inc';
+      return { kind: 'pass', car: QB, path, moves: [], d: land, w: tw, tt: throwAt + air + 0.3, res: 'inc', thr, tk: -1, broke: thr.res === 'pbu' ? pick.by : -1, tgt: pick.r };
+    }
+    thr.res = 'catch';
+    const r = runOn(k, pick.r, land, tw, throwAt + air, rd + (o === 'screen' ? T.screenBlock : 0), o === 'screen' ? null : pick.by, false, o === 'screen' ? 1 + rng.next() * 3 : Math.max(0, pick.v) * T.sepYds);
+    r.path.unshift([0, ...at(-1, w)]); // (the receiver's own path from the snap is the route: the picture draws it, to where the ball meets him)
+    return { kind: 'pass', car: pick.r, path, rpath: r.path, moves: r.moves, d: r.d, w: r.w, tt: r.tt, res: r.res, thr, tk: r.tk, tgt: pick.r, caught: true };
+  };
+  // ---- the penalties (GR-10): who draws one, by his discipline, legs and the side's mood ----
+  const flagged = (side, base, idx) => { const i = rng.pick(idx), P = pl(side, i), p = base * (1.7 - P.disc) * (1 + T.tiredFlags * (1 - legs(side, i))) * (1 + T.moodFlags * mood[side]); return rng.chance(p) ? i : -1; };
+  // ---- the kicks ----
+  const fgChance = (dist, k) => { const K = pl(k, K_AT); return clamp(T.fgBase + T.fgLeg * (K.leg - 0.75) + T.fgAim * (K.aim - 0.75) - T.fgFall * Math.max(0, dist - 30) - T.fgFall2 * Math.max(0, dist - 48), 0.02, 0.995); };
+  const kickoff = (k, kind = 'kick', from = 35) => {
+    const rk = 1 - k, e = push('kick', { off: k, kind, rec: rk }); let res, land, ret = null, who = rng.chance(0.5) ? WR3 : 19, by = -1, td = false, fum = false, start, nw = MID;
+    if (kind === 'onside') {
+      const got = rng.chance(T.onside); land = 100 - from - 10 - rng.next() * 3; res = 'onside';
+      e.got = got; e.land = Math.round(land * 10) / 10; e.res = res; e.dt = 4; e.rt = 3.4; tick(4);
+      if (got) { off = k; yl = Math.round(100 - land); } else { off = rk; yl = Math.round(land); } down = 1; togo = 10; w = MID; running = false; return fin(e);
+    }
+    if (kind === 'free') { // after a safety: a punt from the 20 (GR-2b)
+      land = clamp(100 - from - (38 + pl(k, P_AT).leg * 14 + (rng.next() - 0.5) * 10), 5, 40); res = 'ret';
+    } else {
+      const K = pl(k, K_AT), aim = 100 - from - (52 + K.leg * 14 + (rng.next() - 0.5) * T.kickSpread); // (the receiving side's yard line where it comes down)
+      land = aim; res = aim < 0 ? 'tb' : aim > 20 ? 'short' : 'ret';
+      if (rng.chance(T.kickOob)) res = 'oob';
+    }
+    e.land = Math.round(land * 10) / 10;
+    if (res === 'tb') { start = from === 50 ? 20 : T.touchback; e.dt = 0; e.rt = 3.2; }
+    else if (res === 'short' || res === 'oob') { start = T.shortSpot; e.dt = 0; e.rt = 3.2; }
+    else { // returned (no fair catch in the landing zone): the returner against the coverage
+      const r = runOn(rk, who, 0, MID + (rng.next() - 0.5) * 12, 0, 0, null, true, 8 + rng.next() * 12);
+      // (the return's yards from where he caught it: runOn's d counts from the line it started on)
+      const gained = r.res === 'td' ? 100 - land : r.d; start = clamp(land + gained, 1, 99); ret = r.path.map(([tt, d, ww]) => [tt, Math.round((land + d) * 10) / 10, ww]); by = r.tk; td = r.res === 'td'; fum = r.res === 'fum'; nw = r.w;
+      e.dt = Math.round(3 + r.tt); e.rt = 3.4 + r.tt;
+      for (const m of r.moves) m.tt += 3.4; ret.forEach((p) => { p[0] = Math.round((p[0] + 3.4) * 100) / 100; }); e.moves = r.moves;
+    }
+    Object.assign(e, { res, ret, who, by, td, fum }); tick(e.dt);
+    off = rk; running = false;
+    if (td) { yl = 100; e.next = rk; points(rk, 6); ST[rk].td++; fin(e); return tryAfter(rk, e); }
+    start = Math.round(start); if (fum && rng.chance(0.55)) { off = k; yl = 100 - start; } else yl = start;
+    down = 1; togo = Math.min(10, 100 - yl); w = hashOf(nw); return fin(e);
+  };
+  // the try after a touchdown (GR-11): the kick from the 15, or one play from the 2
+  const tryAfter = (k, scored) => {
+    if (over) return scored;
+    const behind = -lead(k), lateGame = q >= 4 && left() < 600, chart = [2, 5, 9, 10, 12].includes(behind) && lateGame, goTwo = chart || rng.chance(T.twoBase * TM[k].aggr) || (q >= 5);
+    off = k; down = 1; togo = 2;
+    if (!goTwo || q >= 5) {
+      const good = rng.chance(fgChance(33, k) * (1 - T.blockKick)), e = push('fg', { kind: 'pat', off: k, yl: 85, dist: 33, good, rt: 3.6 });
+      if (good) points(k, 1); PL[k][K_AT].xp += good ? 1 : 0; fin(e);
+    } else {
+      yl = 98; const o = rng.chance(0.5) ? 'in' : 'quick', d = defCall(), rd = T.read * READ[o][d], e = push('snap', { o, def: d, try: true, form: o === 'in' ? 'under' : 'gun', yl: 98, down: 1, togo: 2 });
+      const r = RUNS.has(o) ? runPlay(o, rd, e.form) : passPlay(o, d, rd, e.form); Object.assign(e, r); e.rt = r.tt + 0.6;
+      e.good = r.res === 'td' || (r.res !== 'inc' && r.res !== 'int' && r.res !== 'fum' && r.res !== 'sack' && r.d >= 2);
+      if (e.good) points(k, 2); fin(e);
+    }
+    if (q >= 5 && otDone()) { over = true; return ev.at(-1); }
+    yl = 0; return kickoff(k);
+  };
+  // overtime (GR-19): after both sides have had the ball, the next score ends it; after any score, if both have had it
+  const otDone = () => q >= 5 && otPoss[0] >= 1 && otPoss[1] >= 1 && score[0] !== score[1];
+  // ---- a snap ----
+  const snap = () => {
+    // the timeouts (GR-18): the defence stopping the clock late, the offence saving time, or getting out of a bad call
+    const k = off, dk = 1 - k, mins = left() / 60, h2 = q === 2 || q === 4;
+    if (running && h2 && mins < 2.5 && tos[dk] > 0 && lead(dk) < 0 && lead(dk) >= -16 && rng.chance(T.toDefence)) { tos[dk]--; running = false; fin(push('to', { team: dk, why: 'clock' })); }
+    else if (running && h2 && mins < 0.9 && tos[k] > 0 && lead(k) <= 0 && rng.chance(T.toOffence)) { tos[k]--; running = false; fin(push('to', { team: k, why: 'clock' })); }
+    // kneel (GR-17): ahead, the clock able to run out before the other side gets it back
+    const canKneel = (q === 4 || q >= 5 || q === 2) && lead(k) > 0 && left() <= (5 - down) * 40 - tos[dk] * 40 + 2 && down <= 3;
+    if (canKneel || (q === 2 && lead(k) >= 0 && left() < 25 && yl < 60 && down <= 3 && running)) {
+      const e = push('snap', { o: 'kneel', def: 'zone', form: 'under', res: 'kneel', yds: -1, car: QB, path: [[0, ...at(-1, w)], [1, ...at(-1.5, w)]], rt: 1.6 });
+      yl -= 1; tick(2); running = true; down++; togo++; if (down > 4) { fin(e); turnover(100 - yl); return; } fin(e); return;
+    }
+    mood[0] *= T.moodFade; mood[1] *= T.moodFade;
+    hurry = (lead(k) < 0 && ((q === 4 && mins < 4) || (q >= 5))) || (q === 2 && mins < 2 && yl < 85);
+    // fourth down (GR-8)
+    if (down === 4) {
+      const dist = 100 - yl + 17, inRange = dist <= T.fgRange + pl(k, K_AT).leg * 8, behind = -lead(k), endGame = q >= 4 && mins < 3;
+      const goFor = (togo <= 2 && yl > 40 && rng.chance(T.goShort * (0.5 + TM[k].aggr))) || (endGame && behind > 0 && !(inRange && behind <= 3)) || (togo <= 1 && yl > 55 && rng.chance(0.5 + TM[k].aggr * 0.4));
+      if (!goFor && inRange) return fieldGoal(dist);
+      if (!goFor) return punt();
+      ST[k].fourthAtt++;
+    }
+    if (down === 3) ST[k].thirdAtt++;
+    // a flag before the snap (GR-10)
+    const pre = rng.chance(0.5) ? flagged(k, T.preFlag, [6, 7, 8, 9, 10, WR1, WR2, TE]) : flagged(dk, T.preFlag * 0.7, [11, 12, 13, 14, 15, 17]);
+    if (pre >= 0) {
+      const offFoul = pre < 11 && rng.chance(0.5) ? true : pre <= 10, kind = offFoul ? (rng.chance(0.12) ? 'delay' : 'false') : 'offside', P = PENALTIES[kind], yds = P.yds;
+      const side = offFoul ? k : dk, gain = Math.sign(yds) * Math.min(Math.abs(yds), yds < 0 ? Math.floor(yl / 2) : Math.floor((100 - yl) / 2));
+      yl += gain; togo -= gain; if (togo <= 0) firstDown(); ST[side].pen++; ST[side].penYds += Math.abs(gain); mood[side] = Math.min(1, mood[side] + 0.08);
+      fin(push('flag', { pen: { kind, team: side, who: pre, yds: gain }, rt: 2 })); running = false; return;
+    }
+    // the calls, and a timeout to get out of a bad one once they see the defence (GR-18)
+    let o = offCall(), d = defCall();
+    if (READ[o][d] <= -0.2 && tos[k] > 0 && !(h2 && mins < 2.5) && rng.chance(T.toBadCall)) { tos[k]--; running = false; fin(push('to', { team: k, why: 'call' })); o = offCall(); }
+    const form = o === 'in' || o === 'pa' ? (rng.chance(0.6) ? 'under' : 'gun') : o === 'out' ? (rng.chance(0.4) ? 'under' : 'gun') : 'gun';
+    const rd = T.read * READ[o][d], e = push('snap', { o, def: d, form, hurry });
+    const r = RUNS.has(o) ? runPlay(o, rd, form) : passPlay(o, d, rd, form);
+    Object.assign(e, r); delete e.ret; if (r.ret) e.ret = r.ret;
+    ST[k].plays++;
+    let yds = Math.round(r.d), endW = r.w, stop = false, poss = false;
+    const P0 = PL[k];
+    // after the whistle: the flags thrown on the play (GR-10)
+    let pen = null;
+    const holdBy = flagged(k, T.playFlag, [6, 7, 8, 9, 10, TE]);
+    if (holdBy >= 0 && yds > 0 && r.res !== 'td' || (holdBy >= 0 && r.res === 'td' && rng.chance(0.3))) pen = { kind: 'hold', team: k, who: holdBy, yds: -Math.min(10, Math.floor(yl / 2)) };
+    if (!pen && r.res === 'inc' && r.thr && r.broke >= 0 && rng.chance(T.dpi * (1 + T.moodFlags * mood[dk]))) pen = { kind: 'dpi', team: dk, who: r.broke, yds: Math.max(1, Math.min(Math.round(r.thr.to[0]), 99 - yl)) };
+    if (!pen && (r.kind === 'sack' || (r.kind === 'pass' && r.pressure != null))) { const by = flagged(dk, T.roughFlag, [11, 12, 13, 14]); if (by >= 0) pen = { kind: 'rough', team: dk, who: by, yds: Math.min(15, Math.floor((100 - yl) / 2)) }; }
+    if (!pen && r.res === 'tackle' && r.tk >= 0) { const by = flagged(dk, T.maskFlag, [r.tk]); if (by >= 0) pen = { kind: 'mask', team: dk, who: by, yds: Math.min(15, Math.floor((100 - Math.min(99, yl + Math.max(0, yds))) / 2)) }; }
+    if (!pen && r.kind === 'pass' && (r.res === 'inc' || r.caught) && yds < 10) { const by = flagged(dk, T.playFlag * 0.4, [18, 19, 20, 21, 15, 17]); if (by >= 0) pen = { kind: 'dhold', team: dk, who: by, yds: Math.min(5, Math.floor((100 - yl) / 2)) }; }
+    if (pen) { // enforced: the offence's back from the spot of the snap; the defence's on top of the play (from where it ended for a face mask)
+      e.pen = pen; ST[pen.team].pen++; ST[pen.team].penYds += Math.abs(pen.yds); mood[pen.team] = Math.min(1, mood[pen.team] + 0.1);
+      if (pen.team === k) { yl += pen.yds; togo -= pen.yds; e.res = 'pen'; e.yds = pen.yds; running = false; fin(e); return; }
+      const base = pen.kind === 'mask' && (r.res === 'tackle') ? Math.max(0, yds) : 0; yl = Math.min(99, yl + base + pen.yds); e.yds = base + pen.yds; e.res = 'pen';
+      if (PENALTIES[pen.kind].first || base + pen.yds >= togo) firstDown(); else togo -= base + pen.yds; running = false; fin(e); return;
+    }
+    // the result (GR-7, GR-9, GR-11, GR-13)
+    if (r.kind === 'run' || r.kind === 'scramble') { P0[r.car].car++; P0[r.car].ryd += yds; ST[k].rush += yds; }
+    if (r.kind === 'pass' || (r.kind === 'sack')) { if (r.kind === 'pass') { P0[QB].att++; if (r.tgt != null) P0[r.tgt].tgt++; } }
+    if (r.kind === 'sack') { ST[dk].sacks++; PL[dk][r.tk].sk++; ST[k].pass += yds; }
+    if (r.res === 'int') { // picked: the other side's ball where the return ends
+      P0[QB].int++; PL[dk][r.picked].pick++; ST[k].to++; e.yds = 0;
+      const ret = r.ret, from = yl + (r.thr ? r.thr.to[0] : 0), retD = ret ? (ret.res === 'td' ? 999 : ret.d) : 0, newYl = 100 - clamp(from, 1, 99) + retD;
+      e.retEnd = ret ? ret.res : null; mood[k] = Math.min(1, mood[k] + 0.15); mood[dk] = Math.max(0, mood[dk] - 0.1);
+      tick(Math.ceil(r.tt + (ret ? ret.tt : 0)));
+      if (newYl >= 100) { turnover(99); yl = 100; points(dk, 6); ST[dk].td++; e.td = true; e.pick6 = true; fin(e); tryAfter(dk, e); return; }
+      turnover(newYl, ret ? ret.w : endW); fin(e); return;
+    }
+    if (r.res === 'inc') { P0[QB].att += 0; tick(Math.ceil(r.tt)); running = false; down++; e.yds = 0; yds = 0; stop = true; }
+    else {
+      if (r.kind === 'pass' && r.caught) { P0[QB].cmp++; P0[QB].pyd += yds; P0[r.car].rec++; P0[r.car].cyd += yds; ST[k].pass += yds; }
+      if (r.tk >= 0) PL[dk][r.tk].tkl++;
+      ST[k].yds += yds; e.yds = yds; tick(Math.ceil(r.tt));
+      const td = yl + yds >= 100 || r.res === 'td';
+      if (r.res === 'fum') { // a loose ball: either side (GR-9)
+        const theirs = rng.chance(T.fumbleLost); e.lost = theirs; PL[dk][r.tk >= 0 ? r.tk : 11].ff++;
+        if (theirs) { ST[k].to++; mood[k] = Math.min(1, mood[k] + 0.15); const spot = clamp(yl + yds, 1, 99); turnover(100 - spot, endW); e.recBy = 1 - k; fin(e); return; }
+        e.recBy = k;
+      }
+      if (td) {
+        yl = 100; e.td = true; points(k, 6); ST[k].td++; mood[dk] = Math.min(1, mood[dk] + 0.12); mood[k] = Math.max(0, mood[k] - 0.1);
+        if (r.kind === 'pass') { P0[QB].ptd++; P0[r.car].ctd++; } else P0[r.car].rtd++;
+        fin(e); tryAfter(k, e); return;
+      }
+      if (yl + yds <= 0) { // tackled in his own end zone: a safety (GR-13)
+        e.safety = true; points(dk, 2); yl = 0; fin(e); if (q >= 5 && otDone()) { over = true; return; } off = k; kickoff(k, 'free', 20); return;
+      }
+      yl += yds; togo -= yds; w = hashOf(endW);
+      stop = r.res === 'oob'; running = !stop;
+      if (togo <= 0) { firstDown(); ST[k].first++; e.first = true; if (down === 1 && e.down === 3) ST[k].third++; if (e.down === 4) ST[k].fourth++; if (yds >= 15) mood[dk] = Math.min(1, mood[dk] + 0.05); }
+      else down++;
+    }
+    if (stop) running = false;
+    tire(k, [QB, RB, WR1, WR2, WR3, TE], 0.006); tire(dk, [15, 16, 17, 18, 19, 20, 21], 0.006);
+    if (down > 4) { fin(e); e.downs = true; mood[k] = Math.min(1, mood[k] + 0.1); turnover(100 - yl, w); return; } // (a turnover on downs)
+    fin(e);
+  };
+  const fieldGoal = (dist) => {
+    const k = off, dk = 1 - k, iced = q === 4 && left() < 60 && Math.abs(lead(k)) <= 3 && tos[dk] > 0 && rng.chance(T.ice);
+    if (iced) { tos[dk]--; fin(push('to', { team: dk, why: 'ice' })); }
+    const blocked = rng.chance(T.blockKick), good = !blocked && rng.chance(fgChance(dist, k) - (iced ? 0.02 : 0)), e = push('fg', { kind: 'fg', dist, good, blocked, rt: 4 });
+    ST[k].fga++; PL[k][K_AT].fga++; tick(5);
+    if (good) { ST[k].fg++; PL[k][K_AT].fgm++; points(k, 3); fin(e); if (q >= 5 && otDone()) { over = true; return; } yl = 0; kickoff(k); return; }
+    mood[k] = Math.min(1, mood[k] + 0.08); turnover(100 - Math.max(20, yl - 7)); fin(e);
+  };
+  const punt = () => {
+    const k = off, rk = 1 - k, Pp = pl(k, P_AT), e = push('punt', {}); ST[k].punts++;
+    const blocked = rng.chance(T.puntBlock), dist = 36 + Pp.leg * 16 + (rng.next() - 0.5) * T.puntSpread, land = 100 - yl - dist; // (the receiving side's yard line)
+    let res, start, ret = null, who = rng.chance(0.5) ? WR3 : 19, by = -1, td = false, nw = MID + (rng.next() - 0.5) * 16;
+    if (blocked) { res = 'block'; start = 100 - (yl - 7); e.land = Math.round((100 - yl + 7) * 10) / 10; e.dt = 4; e.rt = 3; }
+    else {
+      e.land = Math.round(land * 10) / 10;
+      if (land <= 0) { res = 'tb'; start = 20; }
+      else if (land < 10 && rng.chance(0.6)) { res = 'down'; start = Math.max(1, Math.round(land)); }
+      else if (rng.chance(T.puntOob)) { res = 'oob'; start = Math.round(land); nw = rng.chance(0.5) ? 1 : WID - 1; }
+      else if (rng.chance(T.fairCatch + (land < 15 ? 0.3 : 0))) { res = 'fc'; start = Math.round(land); }
+      else if (rng.chance(T.muff)) { res = 'muff'; start = Math.round(land); }
+      else {
+        res = 'ret'; const r = runOn(rk, who, 0, nw, 0, -0.05, null, true, 2 + rng.next() * 6), gained = r.res === 'td' ? 100 - land : r.d;
+        start = clamp(land + gained, 1, 99); td = r.res === 'td'; by = r.tk; nw = r.w;
+        ret = r.path.map(([tt, d, ww]) => [Math.round((tt + 4.2) * 100) / 100, Math.round((land + d) * 10) / 10, ww]); e.moves = r.moves.map((m) => ({ ...m, tt: m.tt + 4.2 }));
+      }
+      e.dt = 5 + (ret ? Math.round(ret.at(-1)[0] - 4.2) : 0); e.rt = 4.4 + (ret ? ret.at(-1)[0] - 4.2 : 0.6);
+    }
+    Object.assign(e, { res, ret, who, by, td, dist: Math.round(dist) }); tick(e.dt);
+    if (res === 'muff' && rng.chance(0.5)) { off = k; yl = 100 - start; down = 1; togo = Math.min(10, 100 - yl); running = false; fin(e); return; }
+    turnover(start, nw);
+    if (td) { yl = 100; points(rk, 6); ST[rk].td++; fin(e); tryAfter(rk, e); return; }
+    fin(e);
+  };
+
+  // ---- the game ----
+  // the coin toss (GR-1): the visitors call it; the winner defers
+  const won = rng.int(2), defer = rng.chance(T.defer), rec = defer ? 1 - won : won;
+  fin(push('toss', { off: -1, call: rng.chance(0.5) ? 'heads' : 'tails', won, defer, rec, rt: 5 }));
+  let secondRec = 1 - rec;
+  yl = 0; off = 1 - rec; kickoff(1 - rec);
+  for (let guard = 0; guard < 4000 && !over; guard++) {
+    if (left() <= 0) {
+      fin(push('end', { off: -1, q }));
+      if (q === 4 && score[0] !== score[1]) break;
+      if (q >= 5 && score[0] !== score[1]) break;
+      if (q >= 5 + T.otMax) break;
+      rest(q === 2 ? T.halfRest : T.quarterRest);
+      q++; t = 0; warned = false; running = false; push('period', { off: -1 }); fin(ev.at(-1));
+      if (q === 3) { tos[0] = tos[1] = T.timeouts; yl = 0; off = 1 - secondRec; kickoff(1 - secondRec); }
+      if (q >= 5) { tos[0] = tos[1] = 2; otPoss = [0, 0]; const r2 = rng.int(2); yl = 0; off = 1 - r2; fin(push('toss', { off: -1, call: rng.chance(0.5) ? 'heads' : 'tails', won: r2, defer: false, rec: r2, rt: 4 })); kickoff(1 - r2); }
+      continue;
+    }
+    if (q >= 5 && otDone()) { over = true; break; }
+    between();
+    if (left() <= 0) continue;
+    if (q >= 5 && otPoss[off] === 0) otPoss[off] = 1;
+    snap();
+    if (q >= 5 && otDone()) over = true;
+  }
+  if (over || ev.at(-1).act !== 'end') fin(push('end', { off: -1, q }));
+  const winner = score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : rng.int(2);
+  if (lite) for (const e of ev) { delete e.path; delete e.rpath; delete e.thr; delete e.ret; delete e.moves; }
+  return { seed, s, teams, ev, score, lines, winner, periods: q, stats: ST, players: PL };
+}
+
+// ---------- the bets (GS-2) ----------
+export const GI_MARKETS = ['win', 'by7', 'by14'];
+// (the tuned margins; the game a bet watches, its sides played at the strengths calibrated to their price, BK-1)
+const BETS = teamBets(simulate, GI_MARKETS, () => [G().byLow ?? 7, G().byHigh ?? 14], CALIBRATION.gridiron, 0x6c8e9cf5);
+export const gridHit = BETS.hit, strengthsFor = BETS.strengthsFor, script = BETS.script, gridChances = BETS.chances;
+
+// ---------- the broadcast (Stage 22) ----------
+// Beats, each { kind, t, dur, scene, cam, ... } in seconds from the screen turning on. scene: 'ad' | 'card' (card: 'pre'
+// | 'half' | 'result') | 'field' (the game, from cam: 'main' the high sideline camera, or a close one: 'huddle' |
+// 'coach' | 'endzone' | 'kick' | 'toss' | 'bench') | 'desk' | 'halftime' (show: 'kick' the fan's field goal, 'race' the
+// mascot race) | 'final'. A beat of play carries its event (e, and i: where it is in the game), the game as the bar
+// shows it (q, clock: [from, to] seconds into the quarter, score, down, togo, yl, off, tos, flag) and rp: a replay of an
+// earlier event shown on it; call (the line along the bottom from here on: { key, team, who, who2, n }), hype (0 … 1),
+// cheer (whose moment it was: the crowd is the home side's).
+export const PRE_SECS = 6, CARD_SECS = 5, TOSS_SECS = 5, HUDDLE_SECS = 1.4, LINE_SECS = 1.5, REPLAY_SECS = 3, AFTER_SECS = 1.1;
+// a flag's call and a runner's move's call, by kind
+const PEN_CALL = { false: 'tv.gi.pen.false', offside: 'tv.gi.pen.offside', delay: 'tv.gi.pen.delay', hold: 'tv.gi.pen.hold', dhold: 'tv.gi.pen.dhold', dpi: 'tv.gi.pen.dpi', rough: 'tv.gi.pen.rough', mask: 'tv.gi.pen.mask' };
+const MOVE_CALL = { juke: 'tv.gi.move.juke', spin: 'tv.gi.move.spin', stiff: 'tv.gi.move.stiff', truck: 'tv.gi.move.truck', outrun: 'tv.gi.move.outrun' };
+const END_OF = ['tv.gi.call.end1', 'tv.gi.call.half', 'tv.gi.call.end3', 'tv.gi.call.full'];
+// a big play (GB-4): shown again from the end zone
+export const isBig = (e) => (e.act === 'snap' && !e.try && (e.td || e.res === 'int' || e.res === 'fum' && e.lost || e.res === 'sack' || e.yds >= 15 || e.downs || e.safety)) || (e.act === 'kick' && (e.td || e.kind === 'onside')) || (e.act === 'punt' && (e.td || e.res === 'block' || e.res === 'muff')) || (e.act === 'fg' && e.kind === 'fg' && (e.dist >= 48 || e.blocked));
+export function broadcast(m) {
+  const T = G(), E = m.ev, pace = T.pace || 1, rng = new RNG((m.seed ^ 0x3c6ef372) >>> 0);
+  const beats = [], clips = [];
+  const st = { q: 1, score: [0, 0], down: 1, togo: 10, yl: 25, off: -1, tos: [T.timeouts, T.timeouts], flag: false, w: MID };
+  let t = 0, call = null, clk = 0, finale = 0;
+  // a beat: the game as it stands (st), then what the beat says of itself
+  const add = (kind, dur, o = {}) => { const b = { kind, t, dur, scene: 'field', cam: 'main', call, hype: 0.25, cheer: -1, clock: [clk, clk], ...st, score: st.score.slice(), tos: st.tos.slice(), ...o }; beats.push(b); t += dur; call = b.call; return b; };
+  // (who is in the picture: the white cap, the desk's two, the fan who kicks at half time and the one who races)
+  const [ref, d0, d1, fan, racer] = Array.from({ length: 5 }, () => rng.pick(ANIMALS)), cast = { ref, desk: [d0, d1], fan, racer }, ads = adReel(rng, add);
+  const sync = (e) => { st.score = e.score.slice(); st.tos = e.tos.slice(); st.off = e.next; st.yl = e.spot; st.down = e.down1; st.togo = e.togo1; st.w = e.nw ?? st.w; clk = Math.min(quarterSecs(e.q), e.t + e.dt); };
+  // the game as it stands before an event: its own down, distance and spot
+  const before = (e) => ({ down: e.down, togo: e.togo, yl: e.yl, off: e.off, w: e.w, clock: [e.t, e.t] });
+  const live = (e, i, o = {}) => { const dur = Math.max(1.2, e.rt || 1.5), b = add(e.act, dur, { e, i, ...before(e), clock: [e.t, Math.min(quarterSecs(e.q), e.t + Math.max(e.dt, Math.ceil(e.rt || 0)))], ...o }); sync(e); return b; };
+  ads(3);
+  add('pre', PRE_SECS, { scene: 'card', card: 'pre', call: { key: 'tv.gi.call.shortly' } });
+  add('runout', 4.5, { cam: 'tunnel', team: 0, hype: 1, cheer: 0, call: { key: 'tv.gi.call.runout', team: 0 } }); // (GB-9 the home side runs out, the crowd up)
+  add('runout', 3, { cam: 'tunnel', team: 1, hype: 0.4, cheer: 1, call: { key: 'tv.gi.call.runout', team: 1 } });
+  ads(1);
+  let lastSnapT = 0;
+  for (let i = 0; i < E.length; i++) {
+    const e = E[i], h = e.q >= 4 && !finale && e.t >= quarterSecs(e.q) - 120;
+    if (h) finale = t;
+    if (e.act === 'toss') { st.q = e.q; add('toss', TOSS_SECS, { scene: 'field', cam: 'toss', e, i, hype: 0.5, call: { key: 'tv.gi.call.toss', team: e.won, n: e.defer ? 0 : 1 } }); continue; }
+    if (e.act === 'period') { st.q = e.q; clk = 0; continue; }
+    if (e.act === 'end') {
+      clk = quarterSecs(e.q); const fin = (e.q >= 4 && e.score[0] !== e.score[1]) || i === E.length - 1;
+      add('whistle', 2, { e, hype: fin ? 1 : 0.4, call: { key: fin ? 'tv.gi.call.full' : e.q >= 4 ? 'tv.gi.call.overtime' : END_OF[e.q - 1] } });
+      if (fin) break;
+      if (e.q === 2) { // GB-10 half time
+        add('locker', 3, { cam: 'tunnel', team: 0, hype: 0.3, call: { key: 'tv.gi.call.locker' } });
+        add('desk', 4.5, { scene: 'desk' }); add('half', CARD_SECS, { scene: 'card', card: 'half' });
+        add('fankick', 7, { scene: 'halftime', show: 'kick', good: rng.chance(0.45), hype: 0.6, call: { key: 'tv.gi.call.fankick' } });
+        add('race', 8, { scene: 'halftime', show: 'race', order: rng.weighted([[2, 0, 1], [2, 1, 0], [0, 2, 1], [1, 2, 0], [0, 1, 2]], (o) => [6, 2, 2, 1, 1][[[2, 0, 1], [2, 1, 0], [0, 2, 1], [1, 2, 0], [0, 1, 2]].findIndex((x) => x.join() === o.join())]), hype: 0.8, call: { key: 'tv.gi.call.race' } });
+        ads(3);
+      } else if (e.q >= 4) ads(2); else ads(1);
+      continue;
+    }
+    if (e.act === 'warn') { add('warn', 2.2, { e, cam: 'coach', team: st.off, hype: 0.5, call: { key: 'tv.gi.call.warning' } }); ads(1); continue; }
+    if (e.act === 'to') { st.tos = e.tos.slice(); add('timeout', 2.8, { e, cam: 'coach', team: e.team, hype: 0.5, call: { key: e.why === 'ice' ? 'tv.gi.call.ice' : 'tv.gi.call.timeout', team: e.team } }); if (e.why !== 'call' && rng.chance(0.3)) ads(1); continue; }
+    if (e.act === 'flag') { st.flag = true; const b = add('flag', 2.4, { e, i, ...before(e), hype: 0.45, cheer: 1 - e.pen.team, call: { key: PEN_CALL[e.pen.kind], team: e.pen.team, who: e.pen.who, n: Math.abs(e.pen.yds) } }); st.flag = false; sync(e); b.after = true; continue; }
+    // ---- the plays ----
+    const big = isBig(e), k = e.off;
+    if (e.act === 'snap' && e.res !== 'kneel' && !e.try) { // GB-2 between plays: the huddle or the caller, then the line-up
+      if (!e.hurry) { if (rng.chance(0.55)) add('huddle', HUDDLE_SECS, { cam: 'huddle', team: k, ...before(e), hype: 0.3 }); else add('caller', HUDDLE_SECS, { cam: 'coach', team: rng.chance(0.75) ? k : 1 - k, ...before(e), hype: 0.3 }); }
+      add('line', e.hurry ? 0.9 : LINE_SECS, { e, i, ...before(e), hype: 0.35, line: true });
+    } else if (e.act === 'fg' || e.act === 'punt' || e.act === 'snap') add('line', 1.2, { e, i, ...before(e), hype: 0.4, line: true });
+    else if (e.act === 'kick') add('line', 1.4, { e, i, ...before(e), hype: 0.45, line: true, call: { key: e.kind === 'onside' ? 'tv.gi.call.onside' : 'tv.gi.call.kickoff', team: e.off } });
+    const o = { hype: 0.4, cheer: -1, cam: e.act === 'fg' ? 'kick' : 'main' };
+    const nm = (tm, who) => ({ team: tm, who });
+    if (e.act === 'kick') {
+      if (e.res === 'tb') o.call = { key: 'tv.gi.call.touchback' }; else if (e.res === 'short' || e.res === 'oob') o.call = { key: 'tv.gi.call.kickshort', team: e.off };
+      else if (e.kind === 'onside') { o.call = { key: e.got ? 'tv.gi.call.onsidegot' : 'tv.gi.call.onsidelost', team: e.got ? e.off : e.rec }; o.hype = 0.9; o.cheer = e.got ? e.off : e.rec; }
+      else if (e.td) { o.call = { key: 'tv.gi.call.rettd', ...nm(e.rec, e.who) }; o.hype = 1; o.cheer = e.rec; }
+      else o.call = { key: 'tv.gi.call.return', ...nm(e.rec, e.who), n: Math.max(0, Math.round(e.spot)) };
+    } else if (e.act === 'punt') {
+      o.call = e.res === 'block' ? { key: 'tv.gi.call.puntblock', team: 1 - e.off } : e.res === 'fc' ? { key: 'tv.gi.call.fair', ...nm(1 - e.off, e.who) } : e.res === 'tb' ? { key: 'tv.gi.call.touchback' } : e.res === 'muff' ? { key: 'tv.gi.call.muff', ...nm(1 - e.off, e.who) } : e.td ? { key: 'tv.gi.call.rettd', ...nm(1 - e.off, e.who) } : { key: 'tv.gi.call.punt', team: e.off, n: e.dist };
+      if (e.res === 'block' || e.td) { o.hype = 1; o.cheer = 1 - e.off; }
+    } else if (e.act === 'fg') {
+      o.call = { key: e.kind === 'pat' ? (e.good ? 'tv.gi.call.patgood' : 'tv.gi.call.patmiss') : e.blocked ? 'tv.gi.call.fgblock' : e.good ? 'tv.gi.call.fggood' : 'tv.gi.call.fgmiss', team: e.off, who: K_AT, n: e.dist };
+      o.hype = e.kind === 'fg' ? 0.8 : 0.4; o.cheer = e.good ? e.off : 1 - e.off;
+    } else if (e.act === 'snap') {
+      const car = e.car, d = 1 - k;
+      if (e.res === 'kneel') o.call = { key: 'tv.gi.call.kneel', team: k };
+      else if (e.try) { o.call = { key: e.good ? 'tv.gi.call.twogood' : 'tv.gi.call.twomiss', team: k }; o.hype = 0.8; o.cheer = e.good ? k : d; }
+      else if (e.pen) { o.call = { key: PEN_CALL[e.pen.kind], team: e.pen.team, who: e.pen.who, n: Math.abs(e.pen.yds) }; o.cheer = 1 - e.pen.team; o.hype = 0.5; o.flag = true; }
+      else if (e.res === 'int') { o.call = { key: e.pick6 ? 'tv.gi.call.pick6' : 'tv.gi.call.int', ...nm(d, e.picked) }; o.hype = 1; o.cheer = d; }
+      else if (e.res === 'fum') { o.call = { key: e.lost ? 'tv.gi.call.fumlost' : 'tv.gi.call.fumkept', ...nm(e.lost ? d : k, e.tk), who2: car, other: k }; o.hype = 0.95; o.cheer = e.lost ? d : k; }
+      else if (e.safety) { o.call = { key: 'tv.gi.call.safety', ...nm(d, e.tk) }; o.hype = 1; o.cheer = d; }
+      else if (e.td) { o.call = { key: e.kind === 'pass' ? 'tv.gi.call.tdpass' : 'tv.gi.call.tdrun', ...nm(k, car), who2: QB }; o.hype = 1; o.cheer = k; }
+      else if (e.res === 'sack') { o.call = { key: 'tv.gi.call.sack', ...nm(d, e.tk) }; o.hype = 0.85; o.cheer = d; }
+      else if (e.res === 'inc') { o.call = e.thr?.res === 'tip' ? { key: 'tv.gi.call.tipped', ...nm(d, e.thr.by) } : e.thr?.res === 'pbu' ? { key: 'tv.gi.call.pbu', ...nm(d, e.thr.by) } : e.thr?.res === 'away' ? { key: 'tv.gi.call.away', team: k } : { key: 'tv.gi.call.inc', team: k }; o.cheer = d; o.hype = 0.4; }
+      else if (e.downs) { o.call = { key: 'tv.gi.call.downs', team: d }; o.hype = 0.9; o.cheer = d; }
+      else if (e.first) { o.call = { key: e.yds >= 15 ? (e.kind === 'pass' ? 'tv.gi.call.bigpass' : 'tv.gi.call.bigrun') : 'tv.gi.call.first', ...nm(k, car), n: e.yds }; o.hype = e.yds >= 15 ? 0.8 : 0.55; o.cheer = k; }
+      else { const mv = (e.moves || []).find((x) => x.kind !== 'tackle' && x.kind !== 'strip'); o.call = mv ? { key: MOVE_CALL[mv.kind], ...nm(k, car), who2: mv.by, other: d } : { key: e.kind === 'pass' ? 'tv.gi.call.catch' : 'tv.gi.call.run', ...nm(k, car), n: e.yds }; o.hype = 0.35; o.cheer = e.yds >= 4 ? k : e.yds <= 0 ? d : -1; }
+      if (e.yds <= 0 && !e.td && e.down === 3 && e.res !== 'inc') o.cheer = d;
+    }
+    const b = live(e, i, o); if (b.flag) st.flag = false;
+    if (isFinite(b.e?.t)) lastSnapT = b.e.t;
+    // after it: the pile, a celebration, the replay (GB-4, GB-6)
+    const scored = e.td || (e.act === 'fg' && e.kind === 'fg' && e.good) || e.safety;
+    if (e.td) add('celebrate', 3, { cam: 'endzone', e, i, team: e.pick6 ? 1 - k : e.act === 'punt' || e.act === 'kick' ? (e.act === 'kick' ? e.rec : 1 - e.off) : k, hype: 1, cheer: o.cheer });
+    else if (e.act === 'snap' || e.act === 'kick' || e.act === 'punt') add('after', AFTER_SECS, { e, i, hype: Math.max(0.25, o.hype * 0.7), cheer: o.cheer, settle: true });
+    if (big) { add('replay', REPLAY_SECS, { cam: 'endzone', rp: { i, t0: t, dur: REPLAY_SECS }, replay: true, hype: 0.5, e, i }); clips.push({ t0: b.t - (beats[beats.indexOf(b) - 1]?.kind === 'line' ? beats[beats.indexOf(b) - 1].dur : 0), t1: t, team: o.cheer, i }); }
+    if (scored && rng.chance(0.5)) add('crowd', 1.6, { cam: 'crowd', hype: 1, cheer: o.cheer });
+  }
+  return signOff(add, beats, finale, pace, m, cast, clips, { key: 'tv.gi.call.wins', team: m.winner });
+}
+export const highlights = (bc) => bc.clips;

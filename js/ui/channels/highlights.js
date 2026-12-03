@@ -8,6 +8,7 @@ import { commercial, studioSet, studioWall, centred, packingChannel, bigHead, cr
 import { globallChannel, cutTo } from './globall.js';
 import { kickballChannel } from './kickball.js';
 import { dribblehoopsChannel } from './dribblehoops.js';
+import { gridironChannel } from './gridiron.js';
 import { fastcarChannel } from './fastcar.js';
 import { beastChannel, castOf } from './beastrace.js';
 import { AD_SECS, ADS, broadcast as pkBroadcast, script as pkScript } from '../../sport/packing.js';
@@ -16,6 +17,7 @@ import * as BR from '../../sport/beastrace.js';
 import * as GL from '../../sport/globall.js';
 import * as KB from '../../sport/kickball.js';
 import * as DH from '../../sport/dribblehoops.js';
+import * as GI from '../../sport/gridiron.js';
 import { raceShow as fcShow } from '../../sport/fastcar-broadcast.js';
 import { raceShow as brShow } from '../../sport/beastrace-broadcast.js';
 import { momentsOf, recapOf, replayOf, matchReelOf, legacyOf, offerLegacy, legacyScore, RACES, isScoring } from '../../sport/highlights.js';
@@ -23,6 +25,7 @@ import { DRIVERS } from '../../content/drivers.js';
 import { CLUBS } from '../../content/clubs.js';
 import { TEAMS } from '../../content/teams.js';
 import { HOOPS } from '../../content/hoopteams.js';
+import { GRID } from '../../content/gridteams.js';
 import { ANIMALS, PACKERS, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
@@ -31,7 +34,7 @@ import * as FORM from '../../sport/form.js';
 
 const up = (s) => String(s).toUpperCase();
 // where each sport's picture is, between its bars (the close-up is framed inside it, so a bar is never blown up)
-const PIC = { packing: [8, 100], globall: [18, 110], kickball: [10, 84], dribblehoops: [12, 110], fastcar: [10, 92], beast: [10, 104] };
+const PIC = { packing: [8, 100], globall: [18, 110], kickball: [10, 84], dribblehoops: [12, 110], gridiron: [18, 110], fastcar: [10, 92], beast: [10, 104] };
 
 // ---------- a game, from what it takes to play it again ----------
 // rec: { sport, key, match, who } (match: as the Book keeps it; who: what the sport's channel is handed). A game is
@@ -43,6 +46,7 @@ function showOf(rec) {
     case 'globall': return GL.broadcast({ ...m, ev: m.ev || GL.simulate(m.seed, m.s, m.formations).ev });
     case 'kickball': return KB.broadcast({ ...m, ev: m.ev || KB.simulate(m.seed, m.s, m.teams).ev });
     case 'dribblehoops': return DH.broadcast({ ...m, ev: m.ev || DH.simulate(m.seed, m.s, m.teams).ev });
+    case 'gridiron': { const full = m.ev ? m : GI.simulate(m.seed, m.s, m.teams); return GI.broadcast({ ...m, ev: full.ev, stats: full.stats }); }
     case 'fastcar': return fcShow(m);
     case 'beast': return brShow(m, m.simSeed, { race: rec.who?.race ?? 0, of: rec.who?.of ?? 1 });
   }
@@ -56,6 +60,7 @@ function channelOf(rec, show, cs, o = { replay: true }) {
     case 'globall': return globallChannel(cutTo(show, cs), rec.who, o);
     case 'kickball': return kickballChannel(cutTo(show, cs), rec.who, o);
     case 'dribblehoops': return dribblehoopsChannel(cutTo(show, cs), rec.who, o);
+    case 'gridiron': return gridironChannel(cutTo(show, cs), rec.who, o);
     case 'fastcar': return fastcarChannel(show, rec.who, o);
     case 'beast': return beastChannel(show, rec.who, o);
   }
@@ -69,6 +74,7 @@ export function namesOf(rec) {
     case 'globall': return (w.clubs || []).map((i) => (CLUBS[i] || CLUBS[0]).name);
     case 'kickball': return (w.teams || []).map((i) => TEAMS[i % TEAMS.length].name);
     case 'dribblehoops': return (w.teams || []).map((i) => HOOPS[i % HOOPS.length].name);
+    case 'gridiron': return (w.teams || []).map((i) => GRID[i % GRID.length].name);
     case 'fastcar': return (Array.isArray(w) ? w : []).map((d) => DRIVERS[d]?.name ?? '');
     case 'beast': return (w.runners || []).map((x) => x.name);
   }
@@ -260,7 +266,7 @@ const SLOW_CLASSIC = 0.4;
 // Every highlight of a game in order (sport/highlights.js matchReelOf): each play at speed in the match's own cameras,
 // and the bigger scoring plays again, slowed, in the replay's cameras (a race's, which has none, close up on the match
 // camera). Opens on its title (the two sides and the score) and closes on the final. → segments
-const HAS_REPLAY_CAMS = new Set(['packing', 'globall', 'kickball', 'dribblehoops']);
+const HAS_REPLAY_CAMS = new Set(['packing', 'globall', 'kickball', 'dribblehoops', 'gridiron']);
 export const MATCH_TITLE = 3, MATCH_FINAL = 3;
 export function matchSegs(g, tag = null) {
   const sport = g.rec.sport, mr = matchReelOf(sport, g.show, g.moments), cams = HAS_REPLAY_CAMS.has(sport);
@@ -299,6 +305,7 @@ export function leagueRec(sport, seed, track = null, side = null) {
   if (sport === 'globall') { const c = pair(CLUBS.length); return { sport, key, match: GL.script(seed, c.map((club) => ({ p: 0.5, club }))), who: { clubs: c } }; }
   if (sport === 'kickball') { const c = pair(TEAMS.length); return { sport, key, match: KB.script(seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
   if (sport === 'dribblehoops') { const c = pair(HOOPS.length); return { sport, key, match: DH.script(seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
+  if (sport === 'gridiron') { const c = pair(GRID.length); return { sport, key, match: GI.script(seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
   if (sport === 'fastcar') return { sport, key, match: FC.script(seed, DRIVERS.map((d) => d.aggr), ...(track ? [track] : [])), who: DRIVERS.map((_, i) => i) };
   if (sport === 'beast') { const c = BR.card(seed); return { sport, key, match: BR.script(seed, BR.runnersOf(c), c), who: castOf(c) }; }
   return null;
@@ -517,7 +524,7 @@ export const BUMPER_SPEED = 0.9, BUMPER_SLOW = 1.3, BUMPER_LOGO = 1.6;
 // The classics kept (HL-6), best first: a sport's, or every sport's (sport null): a reel for each sport and one for the
 // whole of Paradise Sports. At most `games` games, so one great game does not fill it. → [{ e, d (the game read) }]
 export function classicsOf(sport = null, n = 4, games = 3) {
-  const list = (sport ? legacyOf(sport) : ['packing', 'fastcar', 'globall', 'kickball', 'beast', 'dribblehoops'].flatMap((x) => legacyOf(x))).sort((a, c) => c.score - a.score || c.at - a.at);
+  const list = (sport ? legacyOf(sport) : ['packing', 'fastcar', 'globall', 'kickball', 'beast', 'dribblehoops', 'gridiron'].flatMap((x) => legacyOf(x))).sort((a, c) => c.score - a.score || c.at - a.at);
   const keys = new Set(), out = [];
   for (const e of list) { if (out.length >= n) break; if (!keys.has(e.rec.key) && keys.size >= games) continue; const d = readGame(e.rec, () => [e.m]); if (!d) continue; keys.add(e.rec.key); out.push({ e, d }); }
   return out;
@@ -632,9 +639,9 @@ export function postShow(rec, today = [], seed = 1, show = null) {
   return { ...reel(segs, loopFrom), story: st, recap: g.recap, rows };
 }
 // a game's match as the legacy reel keeps it: without plays a seed plays again
-function lean(rec) { const { ev, ...m } = rec.match || {}; return ['globall', 'kickball', 'dribblehoops'].includes(rec.sport) ? m : rec.match; }
+function lean(rec) { const { ev, ...m } = rec.match || {}; return ['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(rec.sport) ? m : rec.match; }
 // the result in a line: the winner, and the score where there is one (fit: shorter than that, by the sides' codes)
-const CODES = { globall: CLUBS, kickball: TEAMS, dribblehoops: HOOPS };
+const CODES = { globall: CLUBS, kickball: TEAMS, dribblehoops: HOOPS, gridiron: GRID };
 function resultLine(rec, g, fit = Infinity) {
   const st = g.recap.story, long = g.names, list = CODES[rec.sport], codes = list && (rec.who?.clubs || rec.who?.teams || []).map((i) => list[i % list.length].code);
   const n = codes && line(long).length > fit ? codes : long;
@@ -659,7 +666,7 @@ const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st
 // play just made (slowed, framed on it, HL-12) when the sport's own broadcast does not replay it, else a close shot of
 // fans in the stands, cheering a score or jeering a foul, a miss or a strikeout. Fans too going into each commercial
 // break and coming back from it. The picture comes back to the game before play starts again.
-const STOPS = { packing: ['idle'], globall: ['setup', 'settle', 'goalkick', 'whistle', 'back'], kickball: ['settle', 'swap'], dribblehoops: ['fetch', 'inb', 'lineup', 'sub', 'timeout'] };
+const STOPS = { packing: ['idle'], globall: ['setup', 'settle', 'goalkick', 'whistle', 'back'], kickball: ['settle', 'swap'], dribblehoops: ['fetch', 'inb', 'lineup', 'sub', 'timeout'], gridiron: ['after', 'flag', 'timeout'] };
 export const STOP_KINDS = STOPS;
 const OWN_REPLAY = new Set(['replay', 'slowmo', 'recap']), BUSY = new Set(['replay', 'slowmo', 'recap', 'stats', 'update', 'desk', 'final', 'result', 'card', 'goalreact', 'celebrate']);
 const JEER = new Set(['card', 'miss', 'k', 'block', 'steal', 'escape', 'slamEscape']);

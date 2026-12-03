@@ -22,7 +22,7 @@ import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, setLight, lightOf, HOUSE } from '../fieldcam.js';
 import { RNG, clamp } from '../../util.js';
 import { t } from '../../text.js';
-import { lerp, mid, pose, washOut, scoreLine, teamStudio } from './teamgame.js';
+import { lerp, mid, pose, washOut, scoreLine, teamStudio, studioMatch } from './teamgame.js';
 
 const wave = (s, f, ph) => Math.sin(s * f + ph);
 // the poses that are Kickball's own (the rest are Globall's, by name): facing right, feet at 0
@@ -776,6 +776,6 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
 // Replay), the two announcers at the desk, and the commercials, round and round, as Prize Packing's (KB-17).
 export function kickballStudio(seed) {
   let sd = null; const still = { kt: 0, rl: 8, on: [-1, -1, -1], hype: 0.3, cheer: -1, dur: 10 };
-  return teamStudio(seed, TEAMS.length, (sd2, teams) => { const bc = KB.broadcast(KB.script(sd2, teams.map((team) => ({ p: 0.5, team })))); return { bc, clips: KB.highlights(bc), channel: (cut) => kickballChannel(cut, { teams }, { replay: true }) }; },
+  return teamStudio(seed, TEAMS.length, studioMatch(KB, kickballChannel),
     (scr, into, sec, line, cast, home, shot) => { sd ||= people({ teams: home }); desk(scr, still, into / still.dur, sec, sd, cast, t(`tv.kb.studio.${line}`, deskNames(cast.desk)), shot); });
 }

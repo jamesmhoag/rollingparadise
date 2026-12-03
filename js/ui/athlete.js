@@ -28,6 +28,10 @@ export const BUILDS = {
   // DribbleHoops': a basketball player's, long in the arm and the leg, lean, big hands (and drawn by each player's height)
   hoops: { thigh: 6.1, shin: 6, ankle: 0.9, foot: 2.7, torso: 6.2, neck: 2.3, upper: 3.8, fore: 3.5, hand: 1, hipW: 1.2, shW: 2.4,
     glute: 1.22, quad: 1.06, ham: 0.96, vast: 0.9, thighR: 1.16, kneeR: 0.84, calf: 0.87, shinR: 0.68, ankleR: 0.5, waistW: 0.97, waistR: 1.04, chestW: 1.62, chestR: 1.31, delt: 1.08, bicep: 0.74, tricep: 0.7, upperR: 0.69, elbowR: 0.57, foreR: 0.65, wristR: 0.47, handR: 0.72, neckR: 0.67 },
+  // Grid Iron's (docs/GRIDIRON.md GT-4): a footballer padded up, the shoulder pads standing out broad under the jersey,
+  // a big chest, strong legs
+  gridiron: { thigh: 5.6, shin: 5.4, ankle: 0.9, foot: 2.7, torso: 6.5, neck: 2.2, upper: 3.5, fore: 3.2, hand: 0.95, hipW: 1.3, shW: 2.9,
+    glute: 1.5, quad: 1.3, ham: 1.12, vast: 1.06, thighR: 1.36, kneeR: 0.9, calf: 1.0, shinR: 0.74, ankleR: 0.52, waistW: 1.12, waistR: 1.18, chestW: 2.0, chestR: 1.55, delt: 1.5, bicep: 0.82, tricep: 0.78, upperR: 0.78, elbowR: 0.6, foreR: 0.72, wristR: 0.5, handR: 0.7, neckR: 0.8 },
   // Prize Packing's: a wrestler's. Its poses are taken as drawn (legS, armS 1: every grip lands where it was put), so it
   // is short in the leg and long in the back; long arms and a shoulder that goes with a reach (reach), because the holds
   // were drawn reaching; stood, its legs are never quite straight: a crouch. A thick neck, heavy shoulders, arms and thighs

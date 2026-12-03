@@ -1,0 +1,428 @@
+// Grid Iron on the Sports Book's TV (docs/GRIDIRON.md): draws a broadcast (sport/gridiron.js) at any moment, in six
+// tones of green at 160 × 120. The field is a place in three dimensions (ui/fieldcam.js) and every camera is a spot in
+// the stadium looking at it: the main camera high in the home stands at the 50, sliding along with the ball; a camera
+// down in the huddle; one on the sideline on the play caller in his headset; one behind the end zone for the replays and
+// the celebrations; one behind the kicker; the tunnel; midfield for the coin toss. The home logo at centre field and the
+// home team's name in both end zones; goal posts on the end lines; the two benches on opposite sidelines; the stands
+// full round all four sides. Every player is an athlete (ui/athlete.js) padded up, in a leather helmet over one of the
+// twelve animals' heads. Everything here is a function of the moment, so the same second always draws the same picture.
+import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y, glyphOf } from '../pix.js';
+import { frame } from '../../sport/packing.js';
+import * as GI from '../../sport/gridiron.js';
+import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
+import { BUILDS, HEIGHT } from '../athlete.js';
+import { GEAR } from '../heads3d.js';
+import { commercial, hash, bottomLine, centred } from './packing.js';
+import { sides, card, callTimes, preCard, callLine, deskNames, F, verbPose, gaitPose } from './globall.js';
+import { teamStudio, washOut, scoreBoxes, lerp, callText, studioMatch, deskOver } from './teamgame.js';
+import { camera, onScreen, line3 } from '../pix3d.js';
+import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
+import { steed, draw as drawSteed } from '../steed.js';
+import { clamp } from '../../util.js';
+import { t } from '../../text.js';
+
+const { LEN, WID, MID, END } = GI;
+const UNIT = 2.05 / HEIGHT; // (a body unit in yards: a player stands about six feet)
+const BUILD = BUILDS.gridiron;
+// the kits: a light side in white with hint pants, a dark side in shade with white pants; the officials in stripes
+const LOOK = { light: { skin: H, sleeve: W, suit: W, thigh: H, legs: W, shoes: K }, dark: { skin: H, sleeve: S, suit: S, thigh: W, legs: S, shoes: K } };
+const REF = { skin: H, sleeve: W, suit: W, thigh: K, legs: K, shoes: K }, SUIT = { skin: H, sleeve: M, suit: M, thigh: S, legs: S, shoes: K };
+const ease = (u) => { const v = clamp(u, 0, 1); return v * v * (3 - 2 * v); };
+const short = (s) => String(s).toUpperCase().slice(0, 20);
+
+// ---------- the game's people ----------
+// who: { teams: [two team indexes, the first at home], records, forms }. The visitors change tone if both wear the same.
+function people(who) { const sd = sides({ clubs: who.teams, records: who.records, forms: who.forms }, GRID); sd.ix = who.teams; sd.kit = sd.tone.map((x) => LOOK[x]); sd.cap = sd.tone.map((x) => (x === 'light' ? W : S)); return sd; }
+const man = (sd, team, i) => sd.c[team].squad[i] || sd.c[team].squad[0];
+// a player as drawn: his side's kit, his own head in his side's leather helmet
+const gearOf = (sd, team, i) => ({ look: sd.kit[team], animal: man(sd, team, i).animal, pat: sd.pat[team], accent: sd.accent[team], gear: GEAR.helmet(sd.cap[team]) });
+
+// ---------- the field (GF-1, GF-2) ----------
+// The world: x along the field from midfield (the goal lines at ±50, the end lines at ±60), z across it (the near
+// sideline, the home bench and the main camera's, at +MID), y up; yards.
+const wx = (fx) => fx - LEN / 2, wz = (w) => w - MID, GOAL = LEN / 2, ENDL = GOAL + END, APRON = 7, WALL_X = ENDL + 8, WALL_Z = MID + 11;
+// is the pixel (u, v) of a word in the font lit (u: across it, 4 a letter; v: down it, 5 rows)
+const lit = (str, u, v) => { if (u < 0 || v < 0 || v >= 5) return false; const c = Math.floor(u), ch = str[Math.floor(c / 4)], b = c % 4; if (ch == null || b === 3) return false; return ((+glyphOf(ch)[Math.floor(v)]) >> (2 - b)) & 1; };
+function fieldTone(sd) {
+  const name = sd.c[0].name.split(' ').at(-1).toUpperCase(), code = sd.c[0].code, nameW = name.length * 4 - 1;
+  return (x, z, fp, vx, vz, se) => {
+    const ax = Math.abs(x), az = Math.abs(z);
+    if (ax > ENDL + APRON || az > MID + APRON) return -1;
+    if (ax > ENDL + 0.35 || az > MID + 0.35) return az > MID + 2 && az < MID + 6 && ax < 22 ? S : M; // (the apron; the team areas darker)
+    const lx = lineHalf(fp, vx, vz, se, 1, 0, 0.1), lz = lineHalf(fp, vx, vz, se, 0, 1, 0.1);
+    if (ax > ENDL - lx || az > MID - lz * 2) return W; // (the border)
+    const yard = GOAL - ax; // (yards out from the nearer goal line: 0 … 50; below 0 in an end zone)
+    if (yard < 0) { // the end zone: the home team's name across it, reading from the field (GF-2)
+      if (Math.abs(yard) < lx) return W;
+      const v = ((-yard - 2) / 6) * 5, u = ((x > 0 ? -z : z) / 34 + 0.5) * nameW;
+      return lit(name, u, 4.99 - v) ? W : M;
+    }
+    if (Math.abs(yard % 5) < lx || Math.abs((yard % 5) - 5) < lx) return W; // (a line every five yards)
+    if (Math.abs(yard - 2) < lx && az < 0.6) return W; // (the try line)
+    const y1 = Math.abs(yard - Math.round(yard)) < lx * 0.9;
+    if (y1 && (Math.abs(az - (MID - 1)) < 0.6 || Math.abs(az - (MID - GI.HASH[0])) < 0.4)) return W; // (the yard ticks along the sidelines and the hash marks)
+    // the numbers every ten (10 … 50 … 10), their tops toward the sideline, 7 to 9 yards in
+    const n10 = Math.round(yard / 10) * 10;
+    if (n10 >= 10 && Math.abs(yard - n10) < 2.6 && az > MID - 12 && az < MID - 9) { const s = String(n10), v = ((MID - 9 - az) / 3) * 5, u = ((yard - n10) * (z > 0 ? 1 : -1) * (x > 0 ? -1 : 1) + 2.4) / 4.8 * 7; if (lit(s, u, z > 0 ? v : 4.99 - v)) return W; }
+    // the logo at centre field: a ring, the code in it (GF-2)
+    const r = Math.hypot(x, z);
+    if (r < 6.5) { if (r > 5.9) return W; if (r > 5.2) return K; const u = (x / 9 + 0.5) * 11, v = (z / 3.2 + 0.5) * 5; return lit(code, u, v) ? W : S; }
+    return Math.floor((yard + 50) / 5) % 2 ? E : M; // (the grass, mown in five-yard bands)
+  };
+}
+// what is round the field: the wall and its boards, the stands (GF-5): the home crowd everywhere but the visitors'
+// block behind their bench on the far side; empty air over them
+function standsTone(sd, sec, hype, cheer) {
+  return (ox, oy, oz, dx, dy, dz, px, py, k) => {
+    let best = Infinity, along = 0, face = 0;
+    for (const sg of [1, -1]) {
+      if (Math.abs(dx) > 1e-9) { const tt = (sg * WALL_X - ox) / dx, z = oz + dz * tt; if (tt > 0 && tt < best && Math.abs(z) <= WALL_Z) { best = tt; along = z + sg * 300; face = 1; } }
+      if (Math.abs(dz) > 1e-9) { const tt = (sg * WALL_Z - oz) / dz, x = ox + dx * tt; if (tt > 0 && tt < best && Math.abs(x) <= WALL_X) { best = tt; along = x; face = sg > 0 ? 2 : 3; } }
+    }
+    if (best === Infinity) return dy > 0 ? K : S;
+    const h = oy + dy * best;
+    if (h < 0) return S;
+    if (h < 1.6) { const n = Math.floor(along / 9); return h > 1.35 ? H : ((n % 3) + 3) % 3 === 0 ? (h > 0.5 && h < 1.1 && hash(n * 7) < 0.6 ? W : K) : M; } // (the wall: its boards)
+    if (h > 30) return K;
+    if (face === 2 && h < 2.6 && Math.abs(along) < 30) return Math.sin(along * 1.7 + sec * 9) > 0.2 ? W : E; // (the cheerleaders' row along the front of the home stand)
+    const visitors = face === 3 && along > -22 && along < 2, side = visitors ? 1 : 0, light = sd.tone[side] === 'light';
+    const c = crowd(along / 1.1, (h - 1.6) / 1.1, best * k > 0.8, px, py, light, (r) => (cheer === side ? r < 0.25 + hype * 0.7 : cheer === 1 - side && hype > 0.7 ? (r < 0.3 ? 'jeer' : false) : hype > 0.85 && r < 0.3), sec, 0.3);
+    return h > 22 ? darker(c) : c;
+  };
+}
+// the goal posts on an end line (GF-3): the post up to a crossbar ten feet high and 18 ft 6 in wide, the uprights 35 feet
+// above it, padded at the foot
+const BAR = 10 / 3, HALF_BAR = 18.5 / 6, TOP = 45 / 3;
+function posts(scr, c, sgn) {
+  const x = sgn * ENDL, s = onScreen(c, [x, 0, 0]); if (!s) return;
+  const th = (c.F * 0.12) / s[2] > 1.3 ? 2 : 1;
+  for (let k = 0; k < th; k++) { const o = k * 0.12; line3(scr, c, [x + o, 0, 0], [x + o, BAR, 0], W); line3(scr, c, [x, BAR, -HALF_BAR + o], [x, BAR, HALF_BAR + o], W); for (const sz of [-1, 1]) line3(scr, c, [x, BAR, sz * HALF_BAR + o], [x, TOP, sz * HALF_BAR + o], W); }
+  line3(scr, c, [x, 0, 0], [x, 1.8, 0], S); // (the pad)
+}
+
+// ---------- where everyone is ----------
+// A side's yards → the world: yl (from its own goal line) and w (across) in quarter q
+const at = (team, q, yl, w) => [wx(GI.fieldX(team, q, yl)), wz(w)];
+// the formation (GB-2): each of the twenty-two's place before the snap, as [d (yards past the line of scrimmage,
+// toward the goal the offence attacks), w], for the offence (0 … 10, by squad place) and the defence (11 … 21)
+export function formation(e) {
+  const w0 = e.w ?? MID, gun = e.form === 'gun', lane = (dw) => clamp(w0 + dw, 3, WID - 3), d = e.def || 'zone';
+  const O = [[gun ? -5 : -1.2, w0], gun ? [-5, w0 + 1.6] : [-7, w0], [-1, clamp(w0 - 17, 3, WID - 3)], [-1, clamp(w0 + 17, 3, WID - 3)], [-1.6, lane(-9)], [-1, lane(4.6)],
+    [-1, lane(-3)], [-1, lane(-1.5)], [-0.5, w0], [-1, lane(1.5)], [-1, lane(3)]];
+  const deep = d === 'prevent' ? 7 : 0, box = d === 'box';
+  const D = [[1, lane(-3.8)], [1, lane(-1)], [1, lane(1.2)], [1, lane(3.8)], [4.5 + deep * 0.4, lane(-5)], [4.5 + deep * 0.4, w0], [4.5 + deep * 0.4, lane(5)],
+    [6 + deep, O[2][1]], [6 + deep, O[3][1]], [13 + deep, lane(-6)], [box ? 5 : 11 + deep, lane(box ? 3 : 6)]];
+  return [...O, ...D];
+}
+// a path [[tt, d, w] …] at time tt → [d, w]
+const along = (path, tt) => { if (!path?.length) return null; if (tt <= path[0][0]) return [path[0][1], path[0][2]]; for (let i = 1; i < path.length; i++) if (tt <= path[i][0]) { const a = path[i - 1], b = path[i], u = (tt - a[0]) / Math.max(1e-6, b[0] - a[0]); return [lerp(a[1], b[1], u), lerp(a[2], b[2], u)]; } const z = path.at(-1); return [z[1], z[2]]; };
+const toward = (p, q, dist) => { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy); return l <= dist || l < 1e-6 ? q.slice() : [p[0] + (dx / l) * dist, p[1] + (dy / l) * dist]; };
+// A snap at tt seconds after it: everyone's [d, w] (offence-relative), each one's pose and the ball ([d, w, height])
+function snapScene(e, tt) {
+  const F0 = formation(e), P = F0.map((p) => p.slice()), key = Array(22).fill('set'), hold = [];
+  if (tt <= 0 || !e.res) { for (let i = 0; i < 22; i++) key[i] = i === QB || (i >= 15 && i <= 21) || [WR1, WR2, WR3].includes(i) ? 'set' : 'low'; return { P, key, ball: [-0.3, e.w ?? MID, 0.3], car: -1 }; }
+  const end = e.rt || 2, run = e.kind === 'run', thr = e.thr, car = e.car ?? QB;
+  // the carrier and the quarterback on their paths
+  const qbPath = car === QB || !run ? e.path : [[0, F0[QB][0], F0[QB][1]], [0.6, F0[QB][0] - 1.5, F0[QB][1]], [2, F0[QB][0] - 2, F0[QB][1] + 1]];
+  if (qbPath) P[QB] = along(qbPath, tt);
+  if (run) P[car] = along(e.path, tt);
+  // the receivers' routes: the target's to the catch, the rest out and up the field
+  for (const r of [WR1, WR2, WR3, TE, RB]) {
+    if (run && r === car) continue;
+    const f = F0[r], arrive = thr ? thr.t + thr.air : 2.4, tgt = thr && thr.tgt === r;
+    if (tgt && thr.to) { const mid = [thr.to[0] * 0.7, f[1] + (thr.to[1] - f[1]) * 0.25], u = tt / arrive; P[r] = u < 0.6 ? [lerp(f[0], mid[0], u / 0.6), lerp(f[1], mid[1], u / 0.6)] : u < 1 ? [lerp(mid[0], thr.to[0], (u - 0.6) / 0.4), lerp(mid[1], thr.to[1], (u - 0.6) / 0.4)] : e.caught && e.rpath ? along(e.rpath, tt) : thr.to.slice(); continue; }
+    if (run && r !== TE) { P[r] = [f[0] + Math.min(tt, 1.6) * 3, f[1]]; continue; }
+    const depth = r === RB ? 3 : r === TE ? 9 : 14 + (r % 3) * 4, cut = hash(e.t * 7 + r) < 0.5 ? -1 : 1;
+    P[r] = tt < 1.4 ? [f[0] + depth * (tt / 1.4), f[1]] : [f[0] + depth + (tt - 1.4) * 2, f[1] + cut * Math.min(8, (tt - 1.4) * 6)];
+  }
+  // the ball
+  let ball;
+  const snapT = 0.25;
+  if (tt < snapT) ball = [lerp(-0.4, P[QB][0], tt / snapT), lerp(e.w ?? MID, P[QB][1], tt / snapT), 0.6];
+  else if (run && tt >= (e.hand ?? 0.7)) ball = [...P[car], 1];
+  else if (!thr || tt < thr.t) ball = [...P[QB], 1.3];
+  else if (tt < thr.t + thr.air) { const u = (tt - thr.t) / thr.air; ball = [lerp(thr.from[0], thr.to[0], u), lerp(thr.from[1], thr.to[1], u), 1.6 + Math.sin(Math.PI * u) * thr.air * 4]; }
+  else if (thr.res === 'catch') { ball = [...(e.rpath ? along(e.rpath, tt) : thr.to), 1]; P[car] = ball.slice(0, 2); }
+  else if (thr.res === 'int' && e.ret) { const r = along(e.ret.path.map(([x, d, w]) => [x, thr.to[0] - d, w]), tt); ball = [...r, 1]; }
+  else { const u = clamp((tt - thr.t - thr.air) / 0.5, 0, 1); ball = [thr.to[0] + u * 1.5, thr.to[1], Math.max(0.15, 1.2 * (1 - u) + Math.abs(Math.sin(u * 6)) * 0.4 * (1 - u))]; }
+  const bp = ball.slice(0, 2), catchT = thr ? thr.t + thr.air : 0;
+  // the line: the blocks at the line, a step back for a pass, forward for a run; the defence's front pressing on them
+  for (let i = 6; i <= 10; i++) { P[i] = [F0[i][0] + (run ? Math.min(tt, 1) * 1.5 : -Math.min(tt, 1) * 1.8), F0[i][1]]; key[i] = 'push'; }
+  for (let i = 11; i <= 14; i++) { const blk = P[6 + (i - 11) + (i > 12 ? 1 : 0)]; P[i] = tt < 1.2 ? [lerp(F0[i][0], blk[0] + 0.9, Math.min(1, tt * 2)), F0[i][1]] : toward([blk[0] + 0.9, F0[i][1]], bp, (tt - 1.2) * 3.2); key[i] = tt < 1.2 ? 'push' : 'run'; }
+  // the back seven: a beat to read it, then after the ball (the corners with their men till the throw)
+  for (let i = 15; i <= 21; i++) {
+    const f = F0[i], react = 0.45 + hash(i * 3 + e.t) * 0.3, mark = i === 18 ? WR1 : i === 19 ? WR2 : null;
+    if (mark != null && (!thr || tt < catchT) && !run) P[i] = [P[mark][0] + 1.4, P[mark][1] + (f[1] > MID ? -0.6 : 0.6)];
+    else P[i] = tt < react ? f.slice() : toward(f, bp, (tt - react) * (5.5 + hash(i) * 2));
+    key[i] = 'run';
+  }
+  // the tackle: the man who makes it on the carrier as he goes down
+  const fin = (e.moves || []).find((m) => m.kind === 'tackle' || m.kind === 'strip'), down = fin && tt >= fin.tt;
+  if (fin && fin.by >= 0) { const by = 11 + (fin.by - 11); if (tt > fin.tt - 0.8) P[by] = toward(P[by], bp, Math.max(0, (tt - (fin.tt - 0.8)) * 7)); if (down) { P[by] = [bp[0] - 0.5, bp[1] + 0.4]; key[by] = 'dive'; } }
+  for (const m of e.moves || []) if (m.kind !== 'tackle' && m.kind !== 'strip' && m.by >= 0 && Math.abs(tt - m.tt) < 0.5) { P[m.by] = toward(P[m.by], bp, 1.2); key[m.by] = m.kind === 'truck' && tt > m.tt ? 'sprawl' : m.kind === 'juke' || m.kind === 'spin' ? 'lunge' : 'run'; }
+  // poses: running by their speed, the quarterback set and throwing, the carrier down at the end
+  for (const i of [0, 1, 2, 3, 4, 5]) if (key[i] === 'set') key[i] = 'run';
+  if (!run && thr && tt < thr.t + 0.25 && tt > thr.t - 0.35) key[QB] = 'throw'; else if (!run && (!thr || tt < thr.t)) key[QB] = tt < 0.9 ? 'run' : 'set';
+  if (e.res === 'sack' && tt >= (e.moves?.[0]?.tt ?? end)) key[QB] = 'down';
+  if (down || (tt >= end - 0.5 && e.res === 'tackle')) key[car] = 'down';
+  if (e.td && tt >= end - 0.7) key[car] = 'up';
+  if (e.res === 'kneel') key[QB] = 'kneel';
+  if (thr?.res === 'catch' && Math.abs(tt - catchT) < 0.25) key[car] = 'catch';
+  return { P, key, ball, car, hold };
+}
+// A kick (a kickoff, a free kick, a punt): the kicking side's and the receiving side's eleven, each [yl in the
+// receiving side's yards, w], and the ball: off the tee (or the punter's foot), down where it lands, then with the
+// returner. → { P (22: the kicking side's first), key, ball, rec }
+function kickScene(e, tt) {
+  const punt = e.act === 'punt', rk = punt ? 1 - e.off : e.rec, P = [], key = [];
+  const from = punt ? 100 - e.yl : e.kind === 'free' ? 80 : 65, land = e.land ?? 10, kickT = punt ? 1.2 : 1.1, hang = punt ? 3 : 2.3, retAt = kickT + hang;
+  const ret = e.ret, who = e.who ?? WR3, bp = (tt2) => (tt2 < kickT ? (punt ? [lerp(from, from + 13, clamp(tt2 / 0.5, 0, 1)), MID, 0.8] : [from, MID, 0.2]) : tt2 < retAt ? [lerp(from + (punt ? 13 : 0), land, (tt2 - kickT) / hang), MID + (ret?.[0]?.[2] != null ? (ret[0][2] - MID) * ((tt2 - kickT) / hang) : 0), 0.5 + Math.sin(Math.PI * (tt2 - kickT) / hang) * hang * 7] : ret ? [...along(ret.map(([x, y, w]) => [x - (punt ? 4.2 : 3.4) + retAt, y, w]), tt2), 1] : [land, MID, 0.2]);
+  const ball = bp(tt), b2 = ball.slice(0, 2);
+  // the kicking side: the kicker or punter, the rest across the field at the receiving side's 40 (a kickoff) or the line
+  for (let i = 0; i < 11; i++) {
+    const lane = 4 + (i / 10) * (WID - 8), start = punt ? (i === 0 ? [from + 14, MID] : [from + 0.5, MID + (i - 5) * 1.8]) : i === 0 ? [from + 4, MID] : [40, lane];
+    const go = Math.max(0, tt - kickT + (punt ? 0.5 : 0.2)), p = i === 0 ? (tt < kickT ? [lerp(start[0], from, clamp(tt / kickT, 0, 1)), MID] : [from - Math.min(6, (tt - kickT) * 4), MID]) : toward(start, b2, go * (6.2 + hash(i) * 2));
+    P.push(p); key.push(i === 0 && Math.abs(tt - kickT) < 0.3 ? 'kick' : go > 0 || (i === 0 && tt < kickT) ? 'run' : 'set');
+  }
+  // the receiving side: five on its 35, four in the setup zone, the returners in the landing zone (GR-2); for a punt,
+  // the line and the returner deep
+  for (let i = 0; i < 11; i++) {
+    const r = i === 10 ? who : i, start = punt ? (i === 10 ? [land, ret?.[0]?.[2] ?? MID] : [from - 1.5, MID + (i - 5) * 2]) : i < 5 ? [35, 6 + i * 10] : i < 9 ? [30, 10 + (i - 5) * 11] : [i === 9 ? 12 : land, i === 9 ? MID - 8 : MID];
+    let p, k2 = 'set';
+    if (i === 10 && ret && tt >= retAt) { p = b2; k2 = 'run'; } else if (i === 10) { p = toward(start, [land, ball[1]], Math.max(0, tt - kickT) * 4); k2 = tt > retAt - 0.6 && tt < retAt + 0.2 ? 'catch' : 'set'; } else { p = tt < kickT + 0.6 ? start : toward(start, [lerp(start[0], b2[0], 0.6), lerp(start[1], b2[1], 0.5)], (tt - kickT - 0.6) * 6); k2 = tt > kickT + 0.6 ? 'run' : 'set'; }
+    P.push(p); key.push(k2); void r;
+  }
+  if (ret && e.moves) { const fin = e.moves.find((m) => m.kind === 'tackle'); if (fin && tt >= fin.tt) { key[21] = 'down'; P[1] = [b2[0] + 0.6, b2[1] - 0.4]; key[1] = 'dive'; } }
+  if (!ret && tt > retAt && (e.res === 'tb' || e.res === 'fc')) key[21] = e.res === 'tb' ? 'kneel' : 'catch';
+  return { P, key, ball, rec: rk };
+}
+// A field goal or the extra point: the snap to the holder seven yards back, the kick, the ball on its way to the
+// posts (through or wide). → { P (the kicking side's eleven, then the defence's), key, ball }
+function fgScene(e, tt) {
+  const P = [], key = [], kickT = 1.05, flight = 1.4, d = (e.dist ?? 33) - 17 - (100 - e.yl), good = e.good;
+  const toD = 100 - e.yl + END, side = good ? 0 : (hash(e.t * 13 + 1) < 0.5 ? -1 : 1) * (HALF_BAR + 1.2), short = !good && e.dist > 45 && hash(e.t * 3) < 0.4;
+  for (let i = 0; i < 11; i++) { const p = i === 0 ? [-7 - (tt < kickT ? 2 * (1 - tt / kickT) : 0), MID - 1.2] : i === 1 ? [-7, MID] : [-0.8, MID + (i - 6) * 1.1]; P.push(p); key.push(i === 0 ? (Math.abs(tt - kickT) < 0.35 ? 'kick' : tt < kickT ? 'run' : 'set') : i === 1 ? 'kneel' : 'push'); }
+  for (let i = 0; i < 11; i++) { P.push([0.9 + (tt > 0.3 ? Math.min(1.5, tt) : 0), MID + (i - 5) * 1.2]); key.push(i === 5 && tt > kickT - 0.2 && tt < kickT + 0.4 ? 'jump' : 'push'); }
+  let ball;
+  if (tt < 0.35) ball = [lerp(0, -7, tt / 0.35), MID, 0.5]; else if (tt < kickT) ball = [-7, MID, 0.3];
+  else { const u = clamp((tt - kickT) / flight, 0, 1.3), far = short ? toD - 4 : toD + 2; ball = [lerp(-7, far, u), MID + side * u, u <= 1 ? 0.3 + Math.sin(Math.PI * u * 0.62) * (short ? 3.2 : BAR + 3.5) : Math.max(0.2, BAR - (u - 1) * 6)]; }
+  void d; return { P, key, ball };
+}
+// where the play stands at tt (any kind): the twenty-two in the world, their poses and headings, and the ball
+function playAt(e, tt, q) {
+  if (e.act === 'snap') { const s = snapScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i: i < 11 ? i : i, at: at(k, q, e.yl + p[0], p[1]), key: s.key[i] })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k };
+  }
+  if (e.act === 'fg') { const s = fgScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i: i < 11 ? [K_AT, P_AT, 6, 7, 8, 9, 10, TE, 2, 3, 4][i] : 11 + (i - 11), at: at(k, q, e.yl + p[0], p[1]), key: s.key[i] })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], team: k }; }
+  const s = kickScene(e, tt), rk = s.rec, kk = 1 - rk;
+  return { list: s.P.map((p, i) => ({ team: i < 11 ? kk : rk, i: i < 11 ? (i === 0 ? (e.act === 'punt' ? P_AT : K_AT) : 11 + i) : i === 21 ? e.who ?? WR3 : 11 + (i - 11), at: at(rk, q, p[0], p[1]), key: s.key[i] })), ball: [...at(rk, q, s.ball[0], s.ball[1]), s.ball[2]], team: rk };
+}
+// a pose for a key at this moment (n: who, so no two move in step; v: how fast they are going)
+function poseOf(key, sec, n, v = 6) {
+  if (key === 'run') return gaitPose(v * 8.5, (sec + n * 0.37) * v * 8.5, n);
+  if (key === 'push') return F.drive;
+  if (key === 'low') return F.crouch;
+  if (key === 'set') return verbPose('stand', sec, n);
+  if (key === 'throw') return F.whistle;
+  if (key === 'kick') return F.strike;
+  if (key === 'catch' || key === 'jump') return F.leap;
+  if (key === 'dive') return F.dive;
+  if (key === 'down') return F.tackle;
+  if (key === 'sprawl') return F.sprawl;
+  if (key === 'lunge') return F.poke;
+  if (key === 'kneel') return F.kneel;
+  if (key === 'up') return Math.floor(sec * 3 + n) % 2 ? F.fists : F.leap;
+  if (key === 'clap') return Math.floor(sec * 5 + n) % 2 ? F.fists : F.stand;
+  if (key === 'huddle') return F.squat;
+  if (key === 'coach') return Math.floor(sec * 0.7 + n) % 3 === 0 ? F.whistle : F.stand;
+  return F.stand;
+}
+
+// ---------- the cameras ----------
+// main (GB-1): high in the home stands at the 50, sliding along with the ball (eased), looking down across the field
+const mainCam = (bx, bz = 0) => { const x = clamp(bx, -48, 48); return camera([x * 0.94, 12.5, MID + 15], [x, 0, clamp(bz * 0.35, -7, 7) - 3], 0.6); };
+// behind the end zone the play is going toward, up high, looking up the field at the ball
+const endCam = (sgn, b) => camera([sgn * (ENDL + 4), 11, clamp(b[1] * 0.5, -10, 10)], [b[0], 1, b[1]], 0.62);
+// behind the kicker, low, the posts beyond
+const kickCam = (sgn, b) => camera([b[0] - sgn * 13, 4.2, b[1] + 1.5], [b[0] + sgn * 22, 3.2, 0], 0.68);
+const close = (at, look, fov = 0.8) => camera(at, look, fov);
+
+// draw the field from a camera with the people on it: A: [{ team (−1 the officials), i, at: [x, z], key, head: [x, z]
+// (what they face), look (else the kit), gear, v, up, size }]; ball: [x, z, height] or null
+function paint(scr, c, sd, b, sec, A, ball, extra = null) {
+  ground(scr, c, fieldTone(sd), standsTone(sd, sec, b.hype ?? 0.3, b.cheer ?? -1));
+  const near = (sg) => (sg > 0 ? c.at[0] > ENDL : c.at[0] < -ENDL);
+  for (const sg of [1, -1]) if (!near(sg)) posts(scr, c, sg);
+  const list = castOn(scr, c);
+  for (const a of A) {
+    const s = onScreen(c, [a.at[0], 0, a.at[1]]); if (!s || s[2] > 140) continue;
+    const g = a.team >= 0 && a.i >= 0 ? gearOf(sd, a.team, a.i) : { look: a.look || REF, animal: a.animal || 'owl', gear: a.gear };
+    const head = a.head || (ball ? [ball[0], ball[1]] : [0, 0]), heading = [head[0] - a.at[0], head[1] - a.at[1]];
+    if (a.team >= 0) scr.note('actor', s[0], s[1] - 6, { side: a.team, id: a.i, animal: g.animal });
+    list.add(s[2], () => stood(scr, c, a.at[0], a.at[1], Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], UNIT * (a.size || 1), poseOf(a.key, sec, (a.team + 1) * 23 + (a.i ?? 0), a.v ?? 6), a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, build: BUILD, up: a.up || 0, headGear: g.gear }));
+  }
+  if (extra) extra(list);
+  if (ball) { list.ball([ball[0], ball[2] + 0.15, ball[1]], 0.16, (x, y, r) => { scr.ellipse(x, y, r + 1, r, S); scr.set(x, y - (r > 1 ? 1 : 0), W); }); scr.note('ball', 0, 0, {}); }
+  list.flush();
+  for (const sg of [1, -1]) if (near(sg)) posts(scr, c, sg);
+}
+// the benches and their people on the two sidelines (GF-4): the home side's on the near one, the visitors' across the field
+function sidelines(sd, sec, hype, cheer, only = null) {
+  const A = [];
+  for (const team of only ?? [0, 1]) {
+    const z = team === 0 ? MID + 4 : -(MID + 4), face = [0, -Math.sign(z) * 10];
+    for (let n = 0; n < 9; n++) { const i = 11 + ((n * 5 + team * 3) % 13), x = -16 + n * 4 + hash(n * 7 + team) * 1.5, up = cheer === team && hype > 0.7 && Math.sin(sec * 7 + n) > 0.3;
+      A.push({ team, i: Math.min(23, i), at: [x, z + (n % 2) * 1.6], key: up ? 'up' : 'set', head: [x, 0], up: up ? 0.25 : 0 }); }
+    const tm = sd.c[team];
+    A.push({ team: -1, at: [-1, z * 0.94], key: 'coach', head: [0, 0], look: SUIT, animal: tm.coach, gear: [...GEAR.cap(sd.cap[team]), ...GEAR.headset()] }); // (the head coach)
+    A.push({ team: -1, at: [2.5, z * 0.97], key: 'set', head: [0, 0], look: SUIT, animal: tm.oc, gear: GEAR.headset() }); // (a coordinator)
+    A.push({ team: -1, at: [7 + team * 3, z * 1.04], key: 'set', head: [0, 0], look: { ...SUIT, suit: H, sleeve: H }, animal: tm.dc }); // (the equipment manager)
+    void face;
+  }
+  return A;
+}
+// the officials on a play: the white cap behind the offence, the line judges on the sidelines at the line
+const officials = (cast, x0, sgn, ball, sec) => [{ team: -1, at: [x0 - sgn * 12, 0], key: 'set', head: ball, look: REF, animal: cast.ref, gear: GEAR.cap(W) }, { team: -1, at: [x0, MID + 1.5], key: 'set', head: ball, look: REF, animal: cast.ref }, { team: -1, at: [x0, -(MID + 1.5)], key: 'set', head: ball, look: REF, animal: cast.ref }];
+
+// ---------- the bar (GB-7, GB-8) ----------
+const clockText = (secs) => { const s = Math.max(0, Math.ceil(secs)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const QN = ['1ST', '2ND', '3RD', '4TH'], DN = ['1ST', '2ND', '3RD', '4TH'];
+function bar(scr, f, sd, sec, replay, callT) {
+  if (scr.clean) return;
+  const b = f.b, fin = b.scene === 'final' || b.card === 'result';
+  if (b.scene !== 'card') {
+    // the sides and their scores, the visitors first; the dot by the side with the ball; each side's timeouts under it
+    const y = SAFE_Y - 1, x0 = SAFE_X - 2; scr.rect(x0 - 1, y - 2, 100, 18, K); scr.rect(x0 - 1, y + 7, 100, 1, S);
+    const end = scoreBoxes(scr, sd, b.score, b.off, { x: x0 + 2, y, order: [1, 0], gap: 4 });
+    [1, 0].forEach((tm, n) => { for (let j = 0; j < 3; j++) scr.rect(x0 + 2 + n * 24 + j * 4, y + 10, 3, 1, j < (b.tos?.[tm] ?? 0) ? W : M); });
+    const q = b.q > 4 ? 'OT' : QN[b.q - 1], clk = fin ? t('tv.gi.final').toUpperCase() : `${q} ${clockText(GI.quarterSecs(b.q) - lerp(b.clock[0], b.clock[1], f.k))}`;
+    scr.text(clk, end + 1, y, W);
+    if (!fin && b.off >= 0 && b.down) { const dd = b.yl + b.togo >= 100 ? t('tv.gi.goal', { d: DN[b.down - 1] }) : t('tv.gi.and', { d: DN[b.down - 1], n: b.togo }); scr.text(dd.toUpperCase(), end + 1, y + 9, b.flag && Math.sin(sec * 8) > 0 ? H : W); }
+    if (b.flag && Math.sin(sec * 8) > -0.3) { const fl = t('tv.gi.flag').toUpperCase(); scr.rect(x0 + 52, y + 8, textWidth(fl) + 4, 7, H); scr.text(fl, x0 + 54, y + 9, K); }
+  }
+  const str = callLine(callText(b.call, sd), sec, callT, b), cy = SH - SAFE_Y - 6;
+  if (str) { scr.tone(0, cy - 4, SW, SH - cy + 4, 1); scr.rect(0, cy - 2, SW, SH - cy + 2, K); scr.rect(0, cy - 2, SW, 1, M); centred(scr, str, cy, W); }
+  const rp = replay || b.replay, tag = (rp ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = rp ? 3 : 9, tx = SW - SAFE_X - textWidth(tag) - pad;
+  scr.rect(tx, SAFE_Y - 2, SW - tx, 9, K); if (!rp && Math.sin(sec * 4) > -0.5) scr.disc(tx + 4, SAFE_Y + 2, 1, W); scr.text(tag, tx + pad, SAFE_Y, W);
+}
+
+// ---------- the channel ----------
+// The channel for one game: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
+export function gridironChannel(bc, who, { replay = false } = {}) {
+  const sd = people(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'], fan: 'emu', racer: 'fox' }, calls = callTimes(bc), B = bc.beats;
+  const E = m.ev || [], house = houseOf(m?.seed ?? 1, bc.finale ? 1 : 0);
+  // where the main camera looks: after the ball, eased (where it was over the last moment, averaged), so it slides
+  const ballOf = (b, k) => { const e = b.e; if (!e || !(e.act === 'snap' || e.act === 'kick' || e.act === 'punt' || e.act === 'fg')) return null; const tt = b.line ? 0 : b.settle ? e.rt : k * b.dur; return playAt(e, b.line ? 0 : tt, e.q).ball; };
+  const focus = (sec) => { let n = 0, x = 0, z = 0; for (const d of [-0.6, -0.3, 0, 0.2]) { const f = frame(bc, sec + d), p = ballOf(f.b, f.k); if (p) { x += p[0]; z += p[1]; n++; } } return n ? [x / n, z / n] : null; };
+  // the play from a camera (the main one, or another for a replay or a celebration)
+  const field = (scr, b, k, sec, e, tt, camFor) => {
+    const s = playAt(e, tt, e.q), A = s.list.map((a) => ({ ...a, head: a.key === 'set' || a.key === 'low' || a.key === 'push' ? [s.ball[0], s.ball[1]] : null }));
+    const sgn = GI.dirOf(s.team, e.q), x0 = s.ball[0];
+    A.push(...officials(cast, x0, sgn, [s.ball[0], s.ball[1]], sec), ...sidelines(sd, sec, b.hype, b.cheer));
+    // (the heading of a runner: where he is going, a moment on)
+    const s2 = playAt(e, tt + 0.12, e.q); s.list.forEach((a, n) => { const p2 = s2.list[n].at, v = Math.hypot(p2[0] - a.at[0], p2[1] - a.at[1]) / 0.12; if (v > 0.8) { A[n].head = [a.at[0] + (p2[0] - a.at[0]) * 10, a.at[1] + (p2[1] - a.at[1]) * 10]; A[n].v = clamp(v, 2, 10); } else if (A[n].key === 'run') A[n].key = 'set'; });
+    paint(scr, camFor(s), sd, b, sec, A, s.ball);
+  };
+  const view = (scr, f, sec) => {
+    const { b, k } = f;
+    if (b.scene === 'card') {
+      scr.fill(K); paint(scr, mainCam(0), sd, { hype: 0.3, cheer: -1 }, sec, sidelines(sd, sec, 0.3, -1), null); washOut(scr);
+      if (b.card === 'pre') { preCard(scr, sd, t('tuner.gridiron')); scr.rect(0, 104, SW, 9, K); centred(scr, short(sd.c[0].stadium), 106, H); }
+      else if (b.card === 'half' || b.card === 'result') { const S = m.stats || [{}, {}], rows = [['yds', 'yds'], ['pass', 'pass'], ['rush', 'rush'], ['first', 'first'], ['to', 'to']];
+        card(scr, [(b.card === 'half' ? t('tv.gi.half') : t('tv.gi.final')).toUpperCase(), `${sd.c[1].code} ${b.score[1]}-${b.score[0]} ${sd.c[0].code}`, ...(b.card === 'result' ? rows.map(([key, lab]) => `${t(`tv.gi.stat.${lab}`).toUpperCase().padEnd(12)} ${String(S[1][key] ?? 0).padStart(4)} ${String(S[0][key] ?? 0).padStart(4)}`) : []),
+          ...(b.card === 'result' ? [t('tv.gi.call.wins', { team: short(sd.c[b.team].name) }).toUpperCase()] : [])]); }
+      return;
+    }
+    if (b.scene === 'desk') { paint(scr, mainCam(0), sd, b, sec, sidelines(sd, sec, 0.3, -1), null); deskOver(scr, k * b.dur, sec, cast.desk, `${sd.c[1].code} ${b.score[1]}-${b.score[0]} ${sd.c[0].code}`); return; }
+    if (b.scene === 'halftime') return halftime(scr, b, k, sec);
+    if (b.scene === 'final') { // the winners on the field, the home crowd up if it was theirs
+      const w = b.team, A = []; for (let i = 0; i < 11; i++) A.push({ team: w, i, at: [(i - 5) * 1.6, (i % 3) - 1], key: 'up', head: [0, MID + 30], up: Math.max(0, Math.sin(sec * 7 + i)) * 0.5 });
+      A.push({ team: -1, at: [-3, -4], key: 'set', head: [3, -4], look: SUIT, animal: sd.c[0].coach, gear: GEAR.cap(sd.cap[0]) }, { team: -1, at: [3, -4], key: 'set', head: [-3, -4], look: SUIT, animal: sd.c[1].coach, gear: GEAR.cap(sd.cap[1]) }); // (the coaches meeting at midfield)
+      paint(scr, close([0, 4, 16], [0, 1.4, 0], 0.75), sd, b, sec, A, null); return;
+    }
+    if (b.cam === 'tunnel') { // the side out of the tunnel at the corner, past the camera onto the field (GB-9)
+      const tm = b.team ?? 0, A = [], sg = tm === 0 ? 1 : -1;
+      for (let i = 0; i < 22; i++) { const u = k * 1.4 - i * 0.05, x = sg * (ENDL + 4) - sg * u * 40, z = (tm === 0 ? 1 : -1) * (MID + 2) - (tm === 0 ? 1 : -1) * Math.min(u, 0.6) * 12 + ((i % 4) - 1.5) * 1.6; if (u > 0) A.push({ team: tm, i, at: [x, z], key: b.kind === 'locker' ? 'set' : 'run', head: [x - sg * 10, z], v: 7 }); }
+      A.push(...sidelines(sd, sec, b.hype, b.cheer, [1 - tm]));
+      paint(scr, close([sg * (ENDL - 6), 2.2, (tm === 0 ? 1 : -1) * (MID - 4)], [sg * (ENDL - 18), 1.2, (tm === 0 ? 1 : -1) * (MID + 1)], 0.95), sd, b, sec, A, null); return;
+    }
+    if (b.cam === 'toss') { // the coin toss at midfield: the captains and the white cap, the coin up and down (GR-1)
+      const A = [{ team: 0, i: QB, at: [2.2, 0.6], key: 'set', head: [0, 0] }, { team: 0, i: 15, at: [2.4, -1.1], key: 'set', head: [0, 0] }, { team: 1, i: QB, at: [-2.2, 0.6], key: 'set', head: [0, 0] }, { team: 1, i: 15, at: [-2.4, -1.1], key: 'set', head: [0, 0] },
+        { team: -1, at: [0, -1.4], key: k < 0.35 ? 'coach' : 'set', head: [0, 6], look: REF, animal: cast.ref, gear: GEAR.cap(W) }];
+      const coinU = clamp((k - 0.3) / 0.35, 0, 1), coin = coinU > 0 && coinU < 1 ? [0, -0.6, 1.6 + Math.sin(Math.PI * coinU) * 2.5] : null;
+      paint(scr, close([0, 2.6, 9], [0, 1.5, 0], 0.8), sd, b, sec, A, null);
+      if (coin) { const s = onScreen(close([0, 2.6, 9], [0, 1.5, 0], 0.8), [coin[0], coin[2], coin[1]]); if (s) scr.rect(Math.round(s[0]) - 1, Math.round(s[1]), Math.sin(sec * 30) > 0 ? 3 : 1, 2, W); }
+      return;
+    }
+    if (b.cam === 'coach' || b.cam === 'huddle') { // between plays (GB-2): the caller on his headset, or down in the huddle
+      const tm = b.team ?? 0, e = b.e || E.find((x) => x.act === 'snap'), q = b.q, sgn = GI.dirOf(tm, q), los = at(tm, q, b.yl ?? 25, b.w ?? MID);
+      if (b.cam === 'coach') {
+        const z = tm === 0 ? MID + 4 : -(MID + 4), A = sidelines(sd, sec, b.hype, b.cheer, [tm]).map((a) => ({ ...a, at: [a.at[0] + clamp(los[0], -20, 20) * 0, a.at[1]] }));
+        const cz = z - Math.sign(z) * 4.5; paint(scr, close([1, 1.9, cz], [-0.6, 1.6, z * 0.95], 0.55), sd, b, sec, A, null); void e; return;
+      }
+      const hx = los[0] - sgn * 8, hz = los[1], A = [];
+      for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2, r = i === QB ? 0.6 : 2.1; A.push({ team: tm, i, at: [hx + Math.cos(a) * r, hz + Math.sin(a) * r], key: i === QB ? 'coach' : 'huddle', head: [hx, hz] }); }
+      paint(scr, close([hx - sgn * 5, 2.4, hz + 4.5], [hx, 0.8, hz], 0.75), sd, b, sec, A, null); return;
+    }
+    if (b.cam === 'crowd') { // the home stand on its feet (GB-14)
+      const c = close([0, 3, MID + 2], [0, 9, MID + 40], 0.7); paint(scr, c, sd, { ...b, cheer: b.cheer < 0 ? 0 : b.cheer }, sec, [], null); return;
+    }
+    // ---- the plays ----
+    const e = b.rp ? E[b.rp.i] : b.e;
+    if (e && (e.act === 'snap' || e.act === 'kick' || e.act === 'punt' || e.act === 'fg')) {
+      const tt = b.rp ? clamp((sec - b.rp.t0) / b.rp.dur, 0, 1) * (e.rt || 2) : b.line ? 0 : b.settle ? (e.rt || 2) + k * b.dur : b.kind === 'celebrate' ? (e.rt || 2) : k * b.dur;
+      if (b.kind === 'celebrate') { // the scorer and his teammates in the end zone (GB-6)
+        const s = playAt(e, e.rt || 2, e.q), tm = b.team, sgn = s.ball[0] > 0 ? 1 : -1, cx = sgn * (GOAL + 4), A = [];
+        for (let i = 0; i < 8; i++) { const a = i * 0.8 + k * 2, r = i ? 2.2 + (i % 2) : 0; A.push({ team: tm, i: i ? [2, 3, 4, 5, 6, 7, 8][i - 1] : e.car ?? 2, at: [cx + Math.cos(a) * r, s.ball[1] + Math.sin(a) * r], key: i ? 'clap' : 'up', head: [cx, s.ball[1]], up: i ? 0 : Math.max(0, Math.sin(sec * 6)) * 0.6 }); }
+        paint(scr, endCam(sgn, [cx, s.ball[1]]), sd, b, sec, A, null); return;
+      }
+      const camFor = (s) => { if ((b.rp || b.cam === 'endzone') && e.act !== 'fg') { const sgn = GI.dirOf(s.team, e.q) * (e.act === 'kick' || e.act === 'punt' ? 1 : 1); return endCam(sgn, s.ball); }
+        if (e.act === 'fg' || b.cam === 'kick') return kickCam(GI.dirOf(e.off, e.q), at(e.off, e.q, e.yl - 7, MID));
+        const fo = focus(sec) || s.ball; return mainCam(fo[0], fo[1]); };
+      field(scr, b, k, sec, e, tt, camFor);
+      return;
+    }
+    // anything else (a whistle, a flag, a timeout, the two-minute warning): the main camera on the line of scrimmage
+    const los = b.off >= 0 ? at(b.off, b.q, b.yl ?? 50, b.w ?? MID) : [0, 0], A = sidelines(sd, sec, b.hype, b.cheer);
+    A.push(...officials(cast, los[0], 1, los, sec).map((a, n) => (n === 0 && (b.kind === 'flag' || b.flag) ? { ...a, key: 'coach' } : a)));
+    paint(scr, mainCam(los[0], los[1]), sd, b, sec, A, null);
+  };
+  // GB-10 half time: the fan's kick for the prize, then the race down the sideline (the fan, the mascot in its costume,
+  // the live beast it is dressed as)
+  const halftime = (scr, b, k, sec) => {
+    const mascot = sd.c[0].mascot;
+    if (b.show === 'kick') {
+      const kickT = 0.45, u = clamp((k - kickT) / 0.4, 0, 1.2), x0 = GOAL - 25 - 7, good = b.good, side = good ? 0 : (hash(sec | 0) < 0.5 ? -1 : 1) * 0.1 + (good ? 0 : HALF_BAR + 1.4);
+      const A = [{ team: -1, at: [x0 - (k < kickT ? 2 * (1 - k / kickT) : 0), -1.2], key: Math.abs(k - kickT) < 0.08 ? 'kick' : k < kickT ? 'run' : u > 1 ? (good ? 'up' : 'set') : 'set', head: [ENDL, 0], look: { ...sd.kit[0], thigh: K }, animal: cast.fan },
+        { team: -1, at: [x0 - 2, MID + 3], key: 'clap', head: [x0, 0], look: SUIT, animal: sd.c[0].coach }];
+      const ball = k < kickT ? [x0, 0, 0.2] : [lerp(x0, ENDL + 2, Math.min(u, 1)), side * Math.min(u, 1), u <= 1 ? 0.3 + Math.sin(Math.PI * u * 0.62) * (BAR + 3) : Math.max(0.2, BAR - (u - 1) * 8)];
+      paint(scr, kickCam(1, [x0, 0]), sd, { ...b, cheer: u > 1 && good ? 0 : -1, hype: u > 1 && good ? 1 : 0.5 }, sec, A, ball);
+      if (u > 1) bottomLine(scr, t(good ? 'tv.gi.fan.good' : 'tv.gi.fan.miss'));
+      return;
+    }
+    // the race: from the far 10 down the near sideline; the order they finish in is the beat's (0 the fan, 1 the mascot, 2 the beast)
+    const order = b.order || [2, 0, 1], speed = order.map((_, who) => 1 - order.indexOf(who) * 0.07), z = MID - 3, A = [], u = clamp(k * 1.15, 0, 1);
+    const xOf = (who) => -40 + 80 * ease(Math.min(1, u * speed[who] * 1.08));
+    A.push({ team: -1, at: [xOf(0), z - 3], key: u < 1 ? 'run' : 'up', head: [60, z - 3], v: 8, look: { ...sd.kit[0], thigh: K }, animal: cast.racer });
+    // the mascot: a costume in the beast's coat, the big round head
+    A.push({ team: -1, at: [xOf(1), z], key: u < 1 ? 'run' : 'clap', head: [60, z], v: 7, look: { skin: M, sleeve: M, suit: M, thigh: M, legs: M, shoes: K }, animal: 'hog', size: 1.1 });
+    const fo = clamp((xOf(0) + xOf(1) + xOf(2)) / 3, -38, 38), c = close([fo - 3, 3.2, z + 11], [fo + 2, 1, z], 0.8);
+    const beastAt = [xOf(2), z + 3.2];
+    paint(scr, c, sd, { ...b, cheer: 0, hype: 0.8 }, sec, A, null, (list) => {
+      const s = onScreen(c, [beastAt[0], 0, beastAt[1]]); if (!s) return;
+      list.add(s[2], () => { const model = steed(mascot, { phase: (sec * 2.6) % 1, gait: u < 1 ? 'run' : 'stand', jockey: null }); drawSteed(scr, c, model, [beastAt[0], 0, beastAt[1]], [1, 0, 0], null, 1.9); });
+    });
+    if (u >= 1) bottomLine(scr, t(`tv.gi.race.${order[0]}`, { beast: mascot }));
+  };
+  return { total: bc.total, finale: bc.finale, draw(scr, sec) { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') return commercial(scr, f.b, f.k, sec); view(scr, f, sec); bar(scr, f, sd, sec, replay, calls[f.i]); } };
+}
+
+// ---------- before a bet: the studio show (GB-13) ----------
+// Highlights from games around the league (touchdowns, picks, sacks, long field goals; marked Highlights, Replay), the
+// two announcers at the desk, and the commercials, round and round, as the other team sports'.
+export function gridironStudio(seed) {
+  let sd = null;
+  return teamStudio(seed, GRID.length, studioMatch(GI, gridironChannel), (scr, into, sec, line, cast, home, shot) => {
+    sd ||= people({ teams: home });
+    paint(scr, mainCam(0), sd, { hype: 0.3, cheer: -1 }, sec, sidelines(sd, sec, 0.3, -1), null); deskOver(scr, into, sec, cast.desk, t(`tv.gi.studio.${line}`, deskNames(cast.desk)), shot);
+  });
+}

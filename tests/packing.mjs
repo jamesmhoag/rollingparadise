@@ -218,7 +218,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
 {
   const run = R.newRun('hustler', 'standard', 77); run.phase = 'floor'; R.enterFloor(run, 1); run.purse = 100000;
   const ev = run.fs.book.events.find((e) => e.sport === 'packing') || Object.assign(run.fs.book.events[0], { sport: 'packing' });
-  ok(R.tvGame('packing') && !R.tvGame('gridiron'), 'TV-8 only Prize Packing has a game on the TV so far');
+  ok(R.tvGame('packing') && !R.tvGame('curling'), 'TV-8 a sport without a game has no game on the TV');
   if (ev.field[0].animal) ok(ev.field.every((x) => PACKERS.some((p) => p.name === x.name && p.animal === x.animal)) && ev.field[0].animal !== ev.field[1].animal && classOf(PACKERS.find((p) => p.name === ev.field[0].name)) === classOf(PACKERS.find((p) => p.name === ev.field[1].name)), 'PK-2 a match is two packers of the roster, of different animals, of one weight class');
   ok(R.placeBet(run, ev.key, 0, run.fs.book.min) && ev.match && ev.match.on > 0, 'TV-3 a bet turns the match on');
   ok(ev.match.records.length === 2 && ev.match.records.every((r, i) => r.join() === R.packerRecord(ev.field[i].name).join()), 'PK-3 the match keeps both lifetime records as they stood');
@@ -266,7 +266,7 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
 // PP-11, PP-12: the ladder of bets: to win, by a finish, by a finish in a named round; each a longer price; drawn from its
 // odds, the match played out to agree; a bet that would pay even money or less is not offered (but the plain win)
 {
-  ok(R.marketsOf('packing').join() === 'win,finish,r1,r2,r3,spread' && R.marketsOf('gridiron').join() === 'win', 'PP-11 the ladder: to win, by a finish, by a finish in round 1, 2 or 3; and the spread (docs/BOOK.md BK-10)');
+  ok(R.marketsOf('packing').join() === 'win,finish,r1,r2,r3,spread' && R.marketsOf('curling').join() === 'win', 'PP-11 the ladder: to win, by a finish, by a finish in round 1, 2 or 3; and the spread (docs/BOOK.md BK-10)');
   const m0 = { winner: 1, end: 'pin', ex: [{ r: 0 }, { r: 1 }] };
   ok(K.packHit(m0, 1, 'win') && K.packHit(m0, 1, 'finish') && K.packHit(m0, 1, 'r2') && !K.packHit(m0, 1, 'r1') && !K.packHit(m0, 0, 'win'), 'PP-11 a ticket comes in only if every part does');
   ok(!K.packHit({ winner: 0, end: 'decision', ex: [{ r: 2 }] }, 0, 'finish') && K.packHit({ winner: 0, end: 'sub', ex: [{ r: 2 }] }, 0, 'r3'), 'PP-11 a submission is a finish; a decision is not');

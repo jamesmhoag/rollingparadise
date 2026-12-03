@@ -17,7 +17,8 @@
     "report:globall": "node tests/globall-report.mjs",
     "report:kickball": "node tests/kickball-report.mjs",
     "report:dribblehoops": "node tests/dribblehoops-report.mjs",
-    "report:beastrace": "node tests/beastrace-report.mjs"
+    "report:beastrace": "node tests/beastrace-report.mjs",
+    "report:gridiron": "node tests/gridiron-report.mjs"
   },
   "devDependencies": {
     "acorn": "^8.14.0",

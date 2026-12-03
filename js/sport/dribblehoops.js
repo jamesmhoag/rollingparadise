@@ -18,8 +18,7 @@ import { HOOPS, PLAYS } from '../content/hoopteams.js';
 import { TUNING } from '../content/tuning.js';
 import { ANIMALS } from '../content/packers.js';
 import { clamp, RNG } from '../util.js';
-import { adReel, aired, teamsOf } from './teamgame.js';
-import { wrapUp, sampleChances, scriptBet, calibrated } from './packing.js';
+import { adReel, teamBets, signOff } from './teamgame.js';
 import { CALIBRATION } from '../content/calibration.js';
 import * as BALL from './ball.js';
 
@@ -709,13 +708,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
 // ---------- the bets ----------
 // The ladder, each a longer price than the one before: to win; to win by the smaller margin; to win by the bigger.
 export const DH_MARKETS = ['win', 'by6', 'by12'];
-const marginOf = (market) => (market === 'by6' ? H().byLow ?? 6 : H().byHigh ?? 12); // (the tuned margins)
-export const hoopHit = (m, pick, market = 'win') => (market === 'win' ? m.winner === pick : m.score[pick] - m.score[1 - pick] >= marginOf(market));
-// The match a bet will watch: the one the seed plays (lite: without where everyone stood, for a match nobody watches).
-// the strengths a side priced at p is played at (BK-1): calibrated, so it wins about p of the time
-export const strengthsFor = calibrated(CALIBRATION.dribblehoops);
-export function script(seed, field, lite = false) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, teams, lite), strengthsFor); }
-export const hoopChances = (s, seed = 1, N = 40, teams = [0, 1]) => sampleChances((sd, st) => simulate(sd, st, teams, true), hoopHit, DH_MARKETS, s, seed, N, 0x7f4a7c15);
+// (the tuned margins; the match a bet will watch: the one the seed plays (lite: without where everyone stood, for a
+// match nobody watches), the strengths a side priced at p is played at calibrated so it wins about p of the time, BK-1)
+const BETS = teamBets(simulate, DH_MARKETS, () => [H().byLow ?? 6, H().byHigh ?? 12], CALIBRATION.dribblehoops, 0x7f4a7c15);
+export const hoopHit = BETS.hit, strengthsFor = BETS.strengthsFor, script = BETS.script, hoopChances = BETS.chances;
 
 // ---------- the broadcast ----------
 // Beats, each { kind, t, dur, scene, cam, ... } in seconds from the screen turning on. scene: 'ad' | 'card' (card:
@@ -859,9 +855,7 @@ export function broadcast(m) {
       if (secs >= 2) over = { i, until: j - 1, t0: null, dur: 0 };
     }
   }
-  wrapUp(add, beats, pace, m.winner, { key: 'tv.dh.call.wins', team: m.winner }, 0);
-  for (const b of beats) if (b.rp && !b.rp.scaled) { b.rp.scaled = true; b.rp.t0 /= pace; b.rp.dur /= pace; }
-  return aired(beats, t, finale, pace, m, cast, clips);
+  return signOff(add, beats, finale, pace, m, cast, clips, { key: 'tv.dh.call.wins', team: m.winner });
 }
 // the highlights of a broadcast: each a clip [t0, t1], from the move before the shot through the crowd
 export const highlights = (bc) => bc.clips;

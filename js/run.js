@@ -18,7 +18,9 @@ import { SEASON0 } from './content/season0.js';
 import * as KB from './sport/kickball.js';
 import { TEAMS } from './content/teams.js';
 import * as DH from './sport/dribblehoops.js';
+import * as GI from './sport/gridiron.js';
 import { HOOPS } from './content/hoopteams.js';
+import { GRID } from './content/gridteams.js';
 import { DRIVERS } from './content/drivers.js';
 import { CIRCUIT, TRACKS, REF_LAP } from './sport/track.js';
 import * as BR from './sport/beastrace.js';
@@ -265,6 +267,7 @@ export function enterFloor(run, floor) {
   clubDay(run, [], -1); // (and in Globall's)
   teamDay(run, [], -1); // (and in Kickball's)
   hoopDay(run, [], -1); // (and in DribbleHoops')
+  gridDay(run, [], -1); // (and in Grid Iron's)
   beastDay(run, null, -1); // (and a card run at Paradise Downs)
   run.fs = {
     tables: F.worth.map((w, i) => ({ opp: genOpponent(run, floor, Math.round(w * (0.9 + rng.next() * 0.2)), rosterOpts(seat(i), { name: names[i] })), beaten: false, seen: i === 0, felt: rng.pick(D.FELT_POOL) })),
@@ -762,13 +765,13 @@ export const fmtLine = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)}
 // a two-sided game's price held inside the Book's band (BK-2: most games live, an upset common)
 const banded = (p) => clamp(p, D.TUNING.book.bandLo ?? 0.25, D.TUNING.book.bandHi ?? 0.75);
 // the bets each sport takes: the winner, or a ladder (Packing) or places (Fastcar)
-export const MARKETS = { packing: [...PACK_MARKETS, 'spread'], fastcar: FC.MARKET_IDS, globall: [...GL.GL_MARKETS, 'spread'], kickball: [...KB.KB_MARKETS, 'spread'], dribblehoops: [...DH.DH_MARKETS, 'spread'], beast: BR.MARKET_IDS };
+export const MARKETS = { packing: [...PACK_MARKETS, 'spread'], fastcar: FC.MARKET_IDS, globall: [...GL.GL_MARKETS, 'spread'], kickball: [...KB.KB_MARKETS, 'spread'], dribblehoops: [...DH.DH_MARKETS, 'spread'], gridiron: [...GI.GI_MARKETS, 'spread'], beast: BR.MARKET_IDS };
 // which of them the Book takes: each bet past the plain win has its switch in the sport's tuning (all priced either way)
-const OFFERED = { packing: { finish: 'betFinish', r1: 'betRound', r2: 'betRound', r3: 'betRound', spread: 'betSpread' }, fastcar: { podium: 'betPodium', top10: 'betTop' }, globall: { reg: 'betReg', by2: 'betBy', spread: 'betSpread' }, kickball: { runs2: 'betRuns', runs5: 'betRunsBig', spread: 'betSpread' }, dribblehoops: { by6: 'betBy', by12: 'betByBig', spread: 'betSpread' }, beast: { place: 'betPlace', show: 'betShow' } };
+const OFFERED = { packing: { finish: 'betFinish', r1: 'betRound', r2: 'betRound', r3: 'betRound', spread: 'betSpread' }, fastcar: { podium: 'betPodium', top10: 'betTop' }, globall: { reg: 'betReg', by2: 'betBy', spread: 'betSpread' }, kickball: { runs2: 'betRuns', runs5: 'betRunsBig', spread: 'betSpread' }, dribblehoops: { by6: 'betBy', by12: 'betByBig', spread: 'betSpread' }, gridiron: { by7: 'betBy', by14: 'betByBig', spread: 'betSpread' }, beast: { place: 'betPlace', show: 'betShow' } };
 export const marketsOf = (sport) => (MARKETS[sport] || ['win']).filter((m) => { const k = OFFERED[sport]?.[m]; return !k || D.TUNING[sport]?.[k] !== false; });
 // how many places or how big a margin a bet asks for, as its name says it (the tuned number)
 export const marketN = (sport, market) => ({ podium: () => FC.placesOf('podium'), top10: () => FC.placesOf('top10'), by2: () => D.TUNING.globall.byGoals ?? 2,
-  runs2: () => D.TUNING.kickball.runsLow ?? 2, runs5: () => D.TUNING.kickball.runsHigh ?? 5, by6: () => D.TUNING.dribblehoops.byLow ?? 6, by12: () => D.TUNING.dribblehoops.byHigh ?? 12, place: () => BR.placesOf('place'), show: () => BR.placesOf('show') })[market]?.() ?? null;
+  runs2: () => D.TUNING.kickball.runsLow ?? 2, runs5: () => D.TUNING.kickball.runsHigh ?? 5, by6: () => D.TUNING.dribblehoops.byLow ?? 6, by12: () => D.TUNING.dribblehoops.byHigh ?? 12, by7: () => D.TUNING.gridiron.byLow ?? 7, by14: () => D.TUNING.gridiron.byHigh ?? 14, place: () => BR.placesOf('place'), show: () => BR.placesOf('show') })[market]?.() ?? null;
 // the Book's games on a floor: the sports whose TVs the tuner puts there (floors past the fourth as the fourth), at
 // most as many as that floor's screens
 const tvFloor = (floor) => Math.max(1, Math.min(4, floor | 0));
@@ -782,6 +785,7 @@ function genBook(run, floor, sports = null) {
     else if (sp.id === 'globall') field = globallField(rng);
     else if (sp.id === 'kickball') field = kickballField(rng);
     else if (sp.id === 'dribblehoops') field = hoopsField(rng);
+    else if (sp.id === 'gridiron') field = gridField(rng);
     else if (sp.id === 'fastcar') { const fc = fastcarField(run, floor); field = fc.field; extra = { qseed: fc.qseed, forms: fc.forms, track: fc.track, round: fc.round, season: fc.season, cards: fc.cards }; }
     else if (sp.id === 'beast') { const bf = beastField(run, floor); field = bf.field; extra = { bseed: bf.bseed, card: bf.card }; }
     else if (sp.field === 2) { const p = 0.25 + rng.next() * 0.5; const names = sp.unit === 'team' ? rng.shuffle(D.TEAM_WORDS[0]).slice(0, 2).map((a) => `${a} ${rng.pick(D.TEAM_WORDS[1])}`) : rng.shuffle(D.RACER_WORDS).slice(0, 2); field = [{ name: names[0], p }, { name: names[1], p: 1 - p }]; }
@@ -928,7 +932,7 @@ const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { 
 export const clubStats = GLL.stats, globallPrice = GLL.price, globallChance = GLL.chance, clubDay = GLL.day;
 export const clubRecord = (name) => { const st = clubStats(name); return [st.w, st.l]; };
 // a side's home and road records (HA-1), by sport: [home won, home lost, road won, road lost]
-export const homeAway = (sport, name) => { const st = (sport === 'globall' ? clubStats : sport === 'kickball' ? teamStats : hoopStats)(name); return [st.hw, st.hl, st.aw, st.al]; };
+export const homeAway = (sport, name) => { const st = (sport === 'globall' ? clubStats : sport === 'kickball' ? teamStats : sport === 'gridiron' ? gridStats : hoopStats)(name); return [st.hw, st.hl, st.aw, st.al]; };
 // a finished game's stats sheet and player of the game (ST-, MV-; sport/stats.js), or null (not over, or a race: its
 // sheet is read off its broadcast's moments, ui/channels/highlights.js)
 export const statsOf = (ev) => (ev?.done && ev.match ? sheetOf(ev.sport, ev.match, { clubs: ev.field.map((x) => x.club), names: ev.field.map((x) => x.name) }) : null);
@@ -937,7 +941,7 @@ export const mvpOf = (ev) => statsOf(ev)?.mvp || null;
 const SEASON_KEY = 'rollingparadise.season.v1';
 export const season = () => { try { return JSON.parse(store()?.getItem(SEASON_KEY) || '{}'); } catch { return {}; } };
 export function seasonGame(sport, names, match, idx = null) {
-  if (!store() || !['globall', 'kickball', 'dribblehoops'].includes(sport)) return;
+  if (!store() || !['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(sport)) return;
   const sheet = sheetOf(sport, match, { clubs: idx }); if (!sheet) return;
   try { store().setItem(SEASON_KEY, JSON.stringify(addSeason(season(), sport, names, sheet))); } catch { /* storage unavailable */ }
 }
@@ -961,6 +965,11 @@ const DHL = league('rollingparadise.hoops.v1', HOOPS, () => D.TUNING.dribblehoop
 export const hoopStats = DHL.stats, hoopsPrice = DHL.price, hoopsChance = DHL.chance, hoopDay = DHL.day;
 export const hoopRecord = (name) => { const st = hoopStats(name); return [st.w, st.l]; };
 const hoopsField = (rng) => DHL.field(rng, 'team');
+// Grid Iron's league (docs/GRIDIRON.md, GT-3): twelve teams of its own; a game nobody watches is played without the paths
+const GIL = league('rollingparadise.grid.v1', GRID, () => D.TUNING.gridiron, { id: 'gridiron', play: (seed, field) => GI.script(seed, field, true), as: 'team' }, GI.GI_MARKETS, [3613, 60317]);
+export const gridStats = GIL.stats, gridPrice = GIL.price, gridChance = GIL.chance, gridDay = GIL.day;
+export const gridRecord = (name) => { const st = gridStats(name); return [st.w, st.l]; };
+const gridField = (rng) => GIL.field(rng, 'team');
 // ---------- FastCar's drivers, and its circuit ----------
 // Every driver's career (content/drivers.js) and every race since, kept in this browser across runs: starts, wins,
 // podiums, and form (−2 … +2: a podium lifts it, the back half of the field drops it). Qualifying is run from a seed
@@ -1124,6 +1133,7 @@ const TV_GAMES = {
   globall: (seed, ev) => { const { ev: _plays, ...m } = GL.script(seed, ev.field); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form), seasons: ev.field.map((x) => clubSeason(x.name)) }; },
   kickball: (seed, ev) => { const { ev: _plays, ...m } = KB.script(seed, ev.field); return { kind: 'kickball', ...m, records: ev.field.map((x) => teamRecord(x.name)), forms: ev.field.map((x) => teamStats(x.name).form) }; },
   dribblehoops: (seed, ev) => { const { ev: _plays, ...m } = DH.script(seed, ev.field, true); return { kind: 'dribblehoops', ...m, records: ev.field.map((x) => hoopRecord(x.name)), forms: ev.field.map((x) => hoopStats(x.name).form) }; },
+  gridiron: (seed, ev) => { const { ev: _plays, ...m } = GI.script(seed, ev.field, true); return { kind: 'gridiron', ...m, records: ev.field.map((x) => gridRecord(x.name)), forms: ev.field.map((x) => gridStats(x.name).form) }; },
   // (every race on the card is run, each from its own seed; the TV shows the ones bet on, one after another, and the
   // last of them is the game's own for its highlights. Each is run again from its seed for the screen: BR.replay())
   beast: (seed, ev) => { const races = ev.card.races.map((c, k) => BR.script((seed ^ Math.imul(k + 1, 0x632be5ab)) >>> 0, beastRunners(ev, k), { going: c.going, wind: c.wind, furlongs: c.furlongs, heat: c.heat }));
@@ -1258,6 +1268,7 @@ function betHits(ev, bet) {
   if (ev.sport === 'globall' && ev.match) return GL.globHit(ev.match, bet.pick, m);
   if (ev.sport === 'kickball' && ev.match) return KB.kickHit(ev.match, bet.pick, m);
   if (ev.sport === 'dribblehoops' && ev.match) return DH.hoopHit(ev.match, bet.pick, m);
+  if (ev.sport === 'gridiron' && ev.match) return GI.gridHit(ev.match, bet.pick, m);
   return ev.winner === bet.pick;
 }
 // A game finishes, once: its winner (the TV's, or drawn from the odds for a sport with no game yet), the records and
@@ -1272,6 +1283,7 @@ export function finishGame(run, ev) {
   if (ev.sport === 'globall' && ev.match) { recordClubs(ev.field.map((x) => x.name), ev.match.score, winner); clubDay(run, ev.field.map((x) => x.name), ev.key); }
   if (ev.sport === 'kickball' && ev.match) { KBL.record(ev.field.map((x) => x.name), ev.match.score, winner); teamDay(run, ev.field.map((x) => x.name), ev.key); }
   if (ev.sport === 'dribblehoops' && ev.match) { DHL.record(ev.field.map((x) => x.name), ev.match.score, winner); hoopDay(run, ev.field.map((x) => x.name), ev.key); }
+  if (ev.sport === 'gridiron' && ev.match) { GIL.record(ev.field.map((x) => x.name), ev.match.score, winner); gridDay(run, ev.field.map((x) => x.name), ev.key); }
   return true;
 }
 // a ticket is ready to check when every game on it has finished
@@ -1310,7 +1322,7 @@ export const propName = (ev, pr, pick) => (pr ? tx(pick === 0 ? 'run.prop.over' 
 // and form. A side's or the game's prop: each side's count per game (its history and this season, BK-14) and the
 // league's average side. A player's prop: their line per game at what their position is judged by, against the
 // league's average at that position, and how many games this season it rests on. → null (a race: its own hover)
-const LEAGUE_STATS = { globall: [CLUBS, (n) => clubStats(n)], kickball: [TEAMS, (n) => teamStats(n)], dribblehoops: [HOOPS, (n) => hoopStats(n)] };
+const LEAGUE_STATS = { globall: [CLUBS, (n) => clubStats(n)], kickball: [TEAMS, (n) => teamStats(n)], dribblehoops: [HOOPS, (n) => hoopStats(n)], gridiron: [GRID, (n) => gridStats(n)] };
 export function standings(sport, names = null) {
   if (sport === 'packing') { const list = names ? [...new Set(names.flatMap((n) => { const p = D.PACKERS.find((x) => x.name === n); return p ? [p, ...D.rivalsOf(p)] : []; }))] : D.PACKERS;
     return list.map((p) => { const st = packerStats(p.name); return { name: p.name, w: st.w, l: st.l, form: st.s }; }).sort((a, b) => b.w - b.l - (a.w - a.l) || b.w - a.w); }

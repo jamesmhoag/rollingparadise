@@ -681,4 +681,105 @@ export const TUNING = {
     betSpread: true, // the spread in points (BK-10)
     betByBig: true, byHigh: 12, // to win by the bigger margin, and that margin
   },
+  // Grid Iron on the Sports Book's TV (docs/GRIDIRON.md; the rules are in sport/gridiron.js). The field is in yards
+  // (100 by 53⅓, an end zone of 10 each end); times in seconds of the game clock; chances 0 … 1.
+  gridiron: {
+    quarterMins: 15, // minutes in a quarter (four of them)
+    otMins: 10, // minutes in an overtime period
+    otMax: 3, // overtime periods at most before the game is settled on a coin
+    timeouts: 3, // timeouts a side has each half
+    huddleSecs: 33, // seconds off the clock between plays with a huddle (the play clock is 40)
+    hurrySecs: 13, // … with no huddle (behind late, the two-minute drill)
+    snapSpread: 8, // … give or take, up to
+    edge: 0.06, // how much a side's strength leans every one-on-one
+    skill: 0.55, // how much the two players' numbers lean a one-on-one
+    legs: 0.25, // how much fresher legs lean it
+    mood: 0.12, // how much a frustrated side loses of them
+    read: 1, // how much the call's read (the table in docs/GRIDIRON.md GR-5) leans the play
+    w_in: 1, // the offence calls: an inside run
+    w_out: 1, // … an outside run
+    w_quick: 1, // … a quick pass
+    w_deep: 1, // … a deep pass
+    w_screen: 1, // … a screen
+    w_pa: 1, // … play action
+    d_box: 1, // the defence calls: stack the box
+    d_zone: 1, // … zone
+    d_man: 1, // … man
+    d_blitz: 1, // … a blitz
+    d_prevent: 1, // … prevent
+    blockRun: 0.66, // a run block holds for the hole
+    breakBase: 0.27, // a runner breaks a tackle (before the numbers)
+    oobRun: 0.16, // an outside run is pushed out of bounds at each man
+    outrun: 0.18, // a runner in the clear outruns the pursuit to the end zone
+    fumble: 0.009, // a ball carrier fumbles on a hit
+    fumbleLost: 0.5, // a fumble is the defence's ball
+    pocket: 3.3, // seconds the line holds a pass rush, about
+    pocketSkill: 2.2, // … more for the better line against the rush
+    pocketSpread: 2.4, // … give or take
+    blitzFast: 0.8, // a blitz gets home sooner by (seconds)
+    screenBlock: 0.15, // a screen's blockers lean the runner's one-on-ones
+    scramble: 0.32, // a quarterback under pressure escapes and runs
+    throwAway: 0.35, // … or throws it away
+    sackFumble: 0.08, // a sack knocks the ball loose
+    sepSkill: 0.9, // how much a receiver's speed and moves against his man's cover make him open
+    sepSpread: 0.7, // … give or take
+    sepYds: 4, // an open receiver's yards of room before his man gets to him (at the most open)
+    acc: 0.6, // a throw is on the money
+    accSkill: 0.6, // … more for the better passer
+    accDeep: 0.4, // … less for a deep one (at 30 yards)
+    tip: 0.025, // a pass is tipped at the line
+    catchOn: 0.8, // a throw on the money is caught
+    catchOff: 0.25, // … one off target
+    handsSkill: 0.4, // … more for better hands
+    intBase: 0.012, // a throw is picked off
+    intTight: 0.02, // … more into tight cover
+    intOff: 0.018, // … more off target
+    intDeep: 0.01, // … more deep
+    preFlag: 0.022, // a flag before the snap (false start, offside, delay)
+    playFlag: 0.018, // holding on a play
+    dpi: 0.08, // a broken-up pass draws interference
+    roughFlag: 0.012, // roughing the passer on a sack or a hurry
+    maskFlag: 0.004, // a face mask on a tackle
+    tiredFlags: 1.2, // tired players draw more flags
+    moodFlags: 1.5, // frustrated sides draw more flags
+    moodFade: 0.97, // frustration fades this much a snap
+    touchback: 35, // a kickoff into the end zone comes out to the (GR-2)
+    shortSpot: 40, // a kickoff short of the landing zone or out of bounds: the ball at the
+    kickSpread: 18, // where a kickoff comes down, give or take (yards)
+    kickOob: 0.03, // a kickoff goes out of bounds
+    onside: 0.2, // an onside kick is recovered by the kicking side
+    puntSpread: 14, // how far a punt goes, give or take (yards)
+    puntOob: 0.12, // a punt goes out of bounds
+    fairCatch: 0.32, // a punt is fair caught
+    muff: 0.02, // a punt is muffed
+    puntBlock: 0.008, // a punt is blocked
+    blockKick: 0.012, // a field goal or extra point is blocked
+    fgBase: 0.97, // a field goal from 30 yards
+    fgLeg: 0.12, // … more for a big leg
+    fgAim: 0.12, // … more for a good aim
+    fgFall: 0.011, // … less for each yard past 30
+    fgFall2: 0.03, // … and less again for each past 48
+    fgRange: 49, // a coach tries a field goal from this far (yards), more for a big leg
+    goShort: 0.4, // on fourth and short past midfield, a coach goes for it
+    twoBase: 0.08, // a side goes for two without the chart telling it to (by its aggression)
+    toDefence: 0.55, // behind late, the defence stops the clock with a timeout
+    toOffence: 0.45, // behind late, the offence saves the clock with one
+    toBadCall: 0.15, // a timeout to get out of a call that will not work
+    ice: 0.5, // a timeout to ice the kicker
+    defer: 0.85, // the winner of the toss defers
+    halfRest: 0.4, // legs back at half time
+    quarterRest: 0.08, // legs back between quarters
+    pace: 1, // playback speed of the broadcast
+    // the odds (run.js): from form and the records
+    formEdge: 0.3, // how far the odds lean to the team in better form, at most
+    formScale: 2, // the form gap that leans them three quarters of that way
+    recordEdge: 0.15, // … to the better record (wins less losses), at most
+    recordScale: 8, // the record gap that leans them three quarters of that way
+    trueOdds: 1, // how much the odds really say who wins: 0 a coin flip whatever the price, 1 just as priced
+    // the bets the Book takes on a game, besides the win: to win by a margin, two of them
+    betBy: true, byLow: 7, // to win by the smaller margin, and the margin in points
+    betByBig: true, byHigh: 14, // to win by the bigger margin, and that margin
+    betSpread: true, // the spread in points (BK-10)
+    betProps: false, // props (BK-12): not yet for Grid Iron (docs/GRIDIRON.md, Not built yet)
+  },
 };

@@ -38,8 +38,9 @@ const TENS = [
   'Dealer Flame Updraft Mack Belfry Scoot Marks Plume Ingot Stilt',
   'Spark Tickle Apex Brutus Minaret Pivot Gunner Wisp Timber Spar',
 ];
-const frac = (n) => { const x = Math.sin(n * 91.7 + 173.3) * 43758.5453; return x - Math.floor(x); };
-const r2 = (v) => Math.round(Math.max(0.02, Math.min(0.99, v)) * 100) / 100;
+// (a player's numbers: his position's, give or take by a fixed hash, kept between 0.02 and 0.99; also Grid Iron's)
+export const frac = (n) => { const x = Math.sin(n * 91.7 + 173.3) * 43758.5453; return x - Math.floor(x); };
+export const r2 = (v) => Math.round(Math.max(0.02, Math.min(0.99, v)) * 100) / 100;
 const team = (k, name, code, shirt, pattern, w, l, gf, ga, form, def, press, plays, crash, pace) => {
   const squad = TENS[k].split(' ').map((n, i) => {
     const pos = POSITIONS[i % 5], S = SHAPE[pos], bench = i >= 5, p = { name: n, num: NUMS[i], animal: ANIMALS[(k * 5 + i * 7 + 2) % ANIMALS.length], pos, ft: Math.round((S.ft + (frac(k * 23 + i * 5) - 0.5) * 0.3 - (bench ? 0.1 : 0)) * 10) / 10 };

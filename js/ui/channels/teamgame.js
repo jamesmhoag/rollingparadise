@@ -3,7 +3,7 @@
 // differs from sport to sport as its arguments, so a new sport fits it to itself rather than copying it.
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { ANIMALS } from '../../content/packers.js';
-import { centred, studioShow } from './packing.js';
+import { centred, studioShow, anchors, bottomLine, bigScreen } from './packing.js';
 import { rundown, asClips } from './globall.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
@@ -55,3 +55,15 @@ export function teamStudio(seed, n, match, desk, o = {}) {
   const show = studioShow(rng, rundown(clips), mark, (scr, into, sec, line, shot) => desk(scr, into, sec, line, cast, home, shot));
   return { ...show, cast: cast.desk };
 }
+// The line along the bottom in words: the call's key filled with the player it names (who, of call.team's squad; who2,
+// of call.other's, else the same side's), the side, its code and n
+export function callText(call, sd) {
+  if (!call) return '';
+  const tm = sd.c[call.team ?? 0], t2 = sd.c[call.other ?? call.team ?? 0], nm = (id, x = tm) => (id != null && id >= 0 ? x.squad[id]?.name ?? '' : '');
+  return t(call.key, { name: nm(call.who), name2: nm(call.who2, t2), team: tm.name, code: tm.code, n: call.n ?? 0 });
+}
+// a studio show's match from around the league: a game between two (SP: the sport's rules, broadcast and highlights),
+// its clips and the channel to play them, marked Replay
+export const studioMatch = (SP, channel) => (seed, teams) => { const bc = SP.broadcast(SP.script(seed, teams.map((team) => ({ p: 0.5, team })))); return { bc, clips: SP.highlights(bc), channel: (cut) => channel(cut, { teams }, { replay: true }) }; };
+// the announcers over the washed-out picture, a clip on the big screen behind them if there is one, and the desk's line
+export function deskOver(scr, into, sec, cast, line, shot = null) { washOut(scr); if (shot) bigScreen(scr, sec, [], shot); anchors(scr, into, sec, cast, t('tv.bug').toUpperCase()); bottomLine(scr, line); }

@@ -1,17 +1,19 @@
 // What each sport's set on the Sports Book's wall shows (docs/SPORTS-TV.md, docs/FASTCAR.md): before a bet, Prize
 // Packing's, Globall's and Kickball's studio shows, FastCar's qualifying, the rest a test card; after it, the game, live
-// from the bet. DribbleHoops (docs/DRIBBLEHOOPS.md) has its studio show and its match too. Beast Racing (docs/BEASTRACE.md): the paddock show before a bet, the race after it.
+// from the bet. DribbleHoops (docs/DRIBBLEHOOPS.md) and Grid Iron (docs/GRIDIRON.md) have their studio shows and their matches too. Beast Racing (docs/BEASTRACE.md): the paddock show before a bet, the race after it.
 import { packingChannel, testCard, studioChannel } from './packing.js';
 import { fastcarChannel, qualiChannel } from './fastcar.js';
 import { globallChannel, globallStudio } from './globall.js';
 import { kickballChannel, kickballStudio } from './kickball.js';
 import { dribblehoopsChannel, dribblehoopsStudio } from './dribblehoops.js';
+import { gridironChannel, gridironStudio } from './gridiron.js';
 import { broadcast } from '../../sport/packing.js';
 import { raceShow, qualiShow } from '../../sport/fastcar-broadcast.js';
 import { CIRCUIT } from '../../sport/track.js';
 import { broadcast as glBroadcast, simulate as glSimulate } from '../../sport/globall.js';
 import { broadcast as kbBroadcast, simulate as kbSimulate } from '../../sport/kickball.js';
 import { broadcast as dhBroadcast, simulate as dhSimulate } from '../../sport/dribblehoops.js';
+import { broadcast as giBroadcast, simulate as giSimulate } from '../../sport/gridiron.js';
 import { cardChannel, paddockChannel } from './beastrace.js';
 import { cardShow, paddockShow } from '../../sport/beastrace-broadcast.js';
 import { fastcarQuali, beastWho, beastFeature, tvGame, homeAway, keyPlayers, season } from '../../run.js';
@@ -20,6 +22,7 @@ import { CLUBS } from '../../content/clubs.js';
 import { setLeaving, setHouse, setLight } from '../fieldcam.js';
 import { TEAMS } from '../../content/teams.js';
 import { HOOPS } from '../../content/hoopteams.js';
+import { GRID } from '../../content/gridteams.js';
 import { postShow, withHighlights, leagueRec, pregameShow, withCutaways, namesOf } from './highlights.js';
 import { t } from '../../text.js';
 
@@ -44,6 +47,7 @@ export function beforeBet(run, ev, sp) {
   if (ev.sport === 'globall') return go('globall', seedOf(11), globallStudio);
   if (ev.sport === 'kickball') return go('kickball', seedOf(13), kickballStudio);
   if (ev.sport === 'dribblehoops') return go('dribblehoops', seedOf(17), dribblehoopsStudio);
+  if (ev.sport === 'gridiron') return go('gridiron', seedOf(19), gridironStudio);
   if (ev.sport === 'beast' && ev.card) return go('beast', ev.bseed, () => paddockChannel(paddockShow(ev.bseed, ev.card), ev.card.races.map((_, k) => beastWho(ev, k))));
   return testCard(sp.name);
 }
@@ -84,7 +88,7 @@ export function liveGame(ev, sp, run = null) {
 // What the desk says before a game between two, read off the league as it stood when the ticket went on: the records,
 // home and road, form and streaks, and who the House favours. (A race's field is set up by its own show.)
 function pregameOf(ev) {
-  if (!['globall', 'kickball', 'dribblehoops', 'packing'].includes(ev.sport) || ev.field.length !== 2) return null;
+  if (!['globall', 'kickball', 'dribblehoops', 'gridiron', 'packing'].includes(ev.sport) || ev.field.length !== 2) return null;
   const names = ev.field.map((x) => x.name), rec = ev.match?.records || [], forms = ev.match?.forms || [], streaks = ev.match?.streaks || [];
   const H = ev.field.findIndex((x) => x.home), ha = H >= 0 ? names.map((n) => homeAway(ev.sport, n)) : null;
   const lines = [];
@@ -101,7 +105,7 @@ function pregameOf(ev) {
   if (streaks.length === 2) rows.push([t('tv.pg.row.form'), ...streaks.map((s) => (s > 0 ? `W${s}` : s < 0 ? `L${-s}` : '-'))]);
   rows.push([t('tv.pg.row.price'), ...ev.field.map((x) => x.mk?.win?.label ?? '')]);
   // each side's key player this season, warming up (PG-3, DK-4), and the last game each side played (PG-4)
-  const team = (i) => ev.sport === 'globall' ? CLUBS[ev.field[i].club] : ev.sport === 'kickball' ? TEAMS[ev.field[i].team] : ev.sport === 'dribblehoops' ? HOOPS[ev.field[i].team] : null;
+  const team = (i) => ev.sport === 'globall' ? CLUBS[ev.field[i].club] : ev.sport === 'kickball' ? TEAMS[ev.field[i].team] : ev.sport === 'dribblehoops' ? HOOPS[ev.field[i].team] : ev.sport === 'gridiron' ? GRID[ev.field[i].team] : null;
   const keys = [0, 1].flatMap((i) => { const tm = team(i); if (!tm) return []; return keyPlayers(ev.sport, names[i], 1).map((k) => { const pl = [...(tm.squad || []), ...(tm.pen || [])].find((x) => x.name === k.name) || {}; return { side: i, name: k.name, num: k.num ?? pl.num, animal: pl.animal, kit: tm.kit, say: k.say }; }); });
   const recent = team(0) ? [0, 1].map((i) => leagueRec(ev.sport, (ev.key * 2654435761 + i * 97) >>> 0, null, ev.field[i].club ?? ev.field[i].team) || null) : [];
   // the warm-up on the field (PG-3) is each side's walk-out from its last game (WV-6: never this game's own picture,
@@ -120,6 +124,7 @@ function gameChannel(ev, sp) {
   const hoopCards = () => hoopsCards(ev.match.teams, season(), ev.field.map((x) => x.name));
   if (ev.sport === 'kickball') return withShow(kbBroadcast(again(kbSimulate)), (bc) => kickballChannel(bc, sides()));
   if (ev.sport === 'dribblehoops') return withShow(dhBroadcast(again(dhSimulate)), (bc) => dribblehoopsChannel(bc, { ...sides(), cards: hoopCards() }));
+  if (ev.sport === 'gridiron') { const full = giSimulate(ev.match.seed, ev.match.s, ev.match.teams); return withShow(giBroadcast({ ...ev.match, ev: full.ev, stats: full.stats }), (bc) => gridironChannel(bc, sides())); }
   // (the races bet on, one after another, each with all of its own broadcast; the last of them is the game's own show,
   // for the post-game show's replays)
   if (ev.sport === 'beast') { const sh = cardShow(ev.match.watch.map((race) => ({ m: ev.match.races[race], race, of: ev.card.races.length })), ev.match.simSeed); return { ...cardChannel(sh, ev.card.races.map((_, k) => beastWho(ev, k))), show: sh.parts.at(-1).show }; }

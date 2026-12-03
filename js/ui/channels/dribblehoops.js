@@ -16,7 +16,7 @@ import { bodyOf, rigOf, move, mix, ballIn, RELEASE, timed, dunkKeys } from '../h
 import { commercial, anchors, hash, bottomLine, bigScreen, bigHead, centred } from './packing.js';
 import { hoopsCards } from '../../sport/stats.js';
 import { sides, card, callTimes, preCard, callLine, deskNames } from './globall.js';
-import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid } from './teamgame.js';
+import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid, callText, studioMatch, deskOver } from './teamgame.js';
 import { camera, onScreen, poly, line3 } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
 import { clamp } from '../../util.js';
@@ -35,11 +35,6 @@ const man = (sd, team, id) => DH.playerOf(sd.ix[team], id);
 // (a player as drawn: their side's colours on their own body)
 const kitOf = (sd, tm, id) => { const p = man(sd, tm, id); return { side: tm, id, look: sd.bare[tm], pat: sd.pat[tm], accent: sd.accent[tm], animal: p.animal, ft: p.ft, B: bodyOf(p) }; };
 const short = (s) => String(s).toUpperCase().slice(0, 20);
-function callText(call, sd) {
-  if (!call) return '';
-  const tm = sd.c[call.team ?? 0], t2 = sd.c[call.other ?? call.team ?? 0], nm = (id, x = tm) => (id != null && id >= 0 ? x.squad[id]?.name ?? '' : '');
-  return t(call.key, { name: nm(call.who), name2: nm(call.who2, t2), team: tm.name, code: tm.code, n: call.n ?? 0 });
-}
 
 // ---------- the building ----------
 // The court in the world: x along it from the middle, z across it (the main camera's side at +z), y up; feet.
@@ -616,11 +611,10 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
 // Replay), the two announcers at the desk, and the commercials, round and round, as Prize Packing's (DB-15).
 export function dribblehoopsStudio(seed) {
   let ch = null;
-  return teamStudio(seed, HOOPS.length, (sd2, teams) => { const bc = DH.broadcast(DH.script(sd2, teams.map((team) => ({ p: 0.5, team })))); return { bc, clips: DH.highlights(bc), channel: (cut) => dribblehoopsChannel(cut, { teams }, { replay: true }) }; },
+  return teamStudio(seed, HOOPS.length, studioMatch(DH, dribblehoopsChannel),
     (scr, into, sec, line, cast, home, shot) => {
       ch ||= people({ teams: home });
       const still = { scene: 'desk', kind: 'desk', q: 1, hype: 0.3, cheer: -1, dur: 10, p0: null, on: null, off: -1 }, sc = scene(still, 0, sec, ch, { ref: cast.ump, desk: cast.desk }, { empty: true });
-      paint(scr, cameraFor('court', { fx: 0 }), sc, still, sec, ch, null, 0); washOut(scr); if (shot) bigScreen(scr, sec, [], shot); // (its clip on a big screen behind them, DK-5)
-      anchors(scr, into, sec, cast.desk, t('tv.bug').toUpperCase()); bottomLine(scr, t(`tv.dh.studio.${line}`, deskNames(cast.desk)));
+      paint(scr, cameraFor('court', { fx: 0 }), sc, still, sec, ch, null, 0); deskOver(scr, into, sec, cast.desk, t(`tv.dh.studio.${line}`, deskNames(cast.desk)), shot); // (its clip on a big screen behind them, DK-5)
     });
 }

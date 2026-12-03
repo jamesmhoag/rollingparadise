@@ -1,0 +1,185 @@
+# Grid Iron
+
+The Sports Book's American football: **Grid Iron** (the wall's *Gridiron* set, its test card replaced by the game).
+Eleven a side, four quarters of 15:00, on the same TV as Prize Packing, FastCar, Globall, Kickball, DribbleHoops and
+Beast Racing (docs/SPORTS-TV.md; Stage 1 holds for it). Same 160×120 picture, same six tones, same CRT, same low-res
+pixel style.
+
+The heart of it is the faceoff every Sports Book game has (docs/GLOBALL.md): two sides pick at once and a read decides
+it. Here it happens twice a snap. **The call**: the offence's play (a run or a pass, and which) against the defence's
+(stack the box, sit in a zone, play man, blitz, drop deep), so a good call gets a head start and a bad one starts behind.
+**The conflicts**: then the play is run as a chain of one-on-ones, each a roll of one player's numbers against
+another's: the line's blocks against the rush, the runner against each man who gets to him (juke, spin, stiff arm, run
+him over, or go down), the receiver against his cover, the pass against the hands that reach for it, the ball against
+whoever is trying to rip it out. Every yard on the field is the sum of those. A tired or frustrated player loses more
+of them and draws more flags.
+
+It is shown as football is: one camera high on the home sideline following the ball, a close camera in the huddle and
+on the play callers in their headsets, replays from the end zone, a home crowd that comes up for its side's touchdowns,
+stops and takeaways, two benches on opposite sidelines, and a half-time show with a fan kicking for a prize and a race
+against the mascot and the live beast it is dressed as.
+
+Each requirement has an ID and says how to check it. **Auto** means `npm test` checks it (`tests/gridiron.mjs`);
+**Report** means the balance report prints it (`npm run report:gridiron`), to tune against rather than pass or fail;
+**Lab** means open `tv.html` (Grid Iron: match / Grid Iron: studio) and look; **Game** means play it in the Sports Book.
+
+Where it lives: the rules and the broadcast's beats in `js/sport/gridiron.js`, the pictures in
+`js/ui/channels/gridiron.js`, the teams and players in `js/content/gridteams.js`, the numbers in `js/content/tuning.js`
+(`gridiron`), the Book's side in `js/run.js`.
+
+**Built** is the first pass of everything below (3 December 2026). What is in the requirements but not on screen yet is
+listed under *Not built yet* at the end; a requirement it touches says *(not built yet)*.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GI-0 | Grid Iron has its own set on the Book's wall, labelled with the sport and its line, on the floors the tuner puts it on (SB-1); its test card is replaced by the game. | Auto · Game |
+
+## Stage 20 — The field, the stadium and the teams
+
+### The field
+
+Distances are in **yards**, as the real field's are. Along the field x runs from one back line to the other; across
+it, y runs from the far sideline (the visitors') to the near one (the home side's and the main camera's).
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GF-1 | The field: **100 yards** goal line to goal line and **53⅓** wide, with an **end zone 10 yards deep** beyond each goal line (120 in all). A white border; a line every 5 yards and a number every 10 (10 … 50 … 10); short ticks every yard along both sidelines and both rows of hash marks; the goal lines; the try line two yards out. | Auto · Lab |
+| GF-2 | **The home field**: the home team's logo (its mascot's emblem and its code) at centre field and **the home team's name painted in both end zones**. Each team plays at its own stadium (its name on the pre-game card). | Auto · Lab |
+| GF-3 | **Goal posts** on the end line at the back of each end zone, centred: a post up to a **crossbar 10 feet high and 18 feet 6 inches wide**, with **uprights 35 feet above the crossbar** (45 feet in all), padded at the foot. A kick is good when it passes between the uprights and over the bar. | Auto · Lab |
+| GF-4 | **The sidelines**: the home team's bench, players and staff on the near side, the visitors' across the field on the far side, each between the 30-yard lines: the head coach and the play callers on their feet in headsets, the players not on the field standing or sat on the bench, an equipment manager with the water and the balls. | Lab |
+| GF-5 | **The stadium**: stands round all four sides, full. The home crowd fills it but for the visitors' block behind their bench; the cheerleaders in front of the home stands; the mascot on the home sideline. | Lab |
+
+### The teams
+
+Twelve teams of their own (`js/content/gridteams.js`), each with a name, a three-letter code, a stadium, a uniform in
+the six tones (light or dark jersey, a pattern), **a mascot that is one of Beast Racing's beasts** (docs/BEASTRACE.md:
+the Bears' a bear, the Elks' an elk …), a head coach, an offensive and a defensive coordinator (any of the twelve
+animals), a way of playing, a squad, and a record from before the House started keeping count.
+
+| Unit | Positions | Built for |
+| --- | --- | --- |
+| Offence | **QB**; **RB** (tailback); **WR** ×3 (wideouts); **TE**; **LT, LG, C, RG, RT** (the line) | QB: arm, accuracy, reading the defence, keeping his feet in the pocket. RB: speed, a juke, power, hands. WR: speed, routes, hands. TE: size, hands, blocking. Line: strength and blocking; the tackles quickest, the centre the brain |
+| Defence | **DE** ×2 (edge rushers), **DT** ×2 (the nose and the three-technique), **OLB** ×2, **MLB**, **CB** ×2, **FS**, **SS** | DE: the rush and setting the edge. DT: strength in the run lanes, pushing the pocket. MLB: the run and the short middle. OLB: the edges, the flat, the blitz. CB: speed and coverage, the hands for a pick. FS: deep help. SS: the run support |
+| Special teams | **K**, **P**; a returner (a WR or CB); gunners (CBs) | K: leg and aim. P: leg and hang time |
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GT-1 | Every player is one of the twelve animals (owl, hog, fox, ant, yak, emu, olm, eel, cod, bat, asp, fly); a squad mixes them. Each has a **name**, a **number** worn front and back, a position, and the numbers his position is judged by: **spd** (speed), **str** (strength), **agi** (the juke and the spin), **hands**, **blk** (blocking), **rush** (getting past a block), **cov** (coverage), **tkl** (tackling), **arm** and **acc** (a quarterback's), **leg** and **aim** (a kicker's and a punter's), **disc** (discipline: the flags he does not draw) and **stam**. No two are alike. | Auto |
+| GT-2 | A team's way of playing: how much it **runs** (against passing), how **aggressive** it is on fourth down and with two-point tries, and how often its defence **blitzes**. Those lean every call (GR-3, GR-4). | Auto · Report |
+| GT-3 | A team's record (played, won, lost, points for and against, home and road) and form; a settled game adds to both teams', kept in this browser across runs, and the rest of the league plays too (a game played out from a seed for each pair, never a result drawn), as the other team sports' leagues do. | Auto |
+| GT-4 | **The people**: players are animals in padded bodies (broad shoulder pads under the jersey, the numbers front and back) wearing **helmets in the classic leather look** (a close cap over the crown, flaps over the ears; the animal's snout, beak or jaw out in front) while they play modern football. Coaches vary in age, size and shape, wear team gear and a cap or a hat; **the play callers wear headsets**. The referee (the **white cap**) and the officials wear stripes. | Lab |
+
+## Stage 21 — The rules
+
+### The coin toss and the kickoff
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GR-1 | **The coin toss**: the visiting captain calls it; the winner (usually) **defers**, so the other side receives the opening kickoff and the winner receives the second half's. | Auto |
+| GR-2 | **The kickoff** (the 2026 rules). The kicking team kicks from **its own 35**; its other ten line up at the **receiving team's 40** and cannot move until the ball hits the ground or is touched in the landing zone. The receiving team has **at least five on its 35** (the setup zone, up to four more there), and its returners in the **landing zone (its goal line to its 20)**. A kick must **land in the landing zone**, and nobody may fair catch it there: it is returned. Into the end zone: a **touchback to the 35** (to the 20 for a kick from the 50 after a penalty). **Short of the landing zone, or out of bounds: the ball at the receiving team's 40.** | Auto · Report |
+| GR-2a | **The onside kick**: a side behind in the fourth quarter may say so and kick onside instead (the other side told; both lines as for an onside); recovered by the kicking side about one time in five. | Auto · Report |
+| GR-2b | **After a safety** the side scored on free-kicks (a punt) from its own 20. | Auto |
+
+### Downs and distance
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GR-3 | **The offence's call**: before each snap, with the **40-second play clock** running, the play caller (the head coach or the offensive coordinator, in the quarterback's helmet through the headset) picks a play; the quarterback calls it in the huddle, they break, line up **under centre or in the shotgun**, he reads the defence and may change it, calls **hike**. The plays: **inside run**, **outside run**, **quick pass**, **deep pass**, **screen**, **play action**. The call leans to **down and distance** (third and long passes; third and short runs), the score and the clock (behind late: passes and the sideline), and the team's own lean (GT-2), never always the same. | Auto · Report |
+| GR-4 | **The defence's call**, at the same time: **stack the box** (eight up, against the run), **zone**, **man**, **blitz** (an extra rusher, a man short behind) or **prevent** (deep, give up the short ones). It leans to the situation as the offence's does (third and long: zone, prevent late; short yardage: the box), and to the team's lean to blitz. | Auto · Report |
+| GR-5 | **The calls read**: each offensive play has defences it goes well against and badly against: a run against a stacked box goes badly, against prevent well; a deep pass against a blitz is a race (a sack or a big play), against prevent badly; a screen or a quick pass beats the blitz; play action freezes a stacked box. A good read leans every conflict in the play (GR-6) the offence's way, a bad one the defence's. | Auto · Report |
+| GR-6 | **The conflicts**. A play is run as one-on-ones, each a roll of the two players' numbers (and the read, and the sides' strengths, and their legs): **the line** (each block against a rush or a run fit: holds, or is beaten), **the runner** against each man who reaches him (he **jukes**, **spins**, **stiff arms**, **runs him over** or **out runs** him, or is **tackled**), **the protection** (the rush gets home before the throw: a sack, or the quarterback escapes and scrambles, or throws it away), **the route** against the cover (open, or blanketed), **the throw** (on the money, or off), **the catch** (caught, broken up, **tipped at the line**, or picked), and **after the catch** the runner again. The play stops when the runner is down (a knee or his seat on the ground), out of bounds, in the end zone, or the pass is incomplete. | Auto · Report |
+| GR-7 | **Ten yards in four downs**: a gain past the line to gain makes a **new first down and ten** (first and goal inside the ten). Short of it after fourth down, the ball goes to the other side where it stopped (a turnover on downs). | Auto |
+| GR-8 | **Fourth down**: the caller **punts**, tries a **field goal** (in range for its kicker) or **goes for it**, by the distance, where the ball is, the score, the clock and how aggressive the team is (GT-2). | Auto · Report |
+| GR-9 | **Turnovers**: a pass picked off (**interception**) and returned; a ball carrier who **fumbles** (stripped, or knocked loose on a hit) before a knee or his seat is down: a **loose ball** that either side may recover; a pass that hits the ground is dead. A takeaway is the other side's ball where it ends. | Auto · Report |
+| GR-10 | **Penalties**, each with its flag, its yards and its call: **false start** (−5, the down again), **offside** (+5), **holding** (−10), **defensive holding** (+5 and a first down), **pass interference** (the spot of the foul, a first down), **roughing the passer** (+15, a first down), **face mask** (+15), **delay of game** (−5). A **tired** or **frustrated** player (his side behind, beaten on the last play, the drive going against him) or an **undisciplined** one draws more of them, and gets caught. A penalty can **stall** a drive or **keep one alive**. Half the distance to the goal when the yards would take it past. | Auto · Report |
+
+### Scoring
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GR-11 | **Touchdown**: the ball carried or caught in the other side's end zone: **6**. Then **the try**: a kick from the 15 for **1**, or one play from the 2 for **2** (by the score and the clock: behind by two late, go for two). | Auto · Report |
+| GR-12 | **Field goal**: a place kick through the uprights: **3**. Its chance falls with the distance (the ball's spot plus the 17 yards back to the hold and the end zone) and rises with the kicker's leg and aim; missed, the other side's ball at the spot of the kick. | Auto · Report |
+| GR-13 | **Safety**: a ball carrier tackled (or a quarterback sacked) in his own end zone: **2** to the other side, and the side scored on kicks to them from its 20 (GR-2b). | Auto |
+| GR-14 | **The punt**: the punter about 15 yards behind the line; the gunners down the field; the returner **fair catches** it or **returns** it (or lets it go: a **touchback** to the 20); now and then a punt is **blocked** or **muffed**. | Auto · Report |
+
+### The clock
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GR-15 | **Four quarters of 15:00**; the sides change ends after the first and the third. Half time after the second. | Auto |
+| GR-16 | **The clock runs** through a play and on between plays, **except**: an **incomplete pass**, a runner **out of bounds**, a **timeout**, the **two-minute warning** (at 2:00 of each half), a **score**, a **change of possession**, a penalty's flag being sorted out. Stopped, it starts again at the snap. | Auto |
+| GR-17 | **The tempo is the offence's**: from the play clock's 40, a huddle uses most of it; **behind late (or to catch the defence)**, they go **no huddle** and snap it fast; **ahead late** they bleed it and **kneel** when the clock can run out. | Auto · Report |
+| GR-18 | **Timeouts**: three a side a half. Taken by the head coach to **stop the clock** late (behind, on defence, or to save time on offence), to **ice the kicker**, or **to get out of a play** that will not work once they see the defence line up (the call is then made again). | Auto · Report |
+| GR-19 | **Overtime**, level after four quarters: a 10:00 period; both sides get the ball once (a touchdown on the first possession can be answered), then the next score wins. Still level, another. | Auto |
+
+### Fairness, the seed and the bet
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GS-1 | The same seed always plays the same game (watching and not watching agree). | Auto |
+| GS-2 | The bets: **to win** (overtime and all), **to win by 7 or more**, **to win by 14 or more**, and **the spread** (BK-10). Prices from the price alone (sport/lines.js, BK-11). | Auto · Game |
+| GS-3 | The game is played, not drawn: the tickets go on, the game its seed plays is the game. | Auto |
+| GS-4 | The odds lean to form and the records; how much the odds say who wins is the tuner's (*How much the odds say who wins*), calibrated (content/calibration.js) so a side priced at p wins about p of the time. | Auto · Report |
+| GS-5 | Every number in Stage 21 is in the Gameplay tuner (Build → Tuner → Grid Iron), with a label and a hover. | Auto |
+| GS-6 | Games score like football: the report prints points a game, plays and yards a side, first downs, passing and rushing, sacks, turnovers, penalties, punts and field goals, kickoff results, fourth-down tries, how often a game goes to overtime, and the rules are tuned from it. | Report |
+
+## Stage 22 — The broadcast
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GB-1 | **The main camera**: high in the home stands at the 50, looking across the field, sliding along to keep **the ball** in the picture and tracking it: snapped to the quarterback, handed to the back or thrown to the end or the wideout, the camera follows the ball and the man with it. | Lab |
+| GB-2 | **Between plays**, the director cuts: **the huddle** (the quarterback calling it, the others bent in round him), **the sideline** (the play caller on his headset, the coordinator with the call sheet over his mouth), then back to the main camera as they **line up** (the line down in its stance, the quarterback under centre or in the shotgun, the receivers split out, the defence across from them, the safeties deep), the quarterback calling it, the **hike**. | Auto (order) · Lab |
+| GB-3 | **The play on screen**: everyone moves as the play is called: the line drives or drops, the back takes the handoff and finds the hole, the receivers run their routes, the defence closes; the ball carrier's path is the one the conflicts made (a juke cuts, a stiff arm shoves, a man run over goes down), and the tackle brings him down where the play ended. A pass flies from the quarterback to where it is caught, broken up or picked. | Auto (paths) · Lab |
+| GB-4 | **Replays** after most plays that matter (a gain of 15 or more, a score, a sack, a turnover, a big hit, a fourth down), marked Replay, from **the end zone camera** (behind the play, looking up the field) while the sides get back to the huddle. | Auto (order) · Lab |
+| GB-5 | **The kicks**: the kickoff from the main camera, wide, the two lines and the landing zone; a field goal and the extra point from behind the holder, the ball up through the uprights (or wide); a punt from the main camera, wide, following the ball down the field. | Lab |
+| GB-6 | **Scores**: a touchdown, the crowd up, the scorer's celebration in the end zone with his teammates, the home crowd louder for the home side's; the call; the replay; then the try. A takeaway or a stop on defence: the home crowd up for its side's. | Auto (order) · Lab |
+| GB-7 | **The score bar**: the two sides and their scores (the home side second, as football's are), the quarter and the game clock, **the down and distance** (*3RD & 4*), the ball's spot, the **play clock**, each side's timeouts left, and a dot by the side with the ball. A flag on the play shows *FLAG*. | Auto · Lab |
+| GB-8 | **Calls** along the bottom for the moments: the play (*Hale runs it in for the touchdown*, *Sacked by Bruno*, *Intercepted by Dash*, *Fumble! Recovered by …*), the flags (*Holding, offence, 10 yards*), the kicks, the timeouts, the two-minute warning, the end of each quarter. | Auto (messages) · Lab |
+| GB-9 | **The pre-game**: a commercial break; the two teams and their records at the home team's stadium; the teams run out; the coin toss at midfield (the captains and the referee, the call, the toss); the opening kickoff. | Auto (order) · Lab |
+| GB-10 | **Half time**: the teams to the locker rooms (*making corrections*); the announcers at the desk with the first half's numbers; **the fan field goal** (a fan in the home jersey kicks for a prize: good or not); **the mascot race** (a fan against the mascot in its costume and **the live beast it is dressed as**, down the sideline; who wins); a commercial break. | Auto (order) · Lab |
+| GB-11 | **The end**: the final whistle, the winners celebrating, the coaches meeting at midfield; the announcers with the result and the numbers; then the post-game show (docs/HIGHLIGHTS.md). | Auto (order) · Lab |
+| GB-12 | **The stats** the broadcast keeps (shown at half time and at the end): total yards, passing and rushing, first downs, third-down conversions, turnovers, sacks, penalties and yards, time of possession. | Auto · Lab |
+| GB-13 | **The studio show** before a bet, as the other team sports': highlights from games around the league (touchdowns, picks, sacks, long field goals), the announcers at the desk, the commercials, round and round. | Auto · Lab |
+| GB-14 | **The crowd** cheers its side's moments: **touchdowns** loudest, then **takeaways**, **defensive stops** (a three and out, a stop on fourth down, a sack) and a long drive; and boos the visitors' and the flags against the home side. | Lab |
+| GB-15 | A game runs some 20 minutes on screen with its breaks (the clock between plays is not all shown: the huddle, the line-up and the play are; the rest is cut). Nobody has to watch it all: play a table and the ticket settles after it. | Auto · Report |
+
+## Interpretations to confirm
+
+1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast
+   was my pick; say if any should change, or if a team should be one animal.
+2. **The faceoff**: the two calls (six plays against five defences) and then the one-on-ones of the play. The read
+   table (GR-5) is mine; the tuner has every weight.
+3. **The kickoff**: the 2026 rules as you gave them (the landing zone, no fair catch there, touchback to the 35, short
+   or out of bounds to the 40). A kick into the end zone is always a touchback (the returner never brings it out).
+4. **Overtime**: a 10:00 period, both sides get the ball, then sudden death; a game still level after several is
+   decided by the next score in another.
+5. **The clock**: as you gave it, an out-of-bounds run stops the clock until the next snap all game (the real rule
+   restarts it on the referee's signal outside the last two minutes of the first half and five of the second).
+6. **Two-point tries**: a side goes for two by a short chart (behind by 2, 5, 9, 10 or 12 late, or by its
+   aggression).
+7. **Half time**: the fan field goal from the 25-yard line (a 35-yard kick), and the race the length of the home
+   sideline: the fan, a mascot in a costume of the home team's beast, and that beast itself. The beast usually wins.
+8. **Bets**: win, by 7, by 14, and the spread. Say if a total (over/under points) should be there.
+9. **Helmets**: the leather look as a cap over each animal's crown with ear flaps, in the jersey's tone; the face
+   (snout, beak) left out in front. No face masks.
+
+## As built: the numbers the report shows
+
+With the tuner's defaults, 300 games (`npm run report:gridiron 300`): 48 points a game; a side runs about 65 plays for
+367 yards (252 passing, 116 rushing), 18 first downs, converts 5 of 12.5 third downs, scores 2.9 touchdowns and 1.2
+field goals (of 1.5 tried), punts 3.6 times, turns it over 1.5 times, is sacked twice and draws about 4 flags for 29
+yards. Runs go for 4.1 (inside) and 4.6 (outside) yards a carry; quick passes 6.6 a snap, deep passes 10.7 (a third
+of them 20 yards or more), play action 6.6, screens 4.9; 67% of passes are caught. Kickoffs: about 6 returned and 4
+touchbacks a game. 7% of games go to overtime; a margin of 7 or more in 63%, of 14 or more in 29%. A game runs about
+20 minutes on screen with its breaks; a game is simulated in about 3 ms, and a frame drawn in about 10.
+
+The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 74%.
+
+## Not built yet
+
+- The players' numbers on the jerseys show on the close cameras only as the name card's number; on the bodies they are
+  too small to draw at the main camera's distance (GT-1).
+- The cheerleaders (GF-5) are a row in front of the home stands, not separate figures.
+- No season numbers per player yet (the introductions' cards, the props), and no post-game player of the game sheet
+  beyond the box score (GB-12).
+- The equipment staff and the camera crew (GF-4) are in the sideline crowd, not their own figures.

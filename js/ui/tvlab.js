@@ -19,6 +19,9 @@ import { CLUBS } from '../content/clubs.js';
 import { kickballChannel, kickballStudio } from './channels/kickball.js';
 import { dribblehoopsChannel, dribblehoopsStudio } from './channels/dribblehoops.js';
 import { script as dhScript, broadcast as dhBroadcast, periodSecs } from '../sport/dribblehoops.js';
+import { gridironChannel, gridironStudio } from './channels/gridiron.js';
+import { script as giScript, broadcast as giBroadcast, quarterSecs } from '../sport/gridiron.js';
+import { GRID } from '../content/gridteams.js';
 import { HOOPS } from '../content/hoopteams.js';
 import { script as kbScript, broadcast as kbBroadcast } from '../sport/kickball.js';
 import { TEAMS } from '../content/teams.js';
@@ -36,7 +39,7 @@ const q = new URLSearchParams(location.search), gl = q.get('gl') !== '0';
 let seed = Number(q.get('seed') || 7), fav = Number(q.get('p') || 0.6);
 let sec = 0, speed = 1, playing = true, bc, names, who, last = performance.now(), mode = 'packing', fshow = null, end = 0;
 const lab = document.getElementById('lab');
-const main = tv({ gl, label: 'Prize Packing' }), wall = [tv({ gl, label: 'Gridiron' }), tv({ gl, label: 'FastCar' }), tv({ gl, label: 'Prize Packing' })];
+const main = tv({ gl, label: 'Prize Packing' }), wall = [tv({ gl, label: 'Grid Iron' }), tv({ gl, label: 'FastCar' }), tv({ gl, label: 'Prize Packing' })];
 const slider = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: 0, oninput: (e) => { sec = Number(e.target.value); } });
 const readout = h('div', { class: 'readout' }), beats = h('div', { class: 'beats' });
 const btnEl = (text, on) => h('button', { class: 'btn small', onclick: on, text });
@@ -103,6 +106,14 @@ function loadHoops(kind) {
   main.tune(dribblehoopsChannel(gbc, whoOf(teams, HOOPS)), () => sec);
   listBeats(gbc, (x) => `${x.cam !== 'court' ? `${x.cam} ` : ''}${x.rp ? 'replay ' : ''}${x.e && x.kind === x.e.act ? `Q${x.q}  ${[x.e.pick, x.e.def, x.e.kind, x.e.look, x.e.res, x.e.play].filter(Boolean).join(' ')}` : ''}`);
 }
+// Grid Iron (docs/GRIDIRON.md): a game with every play to jump to, or the studio show (before a bet)
+function loadGrid(kind) {
+  mode = kind; sec = 0; const teams = pairOf(GRID.length);
+  if (kind === 'gistudio') return studioOn(gridironStudio(seed));
+  gbc = giBroadcast(giScript(seed, priced(teams))); end = slider.max = gbc.total;
+  main.tune(gridironChannel(gbc, whoOf(teams, GRID)), () => sec);
+  listBeats(gbc, (x) => `${x.cam !== 'main' ? `${x.cam} ` : ''}${x.rp ? 'replay ' : ''}${x.e && x.kind === x.e.act ? `Q${x.q}  ${[x.e.o, x.e.def, x.e.kind, x.e.res, x.e.yds != null ? `${x.e.yds} yds` : ''].filter(Boolean).join(' ')}` : ''}`);
+}
 // Beast Racing (docs/BEASTRACE.md): the paddock show for the whole card (before a bet), or the card's races one after
 // another as a ticket on every race would show them, with its segments, the director's shots and every call to jump to
 let bshow = null, bcard = null;
@@ -121,7 +132,7 @@ lab.append(h('div', { class: 'lab' },
       btnEl('Power', () => main.power(!main.on)), btnEl('Heads: outline', (e) => { HEAD_LOOK.style = HEAD_LOOK.style === 'outline' ? 'shade' : 'outline'; e.target.textContent = `Heads: ${HEAD_LOOK.style}`; }), btnEl(gl ? 'CRT off' : 'CRT on', () => { q.set('gl', gl ? '0' : '1'); location.search = q; })),
     h('div', { class: 'ctl' }, slider),
     h('div', { class: 'ctl' }, num('Seed', seed, (v) => { seed = v; load(); }), num('Favourite odds', fav, (v) => { fav = v; load(); }, { step: 0.05, min: 0.05, max: 0.95 }), btnEl('Next match', () => { seed++; load(); }), btnEl('Studio (before a bet)', () => { sec = 0; slider.max = 600; main.tune(studioChannel(seed), () => sec); }), btnEl('Match', () => load())),
-    h('div', { class: 'ctl' }, h('select', { onchange: (e) => { trackId = e.target.value; loadFastcar(mode === 'quali' ? 'quali' : 'race'); } }, ...CIRCUIT.map((id) => h('option', { value: id, text: id }))), btnEl('Commercials', () => loadAds()), btnEl('FastCar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('Globall: match', () => loadGloball('globall')), btnEl('Globall: studio (before a bet)', () => loadGloball('glstudio')), btnEl("Globall: the highlights' cameras", () => loadGloball('glcams')), btnEl('Kickball: match', () => loadKickball('kickball')), btnEl('Kickball: studio (before a bet)', () => loadKickball('kbstudio')), btnEl("Kickball: the replays' cameras", () => loadKickball('kbcams')), btnEl('DribbleHoops: match', () => loadHoops('dribblehoops')), btnEl('DribbleHoops: studio (before a bet)', () => loadHoops('dhstudio')), btnEl('FastCar: race', () => loadFastcar('race')), btnEl('Beast Racing: paddock (before a bet)', () => loadBeast('paddock')), btnEl('Beast Racing: race', () => loadBeast('beast'))),
+    h('div', { class: 'ctl' }, h('select', { onchange: (e) => { trackId = e.target.value; loadFastcar(mode === 'quali' ? 'quali' : 'race'); } }, ...CIRCUIT.map((id) => h('option', { value: id, text: id }))), btnEl('Commercials', () => loadAds()), btnEl('FastCar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('Globall: match', () => loadGloball('globall')), btnEl('Globall: studio (before a bet)', () => loadGloball('glstudio')), btnEl("Globall: the highlights' cameras", () => loadGloball('glcams')), btnEl('Kickball: match', () => loadKickball('kickball')), btnEl('Kickball: studio (before a bet)', () => loadKickball('kbstudio')), btnEl("Kickball: the replays' cameras", () => loadKickball('kbcams')), btnEl('Grid Iron: match', () => loadGrid('gridiron')), btnEl('Grid Iron: studio (before a bet)', () => loadGrid('gistudio')), btnEl('DribbleHoops: match', () => loadHoops('dribblehoops')), btnEl('DribbleHoops: studio (before a bet)', () => loadHoops('dhstudio')), btnEl('FastCar: race', () => loadFastcar('race')), btnEl('Beast Racing: paddock (before a bet)', () => loadBeast('paddock')), btnEl('Beast Racing: race', () => loadBeast('beast'))),
     h('div', { class: 'ctl' }, btnEl('Transition bench', () => loadBench()), h('select', { onchange: (e) => { bench.a = e.target.value; loadBench(); } }, ...BENCH_POSES.map((k) => h('option', { value: k, text: k, selected: k === bench.a }))), h('select', { onchange: (e) => { bench.b = e.target.value; loadBench(); } }, ...BENCH_POSES.map((k) => h('option', { value: k, text: k, selected: k === bench.b }))), num('Blend secs', bench.secs, (v) => { bench.secs = v; }, { step: 0.05, min: 0.05, max: 3 })),
     h('div', { class: 'ctl' }, btnEl('Fit bench', () => loadFit()), h('select', { onchange: (e) => { fit.move = e.target.value; loadFit(); } }, ...Object.keys(FIT_MOVES).map((k) => h('option', { value: k, text: k }))),
       h('input', { type: 'range', min: 0, max: 100, value: 50, oninput: (e) => { fit.v = Number(e.target.value) / 100; } }), btnEl('Sweep', () => { fit.v = -1; })),
@@ -136,6 +147,7 @@ load(); main.power(true); wall[1].power(true); wall[2].power(true);
   // (a team game: its beat and the game as it stands, or the studio show)
   const teamGame = (studio, say) => { const g = studio ? null : frame(gbc, sec); readout.textContent = `${sec.toFixed(1)} / ${end.toFixed(1)}s${g ? `   beat ${g.i} ${g.b.kind} (${g.b.scene})   ${say(g, gbc.match)}` : '   studio show'}`; requestAnimationFrame(tick); };
   if (mode === 'kickball' || mode === 'kbstudio') return teamGame(mode === 'kbstudio', (g, m) => `${g.b.half ? 'bottom' : 'top'} of ${g.b.inn}, ${g.b.outs} out, ${g.b.count.join('-')}   score ${g.b.score.join('-')}   ends ${m.score.join('-')} in ${m.innings}`);
+  if (mode === 'gridiron' || mode === 'gistudio') return teamGame(mode === 'gistudio', (g, m) => `Q${g.b.q} ${Math.max(0, quarterSecs(g.b.q) - g.clock).toFixed(0)}s left, ${g.b.down ? `down ${g.b.down} & ${g.b.togo} at ${g.b.yl}` : ''}   score ${g.b.score.join('-')}   ends ${m.score.join('-')}${m.periods > 4 ? ' (OT)' : ''}`);
   if (mode === 'dribblehoops' || mode === 'dhstudio') return teamGame(mode === 'dhstudio', (g, m) => `Q${g.b.q} ${Math.max(0, periodSecs(g.b.q) - g.clock).toFixed(0)}s left, shot clock ${Math.max(0, g.b.sc[0] + (g.b.sc[1] - g.b.sc[0]) * g.k).toFixed(0)}   score ${g.b.score.join('-')}   ends ${m.score.join('-')}${m.periods > 4 ? ' in overtime' : ''}`);
   if (mode === 'globall' || mode === 'glstudio') return teamGame(mode === 'glstudio', (g, m) => `clock ${(g.clock / 60).toFixed(1)} min   score ${g.b.score.join('-')}   ${m.end}, ${m.score.join('-')}${m.pens ? ` (${m.pens.join('-')} pens)` : ''}`);
   if (mode === 'ads') { readout.textContent = `${sec.toFixed(1)}s   spot ${Math.floor(sec / AD_EACH) % ADS} (${brandOfAd(Math.floor(sec / AD_EACH) % ADS)}), ${(sec % AD_EACH).toFixed(1)}s in`; requestAnimationFrame(tick); return; }
