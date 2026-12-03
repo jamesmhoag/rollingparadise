@@ -90,7 +90,7 @@ function shades() {
 const inQuad = (x, z, Q) => { let sgn = 0; for (let i = 0; i < 4; i++) { const [ax, az] = Q[i], [bx, bz] = Q[(i + 1) % 4], cr = (bx - ax) * (z - az) - (bz - az) * (x - ax); if (cr !== 0) { if (sgn && Math.sign(cr) !== sgn) return false; sgn = Math.sign(cr); } } return true; };
 const inShade = (x, z) => SHADE.some((Q) => inQuad(x, z, Q));
 const dim = (col) => (col == null ? col : typeof col === 'function' ? (x, y) => darker(col(x, y)) : darker(col));
-const dimCols = (cols) => { const o = {}; for (const k of Object.keys(cols)) o[k] = dim(cols[k]); return o; };
+const dimCols = (cols) => { const o = {}; for (const k of Object.keys(cols)) o[k] = k === 'helmet' ? cols[k] : dim(cols[k]); return o; };
 const segDist = (p, a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p[0] - a[0] - dx * k, p[2] - a[2] - dz * k); };
 let CAM_VIEWS = [];
 const wrapH = (p, side) => TR.at(p).h + (side > 0 ? 0 : Math.PI); // (which way the road is from it)
@@ -728,7 +728,7 @@ function carParts(dr) {
     [-0.32, -0.06, -0.042, 0.042, 0.035, 0.115, top(pat === 'halves' ? a : b)], // engine cover
     [-0.15, -0.03, -0.024, 0.024, 0.095, 0.15, { ...top(pat === 'halves' ? a : b), end: K }], // airbox (its mouth dark)
     [-0.34, -0.15, -0.006, 0.006, 0.115, 0.148, top(a)], // the fin down the engine cover
-    [-0.02, 0.05, -0.027, 0.027, 0.095, 0.14, { top: L.helmet, side: L.helmet, end: K }], // helmet
+    [-0.02, 0.05, -0.027, 0.027, 0.095, 0.14, { top: L.helmet, side: L.helmet, end: K, helmet: true }], // helmet
     [-0.44, -0.37, -0.13, 0.13, 0.13, 0.165, top(a)], // rear wing
     [-0.455, -0.355, -0.14, -0.13, 0.085, 0.175, top(b)], [-0.455, -0.355, 0.13, 0.14, 0.085, 0.175, top(b)], // its endplates
     [-0.43, -0.39, -0.012, 0.012, 0.07, 0.13, top(K)], // its strut
@@ -747,7 +747,8 @@ const PARTS = DRIVERS.map(carParts);
 // near enough, its number on the sidepod and a black outline. mark: a scratch buffer for the outline.
 // A crashed car is drawn turned over (roll: about its length) or in the air (lift), and may have lost a wheel (lose:
 // 0 … 3, front left, front right, rear left, rear right).
-function drawCar(scr, c, dr, pos, h, mark, { roll = 0, lift = 0, lose = -1 } = {}) {
+// pitch: the body on its springs (nose down +), the wheels left on the road; the helmet carried forward under it
+function drawCar(scr, c, dr, pos, h, mark, { roll = 0, lift = 0, lose = -1, pitch = 0 } = {}) {
   const { parts, L } = PARTS[dr], f = fwdOf(h), r0 = rightOf(h), tumbled = roll !== 0 || lift > 0;
   const cr = Math.cos(roll), sr = Math.sin(roll), r = tumbled ? [r0[0] * cr, sr, r0[2] * cr] : r0, u = tumbled ? [-r0[0] * sr, cr, -r0[2] * sr] : [0, 1, 0];
   const v = toView(c, pos), near = v[2] < 9;
@@ -761,7 +762,8 @@ function drawCar(scr, c, dr, pos, h, mark, { roll = 0, lift = 0, lose = -1 } = {
     if (i === skip || i === skip + 1) continue;
     const q0 = parts[i], mx = (q0[0] + q0[1]) / 2, mz = (q0[2] + q0[3]) / 2, q = inShade(pos[0] + f[0] * mx + r0[0] * mz, pos[2] + f[2] * mx + r0[2] * mz) ? [...q0.slice(0, 6), dimCols(q0[6])] : q0; // (in a shadow on the course: a tone down, part by part as it drives in and out)
     const got = tumbled ? obox(scr, c, [pos[0] + f[0] * q[0] + r[0] * q[2] + u[0] * (q[4] + lift), r[1] * q[2] + u[1] * q[4] + lift + (1 - u[1]) * 0.09, pos[2] + f[2] * q[0] + r[2] * q[2] + u[2] * (q[4] + lift)], f, r, u, q[1] - q[0], q[3] - q[2], q[5] - q[4], q[6], near ? mark : null)
-      : box(scr, c, [pos[0] + f[0] * q[0] + r[0] * q[2], 0, pos[2] + f[2] * q[0] + r[2] * q[2]], f, r, q[1] - q[0], q[3] - q[2], q[4], q[5], q[6], near ? mark : null);
+      : (() => { const dy = pitch && i < parts.length - 8 ? Math.max(0.004 - q[4], -pitch * mx) : 0, x0 = q[0] + (q[6].helmet ? pitch * 0.6 : 0); // (the sprung body pitched about its middle, never into the road)
+        return box(scr, c, [pos[0] + f[0] * x0 + r[0] * q[2], 0, pos[2] + f[2] * x0 + r[2] * q[2]], f, r, q[1] - q[0], q[3] - q[2], q[4] + dy, q[5] + dy, q[6], near ? mark : null); })();
     if (got) bb = bb ? [Math.min(bb[0], got[0]), Math.min(bb[1], got[1]), Math.max(bb[2], got[2]), Math.max(bb[3], got[3])] : got;
   }
   if (!bb) return;
@@ -974,7 +976,7 @@ function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = null, mark
     const { pos, h } = placeCar(car);
     const v = toView(c, pos); if (v[2] < 0.15 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 1.5) continue;
     { const sp = onScreen(c, pos); if (sp) scr.note('actor', Math.round(sp[0]), Math.round(sp[1]), { side: car.i }); } // (HL-12)
-    pp.add(v[2], () => drawCar(scr, c, car.dr ?? car.i, pos, h, MARK));
+    pp.add(v[2], () => drawCar(scr, c, car.dr ?? car.i, pos, h, MARK, { pitch: car.pitch || 0 }));
     // its crew, at its box while it is coming in, stopped or pulling away: at work round it only while it is stood still
     if (car.st === PITTING && Math.abs(TR.wrap(car.p) - TR.pitBox(car.i)) < 1.6) {
       const at2 = wp(TR.pitBox(car.i), TR.laneLat(TR.PIT_BOX)), bh = TR.at(TR.pitBox(car.i)).h, v2 = toView(c, at2), bx = car.box ?? null, working = bx && bx.t0 >= RUN_IN && bx.t1 > RUN_OUT;
@@ -1067,6 +1069,14 @@ function tyreSmoke(r, i, bf) {
   const dec = speedAt(r, i, bf - 0.5) - speedAt(r, i, bf + 0.5), brake = smooth01((dec - 0.55) / 0.9);
   const grid = bf < 4 ? 1 - smooth01(bf / 4) : 0, box = st === PITTING ? boxPull(r, i, bf) : 0;
   return Math.max(brake, grid * 0.9, box);
+}
+// The body on its springs (the reference: a pit launch squats the tail and lifts the nose a few degrees, the helmet
+// pressed back; braking dips the nose and throws the helmet forward; a race car's springs are stiff, so it is slight).
+// → a pitch, nose down +, eased in and out with what makes it, as the tyre smoke is
+function pitchOf(r, i, bf) {
+  const b = Math.floor(bf), st = r.S[Math.max(0, Math.min(r.B, b)) * r.n + i]; if (st === OUT) return 0;
+  const dec = speedAt(r, i, bf - 0.5) - speedAt(r, i, bf + 0.5), dive = smooth01((dec - 0.2) / 1.0), squat = Math.max(smooth01((-dec - 0.2) / 1.0), bf < 4 ? 1 - smooth01(bf / 4) : 0, st === PITTING ? boxPull(r, i, bf) : 0);
+  return 0.045 * dive - 0.036 * squat; // (about 2.5° and 2°: a pixel or two on the near cameras)
 }
 // the wheelspin pulling out of the box: strong as it goes, fading over a beat and a half
 function boxPull(r, i, bf) { const n = r.n, at = (bb) => bb >= 0 && bb <= r.B && Math.abs(r.Y[bb * n + i] - TR.PIT_BOX) < 1e-3, b = Math.floor(bf); for (let k = 0; k <= 2; k++) if (at(b - k) && !at(b - k + 1)) { const x = bf - (b - k); return x < 0 ? 0 : 1 - smooth01(x / 1.6); } return 0; }
@@ -1422,7 +1432,7 @@ export function fastcarChannel(show, field, { replay = false, cards = null, seas
     }
     // a replay shows the moment again (the bar, the order and the map stay live)
     const vb = shot.from != null ? Math.min(r.B, (shot.from + rs - shot.t0) / bs) : bf, cars = withDr(carsAt(r, vb)), live = shot.from != null ? withDr(carsAt(r, bf)) : cars;
-    for (const cr of cars) if (cr.st === PITTING) cr.box = boxTimes(r, cr.i, vb); // (the crew's timing)
+    for (const cr of cars) { if (cr.st === PITTING) cr.box = boxTimes(r, cr.i, vb); cr.pitch = pitchOf(r, cr.i, vb); } // (the crew's timing; the body on its springs)
     const target = cars[shot.car] || cars[0], caution = cautionAt(bf);
     let c;
     if (shot.cam === 'desk') { const cm = TR.CAMERAS.find((x) => x.id !== 'pits' && TR.camCovers(x, target.p)) || TR.CAMERAS[0]; c = staticCam(cm.id, wp(target.p + 0.6, TR.laneLat(target.lane), 0.05)); } // (the race live behind the desk)

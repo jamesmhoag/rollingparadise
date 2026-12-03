@@ -5,7 +5,7 @@
 // for a close throw, the fence for a dinger). The announcers' desk has the field behind it, bright and washed out.
 // Everyone is one of the twelve animals. Everything here is a function of the moment, so the same second always draws
 // the same picture.
-import { W, E, S, K, H, M, lighter, darker, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
+import { W, E, S, K, H, M, lighter, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { frame } from '../../sport/packing.js';
 import { ANIMALS } from '../../content/packers.js';
 import * as KB from '../../sport/kickball.js';
@@ -57,7 +57,22 @@ const KICK = {
   through: pose('1,-20 1,-17 0,-10 -3,-14 1,-12 5,-14 9,-12 -2,-5 -3,0 1,-8 -2,-10'),
   high: pose('1,-21 1,-18 0,-11 -2,-15 2,-14 5,-15 9,-14 -2,-6 -3,0 0,-10 -4,-14'),
   land: pose('0,-18 0,-15 0,-8 -4,-12 -5,-8 4,-12 6,-9 -3,-4 -4,-2 2,-3 2,0'),
+  // (the reference: a ball kept on the ground is kicked with the body over it, the leg stopping about hip height and no
+  // hop off the plant foot; a bunt is a short push of the foot, the arms barely out)
+  low: pose('0,-19 0,-16 0,-9 -4,-13 -6,-10 4,-13 7,-11 -2,-4 -3,0 1,-7 0,-8'),
+  push: pose('0,-19 0,-16 0,-9 -3,-13 -4,-10 3,-13 4,-10 -2,-4 -3,0 2,-4 2,-1'),
 };
+// how each kind of kick is swung through, after the ball is met (s past contact, pose): an airborne one on up high with
+// the hop (the reference's signature: the leg near chest height, the plant foot off the ground once); a liner or a
+// slice not quite as high; a grounder short and low; a bunt only pushed. Each one at its own pace (AN-7: ±12%).
+const FOLLOW = {
+  air: [[0, KICK.meet], [0.1, KICK.through], [0.22, KICK.high], [0.4, KICK.land]],
+  line: [[0, KICK.meet], [0.1, KICK.through], [0.2, mix(KICK.through, KICK.high, 0.6)], [0.36, KICK.land]],
+  low: [[0, KICK.meet], [0.1, KICK.low], [0.26, KICK.low], [0.38, 'stand']],
+  push: [[0, KICK.push], [0.18, KICK.push], [0.32, 'stand']],
+};
+const followOf = (kind) => (kind === 'grounder' ? FOLLOW.low : kind === 'bunt' ? FOLLOW.push : kind === 'liner' || kind === 'slice' ? FOLLOW.line : FOLLOW.air);
+const HOPS = new Set(['fly', 'pop', 'liner', 'slice', undefined]); // (the kicks that come off the plant foot: the airborne ones, and a whiff)
 // (the umpire: a light shirt over black, to stand out against the backstop)
 const REF = { skin: H, sleeve: H, suit: H, thigh: K, legs: K, shoes: K };
 const WALK = cycle(RUN_FRAMES, 10), TROT = cycle(RUN_FRAMES, 13), BOUNCE = (q) => (Math.floor(q * 3) % 2 ? 'ready2' : 'stand'), CHEER = (q) => (Math.floor(q * 4) % 2 ? 'leap' : 'wide');
@@ -132,7 +147,7 @@ function rollView(scr, b, sec, sd, cast, o) {
   const cj = drawAt(scr, o.catcher || 'crouch', o.s ?? sec, o.cx ?? PLATE[0], 1, kit(sd, ft, idOf('C', 0, sd.c[ft])), sec, { scale: 1, y: PLATE[1] - 5, big: 1, view: 'front', as: 'flexFront' });
   if (o.held) smallBall(scr, Math.round((cj[4][0] + cj[6][0]) / 2), Math.min(cj[4][1], cj[6][1]) - 1, 2, 0);
   if (o.ball && o.ball[4] !== 'near') smallBall(scr, ...o.ball);
-  if (o.kicker) drawAt(scr, o.kicker, o.s ?? sec, o.kat ?? PLATE[0] + side * (o.kx ?? 17), o.kside || -side, kit(sd, kt, b.who), sec, { scale: 1.3, y: PLATE[1] + 4 + (o.ky || 0), big: 1, lift: o.klift || 0, ...(o.kside ? { as: o.kas || 'run' } : { view: 'front', as: 'flexFront' }) });
+  if (o.kicker) drawAt(scr, o.kicker, o.s ?? sec, o.kat ?? PLATE[0] + side * (o.kx ?? 17), o.kside || -side, kit(sd, kt, b.who), sec, { scale: 1.3, y: PLATE[1] + 4 + (o.ky || 0), big: 1, lift: o.klift || 0, vary: o.kvary, ...(o.kside ? { as: o.kas || 'run' } : { view: 'front', as: 'flexFront' }) });
   if (o.extra) o.extra();
   if (o.roller !== null) drawAt(scr, o.roller || 'hold', o.s ?? sec, o.rat ?? HAND[0] - 12, 1, kit(sd, ft, o.rid ?? b.rl), sec, { scale: 2.4, y: 126, big: 2, lift: o.rlift || 0, view: 'back', as: 'flexBack', shadow: false });
   if (o.ball && o.ball[4] === 'near') smallBall(scr, ...o.ball);
@@ -150,11 +165,12 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   const adv = clamp((s - (w - A)) / A, 0, 1), rat = HAND[0] - 12 + letGo(e, side) * adv, hop = e.del === 2 && s > w && s < w + 0.4 ? Math.round(Math.sin(((s - w) / 0.4) * Math.PI) * 4) : 0;
   // the kicker, looking out at it: on their toes; two steps in, the plant, the swing, on through it and (in play) away for first
   const met = s - tc, play = e.res === 'play', runs = play && met > 0.46;
+  const kseed = (b.who ?? 0) * 7 + Math.round((b.t ?? 0) * 10), pace = 0.88 + 0.24 * hash(kseed + 3), kk = e.play?.kind; // (AN-7: this kick's variant and pace)
   const kicker = e.take ? [[0, BOUNCE], [tc - 0.3, 'ready2'], [tc, 'stand']] : runs ? RUN
-    : [[0, BOUNCE], [tc - 0.7, 'ready2'], [tc - 0.54, KICK.step], [tc - 0.38, 'step1'], [tc - 0.22, KICK.plant], [tc - 0.07, KICK.swing], [tc, KICK.meet], [tc + 0.1, KICK.through], [tc + 0.22, KICK.high], [tc + 0.4, KICK.land]];
+    : [[0, BOUNCE], [tc - 0.7, 'ready2'], [tc - 0.54, KICK.step], [tc - 0.38, 'step1'], [tc - 0.22, KICK.plant], [tc - 0.07, KICK.swing], ...followOf(kk).map(([dt, p]) => [tc + dt * pace, p])];
   const inn = e.take ? 0 : clamp((s - (tc - 0.6)) / 0.5, 0, 1), kx = lerp(17, 12, inn), ky = lerp(-2, 1, inn);
-  // (first base is to our left from out here)
-  const kat = runs ? PLATE[0] + side * 12 - (met - 0.46) * 70 : undefined, klift = !e.take && met > 0.06 && met < 0.36 ? Math.round(Math.sin(((met - 0.06) / 0.3) * Math.PI) * 2) : 0;
+  // (first base is to our left from out here; the hop off the plant foot only on a kick that came up off it)
+  const hops = HOPS.has(kk), kat = runs ? PLATE[0] + side * 12 - (met - 0.46) * 70 : undefined, klift = !e.take && hops && met > 0.06 && met < 0.06 + 0.3 * pace ? Math.round(Math.sin(((met - 0.06) / (0.3 * pace)) * Math.PI) * 2) : 0;
   let ball = u >= 0 && met <= 0 ? rolled(e, clamp(u, 0, 1), side) : null;
   if (play && met > 0) { // off the foot, out at us: up and over for one in the air, along the ground for the rest
     const f = met / KB.KICK_TAIL, p = e.play, at = rolled(e, 1, side), up = AIRY.has(p.kind) ? Math.sin(f * Math.PI * 0.5) * (p.kind === 'pop' ? 62 : 44) : 0;
@@ -164,7 +180,7 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   const thrown = fresh && s > 0.3 && s < 0.82 ? (() => { const f = (s - 0.3) / 0.52; return [lerp(PLATE[0] - side * 6, HAND[0], f), lerp(PLATE[1] - 30, HAND[1] - 14, f), 2 + 2 * f, Math.sin(Math.PI * f) * 12, 'near']; })() : null;
   // the catcher across to the line it is coming in on
   const cx = lerp(PLATE[0], lineX(e.line, side), clamp((u - 0.5) / 0.4, 0, 1));
-  rollView(scr, b, sec, sd, cast, { roller, rat, rlift: hop, kicker, kx, ky, kat, klift, kside: runs ? -1 : 0, ump, s, cx, ball: thrown || ball, catcher: u > 0.75 && (e.take || e.res === 'miss') ? P.scoop : 'crouch' });
+  rollView(scr, b, sec, sd, cast, { roller, rat, rlift: hop, kicker, kx, ky, kat, klift, kvary: runs || e.take ? undefined : kseed, kside: runs ? -1 : 0, ump, s, cx, ball: thrown || ball, catcher: u > 0.75 && (e.take || e.res === 'miss') ? P.scoop : 'crouch' });
 }
 const AIRY = new Set(['fly', 'liner', 'pop', 'slice']);
 // After a roll that was not put in play. A take or a miss: the catcher down on the ball (across to its line), up with it
@@ -176,7 +192,7 @@ function callBeat(scr, b, k, sec, sd, cast) {
   let ball = null;
   if (foul) { const f = s / 0.7; if (f < 1) ball = [at[0] - dir * f * 110, at[1] - f * 44 - Math.sin(Math.PI * f) * 10, 2 + f * 2, 0]; }
   else if (s > 1 && s < 1.5) { const f = (s - 1) / 0.5; ball = [lerp(at[0], HAND[0], f), lerp(PLATE[1] - 20, HAND[1] - 12, f), 2 + 2 * f, Math.sin(Math.PI * f) * 10, 'near']; }
-  const swung = [[0, KICK.meet], [0.1, KICK.through], [0.22, KICK.high], [0.42, KICK.land]];
+  const swung = followOf(e.play?.kind); // (the kick's own follow-through, carried on from the roll camera)
   const kicker = e.end === 'k' ? [...(e.take ? [[0, 'stand']] : swung), [0.8, 'head'], [1.25, 'head'], [1.4, KICK.swing], [1.55, KICK.meet], [1.8, 'stand']] // (… and a kick at the dirt)
     : e.take ? (gone ? [[0, 'stand'], [0.5, 'stand']] : [[0, 'stand'], [0.4, 'lookUp'], [1.1, BOUNCE]])
     : e.res === 'miss' ? [...swung, [0.7, 'brake'], [1.1, 'stand']] : [...swung, [0.8, e.end === 'out' ? 'head' : 'stand']];

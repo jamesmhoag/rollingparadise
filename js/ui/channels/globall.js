@@ -118,8 +118,13 @@ export const F = {
   // the plant knee giving, the leg whipping through low; then the follow-through high across, up on the toe of the
   // plant foot, the arms swinging against it
   backswing: pose('-1,-18 -1,-15 -1,-9 3,-13 6,-12 -4,-14 -7,-13 2,-5 2,0 -3,-6 -7,-9'),
+  // (the reference: the knee leads. The thigh swings through to under the hips while the shin still trails behind it,
+  // heel up; only then does the shin snap straight into the ball. A leg swung through as one stiff piece looks weak.)
+  kneeDrive: pose('1,-18 0,-15 0,-9 3,-13 6,-13 -4,-14 -8,-13 2,-5 2,0 2,-5 -3,-5'),
   contact: pose('2,-17 1,-14 0,-8 4,-12 7,-13 -4,-13 -8,-14 2,-4 1,0 3,-6 6,-2'),
   through: pose('0,-20 0,-17 0,-10 -3,-14 -6,-12 3,-15 6,-17 0,-5 -1,-1 4,-11 7,-16'),
+  // a low, driven shot's finish: the body kept over the ball, the leg stopping about hip height, up on the plant toe
+  followLow: pose('1,-18 1,-15 0,-9 -4,-13 -7,-12 3,-14 6,-15 0,-5 1,-1 4,-8 8,-9'),
   // the kick-off: up on the toes, the referee's whistle and arm, the tap back
   ready2: pose('0,-18 0,-15 0,-8 -2,-11 -1,-8 2,-11 3,-8 1,-4 2,0 -1,-4 -2,0'),
   whistle: pose('0,-19 0,-16 0,-9 -1,-17 -1,-22 2,-14 2,-18 1,-5 1,0 -1,-5 -1,0'),
@@ -1094,12 +1099,14 @@ function strike(scr, b, s, sec, sd) {
   // (by state, animstate.js, each triggered by how far the ball's meeting point is: a jumping header leaves the grass a
   // stride and a half out, sunk into it first; a diving one goes out of the sprint further out still, flat and reaching,
   // down on the chest and up a knee at a time; a strike's leg is drawn back as the ball comes; landings carry through)
-  const out = (px2) => (t) => (hit - t) * 56 <= px2, vary = (b.who ?? 9) * 13 + Math.round(b.t * 10);
+  const out = (px2) => (t) => (hit - t) * 56 <= px2, vary = (b.who ?? 9) * 13 + Math.round(b.t * 10), low = (b.up ?? 0.5) > 0.72; // (low: struck low and hard, see the ball's rise below)
   const tracks = {
     header: [{ pose: RUNIN }, { pose: 'leap', when: out(17), blend: 0.14, windup: { secs: 0.18, kind: 'crouch' }, plant: true }, { pose: 'land', at: hit + 0.38, blend: 0.14, settle: 0.14 }, { pose: 'stand', after: 0.35, blend: 0.3, vary }],
     dive: [{ pose: RUNIN }, { pose: DIVE.launch, when: out(24), blend: 0.08, windup: { secs: 0.1, kind: 'dip' }, plant: true }, { pose: 'diveHead', after: 0.14, blend: 0.1 }, { pose: DIVE.chest, at: hit + 0.38, blend: 0.14 }, { pose: 'upKnee', after: 0.5, blend: 0.3 }, { pose: 'crouchUp', after: 0.32, blend: 0.25 }],
     volley: [{ pose: RUNIN }, { pose: 'leap', when: out(16), blend: 0.12, windup: { secs: 0.16, kind: 'crouch' }, plant: true }, { pose: 'volley', at: hit, blend: 0.08, windup: { secs: 0.1, kind: 'drawBack' } }, { pose: 'land', at: hit + 0.45, blend: 0.14, settle: 0.12 }],
-    shot: [{ pose: RUNIN }, { pose: 'step2', when: out(16), blend: 0.1, plant: true }, { pose: 'backswing', after: 0.16, blend: 0.08 }, { pose: 'contact', at: hit, blend: 0.06, windup: { secs: 0.1, kind: 'drawBack' } }, { pose: 'through', after: 0.12, blend: 0.1 }, { pose: 'follow', after: 0.3, blend: 0.2, settle: 0.15, vary }],
+    // (the swing as the reference has it: drawn back, the knee driven through with the shin trailing, the shin snapped
+    // into the ball, then a follow-through two to three times as long as the swing; a low driven shot finishes lower)
+    shot: [{ pose: RUNIN }, { pose: 'step2', when: out(16), blend: 0.1, plant: true }, { pose: 'backswing', after: 0.12, blend: 0.07 }, { pose: 'kneeDrive', at: hit - 0.06, blend: 0.05, windup: { secs: 0.05, kind: 'drawBack' } }, { pose: 'contact', at: hit, blend: 0.05 }, { pose: 'through', after: 0.12, blend: 0.1 }, { pose: low ? 'followLow' : 'follow', after: 0.3, blend: 0.2, settle: 0.15, vary }],
   };
   tracks.traffic = tracks.header;
   const keys = tracks[how] ? tracks[how] : how === 'header' || how === 'traffic' ? [[0, RUNIN], [hit - 0.36, 'crouchUp'], [hit - 0.16, 'leap'], [hit + 0.3, 'leap'], [hit + 0.45, 'land']]
@@ -1107,7 +1114,7 @@ function strike(scr, b, s, sec, sd) {
     : how === 'volley' ? [[0, RUNIN], [hit - 0.32, 'crouchUp'], [hit - 0.12, 'leap'], [hit, 'volley'], [hit + 0.3, 'volley'], [hit + 0.5, 'land']]
     : how === 'redirect' ? [[0, RUNIN], [hit - 0.2, 'step1'], [hit - 0.05, 'poke'], [hit + 0.35, 'poke'], [hit + 0.55, RUNIN]]
     : how === 'bicycle' ? [[0, 'ready2'], [hit - 0.3, 'crouchUp'], [hit - 0.12, 'leap'], [hit - 0.02, 'bicycle'], [hit + 0.3, 'bicycle'], [hit + 0.55, 'sprawl']]
-    : how === 'tap' ? [[0, RUNIN], [hit - 0.14, 'step1'], [hit + 0.3, 'step1'], [hit + 0.45, RUNIN]] : [[0, RUNIN], [hit - 0.3, 'step2'], [hit - 0.14, 'backswing'], [hit, 'contact'], [hit + 0.12, 'through'], [hit + 0.4, 'follow']];
+    : how === 'tap' ? [[0, RUNIN], [hit - 0.14, 'step1'], [hit + 0.3, 'step1'], [hit + 0.45, RUNIN]] : [[0, RUNIN], [hit - 0.3, 'step2'], [hit - 0.14, 'backswing'], [hit - 0.06, 'kneeDrive'], [hit, 'contact'], [hit + 0.12, 'through'], [hit + 0.4, low ? 'followLow' : 'follow']];
   const hop = (h, w = 0.7, from = 0.3) => Math.round(Math.sin(clamp((s - (hit - from)) / w, 0, 1) * Math.PI) * h);
   const air = how === 'header' || how === 'traffic' ? hop(18) : how === 'dive' ? hop(7, 0.55, 0.2) : how === 'volley' ? hop(14) : how === 'bicycle' ? hop(20, 0.75) : 0;
   // headers in traffic: two of the other side up with them, one each side, a beat behind

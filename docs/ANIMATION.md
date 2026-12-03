@@ -237,3 +237,42 @@ Then, the state animator and take-off by distance:
 
 Still open: moving the remaining keyed close-ups onto states (the celebrations' runs, the faceoff duels' carriers, the
 foul replays), and variants on more of the repeated moves.
+
+## The reference pass (December 2026)
+
+Each sport's signature move checked against slow-motion reference video (side-on clips stepped frame by frame; the clips
+and the pose-by-pose breakdowns are in the Sports Animation Pose Reference doc), and changed where the TV's version
+differed from what the reference shows:
+
+- **Globall, the shot: the knee leads.** The swing went straight from the backswing to contact, so thigh and shin moved
+  as one stiff piece (part-way, the 2D mix even lifted the knee up in front). Now a `kneeDrive` key between them: the
+  thigh swung through to under the hips with the shin still trailing, heel up, then the shin snapped into the ball; the
+  follow-through runs two to three times as long as the swing. A low, driven shot (aimed low: `b.up` over 0.72) finishes
+  `followLow`, the body kept over the ball and the leg stopping about hip height.
+- **Kickball, the kick by kind.** The big follow-through with the hop off the plant foot (the reference's signature) is
+  kept for the airborne kicks, a touch lower for a liner or a slice; a grounder now has a short, low finish (`KICK.low`)
+  and no hop, a bunt only a push of the foot (`KICK.push`). Every kick is one of the three variants (AN-7) and has its own
+  pace, ±12%. The call that follows (a foul, a whiff, a strikeout) carries the same finish on.
+- **DribbleHoops, the jump shot.** The follow-through is held until the feet are back on the floor (the arm used to come
+  down in the air); then the arms drop as the knees take the landing. And the rise from the dip to the release is one
+  push: `keyed()` keys can be marked pass-through, so the motion no longer slows to a stop at the lift, the set point
+  and the release (it eased into every key). In the jump shot, the pull-up, the fadeaway and the turnaround.
+- **Packing, the takedown and the suplex.** A takedown now drops its level first (`level`: hips down, back flat, hands
+  low) and then shoots (the lunge, the penetration step) before the grip, as the reference's double leg does. The
+  suplex goes up through a `top:` pose, the one lifted held straight up and upside down over the arched lifter for a
+  moment (a vertical suplex), and then falls. A move can now pass through any number of stops on the way (`chain` in
+  `packers()`).
+- **Beast Racing, the gallop.** The legs used to swing in two pairs, each hoof down half the stride, so a runner never
+  left the ground. Now the gallop's four beats (the non-lead hind, the lead hind, the non-lead fore, the lead fore), each
+  hoof down about a third of the stride, then a moment in the air with the legs **gathered under the belly**, not
+  stretched out; spent, a hoof stays down longer and the moment in the air all but goes. The body rises and falls once a
+  stride (highest in the air), the neck stretches out at full extension. The jockey, up in the irons, stays nearly level
+  while the steed rocks under them (the knees take 70% of it, the feet stay in the irons), and a driving jockey's hands
+  pump once a stride with the head. For the horse, the elk, the bear, the wolf, the otter and the hippo; the sprawlers,
+  the fliers and the amblers keep their own.
+- **FastCar, the body on its springs.** The nose dips under hard braking and the tail squats as a car launches off the
+  grid or out of its box (about 2.5° and 2°: a pixel or two on the near cameras), eased in and out with what makes it, as
+  the tyre smoke is; the wheels stay on the road and the helmet is carried forward and back with it.
+
+Still to study from reference: strikes for Packing's boxing and UFC styles (its moves today are all grappling), the
+goalkeeper's dive, the crossover and the layup, the gate break, the pit crew at work. Football (Gridiron) is next.
