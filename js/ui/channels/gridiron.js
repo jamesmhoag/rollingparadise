@@ -278,6 +278,7 @@ export const GP = {
   spike: pose('1,-18.5 0.5,-16 0,-9 -2,-13 -3,-10 3,-12.5 4,-8 1.5,-5 2.5,0 -1,-5 -2,0'),
   sky: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 0.5,-19 1.5,-22.5 1,-5 1,0 -1,-5 -1,0'),
   hips: pose('0.5,-18.5 0.3,-16 0,-9 -2.5,-12 -1,-9.5 2.5,-12 1,-9.5 1,-5 1.5,0 -1,-5 -1.5,0'),
+  horn: pose('0,-19 0,-16 0,-9 1.5,-15 3,-17 2,-15.5 3.5,-17.5 1,-5 1,0 -1,-5 -1,0'),
   sigFirst: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 3,-16 6.5,-16 1,-5 1,0 -1,-5 -1,0'),
 };
 // the ball carried: a run's stride with the near arm tucked round the ball against the chest; or the far arm out
@@ -316,6 +317,7 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'clap') return Math.floor(sec * 5 + n) % 2 ? F.fists : F.stand;
   if (key === 'huddle') return GP.bend;
   if (key === 'shoot') return F.crouch;
+  if (key === 'horn') { const sw = Math.sin(sec * Math.PI * 2 + n * 0.3) * 0.7; return GP.horn.map((p, i) => (i <= 1 || (i >= 3 && i <= 6) ? [p[0] + sw * (i <= 1 ? 1 : 0.6), p[1]] : p)); }
   if (key === 'sigTD') return GP.armsUp;
   if (key === 'sigFirst') return GP.sigFirst;
   if (key === 'coach') return Math.floor(sec * 0.7 + n) % 3 === 0 ? F.whistle : F.stand;
@@ -400,8 +402,14 @@ function edgesOf(sd, e, b, sec) {
   // (the photographers knelt along each end line either side of the posts, lenses after the ball)
   for (const end of [-1, 1]) for (let n = 0; n < 4; n++) { const z = (n < 2 ? -1 : 1) * (6 + (n % 2) * 5 + hash(n * 13 + end + 9) * 2), x = end * (ENDL + 1.6);
     A.push({ team: -1, at: [x, z], key: 'shoot', head: null, look: PRESS, animal: CREW[(n + (end > 0 ? 1 : 0)) % 3], size: 0.95 }); }
+  // (the home side's band along the foot of the stand behind one end zone: three ranks in white coats in the home
+  // colours, horns up and swaying on the beat, playing up the home side's big moments)
+  const band = { skin: H, sleeve: sd.look?.[0]?.suit ?? E, suit: W, thigh: K, legs: K, shoes: K }, loud = b.cheer === 0 && (b.hype ?? 0) > 0.6;
+  for (let r = 0; r < 3; r++) for (let n = 0; n < 7; n++) { const x = -(ENDL + 3.4 + r * 1.3), z = (n - 3) * 2.1 + (r % 2) * 1.05;
+    A.push({ team: -1, at: [x, z], key: 'horn', head: [x - 10, z], look: band, animal: BAND[(r * 7 + n) % BAND.length], size: 0.9, up: loud && Math.floor(sec * 4 + n + r) % 2 ? 0.12 : 0 }); }
   return A;
 }
+const BAND = ['owl', 'fox', 'hog', 'yak', 'emu', 'bat', 'cod'];
 function sidelines(sd, sec, hype, cheer, only = null) {
   const A = [];
   for (const team of only ?? [0, 1]) {
