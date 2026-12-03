@@ -359,3 +359,7 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
 - **Tired shows** in DribbleHoops too (VA-5): at a free throw the players off the lane lean on their knees by how far
   into the game it is, a few in the first quarter, most by the fourth and in overtime. Beast Racing's runners already
   tire (the spent gallop: a hoof down longer, the moment in the air gone).
+- **The fit bench** (FT-9) in `tv.html`: pick a fitted move (DribbleHoops' rebound, catch, pass and dribble; a hand or
+  both to a point; Globall's first touch, kick and header), drag its setting or let it sweep, with the move at five
+  settings side by side under it. `tests/variety.mjs` steps every one through its settings and checks no step between
+  neighbouring settings is a jump (FT-2), and that the bench draws them all.

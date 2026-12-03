@@ -5,6 +5,9 @@ import { varietyOf, hallOf, packingChannel, picksOf, F } from '../js/ui/channels
 import * as K from '../js/sport/packing.js';
 import { PACKERS } from '../js/content/packers.js';
 import { screen, TV_W, TV_H, HIP, NECK } from '../js/ui/pix.js';
+import { fitBench, FIT_MOVES } from '../js/ui/fitbench.js';
+import { bodyOf, rigOf, move } from '../js/ui/hooper.js';
+import { HOOPS } from '../js/content/hoopteams.js';
 
 let failed = 0;
 const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
@@ -61,6 +64,24 @@ const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
   const short = ends.filter(([c]) => c === 0).map(([, f]) => f), long = ends.filter(([c]) => c >= 2).map(([, f]) => f), avg = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
   ok(bad === 0 && rested === corners, `VA-5 fatigue climbs through a round, down at the chairs (${bad} drops mid-round, ${rested}/${corners} rested)`);
   ok(!long.length || avg(long) > avg(short), `VA-5 a long bout tires more (${avg(short).toFixed(2)} after one round, ${avg(long).toFixed(2)} after three)`); }
+
+// FT-2, FT-9 the fitted moves blend between their extremes continuously: no jump between neighbouring settings, and the
+// fit bench draws every one in the six tones
+{ let worst = 0, at = '', drew = true; const B = bodyOf(HOOPS[0].squad[4]), pts = (sk) => [sk.pelvis, ...sk.legs.flatMap((g) => [g.knee, g.ankle]), ...sk.arms.flatMap((g) => [g.elbow, g.wrist])];
+  for (const [name, mv] of Object.entries(FIT_MOVES)) {
+    let prev = null; const steps = [];
+    for (let v = 0; v <= 1.0001; v += 0.05) {
+      const cur = mv.kind === 'hoop' ? (() => { const m = move(B, mv.name, { sec: 0, ...mv.o(v) }); return pts(rigOf(B, m.pose)).map((q) => [q[0], q[1] + m.up / B.unit]); })() : mv.f(v)[0];
+      if (prev) steps.push([Math.max(...cur.map((q, i) => Math.hypot(q[0] - prev[i][0], q[1] - prev[i][1]))), v]);
+      prev = cur;
+    }
+    // (a jump: one step between neighbouring settings far bigger than the move's usual step)
+    const med = steps.map((x) => x[0]).sort((a2, b2) => a2 - b2)[Math.floor(steps.length / 2)], lim = 3 * med + 0.3;
+    for (const [d, v] of steps) if (d / lim > worst) { worst = d / lim; at = `${name} at ${v.toFixed(2)}`; }
+    const scr = screen(TV_W, TV_H); fitBench({ move: name, v: -1 }).draw(scr, 1.3); if (!scr.px.every((c) => c >= 0 && c < 6)) drew = false;
+  }
+  ok(worst <= 1, `FT-2 the fitted moves have no jump between neighbouring settings (worst ${(worst * 100).toFixed(0)}% of the limit: ${at})`);
+  ok(drew, `FT-9 the fit bench draws all ${Object.keys(FIT_MOVES).length} fitted moves in the six tones`); }
 
 // the channel still draws every moment of a bout with all of it on, and the same bout drawn twice is the same picture
 // (the picks are kept on the beats and made the same each time)
