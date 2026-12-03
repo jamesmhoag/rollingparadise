@@ -885,6 +885,10 @@ const HL_RUN = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `r${n}`);
 // (the slide tackle: down on one hip, the leading leg out along the grass)
 // (from reference: down low on the hip and side, the lead leg straight along the grass at the ball, the trailing one
 // folded under; a hand down behind to hold them up, the other arm up for balance, the head up)
+// (VG-1 the first touch by the ball's height: on the thigh, the knee lifted to it level, the arms out for balance; on the
+// chest, leant back with the chest pushed out to cushion it, the arms wide)
+F.thighTrap = pose('0,-19 0,-16 0,-9 -3,-13 -5,-11 3,-13 5,-12 4,-9 4,-5 -1,-5 -1,0');
+F.chestTrap = pose('-2,-19 -1,-16 0,-9 -4,-14 -7,-13 2,-14 5,-14 1,-5 1,0 -1,-5 -2,0');
 F.tackle = pose('-7,-6 -5,-5 0,-3 -5,-3 -6,0 -3,-7 -1,-9 3,-4 1,0 5,-1 10,-1');
 export const verbPose = (key, sec, n) => (key === 'run1' || key === 'run2' ? F[HL_RUN[Math.floor(sec * 15 + n * 3.4) % 8]] : key === 'stand' ? (Math.floor(sec * 2 + n * 0.6) % 2 ? F.ready2 : F.stand)
   : F[{ kick: 'strike', jump: 'leap', slide: 'tackle', stumble: 'land', lunge: 'tap', poke: 'tap', low: 'crouch', dive: 'dive', point: 'whistle', up: 'fists', set: 'ready', trap: 'step1' }[key]] || F.stand);
@@ -899,8 +903,11 @@ function fieldCam(scr, b, k, sec, sd, ctx, shot) {
   for (const pl of ctx?.key ? players(b, k, sec, bp, ctx) : []) {
     const x = pl.x * 1.05, z = pl.y * PW, look = lookOf(sd, pl.team, pl.i), heading = pl.key === 'dive' ? [0, Math.sign(bw[1] - z) || 1] : pl.go || (pl.key === 'stand' ? [bw[0] - x, bw[1] - z] : [pl.dir, 0]);
     // (FT-7 a kick by how far it goes: a short pass a side-foot touch, a long ball the whole strike)
+    // (VG-1 taking a ball that is off the grass: by its height, from the foot to the thigh, the chest and the head)
+    const bh = bp[2] * 0.44 + 0.12, recv = pl.i !== 0 && pl.key !== 'kick' && pl.key !== 'dive' && pl.key !== 'jump' && bh > 0.28 && Math.hypot(x - bw[0], z - bw[1]) < 1.6;
+    const rp = recv ? (bh < 0.65 ? mix(F.step1, F.thighTrap, clamp((bh - 0.28) / 0.37, 0, 1)) : bh < 1.15 ? mix(F.thighTrap, F.chestTrap, (bh - 0.65) / 0.5) : mix(F.chestTrap, F.head, clamp((bh - 1.15) / 0.45, 0, 1))) : null;
     const kd = pl.key === 'kick' && b.ball ? Math.hypot((b.ball[2] - b.ball[0]) * 1.05, ((b.ball[3] ?? b.ball[1]) - b.ball[1]) * PW) : 30, kp = pl.key === 'kick' ? mix(F.tap, F.strike, clamp((kd - 12) / 22, 0, 1)) : null;
-    const s = onScreen(c, [x, 0, z]); if (s) list.add(s[2], () => stood(scr, c, x, z, heading, UNIT, kp || verbPose(pl.i === 0 && pl.key === 'stand' ? 'set' : pl.key, sec, pl.team * 11 + pl.i), look, { animal: playerOf(sd, pl.team, pl.i).animal, pat: pl.i ? sd.pat[pl.team] : null, accent: sd.accent[pl.team], up: pl.key === 'jump' ? 0.5 : 0 }));
+    const s = onScreen(c, [x, 0, z]); if (s) list.add(s[2], () => stood(scr, c, x, z, heading, UNIT, rp || kp || verbPose(pl.i === 0 && pl.key === 'stand' ? 'set' : pl.key, sec, pl.team * 11 + pl.i), look, { animal: playerOf(sd, pl.team, pl.i).animal, pat: pl.i ? sd.pat[pl.team] : null, accent: sd.accent[pl.team], up: pl.key === 'jump' ? 0.5 : 0 }));
   }
   { const x = bw[0] + (b.ball && b.ball[2] > b.ball[0] ? -7 : 7), z = clamp(bp[1] + 0.18, 0.05, 0.95) * PW, s = onScreen(c, [x, 0, z]); // (the referee, as on the stadium camera)
     if (s) list.add(s[2], () => stood(scr, c, x, z, [bw[0] - x, bw[1] - z], UNIT, b.ref === 'whistle' || b.ref === 'point' ? F.whistle : F[HL_RUN[Math.floor(sec * 13) % 8]], REF, { animal: sd.ref })); }

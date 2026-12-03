@@ -345,3 +345,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
 - **The tag goes to the runner** (FT-3, AK-5): Kickball's tag at a base puts the fielder's glove, ball in it, on the
   runner's lead foot as it comes in on a slide (their reaching hand on a head-first one), wherever this slide has them;
   `drawAt(…, { hand })` puts a hand on a point on the picture for any close-up.
+- **The first touch by the ball** (VG-1), Globall's field cameras: a player taking a ball that is off the grass meets it
+  at its height, blended from the foot to the thigh (the knee lifted level to it), the chest (leant back, the chest out,
+  the arms wide) and the head.
