@@ -7,9 +7,7 @@
 // The model: the first side's margin is about normal, centred on `lean × z(p)` (z: how many standard deviations a
 // chance p sits from even) with spread `sd`; a count (threes, home runs …) is Poisson about its mean, a side's mean
 // leaning with its chance.
-import { CLUBS } from '../content/clubs.js';
-import { TEAMS } from '../content/teams.js';
-import { HOOPS } from '../content/hoopteams.js';
+import * as F from './form.js';
 
 // ---------- a little probability ----------
 const erf = (x) => { const s = Math.sign(x), a = Math.abs(x), t = 1 / (1 + 0.3275911 * a); return s * (1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a)); };
@@ -22,12 +20,12 @@ export function over(lambda, x) { let k = 0, term = Math.exp(-lambda), cdf = 0; 
 // ---------- each sport's numbers (read off its games, 1 December 2026: tools/calibrate-book.mjs's runs) ----------
 // lean, sd: the margin (points, goals, runs); finish: the share of Prize Packing's wins that come by a pin or a
 // submission at even, and how it leans; rounds: a finish's round, 1st … 3rd; reg: the share of Globall's wins that come
-// in normal time. counts: a side's mean of each stat at even and how it leans with the side's chance (per 0.1).
+// in normal time. (The props' counts are the sides' and players' own: sport/form.js.)
 export const LINES = {
-  packing: { lean: 7.5, sd: 11, finish: 0.5, finishLean: 0.5, rounds: [0.4, 0.33, 0.27], counts: { takedowns: [2.3, 0.18] } },
-  globall: { lean: 1.45, sd: 1.65, reg: 0.76, counts: { goals: [1.4, 0.17], striker: [0.48, 0.03] } },
-  kickball: { lean: 2.9, sd: 4, tail: [3.15, 4], counts: { homers: [1.0, 0.06], strikeouts: [5.8, 0.6], slugger: [0.3, 0.01], roller: [3.9, 0.35] } },
-  dribblehoops: { lean: 12, sd: 11, counts: { threes: [8.6, 0.7], shooter: [5.6, 0.4] } },
+  packing: { lean: 7.5, sd: 11, finish: 0.5, finishLean: 0.5, rounds: [0.4, 0.33, 0.27] },
+  globall: { lean: 1.45, sd: 1.65, reg: 0.76 },
+  kickball: { lean: 2.9, sd: 4, tail: [3.15, 4] },
+  dribblehoops: { lean: 12, sd: 11 },
 };
 
 // Kickball's games never end level, so its margins are modelled from the winner's side instead: a side wins by n or more
@@ -67,44 +65,67 @@ export function spreadOf(sport, p) {
   return { line, cover: [c0, 1 - c0] };
 }
 
-// ---------- props (BK-12): how many of a stat, over or under a line ----------
-// T2, the game's and each side's: Prize Packing's takedowns (the match's: a packer's own are T3), Globall's goals, Kickball's home runs and strikeouts,
-// DribbleHoops' threes. T3, a player's: a packer's takedowns, a striker's goals (the number 9), a slugger's home runs
-// (the hardest kicker) and the roller's strikeouts, a shooter's threes (the best from three).
-// who: the game's sides ({ clubs } / { teams } / { names }). → [{ id, tier, stat, side (null: the game), player, mean,
-// line, over (the chance of more than the line) }]
-// the half-point line nearest even for a count of mean λ (at least 0.5)
-const half = (lambda) => { let best = 0.5; for (let x = 0.5; x < lambda * 3 + 2; x += 1) if (Math.abs(over(lambda, x) - 0.5) < Math.abs(over(lambda, best) - 0.5)) best = x; return best; };
-const meanOf = (sport, key, p) => { const [m, k] = LINES[sport].counts[key]; return Math.max(0.05, m + k * (p - 0.5) * 10); };
-export function propsOf(sport, p, who = {}) {
-  const win = [p, 1 - p], out = [], add = (o) => { const line = o.line ?? half(o.mean); out.push({ ...o, line, over: over(o.mean, line) }); };
-  const team = (stat, key) => { const m = win.map((q) => meanOf(sport, key, q)); add({ id: `${stat}`, tier: 2, stat, side: null, mean: m[0] + m[1] }); for (const i of [0, 1]) add({ id: `${stat}${i}`, tier: 2, stat, side: i, mean: m[i] }); };
-  if (sport === 'packing') { const m = win.map((q) => meanOf(sport, 'takedowns', q)); add({ id: 'takedowns', tier: 2, stat: 'takedowns', side: null, mean: m[0] + m[1] }); for (const i of [0, 1]) add({ id: `td${i}`, tier: 3, stat: 'takedowns', side: i, player: who.names?.[i] ?? null, mean: meanOf(sport, 'takedowns', win[i]) }); }
-  if (sport === 'globall') { team('goals', 'goals'); for (const i of [0, 1]) { const sq = CLUBS[who.clubs?.[i] ?? i]?.squad || [], nine = sq.find((x) => x.num === 9) || sq.at(-2); add({ id: `nine${i}`, tier: 3, stat: 'goals', side: i, player: nine?.name ?? null, mean: meanOf(sport, 'striker', win[i]) }); } }
-  if (sport === 'kickball') {
-    team('homers', 'homers'); team('strikeouts', 'strikeouts');
-    for (const i of [0, 1]) { const sq = TEAMS[(who.teams?.[i] ?? i) % TEAMS.length]?.squad || [], big = sq.filter((x) => x.pos !== 'R').sort((a, b) => b.pow - a.pow)[0], rl = sq.find((x) => x.pos === 'R');
-      add({ id: `slug${i}`, tier: 3, stat: 'homers', side: i, player: big?.name ?? null, mean: meanOf(sport, 'slugger', win[i]) });
-      add({ id: `roll${i}`, tier: 3, stat: 'strikeouts', side: i, player: rl?.name ?? null, mean: meanOf(sport, 'roller', win[i]) }); }
+// ---------- props (BK-12, BK-14): how many of a stat, over or under a line ----------
+// Made from the sides' and players' history and season (sport/form.js), a few to a game and different game to game:
+// T2, the game's and each side's counts (its headline stat for the game, then a few of each side's: goals and shots,
+// hits, home runs and strikeouts kicking, threes, points and rebounds, takedowns and escapes); T3, a few players of each
+// side, picked from what each is known for (a striker's goals, a keeper's saves, a slugger's home runs, a kicker's hits
+// or how often they strike out, a roller's strikeouts, a shooter's threes, a big's rebounds, a packer's takedowns). Each
+// line is the half-point under a count the player or side reaches about two times in five: "3 or more hits", "2 or more
+// strikeouts". o: { seed (the game's: which props), season (ST-7's store) }.
+// → [{ id, tier, stat, side (null: the game), player, mean, n (the count the over needs), line, over (its chance) }]
+// how a stat leans with the side's chance of winning (per unit of chance from even), and how wide it spreads (1: Poisson)
+const LEAN = { goals: 0.8, shots: 0.7, assists: 0.6, saves: -0.6, tackles: 0.15, h: 0.5, hr: 0.6, rbi: 0.7, so: -0.5, k: 0.4, pts: 0.35, tpm: 0.45, reb: 0.25, ast: 0.35, stl: 0.3, takedowns: 0.6, escapes: -0.3 };
+const SPREAD = { pts: 2.6, reb: 1.4, ast: 1.4, tackles: 1.3, shots: 1.3, stl: 1.1 };
+// the chance a count of mean λ comes to n or more (a Poisson, or wider: a normal, where a stat comes in lumps)
+export function atLeastN(stat, lambda, n) { const w = SPREAD[stat]; if (!w || lambda < 4) return over(lambda, n - 0.5); return 1 - Phi((n - 0.5 - lambda) / Math.sqrt(lambda * w)); }
+const leanOf = (stat, q) => Math.max(0.3, 1 + (LEAN[stat] ?? 0) * (q - 0.5) * 2);
+// the count to set the line at: the over comes in between OVER_LO and OVER_HI of the time, nearest OVER_AT (a little
+// long: a prop is a bet on something happening), else nearest even
+export const OVER_LO = 0.28, OVER_HI = 0.62, OVER_AT = 0.42;
+function lineFor(stat, mean) {
+  let best = 1, d = Infinity;
+  for (let n = 1; n <= Math.max(3, Math.ceil(mean * 2.5) + 2); n++) { const o = atLeastN(stat, mean, n), dd = o >= OVER_LO && o <= OVER_HI ? Math.abs(o - OVER_AT) : 1 + Math.abs(o - 0.5); if (dd < d) { d = dd; best = n; } }
+  return { n: best, line: best - 0.5, over: atLeastN(stat, mean, best) };
+}
+// what a sport's side is known for (T2), and its players' (T3), with the least a player must average for it to be a prop
+const SIDE = { globall: ['goals', 'shots'], kickball: ['h', 'hr', 'so'], dribblehoops: ['tpm', 'pts', 'reb'], packing: [] };
+const HEAD = { globall: 'goals', kickball: 'hr', dribblehoops: 'tpm', packing: 'takedowns' };
+const MIN = { goals: 0.22, shots: 1.6, assists: 0.25, saves: 2, tackles: 99, h: 1.3, hr: 0.25, rbi: 0.6, so: 0.55, k: 3, pts: 7, tpm: 1, reb: 4.5, ast: 3, stl: 1.5, takedowns: 0.5, escapes: 0.8 };
+const rng = (seed) => { let x = seed >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; };
+export function propsOf(sport, p, who = {}, o = {}) {
+  const win = [p, 1 - p], out = [], R = rng((o.seed ?? 1) * 2654435761 + 97), ids = who.clubs || who.teams || [0, 1], season = o.season || null;
+  // (a count nobody can set a fair line on, where even the best line is too long or too short both ways, is not a prop)
+  const add = (x) => { const L = lineFor(x.stat, x.mean); if (L.over < 0.27 || L.over > 0.7) return false; /* (with the margin on, both sides stay on the ladder) */ out.push({ ...x, ...L }); return true; };
+  // T2: the game's headline count, then three of the sides' (one each at least)
+  const tl = (i) => (sport === 'packing' ? F.playerLine('packing', 0, who.names?.[i], season) : F.teamLine(sport, ids[i], season));
+  const sideMean = (i, st) => tl(i)[st] * leanOf(st, win[i]) || 0;
+  const head = HEAD[sport];
+  add({ id: head, tier: 2, stat: head, side: null, player: null, mean: sideMean(0, head) + sideMean(1, head) });
+  if (sport === 'packing') add({ id: 'escapes', tier: 2, stat: 'escapes', side: null, player: null, mean: sideMean(0, 'escapes') + sideMean(1, 'escapes') });
+  const sc = []; for (const i of [0, 1]) for (const st of SIDE[sport]) if (sideMean(i, st) > 0.3) sc.push({ i, st, r: R() + (st === head ? 0.25 : 0) });
+  sc.sort((a, b) => b.r - a.r); const took = [];
+  for (const c of sc) { if (took.length >= 3) break; if (took.length === 2 && took.every((x) => x.i === c.i)) continue; took.push(c); } // (both sides in it)
+  for (const c of took) add({ id: `${c.st}${c.i}`, tier: 2, stat: c.st, side: c.i, player: null, mean: sideMean(c.i, c.st) });
+  // T3: up to three players a side, each for what they are known for, the more they stand out the likelier picked
+  for (const i of [0, 1]) {
+    const list = [];
+    if (sport === 'packing') { const nm = who.names?.[i]; if (nm) for (const st of ['takedowns', 'escapes']) { const m = F.playerLine('packing', 0, nm, season)[st] * leanOf(st, win[i]); if (m >= MIN[st]) list.push({ name: nm, st, m, w: 1 + R() }); } }
+    else for (const pl of F.squadOf(sport, ids[i])) {
+      const L = F.playerLine(sport, ids[i], pl.name, season); if (!L.base && !L.gp) continue;
+      const avg = F.leagueAvg(sport, F.posOf(sport, ids[i], pl.name));
+      for (const st of Object.keys(F.STATS[sport])) { const m = (L[st] || 0) * leanOf(st, win[i]); if (m < MIN[st]) continue; list.push({ name: pl.name, st, m, w: (m / Math.max(0.05, avg[st] || m)) * (0.6 + R()) }); }
+    }
+    list.sort((a, b) => b.w - a.w); const used = new Set(), stats = new Set(); let k = 0;
+    // (a player once, a stat once a side, while there are others to pick)
+    for (const pass of [0, 1]) for (const c of list) { if (k >= 3) break; if (used.has(c.name) || (!pass && stats.has(c.st))) continue; if (!add({ id: `p${i}${k}`, tier: 3, stat: c.st, side: i, player: c.name, mean: c.m })) continue; used.add(c.name); stats.add(c.st); k++; }
   }
-  if (sport === 'dribblehoops') { team('threes', 'threes'); for (const i of [0, 1]) { const sq = HOOPS[(who.teams?.[i] ?? i) % HOOPS.length]?.squad || [], sh = sq.slice(0, 5).sort((a, b) => b.three - a.three)[0]; add({ id: `shoot${i}`, tier: 3, stat: 'threes', side: i, player: sh?.name ?? null, mean: meanOf(sport, 'shooter', win[i]) }); } }
   return out;
 }
-// The count a prop is settled by, off a finished game's stats sheet (sport/stats.js: rows, and players by name)
+// The count a prop is settled by, off a finished game's stats sheet (sport/stats.js: each side's players, by name)
 export function propCount(sport, prop, sheet, match) {
-  const row = (label) => sheet?.rows?.find((r) => r[0] === label), two = (label, f = Number) => { const r = row(label); return r ? [f(r[1]), f(r[2])] : [0, 0]; };
-  const pl = (side, name) => sheet?.players?.[side]?.find((x) => x.name === name)?.line || {};
-  const sum = (v) => (prop.side == null ? v[0] + v[1] : v[prop.side]);
-  if (prop.tier === 3) {
-    const L = pl(prop.side, prop.player);
-    if (sport === 'packing') return two('Takedowns')[prop.side];
-    if (sport === 'globall') return L.goals ?? 0;
-    if (sport === 'kickball') return prop.stat === 'homers' ? L.hr ?? 0 : L.k ?? 0;
-    if (sport === 'dribblehoops') return L.tpm ?? 0;
-  }
-  if (sport === 'packing') return sum(two('Takedowns'));
-  if (sport === 'globall') return sum(match.score);
-  if (sport === 'kickball') return sum(prop.stat === 'homers' ? two('Home runs') : two('Strikeouts'));
-  if (sport === 'dribblehoops') return sum(two('Threes', (s) => Number(String(s).split('-')[0])));
-  return 0;
+  const side = (i) => sheet?.players?.[i] || [], of = (list, st) => list.reduce((n, x) => n + (x.line?.[st] || 0), 0);
+  if (prop.tier === 3) return side(prop.side).find((x) => x.name === prop.player)?.line?.[prop.stat] ?? 0;
+  if (sport === 'globall' && prop.stat === 'goals' && match?.score) return prop.side == null ? match.score[0] + match.score[1] : match.score[prop.side];
+  return prop.side == null ? of(side(0), prop.stat) + of(side(1), prop.stat) : of(side(prop.side), prop.stat);
 }

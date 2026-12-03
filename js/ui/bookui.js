@@ -165,3 +165,24 @@ export function boutScreen(run) {
   const tick = setInterval(() => { if (!el.isConnected) return clearInterval(tick); finishIfOver(run, ev, r.ch); follow(run, ev, r, null); }, 2000);
   return el;
 }
+
+// ---------- a bet's history, on its hover (docs/BOOK.md, BK-15) ----------
+// R.betHistory(ev, pick, market) as html for the hover under the bet's own lines: the league's table with the side
+// picked marked (and the side it plays), each side's count a game for a side's or the game's prop, a player's line a
+// game against the league's average at their position for a player's
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const num = (x) => (x >= 10 ? x.toFixed(0) : x >= 1 ? x.toFixed(1) : x.toFixed(2));
+export function historyHtml(hs) {
+  if (!hs) return '';
+  if (hs.kind === 'table') {
+    const rows = hs.rows.map((r, k) => `<tr class="${r.name === hs.pick ? 'bh-pick' : r.name === hs.other ? 'bh-other' : ''}"><td>${k + 1}</td><td>${esc(r.name)}</td><td class="num">${r.w}-${r.l}</td><td class="num">${r.form > 0 ? '+' : ''}${r.form ?? ''}</td></tr>`).join('');
+    const ha = [hs.pick, hs.other].map((n) => hs.rows.find((r) => r.name === n)).filter((r) => r && r.hw != null).map((r) => `<div class="bh-note">${esc(tx('book.hist.homeRoad', r))}</div>`).join('');
+    return `<div class="bh"><div class="bh-h">${esc(tx('book.hist.table'))} <span class="dim">${esc(tx('book.hist.table.cols'))}</span></div><table class="bh-t">${rows}</table>${ha}</div>`;
+  }
+  if (hs.kind === 'team') {
+    const rows = hs.rows.map((r) => `<tr class="${r.on ? 'bh-pick' : ''}"><td>${esc(r.name)}</td><td class="num">${num(r.per)}</td></tr>`).join('');
+    return `<div class="bh"><div class="bh-h">${esc(tx('book.hist.team', { stat: hs.stat }))}</div><table class="bh-t">${rows}<tr class="bh-avg"><td>${esc(tx('book.hist.leagueSide'))}</td><td class="num">${num(hs.avg)}</td></tr></table>${hs.game != null ? `<div class="bh-note">${esc(tx('book.hist.game', { n: num(hs.game) }))}</div>` : ''}</div>`;
+  }
+  const rows = hs.rows.map((r) => `<tr class="${r.on ? 'bh-pick' : ''}"><td>${esc(r.stat)}</td><td class="num">${num(r.mine)}</td><td class="num dim">${num(r.avg)}</td></tr>`).join('');
+  return `<div class="bh"><div class="bh-h">${esc(tx('book.hist.player', hs))}</div><table class="bh-t"><tr class="bh-cols"><td></td><td class="num">${esc(hs.name)}</td><td class="num dim">${esc(tx('book.hist.vs', hs))}</td></tr>${rows}</table><div class="bh-note">${esc(hs.gp ? tx('book.hist.gp', { n: hs.gp }) : tx('book.hist.gp0'))}</div></div>`;
+}

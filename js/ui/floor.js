@@ -2,7 +2,7 @@
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
 import { devShopRow } from './dev.js';
-import { follow, finishIfOver, startAtFor, ticketEl, draftEl, parlayChain, liftable, loungeScreens } from './bookui.js';
+import { follow, finishIfOver, startAtFor, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens } from './bookui.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
 import { openPack } from './foilpack.js';
@@ -343,7 +343,7 @@ function bookPanel() {
   const check = (tk) => { const r = R.checkTicket(run, tk.id); if (!r) return;
     sfx(r.won ? 'pay' : 'lost', { n: 4 }); toast(r.won ? tx('book.checked.won', { pay: cents(r.pay), name: R.ticketName(run, tk) }) : tx('book.checked.lost', { name: R.ticketName(run, tk) }), r.won ? '' : 'warn'); done(); };
   const toss = (tk) => { if (!R.loseTicket(run, tk.id, app.meta)) return; sfx('lost', { n: 1 }); toast(tx('book.tossed', { name: R.ticketName(run, tk) })); done(); };
-  const ticketTip = (ev, i, m) => { const x = ev.field[i], pr = R.priceOf(x, m); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx(parlay ? 'book.pick.parlay.tip' : 'floor.a-winning-ticket-slip', { name: R.betName(ev, { pick: i, market: m }), label: pr.label, stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))), n: R.legsAGame() }); };
+  const ticketTip = (ev, i, m) => { const x = ev.field[i], pr = R.priceOf(x, m); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx(parlay ? 'book.pick.parlay.tip' : 'floor.a-winning-ticket-slip', { name: R.betName(ev, { pick: i, market: m }), label: pr.label, stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))), n: R.legsAGame() }) + historyHtml(R.betHistory(ev, i, m)); }; // (BK-15: what the bet rests on)
   const rows = B.events.map((ev) => { const sp = D.SPORTS.find((s) => s.id === ev.sport); const status = h('small', { class: 'dim fade-t' }), draft = h('div', { class: 'book-draft' }), stub = h('div', { class: 'book-stub' });
     const set = liftable(tv({ label: R.eventName(ev, sp) })), board = oddsBoard(ev, sp, (i, m) => pick(ev, i, m), (i, m) => ticketTip(ev, i, m)); sets.set(ev.key, set);
     const badge = h('div', { class: 'book-badge' });
@@ -397,8 +397,12 @@ function bookPanel() {
   for (const r of rows) follow(run, r.ev, r, final, true);
   render();
   const tick = setInterval(() => { if (!fold.isConnected) return clearInterval(tick); render(); }, 2000); // (Starting turns Live, a game runs out its length)
+  // the big board (BK-16): the Book over the whole screen, every game's boards and props laid out whole, one scroll
+  const BIG = 'rp.book.big', bigOn = () => { try { return localStorage.getItem(BIG) === '1'; } catch { return false; } };
+  const bigBtn = btn(tx('book.big'), () => { const on = !bigOn(); try { localStorage.setItem(BIG, on ? '1' : '0'); } catch { /* per-viewer only */ } bigBtn.classList.toggle('on', on); fold.closest('.panel')?.classList.toggle('book-big', on); }, () => tx('book.big.tip'), 'small');
+  bigBtn.classList.toggle('on', bigOn()); requestAnimationFrame(() => fold.closest('.panel')?.classList.toggle('book-big', bigOn()));
   openPanel(h('div', {}, head(tx('tuner.book'), tx('floor.are-you-here-to'), 'book'), fold,
-    h('div', { class: 'row wrap', style: { marginBottom: '12px', gap: '8px' } }, modeBtns, h('span', { class: 'cap', text: tx(parlay ? 'book.parlay-stake' : 'floor.stake-per-ticket') }), btn('−', () => setStake(stake / 2), null, 'small'), stakeNum, btn('+', () => setStake(stake * 2), null, 'small'), btn(tx('floor.min'), () => setStake(B.min), null, 'small'), btn(tx('floor.10-of-purse'), () => setStake(run.purse * 0.1), null, 'small'), btn(tx('floor.half'), () => setStake(run.purse / 2), null, 'small'),
+    h('div', { class: 'row wrap', style: { marginBottom: '12px', gap: '8px' } }, bigBtn, modeBtns, h('span', { class: 'cap', text: tx(parlay ? 'book.parlay-stake' : 'floor.stake-per-ticket') }), btn('−', () => setStake(stake / 2), null, 'small'), stakeNum, btn('+', () => setStake(stake * 2), null, 'small'), btn(tx('floor.min'), () => setStake(B.min), null, 'small'), btn(tx('floor.10-of-purse'), () => setStake(run.purse * 0.1), null, 'small'), btn(tx('floor.half'), () => setStake(run.purse / 2), null, 'small'),
       h('span', { class: 'dim', text: tx('floor.minimum-on-this-floor', { min: cents(B.min) }) }), h('span', { class: 'dim', text: tx('book.rules', { n: R.legsAGame(), cap: R.ticketCap(run) }) })), parBar,
     B.events.length ? h('div', { class: 'book-wall' }, rows.map((r) => r.el)) : h('p', { class: 'sub', text: tx('floor.book-dark') })), { wide: true });
 }

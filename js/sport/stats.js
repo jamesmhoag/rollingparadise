@@ -82,8 +82,8 @@ export function kickballStats(m) {
   const mvp = best && { side: best.t, name: name(best.t, best.w), sub: TEAMS[teams[best.t] % TEAMS.length]?.name,
     line: best.kind === 'roll' ? [['Innings', inn(best.p)], ['Pitches', best.p.pitches], ['Strikeouts', best.p.k], ['Walks', best.p.bb], ['Hits', best.p.h], ['ERA', era(best.p)]] : [['Hits', `${best.p.h}-${best.p.ab}`], ['RBI', best.p.rbi], ['Home runs', best.p.hr], ['Walks', best.p.bb]],
     notes: [...(best.kind === 'roll' && best.p.h === 0 && best.p.outs >= 27 ? ['No-hitter'] : []), ...(best.kind === 'kick' && best.p.hr >= 2 ? ['Multi-homer game'] : [])] };
-  const players = [0, 1].map((t) => { const out = new Map(), at = (w) => { const pl = KB.playerOf(teams[t], w); const k = pl?.name || `#${w + 1}`; if (!out.has(k)) out.set(k, { name: k, num: pl?.num, line: { ab: 0, h: 0, hr: 0, rbi: 0, bb: 0, outs: 0, k: 0, r: 0 } }); return out.get(k).line; };
-    for (const [w, p] of kick[t]) { const L = at(w); L.ab += p.ab; L.h += p.h; L.hr += p.hr; L.rbi += p.rbi; L.bb += p.bb; }
+  const players = [0, 1].map((t) => { const out = new Map(), at = (w) => { const pl = KB.playerOf(teams[t], w); const k = pl?.name || `#${w + 1}`; if (!out.has(k)) out.set(k, { name: k, num: pl?.num, line: { ab: 0, h: 0, hr: 0, rbi: 0, bb: 0, so: 0, outs: 0, k: 0, r: 0 } }); return out.get(k).line; }; // (so: struck out kicking; k: strikeouts rolled)
+    for (const [w, p] of kick[t]) { const L = at(w); L.ab += p.ab; L.h += p.h; L.hr += p.hr; L.rbi += p.rbi; L.bb += p.bb; L.so += p.k; }
     for (const [w, p] of roll[t]) { const L = at(w); L.outs += p.outs; L.k += p.k; L.r += p.r; }
     return [...out.values()]; });
   return { rows, mvp, lines: run.lines, players };
@@ -131,7 +131,8 @@ export function packingStats(m, names = ['', '']) {
   const rows = [['Score', ...(m.score || [0, 0])], ['Takedowns', ...td], ['Locks and grabs', ...grips], ['Holds put on', ...holds], ['Escapes', ...esc], ['Blocks', ...blocks]];
   const moves = X.filter((x) => x.att === w && x.pts > 0).length, last = X[X.length - 1];
   const mvp = { side: w, name: names[w] || '', sub: 'Prize Packing', line: [['Takedowns', td[w]], ['Successful moves', moves], ['Escapes', esc[w]], [m.end ? 'Finished in round' : 'Margin', m.end ? (last?.r ?? 0) + 1 : Math.abs((m.score?.[0] ?? 0) - (m.score?.[1] ?? 0))]], notes: [m.end ? `Won by ${how === 'sub' ? 'submission' : how === 'pin' ? 'pin' : 'finish'}` : 'Won on points'] };
-  return { rows, mvp };
+  const players = [0, 1].map((i) => [{ name: names[i] || '', line: { takedowns: td[i], escapes: esc[i], holds: holds[i] } }]);
+  return { rows, mvp, players };
 }
 
 // ---------- the races (ST-5, ST-6, MV-5, MV-6) ----------

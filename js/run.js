@@ -8,6 +8,7 @@ import { forgePlan, castOut, castFaces, dyePrice } from './forge.js';
 import { t as tx } from './text.js';
 import { script as scriptPacking, packHit, PACK_MARKETS, covers } from './sport/packing.js';
 import * as LN from './sport/lines.js';
+import * as F from './sport/form.js';
 import * as FC from './sport/fastcar.js';
 import { qualiPlan, qualiDone } from './sport/fastcar-broadcast.js';
 import { statsOf as sheetOf, addSeason, keyPlayers as keyOf } from './sport/stats.js';
@@ -555,10 +556,13 @@ function spreadMarket(sport, p, vig) {
 }
 // A two-sided game's props (BK-12): each over (on the first side's entry) and under (the second's), as markets
 // `prop:<id>`; the props themselves on the game (ev.props: what each counts, its line). → the props
+// Which props a game has and their lines come from the two sides' and their players' history and season (BK-14),
+// picked by the game's own seed (its two names): a few of each tier, different game to game
+const seedOfNames = (names) => { let x = 2166136261; for (const ch of names.join('|')) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
 function propMarkets(sport, field, who, vig) {
-  const props = LN.propsOf(sport, field[0].p, who);
+  const props = LN.propsOf(sport, field[0].p, who, { seed: seedOfNames(field.map((x) => x.name)), season: season() });
   for (const pr of props) { const m = `prop:${pr.id}`; field[0].mk[m] = offer(pr.over, pr.over, false, 2, { vig }); field[1].mk[m] = offer(1 - pr.over, 1 - pr.over, false, 2, { vig }); }
-  return props.map(({ id, tier, stat, side, player, line }) => ({ id, tier, stat, side, player, line }));
+  return props.map(({ id, tier, stat, side, player, line, n }) => ({ id, tier, stat, side, player, line, n }));
 }
 // a line as the board writes it: −1.5, +1.5
 export const fmtLine = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)}`;
@@ -1066,9 +1070,38 @@ export const betName = (ev, bet) => { const mine = ev.field[bet.pick], m = bet.m
 export const marketName = (sport, m) => tx(`run.market.${m}`, { n: marketN(sport, m) });
 // whether a sport takes its props (each sport's tuner: Take bets: the props)
 export const propsOn = (sport) => D.TUNING[sport]?.betProps !== false;
-// what a prop counts, in words (the game's, a side's, or a player's), and a bet on it: Over 16.5 threes (the game)
+// what a prop counts, in words (the game's, a side's, or a player's), and a bet on it: Stout (Hawks) strikeouts kicking: 2 or more
 export const propWhat = (ev, pr) => tx(`run.prop.${pr.tier === 3 && pr.player !== ev.field[pr.side]?.name ? 'player' : pr.side == null ? 'game' : 'side'}`, { stat: tx(`run.prop.stat.${ev.sport}.${pr.stat}`), side: pr.side == null ? '' : ev.field[pr.side]?.name ?? '', player: pr.player ?? '' });
-export const propName = (ev, pr, pick) => (pr ? tx(pick === 0 ? 'run.prop.over' : 'run.prop.under', { line: pr.line, what: propWhat(ev, pr) }) : '');
+export const propName = (ev, pr, pick) => (pr ? tx(pick === 0 ? 'run.prop.over' : 'run.prop.under', { line: pr.line, n: pr.n ?? Math.ceil(pr.line), what: propWhat(ev, pr) }) : '');
+// What a bet's hover shows, to decide on it (docs/BOOK.md, BK-15). A line on a game between two: the league's table
+// (every side's record, best first), the side picked and the side it plays marked, and both sides' home or road record
+// and form. A side's or the game's prop: each side's count per game (its history and this season, BK-14) and the
+// league's average side. A player's prop: their line per game at what their position is judged by, against the
+// league's average at that position, and how many games this season it rests on. → null (a race: its own hover)
+const LEAGUE_STATS = { globall: [CLUBS, (n) => clubStats(n)], kickball: [TEAMS, (n) => teamStats(n)], dribblehoops: [HOOPS, (n) => hoopStats(n)] };
+export function standings(sport, names = null) {
+  if (sport === 'packing') { const list = names ? [...new Set(names.flatMap((n) => { const p = D.PACKERS.find((x) => x.name === n); return p ? [p, ...D.rivalsOf(p)] : []; }))] : D.PACKERS;
+    return list.map((p) => { const st = packerStats(p.name); return { name: p.name, w: st.w, l: st.l, form: st.s }; }).sort((a, b) => b.w - b.l - (a.w - a.l) || b.w - a.w); }
+  const L = LEAGUE_STATS[sport]; if (!L) return [];
+  return L[0].map((x) => { const st = L[1](x.name); return { name: x.name, w: st.w, l: st.l, form: st.form ?? 0, hw: st.hw, hl: st.hl, aw: st.aw, al: st.al }; }).sort((a, b) => (b.w / Math.max(1, b.w + b.l)) - (a.w / Math.max(1, a.w + a.l)) || b.w - a.w);
+}
+export function betHistory(ev, pick, m) {
+  if (!ev || ev.field.length !== 2) return null;
+  const sport = ev.sport, S = season(), ids = ev.field.map((x) => x.club ?? x.team ?? 0), pr = String(m || '').startsWith('prop:') ? propOf(ev, m) : null, stat = (k) => tx(`run.prop.stat.${sport}.${k}`);
+  if (pr?.tier === 3) {
+    const team = sport === 'packing' ? 0 : ids[pr.side], L = F.playerLine(sport, team, pr.player, S), pos = F.posOf(sport, team, pr.player), avg = F.leagueAvg(sport, pos);
+    const keys = [pr.stat, ...(F.SHOWN[sport]?.[pos] || []).filter((k) => k !== pr.stat)].slice(0, 4);
+    return { kind: 'player', name: pr.player, side: ev.field[pr.side].name, pos: tx(`run.pos.${sport}.${pos}`), gp: L.gp, rows: keys.map((k) => ({ stat: stat(k), key: k, mine: L[k] ?? 0, avg: avg[k] ?? 0, on: k === pr.stat })) };
+  }
+  if (pr) {
+    const per = (i) => (sport === 'packing' ? F.playerLine('packing', 0, ev.field[i].name, S) : F.teamLine(sport, ids[i], S))[pr.stat] ?? 0;
+    const all = sport === 'packing' ? F.leagueAvg('packing', 'P')[pr.stat] ?? 0 : (() => { const L = LEAGUE_STATS[sport][0]; return L.reduce((n, _, i) => n + (F.teamLine(sport, i, S)[pr.stat] ?? 0), 0) / L.length; })();
+    return { kind: 'team', stat: stat(pr.stat), side: pr.side, rows: [0, 1].map((i) => ({ name: ev.field[i].name, per: per(i), on: pr.side == null || pr.side === i })), avg: all, game: pr.side == null ? per(0) + per(1) : null };
+  }
+  const names = ev.field.map((x) => x.name), table = standings(sport, names);
+  return { kind: 'table', pick: names[pick], other: names[1 - pick], rows: table, home: ev.field.findIndex((x) => x.home) };
+}
+
 // Games are played while you are at a table: every game with a ticket on it finishes. Nothing is paid; the news says
 // each is final, and your tickets wait in the wallet. → the news lines
 export function resolveBets(run) {

@@ -114,9 +114,9 @@ ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig
   for (const ev of evs2) {
     const props = ev.props || [];
     ok(props.some((p) => p.tier === 2) && props.some((p) => p.tier === 3), `BK-12 ${ev.sport}: game and player props (${props.map((p) => p.id)})`);
-    ok(props.every((p) => Math.abs(p.line % 1 - 0.5) < 1e-9 && !R.priceOf(ev.field[0], `prop:${p.id}`).off && !R.priceOf(ev.field[1], `prop:${p.id}`).off), `BK-12 ${ev.sport}: half-point lines, over and under priced`);
+    ok(props.every((p) => Math.abs(p.line % 1 - 0.5) < 1e-9 && !R.priceOf(ev.field[0], `prop:${p.id}`).off && !R.priceOf(ev.field[1], `prop:${p.id}`).off), `BK-12 ${ev.sport}: half-point lines, over and under priced (${props.filter((p) => R.priceOf(ev.field[0], `prop:${p.id}`).off || R.priceOf(ev.field[1], `prop:${p.id}`).off).map((p) => `${p.id} ${p.line} ${R.priceOf(ev.field[0], `prop:${p.id}`).p?.toFixed(2)}/${R.priceOf(ev.field[1], `prop:${p.id}`).p?.toFixed(2)} vig ${ev.field.vig}`)})`);
     ok(props.filter((p) => p.tier === 3).every((p) => p.player), `BK-12 ${ev.sport}: a player prop names its player`);
-    ok(/^Over \d+\.5 /.test(R.betName(ev, { pick: 0, market: `prop:${props[0].id}` })), `BK-12 ${ev.sport}: the ticket names the prop (${R.betName(ev, { pick: 0, market: `prop:${props[0].id}` })})`);
+    ok(/: \d+ or more$/.test(R.betName(ev, { pick: 0, market: `prop:${props[0].id}` })) && /: under \d+$/.test(R.betName(ev, { pick: 1, market: `prop:${props[0].id}` })), `BK-12 ${ev.sport}: the ticket names the prop (${R.betName(ev, { pick: 0, market: `prop:${props[0].id}` })})`);
   }
   // settled off the stats: play the games, count, and each prop's over lands exactly when the count is past the line
   const r2 = fresh(62, 2); let checked = 0;
@@ -138,16 +138,32 @@ ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig
   TUNING.kickball.betProps = false; ok(!R.slipCheck(r3, { legs: [{ key: ev2.key, pick: 0, market: `prop:${ev2.props[0].id}`, stake: min }] }).ok, 'BK-12 props switched off in the tuner: not taken'); TUNING.kickball.betProps = true; }
 // BK-11 / BK-12: the made-up lines hold up: over games played at a price, the spread, the totals and the players' props land
 // about as often as their lines say
-{ const play = { packing: (sd, p) => [P.script(sd, [{ p }, { p: 1 - p }]), { names: ['a', 'b'] }], kickball: (sd, p, a, b) => [KB.script(sd, [{ p, team: a }, { p: 1 - p, team: b }]), { teams: [a, b] }], globall: (sd, p, a, b) => [G.script(sd, [{ p, club: a }, { p: 1 - p, club: b }]), { clubs: [a, b] }] };
+{ const PK = (await import('../js/content/packers.js')).PACKERS, two = (n) => { const a = PK[n % PK.length], rv = (D.rivalsOf || (() => PK))(a); return [a, rv[n % rv.length] || PK[(n + 1) % PK.length]]; };
+  const play = { packing: (sd, p, n) => { const [a, b] = two(n); return [P.script(sd, [{ ...a, p }, { ...b, p: 1 - p }]), { names: [a.name, b.name] }]; }, kickball: (sd, p, n, a, b) => [KB.script(sd, [{ p, team: a }, { p: 1 - p, team: b }]), { teams: [a, b] }], globall: (sd, p, n, a, b) => [G.script(sd, [{ p, club: a }, { p: 1 - p, club: b }]), { clubs: [a, b] }] };
   for (const [sp, go] of Object.entries(play)) {
     const acc = {}; const add = (k, want, hit) => { const x = (acc[k] ||= [0, 0, 0]); x[0]++; x[1] += want; x[2] += hit ? 1 : 0; };
     for (let n = 0; n < 90; n++) for (const p of [0.35, 0.5, 0.65]) {
-      const a = n % 12, b = (a + 1 + (n % 11)) % 12, [m, who] = go((0x3c6ef372 + n * 7919 + Math.round(p * 100) * 31) >>> 0, p, a, b), sheet = STATS.statsOf(sp, m, who), spd = LN.spreadOf(sp, p);
+      const a = n % 12, b = (a + 1 + (n % 11)) % 12, [m, who] = go((0x3c6ef372 + n * 7919 + Math.round(p * 100) * 31) >>> 0, p, n, a, b), sheet = STATS.statsOf(sp, m, who), spd = LN.spreadOf(sp, p);
       add('spread', spd.cover[0], m.score[0] - m.score[1] + spd.line > 0);
-      for (const pr of LN.propsOf(sp, p, who)) add(`T${pr.tier}`, pr.over, LN.propCount(sp, pr, sheet, m) > pr.line);
+      for (const pr of LN.propsOf(sp, p, who, { seed: n })) add(`T${pr.tier}`, pr.over, LN.propCount(sp, pr, sheet, m) > pr.line);
     }
-    ok(Object.values(acc).every(([c, w, h]) => Math.abs(h / c - w / c) < 0.09), `BK-11 ${sp}: the lines land about as often as they say (${Object.entries(acc).map(([k, [c, w, h]]) => `${k} ${(w / c).toFixed(2)} → ${(h / c).toFixed(2)}`).join(', ')})`);
+    ok(Object.values(acc).every(([c, w, h]) => Math.abs(h / c - w / c) < 0.09), `BK-11 / BK-14 ${sp}: the lines land about as often as they say (${Object.entries(acc).map(([k, [c, w, h]]) => `${k} ${(w / c).toFixed(2)} → ${(h / c).toFixed(2)}`).join(', ')})`);
   } }
+
+// BK-14: the props come from the sides' and players' history: different games, different props; every player prop's
+// player is of their side; a line where the over comes in between about one time in four and two in three
+{ const r4 = fresh(71, 2), evs4 = []; for (let k = 0; k < 6; k++) for (const sp of ['globall', 'kickball', 'dribblehoops']) evs4.push(R.bookEvent(r4, sp));
+  const sigs = new Set(evs4.map((ev) => ev.props.map((p) => `${p.stat}:${p.player ?? p.side}`).join(',')));
+  ok(sigs.size >= evs4.length - 2, `BK-14 different games, different props (${sigs.size} of ${evs4.length})`);
+  const F = await import('../js/sport/form.js');
+  ok(evs4.every((ev) => ev.props.filter((p) => p.tier === 3).every((p) => F.squadOf(ev.sport, ev.field[p.side].club ?? ev.field[p.side].team).some((x) => x.name === p.player))), 'BK-14 a player prop is on a player of that side');
+  const kinds = new Set(evs4.filter((ev) => ev.sport === 'kickball').flatMap((ev) => ev.props.filter((p) => p.tier === 3).map((p) => p.stat)));
+  ok(kinds.size >= 3, `BK-14 Kickball's player props vary (${[...kinds]})`);
+  // BK-15: a bet's hover: the table with the side picked; a side's counts against the league's; a player against their position
+  const ev = evs4.find((e) => e.sport === 'kickball'), ht = R.betHistory(ev, 0, 'win'), p3 = ev.props.find((p) => p.tier === 3), hp = R.betHistory(ev, p3.side, `prop:${p3.id}`), p2 = ev.props.find((p) => p.tier === 2), h2 = R.betHistory(ev, 0, `prop:${p2.id}`);
+  ok(ht.kind === 'table' && ht.rows.length === 12 && ht.rows.some((r) => r.name === ht.pick) && ht.pick === ev.field[0].name, 'BK-15 a line\'s hover: the league table, the side picked in it');
+  ok(hp.kind === 'player' && hp.name === p3.player && hp.rows[0].on && hp.rows.every((r) => r.avg >= 0), 'BK-15 a player prop\'s hover: their line against their position\'s');
+  ok(h2.kind === 'team' && h2.rows.length === 2 && h2.avg > 0, 'BK-15 a side\'s prop: each side\'s count a game and the league\'s'); }
 
 ok(JSON.stringify(TUNING) === keep, 'the checks put the tuning back');
 if (fails.length) { for (const f of fails) console.log('FAIL', f); process.exit(1); }
