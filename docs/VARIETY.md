@@ -372,3 +372,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   the ball and a beat behind it (where it was over the last second), running when the play moves and stood watching it
   when it settles; an assistant along each touchline keeping level with the ball in their own half. Black kit, eyes on
   the ball. (The broadcast camera's referee was already there.)
+  Kickball's field cameras: an umpire in foul ground off first and one behind second, set with the hands on the knees
+  and eyes on the ball, up and turned to it once it is past them. (The plate umpire's calls were already there.)
