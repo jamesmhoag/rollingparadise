@@ -28,7 +28,7 @@ export const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
 // how big), the billboards (at p, each its ad), the bridge over the road, trees anywhere else, and the solid things a
 // camera can be blocked by. sync() puts the track's world in place before anything is drawn or checked.
 const STEP = 0.5, PIT_SIDE = -1, WORLDS = new Map();
-let ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, SHADE, FIELD, MESAS = [], RESORT = [], TRAM = null, built = null;
+let WALLS = null, ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, SHADE, FIELD, MESAS = [], RESORT = [], TRAM = null, built = null;
 const inPit = (p) => { const q = TR.wrap(p); return q >= PIT_IN && q <= PIT_OUT; };
 const inStand = (p, side) => STANDS.some((x) => x.side === side && TR.wrap(p - x.from) <= x.to - x.from);
 // the scenery a track has, or one laid out from its shape: the main grandstand along the line on the left, a stand on
@@ -76,11 +76,11 @@ function sync() {
     w = { ROAD: road, PIT_IN: TR.PIT.from - TR.PIT_ROAD, PIT_OUT: TR.PIT.to + TR.PIT_ROAD_OUT, STANDS: sc.stands, BOARDS: sc.boards, BRIDGE: sc.bridge, LOCKED: new Map() };
     WORLDS.set(TR.TRACK.id, w);
     ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, LOCKED } = w);
-    w.FIELD = fieldOf(); FIELD = w.FIELD; w.LAKE = lakeOf(); LAKE = w.LAKE; w.TRAM = tramLine(); TRAM = w.TRAM; w.CITY = CITY = cityOf(); w.BLOCKERS = BLOCKERS = blockers(); w.TREES = trees(); w.MESAS = mesas(); w.RESORT = resort(); w.SHADE = shades();
+    w.FIELD = fieldOf(); FIELD = w.FIELD; w.LAKE = lakeOf(); LAKE = w.LAKE; w.TRAM = tramLine(); TRAM = w.TRAM; w.CITY = CITY = cityOf(); w.BLOCKERS = BLOCKERS = blockers(); { const keep = BOARDS.filter((bd) => !boardInView(bd)); if (keep.length < BOARDS.length) { w.BOARDS = BOARDS = keep; w.BLOCKERS = BLOCKERS = blockers(); } } /* (no board between a camera and its stretch) */ w.TREES = trees(); w.MESAS = mesas(); w.RESORT = resort(); w.SHADE = shades();
     const B = TR.BOUNDS, k = Math.min((MAP.w - 6) / (B.x1 - B.x0), (MAP.h - 6) / (B.z1 - B.z0)), ox = (MAP.w - 6 - (B.x1 - B.x0) * k) / 2, oy = (MAP.h - 6 - (B.z1 - B.z0) * k) / 2;
     w.MAP_PT = (x, z) => [Math.round(MAP.x + 3 + ox + (x - B.x0) * k), Math.round(MAP.y + MAP.h - 3 - oy - (z - B.z0) * k)];
   }
-  ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, LAKE, SHADE, FIELD, MESAS, TRAM, CITY, RESORT } = w);
+  ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, LAKE, SHADE, FIELD, MESAS, TRAM, CITY, RESORT } = w); WALLS = w.WALLS ??= null;
 }
 // AF-4 the shadows the course throws on the ground, from the track's sun: under the bridge, behind each board, and off
 // each grandstand (as long as the stand is tall, out the side away from the sun: onto the road, where the sun is behind
@@ -261,12 +261,17 @@ function tram(pp, scr, c, sec) {
     const windows = (x, y) => (y % 4 === 0 ? K : (x + Math.floor(y / 4)) % 5 === 0 ? S : (y % 4 === 3 ? M : (x * 3 + y) % 7 ? W : H)); // (lit inside, a pillar between the panes)
     pp.add(v[2], () => { box(scr, c, o, ax, ay, L, 0.72, 0.12, 0.92, { top: M, side: windows, end: k === 0 ? H : S, dark: windows }); const top = at(p0 - 0.8, 0.92); line3(scr, c, top, at(p0 - 0.5, 1.3), K); }); }
 }
+// where the skybridge stands (Neon only): across the road at p, from … to (laterals), y0 … y1
+function skyGeo() {
+  if (THEME().plant !== 'block') return null; const want = TR.wrap(-22), st = STANDS.find((x) => TR.wrap(want - x.from) <= x.to - x.from) || STANDS[0]; if (!st) return null; // (the main grandstand: the one along the straight to the line; back up it, behind where the stand's tower and the gantry look)
+  const p = st.from + Math.max(2, Math.min(st.to - st.from - 2, TR.wrap(want - st.from))), [r, l] = TR.edges(p), side = st.side, h = TR.at(p).h, fw = fwdOf(h), out = rightOf(h).map((v) => v * side);
+  const near = (side > 0 ? r : l) + side * 1.1, from = (side > 0 ? l : r) - side * 5.5, to = near + side * (st.deep + 2.6), y0 = Math.max(1.35, st.h * 0.62), y1 = y0 + 0.62;
+  return { p, r, l, side, fw, out, from, to, y0, y1 };
+}
 // Neon's skybridge: from a tower across the street, high over the road, into the main grandstand and on through it to
 // a tower behind; glazed, lit inside, on legs
 function skybridge(pp, scr, c) {
-  if (THEME().plant !== 'block') return; const want = TR.wrap(-6), st = STANDS.find((x) => TR.wrap(want - x.from) <= x.to - x.from) || STANDS[0]; if (!st) return; // (the main grandstand: the one along the straight to the line)
-  const p = st.from + Math.max(2, Math.min(st.to - st.from - 2, TR.wrap(want - st.from))), [r, l] = TR.edges(p), side = st.side, h = TR.at(p).h, fw = fwdOf(h), out = rightOf(h).map((v) => v * side);
-  const near = (side > 0 ? r : l) + side * 1.1, from = (side > 0 ? l : r) - side * 5.5, to = near + side * (st.deep + 2.6), y0 = Math.max(1.35, st.h * 0.62), y1 = y0 + 0.62;
+  const g = skyGeo(); if (!g) return; const { p, r, l, side, fw, out, from, to, y0, y1 } = g;
   const glass = (x, y) => (y % 3 === 0 ? K : (x + Math.floor(y / 3)) % 4 === 0 ? S : (x * 5 + y) % 9 ? H : W);
   for (let a = from; side > 0 ? a < to : a > to; a += side * 0.7) { const b = Math.max(Math.min(a + side * 0.7, Math.max(from, to)), Math.min(from, to)), q = wp(p - 0.45, side > 0 ? Math.min(a, b) : Math.max(a, b)), z = toView(c, wp(p, (a + b) / 2, y0))[2]; if (z < 0.3 || z > FAR) continue;
     pp.add(z, () => box(scr, c, q, out, fw, Math.abs(b - a), 0.9, y0, y1, { top: M, side: glass, end: S, dark: glass })); }
@@ -305,20 +310,45 @@ function blockers() {
   if (BRIDGE) { const [r, l] = TR.edges(BRIDGE.p), h = TR.at(BRIDGE.p).h; add(wp(BRIDGE.p, l - 0.8), rightOf(h), fwdOf(h), r - l + 1.6, 0.1, 1.25, 1.65); }
   for (let p = TR.PIT.from - 1; p < TR.PIT.to + 1; p += 1.5) { const [, l] = TR.edges(p), h = TR.at(p).h; add(wp(p, l - 1.6), fwdOf(h), rightOf(h).map((v) => -v), 1.4, 0.9, 0, 0.6); }
   { const [, l] = TR.edges(0), h = TR.at(0).h; add(wp(-0.3, l - 0.75), fwdOf(h), rightOf(h), 0.6, 0.6, 0, 1.3); }
+  { const g = skyGeo(); if (g) add(wp(g.p - 0.45, Math.min(g.from, g.to)), rightOf(TR.at(g.p).h), g.fw, Math.abs(g.to - g.from), 0.9, g.y0, g.y1); } // (Neon's skybridge over the road)
   return out;
 }
-// whether the straight line from a to b passes clear of every blocker
+// The low walls along both edges of the road (not where the pit lane's roads open off it), as cells of the ground a
+// sight line low enough is stopped in: where the track folds back, the next part of the lap's walls too.
+const WALL_CELL = 0.12, WALL_Y = 0.22;
+function wallCells() {
+  const out = new Set(), road = (p) => { const q = TR.wrap(p); return q >= PIT_IN - 0.5 && q <= PIT_OUT + 0.5; };
+  for (let p = 0; p < TR.LAP; p += 0.05) { const [r, l] = TR.edges(p); for (const [e, s] of [[r, 1], [l, -1]]) { if (s === PIT_SIDE && road(p)) continue; for (const o of [0.5, 0.55, 0.6]) { const q = wp(p, e + s * o); out.add(Math.floor(q[0] / WALL_CELL) * 65536 + Math.floor(q[2] / WALL_CELL)); } } }
+  return out;
+}
+// whether the straight line from a to b passes clear of every blocker, and over the walls
 export function sightClear(a, b) {
-  sync();
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(2, Math.ceil(len / 0.08));
+  sync(); const walls = WALLS ??= (WORLDS.get(TR.TRACK.id).WALLS = wallCells());
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(2, Math.ceil(len / 0.06));
   for (let k = 1; k < n; k++) {
     const t2 = k / n, x = a[0] + (b[0] - a[0]) * t2, y = a[1] + (b[1] - a[1]) * t2, z = a[2] + (b[2] - a[2]) * t2;
-    for (const q of BLOCKERS) { if (y < q.y0 || y > q.y1) continue; const dx = x - q.o[0], dz = z - q.o[2], u = dx * q.along[0] + dz * q.along[2], w = dx * q.across[0] + dz * q.across[2]; if (u >= 0 && u <= q.len && w >= 0 && w <= q.wid) return false; }
+    if (y < WALL_Y && k < n - 1 && walls.has(Math.floor(x / WALL_CELL) * 65536 + Math.floor(z / WALL_CELL))) return false;
+    for (const q of BLOCKERS) { if (y < q.y0 || y > q.y1) continue; const dx = x - q.o[0], dz = z - q.o[2], u = dx * q.along[0] + dz * q.along[2], w = dx * q.across[0] + dz * q.across[2], th = q.wid < 0.2 ? 0.05 : 0; if (u >= 0 && u <= q.len && w >= -th && w <= q.wid + th) return false; } // (a board or the bridge is thin: thickened a step's worth, so no step goes through it)
   }
   return true;
 }
 export const camAt = (cam) => { sync(); const [cp, lat] = TR.camSpot(cam); return wp(cp, lat, cam.y); };
 export const blockersNow = () => { sync(); return BLOCKERS; };
+// whether a billboard would stand between a camera and the road it covers (any lane, anywhere on its stretch)
+function boardInView(bd) {
+  const lat = boardLat(bd), h = TR.at(bd.p).h, f = fwdOf(h), o = wp(bd.p - 1.3, lat), n = rightOf(h);
+  const hits = (a, b) => { const len = Math.hypot(b[0] - a[0], b[2] - a[2]), k = Math.max(2, Math.ceil(len / 0.04)); for (let i = 1; i < k; i++) { const t2 = i / k, y = a[1] + (b[1] - a[1]) * t2; if (y < 0.36 || y > 0.99) continue; const dx = a[0] + (b[0] - a[0]) * t2 - o[0], dz = a[2] + (b[2] - a[2]) * t2 - o[2], u = dx * f[0] + dz * f[2], w = dx * n[0] + dz * n[2]; if (u >= 0 && u <= 2.6 && Math.abs(w) < 0.06) return true; } return false; };
+  for (const cam of TR.CAMERAS) { if (cam.id === 'pits') continue; const [cp, cl] = TR.camSpot(cam), at = wp(cp, cl, cam.y), [a, b] = cam.cover, len = TR.wrap(b - a) || TR.LAP; if (Math.hypot(at[0] - o[0], at[2] - o[2]) > len + 30) continue;
+    for (let k = 0; k <= len; k += 1) for (const l of [2, TR.MID_LANE, 6]) if (hits(at, wp(a + k, TR.laneLat(l), 0.12))) return true; }
+  return false;
+}
+// whether a spot is inside a blocker, or inside a stand as it is drawn (a run round a bend, no gaps between its strips)
+export function camInside(q, pad = 0) {
+  sync(); if (BLOCKERS.some((b) => { const dx = q[0] - b.o[0], dz = q[2] - b.o[2], u = dx * b.along[0] + dz * b.along[2], w = dx * b.across[0] + dz * b.across[2]; return u >= -pad && u <= b.len + pad && w >= -pad && w <= b.wid + pad && q[1] >= b.y0 - pad && q[1] <= b.y1 + pad; })) return true;
+  for (const st of STANDS) for (let p = st.from; p <= st.to; p += 0.1) { const [r, l] = TR.edges(p), e = (st.side > 0 ? r : l) + st.side * 1.1, a = wp(p, e - st.side * pad), b = wp(p, e + st.side * (st.deep + pad)), dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz), u = ((q[0] - a[0]) * dx + (q[2] - a[2]) * dz) / L, w = Math.abs((q[0] - a[0]) * dz - (q[2] - a[2]) * dx) / L; if (u >= 0 && u <= L && w < 0.08 && q[1] <= st.h + (st.roof ? 0.8 : 0) + pad) return true; }
+  return false;
+}
+export const propsNow = () => { sync(); return { trees: TREES, mesas: MESAS, resort: RESORT, stands: STANDS, plant: THEME().plant }; }; // (what stands round the track, for checking the cameras: tests/fastcar.mjs)
 export { wp };
 
 
@@ -1015,16 +1045,19 @@ function blimpFit(y0, y1) {
     return { lk, b: box(camAt(a, m, lk)) }; };
   // as close as the track's depth allows (its width may run out at the sides, by up to a tenth each)
   const need = (a) => { for (let m = 0.25; m < 3; m += 0.02) { const o = centre(a, m); if (o && o.b && o.b[3] - o.b[2] <= y1 - y0 && o.b[1] - o.b[0] <= SW * 1.2) return { m, lk: o.lk }; } return { m: 3, lk: mid }; };
+  // (by day from the sun's side, the sun at its back: its shadow then falls on the ground in the picture, BLIMP_SHADOW;
+  // by night from wherever shows the track biggest)
+  const night = THEME().night, tries = night ? Array.from({ length: 12 }, (_, k) => (k / 12) * Math.PI * 2) : Array.from({ length: 7 }, (_, k) => SUN_A + (k - 3) * 0.14);
   let best = null;
-  for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, s = [-1, 0, 1].map((v) => need(a + (v * BLIMP_SWING) / 2)), m = Math.max(...s.map((x) => x.m)); if (!best || m < best.m) best = { a, m, s }; }
+  for (const a of tries) { const s = [-1, 0, 1].map((v) => need(a + (v * BLIMP_SWING) / 2)), m = Math.max(...s.map((x) => x.m)); if (!best || m < best.m) best = { a, m, s }; }
   fit = { a: best.a, m: best.m, lks: best.s.map((x) => x.lk), camAt }; BLIMP_FIT.set(key, fit);
   return fit;
 }
 function blimpCam(u, { focus = null, push = 0, y0 = 15, y1 = 108 } = {}) {
   const f = blimpFit(y0, y1), e = u * u * (3 - 2 * u), a = f.a + (e - 0.5) * BLIMP_SWING, m = f.m * (push > 0 ? 1.06 - 0.06 * e : push < 0 ? 1 + 0.15 * e : 1);
   const h = e * 2, [la, lb] = h < 1 ? [f.lks[0], f.lks[1]] : [f.lks[1], f.lks[2]], w = h < 1 ? h : h - 1, lk = [la[0] + (lb[0] - la[0]) * w, 0, la[2] + (lb[2] - la[2]) * w];
-  const c = f.camAt(a, m, lk);
-  return focus ? camera(c.at, [lk[0] * 0.92 + focus[0] * 0.08, 0, lk[2] * 0.92 + focus[2] * 0.08], BLIMP_FOV) : c;
+  const c0 = f.camAt(a, m, lk), c = focus ? camera(c0.at, [lk[0] * 0.92 + focus[0] * 0.08, 0, lk[2] * 0.92 + focus[2] * 0.08], BLIMP_FOV) : c0;
+  c.blimp = { a }; return c; // (the blimp's own shadow is drawn on the ground under it: scene())
 }
 function blimpMark(scr, c, car) {
   const q = onScreen(c, wp(car.p, TR.laneLat(car.lane), 0.1)); if (!q) return;
@@ -1033,9 +1066,23 @@ function blimpMark(scr, c, car) {
 }
 // The track guide's view of one section: from high up beside it (outside a corner, the infield side of a straight),
 // drifting along it; and the section picked out on the road, a run of light dots down the middle moving along it.
+// (by default outside a corner, the right of a straight; else the other side, or higher, whichever sees the most of the
+// section's road clear of the stands, the garages and the bridge: where the track folds back, the next part of the
+// lap and its pits can stand in between)
+const TOUR_SPOT = new Map();
 function sectionCam(sec, u) {
-  const mid = sec.from + sec.len / 2, side = sec.kind === 'straight' ? 1 : sec.dir === 'right' ? -1 : 1, [er, el] = TR.edges(mid), off = (side > 0 ? er : el) + side * (3 + sec.len * 0.18);
-  return camera(wp(mid - sec.len * 0.55 + u * sec.len * 0.3, off, 3.2 + sec.len * 0.2), wp(mid + (u - 0.5) * sec.len * 0.3, 0, 0), 1.15);
+  const mid = sec.from + sec.len / 2, key = `${TR.TRACK.id}:${sec.id}`, [er, el] = TR.edges(mid);
+  const spot = (side, lift) => { const off = (side > 0 ? er : el) + side * (3 + sec.len * 0.18), y = (3.2 + sec.len * 0.2) * lift; return [(v) => wp(mid - sec.len * 0.55 + v * sec.len * 0.3, off, y), (v) => wp(mid + (v - 0.5) * sec.len * 0.3, 0, 0)]; };
+  let pick = TOUR_SPOT.get(key);
+  if (!pick) {
+    const first = sec.kind === 'straight' ? 1 : sec.dir === 'right' ? -1 : 1; let best = -1;
+    for (const [side, lift] of [[first, 1], [-first, 1], [first, 1.5], [-first, 1.5]]) {
+      const [at] = spot(side, lift); let ok = 0, n = 0; for (const v of [0, 0.5, 1]) { const a = at(v); if (inBlocker(a, 0.3)) { n += 9; continue; } for (let k = 0; k <= 8; k++) { n++; if (sightClear(a, wp(sec.from + (sec.len * k) / 8, 0, 0.1))) ok++; } }
+      if (ok / n > best + 0.05) { best = ok / n; pick = [side, lift]; } if (best >= 0.95) break;
+    }
+    TOUR_SPOT.set(key, pick);
+  }
+  const [at, look] = spot(...pick); return camera(at(u), look(u), 1.15);
 }
 function markSection(scr, c, sec, t2) {
   for (let x = sec.from; x <= sec.to; x += 0.35) {
@@ -1053,10 +1100,13 @@ function sectionLine(sec, k, n) {
   return t(sec.kind === 'hard' ? 'tv.fc.tourHard' : 'tv.fc.tourSoft', { name, dir: t(`tv.fc.${sec.dir}`), turn: sec.turn, narrow: narrowC });
 }
 // a wreck: from a crane over the road behind it, looking down the road at it (the field coming by underneath)
+// (never in the bridge or Neon's skybridge: lower or higher, whichever clears it and sees the wreck)
 function wreckCam(car) {
-  const lat = TR.laneLat(car.lane);
-  return camera(wp(car.p - 3.6, lat * 0.35, 1.5), wp(car.p + 0.6, lat * 0.9, 0.1), 0.95);
+  const lat = TR.laneLat(car.lane), look = wp(car.p + 0.6, lat * 0.9, 0.1);
+  const at = [1.5, 1.05, 2.1, 0.8].map((y) => wp(car.p - 3.6, lat * 0.35, y)).find((q) => !inBlocker(q) && sightClear(q, look)) || wp(car.p - 3.6, lat * 0.35, 1.5);
+  return camera(at, look, 0.95);
 }
+const inBlocker = (q, pad = 0.15) => { sync(); return BLOCKERS.some((b) => { const dx = q[0] - b.o[0], dz = q[2] - b.o[2], u = dx * b.along[0] + dz * b.along[2], w = dx * b.across[0] + dz * b.across[2]; return u >= -pad && u <= b.len + pad && w >= -pad && w <= b.wid + pad && q[1] >= b.y0 - pad && q[1] <= b.y1 + pad; }); };
 // the wrecks on the track at beat vb: by car, { w, t (seconds since the crash), slide (seconds it slid), clearIn
 // (seconds till it is gone: towed away) }; none once it has gone
 function wrecksAt(r, vb) {
@@ -1094,7 +1144,21 @@ function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = null, mark
       if (v2[2] > 0.15 && v2[2] < FAR) pp.add(v2[2] - (working ? 0.3 : -0.2), () => crew(scr, c, at2, bh, sec, DRIVERS[car.dr ?? car.i]?.animal, bx));
     }
   }
-  pp.flush(); nightfall(scr);
+  pp.flush(); if (c.blimp) blimpShadow(scr, c); nightfall(scr);
+}
+// The blimp's shadow (FB-30), on the ground under it in its own picture: thrown away from the sun as every shadow is
+// (SHADOW_LEN for each unit of height), so with the sun at its back it lies out ahead in the picture, a long hull with
+// its tail fins, lying along the way it is going round; over the road, the stands, the
+// cars and all. None by night.
+const BLIMP_LEN = 18, BLIMP_WID = 4.6; // (bigger than life, so it reads from up there)
+function blimpShadow(scr, c) {
+  if (THEME().night || hour(THEME()).dark > 0.6) return;
+  const k = c.at[1] * SHADOW_LEN, o = [c.at[0] - SUN[0] * k, 0.01, c.at[2] - SUN[2] * k], a = c.blimp.a, f = [-Math.sin(a), 0, Math.cos(a)], r = [Math.cos(a), 0, Math.sin(a)];
+  const at = (u, v) => [o[0] + f[0] * u + r[0] * v, 0.01, o[2] + f[2] * u + r[2] * v], hull = [];
+  for (let i = 0; i < 20; i++) { const t2 = (i / 20) * Math.PI * 2, u = Math.cos(t2) * BLIMP_LEN / 2, w = Math.sin(t2) * (BLIMP_WID / 2) * (Math.cos(t2) < 0 ? 0.85 : 1); hull.push(at(u, w)); } // (the tail a little finer than the nose)
+  const fill = (x, y) => { const v = scr.px[y * scr.w + x]; return v === K || v === S ? K : S; }, fins = [[-BLIMP_LEN * 0.36, 0], [-BLIMP_LEN * 0.52, 1.5], [-BLIMP_LEN * 0.56, 1.5], [-BLIMP_LEN * 0.48, 0]];
+  poly(scr, c, hull, fill); // (one flat tone, the ground's own pattern gone under it: a crisp shape that reads from up there)
+  for (const sd of [1, -1]) poly(scr, c, fins.map(([u, v]) => at(u, v * sd)), fill);
 }
 // ---------- crashes ----------
 // A wreck at a moment: how it lies (yaw against the road, roll, lift off the ground, a wheel gone), from what kind of
@@ -1513,9 +1577,9 @@ export function fastcarChannel(show, field, { replay = false, cards = null, seas
       else if (s >= seg.dur - 6) { const u = (s - (seg.dur - 6)) / 6; c = camera(wp(3.6 - u * 0.6, 0.2, 0.75), wp(mid * 1.6, 0, 0), 0.95); }
       else {
         row = Math.min(11, Math.floor((s - 4) / rowT)); const u = (s - 4 - row * rowT) / rowT, rp = TR.gridSpot(row * 2)[0], drift = u * 0.4;
-        c = [() => camera(wp(rp + 0.3 + drift, gr + 1.7, 0.42), wp(rp, 0, 0.05), 0.8), () => camera(wp(rp + 1.7, 1.5 - drift, 0.36), wp(rp, 0, 0.06), 0.8),
+        c = [() => camera(wp(rp + 0.3 + drift, gr + 0.35, 1.05), wp(rp, 0, 0.05), 0.95), () => camera(wp(rp + 1.7, 1.5 - drift, 0.36), wp(rp, 0, 0.06), 0.8),
           () => camera(wp(rp - 0.9 + drift, 0.3, 2.4), wp(rp + 0.2, 0, 0), 0.9), () => camera(wp(rp - 1.3 + drift, gl - 0.8, 0.9), wp(rp + 0.2, 0, 0.06), 0.8),
-          () => camera(wp(rp + 0.3 - drift, gl - 0.85, 0.42), wp(rp, 0.5, 0.05), 0.8)][row % 5]();
+          () => camera(wp(rp + 0.3 - drift, gl - 0.3, 1.05), wp(rp, 0.5, 0.05), 0.95)][row % 5](); // (alongside from up over the road's edges: the walls and the stands stand just beyond them)
       }
       scene(scr, c, grid, sec, { hype: 0.4 });
       if (row >= 0) { gridCards(scr, row, [drOf(row * 2), drOf(row * 2 + 1)], cards, season); return bug(scr, sec); } // (the row's two drivers and their cards, held for the row, no bar: FB-31)
@@ -1527,7 +1591,7 @@ export function fastcarChannel(show, field, { replay = false, cards = null, seas
       // the build-up: over the whole field from the back to the front, the grandstand behind the cars on the line, then
       // the starter's flag going up
       const s = f.k * seg.dur, shot = s < 5 ? 0 : s < 8.5 ? 1 : 2, hype = 0.5 + f.k * 0.5, u = s / 5;
-      const back = TR.gridSpot(23)[0], c = shot === 0 ? camera(wp(back - 2 + u * (2 - back), 0.4, 2.6), wp(back + 2 + u * (2 - back), 0, 0), 1.1) : shot === 1 ? camera(wp(7, 4.5, 3.6), wp(back / 2, -0.5, 0), 1.1) : camera(wp(1.6, 2.9, 0.55), wp(-0.6, 0, 0.12), 0.75);
+      const back = TR.gridSpot(23)[0], c = shot === 0 ? camera(wp(back - 2 + u * (2 - back), 0.4, 2.6), wp(back + 2 + u * (2 - back), 0, 0), 1.1) : shot === 1 ? camera(wp(7, 0.6, 4.4), wp(back / 2, -0.2, 0), 1.1) : camera(wp(1.6, 2.9, 0.55), wp(-0.6, 0, 0.12), 0.75);
       scene(scr, c, grid, sec, { hype, flag: shot === 2 ? 'green' : null });
       bar(scr, t('tv.fc.laps', { n: r.laps }).toUpperCase(), '', '', shot === 0 ? eventTitle() : (shot === 2 ? t('tv.fc.engines') : t('tv.fc.build')).toUpperCase(), shot === 2 ? W : E);
       return bug(scr, sec);
@@ -1650,4 +1714,4 @@ export function qualiChannel(show) {
   ch.overlay = (scr, b) => { TR.useTrack(show.track); qualiOverlay(scr, show, b, b, true); };
   return ch;
 }
-export { scene, staticCam, chaseCam, sideCam, blimpCam };
+export { scene, staticCam, chaseCam, sideCam, blimpCam, wreckCam, pitCam, sectionCam, placeCar };

@@ -8,7 +8,7 @@ import { DRIVERS, PATTERNS } from '../js/content/drivers.js';
 import { ANIMALS } from '../js/content/packers.js';
 import * as R from '../js/run.js';
 import * as BC from '../js/sport/fastcar-broadcast.js';
-import { fastcarChannel, qualiChannel, sightClear, camAt, wp, lockedCam, blockersNow } from '../js/ui/channels/fastcar.js';
+import { fastcarChannel, qualiChannel, sightClear, camAt, wp, lockedCam, blockersNow, camInside, wreckCam, sectionCam } from '../js/ui/channels/fastcar.js';
 import { onScreen } from '../js/ui/pix3d.js';
 import { screen } from '../js/ui/pix.js';
 const T1 = (() => { K.useTrack(K.CIRCUIT[0]); return K.SECTIONS[1].from; })(); // (where Paradise's Turn 1 starts)
@@ -347,7 +347,7 @@ ok(onPack / all > 0.55, `FB-9 the lead pack by default (${Math.round((100 * onPa
 // FB-7: every camera sees its stretch past the stands, boards and garages; a locked camera's one composition frames it
 for (const cam of K.CAMERAS) { if (cam.id === 'pits') continue;
   const at = camAt(cam), [a, b] = cam.cover, len = K.wrap(b - a) || 100, c = cam.pan ? null : lockedCam(cam.id); let seen = 0, framed = 0, tot = 0;
-  for (let k = 0; k <= len; k += 0.5) { const p = a + k, w = K.sectionAt(p).width; for (const l of [2, Math.ceil(w / 2), w - 1]) { const pt = wp(p, K.laneLat(l), 0.12); tot++; if (sightClear(at, pt)) seen++; const q = c && onScreen(c, pt); if (q && q[0] >= 0 && q[0] < 160 && q[1] >= 0 && q[1] < 108) framed++; } }
+  for (let k = 0; k <= len; k += 0.5) { const p = a + k, w = K.sectionAt(p).width; for (const l of [2, Math.ceil(w / 2), w - 1]) { const pt = wp(p, K.laneLat(l), 0.05); tot++; if (sightClear(at, pt)) seen++; const q = c && onScreen(c, pt); if (q && q[0] >= 0 && q[0] < 160 && q[1] >= 0 && q[1] < 108) framed++; } }
   ok(seen / tot >= (cam.pan ? 0.98 : 0.85), `FB-7 camera ${cam.id} unobstructed (${Math.round((100 * seen) / tot)}%)`);
   if (c) ok(framed / tot >= 0.8, `FB-7 locked camera ${cam.id} frames its stretch (${Math.round((100 * framed) / tot)}%)`);
 }
@@ -430,11 +430,15 @@ for (const id of K.CIRCUIT) {
   // its cameras: each sees its stretch, the locked ones framing it; the director mostly on them
   for (const cam of K.CAMERAS) { if (cam.id === 'pits') continue;
     const at2 = camAt(cam), [a, b] = cam.cover, len = K.wrap(b - a) || 100, c = cam.pan ? null : lockedCam(cam.id); let seen = 0, framed = 0, tot = 0;
-    for (let k = 0; k <= len; k += 0.5) { const p = a + k, w = K.sectionAt(p).width; for (const l of [2, Math.ceil(w / 2), w - 1]) { const pt = wp(p, K.laneLat(l), 0.12); tot++; if (sightClear(at2, pt)) seen++; const q = c && onScreen(c, pt); if (q && q[0] >= 0 && q[0] < 160 && q[1] >= 0 && q[1] < 108) framed++; } }
-    ok(!blockersNow().some((q) => { const dx = at2[0] - q.o[0], dz = at2[2] - q.o[2], u = dx * q.along[0] + dz * q.along[2], w = dx * q.across[0] + dz * q.across[2]; return u >= 0 && u <= q.len && w >= 0 && w <= q.wid && at2[1] <= q.y1; }), `FB-7 camera ${cam.id} stands clear of the stands and buildings ${tag2}`);
+    for (let k = 0; k <= len; k += 0.5) { const p = a + k, w = K.sectionAt(p).width; for (const l of [2, Math.ceil(w / 2), w - 1]) { const pt = wp(p, K.laneLat(l), 0.05); tot++; if (sightClear(at2, pt)) seen++; const q = c && onScreen(c, pt); if (q && q[0] >= 0 && q[0] < 160 && q[1] >= 0 && q[1] < 108) framed++; } }
+    ok(!camInside(at2, 0.2), `FB-7 camera ${cam.id} stands clear of the stands and buildings ${tag2}`);
     ok(seen / tot >= 0.85 && (!c || framed / tot >= 0.8), `FB-7 camera ${cam.id} sees and frames its stretch (${Math.round((100 * seen) / tot)}%, ${Math.round((100 * framed) / tot)}%) ${tag2}`);
   }
-  { let cov = 0; for (let p = 0; p < 100; p += 0.5) if (K.CAMERAS.some((cm) => cm.id !== 'pits' && K.camCovers(cm, p))) cov++; ok(cov === 200, `FB-7 the cameras cover the whole lap ${tag2}`); }
+  { let cov = 0; for (let p = 0; p < K.LAP; p += 0.5) if (K.CAMERAS.some((cm) => cm.id !== 'pits' && K.camCovers(cm, p))) cov++; ok(cov === K.LAP * 2, `FB-7 the cameras cover the whole lap ${tag2}`); }
+  // the cameras that go where the car is (the wreck's crane, the track guide's) never stand inside the stands, the
+  // bridge or the skybridge, and the guide sees its section
+  { let bad = 0; for (let p = 0; p < K.LAP; p += 0.5) if (camInside(wreckCam({ p, lane: 4 }).at)) bad++; ok(bad === 0, `FB-7 the wreck's crane never stands in anything (${bad}) ${tag2}`);
+    for (const x of K.SECTIONS) { let seen = 0, n = 0; for (const u of [0, 0.5, 1]) { const c = sectionCam(x, u); ok(!camInside(c.at), `FB-30 the guide's camera on ${x.id} stands clear ${tag2}`); for (let k = 0; k <= 8; k++) { n++; if (sightClear(c.at, wp(x.from + (x.len * k) / 8, 0, 0.1))) seen++; } } ok(seen / n >= 0.75, `FB-30 the guide sees ${x.id} (${Math.round((100 * seen) / n)}%) ${tag2}`); } }
   const sh2 = BC.raceShow({ simSeed: 9000 + id.length, track: id, favour: null, immune: [], aggr: null }); let st2 = 0, all3 = 0; for (const x of sh2.shots) { if (x.cam === 'ad') continue; all3 += x.t1 - x.t0; if (K.CAMERAS.some((c) => c.id === x.cam)) st2 += x.t1 - x.t0; }
   deskCuts += cutAway(sh2.shots);
   ok(sh2.track === id && st2 / all3 > 0.7, `FB-9 mostly static cameras (${Math.round((100 * st2) / all3)}%) ${tag2}`);
