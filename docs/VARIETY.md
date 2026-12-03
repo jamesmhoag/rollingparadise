@@ -14,8 +14,9 @@ sets, their edges, backgrounds, weather and lighting):
    cases, and never snapping between them.
 
 The balls are changed most: one model of a real ball (pace, spin, bounce, roll, skid) shared by every sport. **That
-model may change results** (where a ground ball stops, which way a rebound goes, a ball deflected off a post), so each
-sport it touches is run through its balance report before and after, and tuned back to its headline numbers.
+model may change individual plays** (where a ground ball stops, which way a rebound goes, a ball deflected off a post),
+**but not the averages the Book prices on**: each sport it touches is run through its balance report before and after,
+and tuned back so its goals, runs, points and rebounds a match are where they were (BP-4).
 
 Same checks as the other docs: **Auto** (`npm test`), **Report** (the sport's balance report), **Lab** (`tv.html`, the
 sport's match and studio), **Game** (in the Sports Book). Same TV, same 160×120 picture, same six tones, same CRT. Same
@@ -83,7 +84,7 @@ picture.
 | BP-1 | **One ball.** A ball is a state (where, how fast each way, its spin) moved in small fixed steps under gravity, air drag and its spin (curl on a struck ball, dip from topspin, float from backspin, the knuckle's wobble). Deterministic: the same start, the same flight. Each sport's ball has its own size, weight, bounce and grip. | Auto |
 | BP-2 | **It bounces as a ball does.** Off a surface it keeps a share of its pace down (its bounce) and along (its grip), its spin trading with its pace: topspin skids on and kicks forward, backspin checks and sits up, a sidespun ball kicks sideways. Each hop shorter and lower than the last, then a skid, then a roll that slows to a stop, by the surface. | Auto · Lab |
 | BP-3 | **Surfaces of their own.** Grass (dry, wet, long, worn), dirt, the kickball infield, hardwood, the rim, the backboard, the posts and bar, the net, a wall or board, the mat, a body (a shin, a chest, a hand). Each with its bounce, grip and roll; a wet surface slicker. | Auto |
-| BP-4 | **The plays use it** (results may change): where a ground ball in Kickball hops and stops (and so how hard it is to field), a Globall ball's bounce in front of a keeper, a skidding pass on a wet pitch, a shot off the post going in or out, a deflection off a body, which way and how far a DribbleHoops miss comes off the rim or glass (and so who gets the rebound). Each sport's report run before and after; tuned back so the headline numbers (goals, runs, points, rebounds a match) stay within 5% unless the doc of that sport says otherwise. | Report |
+| BP-4 | **The plays use it** (results may change): where a ground ball in Kickball hops and stops (and so how hard it is to field), a Globall ball's bounce in front of a keeper, a skidding pass on a wet pitch, a shot off the post going in or out, a deflection off a body, which way and how far a DribbleHoops miss comes off the rim or glass (and so who gets the rebound). Each sport's report run before and after; tuned back so the averages the Book prices on (goals, runs, points, rebounds a match, and each side's chance of winning) are unchanged, within the report's own noise. | Report |
 | BP-5 | **Seen spinning and moving.** A ball's panels turn with its spin; a hard-struck ball leaves a trail by its pace; it squashes a pixel on a hard hit or a hard bounce; its shadow is under it from the venue's own light (ST-3), smaller and paler the higher it is. | Lab |
 | BP-6 | **Goals and nets take the ball where it hits.** A net bulges round the point the ball enters, by its pace, and sways back; a ball in the side netting ripples the side; a post or bar rattles and rings when struck; the hoop's net swishes clean, kicks on a rim-in, jumps on a bank; the rim shakes and the backboard shudders on a dunk or a hang. | Lab |
 | BP-7 | **Props respond.** Kicked into, hit, slid into, leant on or knocked over, every prop moves as its weight has it and settles: a corner flag, an ad board, a base shifted by a slide, a bottle knocked off a step, a chair, a towel thrown, a robe dropped, a rope sagging, a cone, debris on a track, the rail. | Lab |
@@ -94,7 +95,7 @@ picture.
 | ID | Requirement | Check |
 | --- | --- | --- |
 | ST-1 | **Each match its own venue on the day.** From the match's seed and its billing: how full the house is (a big match full, a dead rubber patchy, empty seats in blocks), who is in it (the home share, a travelling end), the banners, signs and boards up, the dressing of the set (Packing's lights and drapes, a ground's boards and flags), within the venue's own design so it is still recognisably the place. | Auto (spread) · Lab |
-| ST-2 | **A time of day and weather.** Every outdoor match has a time (afternoon, late afternoon, dusk, night under floodlights) and weather (clear, overcast, windy, rain, now and then fog or snow), from the seed and the season; indoor ones their lighting state. Weather is seen (rain streaks and splashes, puddles, a wet sheen, flags and nets in the wind, breath in the cold) and felt by the ball (BP-3: wet surfaces skid, wind moves a high ball), and so may change results: in the reports. | Report · Lab |
+| ST-2 | **A time of day and weather, for the look.** The outdoor sports (Globall, Kickball; Beast Racing and FastCar on top of their going and their day and night) have a time (afternoon, late afternoon, dusk, night under floodlights) and weather (clear, overcast, windy, rain, now and then fog), from the seed and the season; the indoor ones (Prize Packing, DribbleHoops) their lighting state instead (ST-4). Weather is seen (rain streaks and splashes, puddles, a wet sheen, flags and nets in the wind, breath in the cold) but **does not change results**: the ball plays the same, and the Book's prices need not know it. Beast Racing's going is the exception, as it already is. | Auto (results the same in any weather) · Lab |
 | ST-3 | **Light from somewhere.** Each venue's lights have places: the sun's direction and height, floodlight towers, the roof lights. Shadows fall from them (long at dusk, several faint ones under floodlights), the side of a body facing the light is a tone up, a figure crossing into shade drops a tone (as FastCar's cars do). | Lab |
 | ST-4 | **Light that changes with the show.** Lights down and spots on for an entrance, flashes from the stands on a big moment (one, then many), the scoreboard's glow, the lights coming up for the result; at a night match the floodlights' haze; through a long match the day moving on. | Lab |
 | ST-5 | **The crowd as people.** A crowd is many people, each with a manner (VA-3) and a kind (a superfan, a family, a kid on shoulders, someone on the phone, eating, asleep, a flag waver, the other side's fans), each with idles of their own and reactions graded by the moment. A reaction spreads from where it happens outward, with lags, not the whole stand at once; the other side's fans react the other way; now and then a wave goes round. | Auto (no row in step) · Lab |
@@ -122,7 +123,7 @@ picture.
 | VP-5 | **The packers' own business.** Between rounds: sat in the corner with a towel, a drink, a corner man talking at them; the robe off and on; an entrance of the packer's own (a walk, a strut, a dance, a stare-down, a slap of the chest), picked by their manner. | Lab |
 | VP-6 | **The hall per bout.** The venue on the day (ST-1): the size of the house by the card, the light rig's colour pattern and drapes per event, spots on the aisle for the entrances (ST-4), flashes on a slam, the house lights up for the result. | Lab |
 | VP-7 | **The referee and the room.** The referee with a bank of positions and signals (EX-1), the corner men (EX-2), the ring announcer for the entrances and the result (EX-3), photographers along the platform, the front rows reacting by side (ST-5). | Lab |
-| VP-8 | **Strikes, if Packing has them** (to confirm, below): the boxing and MMA styles as packers' styles, with jabs, crosses, hooks, uppercuts, body shots, kicks and knees, slipped, blocked and taken, built on the same pair poses (AN-30). | Report · Lab |
+| VP-8 | **Borrowed from the other combat sports, for the moments around the wrestling.** The sport stays Olympic-style wrestling with some showmanship, no strikes; the others are reference for like moments. From **boxing**: the pre-bout (the stare-down in the middle, the referee's instructions, the touch of hands), between rounds (the stool, the corner man's towel, water and words, the cut man's business, up off the stool at the call), and the end (the wait for the decision, the hands raised, the embrace or the turned back, the loser's corner). From **MMA**: the tap (two or three quick taps on the mat or the body, the referee diving in to break it, the release), and the slams' weight and impact. From **entertainment wrestling**: the showmanship (playing to the crowd, the pose, the taunt, the delayed suplex held up for the crowd, the big entrance), kept within what a real hold allows. | Lab |
 
 ## Stage G — Globall
 
@@ -182,15 +183,10 @@ picture.
 
 ## Interpretations to confirm
 
-1. **Strikes in Packing** (VP-8). Packing today is grappling only (the holds of PACKING-STATES); boxing and MMA are not in
-   the rules. Read here as: a packer's style changes how their grappling looks, and strikes are a separate, bigger change
-   to the sport's rules, to be its own doc. Say if strikes should come in with this pass.
-2. **How far results may move** (BP-4, ST-2). Read as: the ball model and the weather may change individual plays, and
-   each sport is tuned back so its headline numbers stay within 5%. Say if a sport should be allowed to change more (more
-   rebounds off long misses, more goals in the rain).
-3. **Weather in the odds.** If rain makes a pitch play differently, should the Book's prices know (the weather shown
-   before the bet), or is it hidden until the match?
-4. **Five ways a move** (VA-1): a floor, with more for the moves seen most (the run, a pass, a shot, hand fighting).
-5. **A manner per actor** (VA-3) from their numbers where there are some (speed, power, hops) and the seed for the rest;
+Settled (December 2026): Packing stays Olympic-style wrestling with showmanship, the other combat sports only reference
+for like moments (VP-8); the ball model changes plays but not the averages (BP-4); weather is for the look only (ST-2).
+
+1. **Five ways a move** (VA-1): a floor, with more for the moves seen most (the run, a pass, a shot, hand fighting).
+2. **A manner per actor** (VA-3) from their numbers where there are some (speed, power, hops) and the seed for the rest;
    kept across matches, so a favourite player moves the same way every time.
-6. **Crowds as people** (ST-5) stay heads and shoulders at the far cameras, with their kinds shown at the near ones.
+3. **Crowds as people** (ST-5) stay heads and shoulders at the far cameras, with their kinds shown at the near ones.
