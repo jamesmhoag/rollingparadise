@@ -38,6 +38,10 @@ const P = {
   chestC: pose('0,-19 0,-16 0,-9 2,-14 4,-15 2,-14 4,-15 1,-5 1,0 -1,-5 -1,0'), // (FT-2, FT-5) a liner taken at the chest
   basket: pose('1,-17 1,-14 0,-8 2,-11 4,-10 2,-11 4,-10 1,-4 2,0 -2,-4 -2,0'), // … a short one taken low, at the waist, knees bent
   toss: pose('1,-19 1,-16 0,-9 -2,-13 -4,-15 4,-15 8,-13 1,-5 2,0 -1,-5 -3,0'), // a throw let go
+  // (FT-7 a throw by how far: a short one flipped sidearm from low, a long one from deep stepped into on a crow hop, the
+  // body thrown after it, the arm out at full stretch)
+  flip: pose('1,-17 1,-14 0,-8 -2,-11 -2,-8 4,-11 8,-10 2,-4 3,0 -2,-4 -3,0'),
+  heave: pose('3,-18 2,-15 0,-9 -2,-13 -5,-13 5,-14 9,-13 3,-5 6,0 -2,-5 -5,-1'),
   // a slide, feet first (from reference): dropped into, on the backside, the figure four (the lead leg straight along the
   // dirt for the base, its foot up; the other folded under its knee), the trunk upright leaning back a little, both hands
   // up in front off the dirt
@@ -503,7 +507,9 @@ function field3(scr, b, sec, sd, cast, A, ball, p) {
     // (FT-2, VK-2 a fielder taking the ball close by, a grounder or a throw coming in: the hands where the ball is, down in
     // the dirt for one rolling, at the waist or the chest for one on the hop, up for one bounding high)
     const near = team >= 0 && team !== b.kt && a.id >= 0 && (a.key === 'lunge' || a.key === 'jump') && Math.hypot(ball[0] - x, ball[1] - a.y) < 6, h = clamp((ball[2] - 1.3) / 5, 0, 1);
-    const pose = near ? byHeight(P.scoop, P.chestC, P.mitt, h) : a.key === 'point' ? P.toss : a.key === 'hook' ? P.hook : a.key === 'reach' ? P.headfirst : a.key === 'jump' && a.id >= 0 && team !== b.kt ? P.mitt : verbPose(a.key, sec, a.id + team * 9 + 20);
+    // (FT-7 the throw by its length: the throw that starts nearest them)
+    const thr = a.key === 'point' ? p.back?.filter((g) => g.kind === 'throw').sort((g1, g2) => Math.hypot(g1.a[0] - x, g1.a[1] - a.y) - Math.hypot(g2.a[0] - x, g2.a[1] - a.y))[0] : null, tf = thr ? clamp((Math.hypot(thr.b[0] - thr.a[0], thr.b[1] - thr.a[1]) - 25) / 110, 0, 1) : 0.5;
+    const pose = near ? byHeight(P.scoop, P.chestC, P.mitt, h) : a.key === 'point' ? byHeight(P.flip, P.toss, P.heave, tf) : a.key === 'hook' ? P.hook : a.key === 'reach' ? P.headfirst : a.key === 'jump' && a.id >= 0 && team !== b.kt ? P.mitt : verbPose(a.key, sec, a.id + team * 9 + 20);
     list.add(s[2], () => stood(scr, c, x, z, go, FT, pose, who.look, { animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball }));
   }
   // ST-6 the edges alive: a ball kid down in foul ground off each line, crouched, up on their feet as the ball comes their

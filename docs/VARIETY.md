@@ -338,3 +338,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
 - **Distance decides the effort** (FT-7), DribbleHoops' passes (`move(B, 'pass', { far })`, from the pass's length): a
   short one flicked off the chest with no step; a long one wound back, stepped into, the body through it and the arms out
   to full stretch, held longer after. The ball leaves the hands at the same moment, so the timing is unchanged.
+  Kickball's throws in the replay cameras likewise (VK-3): by the length of the throw the fielder is letting go, a short
+  one flipped sidearm from low, a long one from deep stepped into on a crow hop, the body after it.
