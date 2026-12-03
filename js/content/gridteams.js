@@ -10,7 +10,7 @@
 // The way it plays (GT-2): run (0 … 1: how much it runs against passing), aggr (0 … 1: fourth downs and two-point tries),
 // blitz (0 … 1: how often its defence sends an extra man).
 // A player: { name (10 letters at most), num, animal, pos, and 0 … 1 each: spd, str, agi, hands, blk, rush, cov, tkl,
-// arm, acc, leg, aim, disc, stam, tec (technique: GM-1) }. The squad is in this order: OFFENCE, then DEFENCE, then K and P.
+// arm, acc, leg, aim, disc, stam, tec (technique: GM-1), and ty: his ten matchup types (TYPES) }. The squad is in this order: OFFENCE, then DEFENCE, then K and P.
 import { ANIMALS } from './packers.js';
 import { frac, r2 } from './hoopteams.js';
 
@@ -55,11 +55,41 @@ const NAMES = [
   'Captain Trucker Bullet Slip Wisp Steer Rampart Tile Ratchet Rafter Levee Cyclone Monolith Bulky Plunder Vise Stalker Flit Shadower Signal Warden Gale Blast Sail',
 ];
 const KEYS = Object.keys(SHAPE.QB);
+// The matchup types (GM-1): what a player is in each kind of meeting, made of his numbers and how much his position
+// trains it. The offence's: ball carrying, passing, route running, pass protection, run blocking; the defence's:
+// tackling, pass rushing, route covering, pushing the pocket, getting off blocks. Anyone can be in any of them (a
+// lineman can carry a fumble, a corner can block on a return, a kicker can tackle, badly); the side's own are better
+// at its own. The kicks are the same: a return is ball carrying, its blocks run blocking, the cover tackling and
+// getting off blocks.
+export const TYPES = ['carry', 'pass', 'route', 'protect', 'runblock', 'tackle', 'rush', 'cover', 'pocket', 'shed'];
+const GROUP = (pos) => (pos === 'QB' ? 'qb' : ['RB', 'WR', 'TE'].includes(pos) ? pos.toLowerCase() : ['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 'ol' : ['DE', 'DT'].includes(pos) ? 'dl' : ['OLB', 'MLB'].includes(pos) ? 'lb' : ['CB', 'FS', 'SS'].includes(pos) ? 'db' : 'k');
+// (how much each group is trained in each type: 1 its own trade, less the further from it)
+const TRAIN = {
+  carry: { qb: 0.85, rb: 1, wr: 1, te: 0.95, ol: 0.55, dl: 0.6, lb: 0.75, db: 0.85, k: 0.45 },
+  pass: { qb: 1, rb: 0.35, wr: 0.35, te: 0.3, ol: 0.2, dl: 0.2, lb: 0.2, db: 0.25, k: 0.4 },
+  route: { qb: 0.5, rb: 0.9, wr: 1, te: 0.95, ol: 0.3, dl: 0.3, lb: 0.5, db: 0.7, k: 0.3 },
+  protect: { qb: 0.4, rb: 0.8, wr: 0.55, te: 0.9, ol: 1, dl: 0.6, lb: 0.6, db: 0.5, k: 0.3 },
+  runblock: { qb: 0.4, rb: 0.75, wr: 0.75, te: 0.95, ol: 1, dl: 0.65, lb: 0.7, db: 0.65, k: 0.3 },
+  tackle: { qb: 0.45, rb: 0.6, wr: 0.6, te: 0.65, ol: 0.6, dl: 1, lb: 1, db: 1, k: 0.4 },
+  rush: { qb: 0.3, rb: 0.5, wr: 0.4, te: 0.55, ol: 0.55, dl: 1, lb: 0.9, db: 0.7, k: 0.3 },
+  cover: { qb: 0.3, rb: 0.5, wr: 0.7, te: 0.5, ol: 0.25, dl: 0.4, lb: 0.85, db: 1, k: 0.3 },
+  pocket: { qb: 0.3, rb: 0.45, wr: 0.35, te: 0.55, ol: 0.6, dl: 1, lb: 0.8, db: 0.5, k: 0.3 },
+  shed: { qb: 0.4, rb: 0.6, wr: 0.6, te: 0.7, ol: 0.6, dl: 1, lb: 0.95, db: 0.85, k: 0.4 },
+};
+const MAKE = {
+  carry: (p) => 0.3 * p.agi + 0.25 * p.spd + 0.2 * p.str + 0.25 * p.hands, pass: (p) => 0.45 * p.acc + 0.35 * p.arm + 0.2 * p.tec,
+  route: (p) => 0.3 * p.hands + 0.25 * p.agi + 0.2 * p.spd + 0.25 * p.tec, protect: (p) => 0.6 * p.blk + 0.2 * p.str + 0.2 * p.tec,
+  runblock: (p) => 0.6 * p.blk + 0.3 * p.str + 0.1 * p.agi, tackle: (p) => 0.7 * p.tkl + 0.15 * p.str + 0.15 * p.tec,
+  rush: (p) => 0.6 * p.rush + 0.25 * p.spd + 0.15 * p.agi, cover: (p) => 0.7 * p.cov + 0.15 * p.spd + 0.15 * p.agi,
+  pocket: (p) => 0.55 * p.rush + 0.45 * p.str, shed: (p) => 0.45 * p.rush + 0.25 * p.str + 0.3 * p.tec,
+};
+// (a player's ten, made once: his numbers worked up by his position's training, scaled so his own trade sits near his best numbers)
+const typesOf = (p) => { const g = GROUP(p.pos), o = {}; for (const ty of TYPES) o[ty] = r2(Math.min(1, MAKE[ty](p) * TRAIN[ty][g] * 1.15)); return o; };
 const team = (k, name, code, stadium, shirt, pattern, mascot, w, l, gf, ga, form, run, aggr, blitz) => {
   const squad = NAMES[k].split(' ').map((n, i) => {
     const pos = SQUAD[i], S = shapeOf(pos), p = { name: n.slice(0, 10), num: NUMS[i], animal: ANIMALS[(k * 5 + i * 7 + 3) % ANIMALS.length], pos };
     KEYS.forEach((key, n2) => { p[key] = r2(S[key] + (frac(k * 31 + i * 13 + n2 * 3) - 0.5) * 0.2); });
-    return p;
+    p.ty = typesOf(p); return p;
   });
   const coach = (n) => ANIMALS[(k * 7 + n * 5 + 1) % ANIMALS.length];
   return { name, code, stadium, kit: { shirt, pattern }, mascot, w, l, gf, ga, form, squad, bench: benchOf(k), coach: coach(0), oc: coach(1), dc: coach(2), run, aggr, blitz };
@@ -72,7 +102,7 @@ export const BENCH_FOR = SQUAD.map((pos) => (pos === 'QB' ? 0 : pos === 'RB' ? 1
 const PRE = ['Bram', 'Cole', 'Dax', 'Fen', 'Gus', 'Hux', 'Ike', 'Jax', 'Kip', 'Lux', 'Moe', 'Nix'], SUF = ['ley', 'ton', 'ard', 'ick', 'er', 'son'];
 const STAND_IN = { QB: 'QB', RB: 'RB', WR: 'WR', OL: 'LG', DL: 'DT', DB: 'CB' };
 const benchOf = (k) => BENCH.map((g, j) => { const pos = STAND_IN[g], S = shapeOf(pos), p = { name: PRE[(k * 5 + j * 7) % 12] + SUF[(k + j) % 6], num: [7, 35, 84, 68, 98, 26][j], animal: ANIMALS[(k * 3 + j * 5 + 7) % ANIMALS.length], pos, bench: g };
-  KEYS.forEach((key, n2) => { p[key] = r2((S[key] + (frac(k * 37 + j * 11 + n2 * 5) - 0.5) * 0.2) * 0.9); }); return p; });
+  KEYS.forEach((key, n2) => { p[key] = r2((S[key] + (frac(k * 37 + j * 11 + n2 * 5) - 0.5) * 0.2) * 0.9); }); p.ty = typesOf(p); return p; });
 // (the season before the House: seventeen games a team)
 export const GRID = [
   team(0, 'Paradise Bears', 'PAR', 'Royal Paradise Field', 'dark', 'plain', 'bear', 11, 6, 402, 341, 1, 0.5, 0.55, 0.35),

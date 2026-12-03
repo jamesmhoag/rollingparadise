@@ -128,18 +128,21 @@ animals), a way of playing, a squad, and a record from before the House started 
 ## Stage 23 — The play, played: matchups
 
 Every snap is played out on the field, not drawn: twenty-two players, each with a job, moving every tenth of a second,
-and every meeting of two of them settled by a **matchup**. The yards, the sacks, the picks and the tackles are what the
+and every meeting of them settled by a **matchup**. There is one kind of matchup, not one for the line, one for the
+backfield and one for the secondary: whoever meets, and however many of them, it is resolved the same way, and what
+makes it different is the context: which of the ten matchup types each man brings to it, how many are on each side,
+where on the field it is and what a win means there. The yards, the sacks, the picks and the tackles are what the
 matchups make, and the picture shows the players where the play put them (`js/sport/gridsim.js`).
 
 ### The matchup
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| GM-1 | **Four moves**: **power**, **speed**, **agility** and **technique**. Every player has a number for each (power from his strength, speed, agility, and a new **technique**), and a skill for each kind of matchup (blocking, rushing, coverage, tackling, routes, carrying, passing). The skill multiplies the four in that kind of matchup, so **the offence is better at the offence's things** (running past, routes, passing, protection) and **the defence at the defence's** (tackling, coverage, collapsing the pocket, getting off blocks). Kickers and punters have the four like anyone but none of the skills: they tackle, and run, poorly. | Auto |
-| GM-2 | **A step** is played as Prize Packing's shoot is (Stage 2): the **aggressor picks a move** and the **reader guesses** it at once. Each picks by their own numbers (a man with no power seldom tries power; a reader guesses toward what the aggressor is good at, his technique sharpening the guess). **Read wrong**: the move goes through **only if the aggressor's number in it beats the reader's** (by a roll weighted to the gap): a step won; else nothing gained. **Read right**: the reader **holds** (the step is lost to the aggressor), or now and then **reverses**: breaks out through the **opposite** move (power and agility, speed and technique are opposites) and wins the matchup outright. The size of a win follows the gap in the numbers. | Auto |
-| GM-3 | **Steps to win** by kind (tuner): the **line** (an offensive against a defensive lineman) 2 to 3; a **block at the second level** 2; the **runner and a tackler** 1, and a second if he is **wrapped up**; a **route** one at the release and one at the break; the **rush on the quarterback** 1; the **catch point** 1. A matchup that runs out of steps with neither winning is a **stalemate** (a block held; a route covered). Each step takes about half a second, so it can be seen. | Auto |
-| GM-4 | **Who is the aggressor**: on a **run** the blockers (the offence's line, a lead blocker, a receiver blocking downfield); on a **pass** the rushers (the defence's line, a blitzer) against the protection; a **receiver** against his cover; **a tackler** against the runner; the **rusher** against the quarterback; the **defender at the catch point** against the receiver. | Auto |
-| GM-5 | **Doubles**: two blockers on one man (or two in coverage on one receiver). Each of the two reads; the one man wins only if both read **the same** move and he chose **its opposite**: then he reverses through both, a star for a play. | Auto · Report |
+| GM-1 | **Four moves**: **power**, **speed**, **agility** and **technique**; every player has a number for each. And every player has a number in each of the ten **matchup types**: the offence's **ball carrying**, **passing**, **route running**, **pass protection** and **run blocking**; the defence's **tackling**, **pass rushing**, **route covering**, **pushing the pocket** and **getting off blocks**. A type is made of his numbers and how much his position trains it, so **the offence is better at the offence's types and the defence at the defence's**, and anyone can be in any of them (a lineman carrying a fumble, a corner blocking on a return, a kicker tackling, badly). In a matchup a man's number for a move is the move's number times his number in the type he brings to it. | Auto |
+| GM-2 | **A step** is played as Prize Packing's shoot is (Stage 2): the **aggressors pick a move** and the **readers guess** it at once. Each picks by their own numbers (a man with no power seldom tries power; a reader guesses toward what the aggressor is good at, his technique sharpening the guess). **Read wrong**: the move goes through **only if the aggressors' number in it beats the readers'** (by a roll weighted to the gap): a step won; else nothing gained. **Read right**: the readers **hold** (the step is lost to the aggressors), or, one on one, now and then **reverse**: break out through the **opposite** move (power and agility, speed and technique are opposites) and win it outright. The size of a win follows the gap in the numbers. | Auto |
+| GM-3 | **Steps to win** come from the context (tuner): what the matchup is about and where it is. A rusher needs as many as the yards between him and the passer's spot (a deep drop gives the protection longer); a run block, a block downfield, a tackle (one, and a second if he is **wrapped up**), a route's release and break, the catch point each their own. **Each man more on the readers' side is a step more** for the aggressors, each man more on theirs a step fewer. A matchup that runs out of steps with neither winning is a **stalemate** (a block held; a route covered). Each step takes about half a second, so it can be seen. | Auto |
+| GM-4 | **Who is the aggressor**, by the situation: on a **run** the blockers; on a **pass** the rushers against the protection; a **receiver** against his cover; **the tacklers** against the ball carrier; the **rushers** against the quarterback; the **defender at the catch point** against the receiver; on a **return** the same as a run. | Auto |
+| GM-5 | **Numbers**: a matchup can be one on one, two on one, or more (a double team, a gang tackle, two rushers on the quarterback). A man joins a matchup going on near him on the side his job puts him (a blocker helping, a pursuer arriving at a wrapped-up runner, a second rusher getting home) and leaves it when his job moves on (the second man of a combo block climbing to a backer). Each step everyone picks or reads: a side's number in the move is its best man's and a part of each other's. **The one against the many**: if all of the many took the same move and the one took its opposite, he goes through them all, a star for a play. | Auto · Report |
 
 ### Who meets whom
 
@@ -168,7 +171,8 @@ matchups make, and the picture shows the players where the play put them (`js/sp
 
 ### The plays
 
-Every team can run every play (more to come). Each run and each pass concept is a set of jobs for the eleven.
+Every team can run every play (more to come). Each run and each pass concept is a set of jobs for the eleven; the play
+action fake pulls the backers up as a run for a moment.
 
 | Play | What it is |
 | --- | --- |
@@ -187,6 +191,7 @@ Every team can run every play (more to come). Each run and each pass concept is 
 | --- | --- | --- |
 | GM-16 | The offence's call (GR-3) picks one of the plays; the defence's call (GR-4) sets its front and coverage: **stack the box** (eight up, man behind), **zone** (four under, two deep), **man** (man under, one deep), **blitz** (a linebacker or safety rushes; man behind with no help), **prevent** (deep zones). The read table (GR-5) is now what the play's matchups make of the call, not a lean added on. | Auto · Report |
 | GM-17 | **Flags from the matchups** (GR-10): a lineman beaten in a step may **hold** to save it (more for the tired, the frustrated and the undisciplined; seen and called or not); a defender beaten at the catch point may **interfere**; a rusher who wins late on the quarterback may **rough** him; a big hit may take **the face mask**. | Auto · Report |
+| GM-19 | **The kicks are the same** (GR-2, GR-12): a return is played by the same matchups from the catch. The returner's ball carrying against the cover's tackling; the return unit's run blocking against the cover unit getting off blocks. Where everyone is when he catches it follows the kick: a kickoff's by the kickoff rule (the cover at the receiving side's 40, the blockers in the setup zone, nobody moving till it comes down); a punt's with the gunners on him and the rest coming down the field among the blockers. A fumble on a return is a loose ball like any other. | Auto · Report |
 | GM-18 | **The picture plays the play**: every player is drawn where the engine had him, every tenth of a second, in the pose of what he was doing (in his stance, driving, engaged and leaning, beaten and turning, running, cutting, spinning, diving, wrapped, on the ground), so what is seen is what happened. | Auto · Lab |
 
 ## Stage 22 — The broadcast
@@ -255,9 +260,6 @@ percentile about 11; DribbleHoops' 6 and 13). Injuries about 1.6 a game, about o
 The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 74%.
 
 ## Not built yet
-
-- Kicks and their returns (Stage 21) are not yet played by the matchup engine (Stage 23): the returner and the
-  coverage still come from the older runner's rolls. Snaps (runs, passes, screens, scrambles, the try for two) are.
 
 - The players' numbers on the jerseys show on the close cameras only as the name card's number; on the bodies they are
   too small to draw at the main camera's distance (GT-1).

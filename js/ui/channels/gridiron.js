@@ -112,7 +112,7 @@ const at = (team, q, yl, w) => [wx(GI.fieldX(team, q, yl)), wz(w)];
 // toward the goal the offence attacks), w], for the offence (0 … 10, by squad place) and the defence (11 … 21)
 const FORMS = new WeakMap(); // (each play's formation, worked out once)
 export function formation(e) {
-  let f = FORMS.get(e); if (!f) { f = formationOf(e); FORMS.set(e, f); } return f;
+  let f = FORMS.get(e); if (!f) { f = e.tracks ? e.tracks.map((tr) => [tr[0], tr[1]]) : formationOf(e); FORMS.set(e, f); } return f;
 }
 function formationOf(e) {
   const w0 = e.w ?? MID, gun = e.form === 'gun', lane = (dw) => clamp(w0 + dw, 3, WID - 3), d = e.def || 'zone';
@@ -126,62 +126,37 @@ function formationOf(e) {
 // a path [[tt, d, w] …] at time tt → [d, w]
 const along = (path, tt) => { if (!path?.length) return null; if (tt <= path[0][0]) return [path[0][1], path[0][2]]; for (let i = 1; i < path.length; i++) if (tt <= path[i][0]) { const a = path[i - 1], b = path[i], u = (tt - a[0]) / Math.max(1e-6, b[0] - a[0]); return [lerp(a[1], b[1], u), lerp(a[2], b[2], u)]; } const z = path.at(-1); return [z[1], z[2]]; };
 const toward = (p, q, dist) => { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy); return l <= dist || l < 1e-6 ? q.slice() : [p[0] + (dx / l) * dist, p[1] + (dy / l) * dist]; };
-// A snap at tt seconds after it: everyone's [d, w] (offence-relative), each one's pose and the ball ([d, w, height])
-// (ballOnly: just the ball, for where the camera looks)
+// A snap at tt seconds after it (GM-18): the play as the engine played it, every man where he was each tenth of a
+// second (eased between), in the pose his state calls for: set, running, blocking, beaten, wrapped up, down, throwing,
+// catching. → { P (everyone's [d, w], offence-relative), key, ball ([d, w, height]), car, carTeam (0: the offence's
+// man has it, 1: the defence's), up } (ballOnly: just the ball, for where the camera looks)
+// (the engine's record at tt seconds: everyone's [d, w] and the ball's [d, w, height], eased between its tenths; d
+// shifted by d0)
+function sampled(e, tt, d0 = 0, ballOnly = false) {
+  const n = e.ball.length / 3, u = clamp(tt / 0.1, 0, n - 1), i0 = Math.floor(u), i1 = Math.min(n - 1, i0 + 1), f = u - i0, B = e.ball;
+  const ball = [d0 + lerp(B[i0 * 3], B[i1 * 3], f), lerp(B[i0 * 3 + 1], B[i1 * 3 + 1], f), lerp(B[i0 * 3 + 2], B[i1 * 3 + 2], f)];
+  return { n, i0, ball, P: ballOnly ? null : e.tracks.map((tr) => [d0 + lerp(tr[i0 * 2], tr[i1 * 2], f), lerp(tr[i0 * 2 + 1], tr[i1 * 2 + 1], f)]) };
+}
+const KEY_OF = { s: 'set', r: 'run', b: 'push', k: 'lunge', d: 'down', w: 'push', t: 'throw', c: 'catch' };
 function snapScene(e, tt, ballOnly = false) {
-  const F0 = formation(e), P = ballOnly ? [F0[QB].slice(), F0[RB].slice(), ...F0.slice(2)] : F0.map((p) => p.slice()), key = Array(22).fill('set'), hold = [];
-  if (tt <= 0 || !e.res) { for (let i = 0; i < 22; i++) key[i] = i === QB || (i >= 15 && i <= 21) || [WR1, WR2, WR3].includes(i) ? 'set' : 'low'; return { P, key, ball: [-0.3, e.w ?? MID, 0.3], car: -1 }; }
-  const end = e.rt || 2, run = e.kind === 'run', thr = e.thr, car = e.car ?? QB;
-  // the carrier and the quarterback on their paths
-  const qbPath = car === QB || !run ? e.path : [[0, F0[QB][0], F0[QB][1]], [0.6, F0[QB][0] - 1.5, F0[QB][1]], [2, F0[QB][0] - 2, F0[QB][1] + 1]];
-  if (qbPath) P[QB] = along(qbPath, tt);
-  if (run) P[car] = along(e.path, tt);
-  // the receivers' routes: the target's to the catch, the rest out and up the field
-  for (const r of [WR1, WR2, WR3, TE, RB]) {
-    if (ballOnly && r !== thr?.tgt) continue;
-    if (run && r === car) continue;
-    const f = F0[r], arrive = thr ? thr.t + thr.air : 2.4, tgt = thr && thr.tgt === r;
-    if (tgt && thr.to) { const mid = [thr.to[0] * 0.7, f[1] + (thr.to[1] - f[1]) * 0.25], u = tt / arrive; P[r] = u < 0.6 ? [lerp(f[0], mid[0], u / 0.6), lerp(f[1], mid[1], u / 0.6)] : u < 1 ? [lerp(mid[0], thr.to[0], (u - 0.6) / 0.4), lerp(mid[1], thr.to[1], (u - 0.6) / 0.4)] : e.caught && e.rpath ? along(e.rpath, tt) : thr.to.slice(); continue; }
-    if (run && r !== TE) { P[r] = [f[0] + Math.min(tt, 1.6) * 3, f[1]]; continue; }
-    const depth = r === RB ? 3 : r === TE ? 9 : 14 + (r % 3) * 4, cut = hash(e.t * 7 + r) < 0.5 ? -1 : 1;
-    P[r] = tt < 1.4 ? [f[0] + depth * (tt / 1.4), f[1]] : [f[0] + depth + (tt - 1.4) * 2, f[1] + cut * Math.min(8, (tt - 1.4) * 6)];
-  }
-  // the ball
-  let ball;
-  const snapT = 0.25;
-  if (tt < snapT) ball = [lerp(-0.4, P[QB][0], tt / snapT), lerp(e.w ?? MID, P[QB][1], tt / snapT), 0.6];
-  else if (run && tt >= (e.hand ?? 0.7)) ball = [...P[car], 1];
-  else if (!thr || tt < thr.t) ball = [...P[QB], 1.3];
-  else if (tt < thr.t + thr.air) { const u = (tt - thr.t) / thr.air; ball = [lerp(thr.from[0], thr.to[0], u), lerp(thr.from[1], thr.to[1], u), 1.6 + Math.sin(Math.PI * u) * thr.air * 4]; }
-  else if (thr.res === 'catch') { ball = [...(e.rpath ? along(e.rpath, tt) : thr.to), 1]; P[car] = ball.slice(0, 2); }
-  else if (thr.res === 'int' && e.ret) { const r = along(e.ret.path.map(([x, d, w]) => [x, thr.to[0] - d, w]), tt); ball = [...r, 1]; }
-  else { const u = clamp((tt - thr.t - thr.air) / 0.5, 0, 1); ball = [thr.to[0] + u * 1.5, thr.to[1], Math.max(0.15, 1.2 * (1 - u) + Math.abs(Math.sin(u * 6)) * 0.4 * (1 - u))]; }
+  if (!e.tracks) return kneelScene(e, tt, ballOnly);
+  const { n, i0, ball, P } = sampled(e, tt, 0, ballOnly), up = {};
   if (ballOnly) return { ball };
-  const bp = ball.slice(0, 2), catchT = thr ? thr.t + thr.air : 0;
-  // the line: the blocks at the line, a step back for a pass, forward for a run; the defence's front pressing on them
-  for (let i = 6; i <= 10; i++) { P[i] = [F0[i][0] + (run ? Math.min(tt, 1) * 1.5 : -Math.min(tt, 1) * 1.8), F0[i][1]]; key[i] = 'push'; }
-  for (let i = 11; i <= 14; i++) { const blk = P[6 + (i - 11) + (i > 12 ? 1 : 0)]; P[i] = tt < 1.2 ? [lerp(F0[i][0], blk[0] + 0.9, Math.min(1, tt * 2)), F0[i][1]] : toward([blk[0] + 0.9, F0[i][1]], bp, (tt - 1.2) * 3.2); key[i] = tt < 1.2 ? 'push' : 'run'; }
-  // the back seven: a beat to read it, then after the ball (the corners with their men till the throw)
-  for (let i = 15; i <= 21; i++) {
-    const f = F0[i], react = 0.45 + hash(i * 3 + e.t) * 0.3, mark = i === 18 ? WR1 : i === 19 ? WR2 : null;
-    if (mark != null && (!thr || tt < catchT) && !run) P[i] = [P[mark][0] + 1.4, P[mark][1] + (f[1] > MID ? -0.6 : 0.6)];
-    else P[i] = tt < react ? f.slice() : toward(f, bp, (tt - react) * (5.5 + hash(i) * 2));
-    key[i] = 'run';
-  }
-  // the tackle (GB-3): the man who makes it closes on the carrier, launches the last stride, wraps him up and drives
-  // him into the grass; the two go down together, the tackler on top, and the nearest two pile in on them
-  const fin = (e.moves || []).find((m) => m.kind === 'tackle' || m.kind === 'strip'), up = {}, T = tackle(fin, tt, bp, P, key, up);
-  for (const m of e.moves || []) if (m.kind !== 'tackle' && m.kind !== 'strip' && m.by >= 0 && tt > m.tt - 0.6 && tt < m.tt + 0.9) { // (a missed tackle: he goes for him, and is left on the grass or grasping)
-    const u = clamp((tt - (m.tt - 0.6)) / 0.6, 0, 1); P[m.by] = toward(P[m.by], bp, 1.2 * u + 0.4); key[m.by] = tt < m.tt - 0.15 ? 'run' : m.kind === 'truck' || m.kind === 'stiff' ? 'sprawl' : 'dive'; if (key[m.by] === 'dive') up[m.by] = Math.max(0, 0.35 * Math.sin(Math.PI * clamp((tt - m.tt + 0.15) / 0.45, 0, 1))); }
-  // poses: running by their speed, the quarterback set and throwing, the carrier down at the end
-  for (const i of [0, 1, 2, 3, 4, 5]) if (key[i] === 'set') key[i] = 'run';
-  if (!run && thr && tt < thr.t + 0.25 && tt > thr.t - 0.35) key[QB] = 'throw'; else if (!run && (!thr || tt < thr.t)) key[QB] = tt < 0.9 ? 'run' : 'set';
-  if (e.res === 'sack' && tt >= (e.moves?.[0]?.tt ?? end)) key[QB] = 'down';
-  if (T.down) key[car] = T.carrier; else if (!fin && tt >= end - 0.3 && e.res === 'tackle') key[car] = 'down';
-  if (e.td && tt >= end - 0.7) key[car] = 'up';
-  if (e.res === 'kneel') key[QB] = 'kneel';
-  if (thr?.res === 'catch' && Math.abs(tt - catchT) < 0.25) key[car] = 'catch';
-  return { P, key, ball, car, hold, up };
+  const key = e.states.map((st, j) => (tt <= 0 ? (j >= 6 && j <= 14 || j === 5 ? 'low' : 'set') : KEY_OF[st[i0]] || 'set'));
+  const runner = e.runner ?? e.car, carTeam = e.carSide ?? 0, end = (n - 1) * 0.1;
+  // the end of it: the tackler on top of the man he brought down, the carrier going over; a score, the arms up
+  const fin = (e.moves || []).find((m) => m.kind === 'tackle' || m.kind === 'sack');
+  if (fin && fin.by >= 0 && tt >= fin.tt - 0.25) { const v = clamp((tt - fin.tt + 0.25) / 0.45, 0, 1); key[fin.by] = v < 1 ? 'dive' : 'pile'; up[fin.by] = v < 1 ? 0.4 * Math.sin(Math.PI * v) : 0.22; key[runner] = tt < fin.tt + 0.35 ? 'tumble' : tt > end + 2 ? 'kneel' : 'down'; }
+  if (e.td && tt >= end - 0.2) key[runner] = 'up';
+  for (const m of e.moves || []) if (m.miss && tt > m.tt - 0.2 && tt < m.tt + 0.5) { key[m.by] = m.m === 'pow' ? 'sprawl' : 'dive'; up[m.by] = key[m.by] === 'dive' ? 0.3 * Math.sin(Math.PI * clamp((tt - m.tt + 0.2) / 0.5, 0, 1)) : 0; } // (made to miss: left diving at air, or on the grass)
+  return { P, key, ball, car: tt >= 0.1 && ball[2] <= 1.4 ? runner : -1, carTeam, up };
+}
+// a kneel (GR-17): the snap, and the quarterback down on a knee with it, the rest standing
+function kneelScene(e, tt, ballOnly) {
+  const F0 = formation(e), qb = [F0[QB][0] - Math.min(tt, 0.6), F0[QB][1]], ball = tt < 0.25 ? [lerp(-0.4, qb[0], tt / 0.25), e.w ?? MID, 0.6] : [qb[0], qb[1], 0.6];
+  if (ballOnly) return { ball };
+  const P = F0.map((p) => p.slice()), key = P.map((_, i) => (i >= 6 && i <= 14 ? (tt > 0 ? 'push' : 'low') : 'set')); P[QB] = qb; if (tt > 0.4) key[QB] = 'kneel';
+  return { P, key, ball, car: QB, carTeam: 0, up: {} };
 }
 // a tackle at tt: fin (the move that ended it: when, and by whom), bp (the carrier's [d, w]); moves the tackler (and
 // the two nearest, onto the pile) in P and sets their keys and how far off the ground they are (up). → { down: the
@@ -241,11 +216,28 @@ function fgScene(e, tt) {
 }
 // where the play stands at tt (any kind): the twenty-two in the world, their poses and headings, and the ball
 function playAt(e, tt, q) {
-  if (e.act === 'snap') { const s = snapScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i, at: at(k, q, e.yl + p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0 })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k };
+  if (e.act === 'snap') { const s = snapScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i, at: at(k, q, e.yl + p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0 })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k, carTeam: s.carTeam ? 1 - k : k };
   }
   if (e.act === 'fg') { const s = fgScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i: i < 11 ? [K_AT, P_AT, 6, 7, 8, 9, 10, TE, 2, 3, 4][i] : 11 + (i - 11), at: at(k, q, e.yl + p[0], p[1]), key: s.key[i] })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], team: k }; }
+  if (e.tracks) return returnAt(e, tt, q);
   const s = kickScene(e, tt), rk = s.rec, kk = 1 - rk;
   return { list: s.P.map((p, i) => ({ team: i < 11 ? kk : rk, i: i < 11 ? (i === 0 ? (e.act === 'punt' ? P_AT : K_AT) : 11 + i) : i === 21 ? e.who ?? WR3 : 11 + (i - 11), at: at(rk, q, p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0 })), ball: [...at(rk, q, s.ball[0], s.ball[1]), s.ball[2]], team: rk, car: 21 };
+}
+// a returned kick (GM-19): the kick as kickScene has it till he catches it, the twenty-two easing from their places
+// to where the return starts; from the catch, the return as the engine played it (the return unit first, its men by
+// e.rix's squad places, then the cover unit)
+function returnAt(e, tt, q) {
+  const punt = e.act === 'punt', rk = punt ? 1 - e.off : e.rec, kk = 1 - rk, land = e.land ?? 10, retAt = punt ? 4.2 : 3.4, ks = kickScene(e, Math.min(tt, retAt - 0.01));
+  const { n, i0, ball: b0, P } = sampled(e, tt - retAt, land), up = {};
+  const key = e.states.map((st) => KEY_OF[st[i0]] || 'set');
+  if (tt < retAt) { const v = ease(tt / retAt), from = [...ks.P.slice(11, 22).reverse(), ...ks.P.slice(0, 11)]; // (the receiving side's returner is kickScene's last; the kicking side its first eleven)
+    P.forEach((p, j) => { const a = from[j] || p; P[j] = [lerp(a[0], p[0], v), lerp(a[1], p[1], v)]; key[j] = tt > retAt - 1.2 ? 'run' : 'set'; }); key[0] = tt > retAt - 0.6 ? 'catch' : 'set'; }
+  const fin = (e.moves || []).find((m) => m.kind === 'tackle'), end = retAt + (n - 1) * 0.1;
+  if (fin && tt >= fin.tt - 0.25) { const v = clamp((tt - fin.tt + 0.25) / 0.45, 0, 1); key[fin.by] = v < 1 ? 'dive' : 'pile'; up[fin.by] = v < 1 ? 0.4 * Math.sin(Math.PI * v) : 0.22; key[fin.of] = tt < fin.tt + 0.35 ? 'tumble' : 'down'; }
+  if (e.td && tt >= end - 0.2) key[0] = 'up';
+  const ball = tt < retAt ? ks.ball : b0;
+  const [ox, dx] = e.rix;
+  return { list: P.map((p, j) => ({ team: j < 11 ? rk : kk, i: j < 11 ? ox[j] : dx[j - 11], at: at(rk, q, p[0], p[1]), key: key[j], up: up[j] || 0 })), ball: [...at(rk, q, ball[0], ball[1]), ball[2]], team: rk, car: tt >= retAt && ball[2] <= 1.4 ? e.who : null };
 }
 // just the ball at tt, in the world (for where the camera looks: no one else worked out for a snap)
 function ballAt(e, tt, q) { if (e.act !== 'snap') return playAt(e, tt, q).ball; const s = snapScene(e, tt, true); return [...at(e.off, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]]; }
@@ -391,7 +383,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     // still stands; the stride turns over with the distance he has come)
     const s2 = playAt(e, tt + 0.15, e.q); s.list.forEach((a, n) => { const p2 = s2.list[n].at, dx = p2[0] - a.at[0], dz = p2[1] - a.at[1], v = Math.hypot(dx, dz) / 0.15;
       if (v > 0.35) { A[n].head = [a.at[0] + dx * 10, a.at[1] + dz * 10]; A[n].v = clamp(v, 1, 10); A[n].dist = (a.at[0] * dx + a.at[1] * dz) / (v * 0.15); if (A[n].key === 'set') A[n].key = 'run'; } else if (A[n].key === 'run') A[n].key = 'set'; });
-    paint(scr, camFor(s), sd, b, sec, A, s.ball, null, s.car != null && b.kind === e.act ? s.list.find((a) => a.i === s.car && a.team === s.team) : null);
+    paint(scr, camFor(s), sd, b, sec, A, s.ball, null, s.car != null && b.kind === e.act ? s.list.find((a) => a.i === s.car && a.team === (s.carTeam ?? s.team)) : null);
   };
   const view = (scr, f, sec) => {
     const { b, k } = f;

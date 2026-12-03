@@ -9,7 +9,7 @@ import { screen, TV_W, TV_H, TONES } from '../js/ui/pix.js';
 import { gridStats } from '../js/sport/stats.js';
 import { momentsOf } from '../js/sport/highlights.js';
 import { gridironChannel, gridironStudio, formation } from '../js/ui/channels/gridiron.js';
-import { GRID, OFFENCE, DEFENCE, SQUAD } from '../js/content/gridteams.js';
+import { GRID, OFFENCE, DEFENCE, SQUAD, TYPES } from '../js/content/gridteams.js';
 import { KINDS as BEASTS } from '../js/content/beasts.js';
 import { KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
@@ -69,10 +69,19 @@ ok(ypp((e) => e.o === 'in' && e.def === 'prevent') > ypp((e) => e.o === 'in' && 
 ok(ypp((e) => e.o === 'screen' && e.def === 'blitz') > ypp((e) => e.o === 'screen' && e.def === 'zone'), 'GR-5 a screen beats the blitz');
 // GR-6 the conflicts
 const moves = snaps.flatMap((e) => e.moves || []);
-ok(['juke', 'spin', 'stiff', 'truck', 'tackle'].every((k) => moves.some((m) => m.kind === k)), 'GR-6 runners juke, spin, stiff arm and run over; and are tackled');
+ok(['cut', 'spin', 'stiff', 'sprint', 'tackle'].every((k) => moves.some((m) => m.kind === k)), 'GR-6 GM-10 runners cut, spin, stiff arm and outrun a tackler; and are tackled');
 ok(snaps.some((e) => e.res === 'sack') && snaps.some((e) => e.kind === 'scramble') && snaps.some((e) => e.thr?.res === 'tip') && snaps.some((e) => e.thr?.res === 'away'), 'GR-6 sacks, scrambles, passes tipped at the line and thrown away');
 ok(snaps.filter((e) => e.path).every((e) => e.path.every((p, i) => i === 0 || p[0] >= e.path[i - 1][0] - 1e-9)), 'GB-3 a carrier\'s path runs forward in time');
 ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some((m) => m.kind === 'tackle')), 'GR-6 a play that ends in a tackle names the tackler');
+// Stage 23: the matchups
+{ const sq = GRID.flatMap((tm) => tm.squad), avg = (pos, ty) => { const x = sq.filter((p) => pos.includes(p.pos)); return x.reduce((a, p) => a + p.ty[ty], 0) / x.length; };
+  ok(sq.every((p) => TYPES.every((ty) => p.ty[ty] >= 0 && p.ty[ty] <= 1)), 'GM-1 every player has a number in each of the ten matchup types');
+  ok(avg(['LT', 'LG', 'C', 'RG', 'RT'], 'runblock') > avg(['DE', 'DT'], 'runblock') && avg(['DE', 'DT'], 'shed') > avg(['LT', 'LG', 'C', 'RG', 'RT'], 'shed') && avg(['RB', 'WR'], 'carry') > avg(['CB', 'FS', 'SS'], 'carry') && avg(['CB', 'FS', 'SS'], 'tackle') > avg(['RB', 'WR'], 'tackle') && avg(['K', 'P'], 'tackle') < avg(['WR'], 'tackle'), 'GM-1 the offence is better at the offence\'s types, the defence at the defence\'s, the kickers poor at both'); }
+ok(moves.some((m) => m.kind === 'tackle' && m.n > 1) && moves.some((m) => m.kn === 'passrush' && m.n > 2), 'GM-5 matchups of more than two: gang tackles and double teams');
+ok(['pancake', 'shed', 'beat', 'stoned', 'open', 'jumped'].every((k) => moves.some((m) => m.kind === k)), 'GM-6 GM-8 GM-14 blocks driven, shed, beaten and stoned; routes open and jumped');
+ok(snaps.filter((e) => e.o !== 'kneel' && e.tracks).length > snaps.length * 0.9 && snaps.filter((e) => e.tracks).every((e) => e.tracks.length === 22 && e.states.length === 22 && e.ball.length / 3 === e.tracks[0].length / 2), 'GM-18 every snap keeps where all twenty-two and the ball were, every tenth of a second');
+{ const rets = games.flatMap((m) => m.ev.filter((e) => (e.act === 'kick' || e.act === 'punt') && e.res === 'ret'));
+  ok(rets.length > 0 && rets.every((e) => e.tracks?.length === 22 && e.rix?.[0]?.[0] === e.who), 'GM-19 a returned kick is played by the matchups, the returner first of his eleven'); }
 // GR-7 downs
 let downsOk = true;
 for (const m of games) for (let i = 1; i < m.ev.length; i++) { const e = m.ev[i]; if (e.act === 'snap' && !e.try && (e.down < 1 || e.down > 4 || e.togo < 1)) downsOk = false; }

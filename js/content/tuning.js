@@ -692,7 +692,6 @@ export const TUNING = {
     hurrySecs: 13, // … with no huddle (behind late, the two-minute drill)
     snapSpread: 8, // … give or take, up to
     edge: 0.06, // how much a side's strength leans every one-on-one
-    skill: 0.55, // how much the two players' numbers lean a one-on-one
     legs: 0.25, // how much fresher legs lean it
     mood: 0.12, // how much a frustrated side loses of them
     w_in: 1, // the offence calls: an inside run
@@ -706,10 +705,6 @@ export const TUNING = {
     d_man: 1, // … man
     d_blitz: 1, // … a blitz
     d_prevent: 1, // … prevent
-    breakBase: 0.27, // a returner breaks a tackle (before the numbers; the kicks are still played as one-on-ones)
-    oobRun: 0.16, // a returner is pushed out of bounds at each man
-    outrun: 0.18, // a returner in the clear outruns the coverage to the end zone
-    fumble: 0.009, // a returner fumbles on a hit
     pickSharp: 3, // GM-1 how hard a player leans to his best move (1: a little, 4: nearly always it)
     readSharp: 0.6, // GM-2 how well technique reads the move coming (times his technique)
     reverse: 0.18, // GM-2 a right read turns it round (times the reader's number in the opposite move over the move's)
@@ -718,10 +713,11 @@ export const TUNING = {
     fallOn: 1.4, // yards a tackled runner falls forward, times
     pushOut: 2, // a tackle this near the sideline drives him out of bounds (yards)
     contest: 2.2, // GM-2 a wrong read: how much the gap in their numbers decides it
-    doubleBoost: 1.3, // GM-5 two on one: the better of the two's number, times
+    crowdShare: 0.35, // GM-5 the others on a side of a matchup add this part of their number to its best man's
+    crowdSteps: 1, // GM-3 the steps a matchup needs, more for each man the readers have over the aggressors (fewer the other way)
+    stepYds: 0.6, // GM-3 a pass rusher needs a step for each of these yards between him and the passer's spot
     extraSteps: 1, // GM-3 steps past the need before a matchup is a stand-off
     stepsLine: 2, // GM-3 steps a run block needs
-    stepsRush: 3, // … a pass rusher needs to beat his blocker
     stepsClimb: 2, // … a block at the second level, or a receiver's
     stepsTackle: 1, // … a tackle (and one more if he is wrapped up)
     stepsRoute: 1, // … a route's release or break
@@ -736,6 +732,7 @@ export const TUNING = {
     fitS: 0.1, // … the safeties come down
     fitCB: 0.4, // … the corners leave their men
     comboOff: 0.5, // GM-5 a double team's second blocker comes off it to the second level after (seconds)
+    paBite: 1.2, // GM-16 seconds the backers play a play-action fake as a run
     screenOff: 0.9, // GM-16 a screen's line lets the rush go and leaks out after (seconds)
     checkOut: 0.9, // GM-12 a back checking for the blitz goes out to his route after (seconds)
     routeReach: 8, // GM-14 a cover this near a receiver plays his route's steps (yards)
@@ -749,6 +746,8 @@ export const TUNING = {
     accSkill: 0.6, // … more for the better passer
     accFall: 0.025, // … less each yard past 12
     hurry: 0.25, // … less hurried
+    tip: 0.04, // GM-13 a rusher in front of the passer, in his block, tips the throw
+    tipPick: 0.18, // … and it comes down to him
     breakOn: 0.25, // GM-14 seconds before the cover breaks on a ball in the air
     breakRange: 16, // … from as far as (yards)
     ballReach: 1.6, // … a defender this near where it comes down plays the ball (yards)
