@@ -10,7 +10,7 @@
 // - an 11-joint pose (pix.js) made bigger or smaller, more upright or more hunched, by the manner and the jitter.
 import { HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF } from './pix.js';
 
-export { hashN, hashS, mannerOf, jitter, chooser, assign, spread } from '../variety.js';
+export { hashN, hashS, mannerOf, jitter, chooser, assign, spread, lagOf } from '../variety.js';
 // an 11-joint pose made bigger or smaller (k: 1 as drawn) about the body: the arms from the neck, the legs from the
 // hips, the feet kept on the ground where they were on it
 export function sized(P, k) {

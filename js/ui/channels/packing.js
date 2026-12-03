@@ -10,7 +10,7 @@ import { ANIMALS, PACKERS, classOf, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
 import { commercial } from './ads.js';
-import { mannerOf, assign, jitter, styled } from '../variety.js';
+import { mannerOf, assign, jitter, styled, lagOf } from '../variety.js';
 import { reach } from '../fit.js';
 
 const GROUND = 86, MID = 80, Z = 1.8; // where the packers stand, the mat's middle, and how big people are drawn
@@ -735,8 +735,9 @@ const ROBES = [[M, W], [E, S]];
 export const robed = (b) => ['entrance', 'pre', 'intro'].includes(b.kind);
 const robeLook = (i) => ({ ...LOOKS[i], suit: ROBES[i][0], sleeve: ROBES[i][0], thigh: ROBES[i][0] });
 // the skirt of the robe from the hips to below the knees, the belt, the lapel (J: where the joints came out on the picture)
-function robeOver(scr, J, i, zs) {
-  const [robe, trim] = ROBES[i], kn = [(J[KB][0] + J[KF][0]) / 2, (J[KB][1] + J[KF][1]) / 2], hip = J[HIP], hem = [hip[0] + (kn[0] - hip[0]) * 1.25, hip[1] + (kn[1] - hip[1]) * 1.25];
+// sway: how far the hem is left behind the walk (VA-7), in picture pixels
+function robeOver(scr, J, i, zs, sway = 0) {
+  const [robe, trim] = ROBES[i], kn = [(J[KB][0] + J[KF][0]) / 2, (J[KB][1] + J[KF][1]) / 2], hip = J[HIP], hem = [hip[0] + (kn[0] - hip[0]) * 1.25 + sway, hip[1] + (kn[1] - hip[1]) * 1.25 - Math.abs(sway) * 0.3];
   const band = (c, grow) => { const n = Math.max(4, Math.round(Math.hypot(hem[0] - hip[0], hem[1] - hip[1]))); for (let q = 0; q <= n; q++) { const f = q / n; scr.disc(Math.round(hip[0] + (hem[0] - hip[0]) * f), Math.round(hip[1] + (hem[1] - hip[1]) * f), Math.max(1, Math.round((1.3 + 0.4 * f) * zs)) + grow, c); } };
   band(K, 1); band(robe, 0);
   const w = [Math.round(hip[0] + (J[NECK][0] - hip[0]) * 0.25), Math.round(hip[1] + (J[NECK][1] - hip[1]) * 0.25)], r = Math.max(1, Math.round(1.6 * zs));
@@ -1122,7 +1123,10 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
     else for (const i of [0, 1]) { const lo = Math.min(J[i][HIP][0], J[i][FB][0], J[i][FF][0]), hi = Math.max(J[i][HIP][0], J[i][FB][0], J[i][FF][0]); scr.toneEllipse(Math.round(80 + ((lo + hi) / 2 - cam.cx) * (cam.far ? -1 : 1) * cam.zoom), cam.gy + 1, Math.round(((hi - lo) / 2 + 5) * cam.zoom), Math.round(2 * cam.zoom), 1); }
     const robe = robed(b), look = (i) => (robe ? robeLook(i) : LOOKS[i]), shown = [];
     order.forEach((i, n) => { shown[i] = person(scr, J[i], GROUND, P.dir[i], look(i), who.animals[i], P.fig[i], sec, cam, { near: n ? 0.9 : -0.9, depth: n ? 0.9 : -0.9, hold: !n, join: !!n, turn: P.turn?.[i] || 0, side: i, mood: mood[i] }); });
-    if (robe) for (const i of order) { robeOver(scr, shown[i], i, zs); person(scr, J[i], GROUND, P.dir[i], look(i), who.animals[i], P.fig[i], sec, cam, { only: [24, 25], turn: P.turn?.[i] || 0 }); } // (the robe's skirt, then the near arm over it) // (each the way its body faces: in a stance, each other; the two drawn as one, so where they hold each other their limbs pass in front of and behind each other as bodies do: AN-30, AN-31)
+    // (VA-7 the robe's hem trailing the walk down the aisle and swinging on when they stop: where the hips were a moment ago)
+    const hipX = (i) => (t) => { const g = frame(bc, t); return g.b === b ? packers(g.b, g.k, t).j[i][HIP][0] : J[i][HIP][0]; };
+    const sway = (i) => (b.kind === 'entrance' ? Math.max(-3 * zs, Math.min(3 * zs, lagOf(hipX(i), sec, 1.3) * 3 * (zs / Z) * (cam?.far ? -1 : 1))) : 0);
+    if (robe) for (const i of order) { robeOver(scr, shown[i], i, zs, sway(i)); person(scr, J[i], GROUND, P.dir[i], look(i), who.animals[i], P.fig[i], sec, cam, { only: [24, 25], turn: P.turn?.[i] || 0 }); } // (the robe's skirt, then the near arm over it) // (each the way its body faces: in a stance, each other; the two drawn as one, so where they hold each other their limbs pass in front of and behind each other as bodies do: AN-30, AN-31)
     if (P.wrap != null) { const a = P.wrap; person(scr, J[a], GROUND, P.dir[a], LOOKS[a], who.animals[a], P.fig[a], sec, cam, { near: -0.9, only: [24, 25] }); } // (holding from behind: the near arm round the front)
     if (!cam) frontCrowd(scr, sec, hype, hall, hypeAt, (J[0][HIP][0] + J[1][HIP][0]) / 2);
     if (b.scene === 'pre') titleCard(scr, who);

@@ -85,7 +85,10 @@ const BODIES = {
     stick(out, [0.3, y + 0.08, 0], [0.5 + r, y + 0.3 - r, 0], 0.16, c); stick(out, [0.28, y + 0.16, 0], [0.46 + r, y + 0.34 - r, 0], 0.07, K); // (the neck, the mane)
     ball(out, 0.52 + r, y + 0.32 - r, 0, 0.09, c); ball(out, 0.63 + r, y + 0.25 - r, 0, 0.06, c); ball(out, 0.68 + r, y + 0.22 - r, 0, 0.035, K);
     stick(out, [0.5 + r, y + 0.4 - r, 0.05], [0.47 + r, y + 0.47 - r, 0.05], 0.04, c);
-    stick(out, [-0.42, y + 0.06, 0], [-0.62, y - 0.12 + sin(TAU * o.phase) * 0.05, 0], 0.08, K);
+    // (VA-7 the tail streamed out behind at the gallop, lifting and falling a beat after the stride; at a walk or stood it
+    // hangs, swinging a little after each step; o.trail, 0 … 1, how far it is still streamed out as the steed slows)
+    const tr = o.trail ?? (RUNS.has(o.gait) ? 1 : 0), sw = sin(TAU * (o.phase - 0.15));
+    stick(out, [-0.42, y + 0.06, 0], [-0.52 - 0.14 * tr + 0.02 * sw * (1 - tr), y - 0.34 + 0.26 * tr + sw * (0.05 * tr), 0.02 * sw * (1 - tr)], 0.08, K);
     fourLegs(out, o, { fx: 0.22, hx: -0.26, top: y - 0.08, len: 0.52, z: 0.09, w: 0.07, tone: c });
     return [0.08, y + 0.2];
   },

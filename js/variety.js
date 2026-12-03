@@ -58,3 +58,13 @@ export function spread(picks, n) {
   picks.forEach((p, i) => { c[p]++; if (i && p === picks[i - 1]) { run++; longest = Math.max(longest, run); } else run = 1; });
   return { used: c.filter((x) => x > 0).length, top: picks.length ? Math.max(...c) / picks.length : 0, longest };
 }
+// VA-7 things carry on after the body stops: how far a loose part (a robe's hem, a tail, a mane, a flag) is left behind
+// the thing it hangs from at time t, given where that is over time (posAt(t) → a number). Worked out from where it was a
+// moment ago and before, each further back weighed less and swung the other way, as a spring with a damper would be: so
+// it trails a move, swings past when the move stops and settles. Heavier (mass up to ~2) lags longer and swings slower.
+// Deterministic: a function of the moment alone, the same however it is reached.
+export function lagOf(posAt, t, mass = 1, n = 6) {
+  const dt = 0.06 * mass, tau = 0.16 * mass, w = 7 / mass, now = posAt(t); let out = 0, norm = 0;
+  for (let k = 1; k <= n; k++) { const a = Math.exp(-(k * dt) / tau), c = Math.cos(w * k * dt); out += (posAt(t - k * dt) - now) * a * c; norm += a; }
+  return out / Math.max(1e-6, norm);
+}

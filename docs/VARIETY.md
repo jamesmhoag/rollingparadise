@@ -300,3 +300,9 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   goes, a target behind left alone; `drawAt(…, { eyes })` takes it as a point on the picture. Used by Globall's strike
   (on the ball till it is struck), the keeper in the save close-up (on where it is going), Kickball's outfield catch and the roller taking the throw back (watching it all the way
   in, a moment behind it).
+- **Loose parts** (VA-7), begun: `lagOf()` (js/variety.js) is how far a loose part is left behind what it hangs from,
+  from where that was a moment ago and before, as a spring with a damper: it trails a move, swings past when the move
+  stops, and settles, slower the heavier. No state kept, so a replay or a scrub draws the same. Used by Prize Packing's
+  robes (the hem trailing the walk down the aisle and swinging on as they stop at the chair). Beast Racing's horses
+  carry their tails by their gait: streamed out behind at the gallop, rising and falling a beat after the stride; hung
+  at a walk or stood, swinging a little after each step (`o.trail` to let it down slowly as they pull up).
