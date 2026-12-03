@@ -296,3 +296,7 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   the idles. A one-round bout ends about a quarter tired; three hard rounds end most of the way. Globall's players
   too (`tiredAt()`, ui/variety.js): a third worn by half-time, some of it back over the break, most of the way by full
   time, near spent after extra time; a keeper less so. `tire()` wears any manner the same way for the other sports.
+- **Eyes on it** (VA-6), begun: `eyesOn()` (ui/fit.js) tilts the head about the neck toward a point, as far as a neck
+  goes, a target behind left alone; `drawAt(…, { eyes })` takes it as a point on the picture. Used by Globall's strike
+  (on the ball till it is struck), Kickball's outfield catch and the roller taking the throw back (watching it all the way
+  in, a moment behind it).

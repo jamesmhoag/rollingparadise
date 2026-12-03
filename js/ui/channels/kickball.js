@@ -548,9 +548,11 @@ function getBall(scr, b, k, sec, sd) {
   // short one from the infield flat to the chest; the roller's hands go to where it comes in)
   const far = clamp(Math.hypot(fr[0], fr[1] - 30) / 90, 0, 1), h = clamp(0.62 - 0.4 * far + (hash(Math.round(fr[0] * 7 + fr[1] * 13)) - 0.5) * 0.2, 0.1, 0.9);
   const take = reach(byHeight(P.basket, P.chestC, P.mitt, h), 'both', [3.5, -(10 + 12 * h)]);
-  const j = drawAt(scr, [[0, 'ready2'], [at - 0.4, 'ready2'], [at - 0.15, take], [at + 0.15, take], [at + 0.45, 'hold'], [at + 0.9, 'stand']], s, 80, side, kit(sd, ft, e.rl), sec, { as: 'stand' });
-  const hx = Math.round((j[4][0] + j[6][0]) / 2), hy = Math.min(j[4][1], j[6][1]) - 2;
-  bigBall(scr, Math.round(lerp(80 + side * 96, hx, f)), Math.round(lerp(34 - 14 * far, hy, f) - Math.sin(Math.PI * f) * (8 + 22 * far)), 3);
+  const keys = [[0, 'ready2'], [at - 0.4, 'ready2'], [at - 0.15, take], [at + 0.15, take], [at + 0.45, 'hold'], [at + 0.9, 'stand']], me = kit(sd, ft, e.rl);
+  const j = drawAt(scr, keys, s, 80, side, me, sec, { as: 'stand', draw: false });
+  const hx = Math.round((j[4][0] + j[6][0]) / 2), hy = Math.min(j[4][1], j[6][1]) - 2, ballAt = (u) => [lerp(80 + side * 96, hx, u), lerp(34 - 14 * far, hy, u) - Math.sin(Math.PI * u) * (8 + 22 * far)];
+  drawAt(scr, keys, s, 80, side, me, sec, { as: 'stand', eyes: f < 1 ? ballAt(clamp((s - 0.08) / at, 0, 1)) : null }); // (VA-6 watching it in)
+  const [bx, by] = ballAt(f); bigBall(scr, Math.round(bx), Math.round(by), 3);
 }
 // … or the next kicker, on their way to the plate
 function nextUp(scr, b, k, sec, sd) {
@@ -573,8 +575,11 @@ function catchCam(scr, b, k, sec, sd) {
   // sliding with it, then up a knee at a time; a catch on the run pulls up hard into it, the stop's lean back first)
   const anim = p.dive ? [{ pose: gait(34) }, { pose: DIVE.launch, at: at - 0.24, blend: 0.08, windup: { secs: 0.1, kind: 'dip' }, plant: true }, { pose: DIVE.flight, after: 0.12, blend: 0.1 }, { pose: DIVE.chest, at: at + 0.18, blend: 0.16 }, { pose: 'upKnee', at: at + 0.75, blend: 0.3 }, { pose: 'kneel', after: 0.3, blend: 0.25 }]
     : [{ pose: gait(34) }, { pose: 'brake', at: at - 0.3, blend: 0.14, windup: { secs: 0.1, kind: 'leanBack' }, plant: true }, { pose: catchPose(p), after: 0.18, blend: 0.12 }, { pose: 'hold', at: at + 0.6, blend: 0.25, settle: 0.1 }];
-  const j = drawAt(scr, anim, s, x - pan, 1, who, sec, { as: p.dive && s > at - 0.12 && s < at + 0.7 ? 'flat' : 'run', lift: p.dive && s > at - 0.12 && s < at + 0.1 ? 8 : 0 });
-  const f = clamp(s / at, 0, 1), hx = (j[4][0] + j[6][0]) / 2, hy = Math.min(j[4][1], j[6][1]) - 2;
+  const o = { as: p.dive && s > at - 0.12 && s < at + 0.7 ? 'flat' : 'run', lift: p.dive && s > at - 0.12 && s < at + 0.1 ? 8 : 0 };
+  // (VA-6 drawn once to find the hands, then again watching the ball all the way in, the head a moment behind it)
+  const j = drawAt(scr, anim, s, x - pan, 1, who, sec, { ...o, draw: false });
+  const f = clamp(s / at, 0, 1), hx = (j[4][0] + j[6][0]) / 2, hy = Math.min(j[4][1], j[6][1]) - 2, fl = clamp((s - 0.08) / at, 0, 1);
+  drawAt(scr, anim, s, x - pan, 1, who, sec, { ...o, eyes: s < at + 0.1 ? [lerp(hx - 30, hx, fl), lerp(-10, hy, fl * fl)] : null });
   bigBall(scr, Math.round(s < at ? lerp(hx - 30, hx, f) : hx), Math.round(s < at ? lerp(-10, hy, f * f) : hy), 4);
 }
 // a dinger: the outfielder back to the fence and out of room, the ball over it and into the seats

@@ -4,7 +4,7 @@
 // reach(): a hand (or both) put on a target by a two-bone solve from the shoulder, the arm's own lengths kept, the elbow
 // bending the way it bent; a target out of reach leans the body toward it first, then the arm points at it at full stretch
 // (FT-3). byHeight(): one of a move's poses, blended between the ones drawn for low, middle and high (FT-2, FT-5).
-// strideTo(): the phase to run a gait at so that a chosen foot is coming down at a chosen moment (FT-4).
+// eyesOn(): the head turned toward what matters (VA-6), as far as a neck turns. strideTo(): the phase to run a gait at so that a chosen foot is coming down at a chosen moment (FT-4).
 import { HEAD, NECK, EB, HB, EF, HF, mix } from './pix.js';
 
 const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -32,3 +32,13 @@ export const byHeight = (lo, mid, hi, h) => (h <= 0.5 ? mix(lo, mid, Math.max(0,
 // FT-4 a gait's phase offset (gaitPose's n, which shifts the stride by 0.37 of a cycle a unit) so that at `t` seconds,
 // running at v over strides of `stride` pixels, the stride is at `at` (0: the one foot coming down, 0.5: the other)
 export const strideTo = (v, t, stride, at = 0) => { const x = (v * t) / stride; return ((((at - x) % 1) + 1) % 1) / 0.37; };
+// VA-6 the head tilted about the neck toward a target t (pose units), at most `max` radians off the way the pose holds it,
+// by k of the way; a target behind them is left alone (they would turn, not crane). The caller gives a target from a
+// moment before for the head's lag.
+export function eyesOn(P, t, k = 1, max = 0.55) {
+  const n = P[NECK], h = P[HEAD], L = len(n, h); if (!t || L < 0.5) return P;
+  const a = Math.atan2(h[1] - n[1], h[0] - n[0]), b = Math.atan2(t[1] - n[1], t[0] - n[0]);
+  let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  if (Math.abs(d) > 2.2) return P;
+  const g = a + Math.max(-max, Math.min(max, d * k)), out = P.slice(); out[HEAD] = [n[0] + Math.cos(g) * L, n[1] + Math.sin(g) * L]; return out;
+}

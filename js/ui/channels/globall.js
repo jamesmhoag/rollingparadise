@@ -7,7 +7,7 @@
 // Everything here is a function of the moment, so the same second always draws the same picture.
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
 import { mannerOf, styled, tire, tiredAt } from '../variety.js';
-import { strideTo, reach as reachTo } from '../fit.js';
+import { strideTo, reach as reachTo, eyesOn } from '../fit.js';
 import { W, E, S, K, H, M, HEAD, NECK, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
@@ -1011,7 +1011,9 @@ export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   // (a track of states, animstate.js: each blended out of what the body is doing when it begins, triggered by the play)
   const p0 = Array.isArray(anim) && anim[0] && anim[0].pose !== undefined ? trackPose(anim, s, F, { x: o.xAt, dir, scale: o.scale ?? BODY }) : isKeys(anim) ? keyed(anim, s) : poseOf(anim, s);
   const p1 = o.vary != null ? variant(p0, o.vary) : p0; // (AN-7: one of the move's three)
-  const p = kit.manner && o.style !== false ? styled(p1, kit.manner) : p1; // (VA-3: in their own manner: their reach, how upright they carry themselves)
+  const p2 = kit.manner && o.style !== false ? styled(p1, kit.manner) : p1; // (VA-3: in their own manner: their reach, how upright they carry themselves)
+  // (VA-6 o.eyes: a point on the picture they look at, the ball or whoever; turned to it in the pose's own units)
+  const sc = o.scale ?? BODY, p = o.eyes ? eyesOn(p2, [((o.eyes[0] - x) / sc) * dir, (o.eyes[1] - ((o.y ?? FEET) - (o.lift || 0))) / sc]) : p2;
   if (kit.side != null && o.draw !== false) scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops', animal: kit.animal });
   return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, plane: o.view, pat: kit.pat, accent: kit.accent, build: kit.build, floor: o.floor ?? (o.lift ? o.y ?? FEET : undefined) });
 }
@@ -1168,7 +1170,7 @@ function strike(scr, b, s, sec, sd) {
     for (let i = 1; i < 7; i++) scr.line(Math.round(bx - i * 7), Math.round(by + (i * 7 * rise) / 330), Math.round(bx - i * 7 - 4), Math.round(by + ((i * 7 + 4) * rise) / 330), i % 2 ? W : H); // (its trail)
   }
   burst(scr, at[0], at[1], since / 0.32);
-  drawAt(scr, keys, s, px, back, me, sec, { lift: air, as: how === 'dive' ? 'flat' : 'run', xAt });
+  drawAt(scr, keys, s, px, back, me, sec, { lift: air, as: how === 'dive' ? 'flat' : 'run', xAt, eyes: since < 0.06 ? [bx, by] : null }); // (VA-6 eyes on the ball till it is struck)
   if (by > -6 && bx < SW + 8) ball(scr, Math.round(bx), Math.round(by), Math.round(r));
 }
 // a ball seen close: white, a panel or two, its underside in shade
