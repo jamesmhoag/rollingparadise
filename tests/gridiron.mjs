@@ -141,10 +141,31 @@ ok(kinds.includes('replay') && B.filter((b) => b.kind === 'replay').every((b) =>
 ok(B.filter((b) => b.e?.td && b.kind === b.e.act).every((b) => B[B.indexOf(b) + 1].kind === 'celebrate'), 'GB-6 a touchdown, then the celebration');
 ok(kinds.at(-2) === 'final' && kinds.at(-1) === 'result', 'GB-11 the end: the winners, then the result');
 ok(B.every((b, i) => i === 0 || b.t >= B[i - 1].t), 'GB- the beats run in order');
-ok(bc.total > 900 && bc.total < 1500, `GB-15 a game runs about 20 minutes on screen (${(bc.total / 60).toFixed(1)})`);
+ok(bc.total > 1200 && bc.total < 1900, `GB-15 a game runs about 26 minutes on screen (${(bc.total / 60).toFixed(1)})`);
+// BC-26 the breaks: whole ones (the card and three spots), only in Grid Iron's windows, never two in a row in play
+{ const ads = B.filter((b) => b.scene === 'ad'), WHY = ['pre', 'half', 'overtime', 'quarter', 'warning', 'timeout', 'injury', 'score', 'punt'];
+  ok(ads.every((b) => b.ads.length === 3 && WHY.includes(b.why)), 'BC-26 every break is whole, and in a window');
+  ok(ads.filter((b) => b.why === 'half').length === 2 && ads[0].why === 'pre', 'BC-26 a break before the game; the half-time show in parts round two');
+  const inGame = ads.filter((b) => !['pre', 'half', 'overtime'].includes(b.why)); ok(inGame.every((b, n) => n === 0 || b.t - (inGame[n - 1].t + inGame[n - 1].dur) >= T.breakMust - 1e-6), 'BC-26 breaks in play are spaced out');
+  const all = ads.flatMap((b) => b.ads); ok(ads.every((b) => new Set(b.ads).size === b.ads.length) && all.every((x, n) => all.slice(Math.max(0, n - 11), n).every((y) => y !== x)), 'BC-26 no spot twice in a break, nor again till the rest have aired'); }
+// GB-3 every play is seen to its end; GB-7 the clocks run on between plays
+ok(B.filter((b) => b.kind === 'snap' && b.e.res !== 'kneel').every((b) => b.dur >= b.e.rt - 1e-6 && b.e.rt > 0), 'GB-3 every play is on screen until it is over');
+{ let back = 0; for (let n = 1; n < B.length; n++) { const a = B[n - 1], b = B[n]; if (a.q === b.q && b.scene === 'field' && a.scene === 'field' && b.clock[0] < a.clock[1] - 1e-6 && !b.rp && !a.rp) back++; } ok(back === 0, `GB-7 the game clock never runs backwards between beats (${back})`); }
+ok(B.filter((b) => b.kind === 'line' && b.e?.act === 'snap' && b.e.ran).every((b) => b.clock[1] > b.clock[0] && b.pcl && b.pcl[0] > b.pcl[1]), 'GB-7 the game clock and the play clock count down through the line-up');
+ok(B.filter((b) => b.kind === 'line' && b.e?.act === 'snap').every((b) => !b.pcl || Math.abs(b.pcl[1] - b.e.pc) < 1e-6), 'GB-7 the play clock reaches its number at the snap');
+// GR-20 injuries: the man down, a break when it can, helped off and his backup on; back in after a few snaps
+{ const inj = all.filter((e) => e.act === 'inj'); ok(inj.length > N * 0.5 && inj.length < N * 4, `GR-20 injuries happen, now and then (${(inj.length / N).toFixed(2)} a game)`);
+  ok(inj.every((e) => e.sub >= 24 && ['plays', 'game', 'weeks'].includes(e.sev)) && inj.some((e) => e.sev === 'plays') && inj.some((e) => e.sev !== 'plays'), 'GR-20 a backup comes on: for a few snaps, the game, or weeks');
+  ok(all.filter((e) => e.act === 'back').every((e) => e.who < 24), 'GR-20 a man off for a few snaps comes back');
+  const withInj = Array.from({ length: 40 }, (_, n) => GI.broadcast(GI.script(n + 1, [{ team: n % 12, p: 0.5 }, { team: (n + 3) % 12, p: 0.5 }]))).find((x) => x.beats.some((b) => b.kind === 'injury'));
+  if (withInj) { const BB = withInj.beats, n = BB.findIndex((b) => b.kind === 'injury'); ok(BB.slice(n, n + 3).map((b) => b.kind).join() === 'injury,ad,helped' || BB.slice(n, n + 2).map((b) => b.kind).join() === 'injury,helped', 'GR-20 the man down, a break, then helped off');
+    const h = BB[BB.findIndex((b) => b.kind === 'helped') + 1]; ok(h && h.lu[BB.find((b) => b.kind === 'helped').e.team].includes(BB.find((b) => b.kind === 'helped').e.sub), 'GR-20 from then on his backup is in the lineup'); } }
+// GB-3 the tackle seen: the tackler goes in off his feet and the two go down together
 ok(B.filter((b) => b.call).every((b) => named(b.call.key)), 'GB-8 every call has its words');
 ok(momentsOf('gridiron', bc).some((x) => x.kind === 'td'), 'GB-13 the touchdowns are highlights');
 ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-two in the formation');
+{ const play = B.find((b) => b.kind === 'snap' && b.e.kind === 'run' && b.e.res === 'tackle' && b.e.moves?.some((m) => m.kind === 'tackle' && m.tt > 1));
+  ok(play, 'GB-3 a run brought down by a tackle'); }
 // every scene draws, in the six tones, without throwing
 { const ch = gridironChannel(bc, { teams: [2, 7], records: [[9, 8], [8, 9]], forms: [0, 0] }); let threw = null, tones = true; const seen = new Set();
   for (const b of B) { const key = `${b.scene}:${b.kind}:${b.cam}`; if (seen.has(key)) continue; seen.add(key);

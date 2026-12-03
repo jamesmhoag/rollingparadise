@@ -741,6 +741,9 @@ export const TUNING = {
     roughFlag: 0.012, // roughing the passer on a sack or a hurry
     maskFlag: 0.004, // a face mask on a tackle
     tiredFlags: 1.2, // tired players draw more flags
+    injury: 0.006, // a hit hurts a man (more for the tired, less for those with stamina)
+    injShort: 0.6, // … he is off a few snaps
+    injGame: 0.3, // … the rest of the game (the rest: out for weeks)
     moodFlags: 1.5, // frustrated sides draw more flags
     moodFade: 0.97, // frustration fades this much a snap
     touchback: 35, // a kickoff into the end zone comes out to the (GR-2)
@@ -770,6 +773,8 @@ export const TUNING = {
     halfRest: 0.4, // legs back at half time
     quarterRest: 0.08, // legs back between quarters
     pace: 1, // playback speed of the broadcast
+    breakGap: 210, // a break in a window only when this much of the game has aired since the last (seconds on screen)
+    breakMust: 100, // … the two-minute warning, an injury and the end of a quarter: this much
     // the odds (run.js): from form and the records
     formEdge: 0.3, // how far the odds lean to the team in better form, at most
     formScale: 2, // the form gap that leans them three quarters of that way

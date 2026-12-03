@@ -29,3 +29,16 @@ export function signOff(add, beats, finale, pace, m, cast, clips, call) {
   const last = beats.at(-1);
   return aired(beats, (last.t + last.dur) * pace, finale, pace, m, cast, clips);
 }
+// The TV's breaks (docs/SPORTS-TV.md BC-26): a commercial break is a segment of its own, the card and BREAK_SPOTS spots,
+// that runs in full; the game waits for it and comes back where it left. Breaks come only in a sport's acceptable
+// windows (its own stoppages: Grid Iron's timeouts, injuries, scores, the change after a punt, the two-minute warning,
+// the end of a quarter): window(why, must) takes one when at least `gap` seconds of the broadcast have aired since the
+// last break (`mustGap` for the windows that are always a break when they can be: must), else lets the window go by.
+// fixed(why) is a break that always runs (before the game; between the half-time show's parts). now(): the broadcast's
+// time so far. Each break's beat says why it came (why).
+export const BREAK_SPOTS = 3;
+export function tvBreaks(rng, add, now, { gap = 150, mustGap = 60 } = {}) {
+  const ads = adReel(rng, add); let last = -Infinity;
+  const run = (why) => { const b = ads(BREAK_SPOTS); b.why = why; last = now(); return b; };
+  return { fixed: (why) => run(why), window: (why, must = false) => (now() - last >= (must ? mustGap : gap) ? run(why) : null) };
+}

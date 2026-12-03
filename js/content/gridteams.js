@@ -60,8 +60,17 @@ const team = (k, name, code, stadium, shirt, pattern, mascot, w, l, gf, ga, form
     return p;
   });
   const coach = (n) => ANIMALS[(k * 7 + n * 5 + 1) % ANIMALS.length];
-  return { name, code, stadium, kit: { shirt, pattern }, mascot, w, l, gf, ga, form, squad, coach: coach(0), oc: coach(1), dc: coach(2), run, aggr, blitz };
+  return { name, code, stadium, kit: { shirt, pattern }, mascot, w, l, gf, ga, form, squad, bench: benchOf(k), coach: coach(0), oc: coach(1), dc: coach(2), run, aggr, blitz };
 };
+// The bench (docs/GRIDIRON.md GT-5): six backups a team, one for each group (a quarterback, a back, a receiver, a
+// lineman each side of the ball, a defensive back), a step down from the starters. Whoever goes off hurt is replaced
+// by his group's backup; BENCH_FOR: the group each squad place draws from.
+export const BENCH = ['QB', 'RB', 'WR', 'OL', 'DL', 'DB'];
+export const BENCH_FOR = SQUAD.map((pos) => (pos === 'QB' ? 0 : pos === 'RB' ? 1 : pos === 'WR' || pos === 'TE' ? 2 : ['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 3 : ['DE', 'DT', 'OLB', 'MLB'].includes(pos) ? 4 : ['CB', 'FS', 'SS'].includes(pos) ? 5 : -1));
+const PRE = ['Bram', 'Cole', 'Dax', 'Fen', 'Gus', 'Hux', 'Ike', 'Jax', 'Kip', 'Lux', 'Moe', 'Nix'], SUF = ['ley', 'ton', 'ard', 'ick', 'er', 'son'];
+const STAND_IN = { QB: 'QB', RB: 'RB', WR: 'WR', OL: 'LG', DL: 'DT', DB: 'CB' };
+const benchOf = (k) => BENCH.map((g, j) => { const pos = STAND_IN[g], S = shapeOf(pos), p = { name: PRE[(k * 5 + j * 7) % 12] + SUF[(k + j) % 6], num: [7, 35, 84, 68, 98, 26][j], animal: ANIMALS[(k * 3 + j * 5 + 7) % ANIMALS.length], pos, bench: g };
+  KEYS.forEach((key, n2) => { p[key] = r2((S[key] + (frac(k * 37 + j * 11 + n2 * 5) - 0.5) * 0.2) * 0.9); }); return p; });
 // (the season before the House: seventeen games a team)
 export const GRID = [
   team(0, 'Paradise Bears', 'PAR', 'Royal Paradise Field', 'dark', 'plain', 'bear', 11, 6, 402, 341, 1, 0.5, 0.55, 0.35),
