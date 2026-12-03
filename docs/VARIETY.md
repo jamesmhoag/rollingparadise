@@ -382,3 +382,7 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
 - **The car on its springs, all ways** (VF-1), FastCar: besides the pitch, the body rolls onto its outside springs in a
   corner by the turn's pull (how fast it is turning times how fast it is going), the outside dipped and the inside
   lifted, up to about 3° in the hardest corners, as slight as stiff springs have it; never in the pits or once out.
+- **The marshals** (VF-3), FastCar: a marshal's post on the outside of every real corner, beyond the wall, its flag
+  furled down the pole while the race runs and waved big through a caution. Beast Racing's stride by speed and the
+  going seen (VR-1, VR-3) were already there: cadence rising with speed, the spent stride shortening, wet going throwing
+  up more dirt and muddying the silks.

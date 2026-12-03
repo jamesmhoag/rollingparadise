@@ -656,6 +656,19 @@ function scenery(pp, scr, c, sec, hype, flag) {
     for (let k = 0; k < n; k++) { const u = a + ((b - a) * k) / n, v = a + ((b - a) * (k + 1)) / n; line3(scr, c, wp(0, u, k % 2 ? y1 : y0), wp(0, v, k % 2 ? y0 : y1), S); }
     line3(scr, c, wp(0, 0, y1), wp(0, 0, TR.GANTRY_Y), K); // (the camera's mast)
   }); }
+  // (VF-3 the marshals: a post on the outside of every real corner, beyond the wall, a flag on its pole furled while the
+  // race runs and waved, two-handed and big, through a caution)
+  for (const x of TR.SECTIONS) {
+    if (!((x.kind === 'hard' && x.turn >= 45) || (x.kind === 'soft' && x.turn >= 90))) continue;
+    const pm = (x.from + x.to) / 2, [r0, l0] = TR.edges(pm), side = x.dir === 'right' ? -1 : 1, lat = (side > 0 ? r0 : l0) + side * 1.6, z = seen(wp(pm, lat)); if (z == null) continue;
+    pp.add(z, () => {
+      const h = TR.at(pm).h; box(scr, c, wp(pm - 0.25, lat - 0.25), fwdOf(h), rightOf(h), 0.5, 0.5, 0, 0.8, { top: W, side: S, end: S });
+      const pole = onScreen(c, wp(pm, lat, 0.8)), tip = onScreen(c, wp(pm, lat, 1.6)); if (!pole || !tip) return;
+      scr.line(pole[0], pole[1], tip[0], tip[1], K, 1); const s2 = Math.max(1, Math.round((c.F * 0.25) / tip[2])), fx = Math.round(tip[0]), fy = Math.round(tip[1]);
+      if (flag !== 'caution') { scr.rect(fx, fy, 1, s2 * 2, H); return; } // (furled down the pole)
+      const sw = Math.round(wave(sec, 7, pm) * s2 * 0.8); for (let y = 0; y < s2; y++) for (let q = 0; q < s2 * 1.5; q++) scr.set(fx + sw + q, fy + y + Math.round(wave(sec * 1.0 + q * 0.6, 11) * s2 * 0.15), (q + y) % 4 < 2 ? W : H);
+    });
+  }
   // the starter's stand over the line, and its flag
   { const [, l] = TR.edges(0), lat = l - 0.75, z = seen(wp(0, lat)); if (z != null) pp.add(z - 0.05, () => {
     const h = TR.at(0).h, o = wp(-0.3, lat); box(scr, c, o, fwdOf(h), rightOf(h), 0.6, 0.6, 0, 1.3, { top: W, side: S, end: S });
