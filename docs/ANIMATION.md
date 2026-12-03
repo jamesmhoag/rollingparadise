@@ -285,7 +285,11 @@ differed from what the reference shows:
   the far leg kicked up bent at the knee and the push leg trailing straight; down on the side (the hip and the lower
   forearm, not the belly) with the top leg still up as it comes down.
 
-Still to study from reference: the layup's finish, the gate break, the pit crew at work. (Packing's
+- **Beast Racing, the gate break** (slow-motion clips from the gate). Runners left the stalls in their full gallop.
+  Now the first strides are short and choppy, each hoof down longer, the two hinds driving off together, and more dirt
+  thrown up behind; it settles into the gallop by three and a half lengths out (`o.brk`).
+
+Still to study from reference: the layup's finish, the pit crew at work. (Packing's
 strikes are not wanted: it stays a grappling sport, the other combat sports only reference for like moments.) Football
 (Gridiron) is next.
 

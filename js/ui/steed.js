@@ -49,10 +49,12 @@ const LANDS = [0.1, 0, 0.38, 0.28]; // hind left, hind right, fore left, fore ri
 const galloped = (t, amp, duty) => { t = ((t % 1) + 1) % 1; if (t < duty) { const k = t / duty; return [amp * cos(Math.PI * k), -sin(Math.PI * k)]; } const k = (t - duty) / (1 - duty); return [-amp * cos(Math.PI * k), 0.6 * sin(Math.PI * k)]; }; // (folded, not crumpled: the hooves stay under the belly)
 // four legs under a body: phases as the gait has them (a walk: one at a time; a run: the gallop above)
 function fourLegs(out, o, { fx, hx, top, len, z, w, tone, amble = false }) {
-  const [amp] = GAIT[o.gait] || GAIT.run, run = (o.gait === 'run' || o.gait === 'drive' || o.gait === 'tire') && !amble, ph = o.phase, duty = o.gait === 'tire' ? 0.44 : 0.32;
+  // (o.brk, 0 … 1: out of the gate, from slow-motion reference: the first strides short and choppy, each hoof down longer,
+  // the two hinds driving off together; settled into the gallop by 1)
+  const brk = o.brk ?? 1, [amp0] = GAIT[o.gait] || GAIT.run, amp = amp0 * (0.62 + 0.38 * brk), run = (o.gait === 'run' || o.gait === 'drive' || o.gait === 'tire') && !amble, ph = o.phase, duty = (o.gait === 'tire' ? 0.44 : 0.32) + 0.12 * (1 - brk);
   const offs = [0, 0.5, 0.25, 0.75]; // (walking: one at a time)
   [[hx, -z, false], [hx, z, false], [fx, -z, true], [fx, z, true]].forEach(([x, zz, fore], k) => {
-    if (run) { const [a, lift] = galloped(ph - LANDS[k], amp * (fore ? 0.9 : 1), duty); leg(out, [x, top, zz], len, a, lift, w, zz < 0 ? shadeOf(tone) : tone, K, fore); return; }
+    if (run) { const [a, lift] = galloped(ph - (fore ? LANDS[k] : LANDS[k] * brk + 0.05 * (1 - brk)), amp * (fore ? 0.9 : 1), duty); leg(out, [x, top, zz], len, a, lift, w, zz < 0 ? shadeOf(tone) : tone, K, fore); return; }
     const a = sin(TAU * (ph + offs[k])) * amp * (amble ? 0.55 : 1) * (fore ? 0.9 : 1), lift = amble ? Math.max(0, cos(TAU * (ph + offs[k]))) * 0.35 : cos(TAU * (ph + offs[k]));
     leg(out, [x, top, zz], len, a, lift * 0.5, w, zz < 0 ? shadeOf(tone) : tone, K, fore);
   });
