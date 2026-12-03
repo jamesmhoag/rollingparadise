@@ -277,4 +277,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   out of reach (FT-3); `byHeight()` blends a move's low, middle and high poses (FT-2, FT-5); `strideTo()` times a run so
   a chosen foot comes down at a chosen moment (FT-4). Used by: Kickball's outfield catch (a short one at the waist, a
   liner at the chest, a slice at the shoulder, a fly or a pop overhead, the hands where the ball comes down), Globall's
-  strike (the run-in's strides timed so the plant foot comes down as the plant begins).
+  strike (the run-in's strides timed so the plant foot comes down as the plant begins), Globall's save close-up (the
+  keeper's gloves reach the ball's own point, high or low, at the post or in the corner, the body stretching in when
+  the ball is beyond the arms; a caught ball held where the gloves are drawn).

@@ -7,7 +7,7 @@
 // Everything here is a function of the moment, so the same second always draws the same picture.
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
 import { mannerOf, styled } from '../variety.js';
-import { strideTo } from '../fit.js';
+import { strideTo, reach as reachTo } from '../fit.js';
 import { W, E, S, K, H, M, HEAD, NECK, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
@@ -1382,9 +1382,14 @@ function saveReplay(scr, b, s, sec, sd) {
   const reach = [d * 14 * 2.6, -11 * 2.6], fall = clamp((after - 0.5) / 0.3, 0, 1), at = [tx - reach[0], ty - reach[1]];
   const kx = Math.round(side ? 80 : 80 + (at[0] - 80) * go), ky = Math.round(pose === 'fists' ? 104 - Math.sin(clamp((s - (hit - 0.15)) / 0.75, 0, 1) * Math.PI) * 14 : side || s < hit - 0.15 ? 104 : at[1] + (104 - at[1]) * (1 - go) + (104 - at[1]) * fall);
   const sideOn = pose === 'dive' || pose === 'sprawl' || pose === 'hold'; // (up off the grass with it clutched to his chest, side on)
-  big(scr, pose, kx, ky, sideOn ? d : 1, 2.6, kl, ka, sec, { view: sideOn ? null : 'front', pose: pose === 'ready' ? bob('ready', sec, 0, 1) : undefined });
-  // the ball: from the shooter toward the camera's side of the goal, growing; then held, or away off his hands
-  const f = clamp(s / hit, 0, 1), held = side ? [kx, ky - 30] : pose === 'hold' ? [kx + d * 7, ky - 32] : [kx + reach[0], ky + reach[1]], bx = after < 0 ? 80 + (tx - 80) * f : e.res === 'caught' ? held[0] : tx + d * after * 150, by = after < 0 ? 118 + (ty - 118) * f - Math.sin(Math.PI * f) * 10 : e.res === 'caught' ? held[1] : ty - after * 70;
+  // FT-3 from the moment he goes for it until it is gone or gathered, the gloves are where the ball is: up for a high one,
+  // down at the shins for one at his legs, out at full stretch at the end of a dive (the pose bent to meet it)
+  const meet = s > hit - 0.15 && (after < 0.45 || e.res === 'caught') && pose !== 'hold' && pose !== 'sprawl', dirK = sideOn ? d : 1;
+  const P0 = pose === 'ready' ? bob('ready', sec, 0, 1) : F[pose], Pm = meet ? reachTo(P0, 'both', [((tx - kx) / 2.6) * dirK, (ty - ky) / 2.6], { lean: 4 }) : P0;
+  const kj = big(scr, pose, kx, ky, dirK, 2.6, kl, ka, sec, { view: sideOn ? null : 'front', pose: Pm });
+  // the ball: from the shooter toward the camera's side of the goal, growing; then held (in his gloves), or away off his hands
+  const gl = [(kj[HB][0] + kj[HF][0]) / 2, Math.min(kj[HB][1], kj[HF][1])];
+  const f = clamp(s / hit, 0, 1), held = pose === 'hold' ? [kx + d * 7, ky - 32] : meet ? gl : side ? [kx, ky - 30] : [kx + reach[0], ky + reach[1]], bx = after < 0 ? 80 + (tx - 80) * f : e.res === 'caught' ? held[0] : tx + d * after * 150, by = after < 0 ? 118 + (ty - 118) * f - Math.sin(Math.PI * f) * 10 : e.res === 'caught' ? held[1] : ty - after * 70;
   if (after < 0) for (let i = 1; i < 5; i++) { const q = Math.max(0, f - i * 0.05); scr.set(Math.round(80 + (tx - 80) * q), Math.round(118 + (ty - 118) * q - Math.sin(Math.PI * q) * 10), i % 2 ? W : H); } // (its trail)
   burst(scr, tx, ty, after / 0.3);
   if (bx > -6 && bx < SW + 6) ball(scr, Math.round(bx), Math.round(by), Math.max(1, Math.round(1 + f * 3)));
