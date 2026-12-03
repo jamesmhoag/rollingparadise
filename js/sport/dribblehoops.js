@@ -323,20 +323,22 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const fight = ([a, b]) => { const p = pl(a, b); return (0.3 + p.reb) * (0.6 + (p.ft - 6) * 0.5 + p.hops * 0.3) * Math.exp(-dist(pos[a][b], land) / T.rebReach) * (a === d ? T.boxOut * (kind === 'ft' ? 1.5 : 1) : 1) * (1 - 0.3 * tired(a, b)); };
     // DR-47: the offence goes for it too: hands go up from both sides, and now and then it is batted out of the scrum, off
     // someone's hands, to whoever is out on the perimeter (either side, by who is nearest where it pops to)
+    // (whoever comes down with it: there in `secs`; the side shooting keeps it, a put-back when close, or it turns over)
+    const won = (e, tm, i, at, secs, putback) => {
+      go[tm][i] = at; advance(secs); clearGo(); fin(e, secs);
+      if (tm === k) { P.c = i; P.mk = -1; P.sc = T.orebClock; P.drive = false; P.tri = 0; P.play = null; P.moment = 0; P.hot = null; P.dead = false; P.putback = putback(); P.back = false; }
+      else turn(d, i);
+    };
     if (kind !== 'ft' && rng.chance(T.batOut)) {
       const [bt, bi] = rng.weighted(ALL, fight), a = span(-1.25, 1.25), r = span(15, 23), spot = inCourt([hp[0] - dr * Math.cos(a) * r, WID / 2 + Math.sin(a) * r]);
       const [tm, i] = rng.weighted(ALL, ([x, y]) => 1 / (dist(pos[x][y], spot) + 2) ** 3 * (x === k ? T.batOff : 1));
       const e = push('reb', { team: tm, slot: i, offb: tm === k, land: spot.map(Math.round), bat: [bt, bi] });
-      go[tm][i] = spot; advance(1.2); clearGo(); fin(e, 1.2);
-      if (tm === k) { P.c = i; P.mk = -1; P.sc = T.orebClock; P.drive = false; P.tri = 0; P.play = null; P.moment = 0; P.hot = null; P.dead = false; P.putback = false; P.back = false; }
-      else turn(d, i);
+      won(e, tm, i, spot, 1.2, () => false);
       return;
     }
     const [tm, i] = rng.weighted(ALL, fight);
     const e = push('reb', { team: tm, slot: i, offb: tm === k, land: land.map(Math.round) });
-    go[tm][i] = land; advance(0.8); clearGo(); fin(e, 0.8);
-    if (tm === k) { P.c = i; P.mk = -1; P.sc = T.orebClock; P.drive = false; P.tri = 0; P.play = null; P.moment = 0; P.hot = null; P.dead = false; P.putback = dist(pos[k][i], hp) <= 6.5; P.back = false; }
-    else turn(d, i);
+    won(e, tm, i, land, 0.8, () => dist(pos[k][i], hp) <= 6.5);
   }
   // everyone's run to the glass (or back) while a shot is in the air
   const crash = () => {
