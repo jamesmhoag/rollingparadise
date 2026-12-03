@@ -205,6 +205,19 @@ function lowSun(scr, x, a, top, F, sunA, r = 0.16) {
 }
 // The ground (THEMES ground()): g, the field at the spot (fieldAt: d from the road's edge, inside the loop, the
 // nearest progress); gx, gz the spot; x, y the pixel; k how far off; sec the clock; ray() the pixel's bearing.
+// The shore outside the road (Paradise, Sunset): the beach (sand wide), the surf lapping it, the shallows (over a reef,
+// its coral in dark patches, or plain), the drop and the dark sea, waves rolling in here and there, and the low sun's
+// glitter across the water (glit: how wide its path)
+function shore(th, g, gx, gz, x, y, k, sec, ray, sand = 3, reef = true, glit = 0.1) {
+  const d = g.d;
+      if (d < sand) return d > sand - 0.4 ? H : (x * 3 + y) % 7 === 0 ? H : W; // (white sand, the wet edge a tone down)
+      if (d < sand + 0.4) return Math.sin(sec * 1.6 + g.p * 0.9) > -0.2 ? W : H; // (the surf lapping the beach)
+      if (d < sand + 3) { const coral = reef && hash(Math.floor(gx * 1.2) * 57 + Math.floor(gz * 1.2) * 131) > 0.7; return coral ? ((x + y) % 2 ? M : E) : (x + y) % 2 ? H : E; } // (the shallows over the reef)
+      if (d < sand + 3.8) return (x + y) % 2 ? M : S; // (the drop)
+      const glint = Math.abs(wrapA(ray() - th.sunA)) < glit + 0.002 * k && (x * 5 + y * 3 + Math.floor(sec * 5)) % 4 === 0; if (glint) return y % 2 ? W : H; // (the sun's path across the water)
+      const ph = (d * 0.45 - sec * 0.3) % 2.5, crest = ph > 0 && ph < 0.1 && hash(Math.floor(g.p / 3) * 17 + Math.floor((d * 0.45 - sec * 0.3) / 2.5) * 7) > 0.45; if (crest && d < 60) return k < 40 ? H : M; // (a wave coming in, here and there)
+      return d > 14 && (x + y) % 2 ? K : S;
+}
 const grass = (g, gx, gz, x, y, k) => { const tile = (Math.floor(gx / 2) + Math.floor(gz / 2)) & 1; return k < 30 ? (tile ? M : E) : k < 44 ? (tile && (x + y) % 2 === 0 ? M : E) : k > 58 && (x + y * 2) % 4 === 0 ? H : E; };
 const THEMES = {
   // Paradise at sunrise: the resort on its island, lawns in the infield; outside the road a white beach, the coral
@@ -214,14 +227,7 @@ const THEMES = {
     treeOn: (g) => g.inside || g.d < 2.7, treeReach: 1.5,
     ground(g, gx, gz, x, y, k, sec, ray) {
       if (g.inside) { const st = Math.floor((gx + gz) / 1.5) & 1; return g.d < 0.6 ? H : st ? E : (x + y) % 3 === 0 ? M : E; } // (the lawns, mown in stripes)
-      const d = g.d;
-      if (d < 3) return d > 2.6 ? H : (x * 3 + y) % 7 === 0 ? H : W; // (white sand, the wet edge a tone down)
-      if (d < 3.4) return Math.sin(sec * 1.6 + g.p * 0.9) > -0.2 ? W : H; // (the surf lapping the beach)
-      if (d < 6) { const coral = hash(Math.floor(gx * 1.2) * 57 + Math.floor(gz * 1.2) * 131) > 0.7; return coral ? ((x + y) % 2 ? M : E) : (x + y) % 2 ? H : E; } // (the shallows over the reef)
-      if (d < 6.8) return (x + y) % 2 ? M : S; // (the drop)
-      const glint = Math.abs(wrapA(ray() - this.sunA)) < 0.1 + 0.002 * k && (x * 5 + y * 3 + Math.floor(sec * 5)) % 4 === 0; if (glint) return y % 2 ? W : H; // (the sun's path across the water)
-      const ph = (d * 0.45 - sec * 0.3) % 2.5, crest = ph > 0 && ph < 0.1 && hash(Math.floor(g.p / 3) * 17 + Math.floor((d * 0.45 - sec * 0.3) / 2.5) * 7) > 0.45; if (crest && d < 60) return k < 40 ? H : M; // (a wave coming in, here and there)
-      return d > 14 && (x + y) % 2 ? K : S; },
+      return shore(this, g, gx, gz, x, y, k, sec, ray); },
     horizon(scr, x, a, top, hz, F) { // (the sun rising over the sea; the rest of the resort across the bay: towers crowned with three points, a dome or two, more behind in the haze)
       lowSun(scr, x, a, top, F, this.sunA, 0.14);
       { const dd = Math.abs(wrapA(a - this.sunA)); if (dd < 1.2 || dd > 2.9) return; } // (across the bay, away from the sun)
@@ -230,13 +236,22 @@ const THEMES = {
       const h = 8 + Math.round(hash(tw + 3) * 16), xi = Math.floor(a * 26 * 6) % 6; tower(scr, x, top, h, true, xi === 5 ? K : S); // (each tower's far side in shade)
       if (w > 0.7 && (xi === 1 || xi === 3 || xi === 5)) for (let y = top - h - 3; y < top - h; y++) if (y >= 0) scr.px[y * SW + x] = H; // (the crown's points, catching the sun)
       if (w > 0.45 && w <= 0.7 && xi >= 2 && xi <= 3) for (let y = top - h - 2; y < top - h; y++) if (y >= 0) scr.px[y * SW + x] = E; } },
-  sunset: { ridge: 0.7, ridgeCol: S, plant: 'cactus', sign: 'SUNSET', sky: [E, H, W],
-    horizon(scr, x, a, top, hz, F) { // (a low sun, banded, over flat-topped mesas; its glow in the sky round it)
-      const d = a - 2.2, r = 0.16;
-      if (Math.abs(d) < r * 2.2) { const gh = Math.round(F * Math.sqrt(r * r * 4.84 - d * d) * 0.8); for (let y = Math.max(0, top - gh); y < top; y++) if ((x + y) % 2 === 0 || top - y < gh * 0.5) scr.px[y * SW + x] = W; }
-      if (Math.abs(d) < r) { const hh = Math.round(F * Math.sqrt(r * r - d * d) * 0.9); for (let y = Math.max(0, top - hh); y < top; y++) scr.px[y * SW + x] = (top - y) % 4 === 1 ? E : (top - y) % 4 === 2 ? H : W; }
-      { const m = Math.floor(a * 3 + 0.5), mh = hash(m + 70) > 0.4 ? 7 + Math.round(hash(m + 9) * 6) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = M; } // (the far mesas, hazed)
-      const m = Math.floor(a * 5), mh = hash(m + 40) > 0.55 ? 4 + Math.round(hash(m) * 5) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = top - y === mh ? K : S; } },
+  // Sunset: the beach at sundown and the city on the bay. A boardwalk and a plaza of palms in the infield; outside
+  // the road a wide pale beach, the surf, the sandy shallows and the sea, the sun going down into it, its path of light
+  // across the water; across the bay the city's towers in silhouette against the glow, their windows coming on.
+  sunset: { ridge: 0, ridgeCol: S, plant: 'palm', sign: 'SUNSET', sky: [M, E, H, W], haze: [H, E], sunA: SUN_A,
+    treeOn: (g) => g.inside || g.d < 3.2, treeReach: 2,
+    ground(g, gx, gz, x, y, k, sec, ray) {
+      if (g.inside) { if (g.d < 1.6) { const plank = Math.floor((g.p * 3) % 2) ? H : W; return (Math.floor(g.d * 4) % 2 === 0 && k < 26) ? E : plank; } // (the boardwalk along the road)
+        const u = gx * 1.4, v = gz * 1.4; if (k < 30 && (Math.abs(u - Math.round(u)) < 0.06 || Math.abs(v - Math.round(v)) < 0.06)) return M; return (Math.floor(u) + Math.floor(v)) & 1 ? H : E; } // (the plaza, paved in squares)
+      return shore(this, g, gx, gz, x, y, k, sec, ray, 3.6, false, 0.2); },
+    horizon(scr, x, a, top, hz, F) {
+      lowSun(scr, x, a, top, F, this.sunA, 0.2);
+      const dd = Math.abs(wrapA(a - this.sunA)); if (dd < 1.0) return; // (open sea under the sun; the city round the rest of the bay)
+      { const tw = Math.floor(a * 16 + 0.3), w = hash(tw + 31); if (w > 0.25) tower(scr, x, top, 16 + Math.round(hash(tw + 37) * 20), (x + tw) % 3 === 0, M); } // (the far rank, hazed)
+      const tw = Math.floor(a * 28), w = hash(tw + 13); if (w < 0.2) return; const h = 8 + Math.round(hash(tw + 17) * 22);
+      tower(scr, x, top, h, hash(tw + 19) > 0.4, K); // (the near rank in silhouette, some windows lit)
+      if (w > 0.85) for (let y = top - h - 4; y < top - h; y++) if (y >= 0 && Math.floor(a * 28 * 6) % 6 === 2) scr.px[y * SW + x] = K; } }, // (a mast on the tallest)
   // Neon by night: black streets everywhere, lit at the corners, the city all round, towers lit window by window, and
   // its set pieces glowing over it (a wheel turning, a spire with its beacon, the searchlights, a sign on a tower)
   neon: { ridge: 0, ridgeCol: K, plant: 'block', sign: 'NEON', sky: [K, K, S, M], haze: [S, K], night: true,
