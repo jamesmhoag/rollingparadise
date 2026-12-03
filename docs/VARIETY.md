@@ -325,3 +325,7 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   the ball's shadow lands further off the higher it is. Globall's sun is behind the main stand, so its shadows fall
   toward the far side, agreeing with the stand's own shade on the broadcast picture, which reaches further down the
   pitch on a late, low sun; the close-ups' shadows are drawn out to the sun's side.
+- **The edges of the pitch alive** (ST-6), Globall's field cameras: photographers knelt in a row behind each goal line
+  either side of the goal, each lens swinging after the ball at its own speed; ball kids along the touchlines, shifting
+  their weight, watching it; stewards in hi-vis along the front of the stands, facing the crowd. Who and where from the
+  ground's seed, the same all match; none drawn right under a camera's lens.

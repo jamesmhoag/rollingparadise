@@ -896,8 +896,28 @@ function fieldCam(scr, b, k, sec, sd, ctx, shot) {
   }
   { const x = bw[0] + (b.ball && b.ball[2] > b.ball[0] ? -7 : 7), z = clamp(bp[1] + 0.18, 0.05, 0.95) * PW, s = onScreen(c, [x, 0, z]); // (the referee, as on the stadium camera)
     if (s) list.add(s[2], () => stood(scr, c, x, z, [bw[0] - x, bw[1] - z], UNIT, b.ref === 'whistle' || b.ref === 'point' ? F.whistle : F[HL_RUN[Math.floor(sec * 13) % 8]], REF, { animal: sd.ref })); }
+  edges(scr, c, list, bw, sec, sd);
   list.ball([bw[0], bp[2] * 0.44 + 0.12, bw[1]], 0.17, (x, y, r) => ball(scr, x, y, r)); list.flush();
   for (const gg of [0, 100]) if (behind(gg)) goal3(scr, c, gg);
+}
+// ST-6 the edges of the pitch, alive: photographers knelt in a row behind each goal line, their lenses swinging after the
+// ball (a quick one or a slow one); ball kids stood along the touchlines, shifting their weight, watching it; stewards
+// along the front of the stands, hi-vis, their backs to the play, facing the crowd. Where each one is and who they are
+// from the ground's seed (HOUSE), the same all match.
+const EDGE_ANIMALS = ['owl', 'hog', 'fox', 'yak', 'emu', 'cod', 'bat', 'ant'];
+const PRESS = { skin: H, sleeve: K, suit: S, thigh: K, legs: K, shoes: K }, KIDS = { skin: H, sleeve: M, suit: M, thigh: K, legs: H, shoes: K }, VIS = { skin: H, sleeve: W, suit: W, thigh: K, legs: K, shoes: K };
+function edges(scr, c, list, bw, sec, sd) {
+  const seed = Math.round(HOUSE.seed * 10) + 7, who = (n) => EDGE_ANIMALS[Math.floor(hash(seed + n * 13) * EDGE_ANIMALS.length)];
+  // (none right under the lens to block it)
+  const put = (x, z, heading, P, look, n, u = UNIT) => { if (Math.hypot(x - c.at[0], z - c.at[2]) < 10) return; const s = onScreen(c, [x, 0, z]); if (s) list.add(s[2], () => stood(scr, c, x, z, heading, u, P, look, { animal: who(n) })); };
+  for (const g of [0, 1]) for (let i = 0; i < 7; i++) { // (the photographers, either side of the goal, none in front of it)
+    const n = g * 20 + i, zz = PW / 2 + (i < 3 ? -1 : 1) * (6.5 + (i % 4) * 3.4 + hash(seed + n) * 1.6), x = g ? PL + 3.2 + hash(seed + n * 3) * 0.8 : -3.2 - hash(seed + n * 3) * 0.8;
+    const lag = 0.6 + hash(seed + n * 5) * 0.8, aim = [bw[0] + Math.sin(sec * lag + n) * 3 - x, bw[1] - zz]; // (each following it at their own speed)
+    put(x, zz, aim, F.crouch, PRESS, n); }
+  for (const [x, z] of [[18, -2.2], [PL / 2 + 8, -2.2], [PL - 18, -2.2], [26, PW + 2.2], [PL - 26, PW + 2.2]]) { const n = Math.round(x * 3 + z); // (the ball kids)
+    put(x, z, [bw[0] - x, bw[1] - z], Math.floor(sec * 0.7 + hash(seed + n) * 9) % 3 ? F.stand : F.ready2, KIDS, n, UNIT * 0.74); }
+  for (let i = 0; i < 6; i++) { const x = 8 + i * (PL - 16) / 5 + (hash(seed + i * 7) - 0.5) * 6, z = i % 2 ? PW + SIDE - 1.6 : -SIDE + 1.6; // (the stewards, facing the stands)
+    put(x, z, [0, i % 2 ? 1 : -1], F.stand, VIS, 40 + i); }
 }
 // everyone in their places for the kick-off (and the walk out to them from the tunnel)
 const lineUp = (ph, kickTeam, L) => layout([50, 0.5], { team: kickTeam, who: (L?.[kickTeam] ?? GL.DEFAULT).fw.at(-1), mk: -1 }, ph, L).map(([x, y], n) => ({ team: n < 11 ? 0 : 1, i: n % 11, x, y, key: 'stand', dir: GL.attacksRight(n < 11 ? 0 : 1, ph) ? 1 : -1 }));
