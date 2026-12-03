@@ -328,6 +328,7 @@ export const SPR = {
   stand: ['.hh.', '.hh.', 'ssss', 'ssss', '.ss.', '.pp.', '.k.k', '.k.k', '.k.k'],
   run1: ['..hh', '..hh', '.sss', 'ssss', '.ss.', '.pp.', '.k.k', 'k..k', 'k...'],
   run2: ['..hh', '..hh', '.sss', 'sss.', '.ss.', '.pp.', '.kk.', '.kk.', '..k.'],
+  runa: ['..hh', '..hh', '.sss', 'ssss', '.ss.', '.pp.', '.kk.', '.k.k', 'k..k'], runb: ['..hh', '..hh', '.sss', '.sss', '.ss.', '.pp.', '.kk.', '..kk', '..k.'], // (the strides between: one foot coming through, the other pushing off)
   kick: ['.hh..', '.hh..', 'sss..', 'sss..', '.ss..', '.pp..', '.k.k.', '.k..k', '.k...'],
   slide: ['.......', 'hh.....', 'hh.....', 'ssssppk', '.....kk'],
   stumble: ['.......', '..hh...', '..hhss.', '.sssss.', '..spp..', '.k...k.', 'k.....k'],

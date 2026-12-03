@@ -268,6 +268,9 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 | KB-35 | **Struck out**: the kicker does not just vanish. Head down, a kick at the dirt, and the walk off; then high home for the walk back to the dugout while the ball goes back to the roller (the third out is the change of sides instead). | Auto (order) · Lab |
 | KB-36 | **The catcher makes the play**: across to the line the roll is coming in on, down on it with both hands, up with it in hand (seen: the kicker is out of the box), a step and a throw back to the roller, who takes it. | Lab |
 | KB-37 | **The kicker on deck** is seen in the cut-away cameras, by the circle, swinging a leg. | Lab |
+| KB-38 | **The uniform** is a ball player's: trousers to the knee, socks up to them in the side's other tone, black cleats. | Lab |
+| KB-39 | **Cheering is a ball game's**: both arms up, clapping, a fist pulled down by the hip, a hand up for a high five from the team-mate waiting at the plate. Not a footballer's star jump and roar. | Lab |
+| KB-40 | **The change of sides**: everyone jogs at their own pace (the quick ones are in first), the side coming off to its own dugout from wherever the last play left them, the other out of theirs to their places. | Lab |
 | KB-38 | **Every player is always their own animal**: a runner standing on base, the kicker on deck, the sides changing over and the winners celebrating are each drawn as who they are (their own kind and their place on the team), never as another of their side; the base coaches are the manager's kind. The same in the highlights. | Auto (`tests/highlights.mjs`) |
 
 ## Decided

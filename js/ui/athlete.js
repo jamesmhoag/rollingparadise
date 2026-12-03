@@ -23,7 +23,7 @@ import { vsub as sub, vdot as dot, vcross as cross, vlen as len, vnorm as norm, 
 export const BUILDS = {
   globall: { thigh: 5.7, shin: 5.5, ankle: 0.9, foot: 2.6, torso: 6.4, neck: 2.3, upper: 3.4, fore: 3.1, hand: 0.9, hipW: 1.2, shW: 2.3,
     glute: 1.4, quad: 1.2, ham: 1.08, vast: 1.02, thighR: 1.28, kneeR: 0.86, calf: 0.98, shinR: 0.72, ankleR: 0.5, waistW: 0.98, waistR: 1.06, chestW: 1.58, chestR: 1.3, delt: 1.0, bicep: 0.7, tricep: 0.66, upperR: 0.68, elbowR: 0.56, foreR: 0.64, wristR: 0.46, handR: 0.66, neckR: 0.66 },
-  kickball: { thigh: 5.5, shin: 5.4, ankle: 0.9, foot: 2.6, torso: 6.6, neck: 2.3, upper: 3.5, fore: 3.2, hand: 0.9, hipW: 1.2, shW: 2.5,
+  kickball: { shorts: 0.94, sock: 0.03, thigh: 5.5, shin: 5.4, ankle: 0.9, foot: 2.6, torso: 6.6, neck: 2.3, upper: 3.5, fore: 3.2, hand: 0.9, hipW: 1.2, shW: 2.5,
     glute: 1.34, quad: 1.1, ham: 0.98, vast: 0.94, thighR: 1.2, kneeR: 0.84, calf: 0.88, shinR: 0.7, ankleR: 0.5, waistW: 1.04, waistR: 1.12, chestW: 1.74, chestR: 1.4, delt: 1.14, bicep: 0.82, tricep: 0.78, upperR: 0.76, elbowR: 0.6, foreR: 0.72, wristR: 0.5, handR: 0.7, neckR: 0.7 },
   // DribbleHoops': a basketball player's, long in the arm and the leg, lean, big hands (and drawn by each player's height)
   hoops: { thigh: 6.1, shin: 6, ankle: 0.9, foot: 2.7, torso: 6.2, neck: 2.3, upper: 3.8, fore: 3.5, hand: 1, hipW: 1.2, shW: 2.4,
