@@ -27,6 +27,7 @@ import { ANIMALS, PACKERS, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
 import { statsOf } from '../../sport/stats.js';
+import * as FORM from '../../sport/form.js';
 
 const up = (s) => String(s).toUpperCase();
 // where each sport's picture is, between its bars (the close-up is framed inside it, so a bar is never blown up)
@@ -336,12 +337,49 @@ function statsCard(scr, k, sec, sheet, names, head = t('tv.hl.stats.head')) {
     if (two) { const a = up(String(r[1]).replace(/%/g, '')), b = up(String(r[2]).replace(/%/g, '')), l = up(String(r[0])); scr.text(a.slice(0, 11), 9, y, W); scr.text(b.slice(0, 11), 151 - textWidth(b.slice(0, 11)), y, W); centred(scr, l.slice(0, 18), y, H); }
     else { scr.text(up(String(r[0])).slice(0, 14), 9, y, H); const v = up(String(r[1]).replace(/%/g, '')).slice(0, 20); scr.text(v, 151 - textWidth(v), y, W); } });
 }
+// The player of the game (MV-): their face and shirt on the left (MV-8), their line beside it, against the league's
+// average at their position where the sport keeps one (MV-9)
 function mvpCard(scr, k, sec, mvp) {
   scr.fill(K); studioWall(scr, sec); scr.tone(0, 0, SW, SH, 1);
-  scr.rect(0, 6, SW, 14, W); centred(scr, up(t('tv.hl.mvp')), 10, K);
-  scr.text(up(mvp.name).slice(0, 12), Math.round((SW - textWidth(up(mvp.name).slice(0, 12), 2)) / 2), 25, W, 2); centred(scr, up(mvp.sub || '').slice(0, 30), 41, H);
-  mvp.line.slice(0, 6).forEach(([l, v], i) => { const y = 52 + i * 9; if (k * 9 <= i) return; scr.rect(20, y - 1, 120, 8, i % 2 ? S : M); scr.text(up(String(l)).slice(0, 16), 23, y, H); const vv = up(String(v).replace(/%/g, '')); scr.text(vv, 137 - textWidth(vv), y, W); });
-  (mvp.notes || []).slice(0, 1).forEach((n) => { if (k > 0.6) { scr.rect(30, 106, 100, 10, W); centred(scr, up(n).slice(0, 24), 108, K); } });
+  scr.rect(0, 6, SW, 14, W); centred(scr, up(mvp.head || t('tv.hl.mvp')), 10, K);
+  playerFace(scr, 6, 24, 52, 70, mvp, sec);
+  const x0 = 64; scr.rect(x0 - 4, 22, SW - x0 + 2, 74, K);
+  const nm = up(mvp.name).slice(0, 11); scr.text(nm, x0, 25, W, 2); scr.text(up(mvp.sub || '').slice(0, 23), x0, 39, H);
+  const avg = mvp.avg || null; if (avg) { const a = up(t('tv.mv.lg')); scr.text(a, 154 - textWidth(a), 47, E); }
+  mvp.line.slice(0, 6).forEach(([l, v, lg], i) => { const y = 55 + i * 9; if (k * 9 <= i) return; scr.rect(x0 - 2, y - 1, 94, 8, i % 2 ? S : M); scr.text(up(String(l)).slice(0, 14), x0, y, H); const vv = up(String(v).replace(/%/g, '')); scr.text(vv, (avg ? 132 : 152) - textWidth(vv), y, W); if (avg && lg != null) { const ll = typeof lg === 'number' ? (lg >= 10 ? lg.toFixed(0) : lg.toFixed(1)) : String(lg); scr.text(ll, 152 - textWidth(ll), y, E); } });
+  (mvp.notes || []).slice(0, 1).forEach((n) => { if (k > 0.6) { scr.rect(30, 108, 100, 10, W); centred(scr, up(n).slice(0, 24), 110, K); } });
+}
+// A player's face in a box (MV-8): their shirt in the side's colours and pattern, the number on it, their own animal's
+// head (sport/form.js and the squads: always their own, docs/KICKBALL.md KB-38), a little sway
+export function playerFace(scr, x, y, w, hgt, p, sec) {
+  scr.rect(x - 1, y - 1, w + 2, hgt + 2, W); scr.rect(x, y, w, hgt, S); for (let yy = y; yy < y + hgt; yy += 5) scr.rect(x, yy, w, 1, M);
+  const dark = p.kit?.shirt === 'dark', shirt = dark ? K : H, trim = dark ? H : S, cx = x + Math.round(w / 2) + Math.round(Math.sin(sec * 2.2) * 1.5), by = y + hgt;
+  // (the shoulders: the top of an ellipse, inside the box)
+  const rx = Math.round(w * 0.44), ry = Math.round(hgt * 0.36), cy = by + Math.round(ry * 0.45);
+  for (let yy = cy - ry; yy < by; yy++) { const d = (yy - cy) / ry, half = Math.round(rx * Math.sqrt(Math.max(0, 1 - d * d))); if (half <= 0) continue; scr.rect(Math.max(x, cx - half - 1), yy, Math.min(w, half * 2 + 3), 1, K); scr.rect(Math.max(x, cx - half), yy, Math.min(w, half * 2 + 1), 1, shirt);
+    if (p.kit?.pattern === 'stripes') for (let xx = cx - half + 3; xx < cx + half - 1; xx += 6) scr.rect(xx, yy, 2, 1, trim);
+    if (p.kit?.pattern === 'hoops' && (yy - by) % 6 === 0) scr.rect(Math.max(x, cx - half), yy, Math.min(w, half * 2 + 1), 1, trim); }
+  if (p.num != null) { const n = String(p.num); scr.text(n, cx - Math.round(textWidth(n) / 2), by - 8, dark ? W : K); }
+  bigHead(scr, cx, cy - ry - 6, p.animal || 'owl', 4, 1);
+}
+// who a named player of a game is: their animal, number and kit (the squads; a packer's own animal; a race's winner
+// has none of these: a plain card)
+export function whoIs(rec, side, name) {
+  const w = rec.who || {}, sport = rec.sport;
+  if (sport === 'packing') return { animal: w.animals?.[side], kit: { shirt: side ? 'dark' : 'light' } };
+  const ix = sport === 'globall' ? w.clubs?.[side] : w.teams?.[side], tm = ix == null ? null : FORM.teamOf(sport, ix), pl = FORM.squadOf(sport, ix ?? 0).find((x) => x.name === name);
+  return pl ? { animal: pl.animal, num: pl.num, kit: tm?.kit, team: ix, pos: FORM.posOf(sport, ix, name) } : { kit: tm?.kit };
+}
+// the player of the game for the card: who they are (MV-8), and their line against their position's (MV-9) where the
+// sheet has their line, else the sheet's own
+export function mvpOf(rec, sheet, head = null) {
+  const m = sheet.mvp, me = whoIs(rec, m.side, m.name), pl = sheet.players?.[m.side]?.find((x) => x.name === m.name), vs = pl && me.pos ? againstLeague(rec.sport, me.pos, pl.line) : [];
+  return { ...m, ...me, head, ...(vs.length >= 2 ? { line: vs, avg: true } : {}) };
+}
+// a player's line against the league's average at their position (MV-9): [[label, today, league a game]]
+function againstLeague(sport, pos, line) {
+  const avg = FORM.leagueAvg(sport, pos), keys = FORM.SHOWN[sport]?.[pos] || [];
+  return keys.filter((k) => line[k] != null).map((k) => [t(`run.prop.stat.${sport}.${k}`), line[k], avg[k] ?? 0]);
 }
 // The pregame (docs/BOOKIE.md, PG-1, PG-2): before the game's own opening, the Paradise Sports desk sets it up, the
 // storylines read off the league as it stands (o.lines: what they say, two at a time), then the tale of the tape (o.rows:
@@ -522,7 +560,7 @@ export function postShow(rec, today = [], seed = 1, show = null) {
   // the game's highlights, every one in order (the bigger scoring plays slowed), the anchors once between
   // the stats sheet and the player of the game (PO-4, PO-5; docs/BOOKIE.md ST-, MV-)
   const sheet = sheetOf(rec, g);
-  if (sheet) segs.push(talk(t('tv.hl.stats'), t('tv.hl.stats.2'), 4, true), fixed('stats', 8, (scr, into, sec) => statsCard(scr, into / 8, sec, sheet, names)), ...(sheet.mvp ? [fixed('mvp', 7, (scr, into, sec) => mvpCard(scr, into / 7, sec, sheet.mvp))] : []));
+  if (sheet) segs.push(talk(t('tv.hl.stats'), t('tv.hl.stats.2'), 4, true), fixed('stats', 8, (scr, into, sec) => statsCard(scr, into / 8, sec, sheet, names)), ...(sheet.mvp ? [fixed('mvp', 7, (scr, into, sec) => mvpCard(scr, into / 7, sec, mvpOf(rec, sheet)))] : []));
   const ms = matchSegs(g); shotClip = ms.filter((x) => x.kind === 'clip').at(-1) || null; const half = ms.findIndex((x, i) => x.kind === 'clip' && i >= ms.length / 2);
   ms.forEach((x, i) => { if (i === half && ms.length > 8) segs.push(talk(t('tv.hl.more'), story.w ? t('tv.hl.more.2', story) : '', 4)); segs.push(x); });
   segs.push(talk(result, t('tv.hl.wrap')));
@@ -576,8 +614,8 @@ export const STOP_KINDS = STOPS;
 const OWN_REPLAY = new Set(['replay', 'slowmo', 'recap']), BUSY = new Set(['replay', 'slowmo', 'recap', 'stats', 'update', 'desk', 'final', 'result', 'card', 'goalreact', 'celebrate']);
 const JEER = new Set(['card', 'miss', 'k', 'block', 'steal', 'escape', 'slamEscape']);
 export const CUT_IN = 0.35, CUT_OUT = 0.3, CUT_MIN = 1.6, FAN_ADS = 1.4;
-export function cutawaysOf(sport, show, moments = momentsOf(sport, show)) {
-  const B = show?.beats || [], dead = new Set(STOPS[sport] || []), out = [], used = new Set();
+export function cutawaysOf(sport, show, moments = momentsOf(sport, show), rec = null) {
+  const B = show?.beats || [], dead = new Set(STOPS[sport] || []), out = [], used = new Set(), quiet = [];
   if (!dead.size) return out;
   const busy = (a, b) => B.some((x) => BUSY.has(x.kind) && x.t < b && x.t + x.dur > a) || show.overAt?.(a) || show.overAt?.(b);
   for (let i = 0; i < B.length; i++) {
@@ -590,10 +628,44 @@ export function cutawaysOf(sport, show, moments = momentsOf(sport, show)) {
     // (the crowd: after a moment, its fans (cheering) or the other side's (jeering what went against them); otherwise about one stop in two)
     const mood = before ? (JEER.has(before.kind) ? 'jeer' : 'cheer') : 'clap', side = before ? (JEER.has(before.kind) ? 1 - before.side : before.side) : n % 2;
     if (before || hashOf(Math.round(a * 10)) < 0.5) out.push({ a, b: Math.min(b, a + 3.2), kind: 'crowd', mood, side, seed: Math.round(a * 7) });
+    else quiet.push({ a, b });
   }
+  if (rec) playerCuts(sport, show, rec, out, quiet);
   // (fans going into each break and coming back from it)
   for (const x of B) if (x.scene === 'ad') { if (x.t > FAN_ADS + 1) out.push({ a: x.t - FAN_ADS, b: x.t, kind: 'crowd', mood: 'cheer', side: 0, seed: Math.round(x.t), ads: 'in' }); out.push({ a: x.t + x.dur, b: x.t + x.dur + FAN_ADS * 0.85, kind: 'crowd', mood: 'clap', side: 1, seed: Math.round(x.t) + 3, ads: 'out' }); }
   return out.sort((p, q) => p.a - q.a).filter((w, k, all) => !k || w.a >= all[k - 1].b);
+}
+// The players' cards in the stops (MV-10): when a player's day passes a mark (a second goal, a hat trick, two home runs,
+// three hits, twenty points, five threes …) their face and line come up in the next stop long enough to read it (in place
+// of the fans); and once, in the first such stop after half way, the player of the half so far, against the league's
+// average at their position
+export const MILESTONES = { globall: { goals: [2, 3, 4], saves: [8] }, kickball: { hr: [2, 3], h: [3, 4], rbi: [4, 6], k: [8, 11] }, dribblehoops: { pts: [20, 30, 40], tpm: [5, 7], reb: [18], ast: [14] }, packing: { takedowns: [3, 5] } };
+export const CARD_MIN = 2.6, CARDS_MAX = 4;
+function sheetAt(sport, show, rec, ts) {
+  const m = show.match, key = sport === 'packing' ? 'ex' : 'ev', E = m?.[key]; if (!E) return null;
+  const last = show.beats.filter((b) => b.t <= ts && (b.e || b.ex)).at(-1), n = last ? E.indexOf(last.e || last.ex) + 1 : 0;
+  try { return statsOf(sport, { ...m, [key]: E.slice(0, Math.max(0, n)), winner: -1 }, { clubs: rec.who?.clubs, names: rec.who?.names }); } catch { return null; }
+}
+function playerCuts(sport, show, rec, out, quiet) {
+  const M = MILESTONES[sport]; if (!M) return;
+  const slots = [...out.filter((w) => w.kind === 'crowd' && !w.ads), ...quiet].filter((w) => w.b - w.a >= CARD_MIN).sort((p, q) => p.a - q.a);
+  const half = (show.finale ?? show.total) * 0.5, seen = new Map(); let halfDone = sport === 'packing', pending = null, cards = 0, lastName = null; // (a bout is too short for a half)
+  for (const w of slots) {
+    const sh = sheetAt(sport, show, rec, w.a); if (!sh?.players) continue;
+    for (const [i, list] of sh.players.entries()) for (const p of list) for (const [k, marks] of Object.entries(M)) {
+      const v = p.line?.[k] ?? 0, id = `${i}:${p.name}:${k}`, was = seen.get(id) ?? 0, hit = marks.filter((x) => v >= x && was < x).at(-1);
+      seen.set(id, v); if (hit != null && (!pending || hit >= pending.n)) pending = { side: i, name: p.name, k, n: v, line: p.line };
+    }
+    let card = null;
+    if (pending && cards >= CARDS_MAX) pending = null;
+    if (pending) { cards++; const me = whoIs(rec, pending.side, pending.name), head = pending.k === 'goals' && pending.n === 3 ? t('tv.mv.ms.goals.3') : t(`tv.mv.ms.${pending.k}`, { n: pending.n });
+      card = { head, side: pending.side, name: pending.name, sub: namesOf(rec)[pending.side], ...me, line: me.pos ? againstLeague(sport, me.pos, pending.line) : [], avg: !!me.pos }; pending = null; }
+    else if (!halfDone && w.a >= half && sh.mvp && sh.mvp.name !== lastName) { halfDone = true; card = { ...mvpOf(rec, sh, t('tv.mv.half')) }; }
+    if (card) lastName = card.name;
+    if (!card || !card.line?.length) continue;
+    const at = out.indexOf(w); const cut = { a: w.a, b: Math.min(w.b, w.a + 4.2), kind: 'player', card };
+    if (at >= 0) out[at] = cut; else out.push(cut);
+  }
 }
 const hashOf = (n) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; return ((Math.imul(x, 0xc2b2ae35) ^ (x >>> 16)) >>> 0) / 4294967296; };
 // The fans close up: three in the front row in their side's colours (light or dark), the stands behind out of focus.
@@ -618,13 +690,14 @@ export function fanShot(scr, sec, w) {
   const tag = up(t('tv.live')); scr.rect(SW - textWidth(tag) - 8, 4, textWidth(tag) + 6, 9, K); scr.text(tag, SW - textWidth(tag) - 5, 6, W);
 }
 // A live game's channel with its cutaways laid over it (the game's own clock runs on under them)
-export function withCutaways(ch, sport, names = null) {
+export function withCutaways(ch, sport, names = null, rec = null) {
   const show = ch?.show; if (!show?.beats || !STOPS[sport]) return ch;
   let cuts = null, frames = new Map();
-  const list = () => (cuts ??= cutawaysOf(sport, { ...show, overAt: ch.overAt }));
+  const list = () => (cuts ??= cutawaysOf(sport, { ...show, overAt: ch.overAt }, undefined, rec));
   return { ...ch, get cutaways() { return list(); }, draw(scr, sec) {
     const w = list().find((x) => sec >= x.a && sec < x.b); if (!w) return ch.draw(scr, sec);
     if (w.kind === 'crowd') return fanShot(scr, sec, w);
+    if (w.kind === 'player') return mvpCard(scr, Math.min(1, (sec - w.a) / 1.2), sec, w.card);
     // (the instant replay: the play's action slowed to fit the stop, framed on it)
     const r = replayOf(w.m), len = r.slow[1] - r.slow[0], sp = Math.min(0.55, len / (w.b - w.a)), ts = Math.min(r.slow[1], r.slow[0] + (sec - w.a) * sp);
     let f = frames.get(w); if (!f) frames.set(w, (f = framer(ch, w.m, r)));

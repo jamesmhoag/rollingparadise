@@ -166,5 +166,16 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
   for (let x = 0; x < g.show.total; x += 1.3) { s.notes = []; ch.draw(s, x); for (const a of s.notes) if (a.kind === 'actor') { n++; if (!(a.id >= 0 || a.id === -2)) anon++; } }
   ok(n > 0 && anon === 0, `heads: every Kickball player drawn as themselves (${anon} of ${n} drawn as someone else)`); }
 
+// MV-8 … MV-10: players' cards: in the game's stops long enough to read, a milestone passed or the player of the half;
+// their own animal and number on the card
+{ const HC = await import('../js/ui/channels/highlights.js'), FM = await import('../js/sport/form.js'); let cards = 0, halves = 0;
+  for (const sp of ['globall', 'kickball', 'dribblehoops']) for (const seed of [9, 31]) {
+    const rec = HC.leagueRec(sp, seed), g = HC.readGame(rec, () => []), cs = HC.cutawaysOf(sp, g.show, undefined, rec).filter((w) => w.kind === 'player');
+    cards += cs.length; halves += cs.filter((w) => w.card.head === t('tv.mv.half')).length;
+    ok(cs.length <= HC.CARDS_MAX + 1 && cs.every((w) => w.b - w.a >= HC.CARD_MIN - 1e-9 && w.card.line.length), `MV-10 ${sp} ${seed}: cards in stops long enough to read (${cs.map((w) => w.card.head).join(', ')})`);
+    for (const w of cs) { const pl = FM.squadOf(sp, sp === 'globall' ? rec.who.clubs[w.card.side] : rec.who.teams[w.card.side]).find((x) => x.name === w.card.name); ok(pl && pl.animal === w.card.animal && pl.num === w.card.num, `MV-8 ${sp}: ${w.card.name} on the card as themselves`); }
+  }
+  ok(cards >= 6 && halves >= 3, `MV-10 cards come up (${cards}, of them ${halves} the player of the half)`); }
+
 if (fails.length) { console.log('FAIL ' + fails.slice(0, 40).join('\nFAIL ')); process.exit(1); }
 console.log('ok, highlights: key moments in every sport, the replays, the story, the recap, the match highlights, the legacy reel, the post-game show and the shows before the bet');

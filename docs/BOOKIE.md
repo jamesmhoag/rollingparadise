@@ -118,6 +118,16 @@ table bout means nobody drew the pictures; the result, the score and the stats a
 | ST-5, ST-6 | FastCar, Beast Racing | The first three, lead changes (FastCar: crashes). *Laps led, pit stops, sectionals not built.* | The winner, the leads they took, where they started; a photo finish |
 | ST-7 | All | Season stats. *Not built.* | — |
 
+Added 2 December 2026, from the brief: *mid and end of game, players of the match with their visage next to their stats;
+a comparison against like positions; and when their stats update in an interesting way (a record, a milestone).*
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| MV-8 | **The player's face on the card**: the player of the game is shown with their own animal's head over their shirt (the side's light or dark, stripes or hoops) and number, beside their line (`playerFace` in `js/ui/channels/highlights.js`). | Auto · Lab |
+| MV-9 | **Against their position**: where the sheet has the player's line (Globall, Kickball, DribbleHoops, Prize Packing), the card shows what their position is judged by, today and the league's average at that position a game (*Lg avg*: `js/sport/form.js`). | Auto |
+| MV-10 | **Cards in the game** (live, in its stops: BC-22): when a player's day passes a mark (Globall: two, three, four goals, eight saves; Kickball: two or three home runs, three or four hits, four or six runs kicked in, eight or eleven strikeouts rolled; DribbleHoops: 20, 30, 40 points, five or seven threes, 18 rebounds, 14 assists; Prize Packing: three or five takedowns) their card comes up in the next stop long enough to read it (2.6 s), in place of the fans: four at most a game. Once, in the first such stop after half way, the **player of the half** so far. | Auto (`tests/highlights.mjs`) · Lab |
+
+
 ## Decided
 
 1. **Parlays are in** (BK-9), alongside plain tickets whose bets pay on their own.
