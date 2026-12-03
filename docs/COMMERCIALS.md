@@ -24,7 +24,7 @@ to 160×120 and read in its six tones, dithered. Until a body is made its shot s
 | 0 | The Lounge | the lounge, the games on its TVs over the bar, a round slid along it; the finest selection going round, each named; a pour; the Paradise Special dressed over the top (umbrella, cherries, sugar rim, starfish); the Royal Blend alight; Diamond Drop |
 | 1 | Diesmith Foundry | the foundry lit by its molten pool; the game's dice (d20, d6, d12, d8) dropped in, sinking; the pour; the cast slammed shut; a sparkling super d20 spinning faster and faster |
 | 2 | Chip Exchange | through towers of chips; close on a stack; chips raining onto the stacks; one spinning down; the tiers' board |
-| 3 | Trick Trader | every set's foil pack on the counter; all of them torn open at once, a trick rising out of each; the packs crumpled away and sixteen tricks fanned across the counter; a hand fanned close, the rare one lifted out turning |
+| 3 | Trick Trader | one trick short of a perfect book: your book open, every slot filled but one; a pack torn open, not it; one more pack, and one more; the Royal set, and there it is; into the book, perfect |
 | 4 | Dice Shop | a glass d20 tumbling; forty of every shape (d4 to d20) poured out; the shelves, every shape in every finish; boxcars |
 | 5 | Coat Check | the coats going round; the claim ticket; the bell; handed back; the rail |
 | 6 | Gift Shop | down the jacket rack (every jacket's colour and price); the wallet wall; a jacket turning; a wallet opening; the exit |

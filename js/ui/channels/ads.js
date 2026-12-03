@@ -312,7 +312,7 @@ spot(2, [
 // 3 · Trick Trader
 const TRICK_NAMES = () => Object.values(D.TRICKS).map((x) => x.name).filter(Boolean);
 // the House's foil packs, every set (content/finishes.js packLook), and the tricks in them, filmed (ui/channels/filmed.js)
-const SETS = [1, 2, 3, 4], PACK_X = [-2.4, -0.8, 0.8, 2.4], PACK_Y = BAR_Y + 1.1; // (a pack stood on the counter: its middle)
+const PACK_Y = BAR_Y + 1.1; // (a pack stood on the counter: its middle)
 const packSpec = (q, n) => ({ pack: packLook(q, D.PACKS[q]), n });
 const TRICK_IDS = () => Object.keys(D.TRICKS).filter((id) => D.TRICKS[id].name);
 const trickAt = (k) => { const ids = TRICK_IDS(); return ids[(k * 7 + 3) % ids.length]; };
@@ -320,32 +320,44 @@ const cardOf = (k, at, turn) => ({ spec: { card: trickAt(k), n: k }, at, turn })
 // pack i torn open through the shot: its tear run down from the top from `from` (seconds) over 0.7, then pulled open
 const tearing = (i, u, from) => { const p = span(u, from, from + 0.7), r = span(u, from + 0.7, from + 1); return { p, r,
   renew: (M) => M.torn() > p + 0.05, act: (M) => { if (p > 0) M.tear((i % 2 ? -1 : 1) * 14, 34 - p * 64); if (r > 0) M.rip(r); } }; };
+// The story: your book of tricks, one slot empty, one trick short of perfect. Pack after pack torn open (the House's own
+// foil packs, torn as the game tears them) and not it, not it, one more pack; then there it is, and into the book it goes.
+const SLOTS = Array.from({ length: 8 }, (_, i) => [(i < 4 ? -1 : 1) * 1.5 + ((i % 2) - 0.5) * 1.34, 0.26, (Math.floor((i % 4) / 2) - 0.5) * 1.84]); // (two to a row, two rows a page)
+const PERFECT = 61; // (the trick the book is waiting for)
+const book = (filled, extra = []) => { const r = prop('book'), s = prop('slot'); if (!r) return []; return [{ root: r, at: [0, 0, 0] }, ...SLOTS.map((at, i) => (i < filled ? cardOf(40 + i, at, [-90, 0, 0]) : s ? { root: s, at: [at[0], at[1] - 0.005, at[2]] } : null)).filter(Boolean), ...extra]; };
+const BOOK_CAM = (u, push = 0) => ({ at: [0, 8.6 - push * 2, 4.6 - push], look: [0, 0, 0.1], fov: 42 });
+const onBook = (cam, p) => pt(camera(cam.at, cam.look, 2 * Math.atan(Math.tan((cam.fov * Math.PI) / 360) * (SW / SH))), p); // (where a spot of the book is on the picture)
+// a pack torn open on its own, the trick out of it turned to face you: k which, from when its tear starts
+const pull = (q, n, u, from, k, x = 0) => { const T = tearing(n % 4, u, from), out = easeOut(span(u, from + 0.8, from + 1.3)), turnK = span(u, from + 1, from + 1.4);
+  return [{ spec: packSpec(q, n), at: [x, PACK_Y, 0], turn: [-6, 0, 0], renew: T.renew, act: T.act }, ...(T.r > 0 ? [cardOf(k, [x, PACK_Y + out * 1.9, 0.12], [0, 180 - turnK * 180, 0])] : [])]; };
+// the desk the book lies open on, under its lamp
+const desk = (scr) => { field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5 - 2 * Math.max(0, 1 - Math.hypot(x - 80, y - 60) / 90)); pool(scr, 80, 60, 70, 50, -1); };
 spot(3, [
-  { d: 2.0, draw(scr, u) { // the sets lined up on the counter, every one of them, turning under the lights
-    sweep(scr, 80, 40, 2.4, 5); for (const x of [26, 62, 98, 134]) pool(scr, x, 30, 16, 40, -0.9);
-    shoot(scr, [...bar(), ...SETS.map((q, i) => ({ spec: packSpec(q, 10 + i), at: [PACK_X[i], PACK_Y + (1 - easeOut(span(u, i * 0.12, i * 0.12 + 0.5))) * -3, 0], turn: [-6, Math.sin(u * 2 + i) * 28, 0] }))], { at: [0, 1, 9.4 - u * 0.5], look: [0, 0.35, 0], fov: 32 }, u);
-    twinkles(scr, 10, 10, 10, 150, 90, u, 5); slam(scr, say(3, 'c1'), 'comic', 12, 80, 104, u, 1.1);
+  { d: 2.2, draw(scr, u) { // your book, open: every slot filled but one
+    desk(scr);
+    shoot(scr, book(7), BOOK_CAM(u, u * 0.6), u);
+    const p = onBook(BOOK_CAM(u, u * 0.6), SLOTS[7]); if (p && Math.sin(u * 8) > 0) pool(scr, Math.round(p[0]), Math.round(p[1]), 14, 16, -1.4); // (the empty slot, pulsing)
+    slam(scr, say(3, 'c1'), 'comic', 12, 80, 16, u, 0.7);
   } },
-  { d: 2.6, cut: 'zoom', draw(scr, u) { // all of them torn open at once, a trick rising out of each
-    sweep(scr, 80, 30, 2, 5);
-    const cast = [...bar()]; SETS.forEach((q, i) => { const T = tearing(i, u, 0.15 + i * 0.22); cast.push({ spec: packSpec(q, i), at: [PACK_X[i], PACK_Y, 0], turn: [-4, 0, 0], renew: T.renew, act: T.act });
-      if (T.r > 0) cast.push(cardOf(i, [PACK_X[i], PACK_Y + easeOut(T.r) * 1.5 + easeOut(span(u, 0.15 + i * 0.22 + 1, 2.6)) * 0.6, -0.02], [0, 0, (i - 1.5) * 6])); });
-    shoot(scr, cast, { at: [0, 1, 8.6], look: [0, 0.85, 0], fov: 34 }, u);
-    SETS.forEach((q, i) => { const r = span(u, 0.85 + i * 0.22, 1.2 + i * 0.22); if (r > 0) pool(scr, 26 + i * 36, 40, 20, 26, -1.6 * (1 - r * 0.5)); });
+  { d: 1.6, cut: 'zoom', draw(scr, u) { // a pack torn open: not it
+    sweep(scr, 80, 40, 2.4, 5); shoot(scr, [...bar(), ...pull(2, 0, u, 0.05, 3)], { at: [0, 1.1, 6], look: [0, 1, 0], fov: 36 }, u);
+    slam(scr, say(3, 'c4'), 'comic', 14, 80, 100, u, 1.25);
   } },
-  { d: 2.4, cut: 'cut', draw(scr, u) { // the packs crumpled away, every trick in them fanned out across the counter
-    field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5 - 2.4 * Math.max(0, 1 - Math.hypot(x - 80, y - 100) / 100)); rays(scr, 80, 110, 16, u * 0.5, -0.8);
-    const cast = [...bar()]; SETS.forEach((q, i) => { const a = span(u, 0, 0.8); cast.push({ spec: packSpec(q, i), at: [PACK_X[i], PACK_Y - easeIn(span(u, 0.5, 1.2)) * 3, 0], turn: [-4, 0, 0], act: (M) => M.away(a) }); });
-    const n = 16; for (let k = 0; k < n; k++) { const e = easeOut(span(u, 0.2 + k * 0.06, 0.9 + k * 0.06)), from = [PACK_X[k % 4], PACK_Y + 1.5, 0], ang = (-0.5 + k / (n - 1)) * 2.4, to = [Math.sin(ang) * 3.6, 0.2 + Math.cos(ang) * 2.2, 0.4 - Math.abs(ang) * 0.2];
-      if (e > 0) cast.push(cardOf(k, [lerp(from[0], to[0], e), lerp(from[1], to[1], e), lerp(from[2], to[2], e)], [0, (1 - e) * 180, (-ang * 180) / Math.PI * e])); }
-    shoot(scr, cast, { at: [0, 1, 8.2], look: [0, 0.9, 0], fov: 34 }, u); twinkles(scr, 10, 10, 10, 150, 110, u, 13);
+  { d: 2.0, cut: 'flash', draw(scr, u) { // one more pack, and one more: torn open one after another, faster, none of them it
+    const i = Math.min(3, Math.floor(u / 0.5)), lu = u - i * 0.5; sweep(scr, 50 + i * 20, 40, 2.4, 5);
+    shoot(scr, [...bar(), ...pull([1, 3, 2, 4][i], 4 + i, lu * 2.4, 0, 10 + i, (i % 2 ? 0.4 : -0.4))], { at: [(i % 2 ? -1 : 1) * 1.2, 1 + i * 0.1, 5.4 - i * 0.3], look: [0, 1, 0], fov: 36 }, lu);
+    if (lu < 0.06) glow(scr, 0, 0, SW - 1, SH - 1, () => -3); slam(scr, say(3, 'c5'), 'comic', 11, 80, 100, u, 0.15);
   } },
-  { d: 2.2, cut: 'flash', draw(scr, u) { // a hand of them fanned close, the rare one lifted out at the back, turning to show itself
-    field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 50, 20, u * 0.9, -1.4);
-    const cast = []; for (let k = 0; k < 7; k++) { const ang = (-0.5 + k / 6) * 1.5 * easeOut(span(u, 0, 0.5)), lift = k === 3 ? easeOut(span(u, 0.7, 1.2)) : 0;
-      cast.push(cardOf(20 + k, [Math.sin(ang) * 1.5, -0.6 + Math.cos(ang) * 1.5 + lift * 0.9, k === 3 ? 0.4 * lift : -Math.abs(k - 3) * 0.02], [0, k === 3 ? lift * 360 : 0, (-ang * 180) / Math.PI * (1 - lift)])); }
-    shoot(scr, cast, { at: [0, 0.6, 5.4], look: [0, 0.6, 0], fov: 36 }, u);
-    if (u > 1.2) { pool(scr, 80, 40, 40, 34, -1.2); twinkles(scr, 14, 40, 10, 120, 80, u, 7); } burst(scr, 126, 24, 26, 12, u, 1.2, say(3, 'c2'), { px: 11 }); lowerThird(scr, say(3, 'c3'), u, 0.3, 2.2, 102);
+  { d: 1.8, cut: 'flash', draw(scr, u) { // the Royal set: and there it is
+    field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 46, 20, u * 0.9, -1.6 * span(u, 0.7, 1));
+    shoot(scr, pull(4, 8, u, 0, PERFECT), { at: [0, 1.4, 5.2], look: [0, 1.2, 0], fov: 36 }, u);
+    if (u > 1) { pool(scr, 80, 40, 40, 34, -1.4); twinkles(scr, 14, 30, 6, 130, 80, u, 7); } slam(scr, say(3, 'c2'), 'comic', 13, 80, 104, u, 1.15);
+  } },
+  { d: 1.6, cut: 'whip', draw(scr, u) { // into the book: the last slot, filled. Perfect.
+    desk(scr); const e = easeIo(span(u, 0, 0.7)), to = SLOTS[7];
+    shoot(scr, book(7, [cardOf(PERFECT, [lerp(0, to[0], e), lerp(3.2, to[1] + 0.005, e), lerp(1.6, to[2], e)], [-90 * e, 0, (1 - e) * 40])]), BOOK_CAM(0.6, 0.4), u);
+    if (u > 0.7) { glow(scr, 0, 0, SW - 1, SH - 1, (x, y) => -1.4 * Math.max(0, 1 - Math.hypot(x - 80, y - 62) / 70) * (1 - span(u, 1.3, 1.6) * 0.5)); twinkles(scr, 16, 10, 20, 150, 100, u, 3); }
+    slam(scr, say(3, 'c6'), 'comic', 16, 80, 18, u, 0.75);
   } },
   { d: 2.8, cut: 'flash', draw(scr, u) { endCard(scr, 3, u, 2.8, 'stripes'); } },
 ]);

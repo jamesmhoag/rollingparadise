@@ -59,7 +59,12 @@ function cardBody(id) {
 const PROPS = new Map();
 export function prop(kind, color = '#ffffff') {
   if (!G) return null; const k = `${kind}|${color}`; if (PROPS.has(k)) return PROPS.get(k); const T = G.T; let root;
-  if (kind === 'bar') { root = new T.Mesh(new T.PlaneGeometry(30, 12), new T.MeshStandardMaterial({ color: 0x2a1f36, roughness: 0.22, metalness: 0.55 })); root.geometry.rotateX(-Math.PI / 2); }
+  if (kind === 'book') { // (your book of tricks, open: two leather boards, the pages on them, the spine between)
+    root = new T.Group(); const leather = new T.MeshStandardMaterial({ color: 0x3a1f5e, roughness: 0.55, metalness: 0.1 }), paper = new T.MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.85 }), gilt = new T.MeshStandardMaterial({ color: 0xe8c35a, roughness: 0.3, metalness: 0.9 });
+    for (const sd of [-1, 1]) { const board = new T.Mesh(new T.BoxGeometry(3.05, 0.08, 3.95), leather); board.position.set(sd * 1.55, 0, 0); board.rotation.z = sd * 0.02; const pages = new T.Mesh(new T.BoxGeometry(2.85, 0.14, 3.75), paper); pages.position.set(sd * 1.5, 0.1, 0); pages.rotation.z = sd * 0.02; const edge = new T.Mesh(new T.BoxGeometry(2.95, 0.02, 0.05), gilt); edge.position.set(sd * 1.52, 0.06, 1.96); root.add(board, pages, edge); }
+    const spine = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 3.95, 16), leather); spine.rotation.x = Math.PI / 2; spine.position.y = -0.04; root.add(spine); }
+  else if (kind === 'slot') { root = new T.Mesh(new T.PlaneGeometry(1.24, 1.72), new T.MeshStandardMaterial({ color: 0xd8cdb2, roughness: 0.9 })); root.geometry.rotateX(-Math.PI / 2); } // (a slot in the book with no trick in it yet)
+  else if (kind === 'bar') { root = new T.Mesh(new T.PlaneGeometry(30, 12), new T.MeshStandardMaterial({ color: 0x2a1f36, roughness: 0.22, metalness: 0.55 })); root.geometry.rotateX(-Math.PI / 2); }
   else { const g = new T.CylinderGeometry(0.055, 0.075, 1, 16); g.translate(0, -0.5, 0); root = new T.Mesh(g, new T.MeshStandardMaterial({ color, emissive: new T.Color(color).multiplyScalar(0.35), roughness: 0.1, metalness: 0, transparent: true, opacity: 0.9 })); } // (a pour: a column of the drink, its top at the item's place, one unit long: scaled to its fall)
   PROPS.set(k, root); return root;
 }
