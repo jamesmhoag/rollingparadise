@@ -1433,11 +1433,14 @@ function saveReplay(scr, b, s, sec, sd) {
   const reach = [d * 14 * 2.6, -11 * 2.6], fall = clamp((after - 0.5) / 0.3, 0, 1), at = [tx - reach[0], ty - reach[1]];
   const kx = Math.round(side ? 80 : 80 + (at[0] - 80) * go), ky = Math.round(pose === 'fists' ? 104 - Math.sin(clamp((s - (hit - 0.15)) / 0.75, 0, 1) * Math.PI) * 14 : side || s < hit - 0.15 ? 104 : at[1] + (104 - at[1]) * (1 - go) + (104 - at[1]) * fall);
   const sideOn = pose === 'dive' || pose === 'sprawl' || pose === 'hold'; // (up off the grass with it clutched to his chest, side on)
+  // (FT-6 the give: a hard shot held rocks him back into his goal a moment, the ball pulled into the body with it; a soft
+  // one is taken with still hands)
+  const give = e.res === 'caught' && after > 0 ? clamp(((e.pace ?? 60) - 50) / 45, 0, 1) * Math.sin(Math.PI * clamp(after / 0.35, 0, 1)) : 0;
   // FT-3 from the moment he goes for it until it is gone or gathered, the gloves are where the ball is: up for a high one,
   // down at the shins for one at his legs, out at full stretch at the end of a dive (the pose bent to meet it)
   const meet = s > hit - 0.15 && (after < 0.45 || e.res === 'caught') && pose !== 'hold' && pose !== 'sprawl', dirK = sideOn ? d : 1;
   const P0 = pose === 'ready' ? bob('ready', sec, 0, 1) : F[pose], tgt = [((tx - kx) / 2.6) * dirK, (ty - ky) / 2.6], Pm = eyesOn(meet ? reachTo(P0, 'both', tgt, { lean: 4 }) : P0, s < hit + 0.1 ? tgt : null); // (VA-6 the eyes on where it is going)
-  const kj = big(scr, pose, kx, ky, dirK, 2.6, kl, ka, sec, { view: sideOn ? null : 'front', pose: Pm });
+  const kj = big(scr, pose, kx, Math.round(ky - give * 3), dirK, 2.6, kl, ka, sec, { view: sideOn ? null : 'front', pose: give > 0 ? Pm.map(([x, y], i) => (i === HB || i === HF ? [x * (1 - 0.3 * give), y + 1.5 * give] : [x, y])) : Pm });
   // the ball: from the shooter toward the camera's side of the goal, growing; then held (in his gloves), or away off his hands
   const gl = [(kj[HB][0] + kj[HF][0]) / 2, Math.min(kj[HB][1], kj[HF][1])];
   // (spilled: not pushed wide but dropped, down off the gloves in front of goal and bobbling there, loose: BP-4)

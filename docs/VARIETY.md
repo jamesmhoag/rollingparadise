@@ -354,3 +354,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   seven, all at once).
 - **The kick by the roll** (VK-1, FT-2): a bouncy roll now arrives at its own point in a hop (from on the dirt to up at
   the knee, from the roll's time), and the kicker's swinging foot is raised to meet it there.
+- **Pace decides the give** (FT-6), Globall's save close-up: a hard shot held rocks the keeper back into the goal a
+  moment, the ball pulled into the body; a soft one is taken with still hands (from the shot's pace as it arrives).
