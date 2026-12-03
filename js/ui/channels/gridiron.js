@@ -277,6 +277,7 @@ export const GP = {
   hold: pose('2,-13 1.5,-11 -1,-6 3,-8 4,-4 3,-8.5 4.5,-4.5 1.5,-0.5 -3,0 2.5,-5 3,0'),
   spike: pose('1,-18.5 0.5,-16 0,-9 -2,-13 -3,-10 3,-12.5 4,-8 1.5,-5 2.5,0 -1,-5 -2,0'),
   sky: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 0.5,-19 1.5,-22.5 1,-5 1,0 -1,-5 -1,0'),
+  hips: pose('0.5,-18.5 0.3,-16 0,-9 -2.5,-12 -1,-9.5 2.5,-12 1,-9.5 1,-5 1.5,0 -1,-5 -1.5,0'),
   sigFirst: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 3,-16 6.5,-16 1,-5 1,0 -1,-5 -1,0'),
 };
 // the ball carried: a run's stride with the near arm tucked round the ball against the chest; or the far arm out
@@ -297,7 +298,8 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'tumble') return F.tumble;
   if (key === 'push') return o.role === 'line' && o.pass && o.off ? GP.passSet : GP.drive;
   if (key === 'low') return o.role === 'qb' ? GP.under : GP.stance3;
-  if (key === 'set') return o.pre && o.role !== 'qb' ? GP.stance2 : verbPose('stand', sec, n);
+  // (GA-5 worn down late in the game: between the snaps more and more of them stood with their hands on their hips)
+  if (key === 'set') return o.pre && o.role !== 'qb' ? GP.stance2 : o.tired && hash(n * 31 + 7) < o.tired * 0.6 ? GP.hips : verbPose('stand', sec, n);
   if (key === 'throw') { const u = o.u ?? 0.5; return u < 0.45 ? mix(GP.stance2, GP.cock, Math.min(1, u / 0.2)) : u < 0.7 ? mix(GP.cock, GP.release, (u - 0.45) / 0.25) : mix(GP.release, GP.follow, Math.min(1, (u - 0.7) / 0.2)); }
   if (key === 'kick') return o.punt ? GP.punt : F.strike;
   if (key === 'catch' && o.target) { const h = clamp(-o.target[1] / 22, 0, 1); return reach(byHeight(GP.stance2, F.stand, F.leap, h), 'both', o.target, { lean: 4 }); }
@@ -474,7 +476,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     const pass = e.act === 'snap' && !!e.states?.[0]?.includes('t'), runner = e.runner ?? e.car;
     s.list.forEach((a, n) => { if (n >= A.length) return;
       const off = a.team === e.off, role = e.act !== 'snap' ? 'back' : (n >= 6 && n <= 10) || (n >= 11 && n <= 14) || n === 5 ? 'line' : n === 0 ? 'qb' : 'back';
-      const po = { role, off, pass, pre: tt <= 0, punt: e.act === 'punt', hold: e.act === 'fg' && n === 1, u: s.us?.[n] };
+      const po = { role, off, pass, pre: tt <= 0, tired: clamp(((e.q ?? 1) - 1) / 3, 0, 1) * (b.settle || tt > (e.rt ?? 3) ? 1 : 0), punt: e.act === 'punt', hold: e.act === 'fg' && n === 1, u: s.us?.[n] };
       if (a.key === 'throw' && e.states?.[n]) { const st = e.states[n], at = clamp(Math.floor(tt / 0.1), 0, st.length - 1); let r0 = at, r1 = at; while (r0 > 0 && st[r0 - 1] === 't') r0--; while (r1 < st.length - 1 && st[r1 + 1] === 't') r1++; po.u = clamp((tt / 0.1 - r0) / (r1 - r0 + 1), 0, 1); }
       if (s.car != null && a.i === s.car && a.team === (s.carTeam ?? s.team)) { po.ball = true; po.stiff = (e.moves || []).some((m) => m.m === 'pow' && m.of === runner && Math.abs(tt - m.tt) < 0.35); }
       if (a.key === 'up' && e.td && a.i === runner && off) po.way = Math.floor(hash(Math.round(e.t * 10) + e.q * 97) * 4);
