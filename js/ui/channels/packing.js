@@ -36,7 +36,9 @@ export const F = {
   tieA: pose('3,-17 2,-15 -1,-9 5,-14 8,-16 3,-12 6,-11 1,-4 2,0 -3,-4 -3,0'),
   snapA: pose('1,-15 0,-13 -2,-8 3,-10 6,-8 2,-9 5,-7 1,-4 2,0 -4,-4 -5,0'),
   duckA: pose('5,-11 3,-10 0,-7 4,-12 6,-15 3,-8 6,-7 2,-3 3,0 -3,-4 -5,0'),
-  sprawl: pose('5,-10 3,-9 -3,-5 5,-6 7,-4 4,-5 6,-3 -6,-2 -9,0 -5,-1 -9,-1'),
+  // (the sprawl, from reference: the hands down on the mat under straight arms, the legs shot back long and wide onto the
+  // toes, the hips dropped heavy, the chest and the head kept up)
+  sprawl: pose('6,-9 4,-7 -3,-4 5,-4 5,0 4,-4 4,0 -7,-2 -11,0 -7,-1 -11,-1'),
   stagger: pose('-1,-17 -1,-15 0,-9 -3,-13 -5,-14 2,-12 4,-14 2,-5 3,0 -2,-4 -3,0'),
   wrap: pose('2,-16 1,-14 -1,-8 3,-11 5,-9 2,-10 5,-8 0,-4 1,0 -3,-4 -3,0'),
   hop: pose('1,-19 1,-16 0,-9 2,-14 3,-17 -2,-14 -4,-15 3,-6 6,-5 0,-5 0,0'),
@@ -603,7 +605,9 @@ export function breakOut(b, k, from, to) {
   const { vias, tk, done } = moveOn(b, k, from, a, held, [0, 0.32], [0, 0.2, 0.36]); if (done) return done;
   const last = vias.at(-1), u = (tk - held) / (1 - held), j = [], fig = [], dir = [];
   const turn = [0, 0], TA = along(bridgeKeys(last.j[a], last.dir[a], last.fig[a], to.j[a], to.dir[a], to.fig[a], seedOf(b)), u); j[a] = TA.j; dir[a] = TA.dir; turn[a] = TA.turn; fig[a] = TA.fig; // (the attacker, losing it, through their in-betweens)
-  const x0 = last.j[d][HIP][0], x1 = to.j[d][HIP][0], way = Math.sign(x1 - x0) || to.dir[d], how = escapeWay(b, last.fig[d]);
+  // (a leg attack stopped at the grip: stuffed with a sprawl, the legs shot back and the hips dropped on the shooter, held
+  // heavy, then up off the mat; from reference)
+  const x0 = last.j[d][HIP][0], x1 = to.j[d][HIP][0], way = Math.sign(x1 - x0) || to.dir[d], how = e.depth === 0 && PARTS[e.move] === 'leg' ? 'sprawl' : escapeWay(b, last.fig[d]);
   const at = (f, r, dr) => ({ j: place(F[f], x0 + (x1 - x0) * r, GROUND, dr, Z), dir: dr, fig: f }), end = { j: to.j[d], dir: to.dir[d], fig: to.fig[d] }, start = { j: last.j[d], dir: last.dir[d], fig: last.fig[d] };
   if (how === 'roll') { // tucked (to 0.2), rolled along the mat (to 0.8), and up (to the end)
     const cy = GROUND - TUCK_R * Z, ball = (x, th) => rolled(place(F.tuck, x, GROUND, way, Z), x, cy, th);
@@ -616,6 +620,7 @@ export function breakOut(b, k, from, to) {
     const keys = how === 'shrimp' ? [start, { ...start, j: start.j.map(([x, y]) => [x + (x1 - x0) * 0.3, y]) }, at('sitUp', 0.5, way), at('kneelUp', 0.75, way), end]
       : how === 'sitout' ? [start, at('sitUp', 0.25, way), at('kneelUp', 0.6, way), end]
       : how === 'standup' ? [start, at('kneel', 0.1, last.dir[d]), at('kneelUp', 0.45, way), end]
+      : how === 'sprawl' ? [start, at('sprawl', 0.12, last.dir[d]), at('sprawl', 0.22, last.dir[d]), at('kneelUp', 0.6, last.dir[d]), end]
       : bridgeKeys(last.j[d], last.dir[d], last.fig[d], to.j[d], to.dir[d], to.fig[d], seedOf(b) + 3);
     const TD = along(keys, u); dir[d] = TD.dir; turn[d] = TD.turn; fig[d] = TD.fig; // (round as they go, never flipped)
     const arc = Math.sin(Math.PI * u), across = b.swap !== b.swapFrom, up = OVER_SHOULDER.has(e.hold) ? 9 : how === 'drive' && across ? -3 : 0; // (over the top, or ducking under)

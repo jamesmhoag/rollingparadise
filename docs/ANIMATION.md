@@ -295,6 +295,11 @@ differed from what the reference shows:
   leaning back, the new one pushed on leaning in, gun on again. At the pit-lane camera's distance it is a few pixels, so
   mostly it reads as no snap.
 
+- **Packing, the sprawl** (a coaching clip). The sprawl pose had the hips up and the hands off the mat, and nothing
+  used it: a leg attack stopped at the grip broke apart like any other. Now a stopped leg attack is stuffed with a
+  sprawl: the hands down under straight arms, the legs shot back long onto the toes, the hips dropped heavy on the
+  shooter, the chest and head up; held a beat, then up off the mat.
+
 Still to study from reference: the layup's finish. (Packing's
 strikes are not wanted: it stays a grappling sport, the other combat sports only reference for like moments.) Football
 (Gridiron) is next.
