@@ -318,6 +318,8 @@ const close = (at, look, fov = 0.8) => camera(at, look, fov);
 // draw the field from a camera with the people on it: A: [{ team (−1 the officials), i, at: [x, z], key, head: [x, z]
 // (what they face), look (else the kit), gear, v, up, size }]; ball: [x, z, height] or null
 function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null) {
+  // (GA-5 eyes on the ball: every head turned to it on the neck, the body going where it goes)
+  const eyes = ball ? [ball[0], ball[1]] : null;
   ground(scr, c, fieldTone(sd), standsTone(sd, sec, b.hype ?? 0.3, b.cheer ?? -1));
   const near = (sg) => (sg > 0 ? c.at[0] > ENDL : c.at[0] < -ENDL);
   for (const sg of [1, -1]) if (!near(sg)) posts(scr, c, sg);
@@ -329,7 +331,8 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null) {
     if (tall < FAR_PX) { const lk = a.look || g.look; list.add(s[2], () => figure(scr, s, tall, lk, a.key)); continue; } // (too far to be a body: a figure)
     const head = a.head || (ball ? [ball[0], ball[1]] : [0, 0]), heading = [head[0] - a.at[0], head[1] - a.at[1]];
     if (a.team >= 0) scr.note('actor', s[0], s[1] - 6, { side: a.team, id: a.i, animal: g.animal });
-    list.add(s[2], () => stood(scr, c, a.at[0], a.at[1], Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], UNIT * (a.size || 1), blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0)), a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, build: BUILD, up: a.up || 0, headGear: g.gear }));
+    list.add(s[2], () => stood(scr, c, a.at[0], a.at[1], Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], UNIT * (a.size || 1), blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0)), a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, build: BUILD, up: a.up || 0, headGear: g.gear, lookAt: eyes }));
+    if (a.pole) { const p0 = [a.at[0] + 0.5, 0, a.at[1] - 0.3], s2 = onScreen(c, p0); if (s2) list.add(s2[2] - 0.01, () => { line3(scr, c, p0, [p0[0], 2.4, p0[2]], H); line3(scr, c, [p0[0] - 0.25, 2.4, p0[2]], [p0[0] + 0.25, 2.4, p0[2]], W); }); }
   }
   if (extra) extra(list);
   list.flush();
@@ -357,6 +360,19 @@ function drawBall(scr, c, ball, carrier) {
   scr.note('ball', px, py, {});
 }
 // the benches and their people on the two sidelines (GF-4): the home side's on the near one, the visitors' across the field
+// GA-6 the field's edges: the chain crew on the far sideline (the box at the line of scrimmage, the two rods ten
+// yards apart ending at the line to gain, in white bibs, each with his pole up), and the home side's cheerleaders in
+// the near corners, clapping through the play and up for the home side's big moments
+const BIB = { skin: H, sleeve: K, suit: W, thigh: K, legs: K, shoes: K }, CREW = ['owl', 'yak', 'hog'];
+function edgesOf(sd, e, b, sec) {
+  const A = [];
+  if (e.act === 'snap' && b.togo && b.off >= 0) { const xs = [at(b.off, e.q, b.yl ?? e.yl, MID)[0], at(b.off, e.q, (b.yl ?? e.yl) + b.togo - 10, MID)[0], at(b.off, e.q, (b.yl ?? e.yl) + b.togo, MID)[0]];
+    xs.forEach((x, n) => A.push({ team: -1, at: [x, -(MID + 1.4)], key: 'set', head: [x, 0], look: BIB, animal: CREW[n], pole: true })); }
+  const look = { skin: H, sleeve: sd.look?.[0]?.suit ?? W, suit: sd.look?.[0]?.suit ?? W, thigh: W, legs: H, shoes: W }, up = b.cheer === 0 && (b.hype ?? 0) > 0.6;
+  for (let n = 0; n < 6; n++) { const end = n < 3 ? -1 : 1, x = end * (27 + (n % 3) * 3.2), beat = Math.floor(sec * 2.2 + n * 0.5) % 2;
+    A.push({ team: -1, at: [x, MID + 3 + (n % 2) * 0.8], key: up ? 'up' : beat ? 'clap' : 'set', head: [0, 0], look, animal: ['fox', 'cat', 'doe'][n % 3], size: 0.92, up: up && beat ? 0.3 : 0 }); }
+  return A;
+}
 function sidelines(sd, sec, hype, cheer, only = null) {
   const A = [];
   for (const team of only ?? [0, 1]) {
@@ -422,7 +438,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
   const field = (scr, b, k, sec, e, tt, camFor) => {
     const s = playAt(e, tt, e.q), A = s.list.map((a) => ({ ...a, head: a.key === 'set' || a.key === 'low' || a.key === 'push' ? [s.ball[0], s.ball[1]] : null }));
     const sgn = GI.dirOf(s.team, e.q), x0 = s.ball[0];
-    A.push(...officials(cast, x0, sgn, [s.ball[0], s.ball[1]], sec), ...sidelines(sd, sec, b.hype, b.cheer));
+    A.push(...officials(cast, x0, sgn, [s.ball[0], s.ball[1]], sec), ...sidelines(sd, sec, b.hype, b.cheer), ...edgesOf(sd, e, b, sec));
     // (the heading of a runner: where he is going, a moment on)
     // (each one's pace and heading from where he is a moment on: a runner going under a yard a second walks, and stood
     // still stands; the stride turns over with the distance he has come)
