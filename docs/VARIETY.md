@@ -331,3 +331,7 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   ground's seed, the same all match; none drawn right under a camera's lens.
   Kickball's field cameras likewise: a ball kid crouched in foul ground off each line, up on their feet as the ball
   comes their way, and photographers knelt either side behind the plate, their lenses after the ball.
+- **The sky moving** (ST-7), Beast Racing: a few clouds low over the course, fixed in the world (they hold still
+  against the land as the camera pans) and drifting slowly downwind; once in every forty seconds or so a few birds cross,
+  flapping. The day's own (from its heat), for the look only. FastCar's clouds were already drifting; Kickball's and
+  Globall's cameras never see open sky (the stands fill the top of every shot), so they have none.

@@ -41,11 +41,27 @@ function geo() {
   return GEO;
 }
 const going = { dirt: H, wet: false };
+// ST-7 the sky moving: a few clouds far off over the course, fixed in the world (so they hold still against the land as
+// the camera pans, and slide past as it travels), drifting slowly downwind; now and then a few birds crossing. Their
+// places from the day (its heat), so a race keeps its sky; for the look only (ST-2), the wind they drift on only read.
+function clouds(scr, c, sec, day, hy) {
+  const seed = hashS(String(day?.heat ?? 'zoo') + (day?.furlongs ?? 0)), n = 3 + Math.floor(hash(seed * 7) * 4), drift = (day?.wind ?? 0.3) * 0.004 + 0.0015;
+  for (let i = 0; i < n; i++) {
+    const az = hash(seed * 11 + i * 3) * Math.PI * 2 + sec * drift, el = 120 + hash(seed * 5 + i) * 380, d = 5000;
+    const p = onScreen(c, [c.at[0] + Math.cos(az) * d, el, c.at[2] + Math.sin(az) * d]); if (!p || p[1] > hy - 4) continue;
+    const w = Math.round(6 + hash(seed + i * 9) * 10), y = Math.round(p[1]);
+    for (const [ox, oy, rx] of [[0, 0, w], [Math.round(w * 0.6), -1, Math.round(w * 0.6)], [-Math.round(w * 0.55), 1, Math.round(w * 0.5)]]) scr.ellipse(Math.round(p[0]) + ox, y + oy, rx, 2, W);
+    scr.tone(Math.round(p[0]) - w + 1, y + 1, w * 2 - 2, 1, 1, (x) => x % 2 === 0); // (a softer underside)
+  }
+  const cycle = 40, u = ((sec + hash(seed) * cycle) % cycle) / 9; // (a few birds across, one pass in each 40 seconds, 9 seconds long)
+  if (u < 1) for (let b = 0; b < 3; b++) { const x = Math.round(-10 + u * (SW + 20) + b * 5), y = Math.round(10 + hash(seed + b) * 6 + b * 2 + Math.sin(sec * 3 + b) * 1.2); if (y < hy - 2) { const f = Math.floor(sec * 8 + b) % 2; scr.set(x - 1, y - f, S); scr.set(x, y, S); scr.set(x + 1, y - f, S); } }
+}
 function world(scr, c, sec, o = {}) {
   const G = geo(), off = o.day?.going | 0, dirt = off >= 3 ? dither(E, H, 3) : off === 2 ? dither(H, E, 4) : off === 1 ? H : dither(H, W, 5);
   // the sky, haze along the horizon, the ground
   const fg = Math.hypot(c.f[0], c.f[2]) || 1, far = onScreen(c, [c.at[0] + (c.f[0] / fg) * 6000, 0, c.at[2] + (c.f[2] / fg) * 6000]), hy = far ? Math.max(0, Math.min(SH, Math.round(far[1]))) : c.f[1] < 0 ? 0 : SH;
   scr.rect(0, 0, SW, hy, H); for (let y = Math.max(0, hy - 5); y < hy; y++) for (let x = 0; x < SW; x++) if (y >= hy - 2 || (x + y) % 2 === 0) scr.px[y * SW + x] = W;
+  clouds(scr, c, sec, o.day, hy);
   scr.rect(0, hy, SW, SH - hy, M);
   // the land beyond: the casino's towers past the backstretch, low hills round the rest
   for (let k = 0; k < 26; k++) { const a = (k / 26) * Math.PI * 2, d = 520, x = Math.cos(a) * d, z = Math.sin(a) * d, tall = a > 0.9 && a < 2.3, h = tall ? 60 + hash(k) * 90 : 14 + hash(k) * 16, w = tall ? 22 + hash(k + 9) * 16 : 150;
