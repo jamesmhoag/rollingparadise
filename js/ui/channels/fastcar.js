@@ -1131,9 +1131,16 @@ function trackMap(scr, cars, lead, caution, sec) {
 }
 // the bug: the sport's name top left, LIVE or REPLAY top right (also Beast Racing's); FastCar's with the race under
 // it on the right (the Paradise 100)
+// The bug, top left: one box of a fixed width, two rows: the series (FastCar) over the race (*Paradise 100*, or in a
+// replay the race it is from, *From Paradise*), the same width whatever the track so it never jumps between shots;
+// Live or Replay on the right.
+let BUG_W = 0;
+const bugW = () => BUG_W ||= Math.max(textWidth(t('tuner.fastcar').toUpperCase()), ...TR.CIRCUIT.flatMap((id) => [t('tv.fc.race', { track: t(`tv.fc.track.${id}`) }), t('tv.fc.replayOf', { track: t(`tv.fc.track.${id}`) })].map((x) => textWidth(x.toUpperCase())))) + 5;
 export function bug(scr, sec, live = true, replay = false, name = null) {
-  const b = (name ?? t('tuner.fastcar')).toUpperCase(); scr.rect(0, 0, textWidth(b) + 5, 8, K); scr.text(b, 2, 1, W);
-  if (name == null) { const race = (replay ? t('tv.fc.replayOf', { track: t(`tv.fc.track.${TR.TRACK.id}`) }) : t('tv.fc.race', { track: t(`tv.fc.track.${TR.TRACK.id}`) })).toUpperCase(), w = textWidth(race) + 5; scr.rect(SW - w, 8, w, 7, S); scr.rect(SW - w, 14, w, 1, K); scr.text(race, SW - w + 3, 9, H); }
+  const b = (name ?? t('tuner.fastcar')).toUpperCase();
+  if (name != null) { scr.rect(0, 0, textWidth(b) + 5, 8, K); scr.text(b, 2, 1, W); }
+  else { const w = bugW(), race = (replay ? t('tv.fc.replayOf', { track: t(`tv.fc.track.${TR.TRACK.id}`) }) : t('tv.fc.race', { track: t(`tv.fc.track.${TR.TRACK.id}`) })).toUpperCase();
+    scr.rect(0, 0, w, 8, K); scr.text(b, 2, 1, W); scr.rect(0, 8, w, 7, S); scr.rect(0, 14, w, 1, K); scr.rect(w - 1, 8, 1, 7, K); scr.text(race, 2, 9, H); }
   if (live) { const l = t('tv.live').toUpperCase(); scr.rect(SW - 26, 0, 26, 8, K); if (wave(sec, 4) > -0.5) scr.disc(SW - 22, 4, 1, W); scr.text(l, SW - 18, 2, W); }
   if (replay) { const l = t('tv.replay').toUpperCase(), w = textWidth(l) + 5; scr.rect(SW - w, 0, w, 8, W); scr.text(l, SW - w + 3, 1, K); }
 }
