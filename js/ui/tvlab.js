@@ -7,7 +7,7 @@ import { tv } from './tv.js';
 import { packingChannel, studioChannel, HEAD_LOOK } from './channels/packing.js';
 import { script, broadcast, frame, PARTS } from '../sport/packing.js';
 import { PACKERS, rivalsOf } from '../data.js';
-import { packerRecord, packerStats } from '../run.js';
+import { packerRecord, packerStats, driverCard } from '../run.js';
 import { fastcarChannel, qualiChannel } from './channels/fastcar.js';
 import { qualiShow, raceShow, frame as fcFrame, shotAt } from '../sport/fastcar-broadcast.js';
 import { qualify, script as fcScript } from '../sport/fastcar.js';
@@ -55,7 +55,7 @@ let trackId = CIRCUIT[0];
 function loadFastcar(kind) {
   const q = qualify(seed, DRIVERS, trackId); mode = kind; sec = 0;
   if (kind === 'quali') { fshow = qualiShow(q, seed); main.tune(qualiChannel(fshow), () => sec); end = fshow.loopFrom + fshow.loopLen; }
-  else { fshow = raceShow(fcScript(seed, null, trackId)); main.tune(fastcarChannel(fshow, q.grid), () => sec); end = fshow.total; }
+  else { fshow = raceShow(fcScript(seed, null, trackId)); main.tune(fastcarChannel(fshow, q.grid, { cards: Object.fromEntries(DRIVERS.map((d) => [d.name, driverCard(d.name, fshow.track, 1)])) }), () => sec); end = fshow.total; }
   slider.max = end;
   const segRows = fshow.segs.map((g) => [g.t, `${g.t.toFixed(1).padStart(6)}s ${g.kind}${g.who != null ? `  ${DRIVERS[g.who].num} ${DRIVERS[g.who].name}` : ''}`]);
   const shotRows = kind === 'race' ? fshow.shots.map((x) => [fshow.t0 + x.t0, `${(fshow.t0 + x.t0).toFixed(1).padStart(6)}s   shot ${x.cam.padEnd(9)} car ${String(DRIVERS[q.grid[x.car]].num).padStart(2)}  ${x.why}`]) : [];

@@ -19,7 +19,7 @@ import { replay, soloLap, beatSecs, raceSecsPerIncrement, beatsPerLap, OUT, PITT
 const P = () => TUNING.fastcar;
 // the track guide before the grid: the opening from the blimp, then this long on each corner and straight
 export const TOUR_SEC = 3.4, BLIMP_IN = 7, BLIMP_OUT = 6;
-export const GRID_SECS = 48, BUILD_SECS = 12, PODIUM_SECS = 13, RESULT_SECS = 8, Q_INTRO = 2.5, Q_DONE = 3.5, Q_FINAL = 10;
+export const GRID_SECS = 94, BUILD_SECS = 12, PODIUM_SECS = 13, RESULT_SECS = 8, Q_INTRO = 2.5, Q_DONE = 3.5, Q_FINAL = 10;
 // no cut sooner than SHOT_MIN after the last (a static camera handing the pack on as it goes by included, HANDOFF); a
 // held shot is moved on after about SHOT_MAX
 export const SHOT_MIN = 2, HANDOFF = 2, SHOT_MAX = 12;

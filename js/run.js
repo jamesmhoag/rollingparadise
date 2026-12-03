@@ -589,7 +589,7 @@ function genBook(run, floor, sports = null) {
     else if (sp.id === 'globall') field = globallField(rng);
     else if (sp.id === 'kickball') field = kickballField(rng);
     else if (sp.id === 'dribblehoops') field = hoopsField(rng);
-    else if (sp.id === 'fastcar') { const fc = fastcarField(run, floor); field = fc.field; extra = { qseed: fc.qseed, forms: fc.forms, track: fc.track }; }
+    else if (sp.id === 'fastcar') { const fc = fastcarField(run, floor); field = fc.field; extra = { qseed: fc.qseed, forms: fc.forms, track: fc.track, round: fc.round, season: fc.season, cards: fc.cards }; }
     else if (sp.id === 'beast') { const bf = beastField(run, floor); field = bf.field; extra = { bseed: bf.bseed, card: bf.card }; }
     else if (sp.field === 2) { const p = 0.25 + rng.next() * 0.5; const names = sp.unit === 'team' ? rng.shuffle(D.TEAM_WORDS[0]).slice(0, 2).map((a) => `${a} ${rng.pick(D.TEAM_WORDS[1])}`) : rng.shuffle(D.RACER_WORDS).slice(0, 2); field = [{ name: names[0], p }, { name: names[1], p: 1 - p }]; }
     else { const ws = Array.from({ length: sp.field }, (_, i) => Math.pow(0.72, i) * (0.6 + rng.next() * 0.8)); const tot = sum(ws); const names = rng.shuffle(D.RACER_WORDS); field = ws.map((w, i) => ({ name: names[i], p: w / tot })); }
@@ -780,17 +780,35 @@ export const circuitRound = () => savedDrivers()._round || 0;
 function trackFor(qseed) {
   const all = savedDrivers(), k = store() ? all._round || 0 : (circuitAt ??= qseed % CIRCUIT.length);
   if (store()) { all._round = k + 1; try { store().setItem(DRIVER_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ } } else circuitAt = k + 1;
-  return CIRCUIT[k % CIRCUIT.length];
+  return { track: CIRCUIT[k % CIRCUIT.length], round: k };
+}
+// A season is a lap of the circuit: one race at each of its tracks. Points by place, as IndyCar gives them.
+export const SEASON_POINTS = [50, 40, 35, 32, 30, 28, 26, 24, 22, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5];
+export const seasonOf = (round) => Math.floor(round / CIRCUIT.length) + 1;
+// A driver's card for the grid (docs/FASTCAR.md FB-31), as it stands before a race at a track in a season: their points
+// this season, and at this track their best finish, their best lap and how many times they have raced there. A
+// driver's years before the game (content/drivers.js: their career) count at every track, drawn from their record (a
+// winner has won somewhere); the races since are kept with the records. → { pts, best (a place, or null), lap (seconds,
+// or null), races }
+export function driverCard(name, track, season, all = savedDrivers()) {
+  const base = DRIVERS.find((x) => x.name === name) || {}, g = all[name] || {}, here = g.tracks?.[track] || {}, T = D.TUNING.fastcar;
+  const h = (k) => { let x = 2166136261; for (const ch of `${name}:${track}:${k}`) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return ((x >>> 0) % 10000) / 10000; };
+  const starts = base.starts || 0, was = Math.floor(starts / CIRCUIT.length + h(0) * 0.99);
+  let wasBest = null; if (was > 0) { const u = h(1); wasBest = u < (5 * (base.wins || 0)) / Math.max(1, starts) ? 1 : u < (5 * (base.podiums || 0)) / Math.max(1, starts) ? 2 + Math.floor(h(2) * 2) : 4 + Math.floor(h(3) * 12); }
+  const wasLap = was > 0 ? Math.round((T.qualiBase + T.qualiSpread * (0.25 + 0.75 * h(4)) - (base.form || 0) * 0.06) * 1000) / 1000 : null;
+  const best = [wasBest, here.best].filter((x) => x != null), lap = [wasLap, here.lap].filter((x) => x != null);
+  return { pts: g.season?.n === season ? g.season.pts : 0, best: best.length ? Math.min(...best) : null, lap: lap.length ? Math.min(...lap) : null, races: was + (here.n || 0) };
 }
 // an event's name on the Book: FastCar at the Paradise 100; the rest by their sport's
 export const eventName = (ev, sp) => (ev.sport === 'fastcar' ? tx('tv.fc.event', { track: tx(`tv.fc.track.${ev.track || CIRCUIT[0]}`) }) : ev.sport === 'beast' ? tx('tv.br.event', { sport: sp.name, n: ev.card?.races?.length ?? 4 }) : sp.name);
 export const eventLine = (ev, sp) => (ev.sport === 'fastcar' ? tx(`tv.fc.line.${ev.track || CIRCUIT[0]}`) : sp.line);
 function fastcarField(run, floor) {
-  const qseed = seedOf(run.seed >>> 0, floor, run.nextId, 'fastcar'), track = trackFor(qseed), drivers = DRIVERS.map((d) => ({ ...d, form: driverStats(d.name).form })), q = FC.qualify(qseed, drivers, track);
+  const qseed = seedOf(run.seed >>> 0, floor, run.nextId, 'fastcar'), { track, round } = trackFor(qseed), drivers = DRIVERS.map((d) => ({ ...d, form: driverStats(d.name).form })), q = FC.qualify(qseed, drivers, track);
   const pr = FC.prices(q.grid.map((i) => drivers[i].form), qseed ^ 0x5f3759df), n = q.grid.length;
   const known = Math.round(q.grid.reduce((t, dr) => t + driverStats(DRIVERS[dr].name).starts, 0) / n), vig = marginOf({ n, known }); // (the field's average career starts: how well the House knows them)
   const field = q.grid.map((dr, k) => { const d = DRIVERS[dr], mk = Object.fromEntries(FC.MARKET_IDS.map((m) => [m, offer(pr[k][m], FC.realChance(pr[k][m], m, n), true, n, { vig, N: 600 })])); return { name: d.name, driver: dr, num: d.num, animal: d.animal, grid: k, time: q.times[dr], p: pr[k].win, win: mk.win.real, mk }; });
-  return { field, qseed, track, forms: Object.fromEntries(drivers.map((d) => [d.name, d.form])) };
+  const season = seasonOf(round), cards = Object.fromEntries(DRIVERS.map((d) => [d.name, driverCard(d.name, track, season)])); // (the grid's cards, as they stand when the Book posts the race)
+  return { field, qseed, track, round, season, cards, forms: Object.fromEntries(drivers.map((d) => [d.name, d.form])) };
 }
 // How far FastCar's qualifying has got on the Book's set (it runs from when the set first showed it, never stopped:
 // docs/FASTCAR.md FQ-6, FQ-7): { done: how many have their time, n, places: driver → { place, time } for those who do }.
@@ -804,11 +822,15 @@ export function qualiStanding(ev, now = Date.now()) {
   return { done, n, places, runOrder: q.runOrder };
 }
 export const fastcarQuali = (ev) => FC.qualify(ev.qseed, DRIVERS.map((d) => ({ ...d, form: ev.forms?.[d.name] ?? driverStats(d.name).form })), ev.track);
-// a race counted: a start for everyone, a win for the winner, podiums for the top three, form up or down
-function recordRace(field, order, all = savedDrivers()) {
+// a race counted: a start for everyone, a win for the winner, podiums for the top three, form up or down; at its track
+// a race more, the best finish and the best lap (qualifying's) kept; the season's points
+function recordRace(field, order, ev = null, all = savedDrivers()) {
+  const times = ev?.qseed != null ? fastcarQuali(ev).times : null;
   order.forEach((car, place) => {
     const name = field[car].name, g = all[name] || {}, base = DRIVERS.find((x) => x.name === name) || {};
     g.starts = (g.starts || 0) + 1; if (place === 0) g.wins = (g.wins || 0) + 1; if (place < 3) g.podiums = (g.podiums || 0) + 1;
+    if (ev?.track) { const tr = ((g.tracks ||= {})[ev.track] ||= {}), lap = times?.[field[car].driver]; tr.n = (tr.n || 0) + 1; tr.best = Math.min(tr.best ?? 99, place + 1); if (lap != null) tr.lap = Math.min(tr.lap ?? 999, lap); }
+    if (ev?.season != null) { if (g.season?.n !== ev.season) g.season = { n: ev.season, pts: 0 }; g.season.pts += SEASON_POINTS[place] ?? 0; }
     g.form = clamp((g.form ?? base.form ?? 0) + (place < 3 ? 1 : place >= order.length / 2 ? -1 : 0), -2, 2); all[name] = g;
   });
   try { store()?.setItem(DRIVER_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
@@ -1034,7 +1056,7 @@ export function finishGame(run, ev) {
   if (!ev || ev.done || !ev.bet) return false;
   const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner; ev.doneAt = Date.now();
   if (ev.sport === 'packing') { recordMatch(ev.field, winner); leagueDay(run, ev.field.map((x) => x.name), ev.key); } // (and the rest of the league wrestles today too)
-  if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order);
+  if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order, ev);
   if (ev.sport === 'beast' && ev.match) { ev.card.races.forEach((c, k) => recordBeasts(c.runners, ev.match.races[k].order)); beastDay(run, ev.card, ev.key); } // (every race on the card counts, and the undercard is run too)
   if (['globall', 'kickball', 'dribblehoops'].includes(ev.sport) && ev.match) seasonGame(ev.sport, ev.field.map((x) => x.name), ev.match, ev.field.map((x) => x.club ?? x.team)); // (ST-7)
   if (ev.sport === 'globall' && ev.match) { recordClubs(ev.field.map((x) => x.name), ev.match.score, winner); clubDay(run, ev.field.map((x) => x.name), ev.key); }

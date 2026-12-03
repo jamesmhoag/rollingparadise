@@ -287,13 +287,17 @@ for (const x of ev.field) {
 }
 const shut = ev.field.findIndex((x) => x.mk.top10.off);
 ok(shut >= 0 && shut < 6 && !R.placeBet(run, ev.key, shut, run.fs.book.min, 'top10') && !ev.bet, 'FS-3 a front-runner\'s top-10 bet is not offered, and cannot be placed');
-const pick = ev.field.findIndex((x) => !x.mk.podium.off), before = ev.field.map((x) => R.driverStats(x.name));
+const fastcarQ = R.fastcarQuali, pick = ev.field.findIndex((x) => !x.mk.podium.off), before = ev.field.map((x) => R.driverStats(x.name));
 ok(R.placeBet(run, ev.key, pick, 1000, 'podium') && ev.match?.kind === 'fastcar' && ev.bet.market === 'podium', 'FS-4 a bet goes on and the race is scripted');
 const rr = F.replay(ev.match); ok(rr.finish.order.join() === ev.match.order.join(), 'FS-1 the stored race replays from its seed');
 const purse0 = run.purse, tk = R.finishAndCheck(run, ev.key);
 ok(tk && tk.won === F.hits(ev.match.order, pick, 'podium') && run.purse === purse0 + tk.pay && tk.pay === (tk.won ? Math.round(1000 * (1 + ev.field[pick].mk.podium.pay)) : 0), 'FS-4 the ticket settles by the race the TV played, at the bet\'s own odds');
 ok(R.finishAndCheck(run, ev.key) === null && R.resolveBets(run).length === 0, 'TV-10 never settled twice');
 const after = ev.field.map((x) => R.driverStats(x.name)), o = ev.match.order;
+{ const w = ev.field[o[0]].name, last = ev.field[o.at(-1)].name, cw = R.driverCard(w, ev.track, ev.season), cl = R.driverCard(last, ev.track, ev.season), b0 = ev.cards[w];
+  ok(ev.cards && Object.keys(ev.cards).length === 24 && ev.season >= 1, 'FB-31 the Book posts every driver\'s card with the race');
+  ok(cw.pts === b0.pts + R.SEASON_POINTS[0] && cl.pts === ev.cards[last].pts + R.SEASON_POINTS[o.length - 1] && cw.races === b0.races + 1 && cw.best === 1, 'FB-31 a race adds its points to the season, a race at the track, the winner\'s best finish there a win');
+  ok(cw.lap <= fastcarQ(ev).times[ev.field[o[0]].driver] + 1e-9, 'FB-31 the best lap at the track is no slower than the lap the driver qualified with there'); }
 ok(after.every((a, i) => a.starts === before[i].starts + 1) && after[o[0]].wins === before[o[0]].wins + 1 && o.slice(0, 3).every((i) => after[i].podiums === before[i].podiums + 1) && after[o[5]].podiums === before[o[5]].podiums, 'FD-3 a race adds a start to all, a win to the winner, podiums to the top three');
 delete globalThis.localStorage;
 
