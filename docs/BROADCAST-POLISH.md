@@ -165,7 +165,9 @@ Everything docs/ANIMATION.md and docs/VARIETY.md did for the other sports, for G
   celebration, arms up, the spike, a finger to the sky, a flex (GA-3); the officials' signals, touchdown and first
   down (GA-1); hands on the hips between snaps more and more as the quarters go (GA-5); photographers along the end
   lines (GA-6).
-- **Still to do**: loose parts (towels, jersey tails), the band.
+- **Then**: the home side's band, three ranks behind one end zone, horns up and swaying on the beat (GA-6); the
+  quarterback's and the linemen's towels tucked in at the waist, trailing as they move, seen on the close cameras
+  (GA-5).
 
 ## Order of work
 

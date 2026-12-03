@@ -357,6 +357,12 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null) {
     if (a.team >= 0) scr.note('actor', s[0], s[1] - 6, { side: a.team, id: a.i, animal: g.animal });
     const hd = Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], ps = blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0));
     list.add(s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, build: BUILD, up: a.up || 0, headGear: g.gear, lookAt: eyes }));
+    // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
+    // move and swinging on the stride)
+    if (a.team >= 0 && tall > 16 && (a.i === 0 || (a.i >= 6 && a.i <= 10)) && !['down', 'pile', 'tumble', 'dive', 'sprawl'].includes(a.key)) {
+      const ah = onScreen(c, [a.at[0] + hd[0] * 0.3, 0, a.at[1] + hd[1] * 0.3]), back = ah ? -Math.sign(ah[0] - s[0]) : 0, v = a.v ?? 0;
+      const tx = Math.round(s[0] + back * (tall * 0.08 + Math.min(3, v * 0.25)) + Math.sin(sec * 9 + (a.i ?? 0)) * Math.min(1, v * 0.15)), ty = Math.round(s[1] - tall * 0.47), len = Math.max(2, Math.round(tall * 0.16));
+      list.add(s[2] - 0.004, () => { scr.rect(tx, ty, Math.max(1, Math.round(tall / 18)), len, W); scr.set(tx, ty + len, H); }); }
     if (a.pole) { const p0 = [a.at[0] + 0.5, 0, a.at[1] - 0.3], s2 = onScreen(c, p0); if (s2) list.add(s2[2] - 0.01, () => { line3(scr, c, p0, [p0[0], 2.4, p0[2]], H); line3(scr, c, [p0[0] - 0.25, 2.4, p0[2]], [p0[0] + 0.25, 2.4, p0[2]], W); }); }
     // GB-3 the ball in his arm: at his tucked hand, in front of his chest, drawn with him (hidden behind those in front)
     if (a.carry && ball && ball[2] < 1.6) { const l = Math.hypot(hd[0], hd[1]), h = ps[6], fx = (h[0] * UNIT) / l, up = -h[1] * UNIT + (a.up || 0); list.add(s[2] - 0.05, () => drawBall(scr, c, [a.at[0] + hd[0] * fx, a.at[1] + hd[1] * fx, up - 0.15])); }
