@@ -202,6 +202,10 @@ const O0 = mk({ hip: [0, 0.96, 0], lean: -0.06, fL: [0, 0, 0.1], fR: [0, 0, 0.1]
 const O1 = mk({ hip: [0.1, 0.92, 0], lean: 0.2, fL: [-0.16, 0, 0.1], fR: [0.26, 0, 0.08], hR: [0.72, 0.56, -0.14], hL: [0.72, 0.56, -0.14] });
 const P2 = mk({ ...P1, lean: 0.34, hR: [0.86, -0.42, -0.14], hL: [0.86, -0.42, -0.14] }); // (a bounce pass: pushed down at the floor)
 const CATCH = mk({ hip: [0, 0.9, 0], lean: 0.16, fL: [0.1, 0, 0.1], fR: [-0.06, 0, 0.1], hR: [0.8, -0.05, -0.16], hL: [0.8, -0.05, -0.16] });
+// (FT-2 a catch at the height it comes in at: a bounce pass taken low at the hips, bent to it; a pass coming in high
+// taken up by the face, the hands up and out)
+const CATCH_LO = mk({ hip: [0, 0.82, 0], lean: 0.34, fL: [0.14, 0, 0.12], fR: [-0.08, 0, 0.12], hR: [0.74, -0.36, -0.15], hL: [0.74, -0.36, -0.15], kn: 0.3 });
+const CATCH_HI = mk({ hip: [0, 0.94, 0], lean: 0.02, fL: [0.08, 0, 0.1], fR: [-0.04, 0, 0.1], hR: [0.62, 0.34, -0.16], hL: [0.62, 0.34, -0.16] });
 // the rebound: down, up with both hands, the ball brought down under the chin
 const R0 = mk({ hip: [0, 0.8, 0], lean: 0.18, fL: [0, 0, 0.2], fR: [0, 0, 0.2], hR: [0.3, 0.2, 0.1], hL: [0.3, 0.2, 0.1], eR: [0.2, -0.8, 0.5], eL: [0.2, -0.8, 0.5], kn: 0.3 });
 const R1 = mk({ hip: [0, 0.975, 0], lean: 0, fL: [0, 0.02, 0.1], fR: [0, 0.02, 0.1], hR: [0.1, 0.97, -0.08], hL: [0.1, 0.97, -0.08], nod: 0.3 });
@@ -311,6 +315,7 @@ export function move(B, name, o = {}) {
   else if (name === 'idle') pose = mix(READY, STAND, 0.5 + 0.5 * Math.sin(sec * 1.3 + n * 1.7));
   else if (name === 'triple') { pose = TRIPLE; ball = { on: 'both' }; }
   else if (name === 'chin') { pose = CHIN; ball = { on: 'both' }; }
+  else if (name === 'catch' && o.high != null) { const h = clamp(o.high, 0, 1); pose = h < 0.5 ? mix(CATCH_LO, CATCH, h / 0.5) : mix(CATCH, CATCH_HI, (h - 0.5) / 0.5); }
   else pose = STILL[name] || READY;
   // (arms: another move's arms over this one's legs: the referee signalling, or carrying the ball, on the run)
   if (o.arms && STILL[o.arms]) { const a = STILL[o.arms]; pose = { ...pose, hL: a.hL, hR: a.hR, eL: a.eL, eR: a.eR }; if (o.arms === 'chin' || o.arms === 'catch') ball = { on: 'both' }; }

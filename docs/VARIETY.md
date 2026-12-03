@@ -286,4 +286,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   rolling, at the waist or chest for one on the hop, up for one bounding high), and the throw back to the
   roller (from the side it was fielded on, looped higher the further it came, the hands to where it comes in), DribbleHoops'
   rebounds (`move(B, 'rebound', { high })`: one gathered close under the rim snatched at the top of a full jump, a long
-  carom met at the face or the chest off a little hop).
+  carom met at the face or the chest off a little hop), and its catches (a bounce
+  pass taken low at the hips, bent to it; a chest pass anywhere from the chest to up by the face, the ball flown to that
+  height).

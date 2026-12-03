@@ -205,12 +205,12 @@ function verbs(b, k, sec, at, G) {
     ref = near ? { mv: 'knees', arms: 'chin' } : { face: e.at };
   } else if (e.act === 'carry') { ball = REF; ref = { arms: 'chin' }; set(off, e.who, { mv: 'run' }); }
   else if (e.act === 'pass' || e.act === 'inb') {
-    const low = e.act === 'pass' && e.low && e.res === 'ok', mv = e.act === 'inb' ? 'over' : low ? 'bounce' : 'pass', from = start(off, e.who), to2 = e.res === 'ok' ? end(off, e.to) : e.res === 'cut' ? end(def, e.by) : mid(from, end(off, e.to), 0.4), to = [...toward(to2, from, 1.3), e.res === 'tip' ? 1 : low ? 3.2 : 4.3], len = gap(to, from);
+    const low = e.act === 'pass' && e.low && e.res === 'ok', mv = e.act === 'inb' ? 'over' : low ? 'bounce' : 'pass', from = start(off, e.who), to2 = e.res === 'ok' ? end(off, e.to) : e.res === 'cut' ? end(def, e.by) : mid(from, end(off, e.to), 0.4), hc = low ? 0.05 : clamp(0.5 + (hash(seedOf(e) * 3 + 1) - 0.5) * 0.7, 0, 1), to = [...toward(to2, from, 1.3), e.res === 'tip' ? 1 : 3.1 + hc * 2.4], len = gap(to, from);
     if (!go) ball = e.act === 'inb' ? has(off, e.who) : sized(e.who, e.mk);
     else {
       if (e.act === 'pass' && e.mk >= 0 && e.def) marker(e.mk, e.def);
       set(off, e.who, { mv, u, face: to });
-      if (e.res === 'ok' && u > 0.55) set(off, e.to, { mv: 'catch', face: from }); if (e.res === 'cut' && u > 0.5) set(def, e.by, { mv: 'reach', face: from });
+      if (e.res === 'ok' && u > 0.55) set(off, e.to, { mv: 'catch', face: from, high: hc }); if (e.res === 'cut' && u > 0.5) set(def, e.by, { mv: 'reach', face: from });
       const r = RELEASE[mv], v = (u - r) / (1 - r), let2 = () => G(off, e.who, mv, { u: r }, at(off, e.who), to);
       ball = u < r ? has(off, e.who) : low ? skipped(let2(), to, v) : flown(let2(), to, v, e.res === 'tip' ? 3 : len / 14);
     }
