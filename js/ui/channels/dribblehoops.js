@@ -13,7 +13,8 @@ import * as DH from '../../sport/dribblehoops.js';
 import { HOOPS } from '../../content/hoopteams.js';
 import { TUNING } from '../../content/tuning.js';
 import { bodyOf, rigOf, move, mix, ballIn, RELEASE, timed, dunkKeys } from '../hooper.js';
-import { commercial, anchors, hash, bottomLine, bigScreen } from './packing.js';
+import { commercial, anchors, hash, bottomLine, bigScreen, bigHead, centred } from './packing.js';
+import { hoopsCards } from '../../sport/stats.js';
 import { sides, card, callTimes, preCard, callLine, deskNames } from './globall.js';
 import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid } from './teamgame.js';
 import { camera, onScreen, poly, line3 } from '../pix3d.js';
@@ -407,7 +408,7 @@ function paint(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
     if (a.kt.side != null) scr.note('actor', on[0], on[1] - 8, { side: a.kt.side, id: a.kt.id, animal: a.kt.animal });
     list.add(on[2], () => { const sk = skOf(a); stood(scr, c, x, z, [a.h[0], -a.h[1]], B.unit, null, a.kt.look, { animal: a.kt.animal, pat: a.kt.pat, accent: a.kt.accent, build: B, up: a.up, sk, headSize: B.headSize, headTurn: sk.look * (B.left ? -1 : 1), nod: sk.nod }); });
   }
-  if (sc.ball) list.ball([wx(sc.ball[0]), Math.max(0.4, sc.ball[2]), wz(sc.ball[1])], 0.42, (x, y, r) => hoopBall(scr, x, y, r), true); // (in the turn of the spot under it: a body in front of it hides it)
+  for (const bl of sc.ball ? [sc.ball, ...(sc.balls || [])] : sc.balls || []) list.ball([wx(bl[0]), Math.max(0.4, bl[2]), wz(bl[1])], 0.42, (x, y, r) => hoopBall(scr, x, y, r), true); // (in the turn of the spot under it: a body in front of it hides it; a shootaround's many)
   list.flush();
   // the near stand's front rows, backs to us just over the score bar: small, uneven, sliding as the camera pans, up for a home moment
   if (near != null) for (let n = -1; n < 34; n++) {
@@ -419,6 +420,20 @@ function paint(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
 }
 
 // ---------- the bar, the cards, the desk ----------
+// DB-37 a player's card as they are introduced: the head shot in the side's shirt, the number and the name, the position
+// and the side, their season per game (only the numbers they have), and how they have done against tonight's side
+function introCard(scr, p, sd, tm, k) {
+  if (!p) return;
+  const x0 = Math.round(SAFE_X - (1 - clamp(k * 5, 0, 1)) ** 2 * 160), y0 = 66, w = SW - 2 * SAFE_X, kit = sd.c[tm].kit || {}, dark = kit.shirt === 'dark';
+  scr.rect(x0, y0, w, 48, K); scr.rect(x0, y0, w, 1, E); scr.rect(x0 + 3, y0 + 4, 30, 34, dark ? S : H);
+  if (kit.pattern === 'stripes') for (let x = x0 + 5; x < x0 + 33; x += 6) scr.rect(x, y0 + 30, 2, 8, dark ? H : S);
+  bigHead(scr, x0 + 16, y0 + 21, p.animal || 'owl', 2, 1);
+  const tx = x0 + 40; scr.text(`#${p.num} ${String(p.name).toUpperCase()}`.slice(0, 22), tx, y0 + 4, W);
+  scr.text(`${p.pos} - ${sd.c[tm].code}`, tx, y0 + 11, H);
+  p.stats.forEach(([lab, v], n) => { const label = lab.replace('%', ''); // (the font has no per cent sign: FG and 3P are percentages)
+    const x = tx + (n % 3) * 36, y = y0 + 19 + Math.floor(n / 3) * 7; scr.text(label, x, y, E); scr.text(v, x + textWidth(label) + 3, y, W); });
+  if (p.vs) scr.text(`VS ${p.vs.code} ${p.vs.w}-${p.vs.l}  ${p.vs.ppg.toFixed(1)} PPG`.slice(0, 30), x0 + 3, y0 + 41, H);
+}
 // The score bar along the bottom: both sides and their points (each on the side of the court it is defending, so they
 // change over at half time with the teams; the side with the ball brighter), the period and the game clock, each side's
 // fouls this period (lit once it is giving up free throws) and timeouts left, the shot clock. The call in a strip over
@@ -455,7 +470,7 @@ const LEAD_CAMS = ['player', 'baseline', 'floor']; // (the ones that can show th
 // The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
 // replay: a clip in the studio show (marked Replay, and seen from the close cameras).
 export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } = {}) { // (cams: the replay's cameras)
-  const sd = people(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'] }, calls = callTimes(bc), B = bc.beats;
+  const sd = people(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'] }, calls = callTimes(bc), B = bc.beats, cards = who.cards || hoopsCards(who.teams || [0, 1]);
   const ixOf = new Map(B.map((b, n) => [b, n])), byEv = new Map(); B.forEach((b, n) => { if (b.e && b.i != null && b.kind === b.e.act) byEv.set(b.i, n); });
   // where the ball is at a moment (for the camera, which eases after it)
   const ballAt = (sec) => { const f = frame(bc, sec), b = f.b; if (!b.p0 || b.scene !== 'court') return null; return scene(b, f.k, sec, sd, cast, { only: true }).ball; };
@@ -486,6 +501,56 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
     if (pre && u < 0.3) shoot(scr, pre, lerp(0.4, 1, u / 0.3), sec, LEAD_CAMS.includes(cam) ? cam : 'player'); else shoot(scr, B[n], k2, sec, (cam === 'under' || cam === 'stands') && k2 < 0.5 ? 'player' : cam);
     return true;
   };
+  // ---------- DB-37 the introductions ----------
+  // the visitors' shootaround at the end they start attacking: everyone with a ball, shooting from their own spot, the
+  // ball back to them off the floor; the player being introduced at the free-throw line. Clearing: off to their bench.
+  // The home side in the dark, each run out from the bench into a spotlight at centre court; the anthem, both benches lined up.
+  const intros = (scr, b, k, sec) => {
+    const all = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], A2 = [], balls = [];
+    const on = b.scene === 'warm' ? [all, [0, 1, 2, 3, 4]] : b.scene === 'lights' ? [[5, 6, 7, 8, 9], all] : [all, all];
+    const still = { ...b, p0: null, e: null, on, cheer: b.cheer ?? -1, hype: b.hype ?? 0.3 }, sc = scene(still, k, sec, sd, cast, { empty: true });
+    let fx = 0, spot = null;
+    if (b.scene === 'warm') {
+      const hp = DH.hoopOf(0, 1), sg = hp[0] > CX ? 1 : -1, rim = [hp[0], hp[1], 10]; fx = wx(hp[0] - sg * 17);
+      for (const j of all) {
+        const star = b.kind === 'intro' && j === b.who, ang = ((j - 4.5) / 4.5) * 1.25, r = 14 + (j % 3) * 4.5, mine = star ? [hp[0] - sg * 15, hp[1]] : [hp[0] - sg * Math.cos(ang) * r, hp[1] + Math.sin(ang) * r];
+        if (b.kind === 'clear') { // (off to the bench, the ball under an arm: the starters to the seats, the rest behind)
+          const seat = [BENCH[0] + ((j % 5) - 2) * 3.4, DH.WID + (j < 5 ? 3.2 : 1.2)], w = clamp(k * 1.25 - (j % 5) * 0.04, 0, 1), at = mid(mine, seat, w * w * (3 - 2 * w));
+          const f = actor(kitOf(sd, 0, j), w < 1 ? 'run' : 'stand', { sec, n: j, v: w < 1 ? 7 : 0, arms: 'chin' }, at, heading(w < 1 ? seat : [at[0], 0], at)); A2.push(f); balls.push(hold(f)); continue;
+        }
+        const per = 2.4 + hash(j * 7 + 1) * 0.9, ph = (((sec + hash(j * 3 + 2) * 5) / per) % 1 + 1) % 1, made = hash(j * 11 + Math.floor((sec + hash(j * 3 + 2) * 5) / per)) < 0.7, kind = r > 22 || star ? 'three' : 'mid';
+        const R = RELEASE.shot, u = ph < 0.42 ? ph / 0.42 : 1, f = actor(kitOf(sd, 0, j), ph < 0.42 ? 'shot' : ph > 0.9 ? 'catch' : 'stand', { sec, n: j, u }, mine, heading(rim, mine)); A2.push(f);
+        const from = [...mine, 8.8], path = flightOf(kind, from, rim, false, made, j * 31 + Math.floor(sec / per));
+        balls.push(u < R ? hold(f) : ph < 0.42 ? path.fly(((u - R) / (1 - R)) * 0.35) : ph < 0.7 ? path.fly(0.35 + ((ph - 0.42) / 0.28) * 0.65) : ph < 0.78 ? (made ? [rim[0], rim[1], lerp(10.15, 1.2, (ph - 0.7) / 0.08)] : flownTo(path.end, offRim(rim), (ph - 0.7) / 0.08, 0.7))
+          : flownTo(made ? [rim[0], rim[1], 1.2] : offRim(rim), [...toward(mine, rim, 1.2), 3.6], (ph - 0.78) / 0.22, made ? 1.6 : 0.8));
+        if (star) spot = mine;
+      }
+    } else if (b.scene === 'lights') { // (each starter out of the bench at a run into the light, high fives down the line of those already out)
+      fx = 0;
+      for (let j = 0; j <= b.who; j++) {
+        const line = [CX + (j - 2) * 3.6, CZ - 3], start = [BENCH[1] + 6, DH.WID - 1.5], w = j < b.who ? 1 : clamp(k / 0.5, 0, 1), at = mid(start, line, w * w * (3 - 2 * w));
+        const mv = w < 1 ? 'run' : j === b.who ? (Math.sin(sec * 6) > 0 ? 'cheer' : 'fist') : hash(j * 5 + Math.floor(sec / 1.2)) < 0.5 ? 'clap' : 'stand';
+        A2.push(actor(kitOf(sd, 1, j), mv, { sec, n: j, v: w < 1 ? 13 : 0 }, at, heading(w < 1 ? line : [at[0], 0], at), mv === 'cheer' ? Math.max(0, Math.sin(sec * 6)) * 1.2 : 0));
+        if (j === b.who) spot = at;
+      }
+    } else { // the anthem: both benches on their feet in a line in front of their seats, still
+      for (const tm of [0, 1]) for (const j of all) { const at = [BENCH[tm] + (j - 4.5) * 2.3, DH.WID - 2]; A2.push(actor(kitOf(sd, tm, j), 'stand', { sec, n: j + tm * 10 }, at, [0, 1])); }
+    }
+    sc.A.push(...A2); sc.ball = null; sc.balls = balls;
+    const c = cameraFor('court', { fx });
+    paint(scr, c, sc, still, sec, sd, null, 0, c.at[0]);
+    if (b.scene === 'lights') { // the lights out: everything two tones darker but the spotlight on the one being introduced, and two beams sweeping the stands
+      const on2 = spot && onScreen(c, [wx(spot[0]), 3, wz(spot[1])]), b1 = [80 + Math.sin(sec * 0.9) * 60, 22], b2 = [80 + Math.sin(sec * 0.7 + 2) * 60, 26];
+      for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+        const i = y * SW + x, d = on2 ? Math.hypot((x - on2[0]) / 1.3, y - on2[1]) : 99, beam = Math.hypot(x - b1[0], (y - b1[1]) * 1.8) < 14 || Math.hypot(x - b2[0], (y - b2[1]) * 1.8) < 12;
+        scr.px[i] = d < 13 ? scr.px[i] : darker(scr.px[i], d < 17 || beam ? 1 : 2);
+      }
+    }
+    // the words: the card, or the line along the bottom
+    if (b.kind === 'intro') introCard(scr, cards[b.team]?.[b.who], sd, b.team, k);
+    else bottomLine(scr, b.kind === 'clear' ? t('tv.dh.intro.clear', { team: short(sd.c[0].name) }) : t('tv.dh.intro.anthem'));
+    if (b.kind === 'intro' && b.who === 0) { scr.rect(0, 0, SW, 12, K); centred(scr, (b.team ? t('tv.dh.intro.home', { team: short(sd.c[1].name) }) : t('tv.dh.intro.away', { team: short(sd.c[0].name) })).toUpperCase().slice(0, 38), 4, W); }
+  };
   // (a clip of the studio show: the shot its beats lead up to chooses the camera)
   const clipCam = (n) => { for (const x of [n, n + 1, n - 1]) if (B[x]?.kind === 'shot' && B[x].e) return closeOf(B[x].e); return 'player'; };
   // everything but a commercial: the court from this beat's camera (or the winners, the desk, a card), then the bar
@@ -496,6 +561,7 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
         for (let i = 0; i < 7; i++) { const jump = Math.sin(sec * 7 + i * 1.7); sc.A.push(actor(kitOf(sd, w, i), jump > 0 ? 'cheer' : 'wide', { sec, n: i }, [CX + (i - 3) * 3.2, CZ + (i % 2) * 3], [0, -1], Math.max(0, jump) * 1.6)); }
         paint(scr, cameraFor('final', {}), sc, still, sec, sd, null, 0);
       } else if (b.scene === 'desk') { shoot(scr, { ...b, e: null, cam: 'court' }, k, sec, 'court', { empty: true }); washOut(scr); anchors(scr, k * b.dur, sec, cast.desk, t('tv.bug').toUpperCase()); bottomLine(scr, scoreLine(sd, b)); return; } // (the desk's own line is along the bottom, where the bar would be)
+      else if (b.scene === 'warm' || b.scene === 'lights' || b.scene === 'anthem') { intros(scr, b, k, sec); return; }
       else if (b.scene === 'card') {
         shoot(scr, { ...b, e: null }, k, sec, 'court', { empty: true });
         if (b.card === 'pre') preCard(scr, sd, t('tuner.dribblehoops'));

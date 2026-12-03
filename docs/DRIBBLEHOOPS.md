@@ -271,7 +271,8 @@ it; everyone on it is an athlete (TV-12) at their own height, turned as that cam
 | --- | --- | --- |
 | DB-15 | Before a bet, the set shows the studio show, round and round: highlights from around the league (marked Highlights, Replay, from the close cameras), the announcers at the desk with the court behind them, a commercial break. A bet cuts to the match, which opens on its commercials. | Auto (order) · Lab · Game |
 | DB-16 | **A highlight** is a dunk, a three, a block, a basket through a foul, or a shot at the buzzer: from the move before it through the shot. | Auto |
-| DB-17 | **Pre-match**: a commercial break; the two teams introduced with their records and form; each starting five on a card, the home side's last with the crowd up; the tip-off. | Auto (order) · Lab |
+| DB-17 | **Pre-match**: a commercial break; the two teams named with their records and form; **the introductions** (DB-37); the anthem; a commercial; the tip-off. | Auto (order) · Lab |
+| DB-37 | **The introductions.** **The visitors first, during their shootaround** at the end they start attacking: all ten with a ball, each shooting from their own spot and the ball coming back to them off the floor, while their starters are introduced one at a time (about three and a half seconds each), the one named stood at the free-throw line. **Each has a card**: a head shot in the side's shirt, the number and the name, the position and the side, the season per game (FG%, 3P%, PTS, AST, STL, REB, BLK, in that order; a number the player hardly has, a centre's threes or a guard's blocks, is left off), and their record and points a game against tonight's side. Then **they clear the floor** to their bench, ball under the arm, and a commercial. **The home side in the dark**: the lights go out, two beams sweep the stands, and each starter runs out from the bench into a spotlight at centre court, one at a time with their card, the ones already out clapping along the line. **The anthem** with both benches on their feet in a line in front of their seats; a commercial; the tip-off. A season is what a player did before the House started keeping count (worked out from their numbers and their team's record then, as the records are) and every game since, yours and the league's; the head to head the same. The pregame show leaves out its own anthem for DribbleHoops. | Auto (order, the cards) · Lab |
 | DB-18 | **Between periods**: the buzzer, the benches; one ad after the first and third periods; at half time the announcers at their desk, the half's numbers (the score, each side's top scorer) and a break of three ads; a break before any overtime. **A timeout** is the huddle and one ad; in the last minute of the match there is no ad: the picture stays in the building, on both huddles. No ad twice running. | Auto |
 | DB-19 | The end: the buzzer, the winners together and jumping, the result with each side's top scorer. | Auto (order) · Lab |
 | DB-20 | **Play is seen at its own speed; only the clock is quick** (DR-33). A match runs some 46 minutes on screen with its breaks (the referee bringing the ball out after every basket added about three). Nobody has to watch it all: play a table and the ticket settles after it. A match settled while you were away picks up, when you come back, in its last minute. | Auto · Game |
@@ -433,6 +434,10 @@ From your notes on the scoring after it:
 - **The offence fights for rebounds**, and balls are batted out to players on the perimeter (DR-47).
 - **More misses, more reason to pass to the open player, a little more time to score** (DR-46, DR-43).
 
+From your notes on the introductions:
+
+- **The visitors at their shootaround, the home side in the dark**, one at a time, each with a card of their season and how they have done against tonight's side; the floor cleared and a commercial between; the anthem with both benches, a commercial and the tip-off (DB-17, DB-37).
+
 ## Interpretations to confirm
 
 1. **The positions.** Your notes stopped after the point guard. The other four rows of the table are mine.
@@ -495,6 +500,11 @@ From your notes on the scoring after it:
 30. **How much harder a set defence contests** (DR-46): 1.8 times the table's cost from sixteen seconds on the shot
     clock, falling to the table's at six; a three 1.4 times a paint shot's cost, a deep one 1.7. With it scoring is
     back to about 113 a side. Mine, to tune against.
+32. **The introductions** (DB-37): the starting five only, about three and a half seconds each; the percent sign is left
+    off FG and 3P on the card, as the TV's font has none. A season before the House kept count is worked out from each
+    player's numbers, and the head to head from a few games between the sides then, so every card has something from
+    the first match on. A number is left off below 1 shot, 0.6 threes, 2 points, 0.8 assists, 0.4 steals, 1 rebound or
+    0.3 blocks a game.
 31. **Batted out** (DR-47): one miss in eight, never a free throw. The defence now takes about 65% of rebounds; the
     professional game is nearer 75%, so this leans the way your note asked. Say if it should come back.
 

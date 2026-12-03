@@ -92,16 +92,16 @@ export function kickballStats(m) {
 // ---------- DribbleHoops (ST-2, MV-2) ----------
 export function hoopsStats(m) {
   const run = m.ev ? m : DH.simulate(m.seed, m.s, m.teams, true), E = run.ev, teams = m.teams || [0, 1];
-  const P = [0, 1].map((t) => (run.players?.[t] || []).map((x) => ({ pts: x.pts || 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0 })));
+  const P = [0, 1].map((t) => (run.players?.[t] || []).map((x) => ({ pts: x.pts || 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0 })));
   const fg = [[0, 0], [0, 0]], three = [[0, 0], [0, 0]], ft = [[0, 0], [0, 0]], reb = [0, 0], stl = [0, 0], tov = [0, 0], from3 = [0, 0];
   let lastPass = null, lead = 0, changes = 0, big = [0, 0];
-  const at = (t, w) => P[t]?.[w] || (P[t][w] = { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0 });
+  const at = (t, w) => P[t]?.[w] || (P[t][w] = { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0 });
   for (const e of E) {
     const t = e.off;
     if (e.act === 'pass' && e.res === 'ok') lastPass = { t, who: e.who, to: e.to };
     if (e.act === 'shot' && (t === 0 || t === 1) && e.res !== 'foul') {
       const made = e.res === 'make' || e.res === 'and1', p = at(t, e.who); fg[t][1]++; p.fga++; if (made) { fg[t][0]++; p.fgm++; }
-      if (e.kind === 'three') { three[t][1]++; if (made) { three[t][0]++; from3[t] += 3; p.tpm++; } }
+      if (e.pts === 3) { three[t][1]++; p.tpa++; if (made) { three[t][0]++; from3[t] += 3; p.tpm++; } } // (a deep shot is a three too)
       if (made && lastPass && lastPass.t === t && lastPass.to === e.who) at(t, lastPass.who).ast++;
       if (e.res === 'block' && e.by >= 0) at(1 - t, e.by).blk++;
       lastPass = null;
@@ -119,8 +119,8 @@ export function hoopsStats(m) {
   const sqd = (t) => HOOPS[teams[t] % HOOPS.length]?.squad || [];
   const notes = []; if (best) { const tens = ['pts', 'reb', 'ast', 'stl', 'blk'].filter((k) => best.p[k] >= 10).length; if (tens >= 3) notes.push('Triple-double'); else if (tens === 2) notes.push('Double-double'); if (best.p.pts >= 30) notes.push(`${best.p.pts}-point night`); if (best.p.ast >= 10) notes.push(`${best.p.ast} assists`); }
   const mvp = best && { side: best.t, name: sqd(best.t)[best.w]?.name || `#${best.w + 1}`, sub: HOOPS[teams[best.t] % HOOPS.length]?.name, line: [['Points', best.p.pts], ['Rebounds', best.p.reb], ['Assists', best.p.ast], ['Steals', best.p.stl], ['FG', `${best.p.fgm}-${best.p.fga}`]], notes };
-  const players = [0, 1].map((t) => P[t].map((p, w) => (p ? { name: sqd(t)[w]?.name || `#${w + 1}`, num: sqd(t)[w]?.num, line: { pts: p.pts, reb: p.reb, ast: p.ast, stl: p.stl, tpm: p.tpm } } : null)).filter(Boolean));
-  return { rows, mvp, players };
+  const players = [0, 1].map((t) => P[t].map((p, w) => (p ? { name: sqd(t)[w]?.name || `#${w + 1}`, num: sqd(t)[w]?.num, line: { pts: p.pts, reb: p.reb, ast: p.ast, stl: p.stl, blk: p.blk, tpm: p.tpm, tpa: p.tpa, fgm: p.fgm, fga: p.fga } } : null)).filter(Boolean));
+  return { rows, mvp, players, winner: run.winner };
 }
 
 // ---------- Prize Packing (ST-3, MV-3) ----------
@@ -170,8 +170,10 @@ export function statsOf(sport, match, who = {}) {
 export function addSeason(season, sport, teams, sheet) {
   if (!sheet?.players) return season;
   const S = (season[sport] ||= {});
-  sheet.players.forEach((list, t) => { const T = (S[teams[t]] ||= {});
-    for (const p of list) { const x = (T[p.name] ||= { gp: 0 }); x.gp++; if (p.num != null) x.num = p.num; for (const [k, v] of Object.entries(p.line)) x[k] = (x[k] || 0) + v; } });
+  sheet.players.forEach((list, t) => { const T = (S[teams[t]] ||= {}), won = sheet.winner == null ? null : sheet.winner === t, opp = teams[1 - t];
+    for (const p of list) { const x = (T[p.name] ||= { gp: 0 }); x.gp++; if (p.num != null) x.num = p.num; for (const [k, v] of Object.entries(p.line)) x[k] = (x[k] || 0) + v;
+      // (DB-37: a DribbleHoops player's record, and their numbers against each side they have played)
+      if (won != null) { x[won ? 'w' : 'l'] = (x[won ? 'w' : 'l'] || 0) + 1; const v = ((x.vs ||= {})[opp] ||= { gp: 0, w: 0, l: 0 }); v.gp++; v[won ? 'w' : 'l']++; for (const [k, n] of Object.entries(p.line)) v[k] = (v[k] || 0) + n; } } });
   return season;
 }
 // how much a player's season stands out, by sport (the key players: the best of a side)
@@ -184,3 +186,44 @@ export function keyPlayers(season, sport, team, n = 2) {
     .map((p) => ({ ...p, say: sport === 'globall' ? `${p.line.goals || 0} goals, ${p.line.assists || 0} assists in ${p.gp}` : sport === 'kickball' ? (p.line.outs > p.line.ab ? `${p.line.k || 0} strikeouts, ERA ${p.line.outs ? ((p.line.r * 27) / p.line.outs).toFixed(2) : '0.00'}` : `${p.line.h || 0}-${p.line.ab || 0}, ${p.line.hr || 0} HR, ${p.line.rbi || 0} RBI`)
       : `${per(p.line, 'pts').toFixed(1)} pts, ${per(p.line, 'reb').toFixed(1)} reb, ${per(p.line, 'ast').toFixed(1)} ast` }));
 }
+
+// ---------- DribbleHoops' introductions (DB-37) ----------
+// A player's season for their card when the teams are introduced: what they did before the House started keeping count
+// (worked out from their numbers and their team's record then, as the records are), and every game since. Per game:
+// FG%, 3P%, PTS, AST, STL, REB, BLK; a number the player hardly has (a centre's threes, a guard's blocks) is left off.
+// And how they have done against tonight's side: their record against it, and their points against it.
+const hash01 = (n) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b) >>> 0; x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0; return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
+// a player's line before the ledger: per game by their numbers, times the games their team had played then
+export function hoopsBase(team, slot) {
+  const T = HOOPS[team % HOOPS.length], p = T.squad[slot], gp = T.w + T.l, m = (slot < 5 ? 1 : 0.42) * (0.9 + 0.2 * hash01(team * 31 + slot * 7));
+  const fga = m * { PG: 11, SG: 15, SF: 14, PF: 11, C: 12 }[p.pos] * (0.8 + 0.4 * Math.max(p.close, p.mid, p.three)), tpa = Math.min(fga * 0.7, m * 9 * p.three ** 2);
+  const sh = tpa / Math.max(1, fga), fgp = 0.34 + 0.2 * p.close * (1 - sh) + 0.12 * p.three * sh + 0.03 * (hash01(team * 13 + slot) - 0.5), tpp = 0.24 + 0.16 * p.three, fta = m * (1.5 + 3 * p.close * (0.5 + p.hops));
+  const per = { fga, fgm: fga * fgp, tpa, tpm: tpa * tpp, reb: m * (1.5 + 9 * p.reb), ast: m * (0.8 + 8 * p.pass ** 2), stl: m * (0.3 + 1.4 * p.hands), blk: m * Math.max(0, p.ft - 6.3) * 1.6 * (0.4 + p.hops) };
+  per.pts = 2 * (per.fgm - per.tpm) + 3 * per.tpm + fta * p.fts;
+  const line = { gp, num: p.num, w: T.w, l: T.l }; for (const [k, v] of Object.entries(per)) line[k] = Math.round(v * gp);
+  return line;
+}
+// … and against one side before the ledger: a few games, won by how the two teams stood then
+function hoopsBaseVs(team, slot, opp, base) {
+  const A = HOOPS[team % HOOPS.length], B = HOOPS[opp % HOOPS.length], gp = 2 + Math.floor(hash01(team * 97 + opp * 13) * 3), share = 0.5 + (A.w / (A.w + A.l) - B.w / (B.w + B.l)) * 0.8;
+  const w = Math.max(0, Math.min(gp, Math.round(gp * share + (hash01(team * 7 + opp * 61) - 0.5)))), f = (gp / Math.max(1, base.gp)) * (0.85 + 0.35 * hash01(team * 5 + slot * 29 + opp * 3));
+  return { gp, w, l: gp - w, pts: Math.round(base.pts * f) };
+}
+const sum = (a, b) => { const out = { ...a }; for (const [k, v] of Object.entries(b || {})) if (typeof v === 'number' && k !== 'num') out[k] = (out[k] || 0) + v; return out; };
+// one player's card: { name, num, pos, animal, team, stats: [[label, value]], vs: { code, w, l, ppg } | null }
+export function hoopsCard(team, slot, opp, season = {}, names = null) {
+  const T = HOOPS[team % HOOPS.length], O = HOOPS[opp % HOOPS.length], p = T.squad[slot], base = hoopsBase(team, slot);
+  const led = season?.dribblehoops?.[names?.[0] ?? T.name]?.[p.name], x = sum(base, led), g = Math.max(1, x.gp), per = (k) => (x[k] || 0) / g;
+  const stats = [];
+  if (per('fga') >= 1) stats.push(['FG%', ((100 * x.fgm) / Math.max(1, x.fga)).toFixed(1)]);
+  if (per('tpa') >= 0.6) stats.push(['3P%', ((100 * x.tpm) / Math.max(1, x.tpa)).toFixed(1)]);
+  if (per('pts') >= 2) stats.push(['PTS', per('pts').toFixed(1)]);
+  if (per('ast') >= 0.8) stats.push(['AST', per('ast').toFixed(1)]);
+  if (per('stl') >= 0.4) stats.push(['STL', per('stl').toFixed(1)]);
+  if (per('reb') >= 1) stats.push(['REB', per('reb').toFixed(1)]);
+  if (per('blk') >= 0.3) stats.push(['BLK', per('blk').toFixed(1)]);
+  const v = sum(hoopsBaseVs(team, slot, opp, base), led?.vs?.[names?.[1] ?? O.name]);
+  return { name: p.name, num: p.num, pos: p.pos, animal: p.animal, team, stats, vs: v.gp ? { code: O.code, w: v.w, l: v.l, ppg: (v.pts || 0) / v.gp } : null };
+}
+// both starting fives' cards (teams: [away, home] as indices into HOOPS; names: the sides' names, as the season keeps them)
+export const hoopsCards = (teams, season = {}, names = null) => [0, 1].map((s) => [0, 1, 2, 3, 4].map((i) => hoopsCard(teams[s], i, teams[1 - s], season, names ? [names[s], names[1 - s]] : null)));

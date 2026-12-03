@@ -5,6 +5,7 @@ import * as DH from '../js/sport/dribblehoops.js';
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H, TONES } from '../js/ui/pix.js';
+import { hoopsCards, hoopsCard, hoopsStats, addSeason } from '../js/sport/stats.js';
 import { dribblehoopsChannel, dribblehoopsStudio, flightOf, arcOf, APEX, RING_R, BALL_R, BLOCK_V } from '../js/ui/channels/dribblehoops.js';
 import { HOOPS, POSITIONS, PLAYS } from '../js/content/hoopteams.js';
 import { KIT_PATTERNS } from '../js/content/clubs.js';
@@ -130,7 +131,8 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
 
 // the broadcast
 { const teams = first.teams, bc = DH.broadcast(first), B = bc.beats, ch = dribblehoopsChannel(bc, { teams }), scr = screen(TV_W, TV_H);
-  ok(B[0].kind === 'ad' && B[1].card === 'pre' && B[2].card === 'five' && B[3].card === 'five' && B[3].team === 1 && B[4].kind === 'tip', 'DB-17 commercials, the two teams, each starting five (the home side\'s last), the tip-off');
+  { const order = B.slice(0, 17).map((b) => (b.kind === 'intro' ? `${b.scene}${b.who}` : b.kind)).join(' ');
+    ok(order === 'ad pre warm0 warm1 warm2 warm3 warm4 clear ad lights0 lights1 lights2 lights3 lights4 anthem ad tip' && B.slice(2, 7).every((b) => b.team === 0) && B.slice(9, 14).every((b) => b.team === 1), `DB-17 DB-37 commercials, the matchup, the visitors introduced at their shootaround, the floor cleared, a commercial, the home side in the dark, the anthem, a commercial, the tip-off (${order})`); }
   ok(B.at(-2).scene === 'final' && B.at(-1).card === 'result', 'DB-19 the winners, then the result');
   ok(B.some((b) => b.card === 'half' && b.tops.length === 2) && B.some((b) => b.scene === 'desk'), 'DB-18 at half time: the desk and the half\'s numbers');
   ok(B.every((b, i) => i === 0 || Math.abs(B[i - 1].t + B[i - 1].dur - b.t) < 1e-6) && Math.abs(bc.total - (B.at(-1).t + B.at(-1).dur)) < 1e-6, 'the beats run end to end');
@@ -179,6 +181,17 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
   const f = flightOf('mid', [72, 30, 9], rim, false, false, 1), a = f.fly(BLOCK_V), b2 = f.fly(BLOCK_V + 0.01);
   ok(b2[2] > a[2] && Math.hypot(a[0] - rim[0], a[1] - rim[1]) > 10, 'DR-45 a block is on the way up, never a ball coming down to the basket');
   const g = flightOf('layup', [86.5, 21, 10.6], rim, true, true, 2); ok(g.glass && Math.abs(g.glass[0] - (rim[0] + 1.25)) < 1e-9 && g.glass[2] > 10 && g.glass[2] < 11.5 && Math.abs(g.fly(0.8)[2] - g.glass[2]) < 1e-9, 'DB-33 off the glass: the top of the square, on the shooter\'s side, then down into the ring'); }
+
+// DB-37 the players' cards: their season per game, only the numbers they have, and how they have done against tonight's side
+{ const C2 = hoopsCards([7, 0]); const labels = (c) => c.stats.map((x) => x[0]);
+  ok(C2.every((side) => side.length === 5 && side.every((c) => c.name && c.num != null && c.vs && c.vs.w + c.vs.l > 0 && labels(c).includes('PTS'))), 'DB-37 every starter has a card: name, number, season, and a record against tonight\'s side');
+  ok(!labels(C2[0][4]).includes('3P%') && labels(C2[0][0]).includes('3P%') && labels(C2[0][4]).includes('BLK') && !labels(C2[0][0]).includes('BLK'), 'DB-37 a number a player hardly has is left off: a centre\'s threes, a point guard\'s blocks');
+  const order = ['FG%', '3P%', 'PTS', 'AST', 'STL', 'REB', 'BLK']; ok(C2.flat().every((c) => labels(c).every((l, n, a) => !n || order.indexOf(a[n - 1]) < order.indexOf(l))), 'DB-37 … in the order FG%, 3P%, PTS, AST, STL, REB, BLK');
+  // the season keeps each player's record against each side
+  const sheet = hoopsStats(first), seasonAfter = addSeason({}, 'dribblehoops', ['A', 'B'], sheet), any = Object.values(seasonAfter.dribblehoops.A)[0];
+  ok(any.vs?.B?.gp === 1 && any.w + (any.l || 0) === 1 && sheet.players[0].every((p) => p.line.fga >= p.line.fgm && p.line.tpa >= p.line.tpm), 'DB-37 the season keeps shots tried and made, a record, and the numbers against each side');
+  const led = { dribblehoops: { A: { [HOOPS[7].squad[0].name]: { gp: 10, pts: 400, fgm: 160, fga: 300, tpm: 0, tpa: 0, ast: 0, reb: 0, stl: 0, blk: 0, vs: { B: { gp: 3, w: 3, l: 0, pts: 120 } } } } } };
+  const c3 = hoopsCard(7, 0, 0, led, ['A', 'B']), c0 = hoopsCard(7, 0, 0, {}, ['A', 'B']); ok(parseFloat(c3.stats.find((x) => x[0] === 'PTS')[1]) > parseFloat(c0.stats.find((x) => x[0] === 'PTS')[1]) && c3.vs.w === c0.vs.w + 3, 'DB-37 the games since are added to the season and the head to head'); }
 
 // the studio show
 { const st = dribblehoopsStudio(77), scr = screen(TV_W, TV_H); let hl = 0;

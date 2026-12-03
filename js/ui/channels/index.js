@@ -14,7 +14,8 @@ import { broadcast as kbBroadcast, simulate as kbSimulate } from '../../sport/ki
 import { broadcast as dhBroadcast, simulate as dhSimulate } from '../../sport/dribblehoops.js';
 import { cardChannel, paddockChannel } from './beastrace.js';
 import { cardShow, paddockShow } from '../../sport/beastrace-broadcast.js';
-import { fastcarQuali, beastWho, beastFeature, tvGame, homeAway, keyPlayers } from '../../run.js';
+import { fastcarQuali, beastWho, beastFeature, tvGame, homeAway, keyPlayers, season } from '../../run.js';
+import { hoopsCards } from '../../sport/stats.js';
 import { CLUBS } from '../../content/clubs.js';
 import { setLeaving } from '../fieldcam.js';
 import { TEAMS } from '../../content/teams.js';
@@ -115,8 +116,10 @@ function gameChannel(ev, sp) {
   if (ev.sport === 'globall') return withShow(glBroadcast({ ...ev.match, ev: glSimulate(ev.match.seed, ev.match.s, ev.match.formations).ev }), (bc) => globallChannel(bc, { clubs: ev.field.map((x) => x.club), records: ev.match.records, forms: ev.match.forms }));
   // (a team game is kept without its plays, as Globall's: its seed plays them again)
   const again = (simulate) => ({ ...ev.match, ev: simulate(ev.match.seed, ev.match.s, ev.match.teams).ev }), sides = () => ({ teams: ev.match.teams, records: ev.match.records, forms: ev.match.forms });
+  // (DB-37: each starter's card for the introductions, from their season and how they have done against tonight's side)
+  const hoopCards = () => hoopsCards(ev.match.teams, season(), ev.field.map((x) => x.name));
   if (ev.sport === 'kickball') return withShow(kbBroadcast(again(kbSimulate)), (bc) => kickballChannel(bc, sides()));
-  if (ev.sport === 'dribblehoops') return withShow(dhBroadcast(again(dhSimulate)), (bc) => dribblehoopsChannel(bc, sides()));
+  if (ev.sport === 'dribblehoops') return withShow(dhBroadcast(again(dhSimulate)), (bc) => dribblehoopsChannel(bc, { ...sides(), cards: hoopCards() }));
   // (the races bet on, one after another, each with all of its own broadcast; the last of them is the game's own show,
   // for the post-game show's replays)
   if (ev.sport === 'beast') { const sh = cardShow(ev.match.watch.map((race) => ({ m: ev.match.races[race], race, of: ev.card.races.length })), ev.match.simSeed); return { ...cardChannel(sh, ev.card.races.map((_, k) => beastWho(ev, k))), show: sh.parts.at(-1).show }; }

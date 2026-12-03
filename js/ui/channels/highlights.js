@@ -404,7 +404,8 @@ export function pregameShow(o) {
     segs.push(fixed('key', PRE_KEY, (scr, into, sec) => desk(scr, into, sec, cast, [], t('tv.pg.warm', { name: p.name, team: o.names[p.side] }), p.say, (s2, s) => portrait(s2, s, p))));
   }
   for (const rec of (o.recent || []).filter(Boolean)) { const d = readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').sort((a, c) => legacyScore(c) - legacyScore(a)).slice(0, 1)); if (d) for (const m of d.clips) segs.push(clipSeg(d.ch, m, labelOf(m, d.names), up(t('tv.pg.last')))); }
-  if (o.names.length === 2) segs.push(fixed('anthem', PRE_ANTHEM, (scr, into, sec) => anthemCard(scr, into / PRE_ANTHEM, sec, o)));
+  if (o.names.length === 2 && o.sport !== 'dribblehoops') segs.push(fixed('anthem', PRE_ANTHEM, // (DribbleHoops has its own, in the building with both benches: DB-37)
+     (scr, into, sec) => anthemCard(scr, into / PRE_ANTHEM, sec, o)));
   let at = 0; for (const g of segs) { g.t = at; at += g.dur; }
   return { dur: at, segs, draw(scr, sec, wall = sec) { const g = segs.find((x) => sec < x.t + x.dur) || segs[segs.length - 1]; g.draw(scr, sec - g.t, wall); } };
 }

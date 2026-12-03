@@ -714,7 +714,7 @@ export const hoopChances = (s, seed = 1, N = 40, teams = [0, 1]) => sampleChance
 // goes on underneath; call (the line under the bar from here on: { key, team, who, who2, n }), hype (0 … 1), cheer
 // (which side that moment was good for: the crowd is the home side's), ref (the referee's signal).
 // Play is shown as it happens (an event's rt seconds); the game clock runs faster than that (its dt), at the phase's rate.
-export const PRE_SECS = 7, CARD_SECS = 5, REPLAY_SECS = 2.6;
+export const PRE_SECS = 7, CARD_SECS = 5, REPLAY_SECS = 2.6, INTRO_SECS = 3.4, CLEAR_SECS = 3.6, ANTHEM_SECS = 8;
 const END_OF = ['tv.dh.call.end1', 'tv.dh.call.half', 'tv.dh.call.end3', 'tv.dh.call.full'];
 // DB-22: what a player does in a play is called as it happens; a play's own name never is
 const CUT_CALL = { givego: 'tv.dh.call.cuts', loop: 'tv.dh.call.loop', wing: 'tv.dh.call.wing' };
@@ -751,7 +751,15 @@ export function broadcast(m) {
   const cutTo = (to, must = false) => { if (to === cam) return true; if (!must && t - cutAt < 2) return false; cam = to; cutAt = t; return true; };
   ads(3);
   add('pre', PRE_SECS, { scene: 'card', card: 'pre', call: { key: 'tv.dh.call.shortly' } });
-  for (const team of [0, 1]) add('five', CARD_SECS, { scene: 'card', card: 'five', team, hype: team ? 0.7 : 0.3, cheer: team ? 1 : -1 });
+  // DB-37: the visitors introduced one at a time during their shootaround, each with a card of their season; then they
+  // clear the floor for their bench, and a commercial. The home side in the dark, one at a time out of their bench into
+  // a spotlight with their card. The anthem with both benches lined up; a commercial; the tip-off.
+  for (let who = 0; who < 5; who++) add('intro', INTRO_SECS, { scene: 'warm', team: 0, who, hype: 0.3, cheer: -1 });
+  add('clear', CLEAR_SECS, { scene: 'warm', team: 0, hype: 0.25 });
+  ads(1);
+  for (let who = 0; who < 5; who++) add('intro', INTRO_SECS, { scene: 'lights', team: 1, who, hype: 0.7 + who * 0.05, cheer: 1 });
+  add('anthem', ANTHEM_SECS, { scene: 'anthem', hype: 0.1 });
+  ads(1);
   for (let i = 0; i < E.length; i++) {
     const e = E[i], nx = E.slice(i + 1, i + 4).find((x) => x.act !== 'sub'), d = 1 - e.off;
     if (e.on) st.on = e.on;
