@@ -111,7 +111,7 @@ function pregameOf(ev) {
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);
   if (ev.sport === 'packing') return withShow(broadcast(ev.match), (bc) => packingChannel(bc, { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: ev.match.records, streaks: ev.match.streaks }));
-  if (ev.sport === 'fastcar') return withShow(raceShow(ev.match), (sh) => fastcarChannel(sh, ev.field.map((x) => x.driver)));
+  if (ev.sport === 'fastcar') return withShow(raceShow(ev.match), (sh) => fastcarChannel(sh, ev.field.map((x) => x.driver), { cards: ev.cards, season: ev.season ?? 1 }));
   // (Globall's match is kept without its plays: its seed plays them again)
   if (ev.sport === 'globall') return withShow(glBroadcast({ ...ev.match, ev: glSimulate(ev.match.seed, ev.match.s, ev.match.formations).ev }), (bc) => globallChannel(bc, { clubs: ev.field.map((x) => x.club), records: ev.match.records, forms: ev.match.forms }));
   // (a team game is kept without its plays, as Globall's: its seed plays them again)
