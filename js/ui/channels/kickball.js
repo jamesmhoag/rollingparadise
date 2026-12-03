@@ -17,7 +17,7 @@ import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen }
 import { DIVE } from '../animstate.js';
 import { sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
-import { ground, stood, lineHalf, crowd, cast as castOn } from '../fieldcam.js';
+import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
 import { RNG, clamp } from '../../util.js';
 import { t } from '../../text.js';
 import { lerp, mid, pose, washOut, scoreLine, teamStudio } from './teamgame.js';
@@ -638,10 +638,11 @@ const ROLL = { roll: rollBeat, call: callBeat, up: upBeat, kickerup: upBeat, rep
 // The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
 export function kickballChannel(bc, who, { replay = false, cams = replay } = {}) {
   const sd = people(who), m = bc.match, cast = bc.cast || { ump: 'owl', desk: ['hog', 'fox'] };
-  const calls = callTimes(bc);
+  const calls = callTimes(bc), house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0);
   return {
     total: bc.total, finale: bc.finale,
     draw(scr, sec) {
+      setHouse(house);
       const f = frame(bc, sec), { b, k } = f;
       if (b.scene === 'ad') return commercial(scr, b, k, sec);
       if (b.scene === 'roll') ROLL[b.kind](scr, b, k, sec, sd, cast);

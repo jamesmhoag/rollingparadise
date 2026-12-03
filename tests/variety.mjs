@@ -61,5 +61,16 @@ const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
   ok(!threw, `the channel draws every moment with variety on${threw ? `: ${threw.message}` : ''}`);
   ok(same === n, `the same bout drawn twice is the same picture (${same} of ${n} frames)`); }
 
+// The other sports' athletes and grounds: Globall's scorers never celebrate the same way twice running, and use the bank;
+// each DribbleHoops shooter has a jump shot of their own; the house differs from match to match
+{ const G = await import('../js/sport/globall.js'); let rep = 0; const seen = new Set();
+  for (let seed = 1; seed <= 40; seed++) { const last = {}; for (const b of G.broadcast(G.simulate(seed)).beats) if (b.kind === 'celebrate') { const k = `${b.team}:${b.who}`; seen.add(b.close); if (last[k] === b.close) rep++; last[k] = b.close; } }
+  ok(rep === 0 && seen.size >= 5, `VG a scorer never celebrates the same way twice running, the bank used (${seen.size} ways, ${rep} repeats)`);
+  const { bodyOf } = await import('../js/ui/hooper.js'), { HOOPS } = await import('../js/content/hoopteams.js');
+  const shots = new Set(HOOPS.flatMap((t) => t.squad.slice(0, 5)).map((p) => JSON.stringify(bodyOf(p).shot.map(([u, P]) => [u.toFixed(3), P.hR.map((v) => v.toFixed(2))]))));
+  ok(shots.size >= 40, `VD-2 every shooter's jump shot their own (${shots.size} different)`);
+  const { houseOf } = await import('../js/ui/fieldcam.js'), full = new Set(Array.from({ length: 30 }, (_, i) => houseOf(i * 131 + 7).full.toFixed(2)));
+  ok(full.size > 15 && houseOf(5, 1).full >= houseOf(5, 0).full, 'ST-1 the house differs from match to match, fuller for a big one'); }
+
 if (failed) { console.log(`${failed} variety check(s) failed`); process.exit(1); }
 console.log('ok, variety: banks never repeated in a row, manners of their own, Prize Packing\'s ways and halls');

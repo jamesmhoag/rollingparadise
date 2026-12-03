@@ -18,7 +18,7 @@ import { hoopsCards } from '../../sport/stats.js';
 import { sides, card, callTimes, preCard, callLine, deskNames } from './globall.js';
 import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid } from './teamgame.js';
 import { camera, onScreen, poly, line3 } from '../pix3d.js';
-import { ground, stood, lineHalf, crowd, cast as castOn } from '../fieldcam.js';
+import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
 import { clamp } from '../../util.js';
 import { t } from '../../text.js';
 
@@ -589,7 +589,8 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
       else shoot(scr, b, k, sec, cams && b.kind === b.e?.act ? clipCam(f.i) : b.cam || 'court');
       bar(scr, f, sd, sec, replay, calls[f.i]);
   };
-  return { total: bc.total, finale: bc.finale, draw: (scr, sec) => { const f = frame(bc, sec); if (f.b.scene === 'ad') commercial(scr, f.b, f.k, sec); else view(scr, f, sec); } };
+  const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0);
+  return { total: bc.total, finale: bc.finale, draw: (scr, sec) => { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') commercial(scr, f.b, f.k, sec); else view(scr, f, sec); } };
 }
 
 // ---------- before a bet: the studio show ----------

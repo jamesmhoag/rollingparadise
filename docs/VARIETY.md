@@ -243,3 +243,26 @@ Then the ball (Stage B), in the sims as much as the drawing:
 - Not yet drawn: the woodwork and the spill on Globall's picture (they show as a miss and a save), the rim's carom on
   DribbleHoops' (the ball still comes off the front of the rim, wherever the sim sent it), nets and props that respond
   (BP-6, BP-7), the ball seen spinning (BP-5), and the fit stage (FT).
+
+Then the other sports' athletes and grounds:
+
+- **`js/variety.js`**: the picks and manners split out with no drawing in them, so a sport's broadcast can pick as its
+  drawing does (`ui/variety.js` re-exports it with the poses).
+- **Globall** (VG, VA-1, VA-3): the celebrations a bank of six (the finger to the lips at the other side's fans, down on
+  one knee pointing at the sky, added to the slide, the arms-back run, the corner flag and the leap), never one scorer's
+  same way twice running; every player drawn in their own manner, from their name, number and place (a forward showier
+  than a defender).
+- **Kickball** (VA-3): every player in their own manner, from their speed, arm and power as well.
+- **DribbleHoops** (VD-2): each shooter's own jump shot: how deep the dip, how high the set point, quick or deliberate to
+  it, the release arm, the guide hand, the follow-through held long or dropped early, a hitch at the top for some; the
+  ball still leaves the hand on time.
+- **Beast Racing** (VR-2): each jockey's own way of riding, all race: driving, a hand ride, the whip, scrubbing with the
+  elbows out, or hands and heels; cruising, sat still, a look back under the arm now and then, tucked low, or sat higher.
+- **The grounds on the day** (ST-1): Globall's, Kickball's and DribbleHoops' houses from the match's seed and how big a
+  match it is (a final full): empty seats in blocks along the rows, and the faces sat in them the match's own.
+- Results: none of this changes a result.
+
+Still to come: the remaining shared pieces (fatigue VA-5, eyes on the ball VA-6, loose parts VA-7), the fit stage (FT),
+nets and props that respond (BP-6, BP-7) and the woodwork, the spill and the rim's carom drawn, light and its changes
+(ST-3, ST-4) for the grounds, the edges of the field (ST-6), backgrounds (ST-7), and the officials, benches and extras of
+the other sports (EX), with VG-1 – VG-5, VK-1 – VK-5, VD-1, VD-4, VD-5, VR-1, VR-3, VR-4 and VF-1 – VF-3.

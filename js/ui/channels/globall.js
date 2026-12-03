@@ -11,7 +11,7 @@ import { W, E, S, K, H, M, HEAD, NECK, darker, TV_W as SW, TV_H as SH, mix, text
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
 import { camera, onScreen, line3, line3 as draw3, poly, shadowFill } from '../pix3d.js';
-import { ground, stood, lineHalf, crowd, cast } from '../fieldcam.js';
+import { ground, stood, lineHalf, crowd, cast, HOUSE, emptySeat, setHouse, houseOf } from '../fieldcam.js';
 import { frame } from '../../sport/packing.js';
 import { ANIMALS } from '../../content/packers.js';
 import * as GL from '../../sport/globall.js';
@@ -940,7 +940,8 @@ export function closeBack(scr, sec, hype, cheer, sd, pan = 0) {
   // moments; the rows higher up the stand are deeper under the roof, darker
   const cp = pan * 0.45, c0 = Math.floor(cp / 5) - 2;
   for (let row = 0; row < 6; row++) for (let n = c0; n < c0 + 36; n++) {
-    const r = hash(row * 997 + n * 31 + 900), x = Math.round(n * 5 + (row % 2) * 2 - cp), end = r < 0.5 ? 0 : 1, up = (cheer === end && r < 0.3 + hype * 0.5) || hype > 0.85 + r * 0.2;
+    if (emptySeat(row, Math.floor(n / 4))) { blob(scr, Math.round(n * 5 + (row % 2) * 2 - cp), 13 + row * 6, S); continue; } // (ST-1 an empty seat)
+    const r = hash(row * 997 + n * 31 + 900 + HOUSE.seed), x = Math.round(n * 5 + (row % 2) * 2 - cp), end = r < 0.5 ? 0 : 1, up = (cheer === end && r < 0.3 + hype * 0.5) || hype > 0.85 + r * 0.2;
     const y = 13 + row * 6 - (up && wave(sec, 6 + r * 4, r * 8) > 0 ? 1 : 0), tone = sd.tone[end];
     const c = r < 0.22 ? K : r < 0.4 ? M : r < 0.55 ? E : tone === 'light' ? (r > 0.8 ? W : H) : r > 0.8 ? E : K;
     blob(scr, x, y, c);
@@ -1704,7 +1705,8 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
     const ctx = ctxAt(f.i), bp = ballAt(b, k, ctx), mv = ctx.key ? ctx.mo.at(f.i, k, sec) : null, d = mv ? mv.ball : bp, p = P(d[0], d[1], camFor(bp[0] + (b.e ? lookAhead(b, k) : 0)));
     return [p[0], p[1]];
   };
-  return { total: bc.total, finale: bc.finale, draw: (scr, sec) => { const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); }, focus, overAt };
+  const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0);
+  return { total: bc.total, finale: bc.finale, draw: (scr, sec) => { setHouse(house); const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); }, focus, overAt };
 }
 
 // ---------- before a bet: the studio show ----------

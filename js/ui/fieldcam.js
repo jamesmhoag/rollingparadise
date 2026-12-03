@@ -45,10 +45,17 @@ export function stood(scr, c, x, z, heading, unit, pose, look, o = {}) {
 // the crowd leaving after the game (PO-2): this share of the seats empty, the edges first; set by the channel being drawn
 let LEAVE = 0;
 export const setLeaving = (x) => { LEAVE = Math.max(0, Math.min(1, x || 0)); };
+// ST-1, ST-5 the house on the day: how full (empty seats in blocks along the rows), and who is sat where (the faces by the
+// match's seed, not the seat's), set by the channel drawing the match (houseOf: from its seed and how big a match it is)
+export const HOUSE = { full: 1, seed: 0 };
+export const setHouse = (h) => { HOUSE.full = h?.full ?? 1; HOUSE.seed = h?.seed ?? 0; };
+export const houseOf = (seed, big = 0) => ({ seed: ((seed >>> 0) % 997) * 7.31, full: Math.max(0.55, Math.min(1, 0.62 + 0.3 * hash((seed >>> 0) * 0.37 + 5) + 0.25 * big)) });
+export const emptySeat = (row, block) => HOUSE.full < 1 && hash(row * 131 + block * 37 + HOUSE.seed * 3.1) > HOUSE.full;
 export function crowd(along, h, far, px, py, light, lively, sec, rough = 0) {
   if (LEAVE > 0 && hash(Math.floor(along / 0.85) * 37 + Math.floor(h / 0.95) * 131 + 11) < LEAVE * (0.6 + 0.4 * Math.min(1, Math.abs(along) / 60))) return far ? K : S; // (an empty seat)
   if (far) { const r = hash(px * 7 + py * 131 + Math.floor(along / 3)); return r < 0.5 ? K : r < 0.82 ? S : r < 0.95 ? M : light ? H : E; }
-  const row = Math.floor(h / 0.95), a = along / 0.85 + (rough ? hash(row * 71 + 3) * 3 : (row % 2) * 0.5), col = Math.floor(a), r = hash(row * 613 + col * 31 + 5);
+  const row = Math.floor(h / 0.95), a = along / 0.85 + (rough ? hash(row * 71 + 3) * 3 : (row % 2) * 0.5), col = Math.floor(a), r = hash(row * 613 + col * 31 + 5 + HOUSE.seed);
+  if (emptySeat(row, Math.floor(col / 4))) return S; // (ST-1 an empty seat: a block of them)
   if (rough && hash(row * 97 + col * 13 + 1) < rough * 0.22) return K; // (rough: rows that do not line up, empty seats, nobody quite in the middle of theirs)
   const mood = lively(r), up = mood === true || mood === 'up', beat = Math.sin(sec * (7 + r * 5) + r * 9);
   const u = a - col - 0.5 - (mood === 'jeer' ? beat * 0.06 : 0) + (rough ? (hash(col * 7 + row * 3) - 0.5) * 0.3 * rough : 0), v = h / 0.95 - row - (up && beat > 0 ? 0.14 : 0) + (rough ? (r - 0.5) * 0.24 * rough : 0);
