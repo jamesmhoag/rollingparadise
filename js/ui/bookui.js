@@ -60,6 +60,23 @@ export function ticketEl(run, tk, o = {}) {
   tip(el, () => tx(tk.parlay ? 'book.tk.parlay.tip' : 'book.tk.plain.tip'));
   return el;
 }
+// The wallet on the big board: every ticket held, wherever its games are (this floor, an earlier one), each with its
+// state, Check ticket once over and ✕ to give it up; click one to bring its game up (go). When the fold is full it
+// says so, so there is always a way to make room (TK-11). o: { check, toss, go, focus (a game's key) }
+export function bookWallet(run, o = {}) {
+  const tks = R.ticketsHeld(run), own = R.ownTickets(run).length, cap = R.ticketCap(run), full = own >= cap;
+  const item = (tk) => { const ready = R.ticketReady(run, tk), gone = tk.legs.some((l) => !R.eventOf(run, l.key)), starting = !ready && tk.legs.some((l) => R.eventOf(run, l.key)?.match?.on > Date.now());
+    return h('div', { class: `wl-tk${ready ? ' ready' : ''}${tk.parlay ? ' parlay' : ''}${tk.found ? ' found' : ''}${tk.legs.some((l) => l.key === o.focus) ? ' here' : ''}`, onclick: (e) => { if (!e.target.closest('button')) o.go?.(tk); } },
+      h('div', { class: 'wl-top' }, h('b', { text: tk.parlay ? tx('book.tk.parlay', { n: tk.legs.length, label: tk.label }) : tx('book.tk.plain') }), h('span', { class: 'tk-state', text: gone ? tx('book.wallet.gone') : ready ? tx('book.tk.ready') : starting ? tx('book.tk.starting') : tx('book.tk.live') })),
+      h('small', { class: 'dim', text: R.ticketName(run, tk) }),
+      h('small', { class: 'wl-bets', text: tk.legs.map((l) => { const ev = R.eventOf(run, l.key); return ev ? `${R.betName(ev, l)} ${l.label}` : '?'; }).join(' · ') }),
+      h('div', { class: 'wl-act' }, ready && o.check ? btn(tx('book.tk.check'), () => o.check(tk), () => tx('book.tk.check.tip'), 'small go') : null, o.toss ? btn('✕', () => o.toss(tk), () => tx('book.tk.toss.tip'), 'small tk-toss') : null)); };
+  const el = h('div', { class: `wallet${full ? ' full' : ''}` }, h('div', { class: 'wl-head' }, h('span', { class: 'cap', text: tx('book.wallet', { n: own, cap }) }), full ? h('span', { class: 'wl-full', text: tx('book.wallet.full') }) : null),
+    tks.length ? h('div', { class: 'wl-list' }, ...tks.map(item)) : h('small', { class: 'dim', text: tx('book.wallet.empty') }));
+  tip(el.firstChild, () => tx('book.wallet.tip'));
+  el._sig = `${o.focus}|${cap}|${tks.map((tk) => `${tk.id}:${R.ticketReady(run, tk)}:${tk.legs.map((l) => R.eventOf(run, l.key)?.match?.on > Date.now()).join()}`).join(';')}`;
+  return el;
+}
 // The tickets you hold on a game, as they come out with its set held up close (BK-17); null for none. o: ticketEl's
 export function ticketsOn(run, key, o = {}) {
   const tks = R.ticketsHeld(run).filter((x) => x.legs.some((l) => l.key === key)); if (!tks.length) return null;

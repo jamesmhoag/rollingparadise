@@ -46,7 +46,7 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
     ok(ev2.match.winner === ev.match.winner && ev2.match.score.join() === ev.match.score.join(), 'SB-5 the game is simulated from its seed: the same game whatever tickets are on it'); }
   ok(!R.placeBet(run, ev.key, 0, min, 'win'), 'SB-4 once a game has a ticket it takes no more');
   const ev3 = R.bookEvent(run, 'kickball'); run.fs.book.events.push(ev3);
-  ok(!R.placeBet(run, ev3.key, 0, min, 'win') && R.slipCheck(run, { legs: [{ key: ev3.key, pick: 0, stake: min }] }).why === 'book.why.sport', 'TK-2 one ticket a sport');
+  ok(R.slipCheck(run, { legs: [{ key: ev3.key, pick: 0, stake: min }] }).ok, 'TK-2 one ticket a game, not a sport: another Kickball game takes its own');
   const before = run.purse, tk = R.ticketsHeld(run)[0];
   ok(R.checkTicket(run, tk.id) === null, 'TK-5 a ticket is not checked before its game is over');
   ok(R.resolveBets(run).length === 1 && ev.done && run.purse === before && R.ticketReady(run, tk), 'TK-5 the game finishes at the table, and nothing settles itself');
@@ -150,6 +150,26 @@ const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standa
 ok(['minStake', 'screens', 'maxBets', 'cutWait'].every((k) => k in TUNING.book && t(`help.tuner.book.${k}`) !== `help.tuner.book.${k}`), 'SB-10 the Book\'s settings each have a hover');
 ok(D.SPORTS.every((sp) => Array.isArray(TUNING.bookTvs[sp.id]) && t(`help.tuner.bookTvs.${sp.id}`) !== `help.tuner.bookTvs.${sp.id}`), 'SB-10 every sport has its floors, with a hover');
 ok(JSON.stringify(TUNING) === JSON.stringify(keep), 'the checks put the tuning back');
+
+// TK-11: a full wallet says so, and checking a ticket that is over (or giving one up) makes room; a game over and not
+// yet checked survives new games on the wall; a game gone voids its legs rather than leaving the ticket stuck
+{ const run = fresh(21), min = run.fs.book.min, cap = R.ticketCap(run), evs = [];
+  for (let k = 0; k <= cap; k++) { const ev = R.bookEvent(run, 'kickball'); run.fs.book.events.push(ev); evs.push(ev); }
+  for (let k = 0; k < cap; k++) R.placeBet(run, evs[k].key, 0, min, 'win');
+  const last = { legs: [{ key: evs[cap].key, pick: 0, stake: min }] };
+  ok(R.ticketsHeld(run).length === cap && R.slipCheck(run, last).why === 'book.why.wallet', 'TK-2 TK-11 several games of one sport each take a ticket, up to the wallet; then it is full');
+  R.finishGame(run, evs[0]); const t0 = R.ticketsHeld(run).find((t) => t.legs[0].key === evs[0].key);
+  ok(R.checkTicket(run, t0.id) && R.slipCheck(run, last).ok, 'TK-11 checking a ticket that is over makes room');
+  R.placeTicket(run, last); ok(R.slipCheck(run, { legs: [{ key: R.bookEvent(run, 'globall').key, pick: 0, stake: min }] }).why !== 'book.why.sport', 'TK-2 no sport rule');
+  const t1 = R.ticketsHeld(run).find((t) => t.legs[0].key === evs[1].key); ok(R.loseTicket(run, t1.id, null) !== false && R.ticketsHeld(run).length === cap - 1, 'TK-11 giving one up makes room');
+  R.finishGame(run, evs[2]); R.devRestock(run, 'book'); const t2 = R.ticketsHeld(run).find((t) => t.legs[0].key === evs[2].key);
+  ok(t2 && R.ticketReady(run, t2) && R.checkTicket(run, t2.id), 'TK-5 a game over and unchecked stays checkable when the wall gets new games');
+  const v = fresh(22), ev = R.bookEvent(v, 'globall'); v.fs.book.events.push(ev); R.placeBet(v, ev.key, 0, v.fs.book.min, 'win');
+  const t3 = R.ticketsHeld(v)[0]; v.fs.book.events = v.fs.book.events.filter((e) => e.key !== ev.key); const purse = v.purse, r = R.checkTicket(v, t3.id);
+  ok(r && v.purse === purse + t3.stake && !R.ticketsHeld(v).length, 'TK-11 a game gone voids the ticket: checkable, the stake handed back'); }
+// every sport's markets have their column on the board and their name on a ticket (no raw keys like floor.col.by7)
+for (const sp of D.SPORTS) for (const m of R.marketsOf(sp.id)) { const col = t(`floor.col.${m}`, { n: 1 }), nm = t(`run.market.${m}`, { n: 1 });
+  ok(col && !col.startsWith('floor.col.') && (m === 'win' || (nm && !nm.startsWith('run.market.'))), `BK-8 ${sp.id}: the ${m} market has its column and name`); }
 
 if (fails.length) { for (const f of fails) console.log('FAIL', f); process.exit(1); }
 console.log('ok, the Sports Book: TVs by floor, the least stake, tickets in the wallet, parlays, settling at the Book, and each sport\'s bets tuned');

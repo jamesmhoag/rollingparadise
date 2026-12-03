@@ -2,7 +2,7 @@
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
 import { devShopRow } from './dev.js';
-import { follow, finishIfOver, startAtFor, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack } from './bookui.js';
+import { follow, finishIfOver, startAtFor, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet } from './bookui.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
 import { openPack } from './foilpack.js';
@@ -394,7 +394,7 @@ function bookPanel() {
   const drafts = new Map(), draftOf = (ev) => drafts.get(ev.key) || [];
   let par = [];
   const sets = new Map(), whyText = (c) => (c.ok ? '' : tx(c.why, { n: c.n }));
-  const place = (slip, clear) => { const c = R.slipCheck(run, slip); if (!c.ok) return toast(whyText(c), 'warn');
+  const place = (slip, clear) => { const c = R.slipCheck(run, slip); if (!c.ok) { if (c.why === 'book.why.wallet') { bbWallet.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); bbWallet.classList.remove('flash'); void bbWallet.offsetWidth; bbWallet.classList.add('flash'); } return toast(whyText(c), 'warn'); }
     const tk = R.placeTicket(run, slip, startAtFor(sets)); if (!tk) return toast(tx('book.why.off'), 'warn');
     clear(); sfx('chip', { n: 2 }); toast(tx(tk.parlay ? 'book.placed.parlay' : 'book.placed', { label: tk.label ?? '', n: tk.legs.length }));
     stake = Math.min(stake, Math.max(B.min, run.purse)); done(); };
@@ -404,7 +404,7 @@ function bookPanel() {
     const list = parlay ? par : draftOf(ev), at = list.findIndex((l) => l.key === ev.key && l.pick === i && l.market === m);
     if (at >= 0) list.splice(at, 1);
     else { const leg = { key: ev.key, pick: i, market: m, stake }, c = R.slipCheck(run, { parlay, stake, legs: [...list, leg] });
-      if (!c.ok && !['book.why.parlay1', 'book.why.short', 'book.why.min'].includes(c.why)) return toast(whyText(c), 'warn');
+      if (!c.ok && !['book.why.parlay1', 'book.why.short', 'book.why.min', 'book.why.wallet'].includes(c.why)) return toast(whyText(c), 'warn');
       list.push(leg); }
     if (!parlay) drafts.set(ev.key, list); render(); };
   const check = (tk) => { const r = R.checkTicket(run, tk.id); if (!r) return;
@@ -430,13 +430,13 @@ function bookPanel() {
   // ---------- the big board: one game ----------
   let view = 'wall', focus = null;
   const BIG_VIEW = 'rp.book.view';
-  const bbPick = h('div', { class: 'bb-pick' }), bbFrame = h('div', { class: 'bb-frame' }), bbTitle = h('div', { class: 'bb-title' }), bbStatus = h('small', { class: 'dim fade-t' });
+  const bbClosed = h('p', { class: 'dim bb-closed' }), bbWallet = h('div', { class: 'bb-wallet' }), bbPick = h('div', { class: 'bb-pick' }), bbFrame = h('div', { class: 'bb-frame' }), bbTitle = h('div', { class: 'bb-title' }), bbStatus = h('small', { class: 'dim fade-t' });
   const bbBoard = h('div', { class: 'bb-odds' }), bbBadge = h('div', { class: 'book-badge' }), bbDraft = h('div', { class: 'book-draft' }), bbTickets = h('div', { class: 'bb-tickets' });
   const modeBtns = h('div', { class: 'row seg' }), parBar = h('div', { class: 'book-parlay' });
   const stakeRow = h('div', { class: 'row wrap bb-stake' }, modeBtns, h('span', { class: 'cap', text: tx('floor.stake-per-ticket') }), btn('−', () => setStake(stake / 2), null, 'small'), stakeNum, btn('+', () => setStake(stake * 2), null, 'small'), btn(tx('floor.min'), () => setStake(B.min), null, 'small'), btn(tx('floor.10-of-purse'), () => setStake(run.purse * 0.1), null, 'small'), btn(tx('floor.half'), () => setStake(run.purse / 2), null, 'small'),
     h('small', { class: 'dim', text: `${tx('floor.minimum-on-this-floor', { min: cents(B.min) })} · ${tx('book.rules', { n: R.legsAGame(), cap: R.ticketCap(run) })}` }));
   const bbBet = h('div', { class: 'bb-bet' }, stakeRow, bbBadge, bbDraft, parBar, bbBoard);
-  const big = h('div', { class: 'bigboard' }, bbPick, h('div', { class: 'bb-main' }, h('div', { class: 'bb-screen' }, bbFrame, h('div', { class: 'row between' }, bbTitle, bbStatus), bbTickets), bbBet));
+  const big = h('div', { class: 'bigboard' }, bbWallet, bbPick, h('div', { class: 'bb-main' }, h('div', { class: 'bb-screen' }, bbFrame, h('div', { class: 'row between' }, bbTitle, bbStatus), bbTickets), h('div', {}, bbClosed, bbBet)));
   const wall = rows.some((r) => !r.away) ? h('div', { class: 'book-wall' }, rows.filter((r) => !r.away).map((r) => r.el)) : h('p', { class: 'sub', text: tx('floor.book-dark') });
   const boardOf = (r) => r.board ??= oddsBoard(r.ev, r.sp, (i, m) => pick(r.ev, i, m), (i, m) => ticketTip(r.ev, i, m));
   // the set in frame: the focused game's own, taken off the wall (and put back when the board moves on or closes)
@@ -463,6 +463,9 @@ function bookPanel() {
     if (view !== 'big') return;
     const r = rowOf.get(focus); if (!r) return;
     const { ev, sp } = r, legs = legsOn(ev), held = heldOn(ev.key);
+    // the wallet: every ticket, checked or given up from here; a ticket brings its game up (TK-5, TK-11)
+    const wl = bookWallet(run, { check, toss, focus, go: (tk) => { const k = tk.legs.map((l) => l.key).find((x) => rowOf.has(x)); if (k != null && k !== focus) goView('big', k); } });
+    if (bbWallet._sig !== wl._sig) { bbWallet._sig = wl._sig; bbWallet.replaceChildren(wl); }
     // the games to step through: each a chip (its ticket, a check waiting, a leg of the parlay on it)
     put(bbPick, rows.map((x) => `${x.ev.key}:${x.ev.key === focus}:${x.ev.bet ? 1 : 0}:${x.ev.done ? 1 : 0}:${heldOn(x.ev.key).map(stateOf).join()}:${par.some((l) => l.key === x.ev.key)}`).join('|'), () => [
       btn('‹', () => step(-1), () => tx('book.bb.prev'), 'small'),
@@ -475,6 +478,7 @@ function bookPanel() {
     put(bbTickets, held.map(stateOf).join(';'), () => held.length ? held.map((tk) => ticketEl(run, tk, { check, toss })) : []);
     // its board: every line and prop, until a ticket goes on it (TK-4); a game from an earlier floor only checks
     bbBet.style.display = ev.bet || r.away ? 'none' : '';
+    swapText(bbClosed, r.away ? tx('book.bb.closed.away') : ev.done ? tx(held.length ? 'book.bb.closed.final' : 'book.bb.closed.settled') : ev.bet ? tx('book.bb.closed.live') : ''); bbClosed.style.display = ev.bet || r.away ? '' : 'none';
     put(modeBtns, String(parlay), () => [btn(tx('book.mode.plain'), () => { parlay = false; par = []; render(); }, () => tx('book.mode.plain.tip', { n: R.legsAGame() }), `small${parlay ? '' : ' on'}`),
       btn(tx('book.mode.parlay'), () => { parlay = true; drafts.clear(); render(); }, () => tx('book.mode.parlay.tip', { n: R.ticketCap(run), legs: R.legsAGame() }), `small${parlay ? ' on' : ''}`)]);
     if (ev.bet || r.away) { put(bbBoard, '', () => []); put(bbDraft, '', () => []); put(parBar, '', () => []); put(bbBadge, '', () => []); return; }
@@ -483,7 +487,7 @@ function bookPanel() {
     // (drawing up a parlay: a game it cannot take is shut, saying why; one on it is linked, its place on the chain)
     const parlayShut = () => { const x = ev.field.findIndex((f) => !R.priceOf(f, 'win').off); if (x < 0) return tx('book.why.off');
       const c = R.slipCheck(run, { parlay: true, stake, legs: [...par.map((l) => ({ ...l })), { key: ev.key, pick: x, market: 'win', stake }] });
-      return c.ok || ['book.why.parlay1', 'book.why.short', 'book.why.min'].includes(c.why) ? '' : whyText(c); };
+      return c.ok || ['book.why.parlay1', 'book.why.short', 'book.why.min', 'book.why.wallet'].includes(c.why) ? '' : whyText(c); };
     const chain = parlay && par.length ? parlayChain(run, par) : { marks: new Map() };
     const shut = parlay && !legs.length ? parlayShut() : '', link = parlay && legs.length ? chain.marks.get(ev.key) : null;
     board.el.classList.toggle('locked', !!shut);

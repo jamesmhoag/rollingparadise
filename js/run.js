@@ -1160,11 +1160,13 @@ export const priceOf = (x, market = 'win') => x.mk?.[market] || { p: x.p, pay: x
 //           only if every leg lands, at the legs' prices multiplied (each leg after the first `parlayVig` less). Legs on
 //           one game are priced as the least likely of them (the joint chance is never more than that), so a parlay
 //           never pays over the odds for bets that land together.
-// One open ticket a sport (a parlay holds a slot for each sport it covers), never more than the wallet holds. Bets on
+// One ticket a game (a game with a ticket on it takes no more), never more than the wallet holds; several games of one
+// sport can each have a ticket, on one floor or across floors. Bets on
 // one ticket must be able to land together (BK-6). Placing a ticket starts its games (each played out from its seed
 // there and then, SB-5); a game finishes when its broadcast does (watched or not) or while you are at a table, and a
 // ticket is settled only when you check it at the Book (TK-5). Found tickets (the Dodgy Corner, TK-8) sit in the same
-// fold and settle the same way, but hold no sport's slot.
+// fold and settle the same way, but take no room in it. A game a ticket needs that is gone (none should be) voids its
+// legs: the ticket can still be checked, a plain bet's stake handed back, a parlay's if every other leg landed.
 export const ticketCap = (run) => Math.max(1, walletOf(run).tickets ?? 3);
 export const legsAGame = () => Math.max(1, D.TUNING.book.maxBets ?? 3);
 const nextTicketId = (run) => (run.nextTicket = (run.nextTicket || 0) + 1);
@@ -1172,8 +1174,6 @@ const nextTicketId = (run) => (run.nextTicket = (run.nextTicket || 0) + 1);
 export const eventOf = (run, key) => run.fs?.book?.events.find((e) => e.key === key) || run.games?.[key] || null;
 export const ticketsHeld = (run) => (run.tickets || []);
 export const ownTickets = (run) => ticketsHeld(run).filter((t) => !t.found);
-// the sports your open tickets hold
-export const sportsHeld = (run) => new Set(ownTickets(run).flatMap((t) => t.legs.map((l) => l.sport)));
 // a game's tickets: every leg on it, from every ticket in the wallet
 export const ticketsOf = (ev) => ev.bets || [];
 // whether two bets on one game can land together (BK-6): one side of a game between two (Packing's rounds apart, each
@@ -1222,9 +1222,6 @@ export function slipCheck(run, slip) {
   for (const k of keys) { const on = legs.filter((l) => l.key === k), ev = eventOf(run, k);
     if (on.length > legsAGame()) return no('book.why.full', { n: legsAGame() });
     for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) if (!together(ev, on[i], on[j])) return no('book.why.opposed'); }
-  const sports = [...new Set(evs.map((e) => e.sport))], held = sportsHeld(run);
-  if (sports.some((s) => held.has(s))) return no('book.why.sport');
-  if (new Set(evs.map((e) => e.sport)).size < keys.length) return no('book.why.sport'); // (two games of one sport on one ticket would hold one slot twice)
   if (ownTickets(run).length >= ticketCap(run)) return no('book.why.wallet', { n: ticketCap(run) });
   if (slip.parlay) {
     if (legs.length < 2) return no('book.why.parlay1');
@@ -1295,12 +1292,12 @@ export function finishGame(run, ev) {
   return true;
 }
 // a ticket is ready to check when every game on it has finished
-export const ticketReady = (run, t) => t.legs.every((l) => eventOf(run, l.key)?.done);
+export const ticketReady = (run, t) => t.legs.every((l) => { const ev = eventOf(run, l.key); return !ev || ev.done; }); // (a game gone: void)
 // how a ticket went: each leg landed or not, whether it pays and what. → { won, pay, legs: [bool] }
 export function ticketResult(run, t) {
-  const hit = t.legs.map((l) => { const ev = eventOf(run, l.key); return !!ev?.done && betHits(ev, l); });
-  if (t.parlay) { const won = hit.every(Boolean); return { won, pay: won ? Math.round(t.stake * (1 + t.pay)) : 0, legs: hit }; }
-  const pay = t.legs.reduce((n, l, i) => n + (hit[i] ? Math.round(l.stake * (1 + l.pay)) : 0), 0);
+  const gone = t.legs.map((l) => !eventOf(run, l.key)), hit = t.legs.map((l, i) => { const ev = eventOf(run, l.key); return !gone[i] && !!ev.done && betHits(ev, l); });
+  if (t.parlay) { const won = hit.every((x, i) => x || gone[i]), all = !gone.some(Boolean); return { won, pay: won ? (all ? Math.round(t.stake * (1 + t.pay)) : t.stake) : 0, legs: hit }; }
+  const pay = t.legs.reduce((n, l, i) => n + (gone[i] ? l.stake : hit[i] ? Math.round(l.stake * (1 + l.pay)) : 0), 0);
   return { won: pay > 0, pay, legs: hit };
 }
 // Check a ticket at the Book (TK-5): a winner pays into your purse, a loser is thrown out; either way it leaves the
@@ -1433,6 +1430,7 @@ const RESTOCK = {
     const here = new Set(fs.book.events.filter((ev) => ev.bet && !ev.done).map((ev) => ev.key));
     for (const t of ticketsHeld(run)) if (!t.found && t.legs.some((l) => here.has(l.key))) run.purse += t.stake; // (every open ticket on the old wall handed back)
     run.tickets = ticketsHeld(run).filter((t) => t.found || !t.legs.some((l) => here.has(l.key)));
+    for (const ev of fs.book.events) if (ev.done && ticketsHeld(run).some((t) => t.legs.some((l) => l.key === ev.key))) (run.games ||= {})[ev.key] = ev; // (a game over, its ticket not yet checked, stays to be checked)
     fs.book = genBook(run, run.floor);
     if (TV_GAMES.packing && !fs.book.events.some((e) => e.sport === 'packing')) fs.book.events[0] = bookEvent(run, 'packing');
   },
@@ -1442,7 +1440,7 @@ export const devRestockable = (shop) => !!RESTOCK[shop];
 export function devRestock(run, shop) { if (!run.fs || !RESTOCK[shop]) return false; RESTOCK[shop](run, run.fs); return true; }
 // every live game on the Book's TVs jumps to its end (the screens then settle them as if watched)
 export function devEndGames(run) {
-  let n = 0; for (const ev of run.fs?.book.events || []) if (ev.match && !ev.done) { ev.match.on = Date.now() - 24 * 3600e3; n++; }
+  let n = 0; for (const ev of [...(run.fs?.book.events || []), ...Object.values(run.games || {})]) if (ev.match && !ev.done) { ev.match.on = Date.now() - 24 * 3600e3; n++; }
   return n;
 }
 // the Dodgy Corner, searched again: what it gave is taken back (a card, a Bone die, a Coat Check pass) and the corner

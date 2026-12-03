@@ -51,15 +51,16 @@ table bout means nobody drew the pictures; the result, the score and the stats a
 | ID | Requirement | Check |
 | --- | --- | --- |
 | TK-1 | **The wager is always on the wall.** Under every TV the odds board is always there, dim with nothing picked; picking a price draws a ticket above it with the bet on it (a parlay's legs are drawn along the top). | Game |
-| TK-2 | **One ticket a sport, up to three bets.** One open ticket per sport; a plain ticket is one game, 1–3 bets (`book.maxBets`); the wallet's fold holds `tickets` (2–6 by wallet, in the Gear maker). | Auto · Game |
+| TK-2 | **One ticket a game, up to three bets.** A game with a ticket on it takes no more (other games of the same sport each take their own); a plain ticket is one game, 1–3 bets (`book.maxBets`); the wallet's fold holds `tickets` (2–6 by wallet, in the Gear maker). | Auto · Game |
 | TK-3 | **Committing makes the ticket.** Place: the stakes are paid and the ticket goes into the wallet's fold, listed along the top of every Book (each bet, its price, the stake, what it pays, *Starting* / *Live* / *Final: check it*). | Game |
 | TK-4 | **The wall clears once you are in.** The board goes from under that set; the game's status and the ticket's stub stay. | Game |
 | TK-5 | **Settle at the Book.** Nothing settles itself: a game finishes (watched, run out its length, or while you are at a table) and its ticket waits. *Check ticket*: a winner pays in, a loser is thrown out. | Auto · Game |
 | TK-6 | **Never twice.** A ticket pays once. | Auto |
 | TK-7 | **Tickets travel.** An unchecked ticket comes to the next floor (its games played out on the way) and is checked at any Book. Unchecked tickets left in the wallet when the run ends are lost. | Auto · Game |
-| TK-8 | **Tickets turn up in the Dodgy Corner** (`SHADY.ticket`): a stranger's, on one of today's games, played out; it goes in the fold, holds no sport's slot, and is checked the same way. | Auto · Game |
+| TK-8 | **Tickets turn up in the Dodgy Corner** (`SHADY.ticket`): a stranger's, on one of today's games, played out; it goes in the fold, takes no room in the fold, and is checked the same way. | Auto · Game |
 | TK-9 | **Your lost tickets come back around.** A ticket given up (✕ on it) or lost at the run's end goes on the lost pile with its games and can turn up in a later corner, this run or another. | Auto |
 | TK-10 | Found tickets are mostly losers: a winner `SHADY.ticketWin` of the time (about 1 in 6), staked a floor's minimum or two. | Auto · Card maker |
+| TK-11 | **The wallet on the big board.** Every ticket held, from any game or floor, with *Check ticket* once over and ✕ to give it up; full, it says so, so there is always a way to make room. A finished game's unchecked ticket survives new games on the wall; a game gone voids its legs (stake back). | Auto · Game |
 
 ## Stage 3 — Watching anywhere
 
