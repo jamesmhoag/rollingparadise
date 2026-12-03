@@ -84,7 +84,8 @@ const BODIES = {
   horse(out, o, c) {
     const y = 0.62 + lope(o), r = reach(o) + nod(o);
     chain(out, [-0.26, y, 0], [0.24, y + 0.02, 0], 0.17, 0.16, c, 3);
-    stick(out, [0.3, y + 0.08, 0], [0.5 + r, y + 0.3 - r, 0], 0.16, c); stick(out, [0.28, y + 0.16, 0], [0.46 + r, y + 0.34 - r, 0], 0.07, K); // (the neck, the mane)
+    const mf = RUNS.has(o.gait) ? 0.05 + 0.03 * sin(TAU * (o.phase - 0.25)) : 0.01 * sin(TAU * (o.phase - 0.25));
+    stick(out, [0.3, y + 0.08, 0], [0.5 + r, y + 0.3 - r, 0], 0.16, c); stick(out, [0.28, y + 0.16, 0], [0.46 + r - mf, y + 0.34 - r + mf * 0.5, 0], 0.07, K); // (the neck, the mane: VA-7 blown back at the gallop, flicking a beat after the stride)
     ball(out, 0.52 + r, y + 0.32 - r, 0, 0.09, c); ball(out, 0.63 + r, y + 0.25 - r, 0, 0.06, c); ball(out, 0.68 + r, y + 0.22 - r, 0, 0.035, K);
     stick(out, [0.5 + r, y + 0.4 - r, 0.05], [0.47 + r, y + 0.47 - r, 0.05], 0.04, c);
     // (VA-7 the tail streamed out behind at the gallop, lifting and falling a beat after the stride; at a walk or stood it

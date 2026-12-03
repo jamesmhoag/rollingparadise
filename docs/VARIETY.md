@@ -366,3 +366,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
 - **Eyes on the ball** in the field cameras (VA-6): every player in Globall's and Kickball's field cameras turns their
   head on the neck toward the ball (`stood(…, { lookAt })`, ui/fieldcam.js), measured as the body's own turn is, as far as
   a neck goes, so a player running one way looks across at the ball the other.
+  Since: the horses' manes blown back at the gallop and flicking a beat after the stride, and the tail let down with
+  the speed as a runner pulls up and walks off after the wire rather than dropped at once.
