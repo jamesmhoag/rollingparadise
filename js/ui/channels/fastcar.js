@@ -28,7 +28,7 @@ export const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
 // how big), the billboards (at p, each its ad), the bridge over the road, trees anywhere else, and the solid things a
 // camera can be blocked by. sync() puts the track's world in place before anything is drawn or checked.
 const STEP = 0.5, PIT_SIDE = -1, WORLDS = new Map();
-let ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, SHADE, FIELD, MESAS = [], built = null;
+let ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, SHADE, FIELD, MESAS = [], TRAM = null, built = null;
 const inPit = (p) => { const q = TR.wrap(p); return q >= PIT_IN && q <= PIT_OUT; };
 const inStand = (p, side) => STANDS.some((x) => x.side === side && TR.wrap(p - x.from) <= x.to - x.from);
 // the scenery a track has, or one laid out from its shape: the main grandstand along the line on the left, a stand on
@@ -66,11 +66,11 @@ function sync() {
     w = { ROAD: road, PIT_IN: TR.PIT.from - TR.PIT_ROAD, PIT_OUT: TR.PIT.to + TR.PIT_ROAD_OUT, STANDS: sc.stands, BOARDS: sc.boards, BRIDGE: sc.bridge, LOCKED: new Map() };
     WORLDS.set(TR.TRACK.id, w);
     ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, LOCKED } = w);
-    w.FIELD = fieldOf(); FIELD = w.FIELD; w.LAKE = lakeOf(); LAKE = w.LAKE; w.TREES = trees(); w.MESAS = mesas(); w.BLOCKERS = blockers(); w.SHADE = shades();
+    w.FIELD = fieldOf(); FIELD = w.FIELD; w.LAKE = lakeOf(); LAKE = w.LAKE; w.TRAM = tramLine(); TRAM = w.TRAM; w.TREES = trees(); w.MESAS = mesas(); w.BLOCKERS = blockers(); w.SHADE = shades();
     const B = TR.BOUNDS, k = Math.min((MAP.w - 6) / (B.x1 - B.x0), (MAP.h - 6) / (B.z1 - B.z0)), ox = (MAP.w - 6 - (B.x1 - B.x0) * k) / 2, oy = (MAP.h - 6 - (B.z1 - B.z0) * k) / 2;
     w.MAP_PT = (x, z) => [Math.round(MAP.x + 3 + ox + (x - B.x0) * k), Math.round(MAP.y + MAP.h - 3 - oy - (z - B.z0) * k)];
   }
-  ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, LAKE, SHADE, FIELD, MESAS } = w);
+  ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, LAKE, SHADE, FIELD, MESAS, TRAM } = w);
 }
 // AF-4 the shadows the course throws on the ground, from the track's sun: under the bridge, behind each board, and off
 // each grandstand (as long as the stand is tall, out the side away from the sun: onto the road, where the sun is behind
@@ -109,6 +109,7 @@ function trees() {
     if (footprint(tr0).some((q) => ROAD.some((rd) => { const c0 = wp(rd.p, 0); return Math.hypot(c0[0] - q[0], c0[2] - q[2]) < Math.max(Math.abs(rd.r), Math.abs(rd.l)) + 0.9; }))) continue;
     if (footprint(tr0).some((q) => CAM_VIEWS.some(([a, b]) => segDist(q, a, b) < 1.1))) continue; // (none between a camera and its stretch of track)
     if (LAKE && Math.hypot(pt[0] - LAKE[0], pt[2] - LAKE[1]) < LAKE[2] + 1) continue; // (nor in the lake)
+    if (TRAM && footprint(tr0).some((q) => TRAM.near(q))) continue; // (nor across the tram's line)
     out.push(tr0);
   }
   return out;
@@ -154,6 +155,56 @@ function mesas() {
   return out;
 }
 
+// Neon's tram: its line laid round the city a street out from the road, on the outside of the loop, a three-car tram
+// running round it (tramP: where its front is at a second), lit inside, its pole up to the wire
+const TRAM_OUT = 6.5, tramP = (sec) => ((sec * 1.6) % TR.LAP + TR.LAP) % TR.LAP;
+function tramLine() {
+  if (THEME().plant !== 'block') return null;
+  const lat = (p) => outLat(p, TRAM_OUT), pts = []; for (let p = 0; p < TR.LAP; p += 0.5) pts.push(wp(p, lat(p)));
+  return { lat, near: (q) => pts.some((a) => Math.hypot(a[0] - q[0], a[2] - q[2]) < 1.5) };
+}
+// how far out from the road's outer edge (negative: in over the infield), at progress p → its lateral
+function outLat(p, off) { const [r, l] = TR.edges(p), q = wp(p, r + 2); const s = fieldAt(q[0], q[2]).inside ? -1 : 1; return (s > 0 ? r : l) + s * off; }
+function tram(pp, scr, c, sec) {
+  if (!TRAM) return; const at = (p, y = 0, d = 0) => wp(p, TRAM.lat(p) + d, y), z0 = (p) => toView(c, at(p))[2];
+  for (let p = 0; p < TR.LAP; p += 1) { const z = z0(p + 0.5); if (z < 0.3 || z > 46 || Math.abs(toView(c, at(p + 0.5))[0]) > z * 1.4 + 3) continue;
+    pp.add(z + 0.6, () => { for (const d of [-0.28, 0.28]) line3(scr, c, at(p, 0.01, d), at(p + 1, 0.01, d), M); line3(scr, c, at(p, 1.3), at(p + 1, 1.3), S); // (the rails, the wire over them)
+      if (p % 3 === 0) { line3(scr, c, at(p, 0, 0.55), at(p, 1.38, 0.55), K); line3(scr, c, at(p, 1.38, 0.55), at(p, 1.38, 0), K); } }); } // (a pole and its arm every few)
+  const front = tramP(sec);
+  for (let k = 0; k < 3; k++) { const p0 = front - k * 1.75, A = at(p0 - 1.6), B = at(p0), mid = at(p0 - 0.8, 0.4), v = toView(c, mid); if (v[2] < 0.3 || v[2] > 50 || Math.abs(v[0]) > v[2] * 1.4 + 3) continue;
+    const L = Math.hypot(B[0] - A[0], B[2] - A[2]) || 1, ax = [(B[0] - A[0]) / L, 0, (B[2] - A[2]) / L], ay = [ax[2], 0, -ax[0]], o = [A[0] - ay[0] * 0.36, 0, A[2] - ay[2] * 0.36];
+    const windows = (x, y) => (y % 4 === 0 ? K : (x + Math.floor(y / 4)) % 5 === 0 ? S : (y % 4 === 3 ? M : (x * 3 + y) % 7 ? W : H)); // (lit inside, a pillar between the panes)
+    pp.add(v[2], () => { box(scr, c, o, ax, ay, L, 0.72, 0.12, 0.92, { top: M, side: windows, end: k === 0 ? H : S, dark: windows }); const top = at(p0 - 0.8, 0.92); line3(scr, c, top, at(p0 - 0.5, 1.3), K); }); }
+}
+// Neon's skybridge: from a tower across the street, high over the road, into the main grandstand and on through it to
+// a tower behind; glazed, lit inside, on legs
+function skybridge(pp, scr, c) {
+  if (THEME().plant !== 'block') return; const want = TR.wrap(-6), st = STANDS.find((x) => TR.wrap(want - x.from) <= x.to - x.from) || STANDS[0]; if (!st) return; // (the main grandstand: the one along the straight to the line)
+  const p = st.from + Math.max(2, Math.min(st.to - st.from - 2, TR.wrap(want - st.from))), [r, l] = TR.edges(p), side = st.side, h = TR.at(p).h, fw = fwdOf(h), out = rightOf(h).map((v) => v * side);
+  const near = (side > 0 ? r : l) + side * 1.1, from = (side > 0 ? l : r) - side * 5.5, to = near + side * (st.deep + 2.6), y0 = Math.max(1.35, st.h * 0.62), y1 = y0 + 0.62;
+  const glass = (x, y) => (y % 3 === 0 ? K : (x + Math.floor(y / 3)) % 4 === 0 ? S : (x * 5 + y) % 9 ? H : W);
+  for (let a = from; side > 0 ? a < to : a > to; a += side * 0.7) { const b = Math.max(Math.min(a + side * 0.7, Math.max(from, to)), Math.min(from, to)), q = wp(p - 0.45, side > 0 ? Math.min(a, b) : Math.max(a, b)), z = toView(c, wp(p, (a + b) / 2, y0))[2]; if (z < 0.3 || z > FAR) continue;
+    pp.add(z, () => box(scr, c, q, out, fw, Math.abs(b - a), 0.9, y0, y1, { top: M, side: glass, end: S, dark: glass })); }
+  for (const lat of [from, (side > 0 ? l : r) - side * 1.3, to]) { const z = toView(c, wp(p, lat))[2]; if (z > 0.3 && z < FAR) pp.add(z + 0.05, () => box(scr, c, wp(p - 0.2, lat - 0.2 * side), out, fw, 0.4, 0.4, 0, y0, { top: S, side: S, end: K })); } // (its legs)
+  for (const [lat, hgt] of [[from - side * 2.4, 4.6], [to, 3.6]]) { const z = toView(c, wp(p, lat + side * 1.2))[2]; if (z > 0.3 && z < FAR) pp.add(z + 1.2, () => box(scr, c, wp(p - 1.2, lat), out, fw, 2.4, 2.4, 0, hgt, { top: S, side: (x, y) => ((x % 3 === 1 && y % 3 === 1) ? ((x * 7 + y * 3) % 5 ? W : H) : S), end: S, dark: (x, y) => ((x % 3 === 1 && y % 3 === 1) ? H : K) })); } // (a tower at each end)
+}
+// The country round a track with no race on it (the commercials, ui/channels/ads.js): its ground, its sky and its
+// hour, what grows there, Neon's tram; no road, no walls, no stands. view: { at, look: [p, off, y] (progress round the
+// track, how far out from its outer edge, height), fov }, or { world: true, at, look: [x, y, z] }; or in place of look,
+// toward: a bearing to look along (lift: the height looked at, far off); day: the hour (DAY).
+export function landscape(scr, id, view, sec, day = 0) {
+  TR.useTrack(id); sync(); const was = [DAY, FAR]; DAY = day; FAR = view.far ?? 90;
+  const place = (q) => (view.world ? q : wp(q[0], outLat(q[0], q[1]), q[2])), at = place(view.at), look = view.toward != null ? [at[0] + Math.cos(view.toward) * 40, view.lift ?? at[1], at[2] + Math.sin(view.toward) * 40] : place(view.look), c = camera(at, look, view.fov ?? 1.1);
+  backdrop(scr, c, sec); const pp = painter(); growth(pp, scr, c); tram(pp, scr, c, sec); pp.flush(); nightfall(scr); [DAY, FAR] = was; return c;
+}
+// the course itself with no cars on it, from anywhere (view as landscape() takes it, `at` and `look` in the track's own
+// terms [p, lateral, height] unless world): for looking round it (the TV lab) and for shots of the course
+export function courseView(scr, id, view, sec, day = 0) {
+  TR.useTrack(id); sync(); const was = DAY; DAY = day; const place = (q) => (view.world ? q : wp(q[0], q[1], q[2]));
+  const c = camera(place(view.at), place(view.look), view.fov ?? 1.1); scene(scr, c, [], sec, { hype: 0.4 }); DAY = was; return c;
+}
+// where things are on a track: its lake, the sun's bearing, where the tram is at a second
+export const landmarks = (id) => { TR.useTrack(id); sync(); return { lake: LAKE, sunA: THEMES[id]?.sunA ?? SUN_A, tramP: TRAM ? tramP : null, tramOut: TRAM_OUT }; };
 // the ground a thing beside the road stands on: its corners (a city block: the box drawPlant() draws), or round a tree
 function footprint(tr) {
   if (THEME().plant === 'block') { const f = [Math.cos(tr.h), 0, -Math.sin(tr.h)], r2 = [Math.sin(tr.h), 0, Math.cos(tr.h)], w = 1.4 + tr.r; return [[-0.5, 0], [0.5, 0], [-0.5, 1], [0.5, 1], [0, 0.5]].map(([a, b2]) => [tr.pt[0] + f[0] * a * w + r2[0] * b2 * w, 0, tr.pt[2] + f[2] * a * w + r2[2] * b2 * w]); }
@@ -198,10 +249,30 @@ const tower = (scr, x, top, h, lit, col = K) => { for (let y = Math.max(0, top -
 // a low sun on the horizon at bearing sunA, banded, its glow round it (one column, at bearing a)
 const SUN_A = Math.atan2(SUN[2], SUN[0]); // (the bearing the light comes from: the shadows fall away from it)
 const wrapA = (d) => Math.atan2(Math.sin(d), Math.cos(d));
-function lowSun(scr, x, a, top, F, sunA, r = 0.16) {
-  const d = wrapA(a - sunA);
-  if (Math.abs(d) < r * 2.2) { const gh = Math.round(F * Math.sqrt(r * r * 4.84 - d * d) * 0.8); for (let y = Math.max(0, top - gh); y < top; y++) if ((x + y) % 2 === 0 || top - y < gh * 0.5) scr.px[y * SW + x] = W; }
-  if (Math.abs(d) < r) { const hh = Math.round(F * Math.sqrt(r * r - d * d) * 0.9); for (let y = Math.max(0, top - hh); y < top; y++) scr.px[y * SW + x] = (top - y) % 4 === 1 ? E : (top - y) % 4 === 2 ? H : W; }
+// (lift: how high the sun stands over the horizon, in radians: up in the sky a whole disc; down at the horizon cut by
+// it and banded; under it, only its glow, fading)
+function lowSun(scr, x, a, top, F, sunA, r = 0.16, lift = 0) {
+  const d = wrapA(a - sunA), base = Math.round(top - lift * F), up = lift > 0.08, glowK = lift < -r ? Math.max(0, 1 + (lift + r) / 0.12) : 1;
+  if (Math.abs(d) < r * 2.2 && glowK > 0) { const gh = Math.round(F * Math.sqrt(r * r * 4.84 - d * d) * 0.8 * glowK); for (let y = Math.max(0, base - gh); y < Math.min(top, up ? base + gh : top); y++) if ((x + y) % 2 === 0 || Math.abs(base - y) < gh * 0.5) scr.px[y * SW + x] = W; }
+  if (Math.abs(d) < r) { const hh = Math.round(F * Math.sqrt(r * r - d * d) * 0.9); for (let y = Math.max(0, base - hh); y < Math.min(top, up ? base + hh : base); y++) scr.px[y * SW + x] = up ? W : (base - y) % 4 === 1 ? E : (base - y) % 4 === 2 ? H : W; }
+}
+// The hour as the race wears on (DAY: 0 at the start, 1 at the flag). Sunset goes from the sun going down into the sea
+// to night (the sky deepening, the stars out, the city's windows coming on, the land falling into the dark); Canyon
+// from the middle of the day (the sun high, the sky pale) to the sun setting behind the mesas near the end. Every
+// other track keeps its hour. → { sky, haze, night (stars, no clouds), lift (the sun's height), dark (steps the land
+// is taken down: night), lit (the share of the city's windows on) }
+let DAY = 0;
+const dayOf = (show, sec) => (show.kind === 'race' && show.r ? Math.max(0, Math.min(1, (sec - show.t0) / Math.max(1, show.r.finish.b * beatSecs()))) : 0);
+function hour(th) {
+  const k = DAY;
+  if (th === THEMES.sunset) { const n = Math.max(0, (k - 0.2) / 0.8); return { sky: n < 0.3 ? [M, E, H, W] : n < 0.62 ? [S, M, E, H] : [K, K, S, M], haze: n < 0.5 ? [H, E] : [M, S], night: n > 0.6, lift: 0.03 - k * 0.42, dark: Math.min(2, n * 2.4), lit: 0.6 + n * 0.35 }; }
+  if (th === THEMES.canyon) { const s = Math.min(1, k / 0.88); return { sky: s < 0.45 ? [H, W, W] : s < 0.8 ? [E, H, W] : [M, E, H, W], haze: [W, H], night: false, lift: 0.5 * (1 - s) ** 1.2, dark: 0, lit: 0 }; }
+  return { sky: th.sky, haze: th.haze, night: th.night, lift: 0, dark: 0, lit: 0.6 };
+}
+// the night falling over the land (hour().dark): everything a step or two down, dithered, but what is lit (the white)
+function nightfall(scr) {
+  const n = hour(THEME()).dark; if (n <= 0) return;
+  for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) { const i = y * SW + x; if (scr.px[i] === W) continue; const k = Math.floor(n + ((x * 3 + y * 2) % 4) / 4 - 0.25); if (k > 0) scr.px[i] = darker(scr.px[i], k); }
 }
 // The ground (THEMES ground()): g, the field at the spot (fieldAt: d from the road's edge, inside the loop, the
 // nearest progress); gx, gz the spot; x, y the pixel; k how far off; sec the clock; ray() the pixel's bearing.
@@ -244,13 +315,13 @@ const THEMES = {
     ground(g, gx, gz, x, y, k, sec, ray) {
       if (g.inside) { if (g.d < 1.6) { const plank = Math.floor((g.p * 3) % 2) ? H : W; return (Math.floor(g.d * 4) % 2 === 0 && k < 26) ? E : plank; } // (the boardwalk along the road)
         const u = gx * 1.4, v = gz * 1.4; if (k < 30 && (Math.abs(u - Math.round(u)) < 0.06 || Math.abs(v - Math.round(v)) < 0.06)) return M; return (Math.floor(u) + Math.floor(v)) & 1 ? H : E; } // (the plaza, paved in squares)
-      return shore(this, g, gx, gz, x, y, k, sec, ray, 3.6, false, 0.2); },
+      const v = shore(this, g, gx, gz, x, y, k, sec, ray, 3.6, false, hour(this).dark > 0.6 ? 0 : 0.2); return v === W && hour(this).dark > 0.6 ? H : v; }, // (by night the sand no longer white, the sun's path gone)
     horizon(scr, x, a, top, hz, F) {
-      lowSun(scr, x, a, top, F, this.sunA, 0.2);
+      const tm = hour(this); lowSun(scr, x, a, top, F, this.sunA, 0.2, tm.lift);
       const dd = Math.abs(wrapA(a - this.sunA)); if (dd < 1.0) return; // (open sea under the sun; the city round the rest of the bay)
       { const tw = Math.floor(a * 16 + 0.3), w = hash(tw + 31); if (w > 0.25) tower(scr, x, top, 16 + Math.round(hash(tw + 37) * 20), (x + tw) % 3 === 0, M); } // (the far rank, hazed)
       const tw = Math.floor(a * 28), w = hash(tw + 13); if (w < 0.2) return; const h = 8 + Math.round(hash(tw + 17) * 22);
-      tower(scr, x, top, h, hash(tw + 19) > 0.4, K); // (the near rank in silhouette, some windows lit)
+      tower(scr, x, top, h, hash(tw + 19) > 1 - tm.lit, K); // (the near rank in silhouette, its windows coming on as night falls)
       if (w > 0.85) for (let y = top - h - 4; y < top - h; y++) if (y >= 0 && Math.floor(a * 28 * 6) % 6 === 2) scr.px[y * SW + x] = K; } }, // (a mast on the tallest)
   // Neon by night: black streets everywhere, lit at the corners, the city all round, towers lit window by window, and
   // its set pieces glowing over it (a wheel turning, a spire with its beacon, the searchlights, a sign on a tower)
@@ -283,7 +354,7 @@ const THEMES = {
       const q = k < 8 ? 10 : 4, n = hash(Math.floor(gx * q) * 7 + Math.floor(gz * q) * 131); if (k < 30 && n > 0.992) return M; // (a pebble)
       return n > 0.86 ? W : H; }, // (the sand, speckled where it lies; finer close to)
     horizon(scr, x, a, top, hz, F) { // (red rock: banded mesas over the canyon rim, paler ones far off; the sun going down behind)
-      lowSun(scr, x, a, top - 6, F, this.sunA, 0.18);
+      lowSun(scr, x, a, top - 6, F, this.sunA, 0.18, hour(this).lift);
       { const m = Math.floor(a * 5 + 0.5), mh = hash(m + 25) > 0.35 ? 12 + Math.round(hash(m + 21) * 9) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = (y % 6 === 0) ? S : M; }
       const m = Math.floor(a * 8), mh = hash(m + 5) > 0.4 ? 6 + Math.round(hash(m + 1) * 10) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = (y % 5 === 0) ? K : (y % 5 === 2 && (x + y) % 2) ? M : S; } },
 };
@@ -316,7 +387,7 @@ function lakeOf() {
 // horizon
 function backdrop(scr, c, sec) {
   const { F, cx, cy, at } = c, far = [at[0] + c.f[0] * 1000, at[1], at[2] + c.f[2] * 1000], hz = project(c, toView(c, far))[1];
-  const th = THEME(), sky = th.sky || [H, W], hzr = Math.max(8, hz), haze = th.haze || [H, E], ground = th.ground;
+  const th = THEME(), tm = hour(th), sky = tm.sky || [H, W], hzr = Math.max(8, hz), haze = tm.haze || [H, E], ground = th.ground;
   for (let y = 0; y < SH; y++) {
     const row = y * SW;
     // the sky: deepest overhead, paling to the horizon, each tone dithered into the next
@@ -325,7 +396,7 @@ function backdrop(scr, c, sec) {
       const dx = (x + 0.5 - cx) / F, dy = -(y + 0.5 - cy) / F;
       const d1 = c.f[1] + c.r[1] * dx + c.u[1] * dy;
       if (d1 >= -1e-4) { // (a night sky: stars, a few of them twinkling)
-        if (th.night && y < hz - 8 && hash(x * 31 + y * 173) > 0.982) { scr.px[row + x] = hash(x + y * 7 + Math.floor(sec * 1.5)) > 0.2 ? W : H; continue; }
+        if (tm.night && y < hz - 8 && hash(x * 31 + y * 173) > 0.982) { scr.px[row + x] = hash(x + y * 7 + Math.floor(sec * 1.5)) > 0.2 ? W : H; continue; }
         scr.px[row + x] = sk > 0.75 || (sk > 0.5 && (x + y) % 2 === 0) || (sk > 0.3 && x % 2 === 0 && y % 2 === 0) ? sky[si + 1] : sky[si]; continue; }
       const k = -at[1] / d1; if (k > FAR) { scr.px[row + x] = k > FAR * 2.5 || (x + y) % 2 === 0 ? haze[0] : haze[1]; continue; } // (far off, the ground pales into the haze)
       const gx = at[0] + k * (c.f[0] + c.r[0] * dx + c.u[0] * dy), gz = at[2] + k * (c.f[2] + c.r[2] * dx + c.u[2] * dy);
@@ -348,7 +419,7 @@ function backdrop(scr, c, sec) {
   }
   if (th.pieces) th.pieces(scr, c, hz, F, sec, at); // (the set pieces over the skyline)
   // a cloud or two drifting: white on top, a tone down underneath (none by night)
-  if (!th.night) for (let i = 0; i < 3; i++) { const bx = ((i * 70 + sec * 2) % 220) - 30, by = 8 + i * 9; if (by < hz - 10) { for (const [ox, oy, rx] of [[0, 1, 9], [8, -1, 6], [-8, 2, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, sky[0] === H ? E : H); for (const [ox, oy, rx] of [[0, 0, 9], [8, -2, 6], [-8, 1, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, W); } }
+  if (!tm.night) for (let i = 0; i < 3; i++) { const bx = ((i * 70 + sec * 2) % 220) - 30, by = 8 + i * 9; if (by < hz - 10) { for (const [ox, oy, rx] of [[0, 1, 9], [8, -1, 6], [-8, 2, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, sky[0] === H ? E : H); for (const [ox, oy, rx] of [[0, 0, 9], [8, -2, 6], [-8, 1, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, W); } }
 }
 
 // where a billboard stands: off the edge of the road on its side
@@ -481,19 +552,8 @@ function scenery(pp, scr, c, sec, hype, flag) {
       if ((c.at[0] - o[0]) * -out[0] + (c.at[2] - o[2]) * -out[2] > 0) { const q = (a, y) => [o[0] + f[0] * a - out[0] * 0.01, y, o[2] + f[2] * a - out[2] * 0.01]; poly(scr, c, [q(0.25, 0), q(1.15, 0), q(1.15, 0.45), q(0.25, 0.45)], K); poly(scr, c, [q(0.25, 0.45), q(1.15, 0.45), q(1.15, 0.5), q(0.25, 0.5)], W); poly(scr, c, [q(0.4, 0), q(1.0, 0), q(1.0, 0.16), q(0.4, 0.16)], S); } // (the door, its lintel, the gear inside)
     });
   }
-  // what stands beside the road: trees of the track's kind, or the city's blocks
-  const plant = THEME().plant;
-  for (const tr of TREES) {
-    const v = toView(c, tr.pt); if (v[2] < 0.3 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 2) continue;
-    pp.add(v[2], () => drawPlant(scr, c, plant, tr, v[2]));
-  }
-  // the plateaus out in the sand: sheer banded sides, the sunny ones lighter, flat tops
-  for (const m of MESAS) {
-    const v = toView(c, m.pt); if (v[2] < 0.5 || v[2] > FAR * 1.5 || Math.abs(v[0]) > v[2] * 1.4 + m.w * 2) continue;
-    pp.add(v[2] + m.w, () => { const f = [Math.cos(m.h), 0, -Math.sin(m.h)], r2 = [Math.sin(m.h), 0, Math.cos(m.h)], o = [m.pt[0] - f[0] * m.w / 2 - r2[0] * m.d / 2, 0, m.pt[2] - f[2] * m.w / 2 - r2[2] * m.d / 2];
-      const band = (x, y) => (y % 5 === 0 ? S : y % 5 === 3 && (x + y) % 2 ? E : M), dark = (x, y) => (y % 5 === 0 ? K : S);
-      box(scr, c, o, f, r2, m.w, m.d, 0, m.hgt, { top: H, side: band, end: band, dark }); });
-  }
+  growth(pp, scr, c); tram(pp, scr, c, sec); skybridge(pp, scr, c);
+
   // the gantry over the line: a post each side beyond the walls, a truss across, the camera's mast on top of it (not
   // drawn for the camera that stands on it, nor in the photo of the finish, where a post would stand on the line)
   { const [r, l] = TR.edges(0), z = seen(wp(0, 0)), mine = Math.hypot(c.at[0] - wp(0, 0)[0], c.at[2] - wp(0, 0)[2]) < 0.6 && c.at[1] > 1.2; if (z != null && !mine && !NO_GANTRY) pp.add(z - 0.1, () => {
@@ -512,6 +572,21 @@ function scenery(pp, scr, c, sec, hype, flag) {
     scr.line(pole[0], pole[1], tip[0], tip[1], K, 1);
     for (let y = 0; y < s; y++) for (let x = 0; x < s * 1.5; x++) { const yy = fy + y + Math.round(wave(sec * 1.0 + x * 0.6, 9) * s * 0.12); const fold = wave(sec * 1.0 + x * 0.6, 9) < -0.3, col = flag === 'green' ? (fold ? M : E) : flag === 'white' ? (fold ? H : W) : flag === 'caution' ? ((x + y) % 4 < 2 ? W : fold ? E : H) : ((Math.floor(x / Math.max(1, s / 3)) + Math.floor(y / Math.max(1, s / 3))) & 1 ? K : W); scr.set(fx + x, yy, col); }
   }); }
+}
+// what grows (or stands) round the track: trees of its kind, or the city's blocks; the plateaus out in the sand
+function growth(pp, scr, c) {
+  const plant = THEME().plant;
+  for (const tr of TREES) {
+    const v = toView(c, tr.pt); if (v[2] < 0.3 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 2) continue;
+    pp.add(v[2], () => drawPlant(scr, c, plant, tr, v[2]));
+  }
+  // the plateaus out in the sand: sheer banded sides, the sunny ones lighter, flat tops
+  for (const m of MESAS) {
+    const v = toView(c, m.pt); if (v[2] < 0.5 || v[2] > FAR * 1.5 || Math.abs(v[0]) > v[2] * 1.4 + m.w * 2) continue;
+    pp.add(v[2] + m.w, () => { const f = [Math.cos(m.h), 0, -Math.sin(m.h)], r2 = [Math.sin(m.h), 0, Math.cos(m.h)], o = [m.pt[0] - f[0] * m.w / 2 - r2[0] * m.d / 2, 0, m.pt[2] - f[2] * m.w / 2 - r2[2] * m.d / 2];
+      const band = (x, y) => (y % 5 === 0 ? S : y % 5 === 3 && (x + y) % 2 ? E : M), dark = (x, y) => (y % 5 === 0 ? K : S);
+      box(scr, c, o, f, r2, m.w, m.d, 0, m.hgt, { top: H, side: band, end: band, dark }); });
+  }
 }
 // One of the things beside the road, by the track's look
 function drawPlant(scr, c, kind, tr, z) {
@@ -880,7 +955,7 @@ function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = null, mark
       if (v2[2] > 0.15 && v2[2] < FAR) pp.add(v2[2] - (working ? 0.3 : -0.2), () => crew(scr, c, at2, bh, sec, DRIVERS[car.dr ?? car.i]?.animal, bx));
     }
   }
-  pp.flush();
+  pp.flush(); nightfall(scr);
 }
 // ---------- crashes ----------
 // A wreck at a moment: how it lies (yaw against the road, roll, lift off the ground, a wheel gone), from what kind of
@@ -1161,7 +1236,7 @@ function listCard(scr, sec, title, drivers, left, line, lineCol = W, live = true
 }
 // a channel: a show read at each moment, its commercial breaks drawn the same way for every segment kind
 function channelOf(show, total, drawSeg) {
-  return { total, show, finale: show.finale, draw(scr, sec) { TR.useTrack(show.track); const f = frame(show, sec); if (f.seg.kind === 'ad') { if (f.k > 0.5) blimpFit(15, 108); return commercial(scr, f.seg, f.k, sec); } /* (the blimp's framing worked out during a break, before it is wanted) */ return drawSeg(scr, sec, f, f.seg); } };
+  return { total, show, finale: show.finale, draw(scr, sec) { TR.useTrack(show.track); DAY = dayOf(show, sec); const f = frame(show, sec); if (f.seg.kind === 'ad') { if (f.k > 0.5) blimpFit(15, 108); return commercial(scr, f.seg, f.k, sec); } /* (the blimp's framing worked out during a break, before it is wanted) */ return drawSeg(scr, sec, f, f.seg); } };
 }
 // what a call says, filled from the drivers it names
 function callText(call) {

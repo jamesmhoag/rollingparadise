@@ -339,3 +339,17 @@ the Carousel the outside's speed makes up its extra distance: as quick as the in
     it; say if finishes themselves should be closer.
 26. **Cutting ahead of the action** means the director is on a pass before it is made, as a live director could not be.
     Say if that reads as too knowing; at 0 the cut comes after, as it did.
+
+## The hour, the tram and the skybridge
+
+- **The hour through the race.** Sunset starts as the sun goes down into the sea and ends at night: the sky deepens,
+  the stars come out, the city's windows come on and the land falls into the dark. Canyon starts in the middle of the
+  day (the sun high, the sky pale) and the sun sets behind the mesas near the end. The others keep their hour
+  (`hour()` in `js/ui/channels/fastcar.js`, from how far through the race it is).
+- **Neon's tram.** A tram line runs round the city a street out from the road, on the outside of the loop, with its
+  rails, the wire over them and its poles; a three-car tram, lit inside, runs round it all the time, in the background
+  of the race.
+- **Neon's skybridge.** A glazed walkway, lit inside, runs from a tower across the street, high over the road, into the
+  main grandstand and on through it to a tower behind, on legs.
+- **The country without the road.** `landscape()` draws a track's ground, sky, hour, trees and tram with no road,
+  walls or stands, for the commercials; `courseView()` draws the course with no cars from anywhere.

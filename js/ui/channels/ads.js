@@ -481,41 +481,43 @@ spot(7, [
   { d: 3.0, cut: 'fade', draw(scr, u) { endCard(scr, 7, u, 3, 'stripes'); rain(scr, u, 25); } },
 ]);
 
-// 8 · Royal Paradise (the hotel)
-function sea(scr, u, sunY = 52) {
-  field(scr, 0, 0, SW - 1, 59, (x, y) => 4.4 - (y / 60) * 2.8 + Math.max(0, 1 - Math.hypot(x - 80, y - sunY) / 60) * -1.5);
-  scr.disc(80, sunY, 14, W); for (let y = sunY - 6; y < sunY + 15; y += 3) scr.rect(60, y, 40, 1, H);
-  field(scr, 0, 60, SW - 1, SH - 1, (x, y) => 3.4 + (y - 60) / 50 - (Math.abs(x - 80) < 18 - (y - 60) * 0.1 && (x + y * 3 + Math.floor(u * 12)) % 5 < 2 ? 2.5 : 0));
-  scr.rect(0, 60, SW, 1, H);
+// 8 · Royal Paradise (the hotel): the getaway, on FastCar's own country round its circuits (ui/channels/fastcar.js
+// landscape: their ground, sky, hour, trees, the city and its tram, without the road) — the coast from the air, the
+// waves, Neon's streets with the tram running through them, the pines by the lake, the desert at sundown, the bay
+// going from sunset into night
+let FCM = null, fcAsked = false;
+const wantCountry = () => { if (!fcAsked) { fcAsked = true; import('./fastcar.js').then((m) => { FCM = m; }).catch(() => {}); } return FCM; };
+function country(scr, id, view, sec, day = 0) {
+  const m = wantCountry(); if (m) { try { return m.landscape(scr, id, view, sec, day); } catch { /* not this track */ } }
+  field(scr, 0, 0, SW - 1, SH - 1, (x, y) => (y < 60 ? 3.6 - y / 40 : 2.6 + (y - 60) / 40)); return null; // (till the country is ready: a sky and the sea)
 }
-function palm(scr, x, y, h, u, dir = 1) { for (let i = 0; i < h; i++) { const px = Math.round(x + Math.sin(i / h * 1.4) * 8 * dir); scr.rect(px - 1, y - i, 3, 1, K); } const tx = Math.round(x + Math.sin(1.4) * 8 * dir), ty = y - h;
-  for (let f = 0; f < 6; f++) { const a = -Math.PI / 2 + (f - 2.5) * 0.55 + Math.sin(u * 2 + f) * 0.05; for (let i = 0; i < 20; i++) { const px = tx + Math.cos(a) * i, py = ty + Math.sin(a) * i + (i * i) / 30; scr.rect(Math.round(px), Math.round(py), 2, 2, K); } } }
+// a place named along the bottom: the circuit's own name
+const placeCard = (scr, id, u, at, until) => lowerThird(scr, t(`tv.fc.track.${id}`).toUpperCase(), u, at, until, 98);
 spot(8, [
-  { d: 2.0, draw(scr, u) { sea(scr, u, 56 - u * 6); palm(scr, 18, 120, 70, u); palm(scr, 144, 120, 56, u, -1); for (let i = 0; i < 3; i++) { const bx = (u * 20 + i * 30) % 160, by = 24 + i * 6; scr.line(bx - 3, by - 2, bx, by, K, 1); scr.line(bx, by, bx + 3, by - 2, K, 1); } letterbox(scr, 12); slam(scr, say(8, 'c1'), 'script', 10, 80, 22, u, 0.6); } },
-  { d: 1.8, cut: 'fade', draw(scr, u) { // the tower, the camera rising up it to the crown, searchlights over it
-    const rise = easeIo(span(u, 0, 1.8)) * 80; field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 4.6 - y / 200); rays(scr, 80, 140, 6, Math.sin(u * 1.4) * 0.4, -1, 0, 0, SW - 1, SH - 1);
-    for (let y = -80; y < 120; y++) { const Y = y + rise; if (Y < 0 || Y >= SH) continue; scr.rect(44, Y, 72, 1, y < -60 ? K : S); if (y >= -60) for (let x = 48; x < 112; x += 6) if (y % 8 < 4) scr.rect(x, Y, 3, 1, rnd(x * 7 + Math.floor(y / 8) * 3 + Math.floor(u * 2)) < 0.55 ? H : M); }
-    const cy = -66 + rise; if (cy > -20) { const P = [[60, cy + 8], [62, cy - 6], [70, cy + 2], [80, cy - 10], [90, cy + 2], [98, cy - 6], [100, cy + 8]]; polyFill(scr, P, H); pool(scr, 80, Math.round(cy), 30, 14, -1.8); twinkles(scr, 4, 60, cy - 12, 100, cy + 6, u, 4); }
+  { d: 1.8, draw(scr, u) { // the coast from the air, the camera running along it: the sand, the surf, the reef, the deep
+    const p = 18 + u * 5; country(scr, 'paradise', { at: [p, 3.5, 24], look: [p + 0.2, 3.5, 0], fov: 1.0 }, 4 + u);
+    slam(scr, say(8, 'c1'), 'script', 11, 80, 18, u, 0.5); placeCard(scr, 'paradise', u, 0.9, 1.8);
   } },
-  { d: 1.6, cut: 'whip', draw(scr, u) { // the pool from above
-    field(scr, 0, 0, SW - 1, SH - 1, (x, y) => ((x + y) % 12 < 1 ? 2.2 : 1.6)); field(scr, 24, 18, 136, 102, (x, y) => 2.6 + (Math.sin(x * 0.4 + u * 3) + Math.sin(y * 0.5 - u * 2 + x * 0.2) > 1.2 ? -1.4 : 0));
-    scr.rect(23, 17, 114, 1, W); scr.rect(23, 103, 114, 1, W); for (let i = 0; i < 5; i++) { scr.rect(4, 14 + i * 20, 14, 7, H); scr.rect(4, 14 + i * 20, 14, 1, W); }
-    const fx = 50 + Math.sin(u) * 30, fy = 60 + Math.cos(u * 0.7) * 20; scr.disc(Math.round(fx), Math.round(fy), 7, W); scr.disc(Math.round(fx), Math.round(fy), 3, 1); for (let a = 0; a < 4; a++) scr.rect(Math.round(fx + Math.cos(a * 1.57 + 0.78) * 5), Math.round(fy + Math.sin(a * 1.57 + 0.78) * 5), 2, 2, S);
-    scr.disc(142, 30, 12, E); for (let a = 0; a < 8; a++) scr.line(142, 30, 142 + Math.cos(a * 0.78) * 12, 30 + Math.sin(a * 0.78) * 12, H, 1);
+  { d: 1.6, cut: 'whip', draw(scr, u) { // down on the beach: the waves rolling in, the sun coming up over the sea
+    const p = 40 + u * 0.8; country(scr, 'paradise', { at: [p, 2.2, 0.4], toward: (FCM?.landmarks('paradise').sunA ?? 0) + 0.35, lift: 0.3, fov: 1.05 }, 10 + u); letterbox(scr, 10);
   } },
-  { d: 1.6, cut: 'flash', draw(scr, u) { sport(scr, u < 0.8 ? 'globall' : 'dribblehoops', u); glow(scr, 0, 0, SW - 1, SH - 1, () => 0.6); lowerThird(scr, say(8, 'c2'), u, 0.1, 1.6, 86); if (Math.abs(u - 0.8) < 0.06) glow(scr, 0, 0, SW - 1, SH - 1, () => -3); } },
-  { d: 1.6, cut: 'zoom', draw(scr, u) { // the tables: a wheel going round, dice in the air
-    sweep(scr, 80, 60, 2, 4.6); const turn = u * 5, cx = 64, cy = 62;
-    for (let r = 40; r >= 0; r--) for (let a = 0; a < 90; a++) { const th = (a / 90) * Math.PI * 2 + turn; if (r < 14) { scr.set(Math.round(cx + Math.cos(th) * r), Math.round(cy + Math.sin(th) * r * 0.55), r < 4 ? W : M); continue; } scr.set(Math.round(cx + Math.cos(th) * r), Math.round(cy + Math.sin(th) * r * 0.55), r > 36 ? S : (a % 6) < 3 ? K : r > 30 ? H : E); }
-    const bth = -turn * 1.6; scr.disc(Math.round(cx + Math.cos(bth) * 33), Math.round(cy + Math.sin(bth) * 18), 2, W);
-    shoot(scr, [0, 1].map((i) => die(i ? 'd20' : 'd6', 'plastic', [3 + i * 1.6, 2.5 + Math.sin(u * 4 + i) * 1.2, 1], rotM(u * 5 + i, u * 3, u * 4), 0.6, i)), film({ at: [0, 2, 10], look: [0, 1, 0], fov: 1 }), u);
-    slam(scr, say(8, 'c3'), 'comic', 14, 124, 24, u, 0.3);
+  { d: 1.9, cut: 'flash', draw(scr, u) { // Neon's streets in depth, the tram running through them, the camera running with it
+    const sec = 22 + u, L = FCM?.landmarks('neon'), tp = L?.tramP ? L.tramP(sec) : 0, out = L?.tramOut ?? 6.5;
+    country(scr, 'neon', { at: [tp - 6.5 + u * 0.4, out - 2.2, 0.75], look: [tp - 1.2, out + 0.6, 0.55], fov: 1.1 }, sec);
+    placeCard(scr, 'neon', u, 0.4, 1.9);
   } },
-  { d: 1.4, cut: 'slide', draw(scr, u) { // the trip planned: ticked off, booked
-    field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 2.6 + ((x + y) % 7 === 0 ? 0.6 : 0)); scr.rect(28, 10, 104, 100, K); scr.rect(30, 12, 100, 96, W); scr.rect(30, 12, 100, 12, H);
-    words(scr, up(t('title.hotel')), 'display', 4, 80, 15, { c: K, shadow: false, outline: false });
-    ['c5', 'c6', 'c7', 'c8'].forEach((c, i) => { const y = 32 + i * 16; scr.rect(38, y, 9, 9, K); scr.rect(39, y + 1, 7, 7, W); if (u > 0.15 + i * 0.2) { scr.line(39, y + 4, 42, y + 7, K, 2); scr.line(42, y + 7, 47, y - 1, K, 2); } words(scr, up(say(8, c)), 'display', 6, 52, y + 1, { left: true, c: S, shadow: false, outline: false }); });
-    if (u > 0.95) { const k = backOut(span(u, 0.95, 1.15)); stamp(scr, fontPixels(say(8, 'c4'), 'comic', 14, E), 98, 84, { centre: true, scale: 2.2 - 1.2 * k, shadow: 1 }); shake(scr, u, 0.95, 0.2, 2); }
+  { d: 1.5, cut: 'fade', draw(scr, u) { // the pines by the lake, looking across the water
+    const L = FCM?.landmarks('lakeside'), lk = L?.lake;
+    if (lk) { const a = 0.6 + u * 0.12, r = lk[2]; country(scr, 'lakeside', { world: true, at: [lk[0] + Math.cos(a) * (r + 1.2), 0.75, lk[1] + Math.sin(a) * (r + 1.2)], look: [lk[0] - Math.cos(a + 0.3) * r, 0.9, lk[1] - Math.sin(a + 0.3) * r], fov: 1.1 }, 6 + u); }
+    else country(scr, 'lakeside', { at: [10 + u, -4, 1.4], look: [20, -9, 0.5], fov: 1.1 }, 6 + u);
+    placeCard(scr, 'lakeside', u, 0.3, 1.5);
+  } },
+  { d: 1.6, cut: 'whip', draw(scr, u) { // the desert at sundown: out in the sand, the mesas against the low sun
+    country(scr, 'canyon', { at: [12 + u * 0.6, 12, 0.9], toward: (FCM?.landmarks('canyon').sunA ?? 0) + 0.25 - u * 0.1, lift: 1.4, fov: 1.05 }, 8 + u, 0.97); letterbox(scr, 10); placeCard(scr, 'canyon', u, 0.3, 1.6);
+  } },
+  { d: 1.6, cut: 'fade', draw(scr, u) { // the bay: the sun going down into the sea, and the night coming on over the city
+    country(scr, 'sunset', { at: [10 + u * 0.5, 2.2, 0.7], toward: (FCM?.landmarks('sunset').sunA ?? 0) + 0.9 - u * 0.35, lift: 0.7, fov: 1.15 }, 14 + u, Math.min(1, 0.05 + u * 0.62));
+    placeCard(scr, 'sunset', u, 0.2, 1.2); slam(scr, say(8, 'c4'), 'comic', 14, 80, 30, u, 1.05); shake(scr, u, 1.05, 0.2, 2);
   } },
   { d: 2.0, cut: 'flash', draw(scr, u) { endCard(scr, 8, u, 2, 'rays'); } },
 ]);

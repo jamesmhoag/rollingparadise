@@ -29,7 +29,7 @@ to 160×120 and read in its six tones, dithered. Until a body is made its shot s
 | 5 | Coat Check | the coats going round; the claim ticket; the bell; handed back; the rail |
 | 6 | Gift Shop | down the jacket rack (every jacket's colour and price); the wallet wall; a jacket turning; a wallet opening; the exit |
 | 7 | Dodgy Corner | rain on the corner; a torch finding what was dropped; a closer look; snapped |
-| 8 | Royal Paradise | the sea at sunrise; up the tower; the pool; the games; the tables; the trip ticked off and booked |
+| 8 | Royal Paradise | the getaway, on FastCar's country with no road in it (`landscape` in `js/ui/channels/fastcar.js`): the Paradise coast from the air; down on the beach at sunrise; Neon's streets in depth with the tram running through them; the pines by Lakeside's lake; the Canyon desert at sundown; the Sunset bay going into night, booked |
 | 9 | Penthouse Suite | the lift going up; the doors on the skyline; a toast; the key; fireworks |
 | 10 | Sports Book | a coin turning over; gold raining and stacking over Globall; cut to Kickball, DribbleHoops and Prize Packing; towers of coins; the board |
 | 11 | Paradise Casino | the whole House cut to a beat (roll, stack, sip, rip, bet, win), then the sign |
