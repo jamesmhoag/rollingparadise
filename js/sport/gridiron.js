@@ -72,7 +72,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const left = () => quarterSecs(q) - t, half = () => (q <= 2 ? 1 : q <= 4 ? 2 : 3), lead = (k) => score[k] - score[1 - k];
   const late = (k, secs) => (q === 4 || q === 2) && left() <= secs;
   const push = (act, o = {}) => { const e = { act, q, t, dt: 0, rt: 0, off, down, togo, yl, w, ...o }; ev.push(e); return e; };
-  const fin = (e) => { if (e.q === q && !e.dt) e.dt = Math.max(0, Math.round((t - e.t) * 10) / 10); e.score = score.slice(); e.tos = tos.slice(); e.spot = yl; e.next = off; e.nw = w; e.down1 = down; e.togo1 = togo; return e; };
+  const fin = (e) => { if (e.q === q && !e.dt) e.dt = Math.max(0, Math.floor((t - e.t) * 10 + 1e-9) / 10); e.score = score.slice(); e.tos = tos.slice(); e.spot = yl; e.next = off; e.nw = w; e.down1 = down; e.togo1 = togo; return e; };
   const points = (k, n) => { score[k] += n; lines[k][q - 1] = (lines[k][q - 1] || 0) + n; lastScore = k; };
   const tire = (k, idx, amt) => { for (const i of idx) wind[k][i] = Math.max(0.35, wind[k][i] - amt / (0.6 + 0.8 * pl(k, i).stam)); };
   const rest = (amt) => { for (const k of [0, 1]) wind[k] = wind[k].map((x) => Math.min(1, x + amt)); };

@@ -127,22 +127,22 @@ animals), a way of playing, a squad, and a record from before the House started 
 
 ## Stage 23 — The play, played: matchups
 
-Every snap is played out on the field, not drawn: twenty-two players, each with a job, moving every tenth of a second,
-and every meeting of them settled by a **matchup**. There is one kind of matchup, not one for the line, one for the
-backfield and one for the secondary: whoever meets, and however many of them, it is resolved the same way, and what
-makes it different is the context: which of the ten matchup types each man brings to it, how many are on each side,
-where on the field it is and what a win means there. The yards, the sacks, the picks and the tackles are what the
-matchups make, and the picture shows the players where the play put them (`js/sport/gridsim.js`).
+Every snap is played out on the field, not drawn: twenty-two players, each with a job, each moving fluidly as his own
+numbers let him, and every meeting of them settled by a **matchup**. There is one kind of matchup, not one for the
+line, one for the backfield and one for the secondary: whoever meets, and however many of them, it is resolved the same
+way, and what makes it different is the context: which of the ten matchup types each man brings to it, how many are on
+each side, where on the field it is and what getting past means there. The yards, the sacks, the picks and the tackles
+are what the matchups make, and the picture shows the players where the play put them (`js/sport/gridsim.js`).
 
-### The matchup
+### The four, moving and meeting
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| GM-1 | **Four moves**: **power**, **speed**, **agility** and **technique**; every player has a number for each. And every player has a number in each of the ten **matchup types**: the offence's **ball carrying**, **passing**, **route running**, **pass protection** and **run blocking**; the defence's **tackling**, **pass rushing**, **route covering**, **pushing the pocket** and **getting off blocks**. A type is made of his numbers and how much his position trains it, so **the offence is better at the offence's types and the defence at the defence's**, and anyone can be in any of them (a lineman carrying a fumble, a corner blocking on a return, a kicker tackling, badly). In a matchup a man's number for a move is the move's number times his number in the type he brings to it. | Auto |
-| GM-2 | **A step** is played as Prize Packing's shoot is (Stage 2): the **aggressors pick a move** and the **readers guess** it at once. Each picks by their own numbers (a man with no power seldom tries power; a reader guesses toward what the aggressor is good at, his technique sharpening the guess). **Read wrong**: the move goes through **only if the aggressors' number in it beats the readers'** (by a roll weighted to the gap): a step won; else nothing gained. **Read right**: the readers **hold** (the step is lost to the aggressors), or, one on one, now and then **reverse**: break out through the **opposite** move (power and agility, speed and technique are opposites) and win it outright. The size of a win follows the gap in the numbers. | Auto |
-| GM-3 | **Steps to win** come from the context (tuner): what the matchup is about and where it is. A rusher needs as many as the yards between him and the passer's spot (a deep drop gives the protection longer); a run block, a block downfield, a tackle (one, and a second if he is **wrapped up**), a route's release and break, the catch point each their own. **Each man more on the readers' side is a step more** for the aggressors, each man more on theirs a step fewer. A matchup that runs out of steps with neither winning is a **stalemate** (a block held; a route covered). Each step takes about half a second, so it can be seen. | Auto |
+| GM-1 | **Power, speed, agility and technique**, every player's own. **Speed** is how fast he goes in a line and how quickly he gets up to it: run one way long enough and it is all speed. **Agility** is how quickly he changes direction: cutting, shuffling across, turning with a man; a quick man turns at once, a slow one swings round wide, and a quick man makes one who cannot turn with him miss before they ever meet. **Power** is how much ground he holds. **Technique** is the little things: it lifts his power, speed and agility toward what a better man would show, so good technique makes up for what the body lacks. And every player has a number in each of the ten **matchup types**: the offence's **ball carrying**, **passing**, **route running**, **pass protection** and **run blocking**; the defence's **tackling**, **pass rushing**, **route covering**, **pushing the pocket** and **getting off blocks** (made of his numbers and how much his position trains each; the offence is better at its own, the defence at its; anyone can be in any). In a matchup a man's number for a move is the move's number times his number in the type he brings to it. | Auto |
+| GM-2 | **A shoot** is played as Prize Packing's is (Stage 2): the **aggressors pick a move** and the **readers guess** it at once. Each picks by their own numbers (a man with no power seldom tries power; a reader guesses toward what the aggressor is good at, his technique sharpening the guess). **Read wrong**: the move goes through **only if the aggressors' number in it beats the readers'** (by a roll weighted to the gap); else it is lost. **Read right**: the readers **hold** it, or, one on one, now and then **reverse** it through the **opposite** move: technique is answered by speed and speed by technique, power by agility and agility by power. | Auto |
+| GM-3 | **What a shoot is worth is ground**, by the numbers in the move, not a count of shoots to win. In a contact (a block, a rush, a tackle, the rush on the passer) one man wants past and the others hold him. **Won with power**, he drives them (the pile, the pocket, the line moves); **with speed**, he gets along past them; **with agility**, he gets beside them; **with technique**, some of each. The loser gives up less of it by his own numbers: by **power** against power (a strong man loses little ground, or none, when he loses a shoot), by **speed** against speed (he keeps up), by **agility** against agility (he mirrors). A holder who reads the move squares up again. A man **past** the one holding him, along or beside, is free. A won route is **separation**, and a cover left behind closes it again by how much quicker he is, so the quicker man is on the next shoot sooner. | Auto |
 | GM-4 | **Who is the aggressor**, by the situation: on a **run** the blockers; on a **pass** the rushers against the protection; a **receiver** against his cover; **the tacklers** against the ball carrier; the **rushers** against the quarterback; the **defender at the catch point** against the receiver; on a **return** the same as a run. | Auto |
-| GM-5 | **Numbers**: a matchup can be one on one, two on one, or more (a double team, a gang tackle, two rushers on the quarterback). A man joins a matchup going on near him on the side his job puts him (a blocker helping, a pursuer arriving at a wrapped-up runner, a second rusher getting home) and leaves it when his job moves on (the second man of a combo block climbing to a backer). Each step everyone picks or reads: a side's number in the move is its best man's and a part of each other's. **The one against the many**: if all of the many took the same move and the one took its opposite, he goes through them all, a star for a play. | Auto · Report |
+| GM-5 | **Numbers**: a matchup can be one on one, two on one, or more (a double team, a gang tackle, two rushers on the quarterback). A man joins a matchup going on near him on the side his job puts him (a blocker helping, a pursuer arriving at a wrapped-up runner, a second rusher getting home) and leaves it when his job moves on (the second man of a combo block climbing to a backer). Each shoot everyone picks or reads: a side's number in the move is its best man's and a part of each other's, and two men hold more ground than one. **The one against the many**: if all of the many took the same move and the one took its opposite, he goes through them. | Auto · Report |
 
 ### Who meets whom
 
@@ -157,7 +157,7 @@ matchups make, and the picture shows the players where the play put them (`js/sp
 | ID | Requirement | Check |
 | --- | --- | --- |
 | GM-9 | **The runner** follows his play's path to its hole, reads his blocks (the side with fewer free defenders ahead, a cutback when the play side fills), and goes downfield. Anyone can carry it: backs, receivers, tight ends, the quarterback, a lineman who picks up a fumble, a kicker; each with his own numbers. | Auto |
-| GM-10 | **The tackle** is the tackler's move: a **big hit** (power: a loss, the ball knocked loose sometimes), a **diving tackle** (speed: at his legs), a **strip** (agility: the ball punched out) or a **sure tackle** (technique: wrapped up). The runner reads it with a **stiff arm** (power), a **sprint** (speed), a **spin** (agility) or a **cut** (technique). Read right, he is through (a reversal leaves the tackler on the grass); read wrong and the tackle is good, the runner is down (a big hit drives him back; a strip that wins can be a **fumble**); if the tackler's number fell short, the runner is **wrapped up** and plays a second step: win it and he breaks free for more, lose it and he gets nothing more and is driven back. | Auto · Report |
+| GM-10 | **The tackle** is the tacklers' move: a **big hit** (power: he is driven back, the ball knocked loose sometimes), a **diving tackle** (speed: at his legs), a **strip** (agility: the ball punched out) or a **sure tackle** (technique: wrapped up). The runner reads it with a **stiff arm** (power), a **sprint** (speed), a **spin** (agility) or a **cut** (technique). A tackle that wins puts him down, falling forward by his power against theirs; read right, he can turn it round and go through, the tackler left on the grass or turning; in between he is **wrapped up and still going**, the pile moving by power, a shoot at a time, while more tacklers join. **A run** mostly gains **3 to 5 yards**; under that is a bad one, over 10 a big one. | Auto · Report |
 | GM-11 | **A loose ball** bounces; the nearest of each side go for it, and if two arrive together a scramble (power and agility) decides it. The side that comes up with it runs with it. | Auto |
 
 ### The pass
@@ -246,18 +246,21 @@ action fake pulls the backers up as a run for a moment.
     and DribbleHoops' breaks were left as their own requirements have them (KB-20: one at each change of sides; DribbleHoops'
     timeouts and quarters), short and frequent. Say if they should move onto it (whole breaks, spaced) too.
 
-13. **The matchup types** (GM-1): each player's ten are made from his numbers (ball carrying from agility, speed,
+13. **Moving and ground** (GM-1, GM-3): top speed in a line runs from about 4.6 to 9.2 yards a second by speed;
+    getting up to it by speed, turning by agility; technique lifts the three by up to a third of what they lack. A
+    shoot's ground is under a yard; a man is free about a yard past or two beside. All in the tuner.
+14. **The matchup types** (GM-1): each player's ten are made from his numbers (ball carrying from agility, speed,
     strength and hands; pass protection from blocking, strength and technique; pushing the pocket from rush and
     strength; getting off blocks from rush, strength and technique; and so on) times how much his position trains that
     type (a lineman is fully trained in blocking, a little in carrying; a corner fully in covering, somewhat in
     blocking). An inside rusher (a tackle) rushes with pushing the pocket, an end with pass rushing. Say if a type
     should come from other numbers, or if players should carry their ten as numbers of their own.
-14. **Who joins a matchup** (GM-5): blockers on a run double the man in front of the spare one and the second comes off
+15. **Who joins a matchup** (GM-5): blockers on a run double the man in front of the spare one and the second comes off
     to the second level after half a second; a free protector helps the nearest single block; a second and third
     tackler join a wrapped-up runner; a second rusher joins the one on the quarterback. Coverage does not double a
     receiver yet (a second defender plays the ball when it arrives instead).
-15. **What the engine costs**: a game now takes about a tenth of a second to play out (every snap moves twenty-two men
-    each tenth of a second), against a few milliseconds before. The league's games and the odds' sampling use it as
+16. **What the engine costs**: a game now takes about a tenth of a second to play out (every snap moves all twenty-two men through it
+    and plays out every meeting), against a few milliseconds before. The league's games and the odds' sampling use it as
     well; say if that is ever felt as a pause.
 
 ## As built: the numbers the report shows

@@ -709,44 +709,49 @@ export const TUNING = {
     d_prevent: 1, // … prevent
     pickSharp: 3, // GM-1 how hard a player leans to his best move (1: a little, 4: nearly always it)
     readSharp: 0.6, // GM-2 how well technique reads the move coming (times his technique)
-    reverse: 0.18, // GM-2 a right read turns it round (times the reader's number in the opposite move over the move's)
+    reverse: 0.13, // GM-2 a right read turns it round (times the reader's number in the opposite move over the move's)
     breakTackle: 0.35, // … a runner reading the tackle right makes him miss (in place of the line above)
     sideline: 0.5, // … less by the sideline (times)
-    fallOn: 1.4, // yards a tackled runner falls forward, times
     pushOut: 2, // a tackle this near the sideline drives him out of bounds (yards)
+    tecLift: 0.35, // GM-1 technique lifts a man's power, speed and agility toward what a better man would show (by this much, at technique 1)
+    vBase: 4.6, // GM-1 top speed in a line, yards a second: this, …
+    vSpd: 4.6, // … and this more at speed 1
+    accLin: 7, // GM-1 getting up to speed (and pulling up) in a line, yards a second each second, by speed
+    accTurn: 12, // GM-1 turning, cutting and shuffling across, yards a second each second, by agility
+    gPow: 0.8, // GM-3 ground a power win drives (yards, at power 1)
+    gSpd: 1, // GM-3 ground a speed win gets past him (yards, at speed 1)
+    gAgi: 0.9, // GM-3 ground an agility win gets beside him (yards, at agility 1)
+    powHold: 0.7, // GM-3 a loser keeps this part of the ground by his power (at power 1)
+    spdHold: 0.6, // … by his speed, against speed (he keeps up)
+    agiHold: 0.6, // … by his agility, against agility (he mirrors)
+    square: 0.35, // GM-3 a holder who reads the move squares up again: this much of the ground taken back (yards along, and the part of it beside)
+    pastAlong: 0.8, // GM-3 a man this far past the one holding him is free (yards)
+    pastSide: 1.8, // … or this far beside him (yards)
+    routeSep: 3, // GM-14 a route's won ground is this much separation, times
+    recover: 1.2, // GM-14 a cover behind closes the gap (yards a second, by how much quicker he is)
+    avoid: 0.25, // GM-1 a quicker man makes one who cannot turn with him miss before they meet (by the gap in agility)
     contest: 2.2, // GM-2 a wrong read: how much the gap in their numbers decides it
     crowdShare: 0.35, // GM-5 the others on a side of a matchup add this part of their number to its best man's
-    crowdSteps: 1, // GM-3 the steps a matchup needs, more for each man the readers have over the aggressors (fewer the other way)
-    stepYds: 0.6, // GM-3 a pass rusher needs a step for each of these yards between him and the passer's spot
-    extraSteps: 1, // GM-3 steps past the need before a matchup is a stand-off
-    stepsLine: 2, // GM-3 steps a run block needs
-    stepsClimb: 2, // … a block at the second level, or a receiver's
-    stepsTackle: 1, // … a tackle (and one more if he is wrapped up)
-    stepsRoute: 1, // … a route's release or break
-    stepsSack: 1, // … a rusher on the quarterback
-    stepsBall: 1, // … the play on the ball at the catch
-    accel: 13, // how quickly a player gets up to speed and turns (yards a second, each second)
     carrySpeed: 0.96, // a ball carrier's speed, times his own (the ball in his arm)
     reach: 1.1, // GM-10 how close a tackler comes before the tackle is a matchup (yards)
     diveReach: 2.2, // … a dive from further off (yards)
     diveTry: 0.3, // … a tackler a step short dives (each tenth of a second)
-    fitLB: 0.4, // GM-15 seconds after the handoff the linebackers read the run before they fit it
-    fitS: 0.1, // … the safeties come down
+    fitLB: 0.6, // GM-15 seconds after the handoff the linebackers read the run before they fit it
+    fitS: 0.4, // … the safeties come down
     fitCB: 0.4, // … the corners leave their men
     comboOff: 0.5, // GM-5 a double team's second blocker comes off it to the second level after (seconds)
     paBite: 1.2, // GM-16 seconds the backers play a play-action fake as a run
     screenOff: 0.9, // GM-16 a screen's line lets the rush go and leaks out after (seconds)
     checkOut: 0.9, // GM-12 a back checking for the blitz goes out to his route after (seconds)
     routeReach: 8, // GM-14 a cover this near a receiver plays his route's steps (yards)
-    routeWin: 1.2, // … a won step puts him this far behind (yards, and more by the margin)
     openTrail: 1, // GM-13 a man-covered receiver is open his man this far behind
     openNear: 1.8, // … and nobody nearer than (yards)
     holdOn: 2.2, // GM-13 after his reads, seconds a quarterback hangs on before he throws it away
     qbRun: 0.25, // … he runs when there is room
     scrambleBack: 3, // … receivers come back toward him (yards)
-    acc: 0.88, // a throw is on target
+    acc: 0.9, // a throw is on target
     accSkill: 0.6, // … more for the better passer
-    accFall: 0.025, // … less each yard past 12
+    accFall: 0.02, // … less each yard past 12
     hurry: 0.25, // … less hurried
     tip: 0.04, // GM-13 a rusher in front of the passer, in his block, tips the throw
     tipPick: 0.18, // … and it comes down to him
