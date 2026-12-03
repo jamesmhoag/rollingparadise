@@ -368,3 +368,7 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   a neck goes, so a player running one way looks across at the ball the other.
   Since: the horses' manes blown back at the gallop and flicking a beat after the stride, and the tail let down with
   the speed as a runner pulls up and walks off after the wire rather than dropped at once.
+- **Officials move with the play** (EX-1), Globall's field cameras: the referee on the diagonal, about twelve metres off
+  the ball and a beat behind it (where it was over the last second), running when the play moves and stood watching it
+  when it settles; an assistant along each touchline keeping level with the ball in their own half. Black kit, eyes on
+  the ball. (The broadcast camera's referee was already there.)

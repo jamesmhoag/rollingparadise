@@ -918,6 +918,7 @@ function fieldCam(scr, b, k, sec, sd, ctx, shot) {
   { const x = bw[0] + (b.ball && b.ball[2] > b.ball[0] ? -7 : 7), z = clamp(bp[1] + 0.18, 0.05, 0.95) * PW, s = onScreen(c, [x, 0, z]); // (the referee, as on the stadium camera)
     if (s) list.add(s[2], () => stood(scr, c, x, z, [bw[0] - x, bw[1] - z], UNIT, b.ref === 'whistle' || b.ref === 'point' ? F.whistle : F[HL_RUN[Math.floor(sec * 13) % 8]], REF, { animal: sd.ref })); }
   edges(scr, c, list, bw, sec, sd);
+  officials(scr, c, list, b, k, sec, ctx);
   list.ball([bw[0], bp[2] * 0.44 + 0.12, bw[1]], 0.17, (x, y, r) => ball(scr, x, y, r)); list.flush();
   for (const gg of [0, 100]) if (behind(gg)) goal3(scr, c, gg);
 }
@@ -926,6 +927,23 @@ function fieldCam(scr, b, k, sec, sd, ctx, shot) {
 // along the front of the stands, hi-vis, their backs to the play, facing the crowd. Where each one is and who they are
 // from the ground's seed (HOUSE), the same all match.
 const EDGE_ANIMALS = ['owl', 'hog', 'fox', 'yak', 'emu', 'cod', 'bat', 'ant'];
+// EX-1 the officials, moving with the play: the referee on the diagonal, about twelve metres off the ball and a beat
+// behind it (where the ball was a moment ago, weighted to the past), running when the play moves and stood watching it
+// when it settles; an assistant on each touchline, each keeping level with the ball in their own half. Black kit,
+// eyes on the ball.
+const OFFICIAL = { skin: H, sleeve: K, suit: K, thigh: K, legs: K, shoes: K };
+function officials(scr, c, list, b, k, sec, ctx) {
+  if (!b.ball) return;
+  const per = Math.max(0.5, b.dur || 2), ballW = (kk) => { const p = ballAt(b, clamp(kk, 0, 1), ctx); return [p[0] * 1.05, p[1] * PW]; };
+  // (where the referee is at kk: the diagonal spot off the ball, from where the ball was over the last second)
+  const refAt = (kk) => { let x = 0, z = 0, w = 0; for (let i = 0; i < 6; i++) { const q = ballW(kk - (i * 0.2) / per), wt = 1 + i * 0.4; x += q[0] * wt; z += q[1] * wt; w += wt; } x /= w; z /= w; return [clamp(x - 9 * Math.sign(x - PL / 2 || 1), 4, PL - 4), clamp(z + (z < PW / 2 ? 11 : -11), 3, PW - 3)]; };
+  const r0 = refAt(k), r1 = refAt(k - 0.1 / per), v = Math.hypot(r0[0] - r1[0], r0[1] - r1[1]) / 0.1, bw = ballW(k);
+  const put = (x, z, heading, P, n) => { if (Math.hypot(x - c.at[0], z - c.at[2]) < 10) return; const s = onScreen(c, [x, 0, z]); if (s) list.add(s[2], () => stood(scr, c, x, z, heading, UNIT, P, OFFICIAL, { animal: n ? 'owl' : 'hog', lookAt: bw })); };
+  put(r0[0], r0[1], v > 1.5 ? [r0[0] - r1[0], r0[1] - r1[1]] : [bw[0] - r0[0], bw[1] - r0[1]], v > 1.5 ? verbPose('run1', sec * Math.min(1.4, v / 4), 31) : F.stand, 0);
+  for (const [side, z] of [[1, -1.2], [0, PW + 1.2]]) { // (the assistants: one each half, along a touchline)
+    const ax = (kk) => clamp(ballW(kk)[0], side ? PL / 2 : 2, side ? PL - 2 : PL / 2), a0 = ax(k), av = Math.abs(a0 - ax(k - 0.1 / per)) / 0.1;
+    put(a0, z, av > 1.2 ? [Math.sign(a0 - ax(k - 0.1 / per)) || 1, 0] : [bw[0] - a0, bw[1] - z], av > 1.2 ? verbPose('run1', sec, 40 + side) : F.stand, 1 + side); }
+}
 const PRESS = { skin: H, sleeve: K, suit: S, thigh: K, legs: K, shoes: K }, KIDS = { skin: H, sleeve: M, suit: M, thigh: K, legs: H, shoes: K }, VIS = { skin: H, sleeve: W, suit: W, thigh: K, legs: K, shoes: K };
 function edges(scr, c, list, bw, sec, sd) {
   const seed = Math.round(HOUSE.seed * 10) + 7, who = (n) => EDGE_ANIMALS[Math.floor(hash(seed + n * 13) * EDGE_ANIMALS.length)];
