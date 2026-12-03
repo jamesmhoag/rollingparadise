@@ -110,7 +110,11 @@ function pregameOf(ev) {
   const recent = team(0) ? [0, 1].map((i) => leagueRec(ev.sport, (ev.key * 2654435761 + i * 97) >>> 0, null, ev.field[i].club ?? ev.field[i].team) || null) : [];
   // the warm-up on the field (PG-3) is each side's walk-out from its last game (WV-6: never this game's own picture,
   // which is live and not seen until it is over)
-  return pregameShow({ sport: ev.sport, names, lines, rows, keys, recent, seed: ev.key * 7919 + 1 });
+  // (each side's star for the studio's screens: its key player this season, or before a season has any, its
+  // playmaker or striker by position)
+  const STAR = ['ST', 'FW', 'CF', 'QB', 'PG', 'SF', 'R', 'K'], stars = [0, 1].map((i) => { const tm = team(i); if (!tm) return null; const k = keys.find((x) => x.side === i && x.animal); if (k) return k;
+    const sq = tm.squad || [], pl = STAR.map((pos) => sq.find((x) => x.pos === pos)).find(Boolean) || sq.at(-1); return pl ? { side: i, name: pl.name, num: pl.num, animal: pl.animal, kit: tm.kit } : null; });
+  return pregameShow({ sport: ev.sport, names, lines, rows, keys, stars, recent, seed: ev.key * 7919 + 1 });
 }
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);

@@ -371,18 +371,14 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
       if (k >= 0) { introCard(scr, who, k, (s - intro - k * each - 0.5) / 0.35); return bug(scr, sec); } // (each runner close up with its card: no bar)
       bar(scr, title, up(goingOf(who)), up(t('tv.br.parade')), sec); orderRow(scr, who, all); return bug(scr, sec);
     }
-    if (seg.kind === 'jog' && !replay) { // ED-1 before the off: the field cantering away, cut with the stand and the tote board
-      const sh = shotIn(stopPlan(seg.dur, JOG_BANK, Math.round(seg.t * 10)), s), G = geo();
-      if (sh.name === 'stands') { const x = G.hw * 0.4 - sh.k * 3, c = camera(C(-G.hw * 0.7 + sh.k * 2, 7, -(G.far - 6)), C(G.hw * 0.6, 3.5, -(G.far + 5)), 0.85, SW, PIC_H);
-        scene(scr, c, who, [], sec, { hype: 0.45, board: favs }); bar(scr, title, up(furlongsOf(who)), up(t('tv.br.jog')), sec); orderRow(scr, who, all); return bug(scr, sec); }
-      if (sh.name === 'board') { const bx = G.hw * 0.25, c = camera(C(bx - 9, 2.2, -(G.R * 0.8 + 30)), C(bx, 4.2, -(G.R * 0.8)), 0.8, SW, PIC_H);
-        scene(scr, c, who, [], sec, { hype: 0.4, board: favs }); bar(scr, title, up(furlongsOf(who)), up(t('tv.br.jog')), sec); orderRow(scr, who, all); return bug(scr, sec); }
-    }
     if (seg.kind === 'jog') {
-      // they turn and canter away, back up the stretch toward the gate: the picture stays put and they leave it
+      // they turn and canter away, back up the stretch toward the gate: the picture stays put and they leave it; ED-1
+      // cut with the grandstand down the stretch and the tote board (not when the race is shown again)
+      const sh = replay ? { name: 'jog' } : shotIn(stopPlan(seg.dur, JOG_BANK, Math.round(seg.t * 10)), s), G = geo(), bx = G.hw * 0.25;
       const end = (frame(show, seg.t - 1e-3).seg.dur), xs = who.runners.map((_, i) => { const at = paradeAt(i, end), p = at.p - Math.max(0, s - 0.6) * 3.6 - Math.min(s, 0.6) * 0.4; return { i, p, lat: 3 + (i % 2) * 0.8, gait: s < 0.6 ? 'walk' : 'pull', v: 2.6, fwd: fwdOf(p, 3).map((v) => -v) }; });
-      const G = geo(), look = paradeAt(0, end).p - 2, c = camera(C(CO.at(look, 3).x + 1, 6, -(G.far + 10)), wp(look, 3, 0.5), 0.75, SW, PIC_H);
-      scene(scr, c, who, xs, sec, { hype: 0.4, board: favs });
+      const look = paradeAt(0, end).p - 2, c = sh.name === 'stands' ? camera(C(-G.hw * 0.7 + sh.k * 2, 7, -(G.far - 6)), C(G.hw * 0.6, 3.5, -(G.far + 5)), 0.85, SW, PIC_H)
+        : sh.name === 'board' ? camera(C(bx - 9, 2.2, -(G.R * 0.8 + 30)), C(bx, 4.2, -(G.R * 0.8)), 0.8, SW, PIC_H) : camera(C(CO.at(look, 3).x + 1, 6, -(G.far + 10)), wp(look, 3, 0.5), 0.75, SW, PIC_H);
+      scene(scr, c, who, sh.name === 'jog' ? xs : [], sec, { hype: 0.4, board: favs });
       bar(scr, title, up(furlongsOf(who)), up(t('tv.br.jog')), sec); orderRow(scr, who, all); return bug(scr, sec);
     }
     if (seg.kind === 'load') {

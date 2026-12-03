@@ -38,9 +38,9 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   const scr = screen(TV_W, TV_H); let threw = null; try { for (const g of show.segs.filter((x) => ['stats', 'mvp', 'desk'].includes(x.kind))) g.draw(scr, g.dur / 2, 3); } catch (e) { threw = e.message; }
   ok(!threw, `PO-4 the cards draw${threw ? ` (${threw})` : ''}`); }
 
-// DK-1, DK-2: the studio wall is a wall of screens, busy; the big screen can carry a picture small
+// DK-1, DK-2, SS-1, SS-4: the studio wall's few screens, calm but alive (the emblem's reflection shimmering); the big screen can carry a picture small
 { const a = screen(TV_W, TV_H), b = screen(TV_W, TV_H); studioWall(a, 1); studioWall(b, 2.3);
-  ok(a.px.some((v, i) => v !== b.px[i]), 'DK-1 something on the wall is always moving');
+  ok(a.px.some((v, i) => v !== b.px[i]), 'DK-1 SS-4 something on the wall is alive');
   const c = screen(TV_W, TV_H); ok(inset(c, (s) => s.rect(0, 0, TV_W, TV_H, 0), 0, 10, 10, 40, 30) && c.px[20 * TV_W + 20] === 0, 'DK-3 a picture of the game drawn small on the big screen'); }
 
 // ST-7: players' season stats add up over every game played (the league's and yours), and name a side's key players
