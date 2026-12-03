@@ -57,6 +57,17 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   const scr = screen(TV_W, TV_H); let threw = null; try { for (let s = 0; s < ch.pregame; s += 1.3) ch.draw(scr, s); } catch (e) { threw = e.message; }
   ok(!threw && ch.pregame > 30, `PG-3 PG-4 PG-5 the pregame runs its key players, last games and anthem (${Math.round(ch.pregame)}s)${threw ? ` ${threw}` : ''}`);
   delete globalThis.localStorage; }
+// WV-6: nothing of a live game is seen before it is over: the pregame's warm-up is the sides' last games, not this one
+// (the pregame draws the same whatever this game turns out to be), and the game joins no highlights until it is done
+{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const { legacyOf } = await import('../js/sport/highlights.js');
+  for (const sport of ['globall', 'kickball', 'dribblehoops']) { const { run, ev } = game(sport, 12), other = { ...ev, match: { ...ev.match, seed: (ev.match.seed ^ 0x2545f491) >>> 0 } };
+    const a = liveGame(ev, { name: sport }, run), b = liveGame(other, { name: sport }, run), sa = screen(TV_W, TV_H), sb = screen(TV_W, TV_H); let same = true;
+    for (let s = 0.3; s < Math.min(a.pregame, b.pregame) - 0.1; s += 1.7) { a.draw(sa, s); b.draw(sb, s); if (sa.px.some((v, i) => v !== sb.px[i])) { same = false; break; } }
+    ok(same && a.pregame === b.pregame, `WV-6 ${sport}: the pregame shows nothing of the game to come`);
+    for (let s = 0; s < a.total + 60; s += 2.3) a.draw(sa, s);
+    ok(!legacyOf(sport).some((e) => e.rec?.key === ev.key), `WV-6 ${sport}: a game not over joins no highlights`); }
+  delete globalThis.localStorage; }
 // ST-5, ST-6: the races' sheets: laps led, cautions, pit stops, fastest lap; the time, margins and quarters
 { for (const sport of ['fastcar', 'beast']) { const { run, ev } = game(sport, 4); R.resolveBets(run); const show = postShow(recOf(ev), [], 5), st = show.segs.find((x) => x.kind === 'stats');
     ok(!!st, `ST-5 ST-6 ${sport}: a stats sheet after the race`); } }

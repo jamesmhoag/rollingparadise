@@ -7,10 +7,10 @@ means `npm test` checks it (`tests/book.mjs`).
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| TK-1 | The odds board is always under each set, dim with nothing picked; a pick draws a ticket above it (a parlay's legs along the top, its price growing with each). | Game |
+| TK-1 | The odds board is on the big board only (BK-16), the focused game's, dim with nothing picked; a pick draws a ticket above it (a parlay's legs on its chain, its price growing with each). Nothing to bet with is under the sets on the wall. | Game |
 | TK-2 | One open ticket a sport; a plain ticket is one game, up to `book.maxBets` (3) bets; the wallet's fold holds `tickets` (2–6 by wallet, Gear maker). | Auto · Game |
-| TK-3 | Place: the stakes are paid and the ticket goes into the wallet's fold, listed along the top of every Book (*Starting*, *Live*, *Final: check it*). | Auto · Game |
-| TK-4 | Once a ticket is on, the board goes from under that set; the game's status and the ticket's stub stay. | Game |
+| TK-3 | Place: the stakes are paid and the ticket goes into the wallet's fold; on the big board it sits under its game's set (*Starting*, *Live*, *Final: check it*), and it comes out when the set is held up close (BK-17). | Auto · Game |
+| TK-4 | Once a ticket is on a game, the big board shows no more bets for it: its set and the ticket stay. | Game |
 | TK-5 | Nothing settles itself: a game finishes (watched, run out its length, or while you are at a table) and its ticket waits. *Check ticket*: a winner pays in, a loser is thrown out. | Auto · Game |
 | TK-6 | A ticket pays once. | Auto |
 | TK-7 | An unchecked ticket comes to the next floor (its games played out on the way) and is checked at any Book; left in the wallet when the run ends, it is lost. | Auto |

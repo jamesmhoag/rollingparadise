@@ -75,14 +75,14 @@ export function liveGame(ev, sp, run = null) {
   };
   const game = { ...ch, draw(scr, sec) { if (sec < ch.total + POST_AFTER || !ev.done) return drawGame(scr, sec); after().draw(scr, sec - ch.total - POST_AFTER); }, get post() { return post; } };
   // the pregame first (PG-1, PG-2): the desk and the tale of the tape, then the game's own opening
-  const pre = pregameOf(ev, ch); if (!pre) return game;
+  const pre = pregameOf(ev); if (!pre) return game;
   const P = pre.dur;
   return { ...game, total: ch.total + P, finale: ch.finale != null ? ch.finale + P : ch.finale, pregame: P, inner: game,
     draw(scr, sec) { if (sec < P) return pre.draw(scr, sec, sec); game.draw(scr, sec - P); }, get post() { return post; } };
 }
 // What the desk says before a game between two, read off the league as it stood when the ticket went on: the records,
 // home and road, form and streaks, and who the House favours. (A race's field is set up by its own show.)
-function pregameOf(ev, ch = null) {
+function pregameOf(ev) {
   if (!['globall', 'kickball', 'dribblehoops', 'packing'].includes(ev.sport) || ev.field.length !== 2) return null;
   const names = ev.field.map((x) => x.name), rec = ev.match?.records || [], forms = ev.match?.forms || [], streaks = ev.match?.streaks || [];
   const H = ev.field.findIndex((x) => x.home), ha = H >= 0 ? names.map((n) => homeAway(ev.sport, n)) : null;
@@ -102,12 +102,10 @@ function pregameOf(ev, ch = null) {
   // each side's key player this season, warming up (PG-3, DK-4), and the last game each side played (PG-4)
   const team = (i) => ev.sport === 'globall' ? CLUBS[ev.field[i].club] : ev.sport === 'kickball' ? TEAMS[ev.field[i].team] : ev.sport === 'dribblehoops' ? HOOPS[ev.field[i].team] : null;
   const keys = [0, 1].flatMap((i) => { const tm = team(i); if (!tm) return []; return keyPlayers(ev.sport, names[i], 1).map((k) => { const pl = [...(tm.squad || []), ...(tm.pen || [])].find((x) => x.name === k.name) || {}; return { side: i, name: k.name, num: k.num ?? pl.num, animal: pl.animal, kit: tm.kit, say: k.say }; }); });
-  const recent = team(0) ? [0, 1].map((i) => leagueRec(ev.sport, (ev.key * 2654435761 + i * 97) >>> 0, null, ev.field[i].club ?? ev.field[i].team)).filter(Boolean) : [];
-  // the warm-up on the field (PG-3): the game's own picture of the sides coming out (Globall's walk-out, Kickball's
-  // fielders running out, DribbleHoops' tip), looping, under the player's name
-  const warmB = ch?.show?.beats?.find((b) => b.scene === 'walk' || b.move === 'take' || b.kind === 'tip');
-  const field = warmB ? (scr, s) => ch.draw(scr, warmB.t + (s % Math.max(1, warmB.dur))) : null;
-  return pregameShow({ sport: ev.sport, names, lines, rows, keys, recent, field, seed: ev.key * 7919 + 1 });
+  const recent = team(0) ? [0, 1].map((i) => leagueRec(ev.sport, (ev.key * 2654435761 + i * 97) >>> 0, null, ev.field[i].club ?? ev.field[i].team) || null) : [];
+  // the warm-up on the field (PG-3) is each side's walk-out from its last game (WV-6: never this game's own picture,
+  // which is live and not seen until it is over)
+  return pregameShow({ sport: ev.sport, names, lines, rows, keys, recent, seed: ev.key * 7919 + 1 });
 }
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);

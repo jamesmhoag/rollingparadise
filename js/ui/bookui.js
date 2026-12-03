@@ -60,6 +60,12 @@ export function ticketEl(run, tk, o = {}) {
   tip(el, () => tx(tk.parlay ? 'book.tk.parlay.tip' : 'book.tk.plain.tip'));
   return el;
 }
+// The tickets you hold on a game, as they come out with its set held up close (BK-17); null for none. o: ticketEl's
+export function ticketsOn(run, key, o = {}) {
+  const tks = R.ticketsHeld(run).filter((x) => x.legs.some((l) => l.key === key)); if (!tks.length) return null;
+  const el = h('div', { class: 'tk-hand' }, ...tks.map((tk) => ticketEl(run, tk, o)));
+  el._sig = tks.map((tk) => `${tk.id}:${R.ticketReady(run, tk)}:${tk.legs.map((l) => R.eventOf(run, l.key)?.match?.on > Date.now()).join()}`).join(';'); return el;
+}
 // A ticket being drawn up above a game's board (TK-1): its bets so far, with their prices, and what Place puts on
 export function draftEl(run, legs, { parlay, stake, price, place, clear, why }) {
   const rows = legs.map((l) => { const ev = R.eventOf(run, l.key), pr = R.priceOf(ev.field[l.pick], l.market); return h('li', {}, h('span', { class: 'tk-bet', text: R.betName(ev, l) }), h('span', { class: 'tk-price num', text: pr.label }), !parlay ? h('b', { class: 'num', text: cents(l.stake) }) : null); });
@@ -90,12 +96,23 @@ export function parlayChain(run, legs) {
   return { el: h('div', { class: 'parlay-chain' }, ...links), marks };
 }
 // Hold a TV up close (WV-3): click it and it lifts toward you, filling three quarters of the window's height (kept 4:3);
-// click again, right-click or press Escape and it goes back to its place. It plays on through the lift.
+// click again, right-click or press Escape and it goes back to its place. It plays on through the lift. A set showing a
+// game you hold a ticket on comes up with the ticket out beside it, in your other hand (BK-17): ticketOf() → an element
+// for it (or null), drawn again while it is held, so Check comes up on it once the game is over.
 let held = null;
-export function liftable(set) {
-  const el = set.el; el.classList.add('liftable');
+export function liftable(set, ticketOf = null) {
+  const el = set.el; el.classList.add('liftable'); el._ticketOf = ticketOf;
   el.addEventListener('click', (e) => { if (e.target.closest('button, a')) return; e.stopPropagation(); if (held?.el === el) putBack(); else lift(el); });
   return set;
+}
+// the ticket held out beside the set: right of it where there is room, else over its lower corner
+function heldTicket(el, W, H) {
+  const make = el._ticketOf; if (!make) return null;
+  const hand = h('div', { class: 'held-ticket' }), vw = window.innerWidth, vh = window.innerHeight, right = (vw - W) / 2;
+  if (right >= 250) Object.assign(hand.style, { left: `${(vw + W) / 2 + 12}px`, top: `${(vh - H) / 2 + 24}px`, width: `${Math.min(300, right - 24)}px` });
+  else Object.assign(hand.style, { right: '12px', bottom: '12px', width: `${Math.min(300, vw - 24)}px` });
+  let sig = null; const draw = () => { const t = make(); const k = t?._sig ?? (t ? t.textContent : ''); if (k === sig) return; sig = k; hand.replaceChildren(...(t ? [t] : [])); hand.style.display = t ? '' : 'none'; };
+  draw(); document.body.append(hand); return { hand, draw };
 }
 function lift(el) {
   putBack();
@@ -108,15 +125,16 @@ function lift(el) {
   el.classList.add('held');
   void el.getBoundingClientRect(); // (laid out where it was, then off to the middle)
   setTimeout(() => Object.assign(el.style, { left: `${(vw - W) / 2}px`, top: `${(vh - H) / 2}px`, width: `${W}px` }), 16);
-  held = { el, place, veil, watch: setInterval(() => { if (held?.place === place && !place.isConnected) putBack(); }, 300) };
+  const tk = heldTicket(el, W, H);
+  held = { el, place, veil, tk, watch: setInterval(() => { if (held?.place === place && !place.isConnected) return putBack(); tk?.draw(); }, 300) };
 }
-export function putBack() {
-  if (!held) return false; const { el, place, veil, watch } = held; held = null; clearInterval(watch);
+export function putBack(now = false) {
+  if (!held) return false; const { el, place, veil, watch, tk } = held; held = null; clearInterval(watch); tk?.hand.remove();
   const r = place.isConnected ? place.getBoundingClientRect() : null;
   if (r) Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px` });
   veil.remove();
   const done = () => { el.classList.remove('held'); Object.assign(el.style, { position: '', left: '', top: '', width: '', zIndex: '' }); if (place.isConnected) place.replaceWith(el); else el.remove(); };
-  if (r) setTimeout(done, 260); else done();
+  if (r && !now) setTimeout(done, 260); else done();
   return true;
 }
 if (typeof document !== 'undefined') {
@@ -136,7 +154,7 @@ export function loungeScreens(run, n = 3) {
   const games = gamesToShow(run), picks = games.slice(0, n).map((ev) => ev.key), slots = [];
   const root = h('div', { class: 'lounge-screens' });
   const mk = (k) => {
-    const r = { set: liftable(tv({ label: '' })), key: picks[k] }, sel = h('select', { onchange: (e) => { r.key = Number(e.target.value); r.pre = false; r.set.tune(null); draw(); } });
+    const r = { set: tv({ label: '' }), key: picks[k] }; liftable(r.set, () => ticketsOn(run, r.key)); const sel = h('select', { onchange: (e) => { r.key = Number(e.target.value); r.pre = false; r.set.tune(null); draw(); } });
     r.el = h('div', { class: 'ls-slot' }, r.set.el, sel); r.sel = sel; return r;
   };
   for (let k = 0; k < Math.min(n, games.length); k++) slots.push(mk(k));
@@ -160,7 +178,7 @@ export function loungeScreens(run, n = 3) {
 // ticket, else the first game on the wall
 export function boutScreen(run) {
   const ev = gamesToShow(run)[0]; if (!ev) return null;
-  const r = { set: liftable(tv({ label: R.eventName(ev, sportOf(ev.sport)) })) }, el = h('div', { class: 'bout-screen' }, r.set.el);
+  const r = { set: liftable(tv({ label: R.eventName(ev, sportOf(ev.sport)) }), () => ticketsOn(run, ev.key)) }, el = h('div', { class: 'bout-screen' }, r.set.el);
   follow(run, ev, r, null, true);
   const tick = setInterval(() => { if (!el.isConnected) return clearInterval(tick); finishIfOver(run, ev, r.ch); follow(run, ev, r, null); }, 2000);
   return el;

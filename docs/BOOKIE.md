@@ -69,6 +69,7 @@ table bout means nobody drew the pictures; the result, the score and the stats a
 | WV-2 | **And during a lounge match.** A bar bout keeps a screen in view in the corner of the table, playing on. | Game |
 | WV-3 | **Hold a screen up close.** Click any TV (the Book, the lounge, a bar bout) and it lifts to fill 75% of the window's height (4:3, centred), playing on; click, right-click or Escape puts it back. | Game |
 | WV-4 | **The cut to the match waits for the segment.** A new ticket lets the set finish the segment it has on (a desk, a clip, a commercial, a lap), at most `cutWait` (20 s), then cuts to the match, whose clock starts there (*Starting* until then). | Auto · Game |
+| WV-6 | **Nothing of a live game until it is over.** No replay, highlight or picture of a game not yet over plays anywhere but its own live broadcast: the pregame's warm-up is each side's walk-out from its last game, the studio shows and the post-game shows' day take only finished games, and a game joins the highlight sets and the legacy reel only once it is over. | Auto |
 | SIM-1 | **Watched and unwatched are the same game.** | Auto |
 
 ## Stage 4 — The studio desk

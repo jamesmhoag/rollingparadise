@@ -1873,21 +1873,35 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .bh-t tr.bh-other td { text-decoration: underline; text-underline-offset: 2px; }
 .bh-t tr.bh-avg td, .bh-t tr.bh-cols td { opacity: .7; }
 .bh-note { font-size: 11px; opacity: .75; margin-top: 3px; }
-/* the big board (BK-16): the Book over the whole screen, a game a row (its set beside its boards), every board and the
-   props laid out whole side by side, one scroll for the lot */
+/* the big board (BK-16): every bet goes through it, one game at a time: the games to step through along the top, then
+   that game's set in frame (its tickets under it) beside every line and prop it takes, laid out whole */
+.book-top { margin-bottom: 12px; }
+.book-frame { min-width: 0; }
 .panel.wide.book-big { width: calc(100% - 28px); max-height: calc(100% - 28px); }
-.panel.book-big .book-wall { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-.panel.book-big .book-slot { display: grid; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; column-gap: 26px; row-gap: 6px; align-items: start; }
-.panel.book-big .book-slot > :nth-child(1) { grid-column: 1; grid-row: 1 / span 4; }
-.panel.book-big .book-slot > :nth-child(2) { grid-column: 1; grid-row: 5; }
-.panel.book-big .book-slot > :nth-child(3) { grid-column: 2; grid-row: 1; }
-.panel.book-big .book-slot > :nth-child(4) { grid-column: 2; grid-row: 2; }
-.panel.book-big .book-slot > :nth-child(5) { grid-column: 2; grid-row: 3 / span 2; }
-.panel.book-big .book-slot > :nth-child(6) { grid-column: 2; grid-row: 5; }
-.panel.book-big .odds-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-items: start; }
-.panel.book-big .odds-wrap, .panel.book-big .odds-wrap.long { max-height: none; overflow: visible; }
-.panel.book-big .odds-board > .odds-wrap { display: block !important; }
-.panel.book-big .odds-board > .tier-tabs { display: none; }
+.bigboard { display: flex; flex-direction: column; gap: 14px; }
+.bb-pick { display: flex; align-items: center; gap: 8px; }
+.bb-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0; }
+.bb-chip.tk { box-shadow: inset 0 -2px 0 var(--gold, #e8c66a); }
+.bb-chip.ready { animation: bbReady 1.6s ease-in-out infinite; }
+.bb-chip.linked { outline: 1px dashed var(--gold, #e8c66a); outline-offset: 2px; }
+@keyframes bbReady { 50% { box-shadow: inset 0 -2px 0 var(--gold, #e8c66a), 0 0 12px rgba(232, 196, 104, .55); } }
+.bb-main { display: grid; grid-template-columns: minmax(300px, 44%) minmax(0, 1fr); gap: 24px; align-items: start; padding: 18px; border-radius: 10px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .018) 0 2px, transparent 2px 22px), radial-gradient(ellipse at 30% 0%, #142019, #070b09 85%); box-shadow: inset 0 0 40px rgba(0, 0, 0, .7); }
+.bb-screen { position: sticky; top: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bb-frame .tv { width: 100%; }
+.bb-title h3 { margin: 0; font-size: 17px; }
+.bb-tickets { display: flex; flex-direction: column; gap: 8px; }
+.bb-bet { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.bb-stake { gap: 8px; }
+.bb-odds .odds-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-items: start; }
+.bb-odds .odds-wrap, .bb-odds .odds-wrap.long { max-height: none; overflow: visible; }
+.bb-odds .odds-board > .odds-wrap { display: block !important; }
+.bb-odds .odds-board > .tier-tabs { display: none; }
+@media (max-width: 760px) { .bb-main { grid-template-columns: minmax(0, 1fr); padding: 10px; } .bb-screen { position: static; } }
+/* the ticket held out beside a set held up close (BK-17) */
+.held-ticket { position: fixed; z-index: 9001; max-height: calc(100% - 24px); overflow: auto; transform: rotate(-2deg); filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .6)); animation: tkOut .3s ease-out; }
+.held-ticket .tk-hand { display: flex; flex-direction: column; gap: 8px; } .held-ticket .bticket, .bb-tickets .bticket { width: 100%; max-width: 320px; }
+@keyframes tkOut { from { opacity: 0; transform: translateY(40px) rotate(4deg); } }
 
 /* ---------- the House's brands (ui/brand.js, content/brands.js): a neon logo over each shop's room and atop its panel ---------- */
 .brand-sign { display: block; height: 44px; width: auto; max-width: 100%; overflow: visible; animation: bsHum 5s ease-in-out infinite;

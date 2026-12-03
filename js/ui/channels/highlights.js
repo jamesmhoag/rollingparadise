@@ -399,13 +399,21 @@ export function pregameShow(o) {
   for (const p of o.keys || []) {
     // the side warming up on the field, the player named under it with their season and close up in the corner (PG-3),
     // then the desk talking about them with the close-up on the big screen (DK-4)
-    if (o.field) segs.push(fixed('warm', PRE_KEY, (scr, into, sec) => warmUp(scr, into, sec, o.field, p, o.names[p.side])));
+    const field = o.field || warmFrom(o.recent?.[p.side]);
+    if (field) segs.push(fixed('warm', PRE_KEY, (scr, into, sec) => warmUp(scr, into, sec, field, p, o.names[p.side])));
     segs.push(fixed('key', PRE_KEY, (scr, into, sec) => desk(scr, into, sec, cast, [], t('tv.pg.warm', { name: p.name, team: o.names[p.side] }), p.say, (s2, s) => portrait(s2, s, p))));
   }
-  for (const rec of o.recent || []) { const d = readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').sort((a, c) => legacyScore(c) - legacyScore(a)).slice(0, 1)); if (d) for (const m of d.clips) segs.push(clipSeg(d.ch, m, labelOf(m, d.names), up(t('tv.pg.last')))); }
+  for (const rec of (o.recent || []).filter(Boolean)) { const d = readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').sort((a, c) => legacyScore(c) - legacyScore(a)).slice(0, 1)); if (d) for (const m of d.clips) segs.push(clipSeg(d.ch, m, labelOf(m, d.names), up(t('tv.pg.last')))); }
   if (o.names.length === 2) segs.push(fixed('anthem', PRE_ANTHEM, (scr, into, sec) => anthemCard(scr, into / PRE_ANTHEM, sec, o)));
   let at = 0; for (const g of segs) { g.t = at; at += g.dur; }
   return { dur: at, segs, draw(scr, sec, wall = sec) { const g = segs.find((x) => sec < x.t + x.dur) || segs[segs.length - 1]; g.draw(scr, sec - g.t, wall); } };
+}
+// A side coming out onto the field in a finished game (Globall's walk-out, Kickball's fielders running out,
+// DribbleHoops' tip), looping: the pregame's warm-up picture (PG-3). Never the game about to be played (WV-6).
+function warmFrom(rec) {
+  const g = rec && readGame(rec, () => []), b = g?.show?.beats?.find((x) => x.scene === 'walk' || x.move === 'take' || x.kind === 'tip'); if (!b) return null;
+  const len = Math.max(1, b.dur || 1), ch = g.chan([{ t0: b.t, t1: b.t + len }], {}); if (!ch?.draw) return null;
+  return (scr, s) => ch.draw(scr, b.t + (s % len));
 }
 // A player close up (DK-4): head and shoulders in the side's colours, the number on the shirt, the name along the
 // bottom, a little sway as they warm up
