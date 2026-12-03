@@ -8,6 +8,7 @@
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
 import { mannerOf, styled, tire, tiredAt } from '../variety.js';
 import { strideTo, reach as reachTo, eyesOn } from '../fit.js';
+import { followTrack, liveliness } from '../follow.js';
 import { W, E, S, K, H, M, HEAD, NECK, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
@@ -897,7 +898,10 @@ F.tackle = pose('-7,-6 -5,-5 0,-3 -5,-3 -6,0 -3,-7 -1,-9 3,-4 1,0 5,-1 10,-1');
 export const verbPose = (key, sec, n) => (key === 'run1' || key === 'run2' ? F[HL_RUN[Math.floor(sec * 15 + n * 3.4) % 8]] : key === 'stand' ? (Math.floor(sec * 2 + n * 0.6) % 2 ? F.ready2 : F.stand)
   : F[{ kick: 'strike', jump: 'leap', slide: 'tackle', stumble: 'land', lunge: 'tap', poke: 'tap', low: 'crouch', dive: 'dive', point: 'whistle', up: 'fists', set: 'ready', trap: 'step1' }[key]] || F.stand);
 function fieldCam(scr, b, k, sec, sd, ctx, shot) {
-  const bp = b.ball ? ballAt(b, k, ctx) : [50, 0.5, 0], g = shot?.line ?? (b.e?.s0 ? (GL.attacksRight(b.e.s0.team, b.ph) ? 100 : 0) : b.ball && b.ball[2] < b.ball[0] ? 0 : 100), c = fieldCamera(bp, shot?.e?.c0 ?? b.clock?.[0] ?? 0, g);
+  const bp = b.ball ? ballAt(b, k, ctx) : [50, 0.5, 0], g = shot?.line ?? (b.e?.s0 ? (GL.attacksRight(b.e.s0.team, b.ph) ? 100 : 0) : b.ball && b.ball[2] < b.ball[0] ? 0 : 100);
+  // (CC-4 the camera aimed where the ball has been over the last moment, not this frame: it follows, never jerks)
+  const lag = b.ball ? [0.1, 0.2, 0.3, 0.4].map((d) => ballAt(b, Math.max(0, k - d / Math.max(0.5, b.dur || 1)), ctx)).reduce((a2, q) => [a2[0] + q[0] / 5, a2[1] + q[1] / 5, 0], [bp[0] / 5, bp[1] / 5, 0]) : bp;
+  const c = fieldCamera(lag, shot?.e?.c0 ?? b.clock?.[0] ?? 0, g);
   ground(scr, c, pitchTone, standsTone(sd, sec, b.hype, b.cheer));
   const behind = (gg) => (gg ? c.at[0] > PL : c.at[0] < 0), list = cast(scr, c);
   // (a goal going in: the net gives behind the ball, most as it hits, springing back)
@@ -1783,7 +1787,7 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
           else card(scr, [t(`tv.gl.card.${b.card}`).toUpperCase(), score]);
         }
       } else if (cams || field) fieldCam(scr, b, k, sec, sd, ctxAt(f.i), shotOf(f.i)); // (a highlight: from another camera)
-      else stadium(scr, b, k, sec, sd, { ctx: ctxAt(f.i) });
+      else stadium(scr, b, k, sec, sd, { ctx: ctxAt(f.i), cam: aimAt(sec) });
       if (!bare) bar(scr, f, sd, m.stop, sec, replay || again || !!b.replay, calls[f.i]); // (a goal again, after its celebration, is marked Replay too)
   };
   // A replay over live play (GB-37): the moment again close up, marked Replay, the match going on under it in a small
@@ -1803,11 +1807,16 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   // where the ball is on the picture at sec (the highlights' close-ups frame on it and the feet round it), or null
   const focus = (sec) => {
     const f = frame(bc, sec), { b, k } = f; if (b.scene !== 'pitch' || !b.ball || cams) return null;
-    const ctx = ctxAt(f.i), bp = ballAt(b, k, ctx), mv = ctx.key ? ctx.mo.at(f.i, k, sec) : null, d = mv ? mv.ball : bp, p = P(d[0], d[1], camFor(bp[0] + (b.e ? lookAhead(b, k) : 0)));
+    const ctx = ctxAt(f.i), bp = ballAt(b, k, ctx), mv = ctx.key ? ctx.mo.at(f.i, k, sec) : null, d = mv ? mv.ball : bp, p = P(d[0], d[1], aimAt(sec));
     return [p[0], p[1]];
   };
+  // CC-1, CC-2 the stadium camera holds: where it aims along the pitch, from where play has been, with a dead zone round
+  // the ball and eased moves (ui/follow.js); worked out the first time it is wanted
+  let track = null;
+  const playAt = (sec) => { const f = frame(bc, sec), { b, k } = f; if (b.scene !== 'pitch' || !b.ball) return null; const bp = ballAt(b, k, ctxAt(f.i)); return bp[0] + (b.e ? lookAhead(b, k) : 0); };
+  const aimAt = (sec) => (track || (track = followTrack(playAt, 0, bc.total, { dead: 9, vmax: 20, acc: 24, lo: 24, hi: 76 })))(sec);
   const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0); const light = lightOf(bc.match?.seed ?? 1, [0, -1]); // (ST-3 the sun behind the main stand: the shadows fall toward the far side)
-  return { total: bc.total, finale: bc.finale, draw: (scr, sec) => { setHouse(house); setLight(light); const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); }, focus, overAt };
+  return { total: bc.total, finale: bc.finale, aimAt, playAt, draw: (scr, sec) => { setHouse(house); setLight(light); const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); }, focus, overAt };
 }
 
 // ---------- before a bet: the studio show ----------

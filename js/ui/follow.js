@@ -1,0 +1,43 @@
+// Cameras that hold (docs/BROADCAST-POLISH.md, Stage C). A following camera's aim along one axis, worked out once for a
+// whole broadcast at fixed steps from where play is, then read at any moment: so it can keep a dead zone and ease its
+// moves (which need to remember where it was) and still be a function of the moment alone (a replay or a scrub draws the
+// same picture). No DOM.
+//
+// followTrack(targetAt, t0, t1, o) → aimAt(sec):
+//   targetAt(sec): where play is along the axis, or null when there is none to follow (a cut away, an ad): the camera
+//     holds there, and when play comes back after a gap it starts on it (a cut may jump; a camera never sweeps across);
+//   o.dead: half the dead zone (CC-1): inside it the camera does not move;
+//   o.vmax, o.acc: the most it moves a second, and how quickly it gets up to speed and down again (CC-2);
+//   o.lo, o.hi: where it can aim; o.step: the step it is worked out at (seconds); o.gap: a gap in play this long is a cut.
+export function followTrack(targetAt, t0, t1, o = {}) {
+  const step = o.step ?? 0.1, dead = o.dead ?? 8, vmax = o.vmax ?? 22, acc = o.acc ?? 28, lo = o.lo ?? -Infinity, hi = o.hi ?? Infinity, gap = o.gap ?? 0.25;
+  const n = Math.max(2, Math.ceil((t1 - t0) / step) + 1), X = new Float64Array(n);
+  let c = null, v = 0, missing = Infinity;
+  for (let i = 0; i < n; i++) {
+    const tx = targetAt(t0 + i * step);
+    if (tx == null || !Number.isFinite(tx)) { missing += step; v = 0; X[i] = c ?? 0; continue; }
+    if (c == null || missing >= gap) { c = Math.max(lo, Math.min(hi, tx)); v = 0; } // (back from a cut: start on the play)
+    missing = 0;
+    // the spot to be at: only as far as keeps the play inside the dead zone; then ease toward it, slowing to stop on it
+    const off = tx - c, want = Math.abs(off) <= dead ? 0 : off - Math.sign(off) * dead;
+    const goal = Math.abs(want) < 1e-6 ? 0 : Math.sign(want) * Math.min(vmax, Math.sqrt(2 * acc * Math.abs(want)));
+    const dv = goal - v; v += Math.sign(dv) * Math.min(Math.abs(dv), acc * step);
+    if (Math.abs(want) < 1e-6 && Math.abs(v) < acc * step) v = 0;
+    c = Math.max(lo, Math.min(hi, c + v * step)); if (c === lo || c === hi) v = 0;
+    X[i] = c;
+  }
+  return (sec) => { const u = (sec - t0) / step, i = Math.max(0, Math.min(n - 1, Math.floor(u))), j = Math.min(n - 1, i + 1), f = Math.max(0, Math.min(1, u - i)); return X[i] + (X[j] - X[i]) * f; };
+}
+// CC-3 how lively a camera is over a span: its direction changes a minute (moves under `still` a second are holding),
+// and how far it travels against how far play does
+export function liveliness(aimAt, targetAt, t0, t1, step = 0.1, still = 0.6) {
+  let rev = 0, dir = 0, cam = 0, play = 0, pa = null, pt = null;
+  for (let t = t0; t <= t1; t += step) {
+    const a = aimAt(t), p = targetAt(t);
+    if (pa != null) { const d = a - pa; cam += Math.abs(d); if (Math.abs(d) / step > still) { const s = Math.sign(d); if (dir && s !== dir) rev++; dir = s; } }
+    if (p != null && pt != null) play += Math.abs(p - pt);
+    pa = a; pt = p;
+  }
+  const mins = Math.max(1e-6, (t1 - t0) / 60);
+  return { reversals: rev / mins, travel: cam, play };
+}
