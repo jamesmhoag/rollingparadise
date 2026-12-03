@@ -145,6 +145,21 @@ Everything docs/ANIMATION.md and docs/VARIETY.md did for the other sports, for G
 | GA-5 | **Fatigue, eyes, loose parts.** Tired late in a drive and the game; heads on the ball or the man; towels, jersey tails. | Lab |
 | GA-6 | **The edges.** The chain crew, cheerleaders, the band, photographers, the sideline (EX-4). | Lab |
 
+### As built (Stage G, begun)
+
+- **GA-1 its own moves** (`GP` in `js/ui/channels/gridiron.js`): the three-point stance, the two-point stance, the
+  quarterback under centre, the throw in three (cocked, released, followed through, timed by how far into the throw
+  he is), the pass set (on a passing play's offensive line) and the drive block, the wrap tackle before the dive,
+  hands on the knees in the huddle, the punt, arms up for a score, the holder on a knee; the carrier's tuck and his
+  stiff arm when the engine has him throw one. Who gets which by his place on the play (lineman, quarterback, back),
+  before or after the snap, pass or run.
+- **GA-2**: every change of move eased over 0.14 s (the move a moment ago found by halving the time between).
+- **GA-5**: eyes on the ball, every head turned to it.
+- **GA-6**: the chain crew (the box and the two rods at the line to gain, poles up) and the home side's cheerleaders.
+- **Still to do**: GA-3 variety (banks of ways, manners per player), GA-4 fit (the catch to the ball's point, throws by
+  distance, tackles to the carrier's body), fatigue and loose parts (GA-5), the band and photographers (GA-6), and the
+  referees' signals.
+
 ## Order of work
 
 1. **Stage C** first: the most seen thing, and it touches every sport.
