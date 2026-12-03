@@ -356,3 +356,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   the knee, from the roll's time), and the kicker's swinging foot is raised to meet it there.
 - **Pace decides the give** (FT-6), Globall's save close-up: a hard shot held rocks the keeper back into the goal a
   moment, the ball pulled into the body; a soft one is taken with still hands (from the shot's pace as it arrives).
+- **Tired shows** in DribbleHoops too (VA-5): at a free throw the players off the lane lean on their knees by how far
+  into the game it is, a few in the first quarter, most by the fourth and in overtime. Beast Racing's runners already
+  tire (the spent gallop: a hoof down longer, the moment in the air gone).
