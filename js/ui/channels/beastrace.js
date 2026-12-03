@@ -9,6 +9,7 @@ import * as CO from '../../sport/course.js';
 import { runnersAt, orderAt, leaderAt, frame, shotAt, callAt, clockAt, fractionAt, toRun, tripAt, XFADE } from '../../sport/beastrace-broadcast.js';
 import { segAt } from '../../sport/fastcar-broadcast.js';
 import { beatSecs, marginOf, GOINGS, ASKED, SPENT, PULLED } from '../../sport/beastrace.js';
+import { hashS } from '../../variety.js';
 import { steed, draw as drawSteed, TONES } from '../steed.js';
 import { commercial, anchors, studioWall, bottomLine, crowdHead, centred, headFor } from './packing.js';
 import { figure, place, snap, screen } from '../pix.js';
@@ -93,7 +94,7 @@ function runner(scr, c, who, x, sec, pp, depth) {
   { const sp = onScreen(c, [pos[0], 0.8, pos[2]]); if (sp) scr.note('actor', Math.round(sp[0]), Math.round(sp[1]), { side: x.i }); } // (HL-12)
   pp.add(d, () => {
     const gait = gaitOf(x), fwd = x.fwd || fwdOf(x.p, x.lat), rate = gait === 'stand' ? 0.5 : gait === 'walk' ? 1 : 1.2 + (x.v ?? 4) * 0.28;
-    const model = steed(info.kind, { phase: (sec * rate + x.i * 0.37) % 1, gait, flourish: x.flourish, garland: x.garland, low: x.low, mud: x.mud ?? (going.wet && x.p != null ? Math.min(1, Math.max(0, x.p) / CO.GOAL()) * (going.wet > 1 ? 1 : 0.6) : 0), jockey: x.jockey === false ? null : { silks: info.silks, animal: res9(c, pos) ? info.jockey?.animal : null, head: headTone(info.jockey?.animal), pose: x.pose || (gait === 'drive' ? 'drive' : gait === 'walk' || gait === 'stand' || gait === 'pull' ? 'sit' : 'crouch') } });
+    const model = steed(info.kind, { phase: (sec * rate + x.i * 0.37) % 1, gait, flourish: x.flourish, garland: x.garland, low: x.low, mud: x.mud ?? (going.wet && x.p != null ? Math.min(1, Math.max(0, x.p) / CO.GOAL()) * (going.wet > 1 ? 1 : 0.6) : 0), jockey: x.jockey === false ? null : { silks: info.silks, animal: res9(c, pos) ? info.jockey?.animal : null, head: headTone(info.jockey?.animal), way: Math.floor(hashS(`${info.jockey?.name ?? x.i}|${who.day?.heat ?? ''}`) * 4), t: sec, seed: x.i * 2.3, pose: x.pose || (gait === 'drive' ? 'drive' : gait === 'walk' || gait === 'stand' || gait === 'pull' ? 'sit' : 'crouch') } });
     const rt = [-fwd[2], 0, fwd[0]], sh = [[0.5, 0.2], [0.5, -0.2], [-0.5, -0.2], [-0.5, 0.2]].map(([a, b]) => [pos[0] + fwd[0] * a + rt[0] * b, 0.01, pos[2] + fwd[2] * a + rt[2] * b]);
     poly(scr, c, sh, shadowFill(scr, 1)); // (its shadow on the dirt: under a flier, clear of it)
     const res = drawSteed(scr, c, model, pos, fwd, MARK);

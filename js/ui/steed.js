@@ -326,14 +326,20 @@ export function steed(kind, o = {}) {
     // (the reference: up in the irons the rider's body stays nearly level while the steed rocks under them, the knees
     // taking most of each stride's rise and fall; driving, the hands pump forward and back once a stride, with the head)
     const pose = j.pose || 'crouch', [t0, t1, t2, sl] = silkTones(j.silks), up = pose === 'crouch' || pose === 'drive', galloper = GALLOPERS.has(kind) && RUNS.has(q.gait);
-    const pump = pose === 'drive' ? (galloper ? cos(TAU * (q.phase - 0.4)) : sin(TAU * 2 * q.phase)) * 0.04 : 0, absorb = up && galloper ? lope(q) * 0.7 : 0;
-    const lean = pose === 'sit' ? [0.03, 0.2] : pose === 'win' ? [0.02, 0.26] : pose === 'drive' ? [0.2 + pump, 0.08] : [0.17, 0.11], hip = [sx - 0.02, sy - absorb + (pose === 'win' ? 0.1 : pose === 'sit' ? 0.02 : 0.05)], sh = [hip[0] + lean[0], hip[1] + lean[1]];
+    // VR-2 each jockey's way of riding (j.way 0 … 3, their own all race): driving, a hand ride, the whip (the near hand up
+    // and brought down, every other stride), scrubbing (elbows out, a bigger pump), or hands and heels (low, a short pump);
+    // cruising, sat still, a look back under the arm now and then, tucked low, or sat a little higher
+    const way = (j.way ?? 0) & 3, drive = pose === 'drive', cruise = pose === 'crouch';
+    const pump = drive ? (galloper ? cos(TAU * (q.phase - 0.4)) : sin(TAU * 2 * q.phase)) * (way === 2 ? 0.06 : way === 3 ? 0.025 : 0.04) : 0, absorb = up && galloper ? lope(q) * 0.7 : 0;
+    const low = (drive && way === 3) || (cruise && way === 2) ? -0.03 : cruise && way === 3 ? 0.03 : 0, back = cruise && way === 1 && sin(TAU * (j.t ?? 0) * 0.13 + (j.seed ?? 0)) > 0.85;
+    const lean = pose === 'sit' ? [0.03, 0.2] : pose === 'win' ? [0.02, 0.26] : drive ? [0.2 + pump, 0.08 + low] : [0.17, 0.11 + low], hip = [sx - 0.02, sy - absorb + (pose === 'win' ? 0.1 : pose === 'sit' ? 0.02 : 0.05)], sh = [hip[0] + lean[0], hip[1] + lean[1]];
     ball(out, hip[0], hip[1], 0, 0.075, t0); ball(out, (hip[0] + sh[0]) / 2, (hip[1] + sh[1]) / 2, 0, 0.078, t1); ball(out, sh[0], sh[1], 0, 0.075, t2);
-    const hd = [sh[0] + (pose === 'sit' || pose === 'win' ? 0.03 : 0.08), sh[1] + (pose === 'sit' || pose === 'win' ? 0.12 : 0.08)];
+    const hd = [sh[0] + (pose === 'sit' || pose === 'win' ? 0.03 : back ? -0.02 : 0.08), sh[1] + (pose === 'sit' || pose === 'win' ? 0.12 : 0.08)]; // (looking back: the head turned over the shoulder)
     if (j.animal && HEADS3[j.animal]) head(out, j.animal, hd[0] - 0.02, hd[1] - 0.05); else ball(out, hd[0], hd[1], 0, 0.065, j.head ?? H);
     ball(out, hd[0] - 0.01, hd[1] + 0.045, 0, 0.05, TONES[j.silks?.accent] ?? K); stick(out, [hd[0], hd[1] + 0.04, 0], [hd[0] + 0.09, hd[1] + 0.03, 0], 0.03, TONES[j.silks?.accent] ?? K); // (the cap and its peak)
     for (const s of [-1, 1]) {
-      const hand = pose === 'win' && s > 0 ? [sh[0] + 0.02, sh[1] + 0.3, s * 0.1] : pose === 'sit' || pose === 'win' ? [sh[0] + 0.12, hip[1] + 0.04, s * 0.07] : [sh[0] + 0.14 + pump, sh[1] - 0.1, s * 0.06];
+      const whip = drive && way === 1 && s > 0 && sin(TAU * q.phase * 0.5) > 0.3, wide = drive && way === 2 ? 0.05 : 0;
+      const hand = pose === 'win' && s > 0 ? [sh[0] + 0.02, sh[1] + 0.3, s * 0.1] : pose === 'sit' || pose === 'win' ? [sh[0] + 0.12, hip[1] + 0.04, s * 0.07] : whip ? [sh[0] - 0.04, sh[1] + 0.16, s * 0.12] : [sh[0] + 0.14 + pump, sh[1] - 0.1, s * (0.06 + wide)];
       stick(out, [sh[0], sh[1], s * 0.07], hand, 0.04, sl); ball(out, hand[0], hand[1], hand[2], 0.025, j.head ?? H);
       const ft = [hip[0] + 0.02, hip[1] + absorb - 0.2, s * 0.15], kn = [hip[0] + 0.07 + absorb, (hip[1] + ft[1]) / 2, s * 0.14]; // (the feet stay in the irons: the knees fold and open)
       stick(out, [hip[0], hip[1] - 0.02, s * 0.08], kn, 0.045, W); stick(out, kn, ft, 0.045, K); // (white breeches, black boots)
