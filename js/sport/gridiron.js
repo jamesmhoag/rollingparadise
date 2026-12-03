@@ -461,6 +461,7 @@ export const gridHit = BETS.hit, strengthsFor = BETS.strengthsFor, script = BETS
 export const PRE_SECS = 6, CARD_SECS = 5, TOSS_SECS = 5, HUDDLE_SECS = 1.2, LINE_SECS = 1.4, REPLAY_SECS = 3, AFTER_SECS = 0.9;
 // a flag's call and a runner's move's call, by kind
 const PEN_CALL = { false: 'tv.gi.pen.false', offside: 'tv.gi.pen.offside', delay: 'tv.gi.pen.delay', hold: 'tv.gi.pen.hold', dhold: 'tv.gi.pen.dhold', dpi: 'tv.gi.pen.dpi', rough: 'tv.gi.pen.rough', mask: 'tv.gi.pen.mask' };
+const INJ_CALL = { plays: 'tv.gi.call.inj.plays', game: 'tv.gi.call.inj.game', weeks: 'tv.gi.call.inj.weeks' };
 const MOVE_CALL = { juke: 'tv.gi.move.juke', spin: 'tv.gi.move.spin', stiff: 'tv.gi.move.stiff', truck: 'tv.gi.move.truck', outrun: 'tv.gi.move.outrun' };
 const END_OF = ['tv.gi.call.end1', 'tv.gi.call.half', 'tv.gi.call.end3', 'tv.gi.call.full'];
 // a big play (GB-4): shown again from the end zone
@@ -518,7 +519,7 @@ export function broadcast(m) {
       const who = { team: e.team, who: e.who, who2: e.sub, ids: true };
       add('injury', 3, { e, i, hype: 0.15, cheer: -1, call: { key: 'tv.gi.call.hurt', ...who } });
       tv.window('injury', true);
-      add('helped', 2.6, { e, i, hype: 0.35, cheer: e.team, call: { key: `tv.gi.call.inj.${e.sev}`, ...who, n: e.weeks } });
+      add('helped', 2.6, { e, i, hype: 0.35, cheer: e.team, call: { key: INJ_CALL[e.sev], ...who, n: e.weeks } });
       st.lu = st.lu.map((x, k) => (k === e.team ? x.map((v, j) => (j === e.slot ? e.sub : v)) : x));
       continue;
     }
