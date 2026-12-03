@@ -352,3 +352,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   (`move(B, 'dribble', { press })`): from eleven feet in, the carrier turns side on to them with the arm out as a bar,
   the ball bounced lower and quicker, reaching the full protect stance at three feet (where it used to switch to it at
   seven, all at once).
+- **The kick by the roll** (VK-1, FT-2): a bouncy roll now arrives at its own point in a hop (from on the dirt to up at
+  the knee, from the roll's time), and the kicker's swinging foot is raised to meet it there.

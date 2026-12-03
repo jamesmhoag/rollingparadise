@@ -163,9 +163,12 @@ const lineX = (line, side) => PLATE[0] + (line - 2) * 3 * side;
 // where across the strip the roller lets it go: the side the roll is headed for
 const letGo = (e, side) => (e.line - 2) * 2.5 * side;
 // the roll on its way in, u 0 … 1: straight along the ground, curving for a spin, hopping for a bounce. → [x, y, r, up]
+// (FT-2 the swing's foot raised to meet a roll that arrives up off the dirt: h pose units)
+const meetAt = (h) => (h < 0.3 ? KICK.swing : KICK.swing.map(([x, y], i) => (i === 10 ? [x + 0.3 * h, y - h] : i === 9 ? [x + 0.2 * h, y - h * 0.6] : i === 2 ? [x, y - h * 0.15] : [x, y])));
 function rolled(e, u, side) {
   const f = (u * 2.2) / (1 + 1.2 * u), x = lerp(HAND[0] + letGo(e, side), lineX(e.line, side), f), y = lerp(HAND[1], PLATE[1], f);
-  const curl = e.del === 1 ? Math.sin(Math.PI * f) * 8 * side : 0, hop = e.del === 2 ? Math.abs(Math.sin(u * Math.PI * 3)) * 7 * (1 - 0.5 * u) : 0;
+  // (VK-1 a bouncy roll arrives at its own point in a hop, from on the ground to up at the knee: the kick meets it there)
+  const hp = 3 - 0.45 * hash(Math.round((e.time ?? 0) * 7) + (e.slot ?? 0) * 13), curl = e.del === 1 ? Math.sin(Math.PI * f) * 8 * side : 0, hop = e.del === 2 ? Math.abs(Math.sin(u * Math.PI * hp)) * 7 * (1 - 0.5 * u) : 0;
   return [x + curl, y, 4 - 2.2 * f, hop];
 }
 function smallBall(scr, x, y, r, up = 0) {
@@ -203,7 +206,7 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   const met = s - tc, play = e.res === 'play', runs = play && met > 0.46;
   const kseed = (b.who ?? 0) * 7 + Math.round((b.t ?? 0) * 10), pace = 0.88 + 0.24 * hash(kseed + 3), kk = e.play?.kind; // (AN-7: this kick's variant and pace)
   const kicker = e.take ? [[0, BOUNCE], [tc - 0.3, 'ready2'], [tc, 'stand']] : runs ? RUN
-    : [[0, BOUNCE], [tc - 0.7, 'ready2'], [tc - 0.54, KICK.step], [tc - 0.38, 'step1'], [tc - 0.22, KICK.plant], [tc - 0.07, KICK.swing], ...followOf(kk).map(([dt, p]) => [tc + dt * pace, p])];
+    : [[0, BOUNCE], [tc - 0.7, 'ready2'], [tc - 0.54, KICK.step], [tc - 0.38, 'step1'], [tc - 0.22, KICK.plant], [tc - 0.07, meetAt(rolled(e, 1, side)[3] / 1.3)], ...followOf(kk).map(([dt, p]) => [tc + dt * pace, p])];
   const inn = e.take ? 0 : clamp((s - (tc - 0.6)) / 0.5, 0, 1), kx = lerp(17, 12, inn), ky = lerp(-2, 1, inn);
   // (first base is to our left from out here; the hop off the plant foot only on a kick that came up off it)
   const hops = HOPS.has(kk), kat = runs ? PLATE[0] + side * 12 - (met - 0.46) * 70 : undefined, klift = !e.take && hops && met > 0.06 && met < 0.06 + 0.3 * pace ? Math.round(Math.sin(((met - 0.06) / (0.3 * pace)) * Math.PI) * 2) : 0;
