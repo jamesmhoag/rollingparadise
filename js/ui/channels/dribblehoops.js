@@ -327,6 +327,8 @@ function ten(b, k, sec, sd, skip, only) {
 }
 const BLEND = 0.22; // (seconds a move takes to come out of the one before it)
 const SUIT = (name, num, ft) => bodyOf({ name, num, ft, pos: 'SF' }, true);
+const PRESS = { ...SUITED }, PRESS_ANIMALS = ['owl', 'yak', 'fox', 'emu', 'hog', 'bat'];
+const MASCOT = { skin: H, sleeve: M, suit: M, thigh: M, legs: H, shoes: K };
 // a scene: everyone to draw ({ p, h, kt, pose or sk, up }) and the ball. o.bench: a side gathered at its bench; o.prev:
 // the beat before (each player's move comes out of the one they were in); o.only: only whoever has the ball
 export function scene(b, k, sec, sd, cast, o = {}) {
@@ -376,6 +378,13 @@ export function scene(b, k, sec, sd, cast, o = {}) {
     const c = coachOf(sd, tm), cx = BENCH[tm] + clamp((bx - BENCH[tm]) * 0.3, -11, 11), against = b.kind === 'whistle' && b.e?.team === tm, pacing = Math.abs(Math.sin(sec * 0.7 + tm * 2)) > 0.55;
     const yell = b.kind === 'coach' && b.team === tm, cp = yell ? 'gestures' : huddle(tm) ? 'knees' : against ? 'wide' : b.cheer === tm && b.hype >= 0.7 ? 'fist' : b.cheer === 1 - tm && b.hype >= 0.85 ? 'head' : pacing ? 'run' : hash(Math.floor(sec / 2.2) + tm * 7) < 0.5 ? 'point' : 'stand';
     put(yell ? BENCH[tm] : huddle(tm) ? BENCH[tm] : cx, DH.WID + (huddle(tm) ? 0.2 : 1.8), yell ? [0.6, -1] : huddle(tm) ? [0, 1] : pacing ? [Math.cos(sec * 0.7 + tm * 2) > 0 ? 1 : -1, 0] : [bx - cx, -6], cp, c, 0, { v: 4, u: k, seq: yell ? COACH_SEQS[Math.floor(hash(Math.round(b.t * 10)) * COACH_SEQS.length)] : null });
+  }
+  // (EX-4, VD-5 the floor's edges: photographers sat along each baseline either side of the basket's support, turned to
+  // the ball; the home mascot by the home bench end, cheering through the stoppages and the home side's big moments)
+  if (o.bench == null && !o.only) {
+    for (const [ex, sx] of [[-3.5, 1], [DH.LEN + 3.5, -1]]) for (const y of [8, 15, 35, 42]) put(ex, y, [bx - ex, by - y], 'sit', { look: PRESS, animal: PRESS_ANIMALS[Math.floor(hash(ex * 3 + y) * PRESS_ANIMALS.length)], B: SUIT('press', Math.round(y), 5.8) }, 0, { v: 0, u: k });
+    const stop = ['timeout', 'ft', 'sub', 'whistle'].includes(b.kind) || (b.cheer === 0 && (b.hype ?? 0) >= 0.7), beat = Math.floor(sec * 1.8);
+    put(BENCH[0] - 9, DH.WID + 2.2, stop ? [0, -1] : [bx - (BENCH[0] - 9), -6], stop ? ['fist', 'wide', 'clap', 'fist'][beat % 4] : 'stand', { look: MASCOT, animal: sd.c[0].coach, B: SUIT('mascot', 1, 6.6) }, stop && beat % 2 ? 0.25 : 0, { v: 0, u: k });
   }
   // the two announcers at their table, facing us
   cast.desk.forEach((animal, n) => put(TABLE[0] + (n ? 2.6 : -2.6), TABLE[1] + 1.2, [0, -1], hash(n * 5 + Math.floor(sec / 1.7)) < 0.3 ? 'leanin' : 'sit', { look: SUITED, animal, B: SUIT('desk', n, 6) }));

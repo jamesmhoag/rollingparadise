@@ -374,3 +374,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   the ball. (The broadcast camera's referee was already there.)
   Kickball's field cameras: an umpire in foul ground off first and one behind second, set with the hands on the knees
   and eyes on the ball, up and turned to it once it is past them. (The plate umpire's calls were already there.)
+- **The floor's edges** (EX-4, VD-5), DribbleHoops: photographers sat along each baseline either side of the basket's
+  support, turned to the ball; the home mascot by the home bench end, cheering (fists, arms wide, clapping, a hop)
+  through timeouts, free throws, subs and whistles and the home side's big moments, stood watching otherwise.
