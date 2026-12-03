@@ -449,11 +449,12 @@ export const TUNING = {
     catchMax: 0.97, // the surest catch
     pickup: 0.8, // seconds to gather a ball that is down
     bobble: 0.03, // chance a fielder bobbles it (an error)
+    hopBobble: 1, // … on a ball down, times how hard its hop and pace make it (sport/ball.js hardness: a roller 0.7, a short hop 1.7, an in-between hop 2.3)
+    wallH: 3.6, // feet: a ball bouncing on that gets to the fence higher than this goes over (a ground-rule double)
     wild: 0.02, // chance a throw to a base is wild (every runner a base more)
     misthrow: 0.05, // chance the fielder throws to the wrong base
     foulCatch: 0.08, // chance a fly or a pop kicked foul is caught for an out
     doubleOff: 0.05, // chance a liner caught in the infield doubles a runner off their base
-    hopOver: 0.25, // chance a ball that lands near the fence bounces over (two bases)
     robReach: 6, // how far over the fence a fly can still be pulled back at the wall (units)
     rob: 0.3, // chance an outfielder there in time pulls back a fly that is only just over: a robbed dinger is a catch
     runBase: 17, // a runner's speed (units a second, the slowest)

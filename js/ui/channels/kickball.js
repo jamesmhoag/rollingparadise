@@ -9,6 +9,7 @@ import { W, E, S, K, H, M, lighter, darker, mix, TV_W as SW, TV_H as SH, textWid
 import { frame } from '../../sport/packing.js';
 import { ANIMALS } from '../../content/packers.js';
 import * as KB from '../../sport/kickball.js';
+import * as BALL from '../../sport/ball.js';
 import { TEAMS, ORDER } from '../../content/teams.js';
 import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
@@ -276,6 +277,10 @@ function park(scr, ox, oy, sec, hype, cheer, sd, kt) {
 // a ball along its path through a play, tt seconds in → [x, y, h]
 function ballIn(p, tt) {
   let g = p.ball[0]; for (const x of p.ball) if (x.t0 <= tt) g = x;
+  if (g.roll && tt <= g.t1) { // (BP-2: a ball down hops and rolls along the same path the play was decided on: sport/ball.js)
+    const P = KB.rollOf(p.th, g.a, g.roll), [r, h] = BALL.at(P, tt - g.t0), [ux, uy] = KB.polar(p.th, 1);
+    return [g.a[0] + ux * r, g.a[1] + uy * r, Math.max(0, h - BALL.BALLS.kickball.r)];
+  }
   const u = clamp((tt - g.t0) / Math.max(0.01, g.t1 - g.t0), 0, 1), v = g.kind === 'ground' ? u * (1.6 - 0.6 * u) : u, at = mid(g.a, g.b, v);
   const h = g.kind === 'bounce' ? Math.abs(Math.sin(Math.PI * 2 * u)) * g.h * (1 - 0.6 * u) : Math.sin(Math.PI * u) * g.h;
   return [at[0], at[1], tt > g.t1 ? 1.2 : h + (g.kind === 'throw' ? 1.2 : 0)];

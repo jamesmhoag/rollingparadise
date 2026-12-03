@@ -31,6 +31,7 @@ import { CALIBRATION } from '../content/calibration.js';
 import { teamsOf, adReel, aired } from './teamgame.js';
 import { ANIMALS } from '../content/packers.js';
 import { TEAMS, ORDER } from '../content/teams.js';
+import * as BALL from './ball.js';
 
 const K = () => TUNING.kickball;
 export const LINES = ['offIn', 'in', 'mid', 'out', 'offOut'], SPEEDS = ['slow', 'mod', 'fast'], DELIVERIES = ['roll', 'spin', 'bounce'];
@@ -46,6 +47,13 @@ export const STATION = { R: [0, 40], C: [0, -6], '1B': [36, 52], '2B': [20, 80],
 export const DUGOUTS = [[-60, 8], [60, 8]]; // (the visitors' on the third-base side, the home side's on the first-base side)
 export const polar = (th, d) => [Math.sin((th * Math.PI) / 180) * d, Math.cos((th * Math.PI) / 180) * d];
 // where the field is dirt: round the plate, the roller's strip, the base paths and the infield's arc (the rest is grass)
+// BP-1, BP-4 a ball along the ground, by the shared ball (sport/ball.js): kicked along it from the plate, or dropping
+// short of the fielders and bouncing on, from where it lands (from), along the kick's line (th), hopping and rolling over
+// the dirt and the grass, stopped at the fence. o: { v, el, spin, h0 }. The sim and the drawing ask for the same path.
+export function rollOf(th, from, o) {
+  const [ux, uy] = polar(th, 1), F = K().fence, b = from[0] * ux + from[1] * uy, c = from[0] ** 2 + from[1] ** 2 - F * F, wall = -b + Math.sqrt(Math.max(0, b * b - c));
+  return BALL.pathOf({ ...o, ball: BALL.BALLS.kickball, surf: (r) => (onDirt(from[0] + ux * r, from[1] + uy * r) ? 'dirt' : 'grass'), key: `kb${th.toFixed(3)},${from[0].toFixed(2)},${from[1].toFixed(2)}`, wall });
+}
 export const onDirt = (x, y) => { const a = Math.abs(x); return Math.hypot(x, y) < 13 || Math.hypot(x, y - 40) < 5 || (Math.hypot(x, y - 40) < 58 && a + Math.abs(y - HALF) >= HALF - 9 && y > a - 9); };
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 // the spots in the order: 1–2 the volume kickers, 3–5 the boopers, 6–9 the rest
@@ -116,9 +124,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
       else if (kind === 'slice') { k.d = pow * span(55, 110); k.hang = 0.7 + k.d / 150; k.up = 6; }
       else if (kind === 'pop' && q === 'square') { k.d = span(72, 112); k.hang = span(2.1, 2.7); k.up = 22; } // (a blooper: over the infield, in front of the outfield)
       else if (kind === 'pop') { k.d = (0.7 + 0.3 * pow) * span(30, 85); k.hang = span(2.6, 3.4); k.up = 30; }
-      else if (kind === 'grounder') { k.v = pow * span(62, 88); k.d = k.v * 2; }
-      else if (kind === 'bunt') { k.d = span(14, 30); k.v = 22; }
-      else { k.d = span(15, 45); k.v = 28; } // (a dribbler)
+      else if (kind === 'grounder') { k.v = pow * span(62, 88); k.d = k.v * 2; k.el = span(0.02, 0.14); k.spin = span(-0.1, 0.6); } // (BP-1: kicked down into the ground, mostly with topspin)
+      else if (kind === 'bunt') { k.d = span(14, 30); k.v = span(18, 26); k.el = span(0.01, 0.06); k.spin = span(-0.4, 0.1); }
+      else { k.d = span(15, 45); k.v = span(22, 34); k.el = span(0.05, 0.3); k.spin = span(-0.5, 0.2); } // (a dribbler: off the top or the toe, spinning back)
       return k;
     };
     // a square kick is placed: of a few places it could go, the one furthest from a fielder
@@ -141,7 +149,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
     for (const r of R) r.pos = r.id === going ? T.stealJump : T.leadoff; // (off the base as it is rolled; further, for one stealing)
     const me = { id: who, p: kicker, from: 0, base: 0, pos: 0, go: true, forced: true, legs: [], trips: [], out: null, home: null, kicker: true, t0: T.jump }; R.push(me);
     const alive = (r) => !r.out && r.home == null;
-    let t = 0, third = null, hold = null, fl = null, tf, spot, by, caught = false, hard = false; // (third: how the third out was made; hold, fl: who has the ball, or the throw in the air)
+    let t = 0, third = null, hold = null, fl = null, tf, spot, by, caught = false, hard = false, hop = null; // (third: how the third out was made; hold, fl: who has the ball, or the throw in the air)
     const putOut = (r, base, how, when = t) => {
       r.out = { t: when, base, how }; if (r.go) r.legs.push({ t0: r.t0, t1: Math.max(when, r.t0 + 0.1), a: r.base, b: r.base + 1, part: clamp(r.pos / BASE, 0, 1) });
       r.go = false; play.outs++; play.calls.push({ t: when, safe: false, base, id: r.id, how });
@@ -192,22 +200,29 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
       if (robbed) { tf = k.hang; spot = play.land; play.dive = false; play.star = true; }
       else if (caught) { tf = k.hang; spot = land; play.dive = k.hang - best.raw < 0.2; play.star = k.hang - best.raw < 0; } // (star: only a dive or a leap got there)
       else {
-        if (k.d > T.fence - 16 && rng.chance(T.hopOver)) { play.res = 'gr2'; play.ball.push({ t0: k.hang, t1: k.hang + 0.9, a: land, b: polar(k.th, T.fence + 6), h: 9, kind: 'bounce' }); t = k.hang; free(2, 0.85); t += 1; return finish(); }
-        const rest = polar(k.th, Math.min(T.fence - 3, k.d * (k.kind === 'liner' ? 1.3 : 1.12)));
-        best = null; for (const pos of ORDER) { const tm = Math.max(k.hang + 0.5, dist(F[pos].at, rest) / legs(F[pos].p) + T.react); if (!best || tm < best.t) best = { pos, t: tm }; }
-        tf = best.t + T.pickup; spot = rest; by = best.pos; play.ball.push({ t0: k.hang, t1: Math.min(tf, k.hang + 1.2), a: land, b: rest, h: 2, kind: 'bounce' });
+        // (BP-4: it lands with the pace of its flight and bounces on along its line: over the fence on the hop if it
+        // gets there high enough, a ground-rule double; else whoever can cut it off soonest takes it, on whatever hop)
+        const vx = k.d / k.hang, vh = (BALL.G * k.hang) / 2, roll = { v: Math.hypot(vx, vh), el: -Math.atan2(vh, vx), spin: k.kind === 'liner' ? 0.4 : 0.1, h0: 1 }, P = rollOf(k.th, land, roll);
+        if (P.wallH != null && P.wallH > T.wallH) { play.res = 'gr2'; play.ball.push({ t0: k.hang, t1: k.hang + 0.9, a: land, b: polar(k.th, T.fence + 6), h: 9, kind: 'bounce' }); t = k.hang; free(2, 0.85); t += 1; return finish(); }
+        const [ux, uy] = polar(k.th, 1), along = (r) => [land[0] + ux * r, land[1] + uy * r];
+        best = null; for (const pos of ORDER) for (let r = 2; ; r += 3) { const rr = Math.min(r, P.stop.r), pt = along(rr), tb = k.hang + BALL.tAt(P, rr), tm = dist(F[pos].at, pt) / legs(F[pos].p) + T.react;
+          if (tm <= tb || rr >= P.stop.r) { const tt = Math.max(tb, tm, k.hang + 0.3); if (!best || tt < best.t) best = { pos, t: tt, pt, rr }; break; } }
+        hop = BALL.hardness(P, best.t - k.hang); tf = best.t + T.pickup; spot = best.pt; by = best.pos; play.roll = roll;
+        play.ball.push({ t0: k.hang, t1: best.t, a: land, b: spot, h: 2, kind: 'bounce', roll });
       }
-    } else { // on the ground: slowing to a stop d out; whoever can cut it off soonest fields it
-      const tau = (2 * k.d) / k.v, tAt = (r) => tau * (1 - Math.sqrt(Math.max(0, 1 - r / k.d)));
+    } else { // on the ground (BP-4): hopping, then rolling to a stop, by the ball; whoever can cut it off soonest fields it, on whatever hop it is on
+      const roll = { v: k.v, el: k.el ?? 0.05, spin: k.spin ?? 0 }, P = rollOf(k.th, [0, 0], roll), D = P.stop.r; play.d = D; play.roll = roll;
       let best = null;
       for (const pos of ORDER) {
         const sp = (T.range + 4 * F[pos].p.spd) * span(0.92, 1.08);
-        for (let r = 4; ; r += 4) { const rr = Math.min(r, k.d), pt = polar(k.th, rr), tb = tAt(rr), tm = dist(F[pos].at, pt) / sp + T.react;
-          if (tm <= tb || rr >= k.d) { const tt = Math.max(tb, tm); if (!best || tt < best.t) best = { pos, t: tt, pt }; break; } }
+        for (let r = 4; ; r += 4) { const rr = Math.min(r, D), pt = polar(k.th, rr), tb = BALL.tAt(P, rr), tm = dist(F[pos].at, pt) / sp + T.react;
+          if (tm <= tb || rr >= D) { const tt = Math.max(tb, tm); if (!best || tt < best.t) best = { pos, t: tt, pt }; break; } }
       }
-      by = best.pos; spot = best.pt; tf = best.t + T.pickup * 0.6; play.ball.push({ t0: 0, t1: best.t, a: [0, 0], b: spot, h: 0, kind: 'ground' });
+      hop = BALL.hardness(P, best.t); by = best.pos; spot = best.pt; tf = best.t + T.pickup * 0.6; play.ball.push({ t0: 0, t1: best.t, a: [0, 0], b: spot, h: 0, kind: 'ground', roll });
     }
-    if (!caught && rng.chance(T.bobble)) { tf += 1.1; play.err = 'bobble'; }
+    // a bobble: on a ball down, by the hop it was taken on (a short hop, an in-between one) and its pace (BP-4); a fly dropped, as it was
+    play.hop = hop;
+    if (!caught && rng.chance(Math.min(0.5, T.bobble * (hop == null ? 1 : hop * T.hopBobble)))) { tf += 1.1; play.err = 'bobble'; }
     play.by = by; play.tf = tf; play.at = spot; play.res = caught ? 'caught' : 'hit';
     const through = !air && dist(spot, [0, 0]) > 100; // (a grounder through the infield: everyone runs)
     let fielded = false, dead = false, down = false;
