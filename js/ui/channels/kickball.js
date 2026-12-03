@@ -576,6 +576,7 @@ function closeUp(scr, b, k, sec, sd, cast) { return CLOSE[b.cam](scr, b, k, sec,
 // kicking order, the result).
 const BOX_H = 32, BOX_X = SAFE_X - 1, BOX_Y = SH - SAFE_Y - BOX_H + 2; // (inside the safe area, BC-23)
 function scoreBox(scr, b, sd) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const BOX_W = Math.max(...b.score) > 9 ? 51 : 45, half = (BOX_W + 1) / 2, x0 = BOX_X, y0 = BOX_Y, x1 = x0 + BOX_W, // (wider once a side is in double figures)
      fin = b.scene === 'final' || b.card === 'result';
   scr.rect(x0, y0, BOX_W, BOX_H, K); scr.rect(x0, y0 + 9, BOX_W, 1, S); scr.rect(x0, y0 + 19, BOX_W, 1, S);
@@ -596,6 +597,7 @@ const centredIn = (scr, s, x, w, y, c) => scr.text(s, x + Math.round((w - textWi
 // Over the picture: the score box, the call along the top for a few seconds after it is made, Live or Replay above the
 // box.
 function bar(scr, f, sd, sec, replay, callT) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const b = f.b, boxed = b.scene !== 'card'; if (boxed) scoreBox(scr, b, sd);
   const line = callLine(callText(b.call, sd), sec, callT, b);
   if (line) { scr.rect(0, 0, SW, SAFE_Y + 7, K); scr.rect(0, SAFE_Y + 7, SW, 1, S); centred(scr, line, SAFE_Y, W); }

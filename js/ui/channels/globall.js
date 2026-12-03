@@ -1482,6 +1482,7 @@ export function callLine(text, sec, callT, b) {
   return line && sec - callT < 4 && b.scene !== 'ad' ? (line.length > max ? `${line.slice(0, max - 1)}.` : line) : '';
 }
 function bar(scr, f, sd, stop, sec, replay, callT) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const b = f.b, sc = b.score, top = `${sd.c[0].code} ${sc[0]}-${sc[1]} ${sd.c[1].code}`;
   const fin = b.scene === 'final' || (b.scene === 'card' && b.card === 'result');
   const ht = b.kind === 'whistle' && b.ph === 0 && f.k > 0.5 || (b.scene === 'desk' && b.kind === 'desk');
@@ -1660,6 +1661,7 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   // live picture in the bottom right-hand corner; the match display runs on with the live clock.
   const overs = replay || cams ? [] : bc.overlays || [], under = screen(SW, SH);
   const over = (scr, sec, o) => {
+    if (scr.clean) return paint(scr, sec, false); // (a classic's picture: the play itself, not the replay over it, HL-14)
     sd.on = o.on; closeUp(scr, o, (sec - o.t0) / o.dur, sec, sd);
     under.fill(K); paint(under, sec, false, false, true); sd.on = o.on;
     const x0 = SW - INSET.w - 3, y0 = INSET.y;

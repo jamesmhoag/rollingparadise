@@ -25,6 +25,7 @@ export function scoreBoxes(scr, sd, score, lit, o = {}) {
 // The call in a strip (o.callY: its top), and LIVE (or REPLAY: rp) as a tag (o.tagX, o.tagY: its corner), a light
 // blinking beside LIVE.
 export function underBar(scr, line, rp, sec, o = {}) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const cy = o.callY ?? 13, tx = o.tagX ?? 0, ty = o.tagY ?? 111;
   if (line) { scr.rect(0, cy, SW, 8, K); centred(scr, line, cy + 2, W); }
   // (its words kept inside the safe area, BC-23: the box grows out to the edge round them)

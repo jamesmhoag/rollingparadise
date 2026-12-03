@@ -158,6 +158,7 @@ const lerp3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 // ---------- the overlay ----------
 // the bug: LIVE or REPLAY as FastCar's; PHOTO and INQUIRY blinking, OFFICIAL and PADDOCK steady, in its place
 function bug(scr, sec, mode = 'live') {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   fcBug(scr, sec, mode === 'live', mode === 'replay', t('tuner.beast')); if (mode === 'live' || mode === 'replay' || !mode) return;
   const l = up(t(`tv.br.bug.${mode}`)), lx = SW - SAFE_X - textWidth(l), on = mode === 'official' || mode === 'paddock' || wave(sec, 6) > -0.2; scr.rect(lx - 3, 0, SW - lx + 3, SAFE_Y + 7, on ? W : K); scr.text(l, lx, SAFE_Y, on ? K : W);
 }
@@ -167,6 +168,7 @@ function bug(scr, sec, mode = 'live') {
 // bright tick between two squares.
 const ORDER_Y = SH - SAFE_Y - 8; // (the running order's squares: their numbers clear of the bottom, BC-23)
 function orderRow(scr, who, order, gaps = [], hold = 0, mark = -1) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   // (inside the safe area, BC-23: the row's squares fit between its sides, the numbers clear of the bottom)
   const y = ORDER_Y, room = SW - SAFE_X * 2, wide = order.length * 11 + 12 <= room, cw = wide ? 11 : Math.min(8, Math.floor(room / Math.max(1, order.length))); let x = SAFE_X;
   scr.rect(0, y - 1, SW, SH - y + 1, K);
@@ -179,6 +181,7 @@ function orderRow(scr, who, order, gaps = [], hold = 0, mark = -1) {
 }
 // the bar above it: the leader and its lead, the clock, the fraction or the distance to run; under them the call
 function bar(scr, left, right, line, sec, lineCol = W) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const y = ORDER_Y - 15; scr.rect(0, y, SW, 14, K); scr.rect(0, y, SW, 1, E);
   scr.text(left, SAFE_X, y + 2, W); if (right) scr.text(right, SW - SAFE_X - textWidth(right), y + 2, H);
   if (textWidth(line) <= SW - SAFE_X * 2) return scr.text(line, SAFE_X, y + 8, lineCol);
@@ -191,6 +194,7 @@ function bar(scr, left, right, line, sec, lineCol = W) {
 // (bottom left, see-through: no box, the picture shows round the oval; scaled up so the dots in a bunch stand apart)
 const MAP = { x: SAFE_X - 2, y: SH - SAFE_Y - 8 - 15 - 48, w: 92, h: 46 }; // (over the bar: ORDER_Y, BC-23)
 function trackMap(scr, xs, lead) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const G = geo(), X = G.hw + G.far + 1, Z = G.far + 1, k = Math.min((MAP.w - 4) / (2 * X), (MAP.h - 4) / (2 * Z)), cx = MAP.x + MAP.w / 2, cy = MAP.y + MAP.h / 2;
   const pt = (a) => [Math.round(cx + a.x * k), Math.round(cy - a.z * k)];
   for (let s = 0; s < 160; s++) { const [x, y] = pt(CO.at(CO.wireAt() + (s / 160) * CO.LAP(), CO.MID)); scr.set(x, y + 1, K); scr.set(x, y, M); }

@@ -444,6 +444,7 @@ function introCard(scr, p, sd, tm, k) {
 // it; LIVE or REPLAY in the top corner.
 const BAR_Y = SH - SAFE_Y - 11; // (its words inside the safe area, BC-23; the bar runs on to the bottom edge)
 function bar(scr, f, sd, sec, replay, callT) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const b = f.b, T = TUNING.dribblehoops, done = b.scene === 'final' || b.card === 'result', scored = b.e && b.kind === b.e.act && f.k > 0.86 ? b.e.score : b.score, y = BAR_Y;
   const order = DH.hoopOf(0, b.q)[0] > CX ? [0, 1] : [1, 0]; // (whoever is going right is defending the left)
   scr.rect(0, y, SW, SH - y, K); scr.rect(0, y, SW, 1, E);

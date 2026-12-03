@@ -1126,6 +1126,7 @@ const lapTime = (x) => x.toFixed(3);
 const BAR_W = 93, BAR_Y = SH - SAFE_Y - 12; // (the running order beside it wide enough for every name in full, and a move's arrow)
 // The play-by-play line (the ticker) on top, the lap, the leader and the gap under it.
 function bar(scr, left, mid, right, line, lineCol = W, blink = false, sec = 0, w = SW) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   // (its words inside the safe area, BC-23: the bar runs on to the edges, what is written on it keeps clear of them)
   const y = BAR_Y, ty = y + 2, ly = y + 7, R = w === SW ? SW - SAFE_X : w - 2; scr.rect(0, y, w, SH - y, K); scr.rect(0, y, w, 1, E); scr.rect(0, y + 1, w, 1, S);
   scr.text(left, SAFE_X, ly, W); if (mid) scr.text(mid, Math.round((w - textWidth(mid)) / 2), ly, W);
@@ -1140,6 +1141,7 @@ function bar(scr, left, mid, right, line, lineCol = W, blink = false, sec = 0, w
 // The race's state, up top between the bug and LIVE when it is not plain racing: the caution (flashing, a yellow
 // flag's stripes either side), the last lap (a white flag), the chequered flag
 function stateTag(scr, state, sec) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   if (!state) return;
   const word = t(`tv.fc.state.${state}`).toUpperCase(), w = textWidth(word) + 16, x = Math.round((SW - w) / 2), on = state !== 'caution' || wave(sec, 5) > -0.4;
   const y0 = SAFE_Y - 2; scr.rect(x, 0, w, y0 + 9, K); scr.rect(x, y0 + 8, w, 1, state === 'caution' ? (on ? W : E) : H);
@@ -1154,6 +1156,7 @@ function arrow(scr, x, y, dir) {
   art.forEach((row, k) => { for (let dx = 0; dx < 5; dx++) if (row[dx] === 'x') scr.set(x + dx, y + 1 + k, col); });
 }
 function orderBox(scr, rows, sec, every = 2.6) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const { x, y } = ORDER, w = SW - x, pages = Math.max(1, Math.ceil(rows.length / 4)), pg = Math.floor(sec / every) % pages;
   scr.rect(x, y, w, SH - y, K); scr.rect(x, y, w, 1, E); scr.rect(x, y, 1, SH - y, E);
   for (let i = 0; i < pages; i++) scr.set(x + 3 + i * 3, y + 2, i === pg ? W : M);
@@ -1168,6 +1171,7 @@ function orderBox(scr, rows, sec, every = 2.6) {
 // The pit clocks, over the bar on the left: each car in the pits (the two nearest the front), its number and how long
 // it has been in, counting; held a moment once it is back out
 function pitClocks(scr, r, bf, drOf, order) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const bs = beatSecs(), stops = stopsOf(r), now = stops.filter((x) => bf >= x.b0 && bf <= x.b1 + 2.5 / bs).sort((a, c) => order.indexOf(a.car) - order.indexOf(c.car)).slice(0, 2);
   now.forEach((x, k) => {
     const y = BAR_Y - 10 - k * 8, secs2 = (Math.min(bf, x.b1) - x.b0) * bs, done2 = bf > x.b1, txt = `${DRIVERS[drOf(x.car)].num}`, tm = `${secs2.toFixed(1)}S`;
@@ -1194,6 +1198,7 @@ function boxTimes(r, i, bf) {
 // the track from above, over the running order: every car a dot (no numbers), the leader a
 // ring, cars in the pits hollow, the caution a flag
 function trackMap(scr, cars, lead, caution, sec) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   sync();
   scr.rect(MAP.x, MAP.y, MAP.w, MAP.h, K); scr.rect(MAP.x, MAP.y, MAP.w, 1, E); scr.rect(MAP.x, MAP.y, 1, MAP.h, E);
   for (let p = 0; p < TR.LAP; p += 0.5) { const a = TR.at(p), [x, y] = MAP_PT(a.x, a.z); scr.set(x, y, S); }
@@ -1213,6 +1218,7 @@ function trackMap(scr, cars, lead, caution, sec) {
 let BUG_W = 0;
 const bugW = () => BUG_W ||= Math.max(textWidth(t('tuner.fastcar').toUpperCase()), ...TR.CIRCUIT.flatMap((id) => [t('tv.fc.race', { track: t(`tv.fc.track.${id}`) }), t('tv.fc.replayOf', { track: t(`tv.fc.track.${id}`) })].map((x) => textWidth(x.toUpperCase())))) + 5;
 export function bug(scr, sec, live = true, replay = false, name = null) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   // (inside the safe area, BC-23: the box runs on to the corner, its words clear of the glass's edge)
   const b = (name ?? t('tuner.fastcar')).toUpperCase();
   if (name != null) { scr.rect(0, 0, SAFE_X + textWidth(b) + 3, SAFE_Y + 7, K); scr.text(b, SAFE_X, SAFE_Y, W); }
@@ -1425,6 +1431,7 @@ const liveBug = (...a) => bug(...a);
 // and the bar over them (overlay), so it is never behind; only a commercial covers it.
 const QBAR_W = 76, QROWS = 4, QPAGE = 3;
 function qualiTower(scr, q, done, who, run, sec) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const x = QBAR_W, y = ORDER.y, w = SW - x, st = standings(q, done), pole = st.run[0], timed = st.run.map((dr, k) => [pad2(k + 1), dr, k === 0 ? lapTime(q.times[dr]) : `+${(q.times[dr] - q.times[pole]).toFixed(3)}`, false]);
   // (pages of the times, the car on track kept on the last row)
   const per = run ? QROWS - 1 : QROWS, pages = Math.max(1, Math.ceil(timed.length / per)), pg = Math.floor(sec / QPAGE) % pages, rows = timed.slice(pg * per, pg * per + per);

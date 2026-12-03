@@ -177,5 +177,22 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
   }
   ok(cards >= 6 && halves >= 3, `MV-10 cards come up (${cards}, of them ${halves} the player of the half)`); }
 
+// HL-14: classics: a close-up never has a broadcast's interface in it (every sport draws its game clean: no words at
+// all through its plays), a classic is the action close up at speed and then slowed, marked CLASSIC; a replay's
+// close-up marked REPLAY
+{ const HC = await import('../js/ui/channels/highlights.js');
+  for (const sp of HL.SPORTS) {
+    const rec = HC.leagueRec(sp, 17), g = HC.readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').slice(0, 3)), clean = screen(TV_W, TV_H); clean.clean = true; let words = [];
+    HL.offerLegacy(sp, rec, g.moments, g.recap.story); // (for the reel of them all, below)
+    const text = clean.text; clean.text = (str, ...a) => { if (String(str).trim()) words.push(String(str)); return text(str, ...a); };
+    for (const m of g.clips) for (const d of [-1, -0.3, 0, 0.3]) g.ch.draw(clean, m.tk + d);
+    ok(words.filter((w) => !/^\d{1,2}$/.test(w)).length === 0, `HL-14 ${sp}: its plays drawn clean, no interface (${[...new Set(words)].slice(0, 4).join(' | ')})`);
+    const m = g.clips[0], seg = HC.classicSeg(g.ch, m, HC.labelOf(m, g.names)), seen = [], out = screen(TV_W, TV_H), t2 = out.text; out.text = (str, ...a) => { seen.push(String(str)); return t2(str, ...a); };
+    seg.draw(out, 0.2, 0.2); const atSpeed = seen.slice(); seen.length = 0; seg.draw(out, seg.dur - 0.1, 1);
+    ok(atSpeed.includes(t('tv.status.classic').toUpperCase()) && !atSpeed.includes(t('tv.hl.slowmo').toUpperCase()) && seen.includes(t('tv.hl.slowmo').toUpperCase()) && seen.includes(t('tv.status.classic').toUpperCase()), `HL-14 ${sp}: a classic: close up at speed, then slowed, marked Classic`);
+    seen.length = 0; HC.clipSeg(g.ch, m, 'X').draw(out, 1e3, 1); ok(!HL.replayOf(m).slow || seen.includes(t('tv.status.replay').toUpperCase()), `HL-14 ${sp}: a replay's close-up is marked Replay`);
+  }
+  const all = HC.classicsOf(null, 8, 6); ok(all.length > 1 && new Set(all.map((x) => x.e.m.sport)).size > 1 && HC.classicsReel(null, 6).every((c) => c.kind === 'classic'), `HL-14 a reel of the classics of all Paradise Sports (${all.map((x) => x.e.m.sport)})`); }
+
 if (fails.length) { console.log('FAIL ' + fails.slice(0, 40).join('\nFAIL ')); process.exit(1); }
 console.log('ok, highlights: key moments in every sport, the replays, the story, the recap, the match highlights, the legacy reel, the post-game show and the shows before the bet');

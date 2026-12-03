@@ -867,6 +867,7 @@ export const centred = (scr, str, y, c) => { let s = String(str); while (s.lengt
 // round and clock in the middle, brighter than the names; under it the play-by-play, centred (before the match, it
 // turns over to their lifetime records)
 function overlay(scr, f, who, sec, replay) {
+  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const b = f.b, y = SH - SAFE_Y - 14; scr.rect(0, y, SW, SH - y, K); scr.rect(0, y, SW, 1, E); scr.rect(0, y - 1, SW, 1, S); // (its words inside the safe area, BC-23)
   const flash = b.kind === 'react' && b.pts && f.k < 0.6 && wave(sec, 18, 0) > 0, mid = b.scene === 'final' ? t('tv.final') : `${t('tv.round', { n: b.r + 1 })} ${clockText(f.clock)}`, half = Math.ceil(textWidth(mid) / 2) + 4, EDGE = SAFE_X;
   for (const i of [0, 1]) {
