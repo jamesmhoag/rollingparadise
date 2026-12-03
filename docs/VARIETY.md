@@ -281,4 +281,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   keeper's gloves reach the ball's own point, high or low, at the post or in the corner, the body stretching in when
   the ball is beyond the arms; a caught ball held where the gloves are drawn), Globall's headers (met at the height
   the cross comes in at: a little spring for one just over the head, a full leap taken off further out and held longer
-  for one hung up high, higher again in traffic, the two beside them going up to match).
+  for one hung up high, higher again in traffic, the two beside them going up to match), Kickball's fielding in the replay
+  cameras (VK-2: a fielder taking a grounder or a throw close by has the hands where the ball is, down in the dirt for one
+  rolling, at the waist or chest for one on the hop, up for one bounding high).
