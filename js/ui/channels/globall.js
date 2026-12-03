@@ -1390,7 +1390,7 @@ function saveReplay(scr, b, s, sec, sd) {
   // FT-3 from the moment he goes for it until it is gone or gathered, the gloves are where the ball is: up for a high one,
   // down at the shins for one at his legs, out at full stretch at the end of a dive (the pose bent to meet it)
   const meet = s > hit - 0.15 && (after < 0.45 || e.res === 'caught') && pose !== 'hold' && pose !== 'sprawl', dirK = sideOn ? d : 1;
-  const P0 = pose === 'ready' ? bob('ready', sec, 0, 1) : F[pose], Pm = meet ? reachTo(P0, 'both', [((tx - kx) / 2.6) * dirK, (ty - ky) / 2.6], { lean: 4 }) : P0;
+  const P0 = pose === 'ready' ? bob('ready', sec, 0, 1) : F[pose], tgt = [((tx - kx) / 2.6) * dirK, (ty - ky) / 2.6], Pm = eyesOn(meet ? reachTo(P0, 'both', tgt, { lean: 4 }) : P0, s < hit + 0.1 ? tgt : null); // (VA-6 the eyes on where it is going)
   const kj = big(scr, pose, kx, ky, dirK, 2.6, kl, ka, sec, { view: sideOn ? null : 'front', pose: Pm });
   // the ball: from the shooter toward the camera's side of the goal, growing; then held (in his gloves), or away off his hands
   const gl = [(kj[HB][0] + kj[HF][0]) / 2, Math.min(kj[HB][1], kj[HF][1])];

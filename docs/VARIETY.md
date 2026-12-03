@@ -298,5 +298,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   time, near spent after extra time; a keeper less so. `tire()` wears any manner the same way for the other sports.
 - **Eyes on it** (VA-6), begun: `eyesOn()` (ui/fit.js) tilts the head about the neck toward a point, as far as a neck
   goes, a target behind left alone; `drawAt(…, { eyes })` takes it as a point on the picture. Used by Globall's strike
-  (on the ball till it is struck), Kickball's outfield catch and the roller taking the throw back (watching it all the way
+  (on the ball till it is struck), the keeper in the save close-up (on where it is going), Kickball's outfield catch and the roller taking the throw back (watching it all the way
   in, a moment behind it).
