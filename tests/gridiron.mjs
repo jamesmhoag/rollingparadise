@@ -171,7 +171,8 @@ ok(B.filter((b) => b.kind === 'line' && b.e?.act === 'snap').every((b) => !b.pcl
     const h = BB[BB.findIndex((b) => b.kind === 'helped') + 1]; ok(h && h.lu[BB.find((b) => b.kind === 'helped').e.team].includes(BB.find((b) => b.kind === 'helped').e.sub), 'GR-20 from then on his backup is in the lineup'); } }
 // GB-3 the tackle seen: the tackler goes in off his feet and the two go down together
 ok(B.filter((b) => b.call).every((b) => named(b.call.key)), 'GB-8 every call has its words');
-ok(momentsOf('gridiron', bc).some((x) => x.kind === 'td'), 'GB-13 the touchdowns are highlights');
+{ let sd = 11, mt; do mt = GI.script(sd++, [{ team: 2, p: 0.5 }, { team: 7, p: 0.5 }]); while (!mt.ev.some((e) => e.td) && sd < 40); // (a game with a touchdown in it: a 6-3 game has none)
+  ok(momentsOf('gridiron', GI.broadcast(mt)).some((x) => x.kind === 'td'), 'GB-13 the touchdowns are highlights'); }
 ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-two in the formation');
 { const play = B.find((b) => b.kind === 'snap' && b.e.kind === 'run' && b.e.res === 'tackle' && b.e.moves?.some((m) => m.kind === 'tackle' && m.tt > 1));
   ok(play, 'GB-3 a run brought down by a tackle'); }
