@@ -7,7 +7,7 @@ import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
 import { openPack } from './foilpack.js';
 import { bookBar, bookView, onBook, pouchBar, pouchView, onPouch } from './bookbar.js';
-import { app, hud, oppTip, trickTag, diceSummary, nameTag } from './app.js';
+import { app, hud, oppTip, trickTag, diceSummary, nameTag, markWanted } from './app.js';
 import { faceList, dieName, canMelt, matOf, rollDie, boutCopy } from '../dice.js';
 import { meltVolume, castNeed, castFor, mixDyes, mixOpen } from '../forge.js';
 import { dieEl, dieTip, trickTip, trickWords, drinkTip, cardTip, chipEl, chipTip, cardEl, drinkEl, feltStyle, passEl, keyEl, claimEl, cardRule, cursorPicker } from './parts.js';
@@ -15,7 +15,7 @@ import { walletEl, jacketEl } from './gear.js';
 import * as D from '../data.js';
 import * as R from '../run.js';
 import { traitRule } from '../bout.js';
-import { planner, loadoutBox } from './prep.js';
+import { planner, loadoutBox, oppPreview } from './prep.js';
 import { rollerCard } from './rollercard.js';
 import { trickItem as trickListItem } from './trickcard.js';
 import { cents } from '../util.js';
@@ -67,6 +67,7 @@ export function hubScene(root) {
   delete run.hold; // no bout is being set up here: the whole purse is yours to spend
   const H = hud(F.name, tx('floor.floor-of-4', { floor: run.floor }));
   if (at.floor !== run.floor) { at.floor = run.floor; at.k = 'entry'; }
+  const trades = h('div', { class: 'box col floor-trades' }), hover = h('div', { class: 'opp-hover' });
   const news = h('ul', { class: 'news list' }), book = h('div', { class: 'inv list' }), pouch = h('div', { class: 'row wrap hub-pouch' }), hint = h('p', { class: 'sub fade-t' });
   const plan = h('div', { class: 'plan', style: { '--fc': FLOOR_HUE[run.floor] } }, h('div', { class: 'carpet' }));
   const rooms = {}, me = h('div', { class: 'pawn', style: { '--cc': D.CLASSES[run.cls].color }, tip: () => tx('floor.you-click-anywhere-on', { heroName: D.heroName(run.cls, run.roller) }) }, h('i', {}), h('b', { text: tx('floor.you') }));
@@ -90,20 +91,42 @@ export function hubScene(root) {
     h('div', { class: 'side hub-me' }, nameTag('big'),
       h('div', { class: 'box scroll', style: { flex: '1' } }, h('div', { class: 'row between book-head' }, h('span', { class: 'cap', text: t('floor.yourBook') }), bookBar()), book, h('div', { class: 'row between book-head' }, h('span', { class: 'cap', text: tx('floor.your-pouch') }), pouchBar(() => app.run.dice)), pouch, hint)),
     h('div', { class: 'plan-fit' }, plan),
-    h('div', { class: 'side' }, h('div', { class: 'box scroll', style: { flex: '1' } }, h('span', { class: 'cap', text: t('floor.news') }), news)))));
+    h('div', { class: 'side' }, trades, h('div', { class: 'box scroll', style: { flex: '1' } }, h('span', { class: 'cap', text: t('floor.news') }), news)))), hover);
+  // the hover over a table: the Roller at it (oppPreview), held beside the plan while the pointer is on the table
+  function peek(opp, el) {
+    if (!opp) { hover.classList.remove('on'); return; }
+    // (the table's own words, the wager and when it opens, under them: the pointer's hover would cover the panel)
+    hover.replaceChildren(oppPreview(opp)); const more = h('div', { class: 'opp-hover-more' }); more.innerHTML = el._more?.() || ''; hover.firstChild.append(more);
+    const r = el.getBoundingClientRect(), page = root.getBoundingClientRect(), s = root.offsetWidth / page.width || 1;
+    const left = (r.left - page.left) * s, right = (r.right - page.left) * s, w = 460;
+    hover.style.left = `${right + w + 16 < root.offsetWidth ? right + 12 : Math.max(8, left - w - 12)}px`; hover.style.top = `${Math.max(70, Math.min((r.top - page.top) * s - 40, root.offsetHeight - hover.offsetHeight - 12))}px`;
+    hover.classList.add('on');
+  }
+  // the trades posted on this floor, once you have seen them at the Trader: what each gives and how much of it you hold
+  function tradeRows() {
+    if (!R.traderSeen(run) || !R.tradesOf(run).some((T) => !T.done)) { trades.style.display = 'none'; return []; }
+    trades.style.display = '';
+    return [h('span', { class: 'cap', text: tx('floor.trades.hud') }), ...R.tradesOf(run).map((T, i) => { const held = R.tradeHold(run, T).filter(Boolean).length;
+      const row = h('div', { class: `col trade-hud ${T.done ? 'done' : ''}` }, h('div', { class: 'row' }, h('i', { class: 'want-tab', text: tx('trade.mark', { n: i + 1 }) }), trickTag(T.prize, run.cls)),
+        h('small', { class: held === T.asks.length ? 'good' : 'dim', text: T.done ? tx('floor.trade.done') : tx('floor.trade.held', { n: held, of: T.asks.length }) }));
+      row._tip = () => `<b>${tx('floor.trade.n', { n: i + 1 })}</b><p>${T.asks.map((a, k) => `${D.TRICKS[a.id].name}: ${R.tradeHold(run, T)[k] ? tx('floor.trade.ask.held') : tx('floor.trade.ask.missing')}`).join('<br>')}</p>`; row.classList.add('has-tip'); return row; })];
+  }
 
   function tiles() {
     const out = [], buyin = (min) => toast(t('floor.buyin', { min: cents(min) }), 'warn');
     fs.tables.forEach((tb, i) => { const st = R.tableState(run, i);
       const lock = { later: t('floor.table.later'), passed: t('floor.table.passed') }[st], wager = R.wagerOf(run, 'table', i), over = st === 'beaten' || st === 'lost';
-      out.push({ k: 't' + i, unseen: !tb.seen, cls: `table ${over ? 'done' : ''} ${lock ? 'locked' : ''}`, ico: '🎴', name: tb.seen ? tb.opp.name : t('floor.table.name', { n: i + 1 }), tag: t('floor.table.tag', { choice: i ? t('floor.table.choice') : '', felt: D.feltOf(tb.felt).name }), felt: tb.felt,
+      const more = () => `${over ? '' : t('floor.table.wagerTip', { wager: cents(wager), need: cents(R.buyIn(run, 'table', i)), mult: D.TUNING.wager.base })}${lock ? `<p class="bad keep">${lock}</p>` : `<p class="keep">${t(i ? 'floor.table.choiceTip' : 'floor.table.firstTip')}</p>`}`;
+      out.push({ k: 't' + i, unseen: !tb.seen, opp: tb.seen ? tb.opp : null, cls: `table ${over ? 'done' : ''} ${lock ? 'locked' : ''}`, ico: '🎴', name: tb.seen ? tb.opp.name : t('floor.table.name', { n: i + 1 }), tag: t('floor.table.tag', { choice: i ? t('floor.table.choice') : '', felt: D.feltOf(tb.felt).name }), felt: tb.felt,
         sub: st === 'beaten' ? t('floor.table.beaten') : st === 'lost' ? t('floor.table.lost') : st === 'passed' ? t('floor.table.packed') : st === 'later' ? t('floor.table.opensAfter') : (tb.seen ? t('floor.table.seen', { cls: D.CLASSES[tb.opp.cls].name, worth: cents(tb.opp.worth), closes: i ? t('floor.table.closesOther') : '' }) : t('floor.table.stranger')) + t('floor.table.wager', { wager: cents(wager) }),
-        tip: () => `${tb.seen ? oppTip(tb.opp) : t('floor.table.unknown')}${over ? '' : t('floor.table.wagerTip', { wager: cents(wager), need: cents(R.buyIn(run, 'table', i)), mult: D.TUNING.wager.base })}${lock ? `<p class="bad keep">${lock}</p>` : `<p class="keep">${t(i ? 'floor.table.choiceTip' : 'floor.table.firstTip')}</p>`}`,
+        tip: () => `${tb.seen ? oppTip(tb.opp) : t('floor.table.unknown')}${more()}`,
+        more,
         on: () => { if (over) return toast(t('floor.table.closed')); if (lock) return toast(lock, 'warn'); if (!R.canAfford(run, 'table', i)) return buyin(R.buyIn(run, 'table', i)); app.nav.prep('table', i); } }); });
     const b = fs.boss, bossOn = R.bossReady(run), bossOver = R.bossDone(run), allIn = R.allIn('boss');
-    out.push({ k: 'boss', felt: b.felt || 'royal', cls: `boss ${bossOn ? '' : 'locked'} ${bossOver ? 'done' : ''}`, ico: '👑', name: b.opp.name, tag: t('floor.boss.tag'),
+    out.push({ k: 'boss', opp: bossOn ? b.opp : null, felt: b.felt || 'royal', cls: `boss ${bossOn ? '' : 'locked'} ${bossOver ? 'done' : ''}`, ico: '👑', name: b.opp.name, tag: t('floor.boss.tag'),
       sub: bossOver ? t(b.beaten ? 'floor.boss.beaten' : 'floor.boss.lost') : bossOn ? t(allIn ? 'floor.boss.allIn' : 'floor.boss.open', { worth: cents(b.opp.worth), mult: allIn ? 1 + (D.TUNING.wager.bossMatch ?? 1) : D.TUNING.wager.boss }) : t(R.tablesLeft(run) === 2 ? 'floor.boss.need2' : 'floor.boss.need1'),
       tip: () => (bossOn ? oppTip(b.opp) + (bossOver ? '' : t(allIn ? 'floor.boss.allInTip' : 'floor.boss.wagerTip', { wager: cents(R.wagerOf(run, 'boss')), match: D.TUNING.wager.bossMatch ?? 1 })) : t('floor.boss.hidden', { name: b.opp.name })),
+      more: () => (bossOver ? '' : t(allIn ? 'floor.boss.allInTip' : 'floor.boss.wagerTip', { wager: cents(R.wagerOf(run, 'boss')), match: D.TUNING.wager.bossMatch ?? 1 })),
       on: () => { if (bossOver) return toast(t('floor.table.closed')); if (!bossOn) return toast(t('floor.boss.notYet'), 'warn'); if (!R.canAfford(run, 'boss')) return buyin(R.buyIn(run, 'boss')); app.nav.prep('boss', 0); } });
     out.push({ k: 'smith', ico: '⚒️', name: t('floor.smith.name'), sub: t('floor.smith.sub'), tip: t('floor.smith.tip'), on: () => smithPanel() });
     out.push({ k: 'dice', ico: '🎲', name: t('floor.dice.name'), sub: t('floor.dice.sub', { n: R.diceShop(run).length }), tip: t('floor.dice.tip'), on: () => diceShopPanel() });
@@ -134,9 +157,13 @@ export function hubScene(root) {
       const [, nm, sub, tag] = el.children, brand = brandOfRoom(kindOf(t.k)); // (a shop's name is its brand's neon sign: content/brands.js)
       if (brand) { if (!nm.firstChild?.classList?.contains('brand-sign')) { nm.replaceChildren(brandSign(brand)); nm.classList.add('branded'); el.classList.add('branded'); } } else swapText(nm, t.name); swapText(sub, t.sub); if (t.tag) tag.textContent = t.tag; tag.style.opacity = t.tag ? 1 : 0;
       if (t.felt) for (const [p, v] of Object.entries(feltStyle(t.felt))) el.style.setProperty(p, v);
-      el.classList.toggle('unseen', !!t.unseen); el.onclick = () => visit(t.k, t.on); el._tip = t.tip; el.classList.add('has-tip'); }
+      el.classList.toggle('unseen', !!t.unseen); el.onclick = () => visit(t.k, t.on); el._tip = t.opp ? null : t.tip; el.classList.toggle('has-tip', !t.opp); el._more = t.opp ? t.more : null;
+      // a table with someone you can see at it: on hover, them as they will sit down (their sign and gear, how they
+      // stake their position, their numbers, Book and dice), trades' tricks ringed
+      el.onmouseenter = t.opp ? () => peek(t.opp, el) : null; el.onmouseleave = t.opp ? () => peek(null) : null; }
+    trades.replaceChildren(...tradeRows());
     syncList(news, run.news.slice(-7).map((text, i) => ({ text, k: run.news.length - Math.min(7, run.news.length) + i })).reverse(), (n) => n.k, (n) => h('li', { text: n.text }));
-    syncList(book, bookView(run.tricks), (t) => t.uid + ':' + D.qOf(t) + ':' + D.condOf(t), (t) => trickTag(t, run.cls));
+    syncList(book, bookView(run.tricks), (t) => t.uid + ':' + D.qOf(t) + ':' + D.condOf(t), (t) => trickTag(t, run.cls), (e, t) => markWanted(e, t.id));
     // your dice: point at one for what it is, click it to hold it up close
     syncList(pouch, pouchView(run.dice), (d) => d.id + ':' + faceList(d).join(), (d) => { const el = dieEl(d); el._tip = () => dieTip(d); el.classList.add('has-tip'); el.addEventListener('click', () => holdUp(el)); return el; });
     swapText(hint, R.brokeHint(run) || t('floor.pouchHint', { dice: diceSummary(run.dice) }));
@@ -246,6 +273,7 @@ const trickLine = (t) => { const def = D.defOf(t); return [trickListItem(t).oute
 // a shop row showing trick `t`: its type's colour, and → [its name, its line of detail]
 const showTrick = (el, t) => { el._t = t; el.style.setProperty('--tc', D.TYPES[D.TRICKS[t.id].type].color); return trickLine(t); };
 function traderPanel() {
+  R.sawTrader(app.run); rerender?.(); // (the trades' marks show from now on this floor)
   const run = app.run, fs = run.fs;
   const shelf = h('div', { class: 'items list' }), mine = h('div', { class: 'items list' }), secret = h('div', { class: 'items list' }), secretWrap = h('div', { class: 'fade-t' }, h('span', { class: 'cap', text: tx('floor.secret-shelf-the-trader') }), secret);
   const restockBtn = btn('', () => { tryDo(R.restock(run), restockBtn); done(); }, tx('floor.restock-clears-the-shelf'), 'small');

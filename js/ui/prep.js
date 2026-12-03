@@ -3,7 +3,7 @@ import { h, syncList, toast, btn, tween, wait, pulse, swapText, openPanel, close
 import { chipPainter } from './chippaint.js';
 import { stackEdit, ADDS } from '../stackedit.js';
 import { sfx } from './sfx.js';
-import { nameTag, app, hud, oppTip, trickTag, diceSummary } from './app.js';
+import { nameTag, app, hud, oppTip, trickTag, diceSummary, markWanted } from './app.js';
 import { chipEl, chipSig, chipGlyph, chipTip, dieEl, dieTip, statTip, trickTip, trickChip, trickLook, trickWord, drinkEl, cardEl, focusRule, focusTierText } from './parts.js';
 import { jacketEl } from './gear.js';
 import { signOf, dressSign, dressFelt, nameSign } from './sign.js';
@@ -150,8 +150,14 @@ export function planner(getExtra, onChange, { maxW = 400 } = {}) {
 }
 
 // ---------- the opponent, as they will sit down ----------
-const bookCard = (tr, cls) => trickTag(tr, cls);
-function oppPanel(opp) {
+// (a trick a posted trade asks for is ringed, once you have seen the Trader)
+const bookCard = (tr, cls) => markWanted(trickTag(tr, cls), tr.id);
+const sideCache = new WeakMap();
+// The opponent on a table's hover on the floor: as they will sit down (oppPanel), with their numbers and their dice
+export function oppPreview(opp) {
+  const P = oppPanel(opp, { full: true }); P.classList.add('opp-hover-panel'); return P;
+}
+function oppPanel(opp, { full = false } = {}) {
   // their business card: the same card you will hold if you win it
   const bizCard = (o, Tr) => { const c = cardEl(D.bizCardId(o.roster || R.rosterIdOf(o))); c._tip = () => t('trait.card-tip', { name: o.name, title: Tr.title, trait: Tr.name, rule: B.traitRule(Tr), flavor: Tr.flavor }); c.classList.add('has-tip'); return guided(c, 'boss-trait'); };
   const sign = nameSign('them', opp.name, D.CLASSES[opp.cls].name, { ...signOf('them', opp.sign), crown: opp.boss ? { level: Math.max(1, Math.min(4, opp.floor || 1)) } : null }, 'prep-sign');
@@ -160,13 +166,22 @@ function oppPanel(opp) {
     opp.jacket && D.JACKETS[opp.jacket] ? jacketEl(opp.jacket) : h('span', { class: 'gear-none', text: t('prep.opp.nojacket') }),
     opp.drink ? drinkEl(opp.drink) : h('span', { class: 'gear-none', text: t('prep.opp.nodrink') }),
     T && D.CARDS[D.bizCardId(opp.roster || R.rosterIdOf(opp))] ? bizCard(opp, T) : null);
-  let sd = null; try { sd = R.previewOpponent(opp); } catch { sd = null; }
-  const V = positionView({ CH: 34, maxW: 380, mirror: true }); if (sd) V.draw(sd);
+  let sd = sideCache.get(opp) || null; if (!sd) { try { sd = R.previewOpponent(opp); sideCache.set(opp, sd); } catch { sd = null; } }
+  const V = positionView({ CH: full ? 26 : 34, maxW: full ? 300 : 380, mirror: true }); if (sd) V.draw(sd);
   return h('div', { class: 'box col opp-panel', guide: 'opponent' },
     h('div', { class: 'row between' }, h('span', { class: 'cap', text: t('prep.across') }), h('span', { class: 'sub', guide: 'opponent', tip: () => oppTip(opp), text: `${opp.title ? opp.title + ' · ' : ''}${t('prep.opp.line', { cls: D.CLASSES[opp.cls].name, amt: cents(opp.worth) })}` })),
     h('div', { class: 'row', style: { alignItems: 'center', gap: '14px' } }, sign, gear),
     h('span', { class: 'cap', text: t('prep.theirs') }), sd ? V.board : h('p', { class: 'sub', text: '—' }),
-    h('span', { class: 'cap', text: t('prep.theirBook', { dice: diceSummary(opp.dice) }) }), h('div', { class: 'bookcards' }, opp.tricks.map((tr) => bookCard(tr, opp.cls))));
+    full ? oppStats(opp) : null,
+    h('span', { class: 'cap', text: t('prep.theirBook', { dice: diceSummary(opp.dice) }) }), h('div', { class: 'bookcards' }, opp.tricks.map((tr) => bookCard(tr, opp.cls))),
+    full ? h('div', { class: 'row wrap opp-dice' }, ...opp.dice.map((d) => dieEl(d))) : null);
+}
+// their six numbers, worth and position, as the pills on your own HUD
+function oppStats(o) {
+  const v = { trickery: o.tip.trickery, ingenuity: o.tip.ingenuity, proficiency: o.tip.proficiency, charisma: o.c?.charisma ?? 0, cunning: o.c?.cunning ?? 0, conviction: o.c?.conviction ?? 0 };
+  return h('div', { class: 'col opp-stats' },
+    h('div', { class: 'stats' }, ...Object.entries(v).map(([k, n]) => h('span', { class: 'stat' }, h('em', { text: D.STATS[k].name }), h('b', { text: String(n) })))),
+    h('p', { class: 'sub', text: t('prep.opp.numbers', { worth: cents(o.worth), bet: o.dims.meterRows, stake: o.dims.barRows, high: o.dims.stackMax }) }));
 }
 
 // ---------- commitment ----------

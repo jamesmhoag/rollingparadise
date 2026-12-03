@@ -489,26 +489,27 @@ function genTrade(run, n, rng, taken) {
   // the prize: up from the best trick asked for (as far as the floor reaches), a trick of that quality (the nearest
   // there is, never below it), not one asked for, yours or anyone's class
   const top = Math.max(...asks.map((a) => qOfId(a.id))), prizeQ = Math.min(reach, top + up);
-  const fits = (id) => !asks.some((a) => a.id === id) && (!D.TRICKS[id].cls || D.TRICKS[id].cls === run.cls) && !D.TRICKS[id].retired && qOfId(id) >= top && qOfId(id) <= top + up;
+  const fits = (id) => !asks.some((a) => a.id === id) && !taken.has(id) && (!D.TRICKS[id].cls || D.TRICKS[id].cls === run.cls) && !D.TRICKS[id].retired && qOfId(id) >= top && qOfId(id) <= top + up;
   const pool = D.TRICK_IDS.filter(fits); if (!pool.length) return null;
   const gap = Math.min(...pool.map((id) => Math.abs(qOfId(id) - prizeQ))), id = rng.pick(pool.filter((x) => Math.abs(qOfId(x) - prizeQ) === gap));
   const print = rare || qOfId(id) <= top ? rarePrint(rng, id) : {};
-  return { key: 0, prize: mkTrick(run, id, { ...print, wear: D.WEAR.mint, gem: rng.chance(D.TUNING.shops.gemChance) }), asks, fee: D.perFloor(TS().tradeFee, run.floor, 25) * Math.max(1, qOfId(id)), done: false };
+  return { key: 0, prize: mkTrick(run, id, { ...print, wear: D.WEAR.mint }), asks, fee: D.perFloor(TS().tradeFee, run.floor, 25) * Math.max(1, qOfId(id)), done: false };
 }
 // 1 to 3 trades a floor (`trades`), of different sizes where there are several: a cheap one and a better one
 function genTrades(run) {
   const rng = sideRng(run, run.floor, 2), n = clamp(D.perFloor(TS().trades, run.floor, 3), 0, 3);
   const sizes = n >= 3 ? [2, 3, 4] : n === 2 ? rng.pick([[2, 3], [3, 4], [2, 4]]) : n === 1 ? [rng.range(2, 4)] : [];
   const out = [], taken = new Set(), id0 = run.nextId;
-  for (const k of sizes) { const T = genTrade(run, k, rng, taken); if (T) { T.key = out.length + 1; out.push(T); for (const a of T.asks) taken.add(a.id); } }
+  for (const k of sizes) { const T = genTrade(run, k, rng, taken); if (T) { T.key = out.length + 1; out.push(T); for (const a of T.asks) taken.add(a.id); taken.add(T.prize.id); } }
   run.nextId = id0; // (the prize takes its uid when it is traded for: the run's other ids are as they were)
   return out;
 }
-// the copies of your Book a trade would take: for each trick asked, the worst copy you hold (lowest wear, a Basic
-// before a rarer print), each copy used once. → [trick | null] in the order asked
+// the copies of your Book a trade would take: for each trick asked, the least valuable copy you hold (what it would
+// sell for: a worn one before a fresh one, a Basic before a rarer print), each copy used once. Condition does not
+// count for or against what goes in; what comes out is Mint. → [trick | null] in the order asked
 export function tradeHold(run, T) {
   const used = new Set();
-  return T.asks.map((a) => { const mine = run.tricks.filter((t) => t.id === a.id && !used.has(t.uid)).sort((x, y) => (isRare(x) - isRare(y)) || ((x.wear ?? 100) - (y.wear ?? 100)));
+  return T.asks.map((a) => { const mine = run.tricks.filter((t) => t.id === a.id && !used.has(t.uid)).sort((x, y) => (trickValue(run, x) - trickValue(run, y)) || (isRare(x) - isRare(y)) || ((x.wear ?? 100) - (y.wear ?? 100)));
     const t = mine[0] || null; if (t) used.add(t.uid); return t; });
 }
 // where a trick asked for stands: 'held', or where it is ('pack', 'table') or 'gone' (out of reach)
@@ -519,11 +520,18 @@ export function askState(run, T, i) {
   if (a.src === 'pack') return (fs.taken?.[`pack:${a.q}`] || 0) > a.k ? 'gone' : 'pack'; // that pack was opened (and the trick sold since)
   return 'gone'; // it was in your Book
 }
+// The trades' marks (the tricks they ask for, on the floor, in a Roller's Book, in the take) show once you have been
+// to the Trader on this floor and seen what is posted.
+export const traderSeen = (run) => !!run.fs?.traderSeen;
+export const sawTrader = (run) => { if (run.fs) run.fs.traderSeen = true; };
+// which open trades ask for this trick, by number on the board (1, 2, 3): [] before the Trader is seen
+export const wantedBy = (run, id) => (traderSeen(run) ? tradesOf(run).map((T, i) => (!T.done && T.asks.some((a) => a.id === id) ? i + 1 : 0)).filter(Boolean) : []);
 export const tradeCost = (run, T) => price(run, 'trader', T.fee, `trade:${T.key}`);
 export const tradeReady = (run, T) => !T.done && tradeHold(run, T).every(Boolean) && run.purse >= tradeCost(run, T);
 export const tradesOf = (run) => run.fs?.trades || [];
 // which posted trades ask for this trick (by id): → [{ T, n (its number on the board), done (it would finish it) }]
 export function tradesFor(run, id, extra = []) {
+  if (!traderSeen(run)) return [];
   return tradesOf(run).map((T, i) => ({ T, n: i + 1 })).filter(({ T }) => !T.done && T.asks.some((a) => a.id === id)).map((x) => {
     const pretend = { ...run, tricks: [...run.tricks, ...extra, { uid: -1, id }] }; return { ...x, done: tradeHold(pretend, x.T).every(Boolean) && !tradeHold({ ...run, tricks: [...run.tricks, ...extra] }, x.T).every(Boolean) }; });
 }

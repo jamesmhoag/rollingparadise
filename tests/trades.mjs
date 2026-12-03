@@ -50,6 +50,17 @@ for (let seed = 1; seed <= 40; seed++) for (const floor of [1, 2, 3, 4]) {
     run.fs.tables[0].beaten = true; assert(R.askState(run, hit.T, hit.i) === 'gone', 'out of reach once the table is played'); break; }
 }
 
+{ // the least valuable copy goes, whatever its condition; the prize is Mint; the marks show once the Trader is seen
+  const run = R.newRun('technician', 'standard', 9); R.enterFloor(run, 2); const T = R.tradesOf(run)[0], id = T.asks[0].id;
+  run.tricks.push({ uid: run.nextId++, id, wear: 95, rar: 'basic' }, { uid: run.nextId++, id, wear: 20, rar: 'basic' }, { uid: run.nextId++, id, wear: 10, rar: 'foil', foil: 1 });
+  const got = R.tradeHold(run, T)[0], low = Math.min(...run.tricks.filter((t) => t.id === id).map((t) => R.trickValue(run, t)));
+  assert(R.trickValue(run, got) === low, 'the trade takes the least valuable copy');
+  for (const x of R.tradesOf(run)) assert(x.prize.wear === D.WEAR.mint && !x.prize.gem, 'a trade is for a Mint trick');
+  assert(!R.wantedBy(run, id).length && !R.tradesFor(run, id).length, 'no marks before the Trader is seen');
+  R.sawTrader(run); assert(R.wantedBy(run, id).includes(1) && R.tradesFor(run, id).length, 'marked once the Trader is seen');
+  R.enterFloor(run, 3); assert(!R.traderSeen(run), 'a new floor: the Trader not yet seen');
+}
+
 // ---------- OF: the Offer ----------
 {
   const run = R.newRun('rascal', 'standard', 21); R.enterFloor(run, 2); run.purse = 5000;

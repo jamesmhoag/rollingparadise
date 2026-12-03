@@ -8,6 +8,7 @@ import * as R from '../run.js';
 import { cents } from '../util.js';
 import { nameSign, signOf, crownLookOf } from './sign.js';
 import { sfx } from './sfx.js';
+import { t as tx } from '../text.js';
 
 export const app = { run: null, meta: null, nav: {} };
 
@@ -15,6 +16,12 @@ const KEYS6 = ['trickery', 'ingenuity', 'proficiency', 'charisma', 'cunning', 'c
 export const diceSummary = (dice) => { const m = {}; for (const d of dice) m[d.type] = (m[d.type] || 0) + 1; return Object.entries(m).sort((a, b) => a[0].slice(1) - b[0].slice(1)).map(([t, n]) => `${n}${t}`).join(' · '); };
 // a trick in a list: its list item (trickcard.js), its hover the full card
 export const trickTag = (t, cls) => trickItem(t, () => trickTip(t, cls));
+// a trick a posted trade asks for (once you have been to the Trader on this floor): ringed, with the trades' numbers
+export function markWanted(el, id, run = app.run) {
+  const n = run ? R.wantedBy(run, id) : []; el.classList.toggle('wanted', n.length > 0); el.querySelector(':scope > .want-badge')?.remove();
+  if (n.length) el.append(h('i', { class: 'want-badge', text: tx('trade.mark', { n: n.join(', ') }) }));
+  return el;
+}
 export function oppTip(o) {
   return `<b>${o.name}</b> <span class="dim">${o.title ? o.title + ' · ' : ''}${D.CLASSES[o.cls].name}</span>
     <p>Worth <b>${cents(o.worth)}</b> on the table. Position ${o.dims.meterRows} Bet + ${o.dims.barRows} Stake rows, stacks ${o.dims.stackMax} high.</p>

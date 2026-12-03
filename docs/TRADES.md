@@ -36,9 +36,10 @@ the same trades.
 | TR-6 | **Spread over three places.** Each trick asked for is drawn from one of: **your Book** (what you hold now), **the foil packs** the Trader stocks on this floor (their contents rolled when the floor is made, so a trade can point into a sealed pack), and **the Rollers' Books** at this floor's tables and its High Roller. A trade's tricks come from at least two of the three where it can; one you already hold is allowed, a whole trade already in hand is not aimed for. Weights per source in the tuner (`trader.sources`). | Auto · Tuner |
 | TR-7 | **A fee that grows by floor.** On top of the tricks, a small fee: `trader.tradeFee` per floor (25 / 50 / 100 / 200¢ to start) × the prize's quality. Well under the shelf price of the prize. | Auto · Tuner |
 | TR-8 | **The trade card.** Each trade is shown as the prize's full card with the tricks asked for beside it as list items, each marked **Held** (in your Book, ticked), **In a pack** (which set's pack), or **At a table** (which table's Roller, or the High Roller), the fee, and *Trade* lit only when every trick is held and the fee is in the purse. Hover any of them for its full card. | Game |
-| TR-9 | **Which copy goes.** Where you hold more than one copy of a trick asked for, the trade takes the worst one (lowest condition, then a Basic before a rarer print) unless you pick another in the trade card. A trick in use (a stacked copy, a trick asked for by a second trade) is marked so you can see what each trade would cost you. | Game |
-| TR-10 | **Doing it.** *Trade* takes the tricks out of your Book and the fee from the purse, and puts the prize in your Book in Mint (Gem Mint at the packs' 8%). The trade is marked done for the floor. It counts as a purchase for the Membership and punch cards. | Auto · Game |
-| TR-11 | **The trades are seen elsewhere.** The floor's HUD lists the trades and how many of each you hold; a Roller's Book (in the table preview and at the table) marks any trick a posted trade asks for; and so does the take (TA-7). | Game |
+| TR-9 | **Which copy goes.** Condition is no factor in what a trade takes: where you hold more than one copy of a trick asked for, it takes the least valuable one (what it would sell for: a worn one before a fresh one, a Basic before a rarer print). No picker. | Auto |
+| TR-10 | **Doing it.** *Trade* takes the tricks out of your Book and the fee from the purse, and puts the prize in your Book in Mint. The trade is marked done for the floor. It counts as a purchase for the Membership and punch cards. | Auto · Game |
+| TR-11 | **The trades are seen elsewhere, once you have been to the Trader.** From your first visit to the Trader on a floor (not before): the floor lists the trades posted (T1, T2, T3, the prize and how many of its tricks you hold); every trick a posted trade asks for is ringed with its trades' numbers in your Book on the floor, in a Roller's Book (the table hover, TR-13, and across the table when you sit down), and in the take (TA-7). | Auto · Game |
+| TR-13 | **A table on hover.** Pointing at a table whose Roller you can see (and the High Roller once open) holds up them as they will sit down, beside the table: their sign, jacket, drink and business card, how they stake their position (the chip formation), their six numbers, worth and rows, their Book (trade targets ringed, TR-11) and their dice, with the table's wager and when it opens underneath. | Game |
 | TR-12 | **Gone is gone.** A trick asked for that is only in a Roller's Book at a table you can no longer play (the other of tables 2 and 3 once one is beaten) stays asked for; the trade card marks it *Out of reach*. It is not swapped out. | Auto · Game |
 
 ## Stage O — The Offer
@@ -101,8 +102,15 @@ On main; `tests/trades.mjs` in `npm test`.
   quality above the floor (`peek`), which makes floor 1's big trade a Fine; a step with no room up is a rarer print
   (TR-3, TR-5). Sources weighted `srcBook` / `srcPack` / `srcTable`, the last trick from elsewhere if the rest share a
   place (TR-6). Fee `tradeFee` × the prize's quality (TR-7). The trade card shows the prize, each trick asked with
-  *Held*, *In a Common set pack*, *Name's Book · table 2*, *High Roller* or *Out of reach* (TR-8, TR-12); the worst
-  copy you hold goes (TR-9, no picker for another copy yet); a trade counts as a purchase (TR-10).
+  *Held*, *In a Common set pack*, *Name's Book · table 2*, *High Roller* or *Out of reach* (TR-8, TR-12); the least
+  valuable copy you hold goes, condition no factor (TR-9); the prize is Mint; no two trades give the same trick; a
+  trade counts as a purchase (TR-10).
+- **Marks** (TR-11), from the first visit to the Trader on a floor (`fs.traderSeen`): a *Trades posted* box above the
+  word on the floor (T1–T3, the prize, *1 of 3 held*); tricks a trade asks for ringed gold with a *T2* tab in your Book,
+  a Roller's Book on the table hover and across the table, and the take.
+- **The table hover** (TR-13): pointing at a seen table (or the open High Roller) holds up the opponent panel beside
+  it, with their six numbers, worth and rows, their dice, and the table's wager words at the foot (the pointer's
+  own tooltip is left off those tables so it does not cover the panel).
 - **The Offer**: *Offer* beside each trick in your Book at the Trader. It lays out Charisma + Cunning + Conviction
   tricks (at least 1, `offerMax` 6) of the same type, each a rarer print at its quality (for a Basic) or a quality up
   in Basic (within the floor), at `offerFee` × the quality taken; once a floor (`offers`) (OF-1 – OF-4).
@@ -113,8 +121,6 @@ On main; `tests/trades.mjs` in `npm test`.
   finish it (TA-1 – TA-7). Losing: the winner takes up to your pockets of your tricks and dice by its taste
   (`aiTricks`, `aiDice`), you keep one of each, and the result screen shows what went (TA-8). This replaces the old
   prize (bonus money and a die, two dice, or a trick) and the two random dice lost.
-- Not yet: the trades' marks on the floor's HUD and in a Roller's Book before you sit down (TR-11), and picking which
-  copy a trade takes (TR-9).
 - Interpretations taken (from the list above): the **loser's** pockets; the take **replaces** the prize, the bonus
   money kept as a tuner number set to 0; a plain Pit chip pays its ¢ (a shop chip comes back as the chip); losing
   costs your things too; "rare" is a rarer print.
