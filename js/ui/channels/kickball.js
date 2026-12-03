@@ -523,12 +523,18 @@ function field3(scr, b, sec, sd, cast, A, ball, p) {
   const put = (x, z, heading, pose, look, n, u = FT) => { if (Math.hypot(x - c.at[0], z - c.at[2]) < 12) return; const s = onScreen(c, [x, 0, z]); if (s) list.add(s[2], () => stood(scr, c, x, z, heading, u, pose, look, { animal: who(n), build: BUILDS.kickball })); };
   for (const sx of [-1, 1]) { const x = sx * 74, y = 44, near = Math.hypot(ball[0] - x, ball[1] - y) < 30; put(x, -y, [bw[0] - x, bw[1] + y], near ? P.chestC : verbPose('low', sec, 60 + sx), KIDS, 60 + sx, FT * 0.78); }
   for (let i = 0; i < 4; i++) { const sx = i % 2 ? 1 : -1, x = sx * (24 + (i >> 1) * 9), y = -7 + (i >> 1) * 4, lag = 0.5 + hash(seed + i * 5) * 0.8; put(x, -y, [bw[0] + Math.sin(sec * lag + i) * 8 - x, bw[1] + y], verbPose('low', sec, 70 + i), PRESS, 70 + i); }
+  // (VK-5 the base coaches, in their boxes beyond first and third in foul ground: third's coach windmilling the runners
+  // round while the ball is deep in the outfield, both arms up to hold them once it is back in the infield; first's
+  // watching it, hands on knees; each turned to the play)
+  { const deep = ball[1] > 95, wind = (Math.floor(sec * 4) % 2 ? GF.wide : GF.wide2);
+    for (const [n, x, y] of [[0, -KB.BASES[1][0] - 12, KB.BASES[3][1] - 4], [1, KB.BASES[1][0] + 12, KB.BASES[1][1] - 4]]) { const s3 = onScreen(c, [x, 0, -y]); if (s3 && Math.hypot(x - c.at[0], -y - c.at[2]) >= 12) list.add(s3[2], () => stood(scr, c, x, -y, n ? [bw[0] - x, bw[1] + y] : [1, 0.3], FT, n ? GF.ready2 : deep ? wind : ball[1] > 40 ? GF.fists : GF.stand, COACHED, { animal: n ? 'yak' : 'hog', lookAt: bw, build: BUILDS.kickball })); } }
   // (EX-1 the base umpires: one in foul ground off first, one behind second, set with the hands on the knees, eyes on the
   // ball; up and turned to it once it is past them)
   for (const [n, x, y] of [[0, KB.BASES[1][0] + 9, KB.BASES[1][1] - 4], [1, 10, KB.BASES[2][1] + 12]]) { const s2 = onScreen(c, [x, 0, -y]); if (s2 && Math.hypot(x - c.at[0], -y - c.at[2]) >= 12) list.add(s2[2], () => stood(scr, c, x, -y, [bw[0] - x, bw[1] + y], FT, ball[1] > y + 10 ? GF.stand : GF.ready2, REF, { animal: n ? 'owl' : 'emu', lookAt: bw, build: BUILDS.kickball })); }
   list.ball([bw[0], ball[2] + 0.8, bw[1]], 0.75, (x, y, r) => bigBall(scr, x, y, r)); list.flush();
 }
 const EDGE_ANIMALS = ['owl', 'hog', 'fox', 'yak', 'emu', 'cod', 'bat', 'ant'];
+const COACHED = { skin: H, sleeve: K, suit: S, thigh: K, legs: K, shoes: K };
 const PRESS = { skin: H, sleeve: K, suit: S, thigh: K, legs: K, shoes: K }, KIDS = { skin: H, sleeve: M, suit: M, thigh: K, legs: H, shoes: K };
 
 // ---------- the close cameras ----------

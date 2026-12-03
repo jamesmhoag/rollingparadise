@@ -388,3 +388,7 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   up more dirt and muddying the silks.
   And at the gate: the starter up on his stand off the inside, the flag held up until the field is away, and an assistant
   starter at each end of the gate watching down the stalls; gone once the gate is drawn off.
+- **The base coaches** (VK-5), Kickball's field cameras: one in each coach's box in foul ground; third's windmills the
+  runners round while the ball is deep and throws both arms up to hold them once it is back in the infield, first's
+  watches it crouched. Not done, as nothing would show them: DribbleHoops' cheerleaders (every timeout and break is shown
+  from the huddle; it would need a new cut in the broadcast) and Globall's medics (its sim has no injuries).
