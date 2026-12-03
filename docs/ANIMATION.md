@@ -329,8 +329,9 @@ differed from what the reference shows:
   in front on the dirt with the bare hand above it (the catcher's take, and the low end of every fielder's fit by height).
 
 The list from the first pass is done. Studied since, beyond it: Packing's sprawl and single leg, Kickball's slide and
-fielding, Globall's slide tackle and throw-in, DribbleHoops' defensive slide. Still worth studying: Packing's escapes
-and pins; Kickball's roll, throws and tags; DribbleHoops' passes. (Packing's strikes are not wanted: it stays a
+fielding, Globall's slide tackle and throw-in, DribbleHoops' defensive slide. Checked and already
+right: Packing's pin (across the chest, the legs back on the toes, the head up, as a half-nelson clip has it). Still worth
+studying: Packing's escapes; Kickball's roll, throws and tags; DribbleHoops' passes. (Packing's strikes are not wanted: it stays a
 grappling sport, the other combat sports only reference for like moments.) Football (Gridiron) is next.
 
 ## More frames (December 2026)
