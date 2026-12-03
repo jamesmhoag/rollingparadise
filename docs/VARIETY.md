@@ -363,3 +363,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   both to a point; Globall's first touch, kick and header), drag its setting or let it sweep, with the move at five
   settings side by side under it. `tests/variety.mjs` steps every one through its settings and checks no step between
   neighbouring settings is a jump (FT-2), and that the bench draws them all.
+- **Eyes on the ball** in the field cameras (VA-6): every player in Globall's and Kickball's field cameras turns their
+  head on the neck toward the ball (`stood(…, { lookAt })`, ui/fieldcam.js), measured as the body's own turn is, as far as
+  a neck goes, so a player running one way looks across at the ball the other.

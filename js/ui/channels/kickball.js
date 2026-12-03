@@ -513,7 +513,7 @@ function field3(scr, b, sec, sd, cast, A, ball, p) {
     // (FT-7 the throw by its length: the throw that starts nearest them)
     const thr = a.key === 'point' ? p.back?.filter((g) => g.kind === 'throw').sort((g1, g2) => Math.hypot(g1.a[0] - x, g1.a[1] - a.y) - Math.hypot(g2.a[0] - x, g2.a[1] - a.y))[0] : null, tf = thr ? clamp((Math.hypot(thr.b[0] - thr.a[0], thr.b[1] - thr.a[1]) - 25) / 110, 0, 1) : 0.5;
     const pose = near ? byHeight(P.scoop, P.chestC, P.mitt, h) : a.key === 'point' ? byHeight(P.flip, P.toss, P.heave, tf) : a.key === 'hook' ? P.hook : a.key === 'reach' ? P.headfirst : a.key === 'jump' && a.id >= 0 && team !== b.kt ? P.mitt : verbPose(a.key, sec, a.id + team * 9 + 20);
-    list.add(s[2], () => stood(scr, c, x, z, go, FT, pose, who.look, { animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball }));
+    list.add(s[2], () => stood(scr, c, x, z, go, FT, pose, who.look, { lookAt: bw, animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball }));
   }
   // ST-6 the edges alive: a ball kid down in foul ground off each line, crouched, up on their feet as the ball comes their
   // way; photographers knelt either side behind the plate, lenses swinging after the ball each at their own speed
