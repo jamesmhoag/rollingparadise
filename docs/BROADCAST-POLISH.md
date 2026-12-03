@@ -27,6 +27,24 @@ picture, same six tones. Same rule: everything a function of the seed and the mo
 | CC-3 | **No needless reversals.** A main camera does not change direction twice within two seconds unless play itself has gone well past the dead zone both ways. Measured: reversals a minute, and the camera's travel against the ball's. | Auto |
 | CC-4 | **Every following camera.** Globall's broadcast camera and its field cameras, Kickball's, DribbleHoops', Grid Iron's main camera, FastCar's and Beast Racing's panning cameras, the replay cameras. Close-ups lock off or move with their subject only. | Auto · Lab |
 
+### As built (Stage C)
+
+- **The follow** (`js/ui/follow.js`): `followTrack(where play is, from, to, options)` works a camera's aim out once per
+  broadcast at tenth-second steps (a dead zone, then an eased move that slows to stop on its mark, never faster than
+  its top speed), so it remembers where it was and still draws the same picture for any moment. A gap in play or a jump
+  to somewhere else is a cut: the camera starts on the play, it never sweeps across. `liveliness()` counts its
+  direction changes a minute and its travel against play's.
+- **Globall**: the stadium camera on the follow (dead zone 9 m either side of the middle). Seed 3: direction changes
+  12.3 → 4.6 a minute, travel halved; the field cameras aim at where the ball has been over the last 0.4 s.
+- **DribbleHoops**: the court camera on the follow (11 ft). Direction changes about 50 → 5 a minute.
+- **Grid Iron**: the main camera on the follow along and across the field (4 yd: its shot is tight). 24 → 11 a minute.
+- **Kickball**: the replay cameras aim at where the ball has been over the last 0.4 s, not where it is this frame.
+- **FastCar and Beast Racing**: their panning cameras turn with the front of the field, which only goes one way;
+  checked, left as they are.
+- **Test** (`tests/broadcast.mjs`): a ball worked to and fro inside the dead zone moves the camera not at all; a run
+  one way moves it one way only; after a cut it is on the play at once; each main camera under its limit of direction
+  changes a minute, and Globall's never loses the ball from the shot.
+
 ## Stage E — Editing: cutaways and clean cuts
 
 | ID | Requirement | Check |
