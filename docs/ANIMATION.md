@@ -324,9 +324,12 @@ differed from what the reference shows:
   Now the feet are well wider than the shoulders, the hips lower and the chest up, one hand out low at the ball and the
   other out wide; the slide keeps that width, the feet never closing.
 
+- **Kickball, fielding a ground ball** (a slow-motion infield clip). The fielder squatted straight down with the hands
+  under the chest. Now the feet are wide, the hips back and down, the back flat and the head over the ball, the glove out
+  in front on the dirt with the bare hand above it (the catcher's take, and the low end of every fielder's fit by height).
+
 The list from the first pass is done. Studied since, beyond it: Packing's sprawl and single leg, Kickball's slide,
-Globall's slide tackle and throw-in, DribbleHoops' defensive slide. Still worth studying: Packing's escapes and pins; Kickball's roll, fielding,
-throws and tags; DribbleHoops' passes. (Packing's
+Globall's slide tackle and throw-in, DribbleHoops' defensive slide. Still worth studying: Packing's escapes and pins; Kickball's roll, throws and tags; DribbleHoops' passes. (Packing's
 strikes are not wanted: it stays a grappling sport, the other combat sports only reference for like moments.) Football
 (Gridiron) is next.
 

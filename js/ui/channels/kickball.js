@@ -59,7 +59,9 @@ const P = {
   clap: pose('0,-19 0,-16 0,-9 -3,-13 0,-14 3,-13 0,-14 1,-5 2,0 -1,-5 -2,0'), // hands together at the chest
   yes: pose('1,-18 1,-15 0,-9 -3,-12 -4,-9 4,-12 5,-8 2,-5 3,0 -2,-5 -3,0'), // a fist pulled down by the hip
   five: pose('1,-19 1,-16 0,-9 -2,-13 -3,-10 4,-18 7,-22 1,-5 2,0 -1,-5 -2,0'), // a hand up for a high five
-  scoop: pose('0,-13 0,-11 0,-6 -3,-7 -1,-3 3,-7 1,-3 -4,-3 -4,0 4,-3 4,0'), // the catcher down on the ball, both hands
+  // down on the ball, both hands (from reference: the feet wide, the hips back and down, the back flat and the head over
+  // the ball, the glove out in front on the dirt with the bare hand above it)
+  scoop: pose('4,-11 3,-10 -1,-6 3,-7 6,-1 4,-7 6,-3 -4,-4 -5,0 3,-4 4,0'),
 };
 // The kick, square to the camera (it is kicked out at us). The kicking leg is the one drawn on the right; mirrored for the
 // other foot. A step in; the other foot planted beside the ball, the kicking leg drawn back with the knee bent, the
