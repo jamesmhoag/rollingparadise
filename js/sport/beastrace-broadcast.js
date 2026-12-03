@@ -24,7 +24,11 @@ export const XFADE = 0.6; // seconds a change of scene dissolves over (the pictu
 // the post parade: how long each runner is close up (less in a big field, so twenty take no longer than fourteen), and
 // how long loading the gate takes (a lead-in while they walk round behind it, then stall by stall)
 export const paradeEach = (n) => Math.min(PARADE_EACH, 44 / Math.max(1, n));
-export const loadSecs = (n) => LOAD_LEAD + n * LOAD_EACH + 3;
+// Loading is done stall by stall, each runner held close up in its stall with its record before the next goes in: a
+// little less each in a big field, so twenty take about a minute
+export const LOAD_HOLD = 3.2;
+export const loadEach = (n) => Math.max(2.2, Math.min(LOAD_HOLD, 52 / Math.max(1, n)));
+export const loadSecs = (n) => LOAD_LEAD + n * loadEach(n) + 3;
 
 // ---------- reading a race at a moment ----------
 // the race at fractional beat bf: each runner's { i, p (progress), lat (where across the track), gear, tank (0 … 1),
@@ -48,6 +52,9 @@ export function leaderAt(r, bf) {
   return { lead, by: Math.max(0, by) };
 }
 // the beat at which the leader reaches a place in the race (fractional)
+// when the last runner gets to `at` (lengths from the gate), in beats
+export function clearAt(r, at) { for (let b = 1; b <= r.B; b++) { let lo = Infinity, was = Infinity; for (let i = 0; i < r.n; i++) { lo = Math.min(lo, r.P[b * r.n + i]); was = Math.min(was, r.P[(b - 1) * r.n + i]); } if (lo >= at) return b - 1 + (at - was) / Math.max(1e-6, lo - was); } return r.B; }
+export const GATE_CLEAR = 4.5; // the gate camera looks back at the gate from 11 lengths out, off to the inside: a runner 4½ lengths out has gone by the side of its picture
 export function beatAt(r, at) { for (let b = 1; b <= r.B; b++) { let hi = -Infinity, lo = -Infinity; for (let i = 0; i < r.n; i++) { hi = Math.max(hi, r.P[b * r.n + i]); lo = Math.max(lo, r.P[(b - 1) * r.n + i]); } if (hi >= at) return b - 1 + (at - lo) / Math.max(1e-6, hi - lo); } return r.B; }
 
 // ---------- the director ----------
@@ -82,7 +89,9 @@ function directIn(r) {
   const turnEnd = T(fw + 56), turn = [Math.max(T(fw - 12), turnEnd - max), turnEnd]; // (the field coming at the camera, until the leader is nearly on it)
   const back = cutaway(T(4.1 * f + sh), T(5.7 * f + sh), T(4.4 * f + sh), T(5.4 * f + sh)), over = cutaway(T(6.2 * f + sh), T(7.9 * f + sh), T(6.5 * f + sh), T(7.5 * f + sh));
   const headEnd = T(g - 1.25 * f), head = [Math.max(T(g - 1.8 * f), headEnd - max), headEnd];
-  const cuts = [['gate', 0, 'the break'], ['pan', T(chute() + 18), 'past the stands'], ['turn', turn[0], 'into the clubhouse turn'], ['pan', turn[1], 'round the turn'], ['back', back[0], 'the backstretch'],
+  // (the gate camera only until the last runner has gone by it and out of its picture: never the empty gate)
+  const gone = clearAt(r, GATE_CLEAR) * bs, away = Math.max(SHOT_MIN / pace(), Math.min(gone, T(chute() + 18)));
+  const cuts = [['gate', 0, 'the break'], ['pan', away, 'past the stands'], ['turn', turn[0], 'into the clubhouse turn'], ['pan', turn[1], 'round the turn'], ['back', back[0], 'the backstretch'],
     ['pan', back[1], 'to the far turn'], ['over', over[0], 'the far turn'], ['pan', over[1], 'the quarter pole'], ['head', head[0], 'the turn for home'], ['pan', head[1], 'the stretch'], ['wire', T(g - 0.3 * f), 'the wire']];
   // (a shorter heat starts nearer the turn: a cut that would come before the last, or too soon after it, is dropped)
   const kept = []; for (const c of cuts) { const last = kept.at(-1); if (!last || c[0] === 'wire' || c[1] >= last[1] + SHOT_MIN / pace()) { if (last && last[0] === c[0]) continue; kept.push(c); } }
@@ -128,7 +137,8 @@ function callsIn(r) {
 // show picks up for a race settled while you were away: the eighth pole) }. Each segment { kind, t, dur, … }: 'ad',
 // 'title' (the race's card over the track), 'bugle' (the call to the post), 'parade' (the field walks out onto the
 // track, in from off the picture, then each runner close up), 'jog' (they turn and canter away up the stretch, out of
-// the picture), 'load' (they walk in round behind the gate from off the picture, then stall by stall), 'race',
+// the picture), 'load' (they walk in round behind the gate from off the picture, then stall by stall, each held close up
+// with its record), 'race',
 // 'gallop', 'photo', 'replay' (the stretch again, head on), 'wire' (the finish again, slowed), 'back' (the beaten walk
 // back past the stands, in from one side and out of the other), 'inquiry', 'ruling', 'official', 'circle' (the winner
 // walked in), 'result'. No runner is ever put on the picture where it was not a moment before: every scene starts
@@ -139,7 +149,7 @@ function raceShowIn(m, seed, o) {
   if (!o.noAd) add('ad', AD_SECS / pace(), { ads: ads() });
   add('title', TITLE_SECS / pace()); add('bugle', BUGLE_SECS / pace());
   const each = paradeEach(n); add('parade', (PARADE_INTRO + n * each) / pace(), { each: each / pace(), intro: PARADE_INTRO / pace() });
-  add('jog', JOG_SECS / pace()); add('load', loadSecs(n) / pace(), { lead: LOAD_LEAD / pace(), each: LOAD_EACH / pace() });
+  add('jog', JOG_SECS / pace()); add('load', loadSecs(n) / pace(), { lead: LOAD_LEAD / pace(), each: loadEach(n) / pace() });
   const t0 = L.t; add('race', fin.b * bs + 1.2); add('gallop', Math.max(4, Math.min(11, (r.B - fin.b) * bs - 1.2)));
   if (fin.photo) add('photo', PHOTO_SECS / pace());
   add('replay', REPLAY_SECS / pace(), { from: Math.max(0, fin.b - 16), to: fin.b + 1 }); add('wire', WIRE_SECS / pace(), { from: Math.max(0, fin.b - 3.2), to: fin.b + 0.6 }); add('back', BACK_SECS / pace());

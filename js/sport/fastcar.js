@@ -441,15 +441,17 @@ export function simulate(seed, opts = {}) {
   // the result: by laps done when each car took its flag, then by when it took it; the crashed last, the last to go out
   // first of them
   if (finish) finish.order = [...Array(n).keys()].filter((i) => st[i] !== OUT).sort((a, c) => flagged[c] - flagged[a] || finLaps[c] - finLaps[a] || finAt[a] - finAt[c] || d[c] - d[a]).concat(crashed.slice().reverse());
-  return { seed, track: TRACK.id, n, laps, B, D: D.subarray(0, (B + 1) * n), L: L.subarray(0, (B + 1) * n), Y: Y.subarray(0, (B + 1) * n), S: S.subarray(0, (B + 1) * n), C: C.subarray(0, B + 1), events, finish, stops: [...stops], crashes, tights, contacts, nudges, wrecks, home: [...finAt], fuel: [...fuel], tyre: [...tyre] };
+  return { seed, track: TRACK.id, n, laps, B, finAt: [...finAt], finLaps: [...finLaps], D: D.subarray(0, (B + 1) * n), L: L.subarray(0, (B + 1) * n), Y: Y.subarray(0, (B + 1) * n), S: S.subarray(0, (B + 1) * n), C: C.subarray(0, B + 1), events, finish, stops: [...stops], crashes, tights, contacts, nudges, wrecks, home: [...finAt], fuel: [...fuel], tyre: [...tyre] };
 }
 
 // The race a bet will watch: the one the seed runs. Nothing is drawn first and nothing is steered: the tickets are on,
 // the race is run, and the result is the result. aggr: each car's aggression. → { simSeed, track, aggr, order, winner }
 // (replay() runs it again, for the screen)
 export function script(seed, aggr = null, track = CIRCUIT[0]) {
-  const r = simulate(seed, { aggr, track });
-  return { simSeed: seed >>> 0, track, aggr, order: r.finish.order, winner: r.finish.winner };
+  const r = simulate(seed, { aggr, track }), bs = beatSecs();
+  // (each car's race time in seconds, from the green flag to its chequered flag, for a car that ran the full distance)
+  const times = r.finAt.map((x, i) => (r.finLaps[i] >= r.laps ? Math.round(x * bs * 10) / 10 : null));
+  return { simSeed: seed >>> 0, track, aggr, order: r.finish.order, winner: r.finish.winner, times };
 }
 // the race a scripted result runs (for the screen and the checks)
 export const replay = (m) => simulate(m.simSeed, { aggr: m.aggr, track: m.track });

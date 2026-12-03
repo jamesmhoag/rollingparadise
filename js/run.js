@@ -786,18 +786,22 @@ function trackFor(qseed) {
 export const SEASON_POINTS = [50, 40, 35, 32, 30, 28, 26, 24, 22, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5];
 export const seasonOf = (round) => Math.floor(round / CIRCUIT.length) + 1;
 // A driver's card for the grid (docs/FASTCAR.md FB-31), as it stands before a race at a track in a season: their points
-// this season, and at this track their best finish, their best lap and how many times they have raced there. A
+// this season, and at this track their best finish, their best lap, their best race time and how many times they
+// have raced there. A
 // driver's years before the game (content/drivers.js: their career) count at every track, drawn from their record (a
 // winner has won somewhere); the races since are kept with the records. → { pts, best (a place, or null), lap (seconds,
-// or null), races }
+// or null), race (seconds, or null), races }
+// (a winning race's time at each track, about, in seconds: what the years before the game are drawn round)
+const RACE_TYPICAL = { paradise: 2592, sunset: 2520, neon: 2643, lakeside: 2713, canyon: 2606 };
 export function driverCard(name, track, season, all = savedDrivers()) {
   const base = DRIVERS.find((x) => x.name === name) || {}, g = all[name] || {}, here = g.tracks?.[track] || {}, T = D.TUNING.fastcar;
   const h = (k) => { let x = 2166136261; for (const ch of `${name}:${track}:${k}`) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return ((x >>> 0) % 10000) / 10000; };
   const starts = base.starts || 0, was = Math.floor(starts / CIRCUIT.length + h(0) * 0.99);
   let wasBest = null; if (was > 0) { const u = h(1); wasBest = u < (5 * (base.wins || 0)) / Math.max(1, starts) ? 1 : u < (5 * (base.podiums || 0)) / Math.max(1, starts) ? 2 + Math.floor(h(2) * 2) : 4 + Math.floor(h(3) * 12); }
+  const wasRace = was > 0 ? Math.round(RACE_TYPICAL[track] * (1.004 + 0.025 * h(5)) * 10) / 10 : null;
   const wasLap = was > 0 ? Math.round((T.qualiBase + T.qualiSpread * (0.25 + 0.75 * h(4)) - (base.form || 0) * 0.06) * 1000) / 1000 : null;
-  const best = [wasBest, here.best].filter((x) => x != null), lap = [wasLap, here.lap].filter((x) => x != null);
-  return { pts: g.season?.n === season ? g.season.pts : 0, best: best.length ? Math.min(...best) : null, lap: lap.length ? Math.min(...lap) : null, races: was + (here.n || 0) };
+  const best = [wasBest, here.best].filter((x) => x != null), lap = [wasLap, here.lap].filter((x) => x != null), race = [wasRace, here.race].filter((x) => x != null);
+  return { pts: g.season?.n === season ? g.season.pts : 0, best: best.length ? Math.min(...best) : null, lap: lap.length ? Math.min(...lap) : null, race: race.length ? Math.min(...race) : null, races: was + (here.n || 0) };
 }
 // an event's name on the Book: FastCar at the Paradise 100; the rest by their sport's
 export const eventName = (ev, sp) => (ev.sport === 'fastcar' ? tx('tv.fc.event', { track: tx(`tv.fc.track.${ev.track || CIRCUIT[0]}`) }) : ev.sport === 'beast' ? tx('tv.br.event', { sport: sp.name, n: ev.card?.races?.length ?? 4 }) : sp.name);
@@ -829,7 +833,7 @@ function recordRace(field, order, ev = null, all = savedDrivers()) {
   order.forEach((car, place) => {
     const name = field[car].name, g = all[name] || {}, base = DRIVERS.find((x) => x.name === name) || {};
     g.starts = (g.starts || 0) + 1; if (place === 0) g.wins = (g.wins || 0) + 1; if (place < 3) g.podiums = (g.podiums || 0) + 1;
-    if (ev?.track) { const tr = ((g.tracks ||= {})[ev.track] ||= {}), lap = times?.[field[car].driver]; tr.n = (tr.n || 0) + 1; tr.best = Math.min(tr.best ?? 99, place + 1); if (lap != null) tr.lap = Math.min(tr.lap ?? 999, lap); }
+    if (ev?.track) { const tr = ((g.tracks ||= {})[ev.track] ||= {}), lap = times?.[field[car].driver]; tr.n = (tr.n || 0) + 1; tr.best = Math.min(tr.best ?? 99, place + 1); if (lap != null) tr.lap = Math.min(tr.lap ?? 999, lap); const rt = ev.match?.times?.[car]; if (rt != null) tr.race = Math.min(tr.race ?? Infinity, rt); }
     if (ev?.season != null) { if (g.season?.n !== ev.season) g.season = { n: ev.season, pts: 0 }; g.season.pts += SEASON_POINTS[place] ?? 0; }
     g.form = clamp((g.form ?? base.form ?? 0) + (place < 3 ? 1 : place >= order.length / 2 ? -1 : 0), -2, 2); all[name] = g;
   });
@@ -844,11 +848,18 @@ function recordRace(field, order, ev = null, all = savedDrivers()) {
 // the card, and the odds, are posted before anyone bets (docs/BEASTRACE.md, BJ-4, BS-5).
 const BEAST_KEY = 'rollingparadise.beasts.v1';
 const savedBeasts = () => { try { return JSON.parse(store()?.getItem(BEAST_KEY) || '{}'); } catch { return {}; } };
+// A beast's record: its career (from before the House kept count, and since) and its season (only the races the House
+// has counted: starts, wins, places, shows, its last six finishes, newest first, each a place out of the field). The same for a jockey: rides and wins, career and season, and the season's
+// places and shows.
 export function beastStats(name, all = savedBeasts()) {
   const base = BEASTS.find((x) => x.name === name) || {}, g = all.b?.[name] || {};
-  return { starts: (base.starts || 0) + (g.starts || 0), wins: (base.wins || 0) + (g.wins || 0), places: (base.places || 0) + (g.places || 0), shows: (base.shows || 0) + (g.shows || 0), form: g.form ?? base.form ?? 0 };
+  const season = { starts: g.starts || 0, wins: g.wins || 0, places: g.places || 0, shows: g.shows || 0, last: g.last || [] };
+  return { starts: (base.starts || 0) + season.starts, wins: (base.wins || 0) + season.wins, places: (base.places || 0) + season.places, shows: (base.shows || 0) + season.shows, form: g.form ?? base.form ?? 0, season };
 }
-export function jockeyStats(name, all = savedBeasts()) { const base = JOCKEYS.find((x) => x.name === name) || {}, g = all.j?.[name] || {}; return { rides: (base.rides || 0) + (g.rides || 0), wins: (base.wins || 0) + (g.wins || 0) }; }
+export function jockeyStats(name, all = savedBeasts()) {
+  const base = JOCKEYS.find((x) => x.name === name) || {}, g = all.j?.[name] || {};
+  return { rides: (base.rides || 0) + (g.rides || 0), wins: (base.wins || 0) + (g.wins || 0), season: { rides: g.rides || 0, wins: g.wins || 0, places: g.places || 0, shows: g.shows || 0 } };
+}
 // A card of heats (docs/BEASTRACE.md, BC-1): the dry land, the wet and the flying heats, then the zoo heat. The board is
 // one long list, race by race (each runner's race on its entry, its number its post in that race); a bet is on a
 // runner in one race. ev.card: { races: [heat card] }; ev.cards: the races as cards (the same).
@@ -860,7 +871,7 @@ function beastField(run, floor) {
     const pr = BR.chances(runners, c, (bseed ^ 0x5f3759df ^ Math.imul(race + 1, 0x27d4eb2d)) >>> 0);
     const nR = c.runners.length, vig = marginOf({ n: nR, known: Math.round(st.reduce((t, x) => t + x.starts, 0) / nR), swing: Math.min(1, st.reduce((t, x) => t + Math.abs(x.form || 0), 0) / nR / 3) });
     c.runners.forEach((x, k) => { const b = BEASTS[x.beast], j = JOCKEYS[x.jockey], mk = Object.fromEntries(BR.MARKET_IDS.map((m) => [m, offer(pr[k][m], pr[k][m], true, nR, { vig, N: D.TUNING.beast?.priceRaces ?? 100, shade: D.TUNING.beast?.shade })]));
-      field.push({ name: b.name, beast: x.beast, jockey: x.jockey, kind: b.kind, num: k + 1, race, at: k, group: raceName(c, race), note: tx('run.beast-note', { kind: tx(`tv.br.kind.${b.kind}`), jockey: j.name }), record: [st[k].starts, st[k].wins, st[k].places, st[k].shows], form: st[k].form, p: pr[k].win, win: pr[k].win, mk }); });
+      field.push({ name: b.name, beast: x.beast, jockey: x.jockey, kind: b.kind, num: k + 1, race, at: k, group: raceName(c, race), note: tx('run.beast-note', { kind: tx(`tv.br.kind.${b.kind}`), jockey: j.name }), record: [st[k].starts, st[k].wins, st[k].places, st[k].shows], season: st[k].season, jstats: jockeyStats(j.name, all), form: st[k].form, p: pr[k].win, win: pr[k].win, mk }); });
   });
   return { field, bseed, card: M };
 }
@@ -873,7 +884,7 @@ export const raceField = (ev, race) => ev.field.filter((x) => x.race === race);
 const beastRunners = (ev, race) => { const f = raceField(ev, race); return BR.runnersOf(ev.card.races[race]).map((x, k) => ({ ...x, form: f[k].form })); };
 // who is in a race, as its pictures need them (ui/channels/beastrace.js)
 export const beastWho = (ev, race = beastFeature(ev)) => { const c = ev.card.races[race]; return { race, of: ev.card.races.length, heat: c.heat, furlongs: c.furlongs, day: { going: c.going, wind: c.wind, furlongs: c.furlongs, heat: c.heat }, title: raceName(c, race),
-  runners: raceField(ev, race).map((x, k) => ({ name: x.name, kind: x.kind, num: x.num, silks: SILKS[k % SILKS.length], jockey: JOCKEYS[x.jockey], record: x.record, form: x.form, style: styleOf(BEASTS[x.beast]),
+  runners: raceField(ev, race).map((x, k) => ({ name: x.name, kind: x.kind, num: x.num, silks: SILKS[k % SILKS.length], jockey: JOCKEYS[x.jockey], record: x.record, season: x.season, jstats: x.jstats, form: x.form, style: styleOf(BEASTS[x.beast]),
     odds: x.mk.win.label, price: x.mk.win.p, pays: BR.MARKET_IDS.map((m) => (x.mk[m].off ? '' : x.mk[m].label)) })) }; };
 // the races a ticket has bets in, in the card's order (they are run on the TV one after another), and the last of them
 export const beastRaces = (ev) => [...new Set((ev.bets || []).map((b) => ev.field[b.pick]?.race).filter((x) => x != null))].sort((a, b) => a - b);
@@ -885,8 +896,8 @@ function recordBeasts(runners, order, all = savedBeasts()) {
   order.forEach((i, place) => {
     const b = BEASTS[runners[i].beast], j = JOCKEYS[runners[i].jockey], g = all.b[b.name] || {}, h = all.j[j.name] || {};
     g.starts = (g.starts || 0) + 1; if (place === 0) g.wins = (g.wins || 0) + 1; if (place === 1) g.places = (g.places || 0) + 1; if (place === 2) g.shows = (g.shows || 0) + 1;
-    g.form = clamp((g.form ?? b.form ?? 0) + (place < 3 ? 1 : place >= order.length / 2 ? -1 : 0), -2, 2); all.b[b.name] = g;
-    h.rides = (h.rides || 0) + 1; if (place === 0) h.wins = (h.wins || 0) + 1; all.j[j.name] = h;
+    g.form = clamp((g.form ?? b.form ?? 0) + (place < 3 ? 1 : place >= order.length / 2 ? -1 : 0), -2, 2); g.last = [[place + 1, order.length], ...(g.last || [])].slice(0, 6); all.b[b.name] = g;
+    h.rides = (h.rides || 0) + 1; if (place === 0) h.wins = (h.wins || 0) + 1; if (place === 1) h.places = (h.places || 0) + 1; if (place === 2) h.shows = (h.shows || 0) + 1; all.j[j.name] = h;
   });
   try { store()?.setItem(BEAST_KEY, JSON.stringify(all)); } catch { /* storage unavailable */ }
   return all;

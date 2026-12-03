@@ -162,6 +162,11 @@ const sample = Array.from({ length: 30 }, (_, k) => { const c = BR.card(k * 31 +
     let fromA = 0, fromB = 0; for (let i = 0; i < mid.px.length; i++) { if (mid.px[i] === a.px[i] && a.px[i] !== b.px[i]) fromA++; if (mid.px[i] === b.px[i] && a.px[i] !== b.px[i]) fromB++; }
     ok(fromA > 500 && fromB > 500, 'BP-2 a change of scene dissolves: halfway through it, the picture is part the old scene and part the new'); }
   { const pg = show.segs.find((x) => x.kind === 'parade'), lg = show.segs.find((x) => x.kind === 'load'); ok(pg.intro > 0 && lg.lead > 0, 'BP-3 the parade and the gate have a lead-in, the field walking into a still picture'); }
+  // BP-5: each runner held close up in its stall with its card; BP-6: the gate camera only until the field has gone by it
+  { const lg = show.segs.find((x) => x.kind === 'load'), n = show.r.n; ok(lg.each >= 2.2 / (TUNING.beast.pace || 1) - 1e-9 && lg.dur >= lg.lead + n * lg.each, 'BP-5 loading holds on each runner in its stall, long enough to read its card'); }
+  { let fine = true; for (let s2 = 1; s2 <= 25; s2++) { const c2 = BR.card(s2), m2 = BR.script(s2, BR.runnersOf(c2), c2), sh2 = BS.raceShow(m2, s2), g = sh2.shots[0], gone = BS.clearAt(sh2.r, BS.GATE_CLEAR) * BR.beatSecs();
+      if (g.cam !== 'gate' || g.t1 > Math.max(gone, BS.SHOT_MIN / (TUNING.beast.pace || 1)) + 1e-6) fine = false; }
+    ok(fine, 'BP-6 the gate camera cuts away as the last runner goes by it, never holding on the empty gate'); }
   // BC-4: the races bet on are run one after another, each with its whole broadcast, the desk and a highlight between
   { const ms = M.races.map((c2, race) => ({ m: BR.script(race + 5, BR.runnersOf(c2), c2), race, of: 4 })), cs = BS.cardShow([ms[0], ms[2], ms[3]], 7), cc = cardChannel(cs, whos), ck = cs.segs.map((x) => x.kind);
     ok(cs.parts.length === 3 && cs.parts.every((p, k) => !k || p.t >= cs.parts[k - 1].t + cs.parts[k - 1].show.total) && ck.filter((k) => k === 'race').length === 3 && ck.filter((k) => k === 'title').length === 3 && ck.filter((k) => k === 'result').length === 3 && ck.filter((k) => k === 'next').length === 2 && cs.finale > cs.parts[2].t, 'BC-4 the races bet on, one after another, each from its title to its result, the desk between');
