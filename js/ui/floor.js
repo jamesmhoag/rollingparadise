@@ -23,6 +23,8 @@ import { petName, PET_MAX } from '../dice.js';
 import { t } from '../text.js';
 import { iconKids } from './icons.js';
 import { t as tx } from '../text.js';
+import { brandSign } from './brand.js';
+import { brandOfRoom } from '../content/brands.js';
 
 let rerender = () => {};
 
@@ -41,6 +43,7 @@ const PLANS = {
 };
 const FLOOR_HUE = { 1: '#7dffb5', 2: '#ff86ea', 3: '#7df3ff', 4: '#ffd76a' };
 const at = { floor: 0, k: 'entry' }; // where your Roller is standing
+const kindOf = (k) => (/^t\d/.test(k) ? 'table' : k); // (a room's kind: each game table is a table)
 function furniture(kind) {
   const s = (cls, n = 1) => Array.from({ length: n }, () => h('i', { class: cls }));
   switch (kind) {
@@ -75,7 +78,7 @@ export function hubScene(root) {
   app.devHooks = { corner: () => { R.devUnsearch(run); searchCorner(); } };
   function visit(k, fn) { if (walking) return; if (at.k === k) return fn(); walking = true; at.k = k; stand(k); me.classList.add('walk'); setTimeout(() => { walking = false; me.classList.remove('walk'); fn(); }, 720); }
   for (const [k, [x, y, w, hh]] of Object.entries(P)) {
-    const kind = /^t\d/.test(k) ? 'table' : k;
+    const kind = kindOf(k);
     const el = h('div', { class: `room r-${kind}`, role: 'button', style: { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${hh}px` } }, h('span', { class: 'furn' }, furniture(kind)), h('b', { class: 'rname' }), h('small', { class: 'rsub' }), h('span', { class: 'tag fade-t' }));
     rooms[k] = el; plan.append(el);
   }
@@ -128,7 +131,8 @@ export function hubScene(root) {
     const live = tiles(); for (const [k, el] of Object.entries(rooms)) el.style.display = D.TUNING.rooms[k] && !live.some((x) => x.k === k) ? 'none' : '';
     for (const t of live) { const el = rooms[t.k]; if (!el) continue;
       for (const c of ['done', 'locked']) el.classList.toggle(c, (t.cls || '').split(' ').includes(c));
-      const [, nm, sub, tag] = el.children; swapText(nm, t.name); swapText(sub, t.sub); if (t.tag) tag.textContent = t.tag; tag.style.opacity = t.tag ? 1 : 0;
+      const [, nm, sub, tag] = el.children, brand = brandOfRoom(kindOf(t.k)); // (a shop's name is its brand's neon sign: content/brands.js)
+      if (brand) { if (!nm.firstChild?.classList?.contains('brand-sign')) { nm.replaceChildren(brandSign(brand)); nm.classList.add('branded'); el.classList.add('branded'); } } else swapText(nm, t.name); swapText(sub, t.sub); if (t.tag) tag.textContent = t.tag; tag.style.opacity = t.tag ? 1 : 0;
       if (t.felt) for (const [p, v] of Object.entries(feltStyle(t.felt))) el.style.setProperty(p, v);
       el.classList.toggle('unseen', !!t.unseen); el.onclick = () => visit(t.k, t.on); el._tip = t.tip; el.classList.add('has-tip'); }
     syncList(news, run.news.slice(-7).map((text, i) => ({ text, k: run.news.length - Math.min(7, run.news.length) + i })).reverse(), (n) => n.k, (n) => h('li', { text: n.text }));
@@ -148,7 +152,8 @@ export function hubScene(root) {
 // ---------- panels ----------
 // a panel's heading, its purse and Done; for a shop (room), developer mode's row too (free prices, restock), which
 // opens the shop again on what it changed
-const head = (title, sub, room) => h('div', { style: { marginBottom: '12px' } }, h('div', { class: 'row between' }, h('div', {}, h('h2', { text: title }), h('p', { class: 'sub', text: sub })),
+// (a shop heads its panel with its brand's sign: brand, or the room's own)
+const head = (title, sub, room, brand = brandOfRoom(room)) => h('div', { style: { marginBottom: '12px' } }, h('div', { class: 'row between' }, h('div', {}, brand ? brandSign(brand, 'panel-brand') : null, h('h2', { class: brand ? 'panel-brand-name' : '', text: title }), h('p', { class: 'sub', text: sub })),
   h('div', { class: 'row' }, purseEl(), btn(tx('floor.done'), () => closePanel(), null, 'small'))),
   room ? devShopRow(room, () => { closePanel(true); SHOPS[room](); rerender(); }) : null);
 let purseNum = null;
@@ -458,7 +463,7 @@ function nameField(run, d, onChange) {
 function kitPanel() {
   const run = app.run, st = R.rollerStats(run);
   // your Roller's card, with the run's own numbers (gear included) and what you hold now
-  openPanel(h('div', {}, head(tx('floor.coat-check'), tx('floor.coat-check.sub')),
+  openPanel(h('div', {}, head(tx('floor.coat-check'), tx('floor.coat-check.sub'), null, 'kit'),
     h('div', { class: 'row', style: { alignItems: 'flex-start', gap: '18px' } }, rollerCard({ rid: run.roller || D.rollerOf(run.cls), v: st.v, dice: run.dice, tricks: run.tricks, crown: R.crownWorn(run) }),
     h('div', { class: 'col', style: { minWidth: 0, flex: 1 } },
       coatCounter(),
@@ -596,7 +601,7 @@ function doorPanel() {
 }
 function exitPanel() {
   const run = app.run;
-  openPanel(h('div', { class: 'col' }, h('h2', { text: tx('floor.exit-through-the-gift') }),
+  openPanel(h('div', { class: 'col' }, brandSign('gift', 'panel-brand'), h('h2', { text: tx('floor.exit-through-the-gift') }),
     h('p', { class: 'sub', text: tx('floor.leaving-ends-this-run') }),
     h('p', { text: tx('floor.you-would-walk-in', { purse: cents(run.purse) }) }),
     stayOrLeave(tx('floor.stay-at-the-tables'))));

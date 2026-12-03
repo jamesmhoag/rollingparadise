@@ -18,16 +18,18 @@ export const project = (c, v) => [c.cx + (c.F * v[0]) / v[2], c.cy - (c.F * v[1]
 // a world point on screen ([x, y, depth]), or null behind the camera
 export function onScreen(c, p) { const v = toView(c, p); if (v[2] < NEAR) return null; const [x, y] = project(c, v); return [x, y, v[2]]; }
 
-// keep the part of a polygon (view-space points) in front of the near plane
-function clipNear(vs) {
+// keep the part of a polygon on the far side of a plane across one axis (ax: 0, 1 or 2) at `at`: points[ax] >= at
+export function clipAt(vs, ax, at) {
   const out = [];
   for (let i = 0; i < vs.length; i++) {
-    const a = vs[i], b = vs[(i + 1) % vs.length], ina = a[2] >= NEAR, inb = b[2] >= NEAR;
+    const a = vs[i], b = vs[(i + 1) % vs.length], ina = a[ax] >= at, inb = b[ax] >= at;
     if (ina) out.push(a);
-    if (ina !== inb) { const k = (NEAR - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, NEAR]); }
+    if (ina !== inb) { const k = (at - a[ax]) / (b[ax] - a[ax]), p = [0, 1, 2].map((j) => a[j] + (b[j] - a[j]) * k); p[ax] = at; out.push(p); }
   }
   return out;
 }
+// keep the part of a polygon (view-space points) in front of the near plane
+const clipNear = (vs) => clipAt(vs, 2, NEAR);
 // A filled polygon on screen (points [x, y]), in a colour or a pattern: fill is a colour (0–5) or (x, y) → colour,
 // or −1 for "leave it". → the pixels' bounding box [x0, y0, x1, y1] (or null)
 export function fillPoly(scr, pts, fill, mark = null) {

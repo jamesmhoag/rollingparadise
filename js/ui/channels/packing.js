@@ -5,11 +5,11 @@
 import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth, screen } from '../pix.js';
 import { athlete, unplace, BUILDS } from '../athlete.js';
 import { head3, roundHeight } from '../heads3d.js';
-import { frame, AD_CARD, AD_EACH, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDER } from '../../sport/packing.js';
+import { frame, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDER } from '../../sport/packing.js';
 import { ANIMALS, PACKERS, classOf, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
-import { PIPS } from '../../dice.js';
+import { commercial } from './ads.js';
 
 const GROUND = 86, MID = 80, Z = 1.8; // where the packers stand, the mat's middle, and how big people are drawn
 const pose = (s) => s.split(' ').map((p) => p.split(',').map(Number));
@@ -792,37 +792,8 @@ function titleCard(scr, who) {
   scr.tone(x + 2, 49, w, h, 1); scr.rect(x, 47, w, h, K); scr.rect(x, 47, w, 1, W); scr.rect(x, 48, w, 1, M); scr.rect(x, 46 + h, w, 1, E); // (a shadow under the card)
   lines.forEach(([l, c], i) => centred(scr, l, 50 + i * 6, c));
 }
-// the commercial breaks: a card, then three of the House's ads, each drawn from a few shapes
-const ADS_ART = [
-  (scr, cx, cy, sec) => { scr.line(cx - 12, cy - 12, cx, cy, W, 2); scr.line(cx + 12, cy - 12, cx, cy, W, 2); scr.rect(cx - 12, cy - 12, 25, 2, W); scr.rect(cx, cy, 2, 12, W); scr.rect(cx - 6, cy + 12, 14, 2, W);
-    for (let i = 0; i < 3; i++) scr.set(cx - 4 + i * 4, cy - 4 - Math.floor((sec * 6 + i * 3) % 6), K); scr.disc(cx + 10, cy - 14, 3, S); }, // the Lounge: a cocktail, bubbling
-  (scr, cx, cy, sec) => die(scr, cx, cy, 1 + (Math.floor(sec * 1.5) % 6), 12), // the Diesmith: a die turning up a new face
-  (scr, cx, cy, sec) => { const rx = Math.max(1, Math.round(Math.abs(Math.cos(sec * 2)) * 14)); scr.ellipse(cx, cy, rx, 14, W); if (rx > 4) { scr.ellipse(cx, cy, Math.max(1, rx - 4), 10, S); scr.ellipse(cx, cy, Math.max(1, rx - 7), 7, W); } }, // the Exchange: a chip spinning
-  (scr, cx, cy, sec) => { for (let i = -1; i <= 1; i++) { const x = cx + i * 9 - 6, y = cy - 12 + Math.abs(i) * 2 + Math.round(wave(sec, 3, i)); scr.rect(x, y, 13, 20, K); scr.rect(x + 1, y + 1, 11, 18, i ? W : E); scr.rect(x + 4, y + 7, 5, 5, i ? S : K); } }, // the Trick Trader: a fan of cards
-  (scr, cx, cy, sec) => { die(scr, cx - 9, cy, 1 + (Math.floor(sec) % 6), 8); die(scr, cx + 9, cy - 3, 1 + (Math.floor(sec + 3) % 6), 8); }, // the Dice Shop: a pair
-  (scr, cx, cy) => { scr.line(cx, cy - 8, cx - 14, cy + 6, W, 2); scr.line(cx, cy - 8, cx + 14, cy + 6, W, 2); scr.rect(cx - 14, cy + 6, 29, 2, W); scr.line(cx, cy - 8, cx, cy - 13, W, 2); scr.rect(cx + 1, cy - 15, 3, 2, W); }, // the Coat Check: a hanger
-  (scr, cx, cy, sec) => { scr.rect(cx - 12, cy - 6, 25, 18, W); scr.rect(cx - 13, cy - 9, 27, 4, S); scr.rect(cx - 1, cy - 9, 3, 21, K); const f = Math.round(wave(sec, 4, 0)); scr.line(cx, cy - 10, cx - 7, cy - 15 + f, K, 2); scr.line(cx, cy - 10, cx + 7, cy - 15 - f, K, 2); }, // the Gift Shop: a box with a bow
-  (scr, cx, cy, sec) => { const x = cx + Math.round(wave(sec, 1.5, 0) * 6); scr.disc(x - 3, cy - 3, 9, W); scr.disc(x - 3, cy - 3, 6, E); scr.line(x + 4, cy + 4, x + 12, cy + 12, W, 3); }, // the Dodgy Corner: a magnifier, looking
-  (scr, cx, cy, sec) => { scr.line(cx, cy + 14, cx + 2, cy - 8, K, 3); const s = Math.round(wave(sec, 2, 0)); for (const [dx, dy] of [[-12, 2], [12, 3], [-10, -6], [11, -5]]) scr.line(cx + 2, cy - 9, cx + 2 + dx, cy - 9 + dy + s, W, 2); scr.ellipse(cx, cy + 15, 16, 2, S); }, // the Hotel: a palm
-  (scr, cx, cy) => { scr.disc(cx - 8, cy, 6, W); scr.disc(cx - 8, cy, 3, E); scr.rect(cx - 2, cy - 1, 18, 3, W); scr.rect(cx + 10, cy + 2, 2, 4, W); scr.rect(cx + 14, cy + 2, 2, 3, W); }, // the Penthouse: a key
-  (scr, cx, cy, sec) => { scr.rect(cx - 9, cy - 12, 19, 10, W); scr.disc(cx, cy - 4, 8, W); scr.rect(cx - 1, cy + 3, 3, 6, W); scr.rect(cx - 7, cy + 9, 15, 3, W); if (wave(sec, 6, 0) > 0) scr.set(cx - 4, cy - 9, K); }, // the Sports Book: a cup
-  (scr, cx, cy, sec) => { const p = [[-12, 4], [-12, -8], [-6, -2], [0, -12], [6, -2], [12, -8], [12, 4]]; for (let i = 1; i < p.length; i++) scr.line(cx + p[i - 1][0], cy + p[i - 1][1], cx + p[i][0], cy + p[i][1], W, 2); scr.rect(cx - 12, cy + 4, 25, 4, W); if (wave(sec, 5, 0) > 0) scr.set(cx, cy - 14, W); }, // the Royal Paradise: a crown
-];
-function die(scr, cx, cy, face, r) { scr.rect(cx - r, cy - r, r * 2 + 1, r * 2 + 1, W); scr.rect(cx - r, cy - r, r * 2 + 1, 1, S); for (const [px, py] of PIPS[face]) scr.disc(cx + Math.round(px * r * 0.58), cy + Math.round(py * r * 0.58), r > 9 ? 2 : 1, K); }
-export function commercial(scr, b, k, sec) {
-  const s = k * b.dur;
-  if (s < AD_CARD) { scr.fill(K); scr.rect(0, 46, SW, 1, S); scr.rect(0, 72, SW, 1, S); scr.rect(40, 47, 80, 1, M); scr.rect(40, 71, 80, 1, M); centred(scr, t('tv.ad.break').toUpperCase(), 54, W); centred(scr, t('tv.bug').toUpperCase(), 62, H); return; }
-  const ad = b.ads[Math.min(b.ads.length - 1, Math.floor((s - AD_CARD) / AD_EACH))];
-  scr.fill(E); scr.rect(0, 0, SW, 6, S); scr.rect(0, SH - 6, SW, 6, S); scr.rect(0, 6, SW, 1, M); scr.rect(0, SH - 7, SW, 1, M);
-  // a spotlight on the product: a pool of light behind it, the corners of the card falling away
-  scr.relight(0, 7, SW - 1, SH - 8, (x, y) => { const d = Math.hypot((x - 80) / 46, (y - 40) / 30); return d < 0.7 ? -1 : d < 1 ? ((x + y) % 2 === 0 ? -1 : 0) : y > 60 ? 0 : d > 1.9 ? 1 : d > 1.6 ? ((x + y) % 2 === 0 ? 1 : 0) : 0; });
-  { const m = new Uint8Array(scr.px); ADS_ART[ad % ADS_ART.length](scr, 80, 40, sec); // (the art, then its form: a tone down along its lower right edge, and its shadow on the card)
-    const drawn = (x, y) => x >= 0 && y >= 0 && x < SW && y < SH && scr.px[y * SW + x] !== m[y * SW + x];
-    const art = []; for (let y = 8; y < 64; y++) for (let x = 30; x < 130; x++) if (drawn(x, y)) art.push([x, y]);
-    for (const [x, y] of art) { if (!drawn(x + 2, y + 2) && y + 2 < 64) scr.px[(y + 2) * SW + x + 2] = shadeOf(m[(y + 2) * SW + x + 2]); }
-    for (const [x, y] of art) { const c = scr.px[y * SW + x]; if (c === W && (!drawn(x + 1, y) || !drawn(x, y + 1))) scr.px[y * SW + x] = H; } }
-  const head = t(`tv.ad.${ad}.head`).toUpperCase(); scr.text(head, Math.round((SW - textWidth(head, 2)) / 2), 66, K, 2); centred(scr, t(`tv.ad.${ad}.line`).toUpperCase(), 84, S);
-}
+// the commercial breaks (ui/channels/ads.js): the card, then three of the House's spots
+export { commercial };
 
 // The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { names, animals,
 // records } of the two packers (records: their lifetime [wins, losses] before the match).

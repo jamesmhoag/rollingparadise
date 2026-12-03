@@ -1888,3 +1888,22 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .panel.book-big .odds-wrap, .panel.book-big .odds-wrap.long { max-height: none; overflow: visible; }
 .panel.book-big .odds-board > .odds-wrap { display: block !important; }
 .panel.book-big .odds-board > .tier-tabs { display: none; }
+
+/* ---------- the House's brands (ui/brand.js, content/brands.js): a neon logo over each shop's room and atop its panel ---------- */
+.brand-sign { display: block; height: 44px; width: auto; max-width: 100%; overflow: visible; animation: bsHum 5s ease-in-out infinite;
+  text-transform: none; letter-spacing: normal; font-weight: 400; font-style: normal; line-height: 1; text-shadow: none; }
+.brand-sign text { font-kerning: normal; }
+.brand-sign .bs-flick { animation: bsFlick 9s infinite steps(1); }
+@keyframes bsHum { 50% { filter: brightness(1.14) saturate(1.1); } }
+@keyframes bsFlick { 0%, 88%, 100% { opacity: 1; } 89% { opacity: .3; } 90% { opacity: 1; } 92% { opacity: .55; } 93% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .brand-sign, .brand-sign .bs-flick { animation: none; } }
+.room .rname.branded { overflow: visible; text-shadow: none; white-space: normal; margin: -3px 0 0 -4px; }
+.room.branded .furn { top: 46px; }
+.room .brand-sign .bs-c { display: none; } /* (the small line is for the panel: too fine to read over a room) */
+.room.branded .glyph { display: none; }
+.room.locked .rname.branded .brand-sign, .room.done .rname.branded .brand-sign { filter: grayscale(.8) brightness(.55); animation: none; }
+.room.done .rname.branded::after { content: none; }
+.r-search.branded .brand-sign { height: 34px; }
+.panel-brand { height: 62px; margin: -6px 0 2px -8px; }
+.panel-brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* (the brand says it: the heading stays for screen readers) */
+.r-exit.branded .exitsign { display: none; } /* (the Gift Shop's sign is the way out's sign now) */

@@ -24,6 +24,9 @@ import { script as kbScript, broadcast as kbBroadcast } from '../sport/kickball.
 import { TEAMS } from '../content/teams.js';
 import { cardChannel, paddockChannel, castsOf } from './channels/beastrace.js';
 import { blendBench, BENCH_POSES } from './blendbench.js';
+import { drawSpot } from './channels/ads.js';
+import { AD_EACH, ADS } from '../sport/packing.js';
+import { BRANDS, brandOfAd } from '../content/brands.js';
 import { cardShow, paddockShow, frame as brFrame } from '../sport/beastrace-broadcast.js';
 import { segAt as cardAt } from '../sport/fastcar-broadcast.js';
 import { meet as brMeet, script as brScript, runnersOf, GOINGS } from '../sport/beastrace.js';
@@ -65,6 +68,8 @@ const listBeats = (bc, more) => beats.replaceChildren(...bc.beats.map((x) => h('
 // Globall (docs/GLOBALL.md): a match (from the bet) with its beats to jump to, or the studio show (before a bet)
 // the transition bench (AN-9): two poses and the blend between them
 const bench = { a: 'gait 72', b: 'brake', secs: 0.3 };
+// the House's commercials (ui/channels/ads.js): every spot one after another, each a place to jump to
+function loadAds() { mode = 'ads'; sec = 0; end = slider.max = AD_EACH * ADS; main.tune({ total: end, draw: (scr, s) => drawSpot(scr, Math.floor(s / AD_EACH) % ADS, s % AD_EACH) }, () => sec); jumpList([...Array(ADS).keys()].map((n) => [n * AD_EACH, `${String(n * AD_EACH).padStart(6)}s spot ${n}  ${brandOfAd(n)}${BRANDS[brandOfAd(n)].room ? ` (${BRANDS[brandOfAd(n)].room})` : ''}`])); }
 function loadBench() { mode = 'bench'; sec = 0; end = slider.max = 3600; main.tune(blendBench(bench), () => sec); beats.replaceChildren(); }
 let gbc = null;
 function loadGloball(kind) {
@@ -112,7 +117,7 @@ lab.append(h('div', { class: 'lab' },
       btnEl('Power', () => main.power(!main.on)), btnEl('Heads: outline', (e) => { HEAD_LOOK.style = HEAD_LOOK.style === 'outline' ? 'shade' : 'outline'; e.target.textContent = `Heads: ${HEAD_LOOK.style}`; }), btnEl(gl ? 'CRT off' : 'CRT on', () => { q.set('gl', gl ? '0' : '1'); location.search = q; })),
     h('div', { class: 'ctl' }, slider),
     h('div', { class: 'ctl' }, num('Seed', seed, (v) => { seed = v; load(); }), num('Favourite odds', fav, (v) => { fav = v; load(); }, { step: 0.05, min: 0.05, max: 0.95 }), btnEl('Next match', () => { seed++; load(); }), btnEl('Studio (before a bet)', () => { sec = 0; slider.max = 600; main.tune(studioChannel(seed), () => sec); }), btnEl('Match', () => load())),
-    h('div', { class: 'ctl' }, h('select', { onchange: (e) => { trackId = e.target.value; loadFastcar(mode === 'quali' ? 'quali' : 'race'); } }, ...CIRCUIT.map((id) => h('option', { value: id, text: id }))), btnEl('FastCar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('Globall: match', () => loadGloball('globall')), btnEl('Globall: studio (before a bet)', () => loadGloball('glstudio')), btnEl("Globall: the highlights' cameras", () => loadGloball('glcams')), btnEl('Kickball: match', () => loadKickball('kickball')), btnEl('Kickball: studio (before a bet)', () => loadKickball('kbstudio')), btnEl("Kickball: the replays' cameras", () => loadKickball('kbcams')), btnEl('DribbleHoops: match', () => loadHoops('dribblehoops')), btnEl('DribbleHoops: studio (before a bet)', () => loadHoops('dhstudio')), btnEl('FastCar: race', () => loadFastcar('race')), btnEl('Beast Racing: paddock (before a bet)', () => loadBeast('paddock')), btnEl('Beast Racing: race', () => loadBeast('beast'))),
+    h('div', { class: 'ctl' }, h('select', { onchange: (e) => { trackId = e.target.value; loadFastcar(mode === 'quali' ? 'quali' : 'race'); } }, ...CIRCUIT.map((id) => h('option', { value: id, text: id }))), btnEl('Commercials', () => loadAds()), btnEl('FastCar: qualifying (before a bet)', () => loadFastcar('quali')), btnEl('Globall: match', () => loadGloball('globall')), btnEl('Globall: studio (before a bet)', () => loadGloball('glstudio')), btnEl("Globall: the highlights' cameras", () => loadGloball('glcams')), btnEl('Kickball: match', () => loadKickball('kickball')), btnEl('Kickball: studio (before a bet)', () => loadKickball('kbstudio')), btnEl("Kickball: the replays' cameras", () => loadKickball('kbcams')), btnEl('DribbleHoops: match', () => loadHoops('dribblehoops')), btnEl('DribbleHoops: studio (before a bet)', () => loadHoops('dhstudio')), btnEl('FastCar: race', () => loadFastcar('race')), btnEl('Beast Racing: paddock (before a bet)', () => loadBeast('paddock')), btnEl('Beast Racing: race', () => loadBeast('beast'))),
     h('div', { class: 'ctl' }, btnEl('Transition bench', () => loadBench()), h('select', { onchange: (e) => { bench.a = e.target.value; loadBench(); } }, ...BENCH_POSES.map((k) => h('option', { value: k, text: k, selected: k === bench.a }))), h('select', { onchange: (e) => { bench.b = e.target.value; loadBench(); } }, ...BENCH_POSES.map((k) => h('option', { value: k, text: k, selected: k === bench.b }))), num('Blend secs', bench.secs, (v) => { bench.secs = v; }, { step: 0.05, min: 0.05, max: 3 })),
     readout,
     h('div', { class: 'book-wall' }, wall.map((s) => s.el))),
@@ -127,6 +132,7 @@ load(); main.power(true); wall[1].power(true); wall[2].power(true);
   if (mode === 'kickball' || mode === 'kbstudio') return teamGame(mode === 'kbstudio', (g, m) => `${g.b.half ? 'bottom' : 'top'} of ${g.b.inn}, ${g.b.outs} out, ${g.b.count.join('-')}   score ${g.b.score.join('-')}   ends ${m.score.join('-')} in ${m.innings}`);
   if (mode === 'dribblehoops' || mode === 'dhstudio') return teamGame(mode === 'dhstudio', (g, m) => `Q${g.b.q} ${Math.max(0, periodSecs(g.b.q) - g.clock).toFixed(0)}s left, shot clock ${Math.max(0, g.b.sc[0] + (g.b.sc[1] - g.b.sc[0]) * g.k).toFixed(0)}   score ${g.b.score.join('-')}   ends ${m.score.join('-')}${m.periods > 4 ? ' in overtime' : ''}`);
   if (mode === 'globall' || mode === 'glstudio') return teamGame(mode === 'glstudio', (g, m) => `clock ${(g.clock / 60).toFixed(1)} min   score ${g.b.score.join('-')}   ${m.end}, ${m.score.join('-')}${m.pens ? ` (${m.pens.join('-')} pens)` : ''}`);
+  if (mode === 'ads') { readout.textContent = `${sec.toFixed(1)}s   spot ${Math.floor(sec / AD_EACH) % ADS} (${brandOfAd(Math.floor(sec / AD_EACH) % ADS)}), ${(sec % AD_EACH).toFixed(1)}s in`; requestAnimationFrame(tick); return; }
   if (mode === 'bench') { readout.textContent = `${sec.toFixed(1)}s   ${bench.a} → ${bench.b} over ${bench.secs}s, eased, at 12 frames a second`; requestAnimationFrame(tick); return; }
   if (mode !== 'packing') { // (a show of segments: FastCar's, Beast Racing's)
     const beast = mode === 'beast' || mode === 'paddock', cardPart = mode === 'beast' ? bshow.parts[Math.max(0, cardAt(bshow, Math.min(sec, bshow.total - 1e-6)).seg.part)] : null, show = cardPart ? cardPart.show : beast ? bshow : fshow, at = cardPart ? sec - cardPart.t : sec;

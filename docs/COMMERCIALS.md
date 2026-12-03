@@ -1,0 +1,35 @@
+# The House's commercials and brands
+
+Every shop on the floor, the hotel and the casino is a brand with a logo of its own (`js/content/brands.js`): an
+emblem drawn as neon tubes and two words, each in one of the game's faces, with a small line under them. The one spec
+is drawn two ways (`js/ui/brand.js`):
+
+- **The neon sign** (`brandSign`): over each shop's room on the floor and atop its panel (and the Gift Shop's page):
+  a halo, the tube and its hot core, one part flickering now and then. No motion for players who ask for less.
+- **On the TV** (`brandPixels`, `fontPixels`): the same faces and emblem rasterised at the TV's 160×120 and read
+  back in its six tones, for the commercials' end cards and titles. Headless (the checks) the 3×5 font stands in.
+
+## The spots
+
+A commercial break is the card, then three spots of `AD_EACH` (12) seconds each (`js/sport/packing.js`). Each spot
+(`js/ui/channels/ads.js`) is a list of shots cut together (cut, flash, whip pan, iris, zoom punch, glitch, slide,
+fade), with slammed titles, bursts, lower thirds, shimmer and sparkles (`js/ui/channels/adkit.js`), ending on the
+brand's logo and its line. They are made from the game's own things:
+
+| # | Brand | What it shows |
+| --- | --- | --- |
+| 0 | The Lounge | the bar; a pour with ice; the Paradise Special dressed over the top (umbrella, cherries, sugar rim, starfish); the Royal Blend alight; Diamond Drop |
+| 1 | Diesmith Foundry | the foundry lit by its molten pool; dice dropped in, sinking and glowing; the pour; the cast slammed shut; a super die spinning faster and faster |
+| 2 | Chip Exchange | through towers of chips; close on a stack; chips raining onto the stacks; one spinning down; the tiers' board |
+| 3 | Trick Trader | the Royal set foil pack turning; torn open; tricks flying out; a rare pull; the fan |
+| 4 | Dice Shop | one die tumbling; forty poured out; every one a six; a die of every material; boxcars |
+| 5 | Coat Check | the coats going round; the claim ticket; the bell; handed back; the rail |
+| 6 | Gift Shop | down the jacket rack (every jacket's colour and price); the wallet wall; a jacket turning; a wallet opening; the exit |
+| 7 | Dodgy Corner | rain on the corner; a torch finding what was dropped; a closer look; snapped |
+| 8 | Royal Paradise | the sea at sunrise; up the tower; the pool; the games; the tables; the trip ticked off and booked |
+| 9 | Penthouse Suite | the lift going up; the doors on the skyline; a toast; the key; fireworks |
+| 10 | Sports Book | a coin turning over; gold raining and stacking over Globall; cut to Kickball, DribbleHoops and Prize Packing; towers of coins; the board |
+| 11 | Paradise Casino | the whole House cut to a beat (roll, stack, sip, rip, bet, win), then the sign |
+
+The sports behind the Sports Book's and the hotel's spots are moments of the sports' own broadcasts, built the first
+time a break comes on. The TV lab (`tv.html`, **Commercials**) plays every spot in turn.

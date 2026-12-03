@@ -1,5 +1,6 @@
 // Suites, the Gift Shop exit, the Paradise Ascent and the end of a run.
 import { h, syncList, toast, btn, tween, pulse, wait, tip } from './core.js';
+import { brandSign } from './brand.js';
 import { nameTag, app, hud, oppTip, trickTag } from './app.js';
 import { jacketTip, trickTip, trickWords, cardTip, dieTip, dieEl, passEl, claimEl, cursorPicker } from './parts.js';
 import { foundClaimPanel } from './floor.js';
@@ -84,7 +85,7 @@ export function giftScene(root) {
   function sync() { H.update(); J.render(); Wl.render(); const has = meta.debit || R.hasCard(run, 'debit'); atm.textContent = has ? t('gift.atm.balance', { amt: cents(meta.atm) }) : t('gift.atm.locked'); depBtn.classList.toggle('off', !has || run.purse <= 0); }
   sync();
   root.append(H.el, h('div', { class: 'page cols3' },
-    h('div', { class: 'box col scroll' }, h('h2', { text: t('gift.jackets') }), h('p', { class: 'sub', text: t('gift.jackets.sub') }), J.el),
+    h('div', { class: 'box col scroll' }, brandSign('gift', 'panel-brand'), h('h2', { text: t('gift.jackets') }), h('p', { class: 'sub', text: t('gift.jackets.sub') }), J.el),
     h('div', { class: 'box col scroll' }, h('h2', { text: t('gift.wallets') }), h('p', { class: 'sub', text: t('gift.wallets.sub') }), Wl.el),
     h('div', { class: 'col' }, h('div', { class: 'box col' }, h('h2', { text: t('gift.atm') }), atm, h('div', { class: 'row' }, depBtn)),
       h('div', { class: 'box col' }, h('h2', { text: t('alley.title') }), h('p', { class: 'sub', text: t('gift.alley.sub') }),
