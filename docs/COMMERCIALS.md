@@ -14,7 +14,10 @@ is drawn two ways (`js/ui/brand.js`):
 A commercial break is the card, then three spots of `AD_EACH` (12) seconds each (`js/sport/packing.js`). Each spot
 (`js/ui/channels/ads.js`) is a list of shots cut together (cut, flash, whip pan, iris, zoom punch, glitch, slide,
 fade), with slammed titles, bursts, lower thirds, shimmer and sparkles (`js/ui/channels/adkit.js`), ending on the
-brand's logo and its line. They are made from the game's own things:
+brand's logo and its line. They are made from the game's own things. The drinks are filmed, not drawn: the very drink bodies the game shows
+(gear3d's models, in the renderer's room and light) are placed on a bar top and shot through a camera
+(`js/ui/channels/filmed.js`, `filmGroups` in `js/ui/dice3d.js`), and the picture is put through the TV: brought down
+to 160×120 and read in its six tones, dithered. Until a body is made its shot shows its set alone.
 
 | # | Brand | What it shows |
 | --- | --- | --- |

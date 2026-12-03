@@ -23,6 +23,8 @@ import {
   stamp, words, slam, burst, polyFill, lowerThird, logo, run, shake, ripple, letterbox, inset, span, easeOut, easeIn, easeIo, backOut, lerp, rnd, rankOf, toneAt, bay,
 } from './adkit.js';
 import { fontPixels } from '../brand.js';
+import { shoot, prop } from './filmed.js';
+import { drinkLook } from '../../content/finishes.js';
 
 const say = (n, k) => t(`tv.ad.${n}.${k}`);
 const up = (s) => String(s).toUpperCase();
@@ -79,55 +81,6 @@ function coin2(scr, x, y, r, spin, mask) {
   for (let i = Math.round(x - rx - edge); i <= Math.round(x + rx); i++) { put(i, Math.round(y - r - 1), K); put(i, Math.round(y + r + 1), K); }
 }
 
-// a glass and what is in it, square on: kind (tall, goblet, coupe, martini), at (cx, base), h tall; fill 0 … 1;
-// liquid its level; turn: where its highlight sits as it goes round
-const PROFILES = {
-  tall: { from: 0.07, hw: (k) => 0.3 + 0.05 * k },
-  goblet: { from: 0.4, hw: (k) => 0.42 * Math.sin(Math.min(1, k * 1.25) * Math.PI / 2) * (1 - 0.08 * k), stem: 0.035 },
-  coupe: { from: 0.6, hw: (k) => 0.62 * Math.sqrt(k), stem: 0.03 },
-  martini: { from: 0.5, hw: (k) => 0.62 * k, stem: 0.03 },
-};
-function glass(scr, kind, cx, base, h, o = {}) {
-  const P = PROFILES[kind], fill = o.fill ?? 0.8, turn = o.turn ?? 0, liq = o.liquid ?? 2.4, top = base - h, lv = P.from + (1 - P.from) * fill * 0.94;
-  for (let y = Math.max(0, top - 1); y <= Math.min(SH - 1, base); y++) {
-    const k = (base - y) / h;
-    if (k < P.from) { // the foot and the stem
-      const hw = k < 0.035 ? h * 0.3 * (1 - k * 4) : (P.stem ?? 0.3) * h + (k > P.from - 0.04 ? (k - P.from + 0.04) * h * 2 : 0);
-      for (let x = Math.round(cx - hw) - 1; x <= Math.round(cx + hw) + 1; x++) { const e = x < cx - hw || x > cx + hw; scr.set(x, y, e ? K : x < cx - hw * 0.3 ? W : P.stem ? H : liq < 3 ? E : M); }
-      continue;
-    }
-    const kk = (k - P.from) / (1 - P.from), hw = P.hw(kk) * h, x0 = Math.round(cx - hw), x1 = Math.round(cx + hw);
-    for (let x = x0; x <= x1; x++) {
-      const rel = (x - cx) / Math.max(1, hw), band = Math.abs(rel - (-0.5 + 0.25 * Math.sin(turn))) < 0.13, i = y * SW + x;
-      if (x < 0 || x >= SW) continue;
-      if (k <= lv) { const lvl = liq + rel * 0.7 + (lv - k) * 1.2 - (o.glowing ? 1.5 : 0); scr.px[i] = band ? W : toneAt(lvl + bay(x, y)); }
-      else scr.px[i] = band ? H : darker1toward(scr.px[i]);
-    }
-    scr.set(x0 - 1, y, K); scr.set(x1 + 1, y, K); scr.set(x0, y, H); scr.set(x1, y, M);
-  }
-  // the lip and the liquid's top: two flat ellipses
-  const rw = P.hw(1) * h, lw = P.hw((lv - P.from) / (1 - P.from)) * h, ly = base - lv * h;
-  if (fill > 0.02) { scr.ellipse(Math.round(cx), Math.round(ly), Math.round(lw), Math.max(1, Math.round(lw * 0.16)), toneAt(liq - 1.2)); scr.rect(Math.round(cx - lw * 0.6), Math.round(ly), Math.round(lw * 0.5), 1, W); }
-  for (let a = 0; a < 64; a++) { const th = (a / 64) * Math.PI * 2, x = Math.round(cx + Math.cos(th) * rw), y = Math.round(top + Math.sin(th) * Math.max(1, rw * 0.16)); scr.set(x, y, Math.sin(th) < 0 ? H : W); if (o.rim) if (rnd(a + Math.floor(turn * 3)) < 0.7) scr.set(x, y - 1 - (a % 2), a % 3 ? W : H); }
-  return { top, rw, ly, lw };
-}
-const darker1toward = (c) => (rankOf(c) >= 4 ? M : rankOf(c) >= 2 ? toneAt(rankOf(c) - 1) : c); // (the room seen through glass: a tone lighter)
-// bubbles rising in a glass from its bottom to the top of what is in it
-function fizz(scr, cx, from, to, w, u, n = 10, seed = 3) { for (let i = 0; i < n; i++) { const p = (u * (0.8 + rnd(seed + i)) + rnd(seed * 5 + i)) % 1, y = Math.round(lerp(from, to, p)), x = Math.round(cx + (rnd(i * 9 + seed) - 0.5) * w + Math.sin(u * 6 + i) * 0.8); scr.set(x, y, W); if (p > 0.5) scr.set(x + 1, y, H); } }
-// what dresses a drink
-function iceCube(scr, x, y, s) { scr.rect(x - 1, y - 1, s + 2, s + 2, K); scr.rect(x, y, s, s, H); scr.rect(x, y, s, 1, W); scr.rect(x, y, 1, s, W); scr.rect(x + s - 1, y + 1, 1, s - 1, E); scr.rect(x + 1, y + s - 1, s - 1, 1, E); }
-function cherry(scr, x, y, r = 3) { scr.line(x, y - r, x + r + 2, y - r - 6, K, 1); scr.disc(x, y, r + 1, K); scr.disc(x, y, r, S); scr.disc(x - 1, y - 1, Math.max(1, r - 2), M); scr.set(x - 1, y - r + 1, W); }
-function umbrella(scr, x, y, r, open = 1) { scr.line(x, y, x + r * 0.8, y + r * 1.6, M, 1); const R = r * open; for (let i = 0; i <= 8; i++) { const a = Math.PI + (i / 8) * Math.PI, b = Math.PI + ((i + 1) / 8) * Math.PI; if (i < 8) polyFill(scr, [[x, y], [x + Math.cos(a) * R, y + Math.sin(a) * R * 0.75], [x + Math.cos(b) * R, y + Math.sin(b) * R * 0.75]], i % 2 ? W : E); } scr.line(x - R, y, x + R, y, K, 1); scr.set(x, y - Math.round(R * 0.75) - 1, K); }
-function lemon(scr, x, y, r) { scr.disc(x, y, r + 1, K); scr.disc(x, y, r, H); scr.disc(x, y, r - 1, W); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; scr.line(x, y, x + Math.cos(a) * (r - 1), y + Math.sin(a) * (r - 1), H, 1); } scr.set(x, y, E); }
-function starfish(scr, x, y, r, turn) { const p = []; for (let i = 0; i < 10; i++) { const a = turn + (i / 10) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.42 : r; p.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); } polyFill(scr, p.map(([a, b]) => [x + (a - x) * 1.25, y + (b - y) * 1.25]), K); polyFill(scr, p, H); scr.set(x, y, W); }
-// flames standing on a drink: tongues licking up from its top, white at the root, flickering
-function flame(scr, x, y, w, h, u) {
-  field(scr, x - w, y - h, x + w, y, (px, py) => { const k = (y - py) / h, sway = Math.sin(k * 5 - u * 14) * 2.5 * k, rel = Math.abs(px - x - sway) / (w * Math.pow(1 - k, 0.7) * (0.75 + 0.25 * Math.sin(px * 0.7 + u * 11)));
-    if (rel > 1 || rnd(px * 31 + py * 7 + Math.floor(u * 12)) < k * 0.35) return null; return rel * 1.6 + k * 1.8; });
-}
-function sword(scr, x, y, len) { scr.line(x, y, x + len * 0.35, y - len, W, 1); scr.line(x + len * 0.35 - 3, y - len + 4, x + len * 0.35 + 3, y - len + 3, H, 2); scr.line(x + len * 0.35, y - len, x + len * 0.42, y - len - 4, M, 2); }
-function straw(scr, x0, y0, x1, y1) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= n; i++) { const x = Math.round(lerp(x0, x1, i / n)), y = Math.round(lerp(y0, y1, i / n)); scr.rect(x - 1, y, 3, 1, Math.floor(i / 3) % 2 ? W : S); scr.set(x - 2, y, K); scr.set(x + 2, y, K); } }
-function gem(scr, x, y, r) { polyFill(scr, [[x - r - 1, y - 1], [x, y - r - 2], [x + r + 1, y - 1], [x, y + r + 2]], K); polyFill(scr, [[x - r, y - 1], [x, y - r], [x + r, y - 1], [x, y + r]], H); polyFill(scr, [[x - r, y - 1], [x, y - r], [x, y - 1]], W); }
 // a jacket on its hanger, square on: s its size (1: about 30 pixels tall), tone its cloth, sway its swing (radians)
 function jacket(scr, cx, top, s, tone, sway = 0, look = 0) {
   const rot = ([x, y]) => [cx + x * Math.cos(sway) - y * Math.sin(sway), top + x * Math.sin(sway) + y * Math.cos(sway)], P = (pts) => pts.map(([x, y]) => rot([x * s, y * s]));
@@ -208,43 +161,41 @@ const SPOTS = [];
 const spot = (n, shots) => { SPOTS[n] = shots; };
 
 // 0 · The Lounge
+// the drinks as the game makes them (content/finishes.js drinkLook), filmed (ui/channels/filmed.js); a look's own
+// settings changed for the shot (more, as its look in Build mode takes them), at a fill (0 … 1)
+const DRINK = (id) => D.DRINKS.find((d) => d.id === id) || D.DRINKS[0];
+const drinkSpec = (id, more = {}, fill = 1) => ({ kind: 'drink', look: drinkLook({ ...DRINK(id), look: { ...(DRINK(id).look || {}), ...more } }), notes: Math.round(fill * 100) });
+const BAR_Y = -(44 - 23) / 18; // (where a drink's foot stands: the bar top)
+const bar = () => { const r = prop('bar'); return r ? [{ root: r, at: [0, BAR_Y, 0] }] : []; };
+// the Paradise Special dressed a piece at a time: bare, then its umbrella, its cherries, a sugar rim, its starfish
+const DRESSED = [{ pick: 'none', skewer: [], toy: 'none' }, { skewer: [], toy: 'none' }, { toy: 'none' }, { toy: 'none', crust: 'sugar' }, { crust: 'sugar' }];
 spot(0, [
-  { d: 1.8, draw(scr, u) { // the bar: three glasses slide in along it, the bottles lit behind
+  { d: 1.8, draw(scr, u) { // the bar: three of the House's drinks slid in along it, the bottles lit behind
     bokeh(scr, u, 4, 4.4); for (let i = 0; i < 9; i++) { const x = 6 + i * 18, h = 14 + (i % 3) * 5; scr.rect(x, 58 - h, 7, h, S); scr.rect(x + 2, 58 - h - 5, 3, 6, S); scr.rect(x + 1, 58 - h + 3, 1, h - 6, M); }
-    shelf(scr, 0, 58, SW); field(scr, 0, 80, SW - 1, SH - 1, (x, y) => 3.2 + (y - 80) / 30 - (Math.abs(x - 80) < 50 ? 0.6 : 0)); scr.rect(0, 80, SW, 1, H);
-    const D3 = D.DRINKS; [['tall', 32, 2.6, D3[0]], ['goblet', 80, 2, D3[5]], ['coupe', 128, 1.6, D3[6]]].forEach(([kind, x, liq], i) => { const s = easeOut(span(u, i * 0.18, i * 0.18 + 0.6)), gx = x + (1 - s) * 140; if (s > 0) { const g = glass(scr, kind, gx, 98, 40, { liquid: liq, fill: 0.85, turn: u * 2 + i }); fizz(scr, gx, 96, g.ly, g.lw, u, 6, i); } });
+    shelf(scr, 0, 58, SW);
+    shoot(scr, [...bar(), ...['soda', 'juice', 'special'].map((id, i) => ({ spec: drinkSpec(id), at: [-1.9 + i * 1.9 + (1 - easeOut(span(u, i * 0.18, i * 0.18 + 0.6))) * 9, 0, 0], turn: [0, u * 30 + i * 40, 0] }))], { at: [0.4, 1.1, 9.6 - u * 0.6], look: [0, -0.2, 0], fov: 30 }, u);
     burst(scr, 124, 26, 30, 12, u, 0.9, say(0, 'c1'), { px: 9 });
   } },
-  { d: 1.9, cut: 'whip', draw(scr, u) { // the pour: a tall one filling, ice dropping in
-    sweep(scr, 70, 50, 2.4, 4.9); const fill = easeOut(span(u, 0.1, 1.5)) * 0.9, base = 112;
-    const g = glass(scr, 'tall', 80, base, 92, { liquid: 2.6, fill, turn: u * 1.5 });
-    if (u < 1.55) { const sx = 74 + Math.sin(u * 20) * 0.5; for (let y = 0; y < g.ly; y++) { const w = 3 + Math.round(Math.sin(y * 0.4 + u * 30)); scr.rect(Math.round(sx - w / 2), y, w, 1, y % 5 ? E : H); } scr.rect(Math.round(sx), 0, 1, Math.round(g.ly), W); for (let i = 0; i < 6; i++) sparkle(scr, sx + (rnd(i + Math.floor(u * 12)) - 0.5) * 16, g.ly - rnd(i * 3) * 5, 1); }
-    fizz(scr, 80, base - 8, g.ly + 2, g.lw * 1.3, u, 16);
-    [0.5, 0.85, 1.15].forEach((at, i) => { if (u < at) return; const drop = easeIn(span(u, at, at + 0.18)), y = lerp(-8, g.ly - 2 + i * 6, drop) + Math.sin(u * 5 + i) * (drop >= 1 ? 1 : 0); iceCube(scr, 66 + i * 9, Math.round(y), 8); if (u - at > 0.18 && u - at < 0.45) for (let j = 0; j < 5; j++) { const p = (u - at - 0.18) / 0.27; scr.set(70 + i * 9 + (j - 2) * 4 * p * 2, Math.round(g.ly - 9 * Math.sin(p * Math.PI) * (1 + j % 2)), W); } });
-    words(scr, D.DRINKS[0].name.toUpperCase(), 'cocktail', 9, 128, 24, { shadow: 2 });
+  { d: 1.9, cut: 'whip', draw(scr, u) { // the pour: a tall one filling, close
+    sweep(scr, 70, 50, 2.4, 4.9); const fill = Math.max(0.1, Math.round(easeOut(span(u, 0.1, 1.5)) * 9) / 10), lv = BAR_Y + ((44 - 40 + fill * (40 - 5 - 3.2)) / 18), d0 = DRINK('soda');
+    const pour = u < 1.55 && prop('pour', d0.color) ? [{ root: prop('pour', d0.color), at: [0.12, 3.2, 0], scale: [1, 3.2 - lv, 1] }] : [];
+    shoot(scr, [...bar(), { spec: drinkSpec('soda', {}, fill), at: [0, 0, 0], turn: [0, 20 + u * 25, 0] }, ...pour], { at: [0.6, 0.9, 6 - u * 0.6], look: [0, 0.5, 0], fov: 36 }, u);
+    words(scr, d0.name.toUpperCase(), 'cocktail', 9, 128, 24, { shadow: 2 });
   } },
-  { d: 2.2, cut: 'flash', draw(scr, u) { // over the top: the Paradise Special dressed piece by piece, each called out
+  { d: 2.2, cut: 'flash', draw(scr, u) { // over the top: the Paradise Special dressed piece by piece, each called out, turning
     sweep(scr, 80, 40, 2.8); rays(scr, 80, 60, 10, u * 0.4, -0.6, 0, 0, SW - 1, 95);
-    const g = glass(scr, 'coupe', 80, 116, 84, { liquid: 1.7, fill: 0.8, turn: u * 2.5, rim: u > 1.4 });
-    fizz(scr, 80, Math.round(g.ly + 10), Math.round(g.ly + 2), g.lw * 1.4, u, 10);
-    starfish(scr, 88, Math.round(g.ly + 8), 5, u * 0.5);
-    const pop = (at) => backOut(span(u, at, at + 0.2));
-    if (u > 0.2) umbrella(scr, 52, Math.round(g.top - 14), 16, pop(0.2));
-    if (u > 0.7) { const s = pop(0.7); cherry(scr, 112, Math.round(g.top - 6 - 4 * s), Math.round(3 * s) + 1); cherry(scr, 120, Math.round(g.top - 2 - 3 * s), Math.round(3 * s)); }
-    const call = (str, at, until, x, y, tx, ty) => { if (u < at || u > until) return; scr.line(x, y, tx, ty, W, 1); slam(scr, str, 'comic', 8, x, y - 4, u, at, { until }); };
-    call(say(0, 'c2'), 0.25, 0.75, 30, 28, 48, 40); call(t('tv.ad.0.c5'), 0.75, 1.3, 130, 24, 116, 38); call(t('tv.ad.0.c6'), 1.4, 1.9, 120, 52, 106, Math.round(g.top)); call(t('tv.ad.0.c7'), 1.9, 2.2, 40, 96, 80, Math.round(g.ly + 8));
+    const stage = Math.min(4, Math.floor(u / 0.42)); shoot(scr, [...bar(), { spec: drinkSpec('special', DRESSED[stage]), at: [0, 0, 0], turn: [0, u * 50, 0] }], { at: [0, 1.4, 4.4], look: [0, 0.25, 0], fov: 34 }, u);
+    ['c2', 'c5', 'c6', 'c7'].forEach((c, i) => slam(scr, say(0, c), 'comic', 9, i % 2 ? 120 : 40, 22 + (i > 1 ? 72 : 0), u, 0.42 * (i + 1), { until: 0.42 * (i + 2) + (i === 3 ? 1 : 0) }));
   } },
-  { d: 1.6, cut: 'zoom', draw(scr, u) { // fire: the Royal Blend, alight, a sword through two cherries
-    field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5.2 - Math.max(0, 1 - Math.hypot(x - 80, y - 40) / 60) * 2 - (rnd(x + y * 160 + Math.floor(u * 10)) < 0.015 ? 2 : 0));
-    pool(scr, 80, 44, 46, 34, -1.4); const g = glass(scr, 'goblet', 80, 118, 76, { liquid: 2.6, fill: 0.88, turn: u * 3, rim: true });
-    flame(scr, 80, Math.round(g.ly), g.lw * 1.7, 40, u); for (let i = 0; i < 8; i++) { const p = (u * 1.5 + rnd(i)) % 1; scr.set(Math.round(80 + (rnd(i * 3) - 0.5) * 30), Math.round(g.ly - 40 - p * 30), p < 0.5 ? W : H); }
-    sword(scr, 104, Math.round(g.ly + 4), 40); cherry(scr, 112, Math.round(g.ly - 16), 3); cherry(scr, 115, Math.round(g.ly - 26), 3);
+  { d: 1.6, cut: 'zoom', draw(scr, u) { // fire: the Royal Blend, alight, low and close
+    field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5.2 - Math.max(0, 1 - Math.hypot(x - 80, y - 40) / 60) * 1.6);
+    shoot(scr, [...bar(), { spec: drinkSpec('royal', { steam: true, steamStyle: 'flame', steamHeight: 1.4 }), at: [0, 0, 0], turn: [0, 30 + u * 20, 0] }], { at: [0.2, 0, 5.2 - u * 0.3], look: [0, 1.1, 0], fov: 42 }, u);
     slam(scr, say(0, 'c3'), 'comic', 12, 80, 14, u, 0.25); shake(scr, u, 0.25, 0.3, 3);
   } },
-  { d: 1.5, cut: 'iris', draw(scr, u) { // the Diamond Drop, shining
-    field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 50, 18, -u * 0.8, -1.4); pool(scr, 80, 52, 50, 40, -1.2);
-    const g = glass(scr, 'coupe', 80, 108, 70, { liquid: 0.6, fill: 0.8, turn: u * 4, glowing: true }); gem(scr, 78, Math.round(g.ly + 6), 4);
-    twinkles(scr, 12, 30, 10, 130, 100, u, 9); words(scr, D.DRINKS[8].name, 'formal', 13, 80, 18, { c: W, shadow: 2 }); lowerThird(scr, say(0, 'c4'), u, 0.4, 1.5, 100);
+  { d: 1.5, cut: 'iris', draw(scr, u) { // the Diamond Drop, shining, going round
+    field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 50, 18, -u * 0.8, -1.4);
+    shoot(scr, [{ spec: drinkSpec('diamond'), at: [0, 0, 0], turn: [0, u * 70, 0] }], { at: [0, 1.2, 5], look: [0, 0, 0], fov: 34 }, u);
+    twinkles(scr, 12, 30, 10, 130, 100, u, 9); words(scr, DRINK('diamond').name, 'formal', 13, 80, 18, { c: W, shadow: 2 }); lowerThird(scr, say(0, 'c4'), u, 0.4, 1.5, 100);
   } },
   { d: 3.0, cut: 'flash', draw(scr, u, k) { endCard(scr, 0, u, 3, 'stage'); } },
 ]);
@@ -574,7 +525,10 @@ spot(9, [
     const ay = 22 - Math.round((u * 8) % 4); polyFill(scr, [[76, ay + 4], [80, ay], [84, ay + 4]], H); slam(scr, say(9, 'c1'), 'deco', 10, 80, 82, u, 0.5);
   } },
   { d: 1.8, cut: 'cut', draw(scr, u) { skyline(scr, u); const k = easeIo(span(u, 0.1, 1.1)), dw = Math.round(80 * (1 - k)); scr.rect(0, 0, dw, SH, S); scr.rect(SW - dw, 0, dw, SH, S); scr.rect(dw - 1, 0, 1, SH, H); scr.rect(SW - dw, 0, 1, SH, H); lowerThird(scr, say(9, 'c2'), u, 0.9, 1.8, 96); } },
-  { d: 1.8, cut: 'whip', draw(scr, u) { skyline(scr, u, 20); glow(scr, 0, 0, SW - 1, SH - 1, () => 1); [[56, 0], [104, 0.3]].forEach(([x, ph]) => { const g = glass(scr, 'coupe', x, 116, 64, { liquid: 1.4, fill: 0.8, turn: u * 2 + ph }); fizz(scr, x, Math.round(g.ly + 8), Math.round(g.ly), g.lw, u, 8); }); if (u > 0.6 && u < 0.8) { glow(scr, 70, 40, 90, 70, () => -2); twinkles(scr, 6, 70, 40, 90, 60, u, 2); } } },
+  { d: 1.8, cut: 'whip', draw(scr, u) { // a toast at the window: two of the House's best, meeting
+    skyline(scr, u, 20); glow(scr, 0, 0, SW - 1, SH - 1, () => 1); const meet = easeIo(span(u, 0.1, 0.65));
+    shoot(scr, [{ spec: drinkSpec('royal', { pick: 'none', skewer: [] }), at: [-1.5 + meet * 0.72, 0.15 + meet * 0.25, 0], turn: [0, 0, -12 * meet] }, { spec: drinkSpec('special', { pick: 'none', skewer: [], toy: 'none' }), at: [1.5 - meet * 0.72, 0.15 + meet * 0.25, 0], turn: [0, 40, 12 * meet] }], { at: [0, 0.6, 5.2], look: [0, 0.2, 0], fov: 32 }, u);
+    if (u > 0.62 && u < 0.85) twinkles(scr, 6, 70, 30, 90, 50, u, 2); } },
   { d: 1.8, cut: 'zoom', draw(scr, u) { field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 60, 12, u * 0.4, -0.9); const cam = camera([0, 0, 9], [0, 0, 0], 1), st = stage(cam), m = rotM(0.2, u * 2.2, 0.15);
     box3(st, [0, 0, 0], 3.2, 2, 0.12, m, H); const mask = st.draw(scr); shimmer(scr, mask, (u * 160) % 220 - 30, 8, 2); words(scr, say(9, 'c4'), 'deco', 12, 80, 58, { c: K, shadow: false, outline: false }); slam(scr, say(9, 'c3'), 'formal', 10, 80, 100, u, 0.8); } },
   { d: 1.8, cut: 'flash', draw(scr, u) { skyline(scr, u); for (let f = 0; f < 4; f++) { const at = f * 0.35, p = u - at; if (p < 0 || p > 0.9) continue; const cx = 30 + f * 34, cy = 30 + (f % 2) * 14; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, r = easeOut(span(p, 0, 0.5)) * 22; scr.set(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r + p * p * 10), p < 0.5 ? W : H); } } } },

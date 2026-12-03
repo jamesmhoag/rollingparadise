@@ -598,6 +598,18 @@ export function renderGroup(grp, { w, h, view, turn }) {
   scene.add(grp); if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
   renderer.render(scene, flatCam); scene.remove(grp); return canvas;
 }
+// Bodies filmed through a camera in the room and its light (the TV commercials' shots, ui/channels/filmed.js): each
+// item { root, at: [x, y, z], turn: [x, y, z] degrees, scale (a number, or [x, y, z]) }, the camera at `at` looking at `look`, fov degrees (up
+// and down), the picture w × h. The bodies are the very ones the game shows (gear3d's models). → the canvas
+let filmCam = null;
+export function filmGroups(items, { w, h, at, look, fov = 30 }) {
+  const { renderer, scene, canvas } = R3; filmCam ||= new T.PerspectiveCamera(fov, w / h, 0.05, 80);
+  Object.assign(filmCam, { fov, aspect: w / h }); filmCam.position.set(...at); filmCam.lookAt(...look); filmCam.updateProjectionMatrix();
+  const E = new T.Euler(), Q = new T.Quaternion(), V = new T.Vector3();
+  for (const it of items) { E.set(...(it.turn || [0, 0, 0]).map((d) => (d * Math.PI) / 180)); it.root.matrixAutoUpdate = false; it.root.matrix.compose(V.set(...(it.at || [0, 0, 0])), Q.setFromEuler(E), Array.isArray(it.scale) ? new T.Vector3(...it.scale) : new T.Vector3().setScalar(it.scale ?? 1)); scene.add(it.root); }
+  if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
+  renderer.render(scene, filmCam); for (const it of items) scene.remove(it.root); return canvas;
+}
 // render die d (with these face labels) turned by m (a DOMMatrix in CSS's axes) at px pixels; returns the canvas
 function render(d, labels, m, px, time = 0) {
   const { renderer, scene, camera, canvas } = R3, g = model(d, labels);
