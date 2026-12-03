@@ -26,25 +26,23 @@ car through that corner's share of the 100 in proportion.
 ### The circuit
 
 Five tracks, raced in turn: the Book's FastCar event is at the circuit's next track (the round kept with the drivers'
-records, so it carries on run to run; a race settled moves it on). Every one is 100 increments a lap, 5 or 7 lanes wide,
-opens with a straight of at least 10 from the line and closes with one of at least 18 for the grid, and has its pit
-lane beside a full-width straight on the left. **Drawn big**: an increment is 1.8 world units along the road (a car is
-about one, the road's seven lanes 3.85 across), so a lap is a real circuit round the place, its corners wide sweeps
-and its straights long, and the cars cover ground quickly. In the drawing two of its straights are stretched a
-little so the loop closes (each corner's angle chosen with them so it closes with little stretch and no part of the
-road comes near another). Each has its own scenery (the main grandstand on the line, stands on the outside of its big
-corners, boards at the ends of its straights, a bridge over its longest other straight) and its own cameras: the
-line's, a locked camera on each of seven stretches round the lap (alternately low by the track and high), towers at
-its two sharpest corners, the grandstand's and the gantry, all placed by a search for spots that see and frame their
-stretch.
+records, so it carries on run to run; a race settled moves it on). Every one is **300 increments** a lap (a car is
+about one long), 5 or 7 lanes wide, opens with a straight of at least 10 from the line and closes with one of at least
+18 for the grid, and has its pit lane beside a full-width straight on the left. A lap still takes about half a minute
+on screen, so the cars cover the ground quickly. In the drawing two of its straights are stretched a little so the
+loop closes (each corner's angle chosen with them so it closes with little stretch and no part of the road comes near
+another). Each has its own scenery (the main grandstand on the line, stands on the outside of its big corners, boards
+at the ends of its straights, a bridge over its longest other straight) and its own cameras: the line's, a locked
+camera on each of fourteen stretches round the lap (alternately low by the track and high), towers at its three
+sharpest corners, the grandstand's and the gantry, all placed by a search for spots that see and frame their stretch.
 
 | Track | Shape | Corners |
 | --- | --- | --- |
-| **Paradise** | road course round the resort, clockwise, mostly right-handers ("feel the excitement of right hand turns"): Turn 1, the kink, the Esses (right-left), the Neck into the hairpin, Turn 4, the back straight, the Carousel | 7 |
-| **Sunset** | beachfront tri-oval, the city across the bay: Turns 1–2 and 3–4 long sweeping rights (18 and 17 long, 157° and 120°), a kink left on the boardwalk run and the dogleg home; full width all the way round | 4 |
-| **Neon** | street circuit, square corners round the blocks: eight of them (six right, two left), the Avenue, the Block, Harbour Drive, the Alley, the Jog, Cross Street; narrow (5 lanes) but the start and the harbour front | 8 |
-| **Lakeside** | anticlockwise round the lake: Turn 1, the chicane (right-left), the Shore, Turn 2, the back straight, Turn 3, the Drop, the Esses (right-left-right), Turn 4 | 9 |
-| **Canyon** | back and forth down the canyon's levels: Turn 1 and Turn 2 down to the Canyon straight, the hairpin, the Gulch, the long Sweeper, the Ledge, Turns 4 and 5 up onto the home straight | 6 |
+| **Paradise** | road course round the resort, clockwise, mostly right-handers ("feel the excitement of right hand turns"): Turn 1, the kink and the Esses, the Neck into the hairpin, Turn 4, the Lagoon and the Boulevard, Casino Row's jog, the back straight, the Marina and the Carousel | 12 |
+| **Sunset** | beachfront tri-oval, the city across the bay: Turns 1–2 and 3–4 long sweeping rights (45 and 40 long), a chicane on the back stretch, a kink on the boardwalk run and the dogleg home; full width all the way round | 6 |
+| **Neon** | street circuit, square corners round the blocks: ten of them (seven right, three left), the Avenue, the Block, Side Street, Harbour Drive, the Alley, the Jog, Cross Street, the Mall, Market Street; narrow (5 lanes) but the start and the harbour front | 10 |
+| **Lakeside** | anticlockwise round the lake and **over it**: the lake (its shore baying and jutting, not a circle) cuts in across the track and the road crosses it on the Lake Bridge (the deck's edge over the water, a rail along it, piers down into the lake); Turn 1, the chicane, the Shore, the bridge, the back straight, the Drop, the Esses (right-left-right), the Woods | 11 |
+| **Canyon** | back and forth down the canyon's levels: Turns 1 and 2 down to the Canyon straight and its kinks, the hairpin, the Gulch and its chicane, the long Sweeper, the Ledge, Turns 3 and 4 up onto the home straight | 10 |
 
 ### Paradise
 
@@ -52,25 +50,36 @@ Mostly right-handers, run clockwise ("feel the excitement of right hand turns"):
 
 | From → to | Section | Kind | Width | Lane lengths, inside → outside |
 | --- | --- | --- | --- | --- |
-| 0 → 10 | Front straight (start/finish line at 0, main grandstand) | straight | 7 | 10 |
-| 10 → 17 | Turn 1 | hard right, 120° | 7 | 3 4 5 7 8 9 10 |
-| 17 → 21 | The Chute | straight | 7 | 4 |
-| 21 → 27 | The Kink | soft left, narrowing | 5 | 5 5 6 7 7 |
-| 27 → 32 | The Esses | soft right | 5 | 4 4 5 6 6 |
-| 32 → 37 | The Esses out | soft left | 5 | 4 4 5 6 6 |
-| 37 → 41 | The Neck | straight | 5 | 4 |
-| 41 → 47 | The Hairpin | hard right, 146° | 5 | 3 5 6 8 9 |
-| 47 → 50 | Poolside | straight | 5 | 3 |
-| 50 → 55 | Turn 4 | hard left | 5 | 3 4 5 7 8 |
-| 55 → 72 | Back straight (the pit lane alongside) | straight | 7 | 17 |
-| 72 → 82 | The Carousel | soft right, 151° | 7 | 8 9 9 10 11 11 12 |
-| 82 → 100 | Home straight | straight | 7 | 18 |
+| 0 → 30 | The Front Straight (start/finish line at 0, main grandstand) | straight | 7 | 30 |
+| 30 → 37 | Turn 1 | hard right, 120° | 7 | 3 4 5 7 8 9 10 |
+| 37 → 55 | The Chute | straight | 7 | 18 |
+| 55 → 63 | The Kink | soft left, 26° | 5 | 7 7 8 9 9 |
+| 63 → 70 | The Esses | soft right, 25° | 5 | 6 6 7 8 8 |
+| 70 → 74 | The Esses, Middle | straight | 5 | 4 |
+| 74 → 81 | The Esses Out | soft left, 31° | 5 | 6 6 7 8 8 |
+| 81 → 97 | The Neck | straight | 5 | 16 |
+| 97 → 109 | The Hairpin | hard right, 130° | 5 | 3 8 12 14 15 |
+| 109 → 119 | Poolside | straight | 5 | 10 |
+| 119 → 125 | Turn 4 | hard left, 72° | 5 | 3 5 6 8 9 |
+| 125 → 141 | The Lagoon | straight | 7 | 16 |
+| 141 → 153 | The Lagoon Bend | soft right, 28° | 7 | 10 11 11 12 13 13 14 |
+| 153 → 177 | The Boulevard | straight | 7 | 24 |
+| 177 → 184 | Turn 6 | hard right, 94° | 7 | 3 4 5 7 8 9 10 |
+| 184 → 192 | Casino Row | straight | 5 | 8 |
+| 192 → 198 | Turn 7 | hard left, 65° | 5 | 3 5 6 8 9 |
+| 198 → 206 | The Strip | straight | 5 | 8 |
+| 206 → 212 | Turn 8 | hard right, 75° | 5 | 3 5 6 8 9 |
+| 212 → 234 | The Back Straight (the pit lane alongside) | straight | 7 | 22 |
+| 234 → 244 | The Marina Bend | soft right, 17° | 7 | 8 9 9 10 11 11 12 |
+| 244 → 250 | The Marina | straight | 7 | 6 |
+| 250 → 270 | The Carousel | soft right, 65° | 7 | 18 19 19 20 21 21 22 |
+| 270 → 300 | The Home Straight | straight | 7 | 30 |
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| FT-1 | The sections add up to 100 increments; every corner's middle lane is its share of the lap. **The first corner is far enough past the line** that nobody is braking for it there: the straight after the line at least 10 increments long on every track. The pit lane sits on its straight a little nearer the start of it than the end. | Auto |
+| FT-1 | The sections add up to 300 increments; every corner's middle lane is its share of the lap. **The first corner is far enough past the line** that nobody is braking for it there: the straight after the line at least 10 increments long on every track. The pit lane sits on its straight a little nearer the start of it than the end. | Auto |
 | FT-2 | Corners are shorter on the inside: a hard corner at full width runs 3 on the inside lane to 10 on the outside; a soft corner closer together; a narrow section has fewer lanes and so a shorter outside. | Auto |
-| FT-3 | Straights, hard and soft corners, both directions, and narrowings: a third of the lap at 5 lanes (at Paradise the Kink through Turn 4), lanes 6–7 closed. | Auto · Lab |
+| FT-3 | Straights, hard and soft corners, both directions, and narrowings: a third of the lap at 5 lanes (at Paradise the Kink through Turn 4, and Casino Row's jog), lanes 6–7 closed. | Auto · Lab |
 | FT-4 | The pit lane runs beside a full-width straight on every track (the back straight at Paradise), long enough for its eight boxes with room between them (9.2 increments), with a road in 2.5 increments long and a road out 3.5. | Auto |
 | FT-5 | **The circuit**: five tracks of different shapes (one anticlockwise), each closing without running into itself, every part named for the calls; each event names its track (*FastCar at the Paradise 100*), qualifies and races there; the next event goes to the next track. Each new FastCar event on the Book (a new Book in developer mode too) goes to the next track. | Auto |
 
@@ -146,7 +155,7 @@ meanwhile.
 | --- | --- | --- |
 | FP-1 | Every car carries **fuel** (25 laps from full) and **tyres** (25 laps of driving from new). Each inside or outside attack or cover (a lane change) wears the tyres extra, and more the older they are. Drafting and the racing line do not. | Auto |
 | FP-2 | **Out of fuel or on worn-out tyres** (either; both are no worse than one), a car loses every challenge until it has pitted: it cannot attack, and every attack on it gets by, even one it reads; it drives on otherwise and must pit the next time it reaches the pit lane, where the stop takes longer (FP-3). | Auto |
-| FP-3 | **A pit stop, driven**: a car heading for the pits makes for lane 7 and leaves the track at the road in (2.5 increments before the pit lane), slowing to the pit lane's speed limit (1.5 cells a beat); it drives down the pit lane's fast lane, beside the track behind a low pit wall, to its box (eight boxes, 1.15 increments apart, each shared by three teams: if its box is taken it waits behind), turns across into it, stands there while the crew works (5–7 beats, rolled each stop; 3 more for a car come in out of fuel or on worn-out tyres), pulls back out into the fast lane, pulls away down the road out (2.5 increments past the pit lane), picking up speed (no limit there), towards the outermost lane that runs on past it (lane 5 where the road narrows just after), and **comes back on as it goes** once that lane is clear beside and behind it, from halfway down the road out, at the speed it has, across the lanes smoothly; only if it is still not clear at the end does it wait there, rolling. In the pits a car is off the track (nobody on the track drives through it) and keeps a length behind the car ahead in the fast lane; it is drawn where it drives, so it is seen turning off, stopping, and driving back on. Fuel and tyres go back to full. A stop costs about a third of a lap. | Auto · Lab |
+| FP-3 | **A pit stop, driven**: a car heading for the pits makes for lane 7 and leaves the track at the road in (2.5 increments before the pit lane), slowing to the pit lane's speed limit (1.5 cells a beat); it drives down the pit lane's fast lane, beside the track behind a low pit wall, to its box (eight boxes, 1.15 increments apart, each shared by three teams: if its box is taken it waits behind), turns across into it, stands there while the crew works (15–21 beats, rolled each stop; 9 more for a car come in out of fuel or on worn-out tyres), pulls back out into the fast lane, pulls away down the road out (2.5 increments past the pit lane), picking up speed (no limit there), towards the outermost lane that runs on past it (lane 5 where the road narrows just after), and **comes back on as it goes** once that lane is clear beside and behind it, from halfway down the road out, at the speed it has, across the lanes smoothly; only if it is still not clear at the end does it wait there, rolling. In the pits a car is off the track (nobody on the track drives through it) and keeps a length behind the car ahead in the fast lane; it is drawn where it drives, so it is seen turning off, stopping, and driving back on. Fuel and tyres go back to full. A stop costs about a third of a lap. | Auto · Lab |
 | FP-6 | **Tyre fade**: past half a set's life the tyres lose corner speed, down to 70% of it on a dead set; fresh tyres after a stop are quicker through the corners than old ones, so the stops are where a leader can be caught. | Auto |
 | FP-4 | Pit AI: a car starts weighing a stop with 3 laps of fuel or tyres left, but most **run on past the pits** once or twice: the chance it comes in at a chance to is small at first and rises (at most 45%, with the square of how little is left) until its last chance, when it must. It prefers to pit under caution, or with the cars round it (to come out in the same order); a leader with a gap may run long. Over a race the stops fall off a fixed cadence: about four and a half a car. | Auto (spread) |
 | FP-5 | Every car pits at least three times in 100 laps (fuel), barring a crash. | Auto |
@@ -255,6 +264,8 @@ room fails (held up) rather than making contact.
 - Lane changes and passes drift; cars rotate only with the bends.
 
 ## As built: the numbers the report shows
+
+**At 300 increments a lap** (4 races a track): the field strings out round the longer lap (the median gap between cars about 8–10 increments, where on the 100-increment lap it was 2–4, the whole field then filling the lap), so there are fewer passes: about 60–140 a race (Sunset and Lakeside fewest, Neon most); crashes about 1–1.5 a race; stops about 4.7–5.3 a car (tyres wear more over the longer lap). The beat-counted rules were scaled with the lap so they last as long on screen (the crew's work, the wrecks' slide, the cool-down after the flag); nothing else was retuned. The numbers below are from the 100-increment lap.
 
 With the tuner's defaults, 30 races (`npm run report:fastcar 30`): about 350 passes and 38 lead changes a race; about
 one crash a race; stops every 19–26 laps, about 4 a car; the field together early (2 packs at lap 10) and strung out by

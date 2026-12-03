@@ -164,9 +164,9 @@ export const TUNING = {
     pitWindow: 3, // laps of fuel or tyres left when a car starts thinking about pitting
     pitEager: 0.45, // the most likely a car is to come in at a chance to, short of the last one it has (most run on past the pits once or twice)
     pitSpeed: 1.5, // the pit lane's speed limit, cells a beat: cars slow to it on the road in and keep to it down the pit lane and out
-    crewMin: 5, // fewest beats the crew takes over a stop
-    crewMax: 7, // most
-    crewSpent: 3, // beats more for a car come in out of fuel or on worn-out tyres
+    crewMin: 15, // fewest beats the crew takes over a stop
+    crewMax: 21, // most
+    crewSpent: 9, // beats more for a car come in out of fuel or on worn-out tyres
     crashBase: 0.00002, // chance a fight goes wrong, at middling aggression on new tyres, before the factors
     crashAggr: 2, // … the attacker's aggression (against middling) to this power: a driver pushing hard far more often
     crashWear: 4, // … more on worn tyres (with the square of the wear: a car running long before a stop it needs)
@@ -177,14 +177,14 @@ export const TUNING = {
     collect: 0.35, // chance the car right behind a crash in its lane is collected (half that beside it; less for a cautious driver)
     contactCrash: 0.25, // chance two cars that touch in one lane (the one behind running into the one ahead) crash
     crashFlip: 0.18, // chance the car that starts a crash at speed goes over (the rest: a wheel off, into the wall, a spin)
-    slideDecel: 0.78, // a wreck keeps this share of its speed each beat as it slides
-    slideAcross: 0.35, // … and goes this share of the way across to where it comes to rest each beat
+    slideDecel: 0.92, // a wreck keeps this share of its speed each beat as it slides
+    slideAcross: 0.134, // … and goes this share of the way across to where it comes to rest each beat
     cautionLaps: 2, // laps under the caution after a crash (the leader's): a lap round to the wreck, and one more
     cautionPace: 1.4, // cells a beat behind the pace car under caution (the rest close up to it, a length apart)
     coolPace: 1.6, // cells a beat a car cruises round after its chequered flag
     clearLap: 0.4, // a wreck is cleared away as the leader comes round to it, at least this many laps after the crash
-    lapSecs: 33.5, // screen seconds 100 increments take at pace 1 (the inside lines make a lap about 30)
-    raceLap: 33.5, // race seconds 100 increments stand for (the gaps on screen): the same as the screen's, so a gap is real time
+    lapSecs: 33.5, // screen seconds a lap takes at pace 1 (at two cells a beat; the inside lines make a lap about 30)
+    raceLap: 33.5, // race seconds a lap stands for (the gaps on screen): the same as the screen's, so a gap is real time
     qualiLapSecs: 30, // screen seconds a qualifying lap takes
     qualiBase: 29, // race seconds of a pole-winning qualifying lap, about
     qualiSpread: 0.8, // seconds between the quickest and slowest qualifier, about

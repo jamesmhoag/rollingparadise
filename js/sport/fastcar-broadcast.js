@@ -18,7 +18,7 @@ import { replay, soloLap, beatSecs, raceSecsPerIncrement, beatsPerLap, OUT, PITT
 
 const P = () => TUNING.fastcar;
 // the track guide before the grid: the opening from the blimp, then this long on each corner and straight
-export const TOUR_SEC = 3.4, BLIMP_IN = 7, BLIMP_OUT = 6;
+export const TOUR_SEC = 3, BLIMP_IN = 7, BLIMP_OUT = 6;
 export const BREAK_BLIMP = 3.5; // seconds on the blimp going into a commercial break in the race, and coming back from it
 export const GRID_SECS = 94, BUILD_SECS = 12, PODIUM_SECS = 13, RESULT_SECS = 8, Q_INTRO = 2.5, Q_DONE = 3.5, Q_FINAL = 10;
 // no cut sooner than SHOT_MIN after the last (a static camera handing the pack on as it goes by included, HANDOFF); a
@@ -59,7 +59,7 @@ export function adReel(rng) { let reel = []; return (n = 3) => { if (reel.length
 // the moment (a Hann window), so it brakes, settles and picks up speed over a second or two rather than jumping
 // between +1, +2 and +3 a beat; its lane the same way, so a lane change drifts across over a second or two. An average keeps every gap that holds through the window (a car a length behind another
 // stays a length behind), so the smoothing never puts two cars in one place.
-export const SMOOTH = 1; // (beats either side)
+export const SMOOTH = 3; // (beats either side)
 export const KERNEL = (() => { const k = []; for (let s = -SMOOTH; s <= SMOOTH + 1e-9; s += 0.25) k.push([s, 1 + Math.cos((Math.PI * s) / (SMOOTH + 0.25))]); const t = k.reduce((a, [, w]) => a + w, 0); return k.map(([s, w]) => [s, w / t]); })();
 export const rawAt = (A, r, i, bf) => { const x = Math.max(0, Math.min(r.B, bf)), b = Math.min(r.B - 1, Math.floor(x)), k = x - b; return A[b * r.n + i] + (A[(b + 1) * r.n + i] - A[b * r.n + i]) * k; };
 export function carsAt(r, bf) {
@@ -171,7 +171,10 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
   // what is coming, by the beat the director acts on it: each event its lead-in ahead (leadIn())
   const wreckOf = (car) => (r.wrecks || []).find((w) => w.car === car);
   // (a wreck being cleared away: seen from the moment the truck pulls up, a few seconds before it is gone)
-  const evs = r.events.concat((r.wrecks || []).filter((w) => w.clear > 0).map((w) => ({ kind: 'clearing', car: w.car, b: Math.max(w.rest + 1, w.clear - secs(CLEAR_SECS)) })));
+  // (the wrecks of one crash cleared away together, on one shot: from just before the first is hooked on, held till the
+  // last has gone)
+  const groups = new Map(); for (const w of (r.wrecks || []).filter((x) => x.clear > 0)) { const g = groups.get(w.b) || []; g.push(w); groups.set(w.b, g); }
+  const evs = r.events.concat([...groups.values()].map((g) => { const first = g.reduce((a, w) => (w.clear < a.clear ? w : a)), last = g.reduce((a, w) => (w.clear > a.clear ? w : a)); return { kind: 'clearing', car: first.car, b: Math.max(first.rest + 1, first.clear - secs(CLEAR_SECS)), till: last.clear }; }));
   const soon = new Map(); for (const e of evs) { const li = leadIn(e.kind), b = Math.max(1, li > 0 ? e.b - Math.max(1, secs(li)) : e.b + 1); if (!soon.has(b)) soon.set(b, []); soon.get(b).push(e); }
   const white = r.events.find((e) => e.kind === 'white')?.b ?? Infinity, flagB = r.finish.b, onLine = Math.max(white, flagB - Math.ceil(2.2 / bs));
   const under = flagB + secs(0.7), photo = photoOf(r), homes = r.events.filter((e) => e.kind === 'home' && e.b > flagB); // (the winner under the gantry; then the photo, if it was close; then the rest home)
@@ -213,17 +216,17 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
     if (cur.until && b < cur.until && !crashNow) continue;
     if (cur.until && b >= cur.until) { // (then the break, if one follows, or back to the race, live)
       if (cur.next) { const nx = cur.next; cur.next = null; cut(b, nx.cam, nx.car, nx.why, nx.pri, nx.o); }
-      else if (laterClear && b < laterClear.b + secs(CLEAR_SECS)) { cut(b, 'wreck', laterClear.car, 'clear', 5, { until: laterClear.b + secs(CLEAR_SECS + 1) }); laterClear = null; }
+      else if (laterClear && b < laterClear.b + secs(CLEAR_SECS)) { cut(b, 'wreck', laterClear.car, 'clear', 5, { until: Math.max(laterClear.b + secs(CLEAR_SECS + 1), (laterClear.till ?? 0) + secs(1.5)) }); laterClear = null; }
       else cut(b, camFor(r, lead, b, rng), lead, 'lead pack', 0);
       continue;
     }
     // what is about to happen, and how much it matters (eb: the beat it happens)
     let best = null;
-    const offer = (pri, car, why, mode = 'static', eb = b) => { if (!best || pri > best.pri || (pri === best.pri && pack.has(car) && !pack.has(best.car))) best = { pri, car, why, mode, eb }; };
+    const offer = (pri, car, why, mode = 'static', eb = b, till = null) => { if (!best || pri > best.pri || (pri === best.pri && pack.has(car) && !pack.has(best.car))) best = { pri, car, why, mode, eb, till }; };
     const rankOf = (c) => orderAt(r, b).indexOf(c);
     for (const e of now) {
       if (e.kind === 'crash') offer(6, e.cars[0], 'crash', 'static', e.b);
-      else if (e.kind === 'clearing') offer(5, e.car, 'clear', 'wreck', e.b);
+      else if (e.kind === 'clearing') offer(5, e.car, 'clear', 'wreck', e.b, e.till);
       else if (e.kind === 'lead') offer(4, e.car, 'lead', b >= closing ? 'tense' : 'static', e.b);
       else if (e.kind === 'green') offer(4, lead, 'restart', 'static', e.b);
       else if (e.kind === 'pit' && rankOf(e.car) < 8) offer(e.car === lead ? 4 : 3, e.car, 'pit');
@@ -251,7 +254,7 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
         waiting = null;
         // (a crash is held until the wreck comes to rest; the wreck cleared away, from beside it, the field coming by)
         const restB = best.why === 'crash' ? wreckOf(best.car)?.rest ?? best.eb : best.eb, cam = best.mode === 'wreck' ? 'wreck' : camFor(r, best.car, b, rng, best.mode, best.eb);
-        cut(b, cam, best.car, best.why, best.pri, best.mode === 'wreck' ? { until: best.eb + secs(6) } : { eb: best.eb, hold: Math.max(restB + OUT_B, b + secs(ACTION_MIN)), act0: b });
+        cut(b, cam, best.car, best.why, best.pri, best.mode === 'wreck' ? { until: Math.max(best.eb + secs(6), (best.till ?? 0) + secs(1.5)) } : { eb: best.eb, hold: Math.max(restB + OUT_B, b + secs(ACTION_MIN)), act0: b });
         // a lead change or a crash: replayed once things are quiet (a crash then to a break, under the caution)
         if ((best.why === 'lead' || best.why === 'crash') && b < white - 2 * lapB) pending = { from: Math.max(0, best.eb - secs(3)), car: best.car, crash: best.why === 'crash', b: best.eb };
         continue;

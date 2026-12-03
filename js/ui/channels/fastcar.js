@@ -98,7 +98,7 @@ const wrapH = (p, side) => TR.at(p).h + (side > 0 ? 0 : Math.PI); // (which way 
 // the garages behind it, and of every stand, board, the bridge's legs and the starter's stand (BLOCKERS, with room
 // round them)
 function clearSpot(q) {
-  const g = fieldAt(q[0], q[2]); if (g.d < 1.1) return false;
+  const g = fieldAt(q[0], q[2]); if (g.d < 1.1 || (LAKE && LAKE.dist(q[0], q[2]) < 0.6)) return false;
   if (g.d < 3.6 && TR.wrap(g.p - (PIT_IN - 1.5)) <= PIT_OUT - PIT_IN + 3) return false; // (the pit lane side, from the road in to the road out)
   for (const b of BLOCKERS) { const dx = q[0] - b.o[0], dz = q[2] - b.o[2], u = dx * b.along[0] + dz * b.along[2], w = dx * b.across[0] + dz * b.across[2]; if (u > -0.5 && u < b.len + 0.5 && w > -0.5 && w < b.wid + 0.5) return false; }
   return true;
@@ -133,7 +133,7 @@ function trees() {
     if (th.treeOn && !th.treeOn(fieldAt(pt[0], pt[2]))) continue; // (only where the track's ground grows them: no palms in the sea)
     if (!footprint(tr0).every(clearSpot)) continue;
     if (footprint(tr0).some((q) => CAM_VIEWS.some(([a, b]) => segDist(q, a, b) < 1.1))) continue; // (none between a camera and its stretch of track)
-    if (LAKE && Math.hypot(pt[0] - LAKE[0], pt[2] - LAKE[1]) < LAKE[2] + 1) continue; // (nor in the lake)
+    if (LAKE && LAKE.dist(pt[0], pt[2]) < 1) continue; // (nor in the lake)
     if (TRAM && footprint(tr0).some((q) => TRAM.near(q))) continue; // (nor across the tram's line)
     out.push(tr0);
   }
@@ -149,13 +149,21 @@ function fieldOf() {
   const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[1]), x0 = Math.min(...xs) - FIELD_PAD, z0 = Math.min(...zs) - FIELD_PAD;
   const nx = Math.ceil((Math.max(...xs) + FIELD_PAD - x0) / FIELD_CELL), nz = Math.ceil((Math.max(...zs) + FIELD_PAD - z0) / FIELD_CELL);
   const D = new Float32Array(nx * nz), P = new Float32Array(nx * nz), IN = new Uint8Array(nx * nz);
+  const BUCKET = 4, buckets = new Map(); for (const q of pts) { const key = Math.floor((q[0] - x0) / BUCKET) * 4096 + Math.floor((q[1] - z0) / BUCKET); if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(q); }
   for (let j = 0; j < nz; j++) {
     const z = z0 + (j + 0.5) * FIELD_CELL, cross = [];
     for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if ((a[1] <= z) !== (b[1] <= z)) cross.push(a[0] + ((z - a[1]) * (b[0] - a[0])) / (b[1] - a[1])); }
     cross.sort((u, v) => u - v);
     for (let i = 0; i < nx; i++) {
-      const x = x0 + (i + 0.5) * FIELD_CELL; let best = Infinity, bp = 0;
-      for (const q of pts) { const e = (q[0] - x) * (q[0] - x) + (q[1] - z) * (q[1] - z); if (e < best) { best = e; bp = q; } }
+      const x = x0 + (i + 0.5) * FIELD_CELL; let best = Infinity, bp = pts[0];
+      // (the nearest point of the road: the buckets round the spot, ring by ring, until no nearer one can be further out)
+      const bi = Math.floor((x - x0) / BUCKET), bj = Math.floor((z - z0) / BUCKET);
+      const look = (u, v) => { const got = buckets.get(u * 4096 + v); if (got) for (const q of got) { const e = (q[0] - x) * (q[0] - x) + (q[1] - z) * (q[1] - z); if (e < best) { best = e; bp = q; } } };
+      for (let ring = 0; ring <= 9; ring++) { // (round the ring's edge only; past 36 units out the road is simply far)
+        if (ring === 0) look(bi, bj); else for (let t2 = -ring; t2 < ring; t2++) { look(bi + t2, bj - ring); look(bi + ring, bj + t2); look(bi - t2, bj + ring); look(bi - ring, bj - t2); }
+        if (best < Infinity && Math.sqrt(best) < ring * BUCKET) break;
+      }
+      if (best === Infinity) best = 99 * 99;
       const k = j * nx + i; D[k] = Math.max(0, Math.sqrt(best) - bp[2]); P[k] = bp[3]; let n = 0; for (const cx of cross) if (cx < x) n++; IN[k] = n & 1;
     }
   }
@@ -365,7 +373,7 @@ const THEMES = {
       if (w > 0.8) for (let y = top - h + 2; y < top - h + 5; y++) if (y >= 0) scr.px[y * SW + x] = (x + y) % 2 ? W : H; },
     pieces: (scr, c, hz, F, sec, at) => neonPieces(scr, c, hz, F, sec, at) },
   // Lakeside: a dark lake in the infield, mown grass by the road and the forest floor beyond, under tall dark pines
-  lakeside: { ridge: 1.3, ridgeCol: K, plant: 'pine', sign: 'LAKESIDE', lake: true, sky: [E, H, W], haze: [M, S],
+  lakeside: { ridge: 1.3, ridgeCol: K, plant: 'pine', sign: 'LAKESIDE', sky: [E, H, W], haze: [M, S],
     treeStep: 1.1, treeSkip: 0.2, treeReach: 10, treeTall: 1.9,
     ground(g, gx, gz, x, y, k) {
       if (g.d < 2.4) return grass(g, gx, gz, x, y, k);
@@ -399,15 +407,18 @@ function neonPieces(scr, c, hz, F, sec, at) {
   for (const sa of [5.6, 3.6, 0.2]) { const p = onSky(sa, 0.05); if (p) { const w2 = Math.max(8, F * 0.12), h = Math.max(3, w2 * 0.3); for (let y = 0; y < h; y++) for (let dx = 0; dx < w2; dx++) { const on = (Math.floor(dx / 2) + Math.floor(sec * 5)) % 5; put(p[0] - w2 / 2 + dx, p[1] - y, y === 0 || y === Math.ceil(h) - 1 ? W : on ? (y % 2 ? H : W) : M); } } } // (the sign, its letters chasing)
 }
 const THEME = () => THEMES[TR.TRACK.id] || THEMES.paradise;
-// the lake, for a track that has one: the widest open stretch of the infield, as [x, z, radius] on the ground
+// The lake, for a track that has one (its layout's lake: { on: a section, r }): water round the middle of that section,
+// the road crossing it on a bridge; not a circle but a shore that bays and juts (its radius changes round it).
+// [x, z, r] on the ground (r its middling radius), and dist(x, z): how far a spot is outside the shore (inside: less
+// than 0)
 let LAKE = null;
 function lakeOf() {
-  if (!THEME().lake) return null;
-  const B = TR.BOUNDS, inside = (x, z) => { let w = 0; for (let i = 0; i < TR.CENTRE.length; i += 4) { const a = TR.CENTRE[i], b = TR.CENTRE[(i + 4) % TR.CENTRE.length]; if ((a.z <= z) !== (b.z <= z) && x < a.x + ((z - a.z) * (b.x - a.x)) / (b.z - a.z)) w++; } return w % 2 === 1; };
-  let best = null;
-  for (let x = B.x0; x <= B.x1; x += 1) for (let z = B.z0; z <= B.z1; z += 1) { if (!inside(x, z)) continue; let d = Infinity; for (const q of TR.CENTRE) d = Math.min(d, Math.hypot(q.x - x, q.z - z)); if (!best || d > best[2]) best = [x, z, d]; }
-  return best ? [best[0], -best[1], Math.max(0, best[2] - 4)] : null; // (the world's z runs the other way)
+  const def = TR.TRACK.lake; if (!def) return null;
+  const sec = TR.SECTIONS.find((x) => x.id === def.on), c = wp((sec.from + sec.to) / 2, 0), R = def.r, ph = [hash(31) * 6.3, hash(32) * 6.3, hash(33) * 6.3];
+  const rad = (a) => R * (1 + 0.3 * Math.sin(2 * a + ph[0]) + 0.17 * Math.sin(3 * a + ph[1]) + 0.08 * Math.sin(5 * a + ph[2]));
+  return Object.assign([c[0], c[2], R], { dist: (x, z) => Math.hypot(x - c[0], z - c[2]) - rad(Math.atan2(z - c[2], x - c[0])) });
 }
+const overWater = (q) => !!LAKE && LAKE.dist(q[0], q[2]) < 0;
 
 // the sky, the grass (a world-anchored check so the ground moves under the camera), the lake if there is one, and the
 // horizon
@@ -426,7 +437,7 @@ function backdrop(scr, c, sec) {
         scr.px[row + x] = sk > 0.75 || (sk > 0.5 && (x + y) % 2 === 0) || (sk > 0.3 && x % 2 === 0 && y % 2 === 0) ? sky[si + 1] : sky[si]; continue; }
       const k = -at[1] / d1; if (k > FAR) { scr.px[row + x] = k > FAR * 2.5 || (x + y) % 2 === 0 ? haze[0] : haze[1]; continue; } // (far off, the ground pales into the haze)
       const gx = at[0] + k * (c.f[0] + c.r[0] * dx + c.u[0] * dy), gz = at[2] + k * (c.f[2] + c.r[2] * dx + c.u[2] * dy);
-      if (LAKE) { const ld = Math.hypot(gx - LAKE[0], gz - LAKE[1]) - LAKE[2]; if (ld < 0) { // (the lake: dark water, deepest in the middle, the shallows at the shore, glints moving on it)
+      if (LAKE) { const ld = LAKE.dist(gx, gz); if (ld < 0) { // (the lake: dark water, deepest in the middle, the shallows at the shore, glints moving on it)
         scr.px[row + x] = y % 4 === 0 && (x + Math.floor(gx * 3 + sec * 2)) % 9 === 0 ? H : y % 4 === 2 && (x + Math.floor(gx * 2 - sec)) % 11 === 0 ? E : ld > -0.4 ? M : ld > -1.4 ? S : (x + y) % 4 ? K : S; continue; }
         if (ld < 0.35) { scr.px[row + x] = E; continue; } } // (its shore)
       // the ground, in the track's own look (THEMES ground()); else grass, mown in squares (a world-anchored check),
@@ -521,6 +532,11 @@ function scenery(pp, scr, c, sec, hype, flag) {
       const road = side === PIT_SIDE && inPit(a.p), pit = road && TR.wrap(a.p) >= TR.PIT.from && TR.wrap(a.p) < TR.PIT.to, off = pit ? -0.08 : road ? -1.2 : side * 0.55, la = (side > 0 ? a.r : a.l) + off, lb = (side > 0 ? b.r : b.l) + off;
       const z = seen(wp(a.p + 0.5, la)); if (z == null) continue;
       const hgt = pit ? 0.12 : 0.22;
+      if (overWater(wp(a.p, la))) { pp.add(z, () => { // (on the bridge: the deck's edge over the water, a rail along it on posts, a pier down into the lake now and then)
+        poly(scr, c, [wp(a.p, la, 0), wp(b.p, lb, 0), wp(b.p, lb, -0.4), wp(a.p, la, -0.4)], S); line3(scr, c, wp(a.p, la, -0.4), wp(b.p, lb, -0.4), K);
+        line3(scr, c, wp(a.p, la, 0.2), wp(b.p, lb, 0.2), W); line3(scr, c, wp(a.p, la, 0), wp(a.p, la, 0.2), H);
+        if ((k >> 1) % 6 === 0) { const q = wp(a.p, la - side * 0.3, -0.4); poly(scr, c, [q, [q[0], -1.4, q[2]], ...[wp(a.p + 0.4, la - side * 0.3, -0.4)].map((v) => [v[0], -1.4, v[2]]), wp(a.p + 0.4, la - side * 0.3, -0.4)], K); }
+      }); continue; }
       pp.add(z, () => { const rt = rightOf(TR.at(a.p).h), seenIn = ((c.at[0] - wp(a.p, la)[0]) * rt[0] + (c.at[2] - wp(a.p, la)[2]) * rt[2]) * side < 0, n = rt.map((v) => v * (seenIn ? -side : side)); // (the face the camera sees, toward the sun or away)
         poly(scr, c, [wp(a.p, la, 0), wp(b.p, lb, 0), wp(b.p, lb, hgt), wp(a.p, la, hgt)], faceTone(pit ? W : H, n)); line3(scr, c, wp(a.p, la, hgt), wp(b.p, lb, hgt), W); if (!pit && z < 14 && (k >> 1) % 4 === 0) line3(scr, c, wp(a.p, la, 0), wp(a.p, la, hgt), M); });
     }
@@ -1054,7 +1070,7 @@ const PUMP = [[0, -19], [0, -16], [0, -9], [2, -20], [3, -25], [3, -13], [4, -9]
 // tyre smoke with how hard a car is braking (and the wheelspin at the start and away from its box); a wreck's dust with
 // how fast it is sliding; its smoke, building once it has stopped and dying away over the caution; the air guns, a
 // quick burst at each wheel as the crew start work. fxAt() works them out for a moment of the race; drawFx() draws them.
-const FX_DT = 0.12; // (beats between one particle and the next a source may let go)
+const FX_DT = 0.36; // (beats between one particle and the next a source may let go)
 const FX = { tyre: { life: 2.2, grow: 0.16, rise: 0.12, drift: 0.25, r0: 0.05, tones: [W, H, E, M] }, dust: { life: 2.6, grow: 0.3, rise: 0.25, drift: 0.5, r0: 0.07, tones: [H, E, E, M] },
   smoke: { life: 4, grow: 0.26, rise: 1.3, drift: 0.3, r0: 0.06, tones: [S, M, E, H] }, gun: { life: 0.6, grow: 0.08, rise: 0.05, drift: 0.05, r0: 0.035, tones: [W, W, H, E] } };
 const lerpAt = (arr, n, i, bf, B) => { const b0 = Math.max(0, Math.min(B, Math.floor(bf))), b1 = Math.min(B, b0 + 1), k = Math.max(0, Math.min(1, bf - b0)); return arr[b0 * n + i] * (1 - k) + arr[b1 * n + i] * k; };
@@ -1134,7 +1150,7 @@ function drawFx(pp, scr, c, fx) {
 }
 // AF-2 the marks left on the road: dark streaks where a car braked hard, a start's launch, a stop's pull-away; each from
 // the race itself (so the same at any moment of it), staying on the road and fading over a couple of laps
-const MARKS = new WeakMap(), MARK_DECEL = 1.45, MARK_AGE = 110;
+const MARKS = new WeakMap(), MARK_DECEL = 1.45, MARK_AGE = 330;
 function marksOf(r) {
   let m = MARKS.get(r); if (m) return m; m = []; const n = r.n;
   for (let b = 1; b < r.B - 1; b++) for (let i = 0; i < n; i++) {
