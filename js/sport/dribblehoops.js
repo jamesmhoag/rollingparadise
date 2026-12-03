@@ -714,7 +714,7 @@ export const hoopChances = (s, seed = 1, N = 40, teams = [0, 1]) => sampleChance
 // goes on underneath; call (the line under the bar from here on: { key, team, who, who2, n }), hype (0 … 1), cheer
 // (which side that moment was good for: the crowd is the home side's), ref (the referee's signal).
 // Play is shown as it happens (an event's rt seconds); the game clock runs faster than that (its dt), at the phase's rate.
-export const PRE_SECS = 7, CARD_SECS = 5, REPLAY_SECS = 2.6, INTRO_SECS = 3.4, CLEAR_SECS = 3.6, ANTHEM_SECS = 8;
+export const PRE_SECS = 7, CARD_SECS = 5, REPLAY_SECS = 2.6, INTRO_SECS = 3.4, RUNOUT_SECS = 5.6, CLEAR_SECS = 3.6, ANTHEM_SECS = 8;
 const END_OF = ['tv.dh.call.end1', 'tv.dh.call.half', 'tv.dh.call.end3', 'tv.dh.call.full'];
 // DB-22: what a player does in a play is called as it happens; a play's own name never is
 const CUT_CALL = { givego: 'tv.dh.call.cuts', loop: 'tv.dh.call.loop', wing: 'tv.dh.call.wing' };
@@ -757,7 +757,7 @@ export function broadcast(m) {
   for (let who = 0; who < 5; who++) add('intro', INTRO_SECS, { scene: 'warm', team: 0, who, hype: 0.3, cheer: -1 });
   add('clear', CLEAR_SECS, { scene: 'warm', team: 0, hype: 0.25 });
   ads(1);
-  for (let who = 0; who < 5; who++) add('intro', INTRO_SECS, { scene: 'lights', team: 1, who, hype: 0.7 + who * 0.05, cheer: 1 });
+  for (let who = 0; who < 5; who++) add('intro', RUNOUT_SECS, { scene: 'lights', team: 1, who, hype: 1, cheer: 1 }); // (out of the tunnel, through the team for high fives, into the light: the crowd going nuts)
   add('anthem', ANTHEM_SECS, { scene: 'anthem', hype: 0.1 });
   ads(1);
   for (let i = 0; i < E.length; i++) {

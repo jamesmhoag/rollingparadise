@@ -291,6 +291,9 @@ function dunkStyle(e) {
 const toward = (a, b2, d) => { const v = unit(sub(b2, a)); return [a[0] + v[0] * d, a[1] + v[1] * d]; };
 // the benches across the court (the home side's on our left), each coach on their feet, the two at the table
 const BENCH = [70, 24], TABLE = [CX, DH.WID + 4.5];
+const ease = (x) => { const v = clamp(x, 0, 1); return v * v * (3 - 2 * v); };
+// the home side's tunnel: out of the stands on the far side at the home bench's end (court feet)
+const TUNNEL = [14, DH.WID + 4];
 const REF_POSE = { toss: 'sigThree', foul: 'sigFoul', two: 'sigTwo', three: 'sigThree', charge: 'sigCharge', blocking: 'sigBlock', end: 'sigTwo', timeout: 'sigTime', shot: 'sigClock', eight: 'sigEight', ft: 'sigTwo' };
 // anyone drawn: who they are (kt: their look and their body), in a move, at p, heading h (a unit), up off the floor
 const actor = (kt, name, mo, p, h, up) => { const m = move(kt.B, name, mo); return { kt, m, pose: m.pose, p, h, up: up ?? m.up }; };
@@ -403,6 +406,7 @@ function paint(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
   for (const s of [-1, 1]) basket(scr, c, list, s, clocks, end === s ? swish : -1, sec, kick && kick.s === s ? kick : null);
   for (const tm of [0, 1]) slab(scr, c, list, wx(BENCH[tm]) - 9, wx(BENCH[tm]) + 9, -CZ - 6.4, -CZ - 4.6, 1.5, M, S);
   slab(scr, c, list, -6, 6, -CZ - 4.6, -CZ - 2.6, 2.7, H, K);
+  if (sc.tunnel) { const [tx, ty] = sc.tunnel; slab(scr, c, list, wx(tx) - 3.4, wx(tx) - 2.6, -(ty - CZ) - 6, -(ty - CZ) + 0.5, 7.5, S, M); slab(scr, c, list, wx(tx) + 2.6, wx(tx) + 3.4, -(ty - CZ) - 6, -(ty - CZ) + 0.5, 7.5, S, M); slab(scr, c, list, wx(tx) - 3.4, wx(tx) + 3.4, -(ty - CZ) - 6, -(ty - CZ) + 0.5, 0.6, K, K); slab(scr, c, list, wx(tx) - 3.4, wx(tx) + 3.4, -(ty - CZ) - 6, -(ty - CZ) - 5, 7.5, K, K); } // (the home side's tunnel, its mouth dark)
   for (const a of sc.A) { // (everyone is a hooper: their own body in a move of basketball's)
     const x = wx(a.p[0]), z = wz(a.p[1]), on = onScreen(c, [x, 0, z]), B = a.kt.B; if (!on || on[2] < 6) continue; // (nobody right up against a lens)
     if (a.kt.side != null) scr.note('actor', on[0], on[1] - 8, { side: a.kt.side, id: a.kt.id, animal: a.kt.animal });
@@ -509,7 +513,7 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
     const all = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], A2 = [], balls = [];
     const on = b.scene === 'warm' ? [all, [0, 1, 2, 3, 4]] : b.scene === 'lights' ? [[5, 6, 7, 8, 9], all] : [all, all];
     const still = { ...b, p0: null, e: null, on, cheer: b.cheer ?? -1, hype: b.hype ?? 0.3 }, sc = scene(still, k, sec, sd, cast, { empty: true });
-    let fx = 0, spot = null;
+    let fx = 0, spot = null, near = null;
     if (b.scene === 'warm') {
       const hp = DH.hoopOf(0, 1), sg = hp[0] > CX ? 1 : -1, rim = [hp[0], hp[1], 10]; fx = wx(hp[0] - sg * 17);
       for (const j of all) {
@@ -525,29 +529,38 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
           : flownTo(made ? [rim[0], rim[1], 1.2] : offRim(rim), [...toward(mine, rim, 1.2), 3.6], (ph - 0.78) / 0.22, made ? 1.6 : 0.8));
         if (star) spot = mine;
       }
-    } else if (b.scene === 'lights') { // (each starter out of the bench at a run into the light, high fives down the line of those already out)
-      fx = 0;
-      for (let j = 0; j <= b.who; j++) {
-        const line = [CX + (j - 2) * 3.6, CZ - 3], start = [BENCH[1] + 6, DH.WID - 1.5], w = j < b.who ? 1 : clamp(k / 0.5, 0, 1), at = mid(start, line, w * w * (3 - 2 * w));
-        const mv = w < 1 ? 'run' : j === b.who ? (Math.sin(sec * 6) > 0 ? 'cheer' : 'fist') : hash(j * 5 + Math.floor(sec / 1.2)) < 0.5 ? 'clap' : 'stand';
-        A2.push(actor(kitOf(sd, 1, j), mv, { sec, n: j, v: w < 1 ? 13 : 0 }, at, heading(w < 1 ? line : [at[0], 0], at), mv === 'cheer' ? Math.max(0, Math.sin(sec * 6)) * 1.2 : 0));
-        if (j === b.who) spot = at;
-      }
+    } else if (b.scene === 'lights') { // DB-37 out of the tunnel at a run, down between two lines of their teammates slapping hands with each, out into the spotlight at centre court
+      const T0 = TUNNEL, lane = DH.WID - 2.6, end = [T0[0] + 22, lane], line = (j) => [CX + (j - 2) * 3.6, CZ - 3];
+      const gauntlet = [5, 6, 7, 8, 9].map((j, n) => ({ j, at: [T0[0] + 5 + n * 4, lane + (n % 2 ? 2 : -2)] }));
+      const path = (u) => u < 0.1 ? mid([T0[0], T0[1]], [T0[0] + 2, lane], u / 0.1) : u < 0.55 ? mid([T0[0] + 2, lane], end, (u - 0.1) / 0.45) : u < 0.75 ? mid(end, line(b.who), ease((u - 0.55) / 0.2)) : line(b.who);
+      const run = path(k), going = k < 0.75, nxt = path(Math.min(1, k + 0.02));
+      // the starters already out, on their line at centre court, and the one coming
+      for (let j = 0; j < b.who; j++) { const at = line(j), mv = hash(j * 5 + Math.floor(sec / 0.8)) < 0.5 ? 'clap' : 'cheer'; A2.push(actor(kitOf(sd, 1, j), mv, { sec, n: j }, at, heading(run, at), mv === 'cheer' ? Math.max(0, Math.sin(sec * 7 + j)) * 0.8 : 0)); }
+      const hi = gauntlet.some((g) => Math.abs(g.at[0] - run[0]) < 1.6) && going; // (a hand up as they pass each one)
+      A2.push(actor(kitOf(sd, 1, b.who), going ? 'run' : Math.sin(sec * 6) > 0 ? 'cheer' : 'fist', { sec, n: b.who, v: going ? 13 : 0, arms: hi ? 'slap' : null }, run, heading(going ? nxt : [run[0], 0], run), !going && Math.sin(sec * 6) > 0 ? Math.max(0, Math.sin(sec * 6)) * 1.3 : 0));
+      // the bench, two lines from the tunnel: each slaps hands as the runner goes by, and jumps after
+      for (const g of gauntlet) { const d = run[0] - g.at[0], near = Math.abs(d) < 2 && going, after = d > 2 || !going;
+        A2.push(actor(kitOf(sd, 1, g.j), near ? 'slap' : after ? (hash(g.j + Math.floor(sec / 0.6)) < 0.5 ? 'cheer' : 'clap') : 'stclap', { sec, n: g.j }, g.at, heading(near ? run : [g.at[0] - 3, lane], g.at), after && Math.sin(sec * 8 + g.j) > 0.3 ? 0.7 : 0)); }
+      spot = run; fx = 0; if (k < 0.55) near = [wx(clamp(run[0], T0[0] + 4, T0[0] + 18)), wz(lane)]; // (down on the floor beside them for the run through the team, then the cut to centre court)
     } else { // the anthem: both benches on their feet in a line in front of their seats, still
       for (const tm of [0, 1]) for (const j of all) { const at = [BENCH[tm] + (j - 4.5) * 2.3, DH.WID - 2]; A2.push(actor(kitOf(sd, tm, j), 'stand', { sec, n: j + tm * 10 }, at, [0, 1])); }
     }
-    sc.A.push(...A2); sc.ball = null; sc.balls = balls;
-    const c = cameraFor('court', { fx });
-    paint(scr, c, sc, still, sec, sd, null, 0, c.at[0]);
+    sc.A.push(...A2); sc.ball = null; sc.balls = balls; if (b.scene === 'lights') sc.tunnel = TUNNEL;
+    const c = near ? camera([near[0] + 4, 9, near[1] + 30], [near[0], 3.6, near[1] - 1], 0.66) : cameraFor('court', { fx });
+    paint(scr, c, sc, still, sec, sd, null, 0, near ? null : c.at[0]);
     if (b.scene === 'lights') { // the lights out: everything two tones darker but the spotlight on the one being introduced, and two beams sweeping the stands
       const on2 = spot && onScreen(c, [wx(spot[0]), 3, wz(spot[1])]), b1 = [80 + Math.sin(sec * 0.9) * 60, 22], b2 = [80 + Math.sin(sec * 0.7 + 2) * 60, 26];
       for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
         const i = y * SW + x, d = on2 ? Math.hypot((x - on2[0]) / 1.3, y - on2[1]) : 99, beam = Math.hypot(x - b1[0], (y - b1[1]) * 1.8) < 14 || Math.hypot(x - b2[0], (y - b2[1]) * 1.8) < 12;
-        scr.px[i] = d < 13 ? scr.px[i] : darker(scr.px[i], d < 17 || beam ? 1 : 2);
+        scr.px[i] = d < 13 ? scr.px[i] : darker(scr.px[i], d < 17 || beam || y < 34 ? 1 : 2);
       }
+      // (the crowd going nuts: on its feet, and the flashes going off all over the stands)
+      for (let n = 0; n < 26; n++) { const r = hash(n * 13 + Math.floor(sec * 9)); if (r < 0.5) scr.set(Math.floor(hash(n * 7 + Math.floor(sec * 9) * 3) * SW), 2 + Math.floor(hash(n * 31 + Math.floor(sec * 9)) * 30), W); }
     }
     // the words: the card, or the line along the bottom
-    if (b.kind === 'intro') introCard(scr, cards[b.team]?.[b.who], sd, b.team, k);
+    // (the home side: the name along the bottom through the run-out, the card once they are in the light)
+    if (b.kind === 'intro' && b.scene === 'lights' && k < 0.55) { const p = cards[b.team]?.[b.who]; if (p) bottomLine(scr, `#${p.num} ${p.name}`); }
+    else if (b.kind === 'intro') introCard(scr, cards[b.team]?.[b.who], sd, b.team, b.scene === 'lights' ? (k - 0.55) / 0.45 : k);
     else bottomLine(scr, b.kind === 'clear' ? t('tv.dh.intro.clear', { team: short(sd.c[0].name) }) : t('tv.dh.intro.anthem'));
     if (b.kind === 'intro' && b.who === 0) { scr.rect(0, 0, SW, 12, K); centred(scr, (b.team ? t('tv.dh.intro.home', { team: short(sd.c[1].name) }) : t('tv.dh.intro.away', { team: short(sd.c[0].name) })).toUpperCase().slice(0, 38), 4, W); }
   };
