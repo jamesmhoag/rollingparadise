@@ -333,6 +333,15 @@ export const TUNING = {
     pressRoom: 10, // a defender this near (units) is closing on an unmarked carrier …
     spacePass: 0.6, // … and with a man in space, the chance he gives it to him rather than run on into the mark
     replayStale: 150, // a replay that finds no calm moment this many match seconds after what it shows is let go
+    tireRate: 0.000075, // legs a player loses each match second (a midfielder a little more, a defender less, the goalkeeper a quarter), over his own engine
+    tireWork: 0.002, // legs lost each time a player is in a faceoff (on the ball or marking it)
+    tireRest: 0.08, // legs back at half time and before extra time
+    tiredEdge: 0.35, // how much fresher legs win a faceoff: the gap between the marker's legs and the carrier's leans the read
+    tiredMiss: 0.12, // added to a shot's chance of missing, times how tired the shooter is (1 − legs)
+    subLegs: 0.62, // a player this tired comes off at the next stoppage (second half and extra time), if the bench has one for his place
+    subs: 5, // substitutions a side may make (one more in extra time)
+    subWindows: 3, // stoppages a side may make them in (one more in extra time)
+    subSecs: 30, // match seconds a substitution takes (the board up, one off, one on)
     replayGap: 25, // match seconds at least between a moment and its replay (but a foul's, shown over its own free kick or penalty being set up)
     yellowTackle: 0.06, // chance a tackle is a foul worth a yellow card (a free kick to the side fouled)
     yellowPoke: 0.015, // … a poke

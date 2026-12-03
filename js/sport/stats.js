@@ -16,28 +16,50 @@ const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '—');
 const by = (n, f) => { const out = [0, 0]; for (const x of n) { const k = f(x); if (k === 0 || k === 1) out[k]++; } return out; };
 
 // ---------- Globall (ST-4, MV-4) ----------
+// Each player's line is his (the squad's, bench and all: a substitute's own, from when he came on, GL-1): min (minutes
+// played, stoppage time not counted), start or sub, goals, assists, shots, on (on target), key (passes into a shot),
+// tackles (won), ints (passes cut out), blocks (shots blocked), clears (clearances), saves, cs (a clean sheet: the
+// goalkeeper's side kept the other out), gc (goals conceded, a goalkeeper's), pt / pg (penalties taken, scored), ps
+// (penalties saved), pc (penalties given away), fouls, yc, rc (yellow and red cards).
+const GL_LINE = ['min', 'start', 'sub', 'goals', 'assists', 'shots', 'on', 'key', 'tackles', 'ints', 'blocks', 'clears', 'saves', 'cs', 'gc', 'pt', 'pg', 'ps', 'pc', 'fouls', 'yc', 'rc'];
 export function globallStats(m, clubs) {
   const run = m.ev ? m : GL.simulate(m.seed, m.s, m.formations), E = run.ev, sq = (t) => CLUBS[clubs?.[t] ?? t]?.squad || [];
-  const P = [0, 1].map(() => new Map()), pl = (t, w) => { const k = P[t]; if (!k.has(w)) k.set(w, { goals: 0, assists: 0, shots: 0, on: 0, tackles: 0, saves: 0, key: 0 }); return k.get(w); };
+  const P = [0, 1].map(() => new Map()), pl = (t, w) => { const k = P[t]; if (!k.has(w)) k.set(w, Object.fromEntries(GL_LINE.map((x) => [x, 0]))); return k.get(w); };
+  const cur = [0, 1].map(() => Array.from({ length: 11 }, (_, i) => i)), from = [0, 1].map(() => Array(11).fill(0)), gone = [new Set(), new Set()];
+  const at = (t, slot) => pl(t, cur[t][slot]); // (whoever is in that place now)
+  for (const t of [0, 1]) for (let i = 0; i < 11; i++) at(t, i).start = 1;
+  const len = (ph) => GL.phaseLen(ph), played = (t, slot, c, ph) => { if (gone[t].has(slot)) return; at(t, slot).min += Math.max(0, Math.min(c, len(ph)) - from[t][slot]) / 60; };
   const poss = [0, 0], shots = [0, 0], on = [0, 0], corners = [0, 0], fouls = [0, 0], cards = [0, 0], saves = [0, 0];
   let lastPass = null;
   for (const e of E) {
     const t0 = e.s0?.team; if (t0 === 0 || t0 === 1) poss[t0] += Math.max(0, (e.c1 ?? 0) - (e.c0 ?? 0));
-    if ((e.act === 'pass' || e.act === 'back') && e.res === 'pass' && e.s1) lastPass = { team: e.s0.team, who: e.s0.who, to: e.s1.who };
+    if (e.act === 'whistle') { for (const t of [0, 1]) for (let i = 0; i < 11; i++) { played(t, i, e.c0, e.ph); from[t][i] = 0; } continue; }
+    for (const c of e.changes || []) for (const g of c.subs) { played(c.team, g.slot, e.c0, e.ph); cur[c.team][g.slot] = g.on; from[c.team][g.slot] = Math.min(e.c0, len(e.ph)); at(c.team, g.slot).sub = 1; } // (GL-1: before the restart is taken)
+    if ((e.act === 'pass' || e.act === 'back') && e.res === 'pass' && e.s1) lastPass = { team: e.s0.team, who: cur[e.s0.team][e.s0.who], to: e.s1.who };
+    if ((e.act === 'pass' || e.act === 'back') && e.res === 'intercept' && e.by != null && (t0 === 0 || t0 === 1)) at(1 - t0, e.by).ints++;
+    if (e.act === 'clear' && (t0 === 0 || t0 === 1)) at(t0, e.s0.who).clears++;
     if (e.act === 'shot' && e.ph < 4) {
-      const t = e.team, p = pl(t, e.who); shots[t]++; p.shots++;
+      const t = e.team, p = at(t, e.who); shots[t]++; p.shots++;
       if (['goal', 'caught', 'parried'].includes(e.res)) { on[t]++; p.on++; }
-      if (e.res === 'goal') { p.goals++; if (lastPass && lastPass.team === t && lastPass.to === e.who && lastPass.who !== e.who) { pl(t, lastPass.who).assists++; } }
-      if (e.res === 'caught' || e.res === 'parried') { saves[1 - t]++; pl(1 - t, 0).saves++; }
+      if (e.res === 'goal') { p.goals++; if (lastPass && lastPass.team === t && lastPass.to === e.who && lastPass.who !== cur[t][e.who]) pl(t, lastPass.who).assists++; }
+      if (e.res === 'caught' || e.res === 'parried') { saves[1 - t]++; at(1 - t, 0).saves++; }
+      if (e.res === 'blocked' && e.by != null) at(1 - t, e.by).blocks++;
       if (lastPass && lastPass.team === t && lastPass.to === e.who) pl(t, lastPass.who).key++;
       lastPass = null;
     }
-    if (e.act === 'penalty' && e.res === 'goal') pl(e.team ?? t0, e.who ?? e.s0?.who).goals++;
+    if (e.act === 'penalty') {
+      const t = e.team ?? t0, p = at(t, e.who ?? e.s0?.who); p.pt++; if (e.res === 'goal') { p.goals++; p.pg++; } if (e.res === 'saved') at(1 - t, 0).ps++;
+      const c = e.cause != null ? E[e.cause] : null; if (c && c.by != null) at(c.team, c.by).pc++;
+    }
     if (e.act === 'corner' && (t0 === 0 || t0 === 1)) corners[t0]++;
-    if (e.act === 'foul' || e.act === 'card') { if (e.team === 0 || e.team === 1) fouls[e.team]++; }
-    if (e.card && (e.team === 0 || e.team === 1)) cards[e.team]++;
-    if (e.act === 'face' && (e.res === 'tackled' || e.res === 'poked' || e.res === 'intercept') && (t0 === 0 || t0 === 1) && e.s0?.mk >= 0) pl(1 - t0, e.s0.mk).tackles++; // (won by the carrier's marker)
+    if (e.act === 'foul' || e.act === 'card') { if (e.team === 0 || e.team === 1) { fouls[e.team]++; if (e.by != null) at(e.team, e.by).fouls++; } }
+    if (e.card && (e.team === 0 || e.team === 1)) {
+      cards[e.team]++; const p = at(e.team, e.by);
+      if (e.card !== 'red') p.yc++; if (e.card !== 'yellow') { p.rc++; played(e.team, e.by, e.c1, e.ph); gone[e.team].add(e.by); }
+    }
+    if (e.act === 'face' && (e.res === 'tackled' || e.res === 'poked' || e.res === 'intercept') && (t0 === 0 || t0 === 1) && e.s0?.mk >= 0) at(1 - t0, e.s0.mk).tackles++; // (won by the carrier's marker)
   }
+  for (const t of [0, 1]) { const k = at(t, 0); k.gc = run.score[1 - t]; k.cs = run.score[1 - t] === 0 ? 1 : 0; for (const p of P[t].values()) p.min = Math.round(p.min); }
   const tot = poss[0] + poss[1] || 1;
   const rows = [['Score', ...run.score], ['Shots', ...shots], ['On target', ...on], ['Possession', pct(poss[0], tot), pct(poss[1], tot)], ['Corners', ...corners], ['Fouls', ...fouls], ['Cards', ...cards], ['Saves', ...saves]];
   if (run.pens) rows.push(['Penalties', ...run.pens]);
@@ -46,7 +68,7 @@ export function globallStats(m, clubs) {
   for (const t of [0, 1]) for (const [w, p] of P[t]) { const score = p.goals * 10 + p.assists * 6 + p.on * 1.5 + p.key + p.tackles * 0.6 + p.saves * 2.5 + (t === run.winner ? 3 : 0); if (!best || score > best.score) best = { t, w, p, score }; }
   const mvp = best && { side: best.t, name: sq(best.t)[best.w]?.name || `#${best.w + 1}`, sub: CLUBS[clubs?.[best.t] ?? best.t]?.name, line: best.w === 0 && best.p.saves ? [['Saves', best.p.saves], ['Clean sheet', run.score[1 - best.t] === 0 ? 'yes' : 'no']] : [['Goals', best.p.goals], ['Assists', best.p.assists], ['Shots', best.p.shots], ['Key passes', best.p.key], ['Tackles', best.p.tackles]],
     notes: best.p.goals >= 3 ? ['Hat trick'] : best.p.goals === 2 ? ['A brace'] : [] };
-  const players = [0, 1].map((t) => [...P[t]].map(([w, p]) => ({ name: sq(t)[w]?.name || `#${w + 1}`, num: sq(t)[w]?.num, line: { goals: p.goals, assists: p.assists, shots: p.shots, tackles: p.tackles, saves: p.saves } })));
+  const players = [0, 1].map((t) => [...P[t]].map(([w, p]) => ({ name: sq(t)[w]?.name || `#${w + 1}`, num: sq(t)[w]?.num, line: p })));
   return { rows, mvp, players };
 }
 

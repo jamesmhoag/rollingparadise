@@ -5,13 +5,17 @@ import * as G from '../js/sport/globall.js';
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H, SAFE_X, SAFE_Y } from '../js/ui/pix.js';
-import { globallChannel, globallStudio, cutTo, F as POSES, movement, SPEEDS, BOX_OUT, restartShape, flown, SPR, RUN_FRAMES, SPRINT_FRAMES } from '../js/ui/channels/globall.js';
+import { globallChannel, globallStudio, cutTo, F as POSES, movement, SPEEDS, BOX_OUT, restartShape, flown, SPR, RUN_FRAMES, SPRINT_FRAMES, introLines } from '../js/ui/channels/globall.js';
 import { rig, athlete, BUILDS } from '../js/ui/athlete.js';
 import { momentsOf } from '../js/sport/highlights.js';
 import { head3, HEADS3 } from '../js/ui/heads3d.js';
 import { mix } from '../js/ui/pix.js';
-import { CLUBS, KIT_PATTERNS } from '../js/content/clubs.js';
+import { BENCH, CLUBS, KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
+import * as FLAG from '../js/ui/flag.js';
+import { FLAG_PALM } from '../js/content/flagpalm.js';
+import { SEASON0 } from '../js/content/season0.js';
+import { statsOf } from '../js/sport/stats.js';
 import { t } from '../js/text.js';
 import { liveGame } from '../js/ui/channels/index.js';
 
@@ -55,7 +59,9 @@ ok(G.formationsOf([{ club: 2 }, { club: 7 }]).join() === `${CLUBS[2].formation},
 // GC-1, GC-2: the clubs
 ok(CLUBS.length === 12 && new Set(CLUBS.map((c) => c.name)).size === 12 && new Set(CLUBS.map((c) => c.code)).size === 12, 'GC-1 twelve clubs, each its own name and code');
 for (const c of CLUBS) {
-  ok(c.squad.length === 11 && c.squad.every((p) => p.name.length <= 10 && ANIMALS.includes(p.animal)) && new Set(c.squad.map((p) => p.num)).size === 11, `GC-1 ${c.name}: a squad of eleven, numbered, each an animal`);
+  const xi = c.squad.slice(0, 11), bench = c.squad.slice(11), [nd, nm] = c.formation.split('-').map(Number), placeOf = (i) => (i === 0 ? 'GK' : i <= nd ? 'DF' : i <= nd + nm ? 'MF' : 'FW');
+  ok(xi.length === 11 && c.squad.every((p) => p.name.length <= 10 && ANIMALS.includes(p.animal)) && new Set(c.squad.map((p) => p.num)).size === c.squad.length && new Set(c.squad.map((p) => p.name)).size === c.squad.length && xi.every((p, i) => p.pos === placeOf(i)), `GC-1 ${c.name}: a squad of eleven, numbered, each an animal, each in his place`);
+  ok(bench.map((p) => p.pos).join() === BENCH.join(), `GL-1 ${c.name}: a bench of five (a goalkeeper, a defender, two midfielders, a forward)`);
   ok(new Set(c.squad.map((p) => p.animal)).size >= 4, `GC-2 ${c.name}'s squad mixes the animals`);
   ok(['light', 'dark'].includes(c.kit.shirt) && KIT_PATTERNS.includes(c.kit.pattern) && c.code.length === 3 && [c.w, c.l, c.gf, c.ga].every(Number.isInteger) && Math.abs(c.form) <= 2, `GC-1 ${c.name}: a kit, a code, a record and form`);
 }
@@ -152,6 +158,7 @@ ok(sims.every((m) => m.ev.filter((e) => e.act === 'roll').every((e) => roleOf(m,
   for (const m of sims) {
     const booked = [new Set(), new Set()], off = [new Set(), new Set()];
     for (const e of m.ev) {
+      for (const c of e.changes || []) for (const g of c.subs) booked[c.team].delete(g.slot); // (a substitute is not booked)
       if (e.act === 'face' && booked[1 - e.s0.team].has(e.s0.mk) && e.m === 'tackle') clean = false;
       for (const st of [e.s0, e.s1]) if (st && (off[st.team].has(st.who) || off[1 - st.team].has(st.mk))) offClean = false;
       if (e.act === 'card') { if (e.card === 'yellow') booked[e.team].add(e.by); else { off[e.team].add(e.by); sentOff++; } }
@@ -300,7 +307,11 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
 
 // GB: the broadcast's order
 { const m = G.script(16, [{ p: 0.5 }, { p: 0.5 }]), bc = G.broadcast(m), kinds = bc.beats.map((b) => b.kind);
-  ok(kinds[0] === 'ad' && kinds[1] === 'pre' && kinds[2] === 'walk' && kinds[3] === 'kickoff', 'GB-10 commercials, the clubs introduced, the walk out, the kick-off');
+  const pre = kinds.slice(1, kinds.indexOf('kickoff') + 1), L = G.lineups(m), order = (t) => ['formation', ...G.introOrder(L[t]).map(() => 'player')];
+  ok(kinds[0] === 'ad' && pre.join() === ['pre', 'tunnel', 'lineup', 'anthem', 'anthem', ...order(1), ...order(0), 'walk', 'kickoff'].join(), 'GB-10, GB-38, GB-39 commercials, the clubs introduced, out of the tunnel, out to a line, the anthems, each side introduced, out to their places, the kick-off');
+  const an = bc.beats.filter((b) => b.kind === 'anthem'), intro = bc.beats.filter((b) => b.scene === 'intro');
+  ok(an.map((b) => b.team).join() === '1,0' && intro[0].team === 1 && intro.at(-1).team === 0, 'GB-38, GB-39 the visitors first: their anthem, then their introductions');
+  ok([0, 1].every((t) => { const ps = intro.filter((b) => b.team === t && b.kind === 'player').map((b) => L[t].roles[b.who]); return ps.join() === [...ps].sort((a, z) => ['fw', 'mf', 'df', 'gk'].indexOf(a) - ['fw', 'mf', 'df', 'gk'].indexOf(z)).join() && ps.length === 11 && ps.at(-1) === 'gk'; }), 'GB-39 each side\'s eleven one by one, forwards back to the goalkeeper');
   ok(bc.beats.filter((b) => b.kind === 'kickoff').every((b) => b.scene === 'kickoff'), 'GB-5 every kick-off in its own closer view');
   const ads = bc.beats.filter((b) => b.kind === 'ad'), all = ads.flatMap((b) => b.ads);
   ok(ads.every((b) => b.ads.length === 3) && new Set(all).size === all.length, 'GB-14 three ads a break, none repeated');
@@ -405,6 +416,7 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   const ahead = angles.filter((a) => a < Math.PI / 3).length / angles.length, side = angles.filter((a) => a >= Math.PI / 3 && a <= (2 * Math.PI) / 3).length / angles.length, behind = 1 - ahead - side;
   ok(angles.length > 25 && side > 0.15 && behind > 0.15 && ahead > 0.15, `GB-25 marks come from every angle (${angles.length}: ahead ${(ahead * 100).toFixed(0)}%, beside ${(side * 100).toFixed(0)}%, behind ${(behind * 100).toFixed(0)}%)`);
   ok(boxed > 50 && boxOut / boxed > 0.9, `GB-26 in the box-out the carrier is between his marker and the ball (${((boxOut / boxed) * 100).toFixed(0)}%)`);
+  for (let sd = 1; sd < 12 && !through.length; sd++) { const b2 = G.broadcast(G.simulate(sd)), m2 = movement(b2); b2.beats.forEach((b, i) => { const e = b.e; if (b.scene === 'pitch' && e?.act === 'face' && e.m === 'tackle' && e.res === 'pass') { const end = m2.at(i, 1, b.t + b.dur), tk = end.ps.find((p) => p.team !== e.s0.team && p.i === e.s0.mk); if (tk) through.push(Math.hypot(tk.x - end.ball[0], (tk.y - end.ball[1]) * Y)); } }); } // (none in that match: from others)
   ok(through.length > 0 && through.every((d) => d > 5), `GB-27 a tackle that misses the pass goes through where the ball was, not after it (${through.length} seen)`);
   ok(sent && !goneSeen, 'GB-28 a player sent off is gone from the pitch'); }
 // GB-18: about 15 minutes on screen for a match settled in normal time
@@ -485,7 +497,7 @@ for (const [what, fr] of [['run', RUN_FRAMES], ['sprint', SPRINT_FRAMES]]) {
     const plain = globallChannel(bc, { clubs: [0, 1] }, { replay: true, cams: false }), end = (b) => b.t + b.dur;
     B.forEach((b) => {
       if (b.kind === 'shot' && (b.e.res === 'caught' || b.e.res === 'parried')) { saves++; if (O.some((o) => o.kind === 'save' && o.e === b.e)) saveRp++; }
-      if (b.kind === 'card' && b.e) { cards++; if (O.some((o) => o.kind === 'foul' && o.e === b.e && o.who === b.e.by && o.on === b.e.s0.who)) cardRp++; }
+      if (b.kind === 'card' && b.e) { cards++; if (O.some((o) => o.kind === 'foul' && o.e === b.e && o.who === b.e.by && o.on === b.e.s0.who) || !B.some((x) => x.ph === b.ph && x.t > b.t && G.calmBeat(x) && x.clock[0] >= b.e.c1 + T.replayGap)) cardRp++; } // (or none was in time: a booking in the last moments of a half)
     });
     O.forEach((o, n) => {
       all++; const under = B.filter((b) => b.t < o.t1 - 1e-9 && end(b) > o.t0 + 1e-9), src = B.filter((b) => b.e === o.e).at(-1);
@@ -519,9 +531,10 @@ ok(sims.every((m) => m.ev.every((e, i) => e.act !== 'punt' || e.boot === undefin
   ok(goals > 0 && inside === goals, `GB-19 every goal goes in between the posts (${inside} of ${goals})`);
   ok(wides > 0 && clear === wides, `GB-19 every miss wide goes past the post and clear of the net (${clear} of ${wides})`); }
 // GB-26, AN-28: a dribbled ball runs on ahead of its man, from one touch to the next, and never comes back to him on its own
-{ const bc = G.broadcast(G.simulate(4)), mo = movement(bc); let back = 0, n = 0;
+{ let back = 0, n = 0;
+  for (const seed of [4, 6, 8]) { const bc = G.broadcast(G.simulate(seed)), mo = movement(bc);
   bc.beats.forEach((b, i) => { if (b.kind !== 'run' || b.scene !== 'pitch') return; const dir = Math.sign(b.ball[2] - b.ball[0]) || 1; let prev = null;
-    for (let k = 0.05; k < 0.95; k += 0.03) { const x = mo.at(i, k, b.t + k * b.dur).ball[0]; if (prev != null) { n++; if ((x - prev) * dir < -0.15) back++; } prev = x; } }); // (the path itself may curve a touch where one run eases into the next)
+    for (let k = 0.05; k < 0.95; k += 0.03) { const x = mo.at(i, k, b.t + k * b.dur).ball[0]; if (prev != null) { n++; if ((x - prev) * dir < -0.15) back++; } prev = x; } }); } // (the path itself may curve a touch where one run eases into the next)
   ok(n > 100 && back <= n * 0.005, `GB-26 a dribbled ball never runs back to the foot (${back} of ${n} steps)`); }
 // GB-2: a goalkeeper stood is set, arms out wide (never the outfield stand, which reads as hands on head)
 ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a goalkeeper stood is set, arms out wide');
@@ -532,6 +545,52 @@ ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a go
   ok(a.px.every((v, i) => v === c.px[i] || i < 12 * TV_W || i > 108 * TV_W), 'GB-36 the slowed replay holds on its cue before it moves');
   // HL-3: the post-game close-ups frame on the ball and the feet round it
   const sh = B.find((b) => b.kind === 'run'), f = ch.focus(sh.t + sh.dur / 2); ok(f && f[0] >= 0 && f[0] <= TV_W && f[1] > 20 && f[1] < 110, 'HL-3 the close-ups know where the ball is on the picture'); }
+// GL-1: everyone tires (the busy and the midfield most), and tired players come off at a stoppage in the second half or
+// extra time for a bench player of their place (or the next), never more than the side may make, nor at a penalty; the
+// minutes add up: eleven on the pitch the whole match, a substitute's from when he came on
+{ let ok1 = true, ok2 = true, ok3 = true, subs = 0, tiredLast = 0, n = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const m = G.simulate(seed, [0, 0], ['4-4-2', '3-5-2']), L = G.lineups(m), used = [0, 0], wins = [0, 0];
+    for (const e of m.ev) for (const c of e.changes || []) {
+      wins[c.team]++; if (e.ph < 1 || e.act === 'penalty' || e.act === 'pen') ok1 = false;
+      for (const g of c.subs) { used[c.team]++; subs++; const role = L[c.team].roles[g.slot], benchRole = G.BENCH_ROLES[g.on - 11]; if (g.on < 11 || role === 'gk' || ![role, ...({ fw: ['mf'], mf: ['fw', 'df'], df: ['mf'] }[role])].includes(benchRole)) ok2 = false; }
+    }
+    const et = m.end !== 'reg' ? 1 : 0; if (used.some((u) => u > T.subs + et) || wins.some((w) => w > T.subWindows + et)) ok1 = false;
+    const sh = statsOf('globall', m, { clubs: [0, 10] }), expect = (G.phaseLen(0) * 2 + (m.end !== 'reg' ? G.phaseLen(2) * 2 : 0)) / 60;
+    for (const t of [0, 1]) { const mins = sh.players[t].reduce((a, p) => a + p.line.min, 0), red = m.off[t].length; if (!red && Math.abs(mins - 11 * expect) > 11) ok3 = false; }
+    n++; tiredLast += m.legs.flat().filter((v) => v < 0.75).length;
+  }
+  ok(subs / n / 2 > 1.5 && subs / n / 2 < 5.5 && ok1, `GL-1 tired players come off in the second half and extra time, within the side's subs and stoppages (${(subs / n / 2).toFixed(1)} a side a match)`);
+  ok(ok2, 'GL-1 a substitute comes on for a man of his own place (or the next place up or back), never for the goalkeeper');
+  ok(ok3, 'GL-1 the minutes add up: eleven men the whole match, a substitute\'s from when he came on');
+  ok(tiredLast / n > 4, `GL-1 by the end, players are tiring (${(tiredLast / n).toFixed(1)} a match below three quarters)`); }
+// GL-1: fresher legs win more faceoffs and tired legs miss more: the same match played with fatigue off and on differs
+{ const was = { ...T }; Object.assign(T, { tireRate: 0, tireWork: 0 }); const a = G.simulate(77); Object.assign(T, was); const b = G.simulate(77);
+  ok(a.ev.every((e) => !e.changes) && b.ev.some((e) => e.changes), 'GL-1 nobody comes off without tiring'); }
+// GL-1: on the broadcast, a change: the board up close by the touchline, then the swap; the names from then on are the substitute's
+{ let seen = false, named = true; const m = G.simulate(3), bc = G.broadcast(m), ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H);
+  bc.beats.forEach((b, i) => { if (b.kind !== 'sub') return; seen = true; if (b.scene !== 'close' || bc.beats[i + 1].kind !== 'subRun') named = false; ch.draw(scr, b.t + b.dur / 2);
+    const after = bc.beats.slice(i + 2).find((x) => x.on); for (const g of b.subs) if (after.on[b.team][g.slot] !== g.on) named = false; });
+  ok(seen && named, 'GL-1 a substitution on the screen: the board, the swap, and the substitute in his place after'); }
+// GB-38: the league's flag carries no words, only the emblem: the field, the dark sun half risen from its foot, the white
+// palm (the title sign's) up through it; the cloth moves and the emblem with it, never the same twice
+{ const parts = new Set(FLAG.EMBLEM), { w, h } = FLAG.CLOTH, at = (x, y) => FLAG.EMBLEM[y * w + x];
+  ok(parts.size === 3 && at(Math.floor(w / 2) + 6, h - 1) !== 0 && at(1, 0) === 0 && FLAG_PALM.length > 30 && FLAG.EMBLEM.some((c) => c === 2), 'GB-38 the flag: a field, a sun half risen from its foot, the palm through it; no words');
+  const pic = (tt) => { const s = screen(TV_W, TV_H); FLAG.drawFlag(s, 30, 10, 96, 60, tt, { poleTo: 110 }); return s.px.join(); }, shots = [0, 1.3, 2.6, 3.9, 5.2, 6.5, 7.8, 9.1].map(pic);
+  ok(new Set(shots).size === shots.length, 'GB-38 the flag moves and never repeats a frame');
+  const wd = [0, 10, 20, 30, 40].map((tt) => FLAG.windAt(tt).gust); ok(Math.max(...wd) - Math.min(...wd) > 0.1, 'GB-38 the wind rises and falls on its own, not a loop'); }
+// GB-39: the season before the House is real: every club played 22, its goals are its players' goals, its record is its
+// matches'; the introductions read a player's own numbers
+{ let agree = true;
+  for (const c of CLUBS) { const P = SEASON0.players[c.name], r = SEASON0.clubs[c.name], goals = Object.values(P).reduce((a, x) => a + (x.goals || 0), 0), gk = P[c.squad[0].name];
+    if (r.w + r.l !== 22 || c.w !== r.w || c.gf !== r.gf || goals !== r.gf || gk.gp !== 22 || gk.gc !== r.ga) agree = false; }
+  ok(agree, 'GB-39 the season before the House: 22 matches a club, its goals its players\' goals, its goals against its keeper\'s');
+  const x = SEASON0.players[CLUBS[1].name][CLUBS[1].squad[9].name], lines = introLines('fw', x);
+  ok(lines[2][1] === x.goals && lines[0][1].startsWith(String(x.gp)) && lines[1][1] === x.min, 'GB-39 a forward introduced with his apps, minutes and goals first');
+  const m = G.script(16, [{ p: 0.5, club: 0 }, { p: 0.5, club: 1 }]), bc = G.broadcast(m), ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H); let drew = true;
+  for (const b of bc.beats) if (['tunnel', 'anthem', 'formation', 'player', 'lineup'].includes(b.kind)) for (const k of [0.2, 0.8]) { try { ch.draw(scr, b.t + b.dur * k); } catch (e) { drew = e.message; } }
+  ok(drew === true, `GB-38, GB-39 the walk-out, the anthems and the introductions draw${drew === true ? '' : ` (${drew})`}`); }
+
 // GS-6: every number is in the tuner, with a hover
 for (const k of Object.keys(T)) ok(named(`tuner.globall.${k}`) && named(`help.tuner.globall.${k}`), `GS-6 ${k} is in the tuner with a hover`);
 

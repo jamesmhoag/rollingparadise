@@ -18,7 +18,7 @@ export const squadOf = (sport, i) => { const tm = teamOf(sport, i); return tm ? 
 export function posOf(sport, team, name) {
   if (sport === 'packing') return 'P';
   const sq = teamOf(sport, team)?.squad || [], k = sq.findIndex((x) => x.name === name), pl = sq[k];
-  if (sport === 'globall') return k <= 0 ? 'GK' : k <= 4 ? 'DF' : k <= 8 ? 'MF' : 'FW';
+  if (sport === 'globall') return pl?.pos ?? (k <= 0 ? 'GK' : k <= 4 ? 'DF' : k <= 8 ? 'MF' : 'FW'); // (each player's own place in his club's formation; the bench's own)
   if (sport === 'kickball') return pl?.pos === 'R' || k < 0 ? 'R' : 'K';
   if (sport === 'dribblehoops') return /G$/.test(pl?.pos || '') ? 'G' : pl?.pos === 'C' ? 'C' : 'F';
   return '';

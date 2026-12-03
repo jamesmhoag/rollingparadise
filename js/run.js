@@ -14,6 +14,7 @@ import { qualiPlan, qualiDone } from './sport/fastcar-broadcast.js';
 import { statsOf as sheetOf, addSeason, keyPlayers as keyOf } from './sport/stats.js';
 import * as GL from './sport/globall.js';
 import { CLUBS } from './content/clubs.js';
+import { SEASON0 } from './content/season0.js';
 import * as KB from './sport/kickball.js';
 import { TEAMS } from './content/teams.js';
 import * as DH from './sport/dribblehoops.js';
@@ -750,6 +751,12 @@ export function seasonGame(sport, names, match, idx = null) {
 }
 // a side's key players this season, best first ({ name, num, gp, say }), for the pregame and the desk
 export const keyPlayers = (sport, team, n = 2) => keyOf(season(), sport, team, n);
+// A Globall club's players this season (GB-39): the season the league played before the House kept count and every match
+// since, added up → { [player]: { gp, min, goals, … } }; a match keeps the two clubs' as it kicks off
+export function clubSeason(name) {
+  const out = {}, add = (P) => { for (const [nm, x] of Object.entries(P || {})) { const q = (out[nm] ||= {}); for (const [k, v] of Object.entries(x)) if (k !== 'num') q[k] = (q[k] || 0) + v; } };
+  add(SEASON0.players[name]); add(season().globall?.[name]); return out;
+}
 // the home side of a game on the wall (its index), or null (a race, a bout)
 export const homeOf = (ev) => { const i = ev?.field?.findIndex((x) => x.home); return i >= 0 ? i : null; };
 const globallField = (rng) => GLL.field(rng, 'club'), recordClubs = GLL.record;
@@ -922,7 +929,7 @@ const TV_GAMES = {
   packing: (seed, ev) => ({ ...scriptPacking(seed, ev.field), records: ev.field.map((x) => packerRecord(x.name)), streaks: ev.field.map((x) => packerStats(x.name).s) }),
   fastcar: (seed, ev) => ({ kind: 'fastcar', ...FC.script(seed, ev.field.map((x) => DRIVERS[x.driver].aggr), ev.track) }),
   // (kept without its plays: the same seed plays them again for the screen, GL.simulate(match.seed, match.s))
-  globall: (seed, ev) => { const { ev: _plays, ...m } = GL.script(seed, ev.field); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form) }; },
+  globall: (seed, ev) => { const { ev: _plays, ...m } = GL.script(seed, ev.field); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form), seasons: ev.field.map((x) => clubSeason(x.name)) }; },
   kickball: (seed, ev) => { const { ev: _plays, ...m } = KB.script(seed, ev.field); return { kind: 'kickball', ...m, records: ev.field.map((x) => teamRecord(x.name)), forms: ev.field.map((x) => teamStats(x.name).form) }; },
   dribblehoops: (seed, ev) => { const { ev: _plays, ...m } = DH.script(seed, ev.field, true); return { kind: 'dribblehoops', ...m, records: ev.field.map((x) => hoopRecord(x.name)), forms: ev.field.map((x) => hoopStats(x.name).form) }; },
   // (every race on the card is run, each from its own seed; the TV shows the ones bet on, one after another, and the

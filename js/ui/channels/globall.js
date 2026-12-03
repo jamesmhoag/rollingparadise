@@ -17,6 +17,8 @@ import * as GL from '../../sport/globall.js';
 import { CLUBS } from '../../content/clubs.js';
 import { commercial, anchors, headFor, headScale, roundSize, hash, animalAt, crowdHead, centred, studioShow, bottomLine, studioWall, bigScreen } from './packing.js';
 import { RNG, clamp } from '../../util.js';
+import { drawFlag } from '../flag.js';
+import { SEASON0 } from '../../content/season0.js';
 import { t } from '../../text.js';
 
 const wave = (s, f, ph) => Math.sin(s * f + ph);
@@ -175,15 +177,18 @@ const bob = (key, sec, ph, amp = 1) => { const j = F[key].map((p) => p.slice());
 // (also Kickball's two teams: list, the league they come from)
 export function sides(who, list = CLUBS) {
   const c = who.clubs.map((i) => list[i] || list[0]), tone = [c[0].kit.shirt, c[1].kit.shirt === c[0].kit.shirt ? (c[0].kit.shirt === 'light' ? 'dark' : 'light') : c[1].kit.shirt];
-  return { c, tone, look: tone.map((x) => LOOKS[x]), pat: c.map((x) => x.kit.pattern), accent: tone.map((x) => ACCENT[x]), records: who.records || [], forms: who.forms || [] };
+  return { c, tone, look: tone.map((x) => LOOKS[x]), pat: c.map((x) => x.kit.pattern), accent: tone.map((x) => ACCENT[x]), records: who.records || [], forms: who.forms || [], seasons: who.seasons || null };
 }
-const playerOf = (sd, team, i) => sd.c[team].squad[i] || sd.c[team].squad[0];
+// who is in place i now (sd.on: the beat's, GL-1: a substitute in his man's place), and a squad member by his own index
+const playerOf = (sd, team, i) => { const q = sd.c[team].squad; return q[sd.on?.[team]?.[i] ?? i] || q[0]; };
+const isKeeper = (sd, team, sq) => (sd.c[team].squad[sq]?.pos ?? (sq === 0 ? 'GK' : '')) === 'GK';
+function kitSq(sd, team, sq) { const gk = isKeeper(sd, team, sq); return { side: team, id: sq, look: gk ? keeperLook(sd.tone[team]) : sd.look[team], pat: gk ? 'hoops' : sd.pat[team], accent: gk ? K : sd.accent[team], animal: (sd.c[team].squad[sq] || sd.c[team].squad[0]).animal }; }
 const lookOf = (sd, team, i) => (i === 0 ? keeperLook(sd.tone[team]) : sd.look[team]);
 const short = (s) => String(s).toUpperCase().slice(0, 18);
 function callText(call, sd) {
   if (!call) return '';
-  const club = sd.c[call.team ?? 0], p = call.who != null && call.who >= 0 ? club.squad[call.who] : null;
-  return t(call.key, { name: p ? p.name : '', team: club.name, code: club.code, n: call.n });
+  const club = sd.c[call.team ?? 0], p = call.off != null ? club.squad[call.off] : call.who != null && call.who >= 0 ? playerOf(sd, call.team ?? 0, call.who) : null;
+  return t(call.key, { name: p ? p.name : '', name2: call.on != null ? club.squad[call.on]?.name ?? '' : '', team: club.name, code: club.code, n: call.n });
 }
 
 // ---------- the stadium camera ----------
@@ -1141,7 +1146,97 @@ function closeUp(scr, b, k, sec, sd) {
   if (b.close === 'duel') return duel(scr, b, s, sec, sd);
   if (b.close === 'punch') return punchClear(scr, b, s, sec, sd);
   if (b.close === 'blocked') return blockedReplay(scr, b, s, sec, sd);
+  if (b.close === 'tunnel') return tunnelView(scr, b, s, sec, sd);
+  if (b.close === 'anthem') return anthemView(scr, b, k, sec, sd);
+  if (b.close === 'sub') return subView(scr, b, s, sec, sd);
   celebrate(scr, b, s, sec, sd);
+}
+// ---------- the walk-out, the anthems, the introductions (GB-38, GB-39) and the substitutions (GL-1) ----------
+// Out of the tunnel: side on, the camera walking with them, the two sides in two lines (the visitors beyond), the
+// referee leading; the tunnel's lamps go by overhead and the mouth of it, the light of the pitch, comes up to meet them.
+function tunnelView(scr, b, s, sec, sd) {
+  const v = 22, pan = v * s, D = b.dur;
+  scr.fill(K);
+  scr.rect(0, 6, SW, 2, S); scr.rect(0, 90, SW, 30, M); scr.rect(0, 90, SW, 1, S); // (the ceiling's edge, the floor)
+  for (let n = Math.floor(pan / 46) - 1; n < Math.floor(pan / 46) + 5; n++) { const x = Math.round(n * 46 - pan * 0.9); scr.rect(x, 8, 14, 2, H); scr.rect(x + 2, 10, 10, 1, E); scr.toneEllipse(x + 7, 91, 9, 1, 1); } // (lamps; their pools on the floor)
+  const mouth = Math.round(SW + 30 - (s / D) * 70); // (the light at the end, coming up)
+  if (mouth < SW) { scr.rect(mouth, 12, SW - mouth, 78, H); scr.rect(mouth + 4, 14, SW - mouth, 70, W); for (let y = 30; y < 60; y += 6) scr.rect(mouth + 6, y, SW, 2, H); scr.rect(mouth, 82, SW - mouth, 8, E); }
+  const walk = (team, n, kit, far) => {
+    const x = Math.round(118 - n * 27 + (far ? 13 : 0) + Math.sin(sec * 1.3 + n) * 1.2);
+    if (x < -20 || x > SW + 20) return;
+    drawAt(scr, gait(v + (far ? 1 : 0), n * 0.41 + team * 0.2), s, x, 1, kit, sec, { scale: far ? BODY * 0.5 : BODY * 0.6, y: far ? FEET - 22 : FEET - 8, as: 'run' });
+  };
+  for (let n = 0; n < 6; n++) walk(1, n, kitOf(sd, 1, n === 0 ? 0 : 11 - n), true);
+  drawAt(scr, gait(v, 0.3), s, 148, 1, { look: REF, animal: sd.ref }, sec, { scale: BODY * 0.6, y: FEET - 8 });
+  for (let n = 0; n < 6; n++) walk(0, n, kitOf(sd, 0, n === 0 ? 0 : 11 - n), false);
+}
+// The anthem: a club's eleven in a line, square to the camera, the camera going slowly along them; behind them, up over
+// the crowd, the league's flag flying from its pole (ui/flag.js)
+function anthemView(scr, b, k, sec, sd) {
+  const team = b.team, gap = 25, span = 10 * gap + 24, pan = (span - SW) * (team ? k : 1 - k);
+  closeBack(scr, sec, 0.25, team, sd, pan);
+  drawFlag(scr, 26, 5, 108, 44, sec + b.t * 3.7, { poleTo: 88 });
+  for (let i = 0; i < 11; i++) {
+    const x = Math.round(12 + i * gap - pan), sway = Math.sin(sec * 0.9 + i * 1.7) * 0.6;
+    if (x < -14 || x > SW + 14) continue;
+    drawAt(scr, 'stand', sec, x + Math.round(sway), 1, kitOf(sd, team, i), sec, { scale: BODY * 0.74, view: 'front', as: 'flexFront' });
+  }
+}
+// The board up by the touchline, the numbers off (a dimmer tone, the arrow down) and on (bright, the arrow up), one
+// pair after another; the man coming off walks over, the man going on jogs out past him
+function subView(scr, b, s, sec, sd) {
+  const D = b.dur, subs = b.subs || [], i = Math.min(subs.length - 1, Math.floor((s / D) * subs.length)), g = subs[i] || { off: 1, on: 12 }, team = b.team, q = sd.c[team].squad;
+  const u = ((s / D) * subs.length) % 1;
+  closeBack(scr, sec, 0.2, -1, sd, 0);
+  drawAt(scr, 'wide', s, 126, 1, { look: REF, animal: sd.ref }, sec, { scale: BODY * 0.9, view: 'front', as: 'flexFront' }); // (the fourth official, the board up over his head)
+  const bx = 109, by = 22; scr.rect(bx, by, 34, 24, K); scr.rect(bx, by, 34, 1, H); scr.rect(bx, by + 23, 34, 1, H); scr.rect(bx, by, 1, 24, H); scr.rect(bx + 33, by, 1, 24, H);
+  const num = (n, y, c, up) => { const str = String(n); scr.text(str, bx + 31 - textWidth(str, 2), y, c, 2); for (let r = 0; r < 4; r++) scr.rect(bx + 5 - r, y + (up ? r : 3 - r) + 2, 1 + r * 2, 1, c); };
+  num(q[g.off]?.num ?? '', by + 2, H, false); num(q[g.on]?.num ?? '', by + 12, W, true);
+  drawAt(scr, gait(20, 0.5), s, Math.round(26 + u * 44), 1, kitSq(sd, team, g.off), sec, { scale: BODY * 0.95 });
+  drawAt(scr, u < 0.4 ? 'stand' : gait(60), u < 0.4 ? s : s - D * 0.4, Math.round(96 - Math.max(0, u - 0.4) * 150), -1, kitSq(sd, team, g.on), sec, { scale: BODY * 0.95, as: 'run' });
+}
+// a player's season so far (the season before the House kept count and every match since, as the match kicked off)
+const seasonOf = (sd, team, name) => sd.seasons?.[team]?.[name] ?? SEASON0.players[sd.c[team].name]?.[name] ?? {};
+// what each place is judged by, in the order it is read out (label key, the value from the season's line)
+const INTRO_STATS = {
+  fw: [['goals', (x) => x.goals || 0], ['assists', (x) => x.assists || 0], ['shots', (x) => `${x.shots || 0}/${x.on || 0}`], ['pens', (x) => `${x.pg || 0}/${x.pt || 0}`]],
+  mf: [['goals', (x) => x.goals || 0], ['assists', (x) => x.assists || 0], ['keyPasses', (x) => x.key || 0], ['tackles', (x) => x.tackles || 0]],
+  df: [['defences', (x) => (x.tackles || 0) + (x.ints || 0) + (x.blocks || 0) + (x.clears || 0)], ['tackles', (x) => x.tackles || 0], ['blocks', (x) => x.blocks || 0], ['pensGiven', (x) => x.pc || 0]],
+  gk: [['saves', (x) => x.saves || 0], ['cleanSheets', (x) => x.cs || 0], ['conceded', (x) => x.gc || 0], ['pensSaved', (x) => x.ps || 0]],
+};
+export const introLines = (role, x) => [['apps', `${x.gp || 0}${x.sub ? ` (${x.sub})` : ''}`], ['mins', x.min || 0], ...INTRO_STATS[role].map(([k, f]) => [k, f(x)]), ['cards', `${x.yc || 0}/${x.rc || 0}`]];
+// The introductions (GB-39): a side's formation, then each of its eleven, forwards back to the goalkeeper, with his
+// number, place and season
+function introView(scr, b, k, sec, sd, LU) {
+  const team = b.team, club = sd.c[team], L = LU[team], s = k * b.dur, light = sd.tone[team] === 'light';
+  scr.fill(K); studioWall(scr, sec);
+  const plate = (y, h) => { scr.tone(4, y + 1, SW - 6, h, 1); scr.rect(3, y, SW - 6, h, K); scr.rect(3, y, SW - 6, 1, W); scr.rect(3, y + h - 1, SW - 6, 1, E); };
+  if (b.kind === 'formation') {
+    plate(SAFE_Y, 13); scr.text(club.code, 7, SAFE_Y + 4, W); centred(scr, short(club.name), SAFE_Y + 4, H); scr.text(L.id, SW - 7 - textWidth(L.id), SAFE_Y + 4, W);
+    const px0 = 32, px1 = 128, py0 = 21, py1 = 107; scr.rect(px0, py0, px1 - px0, py1 - py0, M);
+    for (let y = py0; y < py1; y += 10) scr.rect(px0, y, px1 - px0, 5, E);
+    scr.rect(px0, py0, px1 - px0, 1, W); scr.rect(px0, py1 - 1, px1 - px0, 1, W); scr.rect(px0, py0, 1, py1 - py0, W); scr.rect(px1 - 1, py0, 1, py1 - py0, W);
+    scr.rect(px0, py0, px1 - px0, 1, W); scr.rect(64, py1 - 16, 32, 1, W); scr.rect(64, py1 - 16, 1, 16, W); scr.rect(95, py1 - 16, 1, 16, W); // (our half, our box at the foot)
+    const order = GL.introOrder(L).reverse(); // (goalkeeper first, up to the forwards)
+    order.forEach((i, n) => {
+      if (s < 0.2 + n * 0.12) return;
+      const [hx, hy] = L.home[i], x = Math.round(px0 + hy * (px1 - px0)), y = Math.round(py1 - 7 - ((hx - 4) / 58) * (py1 - py0 - 14)), str = String(playerOf(sd, team, i).num);
+      scr.disc(x, y, 5, light || i === 0 ? K : W); scr.disc(x, y, 4, i === 0 ? H : light ? W : K);
+      scr.text(str, x - Math.floor(textWidth(str) / 2), y - 2, i === 0 || light ? K : W);
+    });
+    return;
+  }
+  const i = b.who, p = playerOf(sd, team, i), role = L.roles[i], x = seasonOf(sd, team, p.name), into = Math.min(1, s / 0.3);
+  drawAt(scr, 'stand', sec, Math.round(-20 + into * 58), 1, kitOf(sd, team, i), sec, { scale: BODY * 1.05, view: 'front', as: 'flexFront' });
+  const x0 = 82, w = SW - x0 - 4; scr.tone(x0 + 2, SAFE_Y + 1, w, 104, 1); scr.rect(x0, SAFE_Y, w, 104, K); scr.rect(x0, SAFE_Y, w, 1, W); scr.rect(x0, SAFE_Y + 103, w, 1, E);
+  const nm = String(p.num); scr.text(nm, x0 + 4, SAFE_Y + 4, W, 3); scr.text(club.code, x0 + w - 4 - textWidth(club.code), SAFE_Y + 4, H);
+  scr.text(p.name.toUpperCase(), x0 + 4, SAFE_Y + 22, W); scr.text(t(`tv.gl.role.${role}`).toUpperCase(), x0 + 4, SAFE_Y + 29, H);
+  scr.rect(x0 + 3, SAFE_Y + 36, w - 6, 1, S); scr.text(t('tv.gl.intro.season').toUpperCase(), x0 + 4, SAFE_Y + 39, E);
+  introLines(role, x).forEach(([key, val], r) => {
+    const y = SAFE_Y + 47 + r * 7, v = String(val), lead = r === 2; // (what the place is judged by, first and brightest)
+    if (r % 2) scr.rect(x0 + 2, y - 1, w - 4, 7, S);
+    scr.text(t(`tv.gl.intro.${key}`).toUpperCase(), x0 + 4, y, lead ? W : H); scr.text(v, x0 + w - 4 - textWidth(v), y, W);
+  });
 }
 // the end: the winners jumping and hugging, square to the camera; a loser sat on the grass behind, head down
 function finalUp(scr, b, k, sec, sd) {
@@ -1528,6 +1623,8 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   // (again: the picture is a moment shown again, marked Replay; field: from the replay's cameras in the ground)
   const paint = (scr, sec, again, field = false, bare = false) => {
       const f = frame(bc, sec), { b, k } = f, view = VIEWS[b.scene];
+      sd.on = b.on; // (who is in each place now: GL-1)
+      if (b.scene === 'intro') { introView(scr, b, k, sec, sd, LU); if (b.kind === 'formation') bottomLine(scr, callText(b.call, sd)); return; }
       if (b.scene === 'slowmo') { // a goal again, slowed: cued to a moment before the shot, held there, then the ball on its way slowly, from a camera in the ground
         paint(scr, b.from + Math.max(0, k * b.dur - b.hold) * b.speed, true, true); const h = t('tv.hl.slowmo').toUpperCase(), x = tagMark(h); scr.rect(x, SAFE_Y - 2, textWidth(h) + 6, 9, K); scr.text(h, x + 3, SAFE_Y, H); return;
       }
@@ -1543,8 +1640,11 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
       else if (view) { view(scr, b, k, sec, sd); if (b.scene === 'ad') return; }
       else if (b.scene === 'desk') { desk(scr, k * b.dur, sec, cast.desk, `${sd.c[0].code} ${b.score[0]}-${b.score[1]} ${sd.c[1].code}`); }
       else if (b.scene === 'pre' || b.scene === 'walk' || b.scene === 'card') {
-        const kick = m.first, lined = lineUp(0, kick, LU), u = b.scene === 'walk' ? Math.min(1, k * 1.15) : 1;
-        const ps = b.scene === 'card' ? [] : lined.map((p) => ({ ...p, x: 50 + (p.x - 50) * u + (p.team ? 1.5 : -1.5) * (1 - u), y: 1.02 + (p.y - 1.02) * u, key: u < 1 ? (Math.floor(sec * 8 + p.i) % 2 ? 'run1' : 'run2') : 'stand' }));
+        // (GB-38: out of the tunnel to a line by halfway, the home side on the left; after the anthems and the introductions,
+        // from the line to their places)
+        const kick = m.first, lined = lineUp(0, kick, LU), u = b.scene === 'walk' ? Math.min(1, k * 1.15) : 1, row = (p) => [p.team ? 51.5 + p.i * 2.2 : 48.5 - p.i * 2.2, 0.6];
+        const ps = b.scene === 'card' ? [] : lined.map((p) => { const [a, z] = b.line ? [[50 + (p.team ? 1.5 : -1.5), 1.02], row(p)] : [row(p), [p.x, p.y]], d = Math.min(1, u * (b.line ? 1 : 1)), moving = d < 1;
+          return { ...p, x: a[0] + (z[0] - a[0]) * d, y: a[1] + (z[1] - a[1]) * d, key: moving ? (Math.floor(sec * (b.line ? 5 : 8) + p.i) % 2 ? 'run1' : 'run2') : 'stand', dir: b.line ? (z[0] >= a[0] ? 1 : -1) : p.dir }; });
         stadium(scr, b, k, sec, sd, { ball: [50, 0.5, 0], cam: 50, players: ps, noRef: b.scene === 'card' });
         if (b.scene === 'pre') preCard(scr, sd, t('tuner.globall'));
         if (b.scene === 'card') {
@@ -1560,8 +1660,8 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   // live picture in the bottom right-hand corner; the match display runs on with the live clock.
   const overs = replay || cams ? [] : bc.overlays || [], under = screen(SW, SH);
   const over = (scr, sec, o) => {
-    closeUp(scr, o, (sec - o.t0) / o.dur, sec, sd);
-    under.fill(K); paint(under, sec, false, false, true);
+    sd.on = o.on; closeUp(scr, o, (sec - o.t0) / o.dur, sec, sd);
+    under.fill(K); paint(under, sec, false, false, true); sd.on = o.on;
     const x0 = SW - INSET.w - 3, y0 = INSET.y;
     scr.rect(x0 - 1, y0 - 1, INSET.w + 2, INSET.h + 2, W);
     for (let y = 0; y < INSET.h; y++) for (let x = 0; x < INSET.w; x++) scr.set(x0 + x, y0 + y, under.px[Math.min(SH - 1, y * 3 + 1) * SW + Math.min(SW - 1, x * 3 + 1)]);

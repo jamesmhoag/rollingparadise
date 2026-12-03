@@ -24,7 +24,9 @@ for (let k = 1; k <= N; k++) {
     if (e.act === 'pass' || (e.act === 'face' && e.c === 'pass')) { add('passes'); if (e.res === 'pass') add('passes.made'); }
     if (e.act === 'shot' && e.s0) add(`angle.${G.ANGLES[G.angleOf(e.s0.y)]}`);
     if (e.act === 'face') { add('faceoffs'); add(`face.${e.res}`); }
+    for (const c of e.changes || []) { add('windows'); add('subs', c.subs.length); add('subMin', c.subs.length * (G.phaseBase(e.ph) + e.c0) / 60); }
   }
+  add('legsEnd', m.legs.flat().reduce((x, v) => x + v, 0) / 22);
   add(`end.${m.end}`); if (m.winner === 0) add('club0'); for (const f of m.formations) forms[f] = (forms[f] || 0) + 1;
   if (k <= 60) mins.push(G.broadcast(m).total / 60);
 }
@@ -39,6 +41,7 @@ console.log(`balls back ${per('backs')} (${per('recycles')} kept in the other ha
 console.log(`fouls ${per('fouls')}; penalties ${per('pens')} (${per('pens.goal')} scored); free kicks at a wall: struck ${per('fk.shot')} (${per('fk.wall')} into the wall, ${per('fk.goal')} goals), crossed ${per('fk.cross')}`);
 console.log(`clearances ${per('clears')} (won ${per('clear.won')}, lost ${per('clear.lost')}, into touch ${per('clear.touch')}, over the end line ${per('clear.long')}); lofted passes ${per('lofts')} (${per('lofts.cut')} cut out)`);
 console.log(`goal kicks ${per('goalkicks')}; goalkeeper holds ${per('holds')}, quick boots ${per('boots')}`);
+console.log(`substitutions ${per('subs')} a match in ${per('windows')} stoppages, on average at minute ${((sum.subMin || 0) / (sum.subs || 1)).toFixed(0)}; legs at the end ${per('legsEnd')} (fresh 1)`);
 console.log(`cards: yellow ${per('card.yellow')}, second yellow ${per('card.second')}, straight red ${per('card.red')}`);
 console.log(`corners ${per('corners')}; faceoffs ${per('faceoffs')} (tackled ${per('face.tackled')}, poked ${per('face.poked')}, dodged ${per('face.dodged')})`);
 console.log(`settled in normal time ${pc('end.reg')}, in extra time ${pc('end.et')}, on penalties ${pc('end.pens')}; the first club wins ${pc('club0')}`);

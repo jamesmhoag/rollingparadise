@@ -72,6 +72,18 @@ export const targetsFrom = (y) => [FAR_TARGETS, SIDE_TARGETS, TARGETS, SIDE_TARG
 export const penOrder = (L = DEFAULT) => [...L.fw, ...L.mf, ...L.df, 0];
 export const PEN_ORDER = penOrder();
 export const PHASES = ['1H', '2H', 'ET1', 'ET2'];
+// GL-1: the bench's places (content/clubs.js BENCH, as roles), how hard each place runs, and who covers a place when the
+// bench has nobody for it (a forward's place by a midfielder, a midfielder's by a forward or a defender, a defender's by a midfielder)
+export const BENCH_ROLES = ['gk', 'df', 'mf', 'mf', 'fw'];
+const TIRE_ROLE = { gk: 0.25, df: 0.85, mf: 1.1, fw: 1 }, NEXT_ROLE = { fw: ['mf'], mf: ['fw', 'df'], df: ['mf'] };
+// Who is in each place after the first n plays: [[squad index for each of the eleven places], …] a side (the bench after
+// the eleven: a substitute takes his man's place). A stoppage's substitutions ride on its restart's play (changes: [{
+// team, subs: [{ slot, off, on }] }], made before it is taken; subSecs: the match seconds they take, at its start).
+export function onField(ev, n = ev.length) {
+  const on = [0, 1].map(() => Array.from({ length: 11 }, (_, i) => i));
+  for (let i = 0; i < Math.min(n, ev.length); i++) for (const c of ev[i].changes || []) for (const g of c.subs) on[c.team][g.slot] = g.on;
+  return on;
+}
 export const phaseLen = (ph) => (ph < 2 ? G().half : G().extra) * 60;
 export const phaseBase = (ph) => [0, G().half, 2 * G().half, 2 * G().half + G().extra][ph] * 60;
 // who attacks the right-hand goal: club 0 in the first half and the first period of extra time
@@ -232,7 +244,10 @@ export function simulate(seed, s = [0, 0], formations = null) {
   const T = G(), rng = new RNG(seed), ev = [], score = [0, 0], stop = [], first = rng.int(2);
   formations ??= drawnFormations(seed);
   const L = lineups({ seed, formations }), cards = [new Map(), new Map()];
-  L.forEach((x) => { x.off = new Set(); });
+  // GL-1: each player's legs (1 fresh) and engine (how slowly he tires, his own, drawn apart from the play), who is in
+  // each place (sq: the squad index; the bench after the eleven) and the subs used
+  const fit = new RNG((seed ^ 0x7a11f00d) >>> 0);
+  L.forEach((x) => { x.off = new Set(); x.sq = x.roles.map((_, i) => i); x.legs = x.roles.map(() => 1); x.engine = Array.from({ length: 11 + BENCH_ROLES.length }, () => 0.8 + fit.next() * 0.4); x.used = new Set(); x.subs = 0; x.windows = 0; });
   // how keen a side is to cross: hardly at all, unless they are behind with time running out
   const crossing = (team) => { const late = (ph >= 1 && clock > phaseLen(ph) * 0.55) || ph >= 2; return score[team] < score[1 - team] && late ? T.crossLate : T.crossTaste; };
   const nearOf = (side, bx, by, attacking, pt, out = []) => nearest(bx, by, attacking, pt, out, L[side], L[1 - side]);
@@ -244,7 +259,16 @@ export function simulate(seed, s = [0, 0], formations = null) {
   const nearY = (ids, team, y) => { const on = ids.filter((i) => !L[team].off.has(i)), pool = on.length ? on : [...L[team].df, ...L[team].mf, ...L[team].fw].filter((i) => !L[team].off.has(i)); return pool.reduce((a, i) => (Math.abs(L[team].home[i][1] - y) < Math.abs(L[team].home[a][1] - y) ? i : a)); };
   // poss: where and when the side on the ball won it (a shot soon after winning it in their own half is a fast break)
   let ph = 0, clock = 0, st = null, restart = null, reg = null, poss = { team: -1, x: 50, at: 0 };
+  // tiring: everyone on the pitch a little each match second, the two in a faceoff a little more
+  const tire = (dt, act) => {
+    if (ph > 3) return;
+    for (const X of L) X.roles.forEach((r, i) => { if (!X.off.has(i)) X.legs[i] = Math.max(0.05, X.legs[i] - (dt * T.tireRate * TIRE_ROLE[r]) / X.engine[X.sq[i]]); });
+    if (act === 'face' && st && st.mk >= 0) { const c = L[st.team], d = L[1 - st.team]; c.legs[st.who] = Math.max(0.05, c.legs[st.who] - T.tireWork); d.legs[st.mk] = Math.max(0.05, d.legs[st.mk] - T.tireWork); }
+  };
+  let changes = null; // (substitutions made at this stoppage: carried by the restart's own play, GL-1)
   const push = (act, dt, s1, o = {}) => {
+    if (changes) { o = { ...o, changes, subSecs: T.subSecs * changes.length }; dt += o.subSecs; changes = null; }
+    tire(dt, act);
     const e = { ph, c0: clock, c1: clock + dt, rest: 0, act, s0: st && { ...st }, s1: s1 && { ...s1 }, ...o };
     clock += dt; if (s1) { if (s1.team !== poss.team) poss = { team: s1.team, x: s1.x, at: clock }; st = { ...s1 }; } e.score = score.slice(); ev.push(e); return e;
   };
@@ -284,7 +308,7 @@ export function simulate(seed, s = [0, 0], formations = null) {
       if (rng.chance(T.blockCorner)) restart = { kind: 'corner', team, y }; else loose(team, x - 3, y, T.looseDef, 'block');
       return;
     }
-    if (rng.chance(o.wall ? T.fkMiss : clamp(missChance(d, o.header, y) + (o.snap || finish === 'redirect' ? T.snapMiss : 0) + (finish === 'bicycle' ? 0.2 : 0), 0, 0.92) * (o.open ? 0.5 : 1))) { // (hit at once, it is less often on target)
+    if (rng.chance(o.wall ? T.fkMiss : clamp(missChance(d, o.header, y) + T.tiredMiss * (1 - L[team].legs[who]) + (o.snap || finish === 'redirect' ? T.snapMiss : 0) + (finish === 'bicycle' ? 0.2 : 0), 0, 0.92) * (o.open ? 0.5 : 1))) { // (hit at once, it is less often on target)
       e.res = 'miss'; e.target = rng.chance(0.5) ? 'wide' : 'over';
       const p = push('shot', fly() + T.restShot, null, e); p.rest = T.restShot; restart = { kind: 'goalkick', team: def }; return;
     }
@@ -389,7 +413,7 @@ export function simulate(seed, s = [0, 0], formations = null) {
     const booked = cards[def].get(mk) === 1;
     let c = rng.weighted(Object.keys(taste), (m) => taste[m]), m = rng.weighted(MARK, markTaste(taste, booked));
     if (c === 'back') return back(behind, { m });
-    const lean = T.markRead + (T.edge * (s[def] - s[team])) / 2;
+    const lean = T.markRead + (T.edge * (s[def] - s[team])) / 2 + T.tiredEdge * (L[def].legs[mk] - L[team].legs[who]); // (fresher legs read it better)
     if (lean > 0 && rng.chance(lean) && !(booked && COUNTER[c] === 'tackle')) m = COUNTER[c];
     else if (lean < 0 && rng.chance(-lean)) c = rng.pick(CARRY.filter((k) => BEATS[m] !== k && taste[k] > 0));
     const o = { c, m, res: '' }, dt = span(2, 3.5);
@@ -461,8 +485,28 @@ export function simulate(seed, s = [0, 0], formations = null) {
     e.rest = rest;
     if (res === 'goal') restart = { kind: 'kickoff', team: def }; else if (res === 'miss') restart = { kind: 'goalkick', team: def }; else if (caught) keeperBall(def); else restart = { kind: 'corner', team, y: 0.5 };
   }
+  // GL-1 substitutions, at a stoppage in the second half or extra time (never for a penalty): each side brings off its
+  // players tired past subLegs (and with them any nearly as tired), the most tired first, for bench players of their place (or the next place up or back),
+  // up to its subs and its stoppages to make them in
+  const subsAt = () => {
+    for (const t of [0, 1]) {
+      const X = L[t], et = ph >= 2 ? 1 : 0; if (X.subs >= T.subs + et || X.windows >= T.subWindows + et) continue;
+      const fresh = X.roles.map((_, i) => i).filter((i) => i > 0 && !X.off.has(i)), worst = Math.min(...fresh.map((i) => X.legs[i])); if (!(worst < T.subLegs)) continue;
+      const tired = fresh.filter((i) => X.legs[i] < T.subLegs + 0.06).sort((a, b) => X.legs[a] - X.legs[b]), go = []; // (with one to come off, those nearly as tired go too)
+      for (const i of tired) {
+        if (X.subs + go.length >= T.subs + et) break;
+        const pick = (role) => BENCH_ROLES.findIndex((r, j) => r === role && !X.used.has(11 + j) && !go.some((g) => g.on === 11 + j));
+        const j = [X.roles[i], ...(NEXT_ROLE[X.roles[i]] || [])].map(pick).find((k) => k >= 0); if (j == null) continue;
+        go.push({ slot: i, off: X.sq[i], on: 11 + j });
+      }
+      if (!go.length) continue;
+      X.windows++; (changes ||= []).push({ team: t, subs: go });
+      for (const g of go) { X.used.add(g.on); X.sq[g.slot] = g.on; X.legs[g.slot] = 1; X.subs++; cards[t].delete(g.slot); } // (the man on has no booking)
+    }
+  };
   function step() {
     if (restart) {
+      if (ph >= 1 && ph < 4 && restart.kind !== 'pen') subsAt();
       const r = restart; restart = null;
       if (r.kind === 'kickoff') return kickoff(r.team);
       // Every restart has a taker who goes to the ball first (set: the match seconds that takes, as everyone gets where
@@ -509,7 +553,9 @@ export function simulate(seed, s = [0, 0], formations = null) {
   }
   for (ph = 0; ph < 4; ph++) {
     if (ph === 2) { reg = score.slice(); if (score[0] !== score[1]) break; }
-    clock = 0; restart = null; stop[ph] = rng.range(T.stopMin, T.stopMax); kickoff(ph % 2 === 0 ? first : 1 - first);
+    clock = 0; restart = null; stop[ph] = rng.range(T.stopMin, T.stopMax);
+    if (ph > 0) for (const X of L) X.legs = X.legs.map((v) => Math.min(1, v + (ph === 2 ? T.tireRest : ph === 1 ? T.tireRest : 0))); // (a breather at half time and before extra time)
+    kickoff(ph % 2 === 0 ? first : 1 - first);
     while (clock < phaseLen(ph) + stop[ph] * 60) step();
     push('whistle', 0, null);
   }
@@ -528,7 +574,7 @@ export function simulate(seed, s = [0, 0], formations = null) {
     }
   }
   const winner = score[0] !== score[1] ? (score[0] > score[1] ? 0 : 1) : pens[0] > pens[1] ? 0 : 1;
-  return { seed, s, ev, score, reg, pens, kicks, winner, end, stop, first, kfirst, formations, off: L.map((x) => [...x.off]) };
+  return { seed, s, ev, score, reg, pens, kicks, winner, end, stop, first, kfirst, formations, off: L.map((x) => [...x.off]), legs: L.map((x) => x.legs.slice()) };
 }
 
 // The match's numbers so far (the first n plays): each side's goals, shots, on target, saves, passes (and found their
@@ -583,6 +629,11 @@ export const globChances = (s, seed = 1, N = 240) => sampleChances(simulate, glo
 const CARD_CALL = { yellow: 'tv.gl.call.yellow', second: 'tv.gl.call.second', red: 'tv.gl.call.red' };
 const BLOCK_CALL = { header: 'tv.gl.call.block.header', body: 'tv.gl.call.block.body', foot: 'tv.gl.call.block.foot' };
 const WON = { reg: 'tv.gl.won.reg', et: 'tv.gl.won.et', pens: 'tv.gl.won.pens' }, PEN_CALL = { goal: 'tv.gl.call.pen.goal', saved: 'tv.gl.call.pen.saved', miss: 'tv.gl.call.pen.miss' };
+// the walk-out (GB-38) and the introductions (GB-39): out of the tunnel close up, out to a line at halfway, each club's
+// anthem under the league's flag (the visitors' first), then each side's formation and its players one by one, the
+// visitors first, forwards back to the goalkeeper
+export const TUNNEL_SECS = 5, LINEUP_SECS = 4, ANTHEM_SECS = 5, FORMATION_SECS = 3, PLAYER_SECS = 1.4;
+export const introOrder = (L) => [...L.fw, ...L.mf, ...L.df, 0];
 export const PRE_SECS = 8, WALK_SECS = 6, KICKOFF_SECS = 3.2, DESK_SECS = 2.4, NET_SECS = 2, REACT_SECS = 1.6;
 // Which post a shot goes for (0: the shooter's left, 1: their right): from an angle, a post shot is the near post and a
 // corner shot the far corner; the far post and far corner are the far side's; from the centre, either (flip).
@@ -658,7 +709,7 @@ function replaysOver(B, owed, m, sideOf, pace) {
     const by = { save: { close: 'save', team: 1 - src.team, who: 0, side: sideOf[o.n] ?? 0, call: { key: 'tv.gl.call.saveAgain', team: 1 - src.team, who: 0 } },
       block: { close: 'blocked', team: src.team, who: src.by ?? 4, call: null },
       foul: { close: 'foul', team: src.team, who: src.by, onTeam: src.s0.team, on: src.s0.who, m: src.m, call: { key: 'tv.gl.call.foulAgain', team: src.team, who: src.by } } }[o.kind];
-    out.push({ kind: o.kind, t0: a, t1: z, e: src, scene: 'close', replay: true, hype: 0.55, cheer: -1, ...by }); free = z; return true;
+    out.push({ kind: o.kind, t0: a, t1: z, e: src, scene: 'close', replay: true, hype: 0.55, cheer: -1, on: B.find((b) => b.e === src)?.on, ...by }); free = z; return true;
   };
   for (const o of owed) {
     const src = m.ev[o.n]; let si = -1; B.forEach((b, i) => { if (b.e === src) si = i; }); if (si < 0) continue;
@@ -679,10 +730,10 @@ function replaysOver(B, owed, m, sideOf, pace) {
 
 export function broadcast(m) {
   const T = G(), rng = new RNG((m.seed ^ 0x27d4eb2f) >>> 0), beats = [], pace = T.pace || 1;
-  let t = 0, score = [0, 0], call = null, ph = 0, clock = 0, pens = [[], []], off = [[], []];
+  let t = 0, score = [0, 0], call = null, ph = 0, clock = 0, pens = [[], []], off = [[], []], on = onField([]);
   const add = (kind, dur, o = {}) => {
     const b = { kind, t, dur, scene: 'pitch', ph, clock: [clock, clock], call, hype: 0.25, cheer: -1, ref: 'run', ...o };
-    b.score = score.slice(); b.pens = pens.map((p) => p.slice()); b.off = off; beats.push(b); t += dur; call = b.call; return b;
+    b.score = score.slice(); b.pens = pens.map((p) => p.slice()); b.off = off; b.on = on; beats.push(b); t += dur; call = b.call; return b; // (on: who is in each place, GL-1)
   };
   const { cast, adBreak } = crew(rng, add);
   // a play on the pitch: dur on screen from its match seconds; the clock runs through it
@@ -697,7 +748,15 @@ export function broadcast(m) {
   };
   adBreak();
   add('pre', PRE_SECS, { scene: 'pre', call: { key: 'tv.gl.call.shortly' } });
-  add('walk', WALK_SECS, { scene: 'walk', hype: 0.6 });
+  add('tunnel', TUNNEL_SECS, { scene: 'close', close: 'tunnel', hype: 0.6, call: { key: 'tv.gl.call.walkout' } });
+  add('lineup', LINEUP_SECS, { scene: 'walk', line: true, hype: 0.5 });
+  for (const team of [1, 0]) add('anthem', ANTHEM_SECS, { scene: 'close', close: 'anthem', team, hype: 0.3, call: { key: 'tv.gl.call.anthem', team } });
+  const LU = lineups(m);
+  for (const team of [1, 0]) {
+    add('formation', FORMATION_SECS, { scene: 'intro', team, call: { key: 'tv.gl.call.lineupOf', team } });
+    for (const who of introOrder(LU[team])) add('player', PLAYER_SECS, { scene: 'intro', team, who });
+  }
+  add('walk', WALK_SECS, { scene: 'walk', hype: 0.6, call: null });
   let last = null, prevAct = null; const called = [], sideOf = {}, owed = []; // (sideOf: each save's post side, for its replay; owed: the replays to show)
   for (const [n, e] of m.ev.entries()) {
     if (e.act === 'pen') break;
@@ -713,7 +772,15 @@ export function broadcast(m) {
       if (ph === 0) stats('ht', n);
       continue;
     }
-    const s0 = e.s0, s1 = e.s1 || s0, dt = e.c1 - e.c0;
+    // GL-1: a stoppage's substitutions first, each side's: the board held up by the touchline, the numbers off and on;
+    // then on the stadium camera as they swap
+    for (const c of e.changes || []) {
+      const g0 = c.subs[0], at = last ? [last[2], last[3]] : [50, 0.5], secs = (e.subSecs || 0) / e.changes.length;
+      play(e, 'sub', secs * 0.6, { scene: 'close', close: 'sub', team: c.team, subs: c.subs, hype: 0.3, cheer: -1, call: { key: c.subs.length > 1 ? 'tv.gl.call.subs' : 'tv.gl.call.sub', team: c.team, off: g0.off, on: g0.on, n: c.subs.length - 1 } });
+      play(e, 'subRun', secs * 0.4, { team: c.team, subs: c.subs, ball: [at[0], at[1], at[0], at[1], 0], ref: 'point', hype: 0.25 });
+      on = on.map((x, k) => (k === c.team ? x.map((sq, i) => c.subs.find((g) => g.slot === i)?.on ?? sq) : x));
+    }
+    const s0 = e.s0, s1 = e.s1 || s0, dt = e.c1 - e.c0 - (e.subSecs || 0);
     // the setup: the ball brought to its spot (rolled, easing to a stop; the goalkeeper's carried in his hands), the taker
     // to it, everyone where the restart puts them
     const setK = e.set > 0 ? SET_OF[e.act] : null;

@@ -54,12 +54,13 @@ Each plays their own range of the pitch, moving up with possession and back with
 | GP-3 | Midfielders and forwards can shoot; defenders can, rarely; the goalkeeper never does (but in a shootout, GR-24). | Auto |
 | GP-6 | **Formations**: every club has its own (`js/content/clubs.js`), one of the eight, and plays it every match; every formation has at least one club. The squad fills it in order: the goalkeeper, the defenders left to right, the midfielders, the forwards. Full backs and wide midfielders stand a step up, a lone central midfielder a step back, a centre forward ahead of his wingers. Kick-offs, goal kicks, rolls, the offside line and the shootout's order all follow the side's own formation. The formations are kept with the match, so it plays again the same. (A match with no clubs named, in a test or the report, draws each side's from its seed.) | Auto · Report · Lab |
 | GP-7 | **Nobody moves as one**: within a unit every player follows the ball up the field and across it by their own measure, pushes on with it or drops off without it by their own, reacts to each play a moment late by their own (up to about half a second) and wanders a little round their place. A line bends and straightens as the ball moves; no two players start, turn or stop together. The man on the ball, his marker and whoever the ball is going to are on time. | Auto · Lab |
+| GL-1 | **Legs, and the bench**: every player tires as the match goes on (fresh is 1): a little each match second by his own engine (a midfielder a little faster, a defender slower, the goalkeeper hardly), and more each time he is in a faceoff, with the ball or marking it; half time and the break before extra time give a little back. Fresher legs win more faceoffs (the gap between the marker's legs and the carrier's leans the read) and a tired shooter misses more. Each club has **a bench of five** (a goalkeeper, a defender, two midfielders, a forward). At a stoppage in the second half or extra time (never for a penalty) a side brings off the players tired past *Subs: off when legs below* (and any nearly as tired with them) for bench players of their place, or the next place up or back; up to five changes in three stoppages, one more of each in extra time. The board goes up by the touchline (the number off, the number on), one walks off, one jogs on, *Sub: Name off, Name on*; from then on the substitute is in his man's place, his name in the calls and his own numbers in the stats (minutes from when he came on). | Auto · Report · Lab |
 
 ### The clubs
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| GC-1 | A league of clubs (`js/content/clubs.js`), each with a name, a kit (in the six tones: light or dark shirt, a pattern), a squad of 11 with names, numbers and positions, and a record (played, won, lost, goals for and against) and form. | Auto |
+| GC-1 | A league of clubs (`js/content/clubs.js`), each with a name, a kit (in the six tones: light or dark shirt, a pattern), a squad of 11 with names, numbers and their places in the club's formation, and a bench of five (GL-1), a record (played, won, lost, goals for and against, home and road) and form. The record before the House kept count is a season the league really played (GB-39): every club twice, home and away, each match played out from its seed. | Auto |
 | GC-2 | Every player is one of the twelve animals (owl, hog, fox, ant, yak, emu, olm, eel, cod, bat, asp, fly); a squad mixes them. | Auto |
 | GC-3 | A match puts up two different clubs. A settled match adds to both records, kept in this browser across runs; the record before the match is shown as it stood when the bet went on. | Auto |
 | GC-4 | The league: whenever a Globall match settles, and on every new floor, the other clubs play too, so records drift apart. Each of those is a match played out in full from a seed, with its own score: never a result drawn. | Auto |
@@ -210,7 +211,9 @@ Five angles across the pitch decide what a shot can aim at:
 | ID | Requirement | Check |
 | --- | --- | --- |
 | GB-9 | Before a bet, the set shows the studio show, round and round, as Packing's: goals from other matches around the league, and with each match's goals one of its bookings, free kicks at a wall or corners (marked Highlights, Replay), the announcers at the studio desk, a commercial break. A bet cuts to the match, which opens on its commercials. | Auto (order) · Lab · Game |
-| GB-10 | **Pre-match**: a commercial break; the two clubs introduced with their records and form; the teams walking out; lined up for the kick-off. | Auto (order) · Lab |
+| GB-10 | **Pre-match**: a commercial break; the two clubs introduced with their records and form; the walk-out and the anthems (GB-38); each side introduced (GB-39); the teams out to their places for the kick-off. | Auto (order) · Lab |
+| GB-38 | **The walk-out and the anthems**: out of the tunnel close up, side on, the camera walking with them: the two sides in two lines of small animal athletes (the visitors beyond), the referee leading, the tunnel's lamps going by overhead and the light of the pitch at its mouth coming up to meet them (*Out they come*). Then on the stadium camera out to a line by halfway, the home side on the left. Then each club's anthem, the visitors' first (*The anthem: Club*): its eleven in a line square to the camera, the camera going slowly along them, and behind them, over the crowd, **the league's flag** on its pole. The flag has no words on it, only its emblem: a dark green sun half risen over its foot and the casino's palm (the title sign's own palm, `assets/title/palm-back.svg`, `tools/flag-palm.mjs`) in white rising up through it, on a tint green field. It flies in the wind as cloth: folds travel along it, deeper toward the free end, and the emblem moves with them, lit where the cloth turns up to the light, in shade in the troughs; the wind rises and falls on its own slow noise (two waves, each with its own drifting strength, speed and phase; slack, the cloth sags toward the pole; in a gust it streams out), so it never repeats. | Auto · Lab |
+| GB-39 | **The introductions**: the visitors first, then the home side. A side's formation on a pitch drawn from above (the club, its formation, each man's number in his place, filled in from the goalkeeper up), *Club line up*; then each of its eleven in turn, **forwards back to the goalkeeper**: the player stood in his kit, his number big, his name and his place, and **this season** (the season before the House kept count and every match since, as it stood at kick-off): appearances (as a substitute), minutes, then what his place is judged by, a forward's goals, assists, shots (on target) and penalties scored of taken; a midfielder's goals, assists, key passes and tackles won; a defender's defences (tackles won, passes cut out, shots blocked and clearances), tackles won, blocks and penalties given away; a goalkeeper's saves, clean sheets, goals conceded and penalties saved; and yellow and red cards. Every number is counted off the matches as they were played (`sport/stats.js`): a club's goals are its players' goals. | Auto · Lab |
 | GB-11 | **The referee** follows play and signals: kick-off whistle, goal kicks and corners pointed, the half and full-time whistles. | Lab |
 | GB-12 | **The announcers** (two, any of the twelve animals, drawn each match) at the desk after each goal and at half time. | Auto (cast) · Lab |
 | GB-13 | **The crowd** in the stands rises on chances, goals and saves. | Lab |
@@ -316,6 +319,13 @@ Five angles across the pitch decide what a shot can aim at:
     lengthens a stoppage; a "lull" is any spell of the ball moving between the boxes without a moment, about a second
     and a quarter of screen time or more. With the defaults, per match about 7 saves of 8, every booking and about 1.5
     other fouls are shown again, some 12 replays in all.
+36. **"Little animal people"** is read as the athletes drawn smaller (about two thirds of a close-up's size) in the
+    tunnel; the anthems are each club's, under one flag: the league's (the House's palm and sun), since no club has a flag.
+37. **The bench** is five a club, the same places for all (a goalkeeper, a defender, two midfielders, a forward). The
+    goalkeepers never tire enough to come off, so the bench goalkeeper does not play; say if keepers should be changed.
+38. **"Stats accurate to that season"**: the House had no season of player numbers to show, so the season before it
+    kept count is now played for real (22 matches a club, `tools/season0.mjs`): the clubs' records changed with it
+    (Paradise Rollers and Felt High Rollers 17-5 at the top, Alley Pips 5-17 at the foot).
 
 ## As built: the numbers the report shows
 
@@ -331,3 +341,8 @@ restart is set up first, so fewer plays fit in a match than before (440 faceoffs
 settled in normal time, 16% in extra time, 14% on penalties. A match runs about 17.7 minutes on screen with its breaks
 (the numbers at the breaks, the goals again after them). On the stadium camera, movement is over a sprint about 1% of
 the time, and never faster than a slide.
+
+With legs and the bench (GL-1), 120 matches: 7.5 substitutions a match (both sides) in 3.4 stoppages, on average at the
+77th minute, mostly midfielders and forwards; legs at the end average 0.73. Goals stay about 2.4 a match in normal time
+(29 shots), and the walk-out, the anthems and the introductions put about 50 seconds on the screen before the kick-off
+(a match about 19 minutes on screen with its breaks).
