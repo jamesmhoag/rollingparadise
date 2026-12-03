@@ -30,7 +30,7 @@ const BOTH = { on: 'both' };
 
 // ---------- the match's people ----------
 // who: { teams: [two team indexes, the second at home], records, forms }. The home side changes tone if both wear the same.
-function people(who) { const sd = sides({ clubs: who.teams, records: who.records, forms: who.forms }, HOOPS); sd.ix = who.teams; sd.bare = sd.look.map((l) => ({ ...l, bare: true, sleeve: l.skin })); return sd; } // (a singlet: the arms and shoulders bare)
+export function people(who) { const sd = sides({ clubs: who.teams, records: who.records, forms: who.forms }, HOOPS); sd.ix = who.teams; sd.bare = sd.look.map((l) => ({ ...l, bare: true, sleeve: l.skin })); return sd; } // (a singlet: the arms and shoulders bare)
 const man = (sd, team, id) => DH.playerOf(sd.ix[team], id);
 // (a player as drawn: their side's colours on their own body)
 const kitOf = (sd, tm, id) => { const p = man(sd, tm, id); return { side: tm, id, look: sd.bare[tm], pat: sd.pat[tm], accent: sd.accent[tm], animal: p.animal, ft: p.ft, B: bodyOf(p) }; };
@@ -126,8 +126,13 @@ export function arcOf(a, b, top) {
   const D = b[2] - a[2], A = Math.max(top - a[2], D + 0.3, 0.3), B2 = 2 * (A + Math.sqrt(Math.max(0, A * (A - D))));
   return (v) => [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, a[2] + B2 * v + (D - B2) * v * v];
 }
-// where a miss comes off: up and out over the front of the rim (the rebound starts from here)
-export const offRim = (r) => [r[0] + (r[0] > CX ? -1.6 : 1.6), r[1], 11.4];
+// the rebound a missed shot's event leads to (its landing: where the sim sent the carom), so the shot comes off the rim
+// the way the rebound then goes, with no jump at the cut
+const CAROM = new WeakMap();
+function caroms(bc) { let shot = null; for (const b of bc.beats) { const e = b.e; if (!e) continue; if (e.act === 'shot' || e.act === 'ft') shot = e; else if (e.act === 'reb' && shot && !e.bat && e.land) { CAROM.set(shot, e.land); shot = null; } } }
+// where a miss comes off: up off the side of the rim it caroms toward (the rebound starts from here). land: where the sim
+// sent it (BP-4: off the front, short; off the back, long or across to the weak side), else out over the front
+export const offRim = (r, land = null) => { const d = land ? [land[0] - r[0], land[1] - r[1]] : [r[0] > CX ? -1 : 1, 0], n = Math.hypot(d[0], d[1]) || 1; return [r[0] + (d[0] / n) * 1.6, r[1] + (d[1] / n) * 1.6, 11.4]; };
 // A shot's flight from the hand (from) to the basket (rim: [x, y, 10]): made, down into the middle of the ring; missed, onto
 // the front or the back of it. DB-33 off the glass (bank): to the top corner of the square nearest the shooter, then down
 // into the ring. → { fly: v → [x, y, h], end, glass }
@@ -173,7 +178,7 @@ function verbs(b, k, sec, at, G) {
   const skipped = (a, b2, v) => { const fl = [...mid(a, b2, 0.62), 0.42]; return v < 0.62 ? flown(a, fl, v / 0.62, 0) : flown(fl, b2, (v - 0.62) / 0.38, 0.3); };
   // made: down through the net (net: how far through); missed: off the rim, up and out over the front of it
   const rimOf = (tm) => { const r = DH.hoopOf(tm, q); return [r[0], r[1], 10]; }, through = (r, v) => { net = clamp(v, 0, 1); return [r[0], r[1], lerp(10.15, 1.2, clamp(v, 0, 1))]; };
-  const offOf = (from, r, v) => flown(from, offRim(r), clamp(v, 0, 1), 0.7);
+  const offOf = (from, r, v) => flown(from, offRim(r, e && CAROM.get(e)), clamp(v, 0, 1), 0.7);
   // a defender gone to a shooter: up against them as the shot goes up, and back to their own spot after
   const upTo = (i, sh, rim, d) => { const w = clamp(u * 2.4, 0, 1) * clamp((1 - u) / 0.15, 0, 1), to = toward(at(off, sh), rim, d); return mid(at(def, i), to, w * w * (3 - 2 * w)); };
   if (e.act === 'adv') { set(off, e.who, { mv: e.brk ? 'push' : 'dribble' }); ball = has(off, e.who); if (e.mk >= 0 && gap(at(off, e.who), at(def, e.mk)) < 9) set(def, e.mk, { mv: pace(def, e.mk) > 1 ? 'retreat' : 'guard', face: at(off, e.who) }); }
@@ -263,7 +268,7 @@ function verbs(b, k, sec, at, G) {
     // (FT-2 the further from the rim it is gathered, the lower: a long one off the rim met at the chest, a tight one up high)
     const rim = rimOf(off), got = mid(start(e.team, e.slot), end(e.team, e.slot), 0.55), high = clamp(1 - (Math.hypot(got[0] - rim[0], got[1] - rim[1]) - 5) / 9, 0.2, 1);
     set(e.team, e.slot, { mv: 'rebound', u: k, face: rim, high });
-    ball = k < 0.55 ? flown(offRim(rim), G(e.team, e.slot, 'rebound', { u: 0.55, high }, got, rim), k / 0.55, 1.4) : has(e.team, e.slot);
+    ball = k < 0.55 ? flown(offRim(rim, e.land), G(e.team, e.slot, 'rebound', { u: 0.55, high }, got, rim), k / 0.55, 1.4) : has(e.team, e.slot);
   } else if (e.act === 'loose') {
     const from = at(off, Math.max(0, e.c)), spot = e.at, to = e.oob ? [spot[0], spot[1] < CZ ? -4 : DH.WID + 4] : end(e.team, e.slot);
     if (!e.oob && k > 0.5) set(e.team, e.slot, { mv: 'reach', face: spot });
@@ -326,7 +331,7 @@ const BLEND = 0.22; // (seconds a move takes to come out of the one before it)
 const SUIT = (name, num, ft) => bodyOf({ name, num, ft, pos: 'SF' }, true);
 // a scene: everyone to draw ({ p, h, kt, pose or sk, up }) and the ball. o.bench: a side gathered at its bench; o.prev:
 // the beat before (each player's move comes out of the one they were in); o.only: only whoever has the ball
-function scene(b, k, sec, sd, cast, o = {}) {
+export function scene(b, k, sec, sd, cast, o = {}) {
   const A = [], live = !!b.p0 && !o.empty, kit = (tm, id) => kitOf(sd, tm, id);
   const put = (x, y, h, name, kt, up, mo) => A.push(actor(kt, name, { sec, n: A.length, ...mo }, [x, y], heading([x + h[0], y + h[1]], [x, y]), up));
   const change = b.kind === 'sub' && b.e ? b.e : null, huddle = (tm) => !change && o.bench != null;
@@ -479,6 +484,7 @@ const LEAD_CAMS = ['player', 'baseline', 'floor']; // (the ones that can show th
 // The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
 // replay: a clip in the studio show (marked Replay, and seen from the close cameras).
 export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } = {}) { // (cams: the replay's cameras)
+  caroms(bc);
   const sd = people(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'] }, calls = callTimes(bc), B = bc.beats, cards = who.cards || hoopsCards(who.teams || [0, 1]);
   const ixOf = new Map(B.map((b, n) => [b, n])), byEv = new Map(); B.forEach((b, n) => { if (b.e && b.i != null && b.kind === b.e.act) byEv.set(b.i, n); });
   // where the ball is at a moment (for the camera, which eases after it)
