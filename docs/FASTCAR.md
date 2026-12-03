@@ -27,18 +27,24 @@ car through that corner's share of the 100 in proportion.
 
 Five tracks, raced in turn: the Book's FastCar event is at the circuit's next track (the round kept with the drivers'
 records, so it carries on run to run; a race settled moves it on). Every one is 100 increments a lap, 5 or 7 lanes wide,
-opens with a straight from the line and closes with one at least 12 long for the grid, and has its pit lane (5
-increments) beside a full-width straight on the left. In the drawing two of its straights are stretched a little so
-the loop closes. Each has its own scenery (the main grandstand on the line, stands on the outside of its big corners,
-boards, a bridge) and its own static cameras, placed by a search for spots that see and frame their stretch.
+opens with a straight of at least 10 from the line and closes with one of at least 18 for the grid, and has its pit
+lane beside a full-width straight on the left. **Drawn big**: an increment is 1.8 world units along the road (a car is
+about one, the road's seven lanes 3.85 across), so a lap is a real circuit round the place, its corners wide sweeps
+and its straights long, and the cars cover ground quickly. In the drawing two of its straights are stretched a
+little so the loop closes (each corner's angle chosen with them so it closes with little stretch and no part of the
+road comes near another). Each has its own scenery (the main grandstand on the line, stands on the outside of its big
+corners, boards at the ends of its straights, a bridge over its longest other straight) and its own cameras: the
+line's, a locked camera on each of seven stretches round the lap (alternately low by the track and high), towers at
+its two sharpest corners, the grandstand's and the gantry, all placed by a search for spots that see and frame their
+stretch.
 
-| Track | Shape | Character |
+| Track | Shape | Corners |
 | --- | --- | --- |
-| **Paradise** | road course, clockwise, mostly right-handers ("feel the excitement of right hand turns") | below |
-| **Sunset** | beachfront tri-oval, the city across the bay: Turns 1–2 and 3–4 long sweeping rights (20 and 19 long, 160° and 140°), a 60° dogleg on the front | full width all the way round: drafting, many lead changes |
-| **Neon** | street circuit: six square corners round the blocks (five right, one left) | narrow (5 lanes) but the start and the Harbour Front: more crashes |
-| **Lakeside** | anticlockwise: left-handers, a chicane (right-left), the esses | the left side is the inside; the pit lane in the infield |
-| **Canyon** | long straights (the Canyon 28): a flat-out kink, a 150° hairpin, a 180° sweeper back | stop-start: hairpin and sweeper |
+| **Paradise** | road course round the resort, clockwise, mostly right-handers ("feel the excitement of right hand turns"): Turn 1, the kink, the Esses (right-left), the Neck into the hairpin, Turn 4, the back straight, the Carousel | 7 |
+| **Sunset** | beachfront tri-oval, the city across the bay: Turns 1–2 and 3–4 long sweeping rights (18 and 17 long, 157° and 120°), a kink left on the boardwalk run and the dogleg home; full width all the way round | 4 |
+| **Neon** | street circuit, square corners round the blocks: eight of them (six right, two left), the Avenue, the Block, Harbour Drive, the Alley, the Jog, Cross Street; narrow (5 lanes) but the start and the harbour front | 8 |
+| **Lakeside** | anticlockwise round the lake: Turn 1, the chicane (right-left), the Shore, Turn 2, the back straight, Turn 3, the Drop, the Esses (right-left-right), Turn 4 | 9 |
+| **Canyon** | back and forth down the canyon's levels: Turn 1 and Turn 2 down to the Canyon straight, the hairpin, the Gulch, the long Sweeper, the Ledge, Turns 4 and 5 up onto the home straight | 6 |
 
 ### Paradise
 
@@ -46,24 +52,26 @@ Mostly right-handers, run clockwise ("feel the excitement of right hand turns"):
 
 | From → to | Section | Kind | Width | Lane lengths, inside → outside |
 | --- | --- | --- | --- | --- |
-| 0 → 12 | Front straight (start/finish line at 0, main grandstand) | straight | 7 | 12 |
-| 12 → 19 | Turn 1 | hard right | 7 | 3 4 5 7 8 9 10 |
-| 19 → 25 | The chute | straight | 7 | 6 |
-| 25 → 33 | Turn 2 sweeper | soft left, narrowing | 5 | 6 7 8 9 10 |
-| 33 → 41 | The Neck | straight | 5 | 8 |
-| 41 → 47 | Turn 3 hairpin | hard right | 5 | 3 4 6 7 8 |
-| 47 → 67 | Back straight (pit lane alongside, 55 → 60) | straight | 7 | 20 |
-| 67 → 74 | Turn 4 | hard left, narrowing | 5 | 3 5 7 8 10 |
-| 74 → 78 | Short straight | straight | 5 | 4 |
-| 78 → 88 | The Carousel | soft right, long | 7 | 8 9 9 10 11 11 12 |
-| 88 → 100 | Front straight | straight | 7 | 12 |
+| 0 → 10 | Front straight (start/finish line at 0, main grandstand) | straight | 7 | 10 |
+| 10 → 17 | Turn 1 | hard right, 120° | 7 | 3 4 5 7 8 9 10 |
+| 17 → 21 | The Chute | straight | 7 | 4 |
+| 21 → 27 | The Kink | soft left, narrowing | 5 | 5 5 6 7 7 |
+| 27 → 32 | The Esses | soft right | 5 | 4 4 5 6 6 |
+| 32 → 37 | The Esses out | soft left | 5 | 4 4 5 6 6 |
+| 37 → 41 | The Neck | straight | 5 | 4 |
+| 41 → 47 | The Hairpin | hard right, 146° | 5 | 3 5 6 8 9 |
+| 47 → 50 | Poolside | straight | 5 | 3 |
+| 50 → 55 | Turn 4 | hard left | 5 | 3 4 5 7 8 |
+| 55 → 72 | Back straight (the pit lane alongside) | straight | 7 | 17 |
+| 72 → 82 | The Carousel | soft right, 151° | 7 | 8 9 9 10 11 11 12 |
+| 82 → 100 | Home straight | straight | 7 | 18 |
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| FT-1 | The sections add up to 100 increments; every corner's middle lane is its share of the lap. **The first corner is far enough past the line** that nobody is braking for it there: the straight after the line at least 10 increments long on every track (Paradise 12, the rest 10), lengthened where it was short by taking a little from other straights (and at Sunset and Lakeside from a long sweeper, made a little tighter), the track drawn closed again round them (its scenery and cameras where they stood). The pit lane sits on its straight a little nearer the start of it than the end. | Auto |
+| FT-1 | The sections add up to 100 increments; every corner's middle lane is its share of the lap. **The first corner is far enough past the line** that nobody is braking for it there: the straight after the line at least 10 increments long on every track. The pit lane sits on its straight a little nearer the start of it than the end. | Auto |
 | FT-2 | Corners are shorter on the inside: a hard corner at full width runs 3 on the inside lane to 10 on the outside; a soft corner closer together; a narrow section has fewer lanes and so a shorter outside. | Auto |
-| FT-3 | Straights, hard and soft corners, both directions, and narrowings: a third of the lap at 5 lanes (Turn 2 through the hairpin, and Turn 4 with the short straight), lanes 6–7 closed. | Auto · Lab |
-| FT-4 | The pit lane runs beside a full-width straight on every track (the back straight at Paradise), long enough for its eight boxes with room between them (9.2 increments), with a road in and a road out 2.5 increments long. | Auto |
+| FT-3 | Straights, hard and soft corners, both directions, and narrowings: a third of the lap at 5 lanes (at Paradise the Kink through Turn 4), lanes 6–7 closed. | Auto · Lab |
+| FT-4 | The pit lane runs beside a full-width straight on every track (the back straight at Paradise), long enough for its eight boxes with room between them (9.2 increments), with a road in 2.5 increments long and a road out 3.5. | Auto |
 | FT-5 | **The circuit**: five tracks of different shapes (one anticlockwise), each closing without running into itself, every part named for the calls; each event names its track (*FastCar at the Paradise 100*), qualifies and races there; the next event goes to the next track. Each new FastCar event on the Book (a new Book in developer mode too) goes to the next track. | Auto |
 
 ## Stage 5 — Qualifying, before the bet
@@ -88,7 +96,7 @@ the TV before anyone bets.
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| FR-1 | 24 cars line up two by two in lanes 3 and 5: twelve rows, the pole's nose on the line, each row 1.5 increments behind the one before (a car's length and a half), in qualifying order. The whole grid stands on the straight to the line: every track's line was moved forward (and on Neon and Lakeside a straight elsewhere given up some length) so that straight is at least 18 increments long; the scenery and the cameras stay where they stood in the world. | Auto |
+| FR-1 | 24 cars line up two by two in lanes 3 and 5: twelve rows, the pole's nose on the line, each row 1.5 increments behind the one before (a car's length and a half), in qualifying order. The whole grid stands on the straight to the line: on every track that straight is at least 18 increments long. | Auto |
 | FR-3 | The race is a run of **beats**. Every beat each car moves once, front of the field first. 100 laps; the first car across the line at the end of lap 100 wins. **Every car then races on to its own flag**, the next time it crosses the line (a lapped car a lap short), and the result is the order they took it (cars out of the race after them, the last out first); then the field cruises round, slow. | Auto |
 
 ### Moving and passing

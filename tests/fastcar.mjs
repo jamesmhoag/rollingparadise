@@ -69,10 +69,10 @@ for (const r of races) {
   const lone = scene([{ d: 87, lane: 4 }]); ok(near(at(lone, 1, 0), 89), 'FR-4 open road: +2');
   const worn = scene([{ d: 87, lane: 4, tyre: 0 }]); ok(at(worn, 1, 0) - 87 > 1.2, 'FP-2 on worn-out tyres it drives on (no crawl)');
   // the tow: a car a few lengths behind another in its lane, on a straight, gains on it, only up to reach; alone, nothing
-  const tow = scene([{ d: 54, lane: 4 }, { d: 50, lane: 4 }, { d: 14, lane: 4 }]);
-  ok(near(at(tow, 1, 1) - 50, 2 + T.tow) && near(at(tow, 1, 0) - 54, 2), 'FR-14 the tow: close behind on a straight, a car gains');
-  ok(near(at(tow, 1, 2) - 14, 2), 'FR-14 a car on its own gets no tow (no catching up)');
-  const towCap = scene([{ d: 54, lane: 4 }, { d: 54 - T.reach - 0.5, lane: 4 }]); ok(near(at(towCap, 1, 0) - at(towCap, 1, 1), T.reach), 'FR-14 the tow only brings it up to reach');
+  const BK = K.SECTIONS.find((x) => x.id === 'back').from, tow = scene([{ d: BK + 6, lane: 4 }, { d: BK + 2, lane: 4 }, { d: 88, lane: 4 }]); // (on the back straight; the lone car on the home straight)
+  ok(near(at(tow, 1, 1) - BK - 2, 2 + T.tow) && near(at(tow, 1, 0) - BK - 6, 2), 'FR-14 the tow: close behind on a straight, a car gains');
+  ok(near(at(tow, 1, 2) - 88, 2), 'FR-14 a car on its own gets no tow (no catching up)');
+  const towCap = scene([{ d: BK + 6, lane: 4 }, { d: BK + 6 - T.reach - 0.5, lane: 4 }]); ok(near(at(towCap, 1, 0) - at(towCap, 1, 1), T.reach), 'FR-14 the tow only brings it up to reach');
   // corners: worn tyres lose corner speed; pushing (aggression) gains a little
   const fresh = scene([{ d: T1, lane: 1 }]), old = scene([{ d: T1, lane: 1, tyre: 0.1 * T.tyreLaps * K.LAP }]);
   ok(at(old, 1, 0) < at(fresh, 1, 0) - 0.3, 'FP-6 fading tyres lose corner speed (less grip)');
@@ -121,10 +121,10 @@ for (const r of races) {
     const apex = Math.min(...ys.map((x) => x[1])), entry = ys[0][1], exit = ys.at(-1)[1];
     ok(entry > apex + 1 && exit > apex + 0.5 && apex < 2.5, `FR-15 its line: wide (${entry.toFixed(1)}), the inside at the apex (${apex.toFixed(1)}), wide out (${exit.toFixed(1)})`);
     // held to the inside by a car alongside it on the outside, it must take the tighter path, slower
-    const boxed = F.simulate(7, { n: 2, start: [{ d: -6, lane: 1, vel: T.topSpeed }, { d: -5.7, lane: 2, vel: T.topSpeed }], beats: 14, plan: (i) => (i === 1 ? 2 : null) ?? 1 });
-    const free = F.simulate(7, { n: 1, start: [{ d: -6, lane: 1, vel: T.topSpeed }], beats: 14 });
+    const boxed = F.simulate(7, { n: 2, start: [{ d: t1.from - 18, lane: 1, vel: T.topSpeed }, { d: t1.from - 17.7, lane: 2, vel: T.topSpeed }], beats: 14, plan: (i) => (i === 1 ? 2 : null) ?? 1 });
+    const free = F.simulate(7, { n: 1, start: [{ d: t1.from - 18, lane: 1, vel: T.topSpeed }], beats: 14 });
     ok(through(boxed) > through(free), `FR-15 held off its line by traffic, it is slower (${through(boxed).toFixed(2)} v ${through(free).toFixed(2)} beats)`);
-    const worn3 = lap(null, { start: [{ d: -6, lane: 4, vel: T.topSpeed, tyre: 0.08 * T.tyreLaps * K.LAP }] }); ok(through(worn3) > through(own), 'FR-15 on worn tyres (less grip) it takes the corner slower'); }
+    const worn3 = lap(null, { start: [{ d: t1.from - 18, lane: 4, vel: T.topSpeed, tyre: 0.08 * T.tyreLaps * K.LAP }] }); ok(through(worn3) > through(own), 'FR-15 on worn tyres (less grip) it takes the corner slower'); }
   // FR-17: the race moves a driver: with a gap to the car ahead it chases (pushes harder, quicker round the corners);
   // leading with nobody near, it drives within itself and saves fuel and tyres
   { const alone = F.simulate(7, { n: 1, start: [{ d: 0, lane: 4, vel: T.topSpeed }], beats: 30 });
@@ -135,7 +135,7 @@ for (const r of races) {
     ok(used(lead, 0, 40) < 0.97 && near(used(lead, 1, 0), 1), `FR-17 a leader clear of the field saves fuel (${used(lead, 0, 40).toFixed(3)} a increment)`); }
   // FR-16: speed: accelerating out of a corner up to top speed on a straight, braking into the next corner (from far
   // enough out to arrive at its speed); an aggressive driver brakes later and harder, through quicker, at a cost in tyres
-  const solo = (ag, beats = 60, at0 = 47) => F.simulate(7, { n: 1, start: [{ d: at0, lane: 4, vel: 1 }], beats, aggr: [ag] });
+  const solo = (ag, beats = 60, at0 = K.SECTIONS.find((x) => x.id === 'back').from) => F.simulate(7, { n: 1, start: [{ d: at0, lane: 4, vel: 1 }], beats, aggr: [ag] });
   { const r = solo(0.5), sp = (b) => at(r, b + 1, 0) - at(r, b, 0); let up = 0; for (let b = 0; b < 4; b++) if (sp(b + 1) > sp(b) + 0.2 && sp(b + 1) - sp(b) <= T.accel * 1.1 + 1e-9) up++;
     ok(up >= 2, 'FR-16 out of a corner a car accelerates, a little a beat');
     let top = 0; for (let b = 0; b < r.B; b++) if (K.sectionAt(at(r, b, 0)).kind === 'straight') top = Math.max(top, sp(b)); ok(top > T.topSpeed - 0.05 && top <= T.topSpeed + T.tow + 1e-9, `FR-16 flat out on a straight, top speed (${top.toFixed(2)})`);

@@ -12,6 +12,9 @@
 export const LAP = 100, LANES = 7, MID_LANE = 4;
 // world units across one lane, and the drawn car's size (a car is about an increment long)
 export const LANE_W = 0.55;
+// world units along the road for one increment: the circuit drawn bigger than the cars and the road's width, so a lap is
+// a real circuit round the place (a car, about a world unit long, is about half an increment)
+export const SCALE = 1.8;
 // The circuit: five tracks, a race at each in turn. Each one a loop of sections:
 // kind: 'straight' | 'hard' | 'soft'; dir: 'right' | 'left' (corners); turn: degrees turned (drawing only);
 // lanes: each lane's length in cells, inside → outside (corners; the middle lane is the section's length).
@@ -71,151 +74,80 @@ function regrid(def) {
   if (def.bridge) out.bridge = { ...def.bridge, p: map(def.bridge.p) % LAP };
   return out;
 }
+// (corners' lanes, inside → outside, the middle lane the corner's share of the lap: hard at full width from 3 to its
+// length and on, narrow ones, and soft ones closer together)
+const hd7 = (n) => (n === 7 ? hard7 : [3, 3 + Math.round((n - 3) / 3), 3 + Math.round((2 * (n - 3)) / 3), n, n + 1, n + 2, n + 3]), hd5 = (n) => [3, Math.ceil((3 + n) / 2), n, n + 2, n + 3];
+const sf7 = (n) => [n - 2, n - 1, n - 1, n, n + 1, n + 1, n + 2], sf5 = (n) => [n - 1, n - 1, n, n + 1, n + 1];
+const R = 'right', L = 'left', hard = (id, n, dir, turn, w = 7) => C(id, n, 'hard', dir, turn, w === 7 ? hd7(n) : hd5(n), w), soft = (id, n, dir, turn, w = 7) => C(id, n, 'soft', dir, turn, w === 7 ? sf7(n) : sf5(n), w);
+// (a locked camera on each of the seven stretches of the lap from 8 to 92, an increment over at each end: where each
+// stands as [progress, side, off, height])
+const stretches = (spots) => spots.map(([p, side, off, y], k) => cam(`s${k + 1}`, p, side, off, y, 7.5 + k * 12, 20.5 + k * 12));
 export const LAYOUTS = [
-  { // a road course, mostly right-handers, clockwise
-    id: 'paradise', close: ['chute', 'home'], pit: { on: 'back' }, grid: { shift: 6, front: { back: 3, neck: 3 } },
+  { // a road course round the resort, mostly right-handers, clockwise: a long first corner, the esses, the hairpin, the Carousel
+    id: 'paradise', close: ['back', 'home'], pit: { on: 'back' },
     sections: [
-      S('front', 12),
-      C('t1', 7, 'hard', 'right', 120, hard7),
-      S('chute', 6),
-      C('t2', 8, 'soft', 'left', 20, [6, 7, 8, 9, 10], 5),
-      S('neck', 8, 5),
-      C('t3', 6, 'hard', 'right', 140, [3, 4, 6, 7, 8], 5),
-      S('back', 20),
-      C('t4', 7, 'hard', 'left', 60, [3, 5, 7, 8, 10], 5),
-      S('short', 4, 5),
-      C('carousel', 10, 'soft', 'right', 180, [8, 9, 9, 10, 11, 11, 12]),
-      S('home', 12),
+      S('front', 10), hard('t1', 7, R, 120), S('chute', 4), soft('t2', 6, L, 20, 5), soft('es1', 5, R, 66, 5), soft('es2', 5, L, 44, 5), S('neck', 4, 5),
+      hard('hairpin', 6, R, 146, 5), S('pool', 3, 5), hard('t4', 5, L, 59, 5), S('back', 17), soft('carousel', 10, R, 151), S('home', 18),
     ],
-    stands: [{ from: 86, to: 112, side: -1, h: 2.2, deep: 2.6, roof: true, line: true }, { from: 12, to: 19, side: -1, h: 1.2, deep: 1.6 }, { from: 40, to: 48, side: -1, h: 1.4, deep: 1.8 }, { from: 66, to: 74, side: 1, h: 1.1, deep: 1.5 }, { from: 79, to: 87, side: -1, h: 1.3, deep: 1.6 }],
-    boards: [{ p: 19.5, side: -1, ad: 0 }, { p: 27, side: 1, ad: 4 }, { p: 36, side: 1, ad: 1 }, { p: 49, side: 1, ad: 2 }, { p: 57, side: 1, ad: 3 }, { p: 82, side: -1, ad: 5 }, { p: 91, side: 1, ad: 6 }, { p: 8, side: 1, ad: 7 }, { p: 70, side: -1, ad: 8 }],
-    bridge: { p: 64, ad: 10 },
     cameras: [
-      cam('line', 12, 1, 3, 3.2, 92, 8), // over the start line from the infield, the main grandstand behind the cars
-      cam('turn1', 21, 1, 2.5, 1.6, 8, 24, true), // on Turn 1, turning: the cars coming at it, then away
-      cam('chute', 24, 1, 1.4, 0.6, 19.5, 31, true), // low on the wall at the chute, turning with the cars
-      cam('sweeper', 36, 1, 4, 3.5, 24, 35), // outside the Turn 2 sweeper, the cars curling towards it into the Neck
-      cam('neck', 44, -1, 0.8, 0.8, 35, 42), // low, at the end of the Neck, the cars coming down it at the camera
-      cam('hairpin', 44, 1, 4, 6, 40, 50), // high over the hairpin, from inside it
-      cam('back', 35, -1, 1.6, 2.4, 40.5, 54.5), // by the track out of the hairpin, up over the boards, the cars going away down the back straight
-      cam('bridge', 64, 0, 0, 1.9, 54, 63), // on the bridge, looking back down the back straight at the cars coming
-      cam('pits', 61, -1, 2.6, 1.2, 52, 64), // in the pit lane
-      cam('turn4', 78, -1, 2.13, 3, 63, 77), // inside Turn 4, from the short straight, the cars swinging round it
-      cam('carousel', 73.5, -1, 2.6, 0.45, 76.5, 92.5), // at track level outside the Carousel, the cars swinging round it
-      cam('exit', 102, 1, 1, 0.8, 87, 99), // low by the line, looking back up the home straight at the Carousel's exit
-      hi('t1top', 20, -1, 10.5, 20.5), hi('t4top', 75, 1, 64.5, 75.5), ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
+      ...stretches([[6, -1, 1.2, 0.45], [35.5, 1, 3, 2.5], [28.5, -1, 2, 0.45], [40.5, -1, 2, 2.5], [71.5, -1, 1.2, 0.45], [74, -1, 6, 5], [76.5, -1, 2, 0.45]]),
+      cam('line', 87, 1, 3, 2.4, 92, 8),
+      hi('carouseltop', 83, -1, 70.5, 83),
+      hi('hairpintop', 48, 1, 39.5, 48),
+      ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
     ],
   },
-  { // a tri-oval: three long sweeping right-handers, full width all the way round, flat out in the draft
-    id: 'sunset', close: ['back', 'home'], pit: { on: 'back' }, grid: { shift: 4, front: { t1: 5, run: 1 } },
-    sections: [
-      S('front', 8),
-      C('t1', 20, 'soft', 'right', 160, [17, 18, 19, 20, 21, 22, 23]),
-      S('back', 24),
-      C('t3', 19, 'soft', 'right', 140, [16, 17, 18, 19, 20, 21, 22]),
-      S('run', 8),
-      C('dogleg', 7, 'soft', 'right', 60, [6, 6, 7, 7, 8, 8, 9]),
-      S('home', 14),
-    ],
+  { // the beach at sundown: a tri-oval, three long sweeping right-handers and a kink on the run home, flat out in the draft
+    id: 'sunset', close: ['back', 'home'], pit: { on: 'back' },
+    sections: [S('front', 10), soft('t1', 18, R, 157), S('back', 20), soft('t3', 17, R, 120), S('run', 5), soft('kink', 4, L, 15), soft('dogleg', 8, R, 98), S('home', 18)],
     cameras: [
-      cam('line', 88, 1, 4, 3.2, 92, 8),
-      cam('t1', 22.5, -1, 2.6, 0.45, 7.5, 20.5),
-      cam('t12', 16.5, -1, 8, 4, 19.5, 28.5),
-      cam('back', 23.5, -1, 1.2, 0.45, 27.5, 40.5),
-      cam('back2', 56.5, -1, 1.5, 2.5, 39.5, 52.5),
-      cam('t3', 47.5, -1, 1.8, 0.45, 51.5, 64.5),
-      cam('t32', 59.5, -1, 6, 2.5, 63.5, 76.5),
-      cam('dogleg', 71.5, -1, 1.2, 0.45, 75.5, 86.5),
-      cam('home7', 81.5, -1, 6, 2.5, 85.5, 92.5),
-      cam('pits', 42, -1, 2.6, 1.2, 33, 45),
-      hi('t1top', 18.5, -1, 8, 19), hi('t3top', 62.5, -1, 52, 63), ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
+      ...stretches([[22, -1, 1.2, 0.45], [16.5, -1, 2, 2.5], [47.5, -1, 1.2, 0.45], [59.5, -1, 2, 2.5], [52.5, -1, 1.2, 1.6], [83.5, -1, 1.2, 2.5], [76.5, -1, 2, 1.6]]),
+      cam('line', 86, 1, 3, 2.4, 92, 8),
+      hi('t1top', 29, -1, 8.5, 29),
+      hi('t3top', 66, -1, 46.5, 66),
+      ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
     ],
   },
   { // a street circuit: square corners round the blocks, narrow but for the harbour front and the start
-    id: 'neon', close: ['harbour', 'avenue'], pit: { on: 'harbour' }, grid: { shift: 2, take: { harbour: 4 }, front: { avenue: 1, alley: 2, cross: 3 } },
+    id: 'neon', close: ['harbour', 'cross'], pit: { on: 'harbour' },
     sections: [
-      S('front', 6),
-      C('t1', 5, 'hard', 'right', 90, hard5(5), 5),
-      S('avenue', 12, 5),
-      C('t2', 5, 'hard', 'right', 90, hard5(5), 5),
-      S('harbour', 24),
-      C('t3', 6, 'hard', 'right', 90, [3, 4, 5, 6, 7, 8, 9]),
-      S('alley', 6, 5),
-      C('t4', 5, 'hard', 'right', 90, hard5(5), 5),
-      S('cross', 6, 5),
-      C('t5', 5, 'hard', 'left', 90, hard5(5), 5),
-      S('jog', 3, 5),
-      C('t6', 5, 'hard', 'right', 90, hard5(5), 5),
-      S('home', 12),
+      S('front', 10), hard('t1', 5, R, 90, 5), S('avenue', 3, 5), hard('t2', 4, L, 90, 5), S('block', 2, 5), hard('t3', 4, R, 90, 5), S('side', 3, 5), hard('t4', 6, R, 90), S('harbour', 17),
+      hard('t5', 4, R, 90, 5), S('alley', 3, 5), hard('t6', 4, L, 90, 5), S('jog', 4, 5), hard('t7', 4, R, 90, 5), S('cross', 5, 5), hard('t8', 4, R, 90, 5), S('home', 18),
     ],
     cameras: [
-      cam('line', 88, 1, 4, 3.2, 92, 8),
-      cam('avenue', 23.5, -1, 1.8, 0.45, 7.5, 20.5),
-      cam('t2', 15.5, -1, 8, 2.5, 19.5, 28.5),
-      cam('harbour', 23.5, -1, 1.8, 0.45, 27.5, 40.5),
-      cam('harbour2', 56.5, -1, 8, 3.5, 39.5, 52.5),
-      cam('alley', 47.5, -1, 2.6, 0.45, 51.5, 64.5),
-      cam('cross', 61.5, -1, 4, 3, 63.5, 75.5),
-      cam('t6', 70.5, 1, 1.2, 0.45, 74.5, 92.5),
-      cam('pits', 43, -1, 2.6, 1.2, 34, 46),
-      hi('t2top', 30, -1, 19.5, 30.5), hi('t3top', 60, -1, 49.5, 60.5), ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
+      ...stretches([[4.5, -1, 1.2, 0.45], [16.5, 1, 1.2, 5], [47.5, 1, 1.2, 0.45], [59.5, -1, 2, 2.5], [52.5, -1, 2, 3.5], [64.5, -1, 3, 2.5], [78, -1, 2, 0.45]]),
+      cam('line', 87, 1, 3, 2.4, 92, 8),
+      hi('t1top', 16, 1, 8.5, 16),
+      hi('t2top', 23, 1, 16.5, 23),
+      ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
     ],
   },
   { // anticlockwise round a lake: left-handers, a chicane, the esses
-    id: 'lakeside', close: ['back', 'drop'], pit: { on: 'back' }, grid: { shift: 2, take: { drop: 2, shore: 2 }, front: { shore: 2, t2: 2, drop: 2 } },
+    id: 'lakeside', close: ['back', 'drop'], pit: { on: 'back' },
     sections: [
-      S('front', 6),
-      C('t1', 7, 'hard', 'left', 80, hard7),
-      S('lake', 3),
-      C('c1', 4, 'hard', 'right', 50, [3, 3, 4, 5, 6], 5),
-      C('c2', 4, 'hard', 'left', 55, [3, 3, 4, 5, 6], 5),
-      S('shore', 7, 5),
-      C('t2', 10, 'soft', 'left', 90, [8, 9, 9, 10, 11, 11, 12]),
-      S('back', 17),
-      C('t3', 6, 'hard', 'left', 95, [3, 4, 6, 7, 8], 5),
-      S('drop', 11, 5),
-      C('esses', 6, 'soft', 'right', 25, [5, 5, 6, 7, 7], 5),
-      C('t4', 7, 'soft', 'left', 115, [5, 6, 6, 7, 8, 8, 9]),
-      S('home', 12),
+      S('front', 10), hard('t1', 7, L, 106), S('lake', 2), hard('c1', 4, R, 75, 5), hard('c2', 4, L, 80, 5), S('shore', 3, 5), soft('t2', 8, L, 67), S('back', 17),
+      hard('t3', 5, L, 89, 5), S('drop', 3, 5), soft('es1', 4, R, 60, 5), soft('es2', 4, L, 90, 5), soft('es3', 4, R, 60, 5), soft('t4', 7, L, 123), S('home', 18),
     ],
     cameras: [
-      cam('line', 12, 1, 4, 2.4, 92, 8),
-      cam('lake', 5.5, 1, 2.6, 0.45, 7.5, 20.5),
-      cam('shore', 35.5, 1, 4, 2.5, 19.5, 31.5),
-      cam('t2', 45.5, 1, 2.6, 0.45, 30.5, 41.5),
-      cam('back', 36.5, 1, 2.5, 2.5, 40.5, 53.5),
-      cam('t3', 68.5, 1, 1.6, 2, 52.5, 64.5),
-      cam('drop', 78.5, -1, 8, 3.5, 63.5, 75.5),
-      cam('t4', 83.5, 1, 4, 5, 74.5, 92.5),
-      cam('pits', 53, -1, 2.6, 1.2, 44, 56),
-      hi('t1top', 16, 1, 5.5, 16.5), hi('t3top', 65.5, 1, 55, 66), ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
+      ...stretches([[4.5, 1, 1.2, 0.45], [18, 1, 1.2, 5], [30, 1, 1.2, 0.45], [59.5, 1, 1.2, 2.5], [54, 1, 1.2, 0.45], [83.5, 1, 1.2, 2.5], [95.5, 1, 1.2, 0.45]]),
+      cam('line', 14, 1, 4, 2.4, 92, 8),
+      hi('t4top', 83, 1, 73.5, 83),
+      hi('t1top', 18, 1, 8.5, 18),
+      ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
     ],
   },
-  { // long straights through a canyon: a flat-out kink, a tight hairpin and a long sweeper back
-    id: 'canyon', close: ['mesa', 'canyon'], pit: { on: 'canyon' }, grid: { shift: 5, front: { ridge: 2 } },
+  { // through a canyon, back and forth down its levels: the long canyon straight, a tight hairpin, the gulch, the long sweeper and the ledge
+    id: 'canyon', close: ['canyon', 'mesa'], pit: { on: 'canyon' },
     sections: [
-      S('front', 13),
-      C('t1', 7, 'hard', 'right', 80, hard7),
-      S('mesa', 8, 5),
-      C('kink', 4, 'soft', 'left', 20, [3, 4, 4, 5, 5], 5),
-      S('ridge', 7, 5),
-      C('hairpin', 7, 'hard', 'right', 150, [3, 4, 7, 9, 11], 5),
-      S('canyon', 28),
-      C('sweeper', 8, 'soft', 'right', 180, [6, 7, 7, 8, 9, 9, 10]),
-      C('t4', 5, 'hard', 'left', 30, [3, 4, 5, 6, 7], 5),
-      S('home', 13),
+      S('front', 10), hard('t1', 7, R, 90), S('mesa', 7, 5), hard('t2', 5, R, 90, 5), S('canyon', 20), hard('hairpin', 7, R, 180, 5), S('gulch', 3, 5),
+      soft('sweeper', 8, L, 180), S('ledge', 5, 5), hard('t4', 4, R, 90, 5), S('climb', 2, 5), hard('t5', 4, R, 90, 5), S('home', 18),
     ],
     cameras: [
-      cam('line', 12, 1, 3, 1.6, 92, 8),
-      cam('t1', 3.5, 1, 1.8, 0.45, 7.5, 20.5),
-      cam('mesa', 15.5, -1, 4, 2.5, 19.5, 32.5),
-      cam('ridge', 27.5, 1, 1.2, 0.45, 31.5, 44.5),
-      cam('canyon', 60.5, 1, 1.5, 2.5, 43.5, 56.5),
-      cam('canyon2', 51.5, 1, 1.2, 0.45, 55.5, 68.5),
-      cam('sweeper', 68.5, -1, 8, 5, 67.5, 80.5),
-      cam('t4', 96.5, 1, 1.8, 0.45, 79.5, 92.5),
-      cam('pits', 62, -1, 2.6, 1.2, 53, 65),
-      hi('t1top', 23, -1, 12.5, 23.5), hi('hairpintop', 49, -1, 38.5, 49.5), ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
+      ...stretches([[4.5, -1, 1.2, 0.45], [35.5, -1, 2, 2.5], [47.5, -1, 1.2, 0.45], [50, -1, 4.5, 5], [62, 1, 2, 1.6], [82, -1, 1.2, 2.5], [95.5, 1, 1.2, 0.45]]),
+      cam('line', 87, 1, 3, 2.4, 92, 8),
+      hi('hairpintop', 57, 1, 47.5, 57),
+      hi('sweepertop', 68, 1, 57.5, 68),
+      ({ ...hi('stand', 1, -1, 86, 1.5), line: true }), gantry(),
     ],
   },
 ];
@@ -280,7 +212,7 @@ function walk(stretch) {
   for (const s of SECTIONS) {
     const turn = (s.dir === 'left' ? -1 : 1) * s.turn; // (a right turn lowers the heading)
     heads.push(h - (turn * Math.PI) / 360);
-    const n = s.len * STEP, L = (s.len * (stretch[s.id] || 1)) / n, dh = (-(turn * Math.PI) / 180) / n;
+    const n = s.len * STEP, L = (s.len * (stretch[s.id] || 1) * SCALE) / n, dh = (-(turn * Math.PI) / 180) / n;
     for (let i = 0; i < n; i++) { pts.push({ x, z, h: h + dh / 2 }); h += dh / 2; x += Math.cos(h) * L; z += Math.sin(h) * L; h += dh / 2; }
   }
   return { pts, x, z, heads };
@@ -288,7 +220,7 @@ function walk(stretch) {
 function solve(close) {
   const w = walk({}), [A, B] = close.map((id) => SECTIONS.findIndex((s) => s.id === id));
   const ua = [Math.cos(w.heads[A]), Math.sin(w.heads[A])], ub = [Math.cos(w.heads[B]), Math.sin(w.heads[B])], det = ua[0] * ub[1] - ua[1] * ub[0];
-  const da = (-w.x * ub[1] + w.z * ub[0]) / det, db = (-ua[0] * w.z + ua[1] * w.x) / det, stretch = { [close[0]]: 1 + da / SECTIONS[A].len, [close[1]]: 1 + db / SECTIONS[B].len };
+  const da = (-w.x * ub[1] + w.z * ub[0]) / det, db = (-ua[0] * w.z + ua[1] * w.x) / det, stretch = { [close[0]]: 1 + da / (SECTIONS[A].len * SCALE), [close[1]]: 1 + db / (SECTIONS[B].len * SCALE) };
   return { ...walk(stretch), stretch };
 }
 export let CENTRE, BOUNDS, CAMERAS, STRETCH;
