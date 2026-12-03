@@ -8,6 +8,7 @@ import { kickballChannel, kickballStudio } from './kickball.js';
 import { dribblehoopsChannel, dribblehoopsStudio } from './dribblehoops.js';
 import { broadcast } from '../../sport/packing.js';
 import { raceShow, qualiShow } from '../../sport/fastcar-broadcast.js';
+import { CIRCUIT } from '../../sport/track.js';
 import { broadcast as glBroadcast, simulate as glSimulate } from '../../sport/globall.js';
 import { broadcast as kbBroadcast, simulate as kbSimulate } from '../../sport/kickball.js';
 import { broadcast as dhBroadcast, simulate as dhSimulate } from '../../sport/dribblehoops.js';
@@ -30,7 +31,10 @@ const STUDIOS = new Map();
 // league; docs/HIGHLIGHTS.md HL-7, HL-11)
 function studio(sport, seed, make, games = () => []) { const had = STUDIOS.get(sport); if (had?.seed === seed) return had.ch; const ch = withHighlights(make(seed), sport, games); STUDIOS.set(sport, { seed, ch }); return ch; }
 const gamesFor = (run, ev, seed) => () => [...(run?.fs?.book?.events || []).filter((e) => e.done && e.sport === ev.sport && e.key !== ev.key).map(recOf).filter(Boolean),
-  ...[1, 2].map((k) => leagueRec(ev.sport, (seed ^ Math.imul(k, 0x85ebca6b)) >>> 0, ev.track))].filter(Boolean);
+  ...[1, 2].map((k) => leagueRec(ev.sport, (seed ^ Math.imul(k, 0x85ebca6b)) >>> 0, otherTrack(ev, k)))].filter(Boolean);
+// (FastCar's races from around the league are run at the circuit's other tracks: one at the track about to be raced
+// would look like the race itself, before anyone has bet on it)
+const otherTrack = (ev, k) => { if (ev.sport !== 'fastcar' || !ev.track) return ev.track; const i = CIRCUIT.indexOf(ev.track); return i < 0 ? ev.track : CIRCUIT[(i + k) % CIRCUIT.length]; };
 export function beforeBet(run, ev, sp) {
   const seedOf = (n) => ((run.seed >>> 0) ^ Math.imul(ev.key + n, 0x9e3779b1)) >>> 0;
   const go = (sport, seed, make) => studio(sport, seed, make, gamesFor(run, ev, seed));

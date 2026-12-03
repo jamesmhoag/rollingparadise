@@ -1133,7 +1133,7 @@ function trackMap(scr, cars, lead, caution, sec) {
 // it on the right (the Paradise 100)
 export function bug(scr, sec, live = true, replay = false, name = null) {
   const b = (name ?? t('tuner.fastcar')).toUpperCase(); scr.rect(0, 0, textWidth(b) + 5, 8, K); scr.text(b, 2, 1, W);
-  if (name == null) { const race = t('tv.fc.race', { track: t(`tv.fc.track.${TR.TRACK.id}`) }).toUpperCase(), w = textWidth(race) + 5; scr.rect(SW - w, 8, w, 7, S); scr.rect(SW - w, 14, w, 1, K); scr.text(race, SW - w + 3, 9, H); }
+  if (name == null) { const race = (replay ? t('tv.fc.replayOf', { track: t(`tv.fc.track.${TR.TRACK.id}`) }) : t('tv.fc.race', { track: t(`tv.fc.track.${TR.TRACK.id}`) })).toUpperCase(), w = textWidth(race) + 5; scr.rect(SW - w, 8, w, 7, S); scr.rect(SW - w, 14, w, 1, K); scr.text(race, SW - w + 3, 9, H); }
   if (live) { const l = t('tv.live').toUpperCase(); scr.rect(SW - 26, 0, 26, 8, K); if (wave(sec, 4) > -0.5) scr.disc(SW - 22, 4, 1, W); scr.text(l, SW - 18, 2, W); }
   if (replay) { const l = t('tv.replay').toUpperCase(), w = textWidth(l) + 5; scr.rect(SW - w, 0, w, 8, W); scr.text(l, SW - w + 3, 1, K); }
 }
@@ -1337,8 +1337,12 @@ function qualiTower(scr, q, done, who, run, sec) {
   });
 }
 // what the session shows at second b of its own clock: the tower, the bar and the bug (nothing in a break)
-function qualiOverlay(scr, show, b, sec) {
+// over: drawn over the replays the set shows between its breaks (the picture under it is not live: its own bug, Replay
+// and the race it is from, stays); once every driver has run there is nothing live to keep up, and nothing is drawn
+// over them
+function qualiOverlay(scr, show, b, sec, over = false) {
   const q = show.q, f = frame(show, b), seg = f.seg; if (seg.kind === 'ad') return;
+  if (over && (b >= show.loopFrom || seg.kind === 'qfinal')) return;
   const n = q.runOrder.length, who = seg.who, done = seg.done ?? n;
   let run = null, line;
   if (seg.kind === 'qfinal') line = t('tv.fc.qresult');
@@ -1353,7 +1357,7 @@ function qualiOverlay(scr, show, b, sec) {
   }
   qualiTower(scr, q, done, who, run, sec);
   bar(scr, t('tv.fc.qualifying').toUpperCase(), '', who != null && seg.kind !== 'qfinal' ? `${DRIVERS[who].num}` : '', `${who != null && seg.kind !== 'qfinal' ? `${tag(who)}  ` : ''}${line.toUpperCase()}`, W, false, sec, QBAR_W);
-  bug(scr, sec);
+  if (!over) bug(scr, sec); // (over a replay, the replay's own bug: Replay, and which race it is)
 }
 export function qualiChannel(show) {
   const q = show.q;
@@ -1371,7 +1375,7 @@ export function qualiChannel(show) {
     qualiOverlay(scr, show, sec, sec);
   });
   // (drawn over whatever the set shows instead, at the session's own second b)
-  ch.overlay = (scr, b) => { TR.useTrack(show.track); qualiOverlay(scr, show, b, b); };
+  ch.overlay = (scr, b) => { TR.useTrack(show.track); qualiOverlay(scr, show, b, b, true); };
   return ch;
 }
 export { scene, staticCam, chaseCam, sideCam };

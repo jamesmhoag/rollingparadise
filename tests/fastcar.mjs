@@ -397,6 +397,7 @@ for (const g of segs.filter((x) => ['blimp', 'tour', 'blimpOut'].includes(x.kind
 for (const x of qs.segs.filter((y) => y.kind === 'qlap' && y.k % 3 === 1).slice(0, 2)) { qc.draw(scr, x.t + x.dur * 0.5); look(); }
 for (const x of qs.segs.slice(0, 12).concat(qs.segs.slice(qk.length, qk.length + 2))) { qc.draw(scr, x.t + x.dur / 2); look(); }
 for (const tq of [5, 40, 150]) { scr.fill(3); qc.overlay(scr, tq); look(); }
+{ scr.fill(3); qc.overlay(scr, qs.loopFrom + 30); ok(scr.px.every((v) => v === 3), 'FQ-4 once every driver has run, nothing live is drawn over the replays'); }
 ok(bad === 0, 'TV-6 every picture in the six tones');
 
 // ---------- the circuit: five tracks, each a different shape ----------
