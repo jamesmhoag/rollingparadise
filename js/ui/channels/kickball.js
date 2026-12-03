@@ -455,7 +455,7 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
     for (const c of [1, 3]) { const sig = live && p ? p.sig.filter((x) => x.coach === c && x.t <= tt && tt - x.t < 1.2).at(-1) : null; put(COACH[c][0], COACH[c][1], sig ? (sig.go ? (Math.floor(sec * 8) % 2 ? 'up' : 'point') : 'jump') : 'stand', c === 1 ? -1 : 1, sd.small[kt], COACH_ID); }
     put(DECK[kt][0], DECK[kt][1], Math.floor(sec * 1.6) % 4 === 0 ? 'kick' : 'stand', kt ? -1 : 1, sd.small[kt], ((e?.slot ?? -1) + 1) % 9 === 8 ? 8 : ((e?.slot ?? -1) + 1) % 9); // (the kicker on deck, swinging a leg)
   }
-  if (opts.cam3 && live && p && ball) return field3(scr, b, sec, sd, cast, A, ball, p); // (shown again: from another camera)
+  if (opts.cam3 && live && p && ball) return field3(scr, b, sec, sd, cast, A, ball, p, (d) => (back0 != null ? (tt - d >= back0 ? ballBack(p, tt - d - back0) : ballIn(p, tt - d)) : ballIn(p, Math.max(0, tt - d)))); // (shown again: from another camera)
   // the camera follows the ball: across a little, and up when it is deep
   const bs = ball ? proj(ball[0], ball[1]) : [80, HY, 1], lift = ball ? ball[2] * 1.5 * bs[2] : 0;
   const ox = opts.still ? 0 : clamp(Math.round((80 - bs[0]) * 0.45), -30, 30), oy = opts.still ? 0 : clamp(Math.round((66 - (bs[1] - lift)) * 0.8), 0, 26);
@@ -496,8 +496,10 @@ function parkBeyond(fence, sd, sec, hype, cheer) {
     return h > 26 ? darker(c) : c;
   };
 }
-function field3(scr, b, sec, sd, cast, A, ball, p) {
-  const fence = TUNING.kickball.fence, bw = [ball[0], -ball[1]], toward = (to, f) => [lerp(bw[0], to[0], f), 3, lerp(bw[1], -to[1], f)];
+function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null) {
+  // (CC-4 aimed at where the ball has been over the last moment, not this frame: the camera follows, never jerks)
+  const seen = ballBefore ? [0, 0.1, 0.2, 0.3, 0.4].map((d) => (d ? ballBefore(d) : ball)).filter(Boolean) : [ball], am = [seen.reduce((a2, q) => a2 + q[0], 0) / seen.length, seen.reduce((a2, q) => a2 + q[1], 0) / seen.length];
+  const fence = TUNING.kickball.fence, bw = [ball[0], -ball[1]], aw = [am[0], -am[1]], toward = (to, f) => [lerp(aw[0], to[0], f), 3, lerp(aw[1], -to[1], f)];
   const side = hash(Math.round(p.end * 100) + b.inn * 7) < 0.5 ? -1 : 1;
   const c = p.res === 'dinger' ? camera([side * 9, 7, 20], toward([0, 120], 0.35), 0.72) // (low behind the plate)
     : p.calls.some((x) => x.base === 4) ? camera([-40, 5, -14], toward([0, 0], 0.6), 0.6) // (down the third-base line, on the plate)
