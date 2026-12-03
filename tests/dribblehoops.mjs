@@ -189,7 +189,7 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
   const order = ['FG%', '3P%', 'PTS', 'AST', 'STL', 'REB', 'BLK']; ok(C2.flat().every((c) => labels(c).every((l, n, a) => !n || order.indexOf(a[n - 1]) < order.indexOf(l))), 'DB-37 … in the order FG%, 3P%, PTS, AST, STL, REB, BLK');
   // the season keeps each player's record against each side
   const sheet = hoopsStats(first), seasonAfter = addSeason({}, 'dribblehoops', ['A', 'B'], sheet), any = Object.values(seasonAfter.dribblehoops.A)[0];
-  ok(any.vs?.B?.gp === 1 && any.w + (any.l || 0) === 1 && sheet.players[0].every((p) => p.line.fga >= p.line.fgm && p.line.tpa >= p.line.tpm), 'DB-37 the season keeps shots tried and made, a record, and the numbers against each side');
+  ok(any.vs?.B?.gp === 1 && (any.w || 0) + (any.l || 0) === 1 && sheet.players[0].every((p) => p.line.fga >= p.line.fgm && p.line.tpa >= p.line.tpm), 'DB-37 the season keeps shots tried and made, a record, and the numbers against each side');
   const led = { dribblehoops: { A: { [HOOPS[7].squad[0].name]: { gp: 10, pts: 400, fgm: 160, fga: 300, tpm: 0, tpa: 0, ast: 0, reb: 0, stl: 0, blk: 0, vs: { B: { gp: 3, w: 3, l: 0, pts: 120 } } } } } };
   const c3 = hoopsCard(7, 0, 0, led, ['A', 'B']), c0 = hoopsCard(7, 0, 0, {}, ['A', 'B']); ok(parseFloat(c3.stats.find((x) => x[0] === 'PTS')[1]) > parseFloat(c0.stats.find((x) => x[0] === 'PTS')[1]) && c3.vs.w === c0.vs.w + 3, 'DB-37 the games since are added to the season and the head to head'); }
 

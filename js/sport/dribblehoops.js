@@ -21,6 +21,7 @@ import { clamp, RNG } from '../util.js';
 import { adReel, aired, teamsOf } from './teamgame.js';
 import { wrapUp, sampleChances, scriptBet, calibrated } from './packing.js';
 import { CALIBRATION } from '../content/calibration.js';
+import * as BALL from './ball.js';
 
 const H = () => TUNING.dribblehoops;
 export const LEN = 94, WID = 50, RIM = 5.25, ARC = 23.75, CORNER = 22, PAINT_W = 16, PAINT_L = 19, FT_LINE = 13.75;
@@ -311,15 +312,27 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     clearGo();
     if (made) return baseIn(d); // (the last one made: a basket like any other)
     refGo = null; // (the last one missed is live: he leaves along the baseline and stays out of the rebound)
-    P = fresh(k, i, true); P.c = i; rebound('ft');
+    P = fresh(k, i, true); P.c = i; rebound('ft', ftSpot(k, q));
   };
 
   // ---- the shot ----
   // DR-25, DR-26: a miss comes off to a place and goes to whoever gets there with the best of place, height, hops and
   // rebounding; the defence, already inside, wins most
-  function rebound(kind) {
+  // BP-4 where a miss comes off, from the shot itself (sport/ball.js): it comes into the iron at the pace and angle of
+  // its flight from where it was taken; off the front of the rim it pops up and comes back short, toward the shooter;
+  // off the back it is thrown out long and, as often as not, kicked across to the weak side; the longer the shot, the
+  // harder it comes in and the further it goes. Where it lands is where it comes down to a rebounder's hands.
+  function carom(from, hp) {
+    const D = Math.max(2, dist(from, hp)), back = rng.chance(0.42 + 0.18 * clamp((D - 10) / 14, 0, 1)), vin = 15 + D * 0.55;
+    const P = BALL.path({ v: vin * (back ? 0.5 : 0.34), el: back ? span(0.55, 1.05) : span(0.95, 1.35), spin: -0.3, ball: BALL.BALLS.hoops, surf: () => 'wood', h0: 10.2, max: 3 });
+    let n = P.h.indexOf(Math.max(...P.h)); while (n < P.h.length - 1 && P.h[n] > 8) n++; // (down to the hands)
+    const r = clamp(P.r[n], 1.2, 20), u = [(from[0] - hp[0]) / D, (from[1] - hp[1]) / D], weak = back && rng.chance(0.55), a = span(-0.45, 0.45);
+    const v = weak ? [u[0], -u[1]] : u, c = Math.cos(a), sn = Math.sin(a), w = [v[0] * c - v[1] * sn, v[0] * sn + v[1] * c];
+    return inCourt([hp[0] + w[0] * r, hp[1] + w[1] * r]);
+  }
+  function rebound(kind, from = null) {
     const k = P.off, d = 1 - k, hp = hoop(k), dr = dirOf(k, q), far = kind === 'three' || kind === 'deep' ? 13 : kind === 'ft' ? 6 : 8;
-    const land = inCourt([hp[0] - dr * span(1.5, far), WID / 2 + span(-1, 1) * far * 0.8]);
+    const land = from ? carom(from, hp) : inCourt([hp[0] - dr * span(1.5, far), WID / 2 + span(-1, 1) * far * 0.8]);
     const fight = ([a, b]) => { const p = pl(a, b); return (0.3 + p.reb) * (0.6 + (p.ft - 6) * 0.5 + p.hops * 0.3) * Math.exp(-dist(pos[a][b], land) / T.rebReach) * (a === d ? T.boxOut * (kind === 'ft' ? 1.5 : 1) : 1) * (1 - 0.3 * tired(a, b)); };
     // DR-47: the offence goes for it too: hands go up from both sides, and now and then it is batted out of the scrum, off
     // someone's hands, to whoever is out on the perimeter (either side, by who is nearest where it pops to)
@@ -373,7 +386,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     }
     crash();
     if (rng.chance(p)) { e.res = 'make'; points(k, i, pts); advance(flight); fin(e, flight); return baseIn(d); }
-    advance(flight); fin(e, flight); rebound(kind);
+    advance(flight); fin(e, flight); rebound(kind, p0);
   }
   // DB-33: off the glass? A layup from the side always; a close shot from the angle about half the time, a mid-range one
   // now and then (more for a good mid-range shooter); never from straight on, the top, or behind the arc
