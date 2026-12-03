@@ -15,7 +15,7 @@ import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
 import { DIVE } from '../animstate.js';
-import { sides, sprite, closeBack, drawAt, RUN, gait, RUN_FRAMES, cycle, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
+import { sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn } from '../fieldcam.js';
 import { RNG, clamp } from '../../util.js';
@@ -87,7 +87,8 @@ function people(who) {
 }
 const man = (sd, team, id) => KB.playerOf(sd.ix[team], id);
 const COACH_ID = -2; // (a base coach: the manager's own kind, not a player's)
-const kit = (sd, team, id) => ({ side: team, id, look: sd.look[team], pat: sd.pat[team], accent: sd.accent[team], animal: id === COACH_ID ? TEAMS[sd.ix[team]].manager : man(sd, team, id).animal, build: 'kickball' });
+// (VA-3 each player in their own manner, from their speed, arm and power: ui/variety.js)
+const kit = (sd, team, id) => { const p = id === COACH_ID ? null : man(sd, team, id); return { side: team, id, look: sd.look[team], pat: sd.pat[team], accent: sd.accent[team], animal: id === COACH_ID ? TEAMS[sd.ix[team]].manager : p.animal, build: 'kickball', manner: p ? playerManner(p, { speed: p.spd, power: Math.min(1, p.pow / 1.1), bulk: Math.min(1, p.pow / 1.2) }) : null }; };
 const official = (animal) => ({ look: REF, animal, build: 'kickball' });
 // who plays a position for the side in the field, with this roller on the strip
 const idOf = (pos, rl, tm) => (pos === 'R' ? rl : tm.squad.findIndex((x) => x.pos === pos)); // (tm: the side's team: each fields its order its own way)

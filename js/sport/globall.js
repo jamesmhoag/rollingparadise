@@ -20,6 +20,9 @@ import { sampleChances, crew, scriptBet, calibrated } from './packing.js';
 import { CALIBRATION } from '../content/calibration.js';
 import { CLUBS } from '../content/clubs.js';
 import * as BALL from './ball.js';
+import { chooser } from '../variety.js';
+// VG, VA-1 the ways a scorer celebrates (ui/channels/globall.js draws each): never one player's same way twice running
+export const CELEBRATIONS = ['slide', 'naruto', 'flag', 'fists', 'shush', 'knee'];
 
 const G = () => TUNING.globall;
 // where each position plays (in its own frame)
@@ -775,6 +778,7 @@ export function broadcast(m) {
     b.score = score.slice(); b.pens = pens.map((p) => p.slice()); b.off = off; b.on = on; beats.push(b); t += dur; call = b.call; return b; // (on: who is in each place, GL-1)
   };
   const { cast, adBreak } = crew(rng, add);
+  const cel = chooser(m.seed ^ 0x51ed), celOf = (team, who) => CELEBRATIONS[cel.pick(`${team}:${who}`, 'celebrate', CELEBRATIONS.length)];
   // a play on the pitch: dur on screen from its match seconds; the clock runs through it
   const play = (e, kind, secs, o = {}) => { const c0 = clock; clock += secs; return add(kind, secs / T.rate, { e, clock: [c0, clock], ...o }); };
   const ball = (e, s0, s1, arc = 0) => { const a = absOf(s0.team, e.ph, s0.x, s0.y), b = absOf(s1.team, e.ph, s1.x, s1.y); return [a[0], a[1], b[0], b[1], arc]; };
@@ -838,7 +842,7 @@ export function broadcast(m) {
       play(e, 'spot', PEN_KICK * 0.73, { scene: 'pens', team: e.team, who: e.who, hype: 0.9, call: { key: 'tv.gl.call.penUp', team: e.team, who: e.who } });
       if (e.res === 'goal') score = e.score.slice();
       play(e, 'spotRes', PEN_KICK * 0.27, { scene: 'pens', team: e.team, who: e.who, hype: 1, cheer: e.res === 'goal' ? e.team : 1 - e.team, call: { key: SPOT_CALL[e.res], team: e.res === 'saved' ? 1 - e.team : e.team, who: e.res === 'saved' ? 0 : e.who } });
-      if (e.res === 'goal') { const cd = Math.max(2.6 * R, e.rest - DESK_SECS * R); play(e, 'celebrate', cd, { scene: 'close', close: rng.pick(['slide', 'naruto', 'flag', 'fists']), team: e.team, who: e.who, hype: 1, cheer: e.team }); play(e, 'react', e.rest - cd, { scene: 'desk' }); }
+      if (e.res === 'goal') { const cd = Math.max(2.6 * R, e.rest - DESK_SECS * R); play(e, 'celebrate', cd, { scene: 'close', close: celOf(e.team, e.who), team: e.team, who: e.who, hype: 1, cheer: e.team }); play(e, 'react', e.rest - cd, { scene: 'desk' }); }
       else play(e, 'gutted', e.rest, { scene: 'close', close: rng.pick(['head', 'squat']), team: e.team, who: e.who, hype: 0.6, cheer: 1 - e.team });
       last = [at[0], at[1], at[0], at[1], 0]; continue;
     }
@@ -868,7 +872,7 @@ export function broadcast(m) {
         // defence sunk, the goalkeeper still finishing the dive. Then the cut in to the celebration, live; then the goal
         // again (marked Replay): the strike close up (a shot, a header, a tap-in), cutting to the view from behind the
         // net as the ball nears the goal (sooner the closer it was struck); then the side scored on, and the desk.
-        const how = rng.pick(['slide', 'naruto', 'flag', 'fists']), R = T.rate, d = 100 - s0.x, was = m.ev[n - 1];
+        const how = celOf(e.team, e.who), R = T.rate, d = 100 - s0.x, was = m.ev[n - 1];
         const fed = was?.act === 'corner' ? 'corner' : was?.res === 'pass' || was?.act === 'keeper' ? 'pass' : null;
         const rd = REACT_SECS * R, sd = strikeSecs(d) * R, nd = NET_SECS * R, sl = SLOW.secs * R, cd = Math.max(2.6 * R, rest - rd - sd - nd - sl - (1.3 + DESK_SECS * 0.5) * R);
         // (the slowed replay: cued a moment before the shot, in the play it came from)

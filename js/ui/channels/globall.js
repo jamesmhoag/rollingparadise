@@ -6,6 +6,7 @@
 // somewhere else in the ground. Everyone is one of the twelve animals, and an athlete (ui/athlete.js).
 // Everything here is a function of the moment, so the same second always draws the same picture.
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
+import { mannerOf, styled } from '../variety.js';
 import { W, E, S, K, H, M, HEAD, NECK, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
@@ -147,6 +148,10 @@ export const F = {
   upKnee: pose('3,-12 2,-10 -1,-5 3,-7 5,-3 2,-8 4,-4 -1,-2 -3,0 3,-3 4,0'),
   flinch: pose('-1,-18 -1,-15 0,-8 1,-14 2,-17 1,-13 1,-17 -1,-4 -2,0 1,-4 2,0'),
   tipOver: pose('0,-19 0,-16 0,-9 -2,-15 -2,-20 1,-17 1,-23 1,-5 2,0 -1,-5 -2,0'),
+  // (VG: two more ways of celebrating: a finger to the lips at the other side's fans, the other hand cupped at the ear;
+  // down on one knee pointing both hands at the sky)
+  shush: pose('0,-19 0,-16 0,-9 -3,-15 -3,-18 2,-14 1,-17 -2,-5 -3,0 2,-5 3,0'),
+  kneelSky: pose('0,-15 0,-12 0,-5 -1,-16 -2,-21 1,-16 2,-21 4,-1 -2,0 5,-1 -1,0'),
 };
 // how each pose holds its head (packing.js headFor): face down diving, bowed when down, square on looking along
 const HEAD_AS = { dive: 'flat', ready: 'flexFront', crouch: 'flexFront' };
@@ -986,12 +991,16 @@ function keyed(keys, s) {
 // where a runner is along a run that slows to a stop: v px a second until t1, then easing to rest over `stop` seconds
 const runTo = (s, v, t1, stop) => (s < t1 ? v * s : v * t1 + v * Math.min(stop, s - t1) * (1 - Math.min(stop, s - t1) / (2 * stop)));
 // a club's player in a close-up: their team's look and pattern
-function kitOf(sd, team, i) { return { side: team, id: i, look: lookOf(sd, team, i), pat: i ? sd.pat[team] : 'hoops', accent: i ? sd.accent[team] : K, animal: playerOf(sd, team, i).animal }; }
+// VA-3 each player's manner (ui/variety.js): from their name and number, a forward's showier and a defender's plainer
+const FLAIR = { FW: 0.85, MF: 0.55, DF: 0.3, GK: 0.35 };
+export const playerManner = (p, nums = {}) => mannerOf(`player:${p.name}:${p.num}`, { form: FLAIR[p.pos] ?? 0.5, ...nums });
+function kitOf(sd, team, i) { const p = playerOf(sd, team, i); return { side: team, id: i, look: lookOf(sd, team, i), pat: i ? sd.pat[team] : 'hoops', accent: i ? sd.accent[team] : K, animal: p.animal, manner: playerManner(p) }; }
 const isKeys = (a) => Array.isArray(a) && Array.isArray(a[0]) && typeof a[0][1] !== 'number';
 export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   // (a track of states, animstate.js: each blended out of what the body is doing when it begins, triggered by the play)
   const p0 = Array.isArray(anim) && anim[0] && anim[0].pose !== undefined ? trackPose(anim, s, F, { x: o.xAt, dir, scale: o.scale ?? BODY }) : isKeys(anim) ? keyed(anim, s) : poseOf(anim, s);
-  const p = o.vary != null ? variant(p0, o.vary) : p0; // (AN-7: one of the move's three)
+  const p1 = o.vary != null ? variant(p0, o.vary) : p0; // (AN-7: one of the move's three)
+  const p = kit.manner && o.style !== false ? styled(p1, kit.manner) : p1; // (VA-3: in their own manner: their reach, how upright they carry themselves)
   if (kit.side != null && o.draw !== false) scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops', animal: kit.animal });
   return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, plane: o.view, pat: kit.pat, accent: kit.accent, build: kit.build, floor: o.floor ?? (o.lift ? o.y ?? FEET : undefined) });
 }
@@ -1027,6 +1036,17 @@ function celebrate(scr, b, s, sec, sd) {
     const circling = (t) => t >= 1.75 && t < still;
     keys = [[0, gait(85)], [1.3, gait(60)], [1.5, 'brake'], [1.65, 'duck'], [1.75, RUN], [still, RUN], [still + 0.1, (q) => (Math.floor(q * 4) % 2 ? 'duck' : 'duckPump')]];
     opts = (t) => { const a = round(Math.min(t, still)), z = circling(t) ? Math.sin(a) : 0; return { as: t < 1.75 ? 'duck' : 'run', y: FEET + Math.round(z * 5), scale: BODY * (1 + z * 0.12), dir: circling(t) ? (-Math.sin(a) >= 0 ? 1 : -1) : 1, behind: z < 0 }; };
+  } else if (b.close === 'shush') { // to the other side's fans at a run, pulled up, turned square to them: a finger to the lips, held
+    v = s < 1 ? 82 : 0; bk = (s - 1.3) / 0.5; still = 1.45;
+    xOf = (t) => runTo(t, 82, 1, 0.45); pan = Math.min(xOf(s), 82) - 60;
+    keys = [[0, gait(82)], [1.0, gait(60)], [1.15, 'brake'], [1.45, 'shush'], [D, 'shush']];
+    opts = (t) => ({ view: t > 1.35 ? 'front' : null, as: t > 1.35 ? 'flexFront' : 'run', vary: t > 1.35 ? who * 7 + Math.round(b.t) : undefined });
+  } else if (b.close === 'knee') { // a run, sliding down onto one knee, both hands pointing at the sky
+    v = s < 1.1 ? 84 : s < 1.6 ? 84 * (1.6 - s) * 2 : 0; bk = (s - 1.4) / 0.5; still = 1.9;
+    xOf = (t) => 40 + runTo(t, 84, 1.1, 0.6); pan = Math.max(0, xOf(s) - 72);
+    keys = [[0, gait(84)], [1.0, gait(84)], [1.1, 'drive'], [1.25, 'drop'], [1.5, 'kneel'], [1.8, 'kneelSky'], [D, 'kneelSky']];
+    opts = (t) => ({ as: t > 1.25 ? 'slideBack' : 'run', vary: t > 1.8 ? who * 7 + Math.round(b.t) : undefined });
+    extra = (j, t) => { if (t > 1.25 && t < 1.7) spray(scr, j[FB][0], t, 1); };
   } else { // the leap: up with both fists, down, and square to the camera, arms wide, roaring
     v = s < 1 ? 80 : 0; bk = (s - 1.15) / 0.5; still = 1.75;
     xOf = (t) => runTo(t, 80, 1, 0.4); pan = Math.min(xOf(s), 80) - 60;

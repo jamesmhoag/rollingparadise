@@ -320,7 +320,7 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
     const after = bc.beats.slice(i + 1, i + 9).filter((x) => x.kind !== 'slowmo'), cel = after[1]; // (the slowed replay: GB-36)
     if (b.e.res === 'goal') {
       ok(next.kind === 'goalreact' && next.scene === 'pitch' && !next.replay && next.net && next.cheer === b.e.team && Math.abs(next.dur - G.REACT_SECS) < 1e-6, 'GB-21 a goal: the reaction first, still on the stadium camera');
-      ok(cel.kind === 'celebrate' && cel.scene === 'close' && !cel.replay && ['slide', 'naruto', 'flag', 'fists'].includes(cel.close), 'GB-3 a goal: then the cut in to the scorers celebrating, live');
+      ok(cel.kind === 'celebrate' && cel.scene === 'close' && !cel.replay && G.CELEBRATIONS.includes(cel.close), 'GB-3 a goal: then the cut in to the scorers celebrating, live');
       ok(after[2].kind === 'strike' && after[2].close === 'strike' && after[2].replay && ['shot', 'header', 'tap', 'traffic', 'dive', 'volley', 'redirect', 'bicycle'].includes(after[2].how) && after[2].how === G.strikeOf(b.e, 100 - b.e.s0.x, after[2].fed) && after[2].who === b.e.who, 'GB-22 a goal: then the strike again, close up, marked Replay');
       ok(after[3].kind === 'netcam' && after[3].scene === 'net' && after[3].replay && after[3].side === b.side, 'GB-19 a goal: the replay cuts to the view from behind the net');
       ok(Math.abs(after[2].dur - G.strikeSecs(100 - b.e.s0.x)) < 1e-6, 'GB-22 the nearer the goal it was struck, the sooner the replay cuts to the net');

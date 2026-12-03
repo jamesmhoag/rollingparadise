@@ -42,6 +42,7 @@ export function bodyOf(p, plain = false) {
     upperR: G.upperR * girth * upper, elbowR: G.elbowR * (0.94 + 0.06 * girth), foreR: G.foreR * girth * (0.9 + 0.1 * upper), wristR: G.wristR, handR, neckR: G.neckR * girth * (0.95 + 0.1 * upper),
     ft: p.ft, unit: p.ft / H, left: frac(sd + 9) < 0.14, headSize, bulk, jump: 1.85 + 1.25 * (p.hops ?? 0.5), ballR: (BALL_FT * H) / p.ft };
   if (plain) { B.shorts = 1; B.sock = 0.02; } // (someone in a suit or a referee's stripes: long trousers)
+  B.shot = shotOf(r); // (VD-2 a jump shot of their own)
   cache.set(key, B); return B;
 }
 // how high off the floor they must be for a hand to be over the rim (a dunk), in feet
@@ -129,6 +130,16 @@ const J6 = mk({ ...J0, hip: [0, 0.88, 0], lean: 0.12, hR: [0.5, 0.5, -0.04], eR:
 // (the reference: the follow-through is held, the wrist snapped down, until the feet are back on the floor (the jump
 // lands at about 0.64 of the clip), and only then do the arms come down as the knees take the landing)
 const SHOT = [[0, J0], [0.14, J1], [0.24, J2, 1], [0.3, J3, 1], [0.36, J4, 1], [0.46, J5], [0.62, J5], [0.72, J6], [0.9, READY]];
+// VD-2 a shooter's own jump shot, from their seed (r: −0.5 … 0.5 each): how deep the dip, how high the set point (a
+// shot from the forehead or from over the head), quick or deliberate up to it, the release arm's angle, the guide hand
+// wide or tucked, the follow-through held long or dropped early, a little hitch at the top for some. The release itself
+// stays where it is (RELEASE.shot), so the ball always leaves on time.
+const nudge = (P, o) => mk({ ...P, ...Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(P[k]) ? P[k].map((x, i) => x + (v[i] || 0)) : P[k] + v])) });
+function shotOf(r) {
+  const dip = r(11) * 0.08, set = r(12) * 0.16, quick = r(13) * 0.04, arm = r(14) * 0.14, guide = r(15) * 0.16, hold = r(16), hitch = r(17) > 0.3;
+  const j1 = nudge(J1, { hip: [0, -dip, 0] }), j2 = nudge(J2, { hR: [0, set * 0.5, 0] }), j3 = nudge(J3, { hR: [0, set, 0], hL: [0, set * 0.8, guide] }), j4 = nudge(J4, { hR: [arm, set * 0.5, 0], hL: [0, 0, guide] }), j5 = nudge(J5, { hR: [arm * 1.2, 0, 0] });
+  return [[0, J0], [0.14 - quick, j1], [0.24 - quick, j2, 1], [0.3, j3, hitch ? 0 : 1], ...(hitch ? [[0.325, j3]] : []), [0.36, j4, 1], [0.46, j5], [0.62 + hold * 0.08, j5], [0.72 + hold * 0.06, J6], [0.9, READY]];
+}
 // the layup: the gather off the last dribble, the plant, the knee driven up and the ball laid up off one hand
 const L0 = mk({ hip: [0, 0.86, 0], lean: 0.24, fL: [0.34, 0, 0.03], fR: [-0.3, 0.14, 0.03], hR: [0.2, -0.4, 0], hL: [0.32, -0.36, -0.4], eR: [-0.8, -0.2, 0.5] });
 const L1 = mk({ hip: [0, 0.975, 0], lean: 0.1, twist: -0.15, fL: [-0.1, 0.02, 0.03], fR: [0.3, 0.4, 0.02], hR: [0.36, 0.3, -0.1], eR: [0.7, -0.6, 0.3], hL: [0.42, 0.2, -0.4], eL: [0.2, -0.7, 0.7] });
@@ -231,7 +242,7 @@ const bounced = (p, b, drop = 0.24) => ({ pose: { ...p, hR: [p.hR[0], p.hR[1] - 
 // how high a clip's jump goes, in feet }. → { pose, ball: how the ball is held ({ on: 'R' | 'both', … }) or null, up: feet off the floor }
 export function move(B, name, o = {}) {
   let u = o.u ?? 0; const sec = o.sec ?? 0, n = o.n ?? 0, v = o.v ?? 0; let pose, ball = null, up = 0;
-  if (name === 'shot' || name === 'ft') { pose = keyed(name === 'shot' && SHOTS[o.style] ? SHOTS[o.style] : SHOT, u); ball = u < RELEASE.shot ? (o.style === 'hook' ? { on: 'palm', w: clamp((u - 0.12) / 0.1, 0, 1) } : { on: 'set', w: clamp((u - (o.style === 'pull' ? 0.24 : 0.2)) / 0.1, 0, 1) }) : null; up = name === 'ft' ? 0 : (o.top ?? 0.5 * B.jump) * hump((u - 0.27) / 0.37); if (name === 'ft') pose = { ...pose, fL: [-0.03, 0, 0.08], fR: [0.06, 0, 0.08] }; }
+  if (name === 'shot' || name === 'ft') { pose = keyed(name === 'shot' && SHOTS[o.style] ? SHOTS[o.style] : B.shot || SHOT, u); ball = u < RELEASE.shot ? (o.style === 'hook' ? { on: 'palm', w: clamp((u - 0.12) / 0.1, 0, 1) } : { on: 'set', w: clamp((u - (o.style === 'pull' ? 0.24 : 0.2)) / 0.1, 0, 1) }) : null; up = name === 'ft' ? 0 : (o.top ?? 0.5 * B.jump) * hump((u - 0.27) / 0.37); if (name === 'ft') pose = { ...pose, fL: [-0.03, 0, 0.08], fR: [0.06, 0, 0.08] }; }
   else if (name === 'layup' || name === 'dunk') {
     // (AD-2: off a break they take off at full speed, the run carried into the jump; the long one leaves earlier. With a
     // take-off from the game (o.gather, o.take: how far through the beat they pick it up and leave the floor, from the
