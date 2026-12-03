@@ -14,7 +14,7 @@ is drawn two ways (`js/ui/brand.js`):
 A commercial break is the card, then three spots of `AD_EACH` (12) seconds each (`js/sport/packing.js`). Each spot
 (`js/ui/channels/ads.js`) is a list of shots cut together (cut, flash, whip pan, iris, zoom punch, glitch, slide,
 fade), with slammed titles, bursts, lower thirds, shimmer and sparkles (`js/ui/channels/adkit.js`), ending on the
-brand's logo and its line. They are made from the game's own things. The drinks and the dice are filmed, not drawn: the very drink and die bodies the game shows
+brand's logo and its line. They are made from the game's own things. The drinks, the dice and the foil packs are filmed, not drawn: the very bodies the game shows (packs torn open with their own tear, as the game opens them), and the trick cards as cards
 (gear3d's models, in the renderer's room and light) are placed on a bar top and shot through a camera
 (`js/ui/channels/filmed.js`, `filmGroups` in `js/ui/dice3d.js`), and the picture is put through the TV: brought down
 to 160×120 and read in its six tones, dithered. Until a body is made its shot shows its set alone.
@@ -24,7 +24,7 @@ to 160×120 and read in its six tones, dithered. Until a body is made its shot s
 | 0 | The Lounge | the lounge, the games on its TVs over the bar, a round slid along it; the finest selection going round, each named; a pour; the Paradise Special dressed over the top (umbrella, cherries, sugar rim, starfish); the Royal Blend alight; Diamond Drop |
 | 1 | Diesmith Foundry | the foundry lit by its molten pool; the game's dice (d20, d6, d12, d8) dropped in, sinking; the pour; the cast slammed shut; a sparkling super d20 spinning faster and faster |
 | 2 | Chip Exchange | through towers of chips; close on a stack; chips raining onto the stacks; one spinning down; the tiers' board |
-| 3 | Trick Trader | the Royal set foil pack turning; torn open; tricks flying out; a rare pull; the fan |
+| 3 | Trick Trader | every set's foil pack on the counter; all of them torn open at once, a trick rising out of each; the packs crumpled away and sixteen tricks fanned across the counter; a hand fanned close, the rare one lifted out turning |
 | 4 | Dice Shop | a glass d20 tumbling; forty of every shape (d4 to d20) poured out; the shelves, every shape in every finish; boxcars |
 | 5 | Coat Check | the coats going round; the claim ticket; the bell; handed back; the rail |
 | 6 | Gift Shop | down the jacket rack (every jacket's colour and price); the wallet wall; a jacket turning; a wallet opening; the exit |

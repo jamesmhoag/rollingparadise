@@ -25,7 +25,7 @@ import {
 import { fontPixels } from '../brand.js';
 import { screen } from '../pix.js';
 import { shoot, prop, vfov } from './filmed.js';
-import { drinkLook } from '../../content/finishes.js';
+import { drinkLook, packLook } from '../../content/finishes.js';
 
 const say = (n, k) => t(`tv.ad.${n}.${k}`);
 const up = (s) => String(s).toUpperCase();
@@ -107,15 +107,6 @@ function wallet(scr, cx, cy, s, tone, open = 0, clasp = 0) {
   scr.rect(x - 1, y - 1, w + 2, h + 2, K); scr.rect(x, y, w, h, tone); scr.rect(x, y, w, 1, toneAt(rankOf(tone) - 1)); scr.rect(x + Math.round(w / 2), y, 1, h, darker1(tone)); scr.rect(x, y + h - 1, w, 1, darker1(tone));
   for (let i = 2; i < w - 2; i += 2) { scr.set(x + i, y + 2, toneAt(rankOf(tone) - 1)); scr.set(x + i, y + h - 3, toneAt(rankOf(tone) - 1)); } // (its stitching)
   if (clasp === 1) { scr.rect(x + w - 4, y + h / 2 - 2, 4, 4, W); scr.set(x + w - 3, y + h / 2 - 1, E); } else if (clasp === 2) for (let i = 0; i < 6; i++) scr.set(x + w + i, Math.round(y + h / 2 + Math.sin(i) * 2), i % 2 ? H : W);
-}
-// a foil pack, square on (turn: how far round it has gone, its width the cosine of it), its set's name; → its mask
-function pack(scr, cx, cy, s, name, q, u, turn = 0, torn = 0) {
-  const w = Math.max(2, Math.round(30 * s * Math.abs(Math.cos(turn)))), h = Math.round(44 * s), x = Math.round(cx - w / 2), y = Math.round(cy - h / 2), mask = new Uint8Array(SW * SH), back = Math.cos(turn) < 0;
-  scr.rect(x - 1, y + 2, w + 2, h - 3, K);
-  for (let j = 3; j < h - 3; j++) for (let i = 0; i < w; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= SW || Y >= SH) continue; const stripe = ((i + j * 0.6 + u * 4) % 8) < 4; scr.px[Y * SW + X] = back ? (stripe ? M : S) : stripe ? S : M; mask[Y * SW + X] = 1; }
-  for (const [yy, dir] of [[y, 1], [y + h - 3, -1]]) { if (dir > 0 && torn >= 1) continue; for (let i = 0; i < w; i++) { const z = i % 3, tall = dir > 0 ? 3 - z : z + 1; if (dir > 0 && i / w < torn) continue; scr.rect(x + i, dir > 0 ? yy + z : yy, 1, tall, H); scr.set(x + i, dir > 0 ? yy + z - 1 : yy + tall, K); } }
-  if (!back && w > 16) { const cy2 = y + Math.round(h * 0.42); star(scr, cx, cy2, Math.round(7 * s), W, u); const p = fontPixels(up(name), 'comic', Math.max(5, Math.round(5 * s)), W); stamp(scr, p, cx, y + h * 0.72, { centre: true, scale: Math.min(1, (w - 4) / p.w), shadow: 1 }); for (let i = 0; i < q; i++) sparkle(scr, cx - (q - 1) * 3 + i * 6, y + h - 9, 1, H); }
-  return mask;
 }
 function star(scr, x, y, r, c, u = 0) { const p = []; for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2 + Math.sin(u * 2) * 0.1, rr = i % 2 ? r * 0.45 : r; p.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); } polyFill(scr, p.map(([a, b]) => [x + (a - x) * 1.3, y + (b - y) * 1.3]), K); polyFill(scr, p, c); }
 // a trick card, square on (flip: its turn, the back shown past a quarter), its trick's name
@@ -320,37 +311,43 @@ spot(2, [
 
 // 3 · Trick Trader
 const TRICK_NAMES = () => Object.values(D.TRICKS).map((x) => x.name).filter(Boolean);
+// the House's foil packs, every set (content/finishes.js packLook), and the tricks in them, filmed (ui/channels/filmed.js)
+const SETS = [1, 2, 3, 4], PACK_X = [-2.4, -0.8, 0.8, 2.4], PACK_Y = BAR_Y + 1.1; // (a pack stood on the counter: its middle)
+const packSpec = (q, n) => ({ pack: packLook(q, D.PACKS[q]), n });
+const TRICK_IDS = () => Object.keys(D.TRICKS).filter((id) => D.TRICKS[id].name);
+const trickAt = (k) => { const ids = TRICK_IDS(); return ids[(k * 7 + 3) % ids.length]; };
+const cardOf = (k, at, turn) => ({ spec: { card: trickAt(k), n: k }, at, turn });
+// pack i torn open through the shot: its tear run down from the top from `from` (seconds) over 0.7, then pulled open
+const tearing = (i, u, from) => { const p = span(u, from, from + 0.7), r = span(u, from + 0.7, from + 1); return { p, r,
+  renew: (M) => M.torn() > p + 0.05, act: (M) => { if (p > 0) M.tear((i % 2 ? -1 : 1) * 14, 34 - p * 64); if (r > 0) M.rip(r); } }; };
 spot(3, [
-  { d: 1.8, draw(scr, u) { // the pack, turning under the light
-    sweep(scr, 80, 46, 2.6, 5); pool(scr, 80, 110, 50, 8, -1.2); const P = D.PACKS[4];
-    const mask = pack(scr, 80, 56, 1.7, P.name, P.q, u, Math.sin(u * 1.6) * 0.9); shimmer(scr, mask, (u * 120) % 200 - 40, 8, 2); twinkles(scr, 8, 20, 10, 140, 100, u, 5);
-    slam(scr, say(3, 'c1'), 'comic', 11, 80, 106, u, 1.1);
+  { d: 2.0, draw(scr, u) { // the sets lined up on the counter, every one of them, turning under the lights
+    sweep(scr, 80, 40, 2.4, 5); for (const x of [26, 62, 98, 134]) pool(scr, x, 30, 16, 40, -0.9);
+    shoot(scr, [...bar(), ...SETS.map((q, i) => ({ spec: packSpec(q, 10 + i), at: [PACK_X[i], PACK_Y + (1 - easeOut(span(u, i * 0.12, i * 0.12 + 0.5))) * -3, 0], turn: [-6, Math.sin(u * 2 + i) * 28, 0] }))], { at: [0, 1, 9.4 - u * 0.5], look: [0, 0.35, 0], fov: 32 }, u);
+    twinkles(scr, 10, 10, 10, 150, 90, u, 5); slam(scr, say(3, 'c1'), 'comic', 12, 80, 104, u, 1.1);
   } },
-  { d: 1.6, cut: 'zoom', draw(scr, u) { // torn open: the strip off, the light out
-    sweep(scr, 80, 30, 2, 5); const tear = easeOut(span(u, 0.15, 0.7)), P = D.PACKS[4];
-    if (tear > 0.3) rays(scr, 80, 16, 12, u, -1.8, 20, 0, 140, 60);
-    const mask = pack(scr, 80, 70, 2.2, P.name, P.q, u, 0, tear); shimmer(scr, mask, (u * 150) % 220 - 40, 8, 2);
-    if (u > 0.7) { const f = u - 0.7; polyFill(scr, [[40 + f * 60, 20 - f * 60], [100 + f * 60, 14 - f * 70], [100 + f * 60, 18 - f * 70], [40 + f * 60, 24 - f * 60]], H); }
-    if (tear > 0.3) pool(scr, 80, 22, 40, 14, -2);
-    for (let i = 0; i < 10; i++) { const p = span(u, 0.5 + rnd(i) * 0.3, 1.5); if (p > 0 && p < 1) sparkle(scr, 80 + (rnd(i * 3) - 0.5) * 80 * p, 22 - p * 30, 2); }
+  { d: 2.6, cut: 'zoom', draw(scr, u) { // all of them torn open at once, a trick rising out of each
+    sweep(scr, 80, 30, 2, 5);
+    const cast = [...bar()]; SETS.forEach((q, i) => { const T = tearing(i, u, 0.15 + i * 0.22); cast.push({ spec: packSpec(q, i), at: [PACK_X[i], PACK_Y, 0], turn: [-4, 0, 0], renew: T.renew, act: T.act });
+      if (T.r > 0) cast.push(cardOf(i, [PACK_X[i], PACK_Y + easeOut(T.r) * 1.5 + easeOut(span(u, 0.15 + i * 0.22 + 1, 2.6)) * 0.6, -0.02], [0, 0, (i - 1.5) * 6])); });
+    shoot(scr, cast, { at: [0, 1, 8.6], look: [0, 0.85, 0], fov: 34 }, u);
+    SETS.forEach((q, i) => { const r = span(u, 0.85 + i * 0.22, 1.2 + i * 0.22); if (r > 0) pool(scr, 26 + i * 36, 40, 20, 26, -1.6 * (1 - r * 0.5)); });
   } },
-  { d: 2.4, cut: 'cut', draw(scr, u) { // the tricks fly out, one after another, at the camera
-    field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5 - 2.4 * Math.max(0, 1 - Math.hypot(x - 80, y - 100) / 90)); rays(scr, 80, 110, 16, u * 0.5, -0.8);
-    const names = TRICK_NAMES(); for (let i = 5; i >= 0; i--) { const p = span(u, i * 0.28, i * 0.28 + 0.9); if (p <= 0) continue; const e = easeOut(p), side = i % 2 ? 1 : -1;
-      card(scr, 80 + side * (10 + i * 8) * e, lerp(110, 50 - (i % 3) * 8, e), 0.6 + e * 1.1, names[(i * 7) % names.length], (1 - e) * 3); }
-    twinkles(scr, 10, 10, 10, 150, 110, u, 13);
+  { d: 2.4, cut: 'cut', draw(scr, u) { // the packs crumpled away, every trick in them fanned out across the counter
+    field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5 - 2.4 * Math.max(0, 1 - Math.hypot(x - 80, y - 100) / 100)); rays(scr, 80, 110, 16, u * 0.5, -0.8);
+    const cast = [...bar()]; SETS.forEach((q, i) => { const a = span(u, 0, 0.8); cast.push({ spec: packSpec(q, i), at: [PACK_X[i], PACK_Y - easeIn(span(u, 0.5, 1.2)) * 3, 0], turn: [-4, 0, 0], act: (M) => M.away(a) }); });
+    const n = 16; for (let k = 0; k < n; k++) { const e = easeOut(span(u, 0.2 + k * 0.06, 0.9 + k * 0.06)), from = [PACK_X[k % 4], PACK_Y + 1.5, 0], ang = (-0.5 + k / (n - 1)) * 2.4, to = [Math.sin(ang) * 3.6, 0.2 + Math.cos(ang) * 2.2, 0.4 - Math.abs(ang) * 0.2];
+      if (e > 0) cast.push(cardOf(k, [lerp(from[0], to[0], e), lerp(from[1], to[1], e), lerp(from[2], to[2], e)], [0, (1 - e) * 180, (-ang * 180) / Math.PI * e])); }
+    shoot(scr, cast, { at: [0, 1, 8.2], look: [0, 0.9, 0], fov: 34 }, u); twinkles(scr, 10, 10, 10, 150, 110, u, 13);
   } },
-  { d: 1.6, cut: 'flash', draw(scr, u) { // the rare pull: one card turned over, shining
-    field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 56, 20, u * 0.9, -2); const flip = Math.PI * (1 - easeOut(span(u, 0.1, 0.6)));
-    pool(scr, 80, 56, 60, 50, -1.4); card(scr, 80, 56, 2.6, TRICK_NAMES()[2], flip, true); twinkles(scr, 14, 20, 10, 140, 100, u, 7);
-    burst(scr, 124, 26, 26, 12, u, 0.6, say(3, 'c2'), { px: 11 });
+  { d: 2.2, cut: 'flash', draw(scr, u) { // a hand of them fanned close, the rare one lifted out at the back, turning to show itself
+    field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 50, 20, u * 0.9, -1.4);
+    const cast = []; for (let k = 0; k < 7; k++) { const ang = (-0.5 + k / 6) * 1.5 * easeOut(span(u, 0, 0.5)), lift = k === 3 ? easeOut(span(u, 0.7, 1.2)) : 0;
+      cast.push(cardOf(20 + k, [Math.sin(ang) * 1.5, -0.6 + Math.cos(ang) * 1.5 + lift * 0.9, k === 3 ? 0.4 * lift : -Math.abs(k - 3) * 0.02], [0, k === 3 ? lift * 360 : 0, (-ang * 180) / Math.PI * (1 - lift)])); }
+    shoot(scr, cast, { at: [0, 0.6, 5.4], look: [0, 0.6, 0], fov: 36 }, u);
+    if (u > 1.2) { pool(scr, 80, 40, 40, 34, -1.2); twinkles(scr, 14, 40, 10, 120, 80, u, 7); } burst(scr, 126, 24, 26, 12, u, 1.2, say(3, 'c2'), { px: 11 }); lowerThird(scr, say(3, 'c3'), u, 0.3, 2.2, 102);
   } },
-  { d: 1.6, cut: 'whip', draw(scr, u) { // the fan
-    sweep(scr, 80, 80, 2.4, 4.9); const names = TRICK_NAMES();
-    for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.28 * easeOut(span(u, 0, 0.5)), x = 80 + Math.sin(a) * 50, y = 74 - Math.cos(a) * 18; card(scr, Math.round(x), Math.round(y), 1.3, names[(i * 11 + 3) % names.length]); }
-    lowerThird(scr, say(3, 'c3'), u, 0.3, 1.6, 100);
-  } },
-  { d: 3.0, cut: 'flash', draw(scr, u) { endCard(scr, 3, u, 3, 'stripes'); } },
+  { d: 2.8, cut: 'flash', draw(scr, u) { endCard(scr, 3, u, 2.8, 'stripes'); } },
 ]);
 
 // 4 · Dice Shop

@@ -6,9 +6,13 @@
 //                             u the shot's second (what lives in a body, its fizz, its flame, goes on in step with it).
 //                             → false until every body is made (its shot shows its set alone till then, and the bodies
 //                             are made in the background), or without a renderer (the headless checks)
+//                             A pack ({ pack: a look, n }) is torn by the item's act(model) as it is filmed, and made
+//                             whole again (a fresh one) when its renew(model) says; a card ({ card: a trick's id, n })
 //   prop(kind, ...)           a few plain things to stand them on or pour into them: the bar top, a pour
 import { TV_W as SW, TV_H as SH, LADDER } from '../pix.js';
 import { bay } from './adkit.js';
+import * as D from '../../data.js';
+import { FONTS } from '../../content/assets.js';
 
 let G = null, asked = false, failed = false;
 const BODIES = new Map(), LIFE = new Map();
@@ -22,9 +26,34 @@ function want() {
 // a body for its spec: made once (in the background), null till it is. A die ({ die: { type, mat }, n }) is the game's
 // own die, the nth copy of it in the shot
 function bodyFor(spec) {
+  if (spec.pack) return packFor(spec);
+  if (spec.card) { const k = `card|${spec.card}|${spec.n || 0}`; if (!BODIES.has(k)) BODIES.set(k, { root: cardBody(spec.card) }); return BODIES.get(k); }
   if (spec.die) { const k = `die|${spec.die.type}|${spec.die.mat}|${spec.n || 0}`; if (!BODIES.has(k)) BODIES.set(k, { root: G.D3.dieBody({ type: spec.die.type, mat: spec.die.mat, up: [] }) }); return BODIES.get(k); }
   const k = keyOf(spec); if (BODIES.has(k)) return BODIES.get(k);
   BODIES.set(k, null); G.G3.modelFor(spec).then((M) => BODIES.set(k, M)).catch(() => BODIES.delete(k)); return null;
+}
+// A foil pack ({ pack: its look, n }) is torn as it is filmed, so it cannot be torn back: each is one of a pair, the
+// spare made in the background, swapped in when the shot wants it whole again (renew)
+const PACKS = new Map();
+function packFor(spec, renew = false) {
+  const k = `pack|${spec.pack.name}|${spec.n || 0}`; let P = PACKS.get(k);
+  const make = () => setTimeout(() => { try { P.spare = G.G3.packBody(spec.pack); } catch { /* no renderer */ } }, 0);
+  if (!P) { P = { cur: null, spare: null }; PACKS.set(k, P); setTimeout(() => { try { P.cur = G.G3.packBody(spec.pack); } catch { /* no renderer */ } make(); }, 0); return null; }
+  if (renew && P.spare) { P.cur = P.spare; P.spare = null; make(); }
+  return P.cur;
+}
+// a trick card as the House prints it: its type's colour along its top, the trick's art, its name in script, and the
+// card's back on its back. → a body (two faces), one for each card in the shot
+function cardBody(id) {
+  const T = G.T, def = D.TRICKS[id] || {}, col = D.TYPES[def.type]?.color || '#b98bff', w = 256, h = 356;
+  const face = (back) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'), r = 22;
+    c.beginPath(); c.roundRect(0, 0, w, h, r); c.clip(); const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, back ? '#5a3a9a' : '#3a2f6e'); g.addColorStop(1, back ? '#2a1a58' : '#1d1440'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    if (back) { c.strokeStyle = 'rgba(201,166,255,.5)'; c.lineWidth = 3; for (let y = -h; y < h * 2; y += 26) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y + w * 0.7); c.moveTo(0, y + w * 0.7); c.lineTo(w, y); c.stroke(); } c.strokeStyle = '#c9a6ff'; c.lineWidth = 8; c.strokeRect(14, 14, w - 28, h - 28); }
+    else { c.fillStyle = col; c.fillRect(0, 0, w, 22); c.strokeStyle = col; c.lineWidth = 4; c.strokeRect(2, 2, w - 4, h - 4);
+      const cx = w / 2, cy = 128; c.fillStyle = col; c.beginPath(); c.arc(cx, cy, 64, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, cy, 44, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(cx, cy, 30, 0, 7); c.fill();
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = `64px "${FONTS.script.family}"`; c.fillText(def.name || '', cx, 268, w - 24); c.fillStyle = col; c.font = `700 22px "${FONTS.display.family}"`; c.fillText(String(D.TYPES[def.type]?.name || '').toUpperCase(), cx, 316); }
+    const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return new T.MeshStandardMaterial({ map: t, roughness: 0.38, metalness: 0.1, transparent: true }); };
+  const geo = new T.PlaneGeometry(1.24, 1.72), root = new T.Group(), front = new T.Mesh(geo, face(false)), back = new T.Mesh(geo, face(true)); back.rotation.y = Math.PI; root.add(front, back); return root;
 }
 // ---------- props ----------
 const PROPS = new Map();
@@ -49,7 +78,8 @@ function toTV(scr, canvas) {
 export function shoot(scr, cast, cam, u) {
   want(); if (!G || failed) return false;
   const items = []; let ready = true;
-  for (const c of cast) { const M = c.root ? { root: c.root } : bodyFor(c.spec); if (!M) { ready = false; continue; } items.push({ ...c, M }); }
+  for (const c of cast) { let M = c.root ? { root: c.root } : bodyFor(c.spec); if (M && c.renew?.(M)) M = packFor(c.spec, true); if (!M) { ready = false; continue; } items.push({ ...c, M }); }
+  for (const it of items) it.act?.(it.M); // (what is done to it in the shot: a pack torn, crumpled up)
   if (!ready) return false;
   for (const it of items) { // (its life, in step with the shot: fizz rising, a flame flickering)
     const M = it.M; if (!M.frame || !M.live) continue; const k = keyOf(it.spec), L = LIFE.get(k) || { S: M.state(), u: -1 }; LIFE.set(k, L);

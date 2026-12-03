@@ -1060,6 +1060,8 @@ const modelOf = (spec) => { const key = keyOf(spec); WEAR.on = spec.kind !== 'dr
 // make these ready ahead of being shown (specs as embody takes): each is built, and drawn once so its shaders are compiled
 // pace(ms, kind): what to wait on between pieces; each thing is made in two, built and then drawn (see dice3d.preload)
 // a model as embody makes it (made once for its spec, then the same one): for a look at it outside the page's own (tests)
+// a foil pack of its own (to be torn: each a fresh one), for filming (ui/channels/filmed.js)
+export function packBody(L) { T = three(); return packModel(L); }
 export async function modelFor(spec) { await load(); T = three(); return modelOf(spec); }
 export async function prepare(specs, onProgress = () => {}, pace = () => new Promise((r) => setTimeout(r, 0))) { await load(); T = three(); let done = 0, took;
   await pace(undefined, 'gear');
