@@ -288,4 +288,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   rebounds (`move(B, 'rebound', { high })`: one gathered close under the rim snatched at the top of a full jump, a long
   carom met at the face or the chest off a little hop), and its catches (a bounce
   pass taken low at the hips, bent to it; a chest pass anywhere from the chest to up by the face, the ball flown to that
-  height).
+  height), and Prize Packing's grips (a packer in a grip, a hold or an end has each hand near the
+  other's neck, head, elbow, waist or knee put on it, whatever sizes, manners and idles did to the drawing).

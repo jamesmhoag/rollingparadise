@@ -11,6 +11,7 @@ import { RNG } from '../../util.js';
 import { t } from '../../text.js';
 import { commercial } from './ads.js';
 import { mannerOf, assign, jitter, styled } from '../variety.js';
+import { reach } from '../fit.js';
 
 const GROUND = 86, MID = 80, Z = 1.8; // where the packers stand, the mat's middle, and how big people are drawn
 const pose = (s) => s.split(' ').map((p) => p.split(',').map(Number));
@@ -365,6 +366,22 @@ function bodies(b, P, sec, hype, fade = null) {
     return snap(m[i] && STYLED.has(P.fig[i]) ? styled(j, m[i], null, Z, P.dir[i]) : j); });
 }
 
+// FT-3 the grips landing: a packer in a hold has each hand that is near the other's body (the neck, the head, an elbow,
+// the waist, a knee) put on it, the arm's lengths kept, so a grip is on them whatever the two bodies' sizes, manners and
+// idles have done to where the drawn hand was. (Only figures that hold someone, from the grips, holds and ends.)
+const GRIPPING = new Set(Object.entries(PAIRS).filter(([k]) => /^(grip|hold|end|air|top):|^(tie|snap|single|pick)$/.test(k)).flatMap(([k, P]) => (k === 'tie' ? [P.a[0], P.d[0]] : [P.a[0]])));
+const ON = [NECK, HEAD, EB, EF, HIP, KB, KF];
+function gripped(P, J) {
+  return J.map((mine, i) => {
+    if (!GRIPPING.has(P.fig?.[i])) return mine;
+    const them = J[1 - i]; let out = mine;
+    for (const [hand, side] of [[HB, 'B'], [HF, 'F']]) {
+      let best = null, bd = 3.2 * Z; for (const n of ON) { const d = Math.hypot(them[n][0] - out[hand][0], them[n][1] - out[hand][1]); if (d < bd) { bd = d; best = n; } }
+      if (best != null && bd > 0.6) out = reach(out, side, them[best], { lean: 0 });
+    }
+    return out === mine ? mine : snap(out);
+  });
+}
 // ---------- placing the pair ----------
 // → [packer 0's joints, packer 1's], who is in front, and each one's idle, for pose `key` with `att` attacking at mat x `cx`
 function placePair(key, att, cx, swap = false) {
@@ -1078,7 +1095,7 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
     const hype = b.kind === 'react' || b.kind === 'end' || b.kind === 'endfight' ? b.hype * (1 - 0.35 * k) : b.hype;
     const P = packers(b, k, sec); P.wig = variedWigs(b, k, P);
     const order = P.front === 1 ? [0, 1] : [1, 0];
-    const J = bodies(b, P, sec, hype, wigFade(sec, P.wig));
+    const J = gripped(P, bodies(b, P, sec, hype, wigFade(sec, P.wig)));
     const mood = moodsOf(b, k), V = VARIED.get(b), tapping = b.kind === 'end' && b.ref === 'stop' && V?.tap != null;
     if (b.kind === 'endfight' || (b.kind === 'end' && k < 0.6 && !tapping)) { // (the held one struggling under it: hands and feet thrashing, a beat apart)
       const d = 1 - b.att, f = Math.floor(sec * 9); J[d] = J[d].map((p, n) => ([HB, HF, FB, FF].includes(n) ? [p[0] + ((f + n) % 2 ? 1 : -1), p[1] - ((f + n) % 3 === 0 ? 1 : 0)] : p));
@@ -1125,7 +1142,7 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
 // at once, either side of the round's stats.
 const sizeOf = (name) => PACKERS.find((p) => p.name === name);
 function closeUps(scr, f, who, sec) {
-  const b = f.b, k = f.k, P = packers(b, k, sec); P.wig = variedWigs(b, k, P); const J = bodies(b, P, sec, b.hype);
+  const b = f.b, k = f.k, P = packers(b, k, sec); P.wig = variedWigs(b, k, P); const J = gripped(P, bodies(b, P, sec, b.hype));
   const intro = b.scene === 'intro', ws = intro ? [b.w] : [0, 1], zoom = intro ? 2.5 : 2.1, off = intro ? 14 : 24;
   const camOf = (i) => ({ zoom, yaw: 0, pitch: 0, gy: 122, cx: J[i][HIP][0] + (i ? -off : off), far: false });
   closeRoom(scr, sec, b.hype, camOf(ws[0]));
