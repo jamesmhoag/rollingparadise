@@ -18,7 +18,7 @@ import * as KB from '../../sport/kickball.js';
 import * as DH from '../../sport/dribblehoops.js';
 import { raceShow as fcShow } from '../../sport/fastcar-broadcast.js';
 import { raceShow as brShow } from '../../sport/beastrace-broadcast.js';
-import { momentsOf, recapOf, replayOf, matchReelOf, legacyOf, offerLegacy, legacyScore, RACES } from '../../sport/highlights.js';
+import { momentsOf, recapOf, replayOf, matchReelOf, legacyOf, offerLegacy, legacyScore, RACES, isScoring } from '../../sport/highlights.js';
 import { DRIVERS } from '../../content/drivers.js';
 import { CLUBS } from '../../content/clubs.js';
 import { TEAMS } from '../../content/teams.js';
@@ -564,3 +564,70 @@ function storyLine(st, n, sport) {
   return { w: n[st.winner] ?? '', l: n[st.loser] ?? '', d: unit, score: st.score ? `${st.score[st.winner]}-${st.score[st.loser]}` : '', place: ordinal(st.place ?? 1), pct: st.share ?? 0 };
 }
 const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+
+// ---------- cutaways while the game stops (docs/SPORTS-TV.md, BC-22) ----------
+// When play stops and the game sorts itself out (the ball fetched and thrown back, the sides walking to their places,
+// the packers back to their marks), the broadcast cuts away and the game goes on under it: an instant replay of a big
+// play just made (slowed, framed on it, HL-12) when the sport's own broadcast does not replay it, else a close shot of
+// fans in the stands, cheering a score or jeering a foul, a miss or a strikeout. Fans too going into each commercial
+// break and coming back from it. The picture comes back to the game before play starts again.
+const STOPS = { packing: ['idle'], globall: ['setup', 'settle', 'goalkick', 'whistle', 'back'], kickball: ['settle', 'swap'], dribblehoops: ['fetch', 'inb', 'lineup', 'sub', 'timeout'] };
+export const STOP_KINDS = STOPS;
+const OWN_REPLAY = new Set(['replay', 'slowmo', 'recap']), BUSY = new Set(['replay', 'slowmo', 'recap', 'stats', 'update', 'desk', 'final', 'result', 'card', 'goalreact', 'celebrate']);
+const JEER = new Set(['card', 'miss', 'k', 'block', 'steal', 'escape', 'slamEscape']);
+export const CUT_IN = 0.35, CUT_OUT = 0.3, CUT_MIN = 1.6, FAN_ADS = 1.4;
+export function cutawaysOf(sport, show, moments = momentsOf(sport, show)) {
+  const B = show?.beats || [], dead = new Set(STOPS[sport] || []), out = [], used = new Set();
+  if (!dead.size) return out;
+  const busy = (a, b) => B.some((x) => BUSY.has(x.kind) && x.t < b && x.t + x.dur > a) || show.overAt?.(a) || show.overAt?.(b);
+  for (let i = 0; i < B.length; i++) {
+    if (!dead.has(B[i].kind) || B[i].scene === 'ad') continue;
+    let j = i; while (j + 1 < B.length && dead.has(B[j + 1].kind) && B[j + 1].t - (B[j].t + B[j].dur) < 0.05) j++;
+    const a = B[i].t + CUT_IN, b = B[j].t + B[j].dur - CUT_OUT; i = j;
+    if (b - a < CUT_MIN || busy(a, b)) continue;
+    const before = moments.filter((m) => m.tk <= a && a - m.tk < 8).at(-1), n = out.length;
+    if (before && isScoring(before) && b - a >= 2.4 && !used.has(before.id) && replayOf(before).slow && !B.some((x) => OWN_REPLAY.has(x.kind) && x.t > before.tk && x.t - before.tk < 14)) { used.add(before.id); out.push({ a, b, kind: 'replay', m: before }); continue; }
+    // (the crowd: after a moment, its fans (cheering) or the other side's (jeering what went against them); otherwise about one stop in two)
+    const mood = before ? (JEER.has(before.kind) ? 'jeer' : 'cheer') : 'clap', side = before ? (JEER.has(before.kind) ? 1 - before.side : before.side) : n % 2;
+    if (before || hashOf(Math.round(a * 10)) < 0.5) out.push({ a, b: Math.min(b, a + 3.2), kind: 'crowd', mood, side, seed: Math.round(a * 7) });
+  }
+  // (fans going into each break and coming back from it)
+  for (const x of B) if (x.scene === 'ad') { if (x.t > FAN_ADS + 1) out.push({ a: x.t - FAN_ADS, b: x.t, kind: 'crowd', mood: 'cheer', side: 0, seed: Math.round(x.t), ads: 'in' }); out.push({ a: x.t + x.dur, b: x.t + x.dur + FAN_ADS * 0.85, kind: 'crowd', mood: 'clap', side: 1, seed: Math.round(x.t) + 3, ads: 'out' }); }
+  return out.sort((p, q) => p.a - q.a).filter((w, k, all) => !k || w.a >= all[k - 1].b);
+}
+const hashOf = (n) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; return ((Math.imul(x, 0xc2b2ae35) ^ (x >>> 16)) >>> 0) / 4294967296; };
+// The fans close up: three in the front row in their side's colours (light or dark), the stands behind out of focus.
+// cheer: on their feet, arms up and waving; jeer: arms down, fists shaken, heads shaking; clap: hands together
+export function fanShot(scr, sec, w) {
+  scr.fill(M);
+  for (let r = 0; r < 5; r++) { scr.rect(0, 8 + r * 11, SW, 2, S); for (let x = (r % 2) * 5 - 2; x < SW + 6; x += 10) crowdHead(scr, x, 6 + r * 11 + (Math.sin(sec * 4 + x + r) > 0.7 ? -1 : 0), ANIMALS[(x * 7 + r * 5 + w.seed) % ANIMALS.length], (x + r) % 2 ? 1 : -1, 1, false); }
+  scr.tone(0, 0, SW, 62, 1); scr.rect(0, 62, SW, SH - 62, K); scr.rect(0, 100, SW, 2, S);
+  const shirt = w.side ? S : W, trim = w.side ? E : S, skin = w.side ? M : H;
+  [30, 80, 130].forEach((x0, k) => {
+    const animal = ANIMALS[(w.seed * 3 + k * 5) % ANIMALS.length], ph = sec * (w.mood === 'cheer' ? 6 : 9) + k * 1.7, bob = w.mood === 'cheer' ? Math.round(Math.abs(Math.sin(ph)) * -5) : 0;
+    const shake = w.mood === 'jeer' ? Math.round(Math.sin(ph * 1.3) * 2) : 0, x = x0 + shake, y = 62 + bob; // (y: the shoulders)
+    // (the arms first, outlined, so the body sits over where they join)
+    const arm = (sx, ex, ey, hand) => { scr.line(sx, y + 6, ex, ey, K, 7); scr.line(sx, y + 6, ex, ey, shirt, 5); scr.disc(ex, ey, 3, K); scr.disc(ex, ey, 2, hand); };
+    if (w.mood === 'cheer') { const wv = Math.round(Math.sin(ph) * 5); arm(x - 14, x - 22 + wv, y - 30, skin); arm(x + 14, x + 22 + wv, y - 30, skin); }
+    else if (w.mood === 'jeer') { const f = Math.round(Math.sin(ph * 2) * 4); arm(x - 14, x - 20, y - 8 + f, K); arm(x + 14, x + 20, y - 8 - f, K); }
+    else { const c = Math.sin(ph * 1.6) > 0 ? 1 : 5; arm(x - 14, x - c, y + 2, skin); arm(x + 14, x + c, y + 2, skin); }
+    scr.ellipse(x, y + 26, 20, 22, K); scr.ellipse(x, y + 26, 18, 20, shirt); scr.rect(x - 16, y + 9, 32, 4, trim); // (a body, a scarf round it)
+    bigHead(scr, x, y + 2, animal, 4, shake >= 0 ? 1 : -1);
+  });
+  if (w.mood === 'jeer') { const b = up(t('tv.cut.boo')); scr.rect(4, 4, textWidth(b, 2) + 6, 14, K); scr.text(b, 7 + Math.round(Math.sin(sec * 9)), 6, W, 2); }
+  const tag = up(t('tv.live')); scr.rect(SW - textWidth(tag) - 8, 4, textWidth(tag) + 6, 9, K); scr.text(tag, SW - textWidth(tag) - 5, 6, W);
+}
+// A live game's channel with its cutaways laid over it (the game's own clock runs on under them)
+export function withCutaways(ch, sport, names = null) {
+  const show = ch?.show; if (!show?.beats || !STOPS[sport]) return ch;
+  let cuts = null, frames = new Map();
+  const list = () => (cuts ??= cutawaysOf(sport, { ...show, overAt: ch.overAt }));
+  return { ...ch, get cutaways() { return list(); }, draw(scr, sec) {
+    const w = list().find((x) => sec >= x.a && sec < x.b); if (!w) return ch.draw(scr, sec);
+    if (w.kind === 'crowd') return fanShot(scr, sec, w);
+    // (the instant replay: the play's action slowed to fit the stop, framed on it)
+    const r = replayOf(w.m), len = r.slow[1] - r.slow[0], sp = Math.min(0.55, len / (w.b - w.a)), ts = Math.min(r.slow[1], r.slow[0] + (sec - w.a) * sp);
+    let f = frames.get(w); if (!f) frames.set(w, (f = framer(ch, w.m, r)));
+    closeUp(scr, ch, ts, f.at(ts), f.zoom); marks(scr, sec, true, labelOf(w.m, names), up(t('tv.replay')));
+  } };
+}

@@ -3707,6 +3707,7 @@ export default {
   "packing.guard.arm": "Protect arm",
   "tv.call.shortly": "Match starts shortly",
   "tv.replay": "Replay",
+  "tv.cut.boo": "Boo!",
   "tv.highlights": "Highlights",
   "tv.hl.slowmo": "Slow mo",
   "tv.hl.match": "Match highlights",

@@ -145,5 +145,19 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
     ok(frames > 0 && inWin / frames >= 0.75, `HL-12 ${sp}: close up, the ball and the key actors stay in the window (${inWin} of ${frames} frames)`);
   } }
 
+// BC-22: cutaways while the game stops: only in a stop (the ball fetched, the sides to their places), never over the
+// sport's own replays or cards, back before play starts; an instant replay is of a big play just made; fans in and out of the breaks
+{ const HC = await import('../js/ui/channels/highlights.js');
+  for (const sp of ['packing', 'globall', 'kickball', 'dribblehoops']) {
+    const rec = HC.leagueRec(sp, 13), g = HC.readGame(rec, () => []), cs = HC.cutawaysOf(sp, g.show), B = g.show.beats;
+    const inStop = (w) => w.ads || B.filter((b) => b.t < w.b && b.t + b.dur > w.a).every((b) => HC.STOP_KINDS[sp].includes(b.kind));
+    ok(cs.length > 0 && cs.every(inStop), `BC-22 ${sp}: cutaways only while play stops (${cs.filter((w) => !inStop(w)).map((w) => w.a.toFixed(1)).join(' ')})`);
+    ok(cs.every((w) => w.kind !== 'replay' || (HL.isScoring(w.m) && w.m.tk <= w.a)), `BC-22 ${sp}: an instant replay is of a big play just made`);
+    ok(B.filter((b) => b.scene === 'ad').every((b) => cs.some((w) => w.ads === 'out' && Math.abs(w.a - (b.t + b.dur)) < 1e-6)), `BC-22 ${sp}: fans coming back from each break`);
+    ok(cs.every((w, k) => !k || w.a >= cs[k - 1].b), `BC-22 ${sp}: one cutaway at a time`);
+    const ch = HC.withCutaways({ draw: () => {}, show: g.show, total: g.show.total }, sp, HC.namesOf(rec)), scr = screen(TV_W, TV_H); let threw = null;
+    try { for (const w of cs.slice(0, 6)) ch.draw(scr, (w.a + w.b) / 2); } catch (e) { threw = e; } ok(!threw, `BC-22 ${sp}: the cutaways draw (${threw?.message})`);
+  } }
+
 if (fails.length) { console.log('FAIL ' + fails.slice(0, 40).join('\nFAIL ')); process.exit(1); }
 console.log('ok, highlights: key moments in every sport, the replays, the story, the recap, the match highlights, the legacy reel, the post-game show and the shows before the bet');

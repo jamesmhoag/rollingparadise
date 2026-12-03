@@ -18,7 +18,7 @@ import { CLUBS } from '../../content/clubs.js';
 import { setLeaving } from '../fieldcam.js';
 import { TEAMS } from '../../content/teams.js';
 import { HOOPS } from '../../content/hoopteams.js';
-import { postShow, withHighlights, leagueRec, pregameShow } from './highlights.js';
+import { postShow, withHighlights, leagueRec, pregameShow, withCutaways, namesOf } from './highlights.js';
 import { t } from '../../text.js';
 
 // A studio show is built once for its event and kept while that event is the sport's (one a sport): coming back to
@@ -58,7 +58,7 @@ export function recOf(ev) {
 // run: the day's games (the Book's events).
 export const POST_AFTER = 2; // seconds the last picture of the game holds before the show
 export function liveGame(ev, sp, run = null) {
-  const ch = gameChannel(ev, sp), rec = recOf(ev); if (!rec || !ch.show) return ch;
+  const rec = recOf(ev), ch = withCutaways(gameChannel(ev, sp), ev.sport, rec ? namesOf(rec) : null); if (!rec || !ch.show) return ch; // (cutaways while the game stops: BC-22)
   let post = null;
   const after = () => post ??= postShow(rec, (run?.fs?.book?.events || []).filter((e) => e.done && e.key !== ev.key).map(recOf).filter(Boolean), (rec.match.seed ?? rec.match.simSeed ?? 1) ^ 0x5f3759df, ch.show) || ch;
   // the end (PO-2): after the wide shot of the winners (each sport's own, PO-1), the crowd starts to leave, the edges
