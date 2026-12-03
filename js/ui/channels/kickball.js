@@ -16,6 +16,7 @@ import { BUILDS } from '../athlete.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
 import { DIVE } from '../animstate.js';
 import { reach, byHeight } from '../fit.js';
+import { tire } from '../variety.js';
 import { sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
@@ -91,7 +92,7 @@ function people(who) {
 const man = (sd, team, id) => KB.playerOf(sd.ix[team], id);
 const COACH_ID = -2; // (a base coach: the manager's own kind, not a player's)
 // (VA-3 each player in their own manner, from their speed, arm and power: ui/variety.js)
-const kit = (sd, team, id) => { const p = id === COACH_ID ? null : man(sd, team, id); return { side: team, id, look: sd.look[team], pat: sd.pat[team], accent: sd.accent[team], animal: id === COACH_ID ? TEAMS[sd.ix[team]].manager : p.animal, build: 'kickball', manner: p ? playerManner(p, { speed: p.spd, power: Math.min(1, p.pow / 1.1), bulk: Math.min(1, p.pow / 1.2) }) : null }; };
+const kit = (sd, team, id) => { const p = id === COACH_ID ? null : man(sd, team, id); return { side: team, id, look: sd.look[team], pat: sd.pat[team], accent: sd.accent[team], animal: id === COACH_ID ? TEAMS[sd.ix[team]].manager : p.animal, build: 'kickball', manner: p ? tire(playerManner(p, { speed: p.spd, power: Math.min(1, p.pow / 1.1), bulk: Math.min(1, p.pow / 1.2) }), (sd.tired ?? 0) * (team === sd.ft && id === sd.rl ? 2.4 : 1)) : null }; }; // (VA-5 worn by the innings: the roller most)
 const official = (animal) => ({ look: REF, animal, build: 'kickball' });
 // who plays a position for the side in the field, with this roller on the strip
 const idOf = (pos, rl, tm) => (pos === 'R' ? rl : tm.squad.findIndex((x) => x.pos === pos)); // (tm: the side's team: each fields its order its own way)
@@ -665,6 +666,7 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
       setHouse(house);
       const f = frame(bc, sec), { b, k } = f;
       if (b.scene === 'ad') return commercial(scr, b, k, sec);
+      sd.tired = Math.min(1, Math.max(0, ((b.inn ?? 1) - 1) / 9)) * 0.3; sd.ft = b.kt != null ? 1 - b.kt : null; sd.rl = b.e?.rl ?? b.rl; // (VA-5 how far into the match)
       if (b.scene === 'roll') ROLL[b.kind](scr, b, k, sec, sd, cast);
       else if (b.scene === 'field') fieldView(scr, b, k, sec, sd, cast, { cam3: cams || !!b.replay });
       else if (b.scene === 'close') closeUp(scr, b, k, sec, sd, cast);
