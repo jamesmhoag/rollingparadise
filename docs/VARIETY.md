@@ -191,3 +191,27 @@ for now, and the atmosphere never affects a match or a race (ST-2).
 2. **A manner per actor** (VA-3) from their numbers where there are some (speed, power, hops) and the seed for the rest;
    kept across matches, so a favourite player moves the same way every time.
 3. **Crowds as people** (ST-5) stay heads and shoulders at the far cameras, with their kinds shown at the near ones.
+
+## As built (December 2026)
+
+First, the shared variety and Prize Packing (on main; `tests/variety.mjs` in `npm test`):
+
+- **`js/ui/variety.js`** (Stage V): `mannerOf()` a manner per actor (tempo, size, carriage, flair, temper) from their
+  numbers and seed (VA-3); `chooser()` / `assign()` picks from a bank, never the same way twice running for one actor,
+  none over 35% once there are five picks, weighted by the moment and the manner, made once in a broadcast's beat order
+  and kept, so a replay or a scrub picks the same (VA-1, VA-2, VA-4); `jitter()` tempo ±15%, size ±12%, a side and a lean
+  (VA-2); `styled()` a pose made bigger or smaller and more upright or hunched by the manner; `spread()` for VA-8.
+  Not yet: fatigue (VA-5), eyes on it (VA-6), loose parts (VA-7), and the fit stage (FT).
+- **Prize Packing**: each packer's manner from their weight, record and streak, their idle at their own tempo and,
+  standing, in their own carriage and reach. Hand fighting from eleven moves, weighted by temper, a fiery one edging in
+  (VP-1). Takedowns in five ways (the double leg, the single leg, the ankle pick, the snap-down out of a collar tie, the
+  duck under), liked by the grip they land in (VP-2). The suplex in five ways (vertical, quick, delayed for a showy
+  packer, short, high), and every slam's lifted one held lower the heavier they are than the lifter (VP-3, FT-8).
+  Entrances (walk, strut, fists, a point to the house, the chest slapped), the stare-down before the handshake (still, on
+  the toes, the head cocked, chin up, a look away), the corner between rounds (a drink, the face wiped, leant back, head
+  down, blowing), the tap on a submission (on the mat, on the holder, frantic), the winner's celebration (fists, arms
+  wide, a point, the chest, a bow) and the resets after a break, each from its bank (VP-5, VP-8). The referee watching in
+  five ways (EX-1). The hall per bout: six to nine roof lights placed for the night, the house from half to full by the
+  card, empty seats in blocks, the faces sat in it, a reaction reaching the far seats after the near ones, flashes from
+  the stands on the big moments, the house lights up for the result (VP-6, ST-1, ST-4, ST-5).
+- Results: Prize Packing's outcomes are untouched (all of it is in the drawing).

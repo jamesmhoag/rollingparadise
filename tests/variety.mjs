@@ -1,0 +1,65 @@
+// Variety (docs/VARIETY.md): no two the same under like conditions. The shared picks and manners (Stage V), and Prize
+// Packing's banks and hall (Stage P).
+import { chooser, mannerOf, spread, styled, jitter } from '../js/ui/variety.js';
+import { varietyOf, hallOf, packingChannel, picksOf, F } from '../js/ui/channels/packing.js';
+import * as K from '../js/sport/packing.js';
+import { PACKERS } from '../js/content/packers.js';
+import { screen, TV_W, TV_H, HIP, NECK } from '../js/ui/pix.js';
+
+let failed = 0;
+const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
+
+// VA-1, VA-2, VA-8: a bank of five, picked 60 times by one actor: never the same twice running, every way used, none over
+// its share; the same seed picks the same
+{ const run = (seed) => { const ch = chooser(seed); return Array.from({ length: 60 }, () => ch.pick('a', 'move', 5)); };
+  const p = run(11), sp = spread(p, 5);
+  ok(sp.longest === 1 && sp.used === 5 && sp.top <= 0.36, `VA-8 a bank of five: no repeat in a row, all used, top share ${(sp.top * 100).toFixed(0)}%`);
+  ok(JSON.stringify(run(11)) === JSON.stringify(p) && JSON.stringify(run(12)) !== JSON.stringify(p), 'VA-8 the same seed, the same picks; another seed, others');
+  const w = chooser(3), heavy = Array.from({ length: 40 }, () => w.pick('a', 'm', 5, [5, 1, 1, 1, 1]));
+  ok(spread(heavy, 5).longest === 1 && heavy.filter((x) => x === 0).length > 8, 'VA-4 weighted picks favour the liked way, still never twice running');
+  const two = chooser(5); const a = two.pick('x', 'm', 3), b = two.pick('y', 'm', 3); ok([a, b].every((v) => v >= 0 && v < 3), 'VA-1 each actor picks for themselves'); }
+
+// VA-3: a manner of one's own: the same for the same person every time, different between people, and moved by their numbers
+{ const m1 = mannerOf('packer:A', { bulk: 0.9 }), m2 = mannerOf('packer:A', { bulk: 0.9 }), m3 = mannerOf('packer:B', { bulk: 0.9 });
+  ok(JSON.stringify(m1) === JSON.stringify(m2) && JSON.stringify(m1) !== JSON.stringify(m3), 'VA-3 a manner is the same for one person and differs between two');
+  const fast = mannerOf('x', { speed: 1, bulk: 0 }).tempo, slow = mannerOf('x', { speed: 0, bulk: 1 }).tempo;
+  ok(fast > slow, `VA-3 the quick and light move brisker than the slow and heavy (${fast.toFixed(2)} > ${slow.toFixed(2)})`);
+  const all = PACKERS.map((p) => mannerOf(`packer:${p.name}`, {})), keys = ['tempo', 'size', 'carriage', 'flair', 'temper'];
+  ok(keys.every((k) => Math.max(...all.map((m) => m[k])) - Math.min(...all.map((m) => m[k])) > 0.8), 'VA-3 across the packers each side of a manner spreads wide');
+  const j = jitter(4); ok(j.tempo >= 0.85 && j.tempo <= 1.15 && j.size >= 0.88 && j.size <= 1.12, 'VA-2 each time within ±15% tempo, ±12% size');
+  const P = F.stance, big = styled(P, { size: 1, carriage: 0 }), up = styled(P, { size: 0, carriage: 1 });
+  ok(Math.abs(big[4][0] - big[NECK][0]) > Math.abs(P[4][0] - P[NECK][0]) && up[0][1] < P[0][1] && up[HIP][1] === P[HIP][1], 'VA-3 an expansive one reaches further, an upright one carries the head higher, the hips where they were'); }
+
+// Stage P: a bout's picks. Takedowns, resets, the stare-down and the corner each drawn from their bank, never twice
+// running for one packer; the same bout picks the same; halls differ from bout to bout
+{ const seen = { shot: new Set(), reset: new Set(), stare: new Set(), corner: new Set(), cel: new Set(), tap: new Set() }; let repeats = 0, bouts = 0;
+  for (let s = 1; s <= 40; s++) {
+    const A = PACKERS[s % PACKERS.length], B = PACKERS[(s * 7 + 3) % PACKERS.length], who = { names: [A.name, B.name], animals: [A.animal, B.animal], streaks: [A.s, B.s] };
+    const bc = K.broadcast(K.script(s * 53, [{ p: 0.5 }, { p: 0.5 }])); varietyOf(bc, who); bouts++;
+    const last = {};
+    for (const b of bc.beats) {
+      const e = b.ex;
+      if (b.kind === 'move' && e?.res === 'takedown') { const v = picksOf(b)?.shot; if (v != null) { seen.shot.add(v); if (last[`s${e.att}`] === v) repeats++; last[`s${e.att}`] = v; } }
+      const r = picksOf(b)?.reset; if (r) for (const i of [0, 1]) { seen.reset.add(r[i]); if (last[`r${i}`] === r[i]) repeats++; last[`r${i}`] = r[i]; }
+      const st = picksOf(b)?.stare; if (st) st.forEach((x) => seen.stare.add(x));
+      const c = picksOf(b)?.cel; if (c != null) seen.cel.add(c);
+    }
+  }
+  ok(repeats === 0, `VP-2 no packer goes in the same way twice running (${repeats} repeats in ${bouts} bouts)`);
+  ok(seen.shot.size >= 4, `VP-2 the takedown bank is used (${seen.shot.size} of 5 ways seen)`);
+  ok(seen.reset.size >= 5 && seen.stare.size >= 4 && seen.cel.size >= 4, `VP-5, VP-8 resets, stare-downs and celebrations each from their banks (${seen.reset.size}, ${seen.stare.size}, ${seen.cel.size} ways seen)`);
+  const halls = Array.from({ length: 30 }, (_, i) => hallOf({ match: { seed: i * 977 + 5 } }, { names: [PACKERS[i % 18].name, PACKERS[(i + 5) % 18].name] }));
+  ok(new Set(halls.map((h) => h.lights.length)).size >= 3 && new Set(halls.map((h) => h.full.toFixed(2))).size > 10, 'VP-6 the hall differs from bout to bout: its lights, how full it is');
+  ok(halls.every((h) => h.lights.length >= 6 && h.lights.length <= 9 && h.full >= 0.55 && h.full <= 1), 'VP-6 six to nine lights, the house at least half full'); }
+
+// the channel still draws every moment of a bout with all of it on, and the same bout drawn twice is the same picture
+// (the picks are kept on the beats and made the same each time)
+{ let threw = false; const A = PACKERS[3], B = PACKERS[11], who = { names: [A.name, B.name], animals: [A.animal, B.animal] };
+  const bc = K.broadcast(K.script(9 * 53, [{ p: 0.5 }, { p: 0.5 }])), one = packingChannel(bc, who), two = packingChannel(K.broadcast(K.script(9 * 53, [{ p: 0.5 }, { p: 0.5 }])), who);
+  let same = 0, n = 0;
+  for (let t = 0; t < bc.total; t += 0.37) { const a = screen(TV_W, TV_H), b = screen(TV_W, TV_H); try { one.draw(a, t); two.draw(b, t); } catch (e) { threw = e; break; } n++; if (a.px.every((v, i) => v === b.px[i])) same++; }
+  ok(!threw, `the channel draws every moment with variety on${threw ? `: ${threw.message}` : ''}`);
+  ok(same === n, `the same bout drawn twice is the same picture (${same} of ${n} frames)`); }
+
+if (failed) { console.log(`${failed} variety check(s) failed`); process.exit(1); }
+console.log('ok, variety: banks never repeated in a row, manners of their own, Prize Packing\'s ways and halls');
