@@ -176,13 +176,16 @@ export function drinkTip(d) {
 const SHOP_ROOM = { diesmith: 'smith', trader: 'trader', lounge: 'lounge', dice: 'dice', exchange: 'exchange' };
 export const shopName = (shop) => tx(`tuner.rooms.${SHOP_ROOM[shop] || shop}`);
 // what a punch card's free item is, in words: the next anything, or the item it names (a drink, a chip, a die size, a trick)
-const freeName = (c) => { const f = c.free; if (!f || f === 'any') return tx('card.free.any'); const dr = D.DRINKS.find((d) => d.id === f);
+// (a coupon's item is named the same way)
+export const itemName = (f) => { if (!f || f === 'any') return tx('card.free.any'); const dr = D.DRINKS.find((d) => d.id === f), pk = /^pack:(\d+)$/.exec(String(f));
+  if (pk) return tx('card.free.pack', { name: D.PACKS[+pk[1]]?.name || pk[1] });
   return dr?.name || D.SHOP_CHIPS[f]?.name || D.TRICKS[f]?.name || (D.DICE[f] ? tx('card.free.die', { type: f }) : f); };
+const freeName = (c) => itemName(c.free);
 // a card's rule, written from its numbers (content/cards.js), so the words always match what it does
 export const cardRule = (id) => { const c = D.CARDS[id]; if (!c) return '';
   const shop = c.shop ? shopName(c.shop) : '';
   switch (c.kind) {
-    case 'discount': return tx('card.rule.discount', { pct: c.pct || 0, shop });
+    case 'coupon': return tx('card.rule.coupon', { shop, item: itemName(c.item) });
     case 'punch': return tx(c.per === 'visit' ? 'card.rule.punch.visit' : 'card.rule.punch', { n: c.punches || 5, shop, free: freeName(c) });
     case 'membership': return [c.early ? tx('card.rule.member.early', { n: c.early, shop }) : tx('card.rule.member', { shop }), tx('card.rule.member.only', { shop }), c.pct ? tx('card.rule.member.pct', { pct: c.pct }) : '', c.earn?.buys ? tx('card.rule.member.earn', { n: c.earn.buys, shop }) : ''].filter(Boolean).join(' ');
     case 'key': return tx('card.rule.key', { floor: D.FLOORS[c.floor]?.name || c.floor });
@@ -207,7 +210,7 @@ export function jacketTip(id, v) {
 const SVGNS = 'http://www.w3.org/2000/svg';
 const sv = (tag, attrs = {}, kids = []) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v); for (const k of kids) e.append(k); return e; };
 let artN = 0;
-const KIND_GLYPH = { discount: '%', punch: '●●', membership: 'M', key: '⚿', note: '✉', trading: '✧', business: '', other: '?' };
+const KIND_GLYPH = { coupon: '¢', punch: '●●', membership: 'M', key: '⚿', note: '✉', trading: '✧', business: '', other: '?' };
 export function cardArt(look = {}, W = 52, H = 72) {
   const id = `ca${++artN}`, L = { bg: ['#93a3c8', '#3a4a6a'], pattern: 'plain', border: 'plain', borderColor: '#ffffff', symColor: '#ffffff', edgeAt: 'none', edgeColor: '#ffffff', ...look };
   const svg = sv('svg', { class: 'card-art', viewBox: `0 0 ${W} ${H}`, width: W, height: H, 'aria-hidden': 'true' });

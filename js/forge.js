@@ -120,6 +120,14 @@ function apply(fx, fs, rolls, pair, rng) {
   return { faces: [iH, iL], before, after: fs.slice() };
 }
 
+// A die dyed in the shop (the Dice Shop's coloured dice): a plain die of `type` with one primary dye played on it, as a
+// forge plays it (one die of its size rolled; the face showing that value is changed). → [face values]
+export function dyedFaces(rng, type, dye) {
+  const n = facesOfType(type), fs = Array.from({ length: n }, (_, i) => i + 1);
+  if (DYES[dye]) apply(DYES[dye].fx, fs, [1 + rng.int(n)], DYES[dye].pair, rng);
+  return fs;
+}
+
 // Diamond: what pattern six dice make (see DIAMOND), and the faces it gives a die of n faces
 export function diamondPattern(rolls, n) {
   const count = {}; for (const v of rolls) count[v] = (count[v] || 0) + 1;

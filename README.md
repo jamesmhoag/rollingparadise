@@ -24,7 +24,8 @@ Hover anything — every chip, die, trick, number and button explains itself.
 1. **Choose a Roller**: Owl the Hustler, Fox the Rascal or Hog the Technician. Each has different per-turn limits, rewards for holding
    back, and position shape.
 2. **Intro bout** on house chips earns your 200¢ welcome stake.
-3. **Each floor**: walk the floor plan to the Diesmith, Trick Trader, Chip Exchange, Lounge and Sports Book, then
+3. **Each floor**: walk the floor plan to the Diesmith, Dice Shop, Trick Trader, Chip Exchange, Lounge and Sports Book (coupons in your
+   wallet's ticket fold are exchanged there for what they name; a membership gets you the shop's discount), then
    sit at a table.
 4. **Commit**: tilt the bout and lay out your position. Each table has a wager of its own to sit down; what you leave
    in your purse is yours even if you lose. A table is played once, win or lose.
@@ -76,6 +77,7 @@ a helper, an input, a drawing or a rule, look for the one that exists (`ui/form.
 | `docs/SPORTS-TV.md` | The Sports Book TVs and Prize Packing: the requirements by stage, and how each is checked |
 | `docs/COMMERCIALS.md` | The House's brands (the shops' neon signs) and the commercials on the Sports Book TVs |
 | `docs/HIGHLIGHTS.md` | Highlights for every sport: the key moments, the replays, the story, the legacy reel and the Paradise Sports post-game show |
+| `docs/COUPONS.md` | Coupons in the wallet's ticket fold, memberships carrying shop discounts, and the Dice Shop's shelf on every floor |
 | `docs/OPEN-QUESTIONS.md` | What is still needed from the designer to build the remaining systems |
 | `docs/ROUND-19.md` | The latest list of notes, with what was done for each |
 | `assets/` | The neon sign, split into its pink, cyan and dice tubes so each can flicker on its own |

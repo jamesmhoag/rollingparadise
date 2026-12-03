@@ -5,7 +5,7 @@ export const FIELD_HELP = {
   _: {
     name: 'Its name, as the game shows it.', text: 'Its rule or description, shown in hovers. Rules written from numbers elsewhere override this.',
     color: 'Its colour (a hex colour), used wherever it is drawn.', glyph: 'The short mark drawn on it.', floor: 'The first floor it appears on (1 Boogey Basement to 4 Royal Paradise).',
-    price: 'What it costs, in ¢.', cost: 'What it costs, in ¢ (before floor multipliers and discounts).', level: 'How far into the game it unlocks: 0 at the start; higher levels open after reaching later floors.',
+    price: 'What it costs, in ¢.', cost: 'What it costs, in ¢ (before floor multipliers and membership discounts).', level: 'How far into the game it unlocks: 0 at the start; higher levels open after reaching later floors.',
     id: 'Its id: how the game refers to it. Changing it breaks anything that points at it.', line: 'Its line of words, shown where it is introduced.', kind: 'What kind it is; the engine reads it to decide what it does.',
     mult: 'A multiplier applied to it.', turns: 'How many turns it lasts.', chance: 'A chance from 0 (never) to 1 (always).', list: 'Its row number in the design workbook\'s list (docs).',
     order: 'Where it comes in order: lower goes first.', flavor: 'Its line of flavour: character, not rules.', title: 'A title shown under its name.', life: 'How many turns it stays.',

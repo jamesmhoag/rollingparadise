@@ -4,7 +4,7 @@ import { RNG, sum, clamp } from './util.js';
 import * as D from './data.js';
 import { createBout, summary, barCapacity } from './bout.js';
 import { rollDie, boutCopy, matOf, dieName, boneDie, facesOf, upgrade } from './dice.js';
-import { forgePlan, castOut, castFaces, dyePrice } from './forge.js';
+import { forgePlan, castOut, castFaces, dyePrice, dyedFaces } from './forge.js';
 import { t as tx } from './text.js';
 import { script as scriptPacking, packHit, PACK_MARKETS, covers } from './sport/packing.js';
 import * as LN from './sport/lines.js';
@@ -46,7 +46,9 @@ function migrate(run) {
   }
   if (run.pass == null) { // the Royal Card became the Casino Pass; a run already on a floor holds that floor's pass, unless the card was dropped
     run.pass = run.cards?.includes('royal') ? Math.max(1, run.floor || 0) : 0; if (run.cards) run.cards = run.cards.filter((c) => c !== 'royal'); }
-  if (run.cards) run.cards = run.cards.filter((c) => !D.RETIRED_CARDS.includes(c)); // Business Cards became High Roller traits; Paradise and Resist cards are gone
+  if (run.cards) run.cards = run.cards.filter((c) => !D.RETIRED_CARDS.includes(c)); // Business Cards became High Roller traits; Paradise and Resist cards are gone; discount cards became coupons
+  if (!Array.isArray(run.coupons)) run.coupons = []; // coupons came after the ticket fold
+  if (run.cards) run.cards = run.cards.map((c) => D.RENAMED_CARDS[c] || c);
   if (run.cards?.includes('suite')) run.cards = run.cards.filter((c) => c !== 'suite'); // the one Suite Key became a key per floor
   // Suite Keys are passes now (run.keys, each cut for a room); a key card held by an older save moves over
   if (run.cards?.some((c) => /^suite_\d$/.test(c))) { run.keys = run.keys || []; for (const c of run.cards.filter((x) => /^suite_\d$/.test(x))) { const f = +c.slice(6); if (!run.keys.some((k) => k.floor === f)) run.keys.push({ floor: f, room: `${f}${String((run.nextId * 37 + f * 11) % 100).padStart(2, '0')}` }); } run.cards = run.cards.filter((x) => !/^suite_\d$/.test(x)); }
@@ -78,9 +80,10 @@ const printOf = (t) => ({ foil: t.foil, rar: t.rar, mis: t.mis }); // a copy kee
 const mkDie = (run, type, mat = D.DEFAULT_MAT) => ({ id: run.nextId++, type, mat, up: [] });
 const ledger = (run, label, amt) => { run.ledger.push({ label, amt, floor: run.floor }); if (run.ledger.length > 200) run.ledger.shift(); };
 export const hasCard = (run, id) => run.cards.includes(id);
-// The wallet: everything you collect is a card or a pass. A card (discounts, punch cards, memberships, notes, trading
+// The wallet: everything you collect is a card or a pass. A card (punch cards, memberships, notes, trading
 // cards...) takes one of the wallet's card slots; a pass (a floor's pass, a Suite Key) takes one of its pass slots.
-// Nothing rides anywhere else: there is no lanyard.
+// Coupons ride in the wallet's ticket fold, beside the Sports Book's tickets (see coupons below). Nothing rides anywhere
+// else: there is no lanyard.
 // The traits you play by: one for every High Roller's business card in your wallet. Each High Roller has their own
 // card, and one whose card you hold stays away for the run (newFloor), so no card is ever held twice; two cards with
 // the same kind of trait both count.
@@ -101,25 +104,44 @@ export function resolvePending(run, dropId) {
   run.cards = run.cards.filter((x) => x !== dropId); run.cards.push(id);
 }
 export function dropCard(run, id) { if (!hasCard(run, id)) return false; run.cards = run.cards.filter((x) => x !== id); return true; }
-// the Membership Card carries the Trader's discount as well; the two do not stack
 // ---------- shop cards ----------
 // the cards you hold of one kind for one shop (content/cards.js)
 const cardsFor = (run, kind, shop) => run.cards.filter((id) => D.CARDS[id]?.kind === kind && D.CARDS[id].shop === shop);
 export const memberOf = (run, shop) => cardsFor(run, 'membership', shop).length > 0;
 // how many floors early a membership opens that shop's items
 export const earlyAt = (run, shop) => Math.max(0, ...cardsFor(run, 'membership', shop).map((id) => D.CARDS[id].early || 0));
-// the best percentage off at a shop: a discount card, or a membership's own
-export const offAt = (run, shop) => Math.max(0, ...[...cardsFor(run, 'discount', shop), ...cardsFor(run, 'membership', shop)].map((id) => D.CARDS[id].pct || 0));
+// the percentage off at a shop: a shop's discount comes with its membership (the best one you hold)
+export const offAt = (run, shop) => Math.max(0, ...cardsFor(run, 'membership', shop).map((id) => D.CARDS[id].pct || 0));
+// ---------- coupons ----------
+// A coupon (content/cards.js kind 'coupon') is exchanged at its shop for the one item it names: that item costs nothing
+// and the coupon is spent. Coupons ride in the wallet's ticket fold (run.coupons), beside the Sports Book's tickets: the
+// fold has room for as many coupons as it has for tickets (the wallet's `tickets`), and they never take a card slot.
+// They are dealt at the start of a run (STARTER_COUPONS) and found in the Dodgy Corner; like tickets, they do not
+// outlast the run.
+export const couponsOf = (run) => (run.coupons || []).filter((id) => D.CARDS[id]?.kind === 'coupon');
+export const couponCap = (run) => ticketCap(run);
+export const couponRoom = (run) => couponsOf(run).length < couponCap(run);
+export function addCoupon(run, id) { if (D.CARDS[id]?.kind !== 'coupon' || !couponRoom(run)) return false; (run.coupons ||= []).push(id); return true; }
+export function dropCoupon(run, id) { const i = (run.coupons || []).indexOf(id); if (i < 0) return false; run.coupons.splice(i, 1); return true; }
+// whether a coupon names this item. A die size names any die of that size (and a cast of it at the Diesmith).
+const couponFits = (c, item) => item != null && c.item != null && String(c.item) === String(item);
+// a coupon you hold that is good for this item at this shop
+export const couponFor = (run, shop, item) => (item == null ? null : couponsOf(run).find((id) => D.CARDS[id].shop === shop && couponFits(D.CARDS[id], item)) || null);
 // a full punch card for this shop whose free item this is (free 'any', or the item's id)
 const punchReady = (run, shop, item) => (item == null ? null : cardsFor(run, 'punch', shop).find((id) => { const c = D.CARDS[id]; return (run.punch?.[id] || 0) >= (c.punches || 5) && (c.free === 'any' || !c.free || c.free === item); }) || null);
 export const punchesOf = (run, id) => run.punch?.[id] || 0;
-// a price at a shop, with your cards: free on a full punch card, else the best discount. item: what is bought (for punches)
-export const price = (run, shop, base, item = null) => (devFree(run) || punchReady(run, shop, item) ? 0 : Math.max(1, Math.round(base * (1 - offAt(run, shop) / 100))));
+// a price at a shop, with your wallet: free on a full punch card or a coupon for it, else the membership's discount.
+// item: what is bought (for punches and coupons)
+export const price = (run, shop, base, item = null) => (devFree(run) || freeBy(run, shop, item) ? 0 : Math.max(1, Math.round(base * (1 - offAt(run, shop) / 100))));
+// what makes this item free here: 'punch' (a full punch card), 'coupon' (a coupon for it), or null
+export const freeBy = (run, shop, item) => (punchReady(run, shop, item) ? 'punch' : couponFor(run, shop, item) ? 'coupon' : null);
 // after buying at a shop: punch cards take their punch (or are spent on a free item), and memberships earned are given
 function bought(run, shop, item, cost) {
-  run.punch = run.punch || {}; const freeBy = cost === 0 ? punchReady(run, shop, item) : null;
+  run.punch = run.punch || {}; const byPunch = cost === 0 && !devFree(run) ? punchReady(run, shop, item) : null;
+  const byCoupon = cost === 0 && !devFree(run) && !byPunch ? couponFor(run, shop, item) : null;
+  if (byCoupon) { dropCoupon(run, byCoupon); run.news.push(tx('run.coupon-used', { name: D.CARDS[byCoupon].name })); }
   for (const id of cardsFor(run, 'punch', shop)) { const c = D.CARDS[id];
-    if (id === freeBy) { run.punch[id] = 0; continue; }
+    if (id === byPunch) { run.punch[id] = 0; continue; }
     if (c.per === 'visit') { run.fs.punched = run.fs.punched || {}; if (run.fs.punched[id]) continue; run.fs.punched[id] = true; }
     run.punch[id] = Math.min(c.punches || 5, (run.punch[id] || 0) + 1); }
   run.fs.boughtAt = run.fs.boughtAt || {}; const n = (run.fs.boughtAt[shop] = (run.fs.boughtAt[shop] || 0) + 1);
@@ -146,8 +168,10 @@ export function newRun(who, jacketReq = 'standard', seed = (Date.now() ^ (Math.r
   for (const [type, n] of Object.entries(Rl.dice || {})) for (let i = 0; i < n; i++) run.dice.push(mkDie(run, type));
   run.tricks = (Rl.tricks || []).filter((id) => D.TRICKS[id]).map((id) => mkTrick(run, id));
   // cards kept from the last run are on the dresser; starters top the wallet up to two
-  const slots = walletOf(run).slots; run.cards = (gear.kept || []).filter((id) => D.CARDS[id]).slice(0, slots);
+  const slots = walletOf(run).slots; run.cards = (gear.kept || []).map((id) => D.RENAMED_CARDS[id] || id).filter((id) => D.CARDS[id]).slice(0, slots);
   for (const id of run.rng.shuffle(D.STARTER_CARDS)) { if (run.cards.length >= Math.min(2, slots)) break; if (!run.cards.includes(id)) run.cards.push(id); }
+  // two starter coupons go into the ticket fold
+  run.coupons = []; for (const id of run.rng.shuffle(D.STARTER_COUPONS)) { if (run.coupons.length >= Math.min(2, couponCap(run))) break; if (!run.coupons.includes(id)) addCoupon(run, id); }
   pocketMoney(run); // a jacket worn in finds its money
   return run;
 }
@@ -440,17 +464,33 @@ export function nameDie(run, id, name) { const d = run.dice.find((x) => x.id ===
 export const RETIRED = tx('run.the-diesmith-no-longer');
 export const dieUpgradeBlock = () => RETIRED;
 export const upgradeDie = () => false;
-// Dice Shop: plain Glass, Plastic and Metal dice, and Bone dice that carry a trait (content/dice.js)
+// Dice Shop (content/shops.js SHOPS.dice): a d4, d6 and d8 in Plastic, Glass and Metal (one material each); one complex
+// die (d10, d12 or d20) in a random material; two dice of one other material dyed two different primary colours; one
+// die of a complex material (Sparkling, Glimmering or Swirling); and any Bone dice the floor lists
 export const dieSellValue = (d) => Math.round(D.DICE[d.type].sell * (d.mat === 'bone' ? D.DICE_SHOP.boneMult / 2 : D.DICE_SHOP.mat[d.mat || D.DEFAULT_MAT] || 1));
-const diePrice = (floor, type, mat) => Math.round(D.DICE_SHOP.base[type] * (mat === 'bone' ? D.DICE_SHOP.boneMult : D.DICE_SHOP.mat[mat] || 1) * D.perFloor(D.SHOPS.dice.priceMult, floor, 1));
+const diePrice = (floor, type, mat, dyes = []) => Math.round((D.DICE_SHOP.base[type] * (mat === 'bone' ? D.DICE_SHOP.boneMult : D.DICE_SHOP.mat[mat] || 1) + dyePrice(dyes)) * D.perFloor(D.SHOPS.dice.priceMult, floor, 1));
 export function genDiceShop(run, floor = run.floor) {
-  const rng = run.rng, S = D.DICE_SHOP, Z = D.SHOPS.dice, types = D.COMPLEXITY.filter((t) => (S.from[t] || 1) <= floor + earlyAt(run, 'dice')), left = D.perFloor(Z.stock, floor, 1);
-  const basic = Array.from({ length: D.perFloor(Z.plain, floor, 6) }, (_, i) => { const mat = D.BASIC_MATS[i % D.BASIC_MATS.length], type = rng.pick(types);
-    return { key: run.nextId++, die: { type, mat, up: [] }, cost: diePrice(floor, type, mat), left }; });
+  const rng = run.rng, S = D.DICE_SHOP, Z = D.SHOPS.dice, early = earlyAt(run, 'dice');
+  const open = (list) => (list || []).filter((t) => D.DICE[t] && S.base[t] && (S.from[t] || 1) <= floor + early);
+  const opened = open(Object.keys(S.base)), out = [];
+  const list = (die, stock) => { if (stock > 0) out.push({ key: run.nextId++, die, cost: diePrice(floor, die.type, die.mat, die.dyes), left: stock }); };
+  // the three basic sizes, one in each basic material
+  const mats = rng.shuffle([...D.BASIC_MATS]), basic = open(Z.basic?.types);
+  basic.forEach((type, i) => list({ type, mat: mats[i % mats.length], up: [] }, D.perFloor(Z.basic?.stock, floor, 0)));
+  // the complex die: a random material
+  const cTypes = open(Z.complex?.types), cMat = rng.pick(D.BASIC_MATS);
+  if (cTypes.length) for (let i = 0; i < D.perFloor(Z.complex?.count, floor, 0); i++) list({ type: rng.pick(cTypes), mat: cMat, up: [] }, D.perFloor(Z.complex?.stock, floor, 0));
+  // the coloured dice: one size, one material that is not the complex die's, each a different primary
+  const kTypes = open(Z.colours?.types), kMats = D.BASIC_MATS.filter((m) => m !== cMat), kN = Math.min(D.PRIMARY_DYES.length, D.perFloor(Z.colours?.count, floor, 0));
+  if (kTypes.length && kN > 0) { const type = rng.pick(kTypes), mat = rng.pick(kMats), dyes = rng.shuffle([...D.PRIMARY_DYES]).slice(0, kN);
+    for (const dye of dyes) list({ type, mat, up: [], faces: dyedFaces(rng, type, dye).map((v) => ({ v })), dyes: [dye] }, D.perFloor(Z.colours?.stock, floor, 0)); }
+  // the mixed die: a complex material, any size open on this floor
+  const xMats = (Z.mixed?.mats || []).filter((m) => D.MATERIALS[m]);
+  if (xMats.length && opened.length) for (let i = 0; i < D.perFloor(Z.mixed?.count, floor, 0); i++) list({ type: rng.pick(opened), mat: rng.pick(xMats), up: [] }, D.perFloor(Z.mixed?.stock, floor, 0));
   // a Bone die is one of a kind (stock 1), carved but not yet set: its trait goes on the face it rolls when bought
-  const bone = Array.from({ length: D.perFloor(Z.bone, floor, 2) }, () => { const type = rng.pick(types), id = rng.pick(Object.keys(D.BONE));
-    return { key: run.nextId++, die: { type, mat: 'bone', bone: id, up: [], unset: true }, cost: diePrice(floor, type, 'bone'), left: 1 }; });
-  return basic.concat(bone).sort((a, b) => D.DICE[a.die.type].faces - D.DICE[b.die.type].faces || (a.die.mat === 'bone') - (b.die.mat === 'bone'));
+  const bTypes = open(D.COMPLEXITY);
+  if (bTypes.length) for (let i = 0; i < D.perFloor(Z.bone, floor, 0); i++) list({ type: rng.pick(bTypes), mat: 'bone', bone: rng.pick(Object.keys(D.BONE)), up: [], unset: true }, 1);
+  return out;
 }
 export const diceShop = (run) => { if (!run.fs.dice) run.fs.dice = genDiceShop(run); return run.fs.dice; }; // stocked on the first visit to each floor's Dice Shop
 export const dieCost = (run, it) => price(run, 'dice', it.cost, it.die.type);
@@ -462,7 +502,7 @@ export function setBone(run, die) {
 }
 export function buyShopDie(run, key) {
   const it = diceShop(run).find((x) => x.key === key), cost = it && dieCost(run, it); if (!it || !spend(run, cost, tx('run.bought-a', { dieName: dieName(it.die) }))) return false; bought(run, 'dice', it.die.type, cost);
-  const set = it.die.unset ? setBone(run, it.die) : { die: it.die }, die = { ...set.die, id: run.nextId++, up: [...set.die.up], tgt: set.die.tgt && [...set.die.tgt], faces: set.die.faces?.map((f) => ({ ...f })) };
+  const set = it.die.unset ? setBone(run, it.die) : { die: it.die }, die = { ...set.die, id: run.nextId++, up: [...set.die.up], tgt: set.die.tgt && [...set.die.tgt], faces: set.die.faces?.map((f) => ({ ...f })), ...(set.die.dyes ? { dyes: [...set.die.dyes] } : {}) };
   run.dice.push(die); it.left = (it.left ?? 1) - 1; if (it.left <= 0) run.fs.dice = run.fs.dice.filter((x) => x !== it);
   return { die, rolled: set.rolled };
 }
@@ -1238,6 +1278,7 @@ export function devEndGames(run) {
 export function devUnsearch(run) {
   const fs = run.fs, f = fs?.found; if (!fs) return false;
   if (f?.kind === 'card') { if (run.pendingCard === f.id) run.pendingCard = null; else dropCard(run, f.id); }
+  if (f?.kind === 'coupon') dropCoupon(run, f.id);
   if (f?.kind === 'bone') run.dice = run.dice.filter((d) => d.id !== f.id);
   if (f?.kind === 'claim' && f.no != null) run.claims = (run.claims || []).filter((c) => c.no !== f.no);
   fs.searched = false; fs.found = null; fs.foundDie = null; fs.foundClaim = null; return true;
@@ -1246,7 +1287,8 @@ export function searchFloor(run, meta) {
   if (run.fs.searched) return null; run.fs.searched = true;
   // the Dodgy Corner: each card's chance weight against finding nothing (content/cards.js)
   // (or a Bone die someone left behind, already rolled: its trait is set where it came up, D.SHADY.bone its weight)
-  const pool = D.FIND_CARDS.filter((id) => !hasCard(run, id)), none = D.SHADY.nothing || 0;
+  // (a coupon is only found with room for it in the ticket fold)
+  const pool = D.FIND_CARDS.filter((id) => (D.CARDS[id]?.kind === 'coupon' ? couponRoom(run) : !hasCard(run, id))), none = D.SHADY.nothing || 0;
   // (or a Coat Check pass: one you lost, or a High Roller's; D.SHADY.claim its weight)
   // (or a betting ticket: a stranger's, or one you lost; D.SHADY.ticket its weight, TK-8)
   const id = run.rng.weighted([...pool, '__none', '__bone', '__claim', '__ticket'], (x) => (x === '__none' ? none : x === '__bone' ? D.SHADY.bone || 0 : x === '__claim' ? D.SHADY.claim || 0 : x === '__ticket' ? (run.fs.book?.events.some((e) => TV_GAMES[e.sport]) ? D.SHADY.ticket || 0 : 0) : D.CARDS[x].corner || 0));
@@ -1257,6 +1299,7 @@ export function searchFloor(run, meta) {
   if (id === '__claim') { const got = findClaim(run, meta); if (!got) return 'none'; run.fs.foundClaim = got; run.fs.found = { kind: 'claim', no: got.claim?.no }; return 'claim'; }
   if (id === '__bone') { const types = D.COMPLEXITY.filter((t) => (D.DICE_SHOP.from[t] || 1) <= run.floor), b = setBone(run, { type: run.rng.pick(types), mat: 'bone', bone: run.rng.pick(Object.keys(D.BONE)), up: [] }).die;
     const die = { ...b, id: run.nextId++ }; run.dice.push(die); run.fs.foundDie = die.id; run.fs.found = { kind: 'bone', id: die.id }; return 'bone'; }
+  if (D.CARDS[id]?.kind === 'coupon') { addCoupon(run, id); run.fs.found = { kind: 'coupon', id }; return id; }
   addCard(run, id); run.fs.found = { kind: 'card', id }; return id;
 }
 

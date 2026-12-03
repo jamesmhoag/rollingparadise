@@ -19,10 +19,15 @@ export function shopMaker(page, redraw, openTable) {
   const F = draftForm(base, redraw), { P } = F;
   const num = (v, on, ph = '', w = '64px') => numIn(v, on, { step: 'any', ph, w });
   // a value for each floor: [f1, f2, f3, f4]
-  const floors = (k) => { const v = S[k], arr = Array.isArray(v) ? v : FLOORS.map(() => v);
-    return F.field(lab(`shops.${page}.${k}`), h('div', { class: 'row b-floors' }, ...FLOORS.map((f, i) => h('label', { class: 'b-floor' }, h('small', { text: D.FLOORS[f]?.name || f }), num(arr[i], (x) => { const out = arr.slice(); out[i] = x ?? 0; F.set([k], out); })))), [k]); };
+  // (ks: the key, or a group's key and its own, as the Dice Shop's shelf has them: ['basic', 'stock'])
+  const floors = (k, ks = [k], v = S[k]) => { const arr = Array.isArray(v) ? v : FLOORS.map(() => v);
+    return F.field(lab(`shops.${page}.${ks.join('.')}`), h('div', { class: 'row b-floors' }, ...FLOORS.map((f, i) => h('label', { class: 'b-floor' }, h('small', { text: D.FLOORS[f]?.name || f }), num(arr[i], (x) => { const out = arr.slice(); out[i] = x ?? 0; F.set(ks, out); })))), ks); };
+  // a group of settings (a part of the Dice Shop's shelf): its numbers by floor, and the sizes or materials it draws from
+  const group = (k, G) => h('div', { class: 'b-fields' }, h('span', { class: 'cap', text: t(`shops.${page}.${k}`) }),
+    ...Object.entries(G).map(([sub, v]) => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? F.field(lab(`shops.${page}.${k}.${sub}`), h('small', { text: v.map((x) => D.MATERIALS[x]?.name || x).join(', ') }), [k, sub])
+      : Array.isArray(v) ? floors(k, [k, sub], v) : null)));
   const one = (k) => { const v = S[k]; return F.field(lab(`shops.${page}.${k}`), typeof v === 'boolean' ? F.check([k], v) : num(v, (x) => F.set([k], x ?? 0), '', '90px'), [k]); };
-  const head = h('div', { class: 'b-fields' }, h('p', { class: 'sub', text: t(`shops.${page}.about`) }), ...Object.entries(S).filter(([k]) => k !== 'chips').map(([k, v]) => (Array.isArray(v) ? floors(k) : one(k))));
+  const head = h('div', { class: 'b-fields' }, h('p', { class: 'sub', text: t(`shops.${page}.about`) }), ...Object.entries(S).filter(([k]) => k !== 'chips').map(([k, v]) => (Array.isArray(v) ? floors(k) : v && typeof v === 'object' ? group(k, v) : one(k))));
   // what the player sees, floor by floor
   const cols = h('tr', {}, h('th', { text: t('shops.item') }), ...FLOORS.map((f) => h('th', { text: D.FLOORS[f]?.name || `${f}` })));
   let rows = [];
@@ -34,8 +39,18 @@ export function shopMaker(page, redraw, openTable) {
         return h('td', { class: open ? '' : 'dim' }, open ? h('span', { class: 'col b-cell' },
           h('label', { class: 'row', guide: 'build-option', tip: t('shops.cell.price.tip') }, h('small', { text: '¢' }), num(own.price?.[i], (x) => setOwn('price', i, x), D.shopPrice(id, f), '70px')),
           h('label', { class: 'row', guide: 'build-option', tip: t('shops.cell.stock.tip') }, h('small', { text: '×' }), num(own.stock?.[i], (x) => setOwn('stock', i, x), D.shopStock(id, f), '70px'))) : h('small', { text: t('shops.notYet', { floor: D.shopFloor(id) }) })); })); });
-  if (page === 'dice') rows = D.COMPLEXITY.flatMap((type) => [...D.BASIC_MATS, 'bone'].map((mat) => h('tr', {}, h('td', {}, h('span', { class: 'row' }, dieEl({ type, mat: mat === 'bone' ? 'bone' : mat, up: [] }, '', 'mini'), h('b', { text: `${type} ${mat === 'bone' ? t('shops.bone') : D.MATERIALS[mat]?.name || mat}` }))),
-    ...FLOORS.map((f) => (f >= (D.DICE_SHOP.from[type] || 1) ? h('td', { text: `${Math.round(D.DICE_SHOP.base[type] * (mat === 'bone' ? D.DICE_SHOP.boneMult : D.DICE_SHOP.mat[mat] || 1) * D.perFloor(S.priceMult, f, 1))}¢ ×${D.perFloor(S.stock, f, 1)}` }) : h('td', { class: 'dim', text: '—' }))))));
+  // the Dice Shop: each part of its shelf, with the die it would be on each floor (sizes opening as the floor does)
+  const dieRow = (label, die, k, priceOf) => h('tr', {}, h('td', {}, h('span', { class: 'row' }, dieEl(die, '', 'mini'), h('b', { text: label }))),
+    ...FLOORS.map((f) => { const n = k === 'bone' ? D.perFloor(S.bone, f, 0) : D.perFloor(S[k]?.count ?? 1, f, 1) && D.perFloor(S[k]?.stock, f, 0), at = priceOf(f);
+      return at == null || !n ? h('td', { class: 'dim', text: '—' }) : h('td', { text: `${at}¢ ×${k === 'bone' ? 1 : n}` }); }));
+  const dPrice = (type, mat, dyes = 0) => (f) => (f >= (D.DICE_SHOP.from[type] || 1) && D.DICE_SHOP.base[type] ? Math.round((D.DICE_SHOP.base[type] * (mat === 'bone' ? D.DICE_SHOP.boneMult : D.DICE_SHOP.mat[mat] || 1) + dyes) * D.perFloor(S.priceMult, f, 1)) : null);
+  const dyeCost = D.DYES[D.PRIMARY_DYES[0]]?.price || 0;
+  if (page === 'dice') rows = [
+    ...(S.basic?.types || []).flatMap((type) => D.BASIC_MATS.map((mat) => dieRow(`${type} ${D.MATERIALS[mat].name}`, { type, mat, up: [] }, 'basic', dPrice(type, mat)))),
+    ...(S.complex?.types || []).flatMap((type) => D.BASIC_MATS.map((mat) => dieRow(`${type} ${D.MATERIALS[mat].name}`, { type, mat, up: [] }, 'complex', dPrice(type, mat)))),
+    ...(S.colours?.types || []).flatMap((type) => D.BASIC_MATS.map((mat) => dieRow(t('shops.dice.dyed', { type, mat: D.MATERIALS[mat].name }), { type, mat, up: [], dyes: [D.PRIMARY_DYES[0]] }, 'colours', dPrice(type, mat, dyeCost)))),
+    ...(S.mixed?.mats || []).filter((m) => D.MATERIALS[m]).flatMap((mat) => Object.keys(D.DICE_SHOP.base).map((type) => dieRow(`${type} ${D.MATERIALS[mat].name}`, { type, mat, up: [] }, 'mixed', dPrice(type, mat)))),
+    ...(D.perFloor(S.bone, 4, 0) || D.perFloor(S.bone, 1, 0) ? D.COMPLEXITY.map((type) => dieRow(`${type} ${t('shops.bone')}`, { type, mat: 'bone', up: [] }, 'bone', dPrice(type, 'bone'))) : [])];
   if (page === 'trader') rows = [1, 2, 3, 4].map((q) => h('tr', {}, h('td', { text: t('shops.trader.q', { q: D.QNAME[q] }) }), ...FLOORS.map((f) => h('td', { text: `${D.perFloor(S.price, f, 50) * q}¢ ×${D.perFloor(S.stock, f, 1)}` }))))
     .concat(D.PACKS.slice(1).map((Pk) => h('tr', {}, h('td', { text: Pk.name }), ...FLOORS.map((f) => (f >= Pk.floor ? h('td', { text: `${D.perFloor(S.packPrice, f, 200) * Pk.q}¢ ×${D.perFloor(S.packStock, f, 1)}` }) : h('td', { class: 'dim', text: '—' }))))));
   if (page === 'lounge') rows = D.DRINKS.map((d) => h('tr', {}, h('td', { text: d.name }), ...FLOORS.map((f) => h('td', { text: `${Math.round(d.cost * D.perFloor(S.priceMult, f, 1))}¢ ×${D.perFloor(S.stock, f, 3)}` }))));

@@ -1,12 +1,12 @@
-// Build mode: Cards. Every card in the game by kind (content/cards.js): discount, punch and membership cards for each
+// Build mode: Cards. Every card in the game by kind (content/cards.js): coupons, punch and membership cards for each
 // shop, Suite Keys (one design a floor: the key itself is a pass, named for its room), notes, trading cards and the rest, and the High
-// Rollers' business cards (their traits). New discount, punch, membership, note and trading cards are made here. Each
+// Rollers' business cards (their traits). New coupons, punch, membership, note and trading cards are made here. Each
 // card's rule is written from its numbers; its print (colours, pattern, border, symbols, ink, font) is designed here
 // with a preview. The Dodgy Corner page sets which cards turn up there and how often.
 import { finishPicker } from './finish.js';
 import { draftForm, fieldRow, numIn, colourIn, tick, typed, askId, makerPage, previewCol } from './form.js';
 import { h, btn, lab, toast, guided } from './core.js';
-import { cardEl, cardRule, cardTip, shopName, cardBackEl, passEl, passBackEl, passLook, backLook, BACK_SHOWS } from './parts.js';
+import { cardEl, cardRule, itemName, cardTip, shopName, cardBackEl, passEl, passBackEl, passLook, backLook, BACK_SHOWS } from './parts.js';
 import { symbolPicker } from './neonmaker.js';
 import { flavorField } from './rostermaker.js';
 import { traitRule } from '../bout.js';
@@ -18,7 +18,7 @@ import { t } from '../text.js';
 import { NEW_CARD, CARD_PATTERNS, CARD_BORDERS, CARD_EDGE_AT } from '../content/cards.js';
 
 export const CORNER = '@corner';
-const MAKE = ['discount', 'punch', 'membership', 'note', 'trading'];
+const MAKE = ['coupon', 'punch', 'membership', 'note', 'trading'];
 // the list: grouped by kind, then the business cards
 export function cardList(sel, pick, filter = '') {
   const hit = (k, name) => !filter || `${k} ${name}`.toLowerCase().includes(filter);
@@ -99,14 +99,16 @@ export function cardMaker(id, redraw, openTable) {
   const { check } = F, colour = (ks, value) => F.colour(ks, value, { fallback: '#ffffff' });
   const L = C.look || {}, kind = C.kind || 'other', shops = D.CARD_SHOPS.map((k) => [k, shopName(k)]);
   // what a punch card's free item can be: anything, or one thing that shop sells
-  const freeOpts = () => [['any', t('card.free.any')], ...(C.shop === 'lounge' ? D.DRINKS.map((d) => [d.id, d.name]) : C.shop === 'exchange' ? D.SHOP_IDS().map((k) => [k, D.SHOP_CHIPS[k].name])
-    : C.shop === 'dice' || C.shop === 'diesmith' ? D.COMPLEXITY.map((k) => [k, k]) : C.shop === 'trader' ? Object.entries(D.TRICKS).map(([k, T]) => [k, T.name]) : [])];
+  const itemOpts = () => [...(C.shop === 'lounge' ? D.DRINKS.map((d) => [d.id, d.name]) : C.shop === 'exchange' ? D.SHOP_IDS().map((k) => [k, D.SHOP_CHIPS[k].name])
+    : C.shop === 'dice' || C.shop === 'diesmith' ? D.COMPLEXITY.map((k) => [k, k]) : C.shop === 'trader' ? [...D.PACKS.slice(1).map((P, i) => [`pack:${i + 1}`, itemName(`pack:${i + 1}`)]), ...Object.entries(D.TRICKS).map(([k, T]) => [k, T.name])] : [])];
+  const freeOpts = () => [['any', t('card.free.any')], ...itemOpts()];
   const pctOf = (w) => { const tot = D.FIND_CARDS.reduce((n, k) => n + (D.CARDS[k].corner || 0), 0) + (D.SHADY.nothing || 0); return tot ? Math.round((100 * (w || 0)) / tot) : 0; };
   const rule = [
     field('name', text(['name'], C.name), ['name']),
     fieldRow(lab('cards.f.kind'), h('b', { text: t(`card.kind.${kind}`) })),
-    ['discount', 'punch', 'membership'].includes(kind) ? field('shop', select(['shop'], shops, C.shop), ['shop']) : null,
-    kind === 'discount' || kind === 'membership' ? field('pct', num(['pct'], C.pct, { max: 100 }), ['pct']) : null,
+    ['coupon', 'punch', 'membership'].includes(kind) ? field('shop', select(['shop'], shops, C.shop), ['shop']) : null,
+    kind === 'coupon' ? field('item', select(['item'], itemOpts(), C.item), ['item']) : null,
+    kind === 'membership' ? field('pct', num(['pct'], C.pct, { max: 100 }), ['pct']) : null,
     kind === 'punch' ? field('punches', num(['punches'], C.punches, { min: 1 }), ['punches']) : null,
     kind === 'punch' ? field('per', select(['per'], [['purchase', t('cards.per.purchase')], ['visit', t('cards.per.visit')]], C.per || 'purchase'), ['per']) : null,
     kind === 'punch' ? field('free', select(['free'], freeOpts(), C.free || 'any'), ['free']) : null,
@@ -122,7 +124,7 @@ export function cardMaker(id, redraw, openTable) {
   const big = cardEl(id, 'big'); big._tip = () => cardTip(id); big.classList.add('has-tip');
   return h('div', { class: 'b-maker' }, h('div', { class: 'b-fields' }, h('span', { class: 'cap', text: t('cards.rule') }), ...rule, ...design),
     h('div', { class: 'col' }, h('span', { class: 'cap', text: t('maker.preview') }), bothSides(big, cardBackEl(id, 'big')), h('p', { class: 'sub', html: cardRule(id) }),
-      h('p', { class: 'dim', text: t(C.kind === 'key' ? 'cards.on.pass' : 'cards.on.wallet') })));
+      h('p', { class: 'dim', text: t(C.kind === 'key' ? 'cards.on.pass' : C.kind === 'coupon' ? 'cards.on.fold' : 'cards.on.wallet') })));
 }
 // the shop's members-only items, switched on and off here (they are kept on the items themselves)
 function membersOnly(shop, redraw) {

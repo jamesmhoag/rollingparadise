@@ -35,7 +35,7 @@ export const TUNING = {
     interventionShare: 0.5, // the share of your wager an Intervention takes
     barLossPaysDrink: true, // losing a bar bout buys your opponent the drink
   },
-  // the shops (prices and stock floor by floor are in content/shops.js: Build mode's Shops section; discounts, punches
+  // the shops (prices and stock floor by floor are in content/shops.js: Build mode's Shops section; coupons, punches
   // and memberships are on their cards: content/cards.js)
   shops: {
     shelfUp: 0.2, shelfDown: 0.25, // chance a shelf trick is one quality above / below the floor's

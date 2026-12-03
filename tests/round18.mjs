@@ -26,22 +26,24 @@ assert(canUpgrade(bone, 'boost'), 'a Bone die cannot be upgraded');
 assert(dieName(bone) === 'Accelerated Bone d6', 'a Bone die is named for its trait');
 assert(matOf({ type: 'd6', up: [] }) === 'plastic', 'old dice are Plastic');
 
-// the Dice Shop: plain dice of each material, Bone dice, floor gates
+// the Dice Shop: the basics in each material, a complex die, two dyed dice, a mixed die; Bone dice when the floor lists them
 const run = R.newRun('hustler', 'standard', 11); R.enterFloor(run, 1);
 const shop = R.diceShop(run);
-assert(shop.length === D.SHOPS.dice.plain[0] + D.SHOPS.dice.bone[0], 'the shop is stocked');
 assert(D.BASIC_MATS.every((m) => shop.some((x) => x.die.mat === m)), 'Glass, Plastic and Metal are all on the shelf');
-assert(shop.filter((x) => x.die.mat === 'bone').every((x) => x.die.bone && x.die.unset && !x.die.up.length && x.left === 1), 'Bone dice on the shelf: one of each, their trait not yet set');
 assert(shop.every((x) => (D.DICE_SHOP.from[x.die.type] || 1) <= 1), 'floor 1 sells only floor 1 dice');
-const cheap = shop.find((x) => x.die.mat === 'plastic'), pricey = shop.find((x) => x.die.mat === 'bone' && x.die.type === cheap.die.type);
+assert(!shop.some((x) => x.die.mat === 'bone'), 'no Bone dice unless the floor lists them');
+D.SHOPS.dice.bone = [2, 2, 2, 2]; R.enterFloor(run, 1); const boned = R.diceShop(run);
+assert(boned.filter((x) => x.die.mat === 'bone').length === 2 && boned.filter((x) => x.die.mat === 'bone').every((x) => x.die.bone && x.die.unset && !x.die.up.length && x.left === 1), 'Bone dice on the shelf: one of each, their trait not yet set');
+const cheap = boned.find((x) => x.die.mat === 'plastic' && !x.die.dyes), pricey = boned.find((x) => x.die.mat === 'bone' && x.die.type === cheap.die.type);
 if (pricey) assert(pricey.cost > cheap.cost, 'Bone dice cost more than plain ones');
-run.purse = 100000; const n = run.dice.length, b = shop.find((x) => x.die.mat === 'bone');
+run.purse = 100000; const n = run.dice.length, b = boned.find((x) => x.die.mat === 'bone');
 const got = R.buyShopDie(run, b.key), bd = run.dice.at(-1);
 assert(got && run.dice.length === n + 1 && bd.bone === b.die.bone && !bd.unset && bd.up.length === 1, 'buying a Bone die sets its trait and puts it in the pouch');
 assert(facesOf({ type: bd.type, up: [] }).some((f) => f.v === got.rolled), 'it was rolled as a standard die');
 assert(!R.diceShop(run).some((x) => x.key === b.key), 'and it is gone from the shelf (one of a kind)');
 assert(R.forgeWhy(run, 'd4', [run.dice.at(-1).id]), 'Bone dice are never melted in a forge');
 assert(R.dieUpgradeBlock(run, run.dice.at(-1), 'boost'), 'the Diesmith will not upgrade a Bone die');
+D.SHOPS.dice.bone = [0, 0, 0, 0];
 R.enterFloor(run, 3);
 assert(R.diceShop(run).length && R.diceShop(run) !== shop, 'each floor restocks the Dice Shop');
 

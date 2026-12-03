@@ -9,11 +9,21 @@ export const SHOPS = {
     priceMult: [1, 1, 1, 1], // × the chip's tier price (or its own price)
     chips: {}, // a chip's own price and stock by floor: { id: { price: [..], stock: [..] } } (a blank floor keeps the default)
   },
-  // the Dice Shop: plain dice in each material, and Bone dice
+  // the Dice Shop: every floor stocks the same shelf, rolled afresh (run.js genDiceShop):
+  //   basic: one die of each `types` size, the three in Plastic, Glass and Metal (one each, in a shuffled order)
+  //   complex: `count` dice of one of `types` (only the sizes sold on that floor: DICE_SHOP.from), a random basic material
+  //   colours: `count` dice of one size from `types`, all one basic material (never the complex die's), each dyed a
+  //            different primary colour (red, blue, yellow; the dye plays on the die as a forge plays it)
+  //   mixed: `count` dice of any size sold on that floor, in one complex material (Sparkling, Glimmering or Swirling)
+  //   bone: Bone dice that carry a trait (one of a kind each); none unless set here
+  // `stock` is how many of each die listed. The floors differ in what is open on them (a d12 from floor 2, a d20 from 3)
+  // and in the price.
   dice: {
-    plain: [6, 6, 6, 6], // plain dice listed
-    bone: [2, 2, 2, 2], // Bone dice listed
-    stock: [2, 2, 2, 2], // of each die listed
+    basic: { types: ['d4', 'd6', 'd8'], stock: [10, 10, 10, 10] },
+    complex: { types: ['d10', 'd12', 'd20'], count: [1, 1, 1, 1], stock: [5, 5, 5, 5] },
+    colours: { types: ['d4', 'd6', 'd8'], count: [2, 2, 2, 2], stock: [3, 3, 3, 3] },
+    mixed: { mats: ['swirling', 'glimmering', 'sparkling'], count: [1, 1, 1, 1], stock: [3, 3, 3, 3] },
+    bone: [0, 0, 0, 0], // Bone dice listed
     priceMult: [1, 1.5, 2.25, 3.5], // × the die's base price (Dice Shop table) × its material
   },
   // the Trick Trader: the shelf (one trick for each class and one for anyone), restocks, and foil packs

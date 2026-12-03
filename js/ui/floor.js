@@ -164,6 +164,8 @@ const setItem = (el, name, sub, price) => { el.querySelector('.main b').innerHTM
 // how many of a thing a shop has left, beside its name; and a row's state: locked when not sold here or sold out, its
 // button off when you cannot pay
 const leftTag = (n) => `<span class="left dim">${tx('shop.left', { n })}</span>`;
+// a shop price as shown: in cents, or what makes it free (a coupon in your ticket fold, a full punch card)
+const costTag = (shop, item, cost) => (cost ? cents(cost) : tx(R.freeBy(app.run, shop, item) === 'coupon' ? 'floor.free-coupon' : 'floor.free-punch-card'));
 const stocked = (el, open, n, cost) => { el.classList.toggle('locked', !open || n <= 0); el.lastChild.classList.toggle('off', !open || n <= 0 || app.run.purse < cost); };
 function tryDo(ok, el, msg) { if (!ok) { toast(msg || tx('shop.cantAfford'), 'warn'); if (el) pulse(el, 'shake'); } return ok; }
 
@@ -204,7 +206,7 @@ function smithPanel() {
       : t('smith.rolls', { n: plan.reqs.length, type, dice: diceSummary(rolled) });
     for (const el of pouch.children) el.classList.toggle('rolls', rolled.some((d) => el === pouchEl.get(d.id)));
     const why = R.forgeWhy(run, type, melt, dyes), cost = R.forgeCost(run, type, dyes);
-    const acts = [{ k: 'forge', name: tx('floor.cast-a', { type }), sub: why ? `<span class="bad">${why}</span>` : tx('floor.melts', { diceSummary: diceSummary(md), v: played.length ? tx('floor.with', { join: played.map((k) => D.DYES[k].name).join(', ') }) : '' }), price: cents(cost), label: tx('floor.forge'), off: !!why,
+    const acts = [{ k: 'forge', name: tx('floor.cast-a', { type }), sub: why ? `<span class="bad">${why}</span>` : tx('floor.melts', { diceSummary: diceSummary(md), v: played.length ? tx('floor.with', { join: played.map((k) => D.DYES[k].name).join(', ') }) : '' }), price: costTag('diesmith', type, cost), label: tx('floor.forge'), off: !!why,
       go: () => { const r = R.forge(run, type, melt, dyes); if (!r) return toast(why || tx('floor.the-diesmith-cannot-cast'), 'warn'); last = r; melt = []; dyes = []; } }];
     if (!why && rolled.length) acts[0].sub += ` ${t('smith.rolls.lost', { dice: diceSummary(rolled) })}`;
     if (melt.length === 1) { const d = run.dice.find((x) => x.id === melt[0]); acts.push({ k: 'sell', name: tx('floor.sell-this', { dieName: dieName(d) }), sub: tx('floor.the-diesmith-pays-in'), price: `+${cents(R.dieSellValue(d))}`, label: tx('floor.sell'), go: () => { tryDo(R.sellDie(run, d.id), null, tx('floor.keep-at-least-one')); melt = []; } }); }
@@ -229,7 +231,7 @@ function diceShopPanel() {
     syncList(shelf, R.diceShop(run), (it) => it.key, (it) => { const el = item(it.die.mat === 'bone' ? 'bone' : '');
       el.append(btn(tx('shop.buy'), () => { const got = R.buyShopDie(run, it.key); tryDo(got, el); if (got?.rolled != null) boneSet(got); done(); }, null, 'small')); el.prepend(dieEl(it.die)); el._tip = () => dieTip(it.die); el.classList.add('has-tip'); return el; },
     (el, it) => { const B = it.die.bone && D.BONE[it.die.bone];
-      setItem(el, `${dieName(it.die)} ${`<span class="left dim">${tx('shop.left', { n: it.left ?? 1 })}</span>`}`, B ? tx(it.die.unset ? 'floor.bone-unset' : 'floor.cannot-be-melted-or', { join: faceList(it.die).join(' '), upgradeText: D.upgradeText(B.up) }) : `${faceList(it.die).join(' ')} <span class="dim">${D.MATERIALS[it.die.mat].text}</span>`, cents(R.dieCost(run, it)));
+      setItem(el, `${dieName(it.die)}${(it.die.dyes || []).map((k) => ` <span class="dim">· ${D.DYES[k]?.name || k}</span>`).join('')} ${`<span class="left dim">${tx('shop.left', { n: it.left ?? 1 })}</span>`}`, B ? tx(it.die.unset ? 'floor.bone-unset' : 'floor.cannot-be-melted-or', { join: faceList(it.die).join(' '), upgradeText: D.upgradeText(B.up) }) : `${faceList(it.die).join(' ')} <span class="dim">${(it.die.dyes || []).map((k) => D.DYES[k]?.text || '').join(' ')} ${D.MATERIALS[it.die.mat].text}</span>`, costTag('dice', it.die.type, R.dieCost(run, it)));
       el.lastChild.classList.toggle('off', run.purse < R.dieCost(run, it)); });
     if (!R.diceShop(run).length) syncList(shelf, [{ k: 0 }], (x) => x.k, () => h('p', { class: 'sub', text: tx('floor.sold-out-until-the') }));
   }
@@ -251,7 +253,7 @@ function traderPanel() {
   const done = after(render);
   function render() {
     syncList(shelf, fs.shop, (it) => it.key, (it) => { const el = trickItem(run, (e) => e._t); el.append(btn(tx('shop.buy'), () => { tryDo(R.buyTrick(run, it.key), el); done(); }, null, 'small')); return el; },
-      (el, it) => { const [n, s] = showTrick(el, it.trick); setItem(el, `${n} ${leftTag(it.left ?? 1)}`, s, cents(R.price(run, 'trader', it.cost))); el.lastChild.classList.toggle('off', run.purse < R.price(run, 'trader', it.cost)); });
+      (el, it) => { const [n, s] = showTrick(el, it.trick); const cost = R.price(run, 'trader', it.cost, it.trick.id); setItem(el, `${n} ${leftTag(it.left ?? 1)}`, s, costTag('trader', it.trick.id, cost)); el.lastChild.classList.toggle('off', run.purse < cost); });
     syncList(mine, bookView(run.tricks), (t) => t.uid, (t) => { const el = trickItem(run, (e) => e._t);
       el.append(btn(tx('floor.sell'), () => { const poor = !R.canSell(el._t); tryDo(poor ? R.trashTrick(run, t.uid) : R.sellTrick(run, t.uid), el, tx('floor.keep-at-least-one-2')); done(); },
         () => (R.canSell(el._t) ? `<b>Sell</b><p>${cents(R.trickValue(run, el._t))}: ${D.CONDITIONS[D.condOf(el._t)].name} sells at ${Math.round(D.CONDITIONS[D.condOf(el._t)].sell * 100)}% of its price.</p>` : tx('floor.trash-poor-tricks-cannot')), 'small danger')); return el; },
@@ -259,7 +261,7 @@ function traderPanel() {
         setItem(el, n, s, sells ? `sells ${cents(R.trickValue(run, t))}` : 'Poor'); swapText(el.lastChild, sells ? 'Sell' : 'Trash'); el.lastChild.classList.toggle('off', run.tricks.length <= 1); });
     syncList(packs, D.PACKS.slice(1), (P) => P.q, (P) => { const el = item(); el.append(btn(tx('floor.open'), () => { const got = R.buyPack(run, P.q); tryDo(got, el, !R.packOpen(run, P.q) ? tx('floor.sold-from-floor', { floor: P.floor }) : null); done(); if (got) openPack(P.q, got, run.cls).then(() => rerender()); }, null, 'small'));
       el._tip = () => tx('floor.foil-pack-five-tricks', { name: P.name, QNAME: D.QNAME[P.q] }); el.classList.add('has-tip'); return el; },
-      (el, P) => { const open = R.packOpen(run, P.q), n = R.packLeft(run, P.q); setItem(el, `${P.name} <span class="dim">· foil pack</span>${open ? ` ${leftTag(n)}` : ''}`, `Five ${D.QNAME[P.q]} tricks, Mint, one rarer`, !open ? `floor ${P.floor}` : n > 0 ? cents(R.packCost(run, P.q)) : tx('shop.soldOut'));
+      (el, P) => { const open = R.packOpen(run, P.q), n = R.packLeft(run, P.q); setItem(el, `${P.name} <span class="dim">· foil pack</span>${open ? ` ${leftTag(n)}` : ''}`, `Five ${D.QNAME[P.q]} tricks, Mint, one rarer`, !open ? `floor ${P.floor}` : n > 0 ? costTag('trader', `pack:${P.q}`, R.packCost(run, P.q)) : tx('shop.soldOut'));
         stocked(el, open, n, R.packCost(run, P.q)); });
     const got = fs.pack ? fs.pack.uids.map((u) => run.tricks.find((t) => t.uid === u)).filter(Boolean) : [];
     pulledWrap.classList.toggle('gone', !got.length);
@@ -283,7 +285,7 @@ function exchangePanel() {
     syncList(list, ids, (k) => k, (k) => { const el = item(); el.prepend(chipEl({ kind: 'std', value: 1, resist: k })); el.append(btn(tx('shop.buy'), () => { tryDo(R.buyShopChip(run, k), el, !R.shopChipOpen(run, k) ? tx('floor.sold-from-floor-2', { shopFloor: D.shopFloor(k) }) : null); done(); }, null, 'small')); el._tip = () => chipTip({ kind: 'std', value: 1, resist: k }) + (R.shopChipOpen(run, k) ? '' : tx('floor.sold-from-floor-3', { shopFloor: D.shopFloor(k) })); el.classList.add('has-tip'); return el; },
       (el, k) => { const X = D.SHOP_CHIPS[k], T = D.CHIP_TIERS[X.tier], open = R.shopChipOpen(run, k);
         const n = R.chipLeft(run, k), cost = R.chipCost(run, k);
-        setItem(el, `${X.name} <span class="tier" style="--tc:${T.color}">${T.name}</span> <span class="dim">· you own ${R.owned(run, k)}</span>${open ? ` ${leftTag(n)}` : ''}`, D.shopText(k), !open ? (X.members && !R.memberOf(run, 'exchange') ? tx('shop.membersOnly') : `floor ${Math.max(1, D.shopFloor(k) - R.earlyAt(run, 'exchange'))}`) : n > 0 ? cents(cost) : tx('shop.soldOut'));
+        setItem(el, `${X.name} <span class="tier" style="--tc:${T.color}">${T.name}</span> <span class="dim">· you own ${R.owned(run, k)}</span>${open ? ` ${leftTag(n)}` : ''}`, D.shopText(k), !open ? (X.members && !R.memberOf(run, 'exchange') ? tx('shop.membersOnly') : `floor ${Math.max(1, D.shopFloor(k) - R.earlyAt(run, 'exchange'))}`) : n > 0 ? costTag('exchange', k, cost) : tx('shop.soldOut'));
         stocked(el, open, n, cost); });
   }
   render();
@@ -302,14 +304,14 @@ function loungePanel() {
       el.append(btn(tx('shop.buy'), () => { tryDo(R.buyDrink(run, d.id), el); done(); }, null, 'small'),
         btn(tx('floor.play-for-it'), () => { if (L.challenged) return toast(tx('floor.the-barfly-has-had'), 'warn'); if (run.purse < R.price(run, 'lounge', d.cost)) return toast(tx('floor.you-must-be-able'), 'warn'); closePanel(true); app.nav.lounge(d.id); },
           () => tx('floor.bar-bout-against-a', { name: L.challenger.name, oppTip: oppTip(L.challenger) }), 'small')); return el; },
-      (el, d) => { const cost = R.drinkCost(run, d), n = R.drinkLeft(run, d); setItem(el, `${d.name} <span class="dim">${d.verb}</span> ${`<span class="left dim">${tx('shop.left', { n: n })}</span>`}`, `${Object.entries(d.mods).map(([k, n]) => `+${n} ${D.STATS[k].name}`).join(', ')} per sip · ${d.sips} sips`, !R.drinkOpen(run, d) ? tx('shop.membersOnly') : cost ? cents(cost) : tx('floor.free-punch-card'));
+      (el, d) => { const cost = R.drinkCost(run, d), n = R.drinkLeft(run, d); setItem(el, `${d.name} <span class="dim">${d.verb}</span> ${`<span class="left dim">${tx('shop.left', { n: n })}</span>`}`, `${Object.entries(d.mods).map(([k, n]) => `+${n} ${D.STATS[k].name}`).join(', ')} per sip · ${d.sips} sips`, !R.drinkOpen(run, d) ? tx('shop.membersOnly') : costTag('lounge', d.id, cost));
         el.children[2].classList.toggle('off', !R.drinkOpen(run, d) || n <= 0 || run.purse < cost); el.children[3].classList.toggle('off', L.challenged); });
     swapText(mine, run.drink ? tx('floor.in-your-hand-left', { name: run.drink.name, sips: run.drink.sips }) : tx('floor.you-are-not-carrying'));
     // (a refill of the drink in your hand, if the lounge pours it: its own price, from that drink's stock)
     const d = R.refillable(run); if (!d) { refill.replaceChildren(); return; }
     const el = refill.firstChild || item(), cost = R.refillCost(run, d), n = R.drinkLeft(run, d);
     if (!refill.firstChild) { el.append(btn(tx('shop.buy'), () => { const dd = R.refillable(run); tryDo(R.refillDrink(run), el, dd && R.drinkLeft(run, dd) <= 0 ? tx('floor.refill-out') : null); done(); }, null, 'small')); refill.append(el); }
-    setItem(el, `${tx('floor.refill', { name: d.name })} <span class="left dim">${tx('shop.left', { n })}</span>`, tx('floor.refill-sub', { sips: run.drink.max }), cost ? cents(cost) : tx('floor.free-punch-card'));
+    setItem(el, `${tx('floor.refill', { name: d.name })} <span class="left dim">${tx('shop.left', { n })}</span>`, tx('floor.refill-sub', { sips: run.drink.max }), costTag('lounge', `refill:${d.id}`, cost));
     el.lastChild.classList.toggle('off', n <= 0 || run.purse < cost);
   }
   render();
@@ -489,6 +491,8 @@ function nameField(run, d, onChange) {
   const inp = h('input', { type: 'text', class: 'die-name-in', maxlength: PET_MAX, value: petName(d), placeholder: tx('floor.die-name.placeholder', { name: dieName(d) }), oninput: (e) => { R.nameDie(run, d.id, e.target.value); onChange(); }, onkeydown: (e) => e.stopPropagation() });
   return h('label', { class: 'row die-name-row', guide: 'die', tip: tx('floor.die-name.tip') }, h('span', { class: 'cap', text: tx('floor.die-name') }), inp);
 }
+// a card or coupon in the wallet: the first click arms it, the second throws it away
+const dropOnSecond = (el, id, drop) => { el.onclick = () => { if (!el._armed) { el._armed = true; el.classList.add('armed'); return toast(tx('floor.click-again-to-drop', { name: D.CARDS[id].name }), 'warn'); } drop(); }; };
 function kitPanel() {
   const run = app.run, st = R.rollerStats(run);
   // your Roller's card, with the run's own numbers (gear included) and what you hold now
@@ -501,8 +505,13 @@ function kitPanel() {
       // (point at one to raise it, click to pull it out; click a pulled card twice to drop it); its cash slot shows your purse
       h('div', { class: 'coat-gear' }, jacketEl(run.jacket, 'coat-jacket'), walletEl(run.wallet, 'coat-wallet', { cash: run.purse, passes: [...R.passesOf(run).map((f) => passEl(f)), ...R.keysOf(run).map((k) => keyEl(k)), ...R.claimsOf(run).map((c) => claimEl(c))],
         cards: R.walletCards(run).map((c) => { const el = cardEl(c, '', { punched: R.punchesOf(run, c) }); el._tip = () => cardTip(c, R.rollerStats(run).v) + tx('floor.takes-a-wallet-slot'); el.classList.add('has-tip');
-          el.onclick = () => { if (!el._armed) { el._armed = true; el.classList.add('armed'); return toast(tx('floor.click-again-to-drop', { name: D.CARDS[c].name }), 'warn'); } if (!R.dropCard(run, c)) return toast(tx('floor.you-need-that-one'), 'warn'); closePanel(); rerender(); toast(tx('floor.dropped', { name: D.CARDS[c].name })); }; return el; }) }),
+          dropOnSecond(el, c, () => { if (!R.dropCard(run, c)) return toast(tx('floor.you-need-that-one'), 'warn'); closePanel(); rerender(); toast(tx('floor.dropped', { name: D.CARDS[c].name })); }); return el; }) }),
         run.drink ? drinkEl(run.drink, run.drink.sips, run.drink.max) : null),
+      // the ticket fold: the coupons you carry (each exchanged at its shop for the one thing it names); click one twice to throw it away
+      h('span', { class: 'cap', text: tx('floor.coupons', { n: R.couponsOf(run).length, cap: R.couponCap(run) }) }),
+      R.couponsOf(run).length ? h('div', { class: 'row wrap coupons' }, R.couponsOf(run).map((c) => { const el = cardEl(c, 'small'); el._tip = () => cardTip(c) + tx('floor.coupon-in-fold'); el.classList.add('has-tip');
+        dropOnSecond(el, c, () => { R.dropCoupon(run, c); kitPanel(); toast(tx('floor.dropped', { name: D.CARDS[c].name })); }); return el; }))
+        : h('p', { class: 'sub', text: tx('floor.no-coupons') }),
       // your dice by name: click one to give it a pet name, change it or take it away
       h('div', { class: 'row between book-head' }, h('span', { class: 'cap', text: tx('floor.die-names') }), pouchBar(() => run.dice)), (() => { const edit = h('div', {}), list = h('div', { class: 'dicebox named' });
         const draw = () => list.replaceChildren(...pouchView(run.dice).map((d) => { const el = dieEl(d); el._tip = () => dieTip(d) + tx('floor.die-name.click'); el.classList.add('has-tip');

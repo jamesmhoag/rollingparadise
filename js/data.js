@@ -63,7 +63,7 @@ export const STATS = {
 
 // ---------- Dice ----------
 // Materials, the Dice Shop and Bone dice live in content/dice.js, so they can be edited on their own.
-export { MATERIALS, DEFAULT_MAT, BASIC_MATS, COMPLEXITY, DICE_SHOP, BONE, MELT, CASTS, DYES, DIAMOND } from './content/dice.js';
+export { MATERIALS, DEFAULT_MAT, BASIC_MATS, COMPLEXITY, DICE_SHOP, PRIMARY_DYES, BONE, MELT, CASTS, DYES, DIAMOND } from './content/dice.js';
 export const DICE = {
   d4: { faces: 4, forge: { dice: 1, chips: 50, floor: 1 }, sell: 20 },
   d6: { faces: 6, forge: { dice: 2, chips: 60, floor: 1 }, sell: 40 },
@@ -841,8 +841,14 @@ export const PASSES = [null,
   { name: 'Royal Paradise Pass', glyph: '4', color: '#d4a52a', text: 'Gets you onto Royal Paradise, floor 4.' }];
 export const PURSE_LIMIT = 999e12;
 export const STARTER_CARDS = [];
+// coupons dealt into the wallet's ticket fold at the start of a run (two of them)
+export const STARTER_COUPONS = [];
 // Business Cards no longer raise your attributes: each High Roller carries one, and it is their trait (BOSS_TRAITS).
-export const RETIRED_CARDS = ['business_trickery', 'business_ingenuity', 'business_proficiency', 'business_charisma', 'business_cunning', 'business_conviction', 'paradise', 'resist_card', 'resist_card_plus'];
+export const RETIRED_CARDS = ['business_trickery', 'business_ingenuity', 'business_proficiency', 'business_charisma', 'business_cunning', 'business_conviction', 'paradise', 'resist_card', 'resist_card_plus',
+  // discount cards became coupons (a shop's discount is its membership's now)
+  'discount_diesmith', 'discount_trader', 'discount_lounge', 'discount_dice', 'discount_exchange'];
+// cards given new ids: an old save's (or the dresser's) card is carried over to the new one
+export const RENAMED_CARDS = { membership_tricks: 'membership_lounge' };
 export const FIND_CARDS = [];
 export const WALLET_SLOTS = 4;
 
@@ -921,7 +927,8 @@ export function refreshDerived() {
   for (const [rid, L] of Object.entries(BOSS_LOTS)) if (L?.note && !CARDS[bossNoteId(rid)]) CARDS[bossNoteId(rid)] = { kind: 'note', name: 'Note: left in a coat', text: L.note, corner: 0, boss: rid, look: { ...(CARDS.note?.look || {}) } };
   const C0 = Object.entries(CARDS).filter(([, c]) => c && c.kind !== 'key'); // a Suite Key is a pass: never dealt or found as a card
   LANYARD_CARDS.splice(0, LANYARD_CARDS.length); // there is no lanyard: every card takes a wallet slot, every pass a pass slot
-  STARTER_CARDS.splice(0, STARTER_CARDS.length, ...C0.filter(([, c]) => c.starter).map(([k]) => k));
+  STARTER_CARDS.splice(0, STARTER_CARDS.length, ...C0.filter(([, c]) => c.starter && c.kind !== 'coupon').map(([k]) => k));
+  STARTER_COUPONS.splice(0, STARTER_COUPONS.length, ...C0.filter(([, c]) => c.starter && c.kind === 'coupon').map(([k]) => k));
   FIND_CARDS.splice(0, FIND_CARDS.length, ...C0.filter(([, c]) => (c.corner || 0) > 0).map(([k]) => k));
   FELT_POOL.splice(0, FELT_POOL.length, ...Object.keys(FELTS).filter((k) => FELTS[k].pool !== false));
   // every High Roller with a trait has a business card (a card of kind 'business'); one whose Roller is gone goes too

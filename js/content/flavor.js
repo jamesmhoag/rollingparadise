@@ -191,9 +191,10 @@ export const FLAVOR = {
     fine_leather: 'Hand-stitched, monogrammed, and smells like money.', royal_luxury: 'Gold-trimmed and crowned. It is not a wallet, it is a statement.',
   },
   CARDS: {
-    discount_diesmith: 'A soot-smudged card from the smithy.', discount_trader: 'Dog-eared, signed by the Trader.', discount_lounge: 'Smells faintly of lime and bitters.',
-    discount_dice: 'Rattles when you shake it. Nobody knows why.', discount_exchange: 'Printed on the back of an old chip voucher.',
-    membership: 'A plastic card with your name spelled almost right.', suite_1: 'A key card for a door off the basement stairs.', suite_2: 'A key card that smells of hotel soap.',
+    coupon_diesmith: 'A soot-smudged clipping from the smithy.', coupon_trader: 'Dog-eared, signed by the Trader.', coupon_lounge: 'Smells faintly of lime and bitters.',
+    coupon_dice: 'Rattles when you shake it. Nobody knows why.', coupon_exchange: 'Printed on the back of an old chip voucher.',
+    membership: 'A plastic card with your name spelled almost right.', membership_diesmith: 'Warm to the touch, even in your wallet.', membership_dice: 'Embossed with pips. Rolls a little when you set it down.',
+    membership_lounge: 'A velvet card. The bartender nods when you flash it.', membership_exchange: 'Heavier than a chip, and worth more to the cashier.', suite_1: 'A key card for a door off the basement stairs.', suite_2: 'A key card that smells of hotel soap.',
     suite_3: 'A key card with a velvet sleeve.', suite_4: 'A gold key card. The door it opens has a doorman of its own.',
     debit: 'An old bank card, found between the cushions.',
     punch: 'Five holes and the next one is on the house.', note: 'A napkin with handwriting on it.', note_dice: 'Scribbled on the back of a betting slip.',
