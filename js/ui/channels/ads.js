@@ -25,12 +25,16 @@ import {
 import { fontPixels } from '../brand.js';
 import { screen } from '../pix.js';
 import { shoot, prop, vfov } from './filmed.js';
+import { jacketSpec, walletSpec } from '../gear.js';
 import { drinkLook, packLook } from '../../content/finishes.js';
 
 const say = (n, k) => t(`tv.ad.${n}.${k}`);
+// Each spot's voice: the face its words are set in, to suit its tone (content/assets.js FONTS). The Lounge a cocktail
+// script; the foundry engraved capitals; the Exchange a deco marquee; the Trick Trader's quiet story in thin deco; the
+// Dice Shop loud inline; the Coat Check deco; the jackets a fashion script; Dodgy Corner blackletter; the hotel a
+// holiday script; the Penthouse formal; the Book varsity; the Casino the marquee; the wallets engraved.
+const VOICE = ['cocktail', 'engraved', 'marquee', 'deco', 'inline', 'deco', 'formal', 'club', 'script', 'formal', 'varsity', 'marquee', 'engraved'];
 const up = (s) => String(s).toUpperCase();
-// a colour of the game's (a jacket's, a wallet's, a drink's) as the tone nearest it on the TV
-const toneOf = (hex) => { const n = parseInt(String(hex || '#888888').slice(1), 16), l = (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; return toneAt((1 - l) * 5.2); };
 
 // ---------- grounds ----------
 // the plane y = 0 seen through a camera: f(x, z, dist) → a level for each pixel that sees it (else sky(x, y))
@@ -88,26 +92,6 @@ function coin2(scr, x, y, r, spin, mask) {
   for (let i = Math.round(x - rx - edge); i <= Math.round(x + rx); i++) { put(i, Math.round(y - r - 1), K); put(i, Math.round(y + r + 1), K); }
 }
 
-// a jacket on its hanger, square on: s its size (1: about 30 pixels tall), tone its cloth, sway its swing (radians)
-function jacket(scr, cx, top, s, tone, sway = 0, look = 0) {
-  const rot = ([x, y]) => [cx + x * Math.cos(sway) - y * Math.sin(sway), top + x * Math.sin(sway) + y * Math.cos(sway)], P = (pts) => pts.map(([x, y]) => rot([x * s, y * s]));
-  scr.line(...rot([0, -5 * s]), ...rot([0, -1 * s]), K, 1); scr.set(...rot([1, -6 * s]).map(Math.round), K); // (the hook)
-  const body = P([[-4, 0], [4, 0], [10, 3], [13, 24], [9, 25], [9, 30], [-9, 30], [-9, 25], [-13, 24], [-10, 3]]);
-  polyFill(scr, body.map(([x, y]) => [cx + (x - cx) * 1.08, top + (y - top) * 1.04 - 0.5]), K); polyFill(scr, body, tone);
-  polyFill(scr, P([[0, 1], [10, 3], [13, 24], [9, 25], [9, 30], [0, 30]]), darker1(tone)); // (its far side a tone down)
-  polyFill(scr, P([[-4, 0], [-1, 12], [0, 16], [1, 12], [4, 0], [2, 0], [0, 9], [-2, 0]]), rankOf(tone) > 2 ? H : M); // (the lapels)
-  scr.line(...rot([-9 * s, 24 * s]), ...rot([-9 * s, 10 * s]), K, 1); scr.line(...rot([9 * s, 24 * s]), ...rot([9 * s, 10 * s]), K, 1);
-  for (let i = 0; i < 3; i++) scr.set(...rot([0.5 * s, (18 + i * 4) * s]).map(Math.round), rankOf(tone) > 2 ? W : K);
-  if (look) { const [px, py] = rot([5 * s, 20 * s]); scr.rect(Math.round(px), Math.round(py), Math.round(3 * s), 1, H); }
-}
-// a wallet: closed, or open (k 0 … 1) with its cards fanned
-function wallet(scr, cx, cy, s, tone, open = 0, clasp = 0) {
-  const w = Math.round(26 * s), h = Math.round(17 * s), x = Math.round(cx - w / 2), y = Math.round(cy - h / 2);
-  if (open > 0) for (let i = 0; i < 3; i++) { const a = (-0.5 + i * 0.5) * open, cxw = cx + Math.sin(a) * 6 * s, cyw = y - 8 * s * open; polyFill(scr, [[cxw - 8 * s, cyw], [cxw + 8 * s, cyw], [cxw + 8 * s, cyw + 11 * s], [cxw - 8 * s, cyw + 11 * s]].map(([px, py]) => [cx + (px - cx) * Math.cos(a) - (py - cy) * Math.sin(a), cy + (px - cx) * Math.sin(a) + (py - cy) * Math.cos(a)]), i === 1 ? W : H); }
-  scr.rect(x - 1, y - 1, w + 2, h + 2, K); scr.rect(x, y, w, h, tone); scr.rect(x, y, w, 1, toneAt(rankOf(tone) - 1)); scr.rect(x + Math.round(w / 2), y, 1, h, darker1(tone)); scr.rect(x, y + h - 1, w, 1, darker1(tone));
-  for (let i = 2; i < w - 2; i += 2) { scr.set(x + i, y + 2, toneAt(rankOf(tone) - 1)); scr.set(x + i, y + h - 3, toneAt(rankOf(tone) - 1)); } // (its stitching)
-  if (clasp === 1) { scr.rect(x + w - 4, y + h / 2 - 2, 4, 4, W); scr.set(x + w - 3, y + h / 2 - 1, E); } else if (clasp === 2) for (let i = 0; i < 6; i++) scr.set(x + w + i, Math.round(y + h / 2 + Math.sin(i) * 2), i % 2 ? H : W);
-}
 function star(scr, x, y, r, c, u = 0) { const p = []; for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2 + Math.sin(u * 2) * 0.1, rr = i % 2 ? r * 0.45 : r; p.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); } polyFill(scr, p.map(([a, b]) => [x + (a - x) * 1.3, y + (b - y) * 1.3]), K); polyFill(scr, p, c); }
 // a trick card, square on (flip: its turn, the back shown past a quarter), its trick's name
 function card(scr, cx, cy, s, name, flip = 0, lit = false) {
@@ -179,7 +163,7 @@ spot(0, [
   { d: 2.4, draw(scr, u) { // in the lounge: the games on over the bar, a round of the House's drinks slid in along it
     loungeWall(scr, u);
     shoot(scr, [...bar(), ...['soda', 'juice', 'special', 'royal'].map((id, i) => ({ spec: drinkSpec(id), at: [-2.7 + i * 1.8 + (1 - easeOut(span(u, i * 0.16, i * 0.16 + 0.6))) * 10, 0, 0], turn: [0, u * 30 + i * 40, 0] }))], { at: [0.3, 0.2, 11.5 - u * 0.6], look: [0, 1.45, 0], fov: 30 }, u);
-    burst(scr, 132, 100, 24, 12, u, 1.2, say(0, 'c1'), { px: 8 });
+    burst(scr, 132, 100, 24, 12, u, 1.2, say(0, 'c1'), { font: VOICE[0], px: 8 });
   } },
   { d: 2.4, cut: 'whip', draw(scr, u) { // the finest selection
     sweep(scr, 80, 46, 2.6, 4.9); rays(scr, 80, 70, 14, u * 0.3, -0.7, 0, 0, SW - 1, 80); const n = SELECTION.length, spin = u * 0.9 + 0.3;
@@ -196,12 +180,12 @@ spot(0, [
   { d: 1.8, cut: 'zoom', draw(scr, u) { // over the top: the Paradise Special dressed piece by piece, each called out, turning
     sweep(scr, 80, 40, 2.8); rays(scr, 80, 60, 10, u * 0.4, -0.6, 0, 0, SW - 1, 95);
     const stage = Math.min(4, Math.floor(u / 0.42)); shoot(scr, [...bar(), { spec: drinkSpec('special', DRESSED[stage]), at: [0, 0, 0], turn: [0, u * 50, 0] }], { at: [0, 1.4, 4.4], look: [0, 0.25, 0], fov: 34 }, u);
-    ['c2', 'c5', 'c6', 'c7'].forEach((c, i) => slam(scr, say(0, c), 'comic', 9, i % 2 ? 120 : 40, 22 + (i > 1 ? 72 : 0), u, 0.42 * (i + 1), { until: 0.42 * (i + 2) + (i === 3 ? 1 : 0) }));
+    ['c2', 'c5', 'c6', 'c7'].forEach((c, i) => slam(scr, say(0, c), VOICE[0], 9, i % 2 ? 120 : 40, 22 + (i > 1 ? 72 : 0), u, 0.42 * (i + 1), { until: 0.42 * (i + 2) + (i === 3 ? 1 : 0) }));
   } },
   { d: 1.4, cut: 'whip', draw(scr, u) { // fire: the Royal Blend, alight, low and close
     field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5.2 - Math.max(0, 1 - Math.hypot(x - 80, y - 40) / 60) * 1.6);
     shoot(scr, [...bar(), { spec: drinkSpec('royal', { steam: true, steamStyle: 'flame', steamHeight: 1.4 }), at: [0, 0, 0], turn: [0, 30 + u * 20, 0] }], { at: [0.2, 0, 5.2 - u * 0.3], look: [0, 1.1, 0], fov: 42 }, u);
-    slam(scr, say(0, 'c3'), 'comic', 12, 80, 14, u, 0.25); shake(scr, u, 0.25, 0.3, 3);
+    slam(scr, say(0, 'c3'), VOICE[0], 12, 80, 14, u, 0.25); shake(scr, u, 0.25, 0.3, 3);
   } },
   { d: 2.4, cut: 'flash', draw(scr, u, k) { endCard(scr, 0, u, 2.4, 'stage'); } },
 ]);
@@ -253,7 +237,7 @@ spot(1, [
     casts(scr, gap, (side, x0) => (x, y) => 3.2 + (y - 27) / 50 + (side > 0 ? 0.5 : 0) - (Math.abs(x - 80) < 20 + gap ? 0.4 : 0), (side, x0) => { scr.rect(x0 + 1, 27, 68, 1, H);
       const fx = side < 0 ? x0 + 69 : x0; for (let y = 40; y < 82; y += 1) scr.set(fx, y, y % 2 ? W : H); for (let b = 0; b < 4; b++) scr.disc(x0 + 10 + (b % 2) * 50, 34 + Math.floor(b / 2) * 52, 2, M); });
     if (u > 0.3) { for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, l = 10 + rnd(i) * 30, p = span(u, 0.3, 0.7); if (p < 1) scr.line(80 + Math.cos(a) * l * p, 60 + Math.sin(a) * l * p, 80 + Math.cos(a) * (l * p + 6), 60 + Math.sin(a) * (l * p + 6), W, 1); } if (u < 0.4) glow(scr, 0, 0, SW - 1, SH - 1, () => -4); }
-    slam(scr, say(1, 'c2'), 'comic', 16, 80, 104, u, 0.3); shake(scr, u, 0.3, 0.5, 5);
+    slam(scr, say(1, 'c2'), VOICE[1], 16, 80, 104, u, 0.3); shake(scr, u, 0.3, 0.5, 5);
   } },
   { d: 2.0, cut: 'cut', draw(scr, u) { // it opens: the super die, spinning faster and faster
     field(scr, 0, 0, SW - 1, SH - 1, () => 5); const open = easeOut(span(u, 0, 0.5)), gap = Math.round(open * 56);
@@ -263,7 +247,7 @@ spot(1, [
     shoot(scr, [die('d20', 'sparkling', [0, -2 + rise * 2.2, 0], rotM(0.5 + spin * 0.4, spin, 0.3), 1.3 + rise * 0.5)], film({ at: [0, 0.5, 9], look: [0, 0, 0], fov: 1.0 }), u);
     for (let i = 0; i < 3; i++) { const r = ((u * 1.5 + i / 3) % 1) * 60; for (let a = 0; a < 40; a++) { const th = (a / 40) * Math.PI * 2; scr.set(Math.round(80 + Math.cos(th) * r), Math.round(56 + Math.sin(th) * r * 0.4), r < 30 ? W : H); } }
     if (u > 1.1) for (let i = 0; i < 20; i++) { const a = rnd(i) * Math.PI * 2, l = 30 + rnd(i * 3) * 40; scr.line(80 + Math.cos(a) * l, 56 + Math.sin(a) * l * 0.7, 80 + Math.cos(a) * (l + 8 + u * 6), 56 + Math.sin(a) * (l + 8 + u * 6) * 0.7, H, 1); }
-    slam(scr, say(1, 'c4'), 'comic', 11, 80, 106, u, 0.9); if (u > 1.85) glow(scr, 0, 0, SW - 1, SH - 1, () => -(u - 1.85) * 30);
+    slam(scr, say(1, 'c4'), VOICE[1], 11, 80, 106, u, 0.9); if (u > 1.85) glow(scr, 0, 0, SW - 1, SH - 1, () => -(u - 1.85) * 30);
   } },
   { d: 2.8, cut: 'flash', draw(scr, u) { foundry(scr, u * 0.5, 0.8); glow(scr, 0, 0, SW - 1, SH - 1, () => 1.2); logo(scr, 'smith', 80, 44, 132, u, 0.1); const p = fontPixels(up(say(1, 'line')), 'display', 6, H); if (u > 0.7) stamp(scr, p, 80, 84, { centre: true, shadow: 1 }); } },
 ]);
@@ -291,7 +275,7 @@ spot(2, [
     base.forEach(([x, z, , c], s) => { for (let i = 0; i < h[s]; i++) chip(st, [x, 0.17 + i * 0.36, z], rotM(0, i * 0.9, 0), (c + Math.floor(i / 3)) % 6); });
     for (let j = 0; j < rain; j++) { const left = land(j) - u; if (left < 0 || left > 1.2) continue; const s = j % 3, [x, z] = base[s], hh = base[s][2] + Math.floor(j / 3) + 0.17 + 0.36 * 0; const y = hh * 0.36 + 0.17 + 30 * left * left; chip(st, [x + (rnd(j) - 0.5) * left * 4, y, z + (rnd(j + 1) - 0.5) * left * 3], rotM(left * 9 * (j % 2 ? 1 : -1), left * 4, left * 7), (j * 5) % 6); }
     const mask = st.draw(scr); shimmer(scr, mask, (u * 140) % 220 - 30, 5, 1);
-    for (let j = 0; j < rain; j++) { const since = u - land(j); if (since < 0 || since > 0.4) continue; const s = j % 3, p = pt(cam, [base[s][0], (base[s][2] + Math.floor(j / 3) + 1) * 0.36 + 0.5 + since * 3, base[s][1]]); if (p) words(scr, `+${D.CHIP_TIERS[1 + (j % 4)]?.price ?? 5}¢`.replace('¢', ''), 'comic', 6, p[0], p[1] - 4, { shadow: 1 }); }
+    for (let j = 0; j < rain; j++) { const since = u - land(j); if (since < 0 || since > 0.4) continue; const s = j % 3, p = pt(cam, [base[s][0], (base[s][2] + Math.floor(j / 3) + 1) * 0.36 + 0.5 + since * 3, base[s][1]]); if (p) words(scr, `+${D.CHIP_TIERS[1 + (j % 4)]?.price ?? 5}¢`.replace('¢', ''), VOICE[2], 6, p[0], p[1] - 4, { shadow: 1 }); }
     lowerThird(scr, say(2, 'c2'), u, 0.5, 2.4, 100);
   } },
   { d: 1.6, cut: 'zoom', draw(scr, u) { // one chip spinning down on its edge, wobbling, falling flat
@@ -337,27 +321,27 @@ spot(3, [
     desk(scr);
     shoot(scr, book(7), BOOK_CAM(u, u * 0.6), u);
     const p = onBook(BOOK_CAM(u, u * 0.6), SLOTS[7]); if (p && Math.sin(u * 8) > 0) pool(scr, Math.round(p[0]), Math.round(p[1]), 14, 16, -1.4); // (the empty slot, pulsing)
-    slam(scr, say(3, 'c1'), 'comic', 12, 80, 16, u, 0.7);
+    slam(scr, say(3, 'c1'), VOICE[3], 12, 80, 16, u, 0.7);
   } },
   { d: 1.6, cut: 'zoom', draw(scr, u) { // a pack torn open: not it
     sweep(scr, 80, 40, 2.4, 5); shoot(scr, [...bar(), ...pull(2, 0, u, 0.05, 3)], { at: [0, 1.1, 6], look: [0, 1, 0], fov: 36 }, u);
-    slam(scr, say(3, 'c4'), 'comic', 14, 80, 100, u, 1.25);
+    slam(scr, say(3, 'c4'), VOICE[3], 14, 80, 100, u, 1.25);
   } },
   { d: 2.0, cut: 'flash', draw(scr, u) { // one more pack, and one more: torn open one after another, faster, none of them it
     const i = Math.min(3, Math.floor(u / 0.5)), lu = u - i * 0.5; sweep(scr, 50 + i * 20, 40, 2.4, 5);
     shoot(scr, [...bar(), ...pull([1, 3, 2, 4][i], 4 + i, lu * 2.4, 0, 10 + i, (i % 2 ? 0.4 : -0.4))], { at: [(i % 2 ? -1 : 1) * 1.2, 1 + i * 0.1, 5.4 - i * 0.3], look: [0, 1, 0], fov: 36 }, lu);
-    if (lu < 0.06) glow(scr, 0, 0, SW - 1, SH - 1, () => -3); slam(scr, say(3, 'c5'), 'comic', 11, 80, 100, u, 0.15);
+    if (lu < 0.06) glow(scr, 0, 0, SW - 1, SH - 1, () => -3); slam(scr, say(3, 'c5'), VOICE[3], 11, 80, 100, u, 0.15);
   } },
   { d: 1.8, cut: 'flash', draw(scr, u) { // the Royal set: and there it is
     field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 46, 20, u * 0.9, -1.6 * span(u, 0.7, 1));
     shoot(scr, pull(4, 8, u, 0, PERFECT), { at: [0, 1.4, 5.2], look: [0, 1.2, 0], fov: 36 }, u);
-    if (u > 1) { pool(scr, 80, 40, 40, 34, -1.4); twinkles(scr, 14, 30, 6, 130, 80, u, 7); } slam(scr, say(3, 'c2'), 'comic', 13, 80, 104, u, 1.15);
+    if (u > 1) { pool(scr, 80, 40, 40, 34, -1.4); twinkles(scr, 14, 30, 6, 130, 80, u, 7); } slam(scr, say(3, 'c2'), VOICE[3], 13, 80, 104, u, 1.15);
   } },
   { d: 1.6, cut: 'whip', draw(scr, u) { // into the book: the last slot, filled. Perfect.
     desk(scr); const e = easeIo(span(u, 0, 0.7)), to = SLOTS[7];
     shoot(scr, book(7, [cardOf(PERFECT, [lerp(0, to[0], e), lerp(3.2, to[1] + 0.005, e), lerp(1.6, to[2], e)], [-90 * e, 0, (1 - e) * 40])]), BOOK_CAM(0.6, 0.4), u);
     if (u > 0.7) { glow(scr, 0, 0, SW - 1, SH - 1, (x, y) => -1.4 * Math.max(0, 1 - Math.hypot(x - 80, y - 62) / 70) * (1 - span(u, 1.3, 1.6) * 0.5)); twinkles(scr, 16, 10, 20, 150, 100, u, 3); }
-    slam(scr, say(3, 'c6'), 'comic', 16, 80, 18, u, 0.75);
+    slam(scr, say(3, 'c6'), VOICE[3], 16, 80, 18, u, 0.75);
   } },
   { d: 2.8, cut: 'flash', draw(scr, u) { endCard(scr, 3, u, 2.8, 'stripes'); } },
 ]);
@@ -372,11 +356,11 @@ spot(4, [
   } },
   { d: 2.6, cut: 'whip', draw(scr, u) { // the pour: dozens at once
     const v = view([0, 13, 13], [0, 0, -1.5], 1.05), dice = pourOf(40, 7); ground(scr, camera(v.at, v.look, v.fov), felt(0, 0, 14));
-    shoot(scr, dice.map((o, i) => { const [p, m] = thrown(u, o); return die(o.type, o.mat, p, m, 0.6, i); }), film(v), u); slam(scr, say(4, 'c1'), 'comic', 12, 80, 16, u, 0.5); shake(scr, u, 0.15, 0.8, 2);
+    shoot(scr, dice.map((o, i) => { const [p, m] = thrown(u, o); return die(o.type, o.mat, p, m, 0.6, i); }), film(v), u); slam(scr, say(4, 'c1'), VOICE[4], 12, 80, 16, u, 0.5); shake(scr, u, 0.15, 0.8, 2);
   } },
   { d: 1.6, cut: 'cut', draw(scr, u) { // from above: every shape the House rolls
     const h = 19 - easeOut(span(u, 0, 1.6)) * 5, v = view([0, h, 0.01], [0, 0, -1], 1.0), dice = pourOf(40, 7);
-    ground(scr, camera(v.at, v.look, v.fov), felt(0, 0, 16)); shoot(scr, dice.map((o, i) => { const [p, m] = thrown(9, o); return die(o.type, o.mat, p, m, 0.6, i); }), film(v), u); slam(scr, say(4, 'c2'), 'comic', 16, 80, 60, u, 0.35);
+    ground(scr, camera(v.at, v.look, v.fov), felt(0, 0, 16)); shoot(scr, dice.map((o, i) => { const [p, m] = thrown(9, o); return die(o.type, o.mat, p, m, 0.6, i); }), film(v), u); slam(scr, say(4, 'c2'), VOICE[4], 16, 80, 60, u, 0.35);
   } },
   { d: 1.6, cut: 'slide', draw(scr, u) { // the shelves: every shape, in every material, turning as the light passes
     field(scr, 0, 0, SW - 1, SH - 1, (x) => 4.5 + ((x - 6) % 37 < 2 ? 0.6 : 0)); const v = view([0, 0, 14], [0, 0, 0], 1.0), cam = camera(v.at, v.look, v.fov), rows = [2.1, -2.9];
@@ -387,83 +371,77 @@ spot(4, [
   } },
   { d: 1.4, cut: 'zoom', draw(scr, u) { // two at the camera: boxcars
     const v = view([0, 3, 9], [0, 0.8, 0], 1.0); ground(scr, camera(v.at, v.look, v.fov), felt(0, 0, 8), () => 4.9);
-    shoot(scr, [[-1.4, 0], [1.4, 1]].map(([x, i]) => { const [p, m] = thrown(u, { xs: x * 2, zs: -12, xt: x, zt: 2, h0: 3, t0: i * 0.08, nx: 2, nz: 1, yaw: 0.3 - i * 0.6, spin: 3 }); return die('d6', 'plastic', p, m, 1, i); }), film(v), u); slam(scr, say(4, 'c3'), 'comic', 14, 80, 22, u, 0.85); shake(scr, u, 0.85, 0.3, 3);
+    shoot(scr, [[-1.4, 0], [1.4, 1]].map(([x, i]) => { const [p, m] = thrown(u, { xs: x * 2, zs: -12, xt: x, zt: 2, h0: 3, t0: i * 0.08, nx: 2, nz: 1, yaw: 0.3 - i * 0.6, spin: 3 }); return die('d6', 'plastic', p, m, 1, i); }), film(v), u); slam(scr, say(4, 'c3'), VOICE[4], 14, 80, 22, u, 0.85); shake(scr, u, 0.85, 0.3, 3);
   } },
   { d: 3.0, cut: 'flash', draw(scr, u) { endCard(scr, 4, u, 3, 'rays'); } },
 ]);
 
-// 5 · Coat Check
-const JACKET_TONES = () => Object.values(D.JACKETS).map((j) => toneOf(j.color));
+// The coats and the wallets as the game makes them (ui/gear3d.js, the Gift Shop's own: their cloth, their stitching,
+// their hardware), filmed; a coat's cloth swinging with how the shot moves it (sway: its body, its sleeves, its tie,
+// each [x, y, z] radians), a wallet opened so far (pose)
+const JIDS = () => Object.keys(D.JACKETS), WIDS = () => Object.keys(D.WALLETS);
+const coat = (id, at, turn, sway, scale = 1) => ({ spec: jacketSpec(id), at, turn, sway, scale });
+const purse = (id, at, turn, pose = 0, scale = 0.26) => ({ spec: walletSpec(id, 2500), at, turn, pose, scale });
+// a coat's cloth as it steps (a walk: the body rocking, the sleeves swinging after it, the tie after them)
+const stepSway = (ph, k = 1) => [[0.14 * k * Math.sin(ph), 0, 0.1 * k * Math.cos(ph)], [0.42 * k * Math.sin(ph + 1), 0, 0.16 * k * Math.cos(ph + 0.6)], [0.3 * k * Math.sin(ph + 1.8), 0, 0.1 * k * Math.cos(ph + 1.2)]];
+// a coat's cloth caught by a push (k how hard, fading as it settles after `t` seconds)
+const pushSway = (t, k = 1) => { const e = Math.exp(-t * 2.6) * k, w = Math.sin(t * 9); return [[0.3 * e * w, 0, 0.12 * e * w], [0.6 * e * Math.sin(t * 9 - 0.8), 0, 0.2 * e * w], [0.5 * e * Math.sin(t * 9 - 1.5), 0, 0]]; };
+const rod = () => (prop('rod') ? [{ root: prop('rod'), at: [0, 0.86, 0] }] : []);
+// a piece's name over its shot in the spot's voice, a line about it along the bottom
+const named = (scr, name, voice, line, u, d) => { words(scr, name, voice, 12, 80, 16, { c: W, shadow: 2 }); lowerThird(scr, up(line), u, 0.22, d, 100); };
+const royal = (scr, u) => { field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 50, 18, u * 0.6, -1.4); }; // (the dark and the rays a royal piece is shown in)
+const studio = (scr, u, cx = 80, cy = 50) => { sweep(scr, cx, cy, 2.6, 4.9); vignette(scr, 1.2); };
+
+// 5 · Coat Check: every coat in the House, out for a turn: a conga line, close as it passes, the endless rail, the pile
 spot(5, [
-  { d: 2.2, draw(scr, u) { // the coats going round on the line
-    sweep(scr, 80, 30, 2, 4.8); scr.rect(0, 22, SW, 2, M); scr.rect(0, 22, SW, 1, H); const tones = JACKET_TONES(), n = 10;
-    const at = (i) => { const a = (i / n) * Math.PI * 2 + u * 0.9; return [80 + Math.sin(a) * 90, Math.cos(a)]; };
-    [...Array(n).keys()].sort((a, b) => at(a)[1] - at(b)[1]).forEach((i) => { const [x, d] = at(i); if (d < -0.2) return; jacket(scr, x, 26, 0.9 + d * 0.5, tones[i % tones.length], Math.sin(u * 3 + i) * 0.05); });
-    scr.rect(0, 92, SW, 28, K); scr.rect(0, 92, SW, 2, H); glow(scr, 0, 94, SW - 1, SH - 1, () => -0.6); slam(scr, say(5, 'c3'), 'deco', 9, 80, 104, u, 0.6);
+  { d: 2.6, draw(scr, u) { // the conga line: every coat, one after another, stepping round in a wave
+    studio(scr, u, 80, 60); const ids = JIDS();
+    shoot(scr, ids.map((id, i) => { const s = u * 1.5 + (ids.length - 1 - i) * 1.2 - 6.5, ph = s * Math.PI * 1.2 + i; return coat(id, [s, Math.abs(Math.sin(ph)) * 0.14, 1.6 * Math.cos(s * 0.42) - 1.4], [0, 30 - 40 * Math.sin(s * 0.42), 6 * Math.sin(ph)], stepSway(ph)); }), { at: [0.3, 0.7, 5.4 - u * 0.4], look: [0, 0.05, -0.8], fov: 40 }, u);
+    slam(scr, say(5, 'c1'), VOICE[5], 10, 80, 104, u, 0.9);
   } },
-  { d: 1.6, cut: 'whip', draw(scr, u) { // the claim ticket, swung in
-    field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 4.6 - ((x * 2 + y) % 16 < 2 ? 0.5 : 0)); pool(scr, 80, 56, 70, 50, -1.4);
-    const sw = Math.sin(u * 5) * 0.12 * (1 - span(u, 0, 1.4)), cx = 80, cy = 58, w = 70, hgt = 44;
-    const P = [[-w / 2, -hgt / 2], [w / 2, -hgt / 2], [w / 2, hgt / 2], [-w / 2, hgt / 2]].map(([x, y]) => [cx + x * Math.cos(sw) - y * Math.sin(sw), cy + x * Math.sin(sw) + y * Math.cos(sw)]);
-    polyFill(scr, P.map(([x, y]) => [cx + (x - cx) * 1.05, cy + (y - cy) * 1.06 + 2]), K); polyFill(scr, P, H); polyFill(scr, P.map(([x, y]) => [cx + (x - cx) * 0.86, cy + (y - cy) * 0.8]), W);
-    scr.disc(Math.round(P[0][0] + 8), Math.round(P[0][1] + 8), 3, K); words(scr, say(5, 'c1'), 'deco', 7, cx, cy - 12, { c: S, shadow: false, outline: false });
-    const no = String(Math.min(999, Math.floor(u * 400))).padStart(3, '0'); words(scr, `${no}`, 'board', 16, cx, cy + 6, { c: K, shadow: false, outline: false });
+  { d: 1.6, cut: 'whip', draw(scr, u) { // close as they pass: the cloth, the stitching, the buttons
+    studio(scr, u, 80, 40); const ids = JIDS();
+    shoot(scr, ids.map((id, i) => { const x = (i - 3) * 1.75 - u * 4.2, ph = x * 2 + i; return Math.abs(x) < 3.2 ? coat(id, [x, Math.abs(Math.sin(ph)) * 0.08, 0], [0, 22, 0], stepSway(ph, 1.4)) : null; }).filter(Boolean), { at: [0, 0.35, 2.5], look: [0, 0.2, 0], fov: 34 }, u);
   } },
-  { d: 1.8, cut: 'cut', draw(scr, u) { // the bell on the counter
-    field(scr, 0, 0, SW - 1, SH - 1, (x, y) => (y > 78 ? 3.2 + (y - 78) / 30 : 4.6)); scr.rect(0, 78, SW, 1, H);
-    const hit = span(u, 0.3, 0.32), sq = u > 0.3 && u < 0.45 ? 2 : 0; scr.ellipse(80, 76, 26, 4, K); scr.ellipse(80, 75, 24, 3, M);
-    for (let y = 0; y < 22 - sq; y++) { const hw = Math.round(20 * Math.sqrt(1 - ((22 - y) / 22) ** 2)); scr.rect(80 - hw, 74 - y, hw * 2 + 1, 1, y > 16 ? W : H); scr.set(80 - hw - 1, 74 - y, K); scr.set(80 + hw + 1, 74 - y, K); }
-    scr.rect(78, 50 + sq, 5, 4, K); scr.rect(79, 50 + sq, 3, 3, W); glow(scr, 60, 52, 75, 74, () => -1);
-    if (hit > 0 && u < 1) for (let i = 0; i < 3; i++) { const r = (u - 0.3) * 60 + i * 8; for (let a = -5; a <= 5; a++) { const th = -Math.PI / 2 + a * 0.15; scr.set(Math.round(80 + Math.cos(th) * r), Math.round(56 + Math.sin(th) * r * 0.7), H); } }
-    slam(scr, say(5, 'c2'), 'comic', 14, 120, 30, u, 0.32); shake(scr, u, 0.3, 0.2, 2);
+  { d: 2.2, cut: 'slide', draw(scr, u) { // the rail: an endless closet of them, the camera running along it, each swinging as it is passed
+    field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 4.9 - Math.max(0, 1 - Math.abs(y - 40) / 50) * 1.2); const ids = JIDS(), cx = u * 2.6, gap = 1.25;
+    const cast = [...rod().map((r) => ({ ...r, at: [cx, 0.86, 0] }))];
+    for (let k = Math.floor((cx - 4) / gap); k < Math.floor((cx - 4) / gap) + ids.length; k++) { const x = k * gap, since = (cx - x + 1.5) / 2.6; cast.push(coat(ids[((k % ids.length) + ids.length) % ids.length], [x, 0, 0], [0, 42, 0], since > 0 ? pushSway(since, 0.9) : null)); }
+    shoot(scr, cast, { at: [cx - 1.2, 0.35, 3.4], look: [cx + 1.6, 0.2, 0], fov: 38 }, u);
+    glow(scr, 0, 0, SW - 1, SH - 1, (x) => (x > 110 ? (x - 110) / 22 : 0)); // (the rail running off into the dark)
   } },
-  { d: 1.8, cut: 'slide', draw(scr, u) { // handed back across the counter
-    sweep(scr, 80, 40, 2.2, 4.8); scr.rect(0, 90, SW, 30, S); scr.rect(0, 90, SW, 2, H); const x = lerp(-30, 80, easeOut(span(u, 0, 0.8)));
-    jacket(scr, x, 30, 1.8, JACKET_TONES()[5], Math.sin(u * 5) * 0.08 * (1 - span(u, 0.6, 1.6)), 1); twinkles(scr, 5, 40, 20, 120, 80, u, 3);
-    slam(scr, say(5, 'c4'), 'deco', 9, 80, 104, u, 0.9);
+  { d: 1.8, cut: 'flash', draw(scr, u) { // dropped into a pile: one after another, tumbling down, the cloth flying
+    studio(scr, u, 80, 70); const ids = JIDS();
+    shoot(scr, ids.map((id, i) => { const t0 = i * 0.11, f = u - t0; if (f < 0) return null; const land = 0.42, k = Math.min(1, f / land), y = lerp(3.4, 0.1 + i * 0.07, k * k), r = rnd(i * 5);
+      return coat(id, [(r - 0.5) * 1.6, y, (rnd(i * 7) - 0.5) * 0.9], [-80 * k * k + (1 - k) * 40 * Math.sin(f * 7), r * 360, (1 - k) * 90 * Math.sin(f * 5 + i)], f < land ? [[0.6 * Math.sin(f * 22), 0, 0.3], [0.9 * Math.sin(f * 25 + 1), 0, 0.4], [0.7, 0, 0]] : pushSway(f - land, 0.7)); }).filter(Boolean), { at: [0, 2.6, 5.2], look: [0, 0.4, 0], fov: 38 }, u);
+    slam(scr, say(5, 'c3'), VOICE[5], 11, 80, 16, u, 1.1);
   } },
-  { d: 1.6, cut: 'flash', draw(scr, u) { // the rail of everything held, the last one swinging
-    field(scr, 0, 0, SW - 1, SH - 1, () => 4.6); scr.rect(0, 18, SW, 2, H); const tones = JACKET_TONES();
-    for (let i = 0; i < 8; i++) jacket(scr, 12 + i * 19, 22, 0.75, tones[(i + 3) % tones.length], i === 7 ? Math.sin(u * 6) * 0.2 * (1 - u / 1.6) : 0);
-    for (let i = 0; i < 8; i++) { scr.rect(8 + i * 19, 52, 9, 6, W); scr.rect(8 + i * 19, 52, 9, 1, H); words(scr, String(40 + i), 'board', 4, 12 + i * 19, 55, { c: K, shadow: false, outline: false }); }
-    lowerThird(scr, up(say(5, 'line')), u, 0.2, 1.6, 90);
+  { d: 1.0, cut: 'cut', draw(scr, u) { // the pile, the camera easing in
+    studio(scr, u, 80, 70); shoot(scr, JIDS().map((id, i) => coat(id, [(rnd(i * 5) - 0.5) * 1.6, 0.1 + i * 0.07, (rnd(i * 7) - 0.5) * 0.9], [-80, rnd(i * 5) * 360, 0])), { at: [0, 2.2 - u * 0.3, 4.6 - u * 0.4], look: [0, 0.4, 0], fov: 38 }, u);
+    slam(scr, say(5, 'c4'), VOICE[5], 10, 80, 104, u, 0.1);
   } },
   { d: 2.8, cut: 'flash', draw(scr, u) { endCard(scr, 5, u, 2.8, 'stage'); } },
 ]);
 
-// 6 · Gift Shop
-spot(6, [
-  { d: 2.4, draw(scr, u) { // down the jacket rack
-    sweep(scr, 110, 30, 2, 4.8); const tones = JACKET_TONES(), names = Object.values(D.JACKETS).map((j) => j.name), off = u * 1.6;
-    for (let i = 13; i >= 0; i--) { const d = i - off; if (d < -0.6) continue; const s = 1.9 / (1 + d * 0.45), x = 20 + 150 * (1 - 1 / (1 + d * 0.32)); scr.rect(Math.round(x) - 3, Math.round(30 - 14 * s), 8, 1, M); jacket(scr, x, 30 - 12 * s, s, tones[i % tones.length], Math.sin(u * 4 + i) * 0.03);
-      if (s > 1.2) { const tx = Math.round(x + 10 * s), ty = Math.round(30 + 6 * s); scr.rect(tx, ty, 14, 8, W); scr.rect(tx, ty, 14, 1, H); words(scr, `${D.JACKETS[Object.keys(D.JACKETS)[i % names.length]].price}`, 'board', 4, tx + 7, ty + 4, { c: K, shadow: false, outline: false }); } }
-    slam(scr, say(6, 'c1'), 'hand', 14, 52, 98, u, 0.9);
-  } },
-  { d: 2.0, cut: 'whip', draw(scr, u) { // the wallet wall: lights coming up cubby by cubby
-    field(scr, 0, 0, SW - 1, SH - 1, () => 4.6); const W8 = Object.values(D.WALLETS);
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const i = r * 4 + c, x = 10 + c * 36, y = 8 + r * 34, on = u > 0.12 + i * 0.12; scr.rect(x, y, 32, 30, K); field(scr, x + 1, y + 1, x + 30, y + 28, (px, py) => (on ? 3.2 - Math.max(0, 1 - Math.hypot(px - x - 16, py - y - 6) / 18) * 2 : 4.4));
-      wallet(scr, x + 16, y + 17, 0.8, toneOf(W8[i % W8.length].color), 0, i % 3); }
-    lowerThird(scr, say(6, 'c2'), u, 0.8, 2.0, 104);
-  } },
-  { d: 1.6, cut: 'zoom', draw(scr, u) { // one jacket turning on its stand, its name called
-    sweep(scr, 80, 50, 2.6); const J = Object.values(D.JACKETS), i = 3 + Math.floor(u / 0.55) % 4, turn = Math.cos(u * 5.7);
-    pool(scr, 80, 110, 40, 6, 1); jacket(scr, 80, 22, 2.6 * (0.55 + 0.45 * Math.abs(turn)), toneOf(J[i].color)); scr.rect(79, 100, 3, 20, M);
-    slam(scr, up(J[i].name), 'varsity', 10, 80, 108, u, (i - 3) * 0.55, { until: (i - 2) * 0.55 });
-  } },
-  { d: 1.4, cut: 'cut', draw(scr, u) { // a wallet opening, its cards fanning, coins tumbling out
-    sweep(scr, 80, 60, 2.2); wallet(scr, 80, 74, 2.2, toneOf(D.WALLETS.fine_leather?.color ?? '#4a2412'), easeOut(span(u, 0.15, 0.6)), 1);
-    const mask = new Uint8Array(SW * SH); for (let i = 0; i < 6; i++) { const p = span(u, 0.5 + i * 0.08, 1.4); if (p > 0) coin2(scr, 36 + i * 18, Math.round(lerp(70, 108, easeIn(p))), 7, u * 8 + i, mask); } shimmer(scr, mask, (u * 150) % 200 - 20, 4);
-    slam(scr, say(6, 'c3'), 'hand', 12, 80, 18, u, 0.4);
-  } },
-  { d: 1.6, cut: 'slide', draw(scr, u) { // the way out, through the shop
-    const open = easeIo(span(u, 0.3, 1.2)); field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 4.4 + y / 120);
-    field(scr, 50, 22, 110, 110, (x, y) => 0.6 + (y - 22) / 90); for (let i = 0; i < 5; i++) jacket(scr, 58 + i * 11, 40, 0.5, JACKET_TONES()[i]);
-    const dw = Math.round(60 * (1 - open)); scr.rect(50, 22, dw, 88, S); scr.rect(50, 22, dw, 1, M); if (dw > 6) scr.disc(50 + dw - 5, 66, 2, H); scr.rect(48, 20, 64, 2, K); scr.rect(48, 22, 2, 88, K); scr.rect(110, 22, 2, 88, K);
-    const ex = fontPixels(up(t('floor.exit.name')), 'display', 7, W); scr.rect(64, 6, 32, 12, K); if (Math.floor(u * 6) % 4) stamp(scr, ex, 80, 12, { centre: true, shadow: false }); pool(scr, 80, 12, 30, 10, -1);
-    lowerThird(scr, say(6, 'c4'), u, 0.6, 1.6, 100);
-  } },
-  { d: 3.0, cut: 'flash', draw(scr, u) { endCard(scr, 6, u, 3, 'stripes'); } },
-]);
+// 6 · Gift Shop: the jackets, every cut its own shot
+// one of each: the blazer, the long coat, the bomber, the parka, the tuxedo, and the Regal last
+const CUTS = [['standard', 'turn'], ['long', 'tilt'], ['leather', 'spin'], ['rain', 'gust'], ['tuxedo', 'spot'], ['regal', 'crown']];
+function cutShot(id, how) {
+  return { d: 1.45, cut: how === 'turn' ? 'fade' : how === 'spin' ? 'whip' : how === 'spot' ? 'iris' : 'flash', draw(scr, u) {
+    const J = D.JACKETS[id] || {}, name = J.name || id; let at = [0, 0, 0], turn = [0, 20, 0], sway = null, cam = { at: [0, 0.2, 3.2], look: [0, 0, 0], fov: 34 };
+    if (how === 'turn') { studio(scr, u); turn = [0, -30 + u * 60, 0]; sway = [[0, 0.05, 0], [0, 0.2 * Math.sin(u * 3), 0], [0, 0.15, 0]]; cam.at = [0, 0.3, 3.4 - u * 0.5]; }
+    if (how === 'tilt') { studio(scr, u, 80, 70); cam = { at: [0.4, -0.9 + u * 1.2, 2.4], look: [0, -0.5 + u * 0.8, 0], fov: 34 }; sway = stepSway(u * 4, 0.6); }
+    if (how === 'spin') { studio(scr, u); turn = [0, easeOut(span(u, 0, 1.1)) * 360 + 20, 0]; const w = (1 - span(u, 0, 1.1)) * 1.2; sway = [[0, 0.3 * w, 0.2 * w], [0.2 * w, 0.6 * w, 0.9 * w], [0, 0.5 * w, 0.4 * w]]; }
+    if (how === 'gust') { field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 3.6 + y / 80); for (let i = 0; i < 40; i++) { const x = (rnd(i) * 200 + u * 140) % 200 - 20, y = (rnd(i * 3) * 130 + u * 40) % 130; scr.set(Math.round(x), Math.round(y), W); }
+      const g = 0.5 + 0.5 * Math.sin(u * 6); sway = [[0.1 * g, 0, -0.35 * g], [0.3 * g, 0, -0.7 * g], [0, 0, -0.6 * g]]; turn = [0, 10, 0]; }
+    if (how === 'spot') { field(scr, 0, 0, SW - 1, SH - 1, () => 5); pool(scr, 80, 50, 46, 60, -2.2 * easeOut(span(u, 0, 0.4))); turn = [0, 15 - u * 10, 0]; sway = [[0, 0, 0], [0, 0, 0], [0.3 * Math.sin(u * 5), 0, 0.2 * Math.cos(u * 5)]]; }
+    if (how === 'crown') { royal(scr, u); turn = [0, u * 50 - 20, 0]; sway = pushSway(u, 0.5); cam.at = [0, 0.5, 3.6]; }
+    shoot(scr, [coat(id, at, turn, sway, 1)], cam, u);
+    if (how === 'crown') twinkles(scr, 12, 30, 10, 130, 100, u, 5);
+    named(scr, name, VOICE[6], J.effect || '', u, 1.45);
+  } };
+}
+spot(6, [...CUTS.map(([id, how]) => cutShot(id, how)), { d: 3.3, cut: 'flash', draw(scr, u) { endCard(scr, 6, u, 3.3, 'stripes'); } }]);
 
 // 7 · Dodgy Corner
 function rain(scr, u, n = 50) { for (let i = 0; i < n; i++) { const x = (rnd(i) * 200 + u * 60) % 200 - 20, y = (rnd(i * 3) * 140 + u * 220) % 140 - 10; scr.line(x, y, x - 2, y + 5, i % 3 ? M : H, 1); } }
@@ -529,7 +507,7 @@ spot(8, [
   } },
   { d: 1.6, cut: 'fade', draw(scr, u) { // the bay: the sun going down into the sea, and the night coming on over the city
     country(scr, 'sunset', { at: [10 + u * 0.5, 2.2, 0.7], toward: (FCM?.landmarks('sunset').sunA ?? 0) + 0.9 - u * 0.35, lift: 0.7, fov: 1.15 }, 14 + u, Math.min(1, 0.05 + u * 0.62));
-    placeCard(scr, 'sunset', u, 0.2, 1.2); slam(scr, say(8, 'c4'), 'comic', 14, 80, 30, u, 1.05); shake(scr, u, 1.05, 0.2, 2);
+    placeCard(scr, 'sunset', u, 0.2, 1.2); slam(scr, say(8, 'c4'), VOICE[8], 14, 80, 30, u, 1.05); shake(scr, u, 1.05, 0.2, 2);
   } },
   { d: 2.0, cut: 'flash', draw(scr, u) { endCard(scr, 8, u, 2, 'rays'); } },
 ]);
@@ -575,7 +553,7 @@ spot(10, [
   { d: 1.8, cut: 'whip', draw(scr, u) { // cut to the beat: three sports, a word on each
     const i = Math.min(2, Math.floor(u / 0.6)), into = u - i * 0.6; sport(scr, ['kickball', 'dribblehoops', 'packing'][i], into); glow(scr, 0, 0, SW - 1, SH - 1, () => 1);
     const mask = new Uint8Array(SW * SH); for (let j = 0; j < 12; j++) { const a = (j / 12) * Math.PI * 2, r = easeOut(span(into, 0, 0.4)) * 60; coin2(scr, Math.round(80 + Math.cos(a) * r), Math.round(60 + Math.sin(a) * r * 0.8), 4, u * 9 + j, mask); } shimmer(scr, mask, (u * 200) % 220, 5);
-    slam(scr, say(10, ['c2', 'c3', 'c4'][i]), 'comic', 18, 80, 56, into, 0.05); if (into < 0.06) glow(scr, 0, 0, SW - 1, SH - 1, () => -3);
+    slam(scr, say(10, ['c2', 'c3', 'c4'][i]), VOICE[10], 18, 80, 56, into, 0.05); if (into < 0.06) glow(scr, 0, 0, SW - 1, SH - 1, () => -3);
   } },
   { d: 2.0, cut: 'cut', draw(scr, u) { // towers of coins, gold still dropping on them
     const cam = camera([Math.sin(u * 0.6) * 3, 1 + u * 2.4, 13], [0, 4 + u, 0], 1.1), st = stage(cam); sweep(scr, 80, 20, 1.6, 4.9); ground(scr, cam, felt(0, 0, 12));
@@ -595,8 +573,35 @@ spot(10, [
 const REEL = [[4, 1], [2, 2], [0, 1], [3, 2], [10, 1], [1, 4]]; // [spot, shot] borrowed for each beat
 spot(11, [
   { d: 1.4, draw(scr, u) { field(scr, 0, 0, SW - 1, SH - 1, () => 5); for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2, on = (i + Math.floor(u * 14)) % 4 === 0; scr.disc(Math.round(80 + Math.cos(a) * 66), Math.round(60 + Math.sin(a) * 48), on ? 2 : 1, on ? W : M); } if (u > 0.5 && Math.floor(u * 10) % 3) logo(scr, 'casino', 80, 58, 110, u, 0.5, { still: true }); } },
-  ...REEL.map(([n, s], i) => ({ d: 1.0, cut: i % 2 ? 'glitch' : 'flash', draw(scr, u) { const sh = SPOTS[n][s]; sh.draw(scr, 0.6 + u * 0.9, 0.5); slam(scr, say(11, `c${i + 1}`), 'comic', 16, 80, 60, u, 0.05); } })),
+  ...REEL.map(([n, s], i) => ({ d: 1.0, cut: i % 2 ? 'glitch' : 'flash', draw(scr, u) { const sh = SPOTS[n][s]; sh.draw(scr, 0.6 + u * 0.9, 0.5); slam(scr, say(11, `c${i + 1}`), VOICE[11], 16, 80, 60, u, 0.05); } })),
   { d: 3.6, cut: 'flash', draw(scr, u) { endCard(scr, 11, u, 3.6, 'rays'); } },
+]);
+
+// 12 · Gift Shop: the wallets, every kind its own shot: the wall of them; a billfold opened like a book; duct tape over
+// the seam; a money clip turning; a chained snap swinging on its chain; a zip, its pull swinging; the Royal Luxury
+const KINDS = [['worn_leather', 'book'], ['duct_tape', 'pop'], ['diamond_clip', 'turn'], ['chained_snap', 'swing'], ['neon_zip', 'zip'], ['royal_luxury', 'crown']];
+function kindShot(id, how) {
+  return { d: 1.35, cut: how === 'swing' ? 'whip' : how === 'crown' ? 'iris' : 'flash', draw(scr, u) {
+    const W8 = D.WALLETS[id] || {}; let at = [0, 0, 0], turn = [-12, 18, 0], pose = 0, cam = { at: [0, 0.2, 3.4], look: [0, 0, 0], fov: 34 };
+    if (how === 'book') { studio(scr, u); pose = easeIo(span(u, 0.2, 1.0)); turn = [-18, 14 - pose * 14, 0]; }
+    if (how === 'pop') { studio(scr, u, 60, 50); pose = backOut(span(u, 0.5, 0.75)) * 0.9; turn = [-10, -20 + u * 20, (1 - span(u, 0.4, 0.6)) * 6 * Math.sin(u * 40)]; }
+    if (how === 'turn') { field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 56, 14, u, -1); turn = [-24, 105 + u * 120, 0]; }
+    if (how === 'swing') { studio(scr, u, 80, 30); const a = Math.sin(u * 4) * 0.5; at = [Math.sin(a) * 0.5, 0.3 - Math.cos(a) * 0.1, 0]; turn = [-6, 10, a * 40]; }
+    if (how === 'zip') { studio(scr, u, 100, 50); pose = 0; turn = [-14, 30 - u * 30, Math.sin(u * 6) * 8]; at = [0, Math.sin(u * 6) * 0.08, 0]; }
+    if (how === 'crown') { royal(scr, u); pose = easeOut(span(u, 0.3, 1.2)); turn = [-16, 20 - u * 10, 0]; }
+    if (pose > 0.05) cam.at = [0, 0.2, 3.4 + pose * 1.6]; shoot(scr, [purse(id, at, turn, pose)], cam, u); if (how === 'turn' || how === 'crown') twinkles(scr, 12, 30, 10, 130, 100, u, 6);
+    named(scr, W8.name || id, VOICE[12], t(`tv.ad.12.k.${how}`), u, 1.35);
+  } };
+}
+spot(12, [
+  { d: 1.5, draw(scr, u) { // the wall: every wallet in its place, lit one after another
+    field(scr, 0, 0, SW - 1, SH - 1, () => 4.7); const ids = WIDS().slice(0, 12);
+    shoot(scr, ids.map((id, i) => purse(id, [((i % 4) - 1.5) * 1.7, (1 - Math.floor(i / 4)) * 1.25, 0], [-14, 18 + Math.sin(u * 2 + i) * 10, 0], 0, 0.24)), { at: [0, 0, 6.2], look: [0, 0, 0], fov: 40 }, u);
+    for (let i = 0; i < 12; i++) if (u < 0.05 + i * 0.06) glow(scr, (i % 4) * 40, Math.floor(i / 4) * 37, (i % 4) * 40 + 39, Math.floor(i / 4) * 37 + 36, () => 2); // (each cubby dark till its light comes on)
+    slam(scr, say(12, 'c1'), VOICE[12], 10, 80, 108, u, 0.9);
+  } },
+  ...KINDS.map(([id, how]) => kindShot(id, how)),
+  { d: 2.4, cut: 'flash', draw(scr, u) { endCard(scr, 12, u, 2.4, 'stripes'); } },
 ]);
 
 // ---------- the break ----------

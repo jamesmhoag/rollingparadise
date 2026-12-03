@@ -192,7 +192,7 @@ export function firstOnLine(seed, s, sim, ok, tries) {
 // are), score (after the beat), r (round), clock ([start, end] in clock seconds), call (the overlay's line from here
 // on: { key, w (who it names), w2, move | guard | part (a part's id), hold }), ads (a commercial break's three ads).
 // Beside the beats: cast, the referee's and the two announcers' animals.
-export const PRE_SECS = 7, ENTRANCE_SECS = 7.5, ADS = 12, AD_EACH = 12, AD_CARD = 1.4, AD_SECS = AD_CARD + 3 * AD_EACH;
+export const PRE_SECS = 7, ENTRANCE_SECS = 7.5, ADS = 13, AD_EACH = 12, AD_CARD = 1.4, AD_SECS = AD_CARD + 3 * AD_EACH;
 const WON = { pin: 'tv.call.won.pin', sub: 'tv.call.won.sub', tech: 'tv.call.won.tech', decision: 'tv.call.won.decision' };
 // the pose of a packer in control: holding a grip at T1, a hold at T2
 // the holds that put the defender up over the attacker's shoulder: escaped, they come down over it, on the far side

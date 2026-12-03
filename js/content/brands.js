@@ -4,7 +4,7 @@
 // resolution and six tones). Change a brand here and both change.
 //
 //   room      the floor's room it signs (null: a brand with no room, seen only on TV)
-//   ad        its commercial on the TV (the ad's index: text tv.ad.<n>.*)
+//   ad        its commercial on the TV (the ad's index: text tv.ad.<n>.*), or its commercials (a list)
 //   tube      [tube, glow] colours of its lead word and its emblem; tube2 the second word's; tube3 the small line's
 //   w, h      the logo's box, in the units everything below is placed in
 //   emblem    { d: SVG path in a 40×40 box (stroked, as a neon tube), x, y, s: its size in the box }
@@ -57,7 +57,7 @@ export const BRANDS = {
   search: { room: 'search', ad: 7, tube: ['#e2ff7a', '#7ecf1a'], tube2: ['#ffa36e', '#ff4d2a'], tube3: ['#e2ff7a', '#7ecf1a'], w: 206, h: 64, flicker: 'a',
     emblem: { d: EMBLEMS.glass, x: 0, y: 6, s: 48 },
     words: [{ part: 'a', font: 'club', size: 34, x: 54, y: 34, lit: true }, { part: 'b', font: 'board', size: 26, x: 202, y: 52, anchor: 'end', track: 2.4, lit: true }, small(56, 62, 3, 7.5)] },
-  gift: { room: 'exit', ad: 6, tube: ['#ffb8d0', '#ff4d8a'], tube2: ['#ffe08a', '#ff9a2e'], tube3: ['#ffd1e2', '#ff4d8a'], w: 200, h: 64, flicker: 'b',
+  gift: { room: 'exit', ad: [6, 12], tube: ['#ffb8d0', '#ff4d8a'], tube2: ['#ffe08a', '#ff9a2e'], tube3: ['#ffd1e2', '#ff4d8a'], w: 200, h: 64, flicker: 'b',
     emblem: { d: EMBLEMS.gift, x: 0, y: 6, s: 48 },
     words: [{ part: 'a', font: 'hand', size: 42, x: 52, y: 40, lit: true }, { part: 'b', font: 'display', size: 15, x: 196, y: 48, anchor: 'end', track: 6, lit: false }, small(54, 62, 3, 7.5)] },
   hotel: { room: null, ad: 8, tube: ['#ffe08a', '#ff9a2e'], tube2: ['#ff8ee6', '#ff2fa8'], tube3: ['#7df3ff', '#2fb8ff'], w: 230, h: 66, flicker: 'none',
@@ -72,5 +72,5 @@ export const BRANDS = {
 };
 export const BRAND_IDS = Object.keys(BRANDS);
 // the brand whose commercial is ad n, and the brand that signs a room on the floor
-export const brandOfAd = (n) => BRAND_IDS.find((id) => BRANDS[id].ad === n) || 'casino';
+export const brandOfAd = (n) => BRAND_IDS.find((id) => [].concat(BRANDS[id].ad).includes(n)) || 'casino';
 export const brandOfRoom = (room) => BRAND_IDS.find((id) => BRANDS[id].room === room) || null;

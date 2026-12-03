@@ -135,14 +135,14 @@ export function stamp(scr, pic, x, y, o = {}) {
   return { x: ox, y: oy, w, h, mask };
 }
 // a line of text in a face (content/assets.js FONTS), px tall: centred on x, or from it (o.left)
-export const words = (scr, str, font, px, x, y, o = {}) => { const p = fontPixels(str, font, px, o.c ?? W); return stamp(scr, p, o.left ? x : x, y, { ...o, centre: !o.left }); };
+export const words = (scr, str, font, px, x, y, o = {}) => { const p = fontPixels(str, font, px, o.c ?? W); return stamp(scr, p, x, y, { scale: o.left ? 1 : Math.min(1, (SW - 12) / p.w), ...o, centre: !o.left }); };
 // a word slammed in: big and falling to its size with an overshoot, held, then gone in a squash; u the shot's
 // seconds, at when it lands
 export function slam(scr, str, font, px, x, y, u, at = 0, o = {}) {
   const k = (u - at) / 0.22; if (k < 0 || (o.until != null && u > o.until)) return;
   const out = o.until != null ? span(u, o.until - 0.12, o.until) : 0, sc = (k < 1 ? 2.6 - 1.6 * backOut(k) : 1) * (1 - out * 0.8);
   const p = fontPixels(str, font, px, o.c ?? W); if (sc <= 0.15) return;
-  stamp(scr, p, x + (o.shake && k < 2.5 ? Math.round((rnd(Math.floor(u * 24)) - 0.5) * 4) : 0), y, { centre: true, scale: sc, shadow: 2, shine: o.shine === false ? null : (u - at) * 140 - 30, mask: true });
+  stamp(scr, p, x + (o.shake && k < 2.5 ? Math.round((rnd(Math.floor(u * 24)) - 0.5) * 4) : 0), y, { centre: true, scale: sc * Math.min(1, (SW - 12) / p.w), /* (a wide face brought in to fit the safe area) */ shadow: 2, shine: o.shine === false ? null : (u - at) * 140 - 30, mask: true });
 }
 // a burst: a star of n points behind a word, turning slowly, popping in at `at`
 export function burst(scr, cx, cy, r, n, u, at, str, o = {}) {

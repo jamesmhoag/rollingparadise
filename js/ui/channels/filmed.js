@@ -7,7 +7,8 @@
 //                             → false until every body is made (its shot shows its set alone till then, and the bodies
 //                             are made in the background), or without a renderer (the headless checks)
 //                             A pack ({ pack: a look, n }) is torn by the item's act(model) as it is filmed, and made
-//                             whole again (a fresh one) when its renew(model) says; a card ({ card: a trick's id, n })
+//                             whole again (a fresh one) when its renew(model) says; a card ({ card: a trick's id, n });
+//                             pose: how far a wallet is open (0 … 1); sway: a coat's cloth, [body, sleeves, tie] angles
 //   prop(kind, ...)           a few plain things to stand them on or pour into them: the bar top, a pour
 import { TV_W as SW, TV_H as SH, LADDER } from '../pix.js';
 import { bay } from './adkit.js';
@@ -64,6 +65,7 @@ export function prop(kind, color = '#ffffff') {
     for (const sd of [-1, 1]) { const board = new T.Mesh(new T.BoxGeometry(3.05, 0.08, 3.95), leather); board.position.set(sd * 1.55, 0, 0); board.rotation.z = sd * 0.02; const pages = new T.Mesh(new T.BoxGeometry(2.85, 0.14, 3.75), paper); pages.position.set(sd * 1.5, 0.1, 0); pages.rotation.z = sd * 0.02; const edge = new T.Mesh(new T.BoxGeometry(2.95, 0.02, 0.05), gilt); edge.position.set(sd * 1.52, 0.06, 1.96); root.add(board, pages, edge); }
     const spine = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 3.95, 16), leather); spine.rotation.x = Math.PI / 2; spine.position.y = -0.04; root.add(spine); }
   else if (kind === 'slot') { root = new T.Mesh(new T.PlaneGeometry(1.24, 1.72), new T.MeshStandardMaterial({ color: 0xd8cdb2, roughness: 0.9 })); root.geometry.rotateX(-Math.PI / 2); } // (a slot in the book with no trick in it yet)
+  else if (kind === 'rod') { root = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 60, 12), new T.MeshStandardMaterial({ color: 0xc9c2b0, roughness: 0.25, metalness: 0.9 })); root.geometry.rotateZ(Math.PI / 2); } // (a closet's rail, polished, running on and on)
   else if (kind === 'bar') { root = new T.Mesh(new T.PlaneGeometry(30, 12), new T.MeshStandardMaterial({ color: 0x2a1f36, roughness: 0.22, metalness: 0.55 })); root.geometry.rotateX(-Math.PI / 2); }
   else { const g = new T.CylinderGeometry(0.055, 0.075, 1, 16); g.translate(0, -0.5, 0); root = new T.Mesh(g, new T.MeshStandardMaterial({ color, emissive: new T.Color(color).multiplyScalar(0.35), roughness: 0.1, metalness: 0, transparent: true, opacity: 0.9 })); } // (a pour: a column of the drink, its top at the item's place, one unit long: scaled to its fall)
   PROPS.set(k, root); return root;
@@ -88,9 +90,11 @@ export function shoot(scr, cast, cam, u) {
   if (!ready) return false;
   for (const it of items) { // (its life, in step with the shot: fizz rising, a flame flickering)
     const M = it.M; if (!M.frame || !M.live) continue; const k = keyOf(it.spec), L = LIFE.get(k) || { S: M.state(), u: -1 }; LIFE.set(k, L);
-    const dt = L.u < 0 || u < L.u || u - L.u > 0.5 ? 1 / 12 : u - L.u; L.u = u; M.frame(L.S, dt, new DOMMatrix().rotateSelf(-28, it.turn?.[1] || 0, 0));
+    const dt = L.u < 0 || u < L.u || u - L.u > 0.5 ? 1 / 12 : u - L.u; L.u = u; M.frame(L.S, dt, it.spec?.kind === 'drink' ? new DOMMatrix().rotateSelf(-28, it.turn?.[1] || 0, 0) : new DOMMatrix().rotateSelf(...(it.turn || [0, 0, 0])));
   }
+  for (const it of items) { if (it.pose != null) it.M.pose?.(it.pose); if (it.sway) it.M.sway?.set(...it.sway); } // (a wallet opened so far; a coat's cloth swung so: [its body, its sleeves, its tie] as the shot moves it)
   toTV(scr, G.D3.filmGroups(items.map((it) => ({ root: it.M.root, at: it.at, turn: it.turn, m: it.m, scale: it.scale })), { w: FW, h: FH, ...cam }));
+  for (const it of items) { if (it.sway) it.M.sway?.set([0, 0, 0], [0, 0, 0], [0, 0, 0]); if (it.pose != null) it.M.pose?.(0); } // (left as the shop shows it)
   return true;
 }
 // whether the bodies can be filmed at all here (a renderer, a page)
