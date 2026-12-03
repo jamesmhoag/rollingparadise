@@ -328,10 +328,14 @@ differed from what the reference shows:
   under the chest. Now the feet are wide, the hips back and down, the back flat and the head over the ball, the glove out
   in front on the dirt with the bare hand above it (the catcher's take, and the low end of every fielder's fit by height).
 
+- **Packing, the sit-out** (a coaching clip). The packer on the bottom went straight from the knees to sitting. Now
+  first up onto the outside foot with the hands posted on the mat, then the hips shot out forward to sit, the legs out in
+  front and the hands back, out from under the top man, and up.
+
 The list from the first pass is done. Studied since, beyond it: Packing's sprawl and single leg, Kickball's slide and
 fielding, Globall's slide tackle and throw-in, DribbleHoops' defensive slide. Checked and already
 right: Packing's pin (across the chest, the legs back on the toes, the head up, as a half-nelson clip has it). Still worth
-studying: Packing's escapes; Kickball's roll, throws and tags; DribbleHoops' passes. (Packing's strikes are not wanted: it stays a
+studying: Kickball's roll, throws and tags; DribbleHoops' passes. (Packing's strikes are not wanted: it stays a
 grappling sport, the other combat sports only reference for like moments.) Football (Gridiron) is next.
 
 ## More frames (December 2026)

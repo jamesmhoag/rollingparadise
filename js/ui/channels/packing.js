@@ -128,6 +128,9 @@ export const F = {
   flatLegOut: pose('9,-2 6,-2 -1,-2 7,-4 10,-4 6,-1 9,0 -4,-1 -8,-1 -5,-2 -8,-6'),
   // the in-between postures (bridges: getting up off the mat and going down to it, see bridgePath): sat up on the mat,
   // hands behind; pushed up off the chest; up on one knee
+  // (the sit-out, from reference: first up off the knees onto the outside foot, the hands posted on the mat; then the hips
+  // shot out forward to sit, the legs out in front and the hands back, out from under the top man)
+  postUp: pose('5,-9 4,-8 -1,-7 3,-5 4,0 4,-5 6,0 -3,-1 -6,0 2,-6 3,0'),
   sitUp: pose('2,-11 1,-8 -1,-2 -2,-5 -4,0 -1,-5 -3,0 3,-5 6,0 4,-4 7,0'),
   pushUp: pose('8,-8 6,-7 -1,-3 6,-4 7,0 5,-4 6,0 -4,-1 -8,0 -4,0 -8,-1'),
   kneelUp: pose('1,-15 1,-12 0,-6 2,-9 3,-7 1,-9 3,-6 -2,-1 -4,0 3,-5 4,0'),
@@ -623,7 +626,7 @@ export function breakOut(b, k, from, to) {
   } else {
     // the escaper's own key poses for the way out, then through them at an even speed
     const keys = how === 'shrimp' ? [start, { ...start, j: start.j.map(([x, y]) => [x + (x1 - x0) * 0.3, y]) }, at('sitUp', 0.5, way), at('kneelUp', 0.75, way), end]
-      : how === 'sitout' ? [start, at('sitUp', 0.25, way), at('kneelUp', 0.6, way), end]
+      : how === 'sitout' ? [start, at('postUp', 0.14, way), at('sitUp', 0.32, way), at('kneelUp', 0.62, way), end]
       : how === 'standup' ? [start, at('kneel', 0.1, last.dir[d]), at('kneelUp', 0.45, way), end]
       : how === 'sprawl' ? [start, at('sprawl', 0.12, last.dir[d]), at('sprawl', 0.22, last.dir[d]), at('kneelUp', 0.6, last.dir[d]), end]
       : bridgeKeys(last.j[d], last.dir[d], last.fig[d], to.j[d], to.dir[d], to.fig[d], seedOf(b) + 3);
