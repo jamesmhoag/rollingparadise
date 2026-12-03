@@ -329,3 +329,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   either side of the goal, each lens swinging after the ball at its own speed; ball kids along the touchlines, shifting
   their weight, watching it; stewards in hi-vis along the front of the stands, facing the crowd. Who and where from the
   ground's seed, the same all match; none drawn right under a camera's lens.
+  Kickball's field cameras likewise: a ball kid crouched in foul ground off each line, up on their feet as the ball
+  comes their way, and photographers knelt either side behind the plate, their lenses after the ball.

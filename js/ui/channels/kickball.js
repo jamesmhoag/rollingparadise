@@ -19,7 +19,7 @@ import { reach, byHeight } from '../fit.js';
 import { tire } from '../variety.js';
 import { sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
-import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, setLight, lightOf } from '../fieldcam.js';
+import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, setLight, lightOf, HOUSE } from '../fieldcam.js';
 import { RNG, clamp } from '../../util.js';
 import { t } from '../../text.js';
 import { lerp, mid, pose, washOut, scoreLine, teamStudio } from './teamgame.js';
@@ -456,8 +456,16 @@ function field3(scr, b, sec, sd, cast, A, ball, p) {
     const pose = near ? byHeight(P.scoop, P.chestC, P.mitt, h) : a.key === 'point' ? P.toss : a.key === 'hook' ? P.hook : a.key === 'reach' ? P.headfirst : a.key === 'jump' && a.id >= 0 && team !== b.kt ? P.mitt : verbPose(a.key, sec, a.id + team * 9 + 20);
     list.add(s[2], () => stood(scr, c, x, z, go, FT, pose, who.look, { animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball }));
   }
+  // ST-6 the edges alive: a ball kid down in foul ground off each line, crouched, up on their feet as the ball comes their
+  // way; photographers knelt either side behind the plate, lenses swinging after the ball each at their own speed
+  const seed = Math.round(HOUSE.seed * 10), who = (n) => EDGE_ANIMALS[Math.floor(hash(seed * 7 + n * 13) * EDGE_ANIMALS.length)];
+  const put = (x, z, heading, pose, look, n, u = FT) => { if (Math.hypot(x - c.at[0], z - c.at[2]) < 12) return; const s = onScreen(c, [x, 0, z]); if (s) list.add(s[2], () => stood(scr, c, x, z, heading, u, pose, look, { animal: who(n), build: BUILDS.kickball })); };
+  for (const sx of [-1, 1]) { const x = sx * 74, y = 44, near = Math.hypot(ball[0] - x, ball[1] - y) < 30; put(x, -y, [bw[0] - x, bw[1] + y], near ? P.chestC : verbPose('low', sec, 60 + sx), KIDS, 60 + sx, FT * 0.78); }
+  for (let i = 0; i < 4; i++) { const sx = i % 2 ? 1 : -1, x = sx * (24 + (i >> 1) * 9), y = -7 + (i >> 1) * 4, lag = 0.5 + hash(seed + i * 5) * 0.8; put(x, -y, [bw[0] + Math.sin(sec * lag + i) * 8 - x, bw[1] + y], verbPose('low', sec, 70 + i), PRESS, 70 + i); }
   list.ball([bw[0], ball[2] + 0.8, bw[1]], 0.75, (x, y, r) => bigBall(scr, x, y, r)); list.flush();
 }
+const EDGE_ANIMALS = ['owl', 'hog', 'fox', 'yak', 'emu', 'cod', 'bat', 'ant'];
+const PRESS = { skin: H, sleeve: K, suit: S, thigh: K, legs: K, shoes: K }, KIDS = { skin: H, sleeve: M, suit: M, thigh: K, legs: H, shoes: K };
 
 // ---------- the close cameras ----------
 const FEET = 114;
