@@ -1221,14 +1221,22 @@ const POSE = { stand: [[0, -19], [0, -16], [0, -9], [-3, -13], [-4, -9], [3, -13
 
 // ---------- the race show ----------
 // show: raceShow(); field: the drivers in grid order (driver indexes, pole first).
-// The grid's card for one driver (FB-31), in a column of the panel over the bar: their place on the grid, number and
-// name; their points this season; at this track their best finish, best lap and races. c: driverCard() (run.js).
+// The grid's cards for a row (FB-31): one panel along the bottom (no bar under it), the two drivers either side of one
+// column of labels: their place on the grid, number and name; their points this season; and at this track their best
+// finish, best lap, best race and races. cards: driverCard() by name (run.js).
 const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH'}`;
-function gridCard(scr, x, w, place, dr, c, season) {
-  const y = 70, d = DRIVERS[dr]; scr.rect(x, y, w, 37, K); scr.rect(x, y, w, 1, E); scr.rect(x, y + 8, w, 1, S);
-  const pl = `P${place}`; scr.text(pl, x + 2, y + 2, H); scr.text(`${d.num} ${d.name}`.toUpperCase(), x + 6 + textWidth(pl), y + 2, W);
-  const rows = [[t('tv.fc.card.pts', { n: season }), c ? `${c.pts}` : '-'], [t('tv.fc.card.best'), c?.best ? ordinal(c.best) : '-'], [t('tv.fc.card.lap'), c?.lap ? lapTime(c.lap) : '-'], [t('tv.fc.card.races'), c ? `${c.races}` : '-']];
-  rows.forEach(([k, v], i) => { const yy = y + 11 + i * 6; scr.text(k.toUpperCase(), x + 2, yy, E); scr.text(v, x + w - 2 - textWidth(v), yy, W); });
+const raceClock = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+function gridCards(scr, row, pair, cards, season) {
+  const rows = [['pts', (c) => [`${c.pts}`]], null, ['best', (c) => [c.best ? ordinal(c.best) : '-']], ['lap', (c) => (c.lap ? [c.lap.toFixed(2), 'S'] : ['-'])], ['racet', (c) => (c.race ? [raceClock(c.race)] : ['-'])], ['races', (c) => [`${c.races}`]]];
+  const h = 9 + rows.length * 6 + 1, y = SH - h, mid = SW / 2;
+  scr.rect(0, y, SW, h, K); scr.rect(0, y, SW, 1, E); scr.rect(0, y + 8, SW, 1, S);
+  pair.forEach((dr, side) => { if (dr == null) return; const d = DRIVERS[dr], pl = `P${row * 2 + 1 + side}`, nm = `${d.num} ${d.name}`.toUpperCase();
+    if (side === 0) { scr.text(pl, 2, y + 2, H); scr.text(nm, 6 + textWidth(pl), y + 2, W); } else { scr.text(nm, SW - 2 - textWidth(nm), y + 2, W); scr.text(pl, SW - 6 - textWidth(nm) - textWidth(pl), y + 2, H); } });
+  rows.forEach((r2, k) => { const yy = y + 11 + k * 6;
+    if (!r2) { const at = t('tv.fc.card.at', { track: t(`tv.fc.track.${TR.TRACK.id}`) }).toUpperCase(); scr.rect(4, yy + 2, SW - 8, 1, S); scr.rect(Math.round(mid - textWidth(at) / 2) - 3, yy, textWidth(at) + 6, 5, K); scr.text(at, Math.round(mid - textWidth(at) / 2), yy, M); return; } // (the rest: at this track)
+    const [key, val] = r2, lab = (key === 'pts' ? t('tv.fc.card.pts') : t(`tv.fc.card.${key}`)).toUpperCase(); scr.text(lab, Math.round(mid - textWidth(lab) / 2), yy, E);
+    pair.forEach((dr, side) => { if (dr == null) return; const c = cards?.[DRIVERS[dr].name]; const [v, u] = c ? val(c) : ['-'], w = textWidth(v) + (u ? textWidth(u) + 1 : 0), x = side === 0 ? 30 - w : SW - 30;
+      scr.text(v, x, yy, W); if (u) scr.text(u, x + textWidth(v) + 1, yy, E); }); });
 }
 export function fastcarChannel(show, field, { replay = false, cards = null, season = 1 } = {}) {
   const bug = (scr, sec, live = true, rp = false) => liveBug(scr, sec, live && !replay, rp || replay); // (replay: the race shown again, in the highlights)
@@ -1275,10 +1283,9 @@ export function fastcarChannel(show, field, { replay = false, cards = null, seas
           () => camera(wp(rp + 0.3 - drift, gl - 0.85, 0.42), wp(rp, 0.5, 0.05), 0.8)][row % 5]();
       }
       scene(scr, c, grid, sec, { hype: 0.4 });
-      if (row >= 0) { const a = drOf(row * 2), b = drOf(row * 2 + 1), cw = (SW - 3) / 2 | 0; // (the row's two drivers, each with their card, held for the row: FB-31)
-        gridCard(scr, 1, cw, row * 2 + 1, a, cards?.[DRIVERS[a].name], season); if (b != null) gridCard(scr, SW - 1 - cw, cw, row * 2 + 2, b, cards?.[DRIVERS[b].name], season); }
+      if (row >= 0) { gridCards(scr, row, [drOf(row * 2), drOf(row * 2 + 1)], cards, season); return bug(scr, sec); } // (the row's two drivers and their cards, held for the row, no bar: FB-31)
       else { scr.rect(0, 16, SW, 15, K); centred(scr, eventTitle(), 18, W); centred(scr, t('tv.fc.grid').toUpperCase(), 25, E); }
-      bar(scr, t('tv.fc.grid').toUpperCase(), '', row >= 0 ? `${row + 1}/12` : '', (row >= 0 ? t('tv.fc.card.at', { track: t(`tv.fc.track.${TR.TRACK.id}`) }) : t('tv.fc.laps', { n: r.laps })).toUpperCase());
+      bar(scr, t('tv.fc.grid').toUpperCase(), '', '', t('tv.fc.laps', { n: r.laps }).toUpperCase());
       return bug(scr, sec);
     }
     if (seg.kind === 'build') {

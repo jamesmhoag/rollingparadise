@@ -786,18 +786,22 @@ function trackFor(qseed) {
 export const SEASON_POINTS = [50, 40, 35, 32, 30, 28, 26, 24, 22, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5];
 export const seasonOf = (round) => Math.floor(round / CIRCUIT.length) + 1;
 // A driver's card for the grid (docs/FASTCAR.md FB-31), as it stands before a race at a track in a season: their points
-// this season, and at this track their best finish, their best lap and how many times they have raced there. A
+// this season, and at this track their best finish, their best lap, their best race time and how many times they
+// have raced there. A
 // driver's years before the game (content/drivers.js: their career) count at every track, drawn from their record (a
 // winner has won somewhere); the races since are kept with the records. → { pts, best (a place, or null), lap (seconds,
-// or null), races }
+// or null), race (seconds, or null), races }
+// (a winning race's time at each track, about, in seconds: what the years before the game are drawn round)
+const RACE_TYPICAL = { paradise: 2592, sunset: 2520, neon: 2643, lakeside: 2713, canyon: 2606 };
 export function driverCard(name, track, season, all = savedDrivers()) {
   const base = DRIVERS.find((x) => x.name === name) || {}, g = all[name] || {}, here = g.tracks?.[track] || {}, T = D.TUNING.fastcar;
   const h = (k) => { let x = 2166136261; for (const ch of `${name}:${track}:${k}`) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return ((x >>> 0) % 10000) / 10000; };
   const starts = base.starts || 0, was = Math.floor(starts / CIRCUIT.length + h(0) * 0.99);
   let wasBest = null; if (was > 0) { const u = h(1); wasBest = u < (5 * (base.wins || 0)) / Math.max(1, starts) ? 1 : u < (5 * (base.podiums || 0)) / Math.max(1, starts) ? 2 + Math.floor(h(2) * 2) : 4 + Math.floor(h(3) * 12); }
+  const wasRace = was > 0 ? Math.round(RACE_TYPICAL[track] * (1.004 + 0.025 * h(5)) * 10) / 10 : null;
   const wasLap = was > 0 ? Math.round((T.qualiBase + T.qualiSpread * (0.25 + 0.75 * h(4)) - (base.form || 0) * 0.06) * 1000) / 1000 : null;
-  const best = [wasBest, here.best].filter((x) => x != null), lap = [wasLap, here.lap].filter((x) => x != null);
-  return { pts: g.season?.n === season ? g.season.pts : 0, best: best.length ? Math.min(...best) : null, lap: lap.length ? Math.min(...lap) : null, races: was + (here.n || 0) };
+  const best = [wasBest, here.best].filter((x) => x != null), lap = [wasLap, here.lap].filter((x) => x != null), race = [wasRace, here.race].filter((x) => x != null);
+  return { pts: g.season?.n === season ? g.season.pts : 0, best: best.length ? Math.min(...best) : null, lap: lap.length ? Math.min(...lap) : null, race: race.length ? Math.min(...race) : null, races: was + (here.n || 0) };
 }
 // an event's name on the Book: FastCar at the Paradise 100; the rest by their sport's
 export const eventName = (ev, sp) => (ev.sport === 'fastcar' ? tx('tv.fc.event', { track: tx(`tv.fc.track.${ev.track || CIRCUIT[0]}`) }) : ev.sport === 'beast' ? tx('tv.br.event', { sport: sp.name, n: ev.card?.races?.length ?? 4 }) : sp.name);
@@ -829,7 +833,7 @@ function recordRace(field, order, ev = null, all = savedDrivers()) {
   order.forEach((car, place) => {
     const name = field[car].name, g = all[name] || {}, base = DRIVERS.find((x) => x.name === name) || {};
     g.starts = (g.starts || 0) + 1; if (place === 0) g.wins = (g.wins || 0) + 1; if (place < 3) g.podiums = (g.podiums || 0) + 1;
-    if (ev?.track) { const tr = ((g.tracks ||= {})[ev.track] ||= {}), lap = times?.[field[car].driver]; tr.n = (tr.n || 0) + 1; tr.best = Math.min(tr.best ?? 99, place + 1); if (lap != null) tr.lap = Math.min(tr.lap ?? 999, lap); }
+    if (ev?.track) { const tr = ((g.tracks ||= {})[ev.track] ||= {}), lap = times?.[field[car].driver]; tr.n = (tr.n || 0) + 1; tr.best = Math.min(tr.best ?? 99, place + 1); if (lap != null) tr.lap = Math.min(tr.lap ?? 999, lap); const rt = ev.match?.times?.[car]; if (rt != null) tr.race = Math.min(tr.race ?? Infinity, rt); }
     if (ev?.season != null) { if (g.season?.n !== ev.season) g.season = { n: ev.season, pts: 0 }; g.season.pts += SEASON_POINTS[place] ?? 0; }
     g.form = clamp((g.form ?? base.form ?? 0) + (place < 3 ? 1 : place >= order.length / 2 ? -1 : 0), -2, 2); all[name] = g;
   });

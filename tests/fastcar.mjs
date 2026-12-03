@@ -297,7 +297,8 @@ const after = ev.field.map((x) => R.driverStats(x.name)), o = ev.match.order;
 { const w = ev.field[o[0]].name, last = ev.field[o.at(-1)].name, cw = R.driverCard(w, ev.track, ev.season), cl = R.driverCard(last, ev.track, ev.season), b0 = ev.cards[w];
   ok(ev.cards && Object.keys(ev.cards).length === 24 && ev.season >= 1, 'FB-31 the Book posts every driver\'s card with the race');
   ok(cw.pts === b0.pts + R.SEASON_POINTS[0] && cl.pts === ev.cards[last].pts + R.SEASON_POINTS[o.length - 1] && cw.races === b0.races + 1 && cw.best === 1, 'FB-31 a race adds its points to the season, a race at the track, the winner\'s best finish there a win');
-  ok(cw.lap <= fastcarQ(ev).times[ev.field[o[0]].driver] + 1e-9, 'FB-31 the best lap at the track is no slower than the lap the driver qualified with there'); }
+  ok(cw.lap <= fastcarQ(ev).times[ev.field[o[0]].driver] + 1e-9, 'FB-31 the best lap at the track is no slower than the lap the driver qualified with there');
+  ok(ev.match.times[o[0]] > 0 && cw.race <= ev.match.times[o[0]] + 1e-9 && ev.match.times[o[0]] <= ev.match.times[o[1]], 'FB-31 a race time for every car that went the distance (the winner\'s the quickest), and the best race at the track no slower'); }
 ok(after.every((a, i) => a.starts === before[i].starts + 1) && after[o[0]].wins === before[o[0]].wins + 1 && o.slice(0, 3).every((i) => after[i].podiums === before[i].podiums + 1) && after[o[5]].podiums === before[o[5]].podiums, 'FD-3 a race adds a start to all, a win to the winner, podiums to the top three');
 delete globalThis.localStorage;
 
