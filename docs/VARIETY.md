@@ -293,4 +293,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
 - **Tired shows** (VA-5), Prize Packing first: each packer's fatigue climbs through a round with the work (more for the
   one shooting or holding, more again for the one held and fighting it; less for a quick one), and comes down by almost
   half at the chairs between rounds. The more tired, the lower the carriage and the deeper and quicker the breathing in
-  the idles. A one-round bout ends about a quarter tired; three hard rounds end most of the way.
+  the idles. A one-round bout ends about a quarter tired; three hard rounds end most of the way. Globall's players
+  too (`tiredAt()`, ui/variety.js): a third worn by half-time, some of it back over the break, most of the way by full
+  time, near spent after extra time; a keeper less so. `tire()` wears any manner the same way for the other sports.

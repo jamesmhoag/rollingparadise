@@ -30,4 +30,8 @@ export function carried(P, c, u = 1, dir = 1) {
 }
 // a pose as an actor of this manner does it, this time: sized by their size and the jitter, carried by their carriage
 export const styled = (P, m, j = null, u = 1, dir = 1) => carried(sized(P, (1 + 0.08 * (m?.size ?? 0)) * (j?.size ?? 1)), 0.8 * (m?.carriage ?? 0), u, dir);
-
+// VA-5 a manner worn by fatigue f (0 fresh … 1 spent): carried lower, and marked tired for the idles that breathe harder
+export const tire = (m, f) => (f > 0.02 ? { ...(m || {}), carriage: (m?.carriage ?? 0) - 1.1 * f, tired: f } : m);
+// … and how tired a footballer is by the match's phase (0, 1 the halves, 2, 3 extra time) and its clock (seconds): a
+// third of the way by half-time, some of it back over the break, most of the way by full time, near spent after extra time
+export const tiredAt = (ph, clock) => { const u = Math.max(0, Math.min(1, clock / (ph >= 2 ? 900 : 2700))); return ph === 0 ? 0.32 * u : ph === 1 ? 0.22 + 0.46 * u : ph <= 3 ? 0.68 + 0.13 * (ph - 2) + 0.13 * u : 0.92; };

@@ -6,7 +6,7 @@
 // somewhere else in the ground. Everyone is one of the twelve animals, and an athlete (ui/athlete.js).
 // Everything here is a function of the moment, so the same second always draws the same picture.
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
-import { mannerOf, styled } from '../variety.js';
+import { mannerOf, styled, tire, tiredAt } from '../variety.js';
 import { strideTo, reach as reachTo } from '../fit.js';
 import { W, E, S, K, H, M, HEAD, NECK, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, rig, BUILDS } from '../athlete.js';
@@ -1005,7 +1005,7 @@ const runTo = (s, v, t1, stop) => (s < t1 ? v * s : v * t1 + v * Math.min(stop, 
 // VA-3 each player's manner (ui/variety.js): from their name and number, a forward's showier and a defender's plainer
 const FLAIR = { FW: 0.85, MF: 0.55, DF: 0.3, GK: 0.35 };
 export const playerManner = (p, nums = {}) => mannerOf(`player:${p.name}:${p.num}`, { form: FLAIR[p.pos] ?? 0.5, ...nums });
-function kitOf(sd, team, i) { const p = playerOf(sd, team, i); return { side: team, id: i, look: lookOf(sd, team, i), pat: i ? sd.pat[team] : 'hoops', accent: i ? sd.accent[team] : K, animal: p.animal, manner: playerManner(p) }; }
+function kitOf(sd, team, i) { const p = playerOf(sd, team, i); return { side: team, id: i, look: lookOf(sd, team, i), pat: i ? sd.pat[team] : 'hoops', accent: i ? sd.accent[team] : K, animal: p.animal, manner: tire(playerManner(p), (sd.tired ?? 0) * (i ? 1 : 0.4)) }; } // (VA-5 worn by the match: a keeper less)
 const isKeys = (a) => Array.isArray(a) && Array.isArray(a[0]) && typeof a[0][1] !== 'number';
 export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   // (a track of states, animstate.js: each blended out of what the body is doing when it begins, triggered by the play)
@@ -1673,6 +1673,7 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   const paint = (scr, sec, again, field = false, bare = false) => {
       const f = frame(bc, sec), { b, k } = f, view = VIEWS[b.scene];
       sd.on = b.on; // (who is in each place now: GL-1)
+      sd.tired = b.ph != null && f.clock != null ? tiredAt(b.ph, f.clock) : 0; // (VA-5 how far into the match: how worn everyone is)
       if (b.scene === 'intro') { introView(scr, b, k, sec, sd, LU); if (b.kind === 'formation') bottomLine(scr, callText(b.call, sd)); return; }
       if (b.scene === 'slowmo') { // a goal again, slowed: cued to a moment before the shot, held there, then the ball on its way slowly, from a camera in the ground
         paint(scr, b.from + Math.max(0, k * b.dur - b.hold) * b.speed, true, true); const h = t('tv.hl.slowmo').toUpperCase(), x = tagMark(h); scr.rect(x, SAFE_Y - 2, textWidth(h) + 6, 9, K); scr.text(h, x + 3, SAFE_Y, H); return;
