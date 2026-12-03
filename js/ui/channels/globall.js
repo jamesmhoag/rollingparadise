@@ -1177,7 +1177,10 @@ function strike(scr, b, s, sec, sd) {
 export function ball(scr, x, y, r) {
   scr.note('ball', x, y);
   scr.disc(x, y, r + 1, K); scr.disc(x, y, r, W);
-  if (r >= 2) { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * 0.8 && (j >= r - (r > 3 ? 1 : 0) || i + j >= r + 1)) scr.set(x + i, y + j, H); scr.set(x - 1, y, M); if (r > 3) { scr.set(x + 1, y - 2, M); scr.set(x - 2, y + 2, M); scr.set(x, y, K); } }
+  // (BP-5 its panels turned by how far it has come across the picture, so a moving ball is seen rolling and spinning;
+  // the shade underneath stays put, lit from above)
+  const ang = (x * 0.9 + y * 0.5) / Math.max(1.5, r), ca = Math.cos(ang), sa = Math.sin(ang), dot = (i, j, c) => scr.set(x + Math.round(i * ca - j * sa), y + Math.round(i * sa + j * ca), c);
+  if (r >= 2) { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * 0.8 && (j >= r - (r > 3 ? 1 : 0) || i + j >= r + 1)) scr.set(x + i, y + j, H); dot(-1, 0, M); if (r > 3) { dot(1, -2, M); dot(-2, 2, M); dot(0, 0, K); } }
   else scr.set(x, y + 1, H);
 }
 function closeUp(scr, b, k, sec, sd) {

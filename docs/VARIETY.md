@@ -314,3 +314,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
 - **The rim rattled** (BP-6): a miss that comes off the iron sets the rim ringing and the net jostling for under half a
   second from the moment the ball was on the ring (found by looking back over where the ball has just been), less than
   a make's kick and never drawn bold. A make's kick and a dunk's shake as before.
+- **The ball seen turning** (BP-5): a close-up ball's panels turn with how far it has come across the picture, so a
+  ball on its way is seen rolling and spinning; its shade stays underneath, lit from above (Globall's and Kickball's).
