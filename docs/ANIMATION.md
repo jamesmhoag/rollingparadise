@@ -320,9 +320,13 @@ differed from what the reference shows:
   back behind the head with the back arched and the weight back, then whipped over from the waist, the arms following
   through down and the trailing toe dragged on the line.
 
+- **DribbleHoops, the defensive stance and slide** (a coaching clip). The defender leant well forward over narrower feet.
+  Now the feet are well wider than the shoulders, the hips lower and the chest up, one hand out low at the ball and the
+  other out wide; the slide keeps that width, the feet never closing.
+
 The list from the first pass is done. Studied since, beyond it: Packing's sprawl and single leg, Kickball's slide,
-Globall's slide tackle and throw-in. Still worth studying: Packing's escapes and pins; Kickball's roll, fielding,
-throws and tags; DribbleHoops' passes and defensive slide. (Packing's
+Globall's slide tackle and throw-in, DribbleHoops' defensive slide. Still worth studying: Packing's escapes and pins; Kickball's roll, fielding,
+throws and tags; DribbleHoops' passes. (Packing's
 strikes are not wanted: it stays a grappling sport, the other combat sports only reference for like moments.) Football
 (Gridiron) is next.
 

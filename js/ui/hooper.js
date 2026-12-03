@@ -109,7 +109,9 @@ const DRIBBLE = mk({ hip: [0, 0.92, 0], lean: 0.14, fL: [0.1, 0, 0.06], fR: [-0.
 // snapped across low in front to the other hand, and the body pushed off the outside foot the other way)
 const JUKE = mk({ hip: [0, 0.69, 0.12], lean: 0.38, bend: 0.22, fL: [0.18, 0, 0.12], fR: [-0.08, 0, 0.56], hL: [0.32, -0.38, 0.48], eL: [-0.3, -0.5, 0.8], hR: [0.24, -0.76, 0.48], eR: [-0.7, -0.2, 0.6], kn: 0.36 });
 // the defender's stance: wide and low, a hand at the ball and a hand in the passing lane, the head up
-const STANCE = mk({ hip: [0, 0.76, 0], lean: 0.3, fL: [0, 0, 0.36], fR: [0, 0, 0.36], hL: [0.3, -0.2, 0.8], hR: [0.6, -0.45, 0.25], eL: [-0.2, -0.9, 0.3], eR: [-0.2, -0.8, 0.5], kn: 0.5, toe: 0.3 });
+// (the defensive stance, from reference: the feet well wider than the shoulders, the hips down and the chest up, one hand
+// out low at the ball, the other out wide to the side)
+const STANCE = mk({ hip: [0, 0.72, 0], lean: 0.16, fL: [0, 0, 0.42], fR: [0, 0, 0.42], hL: [0.3, -0.15, 0.85], hR: [0.62, -0.5, 0.2], eL: [-0.2, -0.9, 0.3], eR: [-0.2, -0.8, 0.5], kn: 0.55, toe: 0.3 });
 // on the ball: broken down in front of the carrier, the arms spread as wide as they go, palms out
 const GUARD = mk({ hip: [0, 0.72, 0], lean: 0.26, fL: [0.06, 0, 0.4], fR: [-0.06, 0, 0.4], hL: [0.3, -0.18, 0.86], hR: [0.3, -0.18, 0.86], eL: [-0.2, -0.9, 0.3], eR: [-0.2, -0.9, 0.3], kn: 0.5, toe: 0.3 });
 // closing out on a shooter: short choppy steps, the weight back, a hand high and a hand low
@@ -309,8 +311,8 @@ export function move(B, name, o = {}) {
   else if (name === 'jumpstop') { pose = keyed([[0, DRIBBLE], [0.25, STOP], [0.55, TRIPLE], [1, mk({ ...TRIPLE, turn: 0.7 })]], u); ball = u < 0.18 ? bounced(DRIBBLE, 0.6).ball : { on: 'both' }; }
   else if (name === 'protect') ({ pose, ball } = bounced(PROTECT, Math.abs(Math.sin(sec * 8.5 + n)), 0.2));
   else if (name === 'slide') { // the stance, shuffled: the lead foot out, the trail foot after it, never crossed
-    const ps = sec * (4 + v * 0.5) + n, s = o.side ?? 1, lead = [0, 0.05 * Math.max(0, Math.cos(ps)), 0.36 + 0.13 * Math.sin(ps)], trail = [0, 0.05 * Math.max(0, Math.cos(ps - 1.3)), 0.36 - 0.13 * Math.sin(ps - 1.3)];
-    pose = { ...STANCE, hip: [0, 0.76 + 0.015 * Math.sin(ps * 2), 0.03 * s * Math.sin(ps)], fR: s > 0 ? lead : trail, fL: s > 0 ? trail : lead };
+    const ps = sec * (4 + v * 0.5) + n, s = o.side ?? 1, lead = [0, 0.05 * Math.max(0, Math.cos(ps)), 0.42 + 0.13 * Math.sin(ps)], trail = [0, 0.05 * Math.max(0, Math.cos(ps - 1.3)), 0.42 - 0.13 * Math.sin(ps - 1.3)];
+    pose = { ...STANCE, hip: [0, 0.72 + 0.015 * Math.sin(ps * 2), 0.03 * s * Math.sin(ps)], fR: s > 0 ? lead : trail, fL: s > 0 ? trail : lead };
   }
   else if (name === 'retreat') { // giving ground in front of a carrier: backwards, low, the arms out, ready to go up
     const ps = sec * (5 + v * 0.35) + n, foot = (a) => { const sn = Math.sin(a), c = Math.cos(a); return [-0.2 * c, sn < 0 ? 0.07 * -sn : 0, 0.2]; };
