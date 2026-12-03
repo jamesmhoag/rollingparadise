@@ -647,29 +647,37 @@ function sideCam(p, lane) {
 }
 // The blimp: high over the infield, off to one side, the whole track laid out below, slowly circling. focus: a point
 // (world) to lean the picture towards (a car on its lap), the track still all in it.
-// The blimp: high over the circuit and off to one side, looking across it at an angle, from the side that shows the
-// track biggest (its long way across the picture). u (0 … 1, how far through the shot) moves it smoothly: it swings a
-// little round the circuit and drifts in (push 1) or out (push −1). It stands as close as it can with every point of the
-// road, all the way round, inside the picture's room (y0 … y1: below the title strip, or the bug, and above the bar)
-// at every moment of the swing. Fitted once per track and room.
-const BLIMP_FIT = new Map(), BLIMP_SWING = 0.35, BLIMP_UP = 0.8;
+// The blimp: high over the circuit, looking well down on it from the side that shows it biggest. The picture is the
+// track and little else: its far edge at the top of the picture's room (y0: just under the bug), its near edge at the
+// bottom (y1: on the bar), centred across, the ends of a long track let run out at the sides rather than stand further
+// off. u (0 … 1, how far through the shot) moves it smoothly: it swings a little round the circuit and drifts in
+// (push 1) or out (push −1). Fitted once per track and room: at three points of the swing, eased between.
+const BLIMP_FIT = new Map(), BLIMP_SWING = 0.3, BLIMP_UP = 1.8, BLIMP_FOV = 1.2;
 function blimpFit(y0, y1) {
   const key = `${TR.TRACK.id}:${y0}:${y1}`; let fit = BLIMP_FIT.get(key);
   if (fit) return fit;
   const pts = []; for (let p = 0; p < TR.LAP; p += 0.5) for (const d of TR.edges(p)) pts.push(wp(p, d));
-  const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[2]), lk = [(Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...zs) + Math.max(...zs)) / 2], ext = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
-  const at = (a, m) => [lk[0] + Math.cos(a) * ext * m, BLIMP_UP * ext * m, lk[2] + Math.sin(a) * ext * m];
-  const fits = (a, m) => { const c = camera(at(a, m), lk, 1.25); return pts.every((p) => { const o = onScreen(c, p); return o && o[0] >= 3 && o[0] <= SW - 3 && o[1] >= y0 && o[1] <= y1; }); };
-  const need = (a) => { let m = 0.3; while (m < 3 && !fits(a, m)) m += 0.02; return m; };
+  const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[2]), mid = [(Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...zs) + Math.max(...zs)) / 2], ext = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
+  const camAt = (a, m, lk) => camera([lk[0] + Math.cos(a) * ext * m, BLIMP_UP * ext * m, lk[2] + Math.sin(a) * ext * m], lk, BLIMP_FOV);
+  const box = (c) => { let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity; for (const p of pts) { const o = onScreen(c, p); if (!o) return null; bx0 = Math.min(bx0, o[0]); bx1 = Math.max(bx1, o[0]); by0 = Math.min(by0, o[1]); by1 = Math.max(by1, o[1]); } return [bx0, bx1, by0, by1]; };
+  // centre the track in the room: slide the camera and its aim together across the ground
+  const centre = (a, m) => { let lk = mid.slice(), b = null;
+    for (let n = 0; n < 6; n++) { const c = camAt(a, m, lk); b = box(c); if (!b) return null; const d = Math.hypot(...c.at.map((v, k) => v - lk[k])), px = d / c.F, g = Math.hypot(c.f[0], c.f[2]) || 1;
+      const ex = (b[0] + b[1]) / 2 - SW / 2, ey = (y0 + y1) / 2 - (b[2] + b[3]) / 2, up = Math.abs(c.f[1]) || 0.5;
+      lk = [lk[0] + c.r[0] * ex * px + (c.f[0] / g) * (ey * px) / up, 0, lk[2] + c.r[2] * ex * px + (c.f[2] / g) * (ey * px) / up]; }
+    return { lk, b: box(camAt(a, m, lk)) }; };
+  // as close as the track's depth allows (its width may run out at the sides, by up to a tenth each)
+  const need = (a) => { for (let m = 0.25; m < 3; m += 0.02) { const o = centre(a, m); if (o && o.b && o.b[3] - o.b[2] <= y1 - y0 && o.b[1] - o.b[0] <= SW * 1.2) return { m, lk: o.lk }; } return { m: 3, lk: mid }; };
   let best = null;
-  for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, m = Math.max(...[-1, -0.5, 0, 0.5, 1].map((v) => need(a + v * BLIMP_SWING / 2))); if (!best || m < best.m) best = { a, m }; }
-  fit = { lk, a: best.a, m: best.m, at }; BLIMP_FIT.set(key, fit);
+  for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, s = [-1, 0, 1].map((v) => need(a + (v * BLIMP_SWING) / 2)), m = Math.max(...s.map((x) => x.m)); if (!best || m < best.m) best = { a, m, s }; }
+  fit = { a: best.a, m: best.m, lks: best.s.map((x) => x.lk), camAt }; BLIMP_FIT.set(key, fit);
   return fit;
 }
-function blimpCam(u, { focus = null, push = 0, y0 = 34, y1 = SH - 22 } = {}) {
-  const f = blimpFit(y0, y1), e = u * u * (3 - 2 * u), a = f.a + (e - 0.5) * BLIMP_SWING, m = f.m * (push > 0 ? 1.12 - 0.12 * e : push < 0 ? 1 + 0.35 * e : 1);
-  const look = focus ? [f.lk[0] * 0.85 + focus[0] * 0.15, 0, f.lk[2] * 0.85 + focus[2] * 0.15] : f.lk;
-  return camera(f.at(a, m), look, 1.25);
+function blimpCam(u, { focus = null, push = 0, y0 = 15, y1 = 108 } = {}) {
+  const f = blimpFit(y0, y1), e = u * u * (3 - 2 * u), a = f.a + (e - 0.5) * BLIMP_SWING, m = f.m * (push > 0 ? 1.06 - 0.06 * e : push < 0 ? 1 + 0.15 * e : 1);
+  const h = e * 2, [la, lb] = h < 1 ? [f.lks[0], f.lks[1]] : [f.lks[1], f.lks[2]], w = h < 1 ? h : h - 1, lk = [la[0] + (lb[0] - la[0]) * w, 0, la[2] + (lb[2] - la[2]) * w];
+  const c = f.camAt(a, m, lk);
+  return focus ? camera(c.at, [lk[0] * 0.92 + focus[0] * 0.08, 0, lk[2] * 0.92 + focus[2] * 0.08], BLIMP_FOV) : c;
 }
 function blimpMark(scr, c, car) {
   const q = onScreen(c, wp(car.p, TR.laneLat(car.lane), 0.1)); if (!q) return;
@@ -1011,7 +1019,7 @@ function listCard(scr, sec, title, drivers, left, line, lineCol = W, live = true
 }
 // a channel: a show read at each moment, its commercial breaks drawn the same way for every segment kind
 function channelOf(show, total, drawSeg) {
-  return { total, show, finale: show.finale, draw(scr, sec) { TR.useTrack(show.track); const f = frame(show, sec); if (f.seg.kind === 'ad') return commercial(scr, f.seg, f.k, sec); return drawSeg(scr, sec, f, f.seg); } };
+  return { total, show, finale: show.finale, draw(scr, sec) { TR.useTrack(show.track); const f = frame(show, sec); if (f.seg.kind === 'ad') { if (f.k > 0.5) blimpFit(15, 108); return commercial(scr, f.seg, f.k, sec); } /* (the blimp's framing worked out during a break, before it is wanted) */ return drawSeg(scr, sec, f, f.seg); } };
 }
 // what a call says, filled from the drivers it names
 function callText(call) {
@@ -1087,8 +1095,8 @@ export function fastcarChannel(show, field, { replay = false } = {}) {
       // into the last break before the start
       const out = seg.kind === 'blimpOut', c = blimpCam(f.k, { push: out ? -1 : 1 });
       scene(scr, c, grid, sec, { hype: 0.3 });
-      scr.rect(0, 16, SW, 15, K); centred(scr, eventTitle(), 18, W); centred(scr, t(out ? 'tv.fc.blimpOut' : 'tv.fc.blimp').toUpperCase(), 25, E);
-      bar(scr, t('tv.fc.laps', { n: r.laps }).toUpperCase(), '', '', (out ? t('tv.fc.blimpBack') : t('tv.fc.guideIn', { track: t(`tv.fc.track.${TR.TRACK.id}`), n: TR.SECTIONS.filter((x) => x.kind !== 'straight').length, straights: TR.SECTIONS.filter((x) => x.kind === 'straight').length - 1 })).toUpperCase());
+      if (!out && f.k * seg.dur < 2.5) { scr.rect(0, 16, SW, 15, K); centred(scr, eventTitle(), 18, W); centred(scr, t('tv.fc.blimp').toUpperCase(), 25, E); } // (the title, briefly: the picture is the track, top to bottom)
+      bar(scr, t('tv.fc.laps', { n: r.laps }).toUpperCase(), '', '', (out ? t('tv.fc.blimpOut') : t('tv.fc.guideIn', { track: t(`tv.fc.track.${TR.TRACK.id}`), n: TR.SECTIONS.filter((x) => x.kind !== 'straight').length, straights: TR.SECTIONS.filter((x) => x.kind === 'straight').length - 1 })).toUpperCase());
       return bug(scr, sec);
     }
     if (seg.kind === 'tour') {
@@ -1225,7 +1233,7 @@ export function qualiChannel(show) {
     const cam = TR.CAMERAS.find((x) => x.id !== 'pits' && TR.camCovers(x, car.p + 1)), look = wp(car.p + 0.6, TR.laneLat(car.lane), 0.05);
     // (coming up to the line: from the gantry over it, watching it come; over it, the line's camera)
     const fromBlimp = seg.kind === 'qlap' && seg.k % 3 === 1 && f.k > 0.35 && f.k < 0.7; // (now and then, the whole lap from the blimp, the car marked on it)
-    const c = fromBlimp ? blimpCam((f.k - 0.35) / 0.35, { focus: wp(car.p, 0, 0), y0: 16 }) : seg.kind === 'qintro' ? staticCam('gantry', look) : seg.kind === 'qdone' ? staticCam('line', look) : cam && Math.floor(car.p / 33) % 2 === 0 ? staticCam(cam.id, look) : (Math.floor(car.p / 20) % 2 ? chaseCam(car.p, car.lane) : sideCam(car.p, car.lane));
+    const c = fromBlimp ? blimpCam((f.k - 0.35) / 0.35, { y1: 94 }) : seg.kind === 'qintro' ? staticCam('gantry', look) : seg.kind === 'qdone' ? staticCam('line', look) : cam && Math.floor(car.p / 33) % 2 === 0 ? staticCam(cam.id, look) : (Math.floor(car.p / 20) % 2 ? chaseCam(car.p, car.lane) : sideCam(car.p, car.lane));
     scene(scr, c, [car], sec, { hype: 0.25 + (seg.kind === 'qdone' ? 0.4 : 0) }); if (fromBlimp) blimpMark(scr, c, car);
     qualiOverlay(scr, show, sec, sec);
   });

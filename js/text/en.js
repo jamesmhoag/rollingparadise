@@ -3678,7 +3678,6 @@ export default {
   "tv.fc.tourNarrow": "; two lanes close",
   "tv.fc.tourNarrowSt": ", down to five lanes",
   "tv.fc.blimpOut": "The start, after the break",
-  "tv.fc.blimpBack": "Green flag after the break",
   "tv.fc.blimp": "From the blimp",
   "tv.fc.straightIs": "Straight, {len} long",
   "tv.fc.hardIs": "Hard {dir}",
