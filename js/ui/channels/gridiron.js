@@ -332,7 +332,7 @@ const mainCam = (bx, bz = 0) => { const x = clamp(bx, -57, 57), deep = clamp((Ma
 // behind the end zone the play is going toward, up high, looking up the field at the ball
 // (GB-4: further back and higher than the end line, sliding across with the ball as far as the pylons, wide enough to
 // keep the back corner and the sideline in the picture: the catch at the back of the end zone, a dive for the pylon)
-const endCam = (sgn, b) => camera([sgn * (ENDL + 9), 14, clamp(b[1] * 0.8, -(MID - 2), MID - 2)], [clamp(b[0], -ENDL + 2, ENDL - 2) - sgn * 3, 1, b[1] * 0.9], 0.74);
+const endCam = (sgn, b) => camera([sgn * (WALL_X - 1.2), 14, clamp(b[1] * 0.8, -(MID - 2), MID - 2)], [clamp(b[0], -ENDL + 2, ENDL - 2) - sgn * 3, 1, b[1] * 0.9], 0.74);
 // behind the kicker, low, the posts beyond
 const kickCam = (sgn, b) => camera([b[0] - sgn * 13, 4.2, b[1] + 1.5], [b[0] + sgn * 22, 3.2, 0], 0.68);
 const close = (at, look, fov = 0.8) => camera(at, look, fov);
