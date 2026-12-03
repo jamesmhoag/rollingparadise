@@ -284,4 +284,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   for one hung up high, higher again in traffic, the two beside them going up to match), Kickball's fielding in the replay
   cameras (VK-2: a fielder taking a grounder or a throw close by has the hands where the ball is, down in the dirt for one
   rolling, at the waist or chest for one on the hop, up for one bounding high), and the throw back to the
-  roller (from the side it was fielded on, looped higher the further it came, the hands to where it comes in).
+  roller (from the side it was fielded on, looped higher the further it came, the hands to where it comes in), DribbleHoops'
+  rebounds (`move(B, 'rebound', { high })`: one gathered close under the rim snatched at the top of a full jump, a long
+  carom met at the face or the chest off a little hop).

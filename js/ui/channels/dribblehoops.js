@@ -260,9 +260,10 @@ function verbs(b, k, sec, at, G) {
     set(e.team, e.slot, k > 0.72 ? { mv: 'catch', face: hit } : { mv: 'run' });
     ball = k < 0.3 ? flown(offRim(rim), hit, k / 0.3, 0.6) : k < 0.85 ? flown(hit, [...toward(got, hit, 1), 4.2], (k - 0.3) / 0.55, 2.2) : has(e.team, e.slot);
   } else if (e.act === 'reb') {
-    const rim = rimOf(off), got = mid(start(e.team, e.slot), end(e.team, e.slot), 0.55);
-    set(e.team, e.slot, { mv: 'rebound', u: k, face: rim });
-    ball = k < 0.55 ? flown(offRim(rim), G(e.team, e.slot, 'rebound', { u: 0.55 }, got, rim), k / 0.55, 1.4) : has(e.team, e.slot);
+    // (FT-2 the further from the rim it is gathered, the lower: a long one off the rim met at the chest, a tight one up high)
+    const rim = rimOf(off), got = mid(start(e.team, e.slot), end(e.team, e.slot), 0.55), high = clamp(1 - (Math.hypot(got[0] - rim[0], got[1] - rim[1]) - 5) / 9, 0.2, 1);
+    set(e.team, e.slot, { mv: 'rebound', u: k, face: rim, high });
+    ball = k < 0.55 ? flown(offRim(rim), G(e.team, e.slot, 'rebound', { u: 0.55, high }, got, rim), k / 0.55, 1.4) : has(e.team, e.slot);
   } else if (e.act === 'loose') {
     const from = at(off, Math.max(0, e.c)), spot = e.at, to = e.oob ? [spot[0], spot[1] < CZ ? -4 : DH.WID + 4] : end(e.team, e.slot);
     if (!e.oob && k > 0.5) set(e.team, e.slot, { mv: 'reach', face: spot });
@@ -317,7 +318,7 @@ function ten(b, k, sec, sd, skip, only) {
     // (a defender: runs when it is far; gives ground backwards in front of the ball coming at them; slides across; stood, the one on the ball is broken down with the arms spread and the others have a hand in the lane)
     const name = v?.mv ?? (b.kind === 'ft' ? (Math.hypot(p[0] - rim[0], p[1] - rim[1]) < 15 ? 'ready' : hash(tm * 13 + i * 5) < 0.4 ? 'knees' : 'stand') : box ? 'box' : sp > (isDef && away ? 8 : 5) || (sp > 2.2 && !isDef) ? 'run' : isDef ? (sp > 1 ? (away ? 'retreat' : 'slide') : i === onBall ? 'guard' : 'stance') : hash(tm * 31 + i * 7 + Math.floor(sec / 3)) < 0.18 ? 'call' : 'idle');
     const face = v?.face ? v.face : box || b.kind === 'ft' ? rim : name === 'run' || ((name === 'dribble' || name === 'drive') && sp > 2) ? [p[0] + mv[0], p[1] + mv[1]] : name === 'dribble' || name === 'drive' ? DH.hoopOf(tm, b.q) : bp, hd = heading(face, p);
-    F[tm * 5 + i] = fig(tm, i, name, { u: v?.u, v: v?.v ?? sp, top: v?.top, style: v?.style, brk: v?.brk, take: v?.take, gather: v?.gather, reach: v?.reach, fall: v?.fall, side: v?.side ?? (Math.sign(mv[0] * hd[1] - mv[1] * hd[0]) || 1) }, p, face, v?.up);
+    F[tm * 5 + i] = fig(tm, i, name, { u: v?.u, v: v?.v ?? sp, top: v?.top, style: v?.style, brk: v?.brk, take: v?.take, gather: v?.gather, reach: v?.reach, fall: v?.fall, high: v?.high, side: v?.side ?? (Math.sign(mv[0] * hd[1] - mv[1] * hd[0]) || 1) }, p, face, v?.up);
   }
   return { F, vb, bp, rp, net: V.net, ref: V.ref };
 }

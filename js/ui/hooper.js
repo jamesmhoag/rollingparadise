@@ -259,7 +259,11 @@ export function move(B, name, o = {}) {
   else if (name === 'pass' || name === 'bounce') { const out = name === 'pass' ? P1 : P2; pose = keyed([[0, P0], [RELEASE.pass, out], [0.45, out], [0.8, READY]], u); ball = u < RELEASE.pass ? { on: 'both' } : null; }
   else if (name === 'over') { pose = keyed([[0, O0], [RELEASE.over, O1], [0.5, O1], [0.85, READY]], u); ball = u < RELEASE.over ? { on: 'both' } : null; }
   else if (name === 'held') { pose = O0; ball = { on: 'both' }; }
-  else if (name === 'rebound' || name === 'tip') { pose = keyed(REBOUND, u); if (name === 'tip') pose = mix(pose, HAND, clamp((u - 0.3) / 0.15, 0, 1) * (u < 0.7 ? 1 : 0)); ball = name === 'rebound' && u >= 0.54 ? { on: 'both' } : null; up = (o.top ?? B.jump) * hump((u - 0.32) / 0.46); }
+  else if (name === 'rebound' || name === 'tip') {
+    // (FT-2 o.high, 0 … 1: how high it is taken; a long carom come down to them is met at the chest off a little hop, one
+    // straight off the rim snatched at the top of the jump)
+    const hi = name === 'rebound' ? clamp(o.high ?? 1, 0, 1) : 1, top = hi < 1 ? mix(CATCH, R1, hi) : R1;
+    pose = keyed(hi < 1 ? [[0, R0], [0.3, R0], [0.46, top], [0.62, top], [0.86, CHIN]] : REBOUND, u); if (name === 'tip') pose = mix(pose, HAND, clamp((u - 0.3) / 0.15, 0, 1) * (u < 0.7 ? 1 : 0)); ball = name === 'rebound' && u >= 0.54 ? { on: 'both' } : null; up = (o.top ?? B.jump * (0.25 + 0.75 * hi)) * hump((u - 0.32) / 0.46); }
   else if (name === 'run') pose = runAt(B, sec, v, n).pose;
   else if (name === 'push') { // AD-8 a fast break: the sprint, leaning well forward, the ball pushed far out ahead on the bounce and run onto
     const r = runAt(B, sec, Math.max(v, 16), n); ({ pose, ball } = bounced({ ...r.pose, lean: r.pose.lean + 0.22, hR: [0.72, -0.48, 0.18], eR: [-0.5, -0.3, 0.6] }, Math.abs(Math.sin(r.ph / 4)), 0.3)); ball.ahead = 0.9;
