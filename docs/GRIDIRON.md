@@ -246,18 +246,33 @@ action fake pulls the backers up as a run for a moment.
     and DribbleHoops' breaks were left as their own requirements have them (KB-20: one at each change of sides; DribbleHoops'
     timeouts and quarters), short and frequent. Say if they should move onto it (whole breaks, spaced) too.
 
+13. **The matchup types** (GM-1): each player's ten are made from his numbers (ball carrying from agility, speed,
+    strength and hands; pass protection from blocking, strength and technique; pushing the pocket from rush and
+    strength; getting off blocks from rush, strength and technique; and so on) times how much his position trains that
+    type (a lineman is fully trained in blocking, a little in carrying; a corner fully in covering, somewhat in
+    blocking). An inside rusher (a tackle) rushes with pushing the pocket, an end with pass rushing. Say if a type
+    should come from other numbers, or if players should carry their ten as numbers of their own.
+14. **Who joins a matchup** (GM-5): blockers on a run double the man in front of the spare one and the second comes off
+    to the second level after half a second; a free protector helps the nearest single block; a second and third
+    tackler join a wrapped-up runner; a second rusher joins the one on the quarterback. Coverage does not double a
+    receiver yet (a second defender plays the ball when it arrives instead).
+15. **What the engine costs**: a game now takes about a tenth of a second to play out (every snap moves twenty-two men
+    each tenth of a second), against a few milliseconds before. The league's games and the odds' sampling use it as
+    well; say if that is ever felt as a pause.
+
 ## As built: the numbers the report shows
 
-With the tuner's defaults, 300 games (`npm run report:gridiron 300`): 48 points a game; a side runs about 65 plays for
-367 yards (252 passing, 116 rushing), 18 first downs, converts 5 of 12.5 third downs, scores 2.9 touchdowns and 1.2
-field goals (of 1.5 tried), punts 3.6 times, turns it over 1.5 times, is sacked twice and draws about 4 flags for 29
-yards. Runs go for 4.1 (inside) and 4.6 (outside) yards a carry; quick passes 6.6 a snap, deep passes 10.7 (a third
-of them 20 yards or more), play action 6.6, screens 4.9; 67% of passes are caught. Kickoffs: about 6 returned and 4
-touchbacks a game. 7% of games go to overtime; a margin of 7 or more in 63%, of 14 or more in 29%. A game runs about
-26 minutes on screen with its breaks; a game is simulated in about 3 ms, and a frame drawn in about 4 (the 99th
-percentile about 11; DribbleHoops' 6 and 13). Injuries about 1.6 a game, about one of them back in a few snaps.
+With the tuner's defaults, 300 games (`npm run report:gridiron 300`), every snap and return played by the matchups
+(Stage 23): 37 points a game; a side runs about 61 plays for 297 yards (215 passing, 82 rushing), 11 first downs,
+converts 4.5 of 15 third downs, scores 2.2 touchdowns and 1.2 field goals (of 1.5 tried), punts 7 times, turns it over
+0.9 times, is sacked about 3 times and draws about 3 flags for 18 yards. Runs go for 3.4 (inside) and 3.5 (outside)
+yards a carry; quick passes 6.9 a snap, deep passes 9.5 (a quarter of them 20 yards or more), play action 4.6, screens
+1.2; about 60% of passes are caught. Kickoffs: about 5 returned and 3 touchbacks a game; punts about 6 returned, about
+6 yards a return. 5% of games go to overtime; a margin of 7 or more in 65%, of 14 or more in 34%. A game takes about a
+tenth of a second to play out. Against real football this is still short on first downs (drives stall more, and score
+more of their yards in big plays): the next tuning pass is for steadier gains (runs nearer 4.3, more short completions).
 
-The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 74%.
+The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 78%.
 
 ## Not built yet
 

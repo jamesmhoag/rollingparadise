@@ -10,6 +10,8 @@
 // defence's 11 … 21 (content/gridteams.js OFFENCE, DEFENCE).
 import { clamp } from '../util.js';
 
+const hyp = (x, y) => Math.sqrt(x * x + y * y); // (Math.hypot, without its care for overflow: this runs a great many times)
+
 export const WID = 160 / 3, MID = WID / 2;
 export const MOVES = ['pow', 'spd', 'agi', 'tec'], OPP = { pow: 'agi', agi: 'pow', spd: 'tec', tec: 'spd' };
 // each kind of matchup (what a win means): the matchup type (content/gridteams.js TYPES) that multiplies the four moves
@@ -78,19 +80,20 @@ export function playSnap(ctx) {
   // ---- the players: where they line up, their numbers, their jobs ----
   const A = [...ctx.off, ...ctx.dfn].map((p, i) => ({ i, side: i < 11 ? 0 : 1, p, pos: p.pos, d: 0, w: w0, vd: 0, vw: 0, job: 'set', state: 's', eng: null, free: false, downTo: -1, beatTo: -1, mark: null, trail: 0, route: null, rt: 0, zone: null, out: false }));
   const O = A.slice(0, 11), D = A.slice(11);
+  for (const a of A) a.nm = ctx.num(a.side, a.i); // (his edge, legs and mood: fixed for the play)
   const side = (dw) => clamp(w0 + dw, 2, WID - 2), defc = ctx.def;
   // the offence (squad places): QB 0, RB 1, WR 2, 3, 4, TE 5, LT 6, LG 7, C 8, RG 9, RT 10
   const OF = [[gun ? -5 : -1.2, w0], gun ? [-5, w0 + 1.6] : [-7, w0], [-1, side(-17)], [-1, side(17)], [-1.6, side(-9)], [-1, side(4.6)], [-1, side(-3)], [-1, side(-1.5)], [-0.5, w0], [-1, side(1.5)], [-1, side(3)]];
   const deep = defc === 'prevent' ? 7 : 0, box = defc === 'box';
   const DF = [[1, side(-3.8)], [1, side(-1)], [1, side(1.2)], [1, side(3.8)], [4.5 + deep * 0.4, side(-5)], [4.5 + deep * 0.4, w0], [4.5 + deep * 0.4, side(5)], [6 + deep, OF[2][1]], [6 + deep, OF[3][1]], [13 + deep, side(-6)], [box ? 5 : 11 + deep, side(box ? 3 : 6)]];
   A.forEach((a, n) => { const f = n < 11 ? OF[n] : DF[n - 11]; a.d = f[0]; a.w = f[1]; a.home = f.slice(); });
-  const dist = (a, b) => Math.hypot(a.d - b.d, a.w - b.w);
+  const dist = (a, b) => hyp(a.d - b.d, a.w - b.w);
   // a player's number for a move in a matchup (GM-1): the move's own number (power, speed, agility, technique), times
   // his number in the matchup's type, times his edge, legs and mood (ctx.num)
   const core = (p, m) => (m === 'pow' ? p.str : m === 'spd' ? p.spd : m === 'agi' ? p.agi : p.tec ?? 0.5);
   // (inside, a pass rush is pushing the pocket: a tackle's bull rush, not an end's race round the edge)
   const tyOf = (a, ty) => (ty === 'rush' && a.pos === 'DT' ? 'pocket' : ty);
-  const num = (a, ty, m) => core(a.p, m) * (0.4 + 0.6 * (a.p.ty?.[tyOf(a, ty)] ?? 0.3)) * ctx.num(a.side, a.i);
+  const num = (a, ty, m) => core(a.p, m) * (0.4 + 0.6 * (a.p.ty?.[tyOf(a, ty)] ?? 0.3)) * a.nm;
   const K = T.pickSharp;
   // ---- a matchup and its steps (GM-1 … GM-5) ----
   // One rule, whoever is in it: a matchup is the men pressing (the aggressors, as) against the men reading them (rs),
@@ -123,7 +126,7 @@ export function playSnap(ctx) {
   // the steps a matchup takes to win (GM-3): what it is about and where (a rusher has as many as the yards to the
   // passer's spot over stepYds), one more for each man the readers have over the aggressors, one fewer the other way
   const needOf = (mu) => {
-    const base = mu.kind === 'passrush' ? Math.max(1, Math.round(Math.hypot(mu.as[0].d - (QB.depth ?? QB.d), mu.as[0].w - QB.w) / T.stepYds)) : T[KINDS[mu.kind].steps];
+    const base = mu.kind === 'passrush' ? Math.max(1, Math.round(hyp(mu.as[0].d - (QB.depth ?? QB.d), mu.as[0].w - QB.w) / T.stepYds)) : T[KINDS[mu.kind].steps];
     return clamp(Math.round(base + (mu.rs.length - mu.as.length) * T.crowdSteps), 1, 6);
   };
   const engage = (kind, a, rs, extra = {}) => { const mu = { kind, a, as: [a], rs, won: 0, at: t + KINDS[kind].secs, ...extra }; mu.need = needOf(mu); mu.left = mu.need + T.extraSteps; live.push(mu); a.eng = mu; for (const b of rs) b.eng = mu; return mu; };
@@ -192,12 +195,12 @@ export function playSnap(ctx) {
   const tracks = ctx.lite ? null : A.map(() => []), states = ctx.lite ? null : A.map(() => []), ballT = ctx.lite ? null : [];
   const record = () => { if (!tracks) return; A.forEach((a, n) => { tracks[n].push(Math.round(a.d * 10) / 10, Math.round(a.w * 10) / 10); states[n].push(a.state); }); ballT.push(Math.round(ball.d * 10) / 10, Math.round(ball.w * 10) / 10, Math.round(ball.h * 10) / 10); };
   // ---- moving ----
-  const vmax = (a) => (4.6 + 4.6 * a.p.spd) * (a.state === 'k' ? 0.4 : 1) * (a === car ? (SKILL_POS.has(a.pos) ? T.carrySpeed : T.carrySpeed * 0.85) : 1) * ctx.num(a.side, a.i);
-  const go = (a, td2, tw, slow = 1) => { const dd = td2 - a.d, dw = tw - a.w, l = Math.hypot(dd, dw); if (l < 1e-3) { a.vd *= 0.5; a.vw *= 0.5; return; } const v = Math.min(vmax(a) * slow, l / DT), acc = T.accel * DT; a.vd += clamp(dd / l * v - a.vd, -acc, acc); a.vw += clamp(dw / l * v - a.vw, -acc, acc); };
+  const vmax = (a) => (4.6 + 4.6 * a.p.spd) * (a.state === 'k' ? 0.4 : 1) * (a === car ? (SKILL_POS.has(a.pos) ? T.carrySpeed : T.carrySpeed * 0.85) : 1) * a.nm;
+  const go = (a, td2, tw, slow = 1) => { const dd = td2 - a.d, dw = tw - a.w, l = hyp(dd, dw); if (l < 1e-3) { a.vd *= 0.5; a.vw *= 0.5; return; } const v = Math.min(vmax(a) * slow, l / DT), acc = T.accel * DT; a.vd += clamp(dd / l * v - a.vd, -acc, acc); a.vw += clamp(dw / l * v - a.vw, -acc, acc); };
   const stepMove = () => { for (const a of A) { a.pd = a.d; a.pw = a.w; if (t < a.downTo) { a.vd = 0; a.vw = 0; continue; } a.d += a.vd * DT; a.w += a.vw * DT; } };
   // the closest two came in this tenth (both moving: a fast meeting does not pass through)
   const swept = (a, b) => { const rd0 = a.pd - b.pd, rw0 = a.pw - b.pw, rd1 = a.d - b.d, rw1 = a.w - b.w, ed = rd1 - rd0, ew = rw1 - rw0, l2 = ed * ed + ew * ew;
-    const u = l2 < 1e-9 ? 1 : clamp(-(rd0 * ed + rw0 * ew) / l2, 0, 1); return Math.hypot(rd0 + ed * u, rw0 + ew * u); };
+    const u = l2 < 1e-9 ? 1 : clamp(-(rd0 * ed + rw0 * ew) / l2, 0, 1); return hyp(rd0 + ed * u, rw0 + ew * u); };
   const ahead = (a, x) => (poss === 0 ? x.d - a.d : a.d - x.d); // (how far x is up the field of a, the way the ball is going)
   const sign = () => (poss === 0 ? 1 : -1);
   // where to aim to cut a runner off: his place a little on, by how far off I am
@@ -206,7 +209,7 @@ export function playSnap(ctx) {
     const pd = r.d - a.d, pw = r.w - a.w, sp = vmax(a) * 0.95, qa = r.vd * r.vd + r.vw * r.vw - sp * sp, qb = 2 * (pd * r.vd + pw * r.vw), qc = pd * pd + pw * pw;
     let tau = 2.5;
     if (Math.abs(qa) < 1e-6) { if (qb < 0) tau = -qc / qb; } else { const disc = qb * qb - 4 * qa * qc; if (disc >= 0) { const r1 = (-qb - Math.sqrt(disc)) / (2 * qa), r2 = (-qb + Math.sqrt(disc)) / (2 * qa), pos = [r1, r2].filter((x) => x > 0); if (pos.length) tau = Math.min(...pos); } }
-    if (tau >= 2.5) { let best = 1e9; for (let u = 0.2; u <= 3; u += 0.2) { const g = Math.hypot(pd + r.vd * u, pw + r.vw * u) / sp - u; if (g < best) { best = g; tau = u; } } } // (can't get there first: the angle that loses least)
+    if (tau >= 2.5) { let best = 1e9; for (let u = 0.2; u <= 3; u += 0.2) { const g = hyp(pd + r.vd * u, pw + r.vw * u) / sp - u; if (g < best) { best = g; tau = u; } } } // (can't get there first: the angle that loses least)
     return [r.d + r.vd * tau, r.w + r.vw * tau];
   };
   // ---- the ball carrier (GM-9) ----
@@ -217,7 +220,7 @@ export function playSnap(ctx) {
     a.past = true;
     let best = 0, bestS = -1e9;
     for (const dw of [-6, -3, 0, 3, 6]) { const pt = { d: a.d + sign() * 5, w: clamp(a.w + dw, 1, WID - 1) }; let s = -Math.abs(dw) * 0.15 + (dw === a.lane ? 0.6 : 0);
-      for (const x of A) if (x.side !== poss && !x.eng && t >= x.downTo) { const l = Math.hypot(x.d - pt.d, x.w - pt.w); s -= 6 / (1 + l * l * 0.25); }
+      for (const x of A) if (x.side !== poss && !x.eng && t >= x.downTo) { const l = hyp(x.d - pt.d, x.w - pt.w); s -= 6 / (1 + l * l * 0.25); }
       if (s > bestS) { bestS = s; best = dw; } }
     a.lane = best; return [a.d + sign() * 6, clamp(a.w + best, 0.6, WID - 0.6)];
   };
@@ -226,7 +229,7 @@ export function playSnap(ctx) {
   // ---- the pass ----
   const openOf = (r) => { if (r.eng && r.eng.kind === 'route') return false; let near = 9; for (const x of D) if (!x.eng || x.eng.kind === 'route') { const l = dist(x, r); if (l < near) near = l; } const cover = D.find((x) => x.mark === r && x.job === 'man'); return (cover ? cover.trail >= T.openTrail : true) && near >= T.openNear; };
   const throwTo = (r, hurry = 0) => {
-    const air = 0.3 + Math.hypot(r.d - QB.d, r.w - QB.w) / (17 + 9 * QB.p.arm), lead = [r.d + r.vd * air, r.w + r.vw * air];
+    const air = 0.3 + hyp(r.d - QB.d, r.w - QB.w) / (17 + 9 * QB.p.arm), lead = [r.d + r.vd * air, r.w + r.vw * air];
     const acc = clamp(T.acc + T.accSkill * (QB.p.acc - 0.7) - hurry * T.hurry - Math.max(0, lead[0] - 12) * T.accFall, 0.1, 0.97);
     thr = { t: Math.round(t * 100) / 100, from: [QB.d, QB.w], to: lead.map((x) => Math.round(x * 10) / 10), air: Math.round(air * 100) / 100, tgt: r.i, on: rng.chance(acc), res: null, by: -1 };
     threw = true; QB.state = 't'; ball.flight = { t0: t, from: [QB.d, QB.w], to: lead, air, r };
@@ -327,8 +330,8 @@ export function playSnap(ctx) {
         return;
       }
       case 'climb': // to the second level: the nearest linebacker or safety in front of the ball, not yet blocked (GM-15)
-      case 'stalk': { const ref = car || RB, taken = (x) => O.some((y) => y !== a && y.ctg === x && !y.eng);
-        const tg = D.filter((x) => !x.eng && t >= x.downTo && (x.d > a.d - 1 || (car && dist(x, car) < 8)) && !taken(x) && (a.job !== 'stalk' || car !== RB || cbs.includes(x) || sfs.includes(x))).sort((x, y) => dist(x, ref) + dist(a, x) * 0.7 - dist(y, ref) - dist(a, y) * 0.7)[0]; a.ctg = tg; if (tg && (a.job === 'climb' || t > 0.6)) block(a, tg, a.job); else go(a, a.d + 1, a.w); return; }
+      case 'stalk': { const ref = car || RB, taken = (x) => O.some((y) => y !== a && y.ctg === x && !y.eng), keep = a.ctg && !a.ctg.eng && t < a.ctgAt && t >= a.ctg.downTo; // (he looks again every few tenths)
+        const tg = keep ? a.ctg : D.filter((x) => !x.eng && t >= x.downTo && (x.d > a.d - 1 || (car && dist(x, car) < 8)) && !taken(x) && (a.job !== 'stalk' || car !== RB || cbs.includes(x) || sfs.includes(x))).sort((x, y) => dist(x, ref) + dist(a, x) * 0.7 - dist(y, ref) - dist(a, y) * 0.7)[0]; if (!keep) { a.ctg = tg; a.ctgAt = t + 0.3; } if (tg && (a.job === 'climb' || t > 0.6)) block(a, tg, a.job); else go(a, a.d + 1, a.w); return; }
       case 'screen': { const sw = RB.home[1] + (RB.outSign || 1) * 7; if (t < T.screenOff + 0.6) go(a, -0.5, sw + (a.i - 8) * 1.3 * (RB.outSign || 1)); else a.job = 'climb'; return; } // (a wall in front of the back's spot)
       case 'fake': if (t < 0.9) go(a, a.fakeTo[0], a.fakeTo[1]); else { a.job = 'pro'; a.target = null; } return;
       case 'drop': return qb(a);
@@ -340,10 +343,10 @@ export function playSnap(ctx) {
   function runRoute(a) {
     if (!a.route) return;
     if (a === RB && a.screenAt && t < a.screenAt) { go(a, a.home[0], a.home[1]); return; }
-    const pts = a.route.map(([d, o]) => [a.home[0] + d, clamp(a.home[1] + o * a.outSign, 1, WID - 1)]), wp = pts[Math.min(a.rt, pts.length - 1)];
-    if (Math.hypot(a.d - wp[0], a.w - wp[1]) < 0.8 && a.rt < pts.length - 1) { a.rt++; routeStep(a, 'break'); }
+    const pts = a.pts ??= a.route.map(([d, o]) => [a.home[0] + d, clamp(a.home[1] + o * a.outSign, 1, WID - 1)]), wp = pts[Math.min(a.rt, pts.length - 1)];
+    if (hyp(a.d - wp[0], a.w - wp[1]) < 0.8 && a.rt < pts.length - 1) { a.rt++; routeStep(a, 'break'); }
     if (a.rt === 0 && !a.released && t > 0.25) { a.released = true; routeStep(a, 'release'); }
-    const last = pts[pts.length - 1], tgt = a.rt >= pts.length - 1 && Math.hypot(a.d - last[0], a.w - last[1]) < 1 ? [last[0] + (a.rname === 'go' || a.rname === 'seam' ? 4 : 0), last[1]] : wp;
+    const last = pts[pts.length - 1], tgt = a.rt >= pts.length - 1 && hyp(a.d - last[0], a.w - last[1]) < 1 ? [last[0] + (a.rname === 'go' || a.rname === 'seam' ? 4 : 0), last[1]] : wp;
     go(a, tgt[0], tgt[1]);
   }
   // a route's step against the man on him (GM-14): won, open by the win; read right, still on him; reversed, under it
@@ -379,7 +382,7 @@ export function playSnap(ctx) {
     a.state = 'r';
     if (car && !isRun && !a.eng) { const [cd, cw] = cut(a, car); go(a, cd, cw); return; } // (caught, or the quarterback away: all after him)
     // the ball in the air: the coverage breaks on it once he sees it out (GM-14), to where it is coming down
-    const f = ball.flight; if (f && f.r && (a.job === 'man' || a.job === 'zone') && t >= f.t0 + T.breakOn && Math.hypot(a.d - f.to[0], a.w - f.to[1]) < T.breakRange) { go(a, f.to[0] + 0.5, f.to[1]); return; }
+    const f = ball.flight; if (f && f.r && (a.job === 'man' || a.job === 'zone') && t >= f.t0 + T.breakOn && hyp(a.d - f.to[0], a.w - f.to[1]) < T.breakRange) { go(a, f.to[0] + 0.5, f.to[1]); return; }
     // a run (GM-15): the second level reads the handoff and fits a moment after it, the safeties come down, the corners shed their
     // man once it is a run; the back's first step is what they read, so a counter's fake pulls them the wrong way
     // (play action: the backers bite on the fake handoff the same way, till they see the back has nothing)
@@ -395,14 +398,14 @@ export function playSnap(ctx) {
         go(a, QB.d, QB.w); return; }
       case 'man': { // on his man, trailing him by what the routes have won (GM-14); a run and he comes up to it
         const r = a.mark; if (car) { const [cd, cw] = cut(a, car); go(a, cd, cw); return; }
-        const sp = Math.hypot(r.vd, r.vw) || 1; go(a, r.d - (r.vd / sp) * a.trail + 0.4, r.w - (r.vw / sp) * a.trail, 1.08); return; }
+        const sp = hyp(r.vd, r.vw) || 1; go(a, r.d - (r.vd / sp) * a.trail + 0.4, r.w - (r.vw / sp) * a.trail, 1.08); return; }
       case 'zone': {
         if (car && (isRun ? t > 0.6 : car !== QB || t > 0.2 && car === QB)) { const [cd, cw] = cut(a, car); go(a, cd, cw); return; }
         // the area: the deepest threat in a deep one (wide: a third or a half of the field), the nearest in an underneath one
-        const deepZ = a.zone[0] >= 12, rad = deepZ ? 14 : 7, inZ = (r) => Math.hypot((r.d - a.zone[0]) * (deepZ && r.d > a.zone[0] - 10 ? 0.4 : 1), r.w - a.zone[1]) < rad;
+        const deepZ = a.zone[0] >= 12, rad = deepZ ? 14 : 7, inZ = (r) => hyp((r.d - a.zone[0]) * (deepZ && r.d > a.zone[0] - 10 ? 0.4 : 1), r.w - a.zone[1]) < rad;
         const inArea = recv.filter((r) => (r.job === 'route' || r.job === 'scramble') && inZ(r)).sort((x, y) => (deepZ ? y.d - x.d : dist(x, a) - dist(y, a)))[0];
         if (inArea && a.zoneOn !== inArea) { a.zoneOn = inArea; a.trail = Math.max(0.6, dist(a, inArea) * 0.4); }
-        if (a.zoneOn && !inZ(a.zoneOn) && Math.hypot(a.zoneOn.d - a.zone[0], a.zoneOn.w - a.zone[1]) > rad + 3) a.zoneOn = null;
+        if (a.zoneOn && !inZ(a.zoneOn) && hyp(a.zoneOn.d - a.zone[0], a.zoneOn.w - a.zone[1]) > rad + 3) a.zoneOn = null;
         // a deep area keeps everything in front of him (over the top of the deepest in it); an underneath one sits under his man
         if (a.zoneOn) { const r = a.zoneOn; if (a.zone[0] >= 12) go(a, Math.max(a.zone[0] - 2, r.d + 2.5 + Math.max(0, r.vd) * 0.3), (r.w + a.zone[1]) / 2 * 0.3 + r.w * 0.7); else go(a, r.d + 0.6 - a.trail * 0.3, r.w); } else go(a, a.zone[0], a.zone[1]); return; }
       default: go(a, a.d, a.w); a.state = 's';
@@ -471,15 +474,15 @@ export function playSnap(ctx) {
     const r = f.r;
     if (f.tip) { if (rng.chance(T.tipPick)) { const x = f.tip; if (x.eng) release(x.eng); thr.res = 'int'; poss = 1; becomeCarrier(x); moves.push({ tt: t, kind: 'int', by: x.i, of: QB.i }); } else endPlay('inc'); return; } // (tipped: it pops up, and comes down to whoever is under it, or the grass)
     if (!r || !thr.on) { thr.res = thr.res || 'inc'; if (!r) thr.res = 'away'; endPlay('inc'); return; }
-    const near = D.filter((x) => !x.eng && t >= x.downTo && Math.hypot(x.d - f.to[0], x.w - f.to[1]) < T.ballReach).sort((x, y) => dist(x, r) - dist(y, r))[0];
-    if (near && Math.hypot(r.d - f.to[0], r.w - f.to[1]) < 2) { const mu = engage('ball', near, [r], { flight: f }); mu.at = t; const s = step(mu); mu.won += s.res === 'win' ? 1 : 0; settle(mu, s); return; }
-    if (Math.hypot(r.d - f.to[0], r.w - f.to[1]) > 2.2 || !rng.chance(clamp(T.catchOn + T.handsSkill * (r.p.hands - 0.7), 0.3, 0.98))) { thr.res = 'inc'; endPlay('inc'); return; }
+    const near = D.filter((x) => !x.eng && t >= x.downTo && hyp(x.d - f.to[0], x.w - f.to[1]) < T.ballReach).sort((x, y) => dist(x, r) - dist(y, r))[0];
+    if (near && hyp(r.d - f.to[0], r.w - f.to[1]) < 2) { const mu = engage('ball', near, [r], { flight: f }); mu.at = t; const s = step(mu); mu.won += s.res === 'win' ? 1 : 0; settle(mu, s); return; }
+    if (hyp(r.d - f.to[0], r.w - f.to[1]) > 2.2 || !rng.chance(clamp(T.catchOn + T.handsSkill * (r.p.hands - 0.7), 0.3, 0.98))) { thr.res = 'inc'; endPlay('inc'); return; }
     catchIt(r, false);
   }
   function fumble(r, by) { car = null; ballLoose = { d: r.d + sign() * (0.5 + rng.next() * 2), w: r.w + (rng.next() - 0.5) * 3 }; r.state = 'd'; r.downTo = t + 1.5; for (const x of A) if (x.eng) release(x.eng); moves.push({ tt: t, kind: 'fumble', by: by.i, of: r.i }); }
   // GM-11 the loose ball: the first there (two together: a scramble) comes up with it
   function loose() {
-    const near = A.filter((x) => t >= x.downTo && Math.hypot(x.d - ballLoose.d, x.w - ballLoose.w) < 0.8);
+    const near = A.filter((x) => t >= x.downTo && hyp(x.d - ballLoose.d, x.w - ballLoose.w) < 0.8);
     if (!near.length) return;
     const o = near.find((x) => x.side === 0), d = near.find((x) => x.side === 1);
     let got = near[0];
@@ -488,5 +491,5 @@ export function playSnap(ctx) {
     if (got.side === 0) { got.state = 'd'; endPlay('tackle', null); } // (the offence falls on it: down where it is)
   }
   // GM-17 a beaten lineman holds to save it: more for the tired, the frustrated, the undisciplined; seen or not
-  function flagHold(blk, def) { if (!blk || blk.side !== 0) return false; const p = T.holdTry * (1.7 - blk.p.disc) * (2 - ctx.num(0, blk.i)); if (!rng.chance(p)) return false; if (rng.chance(T.holdSeen)) pens.push({ kind: 'hold', who: blk.i, side: 0 }); void def; return true; }
+  function flagHold(blk, def) { if (!blk || blk.side !== 0) return false; const p = T.holdTry * (1.7 - blk.p.disc) * (2 - blk.nm); if (!rng.chance(p)) return false; if (rng.chance(T.holdSeen)) pens.push({ kind: 'hold', who: blk.i, side: 0 }); void def; return true; }
 }
