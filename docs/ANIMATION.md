@@ -316,8 +316,12 @@ differed from what the reference shows:
   Now there is the middle stage the reference shows: up off the knee with the leg trapped high between the arms and the
   head tight to the hip, the defender hopping on the other foot with a hand on the shooter's back, then run through.
 
+- **Globall, the throw-in** (a side-on slow-motion clip). The thrower stood with both fists up. Now the ball is taken
+  back behind the head with the back arched and the weight back, then whipped over from the waist, the arms following
+  through down and the trailing toe dragged on the line.
+
 The list from the first pass is done. Studied since, beyond it: Packing's sprawl and single leg, Kickball's slide,
-Globall's slide tackle. Still worth studying: Packing's escapes and pins; Globall's throw-in; Kickball's roll, fielding,
+Globall's slide tackle and throw-in. Still worth studying: Packing's escapes and pins; Kickball's roll, fielding,
 throws and tags; DribbleHoops' passes and defensive slide. (Packing's
 strikes are not wanted: it stays a grappling sport, the other combat sports only reference for like moments.) Football
 (Gridiron) is next.
