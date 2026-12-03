@@ -249,6 +249,29 @@ function desk(scr, s, sec, cast, line) {
 }
 const castFor = (who) => { const n = who.runners.reduce((a, x) => a + x.num * 7 + x.name.length, 0); return [ANIMALS[n % 12], ANIMALS[(n + 5) % 12]]; };
 
+// ---------- the runner's card ----------
+// A runner's record in the lower third of the picture: its number, name and kind and its price; its career and its
+// season (starts and wins-places-shows), its last finishes (place out of the field, newest first); its jockey's career
+// and season; its style and form. Wiped in from the left over its first moments (k: 0 … 1 of that).
+const wl = (r) => `${r.wins}-${r.places}-${r.shows}`;
+export function statPanel(scr, who, i, k = 1) {
+  const x = who.runners[i], rec = x.record || [0, 0, 0, 0], se = x.season || { starts: 0, wins: 0, places: 0, shows: 0, last: [] }, js = x.jstats || { rides: x.jockey?.rides || 0, wins: x.jockey?.wins || 0, season: { rides: 0, wins: 0, places: 0, shows: 0 } };
+  const pct = js.rides ? Math.round((100 * js.wins) / js.rides) : 0, form = x.form > 0 ? `+${x.form}` : `${x.form || 0}`;
+  const last = se.last?.length ? se.last.map(([p, n]) => `${p}/${n}`).join(' ') : up(t('tv.br.stat.none'));
+  const lines = [
+    up(t('tv.br.stat.career', { starts: rec[0], rec: `${rec[1]}-${rec[2]}-${rec[3]}` })) + '  ' + up(t('tv.br.stat.season', { starts: se.starts, rec: wl(se) })),
+    up(t('tv.br.stat.last', { last })),
+    up(t('tv.br.stat.jockey', { jockey: x.jockey.name, animal: t(`packing.animal.${x.jockey.animal}`), rides: js.rides, wins: js.wins, pct })),
+    up(t('tv.br.stat.jseason', { rides: js.season.rides, rec: wl(js.season), style: t(`tv.br.style.${x.style}`), form })),
+  ];
+  const h = 9 + lines.length * 7, y0 = ORDER_Y - 16 - h, w = Math.round(SW * smooth(k));
+  if (w < 2) return;
+  // (solid: it is read over the gate's bars and the crowd)
+  scr.rect(0, y0, w, h, S); scr.rect(0, y0, w, 8, K); scr.rect(0, y0 + 8, w, 1, TONES[x.silks?.body] ?? W);
+  const clip = (str, x0, y, col) => { if (x0 < w) scr.text(str.slice(0, Math.max(0, Math.floor((w - x0) / 4))), x0, y, col); };
+  clip(`${x.num} ${up(x.name)}  ${up(t(`tv.br.kind.${x.kind}`))}`, SAFE_X, y0 + 1, W); if (x.odds && w >= SW) scr.text(x.odds, SW - SAFE_X - textWidth(x.odds), y0 + 1, H);
+  lines.forEach((l, j) => clip(l, SAFE_X, y0 + 11 + j * 7, j % 2 ? H : W));
+}
 // ---------- the race show ----------
 // show: raceShow(); who: the field ({ runners, day, heat, race, of }), in post order. o.replay: the race shown again
 // (the highlights); o.xfade false: no dissolves of its own (a card show does them across its races).
@@ -303,12 +326,21 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
       bar(scr, title, up(furlongsOf(who)), up(t('tv.br.jog')), sec); orderRow(scr, who, all); return bug(scr, sec);
     }
     if (seg.kind === 'load') {
-      // loading: they walk in round behind the gate from off the picture, then stall by stall from the rail out, the last
-      // one balking before it is led in
-      const lead = seg.lead, per = seg.each, xs = who.runners.map((_, i) => { const t1 = lead + i * per + (i === n - 1 ? 1.2 : 0), back = Math.max(0, t1 - s); return { i, p: -0.15 - back * 2.2 - (i === n - 1 && back > 0 && back < 1.2 ? Math.abs(wave(sec, 9)) * 0.3 : 0), lat: 0.5 + ((i + 0.5) * CO.PATHS) / n, gait: back > 0 ? 'walk' : 'stand', v: 1 }; });
-      const c = s < seg.dur * 0.5 ? camera(wp(-9, CO.PATHS + 7, 3.4), wp(-2, 3.6, 0.5), 0.9, SW, PIC_H) : camFor('gate', xs, 0);
+      // loading: they walk in round behind the gate from off the picture; then stall by stall from the rail out, the
+      // camera with each as it goes in and held on it in its stall with its record, panning along to the next; the last
+      // one balks before it is led in; then the gate from the front, "They're all in"
+      const lead = seg.lead, per = seg.each, t1 = (i) => lead + i * per + (i === n - 1 ? 1.2 : 0), lat = (i) => 0.5 + ((i + 0.5) * CO.PATHS) / n;
+      const xs = who.runners.map((_, i) => { const back = Math.max(0, t1(i) - s); return { i, p: -0.15 - back * 2.2 - (i === n - 1 && back > 0 && back < 1.2 ? Math.abs(wave(sec, 9)) * 0.3 : 0), lat: lat(i), gait: back > 0 ? 'walk' : 'stand', v: 1 }; });
+      const k = Math.floor((s - lead + per * 0.35) / per), allIn = k >= n;
+      const stall = (i) => ({ at: wp(2.8, lat(i), 2.3), look: wp(-0.3, lat(i), 0.2) }); // (in front of the gate and above it, looking into the stall at the runner's head) // (behind the gate and above it, looking down into the stall, the runner over its card)
+      let c;
+      if (k < 0) c = camera(wp(-9, CO.PATHS + 7, 3.4), wp(-2, 3.6, 0.5), 0.9, SW, PIC_H);
+      else if (allIn) c = camFor('gate', xs, 0);
+      else { const into = s - (lead + k * per - per * 0.35), u = smooth(into / Math.min(0.9, per * 0.35)), a = k ? stall(k - 1) : { at: wp(-9, CO.PATHS + 7, 3.4), look: wp(-2, 3.6, 0.5) }, b2 = stall(k);
+        c = camera(lerp3(a.at, b2.at, u), lerp3(a.look, b2.look, u), 0.58 + 0.32 * (1 - u) * (k ? 0 : 1), SW, PIC_H); }
       scene(scr, c, who, xs, sec, { gate: true, hype: 0.5, board: favs });
-      bar(scr, title, up(furlongsOf(who)), up(t(s > seg.dur - 3 ? 'tv.br.call.allIn' : 'tv.br.loading')), sec, s > seg.dur - 3 ? W : E); orderRow(scr, who, all); return bug(scr, sec);
+      if (!allIn && k >= 0 && s >= t1(k)) statPanel(scr, who, k, (s - t1(k)) / 0.35);
+      bar(scr, allIn || k < 0 ? title : tag(who, k), allIn || k < 0 ? up(furlongsOf(who)) : up(t('tv.br.post', { n: k + 1 })), up(t(allIn ? 'tv.br.call.allIn' : 'tv.br.loading')), sec, allIn ? W : E); orderRow(scr, who, all, [], 0, allIn ? -1 : k); return bug(scr, sec);
     }
     if (seg.kind === 'race' || seg.kind === 'gallop') {
       const rs = sec - show.t0, bf = Math.min(r.B, rs / bs), xs = xsAt(bf), over = seg.kind === 'gallop', shot = over ? { cam: 'pan' } : shotAt(show, rs), L = leaderAt(r, bf);
@@ -423,7 +455,7 @@ function paddockScene(scr, c, who, xs, sec) {
   pp.flush();
 }
 // the camera outside the ring, with a runner (at pos): stood off it toward the outer rail, a little above
-const ringCam = (pos) => { const r2 = Math.hypot(pos[0], pos[2]), dir = r2 > 0.5 ? [pos[0] / r2, 0, pos[2] / r2] : [0, 0, 1]; return { at: [pos[0] + dir[0] * 3.1, 1.25, pos[2] + dir[2] * 3.1], look: [pos[0], 0.55, pos[2]] }; };
+const ringCam = (pos) => { const r2 = Math.hypot(pos[0], pos[2]), dir = r2 > 0.5 ? [pos[0] / r2, 0, pos[2] / r2] : [0, 0, 1]; return { at: [pos[0] + dir[0] * 3.3, 1.35, pos[2] + dir[2] * 3.3], look: [pos[0], 0.05, pos[2]] }; }; // (looking a little low: the runner sits in the top of the picture, over its card)
 // the tote board, close: the race's prices, two columns of number and odds
 function toteBoard(scr, who, sec) {
   scr.fill(K); scr.rect(4, 4, SW - 8, PIC_H - 8, S); scr.rect(6, 6, SW - 12, PIC_H - 12, K);
@@ -452,14 +484,18 @@ export function paddockChannel(show, whos) {
     const to = ringCam(me ? me.pos : [0, 0, -3]), from = was ? ringCam(was.pos) : { at: [4.8, 3.4, 8.6], look: [0, 0.6, -3.6] }, u = smooth(f.s / 1.4);
     const c = camera(lerp3(from.at, to.at, u), lerp3(from.look, to.look, u), 0.95, SW, PIC_H);
     paddockScene(scr, c, who, xs, sec);
-    const info = who.runners[k], rec = info.record || [0, 0, 0, 0], form = info.form > 0 ? `+${info.form}` : `${info.form || 0}`;
-    bar(scr, tag(who, k), up(t(`tv.br.kind.${info.kind}`)), up(f.s % 6.5 < 3.2 ? t('tv.br.card.rec', { jockey: info.jockey.name, starts: rec[0], wins: rec[1], places: rec[2], shows: rec[3] }) : t('tv.br.card.day', { style: t(`tv.br.style.${info.style}`), form, going: goingOf(who), wind: t(`tv.br.wind.${(who.day?.wind | 0) + 1}`) })), sec);
+    // (the runner's card up once the camera has come round to it)
+    statPanel(scr, who, k, (f.s - 1.2) / 0.35);
+    bar(scr, tag(who, k), up(t(`tv.br.kind.${who.runners[k].kind}`)), up(t('tv.br.card.day', { style: t(`tv.br.style.${who.runners[k].style}`), form: who.runners[k].form > 0 ? `+${who.runners[k].form}` : `${who.runners[k].form || 0}`, going: goingOf(who), wind: t(`tv.br.wind.${(who.day?.wind | 0) + 1}`) })), sec);
     orderRow(scr, who, [...Array(who.runners.length).keys()], [], 0, k); bug(scr, sec, 'paddock');
   };
   return { total: Infinity, show, draw: xfaded((sec) => { const x = ((sec % show.loop) + show.loop) % show.loop; return { segs: show.segs, x, i: segAt(show, x).i }; }, raw) };
 }
 // a card's field as the pictures need it, from the stable as it stands in the tables (the lab and the stills: the game
 // builds its own with the records and the odds, run.js beastWho()). race, of: its place on the card.
-export const castOf = (c, race = 0, of = 1) => ({ race, of, heat: c.heat || 'zoo', furlongs: c.furlongs, day: { going: c.going, wind: c.wind, furlongs: c.furlongs, heat: c.heat }, runners: c.runners.map((x, k) => { const b = BEASTS[x.beast]; return { name: b.name, kind: b.kind, num: k + 1, silks: SILKS[k % SILKS.length], jockey: JOCKEYS[x.jockey], record: [b.starts, b.wins, b.places, b.shows], form: b.form, style: styleOf(b), odds: '', pays: [] }; }) });
+export const castOf = (c, race = 0, of = 1) => ({ race, of, heat: c.heat || 'zoo', furlongs: c.furlongs, day: { going: c.going, wind: c.wind, furlongs: c.furlongs, heat: c.heat }, runners: c.runners.map((x, k) => { const b = BEASTS[x.beast]; return { name: b.name, kind: b.kind, num: k + 1, silks: SILKS[k % SILKS.length], jockey: JOCKEYS[x.jockey], record: [b.starts, b.wins, b.places, b.shows], season: labSeason(b.name), form: b.form, style: styleOf(b), odds: '', pays: [] }; }) });
+// (the lab and the stills have no season counted: a made-up one from the name, so the card has something to show)
+function labSeason(name) { let h = 7; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const n = h % 7, last = [...Array(n).keys()].map((j) => { const f = 8 + ((h >> (j + 3)) % 13); return [1 + ((h >> j) % f), f]; });
+  return { starts: n, wins: last.filter((x) => x[0] === 1).length, places: last.filter((x) => x[0] === 2).length, shows: last.filter((x) => x[0] === 3).length, last: last.slice(0, 6) }; }
 export const castsOf = (M) => M.races.map((c, k) => castOf(c, k, M.races.length));
 export { scene, camFor, world };
