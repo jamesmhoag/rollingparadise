@@ -17,7 +17,7 @@ import { cardShow, paddockShow } from '../../sport/beastrace-broadcast.js';
 import { fastcarQuali, beastWho, beastFeature, tvGame, homeAway, keyPlayers, season } from '../../run.js';
 import { hoopsCards } from '../../sport/stats.js';
 import { CLUBS } from '../../content/clubs.js';
-import { setLeaving, setHouse } from '../fieldcam.js';
+import { setLeaving, setHouse, setLight } from '../fieldcam.js';
 import { TEAMS } from '../../content/teams.js';
 import { HOOPS } from '../../content/hoopteams.js';
 import { postShow, withHighlights, leagueRec, pregameShow, withCutaways, namesOf } from './highlights.js';
@@ -72,7 +72,7 @@ export function liveGame(ev, sp, run = null) {
   const drawGame = (scr, sec) => {
     if (!fin || sec < fin.t + WIDE) return ch.draw(scr, sec);
     setLeaving(Math.min(fin.home ? 0.35 : 0.7, ((sec - fin.t - WIDE) / Math.max(1, ch.total - fin.t)) * (fin.home ? 0.5 : 1.1)));
-    try { ch.draw(scr, sec); } finally { setLeaving(0); setHouse(null); }
+    try { ch.draw(scr, sec); } finally { setLeaving(0); setHouse(null); setLight(null); }
   };
   const game = { ...ch, draw(scr, sec) { if (sec < ch.total + POST_AFTER || !ev.done) return drawGame(scr, sec); after().draw(scr, sec - ch.total - POST_AFTER); }, get post() { return post; } };
   // the pregame first (PG-1, PG-2): the desk and the tale of the tape, then the game's own opening

@@ -33,7 +33,7 @@ export function stood(scr, c, x, z, heading, unit, pose, look, o = {}) {
   const zoom = (c.F * unit) / s[2]; if (zoom < 0.2 || s[0] < -30 * zoom || s[0] > scr.w + 30 * zoom || s[1] < -4 || s[1] > scr.h + HEIGHT * zoom) return null;
   const tx = c.at[0] - x, tz = c.at[2] - z, tl = Math.hypot(tx, tz) || 1, hl = Math.hypot(heading[0], heading[1]) || 1, hx = heading[0] / hl, hz = heading[1] / hl, rl = Math.hypot(c.r[0], c.r[2]) || 1;
   const yaw = Math.atan2((hx * tx + hz * tz) / tl, (hx * c.r[0] + hz * c.r[2]) / rl), pitch = Math.atan2(c.at[1] - HEIGHT * unit * 0.5, tl);
-  if (o.shadow !== false && !o.up) scr.toneEllipse(Math.round(s[0]) + 1, Math.round(s[1]) + 1, Math.max(2, Math.round(4.5 * zoom)), Math.max(1, Math.round(4 * zoom * Math.sin(pitch))), 1);
+  if (o.shadow !== false && !o.up) shadowOf(scr, c, x, z, HEIGHT * unit * 0.85, Math.max(2, Math.round(3.6 * zoom)), Math.max(1, Math.round(4 * zoom * Math.sin(pitch)))); // (ST-3 cast from the sun)
   athlete(scr, pose, look, { ...o, x: Math.round(s[0]), y: Math.round(s[1]), z: zoom, yaw, pitch, plane: 'side', head3: head3(o.animal, { turn: o.headTurn || 0, nod: o.nod || 0, size: o.headSize ?? roundSize(o.animal) }) });
   return s[2];
 }
@@ -51,6 +51,26 @@ export const HOUSE = { full: 1, seed: 0 };
 export const setHouse = (h) => { HOUSE.full = h?.full ?? 1; HOUSE.seed = h?.seed ?? 0; };
 export const houseOf = (seed, big = 0) => ({ seed: ((seed >>> 0) % 997) * 7.31, full: Math.max(0.55, Math.min(1, 0.62 + 0.3 * hash((seed >>> 0) * 0.37 + 5) + 0.25 * big)) });
 export const emptySeat = (row, block) => HOUSE.full < 1 && hash(row * 131 + block * 37 + HOUSE.seed * 3.1) > HOUSE.full;
+// ST-3 the light from somewhere: the sun for the match, from its seed: which way the shadows fall across the ground
+// ((sx, sz), a unit direction in the world), how long they are for a body's height (len: short near midday, long late in
+// the day), and which way that is on a side-on close-up (side: −1 left, 1 right). For the look only (ST-2): no play
+// reads it. Set by the channel drawing the match, as the house is.
+export const LIGHT = { sx: 0.6, sz: 0.8, len: 0.45, side: 1 };
+export const setLight = (l) => { LIGHT.sx = l?.sx ?? 0.6; LIGHT.sz = l?.sz ?? 0.8; LIGHT.len = l?.len ?? 0.45; LIGHT.side = l?.side ?? 1; };
+// away: [x, z], roughly the way the shadows must fall (the sun behind a ground's main stand), else any way
+export const lightOf = (seed, away = null) => {
+  const a = hash((seed >>> 0) * 0.71 + 13) * Math.PI * 2, len = 0.25 + 1.15 * hash((seed >>> 0) * 0.53 + 29) ** 1.5;
+  let sx = Math.cos(a), sz = Math.sin(a); if (away) { sx = away[0] + sx * 0.6; sz = away[1] + sz * 0.6; const n = Math.hypot(sx, sz) || 1; sx /= n; sz /= n; }
+  return { sx, sz, len, side: sx < 0 ? -1 : 1 };
+};
+// a shadow on the ground from a foot at (x, z) for something h high: a pool under the foot drawn out toward where the
+// shadow of its top falls, thinning along the way
+function shadowOf(scr, c, x, z, h, rx, ry) {
+  const s = onScreen(c, [x, 0, z]), t = onScreen(c, [x + LIGHT.sx * LIGHT.len * h, 0, z + LIGHT.sz * LIGHT.len * h]); if (!s) return;
+  const n = t ? Math.min(6, Math.max(1, Math.round(Math.hypot(t[0] - s[0], t[1] - s[1]) / Math.max(1, rx)))) : 0;
+  scr.toneEllipse(Math.round(s[0]) + 1, Math.round(s[1]) + 1, rx, ry, 1);
+  for (let i = 1; i <= n; i++) { const u = i / n; scr.toneEllipse(Math.round(s[0] + (t[0] - s[0]) * u), Math.round(s[1] + (t[1] - s[1]) * u), Math.max(1, Math.round(rx * (1 - 0.45 * u))), ry, 1); }
+}
 export function crowd(along, h, far, px, py, light, lively, sec, rough = 0) {
   if (LEAVE > 0 && hash(Math.floor(along / 0.85) * 37 + Math.floor(h / 0.95) * 131 + 11) < LEAVE * (0.6 + 0.4 * Math.min(1, Math.abs(along) / 60))) return far ? K : S; // (an empty seat)
   if (far) { const r = hash(px * 7 + py * 131 + Math.floor(along / 3)); return r < 0.5 ? K : r < 0.82 ? S : r < 0.95 ? M : light ? H : E; }
@@ -73,6 +93,7 @@ export function crowd(along, h, far, px, py, light, lively, sec, rough = 0) {
 export function cast(scr, c) {
   const list = [];
   return { add(depth, draw) { list.push([depth, draw]); },
-    ball(at, radius, put, flat = false) { const s = onScreen(c, at), sh = onScreen(c, [at[0], 0, at[2]]); if (s) list.push([flat && sh ? sh[2] : s[2], () => { if (sh) scr.tone(Math.round(sh[0]) - 1, Math.round(sh[1]), 3, 1, 1); put(Math.round(s[0]), Math.round(s[1]), Math.max(1, Math.round((c.F * radius) / s[2]))); }]); },
+    // (ST-3 the ball's shadow where the sun puts it: further off the higher it is)
+    ball(at, radius, put, flat = false) { const s = onScreen(c, at), sh = onScreen(c, [at[0] + LIGHT.sx * LIGHT.len * at[1], 0, at[2] + LIGHT.sz * LIGHT.len * at[1]]); const under = flat ? onScreen(c, [at[0], 0, at[2]]) : null; if (s) list.push([flat && under ? under[2] : s[2], () => { if (sh) scr.tone(Math.round(sh[0]) - 1, Math.round(sh[1]), 3, 1, 1); put(Math.round(s[0]), Math.round(s[1]), Math.max(1, Math.round((c.F * radius) / s[2]))); }]); },
     flush() { for (const [, draw] of list.sort((a, b) => b[0] - a[0])) draw(); } };
 }

@@ -319,3 +319,9 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
 - **The corner flag brushed** (BP-7): the scorer ducking under it sets the pole whipping over and back on its spring
   and settling, the flag going with it.
 - **Kickball tires too** (VA-5): the players carried a little lower as the innings go by, the roller most.
+- **Light from somewhere** (ST-3), for the grounds: each match has its sun (`lightOf()`, ui/fieldcam.js, from the seed;
+  for the look only), which way the shadows fall and how long they are, short near midday, long late in the day. In
+  Globall's and Kickball's field cameras every player's shadow is drawn out from the feet the way the sun throws it, and
+  the ball's shadow lands further off the higher it is. Globall's sun is behind the main stand, so its shadows fall
+  toward the far side, agreeing with the stand's own shade on the broadcast picture, which reaches further down the
+  pitch on a late, low sun; the close-ups' shadows are drawn out to the sun's side.

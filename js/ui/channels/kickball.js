@@ -19,7 +19,7 @@ import { reach, byHeight } from '../fit.js';
 import { tire } from '../variety.js';
 import { sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
-import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
+import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, setLight, lightOf } from '../fieldcam.js';
 import { RNG, clamp } from '../../util.js';
 import { t } from '../../text.js';
 import { lerp, mid, pose, washOut, scoreLine, teamStudio } from './teamgame.js';
@@ -659,11 +659,11 @@ const ROLL = { roll: rollBeat, call: callBeat, up: upBeat, kickerup: upBeat, rep
 // The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
 export function kickballChannel(bc, who, { replay = false, cams = replay } = {}) {
   const sd = people(who), m = bc.match, cast = bc.cast || { ump: 'owl', desk: ['hog', 'fox'] };
-  const calls = callTimes(bc), house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0);
+  const calls = callTimes(bc), house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0); const light = lightOf(bc.match?.seed ?? 1);
   return {
     total: bc.total, finale: bc.finale,
     draw(scr, sec) {
-      setHouse(house);
+      setHouse(house); setLight(light);
       const f = frame(bc, sec), { b, k } = f;
       if (b.scene === 'ad') return commercial(scr, b, k, sec);
       sd.tired = Math.min(1, Math.max(0, ((b.inn ?? 1) - 1) / 9)) * 0.3; sd.ft = b.kt != null ? 1 - b.kt : null; sd.rl = b.e?.rl ?? b.rl; // (VA-5 how far into the match)

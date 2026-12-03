@@ -12,7 +12,7 @@ import { W, E, S, K, H, M, HEAD, NECK, darker, TV_W as SW, TV_H as SH, mix, text
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
 import { camera, onScreen, line3, line3 as draw3, poly, shadowFill } from '../pix3d.js';
-import { ground, stood, lineHalf, crowd, cast, HOUSE, emptySeat, setHouse, houseOf } from '../fieldcam.js';
+import { ground, stood, lineHalf, crowd, cast, HOUSE, emptySeat, setHouse, houseOf, LIGHT, setLight, lightOf } from '../fieldcam.js';
 import { frame } from '../../sport/packing.js';
 import { ANIMALS } from '../../content/packers.js';
 import * as GL from '../../sport/globall.js';
@@ -174,7 +174,7 @@ function actor(scr, pose, x, y, dir, z, look, animal, sec, o = {}) {
   const at = { x: Math.round(x), y: Math.round(y), z, dir, plane: o.plane, build, sk, pat: o.pat, accent: o.accent, ...heads };
   const j = athlete(scr, pose, look, { ...at, dry: true });
   if (o.draw === false) return j; // (only where the pose puts its joints)
-  if (o.shadow !== false) { const fx0 = Math.min(j[FB][0], j[FF][0], j[HIP][0]), fx1 = Math.max(j[FB][0], j[FF][0], j[HIP][0]); scr.toneEllipse(Math.round((fx0 + fx1) / 2) + 2, Math.min(SH - 2, (o.floor ?? Math.round(y)) + 1), Math.round((fx1 - fx0) / 2 + 2.2 * z), Math.max(1, Math.round(z * 0.6)), 1); } // (their shadow on the grass)
+  if (o.shadow !== false) { const fx0 = Math.min(j[FB][0], j[FF][0], j[HIP][0]), fx1 = Math.max(j[FB][0], j[FF][0], j[HIP][0]); const lx = LIGHT.side * LIGHT.len * 9 * z * Math.abs(LIGHT.sx); scr.toneEllipse(Math.round((fx0 + fx1) / 2 + 2 + lx * 0.5), Math.min(SH - 2, (o.floor ?? Math.round(y)) + 1), Math.round((fx1 - fx0) / 2 + 2.2 * z + Math.abs(lx) * 0.5), Math.max(1, Math.round(z * 0.6)), 1); } // (their shadow on the grass: ST-3 drawn out the way the sun throws it)
   return athlete(scr, pose, look, at);
 }
 // one big figure of the shootout: a pose from the table (or o.pose) at (x, y)
@@ -218,7 +218,7 @@ const arc = (cx, cy, r, a0, a1) => Array.from({ length: 17 }, (_, i) => { const 
 // The afternoon sun is behind the main stand (the camera's): its roof throws a shadow across the far stand's crowd and
 // down onto the far side of the pitch, its edge running at a slant across the grass. Everything under it is a tone
 // darker: the crowd, the boards, the grass and its lines, the players who run into it.
-const shadeEdge = (wx) => 0.3 - wx * 0.0022; // (how far down the pitch the shadow reaches, at each place along it)
+const shadeEdge = (wx) => (0.3 - wx * 0.0022) * (0.55 + 0.45 * LIGHT.len); // (how far down the pitch the shadow reaches, at each place along it: further late in the day, ST-3)
 const SHADE_ROW = ROWS.map(([y, wy]) => [y, wy]);
 function standShade(scr, cam) {
   scr.tone(0, 12, SW, FAR_Y - 12, 1); // (the far stand, under the roof's shadow)
@@ -1740,8 +1740,8 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
     const ctx = ctxAt(f.i), bp = ballAt(b, k, ctx), mv = ctx.key ? ctx.mo.at(f.i, k, sec) : null, d = mv ? mv.ball : bp, p = P(d[0], d[1], camFor(bp[0] + (b.e ? lookAhead(b, k) : 0)));
     return [p[0], p[1]];
   };
-  const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0);
-  return { total: bc.total, finale: bc.finale, draw: (scr, sec) => { setHouse(house); const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); }, focus, overAt };
+  const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0); const light = lightOf(bc.match?.seed ?? 1, [0, -1]); // (ST-3 the sun behind the main stand: the shadows fall toward the far side)
+  return { total: bc.total, finale: bc.finale, draw: (scr, sec) => { setHouse(house); setLight(light); const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); }, focus, overAt };
 }
 
 // ---------- before a bet: the studio show ----------
