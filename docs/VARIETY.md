@@ -392,3 +392,7 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   runners round while the ball is deep and throws both arms up to hold them once it is back in the infield, first's
   watches it crouched. Not done, as nothing would show them: DribbleHoops' cheerleaders (every timeout and break is shown
   from the huddle; it would need a new cut in the broadcast) and Globall's medics (its sim has no injuries).
+- **The Book after the ball** (BP-4): each sport's prices checked against 4000 games after the ball model's changes.
+  Kickball (0.32 → 0.34, 0.50 → 0.50, 0.67 → 0.67) and DribbleHoops (0.33, 0.49, 0.66) still land as priced; Globall had
+  drifted (0.35, 0.50, 0.64: favourites winning a little less than they should), and its calibration was rerun at 3000
+  games a point, now 0.34, 0.49, 0.67.
