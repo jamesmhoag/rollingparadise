@@ -2,7 +2,7 @@
 // floors, opponents, shops, the lounge, the sports book, wagers and tilts, winnings and the Ascent.
 import { RNG, sum, clamp } from './util.js';
 import * as D from './data.js';
-import { createBout, summary, barCapacity } from './bout.js';
+import { createBout, summary, barCapacity, pitOf } from './bout.js';
 import { rollDie, boutCopy, matOf, dieName, boneDie, facesOf, upgrade } from './dice.js';
 import { forgePlan, castOut, castFaces, dyePrice, dyedFaces } from './forge.js';
 import { t as tx } from './text.js';
@@ -274,6 +274,7 @@ export function enterFloor(run, floor) {
     lounge: genLounge(run, floor), book: genBook(run, floor), searched: false, dice: null,
   };
   run.fs.shop = genShelf(run);
+  run.fs.packRolls = sealPacks(run); run.fs.trades = genTrades(run); run.fs.offered = 0; // (after the tables: a trade asks for what they hold)
   run.news = [tx('run.floor', { floor, name: F.name, line: F.line })];
   addPass(run, floor); // each floor's pass goes in the wallet (taking the lowest one's slot when the wallet is full)
   return run.fs;
@@ -383,10 +384,10 @@ function misprint(rng, id) {
   for (let tries = 0; tries < 6; tries++) { const k = rng.weighted(kinds, (x) => D.MISPRINTS[x].weight || 1), m = D.MISPRINTS[k].roll(rng, def); if (m) return m; }
   return { trait: 1 };
 }
-export function rollPack(run, q) {
+export function rollPack(run, q, rng = run.rng) {
   // a pack is a set by quality: its tricks are the ones made at that quality (or the nearest there is)
-  const all = D.TRICK_IDS.filter((id) => !D.TRICKS[id].cls || D.TRICKS[id].cls === run.cls || run.rng.chance(0.3)), near = Math.min(...all.map((id) => Math.abs(D.qualityOf(D.TRICKS[id]) - q)));
-  const rng = run.rng, pool = all.filter((id) => Math.abs(D.qualityOf(D.TRICKS[id]) - q) === near);
+  const all = D.TRICK_IDS.filter((id) => !D.TRICKS[id].cls || D.TRICKS[id].cls === run.cls || rng.chance(0.3)), near = Math.min(...all.map((id) => Math.abs(D.qualityOf(D.TRICKS[id]) - q)));
+  const pool = all.filter((id) => Math.abs(D.qualityOf(D.TRICKS[id]) - q) === near);
   const S = D.TUNING.shops;
   return Array.from({ length: S.packSize }, (_, k) => {
     const id = rng.pick(pool), o = { wear: D.WEAR.mint, gem: rng.chance(S.gemChance) };
@@ -399,8 +400,10 @@ export function rollPack(run, q) {
 export function buyPack(run, q) {
   const cost = D.PACKS[q] && packCost(run, q);
   if (!D.PACKS[q] || !packOpen(run, q) || packLeft(run, q) <= 0 || !spend(run, cost, tx('run.opened-a-foil-pack', { name: D.PACKS[q].name }))) return null;
+  // the floor's packs were sealed when it was made (so a trade can point into one): the next of this set, else a fresh one
+  const k = run.fs.taken?.[`pack:${q}`] || 0, sealed = run.fs.packRolls?.[q]?.[k];
   takeStock(run, `pack:${q}`); bought(run, 'trader', `pack:${q}`, cost);
-  const got = rollPack(run, q); run.tricks.push(...got); run.fs.pack = { q, uids: got.map((t) => t.uid) }; return got;
+  const got = sealed ? sealed.map((t) => ({ ...t })) : rollPack(run, q); run.tricks.push(...got); run.fs.pack = { q, uids: got.map((t) => t.uid) }; return got;
 }
 // what a trick sells for: its quality and the floor, times its condition (Poor does not sell)
 export const trickValue = (run, t) => Math.round(25 * Math.max(1, run.floor) * D.qOf(t) * D.CONDITIONS[D.condOf(t)].sell);
@@ -424,6 +427,153 @@ export function buySecret(run, key) {
   const it = run.fs.secret?.find((x) => x.key === key); if (!it || !memberOf(run, 'trader') || !spend(run, devFree(run) ? 0 : it.cost, tx('run.secret-shelf'))) return false;
   if (it.die) run.dice.push(mkDie(run, it.die)); else run.tricks.push(it.trick);
   run.fs.secret = run.fs.secret.filter((x) => x !== it); return true;
+}
+
+// ---------- Trick trades and the Offer (docs/TRADES.md) ----------
+// Everything here is drawn from its own generator, seeded by the run and the floor, so the floor's other draws (the
+// shelf, the tables, the Book) are as they were, and a trade or an offer is the same however often it is looked at.
+const sideRng = (run, ...salt) => new RNG(salt.reduce((h, x) => (Math.imul(h ^ (x >>> 0), 0x9e3779b1) + 0x7f4a7c15) >>> 0, (run.seed >>> 0) ^ 0x5bd1e995));
+const TS = () => D.SHOPS.trader;
+const qOfId = (id) => D.qualityOf(D.TRICKS[id]);
+// the best quality this floor deals (a trade's prize may go one above it on a big trade: `peek`)
+export const floorQuality = (run) => clamp(run.floor || 1, 1, 4);
+// a print better than Basic: Foil, a Misprint (most faults are for the better), or a Reprint where one is marked
+function rarePrint(rng, id) {
+  const rp = D.reprintable(), r = rng.next();
+  if (rp.includes(id) && r < 0.2) return { rar: 'reprint' };
+  if (r < 0.3) return { rar: 'misprint', mis: misprint(rng, id) };
+  return { foil: 1 };
+}
+const isRare = (t) => !!(t.foil || (t.rar && t.rar !== 'basic'));
+// The floor's packs, sealed when it is made: for each set open here, as many packs as the Trader stocks
+function sealPacks(run) {
+  const out = {}, rng = sideRng(run, run.floor, 1);
+  for (const P of D.PACKS.slice(1)) if (packOpen(run, P.q)) out[P.q] = Array.from({ length: packLeft(run, P.q) }, () => rollPack(run, P.q, rng));
+  return out;
+}
+// where a trick can be found on this floor: { id, src: 'book' | 'pack' | 'table', q (a pack's set), k (pack or table) }
+function tradeSources(run) {
+  const fs = run.fs, out = [];
+  for (const t of run.tricks) out.push({ id: t.id, src: 'book' });
+  for (const [q, packs] of Object.entries(fs.packRolls || {})) packs.forEach((p, k) => { for (const t of p) out.push({ id: t.id, src: 'pack', q: +q, k }); });
+  fs.tables.forEach((T, k) => { for (const t of T.opp.tricks) out.push({ id: t.id, src: 'table', k }); });
+  for (const t of fs.boss.opp.tricks) out.push({ id: t.id, src: 'table', k: 'boss' });
+  return out;
+}
+// How a trade of n tricks steps up: 2 → a rarer print or a quality up; 3 → a quality up (maybe a rarer print); 4 → a
+// quality up in a rarer print, and now and then (`leap`) two. Never past the floor's reach (a 4-trick trade may `peek`
+// one above it): a step that cannot go up is taken as a rarer print instead. The step is from the best trick asked for.
+function tradeShape(run, n, rng) {
+  const reach = Math.min(4, floorQuality(run) + (n >= 4 ? TS().peek ?? 1 : 0));
+  const up = n <= 2 ? (rng.chance(0.5) ? 1 : 0) : n === 3 ? 1 : rng.chance(TS().leap ?? 0.1) ? 2 : 1;
+  return { reach, up, rare: up === 0 || (n === 3 && rng.chance(0.5)) || n >= 4, inQ: Math.max(1, reach - up) };
+}
+function genTrade(run, n, rng, taken) {
+  const { reach, up, rare, inQ } = tradeShape(run, n, rng), all = tradeSources(run).filter((x) => qOfId(x.id) <= inQ);
+  const W = { book: TS().srcBook ?? 1, pack: TS().srcPack ?? 1, table: TS().srcTable ?? 1.5 }, asks = [];
+  for (let i = 0; i < n; i++) {
+    const used = new Set(asks.map((a) => a.id)), left = all.filter((x) => !used.has(x.id) && !taken.has(x.id));
+    let srcs = [...new Set(left.map((x) => x.src))];
+    // spread the trade: the last trick asked comes from somewhere else if every other one came from one place
+    const one = asks.length && asks.every((a) => a.src === asks[0].src) ? asks[0].src : null;
+    if (i === n - 1 && one && srcs.some((s) => s !== one)) srcs = srcs.filter((s) => s !== one);
+    if (!srcs.length) break;
+    const src = rng.weighted(srcs, (s) => W[s] || 0.01), from = left.filter((x) => x.src === src);
+    asks.push({ ...rng.weighted(from, (x) => qOfId(x.id) ** 2) });
+  }
+  if (asks.length < 2) return null;
+  // the prize: up from the best trick asked for (as far as the floor reaches), a trick of that quality (the nearest
+  // there is, never below it), not one asked for, yours or anyone's class
+  const top = Math.max(...asks.map((a) => qOfId(a.id))), prizeQ = Math.min(reach, top + up);
+  const fits = (id) => !asks.some((a) => a.id === id) && (!D.TRICKS[id].cls || D.TRICKS[id].cls === run.cls) && !D.TRICKS[id].retired && qOfId(id) >= top && qOfId(id) <= top + up;
+  const pool = D.TRICK_IDS.filter(fits); if (!pool.length) return null;
+  const gap = Math.min(...pool.map((id) => Math.abs(qOfId(id) - prizeQ))), id = rng.pick(pool.filter((x) => Math.abs(qOfId(x) - prizeQ) === gap));
+  const print = rare || qOfId(id) <= top ? rarePrint(rng, id) : {};
+  return { key: run.nextId++, prize: mkTrick(run, id, { ...print, wear: D.WEAR.mint, gem: rng.chance(D.TUNING.shops.gemChance) }), asks, fee: D.perFloor(TS().tradeFee, run.floor, 25) * Math.max(1, qOfId(id)), done: false };
+}
+// 1 to 3 trades a floor (`trades`), of different sizes where there are several: a cheap one and a better one
+function genTrades(run) {
+  const rng = sideRng(run, run.floor, 2), n = clamp(D.perFloor(TS().trades, run.floor, 3), 0, 3);
+  const sizes = n >= 3 ? [2, 3, 4] : n === 2 ? rng.pick([[2, 3], [3, 4], [2, 4]]) : n === 1 ? [rng.range(2, 4)] : [];
+  const out = [], taken = new Set();
+  for (const k of sizes) { const T = genTrade(run, k, rng, taken); if (T) { out.push(T); for (const a of T.asks) taken.add(a.id); } }
+  return out;
+}
+// the copies of your Book a trade would take: for each trick asked, the worst copy you hold (lowest wear, a Basic
+// before a rarer print), each copy used once. → [trick | null] in the order asked
+export function tradeHold(run, T) {
+  const used = new Set();
+  return T.asks.map((a) => { const mine = run.tricks.filter((t) => t.id === a.id && !used.has(t.uid)).sort((x, y) => (isRare(x) - isRare(y)) || ((x.wear ?? 100) - (y.wear ?? 100)));
+    const t = mine[0] || null; if (t) used.add(t.uid); return t; });
+}
+// where a trick asked for stands: 'held', or where it is ('pack', 'table') or 'gone' (out of reach)
+export function askState(run, T, i) {
+  if (tradeHold(run, T)[i]) return 'held';
+  const a = T.asks[i], fs = run.fs;
+  if (a.src === 'table') { const e = a.k === 'boss' ? fs.boss : fs.tables[a.k]; return e.beaten || e.lost || (a.k !== 'boss' && tableState(run, a.k) === 'passed') ? 'gone' : 'table'; }
+  if (a.src === 'pack') return (fs.taken?.[`pack:${a.q}`] || 0) > a.k ? 'gone' : 'pack'; // that pack was opened (and the trick sold since)
+  return 'gone'; // it was in your Book
+}
+export const tradeCost = (run, T) => price(run, 'trader', T.fee, `trade:${T.key}`);
+export const tradeReady = (run, T) => !T.done && tradeHold(run, T).every(Boolean) && run.purse >= tradeCost(run, T);
+export const tradesOf = (run) => run.fs?.trades || [];
+// which posted trades ask for this trick (by id): → [{ T, n (its number on the board), done (it would finish it) }]
+export function tradesFor(run, id, extra = []) {
+  return tradesOf(run).map((T, i) => ({ T, n: i + 1 })).filter(({ T }) => !T.done && T.asks.some((a) => a.id === id)).map((x) => {
+    const pretend = { ...run, tricks: [...run.tricks, ...extra, { uid: -1, id }] }; return { ...x, done: tradeHold(pretend, x.T).every(Boolean) && !tradeHold({ ...run, tricks: [...run.tricks, ...extra] }, x.T).every(Boolean) }; });
+}
+export function doTrade(run, key) {
+  const T = tradesOf(run).find((x) => x.key === key); if (!T || !tradeReady(run, T)) return false;
+  const give = tradeHold(run, T), cost = tradeCost(run, T);
+  if (run.tricks.length - give.length + 1 < 1 || !spend(run, cost, tx('run.traded-for', { name: D.TRICKS[T.prize.id].name }))) return false;
+  run.tricks = run.tricks.filter((t) => !give.includes(t)); run.tricks.push({ ...T.prize, uid: run.nextId++ });
+  T.done = true; run.fs.bought++; bought(run, 'trader', `trade:${T.key}`, cost);
+  return true;
+}
+// The Offer: hand in one trick, pick one of as many better ones as your Charisma, Cunning and Conviction come to
+export const offerCount = (run) => { const c = rollerStats(run).c; return clamp(c.charisma + c.cunning + c.conviction, 1, TS().offerMax ?? 6); };
+export const offersLeft = (run) => Math.max(0, (TS().offers ?? 1) - (run.fs?.offered || 0));
+// what the Trader lays out for this trick: each one step better (a rarer print at its quality, or a quality up in
+// Basic, within the floor), of its type, none the same trick and print. The same trick laid out again shows the same.
+export function offerFor(run, uid) {
+  const t = run.tricks.find((x) => x.uid === uid); if (!t) return [];
+  const def = D.TRICKS[t.id], q = qOfId(t.id), rng = sideRng(run, run.floor, 3, uid), top = floorQuality(run);
+  const kin = D.TRICK_IDS.filter((id) => D.TRICKS[id].type === def.type && !D.TRICKS[id].retired && (!D.TRICKS[id].cls || D.TRICKS[id].cls === run.cls));
+  const cands = [];
+  if (q + 1 <= top) for (const id of kin.filter((x) => qOfId(x) === q + 1)) cands.push({ id, print: {} });
+  if (!isRare(t)) for (const id of kin.filter((x) => qOfId(x) === q)) cands.push({ id, print: null });
+  return rng.shuffle(cands).slice(0, offerCount(run)).map((c, k) => { const print = c.print || rarePrint(rng, c.id);
+    const trick = { uid: -1 - k, id: c.id, wear: D.WEAR.mint, rar: print.rar || (print.foil ? 'foil' : 'basic'), ...(print.foil ? { foil: 1 } : {}), ...(print.mis ? { mis: print.mis } : {}) };
+    return { trick, fee: D.perFloor(TS().offerFee, run.floor, 100) * Math.max(1, qOfId(c.id)) }; });
+}
+export const offerCost = (run, o) => price(run, 'trader', o.fee, 'offer');
+export function takeOffer(run, uid, k) {
+  const o = offerFor(run, uid)[k], i = run.tricks.findIndex((x) => x.uid === uid); if (!o || i < 0 || !offersLeft(run)) return false;
+  if (!spend(run, offerCost(run, o), tx('run.offered', { name: D.TRICKS[run.tricks[i].id].name, name2: D.TRICKS[o.trick.id].name }))) return false;
+  run.tricks.splice(i, 1, { ...o.trick, uid: run.nextId++ }); run.fs.offered = (run.fs.offered || 0) + 1; run.fs.bought++; bought(run, 'trader', 'offer', offerCost(run, o));
+  return true;
+}
+
+// ---------- The take (after a table bout) ----------
+// The winner takes up to as many of the loser's things as the loser's jacket has pockets: their chips in the Pit,
+// their tricks, their dice. A jacket with no pockets gives up nothing.
+export const pocketsOf = (jacket) => Math.max(0, D.JACKETS[jacket]?.pockets ?? D.TUNING.take.pockets ?? 2);
+// a Pit chip that can be taken: a plain one is its ¢, a shop chip is that chip (back to your rack)
+const takeable = (ch) => ch.kind === 'std' && (ch.value > 0 || ch.resist);
+function lootOf(bout, si, opp) {
+  const K = D.TUNING.take, chips = K.chips === false ? [] : pitOf(bout, si).filter(takeable).map(({ id, value, resist, gold }) => ({ id, value, ...(resist && D.SHOP_CHIPS[resist] ? { resist } : {}), ...(gold ? { gold } : {}) }));
+  return { chips, tricks: K.tricks === false ? [] : opp.tricks.map((t) => ({ ...t })), dice: K.dice === false ? [] : opp.dice.map((d) => ({ ...d, up: [...(d.up || [])] })) };
+}
+// what a taken thing is worth to the AI taking from you: its own class's tricks and its quality, the dice's size
+const aiScore = (opp, kind, x) => kind === 'tricks' ? (D.TUNING.take.aiTricks ?? 1) * (D.qOf(x) * 10 + (D.TRICKS[x.id].cls === opp.cls ? 6 : 0) + (opp.tricks.some((t) => t.id === x.id) ? -8 : 0))
+  : kind === 'dice' ? (D.TUNING.take.aiDice ?? 1) * (D.DICE[x.type]?.faces || 6) * 1.5 : (D.TUNING.take.aiChips ?? 1) * (x.resist ? 12 : x.value);
+// You lost: the winner picks from your things (you keep a trick and a die). → [{ kind, x }]
+function aiTake(run, ctx) {
+  const n = pocketsOf(run.jacket), K = D.TUNING.take, loot = { tricks: K.tricks === false ? [] : run.tricks, dice: K.dice === false ? [] : run.dice }, opp = ctx.opp;
+  const all = ['tricks', 'dice'].flatMap((kind) => loot[kind].map((x) => ({ kind, x, s: aiScore(opp, kind, x) }))).sort((a, b) => b.s - a.s);
+  const out = [], left = { tricks: run.tricks.length - 1, dice: run.dice.length - 1 };
+  for (const it of all) { if (out.length >= n) break; if (left[it.kind] <= 0) continue; left[it.kind]--; out.push(it); }
+  return out;
 }
 
 // Diesmith: melt dice and cast a new one (forge.js). The old upgrades are retired; they live on as Bone dice.
@@ -1251,7 +1401,7 @@ export const devFree = (run) => !!run?.dev?.free;
 export function setDevFree(run, on) { run.dev = { ...(run.dev || {}), free: !!on }; return devFree(run); }
 // the shops (and the Book) developer mode can restock, and what restocking does to each
 const RESTOCK = {
-  trader: (run, fs) => { fs.shop = genShelf(run); fs.secret = null; fs.restocks = 0; fs.pack = null; untake(fs, 'pack:'); },
+  trader: (run, fs) => { fs.shop = genShelf(run); fs.secret = null; fs.restocks = 0; fs.pack = null; untake(fs, 'pack:'); fs.packRolls = sealPacks(run); fs.trades = genTrades(run); fs.offered = 0; },
   dice: (run, fs) => { fs.dice = genDiceShop(run); },
   exchange: (run, fs) => { untake(fs, 'chip:'); },
   lounge: (run, fs) => { fs.lounge = genLounge(run, run.floor); untake(fs, 'drink:'); },
@@ -1628,7 +1778,7 @@ function keepDiceState(run, bout) {
 }
 export function settle(run, ctx, bout) {
   keepDiceState(run, bout); delete run.hold;
-  const sm = summary(bout, 0), rng = run.rng, lines = [], res = { win: sm.win, lines, prizes: null, news: [], sm };
+  const sm = summary(bout, 0), lines = [], res = { win: sm.win, lines, take: null, news: [], sm };
   run.stats.bouts++; run.stats.turns += sm.turns; if (sm.win) run.stats.wins++; else run.stats.losses++;
   if (run.drink) { run.drink.sips = bout.sides[0].drink ? bout.sides[0].drink.sips : run.drink.sips; if (run.drink.sips <= 0) run.drink = null; }
   if (ctx.kind === 'intro') {
@@ -1689,7 +1839,7 @@ export function settle(run, ctx, bout) {
     if (ctx.kind === 'table' && ctx.idx === 0) { run.fs.tables[1].seen = run.fs.tables[2].seen = true; res.news.push(tx('run.table-1-is-closed')); }
     else if (ctx.kind === 'table') { const other = run.fs.tables[3 - ctx.idx]; other.passed = true; res.news.push(tx('run.you-chose-table-at', { idx: ctx.idx + 1, name: other.opp.name, v: 4 - ctx.idx })); }
     res.base = base; res.winnings = winnings;
-    res.prizes = { dice: rng.shuffle(ctx.opp.dice).slice(0, 3).map((d) => ({ ...d })), tricks: rng.shuffle(ctx.opp.tricks).slice(0, 2).map((t) => ({ ...t })) };
+    res.take = { pockets: pocketsOf(ctx.opp.jacket), ...lootOf(bout, 1, ctx.opp) }; // the take: up to their pockets of their Pit chips, tricks and dice
     if (ctx.kind === 'table') {
       if (ctx.prep.dd) { run.fs.ddStreak++; run.stats.dd++; run.fs.bossOpen = true; const key = addKey(run, run.floor); run.suiteKey = !!key; // the key is a pass: it needs a pass slot
         res.news.push(key ? tx('run.double-down-won-a', { room: key.room }) : tx('run.double-down-no-slot')); }
@@ -1716,8 +1866,11 @@ export function settle(run, ctx, bout) {
       else res.news.push(tx(stairsOpen(run) ? 'run.boss-lost-stairs' : 'run.boss-lost', { name: ctx.opp.name }));
       if (ctx.kind === 'table' && bossReady(run) && !run.fs.bossOpen) { run.fs.bossOpen = true; res.news.push(tx('run.the-high-roller-is')); }
     }
-    const lost = rng.shuffle(run.dice).slice(0, Math.min(D.TUNING.penalty.diceTaken, Math.max(0, run.dice.length - 1)));
-    run.dice = run.dice.filter((d) => !lost.includes(d)); if (lost.length) lines.push([tx('run.dice-taken', { join: lost.map((d) => d.type).join(', ') }), 0]);
+    // the take, the other way: the winner goes through your things, up to your jacket's pockets
+    const took = aiTake(run, ctx); res.taken = took.map(({ kind, x }) => ({ kind, x: { ...x } }));
+    for (const { kind, x } of took) { if (kind === 'tricks') run.tricks = run.tricks.filter((t) => t !== x); else run.dice = run.dice.filter((d) => d !== x);
+      lines.push([tx(kind === 'tricks' ? 'run.trick-taken' : 'run.die-taken', { name: kind === 'tricks' ? D.TRICKS[x.id].name : x.type, who: ctx.opp.name }), 0]); }
+    if (!took.length) lines.push([tx(pocketsOf(run.jacket) ? 'run.nothing-taken' : 'run.no-pockets-yours'), 0]);
     if (run.fs) run.fs.lastWin = null;
     ledger(run, tx('run.lost-to', { name: ctx.opp.name }), -start);
   }
@@ -1725,17 +1878,23 @@ export function settle(run, ctx, bout) {
   res.total = sm.win ? res.base + res.winnings : run.purse;
   return res;
 }
-// You always keep the winnings. Then one prize: 'die' (bonus money and one die), 'dice' (two dice), 'glean' (a trick)
+// You always keep the winnings (and the bonus money, PRIZES.bonus of their starting worth: 0 unless set). Then the take:
+// picks { chips: [i], tricks: [i], dice: [i] } into res.take, no more in all than its pockets. A plain Pit chip pays its
+// ¢, a shop chip goes back to your rack as that chip, a trick into your Book as it was, a die into your Pouch.
 export const prizeBonus = (ctx) => Math.round((ctx.opp?.worth || 0) * D.PRIZES.bonus);
-export function claimPrize(run, ctx, res, choice, picks) {
-  const start = run.purse, bets = run.purse; // bets already paid into the purse by settle
-  const total = res.base + res.winnings + (choice === 'die' ? prizeBonus(ctx) : 0);
-  if (choice === 'glean') { const t = res.prizes.tricks[picks[0]]; run.tricks.push(mkTrick(run, t.id, printOf(t))); }
-  else for (const i of picks.slice(0, choice === 'die' ? 1 : 2)) run.dice.push(mkDie(run, res.prizes.dice[i].type));
+export const takeTotal = (res, picks = {}) => sum(picks.chips || [], (i) => (res.take.chips[i]?.resist ? 0 : res.take.chips[i]?.value || 0));
+export function claimTake(run, ctx, res, picks = {}) {
+  const start = run.purse, bets = run.purse, L = res.take, cap = L.pockets;
+  const got = { chips: [], tricks: [], dice: [] }; let n = 0;
+  for (const kind of ['chips', 'tricks', 'dice']) for (const i of [...new Set(picks[kind] || [])]) { const x = L[kind][i]; if (!x || n >= cap) continue; n++; got[kind].push(x); }
+  for (const x of got.tricks) { const { uid, ...rest } = x; void uid; run.tricks.push({ ...rest, uid: run.nextId++ }); }
+  for (const x of got.dice) run.dice.push({ ...x, id: run.nextId++, up: [...(x.up || [])] });
+  for (const x of got.chips) if (x.resist) run.chips[x.resist] = owned(run, x.resist) + 1;
+  const cash = sum(got.chips.filter((x) => !x.resist), (x) => x.value);
   // settle() left the pre-bout purse in place apart from bet payouts; replace the staked part with the result
-  run.purse = total + (bets - ctx.committed - ctx.wager);
+  run.purse = res.base + res.winnings + prizeBonus(ctx) + cash + (bets - ctx.committed - ctx.wager);
   run.stats.won += Math.max(0, run.purse - start); ledger(run, tx('run.beat', { name: ctx.opp.name }), run.purse - start);
-  return run.purse;
+  res.took = got; return run.purse;
 }
 export const brokeHint = (run) => (run.purse < D.FLOORS[run.floor].cut ? tx('run.a-smart-roller-knows') : '');
 

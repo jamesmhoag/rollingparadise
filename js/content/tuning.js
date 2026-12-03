@@ -31,9 +31,14 @@ export const TUNING = {
   },
   // losing
   penalty: {
-    diceTaken: 2, // dice the winner takes from your pouch when you lose a table bout (you always keep one)
     interventionShare: 0.5, // the share of your wager an Intervention takes
     barLossPaysDrink: true, // losing a bar bout buys your opponent the drink
+  },
+  // the take after a table bout: the winner picks up to the loser's jacket's pockets of their things
+  take: {
+    pockets: 2, // pockets on a jacket that does not set its own
+    chips: true, tricks: true, dice: true, // what can be taken: the loser's chips in the Pit, their tricks, their dice
+    aiTricks: 1, aiDice: 1, aiChips: 1, // how much the House's Rollers want each when they take from you
   },
   // the shops (prices and stock floor by floor are in content/shops.js: Build mode's Shops section; coupons, punches
   // and memberships are on their cards: content/cards.js)

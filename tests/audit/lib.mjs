@@ -154,10 +154,12 @@ export function runOne(cls, seed, strat = {}) {
     const { bout, ctx } = start; playBout(bout, knobs); const res = R.settle(run, ctx, bout);
     m.bouts++; m.turns += bout.turn; if (bout.timeout) m.timeouts++; if (res.win) m.wins++;
     if (casino) { m.cbouts++; if (res.win) m.cwins++; }
-    if (res.prizes) {
-      const choice = strat.prize || 'die';
-      if (choice === 'glean') R.claimPrize(run, ctx, res, 'glean', [res.prizes.tricks.reduce((bi, t, i, a) => (OWN(run, t.id) && !OWN(run, a[bi].id)) || t.q > a[bi].q ? i : bi, 0)]);
-      else { const order = res.prizes.dice.map((d, i) => [D.DICE[d.type].faces, i]).sort((a, b) => b[0] - a[0]).map((x) => x[1]); R.claimPrize(run, ctx, res, choice, order.slice(0, 2)); }
+    if (res.take) { // the take: the strategy's taste (tricks its class can play, else the biggest dice), up to the pockets
+      const L = res.take, n = L.pockets, choice = strat.prize || 'die';
+      const tricks = L.tricks.map((t, i) => (OWN(run, t.id) ? i : -1)).filter((i) => i >= 0);
+      const dice = L.dice.map((d, i) => [D.DICE[d.type].faces, i]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+      const picks = choice === 'glean' ? { tricks: tricks.slice(0, n), dice: dice.slice(0, Math.max(0, n - tricks.length)) } : { dice: dice.slice(0, n) };
+      R.claimTake(run, ctx, res, picks);
     }
     m.maxPurse = Math.max(m.maxPurse, run.purse);
     return res;

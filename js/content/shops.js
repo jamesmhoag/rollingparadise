@@ -34,6 +34,14 @@ export const SHOPS = {
     restockStep: 100, // each restock after it costs this much more
     packPrice: [200, 400, 600, 800], // a foil pack; × its set's quality
     packStock: [2, 2, 2, 2], // of each foil pack set (from its floor)
+    trades: [3, 3, 3, 3], // trades posted on each floor (0 to 3)
+    tradeFee: [25, 50, 100, 200], // a trade's fee; × the prize's quality
+    leap: 0.1, // chance a 4-trick trade gives two qualities up
+    peek: 1, // qualities above the floor's a 4-trick trade's prize may reach
+    srcBook: 1, srcPack: 1, srcTable: 1.5, // how often a trick asked for is one in your Book, in a sealed pack here, in a Roller's Book here
+    offerFee: [100, 200, 400, 800], // the Offer's fee; × the quality of the trick taken
+    offers: 1, // Offers a floor
+    offerMax: 6, // most tricks an Offer lays out (it lays out your Charisma + Cunning + Conviction, at least 1)
   },
   // the Lounge: drinks
   lounge: {

@@ -229,28 +229,52 @@ export function resultScene(root, ctx, res) {
   const lines = h('div', { class: 'list' }), totalEl = h('span', { class: 'total num' }), newsEl = h('ul', { class: 'news list' }), ticketsEl = h('div', { class: 'tickets' });
   const special = ['intro', 'bouncer', 'lounge', 'ascent'].includes(ctx.kind);
   const cont = btn(t('title.continue'), () => next(), null, 'big go off');
-  const prizeBox = h('div', { class: 'cols3 fade-t' }); let choice = null, picks = [], claimed = !res.prizes;
-  const left = h('div', { class: 'col', style: { width: res.prizes ? '430px' : '560px' } },
+  // the take: the loser's Pit chips, Book and dice, all laid out; pick up to their jacket's pockets, then Take
+  const L = res.take, picks = { chips: [], tricks: [], dice: [] }; let claimed = !L;
+  const takeBox = h('div', { class: 'col take-box fade-t' }), pocketEl = h('span', { class: 'take-pockets' });
+  const picked = () => picks.chips.length + picks.tricks.length + picks.dice.length;
+  const left = h('div', { class: 'col', style: { width: L ? '430px' : '560px' } },
     h('h1', { text: special ? t(`result.head.${ctx.kind}.${win ? 'win' : 'lose'}`) : win ? t('result.head.win', { name: opp.name }) : t('result.head.lose') }), h('p', { class: 'sub', text: win ? t(res.sm.timeout ? 'result.settled.last' : 'result.settled', { n: res.sm.turns }) : D.FLOORS[run.floor]?.line && !['intro', 'bouncer'].includes(ctx.kind) ? t('result.deserve') : t('result.again') }),
-    h('div', { class: 'box' }, lines, h('div', { class: 'row between', style: { marginTop: '10px' } }, h('span', { class: 'cap', text: t('result.purse') }), totalEl)), ticketsEl, newsEl, h('div', { class: 'row' }, cont));
-  root.append(nameTag('floating'),h('div', { class: 'page', style: { top: 0, display: 'flex', gap: '24px', justifyContent: 'center', alignItems: 'center' } }, left, res.prizes ? h('div', { class: 'col', style: { width: '700px' } }, h('h2', { text: t('result.prize') }), h('p', { class: 'sub', text: t('result.prize.sub', { amt: cents(res.winnings) }) }), prizeBox, h('div', { class: 'row' }, h('span', { class: 'grow' }), claimBtn())) : null));
-
-  function claimBtn() { const b = btn(t('result.claim'), () => { if (claimed) return; claimed = true; R.claimPrize(run, ctx, res, choice, picks); sfx('earn', 0, { n: 10 }); tween(totalEl, run.purse, cents, 900); prizeBox.classList.add('off'); b.classList.add('off'); cont.classList.remove('off'); toast(t('result.claimed')); }, null, 'go off'); claimBtn.el = b; return b; }
-  const need = () => (choice === 'dice' ? 2 : 1);
-  function renderPrizes() {
-    const P = res.prizes, offers = [
-      { k: 'die', title: t('result.prize.die'), sub: t('result.prize.die.sub', { amt: cents(R.prizeBonus(ctx)) }), kind: 'dice' },
-      { k: 'dice', title: t('result.prize.dice'), sub: t('result.prize.dice.sub'), kind: 'dice' },
-      { k: 'glean', title: t('result.prize.glean'), sub: t('result.prize.glean.sub'), kind: 'tricks' }];
-    syncList(prizeBox, offers, (o) => o.k, (o) => { const opts = h('div', { class: 'row wrap', style: { minHeight: '38px' } });
-      const el = h('div', { class: 'pick-card', onclick: () => { if (claimed || choice === o.k) return; choice = o.k; picks = []; renderPrizes(); } }, h('h3', { text: o.title }), h('p', { class: 'sub', text: o.sub }), opts);
-      (o.kind === 'dice' ? P.dice : P.tricks).forEach((x, i) => { const e = o.kind === 'dice' ? dieEl(x) : trickTag(x, run.cls); if (o.kind === 'dice') { e._tip = () => dieTip(x); e.classList.add('has-tip'); } e.classList.add('clickable'); e.style.transition = 'transform .3s, box-shadow .3s, opacity .3s';
-        e.onclick = (ev) => { if (claimed) return; ev.stopPropagation(); if (choice !== o.k) { choice = o.k; picks = []; } const at = picks.indexOf(i); if (at >= 0) picks.splice(at, 1); else { if (picks.length >= need()) picks.shift(); picks.push(i); } renderPrizes(); }; e._i = i; opts.append(e); });
-      el._opts = opts; return el; },
-    (el, o) => { el.classList.toggle('sel', choice === o.k); for (const e of el._opts.children) { const on = choice === o.k && picks.includes(e._i); e.style.transform = on ? 'translateY(-5px) scale(1.12)' : ''; e.style.boxShadow = on ? '0 0 0 3px var(--gold)' : ''; e.style.opacity = choice && choice !== o.k ? 0.45 : 1; } });
-    if (!claimed) { tween(totalEl, res.base + res.winnings + (choice === 'die' ? R.prizeBonus(ctx) : 0) + betPay, cents, 500); claimBtn.el?.classList.toggle('off', !choice || picks.length !== need()); }
+    h('div', { class: 'box' }, lines, h('div', { class: 'row between', style: { marginTop: '10px' } }, h('span', { class: 'cap', text: t('result.purse') }), totalEl)), ticketsEl, newsEl, takenEl(), h('div', { class: 'row' }, cont));
+  const jName = D.JACKETS[opp.jacket]?.name || D.JACKETS.standard.name;
+  root.append(nameTag('floating'), h('div', { class: 'page', style: { top: 0, display: 'flex', gap: '24px', justifyContent: 'center', alignItems: 'center' } }, left, L ? h('div', { class: 'col', style: { width: '700px' } },
+    h('div', { class: 'row between' }, h('h2', { text: t('result.take') }), h('div', { class: 'row take-jacket' }, jacketEl(opp.jacket || 'standard', 'take-jacket-el'), pocketEl)),
+    h('p', { class: 'sub', text: L.pockets ? t('result.take.sub', { amt: cents(res.winnings), n: L.pockets, name: opp.name, jacket: jName }) : t('result.take.none', { name: opp.name, jacket: jName }) }), takeBox, h('div', { class: 'row' }, h('span', { class: 'grow' }), claimBtn())) : null));
+  // what the winner took from you when you lost
+  function takenEl() { if (win || !res.taken?.length) return null;
+    return h('div', { class: 'box col' }, h('span', { class: 'cap', text: t('result.taken.head', { name: opp.name }) }), h('div', { class: 'row wrap' }, ...res.taken.map(({ kind, x }) => { if (kind === 'tricks') return trickTag(x, run.cls); const e = dieEl(x); e._tip = () => dieTip(x); e.classList.add('has-tip'); return e; }))); }
+  function claim() { claimed = true; R.claimTake(run, ctx, res, picks); sfx('earn', 0, { n: 10 }); tween(totalEl, run.purse, cents, 900); takeBox.classList.add('off'); claimBtn.el.classList.add('off'); cont.classList.remove('off'); toast(t('result.take.took')); }
+  function claimBtn() { const b = btn(t('result.take.go'), () => { if (claimed) return; const short = L.pockets - picked(), room = L.chips.length + L.tricks.length + L.dice.length - picked();
+    if (short > 0 && room > 0) return openPanel(h('div', { class: 'col' }, h('h2', { text: t('result.take.short', { n: short }) }), h('p', { class: 'sub', text: t('result.take.short.sub', { n: short }) }),
+      h('div', { class: 'row' }, btn(t('result.take.short.no'), () => closePanel(true)), btn(t('result.take.short.yes'), () => { closePanel(true); claim(); }, null, 'go'))), { modal: true });
+    claim(); }, null, 'go off'); claimBtn.el = b; return b; }
+  // the tricks already in your pockets, to say which pick would finish a trade
+  const pocketed = () => picks.tricks.map((i) => L.tricks[i]);
+  function thing(kind, x, i) {
+    let e;
+    if (kind === 'tricks') { e = h('span', { class: 'take-trick' }, trickTag(x, run.cls)); const tag = h('small', { class: 'take-trade' }); e.append(tag); e._trade = tag; }
+    else if (kind === 'dice') { e = dieEl(x); e._tip = () => dieTip(x); e.classList.add('has-tip'); }
+    else { const ch = { kind: 'std', value: x.value, ...(x.resist ? { resist: x.resist } : {}), ...(x.gold ? { gold: true } : {}) };
+      e = h('span', { class: 'take-chip has-tip' }, chipEl(ch)); e._tip = () => chipTip(ch) + `<p>${x.resist ? t('result.take.chip.shop', { name: D.SHOP_CHIPS[x.resist].name }) : t('result.take.chip.plain', { amt: cents(x.value) })}</p>`; }
+    e.classList.add('clickable', 'take-item'); e._k = kind; e._i = i;
+    e.onclick = (ev) => { if (claimed) return; ev.stopPropagation(); const list = picks[kind], at = list.indexOf(i);
+      if (at >= 0) list.splice(at, 1); else if (picked() < L.pockets) list.push(i); else return pulse(pocketEl, 'shake');
+      sfx('chip'); renderTake(); };
+    return e;
   }
-  const betPay = res.prizes ? run.purse - ctx.committed - ctx.wager - (ctx.kept || 0) : 0;
+  function renderTake() {
+    if (!L) return;
+    if (!takeBox.childElementCount) for (const kind of ['chips', 'tricks', 'dice']) {
+      takeBox.append(h('span', { class: 'cap', text: t(`result.take.${kind}`) }), h('div', { class: `row wrap take-row take-${kind}` }, ...(L[kind].length ? L[kind].map((x, i) => thing(kind, x, i)) : [h('span', { class: 'dim', text: t('result.take.empty') })]))); }
+    const full = picked() >= L.pockets;
+    for (const e of takeBox.querySelectorAll('.take-item')) { const on = picks[e._k].includes(e._i);
+      e.classList.toggle('picked', on); e.classList.toggle('dimmed', full && !on);
+      if (e._trade) { const x = L.tricks[e._i], ts = R.tradesFor(run, x.id, pocketed().filter((y) => y !== x)), fin = ts.find((z) => z.done);
+        e._trade.textContent = fin ? t('result.take.completes', { n: fin.n }) : ts.length ? t('result.take.for', { n: ts[0].n }) : ''; e._trade.classList.toggle('good', !!fin); } }
+    swapText(pocketEl, t('result.take.pockets', { n: picked(), max: L.pockets }));
+    if (!claimed) { tween(totalEl, res.base + res.winnings + R.prizeBonus(ctx) + R.takeTotal(res, picks) + betPay, cents, 400); claimBtn.el?.classList.remove('off'); }
+  }
+  const betPay = L ? run.purse - ctx.committed - ctx.wager - (ctx.kept || 0) : 0;
   // The Sports Book: each bet settles as its ticket, at its size. Won: stamped WINNER in gold, the payout counted up
   // with the sound of money; lost: stamped LOSER in red, torn. One after another, before the word on the floor.
   async function tickets(list) {
@@ -269,12 +293,12 @@ export function resultScene(root, ctx, res) {
     const shown = [];
     for (const [label, amt] of res.lines) { shown.push({ label, amt, k: shown.length }); if (amt) sfx('chip'); // each line of the settlement is a chip set down
       syncList(lines, shown, (l) => l.k, (l) => h('div', { class: 'line' }, h('span', { text: l.label }), h('span', { class: `amt ${l.amt > 0 ? 'pos' : l.amt < 0 ? 'neg' : ''}`, text: l.amt ? `${l.amt > 0 ? '+' : '−'}${cents(Math.abs(l.amt))}` : '' }))); await wait(170); }
-    tween(totalEl, res.prizes ? res.base + res.winnings + betPay : run.purse, cents, 900);
+    tween(totalEl, L ? res.base + res.winnings + R.prizeBonus(ctx) + betPay : run.purse, cents, 900);
     { const net = res.lines.reduce((a, [, amt]) => a + (amt || 0), 0); if (net) sfx(net > 0 ? 'earn' : 'spend', 0, { n: Math.abs(net) }); } // and the total, at its size
     await tickets(res.tickets || []);
     syncList(newsEl, res.news.slice(0, res.news.length - (res.tickets?.length || 0)).map((text, k) => ({ text, k })), (n) => n.k, (n) => h('li', { text: n.text })); // (the bets have their tickets)
     if (run.fs && !reveal.done) { reveal.done = true; run.news.push(...res.news); }
-    if (res.prizes) renderPrizes(); else cont.classList.remove('off');
+    if (L) renderTake(); else cont.classList.remove('off');
   }
   function next() {
     if (!claimed) return;
@@ -292,7 +316,7 @@ export function resultScene(root, ctx, res) {
     if (!win && R.brokeHint(run)) toast(R.brokeHint(run), 'warn');
     app.nav.hub();
   }
-  totalEl._v = ctx.kind === 'intro' ? 0 : ctx.kind === 'bouncer' ? run.purse : res.prizes ? ctx.committed + ctx.wager + (ctx.kept || 0) + betPay : undefined; totalEl.textContent = cents(totalEl._v ?? run.purse);
+  totalEl._v = ctx.kind === 'intro' ? 0 : ctx.kind === 'bouncer' ? run.purse : L ? ctx.committed + ctx.wager + (ctx.kept || 0) + betPay : undefined; totalEl.textContent = cents(totalEl._v ?? run.purse);
   setTimeout(reveal, 550);
   void trickTip;
 }

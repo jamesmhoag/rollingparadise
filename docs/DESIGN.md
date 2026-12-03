@@ -539,7 +539,8 @@ what you own, carry or wear is marked.
   other; floors 3 and 4 have their own layouts.
 - Diesmith: forge (dice plus chips, with the workbook's costs and floor gates), sell, upgrade.
 - Trick Trader: one trick per class plus one generic (Excellent condition), restock, foil packs, sell (or trash a
-  Poor trick), Membership Card after five purchases, Secret Shelf. Tricks are no longer upgraded.
+  Poor trick), Membership Card after five purchases, Secret Shelf, **trades** and the **Offer** (docs/TRADES.md).
+  Tricks are no longer upgraded.
 - **Prices and stock, floor by floor** (`content/shops.js`, Build mode's **Shops** section): every shop has a stock
   for each thing it sells on each floor, in a run (chips, dice, shelf tricks, foil packs, drinks); what you buy is gone
   until the next floor. Prices are set per floor too (a multiplier, or the price itself), and any shop chip can set
@@ -770,10 +771,13 @@ effects (`OLD_RULES`). `tests/bizcards.mjs` plays every trigger, condition, effe
 ### Winning, losing, leaving (**Winnings**, **Losings**, **Suite**, **Gift Shop**, **Gear**, **Paradise Ascent**)
 - Win: surviving chips, your fees restored, the opponent's fees, the wager times its multiplier, the multiplier
   on your deployed shop chips (staked at their shop price), the tilt bounty or cut, a chip per Opportunity chip, Gold
-  chips doubled. All of that is kept. Then one prize on top: bonus money (a quarter of the
-  opponent's starting worth, `PRIZES.bonus`) and one of their dice, two of their dice, or one of their tricks.
-- Lose: the position, the wager and two random dice. The run continues if you can raise chips (a winning ticket,
-  or selling dice and tricks).
+  chips doubled. All of that is kept. Then **the take** (docs/TRADES.md): up to as many of the loser's things as
+  their jacket has pockets (`pockets`, 2 unless the jacket sets 0, 1 or more), from their chips in the Pit (a plain
+  chip pays its ¢, a shop chip goes back to your rack), their Book and their dice, all laid out to pick and unpick
+  before *Take*. Bonus money on top only if `PRIZES.bonus` is set (0 now).
+- Lose: the position, the wager, and the winner's take from you: up to your jacket's pockets of your tricks and
+  dice, the ones it wants most (you keep a trick and a die). The run continues if you can raise chips (a winning
+  ticket, or selling dice and tricks).
 - Suite after a Double Down floor: dresser, wardrobe, bed. Penthouse after floor 4.
 - Exit through the Gift Shop: jackets and wallets stay unlocked for future runs; the ATM banks chips if you found
   the Debit Card.

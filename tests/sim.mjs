@@ -36,7 +36,7 @@ for (let seed = 1; seed <= 60; seed++) {
   const cls = Object.keys(D.CLASSES)[seed % 3];
   const run = R.newRun(cls, 'standard', seed * 7919);
   const meta = R.loadMeta();
-  const fight = (start) => { const { bout, ctx } = start; playBout(tag(bout)); const res = R.settle(run, ctx, bout); bouts++; turnSum += bout.turn; if (res.win) wins++; if (res.prizes) R.claimPrize(run, ctx, res, 'die', [0]); return res; };
+  const fight = (start) => { const { bout, ctx } = start; playBout(tag(bout)); const res = R.settle(run, ctx, bout); bouts++; turnSum += bout.turn; if (res.win) wins++; if (res.take) R.claimTake(run, ctx, res, { dice: [0] }); return res; };
   let guard = 0; while (!fight(R.startIntro(run)).win && guard++ < 20);
   let alive = true;
   for (let f = 1; f <= 4 && alive; f++) {

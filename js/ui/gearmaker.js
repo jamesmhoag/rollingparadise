@@ -140,6 +140,7 @@ export function gearMaker(key, redraw) {
       field('cls', select(['cls'], [[null, t('maker.anyClass')], ...Object.entries(D.CLASSES).map(([k, K]) => [k, K.name])], X.cls || null), ['cls']),
       // what it brings to the table besides its stats: money in its pocket, a wager modifier, its own reward chips
       field('purse', num(['purse'], X.purse ?? 0), ['purse']),
+      field('pockets', F.number(['pockets'], X.pockets ?? D.TUNING.take.pockets ?? 2, { min: 0, max: 6, whole: true, w: '70px' }), ['pockets']),
       field('wager', F.number(['wager'], X.wager ?? 0, { min: -90, max: 200, whole: true, blank: 0, w: '70px' }), ['wager']),
       field('reward', h('div', { class: 'col' }, ...['draw', 'roll', 'bid'].map((k) => h('label', { class: 'row' }, h('span', { class: 'dim', text: t(`gear.reward.${k}`) }),
         F.select(['reward', k], [['', t('gear.reward.none')], ...rewardChips().map((id) => [id, D.layName(id)])], X.reward?.[k] || '', { parse: (x) => x || null })))), ['reward']),

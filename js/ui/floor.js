@@ -250,15 +250,35 @@ function traderPanel() {
   const shelf = h('div', { class: 'items list' }), mine = h('div', { class: 'items list' }), secret = h('div', { class: 'items list' }), secretWrap = h('div', { class: 'fade-t' }, h('span', { class: 'cap', text: tx('floor.secret-shelf-the-trader') }), secret);
   const restockBtn = btn('', () => { tryDo(R.restock(run), restockBtn); done(); }, tx('floor.restock-clears-the-shelf'), 'small');
   const packs = h('div', { class: 'items list' }), pulled = h('div', { class: 'items list' }), pulledWrap = h('div', { class: 'fade-t' }, h('span', { class: 'cap', text: tx('floor.your-last-pack-now') }), pulled);
+  const trades = h('div', { class: 'col trades' });
   const done = after(render);
+  // a posted trade: the trick it gives, what it asks for and where each is, the fee, and Trade
+  function tradeEl(T, n) {
+    const hold = R.tradeHold(run, T), cost = R.tradeCost(run, T), need = hold.filter((x) => !x).length;
+    const where = (a, i) => { const st = R.askState(run, T, i);
+      if (st === 'held') return [st, tx('floor.trade.ask.held')]; if (st === 'gone') return [st, tx('floor.trade.ask.gone')];
+      if (st === 'pack') return [st, tx('floor.trade.ask.pack', { name: D.PACKS[a.q].name })];
+      return [st, a.k === 'boss' ? tx('floor.trade.ask.boss', { name: fs.boss.opp.name }) : tx('floor.trade.ask.table', { name: fs.tables[a.k].opp.name, n: a.k + 1 })]; };
+    const go = btn(T.done ? tx('floor.trade.done') : tx('floor.trade.go'), () => { if (tryDo(R.doTrade(run, T.key), go, need ? tx('floor.trade.need', { n: need }) : null)) sfx('earn', 0, { n: cost }); done(); }, null, 'small go');
+    go.classList.toggle('off', T.done || !R.tradeReady(run, T));
+    return h('div', { class: `trade ${T.done ? 'done' : ''}` },
+      h('div', { class: 'row between' }, h('span', { class: 'cap', text: tx('floor.trade.n', { n }) }), h('span', { class: 'row' }, h('b', { class: 'num gold-t', text: cents(cost) }), go)),
+      h('div', { class: 'row trade-prize' }, trickTag(T.prize, run.cls), h('span', { class: 'dim', text: tx('floor.trade.for') })),
+      h('div', { class: 'row wrap trade-asks' }, ...T.asks.map((a, i) => { const [st, label] = where(a, i), x = hold[i] || { id: a.id, wear: D.WEAR.mint, rar: 'basic' };
+        return h('span', { class: `trade-ask ${st}` }, trickTag(x, run.cls), h('small', { text: label })); })));
+  }
   function render() {
+    const posted = R.tradesOf(run);
+    trades.replaceChildren(...(posted.length ? posted.map((T, i) => tradeEl(T, i + 1)) : [h('span', { class: 'dim', text: tx('floor.trades.none') })]));
     syncList(shelf, fs.shop, (it) => it.key, (it) => { const el = trickItem(run, (e) => e._t); el.append(btn(tx('shop.buy'), () => { tryDo(R.buyTrick(run, it.key), el); done(); }, null, 'small')); return el; },
       (el, it) => { const [n, s] = showTrick(el, it.trick); const cost = R.price(run, 'trader', it.cost, it.trick.id); setItem(el, `${n} ${leftTag(it.left ?? 1)}`, s, costTag('trader', it.trick.id, cost)); el.lastChild.classList.toggle('off', run.purse < cost); });
     syncList(mine, bookView(run.tricks), (t) => t.uid, (t) => { const el = trickItem(run, (e) => e._t);
+      el.append(btn(tx('floor.offer'), () => { if (!R.offersLeft(run)) return tryDo(false, el, tx('floor.offer.used')); offerPanel(el._t.uid); },
+        () => tx('floor.offer.tip', { n: R.offerCount(run), fee: cents(R.price(run, 'trader', D.perFloor(D.SHOPS.trader.offerFee, run.floor, 100))), left: R.offersLeft(run) }), 'small'));
       el.append(btn(tx('floor.sell'), () => { const poor = !R.canSell(el._t); tryDo(poor ? R.trashTrick(run, t.uid) : R.sellTrick(run, t.uid), el, tx('floor.keep-at-least-one-2')); done(); },
         () => (R.canSell(el._t) ? `<b>Sell</b><p>${cents(R.trickValue(run, el._t))}: ${D.CONDITIONS[D.condOf(el._t)].name} sells at ${Math.round(D.CONDITIONS[D.condOf(el._t)].sell * 100)}% of its price.</p>` : tx('floor.trash-poor-tricks-cannot')), 'small danger')); return el; },
       (el, t) => { const [n, s] = showTrick(el, t), sells = R.canSell(t);
-        setItem(el, n, s, sells ? `sells ${cents(R.trickValue(run, t))}` : 'Poor'); swapText(el.lastChild, sells ? 'Sell' : 'Trash'); el.lastChild.classList.toggle('off', run.tricks.length <= 1); });
+        setItem(el, n, s, sells ? `sells ${cents(R.trickValue(run, t))}` : 'Poor'); swapText(el.lastChild, sells ? 'Sell' : 'Trash'); el.lastChild.classList.toggle('off', run.tricks.length <= 1); el.lastChild.previousSibling.classList.toggle('off', !R.offersLeft(run)); });
     syncList(packs, D.PACKS.slice(1), (P) => P.q, (P) => { const el = item(); el.append(btn(tx('floor.open'), () => { const got = R.buyPack(run, P.q); tryDo(got, el, !R.packOpen(run, P.q) ? tx('floor.sold-from-floor', { floor: P.floor }) : null); done(); if (got) openPack(P.q, got, run.cls).then(() => rerender()); }, null, 'small'));
       el._tip = () => tx('floor.foil-pack-five-tricks', { name: P.name, QNAME: D.QNAME[P.q] }); el.classList.add('has-tip'); return el; },
       (el, P) => { const open = R.packOpen(run, P.q), n = R.packLeft(run, P.q); setItem(el, `${P.name} <span class="dim">· foil pack</span>${open ? ` ${leftTag(n)}` : ''}`, `Five ${D.QNAME[P.q]} tricks, Mint, one rarer`, !open ? `floor ${P.floor}` : n > 0 ? costTag('trader', `pack:${P.q}`, R.packCost(run, P.q)) : tx('shop.soldOut'));
@@ -274,7 +294,20 @@ function traderPanel() {
   }
   render(); onBook(mine, render);
   openPanel(h('div', {}, head(tx('tuner.rooms.trader'), tx('floor.tricks-that-match-your'), 'trader'),
-    h('div', { class: 'cols2' }, h('div', { class: 'col' }, h('div', { class: 'row between' }, h('span', { class: 'cap', text: tx('floor.on-the-shelf-5', { bought: fs.bought }) }), restockBtn), shelf, h('span', { class: 'cap', text: tx('floor.foil-packs-better-sets') }), packs, pulledWrap, secretWrap), h('div', { class: 'col' }, h('div', { class: 'row between book-head' }, h('span', { class: 'cap', text: tx('floor.your-book') }), bookBar()), mine))), { wide: true });
+    h('div', { class: 'cols2' }, h('div', { class: 'col' }, h('span', { class: 'cap', text: tx('floor.trades') }), trades, h('div', { class: 'row between' }, h('span', { class: 'cap', text: tx('floor.on-the-shelf-5', { bought: fs.bought }) }), restockBtn), shelf, h('span', { class: 'cap', text: tx('floor.foil-packs-better-sets') }), packs, pulledWrap, secretWrap), h('div', { class: 'col' }, h('div', { class: 'row between book-head' }, h('span', { class: 'cap', text: tx('floor.your-book') }), bookBar()), mine))), { wide: true });
+}
+
+// The Offer: one of your tricks handed in for one of the better ones laid out (or backed out of, for nothing)
+function offerPanel(uid) {
+  const run = app.run, give = run.tricks.find((x) => x.uid === uid); if (!give) return;
+  const offers = R.offerFor(run, uid), back = () => { closePanel(true); traderPanel(); };
+  const rows = offers.map((o, k) => { const cost = R.offerCost(run, o), take = btn(tx('floor.offer.take'), () => { if (tryDo(R.takeOffer(run, uid, k), take)) { sfx('earn', 0, { n: cost }); back(); rerender(); } }, null, 'small go');
+    take.classList.toggle('off', run.purse < cost);
+    return h('div', { class: 'row between offer-row' }, trickTag(o.trick, run.cls), h('span', { class: 'row' }, h('b', { class: 'num gold-t', text: cents(cost) }), take)); });
+  openPanel(h('div', { class: 'col' }, head(tx('floor.offer.head', { name: D.TRICKS[give.id].name }), tx('floor.offer.sub'), null, brandOfRoom('trader')),
+    h('span', { class: 'cap', text: tx('floor.offer.head', { name: D.TRICKS[give.id].name }) }), h('div', { class: 'row' }, trickTag(give, run.cls)),
+    h('div', { class: 'col offers' }, ...(rows.length ? rows : [h('span', { class: 'dim', text: tx('floor.offer.none') })])),
+    h('div', { class: 'row' }, btn(tx('floor.offer.back'), back))), { modal: true });
 }
 
 function exchangePanel() {

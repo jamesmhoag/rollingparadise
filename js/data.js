@@ -664,9 +664,9 @@ export const CALAMITIES = {
 };
 
 // ---------- Wagers and tilts ----------
-// After a win you always keep the money; then pick one prize. `bonus` is the bonus money, as a share of the
-// opponent's starting worth, paid with the one-die prize.
-export const PRIZES = { bonus: 0.25 };
+// After a win you always keep the money, then make the take (up to their jacket's pockets of their Pit chips, tricks
+// and dice: TUNING.take). `bonus` is bonus money on top, as a share of the opponent's starting worth.
+export const PRIZES = { bonus: 0 }; // the take is the prize now (TUNING.take); bonus money on top of it only if set
 // (wager multipliers are in content/tuning.js)
 // Tilts are switched on or off for a bout. While one is on, the House may play it during the bout, in the House
 // phase. How often and how hard depends on the bout: the more you have lost to the House (your fees paid to the
@@ -789,6 +789,7 @@ export const RACER_WORDS = ['Lucky Seven', 'Hard Eight', 'Loose Change', 'Double
 // `purse`: ¢ found in its pocket the first time it is worn in a run; `wager`: a percent on every table wager (+ or -);
 // `reward`: the chip it gives for unused draws, rolls or bids ({ draw, roll, bid }: a chip id) in place of the Steal,
 // Power or Opportunity; `mods` may raise Vigor and Tenacity (tricks and dice restored each turn).
+// `pockets`: how many things a winner can take from you after a table bout (unset: TUNING.take.pockets, 2); 0 keeps all.
 // `cls`: a level 0 jacket is cut for one class: its drawback lands on that class's strongest Coin stat (2 → 1)
 // rather than zeroing a 1. Other classes cannot wear it.
 export const JACKETS = {

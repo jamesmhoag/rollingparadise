@@ -518,11 +518,11 @@ const solidsIn = (s) => s.grid.flat().reduce((n, cell) => n + cell.chips.filter(
 {
   const ctx = { opp: { worth: 200 } };
   assert(R.prizeBonus(ctx) === Math.round(200 * D.PRIZES.bonus), 'the bonus is a share of the opponent\'s worth');
-  const res = { base: 100, winnings: 50, prizes: { dice: [{ type: 'd6' }, { type: 'd8' }], tricks: [{ id: 'charge' }] } };
-  for (const [choice, extra] of [['die', R.prizeBonus(ctx)], ['dice', 0], ['glean', 0]]) {
-    const run = R.newRun('rascal', 'standard', 2); run.purse = 0; const c2 = { ...ctx, committed: 0, wager: 0 };
-    R.claimPrize(run, c2, res, choice, [0, 1]);
-    assert(run.purse === 150 + extra, `the winnings are kept with the ${choice} prize`);
+  const take = { pockets: 2, chips: [{ id: 1, value: 5 }], tricks: [{ uid: 9, id: 'charge', wear: 80, rar: 'basic' }], dice: [{ id: 3, type: 'd8', up: [] }] };
+  for (const [picks, extra] of [[{}, 0], [{ chips: [0] }, 5], [{ tricks: [0], dice: [0] }, 0]]) {
+    const run = R.newRun('rascal', 'standard', 2); run.purse = 0; const c2 = { ...ctx, committed: 0, wager: 0 }, res = { base: 100, winnings: 50, take };
+    R.claimTake(run, c2, res, picks);
+    assert(run.purse === 150 + R.prizeBonus(ctx) + extra, `the winnings are kept with the take ${JSON.stringify(picks)}`);
   }
 }
 
