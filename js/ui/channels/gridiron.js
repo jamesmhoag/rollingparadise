@@ -19,6 +19,7 @@ import { camera, onScreen, line3 } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
 import { steed, draw as drawSteed } from '../steed.js';
 import { clamp } from '../../util.js';
+import { followTrack } from '../follow.js';
 import { t } from '../../text.js';
 
 const { LEN, WID, MID, END } = GI;
@@ -371,8 +372,13 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
   const GIVE = 7, seen = new Map(), ids = new Map(); // (the ball's places the camera has looked up, by event and a sixtieth of a second: the next frames ask again)
   const cached = (e, tt) => { const key = `${ids.get(e) ?? ids.set(e, ids.size).get(e)}:${Math.round(tt * 60)}`; let p = seen.get(key); if (!p) { if (seen.size > 600) seen.clear(); p = ballAt(e, tt, e.q); seen.set(key, p); } return p; };
   const ballOf = (b, k) => { const e = b.e; if (e && (e.act === 'snap' || e.act === 'kick' || e.act === 'punt' || e.act === 'fg')) return cached(e, b.line ? 0 : b.settle ? e.rt + k * b.dur : b.rp ? 0 : k * b.dur); return b.off >= 0 && b.scene === 'field' && b.cam === 'main' ? at(b.off, b.q, b.yl ?? 50, b.w ?? MID) : null; };
-  const focus = (sec) => { let n = 0, x = 0, z = 0; for (const d of [-1.2, -0.9, -0.6, -0.35, -0.15, 0, 0.15]) { const f = frame(bc, sec + d), p = ballOf(f.b, f.k); if (p) { x += p[0]; z += p[1]; n++; } } if (!n) return null;
-    const now = ballOf(frame(bc, sec).b, frame(bc, sec).k), sx = x / n, sz = z / n; return now ? [clamp(sx, now[0] - GIVE, now[0] + GIVE), clamp(sz, now[1] - GIVE, now[1] + GIVE)] : [sx, sz]; };
+  // (CC-1, CC-2 the main camera holds: a dead zone round the ball, eased moves, both along the field and across it,
+  // worked out once (ui/follow.js); a jump between plays is a cut)
+  const ballNow = (sec) => { const f = frame(bc, sec); return ballOf(f.b, f.k); };
+  let tx = null, tz = null; void GIVE;
+  const aimX = (sec) => (tx || (tx = followTrack((t2) => ballNow(t2)?.[0] ?? null, 0, bc.total, { dead: 4, vmax: 38, acc: 55, jump: 6, lo: -48, hi: 48 })))(sec);
+  const aimZ = (sec) => (tz || (tz = followTrack((t2) => ballNow(t2)?.[1] ?? null, 0, bc.total, { dead: 6, vmax: 10, acc: 14, jump: 6 })))(sec);
+  const focus = (sec) => (ballNow(sec) ? [aimX(sec), aimZ(sec)] : null);
   // the play from a camera (the main one, or another for a replay or a celebration)
   const field = (scr, b, k, sec, e, tt, camFor) => {
     const s = playAt(e, tt, e.q), A = s.list.map((a) => ({ ...a, head: a.key === 'set' || a.key === 'low' || a.key === 'push' ? [s.ball[0], s.ball[1]] : null }));
@@ -489,7 +495,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     });
     if (u >= 1) bottomLine(scr, t(`tv.gi.race.${order[0]}`, { beast: mascot }));
   };
-  return { total: bc.total, finale: bc.finale, draw(scr, sec) { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') return commercial(scr, f.b, f.k, sec); sd.lu = f.b.lu || null; view(scr, f, sec); bar(scr, f, sd, sec, replay, calls[f.i]); } };
+  return { total: bc.total, finale: bc.finale, aimX, ballNow, draw(scr, sec) { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') return commercial(scr, f.b, f.k, sec); sd.lu = f.b.lu || null; view(scr, f, sec); bar(scr, f, sd, sec, replay, calls[f.i]); } };
 }
 
 // ---------- before a bet: the studio show (GB-13) ----------
