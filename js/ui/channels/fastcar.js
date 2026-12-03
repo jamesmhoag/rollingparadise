@@ -28,7 +28,7 @@ export const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
 // how big), the billboards (at p, each its ad), the bridge over the road, trees anywhere else, and the solid things a
 // camera can be blocked by. sync() puts the track's world in place before anything is drawn or checked.
 const STEP = 0.5, PIT_SIDE = -1, WORLDS = new Map();
-let ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, SHADE, built = null;
+let ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, SHADE, FIELD, MESAS = [], built = null;
 const inPit = (p) => { const q = TR.wrap(p); return q >= PIT_IN && q <= PIT_OUT; };
 const inStand = (p, side) => STANDS.some((x) => x.side === side && TR.wrap(p - x.from) <= x.to - x.from);
 // the scenery a track has, or one laid out from its shape: the main grandstand along the line on the left, a stand on
@@ -66,11 +66,11 @@ function sync() {
     w = { ROAD: road, PIT_IN: TR.PIT.from - TR.PIT_ROAD, PIT_OUT: TR.PIT.to + TR.PIT_ROAD_OUT, STANDS: sc.stands, BOARDS: sc.boards, BRIDGE: sc.bridge, LOCKED: new Map() };
     WORLDS.set(TR.TRACK.id, w);
     ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, LOCKED } = w);
-    w.LAKE = lakeOf(); LAKE = w.LAKE; w.TREES = trees(); w.BLOCKERS = blockers(); w.SHADE = shades();
+    w.FIELD = fieldOf(); FIELD = w.FIELD; w.LAKE = lakeOf(); LAKE = w.LAKE; w.TREES = trees(); w.MESAS = mesas(); w.BLOCKERS = blockers(); w.SHADE = shades();
     const B = TR.BOUNDS, k = Math.min((MAP.w - 6) / (B.x1 - B.x0), (MAP.h - 6) / (B.z1 - B.z0)), ox = (MAP.w - 6 - (B.x1 - B.x0) * k) / 2, oy = (MAP.h - 6 - (B.z1 - B.z0) * k) / 2;
     w.MAP_PT = (x, z) => [Math.round(MAP.x + 3 + ox + (x - B.x0) * k), Math.round(MAP.y + MAP.h - 3 - oy - (z - B.z0) * k)];
   }
-  ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, LAKE, SHADE } = w);
+  ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, TREES, BLOCKERS, MAP_PT, LOCKED, LAKE, SHADE, FIELD, MESAS } = w);
 }
 // AF-4 the shadows the course throws on the ground, from the track's sun: under the bridge, behind each board, and off
 // each grandstand (as long as the stand is tall, out the side away from the sun: onto the road, where the sun is behind
@@ -98,16 +98,58 @@ function trees() {
   const out = [], rng = new RNG(4711);
   // (every camera's lines of sight to its stretch, and the pan cameras' to theirs)
   CAM_VIEWS = TR.CAMERAS.flatMap((cm) => { const [cp, lat] = TR.camSpot(cm), at = wp(cp, lat), [a, b] = cm.cover, len = TR.wrap(b - a) || TR.LAP, got = [[at, at]]; for (let k = 0; k <= len; k += 1.5) got.push([at, wp(a + k, 0)]); return got; });
-  for (let p = 0; p < TR.LAP; p += 1.7) for (const side of [-1, 1]) {
-    if (rng.chance(0.45) || inStand(p, side) || (side === PIT_SIDE && inPit(p))) continue;
-    const [r, l] = TR.edges(p), off = (side > 0 ? r : l) + side * (3 + rng.next() * 6), pt = wp(p, off);
+  const th = THEME(), every = th.treeStep || 1.7, skip = th.treeSkip ?? 0.45, reach = th.treeReach || 6, tall = th.treeTall || 1;
+  for (let p = 0; p < TR.LAP; p += every) for (const side of [-1, 1]) {
+    if (rng.chance(skip) || inStand(p, side) || (side === PIT_SIDE && inPit(p))) continue;
+    const [r, l] = TR.edges(p), off = (side > 0 ? r : l) + side * (3 + rng.next() * reach), pt = wp(p, off);
     // (not on the road elsewhere on the lap, nor over its wall: every corner of what stands there clear of it; a city
     // block is big, and stands out from its spot away from the road)
-    const tr0 = { pt, r: 0.35 + rng.next() * 0.35, tall: 0.6 + rng.next() * 0.6, h: wrapH(p, side), seed: rng.next() };
+    const tr0 = { pt, r: 0.35 + rng.next() * 0.35, tall: (0.6 + rng.next() * 0.6) * tall, h: wrapH(p, side), seed: rng.next() };
+    if (th.treeOn && !th.treeOn(fieldAt(pt[0], pt[2]))) continue; // (only where the track's ground grows them: no palms in the sea)
     if (footprint(tr0).some((q) => ROAD.some((rd) => { const c0 = wp(rd.p, 0); return Math.hypot(c0[0] - q[0], c0[2] - q[2]) < Math.max(Math.abs(rd.r), Math.abs(rd.l)) + 0.9; }))) continue;
     if (footprint(tr0).some((q) => CAM_VIEWS.some(([a, b]) => segDist(q, a, b) < 1.1))) continue; // (none between a camera and its stretch of track)
     if (LAKE && Math.hypot(pt[0] - LAKE[0], pt[2] - LAKE[1]) < LAKE[2] + 1) continue; // (nor in the lake)
     out.push(tr0);
+  }
+  return out;
+}
+
+// The ground round the track, for painting it: on a grid every half unit over the track and a wide border round it,
+// how far each spot is from the road's edge (d, 0 on the road), whether it is inside the loop, and the progress of the
+// road nearest it (for things that run along the shore). fieldAt(x, z) → { d, inside, p } (off the grid: far outside).
+const FIELD_CELL = 0.5, FIELD_PAD = 45, FAR_FIELD = { d: 99, inside: false, p: 0 }, FIELD_AT = { d: 0, inside: false, p: 0 };
+function fieldOf() {
+  const pts = []; for (let p = 0; p < TR.LAP; p += 0.5) { const [r, l] = TR.edges(p), c0 = wp(p, (r + l) / 2); pts.push([c0[0], c0[2], Math.abs(l - r) / 2, p]); }
+  const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[1]), x0 = Math.min(...xs) - FIELD_PAD, z0 = Math.min(...zs) - FIELD_PAD;
+  const nx = Math.ceil((Math.max(...xs) + FIELD_PAD - x0) / FIELD_CELL), nz = Math.ceil((Math.max(...zs) + FIELD_PAD - z0) / FIELD_CELL);
+  const D = new Float32Array(nx * nz), P = new Float32Array(nx * nz), IN = new Uint8Array(nx * nz);
+  for (let j = 0; j < nz; j++) {
+    const z = z0 + (j + 0.5) * FIELD_CELL, cross = [];
+    for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if ((a[1] <= z) !== (b[1] <= z)) cross.push(a[0] + ((z - a[1]) * (b[0] - a[0])) / (b[1] - a[1])); }
+    cross.sort((u, v) => u - v);
+    for (let i = 0; i < nx; i++) {
+      const x = x0 + (i + 0.5) * FIELD_CELL; let best = Infinity, bp = 0;
+      for (const q of pts) { const e = (q[0] - x) * (q[0] - x) + (q[1] - z) * (q[1] - z); if (e < best) { best = e; bp = q; } }
+      const k = j * nx + i; D[k] = Math.max(0, Math.sqrt(best) - bp[2]); P[k] = bp[3]; let n = 0; for (const cx of cross) if (cx < x) n++; IN[k] = n & 1;
+    }
+  }
+  return { x0, z0, nx, nz, D, P, IN };
+}
+function fieldAt(x, z) {
+  const f = FIELD; if (!f) return FAR_FIELD; const i = Math.floor((x - f.x0) / FIELD_CELL), j = Math.floor((z - f.z0) / FIELD_CELL);
+  if (i < 0 || j < 0 || i >= f.nx || j >= f.nz) return FAR_FIELD; const k = j * f.nx + i; FIELD_AT.d = f.D[k]; FIELD_AT.inside = f.IN[k] === 1; FIELD_AT.p = f.P[k]; return FIELD_AT; // (one object, filled again each call: read it before the next)
+}
+// a track's plateaus (Canyon): big flat-topped mesas standing out in the sand, well back from the road and clear of
+// every camera's view of its stretch
+function mesas() {
+  if (!THEME().mesas) return [];
+  const out = [], rng = new RNG(911);
+  for (let n = 0; n < 60 && out.length < 9; n++) {
+    const f = FIELD, x = f.x0 + rng.next() * f.nx * FIELD_CELL, z = f.z0 + rng.next() * f.nz * FIELD_CELL, g = fieldAt(x, z), w = 3 + rng.next() * 5;
+    if (g.d < 14 + w || g.inside) continue;
+    if (out.some((m) => Math.hypot(m.pt[0] - x, m.pt[2] - z) < m.w + w + 2)) continue;
+    if (CAM_VIEWS.some(([a, b]) => segDist([x, 0, z], a, b) < w + 1)) continue;
+    out.push({ pt: [x, 0, z], w, d: 2 + rng.next() * 3, hgt: 2.5 + rng.next() * 3.5, h: rng.next() * Math.PI });
   }
   return out;
 }
@@ -153,10 +195,36 @@ export { wp };
 // One column of a tower on the skyline: its wall, lit window by window. The skyline is in two layers, the far one
 // hazed (a tone lighter, its windows dim) behind the near one.
 const tower = (scr, x, top, h, lit, col = K) => { for (let y = Math.max(0, top - h); y < top; y++) scr.px[y * SW + x] = lit && (y % 3 === 1) && ((x + y) % 2 === 0) ? (col === K || col === S ? ((x * 7 + y) % 5 ? W : H) : H) : col; };
+// a low sun on the horizon at bearing sunA, banded, its glow round it (one column, at bearing a)
+const SUN_A = Math.atan2(SUN[2], SUN[0]); // (the bearing the light comes from: the shadows fall away from it)
+const wrapA = (d) => Math.atan2(Math.sin(d), Math.cos(d));
+function lowSun(scr, x, a, top, F, sunA, r = 0.16) {
+  const d = wrapA(a - sunA);
+  if (Math.abs(d) < r * 2.2) { const gh = Math.round(F * Math.sqrt(r * r * 4.84 - d * d) * 0.8); for (let y = Math.max(0, top - gh); y < top; y++) if ((x + y) % 2 === 0 || top - y < gh * 0.5) scr.px[y * SW + x] = W; }
+  if (Math.abs(d) < r) { const hh = Math.round(F * Math.sqrt(r * r - d * d) * 0.9); for (let y = Math.max(0, top - hh); y < top; y++) scr.px[y * SW + x] = (top - y) % 4 === 1 ? E : (top - y) % 4 === 2 ? H : W; }
+}
+// The ground (THEMES ground()): g, the field at the spot (fieldAt: d from the road's edge, inside the loop, the
+// nearest progress); gx, gz the spot; x, y the pixel; k how far off; sec the clock; ray() the pixel's bearing.
+const grass = (g, gx, gz, x, y, k) => { const tile = (Math.floor(gx / 2) + Math.floor(gz / 2)) & 1; return k < 30 ? (tile ? M : E) : k < 44 ? (tile && (x + y) % 2 === 0 ? M : E) : k > 58 && (x + y * 2) % 4 === 0 ? H : E; };
 const THEMES = {
-  paradise: { ridge: 0.6, ridgeCol: S, plant: 'palm', sign: 'PARADISE', sky: [H, W],
-    horizon(scr, x, a, top) { // (the resort: towers crowned with three points, a dome or two; more of them behind, in the haze)
-      if (a < -0.3 || a > 2.4) return;
+  // Paradise at sunrise: the resort on its island, lawns in the infield; outside the road a white beach, the coral
+  // shallows (light, the coral in dark patches), a quick drop and the dark sea, waves rolling in now and then, the
+  // sun coming up over it and its glitter across the water
+  paradise: { ridge: 0, ridgeCol: S, plant: 'palm', sign: 'PARADISE', sky: [M, E, H, W], haze: [E, M], sunA: SUN_A,
+    treeOn: (g) => g.inside || g.d < 2.7, treeReach: 1.5,
+    ground(g, gx, gz, x, y, k, sec, ray) {
+      if (g.inside) { const st = Math.floor((gx + gz) / 1.5) & 1; return g.d < 0.6 ? H : st ? E : (x + y) % 3 === 0 ? M : E; } // (the lawns, mown in stripes)
+      const d = g.d;
+      if (d < 3) return d > 2.6 ? H : (x * 3 + y) % 7 === 0 ? H : W; // (white sand, the wet edge a tone down)
+      if (d < 3.4) return Math.sin(sec * 1.6 + g.p * 0.9) > -0.2 ? W : H; // (the surf lapping the beach)
+      if (d < 6) { const coral = hash(Math.floor(gx * 1.2) * 57 + Math.floor(gz * 1.2) * 131) > 0.7; return coral ? ((x + y) % 2 ? M : E) : (x + y) % 2 ? H : E; } // (the shallows over the reef)
+      if (d < 6.8) return (x + y) % 2 ? M : S; // (the drop)
+      const glint = Math.abs(wrapA(ray() - this.sunA)) < 0.1 + 0.002 * k && (x * 5 + y * 3 + Math.floor(sec * 5)) % 4 === 0; if (glint) return y % 2 ? W : H; // (the sun's path across the water)
+      const ph = (d * 0.45 - sec * 0.3) % 2.5, crest = ph > 0 && ph < 0.1 && hash(Math.floor(g.p / 3) * 17 + Math.floor((d * 0.45 - sec * 0.3) / 2.5) * 7) > 0.45; if (crest && d < 60) return k < 40 ? H : M; // (a wave coming in, here and there)
+      return d > 14 && (x + y) % 2 ? K : S; },
+    horizon(scr, x, a, top, hz, F) { // (the sun rising over the sea; the rest of the resort across the bay: towers crowned with three points, a dome or two, more behind in the haze)
+      lowSun(scr, x, a, top, F, this.sunA, 0.14);
+      { const dd = Math.abs(wrapA(a - this.sunA)); if (dd < 1.2 || dd > 2.9) return; } // (across the bay, away from the sun)
       { const tw = Math.floor(a * 17 + 0.4), w = hash(tw + 90); if (w > 0.45) tower(scr, x, top, 14 + Math.round(hash(tw + 93) * 14), true, M); }
       const tw = Math.floor(a * 26), w = hash(tw); if (w < 0.25) return;
       const h = 8 + Math.round(hash(tw + 3) * 16), xi = Math.floor(a * 26 * 6) % 6; tower(scr, x, top, h, true, xi === 5 ? K : S); // (each tower's far side in shade)
@@ -169,18 +237,55 @@ const THEMES = {
       if (Math.abs(d) < r) { const hh = Math.round(F * Math.sqrt(r * r - d * d) * 0.9); for (let y = Math.max(0, top - hh); y < top; y++) scr.px[y * SW + x] = (top - y) % 4 === 1 ? E : (top - y) % 4 === 2 ? H : W; }
       { const m = Math.floor(a * 3 + 0.5), mh = hash(m + 70) > 0.4 ? 7 + Math.round(hash(m + 9) * 6) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = M; } // (the far mesas, hazed)
       const m = Math.floor(a * 5), mh = hash(m + 40) > 0.55 ? 4 + Math.round(hash(m) * 5) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = top - y === mh ? K : S; } },
-  neon: { ridge: 0, ridgeCol: S, plant: 'block', sign: 'NEON', sky: [M, E, H],
+  // Neon by night: black streets everywhere, lit at the corners, the city all round, towers lit window by window, and
+  // its set pieces glowing over it (a wheel turning, a spire with its beacon, the searchlights, a sign on a tower)
+  neon: { ridge: 0, ridgeCol: K, plant: 'block', sign: 'NEON', sky: [K, K, S, M], haze: [S, K], night: true,
+    ground(g, gx, gz, x, y, k) {
+      if (g.d < 0.7) return K;
+      const u = ((gx % 5) + 5) % 5, v = ((gz % 5) + 5) % 5, street = u < 1.6 || v < 1.6;
+      if (street) { if ((Math.abs(u - 0.8) < 0.07 && v > 1.6 && Math.floor(gz * 1.4) % 2) || (Math.abs(v - 0.8) < 0.07 && u > 1.6 && Math.floor(gx * 1.4) % 2)) return k < 36 ? M : K; return K; } // (the road, its centre line dashed)
+      const cu = Math.min(Math.abs(u - 1.6), Math.abs(u - 5)), cv = Math.min(Math.abs(v - 1.6), Math.abs(v - 5)), lamp = Math.hypot(cu, cv);
+      if (lamp < 0.5) return (x + y) % 2 ? E : M; if (lamp < 1.1 && (x + y) % 2 === 0) return M; // (a pool of lamplight at each corner)
+      return (u < 1.8 || v < 1.8) && k < 40 ? M : S; }, // (the kerb, the pavement)
     horizon(scr, x, a, top) { // (towers all round, lit, a sign on some; a second rank of them behind)
-      { const tw = Math.floor(a * 19 + 0.3), w = hash(tw + 51); if (w > 0.3) tower(scr, x, top, 22 + Math.round(hash(tw + 57) * 22), true, S); }
-      const tw = Math.floor(a * 30), w = hash(tw + 7), h = 10 + Math.round(hash(tw + 11) * 26); if (w < 0.15) return; tower(scr, x, top, h, true);
-      if (w > 0.8) for (let y = top - h + 2; y < top - h + 5; y++) if (y >= 0) scr.px[y * SW + x] = (x + y) % 2 ? W : H; } },
-  lakeside: { ridge: 1.1, ridgeCol: S, plant: 'pine', sign: 'LAKESIDE', lake: true, sky: [H, W],
-    horizon(scr, x, a, top) { const j = Math.floor(a * 60), hh = 2 + ((j * 7) % 5); for (let y = Math.max(0, top - hh); y < top; y++) if (Math.abs((x % 4) - 2) * 2 <= top - y + 1) scr.px[y * SW + x] = x % 4 < 2 ? K : S; } }, // (pines along the ridge, one side of each in the light)
-  canyon: { ridge: 2.4, ridgeCol: S, plant: 'rock', sign: 'CANYON', sky: [H, W],
-    horizon(scr, x, a, top) { // (red rock: banded mesas over the canyon rim, paler ones far off)
+      { const tw = Math.floor(a * 19 + 0.3), w = hash(tw + 51); if (w > 0.2) tower(scr, x, top, 22 + Math.round(hash(tw + 57) * 22), true, S); }
+      const tw = Math.floor(a * 30), w = hash(tw + 7), h = 10 + Math.round(hash(tw + 11) * 26); if (w < 0.1) return; tower(scr, x, top, h, true);
+      if (w > 0.8) for (let y = top - h + 2; y < top - h + 5; y++) if (y >= 0) scr.px[y * SW + x] = (x + y) % 2 ? W : H; },
+    pieces: (scr, c, hz, F, sec, at) => neonPieces(scr, c, hz, F, sec, at) },
+  // Lakeside: a dark lake in the infield, mown grass by the road and the forest floor beyond, under tall dark pines
+  lakeside: { ridge: 1.3, ridgeCol: K, plant: 'pine', sign: 'LAKESIDE', lake: true, sky: [E, H, W], haze: [M, S],
+    treeStep: 1.1, treeSkip: 0.2, treeReach: 10, treeTall: 1.9,
+    ground(g, gx, gz, x, y, k) {
+      if (g.d < 2.4) return grass(g, gx, gz, x, y, k);
+      const n = hash(Math.floor(gx * 2) * 31 + Math.floor(gz * 2) * 17); return n > 0.8 ? M : n < 0.12 ? K : (x + y) % 3 === 0 && k < 30 ? M : S; }, // (needles and shade under the pines)
+    horizon(scr, x, a, top) { const j = Math.floor(a * 50), hh = 5 + ((j * 7) % 7); for (let y = Math.max(0, top - hh); y < top; y++) if (Math.abs((x % 5) - 2) * 3 <= top - y + 1) scr.px[y * SW + x] = x % 5 < 2 ? S : K; } }, // (tall pines along the ridge, dark, one side of each in the light)
+  // Canyon at sunset: pale sand all round, rippled, cactus and boulders, plateaus standing out in it, the sun going
+  // down behind the banded mesas
+  canyon: { ridge: 2.4, ridgeCol: S, plant: 'desert', sign: 'CANYON', sky: [E, H, W], haze: [W, H], mesas: true, sunA: SUN_A,
+    ground(g, gx, gz, x, y, k) {
+      if (g.d < 0.8) return W; // (the run-off, packed hard)
+      const s2 = Math.sin(gx * 1.3 + Math.sin(gz * 0.35) * 2.2); if (k < 34 && s2 > 0.94) return W; if (k < 22 && s2 < -0.985) return E; // (ripples in the sand, a thin shadow behind each)
+      const q = k < 8 ? 10 : 4, n = hash(Math.floor(gx * q) * 7 + Math.floor(gz * q) * 131); if (k < 30 && n > 0.992) return M; // (a pebble)
+      return n > 0.86 ? W : H; }, // (the sand, speckled where it lies; finer close to)
+    horizon(scr, x, a, top, hz, F) { // (red rock: banded mesas over the canyon rim, paler ones far off; the sun going down behind)
+      lowSun(scr, x, a, top - 6, F, this.sunA, 0.18);
       { const m = Math.floor(a * 5 + 0.5), mh = hash(m + 25) > 0.35 ? 12 + Math.round(hash(m + 21) * 9) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = (y % 6 === 0) ? S : M; }
       const m = Math.floor(a * 8), mh = hash(m + 5) > 0.4 ? 6 + Math.round(hash(m + 1) * 10) : 0; for (let y = Math.max(0, top - mh); y < top; y++) scr.px[y * SW + x] = (y % 5 === 0) ? K : (y % 5 === 2 && (x + y) % 2) ? M : S; } },
 };
+// Neon's set pieces over the skyline, each at its bearing: the big wheel turning, its rim lit bulb by bulb; a spire with
+// its beacon blinking; two searchlights swinging up into the night; a lit sign on a tower, its letters chasing.
+function neonPieces(scr, c, hz, F, sec, at) {
+  const onSky = (a, rise) => { const v = toView(c, [at[0] + Math.cos(a) * 1000, at[1] + rise * 1000, at[2] + Math.sin(a) * 1000]); return v[2] > 1 ? project(c, v) : null; };
+  const put = (x, y, col) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && x < SW && y >= 0 && y < hz) scr.px[y * SW + x] = col; };
+  { const p = onSky(1.0, 0.06); if (p) { const R = Math.max(4, F * 0.07), cx = p[0], cy = p[1]; // (the wheel)
+    for (let i = 0; i < 8; i++) { const t2 = (i / 8) * Math.PI * 2 + sec * 0.25; for (let r = 1; r < R; r += 1) put(cx + Math.cos(t2) * r, cy + Math.sin(t2) * r, M); }
+    for (let i = 0; i < 48; i++) { const t2 = (i / 48) * Math.PI * 2 + sec * 0.25; put(cx + Math.cos(t2) * R, cy + Math.sin(t2) * R, (i + Math.floor(sec * 6)) % 4 ? H : W); }
+    for (let y = 0; y < R + 3; y++) { put(cx - y * 0.35, cy + y, S); put(cx + y * 0.35, cy + y, S); } put(cx, cy, W); } }
+  for (const sa of [2.7, -1.3]) { const p = onSky(sa, 0.015); if (p) { const h = Math.max(10, F * 0.13); for (let y = 0; y < h; y++) { const w2 = Math.max(0, Math.round((1 - y / h) * 3)); for (let dx = -w2; dx <= w2; dx++) put(p[0] + dx, p[1] - y, y % 4 === 0 ? M : S); } if (Math.sin(sec * 4) > 0) { put(p[0], p[1] - h - 1, W); put(p[0] - 1, p[1] - h - 1, H); put(p[0] + 1, p[1] - h - 1, H); put(p[0], p[1] - h - 2, H); } } } // (the spire)
+  for (const [a, ph] of [[4.1, 0], [4.5, 2]]) { const p = onSky(a, 0); if (!p) continue; const sw = Math.sin(sec * 0.5 + ph) * 0.6, len = F * 0.5; // (the searchlights)
+    for (let r = 0; r < len; r++) { const w2 = 1 + r * 0.06, x0 = p[0] + Math.sin(sw) * r, y0 = p[1] - Math.cos(sw) * r; for (let dx = -w2; dx <= w2; dx++) if ((Math.round(x0 + dx) + Math.round(y0)) % (r < len * 0.5 ? 2 : 3) === 0) put(x0 + dx, y0, r < len * 0.3 ? H : E); } }
+  for (const sa of [5.6, 3.6, 0.2]) { const p = onSky(sa, 0.05); if (p) { const w2 = Math.max(8, F * 0.12), h = Math.max(3, w2 * 0.3); for (let y = 0; y < h; y++) for (let dx = 0; dx < w2; dx++) { const on = (Math.floor(dx / 2) + Math.floor(sec * 5)) % 5; put(p[0] - w2 / 2 + dx, p[1] - y, y === 0 || y === Math.ceil(h) - 1 ? W : on ? (y % 2 ? H : W) : M); } } } // (the sign, its letters chasing)
+}
 const THEME = () => THEMES[TR.TRACK.id] || THEMES.paradise;
 // the lake, for a track that has one: the widest open stretch of the infield, as [x, z, radius] on the ground
 let LAKE = null;
@@ -196,7 +301,7 @@ function lakeOf() {
 // horizon
 function backdrop(scr, c, sec) {
   const { F, cx, cy, at } = c, far = [at[0] + c.f[0] * 1000, at[1], at[2] + c.f[2] * 1000], hz = project(c, toView(c, far))[1];
-  const th = THEME(), sky = th.sky || [H, W], hzr = Math.max(8, hz);
+  const th = THEME(), sky = th.sky || [H, W], hzr = Math.max(8, hz), haze = th.haze || [H, E], ground = th.ground;
   for (let y = 0; y < SH; y++) {
     const row = y * SW;
     // the sky: deepest overhead, paling to the horizon, each tone dithered into the next
@@ -204,15 +309,17 @@ function backdrop(scr, c, sec) {
     for (let x = 0; x < SW; x++) {
       const dx = (x + 0.5 - cx) / F, dy = -(y + 0.5 - cy) / F;
       const d1 = c.f[1] + c.r[1] * dx + c.u[1] * dy;
-      if (d1 >= -1e-4) { scr.px[row + x] = sk > 0.75 || (sk > 0.5 && (x + y) % 2 === 0) || (sk > 0.3 && x % 2 === 0 && y % 2 === 0) ? sky[si + 1] : sky[si]; continue; }
-      const k = -at[1] / d1; if (k > FAR) { scr.px[row + x] = k > FAR * 2.5 || (x + y) % 2 === 0 ? H : E; continue; } // (far off, the ground pales into the haze)
+      if (d1 >= -1e-4) { // (a night sky: stars, a few of them twinkling)
+        if (th.night && y < hz - 8 && hash(x * 31 + y * 173) > 0.982) { scr.px[row + x] = hash(x + y * 7 + Math.floor(sec * 1.5)) > 0.2 ? W : H; continue; }
+        scr.px[row + x] = sk > 0.75 || (sk > 0.5 && (x + y) % 2 === 0) || (sk > 0.3 && x % 2 === 0 && y % 2 === 0) ? sky[si + 1] : sky[si]; continue; }
+      const k = -at[1] / d1; if (k > FAR) { scr.px[row + x] = k > FAR * 2.5 || (x + y) % 2 === 0 ? haze[0] : haze[1]; continue; } // (far off, the ground pales into the haze)
       const gx = at[0] + k * (c.f[0] + c.r[0] * dx + c.u[0] * dy), gz = at[2] + k * (c.f[2] + c.r[2] * dx + c.u[2] * dy);
-      if (LAKE) { const ld = Math.hypot(gx - LAKE[0], gz - LAKE[1]) - LAKE[2]; if (ld < 0) { // (the lake: deep in the middle, shallows at the shore, glints moving on it)
-        scr.px[row + x] = y % 4 === 0 && (x + Math.floor(gx * 3 + sec * 2)) % 6 === 0 ? W : y % 4 === 2 && (x + Math.floor(gx * 2 - sec)) % 7 === 0 ? H : ld > -0.5 ? E : ld > -1.6 ? M : (x + y) % 3 ? S : M; continue; }
-        if (ld < 0.35) { scr.px[row + x] = H; continue; } } // (its beach)
-      const tile = (Math.floor(gx / 2) + Math.floor(gz / 2)) & 1;
-      // the grass, mown in squares (a world-anchored check); further off the check fades out, then the haze comes in
-      scr.px[row + x] = k < 30 ? (tile ? M : E) : k < 44 ? (tile && (x + y) % 2 === 0 ? M : E) : k > 58 && (x + y * 2) % 4 === 0 ? H : E;
+      if (LAKE) { const ld = Math.hypot(gx - LAKE[0], gz - LAKE[1]) - LAKE[2]; if (ld < 0) { // (the lake: dark water, deepest in the middle, the shallows at the shore, glints moving on it)
+        scr.px[row + x] = y % 4 === 0 && (x + Math.floor(gx * 3 + sec * 2)) % 9 === 0 ? H : y % 4 === 2 && (x + Math.floor(gx * 2 - sec)) % 11 === 0 ? E : ld > -0.4 ? M : ld > -1.4 ? S : (x + y) % 4 ? K : S; continue; }
+        if (ld < 0.35) { scr.px[row + x] = E; continue; } } // (its shore)
+      // the ground, in the track's own look (THEMES ground()); else grass, mown in squares (a world-anchored check),
+      // further off the check fading out, then the haze coming in
+      scr.px[row + x] = ground ? ground.call(th, fieldAt(gx, gz), gx, gz, x, y, k, sec, () => Math.atan2(c.f[2] + c.r[2] * dx + c.u[2] * dy, c.f[0] + c.r[0] * dx + c.u[0] * dy)) : grass(null, gx, gz, x, y, k);
     }
   }
   // the horizon, by compass bearing, in the track's own look (THEMES): a far ridge in the haze, the near one over it
@@ -224,8 +331,9 @@ function backdrop(scr, c, sec) {
     for (let y = Math.max(0, top); y < Math.min(SH, Math.round(hz)); y++) scr.px[y * SW + x] = th.ridgeCol;
     th.horizon(scr, x, a, top, hz, F, sec);
   }
-  // a cloud or two drifting: white on top, a tone down underneath
-  for (let i = 0; i < 3; i++) { const bx = ((i * 70 + sec * 2) % 220) - 30, by = 8 + i * 9; if (by < hz - 10) { for (const [ox, oy, rx] of [[0, 1, 9], [8, -1, 6], [-8, 2, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, sky[0] === H ? E : H); for (const [ox, oy, rx] of [[0, 0, 9], [8, -2, 6], [-8, 1, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, W); } }
+  if (th.pieces) th.pieces(scr, c, hz, F, sec, at); // (the set pieces over the skyline)
+  // a cloud or two drifting: white on top, a tone down underneath (none by night)
+  if (!th.night) for (let i = 0; i < 3; i++) { const bx = ((i * 70 + sec * 2) % 220) - 30, by = 8 + i * 9; if (by < hz - 10) { for (const [ox, oy, rx] of [[0, 1, 9], [8, -1, 6], [-8, 2, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, sky[0] === H ? E : H); for (const [ox, oy, rx] of [[0, 0, 9], [8, -2, 6], [-8, 1, 5]]) scr.ellipse(Math.round(bx + ox), by + oy, rx, 2, W); } }
 }
 
 // where a billboard stands: off the edge of the road on its side
@@ -364,6 +472,13 @@ function scenery(pp, scr, c, sec, hype, flag) {
     const v = toView(c, tr.pt); if (v[2] < 0.3 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 2) continue;
     pp.add(v[2], () => drawPlant(scr, c, plant, tr, v[2]));
   }
+  // the plateaus out in the sand: sheer banded sides, the sunny ones lighter, flat tops
+  for (const m of MESAS) {
+    const v = toView(c, m.pt); if (v[2] < 0.5 || v[2] > FAR * 1.5 || Math.abs(v[0]) > v[2] * 1.4 + m.w * 2) continue;
+    pp.add(v[2] + m.w, () => { const f = [Math.cos(m.h), 0, -Math.sin(m.h)], r2 = [Math.sin(m.h), 0, Math.cos(m.h)], o = [m.pt[0] - f[0] * m.w / 2 - r2[0] * m.d / 2, 0, m.pt[2] - f[2] * m.w / 2 - r2[2] * m.d / 2];
+      const band = (x, y) => (y % 5 === 0 ? S : y % 5 === 3 && (x + y) % 2 ? E : M), dark = (x, y) => (y % 5 === 0 ? K : S);
+      box(scr, c, o, f, r2, m.w, m.d, 0, m.hgt, { top: H, side: band, end: band, dark }); });
+  }
   // the gantry over the line: a post each side beyond the walls, a truss across, the camera's mast on top of it (not
   // drawn for the camera that stands on it, nor in the photo of the finish, where a post would stand on the line)
   { const [r, l] = TR.edges(0), z = seen(wp(0, 0)), mine = Math.hypot(c.at[0] - wp(0, 0)[0], c.at[2] - wp(0, 0)[2]) < 0.6 && c.at[1] > 1.2; if (z != null && !mine && !NO_GANTRY) pp.add(z - 0.1, () => {
@@ -401,9 +516,12 @@ function drawPlant(scr, c, kind, tr, z) {
     for (const [dx, dy, col] of [[-1, 0.6, S], [1, 0.6, S], [-0.7, 0.2, M], [0.7, 0.2, S], [0, -0.3, M]]) { scr.line(tx + lean, ty, tx + lean + Math.round(dx * rr * 1.6), ty + Math.round(dy * rr * 1.2), col, tw); if (tw > 1 && col === M) scr.line(tx + lean, ty - 1, tx + lean + Math.round(dx * rr * 1.6), ty - 1 + Math.round(dy * rr * 1.2), E, 1); }
     return;
   }
-  if (kind === 'pine') { // (a dark cone on a short trunk, its sunny side a tone up)
-    for (let y = 0; y <= rr * 3; y++) { const w = Math.round((y / (rr * 3)) * rr * 1.2); scr.rect(tx - w, ty - rr + y, w * 2 + 1, 1, y === rr * 3 ? K : S); if (w > 0 && y < rr * 3) scr.rect(tx - w, ty - rr + y, Math.max(1, Math.round(w * 0.7)), 1, y % 3 === 2 ? S : M); } scr.line(bx, base[1], bx, ty + rr * 2, K, 1); return;
+  if (kind === 'pine') { // (a tall dark spire of a tree on a short trunk, in tiers, its sunny side a tone up)
+    const hgt = Math.max(rr * 3, Math.round(base[1] - ty - Math.max(1, rr * 0.5)));
+    for (let y = 0; y <= hgt; y++) { const tier = (y % Math.max(3, Math.round(hgt / 4))) / Math.max(3, Math.round(hgt / 4)), w = Math.round(((y / hgt) * 0.75 + tier * 0.35) * rr * 1.1); scr.rect(tx - w, ty - rr + y, w * 2 + 1, 1, K); if (w > 0) scr.rect(tx - w, ty - rr + y, Math.max(1, Math.round(w * 0.6)), 1, tier < 0.3 ? M : S); }
+    scr.line(bx, base[1], bx, ty - rr + hgt, K, 1); return;
   }
+  if (kind === 'desert') return drawPlant(scr, c, tr.seed < 0.45 ? 'cactus' : 'rock', tr, z); // (cactus and boulders in the sand)
   if (kind === 'cactus') { // (a saguaro: a column and two arms, ribbed, lit down one side)
     const t = Math.max(1, Math.round(rr / 2)), arm = (x0, y0, x1, y1) => { scr.line(x0, y0, x1, y1, S, t); if (t > 1) scr.line(x0 - Math.floor((t - 1) / 2), y0 - Math.floor((t - 1) / 2), x1 - Math.floor((t - 1) / 2), y1 - Math.floor((t - 1) / 2), M, 1); };
     arm(bx, base[1], tx, ty); arm(tx - rr, ty + rr * 2, tx - rr, ty + rr); arm(tx - rr, ty + rr * 2, tx, ty + rr * 2); arm(tx + rr, ty + rr * 3, tx + rr, ty + rr * 2); arm(tx + rr, ty + rr * 3, tx, ty + rr * 3); return;
