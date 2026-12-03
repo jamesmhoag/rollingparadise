@@ -386,3 +386,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   furled down the pole while the race runs and waved big through a caution. Beast Racing's stride by speed and the
   going seen (VR-1, VR-3) were already there: cadence rising with speed, the spent stride shortening, wet going throwing
   up more dirt and muddying the silks.
+  And at the gate: the starter up on his stand off the inside, the flag held up until the field is away, and an assistant
+  starter at each end of the gate watching down the stalls; gone once the gate is drawn off.

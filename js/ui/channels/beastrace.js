@@ -94,10 +94,25 @@ function world(scr, c, sec, o = {}) {
     }); }
   if (o.gate) { const n = Math.max(8, o.stalls || 12), tow = typeof o.gate === 'number' ? o.gate : 0, d = depth(wp(-0.7, CO.MID + tow)); // (tow: paths it has been drawn off to the outside, once the field is away)
     if (d > 0) pp.add(d - 0.3, () => { for (let k = 0; k <= n; k++) { const a = wp(-0.75, 0.5 + tow + (k * CO.PATHS) / n), b2 = wp(0.35, 0.5 + tow + (k * CO.PATHS) / n); line3(scr, c, a, [a[0], 1.5, a[2]], K); line3(scr, c, [a[0], 1.5, a[2]], [b2[0], 1.5, b2[2]], S); line3(scr, c, b2, [b2[0], 1.5, b2[2]], K); }
-      const l = wp(0.35, 0.5 + tow), r = wp(0.35, CO.PATHS + 0.5 + tow); poly(scr, c, [[l[0], 1.5, l[2]], [r[0], 1.5, r[2]], [r[0], 1.9, r[2]], [l[0], 1.9, l[2]]], K); }); }
+      const l = wp(0.35, 0.5 + tow), r = wp(0.35, CO.PATHS + 0.5 + tow); poly(scr, c, [[l[0], 1.5, l[2]], [r[0], 1.5, r[2]], [r[0], 1.9, r[2]], [l[0], 1.9, l[2]]], K); });
+    // (VR-4, EX-4 the start's people: the starter up on his stand off the inside of the gate, the flag held up until the
+    // field is away; an assistant starter at each end of the gate, watching down the stalls, stepping back once it opens)
+    if (!tow) { const st = wp(-2.2, -1.6), ds = depth(st); if (ds > 0) pp.add(ds, () => { const b0 = [st[0], 0, st[2]], H0 = 0.55; for (const [dx, dz, col] of [[0, -0.35, S], [0.35, 0, M]]) poly(scr, c, [[b0[0] - 0.35 + dx, 0, b0[2] + dz], [b0[0] + dx + (dx ? 0 : 0.35), 0, b0[2] + dz + (dx ? 0.35 : 0)], [b0[0] + dx + (dx ? 0 : 0.35), H0, b0[2] + dz + (dx ? 0.35 : 0)], [b0[0] - 0.35 + dx, H0, b0[2] + dz]], col); poly(scr, c, [[b0[0] - 0.45, H0, b0[2] - 0.45], [b0[0] + 0.45, H0, b0[2] - 0.45], [b0[0] + 0.45, H0, b0[2] + 0.45], [b0[0] - 0.45, H0, b0[2] + 0.45]], W); person(scr, c, [b0[0], H0, b0[2]], true, sec); });
+      for (const lat of [0.1, CO.PATHS + 0.9]) { const q = wp(0.8, lat), dq = depth(q); if (dq > 0) pp.add(dq - 0.1, () => person(scr, c, q, false, sec)); } }
+  }
   return { pp, depth };
 }
 
+// a little official seen from the infield cameras: legs, body in a dark coat, a pale head; flag: the arm up with it
+function person(scr, c, at, flag, sec) {
+  // (flat, turned to face the camera: across its right, so it reads as a body from any of the infield cameras)
+  const [x, y, z] = at, rl = Math.hypot(c.r[0], c.r[2]) || 1, rx = c.r[0] / rl, rz = c.r[2] / rl, P = (a, h) => [x + rx * a, y + h, z + rz * a];
+  poly(scr, c, [P(-0.17, 0), P(0.17, 0), P(0.14, 0.85), P(-0.14, 0.85)], K); // (the legs, dark trousers)
+  poly(scr, c, [P(-0.21, 0.82), P(0.21, 0.82), P(0.19, 1.42), P(-0.19, 1.42)], S); // (the coat, dark)
+  const hd = onScreen(c, P(0, 1.56)); if (hd) { const r = Math.max(1, Math.round((c.F * 0.12) / hd[2])); scr.disc(Math.round(hd[0]), Math.round(hd[1]), r, W); }
+  if (flag) { const top = P(0.25, 2.1), tp = onScreen(c, top); line3(scr, c, P(0.18, 1.35), top, K); if (tp) { const s = Math.max(1, Math.round((c.F * 0.2) / tp[2])), sw = Math.round(Math.sin(sec * 6) * 0.6); scr.rect(Math.round(tp[0]) + sw, Math.round(tp[1]), s * 2, s, W); } }
+  else { line3(scr, c, P(0.19, 1.38), P(0.3, 0.92), S); line3(scr, c, P(-0.19, 1.38), P(-0.3, 0.92), S); }
+}
 // ---------- the runners ----------
 // who: { runners: [{ name, kind, num, silks, jockey: { name, animal }, … }] in post order, day }
 const headTone = (animal) => [W, H, E, H, M, H, W, E, H, S, E, S][Math.max(0, ANIMALS.indexOf(animal))];
