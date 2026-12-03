@@ -58,8 +58,11 @@ const mk = (o) => ({ ...BASE, ...o });
 const mixN = (a, b, t) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * t) : a + (b - a) * t);
 export const mix = (a, b, t) => { const o = {}; for (const k of Object.keys(BASE)) o[k] = mixN(a[k], b[k], t); return o; };
 const ease = (t) => t * t * (3 - 2 * t);
-// keyed poses [[when, pose] …] at u
-const keyed = (K, u) => { if (u <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (u <= K[i][0]) return mix(K[i - 1][1], K[i][1], ease((u - K[i - 1][0]) / (K[i][0] - K[i - 1][0]))); return K[K.length - 1][1]; };
+// keyed poses [[when, pose, thru?] …] at u. A key marked thru is passed through at speed rather than stopped at: the
+// stretch into it does not slow at its end, the one out of it does not start slow (a jump shot's rise from the dip to
+// the release is one push, as the reference has it; easing into every key makes it hitch at each one)
+const inOut = (t, from, to) => (from && to ? t : from ? 1 - (1 - t) * (1 - t) * (1 + t) : to ? t * t * (2 - t) : ease(t));
+const keyed = (K, u) => { if (u <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (u <= K[i][0]) return mix(K[i - 1][1], K[i][1], inOut((u - K[i - 1][0]) / (K[i][0] - K[i - 1][0]), !!K[i - 1][2], !!K[i][2])); return K[K.length - 1][1]; };
 const flip = (p) => ({ ...p, hip: [p.hip[0], p.hip[1], -p.hip[2]], bend: -p.bend, twist: -p.twist, turn: -p.turn, look: -p.look, fL: p.fR, fR: p.fL, hL: p.hR, hR: p.hL, eL: p.eR, eR: p.eL });
 
 // pose → the skeleton ui/athlete.js draws (the body's own space: x the way it is heading, y up, z to its right)
@@ -123,7 +126,9 @@ const J3 = mk({ ...J0, hip: [0, 0.975, 0], lean: 0.03, hR: [0.3, 0.6, -0.1], eR:
 const J4 = mk({ ...J3, hR: [0.5, 0.84, -0.06], hL: [0.3, 0.5, -0.45], fL: [-0.04, 0.02, 0.07], fR: [0.05, 0.02, 0.07] });
 const J5 = mk({ ...J4, hR: [0.56, 0.78, -0.06], hL: [0.28, 0.38, -0.38], fL: [0.02, 0.02, 0.07], fR: [0.1, 0.02, 0.07] });
 const J6 = mk({ ...J0, hip: [0, 0.88, 0], lean: 0.12, hR: [0.5, 0.5, -0.04], eR: [0.6, -0.6, 0.4], hL: [0.26, 0.02, -0.2] });
-const SHOT = [[0, J0], [0.14, J1], [0.24, J2], [0.3, J3], [0.36, J4], [0.48, J5], [0.66, J6], [0.9, READY]];
+// (the reference: the follow-through is held, the wrist snapped down, until the feet are back on the floor (the jump
+// lands at about 0.64 of the clip), and only then do the arms come down as the knees take the landing)
+const SHOT = [[0, J0], [0.14, J1], [0.24, J2, 1], [0.3, J3, 1], [0.36, J4, 1], [0.46, J5], [0.62, J5], [0.72, J6], [0.9, READY]];
 // the layup: the gather off the last dribble, the plant, the knee driven up and the ball laid up off one hand
 const L0 = mk({ hip: [0, 0.86, 0], lean: 0.24, fL: [0.34, 0, 0.03], fR: [-0.3, 0.14, 0.03], hR: [0.2, -0.4, 0], hL: [0.32, -0.36, -0.4], eR: [-0.8, -0.2, 0.5] });
 const L1 = mk({ hip: [0, 0.975, 0], lean: 0.1, twist: -0.15, fL: [-0.1, 0.02, 0.03], fR: [0.3, 0.4, 0.02], hR: [0.36, 0.3, -0.1], eR: [0.7, -0.6, 0.3], hL: [0.42, 0.2, -0.4], eL: [0.2, -0.7, 0.7] });
@@ -163,9 +168,9 @@ const DUNKS = {
 const STOP = mk({ hip: [-0.14, 0.84, 0], lean: -0.04, fL: [0.26, 0, 0.11], fR: [0.36, 0, 0.11], hR: [0.3, -0.45, -0.12], hL: [0.32, -0.45, -0.42], eR: [-0.5, -0.5, 0.6], eL: [-0.3, -0.5, 0.8], kn: 0.2 });
 const fadeOf = (P, back) => mk({ ...P, hip: [P.hip[0] - back, P.hip[1], P.hip[2]], lean: P.lean - back * 1.1 });
 const SHOTS = {
-  pull: [[0, STOP], [0.12, STOP], [0.2, J1], [0.26, J2], [0.31, J3], [0.36, J4], [0.48, J5], [0.66, J6], [0.9, READY]],
-  fade: [[0, J0], [0.14, J1], [0.24, J2], [0.3, fadeOf(J3, 0.16)], [0.36, fadeOf(J4, 0.22)], [0.48, fadeOf(J5, 0.26)], [0.66, fadeOf(J6, 0.32)], [0.9, READY]],
-  turn: [[0, mk({ ...TRIPLE, turn: Math.PI })], [0.1, mk({ ...TRIPLE, turn: Math.PI })], [0.2, mk({ ...J1, turn: 0 })], [0.27, J2], [0.31, fadeOf(J3, 0.14)], [0.37, fadeOf(J4, 0.2)], [0.48, fadeOf(J5, 0.24)], [0.66, fadeOf(J6, 0.28)], [0.9, READY]],
+  pull: [[0, STOP], [0.12, STOP], [0.2, J1], [0.26, J2, 1], [0.31, J3, 1], [0.36, J4, 1], [0.46, J5], [0.62, J5], [0.72, J6], [0.9, READY]],
+  fade: [[0, J0], [0.14, J1], [0.24, J2, 1], [0.3, fadeOf(J3, 0.16), 1], [0.36, fadeOf(J4, 0.22), 1], [0.46, fadeOf(J5, 0.26)], [0.62, fadeOf(J5, 0.28)], [0.72, fadeOf(J6, 0.32)], [0.9, READY]],
+  turn: [[0, mk({ ...TRIPLE, turn: Math.PI })], [0.1, mk({ ...TRIPLE, turn: Math.PI })], [0.2, mk({ ...J1, turn: 0 })], [0.27, J2, 1], [0.31, fadeOf(J3, 0.14), 1], [0.37, fadeOf(J4, 0.2), 1], [0.46, fadeOf(J5, 0.24)], [0.62, fadeOf(J5, 0.26)], [0.72, fadeOf(J6, 0.28)], [0.9, READY]],
   hook: [[0, mk({ ...TRIPLE, turn: 1.25 })], [0.14, mk({ ...J1, turn: 1.25, hR: [0.1, -0.2, 0.9], eR: [0, -1, 0.2], hL: [0.5, 0.25, -0.6] })], [0.26, mk({ ...J3, turn: 1.25, lean: -0.1, bend: -0.25, hR: [0.08, 0.7, 0.62], eR: [0, 0, 1], hL: [0.55, 0.3, -0.7] })],
     [0.36, mk({ ...J4, turn: 1.25, lean: -0.1, bend: -0.3, hR: [0.02, 1, 0.1], eR: [0, 0.3, 1], hL: [0.55, 0.25, -0.7] })], [0.5, mk({ ...J5, turn: 1.25, bend: -0.2, hR: [-0.05, 0.92, -0.2], hL: [0.5, 0.1, -0.6] })], [0.7, mk({ ...J6, turn: 0.6 })], [0.9, READY]],
 };

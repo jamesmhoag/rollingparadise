@@ -40,16 +40,30 @@ function leg(out, root, len, a, lift, w, tone, hoof = K, fore = false) {
   stick(out, root, knee, w, tone); ball(out, root[0], root[1], root[2], w * 0.85, tone); // (the muscle at the top of the leg: shoulder, haunch)
   stick(out, knee, foot, w * 0.72, tone); if (hoof != null) ball(out, foot[0], foot[1] + 0.02, foot[2], w * 0.45, hoof);
 }
-// four legs under a body: phases as the gait has them (a walk: one at a time; a run: hind pair, then fore pair)
+// The gallop, as the reference has it (slow-motion racehorses, and the standard footfall studies): four beats a stride,
+// the non-lead hind, the lead hind, the non-lead fore, the lead fore, each hoof down for about a third of the stride and
+// swept from in front to behind while it is; then a moment with all four off the ground, the legs GATHERED under the
+// belly (the hinds swinging forward under it, the fores folded back), not stretched out. Spent, a hoof stays down longer
+// and the moment in the air all but goes. Each leg's own time: when it lands, a fraction of the stride.
+const LANDS = [0.1, 0, 0.38, 0.28]; // hind left, hind right, fore left, fore right (a left lead: the right of each pair first)
+const galloped = (t, amp, duty) => { t = ((t % 1) + 1) % 1; if (t < duty) { const k = t / duty; return [amp * cos(Math.PI * k), -sin(Math.PI * k)]; } const k = (t - duty) / (1 - duty); return [-amp * cos(Math.PI * k), 0.6 * sin(Math.PI * k)]; }; // (folded, not crumpled: the hooves stay under the belly)
+// four legs under a body: phases as the gait has them (a walk: one at a time; a run: the gallop above)
 function fourLegs(out, o, { fx, hx, top, len, z, w, tone, amble = false }) {
-  const [amp] = GAIT[o.gait] || GAIT.run, run = (o.gait === 'run' || o.gait === 'drive' || o.gait === 'tire') && !amble, ph = o.phase;
-  const offs = run ? [0, 0.12, 0.5, 0.62] : [0, 0.5, 0.25, 0.75]; // hind left, hind right, fore left, fore right
+  const [amp] = GAIT[o.gait] || GAIT.run, run = (o.gait === 'run' || o.gait === 'drive' || o.gait === 'tire') && !amble, ph = o.phase, duty = o.gait === 'tire' ? 0.44 : 0.32;
+  const offs = [0, 0.5, 0.25, 0.75]; // (walking: one at a time)
   [[hx, -z, false], [hx, z, false], [fx, -z, true], [fx, z, true]].forEach(([x, zz, fore], k) => {
+    if (run) { const [a, lift] = galloped(ph - LANDS[k], amp * (fore ? 0.9 : 1), duty); leg(out, [x, top, zz], len, a, lift, w, zz < 0 ? shadeOf(tone) : tone, K, fore); return; }
     const a = sin(TAU * (ph + offs[k])) * amp * (amble ? 0.55 : 1) * (fore ? 0.9 : 1), lift = amble ? Math.max(0, cos(TAU * (ph + offs[k]))) * 0.35 : cos(TAU * (ph + offs[k]));
-    leg(out, [x, top, zz], len, a, run ? lift : lift * 0.5, w, zz < 0 ? shadeOf(tone) : tone, K, fore);
+    leg(out, [x, top, zz], len, a, lift * 0.5, w, zz < 0 ? shadeOf(tone) : tone, K, fore);
   });
 }
 const bob = (o) => { const g = GAIT[o.gait] || GAIT.run; return sin(TAU * 2 * o.phase) * g[1]; };
+// a galloper's body: once a stride, lowest as the fores take the weight, highest in the moment in the air
+const RUNS = new Set(['run', 'drive', 'tire']);
+const lope = (o) => { const g = GAIT[o.gait] || GAIT.run; return RUNS.has(o.gait) ? cos(TAU * (o.phase - 0.85)) * g[1] * 1.3 : bob(o); };
+// … and its head and neck: stretched forward and low at full extension (the lead fore reaching out), back up as the legs gather
+const nod = (o) => (RUNS.has(o.gait) ? cos(TAU * (o.phase - 0.4)) * 0.035 : 0);
+const GALLOPERS = new Set(['horse', 'elk', 'bear', 'wolf', 'otter', 'hippo']); // (the bodies that run on the gallop)
 const reach = (o) => (GAIT[o.gait] || GAIT.run)[2] + (o.low ? 0.13 : 0); // (how far the neck goes out and down, driving)
 
 // A bird stood on the ground: each wing folded in along its flank (the wrist forward at the shoulder, the long
@@ -66,7 +80,7 @@ function perched(out, y, w, tone, leg, shift) {
 // each kind's body, and where its jockey sits ([x, y]: the seat)
 const BODIES = {
   horse(out, o, c) {
-    const y = 0.62 + bob(o), r = reach(o);
+    const y = 0.62 + lope(o), r = reach(o) + nod(o);
     chain(out, [-0.26, y, 0], [0.24, y + 0.02, 0], 0.17, 0.16, c, 3);
     stick(out, [0.3, y + 0.08, 0], [0.5 + r, y + 0.3 - r, 0], 0.16, c); stick(out, [0.28, y + 0.16, 0], [0.46 + r, y + 0.34 - r, 0], 0.07, K); // (the neck, the mane)
     ball(out, 0.52 + r, y + 0.32 - r, 0, 0.09, c); ball(out, 0.63 + r, y + 0.25 - r, 0, 0.06, c); ball(out, 0.68 + r, y + 0.22 - r, 0, 0.035, K);
@@ -76,7 +90,7 @@ const BODIES = {
     return [0.08, y + 0.2];
   },
   elk(out, o, c) {
-    const y = 0.68 + bob(o), r = reach(o) * 0.7;
+    const y = 0.68 + lope(o), r = reach(o) * 0.7 + nod(o);
     chain(out, [-0.26, y, 0], [0.22, y + 0.02, 0], 0.16, 0.15, c, 3); ball(out, -0.4, y + 0.02, 0, 0.1, W); // (the pale rump)
     stick(out, [0.28, y + 0.08, 0], [0.44 + r, y + 0.36 - r, 0], 0.13, S);
     ball(out, 0.47 + r, y + 0.4 - r, 0, 0.08, c); ball(out, 0.58 + r, y + 0.34 - r, 0, 0.05, c); ball(out, 0.62 + r, y + 0.32 - r, 0, 0.03, K);
@@ -89,7 +103,7 @@ const BODIES = {
     return [0.06, y + 0.19];
   },
   bear(out, o, c) {
-    const y = 0.56 + bob(o) * 1.6, r = reach(o);
+    const y = 0.56 + lope(o) * 1.4, r = reach(o) + nod(o) * 0.6;
     chain(out, [-0.28, y, 0], [0.2, y, 0], 0.24, 0.22, c, 3); ball(out, 0.16, y + 0.2, 0, 0.17, c); // (the hump)
     ball(out, 0.44 + r, y + 0.06 - r, 0, 0.15, c); ball(out, 0.58 + r, y - r, 0, 0.08, M); ball(out, 0.64 + r, y - r, 0, 0.035, K);
     for (const s of [-1, 1]) ball(out, 0.4 + r, y + 0.2 - r, s * 0.1, 0.045, c);
@@ -97,7 +111,7 @@ const BODIES = {
     return [0.02, y + 0.3];
   },
   wolf(out, o, c) {
-    const y = 0.5 + bob(o), r = reach(o);
+    const y = 0.5 + lope(o), r = reach(o) + nod(o);
     chain(out, [-0.26, y, 0], [0.22, y + 0.02, 0], 0.13, 0.14, c, 3);
     stick(out, [0.28, y + 0.06, 0], [0.44 + r, y + 0.16 - r, 0], 0.13, c);
     ball(out, 0.48 + r, y + 0.18 - r, 0, 0.09, c); stick(out, [0.52 + r, y + 0.16 - r, 0], [0.7 + r, y + 0.1 - r, 0], 0.06, c); ball(out, 0.71 + r, y + 0.11 - r, 0, 0.03, K);
@@ -240,7 +254,7 @@ const BODIES = {
     return [0.0, y + 0.2];
   },
   otter(out, o, c) {
-    const y = 0.32 + bob(o) * 1.2, r = reach(o) * 0.6, sw = sin(TAU * o.phase) * 0.04;
+    const y = 0.32 + lope(o) * 1.2, r = reach(o) * 0.6 + nod(o) * 0.5, sw = sin(TAU * o.phase) * 0.04;
     chain(out, [-0.3, y, 0], [0.22, y + 0.02, 0], 0.12, 0.12, c, 4); ball(out, 0.1, y - 0.04, 0, 0.09, H); // (the long low body, a pale belly)
     stick(out, [0.28, y + 0.04, 0], [0.4 + r, y + 0.1 - r, 0], 0.11, c); ball(out, 0.44 + r, y + 0.11 - r, 0, 0.09, c); ball(out, 0.54 + r, y + 0.08 - r, 0, 0.05, H); ball(out, 0.58 + r, y + 0.09 - r, 0, 0.025, K);
     for (const s of [-1, 1]) { ball(out, 0.42 + r, y + 0.19 - r, s * 0.07, 0.03, c); stick(out, [0.56 + r, y + 0.07 - r, s * 0.03], [0.6 + r, y + 0.06 - r, s * 0.12], 0.008, W); } // (the small ears, the whiskers)
@@ -249,7 +263,7 @@ const BODIES = {
     return [0.0, y + 0.15];
   },
   hippo(out, o, c) {
-    const y = 0.5 + bob(o) * 0.8, r = reach(o) * 0.4;
+    const y = 0.5 + (o.gait === 'walk' ? bob(o) : lope(o)) * 0.8, r = reach(o) * 0.4 + nod(o) * 0.4;
     chain(out, [-0.3, y, 0], [0.16, y + 0.02, 0], 0.27, 0.26, c, 3); ball(out, -0.04, y - 0.1, 0, 0.2, H); // (the barrel, the paler belly)
     ball(out, 0.4 + r, y + 0.06 - r, 0, 0.18, c); ball(out, 0.6 + r, y - 0.02 - r, 0, 0.16, c); ball(out, 0.62 + r, y - 0.1 - r, 0, 0.12, H); // (the great head and muzzle)
     for (const s of [-1, 1]) { ball(out, 0.46 + r, y + 0.2 - r, s * 0.09, 0.035, K); ball(out, 0.38 + r, y + 0.24 - r, s * 0.12, 0.035, c); ball(out, 0.74 + r, y + 0.04 - r, s * 0.05, 0.025, K); } // (eyes up top, ears, nostrils)
@@ -309,8 +323,11 @@ export function steed(kind, o = {}) {
   if (o.mud > 0.2) for (const it of out) { const y = it[0] === 'b' ? it[1][1] : Math.min(it[1][1], it[2][1]), k = it.length - 1; if (typeof it[k] === 'number' && it[k] !== K && y < 0.25 + o.mud * 0.9) it[k] = it[k] === W || it[k] === H ? E : shadeOf(it[k]); }
   const j = o.jockey;
   if (j) {
-    const pose = j.pose || 'crouch', [t0, t1, t2, sl] = silkTones(j.silks), pump = pose === 'drive' ? sin(TAU * 2 * q.phase) * 0.04 : 0;
-    const lean = pose === 'sit' ? [0.03, 0.2] : pose === 'win' ? [0.02, 0.26] : pose === 'drive' ? [0.2 + pump, 0.08] : [0.17, 0.11], hip = [sx - 0.02, sy + (pose === 'win' ? 0.1 : pose === 'sit' ? 0.02 : 0.05)], sh = [hip[0] + lean[0], hip[1] + lean[1]];
+    // (the reference: up in the irons the rider's body stays nearly level while the steed rocks under them, the knees
+    // taking most of each stride's rise and fall; driving, the hands pump forward and back once a stride, with the head)
+    const pose = j.pose || 'crouch', [t0, t1, t2, sl] = silkTones(j.silks), up = pose === 'crouch' || pose === 'drive', galloper = GALLOPERS.has(kind) && RUNS.has(q.gait);
+    const pump = pose === 'drive' ? (galloper ? cos(TAU * (q.phase - 0.4)) : sin(TAU * 2 * q.phase)) * 0.04 : 0, absorb = up && galloper ? lope(q) * 0.7 : 0;
+    const lean = pose === 'sit' ? [0.03, 0.2] : pose === 'win' ? [0.02, 0.26] : pose === 'drive' ? [0.2 + pump, 0.08] : [0.17, 0.11], hip = [sx - 0.02, sy - absorb + (pose === 'win' ? 0.1 : pose === 'sit' ? 0.02 : 0.05)], sh = [hip[0] + lean[0], hip[1] + lean[1]];
     ball(out, hip[0], hip[1], 0, 0.075, t0); ball(out, (hip[0] + sh[0]) / 2, (hip[1] + sh[1]) / 2, 0, 0.078, t1); ball(out, sh[0], sh[1], 0, 0.075, t2);
     const hd = [sh[0] + (pose === 'sit' || pose === 'win' ? 0.03 : 0.08), sh[1] + (pose === 'sit' || pose === 'win' ? 0.12 : 0.08)];
     if (j.animal && HEADS3[j.animal]) head(out, j.animal, hd[0] - 0.02, hd[1] - 0.05); else ball(out, hd[0], hd[1], 0, 0.065, j.head ?? H);
@@ -318,7 +335,8 @@ export function steed(kind, o = {}) {
     for (const s of [-1, 1]) {
       const hand = pose === 'win' && s > 0 ? [sh[0] + 0.02, sh[1] + 0.3, s * 0.1] : pose === 'sit' || pose === 'win' ? [sh[0] + 0.12, hip[1] + 0.04, s * 0.07] : [sh[0] + 0.14 + pump, sh[1] - 0.1, s * 0.06];
       stick(out, [sh[0], sh[1], s * 0.07], hand, 0.04, sl); ball(out, hand[0], hand[1], hand[2], 0.025, j.head ?? H);
-      stick(out, [hip[0], hip[1] - 0.02, s * 0.08], [hip[0] + 0.07, hip[1] - 0.1, s * 0.14], 0.045, W); stick(out, [hip[0] + 0.07, hip[1] - 0.1, s * 0.14], [hip[0] + 0.02, hip[1] - 0.2, s * 0.15], 0.045, K); // (white breeches, black boots)
+      const ft = [hip[0] + 0.02, hip[1] + absorb - 0.2, s * 0.15], kn = [hip[0] + 0.07 + absorb, (hip[1] + ft[1]) / 2, s * 0.14]; // (the feet stay in the irons: the knees fold and open)
+      stick(out, [hip[0], hip[1] - 0.02, s * 0.08], kn, 0.045, W); stick(out, kn, ft, 0.045, K); // (white breeches, black boots)
     }
     return { items: out, seat, head: hd, flier: !!K_.flier };
   }

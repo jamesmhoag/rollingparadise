@@ -20,6 +20,12 @@ export const F = {
   shake: pose('0,-19 0,-16 0,-9 1,-12 2,-9 2,-12 5,-12 1,-5 2,0 -1,-5 -1,0'),
   sit: pose('0,-15 0,-12 0,-6 1,-9 3,-12 -1,-9 1,-7 4,-6 4,0 3,-6 3,0'),
   lunge: pose('7,-9 5,-8 0,-7 8,-8 11,-7 7,-6 10,-5 2,-3 4,0 -4,-2 -6,0'),
+  // (the reference's double leg: before the shot, the level change: the hips dropped sharply, the back flat and the head
+  // up, the hands low in front; then the penetration step, the lunge)
+  levelA: pose('6,-12 4,-11 -1,-6 5,-8 8,-7 4,-7 7,-5 3,-3 4,0 -3,-3 -5,0'),
+  // (the vertical suplex at its top: the one lifting arched back under the other, held upside down straight up)
+  supArch: pose('-3,-17 -2,-15 0,-9 -1,-18 0,-21 -2,-18 -1,-21 2,-5 2,0 -1,-5 -2,0'),
+  vertical: pose('1,-14 1,-17 1,-25 3,-16 4,-12 -1,-16 -2,-13 2,-30 2,-35 0,-30 0,-35'),
   sprawl: pose('5,-10 3,-9 -3,-5 5,-6 7,-4 4,-5 6,-3 -6,-2 -9,0 -5,-1 -9,-1'),
   stagger: pose('-1,-17 -1,-15 0,-9 -3,-13 -5,-14 2,-12 4,-14 2,-5 3,0 -2,-4 -3,0'),
   wrap: pose('2,-16 1,-14 -1,-8 3,-11 5,-9 2,-10 5,-8 0,-4 1,0 -3,-4 -3,0'),
@@ -132,6 +138,7 @@ export const PAIRS = {
   apart: { a: ['stance', -15, 1], d: ['stance', 15, -1], wig: ['fight', 'fight'] },
   stance: { a: ['stance', -7, 1], d: ['stance', 7, -1], wig: ['fight', 'fight'] },
   lunge: { a: ['lunge', -6, 1], d: ['stance', 6, -1], wig: ['fight', 'fight'] },
+  level: { a: ['levelA', -8, 1], d: ['stance', 7, -1], wig: ['fight', 'fight'] }, // (the level change before a shot)
   block: { a: ['lunge', -6, 1], d: ['sprawl', 3, -1], front: 'd', wig: ['grind', 'grind'] },
   // the break from a hold or a blocked shot, with the momentum: the escaper away and still going the way they broke
   // (arms flung back); the attacker sprawled forward after them (out their own side), or on the way they were going
@@ -146,6 +153,7 @@ export const PAIRS = {
   // A pin's hold is on the mat: a slam goes up through the air (its air: pose, on the way) and lands there. A
   // submission can be held standing (the fireman's rack, the standing arm wrap) but most go to the mat.
   'air:suplex': { a: ['supa', -3, 1], d: ['lifted', -1, 1], front: 'd', wig: ['grind', 'kick'] },
+  'top:suplex': { a: ['supArch', -3, 1], d: ['vertical', -2, 1], front: 'd', wig: ['grind', 'kick'] }, // (straight up, held a moment, before the fall)
   'hold:suplex': { a: ['pressSide', -6, 1], d: ['backUp', 1, 1], wig: ['press', 'bridge'] },
   'end:suplex': { a: ['slama', 0, 1], d: ['back', 0, 1], wig: ['press', 'bridge'] },
   'hold:armlock': { a: ['crankA', -2, 1], d: ['flatArm', 0, 1], wig: ['grind', 'struggle'] },
@@ -394,7 +402,15 @@ function packers(b, k, sec) {
   }
   const tk = transit(b, k, via ? 0 : bridgesIn(from, to));
   let viaT = null;
-  if (via) { const v = placePair(via, b.att, b.cxFrom ?? b.cx, b.swapFrom); viaT = tk < split ? bridgedPair(from, v, tk / split, seedOf(b)) : bridgedPair(v, to, (tk - split) / (1 - split), seedOf(b) + 5); j = viaT.j;
+  if (via) {
+    // the stops on the way, each [pair pose, how far through the beat it is reached]: a takedown, as the reference's
+    // double leg, drops its level first and then shoots; a slam with a top (the vertical suplex) is lifted, held
+    // straight up a moment, then falls; any other slam goes up and down
+    const top = air && PAIRS[`top:${b.ex.hold}`] ? `top:${b.ex.hold}` : null;
+    const chain = b.ex?.res === 'takedown' ? [['level', 0.22], [via, 0.5]] : top ? [[air, 0.28], [top, 0.46], [top, 0.6]] : [[via, split]];
+    const frames = [from, ...chain.map(([key]) => placePair(key, b.att, b.cxFrom ?? b.cx, b.swapFrom)), to], times = [0, ...chain.map(([, u]) => u), 1];
+    let n = 0; while (n < times.length - 2 && tk >= times[n + 1]) n++;
+    viaT = bridgedPair(frames[n], frames[n + 1], Math.min(1, (tk - times[n]) / (times[n + 1] - times[n])), seedOf(b) + n * 5); j = viaT.j;
   }
   else { viaT = bridgedPair(from, to, tk, seedOf(b)); j = viaT.j; } // (every blend through its in-betweens)
   const walking = b.kind === 'walk' && tk < 1;
@@ -660,7 +676,7 @@ function pixelsOf(animal, scale = 1) {
 // how each figure that is down holds its head: on its back the face is up, on its front the face is down, upside down
 // in the air it is flipped. Everyone else, bent over or upright, looks straight ahead the way the body faces.
 const LIE = { back: 'up', backArm: 'up', backLegsUp: 'up', backUp: 'up', curled: 'up', racked: 'up', armaLie: 'up',
-  flat: 'down', flatLegUp: 'down', flatLegOut: 'down', flatArm: 'down', flatNelson: 'down', slama: 'down', chest: 'down', sprawl: 'down', carried: 'down', inverted: 'flip', thrown: 'flip',
+  flat: 'down', flatLegUp: 'down', flatLegOut: 'down', flatArm: 'down', flatNelson: 'down', slama: 'down', chest: 'down', sprawl: 'down', carried: 'down', inverted: 'flip', thrown: 'flip', vertical: 'flip',
   flexFront: 'front', flexBack: 'back', slump: 'bow', sitHead: 'bow', tuckD: 'down', tuckF: 'flip', tuckU: 'up' }; // (tuck…: a roll, a quarter turn at a time)
 // Where each head meets its neck: a point in its art (the back of the jaw, or the end of its neck nub). The head is put
 // on the body there, halfway up the body's own neck (from the shoulders to the head joint), so it sits on the neck the
