@@ -811,7 +811,7 @@ export function broadcast(m) {
     }
     clock = e.c0;
     if (e.act === 'whistle') {
-      add('whistle', 2.2, { ref: 'whistle', hype: 0.5, call: { key: ph % 2 ? 'tv.gl.call.full' : ph === 0 ? 'tv.gl.call.half' : 'tv.gl.call.etHalf' }, ball: last && [last[2], last[3], last[2], last[3], 0] });
+      add('whistle', ph % 2 ? 2.2 : 9, { ref: 'whistle', hype: 0.5, call: { key: ph % 2 ? 'tv.gl.call.full' : ph === 0 ? 'tv.gl.call.half' : 'tv.gl.call.etHalf' }, ball: last && [last[2], last[3], last[2], last[3], 0] });
       if (ph === 0) stats('ht', n);
       continue;
     }

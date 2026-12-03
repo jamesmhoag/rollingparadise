@@ -2,7 +2,7 @@
 import * as G from '../js/sport/globall.js';
 import * as D from '../js/sport/dribblehoops.js';
 import * as GI from '../js/sport/gridiron.js';
-import { globallChannel } from '../js/ui/channels/globall.js';
+import { globallChannel, HT_BANK } from '../js/ui/channels/globall.js';
 import { dribblehoopsChannel } from '../js/ui/channels/dribblehoops.js';
 import { gridironChannel } from '../js/ui/channels/gridiron.js';
 import { followTrack, liveliness } from '../js/ui/follow.js';
@@ -43,10 +43,11 @@ const { screen, TV_W, TV_H } = await import('../js/ui/pix.js');
 function cutsAway(label, bc, ch, bankOf) {
   const stops = bc.beats.filter((b) => bankOf(b)), pic = (t) => { const s = screen(TV_W, TV_H); ch.draw(s, t); return s.px.join(''); };
   let one = 0, same = 0; for (const b of stops) { const p = stopPlan(b.dur, bankOf(b), Math.round(b.t * 10)); if (b.dur > 4 && p.length < 2) one++; if (p.length > 1 && pic(b.t + (p[0].t0 + p[0].t1) / 2) === pic(b.t + (p[1].t0 + p[1].t1) / 2)) same++; }
-  ok(stops.length > 1 && one === 0 && same === 0, `ED-1 ${label} cut away: ${stops.length} stoppages, ${one} held on one shot, ${same} cutting to the same picture`);
+  ok(stops.length > 0 && one === 0 && same === 0, `ED-1 ${label} cut away: ${stops.length} stoppages, ${one} held on one shot, ${same} cutting to the same picture`);
 }
 { const bc = D.broadcast(D.simulate(5)); cutsAway('DribbleHoops\' timeouts and breaks', bc, dribblehoopsChannel(bc, { teams: [0, 1] }), (b) => DH_STOPS[b.kind]); }
 { const bc = KB.broadcast(KB.simulate(4)); cutsAway('Kickball\'s changes of sides', bc, kickballChannel(bc, { teams: [0, 1] }), (b) => (b.kind === 'swap' ? KB_SWAP : null)); }
+{ const bc = G.broadcast(G.simulate(8)); cutsAway('Globall\'s half time', bc, globallChannel(bc, { clubs: [0, 1] }), (b) => (b.kind === 'whistle' && b.ph % 2 === 0 ? HT_BANK : null)); }
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log('ok, broadcast: cameras that hold, stoppages cut away');

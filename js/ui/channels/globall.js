@@ -5,6 +5,7 @@
 // view for each kick-off; the shootout from behind the kicker; and, for a goal shown again in the studio show, a camera
 // somewhere else in the ground. Everyone is one of the twelve animals, and an athlete (ui/athlete.js).
 // Everything here is a function of the moment, so the same second always draws the same picture.
+import { stopPlan, shotIn } from '../cutaway.js';
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
 import { mannerOf, styled, tire, tiredAt } from '../variety.js';
 import { strideTo, reach as reachTo, eyesOn } from '../fit.js';
@@ -926,6 +927,15 @@ function fieldCam(scr, b, k, sec, sd, ctx, shot) {
   list.ball([bw[0], bp[2] * 0.44 + 0.12, bw[1]], 0.17, (x, y, r) => ball(scr, x, y, r)); list.flush();
   for (const gg of [0, 100]) if (behind(gg)) goal3(scr, c, gg);
 }
+// ED-1 half time's cutaways: the whistle on the stadium camera, then the fans at each end, the players into the tunnel
+export const HT_BANK = ['whistle', 'home', 'tunnel', 'away'];
+// an end's fans: from on the pitch by the penalty spot, looking up past the goal into the stand behind it (the
+// photographers and stewards along its front), easing slowly along it
+function endStand(scr, b, sec, sd, end, u) {
+  const gx = end ? PL : 0, out = end ? 1 : -1, z = PW / 2 + (u - 0.5) * 6, c = camera([gx - out * 14, 1.8, z], [gx + out * 30, 5, z + 6], 0.8);
+  ground(scr, c, pitchTone, standsTone(sd, sec, Math.max(0.35, b.hype ?? 0), end === 1 ? 1 : 0));
+  const list = cast(scr, c); edges(scr, c, list, [gx, PW / 2], sec, sd); list.flush(); goal3(scr, c, gx);
+}
 // ST-6 the edges of the pitch, alive: photographers knelt in a row behind each goal line, their lenses swinging after the
 // ball (a quick one or a slow one); ball kids stood along the touchlines, shifting their weight, watching it; stewards
 // along the front of the stands, hi-vis, their backs to the play, facing the crowd. Where each one is and who they are
@@ -1786,6 +1796,11 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
           if (b.card === 'result') card(scr, [t('tv.gl.fulltime').toUpperCase(), score, ...(m.pens ? [t('tv.gl.onPens', { a: m.pens[0], b: m.pens[1] }).toUpperCase()] : m.end === 'et' ? [t('tv.gl.aet').toUpperCase()] : []), t('tv.gl.won.reg', { team: short(sd.c[b.team].name) }).toUpperCase()]);
           else card(scr, [t(`tv.gl.card.${b.card}`).toUpperCase(), score]);
         }
+      } else if (!again && !cams && b.kind === 'whistle' && b.ph % 2 === 0) { // ED-1 half time: the whistle, then cut away
+        const sh = shotIn(stopPlan(b.dur, HT_BANK, Math.round(b.t * 10)), k * b.dur), pl = stopPlan(b.dur, HT_BANK, Math.round(b.t * 10))[sh.n], len = pl.t1 - pl.t0;
+        if (sh.name === 'tunnel') tunnelView(scr, { ...b, dur: len }, sh.k * len, sec, sd);
+        else if (sh.name === 'home' || sh.name === 'away') endStand(scr, b, sec, sd, sh.name === 'home' ? 1 : 0, sh.k);
+        else stadium(scr, b, k, sec, sd, { ctx: ctxAt(f.i), cam: aimAt(sec) });
       } else if (cams || field) fieldCam(scr, b, k, sec, sd, ctxAt(f.i), shotOf(f.i)); // (a highlight: from another camera)
       else stadium(scr, b, k, sec, sd, { ctx: ctxAt(f.i), cam: aimAt(sec) });
       if (!bare) bar(scr, f, sd, m.stop, sec, replay || again || !!b.replay, calls[f.i]); // (a goal again, after its celebration, is marked Replay too)
