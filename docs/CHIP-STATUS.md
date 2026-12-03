@@ -27,7 +27,7 @@ Library under **Chip list**, with each chip's traits (see **Traits**). Statuses 
 | 11 | Hardened p¢ Chip | Hardened chip: lies over its stack (no worth, no height) for its turns, so each fee takes one chip. Made by Brace (Insurance) and the Crown chip. A piercing fee destroys it, a Cloud's rain washes it off; your own cleansing keeps it. |
 | 12 | Regen x¢ Chip | Regen: the Renew trick (Insurance) gives value chips Regen for a few turns. A Regen chip paid to the Stage is restored to its position straight away, without its Regen. |
 | 13 | Transpara-Chip | Transpara-Chip: made at the table by Veil (Insurance, Rascal). The opponent cannot aim at its stack. |
-| 14 | Power Chip | Power chip: made at the table by Empower (Investment). In each Investment phase, +1 to your roll effects per chip, while it lasts. Effect value 1: each lends +1 effect value to every chip of another kind in its stack, up to the Roller's Balance. |
+| 14 | Power Chip | Power chip: made at the table by Empower (Investment). Effect value 1: each lends +1 effect value to every chip of another kind in its stack, up to the Roller's stack height (not to hits, not to other Power chips). It no longer adds to roll effects. |
 | 15 | Control Chip | Control chip: made at the table by Throttle (Investment, Rascal). In each Investment phase, −1 to your opponent's roll effects per chip, while it lasts. |
 | 16 | Anchor Chip | Anchor chip: made at the table by Moor (Insurance, Hustler). Creatures, Scatter, the Tornado and the Black Hole cannot take from its stack. |
 | 17 | Hole Chip | Hole: the Hazard tilt, Acid and the Mole make them. A Hole does not move (the Magic Hat is the movable one); a Puddle fills one so Wood can float in it. |
