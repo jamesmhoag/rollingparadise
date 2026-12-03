@@ -5,6 +5,7 @@
 // for a close throw, the fence for a dinger). The announcers' desk has the field behind it, bright and washed out.
 // Everyone is one of the twelve animals. Everything here is a function of the moment, so the same second always draws
 // the same picture.
+import { stopPlan, shotIn } from '../cutaway.js';
 import { W, E, S, K, H, M, lighter, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { frame } from '../../sport/packing.js';
 import { ANIMALS } from '../../content/packers.js';
@@ -752,6 +753,9 @@ function desk(scr, b, k, sec, sd, cast, line, shot = null) {
   anchors(scr, k * b.dur, sec, cast.desk, t('tv.bug').toUpperCase()); bottomLine(scr, line);
 }
 
+// ED-1 the change of sides' cutaways: the field first (one side in, the other out), then the dugout they come in to,
+// the stand behind the plate, the other dugout
+export const SWAP_BANK = ['swap', 'dugout', 'stand', 'other'];
 const ROLL = { roll: rollBeat, call: callBeat, up: upBeat, kickerup: upBeat, replay: kickAgain };
 // The channel for one match: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
 export function kickballChannel(bc, who, { replay = false, cams = replay } = {}) {
@@ -765,6 +769,12 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
       if (b.scene === 'ad') return commercial(scr, b, k, sec);
       sd.tired = Math.min(1, Math.max(0, ((b.inn ?? 1) - 1) / 9)) * 0.3; sd.ft = b.kt != null ? 1 - b.kt : null; sd.rl = b.e?.rl ?? b.rl; // (VA-5 how far into the match)
       if (b.scene === 'roll') ROLL[b.kind](scr, b, k, sec, sd, cast);
+      else if (b.kind === 'swap') { // ED-1 between the halves of an inning: the sides changing over, cut with the dugouts and the stand
+        const sh = shotIn(stopPlan(b.dur, SWAP_BANK, Math.round(b.t * 10)), k * b.dur), team = 1 - (b.kt ?? 0);
+        if (sh.name === 'dugout' || sh.name === 'other') dugout(scr, { ...b, team: sh.name === 'dugout' ? team : 1 - team, hype: 0.3 }, sh.k, sec, sd);
+        else if (sh.name === 'stand') rollBack(scr, sec, crowdOf(b, sec));
+        else fieldView(scr, b, k, sec, sd, cast, { cam3: cams || !!b.replay });
+      }
       else if (b.scene === 'field') fieldView(scr, b, k, sec, sd, cast, { cam3: cams || !!b.replay });
       else if (b.scene === 'close') closeUp(scr, b, k, sec, sd, cast);
       else if (b.scene === 'change') changeBeat(scr, b, k, sec, sd, cast);

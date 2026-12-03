@@ -20,6 +20,7 @@ import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid, callTe
 import { camera, onScreen, poly, line3 } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
 import { followTrack, liveliness } from '../follow.js';
+import { stopPlan, shotIn } from '../cutaway.js';
 import { clamp } from '../../util.js';
 import { t } from '../../text.js';
 
@@ -329,6 +330,10 @@ function ten(b, k, sec, sd, skip, only) {
 const BLEND = 0.22; // (seconds a move takes to come out of the one before it)
 const SUIT = (name, num, ft) => bodyOf({ name, num, ft, pos: 'SF' }, true);
 const PRESS = { ...SUITED }, PRESS_ANIMALS = ['owl', 'yak', 'fox', 'emu', 'hog', 'bat'];
+// ED-1 each stoppage's bank: its first shot first, the rest in an order of the seed's
+export const STOP_BANK = { timeout: ['huddle', 'dance', 'other', 'crowd', 'behind', 'mascot'], huddle: ['huddle', 'coach', 'crowd', 'dance'], break: ['rafters', 'dance', 'huddle', 'mascot', 'crowd', 'other'] };
+const STOPS = ['timeout', 'huddle', 'break'], DANCERS = 6, DANCE_ANIMALS = ['fox', 'cat', 'doe', 'emu', 'owl', 'yak'];
+const MASCOT_X = BENCH[0] - 14;
 const MASCOT = { skin: H, sleeve: M, suit: M, thigh: M, legs: H, shoes: K };
 // a scene: everyone to draw ({ p, h, kt, pose or sk, up }) and the ball. o.bench: a side gathered at its bench; o.prev:
 // the beat before (each player's move comes out of the one they were in); o.only: only whoever has the ball
@@ -384,8 +389,17 @@ export function scene(b, k, sec, sd, cast, o = {}) {
   // the ball; the home mascot by the home bench end, cheering through the stoppages and the home side's big moments)
   if (o.bench == null && !o.only) {
     for (const [ex, sx] of [[-3.5, 1], [DH.LEN + 3.5, -1]]) for (const y of [8, 15, 35, 42]) put(ex, y, [bx - ex, by - y], 'sit', { look: PRESS, animal: PRESS_ANIMALS[Math.floor(hash(ex * 3 + y) * PRESS_ANIMALS.length)], B: SUIT('press', Math.round(y), 5.8) }, 0, { v: 0, u: k });
-    const stop = ['timeout', 'ft', 'sub', 'whistle'].includes(b.kind) || (b.cheer === 0 && (b.hype ?? 0) >= 0.7), beat = Math.floor(sec * 1.8);
-    put(BENCH[0] - 9, DH.WID + 2.2, stop ? [0, -1] : [bx - (BENCH[0] - 9), -6], stop ? ['fist', 'wide', 'clap', 'fist'][beat % 4] : 'stand', { look: MASCOT, animal: sd.c[0].coach, B: SUIT('mascot', 1, 6.6) }, stop && beat % 2 ? 0.25 : 0, { v: 0, u: k });
+  }
+  if (!o.only) {
+    const stop = STOPS.includes(b.kind) || ['ft', 'sub', 'whistle'].includes(b.kind) || (b.cheer === 0 && (b.hype ?? 0) >= 0.7), beat = Math.floor(sec * 1.8);
+    put(MASCOT_X, DH.WID + 2.2, stop ? [0, -1] : [bx - MASCOT_X, -6], stop ? ['fist', 'wide', 'clap', 'fist'][beat % 4] : 'stand', { look: MASCOT, animal: sd.c[0].coach, B: SUIT('mascot', 1, 6.6) }, stop && beat % 2 ? 0.25 : 0, { v: 0, u: k });
+  }
+  // ED-1 the dance team: out on the near half of the floor through a timeout or a break, a routine in unison (each a
+  // touch behind the one before, a ripple down the line), in the home side's colours
+  if (!o.only && STOPS.includes(b.kind)) for (let n = 0; n < DANCERS; n++) {
+    const s0 = sec - n * 0.08, step = Math.floor(s0 * 2) % 8, x = CX + (n - (DANCERS - 1) / 2) * 4.2, y = CZ - 7 + (n % 2) * 2.5;
+    const mv = ['cheer', 'clap', 'wide', 'clap', 'fist', 'stclap', 'cheer', 'wide'][step], hop = mv === 'cheer' ? Math.max(0, Math.sin(s0 * Math.PI * 2)) * 0.9 : 0;
+    put(x, y, [Math.sin(s0 * 1.1 + n) * 0.3, -1], mv, { look: sd.bare[1], pat: sd.pat[1], accent: sd.accent[1], animal: DANCE_ANIMALS[n % DANCE_ANIMALS.length], B: SUIT('dance', n + 20, 5.7) }, hop, { v: 0, u: k });
   }
   // the two announcers at their table, facing us
   cast.desk.forEach((animal, n) => put(TABLE[0] + (n ? 2.6 : -2.6), TABLE[1] + 1.2, [0, -1], hash(n * 5 + Math.floor(sec / 1.7)) < 0.3 ? 'leanin' : 'sit', { look: SUITED, animal, B: SUIT('desk', n, 6) }));
@@ -407,6 +421,13 @@ function cameraFor(name, g) {
   if (name === 'flight') { const p = g.who || [CX, CZ], back = [wx(p[0]) - s * 8, 7.6, wz(p[1]) + 2.5]; return camera(back, [lerp(bw[0], s * HOOP_X, 0.35), Math.max(6.5, bw[1]), bw[2] * 0.65], 0.72); } // (behind the shooter, following the ball off the hand to the rim)
   if (name === 'basket') return camera([s * (CX - 4.6), 14.4, 0.01], [s * (CX - 10.5), 0, 0], 1); // (over the top of the backboard, looking down past the rim at the floor)
   if (name === 'coach') { const x = wx(BENCH[g.team ?? 0]); return camera([x + 3, 5, wz(DH.WID - 14)], [x, 4, wz(DH.WID + 1.8)], 0.62); } // (AD-10: close on a coach at the sideline)
+  // ED-1, ED-5 the cutaways at a stoppage: the huddle from behind its bench (the floor and the far stand past it), the
+  // mascot close, the dance team from the floor, the crowd across the court, the arena from up in the rafters
+  if (name === 'behind') { const x = wx(BENCH[g.team ?? 0]); return camera([x + 9, 15, -CZ - 6.6], [x - 1, 0, -CZ + 5], 0.95); }
+  if (name === 'mascot') { const x = wx(MASCOT_X); return camera([x - 7, 4.4, -CZ + 14], [x, 3.4, -CZ - 2.2], 0.62); }
+  if (name === 'dance') return camera([0, 4.2, CZ + 21], [0, 3.4, 0], 0.62);
+  if (name === 'crowd') return camera([12, 5, 9], [EDGE_X + 10, 12, -8], 0.62);
+  if (name === 'rafters') return camera([-(EDGE_X - 4), 36, -(EDGE_Z - 3)], [6, 0, 3], 1.2);
   if (name === 'bench') return camera([wx(BENCH[g.team ?? 0]), 6, -4], [wx(BENCH[g.team ?? 0]), 3.2, -CZ - 5], 0.95);
   if (name === 'ball') return camera([bw[0] * 0.75, 13, CZ + 16], [bw[0], Math.max(4, bw[1] * 0.8), bw[2]], 0.42);
   if (name === 'player') { const p = g.who || [CX, CZ]; return camera([wx(p[0]) - s * 5, 10, wz(p[1]) + 24], [wx(p[0]), 4.2, wz(p[1])], 0.6); }
@@ -612,6 +633,12 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
         else { const tops = m.players.map((side) => { const who2 = side.reduce((a, p, i) => (p.pts > side[a].pts ? i : a), 0); return { who: who2, n: side[who2].pts }; });
           card(scr, [t('tv.dh.final').toUpperCase(), scoreLine(sd, b), ...(m.periods > 4 ? [t('tv.dh.ot', { n: m.periods - 4 }).toUpperCase()] : []), ...tops.map((top, tm) => topLine(sd, tm, top)), t('tv.dh.call.wins', { team: short(sd.c[b.team].name) }).toUpperCase()]); }
       } else if (b.rp && again(scr, b.rp, sec)) { /* a basket or a stop again, over the walk up or at a whistle */ }
+      else if (STOPS.includes(b.kind)) { // ED-1 a stoppage cut as a few shots from the bank
+        const tm = b.team ?? 0, sh = shotIn(stopPlan(b.dur, STOP_BANK[b.kind], Math.round(b.t * 10)), k * b.dur), name = sh.name;
+        if (name === 'huddle' || name === 'behind') shoot(scr, b, k, sec, name === 'huddle' ? 'bench' : 'behind', { bench: tm });
+        else if (name === 'other') shoot(scr, { ...b, team: 1 - tm }, k, sec, 'bench', { bench: 1 - tm });
+        else shoot(scr, b, k, sec, name, { bench: tm });
+      }
       else if (b.cam === 'bench') shoot(scr, b, k, sec, 'bench', { bench: b.team ?? 0 });
       else if (b.cam === 'coach') shoot(scr, b, k, sec, 'coach');
       else shoot(scr, b, k, sec, cams && b.kind === b.e?.act ? clipCam(f.i) : b.cam || 'court');

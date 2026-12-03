@@ -598,7 +598,7 @@ export function broadcast(m) {
   for (const e of m.ev) {
     if (e.act === 'side') {
       if (beats.at(-1).kind !== 'take') { // the sides change over: an ad (three at the stretch), the desk
-        add('swap', 2.8, { scene: 'field', move: 'swap', outs: 3, hype: 0.3, e: prev?.res === 'play' ? prev : null, call: { key: e.half ? 'tv.kb.call.middle' : 'tv.kb.call.endOf', n: e.half ? e.inn : e.inn - 1 } }); // (e: the play that ended it, for where everyone was)
+        add('swap', 7, { scene: 'field', move: 'swap', outs: 3, hype: 0.3, e: prev?.res === 'play' ? prev : null, call: { key: e.half ? 'tv.kb.call.middle' : 'tv.kb.call.endOf', n: e.half ? e.inn : e.inn - 1 } }); // (e: the play that ended it, for where everyone was)
         ads(e.inn === 7 && e.half === 1 ? 3 : 1);
       }
       Object.assign(st, { inn: e.inn, half: e.half, kt: e.kt, count: [0, 0], outs: 0, on: e.on.slice(), score: e.score.slice() }); upNext(e);

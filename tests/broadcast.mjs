@@ -6,6 +6,10 @@ import { globallChannel } from '../js/ui/channels/globall.js';
 import { dribblehoopsChannel } from '../js/ui/channels/dribblehoops.js';
 import { gridironChannel } from '../js/ui/channels/gridiron.js';
 import { followTrack, liveliness } from '../js/ui/follow.js';
+import { stopPlan, shotIn } from '../js/ui/cutaway.js';
+import { STOP_BANK as DH_STOPS } from '../js/ui/channels/dribblehoops.js';
+import * as KB from '../js/sport/kickball.js';
+import { kickballChannel, SWAP_BANK as KB_SWAP } from '../js/ui/channels/kickball.js';
 
 let failed = 0;
 const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
@@ -26,5 +30,23 @@ const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
 { const bc = GI.broadcast(GI.simulate(7)), ch = gridironChannel(bc, { teams: [0, 1] }), px = (t) => ch.ballNow(t)?.[0] ?? null, l = liveliness(ch.aimX, px, 0, bc.total);
   ok(l.reversals < 14, `CC-3 Grid Iron's main camera: ${l.reversals.toFixed(1)} direction changes a minute (under 14)`); }
 
+// ED-1, ED-2 a stoppage cut as shots from its bank: the bank's first first, none twice, each long enough to read and none held too long
+{ let bad = 0, n = 0;
+  for (const bank of [['a', 'b', 'c', 'd', 'e', 'f'], ['a', 'b', 'c']]) for (let dur = 2; dur <= 14; dur += 0.7) for (let seed = 0; seed < 20; seed++) {
+    const p = stopPlan(dur, bank, seed); n++;
+    const lens = p.map((s) => s.t1 - s.t0), names = p.map((s) => s.name);
+    if (names[0] !== 'a' || new Set(names).size !== names.length || Math.abs(p.at(-1).t1 - dur) > 1e-9 || (dur > 4 && p.length < 2) || lens.some((l) => l < 1.5) || (p.length < bank.length && lens.some((l) => l > 8))) bad++;
+    if (JSON.stringify(stopPlan(dur, bank, seed)) !== JSON.stringify(p) || shotIn(p, dur * 0.999).n !== p.length - 1) bad++; }
+  ok(bad === 0, `ED-1, ED-2 stoppages cut from their banks: ${bad} of ${n} plans with a repeat, a short or overlong shot, or one picture held`); }
+const { screen, TV_W, TV_H } = await import('../js/ui/pix.js');
+// (a sport's stoppages: each over 4 s cut as two shots at least, and its first two shots different pictures)
+function cutsAway(label, bc, ch, bankOf) {
+  const stops = bc.beats.filter((b) => bankOf(b)), pic = (t) => { const s = screen(TV_W, TV_H); ch.draw(s, t); return s.px.join(''); };
+  let one = 0, same = 0; for (const b of stops) { const p = stopPlan(b.dur, bankOf(b), Math.round(b.t * 10)); if (b.dur > 4 && p.length < 2) one++; if (p.length > 1 && pic(b.t + (p[0].t0 + p[0].t1) / 2) === pic(b.t + (p[1].t0 + p[1].t1) / 2)) same++; }
+  ok(stops.length > 1 && one === 0 && same === 0, `ED-1 ${label} cut away: ${stops.length} stoppages, ${one} held on one shot, ${same} cutting to the same picture`);
+}
+{ const bc = D.broadcast(D.simulate(5)); cutsAway('DribbleHoops\' timeouts and breaks', bc, dribblehoopsChannel(bc, { teams: [0, 1] }), (b) => DH_STOPS[b.kind]); }
+{ const bc = KB.broadcast(KB.simulate(4)); cutsAway('Kickball\'s changes of sides', bc, kickballChannel(bc, { teams: [0, 1] }), (b) => (b.kind === 'swap' ? KB_SWAP : null)); }
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
-console.log('ok, broadcast: cameras that hold');
+console.log('ok, broadcast: cameras that hold, stoppages cut away');

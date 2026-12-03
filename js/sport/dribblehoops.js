@@ -786,15 +786,15 @@ export function broadcast(m) {
     }
     if (e.act === 'to') {
       st.tos[e.team] = e.left; again();
-      add('timeout', 3.4, { cam: 'bench', team: e.team, ref: 'timeout', hype: 0.6, call: { key: 'tv.dh.call.timeout', team: e.team } });
-      if (!(st.q >= 4 && periodSecs(st.q) - clk <= 60)) ads(1); else add('huddle', 2.6, { cam: 'bench', team: 1 - e.team, hype: 0.8 });
+      add('timeout', 7.5, { cam: 'bench', team: e.team, ref: 'timeout', hype: 0.6, call: { key: 'tv.dh.call.timeout', team: e.team } });
+      if (!(st.q >= 4 && periodSecs(st.q) - clk <= 60)) ads(1); else add('huddle', 5, { cam: 'bench', team: 1 - e.team, hype: 0.8 });
       cutAt = t; continue;
     }
     if (e.act === 'end') {
       const fin = e.q >= 4 && e.score[0] !== e.score[1];
       clk = periodSecs(e.q); add('buzzer', 2.2, { e, ref: 'end', hype: fin ? 1 : 0.5, call: { key: fin ? 'tv.dh.call.full' : e.q >= 4 ? 'tv.dh.call.overtime' : END_OF[e.q - 1] } }); again();
       if (fin) break;
-      add('break', 3, { cam: 'bench', team: e.q % 2, hype: 0.3 });
+      add('break', 7, { cam: 'bench', team: e.q % 2, hype: 0.3 });
       if (e.q === 2) { add('desk', 4.5, { scene: 'desk' }); add('half', CARD_SECS, { scene: 'card', card: 'half', tops: tops() }); ads(3); } else ads(1);
       cam = 'court'; cutAt = t; continue;
     }
