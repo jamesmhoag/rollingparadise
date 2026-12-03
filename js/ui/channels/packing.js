@@ -32,6 +32,10 @@ export const F = {
   // in at the waist and a hand reaching low; a collar tie, standing close with a hand behind the neck; the snap-down out
   // of it, sat back and pulling the head down; the duck under the arm, low and to the side)
   singleA: pose('6,-9 4,-8 0,-6 7,-6 9,-3 6,-5 8,-3 2,-3 3,0 -3,-1 -6,0'),
+  // (the single leg, from reference: after the shot, up off the knee with the leg trapped high between the arms, the head
+  // tight to their hip; they hop on the other foot, a hand on the shooter's back, until it is run through or tripped)
+  singleUp: pose('4,-14 3,-12 -1,-8 5,-10 7,-9 5,-9 7,-8 2,-4 3,0 -3,-4 -5,0'),
+  hopped: pose('1,-19 0,-16 0,-9 -3,-13 -6,-11 -1,-13 -4,-10 -2,-5 -6,-8 1,-5 1,0'),
   pickA: pose('6,-13 4,-12 0,-8 6,-6 9,-2 4,-10 7,-11 3,-4 5,0 -3,-4 -4,0'),
   tieA: pose('3,-17 2,-15 -1,-9 5,-14 8,-16 3,-12 6,-11 1,-4 2,0 -3,-4 -3,0'),
   snapA: pose('1,-15 0,-13 -2,-8 3,-10 6,-8 2,-9 5,-7 1,-4 2,0 -4,-4 -5,0'),
@@ -154,6 +158,7 @@ export const PAIRS = {
   lunge: { a: ['lunge', -6, 1], d: ['stance', 6, -1], wig: ['fight', 'fight'] },
   level: { a: ['levelA', -8, 1], d: ['stance', 7, -1], wig: ['fight', 'fight'] }, // (the level change before a shot)
   single: { a: ['singleA', -5, 1], d: ['snared', 4, -1], wig: ['grind', 'hop'] },
+  singleUp: { a: ['singleUp', -4, 1], d: ['hopped', 5, -1], wig: ['grind', 'hop'] },
   pick: { a: ['pickA', -5, 1], d: ['stance', 6, -1], wig: ['grind', 'fight'] },
   tie: { a: ['tieA', -5, 1], d: ['tieA', 5, -1], wig: ['grind', 'grind'] },
   snap: { a: ['snapA', -5, 1], d: ['fhd', 4, -1], wig: ['grind', 'struggle'] },
@@ -312,7 +317,7 @@ const VARIED = new WeakMap(); // beat → its picks, and the bout's { m: the two
 export const picksOf = (b) => VARIED.get(b); // (for the tests: a beat's picks)
 // VP-2 the ways in to a takedown, each a run of stops before the grip: the double leg (the level dropped, then the shot),
 // the single leg, the ankle pick, the snap-down out of a collar tie, the duck under the arm; liked by the grip it lands in
-const SHOT_WAYS = [[['level', 0.22], ['lunge', 0.5]], [['level', 0.2], ['single', 0.5]], [['pick', 0.45]], [['tie', 0.25], ['snap', 0.52]], [['tie', 0.22], ['duck', 0.5]]];
+const SHOT_WAYS = [[['level', 0.22], ['lunge', 0.5]], [['level', 0.18], ['single', 0.36], ['singleUp', 0.56]], [['pick', 0.45]], [['tie', 0.25], ['snap', 0.52]], [['tie', 0.22], ['duck', 0.5]]];
 const SHOT_LIKES = { leg: [3, 3, 2, 0.3, 0.4], head: [0.5, 0.3, 0.3, 4, 1], waist: [1.5, 0.6, 0.3, 0.6, 3], arm: [1, 0.5, 0.3, 0.8, 3] };
 // VP-3 the suplex's ways: the vertical (up, held straight up a moment, over); the quick one (straight over); the delayed
 // one, held up for the house (a showy packer's); a short one, lifted only so far; a high one, up quick and dropped from the top

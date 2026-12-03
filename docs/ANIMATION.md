@@ -312,8 +312,12 @@ differed from what the reference shows:
   on the hip and side, the lead leg straight along the grass at the ball and the trailing one folded under, one hand
   down behind holding them up, the other arm up for balance, the head up.
 
-The list from the first pass is done. Studied since, beyond it: Packing's sprawl, Kickball's slide, Globall's slide
-tackle. Still worth studying: Packing's single leg, escapes and pins; Globall's throw-in; Kickball's roll, fielding,
+- **Packing, the single leg** (a slow-motion clip from a match). The shot went straight from the low lunge to the mat.
+  Now there is the middle stage the reference shows: up off the knee with the leg trapped high between the arms and the
+  head tight to the hip, the defender hopping on the other foot with a hand on the shooter's back, then run through.
+
+The list from the first pass is done. Studied since, beyond it: Packing's sprawl and single leg, Kickball's slide,
+Globall's slide tackle. Still worth studying: Packing's escapes and pins; Globall's throw-in; Kickball's roll, fielding,
 throws and tags; DribbleHoops' passes and defensive slide. (Packing's
 strikes are not wanted: it stays a grappling sport, the other combat sports only reference for like moments.) Football
 (Gridiron) is next.
