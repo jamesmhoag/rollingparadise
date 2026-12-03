@@ -101,13 +101,14 @@ function world(scr, c, sec, o = {}) {
 // ---------- the runners ----------
 // who: { runners: [{ name, kind, num, silks, jockey: { name, animal }, … }] in post order, day }
 const headTone = (animal) => [W, H, E, H, M, H, W, E, H, S, E, S][Math.max(0, ANIMALS.indexOf(animal))];
+const OUTRIDER = [0, 1].map((n) => ({ kind: 'horse', num: '', silks: { body: 'shade', pattern: 'plain', accent: 'shade' }, jockey: { animal: n ? 'owl' : 'emu' } }));
 const gaitOf = (x) => x.gait || (x.gear === ASKED ? 'drive' : x.gear === SPENT ? 'tire' : x.gear === PULLED ? 'pull' : 'run');
 const MARK = new Uint8Array(SW * SH);
 // near enough for a jockey's own head to be built (nine pixels a length and up): further off it is a ball in its tone
 const res9 = (c, pos) => { const v = onScreen(c, [pos[0], 0.5, pos[2]]); return !!v && c.F / v[2] >= 9; };
 function runner(scr, c, who, x, sec, pp, depth) {
-  const info = who.runners[x.i], pos = x.pos || wp(x.p, x.lat), d = depth(pos); if (d <= 0 || d > 420) return;
-  { const sp = onScreen(c, [pos[0], 0.8, pos[2]]); if (sp) scr.note('actor', Math.round(sp[0]), Math.round(sp[1]), { side: x.i }); } // (HL-12)
+  const info = x.info || who.runners[x.i], pos = x.pos || wp(x.p, x.lat), d = depth(pos); if (d <= 0 || d > 420) return;
+  if (!x.info) { const sp = onScreen(c, [pos[0], 0.8, pos[2]]); if (sp) scr.note('actor', Math.round(sp[0]), Math.round(sp[1]), { side: x.i }); } // (HL-12; not for the outriders)
   pp.add(d, () => {
     const gait = gaitOf(x), fwd = x.fwd || fwdOf(x.p, x.lat), rate = gait === 'stand' ? 0.5 : gait === 'walk' ? 1 : 1.2 + (x.v ?? 4) * 0.28;
     const brk = x.gear != null && x.p != null ? Math.max(0, Math.min(1, x.p / 3.5)) : 1; // (out of the gate: the break, over the first lengths)
@@ -341,6 +342,8 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
       // edge; then each runner in turn close up, the camera panning back along the line from one to the next
       const each = seg.each, intro = seg.intro, k = s < intro ? -1 : Math.min(n - 1, Math.floor((s - intro) / each));
       const xs = who.runners.map((_, i) => ({ i, ...paradeAt(i, s), gait: 'walk', v: 1.2 }));
+      // (EX-4, VR-4 the outriders: one leading the field out, one bringing up the rear, red coats on plain horses)
+      for (const [n, at] of [[0, paradeAt(-1.6, s)], [1, paradeAt(who.runners.length + 0.6, s)]]) xs.push({ i: 90 + n, ...at, lat: at.lat + 1.2, gait: 'walk', v: 1.2, info: OUTRIDER[n] });
       const G = geo(), look = P0() + 9;
       let c;
       if (k < 0) c = camera(C(CO.at(look, 3).x, 9, -(G.far + 14)), wp(look - 1, 3, 0.5), 0.7, SW, PIC_H);

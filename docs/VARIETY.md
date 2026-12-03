@@ -377,3 +377,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
 - **The floor's edges** (EX-4, VD-5), DribbleHoops: photographers sat along each baseline either side of the basket's
   support, turned to the ball; the home mascot by the home bench end, cheering (fists, arms wide, clapping, a hop)
   through timeouts, free throws, subs and whistles and the home side's big moments, stood watching otherwise.
+- **The day at the track** (VR-4, EX-4), Beast Racing: two outriders on plain horses in the post parade, one leading the
+  field out of the horse path and one bringing up the rear, just outside the line of runners.
