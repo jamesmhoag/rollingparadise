@@ -104,8 +104,11 @@ ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig
   ok(Math.abs(hit / n - want / n) < 0.08, `BK-10 the favourite covers about as often as priced (${(hit / n).toFixed(2)} against ${(want / n).toFixed(2)}, ${n} games)`); }
 
 // BK-11: the lines are made up from the price, not played for: a whole Book is priced in a moment
-{ const t0 = Date.now(); for (let k = 0; k < 6; k++) fresh(500 + k, 3); const ms = (Date.now() - t0) / 6;
-  ok(ms < 400, `BK-11 a floor's Book is priced in a moment (${ms.toFixed(0)} ms)`); }
+// (the pricing alone, the House picking the props blind; then with each game played from its seed for BK-18's props)
+{ TUNING.book.propTell = false; let t0 = Date.now(); for (let k = 0; k < 6; k++) fresh(500 + k, 3); const ms = (Date.now() - t0) / 6; TUNING.book.propTell = true;
+  ok(ms < 400, `BK-11 a floor's Book is priced in a moment (${ms.toFixed(0)} ms)`);
+  t0 = Date.now(); for (let k = 0; k < 6; k++) fresh(500 + k, 3); const ms2 = (Date.now() - t0) / 6;
+  ok(ms2 < ms + 400, `BK-18 and its games played for the props, still quick (${ms2.toFixed(0)} ms)`); }
 
 // BK-12: props on every two-sided game: T2 the game's and each side's count, T3 a key player's; a half-point line, over
 // and under both priced; settled off the game's stats sheet; on a ticket with anything but the other side of the same
@@ -113,7 +116,8 @@ ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig
 { const run = fresh(61, 2), evs2 = ['packing', 'globall', 'kickball', 'dribblehoops'].map((sp) => R.bookEvent(run, sp));
   for (const ev of evs2) {
     const props = ev.props || [];
-    ok(props.some((p) => p.tier === 2) && props.some((p) => p.tier === 3), `BK-12 ${ev.sport}: game and player props (${props.map((p) => p.id)})`);
+    // (Prize Packing's few counts swing with how soon a bout ends: a group that cannot be two truths and a lie is left off, BK-18)
+    ok(ev.sport === 'packing' ? props.length >= 2 : props.some((p) => p.tier === 2) && props.some((p) => p.tier === 3), `BK-12 ${ev.sport}: game and player props (${props.map((p) => p.id)})`);
     ok(props.every((p) => Math.abs(p.line % 1 - 0.5) < 1e-9 && !R.priceOf(ev.field[0], `prop:${p.id}`).off && !R.priceOf(ev.field[1], `prop:${p.id}`).off), `BK-12 ${ev.sport}: half-point lines, over and under priced (${props.filter((p) => R.priceOf(ev.field[0], `prop:${p.id}`).off || R.priceOf(ev.field[1], `prop:${p.id}`).off).map((p) => `${p.id} ${p.line} ${R.priceOf(ev.field[0], `prop:${p.id}`).p?.toFixed(2)}/${R.priceOf(ev.field[1], `prop:${p.id}`).p?.toFixed(2)} vig ${ev.field.vig}`)})`);
     ok(props.filter((p) => p.tier === 3).every((p) => p.player), `BK-12 ${ev.sport}: a player prop names its player`);
     ok(/: \d+ or more$/.test(R.betName(ev, { pick: 0, market: `prop:${props[0].id}` })) && /: under \d+$/.test(R.betName(ev, { pick: 1, market: `prop:${props[0].id}` })), `BK-12 ${ev.sport}: the ticket names the prop (${R.betName(ev, { pick: 0, market: `prop:${props[0].id}` })})`);
@@ -145,7 +149,7 @@ ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig
     for (let n = 0; n < 90; n++) for (const p of [0.35, 0.5, 0.65]) {
       const a = n % 12, b = (a + 1 + (n % 11)) % 12, [m, who] = go((0x3c6ef372 + n * 7919 + Math.round(p * 100) * 31) >>> 0, p, n, a, b), sheet = STATS.statsOf(sp, m, who), spd = LN.spreadOf(sp, p);
       add('spread', spd.cover[0], m.score[0] - m.score[1] + spd.line > 0);
-      for (const pr of LN.propsOf(sp, p, who, { seed: n })) add(`T${pr.tier}`, pr.over, LN.propCount(sp, pr, sheet, m) > pr.line);
+      for (const pr of LN.pickProps(LN.propsOf(sp, p, who, { seed: n }))) add(`T${pr.tier}`, pr.over, LN.propCount(sp, pr, sheet, m) > pr.line);
     }
     ok(Object.values(acc).every(([c, w, h]) => Math.abs(h / c - w / c) < 0.09), `BK-11 / BK-14 ${sp}: the lines land about as often as they say (${Object.entries(acc).map(([k, [c, w, h]]) => `${k} ${(w / c).toFixed(2)} → ${(h / c).toFixed(2)}`).join(', ')})`);
   } }

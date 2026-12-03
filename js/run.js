@@ -763,10 +763,45 @@ function spreadMarket(sport, p, vig) {
 // Which props a game has and their lines come from the two sides' and their players' history and season (BK-14),
 // picked by the game's own seed (its two names): a few of each tier, different game to game
 const seedOfNames = (names) => { let x = 2166136261; for (const ch of names.join('|')) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
+// (the whole pool is priced here; settleProps() keeps the ones the board shows, once the game's key is known)
 function propMarkets(sport, field, who, vig) {
   const props = LN.propsOf(sport, field[0].p, who, { seed: seedOfNames(field.map((x) => x.name)), season: season() });
-  for (const pr of props) { const m = `prop:${pr.id}`; field[0].mk[m] = offer(pr.over, pr.over, false, 2, { vig }); field[1].mk[m] = offer(1 - pr.over, 1 - pr.over, false, 2, { vig }); }
-  return props.map(({ id, tier, stat, side, player, line, n }) => ({ id, tier, stat, side, player, line, n }));
+  for (const pr of props) priceProp(field, pr, pr.over, vig);
+  return props.map(({ id, tier, group, stat, side, player, line, n, mean }) => ({ id, tier, group, stat, side, player, line, n, mean, vig }));
+}
+const priceProp = (field, pr, over, vig) => { const m = `prop:${pr.id}`; field[0].mk[m] = offer(over, over, false, 2, { vig }); field[1].mk[m] = offer(1 - over, 1 - over, false, 2, { vig }); };
+// The props a game's board shows (BK-18, "two truths and a lie"): the game is played from its seed already, so the
+// Book knows how it goes. Of each three it shows (the game's, each side's players'), `propTrue` (2) come true over their
+// line and the rest (1) do not; which is which is not marked. Each is picked from the pool at the House's own line where
+// one fits, else the nearest pool prop's line is moved just enough (re-priced at its new line). With book.propTell off,
+// or a sport with no game played yet, the House's own pick. → ev.props (the markets of the rest taken off)
+function settleProps(run, ev) {
+  const pool = ev.props || []; if (!pool.length) return;
+  const B = D.TUNING.book, tell = B.propTell !== false && TV_GAMES[ev.sport];
+  let shown;
+  if (!tell) shown = LN.pickProps(pool);
+  else {
+    const m = TV_GAMES[ev.sport](matchSeed(run, ev.key), ev), sheet = sheetOf(ev.sport, m, { clubs: ev.field.map((x) => x.club), names: ev.field.map((x) => x.name) });
+    const count = new Map(pool.map((pr) => [pr, LN.propCount(ev.sport, pr, sheet, m)])); shown = [];
+    for (const g of ['game', 's0', 's1']) {
+      const grp = pool.filter((x) => x.group === g), used = new Set(), took = [], free = (x) => !took.includes(x) && !(x.player && used.has(x.player) && ev.sport !== 'packing');
+      const size = Math.min(g === 'game' ? LN.SHOWN_GAME : LN.SHOWN_SIDE, ev.sport === 'packing' ? grp.length : new Set(grp.map((x) => x.player ?? x.id)).size); // (Prize Packing: the one packer a side, each of their counts)
+      const lies = size >= 2 ? Math.max(0, size - Math.round(size * clamp(B.propTrue ?? 2, 0, 3) / 3)) : 0;
+      const take = (x, n) => { const y = n === x.n ? x : { ...x, n, line: n - 0.5, moved: true }; took.push(x); if (x.player) used.add(x.player); shown.push(y); };
+      const want = (truth, k) => { // (at its own line first, then a line moved to fit)
+        for (const x of grp) { if (k <= 0) return 0; if (!free(x)) continue; const c = count.get(x); if (truth ? c >= x.n : c < x.n) { take(x, x.n); k--; } }
+        // (a line moved: the one whose new line is nearest an even bet, so both sides stay on the board)
+        const moves = grp.filter((x) => free(x) && (truth ? count.get(x) >= 1 : true)).map((x) => { const n = truth ? count.get(x) : count.get(x) + 1; const o = LN.overAt(x.stat, x.mean, n); return { x, n, o, d: Math.abs(o - 0.45) }; }).filter((m) => m.o > 0.12 && m.o < 0.88).sort((a, b) => a.d - b.d); // (a line so far off its price is not worth showing)
+        for (const mv of moves) { if (k <= 0) return 0; if (!free(mv.x)) continue; take(mv.x, mv.n); k--; }
+        return k; };
+      const short = want(true, size - lies); want(false, Math.min(lies, Math.ceil((size - lies - short) / 2))); // (a truth missing: fewer lies too, never a lie alone)
+    }
+    shown.sort((a, b) => pool.findIndex((x) => x.id === a.id) - pool.findIndex((x) => x.id === b.id)); // (in the pool's order: the lie's place tells nothing)
+  }
+  const keep = new Set(shown.map((x) => x.id));
+  for (const pr of pool) if (!keep.has(pr.id)) for (const x of ev.field) delete x.mk[`prop:${pr.id}`];
+  for (const pr of shown) if (pr.moved) priceProp(ev.field, pr, LN.overAt(pr.stat, pr.mean, pr.n), pr.vig);
+  ev.props = shown.map(({ id, tier, stat, side, player, line, n }) => ({ id, tier, stat, side, player, line, n }));
 }
 // a line as the board writes it: −1.5, +1.5
 export const fmtLine = (x) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)}`;
@@ -798,7 +833,9 @@ function genBook(run, floor, sports = null) {
     else if (sp.id === 'beast') { const bf = beastField(run, floor); field = bf.field; extra = { bseed: bf.bseed, card: bf.card }; }
     else if (sp.field === 2) { const p = 0.25 + rng.next() * 0.5; const names = sp.unit === 'team' ? rng.shuffle(D.TEAM_WORDS[0]).slice(0, 2).map((a) => `${a} ${rng.pick(D.TEAM_WORDS[1])}`) : rng.shuffle(D.RACER_WORDS).slice(0, 2); field = [{ name: names[0], p }, { name: names[1], p: 1 - p }]; }
     else { const ws = Array.from({ length: sp.field }, (_, i) => Math.pow(0.72, i) * (0.6 + rng.next() * 0.8)); const tot = sum(ws); const names = rng.shuffle(D.RACER_WORDS); field = ws.map((w, i) => ({ name: names[i], p: w / tot })); }
-    return { key: run.nextId++, sport: sp.id, field: field.map((x) => ({ ...x, ...oddsFor(x.p, field.length) })), bet: null, ...(field.props ? { props: field.props } : {}), ...extra };
+    const ev = { key: run.nextId++, sport: sp.id, field: field.map((x) => ({ ...x, ...oddsFor(x.p, field.length) })), bet: null, ...(field.props ? { props: field.props } : {}), ...extra };
+    settleProps(run, ev); // (BK-18)
+    return ev;
   });
   return { events, min: (D.TUNING.book.minStake ?? 10) * floor * floor };
 }
@@ -1247,10 +1284,12 @@ export function placeTicket(run, slip, startAt = null) {
   for (const key of new Set(legs.map((l) => l.key))) {
     const ev = eventOf(run, key);
     ev.bets = legs.filter((l) => l.key === key); ev.bet = ev.bets[0]; ev.ticket = ticket.id; // (the game has a ticket on it: it is closed to more)
-    if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](((run.seed >>> 0) ^ Math.imul(ev.key + 1, 0x85ebca6b)) >>> 0, ev), on: startAt ? startAt(ev) : Date.now() };
+    if (TV_GAMES[ev.sport]) ev.match = { ...TV_GAMES[ev.sport](matchSeed(run, ev.key), ev), on: startAt ? startAt(ev) : Date.now() };
   }
   return ticket;
 }
+// the seed a game is played from: the run's and the game's own (the same game whenever it is played, BK-18)
+const matchSeed = (run, key) => ((run.seed >>> 0) ^ Math.imul(key + 1, 0x85ebca6b)) >>> 0;
 // One bet on a game, and several on one game off a slip, as plain tickets (the checks and developer mode)
 export const placeBet = (run, key, pick, stake, market = 'win') => !!placeTicket(run, { legs: [{ key, pick, stake, market }] });
 export const placeBets = (run, key, slip) => !!placeTicket(run, { legs: slip.map((b) => ({ key, ...b })) });

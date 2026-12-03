@@ -95,6 +95,8 @@ export const TUNING = {
     homeEdge: 0.03, // HA-2: what home field adds to the home side's price in a team game (Kickball, Globall, DribbleHoops)
     stackVig: 0.05, // BK-7: a second or third bet on the same side of one game pays this much less of its price (they tend to land together)
     parlayVig: 0.05, // BK-9: each leg of a parlay after the first takes this much off its price before the prices are multiplied
+    propTell: true, // BK-18: the props on a game's board are picked by how the game goes (it is played from its seed already): of each three, propTrue come true
+    propTrue: 2, // BK-18: how many of each three props shown come true over their line (the rest do not): 2, two truths and a lie
     cutWait: 20, // WV-4: a set with a new ticket finishes the segment on screen before cutting to the match, waiting at most this many seconds
   },
   // the Sports Book's TVs: which floors each sport's game is on (the Book draws its games from these)
@@ -809,6 +811,6 @@ export const TUNING = {
     betBy: true, byLow: 7, // to win by the smaller margin, and the margin in points
     betByBig: true, byHigh: 14, // to win by the bigger margin, and that margin
     betSpread: true, // the spread in points (BK-10)
-    betProps: false, // props (BK-12): not yet for Grid Iron (docs/GRIDIRON.md, Not built yet)
+    betProps: true, // props (BK-12): the game's and each side's (T2: touchdowns, yards, sacks, interceptions) and the players' (T3: yards, touchdowns, catches, tackles, sacks, interceptions, field goals)
   },
 };

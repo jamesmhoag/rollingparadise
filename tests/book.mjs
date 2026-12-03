@@ -167,6 +167,19 @@ ok(JSON.stringify(TUNING) === JSON.stringify(keep), 'the checks put the tuning b
   const v = fresh(22), ev = R.bookEvent(v, 'globall'); v.fs.book.events.push(ev); R.placeBet(v, ev.key, 0, v.fs.book.min, 'win');
   const t3 = R.ticketsHeld(v)[0]; v.fs.book.events = v.fs.book.events.filter((e) => e.key !== ev.key); const purse = v.purse, r = R.checkTicket(v, t3.id);
   ok(r && v.purse === purse + t3.stake && !R.ticketsHeld(v).length, 'TK-11 a game gone voids the ticket: checkable, the stake handed back'); }
+// BK-18: two truths and a lie: of each three props a board shows (the game's, each side's players'), two come true over
+// their line and one does not, as the game is played; Grid Iron takes props too (the game's, the teams', the players')
+{ const LNm = await import('../js/sport/lines.js'); let groups = 0, bad = 0, short = 0;
+  for (const sport of ['globall', 'kickball', 'dribblehoops', 'gridiron']) for (let s = 1; s <= 4; s++) {
+    const run = fresh(40 + s), ev = R.bookEvent(run, sport); run.fs.book.events.push(ev); R.placeBet(run, ev.key, 0, run.fs.book.min, 'win'); R.resolveBets(run);
+    const sheet = R.statsOf(ev), by = {};
+    for (const pr of ev.props) (by[pr.tier === 2 ? 'game' : `s${pr.side}`] ||= []).push(LNm.propCount(sport, pr, sheet, ev.match) >= pr.n);
+    for (const l of Object.values(by)) { groups++; if (l.length === 2 ? l.filter(Boolean).length !== 1 : l.length !== 3 || l.filter(Boolean).length !== 2) bad++; if (l.length !== 3) short++; } // (a group short of truths: one truth and one lie)
+    ok(Object.keys(ev.field[0].mk).filter((m) => m.startsWith('prop:')).length === ev.props.length, `BK-18 ${sport}: only the props shown are priced`); }
+  ok(groups >= 40 && !bad && short <= groups / 10, `BK-18 every three props shown: two come true and one does not (${bad} of ${groups} groups off, ${short} of two)`);
+  const gi = R.bookEvent(fresh(5), 'gridiron'); ok(gi.props.some((p) => p.tier === 2 && p.side != null) && gi.props.filter((p) => p.tier === 3).length >= 4 && gi.props.every((p) => !t(`run.prop.stat.gridiron.${p.stat}`).startsWith('run.')), 'BK-12 Grid Iron: team and player props, each named');
+  TUNING.book.propTell = false; const blind = R.bookEvent(fresh(6), 'kickball'); ok(blind.props.length === 9, 'BK-18 off: the House picks the props blind'); restore(); }
+
 // every sport's markets have their column on the board and their name on a ticket (no raw keys like floor.col.by7)
 for (const sp of D.SPORTS) for (const m of R.marketsOf(sp.id)) { const col = t(`floor.col.${m}`, { n: 1 }), nm = t(`run.market.${m}`, { n: 1 });
   ok(col && !col.startsWith('floor.col.') && (m === 'win' || (nm && !nm.startsWith('run.market.'))), `BK-8 ${sp.id}: the ${m} market has its column and name`); }

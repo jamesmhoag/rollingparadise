@@ -279,6 +279,6 @@ The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side p
 - The players' numbers on the jerseys show on the close cameras only as the name card's number; on the bodies they are
   too small to draw at the main camera's distance (GT-1).
 - The cheerleaders (GF-5) are a row in front of the home stands, not separate figures.
-- No season numbers per player yet (the introductions' cards, the props), and no post-game player of the game sheet
+- No season numbers per player on the introductions' cards yet (the props have them: docs/BOOK.md BK-19), and no post-game player of the game sheet
   beyond the box score (GB-12).
 - The equipment staff and the camera crew (GF-4) are in the sideline crowd, not their own figures.

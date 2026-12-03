@@ -1970,3 +1970,5 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .opp-hover .bookcards .item { padding-top: 3px; padding-bottom: 3px; } .opp-hover .opp-dice { gap: 2px; } .opp-hover .opp-dice .die { transform: scale(.7); margin: -4px; }
 .trade-hud { gap: 2px; align-items: stretch; } .trade-hud > .row { gap: 6px; align-items: center; flex-wrap: nowrap; } .trade-hud small { padding-left: 34px; }
 .want-tab { font-style: normal; font-size: 10px; font-weight: 800; padding: 2px 5px; border-radius: 6px; background: var(--gold); color: #1a1030; flex: none; }
+/* drawing up a parlay: each price on the board is what the whole parlay would pay with that leg on (BK-9) */
+.odds .btn.odd.pl-next { font-style: italic; color: var(--gold, #e8c66a); }

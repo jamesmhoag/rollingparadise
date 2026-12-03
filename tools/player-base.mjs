@@ -1,19 +1,22 @@
 // The players' and teams' history the Book's props start from (docs/BOOK.md, BK-14): every side of every two-sided
 // league played against the others at even, many times over, each player's and each side's line per game averaged and
 // written to js/content/playerbase.js. A player's season (ST-7) then leans it, as it is played. Run again after the
-// sports change:  node tools/player-base.mjs [games per sport, 400]
+// sports change:  node tools/player-base.mjs [games per sport, 400] [sport …: only these, the rest kept as they are]
 import fs from 'node:fs';
 import * as G from '../js/sport/globall.js';
 import * as KB from '../js/sport/kickball.js';
 import * as DH from '../js/sport/dribblehoops.js';
 import * as P from '../js/sport/packing.js';
+import * as GI from '../js/sport/gridiron.js';
+import { GRID } from '../js/content/gridteams.js';
+import { PLAYER_BASE } from '../js/content/playerbase.js';
 import { statsOf } from '../js/sport/stats.js';
 import { CLUBS } from '../js/content/clubs.js';
 import { TEAMS } from '../js/content/teams.js';
 import { HOOPS } from '../js/content/hoopteams.js';
 import { PACKERS, rivalsOf } from '../js/content/packers.js';
 
-const N = Number(process.argv[2] || 400), out = {};
+const N = Number(process.argv[2] || 400), ONLY = process.argv.slice(3), want = (sp) => !ONLY.length || ONLY.includes(sp), out = ONLY.length ? { ...PLAYER_BASE } : {};
 const r3 = (x) => Math.round(x * 1000) / 1000;
 function play(sport, list, make, whoOf) {
   const acc = {}, team = {}, n = list.length;
@@ -26,11 +29,12 @@ function play(sport, list, make, whoOf) {
   const per = (x, gp) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'gp').map(([k, v]) => [k, r3(v / gp)]));
   return Object.fromEntries(Object.keys(acc).map((id) => [id, { gp: team[id].gp, team: per(team[id], team[id].gp), players: Object.fromEntries(Object.entries(acc[id]).map(([nm, x]) => [nm, { gp: x.gp, ...per(x, x.gp) }])) }]));
 }
-out.globall = play('globall', CLUBS, (seed, [a, b]) => G.script(seed, [{ p: 0.5, club: a }, { p: 0.5, club: b }]), (c) => ({ clubs: c }));
-out.kickball = play('kickball', TEAMS, (seed, [a, b]) => KB.script(seed, [{ p: 0.5, team: a }, { p: 0.5, team: b }]), () => ({}));
-out.dribblehoops = play('dribblehoops', HOOPS, (seed, [a, b]) => DH.script(seed, [{ p: 0.5, team: a }, { p: 0.5, team: b }], true), () => ({}));
+if (want('globall')) out.globall = play('globall', CLUBS, (seed, [a, b]) => G.script(seed, [{ p: 0.5, club: a }, { p: 0.5, club: b }]), (c) => ({ clubs: c }));
+if (want('kickball')) out.kickball = play('kickball', TEAMS, (seed, [a, b]) => KB.script(seed, [{ p: 0.5, team: a }, { p: 0.5, team: b }]), () => ({}));
+if (want('dribblehoops')) out.dribblehoops = play('dribblehoops', HOOPS, (seed, [a, b]) => DH.script(seed, [{ p: 0.5, team: a }, { p: 0.5, team: b }], true), () => ({}));
+if (want('gridiron')) out.gridiron = play('gridiron', GRID, (seed, [a, b]) => GI.script(seed, [{ p: 0.5, team: a }, { p: 0.5, team: b }], true), () => ({}));
 // Prize Packing: each packer against a rival of their class
-{ const acc = {};
+if (want('packing')) { const acc = {};
   for (let g = 0; g < N * 2; g++) { const A = PACKERS[g % PACKERS.length], rv = rivalsOf(A), B = rv[(g * 5) % rv.length], m = P.script((0x85ebca6b * (g + 3)) >>> 0, [{ ...A, p: 0.5 }, { ...B, p: 0.5 }]), sh = statsOf('packing', m, { names: [A.name, B.name] });
     sh?.players?.forEach(([p]) => { const x = (acc[p.name] ||= { gp: 0 }); x.gp++; for (const [k, v] of Object.entries(p.line)) x[k] = (x[k] || 0) + v; }); }
   out.packing = { 0: { gp: 0, team: {}, players: Object.fromEntries(Object.entries(acc).map(([nm, x]) => [nm, { gp: x.gp, ...Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'gp').map(([k, v]) => [k, r3(v / x.gp)])) }])) } }; }

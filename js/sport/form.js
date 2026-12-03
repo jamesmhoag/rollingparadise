@@ -6,10 +6,11 @@ import { PLAYER_BASE } from '../content/playerbase.js';
 import { CLUBS } from '../content/clubs.js';
 import { TEAMS } from '../content/teams.js';
 import { HOOPS } from '../content/hoopteams.js';
+import { GRID } from '../content/gridteams.js';
 
 // a season's games count for as much as PRIOR games of the history: a player's line moves with them, not at once
 export const PRIOR = 6;
-const LIST = { globall: CLUBS, kickball: TEAMS, dribblehoops: HOOPS };
+const LIST = { globall: CLUBS, kickball: TEAMS, dribblehoops: HOOPS, gridiron: GRID };
 export const teamOf = (sport, i) => (LIST[sport] ? LIST[sport][i % LIST[sport].length] : null);
 export const squadOf = (sport, i) => { const tm = teamOf(sport, i); return tm ? [...(tm.squad || []), ...(tm.pen || [])] : []; };
 
@@ -21,8 +22,10 @@ export function posOf(sport, team, name) {
   if (sport === 'globall') return pl?.pos ?? (k <= 0 ? 'GK' : k <= 4 ? 'DF' : k <= 8 ? 'MF' : 'FW'); // (each player's own place in his club's formation; the bench's own)
   if (sport === 'kickball') return pl?.pos === 'R' || k < 0 ? 'R' : 'K';
   if (sport === 'dribblehoops') return /G$/.test(pl?.pos || '') ? 'G' : pl?.pos === 'C' ? 'C' : 'F';
+  if (sport === 'gridiron') return GRID_POS[pl?.pos] || 'OL'; // (Grid Iron's: passer, runner, catchers, the lines, backers and the backs, the kicker)
   return '';
 }
+const GRID_POS = { QB: 'QB', RB: 'RB', WR: 'WR', TE: 'WR', DE: 'DL', DT: 'DL', OLB: 'LB', MLB: 'LB', CB: 'DB', FS: 'DB', SS: 'DB', K: 'K', P: 'P' };
 // blend: the history's line per game and the season's totals over its games
 const blend = (base = {}, seas = null) => {
   const gp = seas?.gp || 0, out = {};
@@ -60,6 +63,7 @@ export const STATS = {
   kickball: { h: 1, hr: 1, rbi: 1, so: -1, k: 1 },
   dribblehoops: { pts: 1, tpm: 1, reb: 1, ast: 1, stl: 1 },
   packing: { takedowns: 1, escapes: 1 },
+  gridiron: { pyd: 1, ptd: 1, int: -1, ryd: 1, rtd: 1, rec: 1, cyd: 1, ctd: 1, tkl: 1, sk: 1, pick: 1, fgm: 1 },
 };
 // the stats shown for a position (the comparisons)
 export const SHOWN = {
@@ -67,4 +71,5 @@ export const SHOWN = {
   kickball: { K: ['h', 'hr', 'rbi', 'so'], R: ['k', 'outs', 'r'] },
   dribblehoops: { G: ['pts', 'tpm', 'ast', 'stl'], F: ['pts', 'reb', 'tpm'], C: ['pts', 'reb'] },
   packing: { P: ['takedowns', 'escapes', 'holds'] },
+  gridiron: { QB: ['pyd', 'ptd', 'int'], RB: ['ryd', 'rtd', 'rec'], WR: ['rec', 'cyd', 'ctd'], DL: ['tkl', 'sk'], LB: ['tkl', 'sk', 'pick'], DB: ['tkl', 'pick'], K: ['fgm'], OL: [], P: [] },
 };

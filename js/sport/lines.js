@@ -76,8 +76,10 @@ export function spreadOf(sport, p) {
 // strikeouts". o: { seed (the game's: which props), season (ST-7's store) }.
 // → [{ id, tier, stat, side (null: the game), player, mean, n (the count the over needs), line, over (its chance) }]
 // how a stat leans with the side's chance of winning (per unit of chance from even), and how wide it spreads (1: Poisson)
-const LEAN = { goals: 0.8, shots: 0.7, assists: 0.6, saves: -0.6, tackles: 0.15, h: 0.5, hr: 0.6, rbi: 0.7, so: -0.5, k: 0.4, pts: 0.35, tpm: 0.45, reb: 0.25, ast: 0.35, stl: 0.3, takedowns: 0.6, escapes: -0.3 };
-const SPREAD = { pts: 2.6, reb: 1.4, ast: 1.4, tackles: 1.3, shots: 1.3, stl: 1.1 };
+const LEAN = { goals: 0.8, shots: 0.7, assists: 0.6, saves: -0.6, tackles: 0.15, h: 0.5, hr: 0.6, rbi: 0.7, so: -0.5, k: 0.4, pts: 0.35, tpm: 0.45, reb: 0.25, ast: 0.35, stl: 0.3, takedowns: 0.6, escapes: -0.3, holds: 0.5,
+  pyd: 0.25, ptd: 0.45, int: -0.4, ryd: 0.45, rtd: 0.55, rec: 0.15, cyd: 0.25, ctd: 0.45, tkl: -0.15, sk: 0.3, pick: 0.35, fgm: 0.2, td: 0.5 };
+// (Grid Iron's yards come in lumps far wider than a count: a run of 40, a pass of 60)
+const SPREAD = { pts: 2.6, reb: 1.4, ast: 1.4, tackles: 1.3, shots: 1.3, stl: 1.1, pyd: 20, ryd: 13, cyd: 15, rec: 1.3, tkl: 1.4, td: 1.2 };
 // the chance a count of mean λ comes to n or more (a Poisson, or wider: a normal, where a stat comes in lumps)
 export function atLeastN(stat, lambda, n) { const w = SPREAD[stat]; if (!w || lambda < 4) return over(lambda, n - 0.5); return 1 - Phi((n - 0.5 - lambda) / Math.sqrt(lambda * w)); }
 const leanOf = (stat, q) => Math.max(0.3, 1 + (LEAN[stat] ?? 0) * (q - 0.5) * 2);
@@ -90,44 +92,63 @@ function lineFor(stat, mean) {
   return { n: best, line: best - 0.5, over: atLeastN(stat, mean, best) };
 }
 // what a sport's side is known for (T2), and its players' (T3), with the least a player must average for it to be a prop
-const SIDE = { globall: ['goals', 'shots'], kickball: ['h', 'hr', 'so'], dribblehoops: ['tpm', 'pts', 'reb'], packing: [] };
-const HEAD = { globall: 'goals', kickball: 'hr', dribblehoops: 'tpm', packing: 'takedowns' };
-const MIN = { goals: 0.22, shots: 1.6, assists: 0.25, saves: 2, tackles: 99, h: 1.3, hr: 0.25, rbi: 0.6, so: 0.55, k: 3, pts: 7, tpm: 1, reb: 4.5, ast: 3, stl: 1.5, takedowns: 0.5, escapes: 0.8 };
+const SIDE = { globall: ['goals', 'shots'], kickball: ['h', 'hr', 'so'], dribblehoops: ['tpm', 'pts', 'reb'], packing: [], gridiron: ['td', 'ryd', 'pyd', 'sk', 'pick'] };
+const HEAD = { globall: 'goals', kickball: 'hr', dribblehoops: 'tpm', packing: 'takedowns', gridiron: 'td' };
+const MIN = { goals: 0.22, shots: 1.6, assists: 0.25, saves: 2, tackles: 99, h: 1.3, hr: 0.25, rbi: 0.6, so: 0.55, k: 3, pts: 7, tpm: 1, reb: 4.5, ast: 3, stl: 1.5, takedowns: 0.5, escapes: 0.8, holds: 0.5,
+  pyd: 140, ptd: 0.9, int: 0.6, ryd: 40, rtd: 0.4, rec: 2.5, cyd: 35, ctd: 0.35, tkl: 4, sk: 0.5, pick: 0.3, fgm: 0.9 };
+// a stat counted as the sum of others (Grid Iron's touchdowns: run in and caught; a pass thrown for one is the catch's)
+const PARTS = { td: ['rtd', 'ctd'] };
+const statOf = (line, st) => (PARTS[st] ? PARTS[st].reduce((n, k) => n + (line?.[k] || 0), 0) : line?.[st] || 0);
+// how many props the board shows: the game's three, three players a side (BK-18: two of each three come true)
+export const SHOWN_GAME = 3, SHOWN_SIDE = 3;
 const rng = (seed) => { let x = seed >>> 0 || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; };
+// → the pool to show them from: [{ id, tier, group ('game', 's0', 's1'), stat, side, player, mean, n, line, over }],
+// each group in the order the House would pick them. pickProps() takes the shown ones; the Book picks them by how
+// the game went instead (run.js, BK-18).
 export function propsOf(sport, p, who = {}, o = {}) {
-  if (!HEAD[sport]) return []; // (a sport without props yet: Grid Iron's, docs/GRIDIRON.md)
+  if (!HEAD[sport]) return [];
   const win = [p, 1 - p], out = [], R = rng((o.seed ?? 1) * 2654435761 + 97), ids = who.clubs || who.teams || [0, 1], season = o.season || null;
   // (a count nobody can set a fair line on, where even the best line is too long or too short both ways, is not a prop)
   const add = (x) => { const L = lineFor(x.stat, x.mean); if (L.over < 0.27 || L.over > 0.7) return false; /* (with the margin on, both sides stay on the ladder) */ out.push({ ...x, ...L }); return true; };
-  // T2: the game's headline count, then three of the sides' (one each at least)
+  // T2: the game's headline count, then the sides' (the two sides' turn about, so the first few have both in them)
   const tl = (i) => (sport === 'packing' ? F.playerLine('packing', 0, who.names?.[i], season) : F.teamLine(sport, ids[i], season));
-  const sideMean = (i, st) => tl(i)[st] * leanOf(st, win[i]) || 0;
+  const sideMean = (i, st) => statOf(tl(i), st) * leanOf(st, win[i]) || 0;
   const head = HEAD[sport];
-  add({ id: head, tier: 2, stat: head, side: null, player: null, mean: sideMean(0, head) + sideMean(1, head) });
-  if (sport === 'packing') add({ id: 'escapes', tier: 2, stat: 'escapes', side: null, player: null, mean: sideMean(0, 'escapes') + sideMean(1, 'escapes') });
-  const sc = []; for (const i of [0, 1]) for (const st of SIDE[sport]) if (sideMean(i, st) > 0.3) sc.push({ i, st, r: R() + (st === head ? 0.25 : 0) });
-  sc.sort((a, b) => b.r - a.r); const took = [];
-  for (const c of sc) { if (took.length >= 3) break; if (took.length === 2 && took.every((x) => x.i === c.i)) continue; took.push(c); } // (both sides in it)
-  for (const c of took) add({ id: `${c.st}${c.i}`, tier: 2, stat: c.st, side: c.i, player: null, mean: sideMean(c.i, c.st) });
-  // T3: up to three players a side, each for what they are known for, the more they stand out the likelier picked
+  add({ id: head, tier: 2, group: 'game', stat: head, side: null, player: null, mean: sideMean(0, head) + sideMean(1, head) });
+  if (sport === 'packing') for (const st of ['escapes', 'holds']) add({ id: st, tier: 2, group: 'game', stat: st, side: null, player: null, mean: sideMean(0, st) + sideMean(1, st) });
+  const sc = [[], []]; for (const i of [0, 1]) { for (const st of SIDE[sport]) if (sideMean(i, st) > 0.3) sc[i].push({ i, st, r: R() + (st === head ? 0.25 : 0) }); sc[i].sort((a, b) => b.r - a.r); }
+  const first = R() < 0.5 ? 0 : 1;
+  for (let k = 0; k < Math.max(sc[0].length, sc[1].length); k++) for (const i of [first, 1 - first]) { const c = sc[i][k]; if (c) add({ id: `${c.st}${c.i}`, tier: 2, group: 'game', stat: c.st, side: c.i, player: null, mean: sideMean(c.i, c.st) }); }
+  // T3: each side's players, each for what they are known for, the more they stand out the likelier picked (a player
+  // once and a stat once a side first, then the rest)
   for (const i of [0, 1]) {
     const list = [];
-    if (sport === 'packing') { const nm = who.names?.[i]; if (nm) for (const st of ['takedowns', 'escapes']) { const m = F.playerLine('packing', 0, nm, season)[st] * leanOf(st, win[i]); if (m >= MIN[st]) list.push({ name: nm, st, m, w: 1 + R() }); } }
+    if (sport === 'packing') { const nm = who.names?.[i]; if (nm) for (const st of ['takedowns', 'escapes', 'holds']) { const m = F.playerLine('packing', 0, nm, season)[st] * leanOf(st, win[i]); if (m >= MIN[st]) list.push({ name: nm, st, m, w: 1 + R() }); } }
     else for (const pl of F.squadOf(sport, ids[i])) {
       const L = F.playerLine(sport, ids[i], pl.name, season); if (!L.base && !L.gp) continue;
       const avg = F.leagueAvg(sport, F.posOf(sport, ids[i], pl.name));
       for (const st of Object.keys(F.STATS[sport])) { const m = (L[st] || 0) * leanOf(st, win[i]); if (m < MIN[st]) continue; list.push({ name: pl.name, st, m, w: (m / Math.max(0.05, avg[st] || m)) * (0.6 + R()) }); }
     }
-    list.sort((a, b) => b.w - a.w); const used = new Set(), stats = new Set(); let k = 0;
-    // (a player once, a stat once a side, while there are others to pick)
-    for (const pass of [0, 1]) for (const c of list) { if (k >= 3) break; if (used.has(c.name) || (!pass && stats.has(c.st))) continue; if (!add({ id: `p${i}${k}`, tier: 3, stat: c.st, side: i, player: c.name, mean: c.m })) continue; used.add(c.name); stats.add(c.st); k++; }
+    list.sort((a, b) => b.w - a.w); const used = new Set(), stats = new Set(), took = new Set(); let k = 0;
+    for (const pass of [0, 1, 2]) for (const c of list) { if (k >= 10) break; const ck = `${c.name}:${c.st}`; if (took.has(ck) || (pass < 2 && used.has(c.name)) || (!pass && stats.has(c.st))) continue;
+      if (!add({ id: `p${i}${k}`, tier: 3, group: `s${i}`, stat: c.st, side: i, player: c.name, mean: c.m })) continue; took.add(ck); used.add(c.name); stats.add(c.st); k++; }
   }
   return out;
 }
+// The props shown from a pool, the House's own way (no game played yet): the first of each group, a player once
+export function pickProps(pool) {
+  const out = [];
+  for (const g of ['game', 's0', 's1']) { const want = g === 'game' ? SHOWN_GAME : SHOWN_SIDE, used = new Set(); let n = 0;
+    for (const x of pool) { if (x.group !== g || n >= want || (x.player && used.has(x.player) && pool.some((y) => y.group === g && !out.includes(y) && y.player && !used.has(y.player)))) continue; out.push(x); if (x.player) used.add(x.player); n++; } }
+  return out;
+}
+// the chance of the over at a line (n: the count it needs), for a prop whose line the Book moves (BK-18)
+export const overAt = (stat, mean, n) => atLeastN(stat, mean, n);
 // The count a prop is settled by, off a finished game's stats sheet (sport/stats.js: each side's players, by name)
 export function propCount(sport, prop, sheet, match) {
-  const side = (i) => sheet?.players?.[i] || [], of = (list, st) => list.reduce((n, x) => n + (x.line?.[st] || 0), 0);
-  if (prop.tier === 3) return side(prop.side).find((x) => x.name === prop.player)?.line?.[prop.stat] ?? 0;
+  const side = (i) => sheet?.players?.[i] || [];
+  if (prop.tier === 3) return statOf(side(prop.side).find((x) => x.name === prop.player)?.line, prop.stat);
   if (sport === 'globall' && prop.stat === 'goals' && match?.score) return prop.side == null ? match.score[0] + match.score[1] : match.score[prop.side];
-  return prop.side == null ? of(side(0), prop.stat) + of(side(1), prop.stat) : of(side(prop.side), prop.stat);
+  const sum = (list) => list.reduce((n, x) => n + statOf(x.line, prop.stat), 0);
+  return prop.side == null ? sum(side(0)) + sum(side(1)) : sum(side(prop.side));
 }
