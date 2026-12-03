@@ -111,6 +111,27 @@ Per sport, the cutaway bank:
 | SS-3 | **You can tell the segment from the set.** Without reading the bar: a different arrangement of what is on the screens for the preview, the result, the stats, the player of the game, the highlights intro, the legacy, the round-up. | Lab |
 | SS-4 | **Lit as a set.** The screens light the desk and the anchors a tone up on their side; the logo glows; the floor takes the screens' reflection. Still, no flicker. | Lab |
 
+### As built (Stages B and S)
+
+- **The logo** (`js/ui/station.js`): an emblem of a sun going down into the sea, cut by two bands, its reflection
+  broken on the water and shimmering slowly, a ball's path circling it; the wordmark PARADISE lit with SPORTS spaced
+  under it between two rules. Drawn straight in the TV's pixels, so it is the same on the TV and in a headless check;
+  three lockups (small, mid, big).
+- **The studio set**: the 28 little screens of bars, scans and tickers are gone. A panelled wall with a cove of light,
+  the main screen behind the desk, and one screen either side showing who the segment is about close up, named under
+  it: before a match each side's star (its key player this season, or its striker or playmaker before a season has
+  any); after it the player of the game and the other side's best; while one player is talked about, them alone.
+  Without anyone to show, the station's emblem. Cards over the wall keep its screens dark. The logo is set into the
+  desk front. Nothing on the wall runs or flickers; the emblem's reflection shimmers and the faces breathe.
+- **Idents, stingers, bumpers**: the post-game show opens on the ident (2.5 s: the sun rising, the bands cutting, the
+  ring sweeping round, the words wiped on, a sweep of light). Every cut into and out of a replay in DribbleHoops,
+  Globall, Kickball and Grid Iron has the stinger (0.8 s: a dark panel with lit edges sweeps in, the cut lands under
+  it, it sweeps on out, the emblem riding in it). Every break opens on the bumper.
+- **Promos**: about one break in two, the middle spot is the station's own: the Sports Book, or what is on.
+- **Cards**: every match card carries the logo in a band across its top; the highlights' title cards the logo over
+  the title.
+- **Still to do**: the stinger in Prize Packing, FastCar and Beast Racing; a sport's own trailer among the promos.
+
 ## Stage G — Grid Iron to the same polish
 
 Everything docs/ANIMATION.md and docs/VARIETY.md did for the other sports, for Grid Iron:
