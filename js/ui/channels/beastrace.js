@@ -183,16 +183,20 @@ function bar(scr, left, right, line, sec, lineCol = W) {
 // The track from above, in the corner of the picture over the running order: the oval, the wire, and a dot for every
 // runner (the leader a bigger, brighter one), so where the whole field is can be seen while the camera is on the front
 // of it. xs: the runners (as runnersAt gives them); lead: the leader.
-const MAP = { x: 107, y: 70, w: 52, h: 26 };
+// (bottom left, see-through: no box, the picture shows round the oval; scaled up so the dots in a bunch stand apart)
+const MAP = { x: 2, y: 50, w: 92, h: 46 };
 function trackMap(scr, xs, lead) {
   const G = geo(), X = G.hw + G.far + 1, Z = G.far + 1, k = Math.min((MAP.w - 4) / (2 * X), (MAP.h - 4) / (2 * Z)), cx = MAP.x + MAP.w / 2, cy = MAP.y + MAP.h / 2;
   const pt = (a) => [Math.round(cx + a.x * k), Math.round(cy - a.z * k)];
-  scr.rect(MAP.x, MAP.y, MAP.w, MAP.h, K); scr.rect(MAP.x, MAP.y, MAP.w, 1, E); scr.rect(MAP.x, MAP.y, 1, MAP.h, S);
-  for (let s = 0; s < 96; s++) { const [x, y] = pt(CO.at(CO.wireAt() + (s / 96) * CO.LAP(), CO.MID)); scr.set(x, y, M); }
-  { const [x0, y0] = pt(CO.at(CO.wireAt(), 0)), [, y1] = pt(CO.at(CO.wireAt(), CO.PATHS + 1)); scr.rect(x0, Math.min(y0, y1) - 1, 1, Math.abs(y1 - y0) + 3, W); } // (the wire)
-  const ord = xs.map((x) => x.i).sort((a, b) => xs[a].p - xs[b].p); // (back markers first, the leader drawn last, on top)
-  for (const i of ord) { const a = CO.at(xs[i].p, CO.MID), sp = (xs[i].lat - CO.MID) * 2.2 * CO.pathGap(), [x, y] = pt({ x: a.x + a.out[0] * sp, z: a.z + a.out[1] * sp }); // (spread across the track a little more than it is, so a bunch reads as a bunch)
-     if (i === lead) scr.rect(x - 1, y - 1, 2, 2, W); else scr.set(x, y, H); }
+  for (let s = 0; s < 160; s++) { const [x, y] = pt(CO.at(CO.wireAt() + (s / 160) * CO.LAP(), CO.MID)); scr.set(x, y + 1, K); scr.set(x, y, M); }
+  { const [x0, y0] = pt(CO.at(CO.wireAt(), 0)), [, y1] = pt(CO.at(CO.wireAt(), CO.PATHS + 1)); scr.rect(x0 - 1, Math.min(y0, y1) - 2, 3, Math.abs(y1 - y0) + 5, K); scr.rect(x0, Math.min(y0, y1) - 1, 1, Math.abs(y1 - y0) + 3, W); } // (the wire)
+  // (spread across the track more than it is, so a bunch reads as a bunch; every rim drawn before any dot, so one dot's rim never covers another)
+  // (and the gaps behind the leader drawn five times as long: at this scale the whole field is a few pixels long)
+  const front = xs[lead]?.p ?? Math.max(...xs.map((x) => x.p));
+  const at = xs.map((x) => { const a = CO.at(front - (front - x.p) * 5, CO.MID), sp = (x.lat - CO.MID) * 3.5 * CO.pathGap(); return pt({ x: a.x + a.out[0] * sp, z: a.z + a.out[1] * sp }); });
+  const size = (i) => (i === lead ? 3 : 1), corner = (i) => (i === lead ? 1 : 0);
+  for (const x of xs) { const [px, py] = at[x.i], c = corner(x.i); scr.rect(px - c - 1, py - c - 1, size(x.i) + 2, size(x.i) + 2, K); }
+  for (const i of xs.map((x) => x.i).sort((a, b) => xs[a].p - xs[b].p)) { const [px, py] = at[i], c = corner(i); scr.rect(px - c, py - c, size(i), size(i), i === lead ? W : H); } // (back markers first, the leader on top)
 }
 const tag = (who, i) => `${who.runners[i].num} ${up(who.runners[i].name)}`;
 const raceOf = (who) => up(t('tv.br.raceOf', { n: (who.race ?? 0) + 1, of: who.of ?? 1 }));
