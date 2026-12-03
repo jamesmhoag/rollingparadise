@@ -49,7 +49,7 @@ export const GUIDE = {
   'stat:cunning': { name: 'Cunning (Opportunity)', def: 'The reward for holding back bids.',
     how: ['Bid fewer chips than you may and the House puts Opportunity chips on your Bet with the Insurances; bid them later.', 'Earned by focus: T1 (a chip in every row of your Stake or Bet) gives +1; T1 in both zones gives a Rascal +1 more.'] },
   'stat:conviction': { name: 'Conviction (Power)', def: 'The reward for holding back rolls.',
-    how: ['Roll fewer dice than you may and the House puts Power chips on your Bet with the Investments; they add to your roll effects this turn.', 'Earned by focus: T1 (a chip in every row of your Stake or Bet) gives +1; T1 in both zones gives a Technician +1 more.'] },
+    how: ['Roll fewer dice than you may and the House puts Power chips on your Bet with the Investments; each raises the effect value of the other chips in its stack this turn.', 'Earned by focus: T1 (a chip in every row of your Stake or Bet) gives +1; T1 in both zones gives a Technician +1 more.'] },
   'stat:balance': { name: 'Balance (Stack height)', def: 'How tall your stacks can grow.',
     how: ['Taller stacks let you put more chips in the same spaces when you lay out your position.'] },
   'stat:versatility': { name: 'Versatility (Bet rows)', def: 'How many rows your Bet has.',
