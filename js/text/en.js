@@ -3773,6 +3773,7 @@ export default {
   "packing.guard.head": "Protect head",
   "packing.guard.arm": "Protect arm",
   "tv.call.shortly": "Match starts shortly",
+  "tv.call.enters": "Here comes {name}",
   "tv.replay": "Replay",
   "tv.cut.boo": "Boo!",
   "tv.mv.lg": "Lg avg",

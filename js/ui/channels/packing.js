@@ -192,6 +192,8 @@ export const PAIRS = {
   // by their chairs (each packer at their own side, whoever attacks)
   corner: { home: true, a: ['up', 26, 1], d: ['up', 134, -1], wig: ['shift', 'shift'] },
   sit: { home: true, a: ['sit', 12, 1], d: ['sit', 148, -1], wig: ['drink', 'drink'] },
+  out: { home: true, a: ['up', -100, 1], d: ['up', 260, -1], wig: ['breathe', 'breathe'] }, // (both still back in the tunnels, before the entrances)
+  enter0: { home: true, a: ['sit', 12, 1], d: ['up', 260, -1], wig: ['drink', 'breathe'] }, // (the first in and sat, the second still to come)
 };
 // the takedowns go through a lunge, and the walk to the chairs stands up first
 const VIA = { corner: 'corner' };
@@ -340,6 +342,16 @@ function transit(b, k, extra = 0) {
   return stepped(Math.min(1, (k * b.dur) / secs), secs);
 }
 const bridgesIn = (A, B) => Math.max(...[0, 1].map((i) => bridgeFigs(A.fig[i], B.fig[i], Math.sign(B.j[i][HIP][0] - A.j[i][HIP][0]) * A.dir[i] || 1, 0).length));
+// who wears which face (BC-24): in a hold going on, held, and fought out at the finish, the one held in agony and the
+// one holding straining; in a hold being escaped or reversed, the same until the break. → [mood of 0, mood of 1]
+export function moodsOf(b, k) {
+  const e = b.ex, set = (a) => { const m = [null, null]; m[a] = 'strain'; m[1 - a] = 'agony'; return m; };
+  if (b.kind === 'endfight' || b.kind === 'end') return set(b.att);
+  if (b.kind === 'idle' && /^(hold|end):/.test(String(b.pose))) return set(b.att);
+  if (b.kind === 'move' && e && (e.res === 'hold' || e.res === 'finish') && k > 0.4) return set(e.att);
+  if (b.kind === 'move' && e && e.depth > 0 && (e.res === 'escape' || e.res === 'reverse') && k > 0.2 && k < 0.45) return set(e.att);
+  return [null, null];
+}
 // the packers at this moment
 function packers(b, k, sec) {
   const from = placePair(b.from, b.attFrom, b.cxFrom ?? b.cx, b.swapFrom), to = placePair(b.pose, b.att, b.cx, b.swap);
@@ -348,6 +360,14 @@ function packers(b, k, sec) {
     const v = placePair('corner', b.att, b.cx), s = k * b.dur, u = stepped(Math.min(1, s / 0.5), 0.5), w = stepped(Math.max(0, Math.min(1, (s - 0.5) / (b.dur - 0.5))), b.dur - 0.5);
     const T = u < 1 ? turnPair(from, v, u) : turnPair(v, to, w);
     return { ...T, front: to.front, wig: u < 1 ? ['breathe', 'breathe'] : ['walk', 'walk'], fig: u < 0.5 ? from.fig : to.fig };
+  }
+  if (b.kind === 'entrance') { // BC-25 in from the tunnel in the robe, down the aisle to the chair (a fist up to the crowd on the way), turned and sat
+    const w = b.w, s = k * b.dur, walk = b.dur - 1.7, x0 = from.j[w][HIP][0], chair = to.j[w][HIP][0], way = Math.sign(chair - x0) || 1, stop = chair - way * 5;
+    const u = stepped(Math.min(1, s / walk), walk), v = stepped(Math.max(0, Math.min(1, (s - walk - 0.3) / 0.9)), 0.9), at = place(F.up, x0 + (stop - x0) * u, GROUND, way, Z);
+    const j = from.j.slice(), dir = from.dir.slice(), turn = [0, 0], fig = from.fig.slice(), wig = from.wig.slice();
+    if (s < walk) { j[w] = at; dir[w] = way; fig[w] = 'up'; wig[w] = u > 0.45 && u < 0.65 ? 'pump' : 'walk'; }
+    else { const T = turning(at, to.j[w], way, to.dir[w], v); j[w] = T.j; dir[w] = T.dir; turn[w] = T.turn; fig[w] = v < 0.5 ? 'up' : to.fig[w]; wig[w] = v < 1 ? 'breathe' : to.wig[w]; }
+    return { j, dir, turn, fig, wig, front: to.front };
   }
   if (b.kind === 'result') { // up off the mat beside the referee, the wrist taken, then the arm raised
     const lo = placePair('raiseLow', b.att, b.cx, b.swap), s = k * b.dur, a = stepped(Math.min(1, s / 0.9), 0.9), r = stepped(Math.max(0, Math.min(1, (s - 1.1) / 0.5)), 0.5); // (up off the mat through its in-betweens)
@@ -477,15 +497,26 @@ function person(scr, J, gy, dir, look, animal, fig, sec, cam, o = {}) {
   const x = cam ? 80 + (off * Math.cos(th) + (o.near || 0) * Math.sin(th) * Z) * zoom : hx, y = cam ? cam.gy + (gy - GROUND) * zoom + depth * Math.sin(cam.pitch) * Z * zoom : gy;
   if (o.side != null) { const up = (gy - J[HIP][1]) * zoom; scr.note('actor', Math.round(x), Math.round(y - up), { side: o.side }); scr.note('part', Math.round(x), Math.round(y - up * 2.1), { side: o.side }); } // (the hip and about the head: HL-12)
   const z = Z * zoom, yaw = sq ? undefined : dir * th + (o.turn || 0), round = sq || Math.abs(yaw) > 0.25, shade = HEAD_LOOK.style === 'shade';
-  const head = round ? { head3: head3(animal, { turn: sq ? Math.sin(sec * 1.3) * 0.5 : -(o.turn || 0) * 0.6, size: roundSize(animal) }) } : { head: (Jr) => { const px = headFor(animal, Jr, dir, fig, sec, headScale(z)); return shade ? shaded(px) : px; } };
+  const head = round ? { head3: head3(animal, { turn: sq ? Math.sin(sec * 1.3) * 0.5 : -(o.turn || 0) * 0.6, size: roundSize(animal) }) } : { head: (Jr) => { const px = headFor(animal, Jr, dir, fig, sec, headScale(z), o.mood); return shade ? shaded(px) : px; } };
   return athlete(scr, unplace(J, hx, gy, dir * far, Z), look, { x: Math.round(x), y: Math.round(y), z, dir, plane: sq, yaw, pitch: cam?.pitch || 0, build: o.build || BUILDS.packing, only: o.only, near: o.depth || 0, hold: o.hold, join: o.join, ...head });
 }
 // The cameras (BC-18). The main one is side on to the mat, wide. A hold put on is watched from closer; the fight at
 // the end, the pin or the tap, from close in; and a highlight in the studio show from a camera on the far side of the
 // mat (everything left for right), closer than the main one. → null for the main camera
-function cameraFor(b, replay, cx) {
+// The far arena camera (BC-24): from the back of the hall, the platform small in the middle of the picture, the stands
+// round it: the entrances, the walk out, the walk back to the chairs, and now and then a shoot at neutral. The pin and the
+// tap (BC-24) cut in again, to the two faces: the held one's agony, the holder's strain.
+const WIDE = { zoom: 0.5, gy: 70 };
+export const wideShot = (b) => ['entrance', 'walk', 'corner'].includes(b.kind) || (b.kind === 'idle' && ['stance', 'apart'].includes(b.pose) && hash(Math.round(b.t * 10)) < 0.35);
+export const faceShot = (b, k) => (b.kind === 'endfight' ? k > 0.3 && k < 0.78 : b.kind === 'end' ? k < 0.45 : false);
+function cameraFor(b, replay, cx, J = null, k = 0) {
   const at = (zoom, gy, far = false) => ({ zoom, yaw: 0, pitch: 0, gy, cx, far });
+  if ((b.kind === 'endfight' || b.kind === 'end') && J && faceShot(b, k)) { // (in on the two heads)
+    const d = J[1 - b.att][HEAD], a = J[b.att][HEAD], hx = d[0] * 0.6 + a[0] * 0.4, hy = d[1] * 0.65 + a[1] * 0.35, zoom = Math.min(2.7, 56 / (Math.abs(a[1] - d[1]) + 18), 120 / (Math.abs(a[0] - d[0]) + 30)); // (on the held one's face, the holder's in with it, as close as both allow)
+    return { zoom, yaw: 0, pitch: 0, gy: Math.round(56 - (hy - GROUND) * zoom), cx: hx, far: replay };
+  }
   if (b.kind === 'endfight' || b.kind === 'end') return at(1.85, 102, replay);
+  if (wideShot(b)) return { zoom: WIDE.zoom, yaw: 0, pitch: 0, gy: WIDE.gy, cx: MID, far: replay, wide: true };
   if (b.scene === 'pre' || b.scene === 'final') return null;
   if (replay && ['idle', 'move', 'react'].includes(b.kind)) return at(1.4, 99, true);
   if (b.kind === 'idle' && String(b.pose).startsWith('hold:')) return at(1.45, 100);
@@ -504,6 +535,46 @@ function closeRoom(scr, sec, hype, cam) {
   scr.ellipse(cx, cy, rx, ry, E); scr.ellipse(cx, cy, rx - Math.round(4 * z), ry - Math.round(2 * z), M);
   scr.relight(0, top, SW - 1, SH - 1, (x, y) => { const d = ((x - cx) * (x - cx)) / (46 * 46 * z * z) + ((y - cy) * (y - cy)) / (11.5 * 11.5 * z * z); return d < 0.55 ? -1 : d < 0.8 && (x + y) % 2 === 0 ? -1 : 0; });
   scr.ellipse(cx, cy, Math.round(6 * z), Math.round(2 * z), H); scr.ellipse(cx, cy, Math.round(4 * z), Math.round(z), E);
+}
+
+// The hall from the far camera: the roof's lights and the big screen hung over the ring, the stands all round rising into
+// the dark, the tunnels each side, the platform small in the middle of the floor in its pool of light, and the front rows
+// in shadow under the picture. spot: where a light follows someone in (an entrance), across the picture.
+function arenaRoom(scr, sec, hype, cam, spot = null) {
+  const X = (x) => Math.round(80 + (x - cam.cx) * (cam.far ? -1 : 1) * cam.zoom), Y = (y) => Math.round(cam.gy + (y - GROUND) * cam.zoom), z = cam.zoom, floor = Y(45) - 2;
+  scr.fill(K);
+  for (let x = 0; x < SW; x += 10) scr.line(x, 0, x + 5, 5, S, 1); scr.rect(0, 5, SW, 1, S); // (the roof's trusses)
+  for (let i = 0; i < 9; i++) { const x = 8 + i * 18; scr.rect(x, 6, 3, 1, i % 2 ? H : W); } // (the lights along it)
+  scr.rect(70, 7, 20, 9, S); scr.rect(71, 8, 18, 7, M); scr.rect(72, 9, 7, 5, wave(sec, 1.3, 0) > 0 ? E : H); scr.rect(81, 9, 7, 5, wave(sec, 1.3, 2) > 0 ? H : E); scr.rect(79, 5, 2, 2, S); // (the big screen over the ring)
+  for (let row = 0; row < 8; row++) { // the stands: rows of the crowd rising into the dark, the near ones lit by the ring
+    const y = 18 + row * 4, c = row < 2 ? S : row < 5 ? M : E;
+    scr.rect(0, y + 3, SW, 1, row < 3 ? K : S);
+    for (let n = 0; n < 54; n++) { const r = hash(row * 97 + n * 13), x = n * 3 + (row % 2), up = hype > 0.4 + r * 0.5 && wave(sec, 3 + r * 4, r * 9) > 0; scr.set(x, y + 1 - (up ? 1 : 0), r < 0.5 ? c : darker(c)); scr.set(x, y + 2, darker(c)); }
+  }
+  for (const side of [-1, 1]) { const tx = side < 0 ? 4 : SW - 12; scr.rect(tx, floor - 12, 8, 12, S); scr.rect(tx + 1, floor - 11, 6, 11, M); scr.rect(tx + 2, floor - 10, 4, 10, E); } // (the tunnels, lit from inside)
+  scr.rect(0, floor, SW, SH - floor, S); scr.tone(0, floor + 20, SW, SH - floor - 20, 1, (x, y) => (x + y) % 2 === 0); // (the floor of the hall)
+  for (let y = 45; y < 94; y++) { const f = (y - 45) / 49, x0 = 12 - 16 * f; scr.rect(X(x0), Y(y), Math.round((SW - x0 * 2) * z), 1, S); } // the platform
+  scr.rect(X(-4), Y(94), Math.round(168 * z), Math.max(2, Math.round(6 * z)), E); scr.rect(X(-4), Y(94), Math.round(168 * z), 1, W);
+  const cx = X(MID), cy = Y(73); scr.ellipse(cx, cy, Math.round(62 * z), Math.round(18 * z), E); scr.ellipse(cx, cy, Math.round(58 * z), Math.round(16 * z), M); scr.ellipse(cx, cy, 3, 1, H);
+  scr.relight(cx - 40, cy - 14, cx + 40, cy + 14, (x, y) => { const d = ((x - cx) * (x - cx)) / (34 * 34 * z * z) + ((y - cy) * (y - cy)) / (10 * 10 * z * z); return d < 0.6 ? -1 : d < 1 && (x + y) % 2 === 0 ? -1 : 0; }); // (its pool of light)
+  for (const x of [11, 149]) { const cx0 = X(x), cy0 = Y(GROUND - 9); scr.rect(cx0 - 3, cy0, 7, 1, K); scr.rect(cx0 - 3, cy0 + 1, 1, 4, K); scr.rect(cx0 + 3, cy0 + 1, 1, 4, K); scr.rect(x < MID ? cx0 - 3 : cx0 + 3, cy0 - 6, 1, 6, K); } // (the two chairs, at their corners)
+  if (spot != null) scr.relight(0, 7, SW - 1, floor + 6, (x, y) => (Math.abs(x - spot) < 2 + (y - 7) * 0.2 && (x + y) % 2 === 0 ? -1 : 0)); // (the light following them in)
+  for (let n = 0; n < 40; n++) { const r = hash(n * 31 + 5), x = n * 4 + Math.floor(r * 3), y = 96 + Math.floor(r * 3) - (hype > 0.5 + r * 0.5 && wave(sec, 4 + r * 3, r * 7) > 0 ? 1 : 0); scr.rect(x, y, 3, 3, K); scr.set(x + 1, y - 1, K); scr.set(x + 1, y - 1 + (r < 0.5 ? 0 : 1), S); } // (the front rows, in shadow)
+}
+
+// Robes for the entrances (BC-25): each packer comes out in a robe, their own colour, and keeps it on in the chair until
+// the walk out; then it hangs on the chair back. ROBES[i]: [robe, trim].
+const ROBES = [[M, W], [E, S]];
+export const robed = (b) => ['entrance', 'pre', 'intro'].includes(b.kind);
+const robeLook = (i) => ({ ...LOOKS[i], suit: ROBES[i][0], sleeve: ROBES[i][0], thigh: ROBES[i][0] });
+// the skirt of the robe from the hips to below the knees, the belt, the lapel (J: where the joints came out on the picture)
+function robeOver(scr, J, i, zs) {
+  const [robe, trim] = ROBES[i], kn = [(J[KB][0] + J[KF][0]) / 2, (J[KB][1] + J[KF][1]) / 2], hip = J[HIP], hem = [hip[0] + (kn[0] - hip[0]) * 1.25, hip[1] + (kn[1] - hip[1]) * 1.25];
+  const band = (c, grow) => { const n = Math.max(4, Math.round(Math.hypot(hem[0] - hip[0], hem[1] - hip[1]))); for (let q = 0; q <= n; q++) { const f = q / n; scr.disc(Math.round(hip[0] + (hem[0] - hip[0]) * f), Math.round(hip[1] + (hem[1] - hip[1]) * f), Math.max(1, Math.round((1.3 + 0.4 * f) * zs)) + grow, c); } };
+  band(K, 1); band(robe, 0);
+  const w = [Math.round(hip[0] + (J[NECK][0] - hip[0]) * 0.25), Math.round(hip[1] + (J[NECK][1] - hip[1]) * 0.25)], r = Math.max(1, Math.round(1.6 * zs));
+  scr.rect(w[0] - r, w[1], r * 2 + 1, Math.max(1, Math.round(zs / 2)), trim); // (the belt)
+  scr.line(Math.round(J[NECK][0]), Math.round(J[NECK][1]), w[0], w[1], trim, 1); // (the lapel)
 }
 
 // ---------- the referee ----------
@@ -606,7 +677,7 @@ function midSize(px, scale) {
   return [...out.map(([x, y, c]) => (dark.has(`${x},${y}`) ? [x, y, K] : [x, y, c])), ...[...dark].filter((k) => !seen.has(k)).map((k) => [...k.split(',').map(Number), K])];
 }
 const bounds = (px) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of px) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; };
-function doubled(animal, px) {
+function doubled(animal, px) { // (animal: the cache's key, the animal and its mood)
   if (BIG.has(animal)) return BIG.get(animal);
   const at = new Map(px.map(([x, y, c]) => [`${x},${y}`, c])), g = (x, y) => at.get(`${x},${y}`) ?? -1, out = [];
   const [x0, y0, x1, y1] = bounds(px);
@@ -642,10 +713,40 @@ export const HEAD_SIZE = { units: 5.6 };
 const DRAWN_AVG = Object.values(HEADS).reduce((a, h) => a + h.art.length, 0) / Object.keys(HEADS).length;
 export const headScale = (z) => (HEAD_SIZE.units * z) / DRAWN_AVG;
 export const roundSize = (animal) => ((HEADS[animal] || HEADS.owl).art.length / DRAWN_AVG) * HEAD_SIZE.units / roundHeight(animal);
-export function headFor(animal, j, dir, fig, sec = 0, big = 1) {
+// Faces under strain (BC-24): where each drawing's eye and mouth are (in its art), and the two looks. In agony (the one
+// held, in a hold and at the finish): the eye screwed shut, the brow kinked up, the mouth open, a tear running and sweat
+// flying off; straining (the one holding): the eye fixed under a brow drawn down hard, the teeth gritted, sweat off the
+// top of the head. ph: which frame of the sweat and the tear (they run).
+export const FACES = { owl: { eye: [6, 4], mouth: [8, 7] }, hog: { eye: [4, 3], mouth: [9, 5] }, fox: { eye: [4, 4], mouth: [9, 6] }, ant: { eye: [3, 5], mouth: [7, 7] },
+  yak: { eye: [8, 5], mouth: [11, 9] }, emu: { eye: [2, 2], mouth: [6, 3] }, olm: { eye: [9, 2], mouth: [13, 4] }, eel: { eye: [12, 6], mouth: [12, 8] },
+  cod: { eye: [9, 4], mouth: [12, 7] }, bat: { eye: [4, 6], mouth: [9, 7] }, asp: { eye: [7, 2], mouth: [8, 4] }, fly: { eye: [5, 4], mouth: [6, 8] } };
+export const MOODS = ['agony', 'strain'];
+const MOOD_PX = new Map();
+function moodPixels(animal, mood, ph) {
+  const key = `${animal}|${mood}|${ph}`; if (MOOD_PX.has(key)) return MOOD_PX.get(key);
+  const H = HEADS[animal] || HEADS.owl, F = FACES[animal] || FACES.owl, at = new Map(pixelsOf(animal).map(([x, y, c]) => [`${x + H.at[0]},${y + H.at[1]}`, c]));
+  const get = (x, y) => at.get(`${x},${y}`), put = (x, y, c) => at.set(`${x},${y}`, c), on = (x, y, c) => { if (get(x, y) !== undefined) put(x, y, c); };
+  const [ex, ey] = F.eye, [mx, my] = F.mouth, skin = [get(ex - 1, ey + 1), get(ex - 2, ey), get(ex, ey + 2), E].find((c) => c !== undefined && c !== K && c !== W);
+  for (let y = ey - 1; y <= ey + 1; y++) for (let x = ex - 1; x <= ex + 1; x++) on(x, y, skin); // (the eye, opened out of the drawing)
+  const xs = [...at.keys()].map((k) => k.split(',').map(Number)), top = Math.min(...xs.map((q) => q[1])), back = Math.min(...xs.map((q) => q[0]));
+  if (mood === 'agony') {
+    on(ex - 1, ey, K); on(ex, ey, K); on(ex + 1, ey, K); on(ex - 1, ey - 1, K); // (screwed shut, the brow kinked up at the back)
+    on(mx - 1, my, K); on(mx, my, K); on(mx - 1, my + 1, K); on(mx, my + 1, K); // (the mouth open)
+    on(ex, ey + 1 + (ph % 2), W); // (a tear, running)
+    put(back - 2 - ph, top + 2 + ph, W); // (sweat flying off the back of the head)
+  } else {
+    on(ex, ey, K); on(ex - 1, ey - 2, K); on(ex, ey - 1, K); on(ex + 1, ey - 1, K); // (the eye fixed under a brow drawn down)
+    on(mx - 1, my, W); on(mx, my, W); on(mx - 1, my + 1, K); on(mx, my + 1, K); on(mx + 1, my, K); // (the teeth gritted)
+    put(back + 2, top - 2 - (ph % 2), W); // (sweat off the top of the head)
+  }
+  const out = [...at].map(([k, c]) => { const [x, y] = k.split(',').map(Number); return [x - H.at[0], y - H.at[1], c]; });
+  MOOD_PX.set(key, out); return out;
+}
+export function headFor(animal, j, dir, fig, sec = 0, big = 1, mood = null) {
   const H = HEADS[animal] || HEADS.owl, n = NECKS[animal] || [H.at[0], H.at[1] + 3], nx = n[0] - H.at[0], ny = n[1] - H.at[1];
-  let px = pixelsOf(animal).map(([x, y, c]) => [x - nx, y - ny, c]); // (from the neck point)
-  px = scaledHead(animal, px, big); // (any size: from the drawing, or the doubled drawing brought down or up)
+  const ph = Math.floor(sec * 6) % 3, key = mood ? `${animal}|${mood}|${ph}` : animal;
+  let px = (mood ? moodPixels(animal, mood, ph) : pixelsOf(animal)).map(([x, y, c]) => [x - nx, y - ny, c]); // (from the neck point)
+  px = scaledHead(key, px, big); // (any size: from the drawing, or the doubled drawing brought down or up)
   const lie = LIE[fig], toward = j[NECK][0] < j[HIP][0] ? -1 : 1; // (which way the top of the head points, lying down)
   const ox = Math.round((j[NECK][0] - j[HEAD][0]) * 0.5), oy = Math.round((j[NECK][1] - j[HEAD][1]) * 0.5), at = (x, y, c) => [x + ox, y + oy, c];
   if (lie === 'up') return px.map(([x, y, c]) => (toward < 0 ? at(y, -x, c) : at(-y, -x, c)));
@@ -715,9 +816,10 @@ function matShadow(scr, j) {
   scr.toneEllipse(Math.round((x0 + x1) / 2), GROUND + 1, Math.round((x1 - x0) / 2) + 5, 2, 1);
 }
 // a chair and a water bottle by each packer's corner
-function chairs(scr) {
+function chairs(scr, robes = false) {
   const y = GROUND - 9; // (the seat, where a sitting packer's hips are)
   for (const [x, d] of [[11, 1], [149, -1]]) { scr.toneEllipse(x, y + 9, 8, 1, 1); scr.rect(x - 5, y, 11, 2, K); scr.rect(x - 5, y, 11, 1, S); scr.rect(x - 5 * d, y - 12, 2, 14, K); scr.rect(x - 5 * d + (d > 0 ? 1 : 0), y - 12, 1, 12, S); scr.rect(x - 4, y + 2, 1, 7, K); scr.rect(x + 4, y + 2, 1, 7, K); scr.rect(x + 8 * d, y + 3, 3, 6, W); scr.rect(x + 8 * d + 2, y + 3, 1, 6, H); scr.rect(x + 8 * d, y + 5, 3, 2, E); scr.rect(x + 8 * d, y + 2, 3, 1, M); }
+  if (robes) for (const [x, d, i] of [[11, 1, 0], [149, -1, 1]]) { const bx = x - 5 * d - (d > 0 ? 1 : 0), by = GROUND - 22; scr.rect(bx - 1, by - 1, 4, 13, K); scr.rect(bx, by, 2, 11, ROBES[i][0]); scr.rect(bx, by + 4, 2, 1, ROBES[i][1]); } // (each robe hung over its chair back)
 }
 // the front crowd: dark heads and shoulders over the platform's edge, every animal, jumping on the big moments (a gap
 // in the middle for the desk)
@@ -809,15 +911,24 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
     const P = packers(b, k, sec);
     const order = P.front === 1 ? [0, 1] : [1, 0];
     const J = [0, 1].map((i) => snap(idle(P.j[i], P.wig[i], sec, i * 2.3 + 0.7, hype)));
-    const cam = cameraFor(b, far, (J[0][HIP][0] + J[1][HIP][0]) / 2);
-    if (cam) closeRoom(scr, sec, hype, cam); else { room(scr, sec, hype); mat(scr); chairs(scr); }
-    if (b.scene !== 'pre') referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF], cam); // (not while the title card is up: he would stand behind it; behind the packers, even down at the shoulders for a pin)
+    const mood = moodsOf(b, k);
+    if (b.kind === 'endfight' || (b.kind === 'end' && k < 0.6)) { // (the held one struggling under it: hands and feet thrashing, a beat apart)
+      const d = 1 - b.att, f = Math.floor(sec * 9); J[d] = J[d].map((p, n) => ([HB, HF, FB, FF].includes(n) ? [p[0] + ((f + n) % 2 ? 1 : -1), p[1] - ((f + n) % 3 === 0 ? 1 : 0)] : p));
+    }
+    const cam = cameraFor(b, far, (J[0][HIP][0] + J[1][HIP][0]) / 2, J, k);
+    const zs = Z * (cam?.zoom ?? 1), sx = (x) => (cam ? 80 + (x - cam.cx) * (cam.far ? -1 : 1) * cam.zoom : x);
+    if (cam?.wide) arenaRoom(scr, sec, hype, cam, b.kind === 'entrance' ? Math.round(sx(J[b.w][HIP][0])) : null);
+    else if (cam) closeRoom(scr, sec, hype, cam); else { room(scr, sec, hype); mat(scr); chairs(scr, !robed(b)); }
+    if (b.scene !== 'pre' && b.scene !== 'entrance') referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF], cam); // (not while the title card is up: he would stand behind it; behind the packers, even down at the shoulders for a pin)
     if (!cam) for (const i of [0, 1]) matShadow(scr, J[i]);
     else for (const i of [0, 1]) { const lo = Math.min(J[i][HIP][0], J[i][FB][0], J[i][FF][0]), hi = Math.max(J[i][HIP][0], J[i][FB][0], J[i][FF][0]); scr.toneEllipse(Math.round(80 + ((lo + hi) / 2 - cam.cx) * (cam.far ? -1 : 1) * cam.zoom), cam.gy + 1, Math.round(((hi - lo) / 2 + 5) * cam.zoom), Math.round(2 * cam.zoom), 1); }
-    order.forEach((i, n) => person(scr, J[i], GROUND, P.dir[i], LOOKS[i], who.animals[i], P.fig[i], sec, cam, { near: n ? 0.9 : -0.9, depth: n ? 0.9 : -0.9, hold: !n, join: !!n, turn: P.turn?.[i] || 0, side: i })); // (each the way its body faces: in a stance, each other; the two drawn as one, so where they hold each other their limbs pass in front of and behind each other as bodies do: AN-30, AN-31)
+    const robe = robed(b), look = (i) => (robe ? robeLook(i) : LOOKS[i]), shown = [];
+    order.forEach((i, n) => { shown[i] = person(scr, J[i], GROUND, P.dir[i], look(i), who.animals[i], P.fig[i], sec, cam, { near: n ? 0.9 : -0.9, depth: n ? 0.9 : -0.9, hold: !n, join: !!n, turn: P.turn?.[i] || 0, side: i, mood: mood[i] }); });
+    if (robe) for (const i of order) { robeOver(scr, shown[i], i, zs); person(scr, J[i], GROUND, P.dir[i], look(i), who.animals[i], P.fig[i], sec, cam, { only: [24, 25], turn: P.turn?.[i] || 0 }); } // (the robe's skirt, then the near arm over it) // (each the way its body faces: in a stance, each other; the two drawn as one, so where they hold each other their limbs pass in front of and behind each other as bodies do: AN-30, AN-31)
     if (P.wrap != null) { const a = P.wrap; person(scr, J[a], GROUND, P.dir[a], LOOKS[a], who.animals[a], P.fig[a], sec, cam, { near: -0.9, only: [24, 25] }); } // (holding from behind: the near arm round the front)
     if (!cam) frontCrowd(scr, sec, hype);
     if (b.scene === 'pre') titleCard(scr, who);
+    if (b.kind === 'entrance') packerCard(scr, who, b.w, b.w ? SAFE_X : SW - SAFE_X - cardWidth(who, b.w), 14); // (their card, on the side they are not walking in)
     if (!cam) desk(scr, sec, hype, cast);
     overlay(scr, f, who, sec, rep);
   };
@@ -850,15 +961,23 @@ function closeUps(scr, f, who, sec) {
     scr.rect(x - half - 1, y - 1, half * 2 + 3, 5, K); scr.rect(x - half, y, half * 2 + 1, 3, M); scr.rect(x - half, y, half * 2 + 1, 1, E);
     for (const lx of [x - half + 1, x + half - 2]) { scr.rect(lx - 1, y + 3, 4, SH, K); scr.rect(lx, y + 3, 2, SH, S); }
   }
-  for (const i of ws) person(scr, J[i], GROUND, P.dir[i], LOOKS[i], who.animals[i], P.fig[i], sec, camOf(i), { turn: P.turn?.[i] || 0, side: i });
-  if (intro) { // the card
-    const i = b.w, me = sizeOf(who.names[i]), streak = (n) => (n > 0 ? t('tv.streak.won', { n }) : n < 0 ? t('tv.streak.lost', { n: -n }) : '');
-    const lines = [[short(who.names[i]), W], [t(`packing.animal.${who.animals[i]}`).toUpperCase(), H], [`${rec(who.records[i])} ${streak(who.streaks[i] || 0)}`.trim(), W], me ? [t(`packing.class.${classOf(me)}`).toUpperCase(), M] : null, me ? [t('tv.size', { ft: Math.floor(me.h / 12), in: me.h % 12, lb: me.lb }), H] : null].filter((l) => l && l[0]);
-    const w = Math.max(...lines.map(([l]) => textWidth(l))) + 10, x = i ? 6 : SW - 6 - w, y = 30;
-    scr.tone(x + 2, y + 2, w, lines.length * 8 + 5, 1); scr.rect(x, y, w, lines.length * 8 + 5, K); scr.rect(x, y, w, 1, W); scr.rect(x, y + 1, w, 1, M);
-    lines.forEach(([l, c], n) => scr.text(l, x + 5, y + 5 + n * 8, c));
-  } else statsPanel(scr, b.rs, b.score, who);
+  const robe = robed(b);
+  for (const i of ws) { const c = camOf(i), shown = person(scr, J[i], GROUND, P.dir[i], robe ? robeLook(i) : LOOKS[i], who.animals[i], P.fig[i], sec, c, { turn: P.turn?.[i] || 0, side: i });
+    if (robe) { robeOver(scr, shown, i, Z * zoom); person(scr, J[i], GROUND, P.dir[i], robeLook(i), who.animals[i], P.fig[i], sec, c, { only: [24, 25], turn: P.turn?.[i] || 0 }); } }
+  if (intro) packerCard(scr, who, b.w, b.w ? 6 : SW - 6 - cardWidth(who, b.w), 30); // the card
+  else statsPanel(scr, b.rs, b.score, who);
   overlay(scr, f, who, sec, false);
+}
+// a packer's card (BC-4, BC-25): name, animal, record and streak, weight class, height and weight
+function cardLines(who, i) {
+  const me = sizeOf(who.names[i]), streak = (n) => (n > 0 ? t('tv.streak.won', { n }) : n < 0 ? t('tv.streak.lost', { n: -n }) : '');
+  return [[short(who.names[i]), W], [t(`packing.animal.${who.animals[i]}`).toUpperCase(), H], [`${rec(who.records[i])} ${streak(who.streaks[i] || 0)}`.trim(), W], me ? [t(`packing.class.${classOf(me)}`).toUpperCase(), M] : null, me ? [t('tv.size', { ft: Math.floor(me.h / 12), in: me.h % 12, lb: me.lb }), H] : null].filter((l) => l && l[0]);
+}
+const cardWidth = (who, i) => Math.max(...cardLines(who, i).map(([l]) => textWidth(l))) + 10;
+function packerCard(scr, who, i, x, y) {
+  const lines = cardLines(who, i), w = cardWidth(who, i);
+  scr.tone(x + 2, y + 2, w, lines.length * 8 + 5, 1); scr.rect(x, y, w, lines.length * 8 + 5, K); scr.rect(x, y, w, 1, W); scr.rect(x, y + 1, w, 1, M);
+  lines.forEach(([l, c], n) => scr.text(l, x + 5, y + 5 + n * 8, c));
 }
 // the round's stats between the two close-ups: each packer's points, takedowns, holds put on and escapes in it, the
 // match score, and who won the round

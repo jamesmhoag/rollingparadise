@@ -11,6 +11,7 @@ list changes with it.
 | ID | Beat | Seen | Call |
 | --- | --- | --- | --- |
 | B-01 | Commercial break (`ad`) | A card, then three of the House's ads. From the bet, before the match, and after each round's segment. | — |
+| B-01a | Entrances (`entrance`) | From the far camera: each packer in turn out of their tunnel in their robe, down the aisle to their chair with a light on them, a fist up on the way, turned and sat; their card on the other side of the picture. | Here comes {name} |
 | B-02 | Introduction (`pre`) | Both packers sat relaxed in their chairs by their water bottles; the title card between the chairs (names, animals, records, streaks). | Match starts shortly / both records |
 | B-03 | Close-up of each packer (`intro`) | A close camera on one packer in their chair, then the other, big on one side; their card on the other: name, animal, record and streak, height and weight. | Match starts shortly |
 | B-04 | Walk out (`walk`) | Up off the chairs and out to the middle. | — |
@@ -25,8 +26,8 @@ list changes with it.
 | B-13 | Round stats (`roundstats`) | A close camera on both packers in their chairs, either side of the round's stats: points, takedowns, holds, escapes, the match score, who won the round. | Round {n} |
 | B-14 | The desk on the round (`rounddesk`) | The two announcers at the studio desk, the round and its winner on the screen behind them; their word on the round, then on where the match stands. | (the desk's line along the bottom) |
 | B-15 | Round highlights (`replay`) | The round winner's two best moments in it, again, from the far side camera; "Round {n} highlights", Replay. | The call as it was |
-| B-16 | The end state, fought (`endfight`) | A pin or a submission fought to the last; seen from close in. | {A} works the {part} |
-| B-17 | The finish (`end`) | The pin (the referee down at the shoulders, slapping the mat) or the tap (the referee waves it off). | {A} pins {D}: {hold} / {D} taps to the {hold} |
+| B-16 | The end state, fought (`endfight`) | A pin or a submission fought to the last, the held one thrashing; seen from close in, cutting in to the two faces (agony, strain: BC-24) for the middle of it. | {A} works the {part} |
+| B-17 | The finish (`end`) | Opening on the two faces, then out to the referee: the pin (the referee down at the shoulders, slapping the mat) or the tap (the referee waves it off). | {A} pins {D}: {hold} / {D} taps to the {hold} |
 | B-18 | The result (`result`) | The referee takes the winner's wrist low, then lifts the arm; the loser slumps. | {W} wins by pin / submission / on points / technical superiority |
 | B-19 | The winner to the front stands (`flex`) | The winner square to the front stands, both fists pumping together, looking one way along them, then the other; the loser walks back to their chair, head down. | — |
 | B-20 | To the back stands (`flexback`) | The winner turns to the back stands, pumping; the loser sits, head in hands. | — |

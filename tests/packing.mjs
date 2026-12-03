@@ -4,7 +4,7 @@ import { TUNING } from '../js/content/tuning.js';
 import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
 import { PALETTE, TONES, LADDER, darker, lighter, screen, figure } from '../js/ui/pix.js';
-import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG, posture, bridgeFigs } from '../js/ui/channels/packing.js';
+import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG, posture, bridgeFigs, moodsOf, wideShot, faceShot, robed, headFor, FACES } from '../js/ui/channels/packing.js';
 import { ANIMALS, PACKERS, CLASSES, classOf, rivalsOf } from '../js/content/packers.js';
 import { t } from '../js/text.js';
 
@@ -114,9 +114,19 @@ ok(t('packing.hold.trip') === 'Ankle lock', 'PP-1 the trip finishes as the ankle
 const m = K.script(4242, [{ p: 0.55 }, { p: 0.45 }]), bc = K.broadcast(m), B = bc.beats;
 // BC-3, BC-4: from the bet, a commercial break; then the match introduced (2:00, both sat by their chairs, "starts
 // shortly"), then out, a handshake and on
-ok(B[0].kind === 'ad' && B[1].kind === 'pre' && B[1].clock[0] === T.roundClock && B[1].pose === 'sit' && B[1].call.key === 'tv.call.shortly', 'BC-3 commercials first, then 2:00, sat by the chairs, starting shortly');
-ok(B[2].kind === 'intro' && B[2].w === 0 && B[3].kind === 'intro' && B[3].w === 1, 'BC-19 a close-up of each packer with their card, before the walk out');
-ok(B[4].kind === 'walk' && B[5].kind === 'shake' && B[6].kind === 'ready' && B[6].pose === 'apart' && B[7].kind === 'engage' && B[7].pose === 'stance', 'BC-4 then the walk out, the handshake, back off into the crouch apart, and close in');
+ok(B[0].kind === 'ad' && B[1].kind === 'entrance' && B[1].w === 0 && B[1].from === 'out' && B[2].kind === 'entrance' && B[2].w === 1 && B[2].pose === 'sit' && B.slice(1, 3).every((b) => b.call.key === 'tv.call.enters' && b.call.w === b.w), 'BC-25 commercials first, then each packer\'s entrance, in from the tunnel to their chair');
+ok(B.slice(1, 6).every(robed) && !B.slice(6).some(robed) && B.slice(1, 3).every(wideShot), 'BC-25 robed from the entrances through the close-ups, off for the walk out; the entrances from the far camera');
+ok(B[3].kind === 'pre' && B[3].clock[0] === T.roundClock && B[3].pose === 'sit' && B[3].call.key === 'tv.call.shortly', 'BC-3 then 2:00, sat by the chairs, starting shortly');
+ok(B[4].kind === 'intro' && B[4].w === 0 && B[5].kind === 'intro' && B[5].w === 1, 'BC-19 a close-up of each packer with their card, before the walk out');
+ok(B[6].kind === 'walk' && B[7].kind === 'shake' && B[8].kind === 'ready' && B[8].pose === 'apart' && B[9].kind === 'engage' && B[9].pose === 'stance', 'BC-4 then the walk out, the handshake, back off into the crouch apart, and close in');
+// BC-24: the far arena camera now and then at neutral, the walk out and back; the faces at the finish
+{ const N = B.filter((b) => b.kind === 'idle' && ['stance', 'apart'].includes(b.pose)), wide = N.filter(wideShot).length;
+  ok(wide > 0 && wide < N.length && B.filter((b) => ['walk', 'corner'].includes(b.kind)).every(wideShot) && !B.some((b) => ['move', 'endfight', 'end'].includes(b.kind) && wideShot(b)), `BC-24 the far camera: the walks, and some of the shoots at neutral (${wide} of ${N.length})`);
+  ok(faceShot({ kind: 'endfight' }, 0.5) && faceShot({ kind: 'end' }, 0.2) && !faceShot({ kind: 'end' }, 0.8) && !faceShot({ kind: 'idle' }, 0.5), 'BC-24 the finish cuts in to the faces, then out for the referee');
+  const fin = B.find((b) => b.kind === 'endfight') || K.broadcast(K.script(7, [{ p: 0.5 }, { p: 0.5 }])).beats.find((b) => b.kind === 'endfight'), md = moodsOf(fin, 0.5);
+  ok(md[fin.att] === 'strain' && md[1 - fin.att] === 'agony' && moodsOf({ kind: 'idle', pose: 'stance', att: 0 }, 0.5).every((x) => x === null), 'BC-24 at the finish the held one in agony, the holder straining; nobody at neutral');
+  const j = Array.from({ length: 11 }, () => [0, 0]); j[2] = [0, 20];
+  ok(Object.keys(FACES).length === ANIMALS.length && ANIMALS.every((a) => ['agony', 'strain'].every((m) => JSON.stringify(headFor(a, j, 1, 'stand', 0, 1, m)) !== JSON.stringify(headFor(a, j, 1, 'stand', 0, 1)))), 'BC-24 every animal\'s face shows agony and strain'); }
 ok(PACKERS.every((p) => p.h >= 60 && p.h <= 80 && p.lb >= 120 && p.lb <= 300), 'BC-19 every packer has a height and a weight');
 // PK-7: weight classes: every packer in one by their weight, each class an even number with no animal twice, and every
 // packer with rivals in their class
@@ -158,7 +168,7 @@ for (let s = 1; s < 20; s++) { const bb = K.broadcast(K.simulate(s * 17)), hl = 
 // in the match nobody stands upright (only walking out, at the handshake, at the chairs and at the end)
 for (let s2 = 1; s2 < 30; s2++) { const bb = K.broadcast(K.simulate(s2 * 23)).beats;
   bb.forEach((b, i) => { if (b.kind === 'move' && (b.ex?.res === 'block' || b.ex?.res === 'escape')) ok(bb[i + 1].kind === 'react' && bb[i + 1].pose === 'apart' && bb[i + 2].kind === 'engage' && bb[i + 2].pose === 'stance', 'BC-14 a break: apart, then closing in'); });
-  for (const b of bb) if (!['walk', 'shake', 'corner', 'result', 'flex', 'flexback', 'pre', 'ad', 'intro', 'roundstats', 'rounddesk', 'replay'].includes(b.kind)) ok(!upright(b.pose), `BC-14 nobody upright in a ${b.kind} (${b.pose})`); }
+  for (const b of bb) if (!['walk', 'shake', 'corner', 'result', 'flex', 'flexback', 'entrance', 'pre', 'ad', 'intro', 'roundstats', 'rounddesk', 'replay'].includes(b.kind)) ok(!upright(b.pose), `BC-14 nobody upright in a ${b.kind} (${b.pose})`); }
 // BC-12: a break of three ads before the match and after every round played, never the same ad twice in a match
 for (let s = 1; s < 40; s++) { const mm = K.simulate(s * 11), bb = K.broadcast(mm), breaks = bb.beats.filter((b) => b.kind === 'ad'), rounds = new Set(mm.ex.map((e) => e.r)).size, ads = breaks.flatMap((b) => b.ads);
   ok(breaks.length === rounds && breaks.every((b) => b.ads.length === 3) && new Set(ads).size === ads.length && ads.every((a) => a >= 0 && a < K.ADS), 'BC-12 three ads a break, one break a round, none repeated');

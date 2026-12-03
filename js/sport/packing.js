@@ -192,7 +192,7 @@ export function firstOnLine(seed, s, sim, ok, tries) {
 // are), score (after the beat), r (round), clock ([start, end] in clock seconds), call (the overlay's line from here
 // on: { key, w (who it names), w2, move | guard | part (a part's id), hold }), ads (a commercial break's three ads).
 // Beside the beats: cast, the referee's and the two announcers' animals.
-export const PRE_SECS = 7, ADS = 12, AD_EACH = 12, AD_CARD = 1.4, AD_SECS = AD_CARD + 3 * AD_EACH;
+export const PRE_SECS = 7, ENTRANCE_SECS = 7.5, ADS = 12, AD_EACH = 12, AD_CARD = 1.4, AD_SECS = AD_CARD + 3 * AD_EACH;
 const WON = { pin: 'tv.call.won.pin', sub: 'tv.call.won.sub', tech: 'tv.call.won.tech', decision: 'tv.call.won.decision' };
 // the pose of a packer in control: holding a grip at T1, a hold at T2
 // the holds that put the defender up over the attacker's shoulder: escaped, they come down over it, on the far side
@@ -218,7 +218,7 @@ export function crew(rng, add) {
 export function broadcast(m) {
   const T = P(), rng = new RNG((m.seed ^ 0x5bd1e995) >>> 0), beats = [], step = shootSecs();
   // swap: the packers have changed sides (the waist grab goes round behind; a slam escaped lands on the far side)
-  let t = 0, score = [0, 0], call = null, pose = 'sit', att = m.first, cx = 0, clock = T.roundClock, r = 0, swap = false;
+  let t = 0, score = [0, 0], call = null, pose = 'out', att = m.first, cx = 0, clock = T.roundClock, r = 0, swap = false;
   const add = (kind, dur, o = {}) => {
     const b = { kind, t, dur, scene: 'match', from: pose, attFrom: att, cxFrom: cx, swapFrom: swap, pose, att, cx, swap, ref: 'watch', hype: 0.15, r, clock: [clock, clock], call, ...o };
     b.score = score.slice(); beats.push(b); t += dur; pose = b.pose; att = b.att; cx = b.cx; call = b.call; swap = b.swap; return b;
@@ -235,6 +235,8 @@ export function broadcast(m) {
   // from the bet: the commercials, then the packers sat by their chairs while the match is introduced, a close-up of
   // each with their card (name, record, height, weight), then out
   adBreak();
+  // the entrances (BC-25): each in from their tunnel in their robe, down to their chair, their card up; then sat
+  for (const w of [0, 1]) add('entrance', ENTRANCE_SECS, { scene: 'entrance', w, pose: w ? 'sit' : 'enter0', ref: 'idle', hype: 0.55, call: { key: 'tv.call.enters', w } });
   add('pre', PRE_SECS, { scene: 'pre', pose: 'sit', ref: 'idle', hype: 0.2, call: { key: 'tv.call.shortly' } });
   for (const w of [0, 1]) add('intro', 4.2, { scene: 'intro', w, hype: 0.25 });
   walkOut();
@@ -293,7 +295,7 @@ export function broadcast(m) {
       add('react', 1.3 + rng.next() * 0.6, { ref: e.rev === 2 ? 'danger' : 'takedown', pts: e.pts, w: def, hype: 0.9, clock: [c1, c1] });
     } else if (e.res === 'finish') { // the end state of the hold, fought to the last: the shoulders down, or the tap
       const pin = finishOf(e.hold) === 'pin';
-      add('endfight', 2.4 + rng.next() * 1.6, { ref: pin ? 'down' : 'close', hype: 1, clock: [c1, c1] });
+      add('endfight', 3.6 + rng.next() * 1.6, { ref: pin ? 'down' : 'close', hype: 1, clock: [c1, c1] });
       add('end', 2.2, { ref: pin ? 'pin' : 'stop', hype: 1, call: { key: pin ? 'tv.call.pins' : 'tv.call.taps', w: pin ? e.att : def, w2: pin ? def : e.att, hold: e.hold }, clock: [c1, c1] });
     } else {
       score[e.att] += e.pts; // (the points go up as the referee signals them)
