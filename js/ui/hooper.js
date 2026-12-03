@@ -147,10 +147,13 @@ function shotOf(r) {
 const L0 = mk({ hip: [0, 0.86, 0], lean: 0.24, fL: [0.34, 0, 0.03], fR: [-0.3, 0.14, 0.03], hR: [0.2, -0.4, 0], hL: [0.32, -0.36, -0.4], eR: [-0.8, -0.2, 0.5] });
 const L1 = mk({ hip: [0, 0.975, 0], lean: 0.1, twist: -0.15, fL: [-0.1, 0.02, 0.03], fR: [0.32, 0.52, 0.02], // (the reference: the drive knee up to the waist, the thigh near level, as the ball goes up)
   hR: [0.36, 0.3, -0.1], eR: [0.7, -0.6, 0.3], hL: [0.42, 0.2, -0.4], eL: [0.2, -0.7, 0.7] });
-const L2 = mk({ ...L1, lean: 0.04, twist: -0.25, fL: [-0.14, 0.03, 0.03], fR: [0.26, 0.48, 0.02], hR: [0.3, 0.94, -0.05], hL: [0.42, -0.02, -0.25], eL: [-0.2, -0.8, 0.5] });
-const L3 = mk({ ...L2, fR: [0.12, 0.12, 0.03], hR: [0.36, 0.86, -0.05] });
+// (the finish, from reference: stretched tall, the ball high in front of the forehead, the guide hand up on its side till
+// the release; then that hand drops away out to the side to shield it, the shooting arm left up)
+const L2 = mk({ ...L1, lean: 0.04, twist: -0.25, fL: [-0.14, 0.03, 0.03], fR: [0.26, 0.48, 0.02], hR: [0.3, 0.94, -0.05], hL: [0.34, 0.8, -0.18], eL: [0.2, -0.4, 0.8] });
+const L2b = mk({ ...L2, hR: [0.34, 0.92, -0.05], hL: [0.42, 0.3, -0.4], eL: [-0.1, -0.7, 0.6] });
+const L3 = mk({ ...L2b, fR: [0.12, 0.12, 0.03], hR: [0.36, 0.86, -0.05] });
 const LAND = mk({ hip: [0, 0.84, 0], lean: 0.2, fL: [-0.1, 0, 0.1], fR: [0.12, 0, 0.1], hL: [0.3, -0.4, 0.2], hR: [0.3, -0.4, 0.2] });
-const LAYUP = [[0.3, L0], [0.42, L1], [0.56, L2], [0.74, L3], [0.92, LAND]];
+const LAYUP = [[0.3, L0], [0.42, L1], [0.56, L2], [0.64, L2b], [0.74, L3], [0.92, LAND]];
 // the dunk: up off the gather, the ball cocked back in one hand, thrown down through the rim, a moment on it
 const D1 = mk({ hip: [0, 0.975, 0], lean: -0.08, fL: [-0.3, 0.2, 0.05], fR: [0.26, 0.46, 0.05], // (the take-off: the drive knee up in front, the other leg trailing; tucked after, D2)
   hR: [0.02, 0.92, -0.04], eR: [0.3, 0.2, 0.5], hL: [0.36, 0.2, -0.3], eL: [0, -0.8, 0.6] });

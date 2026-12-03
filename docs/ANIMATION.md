@@ -300,7 +300,13 @@ differed from what the reference shows:
   sprawl: the hands down under straight arms, the legs shot back long onto the toes, the hips dropped heavy on the
   shooter, the chest and head up; held a beat, then up off the mat.
 
-Still to study from reference: the layup's finish. (Packing's
+- **DribbleHoops, the layup's finish** (a slow-motion layup in a game). The guide hand had already dropped to the chest
+  as the ball went up. Now at the top, stretched tall, the ball is high in front of the forehead with the guide hand up
+  on its side until the release; then that hand drops away out to the side to shield it, the shooting arm left up.
+
+The list from the first pass is done. Studied since, beyond it: Packing's sprawl. Still worth studying: Packing's
+single leg, escapes and pins; Globall's slide tackle and throw-in; Kickball's roll, fielding, throws, slides and tags;
+DribbleHoops' passes and defensive slide. (Packing's
 strikes are not wanted: it stays a grappling sport, the other combat sports only reference for like moments.) Football
 (Gridiron) is next.
 
