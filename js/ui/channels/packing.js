@@ -1364,7 +1364,7 @@ export function anchors(scr, s, sec, cast, label, labelY = 86) {
   scr.rect(14, 76, 132, 32, M); scr.rect(14, 76, 132, 2, W); scr.rect(14, 78, 132, 1, H); scr.rect(14, 79, 132, 1, E);
   scr.tone(14, 96, 132, 12, 1); scr.tone(14, 92, 132, 4, 1, (x, y) => (x + y) % 2 === 0); scr.rect(14, 80, 2, 28, S); scr.rect(144, 80, 2, 28, S);
   // (BR-1 the station's logo set into the desk front, lit)
-  void label; const L = lockupSize('mid'); logo(scr, Math.round((SW - L.w) / 2), labelY - 8, 'mid', { bg: M });
+  void label; const L = lockupSize('mid'); logo(scr, Math.round((SW - L.w) / 2), labelY - 8, 'mid');
 }
 const STUDIO_LINES = 4;
 // A studio show, round and round, from its segments: build({ add, adBreak, talk }) lays them out (clips: { kind: 'hl',

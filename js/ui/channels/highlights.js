@@ -3,6 +3,7 @@
 // its game is over (commercials, the Paradise Sports open, the desk, the game's replays, then the day's highlights and
 // the legacy reel round and round, the anchors between), and the legacy montage a studio show comes back from its
 // commercials on. The moments, the story and the legacy are sport/highlights.js; this is the pictures.
+import { ident, logoCentred } from '../station.js';
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { commercial, studioSet, studioWall, centred, packingChannel, bigHead, crowdHead } from './packing.js';
 import { globallChannel, cutTo } from './globall.js';
@@ -314,12 +315,9 @@ export function leagueRec(sport, seed, track = null, side = null) {
 // ---------- the Paradise Sports pieces ----------
 // The open: the network's name swept on over the stripes, the sport and what is on under it
 function opener(scr, k, sec, sport, what) {
-  scr.fill(K);
-  for (let i = 0; i < 9; i++) { const x = Math.round(-60 + (k * 1.6 + i * 0.07) * 260) - i * 18; scr.rect(x, 20 + i * 9, 120, 5, i % 2 ? M : S); }
-  const name = up(t('tv.bug')), sc = 2, w = textWidth(name, sc), x = Math.round((SW - w) / 2), y = 44, show = Math.min(1, k * 2.2);
-  scr.rect(x - 6, y - 6, w + 12, 22, K); scr.rect(x - 6, y - 6, Math.round((w + 12) * show), 1, W); scr.rect(x - 6, y + 15, Math.round((w + 12) * show), 1, W);
-  if (k > 0.15) { scr.text(name, x + 1, y + 1, S, sc); scr.text(name, x, y, Math.floor(sec * 6) % 7 ? W : H, sc); }
-  if (k > 0.35) { centred(scr, up(sport), 72, H); centred(scr, up(what), 82, E); }
+  // (BR-2 the station's ident: the emblem built up, the words wiped on, the light sweeping across; then the show)
+  ident(scr, k * 4, sec, up(sport));
+  if (k > 0.62) centred(scr, up(what), 84, E);
 }
 // a two-line strip along the bottom of the desk shot (a first line too long for the strip runs on into the second)
 const LINE = 37; // (a strip's line: inside the safe area, BC-23)
@@ -497,10 +495,11 @@ function anthemCard(scr, k, sec, o) {
 }
 // A section's title card: what is coming up, over the network's stripes
 function titleCard(scr, k, sec, a, b) {
+  // (BR-4 one family of titles: the station's bands of light, the title between two rules, the logo over it)
   scr.fill(K); for (let i = 0; i < 6; i++) scr.rect(0, 30 + i * 10, Math.round(SW * Math.min(1, k * 3 + i * 0.1)), 4, i % 2 ? S : M);
   scr.rect(0, 46, SW, 26, K); scr.rect(0, 46, SW, 1, W); scr.rect(0, 71, SW, 1, W);
   scr.text(up(a), Math.round((SW - textWidth(up(a), 2)) / 2), 49, W, 2); if (b) centred(scr, up(b), 64, H);
-  scr.text(up(t('tv.bug')), SAFE_X, SH - SAFE_Y - 6, E);
+  logoCentred(scr, 14, 'small');
 }
 
 // ---------- a show of segments, round and round from a point ----------

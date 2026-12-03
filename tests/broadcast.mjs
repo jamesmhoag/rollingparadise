@@ -65,6 +65,10 @@ function cutsAway(label, bc, ch, bankOf) {
 { const bc = D.broadcast(D.simulate(5)), ch = dribblehoopsChannel(bc, { teams: [0, 1] }), B = bc.beats, cuts = B.filter((b, i) => i && !!b.replay !== !!B[i - 1].replay);
   let open = 0; for (const b of cuts) { const s = screen(TV_W, TV_H); ch.draw(s, b.t); if (s.px.filter((v) => v === 3).length < s.px.length * 0.6) open++; }
   ok(cuts.length > 2 && open === 0, `BR-2 the stinger covers every cut to and from a replay (${cuts.length} cuts, ${open} seen bare)`); }
+// BR-3 the station's own spots: about one break in two, its middle spot promotes Paradise Sports, and they differ
+{ const { promoOf } = await import('../js/ui/channels/ads.js'), kinds = Array.from({ length: 400 }, (_, i) => promoOf(i * 0.37));
+  const share = kinds.filter(Boolean).length / kinds.length;
+  ok(share > 0.4 && share < 0.6 && kinds.includes('book') && kinds.includes('next'), `BR-3 the station's promos take about one break in two (${(share * 100).toFixed(0)}%), both kinds`); }
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log('ok, broadcast: cameras that hold, stoppages cut away');

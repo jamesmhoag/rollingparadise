@@ -5,7 +5,7 @@
 // view for each kick-off; the shootout from behind the kicker; and, for a goal shown again in the studio show, a camera
 // somewhere else in the ground. Everyone is one of the twelve animals, and an athlete (ui/athlete.js).
 // Everything here is a function of the moment, so the same second always draws the same picture.
-import { stinger, stingerAt, replayEdges } from '../station.js';
+import { stinger, stingerAt, replayEdges, logo, lockupSize } from '../station.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
 import { mannerOf, styled, tire, tiredAt } from '../variety.js';
@@ -1649,9 +1649,11 @@ function bar(scr, f, sd, stop, sec, replay, callT) {
 // where a mark goes beside the REPLAY tag in the top corner (its box's left edge)
 const tagMark = (h) => SW - SAFE_X - textWidth(t('tv.replay').toUpperCase()) - 3 - 4 - (textWidth(h) + 6);
 export function card(scr, lines) {
-  const w = Math.min(152, Math.max(...lines.map((l) => textWidth(l))) + 12), x = Math.round((SW - w) / 2), h = lines.length * 7 + 6, y = Math.round(62 - h / 2);
+  // (BR-4 every card in the station's family: the logo in a band across its top, the lines under it)
+  const L = lockupSize('small'), top = L.h + 2, w = Math.min(152, Math.max(L.w + 10, ...lines.map((l) => textWidth(l))) + 12), x = Math.round((SW - w) / 2), h = top + lines.length * 7 + 6, y = Math.round(60 - h / 2);
   scr.tone(x + 2, y + 2, w, h, 1); scr.rect(x, y, w, h, K); scr.rect(x, y, w, 1, W); scr.rect(x, y + 1, w, 1, M); scr.rect(x, y + h - 1, w, 1, E);
-  lines.forEach((l, i) => centred(scr, l, y + 4 + i * 7, i === 0 ? W : H));
+  logo(scr, Math.round((SW - L.w) / 2), y + 2, 'small'); scr.rect(x + 4, y + top, w - 8, 1, S);
+  lines.forEach((l, i) => centred(scr, l, y + top + 4 + i * 7, i === 0 ? W : H));
 }
 // (the cards, the calls' timing and the studio's clips are Kickball's too)
 export const recText = (sd, i) => { const r = sd.records[i], f = sd.forms[i] ?? 0; return `${r ? `W${r[0]} L${r[1]}` : ''} ${t('tv.gl.form', { n: f > 0 ? `+${f}` : f })}`.trim(); };

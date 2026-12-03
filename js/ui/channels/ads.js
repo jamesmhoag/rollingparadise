@@ -23,6 +23,7 @@ import {
   stamp, words, slam, burst, polyFill, lowerThird, logo, run, shake, ripple, letterbox, inset, span, easeOut, easeIn, easeIo, backOut, lerp, rnd, rankOf, toneAt, bay,
 } from './adkit.js';
 import { fontPixels } from '../brand.js';
+import * as STN from '../station.js';
 import { screen } from '../pix.js';
 import { shoot, prop, vfov } from './filmed.js';
 import { jacketSpec, walletSpec } from '../gear.js';
@@ -605,11 +606,25 @@ spot(12, [
 ]);
 
 // ---------- the break ----------
-// the card: Paradise Sports, we'll be right back
-function breakCard(scr, s) {
-  field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5 - Math.max(0, 1 - Math.abs(y - 60) / 30) * 1.2); rays(scr, 80, 60, 12, s * 0.8, -0.7, 0, 30, SW - 1, 90);
-  const k = easeOut(span(s, 0, 0.35)); scr.rect(Math.round(80 - 80 * k), 44, Math.round(160 * k), 1, H); scr.rect(Math.round(80 - 80 * k), 76, Math.round(160 * k), 1, H);
-  slam(scr, up(t('tv.ad.break')), 'marquee', 9, 80, 54, s, 0.1); words(scr, up(t('tv.bug')), 'script', 9, 80, 68, { c: H, shadow: 1 });
+// the card: Paradise Sports, we'll be right back (BR-2: the station's bumper, its logo and the line)
+function breakCard(scr, s, sec) { STN.bumper(scr, s * (STN.BUMPER_SECS / AD_CARD), sec, up(t('tv.ad.break'))); }
+// ---------- the station's own spots (BR-3) ----------
+// Paradise Sports promoting itself, one of a break's three spots about one break in two: the Sports Book (every
+// match, every race, bet it at the Book), or what is on (the seven sports' names slammed in turn, live)
+const SPORTS7 = ['globall', 'kickball', 'dribblehoops', 'gridiron', 'packing', 'fastcar', 'beast'];
+function promo(scr, kind, u, sec) {
+  field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5 - Math.max(0, 1 - Math.abs(y - 58) / 40) * 1.4); rays(scr, 80, 58, 14, u * 0.25, -0.7, 0, 0, SW - 1, SH - 1);
+  if (u < 2.6) { STN.logoCentred(scr, 44, 'big', { build: Math.min(1, u / 1.8), gleam: u > 1.9 ? (u - 1.9) / 0.7 : null }); return; }
+  if (u > AD_EACH - 2.6) { STN.logoCentred(scr, 30, 'mid', { gleam: (u - (AD_EACH - 2.6)) / 2.6 }); slam(scr, up(t(kind === 'book' ? 'tv.promo.book.3' : 'tv.promo.live')), 'marquee', 10, 80, 80, u, AD_EACH - 2.4); return; }
+  if (kind === 'book') {
+    slam(scr, up(t('tv.promo.book.1')), 'marquee', 12, 80, 40, u, 2.7, { until: 6.4, shake: true });
+    words(scr, up(t('tv.promo.book.2')), 'display', 7, 80, 62, { c: H });
+    const n = Math.floor((u - 6.5) / 0.6); if (u > 6.5) slam(scr, up(t(`tuner.${SPORTS7[((n % 7) + 7) % 7]}`)), 'marquee', 11, 80, 40, u - n * 0.6, 6.5, { c: W });
+  } else {
+    slam(scr, up(t('tv.promo.next')), 'display', 8, 80, 26, u, 2.7);
+    STN.emblem(scr, 80, 86, 8, { sec });
+    const n = Math.floor((u - 3.2) / 0.85); if (u > 3.2) slam(scr, up(t(`tuner.${SPORTS7[((n % 7) + 7) % 7]}`)), 'marquee', 13, 80, 52, u - n * 0.85, 3.2, { shake: true });
+  }
 }
 const SHOW = new Map(); // (each spot's shots, with the last stretched so they add up to AD_EACH)
 function shotsOf(n) {
@@ -619,10 +634,13 @@ function shotsOf(n) {
 export const spotLength = (n) => shotsOf(n).reduce((a, x) => a + x.d, 0);
 // one spot at second u of it (the TV lab and the checks draw one on its own)
 export function drawSpot(scr, n, u) { run(scr, shotsOf(n), Math.max(0, Math.min(AD_EACH - 0.001, u))); }
+export const promoOf = (t0) => { const r = rnd(Math.round(t0 * 10) + 17); return r < 0.25 ? 'book' : r < 0.5 ? 'next' : null; };
 export function commercial(scr, b, k, sec) {
   const s = k * b.dur; wantSports();
-  if (s < AD_CARD) return breakCard(scr, s);
+  if (s < AD_CARD) return breakCard(scr, s, sec);
   const i = Math.min(b.ads.length - 1, Math.floor((s - AD_CARD) / AD_EACH)), u = s - AD_CARD - i * AD_EACH;
-  drawSpot(scr, b.ads[i], u);
+  // (BR-3 about one break in two, its middle spot is the station's own)
+  const own = i === 1 && b.ads.length >= 3 ? promoOf(b.t) : null;
+  if (own) promo(scr, own, u, sec); else drawSpot(scr, b.ads[i], u);
   if (u < 0.12 && i > 0) glow(scr, 0, 0, SW - 1, SH - 1, (x, y) => (rnd(y * 3 + Math.floor(sec * 30)) < 0.5 ? -3 : 2)); // (the cut between spots: a burst of snow)
 }

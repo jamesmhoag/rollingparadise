@@ -43,7 +43,8 @@ export const wordmarkWidth = (sc = 2) => textWidth('PARADISE', sc);
 export function wordmark(scr, x, y, sc = 2, o = {}) {
   const w = wordmarkWidth(sc), lit = o.tone ?? W;
   // (the lead word with a shadow a pixel down and right, as a lit sign has its glow)
-  scr.text('PARADISE', x + 1, y + 1, K, sc); scr.text('PARADISE', x, y, lit, sc);
+  const rv = o.reveal ?? 1, lead = 'PARADISE'.slice(0, Math.ceil(8 * rv - 1e-9));
+  scr.text(lead, x + 1, y + 1, K, sc); scr.text(lead, x, y, lit, sc); if (rv < 1) return w;
   const y2 = y + 5 * sc + Math.max(2, sc), sm = 'SPORTS', gap = Math.max(1, Math.round((w - textWidth(sm)) / (sm.length * 2 + 2))), sw = sm.length * (3 + gap) - gap, sx = x + Math.round((w - sw) / 2);
   for (let i = 0; i < sm.length; i++) scr.text(sm[i], sx + i * (3 + gap), y2, o.small ?? H);
   if (sx - 3 > x) { scr.rect(x, y2 + 2, sx - 3 - x, 1, E); scr.rect(sx + sw + 2, y2 + 2, x + w - (sx + sw + 2), 1, E); }
@@ -57,7 +58,7 @@ export function logo(scr, x, y, size = 'mid', o = {}) {
   const L = LOCK[size], ew = Math.round(L.r * 3.4), { w, h } = lockupSize(size);
   emblem(scr, x + Math.round(ew / 2), y + Math.round(h / 2) - 1, L.r, o);
   const show = o.build == null ? 1 : ease((o.build - 0.55) / 0.35);
-  if (show > 0) { const wx = x + ew + 3, wy = y + Math.round((h - (5 * L.sc + Math.max(2, L.sc) + 5)) / 2); wordmark(scr, wx, wy, L.sc, o); if (show < 1) scr.rect(wx + Math.round(wordmarkWidth(L.sc) * show), y, wordmarkWidth(L.sc) + 2, h, o.bg ?? K); }
+  if (show > 0) { const wx = x + ew + 3, wy = y + Math.round((h - (5 * L.sc + Math.max(2, L.sc) + 5)) / 2); wordmark(scr, wx, wy, L.sc, { ...o, reveal: show }); }
   return { w, h };
 }
 // the logo centred on the screen at row y
