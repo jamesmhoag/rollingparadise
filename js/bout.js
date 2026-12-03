@@ -504,7 +504,7 @@ export function createBout(opts) {
     const s = b.sides[i];
     deploy(b, s, spec.plan);
     for (const { cell } of allCells(s)) {
-      if (shopCount(cell, 'crown')) setHard(b, cell, shopVars('crown').turns);
+      if (shopCount(cell, 'crown')) setHard(b, cell, shopVars('crown').turns + stackPower(s, cell, { resist: 'crown' }));
       const top = cell.chips[cell.chips.length - 1]; // a Seed on a stack of at least 2 sprouts into a Flower
       if (top?.shop === 'seed' && solidCount(cell) >= 2) { top.kind = 'flower'; top.value = 0; top.hits = 1; delete top.resist; }
       mergeSeq(b, cell);
@@ -684,6 +684,18 @@ function toMeterAtRandom(b, s, chips) {
 // turn. `on`: it has already added its +1 this turn.
 const powerChip = (b) => mkChip(b, 'fx', 0, { shop: 'power', resist: 'power', life: 1 });
 export const powerChips = (s) => allCells(s).flatMap((x) => x.cell.chips.filter((ch) => ch.resist === 'power').map((ch) => ({ ...x, ch })));
+// A Power chip's effect value is 1 (shopVars('power').stack), and it lends it to its stack: every chip of another kind
+// in the same stack has its effect value raised by 1 per Power chip there (its own effect does one more of whatever it
+// does, and it holds out against checks one better), up to the Roller's Balance in all. A chip never lifts itself or
+// its own kind, so Power chips add nothing to each other. `s` is the Roller whose position the stack is in.
+export const balanceOf = (s) => Math.max(0, (s?.dims?.stackMax ?? BASE_DIMS.stackMax) - BASE_DIMS.stackMax);
+export function stackPower(s, cell, ch) {
+  if (!s || !cell || ch?.resist === 'power') return 0;
+  const n = cell.chips.filter((x) => x.resist === 'power').length; if (!n) return 0;
+  return Math.min(n * (shopVars('power').stack ?? 1), balanceOf(s));
+}
+// a made chip's effect value: what it was made with, plus the Power in its stack
+export const effectOf = (s, at) => (at.ch.power || 0) + stackPower(s, at.cell, at.ch);
 // Power still to join this turn's roll effects (shown on the cards while you plan)
 export const powerOf = (s) => sum(powerChips(s), (x) => (x.ch.on ? 0 : shopVars('power').boost || 1));
 // Power a trick will get this turn: chips on the Bet still to add, and unused rolls the House will deploy as Power
@@ -994,6 +1006,8 @@ export function rollOut(b, s, dieId) {
 // A die as your table rolls it: Upgrade chips on your Bet upgrade every roll; Boosted chips in your position
 // raise every die, Cheapened chips in your opponent's lower it.
 const countShop = (s, id, rows) => sum(allCells(s).filter((x) => !rows || x.r < s.dims.meterRows), (x) => x.cell.chips.filter((ch) => ch.shop === id).length);
+// what a kind of shop chip does across a position, each chip `per`, plus the Power in its stack (stackPower)
+const liftedShop = (s, id, per) => sum(allCells(s), (x) => { const k = x.cell.chips.filter((ch) => ch.shop === id).length; return k ? k * (per + stackPower(s, x.cell, { resist: id })) : 0; });
 function rollWith(b, s, die) {
   const o = b.sides[1 - s.idx], U = countShop(s, 'upgrade', true);
   let v;
@@ -1002,7 +1016,7 @@ function rollWith(b, s, die) {
     for (let k = 0; k < U; k++) { const u = b.rng.pick(ids); temp.faces = upgradeFaces({ ...temp, up: [] }, u, b.rng.int(temp.faces.length), b.rng).faces; if (DIE_UPGRADES[u].roll && !temp.up.includes(u)) temp.up.push(u); }
     v = rollDie(b.rng, temp);
   } else v = rollDie(b.rng, die);
-  v += countShop(s, 'boosted') * (shopVars('boosted').die || 0) - countShop(o, 'cheapened') * (shopVars('cheapened').die || 0);
+  v += liftedShop(s, 'boosted', shopVars('boosted').die || 0) - liftedShop(o, 'cheapened', shopVars('cheapened').die || 0);
   return Math.max(0, v);
 }
 // Flip a standard chip: it lands as 0 or its worth and counts as a die of any type.
@@ -1366,7 +1380,7 @@ function engage(b, att, def, r, c, amount, o = {}) {
   const open = !o.pierce && !o.reflected;
   if (open && st.evade != null && amount > st.evade) return { placed: 0, notes: ['evaded'] };
   if (open && cell.chips.some((ch) => ch.feather > 0) && amount > cellWorth(cell)) return { placed: 0, notes: ['floated past a Feather'] };
-  const rr = Math.max(0, ...cell.chips.filter((ch) => ch.kind === 'resist').map((ch) => ch.r));
+  const pwr = stackPower(def, cell, {}), rr = Math.max(0, ...cell.chips.filter((ch) => ch.kind === 'resist').map((ch) => ch.r + pwr));
   if (open && amount < rr) return { placed: 0, notes: [`deterred by a Resist chip (r ${rr})`] };
   { // a creature over the stack takes the fee as one hit instance; the blow that drives it off spills the rest of
     // the fee onto the stack beneath it
@@ -1376,7 +1390,7 @@ function engage(b, att, def, r, c, amount, o = {}) {
   { // a Petal, Flower, Clay or Brick on top blocks the entire fee, however big (fee instance defence)
     const ti = nextPay(cell), top = ti >= 0 ? cell.chips[ti] : null; // a lifted stack meets the fee at its bottom
     if (!o.pierce && top && top.kind === 'tree') return { placed: 0, notes: [fell(b, def, r, c)] };
-    if (!o.pierce && top && isInstance(top)) { top.hits = (top.hits || 1) - 1; if (top.hits <= 0) { cell.chips.splice(ti, 1); b.fx[top.id] = 'void'; } return { placed: 0, notes: [`blocked whole by a ${top.kind[0].toUpperCase() + top.kind.slice(1)} chip`] }; }
+    if (!o.pierce && top && isInstance(top)) { top.hits = (top.hits || 1) - 1; if (top.hits + pwr <= 0) { cell.chips.splice(ti, 1); b.fx[top.id] = 'void'; } return { placed: 0, notes: [`blocked whole by a ${top.kind[0].toUpperCase() + top.kind.slice(1)} chip`] }; }
   }
   // part of a fee sent back at the attacker: down the same lane when it holds chips, else their first lane that does
   const sendBack = (back) => { const cols = [...Array(att.dims.cols).keys()].filter((x) => frontRow(att, x) >= 0); if (!cols.length) return false;
@@ -1387,17 +1401,17 @@ function engage(b, att, def, r, c, amount, o = {}) {
   }
   if (open && st.resist > 0) { const cut = Math.min(amount, st.resist); amount -= cut; notes.push(tx('feed.resisted', { cut })); }
   const bumpers = open ? shopCount(cell, 'reducer') : 0;
-  if (bumpers && amount > 0) { const cut = Math.min(amount, bumpers * shopVars('reducer').absorb); amount -= cut; notes.push(tx('feed.reduced', { cut })); }
+  if (bumpers && amount > 0) { const cut = Math.min(amount, bumpers * (shopVars('reducer').absorb + pwr)); amount -= cut; notes.push(tx('feed.reduced', { cut })); }
   const mirrors = !o.reflected && att ? shopCount(cell, 'rebound') : 0;
   if (mirrors && amount > 0) { // the fee is still charged; the mirror sends some back down the same lane
-    const back = mirrors * shopVars('rebound').reflect; if (sendBack(back)) notes.push(tx('feed.mirrored', { back }));
+    const back = mirrors * (shopVars('rebound').reflect + pwr); if (sendBack(back)) notes.push(tx('feed.mirrored', { back }));
   }
   if (amount <= 0) return { placed: 0, notes };
   { const ti = topSolid(cell); if (ti >= 0 && cell.chips[ti].kind === 'bounty') { b.fx[cell.chips[ti].id] = 'void'; cell.chips.splice(ti, 1); notes.push('a Bounty chip breaks'); } }
   const zaps = att && !o.reflected ? cell.chips.filter((ch) => ch.shop === 'zap') : [];
   if (zaps.length) {
-    if (amount <= (shopVars('zap').s || 0)) { const cols = b.rng.shuffle([...Array(att.dims.cols).keys()].filter((x) => frontRow(att, x) >= 0));
-      const n = 1 + charge(cell, zaps[0]); for (const cc of cols.slice(0, n)) strike(b, att, { r: frontRow(att, cc), c: cc, cell: att.grid[frontRow(att, cc)][cc] });
+    if (amount <= (shopVars('zap').s || 0) + pwr) { const cols = b.rng.shuffle([...Array(att.dims.cols).keys()].filter((x) => frontRow(att, x) >= 0));
+      const n = 1 + charge(cell, zaps[0]) + pwr; for (const cc of cols.slice(0, n)) strike(b, att, { r: frontRow(att, cc), c: cc, cell: att.grid[frontRow(att, cc)][cc] });
       if (cols.length) notes.push(n > 1 ? tx('feed.zapped-back-times', { n }) : tx('feed.zapped-back')); }
     else { cell.chips.splice(cell.chips.indexOf(zaps[0]), 1); b.fx[zaps[0].id] = 'void'; notes.push('a Zap chip shorts out'); }
   }
@@ -1420,7 +1434,7 @@ const anyDue = (s) => allCells(s).some((x) => x.cell.due);
 //      A Hardened stack pays one chip a fee.
 // Ward chips: the House cancels the largest fees charged to this position this turn before settling.
 function* ward(b, s) {
-  const per = shopVars('ward').per || 1, have = sum(allCells(s), (x) => shopCount(x.cell, 'ward')) * per;
+  const have = liftedShop(s, 'ward', shopVars('ward').per || 1);
   while ((s.wardUsed || 0) < have) {
     let best = null;
     for (const x of allCells(s)) if (x.cell.due) { const add = debtOf(x.cell) - x.cell.due.prior; if (add > 0 && (!best || add > best.add)) best = { ...x, add }; }
@@ -1443,7 +1457,7 @@ function* settleSide(b, s) {
       while (left > 0) {
         const i = nextPay(cell, due.pierce); if (i < 0) break;
         const ch = cell.chips[i];
-        if (isInstance(ch)) { blocked += left; left = 0; ch.hits = (ch.hits || 1) - 1; if (ch.hits <= 0) { cell.chips.splice(i, 1); b.fx[ch.id] = 'void'; } shieldNames.push(ch.kind); break; }
+        if (isInstance(ch)) { blocked += left; left = 0; ch.hits = (ch.hits || 1) - 1; if (ch.hits + stackPower(s, cell, ch) <= 0) { cell.chips.splice(i, 1); b.fx[ch.id] = 'void'; } shieldNames.push(ch.kind); break; }
         if (isShield(ch)) { cell.chips.splice(i, 1); b.fx[ch.id] = 'void'; left--; blocked++; if (ch.kind === 'counter') counters++; continue; }
         if (isFx(ch)) { cell.chips.splice(i, 1); b.fx[ch.id] = 'void'; knocked++; continue; } // an effect chip is knocked off; it pays nothing
         if (hardOf(cell) > 0 && !due.pierce) { cell.chips.splice(i, 1); paidChips.push(ch); left = 0; hardStop = true; break; } // a Hardened stack: one chip, and the fee is spent
@@ -2709,7 +2723,7 @@ const dirsOf = (dir) => (dir === 'across' ? [DIRS.left, DIRS.right] : dir === 'a
 // keeps what is left for its next try).
 const carryOf = (A) => A.carry || (A.whole ? 'whole' : A.how === 'slide' ? 'whole' : 'top');
 function moveStacks(b, s, at, A, list) {
-  const pw = Math.max(1, Math.floor((at.ch.power || 0) / Math.max(1, A.per || 4)));
+  const pw = Math.max(1, Math.floor(effectOf(s, at) / Math.max(1, A.per || 4)));
   const steps = A.steps === 'all' ? 99 : at.ch.left ?? (A.steps === 'power' ? pw : Math.max(1, Math.round(A.steps || 1))) + (at.ch.further || 0);
   if (A.how === 'slide' && A.steps === 'all') {
     const [dr, dc] = dirsOf(A.dir)[0], side = list[0]?.x.side || s, cells = [...new Map([{ x: { r: at.r, c: at.c } }, ...list].map((tg) => [tg.x.r + ':' + tg.x.c, { r: tg.x.r, c: tg.x.c }])).values()];
@@ -2804,12 +2818,12 @@ function fire(b, s, at, M) { let n = 0, done = true; const list = reachOf(b, s, 
   const did = (k) => { n += k; if (!k) done = false; };
   for (const A of M.actions || []) { if (A.k === 'pull') { did(pullTo(b, s, at, A)); continue; }
     if (A.k === 'fx') { if (at.ch.spent || !FX[A.fx]) continue; at.ch.spent = true; // laid by something other than a trick: it works for the Roller it was laid for, on the space it sits on
-      const me = b.sides[at.ch.by ?? s.idx], x = { b, s: me, o: b.sides[1 - me.idx], t: s, cells: [{ r: at.r, c: at.c }], total: Math.max(1, at.ch.power || M.value || 1), bonus: null, e: null, origin: { side: s.idx, r: at.r, c: at.c }, tag: M.name, by: A.by, make: null };
+      const me = b.sides[at.ch.by ?? s.idx], x = { b, s: me, o: b.sides[1 - me.idx], t: s, cells: [{ r: at.r, c: at.c }], total: Math.max(1, (at.ch.power || M.value || 1) + stackPower(s, at.cell, at.ch)), bonus: null, e: null, origin: { side: s.idx, r: at.r, c: at.c }, tag: M.name, by: A.by, make: null };
       for (const st of FX[A.fx](x)) void st; n++; continue; }
     if (A.k === 'move' && A.how && A.how !== 'hop') { const m = moveStacks(b, s, at, A, list); n += m.n; if (!m.done) done = false; moved.push(...(m.cells || [])); continue; } // slides, lifts and slips work on stacks
     if (A.n === 'share') { // the amount it was made with, handed out 1 at a time round the chips it reaches that can take it
       const takers = list.filter((tg) => !blockedBy(b, s, tg, M) && (A.k !== 'value' || isPayable(tg.ch) || tg.ch.kind === 'made')); let k0 = 0;
-      for (let k = 0; k < (at.ch.power || 0) && takers.length; k++) k0 += act(b, s, { ...A, n: 1 }, takers[k % takers.length], M);
+      for (let k = 0; k < effectOf(s, at) && takers.length; k++) k0 += act(b, s, { ...A, n: 1 }, takers[k % takers.length], M);
       did(k0); continue; }
     let k0 = 0; for (const tg of list) { if (blockedBy(b, s, tg, M)) continue; k0 += act(b, s, A, tg, M); } did(k0); }
   const refs = [...new Set(list.map((tg) => tg.x))].map((x) => ref(x.side || s, x.r, x.c)).concat(moved);
@@ -2817,7 +2831,7 @@ function fire(b, s, at, M) { let n = 0, done = true; const list = reachOf(b, s, 
 // a made chip's Pull action: up to A.n¢ of real chips out of a Pit (A.from: mine, theirs or both), onto the chip's
 // stack under it, then the Bet; what finds no room goes back
 function pullTo(b, s, at, A) {
-  const n = A.n === 'power' ? Math.max(1, at.ch.power || 1) : Math.max(1, A.n ?? 1), from = A.from || 'mine', o = 1 - s.idx, side = new Map(); // 'power': as much as the roll it was made with
+  const n = A.n === 'power' ? Math.max(1, effectOf(s, at) || 1) : Math.max(1, A.n ?? 1), from = A.from || 'mine', o = 1 - s.idx, side = new Map(); // 'power': as much as the roll it was made with
   const take = (si, amt) => { for (const ch of pullPit(b, si, amt, { bids: !!A.bids })) side.set(ch, si); };
   if (from !== 'theirs') take(s.idx, n);
   if (from !== 'mine') take(o, n - sum([...side.keys()], (ch) => ch.value));
@@ -2896,14 +2910,14 @@ function* chipPhase(b, s, type) {
     const pw = chipsAt(s, 'power'), ct = chipsAt(s, 'control'), lk = chipsAt(s, 'lucky');
     const fresh = pw.filter((x) => !x.ch.on); for (const x of fresh) x.ch.on = true;
     if (fresh.length) { const n = fresh.length * (shopVars('power').boost || 1); s.mods.boost += n; yield step(b, tx('feed.s-power-roll-effects', { name: s.name, freshN: fresh.length, n }), fresh.map((x) => ref(s, x.r, x.c)), 'bonus'); }
-    if (ct.length) { const n = ct.length * (shopVars('control').enfeeble || 1); o.mods.enfeeble += n; yield step(b, tx('feed.s-control-s-roll', { name: s.name, ctN: ct.length, name2: o.name, n }), ct.map((x) => ref(s, x.r, x.c)), 'bonus'); }
-    if (lk.length) { let luck = 0; for (let k = 0; k < lk.length; k++) if (b.rng.chance(shopVars('lucky').chance)) luck++;
+    if (ct.length) { const n = sum(ct, (x) => (shopVars('control').enfeeble || 1) + stackPower(s, x.cell, x.ch)); o.mods.enfeeble += n; yield step(b, tx('feed.s-control-s-roll', { name: s.name, ctN: ct.length, name2: o.name, n }), ct.map((x) => ref(s, x.r, x.c)), 'bonus'); }
+    if (lk.length) { let luck = 0; for (const x of lk) for (let k = 0; k <= stackPower(s, x.cell, x.ch); k++) if (b.rng.chance(shopVars('lucky').chance)) luck++;
       const left = luck ? addToMeter(b, s, Array.from({ length: luck }, () => mkChip(b, 'opp', 1)), null, 'spawn') : [];
       if (luck) yield step(b, tx('feed.s-lucky-chip-up', { name: s.name, v: lk.length > 1 ? 's turn' : ' turns', luck, overText: overText(left) }), lk.map((x) => ref(s, x.r, x.c)), 'bonus'); }
   }
   if (type === 'correction') { // Harmony clears hazards nearby, leaving a 1¢ chip in place of a hazard chip
     let cleared = 0; const calm = [];
-    for (const { r, c, cell } of allCells(s)) for (let k = 0; k < shopCount(cell, 'harmony') * (shopVars('harmony').per || 1); k++) {
+    for (const { r, c, cell } of allCells(s)) for (let k = 0; k < shopCount(cell, 'harmony') * ((shopVars('harmony').per || 1) + stackPower(s, cell, { resist: 'harmony' })); k++) {
       const near = [{ r, c, cell }, ...around(s, r, c)];
       const hz = near.find((x) => x.cell.chips.some((ch) => (isHazard(ch) && ch.kind !== 'debt' && ch.kind !== 'hard') || ch.kind === 'dynamite'));
       if (hz) { const ch = hz.cell.chips.find((x) => (isHazard(x) && x.kind !== 'debt' && x.kind !== 'hard') || x.kind === 'dynamite'); hz.cell.chips.splice(hz.cell.chips.indexOf(ch), 1); b.fx[ch.id] = 'void';
