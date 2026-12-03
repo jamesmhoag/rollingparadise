@@ -23,6 +23,7 @@ import {
   stamp, words, slam, burst, polyFill, lowerThird, logo, run, shake, ripple, letterbox, inset, span, easeOut, easeIn, easeIo, backOut, lerp, rnd, rankOf, toneAt, bay,
 } from './adkit.js';
 import { fontPixels } from '../brand.js';
+import { screen } from '../pix.js';
 import { shoot, prop } from './filmed.js';
 import { drinkLook } from '../../content/finishes.js';
 
@@ -122,7 +123,7 @@ function card(scr, cx, cy, s, name, flip = 0, lit = false) {
 
 // ---------- the sports on the Book's TVs, as backdrops ----------
 // built when first wanted (a moment of play in each, from the sports' own broadcasts); a stadium stands in till then
-const SPORTS = {}; let asked = false;
+const SPORTS = {}, BACK = screen(SW, SH); let asked = false;
 function wantSports() {
   if (asked) return; asked = true;
   const pick = (bc) => { const b = bc.beats.find((x) => x.t > bc.total * 0.22 && !['ad', 'desk', 'pre', 'card', 'talk', 'stats', 'final', 'walk', 'intro', 'rounddesk', 'roundstats'].includes(x.scene ?? x.kind) && !['ad', 'desk', 'pre', 'walk'].includes(x.kind)); return b ? b.t : bc.total * 0.3; };
@@ -136,7 +137,7 @@ function wantSports() {
 // a moment of a sport at second u of the shot (a stadium under its lights until the sport is ready)
 function sport(scr, key, u) {
   wantSports(); const s = SPORTS[key];
-  if (s) { try { s.ch.draw(scr, s.at + u); return; } catch { SPORTS[key] = null; } }
+  if (s) { try { s.ch.draw(BACK, s.at + u); scr.px.set(BACK.px); return; } catch { SPORTS[key] = null; } } // (on a picture of its own: what its game notes of itself stays its own)
   field(scr, 0, 0, SW - 1, SH - 1, (x, y) => (y < 50 ? 4.4 - (rnd(x * 3 + y * 7 + Math.floor(u * 8)) < 0.08 ? 3 : 0) : 3 - (y - 50) / 60));
   for (const lx of [24, 136]) { pool(scr, lx, 14, 18, 10, -2.5); scr.rect(lx - 6, 10, 13, 6, W); }
 }
