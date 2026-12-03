@@ -170,35 +170,43 @@ const BAR_Y = -(44 - 23) / 18; // (where a drink's foot stands: the bar top)
 const bar = () => { const r = prop('bar'); return r ? [{ root: r, at: [0, BAR_Y, 0] }] : []; };
 // the Paradise Special dressed a piece at a time: bare, then its umbrella, its cherries, a sugar rim, its starfish
 const DRESSED = [{ pick: 'none', skewer: [], toy: 'none' }, { skewer: [], toy: 'none' }, { toy: 'none' }, { toy: 'none', crust: 'sugar' }, { crust: 'sugar' }];
+// the lounge's wall: its TVs on, the games going (the Book's own sports), the bottles lit on the shelf under them
+function loungeWall(scr, u) {
+  bokeh(scr, u, 4, 4.6); ['globall', 'kickball', 'dribblehoops'].forEach((key, i) => { const x = 10 + i * 50, y = 5; pool(scr, x + 21, y + 18, 34, 24, -1.2); scr.rect(x - 3, y - 3, 50, 39, S); scr.rect(x - 3, y - 3, 50, 1, M); inset(scr, (sub) => sport(sub, key, u + i * 7), x, y, 44); scr.rect(x + 18, y + 36, 8, 2, K); });
+  for (let i = 0; i < 12; i++) { const x = 4 + i * 13, h = 8 + (i % 3) * 3; scr.rect(x, 58 - h, 6, h, S); scr.rect(x + 2, 58 - h - 4, 2, 5, S); scr.rect(x + 1, 58 - h + 2, 1, h - 4, i % 2 ? H : M); }
+  shelf(scr, 0, 58, SW);
+}
+// the finest selection, going round on a turntable: every drink the Lounge pours, the one at the front named
+const SELECTION = ['special', 'royal', 'diamond', 'juice', 'coffee', 'tea', 'soda'];
 spot(0, [
-  { d: 1.8, draw(scr, u) { // the bar: three of the House's drinks slid in along it, the bottles lit behind
-    bokeh(scr, u, 4, 4.4); for (let i = 0; i < 9; i++) { const x = 6 + i * 18, h = 14 + (i % 3) * 5; scr.rect(x, 58 - h, 7, h, S); scr.rect(x + 2, 58 - h - 5, 3, 6, S); scr.rect(x + 1, 58 - h + 3, 1, h - 6, M); }
-    shelf(scr, 0, 58, SW);
-    shoot(scr, [...bar(), ...['soda', 'juice', 'special'].map((id, i) => ({ spec: drinkSpec(id), at: [-1.9 + i * 1.9 + (1 - easeOut(span(u, i * 0.18, i * 0.18 + 0.6))) * 9, 0, 0], turn: [0, u * 30 + i * 40, 0] }))], { at: [0.4, 1.1, 9.6 - u * 0.6], look: [0, -0.2, 0], fov: 30 }, u);
-    burst(scr, 124, 26, 30, 12, u, 0.9, say(0, 'c1'), { px: 9 });
+  { d: 2.4, draw(scr, u) { // in the lounge: the games on over the bar, a round of the House's drinks slid in along it
+    loungeWall(scr, u);
+    shoot(scr, [...bar(), ...['soda', 'juice', 'special', 'royal'].map((id, i) => ({ spec: drinkSpec(id), at: [-2.7 + i * 1.8 + (1 - easeOut(span(u, i * 0.16, i * 0.16 + 0.6))) * 10, 0, 0], turn: [0, u * 30 + i * 40, 0] }))], { at: [0.3, 0.2, 11.5 - u * 0.6], look: [0, 1.45, 0], fov: 30 }, u);
+    burst(scr, 132, 100, 24, 12, u, 1.2, say(0, 'c1'), { px: 8 });
   } },
-  { d: 1.9, cut: 'whip', draw(scr, u) { // the pour: a tall one filling, close
-    sweep(scr, 70, 50, 2.4, 4.9); const fill = Math.max(0.1, Math.round(easeOut(span(u, 0.1, 1.5)) * 9) / 10), lv = BAR_Y + ((44 - 40 + fill * (40 - 5 - 3.2)) / 18), d0 = DRINK('soda');
-    const pour = u < 1.55 && prop('pour', d0.color) ? [{ root: prop('pour', d0.color), at: [0.12, 3.2, 0], scale: [1, 3.2 - lv, 1] }] : [];
+  { d: 2.4, cut: 'whip', draw(scr, u) { // the finest selection
+    sweep(scr, 80, 46, 2.6, 4.9); rays(scr, 80, 70, 14, u * 0.3, -0.7, 0, 0, SW - 1, 80); const n = SELECTION.length, spin = u * 0.9 + 0.3;
+    shoot(scr, [...bar(), ...SELECTION.map((id, i) => { const a = (i / n) * Math.PI * 2 + spin; return { spec: drinkSpec(id), at: [Math.sin(a) * 2.6, 0, Math.cos(a) * 2.6], turn: [0, (a * 180) / Math.PI, 0] }; })], { at: [0, 2.6, 10.2], look: [0, -0.3, 0], fov: 32 }, u);
+    const front = SELECTION[Math.round(((-spin / (Math.PI * 2)) * n % n + n) % n) % n], d = DRINK(front);
+    slam(scr, say(0, 'c4'), 'cocktail', 10, 80, 12, u, 0.2); lowerThird(scr, `${d.name.toUpperCase()} · ${up(d.verb)}`, u, 0.5, 2.4, 98);
+  } },
+  { d: 1.6, cut: 'flash', draw(scr, u) { // the pour: a tall one filling, close
+    sweep(scr, 70, 50, 2.4, 4.9); const fill = Math.max(0.1, Math.round(easeOut(span(u, 0.05, 1.3)) * 9) / 10), lv = BAR_Y + ((44 - 40 + fill * (40 - 5 - 3.2)) / 18), d0 = DRINK('soda');
+    const pour = u < 1.35 && prop('pour', d0.color) ? [{ root: prop('pour', d0.color), at: [0.12, 3.2, 0], scale: [1, 3.2 - lv, 1] }] : [];
     shoot(scr, [...bar(), { spec: drinkSpec('soda', {}, fill), at: [0, 0, 0], turn: [0, 20 + u * 25, 0] }, ...pour], { at: [0.6, 0.9, 6 - u * 0.6], look: [0, 0.5, 0], fov: 36 }, u);
     words(scr, d0.name.toUpperCase(), 'cocktail', 9, 128, 24, { shadow: 2 });
   } },
-  { d: 2.2, cut: 'flash', draw(scr, u) { // over the top: the Paradise Special dressed piece by piece, each called out, turning
+  { d: 1.8, cut: 'zoom', draw(scr, u) { // over the top: the Paradise Special dressed piece by piece, each called out, turning
     sweep(scr, 80, 40, 2.8); rays(scr, 80, 60, 10, u * 0.4, -0.6, 0, 0, SW - 1, 95);
     const stage = Math.min(4, Math.floor(u / 0.42)); shoot(scr, [...bar(), { spec: drinkSpec('special', DRESSED[stage]), at: [0, 0, 0], turn: [0, u * 50, 0] }], { at: [0, 1.4, 4.4], look: [0, 0.25, 0], fov: 34 }, u);
     ['c2', 'c5', 'c6', 'c7'].forEach((c, i) => slam(scr, say(0, c), 'comic', 9, i % 2 ? 120 : 40, 22 + (i > 1 ? 72 : 0), u, 0.42 * (i + 1), { until: 0.42 * (i + 2) + (i === 3 ? 1 : 0) }));
   } },
-  { d: 1.6, cut: 'zoom', draw(scr, u) { // fire: the Royal Blend, alight, low and close
+  { d: 1.4, cut: 'whip', draw(scr, u) { // fire: the Royal Blend, alight, low and close
     field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5.2 - Math.max(0, 1 - Math.hypot(x - 80, y - 40) / 60) * 1.6);
     shoot(scr, [...bar(), { spec: drinkSpec('royal', { steam: true, steamStyle: 'flame', steamHeight: 1.4 }), at: [0, 0, 0], turn: [0, 30 + u * 20, 0] }], { at: [0.2, 0, 5.2 - u * 0.3], look: [0, 1.1, 0], fov: 42 }, u);
     slam(scr, say(0, 'c3'), 'comic', 12, 80, 14, u, 0.25); shake(scr, u, 0.25, 0.3, 3);
   } },
-  { d: 1.5, cut: 'iris', draw(scr, u) { // the Diamond Drop, shining, going round
-    field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 50, 18, -u * 0.8, -1.4);
-    shoot(scr, [{ spec: drinkSpec('diamond'), at: [0, 0, 0], turn: [0, u * 70, 0] }], { at: [0, 1.2, 5], look: [0, 0, 0], fov: 34 }, u);
-    twinkles(scr, 12, 30, 10, 130, 100, u, 9); words(scr, DRINK('diamond').name, 'formal', 13, 80, 18, { c: W, shadow: 2 }); lowerThird(scr, say(0, 'c4'), u, 0.4, 1.5, 100);
-  } },
-  { d: 3.0, cut: 'flash', draw(scr, u, k) { endCard(scr, 0, u, 3, 'stage'); } },
+  { d: 2.4, cut: 'flash', draw(scr, u, k) { endCard(scr, 0, u, 2.4, 'stage'); } },
 ]);
 
 // 1 · The Diesmith

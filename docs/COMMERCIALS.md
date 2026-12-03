@@ -21,7 +21,7 @@ to 160×120 and read in its six tones, dithered. Until a body is made its shot s
 
 | # | Brand | What it shows |
 | --- | --- | --- |
-| 0 | The Lounge | the bar; a pour with ice; the Paradise Special dressed over the top (umbrella, cherries, sugar rim, starfish); the Royal Blend alight; Diamond Drop |
+| 0 | The Lounge | the lounge, the games on its TVs over the bar, a round slid along it; the finest selection going round, each named; a pour; the Paradise Special dressed over the top (umbrella, cherries, sugar rim, starfish); the Royal Blend alight; Diamond Drop |
 | 1 | Diesmith Foundry | the foundry lit by its molten pool; dice dropped in, sinking and glowing; the pour; the cast slammed shut; a super die spinning faster and faster |
 | 2 | Chip Exchange | through towers of chips; close on a stack; chips raining onto the stacks; one spinning down; the tiers' board |
 | 3 | Trick Trader | the Royal set foil pack turning; torn open; tricks flying out; a rare pull; the fan |

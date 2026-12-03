@@ -5231,7 +5231,7 @@ export default {
   "tv.ad.0.c1": "HAPPY HOUR",
   "tv.ad.0.c2": "UMBRELLAS!",
   "tv.ad.0.c3": "SET IT ON FIRE",
-  "tv.ad.0.c4": "DIAMOND DROP: ONE SIP",
+  "tv.ad.0.c4": "Our finest selection",
   "tv.ad.0.c5": "CHERRIES!",
   "tv.ad.0.c6": "SUGAR RIM!",
   "tv.ad.0.c7": "A STARFISH!",
