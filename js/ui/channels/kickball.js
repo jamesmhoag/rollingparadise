@@ -542,11 +542,15 @@ function homeCam(scr, b, k, sec, sd) {
 }
 // while the ball is on its way back: the roller on the strip, taking the throw in (from the side it comes from)
 function getBall(scr, b, k, sec, sd) {
-  const e = b.e, s = k * b.dur, ft = 1 - e.kt, side = (b.from ?? (b.p || e.play).held.at)[0] < 0 ? -1 : 1, at = 0.95, f = clamp(s / at, 0, 1);
+  const e = b.e, s = k * b.dur, ft = 1 - e.kt, pl = b.p || e.play, fr = pl.back?.at(-1)?.a ?? (b.from && KB.STATION[b.from]) ?? pl.held.at, side = fr[0] < 0 ? -1 : 1, at = 0.95, f = clamp(s / at, 0, 1);
   closeBack(scr, sec, b.hype, -1, sd, 0); scr.rect(62, FEET + 1, 36, 2, W); scr.rect(62, FEET + 3, 36, 1, E);
-  const j = drawAt(scr, [[0, 'ready2'], [at - 0.4, 'ready2'], [at - 0.15, P.mitt], [at + 0.15, P.mitt], [at + 0.45, 'hold'], [at + 0.9, 'stand']], s, 80, side, kit(sd, ft, e.rl), sec, { as: 'stand' });
+  // (FT-2, FT-3 the throw by how far it came: a long one from the outfield looped high and dropping in at the waist, a
+  // short one from the infield flat to the chest; the roller's hands go to where it comes in)
+  const far = clamp(Math.hypot(fr[0], fr[1] - 30) / 90, 0, 1), h = clamp(0.62 - 0.4 * far + (hash(Math.round(fr[0] * 7 + fr[1] * 13)) - 0.5) * 0.2, 0.1, 0.9);
+  const take = reach(byHeight(P.basket, P.chestC, P.mitt, h), 'both', [3.5, -(10 + 12 * h)]);
+  const j = drawAt(scr, [[0, 'ready2'], [at - 0.4, 'ready2'], [at - 0.15, take], [at + 0.15, take], [at + 0.45, 'hold'], [at + 0.9, 'stand']], s, 80, side, kit(sd, ft, e.rl), sec, { as: 'stand' });
   const hx = Math.round((j[4][0] + j[6][0]) / 2), hy = Math.min(j[4][1], j[6][1]) - 2;
-  bigBall(scr, Math.round(lerp(80 + side * 96, hx, f)), Math.round(lerp(34, hy, f) - Math.sin(Math.PI * f) * 14), 3);
+  bigBall(scr, Math.round(lerp(80 + side * 96, hx, f)), Math.round(lerp(34 - 14 * far, hy, f) - Math.sin(Math.PI * f) * (8 + 22 * far)), 3);
 }
 // … or the next kicker, on their way to the plate
 function nextUp(scr, b, k, sec, sd) {

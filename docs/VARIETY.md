@@ -283,4 +283,5 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   the cross comes in at: a little spring for one just over the head, a full leap taken off further out and held longer
   for one hung up high, higher again in traffic, the two beside them going up to match), Kickball's fielding in the replay
   cameras (VK-2: a fielder taking a grounder or a throw close by has the hands where the ball is, down in the dirt for one
-  rolling, at the waist or chest for one on the hop, up for one bounding high).
+  rolling, at the waist or chest for one on the hop, up for one bounding high), and the throw back to the
+  roller (from the side it was fielded on, looped higher the further it came, the hands to where it comes in).
