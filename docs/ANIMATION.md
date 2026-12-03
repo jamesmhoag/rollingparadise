@@ -334,8 +334,10 @@ differed from what the reference shows:
 
 The list from the first pass is done. Studied since, beyond it: Packing's sprawl and single leg, Kickball's slide and
 fielding, Globall's slide tackle and throw-in, DribbleHoops' defensive slide. Checked and already
-right: Packing's pin (across the chest, the legs back on the toes, the head up, as a half-nelson clip has it). Still worth
-studying: Kickball's roll, throws and tags; DribbleHoops' passes. (Packing's strikes are not wanted: it stays a
+right: Packing's pin (across the chest, the legs back on the toes, the head up, as a half-nelson clip has it); Kickball's
+roll (a coaching clip's three deliveries, the fast roll two-handed behind the ball, the curve one-handed off the side of
+it, the bouncer, each already with its own release and finish). Kickball's throws and tags and DribbleHoops' passes are
+shaped by distance and by the target in the fit stage; a closer study of their poses is still open. (Packing's strikes are not wanted: it stays a
 grappling sport, the other combat sports only reference for like moments.) Football (Gridiron) is next.
 
 ## More frames (December 2026)
