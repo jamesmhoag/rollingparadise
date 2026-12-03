@@ -883,7 +883,9 @@ function goal3(scr, c, g, ball = null, give = 0) {
 // a small player's verb as a pose for the athlete (n: who, so no two run in step)
 const HL_RUN = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `r${n}`);
 // (the slide tackle: down on one hip, the leading leg out along the grass)
-F.tackle = pose('-6,-7 -4,-5 0,-3 -6,-2 -7,0 -3,-1 -2,0 3,-3 6,-1 5,-1 10,0');
+// (from reference: down low on the hip and side, the lead leg straight along the grass at the ball, the trailing one
+// folded under; a hand down behind to hold them up, the other arm up for balance, the head up)
+F.tackle = pose('-7,-5 -5,-4 0,-2 -5,-2 -6,0 -3,-6 -1,-8 3,-3 1,0 5,-1 10,-1');
 export const verbPose = (key, sec, n) => (key === 'run1' || key === 'run2' ? F[HL_RUN[Math.floor(sec * 15 + n * 3.4) % 8]] : key === 'stand' ? (Math.floor(sec * 2 + n * 0.6) % 2 ? F.ready2 : F.stand)
   : F[{ kick: 'strike', jump: 'leap', slide: 'tackle', stumble: 'land', lunge: 'tap', poke: 'tap', low: 'crouch', dive: 'dive', point: 'whistle', up: 'fists', set: 'ready', trap: 'step1' }[key]] || F.stand);
 function fieldCam(scr, b, k, sec, sd, ctx, shot) {

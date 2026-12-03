@@ -308,8 +308,12 @@ differed from what the reference shows:
   in the dirt. Now dropped into, sat on the backside in the figure four: the lead leg straight along the dirt to the
   bag, its foot up; the other folded under its knee; the trunk upright leaning back a little; both hands up in front.
 
-The list from the first pass is done. Studied since, beyond it: Packing's sprawl, Kickball's slide. Still worth
-studying: Packing's single leg, escapes and pins; Globall's slide tackle and throw-in; Kickball's roll, fielding,
+- **Globall, the slide tackle** (a slow-motion clip from a game). The tackler sat up on two hands behind. Now down low
+  on the hip and side, the lead leg straight along the grass at the ball and the trailing one folded under, one hand
+  down behind holding them up, the other arm up for balance, the head up.
+
+The list from the first pass is done. Studied since, beyond it: Packing's sprawl, Kickball's slide, Globall's slide
+tackle. Still worth studying: Packing's single leg, escapes and pins; Globall's throw-in; Kickball's roll, fielding,
 throws and tags; DribbleHoops' passes and defensive slide. (Packing's
 strikes are not wanted: it stays a grappling sport, the other combat sports only reference for like moments.) Football
 (Gridiron) is next.
