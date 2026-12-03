@@ -232,10 +232,10 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 | KB-9 | **Kicks**: the kicker stands square to the roll, looking out at it, and kicks it out at us: a step in, the other foot planted beside the ball with the kicking leg drawn back and the knee bent and the opposite arm out for balance, the thigh through first and the shin after it, the ball met with the leg all but straight, the leg on through and up across the body with the body lifting off the planted foot, down on the kicking foot and straight into the run. The take (the foot stays down, watches it by); the miss (the same swing through nothing, pulls up); strike three (head down, a kick at the dirt, the walk off toward the dugout); the walk (trots off to first). After a strike or a ball that does not end the turn the kicker steps out of the box. | Lab |
 | KB-10 | **The umpire**, behind the catcher in a light shirt: "Kicker up!" (an arm up); the strike call (the punch); strike three (the big one, again and again); ball (stays down; ball four, a point to first); foul (both arms up); and at a base in the close-up, out (the fist) or safe (arms out flat). The call lands a moment after the ball. | Lab |
 | KB-11 | **Fielding**, at each camera's scale: from high home the scoop, the jump under a fly, the dive, the throw; close up, under a fly with both hands up, the dive for one nearly down, the stretch for a throw at a base, back to the fence and out of room. | Lab |
-| KB-12 | **Runners**: the run, the slide into a base where there is a play, through the bag at first; out or home, away to their dugout. | Lab |
+| KB-12 | **Runners**: the run, strides flowing one into the next; the slide into a base where there is a play; **through the bag at first** at full speed, safe or out, easing up only beyond it (a runner need not stop on first); out or home, away to their dugout. | Lab |
 | KB-13 | **The base coaches** in their boxes signal every send and hold: the windmilled arm for go, both hands up for stop. | Auto (signals) · Lab |
-| KB-14 | **The dugouts**: on the field, each side's, its bench up for its own big moments; after a dinger the dugout itself, the side up off the bench and the manager at the rail. **A relief change**: the manager walks out, the roller walks off with their hands on their head, the relief roller jogs in and warms up. | Auto (order) · Lab |
-| KB-15 | **The crowd** rises on a kick into play, a catch, a play at the plate and a dinger. | Lab |
+| KB-14 | **The dugouts**: on the field, each side's, its bench up for its own big moments; after a dinger the dugout itself, the side up off the bench and the manager at the rail. **A relief change** is unhurried: the manager walks out to the strip and they have a word; then, from high home, the relief roller jogs in from the bullpen down the line, the roller hands the manager the ball and heads for the dugout, the manager after; an ad; the new roller warming up on the strip. | Auto (order) · Lab |
+| KB-15 | **The crowd is the home side's.** It is on its feet for its own side's moments: a big kick (over the fence or not), a double play, a catch, a run, and its own roller going off at a change. It **claps together, in time**, when its own booper is up with runners on and the game tied or there to be won back. It **jeers** the other side's dinger or good play: nobody up, a grumble through the stands. When the visitors are well ahead late it **thins out**, and when they have won it **leaves**. In the **seventh inning** a **wave** goes round the park, seen from the roll camera and from high home. The stands follow the park's shape: the rows run with the curve of the outfield fence, and with the wall down each side. | Lab |
 | KB-16 | Everyone has an animal head, of the twelve, drawn as part of the body like Packing's (in profile side on; in the round wherever someone is square to the camera or seen from another side: the roller from behind, the catcher and the umpire head on, the dugout up, the replays' cameras); nobody is ever still (the roller shifting, the kicker on their toes, the kicker on deck); transitions between poses animate in a few low-res frames. | Auto (cast) · Lab |
 
 ### The match, start to finish
@@ -248,7 +248,7 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 | KB-20 | **Commercials**: a break of three ads before the match and at the seventh-inning stretch; one ad at each change of sides, with the teams swapping over before it; one ad during a relief change. No ad twice running, none again until the rest have been shown. | Auto |
 | KB-21 | **The announcers' view** (KB-5) after each change of sides, briefly, and after a dinger. | Auto (order) · Lab |
 | KB-22 | **Replays**: a dinger, a double play, a play at the plate, an extra-base hit or a catch only a dive could reach is shown again (marked Replay) before the next kicker, **cut up**: the kick (the roll camera), the ball fielded (another camera), and the base it was run to if there was a call there (the slide, or not). The bar stays live. A replay of the field is never from high behind home: a **dinger** from low behind the plate, the ball going away over the fence; a **play at the plate** from down the third-base line; a **catch in the outfield** from the fence, looking in; anything else from **beside a dugout**. The camera stands still and turns to keep the ball; the field, the fence and the stands are drawn as it sees them, and everyone on the field is an athlete at a distance (TV-12), turned as the camera sees them. The studio show's highlights (KB-17) are seen the same way. | Auto (order; every camera draws) · Lab |
-| KB-23 | The end: the last out or the winning run, the winners out and jumping, a loser sat on the grass, the result. | Auto (order) · Lab |
+| KB-23 | **The end**: the last out or the winning run; the winners out and jumping on each other; then **the handshakes**, the two sides in line past each other, with **fireworks** over the stands if the home side has won (the crowd going home if it has not). The result card comes only after that: it does not cut the celebration or the handshakes short. | Auto (order) · Lab |
 
 ### On screen
 
@@ -256,7 +256,7 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 | --- | --- | --- |
 | KB-24 | **The score box**, bottom left, three rows of one width stacked in a box: on top the two teams by three-letter code and their runs (the side kicking brighter); under it the inning (an arrow up for the top, down for the bottom) and the count (balls–strikes); under that the outs and a small diamond with the occupied bases lit; along the bottom edge the roller's arm as a thin bar. Live or Replay sits on top of the box; calls run along the top of the picture. It is over every picture but the cards. | Auto · Lab |
 | KB-25 | Calls along the top: "Ball", "Strike", "Foul", "Ball four: *Name* walks", "Strike three: *Name* is out", "*Name* kicks to left", "*Name* lays one down", "Caught by *Name*", "*Name* dives and has it!", "Safe at first", "Out at second", "Double play", "Sac fly: *Name* scores", "Dinger! *Name*, 3 runs", "Now rolling: *Name*", "Kicking 4: *Name*", "Kicker up!". | Auto (messages) · Lab |
-| KB-26 | A match runs some 30 minutes on screen with its breaks. Nobody has to watch it all: play a table and the ticket settles after it, as before. A match settled while you were away picks up, when you come back, at the last roll. | Auto · Game |
+| KB-26 | A match runs some 35 minutes on screen with its breaks. Nobody has to watch it all: play a table and the ticket settles after it, as before. A match settled while you were away picks up, when you come back, at the last roll. | Auto · Game |
 | KB-27 | A highlight is a dinger, a double play, a play at the plate or a diving catch: from the roll through the call. | Auto |
 | KB-28 | **A run across the plate** has its close-up when nothing is there to stop it. A run that adds to a lead: across, one fist pumped on the way by. A run that ties it or takes the lead: more of it, up off the ground and roaring, a team-mate there to meet them. A dinger is trotted home. A play at the plate is the base camera's (KB-3), with the slide or the charge. | Auto (which) · Lab |
 | KB-29 | **The winning run** (the home side going ahead in the last of the ninth or later): the bench clears to the plate. If nothing can stop the run (a dinger, a sac fly, no throw to the plate) they are out at once and waiting, and the runner trots in, jumps and stomps on the plate. If there is a play on it they wait until it is called. The picture stays on the plate until the result; no replay. | Auto (when) · Lab |
@@ -309,15 +309,17 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 11. **Commercials**: one ad at each change of sides rather than three (seventeen changes a match), full breaks before
     the match and at the stretch. Ads come round again within a match, unlike Packing's, because there are more slots
     than ads.
-12. **Length**: about 33 minutes on screen (some 200 rolls and 65 balls in play). Say if it should be nearer
+12. **Length**: about 36 minutes on screen (some 200 rolls and 65 balls in play). Say if it should be nearer
     Globall's 15: the levers are the wait before a roll and the broadcast speed (tuner).
 13. **Two close cameras a play at most** (KB-31), each two seconds at least. A long play with more close moments than
     that keeps the two that matter most and stays high for the rest.
 14. **Walks are rare** (under one a match): a kicker puts the ball in play within two or three rolls, as in kickball.
 15. **The kicker's stance** on the roll camera: a right-footer stands to our right of the plate and steps in to it; a
     left-footer to our left.
-16. **Not built yet**: a bullpen on the field (the relief roller jogs in from off screen), a pivot or tag pose of its
-    own at this scale (a close play shows the stretch and the slide), and the umpire's twirled finger for a dinger.
+16. **Not built yet**: the umpire's twirled finger for a dinger; the catcher seen throwing down to a base on a steal
+    from the roll camera (it is shown from high home); a pick-off throw to a runner leading off (a runner is only
+    thrown out stealing or going back after a catch); a close-up of its own for a diving or leaping catch in the
+    infield (the outfield has one).
 
 17. **The replays' cameras** are chosen by the play (a dinger, a play at the plate, a catch, anything else), one a
     replay. Say if a long play should cut between them, or if the live play should use them too.
@@ -334,19 +336,32 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
     seen throwing a new one out.
 23. **Which close-up fills the wait** for the ball: the roller taking the throw whenever it is still in the air when the
     high camera has finished, otherwise either that or the next kicker, evenly.
+24. **"Parody that makes sense"** in the lineups I read as variety that makes sense: each side fields its order its
+    own way, within what suits the kicker (KP-6). Say if you meant something else.
+25. **Left-footers "moonwalking"** I read as a fault (they walked in backwards), and fixed it.
+26. **Sac flies are rarer** (0.1 a match, from 0.4): the arms are faster, so fewer runners are sent home on a fly. Say
+    if they should come back (the coaches' nerve is in the tuner).
+27. **First to third on a single** still happens on a ball fielded deep (tuner: "First to third: how deep"), as well as
+    on an error.
+28. **Steals**: second and third only, one runner at a time, no steals of home and no pick-offs. About two tries a
+    match.
+29. **The wave** runs for five seconds in every fourteen through the seventh inning, both halves.
+30. **Replays are longer and more of them** (extra-base hits and great catches too). That is most of the extra length;
+    say if only the biggest plays should get the full cut-up.
 
 
 ## As built: the numbers the report shows
 
-With the tuner's defaults, 400 matches (`npm run report:kickball 400`): 8.9 runs a match; about 31 hits (25 singles,
-4 doubles, 0.4 triples) and 1.8 dingers. About 200 rolls and 77 kickers a match: 53 balls, 19 called strikes, 45
-misses, 16 fouls, 65 put in play. Of the kicks, 32 are square, 34 a step off, 7 hooked and 7 weak; the delivery is read
-on 56% of kicks. Balls in play are hits 58% of the time kicked square, 39% a step off, 29% on weak contact. 0.7 walks
-and 11 strikeouts; 18 caught in the air; 1.5 double plays, 0.4 sac flies, 2 errors; runners out on the bases, 4 forced
-and 3 tagged. 2 relief changes a match; 11% go to extra innings; 66% are won by two or more and 19% by five or more
-(either side). By spot in the order, on base / slugging / dingers a match: the volume kickers .50 / .58 / 0.02, the
-boopers .36 / .59 / 0.54, the rest .39 / .46 / 0.05; boopers strike out twice as often. Of the runs, 4.5 a match
-come home at a run, 3.1 at a trot, 1 sliding; a runner goes into the catcher 1.2 times a match and jars the ball loose
-0.2 times. After a ball in play the ball goes back to the roller in one throw 60 times a match, by the cut-off 0.3
-times, and is carried 5 times. A match runs about 33 minutes on screen with its breaks (27–41, the long ones in extra
-innings).
+With the tuner's defaults, 400 matches (`npm run report:kickball 400`): 9.1 runs a match; about 29 hits (23 singles,
+4 doubles, 0.2 triples) and 1.8 dingers. About 200 rolls and 78 kickers a match: 53 balls, 20 called strikes, 45
+misses, 16 fouls, 65 put in play. Of the kicks, 33 are square, 34 a step off, 7 hooked and 8 weak; the delivery is read
+on 55% of kicks. Balls in play are hits 56% of the time kicked square, 35% a step off, 23% on weak contact. 0.7 walks
+and 11 strikeouts; 18 caught in the air (5.5 with a dive, 4 that only a dive or a leap reached); 1.8 double plays, 0.1
+sac flies, 2 errors; runners out on the bases, 1.5 forced, 2.6 tagged, 0.7 doubled off. 1.3 bases stolen and 0.8
+caught stealing; 0.8 wild rolls. 2 relief changes a match; 11.5% go to extra innings; 67% are won by two or more and
+21% by five or more (either side). By spot in the order the volume kickers still get on most and the boopers hit the
+dingers. Of the runs, 4.5 a match come home at a run, 3.1 at a trot, 0.9 sliding; a runner goes into the catcher 2.4
+times a match and jars the ball loose 0.3 times. After a ball in play the ball goes back to the roller in one throw 61
+times a match, by the cut-off 0.3 times, and is carried 4 times. A match runs about 36 minutes on screen with its
+breaks (31–42, the long ones in extra innings): three minutes more than before, for the kick seen out, the foul balls
+and strikeouts followed, and the longer replays.

@@ -553,6 +553,7 @@ export function runnerAt(p, r, tt, dug, stay = false) {
 // ---------- the broadcast ----------
 // Beats, each { kind, t, dur, scene, ... } in seconds from the screen turning on. scene: 'ad' | 'card' (card: 'pre' |
 // 'lineup' | 'result') | 'roll' (the camera behind the roller) | 'field' (high behind home plate) | 'close' (cam:
+// 'relief' (a change of roller, from high home: the new one in from the bullpen);
 // 'foulball' (where a foul went), 'kback' (a kicker struck out, back to the dugout);
 // (a 'dash': a steal or a wild roll, seen from high home like a play in small; p: what happens in it)
 // 'catch' | 'base' | 'fence' | 'home' (a run across the plate) | 'getball' (the roller taking the ball back) | 'nextup'
@@ -606,7 +607,10 @@ export function broadcast(m) {
     }
     if (e.act === 'change') { // the manager out to the strip, an ad while the new arm warms up
       upNext(e);
-      add('hook', 4.2, { scene: 'change', phase: 'out', team: e.team, was: e.out, now: e.in, call: { key: 'tv.kb.call.hook', team: e.team, who: e.out } });
+      // a word at the strip (nothing hurried); then, from high home, the relief in from the bullpen, the ball handed to
+      // the manager, the roller off to the dugout (their own crowd on its feet for them, at home)
+      add('hook', 3, { scene: 'change', phase: 'out', team: e.team, was: e.out, now: e.in, call: { key: 'tv.kb.call.hook', team: e.team, who: e.out } });
+      add('relief', 5, { scene: 'field', move: 'relief', team: e.team, was: e.out, now: e.in, hype: e.team === 1 ? 0.8 : 0.3, cheer: e.team === 1 ? 1 : -1, call: { key: 'tv.kb.call.hook', team: e.team, who: e.out } });
       ads(1); st.rls[e.team] = e.in; st.arms[e.team] = 1;
       add('warm', 3, { scene: 'change', phase: 'in', team: e.team, was: e.out, now: e.in, call: { key: 'tv.kb.call.rolling', team: e.team, who: e.in } }); continue;
     }

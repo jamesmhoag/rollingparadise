@@ -116,10 +116,27 @@ function callText(call, sd) {
 // Out in centre field, a little to one side: the roller near and big with their back to us, the plate beyond with the
 // kicker beside it, the catcher and the umpire behind, the backstop and the crowd behind them; the next kicker on deck.
 const PLATE = [98, 71], HAND = [66, 108];
-function rollBack(scr, sec, hype, cheer) {
+// The crowd is the home side's (the second team's). → what it is doing over a beat:
+//   fill: how much of it is still there (it thins when the visitors are well ahead late, and leaves when they have won);
+//   up: how much of it is on its feet (its own side's moments: a big kick, a double play, its roller going off);
+//   clap: together, in time: its own booper up with runners on and the game tied or to be won back;
+//   jeer: the other side's dinger or good play: nobody up, a grumble through it;
+//   wave: in the seventh, a wave going round the park: where it is (0 … 1, left to right as we see it), or null.
+function crowdOf(b, sec) {
+  if (!b.score) return CALM;
+  const lead = b.score[0] - b.score[1], fin = b.scene === 'final' || b.card === 'result', mine = b.cheer === 1;
+  const fill = fin ? (b.team === 0 ? clamp(0.75 - (sec % 60) * 0.02, 0.25, 0.75) : 1) : b.inn >= 8 && lead >= 3 ? clamp(1 - (lead - 2) * 0.1 - (b.inn - 8) * 0.12, 0.45, 1) : 1;
+  const urge = !fin && b.scene === 'roll' && b.kt === 1 && lead >= 0 && lead <= 3 && b.on.some((x) => x >= 0) && b.slot >= 2 && b.slot <= 4;
+  const lap = sec % 14;
+  return { fill, up: mine ? b.hype : 0, clap: urge && !mine, jeer: b.cheer === 0 && b.hype > 0.6, wave: b.inn === 7 && !fin && lap < 5 ? lap / 5 : null };
+}
+const CALM = { fill: 1, up: 0, clap: false, jeer: false, wave: null };
+// one of the crowd: there or gone home, up or sat (r, r2: their own two numbers; at: where round the park, 0 … 1)
+const fan = (cr, sec, r, r2, at) => { const there = r2 < cr.fill; return { there, up: there && ((cr.up > 0.5 && r < cr.up * 0.7 && wave(sec, 6 + r * 4, r * 9) > 0) || (cr.clap && r < 0.6 && wave(sec, 9, 0) > 0.2) || (cr.wave != null && Math.abs(at - cr.wave) < 0.07)), sour: there && cr.jeer && r < 0.35 && wave(sec, 2.5, r * 9) > 0 }; };
+function rollBack(scr, sec, cr = CALM) {
   scr.fill(K);
-  for (let row = 0; row < 5; row++) for (let n = 0; n < 28; n++) { // the crowd behind the plate, up for the big moments
-    const r = hash(row * 131 + n * 17 + 40), x = n * 6 + (row % 2) * 3 - 2, up = hype > 0.55 && r < hype * 0.7 && wave(sec, 6 + r * 4, r * 9) > 0;
+  for (let row = 0; row < 5; row++) for (let n = 0; n < 28; n++) { // the crowd behind the plate: up for its side's moments, the wave through it, thinner when the game has gone
+    const r = hash(row * 131 + n * 17 + 40), x = n * 6 + (row % 2) * 3 - 2, f = fan(cr, sec, r, hash(row * 57 + n * 91), n / 27), up = f.up; if (!f.there) continue;
     const c = r < 0.2 ? S : r < 0.42 ? M : r < 0.6 ? E : r < 0.82 ? H : W, y = 13 + row * 6 - (up ? 1 : 0);
     blob(scr, x, y, c);
   }
@@ -157,7 +174,7 @@ const UMP = { set: BOUNCE, strike: P.punch, punch: swing(P.punch, 'whistle', 5),
 // way (else square to us, looking out at the roll); cx: where the catcher is; held: the catcher has the ball in hand)
 function rollView(scr, b, sec, sd, cast, o) {
   const kt = b.kt, ft = 1 - kt, who = man(sd, kt, b.who), side = kickSide(who);
-  rollBack(scr, sec, b.hype, b.cheer);
+  rollBack(scr, sec, crowdOf(b, sec));
   drawAt(scr, o.ump ?? UMP[b.ump] ?? 'stand', sec, PLATE[0] - side * 6, b.ump === 'ball4' ? -1 : 1, official(cast.ump), sec, { scale: 1.15, y: PLATE[1] - 15, big: 1, view: 'front', as: 'flexFront' });
   const cj = drawAt(scr, o.catcher || 'crouch', o.s ?? sec, o.cx ?? PLATE[0], 1, kit(sd, ft, idOf('C', 0, sd.c[ft])), sec, { scale: 1, y: PLATE[1] - 5, big: 1, view: 'front', as: 'flexFront' });
   if (o.held) smallBall(scr, Math.round((cj[4][0] + cj[6][0]) / 2), Math.min(cj[4][1], cj[6][1]) - 1, 2, 0);
@@ -230,13 +247,14 @@ const kickAgain = (scr, b, k, sec, sd, cast) => rollBeat(scr, { ...b.src, score:
 function changeBeat(scr, b, k, sec, sd, cast) {
   const s = k * b.dur, team = b.team, boss = { look: sd.look[team], animal: TEAMS[sd.ix[team]].manager, build: 'kickball' };
   if (b.phase === 'out') {
-    const mx = lerp(170, 96, clamp(s / 1.8, 0, 1)), away = Math.max(0, s - 2.2);
-    rollView(scr, b, sec, sd, cast, { kicker: BOUNCE, rid: b.was, rat: HAND[0] - 12 - away * 34, roller: away > 0 ? flow(['hw1', 'hw2'], 3) : 'hold',
-      extra: () => drawAt(scr, s < 1.8 ? WALK : 'hug', s, mx, -1, boss, sec, { scale: 2, y: 122, big: 2 }) });
+    // (the manager out at a walk; a word, the roller shifting, a hand out for the ball. Nobody storms off)
+    const mx = lerp(170, 98, clamp(s / 1.6, 0, 1));
+    rollView(scr, b, sec, sd, cast, { kicker: BOUNCE, rid: b.was, roller: s < 1.6 ? sway : swing('hold', 'step1', 1.5),
+      extra: () => drawAt(scr, s < 1.6 ? WALK : swing('hug', P.clap, 1.2), s, mx, -1, boss, sec, { scale: 2, y: 122, big: 2 }) });
     return;
   }
-  const rx = lerp(-20, HAND[0] - 12, clamp(s / 1.2, 0, 1)), f = (s - 1.7) / 0.7;
-  rollView(scr, b, sec, sd, cast, { kicker: BOUNCE, rid: b.now, rat: rx, roller: s < 1.2 ? RUN : [[1.2, 'hold'], [1.45, P.wind], [1.7, P.bowl], [2.1, 'ready']], s,
+  const f = (s - 1.7) / 0.7; // (the new arm, on the strip already: a roll to warm up)
+  rollView(scr, b, sec, sd, cast, { kicker: BOUNCE, rid: b.now, roller: [[0, 'hold'], [1.2, 'hold'], [1.45, P.wind], [1.7, P.bowl], [2.1, 'ready']], s,
     ball: f > 0 && f < 1 ? [lerp(HAND[0], PLATE[0], f), lerp(HAND[1], PLATE[1] - 6, f), 4 - 2 * f, 0] : null, catcher: f > 0.9 ? 'ready' : 'crouch' });
 }
 
@@ -248,9 +266,16 @@ const proj = (x, y) => { const w = y / (y + VD); return [80 + x * SCL * (1 - w),
 // where the field is dirt: round the plate, the roller's strip, the base paths and the infield's arc
 const dirtAt = KB.onDirt;
 let TEX = null, TEX_FOR = 0;
+// The stands follow the park: beyond the outfield the rows run with the fence's curve, down the sides with the wall.
+// For each seat: ROW (which row back), SEAT (which along it), and ROUND (where round the park, 0 … 255, left to right).
+let ROW = null, SEAT = null, ROUND = null;
 function texture(fence) {
   if (TEX && TEX_FOR === fence) return TEX;
-  TEX = new Uint8Array(TW * TH); TEX_FOR = fence;
+  TEX = new Uint8Array(TW * TH); TEX_FOR = fence; ROW = new Uint8Array(TW * TH); SEAT = new Uint16Array(TW * TH); ROUND = new Uint8Array(TW * TH);
+  const fy = new Float32Array(TW).fill(-1), wx = new Float32Array(TH).fill(-1), mid0 = PX + 80; let top = TH;
+  for (let th = -46; th <= 46; th += 0.2) { const q = proj(...KB.polar(th, fence)), i = clamp(Math.round(q[0] + PX), 0, TW - 1); fy[i] = q[1] + PY - 5; top = Math.min(top, fy[i]); }
+  { let l = fy.findIndex((v) => v >= 0), r = fy.findLastIndex((v) => v >= 0); for (let i = 0; i < TW; i++) if (fy[i] < 0) fy[i] = i < l ? fy[l] : i > r ? fy[r] : fy[i - 1]; }
+  for (let y = -30; y < fence; y += 0.5) { const q = proj(40 + y, y), j = Math.round(q[1] + PY); if (j >= 0 && j < TH) wx[j] = q[0] + PX - mid0; } // (the wall down the first-base side; the other is its mirror)
   for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) {
     const w = (HY - (j - PY)) / VK; let c = STANDS;
     if (w < 0.95) {
@@ -261,16 +286,19 @@ function texture(fence) {
       }
     }
     TEX[j * TW + i] = c;
+    if (c === STANDS) { const q = j * TW + i, side = j > fy[i] && wx[j] >= 0, d = side ? Math.abs(i - mid0) - wx[j] : fy[i] - j;
+      ROW[q] = Math.max(0, d) >> 1; SEAT[q] = side ? j >> 1 : i >> 1;
+      ROUND[q] = side ? (i < mid0 ? 60 * (1 - (j - top) / (TH - top)) : 195 + 60 * ((j - top) / (TH - top))) : 60 + (135 * i) / TW; }
   }
   return TEX;
 }
-function park(scr, ox, oy, sec, hype, cheer, sd, kt) {
+function park(scr, ox, oy, sec, hype, cr, sd, kt) {
   const fence = TUNING.kickball.fence, tex = texture(fence);
   for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
     const i = clamp(x - ox + PX, 0, TW - 1), j = clamp(y - oy + PY, 0, TH - 1); let c = tex[j * TW + i];
-    if (c === STANDS) { // the crowd, in twos: a head, the dark between the rows, up when it is their side's moment
-      const r = hash((i >> 1) * 7 + (j >> 1) * 1931), end = i < TW / 2 ? 0 : 1, up = (cheer === end || hype > 0.85) && r < hype * 0.6 && wave(sec, 6 + r * 5, r * 9) > 0;
-      c = (j >> 1) % 3 === (up ? 1 : 0) ? K : r < 0.45 ? S : r < 0.75 ? M : r < 0.92 ? E : H; if (up && c !== K) c = lighter(c);
+    if (c === STANDS) { // the crowd, in twos: a head, the dark between the rows; an empty seat where someone has gone home
+      const q = j * TW + i, row = ROW[q], seat = SEAT[q], r = hash(seat * 7 + row * 1931), f = fan(cr, sec, r, hash(seat * 13 + row * 71), ROUND[q] / 255);
+      c = row % 3 === (f.up ? 1 : 0) ? K : !f.there ? S : r < 0.45 ? S : r < 0.75 ? M : r < 0.92 ? E : H; if (f.up && c !== K) c = cr.wave != null ? lighter(lighter(c)) : lighter(c); else if (f.sour && c !== K) c = S;
     }
     scr.px[y * SW + x] = c;
   }
@@ -374,6 +402,8 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
     const w = b.team, u = clamp(k * 1.4, 0, 1);
     ORDER.forEach((pos, n) => { const st = KB.STATION[pos], to = [Math.cos(n * 0.7) * 5, 30 + Math.sin(n * 0.7) * 4], at = mid(st, to, u); put(at[0], at[1], u < 1 ? step(sec, n) : bounce(n), facing(at[0], to), sd.small[w], idOf(pos, 8, sd.c[w])); });
     ORDER.forEach((pos, n) => { const st = KB.STATION[pos], at = mid(st, DUGOUT[1 - w], u * 0.8); put(at[0], at[1], u < 1 ? step(sec, n + 3) : 'stand', facing(at[0], DUGOUT[1 - w]), sd.small[1 - w], idOf(pos, 8, sd.c[1 - w])); });
+  } else if (b.move === 'shake') { // after it all: the two sides in line past each other between the plate and the strip, a hand for everyone
+    for (const team of [0, 1]) for (let n = 0; n < 9; n++) { const dirn = team ? -1 : 1, x = clamp(dirn * (-34 + s * 7 - n * 5), -34, 34), y = 48 + team * 3; if (Math.abs(x) < 34) put(x, y, Math.floor(sec * 2 + n) % 2 ? 'up' : step(sec * 0.5, n), dirn, sd.small[team], n < 8 ? n : -1); else put(dirn * -(36 + n * 2.5), 46 + (n % 3) * 3, 'stand', dirn, sd.small[team], n < 8 ? n : -1); }
   } else if (b.move === 'take') { stations(1, 8, clamp(k * 1.3, 0, 1), DUGOUT[1]); }
   else if (b.move === 'swap') { // one side jogs in, the other out
     const u = clamp(k * 1.2, 0, 1), was = ft, now = kt, tr = p ? tracks(p) : null, t1 = p ? p.end + 2.1 : 0; // (from where the last play left them)
@@ -382,6 +412,14 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
     for (const pos of ORDER) { const id = idOf(pos, b.rl, sd.c[was]), at = jog(tr ? along(tr[pos], t1) : KB.STATION[pos], DUGOUT[was], pace(was, id)); if (at[0] !== DUGOUT[was][0]) put(at[0], at[1], step(sec, pos.length), facing(at[0], DUGOUT[was]), sd.small[was], id); }
     for (const r of p ? p.runners : []) { const w = KB.runnerAt(p, r, t1 + u * 3, DUGOUT[now]); if (w.how !== 'gone' && u < 1) { const at = w.how === 'walk' ? w.at : mid(w.at, DUGOUT[now], u); put(at[0], at[1], step(sec, r.id), facing(at[0], DUGOUT[now]), sd.small[now], r.id); } }
     for (const pos of ORDER) { const id = idOf(pos, 8, sd.c[now]), at = jog(DUGOUT[now], KB.STATION[pos], pace(now, id) * 0.8); put(at[0], at[1], step(sec, pos.length), facing(DUGOUT[now][0], KB.STATION[pos]), sd.small[now], id); }
+  } else if (b.move === 'relief') { // a change of roller: the new one in from the bullpen down the line, the ball handed over at the strip, the old one off to the dugout, the manager after
+    const tm = b.team, R = KB.STATION.R, pen = [tm ? 96 : -96, 92], dug = DUGOUT[tm], inn = clamp(s / 3.4, 0, 1), off = clamp((s - 2) / 3, 0, 1), boss = clamp((s - 2.6) / 2.4, 0, 1);
+    for (const pos of ORDER) if (pos !== 'R') put(KB.STATION[pos][0], KB.STATION[pos][1], 'stand', 1, sd.small[tm], idOf(pos, 8, sd.c[tm]));
+    onBase(b.on);
+    const a = mid(pen, [R[0] + 3, R[1] + 2], inn); put(a[0], a[1], inn < 1 ? step(sec, 1) : 'stand', facing(a[0], R), sd.small[tm], b.now);
+    const o = mid(R, dug, off); put(o[0], o[1], off > 0 ? step(sec * 0.6, 2) : 'stand', facing(o[0], dug), sd.small[tm], b.was);
+    const m = mid([R[0] - 4, R[1] - 1], dug, boss); put(m[0], m[1], boss > 0 ? step(sec * 0.6, 3) : s > 1.4 && s < 2 ? 'up' : 'stand', boss > 0 ? facing(m[0], dug) : 1, sd.small[tm], COACH_ID);
+    ball = s < 1.7 ? [R[0], R[1], 1.5] : s < 3.4 ? [m[0], m[1], 2] : [a[0], a[1], 1.5]; // (in the roller's hand; the manager's; the new one's)
   } else {
     stations(ft, b.rl);
     if (b.move === 'walk') { // the kicker trots down to first, and everyone forced moves up
@@ -412,7 +450,8 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
   // the camera follows the ball: across a little, and up when it is deep
   const bs = ball ? proj(ball[0], ball[1]) : [80, HY, 1], lift = ball ? ball[2] * 1.5 * bs[2] : 0;
   const ox = opts.still ? 0 : clamp(Math.round((80 - bs[0]) * 0.45), -30, 30), oy = opts.still ? 0 : clamp(Math.round((66 - (bs[1] - lift)) * 0.8), 0, 26);
-  const at = park(scr, ox, oy, sec, b.hype, b.cheer, sd, kt);
+  const at = park(scr, ox, oy, sec, b.hype, crowdOf(b, sec), sd, kt);
+  if (b.sky) fireworks(scr, sec);
   for (const a of A.sort((x, y) => y.y - x.y)) { const [x, y] = at(a.x, a.y); sprite(scr, a.key, x, y, a.dir, a.look); }
   if (ball) { const [x, y] = at(ball[0], ball[1]), up = Math.round(lift); scr.tone(x - 1, y, 3, 1, up > 1 ? 2 : 1); scr.rect(x - 2, y - 2 - up, 4, 3, K); scr.rect(x - 1, y - 3 - up, 2, 5, K); scr.rect(x - 1, y - 2 - up, 2, 3, W); scr.set(x, y - up, H); }
 }
@@ -520,7 +559,10 @@ function baseCam(scr, b, k, sec, sd, cast) {
   const fj = drawAt(scr, tag ? [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.05, P.reach], [Math.max(tb + 0.15, at - 0.12), P.tag], [at + 0.6, P.tag], [at + 0.9, 'stand']] : first ? [[0, 'ready'], [tb - 0.55, 'ready'], [tb - 0.3, P.reach], [tb + 0.35, P.reach], [tb + 0.7, 'stand']] : [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.3, P.reach], [tb + 0.6, 'stand']], s, first ? 118 : 115, -1, them, sec, { as: 'stand', y: first ? FEET - 3 : undefined });
   if (s > tb - 0.5 && s < tb) bigBall(scr, Math.round(lerp(170, fj[6][0], f)), Math.round(lerp(40, fj[6][1], f) - Math.sin(Math.PI * f) * 6), 3);
   else if (s >= tb) bigBall(scr, fj[6][0], fj[6][1], 3);
-  if (first) { const x = x0 + v * s; if (x < SW + 20) drawAt(scr, gait(v), s, x, 1, me, sec, { as: 'run' }); return; } // (through the bag)
+  if (first) { // through the bag at a run, safe or out; then easing up beyond it (they need not stop on it)
+    const q = s - at, x = q < 0.15 ? x0 + v * s : 100 + v * 0.15 + v * 0.9 * (1 - Math.exp(-(q - 0.15) / 0.9)), slow = q > 0.9;
+    drawAt(scr, slow ? [[at + 0.9, WALK], [at + 1.5, safe ? 'stand' : 'head']] : gait(v), s, x, 1, me, sec, { as: slow ? 'stand' : 'run' }); return;
+  }
   // down a stride out, and in: the foot (or the hand) on the base as it is called
   // (the slide starts a couple of body lengths out and carries them in, slowing from the run's speed to the bag as it
   // is called: AK-2)
@@ -621,6 +663,13 @@ function dugout(scr, b, k, sec, sd) {
   scr.rect(0, 94, SW, 2, W); scr.rect(0, 96, SW, 1, H); for (let x = 12; x < SW; x += 30) scr.rect(x, 94, 2, 12, H); // (the rail)
   drawAt(scr, up ? CHEER : 'hug', s, 140, -1, { look: sd.look[team], animal: TEAMS[sd.ix[team]].manager, build: 'kickball' }, sec, { scale: 2.2, y: 116, big: 2, view: up ? 'front' : null, as: up ? 'flexFront' : 'stand' });
 }
+const JUMP_SECS = 2.4; // (how long the winners are seen close up, before the handshakes)
+// fireworks over the stands: the home side has won
+function fireworks(scr, sec) {
+  for (let n = 0; n < 3; n++) { const q = sec / 1.3 + n * 0.37, i = Math.floor(q), f = q - i, cx = 20 + hash(i * 17 + n * 5) * 120, cy = 8 + hash(i * 29 + n * 3) * 18, r = f * 13;
+    if (f < 0.12) { scr.set(Math.round(cx), Math.round(cy + (0.12 - f) * 90), W); continue; }
+    for (let a = 0; a < 12; a++) { const x = Math.round(cx + Math.cos(a * 0.524) * r), y = Math.round(cy + Math.sin(a * 0.524) * r * 0.8 + f * f * 6); scr.set(x, y, f < 0.6 ? W : f < 0.85 ? H : E); if (f < 0.5) scr.set(Math.round(cx + Math.cos(a * 0.524) * r * 0.55), Math.round(cy + Math.sin(a * 0.524) * r * 0.45), H); } }
+}
 // the end: the winners out and jumping, square to the camera; a loser sat on the grass behind
 function finalUp(scr, b, k, sec, sd) {
   const w = b.team, l = 1 - w;
@@ -692,7 +741,8 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
       else if (b.scene === 'change') changeBeat(scr, b, k, sec, sd, cast);
       else if (b.scene === 'dugout') dugout(scr, b, k, sec, sd);
       else if (b.scene === 'final' && b.wide && k * b.dur < b.wide) fieldView(scr, { ...b, move: 'celebrate', kind: 'final', e: null, pt: null }, (k * b.dur) / b.wide, sec, sd, cast, { still: true });
-      else if (b.scene === 'final') { const d = b.dur - (b.wide || 0); finalUp(scr, { ...b, dur: d }, (k * b.dur - (b.wide || 0)) / d, sec, sd); }
+      else if (b.scene === 'final' && k * b.dur < (b.wide || 0) + JUMP_SECS) finalUp(scr, { ...b, dur: JUMP_SECS }, (k * b.dur - (b.wide || 0)) / JUMP_SECS, sec, sd);
+      else if (b.scene === 'final') { const d = b.dur - (b.wide || 0) - JUMP_SECS; fieldView(scr, { ...b, move: 'shake', kind: 'final', e: null, pt: null, sky: b.home, dur: d }, (k * b.dur - (b.wide || 0) - JUMP_SECS) / d, sec, sd, cast, { still: true }); }
       else if (b.scene === 'desk') desk(scr, b, k, sec, sd, cast, scoreLine(sd, b));
       else { // a card over the empty field: the two sides, a kicking order, the result
         fieldView(scr, { ...b, move: 'card', e: null }, k, sec, sd, cast, { still: true });
