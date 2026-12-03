@@ -68,6 +68,31 @@ Per sport, the cutaway bank:
 - **FastCar**: a caution: the wreck, the safety car, the pits, the crowd, the track wide; **Beast Racing**: before the
   off, the stands, the paddock, the tote board.
 
+### As built (Stage E, so far)
+
+- **The plan** (`js/ui/cutaway.js`): `stopPlan(length, bank, seed)` cuts a stoppage into shots from the sport's bank:
+  the bank's first shot first (the huddle, the corner, the whistle), the rest in an order of the seed's, none twice,
+  each between 1.6 and 3.4 s and a little uneven, as an editor's are. `shotIn(plan, s)` says which shot is up.
+- **DribbleHoops** (timeouts 7.5 s, the other side's huddle 5 s, breaks between quarters 7 s): the huddle, the dance
+  team on the floor (six, in the home side's colours, a routine in unison with a ripple down the line), the other
+  bench, the crowd behind a basket, the huddle from behind its bench, the mascot close, the arena from the rafters.
+- **Globall** (half time 9 s): the whistle on the stadium camera, each end's fans from the penalty spot looking up
+  past the goal, the players into the tunnel.
+- **Kickball** (a change of sides 7 s): the sides changing over, the dugout they come in to, the stand behind the
+  plate, the other dugout.
+- **Prize Packing** (between rounds 8.5–10.5 s): the hall wide as they walk back, each corner close on its chair, the house.
+- **Grid Iron** (a timeout 7 s, the two-minute warning 6 s): the side's play caller, its huddle, the stand over the
+  sideline (pulled back from a screenful of heads), the other play caller, the other side's huddle.
+- **Beast Racing** (before the off): the field cantering away to the gate, the grandstand down the stretch, the tote board.
+- **FastCar**: checked: its director already holds every shot 2–12 s, and a caution goes from the wreck to its
+  replay and into a break.
+- **ED-2**: Grid Iron's huddle and play-caller shots between plays were 1.2 s; now 1.6 s.
+- **Tests** (`tests/broadcast.mjs`): every plan from its bank, none repeated, none under 1.5 s; every sport's
+  stoppages over 4 s cut as two shots or more, the first two different pictures; no shot under 1.5 s in DribbleHoops
+  and Kickball, nor between plays in Grid Iron.
+- **Still to do**: ED-3 (no cut within a third of a second before a kick, shot or snap) is not yet measured; ED-4's
+  transitions come with the station's stinger (BR-2).
+
 ## Stage B — The station's brand
 
 | ID | Requirement | Check |
