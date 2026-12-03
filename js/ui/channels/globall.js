@@ -773,7 +773,7 @@ function ballShadow(scr, bp, cam) {
   scr.tone(x - 2, y, 5, 1, 1); scr.tone(x - 1, y, 3, 1, hi ? 1 : 2); if (!hi) scr.tone(x - 1, y + 1, 3, 1, 1);
 }
 function drawBall(scr, bp, cam) {
-  const p = P(bp[0], bp[1], cam), x = Math.round(p[0]), y = Math.round(p[1]), up = Math.round(bp[2] * 2.2 * p[2]); scr.note('ball', x, y - up);
+  const p = P(bp[0], bp[1], cam), x = Math.round(p[0]), y = Math.round(p[1]), up = Math.round(bp[2] * 2.2 * p[2]); if (scr.note('ball', x, y - up)) return;
   scr.rect(x - 2, y - 1 - up, 4, 2, K); scr.rect(x - 1, y - 2 - up, 2, 4, K); scr.rect(x - 1, y - 1 - up, 2, 2, W); scr.set(x, y - up, H);
 }
 // a goalkeeper on at his wall: the shout, in marks over his head
@@ -795,7 +795,7 @@ function stadium(scr, b, k, sec, sd, opts = {}) {
   for (const pl of [...ps, ...(ref ? [ref] : []), { ball: true, y: drawn[1] + 1e-3 }].sort((a, c) => a.y - c.y)) {
     if (pl.ball) { drawBall(scr, drawn, cam); continue; }
     if (pl.ref) { referee(scr, bp, b.ball ? b : { ...b, ball: [bp[0], bp[1], bp[0], bp[1]] }, cam, sec); continue; }
-    const p = P(pl.x, pl.y, cam); scr.note('actor', p[0], p[1] - 4, { side: pl.team, id: pl.i, gk: pl.i === 0 }); sprite(scr, pl.i === 0 && pl.key === 'stand' ? 'set' : pl.key, p[0], p[1], pl.dir, smallLook(sd, pl.team, pl.i)); // (a goalkeeper stood is set, arms out wide)
+    const p = P(pl.x, pl.y, cam); if (scr.note('actor', p[0], p[1] - 4, { side: pl.team, id: pl.i, gk: pl.i === 0 })) continue; sprite(scr, pl.i === 0 && pl.key === 'stand' ? 'set' : pl.key, p[0], p[1], pl.dir, smallLook(sd, pl.team, pl.i)); // (a goalkeeper stood is set, arms out wide)
     if (pl.yell) shout(scr, p[0], p[1], sec);
   }
   if (b.net) inNet(scr, bp, b, cam);
@@ -1089,7 +1089,7 @@ export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   // (VA-6 o.eyes: a point on the picture they look at, the ball or whoever; turned to it in the pose's own units)
   // (FT-3 o.hand: [x, y, 'B' | 'F' | 'both'], a point on the picture a hand is put on, the arm's lengths kept)
   const sc = o.scale ?? BODY, toP = (q) => [((q[0] - x) / sc) * dir, (q[1] - ((o.y ?? FEET) - (o.lift || 0))) / sc], p3 = o.hand ? reachTo(p2, o.hand[2] || 'F', toP(o.hand), { lean: 2 }) : p2, p = o.eyes ? eyesOn(p3, toP(o.eyes)) : p3;
-  if (kit.side != null && o.draw !== false) scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops', animal: kit.animal });
+  if (kit.side != null && o.draw !== false && scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops', animal: kit.animal })) return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, draw: false }); // (left out for the camera check: its joints, nothing drawn)
   return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, plane: o.view, pat: kit.pat, accent: kit.accent, build: kit.build, floor: o.floor ?? (o.lift ? o.y ?? FEET : undefined) });
 }
 // spray off the grass behind a knee slide
@@ -1252,7 +1252,7 @@ function strike(scr, b, s, sec, sd) {
 }
 // a ball seen close: white, a panel or two, its underside in shade
 export function ball(scr, x, y, r) {
-  scr.note('ball', x, y);
+  if (scr.note('ball', x, y)) return;
   scr.disc(x, y, r + 1, K); scr.disc(x, y, r, W);
   // (BP-5 its panels turned by how far it has come across the picture, so a moving ball is seen rolling and spinning;
   // the shade underneath stays put, lit from above)

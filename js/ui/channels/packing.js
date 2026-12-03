@@ -677,7 +677,7 @@ function person(scr, J, gy, dir, look, animal, fig, sec, cam, o = {}) {
   const far = cam?.far ? -1 : 1; dir *= far; // (from the far side of the mat: left for right)
   const hx = J[HIP][0], sq = SQUARE[fig], zoom = cam?.zoom ?? 1, th = cam?.yaw ?? 0, off = cam ? (hx - cam.cx) * far : 0, depth = off * Math.sin(th) / Z + (o.near || 0);
   const x = cam ? 80 + (off * Math.cos(th) + (o.near || 0) * Math.sin(th) * Z) * zoom : hx, y = cam ? cam.gy + (gy - GROUND) * zoom + depth * Math.sin(cam.pitch) * Z * zoom : gy;
-  if (o.side != null) { const up = (gy - J[HIP][1]) * zoom; scr.note('actor', Math.round(x), Math.round(y - up), { side: o.side }); scr.note('part', Math.round(x), Math.round(y - up * 2.1), { side: o.side }); } // (the hip and about the head: HL-12)
+  if (o.side != null) { const up = (gy - J[HIP][1]) * zoom; const gone = scr.note('actor', Math.round(x), Math.round(y - up), { side: o.side }); scr.note('part', Math.round(x), Math.round(y - up * 2.1), { side: o.side }); if (gone) o = { ...o, only: [] }; } // (the hip and about the head: HL-12)
   const z = Z * zoom, yaw = sq ? undefined : dir * th + (o.turn || 0), round = sq || Math.abs(yaw) > 0.25, shade = HEAD_LOOK.style === 'shade';
   const head = round ? { head3: head3(animal, { turn: sq ? Math.sin(sec * 1.3) * 0.5 : -(o.turn || 0) * 0.6, size: roundSize(animal) }) } : { head: (Jr) => { const px = headFor(animal, Jr, dir, fig, sec, headScale(z), o.mood); return shade ? shaded(px) : px; } };
   return athlete(scr, unplace(J, hx, gy, dir * far, Z), look, { x: Math.round(x), y: Math.round(y), z, dir, plane: sq, yaw, pitch: cam?.pitch || 0, build: o.build || BUILDS.packing, only: o.only, near: o.depth || 0, hold: o.hold, join: o.join, ...head });

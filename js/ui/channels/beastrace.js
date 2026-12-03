@@ -125,7 +125,7 @@ const MARK = new Uint8Array(SW * SH);
 const res9 = (c, pos) => { const v = onScreen(c, [pos[0], 0.5, pos[2]]); return !!v && c.F / v[2] >= 9; };
 function runner(scr, c, who, x, sec, pp, depth) {
   const info = x.info || who.runners[x.i], pos = x.pos || wp(x.p, x.lat), d = depth(pos); if (d <= 0 || d > 420) return;
-  if (!x.info) { const sp = onScreen(c, [pos[0], 0.8, pos[2]]); if (sp) scr.note('actor', Math.round(sp[0]), Math.round(sp[1]), { side: x.i }); } // (HL-12; not for the outriders)
+  if (!x.info) { const sp = onScreen(c, [pos[0], 0.8, pos[2]]); if (sp && scr.note('actor', Math.round(sp[0]), Math.round(sp[1]), { side: x.i })) return; } // (HL-12; not for the outriders)
   pp.add(d, () => {
     const gait = gaitOf(x), fwd = x.fwd || fwdOf(x.p, x.lat), rate = gait === 'stand' ? 0.5 : gait === 'walk' ? 1 : 1.2 + (x.v ?? 4) * 0.28;
     const brk = x.gear != null && x.p != null ? Math.max(0, Math.min(1, x.p / 3.5)) : 1; // (out of the gate: the break, over the first lengths)

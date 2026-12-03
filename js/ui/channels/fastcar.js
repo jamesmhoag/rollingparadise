@@ -974,7 +974,7 @@ function crew(scr, c, pos, h, sec, animal = 'owl', box = null) {
 // still comes out a band (seen from low down, side on) sits below the middle of the picture, so what is left over is
 // the stands and the land beyond it, not the empty ground in front.
 // A turning camera (pan: true) instead follows the car it is on, zoomed so it reads at its distance.
-const FRAME = { x0: 4, x1: SW - 4, y0: 13, y1: 100, low: 0.38 }; // (the picture's room, and how far below its middle a thin band sits)
+const FRAME = { x0: 4, x1: SW - 4, y0: 20, y1: 100, low: 0.38 }; // (y0: under the bug, its two rows) // (the picture's room, and how far below its middle a thin band sits)
 export function lockedCam(id) {
   sync(); if (LOCKED.has(id)) return LOCKED.get(id);
   const cam = TR.CAMERAS.find((x) => x.id === id) || TR.CAMERAS[0], [cp, lat] = TR.camSpot(cam), at = wp(cp, lat, cam.y);
@@ -1137,7 +1137,7 @@ function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = null, mark
     if (car.st === OUT) { const info = wrecks?.get(car.i); if (info) drawWreck(pp, scr, c, car, info, sec); continue; } // (a wreck, until it is towed away)
     const { pos, h } = placeCar(car);
     const v = toView(c, pos); if (v[2] < 0.15 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 1.5) continue;
-    { const sp = onScreen(c, pos); if (sp) scr.note('actor', Math.round(sp[0]), Math.round(sp[1]), { side: car.i }); } // (HL-12)
+    { const sp = onScreen(c, pos); if (sp && scr.note('actor', Math.round(sp[0]), Math.round(sp[1]), { side: car.i })) continue; } // (HL-12; left out for the camera check)
     pp.add(v[2], () => drawCar(scr, c, car.dr ?? car.i, pos, h, MARK, { pitch: car.pitch || 0, lean: car.lean || 0 }));
     // its crew, at its box while it is coming in, stopped or pulling away: at work round it only while it is stood still
     if (car.st === PITTING && Math.abs(TR.wrap(car.p) - TR.pitBox(car.i)) < 1.6) {

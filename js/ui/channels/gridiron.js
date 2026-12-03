@@ -354,7 +354,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null) {
     const tall = (c.F * 2.05 * (a.size || 1)) / s[2];
     if (tall < FAR_PX) { const lk = a.look || g.look; list.add(s[2], () => figure(scr, s, tall, lk, a.key)); continue; } // (too far to be a body: a figure)
     const head = a.head || (ball ? [ball[0], ball[1]] : [0, 0]), heading = [head[0] - a.at[0], head[1] - a.at[1]];
-    if (a.team >= 0) scr.note('actor', s[0], s[1] - 6, { side: a.team, id: a.i, animal: g.animal });
+    if (a.team >= 0 && scr.note('actor', s[0], s[1] - 6, { side: a.team, id: a.i, animal: g.animal })) continue; // (left out for the camera check, tools/cams.mjs)
     const hd = Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], ps = blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0));
     list.add(s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, build: BUILD, up: a.up || 0, headGear: g.gear, lookAt: eyes }));
     // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
@@ -387,9 +387,8 @@ function drawBall(scr, c, ball) {
   const [x, z, h] = ball, s = onScreen(c, [x, h + 0.15, z]); if (!s) return;
   const lift = clamp((h - 1.6) / 6, 0, 1), rx = Math.max(1, Math.round((c.F * 0.15) / s[2]) + Math.round(lift * 2)), ry = Math.max(1, Math.round(rx * 0.6));
   if (h > 1.8) { const g = onScreen(c, [x, 0, z]); if (g) scr.ellipse(Math.round(g[0]), Math.round(g[1]), Math.max(1, rx - 1), 1, K); }
-  const px = Math.round(s[0]), py = Math.round(s[1]);
+  const px = Math.round(s[0]), py = Math.round(s[1]); if (scr.note('ball', px, py, {})) return;
   scr.ellipse(px, py, rx + 1, ry + 1, K); scr.ellipse(px, py, rx, ry, S); if (h > 1.6) scr.ellipse(px, py, rx + 2, ry + 2, K); if (rx > 1) scr.rect(px - (rx - 1), py, rx * 2 - 1, 1, W); else scr.set(px, py, W); // (leather brown with white laces in a dark edge: it reads on the grass and against either kit, light or dark)
-  scr.note('ball', px, py, {});
 }
 // (lying down with it: the ball is under him, not in his arm)
 const LYING = new Set(['down', 'pile', 'tumble', 'sprawl', 'dive', 'kneel']);

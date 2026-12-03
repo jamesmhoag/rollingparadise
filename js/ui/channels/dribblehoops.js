@@ -113,7 +113,7 @@ function slab(scr, c, list, x0, x1, z0, z1, h, top, face) {
   const d = onScreen(c, [(x0 + x1) / 2, h, (z0 + z1) / 2]); if (!d) return;
   list.add(d[2] + 0.3, () => { const zf = c.at[2] > z1 ? z1 : z0; poly(scr, c, [[x0, 0, zf], [x0, h, zf], [x1, h, zf], [x1, 0, zf]], face); poly(scr, c, [[x0, h, z0], [x0, h, z1], [x1, h, z1], [x1, h, z0]], top); });
 }
-function hoopBall(scr, x, y, r) { scr.note('ball', x, y); scr.disc(x, y, r + 1, K); scr.disc(x, y, r, H); if (r >= 2) { scr.rect(x - r, y, r * 2 + 1, 1, S); scr.rect(x, y - r, 1, r * 2 + 1, S); } else scr.set(x, y, W); }
+function hoopBall(scr, x, y, r) { if (scr.note('ball', x, y)) return; scr.disc(x, y, r + 1, K); scr.disc(x, y, r, H); if (r >= 2) { scr.rect(x - r, y, r * 2 + 1, 1, S); scr.rect(x, y - r, 1, r * 2 + 1, S); } else scr.set(x, y, W); }
 
 // ---------- the ball's flight to the basket ----------
 // DB-32: every shot goes up over the rim and comes down into it from above. The top of the arc over the rim, by the shot
@@ -448,7 +448,7 @@ function paint(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
   if (sc.tunnel) { const [tx, ty] = sc.tunnel; slab(scr, c, list, wx(tx) - 3.4, wx(tx) - 2.6, -(ty - CZ) - 6, -(ty - CZ) + 0.5, 7.5, S, M); slab(scr, c, list, wx(tx) + 2.6, wx(tx) + 3.4, -(ty - CZ) - 6, -(ty - CZ) + 0.5, 7.5, S, M); slab(scr, c, list, wx(tx) - 3.4, wx(tx) + 3.4, -(ty - CZ) - 6, -(ty - CZ) + 0.5, 0.6, K, K); slab(scr, c, list, wx(tx) - 3.4, wx(tx) + 3.4, -(ty - CZ) - 6, -(ty - CZ) - 5, 7.5, K, K); } // (the home side's tunnel, its mouth dark)
   for (const a of sc.A) { // (everyone is a hooper: their own body in a move of basketball's)
     const x = wx(a.p[0]), z = wz(a.p[1]), on = onScreen(c, [x, 0, z]), B = a.kt.B; if (!on || on[2] < 6) continue; // (nobody right up against a lens)
-    if (a.kt.side != null) scr.note('actor', on[0], on[1] - 8, { side: a.kt.side, id: a.kt.id, animal: a.kt.animal });
+    if (a.kt.side != null && scr.note('actor', on[0], on[1] - 8, { side: a.kt.side, id: a.kt.id, animal: a.kt.animal })) continue;
     list.add(on[2], () => { const sk = skOf(a); stood(scr, c, x, z, [a.h[0], -a.h[1]], B.unit, null, a.kt.look, { animal: a.kt.animal, pat: a.kt.pat, accent: a.kt.accent, build: B, up: a.up, sk, headSize: B.headSize, headTurn: sk.look * (B.left ? -1 : 1), nod: sk.nod }); });
   }
   for (const bl of sc.ball ? [sc.ball, ...(sc.balls || [])] : sc.balls || []) list.ball([wx(bl[0]), Math.max(0.4, bl[2]), wz(bl[1])], 0.42, (x, y, r) => hoopBall(scr, x, y, r), true); // (in the turn of the spot under it: a body in front of it hides it; a shootaround's many)

@@ -71,7 +71,7 @@ export function screen(w, h) {
   // clean: a picture drawn without its broadcast's interface (its bars, tags, calls: a classic's close-up, HL-14).
   // what a picture shows, for the highlights' framing (docs/HIGHLIGHTS.md, HL-12): a channel notes where it drew the ball
   // and each player ({ kind: 'ball' | 'actor', x, y (screen), side, id, gk }) while a probe is listening (notes: an array)
-  const out = { w, h, px, set, rect, line, disc, ellipse, text, fill, mean, toImage, relight, tone, toneEllipse, clean: false, notes: null, note(kind, x, y, o) { if (out.notes) out.notes.push({ kind, x, y, ...o }); } };
+  const out = { w, h, px, set, rect, line, disc, ellipse, text, fill, mean, toImage, relight, tone, toneEllipse, clean: false, notes: null, noteN: 0, hide: -1, note(kind, x, y, o) { const k = out.noteN++; if (out.notes) out.notes.push({ kind, x, y, k, ...o }); return out.hide === k || (out.hide instanceof Set && out.hide.has(k)); } }; // (hide: the k-th thing noted (or a Set of them) is left out of the picture, for the camera check, tools/cams.mjs: note() says so and the channel skips drawing it)
   return out;
 }
 export const textWidth = (str, sc = 1) => String(str).length * 4 * sc - sc;

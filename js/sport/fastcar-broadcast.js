@@ -204,7 +204,8 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
       else { // (then the rest of the field taking the flag, each car as it comes to the line, from the line or above it)
         const nx = homes.find((h) => h.b >= b + secs(0.8)), car = nx ? nx.car : cur.car;
         if (cur.cam !== 'line' && cur.cam !== 'gantry' && cur.cam !== 'stand') cut(b, 'line', car, 'flag', 9);
-        else if (nx && car !== cur.car && age(b) >= SHOT_MIN + 0.5) cut(b, rng.chance(0.6) ? 'line' : rng.chance(0.5) ? 'gantry' : 'stand', car, 'home', 9);
+        else if (nx && car !== cur.car && age(b) >= SHOT_MIN + 0.5) cut(b, nx.b - b > secs(5) || nx.b - b < secs(2) || rng.chance(0.6) ? 'line' : rng.chance(0.5) ? 'gantry' : 'stand', car, 'home', 9); // (one still far off, a lap down, or nearly there already: the line's camera, not the gantry or the tower looking up an empty straight or down at the line it has crossed)
+        else if (cur.cam !== 'line' && age(b) >= SHOT_MIN + 0.5 && (homes.find((h) => h.car === cur.car)?.b ?? Infinity) < b - secs(1.5)) cut(b, 'line', cur.car, 'home', 9); // (its car home and no other coming yet: the gantry and the tower only look up the straight, and it has gone on under them)
       }
       continue;
     }

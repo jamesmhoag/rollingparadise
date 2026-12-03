@@ -40,7 +40,7 @@ const PIC = { packing: [8, 100], globall: [18, 110], kickball: [10, 84], dribble
 // ---------- a game, from what it takes to play it again ----------
 // rec: { sport, key, match, who } (match: as the Book keeps it; who: what the sport's channel is handed). A game is
 // played again from its seed (Globall's, Kickball's and DribbleHoops' plays are not kept: their seeds play them again).
-function showOf(rec) {
+export function showOf(rec) {
   const m = rec.match;
   switch (rec.sport) {
     case 'packing': return pkBroadcast(m);
@@ -55,13 +55,13 @@ function showOf(rec) {
 }
 // the channel for a game's replays (marked Replay; o.cams false: in the match's own cameras, not the replay's); a team
 // game's cut down to the clips it plays (cs: [{ t0, t1 }])
-function channelOf(rec, show, cs, o = { replay: true }) {
+export function channelOf(rec, show, cs, o = { replay: true }) { // (cs null: the whole game, as it went out)
   switch (rec.sport) {
     case 'packing': return packingChannel(show, rec.who, o);
-    case 'globall': return globallChannel(cutTo(show, cs), rec.who, o);
-    case 'kickball': return kickballChannel(cutTo(show, cs), rec.who, o);
-    case 'dribblehoops': return dribblehoopsChannel(cutTo(show, cs), rec.who, o);
-    case 'gridiron': return gridironChannel(cutTo(show, cs), rec.who, o);
+    case 'globall': return globallChannel(cs ? cutTo(show, cs) : show, rec.who, o);
+    case 'kickball': return kickballChannel(cs ? cutTo(show, cs) : show, rec.who, o);
+    case 'dribblehoops': return dribblehoopsChannel(cs ? cutTo(show, cs) : show, rec.who, o);
+    case 'gridiron': return gridironChannel(cs ? cutTo(show, cs) : show, rec.who, o);
     case 'fastcar': return fastcarChannel(show, rec.who, o);
     case 'beast': return beastChannel(show, rec.who, o);
   }
