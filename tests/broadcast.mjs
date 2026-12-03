@@ -54,6 +54,13 @@ function cutsAway(label, bc, ch, bankOf) {
 { const B = await import('../js/sport/beastrace.js'), S = await import('../js/sport/beastrace-broadcast.js'), BC = await import('../js/ui/channels/beastrace.js');
   const seed = 7, M = B.meet(seed), m = B.script((seed ^ Math.imul(1, 0x632be5ab)) >>> 0, B.runnersOf(M.races[0]), M.races[0]), sh = S.raceShow(m, seed, { race: 0, of: M.races.length });
   cutsAway('Beast Racing before the off', { beats: sh.segs }, BC.beastChannel(sh, BC.castsOf(M)[0]), (g) => (g.kind === 'jog' ? BC.JOG_BANK : null)); }
+// ED-2 shots long enough to read: in DribbleHoops and Kickball every shot (a run of beats on one camera) 1.5 s or more;
+// in Grid Iron every shot between plays (the huddle, the play caller)
+{ const runs = (B, camOf) => { const out = []; let cur = null; for (const b of B) { const c = camOf(b); if (cur && cur.c === c) cur.d += b.dur; else out.push((cur = { c, d: b.dur })); } return out.filter((r) => !r.c.startsWith('ad')); };
+  const dh = runs(D.broadcast(D.simulate(9)).beats, (b) => `${b.scene}:${b.cam || ''}`).filter((r) => r.d < 1.5).length;
+  const kb = runs(KB.broadcast(KB.simulate(6)).beats, (b) => `${b.scene}:${b.cam || ''}`).filter((r) => r.d < 1.5).length;
+  const gi = runs(GI.broadcast(GI.simulate(11)).beats, (b) => `${b.scene}:${b.cam || 'main'}`).filter((r) => r.d < 1.5 && /huddle|coach/.test(r.c)).length;
+  ok(dh === 0 && kb === 0 && gi === 0, `ED-2 no shot too short to read: DribbleHoops ${dh}, Kickball ${kb}, Grid Iron between plays ${gi}`); }
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log('ok, broadcast: cameras that hold, stoppages cut away');
