@@ -285,8 +285,11 @@ export function move(B, name, o = {}) {
     const r = runAt(B, sec, Math.max(v, 16), n); ({ pose, ball } = bounced({ ...r.pose, lean: r.pose.lean + 0.22, hR: [0.72, -0.48, 0.18], eR: [-0.5, -0.3, 0.6] }, Math.abs(Math.sin(r.ph / 4)), 0.3)); ball.ahead = 0.9;
   }
   else if (name === 'dribble' || name === 'drive') { // the ball bounced once to every two steps, out ahead on the right hand
-    if (v < 2) ({ pose, ball } = bounced(DRIBBLE, Math.abs(Math.sin(sec * 7.5 + n))));
-    else { const r = runAt(B, sec, v, n); ({ pose, ball } = bounced({ ...r.pose, lean: r.pose.lean + (name === 'drive' ? 0.14 : 0), hR: [0.42, -0.56, 0.2], eR: [-0.7, -0.2, 0.6] }, Math.abs(Math.sin(r.ph / 2)))); }
+    // (VD-1 o.press, 0 … 1: how close the marker is; the nearer, the more side on to them with the arm out as a bar, the
+    // ball bounced lower and quicker on the far hand, toward the protect stance)
+    const pr = clamp(o.press ?? 0, 0, 1);
+    if (v < 2) ({ pose, ball } = bounced(pr > 0 ? mix(DRIBBLE, PROTECT, pr) : DRIBBLE, Math.abs(Math.sin(sec * (7.5 + 4 * pr) + n)), 0.24 * (1 - 0.45 * pr)));
+    else { const r = runAt(B, sec, v, n); ({ pose, ball } = bounced({ ...r.pose, lean: r.pose.lean + (name === 'drive' ? 0.14 : 0) + 0.1 * pr, turn: (r.pose.turn || 0) + 0.5 * pr, hR: [0.42 - 0.2 * pr, -0.56 - 0.08 * pr, 0.2 + 0.1 * pr], eR: [-0.7, -0.2, 0.6] }, Math.abs(Math.sin(r.ph / 2)), 0.24 * (1 - 0.4 * pr))); }
   }
   // (a juke: the weight thrown one way and then the other, and the ball crossed over low in front from one hand to the other)
   // (the juke: the sell held, the cross quick)

@@ -172,7 +172,7 @@ function verbs(b, k, sec, at, G) {
   const marker = (m, pick) => set(def, m, { mv: !go ? 'guard' : pick === 'steal' ? 'reach' : pick === 'block' ? 'hand' : e.res === 'gain' || e.res === 'by' ? 'retreat' : 'slide', face: at(off, e.who ?? e.c) });
   // (sizing it up, stood with a marker on them: a shoulder to the marker and the ball bounced low on the far hand; the
   // dribble gone: held at the hip in both. Still coming, or nobody on them yet: dribbling, facing the way they are going)
-  const sized = (c, m) => { const on = m >= 0 && gap(at(off, c), at(def, m)) < 7; set(off, c, e.dead ? { mv: 'triple', face: on ? at(def, m) : hp } : on && pace(off, c) < 2.5 ? { mv: 'protect', face: at(def, m) } : { mv: 'dribble' }); if (on) marker(m, null); return has(off, c); };
+  const sized = (c, m) => { const on = m >= 0 && gap(at(off, c), at(def, m)) < 7; set(off, c, e.dead ? { mv: 'triple', face: on ? at(def, m) : hp } : on && pace(off, c) < 2.5 && gap(at(off, c), at(def, m)) < 3 ? { mv: 'protect', face: at(def, m) } : { mv: 'dribble', press: m >= 0 ? clamp((11 - gap(at(off, c), at(def, m))) / 8, 0, 1) : 0, face: on ? at(def, m) : undefined }); if (on) marker(m, null); return has(off, c); };
   // a ball in flight from a to b2 ([x, y, height]): higher the further it goes
   const flown = (a, b2, v, arc) => flownTo(a, b2, v, arc);
   // (… and one off the floor: down to it two thirds of the way there, and up)
@@ -325,7 +325,7 @@ function ten(b, k, sec, sd, skip, only) {
     // (a defender: runs when it is far; gives ground backwards in front of the ball coming at them; slides across; stood, the one on the ball is broken down with the arms spread and the others have a hand in the lane)
     const name = v?.mv ?? (b.kind === 'ft' ? (Math.hypot(p[0] - rim[0], p[1] - rim[1]) < 15 ? 'ready' : hash(tm * 13 + i * 5) < 0.4 ? 'knees' : 'stand') : box ? 'box' : sp > (isDef && away ? 8 : 5) || (sp > 2.2 && !isDef) ? 'run' : isDef ? (sp > 1 ? (away ? 'retreat' : 'slide') : i === onBall ? 'guard' : 'stance') : hash(tm * 31 + i * 7 + Math.floor(sec / 3)) < 0.18 ? 'call' : 'idle');
     const face = v?.face ? v.face : box || b.kind === 'ft' ? rim : name === 'run' || ((name === 'dribble' || name === 'drive') && sp > 2) ? [p[0] + mv[0], p[1] + mv[1]] : name === 'dribble' || name === 'drive' ? DH.hoopOf(tm, b.q) : bp, hd = heading(face, p);
-    F[tm * 5 + i] = fig(tm, i, name, { u: v?.u, v: v?.v ?? sp, top: v?.top, style: v?.style, brk: v?.brk, take: v?.take, gather: v?.gather, reach: v?.reach, fall: v?.fall, high: v?.high, far: v?.far, side: v?.side ?? (Math.sign(mv[0] * hd[1] - mv[1] * hd[0]) || 1) }, p, face, v?.up);
+    F[tm * 5 + i] = fig(tm, i, name, { u: v?.u, v: v?.v ?? sp, top: v?.top, style: v?.style, brk: v?.brk, take: v?.take, gather: v?.gather, reach: v?.reach, fall: v?.fall, high: v?.high, far: v?.far, press: v?.press, side: v?.side ?? (Math.sign(mv[0] * hd[1] - mv[1] * hd[0]) || 1) }, p, face, v?.up);
   }
   return { F, vb, bp, rp, net: V.net, ref: V.ref };
 }

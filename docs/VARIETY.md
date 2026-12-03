@@ -348,3 +348,7 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
 - **The first touch by the ball** (VG-1), Globall's field cameras: a player taking a ball that is off the grass meets it
   at its height, blended from the foot to the thigh (the knee lifted level to it), the chest (leant back, the chest out,
   the arms wide) and the head.
+- **The dribble by the defender** (VD-1, FT-2): DribbleHoops' dribble is blended by how close the marker is
+  (`move(B, 'dribble', { press })`): from eleven feet in, the carrier turns side on to them with the arm out as a bar,
+  the ball bounced lower and quicker, reaching the full protect stance at three feet (where it used to switch to it at
+  seven, all at once).
