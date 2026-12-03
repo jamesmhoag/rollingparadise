@@ -36,14 +36,22 @@ const FONT = {
 // a glyph's five rows of three bits (an unknown character draws as ?)
 export const glyphOf = (ch) => FONT[String(ch).toUpperCase()] ?? FONT['?'];
 
+// A line from (x0, y0) to (x1, y1) is stamped at n + 1 steps; → { n, i0, i1 }: the steps that can touch a w × h picture
+// with a stamp th wide (the same steps as all n + 1 would put there), or null if none can. A line reaching toward the
+// camera can project thousands of pixels off the picture: stepping all of them cost whole frames.
+export function lineSteps(x0, y0, x1, y1, th, w, h) {
+  const dx = x1 - x0, dy = y1 - y0, n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))), m = th + 1; let t0 = 0, t1 = 1;
+  for (const [p, q] of [[-dx, x0 + m], [dx, w - 1 + m - x0], [-dy, y0 + m], [dy, h - 1 + m - y0]]) { if (p === 0) { if (q < 0) return null; continue; } const r = q / p; if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; } }
+  return { n, i0: Math.max(0, Math.floor(t0 * n) - 1), i1: Math.min(n, Math.ceil(t1 * n) + 1) };
+}
 export function screen(w, h) {
   const px = new Uint8Array(w * h);
   const set = (x, y, c) => { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < w && y < h) px[y * w + x] = c; };
   const rect = (x, y, rw, rh, c) => { for (let j = Math.max(0, y | 0); j < Math.min(h, (y + rh) | 0); j++) px.fill(c, j * w + Math.max(0, x | 0), j * w + Math.max(0, Math.min(w, (x + rw) | 0))); };
-  // a thick line: a square of side th stamped along it
+  // a thick line: a square of side th stamped along it (only where it is on the picture: lineSteps)
   const line = (x0, y0, x1, y1, c, th = 1) => {
-    const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))), o = Math.floor((th - 1) / 2);
-    for (let i = 0; i <= n; i++) rect(Math.round(x0 + ((x1 - x0) * i) / n) - o, Math.round(y0 + ((y1 - y0) * i) / n) - o, th, th, c);
+    const st = lineSteps(x0, y0, x1, y1, th, w, h); if (!st) return; const { n, i0, i1 } = st, o = Math.floor((th - 1) / 2);
+    for (let i = i0; i <= i1; i++) rect(Math.round(x0 + ((x1 - x0) * i) / n) - o, Math.round(y0 + ((y1 - y0) * i) / n) - o, th, th, c);
   };
   const disc = (cx, cy, r, c) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * 0.8) set(cx + i, cy + j, c); };
   const ellipse = (cx, cy, rx, ry, c) => { for (let j = -ry; j <= ry; j++) { const half = Math.round(rx * Math.sqrt(1 - (j * j) / (ry * ry))); rect(cx - half, cy + j, half * 2 + 1, 1, c); } };

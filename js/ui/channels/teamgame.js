@@ -6,6 +6,7 @@ import { ANIMALS } from '../../content/packers.js';
 import { centred, studioShow, anchors, bottomLine, bigScreen } from './packing.js';
 import { rundown, asClips } from './globall.js';
 import { RNG } from '../../util.js';
+import { costly } from './soon.js';
 import { t } from '../../text.js';
 
 export const lerp = (a, b, u) => a + (b - a) * u, mid = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
@@ -64,6 +65,6 @@ export function callText(call, sd) {
 }
 // a studio show's match from around the league: a game between two (SP: the sport's rules, broadcast and highlights),
 // its clips and the channel to play them, marked Replay
-export const studioMatch = (SP, channel) => (seed, teams) => { const bc = SP.broadcast(SP.script(seed, teams.map((team) => ({ p: 0.5, team })))); return { bc, clips: SP.highlights(bc), channel: (cut) => channel(cut, { teams }, { replay: true }) }; };
+export const studioMatch = (SP, channel) => (seed, teams) => { const bc = costly(`studio:${channel.name}:${seed}:${teams}`, () => SP.broadcast(SP.script(seed, teams.map((team) => ({ p: 0.5, team }))))); return { bc, clips: SP.highlights(bc), channel: (cut) => channel(cut, { teams }, { replay: true }) }; };
 // the announcers over the washed-out picture, a clip on the big screen behind them if there is one, and the desk's line
 export function deskOver(scr, into, sec, cast, line, shot = null) { washOut(scr); if (shot) bigScreen(scr, sec, [], shot); anchors(scr, into, sec, cast, t('tv.bug').toUpperCase()); bottomLine(scr, line); }

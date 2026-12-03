@@ -37,6 +37,8 @@ Each requirement has an ID and says how to check it. **Auto** means `npm test` c
 | TV-8 | A sport with no game built yet shows a test card, before a bet and after. | Game |
 | TV-9 | The match is live: leave the Book and come back and it has moved on by the time you were away. | Game |
 | TV-10 | Watch a match to its end and the ticket settles there and then (paid in, or marked lost). Leave, and it settles after your next table as before. Never twice. | Auto · Game |
+| TV-13 | **The wall opens at once.** No set's show is made in one piece on the page: the games a show plays out (a studio show's highlights, a game's broadcast, the games between its breaks, the post-game show) are made a game at a time between frames (`js/ui/channels/soon.js`), and kept. A set shows snow until its show is made, its clock running on regardless. The Book's shows are made while you are on its floor, so the wall is usually ready as you walk in. Each game is played once: the one played when the floor opens (for its props) is the one its ticket watches. | Auto (made a game at a time, it draws as made at once) · Game |
+| TV-14 | **Smooth pictures.** The sets take their 24 pictures a second at staggered moments, a frame drawing new pictures only while its budget lasts (the longest-waiting first); the glass is redrawn only when its picture or its power changes, and the glow on the wall is relit a few times a second. A show's next game is made in the stretch before its break and joins it only once made, never inside a frame. | Game |
 
 ## Stage 2 — Prize Packing rules
 

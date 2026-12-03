@@ -11,7 +11,7 @@
 // the otter, the hippo and the camel (four legs).
 // steed(kind, o) builds one at a moment of its gait; draw() puts it on the picture, far forms first, each ball shaded
 // (a tone darker under it, the light from above and the left), with a black outline round the whole when it is near.
-import { W, E, S, K, H, M, shadeOf, sheenOf } from './pix.js';
+import { W, E, S, K, H, M, shadeOf, sheenOf, lineSteps } from './pix.js';
 import { toView, project, fillPoly, NEAR } from './pix3d.js';
 import { KINDS } from '../content/beasts.js';
 import { HEADS3 } from './heads3d.js';
@@ -368,7 +368,9 @@ export function draw(scr, c, model, pos, fwd, mark = null, size = 1) {
   if (px < 1.2) { const [sx, sy] = project(c, mid); scr.set(sx, sy, K); return { box: null, px, at: () => null }; } // (a speck, far off)
   const put = (x, y, tone) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = y * w + x; scr.px[i] = tone; if (mark) mark[i] = 1; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; };
   const disc = (cx, cy, r, tone) => { const R = Math.max(0, Math.round(r - 0.2)); cx = Math.round(cx); cy = Math.round(cy); if (R === 0) return put(cx, cy, tone); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (i * i + j * j <= R * R + R * 0.8) put(cx + i, cy + j, tone); };
-  const line = (a, b, th, tone) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])))), o = Math.floor((th - 1) / 2); for (let i = 0; i <= n; i++) { const x = Math.round(a[0] + ((b[0] - a[0]) * i) / n) - o, y = Math.round(a[1] + ((b[1] - a[1]) * i) / n) - o; for (let j = 0; j < th; j++) for (let k = 0; k < th; k++) put(x + k, y + j, tone); } };
+  // (only the stretch of a line on the picture is stepped along: pix.js lineSteps)
+  const line = (a, b, th, tone) => { const st = lineSteps(a[0], a[1], b[0], b[1], th, w, h); if (!st) return; const { n } = st, o = Math.floor((th - 1) / 2);
+    for (let i = st.i0; i <= st.i1; i++) { const x = Math.round(a[0] + ((b[0] - a[0]) * i) / n) - o, y = Math.round(a[1] + ((b[1] - a[1]) * i) / n) - o; for (let j = 0; j < th; j++) for (let k = 0; k < th; k++) put(x + k, y + j, tone); } };
   const list = [];
   for (const it of model.items) {
     if (it[0] === 'b') { const v = view(it[1]); if (v[2] > NEAR) list.push([v[2], it, v]); }

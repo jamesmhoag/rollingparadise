@@ -2,7 +2,7 @@
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
 import { devShopRow } from './dev.js';
-import { follow, finishIfOver, startAtFor, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet } from './bookui.js';
+import { follow, finishIfOver, startAtFor, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet, warmBook } from './bookui.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
 import { openPack } from './foilpack.js';
@@ -170,6 +170,8 @@ export function hubScene(root) {
     R.saveRun(run);
   }
   rerender = render; render(); onBook(book, () => render()); onPouch(pouch, () => render());
+  // (the Book's shows are made while you are on the floor, a slice at a time, so its wall comes on as you walk in)
+  if (!D.TUNING.rooms.book || D.TUNING.rooms.book.includes(run.floor)) setTimeout(() => { if (root.isConnected) warmBook(run); }, 1200);
   const onDev = () => { if (!root.isConnected) return document.removeEventListener('rp:dev', onDev); render(); }; document.addEventListener('rp:dev', onDev); // developer mode changed the run
   // no game left here that the purse covers: the House shows you the door (sell something first if you can)
   if (R.stranded(run)) setTimeout(() => { if (app.run === run && R.stranded(run)) doorPanel(); }, 900);

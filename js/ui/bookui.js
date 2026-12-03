@@ -3,7 +3,8 @@
 // one being drawn up.
 import { h, btn, tip } from './core.js';
 import { tv } from './tv.js';
-import { beforeBet, liveGame, cutAt } from './channels/index.js';
+import { beforeBet, liveGame, cutAt, snow } from './channels/index.js';
+import { ready, soon } from './channels/soon.js';
 import * as D from '../data.js';
 import * as R from '../run.js';
 import { cents } from '../util.js';
@@ -13,20 +14,32 @@ const sportOf = (id) => D.SPORTS.find((s) => s.id === id) || { id, name: id, uni
 // Follow a game on a set: before a ticket, what the sport has on; with one, that show until its segment ends (WV-4),
 // then the match, live from then; at its end the game finishes (its ticket waits in the wallet, TK-5). r: the set's own
 // state, kept between calls ({ set, pre }). onFinal: when the game finishes on this set.
+// A set's channel is made a slice at a time (ui/channels/soon.js): until it is, the set shows snow, and the game's
+// clock runs on regardless, so it comes in where the game has got to.
 export function follow(run, ev, r, onFinal, instant = false) {
   const { set } = r, sp = sportOf(ev.sport), now = Date.now();
   const starting = ev.match && ev.match.on > now && !ev.done;
   if (!ev.bet || starting) {
-    if (!r.pre) { r.pre = true; ev.showAt ??= now; set.tune(beforeBet(run, ev, sp), () => (Date.now() - ev.showAt) / 1000); set.power(true, instant); }
+    if (!r.pre) { r.pre = true; ev.showAt ??= now; tuneSoon(r, `pre:${run.seed}:${ev.key}`, () => beforeBet(run, ev, sp), (ch) => set.tune(ch, () => (Date.now() - ev.showAt) / 1000)); set.power(true, instant); }
     return;
   }
   if (!set.channel || r.pre || r.key !== ev.key) {
-    r.pre = false; r.key = ev.key;
-    const ch = liveGame(ev, sp, run), live = () => (Date.now() - (ev.match?.on ?? ev.betAt ?? Date.now())) / 1000;
-    r.ch = ch;
-    set.tune(ch, () => { const s = live(); return ev.done && ev.doneAt && ch.finale != null && s < ch.finale ? ch.finale + (Date.now() - ev.doneAt) / 1000 : s; }, () => { if (R.settleWatched(run, ev.key)) onFinal?.(ev); });
+    r.pre = false; r.key = ev.key; r.ch = null;
+    const live = () => (Date.now() - (ev.match?.on ?? ev.betAt ?? Date.now())) / 1000;
+    tuneSoon(r, `live:${run.seed}:${ev.key}`, () => liveGame(ev, sp, run), (ch) => { r.ch = ch;
+      set.tune(ch, () => { const s = live(); return ev.done && ev.doneAt && ch.finale != null && s < ch.finale ? ch.finale + (Date.now() - ev.doneAt) / 1000 : s; }, () => { if (R.settleWatched(run, ev.key)) onFinal?.(ev); }); });
     set.power(true, instant);
   }
+}
+// tune r's set to build()'s channel: at once if it is ready, else snow until it is (unless r has moved on by then)
+function tuneSoon(r, key, build, tune) {
+  const ask = r.ask = {}, ch = ready(key, build, false);
+  if (ch) return tune(ch);
+  r.set.tune(snow); soon(key, build, (c) => { if (r.ask === ask) tune(c); });
+}
+// The Book's shows, made before you walk in (a slice at a time while you are on the floor): what is on each set
+export function warmBook(run) {
+  for (const ev of run.fs?.book?.events || []) { const sp = sportOf(ev.sport); if (!ev.bet) soon(`pre:${run.seed}:${ev.key}`, () => beforeBet(run, ev, sp)); }
 }
 // A game whose broadcast has run its length finishes, whether or not a set is showing it (TV-9)
 export function finishIfOver(run, ev, ch) {
