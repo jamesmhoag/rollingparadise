@@ -12,7 +12,7 @@
 // LAP: the lap of the track in use, in increments (each track its own: useTrack()); REF_LAP the one a lap's screen time
 // is set by (a longer lap takes longer, at the same speeds)
 export let LAP = 300;
-export const REF_LAP = 300, LANES = 7, MID_LANE = 4;
+export const REF_LAP = 100, LANES = 7, MID_LANE = 4;
 // world units across one lane, and the drawn car's size (a car is about an increment long)
 export const LANE_W = 0.55;
 // world units along the road for one increment (a car is about one long)

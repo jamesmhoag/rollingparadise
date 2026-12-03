@@ -124,7 +124,7 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
 // HL-11: the Book's own pre-bet shows, every sport: the match highlights come round
 { const R = await import('../js/run.js');
   for (const sp of HL.SPORTS) { const run = R.newRun('hustler', 'standard', 7); run.phase = 'floor'; R.enterFloor(run, 3); const ev = R.bookEvent(run, sp);
-    const ch = beforeBet(run, ev, { name: sp }), plan = ch.plan ? ch.plan(sp === 'fastcar' ? 300 : 500) : [];
+    const ch = beforeBet(run, ev, { name: sp }), plan = ch.plan ? ch.plan(sp === 'fastcar' ? 1500 : 500) : [];
     ok(plan.some(([k]) => k === 'match'), `HL-11 ${sp}: the match highlights cycle before the bet (${plan.map(([k, x]) => k + '@' + x).join(' ')})`);
     let threw = null; const scr = screen(TV_W, TV_H); const m = plan.find(([k]) => k === 'match'); try { if (m) for (let x = 0; x < 30; x += 3) ch.draw(scr, m[1] + x); } catch (e) { threw = e; } ok(!threw, `HL-11 ${sp}: they draw (${threw?.stack?.split('\n').slice(0, 3).join(' ')})`); } }
 

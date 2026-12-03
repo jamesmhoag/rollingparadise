@@ -59,7 +59,7 @@ export function adReel(rng) { let reel = []; return (n = 3) => { if (reel.length
 // the moment (a Hann window), so it brakes, settles and picks up speed over a second or two rather than jumping
 // between +1, +2 and +3 a beat; its lane the same way, so a lane change drifts across over a second or two. An average keeps every gap that holds through the window (a car a length behind another
 // stays a length behind), so the smoothing never puts two cars in one place.
-export const SMOOTH = 3; // (beats either side)
+export const SMOOTH = 1; // (beats either side)
 export const KERNEL = (() => { const k = []; for (let s = -SMOOTH; s <= SMOOTH + 1e-9; s += 0.25) k.push([s, 1 + Math.cos((Math.PI * s) / (SMOOTH + 0.25))]); const t = k.reduce((a, [, w]) => a + w, 0); return k.map(([s, w]) => [s, w / t]); })();
 export const rawAt = (A, r, i, bf) => { const x = Math.max(0, Math.min(r.B, bf)), b = Math.min(r.B - 1, Math.floor(x)), k = x - b; return A[b * r.n + i] + (A[(b + 1) * r.n + i] - A[b * r.n + i]) * k; };
 export function carsAt(r, bf) {
@@ -226,7 +226,7 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
     const rankOf = (c) => orderAt(r, b).indexOf(c);
     for (const e of now) {
       if (e.kind === 'crash') offer(6, e.cars[0], 'crash', 'static', e.b);
-      else if (e.kind === 'clearing') offer(6, e.car, 'clear', 'wreck', e.b, e.till); // (on air whenever it comes: it happens once)
+      else if (e.kind === 'clearing') offer(5, e.car, 'clear', 'wreck', e.b + secs(SHOT_MIN), e.till); // (waits for the shot on air to have run its two seconds: it happens once, so it is not dropped)
       else if (e.kind === 'lead') offer(4, e.car, 'lead', b >= closing ? 'tense' : 'static', e.b);
       else if (e.kind === 'green') offer(4, lead, 'restart', 'static', e.b);
       else if (e.kind === 'pit' && rankOf(e.car) < 8) offer(e.car === lead ? 4 : 3, e.car, 'pit');

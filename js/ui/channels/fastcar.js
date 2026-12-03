@@ -1152,7 +1152,7 @@ const PUMP = [[0, -19], [0, -16], [0, -9], [2, -20], [3, -25], [3, -13], [4, -9]
 // tyre smoke with how hard a car is braking (and the wheelspin at the start and away from its box); a wreck's dust with
 // how fast it is sliding; its smoke, building once it has stopped and dying away over the caution; the air guns, a
 // quick burst at each wheel as the crew start work. fxAt() works them out for a moment of the race; drawFx() draws them.
-const FX_DT = 0.36; // (beats between one particle and the next a source may let go)
+const FX_DT = 0.12; // (beats between one particle and the next a source may let go)
 const FX = { tyre: { life: 2.2, grow: 0.16, rise: 0.12, drift: 0.25, r0: 0.05, tones: [W, H, E, M] }, dust: { life: 2.6, grow: 0.3, rise: 0.25, drift: 0.5, r0: 0.07, tones: [H, E, E, M] },
   smoke: { life: 4, grow: 0.26, rise: 1.3, drift: 0.3, r0: 0.06, tones: [S, M, E, H] }, gun: { life: 0.6, grow: 0.08, rise: 0.05, drift: 0.05, r0: 0.035, tones: [W, W, H, E] } };
 const lerpAt = (arr, n, i, bf, B) => { const b0 = Math.max(0, Math.min(B, Math.floor(bf))), b1 = Math.min(B, b0 + 1), k = Math.max(0, Math.min(1, bf - b0)); return arr[b0 * n + i] * (1 - k) + arr[b1 * n + i] * k; };
@@ -1232,7 +1232,7 @@ function drawFx(pp, scr, c, fx) {
 }
 // AF-2 the marks left on the road: dark streaks where a car braked hard, a start's launch, a stop's pull-away; each from
 // the race itself (so the same at any moment of it), staying on the road and fading over a couple of laps
-const MARKS = new WeakMap(), MARK_DECEL = 1.45, MARK_AGE = 330;
+const MARKS = new WeakMap(), MARK_DECEL = 1.45, MARK_AGE = 110;
 function marksOf(r) {
   let m = MARKS.get(r); if (m) return m; m = []; const n = r.n;
   for (let b = 1; b < r.B - 1; b++) for (let i = 0; i < n; i++) {

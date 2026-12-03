@@ -22,7 +22,7 @@ import { LAP, REF_LAP, TRACKS, LANES, MID_LANE, PIT, PIT_ROAD, PIT_ROAD_OUT, PIT
 
 const P = () => TUNING.fastcar;
 export const RUN = 0, PITTING = 1, OUT = 2; // a car's status
-export const COOL = 36; // beats after the last car takes the chequered flag, the field slowing round
+export const COOL = 12; // beats after the last car takes the chequered flag, the field slowing round
 // the bets: a driver to finish in the top n
 // the bets: to win, a podium, a finish in the winnings; each the places it pays down to (the last two tuned)
 export const MARKET_IDS = ['win', 'podium', 'top10'];

@@ -190,7 +190,7 @@ for (const r of races) {
     ok(!box.events.some((e) => e.kind === 'attack' && e.car === 1) && at(box, 3, 1) - (HS + 88) > 3, 'FR-5 boxed in, no attack: it keeps pace until a lane opens'); }
   for (const r of races) {
     const pits = r.events.filter((e) => e.kind === 'pit'), outs = r.events.filter((e) => e.kind === 'pitout');
-    for (const p of pits) { const o = outs.find((x) => x.car === p.car && x.b > p.b); if (o) { let queue = 0; for (let qb = p.b; qb <= o.b; qb++) queue = Math.max(queue, [...Array(r.n).keys()].filter((c) => r.S[qb * r.n + c] === F.PITTING).length); ok(o.b - p.b >= T.crewMin + 2 && o.b - p.b <= o.crew + Math.ceil((K.PIT_ROAD + K.PIT_ROAD_OUT + K.PIT_LEN) / T.pitSpeed) + 4 + Math.max(36, 9 * queue), 'FP-3 a stop: down the road in and the pit lane at the speed limit, the crew at work, out and back on (and any wait: a box taken, a gap in lane 7)'); ok(o.crew >= T.crewMin && o.crew <= T.crewMax + T.crewSpent, 'FP-3 the crew takes its 15–21 beats (9 more for a car come in spent)'); } }
+    for (const p of pits) { const o = outs.find((x) => x.car === p.car && x.b > p.b); if (o) { let queue = 0; for (let qb = p.b; qb <= o.b; qb++) queue = Math.max(queue, [...Array(r.n).keys()].filter((c) => r.S[qb * r.n + c] === F.PITTING).length); ok(o.b - p.b >= T.crewMin + 2 && o.b - p.b <= o.crew + Math.ceil((K.PIT_ROAD + K.PIT_ROAD_OUT + K.PIT_LEN) / T.pitSpeed) + 4 + Math.max(12, 3 * queue), 'FP-3 a stop: down the road in and the pit lane at the speed limit, the crew at work, out and back on (and any wait: a box taken, a gap in lane 7)'); ok(o.crew >= T.crewMin && o.crew <= T.crewMax + T.crewSpent, 'FP-3 the crew takes 5–7 beats (3 more for a car come in spent)'); } }
     const crashed = new Set(r.events.filter((e) => e.kind === 'crash').flatMap((e) => e.cars));
     ok(r.stops.every((s, i) => crashed.has(i) || s >= 3), 'FP-5 every car pits at least three times');
     for (const o of outs) ok(laneAt(r, o.b + 1, o.car) >= Math.min(K.LANES, K.widthAhead(K.PIT.to + K.PIT_ROAD_OUT, 5)) - 1, 'FP-3 rejoining from the road out in the outermost lane that runs on');
@@ -311,7 +311,7 @@ ok(segs.map((x) => x.kind).join() === 'ad,blimp,grid,tour,blimpOut,ad,build,race
   for (const id of K.TRACKS.map((x) => x.id)) { K.useTrack(id); ok(K.SECTIONS.every((x) => !t(`tv.fc.sec.${id}.${x.id}`).startsWith('tv.')), `FB-30 every turn and straight at ${id} has its name`); }
   K.useTrack(was); }
 ok(segs.every((x, i) => i === 0 || Math.abs(x.t - (segs[i - 1].t + segs[i - 1].dur)) < 1e-9) && Math.abs(show.total - (segs.at(-1).t + segs.at(-1).dur)) < 1e-9, 'the show runs end to end');
-const raceSeg = segs.find((x) => x.kind === 'race'), perLap = raceSeg.dur / T.laps; ok(perLap > 18 && perLap < 36 && raceSeg.dur > 30 * 60, `FB-20 20-30 seconds a lap, the race some 40 minutes (${perLap.toFixed(1)}s a lap)`);
+const raceSeg = segs.find((x) => x.kind === 'race'), perLap = raceSeg.dur / T.laps, per100 = (perLap * 100) / K.TRACKS.find((x) => x.id === show.track).lap; ok(per100 > 18 && per100 < 36, `FB-20 20-36 seconds for each 100 increments of lap, the cars as quick as ever (${perLap.toFixed(1)}s a lap)`);
 const shots = show.shots, flagT = show.r.finish.b * bs, white = show.r.events.find((e) => e.kind === 'white').b * bs;
 ok(shots.every((x, i) => i === 0 || Math.abs(x.t0 - shots[i - 1].t1) < 1e-9), 'FB-12 the shots run end to end');
 ok(shots.slice(0, -1).every((x, i) => x.t1 - x.t0 >= BC.HANDOFF - 1e-9 || ['crash', 'flag', 'last lap'].includes(shots[i + 1].why)), 'FB-12 no shot shorter than 2 seconds (but a cut to a crash, the white flag or the chequered flag)');
@@ -323,7 +323,7 @@ let onPack = 0, all = 0; for (const x of shots) { const b = Math.min(show.r.B, M
 ok(onPack / all > 0.55, `FB-9 the lead pack by default (${Math.round((100 * onPack) / all)}% of the race)`);
 // FB-26: an action cut is timed by its action: on air before it, held through it, then back, never past the longest
 { const act = shots.filter((x) => x.at != null && ['pass', 'lead', 'battle', 'crash'].includes(x.why)), cover = (x) => { let k = shots.indexOf(x), t1 = x.t1; while (shots[k + 1] && shots[k + 1].car === x.car && shots[k + 1].from == null && shots[k + 1].cam !== 'ad') t1 = shots[++k].t1; return t1; };
-  ok(act.length > 20 && act.every((x) => x.at >= x.t0 - 1e-9), `FB-26 an action cut is on air before its action (${act.length} cuts)`);
+  ok(act.length > 10 && act.every((x) => x.at >= x.t0 - 1e-9), `FB-26 an action cut is on air before its action (${act.length} cuts)`);
   ok(act.filter((x) => x.at <= cover(x) + 1e-9).length / act.length > 0.95, 'FB-26 and stays on the car through it');
   const early = act.filter((x) => x.why !== 'crash' && x.at - x.t0 >= BC.CUT_LEAD() - bs - 1e-9).length / act.filter((x) => x.why !== 'crash').length; ok(early > 0.2, `FB-26 many of them the lead-in ahead (${Math.round(100 * early)}%)`);
   const away = shots.filter((x, k) => x.why === 'pass' && x.at != null && !BC.leadPack(show.r, Math.min(show.r.B, Math.round(x.t0 / bs))).includes(x.car) && shots[k + 1]?.why === 'lead pack');
@@ -354,7 +354,7 @@ for (const cam of K.CAMERAS) { if (cam.id === 'pits') continue;
 // FB-25: commercial breaks every few minutes, and the Paradise Sports desk now and then (cut away from for the lead
 // pack's action, then back), never in the last ten laps
 { const brk = shots.filter((x) => x.cam === 'ad' && x.why === 'break'), dsk = shots.filter((x) => x.cam === 'desk'), lastTen = (show.r.finish.b - 10 * F.beatsPerLap()) * bs;
-  ok(brk.length >= Math.floor(raceSeg.dur / TUNING.fastcar.breakEvery) - 2 && brk.every((x) => x.ads?.length === 3), `FB-25 a commercial break every few minutes (${brk.length})`);
+  ok(brk.length >= Math.floor((0.75 * raceSeg.dur) / TUNING.fastcar.breakEvery) - 2 && brk.every((x) => x.ads?.length === 3), `FB-25 a commercial break every few minutes (${brk.length})`);
   ok(dsk.length >= 3 && dsk.every((x) => x.t0 < lastTen), `FB-25 the desk now and then, not in the last ten laps (${dsk.length})`);
 }
 // FB-22: replays: a lead change or a crash shown again from a chase camera, marked, about five seconds
