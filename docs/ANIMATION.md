@@ -280,7 +280,12 @@ differed from what the reference shows:
   out wide at the knee; the sell is held, then the ball is snapped across low in front in under a quarter of the move and
   the body goes the other way off the outside foot.
 
-Still to study from reference: the goalkeeper's dive, the layup's finish, the gate break, the pit crew at work. (Packing's
+- **Globall, the goalkeeper's dive** (a coaching clip in slow motion, from in front). The keeper flew flat with both
+  legs straight back together. Now laid out on the side and tilted up toward the ball, both arms past the head to it,
+  the far leg kicked up bent at the knee and the push leg trailing straight; down on the side (the hip and the lower
+  forearm, not the belly) with the top leg still up as it comes down.
+
+Still to study from reference: the layup's finish, the gate break, the pit crew at work. (Packing's
 strikes are not wanted: it stays a grappling sport, the other combat sports only reference for like moments.) Football
 (Gridiron) is next.
 

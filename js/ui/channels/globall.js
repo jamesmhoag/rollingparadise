@@ -134,11 +134,14 @@ export const F = {
   // the shootout's goalkeeper
   fists: pose('0,-19 0,-16 0,-9 -2,-15 -2,-20 2,-15 2,-20 1,-5 2,0 -1,-5 -2,0'),
   ready: pose('0,-18 0,-15 0,-8 -4,-12 -7,-11 4,-12 7,-11 -3,-4 -4,0 3,-4 4,0'),
-  dive: pose('10,-9 7,-9 0,-8 10,-11 14,-12 10,-10 14,-10 -4,-8 -8,-7 -4,-9 -8,-10'),
+  // (the dive, from slow-motion reference: laid out on the side and tilted up toward the ball, both arms past the head to
+  // it, the head between them; the far leg kicked up bent at the knee, the push leg trailing straight down and back)
+  dive: pose('10,-11 7,-10 0,-8 11,-12 15,-13 11,-11 15,-11 -4,-7 -8,-5 -3,-12 -7,-14'),
   crouch: pose('0,-13 0,-11 0,-6 -3,-8 -4,-4 3,-8 4,-4 -3,-3 -4,0 3,-3 4,0'),
   // brought down: going over forward, arms out to break the fall, a leg taken away behind; then sprawled on the grass
   tumble: pose('7,-11 5,-10 0,-9 7,-7 9,-4 6,-8 9,-6 -3,-11 -6,-14 -1,-6 -2,-2'),
-  sprawl: pose('9,-5 7,-5 0,-5 8,-3 11,-2 7,-4 10,-3 -4,-4 -8,-3 -4,-3 -8,-2'),
+  // (down on the side, the hip and the lower forearm taking it, not the belly, the top leg still up as it comes down)
+  sprawl: pose('9,-5 7,-5 0,-5 8,-3 11,-2 7,-4 10,-3 -4,-4 -8,-3 -3,-7 -6,-9'),
   // the animation pass (docs/ANIMATION.md): the low diving header, flat out with the head leading and the arms back; the
   // leaping volley, laid back in the air, the foot up through it; a foot stuck out to turn it in; the bicycle kick, back to
   // goal and upside down, the foot over the head; up off the grass a knee at a time; a flinch, hands to the face
