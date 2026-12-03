@@ -160,7 +160,8 @@ export function gridStats(m) {
   for (const t of [0, 1]) run.players[t].forEach((p, w) => { const v = p.pyd / 25 + p.ptd * 4 - p.int * 2 + p.ryd / 10 + p.rtd * 6 + p.cyd / 10 + p.ctd * 6 + p.tkl * 0.7 + p.sk * 3 + p.pick * 4 + p.ff * 2 + p.fgm * 2 + (t === run.winner ? 3 : 0); if (!best || v > best.v) best = { v, t, w, p }; });
   const line = (p) => (p.att ? [['Passing', `${p.cmp}/${p.att}, ${p.pyd} yds`], ['Touchdowns', p.ptd], ['Interceptions', p.int]] : p.car && p.ryd >= p.cyd ? [['Rushing', `${p.car} for ${p.ryd}`], ['Touchdowns', p.rtd]] : p.rec ? [['Receiving', `${p.rec} for ${p.cyd}`], ['Touchdowns', p.ctd]] : p.fga ? [['Field goals', `${p.fgm}/${p.fga}`]] : [['Tackles', p.tkl], ['Sacks', p.sk], ['Interceptions', p.pick]]);
   const mvp = best && { side: best.t, name: sqd(best.t)[best.w]?.name || '', sub: GRID[teams[best.t] % GRID.length]?.name, line: line(best.p), notes: best.p.pyd >= 300 ? ['300-yard passer'] : best.p.ryd >= 100 ? ['100-yard rusher'] : best.p.cyd >= 100 ? ['100 yards receiving'] : [] };
-  const players = [0, 1].map((t) => run.players[t].map((p, w) => ({ name: sqd(t)[w]?.name || '', num: sqd(t)[w]?.num, line: { ...p } })));
+  // (each player's line keeps only what he did: the season store is folded game by game)
+  const players = [0, 1].map((t) => run.players[t].map((p, w) => ({ name: sqd(t)[w]?.name || '', num: sqd(t)[w]?.num, line: Object.fromEntries(Object.entries(p).filter(([, v]) => v)) })).filter((x) => Object.keys(x.line).length));
   return { rows, mvp, players, winner: run.winner };
 }
 
