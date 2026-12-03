@@ -4,7 +4,7 @@ import * as D from '../js/sport/dribblehoops.js';
 import * as GI from '../js/sport/gridiron.js';
 import { globallChannel, HT_BANK } from '../js/ui/channels/globall.js';
 import { dribblehoopsChannel } from '../js/ui/channels/dribblehoops.js';
-import { gridironChannel, STOP_BANK as GI_STOPS } from '../js/ui/channels/gridiron.js';
+import { gridironChannel, STOP_BANK as GI_STOPS, GP } from '../js/ui/channels/gridiron.js';
 import { followTrack, liveliness } from '../js/ui/follow.js';
 import { stopPlan, shotIn } from '../js/ui/cutaway.js';
 import { STOP_BANK as DH_STOPS } from '../js/ui/channels/dribblehoops.js';
@@ -69,6 +69,13 @@ function cutsAway(label, bc, ch, bankOf) {
 { const { promoOf } = await import('../js/ui/channels/ads.js'), kinds = Array.from({ length: 400 }, (_, i) => promoOf(i * 0.37));
   const share = kinds.filter(Boolean).length / kinds.length;
   ok(share > 0.4 && share < 0.6 && kinds.includes('book') && kinds.includes('next'), `BR-3 the station's promos take about one break in two (${(share * 100).toFixed(0)}%), both kinds`); }
+// GA-1 Grid Iron's own moves: every pose whole (eleven points), on its feet or a knee on the grass, its head over its
+// hips but for the leaning ones; GA-2 a play drawn through at 24 frames a second without throwing
+{ const lean = new Set(['stance3', 'drive', 'wrap', 'bend']);
+  const bad = Object.entries(GP).filter(([nm, p]) => p.length !== 11 || Math.max(p[8][1], p[10][1]) < -0.01 && nm !== 'punt' || (!lean.has(nm) && p[0][1] > p[2][1]));
+  const bc = GI.broadcast(GI.simulate(7)), ch = gridironChannel(bc, { teams: [0, 1] }), b = bc.beats.find((x) => x.kind === 'snap' && x.e?.tracks), s = screen(TV_W, TV_H); let threw = null;
+  try { for (let t = b.t; t < b.t + b.dur; t += 1 / 24) ch.draw(s, t); } catch (e) { threw = e.message; }
+  ok(Object.keys(GP).length >= 12 && !bad.length && !threw, `GA-1 GA-2 Grid Iron's own poses (${bad.map((x) => x[0]).join(', ') || 'all sound'})${threw ? `, a play threw: ${threw}` : ''}`); }
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log('ok, broadcast: cameras that hold, stoppages cut away');
