@@ -342,3 +342,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   one flipped sidearm from low, a long one from deep stepped into on a crow hop, the body after it.
   Globall's kicks in its field cameras: by how far the ball goes, from a side-foot touch for a short pass to the whole
   strike for a long ball.
+- **The tag goes to the runner** (FT-3, AK-5): Kickball's tag at a base puts the fielder's glove, ball in it, on the
+  runner's lead foot as it comes in on a slide (their reaching hand on a head-first one), wherever this slide has them;
+  `drawAt(…, { hand })` puts a hand on a point on the picture for any close-up.

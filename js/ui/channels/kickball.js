@@ -560,29 +560,36 @@ function baseCam(scr, b, k, sec, sd, cast) {
   }
   // the throw: in before the runner if they are out (well before, for a tag), after if they are safe (but waiting, if they got in under it)
   const tag = c.how === 'tag', slide = first ? null : KB.slideOf(c, c.id), tb = at + (c.under ? -0.2 : safe ? 0.22 : tag ? -0.3 : -0.12), f = clamp((s - (tb - 0.5)) / 0.5, 0, 1);
+  // the runner, drawn (draw) or only worked out: where their lead foot or hand is, for the tag to go to (FT-3)
+  const runnerAt = (draw) => {
+    // down a stride out, and in: the foot (or the hand) on the base as it is called
+    // (the slide starts a couple of body lengths out and carries them in, slowing from the run's speed to the bag as it
+    // is called: AK-2)
+    const dive = slide === 'dive', reach = dive ? 15 : 11, end = 100 - reach, ls = SLIDE_SECS, ta = at - 0.05, ts = ta - ls, xs = end - (v * ls) / 2;
+    const x = s < ts ? xs - v * (ts - s) : end - (end - xs) * (1 - Math.min(1, (s - ts) / ls)) ** 2, down = s > ts;
+    // (by state, animstate.js: running at their own pace; down into the slide the moment they are a slide's length out from
+    // the bag (a shoulder dipped into it, the planted foot left where it was); into the hook or the hand out; and up as it
+    // is called, a different way each time)
+    const xRun = (t) => xs - v * (ts - t), slideLen = 100 - xs;
+    const anim = [{ pose: gait(v) },
+      { pose: dive ? P.ram : 'drop', when: (t) => 100 - xRun(t) <= slideLen + 0.01, blend: 0.1, windup: { secs: 0.12, kind: 'dip' }, plant: true },
+      { pose: dive ? P.headfirst : P.hook, after: 0.12, blend: 0.12 },
+      { pose: safe ? (dive && won == null ? 'kneel' : won != null ? P.arms : P.yes) : 'squat', at: at + 0.9, blend: 0.4, settle: 0.12, vary: c.id * 7 + Math.round(at * 10) }];
+    const up = at + 0.9, j = drawAt(scr, anim, s, x, 1, me, sec, { as: down && s < up + 0.2 ? (dive ? 'flat' : 'slideBack') : 'run', xAt: (t) => (t < ts ? xRun(t) : end - (end - xs) * (1 - Math.min(1, (t - ts) / ls)) ** 2), draw });
+    return { j, down, ta };
+};
   // (at first: a foot on the inside of the bag, out of the runner's lane, and stretched out for the throw early: AK-4.
   // A tag: set at the bag, the throw taken, the tag swiped down at the runner, braced for them coming in: AK-5)
-  const fj = drawAt(scr, tag ? [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.05, P.reach], [Math.max(tb + 0.15, at - 0.12), P.tag], [at + 0.6, P.tag], [at + 0.9, 'stand']] : first ? [[0, 'ready'], [tb - 0.55, 'ready'], [tb - 0.3, P.reach], [tb + 0.35, P.reach], [tb + 0.7, 'stand']] : [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.3, P.reach], [tb + 0.6, 'stand']], s, first ? 118 : 115, -1, them, sec, { as: 'stand', y: first ? FEET - 3 : undefined });
+  // (FT-3 the tag goes to where the runner's lead foot, or the hand of a head-first slide, is coming in)
+  const tagging = tag && !first && s > Math.max(tb + 0.1, at - 0.2) && s < at + 0.5, rj = tagging ? runnerAt(false).j : null, tagAt = rj ? (slide === 'dive' ? rj[6] : rj[10]) : null;
+  const fj = drawAt(scr, tag ? [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.05, P.reach], [Math.max(tb + 0.15, at - 0.12), P.tag], [at + 0.6, P.tag], [at + 0.9, 'stand']] : first ? [[0, 'ready'], [tb - 0.55, 'ready'], [tb - 0.3, P.reach], [tb + 0.35, P.reach], [tb + 0.7, 'stand']] : [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.3, P.reach], [tb + 0.6, 'stand']], s, first ? 118 : 115, -1, them, sec, { as: 'stand', y: first ? FEET - 3 : undefined, hand: tagAt ? [tagAt[0], tagAt[1] - 1, 'F'] : null });
   if (s > tb - 0.5 && s < tb) bigBall(scr, Math.round(lerp(170, fj[6][0], f)), Math.round(lerp(40, fj[6][1], f) - Math.sin(Math.PI * f) * 6), 3);
   else if (s >= tb) bigBall(scr, fj[6][0], fj[6][1], 3);
   if (first) { // through the bag at a run, safe or out; then easing up beyond it (they need not stop on it)
     const q = s - at, x = q < 0.15 ? x0 + v * s : 100 + v * 0.15 + v * 0.9 * (1 - Math.exp(-(q - 0.15) / 0.9)), slow = q > 0.9;
     drawAt(scr, slow ? [[at + 0.9, WALK], [at + 1.5, safe ? 'stand' : 'head']] : gait(v), s, x, 1, me, sec, { as: slow ? 'stand' : 'run' }); return;
   }
-  // down a stride out, and in: the foot (or the hand) on the base as it is called
-  // (the slide starts a couple of body lengths out and carries them in, slowing from the run's speed to the bag as it
-  // is called: AK-2)
-  const dive = slide === 'dive', reach = dive ? 15 : 11, end = 100 - reach, ls = SLIDE_SECS, ta = at - 0.05, ts = ta - ls, xs = end - (v * ls) / 2;
-  const x = s < ts ? xs - v * (ts - s) : end - (end - xs) * (1 - Math.min(1, (s - ts) / ls)) ** 2, down = s > ts;
-  // (by state, animstate.js: running at their own pace; down into the slide the moment they are a slide's length out from
-  // the bag (a shoulder dipped into it, the planted foot left where it was); into the hook or the hand out; and up as it
-  // is called, a different way each time)
-  const xRun = (t) => xs - v * (ts - t), slideLen = 100 - xs;
-  const anim = [{ pose: gait(v) },
-    { pose: dive ? P.ram : 'drop', when: (t) => 100 - xRun(t) <= slideLen + 0.01, blend: 0.1, windup: { secs: 0.12, kind: 'dip' }, plant: true },
-    { pose: dive ? P.headfirst : P.hook, after: 0.12, blend: 0.12 },
-    { pose: safe ? (dive && won == null ? 'kneel' : won != null ? P.arms : P.yes) : 'squat', at: at + 0.9, blend: 0.4, settle: 0.12, vary: c.id * 7 + Math.round(at * 10) }];
-  const up = at + 0.9, j = drawAt(scr, anim, s, x, 1, me, sec, { as: down && s < up + 0.2 ? (dive ? 'flat' : 'slideBack') : 'run', xAt: (t) => (t < ts ? xRun(t) : end - (end - xs) * (1 - Math.min(1, (t - ts) / ls)) ** 2) });
+  const { j, down, ta } = runnerAt(true);
   if (down && s < ta + 0.2) spray(scr, j[2][0] - 4, s, 1);
   if (won != null) mob(scr, s, sec, sd, kt, won, c.id);
 }

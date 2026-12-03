@@ -1041,7 +1041,8 @@ export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   const p1 = o.vary != null ? variant(p0, o.vary) : p0; // (AN-7: one of the move's three)
   const p2 = kit.manner && o.style !== false ? styled(p1, kit.manner) : p1; // (VA-3: in their own manner: their reach, how upright they carry themselves)
   // (VA-6 o.eyes: a point on the picture they look at, the ball or whoever; turned to it in the pose's own units)
-  const sc = o.scale ?? BODY, p = o.eyes ? eyesOn(p2, [((o.eyes[0] - x) / sc) * dir, (o.eyes[1] - ((o.y ?? FEET) - (o.lift || 0))) / sc]) : p2;
+  // (FT-3 o.hand: [x, y, 'B' | 'F' | 'both'], a point on the picture a hand is put on, the arm's lengths kept)
+  const sc = o.scale ?? BODY, toP = (q) => [((q[0] - x) / sc) * dir, (q[1] - ((o.y ?? FEET) - (o.lift || 0))) / sc], p3 = o.hand ? reachTo(p2, o.hand[2] || 'F', toP(o.hand), { lean: 2 }) : p2, p = o.eyes ? eyesOn(p3, toP(o.eyes)) : p3;
   if (kit.side != null && o.draw !== false) scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops', animal: kit.animal });
   return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, plane: o.view, pat: kit.pat, accent: kit.accent, build: kit.build, floor: o.floor ?? (o.lift ? o.y ?? FEET : undefined) });
 }
