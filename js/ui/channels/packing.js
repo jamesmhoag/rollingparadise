@@ -2,6 +2,7 @@
 // 160 × 120. Layers back to front: the back crowd under the lights, the announcers' desk, the mat with the packers and
 // the referee, the front of the platform, the front crowd, and the sportscast overlay along the bottom.
 // Everything here is a function of the moment, so the same second always draws the same picture.
+import { stopPlan, shotIn } from '../cutaway.js';
 import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, unplace, BUILDS } from '../athlete.js';
 import { head3, roundHeight } from '../heads3d.js';
@@ -687,6 +688,8 @@ function person(scr, J, gy, dir, look, animal, fig, sec, cam, o = {}) {
 // round it: the entrances, the walk out, the walk back to the chairs, and now and then a shoot at neutral. The pin and the
 // tap (BC-24) cut in again, to the two faces: the held one's agony, the holder's strain.
 const WIDE = { zoom: 0.5, gy: 70 };
+// ED-1 the cutaways between rounds: the hall wide first (both back to their chairs), each corner close, the house
+export const CORNER_BANK = ['wide', 'p0', 'house', 'p1'];
 export const wideShot = (b) => ['entrance', 'walk', 'corner'].includes(b.kind) || (b.kind === 'idle' && ['stance', 'apart'].includes(b.pose) && hash(Math.round(b.t * 10)) < 0.35);
 export const faceShot = (b, k) => (b.kind === 'endfight' ? k > 0.3 && k < 0.78 : b.kind === 'end' ? k < 0.45 : false);
 function cameraFor(b, replay, cx, J = null, k = 0) {
@@ -696,6 +699,11 @@ function cameraFor(b, replay, cx, J = null, k = 0) {
     return { zoom, yaw: 0, pitch: 0, gy: Math.round(56 - (hy - GROUND) * zoom), cx: hx, far: replay };
   }
   if (b.kind === 'endfight' || b.kind === 'end') return at(1.85, 102, replay);
+  if (b.kind === 'corner' && !replay && J) { // ED-1 between rounds: the hall wide, then each corner close, and the house
+    const sh = shotIn(stopPlan(b.dur, CORNER_BANK, Math.round(b.t * 10)), k * b.dur).name;
+    if (sh === 'p0' || sh === 'p1') { const i = sh === 'p0' ? 0 : 1; return { zoom: 2.3, yaw: 0, pitch: 0, gy: 104, cx: J[i][HIP][0] + (J[i][HIP][0] < MID ? 6 : -6), far: false }; }
+    if (sh === 'house') return { zoom: 1.5, yaw: 0, pitch: 0, gy: 158, cx: MID + 20, far: true, house: true };
+  }
   if (wideShot(b)) return { zoom: WIDE.zoom, yaw: 0, pitch: 0, gy: WIDE.gy, cx: MID, far: replay, wide: true };
   if (b.scene === 'pre' || b.scene === 'final') return null;
   if (replay && ['idle', 'move', 'react'].includes(b.kind)) return at(1.4, 99, true);
@@ -1015,6 +1023,13 @@ function chairs(scr, robes = false) {
   for (const [x, d] of [[11, 1], [149, -1]]) { scr.toneEllipse(x, y + 9, 8, 1, 1); scr.rect(x - 5, y, 11, 2, K); scr.rect(x - 5, y, 11, 1, S); scr.rect(x - 5 * d, y - 12, 2, 14, K); scr.rect(x - 5 * d + (d > 0 ? 1 : 0), y - 12, 1, 12, S); scr.rect(x - 4, y + 2, 1, 7, K); scr.rect(x + 4, y + 2, 1, 7, K); scr.rect(x + 8 * d, y + 3, 3, 6, W); scr.rect(x + 8 * d + 2, y + 3, 1, 6, H); scr.rect(x + 8 * d, y + 5, 3, 2, E); scr.rect(x + 8 * d, y + 2, 3, 1, M); }
   if (robes) for (const [x, d, i] of [[11, 1, 0], [149, -1, 1]]) { const bx = x - 5 * d - (d > 0 ? 1 : 0), by = GROUND - 22; scr.rect(bx - 1, by - 1, 4, 13, K); scr.rect(bx, by, 2, 11, ROBES[i][0]); scr.rect(bx, by + 4, 2, 1, ROBES[i][1]); } // (each robe hung over its chair back)
 }
+// the chairs as a close camera has them (a corner close between rounds): the seat, its back, its legs
+function chairsAt(scr, cam) {
+  const z = cam.zoom, X = (x) => Math.round(80 + (x - cam.cx) * (cam.far ? -1 : 1) * z), Y = (y) => Math.round(cam.gy + (y - GROUND) * z), r = (x0, y0, w, h, c) => scr.rect(X(x0), Y(y0), Math.max(1, Math.round(w * z)), Math.max(1, Math.round(h * z)), c);
+  for (const [x, d] of [[11, 1], [149, -1]]) { const y = GROUND - 9;
+    scr.toneEllipse(X(x), Y(GROUND), Math.round(8 * z), Math.max(1, Math.round(z)), 1);
+    r(x - 5, y, 11, 2, K); r(x - 5, y, 11, 0.7, S); r(x - 5 * d - (d > 0 ? 0 : 1), y - 12, 2, 14, K); r(x - 5 * d - (d > 0 ? 0 : 1) + 0.6, y - 12, 0.8, 12, S); r(x - 4, y + 2, 1, 7, K); r(x + 4, y + 2, 1, 7, K); }
+}
 // the front crowd: dark heads and shoulders over the platform's edge, every animal, jumping on the big moments (a gap
 // in the middle for the desk)
 function frontCrowd(scr, sec, hype, hall = null, hypeAt = null, ax = MID) {
@@ -1130,12 +1145,12 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
     const cam = cameraFor(b, far, (J[0][HIP][0] + J[1][HIP][0]) / 2, J, k);
     const zs = Z * (cam?.zoom ?? 1), sx = (x) => (cam ? 80 + (x - cam.cx) * (cam.far ? -1 : 1) * cam.zoom : x);
     if (cam?.wide) arenaRoom(scr, sec, hype, cam, b.kind === 'entrance' ? Math.round(sx(J[b.w][HIP][0])) : null);
-    else if (cam) closeRoom(scr, sec, hype, cam); else { room(scr, sec, hype, hall, hypeAt, (J[0][HIP][0] + J[1][HIP][0]) / 2, b.scene === 'final'); mat(scr); chairs(scr, !robed(b)); }
-    if (b.scene !== 'pre' && b.scene !== 'entrance') referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF], cam); // (not while the title card is up: he would stand behind it; behind the packers, even down at the shoulders for a pin)
+    else if (cam) { closeRoom(scr, sec, hype, cam); if (b.kind === 'corner') chairsAt(scr, cam); } else { room(scr, sec, hype, hall, hypeAt, (J[0][HIP][0] + J[1][HIP][0]) / 2, b.scene === 'final'); mat(scr); chairs(scr, !robed(b)); }
+    if (b.scene !== 'pre' && b.scene !== 'entrance' && !cam?.house) referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF], cam); // (not while the title card is up: he would stand behind it; behind the packers, even down at the shoulders for a pin)
     if (!cam) for (const i of [0, 1]) matShadow(scr, J[i]);
     else for (const i of [0, 1]) { const lo = Math.min(J[i][HIP][0], J[i][FB][0], J[i][FF][0]), hi = Math.max(J[i][HIP][0], J[i][FB][0], J[i][FF][0]); scr.toneEllipse(Math.round(80 + ((lo + hi) / 2 - cam.cx) * (cam.far ? -1 : 1) * cam.zoom), cam.gy + 1, Math.round(((hi - lo) / 2 + 5) * cam.zoom), Math.round(2 * cam.zoom), 1); }
     const robe = robed(b), look = (i) => (robe ? robeLook(i) : LOOKS[i]), shown = [];
-    order.forEach((i, n) => { shown[i] = person(scr, J[i], GROUND, P.dir[i], look(i), who.animals[i], P.fig[i], sec, cam, { near: n ? 0.9 : -0.9, depth: n ? 0.9 : -0.9, hold: !n, join: !!n, turn: P.turn?.[i] || 0, side: i, mood: mood[i] }); });
+    if (!cam?.house) order.forEach((i, n) => { shown[i] = person(scr, J[i], GROUND, P.dir[i], look(i), who.animals[i], P.fig[i], sec, cam, { near: n ? 0.9 : -0.9, depth: n ? 0.9 : -0.9, hold: !n, join: !!n, turn: P.turn?.[i] || 0, side: i, mood: mood[i] }); });
     // (VA-7 the robe's hem trailing the walk down the aisle and swinging on when they stop: where the hips were a moment ago)
     const hipX = (i) => (t) => { const g = frame(bc, t); return g.b === b ? packers(g.b, g.k, t).j[i][HIP][0] : J[i][HIP][0]; };
     const sway = (i) => (b.kind === 'entrance' ? Math.max(-3 * zs, Math.min(3 * zs, lagOf(hipX(i), sec, 1.3) * 3 * (zs / Z) * (cam?.far ? -1 : 1))) : 0);

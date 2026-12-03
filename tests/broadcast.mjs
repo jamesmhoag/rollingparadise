@@ -49,6 +49,8 @@ function cutsAway(label, bc, ch, bankOf) {
 { const bc = KB.broadcast(KB.simulate(4)); cutsAway('Kickball\'s changes of sides', bc, kickballChannel(bc, { teams: [0, 1] }), (b) => (b.kind === 'swap' ? KB_SWAP : null)); }
 { const bc = G.broadcast(G.simulate(8)); cutsAway('Globall\'s half time', bc, globallChannel(bc, { clubs: [0, 1] }), (b) => (b.kind === 'whistle' && b.ph % 2 === 0 ? HT_BANK : null)); }
 { const bc = GI.broadcast(GI.simulate(7)); cutsAway('Grid Iron\'s timeouts and the two-minute warning', bc, gridironChannel(bc, { teams: [0, 1] }), (b) => (b.scene !== 'desk' ? GI_STOPS[b.kind] : null)); }
+{ const PK = await import('../js/sport/packing.js'), PC = await import('../js/ui/channels/packing.js'), bc = PK.broadcast(PK.script(53 * 7, [{ p: 0.5 }, { p: 0.5 }]));
+  cutsAway('Prize Packing\'s breaks between rounds', bc, PC.packingChannel(bc, { names: ['A', 'B'], animals: ['fox', 'yak'] }), (b) => (b.kind === 'corner' ? PC.CORNER_BANK : null)); }
 
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log('ok, broadcast: cameras that hold, stoppages cut away');

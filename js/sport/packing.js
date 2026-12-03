@@ -256,7 +256,7 @@ export function broadcast(m) {
   };
   for (const e of m.ex) {
     if (e.r !== r) { // between rounds: back to the chairs, then out again
-      add('corner', 5 + rng.next() * 2, { pose: 'sit', ref: 'idle', hype: 0.2, call: { key: 'tv.call.round', n: e.r + 1 } });
+      add('corner', 8.5 + rng.next() * 2, { pose: 'sit', ref: 'idle', hype: 0.2, call: { key: 'tv.call.round', n: e.r + 1 } });
       roundBreak(r); adBreak(); r = e.r; clock = T.roundClock; walkOut();
     }
     const c0 = clock, c1 = Math.max(0, clock - step), here = poseOf(e.depth, e.grip, e.hold), hype = 0.15 + e.depth * 0.2, def = 1 - e.att;
