@@ -379,3 +379,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   through timeouts, free throws, subs and whistles and the home side's big moments, stood watching otherwise.
 - **The day at the track** (VR-4, EX-4), Beast Racing: two outriders on plain horses in the post parade, one leading the
   field out of the horse path and one bringing up the rear, just outside the line of runners.
+- **The car on its springs, all ways** (VF-1), FastCar: besides the pitch, the body rolls onto its outside springs in a
+  corner by the turn's pull (how fast it is turning times how fast it is going), the outside dipped and the inside
+  lifted, up to about 3° in the hardest corners, as slight as stiff springs have it; never in the pits or once out.
