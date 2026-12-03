@@ -335,3 +335,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   against the land as the camera pans) and drifting slowly downwind; once in every forty seconds or so a few birds cross,
   flapping. The day's own (from its heat), for the look only. FastCar's clouds were already drifting; Kickball's and
   Globall's cameras never see open sky (the stands fill the top of every shot), so they have none.
+- **Distance decides the effort** (FT-7), DribbleHoops' passes (`move(B, 'pass', { far })`, from the pass's length): a
+  short one flicked off the chest with no step; a long one wound back, stepped into, the body through it and the arms out
+  to full stretch, held longer after. The ball leaves the hands at the same moment, so the timing is unchanged.

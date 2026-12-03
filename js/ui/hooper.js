@@ -207,6 +207,12 @@ const P1 = mk({ hip: [0.14, 0.86, 0], lean: 0.26, fL: [-0.2, 0, 0.1], fR: [0.34,
 const O0 = mk({ hip: [0, 0.96, 0], lean: -0.06, fL: [0, 0, 0.1], fR: [0, 0, 0.1], hR: [-0.05, 0.86, -0.16], hL: [-0.05, 0.86, -0.16], eR: [0.5, 0.3, 0.8], eL: [0.5, 0.3, 0.8] });
 const O1 = mk({ hip: [0.1, 0.92, 0], lean: 0.2, fL: [-0.16, 0, 0.1], fR: [0.26, 0, 0.08], hR: [0.72, 0.56, -0.14], hL: [0.72, 0.56, -0.14] });
 const P2 = mk({ ...P1, lean: 0.34, hR: [0.86, -0.42, -0.14], hL: [0.86, -0.42, -0.14] }); // (a bounce pass: pushed down at the floor)
+// (FT-7 a pass by its length, o.far 0 … 1: a short one flicked off the chest, no step; a long one stepped into, the body
+// through it, the arms out to full stretch and held after)
+const P1S = mk({ hip: [0.05, 0.9, 0], lean: 0.16, fL: [0, 0, 0.1], fR: [0.12, 0, 0.08], hR: [0.7, -0.18, -0.14], hL: [0.7, -0.18, -0.14] });
+const P1L = mk({ hip: [0.24, 0.83, 0], lean: 0.36, fL: [-0.32, 0.02, 0.1], fR: [0.48, 0, 0.06], hR: [1.02, -0.04, -0.14], hL: [1.02, -0.04, -0.14] });
+const P0L = mk({ ...P0, hip: [-0.06, 0.88, 0], lean: 0.06, hR: [0.14, -0.26, -0.2], hL: [0.14, -0.26, -0.2] });
+const byFar = (s, m, l, f) => (f < 0.5 ? mix(s, m, f / 0.5) : mix(m, l, (f - 0.5) / 0.5));
 const CATCH = mk({ hip: [0, 0.9, 0], lean: 0.16, fL: [0.1, 0, 0.1], fR: [-0.06, 0, 0.1], hR: [0.8, -0.05, -0.16], hL: [0.8, -0.05, -0.16] });
 // (FT-2 a catch at the height it comes in at: a bounce pass taken low at the hips, bent to it; a pass coming in high
 // taken up by the face, the hands up and out)
@@ -266,7 +272,7 @@ export function move(B, name, o = {}) {
     const lift = o.style === 'long' ? 0.3 : 0.38;
     up = (o.top ?? (name === 'dunk' ? rimUp(B) * (o.style === 'spin' || o.style === 'reverse' ? 1.08 : 1) : 0.75 * B.jump)) * (1 + 0.18 * clamp(((o.reach || 0) - 6) / 9, 0, 1)) * hump((u - lift) / (0.9 - lift));
   }
-  else if (name === 'pass' || name === 'bounce') { const out = name === 'pass' ? P1 : P2; pose = keyed([[0, P0], [RELEASE.pass, out], [0.45, out], [0.8, READY]], u); ball = u < RELEASE.pass ? { on: 'both' } : null; }
+  else if (name === 'pass' || name === 'bounce') { const f = clamp(o.far ?? 0.5, 0, 1), out = name === 'pass' ? byFar(P1S, P1, P1L, f) : byFar(mix(P1S, P2, 0.6), P2, mix(P2, P1L, 0.35), f); pose = keyed([[0, f > 0.5 ? mix(P0, P0L, (f - 0.5) * 2) : P0], [RELEASE.pass, out], [0.38 + 0.14 * f, out], [0.8, READY]], u); ball = u < RELEASE.pass ? { on: 'both' } : null; }
   else if (name === 'over') { pose = keyed([[0, O0], [RELEASE.over, O1], [0.5, O1], [0.85, READY]], u); ball = u < RELEASE.over ? { on: 'both' } : null; }
   else if (name === 'held') { pose = O0; ball = { on: 'both' }; }
   else if (name === 'rebound' || name === 'tip') {

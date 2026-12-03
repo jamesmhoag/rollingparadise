@@ -215,9 +215,10 @@ function verbs(b, k, sec, at, G) {
     if (!go) ball = e.act === 'inb' ? has(off, e.who) : sized(e.who, e.mk);
     else {
       if (e.act === 'pass' && e.mk >= 0 && e.def) marker(e.mk, e.def);
-      set(off, e.who, { mv, u, face: to });
+      const far = clamp((len - 8) / 30, 0, 1); // (FT-7 how long a pass it is: a flick at 8 feet, the whole body at 38)
+      set(off, e.who, { mv, u, face: to, far });
       if (e.res === 'ok' && u > 0.55) set(off, e.to, { mv: 'catch', face: from, high: hc }); if (e.res === 'cut' && u > 0.5) set(def, e.by, { mv: 'reach', face: from });
-      const r = RELEASE[mv], v = (u - r) / (1 - r), let2 = () => G(off, e.who, mv, { u: r }, at(off, e.who), to);
+      const r = RELEASE[mv], v = (u - r) / (1 - r), let2 = () => G(off, e.who, mv, { u: r, far }, at(off, e.who), to);
       ball = u < r ? has(off, e.who) : low ? skipped(let2(), to, v) : flown(let2(), to, v, e.res === 'tip' ? 3 : len / 14);
     }
     if (e.act === 'inb' && !go) set(off, e.who, { mv: 'held' });
@@ -324,7 +325,7 @@ function ten(b, k, sec, sd, skip, only) {
     // (a defender: runs when it is far; gives ground backwards in front of the ball coming at them; slides across; stood, the one on the ball is broken down with the arms spread and the others have a hand in the lane)
     const name = v?.mv ?? (b.kind === 'ft' ? (Math.hypot(p[0] - rim[0], p[1] - rim[1]) < 15 ? 'ready' : hash(tm * 13 + i * 5) < 0.4 ? 'knees' : 'stand') : box ? 'box' : sp > (isDef && away ? 8 : 5) || (sp > 2.2 && !isDef) ? 'run' : isDef ? (sp > 1 ? (away ? 'retreat' : 'slide') : i === onBall ? 'guard' : 'stance') : hash(tm * 31 + i * 7 + Math.floor(sec / 3)) < 0.18 ? 'call' : 'idle');
     const face = v?.face ? v.face : box || b.kind === 'ft' ? rim : name === 'run' || ((name === 'dribble' || name === 'drive') && sp > 2) ? [p[0] + mv[0], p[1] + mv[1]] : name === 'dribble' || name === 'drive' ? DH.hoopOf(tm, b.q) : bp, hd = heading(face, p);
-    F[tm * 5 + i] = fig(tm, i, name, { u: v?.u, v: v?.v ?? sp, top: v?.top, style: v?.style, brk: v?.brk, take: v?.take, gather: v?.gather, reach: v?.reach, fall: v?.fall, high: v?.high, side: v?.side ?? (Math.sign(mv[0] * hd[1] - mv[1] * hd[0]) || 1) }, p, face, v?.up);
+    F[tm * 5 + i] = fig(tm, i, name, { u: v?.u, v: v?.v ?? sp, top: v?.top, style: v?.style, brk: v?.brk, take: v?.take, gather: v?.gather, reach: v?.reach, fall: v?.fall, high: v?.high, far: v?.far, side: v?.side ?? (Math.sign(mv[0] * hd[1] - mv[1] * hd[0]) || 1) }, p, face, v?.up);
   }
   return { F, vb, bp, rp, net: V.net, ref: V.ref };
 }
