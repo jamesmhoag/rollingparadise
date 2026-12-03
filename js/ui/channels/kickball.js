@@ -70,7 +70,8 @@ function people(who) {
   return sd;
 }
 const man = (sd, team, id) => KB.playerOf(sd.ix[team], id);
-const kit = (sd, team, id) => ({ side: team, id, look: sd.look[team], pat: sd.pat[team], accent: sd.accent[team], animal: man(sd, team, id).animal, build: 'kickball' });
+const COACH_ID = -2; // (a base coach: the manager's own kind, not a player's)
+const kit = (sd, team, id) => ({ side: team, id, look: sd.look[team], pat: sd.pat[team], accent: sd.accent[team], animal: id === COACH_ID ? TEAMS[sd.ix[team]].manager : man(sd, team, id).animal, build: 'kickball' });
 const official = (animal) => ({ look: REF, animal, build: 'kickball' });
 // who plays a position for the side in the field, with this roller on the strip
 const idOf = (pos, rl, tm) => (pos === 'R' ? rl : tm.squad.findIndex((x) => x.pos === pos)); // (tm: the side's team: each fields its order its own way)
@@ -315,7 +316,7 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
   const facing = (x, to) => (to[0] >= x ? 1 : -1);
   let ball = null;
   const stations = (team, rl, u = 1, from = null) => { for (const pos of ORDER) { const st = KB.STATION[pos], at = from ? mid(from, st, u) : st; put(at[0], at[1], u < 1 ? step(sec, pos.length) : 'stand', from ? facing(from[0], st) : 1, sd.small[team], idOf(pos, rl, sd.c[team])); } };
-  const onBase = (on) => on.forEach((id, i) => { if (id >= 0) put(KB.BASES[i + 1][0], KB.BASES[i + 1][1] - 1, 'stand', 1, sd.small[kt]); });
+  const onBase = (on) => on.forEach((id, i) => { if (id >= 0) put(KB.BASES[i + 1][0], KB.BASES[i + 1][1] - 1, 'stand', 1, sd.small[kt], id); }); // (each runner their own self: AN-heads)
   if (live && p) {
     const tr = tracks(p), dug = DUGOUT[kt]; ball = back0 != null ? ballBack(p, tt - back0) : ballIn(p, tt);
     for (const pos of ORDER) {
@@ -336,19 +337,19 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
       for (let n = 0; n < 7 && tt > from; n++) { const u = clamp((tt - from - n * 0.12) / 2.2, 0, 1), to = [4 + Math.cos(n * 0.9) * 6, -5 + Math.sin(n * 0.9) * 4], at = mid(dug, to, u); put(at[0], at[1], u < 1 ? step(sec, n) : bounce(n), facing(at[0], to), sd.small[kt], (n + 3) % 8, u < 1 ? [to[0] - dug[0], to[1] - dug[1]] : null); } }
   } else if (b.move === 'celebrate') { // (PO-1: the winners out to the mound, jumping on each other; the others off to their dugout)
     const w = b.team, u = clamp(k * 1.4, 0, 1);
-    ORDER.forEach((pos, n) => { const st = KB.STATION[pos], to = [Math.cos(n * 0.7) * 5, 30 + Math.sin(n * 0.7) * 4], at = mid(st, to, u); put(at[0], at[1], u < 1 ? step(sec, n) : bounce(n), facing(at[0], to), sd.small[w]); });
-    ORDER.forEach((pos, n) => { const st = KB.STATION[pos], at = mid(st, DUGOUT[1 - w], u * 0.8); put(at[0], at[1], u < 1 ? step(sec, n + 3) : 'stand', facing(at[0], DUGOUT[1 - w]), sd.small[1 - w]); });
+    ORDER.forEach((pos, n) => { const st = KB.STATION[pos], to = [Math.cos(n * 0.7) * 5, 30 + Math.sin(n * 0.7) * 4], at = mid(st, to, u); put(at[0], at[1], u < 1 ? step(sec, n) : bounce(n), facing(at[0], to), sd.small[w], idOf(pos, 8, sd.c[w])); });
+    ORDER.forEach((pos, n) => { const st = KB.STATION[pos], at = mid(st, DUGOUT[1 - w], u * 0.8); put(at[0], at[1], u < 1 ? step(sec, n + 3) : 'stand', facing(at[0], DUGOUT[1 - w]), sd.small[1 - w], idOf(pos, 8, sd.c[1 - w])); });
   } else if (b.move === 'take') { stations(1, 8, clamp(k * 1.3, 0, 1), DUGOUT[1]); }
   else if (b.move === 'swap') { // one side jogs in, the other out
     const u = clamp(k * 1.2, 0, 1), was = ft, now = kt, tr = p ? tracks(p) : null, t1 = p ? p.end + 2.1 : 0; // (from where the last play left them)
-    for (const pos of ORDER) { const at = mid(tr ? along(tr[pos], t1) : KB.STATION[pos], DUGOUT[was], u); put(at[0], at[1], step(sec, pos.length), facing(at[0], DUGOUT[was]), sd.small[was]); }
-    for (const r of p ? p.runners : []) { const w = KB.runnerAt(p, r, t1 + u * 3, DUGOUT[now]); if (w.how !== 'gone' && u < 1) { const at = w.how === 'walk' ? w.at : mid(w.at, DUGOUT[now], u); put(at[0], at[1], step(sec, r.id), facing(at[0], DUGOUT[now]), sd.small[now]); } }
+    for (const pos of ORDER) { const at = mid(tr ? along(tr[pos], t1) : KB.STATION[pos], DUGOUT[was], u); put(at[0], at[1], step(sec, pos.length), facing(at[0], DUGOUT[was]), sd.small[was], idOf(pos, 8, sd.c[was])); }
+    for (const r of p ? p.runners : []) { const w = KB.runnerAt(p, r, t1 + u * 3, DUGOUT[now]); if (w.how !== 'gone' && u < 1) { const at = w.how === 'walk' ? w.at : mid(w.at, DUGOUT[now], u); put(at[0], at[1], step(sec, r.id), facing(at[0], DUGOUT[now]), sd.small[now], r.id); } }
     stations(now, 8, u * 0.6, DUGOUT[now]);
   } else {
     stations(ft, b.rl);
     if (b.move === 'walk') { // the kicker trots down to first, and everyone forced moves up
       const u = clamp(k * 1.15, 0, 1), ids = [e.who, ...e.on], was = [0, 1, 2, 3];
-      ids.forEach((id, i) => { if (id < 0) return; const to = i === 0 ? 1 : e.after.on.indexOf(id) + 1 || 4, at = mid(KB.BASES[was[i]], KB.BASES[to % 4], to === was[i] ? 0 : u); put(at[0], at[1] - 1, to !== was[i] && u < 1 ? step(sec, i) : 'stand', 1, sd.small[kt]); });
+      ids.forEach((id, i) => { if (id < 0) return; const to = i === 0 ? 1 : e.after.on.indexOf(id) + 1 || 4, at = mid(KB.BASES[was[i]], KB.BASES[to % 4], to === was[i] ? 0 : u); put(at[0], at[1] - 1, to !== was[i] && u < 1 ? step(sec, i) : 'stand', 1, sd.small[kt], id); });
     } else onBase(b.on);
     if (b.move === 'kback') { // struck out: the long walk back to the dugout, the ball back to the roller
       const from = [3, -2], d = Math.hypot(DUGOUT[kt][0] - from[0], DUGOUT[kt][1] - from[1]), at = mid(from, DUGOUT[kt], clamp((s * 20) / d, 0, 1));
@@ -367,8 +368,8 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
   // the umpire behind the plate, the base coaches in their boxes (windmilling a runner on, or both hands up), the kicker on deck
   put(0, -11, 'stand', 1, { suit: K, legs: K, head: H });
   if (!b.move || b.move === 'walk' || b.move === 'foul' || b.move === 'kback') {
-    for (const c of [1, 3]) { const sig = live && p ? p.sig.filter((x) => x.coach === c && x.t <= tt && tt - x.t < 1.2).at(-1) : null; put(COACH[c][0], COACH[c][1], sig ? (sig.go ? (Math.floor(sec * 8) % 2 ? 'up' : 'point') : 'jump') : 'stand', c === 1 ? -1 : 1, sd.small[kt]); }
-    put(DECK[kt][0], DECK[kt][1], Math.floor(sec * 1.6) % 4 === 0 ? 'kick' : 'stand', kt ? -1 : 1, sd.small[kt]); // (the kicker on deck, swinging a leg)
+    for (const c of [1, 3]) { const sig = live && p ? p.sig.filter((x) => x.coach === c && x.t <= tt && tt - x.t < 1.2).at(-1) : null; put(COACH[c][0], COACH[c][1], sig ? (sig.go ? (Math.floor(sec * 8) % 2 ? 'up' : 'point') : 'jump') : 'stand', c === 1 ? -1 : 1, sd.small[kt], COACH_ID); }
+    put(DECK[kt][0], DECK[kt][1], Math.floor(sec * 1.6) % 4 === 0 ? 'kick' : 'stand', kt ? -1 : 1, sd.small[kt], ((e?.slot ?? -1) + 1) % 9 === 8 ? 8 : ((e?.slot ?? -1) + 1) % 9); // (the kicker on deck, swinging a leg)
   }
   if (opts.cam3 && live && p && ball) return field3(scr, b, sec, sd, cast, A, ball, p); // (shown again: from another camera)
   // the camera follows the ball: across a little, and up when it is deep
@@ -421,8 +422,8 @@ function field3(scr, b, sec, sd, cast, A, ball, p) {
   const list = castOn(scr, c), teamOf = (look) => (look === sd.small[0] ? 0 : look === sd.small[1] ? 1 : -1);
   for (const a of A) {
     const team = teamOf(a.look), x = a.x, z = -a.y, s = onScreen(c, [x, 0, z]); if (!s) continue;
-    if (team >= 0) scr.note('actor', s[0], s[1] - 6, { side: team, id: a.id });
-    const who = team < 0 ? official(cast.ump) : kit(sd, team, a.id >= 0 ? a.id : 0), go = a.go ? [a.go[0], -a.go[1]] : a.key === 'stand' || a.key === 'jump' ? [bw[0] - x, bw[1] - z] : [a.dir, 0];
+    if (team >= 0) scr.note('actor', s[0], s[1] - 6, { side: team, id: a.id, animal: kit(sd, team, a.id >= 0 || a.id === COACH_ID ? a.id : 0).animal });
+    const who = team < 0 ? official(cast.ump) : kit(sd, team, a.id >= 0 || a.id === COACH_ID ? a.id : 0), go = a.go ? [a.go[0], -a.go[1]] : a.key === 'stand' || a.key === 'jump' ? [bw[0] - x, bw[1] - z] : [a.dir, 0];
     list.add(s[2], () => stood(scr, c, x, z, go, FT, a.key === 'point' ? P.toss : a.key === 'hook' ? P.hook : a.key === 'reach' ? P.headfirst : a.key === 'jump' && a.id >= 0 && team !== b.kt ? P.mitt : verbPose(a.key, sec, a.id + team * 9 + 20), who.look, { animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball }));
   }
   list.ball([bw[0], ball[2] + 0.8, bw[1]], 0.75, (x, y, r) => bigBall(scr, x, y, r)); list.flush();

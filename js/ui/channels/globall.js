@@ -982,7 +982,7 @@ export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   // (a track of states, animstate.js: each blended out of what the body is doing when it begins, triggered by the play)
   const p0 = Array.isArray(anim) && anim[0] && anim[0].pose !== undefined ? trackPose(anim, s, F, { x: o.xAt, dir, scale: o.scale ?? BODY }) : isKeys(anim) ? keyed(anim, s) : poseOf(anim, s);
   const p = o.vary != null ? variant(p0, o.vary) : p0; // (AN-7: one of the move's three)
-  if (kit.side != null && o.draw !== false) scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops' });
+  if (kit.side != null && o.draw !== false) scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops', animal: kit.animal });
   return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, plane: o.view, pat: kit.pat, accent: kit.accent, build: kit.build, floor: o.floor ?? (o.lift ? o.y ?? FEET : undefined) });
 }
 // spray off the grass behind a knee slide

@@ -159,5 +159,12 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
     try { for (const w of cs.slice(0, 6)) ch.draw(scr, (w.a + w.b) / 2); } catch (e) { threw = e; } ok(!threw, `BC-22 ${sp}: the cutaways draw (${threw?.message})`);
   } }
 
+// AN (heads): a player is always their own animal: every player drawn on Kickball's field is drawn as who they are (a
+// runner on base, the kicker on deck, the sides changing over, the celebration), never as someone else of their side
+{ const HC = await import('../js/ui/channels/highlights.js'), { kickballChannel } = await import('../js/ui/channels/kickball.js');
+  const rec = HC.leagueRec('kickball', 21), g = HC.readGame(rec, () => []), ch = kickballChannel(g.show, rec.who), s = screen(TV_W, TV_H); let anon = 0, n = 0;
+  for (let x = 0; x < g.show.total; x += 1.3) { s.notes = []; ch.draw(s, x); for (const a of s.notes) if (a.kind === 'actor') { n++; if (!(a.id >= 0 || a.id === -2)) anon++; } }
+  ok(n > 0 && anon === 0, `heads: every Kickball player drawn as themselves (${anon} of ${n} drawn as someone else)`); }
+
 if (fails.length) { console.log('FAIL ' + fails.slice(0, 40).join('\nFAIL ')); process.exit(1); }
 console.log('ok, highlights: key moments in every sport, the replays, the story, the recap, the match highlights, the legacy reel, the post-game show and the shows before the bet');

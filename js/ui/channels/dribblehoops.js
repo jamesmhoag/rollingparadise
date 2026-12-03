@@ -404,7 +404,7 @@ function paint(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
   slab(scr, c, list, -6, 6, -CZ - 4.6, -CZ - 2.6, 2.7, H, K);
   for (const a of sc.A) { // (everyone is a hooper: their own body in a move of basketball's)
     const x = wx(a.p[0]), z = wz(a.p[1]), on = onScreen(c, [x, 0, z]), B = a.kt.B; if (!on || on[2] < 6) continue; // (nobody right up against a lens)
-    if (a.kt.side != null) scr.note('actor', on[0], on[1] - 8, { side: a.kt.side, id: a.kt.id });
+    if (a.kt.side != null) scr.note('actor', on[0], on[1] - 8, { side: a.kt.side, id: a.kt.id, animal: a.kt.animal });
     list.add(on[2], () => { const sk = skOf(a); stood(scr, c, x, z, [a.h[0], -a.h[1]], B.unit, null, a.kt.look, { animal: a.kt.animal, pat: a.kt.pat, accent: a.kt.accent, build: B, up: a.up, sk, headSize: B.headSize, headTurn: sk.look * (B.left ? -1 : 1), nod: sk.nod }); });
   }
   if (sc.ball) list.ball([wx(sc.ball[0]), Math.max(0.4, sc.ball[2]), wz(sc.ball[1])], 0.42, (x, y, r) => hoopBall(scr, x, y, r), true); // (in the turn of the spot under it: a body in front of it hides it)
