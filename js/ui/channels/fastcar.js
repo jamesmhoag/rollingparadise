@@ -15,7 +15,7 @@ import { RNG } from '../../util.js';
 import { t } from '../../text.js';
 
 let FAR = 70; // nothing further than this is drawn (further from the blimp, high over the whole circuit: scene())
-const MAP = { x: 113, y: 120 - 5 - 28 - 28, w: 47, h: 28 }; // (the track map's box, its bottom on the running order's top: ORDER, BC-23)
+const MAP = { x: 113, y: SH - SAFE_Y - 28 - 28, w: 47, h: 28 }; // (the track map's box, its bottom on the running order's top: ORDER, BC-23)
 export const SHOW_MAP = false; // (the map from above: off for now, more of the picture shown instead; kept for later)
 const wp = (p, lat, y = 0) => { const a = TR.at(p, lat); return [a.x, y, -a.z]; }; // (the track's z runs the other way to the world's)
 const fwdOf = (h) => [Math.cos(h), 0, -Math.sin(h)], rightOf = (h) => [Math.sin(h), 0, Math.cos(h)];

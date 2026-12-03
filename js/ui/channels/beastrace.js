@@ -189,7 +189,7 @@ function bar(scr, left, right, line, sec, lineCol = W) {
 // runner (the leader a bigger, brighter one), so where the whole field is can be seen while the camera is on the front
 // of it. xs: the runners (as runnersAt gives them); lead: the leader.
 // (bottom left, see-through: no box, the picture shows round the oval; scaled up so the dots in a bunch stand apart)
-const MAP = { x: SAFE_X - 2, y: 120 - 5 - 8 - 15 - 48, w: 92, h: 46 }; // (over the bar: ORDER_Y, BC-23)
+const MAP = { x: SAFE_X - 2, y: SH - SAFE_Y - 8 - 15 - 48, w: 92, h: 46 }; // (over the bar: ORDER_Y, BC-23)
 function trackMap(scr, xs, lead) {
   const G = geo(), X = G.hw + G.far + 1, Z = G.far + 1, k = Math.min((MAP.w - 4) / (2 * X), (MAP.h - 4) / (2 * Z)), cx = MAP.x + MAP.w / 2, cy = MAP.y + MAP.h / 2;
   const pt = (a) => [Math.round(cx + a.x * k), Math.round(cy - a.z * k)];

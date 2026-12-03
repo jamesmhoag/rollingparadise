@@ -22,7 +22,7 @@ export const TV_W = 160, TV_H = 120; // the TV's picture, in pixels
 // the broadcast's safe area (docs/SPORTS-TV.md, BC-23): the tube's glass and its curve trim the edges of the picture, so a
 // bar's words, tags and numbers keep SAFE_X in from each side and SAFE_Y in from the top and the bottom (a bar's own
 // background can run on to the edge)
-export const SAFE_X = 6, SAFE_Y = 5;
+export const SAFE_X = 4, SAFE_Y = 3;
 const RGB = Object.values(PALETTE).map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
 
 // 3×5 glyphs: five rows of three bits, each row a digit 0–7

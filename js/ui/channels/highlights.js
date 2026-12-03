@@ -277,7 +277,7 @@ function opener(scr, k, sec, sport, what) {
   if (k > 0.35) { centred(scr, up(sport), 72, H); centred(scr, up(what), 82, E); }
 }
 // a two-line strip along the bottom of the desk shot (a first line too long for the strip runs on into the second)
-const LINE = 36; // (a strip's line: inside the safe area, BC-23)
+const LINE = 37; // (a strip's line: inside the safe area, BC-23)
 export function wrap(s, n = LINE) { const words = up(s).split(' '), out = ['']; for (const w of words) { const l = out.at(-1); if (l && (l + ' ' + w).length > n) out.push(w); else out[out.length - 1] = l ? `${l} ${w}` : w; } return out; }
 function strip(scr, a, b) {
   const [a1, a2] = wrap(a), lines = a2 ? [a1, a2] : [a1, b ? up(b) : ''];
