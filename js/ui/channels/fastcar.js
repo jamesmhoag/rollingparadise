@@ -66,7 +66,7 @@ function sync() {
     w = { ROAD: road, PIT_IN: TR.PIT.from - TR.PIT_ROAD, PIT_OUT: TR.PIT.to + TR.PIT_ROAD_OUT, STANDS: sc.stands, BOARDS: sc.boards, BRIDGE: sc.bridge, LOCKED: new Map() };
     WORLDS.set(TR.TRACK.id, w);
     ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, LOCKED } = w);
-    w.FIELD = fieldOf(); FIELD = w.FIELD; w.LAKE = lakeOf(); LAKE = w.LAKE; w.TRAM = tramLine(); TRAM = w.TRAM; w.TREES = trees(); w.MESAS = mesas(); w.BLOCKERS = blockers(); w.SHADE = shades();
+    w.FIELD = fieldOf(); FIELD = w.FIELD; w.LAKE = lakeOf(); LAKE = w.LAKE; w.TRAM = tramLine(); TRAM = w.TRAM; w.BLOCKERS = BLOCKERS = blockers(); w.TREES = trees(); w.MESAS = mesas(); w.SHADE = shades();
     const B = TR.BOUNDS, k = Math.min((MAP.w - 6) / (B.x1 - B.x0), (MAP.h - 6) / (B.z1 - B.z0)), ox = (MAP.w - 6 - (B.x1 - B.x0) * k) / 2, oy = (MAP.h - 6 - (B.z1 - B.z0) * k) / 2;
     w.MAP_PT = (x, z) => [Math.round(MAP.x + 3 + ox + (x - B.x0) * k), Math.round(MAP.y + MAP.h - 3 - oy - (z - B.z0) * k)];
   }
@@ -94,11 +94,36 @@ const dimCols = (cols) => { const o = {}; for (const k of Object.keys(cols)) o[k
 const segDist = (p, a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(p[0] - a[0] - dx * k, p[2] - a[2] - dz * k); };
 let CAM_VIEWS = [];
 const wrapH = (p, side) => TR.at(p).h + (side > 0 ? 0 : Math.PI); // (which way the road is from it)
+// Whether a thing may stand on a spot of ground: off the road and its wall (FIELD), clear of the pit lane, its roads and
+// the garages behind it, and of every stand, board, the bridge's legs and the starter's stand (BLOCKERS, with room
+// round them)
+function clearSpot(q) {
+  const g = fieldAt(q[0], q[2]); if (g.d < 1.1) return false;
+  if (g.d < 3.6 && TR.wrap(g.p - (PIT_IN - 1.5)) <= PIT_OUT - PIT_IN + 3) return false; // (the pit lane side, from the road in to the road out)
+  for (const b of BLOCKERS) { const dx = q[0] - b.o[0], dz = q[2] - b.o[2], u = dx * b.along[0] + dz * b.along[2], w = dx * b.across[0] + dz * b.across[2]; if (u > -0.5 && u < b.len + 0.5 && w > -0.5 && w < b.wid + 0.5) return false; }
+  return true;
+}
+// Neon's city: towers on the lots between its streets (the ground's grid, ground()), every lot whose ground is clear of
+// the road, the pits, the stands, the tram's line and the cameras' views; built up near the road and on out, lower
+// in the middle of the loop
+const LOT = 5, STREET = 1.6;
+function cityBlocks() {
+  const out = [], rng = new RNG(5150), f = FIELD, x0 = Math.floor(f.x0 / LOT), x1 = Math.ceil((f.x0 + f.nx * FIELD_CELL) / LOT), z0 = Math.floor(f.z0 / LOT), z1 = Math.ceil((f.z0 + f.nz * FIELD_CELL) / LOT);
+  for (let i = x0; i < x1; i++) for (let j = z0; j < z1; j++) {
+    const a = i * LOT + STREET + 0.2, b = j * LOT + STREET + 0.2, size = LOT - STREET - 0.4, mid = [a + size / 2, 0, b + size / 2], g = fieldAt(mid[0], mid[2]);
+    if (g.d > 28 || rng.chance(0.12)) continue;
+    const corners = [[a, 0, b], [a + size, 0, b], [a, 0, b + size], [a + size, 0, b + size], mid, [a + size / 2, 0, b], [a, 0, b + size / 2], [a + size, 0, b + size / 2], [a + size / 2, 0, b + size]];
+    if (!corners.every(clearSpot) || (TRAM && corners.some((q) => TRAM.near(q))) || corners.some((q) => CAM_VIEWS.some(([u, v]) => segDist(q, u, v) < 0.8))) continue;
+    out.push({ pt: [a + size / 2, 0, b], size, r: 0, h: 0, seed: g.inside ? rng.next() * 0.5 : 0.2 + rng.next() * 0.8, tall: 0 });
+  }
+  return out;
+}
 function trees() {
   const out = [], rng = new RNG(4711);
   // (every camera's lines of sight to its stretch, and the pan cameras' to theirs)
   CAM_VIEWS = TR.CAMERAS.flatMap((cm) => { const [cp, lat] = TR.camSpot(cm), at = wp(cp, lat), [a, b] = cm.cover, len = TR.wrap(b - a) || TR.LAP, got = [[at, at]]; for (let k = 0; k <= len; k += 1.5) got.push([at, wp(a + k, 0)]); return got; });
   const th = THEME(), every = th.treeStep || 1.7, skip = th.treeSkip ?? 0.45, reach = th.treeReach || 6, tall = th.treeTall || 1;
+  if (th.plant === 'block') return cityBlocks();
   for (let p = 0; p < TR.LAP; p += every) for (const side of [-1, 1]) {
     if (rng.chance(skip) || inStand(p, side) || (side === PIT_SIDE && inPit(p))) continue;
     const [r, l] = TR.edges(p), off = (side > 0 ? r : l) + side * (3 + rng.next() * reach), pt = wp(p, off);
@@ -106,7 +131,7 @@ function trees() {
     // block is big, and stands out from its spot away from the road)
     const tr0 = { pt, r: 0.35 + rng.next() * 0.35, tall: (0.6 + rng.next() * 0.6) * tall, h: wrapH(p, side), seed: rng.next() };
     if (th.treeOn && !th.treeOn(fieldAt(pt[0], pt[2]))) continue; // (only where the track's ground grows them: no palms in the sea)
-    if (footprint(tr0).some((q) => ROAD.some((rd) => { const c0 = wp(rd.p, 0); return Math.hypot(c0[0] - q[0], c0[2] - q[2]) < Math.max(Math.abs(rd.r), Math.abs(rd.l)) + 0.9; }))) continue;
+    if (!footprint(tr0).every(clearSpot)) continue;
     if (footprint(tr0).some((q) => CAM_VIEWS.some(([a, b]) => segDist(q, a, b) < 1.1))) continue; // (none between a camera and its stretch of track)
     if (LAKE && Math.hypot(pt[0] - LAKE[0], pt[2] - LAKE[1]) < LAKE[2] + 1) continue; // (nor in the lake)
     if (TRAM && footprint(tr0).some((q) => TRAM.near(q))) continue; // (nor across the tram's line)
@@ -150,6 +175,7 @@ function mesas() {
     if (g.d < 14 + w || g.inside) continue;
     if (out.some((m) => Math.hypot(m.pt[0] - x, m.pt[2] - z) < m.w + w + 2)) continue;
     if (CAM_VIEWS.some(([a, b]) => segDist([x, 0, z], a, b) < w + 1)) continue;
+    if (![[x - w / 2, 0, z - w / 2], [x + w / 2, 0, z + w / 2], [x - w / 2, 0, z + w / 2], [x + w / 2, 0, z - w / 2]].every(clearSpot)) continue;
     out.push({ pt: [x, 0, z], w, d: 2 + rng.next() * 3, hgt: 2.5 + rng.next() * 3.5, h: rng.next() * Math.PI });
   }
   return out;
@@ -207,7 +233,7 @@ export function courseView(scr, id, view, sec, day = 0) {
 export const landmarks = (id) => { TR.useTrack(id); sync(); return { lake: LAKE, sunA: THEMES[id]?.sunA ?? SUN_A, tramP: TRAM ? tramP : null, tramOut: TRAM_OUT }; };
 // the ground a thing beside the road stands on: its corners (a city block: the box drawPlant() draws), or round a tree
 function footprint(tr) {
-  if (THEME().plant === 'block') { const f = [Math.cos(tr.h), 0, -Math.sin(tr.h)], r2 = [Math.sin(tr.h), 0, Math.cos(tr.h)], w = 1.4 + tr.r; return [[-0.5, 0], [0.5, 0], [-0.5, 1], [0.5, 1], [0, 0.5]].map(([a, b2]) => [tr.pt[0] + f[0] * a * w + r2[0] * b2 * w, 0, tr.pt[2] + f[2] * a * w + r2[2] * b2 * w]); }
+  if (THEME().plant === 'block') { const f = [Math.cos(tr.h), 0, -Math.sin(tr.h)], r2 = [Math.sin(tr.h), 0, Math.cos(tr.h)], w = tr.size ?? 1.4 + tr.r; return [[-0.5, 0], [0.5, 0], [-0.5, 1], [0.5, 1], [0, 0.5]].map(([a, b2]) => [tr.pt[0] + f[0] * a * w + r2[0] * b2 * w, 0, tr.pt[2] + f[2] * a * w + r2[2] * b2 * w]); }
   return [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b2]) => [tr.pt[0] + a * tr.r, 0, tr.pt[2] + b2 * tr.r]);
 }
 // The solid things a camera can be blocked by, as boxes (o: a corner, along and across: unit directions, len and wid:
@@ -591,7 +617,7 @@ function growth(pp, scr, c) {
 // One of the things beside the road, by the track's look
 function drawPlant(scr, c, kind, tr, z) {
   if (kind === 'block') { // (a city block: a tower, lit window by window, a sign along its top now and then; the side turned from the sun darker, its windows dimmer)
-    const f = [Math.cos(tr.h), 0, -Math.sin(tr.h)], r2 = [Math.sin(tr.h), 0, Math.cos(tr.h)], hgt = 1.6 + tr.seed * 3.2, w = 1.4 + tr.r;
+    const f = [Math.cos(tr.h), 0, -Math.sin(tr.h)], r2 = [Math.sin(tr.h), 0, Math.cos(tr.h)], hgt = 1.6 + tr.seed * 3.2, w = tr.size ?? 1.4 + tr.r;
     const o = [tr.pt[0] - f[0] * w / 2, 0, tr.pt[2] - f[2] * w / 2], lit = (x, y) => ((x % 3 === 1 && y % 3 === 1) ? ((x * 7 + y * 3) % 5 ? W : H) : S), dim = (x, y) => ((x % 3 === 1 && y % 3 === 1) ? ((x * 7 + y * 3) % 5 ? H : E) : K);
     box(scr, c, o, f, r2, w, w, 0, hgt, { top: M, side: lit, end: lit, dark: dim });
     if (tr.seed > 0.6) { const a = onScreen(c, [tr.pt[0], hgt + 0.25, tr.pt[2]]); if (a) { const ww = Math.max(2, Math.round((c.F * w * 0.8) / a[2])), hh = Math.max(1, Math.round((c.F * 0.2) / a[2])); scr.rect(Math.round(a[0] - ww / 2), Math.round(a[1] - hh), ww, hh, (Math.floor(tr.seed * 99) % 2) ? W : H); if (hh > 1) scr.rect(Math.round(a[0] - ww / 2), Math.round(a[1] - 1), ww, 1, E); } }
