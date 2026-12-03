@@ -300,11 +300,12 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'low') return o.role === 'qb' ? GP.under : GP.stance3;
   // (GA-5 worn down late in the game: between the snaps more and more of them stood with their hands on their hips)
   if (key === 'set') return o.pre && o.role !== 'qb' ? GP.stance2 : o.tired && hash(n * 31 + 7) < o.tired * 0.6 ? GP.hips : verbPose('stand', sec, n);
-  if (key === 'throw') { const u = o.u ?? 0.5; return u < 0.45 ? mix(GP.stance2, GP.cock, Math.min(1, u / 0.2)) : u < 0.7 ? mix(GP.cock, GP.release, (u - 0.45) / 0.25) : mix(GP.release, GP.follow, Math.min(1, (u - 0.7) / 0.2)); }
+  if (key === 'throw') { const u = o.u ?? 0.5, cock = mix(GP.passSet, GP.cock, 0.45 + 0.55 * (o.far ?? 0.6)); return u < 0.45 ? mix(GP.stance2, cock, Math.min(1, u / 0.2)) : u < 0.7 ? mix(cock, GP.release, (u - 0.45) / 0.25) : mix(GP.release, GP.follow, Math.min(1, (u - 0.7) / 0.2)); }
   if (key === 'kick') return o.punt ? GP.punt : F.strike;
   if (key === 'catch' && o.target) { const h = clamp(-o.target[1] / 22, 0, 1); return reach(byHeight(GP.stance2, F.stand, F.leap, h), 'both', o.target, { lean: 4 }); }
   if (key === 'catch' || key === 'jump') return F.leap;
-  if (key === 'dive') return (o.u ?? 1) < 0.45 ? mix(GP.drive, GP.wrap, (o.u ?? 0) / 0.45) : mix(GP.wrap, F.dive, Math.min(1, ((o.u ?? 1) - 0.45) / 0.4));
+  // (GA-3 a tackle his own way: wrapped up and driven down, a shoulder through him upright, or a dive at the legs)
+  if (key === 'dive') { const u = o.u ?? 1, w = o.tk ?? 0, hit = w === 1 ? GP.drive : GP.wrap; if (w === 2) return mix(GP.drive, F.dive, Math.min(1, u / 0.5)); return u < 0.45 ? mix(GP.drive, hit, u / 0.45) : mix(hit, w === 1 ? GP.wrap : F.dive, Math.min(1, (u - 0.45) / 0.4)); }
   if (key === 'down') return F.sprawl;
   if (key === 'sprawl') return F.sprawl;
   if (key === 'lunge') return GP.wrap;
@@ -480,8 +481,10 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     const pass = e.act === 'snap' && !!e.states?.[0]?.includes('t'), runner = e.runner ?? e.car;
     s.list.forEach((a, n) => { if (n >= A.length) return;
       const off = a.team === e.off, role = e.act !== 'snap' ? 'back' : (n >= 6 && n <= 10) || (n >= 11 && n <= 14) || n === 5 ? 'line' : n === 0 ? 'qb' : 'back';
-      const po = { role, off, pass, pre: tt <= 0, tired: clamp(((e.q ?? 1) - 1) / 3, 0, 1) * (b.settle || tt > (e.rt ?? 3) ? 1 : 0), punt: e.act === 'punt', hold: e.act === 'fg' && n === 1, u: s.us?.[n] };
-      if (a.key === 'throw' && e.states?.[n]) { const st = e.states[n], at = clamp(Math.floor(tt / 0.1), 0, st.length - 1); let r0 = at, r1 = at; while (r0 > 0 && st[r0 - 1] === 't') r0--; while (r1 < st.length - 1 && st[r1 + 1] === 't') r1++; po.u = clamp((tt / 0.1 - r0) / (r1 - r0 + 1), 0, 1); }
+      const po = { tk: Math.floor(hash((e.t * 10 | 0) * 7 + n * 131 + 3) * 3), role, off, pass, pre: tt <= 0, tired: clamp(((e.q ?? 1) - 1) / 3, 0, 1) * (b.settle || tt > (e.rt ?? 3) ? 1 : 0), punt: e.act === 'punt', hold: e.act === 'fg' && n === 1, u: s.us?.[n] };
+      if (a.key === 'throw' && e.states?.[n]) { const st = e.states[n], at = clamp(Math.floor(tt / 0.1), 0, st.length - 1); let r0 = at, r1 = at; while (r0 > 0 && st[r0 - 1] === 't') r0--; while (r1 < st.length - 1 && st[r1 + 1] === 't') r1++; po.u = clamp((tt / 0.1 - r0) / (r1 - r0 + 1), 0, 1);
+        // (GA-4 a throw by how far it goes: a flick for a short one, the whole arm back for a long one)
+        const land = playAt(e, (r1 + 1) * 0.1 + 1.2, e.q).ball; po.far = clamp((Math.hypot(land[0] - a.at[0], land[1] - a.at[1]) - 6) / 30, 0, 1); }
       if (s.car != null && a.i === s.car && a.team === (s.carTeam ?? s.team)) { po.ball = true; po.stiff = (e.moves || []).some((m) => m.m === 'pow' && m.of === runner && Math.abs(tt - m.tt) < 0.35); }
       if (a.key === 'up' && e.td && a.i === runner && off) po.way = Math.floor(hash(Math.round(e.t * 10) + e.q * 97) * 4);
       A[n].po = po; });
