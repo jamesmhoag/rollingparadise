@@ -279,4 +279,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   liner at the chest, a slice at the shoulder, a fly or a pop overhead, the hands where the ball comes down), Globall's
   strike (the run-in's strides timed so the plant foot comes down as the plant begins), Globall's save close-up (the
   keeper's gloves reach the ball's own point, high or low, at the post or in the corner, the body stretching in when
-  the ball is beyond the arms; a caught ball held where the gloves are drawn).
+  the ball is beyond the arms; a caught ball held where the gloves are drawn), Globall's headers (met at the height
+  the cross comes in at: a little spring for one just over the head, a full leap taken off further out and held longer
+  for one hung up high, higher again in traffic, the two beside them going up to match).

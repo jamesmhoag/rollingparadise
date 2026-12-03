@@ -1133,8 +1133,11 @@ function strike(scr, b, s, sec, sd) {
   // stride and a half out, sunk into it first; a diving one goes out of the sprint further out still, flat and reaching,
   // down on the chest and up a knee at a time; a strike's leg is drawn back as the ball comes; landings carry through)
   const out = (px2) => (t) => (hit - t) * 56 <= px2, vary = (b.who ?? 9) * 13 + Math.round(b.t * 10), low = (b.up ?? 0.5) > 0.72; // (low: struck low and hard, see the ball's rise below)
+  // (FT-2 a header met at the height the cross comes in at: from just over the head, a little spring off the grass, to
+  // one hung up high, a full leap taken off further out and held a beat longer; in traffic they go up higher still)
+  const hh = clamp(hash(vary * 7 + 3) + (how === 'traffic' ? 0.25 : 0), 0, 1), spring = 7 + 17 * hh;
   const tracks = {
-    header: [{ pose: RUNIN }, { pose: 'leap', when: out(17), blend: 0.14, windup: { secs: 0.18, kind: 'crouch' }, plant: true }, { pose: 'land', at: hit + 0.38, blend: 0.14, settle: 0.14 }, { pose: 'stand', after: 0.35, blend: 0.3, vary }],
+    header: [{ pose: RUNIN }, { pose: 'leap', when: out(12 + 9 * hh), blend: 0.14, windup: { secs: 0.18, kind: 'crouch' }, plant: true }, { pose: 'land', at: hit + 0.38, blend: 0.14, settle: 0.14 }, { pose: 'stand', after: 0.35, blend: 0.3, vary }],
     dive: [{ pose: RUNIN }, { pose: DIVE.launch, when: out(24), blend: 0.08, windup: { secs: 0.1, kind: 'dip' }, plant: true }, { pose: 'diveHead', after: 0.14, blend: 0.1 }, { pose: DIVE.chest, at: hit + 0.38, blend: 0.14 }, { pose: 'upKnee', after: 0.5, blend: 0.3 }, { pose: 'crouchUp', after: 0.32, blend: 0.25 }],
     volley: [{ pose: RUNIN }, { pose: 'leap', when: out(16), blend: 0.12, windup: { secs: 0.16, kind: 'crouch' }, plant: true }, { pose: 'volley', at: hit, blend: 0.08, windup: { secs: 0.1, kind: 'drawBack' } }, { pose: 'land', at: hit + 0.45, blend: 0.14, settle: 0.12 }],
     // (the swing as the reference has it: drawn back, the knee driven through with the shin trailing, the shin snapped
@@ -1149,9 +1152,9 @@ function strike(scr, b, s, sec, sd) {
     : how === 'bicycle' ? [[0, 'ready2'], [hit - 0.3, 'crouchUp'], [hit - 0.12, 'leap'], [hit - 0.02, 'bicycle'], [hit + 0.3, 'bicycle'], [hit + 0.55, 'sprawl']]
     : how === 'tap' ? [[0, RUNIN], [hit - 0.14, 'step1'], [hit + 0.3, 'step1'], [hit + 0.45, RUNIN]] : [[0, RUNIN], [hit - 0.3, 'step2'], [hit - 0.14, 'backswing'], [hit - 0.06, 'kneeDrive'], [hit, 'contact'], [hit + 0.12, 'through'], [hit + 0.4, low ? 'followLow' : 'follow']];
   const hop = (h, w = 0.7, from = 0.3) => Math.round(Math.sin(clamp((s - (hit - from)) / w, 0, 1) * Math.PI) * h);
-  const air = how === 'header' || how === 'traffic' ? hop(18) : how === 'dive' ? hop(7, 0.55, 0.2) : how === 'volley' ? hop(14) : how === 'bicycle' ? hop(20, 0.75) : 0;
+  const air = how === 'header' || how === 'traffic' ? hop(spring, 0.55 + 0.25 * hh, 0.22 + 0.12 * hh) : how === 'dive' ? hop(7, 0.55, 0.2) : how === 'volley' ? hop(14) : how === 'bicycle' ? hop(20, 0.75) : 0;
   // headers in traffic: two of the other side up with them, one each side, a beat behind
-  if (how === 'traffic') for (const [dx, lag] of [[-17, 0.06], [18, 0.12]]) { const dk = kitOf(sd, 1 - b.team, dx < 0 ? 3 : 4); drawAt(scr, [[0, RUN], [hit - 0.36 + lag, 'crouchUp'], [hit - 0.16 + lag, 'leap'], [hit + 0.3, 'leap'], [hit + 0.45, 'land']], s, px + dx, dx < 0 ? 1 : -1, dk, sec, { lift: Math.round(hop(15) * 0.9), as: 'run' }); }
+  if (how === 'traffic') for (const [dx, lag] of [[-17, 0.06], [18, 0.12]]) { const dk = kitOf(sd, 1 - b.team, dx < 0 ? 3 : 4); drawAt(scr, [[0, RUN], [hit - 0.36 + lag, 'crouchUp'], [hit - 0.16 + lag, 'leap'], [hit + 0.3, 'leap'], [hit + 0.45, 'land']], s, px + dx, dx < 0 ? 1 : -1, dk, sec, { lift: Math.round(hop(spring * 0.85, 0.6, 0.3 - lag) * 0.9), as: 'run' }); }
   // where it is met: the head, or the boot
   const xAt = (t) => 34 + Math.min(t, hit + 0.15) * 56 - pan; // (where they are at t, on this frame's picture)
   const j = drawAt(scr, keys, s, px, back, me, sec, { lift: air, as: how === 'dive' ? 'flat' : 'run', draw: false, xAt });
