@@ -396,3 +396,6 @@ Then more frames, the first of the reference pass's remainder, and the fit begun
   Kickball (0.32 → 0.34, 0.50 → 0.50, 0.67 → 0.67) and DribbleHoops (0.33, 0.49, 0.66) still land as priced; Globall had
   drifted (0.35, 0.50, 0.64: favourites winning a little less than they should), and its calibration was rerun at 3000
   games a point, now 0.34, 0.49, 0.67.
+- **Corners with variety** (VG-4), Globall's corner close-up: each corner taken one of three ways (an arm raised to the
+  box, then the long run; a short quick run from close; a pause stood over it, then a wide angled run in), and swung in
+  toward the goal or out away from it. The wall's jump at a free kick was already there.

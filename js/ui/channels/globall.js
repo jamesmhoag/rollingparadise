@@ -1707,12 +1707,15 @@ function cornerView(scr, b, k, sec, sd) {
   // the flag
   const fx = X(10); scr.rect(fx, 74, 2, 45, W); scr.rect(fx + 2, 74, 1, 45, K); for (let i = 0; i < 8; i++) { const fw = 10 - i + Math.round(wave(sec, 7, i * 0.5) * 1.5); scr.rect(flip > 0 ? fx + 3 : fx - fw, 75 + i, fw, 1, i % 2 ? E : W); }
   // the taker from behind: the run-up, the strike, the follow-through; the ball on the arc, then away into the box
-  const run = Math.min(1, s / hit), kx = X(34 + run * 26), kicked = s > hit - 0.05;
-  const pose = s > hit + 0.3 ? F.follow : s > hit + 0.08 ? F.through : kicked ? F.contact : s > hit - 0.2 ? mix(F.step2, F.backswing, clamp((s - (hit - 0.2)) / 0.12, 0, 1)) : F[RUN(s)];
+  // (VG-4 each corner its own way: 0 an arm raised to the box, then the long run; 1 a short, quick run from close; 2 a
+  // pause stood over it, then a wide angled run in. And swung in toward goal or out away from it)
+  const way = Math.floor(hash(Math.round(b.t * 10) * 7 + (b.who ?? 0) * 13) * 3), start = way === 1 ? hit * 0.55 : way === 0 ? hit * 0.38 : hit * 0.25, len = way === 1 ? 13 : way === 2 ? 30 : 26;
+  const run = clamp((s - start) / Math.max(0.2, hit - start), 0, 1), kx = X(60 - len + run * len - (way === 2 ? (1 - run) * 8 : 0)), kicked = s > hit - 0.05, still = s < start;
+  const pose = s > hit + 0.3 ? F.follow : s > hit + 0.08 ? F.through : kicked ? F.contact : s > hit - 0.2 ? mix(F.step2, F.backswing, clamp((s - (hit - 0.2)) / 0.12, 0, 1)) : still ? (way === 0 && s > start * 0.25 ? F.wide2 : F.stand) : F[RUN(s)];
   const bx = X(66), by = 114, f = clamp((s - hit) / Math.max(0.2, D - hit), 0, 1);
   if (!kicked) { scr.toneEllipse(bx + 1, by + 3, 3, 1, 1); ball(scr, bx, by, 2); }
   big(scr, 'stand', kx, 119, flip, 2.3, lookOf(sd, kt, b.who), playerOf(sd, kt, b.who).animal, sec, { view: 'back', pose, pat: b.who ? sd.pat[kt] : null, accent: sd.accent[kt] });
-  if (kicked) { const tx = X(104), ty = 50, px = bx + (tx - bx) * f, py = by + (ty - by) * f - Math.sin(Math.PI * f) * 34; burst(scr, bx, by - 2, (s - hit) / 0.3); for (let i = 1; i < 5 && f > 0.05; i++) { const q = Math.max(0, f - i * 0.03); scr.set(Math.round(bx + (tx - bx) * q), Math.round(by + (ty - by) * q - Math.sin(Math.PI * q) * 34), i % 2 ? W : H); } ball(scr, Math.round(px), Math.round(py), Math.max(1, Math.round(2 - f * 1.5))); }
+  if (kicked) { const tx = X(104), ty = 50, px = bx + (tx - bx) * f + Math.sin(Math.PI * f) * (hash(Math.round(b.t * 10) + 3) < 0.5 ? 10 : -10) * flip, py = by + (ty - by) * f - Math.sin(Math.PI * f) * 34; burst(scr, bx, by - 2, (s - hit) / 0.3); for (let i = 1; i < 5 && f > 0.05; i++) { const q = Math.max(0, f - i * 0.03); scr.set(Math.round(bx + (tx - bx) * q), Math.round(by + (ty - by) * q - Math.sin(Math.PI * q) * 34), i % 2 ? W : H); } ball(scr, Math.round(px), Math.round(py), Math.max(1, Math.round(2 - f * 1.5))); }
 }
 // when each beat's call was made (the line under the bar shows for a few seconds after)
 export const callTimes = (bc) => { let callT = 0; return bc.beats.map((b, i) => { if (i === 0 || b.call !== bc.beats[i - 1].call) callT = b.t; return callT; }); };
