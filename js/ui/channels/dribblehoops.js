@@ -19,6 +19,7 @@ import { sides, card, callTimes, preCard, callLine, deskNames } from './globall.
 import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid, callText, studioMatch, deskOver } from './teamgame.js';
 import { camera, onScreen, poly, line3 } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
+import { followTrack, liveliness } from '../follow.js';
 import { clamp } from '../../util.js';
 import { t } from '../../text.js';
 
@@ -498,7 +499,12 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
   const ballAt = (sec) => { const f = frame(bc, sec), b = f.b; if (!b.p0 || b.scene !== 'court') return null; return scene(b, f.k, sec, sd, cast, { only: true }).ball; };
   // where the centre-court camera looks: it trails the ball loosely (where the ball has been over the last second and a
   // bit, averaged) and has give either side: the ball can be GIVE feet off the middle of the picture before it is pulled along
-  const GIVE = 9, focus = (sec) => { let n = 0, x = 0; for (const d of [-1.2, -0.9, -0.6, -0.35, -0.15, 0, 0.15]) { const p = ballAt(sec + d); if (p) { x += p[0]; n++; } } const now = ballAt(sec), slow = n ? x / n : CX; return wx(now ? clamp(slow, now[0] - GIVE, now[0] + GIVE) : slow); };
+  // (CC-1, CC-2 the court camera holds: a dead zone round the ball and eased moves, worked out once (ui/follow.js); still
+  // while the ball is worked round the arc, moving once and smoothly when it goes the length of the floor)
+  let track = null;
+  const playX = (sec) => { const p = ballAt(sec); return Array.isArray(p) ? p[0] : null; };
+  const courtAim = (sec) => (track || (track = followTrack(playX, 0, bc.total ?? B.at(-1).t + B.at(-1).dur, { dead: 11, vmax: 34, acc: 40, jump: 12, lo: 14, hi: DH.LEN - 14 })))(sec);
+  const focus = (sec) => wx(courtAim(sec));
   const endOf = (b, e) => (e && e.off >= 0 ? (DH.hoopOf(e.act === 'ft' ? e.team : e.off, b.q)[0] > CX ? 1 : -1) : 1);
   // one beat of the court from a camera
   const shoot = (scr, b, k, sec, name, o = {}) => {
@@ -612,7 +618,7 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
       bar(scr, f, sd, sec, replay, calls[f.i]);
   };
   const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0);
-  return { total: bc.total, finale: bc.finale, draw: (scr, sec) => { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') commercial(scr, f.b, f.k, sec); else view(scr, f, sec); } };
+  return { total: bc.total, finale: bc.finale, courtAim, playX, draw: (scr, sec) => { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') commercial(scr, f.b, f.k, sec); else view(scr, f, sec); } };
 }
 
 // ---------- before a bet: the studio show ----------

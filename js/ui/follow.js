@@ -8,16 +8,17 @@
 //     holds there, and when play comes back after a gap it starts on it (a cut may jump; a camera never sweeps across);
 //   o.dead: half the dead zone (CC-1): inside it the camera does not move;
 //   o.vmax, o.acc: the most it moves a second, and how quickly it gets up to speed and down again (CC-2);
-//   o.lo, o.hi: where it can aim; o.step: the step it is worked out at (seconds); o.gap: a gap in play this long is a cut.
+//   o.lo, o.hi: where it can aim; o.step: the step it is worked out at (seconds); o.gap: a gap in play this long is a cut;
+//   o.jump: play jumping further than this in one step is a cut too (the next beat starts somewhere else).
 export function followTrack(targetAt, t0, t1, o = {}) {
-  const step = o.step ?? 0.1, dead = o.dead ?? 8, vmax = o.vmax ?? 22, acc = o.acc ?? 28, lo = o.lo ?? -Infinity, hi = o.hi ?? Infinity, gap = o.gap ?? 0.25;
+  const step = o.step ?? 0.1, jump = o.jump ?? Infinity, dead = o.dead ?? 8, vmax = o.vmax ?? 22, acc = o.acc ?? 28, lo = o.lo ?? -Infinity, hi = o.hi ?? Infinity, gap = o.gap ?? 0.25;
   const n = Math.max(2, Math.ceil((t1 - t0) / step) + 1), X = new Float64Array(n);
-  let c = null, v = 0, missing = Infinity;
+  let c = null, v = 0, missing = Infinity, last = null;
   for (let i = 0; i < n; i++) {
     const tx = targetAt(t0 + i * step);
-    if (tx == null || !Number.isFinite(tx)) { missing += step; v = 0; X[i] = c ?? 0; continue; }
-    if (c == null || missing >= gap) { c = Math.max(lo, Math.min(hi, tx)); v = 0; } // (back from a cut: start on the play)
-    missing = 0;
+    if (tx == null || !Number.isFinite(tx)) { missing += step; v = 0; last = null; X[i] = c ?? 0; continue; }
+    if (c == null || missing >= gap || (last != null && Math.abs(tx - last) > jump)) { c = Math.max(lo, Math.min(hi, tx)); v = 0; } // (back from a cut, or a cut to elsewhere: start on the play)
+    missing = 0; last = tx;
     // the spot to be at: only as far as keeps the play inside the dead zone; then ease toward it, slowing to stop on it
     const off = tx - c, want = Math.abs(off) <= dead ? 0 : off - Math.sign(off) * dead;
     const goal = Math.abs(want) < 1e-6 ? 0 : Math.sign(want) * Math.min(vmax, Math.sqrt(2 * acc * Math.abs(want)));
