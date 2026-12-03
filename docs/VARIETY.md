@@ -215,3 +215,31 @@ First, the shared variety and Prize Packing (on main; `tests/variety.mjs` in `np
   card, empty seats in blocks, the faces sat in it, a reaction reaching the far seats after the near ones, flashes from
   the stands on the big moments, the house lights up for the result (VP-6, ST-1, ST-4, ST-5).
 - Results: Prize Packing's outcomes are untouched (all of it is in the drawing).
+
+Then the ball (Stage B), in the sims as much as the drawing:
+
+- **`js/sport/ball.js`** (BP-1 – BP-3): one ball for every sport. Flight under gravity, drag and spin (topspin dips,
+  backspin floats); off a surface it keeps a share of its pace up and loses some along, its spin trading with its pace;
+  each hop lower and shorter, then a roll to a stop by the surface (dirt, grass, worn grass, hardwood, rim, glass, mat);
+  how it is bouncing at any moment and how hard that makes it to take cleanly (a roller, a short hop, an in-between
+  hop, a long hop, by its pace). Deterministic, shared by the sim and the drawing.
+- **Kickball** (BP-4, VK-2): grounders, bunts and dribblers are kicked with an angle and spin and hop and roll by the
+  ball, fielded on whatever hop they are on, the bobbles by that hop and pace (tuner `hopBobble`); a fly that drops
+  bounces on from where it lands, over the fence on the hop if it gets there high enough (tuner `wallH`, in place of the
+  old chance `hopOver`). The ball on screen follows the same path. Report, 400 matches: runs 8.76 → 9.09 a match,
+  singles 25.20 → 22.64, doubles 2.44 → 4.15, bounced over 0.07 → 0.09, errors 2.00 → 2.01, the visitors win 46.8% →
+  48.5%.
+- **DribbleHoops** (BP-4, VD-3): a miss comes off the iron from the shot itself: off the front it pops up and comes back
+  short toward the shooter; off the back it goes long and, as often as not, to the weak side; the longer the shot, the
+  longer the rebound. Report, 200 matches: offensive rebounds 34.1 → 30.8 a match (the defence takes 64% → 67%), points a
+  side 112.6 → 113.2, layups 28.7 → 37.0 (more put-backs at the rim), close shots 52.8 → 44.1, home wins 52% → 50%,
+  overtime 7% → 4%.
+- **Globall** (BP-4, VG-3): a save is held or parried by how hard the shot arrives and whether it bounced up in front of
+  the goalkeeper; some parries spill loose in front of goal (tuner `spill`) rather than out for a corner; some misses
+  are off the post or the bar, in off the inside (`postIn`), back out into play (`postBack`) or away (`woodwork`). Report,
+  400 matches: goals 2.50 → 2.90 a match in normal time (2.83 → 3.27 with extra time), saves held 45% → 29%, spilled
+  loose 1.83 a match, off the woodwork 2.09 (0.41 in, 0.96 back into play), corners 5.38 → 4.68, settled in normal time
+  72.5% → 76.8%, on penalties 10.3% → 7.8%. Every booking's replay is now placed first, at its own restart.
+- Not yet drawn: the woodwork and the spill on Globall's picture (they show as a miss and a save), the rim's carom on
+  DribbleHoops' (the ball still comes off the front of the rim, wherever the sim sent it), nets and props that respond
+  (BP-6, BP-7), the ball seen spinning (BP-5), and the fit stage (FT).
