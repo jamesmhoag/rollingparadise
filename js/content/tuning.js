@@ -748,7 +748,6 @@ export const TUNING = {
     fitS: 0.4, // … the safeties come down
     fitCB: 0.4, // … the corners leave their men
     comboOff: 0.5, // GM-5 a double team's second blocker comes off it to the second level after (seconds)
-    missYds: 3, // GM-14 a throw off target comes down this far from him (yards, more the deeper it goes)
     adjustReach: 3.5, // GM-14 … he can get to one this near (yards), by beating the throw
     closeReach: 4.5, // GM-14 a defender this near the catch can try to close on it (yards)
     closeGain: 2.5, // GM-14 … his won ground, times this, against the gap to the ball
@@ -772,18 +771,10 @@ export const TUNING = {
     holdOn: 2.2, // GM-13 after his reads, seconds a quarterback hangs on before he throws it away
     qbRun: 0.25, // … he runs when there is room
     scrambleBack: 3, // … receivers come back toward him (yards)
-    acc: 0.9, // a throw is on target
-    accSkill: 0.6, // … more for the better passer
-    accFall: 0.02, // … less each yard past 12
-    hurry: 0.25, // … less hurried
     tip: 0.02, // GM-13 a rusher in front of the passer, in his block, tips the throw
-    tipPick: 0.18, // … and it comes down to him
     breakOn: 0.25, // GM-14 seconds before the cover breaks on a ball in the air
     breakRange: 16, // … from as far as (yards)
     ballReach: 1.6, // … a defender this near where it comes down plays the ball (yards)
-    pickAt: 0.2, // … a won play on the ball is a pick (undercut or high-pointed)
-    catchOn: 0.85, // a throw on target with no one on the ball is caught
-    handsSkill: 0.4, // … more for better hands
     sackStrip: 0.15, // GM-11 a sack with a swipe knocks the ball out
     strip: 0.12, // … a tackle with a strip
     hitFumble: 0.03, // … a big hit
@@ -833,7 +824,6 @@ export const TUNING = {
     easeYds: 6, // … easing to it over this many yards from where he is going
     gravity: 10.7, // GM-27 yards a second each second: how high a pass goes for its time in the air, how a loose ball falls and bounces
     rollDrag: 2.2, // GM-27 how quickly a loose ball on the grass skids and rolls to a stop (each second)
-    catchTackle: 0.5, // GM-25 a catch made with the cover on him (held at the catch point): hit as it comes in, this often
     carryYds: 12, // GM-24 an underneath zone man carries a vertical this far past his area's depth, up to the deep help
     cushion: 4, // GM-24 yards a deep defender keeps over the deepest receiver in his half
     help: 0.6, // GM-22 the deep safety shades over the offence's best receiver
