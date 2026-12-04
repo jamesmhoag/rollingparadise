@@ -116,8 +116,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // runs (staying in bounds), chasing, the sideline and deep
   const offCall = (S = situ()) => {
     const tm = TM[off], run = { in: 1.1 * (S.protect ? 1.4 : 1), out: 0.75 * (S.protect ? 0.6 : S.chase ? 1.3 : 1) };
-    const deep = { goal: 0.1, own: 1.3, mid: 0.55, theirs: 0.7, red: 0.15 }[S.zone] * (S.chase ? 1.5 + S.late : 1) * (S.protect ? 0.3 : 1) * (down >= 3 && togo >= 15 ? 1.4 : 1);
-    const pass = { quick: S.zone === 'mid' || S.zone === 'red' ? 1.3 : 1, deep, screen: 0.25 + (down >= 3 && togo >= 7 ? 0.3 : 0), pa: Math.max(0.05, 1 - S.pp) * (S.zone === 'goal' ? 0.2 : 0.9) };
+    const deep = { goal: 0.08, own: 0.75, mid: 0.35, theirs: 0.45, red: 0.1 }[S.zone] * (S.chase ? 1.5 + S.late : 1) * (S.protect ? 0.3 : 1) * (down >= 3 && togo >= 15 ? 1.4 : 1);
+    const pass = { quick: S.zone === 'mid' || S.zone === 'red' ? 1.6 : 1.3, deep, screen: 0.25 + (down >= 3 && togo >= 7 ? 0.3 : 0), pa: Math.max(0.05, 1 - S.pp) * (S.zone === 'goal' ? 0.2 : 0.9) };
     const rs = run.in + run.out, ps = pass.quick + pass.deep + pass.screen + pass.pa; void tm;
     return rng.weighted(PLAYS, (p) => (run[p] != null ? (1 - S.pp) * run[p] / rs : S.pp * pass[p] / ps) * (T[`w_${p}`] ?? 1));
   };
@@ -141,7 +141,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // (the clock as each side wants it, GK-6: the side chasing gets out of bounds, the side protecting stays in; their
     // defences the other way round)
     const clock = S?.chase ? 'out' : S?.protect ? 'in' : null, dclock = S?.protect ? 'stop' : S?.chase ? 'keep' : null;
-    const r = playSnap({ rng, T, play: name, def: dc, yl: yl0, w0: w, form, clock, dclock, off: Array.from({ length: 11 }, (_, i) => pl(k, i)), dfn: Array.from({ length: 11 }, (_, i) => pl(dk, D + i)),
+    const r = playSnap({ rng, T, play: name, def: dc, yl: yl0, w0: w, form, clock, dclock, down, togo, off: Array.from({ length: 11 }, (_, i) => pl(k, i)), dfn: Array.from({ length: 11 }, (_, i) => pl(dk, D + i)),
       num: (side, i) => num(side ? dk : k, i), lite });
     const sideOf = (i) => (i < D ? k : dk);
     tire(k, OFF_ALL, 0.008); tire(dk, DEF_ALL, 0.008);
@@ -290,7 +290,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       tick(Math.ceil(r.tt));
       if (pen.team === k) { yl += pen.yds; togo -= pen.yds; e.res = 'pen'; e.yds = pen.yds; running = false; fin(e); return; }
       const base = pen.kind === 'mask' && (r.res === 'tackle') ? Math.max(0, yds) : 0; yl = Math.min(99, yl + base + pen.yds); e.yds = base + pen.yds; e.res = 'pen';
-      if (PENALTIES[pen.kind].first || base + pen.yds >= togo) firstDown(); else togo -= base + pen.yds; running = false; fin(e); return;
+      if (PENALTIES[pen.kind].first || base + pen.yds >= togo) { firstDown(); ST[k].first++; } else togo -= base + pen.yds; // (a first down by penalty counts) running = false; fin(e); return;
     }
     // the result (GR-7, GR-9, GR-11, GR-13)
     const thrown = r.kind === 'pass' && !!r.thr;
@@ -314,6 +314,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       ST[k].yds += yds; e.yds = yds;
       const td = yl + yds >= 100 || r.td === 0;
       if (td) {
+        if (yds >= togo) ST[k].first++; // (a touchdown that went past the line to gain is a first down too, as the sheet counts them)
         yl = 100; e.td = true; points(k, 6); ST[k].td++; mood[dk] = Math.min(1, mood[dk] + 0.12); mood[k] = Math.max(0, mood[k] - 0.1);
         if (r.kind === 'pass') { ps(k, QB).ptd++; ps(k, e.car).ctd++; } else ps(k, e.car).rtd++;
         fin(e); tryAfter(k, e); return;

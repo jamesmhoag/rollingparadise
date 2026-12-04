@@ -230,7 +230,7 @@ export function playSnap(ctx) {
     for (const [slot, rt] of Object.entries(PP.routes)) { const r = O[+slot]; if (rt === 'block') plan(r, 'pro', { target: null }); else plan(r, 'route', { route: R[rt], rname: rt, outSign: r.home[1] >= w0 ? 1 : -1 }); }
     if (RB.rname === 'check') plan(RB, 'pro', { target: null, check: true }); // (the back checks for the blitz first, then out to his route: GM-12)
     if (PP.fake) plan(RB, 'fake', { fakeTo: [-4, w0 + dir * 2] });
-    if (PP.screen) { RB.screenAt = 0.5; for (const x of ol) x.screenOff = T.screenOff; } // (the screen: the line sets, lets them through, and leaks out in front of the back)
+    if (PP.screen) { RB.screenAt = 0.5; for (const x of ol) x.screenOff = T.screenOff; for (const x of [O[2], O[3], O[4]]) if ((x.home[1] - w0) * (RB.outSign || 1) > 0) plan(x, 'stalk', { target: null, route: null }); } // (the receivers on its side block the corner and the safety) // (the screen: the line sets, lets them through, and leaks out in front of the back)
   }
   // ---- a kick's return (GM-19): the same matchups, from the catch. The returner carrying it against the cover's
   // tackling; his ten blocking (run blocking) the nearest cover men, who get off blocks to get to him. Where they all
@@ -468,8 +468,8 @@ export function playSnap(ctx) {
       const out = a.w > MID ? 1 : -1, away = chaser && dist(chaser, a) < 5 ? Math.sign(a.w - chaser.w) || out : out, lat = a.escaped ? 5 : 2.5;
       a.state = 'r'; go(a, a.escaped ? a.d + 1.5 : a.depth + 0.8, clamp(a.w + away * lat, 2, WID - 2), a.escaped ? 1 : 0.6); // (escaped: he runs for it; a broken play in the pocket: he slides and resets)
       for (const x of recv) if (x.job === 'route' && x.rt >= (x.pts?.length ?? 1) - 1) x.job = 'scramble';
-      const open = recv.filter((x) => (x.job === 'route' || x.job === 'scramble') && openOf(x, true)).sort((x, y) => y.d - x.d)[0];
-      if (open && a.d < 0 && rng.chance(0.4)) { throwTo(open, 0.6); return; }
+      const open = recv.filter((x) => (x.job === 'route' || x.job === 'scramble') && openOf(x, true)).sort((x, y) => dist(x, QB) - dist(y, QB) - (ctx.down >= 3 ? ((x.d >= ctx.togo) - (y.d >= ctx.togo)) * 6 : 0))[0]; // (on the move: the nearest man open, the safe throw; on third down one past the sticks)
+      if (open && a.d < 0 && rng.chance(0.4)) { throwTo(open, chaser && dist(chaser, a) < 3 ? 0.6 : a.escaped ? 0.35 : 0.1); return; } // (on the run with a man on him, the throw suffers; set in the pocket with time, it does not)
       const room = !D.some((x) => !x.eng && t >= x.downTo && ahead(a, x) > -1 && ahead(a, x) < 5 && Math.abs(x.w - a.w) < 3);
       if (a.d >= -0.2 || (room && rng.chance(T.qbRun * (a.ef.spd + a.ef.agi) * DT * 4))) { becomeCarrier(a); moves.push({ tt: t, kind: 'scramble', of: a.i }); return; }
       if (t > (a.at?.[1] ?? 2) + T.holdOn && !PASSES[play].screen) throwAway(); // (nothing there, and no room: out of bounds with it)
@@ -478,6 +478,9 @@ export function playSnap(ctx) {
 
     const n = a.readN, r = a.reads[n];
     if (n < 2 && t >= a.at[n]) {
+      // (GK-2 on third down the sticks matter: his first read is the man whose route gets past them, if he is open)
+      const short = ctx.down >= 3 && n === 0 && r?.pts && r.pts.at(-1)[0] < ctx.togo - 0.5 && recv.some((x) => x !== r && x.pts && x.pts.at(-1)[0] >= ctx.togo && openOf(x));
+      if (short) { const x = recv.find((y) => y !== r && y.pts && y.pts.at(-1)[0] >= ctx.togo && openOf(y)); throwTo(x, 0); moves.push({ tt: t, kind: 'read', of: x.i, n }); return; }
       if (r && r.route && openOf(r)) { throwTo(r, 0); moves.push({ tt: t, kind: 'read', of: r.i, n }); return; }
       // covered: a pump fake at his man (GM-20), once; bitten, he comes off him a step and the read is looked at again
       const c = r && D.find((x) => (x.mark === r || x.zoneOn === r) && dist(x, r) < 4);

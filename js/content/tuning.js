@@ -759,7 +759,7 @@ export const TUNING = {
     screenOff: 0.9, // GM-16 a screen's line lets the rush go and leaks out after (seconds)
     checkOut: 0.9, // GM-12 a back checking for the blitz goes out to his route after (seconds)
     routeReach: 8, // GM-14 a cover this near a receiver plays his route's steps (yards)
-    openTrail: 1, // GM-13 a man-covered receiver is open his man this far behind
+    openTrail: 0.7, // GM-13 a man-covered receiver is open his man this far behind
     openNear: 1.8, // … and nobody nearer than (yards)
     holdOn: 2.2, // GM-13 after his reads, seconds a quarterback hangs on before he throws it away
     qbRun: 0.25, // … he runs when there is room
@@ -768,7 +768,7 @@ export const TUNING = {
     accSkill: 0.6, // … more for the better passer
     accFall: 0.02, // … less each yard past 12
     hurry: 0.25, // … less hurried
-    tip: 0.04, // GM-13 a rusher in front of the passer, in his block, tips the throw
+    tip: 0.02, // GM-13 a rusher in front of the passer, in his block, tips the throw
     tipPick: 0.18, // … and it comes down to him
     breakOn: 0.25, // GM-14 seconds before the cover breaks on a ball in the air
     breakRange: 16, // … from as far as (yards)
