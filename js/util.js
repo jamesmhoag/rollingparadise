@@ -45,6 +45,12 @@ export const realPlace = (p, places, n, trueOdds = 0) => { const even = Math.min
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const sum = (arr, f = (x) => x) => arr.reduce((t, x) => t + f(x), 0);
 export const clone = (o) => structuredClone(o);
+// what make() gives for key, made once and kept in map: the `max` most lately used kept, the rest let go
+export function kept(map, key, make, max = 32) {
+  if (map.has(key)) { const v = map.get(key); map.delete(key); map.set(key, v); return v; }
+  const v = make(); map.set(key, v); while (map.size > max) map.delete(map.keys().next().value);
+  return v;
+}
 
 // 1234567 -> "1,234,567¢"
 export const cents = (n) => `${Math.round(n).toLocaleString('en-US')}¢`;
