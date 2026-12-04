@@ -84,6 +84,7 @@ export const INTENTS = {
   gridiron: { ...COMMON,
     main: P('the main camera: high on the sideline, the snap and the play'),
     endzone: P('a replay from the end zone on a long lens'),
+    low: P('the play\'s moment slowed, or an earlier one again, from the field\'s level on the sideline'),
     coach: A('a play caller on the sideline'),
     huddle: A('a huddle: the side gathered before the snap'),
     crowd: C('the crowd at a stoppage'),

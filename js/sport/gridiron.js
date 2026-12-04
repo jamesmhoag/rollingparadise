@@ -453,10 +453,39 @@ const INJ_CALL = { plays: 'tv.gi.call.inj.plays', game: 'tv.gi.call.inj.game', w
 const MOVE_CALL = { cut: 'tv.gi.move.juke', spin: 'tv.gi.move.spin', stiff: 'tv.gi.move.stiff', sprint: 'tv.gi.move.outrun' };
 const END_OF = ['tv.gi.call.end1', 'tv.gi.call.half', 'tv.gi.call.end3', 'tv.gi.call.full'];
 // a big play (GB-4): shown again from the end zone
+// GB-4b what a play is worth showing again (a score of it): a score, a takeaway, a stop on fourth down, a sack, a long
+// gain, a first down, a big hit. A play at REPLAY_BAR and up is shown again at speed and then its moment slowed; a
+// lesser one is not, and in the time the sides take to get back the broadcast shows a recent play that was worth it
+// (one shown again already, from another angle: EARLIER_BAR and up, within the last RECENT_SECS of the game as aired),
+// or else cuts away: the stand, the other sideline.
+export const REPLAY_BAR = 5, EARLIER_BAR = 6, RECENT_SECS = 240, SLOW_SECS = 3.3, SLOW_SPEED = 0.4, EARLIER_SECS = 3.4;
+export function playValue(e) {
+  if (!e) return 0;
+  if (e.act === 'kick') return e.td ? 10 : e.kind === 'onside' ? 7 : (e.spot ?? 0) >= 40 ? 5 : 1;
+  if (e.act === 'punt') return e.td ? 10 : e.res === 'block' || e.res === 'muff' ? 8 : 1;
+  if (e.act === 'fg') return e.kind === 'pat' ? 0 : e.blocked ? 7 : e.good ? (e.dist >= 45 ? 6 : 4) : 3;
+  if (e.act !== 'snap' || e.try || e.res === 'kneel' || e.o === 'spike') return e.try ? 3 : 0;
+  if (e.td) return 10;
+  if (e.res === 'int' || (e.res === 'fum' && e.lost) || e.safety) return 9;
+  if (e.downs) return 7;
+  if (e.yds >= 25) return 7;
+  if (e.res === 'sack') return 6;
+  if (e.yds >= 15) return 5;
+  if (e.first) return 3;
+  if (e.yds < 0 || e.thr?.res === 'pbu' || e.thr?.res === 'tip') return 2;
+  return 1;
+}
+// the moment of a play its slow motion is of, in seconds into the play: the catch, the pick, the strip, the sack, the
+// score, the tackle that ended it
+export function keyMoment(e) {
+  const rt = e.rt || 2, mv = e.moves || [], at = (k) => mv.find((m) => m.kind === k)?.tt;
+  const t = e.td ? rt - 1.2 : e.res === 'int' ? at('int') : e.res === 'fum' ? at('strip') ?? at('fumble') : e.res === 'sack' ? at('sack') : e.thr?.res === 'catch' ? e.thr.t + e.thr.air : mv.filter((m) => m.kind === 'tackle').at(-1)?.tt;
+  return Math.max(0.6, Math.min(rt - 0.4, t ?? rt - 1));
+}
 export const isBig = (e) => (e.act === 'snap' && !e.try && (e.td || e.res === 'int' || e.res === 'fum' && e.lost || e.res === 'sack' || e.yds >= 15 || e.downs || e.safety)) || (e.act === 'kick' && (e.td || e.kind === 'onside')) || (e.act === 'punt' && (e.td || e.res === 'block' || e.res === 'muff')) || (e.act === 'fg' && e.kind === 'fg' && (e.dist >= 48 || e.blocked));
 export function broadcast(m) {
   const T = G(), E = m.ev, pace = T.pace || 1, rng = new RNG((m.seed ^ 0x3c6ef372) >>> 0);
-  const beats = [], clips = [];
+  const beats = [], clips = [], plays = []; // (plays: each play as aired, its worth, for the replays between plays: GB-4b)
   // (the game as the bar has it; lu: each side's lineup, place by place, as injuries change it: GR-20)
   const st = { q: 1, score: [0, 0], down: 1, togo: 10, yl: 25, off: -1, tos: [T.timeouts, T.timeouts], flag: false, w: MID, lu: [0, 1].map(() => Array.from({ length: 24 }, (_, j) => j)) };
   let t = 0, call = null, clk = 0, finale = 0, lastPlay = null;
@@ -526,7 +555,17 @@ export function broadcast(m) {
       // snap before the play clock runs out (cut to the huddle or the caller while they are in it)
       const pi = lastPlay?.i, pe = E[pi], since = lastPlay ? beats.slice(beats.indexOf(lastPlay.b) + 1) : [];
       if (pe && pe.act === 'snap' && !pe.try && pe.next === k && since.every((x) => x.kind === 'after' || x.kind === 'replay' || x.kind === 'crowd') && since[0]?.kind === 'after' && e.pc != null) {
-        const real = (40 - e.pc) * T.betweenReal, spent = since.reduce((a, x) => a + x.dur, 0), walk = e.hurry ? 2.6 : WALKUP_SECS;
+        const real = (40 - e.pc) * T.betweenReal, walk = e.hurry ? 2.6 : WALKUP_SECS;
+        // (GB-4b the last play not worth showing again: a recent one that was, from the sideline's level this time, or a
+        // cut away to the stand or the other sideline, while there is time before the walk up)
+        { const spent0 = since.reduce((a, x) => a + x.dur, 0), room = real - spent0 - hd - walk - ln - 1.5;
+          if (!since.some((x) => x.kind === 'replay') && room >= 2) {
+            const prev = plays.filter((p) => p.i !== pi && p.v >= EARLIER_BAR && t - p.t < RECENT_SECS && !p.earlier && E[p.i].act !== 'fg').sort((a2, b2) => b2.v - a2.v || b2.t - a2.t)[0];
+            if (prev && room >= EARLIER_SECS) { prev.earlier = true; const pe2 = E[prev.i]; add('replay', EARLIER_SECS, { cam: 'low', rp: { i: prev.i, t0: t, dur: EARLIER_SECS, from: Math.max(0, keyMoment(pe2) - 1.2), to: Math.min(pe2.rt || 2, keyMoment(pe2) + 0.6) }, replay: true, earlier: true, hype: 0.45, e: pe2, i: prev.i, call: prev.b.call }); }
+            else { const away = rng.chance(0.5) ? 'crowd' : 'other'; add(away === 'crowd' ? 'crowd' : 'caller', Math.min(2.4, room), away === 'crowd' ? { cam: 'crowd', hype: 0.4, cheer: -1 } : { cam: 'coach', team: 1 - k, ...before(e), hype: 0.3 }); }
+            since.push(...beats.slice(beats.indexOf(since.at(-1) ?? lastPlay.b) + 1).filter((x) => !since.includes(x)));
+          } }
+        const spent = since.reduce((a, x) => a + x.dur, 0);
         const back = Math.max(1.5, real - spent - hd - walk - ln), t0 = since[0].t + since[0].dur, after = since[0].dur, brk = t + back + hd - t0, line = brk + walk;
         const chor = { p: pi, t0, after, brk, line };
         // (the walk back on the main camera; a long wait cut with the callers on the sidelines and the side waiting)
@@ -577,7 +616,10 @@ export function broadcast(m) {
     const scored = e.td || (e.act === 'fg' && e.kind === 'fg' && e.good) || e.safety;
     if (e.td) add('celebrate', 3, { cam: 'endzone', e, i, team: e.pick6 ? 1 - k : e.act === 'punt' || e.act === 'kick' ? (e.act === 'kick' ? e.rec : 1 - e.off) : k, hype: 1, cheer: o.cheer });
     else if (e.act === 'snap' || e.act === 'kick' || e.act === 'punt') add('after', AFTER_SECS, { e, i, hype: Math.max(0.25, o.hype * 0.7), cheer: o.cheer, settle: true });
-    if (big) { add('replay', REPLAY_SECS, { cam: 'endzone', rp: { i, t0: t, dur: REPLAY_SECS }, replay: true, hype: 0.5, e, i }); clips.push({ t0: b.t - (beats[beats.indexOf(b) - 1]?.kind === 'line' ? beats[beats.indexOf(b) - 1].dur : 0), t1: t, team: o.cheer, i }); }
+    // (GB-4b the play again at speed from the end zone, then its moment slowed, from the field's level on the sideline)
+    if (big) { add('replay', REPLAY_SECS, { cam: 'endzone', rp: { i, t0: t, dur: REPLAY_SECS }, replay: true, hype: 0.5, e, i }); clips.push({ t0: b.t - (beats[beats.indexOf(b) - 1]?.kind === 'line' ? beats[beats.indexOf(b) - 1].dur : 0), t1: t, team: o.cheer, i });
+      if (playValue(e) >= REPLAY_BAR && e.act !== 'fg') { const km = keyMoment(e), from = Math.max(0, km - 0.75), to = Math.min(e.rt || 2, km + 0.55); add('replay', (to - from) / SLOW_SPEED, { cam: 'low', rp: { i, t0: t, dur: (to - from) / SLOW_SPEED, from, to }, replay: true, slow: true, hype: 0.5, e, i }); } }
+    plays.push({ i, b, v: playValue(e), t: b.t, again: big });
     if (scored && rng.chance(0.5)) add('crowd', 1.6, { cam: 'crowd', hype: 1, cheer: o.cheer });
     if (e.act === 'punt' && !e.td && e.res !== 'block') tv.window('punt');
   }

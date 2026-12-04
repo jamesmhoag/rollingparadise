@@ -4070,6 +4070,7 @@ export default {
   "tv.mv.ms.takedowns": "{n} takedowns",
   "tv.highlights": "Highlights",
   "tv.hl.slowmo": "Slow mo",
+  "tv.gi.earlier": "Earlier",
   "tv.hl.match": "Match highlights",
   "tv.hl.legacy": "Paradise legacy",
   "tv.hl.legacy.desk": "The {sport} legacy reel",

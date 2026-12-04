@@ -500,6 +500,10 @@ function composed(c, A) {
 // the picture however far down the field it is, ED-6 targets in frame)
 const endCam = (sgn, b) => { const at = [sgn * (WALL_X - 1.2), 16, clamp(b[1] * 0.8, -(MID - 2), MID - 2)], look = [clamp(b[0], -ENDL + 2, ENDL - 2) - sgn * 3, 1, b[1] * 0.9], d = Math.hypot(at[0] - look[0], at[1] - look[1]);
   return camera(at, look, clamp(0.74 * 24 / Math.max(24, d), 0.2, 0.74)); };
+// GB-4b the slow motion's camera: on the sideline at the field's level (a hand-held at the line, as the networks have
+// it), a long lens on where the ball is, a little behind it so the play comes toward it
+const lowCam = (sgn, b) => { const x = clamp(b[0], -ENDL + 4, ENDL - 4), at = [x - sgn * 7, 1.5, MID + 3], look = [x + sgn * 1.5, 0.9, clamp(b[1], -MID + 2, MID - 2)], d = Math.hypot(at[0] - look[0], at[2] - look[2]);
+  return camera(at, look, clamp(2 * Math.atan(4.2 / Math.max(4, d)), 0.16, 0.7)); };
 // behind the kicker, low, the posts beyond
 const kickCam = (sgn, b) => camera([b[0] - sgn * 13, 4.2, b[1] + 1.5], [b[0] + sgn * 22, 3.2, 0], 0.68);
 const close = (at, look, fov = 0.8) => camera(at, look, fov);
@@ -657,7 +661,7 @@ function bar(scr, f, sd, sec, replay, callT) {
   }
   const str = callLine(callText(b.call, sd), sec, callT, b), cy = SH - SAFE_Y - 6;
   if (str) callStrip(scr, str, cy);
-  const rp = replay || b.replay, tag = (rp ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = rp ? 3 : 9, tx = SW - SAFE_X - textWidth(tag) - pad;
+  const rp = replay || b.replay, tag = (b.slow ? t('tv.hl.slowmo') : b.earlier ? t('tv.gi.earlier') : rp ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = rp ? 3 : 9, tx = SW - SAFE_X - textWidth(tag) - pad;
   scr.rect(tx, SAFE_Y - 2, SW - tx, 9, K); if (!rp && Math.sin(sec * 4) > -0.5) scr.disc(tx + 4, SAFE_Y + 2, 1, W); scr.text(tag, tx + pad, SAFE_Y, W);
 }
 
@@ -797,13 +801,14 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       field(scr, b, k, sec, b.e, tb, () => { const fo = focus(sec) || cached(b.e, 0); return mainCam(fo[0], fo[1]); }, (x) => betweenAt(plan, x)); return; }
     const e = b.rp ? E[b.rp.i] : b.e;
     if (e && (e.act === 'snap' || e.act === 'kick' || e.act === 'punt' || e.act === 'fg')) {
-      const tt = b.rp ? clamp((sec - b.rp.t0) / b.rp.dur, 0, 1) * (e.rt || 2) : b.line ? 0 : b.settle ? (e.rt || 2) + k * b.dur : b.kind === 'celebrate' ? (e.rt || 2) : k * b.dur;
+      const tt = b.rp ? (b.rp.from != null ? lerp(b.rp.from, b.rp.to, clamp((sec - b.rp.t0) / b.rp.dur, 0, 1)) : clamp((sec - b.rp.t0) / b.rp.dur, 0, 1) * (e.rt || 2)) : b.line ? 0 : b.settle ? (e.rt || 2) + k * b.dur : b.kind === 'celebrate' ? (e.rt || 2) : k * b.dur;
       if (b.kind === 'celebrate') { // the scorer and his teammates in the end zone (GB-6)
         const s = playAt(e, e.rt || 2, e.q), tm = b.team, sgn = s.ball[0] > 0 ? 1 : -1, cx = sgn * (GOAL + 4), A = [];
         for (let i = 0; i < 8; i++) { const a = i * 0.8 + k * 2, r = i ? 2.2 + (i % 2) : 0; A.push({ team: tm, i: i ? [2, 3, 4, 5, 6, 7, 8][i - 1] : e.car ?? 2, at: [cx + Math.cos(a) * r, s.ball[1] + Math.sin(a) * r], key: i ? 'clap' : 'up', head: [cx, s.ball[1]], up: i ? 0 : Math.max(0, Math.sin(sec * 6)) * 0.6, po: i ? null : { way: Math.floor(hash(Math.round(e.t * 10) + e.q * 97) * 4) } }); }
         paint(scr, endCam(sgn, [cx, s.ball[1]]), sd, b, sec, A, null); return;
       }
-      const camFor = (s) => { if ((b.rp || b.cam === 'endzone') && e.act !== 'fg') { const sgn = GI.dirOf(s.team, e.q) * (e.act === 'kick' || e.act === 'punt' ? 1 : 1); return endCam(sgn, s.ball); }
+      const camFor = (s) => { if (b.cam === 'low' && b.rp) return lowCam(GI.dirOf(s.team, e.q), s.ball); // (GB-4b the moment slowed, from the field's level)
+        if ((b.rp || b.cam === 'endzone') && e.act !== 'fg') { const sgn = GI.dirOf(s.team, e.q) * (e.act === 'kick' || e.act === 'punt' ? 1 : 1); return endCam(sgn, s.ball); }
         if (e.act === 'fg' || b.cam === 'kick') return kickCam(GI.dirOf(e.off, e.q), at(e.off, e.q, e.yl - 7, MID));
         const fo = focus(sec) || s.ball; return mainCam(fo[0], fo[1]); };
       field(scr, b, k, sec, e, tt, camFor);
