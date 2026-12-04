@@ -300,7 +300,7 @@ more in 65%, of 14 or more in 30%. A game takes about a tenth of a second to pla
 of football's 20 (the short passing game is too hard against man coverage and too easy against zone, so drives
 come in big plays more than in steady ones).
 
-The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 88%.
+The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 87%.
 
 ## Not built yet
 
