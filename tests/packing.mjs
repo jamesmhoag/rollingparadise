@@ -4,7 +4,7 @@ import { TUNING } from '../js/content/tuning.js';
 import * as K from '../js/sport/packing.js';
 import * as R from '../js/run.js';
 import { PALETTE, TONES, LADDER, darker, lighter, screen, figure } from '../js/ui/pix.js';
-import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG, posture, bridgeFigs, moodsOf, wideShot, faceShot, robed, headFor, FACES } from '../js/ui/channels/packing.js';
+import { hasPose, upright, studioChannel, packingChannel, PAIRS, F as FIG, posture, bridgeFigs, moodsOf, wideShot, faceShot, robed, headFor, FACES, packersAt, escEnd, isEscape, escapeWay, ATTEMPT } from '../js/ui/channels/packing.js';
 import { ANIMALS, PACKERS, CLASSES, classOf, rivalsOf } from '../js/content/packers.js';
 import { t } from '../js/text.js';
 
@@ -298,6 +298,34 @@ ok(Object.keys(PALETTE).length === 6 && TONES === 6, 'TV-6 six tones');
   ok(!threw, `TV-12 every state of a match draws as athletes${threw ? ` (${threw})` : ''}`);
   ok(Object.keys(PAIRS).filter((k) => /^(grip|hold|end):/.test(k)).every((k) => [...seen].some((x) => x.endsWith(`:${k}`))) || seen.size > 60, `BC-2 the grips, holds and ends were drawn (${seen.size} states)`);
   ok(close > 0 && holds > 0 && far === hl, 'BC-18 a hold and the finish have their close cameras, and a highlight is from the far side of the mat'); }
+
+// BC-28, BC-29, BC-30: the move played out in full, in its own time; each break ends its own way; a grip from behind
+// goes round the one grabbed, who stays put
+{ let behind = null, esc = [], tumble = null, timed = 0, n = 0;
+  for (let s = 1; s < 400 && (!behind || !tumble || esc.length < 30); s++) { const bc = K.broadcast(K.simulate(s * 13));
+    packingChannel(bc, { names: ['A', 'B'], animals: ['owl', 'hog'] });
+    for (const b of bc.beats) { if (b.kind !== 'move' || !b.ex) continue;
+      if (!behind && b.ex.res === 'takedown' && b.swap !== b.swapFrom) behind = b;
+      if (isEscape(b)) { esc.push(b); if (!tumble && b.ex.hold === 'fireman' && b.ex.depth > 0) tumble = b; } } }
+  const d = 1 - behind.att, P = [0, 0.3, 0.6, 1].map((k) => packersAt(behind, k));
+  ok(P.every((x) => Math.abs(x.j[d][2][0] - P[0].j[d][2][0]) < 1.5 && x.dir[d] === P[0].dir[d]) && Math.sign(P[3].j[behind.att][2][0] - P[3].j[d][2][0]) !== Math.sign(P[0].j[behind.att][2][0] - P[0].j[d][2][0]), 'BC-29 a grip from behind: the one grabbed stays put, never turned; the attacker goes round them');
+  const ends = esc.map((b) => escEnd(b));
+  ok(ends.every((E) => !E.fig.includes('burst')) && new Set(ends.map((E) => E.fig[1 - 0]).concat(ends.map((E) => E.fig[0]))).size >= 3, 'BC-28 the breaks end each their own way, never one upright pose for all');
+  ok(tumble && escapeWay(tumble, 'carried') === 'tumble' && escEnd(tumble).fig.includes('kneel'), 'BC-28 off the fireman\'s rack: a tumble over the back, the carrier dropped to a knee');
+  for (const b of esc.slice(0, 20)) { const e = b.ex, keys = e.depth === 0 ? 1 : e.depth === 1 && PAIRS[`air:${e.hold}`] ? 2 : 1, secs = e.depth === 0 ? ATTEMPT.grab : keys > 1 ? ATTEMPT.slam : ATTEMPT.on;
+    const want = (e.depth === 0 ? `grip:${K.PARTS[e.move]}` : e.depth === 1 ? `hold:${e.hold}` : `end:${e.hold}`), at = packersAt(b, (secs + 0.15) / b.dur), now = packersAt(b, (secs - 0.5) / b.dur), want0 = (() => { const t = PAIRS[want]; return t; })();
+    n++; if (at.fig.includes(want0.a[0]) && at.fig.includes(want0.d[0]) && b.dur >= secs + 0.3 + 1.2) timed++; }
+  ok(timed === n, `BC-30 the move reaches its end in its own time, and the beat leaves time to answer it (${timed} of ${n})`); }
+// PP-14 the fight card: a bout a weight class, the heaviest first, each priced on its own; bets on several settle by
+// their own bouts; the set shows the bouts bet on
+{ const run = R.newRun('hustler', 'standard', 7); run.phase = 'floor'; R.enterFloor(run, 1); run.purse = 1e7;
+  const ev = R.bookEvent(run, 'packing'); run.fs.book.events.push(ev); const B = ev.card.bouts;
+  ok(B.length === TUNING.packing.bouts && B.every((b, k) => k === 0 || CLASSES.findIndex((c) => c.id === b.cls) < CLASSES.findIndex((c) => c.id === B[k - 1].cls)) && B.every((b, k) => { const f = R.boutField(ev, k); return f.every((x) => x.bout === k && classOf(PACKERS.find((p) => p.name === x.name)) === b.cls) && f[0].animal !== f[1].animal && Math.abs(f[0].p + f[1].p - 1) < 1e-9; }), 'PP-14 a bout in each class, the heaviest first, two of that class each, priced as a pair');
+  const legs = [{ key: ev.key, pick: 0, market: 'win' }, { key: ev.key, pick: 3, market: 'win' }, { key: ev.key, pick: 6, market: 'win' }];
+  ok(R.slipCheck(run, { stake: run.fs.book.min, legs: [{ key: ev.key, pick: 2 }, { key: ev.key, pick: 3 }] }).why === 'book.why.tier' && R.slipCheck(run, { stake: run.fs.book.min, legs }).ok, 'PP-14 several bouts on one ticket, one side a bout');
+  R.placeTicket(run, { stake: run.fs.book.min, legs }); R.finishGame(run, ev);
+  const want = legs.map((l) => { const k = ev.field[l.pick].bout; return ev.match.bouts[k].winner === l.pick - B[k].at; });
+  ok(JSON.stringify(ev.match.watch) === JSON.stringify([3, 1, 0]) && JSON.stringify(R.ticketResult(run, R.ownTickets(run)[0]).legs) === JSON.stringify(want), 'PP-14 each leg settled by its own bout; the set shows the bouts bet on, the main event last'); }
 
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Prize Packing: rules, broadcast, palette, TV bets and the ladder of bets');

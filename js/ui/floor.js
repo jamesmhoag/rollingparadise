@@ -486,7 +486,7 @@ function bookPanel() {
     if (ev.bet || r.away) { put(bbBoard, '', () => []); put(bbDraft, '', () => []); put(parBar, '', () => []); put(bbBadge, '', () => []); return; }
     const board = boardOf(r); if (board.el.parentNode !== bbBoard) { bbBoard.replaceChildren(board.el); bbBoard._sig = null; }
     board.update?.(); board.el.classList.toggle('idle', !legs.length);
-    board.open?.(legs.some((l) => R.legTier(ev, l) === 1)); // (BK-21: the game's and players' stats once a side is picked)
+    board.open?.(legs.some((l) => R.legTier(ev, l) === R.sideTier(ev))); // (BK-21: the game's and players' stats once a side is picked)
     // (drawing up a parlay: a game it cannot take is shut, saying why; one on it is linked, its place on the chain)
     const parlayShut = () => { const x = ev.field.findIndex((f) => !R.priceOf(f, 'win').off); if (x < 0) return tx('book.why.off');
       const c = R.slipCheck(run, { parlay: true, stake, legs: [...par.map((l) => ({ ...l })), { key: ev.key, pick: x, market: 'win', stake }] });

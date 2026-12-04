@@ -103,6 +103,7 @@ export const TUNING = {
   bookTvs: { packing: [1, 2, 3, 4], fastcar: [1, 2, 3, 4], globall: [1, 2, 3, 4], kickball: [1, 2, 3, 4], gridiron: [1, 2, 3, 4], dribblehoops: [1, 2, 3, 4], beast: [1, 2, 3, 4] },
   // Prize Packing on the Sports Book's TV (docs/SPORTS-TV.md; the rules are in sport/packing.js)
   packing: {
+    bouts: 5, // bouts on the Book's fight card, a weight class each, the heaviest first (the main event; PP-14)
     rounds: 3, // rounds in a match
     shoots: 20, // shoots in a round
     roundClock: 120, // the clock at the start of a round, in seconds (each shoot takes roundClock ÷ shoots)
