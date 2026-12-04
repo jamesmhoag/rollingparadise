@@ -1699,7 +1699,7 @@ export function qualiChannel(show) {
       if (seg.kind === 'qout') { const msg = t('tv.fc.rightBack').toUpperCase(); scr.rect(0, 16, SW, 9, K); centred(scr, msg, 18, W); }
       return qualiOverlay(scr, show, sec, sec);
     }
-    if (seg.kind === 'qfinal') return listCard(scr, sec, t('tv.fc.qresult').toUpperCase(), q.grid, t('tv.fc.qualifying').toUpperCase(), t('tv.fc.betsOpen').toUpperCase(), E, false);
+    if (seg.kind === 'qfinal') return listCard(scr, sec, t('tv.fc.qresult').toUpperCase(), q.grid, t('tv.fc.qualifying').toUpperCase(), t('tv.fc.gridSet').toUpperCase(), E, false);
     const who = seg.who, lap = show.laps[who], rate = (lap.B1 - lap.B0) / lap.dur; // (beats of the run a second of the lap shows)
     // the car: coming up to the line at the end of its out lap, round its flying lap flat out, then easing off past the line
     const bq = seg.kind === 'qintro' ? lap.B0 - (1 - f.k) * seg.dur * rate : seg.kind === 'qlap' ? lap.B0 + f.k * (lap.B1 - lap.B0) : lap.B1 + f.s * rate * 0.7;

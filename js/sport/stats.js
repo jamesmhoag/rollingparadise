@@ -15,6 +15,17 @@ import { HOOPS } from '../content/hoopteams.js';
 import { GRID } from '../content/gridteams.js';
 
 const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '—');
+// A line score as a broadcast prints it (box): the column heads (the periods, then the totals) and each side's row of
+// cells, every cell filled (a period without a score is 0; a home half not needed is X). covers: the sheet's rows it
+// already says (the card leaves those off). sparse: a side's scores by period, with null for none.
+const pad = (xs, n) => Array.from({ length: n }, (_, i) => xs?.[i] ?? 0);
+const periodHead = (n, reg) => Array.from({ length: n }, (_, i) => (i < reg ? String(i + 1) : n - reg > 1 ? `O${i - reg + 1}` : 'OT'));
+export function boxOf(lines, periods, reg, totals, covers) {
+  const n = Math.max(reg, periods || 0, lines?.[0]?.length || 0, lines?.[1]?.length || 0);
+  return { heads: [...periodHead(n, reg), ...totals.heads], rows: [0, 1].map((t) => [...pad(lines?.[t], n), ...totals.rows[t]]), periods: n, covers };
+}
+// a game played in four quarters (and overtimes): its line score by quarter, then T
+const quarters = (run) => boxOf(run.lines, run.periods, 4, { heads: ['T'], rows: [[run.score[0]], [run.score[1]]] }, ['Points']);
 const by = (n, f) => { const out = [0, 0]; for (const x of n) { const k = f(x); if (k === 0 || k === 1) out[k]++; } return out; };
 
 // ---------- Globall (ST-4, MV-4) ----------
@@ -63,6 +74,13 @@ export function globallStats(m, clubs) {
   }
   for (const t of [0, 1]) { const k = pl(t, 0); k.gc = run.score[1 - t]; k.cs = run.score[1 - t] === 0 ? 1 : 0; for (const p of P[t].values()) p.min = Math.round(p.min); }
   const tot = poss[0] + poss[1] || 1;
+  // (the line score: goals by half, extra time's halves, the shootout)
+  const atEnd = []; for (const e of E) if (e.score && e.ph < 4) atEnd[e.ph] = e.score; const halves = Math.max(2, atEnd.length);
+  const glLines = [0, 1].map((t) => Array.from({ length: halves }, (_, ph) => { let k = ph; while (k >= 0 && !atEnd[k]) k--; let j = ph - 1; while (j >= 0 && !atEnd[j]) j--; return Math.max(0, (k >= 0 ? atEnd[k][t] : 0) - (j >= 0 ? atEnd[j][t] : 0)); }));
+  // (the goals by half add up to the score, to the last: anything the events leave out goes to the half it ended in)
+  for (const t of [0, 1]) { const sum = glLines[t].reduce((a2, b2) => a2 + b2, 0), all = run.score[t]; if (sum !== all) glLines[t][halves - 1] += all - sum; } // (the shootout is not in the score)
+  const glHeads = Array.from({ length: halves }, (_, i) => (i < 2 ? String(i + 1) : `E${i - 1}`));
+  const box = { heads: [...glHeads, ...(run.pens ? ['P'] : []), 'T'], rows: [0, 1].map((t) => [...glLines[t], ...(run.pens ? [run.pens[t]] : []), run.score[t]]), periods: halves, covers: ['Score', 'Penalties'] };
   const rows = [['Score', ...run.score], ['Shots', ...shots], ['On target', ...on], ['Possession', pct(poss[0], tot), pct(poss[1], tot)], ['Corners', ...corners], ['Fouls', ...fouls], ['Cards', ...cards], ['Saves', ...saves]];
   if (run.pens) rows.push(['Penalties', ...run.pens]);
   // the player of the match: goals first, then what made them
@@ -71,7 +89,7 @@ export function globallStats(m, clubs) {
   const mvp = best && { side: best.t, name: sq(best.t)[best.w]?.name || `#${best.w + 1}`, sub: CLUBS[clubs?.[best.t] ?? best.t]?.name, line: best.w === 0 && best.p.saves ? [['Saves', best.p.saves], ['Clean sheet', run.score[1 - best.t] === 0 ? 'yes' : 'no']] : [['Goals', best.p.goals], ['Assists', best.p.assists], ['Shots', best.p.shots], ['Key passes', best.p.key], ['Tackles', best.p.tackles]],
     notes: best.p.goals >= 3 ? ['Hat trick'] : best.p.goals === 2 ? ['A brace'] : [] };
   const players = [0, 1].map((t) => [...P[t]].map(([w, p]) => ({ name: sq(t)[w]?.name || `#${w + 1}`, num: sq(t)[w]?.num, line: p })));
-  return { rows, mvp, players };
+  return { rows, mvp, players, box };
 }
 
 // ---------- Kickball (ST-1, MV-1) ----------
@@ -110,7 +128,10 @@ export function kickballStats(m) {
     for (const [w, p] of kick[t]) { const L = at(w); L.ab += p.ab; L.h += p.h; L.hr += p.hr; L.rbi += p.rbi; L.bb += p.bb; L.so += p.k; }
     for (const [w, p] of roll[t]) { const L = at(w); L.outs += p.outs; L.k += p.k; L.r += p.r; }
     return [...out.values()]; });
-  return { rows, mvp, lines: run.lines, players };
+  // (the line score: runs by inning, then R H E; the home side's last half an X when it was not needed)
+  const box = boxOf(run.lines, run.innings, 9, { heads: ['R', 'H', 'E'], rows: [0, 1].map((t) => [run.score[t], hits[t], err[t]]) }, ['Runs', 'Hits', 'Errors', 'Innings']);
+  if (run.winner === 1 && (run.lines?.[1]?.length ?? 0) < box.periods && run.score[1] > run.score[0]) box.rows[1][box.periods - 1] = 'X';
+  return { rows, mvp, lines: run.lines, players, box };
 }
 
 // ---------- DribbleHoops (ST-2, MV-2) ----------
@@ -144,7 +165,7 @@ export function hoopsStats(m) {
   const notes = []; if (best) { const tens = ['pts', 'reb', 'ast', 'stl', 'blk'].filter((k) => best.p[k] >= 10).length; if (tens >= 3) notes.push('Triple-double'); else if (tens === 2) notes.push('Double-double'); if (best.p.pts >= 30) notes.push(`${best.p.pts}-point night`); if (best.p.ast >= 10) notes.push(`${best.p.ast} assists`); }
   const mvp = best && { side: best.t, name: sqd(best.t)[best.w]?.name || `#${best.w + 1}`, sub: HOOPS[teams[best.t] % HOOPS.length]?.name, line: [['Points', best.p.pts], ['Rebounds', best.p.reb], ['Assists', best.p.ast], ['Steals', best.p.stl], ['FG', `${best.p.fgm}-${best.p.fga}`]], notes };
   const players = [0, 1].map((t) => P[t].map((p, w) => (p ? { name: sqd(t)[w]?.name || `#${w + 1}`, num: sqd(t)[w]?.num, line: { pts: p.pts, reb: p.reb, ast: p.ast, stl: p.stl, blk: p.blk, tpm: p.tpm, tpa: p.tpa, fgm: p.fgm, fga: p.fga } } : null)).filter(Boolean));
-  return { rows, mvp, players, winner: run.winner };
+  return { rows, mvp, players, winner: run.winner, box: quarters(run) };
 }
 
 // ---------- Grid Iron (docs/GRIDIRON.md GB-12) ----------
@@ -162,7 +183,7 @@ export function gridStats(m) {
   const mvp = best && { side: best.t, name: sqd(best.t)[best.w]?.name || '', sub: GRID[teams[best.t] % GRID.length]?.name, line: line(best.p), notes: best.p.pyd >= 300 ? ['300-yard passer'] : best.p.ryd >= 100 ? ['100-yard rusher'] : best.p.cyd >= 100 ? ['100 yards receiving'] : [] };
   // (each player's line keeps only what he did: the season store is folded game by game)
   const players = [0, 1].map((t) => run.players[t].map((p, w) => ({ name: sqd(t)[w]?.name || '', num: sqd(t)[w]?.num, line: Object.fromEntries(Object.entries(p).filter(([, v]) => v)) })).filter((x) => Object.keys(x.line).length));
-  return { rows, mvp, players, winner: run.winner };
+  return { rows, mvp, players, winner: run.winner, box: quarters(run) };
 }
 
 // ---------- Prize Packing (ST-3, MV-3) ----------

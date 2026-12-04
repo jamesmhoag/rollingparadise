@@ -24,6 +24,12 @@ export const sidesOf = (sport, who = {}) => { const L = LISTS[sport], ix = who.c
 export const ord = (n) => t(n % 100 >= 11 && n % 100 <= 13 ? 'tv.pv.ord.n' : n % 10 === 1 ? 'tv.pv.ord.1' : n % 10 === 2 ? 'tv.pv.ord.2' : n % 10 === 3 ? 'tv.pv.ord.3' : 'tv.pv.ord.n', { n });
 // what a score was, in words ('Goal', 'TD pass 19', 'RBI hit'); a bout's moves by their own name
 export const whatOf = (s) => { const v = t(`tv.box.what.${s.what}`, { n: s.n ?? 0, runs: s.runs ?? 0, from: s.from || '' }); return v === `tv.box.what.${s.what}` ? up(String(s.what).replace(/([A-Z])/g, ' $1')) : v; };
+// rows that between them fill the card from under its head band to its foot (docs/BOOKIE.md BX-3: never blank
+// space): n rows from top → [the row's height, its y, the offset that centres a row drawn `base` tall in it]
+const FOOT = SH - 3;
+const spread = (n, top = 20, base = 18) => { const h = Math.max(base, Math.floor((FOOT - top) / Math.max(1, n))); return (i) => { const y = top + i * h; return { h: i === n - 1 ? FOOT - y : h, y, o: Math.floor((h - base) / 2) }; }; };
+// a row's band at its place (the tone by turns) → the y to draw its contents at (off: below the centred top)
+const band = (scr, at, i, off = 0) => { const { h, o, y } = at(i); scr.rect(6, y, 148, h - 1, i % 2 ? S : M); return y + o + off; };
 const fmt = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v >= 100 ? v.toFixed(0) : v.toFixed(1)) : String(v ?? ''));
 
 // the card's frame: the wall, dimmed, and the head band with the title (and a badge each side, for two sides)
@@ -44,17 +50,18 @@ function face(scr, x, y, w, h, sport, team, idx, sec, side = 0) {
 // and errors, a shootout's kicks) in the lit columns at the end; the periods come up one at a time
 export function lineCard(scr, k, sec, box, teams, names) {
   frame(scr, sec, t(`tv.box.title.${box.sport}`));
-  const heads = box.heads, ex = box.extra?.heads || [], cols = heads.length + 1 + ex.length, cw = Math.max(9, Math.min(14, Math.floor((150 - 38) / cols))), x0 = SW - 6 - cw * cols, shown = Math.ceil(k * 1.6 * (heads.length + 1));
-  const y0 = 34;
+  const heads = box.heads, ex = box.extra?.heads || [], cols = heads.length + 1 + ex.length, cw = Math.max(9, Math.min(14, Math.floor((150 - 38) / cols))), x0 = SW - 6 - cw * cols, shown = heads.length + 1;
+  const y0 = 31, rh = 34;
   heads.forEach((h, i) => { const s = up(h); scr.text(s, x0 + i * cw + Math.round((cw - textWidth(s)) / 2), y0 - 9, E); });
   ['T', ...ex].forEach((h, i) => { const x = x0 + (heads.length + i) * cw; scr.rect(x, y0 - 11, cw - 1, 8, i ? S : H); scr.text(h, x + Math.round((cw - 1 - textWidth(h)) / 2), y0 - 10, i ? W : K); });
-  [0, 1].forEach((s) => { const y = y0 + s * 22; scr.rect(6, y - 2, 148, 20, s ? S : M);
+  [0, 1].forEach((s) => { const y = y0 + s * rh + 7; scr.rect(6, y - 9, 148, rh - 1, s ? S : M);
     if (teams[s]) badge(scr, 9, y, 16, teams[s]); const code = up(teams[s]?.code || sideName(up(names?.[s] || ''), 6)); scr.text(code, teams[s] ? 9 + 18 : 9, y + 5, W);
-    heads.forEach((_, i) => { if (i >= shown) return; const v = box.line[s][i], str = v == null ? '-' : String(v); scr.text(str, x0 + i * cw + Math.round((cw - textWidth(str)) / 2), y + 5, v === 0 ? E : H); });
-    if (shown > heads.length) { const tot = String(box.total[s]), x = x0 + heads.length * cw; scr.rect(x, y - 2, cw - 1, 20, W); scr.text(tot, x + Math.round((cw - 1 - textWidth(tot)) / 2), y + 5, K);
+    heads.forEach((_, i) => { if (i >= shown) return; const v = box.line[s][i], str = v == null ? '-' : String(v); scr.text(str, x0 + i * cw + Math.round((cw - textWidth(str)) / 2), y + 5, W); });
+    if (shown > heads.length) { const tot = String(box.total[s]), x = x0 + heads.length * cw; scr.rect(x, y - 9, cw - 1, rh - 1, W); scr.text(tot, x + Math.round((cw - 1 - textWidth(tot)) / 2), y + 5, K);
       (box.extra?.vals?.[s] || []).forEach((v, i) => { const xx = x0 + (heads.length + 1 + i) * cw, str = String(v); scr.text(str, xx + Math.round((cw - 1 - textWidth(str)) / 2), y + 5, H); }); } });
   const w = box.total[0] === box.total[1] ? -1 : box.total[0] > box.total[1] ? 0 : 1;
-  if (k > 0.7 && w >= 0) centred(scr, up(t('tv.box.final', { team: names?.[w] ?? '' })), 84, H);
+  const fy = y0 + rh * 2; scr.rect(6, fy, 148, FOOT - fy, K); scr.rect(6, fy, 148, 1, H);
+  centred(scr, up(w >= 0 ? t('tv.box.final', { team: names?.[w] ?? '' }) : t('tv.final')), fy + Math.floor((FOOT - fy - 5) / 2), W);
 }
 
 // the scoring summary, a page of it (from, n: which rows): each score's period and clock, the side's badge, the
@@ -62,22 +69,24 @@ export function lineCard(scr, k, sec, box, teams, names) {
 export const SCORE_ROWS = 5;
 export function scoringCard(scr, k, sec, box, teams, names, from = 0, pages = 1) {
   frame(scr, sec, pages > 1 ? `${t('tv.box.scoring')} ${Math.floor(from / SCORE_ROWS) + 1}/${pages}` : t('tv.box.scoring'));
-  const rows = box.scoring.slice(from, from + SCORE_ROWS);
-  if (!rows.length) { centred(scr, up(t('tv.box.none')), 56, H); return; }
-  rows.forEach((s, i) => { if (k * (SCORE_ROWS + 2) < i) return; const y = 20 + i * 19; scr.rect(6, y, 148, 18, i % 2 ? S : M);
-    scr.text(up(s.per), 9, y + 3, W); if (s.clock) scr.text(up(s.clock), 9, y + 10, E);
+  // (the scores shared evenly over the pages, so the last page is never a row or two on an empty card)
+  const per = Math.ceil(Math.min(box.scoring.length, SCORE_ROWS * pages) / pages), pg = Math.floor(from / SCORE_ROWS), rows = box.scoring.slice(pg * per, pg * per + per), at = spread(rows.length);
+  if (!rows.length) { scr.rect(6, 20, 148, FOOT - 20, M); centred(scr, up(t('tv.box.none')), 66, H); return; }
+  rows.forEach((s, i) => { const y = band(scr, at, i);
+    scr.text(up(s.per), 9, y + 3, W); if (s.clock) scr.text(up(s.clock), 9, y + 10, H);
     const tm = teams[s.side]; let x = 33; if (tm) { badge(scr, x, y + 2, 14, tm); x += 16; }
     if (tm && s.idx >= 0) { face(scr, x + 1, y + 2, 13, 14, box.sport, tm, s.idx, sec, s.side); x += 17; }
     scr.text(fitWords(up(s.name), Math.floor((112 - x) / 4) + 2), x, y + 3, W); scr.text(fitWords(up(whatOf(s)) + (s.pat ? ` ${up(t('tv.box.pat'))}` : ''), Math.floor((126 - x) / 4)), x, y + 10, H);
-    const a = String(s.score[0]), b = String(s.score[1]), sx = 152 - textWidth(`${a}-${b}`); scr.text(a, sx, y + 6, s.side === 0 ? W : E); scr.text('-', sx + textWidth(a) + 1, y + 6, E); scr.text(b, sx + textWidth(`${a}-`) + 1, y + 6, s.side === 1 ? W : E); });
+    const a = String(s.score[0]), b = String(s.score[1]), sx = 152 - textWidth(`${a}-${b}`); scr.text(a, sx, y + 6, s.side === 0 ? W : H); scr.text('-', sx + textWidth(a) + 1, y + 6, H); scr.text(b, sx + textWidth(`${a}-`) + 1, y + 6, s.side === 1 ? W : H); });
 }
 
 // DribbleHoops' quarter by quarter: each quarter, each side's leading scorer that quarter (their face, name and
 // points) and the score at its end
 export function quartersCard(scr, k, sec, box, teams, names) {
   frame(scr, sec, t('tv.box.quarters'), teams);
-  box.byQuarter.slice(0, 5).forEach((q, i) => { if (k * 7 < i) return; const y = 20 + i * 19; scr.rect(6, y, 148, 18, i % 2 ? S : M);
-    const sc = `${q.score[0]}-${q.score[1]}`; scr.text(up(q.per), 9, y + 3, W); scr.text(sc, 9, y + 10, E);
+  const qs = box.byQuarter.slice(0, 5), at = spread(qs.length);
+  qs.forEach((q, i) => { const y = band(scr, at, i);
+    const sc = `${q.score[0]}-${q.score[1]}`; scr.text(up(q.per), 9, y + 3, W); scr.text(sc, 9, y + 10, H);
     q.sides.forEach((p, s) => { if (!p) return; const x = s ? 92 : 38; face(scr, x, y + 2, 13, 14, 'dribblehoops', teams[s], p.idx, sec, s); scr.text(fitWords(up(p.name), 9), x + 16, y + 3, W); scr.text(`${p.pts} PTS`, x + 16, y + 10, H); }); });
 }
 // DribbleHoops' game flow: the margin through the game as a line (the home side's lead above the middle, the
@@ -102,12 +111,12 @@ export function playersCard(scr, k, sec, box, teams, names, side) {
   // (each column as wide as its widest number or its label, three between: a shooting line 17-22 never runs into the next)
   const ws = cols.map(([c, l]) => Math.max(9, textWidth(l), ...rows.map((p) => textWidth(fmt(p.cells[c])))) + 4), cw = ws.reduce((a, b) => a + b, 0), nameW = box.sport === 'gridiron' ? 44 : 146 - cw, xs = ws.map((_, j) => 8 + nameW + ws.slice(0, j + 1).reduce((a, b) => a + b, 0));
   if (box.sport === 'gridiron') { // (Grid Iron's lines by what each did: passing, rushing, receiving, defence, kicking, each in a few words)
-    rows.forEach((p, i) => { if (k * 8 < i) return; const y = 20 + i * 15; scr.rect(6, y, 148, 14, i % 2 ? S : M); scr.text(fitWords(up(p.name), 10), 9, y + 2, W);
+    const at = spread(rows.length, 20, 14); rows.forEach((p, i) => { const y = band(scr, at, i); scr.text(fitWords(up(p.name), 10), 9, y + 2, W);
       const parts = cols.filter(([c]) => p.cells[c]).map(([c, l]) => `${l} ${p.cells[c]}`); if (p.cells.td) parts.push(`${p.cells.td} TD`);
       scr.text(fitWords(parts.slice(0, 2).join('  '), 26), 9 + nameW - 1, y + 2, H); if (parts.length > 2) scr.text(fitWords(parts.slice(2).join('  '), 26), 9 + nameW - 1, y + 8, E); });
     return; }
   cols.forEach(([, l], i) => scr.text(l, xs[i] - textWidth(l), 20, E));
-  rows.forEach((p, i) => { if (k * 8 < i) return; const y = 28 + i * 13; scr.rect(6, y - 2, 148, 11, i % 2 ? S : M);
+  const at = spread(rows.length, 26, 11); rows.forEach((p, i) => { const y = band(scr, at, i, 2);
     scr.text(fitWords(up(`${p.num != null ? `${p.num} ` : ''}${p.name}`), Math.floor(nameW / 4)), 9, y, W);
     cols.forEach(([c], j) => { const v = fmt(p.cells[c]); scr.text(v, xs[j] - textWidth(v), y, j === 0 ? W : H); }); });
 }
@@ -116,7 +125,7 @@ export function playersCard(scr, k, sec, box, teams, names, side) {
 // the two sides' numbers a game, side by side, each with its league rank (the better of the two lit)
 export function teamStatsCard(scr, k, sec, pv, teams, names) {
   frame(scr, sec, t('tv.pv.stats'), teams);
-  pv.stats.slice(0, 7).forEach((x, i) => { if (k * 9 < i) return; const y = 20 + i * 13; scr.rect(6, y - 2, 148, 11, i % 2 ? S : M);
+  const st = pv.stats.slice(0, 7), at = spread(st.length, 18, 11); st.forEach((x, i) => { const y = band(scr, at, i, 2);
     const better = x.rank[0] === x.rank[1] ? -1 : x.rank[0] < x.rank[1] ? 0 : 1, l = fitWords(up(t(`tv.pv.stat.${pv.sport}.${x.key}`)), 13);
     centred(scr, l, y, H);
     // (the better of the two bright, the other a tone down; each rank after it, bright in the league's top three)
@@ -134,7 +143,7 @@ export function matchupCard(scr, k, sec, pv, mu, teams, names) {
     scr.rect(x + 2, 21, 68, 46, W); portrait(scr, x + 3, 22, 66, 44, { sport: pv.sport, animal: p.animal || sq?.animal || 'owl', num: p.num, kit: tm?.kit }, sec, { turn: s ? -1 : 1 });
     if (tm) badge(scr, x + 4, 23, 10, tm);
     scr.text(fitWords(up(`${p.num != null ? `#${p.num} ` : ''}${p.name}`), 17), x + 3, 69, W); scr.text(up(t('tv.pv.posrank', { rank: ord(p.rank), of: p.of })), x + 3, 76, p.rank <= 3 ? W : H);
-    p.stats.slice(0, 3).forEach(([key, v, avg], i) => { if (k * 6 < i) return; const y = 84 + i * 11; const lab = fitWords(up(t(`run.prop.stat.${pv.sport}.${key}`)), 10), val = fmt(v), lg = fmt(avg);
+    p.stats.slice(0, 3).forEach(([key, v, avg], i) => { const y = 84 + i * 11; const lab = fitWords(up(t(`run.prop.stat.${pv.sport}.${key}`)), 10), val = fmt(v), lg = fmt(avg);
       scr.text(lab, x + 3, y, H); scr.text(val, x + 69 - textWidth(val), y, W); scr.text(`${up(t('tv.mv.lg'))} ${lg}`, x + 3, y + 5, E); }); });
 }
 // each side's superlatives as the desk says them: its numbers in the league's top three (or last)
