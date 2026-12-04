@@ -249,8 +249,9 @@ score and the time (`situ()` in js/sport/gridiron.js).
 7. **Half time**: the fan field goal from the 25-yard line (a 35-yard kick), and the race the length of the home
    sideline: the fan, a mascot in a costume of the home team's beast, and that beast itself. The beast usually wins.
 8. **Bets**: win, by 7, by 14, and the spread. Say if a total (over/under points) should be there.
-9. **Helmets**: the leather look as a cap over each animal's crown with ear flaps, in the jersey's tone; the face
-   (snout, beak) left out in front. No face masks.
+9. **Helmets**: old school dark leather for both sides (shade for the light side, the darkest tone for the dark side),
+   the side told apart by the strip down the middle (white, or a hint); the face (snout, beak) left out in front. No
+   face masks.
 
 10. **Breaks** (BC-26): the game waits for every break, as you said; the windows are yours (injuries, after punt
     returns, after scores, timeouts, the two-minute warning) plus the ends of the first and third quarters. To keep a
