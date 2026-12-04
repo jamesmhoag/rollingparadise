@@ -1,14 +1,18 @@
 // The sport rig's sheet (docs/ANIMATION.md, "The sport rig"): the athlete at rest from every side, large and at the TV's
 // close-up size; each joint through its range; the hands' shapes; and each sport's build.
 //   node tools/rig-sheet.mjs [out.png] [build]
+//   node tools/rig-sheet.mjs out.png heads [build]   → the twelve animals' heads on the rig: side on, three-quarter, front,
+//     behind, and nodding and turning on the neck
 import { screen, K, W, E, S, H as HT, M } from '../js/ui/pix.js';
 import { pose, draw, bodyOf, BODIES } from '../js/ui/body.js';
+import { HEADS3, head3 } from '../js/ui/heads3d.js';
+import { roundSize } from '../js/ui/channels/packing.js';
 
 export const LOOK = { skin: S, suit: W, thigh: K, legs: W, shoes: K, hair: K };
 const CW = 120, CHh = 128;
 export function cell(P, o = {}) {
   const s = screen(o.w ?? CW, o.h ?? CHh); s.fill(o.bg ?? HT); const gy = (o.h ?? CHh) - 8; s.rect(0, gy + 1, o.w ?? CW, 7, M);
-  draw(s, P, o.look ?? LOOK, { x: (o.w ?? CW) / 2, y: gy, z: o.z ?? 4.6, yaw: o.yaw ?? 0, dir: o.dir ?? 1, body: o.body ?? bodyOf(o.build) });
+  draw(s, P, o.look ?? LOOK, { x: (o.w ?? CW) / 2, y: gy, z: o.z ?? 4.6, yaw: o.yaw ?? 0, dir: o.dir ?? 1, body: o.body ?? bodyOf(o.build), ...(o.animal ? { head3: head3(o.animal, { size: roundSize(o.animal) }), head3size: roundSize(o.animal) } : {}) });
   if (o.label) { s.rect(0, 0, Math.min(o.w ?? CW, o.label.length * 4 + 3), 7, K); s.text(o.label.toUpperCase(), 2, 1, W); }
   return s;
 }
@@ -25,7 +29,13 @@ export const ROM = [
 ];
 export const SIDES = [['side', 0], ['three quarter', Q], ['front', 2 * Q], ['back', -2 * Q], ['back three q', -Q]];
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === `file://${process.argv[1]}` && process.argv[3] === 'heads') {
+  const [out, , build = 'globall'] = process.argv.slice(2), cells = [], animals = Object.keys(HEADS3);
+  const views = [['side', 0, {}], ['three q', Q, {}], ['front', 2 * Q, {}], ['behind', -2 * Q, {}], ['looks up', Q, { look: { flex: -35 } }], ['turns', 0.3, { look: { twist: 60 }, spine: { twist: 10 } }]];
+  for (const [vn, yaw, spec] of views) for (const a of animals) cells.push(cell(pose(spec), { yaw, label: `${a} ${vn}`, build, animal: a, w: 84, h: 124, z: 3.4 }));
+  const argv = process.argv; process.argv = argv.slice(0, 2).concat(['x.png']); const { sheet } = await import('./tv-shots.mjs'); process.argv = argv;
+  sheet(cells, out, animals.length, 2);
+} else if (import.meta.url === `file://${process.argv[1]}`) {
   const [out = 'rig.png', build = 'globall'] = process.argv.slice(2), cells = [], cols = 7;
   const P0 = pose();
   for (const [name, yaw] of SIDES) cells.push(cell(P0, { yaw, label: name, build }));

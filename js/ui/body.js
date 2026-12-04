@@ -45,8 +45,8 @@ const at = (f, o, v) => v3.add(o, app(f, v)); // (a point v in frame f set at o)
 // upper arm 0.186, forearm 0.146, hand 0.108, shoulders 0.259 across, hip joints 0.19 apart …), the height in units
 // (a body 23 tall, as the TV's figures are). Widths and how full each muscle is, in units, per sport: an athlete's.
 export const H = 23;
-const SHARE = { thigh: 0.245, shin: 0.246, ankle: 0.039, heel: 0.05, ball: 0.094, toes: 0.042, hipHalf: 0.052, lumbar: 0.115, chest: 0.16, neck: 0.052, head: 0.13, clav: 0.098, upper: 0.186, fore: 0.146, palm: 0.058, fingers: 0.05 };
-const FULL = { glute: 1.12, quad: 1.0, vast: 0.92, ham: 0.95, add: 0.85, thighR: 1.02, kneeR: 0.72, calf: 0.82, sol: 0.7, shinR: 0.56, ankleR: 0.42, footR: 0.5,
+export const SHARE = { thigh: 0.245, shin: 0.246, ankle: 0.039, heel: 0.05, ball: 0.094, toes: 0.042, hipHalf: 0.052, lumbar: 0.115, chest: 0.16, neck: 0.052, head: 0.13, clav: 0.098, upper: 0.186, fore: 0.146, palm: 0.058, fingers: 0.05 };
+export const FULL = { glute: 1.12, quad: 1.0, vast: 0.92, ham: 0.95, add: 0.85, thighR: 1.02, kneeR: 0.72, calf: 0.82, sol: 0.7, shinR: 0.56, ankleR: 0.42, footR: 0.5,
   hipW: 1.15, waistW: 0.82, waistR: 1.22, ribW: 0.98, ribR: 1.48, chestW: 1.12, chestR: 1.56, pec: 0.82, lat: 0.72, trap: 0.62, abs: 0.85,
   delt: 0.8, bicep: 0.6, tricep: 0.6, upperR: 0.55, elbowR: 0.46, foreR: 0.56, wristR: 0.38, palmR: 0.46, fingerR: 0.23, neckR: 0.76, headR: 1.45 };
 // (the trunk's widths are half the breadth without the rounding of the flesh: a chest about 32 cm across, a waist 28,
@@ -80,7 +80,7 @@ export const LIMITS = {
   neck: { flex: [-40, 40], side: [-30, 30], twist: [-45, 45] }, head: { flex: [-35, 30], side: [-15, 15], twist: [-35, 35] },
   clav: { elev: [-10, 40], prot: [-25, 30] }, shoulder: { flex: [-65, 180], abd: [-30, 180], rot: [-80, 95] }, elbow: { flex: [0, 150] }, fore: { pron: [-85, 85] }, wrist: { flex: [-75, 80], dev: [-25, 35] },
 };
-const SIDED = ['hip', 'knee', 'ankle', 'toe', 'clav', 'shoulder', 'elbow', 'fore', 'wrist', 'hand'];
+export const SIDED = ['hip', 'knee', 'ankle', 'toe', 'clav', 'shoulder', 'elbow', 'fore', 'wrist', 'hand'];
 // at rest: stood easy, an athlete's carriage (the knees and elbows soft, the arms a little out and forward)
 export const REST = {
   root: { x: 0, z: 0, yaw: 0, tilt: 8, roll: 0 },
@@ -207,7 +207,7 @@ export const armTo = (P, body, side, want, pole) => twoBoneAngles(P, body, side,
 // volume.
 const PART = { head: 1, trunk: 2, thighL: 10, shinL: 11, footL: 12, thighR: 14, shinR: 15, footR: 16, upperL: 20, foreL: 21, handL: 22, upperR: 24, foreR: 25, handR: 26 };
 export { PART };
-const HANDS = { relaxed: [0.45, 0.6, 0.35], open: [0.05, 0.05, 0.15], fist: [1.0, 1.4, 0.75], spread: [0, 0, 0.5], grip: [0.7, 0.9, 0.55], point: [1.0, 1.4, 0.75] }; // (the fingers' bend at the knuckle and the middle joint, radians a third of a turn or so; the thumb across)
+export const HANDS = { relaxed: [0.45, 0.6, 0.35], open: [0.05, 0.05, 0.15], fist: [1.0, 1.4, 0.75], spread: [0, 0, 0.5], grip: [0.7, 0.9, 0.55], point: [1.0, 1.4, 0.75] }; // (the fingers' bend at the knuckle and the middle joint, radians a third of a turn or so; the thumb across)
 export function draw(scr, P, look, o = {}) {
   const body = o.body || bodyOf(), sk = o.sk || fk(P, body), J = sk.joints, Fr = sk.frames, F = body.F, L = body.L, st = P.stretch || {};
   const z = o.z ?? 2.6, dir = o.dir ?? 1, yaw = o.yaw ?? 0, ph = o.pitch || 0, ax = o.x ?? 80, ay = (o.y ?? 100) + 1;
@@ -276,7 +276,10 @@ export function draw(scr, P, look, o = {}) {
   }
   // ----- the neck and the head -----
   run(J.notch, J.skull, F.neckR * 1.1, F.neckR, look.neck ?? skin, PART.trunk);
-  if (o.head3) o.head3({ sk, turn, pr, z, ball, part: PART.head, yaw, dir });
+  // an animal's head in the round (heads3d.js head3()), set on this neck: its axes are the head joint's own (up its y,
+  // out its x), so it nods, tips and turns with the neck and head as posed; o.head3size: its size (the sport's)
+  if (o.head3) { const hf = Fr.head, up = app(hf, [0, 1, 0]), k = o.head3size ?? 1;
+    o.head3({ sk: { chest: v3.sub(J.skull, up), head: v3.add(J.skull, v3.mul(up, 1.9 * k)), front: app(hf, [1, 0, 0]) }, turn: 0, pr, z, ball, part: PART.head, yaw: o.yaw ?? 0, dir }); }
   else {
     const hf = Fr.head, hc = J.head;
     sph(at(hf, hc, [-0.1, 0.35, 0]), F.headR, skin, PART.head); // (the cranium)

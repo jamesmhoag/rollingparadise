@@ -39,6 +39,12 @@ for (const kind of Object.keys(B.BODIES)) for (const yaw of [0, 0.8, 1.57, 3.14,
   const s = screen(160, 140); s.fill(4); let threw = null; try { B.draw(s, B.pose({ spine: { flex: 20 }, hip: { R: { flex: 60 } }, knee: { R: { flex: 70 } } }), { skin: 2, suit: 0 }, { x: 80, y: 130, z, yaw, body: B.bodyOf(kind) }); } catch (e) { threw = e.message; }
   ok(!threw && s.px.some((p) => p !== 4), `BR-6 ${kind} drawn at ${z} px a unit, turned ${yaw}${threw ? `: ${threw}` : ''}`);
 }
+// BR-6 the twelve animals' heads set on the rig's neck, from every side, each drawn where the head is
+{ const { HEADS3, head3 } = await import('../js/ui/heads3d.js');
+  for (const a of Object.keys(HEADS3)) for (const yaw of [0, 1.57, 3.14]) { const s = screen(120, 140); s.fill(4); let threw = null, sk = B.fk(B.pose(), body);
+    try { B.draw(s, B.pose(), { skin: 2, suit: 0 }, { x: 60, y: 130, z: 4, yaw, body, head3: head3(a), head3size: 1 }); } catch (e) { threw = e.message; }
+    const top = 130 - Math.round(sk.joints.skull[1] * 4) - 2, above = s.px.slice(0, Math.max(0, top) * 120).some((q) => q !== 4);
+    ok(!threw && above, `BR-6 the ${a}'s head on the rig, turned ${yaw}${threw ? `: ${threw}` : above ? '' : ': nothing drawn above the neck'}`); } }
 // BR-7 the starting poses (step 2, tools/rig-poses.mjs): each measured back off the skeleton within its reference's
 // ranges, reached without passing a joint's range, the feet on and off the ground as the moment has them, a still
 // pose's weight over its feet and its knees out over them

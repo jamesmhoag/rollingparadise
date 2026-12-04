@@ -596,3 +596,14 @@ All nine pass after two fixes:
 - The hands read as mittens at this size.
 - The chest's twist against the hips (14–16° in the sprint) barely shows side on. It shows from three-quarter.
 - The stand's trunk is at the upright end of its range. A touch more forward carriage would read more athletic.
+
+## Review before step 3 (4 December 2026)
+
+- **The rig's parameters** are in `docs/RIG.md`, generated from the rig by `node tools/rig-params.mjs`. It covers:
+  - every joint: its parent, what it is, the order its turns are applied in, what each turn means, its range and its rest value;
+  - the landmarks;
+  - every bone's length by build;
+  - the flesh by build;
+  - the simplifications open for review.
+- **The heads.** The twelve animal heads go on the rig's neck and turn with it. The sheet (`node tools/rig-sheet.mjs out.png heads`) shows each from the side, three-quarter, front and behind, looking up, and turning.
+- **The frame rate for step 3.** The motion is made and captured at 60 frames a second first. The strips and the checks (snaps, easing, slide, arcs) run at 60, so the curves between the poses are judged with nothing hidden between frames. It is then tapered back to the frames the animated poses are shown at: the picture's 24, with poses held where the style wants a hold. The 60 and 24 versions go side by side, so anything lost in the taper shows.
