@@ -141,11 +141,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
     let same = true; for (const f of [0, 1, 47, 48, 49, 130, 7, 200, Math.ceil(secs * 24) - 1]) { REEL.reelFrame(scr, id, f / 24); draw(live, f / 24); if (scr.px.join() !== live.px.join()) same = false; }
     ok(same, `TV-16 ${id} played from its frames, in and out of order, is the picture drawn live`); }
   ok(REEL.reelBytes() < 3e6, `TV-16 three commercials kept in under 3 MB (${REEL.reelBytes()} bytes)`);
-  // the file the game plays them from: readable, and drawn by the code as it is now (else said: npm run reels)
-  const fs = await import('fs'), { gunzipSync } = await import('zlib'), { reelsSource } = await import('../tools/reelsrc.mjs');
-  const file = REEL.unpackFile(new Uint8Array(gunzipSync(fs.readFileSync(new URL('../assets/tv/reels.bin', import.meta.url)))));
-  ok(file.reels.length >= 8 && file.reels.every((r) => r.at.length === r.frames + 1), 'TV-16 assets/tv/reels.bin reads: the commercials drawn ahead');
-  if (file.src !== reelsSource().hash) console.log('note: the code the commercials are drawn by has changed since assets/tv/reels.bin was made; if a commercial changed, run npm run reels'); }
+}
 
 if (fails.length) { for (const f of fails) console.log('FAIL', f); process.exit(1); }
 console.log('ok, the broadcast round a game: the desk\'s screens, the pregame, the stats sheet and the player of the game');

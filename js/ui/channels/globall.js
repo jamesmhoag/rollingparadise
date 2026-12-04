@@ -306,6 +306,7 @@ function goal(scr, g, cam) {
   const [y0, y1] = POSTS, bx = g + d * GOAL_DEEP;
   const G0 = at(g, y0, 0), F0 = at(g, y0, 1), G1 = at(g, y1, 0), F1 = at(g, y1, 1), C0 = at(bx, y0, 0), B0 = at(bx, y0, BACK_UP), C1 = at(bx, y1, 0), B1 = at(bx, y1, BACK_UP);
   const far = [G0, F0, B0, C0], back = [C0, B0, B1, C1], roof = [F0, F1, B1, B0], near = [G1, F1, B1, C1];
+  seen(scr, 'goal', (G0[0] + G1[0] + F0[0] + F1[0]) / 4, (G0[1] + G1[1] + F0[1] + F1[1]) / 4); // (the goalmouth: what a graphic must keep off, A-13)
   // inside the goal, in the net's shade; then the far side, the back and the roof
   for (const q of [far, back, roof]) shadeQuad(scr, q, 1);
   cords(scr, far, M); cords(scr, back, M); cords(scr, roof, H, true); // (the cords nearer the camera see-through: every other knot)
@@ -1646,6 +1647,7 @@ export function callLine(text, sec, callT, b) {
 export function callStrip(scr, str, y, at = 'bottom') {
   const lines = String(str).split('\n'), n = lines.length, gap = 7;
   if (at === 'top') { scr.rect(0, 0, SW, y + 7 + (n - 1) * gap, K); scr.rect(0, y + 7 + (n - 1) * gap, SW, 1, S); lines.forEach((l, i) => centred(scr, l, y + i * gap, W)); return; }
+  if (at === 'under') { scr.tone(0, y - 2, SW, 10 + (n - 1) * gap, 1); scr.rect(0, y - 2, SW, 8 + (n - 1) * gap, K); scr.rect(0, y + 6 + (n - 1) * gap, SW, 1, M); lines.forEach((l, i) => centred(scr, l, y + i * gap, W)); return; } // (a band of its own from row y down: under the bug)
   if (at === 'over') { const y0 = y - (n - 1) * gap; scr.rect(0, y0, SW, 8 + (n - 1) * gap, K); lines.forEach((l, i) => centred(scr, l, y0 + 2 + i * gap, W)); return; }
   const y0 = y - (n - 1) * gap; scr.tone(0, y0 - 4, SW, SH - y0 + 4, 1); scr.rect(0, y0 - 2, SW, SH - y0 + 2, K); scr.rect(0, y0 - 2, SW, 1, M); lines.forEach((l, i) => centred(scr, l, y0 + i * gap, W));
 }
@@ -1666,9 +1668,11 @@ function bar(scr, f, sd, stop, sec, replay, callT) {
     const row = y + 18 + team * 6; scr.text(sd.c[team].code.slice(0, 1), x + 3, row, H);
     (b.pens?.[team] || []).forEach((g, i) => { const mx = x + 10 + i * 5; scr.rect(mx, row, 4, 4, g ? W : M); if (!g) scr.line(mx, row, mx + 3, row + 3, K); });
   }
-  // the call along the bottom, for a few seconds after it is made
-  const str = callLine(callText(b.call, sd), sec, callT, b);
-  const cy = SH - SAFE_Y - 6; if (str) callStrip(scr, str, cy);
+  // the call along the bottom, for a few seconds after it is made; in the shots framed low (the penalty from behind
+  // the taker, the kick-off on the centre spot, the close cameras on the ball at the feet), where the ball is at the
+  // foot of the picture, a band under the bug instead (A-13: never over the ball)
+  const str = callLine(callText(b.call, sd), sec, callT, b), low = b.scene === 'pens' || b.scene === 'kickoff' || b.scene === 'close';
+  const cy = SH - SAFE_Y - 6; if (str) { if (low) callStrip(scr, str, y + h + 3, 'under'); else callStrip(scr, str, cy); }
   // live (or a replay, in the highlights)
   const tag = (replay ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = replay ? 3 : 9, tx = SW - SAFE_X - textWidth(tag) - pad;
   scr.rect(tx, SAFE_Y - 2, SW - tx, 9, K); if (!replay && wave(sec, 4, 0) > -0.5) scr.disc(tx + 4, SAFE_Y + 2, 1, W);

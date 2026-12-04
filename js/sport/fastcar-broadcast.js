@@ -27,7 +27,7 @@ export const SHOT_MIN = 2, HANDOFF = 2, SHOT_MAX = 12;
 // a challenge near the front is cut to about this often (seconds), at most
 export const CHALLENGE_EVERY = 14;
 // the share of quiet hand-ons that go to a follow shot of the lead pack instead (5–9 seconds)
-export const FOLLOW_SHARE = 0.02;
+export const FOLLOW_SHARE = 0.03;
 // an action shot runs at least this long (seconds), so a challenge is seen through, not glimpsed
 export const ACTION_MIN = 4;
 // a crash: after its replay, the driver out of the car and all right, this long; the wreck being cleared away: the
@@ -136,7 +136,7 @@ function camFor(r, car, b, rng, mode = 'static', eb = null) {
   const n = r.n, need = Math.ceil(HANDOFF * 1.2 / beatSecs()), p = (bb) => r.D[Math.min(r.B, bb) * n + car], pitting = r.S[Math.min(r.B, b) * n + car] === PITTING;
   const full = Math.ceil(5 / beatSecs());
   if (pitting) return 'pits';
-  if (mode === 'tense' && rng.chance(0.7)) return rng.chance(0.5) ? 'chase' : 'side';
+  if (mode === 'tense' && rng.chance(0.7)) return follower(rng, r, car, b);
   let best = null, keep = 0, any = null, anyK = 0;
   for (const cam of CAMERAS) {
     if (cam.id === 'pits') continue;
@@ -153,8 +153,21 @@ function camFor(r, car, b, rng, mode = 'static', eb = null) {
   }
   // (no static camera would have it for a whole shot: the one that has it longest, else a chase camera, which
   // goes with the car)
-  return best || any || (rng.chance(0.5) ? 'chase' : 'side');
+  return best || any || follower(rng, r, car, b);
 }
+// F4 the cameras that go with a car: behind it, alongside it, or on it (onboard: over the car's roof, looking up the
+// road at the cars ahead), a third each
+// (onboard only with a car close enough to show: one just ahead to look at, or, for a car with none ahead (the
+// leader), one just behind, the camera turned to look back at it; the shot's `back` says which, `on` which car)
+export const FOLLOWERS = ['chase', 'side', 'onboard'];
+export const ONBOARD_NEAR = 3; // (increments between them: a few car lengths)
+export function onboardOf(r, car, b) {
+  const n = r.n, B = Math.min(r.B, b), o = orderAt(r, B), k = o.indexOf(car), d = (c) => r.D[B * n + c];
+  if (k > 0 && r.S[B * n + o[k - 1]] !== OUT && d(o[k - 1]) - d(car) < ONBOARD_NEAR) return { back: false, on: o[k - 1] };
+  if (k >= 0 && k + 1 < o.length && r.S[B * n + o[k + 1]] !== OUT && d(car) - d(o[k + 1]) < ONBOARD_NEAR) return { back: true, on: o[k + 1] };
+  return null;
+}
+export const follower = (rng, r = null, car = null, b = 0) => { const pick = FOLLOWERS[Math.floor(rng.next() * 3) % 3]; return pick === 'onboard' && !(r && onboardOf(r, car, b)) ? (rng.chance(0.5) ? 'chase' : 'side') : pick; };
 // The shot list for a race: [{ t0, t1, cam, car, why, pri }] in seconds from the race's green flag, over the race and
 // the cool-down after the flag. A replay shot carries `from` (the race second it shows from); a commercial break is
 // cam 'ad' with its `ads`.
@@ -181,7 +194,7 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
   const lapB = beatsPerLap(), closing = flagB - 10 * lapB; // (the last ten laps)
   const OUT_B = secs(ACTION_OUT), MAX_B = secs(ACTION_MAX());
   let laterClear = null, cur = null, packs = packCount(r, 0), pending = null, waiting = null, quiet = 0, nextBreak = secs(BREAK_EVERY() / pace()), nextDesk = secs((DESK_EVERY() * 0.6) / pace()), deskUntil = -1;
-  const cut = (b, cam, car, why, pri, o = {}) => { if (cur) cur.t1 = at(b); cur = { t0: at(b), t1: at(end), cam, car, why, pri, b0: b, ...o }; shots.push(cur); };
+  const cut = (b, cam, car, why, pri, o = {}) => { if (cur) cur.t1 = at(b); cur = { t0: at(b), t1: at(end), cam, car, why, pri, b0: b, ...o, ...(cam === 'onboard' ? { back: !!onboardOf(r, car, b)?.back } : {}) }; shots.push(cur); };
   const age = (b) => (b - cur.b0) * bs;
   const leaderAt = (b) => orderAt(r, b)[0];
   // a challenge worth a cut: near the front, one that gets alongside (or any in the top four), not the same pair again
@@ -285,9 +298,9 @@ export function direct(r, rng = new RNG((r.seed ^ 0x2545f491) >>> 0), ads = () =
     if (cur.car !== lead && !pack.has(cur.car) && age(b) >= SHOT_MIN && (cur.hold != null ? !acting(b) : age(b) >= 4)) { cut(b, camFor(r, lead, b, rng), lead, 'lead pack', 0); continue; }
     // a static camera handing on as the car leaves its picture (the action it is on goes with it)
     // now and then, quiet, the lead pack followed for a while (alongside or from behind) to break the run of composed shots
-    if (age(b) >= HANDOFF && !camHolds(cur, b) && cur.pri === 0 && b < closing && rng.chance(FOLLOW_SHARE)) { heldMax = 5 + rng.next() * 4; cut(b, rng.chance(0.5) ? 'side' : 'chase', lead, 'lead pack', 0); continue; }
+    if (age(b) >= HANDOFF && !camHolds(cur, b) && cur.pri === 0 && b < closing && rng.chance(FOLLOW_SHARE)) { heldMax = 5 + rng.next() * 4; cut(b, follower(rng, r, lead, b), lead, 'lead pack', 0); continue; }
     // an action going on out of a static camera's picture: now and then it is followed (alongside or behind) instead
-    if (age(b) >= HANDOFF && !camHolds(cur, b) && cur.pri > 0 && acting(b) && rng.chance(0.2)) { cut(b, rng.chance(0.5) ? 'side' : 'chase', cur.car, 'follow', Math.min(3, cur.pri), { hold: cur.hold, act0: cur.act0 }); continue; }
+    if (age(b) >= HANDOFF && !camHolds(cur, b) && cur.pri > 0 && acting(b) && rng.chance(0.2)) { cut(b, follower(rng, r, cur.car, b), cur.car, 'follow', Math.min(3, cur.pri), { hold: cur.hold, act0: cur.act0 }); continue; }
     if (age(b) >= HANDOFF && !camHolds(cur, b)) { const car = pack.has(cur.car) || cur.pri > 0 ? cur.car : lead, on = car === cur.car && acting(b); cut(b, camFor(r, car, b, rng, 'static', on ? cur.eb : null), car, cur.why === 'lead pack' ? 'lead pack' : 'handoff', cur.pri > 3 ? 3 : cur.pri, on ? { eb: cur.eb, hold: cur.hold, act0: cur.act0 } : {}); continue; }
     if (age(b) < SHOT_MIN) continue;
     // a held shot moved on

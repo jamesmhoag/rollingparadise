@@ -174,9 +174,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // after the catch: [[tt, yard line, w] …], from at0, the seconds into the kick it is caught), by (the tackler), td
   // (true: the returner's; 1: the cover's, off a fumble), fum (the cover has it), nw, tt }; the event keeps the
   // engine's tracks and who each is (e.rix: the two units' squad places)
-  const kickReturn = (e, rk, kk, kind, land, rw, los, at0) => {
+  const kickReturn = (e, rk, kk, kind, land, rw, los, at0, gap = null) => {
     const who = rng.chance(0.5) ? WR3 : 19, offIx = [who, ...RET_UNIT.filter((i) => i !== who)].slice(0, 11), dfnIx = [kind === 'punt' ? P_AT : K_AT, ...COVER_UNIT];
-    const r = playSnap({ rng, T, play: 'return', def: 'zone', yl: land, w0: rw, form: 'gun', kick: { kind, land, w: rw, los }, off: offIx.map((i) => pl(rk, i)), dfn: dfnIx.map((i) => pl(kk, i)),
+    const r = playSnap({ rng, T, play: 'return', def: 'zone', yl: land, w0: rw, form: 'gun', kick: { kind, land, w: rw, los, gap }, off: offIx.map((i) => pl(rk, i)), dfn: dfnIx.map((i) => pl(kk, i)),
       num: (side, i) => (side ? num(kk, dfnIx[i - D]) : num(rk, offIx[i])), lite });
     const place = (i) => (i < D ? offIx[i] : dfnIx[i - D]), sideOf = (i) => (i < D ? rk : kk);
     for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) { hit(sideOf(m.by), place(m.by)); hit(sideOf(m.of), place(m.of)); }
@@ -370,22 +370,25 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // (GK-3 from the shadow of his own goal posts the punter has no room: he kicks sooner and the rush is on him sooner;
     // blocked back there, it is in the end zone)
     const blocked = rng.chance(T.puntBlock * (yl < 10 ? 1 + (10 - yl) * T.deepPunt : 1)), dist = 36 + Pp.leg * 16 + (rng.next() - 0.5) * T.puntSpread, land = 100 - yl - dist; // (the receiving side's yard line)
-    let res, start, ret = null, who = rng.chance(0.5) ? WR3 : 19, by = -1, td = false, nw = MID + (rng.next() - 0.5) * 16;
+    let res, start, ret = null, who = rng.chance(0.5) ? WR3 : 19, by = -1, td = false, nw = MID + (rng.next() - 0.5) * 16, gap = 99;
     if (blocked) { res = 'block'; start = 100 - (yl - 7); if (yl - 7 <= 0) { td = rng.chance(0.6); start = 99; e.safety = !td; } e.land = Math.round((100 - yl + 7) * 10) / 10; e.dt = 4; e.rt = 3; }
     else {
       e.land = Math.round(land * 10) / 10;
       if (land <= 0) { res = 'tb'; start = 20; }
       else if (land < 10 && rng.chance(0.6)) { res = 'down'; start = Math.max(1, Math.round(land)); }
       else if (rng.chance(T.puntOob)) { res = 'oob'; start = Math.round(land); nw = rng.chance(0.5) ? 1 : WID - 1; }
-      else if (rng.chance(T.fairCatch + (land < 15 ? 0.3 : 0))) { res = 'fc'; start = Math.round(land); }
+      // GR-14 the fair catch is the returner's read of the cover: the gunners down on him as it comes down (how far they
+      // got in the ball's hang time, by their speed, against the jammers holding them up) and he waves for it; with room
+      // he catches it and runs
+      else if ((gap = Math.max(1, dist - (4.9 + Pp.leg * 0.9 + (rng.next() - 0.5) * 0.8) * (6.4 + pl(k, 19).spd * 2.6) * (0.62 + rng.next() * 0.38))) < T.fcGap + (land < 15 ? 4 : 0) && rng.chance(T.fairCatch)) { res = 'fc'; start = Math.round(land); }
       else if (rng.chance(T.muff)) { res = 'muff'; start = Math.round(land); }
       else {
-        res = 'ret'; const r = kickReturn(e, rk, k, 'punt', land, nw, 100 - yl, 4.2); let fum2;
+        res = 'ret'; const r = kickReturn(e, rk, k, 'punt', land, nw, 100 - yl, 4.2, gap); let fum2;
         ({ start, ret, by, td, nw } = r); fum2 = r.fum; e.fum = fum2; e.retTt = r.tt;
       }
       e.dt = 5 + (ret ? Math.round(e.retTt) : 0); e.rt = 4.4 + (ret ? e.retTt : 0.6);
     }
-    Object.assign(e, { res, ret, who: e.who ?? who, by, td, dist: Math.round(dist) }); tick(e.dt);
+    Object.assign(e, { res, ret, who: e.who ?? who, by, td, dist: Math.round(dist), ...(gap < 99 ? { gap: Math.round(gap * 10) / 10 } : {}) }); tick(e.dt);
     if (e.safety) { points(rk, 2); fin(e); if (q >= 5 && otDone()) { over = true; return; } off = k; kickoff(k, 'free', 20); return; } // (blocked, and his side fell on it in its own end zone: a safety)
     if ((res === 'muff' && rng.chance(0.5)) || (e.fum && td !== 1)) { off = k; yl = clamp(Math.round(100 - start), 1, 99); down = 1; togo = Math.min(10, 100 - yl); running = false; fin(e); return; } // (muffed or fumbled, and the cover fell on it)
     if (td === 1) { off = k; yl = 100; points(k, 6); ST[k].td++; fin(e); tryAfter(k, e); return; }
@@ -442,7 +445,7 @@ export const gridHit = BETS.hit, strengthsFor = BETS.strengthsFor, script = BETS
 // shows it (q, clock: [from, to] seconds into the quarter, score, down, togo, yl, off, tos, flag) and rp: a replay of an
 // earlier event shown on it; call (the line along the bottom from here on: { key, team, who, who2, n }), hype (0 … 1),
 // cheer (whose moment it was: the crowd is the home side's).
-export const PRE_SECS = 6, CARD_SECS = 5, TOSS_SECS = 5, HUDDLE_SECS = 1.6, LINE_SECS = 1.4, REPLAY_SECS = 3, AFTER_SECS = 0.9;
+export const PRE_SECS = 6, CARD_SECS = 5, TOSS_SECS = 5, HUDDLE_SECS = 2.4, LINE_SECS = 1.4, REPLAY_SECS = 3, AFTER_SECS = 2.4, WALKUP_SECS = 3.6;
 // a flag's call and a runner's move's call, by kind
 const PEN_CALL = { false: 'tv.gi.pen.false', offside: 'tv.gi.pen.offside', delay: 'tv.gi.pen.delay', hold: 'tv.gi.pen.hold', dhold: 'tv.gi.pen.dhold', dpi: 'tv.gi.pen.dpi', rough: 'tv.gi.pen.rough', mask: 'tv.gi.pen.mask' };
 const INJ_CALL = { plays: 'tv.gi.call.inj.plays', game: 'tv.gi.call.inj.game', weeks: 'tv.gi.call.inj.weeks' };
@@ -456,7 +459,7 @@ export function broadcast(m) {
   const beats = [], clips = [];
   // (the game as the bar has it; lu: each side's lineup, place by place, as injuries change it: GR-20)
   const st = { q: 1, score: [0, 0], down: 1, togo: 10, yl: 25, off: -1, tos: [T.timeouts, T.timeouts], flag: false, w: MID, lu: [0, 1].map(() => Array.from({ length: 24 }, (_, j) => j)) };
-  let t = 0, call = null, clk = 0, finale = 0;
+  let t = 0, call = null, clk = 0, finale = 0, lastPlay = null;
   // a call names players by their place on the field (who of its team's, who2 of the other's, or the same); the words
   // want the man in it now: his index in the squad and bench (ids)
   const named = (c) => { if (!c || c.ids) return c; const tm = c.team ?? 0, t2 = c.other ?? tm, id = (k, x) => (x != null && x >= 0 && x < 24 ? st.lu[k][x] : x); return { ...c, who: id(tm, c.who), who2: id(t2, c.who2), ids: true }; };
@@ -471,7 +474,8 @@ export function broadcast(m) {
   // both clocks count down through them at the real rate: the game clock if it was running, the play clock to its
   // number at the snap. (from: seconds before the snap the beat starts; dur: how long it is)
   const ticking = (e, from, dur) => ({ clock: e.ran ? [Math.max(clk, e.t - from), Math.max(clk, e.t - from + dur)] : [e.t, e.t], pcl: e.pc != null ? [e.pc + from, e.pc + from - dur] : null });
-  const live = (e, i, o = {}) => { const dur = Math.max(1.2, e.rt || 1.5), b = add(e.act, dur, { e, i, ...before(e), clock: [e.t, Math.min(quarterSecs(e.q), e.t + e.dt)], ...o }); sync(e); return b; };
+  const live = (e, i, o = {}) => { const dur = Math.max(1.2, e.rt || 1.5) + (e.td && e.act === 'snap' ? 1.3 : 0), b = add(e.act, dur, // (a score: the run-in after it, GB-3)
+    { e, i, ...before(e), clock: [e.t, Math.min(quarterSecs(e.q), e.t + e.dt)], ...o }); sync(e); return b; };
   tv.fixed('pre');
   add('pre', PRE_SECS, { scene: 'card', card: 'pre', call: { key: 'tv.gi.call.shortly' } });
   add('runout', 4.5, { cam: 'tunnel', team: 0, hype: 1, cheer: 0, call: { key: 'tv.gi.call.runout', team: 0 } }); // (GB-9 the home side runs out, the crowd up)
@@ -515,8 +519,25 @@ export function broadcast(m) {
     const big = isBig(e), k = e.off;
     if (e.act === 'snap' && e.res !== 'kneel' && e.o !== 'spike' && !e.try) { // GB-2 between plays: the huddle or the caller, then the line-up
       const ln = e.hurry ? 0.9 : LINE_SECS, hd = e.hurry ? 0 : HUDDLE_SECS;
-      if (hd) { if (rng.chance(0.55)) add('huddle', hd, { cam: 'huddle', team: k, ...before(e), ...ticking(e, hd + ln, hd), hype: 0.3 }); else add('caller', hd, { cam: 'coach', team: rng.chance(0.75) ? k : 1 - k, ...before(e), ...ticking(e, hd + ln, hd), hype: 0.3 }); }
-      add('line', ln, { e, i, ...before(e), ...ticking(e, ln, ln), hype: e.hail ? 0.7 : 0.35, line: true, ...(e.aud ? { call: { key: e.dchk ? 'tv.gi.call.audible2' : 'tv.gi.call.audible', team: k, who: QB } } : e.hail ? { call: { key: 'tv.gi.call.hail', team: k } } : {}) });
+      const huddleShot = (huddle, tick) => (huddle ? add('huddle', hd, { cam: 'huddle', team: k, ...before(e), ...tick, hype: 0.3 }) : add('caller', hd, { cam: 'coach', team: rng.chance(0.75) ? k : 1 - k, ...before(e), ...tick, hype: 0.3 }));
+      const lineShot = (tick) => add('line', ln, { e, i, ...before(e), ...tick, hype: e.hail ? 0.7 : 0.35, line: true, ...(e.aud ? { call: { key: e.dchk ? 'tv.gi.call.audible2' : 'tv.gi.call.audible', team: k, who: QB } } : e.hail ? { call: { key: 'tv.gi.call.hail', team: k } } : {}) });
+      // GB-17 the time between plays, shown as it passes: from the end of the last play (if it was this side's snap,
+      // and nothing came between) the sides walk back, huddle, walk up and set, the clocks running as they do, the
+      // snap before the play clock runs out (cut to the huddle or the caller while they are in it)
+      const pi = lastPlay?.i, pe = E[pi], since = lastPlay ? beats.slice(beats.indexOf(lastPlay.b) + 1) : [];
+      if (pe && pe.act === 'snap' && !pe.try && pe.next === k && since.every((x) => x.kind === 'after' || x.kind === 'replay' || x.kind === 'crowd') && since[0]?.kind === 'after' && e.pc != null) {
+        const real = (40 - e.pc) * T.betweenReal, spent = since.reduce((a, x) => a + x.dur, 0), walk = e.hurry ? 2.6 : WALKUP_SECS;
+        const back = Math.max(1.5, real - spent - hd - walk - ln), t0 = since[0].t + since[0].dur, after = since[0].dur, brk = t + back + hd - t0, line = brk + walk;
+        const chor = { p: pi, t0, after, brk, line };
+        // (the walk back on the main camera; a long wait cut with the callers on the sidelines and the side waiting)
+        const wide = Math.min(back, 9), rest = back - wide; add('back', wide, { e, i, chor, ...before(e), hype: 0.25 });
+        if (rest > 3) { const sh = rest > 6 ? [0.4, 0.3, 0.3] : [1]; sh.forEach((f, n) => (n === 1 ? add('back', rest * f, { e, i, chor, ...before(e), hype: 0.25 }) : add('caller', rest * f, { cam: 'coach', team: n === 0 ? 1 - k : k, ...before(e), hype: 0.3 }))); }
+        else if (rest > 0) beats.at(-1).dur += rest, t += rest;
+        if (hd) huddleShot(rest > 3 || rng.chance(0.55), {});
+        add('walkup', walk, { e, i, chor, ...before(e), hype: 0.3 });
+        lineShot({});
+        for (const x of [...since, ...beats.slice(beats.indexOf(since.at(-1)) + 1)]) Object.assign(x, ticking(e, t - x.t, x.dur)); // (the clocks through it all, to the snap)
+      } else { if (hd) huddleShot(rng.chance(0.55), ticking(e, hd + ln, hd)); lineShot(ticking(e, ln, ln)); }
     } else if (e.act === 'fg' || e.act === 'punt' || e.act === 'snap') add('line', 1.2, { e, i, ...before(e), ...(e.pc != null ? ticking(e, 1.2, 1.2) : {}), hype: 0.4, line: true });
     else if (e.act === 'kick') add('line', 1.4, { e, i, ...before(e), hype: 0.45, line: true, call: { key: e.kind === 'onside' ? 'tv.gi.call.onside' : 'tv.gi.call.kickoff', team: e.off } });
     const o = { hype: 0.4, cheer: -1, cam: e.act === 'fg' ? 'kick' : 'main' };
@@ -550,7 +571,7 @@ export function broadcast(m) {
       else { const mv = (e.moves || []).find((x) => x.miss && MOVE_CALL[x.kind]); const tk = (e.moves || []).find((x) => x.kind === 'tackle')?.by; o.call = mv ? { key: MOVE_CALL[mv.kind], ...nm(k, car), who2: mv.by, other: d } : tk >= 0 ? { key: e.yds < 0 ? 'tv.gi.call.bighit' : e.kind === 'pass' ? 'tv.gi.call.catchtk' : 'tv.gi.call.runtk', ...nm(k, car), who2: tk, other: d, n: e.yds } : { key: e.kind === 'pass' ? 'tv.gi.call.catch' : 'tv.gi.call.run', ...nm(k, car), n: e.yds }; o.hype = 0.35; o.cheer = e.yds >= 4 ? k : e.yds <= 0 ? d : -1; }
       if (e.yds <= 0 && !e.td && e.down === 3 && e.res !== 'inc') o.cheer = d;
     }
-    const b = live(e, i, o); if (b.flag) st.flag = false;
+    const b = live(e, i, o); if (b.flag) st.flag = false; lastPlay = { i, b };
     if (isFinite(b.e?.t)) lastSnapT = b.e.t;
     // after it: the pile, a celebration, the replay (GB-4, GB-6)
     const scored = e.td || (e.act === 'fg' && e.kind === 'fg' && e.good) || e.safety;

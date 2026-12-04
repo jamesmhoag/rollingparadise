@@ -35,8 +35,8 @@ export function topOf(sport, o = {}) {
     });
     return all.sort((a, b) => b.worth - a.worth || b.base - a.base);
   }
-  if (sport === 'fastcar') return DRIVERS.map((d) => { const r = o.drivers?.(d.name) || d; return { sport, name: d.name, team: `#${d.num}`, num: d.num, animal: d.animal, kit: { shirt: d.livery?.body === 'shade' ? 'dark' : 'light', pattern: 'plain' }, worth: (r.wins || 0) * 3 + (r.podiums || 0), base: 0 }; }).sort((a, b) => b.worth - a.worth || a.name.localeCompare(b.name));
-  if (sport === 'packing') return PACKERS.map((p) => { const r = o.packers?.(p.name) || p; return { sport, name: p.name, team: `${r.w}–${r.l}`, num: null, animal: p.animal, kit: { shirt: 'dark', pattern: 'plain' }, worth: (r.w || 0) / Math.max(1, (r.w || 0) + (r.l || 0)) + (r.w || 0) * 0.001, base: 0 }; }).sort((a, b) => b.worth - a.worth || a.name.localeCompare(b.name));
+  if (sport === 'fastcar') return DRIVERS.map((d) => { const r = o.drivers?.(d.name) || d; return { sport, name: d.name, team: `No ${d.num}`, num: d.num, animal: d.animal, kit: { shirt: d.livery?.body === 'shade' ? 'dark' : 'light', pattern: 'plain' }, worth: (r.wins || 0) * 3 + (r.podiums || 0), base: 0 }; }).sort((a, b) => b.worth - a.worth || a.name.localeCompare(b.name));
+  if (sport === 'packing') return PACKERS.map((p) => { const r = o.packers?.(p.name) || p; return { sport, name: p.name, team: `${r.w}-${r.l}`, num: null, animal: p.animal, kit: { shirt: 'dark', pattern: 'plain' }, worth: (r.w || 0) / Math.max(1, (r.w || 0) + (r.l || 0)) + (r.w || 0) * 0.001, base: 0 }; }).sort((a, b) => b.worth - a.worth || a.name.localeCompare(b.name));
   if (sport === 'beast') return BEASTS.map((x) => { const r = o.beasts?.(x.name) || x; return { sport, name: x.name, team: x.kind, kind: x.kind, num: null, animal: null, kit: { shirt: 'light', pattern: 'plain' }, worth: (r.wins || 0) * 3 + (r.places || 0) * 2 + (r.shows || 0), base: 0 }; }).sort((a, b) => b.worth - a.worth || a.name.localeCompare(b.name));
   return [];
 }
@@ -63,5 +63,10 @@ export function progress(set, sport) {
 export function openPack(set, seed, n = 5) {
   const rng = new RNG(seed >>> 0 || 1), all = cardsOf(set), C = collection(), got = [];
   for (let k = 0; k < n; k++) { const c = rng.weighted(all, (x) => (x.rank <= 3 ? 1 : 3)); C.have[c.id] = (C.have[c.id] || 0) + 1; got.push(c); }
-  save(); return got;
+  save(); return [...got.filter((c) => c.rank > 3), ...got.filter((c) => c.rank <= 3)]; // (the chase cards at the back, as a pack is packed)
 }
+// An Athlete Pack's look: the season's set on it, a new colourway each season (so a new set's packs are told apart on
+// the counter). For ui/foilpack.js openPack.
+const PACK_INKS = [['#d23a3a', '#ffffff', '#1d3a8a'], ['#1d7a3a', '#ffe25a', '#0b2a14'], ['#1d3a8a', '#ff8a00', '#ffffff'], ['#7a2d7a', '#ffd76a', '#22082b']];
+export function packOf(season) { const [color, a, b] = PACK_INKS[(season - 1) % PACK_INKS.length];
+  return { name: `Season ${season} Athletes`, look: { color, ink: '#ffffff', print: { pattern: season % 2 ? 'stripes' : 'diamonds', colors: [a, b] }, symbol: { id: 'star5' } } }; }

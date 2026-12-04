@@ -28,7 +28,7 @@ const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-un
 page.on('pageerror', (e) => console.error('page:', e.message)); page.on('console', (m) => { if (m.text().startsWith('reel ')) console.log(m.text()); });
 await page.goto(`http://localhost:${PORT}/__reels`); await page.waitForTimeout(500);
 const t0 = Date.now();
-const src = reelsSource().hash;
+const src = await reelsSource(); // (what they are drawn from, for the checks: tools/reelsrc.mjs)
 const out = await page.evaluate(async (src) => {
   const A = await import('/js/ui/channels/ads.js'), R = await import('/js/ui/channels/adreel.js'), P = await import('/js/ui/pix.js');
   const { fontsIdle } = await import('/js/ui/brand.js'), { filmedIdle } = await import('/js/ui/channels/filmed.js');

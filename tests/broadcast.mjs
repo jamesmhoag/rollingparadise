@@ -113,5 +113,25 @@ function cutsAway(label, bc, ch, bankOf) {
     if (crowd(along, h, far, 3, 5, true, lively, 1) !== crowd(along, h, far, 150, 97, true, lively, 1)) moved++; }
   ok(moved === 0, `the crowd is fixed to the stand, not the picture (${moved} of 400 spots changed with where they were drawn)`); }
 
+// A-13 the graphics never cover what the picture is about: in every sport, a whole broadcast drawn as it went out and
+// clean, and every player, runner, car, ball, goal and close-up's head the channel noted checked for the interface on it
+// (tools/ui-cover.mjs). FastCar's static cameras watch cars come from far up the road and go under the lens: a car
+// coming in at a picture's edge is let through, a few in a hundred.
+{ const { survey } = await import('../tools/ui-cover.mjs'), MAX = { packing: 0.5, globall: 0.5, kickball: 0.5, dribblehoops: 0.5, gridiron: 0.5, beast: 1, fastcar: 3 };
+  for (const [sport, max] of Object.entries(MAX)) { const { sum } = survey(sport, 160, [101]), pc = (100 * sum.covered) / Math.max(1, sum.keys);
+    ok(sum.keys > 100 && pc <= max, `A-13 ${sport}: graphics over ${sum.covered} of ${sum.keys} key things in the picture (${pc.toFixed(1)}%, at most ${max}%)`); } }
+
+// A-4, B3 the ticker: each call on whole from the lane's right-hand end, after the one before is a gap clear of it;
+// none overlapping; a stale small one dropped, a big one never; nothing drawn outside the lane
+{ const { crawlPlan, crawl, GAP, SPEED, MAX_LAG } = await import('../js/ui/crawl.js'), { screen } = await import('../js/ui/pix.js');
+  const items = [{ t: 0, text: 'GREEN FLAG', pri: 5 }, { t: 1, text: 'ONE PASSES TWO ON THE OUTSIDE', pri: 2 }, { t: 1.5, text: 'THREE PASSES FOUR', pri: 2 }, { t: 2, text: 'FIVE PASSES SIX', pri: 1 }, { t: 2.2, text: 'SEVEN PASSES EIGHT', pri: 1 }, { t: 2.4, text: 'CRASH IN TURN ONE', pri: 6 }];
+  const plan = crawlPlan(items, { key: 0, keep: 5 }); let bad = 0;
+  plan.forEach((p, k) => { if (p.enter < p.t - 1e-9) bad++; if (k && p.enter < plan[k - 1].enter + (plan[k - 1].w + GAP) / SPEED - 1e-9) bad++; if (p.enter - p.t > MAX_LAG && p.pri < 5) bad++; });
+  ok(bad === 0 && plan.some((p) => p.text.startsWith('CRASH')) && plan.length < items.length, `A-4 the ticker queues its calls whole, a gap apart, drops the stale small ones and never a big one (${plan.map((p) => p.text.split(' ')[0]).join(', ')})`);
+  let outside = 0, firstX = new Map(); for (let s = 0; s < 40; s += 0.05) { const sc = screen(160, 120); sc.notes = []; sc.fill(3); crawl(sc, plan, s, 10, 90, 50, 0);
+    for (let y = 0; y < 120; y++) for (let x = 0; x < 160; x++) if (sc.px[y * 160 + x] === 0 && (x < 10 || x >= 90)) outside++;
+    for (const q of sc.notes) if (!firstX.has(q.text)) firstX.set(q.text, q.x); }
+  ok(outside === 0 && [...firstX.values()].every((x) => x >= 90 - SPEED * 0.05 - 1), `A-4 each call comes on at the lane's right-hand end and nothing is drawn outside it (${outside} pixels out; first seen at ${[...firstX.values()].join(', ')})`); }
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log('ok, broadcast: cameras that hold, stoppages cut away');

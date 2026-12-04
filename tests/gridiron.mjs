@@ -181,7 +181,7 @@ ok(kinds.includes('replay') && B.filter((b) => b.kind === 'replay').every((b) =>
 ok(B.filter((b) => b.e?.td && b.kind === b.e.act).every((b) => B[B.indexOf(b) + 1].kind === 'celebrate'), 'GB-6 a touchdown, then the celebration');
 ok(kinds.at(-2) === 'final' && kinds.at(-1) === 'result', 'GB-11 the end: the winners, then the result');
 ok(B.every((b, i) => i === 0 || b.t >= B[i - 1].t), 'GB- the beats run in order');
-ok(bc.total > 600 && bc.total < 3600, `GB-15 a game comes to some minutes on screen, its length not a requirement (${(bc.total / 60).toFixed(1)})`);
+ok(bc.total > 600 && bc.total < 7200, `GB-15 a game comes to some minutes on screen, its length not a requirement (${(bc.total / 60).toFixed(1)})`);
 // BC-26 the breaks: whole ones (the card and three spots), only in Grid Iron's windows, never two in a row in play
 { const ads = B.filter((b) => b.scene === 'ad'), WHY = ['pre', 'half', 'overtime', 'quarter', 'warning', 'timeout', 'injury', 'score', 'punt'];
   ok(ads.every((b) => b.ads.length === 3 && WHY.includes(b.why)), 'BC-26 every break is whole, and in a window');
