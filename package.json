@@ -12,6 +12,7 @@
     "audit:singles": "node tests/audit/run.mjs all 150 audit-singles.jsonl && node tests/audit/aggregate.mjs audit-singles.jsonl audit-singles.json",
     "audit:combos": "node tests/audit/combos.mjs audit-singles.json 150 audit-combos",
     "merge-content": "node tools/merge-content.mjs",
+    "reels": "node tools/reels.mjs",
     "check:hovers": "node tools/check-hovers.cjs",
     "report:fastcar": "node tests/fastcar-report.mjs",
     "report:globall": "node tests/globall-report.mjs",

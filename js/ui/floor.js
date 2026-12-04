@@ -2,7 +2,7 @@
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
 import { devShopRow } from './dev.js';
-import { follow, finishIfOver, startAtFor, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet, warmBook } from './bookui.js';
+import { follow, finishIfOver, startAtFor, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet, warmBook, openBook } from './bookui.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
 import { openPack } from './foilpack.js';
@@ -388,7 +388,7 @@ function loungePanel() {
 // plain ticket or parlay (its legs carried from game to game as you step through them), and the tickets you hold on it,
 // Checked there once it is over. Games your tickets need from earlier floors are on the big board too, to check.
 function bookPanel() {
-  const run = app.run, B = run.fs.book; let stake = Math.min(Math.max(B.min, 0), run.purse), parlay = false;
+  const run = app.run, B = run.fs.book; openBook(run); let stake = Math.min(Math.max(B.min, 0), run.purse), parlay = false;
   const stakeNum = h('b', { class: 'num gold-t' });
   const done = after(render);
   const setStake = (v) => { stake = Math.max(B.min, Math.min(run.purse, Math.round(v))); render(); };

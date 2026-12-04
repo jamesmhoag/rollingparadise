@@ -19,6 +19,7 @@ import { RNG, clamp } from '../util.js';
 import { TUNING } from '../content/tuning.js';
 import { KINDS, KIND_IDS, BEASTS, styleOf, realmOf } from '../content/beasts.js';
 import { JOCKEYS } from '../content/jockeys.js';
+import { once, simKey } from '../played.js';
 import { PATHS, GOAL, REF, DISTANCES, withRace, inTurn, sectionAt, advance, progressPer, poles, chute } from './course.js';
 
 const P = () => TUNING.beast;
@@ -299,9 +300,11 @@ function run(seed, opts) {
 // ---------- the race a bet will watch ----------
 // The one the seed runs. Nothing is drawn first and nothing is steered: the tickets are on, the race is run, and the
 // result is the result. → { simSeed, runners, day, order (the official order), winner }
+// (a race is played once a run: the result here and the race the screen runs are the one playing, played.js)
+const race = (seed, runners, day) => once(simKey('beast', seed, null, { runners, day }), () => simulate(seed, { runners, day }));
 export function script(seed, runners = null, day = null) {
-  const r = simulate(seed, { runners, day });
-  return { simSeed: seed >>> 0, runners, day, order: r.finish.official, winner: r.finish.winner };
+  const r = race(seed, runners, day);
+  return { simSeed: seed >>> 0, runners, day, order: [...r.finish.official], winner: r.finish.winner };
 }
 // the race a scripted result runs (for the screen and the checks)
-export const replay = (m) => simulate(m.simSeed, { runners: m.runners, day: m.day });
+export const replay = (m) => race(m.simSeed, m.runners, m.day);
