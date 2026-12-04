@@ -46,8 +46,9 @@ for (const sport of which === 'all' ? SPORTS : which.split(',')) {
         const c0 = draw(ch, t, -1, true); if (!c0.err && diff(draw(ch, t, q.k, true).px, c0.px) > 1) { st.under++; sum.under++; if (st.atU.length < 4) st.atU.push(`${seed}@${t.toFixed(1)}s (${Math.round(q.x)},${Math.round(q.y)})`); continue; }
         left.push(q);
       }
-      // (a good share of the picture's players gone at once: a wipe into a break, or a card over the picture)
-      if (left.length >= 2 && left.length >= acts.length * 0.2) { st.covered += left.length; sum.covered += left.length; continue; }
+      // (a good share of the picture's players gone at once: a wipe into a break, or a card over the picture; or the
+      // stinger into or out of a replay sweeping over it, which says so: station.js)
+      if ((left.length && base.notes.some((q) => q.kind === 'cover')) || (left.length >= 2 && left.length >= acts.length * 0.2)) { st.covered += left.length; sum.covered += left.length; continue; }
       for (const q of left) { st.blocked++; sum.blocked++; if (st.at.length < 6) st.at.push(`${seed}@${t.toFixed(1)}s (${Math.round(q.x)},${Math.round(q.y)})`); }
     }
   }

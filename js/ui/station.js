@@ -89,6 +89,7 @@ export function stinger(scr, u) {
   // (a dark panel sweeps in from the left until it covers the picture, the cut lands under it, and it sweeps on out to
   // the right, showing the new picture behind it; its edges lit, the emblem riding in it)
   const v = clamp(u, 0, 1), span = scr.w + 50, into = v < 0.5;
+  scr.note?.('cover', 0, 0, { u: v }); // (the camera check, tools/cams.mjs: a player hidden under the stinger is covered, as it is meant to be)
   const edge = Math.round((into ? v * 2 : (v - 0.5) * 2) * span) - 25;
   for (let y = 0; y < scr.h; y++) {
     const sk = Math.round((scr.h / 2 - y) * 0.3), e = edge + sk;
