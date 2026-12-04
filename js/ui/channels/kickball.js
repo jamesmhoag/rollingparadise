@@ -31,7 +31,7 @@ import { lerp, mid, pose, washOut, scoreLine, teamStudio, studioMatch } from './
 
 const wave = (s, f, ph) => Math.sin(s * f + ph);
 // the poses that are Kickball's own (the rest are Globall's, by name): facing right, feet at 0
-const P = {
+export const P = {
   wind: pose('0,-19 0,-16 0,-9 -3,-13 -5,-9 4,-13 7,-10 -1,-5 -2,0 2,-5 3,0'), // the roller: the arm drawn back
   bowl: pose('0,-14 0,-12 0,-6 -3,-9 -4,-5 3,-7 4,-2 -3,-3 -5,0 3,-3 5,0'), // … down low, letting it go along the ground
   flick: pose('0,-17 0,-14 0,-8 -3,-11 -5,-8 4,-12 8,-12 -2,-4 -3,0 2,-4 4,0'), // … side-arm, for the spin

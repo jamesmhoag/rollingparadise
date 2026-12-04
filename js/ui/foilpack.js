@@ -15,23 +15,25 @@ import { t as tx } from '../text.js';
 const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const anim = (ms, step) => new Promise((res) => { const t0 = performance.now(); const f = (now) => { const k = Math.min(1, (now - t0) / ms); step(k); if (k < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
 
-// got: the tricks pulled (the rare one last, as rollPack makes them). → a promise, settled when the hand is put away.
-export function openPack(q, got, cls) {
-  const P = D.PACKS[q] || {}, look = packLook(q, P);
+// got: the tricks pulled (the rare one last, as rollPack makes them). o: another kind of pack (the Book's Athlete
+// Packs): { pack: its { name, look }, card: (x) → the element for what is in it }. → a promise, settled when the hand
+// is put away.
+export function openPack(q, got, cls, o = {}) { // (o.done, o.fanned: its own words; o.spread: how far apart the cards fan)
+  const P = o.pack || D.PACKS[q] || {}, look = packLook(q, P), cardOf = o.card || ((x) => trickCard(x, cls));
   return new Promise((done) => {
     const hint = h('p', { class: 'pack-hint', text: tx('pack.hint') }), stage = h('div', { class: 'pack-stage' }), fan = h('div', { class: 'pack-fan' });
-    const finish = btn(tx('pack.done'), () => { root.classList.add('leaving'); setTimeout(() => { root.remove(); done(); }, still() ? 0 : 260); }, null, 'big go off');
+    const finish = btn(o.done || tx('pack.done'), () => { root.classList.add('leaving'); setTimeout(() => { root.remove(); done(); }, still() ? 0 : 260); }, null, 'big go off');
     const skip = btn(tx('pack.tear-button'), () => tearAll(), null, 'small');
     const root = h('div', { class: 'pack-open' }, h('h2', { class: 'pack-title', text: tx('pack.title', { name: P.name || '' }) }), stage, hint, h('div', { class: 'row pack-buttons' }, skip, finish), fan);
     document.body.append(root);
     let S = null, opened = false, ripping = false, inside = null;
     // the hand fanned: the first in front, each after it a little behind, the rare one at the very back
     const reveal = async () => {
-      if (opened) return; opened = true; hint.textContent = tx('pack.fanned'); skip.remove(); root.classList.add('fanned'); inside?.classList.add('out');
+      if (opened) return; opened = true; hint.textContent = o.fanned || tx('pack.fanned'); skip.remove(); root.classList.add('fanned'); inside?.classList.add('out');
       const n = got.length;
       got.forEach((tr, i) => {
-        const card = trickCard(tr, cls), c = i - (n - 1) / 2, wrap = h('div', { class: `fan-card ${i === n - 1 ? 'rare' : ''}` }, card);
-        wrap.style.setProperty('--x', `${c * 92}px`); wrap.style.setProperty('--y', `${Math.abs(c) * Math.abs(c) * 9}px`); wrap.style.setProperty('--r', `${c * 7}deg`);
+        const card = cardOf(tr), c = i - (n - 1) / 2, wrap = h('div', { class: `fan-card ${i === n - 1 ? 'rare' : ''}` }, card);
+        wrap.style.setProperty('--x', `${c * (o.spread || 92)}px`); wrap.style.setProperty('--y', `${Math.abs(c) * Math.abs(c) * 9}px`); wrap.style.setProperty('--r', `${c * 7}deg`);
         wrap.style.zIndex = String(n - i); wrap.style.transitionDelay = `${(n - 1 - i) * 90}ms`;
         fan.append(wrap);
       });
@@ -58,7 +60,7 @@ export function openPack(q, got, cls) {
     packStage(look, Math.min(300, Math.round(innerHeight * 0.42))).then((st) => {
       S = st; if (!S) { stage.remove(); hint.remove(); return reveal(); }
       stage.append(S.canvas);
-      if (got[0]) inside = cardInside(stage, S, got[0], cls);
+      if (got[0]) inside = cardInside(stage, S, got[0], cls, cardOf);
       // the hand on it: take hold anywhere and a seam tears down from the top to it; drag down and it tears on after
       // the hand, the narrower side folding back, until it rips open. The pack leans toward the pointer.
       let hold = false, lastSound = 0, lean = [0, 0];
@@ -78,8 +80,8 @@ export function openPack(q, got, cls) {
 
 // The top trick inside a pack: the card itself, drawn behind the pack's canvas, turned as the pack is, as big as the
 // card-shaped hole in it (seen as the face is torn away). → the element
-export function cardInside(stage, S, trick, cls) {
-  const el = h('div', { class: 'pack-inside' }, trickCard(trick, cls)); stage.prepend(el);
+export function cardInside(stage, S, trick, cls, cardOf = (x) => trickCard(x, cls)) {
+  const el = h('div', { class: 'pack-inside' }, cardOf(trick)); stage.prepend(el);
   const I = S.inside, cw = el.offsetWidth || 1, ch = el.offsetHeight || 1, k = Math.min((I.w * I.k) / cw, (I.h * I.k) / ch);
   I.onDraw((m) => { el.style.transform = `translate(-50%, -50%) ${m.toString()} scale(${k})`; }); return el;
 }
