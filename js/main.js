@@ -190,4 +190,6 @@ loadDraft(); // your build-mode changes, live in this browser
 fit(); initTips(); watchText(); initSpin(); initThings(); initMusic(document.getElementById('stage'), { run: () => app.run, tip: (what, title) => R.tipBand(app.run, what, title) }); initSfx(document.getElementById('stage'));
 app.meta = R.loadMeta();
 nav.title();
+// the commercials' frames, fetched while the title is up (ui/channels/adreel.js; developer mode: each checked as it airs)
+setTimeout(() => import('./ui/channels/ads.js').then((A) => A.wantReels(devOn())).catch(() => {}), 1500);
 if (new URLSearchParams(location.search).has('debug')) window.RP = { app, R, D, nav, B, warmth };

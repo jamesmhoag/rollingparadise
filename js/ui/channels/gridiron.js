@@ -717,7 +717,7 @@ function resultTimes(bc) {
 // two announcers at the desk, and the commercials, round and round, as the other team sports'.
 export function gridironStudio(seed) {
   let sd = null;
-  return teamStudio(seed, GRID.length, studioMatch(GI, gridironChannel), (scr, into, sec, line, cast, home, shot) => {
+  return teamStudio(seed, GRID.length, studioMatch(GI, gridironChannel, 'gridiron'), (scr, into, sec, line, cast, home, shot) => {
     sd ||= people({ teams: home });
     paint(scr, mainCam(0), sd, { hype: 0.3, cheer: -1 }, sec, sidelines(sd, sec, 0.3, -1), null); deskOver(scr, into, sec, cast.desk, t(`tv.gi.studio.${line}`, deskNames(cast.desk)), shot);
   });

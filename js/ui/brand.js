@@ -51,6 +51,8 @@ export function brandSign(id, cls = '') {
 const SS = 4; // (each TV pixel sampled 4×4)
 const cache = new Map();
 const canDraw = () => typeof document !== 'undefined' && !!document.createElement && !!document.fonts;
+// whether no face asked for is still loading (lettering drawn now is as it will stay: TV-16's reels)
+export const fontsIdle = () => !canDraw() || document.fonts.status === 'loaded';
 // whether every face asked for is loaded (and asks for those that are not)
 function ready(fonts, px) {
   let ok = true;

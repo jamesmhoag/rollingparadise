@@ -431,7 +431,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
 // ---------- the bets (GS-2) ----------
 export const GI_MARKETS = ['win', 'by7', 'by14'];
 // (the tuned margins; the game a bet watches, its sides played at the strengths calibrated to their price, BK-1)
-const BETS = teamBets(simulate, GI_MARKETS, () => [G().byLow ?? 7, G().byHigh ?? 14], CALIBRATION.gridiron, 0x6c8e9cf5);
+const BETS = teamBets(simulate, GI_MARKETS, () => [G().byLow ?? 7, G().byHigh ?? 14], CALIBRATION.gridiron, 0x6c8e9cf5, 'gridiron');
 export const gridHit = BETS.hit, strengthsFor = BETS.strengthsFor, script = BETS.script, gridChances = BETS.chances;
 
 // ---------- the broadcast (Stage 22) ----------

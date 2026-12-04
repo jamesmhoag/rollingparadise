@@ -1459,7 +1459,7 @@ export function studioChannel(seed) {
   const fill = (n) => {
     while (reel.length < n) {
       const a = PACKERS[rng.int(PACKERS.length)], rv = rivalsOf(a), two = [a, rv[rng.int(rv.length)]]; // (a pair of one weight class)
-      const sd = rng.int(2 ** 31), bc = costly(`studio:packing:${sd}`, () => broadcast(script(sd, [{ p: 0.5 }, { p: 0.5 }])));
+      const sd = rng.int(2 ** 31), field = [{ p: 0.5 }, { p: 0.5 }], bc = costly(`studio:packing:${sd}`, () => broadcast(script(sd, field)), ['show', 'packing', sd, field]);
       const ch = packingChannel(bc, { names: two.map((x) => x.name), animals: two.map((x) => x.animal), records: two.map((x) => [x.w, x.l]), streaks: two.map((x) => x.s) }, { replay: true });
       const hl = highlights(bc); for (let i = 0; i < 2 && hl.length; i++) { const c = hl.splice(rng.int(hl.length), 1)[0]; reel.push({ kind: 'hl', dur: c.t1 - c.t0, from: c.t0, ch }); }
     }
