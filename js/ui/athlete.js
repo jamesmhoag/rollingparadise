@@ -91,7 +91,10 @@ export function rig(pose, plane = 'side', B = BUILDS.globall) {
   const legSide = sides(FB, FF, HIP), legs = [[KB, FB], [KF, FF]].map(([k, f], n) => {
     const s = legSide[n], root = add(pelvis, mul(latP, s * B.hipW));
     const sole = add(add([pelvis[0], 0, pelvis[2]], lift((p[f][0] - p[HIP][0]) * legS, p[f][1] * legS)), side ? mul(latP, s * B.hipW * 1.05) : [0, 0, s * 0.25]);
-    const air = clamp((sole[1] - 1.2) / 3, 0, 1), want = add(sole, [0, B.ankle * (1 - air), 0]);
+    // (a pose may say how a foot on the ground is pitched, pose.pitch [far, near] (radians, the heel up; ui/runcycle.js):
+    // up on the ball of the foot pushing off, the ankle raised over it, the toe on the grass; or landing on the heel, toe
+    // up. Then it is on the ground however high its ankle is: not in the air)
+    const pt = pose.pitch ? pose.pitch[n] : null, air = pt != null ? 0 : clamp((sole[1] - 1.2) / 3, 0, 1), want = add(sole, [0, B.ankle * (1 - air), 0]);
     // (the front of the leg: a quarter turn from the way the leg runs, so a knee points forward standing, up sat down)
     const lv = [p[f][0] - p[HIP][0], p[f][1] - p[HIP][1]], ll = Math.hypot(lv[0], lv[1]) || 1, ahead = side ? lift(-lv[1] / ll, lv[0] / ll) : fwd;
     const hint = lift(p[k][0] - (p[HIP][0] + p[f][0]) / 2, p[k][1] - (p[HIP][1] + p[f][1]) / 2);
@@ -99,7 +102,8 @@ export function rig(pose, plane = 'side', B = BUILDS.globall) {
     if (!side) pole = add(pole, mul(fwd, 1.2)); // (square on, a bent knee comes toward us as well as out)
     const [knee, ankle] = twoBone(root, want, B.thigh, B.shin, pole, KNEE_FOLD), shin = norm(sub(ankle, knee));
     // the foot: flat and pointing ahead on the ground; off it, or with the shin laid down, pointed along the shin
-    const along = clamp(Math.max(air, 1 - Math.abs(shin[1]) * 1.6), 0, 1), toe = norm(add(mul(norm(add(mul(shin, 0.75), mul(front, 0.65))), along), mul([front[0], 0, front[2]], 1 - along)));
+    const flat = norm([front[0], 0, front[2]]), along = clamp(Math.max(air, 1 - Math.abs(shin[1]) * 1.6), 0, 1);
+    const toe = pt != null ? norm(add(mul(flat, Math.cos(pt)), [0, -Math.sin(pt), 0])) : norm(add(mul(norm(add(mul(shin, 0.75), mul(front, 0.65))), along), mul(flat, 1 - along)));
     return { s, root, knee, ankle, toe, fore: across(sub(knee, mixv(root, ankle, 0.5)), norm(sub(knee, root)), ahead), air };
   });
   // the arms: each hand where the pose puts it, by its own shoulder (the two together when the pose brings them
@@ -116,7 +120,9 @@ export function rig(pose, plane = 'side', B = BUILDS.globall) {
   });
   const sk = { B, pelvis, chest, head, spine, latP, latC, front, legs, arms, base };
   // stood, knelt or sat on the ground in the pose: the lowest of the body is put on it
-  if (B.snap !== false && Math.min(...p.map((q) => q[1])) < 1.2) {
+  // (not a pose that puts itself on the ground, pose.free: a run's, both feet off it between steps, or a planted foot
+  // up on its toes; set down by its lowest point it would hop and its feet would skate)
+  if (B.snap !== false && !pose.free && Math.min(...p.map((q) => q[1])) < 1.2) {
     let low = pelvis[1] - B.glute - 0.3;
     for (const g of legs) low = Math.min(low, g.knee[1] - B.kneeR, g.ankle[1] - B.ankle, g.ankle[1] + g.toe[1] * B.foot * 0.8 - 0.45);
     const up = [0, -low, 0], lifted = (o) => { for (const k of Object.keys(o)) if (Array.isArray(o[k]) && o[k].length === 3 && !['spine', 'latP', 'latC', 'front', 'toe', 'fore', 'flex'].includes(k)) o[k] = add(o[k], up); };

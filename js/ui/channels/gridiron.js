@@ -16,7 +16,8 @@ import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen } from '../intents.js';
 import { commercial, hash, bottomLine, centred } from './packing.js';
-import { sides, card, callTimes, preCard, callLine, callStrip, deskNames, F, verbPose, gaitPose } from './globall.js';
+import { sides, card, callTimes, preCard, callLine, callStrip, deskNames, F, verbPose } from './globall.js';
+import { runPoseM, cycleM } from '../runcycle.js';
 import { teamStudio, washOut, scoreBoxes, lerp, callText, studioMatch, deskOver, studioDesk, pose } from './teamgame.js';
 import { camera, onScreen, line3 } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
@@ -434,9 +435,27 @@ function blended(a, sec, n) { const o = a.po || {}, now = poseOf(a.key, sec, n, 
 // 'qb', 'back'), pass (a passing play), u (how far into a throw or a tackle, 0 … 1), ball (carrying it), stiff (a
 // stiff arm thrown) })
 // (v: yards a second; dist: yards he has come, which turns the stride over, so the legs never jump when the pace changes)
-const PER_YD = 1 / UNIT;
+// each one's stride phase at tt in a play (or the time between plays): the ground covered over the stride length at each
+// moment's pace, a 24th of a second at a time, kept for the play (key: the play, or the plan between plays)
+const PHASES = new WeakMap();
+function phasesAt(key, sceneAt, tt) {
+  let c = PHASES.get(key); if (!c) { c = { ph: [], prev: null }; PHASES.set(key, c); }
+  const DT = 1 / 24, n = Math.max(0, Math.ceil(Math.max(0, tt) / DT));
+  while (c.ph.length <= n + 1) {
+    const i = c.ph.length, sc = sceneAt(i * DT);
+    c.ph.push(sc.list.map((a, j) => { const p = c.prev?.list[j], was = i ? c.ph[i - 1][j] ?? 0 : 0; if (!p) return was; const d = Math.hypot(a.at[0] - p.at[0], a.at[1] - p.at[1]) * 0.9144, ms = d / DT; return was + (ms > 0.3 ? d / cycleM(ms) : 0); }));
+    c.prev = sc;
+  }
+  const f = Math.max(0, tt) / DT, i0 = Math.floor(f), w = f - i0; return c.ph[i0].map((p, j) => p + ((c.ph[i0 + 1]?.[j] ?? p) - p) * w);
+}
+const UM = 1 / ((BUILDS.gridiron.thigh + BUILDS.gridiron.shin + BUILDS.gridiron.ankle) / 9.2 * UNIT * 0.9144); // (pose units a metre along a Grid Iron leg)
+// (for the tests: a Grid Iron player's run at v yards a second, dist yards along)
+export const gridRun = (v, dist, n = 0) => poseOf('run', 0, n, v, dist);
+export const GRID_UM = () => UM;
 function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
-  if (key === 'run') { const g = gaitPose(v * PER_YD, dist * PER_YD, n); return o.stiff ? stiff(tucked(g)) : o.ball ? tucked(g) : g; }
+  // (the run from reference, runcycle.js, by the speed in metres a second and the ground covered, at the scale of this
+  // build's legs: a pose unit along them is legS of its units, each UNIT yards, so the foot down stays down)
+  if (key === 'run') { const ms = v * 0.9144, g = runPoseM(ms, (dist * 0.9144) / cycleM(Math.max(0.05, ms)) + n * 0.37, { um: UM }); return o.stiff ? stiff(tucked(g)) : o.ball ? tucked(g) : g; }
   if (key === 'pile') return F.sprawl;
   if (key === 'tumble') return F.tumble;
   if (key === 'push') return o.role === 'line' && o.pass && o.off ? GP.passSet : GP.drive;
@@ -688,7 +707,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
   const aimZ = (sec) => (tz || (tz = followTrack((t2) => ballNow(t2)?.[1] ?? null, 0, bc.total, { dead: 6, vmax: 10, acc: 14, jump: 6 })))(sec);
   const focus = (sec) => (ballNow(sec) ? [aimX(sec), aimZ(sec)] : null);
   // the play from a camera (the main one, or another for a replay or a celebration)
-  const field = (scr, b, k, sec, e, tt, camFor, sceneAt = (x) => playAt(e, x, e.q)) => {
+  const field = (scr, b, k, sec, e, tt, camFor, sceneAt = (x) => playAt(e, x, e.q), sceneKey = null) => {
     const s = sceneAt(tt), A = s.list.map((a) => ({ ...a, head: a.head ?? (a.key === 'set' || a.key === 'low' || a.key === 'push' ? [s.ball[0], s.ball[1]] : null) }));
     const sgn = GI.dirOf(s.team, e.q), x0 = s.ball[0];
     const sig = b.settle && e.act === 'snap' ? (e.td ? 'td' : e.down1 === 1 && e.next === e.off ? 'first' : null) : null;
@@ -698,8 +717,10 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     // (the heading of a runner: where he is going, a moment on)
     // (each one's pace and heading from where he is a moment on: a runner going under a yard a second walks, and stood
     // still stands; the stride turns over with the distance he has come)
-    const s2 = sceneAt(tt + 0.15); s.list.forEach((a, n) => { const p2 = s2.list[n].at, dx = p2[0] - a.at[0], dz = p2[1] - a.at[1], v = Math.hypot(dx, dz) / 0.15;
-      if (v > 0.35) { A[n].head = [a.at[0] + dx * 10, a.at[1] + dz * 10]; A[n].v = clamp(v, 1, 10); A[n].dist = (a.at[0] * dx + a.at[1] * dz) / (v * 0.15); if (A[n].key === 'set') A[n].key = 'run'; } else if (A[n].key === 'run') A[n].key = 'set'; });
+    // (the stride's phase: the ground he has covered over each moment's stride length, kept a 24th of a second at a
+    // time from the start of the play, so it turns over smoothly however his pace changes: dist is that phase's ground)
+    const s2 = sceneAt(tt + 0.15), PH = phasesAt(sceneKey ?? e, sceneAt, tt); s.list.forEach((a, n) => { const p2 = s2.list[n].at, dx = p2[0] - a.at[0], dz = p2[1] - a.at[1], v = Math.hypot(dx, dz) / 0.15;
+      if (v > 0.35) { A[n].head = [a.at[0] + dx * 10, a.at[1] + dz * 10]; A[n].v = clamp(v, 1, 10); A[n].dist = ((PH[n] ?? 0) * cycleM(A[n].v * 0.9144)) / 0.9144; if (A[n].key === 'set') A[n].key = 'run'; } else if (A[n].key === 'run') A[n].key = 'set'; });
     // GA-1 each one's own move: who he is on the play (a lineman, the quarterback, a back), before the snap or after,
     // a pass or a run, how far into a throw or a tackle, the carrier's tuck and his stiff arm
     const pass = e.act === 'snap' && !!e.states?.[0]?.includes('t'), runner = e.runner ?? e.car;
@@ -798,7 +819,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     if (b.kind === 'injury' || b.kind === 'helped') return injured(scr, b, k, sec);
     // ---- the plays ----
     if (b.chor) { const plan = { p: E[b.chor.p], e: b.e, after: b.chor.after, brk: b.chor.brk, line: b.chor.line }, tb = sec - b.chor.t0;
-      field(scr, b, k, sec, b.e, tb, () => { const fo = focus(sec) || cached(b.e, 0); return mainCam(fo[0], fo[1]); }, (x) => betweenAt(plan, x)); return; }
+      field(scr, b, k, sec, b.e, tb, () => { const fo = focus(sec) || cached(b.e, 0); return mainCam(fo[0], fo[1]); }, (x) => betweenAt(plan, x), plan); return; }
     const e = b.rp ? E[b.rp.i] : b.e;
     if (e && (e.act === 'snap' || e.act === 'kick' || e.act === 'punt' || e.act === 'fg')) {
       const tt = b.rp ? (b.rp.from != null ? lerp(b.rp.from, b.rp.to, clamp((sec - b.rp.t0) / b.rp.dur, 0, 1)) : clamp((sec - b.rp.t0) / b.rp.dur, 0, 1) * (e.rt || 2)) : b.line ? 0 : b.settle ? (e.rt || 2) + k * b.dur : b.kind === 'celebrate' ? (e.rt || 2) : k * b.dur;

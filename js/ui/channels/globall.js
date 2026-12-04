@@ -8,10 +8,11 @@
 import { stinger, stingerAt, replayEdges, logo, lockupSize } from '../station.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
-import { mannerOf, styled, tire, tiredAt } from '../variety.js';
+import { mannerOf, styled, tire, tiredAt, keep } from '../variety.js';
+import { runPose, runPoseM, runner, cycleLen, cycleM, FOOT } from '../runcycle.js';
 import { strideTo, reach as reachTo, eyesOn } from '../fit.js';
 import { followTrack, liveliness } from '../follow.js';
-import { W, E, S, K, H, M, HEAD, NECK, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen, SAFE_X, SAFE_Y } from '../pix.js';
+import { W, E, S, K, H, M, HEAD, NECK, KB, KF, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, rig, BUILDS } from '../athlete.js';
 import { head3 } from '../heads3d.js';
 import { camera, onScreen, line3, line3 as draw3, poly, shadowFill } from '../pix3d.js';
@@ -582,7 +583,7 @@ function beatFrames(b, ctx, st) {
     const bdir = bsp > 0.5 ? [bdx / bl, bdy / bl] : [s0 ? (GL.attacksRight(s0.team, b.ph) ? 1 : -1) : 1, 0];
     let ball = [P[0], P[1], P[2]];
     // the frame as it stands
-    const row = st.map((p, n) => ({ team: n < 11 ? 0 : 1, i: n % 11, x: p.x, y: p.y / YU, vx: p.vx, vy: p.vy, key: p.key || 'stand', dir: p.dir || 1, gone: gone(n), yell: !!p.yell }));
+    const row = st.map((p, n) => ({ team: n < 11 ? 0 : 1, i: n % 11, x: p.x, y: p.y / YU, vx: p.vx, vy: p.vy, key: p.key || 'stand', dir: p.dir || 1, gone: gone(n), yell: !!p.yell, ph: p.ph ?? (n * 0.37) % 1 }));
     // the marker's angle in a faceoff (where he came in from), set as it starts
     if (face && m0 >= 0 && c0 >= 0 && st[m0].ang == null) st[m0].ang = Math.atan2(st[m0].y - P[1] * YU, st[m0].x - P[0]);
     const mAng = m0 >= 0 ? st[m0].ang ?? Math.atan2(0.3, GL.attacksRight(defTeam, b.ph) ? -1 : 1) : 0, md = [Math.cos(mAng), Math.sin(mAng)];
@@ -696,7 +697,10 @@ function beatFrames(b, ctx, st) {
       run(n, tgt[n][0], tgt[n][1], V_JOG);
     }
     // (and whatever the play asks, nobody covers more ground in a step than a slide does: a sprint and six tenths)
-    st.forEach((p, n) => { const [x0, y0] = was[n], dx = p.x - x0, dy = p.y - y0, l = Math.hypot(dx, dy), cap = V_SPRINT * 1.6 * dt; if (l > cap) { p.x = x0 + (dx * cap) / l; p.y = y0 + (dy * cap) / l; p.vx = (p.x - x0) / dt; p.vy = (p.y - y0) / dt; } });
+    st.forEach((p, n) => { const [x0, y0] = was[n], dx = p.x - x0, dy = p.y - y0, l = Math.hypot(dx, dy), cap = V_SPRINT * 1.6 * dt; if (l > cap) { p.x = x0 + (dx * cap) / l; p.y = y0 + (dy * cap) / l; p.vx = (p.x - x0) / dt; p.vy = (p.y - y0) / dt; }
+      // (the stride's phase: the ground covered, metres, over the stride length at this pace, runcycle.js; so a man's legs
+      // turn over with the ground he covers and a foot down stays down)
+      const dm = Math.hypot((p.x - x0) * 1.05, ((p.y - y0) / YU) * PW), ms = dm / dt; p.ph = (p.ph ?? (n * 0.37) % 1) + (ms > 0.3 ? dm / cycleM(ms) : 0); });
   }
   return { frames, end: st };
 }
@@ -726,7 +730,7 @@ function motion(bc, keys) {
       A.row.forEach((a, n) => {
         if (a.gone) return; const z = Z.row[n], x = a.x + (z.x - a.x) * w, y = a.y + (z.y - a.y) * w, sp = Math.hypot(z.vx, z.vy), nk = near.row[n].key;
         const key = nk === 'run' ? (Math.floor(sec * (sp > 7 ? 10 : 7) + n) % 2 ? 'run1' : 'run2') : nk;
-        ps.push({ team: a.team, i: a.i, x, y, key, dir: near.row[n].dir, go: sp > 1.4 ? [z.vx * 0.06, z.vy * 0.06 * (68 / YU)] : null, yell: near.row[n].yell });
+        ps.push({ team: a.team, i: a.i, x, y, key, dir: near.row[n].dir, go: sp > 1.4 ? [z.vx * 0.06, z.vy * 0.06 * (68 / YU)] : null, yell: near.row[n].yell, ph: a.ph + (z.ph - a.ph) * w, ms: Math.hypot(z.vx * 1.05, (z.vy / YU) * PW) });
       });
       return { ps, ball: [A.ball[0] + (Z.ball[0] - A.ball[0]) * w, A.ball[1] + (Z.ball[1] - A.ball[1]) * w, A.ball[2] + (Z.ball[2] - A.ball[2]) * w] };
     },
@@ -823,6 +827,7 @@ function stadium(scr, b, k, sec, sd, opts = {}) {
 // the box, turning to keep the ball. The pitch is drawn as that camera sees it and the 22 are athletes at a distance
 // (ui/fieldcam.js): small enough to be suggestions, but bodies, turned as the camera sees them, their heads in the round.
 const PL = 105, PW = 68, UNIT = 1.86 / 23, BEHIND = 15, SIDE = 9; // (the pitch in metres, a body unit in metres, the room round the pitch)
+const UM_FIELD = 1 / (((BUILDS.globall.thigh + BUILDS.globall.shin + BUILDS.globall.ankle) / 9.2) * UNIT); // (pose units a metre along a player's legs on the field, runcycle.js)
 const SEGS = [[0, 0, PL, 0], [0, PW, PL, PW], [0, 0, 0, PW], [PL, 0, PL, PW], [PL / 2, 0, PL / 2, PW], ...[0, PL].flatMap((g) => { const d = g ? -1 : 1; return [[g, 13.85, g + d * 16.5, 13.85], [g, 54.15, g + d * 16.5, 54.15], [g + d * 16.5, 13.85, g + d * 16.5, 54.15], [g, 24.85, g + d * 5.5, 24.85], [g, 43.15, g + d * 5.5, 43.15], [g + d * 5.5, 24.85, g + d * 5.5, 43.15]]; })];
 function pitchTone(x, z, fp, vx, vz, se) {
   if (x < -BEHIND || x > PL + BEHIND || z < -SIDE || z > PW + SIDE) return -1;
@@ -935,7 +940,7 @@ function fieldCam(scr, b, k, sec, sd, ctx, shot) {
     // (the throw-in: back behind the head, then whipped over and through, over the first third of the beat)
     const tp = b.kind === 'throwin' && pl.key === 'up' ? (k < 0.12 ? F.throwBack : mix(F.throwBack, F.throwOver, clamp((k - 0.12) / 0.14, 0, 1))) : null;
     const kd = pl.key === 'kick' && b.ball ? Math.hypot((b.ball[2] - b.ball[0]) * 1.05, ((b.ball[3] ?? b.ball[1]) - b.ball[1]) * PW) : 30, kp = pl.key === 'kick' ? mix(F.tap, F.strike, clamp((kd - 12) / 22, 0, 1)) : null;
-    const s = onScreen(c, [x, 0, z]); if (s) list.add(s[2], () => stood(scr, c, x, z, heading, UNIT, tp || rp || kp || verbPose(pl.i === 0 && pl.key === 'stand' ? 'set' : pl.key, sec, pl.team * 11 + pl.i), look, { lookAt: bw, animal: playerOf(sd, pl.team, pl.i).animal, pat: pl.i ? sd.pat[pl.team] : null, accent: sd.accent[pl.team], up: pl.key === 'jump' ? 0.5 : 0 }));
+    const s = onScreen(c, [x, 0, z]); if (s) list.add(s[2], () => stood(scr, c, x, z, heading, UNIT, tp || rp || kp || ((pl.key === 'run1' || pl.key === 'run2') && pl.ph != null ? runPoseM(pl.ms, pl.ph, { um: UM_FIELD }) : verbPose(pl.i === 0 && pl.key === 'stand' ? 'set' : pl.key, sec, pl.team * 11 + pl.i)), look, { lookAt: bw, animal: playerOf(sd, pl.team, pl.i).animal, pat: pl.i ? sd.pat[pl.team] : null, accent: sd.accent[pl.team], up: pl.key === 'jump' ? 0.5 : 0 }));
   }
   { const x = bw[0] + (b.ball && b.ball[2] > b.ball[0] ? -7 : 7), z = clamp(bp[1] + 0.18, 0.05, 0.95) * PW, s = onScreen(c, [x, 0, z]); // (the referee, as on the stadium camera)
     if (s) list.add(s[2], () => stood(scr, c, x, z, [bw[0] - x, bw[1] - z], UNIT, b.ref === 'whistle' || b.ref === 'point' ? F.whistle : F[HL_RUN[Math.floor(sec * 13) % 8]], REF, { animal: sd.ref })); }
@@ -1029,8 +1034,12 @@ function gloom(scr, j, sec) {
 }
 // one of a crowd out of focus: a soft blob, rounded on top, darker under (Kickball's too)
 export function blob(scr, x, y, c) { scr.rect(x, y + 1, 4, 4, c); scr.rect(x + 1, y, 2, 1, c); scr.rect(x, y + 4, 4, 1, darker(c)); }
+// (pan: how far the camera has panned, in pixels of the grass the players stand on, FEET: the ground under the players'
+// feet moves with it exactly, as everything placed at x - pan does, so a foot on it stays on it; the boards and the stand
+// behind, further off, move less, and the nearer grass more: PAR)
+export const PAR = (y) => (0.8 + ((y - 55) / 65) * 0.7) / (0.8 + ((FEET - 55) / 65) * 0.7);
 export function closeBack(scr, sec, hype, cheer, sd, pan = 0) {
-  scr.fill(S);
+  scr.fill(S); scr.groundPan = pan; pan /= 0.8 + ((FEET - 55) / 65) * 0.7; // (below: the grass at row y moves pan × (0.8 + …), 1 at the feet)
   // the crowd, out of focus behind the player (soft blobs of colour, the near end's club colours), up on the big
   // moments; the rows higher up the stand are deeper under the roof, darker
   const cp = pan * 0.45, c0 = Math.floor(cp / 5) - 2;
@@ -1065,50 +1074,148 @@ const poseOf = (p, s) => (typeof p === 'string' ? F[p] || F.stand : typeof p ===
 export const cycle = (frames, rate) => (s) => frames[((Math.floor(s * rate) % frames.length) + frames.length) % frames.length];
 // (a stride's eight frames at 15 a second, the sprint's at 18: low-frame, but every pose of the step is there)
 export const RUN_FRAMES = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `r${n}`), SPRINT_FRAMES = RUN_FRAMES.map((r) => r.replace('r', 'n'));
-// AN-20, AN-21 the run by speed: v in pixels a second at the close-ups' scale. Walk, jog, run and sprint are one blend:
-// the stride lengthens and quickens with v, the lean and the arms go with it, and the eight frames of a stride are run
-// through by the ground covered (a stride's length each time round), each one mixed into the next, so the foot that is
-// down stays down as the body passes over it. gait(v) is a pose key like RUN (a function of the seconds into a shot).
-const GAITS = [[0, 'w'], [26, 'w'], [42, 'j'], [66, 'r'], [96, 'p']], strideLen = (v) => 16 + Math.max(0, v) * 0.3;
+// AN-20, AN-21 the run by speed: v in pixels a second at the close-ups' scale (runcycle.js: about 41 a metre on the
+// grass). Walk, jog, run and sprint are one cycle from reference (the step rate, the time a foot is down, the angles at
+// touchdown, mid-stance and toe-off by the speed), turned over by the ground covered, so the foot that is down stays on
+// its spot of ground while the body passes over it. gait(v) is a pose key like RUN (a function of the seconds into a
+// shot); a run whose speed changes between keys (gait(85) to gait(60)) turns over by the ground it covers on the way
+// (keyed(), gaitChain()); runAlong(xOf) runs at the speed the scene moves the runner, so it never skates.
+const strideLen = (v) => cycleLen(Math.max(1, v));
 export { strideLen };
-export function gaitPose(v, dist, n = 0) {
-  const cyc = dist / strideLen(v) + n * 0.37, f8 = (((cyc % 1) + 1) % 1) * 8, i = Math.floor(f8), u = f8 - i, at = (g) => mix(F[`${g}${i + 1}`], F[`${g}${((i + 1) % 8) + 1}`], u);
-  let k = 0; while (k < GAITS.length - 2 && v > GAITS[k + 1][0]) k++;
-  const [v0, g0] = GAITS[k], [v1, g1] = GAITS[k + 1], t = clamp((v - v0) / Math.max(1, v1 - v0), 0, 1);
-  return g0 === g1 ? at(g0) : mix(at(g0), at(g1), t);
+export function gaitPose(v, dist, n = 0) { return runPose(Math.max(0, v), dist / strideLen(v) + n * 0.37); }
+export const gait = (v, n = 0) => Object.assign((s) => gaitPose(v, v * s, n), { gaitV: v, gaitN: n });
+// the phase of a run whose speed is v(t) (pixels a second, at a body k times the close-ups' size), from t0 at phase p0:
+// the ground covered over each moment's stride length
+const DT = 1 / 96;
+function phaseAlong(vAt, t0, p0, t, k = 1) {
+  let ph = p0; for (let q = t0; q < t - 1e-9; q += DT) { const h = Math.min(DT, t - q), v = Math.max(0, vAt(q + h / 2)) / k; ph += (v * h) / strideLen(v); }
+  return ph;
 }
-export const gait = (v, n = 0) => (s) => gaitPose(v, v * s, n);
+// a run at the speed the scene moves the runner: xOf(t) where they are along the ground (pixels at the close-ups' scale;
+// o.k the body's size against the close-ups', o.n their own offset in the stride, o.vOf(t) a speed of its own)
+export function runAlong(xOf, o = {}) {
+  const k = o.k ?? 1, vAt = o.vOf ?? ((t) => Math.abs(xOf(t + 0.01) - xOf(t - 0.01)) / 0.02); // (either way along the ground)
+  const at = runner(vAt, { k, p0: (o.n ?? 0) * 0.37, from: o.from ? poseOf(o.from, 0) : null }); // (each foot held on its spot of ground however the speed changes; o.from: the pose it sets off out of)
+  return Object.assign(o.back ? (s) => armsBack(at(s), s) : at, { along: true });
+}
+// the keys round key i that are runs one after another (gait(v) keys), and the pose at s: the speed eased from one key's
+// to the next, the stride turned over by the ground covered from the first of them
+function gaitChain(keys, i, s) {
+  const isG = (j) => keys[j] && typeof keys[j][1] === 'function' && keys[j][1].gaitV != null;
+  let a = i; while (a > 0 && isG(a - 1)) a--;
+  const vAt = (t) => { let j = a; while (isG(j + 1) && keys[j + 1][0] <= t) j++; const k0 = keys[j], k1 = keys[j + 1]; if (!isG(j + 1)) return k0[1].gaitV; const u = clamp((t - k0[0]) / (k1[0] - k0[0]), 0, 1); return k0[1].gaitV + (k1[1].gaitV - k0[1].gaitV) * u * u * (3 - 2 * u); };
+  const g = keys[a][1], t0 = keys[a][0], p0 = (g.gaitV * t0) / strideLen(g.gaitV) + g.gaitN * 0.37;
+  return runner(vAt, { t0, p0 })(s);
+}
 export const BACKPEDAL = (s) => mix(F[`b${(Math.floor(s * 10) % 8) + 1}`], F[`b${((Math.floor(s * 10) + 1) % 8) + 1}`], (s * 10) % 1);
 // (the pose a key names, or the pose itself)
 const asPose = (p) => (typeof p === 'string' ? F[p] || F.stand : p);
 // a swing between two poses at `rate` (a on the odd counts, b on the even, held a moment at each), eased through the
 // poses between, in place of flipping from one drawing to the other
 export const swing = (b, a, rate) => (q) => { const x = (((q * rate) % 2) + 2) % 2, e = (u) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
-  const w = x < 0.25 ? 1 - e((x + 0.25) / 0.5) : x < 0.75 ? 0 : x < 1.25 ? e((x - 0.75) / 0.5) : x < 1.75 ? 1 : 1 - e((x - 1.75) / 0.5); return mix(asPose(b), asPose(a), w); };
+  const w = x < 0.25 ? 1 - e((x + 0.25) / 0.5) : x < 0.75 ? 0 : x < 1.25 ? e((x - 0.75) / 0.5) : x < 1.75 ? 1 : 1 - e((x - 1.75) / 0.5), A = asPose(b), B = asPose(a); return stepped(A, B, mix(A, B, w), w); }; // (a foot that is somewhere else in the other pose is stepped there)
 // a run of frames at `rate` a second, each mixed into the next (in place of cycle(), which steps from one to the next)
 export const flow = (frames, rate) => (s) => { const f = s * rate, i = Math.floor(f), n = frames.length, at = (k) => asPose(frames[((k % n) + n) % n]); return mix(at(i), at(i + 1), f - i); };
-export const RUN = gait(72), SPRINT = flow(SPRINT_FRAMES, 18), HEADWALK = flow(['hw1', 'hw2'], 3);
-function keyed(keys, s) {
-  const q = Math.floor(s * 24) / 24; let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= q) i++;
-  const [t0, a] = keys[i], nx = keys[i + 1]; if (!nx) return poseOf(a, s);
-  const u = clamp((q - t0) / (nx[0] - t0), 0, 1); return mix(poseOf(a, s), poseOf(nx[1], s), u * u * (3 - 2 * u)); // (eased out of one and into the next: AN-2)
+// the arms-back sprint (the celebration, a cartoon's run): the same stride under it, the trunk leant right over and both
+// arms held straight out behind, swinging a little with it
+export function armsBack(p, s = 0) {
+  const o = p.map((q) => q.slice()), hip = p[HIP], lean = 24 * (Math.PI / 180), rot = (q) => { const dx = q[0] - hip[0], dy = q[1] - hip[1]; return [hip[0] + dx * Math.cos(lean) - dy * Math.sin(lean), hip[1] + dx * Math.sin(lean) + dy * Math.cos(lean)]; };
+  o[HEAD] = rot(p[HEAD]); o[NECK] = rot(p[NECK]);
+  for (const [e, h, ph] of [[3, 4, 0], [5, 6, Math.PI]]) { const a = (-80 + 4 * Math.sin(s * 14 + ph)) * (Math.PI / 180), n = o[NECK]; o[e] = [n[0] + 4 * Math.sin(a), n[1] + 4 * Math.cos(a)]; o[h] = [o[e][0] + 3.3 * Math.sin(a - 0.05), o[e][1] + 3.3 * Math.cos(a - 0.05)]; }
+  return keep(p, o);
 }
+// a run's legs (and so its feet on the ground) under another move's head, trunk and arms, set on the run's hips
+export function upper(run, pose) {
+  const o = run.map((q) => q.slice()), dx = run[HIP][0] - pose[HIP][0], dy = run[HIP][1] - pose[HIP][1];
+  for (const j of [HEAD, NECK, 3, 4, 5, 6]) o[j] = [pose[j][0] + dx, pose[j][1] + dy];
+  return keep(run, o);
+}
+export const RUN = gait(72), SPRINT = (s) => armsBack(gaitPose(95, 95 * s), s), HEADWALK = (s) => upper(gaitPose(14, 14 * s), F.hw1); // (HEADWALK: a slow walk off, hands on the head)
+// (keys timed from the moment of contact, in a beat shorter than they allow, can come out of order: each is kept no
+// earlier than the one before it)
+const ORDERED = new WeakMap();
+const ordered = (keys) => { let o = ORDERED.get(keys); if (o) return o; o = keys; for (let i = 1; i < keys.length; i++) if (keys[i][0] < keys[i - 1][0]) { o = []; let t = -Infinity; for (const [kt, p] of keys) { t = Math.max(t, kt); o.push([t, p]); } break; } ORDERED.set(keys, o); return o; };
+function keyed(keys0, s, g = null) {
+  const keys = ordered(keys0), q = globalThis.__animSmooth ? s : Math.floor(s * 24) / 24; /* (__animSmooth: for the checks, the blend between the frames too) */ let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= q) i++;
+  const isG = (j) => keys[j] && typeof keys[j][1] === 'function' && keys[j][1].gaitV != null, at = (j, t = s) => (isG(j) ? gaitChain(keys, j, t) : poseOf(keys[j][1], t)); // (a run at the moment itself, where the runner is: s, not the frame's start)
+  const [t0] = keys[i], nx = keys[i + 1]; if (!nx) return at(i);
+  if (isG(i) && isG(i + 1)) return gaitChain(keys, i, s); // (a run changing speed: one run, not two mixed)
+  const held = keys[i][1] === nx[1]; // (a move held from one key to the next: itself; feet still held below if the body is still going)
+  if (held && (!g || at(i).free)) return at(i);
+  const u = held ? 1 : nx[0] > t0 ? clamp((q - t0) / (nx[0] - t0), 0, 1) : 1, w = u * u * (3 - 2 * u), a = at(i), b = held ? a : at(i + 1), m = held ? a.map((p) => p.slice()) : stepped(a, b, mix(a, b, w), w); // (eased out of one and into the next: AN-2)
+  // (out of a run into a move, and on through the moves after it, the feet that are down stay on their spots of ground
+  // (g.ground: where the body is along it, pixels; g.pxu: pixels a pose unit) while the body carries on over them; a
+  // foot the move lifts leaves its spot as the move lifts it; once the body has stopped, a foot steps (lifted) to where
+  // the move puts it: no skating into a pose, nor in one)
+  if (!g || b.free) return m;
+  let j = i; while (j >= 0 && !(typeof keys[j][1] === 'function' && at(j, keys[j][0]).free)) j--;
+  if (j < 0 || j < i - 3) return m;
+  const speed = (t) => Math.abs(g.ground(t + 0.03) - g.ground(t - 0.03)) / 0.06, tr0 = keys[j][0], tr1 = keys[j + 1][0], moving = speed(nx[0]) > 12, pitch = [null, null]; // (moving: still going at this blend's end, so the next one holds on; stopped by then, it steps in this one)
+  if (i > j && speed(t0) <= 12) return m; // (stopped before this move began: the feet stepped into the last one already)
+  for (const [k, f, n] of [[KB, FB, 0], [KF, FF, 1]]) {
+    // (each foot from when it is down: at the blend's start, or when the run would have put it down since; a foot still
+    // in the air comes down where the move puts it)
+    // (or, coming down in the blend, from where it lands)
+    let tl = null, a0 = null;
+    const tEnd = Math.min(s, tr1), times = []; for (let t = Math.max(tr0, tEnd - 0.25); t < tEnd; t += 1 / 48) times.push(t); times.push(tEnd);
+    for (const t of times) {
+      const p = at(j, t); if (p.pitch?.[n] != null) { tl = t; a0 = p; break; }
+      const wt = clamp((Math.floor(t * 24) / 24 - tr0) / (tr1 - tr0), 0, 1), e = wt * wt * (3 - 2 * wt), bt = at(j + 1, t), y = p[f][1] + (bt[f][1] - p[f][1]) * e;
+      if (e > 0 && y > -0.15) { tl = t; a0 = mix(p, bt, e); a0[f] = [a0[f][0], 0]; a0.pitch = [0, 0]; break; }
+    }
+    if (tl == null) continue;
+    if (b[f][1] < -0.3 && w > 0.02) { m[f] = [m[f][0], a0[f][1] + (b[f][1] - a0[f][1]) * Math.sqrt(w)]; const l1 = Math.hypot(m[k][0] - m[HIP][0], m[k][1] - m[HIP][1]), l2 = Math.hypot(m[f][0] - m[k][0], m[f][1] - m[k][1]); m[k] = kneeTo(m[HIP], m[f], l1, l2); continue; } // (the move lifts it: it goes up with the move at once, off the grass, not along it)
+    // (held by the point it holds the ground with, the ball of the foot, rolling flat as the move takes it; once the
+    // body has stopped, in the last of a blend, a small step, the foot lifted, into where the move has it)
+    const span = i === j ? w : 1, shift = (g.dir * (g.ground(s) - g.ground(tl))) / g.pxu, p0 = a0.pitch[n], pn = p0 * (1 - span), ball = a0[f][0] + FOOT * Math.cos(Math.max(0, p0)) - shift, ax = ball - FOOT * Math.cos(Math.max(0, pn)), ay = -FOOT * Math.sin(Math.max(0, pn));
+    const r = moving ? 0 : clamp((w - 0.6) / 0.4, 0, 1), d = Math.abs(b[f][0] - ax), ft = [ax + (b[f][0] - ax) * r, ay + (b[f][1] - ay) * r - (d > 0.3 ? Math.min(1.5, 0.4 + d * 0.5) * Math.sqrt(Math.sin(Math.PI * r)) : 0)];
+    const l1 = Math.hypot(m[k][0] - m[HIP][0], m[k][1] - m[HIP][1]), l2 = Math.hypot(m[f][0] - m[k][0], m[f][1] - m[k][1]);
+    m[f] = ft; m[k] = kneeTo(m[HIP], ft, l1, l2); pitch[n] = r > 0 ? null : pn; // (stepping, it is off the ground)
+  }
+  if (pitch[0] != null || pitch[1] != null) m.pitch = pitch;
+  return m;
+}
+// (a foot on the ground in both poses but in different places is stepped there, lifted on the way, not slid along the
+// grass; its knee bent to lift it)
+function stepped(a, b, m, w) {
+  if (a.free || b.free || w <= 0 || w >= 1) return m;
+  for (const [k, f] of [[KB, FB], [KF, FF]]) {
+    const onA = a[f][1] >= -0.3, onB = b[f][1] >= -0.3, dx = b[f][0] - a[f][0]; if (Math.abs(dx) < 0.3 || (!onA && !onB)) continue;
+    const l1 = Math.hypot(m[k][0] - m[HIP][0], m[k][1] - m[HIP][1]), l2 = Math.hypot(m[f][0] - m[k][0], m[f][1] - m[k][1]);
+    // (lifted first, carried across, put down: along only while it is up. Coming down into the move from the air, it gets
+    // there before it lands; going up into it from the ground, it is up before it goes)
+    const lo = onA ? 0.15 : 0, hi = onB ? 0.85 : 1, wx = clamp((w - lo) / (hi - lo), 0, 1), ex = wx * wx * (3 - 2 * wx), lift = onA && onB ? Math.min(1.5, 0.4 + Math.abs(dx) * 0.5) * Math.sqrt(Math.sin(Math.PI * w)) : 0;
+    m[f] = [a[f][0] + dx * ex, m[f][1] - lift]; m[k] = kneeTo(m[HIP], m[f], l1, l2);
+  }
+  return m;
+}
+// (a knee for a hip and a foot, two bones, bent forward; a foot out of reach is reached toward)
+function kneeTo(h, f, l1, l2) {
+  const dx = f[0] - h[0], dy = f[1] - h[1], d = clamp(Math.hypot(dx, dy), 1e-6, l1 + l2 - 1e-6), c = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1), base = Math.atan2(dy, dx), t = base - Math.acos(c);
+  return [h[0] + l1 * Math.cos(t), h[1] + l1 * Math.sin(t)];
+}
+// how far a runner starting from rest at t 0 has gone at t, up to speed v over ta seconds (an even push), then on at it
+export const fromRest = (t, v, ta) => (t <= 0 ? 0 : t < ta ? (0.5 * v * t * t) / ta : v * (t - ta / 2));
 // where a runner is along a run that slows to a stop: v px a second until t1, then easing to rest over `stop` seconds
-const runTo = (s, v, t1, stop) => (s < t1 ? v * s : v * t1 + v * Math.min(stop, s - t1) * (1 - Math.min(stop, s - t1) / (2 * stop)));
+export const runTo = (s, v, t1, stop) => (s < t1 ? v * s : v * t1 + v * Math.min(stop, s - t1) * (1 - Math.min(stop, s - t1) / (2 * stop)));
 // a club's player in a close-up: their team's look and pattern
 // VA-3 each player's manner (ui/variety.js): from their name and number, a forward's showier and a defender's plainer
 const FLAIR = { FW: 0.85, MF: 0.55, DF: 0.3, GK: 0.35 };
 export const playerManner = (p, nums = {}) => mannerOf(`player:${p.name}:${p.num}`, { form: FLAIR[p.pos] ?? 0.5, ...nums });
 function kitOf(sd, team, i) { const p = playerOf(sd, team, i); return { side: team, id: i, look: lookOf(sd, team, i), pat: i ? sd.pat[team] : 'hoops', accent: i ? sd.accent[team] : K, animal: p.animal, manner: tire(playerManner(p), (sd.tired ?? 0) * (i ? 1 : 0.4)) }; } // (VA-5 worn by the match: a keeper less)
+// (a pose unit along the legs, in the build's own units: athlete.js rig's legS)
+const legOf = (b) => { const B = BUILDS[b] || BUILDS.globall; return B.legS ?? (B.thigh + B.shin + B.ankle) / 9.2; };
 const isKeys = (a) => Array.isArray(a) && Array.isArray(a[0]) && typeof a[0][1] !== 'number';
 export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   // (a track of states, animstate.js: each blended out of what the body is doing when it begins, triggered by the play)
-  const p0 = Array.isArray(anim) && anim[0] && anim[0].pose !== undefined ? trackPose(anim, s, F, { x: o.xAt, dir, scale: o.scale ?? BODY }) : isKeys(anim) ? keyed(anim, s) : poseOf(anim, s);
+  const p0 = Array.isArray(anim) && anim[0] && anim[0].pose !== undefined ? trackPose(anim, s, F, { x: o.xAt, dir, scale: o.scale ?? BODY }) : isKeys(anim) ? keyed(anim, s, o.ground ? { ground: o.ground, dir, pxu: (o.scale ?? BODY) * legOf(kit.build) } : null) : poseOf(anim, s);
   const p1 = o.vary != null ? variant(p0, o.vary) : p0; // (AN-7: one of the move's three)
   const p2 = kit.manner && o.style !== false ? styled(p1, kit.manner) : p1; // (VA-3: in their own manner: their reach, how upright they carry themselves)
   // (VA-6 o.eyes: a point on the picture they look at, the ball or whoever; turned to it in the pose's own units)
   // (FT-3 o.hand: [x, y, 'B' | 'F' | 'both'], a point on the picture a hand is put on, the arm's lengths kept)
-  const sc = o.scale ?? BODY, toP = (q) => [((q[0] - x) / sc) * dir, (q[1] - ((o.y ?? FEET) - (o.lift || 0))) / sc], p3 = o.hand ? reachTo(p2, o.hand[2] || 'F', toP(o.hand), { lean: 2 }) : p2, p = o.eyes ? eyesOn(p3, toP(o.eyes)) : p3;
+  const sc = o.scale ?? BODY, toP = (q) => [((q[0] - x) / sc) * dir, (q[1] - ((o.y ?? FEET) - (o.lift || 0))) / sc], p3 = o.hand ? reachTo(p2, o.hand[2] || 'F', toP(o.hand), { lean: 2 }) : p2, p = keep(p0, o.eyes ? eyesOn(p3, toP(o.eyes)) : p3);
+  // (for the checks, tools/anim-slide.mjs: every figure drawn, its pose and where, and the ground's pan under it)
+  if (scr.poseLog && o.draw !== false) scr.poseLog.push({ pose: p, x, y: (o.y ?? FEET) - (o.lift || 0), row: o.y ?? FEET, lift: o.lift || 0, ...(globalThis.__poseStack ? { at: new Error().stack.split('\n')[2] } : {}), dir, scale: sc, build: kit.build || 'globall', id: kit.id, side: kit.side, as: o.as, view: o.view || 'side', pan: scr.groundPan ?? 0 });
   if (kit.side != null && o.draw !== false && scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops', animal: kit.animal })) return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, draw: false }); // (left out for the camera check: its joints, nothing drawn)
   return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, plane: o.view, pat: kit.pat, accent: kit.accent, build: kit.build, floor: o.floor ?? (o.lift ? o.y ?? FEET : undefined) });
 }
@@ -1122,47 +1229,57 @@ function celebrate(scr, b, s, sec, sd) {
   const team = b.team, who = b.who ?? 9, me = kitOf(sd, team, who), m1 = kitOf(sd, team, who === 10 ? 9 : 10), m2 = kitOf(sd, team, 7), D = b.dur;
   // each way of celebrating: where the scorer is at t (xOf), his moves (keys), when he stops going anywhere (still),
   // the camera's pan; v: the speed lines; bk: how far through the impact burst
-  let xOf, keys, still, pan = 0, v = 0, bk = 0, opts = () => ({}), extra = null, flagAt = null;
+  // (the run in at a footballer's celebrating sprint, five to six metres a second (runcycle.js: about 41 pixels a metre),
+  // the camera panning with him; the legs turned over by the ground he covers: runAlong)
+  let xOf, keys, still, panOf = () => 0, v = 0, bk = 0, opts = () => ({}), extra = null, flagAt = null;
   if (b.close === 'slide') {
-    v = s < 1.2 ? 85 : s < 2 ? 85 * (2 - s) : 0; bk = (s - 1.3) / 0.55; still = 2.3;
-    xOf = (t) => 44 + runTo(t, 85, 1.2, 1.1); pan = Math.max(0, xOf(s) - 70 - Math.min(1, Math.max(0, s - 1.2) / 1.1) * 25);
-    keys = [[0, gait(85)], [1.1, gait(85)], [1.2, 'drive'], [1.3, 'drop'], [1.45, 'kneel'], [1.75, 'slideBack'], [2.3, 'slideBack'], [2.5, swing('roar2', 'roar1', 4)]];
+    const V = 220; v = s < 1.2 ? V : s < 2 ? V * (2 - s) : 0; bk = (s - 1.3) / 0.55; still = 2.3;
+    xOf = (t) => 44 + runTo(t, V, 1.2, 1.1); panOf = (q) => Math.max(0, xOf(q) - 70 - Math.min(1, Math.max(0, q - 1.2) / 1.1) * 25);
+    const run = runAlong(xOf, { n: who });
+    // (the last stride run right into the drop: from the moment the knees go down it is a slide on them, on purpose)
+    keys = [[0, run], [1.15, run], [1.3, 'drop'], [1.45, 'kneel'], [1.75, 'slideBack'], [2.3, 'slideBack'], [2.5, swing('roar2', 'roar1', 4)]];
     const vr = s > 2.3 ? who * 7 + Math.round(b.t) : undefined; // (AN-7: the roar at the end one of three ways)
-    opts = (t) => ({ as: t > 1.3 ? 'slideBack' : 'run', vary: vr });
+    opts = (t) => ({ as: t > 1.15 ? 'slideBack' : 'run', vary: vr });
     extra = (j, t) => { if (t > 1.35 && t < 2.3) spray(scr, j[FB][0], t, 1); };
   } else if (b.close === 'naruto') {
-    const stop = D - 1.3; v = s < stop ? 95 : 0; bk = (s - (D - 0.35)) / 0.5; still = stop + 0.9;
-    xOf = (t) => runTo(t, 95, stop, 1.1); pan = xOf(s) - 78 + Math.sin(s * 2) * 3;
-    keys = [[0, SPRINT], [stop + 0.6, SPRINT], [stop + 0.9, 'stand'], [stop + 1.1, 'wide']]; // (pulls up, turns to the stand, arms out)
+    const V = 250, stop = D - 1.3; v = s < stop ? V : 0; bk = (s - (D - 0.35)) / 0.5; still = stop + 0.9;
+    xOf = (t) => runTo(t, V, stop, 1.1); panOf = (q) => xOf(q) - 78 + Math.sin(q * 2) * 3;
+    const run = runAlong(xOf, { n: who, back: true });
+    keys = [[0, run], [stop + 0.75, run], [stop + 0.95, 'stand'], [stop + 1.15, 'wide']]; // (pulls up, the last steps short and quick, turns to the stand, arms out)
     opts = (t) => ({ view: t > stop + 1 ? 'front' : null, as: t > stop + 1 ? 'flexFront' : 'run' });
   } else if (b.close === 'flag') {
     // to the corner flag at a run, ducking under it, then round it, pumping the fist, and stopped beside it
-    v = s < 1.2 ? 85 : 0; bk = (s - 1.75) / 0.45; still = D - 0.5;
-    const flagW = 85 * 1.3 + 85 * 0.25 + 18, R = 15, round = (t) => (t - 1.75) * 3.6; // (the flag, and the circle round it: radius in pixels, its angle at t)
-    xOf = (t) => (t < 1.75 ? runTo(t, 85, 1.3, 0.5) : t < still ? flagW + R * Math.cos(round(t)) : flagW + R * Math.cos(round(still)));
-    pan = Math.min(runTo(s, 85, 1.3, 0.5), 85 * 0.9) - 55; flagAt = flagW - pan;
-    const circling = (t) => t >= 1.75 && t < still;
-    keys = [[0, gait(85)], [1.3, gait(60)], [1.5, 'brake'], [1.65, 'duck'], [1.75, RUN], [still, RUN], [still + 0.1, swing('duckPump', 'duck', 4)]];
+    const V = 200; v = s < 1.2 ? V : 0; bk = (s - 1.75) / 0.45; still = D - 0.5;
+    const flagW = V * 1.3 + V * 0.25 + 18, R = 15, round = (t) => (t - 1.75) * 3.6; // (the flag, and the circle round it: radius in pixels, its angle at t)
+    xOf = (t) => (t < 1.75 ? runTo(t, V, 1.3, 0.5) : t < still ? flagW + R * Math.cos(round(t)) : flagW + R * Math.cos(round(still)));
+    panOf = (q) => Math.min(runTo(q, V, 1.3, 0.5) - 55, flagW - 114); flagAt = flagW - panOf(s); // (the camera stops with the flag in the picture, him round it)
+    const circling = (t) => t >= 1.75 && t < still, run = runAlong(xOf, { n: who });
+    // (slowing in strides to the flag and ducking under it on the move: the run's legs, the duck's head and shoulders)
+    const ducking = (t) => upper(run(t), F.duck);
+    keys = [[0, run], [1.55, run], [1.64, ducking], [1.72, ducking], [1.8, run], [still, run], [still + 0.15, swing('duckPump', 'duck', 4)]];
     opts = (t) => { const a = round(Math.min(t, still)), z = circling(t) ? Math.sin(a) : 0; return { as: t < 1.75 ? 'duck' : 'run', y: FEET + Math.round(z * 5), scale: BODY * (1 + z * 0.12), dir: circling(t) ? (-Math.sin(a) >= 0 ? 1 : -1) : 1, behind: z < 0 }; };
   } else if (b.close === 'shush') { // to the other side's fans at a run, pulled up, turned square to them: a finger to the lips, held
-    v = s < 1 ? 82 : 0; bk = (s - 1.3) / 0.5; still = 1.45;
-    xOf = (t) => runTo(t, 82, 1, 0.45); pan = Math.min(xOf(s), 82) - 60;
-    keys = [[0, gait(82)], [1.0, gait(60)], [1.15, 'brake'], [1.45, 'shush'], [D, 'shush']];
-    opts = (t) => ({ view: t > 1.35 ? 'front' : null, as: t > 1.35 ? 'flexFront' : 'run', vary: t > 1.35 ? who * 7 + Math.round(b.t) : undefined });
+    const V = 190; v = s < 1 ? V : 0; bk = (s - 1.3) / 0.5; still = 1.45;
+    xOf = (t) => runTo(t, V, 1, 0.45); panOf = (q) => Math.min(xOf(q), V) - 60;
+    const run = runAlong(xOf, { n: who });
+    keys = [[0, run], [1.3, run], [1.45, 'brake'], [1.65, 'shush'], [D, 'shush']]; // (pulled up in short steps, planted, then square to them)
+    opts = (t) => ({ view: t > 1.55 ? 'front' : null, as: t > 1.55 ? 'flexFront' : 'run', vary: t > 1.55 ? who * 7 + Math.round(b.t) : undefined });
   } else if (b.close === 'knee') { // a run, sliding down onto one knee, both hands pointing at the sky
-    v = s < 1.1 ? 84 : s < 1.6 ? 84 * (1.6 - s) * 2 : 0; bk = (s - 1.4) / 0.5; still = 1.9;
-    xOf = (t) => 40 + runTo(t, 84, 1.1, 0.6); pan = Math.max(0, xOf(s) - 72);
-    keys = [[0, gait(84)], [1.0, gait(84)], [1.1, 'drive'], [1.25, 'drop'], [1.5, 'kneel'], [1.8, 'kneelSky'], [D, 'kneelSky']];
-    opts = (t) => ({ as: t > 1.25 ? 'slideBack' : 'run', vary: t > 1.8 ? who * 7 + Math.round(b.t) : undefined });
+    const V = 210; v = s < 1.1 ? V : s < 1.6 ? V * (1.6 - s) * 2 : 0; bk = (s - 1.4) / 0.5; still = 1.9;
+    xOf = (t) => 40 + runTo(t, V, 1.1, 0.6); panOf = (q) => Math.max(0, xOf(q) - 72);
+    const run = runAlong(xOf, { n: who });
+    keys = [[0, run], [1.05, run], [1.25, 'drop'], [1.5, 'kneel'], [1.8, 'kneelSky'], [D, 'kneelSky']];
+    opts = (t) => ({ as: t > 1.05 ? 'slideBack' : 'run', vary: t > 1.8 ? who * 7 + Math.round(b.t) : undefined });
     extra = (j, t) => { if (t > 1.25 && t < 1.7) spray(scr, j[FB][0], t, 1); };
   } else { // the leap: up with both fists, down, and square to the camera, arms wide, roaring
-    v = s < 1 ? 80 : 0; bk = (s - 1.15) / 0.5; still = 1.75;
-    xOf = (t) => runTo(t, 80, 1, 0.4); pan = Math.min(xOf(s), 80) - 60;
-    keys = [[0, gait(85)], [1.0, gait(70)], [1.05, 'crouchUp'], [1.2, 'leap'], [1.65, 'leap'], [1.75, 'land'], [1.95, 'wide'], [2.4, swing('wide2', 'wide', 3)]];
+    const V = 190; v = s < 1 ? V : 0; bk = (s - 1.15) / 0.5; still = 1.75;
+    xOf = (t) => runTo(t, V, 1, 0.4); panOf = (q) => Math.min(xOf(q), V) - 60;
+    const run = runAlong(xOf, { n: who });
+    keys = [[0, run], [0.98, run], [1.08, 'crouchUp'], [1.2, 'leap'], [1.65, 'leap'], [1.75, 'land'], [1.95, 'wide'], [2.4, swing('wide2', 'wide', 3)]]; // (off the last stride into the take-off: a plant and up)
     opts = (t) => ({ lift: Math.round(t > 1.05 && t < 1.7 ? Math.sin(((t - 1.05) / 0.65) * Math.PI) * 16 : 0), view: t > 1.9 ? 'front' : null, as: t > 1.9 ? 'flexFront' : 'run', vary: t > 1.9 ? who * 7 + Math.round(b.t) : undefined });
   }
-  const x = xOf(s);
-  closeBack(scr, sec, b.hype, team, sd, pan); speedLines(scr, s, v); burst(scr, x - pan, FEET - 45, bk);
+  const x = xOf(s), pan = panOf(s);
+  closeBack(scr, sec, b.hype, team, sd, pan); speedLines(scr, s, v * 0.4); burst(scr, x - pan, FEET - 45, bk);
   // the flag (its fold in shade), drawn after the scorer when he is round behind it
   // (BP-7 the pole brushed as they duck under it: it whips over and back on its spring and settles, the flag with it)
   const flag = () => { if (flagAt == null) return; const fx = Math.round(flagAt), q = s - 1.68, sway = q > 0 ? 5 * Math.exp(-q * 2.6) * Math.sin(q * 13) : 0, off = (y) => Math.round(sway * (1 - (y - (FEET - 52)) / 53));
@@ -1170,16 +1287,26 @@ function celebrate(scr, b, s, sec, sd) {
     for (let i = 0; i < 9; i++) { const o = off(FEET - 51 + i), fw = 11 - i + Math.round(wave(sec, 7, i * 0.5) * 1.5) - Math.round(sway * 0.4); scr.rect(fx + 3 + o, FEET - 51 + i, Math.max(1, fw), 1, i % 2 ? E : W); scr.rect(fx + 3 + o + Math.max(0, fw - 3), FEET - 51 + i, Math.max(1, Math.min(3, fw)), 1, i % 2 ? M : H); } };
   // The teammates, behind the camera's subject (smaller, further off): they do what the scorer does a moment after him
   // and a few strides back, so they run when he runs, sprint arms back when he does, slide in when he slides; when he
-  // stops they catch up, then one leans in to grab him and the other stands arms wide.
-  for (const [mate, gap, lag, hug] of [[m2, 52, 0.45, false], [m1, 22, 0.25, true]]) {
-    const t = s - lag, closing = t > still, there = s > still + lag + 0.5, mx = (t < 0 ? xOf(0) - (0 - t) * 80 : xOf(Math.min(t, still))) - pan - gap * (1 - 0.3 * clamp((t - still) / 0.5, 0, 1)), o = opts(Math.min(t, still));
+  // stops they catch up, then one leans in to grab him and the other stands arms wide. (Their strides turned over by the
+  // ground they cover, on the grass a little further off than his: it pans a little slower there, PAR.)
+  const v0 = (xOf(0.02) - xOf(0)) / 0.02, mateStill = b.close === 'flag' ? 1.75 : still; // (round the flag he goes on his own: they wait at it)
+  for (const [mate, gap, lagPx, hug] of [[m2, 52, 38, false], [m1, 22, 21, true]]) {
+    const lag = lagPx / Math.max(60, v0), mxOf = (q) => { const t = q - lag; return (t < 0 ? xOf(0) - (0 - t) * v0 : xOf(Math.min(t, mateStill))) - panOf(q) - gap * (1 - 0.3 * clamp((t - mateStill) / 0.5, 0, 1)); };
+    const t = s - lag, there = s > still + lag + 0.5, mx = mxOf(s), o = opts(Math.min(t, still)); // (there: from half a second after he stops)
     if (mx < -30) continue;
-    const pose = there ? (hug ? 'hug' : swing('wide2', 'wide', 3)) : t < 0 || closing ? RUN : keys; // (then the last strides in to him)
-    drawAt(scr, pose, there ? s : Math.max(0, Math.min(t, still)), mx, 1, mate, sec, { scale: BODY * 0.72, y: FEET - 12, big: 1, as: there ? 'run' : o.as || 'run', view: there && !hug ? 'front' : o.view ?? null, lift: there ? 0 : o.lift ? Math.round(o.lift * 0.7) : 0 });
+    const par = PAR(FEET - 12), mv = (q) => ((mxOf(q + 0.01) - mxOf(q - 0.01)) + par * (panOf(q + 0.01) - panOf(q - 0.01))) / 0.02;
+    const mateRun = runAlong(null, { k: 0.72, n: who + gap, vOf: (q) => Math.abs(mv(q)), back: b.close === 'naruto' });
+    // (their own moves in the scene's time: running in; in a knee-slide celebration down on their knees with him, a
+    // moment after him; then, half a second after he stops, eased into the hug or the arms wide, the feet held where they
+    // came down, and from the knees eased up into it)
+    const thereAt = still + lag + 0.5, gm = (q) => mxOf(q) + par * panOf(q), slid = keys.some(([, p]) => p === 'slideBack'), target = hug ? 'hug' : swing('wide2', 'wide', 3);
+    const own = slid ? [[0, mateRun], ...keys.filter(([kt]) => kt <= still).map(([kt, p]) => [kt + lag, typeof p === 'function' && p.along ? mateRun : p])] : [[0, mateRun]];
+    const last = own[own.length - 1][1], anim = [...own, [thereAt, last], [thereAt + (slid ? 0.45 : 0.3), target]];
+    drawAt(scr, anim, s, mx, 1, mate, sec, { scale: BODY * 0.72, y: FEET - 12, big: 1, as: slid && !there ? o.as || 'run' : 'run', view: there && !hug && s > thereAt + 0.2 ? 'front' : there ? null : slid ? o.view ?? null : null, ground: gm }); // (they do not leap: they are running in)
   }
   const o = opts(s);
   if (!o.behind) flag();
-  const j = drawAt(scr, keys, s, x - pan, o.dir ?? 1, me, sec, { ...o, dir: undefined, behind: undefined });
+  const j = drawAt(scr, keys, s, x - pan, o.dir ?? 1, me, sec, { ...o, dir: undefined, behind: undefined, ground: xOf });
   if (o.behind) flag();
   if (extra) extra(j, s);
 }
@@ -1194,14 +1321,16 @@ function gutted(scr, b, s, sec, sd) {
     for (let y = 30; y < FEET; y += 4) scr.rect(100, y, 60, 1, M); for (let x2 = 102; x2 < SW; x2 += 4) scr.rect(x2, 30, 1, FEET - 30, M);
     scr.rect(98, 28, 3, FEET - 27, W); scr.rect(100, 31, 1, FEET - 30, H); scr.rect(98, 28, SW - 98, 3, W); scr.rect(101, 30, SW - 101, 1, H); scr.toneEllipse(104, FEET + 1, 8, 1, 1);
     const kj = drawAt(scr, swing('sat', 'satSlap', 2.5), s, 112, -1, kitOf(sd, team, 0), sec, { as: 'sat' });
-    const dj = drawAt(scr, HEADWALK, s, 76 - s * 14, -1, kitOf(sd, team, 3), sec, { scale: BODY * 0.95, y: FEET - 3, as: 'head' });
+    const dx = (t) => 76 - t * 14, walk = runAlong(dx, { k: 0.95, n: 3 }), dj = drawAt(scr, (t) => upper(walk(t), F.hw1), s, dx(s), -1, kitOf(sd, team, 3), sec, { scale: BODY * 0.95, y: FEET - 3, as: 'head' }); // (walking off, slow, the hands on the head)
     gloom(scr, kj, sec); gloom(scr, dj, sec + 1);
     return;
   }
-  const me = kitOf(sd, team, b.who ?? 9), x = 30 + runTo(s, 60, 0.4, 0.5), turned = s > 2.2;
-  const keys = [[0, gait(60)], [0.4, 'brake'], [0.75, 'head'], [2.0, 'head'], [2.4, 'squat'], [3.2, 'squat'], [3.5, 'lookUp']];
+  // (pulling up in strides from a jog, then the hands to the head: the run carried on through the slowing, the feet
+  // held where they land)
+  const me = kitOf(sd, team, b.who ?? 9), xOf = (t) => 30 + runTo(t, 60, 0.4, 0.5), x = xOf(s), turned = s > 2.2, run = runAlong(xOf, { n: b.who ?? 9 });
+  const keys = [[0, run], [0.62, run], [0.85, 'brake'], [1.0, 'head'], [2.0, 'head'], [2.4, 'squat'], [3.2, 'squat'], [3.5, 'lookUp']];
   speedLines(scr, s, s < 0.4 ? 60 : 0);
-  const j = drawAt(scr, keys, s, x, turned ? -1 : 1, me, sec, { as: s > 2.3 && s < 3.4 ? 'sitHead' : 'stand' });
+  const j = drawAt(scr, keys, s, x, turned ? -1 : 1, me, sec, { as: s > 2.3 && s < 3.4 ? 'sitHead' : 'stand', ground: xOf });
   if (s > 0.8) gloom(scr, j, sec);
 }
 // the goalkeeper's punt: ball in both hands, two steps, the drop, the swing through, the follow-through high
@@ -1287,12 +1416,14 @@ export function ball(scr, x, y, r) {
 // shoulder, hands crossed. Facing the way the restart goes (b.team's way); the side alternates with the moment, so a
 // match's restarts are not all one picture.
 function restartView(scr, b, s, sec, sd) {
-  const D = Math.max(0.5, b.dur), k = s / D, flip = (Math.round(b.t * 10) & 1) ? -1 : 1, X = (x) => (flip > 0 ? x : SW - x);
-  closeBack(scr, sec, b.hype, -1, sd, s * 6 * flip);
+  // (the camera drifting slowly one way: everyone and everything on the grass placed on it, X, so they stay where they
+  // stand while the picture moves past)
+  const D = Math.max(0.5, b.dur), k = s / D, flip = (Math.round(b.t * 10) & 1) ? -1 : 1, pan = s * 6 * flip, X = (x) => (flip > 0 ? x : SW - x) - pan;
+  closeBack(scr, sec, b.hype, -1, sd, pan);
   const kit = kitOf(sd, b.team, b.who ?? 0);
   if (b.set === 'goalkick') {
     goalFront(scr, X(flip > 0 ? 12 : 12 + 70) - (flip > 0 ? 0 : 0), 30, 66, 60);
-    const keys = [[0, 'hold'], [0.32 * D, 'squat'], [0.55 * D, 'squat'], [0.72 * D, 'stand'], [0.85 * D, 'step1']], x = X(84 + (k > 0.72 ? -(k - 0.72) * 30 : 0)), j = drawAt(scr, keys, s, x, flip, kit, sec);
+    const keys = [[0, 'hold'], [0.32 * D, 'squat'], [0.55 * D, 'squat'], [0.72 * D, 'stand'], [0.85 * D, 'step1']], x = X(84), j = drawAt(scr, keys, s, x, flip, kit, sec); // (the ball put down, stood, a step back from it)
     const placed = k > 0.42, bx = placed ? X(96) : (j[HB][0] + j[HF][0]) / 2 + 3 * flip, by = placed ? FEET - 3 : (j[HB][1] + j[HF][1]) / 2;
     ball(scr, Math.round(bx), Math.round(by), 3);
     return;
@@ -1402,8 +1533,11 @@ function subView(scr, b, s, sec, sd) {
   const bx = 109, by = 22; scr.rect(bx, by, 34, 24, K); scr.rect(bx, by, 34, 1, H); scr.rect(bx, by + 23, 34, 1, H); scr.rect(bx, by, 1, 24, H); scr.rect(bx + 33, by, 1, 24, H);
   const num = (n, y, c, up) => { const str = String(n); scr.text(str, bx + 31 - textWidth(str, 2), y, c, 2); for (let r = 0; r < 4; r++) scr.rect(bx + 5 - r, y + (up ? r : 3 - r) + 2, 1 + r * 2, 1, c); };
   num(q[g.off]?.num ?? '', by + 2, H, false); num(q[g.on]?.num ?? '', by + 12, W, true);
-  drawAt(scr, gait(20, 0.5), s, Math.round(26 + u * 44), 1, kitSq(sd, team, g.off), sec, { scale: BODY * 0.95 });
-  drawAt(scr, u < 0.4 ? 'stand' : gait(60), u < 0.4 ? s : s - D * 0.4, Math.round(96 - Math.max(0, u - 0.4) * 150), -1, kitSq(sd, team, g.on), sec, { scale: BODY * 0.95, as: 'run' });
+  // (each pair in its own time, lt: the one coming off walking over, the one going on stood, then away at a jog, picking
+  // up speed over his first steps; each with his legs turned over by the ground he covers)
+  const per = D / Math.max(1, subs.length), lt = u * per, offX = (t) => 26 + (t / per) * 44, onV = 150 / per, onX = (t) => 96 - fromRest(t - 0.4 * per, onV, 0.5);
+  drawAt(scr, runAlong(offX, { k: 0.95, n: g.off }), lt, offX(lt), 1, kitSq(sd, team, g.off), sec, { scale: BODY * 0.95, ground: offX });
+  drawAt(scr, [[0, 'stand'], [0.4 * per - 0.06, 'stand'], [0.4 * per, runAlong(onX, { k: 0.95, n: g.on, from: 'stand' })]], lt, onX(lt), -1, kitSq(sd, team, g.on), sec, { scale: BODY * 0.95, as: 'run', ground: onX });
 }
 // a player's season so far (the season before the House kept count and every match since, as the match kicked off)
 const seasonOf = (sd, team, name) => sd.seasons?.[team]?.[name] ?? SEASON0.players[sd.c[team].name]?.[name] ?? {};
@@ -1470,14 +1604,16 @@ function kickoffView(scr, b, k, sec, sd) {
   // the back of the picture: the others in their places, closing in once it is played
   const go = Math.max(0, s - tap);
   for (const [team, i, n, y] of [[kt, 2, -70, 76], [kt, 7, -46, 78], [ot, 3, 72, 76], [ot, 6, 48, 78], [ot, 5, 24, 80]]) {
-    const d = team === kt ? kd : -kd, moving = go > 0 && team === ot;
-    drawAt(scr, moving ? RUN : (q) => swing('stand', 'ready2', 2)(q + i / 2), s, at(n) - (moving ? d * -1 : 0) - (moving ? kd * go * 9 : 0), d, kitOf(sd, team, i), sec, { scale: 1.15, y, big: 1 });
+    // (the other side's, once it is played, away toward the ball from a standing start, their strides the ground they
+    // cover at their size: runAlong)
+    const d = team === kt ? kd : -kd, xOf = (t) => at(n) - (team === ot ? kd * fromRest(t - tap, 22, 0.5) : 0), keysOf = team === ot ? [[0, (q) => swing('stand', 'ready2', 2)(q + i / 2)], [tap - 0.06, 'stand'], [tap, runAlong(xOf, { k: 1.15 / BODY, n: i, from: 'stand' })]] : (q) => swing('stand', 'ready2', 2)(q + i / 2);
+    drawAt(scr, keysOf, s, xOf(s), d, kitOf(sd, team, i), sec, { scale: 1.15, y, big: 1, ground: xOf });
   }
   // the referee: whistle to the mouth, an arm up, and away
   drawAt(scr, s > whistle && s < tap + 0.4 ? 'whistle' : 'stand', s, at(-12), kd, { look: REF, animal: sd.ref }, sec, { scale: 1.3, y: 84, big: 1 });
   // the kickers: up on their toes, the tap back, the midfielder onto it
-  const mx = at(-34) + Math.max(0, s - tap) * kd * 14, bx = s < tap ? 80 : 80 - kd * Math.min(30, (s - tap) * 46);
-  drawAt(scr, s < tap ? swing('stand', 'ready2', 3) : RUN, s, mx, kd, kitOf(sd, kt, 6), sec, { scale: sc, big: 1, y: 112 });
+  const mxOf = (t) => at(-34) + kd * fromRest(t - tap, 30, 0.4), mx = mxOf(s), bx = s < tap ? 80 : 80 - kd * Math.min(30, (s - tap) * 46);
+  drawAt(scr, [[0, swing('stand', 'ready2', 3)], [tap - 0.06, 'stand'], [tap, runAlong(mxOf, { k: sc / BODY, n: 6, from: 'stand' })]], s, mx, kd, kitOf(sd, kt, 6), sec, { scale: sc, big: 1, y: 112, ground: mxOf });
   drawAt(scr, s < tap - 0.15 ? swing('stand', 'ready2', 3) : s < tap + 0.35 ? 'tap' : 'stand', s, at(-6), kd, kitOf(sd, kt, 9), sec, { scale: sc + 0.1, big: 1, y: 116 });
   scr.toneEllipse(Math.round(bx) + 1, 114, 3, 1, 1); ball(scr, Math.round(bx), 112, 1);
 }
@@ -1583,30 +1719,47 @@ function saveReplay(scr, b, s, sec, sd) {
 // carrier away past them while they recover.
 function duel(scr, b, s, sec, sd) {
   const D = b.dur, hit = Math.min(D * 0.45, 0.9), on = kitOf(sd, b.team, b.who ?? 9), by = kitOf(sd, 1 - b.team, b.by ?? 4), m = b.m, after = s - hit;
-  closeBack(scr, sec, b.hype, b.cheer, sd, s * 40); speedLines(scr, s, after < 0 ? 60 : 0);
-  const cx = 40 + Math.min(1, s / hit) * 34, mx = 132 - Math.min(1, s / hit) * 34;
+  // (each on the grass at a footballer's pace, the camera running with the man on the ball and pulling up after the
+  // contact, so a man down on the grass stays where he went down: g*(t) where each is on the grass (pixels), screen
+  // = g - pan. The carrier on it at 3 m/s or so, the marker coming in at under 2, jockeying)
+  const Vc = 130, Vm = 70, Pv = Vc * 0.7, panOf = (t) => runTo(t, Pv, hit, 0.5), pan = panOf(s), P = panOf(hit), at = (x) => x + P; // (at: a place on the screen at the contact, on the grass)
+  closeBack(scr, sec, b.hype, b.cheer, sd, pan); speedLines(scr, s, after < 0 ? 60 : 0);
+  // (the marker arriving at his place by t1, slowing over the last quarter second; there at the contact at x)
+  const arrive = (x, t1) => { const dt = Math.max(0.05, t1 - 0.25), tot = Vm * dt + Vm * 0.125; return (t) => at(x) + tot - runTo(t, Vm, dt, 0.25); };
   if (m === 'tackled') {
-    const ckeys = [[0, gait(45)], [hit, gait(45)], [hit + 0.06, 'tumble'], [hit + 0.4, 'sprawl'], [hit + 0.9, 'sprawl'], [hit + 1.2, 'upKnee'], [hit + 1.5, 'crouchUp'], [hit + 1.8, 'stand']];
-    // (the tackler goes to ground the moment the man is a slide's length away, a shoulder dropped into it; up a knee at a
-    // time; away with it out of the drive) (cx, mx: where each is, closing at 68 pixels a second between them)
-    const gapAt = (t) => (132 - Math.min(1, t / hit) * 34) - (40 + Math.min(1, t / hit) * 34);
-    const tkeys = [{ pose: gait(34) }, { pose: 'tackle', when: (t) => gapAt(t) <= 26, blend: 0.12, windup: { secs: 0.12, kind: 'dip' }, plant: true }, { pose: 'upKnee', at: hit + 0.8, blend: 0.3 }, { pose: 'crouchUp', after: 0.25, blend: 0.22 }, { pose: 'drive', after: 0.15, blend: 0.12 }, { pose: gait(60), after: 0.25, blend: 0.2 }];
-    const tx = after < 0 ? mx : mx - 20 + Math.max(0, after - 1.1) * 60, bx = after < 0 ? cx + 9 : Math.max(tx - 12, cx + 9 - after * 40);
-    drawAt(scr, ckeys, s, Math.round(cx + Math.min(0.3, Math.max(0, after)) * 30), 1, on, sec, { as: after > 0 && after < 1.2 ? 'flat' : 'run' });
+    // (the carrier on until the contact, then over the ball and down; the tackler in at a run and into the slide the
+    // moment the man is a slide's length away, through, up a knee at a time, and away with it)
+    const cg = (t) => (t < hit ? at(74) - Vc * (hit - t) : at(74) + Math.min(0.3, t - hit) * 30 * (1 - Math.min(0.3, t - hit) / 0.6));
+    const tg = (t) => (t < hit ? at(98) + Vm * (hit - t) : at(98) - 20 * (1 - Math.pow(1 - clamp((t - hit) / 0.3, 0, 1), 2)) + fromRest(t - hit - 1.1, 120, 0.4));
+    const crun = runAlong(cg, { n: 9 }), trun = runAlong(tg, { n: 4 });
+    const ckeys = [[0, crun], [hit, crun], [hit + 0.06, 'tumble'], [hit + 0.4, 'sprawl'], [hit + 0.9, 'sprawl'], [hit + 1.2, 'upKnee'], [hit + 1.5, 'crouchUp'], [hit + 1.8, 'stand']];
+    const gapAt = (t) => tg(t) - cg(t);
+    const tkeys = [{ pose: trun }, { pose: 'tackle', when: (t) => gapAt(t) <= 26, blend: 0.12, windup: { secs: 0.12, kind: 'dip' }, plant: true }, { pose: 'upKnee', at: hit + 0.8, blend: 0.3 }, { pose: 'crouchUp', after: 0.25, blend: 0.22 }, { pose: 'drive', after: 0.15, blend: 0.12 }, { pose: trun, after: 0.25, blend: 0.2 }];
+    const tx = tg(s) - pan, cx = cg(s) - pan, bx = after < 0 ? cx + 9 : Math.max(tx - 12, at(74) - pan + 9 - after * 40);
+    drawAt(scr, ckeys, s, cx, 1, on, sec, { as: after > 0 && after < 1.2 ? 'flat' : 'run', ground: cg });
     if (s > hit - 0.4 && s < hit + 0.5) spray(scr, Math.round(tx) - 6, s, -1);
-    drawAt(scr, tkeys, s, Math.round(tx), after > 1.1 ? 1 : -1, by, sec, { as: 'run' });
-    burst(scr, cx + 12, FEET - 8, after / 0.3); ball(scr, Math.round(bx), FEET - 4, 3);
+    drawAt(scr, tkeys, s, tx, after > 1.1 ? 1 : -1, by, sec, { as: s > hit - 0.4 && after < 0.8 ? 'tackle' : 'run' });
+    burst(scr, at(86) - pan, FEET - 8, after / 0.3); ball(scr, Math.round(bx), FEET - 4, 3);
   } else if (m === 'poked') {
-    const tkeys = [[0, 'ready'], [hit - 0.2, 'ready'], [hit - 0.05, 'poke'], [hit + 0.3, 'poke'], [hit + 0.45, 'cut'], [hit + 0.6, 'drive'], [hit + 0.8, gait(60)]], ckeys = [[0, gait(40)], [hit + 0.2, gait(40)], [hit + 0.35, 'brake'], [hit + 0.5, 'cut'], [hit + 0.65, 'drive'], [hit + 0.85, gait(60)]];
-    const turn = after > 0.45, bx = after < 0 ? cx + 9 : cx + 9 + after * 70, bh = after < 0 ? 0 : Math.sin(Math.min(1, after / 0.6) * Math.PI) * 6;
-    drawAt(scr, ckeys, s, Math.round(cx + Math.max(0, after - 0.5) * 50), 1, on, sec, { as: 'run' });
-    drawAt(scr, tkeys, s, Math.round(mx + Math.max(0, after - 0.5) * 50), turn ? 1 : -1, by, sec, { as: 'run' });
-    burst(scr, cx + 10, FEET - 4, after / 0.25); ball(scr, Math.round(bx), Math.round(FEET - 4 - bh), 3);
+    // (the carrier checked by the poke: pulled up, cut, and after it; the marker in, set, the leg reached in, then round
+    // after it too)
+    const cg = (t) => at(74) - Vc * Math.max(0, hit - t) + (t > hit ? Vc * Math.min(0.25, t - hit) * (1 - Math.min(0.25, t - hit) / 0.5) : 0) + fromRest(t - hit - 0.5, 130, 0.35);
+    const mg0 = arrive(98, hit - 0.2), mg = (t) => mg0(t) + fromRest(t - hit - 0.5, 130, 0.35);
+    const crun = runAlong(cg, { n: 9 }), mrun = runAlong(mg, { n: 4 });
+    const tkeys = [[0, mrun], [hit - 0.3, mrun], [hit - 0.2, 'ready'], [hit - 0.05, 'poke'], [hit + 0.3, 'poke'], [hit + 0.45, 'cut'], [hit + 0.6, 'drive'], [hit + 0.75, mrun]], ckeys = [[0, crun], [hit + 0.15, crun], [hit + 0.3, 'brake'], [hit + 0.5, 'cut'], [hit + 0.65, 'drive'], [hit + 0.8, crun]];
+    const turn = after > 0.45, bx = after < 0 ? cg(s) - pan + 9 : at(83) - pan + after * 70, bh = after < 0 ? 0 : Math.sin(Math.min(1, after / 0.6) * Math.PI) * 6;
+    drawAt(scr, ckeys, s, cg(s) - pan, 1, on, sec, { as: 'run', ground: cg });
+    drawAt(scr, tkeys, s, mg(s) - pan, turn ? 1 : -1, by, sec, { as: 'run', ground: mg });
+    burst(scr, at(84) - pan, FEET - 4, after / 0.25); ball(scr, Math.round(bx), Math.round(FEET - 4 - bh), 3);
   } else { // dodged: the step-over, and away
-    const ckeys = [[0, gait(40)], [hit - 0.25, 'step1'], [hit - 0.1, 'step2'], [hit + 0.05, 'cut'], [hit + 0.22, 'drive'], [hit + 0.45, gait(70)]], sway = after > -0.2 && after < 0.6 ? Math.sin(clamp((after + 0.2) / 0.8, 0, 1) * Math.PI) * 9 : 0;
-    const tkeys = [[0, 'ready'], [hit - 0.1, 'ready'], [hit + 0.1, 'tumble'], [hit + 0.45, 'crouchUp'], [hit + 0.8, RUN]];
-    drawAt(scr, tkeys, s, Math.round(mx - sway), -1, by, sec, { as: 'run' }); // (the weight thrown the wrong way, then back after them)
-    const px = cx + Math.max(0, after) * 70; drawAt(scr, ckeys, s, Math.round(px), 1, on, sec, { as: 'run' }); ball(scr, Math.round(px + 9 + Math.sin(s * 14) * 2), FEET - 4, 3);
+    // (the carrier slowing into the step-over, the marker set and sold the wrong way, the carrier away past him)
+    const t1 = Math.max(0.05, hit - 0.45), gone = (t) => runTo(Math.min(t, hit), Vc, t1, 0.3), cg = (t) => at(74) - (gone(hit) - gone(t)) + fromRest(t - hit, 160, 0.45);
+    const mg = arrive(98, hit - 0.15), sway = after > -0.2 && after < 0.6 ? Math.sin(clamp((after + 0.2) / 0.8, 0, 1) * Math.PI) * 9 : 0;
+    const crun = runAlong(cg, { n: 9 }), mrun = runAlong(mg, { n: 4 });
+    const ckeys = [[0, crun], [hit - 0.3, crun], [hit - 0.22, 'step1'], [hit - 0.1, 'step2'], [hit + 0.05, 'cut'], [hit + 0.22, 'drive'], [hit + 0.4, crun]];
+    const tkeys = [[0, mrun], [hit - 0.25, mrun], [hit - 0.12, 'ready'], [hit + 0.1, 'tumble'], [hit + 0.45, 'crouchUp'], [hit + 0.8, 'stand']];
+    drawAt(scr, tkeys, s, mg(s) - pan - sway, -1, by, sec, { as: after > -0.2 && after < 0.6 ? 'flat' : 'run', ground: mg }); // (the weight thrown the wrong way (the sway: the body over the feet, falling), then back after them)
+    const px = cg(s) - pan; drawAt(scr, ckeys, s, px, 1, on, sec, { as: 'run', ground: cg }); ball(scr, Math.round(px + 9 + Math.sin(s * 14) * 2), FEET - 4, 3);
   }
 }
 // The keeper off his line on a corner (AG-2): out through the crowd in the box, up off one foot above them with both
@@ -1646,17 +1799,23 @@ function smother(scr, b, s, sec, sd) {
 // lunge), through the ball and the man's legs, the burst at the contact; the man going over and sprawled, the ball loose.
 function foulReplay(scr, b, s, sec, sd) {
   const D = b.dur, hit = Math.min(D * 0.55, 1.1), on = kitOf(sd, b.onTeam, b.on ?? 9), by = kitOf(sd, b.team, b.who ?? 4), poke = b.m === 'poke', after = s - hit;
-  closeBack(scr, sec, b.hype, b.cheer, sd, s * 50); speedLines(scr, s, after < 0 ? 70 : 0);
-  const cx = 44 + Math.min(1, s / hit) * 30 + clamp(after / 0.4, 0, 1) * 14, hx = 44 + 30 + 4;
-  // the defender: running in from the right, then the slide (or the lunge) through where the ball is, past the man
-  const start = hit - (poke ? 0.2 : 0.45), tx = s < start ? 176 - (176 - 136) * (s / Math.max(0.01, start)) : s < hit ? 136 + (hx - 136) * ((s - start) / (hit - start)) : hx - (poke ? 4 : 22) * clamp(after / 0.4, 0, 1);
-  const tkeys = poke ? [[0, RUN], [start, 'tap'], [hit + 0.3, 'tap'], [hit + 0.5, 'stand']] : [[0, RUN], [start, 'tackle'], [hit + 0.6, 'tackle'], [hit + 0.8, 'land']];
-  const ckeys = [[0, RUN], [hit, RUN], [hit + 0.06, 'tumble'], [hit + 0.4, 'sprawl']];
-  const bx = after < 0 ? cx + 9 : hx + 9 - after * 110, bh = after < 0 ? 0 : Math.sin(Math.min(1, after / 0.5) * Math.PI) * 18;
-  drawAt(scr, ckeys, s, Math.round(cx), 1, on, sec, { as: 'run' });
+  // (on the grass at a footballer's pace, the camera running with the man on the ball and pulling up after the contact,
+  // as the duels are: g*(t) where each is on the grass, screen = g - pan. The defender in at a sprint and into the slide
+  // a slide's length out (or, a poke, pulled up short and the leg reached in))
+  const Vc = 130, Vd = 170, Pv = Vc * 0.7, panOf = (t) => runTo(t, Pv, hit, 0.5), pan = panOf(s), P = panOf(hit), at = (x) => x + P, hx = 78;
+  closeBack(scr, sec, b.hype, b.cheer, sd, pan); speedLines(scr, s, after < 0 ? 70 : 0);
+  const cg = (t) => (t < hit ? at(74) - Vc * (hit - t) : at(74) + 14 * (1 - Math.pow(1 - clamp((t - hit) / 0.4, 0, 1), 2)));
+  const start = Math.max(0, hit - (poke ? 0.2 : 0.45)), slideV = (136 - hx) / Math.max(0.05, hit - start);
+  const tg = poke ? (() => { const t1 = Math.max(0.05, start - 0.3), tot = Vd * t1 + Vd * 0.15; return (t) => at(hx + 14) + tot - runTo(Math.min(t, start), Vd, t1, 0.3); })()
+    : (t) => (t < start ? at(136) + Vd * (start - t) : t < hit ? at(136) - slideV * (t - start) : at(hx) - 22 * (1 - Math.pow(1 - clamp((t - hit) / 0.4, 0, 1), 2)));
+  const crun = runAlong(cg, { n: b.on ?? 9 }), trun = runAlong(tg, { n: b.who ?? 4 });
+  const tkeys = poke ? [[0, trun], [start, trun], [start + 0.08, 'tap'], [hit + 0.3, 'tap'], [hit + 0.5, 'stand']] : [[0, trun], [start - 0.06, trun], [start + 0.06, 'tackle'], [hit + 0.6, 'tackle'], [hit + 0.8, 'land']];
+  const ckeys = [[0, crun], [hit, crun], [hit + 0.06, 'tumble'], [hit + 0.4, 'sprawl']];
+  const cx = cg(s) - pan, tx = tg(s) - pan, bx = after < 0 ? cx + 9 : at(hx) - pan + 9 - after * 110, bh = after < 0 ? 0 : Math.sin(Math.min(1, after / 0.5) * Math.PI) * 18;
+  drawAt(scr, ckeys, s, cx, 1, on, sec, { as: after > 0 ? 'flat' : 'run', ground: cg });
   if (!poke && s > start && s < hit + 0.6) spray(scr, Math.round(tx) - 6, s, -1);
-  drawAt(scr, tkeys, s, Math.round(tx), -1, by, sec, { as: 'run' });
-  burst(scr, hx + 4, FEET - 10, after / 0.3);
+  drawAt(scr, tkeys, s, tx, -1, by, sec, { as: !poke && s > start - 0.06 ? 'tackle' : 'run', ground: tg });
+  burst(scr, at(hx + 4) - pan, FEET - 10, after / 0.3);
   ball(scr, Math.round(bx), Math.round(FEET - 4 - bh), 3);
 }
 function pensView(scr, b, k, sec, sd) {

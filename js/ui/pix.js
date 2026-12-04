@@ -184,5 +184,7 @@ export function figure(scr, j, look, z = 1, head = null, headOutline = true, vie
 // a pose placed: joints scaled by z, moved by (x, y) and turned to face left (dir -1) or right
 export const place = (pose, x, y, dir = 1, z = 1) => pose.map(([px, py]) => [x + px * dir * z, y + py * z]);
 // two poses mixed (k 0 … 1), joint by joint
-export const mix = (a, b, k) => a.map((p, i) => [p[0] + (b[i][0] - p[0]) * k, p[1] + (b[i][1] - p[1]) * k]);
+// (two poses that each put themselves on the ground, pose.free (ui/runcycle.js), make one that does; the feet's pitch is
+// the nearer one's. Mixed with any other pose the mix is stood on the ground as poses are)
+export const mix = (a, b, k) => { const o = a.map((p, i) => [p[0] + (b[i][0] - p[0]) * k, p[1] + (b[i][1] - p[1]) * k]); if (a.free && b.free) { o.free = true; o.pitch = (k < 0.5 ? a : b).pitch; } return o; };
 export const snap = (j) => j.map(([x, y]) => [Math.round(x), Math.round(y)]);
