@@ -103,8 +103,10 @@ function standsTone(sd, sec, hype, cheer) {
   return (ox, oy, oz, dx, dy, dz, px, py, k) => {
     let best = Infinity, along = 0, face = 0;
     for (const sg of [1, -1]) {
-      if (Math.abs(dx) > 1e-9) { const tt = (sg * WALL_X - ox) / dx, z = oz + dz * tt; if (tt > 0 && tt < best && Math.abs(z) <= WALL_Z) { best = tt; along = z + sg * 300; face = 1; } }
-      if (Math.abs(dz) > 1e-9) { const tt = (sg * WALL_Z - oz) / dz, x = ox + dx * tt; if (tt > 0 && tt < best && Math.abs(x) <= WALL_X) { best = tt; along = x; face = sg > 0 ? 2 : 3; } }
+      // (only a wall the ray goes out through: the main camera sits up in the home stand, behind its wall, and must not
+      // see that wall's plane in front of it as a stand full of giants)
+      if (sg * dx > 1e-9) { const tt = (sg * WALL_X - ox) / dx, z = oz + dz * tt; if (tt > 0 && tt < best && Math.abs(z) <= WALL_Z) { best = tt; along = z + sg * 300; face = 1; } }
+      if (sg * dz > 1e-9) { const tt = (sg * WALL_Z - oz) / dz, x = ox + dx * tt; if (tt > 0 && tt < best && Math.abs(x) <= WALL_X) { best = tt; along = x; face = sg > 0 ? 2 : 3; } }
     }
     if (best === Infinity) return dy > 0 ? K : S;
     const h = oy + dy * best;
