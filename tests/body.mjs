@@ -67,5 +67,11 @@ for (const kind of Object.keys(B.BODIES)) for (const yaw of [0, 0.8, 1.57, 3.14,
     const tp = A.taper(G), frames = Array.from({ length: Math.round(G.T * 24 * 2) + 1 }, (_, i) => tp(i));
     for (const k of G.keys.filter((q) => /touchdown|toe-off/.test(q.name))) for (const h of [0, 0.5, 1, 1.5]) { const t = (k.at + h) * G.T; if (t > G.T * 2) continue; ok(frames.some((x) => Math.abs(x - t) < 1e-6), `BR-8 ${name}: tapered to 24, the ${k.name} at ${t.toFixed(3)} s is on a frame`); }
   } }
+// BR-9 going between the gaits (bodyanim locomotion): from a stand through the walk, the jog, the run and the sprint
+// and back, every 60th of a second: a planted foot within a centimetre of its footprint, nothing under the ground, every
+// joint in range, the hips' path without a jump, no snap sharper than the sprint's own
+{ const A = await import('../tools/rig-anim.mjs'), r = A.measureFrames(A.transitions());
+  ok(r.slide < 0.13 && r.under < 0.02 && r.outside === 0 && r.bones < 0.01, `BR-9 the transitions: slide ${r.slide.toFixed(3)} u, under ${r.under.toFixed(2)}, outside ${r.outside}`);
+  ok(r.jolt < 100 && r.snap.v < 160000, `BR-9 the transitions: hips ${r.jolt.toFixed(0)} m/s², snap ${(r.snap.v / 1000).toFixed(0)}k°/s² (${r.snap.k} at ${r.snap.t?.toFixed(2)} s)`); }
 if (failed) { console.log(`${failed} rig check(s) failed`); process.exit(1); }
-console.log('ok, the sport rig: bones that keep their length, the body\'s ranges, reaching, mirrored sides, an athlete\'s proportions, drawn from every side, the starting poses against their references, and the run made into motion');
+console.log('ok, the sport rig: bones that keep their length, the body\'s ranges, reaching, mirrored sides, an athlete\'s proportions, drawn from every side, the starting poses against their references, the run made into motion, and the gaits one into the next');

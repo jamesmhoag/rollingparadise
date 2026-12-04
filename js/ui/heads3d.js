@@ -26,6 +26,10 @@ export const HEADS3 = {
   asp: [['cc', [0.2, 1.9, 0.5], [3.7, 1.6, 0.25], 1.3, 0.8, S], ['c', [0.4, 1.0, 0], [3.3, 1.0, 0], 1.0, 0.5, E], ['c', [0, -1.2, 0], [0.1, 1.2, 0], 0.85, 0.95, E], eye(2.65, 2.3, 1.05, 0.32, W), ['c', [4.2, 1.35, 0], [5.2, 1.5, 0], 0.16, 0.14, E], ['cc', [5.2, 1.5, 0], [5.7, 1.7, 0.3], 0.14, 0.12, E]], // (the head out in front of its short straight neck, as the drawing has it)
   fly: [['s', [0.2, 2.0, 0], 1.5, S], ['ss', [0.9, 2.2, 1.05], 1.45, stripes], ['c', [1.6, 1.0, 0], [2.2, -0.3, 0], 0.4, 0.5, S], ['cc', [0.6, 3.4, 0.4], [1.0, 4.7, 0.7], 0.17, 0.15, K]],
 };
+// The soft parts of each head (ears, tufts, antennae, gills, fins, a tongue): groups of parts (by their place in the
+// head's list) that swing on their root as the head moves, lagging it (head3's sway); each group's sign says which
+// way a lag tips it (+1: the tip back, for parts that stand up; −1: the tip down, for parts that point forward)
+export const SOFT = { owl: [[[5], 1]], hog: [[[4], 1]], fox: [[[5], 0.5]], ant: [[[4, 5], 1]], olm: [[[2], 1], [[3], 1], [[4], 1]], eel: [[[2], 1], [[3], 1]], cod: [[[5], 1], [[7], 1]], bat: [[[3, 4], 0.6]], asp: [[[4, 5], -1]], fly: [[[3], 1]] };
 // What can be worn over a head (docs/GRIDIRON.md GT-4). The leather helmet in its leather c with its seams in tone
 // seam: an old school cap of stitched panels, longer front to back than across and flattened over the crown, a brow
 // rim low over the eyes, the ear flaps hanging down over the jaw with their holes, a raised strip of leather down the
@@ -69,8 +73,13 @@ export function roundVolume(animal, above = 0.8) {
 // A head for athlete(): head3(animal, { turn: the head turned on the neck (radians, to its right), nod: tipped down,
 // size }) → what athlete() calls to put it on the body, with what it draws by.
 // gear: more parts in the head's own space, worn over it (Grid Iron's leather helmet, a coach's cap and headset: GEAR)
-export function head3(animal, { turn = 0, nod = 0, size = 1, gear = null } = {}) {
-  const parts = gear ? [...(HEADS3[animal] || HEADS3.owl), ...gear] : HEADS3[animal] || HEADS3.owl;
+export function head3(animal, { turn = 0, nod = 0, size = 1, gear = null, sway = 0 } = {}) {
+  let parts = gear ? [...(HEADS3[animal] || HEADS3.owl), ...gear] : HEADS3[animal] || HEADS3.owl;
+  // sway (radians): the soft parts swung on their roots in the head's own up-and-forward plane, the first part's root
+  // the hinge of its group, so a chain (an antenna's two joints) swings as one
+  if (sway && SOFT[animal]) { parts = parts.slice();
+    for (const [idx, sg] of SOFT[animal]) { const piv = parts[idx[0]][1], a = sway * sg, c = Math.cos(a), sn = Math.sin(a), rot = (q) => { const dx = q[0] - piv[0], dy = q[1] - piv[1]; return [piv[0] + dx * c - dy * sn, piv[1] + dx * sn + dy * c, q[2]]; };
+      for (const i of idx) { const pt = parts[i]; parts[i] = pt[0][0] === 's' ? [pt[0], rot(pt[1]), ...pt.slice(2)] : [pt[0], rot(pt[1]), rot(pt[2]), ...pt.slice(3)]; } } }
   return ({ sk, pr, z, ball, part }) => {
     // the head's own axes: up the neck, out the way the chest faces (turned, nodded), and to its right
     let up = nrm(sub(sk.head, sk.chest)); const d = vdot(sk.front, up);

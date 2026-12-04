@@ -59,6 +59,38 @@ export function curve(ts, vs, how = 'eased') {
 export const LAG = { 'chest.twist': 0.008, 'neck.flex': 0.012, 'neck.twist': 0.012, 'head.flex': 0.022, 'head.twist': 0.022, 'head.side': 0.022, elbow: 0.014, fore: 0.022, wrist: 0.03 };
 const lagOf = (key) => LAG[key] ?? LAG[key.replace(/[LR]\./, '.').split('.')[0]] ?? 0;
 
+// ---------- the feet on the ground ----------
+// the foot's pitch (radians, the toe up +), and its pivot rolled heel → ball (→ the toes flat): the heel while the toe
+// is up, the ball once it tips forward of flat; `fromHeel`: how far along the footprint that pivot is
+export const pitchOf = (J, s) => Math.atan2(J[`ball${s}`][1] - J[`heel${s}`][1], J[`ball${s}`][0] - J[`heel${s}`][0]);
+export const pivotOf = (body, J, s) => (pitchOf(J, s) > 0 ? { at: J[`heel${s}`], fromHeel: 0 } : { at: J[`ball${s}`], fromHeel: body.L.heel + body.L.ball });
+// a planted foot held on its footprint (heelW: where its heel's flat print is, in the world; X: the root's way along
+// it): the leg reached to put the pivot there, the foot kept at the pitch it has, the toes laid flat once it tips
+export function holdFoot(P, body, s, heelW, X) {
+  const want = pitchOf(fk(P, body).joints, s);
+  for (let it = 0; it < 4; it++) {
+    const J = fk(P, body).joints, pv = pivotOf(body, J, s), target = [heelW[0] + pv.fromHeel - X, heelW[1], heelW[2]], an = J[`ankle${s}`];
+    P = legTo(P, body, s, [target[0] + an[0] - pv.at[0], target[1] + an[1] - pv.at[1], target[2] + an[2] - pv.at[2]]);
+    const now = pitchOf(fk(P, body).joints, s), a = P[`ankle${s}`];
+    P[`ankle${s}`] = { ...a, flex: a.flex + (want - now) * (180 / Math.PI) };
+    if (pitchOf(fk(P, body).joints, s) <= 0) P[`toe${s}`] = { up: Math.min(LIMITS.toe.up[1], Math.max(0, -now * (180 / Math.PI))) };
+  }
+  return P;
+}
+// how far a held foot's pivot is still above its footprint (a straight leg that cannot reach it)
+export const shortOf = (P, body, s, heelW) => pivotOf(body, fk(P, body).joints, s).at[1] - heelW[1];
+// a swinging foot kept out of the ground: if a heel or a toe would go into it, the leg is drawn up just enough
+export function offGround(P, body, feet) {
+  const F = body.F, lowOf = (Q, s) => { const J = fk(Q, body).joints; return Math.min(J[`heel${s}`][1] - F.footR * 0.7, J[`ball${s}`][1] - F.footR * 0.7, J[`toe${s}`][1] - F.footR * 0.45); };
+  for (const s of ['L', 'R']) if (!feet[s]) for (let it = 0; it < 8; it++) {
+    const low = lowOf(P, s); if (low > -1e-3) break;
+    // (the toe caught: the foot drawn up at the ankle first, as a swinging foot clears the ground; then the leg lifted)
+    const J = fk(P, body).joints, toeLow = J[`toe${s}`][1] - F.footR * 0.45 <= J[`heel${s}`][1] - F.footR * 0.7, a = P[`ankle${s}`];
+    if (toeLow && it < 4 && a.flex < LIMITS.ankle.flex[1] - 1) { P[`ankle${s}`] = { ...a, flex: Math.min(LIMITS.ankle.flex[1] - 1, a.flex + 6) }; continue; }
+    const an = J[`ankle${s}`]; P = legTo(P, body, s, [an[0], an[1] - low * 1.3, an[2]]); }
+  return P;
+}
+
 // ---------- a cycle ----------
 // keys: [{ name, at (share of the stride), P (a pose), stance: the feet down ('R', 'L', 'RL' or ''), side: the foot the
 // key is about ('R': its own step) }] for the first step; the second is the first mirrored, half a stride on.
@@ -107,9 +139,7 @@ export function cycle(keys, o) {
   const mk = (key, base, kind) => { const kn = knots(key, base); return curve(kn.map((q) => q[0]), kn.map((q) => q[1]), kind); };
   for (const key of keysOf) curves[key] = mk(key, ts.map((t, i) => [t, flats[i][key] ?? (key.startsWith('stretch.') ? 1 : 0)]), how);
   // the foot's pivot, rolled heel → ball (→ the toes flat): the heel while the toe is up, the ball once it tips forward
-  const pitchOf = (J, s) => Math.atan2(J[`ball${s}`][1] - J[`heel${s}`][1], J[`ball${s}`][0] - J[`heel${s}`][0]);
-  const flatLen = body.L.heel + body.L.ball, padY = body.F.footR * 0.7;
-  const pivotOf = (J, s) => (pitchOf(J, s) > 0 ? { at: J[`heel${s}`], fromHeel: 0 } : { at: J[`ball${s}`], fromHeel: flatLen });
+  const padY = body.F.footR * 0.7, pivotAt = (J, s) => pivotOf(body, J, s);
   const raw = (x) => { const o2 = {}; for (const k of keysOf) o2[k] = curves[k](mod1(x)); const P = unflatten(all[0].P, o2); P.root = { ...P.root, x: 0 }; return P; };
   // the root's way along the ground. A run: each foot's footprint fixed from its touchdown to its toe-off, so the body
   // goes over it exactly as far as the leg's geometry says, the rest of the stride in the air; eased through. A walk:
@@ -117,7 +147,7 @@ export function cycle(keys, o) {
   let rootX = (ph) => S * ph;
   { // (each foot's touchdown at its share of the stride along the way; from there to its toe-off exactly as far as the
     // leg's geometry carries the body over the footprint; eased through, so the speed changes smoothly)
-    const marks = runs.map((r) => { const A = fk(raw(r.t0), body).joints, B = fk(raw(r.t1), body).joints, pa = pivotOf(A, r.s), pb = pivotOf(B, r.s); return { t0: r.t0, t1: r.t1, D: pb.fromHeel - pa.fromHeel + pa.at[0] - pb.at[0] }; });
+    const marks = runs.map((r) => { const A = fk(raw(r.t0), body).joints, B = fk(raw(r.t1), body).joints, pa = pivotAt(A, r.s), pb = pivotAt(B, r.s); return { t0: r.t0, t1: r.t1, D: pb.fromHeel - pa.fromHeel + pa.at[0] - pb.at[0] }; });
     const kn = []; for (const m of marks) { kn.push([m.t0, 0]); kn.push([mod1(m.t1), m.D - S * (m.t1 - m.t0)]); }
     const ord = kn.sort((a, b) => a[0] - b[0]).filter((q, i, a) => i === 0 || q[0] - a[i - 1][0] > 1e-9), xc = curve(ord.map((q) => q[0]), ord.map((q) => q[1]), 'eased'); rootX = (ph) => S * ph + xc(mod1(ph));
     o.contactUnits = marks.map((m) => m.D); o.flightUnits = flights.length ? (S - marks.reduce((a, m) => a + m.D, 0)) / marks.length : null; }
@@ -126,6 +156,8 @@ export function cycle(keys, o) {
   // leaves and meets that path at its own speed. A walk: a curve through the keys (up over the planted leg, down
   // between the steps), its speed through each key the mean of either side's
   const rootY = (f) => {
+    if (!flights.length && o.vault) { // (a walk: the hips vaulting over each planted leg, highest at its mid-stance, lowest as the feet share the ground: twice a stride, smoothly)
+      const top = all.find((k) => k.name.endsWith(o.vault.key)), ymax = top.P.root.y - 0.1, amp = o.vault.amp; return ymax - amp + amp * Math.cos(4 * Math.PI * (f - top.at)); } // (to just short of the straight leg's reach over the foot)
     if (!flights.length) return curves['root.y'](f);
     const fy = flightY(f); if (fy) return fy.y;
     for (const r of runs) { const x = inRun(r, f); if (x == null) continue;
@@ -154,20 +186,16 @@ export function cycle(keys, o) {
     // (twice: if a straight leg cannot reach its footprint, the hips come down to where it can, and the feet again)
     for (let pass = 0; pass < 2; pass++) for (const r of runs) {
       const x = inRun(r, f); if (x == null) continue; const back = x > f + 0.5 ? 1 : 0; // (in a run that began last time round)
-      const JA = fk(raw(r.t0), body).joints, pa = pivotOf(JA, r.s);
+      const JA = fk(raw(r.t0), body).joints, pa = pivotAt(JA, r.s);
       const heelW = [pa.at[0] - pa.fromHeel + rootX(r.t0) + (n - back) * S, padY, pa.at[2]];
-      const want = pitchOf(fk(P, body).joints, r.s); // (the foot's pitch the curves give: kept while the leg reaches)
-      for (let it = 0; it < 4; it++) {
-        const J = fk(P, body).joints, pv = pivotOf(J, r.s);
-        const target = [heelW[0] + pv.fromHeel - X, heelW[1], heelW[2]], an = J[`ankle${r.s}`];
-        P = legTo(P, body, r.s, [target[0] + an[0] - pv.at[0], target[1] + an[1] - pv.at[1], target[2] + an[2] - pv.at[2]]);
-        const J2 = fk(P, body).joints, now = pitchOf(J2, r.s), a = P[`ankle${r.s}`];
-        P[`ankle${r.s}`] = { ...a, flex: a.flex + (want - now) * (180 / Math.PI) };
-        if (pitchOf(fk(P, body).joints, r.s) <= 0) P[`toe${r.s}`] = { up: Math.min(LIMITS.toe.up[1], Math.max(0, -now * (180 / Math.PI))) };
-      }
-      feet[r.s] = heelW;
-      if (pass === 0) { const J3 = fk(P, body).joints, pv = pivotOf(J3, r.s), short = pv.at[1] - heelW[1]; if (short > 1e-4) P.root = { ...P.root, y: P.root.y - short }; }
+      P = holdFoot(P, body, r.s, heelW, X); feet[r.s] = heelW;
+      if (pass === 0) { const short = shortOf(P, body, r.s, heelW); if (short > 1e-4) P.root = { ...P.root, y: P.root.y - short }; }
     }
+    P = offGround(P, body, feet); // (a moment before the heel lands, with the hips low)
+    // the head's soft parts (heads3d SOFT): swung by how fast the head was rising or falling a moment ago (they lag
+    // it): radians, about a quarter a metre a second, no more than 0.4
+    { const lagS = 0.035 / T, dt = 0.01 / T, hy = (x) => (how === 'eased' || !flights.length ? rootY(mod1(x)) : curves['root.y'](mod1(x))), vy = ((hy(f - lagS) - hy(f - lagS - dt)) / (dt * T)) * (1.8 / 23);
+      P.headSway = Math.max(-0.4, Math.min(0.4, vy * 0.28)); }
     P.world = X; P.downs = feet;
     return P;
   };
@@ -188,3 +216,69 @@ export function cycle(keys, o) {
 // a pose's joints outside their ranges (a cycle's frames are reached by the legs, so they are checked, not held)
 export const outside = (P) => check(P);
 export { pose };
+
+// ---------- going from one gait to another ----------
+// A body that changes speed: o.vAt(t) its speed (m/s) at each moment. The gaits are two families: on the feet (stood
+// still and the walk; both feet share the ground) and in the air (the jog, the run and the sprint). Within a family the
+// gaits on either side of the speed are mixed by where the speed falls between their paces, each sampled at the same
+// moment of its stride (they all put the right foot down at 0), the stride turned over at the step rate measured at
+// that speed (runcycle.js), and each foot put down where it lands and held there until it lifts. Between the families
+// the change is made at a footfall, as people make it (walking breaks into a jog at about 2 m/s, and back below about
+// 1.9): from that step the new family's legs, the whole body eased across over o.fade seconds.
+//   gaits: { name: { pace, at (a cycle), T (its stride, s), d (the share of the stride a foot is down) } }, with
+//   'stand' a still pose ({ pace: 0, pose }); → frames [{ t, v, P (P.world, P.downs), mix: [[name, weight]] }]
+export function locomotion(gaits, o) {
+  const body = o.body, fps = o.fps ?? 60, sub = 4, M = 1.8 / 23, up = o.up ?? 1.9, down = o.down ?? 1.7, fade = o.fade ?? 0.4;
+  const FAM = { feet: ['stand', 'walk'], air: ['jog', 'run', 'sprint'] };
+  const weights = (fam, v) => { const ns = FAM[fam].filter((n) => gaits[n]), ps = ns.map((n) => gaits[n].pace);
+    if (v <= ps[0]) return [[ns[0], 1]]; if (v >= ps[ps.length - 1]) return [[ns[ns.length - 1], 1]];
+    let i = 0; while (v > ps[i + 1]) i++; const w = (v - ps[i]) / (ps[i + 1] - ps[i]); return [[ns[i], 1 - w], [ns[i + 1], w]].filter(([, x]) => x > 1e-6); };
+  // each gait's swing channels (the hips' and the shoulders' flex) and their means over a stride: off the gait's own
+  // pace the swing is scaled about that mean by how long the stride is against the gait's own, so a walk at 1.8 m/s
+  // reaches further and a jog at 2.5 shorter, the feet landing where the legs can carry the body over them
+  const SW = ['hipL.flex', 'hipR.flex', 'shoulderL.flex', 'shoulderR.flex'], means = {};
+  for (const [n, g] of Object.entries(gaits)) if (!g.pose) { means[n] = {}; for (const k of SW) { let a = 0; for (let q = 0; q < 24; q++) a += flatten(g.at((q / 24) * g.T))[k]; means[n][k] = a / 24; } }
+  let reach = 1;
+  const sample = (mix, phi) => { const acc = {}, wsum = {}; let base = null, heavy = 0;
+    for (const [n, w] of mix) { const g = gaits[n], P = g.pose ? g.pose : g.at(phi * g.T), f = flatten(P); if (w > heavy) { heavy = w; base = P; }
+      if (!g.pose) for (const k of SW) f[k] = means[n][k] + (f[k] - means[n][k]) * reach;
+      for (const [k, v] of Object.entries(f)) { acc[k] = (acc[k] ?? 0) + v * w; wsum[k] = (wsum[k] ?? 0) + w; } }
+    for (const k of Object.keys(acc)) acc[k] = acc[k] / wsum[k] * Math.min(1, wsum[k]) + (k.startsWith('stretch.') ? 1 : 0) * (1 - Math.min(1, wsum[k]));
+    const P = unflatten(base, acc); P.root = { ...P.root, x: 0 }; return P; };
+  // (the share of the stride a foot is down: the moving gaits' own, by their weights; stood all but still, both down)
+  const dutyOf = (mix) => { const mv = mix.filter(([n]) => !gaits[n].pose), wm = mv.reduce((a, [, w]) => a + w, 0); return wm < 0.15 ? 1 : mv.reduce((a, [n, w]) => a + w * gaits[n].d, 0) / wm; };
+  const mixP = (A, B, u) => { const fa = flatten(A), fb = flatten(B), out = {}; for (const k of new Set([...Object.keys(fa), ...Object.keys(fb)])) out[k] = (fa[k] ?? fb[k]) * (1 - u) + (fb[k] ?? fa[k]) * u; const P = unflatten(u < 0.5 ? A : B, out); P.root = { ...P.root, x: 0 }; return P; };
+  const ease = (u) => u * u * (3 - 2 * u), rate = o.stepRate;
+  let phi = 0, X = 0, fam = 'feet', from = null, fromT = -1e9, wasDown = { L: true, R: true };
+  const feet = { L: null, R: null }, frames = [], ys = [];
+  const n = Math.round(o.dur * fps);
+  for (let i = 0; i <= n; i++) {
+    const t = i / fps; let v = o.vAt(t);
+    if (i) for (let k = 0; k < sub; k++) { const tt = t - (sub - k - 1) / (fps * sub), vv = o.vAt(tt), dt = 1 / (fps * sub), prev = phi;
+      // (the stride turned over at the step rate for the speed, but never longer than the family's longest gait's
+      // stride: past it, the steps quicken rather than the legs reaching further than they can)
+      const top = gaits[FAM[fam].filter((q) => gaits[q])[FAM[fam].filter((q) => gaits[q]).length - 1]], sTop = top.pace * top.T;
+      const pr = Math.max(rate(Math.max(vv, 0.3)) / 2, vv / sTop); phi += dt * pr; X += (vv * dt) / M;
+      { const mixNow = weights(fam, vv).filter(([q]) => !gaits[q].pose), wm = mixNow.reduce((a, [, w]) => a + w, 0); if (wm > 0) { const sg = mixNow.reduce((a, [q, w]) => a + w * gaits[q].pace * gaits[q].T, 0) / wm; reach = Math.max(0.35, Math.min(1.3, vv / pr / sg)); } }
+      // (a footfall: the right foot at 0, the left at 0.5; the change of family made there)
+      const crossed = Math.floor(prev * 2) !== Math.floor(phi * 2);
+      if (crossed && ((fam === 'feet' && vv > up) || (fam === 'air' && vv < down))) { from = fam; fam = fam === 'feet' ? 'air' : 'feet'; fromT = tt; } }
+    const mix = weights(fam, v); let P = sample(mix, phi), dm = dutyOf(mix);
+    if (t - fromT < fade && from) { const u = ease((t - fromT) / fade), oldMix = weights(from, v); P = mixP(sample(oldMix, phi), P, u); dm = dutyOf(oldMix) * (1 - u) + dm * u; }
+    // speeding up the body leans into it, slowing down it sits back (o.lean degrees a m/s² of change, the trunk's
+    // share split as a back bends), the head held level against it
+    { const acc = (o.vAt(t + 0.08) - o.vAt(Math.max(0, t - 0.08))) / 0.16, lean = Math.max(-8, Math.min(10, acc * (o.lean ?? 3)));
+      P.lumbar = { ...P.lumbar, flex: P.lumbar.flex + lean * 0.35 }; P.chest = { ...P.chest, flex: P.chest.flex + lean * 0.65 }; P.neck = { ...P.neck, flex: P.neck.flex - lean * 0.4 }; P.head = { ...P.head, flex: P.head.flex - lean * 0.4 }; }
+    // which feet are down at this moment of the stride, at this mix of gaits
+    const f = ((phi % 1) + 1) % 1, isDown = { R: f < dm || dm >= 1, L: ((f - 0.5 + 1) % 1) < dm || dm >= 1 };
+    for (const s of ['L', 'R']) {
+      if (isDown[s] && !feet[s]) { const pv = pivotOf(body, fk(P, body).joints, s); feet[s] = [pv.at[0] - pv.fromHeel + X, body.F.footR * 0.7, pv.at[2]]; }
+      if (!isDown[s]) feet[s] = null; }
+    for (let pass = 0; pass < 2; pass++) for (const s of ['L', 'R']) if (feet[s]) { P = holdFoot(P, body, s, feet[s], X); if (pass === 0) { const sh = shortOf(P, body, s, feet[s]); if (sh > 1e-4) P.root = { ...P.root, y: P.root.y - sh }; } }
+    const held = { L: feet.L, R: feet.R }; P = offGround(P, body, held);
+    ys.push(P.root.y); const lag = Math.round(0.035 * fps), j = Math.max(1, ys.length - 1 - lag), vy = (ys[j] - ys[j - 1] ?? 0) * fps * M; P.headSway = Math.max(-0.4, Math.min(0.4, (vy || 0) * 0.28));
+    P.world = X; P.downs = { ...(feet.L ? { L: feet.L } : {}), ...(feet.R ? { R: feet.R } : {}) };
+    frames.push({ t, v, P, mix, fam });
+  }
+  return frames;
+}
