@@ -720,9 +720,13 @@ export async function inTwo(pace, kind, build, draw) {
   t0 = performance.now(); try { if (made) draw(made); } catch { /* as above */ }
   return performance.now() - t0;
 }
-export async function preload(onProgress = () => {}, { types = Object.keys(D.DICE), mats = Object.keys(LOOK), pace = soon } = {}) {
+// dice: { type, mat }[] to make ready (only those pairs: the saved run's pouch, say); without it, every type in every
+// material (all the looks the game has, some 1.2 GB of face maps). What is not made here is made when first shown.
+export async function preload(onProgress = () => {}, { dice = null, types = Object.keys(D.DICE), mats = Object.keys(LOOK), pace = soon } = {}) {
   try { await load(); } catch { onProgress(1); return false; }
-  const jobs = []; for (const mat of mats) for (const type of types) jobs.push({ type, mat });
+  const jobs = [];
+  if (dice) { const seen = new Set(); for (const d of dice) { const mat = d.mat || D.DEFAULT_MAT, k = `${d.type}:${mat}`; if (D.DICE[d.type] && LOOK[mat] && !seen.has(k)) { seen.add(k); jobs.push({ type: d.type, mat }); } } mats = [...new Set(jobs.map((j) => j.mat))]; }
+  else for (const mat of mats) for (const type of types) jobs.push({ type, mat });
   jobs.sort((a, b) => (a.mat === D.DEFAULT_MAT ? 0 : 1) - (b.mat === D.DEFAULT_MAT ? 0 : 1)); // the dice you start with first
   const others = MATERIAL_IDS.filter((m) => !mats.includes(m)), total = jobs.length + others.length; let done = 0;
   let took; await pace(undefined, 'die-engrave');
