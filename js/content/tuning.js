@@ -697,6 +697,10 @@ export const TUNING = {
     otMins: 10, // minutes in an overtime period
     otMax: 3, // overtime periods at most before the game is settled on a coin
     timeouts: 3, // timeouts a side has each half
+    touch: 0.8, // GM-30 two players this close (yards) are touching: a matchup if they are on opposite sides
+    ramSpeed: 4, // … two going at each other faster than this (yards a second) each are a collision of rams, both on power
+    whistle: 1.5, // … a pile that has stopped going forward this long (seconds) is whistled dead, the ball down at his forward progress
+    room: 0.75, // … team-mates keep this much room between them, sliding round each other
     huddleBreak: 20, // GK-11 the play clock as the huddle breaks (it starts at 40 as the play ends)
     breakSpread: 3, // … give or take, up to
     walkUp: 4, // … seconds from the break to set at the line
@@ -736,7 +740,7 @@ export const TUNING = {
     square: 0.35, // GM-3 a holder who reads the move squares up again: this much of the ground taken back (yards along, and the part of it beside)
     pastAlong: 0.8, // GM-3 a man this far past the one holding him is free (yards)
     pastSide: 1.8, // … or this far beside him (yards)
-    rushPast: 0.55, // GM-3 a pass rusher is free round his blocker this much sooner (times the two above): the blocker is backing up, not driving
+    rushPast: 0.45, // GM-3 a pass rusher is free round his blocker this much sooner (times the two above): the blocker is backing up, not driving
     routeSep: 3, // GM-14 a route's won ground is this much separation, times
     recover: 1.2, // GM-14 a cover behind closes the gap (yards a second, by how much quicker he is)
     avoid: 0.25, // GM-1 a quicker man makes one who cannot turn with him miss before they meet (by the gap in agility)

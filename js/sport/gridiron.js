@@ -216,7 +216,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // ---- the play (GR-6) ----
   const D = 11, OFF_ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], DEF_ALL = OFF_ALL.map((i) => i + D); // (the defence's first place in a squad)
   const RET_UNIT = [RB, WR1, WR2, TE, 15, 16, 17, 20, 21, 18], COVER_UNIT = [18, 19, 20, 21, 15, 16, 17, TE, WR1, WR2];
-  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble']), CALLED = new Set(['hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble']);
+  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram']), CALLED = new Set(['ram', 'pileup', 'bump', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble']);
   const at = (d, ww) => [Math.round(d * 10) / 10, Math.round(clamp(ww, -1, WID + 1) * 10) / 10];
   // a snap played out (Stage 23): the call's play, the twenty-two at their numbers, each man's edge, legs and mood
   // folded into his (ctx.num); every man tires by his part in it, every hit can hurt either man (GR-20)
@@ -267,7 +267,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) { hit(sideOf(m.by), place(m.by)); hit(sideOf(m.of), place(m.of)); }
     const lost = r.poss === 1, d = r.td === 0 ? 100 - land : r.d;
     e.who = who; e.rix = [offIx, dfnIx]; e.moves = r.moves.filter((m) => CALLED.has(m.kind) || m.miss).map((m) => ({ ...m, tt: Math.round((m.tt + at0) * 100) / 100 }));
-    if (r.tracks) { e.tracks = r.tracks; e.states = r.states.map((x) => x.join('')); e.ball = r.ball; }
+    if (r.tracks) { e.tracks = r.tracks; e.states = r.states.map((x) => x.join('')); e.links = r.links; e.ball = r.ball; }
     const ret = []; if (r.ball) for (let j = 0; j < r.ball.length; j += 6) ret.push([Math.round(((j / 3) * 0.1 + at0) * 100) / 100, Math.round((land + r.ball[j]) * 10) / 10, r.ball[j + 1]]); else ret.push([at0, land, rw], [at0 + r.tt, land + d, r.w]);
     return { start: clamp(land + d, 1, 99), ret, by: r.tk >= D ? place(r.tk) : -1, td: r.td === 0 ? true : r.td === 1 ? 1 : false, fum: lost, nw: r.w, tt: r.tt };
   };
@@ -433,7 +433,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const outcome = (r) => {
     const fum = r.moves.find((m) => m.kind === 'fumble'), lostBy = r.poss === 1 ? (r.thr?.res === 'int' ? QB : fum ? fum.of : QB) : r.car;
     return { play: r.play, kind: r.kind, res: r.res, d: r.d, w: r.w, tt: r.tt, car: lostBy, carSide: r.carSide, runner: r.car, poss: r.poss, tk: fum && r.res === 'fum' ? fum.by : r.tk, thr: r.thr, moves: r.moves.filter((m) => CALLED.has(m.kind) || m.miss), picked: r.picked, caught: r.caught,
-      tracks: r.tracks, states: r.states, ball: r.ball };
+      tracks: r.tracks, states: r.states, links: r.links, ball: r.ball };
   };
   const fieldGoal = (dist) => {
     const k = off, dk = 1 - k, iced = q === 4 && left() < 60 && Math.abs(lead(k)) <= 3 && tos[dk] > 0 && rng.chance(T.ice);

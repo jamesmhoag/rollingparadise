@@ -75,7 +75,7 @@ ok(snaps.filter((e) => e.down === 3 && e.togo >= 8).filter((e) => e.def === 'box
   ok(oob((e) => late(e) && ctx.get(e).lead < 0) > oob((e) => late(e) && ctx.get(e).lead > 0), 'GK-6 behind late, the runner gets out of bounds; ahead, he stays in'); }
 // GR-5 the read leans the play
 const ypp = (f) => { const x = snaps.filter((e) => f(e) && !e.pen); return x.reduce((a, e) => a + (e.yds || 0), 0) / Math.max(1, x.length); };
-ok(ypp((e) => e.o === 'in' && e.def === 'prevent') > ypp((e) => e.o === 'in' && e.def === 'box'), 'GR-5 a run goes better against prevent than into a stacked box');
+ok(ypp((e) => (e.o === 'in' || e.o === 'out') && e.def === 'prevent') > ypp((e) => (e.o === 'in' || e.o === 'out') && e.def === 'box'), 'GR-5 a run goes better against prevent than into a stacked box'); // (inside and outside runs together: prevent is rare)
 ok(ypp((e) => e.o === 'screen' && e.def === 'blitz') > ypp((e) => e.o === 'screen' && e.def === 'zone'), 'GR-5 a screen beats the blitz');
 // GR-6 the conflicts
 const moves = snaps.flatMap((e) => e.moves || []);
@@ -185,6 +185,18 @@ ok(Object.keys(T).every((k) => named(`tuner.gridiron.${k}`) && named(`help.tuner
 
 // ---------- the broadcast (Stage 22) ----------
 const bc = GI.broadcast(GI.script(11, [{ team: 2, p: 0.5 }, { team: 7, p: 0.5 }])), B = bc.beats, kinds = B.map((b) => b.kind);
+// GM-30 bodies: nobody through anybody (two standing within half a yard of each other who are not in a matchup
+// together, hardly ever); those in one together a body apart; the meetings: rams, a runner into a block, hand-fights
+{ const M = bc.match ?? GI.script(11, [{ team: 2, p: 0.5 }, { team: 7, p: 0.5 }]); let fr = 0, close = 0, pairs = 0, pd = 0;
+  for (const e of M.ev) { if (e.act !== 'snap' || !e.tracks || !e.links) continue; const n = e.tracks[0].length / 2;
+    for (let i = 1; i < n; i++) { fr++; const P = e.tracks.map((tr) => [tr[i * 2], tr[i * 2 + 1]]), st = e.states.map((x) => x[i]), lk = e.links.map((l) => l[i] - 1);
+      const g = lk.map((_, j) => j), root = (j) => (g[j] === j ? j : (g[j] = root(g[j]))); lk.forEach((q, j) => { if (q >= 0) g[root(j)] = root(q); }); // (one group: everyone in contact with one another)
+      for (let a = 0; a < 22; a++) for (let b = a + 1; b < 22; b++) { if (st[a] === 'd' || st[b] === 'd') continue; const l = Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]);
+        if (lk[a] === b || lk[b] === a) { pairs++; pd += l; } else if (l < 0.5 && root(a) !== root(b)) close++; } } }
+  ok(fr > 1000 && close / fr < 0.03, `GM-30 nobody goes through anybody (${(close / fr).toFixed(3)} close a tenth)`);
+  ok(pairs > 0 && pd / pairs > 0.5 && pd / pairs < 2.2, 'GM-30 men in a matchup together are a body apart');
+  const mv = M.ev.flatMap((e) => e.moves || []);
+  ok(['ram', 'pileup', 'bump'].every((k) => mv.some((m) => m.kind === k)), 'GM-30 rams, runners into blocks and hand-fights happen'); }
 const first = (k) => kinds.indexOf(k);
 ok(first('pre') < first('runout') && first('runout') < first('toss') && first('toss') < first('kick'), 'GB-9 the pre-game: the card, the run-out, the coin toss, the kickoff');
 ok(B.filter((b) => b.kind === 'snap').every((b) => { const n = B.indexOf(b); return B[n - 1].kind === 'line'; }), 'GB-2 every snap is lined up first');

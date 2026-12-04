@@ -231,11 +231,31 @@ function snapScene(e, tt, ballOnly = false) {
     else key[runner] = tt < end + 1 ? key[runner] === 'set' ? 'run' : key[runner] : 'up';
   }
   if (ballOnly) return { ball };
+  const pair = touching(e, tt, i0, P, key);
   for (const m of e.moves || []) if (m.miss && tt > m.tt - 0.2 && tt < m.tt + 0.5) { key[m.by] = m.m === 'pow' ? 'sprawl' : 'dive'; up[m.by] = key[m.by] === 'dive' ? 0.3 * Math.sin(Math.PI * clamp((tt - m.tt + 0.2) / 0.5, 0, 1)) : 0; } // (made to miss: left diving at air, or on the grass)
   // (who has it now: the man the ball is with, when it is in someone's hands: the passer before the throw, the catcher,
   // the runner, whoever picked it up)
   let hold = -1, best = 1.3; if (tt >= 0.1 && ball[2] <= 1.4) P.forEach((p, j) => { const l = Math.hypot(p[0] - ball[0], p[1] - ball[1]); if (l < best) { best = l; hold = j; } });
-  return { P, key, ball, car: hold, carTeam: hold >= 11 ? 1 : 0, up, us };
+  return { P, key, ball, car: hold, carTeam: hold >= 11 ? 1 : 0, up, us, pair };
+}
+// GM-30 bodies in contact are one picture: two (or three, a double team) who are in a matchup together are drawn as one
+// group, touching and facing each other, eased into it over a quarter of a second as they meet and out of it as they
+// part (never through each other). Two going at each other (a collision of rams) jolt apart at the hit and come back
+// together. → each one's partner (-1 for nobody), P moved to touching
+const TOUCH_AT = 0.9;
+function touching(e, tt, i0, P, key) {
+  const pair = P.map(() => -1); if (!e.links || tt <= 0) return pair;
+  const L = e.links, n = L[0]?.length ?? 0, of = (j, i) => (L[j]?.[clamp(i, 0, n - 1)] ?? 0) - 1;
+  const P0 = P.map((p) => p.slice());
+  for (let j = 0; j < P.length; j++) {
+    const q = of(j, i0); if (q < 0 || !P0[q]) continue; pair[j] = q;
+    let a = 0; while (a < 3 && of(j, i0 - a - 1) === q) a++; let b = 0; while (b < 3 && of(j, i0 + b + 1) === q) b++; // (how long he has been in it, and has left in it, in tenths)
+    const f = tt / 0.1 - i0, w = clamp(Math.min((a + f) / 2.5, (b + 1 - f) / 2.5, 1), 0, 1);
+    const dx = P0[j][0] - P0[q][0], dy = P0[j][1] - P0[q][1], l = Math.hypot(dx, dy) || 1, mutual = of(q, i0) === j, sh = (l - TOUCH_AT) * (mutual ? 0.5 : 1) * w;
+    P[j] = [P[j][0] - (dx / l) * sh, P[j][1] - (dy / l) * sh];
+  }
+  for (const m of e.moves || []) if (m.kind === 'ram' && tt > m.tt && tt < m.tt + 0.5) { const u = (tt - m.tt) / 0.5, k = 0.55 * Math.sin(Math.PI * u), a = P[m.by], b = P[m.of]; if (!a || !b) continue; const dx = a[0] - b[0], dy = a[1] - b[1], l = Math.hypot(dx, dy) || 1; P[m.by] = [a[0] + (dx / l) * k, a[1] + (dy / l) * k]; P[m.of] = [b[0] - (dx / l) * k, b[1] - (dy / l) * k]; if (u < 0.6) { key[m.by] = 'push'; key[m.of] = key[m.of] === 'run' ? 'push' : key[m.of]; } } // (the hit: both thrown back off it)
+  return pair;
 }
 // a kneel (GR-17): the snap, and the quarterback down on a knee with it, the rest standing. A spike (GK-8): the snap,
 // and the ball thrown straight down into the grass in front of him, bouncing up off it
@@ -330,7 +350,7 @@ function fgScene(e, tt) {
 }
 // where the play stands at tt (any kind): the twenty-two in the world, their poses and headings, and the ball
 function playAt(e, tt, q) {
-  if (e.act === 'snap') { const s = snapScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i, at: at(k, q, e.yl + p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0 })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k, carTeam: s.carTeam ? 1 - k : k, us: s.us };
+  if (e.act === 'snap') { const s = snapScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i, at: at(k, q, e.yl + p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0, pair: s.pair?.[i] ?? -1 })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k, carTeam: s.carTeam ? 1 - k : k, us: s.us };
   }
   if (e.act === 'fg') { const s = fgScene(e, tt), k = e.off, net = { sg: Math.sign(at(k, q, 100, MID)[0]), hit: s.hit && { ...s.hit, z: at(k, q, e.yl, s.hit.z)[1] } }; return { net, list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i: i < 11 ? [K_AT, P_AT, 6, 7, 8, 9, 10, TE, 2, 3, 4][i] : 11 + (i - 11), at: at(k, q, e.yl + p[0], p[1]), key: s.key[i] })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], team: k }; }
   if (e.tracks) return returnAt(e, tt, q);
@@ -573,16 +593,17 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
   // behind them, and anyone stood behind the end line is behind the posts)
   for (const sg of [1, -1]) if (!near(sg)) { const p = onScreen(c, [sg * ENDL, 0, 0]); if (p) list.add(p[2], () => posts(scr, c, sg)); }
   if (net) { const p = onScreen(c, [net.sg * (ENDL + NET_BACK), NET_LO, 0]); if (p) list.add(p[2], () => kickNet(scr, c, net.sg, net.hit)); }
+  const groups = new Map(), put = (a, z, fn) => { if (!a.grp) { list.add(z, fn); return; } const g = groups.get(a.grp) || []; g.push([z, fn]); groups.set(a.grp, g); }; // (GM-30 a group in contact: one picture, drawn together, the far one first)
   for (const a of A) {
-    const s = onScreen(c, [a.at[0], 0, a.at[1]]); if (!s || s[2] > 140) continue;
+    const s = onScreen(c, [a.at[0], 0, a.at[1]]); if (!s || s[2] > 140 || s[2] < 2.5) continue; // (nobody right up against the lens: a man walking past a camera at the field's level is out of its way)
     const g = a.team >= 0 && a.i >= 0 ? gearOf(sd, a.team, a.i, a.raw) : { look: a.look || REF, animal: a.animal || 'owl', gear: a.gear };
     const tall = (c.F * 2.05 * (a.size || 1)) / s[2];
-    if (tall < FAR_PX) { const lk = a.look || g.look; list.add(s[2], () => figure(scr, s, tall, lk, a.key)); continue; } // (too far to be a body: a figure)
+    if (tall < FAR_PX) { const lk = a.look || g.look; put(a, s[2], () => figure(scr, s, tall, lk, a.key)); continue; } // (too far to be a body: a figure)
     const head = a.head || (ball ? [ball[0], ball[1]] : [0, 0]), heading = [head[0] - a.at[0], head[1] - a.at[1]];
     { const hh = (c.F * 2.05 * (a.size || 1)) / s[2]; if ((a.team >= 0 || a.subject != null) && hh > 40) seen(scr, 'part', s[0], s[1] - hh * 0.9, { side: a.team >= 0 ? a.team : a.subject }); } // (a close-up's head: what a graphic must keep off, A-13)
     if ((a.team >= 0 || a.subject != null) && scr.note('actor', s[0], s[1] - Math.max(6, (c.F * 2.05 * (a.size || 1)) / s[2] * 0.6), { side: a.team >= 0 ? a.team : a.subject, id: a.i, animal: g.animal, bench: !!c.re && Math.abs(a.at[1]) > MID + 2, h: (c.F * 2.05 * (a.size || 1)) / s[2] })) continue; // (left out for the camera check, tools/cams.mjs; bench: on the sideline, not in play: A-13)
     const hd = Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], ps = blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0));
-    list.add(s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, build: BUILD, up: a.up || 0, headGear: g.gear, lookAt: eyes }));
+    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, build: BUILD, up: a.up || 0, headGear: g.gear, lookAt: eyes }));
     // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
     // move and swinging on the stride)
     if (a.team >= 0 && tall > 16 && (a.i === 0 || (a.i >= 6 && a.i <= 10)) && !['down', 'pile', 'tumble', 'dive', 'sprawl'].includes(a.key)) {
@@ -593,6 +614,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
     // GB-3 the ball in his arm: at his tucked hand, in front of his chest, drawn with him (hidden behind those in front)
     if (a.carry && ball && ball[2] < 1.6) { const l = Math.hypot(hd[0], hd[1]), h = ps[6], fx = (h[0] * UNIT) / l, up = -h[1] * UNIT + (a.up || 0); list.add(s[2] - 0.05, () => drawBall(scr, c, Object.assign([a.at[0] + hd[0] * fx, a.at[1] + hd[1] * fx, up - 0.15], { axis: [hd[0] / l, 0.4, hd[1] / l] }))); } // (along his forearm, the point up)
   }
+  for (const g of groups.values()) { g.sort((p, q) => q[0] - p[0]); list.add(Math.min(...g.map((x) => x[0])), () => { for (const [, fn] of g) fn(); }); }
   if (ball && !(carrier && ball[2] < 1.6)) { const sb = onScreen(c, [ball[0], ball[2], ball[1]]); if (sb) list.add(sb[2], () => drawBall(scr, c, ball)); } // (in the air or on the grass: with everyone else, by how near it is)
   if (extra) extra(list);
   list.flush();
@@ -745,7 +767,8 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     const sgn = GI.dirOf(s.team, e.q), x0 = s.ball[0];
     const sig = b.settle && e.act === 'snap' ? (e.td ? 'td' : e.down1 === 1 && e.next === e.off ? 'first' : null) : null;
     const los0 = b.chor ? [s.ball[0], s.ball[1]] : playAt(e, 0, e.q).ball.slice(0, 2), live = !b.chor && e.act === 'snap';
-    const endS = live && tt > (e.rt || 2) ? playAt(e, e.rt || 2, e.q).ball : null;
+    let endS = live && tt > (e.rt || 2) ? playAt(e, e.rt || 2, e.q).ball : null;
+    if (endS && e.res === 'tackle' && e.poss === 0 && e.d != null) endS = [at(e.off, e.q, e.yl + e.d, 0)[0], endS[1], endS[2]]; // (GM-30 marked at his forward progress, however far back the hit put him)
     const inc = live && e.res === 'inc', rest = inc && tt > (e.rt || 2) ? playAt(e, (e.rt || 2) + 3.2, e.q).ball : null; // (an incompletion: the official goes to where the ball came to rest)
     const crew = officials(cast, { los: los0, sgn, ball: [s.ball[0], s.ball[1]], lag: live ? playAt(e, Math.max(0, Math.min(tt, e.rt || 2) - 0.5), e.q).ball : null, tt: live ? tt : null, end: (e.rt || 2) + (inc ? 1.2 : 0), spot: rest || endS, fetch: !!rest, gun: e.form === 'gun', sig });
     if (crew.fetched && tt > (e.rt || 2) + 1.2) s.ball = [crew.fetched[0], crew.fetched[1], 1.05];
@@ -757,6 +780,10 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     // time from the start of the play, so it turns over smoothly however his pace changes: dist is that phase's ground)
     const s2 = sceneAt(tt + 0.15), PH = phasesAt(sceneKey ?? e, sceneAt, tt); s.list.forEach((a, n) => { const p2 = s2.list[n].at, dx = p2[0] - a.at[0], dz = p2[1] - a.at[1], v = Math.hypot(dx, dz) / 0.15;
       if (v > 0.35) { A[n].head = [a.at[0] + dx * 10, a.at[1] + dz * 10]; A[n].v = clamp(v, 1, 10); A[n].dist = ((PH[n] ?? 0) * cycleM(A[n].v * 0.9144)) / 0.9144; if (A[n].key === 'set') A[n].key = 'run'; } else if (A[n].key === 'run') A[n].key = 'set'; });
+    // GM-30 in contact: facing the man he is in it with, drawn as one group with him (and whoever else is in it)
+    { const grp = s.list.map((_, n) => n), root = (n) => (grp[n] === n ? n : (grp[n] = root(grp[n])));
+      s.list.forEach((a, n) => { if (a.pair >= 0 && a.pair < s.list.length && !LYING.has(a.key)) { A[n].head = s.list[a.pair].at; grp[root(n)] = root(a.pair); } });
+      s.list.forEach((a, n) => { if (a.pair >= 0 || s.list.some((x) => x.pair === n)) A[n].grp = root(n) + 1; }); }
     // GA-1 each one's own move: who he is on the play (a lineman, the quarterback, a back), before the snap or after,
     // a pass or a run, how far into a throw or a tackle, the carrier's tuck and his stiff arm
     const pass = e.act === 'snap' && !!e.states?.[0]?.includes('t'), runner = e.runner ?? e.car;
