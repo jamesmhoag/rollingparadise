@@ -38,7 +38,7 @@
 | **foreL/R** | elbow | the forearm turning (radius over ulna) | pron | pron: palm turned down (pronated) +, up − | -85 … 85 | 30 |
 | **wristL/R** | fore | the wrist | flex · dev | flex: bent to the palm + | -75 … 80 | 8 |
 |  |  |  |  | dev: tipped to the little finger (ulnar) + | -25 … 35 | 0 |
-| **handL/R** | wrist | the fingers and thumb, by shape | a named shape | shape: relaxed, open, fist, spread, grip, point | — | relaxed |
+| **handL/R** | wrist | the fingers and thumb, by shape | a named shape | shape: relaxed, open, spread, fist, grip, point | — | relaxed |
 | **hipL/R** | root | the hip joint (ball and socket) | flex · abd · rot | flex: thigh forward +, back − | -30 … 130 | 10 |
 |  |  |  |  | abd: out to the side + | -30 … 55 | 4 |
 |  |  |  |  | rot: turned in (internal) + | -45 … 50 | 0 |
@@ -51,16 +51,16 @@ The spine and the look can be posed as a whole:
 - `spine: { flex, side, twist }` is shared out between the lower back and the chest as a real back bends: 55% of a forward bend in the lower back, half of a side bend, and a quarter of a twist (most turning happens in the chest).
 - `look: { flex, side, twist }` is split evenly between the neck and the head.
 
-Each hand shape gives the fingers' bend at the knuckle and at the middle joint, and the thumb across the palm (radians):
+Each hand shape gives each finger's bend at its knuckle and its middle joint (radians; index, middle, ring, little), how far the fingers fan apart, and the thumb's swing across the palm. Close up (5 px a unit and more) the four fingers are drawn apart; smaller, as two pairs.
 
-| Shape | Knuckle | Middle joint | Thumb |
-| --- | --- | --- | --- |
-| relaxed | 0.45 | 0.6 | 0.35 |
-| open | 0.05 | 0.05 | 0.15 |
-| fist | 1 | 1.4 | 0.75 |
-| spread | 0 | 0 | 0.5 |
-| grip | 0.7 | 0.9 | 0.55 |
-| point | 1 | 1.4 | 0.75 |
+| Shape | Knuckles | Middle joints | Fan | Thumb |
+| --- | --- | --- | --- | --- |
+| relaxed | 0.35, 0.45, 0.55, 0.65 | 0.45, 0.55, 0.65, 0.75 | 0.05 | 0.35 |
+| open | 0.05, 0.05, 0.05, 0.05 | 0.05, 0.05, 0.05, 0.05 | 0.04 | 0.2 |
+| spread | 0, 0, 0, 0 | 0, 0, 0, 0 | 0.28 | -0.25 |
+| fist | 1.45, 1.5, 1.5, 1.5 | 1.5, 1.55, 1.55, 1.5 | 0 | 0.95 |
+| grip | 0.75, 0.8, 0.85, 0.9 | 0.9, 0.95, 1, 1 | 0.04 | 0.55 |
+| point | 0, 1.45, 1.5, 1.5 | 0.05, 1.55, 1.55, 1.5 | 0 | 0.85 |
 
 ## Landmarks (points on the bones, not joints that turn)
 
@@ -160,7 +160,7 @@ Every head holds the same volume: 32 cubic units, counting what its parts fill a
 | fox | 36.3 | 0.96 | 5.5 |
 | ant | 29.1 | 1.03 | 6.9 |
 | yak | 44.5 | 0.90 | 5.6 |
-| emu | 8.6 | 1.55 | 9.9 |
+| emu | 7.8 | 1.60 | 8.8 |
 | olm | 28.3 | 1.04 | 5.5 |
 | eel | 32.5 | 0.99 | 4.4 |
 | cod | 33.5 | 0.98 | 4.3 |
@@ -174,7 +174,7 @@ Every head holds the same volume: 32 cubic units, counting what its parts fill a
 - **No separate shoulder blade.** The collarbone (`clav`) carries the whole shoulder girdle, raising and bringing it forward. Raising the arm above the shoulder does not yet lift the girdle by itself; it has to be posed. A real shoulder does this automatically: about 1° of shoulder-blade turn for every 2° of arm raise.
 - **The knee is a pure hinge,** with no turn of the shin. The elbow is a hinge plus the forearm's turn.
 - **The foot is one piece plus the toes,** bending at the ball. There is no midfoot.
-- **The fingers are named shapes,** not jointed one by one.
+- **The fingers are shapes** (per-finger bends, fan and thumb), not posed joint by joint.
 - **The pelvis is rigid.** A hip drop is the root's roll.
 - **Ranges are per axis,** not coupled. In a real body, how far the hip flexes depends on the knee (the hamstrings stop a straight-legged kick sooner); the rig doesn't model that yet.
 - **The trunk's flesh** is rows of rounded sections along the two spine pieces, so the waist bends and twists between the ribs and the hips.

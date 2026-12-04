@@ -12,7 +12,7 @@ export const LOOK = { skin: S, suit: W, thigh: K, legs: W, shoes: K, hair: K };
 const CW = 120, CHh = 128;
 export function cell(P, o = {}) {
   const s = screen(o.w ?? CW, o.h ?? CHh); s.fill(o.bg ?? HT); const gy = (o.h ?? CHh) - 8; s.rect(0, gy + 1, o.w ?? CW, 7, M);
-  draw(s, P, o.look ?? LOOK, { x: (o.w ?? CW) / 2, y: gy, z: o.z ?? 4.6, yaw: o.yaw ?? 0, dir: o.dir ?? 1, body: o.body ?? bodyOf(o.build), ...(o.animal ? { head3: head3(o.animal, { size: roundSize(o.animal) }), head3size: roundSize(o.animal) } : {}) });
+  draw(s, P, o.look ?? LOOK, { x: o.x ?? (o.w ?? CW) / 2, y: gy, z: o.z ?? 4.6, yaw: o.yaw ?? 0, dir: o.dir ?? 1, body: o.body ?? bodyOf(o.build), ...(o.animal ? { head3: head3(o.animal, { size: roundSize(o.animal) }), head3size: roundSize(o.animal) } : {}) });
   if (o.label) { s.rect(0, 0, Math.min(o.w ?? CW, o.label.length * 4 + 3), 7, K); s.text(o.label.toUpperCase(), 2, 1, W); }
   return s;
 }
