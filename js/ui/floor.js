@@ -24,6 +24,8 @@ import { t } from '../text.js';
 import { iconKids } from './icons.js';
 import { t as tx } from '../text.js';
 import { brandSign } from './brand.js';
+import { packReveal } from './athletecards.js';
+import * as AC from '../athletes.js';
 import { brandOfRoom } from '../content/brands.js';
 
 let rerender = () => {};
@@ -184,7 +186,14 @@ export function hubScene(root) {
 // (a shop heads its panel with its brand's sign: brand, or the room's own)
 const head = (title, sub, room, brand = brandOfRoom(room)) => h('div', { style: { marginBottom: '12px' } }, h('div', { class: 'row between' }, h('div', {}, brand ? brandSign(brand, 'panel-brand') : null, h('h2', { class: brand ? 'panel-brand-name' : '', text: title }), h('p', { class: 'sub', text: sub })),
   h('div', { class: 'row' }, purseEl(), btn(tx('floor.done'), () => closePanel(), null, 'small'))),
-  room ? devShopRow(room, () => { closePanel(true); SHOPS[room](); rerender(); }) : null);
+  room ? giftRow(room) : null, room ? devShopRow(room, () => { closePanel(true); SHOPS[room](); rerender(); }) : null);
+// a gift card you hold for this shop: traded here for its gift (docs: OPEN-QUESTIONS 6)
+const ROOM_SHOP = { smith: 'diesmith', dice: 'dice', trader: 'trader', exchange: 'exchange', lounge: 'lounge' };
+function giftRow(room) {
+  const run = app.run, ids = run && ROOM_SHOP[room] ? R.giftsAt(run, ROOM_SHOP[room]) : []; if (!ids.length) return null;
+  return h('div', { class: 'col gift-row' }, ...ids.map((id) => h('div', { class: 'row between box' }, h('span', { class: 'row' }, cardEl(id), h('span', { text: D.CARDS[id].text })),
+    btn(tx('floor.gift.trade'), () => { if (R.redeemGift(run, id)) { sfx('earn', 0, { n: 10 }); toast(tx('floor.gift.done', { name: D.CARDS[id].name })); closePanel(true); SHOPS[room](); rerender(); } }, null, 'go small'))));
+}
 let purseNum = null;
 function purseEl() { purseNum = h('b', { class: 'num gold-t' }); tween(purseNum, app.run.purse, cents); return h('span', { class: 'stat' }, h('em', { text: tx('result.purse') }), purseNum); }
 function after(render) { return () => { render(); if (purseNum) tween(purseNum, app.run.purse, cents); rerender(); }; }
@@ -387,6 +396,18 @@ function loungePanel() {
 // big board, one game at a time: that game's set in frame beside its board, every line and prop it takes, the stake,
 // plain ticket or parlay (its legs carried from game to game as you step through them), and the tickets you hold on it,
 // Checked there once it is over. Games your tickets need from earlier floors are on the big board too, to check.
+// An Athlete Pack at the counter (docs/ATHLETE-CARDS.md): five cards of the season's set, for the collection
+function packBtn() {
+  const run = app.run, cost = R.athletePackPrice(run);
+  const b = btn(tx('book.athletePack', { amt: cents(cost) }), () => {
+    const before = new Set(Object.keys(AC.collection().have).filter((k) => AC.owned(k) > 0)), got = R.buyAthletePack(run);
+    if (!got) return tryDo(false, b, tx('book.athletePack.short'));
+    sfx('earn', 0, { n: cost }); hud(); const fresh = new Set(got.filter((c) => !before.has(c.id)).map((c) => c.id));
+    openPanel(h('div', { class: 'col' }, h('h2', { text: tx('book.athletePack.opened') }), h('p', { class: 'sub', text: tx('book.athletePack.sub', { n: fresh.size }) }), packReveal(got, fresh),
+      h('div', { class: 'row' }, btn(tx('book.athletePack.back'), () => { closePanel(true); bookPanel(); }, null, 'go'))), { modal: true });
+  }, () => tx('book.athletePack.tip', { amt: cents(cost), n: D.TUNING.athletes.perPack }), 'small');
+  return b;
+}
 function bookPanel() {
   const run = app.run, B = run.fs.book; let stake = Math.min(Math.max(B.min, 0), run.purse), parlay = false;
   const stakeNum = h('b', { class: 'num gold-t' });
@@ -452,7 +473,7 @@ function bookPanel() {
   const step = (d) => { const list = rows.map((r) => r.ev.key), at = list.indexOf(focus); goView('big', list[(at + d + list.length) % list.length]); };
   const viewBtn = btn(tx('book.big'), () => goView(view === 'big' ? 'wall' : 'big'), () => tx(view === 'big' ? 'book.wall.tip' : 'book.big.tip'), 'small book-view'); viewBtn.dataset.guide = 'btn:book-big';
   const wallBox = h('div', {}, wall);
-  const root = h('div', { class: 'book' }, head(tx('tuner.book'), tx('floor.are-you-here-to'), 'book'), h('div', { class: 'row book-top' }, viewBtn), wallBox, big);
+  const root = h('div', { class: 'book' }, head(tx('tuner.book'), tx('floor.are-you-here-to'), 'book'), h('div', { class: 'row book-top' }, viewBtn, packBtn()), wallBox, big);
   function render() {
     tween(stakeNum, stake, cents, 250); awayGames();
     for (const r of rows) {

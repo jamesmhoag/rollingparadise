@@ -191,6 +191,7 @@ export const FLAVOR = {
     fine_leather: 'Hand-stitched, monogrammed, and smells like money.', royal_luxury: 'Gold-trimmed and crowned. It is not a wallet, it is a statement.',
   },
   CARDS: {
+    gift_trader: 'Wrapped in foil, with a bow the Trader tied himself.', gift_dice: 'The ribbon glitters in the shop light.', gift_diesmith: 'Warm to the touch, smells of the forge.', gift_lounge: 'Embossed with a cocktail glass and a diamond.', gift_exchange: 'Heavy for a card. Something rattles inside.',
     coupon_diesmith: 'A soot-smudged clipping from the smithy.', coupon_trader: 'Dog-eared, signed by the Trader.', coupon_lounge: 'Smells faintly of lime and bitters.',
     coupon_dice: 'Rattles when you shake it. Nobody knows why.', coupon_exchange: 'Printed on the back of an old chip voucher.',
     membership: 'A plastic card with your name spelled almost right.', membership_diesmith: 'Warm to the touch, even in your wallet.', membership_dice: 'Embossed with pips. Rolls a little when you set it down.',

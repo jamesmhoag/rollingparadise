@@ -102,5 +102,22 @@ assert(R.pocketsOf('standard') === 2 && R.pocketsOf(undefined) === 2, 'two pocke
   assert(run.purse === 10 && R.owned(run, D.SHOP_IDS()[0]) === 1, 'a plain chip pays its ¢, a shop chip goes to the rack');
 }
 
+// ---------- gift cards: each traded at its own shop for its gift ----------
+for (const [shop, id] of [['trader', 'gift_trader'], ['dice', 'gift_dice'], ['diesmith', 'gift_diesmith'], ['lounge', 'gift_lounge'], ['exchange', 'gift_exchange']]) {
+  const run = R.newRun('hustler', 'standard', 3); R.enterFloor(run, 2); run.coupons = []; const purse = run.purse;
+  assert(R.addCoupon(run, id) && R.giftsAt(run, shop).includes(id) && !R.giftsAt(run, shop === 'trader' ? 'dice' : 'trader').length, `${id} rides in the fold, for its shop`);
+  const n = run.tricks.length + run.dice.length, got = R.redeemGift(run, id);
+  assert(got && !run.coupons.includes(id) && run.purse === purse, `${id} is traded for its gift, the cost covered`);
+  if (got.trick) assert(got.trick.gem && got.trick.foil && run.tricks.length + run.dice.length === n + 1, 'the Trader gives a Gem Mint Foil');
+  if (got.die) assert(run.dice.includes(got.die), 'a die goes in the pouch');
+}
+// ---------- a table's theme: its felt's chips laid with the House's tilts ----------
+{ const B = await import('../js/bout.js');
+  const run = R.newRun('hustler', 'standard', 3); R.enterFloor(run, 1); run.purse = 3000; const { bout } = R.startTable(run, R.newPrep(run, 'table', 0));
+  bout.rules.felt = 'molten'; const me = bout.sides[0]; me.tilts = { hazard: true }; const keep = { ...D.TILTS.hazard }; Object.assign(D.TILTS.hazard, { base: 1, cap: 1, per: 0 }); bout.turn = 3;
+  const burns = () => me.grid.flat().reduce((n, c) => n + c.chips.filter((x) => x.kind === 'burn').length, 0), n0 = burns();
+  for (const st of B._test.houseTilts(bout, me)) void st;
+  assert(burns() > n0, 'a Molten table lays Burning chips when the House plays a Challenge');
+  Object.assign(D.TILTS.hazard, keep); }
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].slice(0, 30).join('\nFAIL ')); process.exit(1); }
 console.log('ok, trick trades, the Offer and the take');
