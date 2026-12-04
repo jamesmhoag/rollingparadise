@@ -749,7 +749,7 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
 // Replay), the two announcers at the desk, and the commercials, round and round, as Prize Packing's (DB-15).
 export function dribblehoopsStudio(seed) {
   let ch = null;
-  return teamStudio(seed, HOOPS.length, studioMatch(DH, dribblehoopsChannel),
+  return teamStudio(seed, HOOPS.length, studioMatch(DH, dribblehoopsChannel, 'dribblehoops'),
     (scr, into, sec, line, cast, home, shot) => {
       ch ||= people({ teams: home });
       const still = { scene: 'desk', kind: 'desk', q: 1, hype: 0.3, cheer: -1, dur: 10, p0: null, on: null, off: -1 }, sc = scene(still, 0, sec, ch, { ref: cast.ump, desk: cast.desk }, { empty: true });

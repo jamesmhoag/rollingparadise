@@ -1,6 +1,6 @@
 // A run: one Roller climbing the Royal Paradise. Everything outside a bout lives here —
 // floors, opponents, shops, the lounge, the sports book, wagers and tilts, winnings and the Ascent.
-import { RNG, sum, clamp, kept } from './util.js';
+import { RNG, sum, clamp } from './util.js';
 import * as D from './data.js';
 import { createBout, summary, barCapacity, pitOf } from './bout.js';
 import { rollDie, boutCopy, matOf, dieName, boneDie, facesOf, upgrade } from './dice.js';
@@ -25,6 +25,7 @@ import { GRID } from './content/gridteams.js';
 import { DRIVERS } from './content/drivers.js';
 import { CIRCUIT, TRACKS, REF_LAP } from './sport/track.js';
 import * as BR from './sport/beastrace.js';
+import { playedOn } from './played.js';
 import { BEASTS, styleOf } from './content/beasts.js';
 import { JOCKEYS, SILKS } from './content/jockeys.js';
 
@@ -277,6 +278,7 @@ export function enterFloor(run, floor) {
   const held = bizRollers(run), every = rosterFor(floor, 'boss'), free = every.filter((id) => !held.includes(id)), bosses = free.length ? free : every;
   keepGames(run); // (the games your tickets ride on come with you)
   run.floor = floor; run.phase = 'floor'; run.suiteKey = false;
+  playedOn(run); // (the games played on the floors before it let go, played.js)
   leagueDay(run, [], -1); // (a new floor, a new day in the Prize Packing league: everyone's records move on)
   clubDay(run, [], -1); // (and in Globall's)
   teamDay(run, [], -1); // (and in Kickball's)
@@ -1226,9 +1228,8 @@ export function beastDay(run, M = null, day = 0) {
 
 // the sports with a game on the Sports Book's TV: id → the match it plays, simulated from its seed when the tickets go
 // on. Nothing is drawn first and nothing is steered: the game is played and the tickets win or lose by its result.
-// (each game is played once a seed: the Book plays it when the floor opens, for its props (BK-18), and the same game is
-// the one its ticket watches, so it is kept rather than played out again when the ticket goes on)
-const PLAYED = new Map(), played = (sport, seed, ev, play) => kept(PLAYED, `${sport}:${seed}:${ev.field.map((x) => `${x.win ?? x.p}`).join()}`, play, 16);
+// (each game is played once a run, played.js: the Book plays it in full when the floor opens, for its props (BK-18),
+// and the same playing is what its ticket watches and its set shows: it is kept, not played out again)
 const TV_GAMES = {
   packing: (seed, ev) => {
     const one = (sd, f) => ({ ...scriptPacking(sd, f), records: f.map((x) => packerRecord(x.name)), streaks: f.map((x) => packerStats(x.name).s) });
@@ -1238,15 +1239,15 @@ const TV_GAMES = {
     const bouts = ev.card.bouts.map((_, k) => one(k ? (seed ^ Math.imul(k + 1, 0x632be5ab)) >>> 0 : seed, boutField(ev, k))), watch = packingBouts(ev);
     return { ...bouts[0], bouts, watch: watch.length ? watch : [0] };
   },
-  fastcar: (seed, ev) => ({ kind: 'fastcar', ...played('fastcar', seed, ev, () => FC.script(seed, ev.field.map((x) => DRIVERS[x.driver].aggr), ev.track)) }),
-  // (kept without its plays: the same seed plays them again for the screen, GL.simulate(match.seed, match.s))
-  globall: (seed, ev) => { const { ev: _plays, ...m } = played('globall', seed, ev, () => GL.script(seed, ev.field)); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form), seasons: ev.field.map((x) => clubSeason(x.name)) }; },
-  kickball: (seed, ev) => { const { ev: _plays, ...m } = played('kickball', seed, ev, () => KB.script(seed, ev.field)); return { kind: 'kickball', ...m, records: ev.field.map((x) => teamRecord(x.name)), forms: ev.field.map((x) => teamStats(x.name).form) }; },
-  dribblehoops: (seed, ev) => { const { ev: _plays, ...m } = played('dribblehoops', seed, ev, () => DH.script(seed, ev.field, true)); return { kind: 'dribblehoops', ...m, records: ev.field.map((x) => hoopRecord(x.name)), forms: ev.field.map((x) => hoopStats(x.name).form) }; },
-  gridiron: (seed, ev) => { const { ev: _plays, ...m } = played('gridiron', seed, ev, () => GI.script(seed, ev.field, true)); return { kind: 'gridiron', ...m, records: ev.field.map((x) => gridRecord(x.name)), forms: ev.field.map((x) => gridStats(x.name).form) }; },
+  fastcar: (seed, ev) => ({ kind: 'fastcar', ...FC.script(seed, ev.field.map((x) => DRIVERS[x.driver].aggr), ev.track) }),
+  // (kept in the run without its plays: the screen has them from the one playing, played.js)
+  globall: (seed, ev) => { const { ev: _plays, ...m } = GL.script(seed, ev.field, true); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form), seasons: ev.field.map((x) => clubSeason(x.name)) }; },
+  kickball: (seed, ev) => { const { ev: _plays, ...m } = KB.script(seed, ev.field, true); return { kind: 'kickball', ...m, records: ev.field.map((x) => teamRecord(x.name)), forms: ev.field.map((x) => teamStats(x.name).form) }; },
+  dribblehoops: (seed, ev) => { const { ev: _plays, ...m } = DH.script(seed, ev.field, false, true); return { kind: 'dribblehoops', ...m, records: ev.field.map((x) => hoopRecord(x.name)), forms: ev.field.map((x) => hoopStats(x.name).form) }; },
+  gridiron: (seed, ev) => { const { ev: _plays, ...m } = GI.script(seed, ev.field, false, true); return { kind: 'gridiron', ...m, records: ev.field.map((x) => gridRecord(x.name)), forms: ev.field.map((x) => gridStats(x.name).form) }; },
   // (every race on the card is run, each from its own seed; the TV shows the ones bet on, one after another, and the
-  // last of them is the game's own for its highlights. Each is run again from its seed for the screen: BR.replay())
-  beast: (seed, ev) => { const races = played('beast', seed, ev, () => ev.card.races.map((c, k) => BR.script((seed ^ Math.imul(k + 1, 0x632be5ab)) >>> 0, beastRunners(ev, k), { going: c.going, wind: c.wind, furlongs: c.furlongs, heat: c.heat })));
+  // last of them is the game's own for its highlights. The screen runs the same playing: BR.replay(), played.js)
+  beast: (seed, ev) => { const races = ev.card.races.map((c, k) => BR.script((seed ^ Math.imul(k + 1, 0x632be5ab)) >>> 0, beastRunners(ev, k), { going: c.going, wind: c.wind, furlongs: c.furlongs, heat: c.heat }));
     const watch = beastRaces(ev), fk = beastFeature(ev), f = races[fk]; return { kind: 'beast', ...f, winner: ev.field.findIndex((x) => x.race === fk && x.at === f.winner), races, watch: watch.length ? watch : [ev.card.races.length - 1] }; },
 };
 export const tvGame = (sport) => !!TV_GAMES[sport];

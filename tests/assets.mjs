@@ -37,7 +37,7 @@ for (const id of Object.keys(D.FELTS)) ok(('felt:' + id) in D.TEXTURES, `felt ${
 const refs = new Set();
 for (const f of [...walk('js'), ...walk('css'), 'index.html'].filter((f) => /\.(js|css|html)$/.test(f))) {
   const src = fs.readFileSync(path.join(root, f), 'utf8');
-  for (const m of src.matchAll(/(?:\.\.\/)?(assets\/[\w./-]+\.(?:png|jpe?g|webp|svg|gif|woff2?|ttf|otf|txt))/g)) {
+  for (const m of src.matchAll(/(?:\.\.\/)?(assets\/[\w./-]+\.(?:png|jpe?g|webp|svg|gif|woff2?|ttf|otf|txt|bin))/g)) {
     refs.add(m[1]); ok(exists(m[1]), `${f}: missing file ${m[1]}`);
   }
   if (f.startsWith('js/') && !f.startsWith('js/content/')) ok(!/['"]assets\/[^'"]+\.(png|jpe?g|webp|svg)['"]/.test(src), `${f}: image path written in code; list it in js/content/assets.js`);
