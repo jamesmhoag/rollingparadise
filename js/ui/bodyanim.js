@@ -130,7 +130,10 @@ export function cycle(keys, o) {
     const fy = flightY(f); if (fy) return fy.y;
     for (const r of runs) { const x = inRun(r, f); if (x == null) continue;
       const fin = flights.find((fl) => Math.abs(mod1(fl.tb) - mod1(r.t0)) < 1e-9), fout = flights.find((fl) => Math.abs(mod1(fl.ta) - mod1(r.t1)) < 1e-9);
-      const tk = r.keys.map((k, i) => k.at + (k.at < r.t0 - 1e-9 ? 1 : 0)), ys = r.keys.map((k) => k.P.root.y);
+      // (only the touchdown's and the toe-off's heights and speeds: the body's path between them is the one curve those
+      // give, its low point where the landing's fall turns into the push's rise, so the knee bends once and straightens
+      // once; a mid-stance key's own height would make it bend, hold and bend again)
+      const ends = [r.keys[0], r.keys[r.keys.length - 1]], tk = ends.map((k) => k.at + (k.at < r.t0 - 1e-9 ? 1 : 0)), ys = ends.map((k) => k.P.root.y);
       const ms = ys.map((y, i) => { if (i === 0) return fin ? (fin.vy0 - g * fin.tf) * T : 0; if (i === ys.length - 1) return fout ? fout.vy0 * T : 0; const a = (ys[i] - ys[i - 1]) / (tk[i] - tk[i - 1]), b = (ys[i + 1] - ys[i]) / (tk[i + 1] - tk[i]); return a * b <= 0 ? 0 : (a + b) / 2; });
       let i = 0; while (i < tk.length - 2 && x > tk[i + 1]) i++;
       const h = tk[i + 1] - tk[i], u = (x - tk[i]) / h, u2 = u * u, u3 = u2 * u;

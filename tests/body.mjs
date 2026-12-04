@@ -61,6 +61,7 @@ for (const kind of Object.keys(B.BODIES)) for (const yaw of [0, 0.8, 1.57, 3.14,
   for (const name of Object.keys(A.GAITS)) {
     const before = A.measureTake(A.gait(name, 'before')).res, G = A.gait(name, 'after'), r = A.measureTake(G).res;
     ok(r.bones < 0.01 && r.outside === 0 && r.slide < 0.01 && r.under < 0.05, `BR-8 ${name}: bones ${r.bones}, outside ${r.outside}, slide ${r.slide}, under ${r.under}`);
+    ok(r.hipsJolt < 80, `BR-8 ${name}: the hips' path has no jump (sharpest ${r.hipsJolt.toFixed(0)} m/s²)`);
     ok(r.bob >= BOB[name][0] && r.bob <= BOB[name][1], `BR-8 ${name}: the hips rise and fall ${r.bob.toFixed(1)} cm (reference ${BOB[name].join('–')})`);
     for (const p of ['crown', 'wrist L', 'wrist R']) ok(r.arcs[p].spike <= before.arcs[p].spike + 0.05, `BR-8 ${name}: the ${p}'s path has no more corner than before (${r.arcs[p].spike.toFixed(1)} against ${before.arcs[p].spike.toFixed(1)})`);
     const tp = A.taper(G), frames = Array.from({ length: Math.round(G.T * 24 * 2) + 1 }, (_, i) => tp(i));

@@ -768,3 +768,31 @@ The sprint's lean is about twice the measured top-speed lean (6–9°, Bissas). 
 The walk's heel strike was also shortened to the real step length at 1.3 m/s (0.63 m): thigh 23° and −12°. Its trailing leg was too long for the step and had to fold forward to reach the ground.
 
 The sheet `gaits-keys.png` sets the four gaits' key poses side by side, one row each.
+
+## Step 4: polish, and the final notes on the gaits (December 2026)
+
+### What was polished
+- **The flight's key moved later.** The knee-highest key now sits 40% of the way into the flight (it was 25%). Earlier, the trailing knee had to fold from 22° to 70° in 30 ms, about 2400°/s, well past what is measured. The worst snap fell from 139k to 89k °/s² in the run, and from 164k to 109k in the sprint.
+- **The front hand kept off the face.** Leaning into the sprint brought the front fist up in front of the snout. The swing is now wider at the back (35% at the sprint) than at the front (10%), and the front arm is held 80% of the lean lower, so the hand comes to the chin.
+- **The hips' path checked for jumps.** Every gait is measured for the sharpest change in the hips' vertical speed:
+
+  | Gait | Sharpest (m/s²) |
+  | --- | --- |
+  | Walk | 32 |
+  | Jog | 10 |
+  | Run | 10 |
+  | Sprint | 53 (a landing's jolt, about 5 g) |
+
+  BR-8 holds it under 80.
+- **Tried and dropped: the stance leg as a strut.** The idea was for the stance leg to bend on its own curves while the hips ride on it, instead of the leg reaching for a footprint under the hips' path. It took the knee's snap out, but the hips then dropped 0.6 units in the last 40 ms of contact and jumped up into the flight, up to 950 m/s². The reaching leg with the retimed flight is better on both counts.
+
+### Final notes: what is still missing
+1. **The knee at toe-off is still the sharpest moment in the run and the sprint** (89k and 109k °/s²), about the same as the straight mix. It is in the keys themselves: the knee is straightest at toe-off and folds straight after. A curve through the keys can soften it but not remove it without changing the toe-off pose.
+2. **The lean reads less at touchdown than at toe-off and in the flight.** The chest's twist and the raised front arm cover it. The trunk is measured at 19° at the sprint's touchdown, but on the picture it looks nearly upright. Less chest twist at touchdown, or the front arm lower there, would show it.
+3. **In motion, the walk's trailing leg folds forward of its key at heel strike.** Its thigh is about 0° where the key (and the reference) has −12°. The footprint left by the last step is closer than the key's geometry wants, so the leg folds to reach it. The key needs to match the step the footprints actually make.
+4. **The sprint's mid-stance reads cramped side on.** The heel is folded up under the seat and both arms pass the trunk at the same moment.
+5. **No secondary motion in the heads.** The animal head rides the neck, but ears, snouts, frills and horns don't lag or bounce.
+6. **The hands are shapes,** not fingers, at this size.
+7. **The arms swing straight forward and back.** A real sprinter's arms cross a little toward the middle in front, and a walker's hang a little out; the rig can do both, but the keys don't use it yet.
+8. **No transitions yet** from one gait to the next: speeding up from a walk into a jog, run and sprint, slowing down, starts and stops. Each gait is its own cycle; going between them is the next piece. The old run's starts, stops and cuts (`runcycle.js`) are the model.
+9. **The new rig is not yet in the sports.** Every sport still draws the old 11-point athlete. Putting the rig in, gait by gait, comes once these are signed off.
