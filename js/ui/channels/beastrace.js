@@ -385,18 +385,19 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
       bar(scr, title, up(furlongsOf(who)), up(t('tv.br.jog')), sec); orderRow(scr, who, all); return bug(scr, sec);
     }
     if (seg.kind === 'load') {
+      const STALL_OFF = 0;
       // loading: they walk in round behind the gate from off the picture; then stall by stall from the rail out, the
       // camera with each as it goes in and held on it in its stall with its record, panning along to the next; the last
       // one balks before it is led in; then the gate from the front, "They're all in"
       const lead = seg.lead, per = seg.each, t1 = (i) => lead + i * per + (i === n - 1 ? 1.2 : 0), lat = (i) => 0.5 + ((i + 0.5) * CO.PATHS) / n;
       const xs = who.runners.map((_, i) => { const back = Math.max(0, t1(i) - s); return { i, p: -0.15 - back * 2.2 - (i === n - 1 && back > 0 && back < 1.2 ? Math.abs(wave(sec, 9)) * 0.3 : 0), lat: lat(i), gait: back > 0 ? 'walk' : 'stand', v: 1 }; });
       const k = Math.floor((s - lead + per * 0.35) / per), allIn = k >= n;
-      const stall = (i) => ({ at: wp(2.8, lat(i), 2.3), look: wp(-0.3, lat(i), 0.35) }); // (in front of the gate and above it, looking into the stall at the runner's head)
+      const stall = (i) => ({ at: wp(4.2, lat(i) + STALL_OFF, 2.3), look: wp(-0.4, lat(i) + STALL_OFF, 0.8) }); // (B2: in front of the gate, stood back from it and above, looking into the stall: the runner and its jockey whole in the upper right, its card in the lower left; never in among the bars)
       let c;
       if (k < 0) c = camera(wp(-9, CO.PATHS + 7, 3.4), wp(-2, 3.6, 0.5), 0.9, SW, PIC_H);
       else if (allIn) c = camFor('gate', xs, 0);
-      else { const into = s - (lead + k * per - per * 0.35), u = smooth(into / Math.min(0.9, per * 0.35)), a = k ? stall(k - 1) : { at: wp(-9, CO.PATHS + 7, 3.4), look: wp(-2, 3.6, 0.5) }, b2 = stall(k);
-        c = introCam(lerp3(a.at, b2.at, u), lerp3(a.look, b2.look, u), 0.58 + 0.32 * (1 - u) * (k ? 0 : 1), 0.45); } // (less to the side: the stalls are close)
+      else { const into = s - (lead + k * per - per * 0.35), u = k ? smooth(into / Math.min(0.9, per * 0.35)) : 1, a = k ? stall(k - 1) : stall(0), b2 = stall(k); // (the first stall cut to, not flown to through the gate's roof)
+        c = introCam(lerp3(a.at, b2.at, u), lerp3(a.look, b2.look, u), 0.58, 0.45); } // (less to the side: the stalls are close)
       scene(scr, c, who, xs, sec, { gate: true, hype: 0.5, board: favs });
       if (!allIn && k >= 0) { introCard(scr, who, k, (s - t1(k)) / 0.35); return bug(scr, sec); } // (each runner held in its stall with its card: no bar)
       bar(scr, allIn || k < 0 ? title : tag(who, k), allIn || k < 0 ? up(furlongsOf(who)) : up(t('tv.br.post', { n: k + 1 })), up(t(allIn ? 'tv.br.call.allIn' : 'tv.br.loading')), sec, allIn ? W : E); orderRow(scr, who, all, [], 0, allIn ? -1 : k); return bug(scr, sec);

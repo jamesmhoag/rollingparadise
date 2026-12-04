@@ -78,19 +78,20 @@ function shadowOf(scr, c, x, z, h, rx, ry) {
   if (LIGHT.banks) return bankShadows(scr, c, x, z, h, s, rx, ry);
   scr.toneEllipse(Math.round(s[0]) + 1, Math.round(s[1]) + 1, rx, ry, 1);
   const many = false, w = rx;
-  for (const [dx, dz] of shadowsOf(x, z, h)) {
-    const t = onScreen(c, [x + dx, 0, z + dz]); if (!t) continue;
+  for (const t of shadowEnds(c, x, z, h)) {
     const n = Math.min(6, Math.max(1, Math.round(Math.hypot(t[0] - s[0], t[1] - s[1]) / Math.max(1, w))));
     for (let i = many ? 2 : 1; i <= n; i++) { const u = i / n; scr.toneEllipse(Math.round(s[0] + (t[0] - s[0]) * u), Math.round(s[1] + (t[1] - s[1]) * u), Math.max(1, Math.round(w * (1 - 0.45 * u))), ry, 1); }
   }
 }
+// where each of a figure's shadows ends, on the picture (those off it left out)
+const shadowEnds = (c, x, z, h) => shadowsOf(x, z, h).map(([dx, dz]) => onScreen(c, [x + dx, 0, z + dz])).filter(Boolean);
 // DB-40 under banks of lights: a shadow away from each bank, each a solid tapering shape from the foot (no dither, so
 // several do not break into speckle), the floor a step darker under one and two where they cross
 function bankShadows(scr, c, x, z, h, s, rx, ry) {
   const hit = new Map(), x0 = Math.round(s[0]), y0 = Math.round(s[1]), w = Math.max(1, Math.round(rx * 0.6));
   const add = (set, cx, cy, ax, ay) => { for (let j = -ay; j <= ay; j++) for (let i = -ax; i <= ax; i++) if ((i * i) / (ax * ax + 0.3) + (j * j) / (ay * ay + 0.3) <= 1) set.add((cy + j) * 4096 + cx + i); };
-  for (const [dx, dz] of shadowsOf(x, z, h)) {
-    const t = onScreen(c, [x + dx, 0, z + dz]); if (!t) continue; const one = new Set(), n = Math.max(1, Math.round(Math.hypot(t[0] - s[0], t[1] - s[1]) / Math.max(1, w * 0.7)));
+  for (const t of shadowEnds(c, x, z, h)) {
+    const one = new Set(), n = Math.max(1, Math.round(Math.hypot(t[0] - s[0], t[1] - s[1]) / Math.max(1, w * 0.7)));
     for (let i = 0; i <= n; i++) { const u = i / n; add(one, Math.round(s[0] + (t[0] - s[0]) * u), Math.round(s[1] + (t[1] - s[1]) * u), Math.max(1, Math.round(w * (1 - 0.5 * u))), Math.max(1, ry - (u > 0.6 ? 1 : 0))); }
     for (const k of one) hit.set(k, (hit.get(k) || 0) + 1);
   }

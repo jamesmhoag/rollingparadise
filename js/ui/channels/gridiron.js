@@ -14,6 +14,7 @@ import * as GI from '../../sport/gridiron.js';
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
+import { shotNote } from '../intents.js';
 import { commercial, hash, bottomLine, centred } from './packing.js';
 import { sides, card, callTimes, preCard, callLine, callStrip, deskNames, F, verbPose, gaitPose } from './globall.js';
 import { teamStudio, washOut, scoreBoxes, lerp, callText, studioMatch, deskOver, studioDesk, pose } from './teamgame.js';
@@ -519,7 +520,7 @@ function bar(scr, f, sd, sec, replay, callT) {
 // ---------- the channel ----------
 // The channel for one game: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
 export function gridironChannel(bc, who, { replay = false } = {}) {
-  const sd = people(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'], fan: 'emu', racer: 'fox' }, calls = callTimes(bc), B = bc.beats;
+  const sd = people(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'], fan: 'emu', racer: 'fox' }, calls = resultTimes(bc), B = bc.beats;
   const E = m.ev || [], house = houseOf(m?.seed ?? 1, bc.finale ? 1 : 0);
   // where the main camera looks: after the ball, eased (where it was over the last moment, averaged), so it slides
   // GB-1 (as DribbleHoops' DB-1): the main camera follows the ball loosely: where it looks trails the ball (where the
@@ -578,6 +579,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       const sh = shotIn(stopPlan(b.dur, STOP_BANK[b.kind], Math.round(b.t * 10)), k * b.dur), tm = b.team ?? 0;
       b = { ...b, cam: sh.name === 'other' ? 'coach' : sh.name === 'theirs' ? 'huddle' : sh.name, team: sh.name === 'other' || sh.name === 'theirs' ? 1 - tm : tm };
     }
+    if (scr.notes) shotNote(scr, ['card', 'desk', 'halftime', 'final'].includes(b.scene) ? b.scene : b.cam || 'main'); // (A-11 the shot's intent: the first noted is the shot)
     if (b.scene === 'card') {
       scr.fill(K); paint(scr, mainCam(0), sd, { hype: 0.3, cheer: -1 }, sec, sidelines(sd, sec, 0.3, -1), null); washOut(scr);
       if (b.card === 'pre') { preCard(scr, sd, t('tuner.gridiron')); scr.rect(0, 104, SW, 9, K); centred(scr, short(sd.c[0].stadium), 106, H); }
@@ -589,7 +591,9 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     if (b.scene === 'desk') { studioDesk(scr, k * b.dur, sec, cast.desk, `${sd.c[1].code} ${b.score[1]}-${b.score[0]} ${sd.c[0].code}`, [t('tuner.gridiron'), t('tv.gi.half')]); return; } // (A-3 half time in the studio)
     if (b.scene === 'halftime') return halftime(scr, b, k, sec);
     if (b.scene === 'final') { // the winners on the field, the home crowd up if it was theirs
-      const w = b.team, A = []; for (let i = 0; i < 11; i++) A.push({ team: w, i, at: [(i - 5) * 1.6, (i % 3) - 1], key: 'up', head: [0, MID + 30], up: Math.max(0, Math.sin(sec * 7 + i)) * 0.5 });
+      const w = b.team, A = []; for (let i = 0; i < 11; i++) { // (A-7 a loose knot, each celebrating their own way at their own pace: jumping, arms up to the sky, a fist, the horns, a spike; not a row of the same)
+        const own = hash(i * 29 + w * 3 + 7), r = hash(i * 17 + 4), key = own < 0.8 ? 'up' : 'clap', way = Math.floor(hash(i * 41 + 3) * 4), bounce = key === 'up' && way === 0;
+        A.push({ team: w, i, at: [(i - 5) * 1.5 + (r - 0.5) * 2.2, (hash(i * 5 + 9) - 0.5) * 3.4], key, po: { way }, head: [(r - 0.5) * 30, MID + 30], up: bounce ? Math.max(0, Math.sin(sec * (5.5 + r * 3) + i * 2.1)) * (0.3 + r * 0.4) : 0 }); }
       A.push({ team: -1, at: [-3, -4], key: 'set', head: [3, -4], look: SUIT, animal: sd.c[0].coach, gear: CAP[sd.cap[0]] }, { team: -1, at: [3, -4], key: 'set', head: [-3, -4], look: SUIT, animal: sd.c[1].coach, gear: CAP[sd.cap[1]] }); // (the coaches meeting at midfield)
       paint(scr, close([0, 4, 16], [0, 1.4, 0], 0.75), sd, b, sec, A, null); return;
     }
@@ -612,11 +616,19 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       const tm = b.team ?? 0, e = b.e || E.find((x) => x.act === 'snap'), q = b.q, sgn = GI.dirOf(tm, q), los = at(tm, q, b.yl ?? 25, b.w ?? MID);
       if (b.cam === 'coach') {
         const z = tm === 0 ? MID + 4 : -(MID + 4), A = sidelines(sd, sec, b.hype, b.cheer, [tm]).map((a) => ({ ...a, at: [a.at[0] + clamp(los[0], -20, 20) * 0, a.at[1]] }));
-        const cz = z - Math.sign(z) * 4.5; paint(scr, close([1, 1.9, cz], [-0.6, 1.6, z * 0.95], 0.55), sd, b, sec, A, null); void e; return;
+        // (A-6 never the same picture twice in a row: from the field in front of him, tighter on his face, or wider with
+        // the bench beside him; a slow push in as he calls it)
+        const sz = Math.sign(z), way = Math.floor(hash(Math.round(b.t * 10) + tm * 7) * 3), push = 1 - 0.12 * k;
+        const m = sz, cx = -1, cam = way === 0 ? close([cx + 2 * m, 1.9, z - sz * 4.5 * push], [cx - 0.5 * m, 1.6, z * 0.95], 0.55) : way === 1 ? close([cx + 1.6 * m, 1.85, z - sz * 4.8 * push], [cx - 0.8 * m, 1.75, z * 0.95], 0.5) : close([cx + 1.6 * m, 2.2, z - sz * 6.2 * push], [cx - 0.4 * m, 1.4, z * 0.95], 0.68); // (cx: where the caller stands, sidelines(); m: either sideline framed the same way round)
+        paint(scr, cam, sd, b, sec, A, null); void e; return;
       }
       const hx = los[0] - sgn * 8, hz = los[1], A = [];
       for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2, r = i === QB ? 0.6 : 2.1; A.push({ team: tm, i, at: [hx + Math.cos(a) * r, hz + Math.sin(a) * r], key: i === QB ? 'coach' : 'huddle', head: [hx, hz] }); }
-      paint(scr, close([hx - sgn * 5, 2.4, hz + 4.5], [hx, 0.8, hz], 0.75), sd, b, sec, A, null); return;
+      // (A-6 the huddle a different way each time: low from behind the backs, from above looking down into it, or low
+      // from its other side; easing round it)
+      const way = Math.floor(hash(Math.round(b.t * 10) + tm * 13 + 5) * 3), sw = (k - 0.5) * 1.6;
+      const cam = way === 0 ? close([hx - sgn * 5, 2.4, hz + 4.5 + sw], [hx, 0.8, hz], 0.75) : way === 1 ? close([hx - sgn * 1.2, 7.5, hz + 2.2 + sw * 0.5], [hx, 0, hz], 0.8) : close([hx - sgn * 5, 2.4, hz - 4.5 - sw], [hx, 0.8, hz], 0.7);
+      paint(scr, cam, sd, b, sec, A, null); return;
     }
     if (b.cam === 'crowd') { // the home stand on its feet (GB-14)
       const c = close([4, 2.4, MID - 16], [-2, 7, MID + 30], 0.9); paint(scr, c, sd, { ...b, cheer: b.cheer < 0 ? 0 : b.cheer }, sec, sidelines(sd, sec, b.hype, b.cheer), null); return;
@@ -665,7 +677,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     const mascot = sd.c[0].mascot;
     if (b.show === 'kick') {
       const kickT = 0.45, u = clamp((k - kickT) / 0.4, 0, 1.2), x0 = GOAL - 25 - 7, good = b.good, side = good ? 0 : (hash(sec | 0) < 0.5 ? -1 : 1) * 0.1 + (good ? 0 : HALF_BAR + 1.4);
-      const A = [{ team: -1, at: [x0 - (k < kickT ? 2 * (1 - k / kickT) : 0), -1.2], key: Math.abs(k - kickT) < 0.08 ? 'kick' : k < kickT ? 'run' : u > 1 ? (good ? 'up' : 'set') : 'set', head: [ENDL, 0], look: { ...sd.kit[0], thigh: K }, animal: cast.fan },
+      const A = [{ team: -1, at: [x0 - (k < kickT ? 2 * (1 - k / kickT) : 0), -1.2], key: Math.abs(k - kickT) < 0.08 ? 'kick' : k < kickT ? 'run' : u > 1 ? (good ? 'up' : 'set') : 'set', head: [ENDL, 0], look: { ...sd.kit[0], thigh: K }, animal: cast.fan, subject: 0 }, // (subject: the shot is on them, A-2)
         { team: -1, at: [x0 - 2, MID + 3], key: 'clap', head: [x0, 0], look: SUIT, animal: sd.c[0].coach }];
       const fly = k < kickT ? { ball: [x0, 0, 0.2], hit: null } : kickArc(Math.max(0, (k - kickT) / 0.4), x0, ENDL, 0, side, BAR + 3, 0.4 * b.dur);
       paint(scr, kickCam(1, [x0, 0]), sd, { ...b, cheer: u > 1 && good ? 0 : -1, hype: u > 1 && good ? 1 : 0.5 }, sec, A, fly.ball, null, null, { sg: 1, hit: fly.hit });
@@ -675,9 +687,9 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     // the race: from the far 10 down the near sideline; the order they finish in is the beat's (0 the fan, 1 the mascot, 2 the beast)
     const order = b.order || [2, 0, 1], speed = order.map((_, who) => 1 - order.indexOf(who) * 0.07), z = MID - 3, A = [], u = clamp(k * 1.15, 0, 1);
     const xOf = (who) => -40 + 80 * ease(Math.min(1, u * speed[who] * 1.08));
-    A.push({ team: -1, at: [xOf(0), z - 3], key: u < 1 ? 'run' : 'up', head: [60, z - 3], v: 8, look: { ...sd.kit[0], thigh: K }, animal: cast.racer });
+    A.push({ team: -1, at: [xOf(0), z - 3], key: u < 1 ? 'run' : 'up', head: [60, z - 3], v: 8, look: { ...sd.kit[0], thigh: K }, animal: cast.racer, subject: 0 });
     // the mascot: a costume in the beast's coat, the big round head
-    A.push({ team: -1, at: [xOf(1), z], key: u < 1 ? 'run' : 'clap', head: [60, z], v: 7, look: { skin: M, sleeve: M, suit: M, thigh: M, legs: M, shoes: K }, animal: 'hog', size: 1.1 });
+    A.push({ team: -1, at: [xOf(1), z], key: u < 1 ? 'run' : 'clap', head: [60, z], v: 7, look: { skin: M, sleeve: M, suit: M, thigh: M, legs: M, shoes: K }, animal: 'hog', size: 1.1, subject: 0 });
     const fo = clamp((xOf(0) + xOf(1) + xOf(2)) / 3, -38, 38), c = close([fo - 3, 3.2, z + 11], [fo + 2, 1, z], 0.8);
     const beastAt = [xOf(2), z + 3.2];
     paint(scr, c, sd, { ...b, cheer: 0, hype: 0.8 }, sec, A, null, (list) => {
@@ -689,6 +701,15 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
   // (BR-2, ED-4 the station's stinger over every cut into and out of a replay)
   const edges = replay ? [] : replayEdges(bc.beats, (b) => b.replay);
   return { total: bc.total, finale: bc.finale, aimX, ballNow, draw(scr, sec) { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') return commercial(scr, f.b, f.k, sec); sd.lu = f.b.lu || null; view(scr, f, sec); bar(scr, f, sd, sec, replay, calls[f.i]); const u = stingerAt(edges, sec); if (u != null) stinger(scr, u); } };
+}
+
+// A-8 a play's call (its result: the gain and who made the tackle, the catch, the pick) comes up as the play ends, not
+// as it starts (where it would give the play away and be gone before the tackle), and stays four seconds over the
+// pile: the moment each beat's call comes up
+function resultTimes(bc) {
+  const B = bc.beats, at = callTimes(bc), PLAY = new Set(['snap', 'kick', 'punt', 'fg']);
+  const first = new Map(); B.forEach((b, i) => { if (!first.has(b.t)) first.set(b.t, i); });
+  return B.map((b, i) => { const ob = B[first.get(at[i])]; return ob && ob.e && PLAY.has(ob.e.act) && ob.kind === ob.e.act ? ob.t + ob.dur * 0.92 : at[i]; });
 }
 
 // ---------- before a bet: the studio show (GB-13) ----------

@@ -14,6 +14,7 @@
 //  10 Sports Book      a coin turning over, gold raining and stacking over the games, cut to the beat, the board
 //  11 Paradise Casino  the whole House cut to a beat: roll, stack, sip, rip, bet, win; then the sign
 // commercial(scr, b, k, sec) draws a break (b: { ads, dur }) at k (0 … 1) through it.
+import { shotNote } from '../intents.js';
 import * as D from '../../data.js';
 import { t } from '../../text.js';
 import { AD_CARD, AD_EACH } from '../../sport/packing.js';
@@ -663,6 +664,7 @@ export const setPromoFootage = (fn) => { FOOTAGE = fn; };
 export const TRAILERS = ['globall', 'kickball', 'dribblehoops', 'gridiron'];
 export const promoOf = (t0) => { const r = rnd(Math.round(t0 * 10) + 17); return r < 0.2 ? 'book' : r < 0.35 ? 'next' : r < 0.5 ? (FOOTAGE ? `trailer:${TRAILERS[Math.floor(rnd(Math.round(t0 * 10) + 41) * TRAILERS.length)]}` : 'next') : null; };
 export function commercial(scr, b, k, sec) {
+  shotNote(scr, 'ad');
   const s = k * b.dur; wantSports();
   if (s < AD_CARD) return breakCard(scr, s, sec);
   const i = Math.min(b.ads.length - 1, Math.floor((s - AD_CARD) / AD_EACH)), u = s - AD_CARD - i * AD_EACH;

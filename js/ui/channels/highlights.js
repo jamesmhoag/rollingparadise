@@ -34,6 +34,7 @@ import { t } from '../../text.js';
 import { statsOf } from '../../sport/stats.js';
 import { portrait as headShot, framedPortrait } from '../portrait.js';
 import { fitWords, sideName } from '../fitwords.js';
+import { shotNote, seen } from '../intents.js';
 import * as FORM from '../../sport/form.js';
 
 const up = (s) => String(s).toUpperCase();
@@ -756,6 +757,7 @@ const hashOf = (n) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>
 // The fans close up: three in the front row in their side's colours (light or dark), the stands behind out of focus.
 // cheer: on their feet, arms up and waving; jeer: arms down, fists shaken, heads shaking; clap: hands together
 export function fanShot(scr, sec, w) {
+  shotNote(scr, 'fans');
   scr.fill(M);
   for (let r = 0; r < 5; r++) { scr.rect(0, 8 + r * 11, SW, 2, S); for (let x = (r % 2) * 5 - 2; x < SW + 6; x += 10) crowdHead(scr, x, 6 + r * 11 + (Math.sin(sec * 4 + x + r) > 0.7 ? -1 : 0), ANIMALS[(x * 7 + r * 5 + w.seed) % ANIMALS.length], (x + r) % 2 ? 1 : -1, 1, false); }
   scr.tone(0, 0, SW, 62, 1); scr.rect(0, 62, SW, SH - 62, K); scr.rect(0, 100, SW, 2, S);
@@ -770,7 +772,7 @@ export function fanShot(scr, sec, w) {
     else { const c = Math.sin(ph * 1.6) > 0 ? 1 : 5; arm(x - 14, x - c, y + 2, skin); arm(x + 14, x + c, y + 2, skin); }
     scr.ellipse(x, y + 26, 20, 22, K); scr.ellipse(x, y + 26, 18, 20, shirt); scr.rect(x - 16, y + 9, 32, 4, trim); // (a body, a scarf round it)
     bigHead(scr, x, y + 2, animal, 4, shake >= 0 ? 1 : -1);
-    scr.note?.('crowd', x, y + 10); // (the shot's target: the fans, framed whole, A-2)
+    seen(scr, 'crowd', x, y + 10); // (the shot's target: the fans, framed whole, A-2)
   });
   if (w.mood === 'jeer') { const b = up(t('tv.cut.boo')); scr.rect(4, 4, textWidth(b, 2) + 6, 14, K); scr.text(b, 7 + Math.round(Math.sin(sec * 9)), 6, W, 2); }
   if (w.tag === false) return; // (inside a game's own broadcast: its own bar carries LIVE)

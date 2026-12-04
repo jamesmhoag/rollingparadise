@@ -1075,13 +1075,14 @@ export const hasPose = (key) => !!PAIRS[key];
 export const upright = (key) => [PAIRS[key]?.a?.[0], PAIRS[key]?.d?.[0]].some((f) => ['up', 'shake', 'uparm', 'stagger', 'slump', 'flexFront', 'flexBack'].includes(f));
 // (for the lab and the checks: a head's pixels, facing right)
 export const headPixels = (animal, scale = 1) => pixelsOf(animal, scale);
-// (centred, and cut to the safe area's width: a line too long for it loses its end, BC-23)
 // (too long for the safe area: whole words, shortened as a graphic shortens them, never a word cut: ui/fitwords.js)
 export const centred = (scr, str, y, c) => { let s = String(str); if (textWidth(s) > SW - SAFE_X * 2) s = fitWords(s, Math.floor((SW - SAFE_X * 2 + 1) / 4)); return scr.text(s, Math.round((SW - textWidth(s)) / 2), y, c); };
 // the status bar: each packer's name at their edge of the screen (a little in from it), their scores inward beside the
 // round and clock in the middle, brighter than the names; under it the play-by-play, centred (before the match, it
 // turns over to their lifetime records)
 function overlay(scr, f, who, sec, replay) {
+  // (A-8 a call is up for CALL_HOLD seconds after it is made, then the strip is clear: a finished move is not left up)
+  const callT = f.callT ?? -Infinity;
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const b = f.b, y = SH - SAFE_Y - 14; scr.rect(0, y, SW, SH - y, K); scr.rect(0, y, SW, 1, E); scr.rect(0, y - 1, SW, 1, S); // (its words inside the safe area, BC-23)
   const flash = b.kind === 'react' && b.pts && f.k < 0.6 && wave(sec, 18, 0) > 0, mid = b.scene === 'final' ? t('tv.final') : `${t('tv.round', { n: b.r + 1 })} ${clockText(f.clock)}`, half = Math.ceil(textWidth(mid) / 2) + 4, EDGE = SAFE_X;
@@ -1093,7 +1094,7 @@ function overlay(scr, f, who, sec, replay) {
   }
   centred(scr, mid, y + 1, W);
   const pre = b.scene === 'pre' && Math.floor(sec / 3) % 2 === 1;
-  const line = (pre ? t('tv.call.records', { name: short(who.names[0]), rec: rec(who.records[0]), name2: short(who.names[1]), rec2: rec(who.records[1]) }) : callText(b.call, who)).toUpperCase();
+  const line = (pre ? t('tv.call.records', { name: short(who.names[0]), rec: rec(who.records[0]), name2: short(who.names[1]), rec2: rec(who.records[1]) }) : (sec - callT < CALL_HOLD ? callText(b.call, who) : '')).toUpperCase();
   centred(scr, line, y + 7, pre ? H : W); // (whole words, shortened to fit: centred)
   // live
   if (replay) { const r = t('tv.replay').toUpperCase(); scr.text(r, SW - SAFE_X - textWidth(r), SAFE_Y, W); return; }
@@ -1133,7 +1134,7 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
   };
   // the mat at `sec` (rep: seen again, marked Replay; far: from the replay's cameras)
   const matAt = (scr, sec, rep, far = rep) => {
-    const f = frame(bc, sec), b = f.b, k = f.k;
+    const f = frame(bc, sec), b = f.b, k = f.k; f.callT = callStart(bc, f.i);
     const hype = b.kind === 'react' || b.kind === 'end' || b.kind === 'endfight' ? b.hype * (1 - 0.35 * k) : b.hype;
     const P = packers(b, k, sec); P.wig = variedWigs(b, k, P);
     const order = P.front === 1 ? [0, 1] : [1, 0];
@@ -1170,7 +1171,7 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
   // (BR-2, ED-4 the station's stinger over every cut into and out of a round's moments again)
   const edges = replay ? [] : replayEdges(bc.beats, (b) => b.scene === 'replay');
   const live = (scr, sec) => {
-      const f = frame(bc, sec), b = f.b, k = f.k;
+      const f = frame(bc, sec), b = f.b, k = f.k; f.callT = callStart(bc, f.i);
       if (b.scene === 'ad') return commercial(scr, b, k, sec);
       if (b.scene === 'intro' || b.scene === 'stats') return closeUps(scr, f, who, sec);
       if (b.scene === 'desk') return roundDesk(scr, b, k * b.dur, sec, cast, who);
@@ -1186,6 +1187,9 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
 // the picture with their card at the other (name, animal, record and streak, height and weight); between rounds, both
 // at once, either side of the round's stats.
 const sizeOf = (name) => PACKERS.find((p) => p.name === name);
+const CALL_HOLD = 5;
+// when the call a beat shows was made: the first beat back that carries it (A-8)
+export function callStart(bc, i) { const B = bc.beats; let j = i; while (j > 0 && B[j - 1].call === B[i].call) j--; return B[j].t; }
 function closeUps(scr, f, who, sec) {
   const b = f.b, k = f.k, P = packers(b, k, sec); P.wig = variedWigs(b, k, P); const J = gripped(P, bodies(b, P, sec, b.hype));
   const intro = b.scene === 'intro', ws = intro ? [b.w] : [0, 1], zoom = intro ? 2.5 : 2.1, off = intro ? 14 : 24;

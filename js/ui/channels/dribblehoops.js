@@ -20,6 +20,7 @@ import { hoopsCards } from '../../sport/stats.js';
 import { sides, card, callTimes, preCard, callLine, deskNames } from './globall.js';
 import { portrait } from '../portrait.js';
 import { fanShot } from './highlights.js';
+import { shotNote } from '../intents.js';
 import { studioDesk, teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid, callText, studioMatch, deskOver } from './teamgame.js';
 import { camera, onScreen, poly, line3 } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, LIGHT, setLight } from '../fieldcam.js';
@@ -492,7 +493,7 @@ function shine(scr, c, A, sec) {
   for (const [bx, bz, bh] of BANKS) { const m = onScreen(c, [bx, -bh, bz]); if (!m) continue; const x = Math.round(m[0]), y = Math.round(m[1]); if (x < -8 || x > w + 8 || y < 0 || y >= h || !floor.px[clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)]) continue;
     const r = Math.max(2, Math.round(c.F * 3 / m[2])); scr.relight(x - r, y - r, x + r, y + r, (px, py) => (floor.px[py * w + px] && ((px - x) ** 2) / (r * r) + ((py - y) ** 2) / (r * r * 0.3) < 1 ? -1 : 0)); }
   for (const a of A) {
-    const x = wx(a.p[0]), z = wz(a.p[1]), on = onScreen(c, [x, 0, z]), B = a.kt.B; if (!on || on[2] < 6) continue;
+    const { x, z, on, B } = placedOn(c, a); if (!on || on[2] < 6) continue;
     const gy = Math.round(on[1]); if (gy < 0 || gy >= h - 1) continue;
     // (only the box round them: as tall as a body can reach with a hand up off a jump, and as wide)
     const tallPx = Math.ceil((c.F * 13.5) / on[2]), x0 = Math.max(0, Math.round(on[0]) - tallPx), x1 = Math.min(w - 1, Math.round(on[0]) + tallPx), y0 = Math.max(0, gy - tallPx);
@@ -507,6 +508,8 @@ function shine(scr, c, A, sec) {
         const f = scr.px[t]; if (RANK[g] > RANK[f] + 1) scr.px[t] = darker(f, 1); else if (RANK[g] < RANK[f] - 1) scr.px[t] = darker(f, -1); } }
   }
 }
+// where a hooper stands, in the world and on the picture
+const placedOn = (c, a) => { const x = wx(a.p[0]), z = wz(a.p[1]); return { x, z, on: onScreen(c, [x, 0, z]), B: a.kt.B }; };
 function paint(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
   const was = { ...LIGHT }; setLight({ banks: BANKS }); try { paintLit(scr, c, sc, b, sec, sd, clocks, end, near, kick); } finally { setLight(was); }
 }
@@ -521,7 +524,7 @@ function paintLit(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null)
   if (sc.tunnel) { const [tx, ty] = sc.tunnel; slab(scr, c, list, wx(tx) - 3.4, wx(tx) - 2.6, -(ty - CZ) - 6, -(ty - CZ) + 0.5, 7.5, S, M); slab(scr, c, list, wx(tx) + 2.6, wx(tx) + 3.4, -(ty - CZ) - 6, -(ty - CZ) + 0.5, 7.5, S, M); slab(scr, c, list, wx(tx) - 3.4, wx(tx) + 3.4, -(ty - CZ) - 6, -(ty - CZ) + 0.5, 0.6, K, K); slab(scr, c, list, wx(tx) - 3.4, wx(tx) + 3.4, -(ty - CZ) - 6, -(ty - CZ) - 5, 7.5, K, K); } // (the home side's tunnel, its mouth dark)
   shine(scr, c, sc.A, sec);
   for (const a of sc.A) { // (everyone is a hooper: their own body in a move of basketball's)
-    const x = wx(a.p[0]), z = wz(a.p[1]), on = onScreen(c, [x, 0, z]), B = a.kt.B; if (!on || on[2] < 6) continue; // (nobody right up against a lens)
+    const { x, z, on, B } = placedOn(c, a); if (!on || on[2] < 6) continue; // (nobody right up against a lens)
     if (a.kt.side != null && scr.note('actor', on[0], on[1] - 8, { side: a.kt.side, id: a.kt.id, animal: a.kt.animal })) continue;
     list.add(on[2], () => { const sk = skOf(a); stood(scr, c, x, z, [a.h[0], -a.h[1]], B.unit, null, a.kt.look, { animal: a.kt.animal, pat: a.kt.pat, accent: a.kt.accent, build: B, up: a.up, sk, headSize: B.headSize, headTurn: sk.look * (B.left ? -1 : 1), nod: sk.nod }); });
   }
@@ -604,6 +607,7 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
   const endOf = (b, e) => (e && e.off >= 0 ? (DH.hoopOf(e.act === 'ft' ? e.team : e.off, b.q)[0] > CX ? 1 : -1) : 1);
   // one beat of the court from a camera
   const shoot = (scr, b, k, sec, name, o = {}) => {
+    shotNote(scr, name); // (A-11 the shot's intent, by its camera)
     const sc = scene(b, k, sec, sd, cast, { ...o, prev: B[ixOf.get(b) - 1] }), e = b.e, s = endOf(b, e), act = e && b.kind === e.act ? e : null;
     const who = act && b.p1 ? (() => { const tm = act.act === 'face' && act.res === 'strip' ? 1 - act.off : act.off, i = act.act === 'face' && act.res === 'strip' ? act.by : act.who ?? act.c ?? 0, n = tm * 10 + Math.max(0, i) * 2; return mid([b.p0[n], b.p0[n + 1]], [b.p1[n], b.p1[n + 1]], k); })() : null;
     const c = cameraFor(name, { ball: sc.ball, fx: name === 'court' ? focus(sec) : 0, s, who, team: o.bench ?? b.team });
@@ -703,9 +707,13 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
   // everything but a commercial: the court from this beat's camera (or the winners, the desk, a card), then the bar
   const view = (scr, f, sec) => {
       const { b, k } = f;
+      { const own = b.scene === 'final' ? 'final' : b.scene === 'desk' ? 'desk' : b.scene === 'card' ? 'card' : ['warm', 'lights', 'anthem'].includes(b.scene) ? 'intro' : null; if (own) shotNote(scr, own); }
       if (b.scene === 'final') { // the winners together and jumping, the bench on the court
         const w = b.team, still = { ...b, p0: null, e: null, cheer: w, hype: 1 }, sc = scene(still, k, sec, sd, cast, { empty: true });
-        for (let i = 0; i < 7; i++) { const jump = Math.sin(sec * 7 + i * 1.7); sc.A.push(actor(kitOf(sd, w, i), jump > 0 ? 'cheer' : 'wide', { sec, n: i }, [CX + (i - 3) * 3.2, CZ + (i % 2) * 3], [0, -1], Math.max(0, jump) * 1.6)); }
+        for (let i = 0; i < 7; i++) { // (A-7 each in their own way and their own time, never a row of clones: up and jumping, a fist, clapping, arms out; their own pace and height, turned their own way, in a loose knot)
+          const own = hash(i * 31 + w * 7 + 5), r = hash(i * 13 + 2), rate = 5.5 + r * 3.5, jump = Math.sin(sec * rate + i * 2.3 + own * 6), how = own < 0.4 ? (jump > 0 ? 'cheer' : 'wide') : own < 0.6 ? 'fist' : own < 0.8 ? 'clap' : (jump > 0.3 ? 'cheer' : 'clap');
+          const at = [CX + (i - 3) * 3 + (hash(i * 7 + 1) - 0.5) * 2.4, CZ + (hash(i * 11 + 3) - 0.5) * 4.5], face = [Math.sin(i * 2.1 + own) * 0.6, -1];
+          sc.A.push(actor(kitOf(sd, w, i), how, { sec: sec + own * 3, n: i }, at, face, how === 'cheer' ? Math.max(0, jump) * (0.9 + 1.2 * r) : 0)); }
         paint(scr, cameraFor('final', {}), sc, still, sec, sd, null, 0);
       } else if (b.scene === 'desk') { studioDesk(scr, k * b.dur, sec, cast.desk, scoreLine(sd, b), [t('tuner.dribblehoops'), t('tv.dh.call.half')]); return; } // (A-3 half time in the studio, no bar or LIVE) // (the desk's own line is along the bottom, where the bar would be)
       else if (b.scene === 'warm' || b.scene === 'lights' || b.scene === 'anthem') { intros(scr, b, k, sec); return; }
