@@ -186,7 +186,14 @@ export function hubScene(root) {
 // (a shop heads its panel with its brand's sign: brand, or the room's own)
 const head = (title, sub, room, brand = brandOfRoom(room)) => h('div', { style: { marginBottom: '12px' } }, h('div', { class: 'row between' }, h('div', {}, brand ? brandSign(brand, 'panel-brand') : null, h('h2', { class: brand ? 'panel-brand-name' : '', text: title }), h('p', { class: 'sub', text: sub })),
   h('div', { class: 'row' }, purseEl(), btn(tx('floor.done'), () => closePanel(), null, 'small'))),
-  room ? devShopRow(room, () => { closePanel(true); SHOPS[room](); rerender(); }) : null);
+  room ? giftRow(room) : null, room ? devShopRow(room, () => { closePanel(true); SHOPS[room](); rerender(); }) : null);
+// a gift card you hold for this shop: traded here for its gift (docs: OPEN-QUESTIONS 6)
+const ROOM_SHOP = { smith: 'diesmith', dice: 'dice', trader: 'trader', exchange: 'exchange', lounge: 'lounge' };
+function giftRow(room) {
+  const run = app.run, ids = run && ROOM_SHOP[room] ? R.giftsAt(run, ROOM_SHOP[room]) : []; if (!ids.length) return null;
+  return h('div', { class: 'col gift-row' }, ...ids.map((id) => h('div', { class: 'row between box' }, h('span', { class: 'row' }, cardEl(id), h('span', { text: D.CARDS[id].text })),
+    btn(tx('floor.gift.trade'), () => { if (R.redeemGift(run, id)) { sfx('earn', 0, { n: 10 }); toast(tx('floor.gift.done', { name: D.CARDS[id].name })); closePanel(true); SHOPS[room](); rerender(); } }, null, 'go small'))));
+}
 let purseNum = null;
 function purseEl() { purseNum = h('b', { class: 'num gold-t' }); tween(purseNum, app.run.purse, cents); return h('span', { class: 'stat' }, h('em', { text: tx('result.purse') }), purseNum); }
 function after(render) { return () => { render(); if (purseNum) tween(purseNum, app.run.purse, cents); rerender(); }; }

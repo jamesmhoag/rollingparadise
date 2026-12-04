@@ -121,10 +121,23 @@ export const offAt = (run, shop) => Math.max(0, ...cardsFor(run, 'membership', s
 // fold has room for as many coupons as it has for tickets (the wallet's `tickets`), and they never take a card slot.
 // They are dealt at the start of a run (STARTER_COUPONS) and found in the Dodgy Corner; like tickets, they do not
 // outlast the run.
-export const couponsOf = (run) => (run.coupons || []).filter((id) => D.CARDS[id]?.kind === 'coupon');
+export const couponsOf = (run) => (run.coupons || []).filter((id) => D.CARDS[id]?.kind === 'coupon' || D.CARDS[id]?.kind === 'gift');
+// ---------- gift cards ----------
+// A gift card (kind 'gift') is for one shop's own special gift, not on its shelf: brought to that shop it is traded for
+// the gift, the cost covered. It rides in the ticket fold beside the coupons.
+export const giftsAt = (run, shop) => (run.coupons || []).filter((id) => D.CARDS[id]?.kind === 'gift' && D.CARDS[id].shop === shop);
+export function redeemGift(run, id) {
+  const c = D.CARDS[id]; if (c?.kind !== 'gift' || !dropCoupon(run, id)) return null; const G = c.give || {};
+  if (G.k === 'trick') { const q = Math.min(4, run.floor || 1), pool = D.TRICK_IDS.filter((t) => D.qualityOf(D.TRICKS[t]) === q && (!D.TRICKS[t].cls || D.TRICKS[t].cls === run.cls) && !D.TRICKS[t].retired);
+    const t = mkTrick(run, run.rng.pick(pool.length ? pool : D.TRICK_IDS), { foil: G.foil ? 1 : 0, wear: D.WEAR.mint, gem: !!G.gem }); run.tricks.push(t); run.news.push(tx('run.gift-got', { name: D.TRICKS[t.id].name })); return { trick: t }; }
+  if (G.k === 'die') { const d = mkDie(run, G.type || 'd6', G.mat || D.DEFAULT_MAT); run.dice.push(d); run.news.push(tx('run.gift-got', { name: `${G.mat || ''} ${d.type}`.trim() })); return { die: d }; }
+  if (G.k === 'drink') { const d = D.DRINKS.find((x) => x.id === G.id) || D.DRINKS[D.DRINKS.length - 1]; pourDrink(run, d); run.news.push(tx('run.gift-got', { name: d.name })); return { drink: d }; }
+  if (G.k === 'chips') { run.chips[G.id] = owned(run, G.id) + (G.n || 1); run.news.push(tx('run.gift-got', { name: `${G.n || 1} ${D.SHOP_CHIPS[G.id]?.name || G.id}` })); return { chips: G.id }; }
+  return {};
+}
 export const couponCap = (run) => ticketCap(run);
 export const couponRoom = (run) => couponsOf(run).length < couponCap(run);
-export function addCoupon(run, id) { if (D.CARDS[id]?.kind !== 'coupon' || !couponRoom(run)) return false; (run.coupons ||= []).push(id); return true; }
+export function addCoupon(run, id) { if (!['coupon', 'gift'].includes(D.CARDS[id]?.kind) || !couponRoom(run)) return false; (run.coupons ||= []).push(id); return true; }
 export function dropCoupon(run, id) { const i = (run.coupons || []).indexOf(id); if (i < 0) return false; run.coupons.splice(i, 1); return true; }
 // whether a coupon names this item. A die size names any die of that size (and a cast of it at the Diesmith).
 const couponFits = (c, item) => item != null && c.item != null && String(c.item) === String(item);
