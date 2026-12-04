@@ -427,8 +427,13 @@ export function simulate(seed, s = [0, 0], formations = null) {
     const who = nearOf(side, fx, fy, !other, [fx, fy], [0]);
     push('clear', dt, { team: side, who, x: fx, y: fy, mk: marked(side, fx, fy, 0.7) }, { ...o, res: other ? 'lost' : 'won', tx: x2, ty: y2 });
   }
+  // G2 a carrier and his mark locked together (pressing and jostled, over and over, pinned at the byline or the
+  // flag): after FACE_MAX of them the mark wins it, the tackle going through; never a minute and more of it
+  let stuckKey = -1, stuck = 0;
   function face() {
     const { team, who, x, y, mk } = st, def = 1 - team, taste = carryTaste(x), role = L[team].roles[who];
+    { const key = team * 100 + who; if (key === stuckKey) stuck++; else { stuckKey = key; stuck = 0; } }
+    const forced = stuck >= FACE_MAX; if (forced) { stuck = 0; stuckKey = -1; }
     // the carrier's picks: pass (to the open man ahead), press, juke, or the ball back to the man behind (only under a
     // mark, only if there is a man behind, and only when they pick it over the others; no marker's move beats it)
     const man = manFor(team, x, y, who), behind = backMan(x, y, who, L[team], L[def]);
@@ -442,6 +447,7 @@ export function simulate(seed, s = [0, 0], formations = null) {
     const lean = T.markRead + (T.edge * (s[def] - s[team])) / 2 + T.tiredEdge * (L[def].legs[mk] - L[team].legs[who]); // (fresher legs read it better)
     if (lean > 0 && rng.chance(lean) && !(booked && COUNTER[c] === 'tackle')) m = COUNTER[c];
     else if (lean < 0 && rng.chance(-lean)) c = rng.pick(CARRY.filter((k) => BEATS[m] !== k && taste[k] > 0));
+    if (forced) { c = booked ? (inBox(100 - x, y) ? 'juke' : 'pass') : 'press'; m = booked ? 'poke' : 'tackle'; } // (G2 the mark wins it at last: a tackle, or a poke from a booked man)
     const o = { c, m, res: '' }, dt = span(2, 3.5);
     const fouled = (m === 'tackle' || m === 'poke') && !(c === 'clear'), care = inBox(100 - x, y) ? T.boxFoul : 1; // (in his own box a defender goes in carefully: a foul there is a penalty)
     // the referee: a tackle (more so) or a poke can be a foul worth a card: the ball dead, a free kick where it happened.
@@ -705,6 +711,9 @@ const SPOT_CALL = { goal: 'tv.gl.call.spot.goal', saved: 'tv.gl.call.spot.saved'
 // a goal again, slowed (the screen seconds it takes; cued this many seconds of the play before the shot, held there, then
 // at this speed)
 export const SLOW = { secs: 2.8, before: 0.7, hold: 0.9, speed: 0.4 }; // (a save or a booking again, close up: seconds on screen)
+export const OFFICIAL_CLOSE = { card: 2.2, foul: 1.3, offside: 1.4 }; // (G5 the officials close up: seconds on screen)
+export const FACE_MAX = 8; // (G2: contests in a row between one carrier and his mark before the mark wins it)
+export const RESTART_CLOSE = { goalkick: 1.7, throw: 1.3, free: 1.3, wall: 1.8 }; // (G1 the restart's close-up, seconds on screen)
 export const STATS_SECS = 7, UPDATE_SECS = 3.4, RECAP_MAX = 4, CORNER_SECS = 1.4;
 // A stretch of a broadcast shown again (after a break, the match's goals so far): { t0, t1 } in its seconds.
 // From a moment before the shot (no further back than the play it came from) through the ball in the net and the
@@ -732,6 +741,7 @@ export function recapOf(beats) {
 export const OVER = { max: 2.4, min: 1.2, lead: 0.8, mid: [18, 82] };
 const HOT = new Set(['shot', 'goalreact', 'corner', 'card', 'foul', 'keeper', 'whistle', 'penalty', 'fkcross', 'fk', 'kickoff', 'settle', 'offside']);
 export const calmBeat = (b) => {
+  if (b.kind === 'restart') return b.set !== 'wall'; // (G1 a restart's close-up: the ball dead, nothing coming; not a free kick in range, about to be struck)
   if (b.scene !== 'pitch' || !b.e || HOT.has(b.kind) || b.e.res === 'offside' || b.e.res === 'intercept' || b.e.res === 'charged') return false;
   if (b.kind === 'setup') return ['goalkick', 'throw', 'free', 'hold'].includes(b.set);
   if (b.kind === 'face' && b.e.res !== 'press' && b.e.res !== 'chased') return false;
@@ -758,8 +768,10 @@ function replaysOver(B, owed, m, sideOf, pace) {
   const own = (o) => { const [src, si] = srcOf(o); if (si < 0) return true;
     const r = B.find((b, i) => i > si && b.kind === 'setup' && b.e.cause === o.n);
     if (!r || (src.act !== 'card' && r.set !== 'pen' && r.set !== 'wall')) return src.act !== 'card';
-    const lead = src.act === 'card' ? Math.min(OVER.lead * pace, Math.max(0.5, r.dur - OVER.min * pace)) : OVER.lead * pace; // (a booking's on a short set-up: in with it, not after a beat)
-    return place(o, src, r.t + lead, end(r), src.act === 'card' ? 0.9 * pace : min) || src.act !== 'card'; }; // (a booking's may be short, to be had at all)
+    // (the restart's close-up before its set-up is dead ball too, G1: the replay may start over it)
+    const rc = B[B.indexOf(r) - 1]?.kind === 'restart' ? B[B.indexOf(r) - 1] : r, span0 = end(r) - rc.t;
+    const lead = src.act === 'card' ? Math.min(OVER.lead * pace, Math.max(0.5, span0 - OVER.min * pace)) : OVER.lead * pace; // (a booking's on a short set-up: in with it, not after a beat)
+    return place(o, src, rc.t + lead, end(r), src.act === 'card' ? 0.9 * pace : min) || src.act !== 'card'; }; // (a booking's may be short, to be had at all)
   const later = (o) => { const [src, si] = srcOf(o); if (si < 0) return;
     for (let i = si + 1; i < B.length; i++) {
       const b = B[i]; if (b.ph !== src.ph || (b.e && b.clock[0] - src.c1 > T.replayStale)) break;
@@ -835,6 +847,10 @@ export function broadcast(m) {
     if (setK) {
       const hold = e.act === 'hold', at = hold ? absOf(s1.team, e.ph, s1.x, s1.y) : absOf(s0.team, e.ph, s0.x, s0.y), from = hold ? absOf(s0.team, e.ph, s0.x, s0.y) : last ? [last[2], last[3]] : at;
       const said = { goalkick: { key: 'tv.gl.call.goalkick', team: s0.team, who: 0 }, throw: { key: 'tv.gl.call.throwin', team: s0.team, who: s0.who }, corner: { key: 'tv.gl.call.corner', team: s0.team, who: s0.who }, free: { key: 'tv.gl.call.free', team: s0.team, who: s0.who }, wall: { key: 'tv.gl.call.wall', team: s0.team, who: s0.who }, pen: { key: 'tv.gl.call.penalty', team: s0.team, who: e.who }, hold: { key: 'tv.gl.call.holds', team: s0.team, who: 0 } }[setK];
+      // G1 the restart close up first, the ball dead and the clock with it: the goalkeeper putting the ball down on the
+      // edge of the goal box, the thrower at the line with it, the taker over it (with the wall lined up, at a free kick
+      // in range); then the wide as everyone goes to where the restart puts them, and the kick
+      if (RESTART_CLOSE[setK]) add('restart', RESTART_CLOSE[setK], { scene: 'close', close: 'restart', set: setK, team: s0.team, who: setK === 'goalkick' ? 0 : s0.who, e, hype: setK === 'wall' ? 0.55 : 0.3, cheer: -1, call: said, ref: 'point', wall: e.wall });
       play(e, 'setup', e.set, { set: setK, ball: [from[0], from[1], at[0], at[1], 0], hype: setK === 'pen' || setK === 'wall' ? 0.6 : 0.3, ref: setK === 'hold' ? 'run' : 'point', call: said, wall: e.wall, cheer: setK === 'pen' || setK === 'wall' ? s0.team : -1 });
       last = beats.at(-1).ball; prevAct = e.act;
       if (hold || e.act === 'fk') continue; // (the whole of it is the setup: the kick is the next play)
@@ -881,7 +897,7 @@ export function broadcast(m) {
         const fed = was?.act === 'corner' ? 'corner' : was?.res === 'pass' || was?.act === 'keeper' ? 'pass' : null;
         const rd = REACT_SECS * R, sd = strikeSecs(d) * R, nd = NET_SECS * R, sl = SLOW.secs * R, cd = Math.max(2.6 * R, rest - rd - sd - nd - sl - (1.3 + DESK_SECS * 0.5) * R);
         // (the slowed replay: cued a moment before the shot, in the play it came from)
-        const at = beats.length - 1; let run0 = at; while (run0 > 0 && beats[run0 - 1].scene === 'pitch' && beats[run0 - 1].e && Math.abs(beats[run0 - 1].t + beats[run0 - 1].dur - beats[run0].t) < 1e-6) run0--;
+        const at = beats.length - 1; let run0 = at; while (run0 > 0 && (beats[run0 - 1].scene === 'pitch' || beats[run0 - 1].close === 'duel') && beats[run0 - 1].e && Math.abs(beats[run0 - 1].t + beats[run0 - 1].dur - beats[run0].t) < 1e-6) run0--;
         const cue = Math.max(beats[run0].t, beats[at].t - SLOW.before);
         const cut = (kind, secs, o) => { if (secs > 0) { play(e, kind, secs, { hype: 1, cheer: e.team, ...o }); used += secs; } };
         cut('goalreact', rd, { ball: [to[0], to[1], to[0], to[1], 0], net: true, line: g, ref: 'point' });
@@ -939,6 +955,12 @@ export function broadcast(m) {
     // the fourth official's board, a minute before the half's time is up: the stoppage called
     if (ph < 4 && !called[ph] && clock >= phaseLen(ph) - 60) { called[ph] = true; const bb = beats.at(-1); bb.call = { key: 'tv.gl.call.added', n: m.stop[ph] }; call = bb.call; }
     if (du > 0) play(e, 'duel', du, { scene: 'close', close: 'duel', m: e.res, team: s0.team, who: s0.who, by: e.by ?? 4, hype: 0.65, cheer: steal ? 1 - s0.team : s0.team });
+    // G5 the officials close up, the ball dead and the clock with it: the referee holding the card up at the man booked
+    // (the card the colour it is), the assistant on the line with his flag up for an offside, the referee's whistle and
+    // arm out for a foul, the man fouled down
+    if (e.act === 'card') add('booking', OFFICIAL_CLOSE.card, { scene: 'close', close: 'booking', card: e.card, team: e.team, who: e.by, onTeam: s0.team, on: s0.who, hype: 0.6, cheer: 1 - e.team });
+    else if (e.act === 'foul') add('whistled', OFFICIAL_CLOSE.foul, { scene: 'close', close: 'whistled', team: e.team, who: e.by, onTeam: s0.team, on: s0.who, hype: 0.45, cheer: 1 - e.team });
+    else if (e.res === 'offside') add('flagged', OFFICIAL_CLOSE.offside, { scene: 'close', close: 'flagged', team: s0.team, who: e.to ?? s0.who, side: (Math.round(e.c0) & 1), hype: 0.4, cheer: 1 - s0.team });
     if (e.act === 'card' || e.act === 'foul') owed.push({ kind: 'foul', n });
     if (e.act === 'card' && e.card !== 'yellow') off = off.map((o, k) => (k === e.team ? [...o, e.by] : o)); // (shown the card, they are gone from the next play on)
     last = b;
@@ -957,7 +979,7 @@ export function broadcast(m) {
   // the end: the winners celebrating, then the announcers with the match's numbers (and the result); the post-game show
   // follows, from its commercial break
   const finale = t;
-  add('final', 2.5 + (m.winner === 0 ? 8.5 : 5.5), { scene: 'final', team: m.winner, hype: 1, cheer: m.winner, home: m.winner === 0, wide: 2.5, call: { key: WON[m.end], team: m.winner } }); // (a home win: a bigger celebration, PO-3)
+  add('final', 1.2 + (m.winner === 0 ? 8.5 : 5.5), { scene: 'final', team: m.winner, hype: 1, cheer: m.winner, home: m.winner === 0, wide: 1.2, call: { key: WON[m.end], team: m.winner } }); // (a home win: a bigger celebration, PO-3)
   add('stats', STATS_SECS + 1.5, { scene: 'stats', title: m.end === 'pens' ? 'pens' : m.end === 'et' ? 'aet' : 'ft', stats: statsOf(m.ev), team: m.winner, hype: 0.5, cheer: m.winner, call: null });
   const overlays = replaysOver(beats, owed, m, sideOf, pace);
   for (const b of beats) { b.t /= pace; b.dur /= pace; if (b.from != null && (b.scene === 'recap' || b.scene === 'slowmo')) b.from /= pace; }

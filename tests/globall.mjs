@@ -147,7 +147,8 @@ ok(sims.every((m) => m.ev.filter((e) => e.act === 'roll').every((e) => roleOf(m,
   const across = rec.filter(([, , e]) => Math.abs(e.s1.y - e.s0.y) > 0.15).length / Math.max(1, rec.length); ok(across > 0.5, `GR-33 and across, toward the other side (${(across * 100).toFixed(0)}%)`); }
 // GR-34: crosses are a risk: few, and a set defence cuts most of them out; a side behind late on crosses more
 { const cr = plays.filter((e) => e.cross && e.act !== 'corner' && e.act !== 'fkcross'), cut = cr.filter((e) => e.res === 'intercept').length / Math.max(1, cr.length);
-  ok(cr.length / sims.length < 4 && cut > 0.3, `GR-34 crosses are few and often cut out (${(cr.length / sims.length).toFixed(1)} a match, ${(cut * 100).toFixed(0)}% cut out)`);
+// (4.5: since G2 ended the carrier-and-mark stalemates that ate minutes of some matches, a match has a little more play in it)
+  ok(cr.length / sims.length < 4.5 && cut > 0.3, `GR-34 crosses are few and often cut out (${(cr.length / sims.length).toFixed(1)} a match, ${(cut * 100).toFixed(0)}% cut out)`);
   ok(T.crossLate > T.crossTaste * 4, 'GR-34 a side behind late on crosses far more'); }
 // GR-35: the referee: yellow cards for tackles (more) and pokes; a booked player no longer tackles; a second yellow (or a
 // straight red) sends the player off, and they take no further part
@@ -247,7 +248,7 @@ for (const m of sims) {
 }
 ok(Math.abs(G.phaseLen(2) - G.phaseLen(0) / 2) < 1e-9, 'GR-21 a period of extra time is half a half');
 // GR-22, GR-23, GR-24: the shootout
-{ const pens = withRules({ missBase: 1, missPer: 0, keeperOut: 0, keeperRead: 1, foulTackle: 0, foulPoke: 0, yellowTackle: 0, yellowPoke: 0 }, () => G.simulate(4242)); // (every shot missed: 0-0, to penalties)
+{ const pens = withRules({ missBase: 1, missPer: 0, keeperOut: 0, keeperRead: 1, foulTackle: 0, foulPoke: 0, yellowTackle: 0, yellowPoke: 0 }, () => G.simulate(4243)); // (nearly every shot missed (a miss is 92% at most): 0-0, to penalties)
   ok(pens.end === 'pens' && pens.kicks, 'GR-22 a 0-0 goes to penalties');
   const k = pens.kicks, n = [k[0].length, k[1].length], g = pens.pens;
   ok(n.every((x) => x >= 3) && g[0] !== g[1] && (n[0] <= 5 && n[1] <= 5 ? true : n[0] === n[1]), 'GR-22 five each, then one each until one leads');
@@ -501,7 +502,7 @@ for (const [what, fr] of [['run', RUN_FRAMES], ['sprint', SPRINT_FRAMES]]) {
     });
     O.forEach((o, n) => {
       all++; const under = B.filter((b) => b.t < o.t1 - 1e-9 && end(b) > o.t0 + 1e-9), src = B.filter((b) => b.e === o.e).at(-1);
-      const own = o.kind === 'foul' && under.length === 1 && under[0].kind === 'setup' && under[0].e.cause === m.ev.indexOf(o.e);
+      const own = o.kind === 'foul' && under.length >= 1 && under.length <= 2 && under.at(-1).kind === 'setup' && under.every((b) => b.kind === 'setup' || b.kind === 'restart') && under.at(-1).e.cause === m.ev.indexOf(o.e); // (over its set-up, and the restart's close-up before it: G1)
       if (own || under.every(G.calmBeat)) placed++;
       if (o.t0 >= end(src) + 0.5 && (own || under[0].clock[0] >= o.e.c1 + T.replayGap - 1e-6)) gap++;
       if (n && O[n - 1].t1 > o.t0 + 1e-9) clash++;
@@ -571,7 +572,7 @@ ok(SPR.set && SPR.set[2].startsWith('s') && SPR.set[2].endsWith('s'), 'GB-2 a go
 // GL-1: on the broadcast, a change: the board up close by the touchline, then the swap; the names from then on are the substitute's
 { let seen = false, named = true; const m = G.simulate(3), bc = G.broadcast(m), ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H);
   bc.beats.forEach((b, i) => { if (b.kind !== 'sub') return; seen = true; if (b.scene !== 'close' || bc.beats[i + 1].kind !== 'subRun') named = false; ch.draw(scr, b.t + b.dur / 2);
-    const after = bc.beats.slice(i + 2).find((x) => x.on); for (const g of b.subs) if (after.on[b.team][g.slot] !== g.on) named = false; });
+    const after = bc.beats.slice(i + 2).find((x) => x.on); for (const g of b.subs) if (!b.pulled && after.on[b.team][g.slot] !== g.on) named = false; }); // (a goalkeeper pulled: the board shows him off and the forward on, GL-2; who takes which place is the change's own)
   ok(seen && named, 'GL-1 a substitution on the screen: the board, the swap, and the substitute in his place after'); }
 // GL-2: all out: a goal down in the last minutes, a side may take its goalkeeper off for a forward; a defender goes in
 // goal, the forward takes his place, and the board shows the keeper off and the forward on
