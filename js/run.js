@@ -12,6 +12,7 @@ import * as F from './sport/form.js';
 import * as FC from './sport/fastcar.js';
 import { qualiPlan, qualiDone } from './sport/fastcar-broadcast.js';
 import { statsOf as sheetOf, addSeason, keyPlayers as keyOf } from './sport/stats.js';
+import * as AC from './athletes.js';
 import * as GL from './sport/globall.js';
 import { CLUBS } from './content/clubs.js';
 import { SEASON0 } from './content/season0.js';
@@ -997,6 +998,27 @@ export const keyPlayers = (sport, team, n = 2) => keyOf(season(), sport, team, n
 export function clubSeason(name) {
   const out = {}, add = (P) => { for (const [nm, x] of Object.entries(P || {})) { const q = (out[nm] ||= {}); for (const [k, v] of Object.entries(x)) if (k !== 'num') q[k] = (q[k] || 0) + v; } };
   add(SEASON0.players[name]); add(season().globall?.[name]); return out;
+}
+// ---------- Athlete cards (docs/ATHLETE-CARDS.md) ----------
+// The leagues' season is the circuit's (a lap of FastCar's tracks); its set is made from the top performers the first
+// time a pack of it is opened, and kept.
+export const cardSeason = () => seasonOf(circuitRound());
+export const athleteSet = () => AC.setOf(cardSeason(), { season: season(), drivers: driverStats, packers: packerStats, beasts: (n) => beastStats(n) });
+export const athletePackPrice = (run) => D.perFloor(D.TUNING.athletes.packPrice, run.floor, 15);
+// the back of a card: this season's line and the career, where the leagues keep them → [[label, value]]
+export function athleteBack(card) {
+  const out = [];
+  if (['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(card.sport)) { const p = keyOf(season(), card.sport, card.team, 99).find((x) => x.name === card.name);
+    out.push([tx('ac.season'), p ? `${p.say}` : tx('ac.no-games')], [tx('ac.games'), String(p?.gp || 0)], [tx('ac.team'), card.team]); }
+  else if (card.sport === 'fastcar') { const r = driverStats(card.name); out.push([tx('ac.career'), tx('ac.driver', { starts: r.starts, wins: r.wins, podiums: r.podiums })], [tx('ac.form'), String(r.form)]); }
+  else if (card.sport === 'packing') { const r = packerStats(card.name); out.push([tx('ac.record'), `${r.w}–${r.l}`], [tx('ac.streak'), String(r.s ?? 0)]); }
+  else if (card.sport === 'beast') { const r = beastStats(card.name); out.push([tx('ac.career'), tx('ac.beast', { starts: r.starts, wins: r.wins, places: r.places, shows: r.shows })], [tx('ac.kind'), card.kind]); }
+  return out;
+}
+// an Athlete Pack from the Book: its cards go straight into the collection (kept across runs) → [card] or null
+export function buyAthletePack(run) {
+  const cost = athletePackPrice(run); if (!spend(run, cost, tx('run.athlete-pack'))) return null;
+  return AC.openPack(athleteSet(), run.rng.int(2 ** 31), D.TUNING.athletes.perPack || 5);
 }
 // the home side of a game on the wall (its index), or null (a race, a bout)
 export const homeOf = (ev) => { const i = ev?.field?.findIndex((x) => x.home); return i >= 0 ? i : null; };
