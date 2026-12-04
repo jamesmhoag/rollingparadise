@@ -1443,7 +1443,11 @@ export function studioShow(rng, build, mark, desk) {
     draw(scr, sec) {
       const s = ((sec % total) + total) % total; let lo = 0; while (lo < segs.length - 1 && segs[lo + 1].t <= s) lo++;
       const g = segs[lo], into = s - g.t;
-      if (g.kind === 'hl') { g.ch.draw(scr, g.from + into); return mark(scr); }
+      if (g.kind === 'hl') { g.ch.draw(scr, g.from + into);
+        // (HL-16 a play from the league's library: who made it, on a strip of its own along the bottom over the game's
+        // own call, the side's name let go before the player's if it is too long; the mark beside it)
+        if (g.label) { const room = Math.floor((SW - SAFE_X * 2 - textWidth(t('tv.highlights')) - 10) / 4), full = String(g.label).toUpperCase(), l = full.length <= room ? full : fitWords(full.split(', ')[0], room), y = SH - SAFE_Y - 6; scr.rect(0, y - 3, SW, SH - y + 3, K); scr.rect(0, y - 3, SW, 1, E); scr.text(l, SAFE_X, y, W); }
+        return mark(scr); }
       if (g.kind === 'ad') return commercial(scr, g, into / g.dur, sec);
       // (the desk's big screen: the clip they are talking about, the one just shown or the next, looping, DK-5)
       let c = null; for (let i = lo - 1; i >= 0 && !c; i--) if (segs[i].kind === 'hl') c = segs[i]; c ||= segs.find((x) => x.kind === 'hl');
@@ -1459,7 +1463,7 @@ export function studioChannel(seed) {
   const fill = (n) => {
     while (reel.length < n) {
       const a = PACKERS[rng.int(PACKERS.length)], rv = rivalsOf(a), two = [a, rv[rng.int(rv.length)]]; // (a pair of one weight class)
-      const sd = rng.int(2 ** 31), bc = costly(`studio:packing:${sd}`, () => broadcast(script(sd, [{ p: 0.5 }, { p: 0.5 }])));
+      const sd = rng.int(2 ** 31), field = [{ p: 0.5 }, { p: 0.5 }], bc = costly(`studio:packing:${sd}`, () => broadcast(script(sd, field)), ['show', 'packing', sd, field]);
       const ch = packingChannel(bc, { names: two.map((x) => x.name), animals: two.map((x) => x.animal), records: two.map((x) => [x.w, x.l]), streaks: two.map((x) => x.s) }, { replay: true });
       const hl = highlights(bc); for (let i = 0; i < 2 && hl.length; i++) { const c = hl.splice(rng.int(hl.length), 1)[0]; reel.push({ kind: 'hl', dur: c.t1 - c.t0, from: c.t0, ch }); }
     }

@@ -26,6 +26,8 @@ import {
 import { fontPixels } from '../brand.js';
 import * as STN from '../station.js';
 import { screen } from '../pix.js';
+import { costly, soon } from './soon.js';
+import { airReel, drawReels, wantReel, loadReels } from './adreel.js';
 import { shoot, prop, vfov } from './filmed.js';
 import { jacketSpec, walletSpec } from '../gear.js';
 import { trickItem } from '../trickcard.js';
@@ -113,12 +115,16 @@ function wantSports() {
   if (asked) return; asked = true;
   const pick = (bc) => { const b = bc.beats.find((x) => x.t > bc.total * 0.22 && !['ad', 'desk', 'pre', 'card', 'talk', 'stats', 'final', 'walk', 'intro', 'rounddesk', 'roundstats'].includes(x.scene ?? x.kind) && !['ad', 'desk', 'pre', 'walk'].includes(x.kind)); return b ? b.t : bc.total * 0.3; };
   const odds = [{ p: 0.55 }, { p: 0.45 }];
-  Promise.all([import('./globall.js'), import('../../sport/globall.js'), import('../../content/clubs.js')]).then(([C, G, L]) => { const bc = G.broadcast(G.script(11, odds)); SPORTS.globall = { ch: C.globallChannel(bc, { clubs: [0, 1], records: [[L.CLUBS[0].w, L.CLUBS[0].l], [L.CLUBS[1].w, L.CLUBS[1].l]], forms: [L.CLUBS[0].form, L.CLUBS[1].form] }), at: pick(bc) }; }).catch(() => {});
-  const team = (chan, sport, content, list, key) => Promise.all([import(chan), import(sport), import(content)]).then(([C, G, L]) => { const T = L[list], bc = G.broadcast(G.script(5, odds.map((o, i) => ({ ...o, team: i })))); SPORTS[key] = { ch: C[`${key}Channel`](bc, { teams: [0, 1], records: [0, 1].map((i) => [T[i].w, T[i].l]), forms: [0, 1].map((i) => T[i].form) }), at: pick(bc) }; }).catch(() => {});
+  // (each game played once, a slice at a time, ui/channels/soon.js: never inside the frame that first asks for it)
+  const made = (key, build) => soon(`ads:${key}`, build, (v) => { SPORTS[key] = v; }), gone = (key) => () => { SPORTS[key] = null; };
+  Promise.all([import('./globall.js'), import('../../sport/globall.js'), import('../../content/clubs.js')]).then(([C, G, L]) => made('globall', () => { const bc = costly('ads:globall', () => G.broadcast(G.script(11, odds))); return { ch: C.globallChannel(bc, { clubs: [0, 1], records: [[L.CLUBS[0].w, L.CLUBS[0].l], [L.CLUBS[1].w, L.CLUBS[1].l]], forms: [L.CLUBS[0].form, L.CLUBS[1].form] }), at: pick(bc) }; })).catch(gone('globall'));
+  const team = (chan, sport, content, list, key) => Promise.all([import(chan), import(sport), import(content)]).then(([C, G, L]) => made(key, () => { const T = L[list], bc = costly(`ads:${key}`, () => G.broadcast(G.script(5, odds.map((o, i) => ({ ...o, team: i }))))); return { ch: C[`${key}Channel`](bc, { teams: [0, 1], records: [0, 1].map((i) => [T[i].w, T[i].l]), forms: [0, 1].map((i) => T[i].form) }), at: pick(bc) }; })).catch(gone(key));
   team('./kickball.js', '../../sport/kickball.js', '../../content/teams.js', 'TEAMS', 'kickball');
   team('./dribblehoops.js', '../../sport/dribblehoops.js', '../../content/hoopteams.js', 'HOOPS', 'dribblehoops');
-  Promise.all([import('./packing.js'), import('../../sport/packing.js')]).then(([C, P]) => { const a = D.PACKERS[3], b = D.rivalsOf(a)[0], bc = P.broadcast(P.script(9, odds)); SPORTS.packing = { ch: C.packingChannel(bc, { names: [a.name, b.name], animals: [a.animal, b.animal], records: [[3, 1], [2, 2]] }), at: pick(bc) + 6 }; }).catch(() => {});
+  Promise.all([import('./packing.js'), import('../../sport/packing.js')]).then(([C, P]) => made('packing', () => { const a = D.PACKERS[3], b = D.rivalsOf(a)[0], bc = costly('ads:packing', () => P.broadcast(P.script(9, odds))); return { ch: C.packingChannel(bc, { names: [a.name, b.name], animals: [a.animal, b.animal], records: [[3, 1], [2, 2]] }), at: pick(bc) + 6 }; })).catch(gone('packing'));
 }
+// (whether every sport the spots show is in: each made, or failed and stood in for for good)
+const sportsIn = () => ['globall', 'kickball', 'dribblehoops', 'packing'].every((k) => k in SPORTS);
 // a moment of a sport at second u of the shot (a stadium under its lights until the sport is ready)
 function sport(scr, key, u) {
   wantSports(); const s = SPORTS[key];
@@ -663,13 +669,25 @@ let FOOTAGE = null;
 export const setPromoFootage = (fn) => { FOOTAGE = fn; };
 export const TRAILERS = ['globall', 'kickball', 'dribblehoops', 'gridiron'];
 export const promoOf = (t0) => { const r = rnd(Math.round(t0 * 10) + 17); return r < 0.2 ? 'book' : r < 0.35 ? 'next' : r < 0.5 ? (FOOTAGE ? `trailer:${TRAILERS[Math.floor(rnd(Math.round(t0 * 10) + 41) * TRAILERS.length)]}` : 'next') : null; };
+// The spots and the station's own two promos, each the same every time it airs: drawn once into frames
+// (ui/channels/adreel.js, TV-16). (Live: the break's card, with the station's bumper, and the snow between spots, cheap
+// and kept to the clock; a sport's trailer, cut from its league's games as this run has them; and any spot that does
+// not draw the same picture twice.)
+const REELS = () => [...SPOTS.map((_, n) => [`spot:${n}`, (scr, u) => drawSpot(scr, n, u), AD_EACH, sportsIn]),
+  ...['book', 'next'].map((kind) => [`promo:${kind}`, (scr, u) => promo(scr, kind, u, u), AD_EACH])];
+export const reelList = REELS;
+// (the reels begin when the Book's floor opens, ui/bookui.js warmBook, so most are in before the first break)
+// (fetched as the game loads, main.js; check: developer mode, each checked as it first airs)
+let reeling = false;
+export const wantReels = (check = false) => { if (reeling) return; reeling = true; loadReels('assets/tv/reels.bin', check).finally(() => drawReels(REELS())); };
 export function commercial(scr, b, k, sec) {
   shotNote(scr, 'ad');
-  const s = k * b.dur; wantSports();
+  const s = k * b.dur; wantReels();
   if (s < AD_CARD) return breakCard(scr, s, sec);
   const i = Math.min(b.ads.length - 1, Math.floor((s - AD_CARD) / AD_EACH)), u = s - AD_CARD - i * AD_EACH;
   // (BR-3 about one break in two, its middle spot is the station's own)
   const own = i === 1 && b.ads.length >= 3 ? promoOf(b.t) : null;
-  if (own) promo(scr, own, u, sec); else drawSpot(scr, b.ads[i], u);
+  const id = own ? `promo:${own}` : `spot:${b.ads[i] % SPOTS.length}`;
+  if (own?.startsWith('trailer:')) promo(scr, own, u, sec); else { airReel(scr, id, u, (s, t) => (own ? promo(s, own, t, t) : drawSpot(s, b.ads[i], t))); wantReel(id); }
   if (u < 0.12 && i > 0) glow(scr, 0, 0, SW - 1, SH - 1, (x, y) => (rnd(y * 3 + Math.floor(sec * 30)) < 0.5 ? -3 : 2)); // (the cut between spots: a burst of snow)
 }

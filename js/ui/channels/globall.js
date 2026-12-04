@@ -24,6 +24,7 @@ import { commercial, anchors, headFor, headScale, roundSize, hash, animalAt, cro
 import { RNG, clamp } from '../../util.js';
 import { wrapLine, fitWords } from '../fitwords.js';
 import { shotNote, seen } from '../intents.js';
+import { LIBRARY } from './libhook.js';
 export const wrapCall = (line, max = CALL_MAX) => wrapLine(line, max);
 import { costly } from './soon.js';
 import { drawFlag } from '../flag.js';
@@ -840,7 +841,7 @@ function standsTone(sd, sec, hype, cheer) {
     if (h < 1) { const n = Math.floor(along / 6), k = ((n % 4) + 4) % 4, f = along / 6 - n; return f < 0.04 ? K : h > 0.3 && h < 0.7 && f > 0.15 && f < 0.75 ? [M, W, S, H][k] : [W, M, H, S][k]; } // (the boards)
     if (h < 1.25) return K;
     if (h > 15) return h < 15.6 ? M : K; // (the roof's edge, the dark over it)
-    const c = crowd(along, h, best * k > 0.2, px, py, sd.tone[end] === 'light', (r) => (cheer === end && r < 0.4 + hype * 0.5) || hype > 0.8 + r * 0.3, sec);
+    const c = crowd(along, h, best * k > 0.2 && (best * k) / 0.85, px, py, sd.tone[end] === 'light', (r) => (cheer === end && r < 0.4 + hype * 0.5) || hype > 0.8 + r * 0.3, sec);
     return h > 7 ? darker(c, 1) : c; // (deeper under the roof)
   };
 }
@@ -1873,7 +1874,9 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
 
 // ---------- before a bet: the studio show ----------
 // A studio show's running order (clips(n): n highlights). Also Kickball's.
-export const rundown = (clips) => ({ add, adBreak, talk }) => { for (let c = 0; c < 4; c++) { for (const x of clips(3)) add(x); talk(); adBreak(); talk(); } };
+// (HL-16 sport: each block leads with the league's own top plays, two of three, the less aired first; the matches made
+// up for the show fill in when the library is short)
+export const rundown = (clips, sport = null) => ({ add, adBreak, talk }) => { for (let c = 0; c < 4; c++) { const lib = sport ? LIBRARY.clips(sport, 2) : []; for (const x of [...lib, ...clips(3 - lib.length)]) add(x); talk(); adBreak(); talk(); } };
 // Goals from other matches around the league (marked Highlights, Replay), the two announcers at the desk, and the
 // commercials, round and round, as Prize Packing's (docs/GLOBALL.md, GB-9). seed: which matches and which announcers.
 export function globallStudio(seed) {
@@ -1882,14 +1885,14 @@ export function globallStudio(seed) {
     const out = [];
     for (let tries = 0; out.length < n && tries < 12; tries++) {
       const a = rng.int(CLUBS.length), b = (a + 1 + rng.int(CLUBS.length - 1)) % CLUBS.length;
-      const sd = rng.int(2 ** 31), bc = costly(`studio:globall:${sd}:${a},${b}`, () => GL.broadcast(GL.script(sd, [{ p: 0.5, club: a }, { p: 0.5, club: b }])));
+      const sd = rng.int(2 ** 31), field = [{ p: 0.5, club: a }, { p: 0.5, club: b }], bc = costly(`studio:globall:${sd}:${a},${b}`, () => GL.broadcast(GL.script(sd, field)), ['show', 'globall', sd, field]);
       // (a match's goals, two at most, and one of its bookings, free kicks or corners)
       const all = GL.highlights(bc), set = all.filter((c) => c.kind !== 'goal'), cs = [...all.filter((c) => c.kind === 'goal').slice(0, 2), ...(set.length ? [set[rng.int(set.length)]] : [])].sort((x, y) => x.t0 - y.t0);
       out.push(...asClips(cs, bc, (cut) => globallChannel(cut, { clubs: [a, b] }, { replay: true })));
     }
     return out;
   };
-  const show = studioShow(rng, rundown(goals),
+  const show = studioShow(rng, rundown(goals, 'globall'),
     (scr) => { const h = t('tv.highlights').toUpperCase(), x0 = tagMark(h); scr.rect(x0, SAFE_Y - 2, textWidth(h) + 6, 9, K); scr.text(h, x0 + 3, SAFE_Y, H); },
     (scr, into, sec, line, shot) => desk(scr, into, sec, cast, t(`tv.gl.studio.${line}`, deskNames(cast)), shot));
   return { ...show, cast };

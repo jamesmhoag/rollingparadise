@@ -77,6 +77,22 @@ export function text3(scr, c, center, u, v, str, cell, col) {
   return true;
 }
 // patterns: two colours in a checker of `size` pixels, a dither (one pixel in `every` the second colour), dots
+// A fill fixed to a plane in the world, not to the picture (so what is painted on it pans with it as the camera
+// moves): o a corner of the plane, ua and ub its two edges from there; tex(u, v, foot) → a tone, where u and v are how
+// far along each edge (in world units) the pixel's ray meets the plane, and foot how much of the world one pixel spans
+// there. For poly()'s fill.
+export function planeFill(c, o, ua, ub, tex) {
+  const la = Math.hypot(...ua) || 1, lb = Math.hypot(...ub) || 1, ea = ua.map((v) => v / la), n = [ua[1] * ub[2] - ua[2] * ub[1], ua[2] * ub[0] - ua[0] * ub[2], ua[0] * ub[1] - ua[1] * ub[0]];
+  const nn = Math.hypot(...n) || 1, nrm = n.map((v) => v / nn), eb0 = [nrm[1] * ea[2] - nrm[2] * ea[1], nrm[2] * ea[0] - nrm[0] * ea[2], nrm[0] * ea[1] - nrm[1] * ea[0]], eb = eb0[0] * ub[0] + eb0[1] * ub[1] + eb0[2] * ub[2] < 0 ? eb0.map((v) => -v) : eb0;
+  const { at, f, r, u, F, cx, cy } = c, off = (o[0] - at[0]) * nrm[0] + (o[1] - at[1]) * nrm[1] + (o[2] - at[2]) * nrm[2];
+  return (px, py) => {
+    const a = px + 0.5 - cx, b = cy - py - 0.5, d = [f[0] * F + r[0] * a + u[0] * b, f[1] * F + r[1] * a + u[1] * b, f[2] * F + r[2] * a + u[2] * b];
+    const dn = d[0] * nrm[0] + d[1] * nrm[1] + d[2] * nrm[2]; if (Math.abs(dn) < 1e-9) return K;
+    const t = off / dn, q = [at[0] + d[0] * t - o[0], at[1] + d[1] * t - o[1], at[2] + d[2] * t - o[2]];
+    const uu = q[0] * ea[0] + q[1] * ea[1] + q[2] * ea[2], vv = q[0] * eb[0] + q[1] * eb[1] + q[2] * eb[2];
+    return tex(uu, vv, Math.abs(t) * Math.hypot(...d) / F / Math.max(0.2, Math.abs(dn) / Math.hypot(...d)));
+  };
+}
 export const checker = (a, b, size = 1) => (x, y) => ((Math.floor(x / size) + Math.floor(y / size)) & 1 ? b : a);
 export const dither = (a, b, every = 2) => (x, y) => ((x + y * 3) % every === 0 ? b : a);
 export const dots = (a, b) => (x, y) => (x % 3 === 1 && y % 3 === 1 ? b : a);

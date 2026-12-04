@@ -98,9 +98,14 @@ function bankShadows(scr, c, x, z, h, s, rx, ry) {
   for (const [k, n] of hit) { const py = Math.floor(k / 4096), px = k - py * 4096; scr.relight(px, py, px, py, () => Math.min(2, n)); }
   void x0; void y0;
 }
+// far: false (close enough for faces), or how many seats one pixel spans there (a number; true: two)
 export function crowd(along, h, far, px, py, light, lively, sec, rough = 0) {
   if (LEAVE > 0 && hash(Math.floor(along / 0.85) * 37 + Math.floor(h / 0.95) * 131 + 11) < LEAVE * (0.6 + 0.4 * Math.min(1, Math.abs(along) / 60))) return far ? K : S; // (an empty seat)
-  if (far) { const r = hash(px * 7 + py * 131 + Math.floor(along / 3)); return r < 0.5 ? K : r < 0.82 ? S : r < 0.95 ? M : light ? H : E; }
+  // (too far for faces: a speckle of heads and shirts fixed to the seats, not to the picture: a block of seats the size
+  // of a pixel there (far: how many seats' width one pixel covers, rounded up to a power of two so the blocks hold still
+  // as the camera moves and only change at a step of zoom) takes one seat's tone, so the stand pans with the stand)
+  if (far) { const f = typeof far === 'number' ? far : 2, cell = 2 ** Math.max(0, Math.ceil(Math.log2(Math.max(1, f)))), col = Math.floor(along / (0.85 * cell)), row = Math.floor(h / (0.95 * cell)), r = hash(row * 613 + col * 31 + 5 + HOUSE.seed + cell * 977);
+    return r < 0.45 ? K : r < 0.78 ? S : r < 0.93 ? M : light ? H : E; }
   const row = Math.floor(h / 0.95), a = along / 0.85 + (rough ? hash(row * 71 + 3) * 3 : (row % 2) * 0.5), col = Math.floor(a), r = hash(row * 613 + col * 31 + 5 + HOUSE.seed);
   if (emptySeat(row, Math.floor(col / 4))) return S; // (ST-1 an empty seat: a block of them)
   if (rough && hash(row * 97 + col * 13 + 1) < rough * 0.22) return K; // (rough: rows that do not line up, empty seats, nobody quite in the middle of theirs)

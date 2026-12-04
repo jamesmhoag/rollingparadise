@@ -509,7 +509,7 @@ function parkBeyond(fence, sd, sec, hype, cheer) {
     if (wall === 1 && h < 8) { const n = Math.floor(along / 22), f = along / 22 - n; return h > 7 ? H : f < 0.03 ? S : ((n % 3) + 3) % 3 === 1 ? (h > 2.5 && h < 5.5 && f > 0.2 && f < 0.8 ? W : M) : K; } // (the fence, its boards)
     if (wall === 2 && h < 4) return h > 3.2 ? H : S;
     if (h > 60) return K;
-    const c = crowd(along / 3.2, (h - 4) / 3.2, best * k > 0.75, px, py, sd.tone[end] === 'light', (r) => (cheer === end || hype > 0.85) && r < hype * 0.6, sec);
+    const c = crowd(along / 3.2, (h - 4) / 3.2, best * k > 0.75 && (best * k) / 3.2 / 0.85, px, py, sd.tone[end] === 'light', (r) => (cheer === end || hype > 0.85) && r < hype * 0.6, sec);
     return h > 26 ? darker(c) : c;
   };
 }
@@ -822,6 +822,6 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
 // Replay), the two announcers at the desk, and the commercials, round and round, as Prize Packing's (KB-17).
 export function kickballStudio(seed) {
   let sd = null; const still = { kt: 0, rl: 8, on: [-1, -1, -1], hype: 0.3, cheer: -1, dur: 10 };
-  return teamStudio(seed, TEAMS.length, studioMatch(KB, kickballChannel),
+  return teamStudio(seed, TEAMS.length, studioMatch(KB, kickballChannel, 'kickball'),
     (scr, into, sec, line, cast, home, shot) => { sd ||= people({ teams: home }); desk(scr, still, into / still.dur, sec, sd, cast, t(`tv.kb.studio.${line}`, deskNames(cast.desk)), shot); });
 }

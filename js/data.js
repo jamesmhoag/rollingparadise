@@ -45,6 +45,10 @@ export function classRule(cls) {
 }
 export const heroName = (cls, roller) => { const R0 = ROLLERS[roller] || ROLLERS[rollerOf(cls)]; const K = CLASSES[cls] || CLASSES[R0?.cls]; return R0 ? `${R0.name} the ${K?.name || ''}`.trim() : K?.name || ''; };
 export const BASE_DIMS = { cols: 5, stackMax: 3, meterRows: 2, barRows: 3 };
+export const BASE_DIMS_DEFAULT = Object.freeze({ ...BASE_DIMS });
+// If the base board is ever changed, scale each opponent's worth by its Bar capacity on the new board over its
+// capacity on the default board, so it fills the same share of its position. Off: worth stays set by the floor.
+export const BOARD_RULES = { scaleOppWorth: false };
 
 // `per`: what each point does, for hover text that says what a +1 or −1 actually changes
 export const STATS = {
@@ -944,13 +948,18 @@ export function orderTable(tb, ids = []) {
   const T = TABLES[tb]; if (!isObj(T) || Array.isArray(T)) return; const keys = Object.keys(T), want = [...ids.filter((k) => k in T), ...keys.filter((k) => !ids.includes(k))];
   if (want.join() === keys.join()) return; const copy = {}; for (const k of want) copy[k] = T[k]; for (const k of keys) delete T[k]; Object.assign(T, copy);
 }
+// (whether the content has been changed since the page loaded, in Build mode: the Book's games are then played on the
+// page only, where the change is, not on another core, TV-18)
+let booted = false, edited = false;
+export const liveEdits = () => edited;
 export function setPath(path, value) {
+  if (booted) edited = true;
   if (isDeletion(path, value)) { const [tb, id] = splitPath(path), was = TABLES[tb]?.[id]; if (TABLES[tb]) delete TABLES[tb][id]; return was; }
   const ks = splitPath(path), last = ks.pop(); let o = TABLES;
   for (const k of ks) { if (!isObj(o[k])) o[k] = {}; o = o[k]; }
   const was = o[last]; o[last] = value; return was;
 }
-export function deletePath(path) { const ks = splitPath(path), last = ks.pop(); let o = TABLES; for (const k of ks) { o = o?.[k]; } if (isObj(o)) delete o[last]; }
+export function deletePath(path) { if (booted) edited = true; const ks = splitPath(path), last = ks.pop(); let o = TABLES; for (const k of ks) { o = o?.[k]; } if (isObj(o)) delete o[last]; }
 // lists worked out from the tables when the game loads, rebuilt after changes
 export function refreshDerived() {
   for (const [tb, ids] of Object.entries(ORDER)) if (Array.isArray(ids)) orderTable(tb, ids); // Build mode's own order
@@ -980,3 +989,4 @@ export function applyContent(changes = {}) {
 }
 // RP_CONTENT=stock (tests of the rules): the content as written in the tables, without the Build-mode changes
 applyContent(globalThis.process?.env?.RP_CONTENT === 'stock' ? {} : OVERRIDES);
+booted = true;

@@ -14,6 +14,8 @@ import { commercial, anchors, centred, bottomLine } from './packing.js';
 import { wrapLine } from '../fitwords.js';
 import { ANIMALS } from '../../content/packers.js';
 import { RNG } from '../../util.js';
+import { steps, awayJob } from './soon.js';
+import { fieldMaker, FIELD_CELL } from '../../sport/trackfield.js';
 import { t } from '../../text.js';
 
 let FAR = 70; // nothing further than this is drawn (further from the blimp, high over the whole circuit: scene())
@@ -78,7 +80,7 @@ function sync() {
     w = { ROAD: road, PIT_IN: TR.PIT.from - TR.PIT_ROAD, PIT_OUT: TR.PIT.to + TR.PIT_ROAD_OUT, STANDS: sc.stands, BOARDS: sc.boards, BRIDGE: sc.bridge, LOCKED: new Map() };
     WORLDS.set(TR.TRACK.id, w);
     ({ ROAD, PIT_IN, PIT_OUT, STANDS, BOARDS, BRIDGE, LOCKED } = w);
-    w.FIELD = fieldOf(); FIELD = w.FIELD; w.LAKE = lakeOf(); LAKE = w.LAKE; w.TRAM = tramLine(); TRAM = w.TRAM; w.CITY = CITY = cityOf(); w.BLOCKERS = BLOCKERS = blockers(); { const keep = BOARDS.filter((bd) => !boardInView(bd)); if (keep.length < BOARDS.length) { w.BOARDS = BOARDS = keep; w.BLOCKERS = BLOCKERS = blockers(); } } /* (no board between a camera and its stretch) */ w.TREES = trees(); w.MESAS = mesas(); w.RESORT = resort(); w.SHADE = shades();
+    w.FIELD = FIELDS.get(TR.TRACK.id) ?? fieldOf(); FIELDS.delete(TR.TRACK.id); FIELD = w.FIELD; w.LAKE = lakeOf(); LAKE = w.LAKE; w.TRAM = tramLine(); TRAM = w.TRAM; w.CITY = CITY = cityOf(); w.BLOCKERS = BLOCKERS = blockers(); { const keep = BOARDS.filter((bd) => !boardInView(bd)); if (keep.length < BOARDS.length) { w.BOARDS = BOARDS = keep; w.BLOCKERS = BLOCKERS = blockers(); } } /* (no board between a camera and its stretch) */ w.TREES = trees(); w.MESAS = mesas(); w.RESORT = resort(); w.SHADE = shades();
     const B = TR.BOUNDS, k = Math.min((MAP.w - 6) / (B.x1 - B.x0), (MAP.h - 6) / (B.z1 - B.z0)), ox = (MAP.w - 6 - (B.x1 - B.x0) * k) / 2, oy = (MAP.h - 6 - (B.z1 - B.z0) * k) / 2;
     w.MAP_PT = (x, z) => [Math.round(MAP.x + 3 + ox + (x - B.x0) * k), Math.round(MAP.y + MAP.h - 3 - oy - (z - B.z0) * k)];
   }
@@ -181,31 +183,26 @@ function trees() {
 // The ground round the track, for painting it: on a grid every half unit over the track and a wide border round it,
 // how far each spot is from the road's edge (d, 0 on the road), whether it is inside the loop, and the progress of the
 // road nearest it (for things that run along the shore). fieldAt(x, z) → { d, inside, p } (off the grid: far outside).
-const FIELD_CELL = 0.5, FIELD_PAD = 45, FAR_FIELD = { d: 99, inside: false, p: 0 }, FIELD_AT = { d: 0, inside: false, p: 0 };
-function fieldOf() {
-  const pts = []; for (let p = 0; p < TR.LAP; p += 0.5) { const [r, l] = TR.edges(p), c0 = wp(p, (r + l) / 2); pts.push([c0[0], c0[2], Math.abs(l - r) / 2, p]); }
-  const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[1]), x0 = Math.min(...xs) - FIELD_PAD, z0 = Math.min(...zs) - FIELD_PAD;
-  const nx = Math.ceil((Math.max(...xs) + FIELD_PAD - x0) / FIELD_CELL), nz = Math.ceil((Math.max(...zs) + FIELD_PAD - z0) / FIELD_CELL);
-  const D = new Float32Array(nx * nz), P = new Float32Array(nx * nz), IN = new Uint8Array(nx * nz);
-  const BUCKET = 4, buckets = new Map(); for (const q of pts) { const key = Math.floor((q[0] - x0) / BUCKET) * 4096 + Math.floor((q[1] - z0) / BUCKET); if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(q); }
-  for (let j = 0; j < nz; j++) {
-    const z = z0 + (j + 0.5) * FIELD_CELL, cross = [];
-    for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if ((a[1] <= z) !== (b[1] <= z)) cross.push(a[0] + ((z - a[1]) * (b[0] - a[0])) / (b[1] - a[1])); }
-    cross.sort((u, v) => u - v);
-    for (let i = 0; i < nx; i++) {
-      const x = x0 + (i + 0.5) * FIELD_CELL; let best = Infinity, bp = pts[0];
-      // (the nearest point of the road: the buckets round the spot, ring by ring, until no nearer one can be further out)
-      const bi = Math.floor((x - x0) / BUCKET), bj = Math.floor((z - z0) / BUCKET);
-      const look = (u, v) => { const got = buckets.get(u * 4096 + v); if (got) for (const q of got) { const e = (q[0] - x) * (q[0] - x) + (q[1] - z) * (q[1] - z); if (e < best) { best = e; bp = q; } } };
-      for (let ring = 0; ring <= 9; ring++) { // (round the ring's edge only; past 36 units out the road is simply far)
-        if (ring === 0) look(bi, bj); else for (let t2 = -ring; t2 < ring; t2++) { look(bi + t2, bj - ring); look(bi + ring, bj + t2); look(bi - t2, bj + ring); look(bi - ring, bj - t2); }
-        if (best < Infinity && Math.sqrt(best) < ring * BUCKET) break;
-      }
-      if (best === Infinity) best = 99 * 99;
-      const k = j * nx + i; D[k] = Math.max(0, Math.sqrt(best) - bp[2]); P[k] = bp[3]; let n = 0; for (const cx of cross) if (cx < x) n++; IN[k] = n & 1;
-    }
-  }
-  return { x0, z0, nx, nz, D, P, IN };
+const FAR_FIELD = { d: 99, inside: false, p: 0 }, FIELD_AT = { d: 0, inside: false, p: 0 };
+// (made a few rows at a time, fieldMaker: rows(n) fills the next n → whether it is done; the track in use when it is
+// made is the one it is of, whatever is in use as its rows are filled)
+function fieldOf() { const m = fieldMaker(); m.rows(Infinity); return m.f; }
+// TV-18 every circuit's ground made ahead (js/sport/trackfield.js), so a race on a circuit not yet shown does not stop
+// the page to make it (half a second and more a circuit): on other cores where there are workers, else a few rows at a
+// time when the page has a moment (ui/channels/soon.js steps())
+const FIELDS = new Map(); let warming = false;
+export function warmCircuits() {
+  if (warming) return; warming = true;
+  const todo = TR.CIRCUIT.filter((id) => !WORLDS.has(id)), out = todo.map((id) => awayJob(`field:${id}`, ['field', id]));
+  if (out.every(Boolean)) { todo.forEach((id, i) => out[i].then((f) => { if (!WORLDS.has(id)) FIELDS.set(id, f); }).catch(() => {})); return; }
+  let k = 0, mk = null;
+  steps('fastcar:circuits', () => {
+    while (k < TR.CIRCUIT.length && (WORLDS.has(TR.CIRCUIT[k]) || FIELDS.has(TR.CIRCUIT[k]))) k++;
+    if (k >= TR.CIRCUIT.length) return true;
+    if (!mk) { const was = TR.TRACK?.id; TR.useTrack(TR.CIRCUIT[k]); mk = fieldMaker(); if (was != null) TR.useTrack(was); return undefined; }
+    if (mk.rows(6)) { FIELDS.set(TR.CIRCUIT[k], mk.f); mk = null; k++; }
+    return undefined;
+  });
 }
 function fieldAt(x, z) {
   const f = FIELD; if (!f) return FAR_FIELD; const i = Math.floor((x - f.x0) / FIELD_CELL), j = Math.floor((z - f.z0) / FIELD_CELL);

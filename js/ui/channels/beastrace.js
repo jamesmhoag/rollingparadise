@@ -7,7 +7,8 @@ import { wrapLine } from '../fitwords.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { stinger, stingerAt, replayEdges } from '../station.js';
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
-import { camera, poly, line3, onScreen, painter, outline, text3, shadowFill, dither } from '../pix3d.js';
+import { camera, poly, line3, onScreen, painter, outline, text3, shadowFill, dither, planeFill } from '../pix3d.js';
+import { crowd as crowdAt } from '../fieldcam.js';
 import * as CO from '../../sport/course.js';
 import { runnersAt, orderAt, leaderAt, frame, shotAt, callAt, clockAt, fractionAt, toRun, tripAt, XFADE } from '../../sport/beastrace-broadcast.js';
 import { segAt } from '../../sport/fastcar-broadcast.js';
@@ -24,6 +25,9 @@ import { t } from '../../text.js';
 
 const PIC_H = 97; // the picture above the overlay (the bar and the running order take the rest)
 const C = (x, y, zc) => [x, y, -zc]; // a place on the course's own ground (x east, zc north) in the world
+// the people in a stand or along a rail, as every sport's crowd is drawn (ui/fieldcam.js crowd()): u along it and v up
+// it in the world, a seat about half a unit wide; foot: how much of the world a pixel spans there (far: a speckle of seats)
+const SEAT = 0.5, seats = (u, v, foot, lively, sec) => crowdAt(u / SEAT, v / SEAT, foot / SEAT > 1.1 && foot / SEAT / 0.85, 0, 0, true, lively, sec);
 const wp = (p, lat, y = 0) => { const a = CO.at(p, lat); return [a.x, y, -a.z]; };
 const fwdOf = (p, lat) => { const h = CO.at(p, lat).h; return [Math.cos(h), 0, -Math.sin(h)]; };
 const up = (s) => String(s).toUpperCase();
@@ -87,13 +91,13 @@ function world(scr, c, sec, o = {}) {
   { const b = C(G.hw * 0.25, 0, -G.R * 0.8), wd = 20, hgt = 4.5, d = depth(b);
     if (d > 0) pp.add(d, () => { poly(scr, c, [[b[0] - wd / 2, 1.5, b[2]], [b[0] + wd / 2, 1.5, b[2]], [b[0] + wd / 2, 1.5 + hgt, b[2]], [b[0] - wd / 2, 1.5 + hgt, b[2]]], K); for (const s of [-1, 1]) line3(scr, c, [b[0] + s * wd * 0.4, 0, b[2]], [b[0] + s * wd * 0.4, 1.5, b[2]], K);
       if (c.at[2] < b[2]) return; text3(scr, c, [b[0], 4.6, b[2]], [1, 0, 0], [0, 1, 0], up(t('tv.br.track')), 0.3, W); if (o.board) text3(scr, c, [b[0], 2.6, b[2]], [1, 0, 0], [0, 1, 0], o.board, 0.45, wave(sec, 5) > 0 || !o.flash ? H : K); }); }
-  { const z0 = G.far + 3, z1 = G.far + 20, x0 = -G.hw * 0.55, x1 = G.hw * 1.05, hgt = 11, d = depth(C((x0 + x1) / 2, 0, -z0)), crowd = (px, py) => { const n = hash(px * 13.7 + py * 7.3 + (o.hype > 0.6 ? Math.floor(sec * 6) : 0)); return n > 0.72 ? W : n > 0.5 ? H : n > 0.3 ? S : K; };
+  { const z0 = G.far + 3, z1 = G.far + 20, x0 = -G.hw * 0.55, x1 = G.hw * 1.05, hgt = 11, d = depth(C((x0 + x1) / 2, 0, -z0)), lively = (r) => o.hype > 0.6 && r < o.hype * 0.7, crowd = planeFill(c, C(x0, 0.8, -z0), C(x1 - x0, 0, 0), [0, hgt - 0.8, -(z1 - z0)].map((v, i) => (i === 2 ? -v : v)), (u, v, foot) => seats(u, v, foot, lively, sec)); // (the crowd fixed to the stand's steps: it pans with the stand, never with the picture)
     if (d > 0 && !(c.at[2] > z0 - 1 && c.f[2] < 0)) pp.add(d + 6, () => { // (not from a camera stood in it, looking out)
       poly(scr, c, [C(x0, 0.8, -z0), C(x1, 0.8, -z0), C(x1, hgt, -z1), C(x0, hgt, -z1)], crowd); // (the steps of the stand, full of crowd)
       poly(scr, c, [C(x0, hgt + 3, -z0 - 4), C(x1, hgt + 3, -z0 - 4), C(x1, hgt + 4, -z1), C(x0, hgt + 4, -z1)], K); // (the roof)
       for (const x of [x0, x1]) poly(scr, c, [C(x, 0, -z0), C(x, 0, -z1), C(x, hgt + 4, -z1), C(x, hgt + 3, -z0 - 4), C(x, 0.8, -z0)], S);
       for (const x of [G.hw * 0.35, G.hw * 0.62]) { poly(scr, c, [C(x - 2, hgt + 4, -z1 + 2), C(x + 2, hgt + 4, -z1 + 2), C(x, hgt + 15, -z1 + 2)], W); poly(scr, c, [C(x - 2, hgt + 4, -z1 + 2), C(x + 2, hgt + 4, -z1 + 2), C(x + 2, hgt + 7, -z1 + 2), C(x - 2, hgt + 7, -z1 + 2)], H); } // (the twin spires)
-      poly(scr, c, [C(x0, 0, -z0 + 0.6), C(x1, 0, -z0 + 0.6), C(x1, 0.9, -z0 + 0.6), C(x0, 0.9, -z0 + 0.6)], (px, py) => (hash(px * 3.1 + py) > 0.5 ? K : S)); // (the crowd on the rail)
+      poly(scr, c, [C(x0, 0, -z0 + 0.6), C(x1, 0, -z0 + 0.6), C(x1, 0.9, -z0 + 0.6), C(x0, 0.9, -z0 + 0.6)], planeFill(c, C(x0, 0, -z0 + 0.6), C(x1 - x0, 0, 0), [0, 0.9, 0], (u, v, foot) => seats(u, v + 0.3, foot, () => false, sec))); // (the crowd on the rail)
     }); }
   if (o.gate) { const n = Math.max(8, o.stalls || 12), tow = typeof o.gate === 'number' ? o.gate : 0, d = depth(wp(-0.7, CO.MID + tow)); // (tow: paths it has been drawn off to the outside, once the field is away)
     if (d > 0) pp.add(d - 0.3, () => { for (let k = 0; k <= n; k++) { const a = wp(-0.75, 0.5 + tow + (k * CO.PATHS) / n), b2 = wp(0.35, 0.5 + tow + (k * CO.PATHS) / n); line3(scr, c, a, [a[0], 1.5, a[2]], K); line3(scr, c, [a[0], 1.5, a[2]], [b2[0], 1.5, b2[2]], S); line3(scr, c, b2, [b2[0], 1.5, b2[2]], K); }
@@ -488,9 +492,9 @@ function paddockWorld(scr, c, sec) {
   // the rails (white posts and a top rail) and the crowd along the outer one
   for (const rr of [RAIL.in, RAIL.out]) ringPieces(48, rr, (i, a, b, u, v) => { if (gapAt(u) || gapAt(v)) return; const d = depth([(a[0] + b[0]) / 2, 0.3, (a[2] + b[2]) / 2]);
     if (d > 0) pp.add(d, () => { line3(scr, c, [a[0], 0.5, a[2]], [b[0], 0.5, b[2]], W); if (i % 3 === 0) line3(scr, c, a, [a[0], 0.5, a[2]], W); }); });
-  const crowd = (px, py) => { const n2 = hash(px * 13.7 + py * 7.3 + Math.floor(sec * 2)); return n2 > 0.72 ? W : n2 > 0.5 ? H : n2 > 0.3 ? S : K; };
+  // (the crowd along the outer rail, fixed to the rail: each piece's people by where along the ring they stand)
   ringPieces(40, RAIL.crowd, (i, a, b, u) => { if (Math.sin(u) < -0.55 && Math.abs(Math.cos(u)) < 0.6) return; // (none by the barn)
-    const d = depth([(a[0] + b[0]) / 2, 0.5, (a[2] + b[2]) / 2]); if (d > 0) pp.add(d, () => poly(scr, c, [a, b, [b[0], 1.1, b[2]], [a[0], 1.1, a[2]]], crowd)); });
+    const d = depth([(a[0] + b[0]) / 2, 0.5, (a[2] + b[2]) / 2]); if (d > 0) pp.add(d, () => poly(scr, c, [a, b, [b[0], 1.1, b[2]], [a[0], 1.1, a[2]]], planeFill(c, a, [b[0] - a[0], 0, b[2] - a[2]], [0, 1.1, 0], (uu, v, foot) => seats(uu + i * Math.hypot(b[0] - a[0], b[2] - a[2]), v, foot, (r) => r < 0.15, sec)))); });
   // trees round the back
   for (let k = 0; k < 9; k++) { const u = Math.PI + (k / 8) * Math.PI, rr = 11 + hash(k) * 3, x = Math.cos(u) * rr, z = Math.sin(u) * rr - 2, d = depth([x, 1, z]); if (Math.abs(x) < BARN.x + 1 && z < -6) continue;
     if (d > 0) pp.add(d, () => { const base = onScreen(c, [x, 0, z]), top = onScreen(c, [x, 3.4, z]); if (!base || !top) return; const r2 = Math.max(2, Math.round(c.F / base[2] * 1.4)); scr.rect(Math.round(base[0]) - 1, Math.round(top[1]), 2, Math.round(base[1] - top[1]), K); scr.disc(Math.round(top[0]), Math.round(top[1]), r2, S); scr.disc(Math.round(top[0]) - Math.round(r2 / 3), Math.round(top[1]) - Math.round(r2 / 3), Math.max(1, Math.round(r2 / 2)), M); }); }

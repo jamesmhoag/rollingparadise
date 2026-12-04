@@ -80,7 +80,7 @@ function arena(sd, sec, mood) {
     const h = oy + dy * best; if (h < 0) return S;
     if (h < 3) { const n = Math.floor(along / 14), f = along / 14 - n, kk = ((n % 4) + 4) % 4; return h > 2.6 ? H : f < 0.04 ? K : [M, K, S, E][kk] === K && h > 0.9 && h < 2 && f > 0.2 && f < 0.75 ? W : [M, K, S, E][kk]; }
     if (h > 40) return K;
-    const c = crowd(along / 1.5, (h - 3) / 1.5, best * k > 1.1, px, py, light, lively, sec, 0.85); // (small: no bigger than the people on the benches in front of them, and no two rows alike)
+    const c = crowd(along / 1.5, (h - 3) / 1.5, best * k > 1.1 && (best * k) / 1.5 / 0.85, px, py, light, lively, sec, 0.85); // (small: no bigger than the people on the benches in front of them, and no two rows alike)
     return h > 24 ? darker(c) : c;
   };
 }
@@ -749,7 +749,7 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
 // Replay), the two announcers at the desk, and the commercials, round and round, as Prize Packing's (DB-15).
 export function dribblehoopsStudio(seed) {
   let ch = null;
-  return teamStudio(seed, HOOPS.length, studioMatch(DH, dribblehoopsChannel),
+  return teamStudio(seed, HOOPS.length, studioMatch(DH, dribblehoopsChannel, 'dribblehoops'),
     (scr, into, sec, line, cast, home, shot) => {
       ch ||= people({ teams: home });
       const still = { scene: 'desk', kind: 'desk', q: 1, hype: 0.3, cheer: -1, dur: 10, p0: null, on: null, off: -1 }, sc = scene(still, 0, sec, ch, { ref: cast.ump, desk: cast.desk }, { empty: true });

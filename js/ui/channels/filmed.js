@@ -40,7 +40,7 @@ const PACKS = new Map();
 function packFor(spec, renew = false) {
   const k = `pack|${spec.pack.name}|${spec.n || 0}`; let P = PACKS.get(k);
   const make = () => setTimeout(() => { try { P.spare = G.G3.packBody(spec.pack); } catch { /* no renderer */ } }, 0);
-  if (!P) { P = { cur: null, spare: null }; PACKS.set(k, P); setTimeout(() => { try { P.cur = G.G3.packBody(spec.pack); } catch { /* no renderer */ } make(); }, 0); return null; }
+  if (!P) { P = { cur: null, spare: null }; PACKS.set(k, P); setTimeout(() => { try { P.cur = G.G3.packBody(spec.pack); } catch { P.failed = true; /* no renderer */ } make(); }, 0); return null; }
   if (renew && P.spare) { P.cur = P.spare; P.spare = null; make(); }
   return P.cur;
 }
@@ -94,3 +94,5 @@ export function shoot(scr, cast, cam, u) {
 }
 // whether the bodies can be filmed at all here (a renderer, a page)
 export const canFilm = () => (want(), !failed && typeof document !== 'undefined');
+// whether nothing asked to be filmed is still loading (a shot drawn now is the shot as it will stay: TV-16's reels)
+export const filmedIdle = () => !asked || failed || typeof document === 'undefined' || (!!G && [...BODIES.values()].every((b) => b !== null) && [...PACKS.values()].every((p) => p.cur || p.failed));
