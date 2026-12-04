@@ -840,7 +840,7 @@ The largest slips (5–7 mm) are the first steps out of the stand and the jog at
 
   | Gait | Before | After |
   | --- | --- | --- |
-  | Walk | 46k | 47k |
+  | Walk | 52k | 47k |
   | Jog | 72k | 38k |
   | Run | 88k | 80k |
   | Sprint | 102k | 89k |
