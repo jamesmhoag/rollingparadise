@@ -205,11 +205,16 @@ function snapScene(e, tt, ballOnly = false) {
   let hold = -1, best = 1.3; if (tt >= 0.1 && ball[2] <= 1.4) P.forEach((p, j) => { const l = Math.hypot(p[0] - ball[0], p[1] - ball[1]); if (l < best) { best = l; hold = j; } });
   return { P, key, ball, car: hold, carTeam: hold >= 11 ? 1 : 0, up, us };
 }
-// a kneel (GR-17): the snap, and the quarterback down on a knee with it, the rest standing
+// a kneel (GR-17): the snap, and the quarterback down on a knee with it, the rest standing. A spike (GK-8): the snap,
+// and the ball thrown straight down into the grass in front of him, bouncing up off it
 function kneelScene(e, tt, ballOnly) {
-  const F0 = formation(e), qb = [F0[QB][0] - Math.min(tt, 0.6), F0[QB][1]], ball = tt < 0.25 ? [lerp(-0.4, qb[0], tt / 0.25), e.w ?? MID, 0.6] : [qb[0], qb[1], 0.6];
+  const F0 = formation(e), spike = e.o === 'spike', qb = [F0[QB][0] - (spike ? Math.min(tt, 0.3) * 1.5 : Math.min(tt, 0.6)), F0[QB][1]];
+  const u = clamp((tt - 0.35) / 0.12, 0, 1), b = tt - 0.47;
+  const ball = tt < 0.25 ? [lerp(-0.4, qb[0], tt / 0.25), e.w ?? MID, 0.6] : !spike ? [qb[0], qb[1], 0.6] : tt < 0.35 ? [qb[0], qb[1], 1.6] : b < 0 ? [qb[0] + u * 0.8, qb[1], lerp(1.9, 0.1, u)] : [qb[0] + 0.8 + b * 1.2, qb[1] + b * 0.6, Math.max(0.1, Math.abs(Math.sin(b * 5)) * 1.2 * Math.exp(-b * 2.5))];
   if (ballOnly) return { ball };
-  const P = F0.map((p) => p.slice()), key = P.map((_, i) => (i >= 6 && i <= 14 ? (tt > 0 ? 'push' : 'low') : 'set')); P[QB] = qb; if (tt > 0.4) key[QB] = 'kneel';
+  const P = F0.map((p) => p.slice()), key = P.map((_, i) => (i >= 6 && i <= 14 ? (tt > 0 ? 'push' : 'low') : 'set')); P[QB] = qb;
+  if (spike) { if (tt > 0.3) key[QB] = 'throw'; return { P, key, ball, car: tt < 0.4 ? QB : -1, carTeam: 0, up: {}, us: { [QB]: clamp((tt - 0.3) / 0.3, 0, 1) } }; }
+  if (tt > 0.4) key[QB] = 'kneel';
   return { P, key, ball, car: QB, carTeam: 0, up: {} };
 }
 // a tackle at tt: fin (the move that ended it: when, and by whom), bp (the carrier's [d, w]); moves the tackler (and
@@ -559,6 +564,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     if (s0) s.list.forEach((a, n) => { const was = s0.list[n]?.key; if (!was || was === a.key || n >= A.length) return;
       let lo = tt - BLEND, hi = tt; for (let r = 0; r < 4; r++) { const m = (lo + hi) / 2; if (playAt(e, m, e.q).list[n].key === a.key) hi = m; else lo = m; }
       A[n].po.from = { key: was, w: clamp((tt - hi) / BLEND, 0, 1) }; });
+    if (b.line && e.aud && A[0] && Math.floor(sec * 1.6) % 2 === 0) A[0].key = 'coach'; // (GK-7 the check: the passer up out of his stance, pointing out the change)
     const cr = s.car != null ? A.find((a) => a.i === s.car && a.team === (s.carTeam ?? s.team)) : null; if (cr && !LYING.has(cr.key)) cr.carry = true; // (down with it: the ball is under him, on the grass)
     paint(scr, camFor(s), sd, b, sec, A, s.ball, null, cr?.carry ? cr : null, s.net);
   };

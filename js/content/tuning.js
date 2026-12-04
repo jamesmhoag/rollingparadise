@@ -814,6 +814,15 @@ export const TUNING = {
     toDefence: 0.55, // behind late, the defence stops the clock with a timeout
     toOffence: 0.45, // behind late, the offence saves the clock with one
     toBadCall: 0.15, // a timeout to get out of a call that will not work
+    audible: 0.25, // GK-7 the passer checks out of a call that will not work against the defence (times his passing)
+    hotRead: 0.25, // GM-23 the passer sees the blitz coming and throws hot (times his passing)
+    greenDog: 0.5, // GM-22 seconds before a man-coverage defender whose man stays in to block reads it and rushes
+    greenDogP: 0.3, // GM-22 how often he does (on a screen, nearly always: the line lets him through)
+    help: 0.6, // GM-22 the deep safety shades over the offence's best receiver
+    hailBat: 0.4, // GK-9 each extra defender under the heave bats it down
+    lastPlay: 6, // GK-9 seconds left in a half that make it the last play: the kick in range, the heave out of it
+    spikeSecs: 45, // GK-8 under this many seconds, chasing with no timeouts, the passer spikes it
+    spike: 0.85, // GK-8 how often he does
     ice: 0.5, // a timeout to ice the kicker
     defer: 0.85, // the winner of the toss defers
     halfRest: 0.4, // legs back at half time

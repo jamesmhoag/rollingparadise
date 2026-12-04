@@ -83,6 +83,20 @@ ok(['cut', 'spin', 'stiff', 'sprint', 'tackle'].every((k) => moves.some((m) => m
 ok(snaps.some((e) => e.res === 'sack') && snaps.some((e) => e.kind === 'scramble') && snaps.some((e) => e.thr?.res === 'tip') && snaps.some((e) => e.thr?.res === 'away'), 'GR-6 sacks, scrambles, passes tipped at the line and thrown away');
 ok(snaps.filter((e) => e.path).every((e) => e.path.every((p, i) => i === 0 || p[0] >= e.path[i - 1][0] - 1e-9)), 'GB-3 a carrier\'s path runs forward in time');
 ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some((m) => m.kind === 'tackle')), 'GR-6 a play that ends in a tackle names the tackler');
+// GK-7 … GK-9, GM-22, GM-23: the checks at the line, the hot read, the help over the top and the green dog, the spike,
+// the last play
+{ const aud = snaps.filter((e) => e.aud && !e.dchk), rd = GI.READ, left = (e) => GI.quarterSecs(e.q) - e.t;
+  ok(aud.length > 0 && aud.reduce((a, e) => a + rd[e.o][e.def] - rd[e.aud][e.def], 0) / aud.length > 0.1 && aud.every((e) => e.o !== e.aud), 'GK-7 the passer checks out of a call that will not work into one that will');
+  ok(snaps.some((e) => e.dchk), 'GK-7 the defence checks again to meet it');
+  ok(moves.some((m) => m.kind === 'hot') && snaps.filter((e) => e.moves?.some((m) => m.kind === 'hot')).every((e) => e.def === 'blitz'), 'GM-23 the hot read, against the blitz only');
+  ok(moves.some((m) => m.kind === 'greendog'), 'GM-22 a man-coverage defender whose man stays in to block comes after the passer');
+  const spikes = snaps.filter((e) => e.o === 'spike'), hails = snaps.filter((e) => e.hail);
+  ok(spikes.length > 0 && spikes.every((e) => e.res === 'inc' && e.down <= 2 && left(e) <= T.spikeSecs && (e.q === 2 || e.q === 4)), 'GK-8 the spike: chasing late, on first or second down');
+  ok(hails.length > 0 && hails.every((e) => left(e) <= T.lastPlay && (e.q === 2 || e.q === 4) && e.yl >= 40 && e.def === 'prevent'), 'GK-9 the heave on the last play, against the prevent');
+  ok(all.some((e) => e.act === 'fg' && (e.q === 2 || e.q === 4) && GI.quarterSecs(e.q) - e.t <= T.lastPlay && e.down < 4), 'GK-9 the last play in range: the kick, on any down');
+  const { playSnap } = await import('../js/sport/gridsim.js'), { RNG } = await import('../js/util.js'); let td = 0, N2 = 300;
+  for (let n = 0; n < N2; n++) { const r = playSnap({ rng: new RNG(n * 31 + 7), T, play: 'hail', def: 'prevent', yl: 52, w0: GI.MID, form: 'gun', down: 1, togo: 10, hail: true, off: Array.from({ length: 11 }, (_, i) => GI.playerOf(n % 12, i)), dfn: Array.from({ length: 11 }, (_, i) => GI.playerOf((n + 5) % 12, 11 + i)), num: () => 1, lite: true }); if (r.td === 0) td++; }
+  ok(td / N2 > 0.02 && td / N2 < 0.2, `GK-9 a heave from midfield is a long shot (${(td / N2 * 100).toFixed(0)}% scored)`); }
 // Stage 23: the matchups
 { const sq = GRID.flatMap((tm) => tm.squad), avg = (pos, ty) => { const x = sq.filter((p) => pos.includes(p.pos)); return x.reduce((a, p) => a + p.ty[ty], 0) / x.length; };
   ok(sq.every((p) => TYPES.every((ty) => p.ty[ty] >= 0 && p.ty[ty] <= 1)), 'GM-1 every player has a number in each of the ten matchup types');

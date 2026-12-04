@@ -66,6 +66,7 @@ export const PASSES = {
   smash: { drop: 6, protect: 6, routes: { 2: 'hitch', 3: 'corner', 4: 'corner', 5: 'seam', 1: 'block' }, reads: [3, 2], at: [2.3, 2.9] },
   verticals: { drop: 7, protect: 6, routes: { 2: 'go', 3: 'go', 4: 'seam', 5: 'seam', 1: 'block' }, reads: [2, 5], at: [2.8, 3.4] },
   pashot: { drop: 7, protect: 7, fake: true, routes: { 2: 'post', 3: 'dig', 4: 'go', 5: 'block', 1: 'block' }, reads: [2, 3], at: [3.0, 3.6] },
+  hail: { drop: 7, protect: 6, hail: true, routes: { 2: 'go', 3: 'go', 4: 'seam', 5: 'seam', 1: 'block' }, reads: [2, 3], at: [2.7, 3.3] }, // (GK-9 the last play: everyone to the end zone, one heave)
   screen: { drop: 7, protect: 5, screen: true, routes: { 2: 'go', 3: 'go', 4: 'slant', 5: 'block', 1: 'screen' }, reads: [1, 1], at: [1.1, 1.5] },
 };
 // which plays answer each call (GR-3's categories)
@@ -92,7 +93,7 @@ export function playSnap(ctx) {
   const side = (dw) => clamp(w0 + dw, 2, WID - 2), defc = ctx.def;
   // the offence (squad places): QB 0, RB 1, WR 2, 3, 4, TE 5, LT 6, LG 7, C 8, RG 9, RT 10
   const OF = [[gun ? -5 : -1.2, w0], gun ? [-5, w0 + 1.6] : [-7, w0], [-1, side(-17)], [-1, side(17)], [-1.6, side(-9)], [-1, side(4.6)], [-1, side(-3)], [-1, side(-1.5)], [-0.5, w0], [-1, side(1.5)], [-1, side(3)]];
-  const deep = defc === 'prevent' ? 7 : 0, box = defc === 'box';
+  const deep = defc === 'prevent' ? (ctx.hail ? clamp(goal - 12, 7, 50) : 7) : 0, box = defc === 'box'; // (against the last heave the prevent sits back at the goal line)
   const DF = [[1, side(-3.8)], [1, side(-1)], [1, side(1.2)], [1, side(3.8)], [4.5 + deep * 0.4, side(-5)], [4.5 + deep * 0.4, w0], [4.5 + deep * 0.4, side(5)], [6 + deep, OF[2][1]], [6 + deep, OF[3][1]], [13 + deep, side(-6)], [box ? 5 : 11 + deep, side(box ? 3 : 6)]];
   A.forEach((a, n) => { const f = n < 11 ? OF[n] : DF[n - 11]; a.d = f[0]; a.w = f[1]; a.home = f.slice(); });
   const dist = (a, b) => hyp(a.d - b.d, a.w - b.w);
@@ -205,6 +206,10 @@ export function playSnap(ctx) {
   else { const areas = [[cbs[0], [8, side(-16)]], [cbs[1], [8, side(16)]], [lbs[0], [6, side(-7)]], [lbs[1], [7, w0]], [lbs[2], [6, side(7)]], [sfs[0], [16, side(-9)]], [sfs[1], [16, side(9)]]];
     for (const [dfd, at] of areas) if (!blitzers.includes(dfd)) { dfd.job = 'zone'; dfd.zone = [at[0] + deep, at[1]]; } }
   for (const s of sfs) if (s.job === 'set') { s.job = 'zone'; s.zone = [14 + deep, s.home[1]]; }
+  // GM-22 help over the top: the deep safety on the side of the offence's best receiver shades over him (double
+  // coverage: his man under, the safety over), leaving the other side thinner
+  if (!kick && !ctx.hail) { const best = [O[2], O[3], O[5]].sort((x, y) => y.p.ty.route - x.p.ty.route)[0], sf = sfs.filter((x) => x.job === 'zone' && x.zone[0] >= 12).sort((x, y) => Math.abs(x.zone[1] - best.home[1]) - Math.abs(y.zone[1] - best.home[1]))[0];
+    if (sf && rng.chance(T.help)) { sf.zone = [sf.zone[0], sf.zone[1] + (best.home[1] - sf.zone[1]) * 0.6]; sf.help = best; } }
   for (const b of blitzers) b.job = 'rush';
   for (const x of dl) x.job = 'rush';
   // the offence's jobs: the line blocks the front (a double on the nose when there are more blockers than rushers), the
@@ -228,6 +233,10 @@ export function playSnap(ctx) {
     const ol = [...line].sort((a, b) => a.w - b.w), rs = [...rushers].sort((a, b) => a.w - b.w);
     ol.forEach((x, n) => plan(x, 'pro', { target: rs[Math.min(rs.length - 1, Math.round(n * (rs.length - 1) / 4))] }));
     for (const [slot, rt] of Object.entries(PP.routes)) { const r = O[+slot]; if (rt === 'block') plan(r, 'pro', { target: null }); else plan(r, 'route', { route: R[rt], rname: rt, outSign: r.home[1] >= w0 ? 1 : -1 }); }
+    if (PP.hail) for (const r of recv) if (r.route) { r.rname = 'go'; r.pts = [[r.home[0] + 6, r.home[1]], [goal + 2 + rng.next() * 5, clamp(MID + (r.home[1] - MID) * 0.25 + (rng.next() - 0.5) * 6, 4, WID - 4)]]; } // (all of them into the end zone, drifting to the middle of it)
+    // GM-23 the hot read: against a blitz the passer who sees it coming (his passing against the blitz's disguise) throws
+    // early, his first read breaking off short (a slant) into the space the blitzer left
+    if (defc === 'blitz' && !PP.screen && !PP.hail && blitzers.length && rng.chance(T.hotRead * (0.5 + QB.p.ty.pass))) { const h = QB.reads[0]; if (h?.route && h !== RB) { h.route = R.slant; h.rname = 'slant'; } QB.at = [Math.min(PP.at[0], 0.9), PP.at[1]]; QB.hot = true; moves.push({ tt: 0, kind: 'hot', of: 0 }); }
     if (RB.rname === 'check') plan(RB, 'pro', { target: null, check: true }); // (the back checks for the blitz first, then out to his route: GM-12)
     if (PP.fake) plan(RB, 'fake', { fakeTo: [-4, w0 + dir * 2] });
     if (PP.screen) { RB.screenAt = 0.5; for (const x of ol) x.screenOff = T.screenOff; for (const x of [O[2], O[3], O[4]]) if ((x.home[1] - w0) * (RB.outSign || 1) > 0) plan(x, 'stalk', { target: null, route: null }); } // (the receivers on its side block the corner and the safety) // (the screen: the line sets, lets them through, and leaks out in front of the back)
@@ -302,8 +311,8 @@ export function playSnap(ctx) {
   // ---- the pass ----
   // (open: his man behind by what his routes won, and nobody else near; on a broken play only the room round him counts)
   const openOf = (r, drill = false) => { if (r.eng && r.eng.kind === 'route') return false; let near = 9; for (const x of D) if (!x.eng || x.eng.kind === 'route') { const l = dist(x, r); if (l < near) near = l; } const cover = D.find((x) => x.mark === r && x.job === 'man'); return (drill || !cover || cover.trail >= T.openTrail) && near >= T.openNear; };
-  const throwTo = (r, hurry = 0) => {
-    const air = 0.3 + hyp(r.d - QB.d, r.w - QB.w) / (17 + 9 * QB.p.arm), lead = [r.d + r.vd * air, r.w + r.vw * air];
+  const throwTo = (r, hurry = 0, spot = null) => { // (spot: thrown to a place, not led to the man: the heave, GK-9)
+    const air = 0.3 + hyp((spot?.[0] ?? r.d) - QB.d, (spot?.[1] ?? r.w) - QB.w) / (17 + 9 * QB.p.arm) * (spot ? 1.25 : 1), lead = spot ? spot.slice() : [r.d + r.vd * air, r.w + r.vw * air];
     const acc = clamp(T.acc + T.accSkill * (QB.p.acc - 0.7) - hurry * T.hurry - Math.max(0, lead[0] - 12) * T.accFall, 0.1, 0.97);
     thr = { t: Math.round(t * 100) / 100, from: [QB.d, QB.w], to: lead.map((x) => Math.round(x * 10) / 10), air: Math.round(air * 100) / 100, tgt: r.i, on: rng.chance(acc), res: null, by: -1 };
     // off target (GM-14): it comes down away from where he will be (more the deeper it goes: mostly long or short), and he
@@ -416,7 +425,8 @@ export function playSnap(ctx) {
         return;
       }
       case 'climb': // to the second level: the nearest linebacker or safety in front of the ball, not yet blocked (GM-15)
-      case 'stalk': { const ref = car || RB, taken = (x) => O.some((y) => y !== a && y.ctg === x && !y.eng), keep = a.ctg && !a.ctg.eng && t < a.ctgAt && t >= a.ctg.downTo; // (he looks again every few tenths)
+      case 'stalk': { if (P?.screen && !car && t < 1.1) { go(a, a.home[0] + 6, a.home[1]); return; } // (on a screen the receivers first run their men off, upfield, then turn and block)
+        const ref = car || RB, taken = (x) => O.some((y) => y !== a && y.ctg === x && !y.eng), keep = a.ctg && !a.ctg.eng && t < a.ctgAt && t >= a.ctg.downTo; // (he looks again every few tenths)
         const tg = keep ? a.ctg : D.filter((x) => !x.eng && t >= x.downTo && (x.d > a.d - 1 || (car && dist(x, car) < 8)) && !taken(x) && (a.job !== 'stalk' || car !== RB || cbs.includes(x) || sfs.includes(x))).sort((x, y) => dist(x, ref) + dist(a, x) * 0.7 - dist(y, ref) - dist(a, y) * 0.7)[0]; if (!keep) { a.ctg = tg; a.ctgAt = t + 0.3; } if (tg && (a.job === 'climb' || t > 0.6)) block(a, tg, a.job); else go(a, a.d + 1, a.w); return; }
       case 'screen': { const sw = RB.home[1] + (RB.outSign || 1) * 7; if (t < T.screenOff + 0.6) go(a, -0.5, sw + (a.i - 8) * 1.3 * (RB.outSign || 1)); else a.job = 'climb'; return; } // (a wall in front of the back's spot)
       case 'fake': if (t < 0.9) go(a, a.fakeTo[0], a.fakeTo[1]); else { a.job = 'pro'; a.target = null; } return;
@@ -456,6 +466,7 @@ export function playSnap(ctx) {
     const depth = a.depth, set = a.d <= depth + 0.3;
     if (!set) { go(a, depth, a.home[1]); return; }
     a.state = 's'; if (PASSES[play].screen) go(a, depth - 3, a.home[1] - (RB.outSign || 1) * 2, 0.6); else go(a, a.d, a.w); // (set: his feet under him; on a screen, backing away from the back's side to draw the rush on past him)
+    if (P.hail && t >= a.at[0]) { const r = recv.filter((x) => x.pts).sort((x, y) => y.d - x.d)[0], ez = r.pts.at(-1); throwTo(r, 0.15, [Math.min(goal + 8, ez[0]), (ez[1] + MID) / 2]); for (const x of recv) if (x.pts) x.adjust = thr.to.slice(); return; } // (the heave: up for grabs in the end zone, all of them going for it)
     if (PASSES[play].screen && t >= a.at[0] && RB.route) { if (a.eng) release(a.eng); rushOn = null; throwTo(RB, a.eng ? 0.5 : 0); return; } // (the screen: it goes out with them on him, that is the point of it)
     // the rush on him (GM-13): a rusher free and in reach is a matchup; read right he steps up or gets out
     { const r = D.find((x) => !x.eng && t >= x.downTo && t >= x.beatTo && (x.job === 'rush' || x.job === 'free') && dist(x, a) < T.reach + 0.4); if (r) { if (rushOn && live.includes(rushOn)) join(rushOn, r); else { rushOn = engage('sack', r, [a]); return; } } } // (a second man there: in on him together)
@@ -516,13 +527,14 @@ export function playSnap(ctx) {
         go(a, QB.d, QB.w); return; }
       case 'man': { // on his man, trailing him by what the routes have won (GM-14); a run and he comes up to it
         const r = a.mark; if (car) { const [cd, cw] = cut(a, car); go(a, cd, cw); return; }
+        if (r.job === 'pro' && !r.check && t > T.greenDog && !a.gd && (a.gd = true) && rng.chance(P?.screen ? 0.9 : T.greenDogP)) { a.job = 'rush'; moves.push({ tt: t, kind: 'greendog', by: a.i, of: r.i }); return; } // (GM-22 his man stays in to block: he comes after the passer himself, the green dog)
         if (a.trail > 0.2) a.trail -= DT * T.recover * clamp(0.2 + a.ef.spd - r.ef.spd * 0.8, 0.05, 1); // (behind: he closes it by how much quicker he is)
-        const sp = hyp(r.vd, r.vw) || 1; go(a, r.d - (r.vd / sp) * a.trail + 0.4, r.w - (r.vw / sp) * a.trail, 1.08); return; }
+        const sp = hyp(r.vd, r.vw) || 1, over = r.job !== 'route' && r.job !== 'scramble' ? Math.max(r.d + 1.5, a.home[0] - 2) : -99; go(a, Math.max(over, r.d - (r.vd / sp) * a.trail + 0.4), r.w - (r.vw / sp) * a.trail, 1.08); return; } // (a man not running a route, coming at him to block: he stays over the top of him, and is run off with him)
       case 'zone': {
         if (car && (isRun ? t > 0.6 : car !== QB || t > 0.2 && car === QB)) { const [cd, cw] = cut(a, car); go(a, cd, cw); return; }
         // the area: the deepest threat in a deep one (wide: a third or a half of the field), the nearest in an underneath one
         const deepZ = a.zone[0] >= 12, rad = deepZ ? 14 : 7, inZ = (r) => hyp((r.d - a.zone[0]) * (deepZ && r.d > a.zone[0] - 10 ? 0.4 : 1), r.w - a.zone[1]) < rad;
-        const inArea = recv.filter((r) => (r.job === 'route' || r.job === 'scramble') && inZ(r)).sort((x, y) => (deepZ ? y.d - x.d : dist(x, a) - dist(y, a)))[0];
+        const inArea = a.help && a.help.job === 'route' && inZ(a.help) ? a.help : recv.filter((r) => (r.job === 'route' || r.job === 'scramble') && inZ(r)).sort((x, y) => (deepZ ? y.d - x.d : dist(x, a) - dist(y, a)))[0]; // (helping over the top: his man first)
         if (inArea && a.zoneOn !== inArea) { a.zoneOn = inArea; a.trail = Math.max(0.6, dist(a, inArea) * 0.4); }
         if (a.zoneOn && !inZ(a.zoneOn) && hyp(a.zoneOn.d - a.zone[0], a.zoneOn.w - a.zone[1]) > rad + 3) a.zoneOn = null;
         // a deep area keeps everything in front of him (over the top of the deepest in it); an underneath one sits under his man
@@ -591,7 +603,15 @@ export function playSnap(ctx) {
   // a defender at him plays the ball (the defender the aggressor); one a few yards off must first win the ground to him
   // (a shoot, its ground against the gap) to get a hand in; nobody there, his hands decide.
   function arrive(f) {
-    const r = f.r;
+    let r = f.r;
+    // GK-9 the heave comes down among them all: the receiver nearest it goes up for it against whoever is round him;
+    // none of them near it, it falls to the grass or into a defender's hands
+    if (P.hail && !f.tip && r) { r = recv.filter((x) => x.pts).sort((x, y) => hyp(x.d - f.to[0], x.w - f.to[1]) - hyp(y.d - f.to[0], y.w - f.to[1]))[0]; f.r = r; thr.tgt = r.i; thr.on = true; for (const x of recv) x.adjust = null;
+      if (hyp(r.d - f.to[0], r.w - f.to[1]) > T.adjustReach) { const x = D.filter((y) => !y.eng && hyp(y.d - f.to[0], y.w - f.to[1]) < 1.5)[0]; if (x && rng.chance(T.tipPick)) { thr.res = 'int'; thr.by = x.i; poss = 1; becomeCarrier(x); moves.push({ tt: t, kind: 'int', by: x.i, of: r.i }); return; } thr.res = 'inc'; endPlay('inc'); return; }
+      r.d = f.to[0]; r.w = f.to[1];
+      // (a crowd under it: every hand up but the nearest defender's has its own go at batting it down)
+      const crowd = D.filter((y) => !y.eng && hyp(y.d - f.to[0], y.w - f.to[1]) < T.closeReach).sort((x, y) => dist(x, r) - dist(y, r)).slice(1);
+      for (const x of crowd) if (rng.chance(T.hailBat)) { thr.res = 'pbu'; thr.by = x.i; moves.push({ tt: t, kind: 'pbu', by: x.i, of: r.i }); endPlay('inc'); return; } }
     if (f.tip) { if (rng.chance(T.tipPick)) { const x = f.tip; if (x.eng) release(x.eng); thr.res = 'int'; poss = 1; becomeCarrier(x); moves.push({ tt: t, kind: 'int', by: x.i, of: QB.i }); } else endPlay('inc'); return; } // (tipped: it pops up, and comes down to whoever is under it, or the grass)
     if (!r) { thr.res = 'away'; endPlay('inc'); return; }
     const far = hyp(r.d - f.to[0], r.w - f.to[1]);
