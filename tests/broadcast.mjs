@@ -133,5 +133,12 @@ function cutsAway(label, bc, ch, bankOf) {
     for (const q of sc.notes) if (!firstX.has(q.text)) firstX.set(q.text, q.x); }
   ok(outside === 0 && [...firstX.values()].every((x) => x >= 90 - SPEED * 0.05 - 1), `A-4 each call comes on at the lane's right-hand end and nothing is drawn outside it (${outside} pixels out; first seen at ${[...firstX.values()].join(', ')})`); }
 
+// A-6 the desk not one framing: across a show's segments the two-shot, the single on whoever talks (drawn at that size:
+// more of the picture is the anchor) and over the shoulder to the screen
+{ const P = await import('../js/ui/channels/packing.js'), { screen } = await import('../js/ui/pix.js'), seen = new Set();
+  for (let n = 0; n < 40; n++) seen.add(P.deskFrame(0, n * 9.5));
+  const ink = (f) => { const sc = screen(160, 120); P.studioSet(sc, 1, 101, ['hog', 'fox'], ['FINAL', '3-7'], null, { frame: f }); return sc.px.filter((v) => v === 0 || v === 1).length; };
+  ok(seen.size === 3 && ink('single') !== ink('two'), `A-6 the desk's framings vary by segment (${[...seen].join(', ')}), the single drawn closer`); }
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log('ok, broadcast: cameras that hold, stoppages cut away');

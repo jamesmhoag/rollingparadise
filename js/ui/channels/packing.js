@@ -1351,16 +1351,29 @@ function studio(scr, s, sec, cast, line, shot = null) {
 // desk, and the anchors. On the big screen: a picture of the game being talked about when the show has one (shot:
 // (screen, sec) → draws a full picture, shown there small, a frame off the game's own broadcast), else the show's
 // words (two lines at most). Also the Paradise Sports post-game desk (ui/channels/highlights.js).
+// A-6 the desk's framings, a segment each (by when it began, so each segment holds one): the two-shot; a single on
+// whoever is talking, the camera in on them, the anchor drawn at that size (not the picture blown up), cut from one to
+// the other as the talk passes; and over the shoulder of one, onto the big screen and what is on it
+export const DESK_FRAMES = ['two', 'single', 'two', 'screen', 'single'];
+export function deskFrame(s, sec) { return DESK_FRAMES[Math.floor(hash(Math.round((sec - s) * 4) * 7 + 3) * DESK_FRAMES.length) % DESK_FRAMES.length]; }
 export function studioSet(scr, s, sec, cast, lines, shot = null, o = {}) {
   scr.fill(K);
   studioWall(scr, sec, o);
+  const fr = o.frame ?? deskFrame(s, sec);
+  if (fr === 'screen') { // (over the shoulder: the screen big, the nearer anchor's back and shoulder dark in the corner)
+    bigScreen(scr, sec, lines, shot, { x: 30, y: 8, w: 116, h: 66 });
+    scr.rect(0, 78, SW, SH - 78, M); scr.rect(0, 78, SW, 1, W); scr.tone(0, 96, SW, SH - 96, 1);
+    scr.ellipse(26, 84, 13, 14, K); scr.ellipse(26, 120, 40, 22, K); scr.rect(13, 96, 27, 10, K); scr.rect(18, 79, 6, 3, S); // (his head and shoulders from behind, the studio light on his hair)
+    return;
+  }
   bigScreen(scr, sec, lines, shot);
+  if (fr === 'single') { const talker = Math.floor(s / 3.2) % 2; anchors(scr, s, sec, cast, t('tv.bug').toUpperCase(), 86, { k: 1.7, fx: talker ? 116 : 44, ox: talker ? 102 : 58 }); return; }
   anchors(scr, s, sec, cast, t('tv.bug').toUpperCase());
 }
 // the big screen: 72 × 40 between the anchors (twice the old one), framed, its glow on the wall and the floor under it
 const BIG_SCREEN = { x: 44, y: 5, w: 72, h: 42 };
-export function bigScreen(scr, sec, lines = [], shot = null) {
-  const { x, y, w, h } = BIG_SCREEN;
+export function bigScreen(scr, sec, lines = [], shot = null, at = BIG_SCREEN) {
+  const { x, y, w, h } = at;
   scr.rect(x - 2, y - 2, w + 4, h + 4, K); scr.rect(x - 1, y - 1, w + 2, h + 2, S); scr.rect(x, y, w, h, M);
   if (shot && inset(scr, shot, sec, x, y, w, h)) { scr.rect(x, y, w, 1, H); }
   else { scr.rect(x, y, w, h, E); scr.rect(x, y, w, 1, H); scr.rect(x, y + h - 6, w, 6, M); lines.slice(0, 2).forEach((l, i) => centred(scr, fitWords(String(l).toUpperCase(), 16), y + 12 + i * 9, W)); }
@@ -1411,8 +1424,10 @@ export function screenFace(scr, x, y, w, hgt, p, sec) {
 export function bottomLine(scr, text) { scr.rect(0, 105, SW, 15, K); scr.rect(0, 105, SW, 1, E); scr.rect(0, 106, SW, 1, S); centred(scr, String(text).toUpperCase().slice(0, 39), 109, W); }
 // The two announcers at the desk, three-quarters on to the camera and turned to each other (whoever is talking talks
 // with a hand), the desk over their laps with its name on the front. Also FastCar's Paradise Sports desk.
-export function anchors(scr, s, sec, cast, label, labelY = 86) {
-  const talker = Math.floor(s / 3.2) % 2;
+// view: { k (how much bigger), fx (the x on the desk the camera is in on: the anchor), ox (where that comes
+// on the picture) }: the desk seen closer, everything drawn at that size, the head where a single has it (A-6)
+export function anchors(scr, s, sec, cast, label, labelY = 86, view = null) {
+  const talker = Math.floor(s / 3.2) % 2, k = view?.k ?? 1, TX = (x) => (view ? Math.round(view.ox + (x - view.fx) * k) : x), TY = (y) => (view ? Math.round(42 + (y - 43) * k) : y), r = (n) => Math.max(1, Math.round(n * k));
   for (const i of [0, 1]) {
     const dir = i ? -1 : 1, j = place(F.talk, i ? 116 : 44, 100, dir, 3), on = talker === i;
     // turned to the camera, the tie forward: the near arm from the outer shoulder, its elbow at the side and the forearm
@@ -1437,17 +1452,20 @@ export function anchors(scr, s, sec, cast, label, labelY = 86) {
       else if (g === 2) lean(2); // (leaning in on the desk)
     }
     shift(j, [HEAD], 0, on ? Math.round(wave(sec, 7, i)) : g === 0 && wave(sec, 2.4, i) > 0.3 ? 1 : 0); // (talking, or nodding along)
-    const fj = snap(j);
-    const [nx, ny] = fj[NECK], collar = (c) => { scr.rect(nx - 4, ny + 1, 9, 4, c); }; // (drawn under the head: the head sits in the collar)
-    figure(scr, fj, ANNC, 3, [], true, { kind: 'three', dir, open: true }); collar(W); scr.rect(nx - 4, ny + 4, 9, 1, H); scr.rect(nx - 1, ny + 3, 3, 9, E); scr.rect(nx + 1, ny + 3, 1, 9, S); scr.line(nx - 5, ny + 2, nx - 2, ny + 11, S, 1); scr.line(nx + 5, ny + 2, nx + 2, ny + 11, S, 1); // (the collar, the tie, the jacket's lapels) // (no head of the body's own: the animal's goes on below)
-    const hp = headFor(cast[i], fj, dir, 'talk', sec, 2), [hx, hy] = fj[HEAD];
+    const fj = snap(view ? j.map(([x, y]) => [TX(x), TY(y)]) : j);
+    if (view && (fj[NECK][0] < -40 || fj[NECK][0] > SW + 40)) continue; // (the other one, out of this picture)
+    const [nx, ny] = fj[NECK], collar = (c) => { scr.rect(nx - r(4), ny + 1, r(9), r(4), c); }; // (drawn under the head: the head sits in the collar)
+    figure(scr, fj, ANNC, r(3), [], true, { kind: 'three', dir, open: true }); collar(W); scr.rect(nx - r(4), ny + r(4), r(9), 1, H); scr.rect(nx - r(1), ny + r(3), r(3), r(9), E); scr.rect(nx + r(1), ny + r(3), r(1), r(9), S); scr.line(nx - r(5), ny + 2, nx - r(2), ny + r(11), S, 1); scr.line(nx + r(5), ny + 2, nx + r(2), ny + r(11), S, 1); // (the collar, the tie, the jacket's lapels) // (no head of the body's own: the animal's goes on below)
+    const hp = headFor(cast[i], fj, dir, 'talk', sec, view ? Math.round(2 * k) : 2), [hx, hy] = fj[HEAD];
     for (const [dx, dy, c] of hp) if (c !== K) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) scr.set(hx + dx + ox, hy + dy + oy, K);
     const has = new Set(hp.map(([dx, dy]) => `${dx},${dy}`));
     for (const [dx, dy, c] of hp) scr.set(hx + dx, hy + dy, c !== K && !has.has(`${dx},${dy + 1}`) ? shadeOf(c) : c); // (lit from above: the underside of the head a tone down)
   }
   // the desk: its top catching the studio lights, its front falling into shadow toward the floor, the name set into it
-  scr.rect(14, 76, 132, 32, M); scr.rect(14, 76, 132, 2, W); scr.rect(14, 78, 132, 1, H); scr.rect(14, 79, 132, 1, E);
-  scr.tone(14, 96, 132, 12, 1); scr.tone(14, 92, 132, 4, 1, (x, y) => (x + y) % 2 === 0); scr.rect(14, 80, 2, 28, S); scr.rect(144, 80, 2, 28, S);
+  { const R = (x, y, w, h, c) => scr.rect(TX(x), TY(y), Math.max(1, TX(x + w) - TX(x)), Math.max(1, TY(y + h) - TY(y)), c), T = (x, y, w, h, n, pat) => scr.tone(TX(x), TY(y), TX(x + w) - TX(x), TY(y + h) - TY(y), n, pat);
+    R(14, 76, 132, 32, M); R(14, 76, 132, 2, W); R(14, 78, 132, 1, H); R(14, 79, 132, 1, E);
+    T(14, 96, 132, 12, 1); T(14, 92, 132, 4, 1, (x, y) => (x + y) % 2 === 0); R(14, 80, 2, 28, S); R(144, 80, 2, 28, S);
+    if (view) return; } // (close in, the desk's front fills the foot of the picture: no logo cut in half)
   // (BR-1 the station's logo set into the desk front, lit)
   void label; const L = lockupSize('mid'); logo(scr, Math.round((SW - L.w) / 2), labelY - 8, 'mid');
 }
