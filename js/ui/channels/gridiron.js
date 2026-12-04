@@ -14,7 +14,7 @@ import * as GI from '../../sport/gridiron.js';
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
-import { shotNote } from '../intents.js';
+import { shotNote, seen } from '../intents.js';
 import { commercial, hash, bottomLine, centred } from './packing.js';
 import { sides, card, callTimes, preCard, callLine, callStrip, deskNames, F, verbPose, gaitPose } from './globall.js';
 import { teamStudio, washOut, scoreBoxes, lerp, callText, studioMatch, deskOver, studioDesk, pose } from './teamgame.js';
@@ -473,7 +473,26 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
 export const STOP_BANK = { timeout: ['coach', 'huddle', 'crowd', 'other', 'theirs'], warn: ['coach', 'theirs', 'crowd', 'other', 'huddle'] };
 // (it follows the ball all the way to the pylon and into the end zone's back corners, and opens out a little there so the
 // sideline and the end line both stay in it)
-const mainCam = (bx, bz = 0) => { const x = clamp(bx, -57, 57), deep = clamp((Math.abs(x) - 40) / 17, 0, 1); return camera([x * 0.94, 12.5 + deep * 2.5, MID + 15 + deep * 3], [x, 0, clamp(bz * 1.35, -32, 22) - 1], 0.6 + deep * 0.08); };
+// (re: the same camera aimed dz yards further across, for the composition round the graphics, A-13)
+const mainCam = (bx, bz = 0, dz = 0) => { const x = clamp(bx, -57, 57), deep = clamp((Math.abs(x) - 40) / 17, 0, 1); const c = camera([x * 0.94, 12.5 + deep * 2.5, MID + 15 + deep * 3], [x, 0, clamp(bz * 1.35, -32, 22) - 4 + dz], 0.6 + deep * 0.08); c.re = (d) => mainCam(bx, bz, dz + d); return c; };
+// A-13 the main camera frames the play clear of the graphics: everyone on the field (not the benches, nor the band) with
+// their head under the bug's foot and their feet over the call's strip. Anyone under the bug and it aims further
+// across, so the picture comes down; anyone under the strip and it aims nearer; as little as it takes (found by halves),
+// so it moves with them and never jumps. A play that fills the picture top to bottom keeps the top clear.
+const TOP_CLEAR = 20, BOT_CLEAR = 106;
+function composed(c, A) {
+  if (!c.re) return c;
+  const span = (cam) => { let lo = Infinity, hi = -Infinity; for (const a of A) { if (!(a.team >= 0) || Math.abs(a.at[1]) > MID + 0.5 || Math.abs(a.at[0]) > ENDL || (cam.only && !cam.only(a))) continue; // (only: who the shot is of)
+    // (a figure is drawn standing up the picture from its feet, as tall as it is at that distance, whatever the camera's angle)
+    const f = onScreen(cam, [a.at[0], 0, a.at[1]]); if (!f || f[0] < 0 || f[0] >= cam.w) continue; const h = f[1] - (cam.F * 2.05 * (a.size || 1)) / f[2]; if (h >= -3) lo = Math.min(lo, h); if (f[1] <= cam.h + 3) hi = Math.max(hi, f[1]); } return [lo, hi]; }; // (one cut by the picture's own edge, past it, is not under a graphic)
+  const [lo, hi0] = span(c), hi = c.topOnly ? -Infinity : hi0; if (lo >= TOP_CLEAR && hi <= BOT_CLEAR) return c; // (topOnly: a close camera, the feet out of the picture as framed)
+  let bad = lo < TOP_CLEAR ? (d) => span(c.re(d))[0] < TOP_CLEAR : (d) => span(c.re(d))[1] > BOT_CLEAR, sg = lo < TOP_CLEAR ? -1 : 1;
+  if (c.topOnly && sg > 0) return c;
+  if (c.both) { bad = (d) => { const [l, h2] = span(c.re(d)); return l < TOP_CLEAR || h2 > BOT_CLEAR; }; sg = -1; } // (both: re opens the shot out, every way at once)
+  let a = 0, b = sg * (c.reach ?? 9); if (bad(b)) return c.re(b);
+  for (let n = 0; n < 7; n++) { const m = (a + b) / 2; if (bad(m)) a = m; else b = m; }
+  return c.re(b);
+}
 // behind the end zone the play is going toward, up high, looking up the field at the ball
 // (GB-4: further back and higher than the end line, sliding across with the ball as far as the pylons, wide enough to
 // keep the back corner and the sideline in the picture: the catch at the back of the end zone, a dive for the pylon)
@@ -489,6 +508,7 @@ const close = (at, look, fov = 0.8) => camera(at, look, fov);
 // (what they face), look (else the kit), gear, v, up, size }]; ball: [x, z, height] or null
 // net: the kicking net raised at one end ({ sg: which end, hit: where a kick went into it, and when: kickNet })
 function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = null) {
+  c = composed(c, A);
   // (GA-5 eyes on the ball: every head turned to it on the neck, the body going where it goes)
   const eyes = ball ? [ball[0], ball[1]] : null;
   ground(scr, c, fieldTone(sd), standsTone(sd, sec, b.hype ?? 0.3, b.cheer ?? -1));
@@ -504,7 +524,8 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
     const tall = (c.F * 2.05 * (a.size || 1)) / s[2];
     if (tall < FAR_PX) { const lk = a.look || g.look; list.add(s[2], () => figure(scr, s, tall, lk, a.key)); continue; } // (too far to be a body: a figure)
     const head = a.head || (ball ? [ball[0], ball[1]] : [0, 0]), heading = [head[0] - a.at[0], head[1] - a.at[1]];
-    if ((a.team >= 0 || a.subject != null) && scr.note('actor', s[0], s[1] - Math.max(6, (c.F * 2.05 * (a.size || 1)) / s[2] * 0.6), { side: a.team >= 0 ? a.team : a.subject, id: a.i, animal: g.animal })) continue; // (left out for the camera check, tools/cams.mjs)
+    { const hh = (c.F * 2.05 * (a.size || 1)) / s[2]; if ((a.team >= 0 || a.subject != null) && hh > 40) seen(scr, 'part', s[0], s[1] - hh * 0.9, { side: a.team >= 0 ? a.team : a.subject }); } // (a close-up's head: what a graphic must keep off, A-13)
+    if ((a.team >= 0 || a.subject != null) && scr.note('actor', s[0], s[1] - Math.max(6, (c.F * 2.05 * (a.size || 1)) / s[2] * 0.6), { side: a.team >= 0 ? a.team : a.subject, id: a.i, animal: g.animal, bench: !!c.re && Math.abs(a.at[1]) > MID + 2, h: (c.F * 2.05 * (a.size || 1)) / s[2] })) continue; // (left out for the camera check, tools/cams.mjs; bench: on the sideline, not in play: A-13)
     const hd = Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], ps = blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0));
     list.add(s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, build: BUILD, up: a.up || 0, headGear: g.gear, lookAt: eyes }));
     // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
@@ -761,7 +782,10 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       // (A-6 the huddle a different way each time: low from behind the backs, from above looking down into it, or low
       // from its other side; easing round it)
       const way = Math.floor(hash(Math.round(b.t * 10) + tm * 13 + 5) * 3), sw = (k - 0.5) * 1.6;
-      const cam = way === 0 ? close([hx - sgn * 5, 2.4, hz + 4.5 + sw], [hx, 0.8, hz], 0.75) : way === 1 ? close([hx - sgn * 1.2, 7.5, hz + 2.2 + sw * 0.5], [hx, 0, hz], 0.8) : close([hx - sgn * 5, 2.4, hz - 4.5 - sw], [hx, 0.8, hz], 0.7);
+      // (A-13 composed clear of the bug and the call's strip: re lifts where the low ones look, so the far side's heads
+      // come down out from under the bug; the one from above it takes up higher, the ring smaller in the picture)
+      const hud = (d) => { const c = way === 0 ? close([hx - sgn * 5, 2.4, hz + 4.5 + sw], [hx, 0.8 - d * 0.25, hz], 0.75) : way === 1 ? close([hx - sgn * 1.2, 7.5 - d * 0.6, hz + 2.2 + sw * 0.5], [hx, 0, hz], 0.8) : close([hx - sgn * 5, 2.4, hz - 4.5 - sw], [hx, 0.8 - d * 0.25, hz], 0.7); c.re = (d2) => hud(d + d2); c.only = (a) => a.team === tm; c.reach = 16; if (way === 1) c.both = true; else c.topOnly = true; return c; };
+      const cam = hud(0);
       paint(scr, cam, sd, b, sec, A, null); return;
     }
     if (b.cam === 'crowd') { // the home stand on its feet (GB-14)

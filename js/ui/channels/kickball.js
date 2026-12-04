@@ -21,10 +21,10 @@ import { reach, byHeight } from '../fit.js';
 import { tire } from '../variety.js';
 import { fanShot } from './highlights.js';
 import { shotNote } from '../intents.js';
-import { F as GF, sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, ball as bigBall, card, spray, burst, rundown, callTimes, callStrip, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
+import { F as GF, sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, setLight, lightOf, HOUSE } from '../fieldcam.js';
-import { fitWords } from '../fitwords.js';
+import { fitWords, wrapLine } from '../fitwords.js';
 import { RNG, clamp } from '../../util.js';
 import { t } from '../../text.js';
 import { lerp, mid, pose, washOut, scoreLine, teamStudio, studioMatch } from './teamgame.js';
@@ -728,11 +728,13 @@ const CLOSE = { catch: catchCam, fence: fenceCam, base: baseCam, home: homeCam, 
 function closeUp(scr, b, k, sec, sd, cast) { return CLOSE[b.cam](scr, b, k, sec, sd, cast); }
 
 // ---------- the bar, the cards, the desk ----------
-// The score box, bottom left: three rows of one width, stacked. The two sides and their runs (the side kicking
+// The score box, top left (A-13: in the main and roll cameras the bottom corners are where the plate, the on-deck
+// circle and the coaches' boxes are; the top corners are stands and sky, nothing in play is ever there): three rows of
+// one width, stacked. The two sides and their runs (the side kicking
 // brighter); the inning (an arrow up for the top, down for the bottom) and the count (balls–strikes); the outs and a
 // diamond with the occupied bases lit; along the bottom edge, the roller's arm. Not over a card (the two sides, a
 // kicking order, the result).
-const BOX_H = 32, BOX_X = SAFE_X - 1, BOX_Y = SH - SAFE_Y - BOX_H + 2; // (inside the safe area, BC-23)
+const BOX_H = 32, BOX_X = SAFE_X - 1, BOX_Y = SAFE_Y - 1; // (inside the safe area, BC-23)
 function scoreBox(scr, b, sd) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const BOX_W = Math.max(...b.score) > 9 ? 51 : 45, half = (BOX_W + 1) / 2, x0 = BOX_X, y0 = BOX_Y, x1 = x0 + BOX_W, // (wider once a side is in double figures)
@@ -752,15 +754,19 @@ function scoreBox(scr, b, sd) {
   scr.rect(x0 + 1, y0 + BOX_H - 3, BOX_W - 2, 2, S); scr.rect(x0 + 1, y0 + BOX_H - 3, Math.round((BOX_W - 2) * clamp(b.arm, 0, 1)), 2, b.arm < 0.35 ? H : W); // (the arm)
 }
 const centredIn = (scr, s, x, w, y, c) => scr.text(s, x + Math.round((w - textWidth(s)) / 2), y, c);
-// Over the picture: the score box, the call along the top for a few seconds after it is made, Live or Replay above the
-// box.
+// Over the picture: the score box, the call along the top beside it for a few seconds after it is made (two lines at a
+// word when it is long), Live or Replay under the box.
 function bar(scr, f, sd, sec, replay, callT) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const b = f.b, boxed = b.scene !== 'card'; if (boxed) scoreBox(scr, b, sd);
-  const line = callLine(callText(b.call, sd), sec, callT, b);
-  if (line) callStrip(scr, line, SAFE_Y, 'top');
+  const text = callLine(callText(b.call, sd), sec, callT, b).replace(/\n/g, ' ');
+  if (text) { // (the call: a band of its own along the top, right of the box)
+    const x0 = boxed ? BOX_X + 52 : 0, x1 = SW, max = Math.floor((x1 - x0 - SAFE_X - 3) / 4), lines = wrapLine(text, max).split('\n');
+    scr.rect(x0, 0, x1 - x0, SAFE_Y + 6 + (lines.length - 1) * 7, K); scr.rect(x0, SAFE_Y + 6 + (lines.length - 1) * 7, x1 - x0, 1, S);
+    lines.forEach((l, i) => scr.text(l, Math.round((x0 + x1 - SAFE_X + 2 - textWidth(l)) / 2), SAFE_Y + i * 7, W));
+  }
   const tag = (replay || b.replay ? t('tv.replay') : t('tv.live')).toUpperCase(), rp = replay || b.replay;
-  const ty = boxed ? BOX_Y - 9 : SH - SAFE_Y - 7; scr.rect(BOX_X, ty, textWidth(tag) + (rp ? 6 : 11), 9, K); scr.text(tag, BOX_X + (rp ? 3 : 8), ty + 2, W);
+  const ty = boxed ? BOX_Y + BOX_H + 1 : SH - SAFE_Y - 7; scr.rect(BOX_X, ty, textWidth(tag) + (rp ? 6 : 11), 9, K); scr.text(tag, BOX_X + (rp ? 3 : 8), ty + 2, W);
   if (!rp && wave(sec, 4, 0) > -0.5) scr.disc(BOX_X + 4, ty + 4, 1, W);
 }
 // the announcers at their desk, the field behind them bright and washed out, the players still to be made out

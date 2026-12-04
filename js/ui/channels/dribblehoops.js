@@ -20,10 +20,12 @@ import { hoopsCards } from '../../sport/stats.js';
 import { sides, card, callTimes, preCard, callLine, deskNames } from './globall.js';
 import { portrait } from '../portrait.js';
 import { fanShot } from './highlights.js';
-import { shotNote } from '../intents.js';
+import { shotNote, seen } from '../intents.js';
 import { studioDesk, teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid, callText, studioMatch, deskOver } from './teamgame.js';
 import { camera, onScreen, poly, line3 } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, LIGHT, setLight } from '../fieldcam.js';
+import { HEIGHT } from '../athlete.js';
+import { composeAround } from '../compose.js';
 import { followTrack, liveliness } from '../follow.js';
 import { inFrame } from '../targets.js';
 import { stopPlan, shotIn } from '../cutaway.js';
@@ -92,6 +94,7 @@ function arena(sd, sec, mood) {
 // moments it is drawn bold, so a basket is seen from up in the stand
 function basket(scr, c, list, s, clock, swish, sec, kick = null) {
   const bx = s * (CX - 4), rx = s * HOOP_X, d = onScreen(c, [rx, 10, 0]), g = onScreen(c, [rx, 0, 0]); if (!d) return;
+  seen(scr, 'goal', d[0], d[1]); // (the rim: what a graphic must keep off, A-13)
   const depth = g ? g[2] : d[2], fine = c.F / d[2] > 2.4, N = fine ? 12 : 8, RINGS = fine ? 4 : 2, live = swish >= 0, ku = kick ? clamp(kick.u, 0, 1) : 1, dunk = kick?.dunk;
   // (BP-6 a miss off the iron: kick.rattle: the rim rings and the net is jostled, less than a make's kick, never bold)
   const rat = kick?.rattle, amp = kick ? (rat ? 0.28 : dunk ? 0.8 : kick.clean ? 1.05 : 0.75) : 0, L = kick ? amp * (Math.sin(Math.PI * Math.min(1, ku * 2.4)) * (1 - ku) ** 1.2 + 0.35 * Math.sin(ku * 19) * (1 - ku) ** 2) : 0, bold = kick && !rat && ku < 0.34;
@@ -510,7 +513,9 @@ function shine(scr, c, A, sec) {
 }
 // where a hooper stands, in the world and on the picture
 const placedOn = (c, a) => { const x = wx(a.p[0]), z = wz(a.p[1]); return { x, z, on: onScreen(c, [x, 0, z]), B: a.kt.B }; };
+// (A-13 the picture composed clear of the bar and the call's strip over it: everyone on the court, js/ui/compose.js)
 function paint(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
+  c = composeAround(c, sc.A.filter((a) => a.kt.side != null).map((a) => { const { x, z } = placedOn(c, a); return { foot: [x, a.up || 0, z], tall: a.kt.B.unit * HEIGHT }; }), { top: 2, bot: BAR_Y - 11 });
   const was = { ...LIGHT }; setLight({ banks: BANKS }); try { paintLit(scr, c, sc, b, sec, sd, clocks, end, near, kick); } finally { setLight(was); }
 }
 function paintLit(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
@@ -525,7 +530,9 @@ function paintLit(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null)
   shine(scr, c, sc.A, sec);
   for (const a of sc.A) { // (everyone is a hooper: their own body in a move of basketball's)
     const { x, z, on, B } = placedOn(c, a); if (!on || on[2] < 6) continue; // (nobody right up against a lens)
-    if (a.kt.side != null && scr.note('actor', on[0], on[1] - 8, { side: a.kt.side, id: a.kt.id, animal: a.kt.animal })) continue;
+    // (h: how tall they stand in the picture; a close-up's head noted too, what a graphic must keep off: A-13)
+    const hh = (c.F * B.unit * HEIGHT) / on[2]; if (a.kt.side != null && hh > 40) seen(scr, 'part', on[0], on[1] - hh * 0.92, { side: a.kt.side });
+    if (a.kt.side != null && scr.note('actor', on[0], on[1] - 8, { side: a.kt.side, id: a.kt.id, animal: a.kt.animal, h: hh })) continue;
     list.add(on[2], () => { const sk = skOf(a); stood(scr, c, x, z, [a.h[0], -a.h[1]], B.unit, null, a.kt.look, { animal: a.kt.animal, pat: a.kt.pat, accent: a.kt.accent, build: B, up: a.up, sk, headSize: B.headSize, headTurn: sk.look * (B.left ? -1 : 1), nod: sk.nod }); });
   }
   const sp = spinOf(c, sc.spin, sec);

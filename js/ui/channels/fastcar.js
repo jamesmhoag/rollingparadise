@@ -7,11 +7,13 @@ import { stinger, stingerAt } from '../station.js';
 import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, figure, place, snap, HB, EB, FB, KB, FF, KF, HF, SAFE_X, SAFE_Y } from '../pix.js';
 import { camera, poly, line3, onScreen, painter, outline, checker, dots, toView, project, text3, SUN, faceTone, shadowFill } from '../pix3d.js';
 import * as TR from '../../sport/track.js';
-import { carsAt, orderAt, movesAt, frame, shotAt, callAt, gapAt, lapOf, standings, CLEAR_SECS } from '../../sport/fastcar-broadcast.js';
+import { carsAt, orderAt, movesAt, frame, shotAt, gapAt, lapOf, standings, CLEAR_SECS } from '../../sport/fastcar-broadcast.js';
 import { OUT, PITTING, beatSecs } from '../../sport/fastcar.js';
 import { DRIVERS } from '../../content/drivers.js';
 import { commercial, anchors, centred, bottomLine } from './packing.js';
 import { wrapLine } from '../fitwords.js';
+import { crawlPlan, crawl } from '../crawl.js';
+import { composeAround } from '../compose.js';
 import { ANIMALS } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { steps, awayJob } from './soon.js';
@@ -991,6 +993,15 @@ export function lockedCam(id) {
   }
   LOCKED.set(id, c); return c;
 }
+// F1 a section camera in the race keeps its place by the track but turns and zooms with the car it is on: a long lens
+// holding the car at a size that reads (about a sixth of the picture across), never wider than its own framing of the
+// whole stretch. (Framed on the whole stretch, a car on it was a few pixels long most of the time.)
+const TRACK_HALF = 3.2;
+function trackedCam(id, look) {
+  const cam = TR.CAMERAS.find((x) => x.id === id) || TR.CAMERAS[0]; if (cam.pan) return staticCam(id, look);
+  const [cp, lat] = TR.camSpot(cam), at = wp(cp, lat, cam.y), lk = lockedCam(id), fov0 = 2 * Math.atan(SW / 2 / lk.F), d = Math.hypot(look[0] - at[0], look[1] - at[1], look[2] - at[2]);
+  return camera(at, look, Math.max(0.08, Math.min(fov0, 2 * Math.atan(TRACK_HALF / Math.max(1, d)))));
+}
 function staticCam(id, look) {
   const cam = TR.CAMERAS.find((x) => x.id === id) || TR.CAMERAS[0]; if (!cam.pan) return lockedCam(id);
   if (cam.id === 'gantry') return gantryCam(look);
@@ -1012,6 +1023,9 @@ function gantryCam(look) {
   return camera(at, lk, Math.max(0.16, Math.min(1.35, 2 * Math.atan(2.1 / Math.max(1, dist)))));
 }
 // a chase camera behind a car (following the track round, a little above), or alongside it, panning with it
+// F4 onboard: on the car's roof, a little ahead of its middle, looking up the road (the car itself left out of the
+// picture: the lens is on it); the horizon tips with the car through a banked corner
+export function onboardCam(p, lane, back = false) { const lat = TR.laneLat(lane), s = back ? -1 : 1, c = camera(wp(p + 0.2 * s, lat, 0.3), wp(p + 3 * s, lat, 0.16), 0.95); c.onboard = true; return c; }
 function chaseCam(p, lane) { const lat = TR.laneLat(lane); return camera(wp(p - 2.4, lat * 0.6, 0.75), wp(p + 1.4, lat, 0.1), 1.05); }
 // (alongside: on the car's side of the road on a straight, always on the outside of a corner, so it never stands past
 // the corner's middle)
@@ -1135,7 +1149,7 @@ function scene(scr, c, cars, sec, { hype = 0.3, flag = null, wrecks = null, mark
     if (car.st === OUT) { const info = wrecks?.get(car.i); if (info) drawWreck(pp, scr, c, car, info, sec); continue; } // (a wreck, until it is towed away)
     const { pos, h } = placeCar(car);
     const v = toView(c, pos); if (v[2] < 0.15 || v[2] > FAR || Math.abs(v[0]) > v[2] * 1.4 + 1.5) continue;
-    { const sp = onScreen(c, pos); if (sp && scr.note('actor', Math.round(sp[0]), Math.round(sp[1]), { side: car.i })) continue; } // (HL-12; left out for the camera check)
+    { const sp = onScreen(c, pos), px = (c.F * 1.0) / v[2]; if (sp && scr.note('actor', Math.round(sp[0]), Math.round(sp[1]), { side: car.i, h: px, bench: px < 4 })) continue; } // (HL-12; left out for the camera check. bench: a car a speck far off, not what a graphic must keep off, A-13)
     pp.add(v[2], () => drawCar(scr, c, car.dr ?? car.i, pos, h, MARK, { pitch: car.pitch || 0, lean: car.lean || 0 }));
     // its crew, at its box while it is coming in, stopped or pulling away: at work round it only while it is stood still
     if (car.st === PITTING && Math.abs(TR.wrap(car.p) - TR.pitBox(car.i)) < 1.6) {
@@ -1338,19 +1352,22 @@ const pad2 = (n) => String(n).padStart(2, ' ');
 const secs = (x) => `${x.toFixed(1)}S`;
 const lapTime = (x) => x.toFixed(3);
 // The status bar: two lines along the bottom. In the race and qualifying it is short (BAR_W), beside the running order
-// and the map, which come down to the bottom right corner, so the overlay covers as little of the picture as it can: a
-// line too long for it runs across as a ticker.
+// and the map, which come down to the bottom right corner, so the overlay covers as little of the picture as it can. In
+// the race the play-by-play crawls along its top line, the ticker (js/ui/crawl.js: each call on whole from the right,
+// queued behind the one before).
 const BAR_W = 93, BAR_Y = SH - SAFE_Y - 12; // (the running order beside it wide enough for every name in full, and a move's arrow)
 // The play-by-play line (the ticker) on top, the lap, the leader and the gap under it.
 function bar(scr, left, mid, right, line, lineCol = W, blink = false, sec = 0, w = SW) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
-  // (its words inside the safe area, BC-23: the bar runs on to the edges, what is written on it keeps clear of them. A
-  // call too long for one line goes onto two, whole words, the bar standing a line taller for it: never cut, never run
-  // off under the running order, A-4)
-  const R = w === SW ? SW - SAFE_X : w - 2, max = Math.floor((R - SAFE_X + 1) / 4), lines = line ? wrapLine(String(line), max).split('\n') : [], up = Math.max(0, lines.length - 1) * 6;
+  // (its words inside the safe area, BC-23: the bar runs on to the edges, what is written on it keeps clear of them. The
+  // ticker ({ plan, at }: the race's calls) crawls in its own lane, the bar's top line inside the safe area. A title
+  // too long for one line goes onto two, whole words, the bar standing a line taller for it, A-4)
+  const R = w === SW ? SW - SAFE_X : w - 2, max = Math.floor((R - SAFE_X + 1) / 4), tick = line && typeof line === 'object' && line.plan;
+  const lines = tick ? [] : line ? wrapLine(String(line), max).split('\n') : [], up = Math.max(0, lines.length - 1) * 6;
   const y = BAR_Y - up, ty = y + 2, ly = y + 7 + up; scr.rect(0, y, w, SH - y, K); scr.rect(0, y, w, 1, E); scr.rect(0, y + 1, w, 1, S);
   scr.text(left, SAFE_X, ly, W); if (mid) scr.text(mid, Math.round((w - textWidth(mid)) / 2), ly, W);
   if (right && (!blink || wave(sec, 6) > -0.3)) scr.text(right, R - textWidth(right), ly, H);
+  if (tick) crawl(scr, line.plan, line.at, SAFE_X, R, ty, lineCol);
   lines.forEach((l, n) => (w === SW ? centred(scr, l, ty + n * 6, lineCol) : scr.text(l, SAFE_X, ty + n * 6, lineCol)));
 }
 // The race's state, up top between the bug and LIVE when it is not plain racing: the caution (flashing, a yellow
@@ -1364,7 +1381,7 @@ function stateTag(scr, state, sec) {
   if (on) scr.text(word, x + 8, y0 + 2, W);
 }
 // the running order in the bottom right corner: four at a time, turning over; rows: [pos label, driver, mark]
-const ORDER = { x: BAR_W, y: SH - SAFE_Y - 28 }; // (four rows, the last inside the safe area)
+const ORDER = { x: BAR_W, y: SH - SAFE_Y - 28 }, ORDER_ROWS = 3; // (qualifying's tower four rows, the last inside the safe area; the race's running order three a page)
 // gained a place: a triangle pointing up, in the lightest tone; lost one: pointing down, a tone darker
 function arrow(scr, x, y, dir) {
   const art = dir > 0 ? ['..x..', '.xxx.', 'xxxxx'] : ['xxxxx', '.xxx.', '..x..'], col = dir > 0 ? W : H;
@@ -1372,11 +1389,12 @@ function arrow(scr, x, y, dir) {
 }
 function orderBox(scr, rows, sec, every = 2.6) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
-  const { x, y } = ORDER, w = SW - x, pages = Math.max(1, Math.ceil(rows.length / 4)), pg = Math.floor(sec / every) % pages;
+  // (three rows a page, A-13: the box a row shorter than it was, so less of the road under it where the cars come round)
+  const R = ORDER_ROWS, { x } = ORDER, y = SH - SAFE_Y - 4 - R * 6, w = SW - x, pages = Math.max(1, Math.ceil(rows.length / R)), pg = Math.floor(sec / every) % pages;
   scr.rect(x, y, w, SH - y, K); scr.rect(x, y, w, 1, E); scr.rect(x, y, 1, SH - y, E);
   for (let i = 0; i < pages; i++) scr.set(x + 3 + i * 3, y + 2, i === pg ? W : M);
-  rows.slice(pg * 4, pg * 4 + 4).forEach(([pos, dr, mk], k) => {
-    const yy = y + 4 + k * 6, nm = nameOf(dr), mv = rows[pg * 4 + k][3] || 0;
+  rows.slice(pg * R, pg * R + R).forEach(([pos, dr, mk], k) => {
+    const yy = y + 4 + k * 6, nm = nameOf(dr), mv = rows[pg * R + k][3] || 0;
     scr.text(pos, x + 2, yy, mk === 'out' ? M : W); scr.text(pad2(DRIVERS[dr].num), x + 16, yy, mk === 'out' ? M : H); scr.text(nm, x + 26, yy, mk === 'out' ? M : W);
     if (mv) arrow(scr, x + 10, yy, mv); // (up or down a place: until its next challenge leaves it where it is)
     if (mk === 'fin') { for (let a = 0; a < 3; a++) for (let b2 = 0; b2 < 4; b2++) scr.set(SW - SAFE_X - 3 + a, yy + b2, (a + b2) % 2 ? K : W); } // (taken the chequered flag)
@@ -1432,11 +1450,13 @@ function trackMap(scr, cars, lead, caution, sec) {
 // Live or Replay on the right.
 let BUG_W = 0;
 const bugW = () => BUG_W ||= Math.max(textWidth(t('tuner.fastcar').toUpperCase()), ...TR.CIRCUIT.flatMap((id) => [t('tv.fc.race', { track: t(`tv.fc.track.${id}`) }), t('tv.fc.replayOf', { track: t(`tv.fc.track.${id}`) })].map((x) => textWidth(x.toUpperCase())))) + 5;
-export function bug(scr, sec, live = true, replay = false, name = null) {
+// compact: the race live, the series' name alone in one row (A-13: the far end of the road comes down the top of the
+// picture from the static cameras; the race's name is on the build-up, the replays and the cards)
+export function bug(scr, sec, live = true, replay = false, name = null, compact = false) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   // (inside the safe area, BC-23: the box runs on to the corner, its words clear of the glass's edge)
   const b = (name ?? t('tuner.fastcar')).toUpperCase();
-  if (name != null) { scr.rect(0, 0, SAFE_X + textWidth(b) + 3, SAFE_Y + 7, K); scr.text(b, SAFE_X, SAFE_Y, W); }
+  if (name != null || (compact && !replay)) { scr.rect(0, 0, SAFE_X + textWidth(b) + 3, SAFE_Y + 7, K); scr.text(b, SAFE_X, SAFE_Y, W); }
   else { const w = SAFE_X - 2 + bugW(), race = (replay ? t('tv.fc.replayOf', { track: t(`tv.fc.track.${TR.TRACK.id}`) }) : t('tv.fc.race', { track: t(`tv.fc.track.${TR.TRACK.id}`) })).toUpperCase();
     scr.rect(0, 0, w, SAFE_Y + 7, K); scr.text(b, SAFE_X, SAFE_Y, W); scr.rect(0, SAFE_Y + 7, w, 7, S); scr.rect(0, SAFE_Y + 13, w, 1, K); scr.rect(w - 1, SAFE_Y + 7, 1, 7, K); scr.text(race, SAFE_X, SAFE_Y + 8, H); }
   if (live) { const l = t('tv.live').toUpperCase(), lx = SW - SAFE_X - textWidth(l); scr.rect(lx - 8, 0, SW - lx + 8, SAFE_Y + 7, K); if (wave(sec, 4) > -0.5) scr.disc(lx - 4, SAFE_Y + 2, 1, W); scr.text(l, lx, SAFE_Y, W); }
@@ -1537,12 +1557,14 @@ function gridCards(scr, row, pair, cards, season) {
       scr.text(v, x, yy, W); if (u) scr.text(u, x + textWidth(v) + 1, yy, E); }); });
 }
 export function fastcarChannel(show, field, { replay = false, cards = null, season = 1 } = {}) {
-  const bug = (scr, sec, live = true, rp = false) => liveBug(scr, sec, live && !replay, rp || replay); // (replay: the race shown again, in the highlights)
+  const bug = (scr, sec, live = true, rp = false, name = null, compact = false) => liveBug(scr, sec, live && !replay, rp || replay, name, compact); // (replay: the race shown again, in the highlights)
   const r = show.r, bs = beatSecs(), drOf = (i) => field[i];
   const withDr = (cs) => cs.map((c) => ({ ...c, dr: drOf(c.i) }));
   const white0 = r.events.find((e) => e.kind === 'white')?.b ?? -1;
   const grid = withDr(carsAt(r, 0)), cautionAt = (b) => !!r.C[Math.max(0, Math.min(r.B, Math.floor(b)))];
   const flagAt = (rs) => { const b = rs / bs; if (rs < 2.2) return 'green'; if (cautionAt(b)) return 'caution'; const w = r.events.find((e) => e.kind === 'white'); if (w && b >= w.b) return b >= r.finish.b ? 'chequered' : 'white'; return null; };
+  // (the race's calls as the ticker runs them, worked out once: js/ui/crawl.js)
+  let plan = null; const ticker = () => (plan ??= crawlPlan(show.calls.map((c) => ({ t: c.t, pri: c.pri, text: callText({ ...c, cars: (c.cars || []).map(drOf) }) })), { key: 0, keep: 5 }));
   const wins = callText({ key: 'tv.fc.wins', cars: [drOf(show.order[0])] }), deskCast = [ANIMALS[(r.seed >>> 0) % ANIMALS.length], ANIMALS[((r.seed >>> 0) + 5) % ANIMALS.length]];
   return channelOf(show, show.total, (scr, sec, f, seg) => {
     if (seg.kind === 'podium') { podium(scr, show.order.map(drOf), sec, f.s); bar(scr, t('tv.fc.podium').toUpperCase(), '', '', wins); return bug(scr, sec); }
@@ -1618,13 +1640,18 @@ export function fastcarChannel(show, field, { replay = false, cards = null, seas
     let c;
     if (shot.cam === 'desk') { const cm = TR.CAMERAS.find((x) => x.id !== 'pits' && TR.camCovers(x, target.p)) || TR.CAMERAS[0]; c = staticCam(cm.id, wp(target.p + 0.6, TR.laneLat(target.lane), 0.05)); } // (the race live behind the desk)
     else if (shot.cam === 'chase') c = chaseCam(target.p, target.lane);
+    else if (shot.cam === 'onboard') c = onboardCam(target.p, target.lane, !!shot.back);
     else if (shot.cam === 'pits' && target.st === PITTING) c = pitCam(target);
     else if (shot.cam === 'side') c = sideCam(target.p, target.lane);
     else if (shot.cam === 'wreck') c = wreckCam(target);
     else if (shot.cam === 'blimp') c = blimpCam((rs - shot.t0) / Math.max(0.01, shot.t1 - shot.t0), { push: shot.push || 0 }); // (into a break and back from it: FB-25)
-    else { const look = target.st === PITTING ? placeCar(target).pos : wp(target.p + 0.6, TR.laneLat(target.lane), 0.05); c = staticCam(shot.cam, look); }
+    else { const look = target.st === PITTING ? placeCar(target).pos : wp(target.p + 0.6, TR.laneLat(target.lane), 0.05); c = trackedCam(shot.cam, look); }
+    // (A-13 framed clear of the graphics: every car near enough to read kept off the bug's band at the top and the bar
+    // and the running order at the bottom, js/ui/compose.js; not the cameras whose framing is the point: the blimp's
+    // whole track, the desk, the pit wall, the onboard, the gantry over the line)
+    if (!['blimp', 'desk', 'wreck', 'pits', 'onboard', 'gantry'].includes(shot.cam)) c = composeAround(c, cars.filter((x) => x.st !== OUT && (c.F * 1.0) / Math.max(0.1, toView(c, placeCar(x).pos)[2]) >= 4).map((x) => ({ foot: placeCar(x).pos, tall: 0.45 })), { top: 11, bot: 86 });
     const hype = 0.3 + (shot.pri || 0) * 0.1, wrecks = wrecksAt(r, vb), fx = fxAt(r, vb);
-    scene(scr, c, cars, sec, { hype, flag: flagAt(vb * bs), wrecks, marks: marksOf(r), vb, fx });
+    scene(scr, c, c.onboard ? cars.filter((x) => x !== target) : cars, sec, { hype, flag: flagAt(vb * bs), wrecks, marks: marksOf(r), vb, fx }); // (onboard: the lens is on the car)
     if (shot.cam === 'desk') anchors(scr, rs - shot.t0, sec, deskCast, t('tv.fc.desk').toUpperCase(), 80); // (the Paradise Sports desk, in front of it)
     if (shot.cam === 'blimp') { blimpMark(scr, c, cars[orderAt(r, Math.floor(bf))[0]]); if (shot.why === 'break') { const msg = t('tv.fc.rightBack').toUpperCase(); scr.rect(0, 16, SW, 9, K); centred(scr, msg, 18, W); } } // (the leader marked; going out: we'll be right back)
     // the bar: lap, leader, gap; the play-by-play; the running order and the map
@@ -1632,11 +1659,14 @@ export function fastcarChannel(show, field, { replay = false, cards = null, seas
     const mv = movesAt(r, b), home = homeBy(r), rows = order.map((i, k) => [pad2(k + 1), drOf(i), r.S[b * r.n + i] === OUT ? 'out' : home[i] <= b ? 'fin' : r.S[b * r.n + i] === PITTING ? 'pit' : null, r.S[b * r.n + i] === OUT ? 0 : mv[i]]);
     // (A-3 the desk: its own line along the bottom, the lap and who leads; no running order, bar or bug over it)
     if (shot.cam === 'desk') { bottomLine(scr, `${t('tv.fc.lap').toUpperCase()} ${lap}/${r.laps}  ${tag(drOf(lead))}`); return; }
-    orderBox(scr, rows, sec); pitClocks(scr, r, bf, drOf, order);
+    // (A-13 from the blimp the whole track is the picture, the cars on all of it: no running order over it; the leader
+    // is marked on the track and named on the bar)
+    if (shot.cam !== 'blimp') { orderBox(scr, rows, sec); pitClocks(scr, r, bf, drOf, order); }
     if (SHOW_MAP) trackMap(scr, live, lead, caution, sec);
-    const call = seg.kind === 'flag' ? { key: 'tv.fc.wins', cars: [r.finish.winner] } : callAt(show, rs), mapped = call ? { ...call, cars: (call.cars || []).map(drOf) } : null;
-    bar(scr, `${t('tv.fc.lap').toUpperCase()} ${lap}/${r.laps}`, '', caution ? t('tv.fc.yellow').toUpperCase() : `${DRIVERS[drOf(lead)].num} +${secs(gapAt(r, bf))}`, callText(mapped), W, caution, sec, BAR_W);
-    bug(scr, sec, shot.from == null, shot.from != null);
+    // (the ticker: every call of the race, queued; at the flag, the winner still)
+    const line = seg.kind === 'flag' ? wins : { plan: ticker(), at: rs };
+    bar(scr, `${t('tv.fc.lap').toUpperCase()} ${lap}/${r.laps}`, '', caution ? t('tv.fc.yellow').toUpperCase() : `${DRIVERS[drOf(lead)].num} +${secs(gapAt(r, bf))}`, line, W, caution, sec, BAR_W);
+    bug(scr, sec, shot.from == null, shot.from != null, null, true);
     stateTag(scr, bf >= r.finish.b ? 'flag' : caution ? 'caution' : white0 >= 0 && bf >= white0 ? 'final' : null, sec);
   }, replay);
 }
