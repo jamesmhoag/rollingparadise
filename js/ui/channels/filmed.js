@@ -7,13 +7,14 @@
 //                             → false until every body is made (its shot shows its set alone till then, and the bodies
 //                             are made in the background), or without a renderer (the headless checks)
 //                             A pack ({ pack: a look, n }) is torn by the item's act(model) as it is filmed, and made
-//                             whole again (a fresh one) when its renew(model) says; a card ({ card: a trick's id, n });
+//                             whole again (a fresh one) when its renew(model) says; a trick's card ({ card: a trick, n }),
+//                             or a piece of the page ({ page: key, make, w }), as the game itself draws it;
 //                             pose: how far a wallet is open (0 … 1); sway: a coat's cloth, [body, sleeves, tie] angles
 //   prop(kind, ...)           a few plain things to stand them on or pour into them: the bar top, a pour
 import { TV_W as SW, TV_H as SH, LADDER } from '../pix.js';
 import { bay } from './adkit.js';
-import * as D from '../../data.js';
-import { FONTS } from '../../content/assets.js';
+import { domPicture } from '../domshot.js';
+import { trickCard } from '../trickcard.js';
 
 let G = null, asked = false, failed = false;
 const BODIES = new Map(), LIFE = new Map();
@@ -28,7 +29,7 @@ function want() {
 // own die, the nth copy of it in the shot
 function bodyFor(spec) {
   if (spec.pack) return packFor(spec);
-  if (spec.card) { const k = `card|${spec.card}|${spec.n || 0}`; if (!BODIES.has(k)) BODIES.set(k, { root: cardBody(spec.card) }); return BODIES.get(k); }
+  if (spec.card || spec.page) return pictureFor(spec);
   if (spec.die) { const k = `die|${spec.die.type}|${spec.die.mat}|${spec.n || 0}`; if (!BODIES.has(k)) BODIES.set(k, { root: G.D3.dieBody({ type: spec.die.type, mat: spec.die.mat, up: [] }) }); return BODIES.get(k); }
   const k = keyOf(spec); if (BODIES.has(k)) return BODIES.get(k);
   BODIES.set(k, null); G.G3.modelFor(spec).then((M) => BODIES.set(k, M)).catch(() => BODIES.delete(k)); return null;
@@ -43,29 +44,23 @@ function packFor(spec, renew = false) {
   if (renew && P.spare) { P.cur = P.spare; P.spare = null; make(); }
   return P.cur;
 }
-// a trick card as the House prints it: its type's colour along its top, the trick's art, its name in script, and the
-// card's back on its back. → a body (two faces), one for each card in the shot
-function cardBody(id) {
-  const T = G.T, def = D.TRICKS[id] || {}, col = D.TYPES[def.type]?.color || '#b98bff', w = 256, h = 356;
-  const face = (back) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'), r = 22;
-    c.beginPath(); c.roundRect(0, 0, w, h, r); c.clip(); const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, back ? '#5a3a9a' : '#3a2f6e'); g.addColorStop(1, back ? '#2a1a58' : '#1d1440'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    if (back) { c.strokeStyle = 'rgba(201,166,255,.5)'; c.lineWidth = 3; for (let y = -h; y < h * 2; y += 26) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y + w * 0.7); c.moveTo(0, y + w * 0.7); c.lineTo(w, y); c.stroke(); } c.strokeStyle = '#c9a6ff'; c.lineWidth = 8; c.strokeRect(14, 14, w - 28, h - 28); }
-    else { c.fillStyle = col; c.fillRect(0, 0, w, 22); c.strokeStyle = col; c.lineWidth = 4; c.strokeRect(2, 2, w - 4, h - 4);
-      const cx = w / 2, cy = 128; c.fillStyle = col; c.beginPath(); c.arc(cx, cy, 64, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, cy, 44, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(cx, cy, 30, 0, 7); c.fill();
-      c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = `64px "${FONTS.script.family}"`; c.fillText(def.name || '', cx, 268, w - 24); c.fillStyle = col; c.font = `700 22px "${FONTS.display.family}"`; c.fillText(String(D.TYPES[def.type]?.name || '').toUpperCase(), cx, 316); }
-    const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return new T.MeshStandardMaterial({ map: t, roughness: 0.38, metalness: 0.1, transparent: true }); };
-  const geo = new T.PlaneGeometry(1.24, 1.72), root = new T.Group(), front = new T.Mesh(geo, face(false)), back = new T.Mesh(geo, face(true)); back.rotation.y = Math.PI; root.add(front, back); return root;
+// A trick's card as the game prints it (ui/trickcard.js trickCard), or a piece of the game's page (spec.page: a key,
+// spec.make: → the element, the Book as the game lists it), taken as a picture (ui/domshot.js) and put on a card of its
+// own proportions, `spec.w` wide (a card 1.1): the very card, not a copy of it. Made in the background, once each.
+function pictureFor(spec) {
+  const k = spec.card ? `card|${spec.card.id}|${spec.card.foil ? 'f' : ''}${spec.card.rar || ''}|${spec.n || 0}` : `page|${spec.page}`; if (BODIES.has(k)) return BODIES.get(k);
+  BODIES.set(k, null);
+  domPicture(spec.card ? trickCard(spec.card, '') : spec.make()).then((cv) => { if (!cv) { BODIES.delete(k); return; }
+    const T = G.T, map = new T.CanvasTexture(cv), w = spec.w ?? 1.1; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
+    const root = new T.Mesh(new T.PlaneGeometry(w, (w * cv.height) / cv.width), new T.MeshStandardMaterial({ map, roughness: 0.42, metalness: 0.08, transparent: true }));
+    BODIES.set(k, { root }); }).catch(() => BODIES.delete(k));
+  return null;
 }
 // ---------- props ----------
 const PROPS = new Map();
 export function prop(kind, color = '#ffffff') {
   if (!G) return null; const k = `${kind}|${color}`; if (PROPS.has(k)) return PROPS.get(k); const T = G.T; let root;
-  if (kind === 'book') { // (your book of tricks, open: two leather boards, the pages on them, the spine between)
-    root = new T.Group(); const leather = new T.MeshStandardMaterial({ color: 0x3a1f5e, roughness: 0.55, metalness: 0.1 }), paper = new T.MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.85 }), gilt = new T.MeshStandardMaterial({ color: 0xe8c35a, roughness: 0.3, metalness: 0.9 });
-    for (const sd of [-1, 1]) { const board = new T.Mesh(new T.BoxGeometry(3.05, 0.08, 3.95), leather); board.position.set(sd * 1.55, 0, 0); board.rotation.z = sd * 0.02; const pages = new T.Mesh(new T.BoxGeometry(2.85, 0.14, 3.75), paper); pages.position.set(sd * 1.5, 0.1, 0); pages.rotation.z = sd * 0.02; const edge = new T.Mesh(new T.BoxGeometry(2.95, 0.02, 0.05), gilt); edge.position.set(sd * 1.52, 0.06, 1.96); root.add(board, pages, edge); }
-    const spine = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 3.95, 16), leather); spine.rotation.x = Math.PI / 2; spine.position.y = -0.04; root.add(spine); }
-  else if (kind === 'slot') { root = new T.Mesh(new T.PlaneGeometry(1.24, 1.72), new T.MeshStandardMaterial({ color: 0xd8cdb2, roughness: 0.9 })); root.geometry.rotateX(-Math.PI / 2); } // (a slot in the book with no trick in it yet)
-  else if (kind === 'rod') { root = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 60, 12), new T.MeshStandardMaterial({ color: 0xc9c2b0, roughness: 0.25, metalness: 0.9 })); root.geometry.rotateZ(Math.PI / 2); } // (a closet's rail, polished, running on and on)
+  if (kind === 'rod') { root = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 60, 12), new T.MeshStandardMaterial({ color: 0xc9c2b0, roughness: 0.25, metalness: 0.9 })); root.geometry.rotateZ(Math.PI / 2); } // (a closet's rail, polished, running on and on)
   else if (kind === 'bar') { root = new T.Mesh(new T.PlaneGeometry(30, 12), new T.MeshStandardMaterial({ color: 0x2a1f36, roughness: 0.22, metalness: 0.55 })); root.geometry.rotateX(-Math.PI / 2); }
   else { const g = new T.CylinderGeometry(0.055, 0.075, 1, 16); g.translate(0, -0.5, 0); root = new T.Mesh(g, new T.MeshStandardMaterial({ color, emissive: new T.Color(color).multiplyScalar(0.35), roughness: 0.1, metalness: 0, transparent: true, opacity: 0.9 })); } // (a pour: a column of the drink, its top at the item's place, one unit long: scaled to its fall)
   PROPS.set(k, root); return root;

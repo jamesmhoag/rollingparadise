@@ -27,6 +27,8 @@ import * as STN from '../station.js';
 import { screen } from '../pix.js';
 import { shoot, prop, vfov } from './filmed.js';
 import { jacketSpec, walletSpec } from '../gear.js';
+import { trickItem } from '../trickcard.js';
+import { h } from '../core.js';
 import { drinkLook, packLook } from '../../content/finishes.js';
 
 const say = (n, k) => t(`tv.ad.${n}.${k}`);
@@ -296,55 +298,66 @@ spot(2, [
 
 // 3 · Trick Trader
 const TRICK_NAMES = () => Object.values(D.TRICKS).map((x) => x.name).filter(Boolean);
-// the House's foil packs, every set (content/finishes.js packLook), and the tricks in them, filmed (ui/channels/filmed.js)
-const PACK_Y = BAR_Y + 1.1; // (a pack stood on the counter: its middle)
+// 3 · Trick Trader: one trick short of a perfect Book. Filmed from the game's own things: its foil packs, opened the way
+// a pack is opened at the Trader (ui/foilpack.js openPack: a seam torn down from the top right, the top trick showing
+// in the tear, ripped open, the rest of the pack crumpling up and dropping away as the hand of tricks fans out, the
+// first in front and the rare one at the very back); its tricks as the game prints them (ui/trickcard.js, taken as
+// pictures); the Book as the game lists it (ui/trickcard.js trickItem).
 const packSpec = (q, n) => ({ pack: packLook(q, D.PACKS[q]), n });
-const TRICK_IDS = () => Object.keys(D.TRICKS).filter((id) => D.TRICKS[id].name);
-const trickAt = (k) => { const ids = TRICK_IDS(); return ids[(k * 7 + 3) % ids.length]; };
-const cardOf = (k, at, turn) => ({ spec: { card: trickAt(k), n: k }, at, turn });
-// pack i torn open through the shot: its tear run down from the top from `from` (seconds) over 0.7, then pulled open
-const tearing = (i, u, from) => { const p = span(u, from, from + 0.7), r = span(u, from + 0.7, from + 1); return { p, r,
-  renew: (M) => M.torn() > p + 0.05, act: (M) => { if (p > 0) M.tear((i % 2 ? -1 : 1) * 14, 34 - p * 64); if (r > 0) M.rip(r); } }; };
-// The story: your book of tricks, one slot empty, one trick short of perfect. Pack after pack torn open (the House's own
-// foil packs, torn as the game tears them) and not it, not it, one more pack; then there it is, and into the book it goes.
-const SLOTS = Array.from({ length: 8 }, (_, i) => [(i < 4 ? -1 : 1) * 1.5 + ((i % 2) - 0.5) * 1.34, 0.26, (Math.floor((i % 4) / 2) - 0.5) * 1.84]); // (two to a row, two rows a page)
-const PERFECT = 61; // (the trick the book is waiting for)
-const book = (filled, extra = []) => { const r = prop('book'), s = prop('slot'); if (!r) return []; return [{ root: r, at: [0, 0, 0] }, ...SLOTS.map((at, i) => (i < filled ? cardOf(40 + i, at, [-90, 0, 0]) : s ? { root: s, at: [at[0], at[1] - 0.005, at[2]] } : null)).filter(Boolean), ...extra]; };
-const BOOK_CAM = (u, push = 0) => ({ at: [0, 8.6 - push * 2, 4.6 - push], look: [0, 0, 0.1], fov: 42 });
-const onBook = (cam, p) => pt(camera(cam.at, cam.look, 2 * Math.atan(Math.tan((cam.fov * Math.PI) / 360) * (SW / SH))), p); // (where a spot of the book is on the picture)
-// a pack torn open on its own, the trick out of it turned to face you: k which, from when its tear starts
-const pull = (q, n, u, from, k, x = 0) => { const T = tearing(n % 4, u, from), out = easeOut(span(u, from + 0.8, from + 1.3)), turnK = span(u, from + 1, from + 1.4);
-  return [{ spec: packSpec(q, n), at: [x, PACK_Y, 0], turn: [-6, 0, 0], renew: T.renew, act: T.act }, ...(T.r > 0 ? [cardOf(k, [x, PACK_Y + out * 1.9, 0.12], [0, 180 - turnK * 180, 0])] : [])]; };
-// the desk the book lies open on, under its lamp
+const LIVE_TRICKS = () => D.TRICK_IDS.filter((id) => D.TRICKS[id] && !D.TRICKS[id].retired);
+// a pack's tricks, as rollPack makes them: of its set's quality, the rare one last (a Foil)
+const handOf = (q, salt) => { const ids = LIVE_TRICKS(), near = Math.min(...ids.map((id) => Math.abs(D.qualityOf(D.TRICKS[id]) - q))), pool = ids.filter((id) => Math.abs(D.qualityOf(D.TRICKS[id]) - q) === near);
+  return Array.from({ length: D.TUNING.shops.packSize }, (_, k) => ({ id: pool[Math.floor(rnd(salt * 31 + k * 7) * pool.length)], wear: D.WEAR.mint, ...(k === D.TUNING.shops.packSize - 1 ? { foil: 1 } : {}) })); };
+const CARD_W = 1.05; // (a trick beside its pack, as at the Trader: about two thirds its width)
+// One pack opened at second u from `from`: torn down from the top right (0.55s), the top trick in the tear, ripped open
+// (0.45s), then crumpled up and dropped away (0.8s) as the hand fans out. → [the card in the tear (filmed first, behind
+// the pack), the pack, the hand]; `front`: which of the hand to bring forward (pointed at), and how far
+function opening(q, n, u, from, hand, front = null) {
+  const tear = span(u, from, from + 0.55), rip = span(u, from + 0.55, from + 1), away = span(u, from + 1.3, from + 2.1), fan = span(u, from + 1.6, from + 2.3), lean = [-8, 16 + Math.sin(u * 1.3) * 4, 0];
+  const at = [0, -away * away * 4.2, 0], turn = [lean[0], lean[1], away * away * 24], card = { pack: packSpec(q, n) };
+  const pack = { spec: card.pack, at, turn, renew: (M) => M.torn() > tear * 0.72 + rip + 0.05, act: (M) => { if (tear > 0) M.tear(11, 30 - tear * 38); if (rip > 0) M.rip(1 - (1 - rip) ** 2); if (away > 0) M.away(Math.min(1, away * 1.6)); } };
+  const inside = tear > 0 && away < 0.4 ? [{ spec: { card: hand[0], n: n * 10 }, at: [at[0], at[1], -0.05], turn, scale: 0.78 }] : [];
+  const cards = fan <= 0 ? [] : hand.map((tr, i) => { const k = easeOut(span(fan, ((hand.length - 1 - i) * 0.09) / 0.7, 1)), c = i - (hand.length - 1) / 2, f = front && front.i === i ? front.k : 0;
+    return { spec: { card: tr, n: n * 10 + i }, at: [lerp(0, c * 0.62, k) * (1 - f), lerp(0, -Math.abs(c) * Math.abs(c) * 0.06, k) * (1 - f) + f * 0.25, -i * 0.03 + f * 0.9], turn: [0, 0, -c * 7 * k * (1 - f)], scale: (CARD_W / 1.1) * (1 + f * 0.35) }; });
+  return { inside, pack: away < 1 ? [pack] : [], cards };
+}
+// film one pack's opening: the card in the tear first, then the pack over it (where it is torn, what is behind shows),
+// then the hand
+function filmOpening(scr, o, cam, u) { if (o.inside.length) shoot(scr, o.inside, cam, u); shoot(scr, [...o.pack, ...o.cards], cam, u); }
+const OPEN_CAM = { at: [0, 0.1, 5.4], look: [0, -0.05, 0], fov: 36 };
+// the Book, as the game lists it: its tricks one to a row, and (one short) an empty row at the end; → a filmed page
+const BOOK = [3, 11, 19, 27, 35, 43, 51].map((k) => ({ id: LIVE_TRICKS()[k % LIVE_TRICKS().length], wear: D.WEAR.mint }));
+const PERFECT = () => handOf(4, 9)[D.TUNING.shops.packSize - 1];
+function bookPage(done) {
+  return { spec: { page: done ? 'book-done' : 'book', w: 3.4, make: () => h('div', { class: 'box col', style: { width: '330px', gap: '6px', padding: '12px' } },
+    h('b', { class: 'cap', text: `📖 ${t('select.book')}` }), ...BOOK.map((x) => trickItem(x)), done ? trickItem(PERFECT()) : h('div', { class: 'tag-t trick tk-item', style: { opacity: 0.35, borderStyle: 'dashed', minHeight: '24px' } })) } };
+}
 const desk = (scr) => { field(scr, 0, 0, SW - 1, SH - 1, (x, y) => 5 - 2 * Math.max(0, 1 - Math.hypot(x - 80, y - 60) / 90)); pool(scr, 80, 60, 70, 50, -1); };
 spot(3, [
-  { d: 2.2, draw(scr, u) { // your book, open: every slot filled but one
-    desk(scr);
-    shoot(scr, book(7), BOOK_CAM(u, u * 0.6), u);
-    const p = onBook(BOOK_CAM(u, u * 0.6), SLOTS[7]); if (p && Math.sin(u * 8) > 0) pool(scr, Math.round(p[0]), Math.round(p[1]), 14, 16, -1.4); // (the empty slot, pulsing)
-    slam(scr, say(3, 'c1'), VOICE[3], 12, 80, 16, u, 0.7);
+  { d: 2.0, draw(scr, u) { // your Book: every row filled but the last
+    desk(scr); shoot(scr, [{ ...bookPage(false), at: [0, 0, 0], turn: [-24, 6, 0] }], { at: [0.2, -0.3, 6.2 - u * 0.6], look: [0, -0.1, 0], fov: 40 }, u);
+    slam(scr, say(3, 'c1'), VOICE[3], 11, 80, 106, u, 0.8);
   } },
-  { d: 1.6, cut: 'zoom', draw(scr, u) { // a pack torn open: not it
-    sweep(scr, 80, 40, 2.4, 5); shoot(scr, [...bar(), ...pull(2, 0, u, 0.05, 3)], { at: [0, 1.1, 6], look: [0, 1, 0], fov: 36 }, u);
-    slam(scr, say(3, 'c4'), VOICE[3], 14, 80, 100, u, 1.25);
+  { d: 2.8, cut: 'zoom', draw(scr, u) { // a pack opened: the tear, the trick in it, ripped open, the hand fanned out. Not it.
+    sweep(scr, 80, 44, 2.4, 5); filmOpening(scr, opening(2, 0, u, 0.05, handOf(2, 1)), OPEN_CAM, u);
+    slam(scr, say(3, 'c4'), VOICE[3], 13, 80, 106, u, 2.35);
   } },
-  { d: 2.0, cut: 'flash', draw(scr, u) { // one more pack, and one more: torn open one after another, faster, none of them it
-    const i = Math.min(3, Math.floor(u / 0.5)), lu = u - i * 0.5; sweep(scr, 50 + i * 20, 40, 2.4, 5);
-    shoot(scr, [...bar(), ...pull([1, 3, 2, 4][i], 4 + i, lu * 2.4, 0, 10 + i, (i % 2 ? 0.4 : -0.4))], { at: [(i % 2 ? -1 : 1) * 1.2, 1 + i * 0.1, 5.4 - i * 0.3], look: [0, 1, 0], fov: 36 }, lu);
-    if (lu < 0.06) glow(scr, 0, 0, SW - 1, SH - 1, () => -3); slam(scr, say(3, 'c5'), VOICE[3], 11, 80, 100, u, 0.15);
+  { d: 2.0, cut: 'flash', draw(scr, u) { // one more pack, and one more: opened faster, none of them it
+    const i = Math.min(1, Math.floor(u / 1)), lu = (u - i) * 2.2; sweep(scr, 60 + i * 40, 44, 2.4, 5);
+    filmOpening(scr, opening([1, 3][i], 1 + i, lu, 0, handOf([1, 3][i], 2 + i)), { ...OPEN_CAM, at: [(i ? -0.6 : 0.6), 0.1, 5.2] }, lu);
+    if (u - i < 0.06) glow(scr, 0, 0, SW - 1, SH - 1, () => -3); slam(scr, say(3, 'c5'), VOICE[3], 11, 80, 106, u, 0.2);
   } },
-  { d: 1.8, cut: 'flash', draw(scr, u) { // the Royal set: and there it is
-    field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 46, 20, u * 0.9, -1.6 * span(u, 0.7, 1));
-    shoot(scr, pull(4, 8, u, 0, PERFECT), { at: [0, 1.4, 5.2], look: [0, 1.2, 0], fov: 36 }, u);
-    if (u > 1) { pool(scr, 80, 40, 40, 34, -1.4); twinkles(scr, 14, 30, 6, 130, 80, u, 7); } slam(scr, say(3, 'c2'), VOICE[3], 13, 80, 104, u, 1.15);
+  { d: 2.0, cut: 'flash', draw(scr, u) { // the Royal set: the rare one at the back, brought forward. That's the one.
+    const lu = u * 1.6 + 0.4; field(scr, 0, 0, SW - 1, SH - 1, () => 5); rays(scr, 80, 46, 20, u * 0.9, -1.6 * span(u, 1.1, 1.5));
+    filmOpening(scr, opening(4, 3, lu, 0, handOf(4, 9), { i: D.TUNING.shops.packSize - 1, k: easeIo(span(u, 1.2, 1.7)) }), OPEN_CAM, lu);
+    if (u > 1.3) { pool(scr, 80, 50, 44, 40, -1.2); twinkles(scr, 14, 30, 6, 130, 100, u, 7); } slam(scr, say(3, 'c2'), VOICE[3], 12, 80, 106, u, 1.45);
   } },
-  { d: 1.6, cut: 'whip', draw(scr, u) { // into the book: the last slot, filled. Perfect.
-    desk(scr); const e = easeIo(span(u, 0, 0.7)), to = SLOTS[7];
-    shoot(scr, book(7, [cardOf(PERFECT, [lerp(0, to[0], e), lerp(3.2, to[1] + 0.005, e), lerp(1.6, to[2], e)], [-90 * e, 0, (1 - e) * 40])]), BOOK_CAM(0.6, 0.4), u);
-    if (u > 0.7) { glow(scr, 0, 0, SW - 1, SH - 1, (x, y) => -1.4 * Math.max(0, 1 - Math.hypot(x - 80, y - 62) / 70) * (1 - span(u, 1.3, 1.6) * 0.5)); twinkles(scr, 16, 10, 20, 150, 100, u, 3); }
-    slam(scr, say(3, 'c6'), VOICE[3], 16, 80, 18, u, 0.75);
+  { d: 1.4, cut: 'whip', draw(scr, u) { // into the Book: the last row filled. Perfect.
+    desk(scr); shoot(scr, [{ ...bookPage(true), at: [0, 0, 0], turn: [-24, 6, 0] }], { at: [0.2, -0.3, 5.4], look: [0, -0.1, 0], fov: 40 }, u);
+    glow(scr, 0, 0, SW - 1, SH - 1, (x, y) => -1.2 * Math.max(0, 1 - Math.hypot(x - 80, y - 60) / 80) * span(u, 0.1, 0.5)); twinkles(scr, 14, 10, 10, 150, 100, u, 3);
+    slam(scr, say(3, 'c6'), VOICE[3], 15, 80, 16, u, 0.3);
   } },
-  { d: 2.8, cut: 'flash', draw(scr, u) { endCard(scr, 3, u, 2.8, 'stripes'); } },
+  { d: 1.8, cut: 'flash', draw(scr, u) { endCard(scr, 3, u, 1.8, 'stripes'); } },
 ]);
 
 // 4 · Dice Shop
@@ -464,7 +477,7 @@ spot(7, [
   { d: 1.6, cut: 'glitch', draw(scr, u) { // snapped: each find a photo in the flash
     const i = Math.min(2, Math.floor(u / 0.53)), into = u - i * 0.53; field(scr, 0, 0, SW - 1, SH - 1, () => 4.8);
     scr.rect(30, 16, 100, 80, W); field(scr, 34, 20, 125, 82, (x, y) => 3.8 - Math.max(0, 1 - Math.hypot(x - 80, y - 50) / 50) * 1.5);
-    if (i === 0) card(scr, 80, 52, 1.2, TRICK_NAMES()[4], 0.2); else if (i === 1) { scr.rect(60, 42, 40, 20, H); scr.rect(60, 51, 40, 1, M); words(scr, t('tuner.book').toUpperCase(), 'board', 5, 80, 52, { c: K, shadow: false, outline: false }); } else coin2(scr, 80, 52, 14, 0.4);
+    if (i === 0) card(scr, 80, 52, 1.2, TRICK_NAMES()[4], 0.2); else if (i === 1) { scr.rect(60, 42, 40, 20, H); scr.rect(60, 51, 40, 1, M); words(scr, t('select.book').toUpperCase(), 'board', 5, 80, 52, { c: K, shadow: false, outline: false }); } else coin2(scr, 80, 52, 14, 0.4);
     if (into < 0.08) glow(scr, 0, 0, SW - 1, SH - 1, () => -4);
     slam(scr, say(7, 'c2'), 'club', 10, 80, 106, u, 1.0);
   } },
