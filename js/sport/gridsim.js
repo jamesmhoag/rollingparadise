@@ -365,6 +365,7 @@ export function playSnap(ctx) {
     o.bumped.set(d2, t);
     const inMu = o.eng || d2.eng, x = o.eng ? d2 : o;
     if (inMu) { if (!CONTACT.has(inMu.kind) || inMu.kind === 'sack' || t < x.downTo) return; const mine = inMu.as.some((y) => y.side === x.side) ? inMu.as : inMu.rs; if (mine.length < 3 && (inMu.kind !== 'tackle' || x.side !== poss || mine !== inMu.as)) { (mine === inMu.as ? join(inMu, x) : join(inMu, x, true)); moves.push({ tt: t, kind: 'joins', by: x.i, n: mine.length, kn: inMu.kind, sd: x.side }); } return; } // (a double team, a man on the pile: his own side of it)
+    if (unmeant(o, d2) && !BLOCKS.has(o.job) && o !== car && d2 !== car && dist(o, d2) < body(o) + body(d2)) { collide(o, d2); return; } // (GM-34 neither meant it: a collision, not a matchup)
     const ram = rams(o, d2); // (two rams: both going at each other, hard)
     const ramMove = () => moves.push({ tt: t, kind: 'ram', by: d2.i, of: o.i, v: Math.round((spdOf(o) + spdOf(d2)) * 10) / 10 });
     if (!BLOCKS.has(o.job) || o.job === 'route') { if (ram && car !== o) ramMove(); jam(o, d2); return; }
@@ -372,10 +373,27 @@ export function playSnap(ctx) {
     if (ram) ramMove();
     return mu;
   };
+  // GM-34 a collision with nobody meaning it: two (team-mates as often as not) going after different things, neither
+  // going for the other nor reading him to avoid him, run into each other. Nobody is the aggressor: both pick at once
+  // (by their running), and what comes of it is the same for both. Opposite picks, they slide round each other and
+  // lose nothing; the same pick, they hit square: knocked off their feet if they came together hard (their lunges
+  // together longer than their arms), else stumbled; anything else, stumbled (slowed or stopped, getting going again).
+  // The man with the ball, or the passer with it, is only ever stumbled by one of his own.
+  const collide = (a, b) => {
+    const last = (a.bumped ??= new Map()).get(b) ?? -9; if (t - last < 1) return; a.bumped.set(b, t);
+    const ma = pick(a, 'carry'), mb = pick(b, 'carry'), hard = reachOf(a, b) + reachOf(b, a) - body(a) - body(b) > 1.2;
+    const res = ma === OPP[mb] ? 'round' : ma === mb ? (hard ? 'down' : 'stumble') : 'stumble';
+    moves.push({ tt: t, kind: 'collide', by: a.i, of: b.i, res });
+    for (const x of [a, b]) { if (res === 'round') continue;
+      const keep = x === car || (x === QB && !threw);
+      if (res === 'down' && !(keep && a.side === b.side)) { if (x === car) continue; x.state = 'd'; x.downTo = t + rec(x) * 2 + 0.4; x.vd = 0; x.vw = 0; }
+      else { x.state = 'k'; x.beatTo = t + rec(x) * 0.8; x.vd *= 0.3; x.vw *= 0.3; } }
+  };
+  const unmeant = (a, b) => { if (intends(a, b) || intends(b, a) || a.eng || b.eng) return false; const l = dist(a, b) || 1; return ((a.vd - b.vd) * (b.d - a.d) + (a.vw - b.vw) * (b.w - a.w)) / l > 2; }; // (coming together, not just brushing side by side)
   const bodies = () => {
     for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) {
       const a = A[i], b = A[j]; if (t < a.downTo || t < b.downTo || (a.eng && a.eng === b.eng)) continue;
-      if (a.side === b.side) { const l = dist(a, b); if (l < body(a) + body(b)) separate(a, b, l); continue; }
+      if (a.side === b.side) { const l = dist(a, b); if (l < body(a) + body(b)) { if (unmeant(a, b)) collide(a, b); separate(a, b, l); } continue; }
       const l = swept(a, b); if (l >= meetAt(a, b)) continue; // (GM-31 met: by their rings)
       const o = a.side === 0 ? a : b, d2 = a.side === 0 ? b : a; touch(o, d2);
       const l2 = dist(a, b); if (!(a.eng && a.eng === b.eng) && l2 < body(a) + body(b)) separate(a, b, l2); // (in it or not, not through each other)
