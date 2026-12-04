@@ -16,6 +16,8 @@ import { broadcast as dhBroadcast } from '../../sport/dribblehoops.js';
 import { broadcast as giBroadcast } from '../../sport/gridiron.js';
 import { cardChannel, paddockChannel } from './beastrace.js';
 import { cardShow, paddockShow } from '../../sport/beastrace-broadcast.js';
+import { previewOf } from '../../sport/preview.js';
+import { superLines } from './boxcards.js';
 import { fastcarQuali, beastWho, beastFeature, tvGame, homeAway, keyPlayers, season, boutField, packingFeature, packingBouts } from '../../run.js';
 import { hoopsCards } from '../../sport/stats.js';
 import { CLUBS } from '../../content/clubs.js';
@@ -133,9 +135,13 @@ function pregameOf(ev) {
   // playmaker or striker by position)
   const STAR = ['ST', 'FW', 'CF', 'QB', 'PG', 'SF', 'R', 'K'], stars = [0, 1].map((i) => { const tm = team(i); if (!tm) return null; const k = keys.find((x) => x.side === i && x.animal); if (k) return k;
     const sq = tm.squad || [], pl = STAR.map((pos) => sq.find((x) => x.pos === pos)).find(Boolean) || sq.at(-1); return pl ? { side: i, name: pl.name, num: pl.num, animal: pl.animal, kit: tm.kit } : null; });
+  // (PG-8 the league's numbers: each side's a game with its rank, its superlatives for the desk, the key matchups)
+  const ix = ev.field.map((x) => x.club ?? x.team), preview = ix.every((x) => x != null) ? previewOf(ev.sport, ix, season()) : null;
+  if (preview) lines.splice(Math.min(lines.length, 3), 0, ...superLines(preview, names));
+  const who = ev.sport === 'globall' ? { clubs: ix } : { teams: ix };
   // (a bout's two fighters stand in for stars: their own animals, in light and dark)
   if (ev.sport === 'packing') ev.field.forEach((x, i) => { stars[i] = { side: i, name: x.name, animal: x.animal, kit: { shirt: i ? 'dark' : 'light' } }; });
-  return pregameShow({ sport: ev.sport, names, lines, rows, keys, stars, recent, codes: [0, 1].map((i) => team(i)?.code), seed: ev.key * 7919 + 1 });
+  return pregameShow({ sport: ev.sport, names, lines, rows, keys, stars, recent, preview, who, codes: [0, 1].map((i) => team(i)?.code), seed: ev.key * 7919 + 1 });
 }
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);

@@ -85,7 +85,7 @@ function packing(bc) {
 
 // Globall's players by place on the pitch, as substitutions change them: the squad index of whoever holds each place at
 // each event (the event → [team 0's places, team 1's])
-function glLineups(m) {
+export function glLineups(m) {
   const cur = [0, 1].map(() => Array.from({ length: 11 }, (_, i) => i)), at = new Map();
   for (const e of m.ev || []) { for (const c of e.changes || []) for (const g of c.subs) cur[c.team][g.slot] = g.on; at.set(e, [cur[0].slice(), cur[1].slice()]); }
   return at;

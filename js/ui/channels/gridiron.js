@@ -113,7 +113,7 @@ function standsTone(sd, sec, hype, cheer) {
     if (h > 30) return K;
     if (face === 2 && h < 2.6 && Math.abs(along) < 30) return Math.sin(along * 1.7 + sec * 9) > 0.2 ? W : E; // (the cheerleaders' row along the front of the home stand)
     const visitors = face === 3 && along > -22 && along < 2, side = visitors ? 1 : 0, light = sd.tone[side] === 'light';
-    const c = crowd(along / 1.1, (h - 1.6) / 1.1, best * k > 0.8, px, py, light, (r) => (cheer === side ? r < 0.25 + hype * 0.7 : cheer === 1 - side && hype > 0.7 ? (r < 0.3 ? 'jeer' : false) : hype > 0.85 && r < 0.3), sec, 0.3);
+    const c = crowd(along / 1.1, (h - 1.6) / 1.1, best * k > 0.8 && (best * k) / 1.1 / 0.85, px, py, light, (r) => (cheer === side ? r < 0.25 + hype * 0.7 : cheer === 1 - side && hype > 0.7 ? (r < 0.3 ? 'jeer' : false) : hype > 0.85 && r < 0.3), sec, 0.3);
     return h > 22 ? darker(c) : c;
   };
 }

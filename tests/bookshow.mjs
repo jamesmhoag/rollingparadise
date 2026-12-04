@@ -104,7 +104,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   const blank = (scr) => { let run = 0, worst = 0; for (let y = 15; y < TV_H - 3; y++) { let lit = 0; for (let x = 4; x < TV_W - 4; x++) if ([W, E, H, M].includes(scr.px[y * TV_W + x])) lit++; run = lit < 8 ? run + 1 : 0; worst = Math.max(worst, run); } return worst; };
   const dark = K;
   for (const sport of ['gridiron', 'globall', 'kickball', 'dribblehoops', 'packing', 'fastcar', 'beast']) { const ch = await finished(sport, 7), s0 = ch.total + 2.01, scr = screen(TV_W, TV_H); ch.draw(scr, s0);
-    for (const g of ch.post.segs.filter((x) => ['stats', 'mvp', 'results'].includes(x.kind))) for (const u of [0.02, 0.5, 0.98]) { scr.px.fill(dark); ch.draw(scr, s0 + g.t + g.dur * u);
+    for (const g of ch.post.segs.filter((x) => ['stats', 'mvp', 'results', 'box', 'quarters', 'scoring', 'players'].includes(x.kind))) for (const u of [0.02, 0.5, 0.98]) { scr.px.fill(dark); ch.draw(scr, s0 + g.t + g.dur * u);
       const w = blank(scr); ok(w <= 12, `BX-3 ${sport} ${g.kind} at ${u}: no blank band across the card (${w} empty rows running)`); } } }
 // TV-15: a game is played once a run: the one playing the Book made when its ticket went on is the one its set shows
 { const P = await import('../js/played.js'), FC = await import('../js/sport/fastcar.js');
