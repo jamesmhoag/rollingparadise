@@ -203,7 +203,7 @@ export function playSnap(ctx) {
   const recv = [2, 3, 4, 5, 1].map((n) => O[n]);
   if (manCover) { const pairs = [[cbs[0], O[2]], [cbs[1], O[3]], [sfs[1], O[4]], [lbs[1], O[5]], [blitzers.includes(lbs[0]) ? null : lbs[0], O[1]]]; for (const [dfd, r] of pairs) if (dfd && !blitzers.includes(dfd)) { dfd.job = 'man'; dfd.mark = r; dfd.trail = 0.6; }
     for (const x of [...lbs, ...sfs]) if (x.job === 'set') { if (defc === 'man' && lbs.includes(x)) { x.job = 'spy'; continue; } x.job = 'zone'; x.zone = [x === sfs[0] ? 14 + deep : 6, x === sfs[0] ? w0 : x.home[1]]; } } // (the one with no man: on man downs a spy on the passer, else a robber underneath, or the deep middle) // (the one with no man: a robber underneath, or the deep middle)
-  else { const areas = [[cbs[0], [8, side(-16)]], [cbs[1], [8, side(16)]], [lbs[0], [6, side(-7)]], [lbs[1], [7, w0]], [lbs[2], [6, side(7)]], [sfs[0], [16, side(-9)]], [sfs[1], [16, side(9)]]];
+  else { const areas = [[cbs[0], [8, side(-16)]], [cbs[1], [8, side(16)]], [lbs[0], [7, side(-11)]], [lbs[1], [8, w0]], [lbs[2], [7, side(11)]], [sfs[0], [16, side(-9)]], [sfs[1], [16, side(9)]]];
     for (const [dfd, at] of areas) if (!blitzers.includes(dfd)) { dfd.job = 'zone'; dfd.zone = [at[0] + deep, at[1]]; } }
   for (const s of sfs) if (s.job === 'set') { s.job = 'zone'; s.zone = [14 + deep, s.home[1]]; }
   // GM-22 help over the top: the deep safety on the side of the offence's best receiver shades over him (double
@@ -283,6 +283,11 @@ export function playSnap(ctx) {
   const sign = () => (poss === 0 ? 1 : -1);
   // where to aim to cut a runner off: his place a little on, by how far off I am
   // (the pursuit angle: the soonest point he can meet him at, run flat out; none, then on his line ahead of him)
+  // GM-24 the edge keeps the edge: a corner or an outside backer on the side the runner is going stays outside him (an
+  // angle from the outside in), turning him back inside to the others, until he is on him; everyone else takes his angle
+  const contain = (a, r) => { const [cd, cw] = cut(a, r), out = Math.sign(a.home[1] - w0);
+    if (!isRun || r.d > 4 || r.w < 5 || r.w > WID - 5 || !(cbs.includes(a) || a === lbs[0] || a === lbs[2]) || out === 0 || Math.sign(r.w - w0) !== out || dist(a, r) < 2.5) return [cd, cw]; // (a run, round the end, not yet past the line: the sideline keeps the edge after that)
+    return [cd, clamp(out > 0 ? Math.max(cw, r.w + 1.5) : Math.min(cw, r.w - 1.5), 1, WID - 1)]; };
   const cut = (a, r) => {
     const pd = r.d - a.d, pw = r.w - a.w, sp = vmax(a) * 0.95, qa = r.vd * r.vd + r.vw * r.vw - sp * sp, qb = 2 * (pd * r.vd + pw * r.vw), qc = pd * pd + pw * pw;
     let tau = 2.5;
@@ -526,20 +531,23 @@ export function playSnap(ctx) {
         if ((a.p.el ?? 0.5) > 0.5) { const x = O.find((y) => !y.eng && t >= y.downTo && dist(y, a) < 2.5 && (y.d - a.d) * (QB.d - a.d) + (y.w - a.w) * (QB.w - a.w) > 0); if (x) { go(a, QB.d, QB.w + (a.w >= x.w ? 1.6 : -1.6)); return; } } // (elusive: round the man in the way)
         go(a, QB.d, QB.w); return; }
       case 'man': { // on his man, trailing him by what the routes have won (GM-14); a run and he comes up to it
-        const r = a.mark; if (car) { const [cd, cw] = cut(a, car); go(a, cd, cw); return; }
+        const r = a.mark; if (car) { const [cd, cw] = contain(a, car); go(a, cd, cw); return; }
         if (r.job === 'pro' && !r.check && t > T.greenDog && !a.gd && (a.gd = true) && rng.chance(P?.screen ? 0.9 : T.greenDogP)) { a.job = 'rush'; moves.push({ tt: t, kind: 'greendog', by: a.i, of: r.i }); return; } // (GM-22 his man stays in to block: he comes after the passer himself, the green dog)
         if (a.trail > 0.2) a.trail -= DT * T.recover * clamp(0.2 + a.ef.spd - r.ef.spd * 0.8, 0.05, 1); // (behind: he closes it by how much quicker he is)
         const sp = hyp(r.vd, r.vw) || 1, over = r.job !== 'route' && r.job !== 'scramble' ? Math.max(r.d + 1.5, a.home[0] - 2) : -99; go(a, Math.max(over, r.d - (r.vd / sp) * a.trail + 0.4), r.w - (r.vw / sp) * a.trail, 1.08); return; } // (a man not running a route, coming at him to block: he stays over the top of him, and is run off with him)
       case 'zone': {
-        if (car && (isRun ? t > 0.6 : car !== QB || t > 0.2 && car === QB)) { const [cd, cw] = cut(a, car); go(a, cd, cw); return; }
+        if (car && (isRun ? t > 0.6 : car !== QB || t > 0.2 && car === QB)) { const [cd, cw] = contain(a, car); go(a, cd, cw); return; }
         // the area: the deepest threat in a deep one (wide: a third or a half of the field), the nearest in an underneath one
-        const deepZ = a.zone[0] >= 12, rad = deepZ ? 14 : 7, inZ = (r) => hyp((r.d - a.zone[0]) * (deepZ && r.d > a.zone[0] - 10 ? 0.4 : 1), r.w - a.zone[1]) < rad;
+        // (GM-24 a deep one keeps a hat on top of everything in his half of the field, the whole of it if he is the only
+        // one deep: whoever is deepest there, not only who runs into his spot)
+        const deepZ = a.zone[0] >= 12, rad = deepZ ? 14 : 7, half = deepZ ? (D.filter((y) => y.job === 'zone' && y.zone[0] >= 12).length > 1 ? WID / 2 : WID) : 0;
+        const inZ = (r) => (deepZ && r.d > a.zone[0] - 9 && Math.abs(r.w - a.zone[1]) < half) || hyp((r.d - a.zone[0]) * (deepZ && r.d > a.zone[0] - 10 ? 0.4 : 1), r.w - a.zone[1]) < rad;
         const inArea = a.help && a.help.job === 'route' && inZ(a.help) ? a.help : recv.filter((r) => (r.job === 'route' || r.job === 'scramble') && inZ(r)).sort((x, y) => (deepZ ? y.d - x.d : dist(x, a) - dist(y, a)))[0]; // (helping over the top: his man first)
         if (inArea && a.zoneOn !== inArea) { a.zoneOn = inArea; a.trail = Math.max(0.6, dist(a, inArea) * 0.4); }
         if (a.zoneOn && !inZ(a.zoneOn) && hyp(a.zoneOn.d - a.zone[0], a.zoneOn.w - a.zone[1]) > rad + 3) a.zoneOn = null;
         // a deep area keeps everything in front of him (over the top of the deepest in it); an underneath one sits under his man
         if ((a.bite ?? 0) > t && a.zone[0] >= 12) { const r = a.zoneOn || recv[0]; go(a, Math.max(4, r.d - 1), r.w, 0.8); return; } // (bitten on the stem: he comes down on it, and the route goes over him)
-        if (a.zoneOn) { const r = a.zoneOn; if (a.zone[0] >= 12) go(a, Math.max(a.zone[0] - 2, r.d + 2.5 + Math.max(0, r.vd) * 0.3), (r.w + a.zone[1]) / 2 * 0.3 + r.w * 0.7); else go(a, r.d + 0.6 - a.trail * 0.3, r.w); } else go(a, a.zone[0], a.zone[1]); return; }
+        if (a.zoneOn) { const r = a.zoneOn; if (a.zone[0] >= 12) go(a, Math.max(a.zone[0] - 2 + Math.min(6, t * 3), r.d + T.cushion + Math.max(0, r.vd) * 0.8), (r.w + a.zone[1]) / 2 * 0.3 + r.w * 0.7); else go(a, r.d + 0.6 - a.trail * 0.3, r.w); } else go(a, a.zone[0] + (a.zone[0] >= 12 ? Math.min(6, t * 3) : 0), a.zone[1]); return; } // (GM-24 deep: he bails as the play goes, and stays a cushion over the deepest, by how fast he is coming)
       default: go(a, a.d, a.w); a.state = 's';
     }
   }

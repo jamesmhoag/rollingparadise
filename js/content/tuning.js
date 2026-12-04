@@ -822,6 +822,7 @@ export const TUNING = {
     hotRead: 0.25, // GM-23 the passer sees the blitz coming and throws hot (times his passing)
     greenDog: 0.5, // GM-22 seconds before a man-coverage defender whose man stays in to block reads it and rushes
     greenDogP: 0.3, // GM-22 how often he does (on a screen, nearly always: the line lets him through)
+    cushion: 3, // GM-24 yards a deep defender keeps over the deepest receiver in his half
     help: 0.6, // GM-22 the deep safety shades over the offence's best receiver
     hailBat: 0.4, // GK-9 each extra defender under the heave bats it down
     lastPlay: 6, // GK-9 seconds left in a half that make it the last play: the kick in range, the heave out of it

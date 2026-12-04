@@ -5932,6 +5932,8 @@ export default {
   "help.tuner.gridiron.greenDog": "How long a defender in man coverage waits, when his man stays in to block, before he reads it and rushes the passer himself.",
   "tuner.gridiron.greenDogP": "Green dogs",
   "help.tuner.gridiron.greenDogP": "How often a defender in man coverage whose man stays in to block goes after the passer himself (on a screen, nearly always).",
+  "tuner.gridiron.cushion": "Deep cushion (yards)",
+  "help.tuner.gridiron.cushion": "How many yards a deep defender keeps over the deepest receiver in his half of the field (a hat on top).",
   "tuner.gridiron.help": "Safety help",
   "help.tuner.gridiron.help": "How often the deep safety shades over the offence's best receiver.",
   "tuner.gridiron.hailBat": "The heave batted down",
