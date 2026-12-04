@@ -59,8 +59,12 @@ export const emptySeat = (row, block) => HOUSE.full < 1 && hash(row * 131 + bloc
 // ((sx, sz), a unit direction in the world), how long they are for a body's height (len: short near midday, long late in
 // the day), and which way that is on a side-on close-up (side: −1 left, 1 right). For the look only (ST-2): no play
 // reads it. Set by the channel drawing the match, as the house is.
-export const LIGHT = { sx: 0.6, sz: 0.8, len: 0.45, side: 1 };
-export const setLight = (l) => { LIGHT.sx = l?.sx ?? 0.6; LIGHT.sz = l?.sz ?? 0.8; LIGHT.len = l?.len ?? 0.45; LIGHT.side = l?.side ?? 1; };
+// banks (indoors, DB-40): the lights hung over the floor instead of a sun, [x, z, height] each in the world: everything
+// throws a short faint shadow away from each of them, so a foot has several, radiating, darkest where they cross.
+export const LIGHT = { sx: 0.6, sz: 0.8, len: 0.45, side: 1, banks: null };
+export const setLight = (l) => { LIGHT.sx = l?.sx ?? 0.6; LIGHT.sz = l?.sz ?? 0.8; LIGHT.len = l?.len ?? 0.45; LIGHT.side = l?.side ?? 1; LIGHT.banks = l?.banks ?? null; };
+// where the shadow of a point h up over (x, z) falls on the ground, from each light: [[dx, dz], ...] (one for the sun)
+export const shadowsOf = (x, z, h) => (LIGHT.banks ? LIGHT.banks.map(([bx, bz, bh]) => { const f = h / Math.max(1, bh - h); return [(x - bx) * Math.min(f, 1.2), (z - bz) * Math.min(f, 1.2)]; }) : [[LIGHT.sx * LIGHT.len * h, LIGHT.sz * LIGHT.len * h]]);
 // away: [x, z], roughly the way the shadows must fall (the sun behind a ground's main stand), else any way
 export const lightOf = (seed, away = null) => {
   const a = hash((seed >>> 0) * 0.71 + 13) * Math.PI * 2, len = 0.25 + 1.15 * hash((seed >>> 0) * 0.53 + 29) ** 1.5;
@@ -70,10 +74,28 @@ export const lightOf = (seed, away = null) => {
 // a shadow on the ground from a foot at (x, z) for something h high: a pool under the foot drawn out toward where the
 // shadow of its top falls, thinning along the way
 function shadowOf(scr, c, x, z, h, rx, ry) {
-  const s = onScreen(c, [x, 0, z]), t = onScreen(c, [x + LIGHT.sx * LIGHT.len * h, 0, z + LIGHT.sz * LIGHT.len * h]); if (!s) return;
-  const n = t ? Math.min(6, Math.max(1, Math.round(Math.hypot(t[0] - s[0], t[1] - s[1]) / Math.max(1, rx)))) : 0;
+  const s = onScreen(c, [x, 0, z]); if (!s) return;
+  if (LIGHT.banks) return bankShadows(scr, c, x, z, h, s, rx, ry);
   scr.toneEllipse(Math.round(s[0]) + 1, Math.round(s[1]) + 1, rx, ry, 1);
-  for (let i = 1; i <= n; i++) { const u = i / n; scr.toneEllipse(Math.round(s[0] + (t[0] - s[0]) * u), Math.round(s[1] + (t[1] - s[1]) * u), Math.max(1, Math.round(rx * (1 - 0.45 * u))), ry, 1); }
+  const many = false, w = rx;
+  for (const [dx, dz] of shadowsOf(x, z, h)) {
+    const t = onScreen(c, [x + dx, 0, z + dz]); if (!t) continue;
+    const n = Math.min(6, Math.max(1, Math.round(Math.hypot(t[0] - s[0], t[1] - s[1]) / Math.max(1, w))));
+    for (let i = many ? 2 : 1; i <= n; i++) { const u = i / n; scr.toneEllipse(Math.round(s[0] + (t[0] - s[0]) * u), Math.round(s[1] + (t[1] - s[1]) * u), Math.max(1, Math.round(w * (1 - 0.45 * u))), ry, 1); }
+  }
+}
+// DB-40 under banks of lights: a shadow away from each bank, each a solid tapering shape from the foot (no dither, so
+// several do not break into speckle), the floor a step darker under one and two where they cross
+function bankShadows(scr, c, x, z, h, s, rx, ry) {
+  const hit = new Map(), x0 = Math.round(s[0]), y0 = Math.round(s[1]), w = Math.max(1, Math.round(rx * 0.6));
+  const add = (set, cx, cy, ax, ay) => { for (let j = -ay; j <= ay; j++) for (let i = -ax; i <= ax; i++) if ((i * i) / (ax * ax + 0.3) + (j * j) / (ay * ay + 0.3) <= 1) set.add((cy + j) * 4096 + cx + i); };
+  for (const [dx, dz] of shadowsOf(x, z, h)) {
+    const t = onScreen(c, [x + dx, 0, z + dz]); if (!t) continue; const one = new Set(), n = Math.max(1, Math.round(Math.hypot(t[0] - s[0], t[1] - s[1]) / Math.max(1, w * 0.7)));
+    for (let i = 0; i <= n; i++) { const u = i / n; add(one, Math.round(s[0] + (t[0] - s[0]) * u), Math.round(s[1] + (t[1] - s[1]) * u), Math.max(1, Math.round(w * (1 - 0.5 * u))), Math.max(1, ry - (u > 0.6 ? 1 : 0))); }
+    for (const k of one) hit.set(k, (hit.get(k) || 0) + 1);
+  }
+  for (const [k, n] of hit) { const py = Math.floor(k / 4096), px = k - py * 4096; scr.relight(px, py, px, py, () => Math.min(2, n)); }
+  void x0; void y0;
 }
 export function crowd(along, h, far, px, py, light, lively, sec, rough = 0) {
   if (LEAVE > 0 && hash(Math.floor(along / 0.85) * 37 + Math.floor(h / 0.95) * 131 + 11) < LEAVE * (0.6 + 0.4 * Math.min(1, Math.abs(along) / 60))) return far ? K : S; // (an empty seat)
@@ -98,6 +120,6 @@ export function cast(scr, c) {
   const list = [];
   return { add(depth, draw) { list.push([depth, draw]); },
     // (ST-3 the ball's shadow where the sun puts it: further off the higher it is)
-    ball(at, radius, put, flat = false) { const s = onScreen(c, at), sh = onScreen(c, [at[0] + LIGHT.sx * LIGHT.len * at[1], 0, at[2] + LIGHT.sz * LIGHT.len * at[1]]); const under = flat ? onScreen(c, [at[0], 0, at[2]]) : null; if (s) list.push([flat && under ? under[2] : s[2], () => { if (sh) scr.tone(Math.round(sh[0]) - 1, Math.round(sh[1]), 3, 1, 1); put(Math.round(s[0]), Math.round(s[1]), Math.max(1, Math.round((c.F * radius) / s[2]))); }]); },
+    ball(at, radius, put, flat = false) { const s = onScreen(c, at), shs = shadowsOf(at[0], at[2], at[1]).map(([dx, dz]) => onScreen(c, [at[0] + dx, 0, at[2] + dz])); const under = flat ? onScreen(c, [at[0], 0, at[2]]) : null; if (s) list.push([flat && under ? under[2] : s[2], () => { for (const sh of shs) if (sh) scr.tone(Math.round(sh[0]) - 1, Math.round(sh[1]), 3, 1, 1); put(Math.round(s[0]), Math.round(s[1]), Math.max(1, Math.round((c.F * radius) / s[2]))); }]); },
     flush() { for (const [, draw] of list.sort((a, b) => b[0] - a[0])) draw(); } };
 }

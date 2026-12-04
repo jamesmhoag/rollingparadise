@@ -204,6 +204,15 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
   const led = { dribblehoops: { A: { [HOOPS[7].squad[0].name]: { gp: 10, pts: 400, fgm: 160, fga: 300, tpm: 0, tpa: 0, ast: 0, reb: 0, stl: 0, blk: 0, vs: { B: { gp: 3, w: 3, l: 0, pts: 120 } } } } } };
   const c3 = hoopsCard(7, 0, 0, led, ['A', 'B']), c0 = hoopsCard(7, 0, 0, {}, ['A', 'B']); ok(parseFloat(c3.stats.find((x) => x[0] === 'PTS')[1]) > parseFloat(c0.stats.find((x) => x[0] === 'PTS')[1]) && c3.vs.w === c0.vs.w + 3, 'DB-37 the games since are added to the season and the head to head'); }
 
+// DB-40 the arena's lights: four shadows from each foot, one away from each bank; and the light set back after a draw,
+// so the other sports' suns are untouched.
+{ const { LIGHT, setLight, shadowsOf } = await import('../js/ui/fieldcam.js'), C3 = await import('../js/ui/channels/dribblehoops.js');
+  setLight({ banks: C3.BANKS }); const sh = shadowsOf(0, 0, 6); setLight(null);
+  ok(sh.length === 4 && new Set(sh.map(([dx, dz]) => `${Math.sign(dx)},${Math.sign(dz)}`)).size === 4, 'DB-40 under the arena lights a body throws four shadows, one away from each bank');
+  const teams = [7, 0], bc3 = DH.broadcast(DH.script(7, teams.map((team, i) => ({ p: i ? 0.4 : 0.6, team })))), ch3 = C3.dribblehoopsChannel(bc3, { teams }), s3 = screen(TV_W, TV_H);
+  ch3.draw(s3, bc3.beats.find((b) => b.kind === 'face' && b.cam === 'court').t);
+  ok(LIGHT.banks === null, 'DB-40 the arena lights are put back after the picture is drawn'); }
+
 // the studio show
 { const st = dribblehoopsStudio(77), scr = screen(TV_W, TV_H); let hl = 0;
   for (const g of st.segs.slice(0, 14)) { st.draw(scr, g.t + g.dur / 2); if (g.kind === 'hl') hl++; ok(scr.px.every((c) => c < TONES), 'DB-15 the studio show draws in the six tones'); }

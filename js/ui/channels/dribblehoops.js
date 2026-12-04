@@ -8,7 +8,7 @@
 // with one of the twelve animals' heads. Everything here is a function of
 // the moment, so the same second always draws the same picture.
 import { stinger, stingerAt, replayEdges } from '../station.js';
-import { W, E, S, K, H, M, darker, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
+import { W, E, S, K, H, M, darker, LADDER, screen, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { frame } from '../../sport/packing.js';
 import * as DH from '../../sport/dribblehoops.js';
 import { HOOPS } from '../../content/hoopteams.js';
@@ -19,7 +19,7 @@ import { hoopsCards } from '../../sport/stats.js';
 import { sides, card, callTimes, preCard, callLine, deskNames } from './globall.js';
 import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid, callText, studioMatch, deskOver } from './teamgame.js';
 import { camera, onScreen, poly, line3 } from '../pix3d.js';
-import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
+import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, LIGHT, setLight } from '../fieldcam.js';
 import { followTrack, liveliness } from '../follow.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { clamp } from '../../util.js';
@@ -473,7 +473,40 @@ function cameraFor(name, g) {
   const fx = clamp(g.fx, -(CX - 17), CX - 17), wide = clamp(1 - (Math.abs(g.fx) - 9) / 14, 0, 1);
   return camera([fx, 31, CZ + 47], [fx, 0, 2], lerp(0.6, 0.8, wide)); // (aimed a little low: the score bar is along the bottom)
 }
+// DB-40 the arena's lights: four banks hung high over the floor, one over each quarter of it ([x, z, height], feet in the
+// world). Everyone throws four short faint shadows, one away from each, darkest where they cross under the feet.
+export const BANKS = [[-24, -12, 42], [-24, 12, 42], [24, -12, 42], [24, 12, 42]];
+// DB-41 the shiny floor: everyone on it is seen again upside down in the boards under their feet, faint (one step toward
+// their own tones from the floor's), fading out from the feet down and gone a little past their knees' mirror; and the
+// banks of lights shine back off it as soft pools. Only on the floor and its apron, never on the stands.
+const RANK = []; LADDER.forEach((c, i) => { RANK[c] = i; });
+const BUF = new Map(), bufs = (w, h) => { let o = BUF.get(w * 4096 + h); if (!o) BUF.set(w * 4096 + h, (o = { fig: screen(w, h), floor: screen(w, h) })); return o; };
+function shine(scr, c, A, sec) {
+  const { fig, floor } = bufs(scr.w, scr.h), w = scr.w, h = scr.h;
+  floor.px.fill(0); poly(floor, c, [[-EDGE_X, 0, -EDGE_Z], [EDGE_X, 0, -EDGE_Z], [EDGE_X, 0, EDGE_Z], [-EDGE_X, 0, EDGE_Z]], 1);
+  // the lights off the floor: where each bank's mirror image (as far under the floor as it hangs over it) is seen
+  for (const [bx, bz, bh] of BANKS) { const m = onScreen(c, [bx, -bh, bz]); if (!m) continue; const x = Math.round(m[0]), y = Math.round(m[1]); if (x < -8 || x > w + 8 || y < 0 || y >= h || !floor.px[clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)]) continue;
+    const r = Math.max(2, Math.round(c.F * 3 / m[2])); scr.relight(x - r, y - r, x + r, y + r, (px, py) => (floor.px[py * w + px] && ((px - x) ** 2) / (r * r) + ((py - y) ** 2) / (r * r * 0.3) < 1 ? -1 : 0)); }
+  for (const a of A) {
+    const x = wx(a.p[0]), z = wz(a.p[1]), on = onScreen(c, [x, 0, z]), B = a.kt.B; if (!on || on[2] < 6) continue;
+    const gy = Math.round(on[1]); if (gy < 0 || gy >= h - 1) continue;
+    // (only the box round them: as tall as a body can reach with a hand up off a jump, and as wide)
+    const tallPx = Math.ceil((c.F * 13.5) / on[2]), x0 = Math.max(0, Math.round(on[0]) - tallPx), x1 = Math.min(w - 1, Math.round(on[0]) + tallPx), y0 = Math.max(0, gy - tallPx);
+    if (!floor.px[Math.min(h - 1, gy + 1) * w + clamp(Math.round(on[0]), 0, w - 1)]) continue; // (not stood on the floor: nothing under them to shine)
+    for (let y = y0; y <= gy; y++) fig.px.fill(255, y * w + x0, y * w + x1 + 1); const sk = skOf(a);
+    stood(fig, c, x, z, [a.h[0], -a.h[1]], B.unit, null, a.kt.look, { animal: a.kt.animal, pat: a.kt.pat, accent: a.kt.accent, build: B, up: a.up, sk, headSize: B.headSize, headTurn: sk.look * (B.left ? -1 : 1), nod: sk.nod, shadow: false });
+    let top = gy; for (let y = y0; y <= gy && top === gy; y++) for (let xx = x0; xx <= x1; xx++) if (fig.px[y * w + xx] !== 255) { top = y; break; }
+    const tall = Math.max(1, gy - top);
+    for (let y = top; y <= gy; y++) { const d = gy - y, ty = gy + d + 1; if (ty >= h || d > tall * 0.55) continue;
+      if (d > tall * 0.28 && ty % 2) continue; // (fading in streaks: every other row of it, further from the feet, as gloss on boards)
+      for (let xx = x0; xx <= x1; xx++) { const g = fig.px[y * w + xx]; if (g === 255) continue; const t = ty * w + xx; if (!floor.px[t]) continue;
+        const f = scr.px[t]; if (RANK[g] > RANK[f] + 1) scr.px[t] = darker(f, 1); else if (RANK[g] < RANK[f] - 1) scr.px[t] = darker(f, -1); } }
+  }
+}
 function paint(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
+  const was = { ...LIGHT }; setLight({ banks: BANKS }); try { paintLit(scr, c, sc, b, sec, sd, clocks, end, near, kick); } finally { setLight(was); }
+}
+function paintLit(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
   const e = b.e, swish = sc.net ?? -1, ft = e && b.kind === 'ft' ? { s: DH.hoopOf(e.team, b.q)[0] > CX ? 1 : -1, home: e.team === 1 } : null;
   const jeer = (b.cheer === 0 && b.hype >= 0.65) || (b.kind === 'whistle' && e?.team === 1 && e.kind !== 'charge');
   ground(scr, c, floorTone, arena(sd, sec, { hype: b.hype, cheer: b.cheer, ft, jeer }));
@@ -482,6 +515,7 @@ function paint(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null) {
   for (const tm of [0, 1]) slab(scr, c, list, wx(BENCH[tm]) - 9, wx(BENCH[tm]) + 9, -CZ - 6.4, -CZ - 4.6, 1.5, M, S);
   slab(scr, c, list, -6, 6, -CZ - 4.6, -CZ - 2.6, 2.7, H, K);
   if (sc.tunnel) { const [tx, ty] = sc.tunnel; slab(scr, c, list, wx(tx) - 3.4, wx(tx) - 2.6, -(ty - CZ) - 6, -(ty - CZ) + 0.5, 7.5, S, M); slab(scr, c, list, wx(tx) + 2.6, wx(tx) + 3.4, -(ty - CZ) - 6, -(ty - CZ) + 0.5, 7.5, S, M); slab(scr, c, list, wx(tx) - 3.4, wx(tx) + 3.4, -(ty - CZ) - 6, -(ty - CZ) + 0.5, 0.6, K, K); slab(scr, c, list, wx(tx) - 3.4, wx(tx) + 3.4, -(ty - CZ) - 6, -(ty - CZ) - 5, 7.5, K, K); } // (the home side's tunnel, its mouth dark)
+  shine(scr, c, sc.A, sec);
   for (const a of sc.A) { // (everyone is a hooper: their own body in a move of basketball's)
     const x = wx(a.p[0]), z = wz(a.p[1]), on = onScreen(c, [x, 0, z]), B = a.kt.B; if (!on || on[2] < 6) continue; // (nobody right up against a lens)
     if (a.kt.side != null && scr.note('actor', on[0], on[1] - 8, { side: a.kt.side, id: a.kt.id, animal: a.kt.animal })) continue;
