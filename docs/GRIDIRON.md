@@ -283,16 +283,17 @@ score and the time (`situ()` in js/sport/gridiron.js).
 ## As built: the numbers the report shows
 
 With the tuner's defaults, 300 games (`npm run report:gridiron 300`), every snap and return played by the matchups
-(Stage 23), the players moving by their numbers, every shoot worth ground and the reads at a distance in: 45 points a
-game; a side runs about 61 plays for 348 yards (235 passing, 113 rushing), 13 first downs, converts 4.2 of 14.4 third
-downs, scores 2.6 touchdowns and 1.5 field goals (of 1.8 tried), punts 6.3 times, turns it over 1.2 times, is sacked 2.6
-times and draws about 3 flags for 18 yards. **Runs**: 4.8 yards a carry; the middle run 4 yards; 38% gain 3 to 5, 36%
-less, 17% 6 to 9, 10% 10 or more. Quick passes 6.6 a snap, deep passes 9.2, play action 7.7, screens 1.9; about 60% of
-passes are caught, the middle catch 9 yards. 4% of games go to overtime; a margin of 7 or more in 64%, of 14 or more in
-34%. A game takes about a tenth of a second to play out. Still to tune: first downs short of football's 20 (more short,
-steady gains), and screens.
+(Stage 23) and every call made by the situation (Stage 24): 50 points a game; a side runs about 61 plays for 372 yards
+(237 passing, 135 rushing), 13 first downs, converts 4.2 of 14 third downs, scores 2.9 touchdowns and 1.5 field goals
+(of 1.8 tried), punts 5.7 times, turns it over 1.2 times, is sacked 1.8 times and draws about 3 flags for 20 yards.
+Runs go for 4.8 yards a carry (the middle carry 3 or 4; about 37% gain 3 to 5, 10% 10 or more). By the situation: 1st and
+10 or less is a pass about a third of the time, 1st and 15 four times in five; 2nd and 7 or less a third, 2nd and 10 or
+more three in four; 3rd and 1 one in five, 3rd and 3 or more four in five; the last five minutes, a side 9 or more
+behind passes four times in five, one 9 or more ahead one time in four. 8% of games go to overtime; a margin of 7 or
+more in 59%, of 14 or more in 26%. A game takes about a tenth of a second to play out. Still to tune: first downs short
+of football's 20, and screens.
 
-The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 85%.
+The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 83%.
 
 ## Not built yet
 
