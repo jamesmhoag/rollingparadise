@@ -15,7 +15,7 @@ import { TUNING } from '../content/tuning.js';
 import { ANIMALS } from '../content/packers.js';
 import { clamp, RNG } from '../util.js';
 import { tvBreaks, teamBets, signOff } from './teamgame.js';
-import { playSnap, PLAYS_OF } from './gridsim.js';
+import { playSnap, PLAYS_OF, PASSES, shoot1 } from './gridsim.js';
 import { CALIBRATION } from '../content/calibration.js';
 
 const G = () => TUNING.gridiron;
@@ -64,7 +64,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // (GR-20); every count is the player's, by his index
   const lu = [0, 1].map(() => Array.from({ length: 24 }, (_, i) => i)), hurt = [], outFor = [new Map(), new Map()];
   const PL = TM.map((tm) => [...tm.squad, ...tm.bench].map(() => ({ att: 0, cmp: 0, pyd: 0, ptd: 0, int: 0, car: 0, ryd: 0, rtd: 0, rec: 0, tgt: 0, cyd: 0, ctd: 0, tkl: 0, sk: 0, pick: 0, ff: 0, fgm: 0, fga: 0, xp: 0 })));
-  let q = 1, t = 0, off = 0, yl = 25, down = 1, togo = 10, w = MID, running = false, warned = false, hurry = false, otPoss = [0, 0], over = false, lastScore = -1, pc = 40, ran = false;
+  let q = 1, t = 0, off = 0, yl = 25, down = 1, togo = 10, w = MID, running = false, warned = false, hurry = false, otPoss = [0, 0], over = false, lastScore = -1, pc = 40, ran = false, tempo = 'huddle', setPc = 16;
   const pl = (k, i) => playerOf(teams[k], lu[k][i]), legs = (k, i) => wind[k][i], ps = (k, i) => PL[k][lu[k][i]];
   const edge = (k) => T.edge * s[k];
   // (a man's numbers in a matchup, times this: his side's edge, his legs, his side's mood)
@@ -79,8 +79,18 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // ---- the clock ----
   // a play's game time; then, if the clock is still running, the time to the next snap (the play clock's use: a huddle,
   // no huddle, or bleeding it)
-  // (ahead late it bleeds the play clock all the way down: GK-6)
-  const runoff = () => (bleed() ? 38 + rng.next() * 1.5 : (hurry ? T.hurrySecs : T.huddleSecs) + rng.next() * T.snapSpread);
+  // GK-11 the tempo, the offence's: the huddle (broken with about 20 on the play clock, up to the line and set, the snap
+  // in the last seconds of it); ahead late, the same but the snap at the last second (GK-6); the two-minute drill, no
+  // huddle and the snap as soon as they are set; and a side whose plays are going nowhere may go no huddle too, to
+  // catch the defence before it is set (a roll of the situation: the more plays in a row gone nowhere, the likelier).
+  // → the seconds from the end of the last play to the snap; setPc: the play clock as they set at the line
+  const slump = () => { let n = 0; for (let j = ev.length - 1; j >= 0 && n < 6; j--) { const e = ev[j]; if (e.act === 'snap' && !e.try) { if (e.off !== off || (e.yds ?? 0) >= 4 || e.first) break; n++; } else if (e.act === 'kick' || e.act === 'punt' || e.act === 'fg') break; } return n; };
+  const runoff = () => {
+    tempo = bleed() ? 'bleed' : hurry ? 'hurry' : rng.weighted(['huddle', 'nohuddle'], (x) => (x === 'huddle' ? 1 : slump() * T.noHuddle));
+    if (tempo === 'hurry' || tempo === 'nohuddle') { setPc = 40 - T.hurrySet - rng.next() * 3; const snapPc = setPc - (tempo === 'hurry' ? 0.5 + rng.next() * 2 : 1 + rng.next() * 3); return 40 - snapPc; }
+    const brk = T.huddleBreak + (rng.next() - 0.5) * 2 * T.breakSpread; setPc = brk - T.walkUp;
+    return 40 - (tempo === 'bleed' ? 0.6 + rng.next() * 0.8 : 1 + rng.next() * 5); // (the snap in the last seconds; the clock's last one when bleeding it)
+  };
   const bleed = () => q >= 4 && lead(off) > 0 && left() < 300;
   const tick = (secs) => {
     const before = left(); t = Math.min(quarterSecs(q), t + secs); ST[off].top += Math.min(secs, before);
@@ -88,7 +98,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   };
   // (the 40-second play clock starts as a play ends: what is left of it at the snap is pc, whether the game clock ran
   // meanwhile is ran; both for the score bar, GB-7)
-  const between = () => { const r = runoff(); pc = clamp(Math.round(40 - r), 1, 39); ran = running && left() > 0 && warned !== 'due'; if (ran) tick(r); if (warned === 'due') { warned = true; running = false; push('warn', { dt: 0, rt: 0 }); fin(ev.at(-1)); } };
+  const between = () => { const r = runoff(); pc = clamp(Math.round(40 - r), 1, 39); ran = running && left() > 0 && warned !== 'due'; if (ran) tick(r); if (warned === 'due') { warned = true; running = false; ran = false; /* (it ran to the warning and stopped there) */ push('warn', { dt: 0, rt: 0 }); fin(ev.at(-1)); } };
   // ---- possession ----
   const turnover = (spotForNew, nw = w) => { off = 1 - off; yl = clamp(Math.round(spotForNew), 1, 99); down = 1; togo = Math.min(10, 100 - yl); w = hashOf(nw); running = false; hurry = false; if (q >= 5) otPoss[off]++; };
   const firstDown = () => { down = 1; togo = Math.min(10, 100 - yl); };
@@ -128,6 +138,81 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const wts = { box: (1 - pe) * 1.6 * (goalLine ? 1.3 : 1) * (S.protect ? 1.5 : 1), zone: 0.7 + pe * 0.6, man: 0.8 * (goalLine ? 1.3 : 1), blitz: (0.15 + pe * 0.6) * (0.5 + tm.blitz) * (S.protect ? 1.5 : 1), prevent: S.chase && S.late > 0.7 && S.m < 0 ? 2.5 * S.late : 0.04 };
     return rng.weighted(DEFS, (d) => wts[d] * (T[`d_${d}`] ?? 1));
   };
+  // ---- the call's elements (GK-10): the play caller rolls each part of it by the situation: under centre or the
+  // shotgun; a run's lane (the family's plays: inside, off tackle, the sweep, a counter, the draw on a passing down) and
+  // its side (more often to the wide side of the field); a pass's concept, its drop (a step shorter or longer) and each
+  // receiver's route but the reads' (any of the routes that go as deep) ----
+  const FAM = { slant: 'q', hitch: 'q', stick: 'q', cross: 'm', dig: 'm', out: 'm', corner: 'd', post: 'd', go: 'd', seam: 'd', wheel: 'd' }, FAMS = { q: ['slant', 'hitch', 'stick'], m: ['cross', 'dig', 'out'], d: ['corner', 'post', 'go', 'seam', 'wheel'] };
+  const callOf = (o, S) => {
+    const name = S?.hail ? 'hail' : o === 'in' && S && S.pp > 0.6 && rng.chance(T.draw) ? 'draw' : rng.pick(PLAYS_OF[o].filter((x) => x !== 'draw' && x !== 'hail'));
+    const form = rng.weighted(['under', 'gun'], (f) => (f === 'under' ? { in: 0.6, pa: 0.6, out: 0.4 }[o] ?? 0.05 : { in: 0.4, pa: 0.4, out: 0.6 }[o] ?? 1));
+    const wide = w < MID ? 1 : w > MID ? -1 : rng.chance(0.5) ? 1 : -1, dir = rng.weighted([1, -1], (x) => (x === wide ? 0.6 : 0.4));
+    const cl = { name, form, dir };
+    const pp = PASSES[name];
+    if (pp && !pp.hail && !pp.screen) {
+      cl.drop = rng.weighted([-1, 0, 1], (x) => (o === 'quick' ? [1, 2, 0] : [0.5, 2, 0.7])[x + 1]);
+      cl.routes = {}; for (const [slot, rt] of Object.entries(pp.routes)) if (FAM[rt] && !pp.reads.includes(+slot)) cl.routes[slot] = rng.weighted(FAMS[FAM[rt]], (x) => (x === rt ? 2 : 1));
+    }
+    return cl;
+  };
+  // ---- at the line (GK-10): from the set to the snap, both sides read and answer one another, a shoot at a time ----
+  // Set, the defence shows a look (disguising its call: the free safety against the passer reading it): read, he knows
+  // the call; turned round, he also sees where the blitz comes from; the look sold, he takes it for another; nothing in
+  // it, he cannot tell. The centre reads the front (a blitzer against his protecting): read, he slides the protection
+  // to it (a back or the end kept in) and the passer has his hot read. The middle backer reads the offence's tells (its
+  // line's stances: a run or a pass): read, the defence knows which; turned round, the play itself. Then, while there is
+  // time, one man at a time (no lineman) shifts or goes in motion, against the man across from him: man coverage goes
+  // with him (so the passer learns it is man), a zone passes him on; the defence reading it hides which (turned round,
+  // shows the other), else beaten, his man is late getting set. The passer checks to the play that reads best against
+  // what he thinks the defence is, when he thinks the call will not work against it (a roll: mostly a run for a run
+  // and a pass for a pass), and the defence, reading his
+  // calls (the middle backer against the passer), checks again to meet it; and again, while the play clock lasts. A no
+  // huddle snap catches the defence before it is set (the passer against the middle backer): beaten, two of the back
+  // seven are not set; nothing in it, one.
+  // → { o, d, cl, pre: [{ s (seconds before the snap), dur, kind, who (a place: the offence's 0 … 10, the defence's 11 …
+  // 21), res, … }], ctx (the engine's: GM-29) }
+  const COVER_OF = { [RB]: 15, [WR1]: 18, [WR2]: 19, [WR3]: 21, [TE]: 16 }, MLB = 16, FS = 20;
+  const MAN = new Set(['box', 'man', 'blitz']);
+  const presnap = (S, o, d, hail) => {
+    const k = off, dk = 1 - k, sh = (a, ta, b, tb) => shoot1(rng, T, pl(a < D ? k : dk, a < D ? a : a), ta, pl(b < D ? k : dk, b), tb, num(a < D ? k : dk, a), num(b < D ? k : dk, b));
+    let cl = callOf(o, S); const pre = [], ctx = { dir: cl.dir, drop: cl.drop, routes: cl.routes }, total = Math.max(0, setPc - pc);
+    let s = total; const at = (kind, dur, o2) => { const x = { s: Math.round(s * 10) / 10, dur, kind, ...o2 }; pre.push(x); s = Math.max(0, s - dur); return x; };
+    if (hail) return { o, d, cl, pre, ctx };
+    let thinks = null, knowsRun = null;
+    // the look, the front, the tells
+    const look = sh(FS, 'cover', QB, 'pass'); thinks = look.res === 'hold' || look.res === 'rev' ? d : look.res === 'win' ? rng.pick(DEFS.filter((x) => x !== d && x !== 'prevent')) : null;
+    at('look', 1.2, { who: FS, res: look.res }); s = Math.max(0, s - 0.4 - rng.next() * 0.8);
+    if (d === 'blitz') { const c = sh(15, 'rush', 8, 'protect'); if (c.res === 'hold' || c.res === 'rev' || look.res === 'rev') { ctx.hot = true; const keep = [RB, TE].find((x) => !(PASSES[cl.name]?.reads || []).includes(x)); if (keep != null && !RUNS.has(o)) ctx.keep = keep; } at('slide', 1.2, { who: 8, res: c.res }); }
+    const tell = sh(7, RUNS.has(o) ? 'runblock' : 'protect', MLB, 'tackle'); if (tell.res === 'hold' || tell.res === 'rev') knowsRun = RUNS.has(o);
+    const counter = (oo) => rng.weighted(DEFS, (x) => (x === 'prevent' && !S.chase ? 0 : Math.max(0.02, 0.3 - READ[oo][x])));
+    if (knowsRun != null && s > 2) { const d0 = d; d = tell.res === 'rev' ? counter(o) : rng.weighted(DEFS, (x) => (x === 'prevent' && !S.chase ? 0 : Math.max(0.02, 0.3 - (knowsRun ? (READ.in[x] + READ.out[x]) / 2 : (READ.quick[x] + READ.deep[x]) / 2)))); if (d !== d0) at('dcheck', 1.6, { who: MLB, res: tell.res, from: d0, to: d }); }
+    // the shifts, one man at a time, while there is time; the checks; then a man sent in motion, going at the snap
+    const where = { [RB]: null, [WR1]: null, [WR2]: null, [WR3]: null, [TE]: null }, home = { [RB]: MID, [WR1]: MID - 17, [WR2]: MID + 17, [WR3]: MID - 9, [TE]: MID + 4.6 };
+    const move = (mv, motion) => {
+      const cov = COVER_OF[mv], r = sh(mv, 'route', cov, 'cover'), from = where[mv] ?? w + (home[mv] - MID), side = from < w ? -1 : 1;
+      const to = mv === RB ? w + (from > w ? -14 : 14) : mv === TE ? w - (from - w) : motion ? w - side * 3 : w - side * (mv === WR3 ? 9 : 12);
+      where[mv] = clamp(to, 2, WID - 2); ctx.align = { ...ctx.align, [mv]: where[mv] };
+      const man = MAN.has(d), shows = r.res === 'hold' ? null : r.res === 'rev' ? !man : man; if (shows != null && !thinks) thinks = shows ? 'man' : 'zone'; // (shows: what the coverage showed with him, true: man)
+      if (r.res === 'win') ctx.unset = [...(ctx.unset || []), cov - D];
+      if (motion) { s = Math.min(s, 2.2); ctx.motion = { slot: mv, dir: Math.sign(where[mv] - from) || 1 }; }
+      at(motion ? 'motion' : 'shift', motion ? 2.2 : 2.6, { who: mv, res: r.res, from, to: where[mv], cov, shows }); s = Math.max(0, s - (motion ? 0 : 0.5 + rng.next()));
+    };
+    const mover = (n) => rng.weighted([-1, RB, WR1, WR2, WR3, TE], (x) => (x < 0 ? 1 + n : x === WR3 || x === TE ? 0.35 : 0.2));
+    for (let n = 0; n < 2 && s > 6; n++) { const mv = mover(n); if (mv < 0) break; move(mv, false); }
+    // the checks, back and forth (only out of a call he thinks will not work against what he thinks it is)
+    for (let n = 0; n < 3 && thinks && READ[o][thinks] < 0 && s > 3; n++) {
+      const same = rng.chance(0.75), o2 = rng.weighted(PLAYS, (p) => (same && RUNS.has(p) !== RUNS.has(o) ? 0 : Math.max(0.02, 0.3 + READ[p][thinks]) * (RUNS.has(p) ? 1.1 - S.pp : 0.1 + S.pp)));
+      if (o2 === o) break;
+      const was = o; o = o2; cl = callOf(o, S); Object.assign(ctx, { dir: cl.dir, drop: cl.drop, routes: cl.routes }); if (ctx.keep != null && RUNS.has(o)) delete ctx.keep;
+      const r = sh(QB, 'pass', MLB, 'cover'); at('check', 2, { who: QB, res: r.res, from: was, to: o, thinks }); s = Math.max(0, s - 0.3 - rng.next() * 0.6);
+      if ((r.res === 'hold' || r.res === 'rev') && s > 1.6) { const d0 = d; d = counter(o); if (d !== d0) { at('dcheck', 1.6, { who: MLB, res: r.res, from: d0, to: d }); const again = sh(FS, 'cover', QB, 'pass'); thinks = again.res === 'hold' || again.res === 'rev' ? d : null; } else break; } else break;
+    }
+    if (s > 2.4) { const mv = mover(0); if (mv >= 0) move(mv, true); }
+    // the quick snap
+    if (tempo === 'nohuddle' || tempo === 'hurry') { const r = sh(QB, 'pass', MLB, 'cover'), n = r.res === 'win' ? 2 : r.res === 'nil' ? 1 : 0; if (n) { const back = [15, 16, 17, 18, 19, 20, 21].filter((x) => !(ctx.unset || []).includes(x - D)); for (let j = 0; j < n; j++) ctx.unset = [...(ctx.unset || []), back.splice(rng.int(back.length), 1)[0] - D]; at('quick', 0.6, { who: QB, res: r.res, n }); } }
+    if (ctx.unset) ctx.unset = [...new Set(ctx.unset)];
+    return { o, d, cl, pre, ctx };
+  };
   // ---- the play (GR-6) ----
   const D = 11, OFF_ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], DEF_ALL = OFF_ALL.map((i) => i + D); // (the defence's first place in a squad)
   const RET_UNIT = [RB, WR1, WR2, TE, 15, 16, 17, 20, 21, 18], COVER_UNIT = [18, 19, 20, 21, 15, 16, 17, TE, WR1, WR2];
@@ -136,12 +221,12 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // a snap played out (Stage 23): the call's play, the twenty-two at their numbers, each man's edge, legs and mood
   // folded into his (ctx.num); every man tires by his part in it, every hit can hurt either man (GR-20)
   // (a draw on a passing down: the inside run that looks like a pass, GK-1)
-  const play = (o, dc, form, yl0 = yl, S = null) => {
-    const k = off, dk = 1 - k, name = S?.hail ? 'hail' : o === 'in' && S && S.pp > 0.6 && rng.chance(T.draw) ? 'draw' : rng.pick(PLAYS_OF[o].filter((x) => x !== 'draw' && x !== 'hail'));
+  const play = (o, dc, form, yl0 = yl, S = null, cl = null, pctx = {}) => {
+    const k = off, dk = 1 - k, name = cl?.name ?? (S?.hail ? 'hail' : o === 'in' && S && S.pp > 0.6 && rng.chance(T.draw) ? 'draw' : rng.pick(PLAYS_OF[o].filter((x) => x !== 'draw' && x !== 'hail')));
     // (the clock as each side wants it, GK-6: the side chasing gets out of bounds, the side protecting stays in; their
     // defences the other way round)
     const clock = S?.chase ? 'out' : S?.protect ? 'in' : null, dclock = S?.protect ? 'stop' : S?.chase ? 'keep' : null;
-    const r = playSnap({ rng, T, play: name, def: dc, yl: yl0, w0: w, form, clock, dclock, down, togo, hail: !!S?.hail, off: Array.from({ length: 11 }, (_, i) => pl(k, i)), dfn: Array.from({ length: 11 }, (_, i) => pl(dk, D + i)),
+    const r = playSnap({ rng, T, ...pctx, play: name, def: dc, yl: yl0, w0: w, form, clock, dclock, down, togo, hail: !!S?.hail, off: Array.from({ length: 11 }, (_, i) => pl(k, i)), dfn: Array.from({ length: 11 }, (_, i) => pl(dk, D + i)),
       num: (side, i) => num(side ? dk : k, i), lite });
     const sideOf = (i) => (i < D ? k : dk);
     tire(k, OFF_ALL, 0.008); tire(dk, DEF_ALL, 0.008);
@@ -278,18 +363,11 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       fin(push('flag', { pen: { kind, team: side, who: pre, yds: gain }, rt: 2 })); running = false; return;
     }
     // the calls, and a timeout to get out of a bad one once they see the defence (GR-18)
-    const S = situ(); S.hail = hail; let o = hail ? 'deep' : offCall(S), d = hail ? 'prevent' : defCall(S), aud = null, dchk = false;
-    // GK-7 the check at the line: the passer reads the defence, and a call that will not work against it he changes (by
-    // his passing); the defence may check again to meet the new one
-    if (!hail && READ[o][d] <= -0.1 && rng.chance(T.audible * (0.4 + pl(k, QB).ty.pass))) {
-      const same = rng.chance(0.75), w = (p) => (p === o || (same && RUNS.has(p) !== RUNS.has(o)) ? 0 : Math.max(0, READ[p][d] + 0.12 - Math.max(0, READ[o][d] + 0.12)) * (RUNS.has(p) ? 1.1 - S.pp : 0.1 + S.pp)); // (mostly a run for a run, a pass for a pass: the down and distance still the down and distance; only to a better one)
-      if (PLAYS.some((p) => w(p) > 0)) { aud = o; o = rng.weighted(PLAYS, w); }
-      if (aud && rng.chance(T.audible * 0.4)) { const d0 = d; d = rng.weighted(DEFS, (x) => (x === 'prevent' && !S.chase ? 0 : Math.max(0, 0.12 - READ[o][x]))); dchk = d !== d0; }
-    }
-    if (READ[o][d] <= -0.2 && tos[k] > 0 && !(h2 && mins < 2.5) && rng.chance(T.toBadCall)) { tos[k]--; running = false; fin(push('to', { team: k, why: 'call' })); o = offCall(S); }
-    const form = o === 'in' || o === 'pa' ? (rng.chance(0.6) ? 'under' : 'gun') : o === 'out' ? (rng.chance(0.4) ? 'under' : 'gun') : 'gun';
-    const e = push('snap', { o, def: d, form, hurry, pc, ran, ...(aud ? { aud, dchk } : {}), ...(hail ? { hail: true } : {}) });
-    const r = play(o, d, form, yl, S); Object.assign(e, outcome(r));
+    const S = situ(); S.hail = hail; const call = presnap(S, hail ? 'deep' : offCall(S), hail ? 'prevent' : defCall(S), hail); let o = call.o, d = call.d, cl = call.cl;
+    if (READ[o][d] <= -0.2 && tos[k] > 0 && !(h2 && mins < 2.5) && rng.chance(T.toBadCall)) { tos[k]--; running = false; fin(push('to', { team: k, why: 'call' })); o = offCall(S); cl = callOf(o, S); call.ctx = { dir: cl.dir, drop: cl.drop, routes: cl.routes }; call.pre = []; }
+    const form = cl.form, checked = call.pre.find((x) => x.kind === 'check');
+    const e = push('snap', { o, def: d, form, hurry, pc, ran, tempo, setPc: Math.round(setPc * 10) / 10, pre: call.pre, ...(checked ? { aud: call.pre.filter((x) => x.kind === 'check')[0].from, dchk: call.pre.some((x) => x.kind === 'dcheck' && x.s < checked.s) } : {}), ...(hail ? { hail: true } : {}) });
+    const r = play(o, d, form, yl, S, cl, call.ctx); Object.assign(e, outcome(r));
     e.rt = Math.round((r.tt + 0.6) * 100) / 100; // (how long the play takes, as it is seen: to the whistle and a moment after)
     ST[k].plays++;
     let yds = Math.round(r.d), stop = false;
@@ -445,6 +523,19 @@ export const gridHit = BETS.hit, strengthsFor = BETS.strengthsFor, script = BETS
 // shows it (q, clock: [from, to] seconds into the quarter, score, down, togo, yl, off, tos, flag) and rp: a replay of an
 // earlier event shown on it; call (the line along the bottom from here on: { key, team, who, who2, n }), hype (0 … 1),
 // cheer (whose moment it was: the crowd is the home side's).
+// GK-10 the calls for what they do at the line: a shift or the motion (and what the coverage showed with it: a man
+// going with him, man; passed on, zone), a check by the passer, the defence's answer, the centre sliding the
+// protection to a blitz he saw, the quick snap catching the defence unset (a look read or sold: nothing to call)
+const LINE_CALL = { motion: { '': 'tv.gi.call.motion', man: 'tv.gi.call.motionman', zone: 'tv.gi.call.motionzone' }, shift: { '': 'tv.gi.call.shift', man: 'tv.gi.call.shiftman', zone: 'tv.gi.call.shiftzone' } };
+const PRE_CALL = (e, x) => {
+  const k = e.off, dk = 1 - k, look = x.shows == null ? '' : x.shows ? 'man' : 'zone';
+  if (x.kind === 'motion' || x.kind === 'shift') return { key: LINE_CALL[x.kind][look], team: k, who: x.who };
+  if (x.kind === 'check') return { key: 'tv.gi.call.audible', team: k, who: QB };
+  if (x.kind === 'dcheck') return { key: 'tv.gi.call.dcheck', team: dk, who: x.who };
+  if (x.kind === 'slide' && (x.res === 'hold' || x.res === 'rev')) return { key: 'tv.gi.call.slide', team: k, who: x.who };
+  if (x.kind === 'quick') return { key: 'tv.gi.call.quick', team: k };
+  return null;
+};
 export const PRE_SECS = 6, CARD_SECS = 5, TOSS_SECS = 5, HUDDLE_SECS = 2.4, LINE_SECS = 1.4, REPLAY_SECS = 3, AFTER_SECS = 2.4, WALKUP_SECS = 3.6;
 // a flag's call and a runner's move's call, by kind
 const PEN_CALL = { false: 'tv.gi.pen.false', offside: 'tv.gi.pen.offside', delay: 'tv.gi.pen.delay', hold: 'tv.gi.pen.hold', dhold: 'tv.gi.pen.dhold', dpi: 'tv.gi.pen.dpi', rough: 'tv.gi.pen.rough', mask: 'tv.gi.pen.mask' };
@@ -547,9 +638,17 @@ export function broadcast(m) {
     // ---- the plays ----
     const big = isBig(e), k = e.off;
     if (e.act === 'snap' && e.res !== 'kneel' && e.o !== 'spike' && !e.try) { // GB-2 between plays: the huddle or the caller, then the line-up
-      const ln = e.hurry ? 0.9 : LINE_SECS, hd = e.hurry ? 0 : HUDDLE_SECS;
+      const nh = e.hurry || e.tempo === 'nohuddle', ln = Math.max(e.hurry ? 0.9 : LINE_SECS, ((e.setPc ?? 0) - (e.pc ?? 0)) * T.betweenReal), hd = nh ? 0 : HUDDLE_SECS;
       const huddleShot = (huddle, tick) => (huddle ? add('huddle', hd, { cam: 'huddle', team: k, ...before(e), ...tick, hype: 0.3 }) : add('caller', hd, { cam: 'coach', team: rng.chance(0.75) ? k : 1 - k, ...before(e), ...tick, hype: 0.3 }));
-      const lineShot = (tick) => add('line', ln, { e, i, ...before(e), ...tick, hype: e.hail ? 0.7 : 0.35, line: true, ...(e.aud ? { call: { key: e.dchk ? 'tv.gi.call.audible2' : 'tv.gi.call.audible', team: k, who: QB } } : e.hail ? { call: { key: 'tv.gi.call.hail', team: k } } : {}) });
+      // GK-10 at the line, set to the snap: a beat for each thing they do there (a shift, the motion, a check, the
+      // defence's answer), with its call; snapAt: when the ball is snapped, so the picture knows where each is in it
+      const lineShot = (tick) => {
+        const t0 = t, snapAt = t0 + ln, sc = ln / Math.max(0.01, (e.setPc ?? 0) - (e.pc ?? 0)), cuts = [[ln, e.hail ? { key: 'tv.gi.call.hail', team: k } : null]];
+        for (const x of e.pre || []) { const c = PRE_CALL(e, x); if (c) cuts.push([clamp(x.s * sc, Math.min(0.3, ln), ln), c]); } // (a call at the snap itself: just before it)
+        cuts.sort((a, b2) => b2[0] - a[0]);
+        cuts.forEach(([from, c], n) => { const to = n + 1 < cuts.length ? cuts[n + 1][0] : 0; if (from - to < 0.25 && n + 1 < cuts.length) return;
+          add('line', Math.max(0.05, snapAt - to - t), { e, i, ...before(e), ...(tick ? ticking(e, snapAt - t, Math.max(0.05, snapAt - to - t)) : {}), hype: e.hail ? 0.7 : 0.35, line: true, snapAt, sc, call: c }); }); // (nothing to call: the bar clear)
+      };
       // GB-17 the time between plays, shown as it passes: from the end of the last play (if it was this side's snap,
       // and nothing came between) the sides walk back, huddle, walk up and set, the clocks running as they do, the
       // snap before the play clock runs out (cut to the huddle or the caller while they are in it)
@@ -574,9 +673,9 @@ export function broadcast(m) {
         else if (rest > 0) beats.at(-1).dur += rest, t += rest;
         if (hd) huddleShot(rest > 3 || rng.chance(0.55), {});
         add('walkup', walk, { e, i, chor, ...before(e), hype: 0.3 });
-        lineShot({});
+        lineShot(false);
         for (const x of [...since, ...beats.slice(beats.indexOf(since.at(-1)) + 1)]) Object.assign(x, ticking(e, t - x.t, x.dur)); // (the clocks through it all, to the snap)
-      } else { if (hd) huddleShot(rng.chance(0.55), ticking(e, hd + ln, hd)); lineShot(ticking(e, ln, ln)); }
+      } else { if (hd) huddleShot(rng.chance(0.55), ticking(e, hd + ln, hd)); lineShot(true); }
     } else if (e.act === 'fg' || e.act === 'punt' || e.act === 'snap') add('line', 1.2, { e, i, ...before(e), ...(e.pc != null ? ticking(e, 1.2, 1.2) : {}), hype: 0.4, line: true });
     else if (e.act === 'kick') add('line', 1.4, { e, i, ...before(e), hype: 0.45, line: true, call: { key: e.kind === 'onside' ? 'tv.gi.call.onside' : 'tv.gi.call.kickoff', team: e.off } });
     const o = { hype: 0.4, cheer: -1, cam: e.act === 'fg' ? 'kick' : 'main' };

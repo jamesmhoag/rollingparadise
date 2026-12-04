@@ -697,9 +697,11 @@ export const TUNING = {
     otMins: 10, // minutes in an overtime period
     otMax: 3, // overtime periods at most before the game is settled on a coin
     timeouts: 3, // timeouts a side has each half
-    huddleSecs: 33, // seconds off the clock between plays with a huddle (the play clock is 40)
-    hurrySecs: 13, // … with no huddle (behind late, the two-minute drill)
-    snapSpread: 8, // … give or take, up to
+    huddleBreak: 20, // GK-11 the play clock as the huddle breaks (it starts at 40 as the play ends)
+    breakSpread: 3, // … give or take, up to
+    walkUp: 4, // … seconds from the break to set at the line
+    hurrySet: 9, // … with no huddle, seconds from the end of the play to set at the line
+    noHuddle: 0.12, // … a side going nowhere goes no huddle to catch the defence (each play in a row gone nowhere, against 1 for the huddle)
     edge: 0.06, // how much a side's strength leans every one-on-one
     legs: 0.25, // how much fresher legs lean it
     mood: 0.12, // how much a frustrated side loses of them
@@ -748,7 +750,6 @@ export const TUNING = {
     fitS: 0.4, // … the safeties come down
     fitCB: 0.4, // … the corners leave their men
     comboOff: 0.5, // GM-5 a double team's second blocker comes off it to the second level after (seconds)
-    missYds: 3, // GM-14 a throw off target comes down this far from him (yards, more the deeper it goes)
     adjustReach: 3.5, // GM-14 … he can get to one this near (yards), by beating the throw
     closeReach: 4.5, // GM-14 a defender this near the catch can try to close on it (yards)
     closeGain: 2.5, // GM-14 … his won ground, times this, against the gap to the ball
@@ -772,18 +773,10 @@ export const TUNING = {
     holdOn: 2.2, // GM-13 after his reads, seconds a quarterback hangs on before he throws it away
     qbRun: 0.25, // … he runs when there is room
     scrambleBack: 3, // … receivers come back toward him (yards)
-    acc: 0.9, // a throw is on target
-    accSkill: 0.6, // … more for the better passer
-    accFall: 0.035, // … less each yard past 12
-    hurry: 0.25, // … less hurried
     tip: 0.02, // GM-13 a rusher in front of the passer, in his block, tips the throw
-    tipPick: 0.18, // … and it comes down to him
     breakOn: 0.25, // GM-14 seconds before the cover breaks on a ball in the air
     breakRange: 16, // … from as far as (yards)
     ballReach: 1.6, // … a defender this near where it comes down plays the ball (yards)
-    pickAt: 0.35, // … a won play on the ball is a pick (undercut or high-pointed)
-    catchOn: 0.85, // a throw on target with no one on the ball is caught
-    handsSkill: 0.4, // … more for better hands
     sackStrip: 0.15, // GM-11 a sack with a swipe knocks the ball out
     strip: 0.12, // … a tackle with a strip
     hitFumble: 0.03, // … a big hit
@@ -824,14 +817,13 @@ export const TUNING = {
     toOffence: 0.45, // behind late, the offence saves the clock with one
     toBadCall: 0.15, // a timeout to get out of a call that will not work
     betweenReal: 1, // GB-17 how much of the real time between plays the broadcast shows (1: all of it, as it passes)
-    audible: 0.25, // GK-7 the passer checks out of a call that will not work against the defence (times his passing)
-    hotRead: 0.25, // GM-23 the passer sees the blitz coming and throws hot (times his passing)
     greenDog: 0.5, // GM-22 seconds before a man-coverage defender whose man stays in to block reads it and rushes
     greenDogP: 0.3, // GM-22 how often he does (on a screen, nearly always: the line lets him through)
     reachOn: 2.2, // GM-25 a receiver this near where a good throw comes down gets to it (his last steps and his reach); further, he has to beat the throw
     easeMin: 0.35, // GM-26 a man with no hurry in his job moves at least this share of his top speed …
     easeYds: 6, // … easing to it over this many yards from where he is going
-    catchTackle: 0.5, // GM-25 a catch made with the cover on him (held at the catch point): hit as it comes in, this often
+    gravity: 10.7, // GM-27 yards a second each second: how high a pass goes for its time in the air, how a loose ball falls and bounces
+    rollDrag: 2.2, // GM-27 how quickly a loose ball on the grass skids and rolls to a stop (each second)
     carryYds: 12, // GM-24 an underneath zone man carries a vertical this far past his area's depth, up to the deep help
     cushion: 4, // GM-24 yards a deep defender keeps over the deepest receiver in his half
     help: 0.6, // GM-22 the deep safety shades over the offence's best receiver

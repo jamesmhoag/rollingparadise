@@ -85,9 +85,22 @@ ok(snaps.filter((e) => e.path).every((e) => e.path.every((p, i) => i === 0 || p[
 ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some((m) => m.kind === 'tackle')), 'GR-6 a play that ends in a tackle names the tackler');
 // GK-7 … GK-9, GM-22, GM-23: the checks at the line, the hot read, the help over the top and the green dog, the spike,
 // the last play
-{ const aud = snaps.filter((e) => e.aud && !e.dchk), rd = GI.READ, left = (e) => GI.quarterSecs(e.q) - e.t;
-  ok(aud.length > 0 && aud.reduce((a, e) => a + rd[e.o][e.def] - rd[e.aud][e.def], 0) / aud.length > 0.1 && aud.every((e) => e.o !== e.aud), 'GK-7 the passer checks out of a call that will not work into one that will');
+{ const chk = snaps.flatMap((e) => (e.pre || []).filter((x) => x.kind === 'check')), rd = GI.READ, left = (e) => GI.quarterSecs(e.q) - e.t;
+  ok(chk.length > 0 && chk.every((x) => rd[x.from][x.thinks] < 0 && x.to !== x.from) && chk.reduce((a, x) => a + rd[x.to][x.thinks] - rd[x.from][x.thinks], 0) / chk.length > 0.1, 'GK-7 the passer checks out of a call that will not work against what he reads into one that will');
   ok(snaps.some((e) => e.dchk), 'GK-7 the defence checks again to meet it');
+  // GK-10 at the line: the look, the shifts and the motion (one man at a time, never a lineman; the motion last, going
+  // at the snap), the centre's slide, the defence's checks, the quick snap; man coverage shown only by a man defence
+  // (or one that turned the read round)
+  const pre = snaps.flatMap((e) => (e.pre || []).map((x) => ({ ...x, e })));
+  ok(['look', 'shift', 'motion', 'check', 'dcheck', 'slide', 'quick'].every((k) => pre.some((x) => x.kind === k)), 'GK-10 the look, shifts, motion, checks both ways, the slide and the quick snap at the line');
+  ok(pre.filter((x) => x.kind === 'shift' || x.kind === 'motion').every((x) => [1, 2, 3, 4, 5].includes(x.who)) && snaps.every((e) => (e.pre || []).filter((x) => x.kind === 'motion').length <= 1 && (!(e.pre || []).some((x) => x.kind === 'motion') || e.pre.filter((x) => x.kind !== 'quick').at(-1).kind === 'motion')), 'GK-10 only a back, a receiver or the end moves, one at a time, the motion last');
+  ok(pre.filter((x) => x.kind === 'motion').every((x) => x.s <= 2.2 + 1e-9), 'GK-10 the man in motion is going at the snap');
+  ok(pre.filter((x) => (x.kind === 'shift' || x.kind === 'motion') && x.shows === true && x.res !== 'rev').every((x) => ['box', 'man', 'blitz'].includes(x.e.def) || pre.some((y) => y.e === x.e && y.kind === 'dcheck' && y.s < x.s)), 'GK-10 a man going with the shift shows man coverage');
+  ok(pre.filter((x) => x.kind === 'quick').every((x) => x.e.tempo === 'hurry' || x.e.tempo === 'nohuddle'), 'GK-10 the quick snap, without a huddle');
+  // GK-11 the huddle breaks with about 20 on the play clock; without one, they are set long before
+  const hud = snaps.filter((e) => e.tempo === 'huddle'), nh = snaps.filter((e) => e.tempo === 'hurry' || e.tempo === 'nohuddle');
+  ok(hud.length && hud.every((e) => Math.abs(e.setPc + T.walkUp - T.huddleBreak) <= T.breakSpread + 1e-6 && e.pc < e.setPc), 'GK-11 a huddle breaks with about 20 on the play clock, the snap after they are set');
+  ok(nh.length && nh.every((e) => e.setPc >= 40 - T.hurrySet - 3 - 1e-6 && e.pc > 20), 'GK-11 with no huddle they are set and snap it with most of the play clock left');
   ok(moves.some((m) => m.kind === 'hot') && snaps.filter((e) => e.moves?.some((m) => m.kind === 'hot')).every((e) => e.def === 'blitz'), 'GM-23 the hot read, against the blitz only');
   ok(moves.some((m) => m.kind === 'greendog'), 'GM-22 a man-coverage defender whose man stays in to block comes after the passer');
   const spikes = snaps.filter((e) => e.o === 'spike'), hails = snaps.filter((e) => e.hail);
@@ -200,7 +213,7 @@ ok(bc.total > 600 && bc.total < 7200, `GB-15 a game comes to some minutes on scr
 ok(B.filter((b) => b.kind === 'snap' && b.e.res !== 'kneel').every((b) => b.dur >= b.e.rt - 1e-6 && b.e.rt > 0), 'GB-3 every play is on screen until it is over');
 { let back = 0; for (let n = 1; n < B.length; n++) { const a = B[n - 1], b = B[n]; if (a.q === b.q && b.scene === 'field' && a.scene === 'field' && b.clock[0] < a.clock[1] - 1e-6 && !b.rp && !a.rp) back++; } ok(back === 0, `GB-7 the game clock never runs backwards between beats (${back})`); }
 ok(B.filter((b) => b.kind === 'line' && b.e?.act === 'snap' && b.e.ran).every((b) => b.clock[1] > b.clock[0] && b.pcl && b.pcl[0] > b.pcl[1]), 'GB-7 the game clock and the play clock count down through the line-up');
-ok(B.filter((b) => b.kind === 'line' && b.e?.act === 'snap').every((b) => !b.pcl || Math.abs(b.pcl[1] - b.e.pc) < 1e-6), 'GB-7 the play clock reaches its number at the snap');
+ok(B.filter((b, n) => b.kind === 'line' && b.e?.act === 'snap' && !(B[n + 1]?.kind === 'line' && B[n + 1].e === b.e)).every((b) => !b.pcl || Math.abs(b.pcl[1] - b.e.pc) < 1e-6), 'GB-7 the play clock reaches its number at the snap');
 // GR-20 injuries: the man down, a break when it can, helped off and his backup on; back in after a few snaps
 { const inj = all.filter((e) => e.act === 'inj'); ok(inj.length > N * 0.5 && inj.length < N * 4, `GR-20 injuries happen, now and then (${(inj.length / N).toFixed(2)} a game)`);
   ok(inj.every((e) => e.sub >= 24 && ['plays', 'game', 'weeks'].includes(e.sev)) && inj.some((e) => e.sev === 'plays') && inj.some((e) => e.sev !== 'plays'), 'GR-20 a backup comes on: for a few snaps, the game, or weeks');
