@@ -24,7 +24,7 @@ import { t } from '../text.js';
 import { iconKids } from './icons.js';
 import { t as tx } from '../text.js';
 import { brandSign } from './brand.js';
-import { packReveal } from './athletecards.js';
+import { athleteCard } from './athletecards.js';
 import * as AC from '../athletes.js';
 import { brandOfRoom } from '../content/brands.js';
 
@@ -396,16 +396,17 @@ function loungePanel() {
 // big board, one game at a time: that game's set in frame beside its board, every line and prop it takes, the stake,
 // plain ticket or parlay (its legs carried from game to game as you step through them), and the tickets you hold on it,
 // Checked there once it is over. Games your tickets need from earlier floors are on the big board too, to check.
-// An Athlete Pack at the counter (docs/ATHLETE-CARDS.md): five cards of the season's set, for the collection
+// An Athlete Pack at the counter (docs/ATHLETE-CARDS.md): a foil pack of the season's set, torn open as a trick pack is
+// (ui/foilpack.js), five cards inside, the chase card at the back, each new one marked
 function packBtn() {
-  const run = app.run, cost = R.athletePackPrice(run);
-  const b = btn(tx('book.athletePack', { amt: cents(cost) }), () => {
+  const run = app.run, cost = R.athletePackPrice(run), season = R.cardSeason();
+  const b = btn(tx('book.athletePack', { amt: cents(cost), season }), async () => {
     const before = new Set(Object.keys(AC.collection().have).filter((k) => AC.owned(k) > 0)), got = R.buyAthletePack(run);
     if (!got) return tryDo(false, b, tx('book.athletePack.short'));
-    sfx('earn', 0, { n: cost }); hud(); const fresh = new Set(got.filter((c) => !before.has(c.id)).map((c) => c.id));
-    openPanel(h('div', { class: 'col' }, h('h2', { text: tx('book.athletePack.opened') }), h('p', { class: 'sub', text: tx('book.athletePack.sub', { n: fresh.size }) }), packReveal(got, fresh),
-      h('div', { class: 'row' }, btn(tx('book.athletePack.back'), () => { closePanel(true); bookPanel(); }, null, 'go'))), { modal: true });
-  }, () => tx('book.athletePack.tip', { amt: cents(cost), n: D.TUNING.athletes.perPack }), 'small');
+    sfx('earn', 0, { n: cost }); hud(); closePanel(true);
+    await openPack(1, got, run.cls, { pack: AC.packOf(season), done: tx('book.athletePack.done'), fanned: tx('book.athletePack.fanned'), spread: 150, card: (c) => { const e = athleteCard(c, 1); if (!before.has(c.id)) e.append(h('i', { class: 'ac-new', text: tx('ac.new') })); return e; } });
+    bookPanel();
+  }, () => tx('book.athletePack.tip', { amt: cents(cost), n: D.TUNING.athletes.perPack, season }), 'small');
   return b;
 }
 function bookPanel() {
