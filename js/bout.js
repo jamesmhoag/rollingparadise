@@ -91,7 +91,9 @@ export const hardOf = (cell) => Math.max(0, ...cell.chips.filter((ch) => ch.kind
 function setHard(b, cell, n) { const h0 = cell.chips.find((ch) => ch.kind === 'hard'); if (h0) h0.life = Math.max(h0.life, n); else { const h1 = mkChip(b, 'hard', 0, { life: n }); cell.chips.push(h1); b.fx[h1.id] = 'spawn'; } }
 const unHard = (b, cell) => { for (const ch of cell.chips.filter((x) => x.kind === 'hard')) { cell.chips.splice(cell.chips.indexOf(ch), 1); b.fx[ch.id] = 'void'; } };
 // a Heli-Chipter lifts its stack: it is flying and plays from the bottom
-export const lifted = (cell) => cell.chips.some((ch) => ch.shop === 'heli');
+// a Heli-Chipter lifts its stack: the lifted end of the movers' family, the Anchor the still one. An anchored stack does
+// not fly (MV-2, MV-4)
+export const lifted = (cell) => cell.chips.some((ch) => ch.shop === 'heli') && !cell.chips.some((ch) => ch.resist === 'anchor');
 export const wet = (cell) => cell.chips.some((ch) => ch.wet > 0);
 // Sticky: the first timed modifier on the stack stops counting down
 const MODS = ['hard', 'feather', 'regen', 'burn', 'shock', 'corrupt', 'frost', 'lava', 'petal'];
@@ -114,7 +116,9 @@ const topPayableIdx = (cell) => { if (lifted(cell)) { for (let i = 0; i < cell.c
 // the next chip a fee reaches: the top solid chip, or the bottom one under a Heli-Chipter. Doom chips are skipped.
 const nextPay = (cell, pierce) => { if (pierce) return topPayableIdx(cell); const L = lifted(cell), n = cell.chips.length;
   for (let k = 0; k < n; k++) { const i = L ? k : n - 1 - k, ch = cell.chips[i]; if (!isHazard(ch) && ch.kind !== 'doom' && !passedBy(ch)) return i; } return -1; };
-const hasResist = (cell, el) => cell.chips.some((ch) => (ch.resist && resistsOf(ch.resist).includes(el)) || (ch.kind === 'made' && madeOf(ch)?.immune?.includes(el)));
+const resistsEl = (el) => (ch) => (ch.resist && resistsOf(ch.resist).includes(el)) || (ch.kind === 'made' && madeOf(ch)?.immune?.includes(el));
+// (given whose position it is, `s`, a resist grown over it from next door counts too: grownOver)
+const hasResist = (cell, el, s = null) => cell.chips.some(resistsEl(el)) || (!!s && grownOver(s, cell, resistsEl(el)));
 // a stack topped by a Frozen chip cannot be burned, corrupted, shocked or changed
 // A Frozen chip is frozen to the ground only when its stack stands in an iced-over Puddle. Anywhere else it is an
 // ordinary chip worth what it was made from: it can be bid, flipped, paid, burned or turned into another chip.
@@ -158,6 +162,18 @@ export function inward(s, r, c) {
   const mr = (s.rows - 1) / 2, mc = (s.dims.cols - 1) / 2, dr = r < mr ? 1 : r > mr ? -1 : r + 1 < s.rows ? 1 : -1, dc = c < mc ? 1 : c > mc ? -1 : c + 1 < s.dims.cols ? 1 : -1;
   return [[0, 0], [dr, 0], [0, dc], [dr, dc]].map(([a, d]) => ({ r: r + a, c: c + d })).filter((x) => x.r >= 0 && x.r < s.rows && x.c >= 0 && x.c < s.dims.cols).map((x) => ({ ...x, cell: s.grid[x.r][x.c] }));
 }
+// Growth (SZ-1 – SZ-3, SZ-6; play-test): a switch chip (a resist, Transpara) with Power in its stack grows from 1×1 to a
+// flat 2×2 laid inward, as the ring chips reach (SZ-4), and works on every stack it lies under. Growth is binary: one
+// size up, however much Power. It grows only where all four spaces are free of Holes, big chips and other flat chips;
+// otherwise it stays its size. It is still drawn in its own stack.
+export function grows(s, r, c) { const q = inward(s, r, c); return q.length === 4 && q.every((y) => !y.cell.hole && !y.cell.link && !(y.cell.anchor && (y.r !== r || y.c !== c)) && !y.cell.chips.some((ch) => ch.mat)); }
+// whether a chip passing `test` has grown over the stack at (r, c) from a stack next to it
+export function grownAt(s, r, c, test) {
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { if (!dr && !dc) continue; const x = s.grid[r + dr]?.[c + dc]; if (!x) continue;
+    if (x.chips.some((ch) => test(ch) && stackPower(s, x, ch) > 0) && grows(s, r + dr, c + dc) && inward(s, r + dr, c + dc).some((y) => y.r === r && y.c === c)) return true; }
+  return false;
+}
+const grownOver = (s, cell, test) => { for (let r = 0; r < s.rows; r++) { const c = s.grid[r].indexOf(cell); if (c >= 0) return grownAt(s, r, c, test); } return false; };
 // the top chip of a stack something may pick and take: the top solid chip that is not the Anchor (-1: none)
 const topTakeable = (cell) => { for (let i = cell.chips.length - 1; i >= 0; i--) { const ch = cell.chips[i]; if (isHazard(ch)) continue; if (!isAnchorChip(ch)) return i; } return -1; };
 const allCells = (s) => { const out = []; for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.dims.cols; c++) out.push({ r, c, cell: s.grid[r][c] }); return out; };
@@ -1189,7 +1205,7 @@ function validOn(b, s, def, t, payOnly) {
   const C = t.dims.cols, m = t.dims.meterRows, hidden = t !== s;
   // your opponent cannot aim at a Transpara stack, or a Shadow stack behind a taller one
   const fear = haunted(b, t); // a Ghost's row cannot be aimed at, by either Roller
-  const veiled = (r, c) => fear.has(r) || (hidden && (shopCount(t.grid[r][c], 'transpara') > 0 || (shopCount(t.grid[r][c], 'shadow') > 0 && r > 0 && solidCount(t.grid[r - 1][c]) > solidCount(t.grid[r][c]))));
+  const veiled = (r, c) => fear.has(r) || (hidden && (shopCount(t.grid[r][c], 'transpara') > 0 || grownAt(t, r, c, (ch) => ch.shop === 'transpara') || (shopCount(t.grid[r][c], 'shadow') > 0 && r > 0 && solidCount(t.grid[r - 1][c]) > solidCount(t.grid[r][c]))));
   const full = (r, c) => addsChips(def) && capacityLeft(t, t.grid[r][c]) <= 0; // an overloaded stack cannot be aimed at by a trick that adds to it
   const push = (r, c) => { if (r >= 0 && !veiled(r, c) && !full(r, c)) out.push(ref(t, r, c)); };
   if (def.type === 'expense' && def.side === 'opp' && def.approach !== 'none') // creatures over your own stacks can be attacked too
@@ -1378,7 +1394,7 @@ function strike(b, s, x, o = {}) {
     if (t && s.teslaTurn !== b.turn) { s.teslaTurn = b.turn; const foe = b.sides[1 - s.idx], n = 2 + charge(t.cell, t.ch, s);
       for (const y of b.rng.shuffle(allCells(foe).filter((z) => solidCount(z.cell))).slice(0, n)) strike(b, foe, y, { bounce: true });
       return 'grabbed'; } }
-  const cell = x.cell; if (!solidCount(cell) || hasResist(cell, 'shock') || iced(cell) || cell.chips.some((ch) => ch.kind === 'shock')) return 'resisted';
+  const cell = x.cell; if (!solidCount(cell) || hasResist(cell, 'shock', s) || iced(cell) || cell.chips.some((ch) => ch.kind === 'shock')) return 'resisted';
   const h = mkHazard(b, 'shock'); cell.chips.push(h); b.fx[h.id] = 'spawn';
   if (wet(cell) && !o.hop) { const adj = allCells(s).filter((y) => Math.abs(y.r - x.r) + Math.abs(y.c - x.c) === 1 && solidCount(y.cell)); if (adj.length) strike(b, s, b.rng.pick(adj), { ...o, hop: true }); }
   return 'landed';
@@ -1509,7 +1525,7 @@ function* settleSide(b, s) {
     const next = debtTarget(cell);
     emptyOut(b, cell);
     if (due.element === 'shock') strike(b, s, { r, c, cell });
-    else if (due.element && solidCount(cell) && !iced(cell) && !hasResist(cell, due.element) && !cell.chips.some((ch) => ch.kind === due.element) && !(wet(cell) && (due.element === 'burn' || due.element === 'lava'))) cell.chips.push(mkHazard(b, due.element));
+    else if (due.element && solidCount(cell) && !iced(cell) && !hasResist(cell, due.element, s) && !cell.chips.some((ch) => ch.kind === due.element) && !(wet(cell) && (due.element === 'burn' || due.element === 'lava'))) cell.chips.push(mkHazard(b, due.element));
     if (due.element === 'frost' && (wet(cell) || b.cold)) freezeTop(b, cell);
     if (att) att.dealt += paid + reached;
     b.trace?.push({ side: s.idx, r, c, owed, paid: paid + reached, paidChips: paidChips.map((ch) => ch.value), blocked, left: pool, hardStop });
@@ -1690,6 +1706,7 @@ const pitRec = (b, ch, from) => { const { from: _f, ...rest } = ch; void _f; ret
 function toHole(b, si, rec) { (b.gone ||= [[], []])[si].push(rec); if (rec.from === 'fee') b.stage.paid[si] -= rec.value; b.fx[rec.id] = 'gone'; }
 function toPit(b, si, ch, from) {
   if (!b.pit) return;
+  if ((ch.big || footOf(ch) > 1) && ch.value > 0 && TUNING.pit?.big === 'break') { b.fx[ch.id] = 'void'; for (const x of makeChange(b, ch.value)) toPit(b, si, x, from); return; } // a big chip breaks into its worth as it falls (tuner: Pit → big)
   const rec = pitRec(b, ch, from);
   const P = pitDims(b, si), spot = pitSpot(b, si, ch.id + b.turn * 7, solidCount({ chips: [ch] }));
   if (!spot && P.bottomless) { toHole(b, si, rec); return; } // no room (the caller has just added a fee to the Stage total)
@@ -2408,7 +2425,7 @@ function* creatureAct(b, s, cr) {
       const stay = cr.kind === 'mothership' && cr.r >= 0 && solidCount(s.grid[cr.r][cr.c]) && topTakeable(s.grid[cr.r][cr.c]) >= 0 ? { r: cr.r, c: cr.c, cell: s.grid[cr.r][cr.c] } : null;
       at = stay || b.rng.pick(live); const i = topTakeable(at.cell);
       if (cr.kind === 'ufo' || cr.kind === 'mothership') { const v = at.cell.chips.splice(i, 1)[0]; b.fx[v.id] = 'abduct'; if (isPayable(v)) s.destroyed += v.value; text = cr.kind === 'ufo' ? tx('feed.a-ufo-abducts-a') : tx('feed.the-mothership-beams-up'); if (cr.kind === 'mothership' && !solidCount(at.cell)) cr.life = 1; }
-      else if (cr.kind === 'dragon') { if (!hasResist(at.cell, 'burn') && !at.cell.chips.some((ch) => ch.kind === 'burn')) at.cell.chips.push(mkHazard(b, 'burn')); text = tx('feed.a-dragon-breathes-fire'); }
+      else if (cr.kind === 'dragon') { if (!hasResist(at.cell, 'burn', s) && !at.cell.chips.some((ch) => ch.kind === 'burn')) at.cell.chips.push(mkHazard(b, 'burn')); text = tx('feed.a-dragon-breathes-fire'); }
       else if (cr.kind === 'unicorn') { for (let k = at.cell.chips.length - 1; k >= 0; k--) if (!isHazard(at.cell.chips[k])) transform(b, at.cell, k); text = tx('feed.a-unicorn-transforms-a'); }
       else { transform(b, at.cell, i); text = tx('feed.a-fairy-transforms-a'); }
       emptyOut(b, at.cell);
@@ -2428,11 +2445,11 @@ function* ticks(b) {
       if (!cell.chips.includes(h)) continue;
       const drop = () => { cell.chips.splice(cell.chips.indexOf(h), 1); b.fx[h.id] = 'void'; };
       if (cardImmune(s, h.kind) && (h.kind === 'burn' || h.kind === 'lava')) continue; // a business card shrugs it off: it burns, and burns nothing
-      if (hasResist(cell, h.kind) || cardImmune(s, h.kind)) { drop(); touched.push(ref(s, r, c)); continue; }
+      if (hasResist(cell, h.kind, s) || cardImmune(s, h.kind)) { drop(); touched.push(ref(s, r, c)); continue; }
       if (iced(cell) && h.kind !== 'boom') { drop(); touched.push(ref(s, r, c)); continue; } // a Frozen chip shrugs it off
       touched.push(ref(s, r, c));
       if (h.kind === 'shock') { // 1¢ of Debt on two other stacks (one more next to a Battery, or from a wet stack); Absorption soaks instances
-        const others = allCells(s).filter((x) => x.cell !== cell && occupied(x.cell) && !hasResist(x.cell, 'shock') && !iced(x.cell));
+        const others = allCells(s).filter((x) => x.cell !== cell && occupied(x.cell) && !hasResist(x.cell, 'shock', s) && !iced(x.cell));
         const n = 2 + cell.chips.filter((ch) => ch.shop === 'battery').length + (wet(cell) ? 1 : 0); let soaked = false;
         for (const x of b.rng.shuffle(others).slice(0, n)) { if (absorbs(b, s, x.r, x.c)) soaked = true; else engage(b, null, s, x.r, x.c, 1, {}); }
         if (soaked || (!stuck(cell, 'shock') && --h.life <= 0)) drop(); continue; // an absorbed shock cannot repeat
@@ -2440,7 +2457,7 @@ function* ticks(b) {
       if (h.kind === 'corrupt' || h.kind === 'poison') { // 1¢ of Debt on its own stack every turn
         if (topPayableIdx(cell) >= 0) engage(b, null, s, r, c, 1, {});
         if (h.kind === 'corrupt') {
-          if (b.rng.chance(0.6)) { const free = allCells(s).filter((x) => x.cell !== cell && solidCount(x.cell) && !hasResist(x.cell, 'corrupt') && !x.cell.chips.some((ch) => ch.kind === 'corrupt')); if (free.length) b.rng.pick(free).cell.chips.push(mkHazard(b, 'corrupt', 2)); }
+          if (b.rng.chance(0.6)) { const free = allCells(s).filter((x) => x.cell !== cell && solidCount(x.cell) && !hasResist(x.cell, 'corrupt', s) && !x.cell.chips.some((ch) => ch.kind === 'corrupt')); if (free.length) b.rng.pick(free).cell.chips.push(mkHazard(b, 'corrupt', 2)); }
           if (!stuck(cell, 'corrupt') && --h.life <= 0) drop();
         }
         continue;
@@ -2463,12 +2480,12 @@ function* ticks(b) {
       if (i >= 0 && immuneTo(cell.chips[i], h.kind)) { drop(); continue; } // an immune chip puts the hazard out
       if (i >= 0) { const v = cell.chips.splice(i, 1)[0]; b.fx[v.id] = 'void'; if (isPayable(v)) { s.destroyed += v.value; burned += v.value; } }
       if (h.kind === 'lava') { // spills a Burning chip next door
-        const adj = allCells(s).filter((x) => Math.abs(x.r - r) + Math.abs(x.c - c) === 1 && solidCount(x.cell) && !iced(x.cell) && !hasResist(x.cell, 'burn') && !x.cell.chips.some((ch) => ch.kind === 'burn'));
+        const adj = allCells(s).filter((x) => Math.abs(x.r - r) + Math.abs(x.c - c) === 1 && solidCount(x.cell) && !iced(x.cell) && !hasResist(x.cell, 'burn', s) && !x.cell.chips.some((ch) => ch.kind === 'burn'));
         if (adj.length) { const x = b.rng.pick(adj); x.cell.chips.push(mkHazard(b, 'burn', 2)); touched.push(ref(s, x.r, x.c)); }
         if (!stuck(cell, 'lava') && --h.life <= 0) drop();
       }
       if (h.kind === 'burn') {
-        if (b.rng.chance(0.3)) { const adj = allCells(s).filter((x) => Math.abs(x.r - r) + Math.abs(x.c - c) === 1 && solidCount(x.cell) && !wet(x.cell) && !hasResist(x.cell, 'burn') && !x.cell.chips.some((ch) => ch.kind === 'burn'));
+        if (b.rng.chance(0.3)) { const adj = allCells(s).filter((x) => Math.abs(x.r - r) + Math.abs(x.c - c) === 1 && solidCount(x.cell) && !wet(x.cell) && !hasResist(x.cell, 'burn', s) && !x.cell.chips.some((ch) => ch.kind === 'burn'));
           if (adj.length) b.rng.pick(adj).cell.chips.push(mkHazard(b, 'burn', 2)); }
         if (!stuck(cell, 'burn') && --h.life <= 0) drop();
       }
@@ -2493,7 +2510,7 @@ function* ticks(b) {
       else { for (const ch of moving) { b.fx[ch.id] = 'void'; if (isPayable(ch)) s.destroyed += ch.value; } yield step(b, tx('feed.chips-are-lost-in', { name: CALAMITIES.wormhole.name }), [ref(s, r, c)], 'hazard'); }
     }
     for (const cal of s.calamities) {
-      if (cal === 'inferno') { const live = allCells(s).filter((x) => solidCount(x.cell) && !x.cell.chips.some((ch) => ch.kind === 'burn') && !hasResist(x.cell, 'burn'));
+      if (cal === 'inferno') { const live = allCells(s).filter((x) => solidCount(x.cell) && !x.cell.chips.some((ch) => ch.kind === 'burn') && !hasResist(x.cell, 'burn', s));
         if (live.length) { const x = b.rng.pick(live); x.cell.chips.push(mkHazard(b, 'burn')); yield step(b, tx('feed.a-stack-catches-fire', { name: CALAMITIES.inferno.name }), [ref(s, x.r, x.c)], 'hazard'); } }
       if (cal === 'audit' && b.turn % 2 === 0) { const hit = []; for (let c = 0; c < s.dims.cols; c++) { const r = frontRow(s, c); if (r >= 0 && engage(b, null, s, r, c, 1, {}).placed) hit.push(ref(s, r, c)); }
         if (hit.length) yield step(b, tx('feed.1-of-debt-on', { name: CALAMITIES.audit.name, name2: s.name }), hit, 'hazard'); }
@@ -2503,7 +2520,7 @@ function* ticks(b) {
       if (cell.black) { const near = around(s, r, c).filter((x) => solidCount(x.cell) && !anchored(x.cell) && !fixedCell(x.cell)); if (!near.length) continue;
         const x = b.rng.pick(near), v = x.cell.chips.splice(x.cell.chips.findIndex((ch) => !isHazard(ch)), 1)[0]; /* it takes the bottom chip */ b.fx[v.id] = 'void'; if (isPayable(v)) s.destroyed += v.value; emptyOut(b, x.cell);
         yield step(b, tx('feed.a-chip-is-pulled', { name: CALAMITIES.blackhole.name, name2: s.name }), [ref(s, x.r, x.c), ref(s, r, c)], 'hazard'); }
-      if (cell.volcano > 0) { const live = allCells(s).filter((x) => solidCount(x.cell) && !x.cell.chips.some((ch) => ch.kind === 'burn') && !hasResist(x.cell, 'burn'));
+      if (cell.volcano > 0) { const live = allCells(s).filter((x) => solidCount(x.cell) && !x.cell.chips.some((ch) => ch.kind === 'burn') && !hasResist(x.cell, 'burn', s));
         const x = live.length ? b.rng.pick(live) : null; if (x) x.cell.chips.push(mkHazard(b, 'burn'));
         if (--cell.volcano <= 0) { for (const ch of cell.chips.filter((y) => y.kind === 'volcano')) { cell.chips.splice(cell.chips.indexOf(ch), 1); b.fx[ch.id] = 'void'; }
           const L = allCells(s).filter((y) => y.cell.link && y.cell.link.r === r && y.cell.link.c === c); freeLinks(s, r, c); for (const y of [{ cell }, ...L]) y.cell.cut = (y.cell.cut || 0) + 1; } // dormant: one stack height lower
@@ -2595,8 +2612,11 @@ function reachSpan(b, s, at, M) {
   const R = M.reach || { to: 'touching', range: 1 }, range = Math.max(1, Math.min(5, R.range || 1)), here = (x) => x.r === at.r && x.c === at.c;
   const near = (x) => Math.max(Math.abs(x.r - at.r), Math.abs(x.c - at.c)) < range;
   if (R.to === 'inside') return allCells(s).filter((x) => (at.ch.mat ? inMat(at.ch, x.r, x.c) : here(x))); // its own footprint
-  if (R.to === 'lane' || R.to === 'column') return allCells(s).filter((x) => (R.to === 'lane' ? x.c === at.c : x.r === at.r)); // its row across the position (its lane), or its depth line (its column)
-  if (TOUCHES.includes(R.to)) return allCells(s).filter(range > 1 ? near : here); // its own stack, and the stacks within range
+  if (R.to === 'lane' || R.to === 'column') { // its row across the position (its lane), or its depth line (its column); with Power in its stack it widens to the next one inward (SZ-5)
+    const wide = stackPower(s, at.cell, at.ch) > 0, q = inward(s, at.r, at.c), lane = q.find((y) => y.c !== at.c)?.c, col = q.find((y) => y.r !== at.r)?.r;
+    return allCells(s).filter((x) => (R.to === 'lane' ? x.c === at.c || (wide && x.c === lane) : x.r === at.r || (wide && x.r === col))); }
+  if (TOUCHES.includes(R.to)) { if (range === 1 && stackPower(s, at.cell, at.ch) > 0 && grows(s, at.r, at.c)) return inward(s, at.r, at.c); // its own stack, grown to a flat 2×2 with Power (SZ-2)
+    return allCells(s).filter(range > 1 ? near : here); } // its own stack, and the stacks within range
   const local = ['sameType', 'named', 'typed'].includes(R.to) && range < 5;
   return (R.to === 'all' ? b.sides : R.to === 'theirs' ? [b.sides[1 - s.idx]] : [s]).flatMap((t) => allCells(t).filter((x) => !local || (t === s && near(x))).map((x) => ({ ...x, side: t })));
 }
@@ -3175,4 +3195,4 @@ export function summary(b, idx) {
 }
 
 // internals the tests drive directly
-export const _test = { mergeSeq, slidePlan, carryMove, moveStacks, toPit, addToMeter, deployHeld, creaturePhase, blockedBy, madeWork, placeMade, engage, settleAll, feeShares, setDebt, ticks, play, sidePhase, growth, strike, water, freezeTop, newCreature, setHard, arrange, chipPhase, placeFx, addToMeter };
+export const _test = { reachSpan, mergeSeq, slidePlan, carryMove, moveStacks, toPit, addToMeter, deployHeld, creaturePhase, blockedBy, madeWork, placeMade, engage, settleAll, feeShares, setDebt, ticks, play, sidePhase, growth, strike, water, freezeTop, newCreature, setHard, arrange, chipPhase, placeFx, addToMeter };

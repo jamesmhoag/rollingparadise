@@ -50,7 +50,7 @@ chips (what they were made with).
 | MV-1 | **The Anchor chip itself can't be moved**, by anything. | Built |
 | MV-2 | **The Anchor stops consequential moves**: carried by a mover, pushed by a slide, swept by the Tornado, pulled by the Black Hole, reshuffled by a Correction. | Built |
 | MV-3 | **The Anchor doesn't stop a direct move.** A creature or Scatter picks chips: an anchored stack no longer shelters, but the Anchor itself stays. A direct move out of an anchored stack takes only the chip picked. | Built |
-| MV-4 | **Heli is a mover too.** | Not built (Heli keeps its lift) |
+| MV-4 | **Heli is a mover too**: the lifted end of the family, the Anchor the still one. | Built: an Anchor in its stack keeps a Heli-Chipter's stack on the ground |
 | MV-5 | **A mover's effect value is how much it carries.** | Built (`carryMove`) |
 | MV-6 | **Same-kind movers, same direction, move together.** | Built (its own kind rides free, and does not move again that turn) |
 | MV-7 | **Same-kind movers, opposite directions, separate.** | Built as: a made chip's kind has one rule, so its own kind always rides together |
@@ -61,14 +61,18 @@ chips (what they were made with).
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| SZ-1 – SZ-3, SZ-5 – SZ-8 | Growth from 1×1 to a flat 2×2 by effect value. | Play-test: not built |
+| SZ-1 – SZ-3, SZ-6 | **Switch chips grow to a flat 2×2.** A resist (Burn, Frost, Shock, Acid, Corrupt, Poison, Boom) or Transpara with Power in its stack covers a 2×2 laid inward from its space, and works on every stack under it. Binary: one size up, however much Power. Only where all four spaces are free of Holes, big chips and other flat chips. A made chip reaching its own stack grows the same way. | Built for play (`grows`, `grownAt`; the chip is still drawn in its own stack) |
+| SZ-5 | **Lane and column chips widen** to the next lane or column inward with Power in their stack. | Built for play (made chips' lane and column reach) |
+| SZ-7 | **Whole-position chips** grow by count only. | Built (nothing to grow) |
+| SZ-8 | **A grown chip may lie across the Bet/Stake line.** | Built (the 2×2 goes inward wherever that is) |
 | SZ-4 | **The ring chips reach a flat 2×2 laid inward.** Harmony, Absorption and Uranium work on their own stack and the three toward the middle of the position (`inward()`), not the 8 around them. | Built (the reach; the chip is still drawn in its own stack) |
 | ST-1 | **It slides off, else it falls.** A chip pushed or carried onto a space where it can't sit goes to the nearest space that takes it (closest ring first, never back where it came from); with nowhere to go, it falls in the Pit, a chip with a value going in as a fee. For now: play it and see. | Built (`slideOff`, for what a mover carries) |
 
-Big chips into the Pit (Q1), the Sprinkler (Q2) and the Chip maker's "Chips of its own type" (Q3) are open.
+**Big chips into the Pit** sit behind a tuner switch (Gameplay tuner → Pit → *Big chips falling in*): *One spot, as it is* (the default, as before) or *Breaks into its worth* in basic chips. Taking a 2×2 footprint in the Pit is not built: the Pit keeps one spot per chip.
+
+The Sprinkler (Q1) and the Chip maker's "Chips of its own type" (Q2) are open.
 
 ## Questions to confirm
 
-1. **Big chips into the Pit:** one spot, its footprint, or broken into its worth?
-2. **Sprinkler:** one more shot (as built: one more space per Power), or a bigger splash?
-3. **"Chips of its own type":** remove it, or keep it only for chips that merge?
+1. **Sprinkler:** one more shot (as built: one more space per Power), or a bigger splash?
+2. **"Chips of its own type":** remove it, or keep it only for chips that merge?

@@ -85,6 +85,41 @@ const clear = (s) => { for (const row of s.grid) for (const cell of row) { cell.
   assert(red.left === 0 && red.debt === 0, `with it in the opponent's stack, the fee is 6¢ and each 3¢ chip counts 2¢: all three go (${red.left}, ${red.debt})`);
 }
 
+// growth (play-test): a switch chip with Power in its stack grows to a flat 2×2 laid inward and works on every stack
+// under it; without Power, or with a Hole in the way, it stays its size
+{
+  const { bout, me } = table(); clear(me);
+  const res = { ...fx('shock'), shop: 'shock' }; me.grid[0][0].chips = [chip('std'), res];
+  for (const [r, c] of [[0, 1], [1, 0], [1, 1], [2, 2]]) me.grid[r][c].chips = [chip('std')];
+  const isShock = (ch) => ch.shop === 'shock';
+  assert(!B.grownAt(me, 1, 1, isShock), 'without Power it covers only its own stack');
+  me.grid[0][0].chips.push(power());
+  assert(B.grows(me, 0, 0) && [[0, 1], [1, 0], [1, 1]].every(([r, c]) => B.grownAt(me, r, c, isShock)) && !B.grownAt(me, 2, 2, isShock), 'with Power it covers the 2×2 inward from its corner, and no further');
+  const x = { r: 1, c: 1, cell: me.grid[1][1] };
+  assert(B._test.strike(bout, me, x) === 'resisted', 'a lightning strike on a covered stack is resisted');
+  me.grid[1][1].hole = true;
+  assert(!B.grows(me, 0, 0) && !B.grownAt(me, 0, 1, isShock), 'a Hole in the 2×2: no growth');
+}
+
+// a made chip reaching its lane widens to the next lane inward with Power in its stack (SZ-5)
+{
+  const { bout, me } = table(); clear(me); const ch = chip('made', { model: 'x', power: 1 }), cell = me.grid[2][0]; cell.chips = [chip('std'), ch];
+  const span = () => [...new Set(B._test.reachSpan(bout, me, { r: 2, c: 0, cell, ch }, { reach: { to: 'lane' } }).map((x) => x.c))].sort();
+  assert(span().join() === '0', 'its own lane');
+  cell.chips.push(power());
+  assert(span().join() === '0,1', `and the next one inward with Power (${span()})`);
+}
+
+// a Big chip falling into the Pit: one spot as it is, or (tuner: Pit → big: 'break') broken into its worth
+{
+  const { TUNING } = await import('../js/content/tuning.js');
+  const drop = (how) => { const { bout, me } = table(); bout.pit[me.idx] = []; const was = TUNING.pit.big; TUNING.pit.big = how;
+    B._test.toPit(bout, me.idx, chip('std', { value: 4 * (bout.rules.maxDenom || 1), big: true }), 'fee'); TUNING.pit.big = was; return bout.pit[me.idx]; };
+  const one = drop('spot'), broke = drop('break');
+  assert(one.length === 1 && one[0].big, 'one spot, as it is');
+  assert(broke.length >= 2 && !broke.some((x) => x.big) && broke.reduce((n, x) => n + x.value, 0) === one[0].value, `broken into basic chips worth the same (${broke.map((x) => x.value)})`);
+}
+
 // a Resist chip deters fees one bigger per Power chip
 {
   const { bout, me, opp } = table(); clear(me); 

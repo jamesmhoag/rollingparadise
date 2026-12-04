@@ -452,7 +452,9 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
     }
   }
   // the umpire behind the plate, the base coaches in their boxes (windmilling a runner on, or both hands up), the kicker on deck
-  put(0, -11, 'stand', 1, { suit: K, legs: K, head: H });
+  // (a dinger: once it is over the fence the umpire raises an arm and twirls a finger, round and round, the runners home)
+  const twirl = live && p && p.res === 'dinger' && tt >= (p.hang || 2) - 0.1;
+  put(0, -11, twirl ? (Math.floor(sec * 6) % 2 ? 'up' : 'point') : 'stand', 1, { suit: K, legs: K, head: H });
   if (!b.move || b.move === 'walk' || b.move === 'foul' || b.move === 'kback') {
     for (const c of [1, 3]) { const sig = live && p ? p.sig.filter((x) => x.coach === c && x.t <= tt && tt - x.t < 1.2).at(-1) : null; put(COACH[c][0], COACH[c][1], sig ? (sig.go ? (Math.floor(sec * 8) % 2 ? 'up' : 'point') : 'jump') : 'stand', c === 1 ? -1 : 1, sd.small[kt], COACH_ID); }
     put(DECK[kt][0], DECK[kt][1], Math.floor(sec * 1.6) % 4 === 0 ? 'kick' : 'stand', kt ? -1 : 1, sd.small[kt], ((e?.slot ?? -1) + 1) % 9 === 8 ? 8 : ((e?.slot ?? -1) + 1) % 9); // (the kicker on deck, swinging a leg)
