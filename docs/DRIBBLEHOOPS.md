@@ -273,6 +273,8 @@ it; everyone on it is an athlete (TV-12) at their own height, turned as that cam
 | DB-16 | **A highlight** is a dunk, a three, a block, a basket through a foul, or a shot at the buzzer: from the move before it through the shot. | Auto |
 | DB-17 | **Pre-match**: a commercial break; the two teams named with their records and form; **the introductions** (DB-37); the anthem; a commercial; the tip-off. | Auto (order) · Lab |
 | DB-37 | **The introductions.** **The visitors first, during their shootaround** at the end they start attacking: all ten with a ball, each shooting from their own spot and the ball coming back to them off the floor, while their starters are introduced one at a time (about three and a half seconds each), the one named stood at the free-throw line. **Each has a card**: a head shot in the side's shirt, the number and the name, the position and the side, the season per game (FG%, 3P%, PTS, AST, STL, REB, BLK, in that order; a number the player hardly has, a centre's threes or a guard's blocks, is left off), and their record and points a game against tonight's side. Then **they clear the floor** to their bench, ball under the arm, and a commercial. **The home side in the dark**: the lights go out, two beams sweep the stands, and each starter in turn (about five and a half seconds each) **runs out of the home tunnel** at the far corner, down between two lines of their teammates from the bench, **slapping hands with each** as they pass (each one jumping after), seen from down on the floor beside them with the name along the bottom; then the cut to centre court and out into the spotlight, where their card comes up, the ones already out cheering along the line. **The crowd goes nuts for every one**: on its feet, and flashes going off all over the stands. **The anthem** with both benches on their feet in a line in front of their seats; a commercial; the tip-off. A season is what a player did before the House started keeping count (worked out from their numbers and their team's record then, as the records are) and every game since, yours and the league's; the head to head the same. The pregame show leaves out its own anthem for DribbleHoops. | Auto (order, the cards) · Lab |
+| DB-38 | **Hooks under the basket, taken where they stand.** A close shot within ten feet of the rim (tuner: *Hook shots inside*) goes up as a **hook**: side on to the rim, the ball carried up on one hand over the head and let go high, the other arm holding the defender off, a higher arc than a jumper (five feet over the rim). It changes how the shot looks, not how often it goes in. A close shot further out in the lane is a short jumper. **Nobody is moved while their shot is in the air**: the shooter goes up and lands where they stood, and only then follows the shot or gets back. Before, the shooter carried on toward their spot during the flight, and the picture slid them backwards through the jumper. | Auto · Lab |
+| DB-39 | **The ball looks like a basketball, and spins.** Two tones, lit from above and in its own shade below, with its seams: the two great circles round it and the two curved ones, drawn on the ball as the camera sees it. **Off the hand it spins the way it is going**: a shot, a free throw or a pass with **backspin** (the top turning back toward whoever let it go, about two turns a second); a loose ball, a rebound, a tip or one batted out **rolling forward** at its speed over its radius (at most four turns a second). The axis is level and square to the ball's path, worked out from where the ball was a moment before. Held, it lies still in the hands. Small in the picture the seams are a pixel or two; on the close cameras they read in full. | Auto (the spin's direction) · Lab |
 | DB-18 | **Between periods**: the buzzer, the benches; one ad after the first and third periods; at half time the announcers at their desk, the half's numbers (the score, each side's top scorer) and a break of three ads; a break before any overtime. **A timeout** is the huddle and one ad; in the last minute of the match there is no ad: the picture stays in the building, on both huddles. No ad twice running. | Auto |
 | DB-19 | The end: the buzzer, the winners together and jumping, the result with each side's top scorer. | Auto (order) · Lab |
 | DB-20 | **Play is seen at its own speed; only the clock is quick** (DR-33). A match runs some 46 minutes on screen with its breaks (the referee bringing the ball out after every basket added about three). Nobody has to watch it all: play a table and the ticket settles after it. A match settled while you were away picks up, when you come back, in its last minute. The length is what the show comes to, **not a requirement** (docs/SPORTS-TV.md): it can run as long as a real broadcast of the sport. | Auto · Game |
@@ -310,7 +312,7 @@ it; everyone on it is an athlete (TV-12) at their own height, turned as that cam
   but the others hold their spots.
 - **The coach's board** in the huddle, a towel over the shoulders of a player sat for fouls, the crowd leaving when the
   home side has lost.
-- **Moves that are not there yet**: a hook shot, a pump fake, a behind-the-back dribble, a defender running backwards,
+- **Moves that are not there yet**: a pump fake, a behind-the-back dribble, a defender running backwards,
   a rebounder fighting through a box-out (the box-out is a pose taken up; nobody is pushed by it).
 
 ## Decided
@@ -439,6 +441,11 @@ From your notes on the introductions:
 - **Each home starter runs out of the tunnel through their team for high fives**, the crowd going nuts (DB-37).
 - **The visitors at their shootaround, the home side in the dark**, one at a time, each with a card of their season and how they have done against tonight's side; the floor cleared and a commercial between; the anthem with both benches, a commercial and the tip-off (DB-17, DB-37).
 
+From your notes on the hooks and the ball:
+
+- **Close shots under the basket are hooks**, taken where the player stands, and no shooter is slid backwards through a jumper (DB-38).
+- **The ball is a basketball**: two tones and its seams, spinning the way it goes, backspin off the hand and rolling when loose (DB-39).
+
 ## Interpretations to confirm
 
 1. **The positions.** Your notes stopped after the point guard. The other four rows of the table are mine.
@@ -506,6 +513,8 @@ From your notes on the introductions:
     player's numbers, and the head to head from a few games between the sides then, so every card has something from
     the first match on. A number is left off below 1 shot, 0.6 threes, 2 points, 0.8 assists, 0.4 steals, 1 rebound or
     0.3 blocks a game.
+33. **Who hooks** (DB-38): everyone, inside ten feet: a big's is the sky hook, a guard's reads as a runner off one hand.
+    The post moves' fadeaway and turnaround stay jumpers.
 31. **Batted out** (DR-47): one miss in eight, never a free throw. The defence now takes about 65% of rebounds; the
     professional game is nearer 75%, so this leans the way your note asked. Say if it should come back.
 

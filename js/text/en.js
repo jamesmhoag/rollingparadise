@@ -5060,6 +5060,8 @@ export default {
   "help.tuner.dribblehoops.bankClose": "Chance a close shot from the angle (30° to 60° off straight on) goes off the glass. It changes how it goes in, not whether. Layups from the side always do.",
   "tuner.dribblehoops.bankMid": "… a mid-range shot",
   "help.tuner.dribblehoops.bankMid": "Chance a mid-range shot from the angle goes off the glass, more for a good mid-range shooter. Never from straight on or behind the arc.",
+  "tuner.dribblehoops.hookIn": "Hook shots inside (feet)",
+  "help.tuner.dribblehoops.hookIn": "A close shot taken this near the rim goes up as a hook: one hand, side on to the rim, the other arm holding the defender off. It changes how the shot looks, not how often it goes in.",
   "tuner.dribblehoops.foulTired": "… more from a spent defender",
   "help.tuner.dribblehoops.foulTired": "How much more often a defender with no wind fouls.",
   "tuner.dribblehoops.andOne": "A fouled shot still goes in",

@@ -353,12 +353,14 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     won(e, tm, i, land, 0.8, () => dist(pos[k][i], hp) <= 6.5);
   }
   // everyone's run to the glass (or back) while a shot is in the air
-  const crash = () => {
+  // (shooter: they land where they went up, and follow the shot only once it is down: never moved while it is in the air)
+  const crash = (shooter = -1) => {
     const k = P.off, d = 1 - k, hp = hoop(k), dr = dirOf(k, q); clearGo();
     go[k][4] = [hp[0] - dr * 4, WID / 2 + 4]; go[k][3] = [hp[0] - dr * 5, WID / 2 - 5]; if (rng.chance(TM[k].crash)) go[k][2] = [hp[0] - dr * 8, WID / 2 + (pos[k][2][1] > WID / 2 ? 9 : -9)];
     go[k][0] = up(k, 52, 0);
     go[d][4] = [hp[0] - dr * 2.5, WID / 2 + 2]; go[d][3] = [hp[0] - dr * 3.5, WID / 2 - 3.5]; go[d][2] = [hp[0] - dr * 6, WID / 2 + (pos[d][2][1] > WID / 2 ? 6 : -6)];
     if (rng.chance(T.leak)) go[d][1] = up(d, 60, 12); // (a guard leaks out)
+    if (shooter >= 0) go[k][shooter] = null;
   };
   // i shoots. o: look, by (the defender on it), juke, kind (a pull-up's), foul (a blocking foul: fouled for sure),
   // pick, def, sp, dp (the picks that led to it), step (off a step back)
@@ -368,22 +370,25 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // AD-6: a forward or centre close in with a hand on them can go to a post move: a cleaner look
     const post = kind === 'close' && i >= 3 && look !== 'open' && !o.sp && !o.pick && rng.chance(T.postMove) ? ['fade', 'hook', 'turn'][Math.floor(rng.next() * 3)] : null;
     if (post) look2 = look === 'marked' ? 'covered' : 'open';
+    // DB-38: a shot from close in under the basket goes up as a hook (one hand, side on to the rim, the other arm holding the
+    // defender off): taken where they stand, never backed out to a cleaner jumper. How it looks, not how often it goes in.
+    const hook = kind === 'close' && post !== 'fade' && post !== 'turn' && dist(p0, hp) <= T.hookIn;
     const pts = kind === 'three' || kind === 'deep' ? 3 : 2, near = kind === 'dunk' || kind === 'layup' || kind === 'close', heave = rangeOf(p0, k, q) === 'heave';
     const flight = 0.5 + dist(p0, hp) / 36, buzzer = left() < flight * rate() + 1.2;
-    const e = push('shot', { who: i, kind, look: look2, pts, by, res: 'miss', at: [Math.round(p0[0] * 100) / 100, Math.round(p0[1] * 100) / 100], bank: bankOf(k, i, kind, p0), juke: !!(o.juke || P.moment > now), brk: P.brk, buzzer, step: !!o.step, sp: o.sp, dp: o.dp, pick: o.pick, def: o.def, play: P.play, post, ...(o.take ? { take: o.take, gather: o.gather, v: o.v } : {}) });
+    const e = push('shot', { who: i, kind, look: look2, pts, by, res: 'miss', at: [Math.round(p0[0] * 100) / 100, Math.round(p0[1] * 100) / 100], bank: bankOf(k, i, kind, p0), juke: !!(o.juke || P.moment > now), brk: P.brk, buzzer, step: !!o.step, sp: o.sp, dp: o.dp, pick: o.pick, def: o.def, play: P.play, post, hook, ...(o.take ? { take: o.take, gather: o.gather, v: o.v } : {}) });
     const p = pMake(k, i, kind, look2, e.juke) * (heave ? 0.1 : 1);
     // DR-29: by where it is taken: most at the rim, less close in, rare on a jump shot from outside (a closeout too far)
     const pf = by >= 0 ? T.foulShot * (look2 === 'marked' ? 1 : look2 === 'covered' ? T.foulCov : T.foulCov * 0.5) * (kind === 'dunk' || kind === 'layup' ? T.foulRim : kind === 'close' ? 1 : kind === 'mid' ? T.foulMid : T.foulThree) * (1 + T.foulTired * tired(d, by)) : 0;
     if (o.foul || rng.chance(pf)) { // DR-30: a foul on the shot: a hard basket to make, and one more if it goes; else the line
       const made = rng.chance(p * T.andOne); e.res = made ? 'and1' : 'foul'; if (made) points(k, i, pts);
-      crash(); advance(flight); fin(e, flight);
+      crash(i); advance(flight); fin(e, flight);
       foulOn(d, by, o.foul ? 'block' : 'shot', made ? 1 : pts); return freeThrows(k, i, made ? 1 : pts);
     }
     if (look2 === 'marked' && by >= 0) { // DR-15: a hand to it: blocked, or it goes up as a marked shot
       const me = pl(k, i), him = pl(d, by), pb = T.block * (near ? 1.5 : 1) * (kind === 'dunk' ? 0.5 : 1) * clamp(1 + (him.ft - me.ft) + (him.hops - me.hops) * 0.8, 0.3, 2.5);
       if (rng.chance(pb)) { e.res = 'block'; advance(0.5); fin(e, 0.5); return loose(inCourt([p0[0] + span(-7, 7), p0[1] + span(-7, 7)]), d); }
     }
-    crash();
+    crash(i);
     if (rng.chance(p)) { e.res = 'make'; points(k, i, pts); advance(flight); fin(e, flight); return baseIn(d); }
     advance(flight); fin(e, flight); rebound(kind, p0);
   }

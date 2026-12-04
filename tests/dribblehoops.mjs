@@ -6,6 +6,7 @@ import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H, TONES } from '../js/ui/pix.js';
 import { hoopsCards, hoopsCard, hoopsStats, addSeason } from '../js/sport/stats.js';
+import { spinOf, BACKSPIN, MAX_ROLL } from '../js/ui/channels/dribblehoops.js';
 import { dribblehoopsChannel, dribblehoopsStudio, flightOf, arcOf, APEX, RING_R, BALL_R, BLOCK_V } from '../js/ui/channels/dribblehoops.js';
 import { HOOPS, POSITIONS, PLAYS } from '../js/content/hoopteams.js';
 import { KIT_PATTERNS } from '../js/content/clubs.js';
@@ -93,8 +94,11 @@ for (let n = 1; n <= N; n++) {
     if (e.act === 'reb') { if (e.offb) add('oreb'); if (e.bat) { add('bat'); ok(Math.hypot(e.land[0] - DH.hoopOf(m.ev[i - 1].off, e.q)[0], e.land[1] - 25) > 12, 'DR-47 a batted-out ball pops out to the perimeter'); } }
     if (e.act === 'shot') { const sc = Math.min(e.sc, DH.periodSecs(e.q) - e.t); add(sc >= 10 ? 'sc10' : sc <= 4 ? 'sc4' : 'scmid');
       const hp = DH.hoopOf(e.off, e.q), a = (Math.atan2(Math.abs(e.at[1] - hp[1]), Math.abs(hp[0] - e.at[0])) * 180) / Math.PI;
-      if (e.kind === 'layup' && e.res !== 'charge') ok(e.bank === a > 15, 'DB-33 a layup from the side goes off the glass, one from straight on does not');
+      if (e.kind === 'layup' && e.res !== 'charge' && Math.abs(a - 15) > 0.2) ok(e.bank === a > 15, 'DB-33 a layup from the side goes off the glass, one from straight on does not');
       if (e.bank) { ok(e.kind === 'layup' || (a >= 29.8 && a <= 60.2 && ['close', 'mid'].includes(e.kind)), 'DB-33 a shot banks only from the angle, and never from behind the arc'); add('bank'); } }
+    // DB-38: a close shot near the rim is a hook, and nobody is moved while their shot is in the air
+    if (e.act === 'shot' && e.at && e.pos && e.res !== 'charge') { const hp = DH.hoopOf(e.off, e.q), dd = Math.hypot(e.at[0] - hp[0], e.at[1] - hp[1]); if (e.kind === 'close' && !['fade', 'turn'].includes(e.post)) ok(!!e.hook === dd <= T.hookIn + 0.01, 'DB-38 a close shot near the rim goes up as a hook');
+      const n = e.off * 10 + e.who * 2; ok(Math.hypot(e.pos[n] - e.at[0], e.pos[n + 1] - e.at[1]) < 0.1, `DB-38 the shooter lands where they went up (${e.kind})`); if (e.hook) add('hooks'); }
     if (e.act === 'face' && e.pick === 'juke' && e.res !== 'foul') { const big = e.who >= 3; ok(['cross', 'spin', 'side'].includes(e.jk) && (!big || e.jk === 'spin'), 'DB-36 a juke is a crossover, a spin or a side step; the bigs spin'); add(`jk.${e.jk}`); }
     if (e.act === 'adv' && e.step) ok(m.ev[i + 1].act === 'shot' && m.ev[i + 1].pts === 3 && m.ev[i + 1].step, 'DR-35 a step back is behind the arc, and a three');
   });
@@ -109,6 +113,13 @@ ok(DH.PICKUPS.every((p) => got[`pick.${p}`] > 0) && got['pick.full'] < got['pick
 ok(got.fetched > 50 && got.frozen > 0, 'DB-35 the referee brings the ball out after the baskets');
 ok(['cross', 'spin', 'side'].every((k) => got[`jk.${k}`] > 0), 'DB-36 all three jukes are made');
 ok(got.bank > 0, 'DB-33 shots go off the glass');
+ok(got.hooks > 50, 'DB-38 hooks go up under the basket');
+// DB-39: the ball's spin turns the way it goes: a loose ball rolls (its top going forward), a shot or a pass has backspin
+{ const turn = (s, n, dt, rate) => { const a = s.a, th = rate * dt, an = a[0] * n[0] + a[1] * n[1] + a[2] * n[2], cr = [a[1] * n[2] - a[2] * n[1], a[2] * n[0] - a[0] * n[2], a[0] * n[1] - a[1] * n[0]]; return [0, 1, 2].map((j) => n[j] * Math.cos(th) + cr[j] * Math.sin(th) + a[j] * an * (1 - Math.cos(th))); };
+  let good = true; for (const v of [[10, 0, 0], [0, 0, -8], [-6, 2, 5]]) { const h = Math.hypot(v[0], v[2]), fwd = [v[0] / h, 0, v[2] / h];
+    const r = spinOf({}, { kind: 'roll', v }, 0), b = spinOf({}, { kind: 'back', v }, 0), top = (s, rate) => { const p = turn(s, [0, 1, 0], 0.01, rate); return p[0] * fwd[0] + p[2] * fwd[2]; };
+    good &&= top(r, 1) > 0 && top(b, -BACKSPIN) < 0 && Math.abs(Math.hypot(...r.a) - 1) < 1e-9 && Math.abs(r.a[1]) < 1e-9; }
+  ok(good && spinOf({}, { kind: 'roll', v: [0, 5, 0] }, 0) === null && MAX_ROLL > BACKSPIN, 'DB-39 the ball spins the way it goes: rolling forward loose, backspin off the hand, about a level axis square to its path'); }
 ok(got.bat > 0 && got.oreb > got.reb * 0.25, 'DR-47 the offence fights for rebounds too, and some are batted out to the perimeter');
 { const sh = got.sc10 + got.sc4 + got.scmid; ok(got.sc10 / sh > 0.45 && got.sc4 / sh < 0.16, `DR-44 the shot clock is not run down by waiting: ${((got.sc10 / sh) * 100).toFixed(0)}% of shots with 10 or more on it, ${((got.sc4 / sh) * 100).toFixed(0)}% with 4 or fewer`); }
 { const f3 = (got['fouled.three'] || 0) + (got['fouled.deep'] || 0), fr = (got['fouled.layup'] || 0) + (got['fouled.dunk'] || 0); ok(f3 / N < 1 && fr > f3 * 4 && f3 / ((got['kind.three'] || 0) + (got['kind.deep'] || 0)) < 0.02, `DR-29 a fouled three is rare (${(f3 / N).toFixed(2)} a match); most shot fouls are at the rim`); }

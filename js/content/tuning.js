@@ -654,6 +654,7 @@ export const TUNING = {
     foulRim: 2, // … how much more at the rim (a close shot: as it is)
     foulMid: 0.3, // … a mid-range jump shot, against a close shot
     foulThree: 0.12, // … a three, against a close shot
+    hookIn: 10, // a close shot this near the rim (feet) goes up as a hook, side on, one hand
     bankClose: 0.5, // chance a close shot from the angle goes off the glass
     bankMid: 0.25, // … a mid-range shot from the angle (more for a good mid-range shooter)
     foulTired: 1, // … how much more from a spent defender
