@@ -455,7 +455,7 @@ export function playSnap(ctx) {
     if (car === a) return;
     const depth = a.depth, set = a.d <= depth + 0.3;
     if (!set) { go(a, depth, a.home[1]); return; }
-    a.state = 's'; go(a, a.d, a.w); // (set: his feet under him)
+    a.state = 's'; if (PASSES[play].screen) go(a, depth - 3, a.home[1] - (RB.outSign || 1) * 2, 0.6); else go(a, a.d, a.w); // (set: his feet under him; on a screen, backing away from the back's side to draw the rush on past him)
     if (PASSES[play].screen && t >= a.at[0] && RB.route) { if (a.eng) release(a.eng); rushOn = null; throwTo(RB, a.eng ? 0.5 : 0); return; } // (the screen: it goes out with them on him, that is the point of it)
     // the rush on him (GM-13): a rusher free and in reach is a matchup; read right he steps up or gets out
     { const r = D.find((x) => !x.eng && t >= x.downTo && t >= x.beatTo && (x.job === 'rush' || x.job === 'free') && dist(x, a) < T.reach + 0.4); if (r) { if (rushOn && live.includes(rushOn)) join(rushOn, r); else { rushOn = engage('sack', r, [a]); return; } } } // (a second man there: in on him together)
@@ -470,6 +470,7 @@ export function playSnap(ctx) {
       for (const x of recv) if (x.job === 'route' && x.rt >= (x.pts?.length ?? 1) - 1) x.job = 'scramble';
       const open = recv.filter((x) => (x.job === 'route' || x.job === 'scramble') && openOf(x, true)).sort((x, y) => dist(x, QB) - dist(y, QB) - (ctx.down >= 3 ? ((x.d >= ctx.togo) - (y.d >= ctx.togo)) * 6 : 0))[0]; // (on the move: the nearest man open, the safe throw; on third down one past the sticks)
       if (open && a.d < 0 && rng.chance(0.4)) { throwTo(open, chaser && dist(chaser, a) < 3 ? 0.6 : a.escaped ? 0.35 : 0.1); return; } // (on the run with a man on him, the throw suffers; set in the pocket with time, it does not)
+      if (a.escaped && chaser && dist(chaser, a) < 2.2 && !PASSES[play].screen && rng.chance(0.5)) { throwAway(); return; } // (out of the pocket with a man about to hit him and no one open: away with it, live to play the next down)
       const room = !D.some((x) => !x.eng && t >= x.downTo && ahead(a, x) > -1 && ahead(a, x) < 5 && Math.abs(x.w - a.w) < 3);
       if (a.d >= -0.2 || (room && rng.chance(T.qbRun * (a.ef.spd + a.ef.agi) * DT * 4))) { becomeCarrier(a); moves.push({ tt: t, kind: 'scramble', of: a.i }); return; }
       if (t > (a.at?.[1] ?? 2) + T.holdOn && !PASSES[play].screen) throwAway(); // (nothing there, and no room: out of bounds with it)

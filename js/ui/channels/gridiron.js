@@ -41,9 +41,10 @@ const short = (s) => String(s).toUpperCase().slice(0, 20);
 function people(who) { const sd = sides({ clubs: who.teams, records: who.records, forms: who.forms }, GRID); sd.c = sd.c.map((c) => ({ ...c, squad: [...c.squad, ...(c.bench || [])] })); sd.ix = who.teams; sd.kit = sd.tone.map((x) => LOOK[x]); sd.cap = sd.tone.map((x) => (x === 'light' ? W : S)); sd.lu = null; return sd; }
 // a man by his place on the field (raw: by his index in the squad and bench)
 const man = (sd, team, i, raw = false) => sd.c[team].squad[raw ? i : sd.lu?.[team]?.[i] ?? i] || sd.c[team].squad[0];
-// a player as drawn: his side's kit, his own head in his side's leather helmet
+// a player as drawn: his side's kit, his own head in a dark leather helmet (GT-4: the light side's in shade with a white
+// strip, the dark side's darkest with a hint strip)
 // (the gear made once a tone: the same arrays every frame)
-const HELMET = { [W]: GEAR.helmet(W), [S]: GEAR.helmet(S) }, CAP = { [W]: GEAR.cap(W), [S]: GEAR.cap(S) }, HEADSET = GEAR.headset(), CALLER = { [W]: [...CAP[W], ...HEADSET], [S]: [...CAP[S], ...HEADSET] };
+const HELMET = { [W]: GEAR.helmet(S, W), [S]: GEAR.helmet(K, H) }, CAP = { [W]: GEAR.cap(W), [S]: GEAR.cap(S) }, HEADSET = GEAR.headset(), CALLER = { [W]: [...CAP[W], ...HEADSET], [S]: [...CAP[S], ...HEADSET] };
 const gearOf = (sd, team, i, raw = false) => ({ look: sd.kit[team], animal: man(sd, team, i, raw).animal, pat: sd.pat[team], accent: sd.accent[team], gear: HELMET[sd.cap[team]] });
 
 // ---------- the field (GF-1, GF-2) ----------
@@ -52,7 +53,22 @@ const gearOf = (sd, team, i, raw = false) => ({ look: sd.kit[team], animal: man(
 const wx = (fx) => fx - LEN / 2, wz = (w) => w - MID, GOAL = LEN / 2, ENDL = GOAL + END, APRON = 7, WALL_X = ENDL + 8, WALL_Z = MID + 11;
 // is the pixel (u, v) of a word in the font lit (u: across it, 4 a letter; v: down it, 5 rows)
 const lit = (str, u, v) => { if (u < 0 || v < 0 || v >= 5) return false; const c = Math.floor(u), ch = str[Math.floor(c / 4)], b = c % 4; if (ch == null || b === 3) return false; return ((+glyphOf(ch)[Math.floor(v)]) >> (2 - b)) & 1; };
+// GF-1 the paint fades as it goes away from the lens: chalk white up close, a hint further off, and far away just a
+// step lighter than the grass it is on (dithered across each change, so no edge shows where it turns). By how much
+// ground a pixel covers there (fp, yards a pixel): about 35 and 60 yards off through the main camera's lens
+const PAINT_NEAR = 0.14, PAINT_FAR = 0.24, PAINT_SOFT = 0.05;
+function paintAt(x, z, fp) {
+  const h = (x * 7.31 + z * 3.17) % 1, d = h < 0 ? h + 1 : h, k = fp + (d - 0.5) * PAINT_SOFT;
+  if (k < PAINT_NEAR) return W;
+  if (k < PAINT_FAR) return H;
+  const up = Math.abs(x) > GOAL ? E : Math.floor((GOAL - Math.abs(x) + 50) / 5) % 2 ? H : E; // (a step up from the band it is on)
+  return k < PAINT_FAR * 1.6 || d < 0.5 ? up : up === H ? E : M; // (and furthest off, half of it lost in the grass)
+}
 function fieldTone(sd) {
+  const tone = paintless(sd);
+  return (x, z, fp, vx, vz, se) => { const t = tone(x, z, fp, vx, vz, se); return t === W ? paintAt(x, z, fp) : t; };
+}
+function paintless(sd) {
   const name = sd.c[0].name.split(' ').at(-1).toUpperCase(), code = sd.c[0].code, nameW = name.length * 4 - 1;
   return (x, z, fp, vx, vz, se) => {
     const ax = Math.abs(x), az = Math.abs(z);
@@ -107,6 +123,34 @@ function posts(scr, c, sgn) {
   const th = (c.F * 0.12) / s[2] > 1.3 ? 2 : 1;
   for (let k = 0; k < th; k++) { const o = k * 0.12; line3(scr, c, [x + o, 0, 0], [x + o, BAR, 0], W); line3(scr, c, [x, BAR, -HALF_BAR + o], [x, BAR, HALF_BAR + o], W); for (const sz of [-1, 1]) line3(scr, c, [x, BAR, sz * HALF_BAR + o], [x, TOP, sz * HALF_BAR + o], W); }
   line3(scr, c, [x, 0, 0], [x, 1.8, 0], S); // (the pad)
+}
+// GF-3 the kicking net, raised behind the posts for a kick at them: a mesh on two poles a couple of yards back, wider
+// than the uprights, from over the crossbar to over their tops. A kick that clears the line carries on into it and
+// bellies it back where it went in (and the net swings back and settles), the ball dropping down the mesh to its foot
+const NET_BACK = 2.2, NET_W = 7, NET_LO = BAR + 0.6, NET_HI = TOP - 1.5;
+const bulge = (t) => (t < 0 ? 0 : t < 0.12 ? (2.4 * t) / 0.12 : 2.4 * Math.exp(-(t - 0.12) * 2) * Math.cos((t - 0.12) * 7));
+// a kick at the posts at u through its flight (1: into the net), from x0 toward the posts at x = post along a field
+// whose middle is zc, wide by side, peak high, dur seconds a flight: → { ball: [x, z, h], hit: { z, h, t } once in the net }
+function kickArc(u, x0, post, zc, side, peak, dur) {
+  const at = post + NET_BACK, high = (v) => 0.3 + Math.sin(Math.PI * v * 0.62) * peak;
+  if (u <= 1) return { ball: [lerp(x0, at, u), zc + side * u, high(u)], hit: null };
+  const t = (u - 1) * dur, h = high(1), z = zc + side;
+  const y = Math.max(NET_LO + 0.25, h - 2.5 * t * t);
+  return { ball: [at + 0.25 + Math.max(0, bulge(t)) * 0.9, z, y], hit: { z, h: y, t } };
+}
+function kickNet(scr, c, sg, hit) {
+  const x0 = sg * (ENDL + NET_BACK), NZ = 9, NY = 6, P = [];
+  // (each knot pushed back by the belly and drawn in toward the ball's weight in it, so the mesh pinches round it)
+  for (let j = 0; j <= NY; j++) { const y = NET_LO + ((NET_HI - NET_LO) * j) / NY, row = [];
+    for (let i = 0; i <= NZ; i++) { const z = -NET_W + (2 * NET_W * i) / NZ, w = hit ? Math.exp(-((z - hit.z) ** 2 + (y - hit.h) ** 2) / 8) : 0, d = hit ? bulge(hit.t) * w : 0, pull = Math.abs(d) * 0.18;
+      row.push([x0 + sg * d, y + (hit ? (hit.h - y) * pull : 0), z + (hit ? (hit.z - z) * pull : 0)]); }
+    P.push(row); }
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NZ; i++) {
+    const edge = (n, m) => n === 0 || n === m;
+    if (i < NZ) line3(scr, c, P[j][i], P[j][i + 1], edge(j, NY) ? E : M);
+    if (j < NY) line3(scr, c, P[j][i], P[j + 1][i], edge(i, NZ) ? E : M);
+  }
+  for (const sz of [-1, 1]) line3(scr, c, [x0, 0, sz * (NET_W + 0.2)], [x0, NET_HI + 0.4, sz * (NET_W + 0.2)], K); // (the poles)
 }
 
 // ---------- where everyone is ----------
@@ -219,16 +263,17 @@ function fgScene(e, tt) {
   const toD = 100 - e.yl + END, side = good ? 0 : (hash(e.t * 13 + 1) < 0.5 ? -1 : 1) * (HALF_BAR + 1.2), short = !good && e.dist > 45 && hash(e.t * 3) < 0.4;
   for (let i = 0; i < 11; i++) { const p = i === 0 ? [-7 - (tt < kickT ? 2 * (1 - tt / kickT) : 0), MID - 1.2] : i === 1 ? [-7, MID] : [-0.8, MID + (i - 6) * 1.1]; P.push(p); key.push(i === 0 ? (Math.abs(tt - kickT) < 0.35 ? 'kick' : tt < kickT ? 'run' : 'set') : i === 1 ? 'kneel' : 'push'); }
   for (let i = 0; i < 11; i++) { P.push([0.9 + (tt > 0.3 ? Math.min(1.5, tt) : 0), MID + (i - 5) * 1.2]); key.push(i === 5 && tt > kickT - 0.2 && tt < kickT + 0.4 ? 'jump' : 'push'); }
-  let ball;
+  let ball, hit = null;
   if (tt < 0.35) ball = [lerp(0, -7, tt / 0.35), MID, 0.5]; else if (tt < kickT) ball = [-7, MID, 0.3];
-  else { const u = clamp((tt - kickT) / flight, 0, 1.3), far = short ? toD - 4 : toD + 2; ball = [lerp(-7, far, u), MID + side * u, u <= 1 ? 0.3 + Math.sin(Math.PI * u * 0.62) * (short ? 3.2 : BAR + 3.5) : Math.max(0.2, BAR - (u - 1) * 6)]; }
-  void d; return { P, key, ball };
+  else if (short) { const u = clamp((tt - kickT) / flight, 0, 1.3); ball = [lerp(-7, toD - 4, u), MID + side * u, u <= 1 ? 0.3 + Math.sin(Math.PI * u * 0.62) * 3.2 : Math.max(0.2, BAR - (u - 1) * 6)]; }
+  else ({ ball, hit } = kickArc(Math.max(0, (tt - kickT) / flight), -7, toD, MID, side, BAR + 3.5, flight)); // (through or wide, on into the net: GF-3)
+  void d; return { P, key, ball, hit };
 }
 // where the play stands at tt (any kind): the twenty-two in the world, their poses and headings, and the ball
 function playAt(e, tt, q) {
   if (e.act === 'snap') { const s = snapScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i, at: at(k, q, e.yl + p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0 })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k, carTeam: s.carTeam ? 1 - k : k, us: s.us };
   }
-  if (e.act === 'fg') { const s = fgScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i: i < 11 ? [K_AT, P_AT, 6, 7, 8, 9, 10, TE, 2, 3, 4][i] : 11 + (i - 11), at: at(k, q, e.yl + p[0], p[1]), key: s.key[i] })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], team: k }; }
+  if (e.act === 'fg') { const s = fgScene(e, tt), k = e.off, net = { sg: Math.sign(at(k, q, 100, MID)[0]), hit: s.hit && { ...s.hit, z: at(k, q, e.yl, s.hit.z)[1] } }; return { net, list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i: i < 11 ? [K_AT, P_AT, 6, 7, 8, 9, 10, TE, 2, 3, 4][i] : 11 + (i - 11), at: at(k, q, e.yl + p[0], p[1]), key: s.key[i] })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], team: k }; }
   if (e.tracks) return returnAt(e, tt, q);
   const s = kickScene(e, tt), rk = s.rec, kk = 1 - rk;
   return { list: s.P.map((p, i) => ({ team: i < 11 ? kk : rk, i: i < 11 ? (i === 0 ? (e.act === 'punt' ? P_AT : K_AT) : 11 + i) : i === 21 ? e.who ?? WR3 : 11 + (i - 11), at: at(rk, q, p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0 })), ball: [...at(rk, q, s.ball[0], s.ball[1]), s.ball[2]], team: rk, car: 21 };
@@ -341,13 +386,17 @@ const close = (at, look, fov = 0.8) => camera(at, look, fov);
 
 // draw the field from a camera with the people on it: A: [{ team (−1 the officials), i, at: [x, z], key, head: [x, z]
 // (what they face), look (else the kit), gear, v, up, size }]; ball: [x, z, height] or null
-function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null) {
+// net: the kicking net raised at one end ({ sg: which end, hit: where a kick went into it, and when: kickNet })
+function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = null) {
   // (GA-5 eyes on the ball: every head turned to it on the neck, the body going where it goes)
   const eyes = ball ? [ball[0], ball[1]] : null;
   ground(scr, c, fieldTone(sd), standsTone(sd, sec, b.hype ?? 0.3, b.cheer ?? -1));
   const near = (sg) => (sg > 0 ? c.at[0] > ENDL : c.at[0] < -ENDL);
-  for (const sg of [1, -1]) if (!near(sg)) posts(scr, c, sg);
   const list = castOn(scr, c);
+  // (the posts at the far end, and the net behind them, drawn by how far off they are: a kick going on past them goes
+  // behind them, and anyone stood behind the end line is behind the posts)
+  for (const sg of [1, -1]) if (!near(sg)) { const p = onScreen(c, [sg * ENDL, 0, 0]); if (p) list.add(p[2], () => posts(scr, c, sg)); }
+  if (net) { const p = onScreen(c, [net.sg * (ENDL + NET_BACK), NET_LO, 0]); if (p) list.add(p[2], () => kickNet(scr, c, net.sg, net.hit)); }
   for (const a of A) {
     const s = onScreen(c, [a.at[0], 0, a.at[1]]); if (!s || s[2] > 140) continue;
     const g = a.team >= 0 && a.i >= 0 ? gearOf(sd, a.team, a.i, a.raw) : { look: a.look || REF, animal: a.animal || 'owl', gear: a.gear };
@@ -511,7 +560,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       let lo = tt - BLEND, hi = tt; for (let r = 0; r < 4; r++) { const m = (lo + hi) / 2; if (playAt(e, m, e.q).list[n].key === a.key) hi = m; else lo = m; }
       A[n].po.from = { key: was, w: clamp((tt - hi) / BLEND, 0, 1) }; });
     const cr = s.car != null ? A.find((a) => a.i === s.car && a.team === (s.carTeam ?? s.team)) : null; if (cr && !LYING.has(cr.key)) cr.carry = true; // (down with it: the ball is under him, on the grass)
-    paint(scr, camFor(s), sd, b, sec, A, s.ball, null, cr?.carry ? cr : null);
+    paint(scr, camFor(s), sd, b, sec, A, s.ball, null, cr?.carry ? cr : null, s.net);
   };
   const view = (scr, f, sec) => {
     let { b, k } = f;
@@ -602,8 +651,8 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       const kickT = 0.45, u = clamp((k - kickT) / 0.4, 0, 1.2), x0 = GOAL - 25 - 7, good = b.good, side = good ? 0 : (hash(sec | 0) < 0.5 ? -1 : 1) * 0.1 + (good ? 0 : HALF_BAR + 1.4);
       const A = [{ team: -1, at: [x0 - (k < kickT ? 2 * (1 - k / kickT) : 0), -1.2], key: Math.abs(k - kickT) < 0.08 ? 'kick' : k < kickT ? 'run' : u > 1 ? (good ? 'up' : 'set') : 'set', head: [ENDL, 0], look: { ...sd.kit[0], thigh: K }, animal: cast.fan },
         { team: -1, at: [x0 - 2, MID + 3], key: 'clap', head: [x0, 0], look: SUIT, animal: sd.c[0].coach }];
-      const ball = k < kickT ? [x0, 0, 0.2] : [lerp(x0, ENDL + 2, Math.min(u, 1)), side * Math.min(u, 1), u <= 1 ? 0.3 + Math.sin(Math.PI * u * 0.62) * (BAR + 3) : Math.max(0.2, BAR - (u - 1) * 8)];
-      paint(scr, kickCam(1, [x0, 0]), sd, { ...b, cheer: u > 1 && good ? 0 : -1, hype: u > 1 && good ? 1 : 0.5 }, sec, A, ball);
+      const fly = k < kickT ? { ball: [x0, 0, 0.2], hit: null } : kickArc(Math.max(0, (k - kickT) / 0.4), x0, ENDL, 0, side, BAR + 3, 0.4 * b.dur);
+      paint(scr, kickCam(1, [x0, 0]), sd, { ...b, cheer: u > 1 && good ? 0 : -1, hype: u > 1 && good ? 1 : 0.5 }, sec, A, fly.ball, null, null, { sg: 1, hit: fly.hit });
       if (u > 1) bottomLine(scr, t(good ? 'tv.gi.fan.good' : 'tv.gi.fan.miss'));
       return;
     }

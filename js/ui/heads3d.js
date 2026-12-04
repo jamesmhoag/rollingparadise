@@ -26,11 +26,19 @@ export const HEADS3 = {
   asp: [['cc', [-0.5, 1.9, 0.5], [3.0, 1.6, 0.25], 1.3, 0.8, S], ['c', [-0.3, 1.0, 0], [2.6, 1.0, 0], 1.0, 0.5, E], ['c', [0, -1.2, 0], [-0.3, 1.2, 0], 0.85, 0.95, E], eye(1.95, 2.3, 1.05, 0.32, W), ['c', [3.5, 1.35, 0], [4.5, 1.5, 0], 0.16, 0.14, E], ['cc', [4.5, 1.5, 0], [5.0, 1.7, 0.3], 0.14, 0.12, E]],
   fly: [['s', [0.2, 2.0, 0], 1.5, S], ['ss', [0.9, 2.2, 1.05], 1.45, stripes], ['c', [1.6, 1.0, 0], [2.2, -0.3, 0], 0.4, 0.5, S], ['cc', [0.6, 3.4, 0.4], [1.0, 4.7, 0.7], 0.17, 0.15, K]],
 };
-// What can be worn over a head (docs/GRIDIRON.md GT-4), in its tone c: the leather helmet (a close cap over the crown,
-// flaps over the ears, the face left out in front), a coach's cap (its peak out over the eyes), and a headset (a band
-// over the top, a cup each side, the microphone along the jaw).
+// What can be worn over a head (docs/GRIDIRON.md GT-4). The leather helmet in its leather c with its seams in tone
+// seam: an old school cap of stitched panels, longer front to back than across and flattened over the crown, a brow
+// rim low over the eyes, the ear flaps hanging down over the jaw with their holes, a raised strip of leather down the
+// middle from the brow to the nape, the chin strap under the jaw; no face mask (the animal's face shows in front). A
+// coach's cap (its peak out over the eyes), and a headset (a band over the top, a cup each side, the microphone along
+// the jaw).
 export const GEAR = {
-  helmet: (c) => [['s', [-0.35, 2.45, 0], 2.25, c], ['ss', [0.05, 1.35, 1.3], 0.95, c], ['c', [-0.9, 4.35, 0], [1.1, 4.0, 0], 0.32, 0.3, c === K ? S : K]],
+  helmet: (c, seam = K) => [
+    ['c', [-1.25, 2.55, 0], [0.45, 2.75, 0], 1.95, 1.85, c], ['s', [-0.4, 3.35, 0], 1.75, c], // (the crown: long, flat on top)
+    ['cc', [1.25, 2.3, 0.15], [0.75, 2.15, 1.55], 0.55, 0.6, c], ['cc', [-0.95, 1.55, 1.35], [-2.25, 1.85, 0.6], 0.75, 0.7, c], // (the brow rim; the back of the skirt round the nape)
+    ['cc', [-0.25, 2.1, 1.5], [0.1, 0.65, 1.35], 0.9, 0.6, c], ['ss', [-0.05, 1.55, 1.95], 0.2, K], // (an ear flap down over the jaw, its hole)
+    ['c', [1.75, 4.05, 0], [-0.4, 5.12, 0], 0.36, 0.38, seam], ['c', [-0.4, 5.12, 0], [-1.75, 4.7, 0], 0.38, 0.38, seam], ['c', [-1.75, 4.7, 0], [-2.7, 4.0, 0], 0.38, 0.34, seam], // (the strip down the middle)
+    ['cc', [0.1, 0.65, 1.35], [0.75, 0.1, 0.35], 0.16, 0.14, K]], // (the chin strap)
   cap: (c) => [['s', [-0.3, 2.75, 0], 2.05, c], ['c', [1.0, 3.55, 0], [2.7, 3.2, 0], 0.55, 0.25, c]],
   headset: () => [['ss', [-0.1, 2.0, 2.0], 0.6, K], ['cc', [-0.1, 2.3, 1.95], [-0.2, 4.55, 0.3], 0.2, 0.2, K], ['c', [0.1, 1.7, 2.1], [1.7, 1.0, 1.4], 0.14, 0.12, K]],
 };

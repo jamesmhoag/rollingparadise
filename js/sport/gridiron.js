@@ -290,7 +290,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       tick(Math.ceil(r.tt));
       if (pen.team === k) { yl += pen.yds; togo -= pen.yds; e.res = 'pen'; e.yds = pen.yds; running = false; fin(e); return; }
       const base = pen.kind === 'mask' && (r.res === 'tackle') ? Math.max(0, yds) : 0; yl = Math.min(99, yl + base + pen.yds); e.yds = base + pen.yds; e.res = 'pen';
-      if (PENALTIES[pen.kind].first || base + pen.yds >= togo) { firstDown(); ST[k].first++; } else togo -= base + pen.yds; // (a first down by penalty counts) running = false; fin(e); return;
+      if (PENALTIES[pen.kind].first || base + pen.yds >= togo) { firstDown(); ST[k].first++; } else togo -= base + pen.yds; /* (a first down by penalty counts) */ running = false; fin(e); return;
     }
     // the result (GR-7, GR-9, GR-11, GR-13)
     const thrown = r.kind === 'pass' && !!r.thr;
