@@ -517,7 +517,8 @@ function* houseTilts(b, s) {
   const L = pressure(b, s).total, G = pressure(b, b.sides[1 - s.idx]).total, rolled = {};
   // one roll a tilt a turn, whoever asks: its usual play and the chips set for it go together
   const plays = (k) => (rolled[k] ??= !!(s.tilts?.[k] && b.turn >= tiltFrom(k) && b.rng.chance(tiltRate(b, s, k)))), on = (k) => plays(k) && TILTS[k].own !== false;
-  for (const [k, T] of Object.entries(TILTS)) { if (!T.chips?.length || !plays(k)) continue; // the chips set for it, laid where it lays
+  const theme = FELTS[b.rules.felt]?.theme || {}; // (the table's theme: its own chips for each kind of tilt)
+  for (const [k, T0] of Object.entries(TILTS)) { const T = theme[T0.kind]?.length ? { ...T0, chips: [...(T0.chips || []), ...theme[T0.kind]] } : T0; if (!T.chips?.length || !plays(k)) continue; // the chips set for it (and the theme's), laid where it lays
     const n = Math.max(1, Math.round((T.count ?? 1) + (T.countPer || 0) * (T.kind === 'challenge' ? L : G))), by = T.kind === 'challenge' ? 1 - s.idx : s.idx, hit = []; let laid = 0;
     for (let i = 0; i < n; i++) { const what = layWhat(T.chips[i % T.chips.length]);
       const x = tiltSpots(b, s, k, allCells(s).filter((y) => !y.cell.hole && !y.cell.link)).find((y) => sandboxChip(b, s.idx, y.r, y.c, what, 'add', null, by)); if (x) { laid++; hit.push(ref(s, x.r, x.c)); } }
@@ -3220,4 +3221,4 @@ export function summary(b, idx) {
 }
 
 // internals the tests drive directly
-export const _test = { reachSpan, mergeSeq, slidePlan, carryMove, moveStacks, toPit, addToMeter, deployHeld, creaturePhase, blockedBy, madeWork, placeMade, engage, settleAll, feeShares, setDebt, ticks, play, sidePhase, growth, strike, water, freezeTop, newCreature, setHard, arrange, chipPhase, placeFx, addToMeter };
+export const _test = { houseTilts, reachSpan, mergeSeq, slidePlan, carryMove, moveStacks, toPit, addToMeter, deployHeld, creaturePhase, blockedBy, madeWork, placeMade, engage, settleAll, feeShares, setDebt, ticks, play, sidePhase, growth, strike, water, freezeTop, newCreature, setHard, arrange, chipPhase, placeFx, addToMeter };

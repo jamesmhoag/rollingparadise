@@ -281,7 +281,9 @@ export function broadcast(m) {
     // (a reversal: the move goes on, then the defender turns it, coming round into their own grip or hold: the sides
     // kept, unless their grip goes round behind)
     const behind = (p) => p === 'waist' || p === 'arm', turns = rev ? e.rev === 1 && behind(PARTS[e.route]) : (e.res === 'takedown' && behind(part)) || across;
-    const mv = add('move', (rev ? 2.8 + (e.depth === 1 && AIR_HOLDS.has(e.hold) ? 0.5 : 0) + (e.rev === 2 && AIR_HOLDS.has(e.revHold) ? 0.4 : 0) : slam ? 1.1 : lands ? 2.8 : e.res === 'block' ? 1.8 : fought ? 2.3 : 0.5) + rng.next() * 0.35, { swap: turns ? !swap : swap, pose: next, att: rev ? def : e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
+    // (each in time for the attacker's move played out in full, as long as it takes when it lands, then the answer: BC-30)
+    const attempt = e.depth === 0 ? 0.6 : e.depth === 1 && AIR_HOLDS.has(e.hold) ? 1.3 : 0.8, behindTD = e.res === 'takedown' && turns;
+    const mv = add('move', (rev ? attempt + 0.3 + 0.9 + 1.0 + (e.rev === 2 && AIR_HOLDS.has(e.revHold) ? 0.4 : 0) : slam ? 1.1 : lands ? attempt + 0.3 + 1.6 : e.res === 'block' ? attempt + 0.3 + 1.3 : fought ? attempt + 0.3 + 1.5 : behindTD ? 1.3 : 0.5) + rng.next() * 0.35, { swap: turns ? !swap : swap, pose: next, att: rev ? def : e.att, ex: e, hype: hype + 0.15, clock: [mid, c1], call: said });
     clock = c1; moves.push({ e, b: mv, prev, get after() { return beats[beats.indexOf(mv) + 1] || mv; } });
     if (e.res === 'block') {
       // the break: the blocker shoves off, they settle into the crouch apart, and close in again

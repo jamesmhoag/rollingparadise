@@ -16,7 +16,7 @@ import { broadcast as dhBroadcast, simulate as dhSimulate } from '../../sport/dr
 import { broadcast as giBroadcast, simulate as giSimulate } from '../../sport/gridiron.js';
 import { cardChannel, paddockChannel } from './beastrace.js';
 import { cardShow, paddockShow } from '../../sport/beastrace-broadcast.js';
-import { fastcarQuali, beastWho, beastFeature, tvGame, homeAway, keyPlayers, season } from '../../run.js';
+import { fastcarQuali, beastWho, beastFeature, tvGame, homeAway, keyPlayers, season, boutField, packingFeature, packingBouts } from '../../run.js';
 import { hoopsCards } from '../../sport/stats.js';
 import { CLUBS } from '../../content/clubs.js';
 import { setLeaving, setHouse, setLight } from '../fieldcam.js';
@@ -68,8 +68,10 @@ export function beforeBet(run, ev, sp) {
 export function recOf(ev) {
   if (!ev.match || !tvGame(ev.sport)) return null;
   // (a card of races: the game's own is the last race bet on, the one the broadcast ends with)
-  const m = ev.sport === 'beast' && ev.match.races ? ev.match.races[beastFeature(ev)] : ev.match, key = `${ev.sport}:${m.seed ?? m.simSeed}:${ev.key}`;
-  const who = ev.sport === 'packing' ? { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: m.records, streaks: m.streaks }
+  // (Prize Packing's card: the game's own is the last bout bet on, as a race card's: PP-14)
+  const fk = ev.sport === 'packing' && ev.match.bouts ? packingFeature(ev) : null, pf = fk != null ? boutField(ev, fk) : ev.field;
+  const m = ev.sport === 'beast' && ev.match.races ? ev.match.races[beastFeature(ev)] : fk != null ? ev.match.bouts[fk] : ev.match, key = `${ev.sport}:${m.seed ?? m.simSeed}:${ev.key}`;
+  const who = ev.sport === 'packing' ? { names: pf.map((x) => x.name), animals: pf.map((x) => x.animal), records: m.records, streaks: m.streaks }
     : ev.sport === 'fastcar' ? ev.field.map((x) => x.driver)
     : ev.sport === 'globall' ? { clubs: ev.field.map((x) => x.club), records: m.records, forms: m.forms }
     : ev.sport === 'beast' ? beastWho(ev) : { teams: m.teams, records: m.records, forms: m.forms };
@@ -104,6 +106,7 @@ export function liveGame(ev, sp, run = null) {
 // What the desk says before a game between two, read off the league as it stood when the ticket went on: the records,
 // home and road, form and streaks. (A race's field is set up by its own show.)
 function pregameOf(ev) {
+  if (ev.sport === 'packing' && ev.card && ev.match?.bouts) { const k = packingBouts(ev)[0] ?? 0; ev = { ...ev, field: boutField(ev, k), match: ev.match.bouts[k], card: null }; } // (PP-14: the tale of the tape of the first bout bet on)
   if (!['globall', 'kickball', 'dribblehoops', 'gridiron', 'packing'].includes(ev.sport) || ev.field.length !== 2) return null;
   const names = ev.field.map((x) => x.name), rec = ev.match?.records || [], forms = ev.match?.forms || [], streaks = ev.match?.streaks || [];
   const H = ev.field.findIndex((x) => x.home), ha = H >= 0 ? names.map((n) => homeAway(ev.sport, n)) : null;
@@ -134,6 +137,9 @@ function pregameOf(ev) {
 }
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);
+  // (PP-14: the card's bouts bet on, one after another, each its whole broadcast; the last of them is the game's own show)
+  if (ev.sport === 'packing' && ev.match.bouts) { const parts = ev.match.watch.map((k) => { const M = ev.match.bouts[k], f = boutField(ev, k), bc = broadcast(M); return { bc, ch: packingChannel(bc, { names: f.map((x) => x.name), animals: f.map((x) => x.animal), records: M.records, streaks: M.streaks }) }; });
+    return { ...boutsChannel(parts.map((p) => p.ch)), show: parts.at(-1).bc }; }
   if (ev.sport === 'packing') return withShow(broadcast(ev.match), (bc) => packingChannel(bc, { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: ev.match.records, streaks: ev.match.streaks }));
   if (ev.sport === 'fastcar') return withShow(costly(`race:${ev.key}:${ev.match.simSeed}:${ev.match.track}`, () => raceShow(ev.match)), (sh) => fastcarChannel(sh, ev.field.map((x) => x.driver), { cards: ev.cards, season: ev.season ?? 1 }));
   // (Globall's match is kept without its plays: its seed plays them again)
@@ -149,6 +155,11 @@ function gameChannel(ev, sp) {
   // for the post-game show's replays)
   if (ev.sport === 'beast') { const sh = cardShow(ev.match.watch.map((race) => ({ m: ev.match.races[race], race, of: ev.card.races.length })), ev.match.simSeed); return { ...cardChannel(sh, ev.card.races.map((_, k) => beastWho(ev, k))), show: sh.parts.at(-1).show }; }
   return testCard(sp.name);
+}
+// channels one after another (PP-14: a fight card's bouts), each to its end
+function boutsChannel(chans) {
+  const at = []; let T = 0; for (const c of chans) { at.push(T); T += c.total; }
+  return { total: T, draw(scr, sec) { let n = chans.length - 1; while (n > 0 && sec < at[n]) n--; chans[n].draw(scr, sec - at[n]); } };
 }
 // a game on the wall played out again from its seed for its broadcast (kept: ui/channels/soon.js)
 const played = (ev, play) => costly(`live:${ev.sport}:${ev.key}:${ev.match.seed}`, play);

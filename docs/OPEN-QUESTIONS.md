@@ -11,11 +11,12 @@ comes from and the specific gaps.
 ## Cards (**Collectables**)
 5. **Answered: Identification cards may come back as the way to change class**: start classless and take an ID card to
    become one of the three. They would not take a wallet slot.
-6. **Answered: a gift card is for one shop's own special gift.** Bring it to that shop and trade it for the gift; the
-   cost is covered. (No credit or interest.)
+6. **Answered and built: a gift card is for one shop's own special gift.** Bring it to that shop and trade it for the
+   gift; the cost is covered (Gem Mint Foil trick, Glimmering d8, metal d12, Diamond Drop, three Black chips). Found in
+   the Dodgy Corner; rides in the ticket fold beside the coupons.
 7. **Answered: there are no Roller cards** (a collector's set of them to study possible opponents may come later).
    High Roller cards are resolved: carry the card and you have their trait.
-8. **Answered: athlete cards do nothing at the Book; they are for collecting.** A set for each season, seven
+8. **Answered and built (docs/ATHLETE-CARDS.md): athlete cards do nothing at the Book; they are for collecting.** A set for each season, seven
    collections a season of its top performers, collected from packs that take up each new set. Each card has a posed
    picture on one side and the season's stats (and perhaps lifetime) on the other.
 9. Trading cards and Notes: the text or lore to print on them.
@@ -33,8 +34,8 @@ comes from and the specific gaps.
 16. **Answered: elements come in with the chip effects soon**; felts and environments will probably be an element.
     Was: Rules for the element rows (Heat, Cold, Storm, Fog, Water, Lava and the rest): what each does to a chip, stack,
     space or table.
-17. **Answered: a theme changes the chips the House generates for cheats and challenges**, set in each table's
-    configuration options. Was: What a theme changes: only the look of the table and chips, or also which chips and hazards appear.
+17. **Answered and built: a theme changes the chips the House generates for cheats and challenges**, set per felt in
+    Build (Floors → Felts → theme: challenge and cheat chips; a Molten table lays Burning chips with its Challenges). Was: What a theme changes: only the look of the table and chips, or also which chips and hazards appear.
 
 ## Tricks and dice (**Tricks**, **Dice**, **Splitting**)
 18. **Answered: neither Splitting nor a Rest conditional is required.**
@@ -346,7 +347,10 @@ Not built yet, or only in part:
 7. **All trick effects as chips.** Retreat, Advance, Lift, Sink and Renew are chip driven. Still on their own rules:
    Settle, Gather, Scatter, Sweep, Bulwark, Stack Up, Stash, Expose, Rout (the sorting arrangements need a "sort"
    action for chips), and every non-movement effect (Harden, Resist, Evade, Reflect, Freeze, Feather and the rest).
-   **Answered (December 2026): all of them.** Every trick effect is to be chip driven, the sorting tricks included.
+   **Answered (December 2026): all of them, and they are.** Every trick but an Expense lays a chip and the chip plays
+   the effect (content/chipmaker.js: the movement tricks by the chip's own Move action, the rest by its Play-a-trick-
+   effect action, `fx`); an Expense lays Debt chips (or a hazard's). This note listed the `fx` ones as "on their own
+   rules": they are chips whose action is the effect.
 8. **Tilt chips:** each tilt's chance curve and placement are tunable; which chips a tilt lays is still fixed in code.
 9. **Insert and remove a chosen chip** works in the test table's chip tools. The Stake painter (pre-bout, Coat
    Check, Build) still adds to and takes from the top of a stack.

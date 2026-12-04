@@ -12,6 +12,7 @@ import * as F from './sport/form.js';
 import * as FC from './sport/fastcar.js';
 import { qualiPlan, qualiDone } from './sport/fastcar-broadcast.js';
 import { statsOf as sheetOf, addSeason, keyPlayers as keyOf } from './sport/stats.js';
+import * as AC from './athletes.js';
 import * as GL from './sport/globall.js';
 import { CLUBS } from './content/clubs.js';
 import { SEASON0 } from './content/season0.js';
@@ -120,10 +121,23 @@ export const offAt = (run, shop) => Math.max(0, ...cardsFor(run, 'membership', s
 // fold has room for as many coupons as it has for tickets (the wallet's `tickets`), and they never take a card slot.
 // They are dealt at the start of a run (STARTER_COUPONS) and found in the Dodgy Corner; like tickets, they do not
 // outlast the run.
-export const couponsOf = (run) => (run.coupons || []).filter((id) => D.CARDS[id]?.kind === 'coupon');
+export const couponsOf = (run) => (run.coupons || []).filter((id) => D.CARDS[id]?.kind === 'coupon' || D.CARDS[id]?.kind === 'gift');
+// ---------- gift cards ----------
+// A gift card (kind 'gift') is for one shop's own special gift, not on its shelf: brought to that shop it is traded for
+// the gift, the cost covered. It rides in the ticket fold beside the coupons.
+export const giftsAt = (run, shop) => (run.coupons || []).filter((id) => D.CARDS[id]?.kind === 'gift' && D.CARDS[id].shop === shop);
+export function redeemGift(run, id) {
+  const c = D.CARDS[id]; if (c?.kind !== 'gift' || !dropCoupon(run, id)) return null; const G = c.give || {};
+  if (G.k === 'trick') { const q = Math.min(4, run.floor || 1), pool = D.TRICK_IDS.filter((t) => D.qualityOf(D.TRICKS[t]) === q && (!D.TRICKS[t].cls || D.TRICKS[t].cls === run.cls) && !D.TRICKS[t].retired);
+    const t = mkTrick(run, run.rng.pick(pool.length ? pool : D.TRICK_IDS), { foil: G.foil ? 1 : 0, wear: D.WEAR.mint, gem: !!G.gem }); run.tricks.push(t); run.news.push(tx('run.gift-got', { name: D.TRICKS[t.id].name })); return { trick: t }; }
+  if (G.k === 'die') { const d = mkDie(run, G.type || 'd6', G.mat || D.DEFAULT_MAT); run.dice.push(d); run.news.push(tx('run.gift-got', { name: `${G.mat || ''} ${d.type}`.trim() })); return { die: d }; }
+  if (G.k === 'drink') { const d = D.DRINKS.find((x) => x.id === G.id) || D.DRINKS[D.DRINKS.length - 1]; pourDrink(run, d); run.news.push(tx('run.gift-got', { name: d.name })); return { drink: d }; }
+  if (G.k === 'chips') { run.chips[G.id] = owned(run, G.id) + (G.n || 1); run.news.push(tx('run.gift-got', { name: `${G.n || 1} ${D.SHOP_CHIPS[G.id]?.name || G.id}` })); return { chips: G.id }; }
+  return {};
+}
 export const couponCap = (run) => ticketCap(run);
 export const couponRoom = (run) => couponsOf(run).length < couponCap(run);
-export function addCoupon(run, id) { if (D.CARDS[id]?.kind !== 'coupon' || !couponRoom(run)) return false; (run.coupons ||= []).push(id); return true; }
+export function addCoupon(run, id) { if (!['coupon', 'gift'].includes(D.CARDS[id]?.kind) || !couponRoom(run)) return false; (run.coupons ||= []).push(id); return true; }
 export function dropCoupon(run, id) { const i = (run.coupons || []).indexOf(id); if (i < 0) return false; run.coupons.splice(i, 1); return true; }
 // whether a coupon names this item. A die size names any die of that size (and a cast of it at the Diesmith).
 const couponFits = (c, item) => item != null && c.item != null && String(c.item) === String(item);
@@ -824,7 +838,7 @@ const seedOf = (...xs) => xs.reduce((h, x) => Math.imul(h ^ (typeof x === 'numbe
 function genBook(run, floor, sports = null) {
   const rng = run.rng; const events = (sports || rng.shuffle(bookSports(floor)).slice(0, screensOn(floor))).map((sp) => {
     let field, extra = {};
-    if (sp.id === 'packing') field = packingField(rng);
+    if (sp.id === 'packing') { const pc = packingCard(rng); field = pc.field; extra = { card: pc.card }; }
     else if (sp.id === 'globall') field = globallField(rng);
     else if (sp.id === 'kickball') field = kickballField(rng);
     else if (sp.id === 'dribblehoops') field = hoopsField(rng);
@@ -833,7 +847,7 @@ function genBook(run, floor, sports = null) {
     else if (sp.id === 'beast') { const bf = beastField(run, floor); field = bf.field; extra = { bseed: bf.bseed, card: bf.card }; }
     else if (sp.field === 2) { const p = 0.25 + rng.next() * 0.5; const names = sp.unit === 'team' ? rng.shuffle(D.TEAM_WORDS[0]).slice(0, 2).map((a) => `${a} ${rng.pick(D.TEAM_WORDS[1])}`) : rng.shuffle(D.RACER_WORDS).slice(0, 2); field = [{ name: names[0], p }, { name: names[1], p: 1 - p }]; }
     else { const ws = Array.from({ length: sp.field }, (_, i) => Math.pow(0.72, i) * (0.6 + rng.next() * 0.8)); const tot = sum(ws); const names = rng.shuffle(D.RACER_WORDS); field = ws.map((w, i) => ({ name: names[i], p: w / tot })); }
-    const ev = { key: run.nextId++, sport: sp.id, field: field.map((x) => ({ ...x, ...oddsFor(x.p, field.length) })), bet: null, ...(field.props ? { props: field.props } : {}), ...extra };
+    const ev = { key: run.nextId++, sport: sp.id, field: field.map((x) => ({ ...x, ...oddsFor(x.p, x.bout != null ? 2 : field.length) })), bet: null, ...(field.props ? { props: field.props } : {}), ...extra };
     settleProps(run, ev); // (BK-18)
     return ev;
   });
@@ -868,8 +882,28 @@ export const packingChance = (p) => 0.5 + (p - 0.5) * (PK().trueOdds ?? 0);
 // Prize Packing's two packers: two of the roster in the same weight class, never the same animal. p: the price (the odds); win: the real chance.
 // Each packer's price on the ladder: the plain win from the odds, the rest that far down by how often matches between
 // them end that way (sampled at the price's strengths for the price, at the real ones for the real chance).
-function packingField(rng) {
-  const a = rng.pick(D.PACKERS), b = rng.pick(D.rivalsOf(a)), p = packingPrice(a.name, b.name);
+// PP-14 the fight card: a bout in each weight class (the tuner's *Bouts*, the heaviest first: the main event), each two
+// of that class, every one priced on its own; bet on any of them, as Beast Racing's races. ev.field: every packer on
+// the card, each with its bout (0: the main event) and its class's header (group); ev.card.bouts[k]: { cls, at: the
+// bout's first entry in the field }. The main event's two are the field's first two, and its props are the card's.
+export function packingCard(rng) {
+  const n = clamp(Math.round(PK().bouts ?? 5), 1, D.PACKER_CLASSES.length), classes = D.PACKER_CLASSES.slice().reverse().slice(0, n), field = [], bouts = [];
+  classes.forEach((c, k) => {
+    const pool = D.PACKERS.filter((x) => D.classOf(x) === c.id), f = packingField(rng, rng.pick(pool));
+    bouts.push({ cls: c.id, at: field.length });
+    f.forEach((x) => field.push({ ...x, bout: k, group: tx(k === 0 ? 'book.pk.main' : 'book.pk.bout', { cls: tx(`packing.class.${c.id}`) }) }));
+    if (k === 0) { field.props = f.props; field.vig = f.vig; }
+  });
+  return { field, card: { bouts } };
+}
+// a bout's two in the field, and which of them a pick is (0, 1)
+export const boutField = (ev, k) => ev.field.slice(ev.card.bouts[k].at, ev.card.bouts[k].at + 2);
+const boutPick = (ev, pick) => { const k = ev.field[pick].bout; return { k, i: pick - ev.card.bouts[k].at }; };
+// the bouts bet on, the card's order (the undercard first, the main event last), and the last of them: the set's own
+export const packingBouts = (ev) => [...new Set((ev.bets || []).map((b) => ev.field[b.pick]?.bout).filter((x) => x != null))].sort((a, b) => b - a);
+export const packingFeature = (ev) => packingBouts(ev).at(-1) ?? 0;
+function packingField(rng, a = rng.pick(D.PACKERS)) {
+  const b = rng.pick(D.rivalsOf(a)), p = packingPrice(a.name, b.name);
   const field = [{ name: a.name, animal: a.animal, p, win: packingChance(p) }, { name: b.name, animal: b.animal, p: 1 - p, win: 1 - packingChance(p) }];
   // the margin from what the House knows of the two: their lifetime matches, and how far their streaks pull (BK-3)
   const A = packerStats(a.name), Bs = packerStats(b.name), ctx = { known: Math.min(A.w + A.l, Bs.w + Bs.l), swing: Math.min(1, (Math.abs(A.s) + Math.abs(Bs.s)) / 8) }, vig = marginOf(ctx);
@@ -998,6 +1032,27 @@ export function clubSeason(name) {
   const out = {}, add = (P) => { for (const [nm, x] of Object.entries(P || {})) { const q = (out[nm] ||= {}); for (const [k, v] of Object.entries(x)) if (k !== 'num') q[k] = (q[k] || 0) + v; } };
   add(SEASON0.players[name]); add(season().globall?.[name]); return out;
 }
+// ---------- Athlete cards (docs/ATHLETE-CARDS.md) ----------
+// The leagues' season is the circuit's (a lap of FastCar's tracks); its set is made from the top performers the first
+// time a pack of it is opened, and kept.
+export const cardSeason = () => seasonOf(circuitRound());
+export const athleteSet = () => AC.setOf(cardSeason(), { season: season(), drivers: driverStats, packers: packerStats, beasts: (n) => beastStats(n) });
+export const athletePackPrice = (run) => D.perFloor(D.TUNING.athletes.packPrice, run.floor, 15);
+// the back of a card: this season's line and the career, where the leagues keep them → [[label, value]]
+export function athleteBack(card) {
+  const out = [];
+  if (['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(card.sport)) { const p = keyOf(season(), card.sport, card.team, 99).find((x) => x.name === card.name);
+    out.push([tx('ac.season'), p ? `${p.say}` : tx('ac.no-games')], [tx('ac.games'), String(p?.gp || 0)], [tx('ac.team'), card.team]); }
+  else if (card.sport === 'fastcar') { const r = driverStats(card.name); out.push([tx('ac.career'), tx('ac.driver', { starts: r.starts, wins: r.wins, podiums: r.podiums })], [tx('ac.form'), String(r.form)]); }
+  else if (card.sport === 'packing') { const r = packerStats(card.name); out.push([tx('ac.record'), `${r.w}–${r.l}`], [tx('ac.streak'), String(r.s ?? 0)]); }
+  else if (card.sport === 'beast') { const r = beastStats(card.name); out.push([tx('ac.career'), tx('ac.beast', { starts: r.starts, wins: r.wins, places: r.places, shows: r.shows })], [tx('ac.kind'), card.kind]); }
+  return out;
+}
+// an Athlete Pack from the Book: its cards go straight into the collection (kept across runs) → [card] or null
+export function buyAthletePack(run) {
+  const cost = athletePackPrice(run); if (!spend(run, cost, tx('run.athlete-pack'))) return null;
+  return AC.openPack(athleteSet(), run.rng.int(2 ** 31), D.TUNING.athletes.perPack || 5);
+}
 // the home side of a game on the wall (its index), or null (a race, a bout)
 export const homeOf = (ev) => { const i = ev?.field?.findIndex((x) => x.home); return i >= 0 ? i : null; };
 const globallField = (rng) => GLL.field(rng, 'club'), recordClubs = GLL.record;
@@ -1057,7 +1112,7 @@ export function driverCard(name, track, season, all = savedDrivers()) {
   return { pts: g.season?.n === season ? g.season.pts : 0, best: best.length ? Math.min(...best) : null, lap: lap.length ? Math.min(...lap) : null, race: race.length ? Math.min(...race) : null, races: was + (here.n || 0) };
 }
 // an event's name on the Book: FastCar at the Paradise 100; the rest by their sport's
-export const eventName = (ev, sp) => (ev.sport === 'fastcar' ? tx('tv.fc.event', { track: tx(`tv.fc.track.${ev.track || CIRCUIT[0]}`) }) : ev.sport === 'beast' ? tx('tv.br.event', { sport: sp.name, n: ev.card?.races?.length ?? 4 }) : sp.name);
+export const eventName = (ev, sp) => (ev.sport === 'packing' && ev.card ? tx('book.pk.event', { sport: sp.name, n: ev.card.bouts.length }) : ev.sport === 'fastcar' ? tx('tv.fc.event', { track: tx(`tv.fc.track.${ev.track || CIRCUIT[0]}`) }) : ev.sport === 'beast' ? tx('tv.br.event', { sport: sp.name, n: ev.card?.races?.length ?? 4 }) : sp.name);
 export const eventLine = (ev, sp) => (ev.sport === 'fastcar' ? tx(`tv.fc.line.${ev.track || CIRCUIT[0]}`) : sp.line);
 function fastcarField(run, floor) {
   const qseed = seedOf(run.seed >>> 0, floor, run.nextId, 'fastcar'), { track, round } = trackFor(qseed), drivers = DRIVERS.map((d) => ({ ...d, form: driverStats(d.name).form })), q = FC.qualify(qseed, drivers, track);
@@ -1175,7 +1230,14 @@ export function beastDay(run, M = null, day = 0) {
 // the one its ticket watches, so it is kept rather than played out again when the ticket goes on)
 const PLAYED = new Map(), played = (sport, seed, ev, play) => kept(PLAYED, `${sport}:${seed}:${ev.field.map((x) => `${x.win ?? x.p}`).join()}`, play, 16);
 const TV_GAMES = {
-  packing: (seed, ev) => ({ ...scriptPacking(seed, ev.field), records: ev.field.map((x) => packerRecord(x.name)), streaks: ev.field.map((x) => packerStats(x.name).s) }),
+  packing: (seed, ev) => {
+    const one = (sd, f) => ({ ...scriptPacking(sd, f), records: f.map((x) => packerRecord(x.name)), streaks: f.map((x) => packerStats(x.name).s) });
+    if (!ev.card) return one(seed, ev.field);
+    // (PP-14 every bout on the card wrestled, each from its own seed; the top of the match is the main event's, for its
+    // props and the result; the set shows the bouts bet on, one after another)
+    const bouts = ev.card.bouts.map((_, k) => one(k ? (seed ^ Math.imul(k + 1, 0x632be5ab)) >>> 0 : seed, boutField(ev, k))), watch = packingBouts(ev);
+    return { ...bouts[0], bouts, watch: watch.length ? watch : [0] };
+  },
   fastcar: (seed, ev) => ({ kind: 'fastcar', ...played('fastcar', seed, ev, () => FC.script(seed, ev.field.map((x) => DRIVERS[x.driver].aggr), ev.track)) }),
   // (kept without its plays: the same seed plays them again for the screen, GL.simulate(match.seed, match.s))
   globall: (seed, ev) => { const { ev: _plays, ...m } = played('globall', seed, ev, () => GL.script(seed, ev.field)); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form), seasons: ev.field.map((x) => clubSeason(x.name)) }; },
@@ -1225,10 +1287,14 @@ export function legTier(ev, leg) {
   const m = leg.market || 'win';
   if (m.startsWith('prop:')) return propOf(ev, m)?.tier ?? 2;
   if (ev.field.length === 2) return 1;
+  if (ev.sport === 'packing') return `${ev.field[leg.pick]?.bout ?? 0}:1`; // (PP-14: a pick a bout)
   return `${ev.sport === 'beast' ? ev.field[leg.pick]?.race ?? 0 : 0}:${RACE_TIER[m] ?? m}`;
 }
 const sameGame = (a, b) => a.key === b.key;
-const raceOf = (ev, leg) => (ev?.sport === 'beast' ? ev.field[leg.pick]?.race ?? 0 : 0);
+// a game whose props go with a side picked (a game between two; Prize Packing's card, by its main event's) and that side's tier
+export const twoSided = (ev) => ev.field.length === 2 || (ev.sport === 'packing' && !!ev.card);
+export const sideTier = (ev) => (ev.field.length === 2 ? 1 : '0:1');
+const raceOf = (ev, leg) => (ev?.sport === 'beast' ? ev.field[leg.pick]?.race ?? 0 : ev?.sport === 'packing' ? ev.field[leg.pick]?.bout ?? 0 : 0);
 // Pick a bet onto a slip's legs, the way the board does (BK-21): the same pick again takes it off; a pick in a tier
 // already taken swaps it; a runner already on in another tier comes off; a side taken off takes its game's stats with
 // it. → the new legs (the slip's own are left as they are)
@@ -1238,12 +1304,12 @@ export function pickLeg(run, legs, leg) {
   let out;
   if (legs.some(same)) out = legs.filter((l) => !same(l));
   else {
-    const race = ev.field.length > 2 && !m.startsWith('prop:');
+    const race = ev.field.length > 2 && !m.startsWith('prop:') && ev.sport !== 'packing';
     out = legs.filter((l) => !(sameGame(l, leg) && (legTier(ev, l) === t || (race && l.pick === leg.pick && raceOf(ev, l) === raceOf(ev, leg)))));
     out.push({ ...leg, market: m });
   }
   // (a game between two: its stats only with a side picked)
-  if (ev.field.length === 2 && !out.some((l) => sameGame(l, leg) && legTier(ev, l) === 1)) out = out.filter((l) => !sameGame(l, leg) || legTier(ev, l) === 1);
+  if (twoSided(ev) && !out.some((l) => sameGame(l, leg) && legTier(ev, l) === sideTier(ev))) out = out.filter((l) => !sameGame(l, leg) || !String(l.market).startsWith('prop:'));
   return out;
 }
 // the ladder's step at or below a payout (D.ODDS: [profit per 1 staked, as shown], shortest first)
@@ -1270,7 +1336,7 @@ export function slipCheck(run, slip) {
   for (const k of keys) { const on = legs.filter((l) => l.key === k), ev = eventOf(run, k), tiers = on.map((l) => String(legTier(ev, l)));
     if (new Set(tiers).size < tiers.length) return no('book.why.tier'); // (one pick a tier)
     if (ev.field.length > 2 && new Set(on.map((l) => `${raceOf(ev, l)}:${l.pick}`)).size < on.length) return no('book.why.opposed'); // (a runner once)
-    if (ev.field.length === 2 && on.some((l) => legTier(ev, l) !== 1) && !on.some((l) => legTier(ev, l) === 1)) return no('book.why.first'); }
+    if (twoSided(ev) && on.some((l) => String(l.market).startsWith('prop:')) && !on.some((l) => legTier(ev, l) === sideTier(ev))) return no('book.why.first'); }
   if (ownTickets(run).length >= ticketCap(run)) return no('book.why.wallet', { n: ticketCap(run) });
   if (slip.parlay && keys.length > ticketCap(run)) return no('book.why.parlayGames', { n: ticketCap(run) });
   if (!slip.parlay && keys.length > 1) return no('book.why.oneGame');
@@ -1311,6 +1377,7 @@ function propCountOf(ev, pr) {
 // whether a settled game's result lands a bet
 function betHits(ev, bet) {
   const m = bet.market || 'win';
+  if (ev.sport === 'packing' && ev.match?.bouts && !m.startsWith('prop:')) { const { k, i } = boutPick(ev, bet.pick), M = ev.match.bouts[k]; return m === 'spread' ? !!M.score && covers(M, i, ev.field[bet.pick].mk.spread.line) : packHit(M, i, m); } // (PP-14: by its own bout)
   if (m === 'spread') return !!ev.match?.score && covers(ev.match, bet.pick, ev.field[bet.pick].mk.spread.line); // (BK-10)
   if (m.startsWith('prop:')) { const pr = propOf(ev, m), n = propCountOf(ev, pr); return n != null && (bet.pick === 0 ? n > pr.line : n < pr.line); } // (BK-12: 0 over, 1 under)
   if (ev.sport === 'fastcar' && ev.match) return FC.hits(ev.match.order, bet.pick, m);
@@ -1327,7 +1394,9 @@ function betHits(ev, bet) {
 export function finishGame(run, ev) {
   if (!ev || ev.done || !ev.bet) return false;
   const winner = ev.match ? ev.match.winner : run.rng.weighted(ev.field.map((_, i) => i), (i) => ev.field[i].p); ev.done = true; ev.winner = winner; ev.doneAt = Date.now();
-  if (ev.sport === 'packing') { recordMatch(ev.field, winner); leagueDay(run, ev.field.map((x) => x.name), ev.key); } // (and the rest of the league wrestles today too)
+  if (ev.sport === 'packing' && ev.match?.bouts) ev.match.bouts.forEach((M, k) => recordMatch(boutField(ev, k), M.winner)); // (PP-14: every bout on the card counts)
+  else if (ev.sport === 'packing') recordMatch(ev.field, winner);
+  if (ev.sport === 'packing') leagueDay(run, ev.field.map((x) => x.name), ev.key); // (and the rest of the league wrestles today too)
   if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order, ev);
   if (ev.sport === 'beast' && ev.match) { ev.card.races.forEach((c, k) => recordBeasts(c.runners, ev.match.races[k].order)); beastDay(run, ev.card, ev.key); } // (every race on the card counts, and the undercard is run too)
   if (['globall', 'kickball', 'dribblehoops'].includes(ev.sport) && ev.match) seasonGame(ev.sport, ev.field.map((x) => x.name), ev.match, ev.field.map((x) => x.club ?? x.team)); // (ST-7)

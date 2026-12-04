@@ -50,7 +50,7 @@ fought to the last).
 
 | ID | State | Name | Seen |
 | --- | --- | --- | --- |
-| S-07 | `grip:waist` | Grab waist (T1) | A goes round behind D (the sides change), arms round D's waist, A's near arm over the front; D faces away, bent, hands on the grip, legs out |
+| S-07 | `grip:waist` | Grab waist (T1) | A shoots in low and goes round behind D (the sides change) while D stays where they are, never turned, sinking into their base; A's arms round D's waist, near arm over the front; D bent, hands on the grip, legs out |
 | S-08 | `grip:leg` | Grab leg (T1) | A shoots low onto D's leg; D snared, hopping, facing A |
 | S-09 | `grip:head` | Grab head (T1) | A in a front headlock: D's head tucked under A's arm at the shoulder |
 | S-10 | `grip:arm` | Grab arm (T1) | Drawn as the waist grab: A goes round behind D (the sides change) holding D's arm; D faces away |
@@ -111,7 +111,9 @@ their momentum, across to the far side (the sides change) or out their own side,
 | E-04 | On the knees or all fours | Sit out, then up; or stand up, a knee at a time |
 | E-05 | Low on the mat | Roll; or stand up |
 | E-06 | In the air | Drive out (over the top and down the far side, from over the shoulder) |
-| E-07 | Every way | The attacker, losing it, goes through their own in-betweens (section 8) to their sprawl |
+| E-07 | Every way | The attacker, losing it, at the same time, through their own in-betweens (section 8): stumbling forward from standing, down on the hands from the mat |
+| E-08 | Carried over the shoulders (the fireman's rack) | A tumble off over the back, head first, falling as they turn, rolled out along the mat and up off a knee; the carrier dropped to a knee |
+| E-09 | Where each ends | Low and moving away (a standing escape, a sit-out, a stand-up); coming up off a knee (a roll, a shrimp, the tumble); then both settle apart about where the break left them |
 
 | ID | Outcome | Animated | Call | Points |
 | --- | --- | --- | --- | --- |

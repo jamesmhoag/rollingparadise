@@ -214,7 +214,7 @@ export function jacketTip(id, v) {
 const SVGNS = 'http://www.w3.org/2000/svg';
 const sv = (tag, attrs = {}, kids = []) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v); for (const k of kids) e.append(k); return e; };
 let artN = 0;
-const KIND_GLYPH = { coupon: '¢', punch: '●●', membership: 'M', key: '⚿', note: '✉', trading: '✧', business: '', other: '?' };
+const KIND_GLYPH = { gift: '🎁', coupon: '¢', punch: '●●', membership: 'M', key: '⚿', note: '✉', trading: '✧', business: '', other: '?' };
 export function cardArt(look = {}, W = 52, H = 72) {
   const id = `ca${++artN}`, L = { bg: ['#93a3c8', '#3a4a6a'], pattern: 'plain', border: 'plain', borderColor: '#ffffff', symColor: '#ffffff', edgeAt: 'none', edgeColor: '#ffffff', ...look };
   const svg = sv('svg', { class: 'card-art', viewBox: `0 0 ${W} ${H}`, width: W, height: H, 'aria-hidden': 'true' });
