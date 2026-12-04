@@ -44,8 +44,8 @@ for (const [name, parent, what, order, axes] of JOINTS) {
 p('', 'The spine and the look can be posed as a whole:',
   '- `spine: { flex, side, twist }` is shared out between the lower back and the chest as a real back bends: 55% of a forward bend in the lower back, half of a side bend, and a quarter of a twist (most turning happens in the chest).',
   '- `look: { flex, side, twist }` is split evenly between the neck and the head.', '');
-p('Each hand shape gives the fingers\' bend at the knuckle and at the middle joint, and the thumb across the palm (radians):', '');
-p('| Shape | Knuckle | Middle joint | Thumb |', '| --- | --- | --- | --- |'); for (const [k, v] of Object.entries(HANDS)) p(`| ${k} | ${v[0]} | ${v[1]} | ${v[2]} |`);
+p('Each hand shape gives each finger\'s bend at its knuckle and its middle joint (radians; index, middle, ring, little), how far the fingers fan apart, and the thumb\'s swing across the palm. Close up (5 px a unit and more) the four fingers are drawn apart; smaller, as two pairs.', '');
+p('| Shape | Knuckles | Middle joints | Fan | Thumb |', '| --- | --- | --- | --- | --- |'); for (const [k, v] of Object.entries(HANDS)) p(`| ${k} | ${v.k.join(', ')} | ${v.m.join(', ')} | ${v.fan} | ${v.thumb} |`);
 p('', '## Landmarks (points on the bones, not joints that turn)', '',
   '| Point | Where |', '| --- | --- |',
   '| pelvis | the root: the middle between the hip joints |', '| l5 | the base of the lower back, a little above and behind the hips |', '| t12 | the top of the lower back, the base of the chest |',
@@ -75,7 +75,7 @@ p('## Simplifications, for review', '',
   '- **No separate shoulder blade.** The collarbone (`clav`) carries the whole shoulder girdle, raising and bringing it forward. Raising the arm above the shoulder does not yet lift the girdle by itself; it has to be posed. A real shoulder does this automatically: about 1° of shoulder-blade turn for every 2° of arm raise.',
   '- **The knee is a pure hinge,** with no turn of the shin. The elbow is a hinge plus the forearm\'s turn.',
   '- **The foot is one piece plus the toes,** bending at the ball. There is no midfoot.',
-  '- **The fingers are named shapes,** not jointed one by one.',
+  '- **The fingers are shapes** (per-finger bends, fan and thumb), not posed joint by joint.',
   '- **The pelvis is rigid.** A hip drop is the root\'s roll.',
   '- **Ranges are per axis,** not coupled. In a real body, how far the hip flexes depends on the knee (the hamstrings stop a straight-legged kick sooner); the rig doesn\'t model that yet.',
   '- **The trunk\'s flesh** is rows of rounded sections along the two spine pieces, so the waist bends and twists between the ribs and the hips.', '');

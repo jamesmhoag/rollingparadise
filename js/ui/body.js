@@ -207,7 +207,17 @@ export const armTo = (P, body, side, want, pole) => twoBoneAngles(P, body, side,
 // volume.
 const PART = { head: 1, trunk: 2, thighL: 10, shinL: 11, footL: 12, thighR: 14, shinR: 15, footR: 16, upperL: 20, foreL: 21, handL: 22, upperR: 24, foreR: 25, handR: 26 };
 export { PART };
-export const HANDS = { relaxed: [0.45, 0.6, 0.35], open: [0.05, 0.05, 0.15], fist: [1.0, 1.4, 0.75], spread: [0, 0, 0.5], grip: [0.7, 0.9, 0.55], point: [1.0, 1.4, 0.75] }; // (the fingers' bend at the knuckle and the middle joint, radians a third of a turn or so; the thumb across)
+// The hands' shapes: each finger's bend (radians) at its knuckle and at its middle joint (index, middle, ring, little),
+// how far the fingers fan apart, and the thumb's swing across the palm: an open hand flat, a spread one fanned, a fist
+// curled with the thumb over it, a grip curled round a ball or a bar (a C), a point with the index straight
+export const HANDS = {
+  relaxed: { k: [0.35, 0.45, 0.55, 0.65], m: [0.45, 0.55, 0.65, 0.75], fan: 0.05, thumb: 0.35 },
+  open: { k: [0.05, 0.05, 0.05, 0.05], m: [0.05, 0.05, 0.05, 0.05], fan: 0.04, thumb: 0.2 },
+  spread: { k: [0, 0, 0, 0], m: [0, 0, 0, 0], fan: 0.28, thumb: -0.25 },
+  fist: { k: [1.45, 1.5, 1.5, 1.5], m: [1.5, 1.55, 1.55, 1.5], fan: 0, thumb: 0.95 },
+  grip: { k: [0.75, 0.8, 0.85, 0.9], m: [0.9, 0.95, 1.0, 1.0], fan: 0.04, thumb: 0.55 },
+  point: { k: [0.0, 1.45, 1.5, 1.5], m: [0.05, 1.55, 1.55, 1.5], fan: 0, thumb: 0.85 },
+};
 export function draw(scr, P, look, o = {}) {
   const body = o.body || bodyOf(), sk = o.sk || fk(P, body), J = sk.joints, Fr = sk.frames, F = body.F, L = body.L, st = P.stretch || {};
   const z = o.z ?? 2.6, dir = o.dir ?? 1, yaw = o.yaw ?? 0, ph = o.pitch || 0, ax = o.x ?? 80, ay = (o.y ?? 100) + 1;
@@ -304,10 +314,14 @@ export function draw(scr, P, look, o = {}) {
     mass(el, wr, ff, sg, 0.05, 0.5, 0.18, 0.25, 0.1, 0.15, F.foreR * 0.95, F.foreR * 0.6, skin, pf, kf);
     // the hand: the palm, the fingers (bent by the hand's shape), the thumb
     const hand = typeof P[`hand${s}`] === 'string' ? HANDS[P[`hand${s}`]] || HANDS.relaxed : P[`hand${s}`], kn = J[`knuckles${s}`], glove = look.glove ?? skin;
-    run(wr, kn, F.palmR * 0.9, F.palmR, glove, ph2);
-    const f1 = mm(hf, rz(hand[0])), mid1 = at(f1, kn, [0, -L.fingers * 0.5, 0]), f2 = mm(f1, rz(hand[1])), tip = at(f2, mid1, [0, -L.fingers * 0.5, 0]);
-    for (const zz of [-0.22, 0.22]) run(v3.add(kn, app(hf, [0, 0, zz])), v3.add(mid1, app(f1, [0, 0, zz])), F.fingerR * 1.1, F.fingerR, glove, ph2), run(v3.add(mid1, app(f1, [0, 0, zz])), v3.add(tip, app(f2, [0, 0, zz])), F.fingerR, F.fingerR * 0.85, glove, ph2);
-    const tb = at(hf, wr, [0.35, -L.palm * 0.3, -sg * 0.3]), tt = at(mm(hf, rx(sg * hand[2])), tb, [0.45, -L.fingers * 0.65, -sg * 0.2]);
+    // (the fingers: four from the knuckles, each its own bend, fanned; drawn close up as four, smaller as two pairs
+    // whose bends are their mean, since four would run together at a pixel or two each)
+    const four = z >= 5, groups = four ? [[0], [1], [2], [3]] : [[0, 1], [2, 3]], across = four ? [-0.33, -0.11, 0.11, 0.33] : [-0.22, 0.22];
+    groups.forEach((g, gi) => { const kb = g.reduce((a2, q) => a2 + hand.k[q], 0) / g.length, mb = g.reduce((a2, q) => a2 + hand.m[q], 0) / g.length, zz = across[gi], fanA = (four ? [-1.5, -0.5, 0.5, 1.5][gi] : [-1, 1][gi]) * hand.fan * sg;
+      const base = v3.add(kn, app(hf, [0, 0, zz])), f1 = mm(mm(hf, rx(fanA)), rz(kb)), mid1 = v3.add(base, app(f1, [0, -L.fingers * (gi === (four ? 3 : 1) ? 0.42 : 0.5), 0])), f2 = mm(f1, rz(mb)), tip = v3.add(mid1, app(f2, [0, -L.fingers * (gi === (four ? 3 : 1) ? 0.38 : 0.48), 0]));
+      const r0 = F.fingerR * (four ? 0.95 : 1.15); run(base, mid1, r0, r0 * 0.92, glove, ph2); run(mid1, tip, r0 * 0.92, r0 * 0.78, glove, ph2); });
+    run(v3.add(wr, app(hf, [0, 0, -0.18])), v3.add(kn, app(hf, [0, 0, -0.2])), F.palmR * 0.75, F.palmR * 0.8, glove, ph2); run(v3.add(wr, app(hf, [0, 0, 0.18])), v3.add(kn, app(hf, [0, 0, 0.2])), F.palmR * 0.75, F.palmR * 0.8, glove, ph2); // (the palm, flat: broader than it is thick)
+    const tb = at(hf, wr, [0.35, -L.palm * 0.3, -sg * 0.3]), tt = at(mm(hf, rx(sg * hand.thumb)), tb, [0.45 + 0.35 * Math.max(0, hand.thumb - 0.6), -L.fingers * (0.65 - 0.35 * Math.max(0, hand.thumb - 0.6)), -sg * 0.2]); // (folded over the curled fingers in a fist, not hanging below them)
     run(tb, tt, F.fingerR * 1.25, F.fingerR, glove, ph2); // (the thumb)
   }
   draw3.soft((a, b) => (a === PART.trunk && (b === PART.thighL || b === PART.thighR)) || (b === PART.trunk && (a === PART.thighL || a === PART.thighR)));

@@ -111,7 +111,7 @@ export const POSES = [
     want: { thigh: { R: -26, L: 58 }, knee: { R: 22, L: 105 }, foot: { R: -60 }, trunk: 9, arm: { L: -45, R: 50 }, elbow: { L: 120, R: 85 } },
     ref: { thighR: rng(-28.7, 3.6), shankR: rng(-53.3, 2.9), kneeR: rng(24.6, 4.8), footR: [-65, -40], trunk: [4, 13], armR: [25, 75], elbowR: [70, 110], armL: [-70, -25], elbowL: [90, 145] } },
   { name: 'sprint flight', family: 'sprint', src: 'SPRINT', stance: null, lift: 0.7,
-    base: { root: { tilt: 14, yaw: 8 }, spine: { twist: -16 }, look: { flex: -6 }, toe: { R: { up: 20 } }, ankle: { L: { flex: 12 }, R: { flex: -30 } }, fore: { pron: 20 }, hand: 'open' },
+    base: { root: { tilt: 14, yaw: 8 }, spine: { twist: -16 }, look: { flex: -6 }, toe: { R: { up: 38 } }, ankle: { L: { flex: 12 }, R: { flex: -30 } }, fore: { pron: 20 }, hand: 'open' },
     want: { thigh: { L: 70, R: -22 }, knee: { L: 95, R: 60 }, trunk: 8, arm: { R: 60, L: -55 }, elbow: { R: 85, L: 125 } },
     ref: { thighL: rng(70.3, 4.6), kneeL: rng(95, 7), trunk: [4, 12], thighR: [-40, -10], armR: [25, 75], elbowR: [70, 110], armL: [-70, -25], elbowL: [90, 145] } },
   { name: 'jog touchdown', family: 'jog', src: 'JOG', stance: 'R',
@@ -140,7 +140,7 @@ export const POSES = [
     want: { thigh: { R: -24, L: 50 }, knee: { R: 18, L: 95 }, foot: { R: -52 }, trunk: 8, arm: { L: -38, R: 40 }, elbow: { L: 110, R: 88 } },
     ref: { thighR: [-40, -15], kneeR: [10, 30], trunk: [4, 12] } },
   { name: 'run flight', family: 'run', src: 'RUN', stance: null, lift: 0.6,
-    base: { root: { tilt: 12, yaw: 6 }, spine: { twist: -12 }, look: { flex: -5 }, toe: { R: { up: 15 } }, ankle: { L: { flex: 10 }, R: { flex: -30 } }, fore: { pron: 25 }, hand: 'relaxed' },
+    base: { root: { tilt: 12, yaw: 6 }, spine: { twist: -12 }, look: { flex: -5 }, toe: { R: { up: 38 } }, ankle: { L: { flex: 10 }, R: { flex: -30 } }, fore: { pron: 25 }, hand: 'relaxed' },
     want: { thigh: { L: 55, R: -18 }, knee: { L: 85, R: 70 }, trunk: 7, arm: { R: 45, L: -45 }, elbow: { R: 88, L: 115 } },
     ref: { thighL: [45, 65], trunk: [4, 12], thighR: [-40, -10] } },
   // the walk (1.3 m/s): both feet down at the right heel's strike and at the left toe's leaving; then the right foot

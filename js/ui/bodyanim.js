@@ -40,10 +40,13 @@ export function mirror(P) {
 // monotone cubic): where a value turns back at a key its slope there is nought, so the motion slows into the turn and
 // out of it (slow in, slow out); where it carries on through, it carries on through without a corner.
 function periodic(ts, vs) { const n = ts.length; return { t: [ts[n - 1] - 1, ...ts, ts[0] + 1], v: [vs[n - 1], ...vs, vs[0]] }; }
-export function curve(ts, vs, how = 'eased') {
+// fix: [[time, slope]] the curve's slope (a value a share of the stride) set at those knots: a joint leaving the
+// ground carries on at the speed it was going (follow-through), turning in the air, not in the frame it leaves
+export function curve(ts, vs, how = 'eased', fix = null) {
   const { t, v } = periodic(ts, vs), n = t.length, d = [], m = [];
   for (let i = 0; i < n - 1; i++) d.push((v[i + 1] - v[i]) / (t[i + 1] - t[i]));
   for (let i = 0; i < n; i++) { if (i === 0 || i === n - 1) { m.push(i === 0 ? d[0] : d[n - 2]); continue; } m.push(how === 'through' ? (v[i + 1] - v[i - 1]) / (t[i + 1] - t[i - 1]) : d[i - 1] * d[i] <= 0 ? 0 : (3 * (t[i + 1] - t[i - 1])) / ((2 * t[i + 1] - t[i] - t[i - 1]) / d[i - 1] + (t[i + 1] + t[i] - 2 * t[i - 1]) / d[i])); }
+  if (fix) for (let i = 0; i < n; i++) for (const [ft, fm] of fix) if (Math.abs((((t[i] - ft) % 1) + 1) % 1) < 1e-7 || Math.abs((((t[i] - ft) % 1) + 1) % 1 - 1) < 1e-7) m[i] = fm;
   return (x) => {
     x = ((x % 1) + 1) % 1; if (x < t[1]) x += 1; let i = 1; while (i < n - 2 && x > t[i + 1]) i++;
     const h = t[i + 1] - t[i], u = (x - t[i]) / h;
@@ -66,14 +69,27 @@ export const pitchOf = (J, s) => Math.atan2(J[`ball${s}`][1] - J[`heel${s}`][1],
 export const pivotOf = (body, J, s) => (pitchOf(J, s) > 0 ? { at: J[`heel${s}`], fromHeel: 0 } : { at: J[`ball${s}`], fromHeel: body.L.heel + body.L.ball });
 // a planted foot held on its footprint (heelW: where its heel's flat print is, in the world; X: the root's way along
 // it): the leg reached to put the pivot there, the foot kept at the pitch it has, the toes laid flat once it tips
-export function holdFoot(P, body, s, heelW, X) {
-  const want = pitchOf(fk(P, body).joints, s);
+const TOE_MAX = 55;
+export function holdFoot(P, body, s, heelW, X, knee = null, wantPitch = null) {
+  // knee: { want, w } — the knee the curves give, held to (by weight w) by choosing how far the heel is up: the heel's
+  // rise is what lets the leg straighten as the body goes over the foot, so the knee bends and straightens as its curve
+  // does and the foot's roll takes up the rest
+  if (knee && knee.w > 0) {
+    const base = wantPitch ?? pitchOf(fk(P, body).joints, s), at = (p) => { const Q = holdFoot({ ...P }, body, s, heelW, X, null, p); return [Q, Q[`knee${s}`].flex]; };
+    let p0 = base, [Q0, k0] = at(p0), p1 = base - 0.08, [Q1, k1] = at(p1);
+    for (let it = 0; it < 6 && Math.abs(k1 - knee.want) > 0.05 && Math.abs(k1 - k0) > 1e-6; it++) { const p2 = Math.max(-1.45, Math.min(0.5, p1 + ((knee.want - k1) * (p1 - p0)) / (k1 - k0))); p0 = p1; k0 = k1; p1 = p2; [Q1, k1] = at(p1); }
+    // (never past the ankle's range: the roll given up where the ankle runs out of it)
+    let w = knee.w, Q = holdFoot({ ...P }, body, s, heelW, X, null, base + (p1 - base) * w), lim = LIMITS.ankle.flex;
+    for (let it = 0; it < 8 && (Q[`ankle${s}`].flex < lim[0] || Q[`ankle${s}`].flex > lim[1]); it++) { w *= 0.7; Q = holdFoot({ ...P }, body, s, heelW, X, null, base + (p1 - base) * w); }
+    return Q;
+  }
+  const want = wantPitch ?? pitchOf(fk(P, body).joints, s);
   for (let it = 0; it < 4; it++) {
     const J = fk(P, body).joints, pv = pivotOf(body, J, s), target = [heelW[0] + pv.fromHeel - X, heelW[1], heelW[2]], an = J[`ankle${s}`];
     P = legTo(P, body, s, [target[0] + an[0] - pv.at[0], target[1] + an[1] - pv.at[1], target[2] + an[2] - pv.at[2]]);
     const now = pitchOf(fk(P, body).joints, s), a = P[`ankle${s}`];
-    P[`ankle${s}`] = { ...a, flex: a.flex + (want - now) * (180 / Math.PI) };
-    if (pitchOf(fk(P, body).joints, s) <= 0) P[`toe${s}`] = { up: Math.min(LIMITS.toe.up[1], Math.max(0, -now * (180 / Math.PI))) };
+    P[`ankle${s}`] = { ...a, flex: Math.max(LIMITS.ankle.flex[0], Math.min(LIMITS.ankle.flex[1], a.flex + (want - now) * (180 / Math.PI))) }; // (past the ankle's range the heel comes up instead)
+    P[`toe${s}`] = { up: Math.min(TOE_MAX, Math.max(0, -now * (180 / Math.PI))) }; // (the toes laid flat, up to the 55° a pushing-off foot's toes bend; past that the tip lifts and the ball pushes)
   }
   return P;
 }
@@ -136,7 +152,7 @@ export function cycle(keys, o) {
   for (const ac of o.accents || []) if (!ac.width) for (const k of all) if (k.name.endsWith(ac.key)) { const f0 = flatten(k.P), other = k.side === 'L' ? 'R' : 'L';
     for (const [c, dv] of Object.entries(ac.ch)) { const key = c.replace('*', k.side).replace('+', other); (extra[key] = extra[key] || []).push([mod1(k.at + ac.shift), (f0[key] ?? 0) + dv]); } }
   const knots = (key, base) => { const m = new Map(); for (const [t, val] of [...base, ...(extra[key] || [])]) m.set(Math.round(mod1(t) * 1e9), [mod1(t), val]); return [...m.values()].sort((a, b) => a[0] - b[0]); };
-  const mk = (key, base, kind) => { const kn = knots(key, base); return curve(kn.map((q) => q[0]), kn.map((q) => q[1]), kind); };
+  const mk = (key, base, kind, fix) => { const kn = knots(key, base); return curve(kn.map((q) => q[0]), kn.map((q) => q[1]), kind, fix); };
   for (const key of keysOf) curves[key] = mk(key, ts.map((t, i) => [t, flats[i][key] ?? (key.startsWith('stretch.') ? 1 : 0)]), how);
   // the foot's pivot, rolled heel → ball (→ the toes flat): the heel while the toe is up, the ball once it tips forward
   const padY = body.F.footR * 0.7, pivotAt = (J, s) => pivotOf(body, J, s);
@@ -188,7 +204,9 @@ export function cycle(keys, o) {
       const x = inRun(r, f); if (x == null) continue; const back = x > f + 0.5 ? 1 : 0; // (in a run that began last time round)
       const JA = fk(raw(r.t0), body).joints, pa = pivotAt(JA, r.s);
       const heelW = [pa.at[0] - pa.fromHeel + rootX(r.t0) + (n - back) * S, padY, pa.at[2]];
-      P = holdFoot(P, body, r.s, heelW, X); feet[r.s] = heelW;
+      // (a run's stance, from its mid-stance on: the knee held to its curve by the heel's rise)
+      let kw = null; if (o.kneeRoll && flights.length) { const mid = r.keys[1]?.at ?? r.t0, xm = mid + (mid < r.t0 - 1e-9 ? 1 : 0), u = (x - xm) / Math.max(1e-6, (r.t1 - xm) * 0.4); if (u > 0) kw = { want: P[`knee${r.s}`].flex, w: Math.min(1, u) ** 2 * (3 - 2 * Math.min(1, u)) }; }
+      P = holdFoot(P, body, r.s, heelW, X, kw); feet[r.s] = heelW;
       if (pass === 0) { const short = shortOf(P, body, r.s, heelW); if (short > 1e-4) P.root = { ...P.root, y: P.root.y - short }; }
     }
     P = offGround(P, body, feet); // (a moment before the heel lands, with the hips low)
@@ -209,7 +227,10 @@ export function cycle(keys, o) {
     const chans = Object.keys(curves).filter((k) => [`hip${r.s}.`, `knee${r.s}.`, `ankle${r.s}.`, `toe${r.s}.`].some((q) => k.startsWith(q)));
     const samp = Array.from({ length: N + 1 }, (_, i) => r.t0 + ((r.t1 - r.t0) * i) / N), poses = samp.map((x) => flatten(at(x * T)));
     const swing = all.filter((k) => inRun(r, k.at) == null);
-    for (const ch of chans) { if (extra[ch]) extra[ch] = extra[ch].filter(([t]) => inRun(r, t) == null); baked[ch] = mk(ch, [...samp.map((x, i) => [x, poses[i][ch]]), ...swing.map((k) => [k.at, flatten(k.P)[ch] ?? 0])], 'eased'); }
+    for (const ch of chans) { if (extra[ch]) extra[ch] = extra[ch].filter(([t]) => inRun(r, t) == null);
+      // (the toes leave the ground springing back at the speed they were bending: no flick in a frame)
+      const h = (r.t1 - r.t0) / N, fix = ch.startsWith('toe') ? [[mod1(r.t1), (poses[N][ch] - poses[N - 1][ch]) / h]] : null;
+      baked[ch] = mk(ch, [...samp.map((x, i) => [x, poses[i][ch]]), ...swing.map((k) => [k.at, flatten(k.P)[ch] ?? 0])], 'eased', fix); }
   }
   return Object.assign((sec) => at(sec, baked), { runs, flights });
 }

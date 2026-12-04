@@ -830,3 +830,21 @@ Measured over a run from standing to a sprint and back to standing (17.5 s at 60
 | Worst snap | 141k °/s² (a knee as the run slows into a jog) |
 
 The largest slips (5–7 mm) are the first steps out of the stand and the jog at 2.9 m/s just after the change of family.
+
+### All notes closed (4 December 2026)
+- **#1 The knee at toe-off: done.** Two changes:
+  - From mid-stance to toe-off, the stance knee follows its own curve, and the heel's rise is solved each frame to keep the foot on its footprint. The heel's rise is what lets a leg straighten as the body passes over the foot, so the knee bends once and straightens once at the key's pace, instead of holding bent and snapping straight in the last 20 ms. The heel's rise stays within the ankle's range.
+  - The planted toes follow the foot's roll throughout the stance (flat to the ground, up to the 55° a pushing toe bends), and leave the ground at the speed they were bending.
+
+  Worst snap per gait, after against the straight mix:
+
+  | Gait | Before | After |
+  | --- | --- | --- |
+  | Walk | 52k | 47k |
+  | Jog | 72k | 38k |
+  | Run | 88k | 80k |
+  | Sprint | 102k | 89k |
+
+  The sprint knee's own snap measured at 240 fps went from 376k to 158k °/s².
+- **#6 The hands: done.** Each shape now sets every finger's bend at the knuckle and the middle joint, how far they fan, and the thumb. Close up (5 px a unit and more) four fingers are drawn, and the palm is flat. Smaller, the fingers are drawn as two pairs. Side on, the shapes read apart: open is long and flat, spread is fanned, a fist is round with the thumb folded over it, a grip is a hook, and a point has one finger out (`hands-close.png`).
+- **#9 The rig in the sports** is the next step, not a note.
