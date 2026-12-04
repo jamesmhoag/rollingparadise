@@ -50,6 +50,8 @@ function tuneSoon(r, key, build, tune) {
 export function warmBook(run) {
   playedOn(run);
   for (const ev of run.fs?.book?.events || []) { const sp = sportOf(ev.sport); if (!ev.bet) soon(`pre:${run.seed}:${ev.key}`, () => beforeBet(run, ev, sp)); }
+  // (a FastCar wall's every circuit's ground, made ahead: its shows cut between them, TV-18)
+  if ((run.fs?.book?.events || []).some((ev) => ev.sport === 'fastcar')) import('./channels/fastcar.js').then((F) => F.warmCircuits()).catch(() => {});
 }
 // A game whose broadcast has run its length finishes, whether or not a set is showing it (TV-9)
 export function finishIfOver(run, ev, ch) {

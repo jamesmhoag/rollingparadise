@@ -815,6 +815,6 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
 // Replay), the two announcers at the desk, and the commercials, round and round, as Prize Packing's (KB-17).
 export function kickballStudio(seed) {
   let sd = null; const still = { kt: 0, rl: 8, on: [-1, -1, -1], hype: 0.3, cheer: -1, dur: 10 };
-  return teamStudio(seed, TEAMS.length, studioMatch(KB, kickballChannel),
+  return teamStudio(seed, TEAMS.length, studioMatch(KB, kickballChannel, 'kickball'),
     (scr, into, sec, line, cast, home, shot) => { sd ||= people({ teams: home }); desk(scr, still, into / still.dur, sec, sd, cast, t(`tv.kb.studio.${line}`, deskNames(cast.desk)), shot); });
 }

@@ -100,6 +100,19 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
     const other = R.newRun('hustler', 'standard', 32); other.phase = 'floor'; R.enterFloor(other, 1);
     ok(!P.playedKeys().some((k) => first.includes(k)), 'TV-15 a new run starts with none of the last one\'s games'); } }
 
+// TV-18: a game played as a job (as a worker plays it), handed back as a worker hands it back (a copy), draws as the
+// game played here; a highlight cut a clip a turn is the one cut at once
+{ const W = await import('../js/sport/work.js'), H = await import('../js/ui/channels/highlights.js'), S = await import('../js/ui/channels/soon.js');
+  const { gridironChannel } = await import('../js/ui/channels/gridiron.js'), GI = await import('../js/sport/gridiron.js');
+  const pics = (ch, n) => { const scr = screen(TV_W, TV_H); let h = 0; for (let s = 0; s < n; s += 7.3) { ch.draw(scr, s); for (const v of scr.px) h = (Math.imul(h, 31) + v) | 0; } return h; };
+  const field = [{ p: 0.5, team: 2 }, { p: 0.5, team: 5 }], here = GI.broadcast(GI.script(91, field)), there = structuredClone(W.runJob(['show', 'gridiron', 91, field]));
+  pics(gridironChannel(here, { teams: [2, 5] }), 600); // (a first drawing fills the drawing's own caches)
+  ok(JSON.stringify(here) === JSON.stringify(there) && pics(gridironChannel(here, { teams: [2, 5] }), 600) === pics(gridironChannel(there, { teams: [2, 5] }), 600), 'TV-18 a studio game played as a job and handed back is the game played here, and draws as it');
+  const TR = await import('../js/sport/track.js'); TR.useTrack('neon'); const f = structuredClone(W.runJob(['field', 'canyon']));
+  ok(TR.TRACK.id === 'neon' && f.nx > 0 && f.D.length === f.nx * f.nz, 'TV-18 a circuit\'s ground made as a job leaves the track in use as it was');
+  const rec = H.leagueRec('dribblehoops', 4242), t = S.inTurns(() => H.matchSeg(rec));
+  ok(t.turns > 3, `TV-18 a highlight is cut a clip a turn (${t.turns} turns), not in one go`); }
+
 // TV-16: a commercial kept as frames plays back as it draws
 { const A = await import('../js/ui/channels/ads.js'), REEL = await import('../js/ui/channels/adreel.js');
   const scr = screen(TV_W, TV_H), live = screen(TV_W, TV_H);

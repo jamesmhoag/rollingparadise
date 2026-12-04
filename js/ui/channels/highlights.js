@@ -29,7 +29,7 @@ import { HOOPS } from '../../content/hoopteams.js';
 import { GRID } from '../../content/gridteams.js';
 import { ANIMALS, PACKERS, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
-import { costly, ready, lazy, soon, LIVE } from './soon.js';
+import { costly, ready, lazy, soon, LIVE, turnPoint } from './soon.js';
 import { simKey } from '../../played.js';
 import { t } from '../../text.js';
 import { statsOf } from '../../sport/stats.js';
@@ -44,10 +44,14 @@ const PIC = { packing: [8, 100], globall: [18, 110], kickball: [10, 84], dribble
 // ---------- a game, from what it takes to play it again ----------
 // rec: { sport, key, match, who } (match: as the Book keeps it; who: what the sport's channel is handed). A game is
 // played again from its seed (Globall's, Kickball's and DribbleHoops' plays are not kept: their seeds play them again).
+// A league game for the highlights, played once a run, here or on another core (TV-18): its result and plays, which
+// are kept under its own playing's key too, as the sport's script(…, keep) keeps them (playsOf finds them there)
+const SCRIPTS = { globall: GL, kickball: KB, dribblehoops: DH, gridiron: GI }, LITE = new Set(['gridiron', 'dribblehoops']);
+const leagueGame = (sport, seed, field) => costly(`script:${sport}:${seed >>> 0}:${JSON.stringify(field)}`, () => (LITE.has(sport) ? SCRIPTS[sport].script(seed, field, false, true) : SCRIPTS[sport].script(seed, field, true)), ['script', sport, seed, field]);
 // A team game's plays, kept by the Book without them (match: its seed, strengths and sides): the one playing of it this
 // run, the one its result came from (played.js: the Book played it, its set shows it, the highlights cut it)
 const SIMS = { globall: GL.simulate, kickball: KB.simulate, dribblehoops: DH.simulate, gridiron: GI.simulate };
-export const playsOf = (sport, m) => { const sides = sport === 'globall' ? m.formations : m.teams; return costly(simKey(sport, m.seed, m.s, sides), () => SIMS[sport](m.seed, m.s, sides)); };
+export const playsOf = (sport, m) => { const sides = sport === 'globall' ? m.formations : m.teams; return costly(simKey(sport, m.seed, m.s, sides), () => SIMS[sport](m.seed, m.s, sides), ['sim', sport, m.seed, m.s, sides]); };
 // (the game's broadcast, made once a run from its playing: costly, kept, ui/channels/soon.js)
 export const showOf = (rec) => costly(`show:${rec.key}`, () => playShow(rec));
 function playShow(rec) {
@@ -155,6 +159,7 @@ const TRIM = new WeakMap();
 export function trimLive(ch, ms, live, step = 0.1) {
   const ck = `${ms.map((m) => m.id).join(',')}|${live[0].toFixed(2)}|${live[1].toFixed(2)}`; let memo = TRIM.get(ch); if (!memo) TRIM.set(ch, (memo = new Map()));
   if (memo.has(ck)) return memo.get(ck);
+  turnPoint(); // (a highlight is cut a clip a turn on the page: ui/channels/soon.js)
   const first = ms[0], last = ms.at(-1), span = live[1] - live[0];
   let a = live[0], b = live[1];
   for (let ts = live[0]; ts < Math.min(live[1], first.tk) - 0.2; ts += step) { if (focusOf(ch, ts, first).any) { a = Math.max(live[0], ts - HOLD * 0.7); break; } a = ts + step; }
@@ -303,6 +308,14 @@ const SLOW_CLASSIC = 0.4;
 // camera). Opens on its title (the two sides and the score) and closes on the final. → segments
 const HAS_REPLAY_CAMS = new Set(['packing', 'globall', 'kickball', 'dribblehoops', 'gridiron']);
 export const MATCH_TITLE = 3, MATCH_FINAL = 3;
+// (whether the replay's cameras have the action in them at moment m: worked out once a channel, and a point a build in
+// slices may stop at: ui/channels/soon.js turnPoint)
+const CAMS = new WeakMap();
+function camsHave(slow, m) {
+  let memo = CAMS.get(slow); if (!memo) CAMS.set(slow, (memo = new Map())); const k = `${m.id}|${m.tk}`;
+  if (!memo.has(k)) { turnPoint(); const ta = m.ta ?? m.tk - 0.5; memo.set(k, [ta - 0.2, ta, ta + 0.2].filter((x) => focusOf(slow, x, m).any).length >= 2); }
+  return memo.get(k);
+}
 export function matchSegs(g, tag = null) {
   const sport = g.rec.sport, mr = matchReelOf(sport, g.show, g.moments), cams = HAS_REPLAY_CAMS.has(sport);
   const ranges = mr.clips.flatMap((c) => [{ t0: c.live[0] - 0.5, t1: c.live[1] + 0.5 }, ...(c.slow ? [{ t0: c.slow.slow[0] - 0.5, t1: c.slow.slow[1] + 0.5 }] : [])]);
@@ -311,7 +324,7 @@ export function matchSegs(g, tag = null) {
   const segs = [fixed('title', MATCH_TITLE, (scr, into, sec) => titleCard(scr, into / MATCH_TITLE, sec, head, result))];
   for (const c of mr.clips) {
     // (HL-12: the replay's camera only where it has the action in it; else close up on the match camera, framed on it)
-    const ta = c.m.ta ?? c.m.tk - 0.5, inCams = cams && c.slow && [ta - 0.2, ta, ta + 0.2].filter((x) => focusOf(slow, x, c.m).any).length >= 2;
+    const inCams = cams && c.slow && camsHave(slow, c.m);
     const L = trimLive(live, c.ms?.length ? c.ms : [c.m], c.live), lw = L[1] - L[0], sw = c.slow ? (c.slow.slow[1] - c.slow.slow[0]) / c.slow.speed : 0, label = labelOf(c.m, g.names, g.rec), r = c.slow && { ...c.slow, zoom: inCams ? 1 : Math.max(2, c.slow.zoom) };
     let frame = null;
     segs.push({ kind: 'clip', dur: lw + sw, m: c.m, ms: c.ms, slowed: !!c.slow, label, draw(scr, into, sec) {
@@ -338,10 +351,10 @@ function playLeague(sport, seed, track, side) {
   const rng = new RNG(seed >>> 0), pair = (n) => { const a = side ?? rng.int(n); return [a, (a + 1 + rng.int(n - 1)) % n]; }, key = `${sport}:league:${seed >>> 0}`;
   if (sport === 'packing') { const [a] = pair(PACKERS.length), rv = rivalsOf(PACKERS[a]), two = [PACKERS[a], rv[rng.int(rv.length)]]; // (a pair of one weight class)
     return { sport, key, match: pkScript(seed, two.map((x) => ({ ...x, p: 0.5 }))), who: { names: two.map((x) => x.name), animals: two.map((x) => x.animal), records: two.map((x) => [x.w, x.l]), streaks: two.map((x) => x.s) } }; }
-  if (sport === 'globall') { const c = pair(CLUBS.length); return { sport, key, match: GL.script(seed, c.map((club) => ({ p: 0.5, club })), true), who: { clubs: c } }; }
-  if (sport === 'kickball') { const c = pair(TEAMS.length); return { sport, key, match: KB.script(seed, c.map((team) => ({ p: 0.5, team })), true), who: { teams: c } }; }
-  if (sport === 'dribblehoops') { const c = pair(HOOPS.length); return { sport, key, match: DH.script(seed, c.map((team) => ({ p: 0.5, team })), false, true), who: { teams: c } }; }
-  if (sport === 'gridiron') { const c = pair(GRID.length); return { sport, key, match: GI.script(seed, c.map((team) => ({ p: 0.5, team })), false, true), who: { teams: c } }; }
+  if (sport === 'globall') { const c = pair(CLUBS.length); return { sport, key, match: leagueGame('globall', seed, c.map((club) => ({ p: 0.5, club }))), who: { clubs: c } }; }
+  if (sport === 'kickball') { const c = pair(TEAMS.length); return { sport, key, match: leagueGame('kickball', seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
+  if (sport === 'dribblehoops') { const c = pair(HOOPS.length); return { sport, key, match: leagueGame('dribblehoops', seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
+  if (sport === 'gridiron') { const c = pair(GRID.length); return { sport, key, match: leagueGame('gridiron', seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
   if (sport === 'fastcar') return { sport, key, match: FC.script(seed, DRIVERS.map((d) => d.aggr), ...(track ? [track] : [])), who: DRIVERS.map((_, i) => i) };
   if (sport === 'beast') { const c = BR.card(seed); return { sport, key, match: BR.script(seed, BR.runnersOf(c), c), who: castOf(c) }; }
   return null;

@@ -450,7 +450,7 @@ export function simulate(seed, opts = {}) {
 // (replay() runs it again, for the screen)
 // (a Grand Prix is played once a run: the result here and the race the screen runs are the one playing, played.js)
 // (and its track put in use, as playing it puts it)
-const race = (seed, aggr, track) => { const r = once(simKey('fastcar', seed, null, { aggr, track }), () => simulate(seed, { aggr, track })); useTrack(track ?? CIRCUIT[0]); return r; };
+const race = (seed, aggr, track) => { const r = once(simKey('fastcar', seed, null, { aggr, track }), () => simulate(seed, { aggr, track }), ['race', seed, aggr, track]); useTrack(track ?? CIRCUIT[0]); return r; };
 export function script(seed, aggr = null, track = CIRCUIT[0]) {
   const r = race(seed, aggr, track), bs = beatSecs();
   // (each car's race time in seconds, from the green flag to its chequered flag, for a car that ran the full distance)

@@ -5,19 +5,65 @@
 // channel over from the start with every game played so far (the builds are deterministic, so it comes out as it
 // would have in one go). ready() is the same build, run at once only if every game it needs has been played.
 // steps() is for work made a little at a time that is not games (the commercials' pictures, ui/channels/adreel.js).
+// TV-18 a game that can be played anywhere (once(key, make, job), js/sport/work.js) is not played on the page at all:
+// it is posted to a worker on another core, and the build that wanted it waits, untried, until it comes back (the
+// page drawing on meanwhile, the set showing what it showed, or snow). A few workers play at once, so the wall's sets
+// are made side by side. Where there are no workers (or one fails, or Build mode has changed the content on the page),
+// the games are played here as before, a game a turn.
 // Away from a page (the checks, Node) there are no frames to keep: everything is made at once, as it is asked for.
-import { once, setPlayGate, forgetPlayed } from '../../played.js';
+import { once, setPlayGate, forgetPlayed, putPlayed, simKey } from '../../played.js';
+import { liveEdits } from '../../data.js';
 
 export const LIVE = typeof document !== 'undefined' && typeof requestAnimationFrame === 'function';
 const PENDING = { pending: true };
 let until = null, made = 0; // the time slice of the build running now (performance.now() ms; -1: none at all, ready()), and the games it has played
 const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-// (a build in slices always plays one game a turn, however long the rest of it took: so it always gets there)
-setPlayGate(() => { if (until == null) return; if (until < 0 || (made > 0 && clock() > until)) throw PENDING; made++; });
+// (a build in slices always plays one game a turn, however long the rest of it took: so it always gets there; a game
+// with a job goes to a worker instead, and the build waits for it)
+let waits = false; // (whether the attempt running now stopped for a game being played on another core)
+setPlayGate((key, job) => {
+  if (until == null) return;
+  if (job && !local.has(key) && workers()) { if (!away.has(key)) send(key, job); waits = true; throw PENDING; }
+  if (until < 0 || (made > 0 && clock() > until)) throw PENDING; made++;
+});
+// The workers (a few, one core each, leaving one for the page) and the games out with them
+const away = new Map(), WORKERS = [], local = new Set(); let broken = false;
+const CORES = LIVE && typeof Worker !== 'undefined' ? Math.max(1, Math.min(3, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2) - 1)) : 0;
+function workers() {
+  if (!CORES || broken || liveEdits()) return null;
+  if (!WORKERS.length) for (let i = 0; i < CORES; i++) {
+    let w; try { w = new Worker(new URL('../../sport/worker.js', import.meta.url), { type: 'module' }); } catch { broken = true; return null; }
+    w.out = 0; w.onmessage = ({ data }) => { w.out--; back(data); }; w.onerror = (e) => { e.preventDefault?.(); fail(`a worker failed: ${e.message || e}`); }; WORKERS.push(w);
+  }
+  return WORKERS;
+}
+function send(key, job) {
+  away.set(key, job); const w = WORKERS.reduce((a, b) => (b.out < a.out ? b : a)); w.out++; w.postMessage({ key, job });
+}
+// a job for a worker that is not a game a build waits on (a circuit's ground): → a promise of its result, or null
+// where there are no workers
+const waiters = new Map();
+export function awayJob(key, job) { if (!workers()) return null; return new Promise((res, rej) => { waiters.set(key, { res, rej }); away.set(key, job); const w = WORKERS.reduce((a, b) => (b.out < a.out ? b : a)); w.out++; w.postMessage({ key, job }); }); }
+function back({ key, v, error }) {
+  const job = away.get(key); away.delete(key);
+  const wt = waiters.get(key); if (wt) { waiters.delete(key); if (error) wt.rej(new Error(error)); else wt.res(v); return; }
+  if (error) { console.warn('TV: a game played on another core failed; playing it here', key, error); local.add(key); }
+  else { putPlayed(key, v);
+    // (a league game's plays are kept under its own playing too, as the sport's script(…, keep) keeps them)
+    if (job?.[0] === 'script') putPlayed(simKey(job[1], v.seed, v.s, job[1] === 'globall' ? v.formations : v.teams), v); }
+  for (const j of line) j.waiting = false; pump();
+}
+// (no workers after all: everything out with them is played here, and every build tried again)
+function fail(why) { if (broken) return; broken = true; console.warn(`TV: ${why}; the games are played on the page`); for (const w of WORKERS) w.terminate(); away.clear(); for (const wt of waiters.values()) wt.rej(new Error(why)); waiters.clear(); for (const j of line) j.waiting = false; pump(); }
+export const gamesAway = () => away.size;
 export const costly = once;
+// A point a build in slices may stop at and come back to, for work that is not a game but costs like one (a clip's
+// trim, drawn frame by frame till its play is in the picture): it counts as a game played, its result kept by its
+// own maker so the build finds it done when it comes back
+export function turnPoint() { if (until == null) return; if (until < 0 || (made > 0 && clock() > until)) throw PENDING; made++; }
 // build() with a slice of ms (-1: only what is played) → { v }, or null if a game was still to be played
 function attempt(build, ms) {
-  const was = [until, made]; until = ms < 0 ? -1 : clock() + ms; made = 0;
+  const was = [until, made]; until = ms < 0 ? -1 : clock() + ms; made = 0; waits = false;
   try { return { v: build() }; } catch (e) { if (e === PENDING) return null; throw e; } finally { [until, made] = was; }
 }
 // (the checks: build() made a game a turn, as a page makes it, all at once) → it, and how many turns it took
@@ -62,17 +108,24 @@ export const pending = (key) => jobs.has(key);
 const turn = (f) => (typeof document !== 'undefined' && document.hidden ? setTimeout(f, 0) : requestAnimationFrame(() => setTimeout(f, 0)));
 // (and when the page is never idle, a step a tenth of a second all the same)
 const idle = (f) => (typeof requestIdleCallback === 'function' ? requestIdleCallback((d) => f(d), { timeout: 100 }) : turn(f));
+// (a build waiting on a game out with a worker is not tried again until a game comes back; each turn tries the builds
+// that are not waiting, in line, while its slice lasts, so every set's next game is out at once)
 function pump() {
-  if (pumping || !line.length) return; pumping = true;
-  (line[0].step ? idle : turn)((d) => {
-    pumping = false; const j = line[0]; if (!j) return;
-    let r;
-    try {
-      if (j.step) { const t0 = clock(), spare = d?.timeRemaining ? () => d.timeRemaining() > 1 : () => clock() - t0 < SLICE; let v; do v = j.step(); while (v === undefined && spare()); r = v === undefined || v === WAIT ? null : { v }; }
-      else r = ++j.turns < TURNS ? attempt(j.build, SLICE) : { v: j.build() };
-    } catch (e) { r = { failed: e }; }
-    if (r) { line.splice(line.indexOf(j), 1); jobs.delete(j.key);
-      if (r.failed) console.error('TV: a channel failed to build', r.failed); else for (const d of j.done) d(r.v); }
+  const first = line.find((x) => !x.waiting); if (pumping || !first) return; pumping = true;
+  (first.step ? idle : turn)((d) => {
+    pumping = false; const t0 = clock();
+    for (const j of [...line]) {
+      if (j.waiting || !jobs.has(j.key)) continue;
+      if (j.step && j !== line.find((x) => !x.waiting)) continue; // (steps only when nothing else is in line before them)
+      let r;
+      try {
+        if (j.step) { const spare = d?.timeRemaining ? () => d.timeRemaining() > 1 : () => clock() - t0 < SLICE; let v; do v = j.step(); while (v === undefined && spare()); r = v === undefined || v === WAIT ? null : { v }; }
+        else { r = j.turns < TURNS ? attempt(j.build, SLICE) : { v: j.build() }; if (!r && waits) j.waiting = true; else j.turns++; }
+      } catch (e) { r = { failed: e }; }
+      if (r) { line.splice(line.indexOf(j), 1); jobs.delete(j.key);
+        if (r.failed) console.error('TV: a channel failed to build', r.failed); else for (const dn of j.done) dn(r.v); }
+      if (clock() - t0 > SLICE) break;
+    }
     pump();
   });
 }

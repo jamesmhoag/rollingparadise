@@ -65,7 +65,7 @@ export function callText(call, sd) {
 }
 // a studio show's match from around the league: a game between two (SP: the sport's rules, broadcast and highlights),
 // its clips and the channel to play them, marked Replay
-export const studioMatch = (SP, channel) => (seed, teams) => { const bc = costly(`studio:${channel.name}:${seed}:${teams}`, () => SP.broadcast(SP.script(seed, teams.map((team) => ({ p: 0.5, team }))))); return { bc, clips: SP.highlights(bc), channel: (cut) => channel(cut, { teams }, { replay: true }) }; };
+export const studioMatch = (SP, channel, sport) => (seed, teams) => { const field = teams.map((team) => ({ p: 0.5, team })), bc = costly(`studio:${channel.name}:${seed}:${teams}`, () => SP.broadcast(SP.script(seed, field)), ['show', sport, seed, field]); return { bc, clips: SP.highlights(bc), channel: (cut) => channel(cut, { teams }, { replay: true }) }; };
 // the announcers over the washed-out picture, a clip on the big screen behind them if there is one, and the desk's line
 // The studio desk at half time and full time (A-3): the station's studio, not the field; the two announcers, the big
 // screen behind them (words: up to two lines on it, or shot: a picture on it), the desk's own line along the bottom
