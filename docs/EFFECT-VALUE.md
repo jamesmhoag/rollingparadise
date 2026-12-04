@@ -63,14 +63,13 @@ chips (what they were made with).
 | --- | --- | --- |
 | SZ-1 – SZ-3, SZ-5 – SZ-8 | Growth from 1×1 to a flat 2×2 by effect value. | Play-test: not built |
 | SZ-4 | **The ring chips reach a flat 2×2 laid inward.** Harmony, Absorption and Uranium work on their own stack and the three toward the middle of the position (`inward()`), not the 8 around them. | Built (the reach; the chip is still drawn in its own stack) |
-| ST-1 | A chip moved where it can't sit. | Open (Q2) |
+| ST-1 | **It slides off, else it falls.** A chip pushed or carried onto a space where it can't sit goes to the nearest space that takes it; with nowhere to go, it falls in the Pit. For now: play it and see. | Decided; not built yet |
 
-Big chips into the Pit (Q3), the Sprinkler (Q4) and the Chip maker's "Chips of its own type" (Q5) are open.
+Big chips into the Pit (Q2), the Sprinkler (Q3) and the Chip maker's "Chips of its own type" (Q4) are open.
 
 ## Questions to confirm
 
 1. **Reducer: Debt, worth, or both** (RD-4)?
-2. **A chip moved where it can't sit** (ST-1): slide off to the nearest space, else into the Pit, or stop short?
-3. **Big chips into the Pit:** one spot, its footprint, or broken into its worth?
-4. **Sprinkler:** one more shot (as built: one more space per Power), or a bigger splash?
-5. **"Chips of its own type":** remove it, or keep it only for chips that merge?
+2. **Big chips into the Pit:** one spot, its footprint, or broken into its worth?
+3. **Sprinkler:** one more shot (as built: one more space per Power), or a bigger splash?
+4. **"Chips of its own type":** remove it, or keep it only for chips that merge?
