@@ -310,7 +310,7 @@ more in 65%, of 14 or more in 30%. A game takes about a tenth of a second to pla
 downs and 37% on third down a side; deep shots against a zone still come out a little rich (about 14 yards a throw).
 After GM-28 and the game at the line (GK-10, GK-11; 60 games): about 55 points a game on some 60 plays a side (the snap in the play clock's last seconds, and the no huddle for a side going nowhere), 56% completions at 8.3 yards an attempt, interceptions about 3% of throws, 16 first downs and a third of third downs a side; at the line a shift on about half the snaps, a man in motion on two in five, a check by the passer on one in four and the defence checking back on about a quarter. Still to tune: first downs short of football's 20, and the scoring rich.
 
-The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 83%.
+The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 87%.
 
 ## Not built yet
 
