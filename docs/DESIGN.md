@@ -860,7 +860,7 @@ effects (`OLD_RULES`). `tests/bizcards.mjs` plays every trigger, condition, effe
 
 ## Not built yet
 
-- Artifacts and the jacket pocket limits.
+- Artifacts. (Jacket pockets are built: they limit the take after a bout, docs/TRADES.md.)
 - Gift, Identification, Collectable, Roller, High Roller and Ascended cards (Paradise and five Notes are built); cosmetics; the music player.
 - Play-by-play sports. Games are settled by a weighted draw from the posted odds. No hedges.
 - Themes per opponent, felt board effects, encounter modifiers.
