@@ -580,8 +580,8 @@ All nine pass after two fixes:
 | Stand | Pass | Knee 4°, hip 6°, trunk 4°: inside the upright range but at its upright end. The weight is over the feet. |
 | Ready | **Failed, then passed** | The first try had the knees 1.4 units inside the ankles seen from in front (knock-kneed). Turning the hips out 12° tracks the knees over the toes. The hands were first reaching out at chest height like a sleepwalker; they were dropped to in front of the hips. |
 | Sprint touchdown | Pass | Thigh 33°, shank 5°, knee 28°, landing on the ball of the foot. The swing heel is folded up behind the seat. |
-| Sprint mid-stance | Pass | Knee 41°, the swing heel under the seat at 145°. |
-| Sprint toe-off | Pass | Thigh −29°, shank −53°, foot pitched 52° onto the ball. The front knee is driving. |
+| Sprint mid-stance | Pass | Knee 47° (was 41°; moved in step 3, see below), the swing heel under the seat at 145°. |
+| Sprint toe-off | Pass | Thigh −26°, shank −48°, foot pitched 60° onto the ball (was −29°, −53°, 52°; moved in step 3, see below). The front knee is driving. |
 | Sprint flight | Pass | Front thigh 70°, knee bent 95°; both feet off the ground. |
 | Jog touchdown | **Failed, then passed** | The swinging foot pointed its toe up behind the runner (the ankle was posed as for the stance). In early swing it hangs relaxed, pointed, so it was fixed to −25°. |
 | Jog mid-stance | Pass | Knee 40°, foot flat. It needs 32° of loaded ankle bend. |
@@ -623,3 +623,65 @@ All nine pass after two fixes:
   - The asp's head is out in front of its short neck.
   - The emu's head is half again as big, and its neck extends up with it.
   - This applies in every sport, not only on the rig. BR-6 holds the volumes equal.
+
+## Step 3: animation principles (December 2026)
+
+The passed starting poses are made into motion on the rig. They are made and captured at 60 frames a second, then tapered to the picture's 24. The motion is built in `js/ui/bodyanim.js`; the takes, checks, strips, arcs and videos come from `node tools/rig-anim.mjs <dir> [gait]`, and BR-8 holds them.
+
+Two gaits: the sprint at 9 m/s and the jog at 3.5 m/s. Each is one stride, with the second step the first mirrored. Each is shown in four takes:
+1. **Before:** the keys mixed straight from one to the next (poses to poses), at 60.
+2. **After:** the principles applied, at 60.
+3. **After at 24:** the same motion sampled straight at 24.
+4. **Tapered at 24:** the frames laid so every key lands on one.
+
+### The principles, as built
+- **Timing.** Every key sits at the measured moment of the stride:
+  - touchdown at 0;
+  - mid-stance at 45% of the contact;
+  - toe-off at the contact time (sprint 0.110 s, jog 0.256 s);
+  - the sprint's knee-highest a quarter of the way into the flight.
+
+  The stride is 0.458 s for the sprint and 0.750 s for the jog.
+- **Weight and gravity.** In the air the hips follow a thrown path under gravity, from the height they leave the ground at to the height they land at. On the ground they follow a curve through the stance keys that meets the flight path at its own speed, so there is no jolt at touchdown or toe-off. The hips rise and fall 6.8 cm in the sprint (reference 2–8) and 4.6 cm in the jog (reference 4–10). Before this, a mixed flight key dropped the hips 19.5 cm.
+- **The planted foot.** The foot rolls heel to ball to toes on one spot of ground, its footprint. The body travels exactly as far over it as the leg's geometry allows (0.91 m sprinting, 0.84 m jogging), and the rest of the stride is in the air. The leg reaches to the footprint every frame. Measured slide: nothing. Nothing goes under the ground.
+- **Slow in and out.** Each angle runs through its keys on a curve that never overshoots a key. Where an angle turns back at a key it slows to rest there; where it carries on, it carries on without a corner.
+- **Arcs.** The legs' angles during contact (the leg reaching to its footprint) are taken back into the same curves, so the foot lands and leaves at the speed the leg is moving. A late-swing accent straightens the swinging knee just before touchdown (sprint 8°, jog 10°), so at the touchdown it is already bending rather than turning. Corners are measured as each path's peak acceleration round the hips, as a multiple of its average:
+
+| Path | Sprint before | Sprint after | Jog before | Jog after |
+| --- | --- | --- | --- | --- |
+| Head (crown) | ×5.7 | ×3.0 | ×10.0 | ×3.1 |
+| Wrists | ×3.1 / ×3.4 | ×2.3 / ×2.3 | ×8.4 / ×6.3 | ×2.9 / ×2.6 |
+| Ankles | ×3.8 / ×3.0 | ×3.5 / ×3.5 | ×6.9 / ×11.3 | ×4.9 / ×4.9 |
+| Knee | ×5.8 | ×4.8 | ×13.0 | ×10.8 |
+
+- **Overlap and follow-through.** The loose parts trail what drives them:
+  - the chest's turn trails the hips by 8 ms;
+  - the neck trails by 12 ms and the head by 22 ms;
+  - the elbow trails by 14 ms, the forearm by 22 ms and the wrist by 30 ms.
+
+  So the hands whip through the bottom of the swing and settle into its ends, and the head rides the body rather than being fixed to it.
+- **Squash and stretch.** The rig's segments shorten as the body takes its weight and lengthen as it drives off and flies. The flesh on a segment thins as it stretches, so its volume reads as kept. In the sprint:
+  - mid-stance: lower back 0.95, chest 0.97, stance leg 0.98;
+  - toe-off: lower back 1.02, push leg 1.03;
+  - flight: lower back 1.03, chest 1.02.
+
+  The jog uses about half as much.
+
+### The poses moved in this step
+Made into motion, the sprint's first toe-off key put the hips 9 cm lower than at touchdown, and lower than at mid-stance. A body that leaves the ground rising can't do that, so the stance had to bend the knee again late and then snap it straight. Two keys moved, both still inside their reference ranges, and step 2's checks still pass:
+- **Toe-off:** thigh −26° (reference −28.7 ± 3.6), knee 22° (24.6 ± 4.8), shank −48° (−53.3 ± 2.9, at the edge of the range), foot 60° onto the ball (reference 40–65).
+- **Mid-stance:** knee 47° (41 ± 8).
+
+Now the hips are lowest at mid-stance, and toe-off is as high as touchdown.
+
+### The taper to 24
+- **The jog** samples straight at 24 with every touchdown, mid-stance and toe-off within a quarter frame of one.
+- **The sprint, sampled straight,** has its foot down for 2.6 frames. Its stride is exactly 11 frames, so the same moments are missed every stride: one foot's toe-off (15 ms off), and the other foot's touchdown (20 ms off).
+- **Tapered,** the frames are laid so each key lands on one. Touchdowns come first, then toe-offs, mid-stances and flights, as many as fit a frame apart. No key moves more than half a frame, and the frames between are spread evenly. Every touchdown and toe-off is now on screen, and the steps run 5 and 6 frames alternately.
+
+### Verdict
+- **The jog passes:** planted, no slide, the hips in range, fewer corners on every path, fewer snaps than before (53k against 72k °/s²), every key caught at 24.
+- **The sprint passes, with one item for step 4:** planted, no slide, the hips in range, fewer corners on the head and hands.
+  - The open item is the stance knee at toe-off. Reaching to the footprint, it straightens in the last 20 ms of contact (about 1150°/s, about twice the measured rate), then turns at toe-off. That is the largest snap in the take: 149k °/s², against 141k before (at the toes).
+  - Moving mid-stance between 35% and 50% of contact doesn't change it. It needs the heel to start rising earlier in the stance, so the knee straightens over the second half instead of the last fifth.
+  - The ankles' paths are no smoother than before (×3.5 against ×3.8 and ×3.0), for the same reason.

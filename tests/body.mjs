@@ -53,5 +53,18 @@ for (const kind of Object.keys(B.BODIES)) for (const yaw of [0, 0.8, 1.57, 3.14,
 // pose's weight over its feet and its knees out over them
 { const { POSES, judge } = await import('../tools/rig-poses.mjs');
   for (const p of POSES) { const r = judge(p, body); ok(r.pass, `BR-7 ${p.name}: ${[...r.lines.filter((l) => !l.ok).map((l) => `${l.k} ${l.v.toFixed(1)}`), ...r.feet.filter((f) => !f.ok).map((f) => f.k), ...(r.bal && !r.bal.ok ? ['the weight off the feet'] : []), ...r.held.map((h) => `${h.joint}.${h.what} past its range`)].join(', ')}`); } }
+// BR-8 step 3 (tools/rig-anim.mjs): the sprint and the jog made into motion from the passed poses, checked on every
+// 60th of a second: bones as built times their stretch, every joint in range, the planted foot on its footprint,
+// nothing under the ground, the hips' rise and fall within the reference's, the head's and hands' paths with fewer
+// corners than the poses mixed straight, and tapered to 24 with every touchdown and toe-off on a frame
+{ const A = await import('../tools/rig-anim.mjs'), BOB = { sprint: [2, 8], jog: [4, 10] };
+  for (const name of Object.keys(A.GAITS)) {
+    const before = A.measureTake(A.gait(name, 'before')).res, G = A.gait(name, 'after'), r = A.measureTake(G).res;
+    ok(r.bones < 0.01 && r.outside === 0 && r.slide < 0.01 && r.under < 0.05, `BR-8 ${name}: bones ${r.bones}, outside ${r.outside}, slide ${r.slide}, under ${r.under}`);
+    ok(r.bob >= BOB[name][0] && r.bob <= BOB[name][1], `BR-8 ${name}: the hips rise and fall ${r.bob.toFixed(1)} cm (reference ${BOB[name].join('–')})`);
+    for (const p of ['crown', 'wrist L', 'wrist R']) ok(r.arcs[p].spike <= before.arcs[p].spike + 0.05, `BR-8 ${name}: the ${p}'s path has no more corner than before (${r.arcs[p].spike.toFixed(1)} against ${before.arcs[p].spike.toFixed(1)})`);
+    const tp = A.taper(G), frames = Array.from({ length: Math.round(G.T * 24 * 2) + 1 }, (_, i) => tp(i));
+    for (const k of G.keys.filter((q) => /touchdown|toe-off/.test(q.name))) for (const h of [0, 0.5, 1, 1.5]) { const t = (k.at + h) * G.T; if (t > G.T * 2) continue; ok(frames.some((x) => Math.abs(x - t) < 1e-6), `BR-8 ${name}: tapered to 24, the ${k.name} at ${t.toFixed(3)} s is on a frame`); }
+  } }
 if (failed) { console.log(`${failed} rig check(s) failed`); process.exit(1); }
-console.log('ok, the sport rig: bones that keep their length, the body\'s ranges, reaching, mirrored sides, an athlete\'s proportions, drawn from every side, the starting poses against their references');
+console.log('ok, the sport rig: bones that keep their length, the body\'s ranges, reaching, mirrored sides, an athlete\'s proportions, drawn from every side, the starting poses against their references, and the run made into motion');
