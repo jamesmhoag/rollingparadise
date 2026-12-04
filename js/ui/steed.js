@@ -327,7 +327,7 @@ export function steed(kind, o = {}) {
     for (const it of out) { if (!planted(it)) for (const k of it[0] === 'b' ? [1] : it[0] === 's' ? [1, 2] : [1, 2, 3]) it[k] = turn(it[k]); } }
   // mud, on an off track: thrown up from below, so the legs and belly darken first, then the rest, the cloth and the silks
   if (o.mud > 0.2) for (const it of out) { const y = it[0] === 'b' ? it[1][1] : Math.min(it[1][1], it[2][1]), k = it.length - 1; if (typeof it[k] === 'number' && it[k] !== K && y < 0.25 + o.mud * 0.9) it[k] = it[k] === W || it[k] === H ? E : shadeOf(it[k]); }
-  const j = o.jockey;
+  const j = o.jockey, n0 = out.length;
   if (j) {
     // (the reference: up in the irons the rider's body stays nearly level while the steed rocks under them, the knees
     // taking most of each stride's rise and fall; driving, the hands pump forward and back once a stride, with the head)
@@ -350,6 +350,10 @@ export function steed(kind, o = {}) {
       const ft = [hip[0] + 0.02, hip[1] + absorb - 0.2, s * 0.15], kn = [hip[0] + 0.07 + absorb, (hip[1] + ft[1]) / 2, s * 0.14]; // (the feet stay in the irons: the knees fold and open)
       stick(out, [hip[0], hip[1] - 0.02, s * 0.08], kn, 0.045, W); stick(out, kn, ft, 0.045, K); // (white breeches, black boots)
     }
+    // and the jockey: on a sloppy track the mud reaches the silks too, from the boots and the lower half up (the
+    // speckle thicker the deeper the going)
+    if (j && o.mud > 0.35 && out.length > n0) { const ys = out.slice(n0).map((it) => (it[0] === 'b' ? it[1][1] : Math.min(it[1][1], it[2][1]))), lo = Math.min(...ys), hi = Math.max(...ys);
+      out.slice(n0).forEach((it, k) => { const q = it.length - 1, y = ys[k]; if (typeof it[q] === 'number' && it[q] !== K && y < lo + (hi - lo) * (0.35 + o.mud * 0.4) && (k % 2 === 0 || o.mud > 0.75)) it[q] = it[q] === W || it[q] === H ? E : shadeOf(it[q]); }); }
     return { items: out, seat, head: hd, flier: !!K_.flier };
   }
   return { items: out, seat, head: null, flier: !!K_.flier };

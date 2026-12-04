@@ -323,7 +323,7 @@ was not a moment before.
 
 - **The steeds' bodies** have solved legs and a muscle at each, but the trunks are still runs of balls, not the
   athlete's slabs of muscle (TV-12), and the many-legged kinds' legs are plain sticks.
-- **Mud on the silks** (the runners darken; the jockeys stay clean).
+- ~~Mud on the silks~~: built (a sloppy going speckles the jockeys' silks from the boots up, `steed()` in js/ui/steed.js).
 - **Taken back to come round** when boxed in (BR-13): a boxed runner only waits.
 - **Sight-line checks** for the cameras (BB-9): they are placed by hand and checked by drawing.
 - The kinds' traits are in the kinds' table, not the tuner (BA-3).

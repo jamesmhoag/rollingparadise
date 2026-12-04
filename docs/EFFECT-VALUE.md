@@ -50,7 +50,7 @@ chips (what they were made with).
 | MV-1 | **The Anchor chip itself can't be moved**, by anything. | Built |
 | MV-2 | **The Anchor stops consequential moves**: carried by a mover, pushed by a slide, swept by the Tornado, pulled by the Black Hole, reshuffled by a Correction. | Built |
 | MV-3 | **The Anchor doesn't stop a direct move.** A creature or Scatter picks chips: an anchored stack no longer shelters, but the Anchor itself stays. A direct move out of an anchored stack takes only the chip picked. | Built |
-| MV-4 | **Heli is a mover too.** | Not built (Heli keeps its lift) |
+| MV-4 | **Heli is a mover too**: the lifted end of the family, the Anchor the still one. | Built: an Anchor in its stack keeps a Heli-Chipter's stack on the ground |
 | MV-5 | **A mover's effect value is how much it carries.** | Built (`carryMove`) |
 | MV-6 | **Same-kind movers, same direction, move together.** | Built (its own kind rides free, and does not move again that turn) |
 | MV-7 | **Same-kind movers, opposite directions, separate.** | Built as: a made chip's kind has one rule, so its own kind always rides together |
@@ -63,7 +63,7 @@ chips (what they were made with).
 | --- | --- | --- |
 | SZ-1 – SZ-3, SZ-5 – SZ-8 | Growth from 1×1 to a flat 2×2 by effect value. | Play-test: not built |
 | SZ-4 | **The ring chips reach a flat 2×2 laid inward.** Harmony, Absorption and Uranium work on their own stack and the three toward the middle of the position (`inward()`), not the 8 around them. | Built (the reach; the chip is still drawn in its own stack) |
-| ST-1 | **It slides off, else it falls.** A chip pushed or carried onto a space where it can't sit goes to the nearest space that takes it; with nowhere to go, it falls in the Pit. For now: play it and see. | Decided; not built yet |
+| ST-1 | **It slides off, else it falls.** A chip carried onto a space where it can't sit goes to the nearest space that takes it; with nowhere to go, it falls in the Pit. For now: play it and see. | Built for what a mover carries (`landOn`); a slide into a full stack still does not happen, and a chip pushed onto a Little chip goes under it |
 
 Big chips into the Pit (Q2), the Sprinkler (Q3) and the Chip maker's "Chips of its own type" (Q4) are open.
 

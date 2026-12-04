@@ -125,7 +125,17 @@ D.MADE_CHIPS.testmover = { name: 'Test mover', move: 'retreating', value: 0, act
   ok(B._test.carryMove(bout, me, { r: 0, c: 0, cell }, mv2, 1, 0) && to.chips.includes(mv3) && to.chips.some((y) => y.id === 7.2e6 + 5), 'its own kind rides as one and does not count against what it carries');
   cell.chips = [{ id: 7.5e6, kind: 'std', value: 1, resist: 'anchor' }, mv, std(6)]; to.chips = [];
   ok(B._test.carryMove(bout, me, { r: 0, c: 0, cell }, mv, 1, 0) && to.chips.length === 1 && cell.chips.length === 2, 'out of an anchored stack it moves alone');
+  // ST-1: what it carries onto a stack with no room for it slides off to the nearest space that takes it
+  cell.chips = [std(7), mv, std(8), std(9)]; to.chips = [std(10), std(11)]; me.dims.stackMax = 3;
+  ok(B._test.carryMove(bout, me, { r: 0, c: 0, cell }, mv, 1, 0) && to.chips.length === 3 && me.grid.flat().some((x) => x !== to && x.chips.some((y) => y.id === 7.2e6 + 9)), 'a chip carried where it cannot sit slides off to the nearest space');
+  me.dims.stackMax = D.BASE_DIMS.stackMax;
   delete D.MADE_CHIPS.testmover;
+}
+{ // MV-4: the Heli lifts its stack, the Anchor holds it down
+  const cell = { chips: [{ id: 1, kind: 'std', value: 1 }, { id: 2, kind: 'std', value: 1, shop: 'heli', resist: 'heli' }] };
+  ok(B.lifted(cell), 'a Heli-Chipter lifts its stack');
+  cell.chips.unshift({ id: 3, kind: 'std', value: 1, shop: 'anchor', resist: 'anchor' });
+  ok(!B.lifted(cell), 'an anchored stack does not fly');
 }
 if (fails.length) { console.log('FAIL ' + fails.join('\nFAIL ')); process.exit(1); }
 console.log('ok, movers: depths, Drag, Avoid, Advance, pushing and falling, the sunk Pit, Debt in the Pit');

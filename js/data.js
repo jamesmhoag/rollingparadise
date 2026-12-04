@@ -532,7 +532,7 @@ export const SHOP_CHIPS = {
   sun: { name: 'Sun chip', tier: 3, glyph: '☀', place: 'sky', list: 'Sun Chip',
     text: () => 'Orbital: it goes up into your sky, not onto a stack. While it shines your Flowers bloom twice as many Petals, your Trees grow twice as fast, Puddles dry and eggs hatch faster.' },
   heli: { name: 'Heli-Chipter', tier: 3, glyph: '🚁', place: 'top', list: 'Heli-Chipter',
-    text: () => 'Goes on top of a stack and lifts it: the stack is flying and plays from the bottom. Bids take its bottom chip and fees pay from the bottom up to the Heli-Chipter.' },
+    text: () => 'Goes on top of a stack and lifts it: the stack is flying and plays from the bottom. Bids take its bottom chip and fees pay from the bottom up to the Heli-Chipter. An Anchor in the stack keeps it on the ground.' },
   hive: { name: 'Hive chip', tier: 3, sold: false, from: 'tilt:familiar', glyph: '🐝', kind: 'hive', place: 'space', vars: { hits: 1, every: 2, max: 6 }, list: 'Hive Chip',
     text: (v) => `A spawner on its own space (Hive chips stack together). Every ${v.every} turns each Hive chip in the stack sends out a Bumble Bee, up to ${v.max} bees. Each Hive chip takes one whole fee, like a Petal.` },
   battery: { name: 'Battery chip', tier: 3, glyph: '🔋', list: 'Battery Chip', tags: ['electric'],

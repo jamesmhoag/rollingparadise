@@ -91,7 +91,9 @@ export const hardOf = (cell) => Math.max(0, ...cell.chips.filter((ch) => ch.kind
 function setHard(b, cell, n) { const h0 = cell.chips.find((ch) => ch.kind === 'hard'); if (h0) h0.life = Math.max(h0.life, n); else { const h1 = mkChip(b, 'hard', 0, { life: n }); cell.chips.push(h1); b.fx[h1.id] = 'spawn'; } }
 const unHard = (b, cell) => { for (const ch of cell.chips.filter((x) => x.kind === 'hard')) { cell.chips.splice(cell.chips.indexOf(ch), 1); b.fx[ch.id] = 'void'; } };
 // a Heli-Chipter lifts its stack: it is flying and plays from the bottom
-export const lifted = (cell) => cell.chips.some((ch) => ch.shop === 'heli');
+// a Heli-Chipter lifts its stack: the lifted end of the movers' family, the Anchor the still one. An anchored stack does
+// not fly (MV-2, MV-4)
+export const lifted = (cell) => cell.chips.some((ch) => ch.shop === 'heli') && !cell.chips.some((ch) => ch.resist === 'anchor');
 export const wet = (cell) => cell.chips.some((ch) => ch.wet > 0);
 // Sticky: the first timed modifier on the stack stops counting down
 const MODS = ['hard', 'feather', 'regen', 'burn', 'shock', 'corrupt', 'frost', 'lava', 'petal'];
@@ -2896,9 +2898,19 @@ function carryMove(b, s, from, ch, dr, dc) {
     for (let k = i + 1; k < cell.chips.length; k++) { const y = cell.chips[k]; if (isHazard(y) || !carried(y)) break;
       const same = y.kind === 'made' && y.model === ch.model; if (!same) { if (left <= 0) break; left--; } riders.push(y); } }
   if (!moveChip(b, s, from, ch, dr, dc)) return false;
-  const to = s.grid[from.r + dr][from.c + dc];
-  for (const y of riders) { if (capacityLeft(s, to) <= 0) break; const k = cell.chips.indexOf(y); if (k < 0) continue; cell.chips.splice(k, 1); if (y.kind === 'made') (placeMade(to, y, 'over') || to.chips.push(y)); else pushChip(to, y); y.rode = b.turn; }
+  const to = { r: from.r + dr, c: from.c + dc, cell: s.grid[from.r + dr][from.c + dc] };
+  for (const y of riders) { const k = cell.chips.indexOf(y); if (k < 0) continue; cell.chips.splice(k, 1); y.rode = b.turn; landOn(b, s, to, y); }
   emptyOut(b, cell); return true;
+}
+// A chip carried onto a space where it cannot sit (a full stack, a stack that takes nothing on top) slides off to the
+// nearest space that takes it; with nowhere to go it falls in the Pit (ST-1)
+function landOn(b, s, to, y) {
+  const sits = (x) => !x.cell.hole && !x.cell.link && !x.cell.black && !(x.cell.volcano > 0) && !closed(x.cell) && capacityLeft(s, x.cell) > 0;
+  const put = (x) => { if (y.kind === 'made') (placeMade(x.cell, y, 'over') || x.cell.chips.push(y)); else pushChip(x.cell, y); };
+  if (sits(to)) { put(to); return to; }
+  const d = (x) => Math.max(Math.abs(x.r - to.r), Math.abs(x.c - to.c)), near = allCells(s).filter(sits).sort((a, z) => d(a) - d(z) || a.r - z.r || a.c - z.c)[0];
+  if (near) { put(near); b.fx[y.id] = 'hop'; return near; }
+  if (isPayable(y) && y.value > 0) payStage(b, s.idx, y); else b.fx[y.id] = 'void'; return null;
 }
 function moveByRule(b, s, at, M) {
   if (immuneTo(at.ch, 'moves') || at.ch.rode === b.turn) return false;
