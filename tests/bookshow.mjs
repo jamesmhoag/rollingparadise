@@ -88,5 +88,33 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
     forget(); const t = inTurns(() => beforeBet(run, ev, { name: 'Kickball' }));
     ok(t.turns > 2 && pics(t.v, 0).length > 0, `TV-13 Kickball's studio show made a game at a time (${t.turns} turns)`); } }
 
+// TV-15: a game is played once a run: the one playing the Book made when its ticket went on is the one its set shows
+{ const P = await import('../js/played.js'), FC = await import('../js/sport/fastcar.js');
+  for (const sport of ['gridiron', 'dribblehoops', 'kickball', 'globall']) {
+    const { run, ev } = game(sport, 12), m = ev.match, sides = sport === 'globall' ? m.formations : m.teams, key = P.simKey(sport, m.seed, m.s, sides);
+    const had = P.playedKeys().includes(key); liveGame(ev, { name: sport }, run);
+    ok(had && P.playedKeys().filter((k) => k.startsWith(`sim:${sport}:${m.seed >>> 0}:`)).length === 1, `TV-15 ${sport}: its game played once, when the ticket went on, and shown from that playing`); }
+  { const { ev } = game('fastcar', 12); ok(FC.replay(ev.match) === FC.replay(ev.match), 'TV-15 FastCar: the race the screen runs is the one the result came from, not run again'); }
+  { const run = R.newRun('hustler', 'standard', 31); run.phase = 'floor'; R.enterFloor(run, 1); const first = P.playedKeys(); R.enterFloor(run, 2); R.enterFloor(run, 3);
+    ok(first.length > 0 && !first.some((k) => P.playedKeys().includes(k)), 'TV-15 the games of a floor two back, wanted since by nothing, let go');
+    const other = R.newRun('hustler', 'standard', 32); other.phase = 'floor'; R.enterFloor(other, 1);
+    ok(!P.playedKeys().some((k) => first.includes(k)), 'TV-15 a new run starts with none of the last one\'s games'); } }
+
+// TV-16: a commercial kept as frames plays back as it draws
+{ const A = await import('../js/ui/channels/ads.js'), REEL = await import('../js/ui/channels/adreel.js');
+  const scr = screen(TV_W, TV_H), live = screen(TV_W, TV_H);
+  A.drawSpot(scr, 0, 1); await new Promise((r) => setTimeout(r, 50)); // (the sports the spots show, made)
+  for (const [id, draw, secs] of A.reelList().filter(([id]) => ['spot:3', 'spot:8', 'promo:book'].includes(id))) {
+    const mk = REEL.reelMaker(id, draw, secs); let r; while (!(r = mk.step())); REEL.keep(r);
+    ok(REEL.apart(r, draw) === 0, `TV-16 ${id} drawn twice is the same: it can be kept`);
+    let same = true; for (const f of [0, 1, 47, 48, 49, 130, 7, 200, Math.ceil(secs * 24) - 1]) { REEL.reelFrame(scr, id, f / 24); draw(live, f / 24); if (scr.px.join() !== live.px.join()) same = false; }
+    ok(same, `TV-16 ${id} played from its frames, in and out of order, is the picture drawn live`); }
+  ok(REEL.reelBytes() < 3e6, `TV-16 three commercials kept in under 3 MB (${REEL.reelBytes()} bytes)`);
+  // the file the game plays them from: readable, and drawn by the code as it is now (else said: npm run reels)
+  const fs = await import('fs'), { gunzipSync } = await import('zlib'), { reelsSource } = await import('../tools/reelsrc.mjs');
+  const file = REEL.unpackFile(new Uint8Array(gunzipSync(fs.readFileSync(new URL('../assets/tv/reels.bin', import.meta.url)))));
+  ok(file.reels.length >= 8 && file.reels.every((r) => r.at.length === r.frames + 1), 'TV-16 assets/tv/reels.bin reads: the commercials drawn ahead');
+  if (file.src !== reelsSource().hash) console.log('note: the code the commercials are drawn by has changed since assets/tv/reels.bin was made; if a commercial changed, run npm run reels'); }
+
 if (fails.length) { for (const f of fails) console.log('FAIL', f); process.exit(1); }
 console.log('ok, the broadcast round a game: the desk\'s screens, the pregame, the stats sheet and the player of the game');

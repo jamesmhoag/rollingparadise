@@ -89,10 +89,10 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
   const fit = () => { const r = pic.getBoundingClientRect(); if (!r.width) return; const W = TV_W * Math.max(2, Math.min(4, Math.round((r.width * Math.min(2, globalThis.devicePixelRatio || 1)) / TV_W)));
     if (W !== pic.width) { pic.width = W; pic.height = Math.round((W * TV_H) / TV_W); fresh = true; } };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(pic);
-  // (a set scrolled off, or in a hidden tab, draws nothing: its clock runs on and its show is stepped about once a
-  // second, so it comes back where it would have been; TV-17)
-  let inView = true; if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver((es) => { for (const e of es) { const was = inView; inView = e.isIntersecting; if (inView && !was) { lastPic = -1; fresh = true; } } }).observe(el);
-  const hidden = () => !inView || (typeof document !== 'undefined' && document.hidden);
+  // (a set out of sight, scrolled off the wall or behind the page's own tab, draws nothing: its clock runs on, and its
+  // show moves on with it about once a second, so it comes back where it would have been, as if you had missed it)
+  let seen = true, movedAt = -1;
+  if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver((es) => { const was = seen; seen = es.some((e) => e.isIntersecting); if (seen && !was) { lastPic = -1; fresh = true; } }).observe(el);
   const set = {
     el, scr,
     get channel() { return channel; }, get on() { return on; },
@@ -112,12 +112,11 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
       if (!on && power <= 0) { el.style.setProperty('--glow-a', 0); pic.style.opacity = 0; live.delete(set); return false; }
       if (pic.style.opacity !== '1') pic.style.opacity = 1; if (!crt && fresh) pic.style.transform = `scale(${Math.min(1, power * 5)}, ${Math.max(0.01, power * 1.4 - 0.25)})`;
       if (channel && onEnd && !ended && clock() >= channel.total) { ended = true; onEnd(); }
-      if (hidden()) return !!channel && !paused && Math.floor(now + phase) !== Math.floor(lastPic / FPS); // out of sight: a step a second, nothing drawn
+      if (!seen || document.hidden) { if (channel?.advance && now - movedAt >= 1) { movedAt = now; channel.advance(clock()); } return false; }
       return !!channel && !paused && Math.floor(now * FPS + phase) !== lastPic; // a new picture, a step at a time
     },
     picture(now) {
       lastPic = Math.floor(now * FPS + phase); channel.draw(scr, clock());
-      if (hidden()) return; // (stepped, not shown)
       scr.toImage(img); lctx.putImageData(img, 0, 0); if (crt) crt.upload(low); else { flat.imageSmoothingEnabled = false; flat.drawImage(low, 0, 0, pic.width, pic.height); }
       fresh = true;
       // (the glow is the picture's hue, at full strength: the wall around it is lit a few times a second, not every
@@ -129,7 +128,7 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
     },
     // the glass: drawn again only when there is something new on it (a picture, the tube warming), not every frame
     show(now) {
-      if (!crt || !fresh) return; fresh = false;
+      if (!crt || !fresh || !seen) return; fresh = false;
       crt.render(now % 100, power, 0.96 + Math.sin(now * 60) * 0.015 + (Math.random() < 0.02 ? -0.05 : 0));
     },
   };

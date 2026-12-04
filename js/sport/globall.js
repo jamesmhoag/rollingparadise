@@ -21,6 +21,7 @@ import { CALIBRATION } from '../content/calibration.js';
 import { CLUBS } from '../content/clubs.js';
 import * as BALL from './ball.js';
 import { chooser } from '../variety.js';
+import { once, simKey } from '../played.js';
 // VG, VA-1 the ways a scorer celebrates (ui/channels/globall.js draws each): never one player's same way twice running
 export const CELEBRATIONS = ['slide', 'naruto', 'flag', 'fists', 'shush', 'knee'];
 
@@ -651,7 +652,8 @@ export function globHit(m, pick, market = 'win') {
 // ticket agree.
 // the strengths a side priced at p is played at (BK-1): calibrated, so it wins about p of the time
 export const strengthsFor = calibrated(CALIBRATION.globall);
-export const script = (seed, field) => { const f = formationsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, f), strengthsFor); };
+// (keep: played once a run and kept for the screen, played.js)
+export const script = (seed, field, keep = false) => { const f = formationsOf(field); return scriptBet(seed, field, (sd, st) => (keep ? once(simKey('globall', sd, st, f), () => simulate(sd, st, f)) : simulate(sd, st, f)), strengthsFor); };
 // each club's chance of landing each bet at strengths s, by sampling matches between them → [{ win, reg, by2 }, …]
 export const globChances = (s, seed = 1, N = 240) => sampleChances(simulate, globHit, GL_MARKETS, s, seed, N, 0x9e3779b1);
 

@@ -29,6 +29,7 @@ import { TUNING } from '../content/tuning.js';
 import { sampleChances, scriptBet, wrapUp, calibrated } from './packing.js';
 import { CALIBRATION } from '../content/calibration.js';
 import { teamsOf, adReel, aired } from './teamgame.js';
+import { once, simKey } from '../played.js';
 import { ANIMALS } from '../content/packers.js';
 import { TEAMS, ORDER } from '../content/teams.js';
 import * as BALL from './ball.js';
@@ -467,7 +468,8 @@ export function kickHit(m, pick, market = 'win') {
 // seed's line that agrees, so the screen and the ticket agree (as Globall's).
 // the strengths a side priced at p is played at (BK-1): calibrated, so it wins about p of the time
 export const strengthsFor = calibrated(CALIBRATION.kickball);
-export function script(seed, field) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, teams), strengthsFor); }
+// (keep: played once a run and kept for the screen, played.js)
+export function script(seed, field, keep = false) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => (keep ? once(simKey('kickball', sd, st, teams), () => simulate(sd, st, teams)) : simulate(sd, st, teams)), strengthsFor); }
 // each side's chance of landing each bet at strengths s, by sampling matches → [{ win, runs2, runs5 }, …]
 export const kickChances = (s, seed = 1, N = 160, teams = [0, 1]) => sampleChances((sd, st) => simulate(sd, st, teams), kickHit, KB_MARKETS, s, seed, N, 0x9e3779b1);
 

@@ -3,7 +3,9 @@
 // one being drawn up.
 import { h, btn, tip } from './core.js';
 import { tv } from './tv.js';
-import { beforeBet, liveGame, cutAt, snow } from './channels/index.js';
+import { beforeBet, liveGame, cutAt, snow, forgetStudios } from './channels/index.js';
+import { playedOn, forgetPlayed } from '../played.js';
+import { devOn } from './dev.js';
 import { ready, soon } from './channels/soon.js';
 import * as D from '../data.js';
 import * as R from '../run.js';
@@ -14,6 +16,13 @@ const sportOf = (id) => D.SPORTS.find((s) => s.id === id) || { id, name: id, uni
 // Follow a game on a set: before a ticket, what the sport has on; with one, that show until its segment ends (WV-4),
 // then the match, live from then; at its end the game finishes (its ticket waits in the wallet, TK-5). r: the set's own
 // state, kept between calls ({ set, pre }). onFinal: when the game finishes on this set.
+// The Book opens. Its games were played once, when the floor opened (played.js, TV-15); in developer mode they are
+// played again each time it opens, so a change to a sport shows (the results stand: the tickets are on the games as
+// first played, and a sport played the same way plays them the same)
+export function openBook(run) {
+  playedOn(run);
+  if (devOn()) { forgetPlayed(); forgetStudios(); }
+}
 // A set's channel is made a slice at a time (ui/channels/soon.js): until it is, the set shows snow, and the game's
 // clock runs on regardless, so it comes in where the game has got to.
 export function follow(run, ev, r, onFinal, instant = false) {
@@ -39,6 +48,7 @@ function tuneSoon(r, key, build, tune) {
 }
 // The Book's shows, made before you walk in (a slice at a time while you are on the floor): what is on each set
 export function warmBook(run) {
+  playedOn(run);
   for (const ev of run.fs?.book?.events || []) { const sp = sportOf(ev.sport); if (!ev.bet) soon(`pre:${run.seed}:${ev.key}`, () => beforeBet(run, ev, sp)); }
 }
 // A game whose broadcast has run its length finishes, whether or not a set is showing it (TV-9)
