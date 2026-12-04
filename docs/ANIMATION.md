@@ -537,3 +537,62 @@ The process changed on 4 December 2026, ahead of the kicks. The 11-point flat sk
 - The sports still draw the 11-point athlete. The new rig stands alone until steps 2–4 pass, then replaces it family by family.
 - The hands are small at the TV's sizes and read as shapes rather than fingers.
 - Side-on, the trunk reads a little shallow at close-up size.
+
+## Step 2: starting poses (December 2026)
+
+The first family's key poses are posed on the rig and judged against measured references (`tools/rig-poses.mjs`; held by BR-7 in `tests/body.mjs`). There are nine of them:
+- **Stand:** the upright stand and the athletic ready stance.
+- **Sprint:** touchdown, mid-stance, toe-off and flight, at maximal speed.
+- **Jog:** touchdown, mid-stance and toe-off.
+
+### References
+The poses are held to numbers measured on real athletes. Each range is the study's mean ± 2 SD unless noted.
+
+- **The sprint.**
+  - Haugen et al., Frontiers in Sports and Active Living 2019 (79 sprinters):
+    - touchdown: thigh 33.0 ± 3.6° ahead of vertical, shank 5.3 ± 3.2°, knee bent 27.7 ± 5.6°;
+    - toe-off: thigh −28.7 ± 3.6°, shank −53.3 ± 2.9°, knee bent 24.6 ± 4.8°;
+    - swing: the thigh at the other foot's touchdown 4.1 ± 8.6°, the knee's deepest bend 148°, the thigh's highest 70.3 ± 4.6°;
+    - mid-stance: 13.6° more knee bend over the support, so 41° at its deepest.
+  - Bissas et al. 2019 (the 2017 World Championships 100 m finals): trunk lean 6–9°.
+  - The JHK verification study of elite sprinters: at the knee's highest point, the knee is bent 95 ± 7°.
+  - The arms appear in none of these studies. They are held to the coaching norm (front hand to about shoulder height, elbow about 90°; back arm behind the hip, elbow 110–140°), in wide ranges marked as coaching.
+- **The jog:** Physiopedia's running biomechanics, the same source as the run family's table.
+- **The stands:** PMC4951090, table 3.
+  - Upright: knee 7–10°, hip 14–15°, trunk 9.7°.
+  - Squat (athletic) posture: knee 41–43°, hip 43–44°, trunk 25°.
+
+### How a pose is judged
+1. **Posed to the reference.** `fit()` brings each named measure (thigh, knee, foot, trunk, upper arm, elbow) to its target using the joint that makes it, and leaves the rest of the pose to the animator: the chest's twist against the hips, the head, the hands, the hips turned out.
+2. **Measured back off the skeleton** the way the studies measure: side on, a segment's angle from vertical, forward positive. Each measure is compared with its range.
+3. **Fails on any of these:**
+   - a joint the reference asks to go past its range (the angle `fit` asked for, before `pose()` holds it);
+   - a foot off the ground that should be on it, or the reverse (both feet off in flight);
+   - in a still pose, the weight (Dempster's segment masses) not over the feet; for the ready stance, over the front half of them;
+   - in a still pose, a knee inside its ankle seen from in front (the knock-kneed collapse coaches correct).
+4. **Judged by eye.** Each cell has three panels: the reference's figure drawn from its own numbers (lines, not the rig), the rig, and the two laid over each other. The poses are also drawn from three-quarter, in front and behind, to catch what side-on hides.
+
+### Verdicts
+All nine pass after two fixes:
+
+| Pose | Verdict | Notes |
+| --- | --- | --- |
+| Stand | Pass | Knee 4°, hip 6°, trunk 4°: inside the upright range but at its upright end. The weight is over the feet. |
+| Ready | **Failed, then passed** | The first try had the knees 1.4 units inside the ankles seen from in front (knock-kneed). Turning the hips out 12° tracks the knees over the toes. The hands were first reaching out at chest height like a sleepwalker; they were dropped to in front of the hips. |
+| Sprint touchdown | Pass | Thigh 33°, shank 5°, knee 28°, landing on the ball of the foot. The swing heel is folded up behind the seat. |
+| Sprint mid-stance | Pass | Knee 41°, the swing heel under the seat at 145°. |
+| Sprint toe-off | Pass | Thigh −29°, shank −53°, foot pitched 52° onto the ball. The front knee is driving. |
+| Sprint flight | Pass | Front thigh 70°, knee bent 95°; both feet off the ground. |
+| Jog touchdown | **Failed, then passed** | The swinging foot pointed its toe up behind the runner (the ankle was posed as for the stance). In early swing it hangs relaxed, pointed, so it was fixed to −25°. |
+| Jog mid-stance | Pass | Knee 40°, foot flat. It needs 32° of loaded ankle bend. |
+| Jog toe-off | Pass | Thigh −22°, knee 22°. |
+
+### Changes to the rig from this step
+- The ankle's range up was 30°: the active range, unloaded. A shin loaded over the foot goes further (the weight-bearing lunge test, about 40° in athletes). Mid-stance needs it, so the range is now −55 to 40.
+- The rig reaches every reference angle without passing a joint's range.
+
+### Seen but not failed (for steps 3 and 4)
+- The head is still the placeholder blob. Which way it looks reads poorly; the sports' heads come in when the rig goes into them.
+- The hands read as mittens at this size.
+- The chest's twist against the hips (14–16° in the sprint) barely shows side on. It shows from three-quarter.
+- The stand's trunk is at the upright end of its range. A touch more forward carriage would read more athletic.

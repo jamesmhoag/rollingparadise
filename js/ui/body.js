@@ -75,7 +75,7 @@ export function bodyOf(kind = 'globall') {
 // (to the right), twist (the front turned to the left). Collarbone: elev (up), prot (forward). Forearm: pron (palm
 // down; up is negative). Wrist: flex (to the palm), dev (to the little finger).
 export const LIMITS = {
-  hip: { flex: [-30, 130], abd: [-30, 55], rot: [-45, 50] }, knee: { flex: [0, 155] }, ankle: { flex: [-55, 30], inv: [-20, 35] }, toe: { up: [-35, 75] },
+  hip: { flex: [-30, 130], abd: [-30, 55], rot: [-45, 50] }, knee: { flex: [0, 155] }, ankle: { flex: [-55, 40], inv: [-20, 35] }, /* (the toe up as far as a loaded shin goes over the foot: the weight-bearing lunge test, about 40° in athletes) */ toe: { up: [-35, 75] },
   lumbar: { flex: [-30, 55], side: [-28, 28], twist: [-15, 15] }, chest: { flex: [-25, 40], side: [-22, 22], twist: [-38, 38] },
   neck: { flex: [-40, 40], side: [-30, 30], twist: [-45, 45] }, head: { flex: [-35, 30], side: [-15, 15], twist: [-35, 35] },
   clav: { elev: [-10, 40], prot: [-25, 30] }, shoulder: { flex: [-65, 180], abd: [-30, 180], rot: [-80, 95] }, elbow: { flex: [0, 150] }, fore: { pron: [-85, 85] }, wrist: { flex: [-75, 80], dev: [-25, 35] },

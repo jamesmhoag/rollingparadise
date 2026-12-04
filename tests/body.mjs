@@ -39,5 +39,10 @@ for (const kind of Object.keys(B.BODIES)) for (const yaw of [0, 0.8, 1.57, 3.14,
   const s = screen(160, 140); s.fill(4); let threw = null; try { B.draw(s, B.pose({ spine: { flex: 20 }, hip: { R: { flex: 60 } }, knee: { R: { flex: 70 } } }), { skin: 2, suit: 0 }, { x: 80, y: 130, z, yaw, body: B.bodyOf(kind) }); } catch (e) { threw = e.message; }
   ok(!threw && s.px.some((p) => p !== 4), `BR-6 ${kind} drawn at ${z} px a unit, turned ${yaw}${threw ? `: ${threw}` : ''}`);
 }
+// BR-7 the starting poses (step 2, tools/rig-poses.mjs): each measured back off the skeleton within its reference's
+// ranges, reached without passing a joint's range, the feet on and off the ground as the moment has them, a still
+// pose's weight over its feet and its knees out over them
+{ const { POSES, judge } = await import('../tools/rig-poses.mjs');
+  for (const p of POSES) { const r = judge(p, body); ok(r.pass, `BR-7 ${p.name}: ${[...r.lines.filter((l) => !l.ok).map((l) => `${l.k} ${l.v.toFixed(1)}`), ...r.feet.filter((f) => !f.ok).map((f) => f.k), ...(r.bal && !r.bal.ok ? ['the weight off the feet'] : []), ...r.held.map((h) => `${h.joint}.${h.what} past its range`)].join(', ')}`); } }
 if (failed) { console.log(`${failed} rig check(s) failed`); process.exit(1); }
-console.log('ok, the sport rig: bones that keep their length, the body\'s ranges, reaching, mirrored sides, an athlete\'s proportions, drawn from every side');
+console.log('ok, the sport rig: bones that keep their length, the body\'s ranges, reaching, mirrored sides, an athlete\'s proportions, drawn from every side, the starting poses against their references');
