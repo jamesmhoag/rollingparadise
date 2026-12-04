@@ -697,10 +697,7 @@ export const TUNING = {
     otMins: 10, // minutes in an overtime period
     otMax: 3, // overtime periods at most before the game is settled on a coin
     timeouts: 3, // timeouts a side has each half
-    touch: 0.8, // GM-30 two players this close (yards) are touching: a matchup if they are on opposite sides
-    ramSpeed: 4, // … two going at each other faster than this (yards a second) each are a collision of rams, both on power
     whistle: 1.5, // … a pile that has stopped going forward this long (seconds) is whistled dead, the ball down at his forward progress
-    room: 0.75, // … team-mates keep this much room between them, sliding round each other
     huddleBreak: 20, // GK-11 the play clock as the huddle breaks (it starts at 40 as the play ends)
     breakSpread: 3, // … give or take, up to
     walkUp: 4, // … seconds from the break to set at the line
@@ -738,28 +735,14 @@ export const TUNING = {
     spdHold: 0.6, // … by his speed, against speed (he keeps up)
     agiHold: 0.6, // … by his agility, against agility (he mirrors)
     square: 0.35, // GM-3 a holder who reads the move squares up again: this much of the ground taken back (yards along, and the part of it beside)
-    pastAlong: 0.8, // GM-3 a man this far past the one holding him is free (yards)
-    pastSide: 1.8, // … or this far beside him (yards)
-    rushPast: 0.45, // GM-3 a pass rusher is free round his blocker this much sooner (times the two above): the blocker is backing up, not driving
     routeSep: 3, // GM-14 a route's won ground is this much separation, times
     recover: 1.2, // GM-14 a cover behind closes the gap (yards a second, by how much quicker he is)
     avoid: 0.25, // GM-1 a quicker man makes one who cannot turn with him miss before they meet (by the gap in agility)
     contest: 2.2, // GM-2 a wrong read: how much the gap in their numbers decides it
     crowdShare: 0.35, // GM-5 the others on a side of a matchup add this part of their number to its best man's
     carrySpeed: 0.96, // a ball carrier's speed, times his own (the ball in his arm)
-    reach: 1.1, // GM-10 how close a tackler comes before the tackle is a matchup (yards)
-    diveReach: 2.2, // … a dive from further off (yards)
-    diveTry: 0.3, // … a tackler a step short dives (each tenth of a second)
-    fitLB: 0.6, // GM-15 seconds after the handoff the linebackers read the run before they fit it
-    fitS: 0.4, // … the safeties come down
-    fitCB: 0.4, // … the corners leave their men
-    comboOff: 0.5, // GM-5 a double team's second blocker comes off it to the second level after (seconds)
-    adjustReach: 3.5, // GM-14 … he can get to one this near (yards), by beating the throw
-    closeReach: 4.5, // GM-14 a defender this near the catch can try to close on it (yards)
     closeGain: 2.5, // GM-14 … his won ground, times this, against the gap to the ball
-    bite: 0.6, // GM-20 seconds a defender who bites on a fake plays it (more by the margin)
     pumpTry: 0.35, // GM-20 a passer whose read is covered pump fakes at the cover
-    slideAt: 3, // GM-13 a running passer past the line slides when a tackler is this near (yards)
     ppRun: 0.35, // GK-2 a pass is this likely at a running distance (1st and 10 or less, 2nd and 7 or less, 3rd and 1) …
     ppPass: 0.75, // … and this at a passing one (1st and 15, 2nd and 10, 3rd and 3 or more); between, between
     concede: 0.5, // GK-4 a comfortable offence (13 up, not aggressive) passes on 3rd and long this much as often
@@ -770,17 +753,10 @@ export const TUNING = {
     clockLean: 1.5, // GK-6 how hard a runner goes for the sideline (chasing) or stays off it (protecting)
     stripLate: 1.6, // GK-6 a defence chasing late goes for the ball this much more
     screenOff: 0.9, // GM-16 a screen's line lets the rush go and leaks out after (seconds)
-    checkOut: 0.9, // GM-12 a back checking for the blitz goes out to his route after (seconds)
-    routeReach: 8, // GM-14 a cover this near a receiver plays his route's steps (yards)
     openTrail: 0.7, // GM-13 a man-covered receiver is open his man this far behind
-    openNear: 1.8, // … and nobody nearer than (yards)
-    holdOn: 2.2, // GM-13 after his reads, seconds a quarterback hangs on before he throws it away
     qbRun: 0.25, // … he runs when there is room
     scrambleBack: 3, // … receivers come back toward him (yards)
     tip: 0.02, // GM-13 a rusher in front of the passer, in his block, tips the throw
-    breakOn: 0.25, // GM-14 seconds before the cover breaks on a ball in the air
-    breakRange: 16, // … from as far as (yards)
-    ballReach: 1.6, // … a defender this near where it comes down plays the ball (yards)
     sackStrip: 0.15, // GM-11 a sack with a swipe knocks the ball out
     strip: 0.12, // … a tackle with a strip
     hitFumble: 0.03, // … a big hit
@@ -821,9 +797,7 @@ export const TUNING = {
     toOffence: 0.45, // behind late, the offence saves the clock with one
     toBadCall: 0.15, // a timeout to get out of a call that will not work
     betweenReal: 1, // GB-17 how much of the real time between plays the broadcast shows (1: all of it, as it passes)
-    greenDog: 0.5, // GM-22 seconds before a man-coverage defender whose man stays in to block reads it and rushes
     greenDogP: 0.3, // GM-22 how often he does (on a screen, nearly always: the line lets him through)
-    reachOn: 2.2, // GM-25 a receiver this near where a good throw comes down gets to it (his last steps and his reach); further, he has to beat the throw
     easeMin: 0.35, // GM-26 a man with no hurry in his job moves at least this share of his top speed …
     easeYds: 6, // … easing to it over this many yards from where he is going
     gravity: 10.7, // GM-27 yards a second each second: how high a pass goes for its time in the air, how a loose ball falls and bounces
@@ -831,7 +805,6 @@ export const TUNING = {
     carryYds: 12, // GM-24 an underneath zone man carries a vertical this far past his area's depth, up to the deep help
     cushion: 4, // GM-24 yards a deep defender keeps over the deepest receiver in his half
     help: 0.6, // GM-22 the deep safety shades over the offence's best receiver
-    hailBat: 0.15, // GK-9 each extra defender under the heave bats it down
     lastPlay: 6, // GK-9 seconds left in a half that make it the last play: the kick in range, the heave out of it
     spikeSecs: 45, // GK-8 under this many seconds, chasing with no timeouts, the passer spikes it
     spike: 0.85, // GK-8 how often he does

@@ -254,7 +254,7 @@ function touching(e, tt, i0, P, key) {
     const dx = P0[j][0] - P0[q][0], dy = P0[j][1] - P0[q][1], l = Math.hypot(dx, dy) || 1, mutual = of(q, i0) === j, sh = (l - TOUCH_AT) * (mutual ? 0.5 : 1) * w;
     P[j] = [P[j][0] - (dx / l) * sh, P[j][1] - (dy / l) * sh];
   }
-  for (const m of e.moves || []) if (m.kind === 'ram' && tt > m.tt && tt < m.tt + 0.5) { const u = (tt - m.tt) / 0.5, k = 0.55 * Math.sin(Math.PI * u), a = P[m.by], b = P[m.of]; if (!a || !b) continue; const dx = a[0] - b[0], dy = a[1] - b[1], l = Math.hypot(dx, dy) || 1; P[m.by] = [a[0] + (dx / l) * k, a[1] + (dy / l) * k]; P[m.of] = [b[0] - (dx / l) * k, b[1] - (dy / l) * k]; if (u < 0.6) { key[m.by] = 'push'; key[m.of] = key[m.of] === 'run' ? 'push' : key[m.of]; } } // (the hit: both thrown back off it)
+  for (const m of e.moves || []) if (m.kind === 'ram' && tt > m.tt && tt < m.tt + 0.5) { const u = (tt - m.tt) / 0.5, k = clamp(0.05 * (m.v ?? 10), 0.2, 0.8) * Math.sin(Math.PI * u), /* (thrown back by how hard they came together) */ a = P[m.by], b = P[m.of]; if (!a || !b) continue; const dx = a[0] - b[0], dy = a[1] - b[1], l = Math.hypot(dx, dy) || 1; P[m.by] = [a[0] + (dx / l) * k, a[1] + (dy / l) * k]; P[m.of] = [b[0] - (dx / l) * k, b[1] - (dy / l) * k]; if (u < 0.6) { key[m.by] = 'push'; key[m.of] = key[m.of] === 'run' ? 'push' : key[m.of]; } } // (the hit: both thrown back off it)
   return pair;
 }
 // a kneel (GR-17): the snap, and the quarterback down on a knee with it, the rest standing. A spike (GK-8): the snap,
