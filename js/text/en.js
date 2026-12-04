@@ -3043,7 +3043,7 @@ export default {
   "help.tuner.pit.balance": "The Pit's own Balance: how many chips deep it is sunk below the felt. A stack in it holds this plus its Roller's Balance, so a full one stands out of the Pit by their Balance and is in the way of what is pushed in. A table can set its own (Floors, pit). Test: set it to 1 and push a stack off the front.",
   "tuner.pit.bottomless": "Bottomless middle",
   "tuner.pit.big": "Big chips falling in",
-  "help.tuner.pit.big": "How a Big chip (or a big made chip) goes into the Pit. One spot: it lands whole in one spot, at its height. Breaks into its worth: it falls as basic chips adding up to its value, each taking its own spot. Test: push or pay a Big chip into the Pit and look at the Pit.",
+  "help.tuner.pit.big": "How a Big chip (or a big made chip) goes into the Pit. One spot: it lands whole in one spot, at its height. Its 2×2 footprint: it stands on a 2×2 block of spots (one spot when no block has room). Breaks into its worth: it falls as basic chips adding up to its value, each taking its own spot. Test: push or pay a Big chip into the Pit and look at the Pit.",
   "help.tuner.pit.bottomless": "On: with a side of the Pit full, anything more it loses is gone for good. Off: the Pit has no limit. Test: with a small Pit, read 'Gone' in a Roller's field after a long bout.",
   "tuner.band": "The band",
   "tuner.occupancy": "Focus",

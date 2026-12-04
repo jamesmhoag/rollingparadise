@@ -115,9 +115,21 @@ const clear = (s) => { for (const row of s.grid) for (const cell of row) { cell.
   const { TUNING } = await import('../js/content/tuning.js');
   const drop = (how) => { const { bout, me } = table(); bout.pit[me.idx] = []; const was = TUNING.pit.big; TUNING.pit.big = how;
     B._test.toPit(bout, me.idx, chip('std', { value: 4 * (bout.rules.maxDenom || 1), big: true }), 'fee'); TUNING.pit.big = was; return bout.pit[me.idx]; };
-  const one = drop('spot'), broke = drop('break');
+  const one = drop('spot'), broke = drop('break'), foot = drop('footprint');
   assert(one.length === 1 && one[0].big, 'one spot, as it is');
+  assert(foot.length === 1 && foot[0].pitFoot === 2 && foot[0].col === 0, 'its 2×2 footprint: one chip standing on a block of four spots');
   assert(broke.length >= 2 && !broke.some((x) => x.big) && broke.reduce((n, x) => n + x.value, 0) === one[0].value, `broken into basic chips worth the same (${broke.map((x) => x.value)})`);
+}
+
+// the table outlines what a stack reaches beyond itself: a ring chip's 2×2, a switch chip grown with Power
+{
+  const { bout, me } = table(); clear(me);
+  me.grid[0][0].chips = [chip('std'), { ...fx('shock'), shop: 'shock' }];
+  assert(B.coverOf(bout, me, 0, 0).length === 0, 'a switch chip without Power reaches nothing beyond its stack');
+  me.grid[0][0].chips.push(power());
+  assert(B.coverOf(bout, me, 0, 0).map((x) => x.r + ':' + x.c).sort().join() === '0:1,1:0,1:1', 'with Power, the three spaces of its 2×2');
+  me.grid[2][4].chips = [chip('std'), { ...fx('harmony'), shop: 'harmony' }];
+  assert(B.coverOf(bout, me, 2, 4).length === 3, 'a Harmony chip: its flat 2×2');
 }
 
 // a Resist chip deters fees one bigger per Power chip
