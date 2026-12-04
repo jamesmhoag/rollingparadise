@@ -293,7 +293,7 @@ behind passes four times in five, one 9 or more ahead one time in four. 8% of ga
 more in 59%, of 14 or more in 26%. A game takes about a tenth of a second to play out. Still to tune: first downs short
 of football's 20, and screens.
 
-The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 83%.
+The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 88%.
 
 ## Not built yet
 
