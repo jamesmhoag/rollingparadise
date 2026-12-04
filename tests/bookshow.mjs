@@ -9,7 +9,7 @@ import * as PK from '../js/sport/packing.js';
 import { liveGame, recOf } from '../js/ui/channels/index.js';
 import { postShow } from '../js/ui/channels/highlights.js';
 import { studioWall, inset } from '../js/ui/channels/packing.js';
-import { screen, TV_W, TV_H } from '../js/ui/pix.js';
+import { screen, TV_W, TV_H, W, E, H, M, K } from '../js/ui/pix.js';
 
 const fails = [], ok = (cond, msg) => { if (!cond) fails.push(msg); };
 const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', seed); run.phase = 'floor'; R.enterFloor(run, 1); run.purse = 1e7;
@@ -87,6 +87,25 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
   { const run = R.newRun('hustler', 'standard', 4); run.phase = 'floor'; R.enterFloor(run, 1); const ev = R.bookEvent(run, 'kickball');
     forget(); const t = inTurns(() => beforeBet(run, ev, { name: 'Kickball' }));
     ok(t.turns > 2 && pics(t.v, 0).length > 0, `TV-13 Kickball's studio show made a game at a time (${t.turns} turns)`); } }
+
+// BX-1: no bet on air: no words of the Book in any broadcast's lines, no price on the tale of the tape
+{ const dict = (await import('../js/text/en.js')).default; const bad = dict && typeof dict === 'object' ? Object.entries(dict).filter(([k, v]) => /^tv\.(?!ad\.|promo\.)/.test(k) && typeof v === 'string' && /\b(bets?|odds|favourite|wager|ticket|sports book)\b/i.test(v)) : [];
+  ok(!bad.length, `BX-1 no broadcast line speaks of the bet${bad.length ? ` (${bad.map((x) => x[0]).join(', ')})` : ''}`);
+  ok(!!dict && !('tv.pg.row.price' in dict) && !('tv.pg.fav' in dict), 'BX-1 the tale of the tape has no price, the desk no favourite'); }
+// BX-2: the line score adds up to the final, every cell filled
+{ const two = [0, 1].map((i) => ({ name: `s${i}`, p: 0.5, team: i, club: i }));
+  for (const [sport, M] of [['globall', GL], ['kickball', KB], ['dribblehoops', DH], ['gridiron', await import('../js/sport/gridiron.js')]]) for (const seed of [3, 9, 21]) {
+    const sc = ['dribblehoops', 'gridiron'].includes(sport) ? M.script(seed, two, true) : M.script(seed, two), st = S.statsOf(sport, sc, { clubs: [0, 1] }), b = st?.box;
+    const adds = b && b.rows.every((r, t) => r.slice(0, b.periods).filter((x) => x !== 'X').reduce((n, x) => n + x, 0) === sc.score[t]);
+    ok(adds && b.rows.every((r) => r.length === b.heads.length && r.every((x) => x !== null && x !== undefined && x !== '')), `BX-2 ${sport} ${seed}: the line score adds up, every cell filled`); } }
+// BX-3: never blank space: every stats graphic fills the picture from its header to its foot, from its first frame
+{ const { finished } = await import('../tools/post-show.mjs');
+  // (a row is empty when nothing on it is lit: no figure, word or band in the light tones; the most empty rows running)
+  const blank = (scr) => { let run = 0, worst = 0; for (let y = 15; y < TV_H - 3; y++) { let lit = 0; for (let x = 4; x < TV_W - 4; x++) if ([W, E, H, M].includes(scr.px[y * TV_W + x])) lit++; run = lit < 8 ? run + 1 : 0; worst = Math.max(worst, run); } return worst; };
+  const dark = K;
+  for (const sport of ['gridiron', 'globall', 'kickball', 'dribblehoops', 'packing', 'fastcar', 'beast']) { const ch = await finished(sport, 7), s0 = ch.total + 2.01, scr = screen(TV_W, TV_H); ch.draw(scr, s0);
+    for (const g of ch.post.segs.filter((x) => ['stats', 'mvp', 'results'].includes(x.kind))) for (const u of [0.02, 0.5, 0.98]) { scr.px.fill(dark); ch.draw(scr, s0 + g.t + g.dur * u);
+      const w = blank(scr); ok(w <= 12, `BX-3 ${sport} ${g.kind} at ${u}: no blank band across the card (${w} empty rows running)`); } } }
 
 if (fails.length) { for (const f of fails) console.log('FAIL', f); process.exit(1); }
 console.log('ok, the broadcast round a game: the desk\'s screens, the pregame, the stats sheet and the player of the game');

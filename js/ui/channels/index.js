@@ -102,7 +102,7 @@ export function liveGame(ev, sp, run = null) {
     draw(scr, sec) { if (sec < P) return pre.draw(scr, sec, sec); game.draw(scr, sec - P); }, get post() { return post; } };
 }
 // What the desk says before a game between two, read off the league as it stood when the ticket went on: the records,
-// home and road, form and streaks, and who the House favours. (A race's field is set up by its own show.)
+// home and road, form and streaks. (A race's field is set up by its own show.)
 function pregameOf(ev) {
   if (!['globall', 'kickball', 'dribblehoops', 'gridiron', 'packing'].includes(ev.sport) || ev.field.length !== 2) return null;
   const names = ev.field.map((x) => x.name), rec = ev.match?.records || [], forms = ev.match?.forms || [], streaks = ev.match?.streaks || [];
@@ -113,13 +113,11 @@ function pregameOf(ev) {
   if (ha) lines.push(t('tv.pg.homeRoad', { a: names[H], b: names[1 - H], hw: ha[H][0], hl: ha[H][1], aw: ha[1 - H][2], al: ha[1 - H][3] }));
   [0, 1].forEach((i) => { const s = streaks[i]; if (s >= 3) lines.push(t('tv.pg.streakHot', { name: names[i], n: s })); else if (s <= -3) lines.push(t('tv.pg.streakCold', { name: names[i], n: -s }));
     if (forms[i] >= 2) lines.push(t('tv.pg.hot', { name: names[i], n: 2 })); else if (forms[i] <= -2) lines.push(t('tv.pg.cold', { name: names[i], n: 2 })); });
-  const fav = ev.field[0].p > 0.52 ? 0 : ev.field[0].p < 0.48 ? 1 : -1; lines.push(fav < 0 ? t('tv.pg.even') : t('tv.pg.fav', { name: names[fav] }));
   const rows = [];
   if (rec.length === 2) rows.push([t('tv.pg.row.record'), rec[0].join('-'), rec[1].join('-')]);
   if (ha) rows.push([t('tv.pg.row.home'), ...[0, 1].map((i) => (i === H ? `H ${ha[i][0]}-${ha[i][1]}` : `R ${ha[i][2]}-${ha[i][3]}`))]);
   if (forms.length === 2) rows.push([t('tv.pg.row.form'), ...forms.map((f) => (f > 0 ? `+${f}` : String(f)))]);
-  if (streaks.length === 2) rows.push([t('tv.pg.row.form'), ...streaks.map((s) => (s > 0 ? `W${s}` : s < 0 ? `L${-s}` : '-'))]);
-  rows.push([t('tv.pg.row.price'), ...ev.field.map((x) => x.mk?.win?.label ?? '')]);
+  if (streaks.length === 2) rows.push([t('tv.pg.row.streak'), ...streaks.map((s) => (s > 0 ? `W${s}` : s < 0 ? `L${-s}` : '-'))]);
   // each side's key player this season, warming up (PG-3, DK-4), and the last game each side played (PG-4)
   const team = (i) => ev.sport === 'globall' ? CLUBS[ev.field[i].club] : ev.sport === 'kickball' ? TEAMS[ev.field[i].team] : ev.sport === 'dribblehoops' ? HOOPS[ev.field[i].team] : ev.sport === 'gridiron' ? GRID[ev.field[i].team] : null;
   const keys = [0, 1].flatMap((i) => { const tm = team(i); if (!tm) return []; return keyPlayers(ev.sport, names[i], 1).map((k) => { const pl = [...(tm.squad || []), ...(tm.pen || [])].find((x) => x.name === k.name) || {}; return { side: i, name: k.name, num: k.num ?? pl.num, animal: pl.animal, kit: tm.kit, say: k.say }; }); });
@@ -130,7 +128,9 @@ function pregameOf(ev) {
   // playmaker or striker by position)
   const STAR = ['ST', 'FW', 'CF', 'QB', 'PG', 'SF', 'R', 'K'], stars = [0, 1].map((i) => { const tm = team(i); if (!tm) return null; const k = keys.find((x) => x.side === i && x.animal); if (k) return k;
     const sq = tm.squad || [], pl = STAR.map((pos) => sq.find((x) => x.pos === pos)).find(Boolean) || sq.at(-1); return pl ? { side: i, name: pl.name, num: pl.num, animal: pl.animal, kit: tm.kit } : null; });
-  return pregameShow({ sport: ev.sport, names, lines, rows, keys, stars, recent, seed: ev.key * 7919 + 1 });
+  // (a bout's two fighters stand in for stars: their own animals, in light and dark)
+  if (ev.sport === 'packing') ev.field.forEach((x, i) => { stars[i] = { side: i, name: x.name, animal: x.animal, kit: { shirt: i ? 'dark' : 'light' } }; });
+  return pregameShow({ sport: ev.sport, names, lines, rows, keys, stars, recent, codes: [0, 1].map((i) => team(i)?.code), seed: ev.key * 7919 + 1 });
 }
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);

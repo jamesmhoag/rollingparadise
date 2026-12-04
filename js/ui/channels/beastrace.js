@@ -313,8 +313,8 @@ export function introCard(scr, who, i, k = 1) {
   if (x0 <= -CARD_W + 1) return;
   const tone = TONES[x.silks?.body] ?? W;
   scr.rect(x0, y0, CARD_W, h, S); scr.rect(x0, y0, CARD_W, 9, K); scr.rect(x0 + CARD_W - 1, y0, 1, h, M); scr.rect(x0, y0, 3, h, tone === K ? M : tone); // (the card; its silks stripe)
-  const tx0 = x0 + SAFE_X + 2, odds = x.odds || '';
-  scr.text(`${x.num} ${up(x.name)}`, tx0, y0 + 2, W); if (odds) scr.text(odds, x0 + CARD_W - 3 - textWidth(odds), y0 + 2, H);
+  const tx0 = x0 + SAFE_X + 2;
+  scr.text(`${x.num} ${up(x.name)}`, tx0, y0 + 2, W);
   beast.forEach((l, j) => scr.text(l, tx0, y0 + 11 + j * 7, H));
   const yj = y0 + 11 + beast.length * 7; scr.rect(x0 + 3, yj, CARD_W - 4, 1, M); // (the jockey under a rule)
   scr.text(up(t('tv.br.ic.jockey', { jockey: x.jockey.name, animal: t(`packing.animal.${x.jockey.animal}`) })), tx0, yj + 3, W);
@@ -340,7 +340,7 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
     const run = toRun(r.P[b * r.n + order[0]]), right = `${fr && bf - fr.b < 5 / bs ? clockText(fr.secs) : clockText(clockAt(r, bf))} ${run > 0 ? `${run.toFixed(run < 2 ? 1 : 0)}F` : ''}`.trim();
     bar(scr, left.slice(0, 26), right, call, sec); orderRow(scr, who, order, gapsOf(b, order), hold); bug(scr, sec, mode);
   };
-  const favs = who.runners.filter((x) => x.price != null).sort((a, b) => b.price - a.price).slice(0, 2).map((x) => `${x.num} ${x.odds}`).join('  '); // (the tote board before the race: the two favourites and their prices)
+  const favs = up(`${raceOf(who)} ${furlongsOf(who)}`); // (the infield board before the race: the race and its distance)
   // where the post parade walks: out from the horse path under the stands (beyond the outside fence, off the picture) onto
   // the track before the stands, then along it past them, in post order
   const P0 = () => CO.firstWire() - 100, paradeAt = (i, s) => { const p = P0() + s * 1.1 - i * 3.2, out = Math.max(0, Math.min(1, (P0() + 4 - p) / 6)); return { p, lat: 3 + out * 5.5 }; };
@@ -438,7 +438,7 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
       const inq = fin.inquiry, row = (i, k) => `${ordinal(k)} ${tag(who, i)}${k ? ` ${up(marginText(marginOf(fin.margins[fin.order.indexOf(i)] || 0.5)))}` : ''}`;
       if (seg.kind === 'ruling') card(scr, up(t('tv.br.stewards')), [up(t('tv.br.call.inquiry', { a: who.runners[inq.by].num, b: who.runners[inq.on].num })), inq.down ? up(t('tv.br.call.down', { a: tag(who, inq.by), n: off.indexOf(inq.by) + 1 })) : up(t('tv.br.call.stands'))], 26);
       else if (seg.kind === 'official') card(scr, `${up(t('tv.br.official'))}  ${clockText(fin.secs)}`, off.slice(0, 4).map(row), 18);
-      else card(scr, up(t('tv.fc.result')), off.slice(0, 3).map((i, k) => `${ordinal(k)} ${tag(who, i)}  ${who.runners[i].pays?.[k] || ''}`).concat(r.fracs.length ? [up(t('tv.br.fractions', { times: r.fracs.map(clockText).join(' ') }))] : []), 18);
+      else card(scr, up(t('tv.fc.result')), off.slice(0, 3).map((i, k) => row(i, k)).concat(r.fracs.length ? [up(t('tv.br.fractions', { times: r.fracs.map(clockText).join(' ') }))] : []), 18);
       bar(scr, title, up(t('tv.final')), seg.kind === 'ruling' ? up(t(inq.down ? 'tv.br.call.down' : 'tv.br.call.stands', { a: tag(who, inq.by), n: off.indexOf(inq.by) + 1 })) : wins, sec); orderRow(scr, who, off, [], 3); return bug(scr, sec, seg.kind === 'ruling' ? 'inquiry' : 'official');
     }
     // the winner's circle: the winner led in from off the picture, then the garland over the beast, the jockey's arm up,
@@ -518,13 +518,13 @@ function paddockScene(scr, c, who, xs, sec) {
 }
 // the camera outside the ring, with a runner (at pos): stood off it toward the outer rail, a little above
 const ringCam = (pos) => { const r2 = Math.hypot(pos[0], pos[2]), dir = r2 > 0.5 ? [pos[0] / r2, 0, pos[2] / r2] : [0, 0, 1]; return { at: [pos[0] + dir[0] * 3.3, 1.35, pos[2] + dir[2] * 3.3], look: [pos[0], 0.5, pos[2]] }; };
-// the tote board, close: the race's prices, two columns of number and odds
+// the field board, close: the race's runners, two columns of number, name and career record (wins-places-shows)
 function toteBoard(scr, who, sec) {
   scr.fill(K); scr.rect(4, 4, SW - 8, PIC_H - 8, S); scr.rect(6, 6, SW - 12, PIC_H - 12, K);
   centred(scr, `${heatOf(who)} - ${raceOf(who)}`, 9, W); scr.rect(8, 16, SW - 16, 1, M);
   const rows = Math.ceil(who.runners.length / 2);
   who.runners.forEach((x, k) => { const col = k < rows ? 0 : 1, row = k % rows, y = 20 + row * 7, x0 = 12 + col * 72, lit = wave(sec + k * 0.37, 3) > 0.92;
-    scr.text(String(x.num).padStart(2, ' '), x0, y, lit ? W : H); scr.text(up(x.name).slice(0, 8), x0 + 11, y, E); const o = x.odds || '-'; scr.text(o, x0 + 66 - textWidth(o), y, lit ? H : W); });
+    scr.text(String(x.num).padStart(2, ' '), x0, y, lit ? W : H); scr.text(up(x.name).slice(0, 8), x0 + 11, y, E); const rc = x.record || [0, 0, 0, 0], o = `${rc[1]}-${rc[2]}-${rc[3]}`; scr.text(o, x0 + 66 - textWidth(o), y, lit ? H : W); });
 }
 const liveBug = (...a) => bug(...a);
 export function paddockChannel(show, whos) {
