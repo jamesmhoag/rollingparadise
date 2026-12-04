@@ -595,6 +595,7 @@ export function broadcast(m) {
   for (const team of [0, 1]) add('lineup', CARD_SECS, { scene: 'card', card: 'lineup', team });
   add('take', TAKE_SECS, { scene: 'field', move: 'take', hype: 0.5 });
   const upNext = (e) => { const nx = m.ev.slice(m.ev.indexOf(e) + 1).find((x) => x.act === 'roll'); if (nx) { st.who = nx.who; st.slot = nx.slot; } }; // (whoever kicks next is the one seen waiting)
+  const deskAfter = (e) => e.half === 0 && (e.inn - 1) % 3 === 0;
   for (const e of m.ev) {
     if (e.act === 'side') {
       if (beats.at(-1).kind !== 'take') { // the sides change over: an ad (three at the stretch), the desk
@@ -602,7 +603,10 @@ export function broadcast(m) {
         ads(e.inn === 7 && e.half === 1 ? 3 : 1);
       }
       Object.assign(st, { inn: e.inn, half: e.half, kt: e.kt, count: [0, 0], outs: 0, on: e.on.slice(), score: e.score.slice() }); upNext(e);
-      if (beats.at(-1).kind === 'ad') add('desk', DESK_SECS, { scene: 'desk' });
+      // (back from the break: the announcers' view only every third time the sides change (after the 3rd, the 6th and the
+      // 9th), otherwise straight back to the kicker coming up, so the change of sides' own
+      // pictures and the game carry it, KB-21 / A-3)
+      if (beats.at(-1).kind === 'ad' && deskAfter(e)) add('desk', DESK_SECS, { scene: 'desk' });
       add('kickerup', 1.6, { ump: 'up', hype: 0.4, call: { key: 'tv.kb.call.kickerUp' } }); fresh = true; continue;
     }
     if (e.act === 'change') { // the manager out to the strip, an ad while the new arm warms up

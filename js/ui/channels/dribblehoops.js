@@ -7,6 +7,7 @@
 // Every player is a hooper (ui/hooper.js): their own body, by their height and build, moving as basketball is played,
 // with one of the twelve animals' heads. Everything here is a function of
 // the moment, so the same second always draws the same picture.
+import { fitWords } from '../fitwords.js';
 import { stinger, stingerAt, replayEdges } from '../station.js';
 import { W, E, S, K, H, M, darker, LADDER, screen, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { frame } from '../../sport/packing.js';
@@ -14,13 +15,16 @@ import * as DH from '../../sport/dribblehoops.js';
 import { HOOPS } from '../../content/hoopteams.js';
 import { TUNING } from '../../content/tuning.js';
 import { bodyOf, rigOf, move, mix, ballIn, RELEASE, timed, dunkKeys } from '../hooper.js';
-import { commercial, anchors, hash, bottomLine, bigScreen, bigHead, centred } from './packing.js';
+import { commercial, anchors, hash, bottomLine, bigScreen, centred } from './packing.js';
 import { hoopsCards } from '../../sport/stats.js';
 import { sides, card, callTimes, preCard, callLine, deskNames } from './globall.js';
-import { teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid, callText, studioMatch, deskOver } from './teamgame.js';
+import { portrait } from '../portrait.js';
+import { fanShot } from './highlights.js';
+import { studioDesk, teamStudio, washOut, scoreBoxes, underBar, scoreLine, lerp, mid, callText, studioMatch, deskOver } from './teamgame.js';
 import { camera, onScreen, poly, line3 } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, LIGHT, setLight } from '../fieldcam.js';
 import { followTrack, liveliness } from '../follow.js';
+import { inFrame } from '../targets.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { clamp } from '../../util.js';
 import { t } from '../../text.js';
@@ -37,7 +41,7 @@ export function people(who) { const sd = sides({ clubs: who.teams, records: who.
 const man = (sd, team, id) => DH.playerOf(sd.ix[team], id);
 // (a player as drawn: their side's colours on their own body)
 const kitOf = (sd, tm, id) => { const p = man(sd, tm, id); return { side: tm, id, look: sd.bare[tm], pat: sd.pat[tm], accent: sd.accent[tm], animal: p.animal, ft: p.ft, B: bodyOf(p) }; };
-const short = (s) => String(s).toUpperCase().slice(0, 20);
+const short = (s) => fitWords(String(s).toUpperCase(), 20); // (whole words: A-4)
 
 // ---------- the building ----------
 // The court in the world: x along it from the middle, z across it (the main camera's side at +z), y up; feet.
@@ -539,24 +543,23 @@ function paintLit(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null)
 function introCard(scr, p, sd, tm, k) {
   if (!p) return;
   const x0 = Math.round(SAFE_X - (1 - clamp(k * 5, 0, 1)) ** 2 * 160), y0 = 66, w = SW - 2 * SAFE_X, kit = sd.c[tm].kit || {}, dark = kit.shirt === 'dark';
-  scr.rect(x0, y0, w, 48, K); scr.rect(x0, y0, w, 1, E); scr.rect(x0 + 3, y0 + 4, 30, 34, dark ? S : H);
-  if (kit.pattern === 'stripes') for (let x = x0 + 5; x < x0 + 33; x += 6) scr.rect(x, y0 + 30, 2, 8, dark ? H : S);
-  bigHead(scr, x0 + 16, y0 + 21, p.animal || 'owl', 2, 1);
-  const tx = x0 + 40; scr.text(`#${p.num} ${String(p.name).toUpperCase()}`.slice(0, 22), tx, y0 + 4, W);
+  scr.rect(x0, y0, w, 48, K); scr.rect(x0, y0, w, 1, E);
+  portrait(scr, x0 + 3, y0 + 4, 30, 34, { sport: 'dribblehoops', animal: p.animal, num: p.num, kit: { ...kit, shirt: sd.tone?.[tm] ?? kit.shirt } }, k * 3); // (their portrait, ui/portrait.js: the one every graphic uses)
+  const tx = x0 + 40; scr.text(fitWords(`#${p.num} ${String(p.name).toUpperCase()}`, 22), tx, y0 + 4, W);
   scr.text(`${p.pos} - ${sd.c[tm].code}`, tx, y0 + 11, H);
   p.stats.forEach(([lab, v], n) => { const label = lab.replace('%', ''); // (the font has no per cent sign: FG and 3P are percentages)
     const x = tx + (n % 3) * 36, y = y0 + 19 + Math.floor(n / 3) * 7; scr.text(label, x, y, E); scr.text(v, x + textWidth(label) + 3, y, W); });
   if (p.vs) scr.text(`VS ${p.vs.code} ${p.vs.w}-${p.vs.l}  ${p.vs.ppg.toFixed(1)} PPG`.slice(0, 30), x0 + 3, y0 + 41, H);
 }
-// The score bar along the bottom: both sides and their points (each on the side of the court it is defending, so they
-// change over at half time with the teams; the side with the ball brighter), the period and the game clock, each side's
+// The score bar along the bottom: both sides and their points (the visitors on the left and the home side on the right,
+// as a basketball broadcast has them, the same all game: they do not swap at half time; the side with the ball brighter), the period and the game clock, each side's
 // fouls this period (lit once it is giving up free throws) and timeouts left, the shot clock. The call in a strip over
 // it; LIVE or REPLAY in the top corner.
 const BAR_Y = SH - SAFE_Y - 11; // (its words inside the safe area, BC-23; the bar runs on to the bottom edge)
 function bar(scr, f, sd, sec, replay, callT) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const b = f.b, T = TUNING.dribblehoops, done = b.scene === 'final' || b.card === 'result', scored = b.e && b.kind === b.e.act && f.k > 0.86 ? b.e.score : b.score, y = BAR_Y;
-  const order = DH.hoopOf(0, b.q)[0] > CX ? [0, 1] : [1, 0]; // (whoever is going right is defending the left)
+  const order = [0, 1]; // (the visitors, then the home side: fixed, DB-21)
   scr.rect(0, y, SW, SH - y, K); scr.rect(0, y, SW, 1, E);
   let x = scoreBoxes(scr, sd, scored, b.off, { y: y + 3, order }) + 1;
   if (done) { const s = t('tv.dh.final').toUpperCase(); scr.text(s, SW - SAFE_X - textWidth(s), y + 3, W); }
@@ -620,11 +623,20 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
     for (const s of [-1, 1]) { const r = Math.hypot(p[0] - (CX + s * HOOP_X), p[1] - CZ); if (Math.abs(r - 0.75) < 0.45 && Math.abs(p[2] - 10.3) < 0.8) return { u: (j * 0.05) / RATTLE, rattle: true, s }; } }
     return null; };
   // a play shown again: the move before it, then the play, from a close camera
-  const again = (scr, rp, sec) => {
+  const REPLAY_END = 0.85, again = (scr, rp, sec) => {
     const n = byEv.get(rp.i); if (n == null) return false;
     const u = clamp((sec - rp.t0) / (rp.dur || 1), 0, 0.999), pre = B[n - 1]?.e && B[n - 1].scene === 'court' && B[n - 1].p0 && B[n - 1].kind === B[n - 1].e.act ? B[n - 1] : null, cam = closeOf(B[n].e);
     const k2 = pre ? (u - 0.3) / 0.7 : u; // (the cameras at the rim only come in once the ball is on its way)
-    if (pre && u < 0.3) shoot(scr, pre, lerp(0.4, 1, u / 0.3), sec, LEAD_CAMS.includes(cam) ? cam : 'player'); else shoot(scr, B[n], k2, sec, (cam === 'under' || cam === 'stands') && k2 < 0.5 ? 'player' : cam);
+    // (targets in frame: the replay ends as the ball drops through and the play is done, k 0.85 of the shot; the rest of
+    // the walk-up is live again, never the rim's camera held on an empty basket and the stands)
+    if (k2 > REPLAY_END) return false;
+    // (the lead-up: a camera with the play in it, else centre court's, which always has it)
+    if (pre && u < 0.3) { const kp = lerp(0.4, 1, u / 0.3), lc = LEAD_CAMS.includes(cam) ? cam : 'player'; shoot(scr, pre, kp, sec, inFrame((p) => shoot(p, pre, kp, sec, lc), { y0: 0, y1: 104 }).any ? lc : 'court'); return true; }
+    // (a camera fixed on the rim only once the ball is in its picture: until then the one following the shooter)
+    let use = (cam === 'under' || cam === 'stands') && k2 < 0.5 ? 'player' : cam;
+    if (use !== 'player' && !inFrame((p) => shoot(p, B[n], k2, sec, use), { y0: 0, y1: 104 }).ball) use = 'player';
+    if (!inFrame((p) => shoot(p, B[n], k2, sec, use), { y0: 0, y1: 104 }).any) use = 'court';
+    shoot(scr, B[n], k2, sec, use);
     return true;
   };
   // ---------- DB-37 the introductions ----------
@@ -695,7 +707,7 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
         const w = b.team, still = { ...b, p0: null, e: null, cheer: w, hype: 1 }, sc = scene(still, k, sec, sd, cast, { empty: true });
         for (let i = 0; i < 7; i++) { const jump = Math.sin(sec * 7 + i * 1.7); sc.A.push(actor(kitOf(sd, w, i), jump > 0 ? 'cheer' : 'wide', { sec, n: i }, [CX + (i - 3) * 3.2, CZ + (i % 2) * 3], [0, -1], Math.max(0, jump) * 1.6)); }
         paint(scr, cameraFor('final', {}), sc, still, sec, sd, null, 0);
-      } else if (b.scene === 'desk') { shoot(scr, { ...b, e: null, cam: 'court' }, k, sec, 'court', { empty: true }); washOut(scr); anchors(scr, k * b.dur, sec, cast.desk, t('tv.bug').toUpperCase()); bottomLine(scr, scoreLine(sd, b)); return; } // (the desk's own line is along the bottom, where the bar would be)
+      } else if (b.scene === 'desk') { studioDesk(scr, k * b.dur, sec, cast.desk, scoreLine(sd, b), [t('tuner.dribblehoops'), t('tv.dh.call.half')]); return; } // (A-3 half time in the studio, no bar or LIVE) // (the desk's own line is along the bottom, where the bar would be)
       else if (b.scene === 'warm' || b.scene === 'lights' || b.scene === 'anthem') { intros(scr, b, k, sec); return; }
       else if (b.scene === 'card') {
         shoot(scr, { ...b, e: null }, k, sec, 'court', { empty: true });
@@ -704,11 +716,13 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
         else if (b.card === 'half') card(scr, [t('tv.dh.call.half').toUpperCase(), scoreLine(sd, b), ...b.tops.map((top, tm) => topLine(sd, tm, top))]);
         else { const tops = m.players.map((side) => { const who2 = side.reduce((a, p, i) => (p.pts > side[a].pts ? i : a), 0); return { who: who2, n: side[who2].pts }; });
           card(scr, [t('tv.dh.final').toUpperCase(), scoreLine(sd, b), ...(m.periods > 4 ? [t('tv.dh.ot', { n: m.periods - 4 }).toUpperCase()] : []), ...tops.map((top, tm) => topLine(sd, tm, top)), t('tv.dh.call.wins', { team: short(sd.c[b.team].name) }).toUpperCase()]); }
+        if (b.card !== 'pre') return; // (A-3 a full card carries the score: no bar or LIVE over it)
       } else if (b.rp && again(scr, b.rp, sec)) { /* a basket or a stop again, over the walk up or at a whistle */ }
       else if (STOPS.includes(b.kind)) { // ED-1 a stoppage cut as a few shots from the bank
         const tm = b.team ?? 0, sh = shotIn(stopPlan(b.dur, STOP_BANK[b.kind], Math.round(b.t * 10)), k * b.dur), name = sh.name;
         if (name === 'huddle' || name === 'behind') shoot(scr, b, k, sec, name === 'huddle' ? 'bench' : 'behind', { bench: tm });
         else if (name === 'other') shoot(scr, { ...b, team: 1 - tm }, k, sec, 'bench', { bench: 1 - tm });
+        else if (name === 'crowd') fanShot(scr, sec, { seed: Math.round(b.t), side: 1, mood: b.cheer === 0 && b.hype >= 0.6 ? 'jeer' : b.cheer === 1 ? 'cheer' : 'clap', tag: false }); // (the fans close, in the front row: A-9, a crowd shot framed on the crowd, not the stanchion)
         else shoot(scr, b, k, sec, name, { bench: tm });
       }
       else if (b.cam === 'bench') shoot(scr, b, k, sec, 'bench', { bench: b.team ?? 0 });

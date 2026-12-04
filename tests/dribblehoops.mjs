@@ -166,6 +166,11 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
       if (a?.r1 && Math.hypot(b.r0[0] - a.r1[0], b.r0[1] - a.r1[1]) > 0.05 && a.scene === 'court' && a.cam === 'court' && b.scene === 'court' && b.cam === 'court') jumps++; });
     ok(worst <= T.refSpeed + 0.05 && jumps === 0, `DB-10 the referee jogs at his own speed and never jumps (${worst.toFixed(1)} feet a second at most, ${jumps} jumps)`); }
   ok(B.every((b) => b.tf.every((n) => n >= 0) && b.tos.every((n) => n >= 0 && n <= Math.max(1, T.timeouts)) && b.q >= 1), 'DB-21 the bar has each side\'s fouls and timeouts');
+  { // DB-21 the visitors' code left of the home side's, in the first half and the second alike (no swap at half time)
+    const xsAt = (b) => { const xs = {}, txt = scr.text.bind(scr); scr.text = (str, x, y, ...r) => { if (y > TV_H - 24 && !(str in xs)) xs[str] = x; return txt(str, x, y, ...r); }; ch.draw(scr, b.t + b.dur * 0.5); scr.text = txt; return xs; };
+    const codes = teams.map((i) => HOOPS[i].code), live = (q) => B.find((b) => b.q === q && b.scene === 'court' && !b.replay && !b.card);
+    const sides = [1, 3].map((q) => live(q)).filter(Boolean).map((b) => { const xs = xsAt(b); return xs[codes[0]] != null && xs[codes[1]] != null ? xs[codes[0]] < xs[codes[1]] : null; });
+    ok(sides.length === 2 && sides.every((v) => v === true), `DB-21 the score bar keeps the visitors left and the home side right all game (${JSON.stringify(sides)})`); }
   // every kind of beat draws, in the six tones
   const seen = new Set(); let drawn = 0;
   for (const b of B) { const key = `${b.kind}:${b.cam}:${b.card || ''}:${b.rp ? 'rp' : ''}:${b.e?.kind || b.e?.res || ''}`; if (seen.has(key)) continue; seen.add(key); for (const k of [0.1, 0.5, 0.9]) { ch.draw(scr, b.t + b.dur * k); drawn++; ok(scr.px.every((c) => c < TONES), `TV-6 ${key} is drawn in the six tones`); } }

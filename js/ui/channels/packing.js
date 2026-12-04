@@ -15,6 +15,8 @@ import { t } from '../../text.js';
 import { commercial } from './ads.js';
 import { mannerOf, assign, jitter, styled, lagOf } from '../variety.js';
 import { reach } from '../fit.js';
+import { portrait } from '../portrait.js';
+import { fitWords } from '../fitwords.js';
 
 const GROUND = 86, MID = 80, Z = 1.8; // where the packers stand, the mat's middle, and how big people are drawn
 const pose = (s) => s.split(' ').map((p) => p.split(',').map(Number));
@@ -1060,7 +1062,7 @@ function desk(scr, sec, hype, cast) {
 
 // ---------- the overlay ----------
 const clockText = (s) => { const n = Math.max(0, Math.ceil(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
-const short = (name) => String(name).toUpperCase().slice(0, 11);
+const short = (name) => fitWords(String(name).toUpperCase(), 11); // (whole words: A-4)
 const rec = (r) => (r ? `${r[0]}-${r[1]}` : '');
 function callText(call, who) {
   if (!call) return '';
@@ -1074,7 +1076,8 @@ export const upright = (key) => [PAIRS[key]?.a?.[0], PAIRS[key]?.d?.[0]].some((f
 // (for the lab and the checks: a head's pixels, facing right)
 export const headPixels = (animal, scale = 1) => pixelsOf(animal, scale);
 // (centred, and cut to the safe area's width: a line too long for it loses its end, BC-23)
-export const centred = (scr, str, y, c) => { let s = String(str); while (s.length > 1 && textWidth(s) > SW - SAFE_X * 2) s = s.slice(0, -1); return scr.text(s, Math.round((SW - textWidth(s)) / 2), y, c); };
+// (too long for the safe area: whole words, shortened as a graphic shortens them, never a word cut: ui/fitwords.js)
+export const centred = (scr, str, y, c) => { let s = String(str); if (textWidth(s) > SW - SAFE_X * 2) s = fitWords(s, Math.floor((SW - SAFE_X * 2 + 1) / 4)); return scr.text(s, Math.round((SW - textWidth(s)) / 2), y, c); };
 // the status bar: each packer's name at their edge of the screen (a little in from it), their scores inward beside the
 // round and clock in the middle, brighter than the names; under it the play-by-play, centred (before the match, it
 // turns over to their lifetime records)
@@ -1085,13 +1088,13 @@ function overlay(scr, f, who, sec, replay) {
   for (const i of [0, 1]) {
     const sc = String(b.score[i]), boxW = textWidth(sc) + 4, lit = flash && b.w === i, bx = i ? MID + half : MID - half - boxW;
     scr.rect(bx, y + 1, boxW, 5, lit ? E : W); scr.text(sc, bx + 2, y + 1, lit ? W : K); // (the score: dark on light, the brightest thing on the bar)
-    const room = Math.floor(((i ? SW - EDGE - (bx + boxW + 3) : bx - 3 - EDGE) + 1) / 4), name = short(who.names[i]).slice(0, Math.max(0, room));
+    const room = Math.floor(((i ? SW - EDGE - (bx + boxW + 3) : bx - 3 - EDGE) + 1) / 4), name = fitWords(short(who.names[i]), Math.max(0, room));
     scr.text(name, i ? SW - EDGE - textWidth(name) : EDGE, y + 1, H);
   }
   centred(scr, mid, y + 1, W);
   const pre = b.scene === 'pre' && Math.floor(sec / 3) % 2 === 1;
   const line = (pre ? t('tv.call.records', { name: short(who.names[0]), rec: rec(who.records[0]), name2: short(who.names[1]), rec2: rec(who.records[1]) }) : callText(b.call, who)).toUpperCase();
-  const max = Math.floor((SW - SAFE_X * 2) / 4); centred(scr, line.length > max ? line.slice(0, max - 1) + '.' : line, y + 7, pre ? H : W);
+  centred(scr, line, y + 7, pre ? H : W); // (whole words, shortened to fit: centred)
   // live
   if (replay) { const r = t('tv.replay').toUpperCase(); scr.text(r, SW - SAFE_X - textWidth(r), SAFE_Y, W); return; }
   const lv = t('tv.live').toUpperCase(), lx = SW - SAFE_X - textWidth(lv); if (wave(sec, 4, 0) > -0.5) scr.disc(lx - 4, SAFE_Y + 2, 1, W); scr.text(lv, lx, SAFE_Y, W);
@@ -1273,7 +1276,7 @@ export function bigScreen(scr, sec, lines = [], shot = null) {
   const { x, y, w, h } = BIG_SCREEN;
   scr.rect(x - 2, y - 2, w + 4, h + 4, K); scr.rect(x - 1, y - 1, w + 2, h + 2, S); scr.rect(x, y, w, h, M);
   if (shot && inset(scr, shot, sec, x, y, w, h)) { scr.rect(x, y, w, 1, H); }
-  else { scr.rect(x, y, w, h, E); scr.rect(x, y, w, 1, H); scr.rect(x, y + h - 6, w, 6, M); lines.slice(0, 2).forEach((l, i) => centred(scr, String(l).toUpperCase().slice(0, 16), y + 12 + i * 9, W)); }
+  else { scr.rect(x, y, w, h, E); scr.rect(x, y, w, 1, H); scr.rect(x, y + h - 6, w, 6, M); lines.slice(0, 2).forEach((l, i) => centred(scr, fitWords(String(l).toUpperCase(), 16), y + 12 + i * 9, W)); }
   scr.tone(x - 4, y + h + 2, w + 8, 3, -1, (px, py) => (px + py) % 2 === 0);
 }
 // a full picture drawn small into a rectangle of the screen (every n-th pixel of it), → whether it drew
@@ -1302,7 +1305,7 @@ export function studioWall(scr, sec, o = {}) {
     const f = faces[i];
     if (o.bare) scr.rect(x, y, w, h, K);
     else if (f) { FACE.fill(K); screenFace(FACE, 0, 0, w, h, f, sec); for (let j = 0; j < h; j++) for (let q = 0; q < w; q++) scr.set(x + q, y + j, FACE.px[j * FACE.w + q]);
-      if (f.label) { const l = String(f.label).toUpperCase().slice(0, 7), lw = textWidth(l); scr.rect(x - 1, y + h + 2, w + 2, 8, K); scr.rect(x - 1, y + h + 2, 2, 8, W); scr.text(l, x + Math.round((w - lw) / 2) + 1, y + h + 3, W); } }
+      if (f.label) { const l = fitWords(String(f.label).toUpperCase(), 9), lw = textWidth(l), bw = Math.max(w + 2, lw + 6), bx = x - 1 - Math.round((bw - w - 2) / 2); scr.rect(bx, y + h + 2, bw, 8, K); scr.rect(bx, y + h + 2, 2, 8, W); scr.text(l, bx + Math.round((bw - lw) / 2) + 1, y + h + 3, W); } } // (the name whole: the plate as wide as it needs, A-4)
     else { scr.rect(x, y, w, h, K); for (let yy = y; yy < y + h; yy += 4) scr.rect(x, yy, w, 1, S); emblem(scr, x + Math.round(w / 2), y + 15, 7, { sec }); }
     // (the screen's light on the floor under it)
     scr.tone(x + 2, 72, w - 4, 3, -1, (px, py) => (px + py) % 2 === 0);
@@ -1311,17 +1314,11 @@ export function studioWall(scr, sec, o = {}) {
   scr.rect(0, 70, SW, 10, S); scr.rect(0, 70, SW, 1, M);
 }
 const FACE = screen(30, 34);
-// an athlete close up on a studio screen (SS-2): their head and shoulders in their kit, their number on the chest,
-// the screen's scan behind; breathing a little
+// an athlete close up on a studio screen (SS-2): their portrait (ui/portrait.js), the one every graphic uses, the
+// screen's scan over it
 export function screenFace(scr, x, y, w, hgt, p, sec) {
-  scr.rect(x, y, w, hgt, S); for (let yy = y; yy < y + hgt; yy += 4) scr.rect(x, yy, w, 1, M);
-  const dark = p.kit?.shirt === 'dark', shirt = dark ? K : H, trim = dark ? H : S, cx = x + Math.round(w / 2), by = y + hgt;
-  const rx = Math.round(w * 0.44), ry = Math.round(hgt * 0.34), cy = by + Math.round(ry * 0.5), br = Math.round(Math.sin(sec * 1.6 + (p.num ?? 0)) * 0.6);
-  for (let yy = cy - ry + br; yy < by; yy++) { const d = (yy - cy) / ry, half = Math.round(rx * Math.sqrt(Math.max(0, 1 - d * d))); if (half <= 0) continue; scr.rect(Math.max(x, cx - half - 1), yy, Math.min(w, half * 2 + 3), 1, K); scr.rect(Math.max(x, cx - half), yy, Math.min(w, half * 2 + 1), 1, shirt);
-    if (p.kit?.pattern === 'stripes') for (let xx = cx - half + 3; xx < cx + half - 1; xx += 5) scr.rect(xx, yy, 2, 1, trim);
-    if (p.kit?.pattern === 'hoops' && (yy - by) % 5 === 0) scr.rect(Math.max(x, cx - half), yy, Math.min(w, half * 2 + 1), 1, trim); }
-  if (p.num != null) { const n = String(p.num); scr.text(n, cx - Math.round(textWidth(n) / 2), by - 13, dark ? W : K); }
-  bigHead(scr, cx, cy - ry - 4 + br, p.animal || 'owl', w >= 48 ? 3 : 2, 1);
+  portrait(scr, x, y, w, hgt, p, sec);
+  for (let yy = y + 1; yy < y + hgt; yy += 3) scr.tone(x, yy, w, 1, 1, (px) => px % 2 === 0); // (the scan lines)
 }
 // the studio's line along the bottom (also Globall's desk)
 export function bottomLine(scr, text) { scr.rect(0, 105, SW, 15, K); scr.rect(0, 105, SW, 1, E); scr.rect(0, 106, SW, 1, S); centred(scr, String(text).toUpperCase().slice(0, 39), 109, W); }
