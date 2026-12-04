@@ -509,7 +509,7 @@ function parkBeyond(fence, sd, sec, hype, cheer) {
     if (wall === 1 && h < 8) { const n = Math.floor(along / 22), f = along / 22 - n; return h > 7 ? H : f < 0.03 ? S : ((n % 3) + 3) % 3 === 1 ? (h > 2.5 && h < 5.5 && f > 0.2 && f < 0.8 ? W : M) : K; } // (the fence, its boards)
     if (wall === 2 && h < 4) return h > 3.2 ? H : S;
     if (h > 60) return K;
-    const c = crowd(along / 3.2, (h - 4) / 3.2, best * k > 0.75, px, py, sd.tone[end] === 'light', (r) => (cheer === end || hype > 0.85) && r < hype * 0.6, sec);
+    const c = crowd(along / 3.2, (h - 4) / 3.2, best * k > 0.75 && (best * k) / 3.2 / 0.85, px, py, sd.tone[end] === 'light', (r) => (cheer === end || hype > 0.85) && r < hype * 0.6, sec);
     return h > 26 ? darker(c) : c;
   };
 }

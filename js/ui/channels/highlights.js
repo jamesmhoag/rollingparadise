@@ -35,6 +35,9 @@ import { t } from '../../text.js';
 import { statsOf } from '../../sport/stats.js';
 import { portrait as headShot, framedPortrait } from '../portrait.js';
 import { fitWords, sideName } from '../fitwords.js';
+import { boxOf } from '../../sport/boxscore.js';
+import { LIBRARY } from './libhook.js';
+import { sidesOf, lineCard, scoringCard, quartersCard, flowCard, playersCard, teamStatsCard, matchupCard, SCORE_ROWS } from './boxcards.js';
 import { shotNote, seen } from '../intents.js';
 import * as FORM from '../../sport/form.js';
 
@@ -425,10 +428,11 @@ function statsCard(scr, k, sec, sheet, names, head = t('tv.hl.stats.head')) {
   scr.rect(10, 4, 140, 12, W); centred(scr, up(head), 7, K);
   const two = sheet.rows[0]?.length === 3;
   if (two) { scr.text(sideName(up(String(names?.[0] ?? '')), 10), 8, 19, H); const b = sideName(up(String(names?.[1] ?? '')), 10); scr.text(b, 152 - textWidth(b), 19, H); }
+  // (the TV's letters have no brackets or percent: 47-99 (47%) shows as 47-99 47)
   sheet.rows.slice(0, 9).forEach((r, i) => { const y = (two ? 27 : 21) + i * 9; if (k * 11 <= i) return;
     scr.rect(6, y - 1, 148, 8, i % 2 ? S : M);
-    if (two) { const a = up(String(r[1]).replace(/%/g, '')), b = up(String(r[2]).replace(/%/g, '')), l = up(String(r[0])); scr.text(a.slice(0, 11), 9, y, W); scr.text(b.slice(0, 11), 151 - textWidth(b.slice(0, 11)), y, W); centred(scr, fitWords(l, 18), y, H); }
-    else { scr.text(fitWords(up(String(r[0])), 18), 9, y, H); const v = up(String(r[1]).replace(/%/g, '')).slice(0, 20); scr.text(v, 151 - textWidth(v), y, W); } });
+    if (two) { const a = up(String(r[1]).replace(/[%()]/g, '')), b = up(String(r[2]).replace(/[%()]/g, '')), l = up(String(r[0])); scr.text(a.slice(0, 11), 9, y, W); scr.text(b.slice(0, 11), 151 - textWidth(b.slice(0, 11)), y, W); centred(scr, fitWords(l, 18), y, H); }
+    else { scr.text(fitWords(up(String(r[0])), 18), 9, y, H); const v = fitWords(up(String(r[1]).replace(/[%()]/g, '')), 20); scr.text(v, 151 - textWidth(v), y, W); } });
 }
 // The player of the game (MV-): their face and shirt on the left (MV-8), their line beside it, against the league's
 // average at their position where the sport keeps one (MV-9)
@@ -467,21 +471,26 @@ function againstLeague(sport, pos, line) {
 // The pregame (docs/BOOKIE.md, PG-1, PG-2): before the game's own opening, the Paradise Sports desk sets it up, the
 // storylines read off the league as it stands (o.lines: what they say, two at a time), then the tale of the tape (o.rows:
 // each side's record, home or road record and form, side by side). → a channel piece { dur, draw(scr, sec) }
-export const PRE_DESK = 9, PRE_CARD = 6, PRE_KEY = 4, PRE_ANTHEM = 6;
+export const PRE_DESK = 9, PRE_CARD = 6, PRE_KEY = 4, PRE_ANTHEM = 6, PRE_STATS = 7, PRE_MATCHUP = 5;
 // The pregame (docs/BOOKIE.md, PG-1 … PG-6): before the game's own opening (its commercials, then the start), the
 // Paradise Sports desk sets it up, the storylines read off the league as it stands (o.lines, two at a time); the tale of
 // the tape (o.rows, side by side); each side's key players warming up, close up on the big screen with their season
 // (o.keys: [{ side, name, num, animal, kit, say }], PG-3, DK-4); the last game each side played, its best moment (o.recent:
 // recs, PG-4); and the anthem, both sides lined up (PG-5). → a channel piece { dur, segs, draw(scr, sec) }
 export function pregameShow(o) {
-  const rng = new RNG((o.seed >>> 0) || 1), cast = [rng.pick(ANIMALS), rng.pick(ANIMALS)], lines = o.lines.length ? o.lines : [''], per = PRE_DESK / Math.ceil(lines.length / 2);
+  const rng = new RNG((o.seed >>> 0) || 1), cast = [rng.pick(ANIMALS), rng.pick(ANIMALS)], lines = o.lines.length ? o.lines : [''], deskSecs = Math.max(PRE_DESK, Math.ceil(lines.length / 2) * 3.5), per = deskSecs / Math.ceil(lines.length / 2); // (each pair of lines up three and a half seconds at least, long enough to read)
   const codes = o.names.map((n) => up(String(n)).split(' ').pop().slice(0, 7)), screenWords = o.names.length === 2 ? [codes[0], t('tv.pg.vs', { b: codes[1] })] : [t(`tuner.${o.sport}`)];
   // (SS-2, SS-3 the screens either side: each side's key player before the match; while one is talked about, them on
   // one side and their side's name on the other)
   const keyOf = (side) => (o.keys || []).find((p) => p.side === side && p.animal) || o.stars?.[side], faceOf = (p) => (p ? { sport: o.sport, animal: p.animal, num: p.num, kit: p.kit, label: String(p.name).split(' ').pop() } : null);
   const preFaces = { faces: [faceOf(keyOf(0)), faceOf(keyOf(1))] };
-  const segs = [fixed('desk', PRE_DESK, (scr, into, sec) => { const k = Math.min(Math.floor(into / per), Math.ceil(lines.length / 2) - 1); desk(scr, into, sec, cast, screenWords, lines[k * 2] || '', lines[k * 2 + 1] || '', null, preFaces); }),
+  const segs = [fixed('desk', deskSecs, (scr, into, sec) => { const k = Math.min(Math.floor(into / per), Math.ceil(lines.length / 2) - 1); desk(scr, into, sec, cast, screenWords, lines[k * 2] || '', lines[k * 2 + 1] || '', null, preFaces); }),
     fixed('tape', PRE_CARD, (scr, into, sec) => statsCard(scr, into / PRE_CARD, sec, { rows: o.rows }, o.names, t('tv.pg.tape')))];
+  // PG-8, PG-9 the two sides' numbers a game with their league ranks, then the key matchups by position (the three
+  // with the league's best in them), each the two players close up against the league's average there
+  const pv = o.preview, sides = sidesOf(o.sport, o.who || {});
+  if (pv) { segs.push(fixed('teamstats', PRE_STATS, (scr, into, sec) => teamStatsCard(scr, into / PRE_STATS, sec, pv, sides, o.names)));
+    for (const mu of pv.matchups.slice(0, 3)) segs.push(fixed('matchup', PRE_MATCHUP, (scr, into, sec) => matchupCard(scr, into / PRE_MATCHUP, sec, pv, mu, sides, o.names))); }
   for (const p of (o.keys || []).map((k) => ({ sport: o.sport, ...k }))) {
     // the side warming up on the field, the player named under it with their season and close up in the corner (PG-3),
     // then the desk talking about them with the close-up on the big screen (DK-4)
@@ -489,8 +498,10 @@ export function pregameShow(o) {
     if (field) segs.push(fixed('warm', PRE_KEY, (scr, into, sec) => warmUp(scr, into, sec, field, p, o.names[p.side])));
     segs.push(fixed('key', PRE_KEY, (scr, into, sec) => desk(scr, into, sec, cast, [], t('tv.pg.warm', { name: p.name, team: o.names[p.side] }), p.say, (s2, s) => portrait(s2, s, p), { faces: p.side ? [null, faceOf(p)] : [faceOf(p), null] })));
   }
-  // (each side's best play on record: its team's top plays, HL-6; then its last game's best)
-  if (o.names?.length === 2) for (const nm of o.names) for (const { e, d } of classicsOf(o.sport, 1, 1, { teams: [nm] })) segs.push(classicSeg(d.ch, e.m, labelOf(e.m, d.names, d.rec), { slow: 3 }));
+  // (PG-10 each key player's best plays on record, their top ten; each side's best this season, its top fifty, two
+  // of them, the less aired first; then its last game's best)
+  for (const p of o.keys || []) segs.push(...bestReel(o.sport, 1, { players: [[o.names[p.side] || '', p.name]] }, t('tv.pv.keyplays', { name: p.name }), o.names[p.side] || ''));
+  if (o.names?.length === 2) for (const nm of o.names) segs.push(...bestReel(o.sport, 2, { teams: [nm] }, t('tv.pv.teamplays', { team: nm }), ''));
   for (const rec of (o.recent || []).filter(Boolean)) { const d = readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').sort((a, c) => legacyScore(c) - legacyScore(a)).slice(0, 1)); if (d) for (const m of d.clips) segs.push(clipSeg(d.ch, m, labelOf(m, d.names, d.rec), up(t('tv.pg.last')))); }
   if (o.names.length === 2 && o.sport !== 'dribblehoops') segs.push(fixed('anthem', PRE_ANTHEM, // (DribbleHoops has its own, in the building with both benches: DB-37)
      (scr, into, sec) => anthemCard(scr, into / PRE_ANTHEM, sec, o)));
@@ -565,6 +576,16 @@ export function classicsOf(sport = null, n = 4, games = 3, o = {}) {
   for (const e of pickPlays(sport, n * 2, { games, ...o })) { if (out.length >= n) break; const d = readGame(e.rec, () => [e.m]); if (d) out.push({ e, d }); }
   return out;
 }
+// a title and up to n of the library's top plays (o: pickPlays' teams or players), each close up then slowed: a key
+// player's best, a side's best this season, the player of the game's (PG-10, PO-10); nothing when there are none
+function bestReel(sport, n, o, title, sub, secs = 2) {
+  const xs = classicsOf(sport, n, n, o); if (!xs.length) return [];
+  return [fixed('title', secs, (scr, into, sec) => titleCard(scr, into / secs, sec, title, sub)), ...xs.map(({ e, d }) => classicSeg(d.ch, e.m, labelOf(e.m, d.names, d.rec), { slow: 3 }))];
+}
+// HL-16 the studio shows' highlights from around the league are the league's own top plays (the library's, the less
+// aired first, so the shows cycle through them), as clips for a studio's rundown: { kind: 'hl', dur, from, ch, label }
+LIBRARY.clips = (sport, n) => libraryClips(sport, n);
+export function libraryClips(sport, n) { return classicsOf(sport, n, n).map(({ e, d }) => ({ kind: 'hl', dur: Math.max(1.6, (e.m.t1 ?? e.m.tk + 1) - (e.m.t0 ?? e.m.tk - 2)), from: e.m.t0 ?? e.m.tk - 2, ch: d.ch, label: labelOf(e.m, d.names, d.rec) })); }
 // The classics reel as segments (HL-14): each a classic, close up at speed then slowed (o: classicSeg's)
 export const classicsReel = (sport = null, n = 4, o = {}) => classicsOf(sport, n).map(({ e, d }) => classicSeg(d.ch, e.m, labelOf(e.m, d.names, d.rec), o));
 // Coming back from the commercials (HL-7): the best moments ever aired, each a quick classic (the action close up at
@@ -666,6 +687,18 @@ export function postShow(rec, today = [], seed = 1, show = null) {
     const face = (side, name) => { if (!name) return null; const w = whoIs(rec, side, name); return w.animal ? { sport: w.sport, animal: w.animal, num: w.num, kit: w.kit, label: String(name).split(' ').pop() } : null; };
     const pair = [face(sheet.mvp.side, sheet.mvp.name), face(other, best?.name)]; post = { faces: sheet.mvp.side ? [pair[1], pair[0]] : pair }; }
   if (sheet) segs.push(talk(t('tv.hl.stats'), t('tv.hl.stats.2'), 4, true), fixed('stats', 8, (scr, into, sec) => statsCard(scr, into / 8, sec, sheet, names)), ...(sheet.mvp ? [fixed('mvp', 7, (scr, into, sec) => mvpCard(scr, into / 7, sec, mvpOf(rec, sheet)))] : []));
+  // PO-6 … PO-9 the box score: the score by period with each side's badge; every score (its period and clock, the
+  // side, the scorer close up, what it was, the score after it), or DribbleHoops' quarter by quarter and its game flow;
+  // each side's players' lines, the winners first
+  const box = boxOf(sport, g.show, { ...(rec.who || {}), names }), sides = sidesOf(sport, rec.who);
+  if (box) {
+    segs.push(fixed('box', 6, (scr, into, sec) => lineCard(scr, into / 6, sec, box, sides, names)));
+    if (box.byQuarter) segs.push(fixed('quarters', 7, (scr, into, sec) => quartersCard(scr, into / 7, sec, box, sides, names)), fixed('flow', 6, (scr, into, sec) => flowCard(scr, into / 6, sec, box, sides, names)));
+    else { const pages = Math.min(3, Math.ceil(box.scoring.length / SCORE_ROWS)); for (let p = 0; p < pages; p++) segs.push(fixed('scoring', 5, (scr, into, sec) => scoringCard(scr, into / 5, sec, box, sides, names, p * SCORE_ROWS, pages))); }
+    const w = box.total[1] > box.total[0] ? 1 : 0; for (const side of [w, 1 - w]) if (box.players[side]?.length) segs.push(fixed('players', 6, (scr, into, sec) => playersCard(scr, into / 6, sec, box, sides, names, side)));
+  }
+  // (the player of the game's best plays: their top ten, PL-1; this game's own among them if it is there)
+  if (sheet?.mvp && !RACES.has(sport)) segs.push(...bestReel(sport, 2, { players: [[names[sheet.mvp.side] || '', sheet.mvp.name]] }, t('tv.hl.mvpplays', { name: sheet.mvp.name }), names[sheet.mvp.side] || '', 2.5));
   const ms = matchSegs(g); shotClip = ms.filter((x) => x.kind === 'clip').at(-1) || null; const half = ms.findIndex((x, i) => x.kind === 'clip' && i >= ms.length / 2);
   ms.forEach((x, i) => { if (i === half && ms.length > 8) segs.push(talk(t('tv.hl.more'), story.w ? t('tv.hl.more.2', story) : '', 4)); segs.push(x); });
   segs.push(talk(result, t('tv.hl.wrap')));
