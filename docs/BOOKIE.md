@@ -79,9 +79,9 @@ table bout means nobody drew the pictures; the result, the score and the stats a
 | --- | --- | --- |
 | DK-1 | **A set, not curtains.** A light rig along the top with a lamp running along it, a wall of monitors (a scan, bars, the network's initials, a ticker), lit from above, and a floor catching their glow. Every desk that draws the studio wall has it. | Auto · Lab |
 | DK-2 | **Bigger screens, and more of them.** The big screen between the anchors is twice the old one; the monitors round it. | Lab |
-| DK-3 | **The screens show the sport.** On the post-game desk the big screen loops a play of the game being talked about. *To do: the studio shows' own desks.* | Auto · Lab |
-| DK-4 | **A player close-up** on the big screen when the desk names a player. *Not built.* | Lab |
-| DK-5 | **The screens follow the talk.** *Not built.* | Lab |
+| DK-3 | **The screens show the sport.** On the post-game desk the big screen loops a play of the game being talked about. The studio shows' own desks too (Kickball, Globall, Prize Packing: `bigScreen`). | Auto · Lab |
+| DK-4 | **A player close-up** on the big screen when the desk names a player (the pregame's key players: `portrait` in js/ui/channels/highlights.js). | Lab |
+| DK-5 | **The screens follow the talk**: the desk's big screen loops the clip being talked about, the one just shown or the next. | Lab |
 
 ## Stage 5 — The pregame show
 
@@ -89,9 +89,9 @@ table bout means nobody drew the pictures; the result, the score and the stats a
 | --- | --- | --- |
 | PG-1 | **The desk sets up the game** (a game between two): who hosts whom, the records, home and road, streaks and form, who the House favours, with the two sides on the big screen. | Auto · Lab |
 | PG-2 | **The tale of the tape**: record, home or road record, form and the price, side by side. | Auto · Lab |
-| PG-3 | Key players warming up. *Not built.* | Lab |
-| PG-4 | Recent highlights of these sides and players. *Not built (the studio shows before the bet carry the league's).* | Lab |
-| PG-5 | An anthem. *Not built.* | Lab |
+| PG-3 | Key players warming up: each side's walk-out from its last game, the player close up in the corner, then the desk on them (`warmUp`). | Lab |
+| PG-4 | Recent highlights of these sides: each side's last game, its best moment. | Lab |
+| PG-5 | An anthem (`anthemCard`; DribbleHoops has its own in the building, DB-37). | Lab |
 | PG-6 | Commercial breaks: the game's own opening follows the pregame, commercials first. | Auto |
 | PG-7 | The races keep their own shows (qualifying, the paddock). | Auto |
 
@@ -107,7 +107,7 @@ table bout means nobody drew the pictures; the result, the score and the stats a
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| PO-1 … PO-3 | The camera holding wide on the celebration first, the crowd leaving, a bigger home win. *Not built.* | Lab |
+| PO-1 … PO-3 | The camera holding wide on the celebration first, the crowd leaving (the edges first, slower after a home win), a longer celebration after a home win. | Lab |
 | PO-4 | **The stats sheet** in every post-game show, counted from the game as played. | Auto · Lab |
 | PO-5 | **The player of the game** with their line. | Auto · Lab |
 
@@ -117,8 +117,8 @@ table bout means nobody drew the pictures; the result, the score and the stats a
 | ST-2 / MV-2 | DribbleHoops | Points, field goals, threes, points from three, free throws, rebounds, steals, turnovers, biggest lead, lead changes | Points, rebounds, assists, steals, FG; double- and triple-doubles, 30-point nights, 10 assists |
 | ST-3 / MV-3 | Prize Packing | Score, takedowns, locks and grabs, holds, escapes, blocks | Takedowns, successful moves, escapes, how it was won |
 | ST-4 / MV-4 | Globall | Score, shots, on target, possession, corners, fouls, cards, saves, penalties | Goals, assists, shots, key passes, tackles (a keeper: saves, clean sheet); a brace, a hat trick |
-| ST-5, ST-6 | FastCar, Beast Racing | The first three, lead changes (FastCar: crashes). *Laps led, pit stops, sectionals not built.* | The winner, the leads they took, where they started; a photo finish |
-| ST-7 | All | Season stats. *Not built.* | — |
+| ST-5, ST-6 | FastCar, Beast Racing | The first three, lead changes (FastCar: crashes). Laps led, cautions, pit stops, retirements and fastest lap (FastCar); time, margins and quarters (Beast Racing). | The winner, the leads they took, where they started; a photo finish |
+| ST-7 | All | Season stats, every game played (yours and the league's), kept across runs (`seasonGame` in js/run.js). | A side's key players |
 
 Added 2 December 2026, from the brief: *mid and end of game, players of the match with their visage next to their stats;
 a comparison against like positions; and when their stats update in an interesting way (a record, a milestone).*
