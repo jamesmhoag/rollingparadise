@@ -181,7 +181,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     let thinks = null, knowsRun = null;
     // the look, the front, the tells
     const look = sh(FS, 'cover', QB, 'pass'); thinks = look.res === 'hold' || look.res === 'rev' ? d : look.res === 'win' ? rng.pick(DEFS.filter((x) => x !== d && x !== 'prevent')) : null;
-    at('look', 1.2, { who: FS, res: look.res }); s -= 0.4 + rng.next() * 0.8;
+    at('look', 1.2, { who: FS, res: look.res }); s = Math.max(0, s - 0.4 - rng.next() * 0.8);
     if (d === 'blitz') { const c = sh(15, 'rush', 8, 'protect'); if (c.res === 'hold' || c.res === 'rev' || look.res === 'rev') { ctx.hot = true; const keep = [RB, TE].find((x) => !(PASSES[cl.name]?.reads || []).includes(x)); if (keep != null && !RUNS.has(o)) ctx.keep = keep; } at('slide', 1.2, { who: 8, res: c.res }); }
     const tell = sh(7, RUNS.has(o) ? 'runblock' : 'protect', MLB, 'tackle'); if (tell.res === 'hold' || tell.res === 'rev') knowsRun = RUNS.has(o);
     const counter = (oo) => rng.weighted(DEFS, (x) => (x === 'prevent' && !S.chase ? 0 : Math.max(0.02, 0.3 - READ[oo][x])));
@@ -195,7 +195,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       const man = MAN.has(d), shows = r.res === 'hold' ? null : r.res === 'rev' ? !man : man; if (shows != null && !thinks) thinks = shows ? 'man' : 'zone'; // (shows: what the coverage showed with him, true: man)
       if (r.res === 'win') ctx.unset = [...(ctx.unset || []), cov - D];
       if (motion) { s = Math.min(s, 2.2); ctx.motion = { slot: mv, dir: Math.sign(where[mv] - from) || 1 }; }
-      at(motion ? 'motion' : 'shift', motion ? 2.2 : 2.6, { who: mv, res: r.res, from, to: where[mv], cov, shows }); s -= motion ? 0 : 0.5 + rng.next();
+      at(motion ? 'motion' : 'shift', motion ? 2.2 : 2.6, { who: mv, res: r.res, from, to: where[mv], cov, shows }); s = Math.max(0, s - (motion ? 0 : 0.5 + rng.next()));
     };
     const mover = (n) => rng.weighted([-1, RB, WR1, WR2, WR3, TE], (x) => (x < 0 ? 1 + n : x === WR3 || x === TE ? 0.35 : 0.2));
     for (let n = 0; n < 2 && s > 6; n++) { const mv = mover(n); if (mv < 0) break; move(mv, false); }
@@ -204,7 +204,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       const same = rng.chance(0.75), o2 = rng.weighted(PLAYS, (p) => (same && RUNS.has(p) !== RUNS.has(o) ? 0 : Math.max(0.02, 0.3 + READ[p][thinks]) * (RUNS.has(p) ? 1.1 - S.pp : 0.1 + S.pp)));
       if (o2 === o) break;
       const was = o; o = o2; cl = callOf(o, S); Object.assign(ctx, { dir: cl.dir, drop: cl.drop, routes: cl.routes }); if (ctx.keep != null && RUNS.has(o)) delete ctx.keep;
-      const r = sh(QB, 'pass', MLB, 'cover'); at('check', 2, { who: QB, res: r.res, from: was, to: o, thinks }); s -= 0.3 + rng.next() * 0.6;
+      const r = sh(QB, 'pass', MLB, 'cover'); at('check', 2, { who: QB, res: r.res, from: was, to: o, thinks }); s = Math.max(0, s - 0.3 - rng.next() * 0.6);
       if ((r.res === 'hold' || r.res === 'rev') && s > 1.6) { const d0 = d; d = counter(o); if (d !== d0) { at('dcheck', 1.6, { who: MLB, res: r.res, from: d0, to: d }); const again = sh(FS, 'cover', QB, 'pass'); thinks = again.res === 'hold' || again.res === 'rev' ? d : null; } else break; } else break;
     }
     if (s > 2.4) { const mv = mover(0); if (mv >= 0) move(mv, true); }
@@ -644,7 +644,7 @@ export function broadcast(m) {
       // defence's answer), with its call; snapAt: when the ball is snapped, so the picture knows where each is in it
       const lineShot = (tick) => {
         const t0 = t, snapAt = t0 + ln, sc = ln / Math.max(0.01, (e.setPc ?? 0) - (e.pc ?? 0)), cuts = [[ln, e.hail ? { key: 'tv.gi.call.hail', team: k } : null]];
-        for (const x of e.pre || []) { const c = PRE_CALL(e, x); if (c) cuts.push([Math.min(ln, x.s * sc), c]); }
+        for (const x of e.pre || []) { const c = PRE_CALL(e, x); if (c) cuts.push([clamp(x.s * sc, Math.min(0.3, ln), ln), c]); } // (a call at the snap itself: just before it)
         cuts.sort((a, b2) => b2[0] - a[0]);
         cuts.forEach(([from, c], n) => { const to = n + 1 < cuts.length ? cuts[n + 1][0] : 0; if (from - to < 0.25 && n + 1 < cuts.length) return;
           add('line', Math.max(0.05, snapAt - to - t), { e, i, ...before(e), ...(tick ? ticking(e, snapAt - t, Math.max(0.05, snapAt - to - t)) : {}), hype: e.hail ? 0.7 : 0.35, line: true, snapAt, sc, call: c }); }); // (nothing to call: the bar clear)
