@@ -697,9 +697,11 @@ export const TUNING = {
     otMins: 10, // minutes in an overtime period
     otMax: 3, // overtime periods at most before the game is settled on a coin
     timeouts: 3, // timeouts a side has each half
-    huddleSecs: 33, // seconds off the clock between plays with a huddle (the play clock is 40)
-    hurrySecs: 13, // … with no huddle (behind late, the two-minute drill)
-    snapSpread: 8, // … give or take, up to
+    huddleBreak: 20, // GK-11 the play clock as the huddle breaks (it starts at 40 as the play ends)
+    breakSpread: 3, // … give or take, up to
+    walkUp: 4, // … seconds from the break to set at the line
+    hurrySet: 9, // … with no huddle, seconds from the end of the play to set at the line
+    noHuddle: 0.12, // … a side going nowhere goes no huddle to catch the defence (each play in a row gone nowhere, against 1 for the huddle)
     edge: 0.06, // how much a side's strength leans every one-on-one
     legs: 0.25, // how much fresher legs lean it
     mood: 0.12, // how much a frustrated side loses of them
@@ -815,8 +817,6 @@ export const TUNING = {
     toOffence: 0.45, // behind late, the offence saves the clock with one
     toBadCall: 0.15, // a timeout to get out of a call that will not work
     betweenReal: 1, // GB-17 how much of the real time between plays the broadcast shows (1: all of it, as it passes)
-    audible: 0.25, // GK-7 the passer checks out of a call that will not work against the defence (times his passing)
-    hotRead: 0.25, // GM-23 the passer sees the blitz coming and throws hot (times his passing)
     greenDog: 0.5, // GM-22 seconds before a man-coverage defender whose man stays in to block reads it and rushes
     greenDogP: 0.3, // GM-22 how often he does (on a screen, nearly always: the line lets him through)
     reachOn: 2.2, // GM-25 a receiver this near where a good throw comes down gets to it (his last steps and his reach); further, he has to beat the throw

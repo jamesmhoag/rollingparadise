@@ -197,7 +197,8 @@ function grassBall(e, g) {
     path = []; let k = 0; const r = () => hash(e.t * 13.1 + (k++) * 7.7 + e.q);
     for (let st = 0; st <= 160; st++) { path.push([b.d, b.w, Math.max(0.12, b.h)]); for (let j = 0; j < 2; j++) { const dt = 0.01; b.d += b.vd * dt; b.w += b.vw * dt;
       if (b.h > 0 || b.vh > 0) { b.vh -= 10.7 * dt; b.h += b.vh * dt; if (b.h <= 0) { b.h = 0; const sp = Math.hypot(b.vd, b.vw), a = Math.atan2(b.vw, b.vd) + (r() - 0.5) * 2.2, keep = 0.45 + r() * 0.35; b.vd = Math.cos(a) * sp * keep; b.vw = Math.sin(a) * sp * keep; b.vh = Math.abs(b.vh) * (0.2 + r() * 0.35) + sp * keep * r() * 0.25; if (b.vh < 0.6) b.vh = 0; } }
-      else { const kk = Math.max(0, 1 - 2.2 * dt); b.vd *= kk; b.vw *= kk; } } }
+      else { const kk = Math.max(0, 1 - 2.2 * dt); b.vd *= kk; b.vw *= kk; }
+      if (b.w < -2 || b.w > WID + 2) { b.w = clamp(b.w, -2, WID + 2); b.vd = b.vw = b.vh = 0; b.h = 0; } } } // (out past the sideline it is in among the benches: stopped there)
     GRASS.set(e, path); }
   return path[Math.min(path.length - 1, Math.floor(g / 0.02))].slice();
 }
@@ -334,6 +335,21 @@ function playAt(e, tt, q) {
   if (e.tracks) return returnAt(e, tt, q);
   const s = kickScene(e, tt), rk = s.rec, kk = 1 - rk;
   return { list: s.P.map((p, i) => ({ team: i < 11 ? kk : rk, i: i < 11 ? (i === 0 ? (e.act === 'punt' ? P_AT : K_AT) : 11 + i) : i === 21 ? e.who ?? WR3 : 11 + (i - 11), at: at(rk, q, p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0 })), ball: [...at(rk, q, s.ball[0], s.ball[1]), s.ball[2]], team: rk, ...kickHolder(s, e, rk) };
+}
+// GK-10 at the line before the snap (sb: seconds before it): everyone set where the snap has them, but for what the
+// reads move: a man shifting or in motion along the line (his man going with him when the coverage showed man), the
+// free safety creeping down and back as the defence shows its look, the passer, the centre or the middle backer up
+// pointing out a check
+const POINTS = { check: 0, slide: 8, dcheck: 16 };
+function preAt(e, sb, q) {
+  const s = snapScene(e, 0), k = e.off, P = s.P.map((p) => p.slice()), key = s.key.slice();
+  for (const x of e.pre || []) {
+    const u = clamp((x.s - sb) / x.dur, 0, 1), left = (x.to - x.from) * (1 - u);
+    if (x.kind === 'shift' || x.kind === 'motion') { P[x.who][1] -= left; if (x.shows && x.cov != null) P[x.cov][1] -= left; }
+    if (x.kind === 'look' && u > 0 && u < 1) P[20][0] -= 3 * Math.sin(Math.PI * u);
+    if (POINTS[x.kind] != null && u > 0 && u < 1 && Math.floor(sb * 1.6) % 2 === 0) key[POINTS[x.kind] ?? x.who] = 'coach';
+  }
+  return { list: P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i, at: at(k, q, e.yl + p[0], p[1]), key: key[i], up: 0 })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k, carTeam: k, us: s.us };
 }
 // who has a kick in his hands: the punter before he kicks it, the returner once he has it (by who is nearest the
 // ball, near enough to hold it); nobody while it is in the air or on the tee
@@ -716,7 +732,6 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     if (s0) s.list.forEach((a, n) => { const was = s0.list[n]?.key; if (!was || was === a.key || n >= A.length) return;
       let lo = tt - BLEND, hi = tt; for (let r = 0; r < 4; r++) { const m = (lo + hi) / 2; if (sceneAt(m).list[n].key === a.key) hi = m; else lo = m; }
       A[n].po.from = { key: was, w: clamp((tt - hi) / BLEND, 0, 1) }; });
-    if (b.line && e.aud && A[0] && Math.floor(sec * 1.6) % 2 === 0) A[0].key = 'coach'; // (GK-7 the check: the passer up out of his stance, pointing out the change)
     const cr = s.car != null ? A.slice(0, s.list.length).find((a) => a.i === s.car && a.team === (s.carTeam ?? s.team)) : null; if (cr && !LYING.has(cr.key)) cr.carry = true; // (down with it: the ball is under him, on the grass)
     if (s.ball) { const nb = sceneAt(tt + 0.05).ball, v = [(nb[0] - s.ball[0]) / 0.05, (nb[2] - s.ball[2]) / 0.05, (nb[1] - s.ball[1]) / 0.05], sp = Math.hypot(...v), air = s.ball[2] > 0.6 && !cr && sp > 3;
       const kicked = e.act === 'kick' || e.act === 'punt' || e.act === 'fg', hv = Math.hypot(v[0], v[2]) || 1, fw = [v[0] / hv, 0, v[2] / hv];
@@ -802,6 +817,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       const camFor = (s) => { if ((b.rp || b.cam === 'endzone') && e.act !== 'fg') { const sgn = GI.dirOf(s.team, e.q) * (e.act === 'kick' || e.act === 'punt' ? 1 : 1); return endCam(sgn, s.ball); }
         if (e.act === 'fg' || b.cam === 'kick') return kickCam(GI.dirOf(e.off, e.q), at(e.off, e.q, e.yl - 7, MID));
         const fo = focus(sec) || s.ball; return mainCam(fo[0], fo[1]); };
+      if (b.line && b.snapAt != null && e.act === 'snap' && !b.rp) { field(scr, b, k, sec, e, Math.min(0, (sec - b.snapAt) / (b.sc || 1)), camFor, (x) => (x < 0 ? preAt(e, -x, e.q) : playAt(e, x, e.q))); return; } // (GK-10 the time at the line: tt counts up to the snap)
       field(scr, b, k, sec, e, tt, camFor);
       return;
     }

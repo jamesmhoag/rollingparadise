@@ -46,6 +46,17 @@ export const MOVE_NAMES = {
 };
 const SKILL_POS = new Set(['QB', 'RB', 'WR', 'TE']);
 
+// GM-29 a shoot between two men before the snap (the reads at the line: js/sport/gridiron.js), by the same rule as a
+// matchup's one on one (GM-2): a the aggressor (bringing type ta), b the reader (tb), each his numbers as he comes
+// into the snap, na and nb his edge, legs and mood. → { m (his move), g (the read's guess), res }
+export function shoot1(rng, T, a, ta, b, tb, na = 1, nb = 1) {
+  const ef = (p) => { const tec = p.tec ?? 0.5, lift = (x) => x + T.tecLift * tec * (1 - x); return { pow: lift(p.str), spd: lift(p.spd), agi: lift(p.agi), tec }; };
+  const ea = ef(a), eb = ef(b), n = (p, e, ty, m, nm) => e[m] * (0.4 + 0.6 * (p.ty?.[ty] ?? 0.3)) * nm, wa = (m) => n(a, ea, ta, m, na) ** T.pickSharp, tot = MOVES.reduce((s, m) => s + wa(m), 0);
+  const m = rng.weighted(MOVES, (x) => wa(x) + 1e-6), sharp = clamp((b.tec ?? 0.5) * T.readSharp, 0, 0.95), g = rng.weighted(MOVES, (x) => (1 - sharp) * 0.25 + (sharp * wa(x)) / tot);
+  if (g === m) return { m, g, res: rng.chance(clamp((T.reverse * n(b, eb, tb, OPP[m], nb)) / Math.max(0.05, n(a, ea, ta, m, na)), 0.02, 0.6)) ? 'rev' : 'hold' };
+  return { m, g, res: rng.chance(clamp(0.5 + (n(a, ea, ta, m, na) - n(b, eb, tb, m, nb)) * T.contest, 0.05, 0.95)) ? 'win' : 'nil' };
+}
+
 // ---------- the plays (GM-16) ----------
 // A run: its hole (across from the ball: + toward the near sideline when it goes right), whether it fakes the other way
 // first (a counter), the handoff (a toss for the sweep). A pass: the drop (yards behind the line), how many protect
@@ -81,7 +92,10 @@ export const PLAYS_OF = { in: ['dive', 'divecounter', 'draw'], out: ['offtackle'
 // the receiving side's eleven as `off` (the returner first), the kicking side's as `dfn`; d counts from the catch.
 // ctx: { rng, T (the tuning), play (a RUNS or PASSES name), def (the defence's call), yl (the ball's spot from the
 // offence's own goal), w0 (the ball across), form ('gun' | 'under'), off: [11 players], dfn: [11 players], num(k, i):
-// the edge and the legs and the mood folded in (a multiplier), lite (no tracks) }. A player: the squad's numbers
+// the edge and the legs and the mood folded in (a multiplier), lite (no tracks) }. What the call and the reads at the line
+// made of it (GM-29, GK-10): dir (the run's side, the play's strong side: ±1), drop (yards more or less than the play's),
+// routes ({ slot: route }), keep (a slot kept in to block), align ({ slot: w }, where a shift left him), motion ({ slot,
+// dir }: going across at the snap), hot (the passer saw the blitz coming), unset ([defence places] not set at the snap). A player: the squad's numbers
 // (spd, str, agi, tec, hands, blk, rush, cov, tkl, arm, acc, …) and pos.
 // → { kind, res, d, w, tt, car (the carrier's place; on the defence's side if it changed hands), tk (the tackler's), thr,
 // moves (the play's matchups worth a call), pens (flags the matchups drew), poss (0: the offence has it at the end, 1:
@@ -95,10 +109,12 @@ export function playSnap(ctx) {
   for (const a of A) a.nm = ctx.num(a.side, a.i); // (his edge, legs and mood: fixed for the play)
   const side = (dw) => clamp(w0 + dw, 2, WID - 2), defc = ctx.def;
   // the offence (squad places): QB 0, RB 1, WR 2, 3, 4, TE 5, LT 6, LG 7, C 8, RG 9, RT 10
-  const OF = [[gun ? -5 : -1.2, w0], gun ? [-5, w0 + 1.6] : [-7, w0], [-1, side(-17)], [-1, side(17)], [-1.6, side(-9)], [-1, side(4.6)], [-1, side(-3)], [-1, side(-1.5)], [-0.5, w0], [-1, side(1.5)], [-1, side(3)]];
+  const OF0 = [[gun ? -5 : -1.2, w0], gun ? [-5, w0 + 1.6] : [-7, w0], [-1, side(-17)], [-1, side(17)], [-1.6, side(-9)], [-1, side(4.6)], [-1, side(-3)], [-1, side(-1.5)], [-0.5, w0], [-1, side(1.5)], [-1, side(3)]];
+  const OF = OF0.map((f, n) => (ctx.align?.[n] != null ? [f[0], clamp(ctx.align[n], 1.5, WID - 1.5)] : f)); // (GK-10 a shift: where he lined up last)
   const deep = defc === 'prevent' ? (ctx.hail ? clamp(goal - 12, 7, 50) : 7) : 0, box = defc === 'box'; // (against the last heave the prevent sits back at the goal line)
   const DF = [[1, side(-3.8)], [1, side(-1)], [1, side(1.2)], [1, side(3.8)], [4.5 + deep * 0.4, side(-5)], [4.5 + deep * 0.4, w0], [4.5 + deep * 0.4, side(5)], [6 + deep, OF[2][1]], [6 + deep, OF[3][1]], [13 + deep, side(-6)], [box ? 5 : 11 + deep, side(box ? 3 : 6)]];
   A.forEach((a, n) => { const f = n < 11 ? OF[n] : DF[n - 11]; a.d = f[0]; a.w = f[1]; a.home = f.slice(); });
+  for (const n of ctx.unset || []) D[n].setTo = 0.5; // (GK-10 caught by the quick snap: still getting set)
   const dist = (a, b) => hyp(a.d - b.d, a.w - b.w);
   // what he is in each of the four (GM-1): his power, speed and agility, each lifted by his technique toward what a
   // better man would show (good technique makes up for what the body lacks), and the technique itself
@@ -204,7 +220,7 @@ export function playSnap(ctx) {
   // coverage: man (each his man), zone (areas), prevent (deep areas); the box and the blitz play man behind
   const manCover = defc === 'man' || defc === 'box' || defc === 'blitz';
   const recv = [2, 3, 4, 5, 1].map((n) => O[n]);
-  if (manCover) { const pairs = [[cbs[0], O[2]], [cbs[1], O[3]], [sfs[1], O[4]], [lbs[1], O[5]], [blitzers.includes(lbs[0]) ? null : lbs[0], O[1]]]; for (const [dfd, r] of pairs) if (dfd && !blitzers.includes(dfd)) { dfd.job = 'man'; dfd.mark = r; dfd.trail = 0.6; }
+  if (manCover) { const pairs = [[cbs[0], O[2]], [cbs[1], O[3]], [sfs[1], O[4]], [lbs[1], O[5]], [blitzers.includes(lbs[0]) ? null : lbs[0], O[1]]]; for (const [dfd, r] of pairs) if (dfd && !blitzers.includes(dfd)) { dfd.job = 'man'; dfd.mark = r; dfd.trail = 0.6; if (ctx.align?.[r.i] != null) { dfd.w = clamp(r.w + (r.w < MID ? 1 : -1), 1, WID - 1); dfd.home = [dfd.d, dfd.w]; } } // (his man shifted: he went with him, GK-10)
     for (const x of [...lbs, ...sfs]) if (x.job === 'set') { if (defc === 'man' && lbs.includes(x)) { x.job = 'spy'; continue; } x.job = 'zone'; x.zone = [x === sfs[0] ? 14 + deep : 6, x === sfs[0] ? w0 : x.home[1]]; } } // (the one with no man: on man downs a spy on the passer, else a robber underneath, or the deep middle) // (the one with no man: a robber underneath, or the deep middle)
   else { const areas = [[cbs[0], [8, side(-16)]], [cbs[1], [8, side(16)]], [lbs[0], [7, side(-11)]], [lbs[1], [8, w0]], [lbs[2], [7, side(11)]], [sfs[0], [16, side(-9)]], [sfs[1], [16, side(9)]]];
     for (const [dfd, at] of areas) if (!blitzers.includes(dfd)) { dfd.job = 'zone'; dfd.zone = [at[0] + deep, at[1]]; } }
@@ -219,7 +235,7 @@ export function playSnap(ctx) {
   // backs and ends by the play
   const plan = (a, job, extra = {}) => Object.assign(a, { job, ...extra });
   if (isRun) {
-    const dir = rng.chance(0.5) ? 1 : -1, hole = w0 + dir * P.hole, fake = P.counter ? -dir : 0;
+    const dir = ctx.dir ?? (rng.chance(0.5) ? 1 : -1), hole = w0 + dir * P.hole, fake = P.counter ? -dir : 0;
     plan(RB, 'carry', { hole, fake, handAt: P.hand + (gun ? -0.1 : 0) });
     plan(QB, 'hand', { boot: -dir });
     // each lineman his man across, the spare one doubling and climbing (GM-5, GM-6); the tight end the edge
@@ -230,20 +246,22 @@ export function playSnap(ctx) {
     plan(O[5], 'runblock', { target: dir > 0 ? dl[3] : lbs[2] });
     for (const r of [O[2], O[3], O[4]]) plan(r, 'stalk', { target: null });
   } else if (!kick) {
-    const PP = P, dir = rng.chance(0.5) ? 1 : -1;
-    plan(QB, 'drop', { depth: -(PP.drop + (gun ? 0 : 1)), reads: PP.reads.map((n) => O[n]), at: PP.at, readN: 0 });
+    const PP = P, dir = ctx.dir ?? (rng.chance(0.5) ? 1 : -1), dd = ctx.drop ?? 0;
+    plan(QB, 'drop', { depth: -(PP.drop + dd + (gun ? 0 : 1)), reads: PP.reads.map((n) => O[n]), at: PP.at.map((x) => Math.max(0.8, x + dd * 0.25)), readN: 0 }); // (a longer drop: the reads come later)
     // protection: the five on the four rushers (a double where one is spare), the back and the end by the play
     const ol = [...line].sort((a, b) => a.w - b.w), rs = [...rushers].sort((a, b) => a.w - b.w);
     ol.forEach((x, n) => plan(x, 'pro', { target: rs[Math.min(rs.length - 1, Math.round(n * (rs.length - 1) / 4))] }));
-    for (const [slot, rt] of Object.entries(PP.routes)) { const r = O[+slot]; if (rt === 'block') plan(r, 'pro', { target: null }); else plan(r, 'route', { route: R[rt], rname: rt, outSign: r.home[1] >= w0 ? 1 : -1 }); }
+    for (const [slot, rt0] of Object.entries(PP.routes)) { const r = O[+slot], rt = +slot === ctx.keep ? 'block' : rt0 === 'block' ? rt0 : ctx.routes?.[slot] ?? rt0; if (rt === 'block') plan(r, 'pro', { target: null }); else plan(r, 'route', { route: R[rt], rname: rt, outSign: r.home[1] >= w0 ? 1 : -1 }); }
     if (PP.hail) for (const r of recv) if (r.route) { r.rname = 'go'; r.pts = [[r.home[0] + 6, r.home[1]], [goal + 2 + rng.next() * 5, clamp(MID + (r.home[1] - MID) * 0.25 + (rng.next() - 0.5) * 6, 4, WID - 4)]]; } // (all of them into the end zone, drifting to the middle of it)
-    // GM-23 the hot read: against a blitz the passer who sees it coming (his passing against the blitz's disguise) throws
-    // early, his first read breaking off short (a slant) into the space the blitzer left
-    if (defc === 'blitz' && !PP.screen && !PP.hail && blitzers.length && rng.chance(T.hotRead * (0.5 + QB.p.ty.pass))) { const h = QB.reads[0]; if (h?.route && h !== RB) { h.route = R.slant; h.rname = 'slant'; } QB.at = [Math.min(PP.at[0], 0.9), PP.at[1]]; QB.hot = true; moves.push({ tt: 0, kind: 'hot', of: 0 }); }
+    // GM-23 the hot read: against a blitz the passer who saw it coming at the line (GK-10) throws early, his first read
+    // breaking off short (a slant) into the space the blitzer left
+    if (defc === 'blitz' && !PP.screen && !PP.hail && blitzers.length && ctx.hot) { const h = QB.reads[0]; if (h?.route && h !== RB) { h.route = R.slant; h.rname = 'slant'; } QB.at = [Math.min(PP.at[0], 0.9), PP.at[1]]; QB.hot = true; moves.push({ tt: 0, kind: 'hot', of: 0 }); }
     if (RB.rname === 'check') plan(RB, 'pro', { target: null, check: true }); // (the back checks for the blitz first, then out to his route: GM-12)
     if (PP.fake) plan(RB, 'fake', { fakeTo: [-4, w0 + dir * 2] });
     if (PP.screen) { RB.screenAt = 0.5; for (const x of ol) x.screenOff = T.screenOff; for (const x of [O[2], O[3], O[4]]) if ((x.home[1] - w0) * (RB.outSign || 1) > 0) plan(x, 'stalk', { target: null, route: null }); } // (the receivers on its side block the corner and the safety) // (the screen: the line sets, lets them through, and leaks out in front of the back)
   }
+  // GK-10 in motion at the snap: going across already, a running start and no jam at the line
+  if (ctx.motion && !kick) { const mo = O[ctx.motion.slot]; mo.vw = ctx.motion.dir * 5; mo.released = true; }
   // ---- a kick's return (GM-19): the same matchups, from the catch. The returner carrying it against the cover's
   // tackling; his ten blocking (run blocking) the nearest cover men, who get off blocks to get to him. Where they all
   // are as he catches it: a kickoff's, by the kickoff's rule (the cover at the receiving side's 40, the blockers in the
@@ -283,7 +301,7 @@ export function playSnap(ctx) {
     const ud = a.vd / sp, uw = a.vw / sp, par = clamp(xd * ud + xw * uw, -lin, lin), per = clamp(-xd * uw + xw * ud, -turn, turn); // (along his way and across it)
     a.vd += ud * par - uw * per; a.vw += uw * par + ud * per;
   };
-  const stepMove = () => { for (const a of A) { a.pd = a.d; a.pw = a.w; if (t < a.downTo) { a.vd = 0; a.vw = 0; continue; } a.d += a.vd * DT; a.w += a.vw * DT; } };
+  const stepMove = () => { for (const a of A) { a.pd = a.d; a.pw = a.w; if (t < a.downTo || t < (a.setTo ?? 0)) { a.vd = 0; a.vw = 0; continue; } a.d += a.vd * DT; a.w += a.vw * DT; } };
   // the closest two came in this tenth (both moving: a fast meeting does not pass through)
   const swept = (a, b) => { const rd0 = a.pd - b.pd, rw0 = a.pw - b.pw, rd1 = a.d - b.d, rw1 = a.w - b.w, ed = rd1 - rd0, ew = rw1 - rw0, l2 = ed * ed + ew * ew;
     const u = l2 < 1e-9 ? 1 : clamp(-(rd0 * ed + rw0 * ew) / l2, 0, 1); return hyp(rd0 + ed * u, rw0 + ew * u); };
@@ -417,6 +435,7 @@ export function playSnap(ctx) {
   // ---------- what each player does this tenth (GM-7) ----------
   function job(a) {
     if (t < a.downTo) { a.state = 'd'; return; }
+    if (t < (a.setTo ?? 0)) return;
     if (a.state === 'd' || a.state === 'k' && t >= a.beatTo) a.state = 'r';
     if (a === car && !a.eng) { const [d2, w2] = runnerAim(a); a.state = 'r'; go(a, d2, w2); return; }
     // the combo (GM-5): the second man on a double comes off it to the second level once the first has his man
@@ -631,11 +650,11 @@ export function playSnap(ctx) {
         endPlay('tackle', a); return;
       }
       case 'ball': { // GM-14, GM-25 the play on the ball at the catch point: the cover (one man, or two: a double) against
-        // the receiver. Won by the cover: he is at the ball first, and then his catch is a second shoot (won: a pick;
-        // else knocked away, a pass defensed). Held: the catch, and the cover wraps him up as it comes in. Nothing in
+        // the receiver. Won by the cover: he is at the ball first, and then his catch is a second shoot (the receiver
+        // still going for it, read by him: a pick; else knocked away, a pass defensed). Held: the catch, and the cover wraps him up as it comes in. Nothing in
         // it: the catch, the cover on him (a tackle starts). Turned round: the catch, the man beaten
         const f = mu.flight; release(mu);
-        if (s.res === 'win' || s.res === 'through') { const s2 = step({ kind: 'ball', as: mu.as, rs: [b] }), pick = s2.res === 'win' || s2.res === 'through'; // (GM-28 and then his catch: a second shoot)
+        if (s.res === 'win' || s.res === 'through') { const pick = picks(a, b); // (GM-28 and then his catch: a second shoot)
           if (s.m === 'pow' && rng.chance(T.dpi * (1.7 - a.p.disc))) pens.push({ kind: 'dpi', who: a.i, side: 1, at: f.to[0] });
           thr.by = a.i; if (pick) { thr.res = 'int'; poss = 1; becomeCarrier(a); moves.push({ tt: t, kind: 'int', by: a.i, of: b.i }); return; } thr.res = 'pbu'; moves.push({ tt: t, kind: 'pbu', by: a.i, of: b.i }); endPlay('inc'); return; }
         catchIt(b, s.res === 'rev');
@@ -654,10 +673,10 @@ export function playSnap(ctx) {
   // running against the passer's passing, worth the ground his move gets him); a ball he cannot reach falls. At the catch
   // a defender at him plays the ball (the defender the aggressor); one a few yards off must first win the ground to him
   // (a shoot, its ground against the gap) to get a hand in; nobody there, his hands decide.
-  // GM-28 a defender catching it is two shoots won: getting to the ball (or a hand on it), then his catch against the
-  // man it was meant for (the ball kind: his going up for it, the other playing it in defence); the second lost, it is
-  // knocked down
-  function picks(x, of) { const s2 = step({ kind: 'ball', as: [x], rs: [of] }); return s2.res === 'win' || s2.res === 'through'; }
+  // GM-28 a defender catching it is two shoots: getting to the ball (or a hand on it), then the man it was meant for
+  // still going for it (his route running against the defender's covering): the defender reads him, and has it; else
+  // it is knocked down
+  function picks(x, of) { const s2 = step({ kind: 'pick', as: [of], rs: [x] }); return s2.res === 'hold' || s2.res === 'rev'; }
   function intBy(x, of) { if (x.eng) release(x.eng); thr.res = 'int'; thr.by = x.i; poss = 1; becomeCarrier(x); moves.push({ tt: t, kind: 'int', by: x.i, of: of.i }); }
   function arrive(f) {
     let r = f.r;
