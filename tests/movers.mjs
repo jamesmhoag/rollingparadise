@@ -111,5 +111,21 @@ ok(['drag', 'avoid', 'advance'].every((id) => D.MADE_CHIPS[id].lasts === 'done' 
   bout.phase = 'resolve'; drain(B.resolve(bout));
   ok(bout.over && bout.winner === 1 && bout.overrun, 'the table is theirs at the end of the turn, whatever the Worth');
 }
+// A mover carries as many chips as its effect value (MV-5), its own kind riding free as one (MV-6), nothing out of an
+// anchored stack (MV-2), and the Anchor never (MV-1)
+D.MADE_CHIPS.testmover = { name: 'Test mover', move: 'retreating', value: 0, actions: [], triggers: [] };
+{
+  const { bout, me } = table(); const cell = me.grid[0][0], to = me.grid[1][0]; to.chips = []; delete to.hole; delete to.link;
+  const mv = { id: 7.1e6, kind: 'made', model: 'testmover', power: 2, value: 0 }, std = (k) => ({ id: 7.2e6 + k, kind: 'std', value: 1 });
+  cell.chips = [std(0), mv, std(1), std(2), std(3)];
+  ok(B._test.carryMove(bout, me, { r: 0, c: 0, cell }, mv, 1, 0), 'the mover moves');
+  ok(to.chips.length === 3 && to.chips[0] === mv && cell.chips.length === 2, `it carries its effect value, 2 chips (${to.chips.length - 1} carried, ${cell.chips.length} left)`);
+  const mv2 = { id: 7.3e6, kind: 'made', model: 'testmover', power: 1, value: 0 }, mv3 = { id: 7.4e6, kind: 'made', model: 'testmover', power: 1, value: 0 };
+  cell.chips = [std(4), mv2, mv3, std(5)]; to.chips = [];
+  ok(B._test.carryMove(bout, me, { r: 0, c: 0, cell }, mv2, 1, 0) && to.chips.includes(mv3) && to.chips.some((y) => y.id === 7.2e6 + 5), 'its own kind rides as one and does not count against what it carries');
+  cell.chips = [{ id: 7.5e6, kind: 'std', value: 1, resist: 'anchor' }, mv, std(6)]; to.chips = [];
+  ok(B._test.carryMove(bout, me, { r: 0, c: 0, cell }, mv, 1, 0) && to.chips.length === 1 && cell.chips.length === 2, 'out of an anchored stack it moves alone');
+  delete D.MADE_CHIPS.testmover;
+}
 if (fails.length) { console.log('FAIL ' + fails.join('\nFAIL ')); process.exit(1); }
 console.log('ok, movers: depths, Drag, Avoid, Advance, pushing and falling, the sunk Pit, Debt in the Pit');

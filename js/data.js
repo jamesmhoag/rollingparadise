@@ -400,13 +400,13 @@ export const TRICKS = {
   electrify: { name: 'Electrify', type: 'insurance', cls: 'technician', die: 'd6', count: 2, side: 'self', approach: 'any', dist: 'hit',
     roll: { k: 'chips', chip: 'zap', n: [1, 8], life: [2, 4], convert: 'lump', place: 'over', deploy: 'hit', text: 'Place a Zap chip on the target stack (+1 per 8 rolled): a fee of 3¢ or less there shocks the attacker; a bigger one shorts it out. It lasts 2 turns, +1 per 4 rolled.' }, bonus: { cond: 'over:9', k: 'spread', text: 'Places them on the neighbouring stacks too (Swipe).' } },
   moor: { name: 'Moor', type: 'insurance', cls: 'hustler', die: 'd4', count: 2, side: 'self', approach: 'any', dist: 'hit',
-    roll: { k: 'chips', chip: 'anchor', n: [1, 99], life: [2, 3], convert: 'lump', place: 'over', deploy: 'hit', text: 'Place an Anchor chip on the target stack: creatures, Scatter, the Tornado and the Black Hole cannot take from it, and Corrections do not move it. It lasts 2 turns, +1 per 3 rolled.' }, bonus: { cond: 'match', k: 'spread', text: 'Anchors the neighbouring stacks too (Swipe).' } },
+    roll: { k: 'chips', chip: 'anchor', n: [1, 99], life: [2, 3], convert: 'lump', place: 'over', deploy: 'hit', text: 'Place an Anchor chip on the target stack: nothing in it moves as a knock-on (pushed, carried, swept by the Tornado, pulled by the Black Hole, reshuffled by Corrections), though a creature or Scatter can still pick a chip from it. It lasts 2 turns, +1 per 3 rolled.' }, bonus: { cond: 'match', k: 'spread', text: 'Anchors the neighbouring stacks too (Swipe).' } },
   veil: { name: 'Veil', type: 'insurance', cls: 'rascal', die: 'd4', count: 2, side: 'self', approach: 'any', dist: 'hit',
     roll: { k: 'chips', chip: 'transpara', n: [1, 99], life: [1, 3], convert: 'lump', place: 'over', deploy: 'hit', text: 'Place a Transpara-Chip on the target stack: your opponent cannot aim at it (spreads, rain and hazards still reach it). It lasts 1 turn, +1 per 3 rolled.' }, bonus: { cond: 'evens', k: 'spread', text: 'Veils the neighbouring stacks too (Swipe).' } },
   shade: { name: 'Shade', type: 'insurance', cls: null, die: 'd4', count: 2, side: 'self', approach: 'any', dist: 'hit',
     roll: { k: 'chips', chip: 'shadow', n: [1, 99], life: [2, 3], convert: 'lump', place: 'over', deploy: 'hit', text: 'Place a Shadow chip on the target stack: it cannot be aimed at while the stack in front of it is taller. It lasts 2 turns, +1 per 3 rolled.' }, bonus: { cond: 'match', k: 'spread', text: 'Shades the neighbouring stacks too (Swipe).' } },
   attune: { name: 'Attune', type: 'correction', cls: null, die: 'd6', count: 2, side: 'self', approach: 'any', dist: 'hit',
-    roll: { k: 'chips', chip: 'harmony', n: [1, 6], life: [2, 4], convert: 'lump', place: 'over', deploy: 'hit', text: 'Place Harmony chips on the target stack (1, +1 per 6 rolled). In each Correction phase each one clears a hazard chip or 1¢ of Debt on its stack or the stacks around it, leaving a 1¢ chip in place of a hazard. They last 2 turns, +1 per 4 rolled.' }, bonus: { cond: 'match', k: 'spread', text: 'Places them on the neighbouring stacks too (Swipe).' } },
+    roll: { k: 'chips', chip: 'harmony', n: [1, 6], life: [2, 4], convert: 'lump', place: 'over', deploy: 'hit', text: 'Place Harmony chips on the target stack (1, +1 per 6 rolled). In each Correction phase each one clears a hazard chip or 1¢ of Debt on the four stacks it reaches (its own and the three toward the middle: a flat 2×2), leaving a 1¢ chip in place of a hazard. They last 2 turns, +1 per 4 rolled.' }, bonus: { cond: 'match', k: 'spread', text: 'Places them on the neighbouring stacks too (Swipe).' } },
 };
 export const TRICK_IDS = Object.keys(TRICKS);
 
@@ -503,7 +503,7 @@ export const SHOP_CHIPS = {
   reducer: { name: 'Reducer chip', tier: 2, sold: false, from: 'trick:cushion', glyph: '◎', vars: { absorb: 1 }, list: 'Reducer Chip',
     text: (v) => `Every fee that lands on its stack is ${v.absorb}¢ smaller. Pierce goes straight through it.` },
   anchor: { name: 'Anchor chip', tier: 2, sold: false, from: 'trick:moor', glyph: '⚓', list: 'Anchor Chip',
-    text: () => 'Creatures, Scatter, the Tornado and the Black Hole cannot take chips from its stack.' },
+    text: () => 'Holds its stack: nothing in it moves as a knock-on (carried by a mover, pushed by a slide, swept by the Tornado, pulled by the Black Hole, reshuffled by a Correction). The Anchor itself never moves. A creature, Scatter or a trick can still pick a chip from its stack and move it.' },
   nest: { name: 'Nest Egg chip', tier: 2, sold: false, from: 'trick:stow', glyph: '◒', vars: { payout: 15 },
     text: (v) => `If it is still on the table when you win, it pays ${v.payout}¢ on top of your winnings.` },
   rebound: { name: 'Rebound chip', tier: 3, sold: false, from: 'trick:recoil', glyph: '◐', vars: { reflect: 2 },
@@ -518,7 +518,7 @@ export const SHOP_CHIPS = {
   clay: { name: 'Clay chip', tier: 2, glyph: '▤', kind: 'clay', place: 'top', vars: { hits: 2 }, list: 'Clay Chip',
     text: (v) => `Goes on top of a stack. Blocks ${v.hits} entire fees, one per hit, then breaks. Fire on its stack bakes it into a Brick chip that takes twice as many. No worth.` },
   harmony: { name: 'Harmony chip', tier: 3, sold: false, from: 'trick:attune', glyph: '☯', vars: { per: 1 }, list: 'Harmony Chip',
-    text: (v) => `In each Correction phase it clears ${v.per} hazard chip or ¢ of Debt from its stack or the stacks around it. A hazard chip it clears is replaced by a 1¢ chip if there is room.` },
+    text: (v) => `In each Correction phase it clears ${v.per} hazard chip or ¢ of Debt from the four stacks it reaches: its own and the three toward the middle of your position (a flat 2×2). A hazard chip it clears is replaced by a 1¢ chip if there is room.` },
   power: { name: 'Power chip', tier: 2, sold: false, from: 'trick:empower', glyph: '⚡︎', vars: { turns: 4, stack: 1 }, list: 'Power Chip',
     text: (v) => `Effect value ${v.stack}: every chip of another kind in its stack has its effect value raised by ${v.stack} (it does one more of whatever it does, and holds out against checks one better), up to your stack height in all. Power chips don't raise each other, and a chip's hits are not its effect value.` },
   control: { name: 'Control chip', tier: 2, sold: false, from: 'trick:throttle', glyph: '⊘', vars: { enfeeble: 1, turns: 4 }, list: 'Control Chip',
@@ -546,11 +546,11 @@ export const SHOP_CHIPS = {
   tesla: { name: 'Tesla chip', tier: 4, glyph: '⚡', list: 'Tesla Chip', tags: ['electronic'],
     text: () => 'Electronic. Lightning (Zap, Shocking chips, a Cloud\'s strike) that would hit your position is grabbed, once a turn, and sent back as 2 Shocking chips on random enemy stacks (one more per Battery under it).' },
   absorb: { name: 'Absorption chip', tier: 3, glyph: '◉', list: 'Absorbtion Chip', tags: ['electronic'],
-    text: () => 'Electronic. Absorbs up to 2 lightning instances a turn on its stack and the stacks around it (one more per Battery under it). An absorbed Shocking chip burns out.' },
+    text: () => 'Electronic. Absorbs up to 2 lightning instances a turn on the four stacks it reaches: its own and the three toward the middle of your position (a flat 2×2; one more per Battery under it). An absorbed Shocking chip burns out.' },
   sprinkler: { name: 'Sprinkler chip', tier: 2, glyph: '⛲', place: 'top', list: 'Sprinkler Chip', tags: ['electronic'],
     text: () => 'Electronic. Each turn it shoots water at the farthest space from it: an empty space becomes a Puddle, a stack gets wet (it cannot burn, but passes electricity on). One more space per Battery under it.' },
   uranium: { name: 'Uranium chip', tier: 3, glyph: '☢', list: 'Uranium Chip',
-    text: () => 'Radioactive. Each turn it mutates one chip on a stack next to it into a random chip. Hand it Off (a Correction) onto your opponent.' },
+    text: () => 'Radioactive. Each turn it mutates one chip on one of the three stacks next to it toward the middle of your position (its flat 2×2) into a random chip. Hand it Off (a Correction) onto your opponent.' },
   big: { name: 'Big chip', tier: 4, glyph: '⬤', kind: 'std', place: 'big', list: 'Big Chip',
     text: () => 'A value chip two spaces by two, worth 4 basic chips of the table (4¢, 8¢, 20¢ or 40¢). Big chips stack only on Big chips or an empty block; any chip can go on top. Too big to fall in a hole or be moved by Corrections.' },
   little: { name: 'Little chip', tier: 1, glyph: '·', kind: 'little', place: 'top', vars: { hits: 1 }, list: 'Little Chip',
@@ -575,9 +575,11 @@ export const SHOP_CHIPS = {
   fishchip: { name: 'Fish ’n Chip', tier: 2, glyph: '🐟', kind: 'food', place: 'top', list: 'Fish "n Chip', food: { per: 'conviction', turns: 1 },
     text: () => 'Food. Eat it: +1 Power per unused roll (Conviction) for every chip under it (n, up to 3) this turn.' },
   hamburger: { name: 'Hamburger Chip', tier: 2, glyph: '🍔', kind: 'food', place: 'top', list: 'Hamburger Chip', food: { mods: { proficiency: 2, ingenuity: -1 }, turns: 1 },
-    text: () => 'Food. Eat it plain: +2 Roll but −1 Bid this turn. On a Bun and topped with a Bun, eat the top Bun for the whole burger: +1 Draw, Roll and Bid for 2 turns.' },
+    text: () => 'Food. Eat it plain: +2 Roll but −1 Bid this turn. Between two Buns, touching, the three merge into one Burger chip: +1 Draw, Roll and Bid for 2 turns.' },
+  burger: { name: 'Burger Chip', tier: 2, sold: false, from: 'merge', glyph: '🍔', kind: 'food', place: 'top', food: { mods: { trickery: 1, proficiency: 1, ingenuity: 1 }, turns: 2 },
+    text: () => 'Food: a Hamburger and two Buns, merged where they touch. Eat it for the whole burger: +1 Draw, Roll and Bid for 2 turns.' },
   bun: { name: 'Bun Chip', tier: 1, glyph: '🍞', kind: 'food', place: 'top', list: 'Bun Chip', food: { mods: { conviction: 1 }, turns: 1 },
-    text: () => 'Food. Eat it: +1 Conviction this turn. On top of a Hamburger that sits on a Bun, it is the whole burger.' },
+    text: () => 'Food. Eat it: +1 Conviction this turn. A Hamburger between two Buns merges with them into one Burger chip.' },
   egg: { name: 'Egg Chip', tier: 2, sold: false, from: 'roost', glyph: '🥚', kind: 'egg', place: 'top', vars: { hits: 5, hatch: 5 }, list: 'Egg Chip', food: { mods: { proficiency: 2, trickery: -1 }, turns: 2 },
     text: () => 'A Dragon egg. Eat it raw: +2 Roll but −1 Draw for 2 turns. Leave it and it hatches a Dragon at your opponent after 5 hatch steps (one a turn, one more next to heat). It takes 5 whole fees before it breaks; broken, it never hatches.' },
   zap: { name: 'Zap chip', tier: 2, sold: false, from: 'trick:electrify', glyph: 'ϟ', vars: { s: 3 }, list: 'Zap Chip', tags: ['electric'],
@@ -622,6 +624,32 @@ export const HAZARD_KINDS = ['debt', 'burn', 'acid', 'shock', 'corrupt', 'poison
 export const INSTANCE_SHIELDS = ['flower', 'petal', 'clay', 'brick', 'wood', 'tree', 'hive', 'little', 'egg'];
 export const SEQS = { fib: [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377], prime: [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53] };
 // renamed shop chips, for saves made before the rename
+// Effect value (docs/EFFECT-VALUE.md EV-1): what a chip's effect counts, as [its base, what one more does]. Power in
+// its stack raises it (SR-3), one per Power chip (bout.js stackPower). A function base reads the chip's own vars.
+// A chip not listed has none: a worth chip (plain, gold, Big, Fib, Prime, Opportunity) or a strength chip (its hits:
+// Clay, Little, Petal, Flower), which Power leaves alone (EV-3, SR-7). SWITCH_CHIPS are on or off: no count to raise.
+const sv = (id, k, d) => () => SHOP_CHIPS[id]?.vars?.[k] ?? d;
+export const EFFECT_VALUE = {
+  power: [sv('power', 'stack', 1), 'lends 1 more to every other kind of chip in its stack'],
+  reducer: [sv('reducer', 'absorb', 1), 'every fee on its stack 1¢ smaller still'],
+  rebound: [sv('rebound', 'reflect', 2), 'sends 1¢ more Debt back'],
+  zap: [1, 'shocks one more stack'],
+  block: [1, 'absorbs 1¢ more of a fee'], counter: [1, 'absorbs 1¢ more of a fee'],
+  crown: [sv('crown', 'turns', 3), 'hardens its stack a turn longer'],
+  harmony: [sv('harmony', 'per', 1), 'clears one more hazard or ¢ of Debt'],
+  absorb: [2, 'absorbs one more lightning a turn'], tesla: [2, 'sends back one more Shocking chip'],
+  uranium: [1, 'mutates one more chip a turn'],
+  ward: [sv('ward', 'per', 1), 'cancels one more fee a turn'], control: [sv('control', 'enfeeble', 1), "takes 1 more off your opponent's roll effects"],
+  lucky: [1, 'one more try for an Opportunity chip'], boosted: [sv('boosted', 'die', 1), 'one more pip'], cheapened: [sv('cheapened', 'die', 1), 'one more pip'],
+  battery: [1, 'gives the chips above it one more instance'], repeater: [1, 'one more repeat'], forgetter: [1, 'forgets one more trick'], mimic: [1, 'one more repeat'],
+  sprinkler: [1, 'waters one more space'], hive: [1, 'one more bee a send'], egg: [1, 'one more hatch step a turn'],
+  nest: [sv('nest', 'payout', 15), 'pays its payout once more'], food: [1, 'its bonus once more'],
+};
+export const SWITCH_CHIPS = ['anchor', 'shadow', 'spy', 'transpara', 'burn', 'frost', 'shock', 'acid', 'corrupt', 'poison', 'boom'];
+// which entry a chip reads: a made chip its own (what it was made with), a shop chip its id, else its kind
+export const effectKey = (ch) => (ch.kind === 'made' ? 'made' : ch.shop || (ch.resist && SHOP_CHIPS[ch.resist] ? ch.resist : null) || ch.kind);
+export function effectValue(ch) { const k = effectKey(ch); if (k === 'made') return { n: ch.power || 0, plus: 'does one more of what it does' };
+  const e = EFFECT_VALUE[k]; if (!e) return SWITCH_CHIPS.includes(k) ? { sw: true } : null; return { n: typeof e[0] === 'function' ? e[0]() : e[0], plus: e[1] }; }
 export const SHOP_RENAMES = { bumper: 'reducer', mirror: 'rebound', fog: 'transpara', frozen: 'frost' };
 
 // Creatures are chips over the table. `hits`: how many fee instances (whole fees, whatever their size) bring it

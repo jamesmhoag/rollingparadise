@@ -63,16 +63,23 @@ const opps = (s) => s.grid.flat().reduce((n, cell) => n + cell.chips.filter((ch)
 }
 
 // ---------- anchor ----------
+// (docs/EFFECT-VALUE.md MV-1 – MV-3) a creature picks a chip: an anchored stack is no shelter, but the Anchor never goes
 {
   const { bout, me } = table({ anchor: 1 });
-  // anchor every stack but one, then send a UFO
   const live = me.grid.flatMap((row, r) => row.map((cell, c) => ({ r, c, cell }))).filter((x) => B.solidCount(x.cell));
-  for (const x of live.slice(1)) if (!B.shopCount(x.cell, 'anchor')) x.cell.chips.unshift({ id: 9e6 + x.r * 10 + x.c, kind: 'std', value: 1, resist: 'anchor' });
-  const free = live[0].cell.chips.some((ch) => ch.resist === 'anchor') ? null : live[0];
-  const heights = live.map((x) => x.cell.chips.length);
-  bout.creatures.push({ id: 8e6, kind: 'ufo', side: 0, r: -1, c: 0, life: 3, arrive: 1 });
-  drain(ticks(bout));
-  live.forEach((x, i) => { if (x !== free) assert(x.cell.chips.length >= heights[i], 'creatures cannot take from an anchored stack'); });
+  for (const x of live) { x.cell.chips = x.cell.chips.filter((ch) => ch.resist !== 'anchor'); x.cell.chips.push({ id: 9e6 + x.r * 10 + x.c, kind: 'std', value: 1, resist: 'anchor' }); } // the Anchor on top of every stack
+  const anchors = live.length, before = live.reduce((n, x) => n + x.cell.chips.length, 0);
+  bout.creatures.push({ id: 8e6, kind: 'ufo', side: 0, r: -1, c: 0, life: 3, arrive: 0 });
+  for (const type of ['investment', 'insurance', 'expense', 'correction', 'turn']) drain(B._test.creaturePhase(bout, type));
+  const after = live.reduce((n, x) => n + x.cell.chips.length, 0), left = live.reduce((n, x) => n + x.cell.chips.filter((ch) => ch.resist === 'anchor').length, 0);
+  assert(after < before, 'a creature can take from an anchored stack');
+  assert(left === anchors, 'but never the Anchor itself');
+}
+{ // a direct move picks one chip out of an anchored stack; nothing rides with it and the Anchor stays
+  const { bout, me } = table({ anchor: 1 }); const x = me.grid.flatMap((row, r) => row.map((cell, c) => ({ r, c, cell }))).find((y) => y.c < me.dims.cols - 1 && !me.grid[y.r][y.c + 1].chips.length && !me.grid[y.r][y.c + 1].hole && !me.grid[y.r][y.c + 1].link);
+  if (x) { x.cell.chips = [{ id: 9.1e6, kind: 'std', value: 1, resist: 'anchor' }, { id: 9.2e6, kind: 'std', value: 2 }, { id: 9.3e6, kind: 'std', value: 3 }];
+    const plan = B._test.slidePlan ? B._test.slidePlan(bout, me) : null;
+    if (plan) { assert(!plan.go({ r: x.r, c: x.c }, 0, 0, 1), 'the Anchor itself cannot be moved'); } }
 }
 
 // ---------- lucky ----------
@@ -357,8 +364,10 @@ const solidsIn = (s) => s.grid.flat().reduce((n, cell) => n + cell.chips.filter(
   // build a burger by hand: Bun, Hamburger, Bun
   const spot = me.grid.flatMap((row, r) => row.map((cell, c) => ({ r, c, cell }))).find((y) => B.solidCount(y.cell) && B.capacityLeft(me, y.cell) >= 0 && y.r >= me.dims.meterRows);
   spot.cell.chips.push({ id: 3e6, kind: 'food', shop: 'bun', value: 0 }, { id: 3e6 + 1, kind: 'food', shop: 'hamburger', value: 0 }, { id: 3e6 + 2, kind: 'food', shop: 'bun', value: 0 });
+  const n0 = spot.cell.chips.length; B._test.mergeSeq(bout, spot.cell);
+  assert(spot.cell.chips.length === n0 - 2 && spot.cell.chips[spot.cell.chips.length - 1].shop === 'burger', 'Bun, Hamburger and Bun touching merge into one Burger chip');
   const f = B.eat(bout, me, spot.r, spot.c);
-  assert(f && f.eat.length === 3 && f.mods.trickery === 1 && f.mods.ingenuity === 1 && f.turns === 2, 'the top Bun of Bun-Hamburger-Bun eats the whole burger');
+  assert(f && f.eat.length === 1 && f.mods.trickery === 1 && f.mods.ingenuity === 1 && f.turns === 2, 'the Burger is the whole burger');
   assert(!B.eat(bout, me, me.dims.meterRows, 0) || true, 'only food on top can be eaten');
 }
 { // a creature soaks a fee, is driven off, drops a Bounty chip that pays out

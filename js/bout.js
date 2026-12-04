@@ -136,11 +136,30 @@ function mergeSeq(b, cell) {
     dn.value = seq.find((v) => v > top) ?? top * 2; dn.n = (dn.n || 1) + (up.n || 1);
     cell.chips.splice(i, 1); b.fx[up.id] = 'void'; b.fx[dn.id] = 'mutate'; merged++;
   }
+  // chips that complete each other merge into one where they touch (SR-6): a Hamburger between two Buns is one Burger
+  for (let i = cell.chips.length - 1; i > 1; i--) {
+    const [lo, mid, hi] = [cell.chips[i - 2], cell.chips[i - 1], cell.chips[i]];
+    if (lo.shop !== 'bun' || mid.shop !== 'hamburger' || hi.shop !== 'bun') continue;
+    const burger = { id: b.nextId++, kind: 'food', shop: 'burger', resist: 'burger', value: 0 };
+    cell.chips.splice(i - 2, 3, burger); for (const x of [lo, mid, hi]) b.fx[x.id] = 'void'; b.fx[burger.id] = 'spawn'; merged++; i -= 2;
+  }
   return merged;
 }
 // shop chips: `resist` holds the SHOP_CHIPS id
 export const shopCount = (cell, id) => cell.chips.filter((ch) => ch.resist === id).length;
 const anchored = (cell) => shopCount(cell, 'anchor') > 0;
+// The Anchor (docs/EFFECT-VALUE.md MV-1 – MV-3): the Anchor chip itself never moves; a chip in its stack is never moved as
+// a knock-on (carried by a mover under it, pushed by a slide, swept or pulled with its stack, reshuffled by a
+// Correction), but anything that picks a chip and moves it (a trick, a chip's own effect, a creature, Scatter) still can
+const isAnchorChip = (ch) => ch?.resist === 'anchor';
+// A ring chip's reach (SZ-4): a flat 2×2 laid inward from its space, away from its closest edges (toward the middle of
+// the position): its own stack and the three toward the middle. Harmony, Absorption and Uranium work on these four.
+export function inward(s, r, c) {
+  const mr = (s.rows - 1) / 2, mc = (s.dims.cols - 1) / 2, dr = r < mr ? 1 : r > mr ? -1 : r + 1 < s.rows ? 1 : -1, dc = c < mc ? 1 : c > mc ? -1 : c + 1 < s.dims.cols ? 1 : -1;
+  return [[0, 0], [dr, 0], [0, dc], [dr, dc]].map(([a, d]) => ({ r: r + a, c: c + d })).filter((x) => x.r >= 0 && x.r < s.rows && x.c >= 0 && x.c < s.dims.cols).map((x) => ({ ...x, cell: s.grid[x.r][x.c] }));
+}
+// the top chip of a stack something may pick and take: the top solid chip that is not the Anchor (-1: none)
+const topTakeable = (cell) => { for (let i = cell.chips.length - 1; i >= 0; i--) { const ch = cell.chips[i]; if (isHazard(ch)) continue; if (!isAnchorChip(ch)) return i; } return -1; };
 const allCells = (s) => { const out = []; for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.dims.cols; c++) out.push({ r, c, cell: s.grid[r][c] }); return out; };
 // solid chips go under the hazards, and under any Little chips unless they are Little themselves
 const pushChip = (cell, ch) => { if (isHazard(ch)) cell.chips.push(ch); else { const i = cell.chips.findIndex((x) => isHazard(x) || (!tiny(ch) && tiny(x) && madeOf(x)?.must !== 'bottom')); /* a chip that must lie at the bottom stays there */ if (i < 0) cell.chips.push(ch); else cell.chips.splice(i, 0, ch); } };
@@ -189,9 +208,11 @@ export function fits(s, cell, ch) {
   return solidCount(cell) + hh <= s.dims.stackMax - (cell.cut || 0) + 1e-9;
 }
 // electricity: Batteries under a chip in its stack give it one more instance each
-const charge = (cell, ch) => { const i = cell.chips.indexOf(ch); return cell.chips.slice(0, Math.max(0, i)).filter((x) => x.shop === 'battery').length; };
+// one more instance per Battery under it, and (given whose position it is in) one more per Power its stack lends it:
+// the chip's effect value above its base (EV-1, SR-3)
+const charge = (cell, ch, s = null) => { const i = cell.chips.indexOf(ch), pw = s ? stackPower(s, cell, ch) : 0; return cell.chips.slice(0, Math.max(0, i)).filter((x) => x.shop === 'battery').length * (1 + pw) + pw; }; // (a Battery gives one more per Power too)
 // shop chips that are the top solid chip of a stack (Repeater, Mimic, Forgetter, Spy): n is how many chips are under it
-function tops(s, id) { const out = []; for (const x of allCells(s)) { const i = topSolid(x.cell); if (i >= 0 && x.cell.chips[i].shop === id) out.push({ ...x, ch: x.cell.chips[i], n: x.cell.chips.slice(0, i).filter((y) => !isHazard(y)).length, charge: charge(x.cell, x.cell.chips[i]) }); } return out; }
+function tops(s, id) { const out = []; for (const x of allCells(s)) { const i = topSolid(x.cell); if (i >= 0 && x.cell.chips[i].shop === id) out.push({ ...x, ch: x.cell.chips[i], n: x.cell.chips.slice(0, i).filter((y) => !isHazard(y)).length, charge: charge(x.cell, x.cell.chips[i], s) }); } return out; }
 export const spying = (s) => tops(s, 'spy').length;
 export const sunny = (s) => (s.sky || []).some((o) => o.kind === 'sun');
 // a Ghost haunts a row: no trick aims at it
@@ -693,8 +714,8 @@ export function stackPower(s, cell, ch) {
   return Math.min(n * (shopVars('power').stack ?? 1), s.dims?.stackMax ?? BASE_DIMS.stackMax);
 }
 // chips with an effect value Power raises (where stackPower is read): made chips, Resist chips, and these effect chips
-export const LIFTED = ['reducer', 'rebound', 'ward', 'zap', 'control', 'lucky', 'harmony', 'crown', 'boosted', 'cheapened'];
-export const liftable = (ch) => ch.kind === 'made' || ch.kind === 'resist' || LIFTED.includes(ch.resist);
+export const LIFTED = ['reducer', 'rebound', 'ward', 'zap', 'control', 'lucky', 'harmony', 'crown', 'boosted', 'cheapened', 'battery', 'repeater', 'forgetter', 'tesla', 'absorb', 'sprinkler', 'uranium', 'hive', 'egg', 'nest', 'block', 'counter', 'food', 'mimic'];
+export const liftable = (ch) => ch.kind === 'made' || ch.kind === 'resist' || LIFTED.includes(ch.resist) || LIFTED.includes(ch.kind);
 // a made chip's effect value: what it was made with, plus the Power in its stack
 export const effectOf = (s, at) => (at.ch.power || 0) + stackPower(s, at.cell, at.ch);
 // Power chips on the position
@@ -882,6 +903,7 @@ export function foodOf(s, r, c) { // what eating the top chip here would give: {
     return { mods: { trickery: 1, proficiency: 1, ingenuity: 1 }, turns: 2, eat: [ch, below[below.length - 1], below[below.length - 2]], label: 'the whole burger' };
   let mods = { ...(F.mods || {}) }, label = X.name || 'it';
   if (F.per) mods = { [F.per]: Math.min(3, below.length) };
+  const pw = stackPower(s, cell, ch); if (pw) mods = Object.fromEntries(Object.entries(mods).map(([k, v]) => [k, v * (1 + pw)])); // its bonus, once more per Power
   if (F.dip) { const dip = allCells(s).map((x) => x.cell.chips.find((d) => d.kind === 'dip' && d.dips > 0)).find(Boolean);
     if (dip) { mods = Object.fromEntries(Object.entries(mods).map(([k, v]) => [k, v * 2])); label += tx('feed.dipped'); return { mods, turns: F.turns || 1, eat: [ch], label, dip }; } }
   return { mods, turns: F.turns || 1, eat: [ch], label };
@@ -1346,14 +1368,14 @@ const clearStrays = (b, s) => { for (const { cell } of allCells(s)) for (const c
 // around the stack soak it; a Tesla grabs one strike a turn and sends it back several times; a wet stack passes
 // one more instance to a stack next to it. Returns what happened.
 function absorbs(b, s, r, c) {
-  for (const x of [{ r, c, cell: s.grid[r][c] }, ...around(s, r, c)]) for (const ch of x.cell.chips.filter((y) => y.shop === 'absorb')) {
-    const cap = 2 + charge(x.cell, ch); if ((s.absorbUsed[ch.id] || 0) < cap) { s.absorbUsed[ch.id] = (s.absorbUsed[ch.id] || 0) + 1; return true; } }
+  for (const x of allCells(s).filter((y) => y.cell.chips.some((z) => z.shop === 'absorb') && inward(s, y.r, y.c).some((z) => z.r === r && z.c === c))) for (const ch of x.cell.chips.filter((y) => y.shop === 'absorb')) {
+    const cap = 2 + charge(x.cell, ch, s); if ((s.absorbUsed[ch.id] || 0) < cap) { s.absorbUsed[ch.id] = (s.absorbUsed[ch.id] || 0) + 1; return true; } }
   return false;
 }
 function strike(b, s, x, o = {}) {
   if (absorbs(b, s, x.r, x.c)) return 'absorbed';
   if (!o.bounce) { const t = allCells(s).flatMap((y) => y.cell.chips.filter((ch) => ch.shop === 'tesla').map((ch) => ({ ...y, ch })))[0];
-    if (t && s.teslaTurn !== b.turn) { s.teslaTurn = b.turn; const foe = b.sides[1 - s.idx], n = 2 + charge(t.cell, t.ch);
+    if (t && s.teslaTurn !== b.turn) { s.teslaTurn = b.turn; const foe = b.sides[1 - s.idx], n = 2 + charge(t.cell, t.ch, s);
       for (const y of b.rng.shuffle(allCells(foe).filter((z) => solidCount(z.cell))).slice(0, n)) strike(b, foe, y, { bounce: true });
       return 'grabbed'; } }
   const cell = x.cell; if (!solidCount(cell) || hasResist(cell, 'shock') || iced(cell) || cell.chips.some((ch) => ch.kind === 'shock')) return 'resisted';
@@ -1465,7 +1487,7 @@ function* settleSide(b, s) {
         const i = nextPay(cell, due.pierce); if (i < 0) break;
         const ch = cell.chips[i];
         if (isInstance(ch)) { blocked += left; left = 0; ch.hits = (ch.hits || 1) - 1; if (ch.hits <= 0) { cell.chips.splice(i, 1); b.fx[ch.id] = 'void'; } shieldNames.push(ch.kind); break; }
-        if (isShield(ch)) { cell.chips.splice(i, 1); b.fx[ch.id] = 'void'; left--; blocked++; if (ch.kind === 'counter') counters++; continue; }
+        if (isShield(ch)) { const take = Math.min(left, 1 + stackPower(s, cell, ch)); cell.chips.splice(i, 1); b.fx[ch.id] = 'void'; left -= take; blocked += take; if (ch.kind === 'counter') counters++; continue; } // 1¢, one more per Power
         if (isFx(ch)) { cell.chips.splice(i, 1); b.fx[ch.id] = 'void'; knocked++; continue; } // an effect chip is knocked off; it pays nothing
         if (hardOf(cell) > 0 && !due.pierce) { cell.chips.splice(i, 1); paidChips.push(ch); left = 0; hardStop = true; break; } // a Hardened stack: one chip, and the fee is spent
         if (left >= ch.value) { cell.chips.splice(i, 1); left -= ch.value; paidChips.push(ch); } else break;
@@ -1903,8 +1925,8 @@ const FX = {
         if (bonus === 'unharden') for (const { cell } of allCells(o)) unHard(b, cell);
         yield step(b, tx('feed.swept-off-s-bet', { tag, n, name: o.name }), [], 'play'); return; },
   scatter: function* ({ b, s, o, t, cells, total, bonus, e, origin, tag, by, make }) { const picked = [];
-        for (let r = 0; r < o.rows && picked.length < total; r++) for (let c = 0; c < o.dims.cols && picked.length < total; c++) { const cell = o.grid[r][c]; if (anchored(cell)) continue;
-          while (picked.length < total && topSolid(cell) >= 0) picked.push(cell.chips.splice(topSolid(cell), 1)[0]);
+        for (let r = 0; r < o.rows && picked.length < total; r++) for (let c = 0; c < o.dims.cols && picked.length < total; c++) { const cell = o.grid[r][c]; // Scatter picks chips: the Anchor stays, its stack does not shelter (MV-3)
+          while (picked.length < total && topTakeable(cell) >= 0) picked.push(cell.chips.splice(topTakeable(cell), 1)[0]);
           if (!solidCount(cell)) for (const ch of cell.chips.splice(0)) b.fx[ch.id] = 'void'; }
         let lost = 0;
         for (const ch of picked) { const free = allCells(o).filter((x) => capacityLeft(o, x.cell) > 0 && b.rng.chance(0.6));
@@ -1981,7 +2003,7 @@ function* growth(b, s) {
   // eggs hatch: a step a turn, one more on a Roost, one more by heat. A hatched Dragon flies at the egg's foe.
   const hot = sunny(s) || s.calamities.some((k) => k === 'inferno' || k === 'volcano');
   for (const { r, c, cell } of cellsNow) for (const egg of cell.chips.filter((ch) => ch.kind === 'egg')) {
-    egg.prog = (egg.prog || 0) + 1 + (cell.roost ? 1 : 0) + (hot || cell.chips.some((ch) => ch.kind === 'burn' || ch.kind === 'lava') ? 1 : 0);
+    egg.prog = (egg.prog || 0) + 1 + stackPower(s, cell, { resist: 'egg' }) + (cell.roost ? 1 : 0) + (hot || cell.chips.some((ch) => ch.kind === 'burn' || ch.kind === 'lava') ? 1 : 0);
     if (egg.prog < (shopVars('egg').hatch || 5)) continue;
     cell.chips.splice(cell.chips.indexOf(egg), 1); b.fx[egg.id] = 'void'; if (!cell.roost) emptyOut(b, cell);
     const foe = b.sides[egg.foe ?? s.idx]; b.creatures.push(newCreature(b, 'dragon', foe.idx, b.turn + 1));
@@ -1992,18 +2014,18 @@ function* growth(b, s) {
     const ch = cell.chips.splice(v, 1)[0]; b.fx[ch.id] = 'abduct'; if (isPayable(ch)) s.destroyed += ch.value;
     yield step(b, tx('feed.a-magic-hat-in', { name: s.name, v: isPayable(ch) ? ch.value + '¢ ' : '' }), [ref(s, r, c)], 'hazard'); }
   // Uranium mutates a chip next to it
-  for (const { r, c, cell } of cellsNow) for (let k = 0; k < cell.chips.filter((ch) => ch.shop === 'uranium').length; k++) {
-    const near = around(s, r, c).filter((x) => solidCount(x.cell) && !iced(x.cell)); if (!near.length) continue;
+  for (const { r, c, cell } of cellsNow) for (let k = 0; k < cell.chips.filter((ch) => ch.shop === 'uranium').length * (1 + stackPower(s, cell, { resist: 'uranium' })); k++) { // a mutation each, one more per Power
+    const near = inward(s, r, c).filter((x) => (x.r !== r || x.c !== c) && solidCount(x.cell) && !iced(x.cell)); if (!near.length) continue; // the other stacks of its flat 2×2 (SZ-4)
     const x = b.rng.pick(near), idx = b.rng.pick(x.cell.chips.map((ch, i) => i).filter((i) => !isHazard(x.cell.chips[i]))); transform(b, x.cell, idx); emptyOut(b, x.cell); b.fx[x.cell.chips[idx]?.id] = 'mutate';
     yield step(b, tx('feed.uranium-in-s-position', { name: s.name }), [ref(s, x.r, x.c), ref(s, r, c)], 'hazard'); }
   // Sprinklers shoot water at the farthest space
   for (const { r, c, cell } of cellsNow) for (const sp of cell.chips.filter((ch) => ch.shop === 'sprinkler')) {
     const d = (x) => Math.max(Math.abs(x.r - r), Math.abs(x.c - c)), far = allCells(s).filter((x) => !x.cell.link), top = Math.max(...far.map(d));
-    const hit = b.rng.shuffle(far.filter((x) => d(x) >= top - 1)).slice(0, 1 + charge(cell, sp)); for (const x of hit) water(b, s, x);
+    const hit = b.rng.shuffle(far.filter((x) => d(x) >= top - 1)).slice(0, 1 + charge(cell, sp, s)); for (const x of hit) water(b, s, x);
     if (hit.length) yield step(b, tx('feed.s-sprinkler-waters-far', { name: s.name, hitN: hit.length }), hit.map((x) => ref(s, x.r, x.c)), 'bonus'); }
   // Hives send out Bumble Bees; bees sting creatures over your table and pollinate your Flowers into Honey
   const HV = shopVars('hive');
-  if (b.turn % (HV.every || 2) === 0) for (const { r, c, cell } of cellsNow) { const n = cell.chips.filter((ch) => ch.kind === 'hive').length;
+  if (b.turn % (HV.every || 2) === 0) for (const { r, c, cell } of cellsNow) { const n = cell.chips.filter((ch) => ch.kind === 'hive').length * (1 + stackPower(s, cell, { resist: 'hive' })); // a bee each, one more per Power
     for (let k = 0; k < n && s.bees.length < (HV.max || 6); k++) s.bees.push({ id: b.nextId++, r, c, life: 3 }); }
   for (const bee of s.bees) {
     const cr = (b.creatures || []).find((x) => x.side === s.idx && !x.gone && x.r >= 0 && x.arrive <= b.turn && CREATURES[x.kind].hits), notes = [];
@@ -2375,10 +2397,10 @@ function* creatureAct(b, s, cr) {
       else { const step1 = empty.filter((x) => d(x, cr) === 1).sort((x, y) => (goal ? d(x, goal) - d(y, goal) : b.rng.next() - 0.5))[0];
         if (step1) { cr.r = step1.r; cr.c = step1.c; } at = { r: cr.r, c: cr.c }; text = goal ? tx('feed.the-ghost-ship-sails') : tx('feed.the-ghost-ship-drifts'); }
     } else {
-      const live = allCells(s).filter((x) => solidCount(x.cell) && (cr.kind === 'dragon' || !anchored(x.cell)));
+      const live = allCells(s).filter((x) => solidCount(x.cell) && topTakeable(x.cell) >= 0); // a creature picks a chip: an anchored stack is no shelter, but the Anchor itself stays (MV-3)
       if (!live.length) { cr.gone = true; return; }
-      const stay = cr.kind === 'mothership' && cr.r >= 0 && solidCount(s.grid[cr.r][cr.c]) && !anchored(s.grid[cr.r][cr.c]) ? { r: cr.r, c: cr.c, cell: s.grid[cr.r][cr.c] } : null;
-      at = stay || b.rng.pick(live); const i = topSolid(at.cell);
+      const stay = cr.kind === 'mothership' && cr.r >= 0 && solidCount(s.grid[cr.r][cr.c]) && topTakeable(s.grid[cr.r][cr.c]) >= 0 ? { r: cr.r, c: cr.c, cell: s.grid[cr.r][cr.c] } : null;
+      at = stay || b.rng.pick(live); const i = topTakeable(at.cell);
       if (cr.kind === 'ufo' || cr.kind === 'mothership') { const v = at.cell.chips.splice(i, 1)[0]; b.fx[v.id] = 'abduct'; if (isPayable(v)) s.destroyed += v.value; text = cr.kind === 'ufo' ? tx('feed.a-ufo-abducts-a') : tx('feed.the-mothership-beams-up'); if (cr.kind === 'mothership' && !solidCount(at.cell)) cr.life = 1; }
       else if (cr.kind === 'dragon') { if (!hasResist(at.cell, 'burn') && !at.cell.chips.some((ch) => ch.kind === 'burn')) at.cell.chips.push(mkHazard(b, 'burn')); text = tx('feed.a-dragon-breathes-fire'); }
       else if (cr.kind === 'unicorn') { for (let k = at.cell.chips.length - 1; k >= 0; k--) if (!isHazard(at.cell.chips[k])) transform(b, at.cell, k); text = tx('feed.a-unicorn-transforms-a'); }
@@ -2613,7 +2635,7 @@ const spanOf = (b, t, sp, cell, ch, M) => reachSpan(b, t, { r: sp.r, c: sp.c, ce
 //    pushes, nor makes a stack taller than its height.
 // Anchored stacks, Holes, big chips, Trees and the like hold their ground: they do not move and nothing moves through them.
 const isStack = (cell) => solidCount(cell) > 0;
-const carried = (ch) => !immuneTo(ch, 'moves') && !['anchored', 'flying'].includes(madeOf(ch)?.move) && footOf(ch) === 1 && !ch.mat;
+const carried = (ch) => !isAnchorChip(ch) && !immuneTo(ch, 'moves') && !['anchored', 'flying'].includes(madeOf(ch)?.move) && footOf(ch) === 1 && !ch.mat;
 const holdsGround = (cell) => fixedCell(cell) || cell.chips.some((ch) => !isHazard(ch) && !carried(ch) && !tiny(ch));
 const solidOf = (chips) => solidCount({ chips }); // the height a list of chips stands
 const shut = (cell) => cell.hole || cell.link || cell.black || cell.volcano > 0 || cell.roost; // a space nothing can come into
@@ -2655,7 +2677,10 @@ function slidePlan(b, s, o = {}) {
     put(q, onTop(under, L)); moved++; return true;
   }
   return {
-    go(from, i, dr, dc) { const chips = get(from), L = chips.slice(i); if (!solidOf(L)) return false; put(from, chips.slice(0, i)); return step(from, L, floor(from) + solidOf(chips.slice(0, i)), dr, dc); },
+    go(from, i, dr, dc) { const chips = get(from); let L = chips.slice(i), keep = chips.slice(0, i);
+      // in an anchored stack a direct move takes the chip picked and nothing rides with it; the Anchor stays (MV-1 – MV-3)
+      if (from.col == null && chips.some(isAnchorChip)) { if (isAnchorChip(chips[i])) return false; L = [chips[i]]; keep = [...chips.slice(0, i), ...chips.slice(i + 1)]; }
+      if (!solidOf(L)) return false; put(from, keep); return step(from, L, floor(from) + solidOf(chips.slice(0, i)), dr, dc); },
     // lay the plan on the table: the position's spaces, then the Pit's (a chip from the position goes in as a fee when
     // it has a value), then what went down the middle
     commit() {
@@ -2788,6 +2813,7 @@ export function forecastMove(b, s, e, at) {
 }
 // move a chip one space; false if it cannot go there
 function moveChip(b, s, from, ch, dr, dc) {
+  if (isAnchorChip(ch)) return false; // the Anchor itself never moves (MV-1)
   const r = from.r + dr, c = from.c + dc; if (r < 0 || r >= s.rows || c < 0 || c >= s.dims.cols) return false;
   const to = s.grid[r][c]; if (footOf(ch) > 1) return false; // a big chip holds its ground
   if (ch.kind === 'made' ? !fits(s, to, ch) : (to.hole || to.link || capacityLeft(s, to) <= 0)) return false;
@@ -2860,13 +2886,26 @@ function creatureStep(b, s, at, M) {
   if (score(goal) === -Infinity) return null;
   return [Math.sign(goal.r - at.r), Math.sign(goal.c - at.c)];
 }
+// A mover carries the chips lying on it (MV-5 – MV-9): as many as its effect value, from the one right on it up,
+// stopping at what cannot ride (a Hazard, the Anchor, a big chip). Movers of its own kind on it move with it as one and
+// do not count; nothing rides out of an anchored stack (MV-2). A mover carried this turn does not move again.
+function carryMove(b, s, from, ch, dr, dc) {
+  const cell = from.cell, i = cell.chips.indexOf(ch), riders = [];
+  if (i >= 0 && !anchored(cell)) { let left = Math.max(0, effectOf(s, { ...from, ch }));
+    for (let k = i + 1; k < cell.chips.length; k++) { const y = cell.chips[k]; if (isHazard(y) || !carried(y)) break;
+      const same = y.kind === 'made' && y.model === ch.model; if (!same) { if (left <= 0) break; left--; } riders.push(y); } }
+  if (!moveChip(b, s, from, ch, dr, dc)) return false;
+  const to = s.grid[from.r + dr][from.c + dc];
+  for (const y of riders) { if (capacityLeft(s, to) <= 0) break; const k = cell.chips.indexOf(y); if (k < 0) continue; cell.chips.splice(k, 1); if (y.kind === 'made') (placeMade(to, y, 'over') || to.chips.push(y)); else pushChip(to, y); y.rode = b.turn; }
+  emptyOut(b, cell); return true;
+}
 function moveByRule(b, s, at, M) {
-  if (immuneTo(at.ch, 'moves')) return false;
-  if (['nearest', 'tallest', 'richest', 'poorest', 'threat', 'effect', 'empty'].includes(M.move)) { const st = creatureStep(b, s, at, M); return st ? moveChip(b, s, at, at.ch, st[0], st[1]) || (st[0] && st[1] ? moveChip(b, s, at, at.ch, st[0], 0) || moveChip(b, s, at, at.ch, 0, st[1]) : false) : false; }
-  if (M.move === 'jumping') { const opts = b.rng.shuffle([[0, 1], [0, -1], [1, 0], [-1, 0]]); return opts.some(([dr, dc]) => moveChip(b, s, at, at.ch, dr, dc)); }
-  if (M.move === 'shifting') return moveChip(b, s, at, at.ch, 0, 1) || moveChip(b, s, at, at.ch, 0, -1);
-  if (M.move === 'advancing') return moveChip(b, s, at, at.ch, -1, 0);
-  if (M.move === 'retreating') return moveChip(b, s, at, at.ch, 1, 0);
+  if (immuneTo(at.ch, 'moves') || at.ch.rode === b.turn) return false;
+  if (['nearest', 'tallest', 'richest', 'poorest', 'threat', 'effect', 'empty'].includes(M.move)) { const st = creatureStep(b, s, at, M); return st ? carryMove(b, s, at, at.ch, st[0], st[1]) || (st[0] && st[1] ? carryMove(b, s, at, at.ch, st[0], 0) || carryMove(b, s, at, at.ch, 0, st[1]) : false) : false; }
+  if (M.move === 'jumping') { const opts = b.rng.shuffle([[0, 1], [0, -1], [1, 0], [-1, 0]]); return opts.some(([dr, dc]) => carryMove(b, s, at, at.ch, dr, dc)); }
+  if (M.move === 'shifting') return carryMove(b, s, at, at.ch, 0, 1) || carryMove(b, s, at, at.ch, 0, -1);
+  if (M.move === 'advancing') return carryMove(b, s, at, at.ch, -1, 0);
+  if (M.move === 'retreating') return carryMove(b, s, at, at.ch, 1, 0);
   if (M.move === 'spreading') { // a copy of itself on a neighbouring stack that does not have one
     const nb = allCells(s).filter((x) => Math.abs(x.r - at.r) + Math.abs(x.c - at.c) === 1 && solidCount(x.cell) && capacityLeft(s, x.cell) > 0 && !x.cell.chips.some((ch) => ch.model === at.ch.model));
     if (!nb.length) return false; const x = b.rng.pick(nb), cp = mkMade(b, at.ch.model); if (!placeMade(x.cell, cp, 'over')) return false; b.fx[cp.id] = 'spawn'; return true; }
@@ -2925,7 +2964,7 @@ function* chipPhase(b, s, type) {
   if (type === 'correction') { // Harmony clears hazards nearby, leaving a 1¢ chip in place of a hazard chip
     let cleared = 0; const calm = [];
     for (const { r, c, cell } of allCells(s)) for (let k = 0; k < shopCount(cell, 'harmony') * ((shopVars('harmony').per || 1) + stackPower(s, cell, { resist: 'harmony' })); k++) {
-      const near = [{ r, c, cell }, ...around(s, r, c)];
+      const near = inward(s, r, c); // its flat 2×2 (SZ-4)
       const hz = near.find((x) => x.cell.chips.some((ch) => (isHazard(ch) && ch.kind !== 'debt' && ch.kind !== 'hard') || ch.kind === 'dynamite'));
       if (hz) { const ch = hz.cell.chips.find((x) => (isHazard(x) && x.kind !== 'debt' && x.kind !== 'hard') || x.kind === 'dynamite'); hz.cell.chips.splice(hz.cell.chips.indexOf(ch), 1); b.fx[ch.id] = 'void';
         if (capacityLeft(s, hz.cell) > 0 && solidCount(hz.cell)) pushChip(hz.cell, mkChip(b, 'std', 1)); cleared++; calm.push(ref(s, hz.r, hz.c)); continue; }
@@ -2962,7 +3001,7 @@ function* sidePhase(b, s, type, cx, keep = () => true, firstPass = false) {
     for (const rp of tops(s, 'repeater').filter((x) => x.n === roll)) for (let k = 0; k <= rp.charge; k++) yield* play(b, s, e, { again: 'Repeater' });
   }
   if (firstPass) return; // Mimics and lingering made tricks play once, with the rest
-  for (const mm of tops(s, 'mimic')) { void mm; if (!done.length) break; const e = b.rng.pick(done); cx.uid = e.uid; yield* play(b, s, e, { again: 'Mimic' }); }
+  for (const mm of tops(s, 'mimic')) for (let k = 0; k <= mm.charge; k++) { if (!done.length) break; const e = b.rng.pick(done); cx.uid = e.uid; yield* play(b, s, e, { again: 'Mimic' }); } // one more per Battery or Power
   for (const ec of s.echoes.filter((x) => x.phase === type && x.from !== b.turn)) { // lingering made tricks play again with the same roll
     cx.uid = ec.e.uid; yield* play(b, s, ec.e, { again: 'Lingering' }); ec.left--; }
   s.echoes = s.echoes.filter((x) => x.left > 0);
@@ -3107,7 +3146,7 @@ export function summary(b, idx) {
     survivors: sum(std.filter((ch) => !ch.resist), (ch) => ch.value) + sum([...s.run.flatMap((e) => e.dice), ...s.tray], (d) => (d.chip ? d.chip.value : 0)), gold: sum(std.filter((ch) => ch.gold), (ch) => ch.value),
     resist: chips.filter((ch) => ch.shop && ch.resist && !isFx(ch)).reduce((m, ch) => { m[ch.shop] = (m[ch.shop] || 0) + (ch.n || 1); return m; }, {}), // chips made at the table stay there
     seq: sum(std.filter((ch) => ch.n > 1), (ch) => Math.max(0, ch.value - ch.n)),
-    nest: chips.filter((ch) => ch.resist === 'nest' && (ch.kind === 'std' || isFx(ch))).length * (shopVars('nest').payout || 0),
+    nest: sum(s.grid.flat(), (cell) => cell.chips.filter((ch) => ch.resist === 'nest' && (ch.kind === 'std' || isFx(ch))).length * (shopVars('nest').payout || 0) * (1 + stackPower(s, cell, { resist: 'nest' }))), // its payout, once more per Power
     opportunity: chips.filter((ch) => ch.kind === 'opp').length,
     made: sum(chips.filter((ch) => ch.kind === 'made' && ch.value > 0), (ch) => ch.value), // every chip with a value counts back to your worth
     bounties: chips.filter((ch) => ch.kind === 'bounty').map((ch) => ({ creature: ch.creature, value: ch.value })),
@@ -3118,4 +3157,4 @@ export function summary(b, idx) {
 }
 
 // internals the tests drive directly
-export const _test = { moveStacks, toPit, addToMeter, deployHeld, creaturePhase, blockedBy, madeWork, placeMade, engage, settleAll, feeShares, setDebt, ticks, play, sidePhase, growth, strike, water, freezeTop, newCreature, setHard, arrange, chipPhase, placeFx, addToMeter };
+export const _test = { mergeSeq, slidePlan, carryMove, moveStacks, toPit, addToMeter, deployHeld, creaturePhase, blockedBy, madeWork, placeMade, engage, settleAll, feeShares, setDebt, ticks, play, sidePhase, growth, strike, water, freezeTop, newCreature, setHard, arrange, chipPhase, placeFx, addToMeter };

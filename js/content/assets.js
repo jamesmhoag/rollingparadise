@@ -122,6 +122,7 @@ export const ICONS = {
   "chip:dip": { src: null },
   "chip:fishchip": { src: null },
   "chip:hamburger": { src: null },
+  "chip:burger": { src: null },
   "chip:bun": { src: null },
   "chip:egg": { src: null },
   "chip:zap": { src: null },

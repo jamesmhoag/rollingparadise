@@ -29,7 +29,7 @@ Library under **Chip list**, with each chip's traits (see **Traits**). Statuses 
 | 13 | Transpara-Chip | Transpara-Chip: made at the table by Veil (Insurance, Rascal). The opponent cannot aim at its stack. |
 | 14 | Power Chip | Power chip: made at the table by Empower (Investment). Effect value 1: each lends +1 effect value to every chip of another kind in its stack, up to the Roller's stack height (not to hits, not to other Power chips). It no longer adds to roll effects. |
 | 15 | Control Chip | Control chip: made at the table by Throttle (Investment, Rascal). In each Investment phase, −1 to your opponent's roll effects per chip, while it lasts. |
-| 16 | Anchor Chip | Anchor chip: made at the table by Moor (Insurance, Hustler). Creatures, Scatter, the Tornado and the Black Hole cannot take from its stack. |
+| 16 | Anchor Chip | Anchor chip: made at the table by Moor (Insurance, Hustler). Holds its stack against knock-on moves (pushes, movers, the Tornado, the Black Hole, Corrections); the Anchor itself never moves; creatures and Scatter can still pick chips from it. |
 | 17 | Hole Chip | Hole: the Hazard tilt, Acid and the Mole make them. A Hole does not move (the Magic Hat is the movable one); a Puddle fills one so Wood can float in it. |
 | 19 | Frozen f¢ Chip | Frozen chip: the Chill trick (Insurance). |
 | 20 | Sticky f¢ Chip | Sticky chip: the Gum Up trick (Correction) sticks it on an opponent's stack. The first timed buff or debuff there stops counting down; its value is the stack's height. |

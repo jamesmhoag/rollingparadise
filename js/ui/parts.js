@@ -116,7 +116,11 @@ const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 export const flavorP = (table, id) => { const f = D.flavorOf(table, id); return f ? `<p class="flavor">${esc(f)}</p>` : ''; };
 // where a chip's flavour lives: its shop chip, its kind, or nothing for a made chip (its maker writes its text)
 const chipFlavor = (ch) => (ch.kind === 'made' ? '' : ch.shop && D.flavorOf('SHOP_CHIPS', ch.shop) ? flavorP('SHOP_CHIPS', ch.shop) : ch.resist && D.flavorOf('SHOP_CHIPS', ch.resist) ? flavorP('SHOP_CHIPS', ch.resist) : flavorP('CHIPS', ch.kind));
-export const chipTip = (ch, o = {}) => `<b>${chipName(ch)}</b><p>${chipText(ch)}</p>${chipFlavor(ch)}${traitsHtml(traitsOf(ch, o))}`;
+// its effect value (EV-1): the count, what one more does, and how much the Power in its stack adds (o.lift)
+export function effectLine(ch, lift = 0) { const e = D.effectValue(ch);
+  if (!e) return `<p class="dim ev">${tx('parts.ev.none')}</p>`; if (e.sw) return `<p class="dim ev">${tx('parts.ev.switch')}</p>`;
+  return `<p class="ev">${tx(lift ? 'parts.ev.lifted' : 'parts.ev', { n: e.n + lift, base: e.n, lift, plus: e.plus })}</p>`; }
+export const chipTip = (ch, o = {}) => `<b>${chipName(ch)}</b><p>${chipText(ch)}</p>${effectLine(ch, o.lift || 0)}${chipFlavor(ch)}${traitsHtml(traitsOf(ch, o))}`;
 export { traitsOf, traitsHtml };
 
 // a die's faces as small numbers, with special faces marked

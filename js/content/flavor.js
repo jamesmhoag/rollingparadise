@@ -143,7 +143,7 @@ export const FLAVOR = {
     spy: 'It peeks at the other side of the table.', fib: 'One, one, two, three, five: it grows in spirals.', prime: 'It divides by nothing but itself.',
     chocolate: 'Gold foil, milk chocolate, a little pick-me-up.', steal: 'A sticky-fingered chip.', honey: 'Straight from the hive, still warm.',
     chipchip: 'A chip made of chips. Do not ask.', dip: 'Creamy and garlicky, best with a chip.', fishchip: 'Fried, wrapped in yesterday\'s racing form.',
-    hamburger: 'A patty with the works.', bun: 'Soft, toasted, holds it all together.', egg: 'Fresh from the roost.', zap: 'It crackles when you get close.',
+    hamburger: 'A patty with the works.', burger: 'The whole thing, stacked and pinned with a toothpick.', bun: 'Soft, toasted, holds it all together.', egg: 'Fresh from the roost.', zap: 'It crackles when you get close.',
     boosted: 'Every die you roll comes up a little better.', cheapened: 'Every die they roll comes up a little short.', upgrade: 'A tinkerer\'s chip: anything could happen.',
     crown: 'Retired royalty, kept for old times\' sake.',
   },

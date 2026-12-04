@@ -429,7 +429,7 @@ export const CHIP_LIST = [
 "source": "Spawned",
 "text": "Match Limited Chip that can not be moved so any chips placed on top of it can not be affected by movement effects",
 "status": "built",
-"note": "Anchor chip: made at the table by Moor (Insurance, Hustler). Creatures, Scatter, the Tornado and the Black Hole cannot take from its stack.",
+"note": "Anchor chip: made at the table by Moor (Insurance, Hustler). Holds its stack against knock-on moves (pushes, movers, the Tornado, the Black Hole, Corrections); the Anchor itself never moves; creatures and Scatter can still pick chips from it.",
 "show": {
 "kind": "std",
 "value": 1,

@@ -98,4 +98,19 @@ const clear = (s) => { for (const row of s.grid) for (const cell of row) { cell.
   const ch = chip('made', { model: 'x', power: 3 }), cell = { chips: [chip('std'), ch, power(), power()] };
   assert(B.effectOf(me, { ch, cell }) === 5, 'a made chip made with 3 works at 5 under two Power chips');
 }
+// every chip states its effect value (EV-1); worth and strength chips have none (EV-3); Power reaches the chips that
+// count something: a Nest Egg pays once more, a Block absorbs 1¢ more, Uranium mutates once more, a bee more a send
+{
+  for (const id of ['power', 'reducer', 'rebound', 'harmony', 'ward', 'control', 'lucky', 'crown', 'uranium', 'hive', 'nest', 'tesla', 'absorb', 'sprinkler', 'repeater', 'forgetter', 'mimic', 'battery'])
+    assert(D.effectValue({ kind: 'fx', shop: id, resist: id })?.n >= 1, `${id} states an effect value`);
+  assert(D.effectValue({ kind: 'std', value: 5 }) === null && D.effectValue({ kind: 'clay' }) === null, 'worth and strength chips have none');
+  assert(D.effectValue({ kind: 'fx', shop: 'anchor', resist: 'anchor' }).sw, 'the Anchor is a switch');
+  assert(D.effectValue({ kind: 'made', power: 4 }).n === 4, 'a made chip: what it was made with');
+  const { bout, me } = table(); const nest = chip('std', { shop: 'nest', resist: 'nest' });
+  clear(me); me.grid[0][0].chips = [chip('std'), nest]; const plain = B.summary(bout, 0).nest;
+  me.grid[0][0].chips.push(power()); const lifted = B.summary(bout, 0).nest;
+  assert(lifted === plain * 2 && plain > 0, `a Nest Egg pays once more under a Power chip (${plain} → ${lifted})`);
+  for (const k of ['block', 'counter', 'uranium', 'hive', 'egg', 'nest', 'food', 'tesla', 'absorb', 'sprinkler'])
+    assert(B.liftable({ kind: k === 'block' || k === 'counter' || k === 'food' || k === 'egg' ? k : 'fx', resist: k }), `${k} is lifted by Power`);
+}
 console.log('powerstack: ok');

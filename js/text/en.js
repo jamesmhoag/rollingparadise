@@ -2041,6 +2041,10 @@ export default {
   "library.everything-in-the-game": "Everything in the game, as it looks on the table. What you own is marked in green.",
   "library.everything-in-the-game-2": "Everything in the game, as it looks on the table. Hover any piece for its full text.",
   // ---------- parts (moved from the code by tools/extract-text.mjs) ----------
+  "parts.ev": "Effect value <b>{n}</b>. Each +1 {plus}.",
+  "parts.ev.lifted": "Effect value <b>{n}</b> ({base}, +{lift} from Power in its stack). Each +1 {plus}.",
+  "parts.ev.none": "No effect value: a worth or strength chip. Power leaves it alone.",
+  "parts.ev.switch": "A switch: it is on or off, with no count for Power to raise.",
   "parts.made-chip": "Made chip",
   "parts.debt-chip": "{value}¢ Debt chip",
   "parts.of-debt-on-nothing": "{value}¢ of Debt on nothing",
