@@ -531,9 +531,9 @@ export function broadcast(m) {
         const chor = { p: pi, t0, after, brk, line };
         // (the walk back on the main camera; a long wait cut with the callers on the sidelines and the side waiting)
         const wide = Math.min(back, 9), rest = back - wide; add('back', wide, { e, i, chor, ...before(e), hype: 0.25 });
-        if (rest > 0.5) { const sh = rest > 6 ? [0.4, 0.3, 0.3] : [1]; sh.forEach((f, n) => (n === 1 ? add('back', rest * f, { e, i, chor, ...before(e), hype: 0.25 }) : add('caller', rest * f, { cam: 'coach', team: n === 0 ? 1 - k : k, ...before(e), hype: 0.3 }))); }
+        if (rest > 3) { const sh = rest > 6 ? [0.4, 0.3, 0.3] : [1]; sh.forEach((f, n) => (n === 1 ? add('back', rest * f, { e, i, chor, ...before(e), hype: 0.25 }) : add('caller', rest * f, { cam: 'coach', team: n === 0 ? 1 - k : k, ...before(e), hype: 0.3 }))); }
         else if (rest > 0) beats.at(-1).dur += rest, t += rest;
-        if (hd) huddleShot(rest > 0.5 || rng.chance(0.55), {});
+        if (hd) huddleShot(rest > 3 || rng.chance(0.55), {});
         add('walkup', walk, { e, i, chor, ...before(e), hype: 0.3 });
         lineShot({});
         for (const x of [...since, ...beats.slice(beats.indexOf(since.at(-1)) + 1)]) Object.assign(x, ticking(e, t - x.t, x.dur)); // (the clocks through it all, to the snap)
