@@ -50,7 +50,7 @@ chips (what they were made with).
 | MV-1 | **The Anchor chip itself can't be moved**, by anything. | Built |
 | MV-2 | **The Anchor stops consequential moves**: carried by a mover, pushed by a slide, swept by the Tornado, pulled by the Black Hole, reshuffled by a Correction. | Built |
 | MV-3 | **The Anchor doesn't stop a direct move.** A creature or Scatter picks chips: an anchored stack no longer shelters, but the Anchor itself stays. A direct move out of an anchored stack takes only the chip picked. | Built |
-| MV-4 | **Heli is a mover too.** | Not built (Heli keeps its lift) |
+| MV-4 | **Heli is a mover too**: the lifted end of the family, the Anchor the still one. | Built: an Anchor in its stack keeps a Heli-Chipter's stack on the ground |
 | MV-5 | **A mover's effect value is how much it carries.** | Built (`carryMove`) |
 | MV-6 | **Same-kind movers, same direction, move together.** | Built (its own kind rides free, and does not move again that turn) |
 | MV-7 | **Same-kind movers, opposite directions, separate.** | Built as: a made chip's kind has one rule, so its own kind always rides together |

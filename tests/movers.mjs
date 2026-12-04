@@ -139,5 +139,11 @@ D.MADE_CHIPS.testmover = { name: 'Test mover', move: 'retreating', value: 0, act
   ok(!me.grid.flat().some((x) => x.chips.some((y) => y.id === 7.2e6 + 30)) && bout.pit[me.idx].length === pit0 + 1 && bout.stage.paid[me.idx] === paid0 + 1, 'with nowhere to go, what it carried falls in the Pit (a 1¢ chip, as a fee)');
   delete D.MADE_CHIPS.testmover;
 }
+{ // MV-4: the Heli lifts its stack, the Anchor holds it down
+  const cell = { chips: [{ id: 1, kind: 'std', value: 1 }, { id: 2, kind: 'std', value: 1, shop: 'heli', resist: 'heli' }] };
+  ok(B.lifted(cell), 'a Heli-Chipter lifts its stack');
+  cell.chips.unshift({ id: 3, kind: 'std', value: 1, shop: 'anchor', resist: 'anchor' });
+  ok(!B.lifted(cell), 'an anchored stack does not fly');
+}
 if (fails.length) { console.log('FAIL ' + fails.join('\nFAIL ')); process.exit(1); }
 console.log('ok, movers: depths, Drag, Avoid, Advance, pushing and falling, the sunk Pit, Debt in the Pit');

@@ -91,7 +91,9 @@ export const hardOf = (cell) => Math.max(0, ...cell.chips.filter((ch) => ch.kind
 function setHard(b, cell, n) { const h0 = cell.chips.find((ch) => ch.kind === 'hard'); if (h0) h0.life = Math.max(h0.life, n); else { const h1 = mkChip(b, 'hard', 0, { life: n }); cell.chips.push(h1); b.fx[h1.id] = 'spawn'; } }
 const unHard = (b, cell) => { for (const ch of cell.chips.filter((x) => x.kind === 'hard')) { cell.chips.splice(cell.chips.indexOf(ch), 1); b.fx[ch.id] = 'void'; } };
 // a Heli-Chipter lifts its stack: it is flying and plays from the bottom
-export const lifted = (cell) => cell.chips.some((ch) => ch.shop === 'heli');
+// a Heli-Chipter lifts its stack: the lifted end of the movers' family, the Anchor the still one. An anchored stack does
+// not fly (MV-2, MV-4)
+export const lifted = (cell) => cell.chips.some((ch) => ch.shop === 'heli') && !cell.chips.some((ch) => ch.resist === 'anchor');
 export const wet = (cell) => cell.chips.some((ch) => ch.wet > 0);
 // Sticky: the first timed modifier on the stack stops counting down
 const MODS = ['hard', 'feather', 'regen', 'burn', 'shock', 'corrupt', 'frost', 'lava', 'petal'];
