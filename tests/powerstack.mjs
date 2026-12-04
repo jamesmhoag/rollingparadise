@@ -72,6 +72,19 @@ const clear = (s) => { for (const row of s.grid) for (const cell of row) { cell.
   assert(plain === 10 - absorb && lifted === 10 - absorb - 2, `two Power chips make the Reducer cut 2 more (${plain} → ${lifted})`);
 }
 
+// a Reducer brings worth down as well as fees, in whoever's stack it is in, only while it is there
+{
+  const run = (withReducer) => {
+    const { bout, me, opp } = table(); clear(opp); opp.status.resist = 0; opp.status.evade = null; opp.status.reflect = 0;
+    const cell = opp.grid[0][0]; cell.chips = [...(withReducer ? [fx('reducer')] : []), chip('std', { value: 3 }), chip('std', { value: 3 }), chip('std', { value: 3 })];
+    B._test.engage(bout, me, opp, 0, 0, 7, {}); drain(B._test.settleAll(bout, 'expense'));
+    return { left: cell.chips.filter((ch) => ch.kind === 'std').length, debt: cell.chips.filter((ch) => ch.kind === 'debt').reduce((n, ch) => n + ch.value, 0), red: B.reductionIn(opp, cell) };
+  };
+  const plain = run(false), red = run(true);
+  assert(plain.left === 1 && plain.debt === 1, `without it, a 7¢ fee takes two 3¢ chips and leaves 1¢ of Debt (${plain.left}, ${plain.debt})`);
+  assert(red.left === 0 && red.debt === 0, `with it in the opponent's stack, the fee is 6¢ and each 3¢ chip counts 2¢: all three go (${red.left}, ${red.debt})`);
+}
+
 // a Resist chip deters fees one bigger per Power chip
 {
   const { bout, me, opp } = table(); clear(me); 

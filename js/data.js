@@ -501,7 +501,7 @@ export const SHOP_CHIPS = {
   boom: { name: 'Black chip', tier: 3, resist: 'boom', verb: 'defuses', glyph: '◆',
     text: 'A stack holding one defuses Boom chips before they go off. It still takes Debt from a blast next door.' },
   reducer: { name: 'Reducer chip', tier: 2, sold: false, from: 'trick:cushion', glyph: '◎', vars: { absorb: 1 }, list: 'Reducer Chip',
-    text: (v) => `Every fee that lands on its stack is ${v.absorb}¢ smaller. Pierce goes straight through it.` },
+    text: (v) => `Reduces by ${v.absorb} in its stack, whoever's it is: every fee that lands there is ${v.absorb}¢ smaller, and every chip there counts ${v.absorb}¢ less when Debt comes to take it (to 0 at least), while the Reducer stays. Pierce goes straight through it.` },
   anchor: { name: 'Anchor chip', tier: 2, sold: false, from: 'trick:moor', glyph: '⚓', list: 'Anchor Chip',
     text: () => 'Holds its stack: nothing in it moves as a knock-on (carried by a mover, pushed by a slide, swept by the Tornado, pulled by the Black Hole, reshuffled by a Correction). The Anchor itself never moves. A creature, Scatter or a trick can still pick a chip from its stack and move it.' },
   nest: { name: 'Nest Egg chip', tier: 2, sold: false, from: 'trick:stow', glyph: '◒', vars: { payout: 15 },
@@ -631,7 +631,7 @@ export const SEQS = { fib: [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377], p
 const sv = (id, k, d) => () => SHOP_CHIPS[id]?.vars?.[k] ?? d;
 export const EFFECT_VALUE = {
   power: [sv('power', 'stack', 1), 'lends 1 more to every other kind of chip in its stack'],
-  reducer: [sv('reducer', 'absorb', 1), 'every fee on its stack 1¢ smaller still'],
+  reducer: [sv('reducer', 'absorb', 1), 'fees and worth in its stack 1¢ smaller still'],
   rebound: [sv('rebound', 'reflect', 2), 'sends 1¢ more Debt back'],
   zap: [1, 'shocks one more stack'],
   block: [1, 'absorbs 1¢ more of a fee'], counter: [1, 'absorbs 1¢ more of a fee'],
