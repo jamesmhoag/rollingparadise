@@ -25,19 +25,19 @@ function table(seed = 3, cls = 'hustler') {
   B.advance(bout, true); // Roll passed with nothing thrown
   assert(B.powerChips(me).length === 0 && B.powerAhead(me) === want, 'unused rolls are held too, and counted as Power still to come');
   const e = { uid: 'x', trick: { id: 'charge', up: 0 }, dice: [{ id: 'd1', type: 'd6', value: 3, up: [] }], bid: [], bidValue: 1, state: 'play', lingerLeft: 0, lingerTotal: 0 };
-  assert(B.previewTotal(me, e) >= 3 + want, 'while you plan, a preview counts the Power still to come');
+  assert(B.previewTotal(me, e) === B.previewTotal({ ...me, held: [] }, e), 'a preview no longer counts Power: it does not add to roll effects');
   me.mods.boost = 0; drain(B._test.deployHeld(bout, me, 'investment'));
   const pc = B.powerChips(me);
-  assert(pc.length === want && pc.every((x) => x.r < me.dims.meterRows && x.ch.life === 1) && me.mods.boost === want, 'the House deploys them with the Investments: Power chips on the Bet, boosting the turn');
-  assert(!me.held.some((x) => x.phase === 'roll') && B.powerAhead(me) === 0, 'once deployed, they are no longer held');
+  assert(pc.length === want && pc.every((x) => x.r < me.dims.meterRows && x.ch.life === 1) && me.mods.boost === 0, 'the House deploys them with the Investments: Power chips on the Bet (they do not boost the rolls)');
+  assert(!me.held.some((x) => x.phase === 'roll') && B.powerAhead(me) === want, 'once deployed, they are no longer held (the badge counts them on the table)');
   assert(bout.rewards.some((w) => w.side === 0 && w.phase === 'roll' && /Power chip/.test(w.text)) || want === 0, 'the reward is reported for the feed');
-  drain(B._test.chipPhase(bout, me, 'investment')); assert(me.mods.boost === want, 'a Power chip adds once a turn');
+  drain(B._test.chipPhase(bout, me, 'investment')); assert(me.mods.boost === 0, 'a Power chip adds nothing to roll effects');
   const o0 = count(me, (ch) => ch.kind === 'opp'), nOpp = B.rewardOf(me, 'bid').n; B.advance(bout, true);
   assert(count(me, (ch) => ch.kind === 'opp') === o0, 'unused bids wait for the Insurance phase');
   drain(B._test.deployHeld(bout, me, 'insurance'));
   assert(count(me, (ch) => ch.kind === 'opp') - o0 === nOpp || me.overflow > 0, 'then become Opportunity chips on the Bet');
   bout.phase = 'resolve'; const b0 = me.mods.boost, n = B.addPower(bout, me, 2);
-  assert(me.mods.boost === b0 + n, 'Power added during play boosts the rest of the turn at once');
+  assert(me.mods.boost === b0 && n === 2, 'Power added during play lands on the table and boosts nothing');
 }
 // ---------- all draws used: nothing kept ----------
 {

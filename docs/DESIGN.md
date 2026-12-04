@@ -19,9 +19,11 @@ is not built yet. Tab names are in **bold**.
   their own phase at what Charisma, Cunning or Conviction is worth then: unused rolls as **Power chips** with the
   Investments, unused bids as **Opportunity chips** with the Insurances (chips at random Bet spaces with room, lost if
   it is full), unused draws as a **Steal** from the Stage with the Expenses. All added Power is Power chips on the Bet,
-  one per point (Stir, an Investment trait, a Boost or Press bonus too): the same Power chip Empower makes. Each adds
-  +1 to your roll effects for the turn (in the Investment phase, or at once if it arrives during play) and lasts that
-  turn; nothing spends it. Both sides' chips appear when the phase closes, so you see your opponent's build up. Each step pill says
+  one per point (Stir, an Investment trait, a Boost or Press bonus too): the same Power chip Empower makes. A Power
+  chip does nothing to the rolls: it raises the effect value of every chip of another kind in its stack by 1, up to
+  the Roller's stack height (hits are not effect value; Power chips don't raise each other), and lasts that turn.
+  Each source lays them its own way: Empower piles them on its target and spills onto the Bet stacks next to it,
+  Press's bonus puts one on each stack holding a chip with an effect value, unused rolls go to random Bet spaces. Both sides' chips appear when the phase closes, so you see your opponent's build up. Each step pill says
   in its hover what passing it gives; once passed it shows ✓ (all used) or what it kept.
 - A trick has a Roll effect and a Bonus; there are no Traits. It plays once **bid on**: its total is the value of the
   chips bid on it plus the dice put on it in the Bluff (any number, only on a trick bid on this turn, all one size:

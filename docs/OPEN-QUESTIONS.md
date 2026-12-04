@@ -227,7 +227,8 @@ Every number below is a variable in `js/data.js` (`CHIP_TIERS`, `SHOP_CHIPS[id].
   shows ✓ when everything was used or a badge with what it kept (`+2⚡`, `+1 opp`, `3¢ steal`). Was the CAT something
   else?
 - **Power chips** (corrected after review): added Power is ordinary Power chips, one per point, lasting the turn.
-  Empower's chips work the same way for longer. Nothing spends them.
+  Empower's chips work the same way for longer. Nothing spends them. (December 2026: they no longer add to roll
+  effects; each raises the effect value of the other chips in its stack, up to the stack height.)
 - **Steal chips** sit on the Bet and steal in the House phase (after the turn's fees reach the Stage). Should they
   steal at once when Bid is passed, or sit somewhere else (by the Stage)?
 - Reward chips go to **random** Bet spaces with room, for both sides. Should yours go where you choose?

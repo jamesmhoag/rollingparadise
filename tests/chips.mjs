@@ -168,10 +168,10 @@ const freeCell = (s) => s.grid.flatMap((row, r) => row.map((cell, c) => ({ r, c,
   drain(B._test.chipPhase(bout, me, 'correction')); // Harmony works in the Correction phase
   assert(!hz(cell), 'Harmony clears a hazard nearby');
 }
-{ // Power and Control chips
+{ // Control chips (Power chips no longer push roll effects: tests/powerstack.mjs)
   const { bout, me, opp } = table({ power: 2, control: 1 });
-  drain(B.resolve(bout));
-  assert(me.mods.boost >= 2 * D.shopVars('power').boost && opp.mods.enfeeble >= D.shopVars('control').enfeeble, 'Power and Control chips push roll effects each turn');
+  me.mods.boost = 0; drain(B.resolve(bout));
+  assert(me.mods.boost === 0 && opp.mods.enfeeble >= D.shopVars('control').enfeeble, 'Control chips push roll effects each turn; Power chips do not');
 }
 { // Ward cancels the largest fee
   const { bout, me, opp } = table({ ward: 1 });
@@ -454,7 +454,7 @@ const solidsIn = (s) => s.grid.flat().reduce((n, cell) => n + cell.chips.filter(
   for (const x of B.powerChips(me)) x.cell.chips.splice(x.cell.chips.indexOf(x.ch), 1); B.addPower(bout, me, 2);
   const e = { uid: 7, trick: { id: 'charge' }, dice: [{ value: 5, type: 'd6' }, { value: 2, type: 'd6' }], bid: [], bidValue: 2, state: 'bid' };
   const t = B.totalParts(me, e);
-  assert(t.diceSum === 7 && t.bid === 2 && t.power === 2 && t.total === 11, 'a total of 11 is shown as 5 + 2, +2 bid, +2 Power');
+  assert(t.diceSum === 7 && t.bid === 2 && t.power == null && t.total === 9, 'a total of 9 is shown as 5 + 2, +2 bid (Power chips add nothing to it)');
 }
 {
   const { bout, me, opp } = table({});
