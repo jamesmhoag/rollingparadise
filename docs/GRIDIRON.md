@@ -289,15 +289,16 @@ score and the time (`situ()` in js/sport/gridiron.js).
 ## As built: the numbers the report shows
 
 With the tuner's defaults, 300 games (`npm run report:gridiron 300`), every snap and return played by the matchups
-(Stage 23) and every call made by the situation (Stage 24): 50 points a game; a side runs about 61 plays for 372 yards
-(237 passing, 135 rushing), 13 first downs, converts 4.2 of 14 third downs, scores 2.9 touchdowns and 1.5 field goals
-(of 1.8 tried), punts 5.7 times, turns it over 1.2 times, is sacked 1.8 times and draws about 3 flags for 20 yards.
+(Stage 23) and every call made by the situation (Stage 24), with the checks, the hot reads, the help, the spikes and the last plays (GK-7 … GK-9, GM-22, GM-23): 42 points a game; a side runs about 58 plays for 316 yards
+(188 passing, 129 rushing), 15 first downs, converts 4.8 of 14 third downs, scores 2.4 touchdowns and 1.3 field goals
+(of 1.6 tried), punts 5.7 times, turns it over 1.3 times, is sacked 1.9 times and draws about 2.7 flags for 18 yards.
 Runs go for 4.8 yards a carry (the middle carry 3 or 4; about 37% gain 3 to 5, 10% 10 or more). By the situation: 1st and
 10 or less is a pass about a third of the time, 1st and 15 four times in five; 2nd and 7 or less a third, 2nd and 10 or
 more three in four; 3rd and 1 one in five, 3rd and 3 or more four in five; the last five minutes, a side 9 or more
 behind passes four times in five, one 9 or more ahead one time in four. 8% of games go to overtime; a margin of 7 or
-more in 59%, of 14 or more in 26%. A game takes about a tenth of a second to play out. Still to tune: first downs short
-of football's 20, and screens.
+more in 65%, of 14 or more in 30%. A game takes about a tenth of a second to play out. Still to tune: first downs short
+of football's 20 (the short passing game is too hard against man coverage and too easy against zone, so drives
+come in big plays more than in steady ones).
 
 The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 88%.
 
