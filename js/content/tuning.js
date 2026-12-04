@@ -816,6 +816,7 @@ export const TUNING = {
     toDefence: 0.55, // behind late, the defence stops the clock with a timeout
     toOffence: 0.45, // behind late, the offence saves the clock with one
     toBadCall: 0.15, // a timeout to get out of a call that will not work
+    betweenReal: 1, // GB-17 how much of the real time between plays the broadcast shows (1: all of it, as it passes)
     audible: 0.25, // GK-7 the passer checks out of a call that will not work against the defence (times his passing)
     hotRead: 0.25, // GM-23 the passer sees the blitz coming and throws hot (times his passing)
     greenDog: 0.5, // GM-22 seconds before a man-coverage defender whose man stays in to block reads it and rushes

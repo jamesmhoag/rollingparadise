@@ -5920,6 +5920,8 @@ export default {
   "help.tuner.gridiron.toOffence": "Behind late, the offence saves the clock with one.",
   "tuner.gridiron.toBadCall": "A timeout for a bad call",
   "help.tuner.gridiron.toBadCall": "A timeout to get out of a call that will not work.",
+  "tuner.gridiron.betweenReal": "Between plays shown",
+  "help.tuner.gridiron.betweenReal": "How much of the real time between plays the broadcast shows, the walk back, the huddle and the walk up to the line (1: all of it, as it passes; less: the rest cut).",
   "tuner.gridiron.audible": "Checks at the line",
   "help.tuner.gridiron.audible": "How often the passer changes a call that will not work against the defence he sees (times his passing).",
   "tuner.gridiron.hotRead": "Hot reads",
