@@ -21,7 +21,8 @@ import { reach, byHeight } from '../fit.js';
 import { tire } from '../variety.js';
 import { fanShot } from './highlights.js';
 import { shotNote } from '../intents.js';
-import { F as GF, sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
+import { runPoseM, cycleM } from '../runcycle.js';
+import { F as GF, sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, runAlong, fromRest, runTo, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, setLight, lightOf, HOUSE } from '../fieldcam.js';
 import { fitWords, wrapLine } from '../fitwords.js';
@@ -99,7 +100,9 @@ const HOPS = new Set(['fly', 'pop', 'liner', 'slice', undefined]); // (the kicks
 // (the umpire: a light shirt over black, to stand out against the backstop)
 const REF = { skin: H, sleeve: H, suit: H, thigh: K, legs: K, shoes: K };
 const DUG_UP = [];
-const WALK = flow(RUN_FRAMES, 10), TROT = flow(RUN_FRAMES, 13), BOUNCE = swing('stand', 'ready2', 3), CHEER = swing(P.clap, P.arms, 3), YES = swing(P.arms, P.yes, 3);
+// (WALK and TROT for a pose key that goes nowhere; anyone going somewhere walks or runs by the ground they cover:
+// onFoot(xOf, scale), runcycle.js through globall.js runAlong)
+const WALK = gait(30), TROT = gait(44), onFoot = (xOf, scale = 3.1, o = {}) => runAlong(xOf, { k: scale / 3.1, ...o }), BOUNCE = swing('stand', 'ready2', 3), CHEER = swing(P.clap, P.arms, 3), YES = swing(P.arms, P.yes, 3);
 DUG_UP.push(CHEER, YES, swing(P.clap, P.clap, 5), swing(P.arms, P.arms, 2), swing(P.yes, P.clap, 4)); // (a ball game's cheering: both arms up, a clap, a fist down by the hip; not a footballer's star jump and roar)
 
 // ---------- the match's people ----------
@@ -195,7 +198,7 @@ function rollView(scr, b, sec, sd, cast, o) {
   const cj = drawAt(scr, o.catcher || 'crouch', o.s ?? sec, o.cx ?? PLATE[0], 1, kit(sd, ft, idOf('C', 0, sd.c[ft])), sec, { scale: 1, y: PLATE[1] - 5, big: 1, view: 'front', as: 'flexFront' });
   if (o.held) smallBall(scr, Math.round((cj[4][0] + cj[6][0]) / 2), Math.min(cj[4][1], cj[6][1]) - 1, 2, 0);
   if (o.ball && o.ball[4] !== 'near') smallBall(scr, ...o.ball);
-  if (o.kicker) drawAt(scr, o.kicker, o.s ?? sec, o.kat ?? PLATE[0] + side * (o.kx ?? 17), o.kside || -side, kit(sd, kt, b.who), sec, { scale: 1.3, y: PLATE[1] + 4 + (o.ky || 0), big: 1, lift: o.klift || 0, vary: o.kvary, ...(o.kside ? { as: o.kas || 'run' } : { view: 'front', as: 'flexFront' }) });
+  if (o.kicker) drawAt(scr, o.kicker, o.s ?? sec, o.kat ?? PLATE[0] + side * (o.kx ?? 17), o.kside || -side, kit(sd, kt, b.who), sec, { scale: 1.3, y: PLATE[1] + 4 + (o.ky || 0), big: 1, lift: o.klift || 0, ground: o.kground, vary: o.kvary, ...(o.kside ? { as: o.kas || 'run' } : { view: 'front', as: 'flexFront' }) });
   if (o.extra) o.extra();
   if (o.roller !== null) drawAt(scr, o.roller || 'hold', o.s ?? sec, o.rat ?? HAND[0] - 12, 1, kit(sd, ft, o.rid ?? b.rl), sec, { scale: 2.4, y: 126, big: 2, lift: o.rlift || 0, view: 'back', as: 'flexBack', shadow: false });
   if (o.ball && o.ball[4] === 'near') smallBall(scr, ...o.ball);
@@ -212,13 +215,15 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   const roller = [[0, fresh ? 'ready' : sway], ...(fresh ? [[0.65, 'ready'], [0.8, P.mitt], [1, 'hold']] : []), [w - A, 'hold'], [w - A * 0.72, 'step1'], [w - A * 0.45, P.wind], [w - 0.12, P.wind], [w, RELEASE[e.del]], [w + 0.2, FINISH[e.del]], [w + 0.6, FINISH[e.del]], [w + 0.9, 'ready']];
   const adv = clamp((s - (w - A)) / A, 0, 1), rat = HAND[0] - 12 + letGo(e, side) * adv, hop = e.del === 2 && s > w && s < w + 0.4 ? Math.round(Math.sin(((s - w) / 0.4) * Math.PI) * 4) : 0;
   // the kicker, looking out at it: on their toes; two steps in, the plant, the swing, on through it and (in play) away for first
-  const met = s - tc, play = e.res === 'play', runs = play && met > 0.46;
+  const met = s - tc, play = e.res === 'play';
   const kseed = (b.who ?? 0) * 7 + Math.round((b.t ?? 0) * 10), pace = 0.88 + 0.24 * hash(kseed + 3), kk = e.play?.kind; // (AN-7: this kick's variant and pace)
-  const kicker = e.take ? [[0, BOUNCE], [tc - 0.3, 'ready2'], [tc, 'stand']] : runs ? RUN
-    : [[0, BOUNCE], [tc - 0.7, 'ready2'], [tc - 0.54, KICK.step], [tc - 0.38, 'step1'], [tc - 0.22, KICK.plant], [tc - 0.07, meetAt(rolled(e, 1, side)[3] / 1.3)], ...followOf(kk).map(([dt, p]) => [tc + dt * pace, p])];
+  // (in play: off out of the follow-through and away for first from a standing start, the legs on the ground covered)
+  const swingKeys = [[0, BOUNCE], [tc - 0.7, 'ready2'], [tc - 0.54, KICK.step], [tc - 0.38, 'step1'], [tc - 0.22, KICK.plant], [tc - 0.07, meetAt(rolled(e, 1, side)[3] / 1.3)], ...followOf(kk).map(([dt, p]) => [tc + dt * pace, p])];
+  const tGo = Math.max(tc + 0.46, swingKeys[swingKeys.length - 1][0] + 0.06), katOf = (t) => PLATE[0] + side * 12 - fromRest(t - tGo, 80, 0.45);
+  const kicker = e.take ? [[0, BOUNCE], [tc - 0.3, 'ready2'], [tc, 'stand']] : play ? [...swingKeys, [tGo, onFoot(katOf, 1.3, { n: b.who ?? 0 })]] : swingKeys;
   const inn = e.take ? 0 : clamp((s - (tc - 0.6)) / 0.5, 0, 1), kx = lerp(17, 12, inn), ky = lerp(-2, 1, inn);
   // (first base is to our left from out here; the hop off the plant foot only on a kick that came up off it)
-  const hops = HOPS.has(kk), kat = runs ? PLATE[0] + side * 12 - (met - 0.46) * 70 : undefined, klift = !e.take && hops && met > 0.06 && met < 0.06 + 0.3 * pace ? Math.round(Math.sin(((met - 0.06) / (0.3 * pace)) * Math.PI) * 2) : 0;
+  const hops = HOPS.has(kk), kat = play && s > tGo - 0.3 ? katOf(s) : undefined, klift = !e.take && hops && met > 0.06 && met < 0.06 + 0.3 * pace ? Math.round(Math.sin(((met - 0.06) / (0.3 * pace)) * Math.PI) * 2) : 0;
   let ball = u >= 0 && met <= 0 ? rolled(e, clamp(u, 0, 1), side) : null;
   if (play && met > 0) { // off the foot, out at us: up and over for one in the air, along the ground for the rest
     const f = met / KB.KICK_TAIL, p = e.play, at = rolled(e, 1, side), up = AIRY.has(p.kind) ? Math.sin(f * Math.PI * 0.5) * (p.kind === 'pop' ? 62 : 44) : 0;
@@ -234,7 +239,7 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   if (e.steal && s > tc) { const st = s - tc, f = clamp((st - 0.32) / 0.4, 0, 1), third = e.steal.from + 1 === 3;
     catcher = st < 0.12 ? P.scoop : st < 0.32 ? P.heave : 'stand'; held = st < 0.32; ball = null;
     if (f > 0 && f < 1) ball = third ? [lerp(cx, SW + 12, f), lerp(PLATE[1] - 10, PLATE[1] - 4, f), 2, Math.sin(Math.PI * f) * 8] : [lerp(cx, HAND[0] - 4, f), lerp(PLATE[1] - 10, 140, f), 2 + 4 * f, Math.sin(Math.PI * f) * 22, 'near']; }
-  rollView(scr, b, sec, sd, cast, { roller, rat, rlift: hop, kicker, kx, ky, kat, klift, kvary: runs || e.take ? undefined : kseed, kside: runs ? -1 : 0, ump, s, cx, held, ball: thrown || ball, catcher });
+  rollView(scr, b, sec, sd, cast, { roller, rat, rlift: hop, kicker, kx, ky, kat, klift, kvary: (play && s > tGo) || e.take ? undefined : kseed, kside: play && s > tGo - 0.06 ? -1 : 0, kground: play ? katOf : undefined, ump, s, cx, held, ball: thrown || ball, catcher });
 }
 const AIRY = new Set(['fly', 'liner', 'pop', 'slice']);
 // After a roll that was not put in play. A take or a miss: the catcher down on the ball (across to its line), up with it
@@ -251,17 +256,21 @@ function callBeat(scr, b, k, sec, sd, cast) {
     : e.take ? (gone ? [[0, 'stand'], [0.5, 'stand']] : [[0, 'stand'], [0.4, 'lookUp'], [1.1, BOUNCE]])
     : e.res === 'miss' ? [...swung, [0.7, 'brake'], [1.1, 'stand']] : [...swung, [0.8, e.end === 'out' ? 'head' : 'stand']];
   // out of the box while the ball goes back (so it is seen); away to first on ball four; off to the dugout, struck out
-  const away = e.end === 'k' ? Math.max(0, s - 1.85) : e.end === 'walk' ? Math.max(0, s - 0.5) : 0, walks = away > 0;
+  // (… walking, from a standing start, the legs turned over by the ground covered)
+  const t0w = e.end === 'k' ? 1.85 : e.end === 'walk' ? 0.5 : Infinity, walks = s > t0w - 0.06;
   const out = !gone && !foul ? side * 9 * clamp((s - 0.3) / 0.3, 0, 1) * clamp((b.dur - 0.1 - s) / 0.3, 0, 1) : 0;
-  const kat = PLATE[0] + side * (e.take ? 17 : 12) + out + (e.end === 'k' ? kd * away * 40 : e.end === 'walk' ? -away * 30 : 0);
+  const katOf = (t) => PLATE[0] + side * (e.take ? 17 : 12) + out + (e.end === 'k' ? kd * fromRest(t - t0w, 40, 0.35) : e.end === 'walk' ? -fromRest(t - t0w, 30, 0.35) : 0), kat = katOf(s);
+  const walkOff = Number.isFinite(t0w) ? [...kicker, [t0w, onFoot(katOf, 1.3, { n: b.who ?? 0, from: 'stand' })]] : kicker;
   const held = !foul && s > 0.08 && s <= 1;
   const catcher = foul ? 'crouch' : [[0, P.scoop], [0.35, P.scoop], [0.6, 'stand'], [0.8, P.wind], [0.98, P.toss], [1.25, 'ready'], [1.5, 'crouch']];
-  rollView(scr, b, sec, sd, cast, { roller: foul ? 'ready' : [[0, 'ready'], [1.3, 'ready'], [1.45, P.mitt], [1.6, 'hold']], kicker: walks ? WALK : kicker, kat, kside: walks ? (e.end === 'k' ? kd : -1) : 0, kas: 'stand', s, ball, catcher, held, cx: foul ? PLATE[0] : lerp(lineX(e.line, side), PLATE[0], clamp((s - 1.1) / 0.3, 0, 1)) });
+  rollView(scr, b, sec, sd, cast, { roller: foul ? 'ready' : [[0, 'ready'], [1.3, 'ready'], [1.45, P.mitt], [1.6, 'hold']], kicker: walkOff, kat, kside: walks ? (e.end === 'k' ? kd : -1) : 0, kas: 'stand', kground: walks ? katOf : undefined, s, ball, catcher, held, cx: foul ? PLATE[0] : lerp(lineX(e.line, side), PLATE[0], clamp((s - 1.1) / 0.3, 0, 1)) });
 }
 // a new kicker walks in from their side's dugout (off the picture) to the plate, and turns to face the roll; the umpire's "Kicker up!"
 function upBeat(scr, b, k, sec, sd, cast) {
-  const side = kickSide(man(sd, b.kt, b.who)), to = PLATE[0] + side * 17, from = b.kt === 0 ? 176 : -16, u = clamp(k * 1.25, 0, 1);
-  rollView(scr, b, sec, sd, cast, b.kind === 'kickerup' ? { kicker: null } : { kicker: u < 1 ? WALK : BOUNCE, kat: lerp(from, to, u), kside: u < 1 ? Math.sign(to - from) : 0, kas: 'stand', roller: sway });
+  // (at a walk, slowing into the box over the last step or two: the legs turned over by the ground covered)
+  const side = kickSide(man(sd, b.kt, b.who)), to = PLATE[0] + side * 17, from = b.kt === 0 ? 176 : -16, s = k * b.dur, T = b.dur * 0.8, d = Math.abs(to - from), v = d / (T - 0.25), kx = (t) => from + Math.sign(to - from) * Math.min(d, runTo(t, v, T - 0.5, 0.5));
+  const there = s > T + 0.05, walk = onFoot(kx, 1.3, { n: b.who ?? 0 });
+  rollView(scr, b, sec, sd, cast, b.kind === 'kickerup' ? { kicker: null } : { kicker: [[0, walk], [T, walk], [T + 0.2, BOUNCE]], s, kat: kx(s), kside: there ? 0 : Math.sign(to - from), kas: 'stand', kground: kx, roller: sway });
 }
 // (shown again: the kick, off the end of its roll)
 const kickAgain = (scr, b, k, sec, sd, cast) => rollBeat(scr, { ...b.src, score: b.score, count: b.count }, (b.from + k * b.dur) / b.src.dur, sec, sd, cast);
@@ -270,9 +279,9 @@ function changeBeat(scr, b, k, sec, sd, cast) {
   const s = k * b.dur, team = b.team, boss = { look: sd.look[team], animal: TEAMS[sd.ix[team]].manager, build: 'kickball' };
   if (b.phase === 'out') {
     // (the manager out at a walk; a word, the roller shifting, a hand out for the ball. Nobody storms off)
-    const mx = lerp(170, 98, clamp(s / 1.6, 0, 1));
+    const mxOf = (t) => 170 - Math.min(72, runTo(t, 72 / 1.35, 1.1, 0.5)), mx = mxOf(s), walk = onFoot(mxOf, 2, { n: 3 });
     rollView(scr, b, sec, sd, cast, { kicker: BOUNCE, rid: b.was, roller: s < 1.6 ? sway : swing('hold', 'step1', 1.5),
-      extra: () => drawAt(scr, s < 1.6 ? WALK : swing('hug', P.clap, 1.2), s, mx, -1, boss, sec, { scale: 2, y: 122, big: 2 }) });
+      extra: () => drawAt(scr, [[0, walk], [1.5, walk], [1.75, swing('hug', P.clap, 1.2)]], s, mx, -1, boss, sec, { scale: 2, y: 122, big: 2, ground: mxOf }) });
     return;
   }
   const f = (s - 1.7) / 0.7; // (the new arm, on the strip already: a roll to warm up)
@@ -393,6 +402,22 @@ function ballBack(p, tau) {
   return [at[0], at[1], 1.2 + Math.sin(Math.PI * u) * g.h];
 }
 const STEPS = ['run1', 'runa', 'run2', 'runb'], step = (sec, n) => STEPS[Math.floor(sec * 12 + n * 2) % 4];
+// each one's stride on the field at k: the ground they have covered (feet, the field's own) over the stride length at
+// each moment's pace (runcycle.js), worked out a 24th of a second at a time from the start of the beat and kept. Each
+// figure followed by its kit and number (in the order drawn); → per figure { ph, ms } (metres a second)
+const STRIDES = new WeakMap();
+function kbStrides(b, k, sec, sd, cast, opts, Anow) {
+  const dur = Math.max(0.05, b.dur), sec0 = sec - k * dur, DT = 1 / 24, idOf2 = (A) => { const seen = new Map(); return A.map((a) => { const base = `${a.look === sd.small[0] ? 0 : a.look === sd.small[1] ? 1 : 'x'}:${a.id}`, n = seen.get(base) ?? 0; seen.set(base, n + 1); return `${base}#${n}`; }); };
+  let c = STRIDES.get(b); if (!c || c.sec0 !== sec0) { c = { sec0, grid: [] }; STRIDES.set(b, c); }
+  const n = Math.max(0, Math.ceil((k * dur) / DT));
+  while (c.grid.length <= n + 1) {
+    const i = c.grid.length, A = fieldView(null, b, Math.min(1, (i * DT) / dur), sec0 + i * DT, sd, cast, { ...opts, dry: true }), ids = idOf2(A), prev = c.grid[i - 1], row = new Map();
+    A.forEach((a, j) => { const q = prev?.get(ids[j]), dm = q ? Math.hypot(a.x - q.x, a.y - q.y) * 0.3048 : 0, ms = dm / DT; row.set(ids[j], { x: a.x, y: a.y, ph: (q?.ph ?? (j * 0.37) % 1) + (ms > 0.3 ? dm / cycleM(ms) : 0), ms }); });
+    c.grid.push(row);
+  }
+  const f = (k * dur) / DT, i0 = Math.floor(f), w = f - i0, ids = idOf2(Anow);
+  return ids.map((id) => { const a = c.grid[i0].get(id), z = c.grid[i0 + 1]?.get(id) ?? a; return a ? { ph: a.ph + (z.ph - a.ph) * w, ms: z.ms } : null; });
+}
 function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
   const kt = b.kt, ft = 1 - kt, e = b.e, p = b.p || (e?.play && !e.play.foul ? e.play : null), s = k * b.dur, A = [];
   const tt = b.pt ? lerp(b.pt[0], b.pt[1], k) : 0, live = b.kind === 'play' || b.kind === 'replay' || b.kind === 'settle' || b.kind === 'dash', back0 = b.kind === 'settle' ? b.back0 : null;
@@ -470,6 +495,8 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
     for (const c of [1, 3]) { const sig = live && p ? p.sig.filter((x) => x.coach === c && x.t <= tt && tt - x.t < 1.2).at(-1) : null; put(COACH[c][0], COACH[c][1], sig ? (sig.go ? (Math.floor(sec * 8) % 2 ? 'up' : 'point') : 'jump') : 'stand', c === 1 ? -1 : 1, sd.small[kt], COACH_ID); }
     put(DECK[kt][0], DECK[kt][1], Math.floor(sec * 1.6) % 4 === 0 ? 'kick' : 'stand', kt ? -1 : 1, sd.small[kt], ((e?.slot ?? -1) + 1) % 9 === 8 ? 8 : ((e?.slot ?? -1) + 1) % 9); // (the kicker on deck, swinging a leg)
   }
+  if (opts.dry) return A; // (only where everyone is: kbStrides, below)
+  if (opts.cam3 && live && p && ball) { const PH = kbStrides(b, k, sec, sd, cast, opts, A); A.forEach((a, i) => { if (PH[i]) { a.ph = PH[i].ph; a.ms = PH[i].ms; } }); }
   if (opts.cam3 && live && p && ball) return field3(scr, b, sec, sd, cast, A, ball, p, (d) => (back0 != null ? (tt - d >= back0 ? ballBack(p, tt - d - back0) : ballIn(p, tt - d)) : ballIn(p, Math.max(0, tt - d)))); // (shown again: from another camera)
   // the camera follows the ball: across a little, and up when it is deep
   const bs = ball ? proj(ball[0], ball[1]) : [80, HY, 1], lift = ball ? ball[2] * 1.5 * bs[2] : 0;
@@ -488,6 +515,7 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
 // outfield from the fence, looking in; anything else from beside the first-base dugout. The field is drawn as that
 // camera sees it (ui/fieldcam.js) and everyone on it is an athlete at a distance, turned as the camera sees them.
 const FT = 6.3 / 23; // (a body unit, in the field's own)
+const UM_KB = 1 / (((BUILDS.kickball.thigh + BUILDS.kickball.shin + BUILDS.kickball.ankle) / 9.2) * FT * 0.3048); // (pose units a metre along a kicker's legs on the field)
 function fieldTone(fence) {
   return (x, z, fp, vx, vz, se) => {
     const y = -z, a = Math.abs(x), r = Math.hypot(x, y); if (r > fence || a - y > 40) return -1;
@@ -533,7 +561,8 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null) {
     const near = team >= 0 && team !== b.kt && a.id >= 0 && (a.key === 'lunge' || a.key === 'jump') && Math.hypot(ball[0] - x, ball[1] - a.y) < 6, h = clamp((ball[2] - 1.3) / 5, 0, 1);
     // (FT-7 the throw by its length: the throw that starts nearest them)
     const thr = a.key === 'point' ? p.back?.filter((g) => g.kind === 'throw').sort((g1, g2) => Math.hypot(g1.a[0] - x, g1.a[1] - a.y) - Math.hypot(g2.a[0] - x, g2.a[1] - a.y))[0] : null, tf = thr ? clamp((Math.hypot(thr.b[0] - thr.a[0], thr.b[1] - thr.a[1]) - 25) / 110, 0, 1) : 0.5;
-    const pose = near ? byHeight(P.scoop, P.chestC, P.mitt, h) : a.key === 'point' ? byHeight(P.flip, P.toss, P.heave, tf) : a.key === 'hook' ? P.hook : a.key === 'reach' ? P.headfirst : a.key === 'jump' && a.id >= 0 && team !== b.kt ? P.mitt : verbPose(a.key, sec, a.id + team * 9 + 20);
+    const pose = near ? byHeight(P.scoop, P.chestC, P.mitt, h) : a.key === 'point' ? byHeight(P.flip, P.toss, P.heave, tf) : a.key === 'hook' ? P.hook : a.key === 'reach' ? P.headfirst : a.key === 'jump' && a.id >= 0 && team !== b.kt ? P.mitt
+      : STEPS.includes(a.key) && a.ph != null ? runPoseM(a.ms, a.ph, { um: UM_KB }) : verbPose(a.key, sec, a.id + team * 9 + 20); // (a run: the stride from the ground they cover, kbStrides)
     list.add(s[2], () => stood(scr, c, x, z, go, FT, pose, who.look, { lookAt: bw, animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball }));
   }
   // ST-6 the edges alive: a ball kid down in foul ground off each line, crouched, up on their feet as the ball comes their
@@ -566,9 +595,10 @@ function dirt(scr, bx) {
 }
 // the side's bench, out and jumping round the plate (from: when they get there)
 function mob(scr, s, sec, sd, team, from, skip) {
+  // (in at a run, pulling up at their places: the strides the ground they cover; then square on, jumping)
   [[3, 58, 0], [6, 132, 1], [1, 34, 2], [5, 152, 3]].forEach(([id, x, n]) => { if (id === skip) id = 7;
-    const u = clamp((s - from - n * 0.15) / 0.9, 0, 1), side = x < 100 ? -1 : 1, px = lerp(x + side * 90, x, u);
-    drawAt(scr, u < 1 ? RUN : CHEER, s + n * 0.3, px, -side, kit(sd, team, id), sec, u < 1 ? { as: 'run' } : { view: 'front', as: 'flexFront', lift: Math.round(Math.max(0, wave(sec, 8, n * 1.7)) * 8) }); });
+    const t0 = from + n * 0.15, side = x < 100 ? -1 : 1, pxOf = (t) => x + side * 90 - side * runTo(clamp(t - t0, 0, 1.1), 90 / 0.85, 0.6, 0.5), px = pxOf(s), u = clamp((s - t0) / 1.1, 0, 1);
+    drawAt(scr, u < 1 ? onFoot(pxOf, 3.1, { n: id }) : CHEER, u < 1 ? s : s + n * 0.3, px, -side, kit(sd, team, id), sec, u < 1 ? { as: 'run', ground: pxOf } : { view: 'front', as: 'flexFront', lift: Math.round(Math.max(0, wave(sec, 8, n * 1.7)) * 8) }); });
 }
 // A close play at a base: the runner in from the left, the fielder on the bag, the umpire's call behind. At first the
 // kicker runs through the bag. Anywhere else they slide: feet first on a force or ahead of the throw (one foot out for
@@ -585,8 +615,8 @@ function baseCam(scr, b, k, sec, sd, cast) {
     const hit = s >= at, q = s - at, back = hit ? Math.min(safe ? 30 : 6, q * 50) : 0;
     const fj = drawAt(scr, [[0, 'crouch'], [at, 'crouch'], [at + 0.15, safe ? 'land' : 'crouch'], [at + 0.7, safe ? 'sat' : 'hold']], s, 106 + back, -1, them, sec, { as: safe && hit ? 'sitHead' : 'stand' });
     if (!safe || !hit) bigBall(scr, fj[6][0], fj[6][1], 3); else if (q < 1.2) bigBall(scr, Math.round(112 + q * 46), Math.round(88 - Math.sin(Math.min(1, q / 1.1) * Math.PI) * 44 + q * 22), 3); // (… or it is out of their hands and away)
-    const rx = hit ? (safe ? 92 + Math.min(8, Math.max(0, q - 0.5) * 16) : 92 - Math.min(12, q * 40)) : Math.min(92, x0 + v * s);
-    drawAt(scr, safe ? [[0, RUN], [at - 0.25, RUN], [at - 0.1, P.ram], [at + 0.3, P.ram], [at + 0.55, 'step1'], [at + 0.9, P.pump], [at + 1.4, YES]] : [[0, RUN], [at - 0.25, RUN], [at - 0.1, P.ram], [at + 0.12, P.ram], [at + 0.4, P.flat]], s, rx, 1, me, sec, { as: !safe && q > 0.3 ? 'slideBack' : 'run' });
+    const rxOf = (t) => (t >= at ? (safe ? 92 + Math.min(8, Math.max(0, t - at - 0.5) * 16) : 92 - Math.min(12, (t - at) * 40)) : Math.min(92, x0 + v * t)), rx = rxOf(s), RUN = onFoot(rxOf, 3.1, { n: c.id }); // (in at a run, the strides the ground covered)
+    drawAt(scr, safe ? [[0, RUN], [at - 0.25, RUN], [at - 0.1, P.ram], [at + 0.3, P.ram], [at + 0.55, 'step1'], [at + 0.9, P.pump], [at + 1.4, YES]] : [[0, RUN], [at - 0.25, RUN], [at - 0.1, P.ram], [at + 0.12, P.ram], [at + 0.4, P.flat]], s, rx, 1, me, sec, { as: !safe && q > 0.3 ? 'slideBack' : hit && q < 0.9 ? 'flat' : 'run', ground: rxOf });
     burst(scr, 100, FEET - 26, q / 0.4);
     if (won != null) mob(scr, s, sec, sd, kt, won, c.id);
     return;
@@ -619,8 +649,8 @@ function baseCam(scr, b, k, sec, sd, cast) {
   if (s > tb - 0.5 && s < tb) bigBall(scr, Math.round(lerp(170, fj[6][0], f)), Math.round(lerp(40, fj[6][1], f) - Math.sin(Math.PI * f) * 6), 3);
   else if (s >= tb) bigBall(scr, fj[6][0], fj[6][1], 3);
   if (first) { // through the bag at a run, safe or out; then easing up beyond it (they need not stop on it)
-    const q = s - at, x = q < 0.15 ? x0 + v * s : 100 + v * 0.15 + v * 0.9 * (1 - Math.exp(-(q - 0.15) / 0.9)), slow = q > 0.9;
-    drawAt(scr, slow ? [[at + 0.9, WALK], [at + 1.5, safe ? 'stand' : 'head']] : gait(v), s, x, 1, me, sec, { as: slow ? 'stand' : 'run' }); return;
+    const xOf = (t) => (t - at < 0.15 ? x0 + v * t : x0 + v * (at + 0.15) + v * 0.9 * (1 - Math.exp(-(t - at - 0.15) / 0.9))), /* (on at the same pace, then easing: no jump where one gives way to the other) */ x = xOf(s), run = onFoot(xOf, 3.1, { n: c.id }); // (easing up in strides, the legs the ground covered, to a stand)
+    drawAt(scr, [[0, run], [at + 1.6, run], [at + 1.9, safe ? 'stand' : 'head']], s, x, 1, me, sec, { as: s - at > 1.6 ? 'stand' : 'run', ground: xOf }); return;
   }
   const { j, down, ta } = runnerAt(true);
   if (down && s < ta + 0.2) spray(scr, j[2][0] - 4, s, 1);
@@ -632,20 +662,25 @@ function baseCam(scr, b, k, sec, sd, cast) {
 // they trot in, jump and stomp on it.
 function homeCam(scr, b, k, sec, sd) {
   const e = b.e, kt = e.kt, s = k * b.dur, at = b.at - b.pt[0], lift = b.lifts[b.id], trot = KB.homeHow(e.play, e.play.runners.find((r) => r.id === b.id)) === 'trot', win = lift === 'win', big = win || lift === 'lead' || lift === 'tie';
-  const v = trot || win ? 44 : 78, q = s - at, me = kit(sd, kt, b.id), go = trot || win ? TROT : gait(v);
+  const v = trot || win ? 44 : 78, q = s - at, me = kit(sd, kt, b.id);
+  // (where they are along the ground at t: in at their pace, then over the plate and on, easing (or, the winner, the
+  // leap onto it); the strides the ground covered)
+  const xWin = (t) => { const r = t - at; return r < -0.35 ? 100 + v * (r + 0.35) - 14 : r < 0 ? lerp(86, 100, (r + 0.35) / 0.35) : 100; };
+  const xOn = (t) => { const r = t - at; return r < 0 ? 100 + v * r : 100 + (big ? 22 * (1 - (1 - Math.min(1, r / 0.6)) ** 2) : trot ? 40 * r : 20 * r + 58 * Math.min(r, 0.7) * (1 - Math.min(r, 0.7) / 1.4)); };
+  const go = onFoot(win ? xWin : xOn, 3.1, { n: b.id });
   closeBack(scr, sec, b.hype, kt, sd, 0); dirt(scr, 100);
   if (win) { // … the leap onto the plate, and everyone on them
-    const x = q < -0.35 ? 100 + v * (q + 0.35) - 14 : q < 0 ? lerp(86, 100, (q + 0.35) / 0.35) : 100, up = q > -0.35 && q < 0 ? Math.round(Math.sin(((q + 0.35) / 0.35) * Math.PI) * 14) : q > 0.5 ? Math.round(Math.max(0, wave(sec, 8, 0)) * 8) : 0;
+    const x = xWin(s), up = q > -0.35 && q < 0 ? Math.round(Math.sin(((q + 0.35) / 0.35) * Math.PI) * 14) : q > 0.5 ? Math.round(Math.max(0, wave(sec, 8, 0)) * 8) : 0;
     mob(scr, s + 9, sec, sd, kt, 0, b.id);
-    drawAt(scr, [[0, go], [at - 0.4, go], [at - 0.3, 'leap'], [at - 0.05, 'leap'], [at + 0.05, 'land'], [at + 0.45, 'land'], [at + 0.6, CHEER]], s, x, 1, me, sec, { lift: up, view: q > 0.5 ? 'front' : null, as: q > 0.5 ? 'flexFront' : 'run' });
+    drawAt(scr, [[0, go], [at - 0.4, go], [at - 0.3, 'leap'], [at - 0.05, 'leap'], [at + 0.05, 'land'], [at + 0.45, 'land'], [at + 0.6, CHEER]], s, x, 1, me, sec, { lift: up, view: q > 0.5 ? 'front' : null, as: q > 0.5 ? 'flexFront' : 'run', ground: xWin });
     burst(scr, 100, FEET - 4, q / 0.35); if (q > 0 && q < 0.4) spray(scr, 100, s, 1), spray(scr, 100, s, -1);
     return;
   }
   // (a team-mate waiting behind the plate: the next kicker, a hand out)
   drawAt(scr, q > 0.85 && big ? P.five : q > 0.2 && big ? CHEER : 'ready2', s, 146, -1, kit(sd, kt, (b.id + 4) % 8), sec, { as: 'stand', lift: q > 0.2 && big ? Math.round(Math.max(0, wave(sec, 8, 1)) * 5) : 0 });
-  const x = q < 0 ? 100 + v * q : 100 + (big ? 22 * Math.min(1, q / 0.6) : trot ? 40 * q : 20 * q + 58 * Math.min(q, 0.7) * (1 - Math.min(q, 0.7) / 1.4));
+  const x = xOn(s);
   const anim = big ? [[0, go], [at, go], [at + 0.15, P.pump], [at + 0.35, P.arms], [at + 0.7, P.arms], [at + 0.85, P.five], [at + 1.3, P.five]] : [[0, go], [at - 0.05, go], [at + 0.1, P.pump], [at + 0.6, P.pump], [at + 0.8, go]];
-  drawAt(scr, anim, s, x, 1, me, sec, { as: 'run', lift: big && q > 0.3 && q < 0.75 ? Math.round(Math.sin(((q - 0.3) / 0.45) * Math.PI) * (lift === 'lead' ? 12 : 8)) : 0 });
+  drawAt(scr, anim, s, x, 1, me, sec, { as: 'run', ground: xOn, lift: big && q > 0.3 && q < 0.75 ? Math.round(Math.sin(((q - 0.3) / 0.45) * Math.PI) * (lift === 'lead' ? 12 : 8)) : 0 });
   if (lift === 'lead') burst(scr, 122, FEET - 30, (q - 0.3) / 0.45);
 }
 // while the ball is on its way back: the roller on the strip, taking the throw in (from the side it comes from)
@@ -665,8 +700,10 @@ function getBall(scr, b, k, sec, sd) {
 // … or the next kicker, on their way to the plate
 function nextUp(scr, b, k, sec, sd) {
   const s = k * b.dur, kt = b.e.kt;
-  closeBack(scr, sec, b.hype, kt, sd, s * 14);
-  drawAt(scr, [[0, WALK], [1.3, WALK], [1.5, 'ready2'], [1.75, 'fists']], s, 60 + Math.min(s, 1.4) * 18, 1, kit(sd, kt, b.next.who), sec, { as: 'stand' });
+  // (the camera panning with them as they walk up, both pulling up together: they walk the ground they cover)
+  const pan = 14 * runTo(s, 1, 1.15, 0.5), gx = (t) => 60 + 32 * runTo(t, 1, 1.15, 0.5), walk = onFoot(gx, 3.1, { n: b.next.who });
+  closeBack(scr, sec, b.hype, kt, sd, pan);
+  drawAt(scr, [[0, walk], [1.35, walk], [1.55, 'ready2'], [1.8, 'fists']], s, gx(s) - pan, 1, kit(sd, kt, b.next.who), sec, { as: 'stand', ground: gx });
 }
 // a fly run down in the outfield: under it, hands up, in; or the dive
 // (an outfield close-up's moment: the play, how far into the shot we are, and when the ball comes down in it)
@@ -677,12 +714,14 @@ const CATCH_H = { pop: 1, fly: 0.9, slice: 0.65, liner: 0.4 };
 const catchPose = (p) => { const h = p.hard ? 0.1 : CATCH_H[p.kind] ?? 0.8; return reach(byHeight(P.basket, P.chestC, P.mitt, h), 'both', [3.5, -(10 + 12 * h)]); };
 function catchCam(scr, b, k, sec, sd) {
   const { e, p, s, at, ft } = deepShot(b, k), who = kit(sd, ft, idOf(p.by, e.rl, sd.c[ft]));
-  const x = 40 + Math.min(s, at) * 34, pan = Math.max(0, x - 70);
+  // (the fielder at a sprint, the camera running with them: out of it into the catch, pulling up (or the dive); the strides
+  // the ground they cover. A fly run down is run down flat out, 4 to 5 m/s at this scale)
+  const V = 180, xOf = (t) => 40 + (p.dive ? V * Math.min(t, at) + Math.max(0, Math.min(t - at, 0.45)) * V * 0.35 : runTo(t, V, at - 0.3, 0.3)), x = xOf(s), pan = Math.max(0, x - 70), run = onFoot(xOf, 3.1, { n: 5 });
   closeBack(scr, sec, b.hype, ft, sd, pan);
   // (AN-26 the dive out of the sprint, by state: launched off the last stride, laid out reaching for it, down on the chest
   // sliding with it, then up a knee at a time; a catch on the run pulls up hard into it, the stop's lean back first)
-  const anim = p.dive ? [{ pose: gait(34) }, { pose: DIVE.launch, at: at - 0.24, blend: 0.08, windup: { secs: 0.1, kind: 'dip' }, plant: true }, { pose: DIVE.flight, after: 0.12, blend: 0.1 }, { pose: DIVE.chest, at: at + 0.18, blend: 0.16 }, { pose: 'upKnee', at: at + 0.75, blend: 0.3 }, { pose: 'kneel', after: 0.3, blend: 0.25 }]
-    : [{ pose: gait(34) }, { pose: 'brake', at: at - 0.3, blend: 0.14, windup: { secs: 0.1, kind: 'leanBack' }, plant: true }, { pose: catchPose(p), after: 0.18, blend: 0.12 }, { pose: 'hold', at: at + 0.6, blend: 0.25, settle: 0.1 }];
+  const anim = p.dive ? [{ pose: run }, { pose: DIVE.launch, at: at - 0.24, blend: 0.08, windup: { secs: 0.1, kind: 'dip' }, plant: true }, { pose: DIVE.flight, after: 0.12, blend: 0.1 }, { pose: DIVE.chest, at: at + 0.18, blend: 0.16 }, { pose: 'upKnee', at: at + 0.75, blend: 0.3 }, { pose: 'kneel', after: 0.3, blend: 0.25 }]
+    : [{ pose: run }, { pose: 'brake', at: at - 0.05, blend: 0.14, windup: { secs: 0.1, kind: 'leanBack' }, plant: true }, { pose: catchPose(p), after: 0.18, blend: 0.12 }, { pose: 'hold', at: at + 0.6, blend: 0.25, settle: 0.1 }];
   const o = { as: p.dive && s > at - 0.12 && s < at + 0.7 ? 'flat' : 'run', lift: p.dive && s > at - 0.12 && s < at + 0.1 ? 8 : 0 };
   // (VA-6 drawn once to find the hands, then again watching the ball all the way in, the head a moment behind it)
   const j = drawAt(scr, anim, s, x - pan, 1, who, sec, { ...o, draw: false });
@@ -692,9 +731,10 @@ function catchCam(scr, b, k, sec, sd) {
 }
 // a dinger: the outfielder back to the fence and out of room, the ball over it and into the seats
 function fenceCam(scr, b, k, sec, sd) {
-  const { e, p, s, at, ft } = deepShot(b, k), x = 30 + Math.min(s, at - 0.2) * 40;
+  // (back to the fence at a run, pulling up at it: the strides the ground covered (where they are on it: 40 + x))
+  const { e, p, s, at, ft } = deepShot(b, k), xOf = (t) => 30 + runTo(t, 120, Math.max(0.05, at - 0.45), 0.3), x = xOf(s), g = (t) => 40 + xOf(t), run = onFoot(g, 3.1, { n: 7 });
   closeBack(scr, sec, 1, e.kt, sd, x * 0.6);
-  drawAt(scr, [[0, RUN], [at - 0.3, RUN], [at - 0.15, 'brake'], [at, 'lookUp'], [at + 0.5, 'head']], s, 40 + x * 0.4, 1, kit(sd, ft, idOf(p.th < -15 ? 'LF' : p.th > 15 ? 'RF' : 'CF', 0, sd.c[ft])), sec, { as: 'stand' });
+  drawAt(scr, [[0, run], [at - 0.2, run], [at - 0.05, 'brake'], [at + 0.1, 'lookUp'], [at + 0.5, 'head']], s, 40 + x * 0.4, 1, kit(sd, ft, idOf(p.th < -15 ? 'LF' : p.th > 15 ? 'RF' : 'CF', 0, sd.c[ft])), sec, { as: 'stand', ground: g });
   const f = s / at, bx = lerp(-10, 150, f * 0.75), by = 20 + (f - 0.6) * (f - 0.6) * 60;
   if (f < 1.25) bigBall(scr, Math.round(bx), Math.round(by), Math.max(1, Math.round(5 - f * 3)));
 }

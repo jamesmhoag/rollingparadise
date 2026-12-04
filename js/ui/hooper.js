@@ -15,6 +15,8 @@
 // the dip, the elbow folded to about 60° under the ball, the arm let go at about 55° up, on the way up, not at the top.
 import { twoBone, armOf, across, add, mul, mixv as mid3, BUILDS } from './athlete.js';
 import { vsub as sub, vcross as cross, vnorm as norm, clamp } from '../util.js';
+import { runPoseM, stepRate } from './runcycle.js';
+import { HIP as RC_HIP, NECK as RC_NECK, HB as RC_HB, HF as RC_HF, FB as RC_FB, FF as RC_FF } from './pix.js';
 
 export const TALL = 25; // (every body stands this many units; the picture is scaled by its height in feet)
 const BALL_FT = 0.4, KNEE = 0.5;
@@ -246,12 +248,18 @@ const STILL = { yell: YELL, stclap: STCLAP, guard: GUARD, close: CLOSE, clap: CL
 const hump = (u) => Math.sin(Math.PI * clamp(u, 0, 1));
 export const RELEASE = { shot: 0.36, layup: 0.6, dunk: 0.66, pass: 0.14, bounce: 0.14, over: 0.2 }; // (when the ball leaves the hand in each)
 
-// running, by how fast (feet a second): the legs turn over by the body's own cadence, the stride as long as the speed asks
+// running, by how fast (feet a second): the run from reference (ui/runcycle.js, the same one the other sports run), at
+// this body's own leg length: the step rate and the time a foot is down by the speed, the planted foot moving back
+// under the body at exactly its pace (no skating), the knees, the thighs, the lean and the arms by phase. A pose unit
+// there is a ninth of the leg from the hip to the floor (the rig's thigh, shin and ankle); the turn of the shoulders
+// against the stride is this rig's own.
 function runAt(B, sec, v, n) {
-  const cad = (2.5 + 0.04 * v) * Math.sqrt(6.5 / B.ft), ph = Math.PI * cad * sec + n * 2.1, legFt = (B.thigh + B.shin) * B.unit, amp = clamp((v / cad) / legFt * 0.3, 0.08, 0.45), hard = clamp(v / 18, 0.2, 1);
-  const foot = (a) => { const s = Math.sin(a), c = Math.cos(a); return s >= 0 ? [amp * c, 0, 0.02] : [amp * c + 0.14 * s * hard, (0.12 + 0.3 * hard) * (-s) ** 0.8, 0.02]; };
-  const hand = (a) => { const c = Math.cos(a); return [0.36 * c * hard + 0.12, -0.5 + 0.1 * Math.abs(c), 0.1]; };
-  return { ph, pose: mk({ hip: [0, 0.94 - 0.03 * hard + 0.02 * Math.cos(2 * ph), 0], lean: 0.1 + 0.2 * hard, twist: 0.22 * hard * Math.cos(ph), fL: foot(ph), fR: foot(ph + Math.PI), hL: hand(ph + Math.PI), hR: hand(ph), eL: [-1, -0.2, 0.3], eR: [-1, -0.2, 0.3], kn: 0.02, toe: 0.02 }) };
+  const L = B.thigh + B.shin, LA = L + B.ankle, x = Math.max(0, v) * 0.3048, um = 9 / (LA * B.unit * 0.3048), ph = (sec * stepRate(Math.max(0.05, x))) / 2 + n * 0.37;
+  const P = runPoseM(x, ph, { um }), k = LA / 9, hard = clamp(v / 18, 0.2, 1);
+  const foot = (j) => [(P[j][0] - P[RC_HIP][0]) * k / L, Math.max(0, -P[j][1]) * k / L, 0.02];
+  const arm = B.upper + B.fore, hand = (j) => [(P[j][0] - P[RC_NECK][0]) * (arm / 7.3) / arm, -(P[j][1] - P[RC_NECK][1]) / 7.3, 0.1];
+  const lean = Math.atan2(P[RC_NECK][0] - P[RC_HIP][0], P[RC_HIP][1] - P[RC_NECK][1]);
+  return { ph: ph * 2 * Math.PI, pose: mk({ hip: [0, -P[RC_HIP][1] / 9, 0], lean, twist: 0.22 * hard * Math.cos(ph * 2 * Math.PI), fL: foot(RC_FB), fR: foot(RC_FF), hL: hand(RC_HB), hR: hand(RC_HF), eL: [-1, -0.2, 0.3], eR: [-1, -0.2, 0.3], kn: 0.02, toe: 0.02 }) };
 }
 // a bounce of the ball under the right hand: b 0 (on the floor) … 1 (in the hand)
 const bounced = (p, b, drop = 0.24) => ({ pose: { ...p, hR: [p.hR[0], p.hR[1] - drop * (1 - clamp(b * 1.5, 0, 1)), p.hR[2]] }, ball: { on: 'R', bounce: b, drop: drop * (1 - clamp(b * 1.5, 0, 1)) } });

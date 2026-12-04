@@ -360,24 +360,123 @@ Still stepped on purpose: the far cameras' small figures (a few drawings each, a
 
 ## Judging the animation (the process, from 4 December 2026)
 
-The full pass judged the moves at broadcast scale, where a pose is a few pixels ("Hulk with the catch" could not be
-seen). From here every move is judged pose by pose, in five steps, each sport through all five before the next:
+The process, as proposed and agreed:
 
-1. **Capture.** Every kind of key moment a broadcast has (the highlights' moments: a goal, a tackle, a dunk, a slam, a
-   sack, a pass on the rail) drawn at the picture's own 24 frames a second, a second either side of its key instant,
-   through the replays' cameras (close on the play) and cropped to the athletes at the ball: `node
-   tools/anim-strips.mjs <sport> [seed] [out.png] [kinds] [every]`. One row a move, one frame a cell.
-2. **Measure.** What a machine can see, printed with each strip and marked under its frames: **pops** (a frame of the
-   crop that changes several times more than the frames round it, on the same shot: a pose that jumps, a limb that
-   snaps). To come: feet that slide while planted, limbs that stretch, a pose held dead.
-3. **Judge against the reference.** Each move beside its slow-motion breakdown (the Sports Animation Pose Reference
-   doc), phase by phase: the wind-up, the contact, the follow-through, the recovery. A finding names the move, the
-   frames, what the reference does and what ours does.
-4. **Fix**, the worst first; where the eleven-point figure cannot do it (a wrap, a grapple, a planted foot), it waits
-   for the rig (the review's decision 9: shoulders, pelvis and feet, two-bone reach with contact locks).
-5. **Lock.** The strips drawn again; no pops in a move that was fixed (a test per sport), and the strips kept as the
-   golden frames the next change is compared with.
+1. **Reference first, per move family** (run, kick, shot, tackle, catch, celebration and so on). For each move, a short
+   sheet of the key poses and their timing at 24 fps, taken from real slow-motion footage.
+2. **Pose-level strips**: each move rendered at 24 fps, cropped and enlarged on the player, side by side with the
+   reference keys. The broadcast-scale stills used before hide exactly what is wrong.
+3. **Automatic checks, added to the tests**: joint angles within human limits, and bones that never change length;
+   planted feet that don't slide; the body's weight over its feet when standing; easing in and out of every move; no
+   snaps between poses.
+4. **Scored by the owner**: the strips scored 1 to 5 on readability, weight, timing, anatomy and variety. Anything under
+   3 goes on the fix list, with the reference frame it misses.
+5. **One move family at a time, until it is signed off**, starting with the most seen: the run, then kicks and shots.
+   The rig change that makes anchors and close-ups drawable at any size is part of this.
 
-First capture (seed 101, every other frame): Globall 8 moves, DribbleHoops 6, Kickball 5, Grid Iron 6, Prize Packing 6,
-Beast Racing 3; pops flagged in Kickball's strikeout, Grid Iron's game winner and a Beast Racing pass. Step 3 starts
-from those sheets.
+The tools: `node tools/anim-run-sheet.mjs <out.png> [paces]` (the run's strips: reference keys, before, after, at 24
+fps); `node tools/anim-strips.mjs <sport> [seed] [out.png] [kinds] [every]` (every kind of key moment a broadcast has,
+through the replays' cameras, cropped to the athletes at the ball); `node tools/anim-slide.mjs <sport> [seed]` (every
+close-up drawn at 24 fps, every planted foot followed on the grass). The checks: `js/ui/animcheck.js` (bones, limits,
+slide, balance, snaps, easing), run by `tests/anim-run.mjs` for the run family.
+
+## The run (family 1, December 2026)
+
+### Reference
+
+The run is built from measured running and walking, not traced from drawn poses: the step rate and the time a foot is
+on the ground by the speed (from force-plate and high-speed-video studies over 3–10 m/s, joined to a walk's below
+about 2 m/s), and the angles at the key moments of the stride from motion-capture studies. Sources: Nagahara et al.'s
+step regressions as summarised in PMC7595692 (steps a second 0.31x + 1.58, contact 0.78·x^−0.89 s, thigh at touchdown
+and toe-off about half a radian either side of vertical); Bissas et al. 2019 (the 2017 World Championships 100 m
+finalists: 4.3 steps a second, 107 ms contact, 124 ms flight, knee 145° at touchdown, trunk 81–84° from the ground);
+Physiopedia's running biomechanics (knee about 20–40° at contact, about 40–45° at mid-stance, 100–130° at the top of
+the swing; stance about 38% of a running stride); the walking values are the standard clinical gait figures (knee 0–5°
+at heel strike, about 15° at mid-stance, about 40° at toe-off, about 60° in the swing; stance about 60% of the stride).
+The figures come from those studies' slow-motion measurements; the key poses below are built from them (the sheet's
+first row), not traced frame by frame from footage.
+
+| Pace | Steps a minute | A step (frames at 24) | Foot down (frames) | Flight | Knee: touchdown / mid / toe-off / swing | Thigh: touchdown / toe-off | Trunk lean | Hips rise and fall |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Walk 1.3 m/s | 115–130 | 11–12 | 13–15 (of a 23-frame stride, both down twice) | none | 0–25 / 5–25 / 30–60 / 55–75 | 15–35 / −25–5 | 0–6° | 2–6 cm |
+| Jog 3.5 m/s | 150–175 | 8–9.5 | 5.5–7 | 2.5–3 frames | 10–35 / 35–60 / 10–35 / 100–135 | 20–40 / −35 to −10 | 3–10° | 4–10 cm |
+| Run 5 m/s | 175–205 | 7–8 | 4–5 | 3 | 10–35 / 35–60 / 10–30 / 115–145 | 20–40 / −40 to −15 | 4–12° | 3–9 cm |
+| Sprint 9 m/s | 245–275 | 5.2–5.8 | 2.3–3 | 3 | 10–40 / 35–60 / 10–30 / 125–155 | 25–45 / −40 to −15 | 5–15° | 2–8 cm |
+
+Key poses, each at its share of the stride from touchdown (the sheet places them at their frames): touchdown; mid-stance
+(the knee bent most, the hips lowest in a run, highest in a walk); toe-off (the push ending on the ball of the foot,
+about 55° to the ground); the swing with the knee folded highest (a walk's foot a hand off the grass, a sprinter's heel
+up under the seat); the next touchdown, the thigh already sweeping back so the foot lands at the speed of the ground.
+
+### What was built
+
+- **`js/ui/runcycle.js`**: one cycle for every pace, from the reference. The planted foot stays on its spot of ground
+  while the body passes over it (the ball of the foot holds; the heel rolls up onto it, the ankle coming forward and up);
+  the bones are one length at every frame; the hips ride a walk's vault or a run's bounce, never higher than the legs on
+  the ground reach; the swinging foot follows a path from toe-off to touchdown matched to the stance at both ends (no
+  skid as it lands, no jump as it leaves), never through the grass. `runner()` runs it at a changing pace: each foot put
+  down where its swing lands and held there until it leaves, however the runner speeds up or slows; the steps quicken
+  and shorten pulling up (the cadence follows the speed down a moment late, so nobody hangs in the air braking);
+  setting off from a pose, the feet start where they stand.
+- **The rig** (`athlete.js`): a pose can say it puts itself on the ground (`free`: not stood back down on its lowest
+  point, so a run's flight is a flight) and how each planted foot is pitched (the toe on the grass with the heel up).
+  `mix()` keeps those marks between two runs; `sized()` no longer stretches a run's stride.
+- **Blends** (`globall.js keyed()`): out of a run into a move, the feet that are down stay on their spots while the
+  body carries on over them, and step (lifted) into the move's places once it has stopped; between two still poses a
+  foot that moves is stepped, lifted on the way, not slid.
+- **Every run on the air**: Globall's celebrations at a celebrating sprint (5–6 m/s, they were 2 m/s), their teammates,
+  the substitutions, the duels and the foul replays (restaged on the grass at real pace, the camera running with them
+  and pulling up after the contact), the pulled-up miss and the walk off, the kick-off; Globall's field players (their
+  strides by the ground each covers in the play); Kickball's runners home and through first, the charge at the plate,
+  the bench out, the fly run down (now 4–5 m/s), back to the fence, the next kicker, the walk off and to first, the
+  manager's walk, and its field runners; Grid Iron's players (at their own leg length, the stride by the ground each has
+  covered); DribbleHoops' hoopers (the same cycle at the hooper's leg length).
+- **The close-up's grass** now pans exactly with the players standing on it (it went by half as fast again as they
+  did, so every close-up runner skated).
+
+### The automatic checks (tests/anim-run.mjs)
+
+AR-1 the cycle at twelve paces from 0.4 to 8 m/s (bones, limits, planted feet, pops and jerks); AR-2 starts, stops and
+changes of pace; AR-3 the timing and the angles against the table above; AR-4 the stand the run starts from and stops
+in (the weight over the feet); AR-5 the blends into and out of the run (eased, no snaps, the feet held); AR-6 the runs
+in Globall's and Kickball's close-ups as broadcast (a planted foot within a pixel of its spot, frame to frame); AR-7
+Grid Iron's and DribbleHoops' runs at their own scale.
+
+Measured (before → after): a planted foot's slide in the cycle, 1.6–3.8 pixels a frame at the close-ups' scale → 0;
+the bones, thigh 2.9–6.3 and upper arm 1.0–6.3 units over a stride → one length; in the close-ups, the worst planted
+foot in a celebration 36 px a frame (a sliding teammate, the grass's parallax), in a substitution 22 px, in a duel
+15 px → under a pixel (0.3 px in the celebrations; the duels 2 px where the marker sets himself, RF-4).
+
+### The strips and the scoring sheet
+
+`tools/anim-run-sheet.mjs`: per pace (1.3, 3.5, 9 m/s) three rows of 24 frames (a second): the reference keys at their
+frames, before, after; the grass's marks go by at the runner's pace and the bar under a frame is lit where a foot is
+down. `tools/anim-strips.mjs` shows the runs where they fall in each sport's key moments.
+
+To score (1–5; under 3 goes on the fix list with the reference frame it misses):
+
+| Strip | Readability | Weight | Timing | Anatomy | Variety | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| Walk 1.3 m/s, after | | | | | | |
+| Jog 3.5 m/s, after | | | | | | |
+| Sprint 9 m/s, after | | | | | | |
+| Globall celebration run-in | | | | | | |
+| Kickball run through first | | | | | | |
+| Grid Iron carrier | | | | | | |
+| DribbleHoops break | | | | | | |
+
+### The run: fix list (open)
+
+- **RF-1** a run pulled up into a move (the shush): the far arm changes pace at the key (AR-5). The blend starts while
+  the arm is mid-swing; it should start from the swing's own end.
+- **RF-2** away from a stand: the near knee jerks at the first full stride (AR-5), as the setting-off blend hands over
+  to the run.
+- **RF-3** Kickball's slide into a base: the foot comes down 1.3 px from its swing's path as the slide starts (AR-6;
+  animstate.js's plant, which is the slides' own blending).
+- **RF-4** the duels: the marker setting himself holds his feet to 2 px (the run's checks pass; the jockeying is the
+  tackles family's).
+- Found by the slide survey and belonging to the next families (kicks and shots; tackles and slides; catches and
+  throws), listed here so they are not lost: the strike's run-up is 1.4 m/s (a walk) and its plant slides 12 px; the
+  punt's two steps slide 2.5 px; a Kickball fielder's legs swap in one frame going from the reach to the tag; the
+  kicker turns from square on to side on in one frame setting off for first; the gutted shooter turns round in one
+  frame. The rig change for anchors and close-ups at any size is still to come with them.
