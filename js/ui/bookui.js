@@ -6,7 +6,6 @@ import { tv } from './tv.js';
 import { beforeBet, liveGame, cutAt, snow, forgetStudios } from './channels/index.js';
 import { playedOn, forgetPlayed } from '../played.js';
 import { devOn } from './dev.js';
-import { wantReels } from './channels/ads.js';
 import { ready, soon } from './channels/soon.js';
 import * as D from '../data.js';
 import * as R from '../run.js';
@@ -49,7 +48,7 @@ function tuneSoon(r, key, build, tune) {
 }
 // The Book's shows, made before you walk in (a slice at a time while you are on the floor): what is on each set
 export function warmBook(run) {
-  playedOn(run); wantReels(); // (the commercials' frames: ui/channels/adreel.js)
+  playedOn(run);
   for (const ev of run.fs?.book?.events || []) { const sp = sportOf(ev.sport); if (!ev.bet) soon(`pre:${run.seed}:${ev.key}`, () => beforeBet(run, ev, sp)); }
 }
 // A game whose broadcast has run its length finishes, whether or not a set is showing it (TV-9)

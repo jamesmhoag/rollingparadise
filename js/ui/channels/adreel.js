@@ -3,13 +3,16 @@
 // 24 pictures a second, and kept small: each picture as runs of its tones, every one after the first of each two
 // seconds as runs of what changed from the one before (a byte a run: three bits of tone, five of length). Played back,
 // a picture costs a few hundredths of a millisecond, against up to twelve to draw.
-// They come drawn with the game (assets/tv/reels.bin, made in a browser by `npm run reels`, about 3 MB as it travels).
-// One from the file is checked the first time it airs: it airs drawn live, each picture against the file's, and once a
-// few agree (within a few pixels: a graphics card may draw a filmed die's edge a pixel apart) the file's is used from
-// then on; one that does not (its spot changed since the file was made) is drawn into frames here instead, as is a spot
-// the file does not have, after it first airs (so what it shows is loaded by then), a few pictures at a time when the
-// page has a moment (ui/channels/soon.js steps()), checked exactly. A spot that does not draw the same picture twice
-// (a pack torn on camera stays torn) is always drawn live. Nothing is drawn ahead of the spot's own first airing.
+// They come drawn with the game (assets/tv/reels.bin, made in a browser by `npm run reels`, about 3 MB as it travels),
+// fetched as the game loads, and played from the first airing: a spot in the file is never drawn in play, so nothing
+// it shows is made for it (a filmed jacket's model, a few seconds' work, is not built for the commercials at all).
+// Whether the file is up to date is the checks' business: it carries a fingerprint of the code the commercials are
+// drawn by, and `npm test` says when that code has changed since (tests/bookshow.mjs). In developer mode each spot from
+// the file airs drawn live the first time instead, checked picture by picture against the file's (within a few pixels:
+// a graphics card may draw a filmed die's edge a pixel apart), and one that does not agree is said so and drawn into
+// frames here. A spot the file does not have is drawn into frames here after it first airs (what it shows is loaded by
+// then), a few pictures at a time when the page has a moment (ui/channels/soon.js steps()), checked exactly. A spot
+// that does not draw the same picture twice (a pack torn on camera stays torn) is always drawn live.
 import { steps, WAIT, LIVE } from './soon.js';
 import { screen, TV_W, TV_H } from '../pix.js';
 import { fontsIdle } from '../brand.js';
@@ -57,6 +60,15 @@ export function apart(r, draw, at = PROBES) {
   finally { if (was) reels.set(r.id, was); else reels.delete(r.id); }
   return worst;
 }
+// How far apart two reels of one spot are, at a few of their pictures: the worst share of pixels (a spot with a life of
+// its own, a drink's fizz, a pack that stays torn, is drawn through twice from its start and kept if the two agree)
+export function alike(r1, r2) {
+  const a = new Uint8Array(N), b = new Uint8Array(N); let worst = 0;
+  for (const f of PROBES) { if (f >= r1.frames || f >= r2.frames) continue; for (let k = f - (f % WHOLE); k <= f; k++) { unpack(r1, k, a); unpack(r2, k, b); }
+    let d = 0; for (let i = 0; i < N; i++) if (a[i] !== b[i]) d++; worst = Math.max(worst, d / N); }
+  return worst;
+}
+export const NEAR = 0.02; // (the share of a picture two drawings of one spot may be apart and still be the same spot)
 // Whether draw() draws the same pictures twice (a spot that does not, a pack torn on camera staying torn, say, is
 // drawn live every time it airs)
 export function steady(draw, frames = 288) {
@@ -86,7 +98,7 @@ export function drawReels(list) {
 }
 // Second u of commercial id on scr: from its frames if they are in, else drawn live by draw(scr, u) (at the frames' own
 // moments), and checked against the file's or wanted here (see the top)
-const TMP = new Uint8Array(N), AGREE = 3, NEAR = 0.02;
+const TMP = new Uint8Array(N), AGREE = 3;
 export function airReel(scr, id, u, draw) {
   if (reelFrame(scr, id, u)) return;
   const f = Math.max(0, Math.floor(u * FPS)); draw(scr, f / FPS);
@@ -101,23 +113,25 @@ export function airReel(scr, id, u, draw) {
 export const wantReel = (id) => { const k = queue.findIndex(([x]) => x === id); if (k > 0) queue.unshift(...queue.splice(k, 1)); };
 // The reels drawn ahead, from url (gzipped: its header's length, the header as JSON { reels: [{ id, frames, n }], live },
 // then each reel's offsets and runs): held until each is checked, as it first airs
-export async function loadReels(url) {
+// (check: developer mode, each checked as it first airs; else each kept as it is)
+export async function loadReels(url, check = false) {
   if (!LIVE || typeof DecompressionStream === 'undefined') return 0;
   // (gzipped as it is kept; a server that unzips it on the way is fine too)
   let buf; try { const res = await fetch(url); if (!res.ok) return 0; buf = new Uint8Array(await res.arrayBuffer());
     if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); } catch { return 0; }
   const { reels: file, live } = unpackFile(buf);
   for (const id of live) LIVE_ONLY.add(id);
-  for (const r of file) if (!reels.has(r.id)) filed.set(r.id, r);
+  for (const r of file) if (!reels.has(r.id)) { if (check) filed.set(r.id, r); else keep(r); }
   return file.length;
 }
 export function unpackFile(buf) {
   const dv = new DataView(buf.buffer, buf.byteOffset), n = dv.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + n)));
-  let o = 4 + n; return { live: head.live || [], reels: head.reels.map((r) => { const at = new Uint32Array(buf.slice(o, o + (r.frames + 1) * 4).buffer); o += (r.frames + 1) * 4; const bytes = buf.slice(o, o + r.n); o += r.n; return { id: r.id, at, bytes, frames: r.frames }; }) };
+  let o = 4 + n; return { live: head.live || [], src: head.src ?? null, reels: head.reels.map((r) => { const at = new Uint32Array(buf.slice(o, o + (r.frames + 1) * 4).buffer); o += (r.frames + 1) * 4; const bytes = buf.slice(o, o + r.n); o += r.n; return { id: r.id, at, bytes, frames: r.frames }; }) };
 }
-// (the file's bytes, for the tool that makes it: tools/reels.mjs; live: the ones drawn live, not kept)
-export function packFile(live = []) {
-  const all = [...reels], head = new TextEncoder().encode(JSON.stringify({ reels: all.map(([id, r]) => ({ id, frames: r.frames, n: r.bytes.length })), live }));
+// (the file's bytes, for the tool that makes it: tools/reels.mjs; live: the ones drawn live, not kept; src: the
+// fingerprint of the code they were drawn by)
+export function packFile(live = [], src = null) {
+  const all = [...reels], head = new TextEncoder().encode(JSON.stringify({ reels: all.map(([id, r]) => ({ id, frames: r.frames, n: r.bytes.length })), live, src }));
   const size = 4 + head.length + all.reduce((a, [, r]) => a + r.at.byteLength + r.bytes.length, 0), out = new Uint8Array(size);
   new DataView(out.buffer).setUint32(0, head.length, true); out.set(head, 4); let o = 4 + head.length;
   for (const [, r] of all) { out.set(new Uint8Array(r.at.buffer, r.at.byteOffset, r.at.byteLength), o); o += r.at.byteLength; out.set(r.bytes, o); o += r.bytes.length; }
