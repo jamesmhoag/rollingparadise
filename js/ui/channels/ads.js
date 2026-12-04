@@ -14,6 +14,7 @@
 //  10 Sports Book      a coin turning over, gold raining and stacking over the games, cut to the beat, the board
 //  11 Paradise Casino  the whole House cut to a beat: roll, stack, sip, rip, bet, win; then the sign
 // commercial(scr, b, k, sec) draws a break (b: { ads, dur }) at k (0 … 1) through it.
+import { shotNote } from '../intents.js';
 import * as D from '../../data.js';
 import { t } from '../../text.js';
 import { AD_CARD, AD_EACH } from '../../sport/packing.js';
@@ -680,7 +681,8 @@ export const reelList = REELS;
 let reeling = false;
 export const wantReels = (check = false) => { if (reeling) return; reeling = true; loadReels('assets/tv/reels.bin', check).finally(() => drawReels(REELS())); };
 export function commercial(scr, b, k, sec) {
-  const s = k * b.dur; wantReels();
+  shotNote(scr, 'ad');
+  const s = k * b.dur; wantReels(); wantSports();
   if (s < AD_CARD) return breakCard(scr, s, sec);
   const i = Math.min(b.ads.length - 1, Math.floor((s - AD_CARD) / AD_EACH)), u = s - AD_CARD - i * AD_EACH;
   // (BR-3 about one break in two, its middle spot is the station's own)

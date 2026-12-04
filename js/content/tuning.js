@@ -78,6 +78,11 @@ export const TUNING = {
   // TIP too. Each group is capped at capTop for the primary and capOther for the other two: +2 / +1 / +1.
   occupancy: { t1: 1, t2: 1, both: 1, capTop: 2, capOther: 1 },
   // the Sports Book
+  // athlete cards (docs/ATHLETE-CARDS.md): Athlete Packs at the Sports Book, for collecting
+  athletes: {
+    packPrice: [15, 30, 60, 120], // an Athlete Pack's price on each floor
+    perPack: 5, // cards in a pack
+  },
   book: {
     vigLo: 0.04, // the House's margin on a game between two it knows well (long records, a steady season): every bet priced as if its chance were this much more (docs/BOOK.md, BK-3)
     vigHi: 0.1, // … on one it barely knows (new sides, thin records)

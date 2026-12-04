@@ -1974,3 +1974,15 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .want-tab { font-style: normal; font-size: 10px; font-weight: 800; padding: 2px 5px; border-radius: 6px; background: var(--gold); color: #1a1030; flex: none; }
 /* drawing up a parlay: each price on the board is what the whole parlay would pay with that leg on (BK-9) */
 .odds .btn.odd.pl-next { font-style: italic; color: var(--gold, #e8c66a); }
+/* athlete cards (docs/ATHLETE-CARDS.md): a card turns over on a click; an empty sleeve for one not yet pulled */
+.ac-card { position: relative; width: 144px; height: 192px; border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); flex: none; }
+.ac-card .ac-front { display: block; image-rendering: pixelated; border-radius: 8px; }
+.ac-card .ac-back { display: none; position: absolute; inset: 0; padding: 10px; border-radius: 8px; background: #d3e2c8; color: #0d1a12; font-size: 11.5px; flex-direction: column; gap: 4px; overflow: hidden; }
+.ac-card .ac-back .dim { color: #365c42; } .ac-card.flipped .ac-front { visibility: hidden; } .ac-card.flipped .ac-back { display: flex; }
+.ac-line { gap: 6px; } .ac-line span:last-child { text-align: right; }
+.ac-missing { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 2px dashed rgba(211, 226, 200, .25); box-shadow: none; color: rgba(211, 226, 200, .4); }
+.ac-count, .ac-new { position: absolute; top: -7px; right: -6px; font-style: normal; font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 8px; background: var(--gold); color: #1a1030; }
+.ac-new { left: -6px; right: auto; background: #7fe08a; }
+.ac-pack, .ac-row { gap: 14px; } .ac-coll { gap: 8px; margin-bottom: 18px; } .ac-coll h3 { margin: 0; }
+.ac-coll, .ac-binder-sub { grid-column: 1 / -1; width: 100%; }
+.ac-row .ac-card { width: 96px; height: 128px; } .ac-row .ac-front { width: 96px !important; height: 128px !important; } .ac-row .ac-back { font-size: 9.5px; padding: 6px; }

@@ -20,6 +20,7 @@ import { DIVE } from '../animstate.js';
 import { reach, byHeight } from '../fit.js';
 import { tire } from '../variety.js';
 import { fanShot } from './highlights.js';
+import { shotNote } from '../intents.js';
 import { F as GF, sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, ball as bigBall, card, spray, burst, rundown, callTimes, callStrip, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, setLight, lightOf, HOUSE } from '../fieldcam.js';
@@ -97,7 +98,9 @@ const followOf = (kind) => (kind === 'grounder' ? FOLLOW.low : kind === 'bunt' ?
 const HOPS = new Set(['fly', 'pop', 'liner', 'slice', undefined]); // (the kicks that come off the plant foot: the airborne ones, and a whiff)
 // (the umpire: a light shirt over black, to stand out against the backstop)
 const REF = { skin: H, sleeve: H, suit: H, thigh: K, legs: K, shoes: K };
-const WALK = flow(RUN_FRAMES, 10), TROT = flow(RUN_FRAMES, 13), BOUNCE = swing('stand', 'ready2', 3), CHEER = swing(P.clap, P.arms, 3), YES = swing(P.arms, P.yes, 3); // (a ball game's cheering: both arms up, a clap, a fist down by the hip; not a footballer's star jump and roar)
+const DUG_UP = [];
+const WALK = flow(RUN_FRAMES, 10), TROT = flow(RUN_FRAMES, 13), BOUNCE = swing('stand', 'ready2', 3), CHEER = swing(P.clap, P.arms, 3), YES = swing(P.arms, P.yes, 3);
+DUG_UP.push(CHEER, YES, swing(P.clap, P.clap, 5), swing(P.arms, P.arms, 2), swing(P.yes, P.clap, 4)); // (a ball game's cheering: both arms up, a clap, a fist down by the hip; not a footballer's star jump and roar)
 
 // ---------- the match's people ----------
 // who: { teams: [two team indexes], records, forms }. The home side changes tone if both wear the same.
@@ -702,7 +705,8 @@ function dugout(scr, b, k, sec, sd) {
   for (let x = 6; x < SW; x += 38) scr.rect(x, 24, 3, 60, S);
   scr.rect(0, 84, SW, 5, M); scr.rect(0, 84, SW, 1, H); // (the bench)
   scr.rect(0, 100, SW, 20, E); scr.rect(0, 100, SW, 1, H); scr.tone(0, 101, SW, 3, 1);
-  [3, 5, 6, 7, 1].forEach((id, n) => drawAt(scr, up ? CHEER : n % 2 ? 'sat' : 'satSlap', s + n * 0.3, 20 + n * 26, 1, kit(sd, team, id), sec, { scale: 1.9, y: up ? 98 : 92, big: 1, view: up ? 'front' : null, as: up ? 'flexFront' : 'stand', lift: up ? Math.round(Math.max(0, wave(sec, 7, n)) * 6) : 0, shadow: false }));
+  // (A-7 up for a dinger each their own way and time: a cheer, a yes, a clap, the arms; and their own variant of it)
+  [3, 5, 6, 7, 1].forEach((id, n) => drawAt(scr, up ? DUG_UP[(n * 3 + (b.t | 0)) % DUG_UP.length] : n % 2 ? 'sat' : 'satSlap', s + n * 0.37 + hash(id * 5 + (b.t | 0)) * 0.6, 20 + n * 26, 1, kit(sd, team, id), sec, { scale: 1.9, y: up ? 98 : 92, big: 1, view: up ? 'front' : null, as: up ? 'flexFront' : 'stand', lift: up && n % 3 !== 1 ? Math.round(Math.max(0, wave(sec, 6 + n, n * 1.3)) * (4 + (n % 2) * 3)) : 0, shadow: false, vary: id * 7 + n }));
   scr.rect(0, 94, SW, 2, W); scr.rect(0, 96, SW, 1, H); for (let x = 12; x < SW; x += 30) scr.rect(x, 94, 2, 12, H); // (the rail)
   drawAt(scr, up ? CHEER : 'hug', s, 140, -1, { look: sd.look[team], animal: TEAMS[sd.ix[team]].manager, build: 'kickball' }, sec, { scale: 2.2, y: 116, big: 2, view: up ? 'front' : null, as: up ? 'flexFront' : 'stand' });
 }
@@ -781,6 +785,9 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
     draw(scr, sec) {
       setHouse(house); setLight(light);
       const f = frame(bc, sec), { b, k } = f;
+      if (scr.notes) { // (A-11 the shot's intent: the first noted is the shot)
+        const bank = b.kind === 'swap' ? shotIn(stopPlan(b.dur, SWAP_BANK, Math.round(b.t * 10)), k * b.dur).name : null;
+        shotNote(scr, b.scene === 'ad' ? 'ad' : bank ? ({ swap: 'field', dugout: 'dugout', other: 'dugout', stand: 'fans' }[bank]) : b.scene === 'roll' ? 'roll' : b.scene === 'close' ? `close:${b.cam || b.close}` : b.scene === 'desk' ? 'booth' : b.scene); }
       if (b.scene === 'ad') return commercial(scr, b, k, sec);
       sd.tired = Math.min(1, Math.max(0, ((b.inn ?? 1) - 1) / 9)) * 0.3; sd.ft = b.kt != null ? 1 - b.kt : null; sd.rl = b.e?.rl ?? b.rl; // (VA-5 how far into the match)
       if (b.scene === 'roll') ROLL[b.kind](scr, b, k, sec, sd, cast);
