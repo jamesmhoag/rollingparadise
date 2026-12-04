@@ -51,7 +51,7 @@ export const GAITS = {
 //   stretch  the push leg lengthened at the toe-off and the reaching leg in the flight, the stance leg gathered at
 //            mid-stance (squash and stretch scaled with speed);
 //   arms     the arms' swing wider from the shoulder.
-export const EXAGGERATE = { lean: 7, tilt: 4, toeOff: 7, flight: 8, fold: 10, push: 0.05, reach: 0.05, gather: 0, arms: 0.35 };
+export const EXAGGERATE = { lean: 7, tilt: 4, toeOff: 7, flight: 8, fold: 10, push: 0.05, reach: 0.05, gather: 0, arms: 0.35, armsFwd: 0.1 };
 const E_OF = { walk: 0, jog: 0.35, run: 0.65, sprint: 1 };
 function exaggerate(P, w, e, X = EXAGGERATE) {
   if (!e) return P;
@@ -61,7 +61,7 @@ function exaggerate(P, w, e, X = EXAGGERATE) {
   if (w === 'off') { add('hipR', 'flex', -X.toeOff * e); add('hipL', 'flex', X.flight * e * 0.5); }
   if (w === 'fly') { add('hipL', 'flex', X.flight * e); add('hipR', 'flex', -X.toeOff * e * 0.7); }
   if (w === 'mid') Q.kneeL = { ...Q.kneeL, flex: Math.min(150, Q.kneeL.flex + X.fold * e) }; /* (the heel under the seat, short of the knee's last 5°) */
-  for (const s of ['L', 'R']) { const f = Q[`shoulder${s}`]?.flex ?? 0; Q[`shoulder${s}`] = { ...Q[`shoulder${s}`], flex: f * (1 + X.arms * e) }; }
+  for (const s of ['L', 'R']) { const f = Q[`shoulder${s}`]?.flex ?? 0; Q[`shoulder${s}`] = { ...Q[`shoulder${s}`], flex: f * (1 + (f < 0 ? X.arms : X.armsFwd) * e) - (f > 0 ? X.lean * e * 0.8 : 0) }; } // (the back swing wider; the front hand still to the chin, not the face, against the lean)
   const st = { ...(Q.stretch || {}) }, mul = (k, m) => { st[k] = (st[k] ?? 1) * m; };
   if (w === 'off') { mul('thighR', 1 + X.push * e); mul('shinR', 1 + X.push * e); }
   if (w === 'fly') { mul('thighL', 1 + X.reach * e); mul('shinL', 1 + X.reach * e); mul('shinR', 1 + X.reach * e * 0.6); }
@@ -69,7 +69,7 @@ function exaggerate(P, w, e, X = EXAGGERATE) {
   Q.stretch = st; return Q;
 }
 export function gait(name, take) {
-  const g = GAITS[name], d = RC.duty(g.pace), T = 2 / RC.stepRate(g.pace), when = { td: 0, mid: 0.45 * d, off: d, fly: d + 0.25 * (0.5 - d), hs: 0, load: d - 0.5, wmid: 0.3, term: 0.45 };
+  const g = GAITS[name], d = RC.duty(g.pace), T = 2 / RC.stepRate(g.pace), when = { td: 0, mid: 0.45 * d, off: d, fly: d + 0.4 * (0.5 - d), hs: 0, load: d - 0.5, wmid: 0.3, term: 0.45 };
   const keys = g.keys.map(([pn, w, stc]) => { const p = POSES.find((q) => q.name === pn), P = fit(p.base, p.want, body).P; let Q = P; if (take !== 'before') { if (g.squash[w]) Q.stretch = { ...g.squash[w] }; Q = exaggerate(Q, w, E_OF[name] ?? 0); } return { name: pn, at: when[w], P: Q, stance: stc, side: 'R', lift: p.lift || 0 }; });
   const o = { body, stride: T, speed: g.pace / M_UNIT, g: 9.81 / M_UNIT, how: take === 'before' ? 'linear' : 'eased', overlap: take !== 'before', squash: take !== 'before', accents: take === 'before' ? [] : g.accents };
   const at = cycle(keys, o);
@@ -135,6 +135,9 @@ export function measureTake(G, fps = 60, strides = 2, map = null) {
   res.easedTurns = turns ? eased / turns : 1;
   // the hips' rise and fall (cm), the flight (frames)
   const ys = frames.map((f) => f.P.root.y); res.bob = (Math.max(...ys) - Math.min(...ys)) * M_UNIT * 100;
+  // the hips' path up and down: its sharpest change of speed (m/s²; a landing's jolt is a few g, a jump in the path is
+  // hundreds)
+  res.hipsJolt = 0; for (let i = 2; i < ys.length; i++) res.hipsJolt = Math.max(res.hipsJolt, Math.abs(ys[i] - 2 * ys[i - 1] + ys[i - 2]) * fps * fps * M_UNIT);
   res.flight = frames.filter((f) => !f.P.downs.L && !f.P.downs.R).length / strides;
   return { res, frames };
 }
@@ -193,7 +196,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const takes = { before: gait(name, 'before'), after: gait(name, 'after') }, out = {};
     for (const [tk, G] of Object.entries(takes)) out[tk] = measureTake(G).res;
     const a24 = measureTake(takes.after, 24).res, tp = taper(takes.after), t24 = measureTake(takes.after, 24, 2, tp).res;
-    const f = (r) => `bones ${r.bones.toExponential(1)}; outside ${r.outside}${r.outsideWhat.length ? ` (${r.outsideWhat.join(', ')})` : ''}; slide ${r.slide.toFixed(3)} u; under ${r.under.toFixed(2)} u; down ${r.down.toFixed(1)} fr of ${r.strideFrames.toFixed(1)}; flight ${r.flight.toFixed(1)} fr; snap ${(r.snap.v / 1000).toFixed(0)}k°/s² (${r.snap.k} at ${r.snap.t?.toFixed(3)}s); arcs (peak acceleration, × its average) ${Object.entries(r.arcs).map(([k, v]) => `${k} ${v.max.toFixed(0)} m/s² ×${v.spike.toFixed(1)}`).join(', ')}; eased turns ${(r.easedTurns * 100).toFixed(0)}%; hips bob ${r.bob.toFixed(1)} cm`;
+    const f = (r) => `bones ${r.bones.toExponential(1)}; outside ${r.outside}${r.outsideWhat.length ? ` (${r.outsideWhat.join(', ')})` : ''}; slide ${r.slide.toFixed(3)} u; under ${r.under.toFixed(2)} u; down ${r.down.toFixed(1)} fr of ${r.strideFrames.toFixed(1)}; flight ${r.flight.toFixed(1)} fr; snap ${(r.snap.v / 1000).toFixed(0)}k°/s² (${r.snap.k} at ${r.snap.t?.toFixed(3)}s); arcs (peak acceleration, × its average) ${Object.entries(r.arcs).map(([k, v]) => `${k} ${v.max.toFixed(0)} m/s² ×${v.spike.toFixed(1)}`).join(', ')}; eased turns ${(r.easedTurns * 100).toFixed(0)}%; hips bob ${r.bob.toFixed(1)} cm, sharpest ${r.hipsJolt.toFixed(0)} m/s²`;
     console.log(`\n${name} (${takes.after.pace} m/s, a stride ${takes.after.T.toFixed(3)} s, a foot down ${(takes.after.d * takes.after.T).toFixed(3)} s; ${takes.after.o.flightUnits != null ? `in the stance the body goes ${takes.after.o.contactUnits.map((u) => (u * M_UNIT).toFixed(2)).join(' / ')} m, in the air ${(takes.after.o.flightUnits * M_UNIT).toFixed(2)} m` : `both feet down ${((takes.after.d - 0.5) * takes.after.T).toFixed(3)} s each step, never in the air; a stride ${(takes.after.pace * takes.after.T).toFixed(2)} m`})`);
     // the taper to 24: where each key moment falls among the picture's frames (a 24th of a second each)
     const G = takes.after, moments = [...G.keys.map((k) => [k.name.replace(/^\w+ /, ''), k.at]), ...G.keys.map((k) => [`${k.name.replace(/^\w+ /, '')} (other foot)`, k.at + 0.5])].sort((a, b) => a[1] - b[1]);
