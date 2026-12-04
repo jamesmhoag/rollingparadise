@@ -18,12 +18,12 @@ export const HEADS3 = {
   fox: [['s', [0, 2.0, 0], 1.9, E], ['c', [1.2, 1.85, 0], [4.2, 1.25, 0], 1.1, 0.42, E], ['c', [0.3, 1.0, 0], [3.7, 0.9, 0], 1.25, 0.36, W], ['ss', [0.2, 1.2, 1.0], 1.15, W], ['s', [4.55, 1.3, 0], 0.44, K], ['cc', [-0.4, 3.3, 1.05], [-0.7, 5.3, 1.45], 0.78, 0.14, E], eye(1.5, 2.5, 1.2)],
   ant: [['s', [0.2, 2.0, 0], 1.85, E], ['s', [1.5, 1.6, 0], 1.3, E], ['ss', [1.2, 2.35, 1.3], 0.6, S], ['cc', [2.3, 1.0, 0.55], [3.3, 0.55, 0.15], 0.36, 0.16, S], ['cc', [0.8, 3.5, 0.6], [1.4, 4.9, 1.0], 0.22, 0.2, E], ['cc', [1.4, 4.9, 1.0], [2.7, 5.3, 1.2], 0.2, 0.18, E], ['c', [0, -0.6, 0], [0, 0.8, 0], 0.6, 0.7, S]],
   yak: [['s', [0, 2.05, 0], 2.1, E], ['c', [1.0, 1.35, 0], [3.2, 0.95, 0], 1.5, 1.15, S], ['s', [3.85, 1.0, 0], 0.78, E], ['ss', [4.45, 1.1, 0.3], 0.22, K], ['ss', [0, 0.7, 0.9], 1.3, S], ['cc', [0, 3.4, 1.3], [0.2, 4.2, 2.6], 0.42, 0.32, W], ['cc', [0.2, 4.2, 2.6], [0.9, 5.5, 2.9], 0.32, 0.1, W], eye(1.65, 2.25, 1.5, 0.28)],
-  emu: [['c', [0, -1.6, 0], [0.3, 2.2, 0], 0.6, 0.55, E], ['s', [0.6, 2.8, 0], 1.15, E], ['s', [0.3, 3.3, 0], 0.9, S], ['c', [1.4, 2.8, 0], [3.4, 2.6, 0], 0.5, 0.16, W], ['ss', [1.15, 3.0, 0.8], 0.36, W], eye(1.4, 3.0, 0.9, 0.18)],
-  olm: [['cc', [-0.5, 1.6, 0.45], [3.8, 1.3, 0.3], 1.2, 0.8, W], ['cc', [-0.9, 2.2, 1.0], [-2.0, 3.3, 1.6], 0.3, 0.26, E], ['cc', [-0.9, 2.0, 1.2], [-2.3, 2.3, 2.0], 0.3, 0.26, E], ['cc', [-0.9, 1.7, 1.2], [-2.0, 1.3, 1.9], 0.3, 0.26, E], eye(2.3, 1.95, 0.8, 0.26, E)],
+  emu: [['c', [0, -1.6, 0], [0.25, 1.3, 0], 0.6, 0.55, E], ['s', [0.6, 1.9, 0], 1.15, E], ['s', [0.3, 2.4, 0], 0.9, S], ['c', [1.4, 1.9, 0], [3.4, 1.7, 0], 0.5, 0.16, W], ['ss', [1.15, 2.1, 0.8], 0.36, W], eye(1.4, 2.1, 0.9, 0.18)], // (a shorter neck than the drawing's, so the head at its full size does not tower over the others)
+  olm: [['c', [-0.2, -0.9, 0], [0.1, 1.3, 0], 0.7, 0.85, W], ['cc', [0.2, 1.75, 0.5], [3.5, 1.4, 0.35], 1.3, 0.95, W], ['cc', [0.6, 2.3, 0.95], [-0.3, 3.4, 1.45], 0.3, 0.26, E], ['cc', [0.5, 2.0, 1.2], [-0.5, 2.5, 1.95], 0.3, 0.26, E], ['cc', [0.5, 1.7, 1.2], [-0.3, 1.15, 1.85], 0.3, 0.26, E], eye(2.4, 2.1, 0.95, 0.26, E)], // (the nub at the back of the head down into the shoulders, as the drawing has it; the gills fanned from just behind the eyes)
   eel: [['c', [-0.8, 1.6, 0], [3.2, 1.55, 0], 1.6, 1.1, S], ['c', [0.5, 0.7, 0], [3.5, 0.85, 0], 0.9, 0.6, S], ['c', [-1.6, 3.0, 0], [1.6, 3.2, 0], 0.55, 0.3, E], ['c', [-1.9, 3.9, 0], [0.3, 3.85, 0], 0.36, 0.3, E], ['ss', [3.45, 1.1, 0.5], 0.24, W], ['ss', [2.2, 2.05, 0.92], 0.42, W], eye(2.5, 2.05, 1.02, 0.2)],
   cod: [['c', [-0.8, 1.8, 0], [3.0, 1.6, 0], 1.7, 1.0, E], ['c', [-0.6, 1.0, 0], [2.8, 1.0, 0], 1.4, 0.7, W], ['s', [3.7, 1.4, 0], 0.46, K], ['ss', [1.9, 2.25, 1.02], 0.46, W], eye(2.2, 2.25, 1.12, 0.22), ['c', [-1.7, 3.5, 0], [-0.2, 3.0, 0], 0.36, 0.5, E], ['c', [2.6, 0.4, 0], [2.7, -0.4, 0], 0.16, 0.14, W], ['cc', [0.4, 1.6, 1.5], [-0.6, 1.2, 1.9], 0.4, 0.2, S]],
   bat: [['s', [0, 2.0, 0], 1.9, S], ['c', [1.2, 1.7, 0], [3.4, 1.5, 0], 1.1, 0.7, S], ['c', [3.3, 1.9, 0], [3.5, 3.4, 0], 0.46, 0.2, S], ['cc', [-0.5, 3.2, 1.1], [-1.0, 5.7, 1.9], 0.92, 0.26, S], ['cc', [-0.2, 3.5, 1.2], [-0.6, 5.0, 1.75], 0.52, 0.16, E], eye(1.35, 2.45, 1.22, 0.3, W)],
-  asp: [['cc', [-0.5, 1.9, 0.5], [3.0, 1.6, 0.25], 1.3, 0.8, S], ['c', [-0.3, 1.0, 0], [2.6, 1.0, 0], 1.0, 0.5, E], ['c', [0, -1.2, 0], [-0.3, 1.2, 0], 0.85, 0.95, E], eye(1.95, 2.3, 1.05, 0.32, W), ['c', [3.5, 1.35, 0], [4.5, 1.5, 0], 0.16, 0.14, E], ['cc', [4.5, 1.5, 0], [5.0, 1.7, 0.3], 0.14, 0.12, E]],
+  asp: [['cc', [0.2, 1.9, 0.5], [3.7, 1.6, 0.25], 1.3, 0.8, S], ['c', [0.4, 1.0, 0], [3.3, 1.0, 0], 1.0, 0.5, E], ['c', [0, -1.2, 0], [0.1, 1.2, 0], 0.85, 0.95, E], eye(2.65, 2.3, 1.05, 0.32, W), ['c', [4.2, 1.35, 0], [5.2, 1.5, 0], 0.16, 0.14, E], ['cc', [5.2, 1.5, 0], [5.7, 1.7, 0.3], 0.14, 0.12, E]], // (the head out in front of its short straight neck, as the drawing has it)
   fly: [['s', [0.2, 2.0, 0], 1.5, S], ['ss', [0.9, 2.2, 1.05], 1.45, stripes], ['c', [1.6, 1.0, 0], [2.2, -0.3, 0], 0.4, 0.5, S], ['cc', [0.6, 3.4, 0.4], [1.0, 4.7, 0.7], 0.17, 0.15, K]],
 };
 // What can be worn over a head (docs/GRIDIRON.md GT-4). The leather helmet in its leather c with its seams in tone
@@ -47,6 +47,24 @@ export function roundHeight(animal) {
   const parts = HEADS3[animal] || HEADS3.owl; let lo = Infinity, hi = -Infinity;
   for (const pt of parts) { const pts = pt[0][0] === 's' ? [[pt[1], pt[2]]] : [[pt[1], pt[3]], [pt[2], pt[4]]]; for (const [c, r] of pts) { lo = Math.min(lo, c[1] - r); hi = Math.max(hi, c[1] + r); } }
   return hi - lo;
+}
+// How much head there is in the round at size 1 (cubic units): the volume its parts fill above the neck's top (y 0.8;
+// an emu's or an asp's neck, an olm's nub are neck, not head). Heads are sized to the same volume (packing.js
+// roundSize), not the same height: a long flat head and a tall round one hold the same amount.
+const VOL = new Map();
+export function roundVolume(animal, above = 0.8) {
+  const k = `${animal}:${above}`; if (VOL.has(k)) return VOL.get(k);
+  const balls = [];
+  for (const pt of HEADS3[animal] || HEADS3.owl) for (const m of pt[0].length > 1 ? [1, -1] : [1]) {
+    if (pt[0][0] === 's') { balls.push([pt[1][0], pt[1][1], pt[1][2] * m, pt[2]]); continue; }
+    const [a, b] = [pt[1], pt[2]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.1));
+    for (let i = 0; i <= n; i++) { const t = i / n; balls.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (a[2] + (b[2] - a[2]) * t) * m, pt[3] + (pt[4] - pt[3]) * t]); }
+  }
+  let x0 = Infinity, x1 = -Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [x, y, z, r] of balls) { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); z0 = Math.min(z0, z - r); z1 = Math.max(z1, z + r); }
+  const d = 0.1; let n = 0;
+  for (let x = x0; x <= x1; x += d) for (let y = above; y <= y1; y += d) for (let z = z0; z <= z1; z += d) if (balls.some(([bx, by, bz, r]) => (x - bx) ** 2 + (y - by) ** 2 + (z - bz) ** 2 <= r * r)) n++;
+  VOL.set(k, n * d * d * d); return n * d * d * d;
 }
 // A head for athlete(): head3(animal, { turn: the head turned on the neck (radians, to its right), nod: tipped down,
 // size }) → what athlete() calls to put it on the body, with what it draws by.

@@ -135,7 +135,7 @@ export function rig(pose, plane = 'side', B = BUILDS.globall) {
 // A layer the size of the picture: for every pixel the depth of what is nearest there, its tone, how the light falls
 // on it (a band: lit, plain, in shade) and which part of the body it is.
 const EMPTY = 255, FLAT = 64, HEADP = 1, TORSO = 2;
-let LW = 0, LH = 0, DEP, TON, BND, PRT, bx0, by0, bx1, by1, ONLY = null, PB = 0, FAR = []; // (PB: the figure's part numbers start here, when several share a layer; FAR: the far parts of all of them) // (ONLY: the parts to draw, when only some are wanted)
+let LW = 0, LH = 0, DEP, TON, BND, PRT, bx0, by0, bx1, by1, ONLY = null, PB = 0, FAR = [], ZG = 2.6, SOFT = null; // (PB: the figure's part numbers start here, when several share a layer; FAR: the far parts of all of them) // (ONLY: the parts to draw, when only some are wanted)
 function layer(w, h) { FAR = []; if (LW !== w || LH !== h) { LW = w; LH = h; DEP = new Float32Array(w * h); TON = new Uint8Array(w * h).fill(EMPTY); BND = new Int8Array(w * h); PRT = new Uint8Array(w * h); } bx0 = w; by0 = h; bx1 = -1; by1 = -1; }
 const LX = -0.42, LY = -0.74, LZ = 0.52; // (the light: from above and the left, a little toward us)
 // one sphere: centre and radius in pixels, depth toward us. tone: a tone, or (nx, ny, nz) → a tone (a kit's pattern)
@@ -173,9 +173,7 @@ export function athlete(scr, pose, look, o = {}) {
   if (o.dry) return joints; // (only where the joints come out)
   if (!o.join || LW !== scr.w || LH !== scr.h) layer(scr.w, scr.h); ONLY = o.only ? new Set(o.only) : null; PB = o.join ? 32 : 0; // (join: drawn into the layer the last figure held, as one with it: AN-31)
   const dot3 = (v, n) => v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
-  const sph = (c, r, tone, part) => { const q = pr(c); ball(q[0], q[1], q[2], r * z, tone, part); };
-  // a run of spheres from a to b, the radius going from ra to rb
-  const run = (a, b, ra, rb, tone, part) => { const p = pr(a), q = pr(b), n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 1.3)); for (let i = 0; i <= n; i++) { const t = i / n; ball(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, (ra + (rb - ra) * t) * z, tone, part); } };
+  const { sph, run } = strokes(pr, z);
   // a muscle on a bone a → b: from t0 to t1 along it, pushed out to one side (off), swelling to r in its belly
   const muscle = (a, b, t0, t1, off, d0, d1, r0, r1, tone, part) => run(add(mixv(a, b, t0), mul(off, d0)), add(mixv(a, b, t1), mul(off, d1)), r0, r1, tone, part);
   const skin = look.skin, shorts = look.thigh ?? look.suit, socks = look.legs, boots = look.shoes ?? K, sleeve = look.sleeve ?? skin, depth0 = pr(mixv(sk.pelvis, sk.chest, 0.6))[2];
@@ -238,9 +236,15 @@ export function athlete(scr, pose, look, o = {}) {
   else sph(sk.head, 1.5, skin, HEADP);
   far.forEach((v, k) => { if (v) FAR[k + PB] = true; }); PB = 0;
   if (o.hold) { ONLY = null; return joints; } // (held: another figure is drawn into the same layer before it goes onto the picture)
-  // ----- the light, the line of shadow where one part crosses another, the outline; and onto the picture -----
+  ZG = z;
+  paint(scr);
+  return joints;
+}
+// The layer onto the picture: the light, the line of shadow where one part crosses another, the outline (shared with
+// body.js, which draws into the same layer)
+export function paint(scr) {
   if (bx1 >= bx0) {
-    const gap = 0.75 * z;
+    const gap = 0.75 * ZG;
     for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) {
       const i = y * LW + x; let c = TON[i]; if (c === EMPTY) continue;
       const part = PRT[i], band = BND[i];
@@ -248,7 +252,7 @@ export function athlete(scr, pose, look, o = {}) {
       else if (band === -2) { if (y === LH - 1 || TON[i + LW] === EMPTY) c = shadeOf(c); } // (a drawn head: shade along its under edge only)
       else {
         // (the part in front, up and to the left, throws a line of shadow here)
-        let cast = false; for (const off of [-LW - 1, -1, -LW]) { const t = i + off; if (t >= 0 && x > 0 && TON[t] !== EMPTY && PRT[t] !== part && DEP[t] - DEP[i] > gap && !(PRT[t] % 32 === HEADP && part % 32 === TORSO)) { cast = true; break; } }
+        let cast = false; for (const off of [-LW - 1, -1, -LW]) { const t = i + off; if (t >= 0 && x > 0 && TON[t] !== EMPTY && PRT[t] !== part && DEP[t] - DEP[i] > gap && !(PRT[t] % 32 === HEADP && part % 32 === TORSO) && !(SOFT && SOFT(PRT[t], part))) { cast = true; break; } }
         c = cast || band < 0 ? shadeOf(c) : band > 0 ? sheenOf(c) : c;
         // (black on black: the edge of the nearer part catches the light instead)
         if (c === K) for (const off of [LW + 1, 1, LW]) { const t = i + off; if (t < LW * LH && TON[t] !== EMPTY && PRT[t] !== part && DEP[i] - DEP[t] > gap && (TON[t] & 7) === K) { c = sheenOf(K); break; } }
@@ -261,8 +265,16 @@ export function athlete(scr, pose, look, o = {}) {
     }
     for (let y = by0; y <= by1; y++) TON.fill(EMPTY, y * LW + bx0, y * LW + bx1 + 1);
   }
-  ONLY = null;
-  return joints;
+  ONLY = null; SOFT = null;
 }
+// (for body.js: a fresh layer the size of the picture, a sphere into it, the far parts marked, the scale for the shadow
+// line's gap, and which pairs of parts meet without a line of shadow between them, soft(a, b))
+// a sphere at a body-space point, and a run of spheres from a to b with the radius going from ra to rb, through a
+// projection pr (body space to the picture's x, y and depth) at z pixels a unit (shared with the sport rig, body.js)
+export function strokes(pr, z, den = 1.3) {
+  return { sph: (c, r, tone, part) => { const q = pr(c); ball(q[0], q[1], q[2], r * z, tone, part); },
+    run: (a, b, ra, rb, tone, part) => { const p = pr(a), q = pr(b), n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * den)); for (let i = 0; i <= n; i++) { const t = i / n; ball(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, (ra + (rb - ra) * t) * z, tone, part); } } };
+}
+export const draw3 = { paint: (scr) => paint(scr), layer: (w, h) => layer(w, h), ball: (...a) => ball(...a), far: (k) => { FAR[k] = true; }, scale: (z) => { ZG = z; }, soft: (f) => { SOFT = f; } };
 // joints placed on the picture (pix.js place(): z pixels a unit, facing dir, about (ax, gy)) → the pose they are of
 export const unplace = (J, ax, gy, dir, z) => J.map(([x, y]) => [((x - ax) * dir) / z, (y - gy) / z]);

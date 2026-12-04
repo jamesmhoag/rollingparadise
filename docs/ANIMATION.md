@@ -480,3 +480,208 @@ To score (1–5; under 3 goes on the fix list with the reference frame it misses
   punt's two steps slide 2.5 px; a Kickball fielder's legs swap in one frame going from the reach to the tag; the
   kicker turns from square on to side on in one frame setting off for first; the gutted shooter turns round in one
   frame. The rig change for anchors and close-ups at any size is still to come with them.
+
+## The sport rig (step 1 of the rig process, December 2026)
+
+The process changed on 4 December 2026, ahead of the kicks. The 11-point flat skeleton cannot copy a reference's poses with enough nuance, so the work now runs in four steps:
+1. **A rig** for sport poses: anatomically shaped, built on athletes' bodies, with joints that bend the way a body bends. It should be detailed enough for the task, and no more complex than that.
+2. **Starting poses** on the rig, each compared to independent references and passed or failed with reasons.
+3. **Animation principles** applied to the passed poses, then recaptured and judged again: squash and stretch, anticipation, follow-through and overlap, arcs, and slow in and out.
+4. **Polish**, with final notes on anything still missing.
+
+### What the rig is (js/ui/body.js)
+- **Space.** The rig works in 3D body space: x forward, y up, z to the right. Every joint carries a frame (three axes), and angles are in degrees.
+- **Proportions.** Segment lengths are shares of standing height, from the standard anthropometric tables (Winter): thigh .245, shin .246, foot .183 split into heel, ball and toes, pelvis, two spine segments (lumbar .115, chest .16), neck, head .13, clavicle, upper arm .186, forearm .146, palm and fingers. A unit is a body's height over 23.
+- **Joints and their ranges.** The ranges in `LIMITS` are a fit adult's active range of motion, and every pose is held to them. Each joint turns about the axis a real one does:
+  - hip: flex, abduct, rotate
+  - knee: a hinge, 0–155°
+  - ankle: flex, plus inversion and eversion
+  - toes: bend up at the ball
+  - spine: lumbar and chest, each flexing, side-bending and twisting
+  - neck and head
+  - clavicle: elevate and protract (so a reach lifts the shoulder)
+  - shoulder: flex, abduct, rotate
+  - elbow: a hinge
+  - forearm: pronation
+  - wrist: flex and deviation
+  - hand: shapes (relaxed, open, fist, spread, grip, point)
+- **The rest stance.** An athlete's relaxed stand rather than a T-pose: a slight forward pelvic tilt, soft knees and elbows, and palms facing the thighs.
+- **Writing a pose.** A pose spec names only what differs from rest. Sided joints take one value for both sides or `{L, R}`. `spine` and `look` spread over their segments the way a real spine shares a bend.
+- **Squash and stretch.** These are built in from the start: `stretch[segment]` scales a bone's length, and the drawn width thins by 1/√k, so volume reads as kept. Step 3 uses this.
+- **Reaching.** `legTo` and `armTo` are two-bone IK: they put an ankle or a wrist on a point, choosing the knee's or elbow's direction, so a planted foot can be held while the body moves.
+- **Shape.** Each bone is drawn with the muscles that give it its outline at the TV's sizes:
+  - thigh: glute, the quads (including the vastus medialis teardrop), hamstrings, adductors, kneecap
+  - shin: the calf's two heads, soleus, Achilles, tibialis
+  - foot: heel, ball and toes
+  - trunk: rows tapering from chest to waist, plus lats, pecs and traps sloping from the neck
+  - arm: deltoid cap and heads, biceps, triceps, forearm
+  - hand: palm, fingers and thumb
+- **Builds.** Each sport has its own build: Globall (the base), Kickball (heavier chest and arms), Hoops (taller, 25.5 units, longer limbs), Gridiron (broad shoulders and legs) and Packing. Each changes lengths and widths rather than its joints.
+- **Drawing.** The rig draws through the athlete renderer's compositing pass (`draw3` in athlete.js: shading, the shadow line between parts, and the far side drawn darker), so the new body sits in the same picture as everything else. The head is a placeholder until the sports pass their animal heads in (`head3`).
+
+### Its checks (tests/body.mjs)
+- **BR-1:** bones keep their lengths over 100 random poses.
+- **BR-2:** every pose is held to the ranges.
+- **BR-3:** an ankle and a wrist reach where they are asked (within 0.01 units).
+- **BR-4:** the two sides mirror.
+- **BR-5:** each build has an athlete's proportions: hip joint about 0.53 of height, shoulder about 0.8, crown at the height, fingertips at mid-thigh.
+- **BR-6:** every build draws from every side at the TV's sizes.
+
+### The sheet (tools/rig-sheet.mjs)
+`node tools/rig-sheet.mjs out.png [build]` draws:
+- the rest stance from five sides, and at the close-up and wide sizes;
+- each joint family through its range: knee up, leg back, squat, on the toes, arm up, arms out, elbows bent, bent over, arched, twisted, side bend, lunge and the hands' shapes;
+- the five builds.
+
+### Open on the rig
+- The sports still draw the 11-point athlete. The new rig stands alone until steps 2–4 pass, then replaces it family by family.
+- The hands are small at the TV's sizes and read as shapes rather than fingers.
+- Side-on, the trunk reads a little shallow at close-up size.
+
+## Step 2: starting poses (December 2026)
+
+The first family's key poses are posed on the rig and judged against measured references (`tools/rig-poses.mjs`; held by BR-7 in `tests/body.mjs`). There are nine of them:
+- **Stand:** the upright stand and the athletic ready stance.
+- **Sprint:** touchdown, mid-stance, toe-off and flight, at maximal speed.
+- **Jog:** touchdown, mid-stance and toe-off.
+
+### References
+The poses are held to numbers measured on real athletes. Each range is the study's mean ± 2 SD unless noted.
+
+- **The sprint.**
+  - Haugen et al., Frontiers in Sports and Active Living 2019 (79 sprinters):
+    - touchdown: thigh 33.0 ± 3.6° ahead of vertical, shank 5.3 ± 3.2°, knee bent 27.7 ± 5.6°;
+    - toe-off: thigh −28.7 ± 3.6°, shank −53.3 ± 2.9°, knee bent 24.6 ± 4.8°;
+    - swing: the thigh at the other foot's touchdown 4.1 ± 8.6°, the knee's deepest bend 148°, the thigh's highest 70.3 ± 4.6°;
+    - mid-stance: 13.6° more knee bend over the support, so 41° at its deepest.
+  - Bissas et al. 2019 (the 2017 World Championships 100 m finals): trunk lean 6–9°.
+  - The JHK verification study of elite sprinters: at the knee's highest point, the knee is bent 95 ± 7°.
+  - The arms appear in none of these studies. They are held to the coaching norm (front hand to about shoulder height, elbow about 90°; back arm behind the hip, elbow 110–140°), in wide ranges marked as coaching.
+- **The jog:** Physiopedia's running biomechanics, the same source as the run family's table.
+- **The stands:** PMC4951090, table 3.
+  - Upright: knee 7–10°, hip 14–15°, trunk 9.7°.
+  - Squat (athletic) posture: knee 41–43°, hip 43–44°, trunk 25°.
+
+### How a pose is judged
+1. **Posed to the reference.** `fit()` brings each named measure (thigh, knee, foot, trunk, upper arm, elbow) to its target using the joint that makes it, and leaves the rest of the pose to the animator: the chest's twist against the hips, the head, the hands, the hips turned out.
+2. **Measured back off the skeleton** the way the studies measure: side on, a segment's angle from vertical, forward positive. Each measure is compared with its range.
+3. **Fails on any of these:**
+   - a joint the reference asks to go past its range (the angle `fit` asked for, before `pose()` holds it);
+   - a foot off the ground that should be on it, or the reverse (both feet off in flight);
+   - in a still pose, the weight (Dempster's segment masses) not over the feet; for the ready stance, over the front half of them;
+   - in a still pose, a knee inside its ankle seen from in front (the knock-kneed collapse coaches correct).
+4. **Judged by eye.** Each cell has three panels: the reference's figure drawn from its own numbers (lines, not the rig), the rig, and the two laid over each other. The poses are also drawn from three-quarter, in front and behind, to catch what side-on hides.
+
+### Verdicts
+All nine pass after two fixes:
+
+| Pose | Verdict | Notes |
+| --- | --- | --- |
+| Stand | Pass | Knee 4°, hip 6°, trunk 4°: inside the upright range but at its upright end. The weight is over the feet. |
+| Ready | **Failed, then passed** | The first try had the knees 1.4 units inside the ankles seen from in front (knock-kneed). Turning the hips out 12° tracks the knees over the toes. The hands were first reaching out at chest height like a sleepwalker; they were dropped to in front of the hips. |
+| Sprint touchdown | Pass | Thigh 33°, shank 5°, knee 28°, landing on the ball of the foot. The swing heel is folded up behind the seat. |
+| Sprint mid-stance | Pass | Knee 47° (was 41°; moved in step 3, see below), the swing heel under the seat at 145°. |
+| Sprint toe-off | Pass | Thigh −26°, shank −48°, foot pitched 60° onto the ball (was −29°, −53°, 52°; moved in step 3, see below). The front knee is driving. |
+| Sprint flight | Pass | Front thigh 70°, knee bent 95°; both feet off the ground. |
+| Jog touchdown | **Failed, then passed** | The swinging foot pointed its toe up behind the runner (the ankle was posed as for the stance). In early swing it hangs relaxed, pointed, so it was fixed to −25°. |
+| Jog mid-stance | Pass | Knee 40°, foot flat. It needs 32° of loaded ankle bend. |
+| Jog toe-off | Pass | Thigh −22°, knee 22°. |
+
+### Changes to the rig from this step
+- The ankle's range up was 30°: the active range, unloaded. A shin loaded over the foot goes further (the weight-bearing lunge test, about 40° in athletes). Mid-stance needs it, so the range is now −55 to 40.
+- The rig reaches every reference angle without passing a joint's range.
+
+### Seen but not failed (for steps 3 and 4)
+- The head is still the placeholder blob. Which way it looks reads poorly; the sports' heads come in when the rig goes into them.
+- The hands read as mittens at this size.
+- The chest's twist against the hips (14–16° in the sprint) barely shows side on. It shows from three-quarter.
+- The stand's trunk is at the upright end of its range. A touch more forward carriage would read more athletic.
+
+## Review before step 3 (4 December 2026)
+
+- **The rig's parameters** are in `docs/RIG.md`, generated from the rig by `node tools/rig-params.mjs`. It covers:
+  - every joint: its parent, what it is, the order its turns are applied in, what each turn means, its range and its rest value;
+  - the landmarks;
+  - every bone's length by build;
+  - the flesh by build;
+  - the simplifications open for review.
+- **The heads.** The twelve animal heads go on the rig's neck and turn with it. The sheet (`node tools/rig-sheet.mjs out.png heads`) shows each from the side, three-quarter, front and behind, looking up, and turning.
+- **The frame rate for step 3.** The motion is made and captured at 60 frames a second first. The strips and the checks (snaps, easing, slide, arcs) run at 60, so the curves between the poses are judged with nothing hidden between frames. It is then tapered back to the frames the animated poses are shown at: the picture's 24, with poses held where the style wants a hold. The 60 and 24 versions go side by side, so anything lost in the taper shows.
+- **The heads, after review (4 December 2026).** The owner's notes on the heads sheet:
+  - the scale was better at angled shots than side on;
+  - the eel and the cod were far too big;
+  - the olm was too big and sat too far back: its drawing has a nub at the back of the head running down into the shoulders, and its frill sits further forward;
+  - the asp sat back the same way and was too small;
+  - the emu's head was made tiny by the height of its neck;
+  - the heads should match in volume, not fill the same box.
+
+  The cause: heads were sized so that their height in the round matched the height of their side-on drawing. A tall drawing (the eel, the cod) gave a big head, and a long neck (the emu) gave a small one. Measured as volume above the neck, they ranged from 7 cubic units (the emu) to 113 (the cod), sixteen times apart.
+
+  What changed:
+  - Every head is now sized to the same volume, 32 cubic units (`HEAD_SIZE.volume` in packing.js, measured by `roundVolume` in heads3d.js). The side-on drawings are scaled to stand as tall as their own head in the round (`headScale(z, animal)`), so AN-11 still holds.
+  - The olm has its nub down into the shoulders, its head runs forward from the nub, it is a little shorter and fuller, and its gills fan out from just behind the eyes.
+  - The asp's head is out in front of its short neck.
+  - The emu's head is half again as big, and its neck extends up with it.
+  - This applies in every sport, not only on the rig. BR-6 holds the volumes equal.
+
+## Step 3: animation principles (December 2026)
+
+The passed starting poses are made into motion on the rig. They are made and captured at 60 frames a second, then tapered to the picture's 24. The motion is built in `js/ui/bodyanim.js`; the takes, checks, strips, arcs and videos come from `node tools/rig-anim.mjs <dir> [gait]`, and BR-8 holds them.
+
+Two gaits: the sprint at 9 m/s and the jog at 3.5 m/s. Each is one stride, with the second step the first mirrored. Each is shown in four takes:
+1. **Before:** the keys mixed straight from one to the next (poses to poses), at 60.
+2. **After:** the principles applied, at 60.
+3. **After at 24:** the same motion sampled straight at 24.
+4. **Tapered at 24:** the frames laid so every key lands on one.
+
+### The principles, as built
+- **Timing.** Every key sits at the measured moment of the stride:
+  - touchdown at 0;
+  - mid-stance at 45% of the contact;
+  - toe-off at the contact time (sprint 0.110 s, jog 0.256 s);
+  - the sprint's knee-highest a quarter of the way into the flight.
+
+  The stride is 0.458 s for the sprint and 0.750 s for the jog.
+- **Weight and gravity.** In the air the hips follow a thrown path under gravity, from the height they leave the ground at to the height they land at. On the ground they follow a curve through the stance keys that meets the flight path at its own speed, so there is no jolt at touchdown or toe-off. The hips rise and fall 6.8 cm in the sprint (reference 2–8) and 4.6 cm in the jog (reference 4–10). Before this, a mixed flight key dropped the hips 19.5 cm.
+- **The planted foot.** The foot rolls heel to ball to toes on one spot of ground, its footprint. The body travels exactly as far over it as the leg's geometry allows (0.91 m sprinting, 0.84 m jogging), and the rest of the stride is in the air. The leg reaches to the footprint every frame. Measured slide: nothing. Nothing goes under the ground.
+- **Slow in and out.** Each angle runs through its keys on a curve that never overshoots a key. Where an angle turns back at a key it slows to rest there; where it carries on, it carries on without a corner.
+- **Arcs.** The legs' angles during contact (the leg reaching to its footprint) are taken back into the same curves, so the foot lands and leaves at the speed the leg is moving. A late-swing accent straightens the swinging knee just before touchdown (sprint 8°, jog 10°), so at the touchdown it is already bending rather than turning. Corners are measured as each path's peak acceleration round the hips, as a multiple of its average:
+
+| Path | Sprint before | Sprint after | Jog before | Jog after |
+| --- | --- | --- | --- | --- |
+| Head (crown) | ×5.7 | ×3.0 | ×10.0 | ×3.1 |
+| Wrists | ×3.1 / ×3.4 | ×2.3 / ×2.3 | ×8.4 / ×6.3 | ×2.9 / ×2.6 |
+| Ankles | ×3.8 / ×3.0 | ×3.5 / ×3.5 | ×6.9 / ×11.3 | ×4.9 / ×4.9 |
+| Knee | ×5.8 | ×4.8 | ×13.0 | ×10.8 |
+
+- **Overlap and follow-through.** The loose parts trail what drives them:
+  - the chest's turn trails the hips by 8 ms;
+  - the neck trails by 12 ms and the head by 22 ms;
+  - the elbow trails by 14 ms, the forearm by 22 ms and the wrist by 30 ms.
+
+  So the hands whip through the bottom of the swing and settle into its ends, and the head rides the body rather than being fixed to it.
+- **Squash and stretch.** The rig's segments shorten as the body takes its weight and lengthen as it drives off and flies. The flesh on a segment thins as it stretches, so its volume reads as kept. In the sprint:
+  - mid-stance: lower back 0.95, chest 0.97, stance leg 0.98;
+  - toe-off: lower back 1.02, push leg 1.03;
+  - flight: lower back 1.03, chest 1.02.
+
+  The jog uses about half as much.
+
+### The poses moved in this step
+Made into motion, the sprint's first toe-off key put the hips 9 cm lower than at touchdown, and lower than at mid-stance. A body that leaves the ground rising can't do that, so the stance had to bend the knee again late and then snap it straight. Two keys moved, both still inside their reference ranges, and step 2's checks still pass:
+- **Toe-off:** thigh −26° (reference −28.7 ± 3.6), knee 22° (24.6 ± 4.8), shank −48° (−53.3 ± 2.9, at the edge of the range), foot 60° onto the ball (reference 40–65).
+- **Mid-stance:** knee 47° (41 ± 8).
+
+Now the hips are lowest at mid-stance, and toe-off is as high as touchdown.
+
+### The taper to 24
+- **The jog** samples straight at 24 with every touchdown, mid-stance and toe-off within a quarter frame of one.
+- **The sprint, sampled straight,** has its foot down for 2.6 frames. Its stride is exactly 11 frames, so the same moments are missed every stride: one foot's toe-off (15 ms off), and the other foot's touchdown (20 ms off).
+- **Tapered,** the frames are laid so each key lands on one. Touchdowns come first, then toe-offs, mid-stances and flights, as many as fit a frame apart. No key moves more than half a frame, and the frames between are spread evenly. Every touchdown and toe-off is now on screen, and the steps run 5 and 6 frames alternately.
+
+### Verdict
+- **The jog passes:** planted, no slide, the hips in range, fewer corners on every path, fewer snaps than before (53k against 72k °/s²), every key caught at 24.
+- **The sprint passes, with one item for step 4:** planted, no slide, the hips in range, fewer corners on the head and hands.
+  - The open item is the stance knee at toe-off. Reaching to the footprint, it straightens in the last 20 ms of contact (about 1150°/s, about twice the measured rate), then turns at toe-off. That is the largest snap in the take: 149k °/s², against 141k before (at the toes).
+  - Moving mid-stance between 35% and 50% of contact doesn't change it. It needs the heel to start rising earlier in the stance, so the knee straightens over the second half instead of the last fifth.
+  - The ankles' paths are no smoother than before (×3.5 against ×3.8 and ×3.0), for the same reason.

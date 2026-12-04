@@ -14,8 +14,8 @@ const ZOOMS = [1.5, 2, 2.6, 3.2, 3.8, 4.5, 5.5];
 
 // AN-10, AN-13: a drawn head stands the same number of the body's units tall at every zoom (within a pixel, or 8%)
 { let worst = 0, at = '';
-  for (const a of ANIMALS) { const want = tall(headFor(a, F.stand.map((p) => [p[0], p[1]]), 1, 'stand', 0, 1)) * headScale(1); // (its height at zoom 1)
-    for (const z of ZOOMS) { const h = tall(headFor(a, F.stand.map((p) => [p[0] * z, p[1] * z]), 1, 'stand', 0, headScale(z))), off = Math.abs(h - want * z) - 1; const rel = off / (want * z); if (rel > worst) { worst = rel; at = `${a} at ${z}`; } } }
+  for (const a of ANIMALS) { const want = tall(headFor(a, F.stand.map((p) => [p[0], p[1]]), 1, 'stand', 0, 1)) * headScale(1, a); // (its height at zoom 1)
+    for (const z of ZOOMS) { const h = tall(headFor(a, F.stand.map((p) => [p[0] * z, p[1] * z]), 1, 'stand', 0, headScale(z, a))), off = Math.abs(h - want * z) - 1; const rel = off / (want * z); if (rel > worst) { worst = rel; at = `${a} at ${z}`; } } }
   ok(worst <= 0.08, `AN-10 a drawn head keeps its size against the body at every zoom (worst ${(worst * 100).toFixed(0)}% off, ${at})`); }
 
 // AN-11: the head in the round stands as tall as the drawing of the same animal, at the same zoom
@@ -23,7 +23,7 @@ const ZOOMS = [1.5, 2, 2.6, 3.2, 3.8, 4.5, 5.5];
   for (const a of ANIMALS) for (const z of [2.2, 3.4, 4.6]) {
     const s = screen(240, 240); s.fill(1); athlete(s, F.stand, LOOK, { x: 120, y: 230, z, plane: 'front', only: [1], head3: head3(a, { size: roundSize(a) }) });
     let y0 = 1e9, y1 = -1; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.px[y * s.w + x] !== 1) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const round = y1 - y0 + 1 - 2, drawn = tall(headFor(a, F.stand.map((p) => [p[0] * z, p[1] * z]), 1, 'stand', 0, headScale(z))), rel = Math.abs(round - drawn) / drawn;
+    const round = y1 - y0 + 1 - 2, drawn = tall(headFor(a, F.stand.map((p) => [p[0] * z, p[1] * z]), 1, 'stand', 0, headScale(z, a))), rel = Math.abs(round - drawn) / drawn;
     if (rel > worst) { worst = rel; at = `${a} at ${z}`; } }
   ok(worst <= 0.25, `AN-11 a head is the same size in the round as drawn side on (worst ${(worst * 100).toFixed(0)}% off, ${at})`); }
 

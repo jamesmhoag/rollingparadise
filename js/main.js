@@ -150,7 +150,8 @@ function warm() {
   return (warmth.p = (async () => {
     // (the renderer itself, the one piece too big for an idle moment, starts here: as the title first appears, before its sign has lit)
     try { const [M3, G3] = await Promise.all([import('./ui/dice3d.js'), import('./ui/gear3d.js')]);
-      await M3.preload(at(0, 0.6), { pace: P.pace }); warmth.line = 'boot.gear'; warmth.show?.();
+      // the dice of the saved run only (or a new run's starting material): the rest are made as they are first met
+      const pouch = R.loadRun()?.dice; await M3.preload(at(0, 0.6), { pace: P.pace, ...(pouch?.length ? { dice: pouch } : { mats: [D.DEFAULT_MAT] }) }); warmth.line = 'boot.gear'; warmth.show?.();
       // every body the game draws, as it will be asked for (so each is found made): the wallets as they are held (their
       // slits, and the notes in them: none, and the saved run's cash), the jackets, every drink at every fill its sips
       // leave it at (full ones first), and every foil pack
