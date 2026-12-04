@@ -796,3 +796,37 @@ The sheet `gaits-keys.png` sets the four gaits' key poses side by side, one row 
 7. **The arms swing straight forward and back.** A real sprinter's arms cross a little toward the middle in front, and a walker's hang a little out; the rig can do both, but the keys don't use it yet.
 8. **No transitions yet** from one gait to the next: speeding up from a walk into a jog, run and sprint, slowing down, starts and stops. Each gait is its own cycle; going between them is the next piece. The old run's starts, stops and cuts (`runcycle.js`) are the model.
 9. **The new rig is not yet in the sports.** Every sport still draws the old 11-point athlete. Putting the rig in, gait by gait, comes once these are signed off.
+
+## The final notes, worked through (December 2026)
+
+| # | Note | What was done | Where it stands |
+| --- | --- | --- | --- |
+| 1 | The knee at toe-off, the run's and sprint's sharpest moment | Tried carrying the knee's curve through its turn (no slope forced to nought at the toe-off): no better (sprint 119k against 109k °/s²). Tried, in the step 4 pass, a stance leg bending on its own curves: the hips jumped. | **Open.** It is in the keys: the knee is straightest at toe-off and folds at once. Still 89k (run) and 109k (sprint), the same as the straight mix. Softening it means a toe-off pose with the knee still straightening as the toes leave. |
+| 2 | The lean hidden at touchdown | The chest's twist at touchdown reduced (sprint 14° → 6°, run 10° → 5°, jog 8° → 4°), so the trunk shows its lean side on. | Done. |
+| 3 | The walk's trailing leg folding forward at heel strike | The heel strike's step set to what the footprints make at 1.3 m/s (the leading thigh 18°, the trailing −12°; the mid-stance knee 3°). In motion, the trailing thigh is now −13° (it was 0°; reference −22 to −8). The hips now vault smoothly twice a stride, 3 cm, highest just short of the straight leg's reach over the foot (a walk's hips were lumpy, eased through four keys). A swinging foot that would brush the ground is cleared at the ankle first, then the leg. | Done. The walk's hips rise and fall 3.0 cm (reference 2–6). |
+| 4 | The sprint's mid-stance cramped | The arms lead the legs a little at mid-stance (sprint 22° / −26°, run 12° / −14°), so they are not both passing the trunk at once. | Done. |
+| 5 | No secondary motion in the heads | The heads' soft parts swing on their roots, lagging the head's rise and fall by 35 ms (`SOFT` in heads3d.js; head3's `sway`): the owl's tufts, the hog's, fox's and bat's ears, the ant's and fly's antennae, the olm's gills, the eel's and cod's fins, the asp's tongue. They swing about a quarter of a radian per m/s of the head's vertical speed, at most 0.4: ±3° walking, ±18° sprinting. The yak's horns and the emu's beak stay rigid. | Done. Sheet: `heads-sway.png`. |
+| 6 | The hands as shapes | Not changed. At the close-ups' size a hand is 2–3 pixels across, and a shape is what reads. | By design at this size. |
+| 7 | The arms swinging straight forward and back | The walk's arms hang out from the sides (13°). In the runs, the front hand crosses toward the middle as it drives up (up to 10° at the sprint). | Done. |
+| 8 | No transitions between the gaits | `locomotion()` in bodyanim.js: a body whose speed changes moment to moment. | Done (below). |
+| 9 | The new rig not in the sports | Not started. | **Next.** It changes how every sport's athletes look, so it waits for the owner's word on the gaits. |
+
+### Going between the gaits (`locomotion`)
+- **Two families.** On the feet: stood still and the walk (both feet share the ground). In the air: the jog, the run and the sprint.
+- **Within a family,** the two gaits either side of the speed are mixed by where the speed falls between their paces. Each is sampled at the same moment of its stride (all put the right foot down at 0). The stride turns over at the step rate measured for that speed. Below the slowest gait or above the fastest, the stride is never longer than that gait's: past it, the steps quicken rather than the legs over-reaching.
+- **Off each gait's own pace,** the legs' and arms' swing is scaled about its mean by the stride's length against the gait's own. A walk at 1.8 m/s reaches further, and a jog at 2.5 shorter, so each foot lands where the leg can carry the body over it.
+- **Between the families,** the change is made at a footfall, as people make it: a walk breaks into a jog above 1.9 m/s and drops back below 1.7. From that step the new family's legs take over, and the whole body is eased across over 0.4 s.
+- **The feet.** Each foot is put down where it lands and held there until it lifts. Which feet are down comes from the mix's share of the stride on the ground; stood all but still, both are down.
+- **Leaning.** Speeding up, the body leans into it; slowing down, it sits back (3° per m/s², at most 10° forward and 8° back). The head is held level against the lean.
+
+Measured over a run from standing to a sprint and back to standing (17.5 s at 60, `transitions.mp4`; BR-9):
+
+| Measure | Result |
+| --- | --- |
+| Planted foot | within 7 mm of its footprint |
+| Under the ground | nothing |
+| Joints | every one in range |
+| Hips' path | sharpest 74 m/s² |
+| Worst snap | 141k °/s² (a knee as the run slows into a jog) |
+
+The largest slips (5–7 mm) are the first steps out of the stand and the jog at 2.9 m/s just after the change of family.

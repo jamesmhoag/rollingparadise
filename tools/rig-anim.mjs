@@ -12,8 +12,8 @@
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { screen, W, E, S, K, H as HT, M, PALETTE } from '../js/ui/pix.js';
-import { draw, fk, bodyOf, H, LIMITS, check } from '../js/ui/body.js';
-import { cycle, flatten, mirror } from '../js/ui/bodyanim.js';
+import { draw, fk, bodyOf, H, LIMITS, check, pose } from '../js/ui/body.js';
+import { cycle, flatten, mirror, locomotion, pivotOf } from '../js/ui/bodyanim.js';
 import { POSES, fit } from './rig-poses.mjs';
 import { LOOK } from './rig-sheet.mjs';
 import * as RC from '../js/ui/runcycle.js';
@@ -34,6 +34,7 @@ const st = (k) => ({ lumbar: 1 + 0.025 * k, chest: 1 + 0.012 * k, thighR: 1 + 0.
 export const GAITS = {
   walk: { pace: 1.3, keys: [['walk heel strike', 'hs', 'RL'], ['walk loading', 'load', 'RL'], ['walk mid-stance', 'wmid', 'R'], ['walk terminal stance', 'term', 'R']],
     accents: [{ key: 'loading', shift: 0.07, ch: { 'knee+.flex': 20, 'ankle+.flex': 12 } }, /* (the foot just off the ground picked up: the knee folding and the toe coming up, so it clears) */ { key: 'heel strike', shift: 0.04, width: 0.15, ch: { 'lumbar.flex': 1.5 } }, { key: 'loading', shift: 0.03, width: 0.15, ch: { 'clav*.elev': -2, 'clav+.elev': -2, 'neck.flex': 2 } }],
+    vault: { key: 'mid-stance', cm: 3 }, /* (the hips' rise and fall walking: about 4 cm, Perry and Burnfield) */
     squash: { load: { lumbar: 0.985, chest: 0.99 }, term: { lumbar: 1.01 } } },
   jog: { pace: 3.5, keys: [['jog touchdown', 'td', 'R'], ['jog mid-stance', 'mid', 'R'], ['jog toe-off', 'off', 'R']],
     accents: [reach(0.04, 10), ...load(5, 4, 2)], squash: { mid: sq(0.6), off: st(0.5) } },
@@ -51,7 +52,7 @@ export const GAITS = {
 //   stretch  the push leg lengthened at the toe-off and the reaching leg in the flight, the stance leg gathered at
 //            mid-stance (squash and stretch scaled with speed);
 //   arms     the arms' swing wider from the shoulder.
-export const EXAGGERATE = { lean: 7, tilt: 4, toeOff: 7, flight: 8, fold: 10, push: 0.05, reach: 0.05, gather: 0, arms: 0.35, armsFwd: 0.1 };
+export const EXAGGERATE = { lean: 7, tilt: 4, toeOff: 7, flight: 8, fold: 10, push: 0.05, reach: 0.05, gather: 0, arms: 0.35, armsFwd: 0.1, cross: 10 };
 const E_OF = { walk: 0, jog: 0.35, run: 0.65, sprint: 1 };
 function exaggerate(P, w, e, X = EXAGGERATE) {
   if (!e) return P;
@@ -61,7 +62,7 @@ function exaggerate(P, w, e, X = EXAGGERATE) {
   if (w === 'off') { add('hipR', 'flex', -X.toeOff * e); add('hipL', 'flex', X.flight * e * 0.5); }
   if (w === 'fly') { add('hipL', 'flex', X.flight * e); add('hipR', 'flex', -X.toeOff * e * 0.7); }
   if (w === 'mid') Q.kneeL = { ...Q.kneeL, flex: Math.min(150, Q.kneeL.flex + X.fold * e) }; /* (the heel under the seat, short of the knee's last 5°) */
-  for (const s of ['L', 'R']) { const f = Q[`shoulder${s}`]?.flex ?? 0; Q[`shoulder${s}`] = { ...Q[`shoulder${s}`], flex: f * (1 + (f < 0 ? X.arms : X.armsFwd) * e) - (f > 0 ? X.lean * e * 0.8 : 0) }; } // (the back swing wider; the front hand still to the chin, not the face, against the lean)
+  for (const s of ['L', 'R']) { const sh = Q[`shoulder${s}`] || {}, f = sh.flex ?? 0; Q[`shoulder${s}`] = { ...sh, flex: f * (1 + (f < 0 ? X.arms : X.armsFwd) * e) - (f > 0 ? X.lean * e * 0.8 : 0), abd: (sh.abd ?? 8) - (f > 0 ? X.cross * e * Math.min(1, f / 40) : 0) }; } // (the front hand crossing toward the middle as it drives up) // (the back swing wider; the front hand still to the chin, not the face, against the lean)
   const st = { ...(Q.stretch || {}) }, mul = (k, m) => { st[k] = (st[k] ?? 1) * m; };
   if (w === 'off') { mul('thighR', 1 + X.push * e); mul('shinR', 1 + X.push * e); }
   if (w === 'fly') { mul('thighL', 1 + X.reach * e); mul('shinL', 1 + X.reach * e); mul('shinR', 1 + X.reach * e * 0.6); }
@@ -70,8 +71,8 @@ function exaggerate(P, w, e, X = EXAGGERATE) {
 }
 export function gait(name, take) {
   const g = GAITS[name], d = RC.duty(g.pace), T = 2 / RC.stepRate(g.pace), when = { td: 0, mid: 0.45 * d, off: d, fly: d + 0.4 * (0.5 - d), hs: 0, load: d - 0.5, wmid: 0.3, term: 0.45 };
-  const keys = g.keys.map(([pn, w, stc]) => { const p = POSES.find((q) => q.name === pn), P = fit(p.base, p.want, body).P; let Q = P; if (take !== 'before') { if (g.squash[w]) Q.stretch = { ...g.squash[w] }; Q = exaggerate(Q, w, E_OF[name] ?? 0); } return { name: pn, at: when[w], P: Q, stance: stc, side: 'R', lift: p.lift || 0 }; });
-  const o = { body, stride: T, speed: g.pace / M_UNIT, g: 9.81 / M_UNIT, how: take === 'before' ? 'linear' : 'eased', overlap: take !== 'before', squash: take !== 'before', accents: take === 'before' ? [] : g.accents };
+  const keys = g.keys.map(([pn, w, stc]) => { const p = POSES.find((q) => q.name === pn), want = g.reach ? { ...p.want, thigh: Object.fromEntries(Object.entries(p.want.thigh || {}).map(([s2, v]) => [s2, v * g.reach])), arm: Object.fromEntries(Object.entries(p.want.arm || {}).map(([s2, v]) => [s2, v * g.reach])) } : p.want, P = fit(p.base, want, body).P; let Q = P; if (take !== 'before') { if (g.squash[w]) Q.stretch = { ...g.squash[w] }; Q = exaggerate(Q, w, E_OF[name] ?? 0); } return { name: pn, at: when[w], P: Q, stance: stc, side: 'R', lift: p.lift || 0 }; });
+  const o = { body, stride: T, speed: g.pace / M_UNIT, g: 9.81 / M_UNIT, how: take === 'before' ? 'linear' : 'eased', overlap: take !== 'before', squash: take !== 'before', accents: take === 'before' ? [] : g.accents, vault: take === 'before' || !g.vault ? null : { key: g.vault.key, amp: g.vault.cm / 100 / 2 / M_UNIT } };
   const at = cycle(keys, o);
   return { at, T, d, keys, o, pace: g.pace, name };
 }
@@ -148,7 +149,7 @@ export function cellOf(P, X, o = {}) {
   const w = o.w ?? 70, h = o.h ?? 100, z = o.z ?? 3.4, s = screen(w, h), gy = h - 8; s.fill(HT);
   s.rect(0, gy + 1, w, h - gy, M);
   for (let m = -3; m < 12; m++) { const x = Math.round(m * 16 - ((((X * z) % 16) + 16) % 16)); s.rect(x, gy + 2, 3, 1, E); }
-  draw(s, P, LOOK, { x: w / 2 - 4, y: gy, z, yaw: 0, body, ...HEAD });
+  draw(s, P, LOOK, { x: w / 2 - 4, y: gy, z, yaw: 0, body, ...HEAD, head3: head3(o.animal ?? ANIMAL, { size: roundSize(o.animal ?? ANIMAL), sway: P.headSway || 0 }), head3size: roundSize(o.animal ?? ANIMAL) });
   if (o.label) { s.rect(0, 0, o.label.length * 4 + 3, 7, K); s.text(o.label, 2, 1, W); }
   if (o.bar != null) s.rect(0, h - 3, w, 3, o.bar ? K : M);
   return s;
@@ -178,6 +179,28 @@ function video(file, panels, seconds, slow = 1, scale = 4) {
   }
 }
 
+// ---------- going from one gait to another ----------
+// a body speeding up from standing through the walk, the jog, the run and the sprint and slowing back to a stand
+export const PROFILE = [[0, 0], [1, 0], [2.4, 1.3], [4, 1.3], [5.2, 3.5], [6.6, 5], [8.6, 9], [10, 9], [12.5, 3.5], [13.8, 1.3], [15.4, 1.3], [16.6, 0], [17.5, 0]];
+export const speedAt = (prof) => (t) => { let i = 0; while (i < prof.length - 2 && t > prof[i + 1][0]) i++; const [t0, v0] = prof[i], [t1, v1] = prof[i + 1], u = Math.max(0, Math.min(1, (t - t0) / (t1 - t0))), e = u * u * (3 - 2 * u); return v0 + (v1 - v0) * e; };
+export function transitions(prof = PROFILE, fps = 60) {
+  const gs = {}; for (const n of Object.keys(GAITS)) { const G = gait(n, 'after'); gs[n] = { pace: G.pace, at: G.at, T: G.T, d: G.d }; }
+  const st = POSES.find((q) => q.name === 'stand'), S0 = pose(st.base); S0.root = { ...S0.root, y: fk(S0, body).ground };
+  gs.stand = { pace: 0, pose: S0 };
+  return locomotion(gs, { body, vAt: speedAt(prof), dur: prof[prof.length - 1][0], fps, stepRate: RC.stepRate });
+}
+export function measureFrames(frames, fps = 60) {
+  const r = { slide: 0, under: 0, outside: 0, bones: 0, snap: { v: 0 }, jolt: 0 }, fl = body.L.heel + body.L.ball, L0 = new Map(fk({ ...frames[0].P, stretch: {} }, body).bones.map(([nm, , , l]) => [nm, l]));
+  const chs = frames.map((f) => flatten(f.P));
+  frames.forEach((f, i) => { const sk = fk(f.P, body), J = sk.joints; r.outside += check(f.P).length;
+    for (const [nm, , , l] of sk.bones) r.bones = Math.max(r.bones, Math.abs(l - L0.get(nm) * (f.P.stretch?.[nm] ?? 1)));
+    for (const s of ['L', 'R']) { const fp = f.P.downs[s]; if (fp) { const pv = pivotOf(body, J, s); r.slide = Math.max(r.slide, Math.hypot(pv.at[0] + f.P.world - (fp[0] + pv.fromHeel), pv.at[1] - fp[1])); }
+      const low = Math.min(J[`heel${s}`][1] - body.F.footR * 0.7, J[`ball${s}`][1] - body.F.footR * 0.7, J[`toe${s}`][1] - body.F.footR * 0.45); r.under = Math.max(r.under, -low); }
+    if (i >= 2) { for (const k of Object.keys(chs[i])) { if (k.startsWith('root.') || k.startsWith('stretch.')) continue; const a = chs[i - 2][k], b = chs[i - 1][k], c = chs[i][k]; if ([a, b, c].some((x) => x == null)) continue; const j = Math.abs(c - 2 * b + a) * fps * fps; if (j > r.snap.v) r.snap = { v: j, k, t: frames[i - 1].t }; }
+      r.jolt = Math.max(r.jolt, Math.abs(frames[i].P.root.y - 2 * frames[i - 1].P.root.y + frames[i - 2].P.root.y) * fps * fps * M_UNIT); } });
+  return r;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [dir = 'rig-anim', ...which] = process.argv.slice(2); fs.mkdirSync(dir, { recursive: true });
   const argv = process.argv; process.argv = argv.slice(0, 2).concat(['x.png']); const { sheet } = await import('./tv-shots.mjs'); process.argv = argv;
@@ -190,7 +213,22 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     // and the four at their keys, a row each, so the bodies can be set side by side
     const kc = []; gs.forEach((G, i) => { for (const k of G.keys) { const P = G.at(k.at * G.T); kc.push(cellOf(P, P.world, { w: 100, h: 120, z: 3.6, label: `${names[i].toUpperCase()} ${k.name.replace(/^\w+ /, '').toUpperCase()}` })); } while (kc.length % 4) { const sc = screen(100, 120); sc.fill(M); kc.push(sc); } });
     sheet(kc, `${dir}/gaits-keys.png`, 4, 3);
+    // the heads' soft parts through a sprint stride: each animal with a soft part, a frame every 2/60 s
+    { const G = gs[names.indexOf('sprint')], hc = [], { SOFT } = await import('../js/ui/heads3d.js'), soft = Object.keys(SOFT);
+      for (const an of soft) for (let i = 0; i < 14; i++) { const P = G.at((i * 2) / 60); hc.push(cellOf(P, P.world, { w: 76, h: 110, z: 3.6, animal: an, label: i ? String(i * 2) : `${an.toUpperCase()} ${(P.headSway * 57.3).toFixed(0)}` })); }
+      sheet(hc, `${dir}/heads-sway.png`, 14, 2); }
     video(`${dir}/gaits.mp4`, at60, 4); video(`${dir}/gaits-24.mp4`, at24, 4); video(`${dir}/gaits-quarter.mp4`, at60, 8, 0.25);
+  }
+  // speeding up from a stand to a sprint and back, the camera running with the body
+  if (!which.length || which.includes('transitions')) {
+    const fr = transitions(), r = measureFrames(fr);
+    console.log(`\ntransitions (${fr.length} frames at 60): slide ${r.slide.toFixed(3)} u; under ${r.under.toFixed(2)} u; outside ${r.outside}; bones ${r.bones.toExponential(1)}; snap ${(r.snap.v / 1000).toFixed(0)}k°/s² (${r.snap.k} at ${r.snap.t?.toFixed(2)}s); hips sharpest ${r.jolt.toFixed(0)} m/s²`);
+    const lab = (f) => `${f.v.toFixed(1)} M/S ${f.mix.map(([n, w]) => (w > 0.99 ? n : `${n} ${Math.round(w * 100)}`)).join(' ').toUpperCase()}`;
+    video(`${dir}/transitions.mp4`, [{ w: 150, h: 120, frame: (t) => { const f = fr[Math.min(fr.length - 1, Math.floor(t * 60 + 1e-9))]; return cellOf(f.P, f.P.world, { w: 150, h: 120, z: 3.6, label: lab(f) }); } }], fr.length / 60);
+    video(`${dir}/transitions-half.mp4`, [{ w: 150, h: 120, frame: (t) => { const f = fr[Math.min(fr.length - 1, Math.floor(t * 60 + 1e-9))]; return cellOf(f.P, f.P.world, { w: 150, h: 120, z: 3.6, label: lab(f) }); } }], fr.length / 60 * 2, 0.5);
+    const cells = []; for (let i = 0; i < fr.length; i += 15) cells.push(cellOf(fr[i].P, fr[i].P.world, { w: 100, h: 120, z: 3.6, label: `${fr[i].t.toFixed(2)}S ${fr[i].v.toFixed(1)}` }));
+    while (cells.length % 12) { const sc = screen(100, 120); sc.fill(M); cells.push(sc); } sheet(cells, `${dir}/transitions.png`, 12, 2);
+    if (which.includes('transitions')) process.exit(0);
   }
   for (const name of which.length ? which : Object.keys(GAITS)) {
     const takes = { before: gait(name, 'before'), after: gait(name, 'after') }, out = {};
