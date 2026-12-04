@@ -19,9 +19,11 @@ import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen }
 import { DIVE } from '../animstate.js';
 import { reach, byHeight } from '../fit.js';
 import { tire } from '../variety.js';
-import { F as GF, sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
+import { fanShot } from './highlights.js';
+import { F as GF, sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, ball as bigBall, card, spray, burst, rundown, callTimes, callStrip, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, setLight, lightOf, HOUSE } from '../fieldcam.js';
+import { fitWords } from '../fitwords.js';
 import { RNG, clamp } from '../../util.js';
 import { t } from '../../text.js';
 import { lerp, mid, pose, washOut, scoreLine, teamStudio, studioMatch } from './teamgame.js';
@@ -113,7 +115,7 @@ const kit = (sd, team, id) => { const p = id === COACH_ID ? null : man(sd, team,
 const official = (animal) => ({ look: REF, animal, build: 'kickball' });
 // who plays a position for the side in the field, with this roller on the strip
 const idOf = (pos, rl, tm) => (pos === 'R' ? rl : tm.squad.findIndex((x) => x.pos === pos)); // (tm: the side's team: each fields its order its own way)
-const short = (s) => String(s).toUpperCase().slice(0, 18);
+const short = (s) => fitWords(String(s).toUpperCase(), 18); // (whole words: A-4)
 function callText(call, sd) {
   if (!call) return '';
   const tm = sd.c[call.team ?? 0], p = call.who != null && call.who >= 0 ? man(sd, call.team ?? 0, call.who) : null;
@@ -223,7 +225,13 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   const thrown = fresh && s > 0.3 && s < 0.82 ? (() => { const f = (s - 0.3) / 0.52; return [lerp(PLATE[0] - side * 6, HAND[0], f), lerp(PLATE[1] - 30, HAND[1] - 14, f), 2 + 2 * f, Math.sin(Math.PI * f) * 12, 'near']; })() : null;
   // the catcher across to the line it is coming in on
   const cx = lerp(PLATE[0], lineX(e.line, side), clamp((u - 0.5) / 0.4, 0, 1));
-  rollView(scr, b, sec, sd, cast, { roller, rat, rlift: hop, kicker, kx, ky, kat, klift, kvary: runs || e.take ? undefined : kseed, kside: runs ? -1 : 0, ump, s, cx, ball: thrown || ball, catcher: u > 0.75 && (e.take || e.res === 'miss') ? P.scoop : 'crouch' });
+  // a steal: the catcher has it, comes up out of the crouch and throws down to the base the runner is going for: to
+  // second, over the roller's head and on past us; to third, away across to our right (first is to our left out here)
+  let catcher = u > 0.75 && (e.take || e.res === 'miss') ? P.scoop : 'crouch', held = false;
+  if (e.steal && s > tc) { const st = s - tc, f = clamp((st - 0.32) / 0.4, 0, 1), third = e.steal.from + 1 === 3;
+    catcher = st < 0.12 ? P.scoop : st < 0.32 ? P.heave : 'stand'; held = st < 0.32; ball = null;
+    if (f > 0 && f < 1) ball = third ? [lerp(cx, SW + 12, f), lerp(PLATE[1] - 10, PLATE[1] - 4, f), 2, Math.sin(Math.PI * f) * 8] : [lerp(cx, HAND[0] - 4, f), lerp(PLATE[1] - 10, 140, f), 2 + 4 * f, Math.sin(Math.PI * f) * 22, 'near']; }
+  rollView(scr, b, sec, sd, cast, { roller, rat, rlift: hop, kicker, kx, ky, kat, klift, kvary: runs || e.take ? undefined : kseed, kside: runs ? -1 : 0, ump, s, cx, held, ball: thrown || ball, catcher });
 }
 const AIRY = new Set(['fly', 'liner', 'pop', 'slice']);
 // After a roll that was not put in play. A take or a miss: the catcher down on the ball (across to its line), up with it
@@ -414,7 +422,7 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
     ORDER.forEach((pos, n) => { const st = KB.STATION[pos], to = [Math.cos(n * 0.7) * 5, 30 + Math.sin(n * 0.7) * 4], at = mid(st, to, u); put(at[0], at[1], u < 1 ? step(sec, n) : bounce(n), facing(at[0], to), sd.small[w], idOf(pos, 8, sd.c[w])); });
     ORDER.forEach((pos, n) => { const st = KB.STATION[pos], at = mid(st, DUGOUT[1 - w], u * 0.8); put(at[0], at[1], u < 1 ? step(sec, n + 3) : 'stand', facing(at[0], DUGOUT[1 - w]), sd.small[1 - w], idOf(pos, 8, sd.c[1 - w])); });
   } else if (b.move === 'shake') { // after it all: the two sides in line past each other between the plate and the strip, a hand for everyone
-    for (const team of [0, 1]) for (let n = 0; n < 9; n++) { const dirn = team ? -1 : 1, x = clamp(dirn * (-34 + s * 7 - n * 5), -34, 34), y = 48 + team * 3; if (Math.abs(x) < 34) put(x, y, Math.floor(sec * 2 + n) % 2 ? 'up' : step(sec * 0.5, n), dirn, sd.small[team], n < 8 ? n : -1); else put(dirn * -(36 + n * 2.5), 46 + (n % 3) * 3, 'stand', dirn, sd.small[team], n < 8 ? n : -1); }
+    for (const team of [0, 1]) for (let n = 0; n < 9; n++) { const dirn = team ? -1 : 1, x = clamp(dirn * (-34 + s * 7 - n * 5), -34, 34), y = 48 + team * 3; if (Math.abs(x) < 34) put(x, y, Math.floor(sec * 2 + n) % 2 ? 'up' : step(sec * 0.5, n), dirn, sd.small[team], n < 8 ? n : COACH_ID); else put(dirn * -(36 + n * 2.5), 46 + (n % 3) * 3, 'stand', dirn, sd.small[team], n < 8 ? n : COACH_ID); }
   } else if (b.move === 'take') { stations(1, 8, clamp(k * 1.3, 0, 1), DUGOUT[1]); }
   else if (b.move === 'swap') { // one side jogs in, the other out
     const u = clamp(k * 1.2, 0, 1), was = ft, now = kt, tr = p ? tracks(p) : null, t1 = p ? p.end + 2.1 : 0; // (from where the last play left them)
@@ -465,8 +473,10 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
   const ox = opts.still ? 0 : clamp(Math.round((80 - bs[0]) * 0.45), -30, 30), oy = opts.still ? 0 : clamp(Math.round((66 - (bs[1] - lift)) * 0.8), 0, 26);
   const at = park(scr, ox, oy, sec, b.hype, crowdOf(b, sec), sd, kt);
   if (b.sky) fireworks(scr, sec);
-  for (const a of A.sort((x, y) => y.y - x.y)) { const [x, y] = at(a.x, a.y); sprite(scr, a.key, x, y, a.dir, a.look); }
-  if (ball) { const [x, y] = at(ball[0], ball[1]), up = Math.round(lift); scr.tone(x - 1, y, 3, 1, up > 1 ? 2 : 1); scr.rect(x - 2, y - 2 - up, 4, 3, K); scr.rect(x - 1, y - 3 - up, 2, 5, K); scr.rect(x - 1, y - 2 - up, 2, 3, W); scr.set(x, y - up, H); }
+  // (each player and the ball noted where they are drawn: what the shot has in it, HL-12, ED-6)
+  const teamOfLook = (look) => (look === sd.small[0] ? 0 : look === sd.small[1] ? 1 : -1);
+  for (const a of A.sort((x, y) => y.y - x.y)) { const [x, y] = at(a.x, a.y), tm = teamOfLook(a.look); if (tm >= 0 && scr.note('actor', x, y - 4, { side: tm, id: a.id })) continue; sprite(scr, a.key, x, y, a.dir, a.look); }
+  if (ball && !scr.note('ball', at(ball[0], ball[1])[0], at(ball[0], ball[1])[1] - Math.round(lift))) { const [x, y] = at(ball[0], ball[1]), up = Math.round(lift); scr.tone(x - 1, y, 3, 1, up > 1 ? 2 : 1); scr.rect(x - 2, y - 2 - up, 4, 3, K); scr.rect(x - 1, y - 3 - up, 2, 5, K); scr.rect(x - 1, y - 2 - up, 2, 3, W); scr.set(x, y - up, H); }
 }
 
 // ---------- the replays' cameras ----------
@@ -744,7 +754,7 @@ function bar(scr, f, sd, sec, replay, callT) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const b = f.b, boxed = b.scene !== 'card'; if (boxed) scoreBox(scr, b, sd);
   const line = callLine(callText(b.call, sd), sec, callT, b);
-  if (line) { scr.rect(0, 0, SW, SAFE_Y + 7, K); scr.rect(0, SAFE_Y + 7, SW, 1, S); centred(scr, line, SAFE_Y, W); }
+  if (line) callStrip(scr, line, SAFE_Y, 'top');
   const tag = (replay || b.replay ? t('tv.replay') : t('tv.live')).toUpperCase(), rp = replay || b.replay;
   const ty = boxed ? BOX_Y - 9 : SH - SAFE_Y - 7; scr.rect(BOX_X, ty, textWidth(tag) + (rp ? 6 : 11), 9, K); scr.text(tag, BOX_X + (rp ? 3 : 8), ty + 2, W);
   if (!rp && wave(sec, 4, 0) > -0.5) scr.disc(BOX_X + 4, ty + 4, 1, W);
@@ -777,7 +787,7 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
       else if (b.kind === 'swap') { // ED-1 between the halves of an inning: the sides changing over, cut with the dugouts and the stand
         const sh = shotIn(stopPlan(b.dur, SWAP_BANK, Math.round(b.t * 10)), k * b.dur), team = 1 - (b.kt ?? 0);
         if (sh.name === 'dugout' || sh.name === 'other') dugout(scr, { ...b, team: sh.name === 'dugout' ? team : 1 - team, hype: 0.3 }, sh.k, sec, sd);
-        else if (sh.name === 'stand') rollBack(scr, sec, crowdOf(b, sec));
+        else if (sh.name === 'stand') fanShot(scr, sec, { seed: Math.round(b.t), side: 1, mood: b.cheer === 1 ? 'cheer' : 'clap', tag: false }); // (the fans close in the stand behind the plate, standing and stretching: A-9, the crowd shot framed on the crowd)
         else fieldView(scr, b, k, sec, sd, cast, { cam3: cams || !!b.replay });
       }
       else if (b.scene === 'field') fieldView(scr, b, k, sec, sd, cast, { cam3: cams || !!b.replay });
@@ -794,7 +804,7 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
         else if (b.card === 'lineup') card(scr, [short(sd.c[b.team].name), ...sd.c[b.team].squad.map((p, i) => `${i + 1} ${p.name.toUpperCase().padEnd(10)} ${p.pos.padStart(2)}`)]);
         else card(scr, [t('tv.kb.final').toUpperCase(), scoreLine(sd, b), ...(m.innings > TUNING.kickball.innings ? [t('tv.kb.extras', { n: m.innings }).toUpperCase()] : []), t('tv.kb.call.wins', { team: short(sd.c[b.team].name) }).toUpperCase()]);
       }
-      bar(scr, f, sd, sec, replay, calls[f.i]);
+      if (b.scene !== 'desk' && !(b.scene === 'card' && b.card !== 'pre')) bar(scr, f, sd, sec, replay, calls[f.i]); // (A-3 the desk and the full cards carry the score: no box or LIVE over them)
       const u = stingerAt(edges, sec); if (u != null) stinger(scr, u);
     },
   };

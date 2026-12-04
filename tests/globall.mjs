@@ -324,7 +324,7 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
       ok(after[2].kind === 'strike' && after[2].close === 'strike' && after[2].replay && ['shot', 'header', 'tap', 'traffic', 'dive', 'volley', 'redirect', 'bicycle'].includes(after[2].how) && after[2].how === G.strikeOf(b.e, 100 - b.e.s0.x, after[2].fed) && after[2].who === b.e.who, 'GB-22 a goal: then the strike again, close up, marked Replay');
       ok(after[3].kind === 'netcam' && after[3].scene === 'net' && after[3].replay && after[3].side === b.side, 'GB-19 a goal: the replay cuts to the view from behind the net');
       ok(Math.abs(after[2].dur - G.strikeSecs(100 - b.e.s0.x)) < 1e-6, 'GB-22 the nearer the goal it was struck, the sooner the replay cuts to the net');
-      ok(after.some((x) => x.close === 'gutted' && x.team === 1 - b.e.team) && after.some((x) => x.scene === 'desk'), 'GB-3, GB-12 a goal: the side scored on, and the desk');
+      ok(after.some((x) => x.close === 'gutted' && x.team === 1 - b.e.team) && after.some((x) => x.kind === 'walkback' && x.scene === 'pitch') && !after.some((x) => x.scene === 'desk' && x.t < b.t + 60), 'GB-3, GB-12, A-3 a goal: the side scored on, then live as they walk back for the kickoff, never the studio desk mid-match');
     }
     if (b.e.res === 'miss') ok(next.kind === 'netcam' && next.replay && typeof next.bonk === 'boolean' && cel.scene === 'close' && cel.team === b.e.team, 'GB-19, GB-3 a miss: again from behind the net, then the shooter\'s frustration');
   });
@@ -430,7 +430,7 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
     for (const b of bc.beats) { if (b.scene === 'pitch' || b.scene === 'ad') continue; seen.add(b.close || b.scene);
       for (let s = b.t; s < b.t + b.dur && !threw; s += 1 / 6) { try { ch.draw(scr, s); } catch (e) { threw = `${b.close || b.scene} at ${(s - b.t).toFixed(2)}s of ${b.dur.toFixed(2)}: ${e.message}`; } } } }
   ok(!threw, `GB-3 every close-up draws from its first frame to its last${threw ? ` (${threw})` : ''}`);
-  ok(['naruto', 'gutted', 'strike', 'punt', 'net', 'kickoff', 'final', 'desk'].every((k) => seen.has(k)), `GB-3 the close-ups were all seen (${[...seen].join(' ')})`); }
+  ok(['naruto', 'gutted', 'strike', 'punt', 'net', 'kickoff', 'final', 'stats'].every((k) => seen.has(k)), `GB-3 the close-ups were all seen (${[...seen].join(' ')})`); }
 // GB-19, GB-22: every kind of strike, and the net view of every kind of shot (in, off the woodwork, past it, with the
 // goalkeeper's play or into an open goal), draws from its first frame to its last
 { const scr = screen(TV_W, TV_H), bc = G.broadcast(G.simulate(131)), ch = globallChannel(bc, { clubs: [2, 5] }); let threw = null;

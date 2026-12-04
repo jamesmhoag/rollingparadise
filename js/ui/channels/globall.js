@@ -22,6 +22,8 @@ import * as GL from '../../sport/globall.js';
 import { CLUBS } from '../../content/clubs.js';
 import { commercial, anchors, headFor, headScale, roundSize, hash, animalAt, crowdHead, centred, studioShow, bottomLine, studioWall, bigScreen } from './packing.js';
 import { RNG, clamp } from '../../util.js';
+import { wrapLine, fitWords } from '../fitwords.js';
+export const wrapCall = (line, max = CALL_MAX) => wrapLine(line, max);
 import { costly } from './soon.js';
 import { drawFlag } from '../flag.js';
 import { SEASON0 } from '../../content/season0.js';
@@ -202,7 +204,7 @@ const playerOf = (sd, team, i) => { const q = sd.c[team].squad; return q[sd.on?.
 const isKeeper = (sd, team, sq) => (sd.c[team].squad[sq]?.pos ?? (sq === 0 ? 'GK' : '')) === 'GK';
 function kitSq(sd, team, sq) { const gk = isKeeper(sd, team, sq); return { side: team, id: sq, look: gk ? keeperLook(sd.tone[team]) : sd.look[team], pat: gk ? 'hoops' : sd.pat[team], accent: gk ? K : sd.accent[team], animal: (sd.c[team].squad[sq] || sd.c[team].squad[0]).animal }; }
 const lookOf = (sd, team, i) => (i === 0 ? keeperLook(sd.tone[team]) : sd.look[team]);
-const short = (s) => String(s).toUpperCase().slice(0, 18);
+const short = (s) => fitWords(String(s).toUpperCase(), 18); // (whole words: A-4)
 function callText(call, sd) {
   if (!call) return '';
   const club = sd.c[call.team ?? 0], p = call.off != null ? club.squad[call.off] : call.who != null && call.who >= 0 ? playerOf(sd, call.team ?? 0, call.who) : null;
@@ -934,9 +936,12 @@ export const HT_BANK = ['whistle', 'home', 'tunnel', 'away'];
 // an end's fans: from on the pitch by the penalty spot, looking up past the goal into the stand behind it (the
 // photographers and stewards along its front), easing slowly along it
 function endStand(scr, b, sec, sd, end, u) {
-  const gx = end ? PL : 0, out = end ? 1 : -1, z = PW / 2 + (u - 0.5) * 6, c = camera([gx - out * 14, 1.8, z], [gx + out * 30, 5, z + 6], 0.8);
+  // (A-9 framed on the fans: the stand fills the top two thirds, the goal's crossbar and the photographers along the
+  // bottom, a longer lens than the stadium's)
+  const gx = end ? PL : 0, out = end ? 1 : -1, z = PW / 2 + (u - 0.5) * 6, c = camera([gx - out * 12, 1.6, z], [gx + out * 30, 9.5, z + 6], 0.6);
   ground(scr, c, pitchTone, standsTone(sd, sec, Math.max(0.35, b.hype ?? 0), end === 1 ? 1 : 0));
   const list = cast(scr, c); edges(scr, c, list, [gx, PW / 2], sec, sd); list.flush(); goal3(scr, c, gx);
+  scr.note?.('crowd', 80, 30); // (the shot's target: the end's fans)
 }
 // ST-6 the edges of the pitch, alive: photographers knelt in a row behind each goal line, their lenses swinging after the
 // ball (a quick one or a slow one); ball kids stood along the touchlines, shifting their weight, watching it; stewards
@@ -1616,11 +1621,23 @@ const clockOf = (b, f) => (b.ph > 3 ? t('tv.gl.pens') : `${t(`tv.gl.period.${b.p
 // period and the clock under it (2ND 67:12), with the stoppage beside it once it is called (a minute before the half's
 // time is up) and on through it; in the shootout, each side's kicks under that. The calls run along the bottom; LIVE
 // (or REPLAY) in the top right.
-// a call as the screen shows it, for a few seconds after it is made: in capitals, cut to the screen's width; '' once it
-// has gone (Kickball's too)
+// a call as the screen shows it, for a few seconds after it is made: in capitals, whole words; one too long for the
+// screen's width goes onto a second line (lines joined by a newline, drawn by callStrip), the second shortened as a
+// graphic shortens (ui/fitwords.js) if it is too long as well; never a word cut (A-4). '' once it has gone (Kickball's,
+// DribbleHoops' and Grid Iron's too)
+export const CALL_MAX = Math.floor((SW - SAFE_X * 2 + 1) / 4);
 export function callLine(text, sec, callT, b) {
-  const line = String(text).toUpperCase(), max = Math.floor((SW - SAFE_X * 2) / 4);
-  return line && sec - callT < 4 && b.scene !== 'ad' ? (line.length > max ? `${line.slice(0, max - 1)}.` : line) : '';
+  const line = String(text).toUpperCase();
+  return line && sec - callT < 4 && b.scene !== 'ad' ? wrapCall(line) : '';
+}
+// the call's strip: one line or two, centred, on a dark band. at: 'bottom' (its last line at row y, the band down to
+// the bottom edge and up over the lines), 'top' (its first line at row y, the band from the top edge), 'over' (a band
+// of its own from row y, growing up for a second line: over DribbleHoops' bar)
+export function callStrip(scr, str, y, at = 'bottom') {
+  const lines = String(str).split('\n'), n = lines.length, gap = 7;
+  if (at === 'top') { scr.rect(0, 0, SW, y + 7 + (n - 1) * gap, K); scr.rect(0, y + 7 + (n - 1) * gap, SW, 1, S); lines.forEach((l, i) => centred(scr, l, y + i * gap, W)); return; }
+  if (at === 'over') { const y0 = y - (n - 1) * gap; scr.rect(0, y0, SW, 8 + (n - 1) * gap, K); lines.forEach((l, i) => centred(scr, l, y0 + 2 + i * gap, W)); return; }
+  const y0 = y - (n - 1) * gap; scr.tone(0, y0 - 4, SW, SH - y0 + 4, 1); scr.rect(0, y0 - 2, SW, SH - y0 + 2, K); scr.rect(0, y0 - 2, SW, 1, M); lines.forEach((l, i) => centred(scr, l, y0 + i * gap, W));
 }
 function bar(scr, f, sd, stop, sec, replay, callT) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
@@ -1641,7 +1658,7 @@ function bar(scr, f, sd, stop, sec, replay, callT) {
   }
   // the call along the bottom, for a few seconds after it is made
   const str = callLine(callText(b.call, sd), sec, callT, b);
-  const cy = SH - SAFE_Y - 6; if (str) { scr.tone(0, cy - 4, SW, SH - cy + 4, 1); scr.rect(0, cy - 2, SW, SH - cy + 2, K); scr.rect(0, cy - 2, SW, 1, M); centred(scr, str, cy, W); }
+  const cy = SH - SAFE_Y - 6; if (str) callStrip(scr, str, cy);
   // live (or a replay, in the highlights)
   const tag = (replay ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = replay ? 3 : 9, tx = SW - SAFE_X - textWidth(tag) - pad;
   scr.rect(tx, SAFE_Y - 2, SW - tx, 9, K); if (!replay && wave(sec, 4, 0) > -0.5) scr.disc(tx + 4, SAFE_Y + 2, 1, W);
@@ -1786,7 +1803,7 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
       }
       if (b.scene === 'final' && b.wide) { const into = k * b.dur - b.wide, d = b.dur - b.wide; view(scr, { ...b, dur: d }, into / d, sec, sd); }
       else if (view) { view(scr, b, k, sec, sd); if (b.scene === 'ad') return; }
-      else if (b.scene === 'desk') { desk(scr, k * b.dur, sec, cast.desk, `${sd.c[0].code} ${b.score[0]}-${b.score[1]} ${sd.c[1].code}`); }
+      else if (b.scene === 'desk') { desk(scr, k * b.dur, sec, cast.desk, `${sd.c[0].code} ${b.score[0]}-${b.score[1]} ${sd.c[1].code}`); return; } // (A-3 the studio: no score bug or LIVE over it, its own line carries the score)
       else if (b.scene === 'pre' || b.scene === 'walk' || b.scene === 'card') {
         // (GB-38: out of the tunnel to a line by halfway, the home side on the left; after the anthems and the introductions,
         // from the line to their places)
@@ -1799,6 +1816,7 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
           const score = `${sd.c[0].code} ${b.score[0]}-${b.score[1]} ${sd.c[1].code}`;
           if (b.card === 'result') card(scr, [t('tv.gl.fulltime').toUpperCase(), score, ...(m.pens ? [t('tv.gl.onPens', { a: m.pens[0], b: m.pens[1] }).toUpperCase()] : m.end === 'et' ? [t('tv.gl.aet').toUpperCase()] : []), t('tv.gl.won.reg', { team: short(sd.c[b.team].name) }).toUpperCase()]);
           else card(scr, [t(`tv.gl.card.${b.card}`).toUpperCase(), score]);
+          return; // (A-3 a full-screen card carries the score itself: no bug or LIVE over it)
         }
       } else if (!again && !cams && b.kind === 'whistle' && b.ph % 2 === 0) { // ED-1 half time: the whistle, then cut away
         const sh = shotIn(stopPlan(b.dur, HT_BANK, Math.round(b.t * 10)), k * b.dur), pl = stopPlan(b.dur, HT_BANK, Math.round(b.t * 10))[sh.n], len = pl.t1 - pl.t0;

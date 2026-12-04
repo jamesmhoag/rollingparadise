@@ -166,6 +166,11 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
       if (a?.r1 && Math.hypot(b.r0[0] - a.r1[0], b.r0[1] - a.r1[1]) > 0.05 && a.scene === 'court' && a.cam === 'court' && b.scene === 'court' && b.cam === 'court') jumps++; });
     ok(worst <= T.refSpeed + 0.05 && jumps === 0, `DB-10 the referee jogs at his own speed and never jumps (${worst.toFixed(1)} feet a second at most, ${jumps} jumps)`); }
   ok(B.every((b) => b.tf.every((n) => n >= 0) && b.tos.every((n) => n >= 0 && n <= Math.max(1, T.timeouts)) && b.q >= 1), 'DB-21 the bar has each side\'s fouls and timeouts');
+  { // DB-21 the visitors' code left of the home side's, in the first half and the second alike (no swap at half time)
+    const xsAt = (b) => { const xs = {}, txt = scr.text.bind(scr); scr.text = (str, x, y, ...r) => { if (y > TV_H - 24 && !(str in xs)) xs[str] = x; return txt(str, x, y, ...r); }; ch.draw(scr, b.t + b.dur * 0.5); scr.text = txt; return xs; };
+    const codes = teams.map((i) => HOOPS[i].code), live = (q) => B.find((b) => b.q === q && b.scene === 'court' && !b.replay && !b.card);
+    const sides = [1, 3].map((q) => live(q)).filter(Boolean).map((b) => { const xs = xsAt(b); return xs[codes[0]] != null && xs[codes[1]] != null ? xs[codes[0]] < xs[codes[1]] : null; });
+    ok(sides.length === 2 && sides.every((v) => v === true), `DB-21 the score bar keeps the visitors left and the home side right all game (${JSON.stringify(sides)})`); }
   // every kind of beat draws, in the six tones
   const seen = new Set(); let drawn = 0;
   for (const b of B) { const key = `${b.kind}:${b.cam}:${b.card || ''}:${b.rp ? 'rp' : ''}:${b.e?.kind || b.e?.res || ''}`; if (seen.has(key)) continue; seen.add(key); for (const k of [0.1, 0.5, 0.9]) { ch.draw(scr, b.t + b.dur * k); drawn++; ok(scr.px.every((c) => c < TONES), `TV-6 ${key} is drawn in the six tones`); } }
@@ -203,6 +208,15 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
   ok(any.vs?.B?.gp === 1 && (any.w || 0) + (any.l || 0) === 1 && sheet.players[0].every((p) => p.line.fga >= p.line.fgm && p.line.tpa >= p.line.tpm), 'DB-37 the season keeps shots tried and made, a record, and the numbers against each side');
   const led = { dribblehoops: { A: { [HOOPS[7].squad[0].name]: { gp: 10, pts: 400, fgm: 160, fga: 300, tpm: 0, tpa: 0, ast: 0, reb: 0, stl: 0, blk: 0, vs: { B: { gp: 3, w: 3, l: 0, pts: 120 } } } } } };
   const c3 = hoopsCard(7, 0, 0, led, ['A', 'B']), c0 = hoopsCard(7, 0, 0, {}, ['A', 'B']); ok(parseFloat(c3.stats.find((x) => x[0] === 'PTS')[1]) > parseFloat(c0.stats.find((x) => x[0] === 'PTS')[1]) && c3.vs.w === c0.vs.w + 3, 'DB-37 the games since are added to the season and the head to head'); }
+
+// DB-40 the arena's lights: four shadows from each foot, one away from each bank; and the light set back after a draw,
+// so the other sports' suns are untouched.
+{ const { LIGHT, setLight, shadowsOf } = await import('../js/ui/fieldcam.js'), C3 = await import('../js/ui/channels/dribblehoops.js');
+  setLight({ banks: C3.BANKS }); const sh = shadowsOf(0, 0, 6); setLight(null);
+  ok(sh.length === 4 && new Set(sh.map(([dx, dz]) => `${Math.sign(dx)},${Math.sign(dz)}`)).size === 4, 'DB-40 under the arena lights a body throws four shadows, one away from each bank');
+  const teams = [7, 0], bc3 = DH.broadcast(DH.script(7, teams.map((team, i) => ({ p: i ? 0.4 : 0.6, team })))), ch3 = C3.dribblehoopsChannel(bc3, { teams }), s3 = screen(TV_W, TV_H);
+  ch3.draw(s3, bc3.beats.find((b) => b.kind === 'face' && b.cam === 'court').t);
+  ok(LIGHT.banks === null, 'DB-40 the arena lights are put back after the picture is drawn'); }
 
 // the studio show
 { const st = dribblehoopsStudio(77), scr = screen(TV_W, TV_H); let hl = 0;

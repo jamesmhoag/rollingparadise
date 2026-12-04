@@ -10,7 +10,8 @@ import * as TR from '../../sport/track.js';
 import { carsAt, orderAt, movesAt, frame, shotAt, callAt, gapAt, lapOf, standings, CLEAR_SECS } from '../../sport/fastcar-broadcast.js';
 import { OUT, PITTING, beatSecs } from '../../sport/fastcar.js';
 import { DRIVERS } from '../../content/drivers.js';
-import { commercial, anchors, centred } from './packing.js';
+import { commercial, anchors, centred, bottomLine } from './packing.js';
+import { wrapLine } from '../fitwords.js';
 import { ANIMALS } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { t } from '../../text.js';
@@ -1346,16 +1347,14 @@ const BAR_W = 93, BAR_Y = SH - SAFE_Y - 12; // (the running order beside it wide
 // The play-by-play line (the ticker) on top, the lap, the leader and the gap under it.
 function bar(scr, left, mid, right, line, lineCol = W, blink = false, sec = 0, w = SW) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
-  // (its words inside the safe area, BC-23: the bar runs on to the edges, what is written on it keeps clear of them)
-  const y = BAR_Y, ty = y + 2, ly = y + 7, R = w === SW ? SW - SAFE_X : w - 2; scr.rect(0, y, w, SH - y, K); scr.rect(0, y, w, 1, E); scr.rect(0, y + 1, w, 1, S);
+  // (its words inside the safe area, BC-23: the bar runs on to the edges, what is written on it keeps clear of them. A
+  // call too long for one line goes onto two, whole words, the bar standing a line taller for it: never cut, never run
+  // off under the running order, A-4)
+  const R = w === SW ? SW - SAFE_X : w - 2, max = Math.floor((R - SAFE_X + 1) / 4), lines = line ? wrapLine(String(line), max).split('\n') : [], up = Math.max(0, lines.length - 1) * 6;
+  const y = BAR_Y - up, ty = y + 2, ly = y + 7 + up; scr.rect(0, y, w, SH - y, K); scr.rect(0, y, w, 1, E); scr.rect(0, y + 1, w, 1, S);
   scr.text(left, SAFE_X, ly, W); if (mid) scr.text(mid, Math.round((w - textWidth(mid)) / 2), ly, W);
   if (right && (!blink || wave(sec, 6) > -0.3)) scr.text(right, R - textWidth(right), ly, H);
-  if (textWidth(line) <= R - SAFE_X) return w === SW ? centred(scr, line, ty, lineCol) : scr.text(line, SAFE_X, ty, lineCol);
-  // (the ticker: the line runs right to left, round again after a gap, clipped to the bar inside the safe area)
-  const run = textWidth(line) + 24, x0 = SAFE_X - Math.floor((sec * 22) % run), clip = scr.px.slice(ty * SW, (ty + 5) * SW);
-  scr.text(line, x0, ty, lineCol); scr.text(line, x0 + run, ty, lineCol);
-  for (let yy = ty; yy < ty + 5; yy++) for (let x = R; x < SW; x++) scr.px[yy * SW + x] = x < w ? K : clip[(yy - ty) * SW + x];
-  for (let yy = ty; yy < ty + 5; yy++) for (let x = 0; x < SAFE_X; x++) scr.px[yy * SW + x] = K;
+  lines.forEach((l, n) => (w === SW ? centred(scr, l, ty + n * 6, lineCol) : scr.text(l, SAFE_X, ty + n * 6, lineCol)));
 }
 // The race's state, up top between the bug and LIVE when it is not plain racing: the caution (flashing, a yellow
 // flag's stripes either side), the last lap (a white flag), the chequered flag
@@ -1634,6 +1633,8 @@ export function fastcarChannel(show, field, { replay = false, cards = null, seas
     // the bar: lap, leader, gap; the play-by-play; the running order and the map
     const b = Math.floor(bf), order = orderAt(r, b), lead = order[0], lap = lapOf(live[lead].p);
     const mv = movesAt(r, b), home = homeBy(r), rows = order.map((i, k) => [pad2(k + 1), drOf(i), r.S[b * r.n + i] === OUT ? 'out' : home[i] <= b ? 'fin' : r.S[b * r.n + i] === PITTING ? 'pit' : null, r.S[b * r.n + i] === OUT ? 0 : mv[i]]);
+    // (A-3 the desk: its own line along the bottom, the lap and who leads; no running order, bar or bug over it)
+    if (shot.cam === 'desk') { bottomLine(scr, `${t('tv.fc.lap').toUpperCase()} ${lap}/${r.laps}  ${tag(drOf(lead))}`); return; }
     orderBox(scr, rows, sec); pitClocks(scr, r, bf, drOf, order);
     if (SHOW_MAP) trackMap(scr, live, lead, caution, sec);
     const call = seg.kind === 'flag' ? { key: 'tv.fc.wins', cars: [r.finish.winner] } : callAt(show, rs), mapped = call ? { ...call, cars: (call.cars || []).map(drOf) } : null;

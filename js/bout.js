@@ -91,7 +91,9 @@ export const hardOf = (cell) => Math.max(0, ...cell.chips.filter((ch) => ch.kind
 function setHard(b, cell, n) { const h0 = cell.chips.find((ch) => ch.kind === 'hard'); if (h0) h0.life = Math.max(h0.life, n); else { const h1 = mkChip(b, 'hard', 0, { life: n }); cell.chips.push(h1); b.fx[h1.id] = 'spawn'; } }
 const unHard = (b, cell) => { for (const ch of cell.chips.filter((x) => x.kind === 'hard')) { cell.chips.splice(cell.chips.indexOf(ch), 1); b.fx[ch.id] = 'void'; } };
 // a Heli-Chipter lifts its stack: it is flying and plays from the bottom
-export const lifted = (cell) => cell.chips.some((ch) => ch.shop === 'heli');
+// a Heli-Chipter lifts its stack: the lifted end of the movers' family, the Anchor the still one. An anchored stack does
+// not fly (MV-2, MV-4)
+export const lifted = (cell) => cell.chips.some((ch) => ch.shop === 'heli') && !cell.chips.some((ch) => ch.resist === 'anchor');
 export const wet = (cell) => cell.chips.some((ch) => ch.wet > 0);
 // Sticky: the first timed modifier on the stack stops counting down
 const MODS = ['hard', 'feather', 'regen', 'burn', 'shock', 'corrupt', 'frost', 'lava', 'petal'];
@@ -170,6 +172,18 @@ export function grownAt(s, r, c, test) {
   for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { if (!dr && !dc) continue; const x = s.grid[r + dr]?.[c + dc]; if (!x) continue;
     if (x.chips.some((ch) => test(ch) && stackPower(s, x, ch) > 0) && grows(s, r + dr, c + dc) && inward(s, r + dr, c + dc).some((y) => y.r === r && y.c === c)) return true; }
   return false;
+}
+// The spaces the chips in the stack at (r, c) reach beyond it, for the table to outline when the stack is pointed at:
+// a ring chip's flat 2×2 (SZ-4), a switch chip grown to one with Power (SZ-2), a made chip's reach (its lane or column
+// widened, SZ-5). [{ r, c }], the stack's own space not included.
+export function coverOf(b, s, r, c) {
+  const cell = s.grid[r]?.[c]; if (!cell) return []; const out = new Map(), add = (xs) => { for (const x of xs) if ((x.side || s) === s && (x.r !== r || x.c !== c)) out.set(x.r + ':' + x.c, { r: x.r, c: x.c }); };
+  for (const [i, ch] of cell.chips.entries()) {
+    if (['harmony', 'absorb', 'uranium'].includes(ch.shop)) add(inward(s, r, c));
+    else if ((ch.shop === 'transpara' || resistsOf(ch.shop || '').length) && stackPower(s, cell, ch) > 0 && grows(s, r, c)) add(inward(s, r, c));
+    else if (ch.kind === 'made' && madeOf(ch)) add(reachSpan(b, s, { r, c, i, cell, ch }, madeOf(ch)));
+  }
+  return [...out.values()];
 }
 const grownOver = (s, cell, test) => { for (let r = 0; r < s.rows; r++) { const c = s.grid[r].indexOf(cell); if (c >= 0) return grownAt(s, r, c, test); } return false; };
 // the top chip of a stack something may pick and take: the top solid chip that is not the Anchor (-1: none)
@@ -1687,7 +1701,12 @@ export const pitDims = (b, si = 0) => { const P = TUNING.pit || {}, s = b?.sides
 export const pitCapacity = (b, si = 0) => { const P = pitDims(b, si); return P.cols * P.rows * P.stackMax; };
 // the chips standing in one space of a side's Pit, bottom first
 export const pitStack = (b, si, col, row) => pitOf(b, si).filter((x) => x.col === col && x.row === row);
-const pitHeights = (b, si) => { const m = new Map(); for (const ch of pitOf(b, si)) if (ch.col != null) { const k = ch.col + ':' + ch.row; m.set(k, (m.get(k) || 0) + solidCount({ chips: [ch] })); } return m; };
+const pitHeights = (b, si) => { const m = new Map(); for (const ch of pitOf(b, si)) if (ch.col != null) { const n = ch.pitFoot || 1; // a chip with a footprint in the Pit stands on every spot under it
+  for (let dc = 0; dc < n; dc++) for (let dr = 0; dr < n; dr++) { const k = (ch.col + dc) + ':' + (ch.row + dr); m.set(k, (m.get(k) || 0) + solidCount({ chips: [ch] })); } } return m; };
+// a 2×2 block of the Pit with room for a chip that tall: its top-left spot, or null
+function pitBlock(b, si, tall) { const P = pitDims(b, si), hts = pitHeights(b, si), ok = (c, r) => (hts.get(c + ':' + r) || 0) + tall <= P.stackMax;
+  for (let col = 0; col + 1 < P.cols; col++) for (let row = 0; row + 1 < P.rows; row++) if (ok(col, row) && ok(col + 1, row) && ok(col, row + 1) && ok(col + 1, row + 1)) return { col, row };
+  return null; }
 // where the next chip a side loses would land: { col, row }, or null when its side of the Pit is full
 export function pitSpot(b, si, seed = 0, tall = 1) {
   const P = pitDims(b, si), hts = pitHeights(b, si);
@@ -1705,8 +1724,10 @@ function toHole(b, si, rec) { (b.gone ||= [[], []])[si].push(rec); if (rec.from 
 function toPit(b, si, ch, from) {
   if (!b.pit) return;
   if ((ch.big || footOf(ch) > 1) && ch.value > 0 && TUNING.pit?.big === 'break') { b.fx[ch.id] = 'void'; for (const x of makeChange(b, ch.value)) toPit(b, si, x, from); return; } // a big chip breaks into its worth as it falls (tuner: Pit → big)
-  const rec = pitRec(b, ch, from);
-  const P = pitDims(b, si), spot = pitSpot(b, si, ch.id + b.turn * 7, solidCount({ chips: [ch] }));
+  const rec = pitRec(b, ch, from), tall = solidCount({ chips: [ch] });
+  const foot = (ch.big || footOf(ch) > 1) && TUNING.pit?.big === 'footprint' ? pitBlock(b, si, tall) : null; // a big chip takes 2×2 spots, where there is a block with room (else one spot)
+  if (foot) { rec.col = foot.col; rec.row = foot.row; rec.pitFoot = 2; b.pit[si].push(rec); return; }
+  const P = pitDims(b, si), spot = pitSpot(b, si, ch.id + b.turn * 7, tall);
   if (!spot && P.bottomless) { toHole(b, si, rec); return; } // no room (the caller has just added a fee to the Stage total)
   if (spot) { rec.col = spot.col; rec.row = spot.row; }
   b.pit[si].push(rec);
@@ -2913,11 +2934,17 @@ function creatureStep(b, s, at, M) {
 // A mover carries the chips lying on it (MV-5 – MV-9): as many as its effect value, from the one right on it up,
 // stopping at what cannot ride (a Hazard, the Anchor, a big chip). Movers of its own kind on it move with it as one and
 // do not count; nothing rides out of an anchored stack (MV-2). A mover carried this turn does not move again.
+// whether a mover of the same kind riding on another goes the same way: a rule with one way, or a way worked out from
+// the same space, always does; a mover that picks its own way at random (Jumping) rolls it, and goes the same way only
+// when it rolls the same (MV-6, MV-7)
+const sameWay = (b, y, dr, dc) => { if (madeOf(y)?.move !== 'jumping') return true; const [r2, c2] = b.rng.pick([[0, 1], [0, -1], [1, 0], [-1, 0]]); return r2 === dr && c2 === dc; };
 function carryMove(b, s, from, ch, dr, dc) {
   const cell = from.cell, i = cell.chips.indexOf(ch), riders = [];
   if (i >= 0 && !anchored(cell)) { let left = Math.max(0, effectOf(s, { ...from, ch }));
     for (let k = i + 1; k < cell.chips.length; k++) { const y = cell.chips[k]; if (isHazard(y) || !carried(y)) break;
-      const same = y.kind === 'made' && y.model === ch.model; if (!same) { if (left <= 0) break; left--; } riders.push(y); } }
+      const same = y.kind === 'made' && y.model === ch.model;
+      if (same && !sameWay(b, y, dr, dc)) break; // the same kind going another way separates, keeping what lies on it (MV-7)
+      if (!same) { if (left <= 0) break; left--; } riders.push(y); } }
   if (!moveChip(b, s, from, ch, dr, dc)) return false;
   const to = s.grid[from.r + dr][from.c + dc];
   for (const y of riders) { const k = cell.chips.indexOf(y); if (k < 0) continue; cell.chips.splice(k, 1); y.rode = b.turn;

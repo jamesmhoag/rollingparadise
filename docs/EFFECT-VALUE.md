@@ -50,10 +50,10 @@ chips (what they were made with).
 | MV-1 | **The Anchor chip itself can't be moved**, by anything. | Built |
 | MV-2 | **The Anchor stops consequential moves**: carried by a mover, pushed by a slide, swept by the Tornado, pulled by the Black Hole, reshuffled by a Correction. | Built |
 | MV-3 | **The Anchor doesn't stop a direct move.** A creature or Scatter picks chips: an anchored stack no longer shelters, but the Anchor itself stays. A direct move out of an anchored stack takes only the chip picked. | Built |
-| MV-4 | **Heli is a mover too.** | Not built (Heli keeps its lift) |
+| MV-4 | **Heli is a mover too**: the lifted end of the family, the Anchor the still one. | Built: an Anchor in its stack keeps a Heli-Chipter's stack on the ground |
 | MV-5 | **A mover's effect value is how much it carries.** | Built (`carryMove`) |
 | MV-6 | **Same-kind movers, same direction, move together.** | Built (its own kind rides free, and does not move again that turn) |
-| MV-7 | **Same-kind movers, opposite directions, separate.** | Built as: a made chip's kind has one rule, so its own kind always rides together |
+| MV-7 | **Same-kind movers, opposite directions, separate.** | Built: a kind with one way (or a way worked out from the same space) always goes together; a kind that picks its way at random (Jumping) rolls it for each, and one going another way stays behind with what lies on it (`sameWay`) |
 | MV-8 | **Chips on top ride with a mover**, except what an Anchor holds. | Built |
 | MV-9 | **Movers of different kinds resolve from the bottom up.** | Built (made chips work bottom first) |
 
@@ -68,11 +68,18 @@ chips (what they were made with).
 | SZ-4 | **The ring chips reach a flat 2×2 laid inward.** Harmony, Absorption and Uranium work on their own stack and the three toward the middle of the position (`inward()`), not the 8 around them. | Built (the reach; the chip is still drawn in its own stack) |
 | ST-1 | **It slides off, else it falls.** A chip pushed or carried onto a space where it can't sit goes to the nearest space that takes it (closest ring first, never back where it came from); with nowhere to go, it falls in the Pit, a chip with a value going in as a fee. For now: play it and see. | Built (`slideOff`, for what a mover carries) |
 
-**Big chips into the Pit** sit behind a tuner switch (Gameplay tuner → Pit → *Big chips falling in*): *One spot, as it is* (the default, as before) or *Breaks into its worth* in basic chips. Taking a 2×2 footprint in the Pit is not built: the Pit keeps one spot per chip.
+**Pointing at a stack outlines what it reaches** beyond itself (`coverOf`): a ring chip's flat 2×2, a switch chip grown
+with Power, a made chip's reach with its lane or column widened. The chips themselves are still drawn in their own
+stacks.
 
-The Sprinkler (Q1) and the Chip maker's "Chips of its own type" (Q2) are open.
+**Big chips into the Pit** sit behind a tuner switch (Gameplay tuner → Pit → *Big chips falling in*): *One spot, as it
+is* (the default, as before), *Its 2×2 footprint* (it stands on a 2×2 block of the Pit's spots, drawn across them; one
+spot when no block has room) or *Breaks into its worth* in basic chips. A chip on a footprint is counted on all four
+spots for room; a slide inside the Pit still moves it by its own spot.
+
+**Decided 3 December:** the Sprinkler gets one more shot per Power (as built). The Chip maker's *Chips of its own type*
+reach stays: it will be used soon.
 
 ## Questions to confirm
 
-1. **Sprinkler:** one more shot (as built: one more space per Power), or a bigger splash?
-2. **"Chips of its own type":** remove it, or keep it only for chips that merge?
+None open.

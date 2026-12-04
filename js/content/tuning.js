@@ -28,7 +28,7 @@ export const TUNING = {
     cols: 2, // columns of stacks on each Roller's side
     balance: 3, // the Pit's own Balance: how deep it is sunk below the felt; a stack in it holds this plus its Roller's Balance (a table can set its own: FLOORS[floor].pit)
     bottomless: true, // off: the Pit has no limit and nothing is ever lost for good
-    big: 'spot', // a Big chip (or a big made chip) falling in: 'spot' takes one spot as it is; 'break' breaks into its worth in basic chips as it falls
+    big: 'spot', // a Big chip (or a big made chip) falling in: 'spot' takes one spot as it is; 'footprint' takes a 2×2 block of spots (one spot when no block has room); 'break' breaks into its worth in basic chips as it falls
   },
   // losing
   penalty: {

@@ -3,6 +3,7 @@
 // the dirt oval with its rails, poles and wire, the infield with its lake and tote board, the grandstand and its
 // spires, the gate; the runners, each a steed of its kind with its jockey up (ui/steed.js). Over it the broadcast's
 // overlay: the bar, the call and the running order. Everything is a function of the moment.
+import { wrapLine } from '../fitwords.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { stinger, stingerAt, replayEdges } from '../station.js';
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
@@ -223,11 +224,11 @@ function orderRow(scr, who, order, gaps = [], hold = 0, mark = -1) {
 // the bar above it: the leader and its lead, the clock, the fraction or the distance to run; under them the call
 function bar(scr, left, right, line, sec, lineCol = W) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
-  const y = ORDER_Y - 15; scr.rect(0, y, SW, 14, K); scr.rect(0, y, SW, 1, E);
+  // (a call too long for the bar onto a second line at a word, the bar a line taller: never cut or run as a ticker, A-4)
+  const lines = line ? wrapLine(String(line), Math.floor((SW - SAFE_X * 2 + 1) / 4)).split('\n') : [], up = Math.max(0, lines.length - 1) * 6;
+  const y = ORDER_Y - 15 - up; scr.rect(0, y, SW, 14 + up, K); scr.rect(0, y, SW, 1, E);
   scr.text(left, SAFE_X, y + 2, W); if (right) scr.text(right, SW - SAFE_X - textWidth(right), y + 2, H);
-  if (textWidth(line) <= SW - SAFE_X * 2) return scr.text(line, SAFE_X, y + 8, lineCol);
-  const run = textWidth(line) + 24, x0 = SAFE_X - Math.floor((sec * 26) % run); scr.text(line, x0, y + 8, lineCol); scr.text(line, x0 + run, y + 8, lineCol); // (a ticker when it is longer than the bar)
-  for (let yy = y + 8; yy < y + 13; yy++) for (let x = 0; x < SW; x++) if (x < SAFE_X || x >= SW - SAFE_X) scr.px[yy * SW + x] = K; // (clipped to the safe area)
+  lines.forEach((l, n) => scr.text(l, SAFE_X, y + 8 + n * 6, lineCol));
 }
 // The track from above, in the corner of the picture over the running order: the oval, the wire, and a dot for every
 // runner (the leader a bigger, brighter one), so where the whole field is can be seen while the camera is on the front

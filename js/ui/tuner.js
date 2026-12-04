@@ -10,8 +10,8 @@ import { LASTS } from '../content/chipmaker.js';
 import { PACK_TUNING } from './gearmaker.js';
 
 // fields that pick one of a few words: the choices for each section
-const CHOICES = { chipLife: ['paid', 'turn', 'match'], pit: ['spot', 'break'] };
-const PIT_BIG = { spot: 'One spot, as it is', break: 'Breaks into its worth' };
+const CHOICES = { chipLife: ['paid', 'turn', 'match'], pit: ['spot', 'footprint', 'break'] };
+const PIT_BIG = { spot: 'One spot, as it is', footprint: 'Its 2×2 footprint', break: 'Breaks into its worth' };
 const choiceName = (section, v) => (section === 'chipLife' ? LASTS[v]?.name : section === 'pit' ? PIT_BIG[v] : null) || v;
 // fields holding a number for each floor (the rest of the lists are which floors something is on)
 const PER_FLOOR = { book: ['screens'] };

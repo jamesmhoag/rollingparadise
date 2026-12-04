@@ -137,7 +137,22 @@ D.MADE_CHIPS.testmover = { name: 'Test mover', move: 'retreating', value: 0, act
   cell.chips = [mv, std(30)]; to.chips = full(); const pit0 = (bout.pit?.[me.idx] || []).length, paid0 = bout.stage.paid[me.idx];
   ok(B._test.carryMove(bout, me, { r: 0, c: 0, cell }, mv, 1, 0), 'the mover moves into the last room');
   ok(!me.grid.flat().some((x) => x.chips.some((y) => y.id === 7.2e6 + 30)) && bout.pit[me.idx].length === pit0 + 1 && bout.stage.paid[me.idx] === paid0 + 1, 'with nowhere to go, what it carried falls in the Pit (a 1¢ chip, as a fee)');
+  // MV-7: two of the same kind that pick their way at random separate when they pick different ways
+  D.MADE_CHIPS.testjumper = { name: 'Test jumper', move: 'jumping', value: 0, actions: [], triggers: [] };
+  for (const row of me.grid) for (const x of row) { x.chips = []; delete x.hole; delete x.link; delete x.anchor; delete x.roost; }
+  const j = (k) => ({ id: 7.6e6 + k, kind: 'made', model: 'testjumper', power: 1, value: 0 }), pick0 = bout.rng.pick;
+  const go = (roll) => { const a = j(1), z = j(2), top = std(40); cell.chips = [a, z, top]; to.chips = []; bout.rng.pick = () => roll;
+    B._test.carryMove(bout, me, { r: 0, c: 0, cell }, a, 1, 0); bout.rng.pick = pick0; return { z, top }; };
+  let r1 = go([1, 0]); ok(to.chips.includes(r1.z) && to.chips.includes(r1.top), 'the same way: they go together, with what lies on them');
+  r1 = go([0, 1]); ok(cell.chips.includes(r1.z) && cell.chips.includes(r1.top) && !to.chips.includes(r1.z), 'different ways: they separate, the top one keeping what lies on it');
+  delete D.MADE_CHIPS.testjumper;
   delete D.MADE_CHIPS.testmover;
+}
+{ // MV-4: the Heli lifts its stack, the Anchor holds it down
+  const cell = { chips: [{ id: 1, kind: 'std', value: 1 }, { id: 2, kind: 'std', value: 1, shop: 'heli', resist: 'heli' }] };
+  ok(B.lifted(cell), 'a Heli-Chipter lifts its stack');
+  cell.chips.unshift({ id: 3, kind: 'std', value: 1, shop: 'anchor', resist: 'anchor' });
+  ok(!B.lifted(cell), 'an anchored stack does not fly');
 }
 if (fails.length) { console.log('FAIL ' + fails.join('\nFAIL ')); process.exit(1); }
 console.log('ok, movers: depths, Drag, Avoid, Advance, pushing and falling, the sunk Pit, Debt in the Pit');
