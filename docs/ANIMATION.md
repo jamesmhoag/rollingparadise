@@ -744,3 +744,27 @@ None of the four slides, goes under the ground or leaves a joint's range. BR-8 h
 - **At 24 fps,** the run and the sprint need the taper to show every touchdown and toe-off. The walk and the jog land their keys within a frame without it.
 
 The video `gaits.mp4` (from `node tools/rig-anim.mjs <dir>`) shows the four side by side at their own paces, with the ground going by under each at its pace. There are also tapered-to-24 and quarter-speed versions.
+
+### Exaggeration with speed (after review, 4 December 2026)
+The owner's note: the body had no lean, and the legs didn't stretch more as the speed rose. Going faster looked like the same body sped up, not a change the whole body makes.
+
+Exaggeration (the principle) is now applied on top of the measured poses, scaled by the gait: walk 0, jog 0.35, run 0.65, sprint 1 (`EXAGGERATE` in tools/rig-anim.mjs). The starting poses still pass their references; the exaggeration is applied as they are made into motion:
+- **Lean:** the trunk tipped a further 7° into the run and the pelvis 4°, with the thighs kept where they were. The head is held level against the lean, so the eyes stay on the way ahead.
+- **Reach:** at toe-off the stance thigh is driven 7° further back. In the flight the swinging thigh is 8° higher and the trailing one 5° further back. At mid-stance the heel folds up to 10° higher under the seat, short of the knee's last 5°.
+- **Stretch:** at toe-off the push leg lengthens 5%; in the flight the reaching leg lengthens 5% and the trailing shin 3%.
+- **Arms:** the swing from the shoulder is 35% wider.
+
+Measured over a stride at 60:
+
+| Gait | Trunk lean (mean) | Thighs, back to front | Hips rise and fall |
+| --- | --- | --- | --- |
+| Walk | 3° | −10° to 27° | 3.0 cm |
+| Jog | 10° | −23° to 36° | 5.0 cm |
+| Run | 14° | −26° to 60° | 6.3 cm |
+| Sprint | 18° | −33° to 78° | 7.0 cm |
+
+The sprint's lean is about twice the measured top-speed lean (6–9°, Bissas). That is deliberate: it is the exaggeration that reads as speed on a small picture.
+
+The walk's heel strike was also shortened to the real step length at 1.3 m/s (0.63 m): thigh 23° and −12°. Its trailing leg was too long for the step and had to fold forward to reach the ground.
+
+The sheet `gaits-keys.png` sets the four gaits' key poses side by side, one row each.

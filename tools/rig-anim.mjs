@@ -42,9 +42,35 @@ export const GAITS = {
   sprint: { pace: 9, keys: [['sprint touchdown', 'td', 'R'], ['sprint mid-stance', 'mid', 'R'], ['sprint toe-off', 'off', 'R'], ['sprint flight', 'fly', '']],
     accents: [reach(0.035, 8), ...load(8, 6, 3)], squash: { mid: sq(1), off: st(1), fly: { lumbar: 1.03, chest: 1.02, shinR: 1.02, thighL: 1.01 } } },
 };
+// Exaggeration (the principle): what changes from one gait to the next pushed past the measured poses, more the
+// faster the gait (e: walk 0 … sprint 1), so that going faster reads as a different body, not the same one sped up:
+//   lean     the whole trunk tipped further into the run (degrees at e = 1), the pelvis tipped with it, the head held
+//            level against it (so the eyes stay on the way ahead);
+//   reach    the legs' swing wider: the stance thigh driven further back at the toe-off, the swinging thigh higher in
+//            the flight, the heel folded higher under the seat at mid-stance;
+//   stretch  the push leg lengthened at the toe-off and the reaching leg in the flight, the stance leg gathered at
+//            mid-stance (squash and stretch scaled with speed);
+//   arms     the arms' swing wider from the shoulder.
+export const EXAGGERATE = { lean: 7, tilt: 4, toeOff: 7, flight: 8, fold: 10, push: 0.05, reach: 0.05, gather: 0, arms: 0.35 };
+const E_OF = { walk: 0, jog: 0.35, run: 0.65, sprint: 1 };
+function exaggerate(P, w, e, X = EXAGGERATE) {
+  if (!e) return P;
+  const Q = JSON.parse(JSON.stringify(P)), add = (j, k, v) => { Q[j] = { ...Q[j], [k]: (Q[j]?.[k] ?? 0) + v }; };
+  const tilt = X.tilt * e; add('root', 'tilt', tilt); add('hipL', 'flex', tilt); add('hipR', 'flex', tilt); // (the thighs kept where they were)
+  add('lumbar', 'flex', X.lean * e * 0.35); add('chest', 'flex', X.lean * e * 0.65 - tilt * 0); add('neck', 'flex', -X.lean * e * 0.4); add('head', 'flex', -X.lean * e * 0.4);
+  if (w === 'off') { add('hipR', 'flex', -X.toeOff * e); add('hipL', 'flex', X.flight * e * 0.5); }
+  if (w === 'fly') { add('hipL', 'flex', X.flight * e); add('hipR', 'flex', -X.toeOff * e * 0.7); }
+  if (w === 'mid') Q.kneeL = { ...Q.kneeL, flex: Math.min(150, Q.kneeL.flex + X.fold * e) }; /* (the heel under the seat, short of the knee's last 5°) */
+  for (const s of ['L', 'R']) { const f = Q[`shoulder${s}`]?.flex ?? 0; Q[`shoulder${s}`] = { ...Q[`shoulder${s}`], flex: f * (1 + X.arms * e) }; }
+  const st = { ...(Q.stretch || {}) }, mul = (k, m) => { st[k] = (st[k] ?? 1) * m; };
+  if (w === 'off') { mul('thighR', 1 + X.push * e); mul('shinR', 1 + X.push * e); }
+  if (w === 'fly') { mul('thighL', 1 + X.reach * e); mul('shinL', 1 + X.reach * e); mul('shinR', 1 + X.reach * e * 0.6); }
+  if (w === 'mid' && X.gather) { mul('thighR', 1 - X.gather * e); mul('shinR', 1 - X.gather * e); }
+  Q.stretch = st; return Q;
+}
 export function gait(name, take) {
   const g = GAITS[name], d = RC.duty(g.pace), T = 2 / RC.stepRate(g.pace), when = { td: 0, mid: 0.45 * d, off: d, fly: d + 0.25 * (0.5 - d), hs: 0, load: d - 0.5, wmid: 0.3, term: 0.45 };
-  const keys = g.keys.map(([pn, w, stc]) => { const p = POSES.find((q) => q.name === pn), P = fit(p.base, p.want, body).P; if (take !== 'before' && g.squash[w]) P.stretch = { ...g.squash[w] }; return { name: pn, at: when[w], P, stance: stc, side: 'R', lift: p.lift || 0 }; });
+  const keys = g.keys.map(([pn, w, stc]) => { const p = POSES.find((q) => q.name === pn), P = fit(p.base, p.want, body).P; let Q = P; if (take !== 'before') { if (g.squash[w]) Q.stretch = { ...g.squash[w] }; Q = exaggerate(Q, w, E_OF[name] ?? 0); } return { name: pn, at: when[w], P: Q, stance: stc, side: 'R', lift: p.lift || 0 }; });
   const o = { body, stride: T, speed: g.pace / M_UNIT, g: 9.81 / M_UNIT, how: take === 'before' ? 'linear' : 'eased', overlap: take !== 'before', squash: take !== 'before', accents: take === 'before' ? [] : g.accents };
   const at = cycle(keys, o);
   return { at, T, d, keys, o, pace: g.pace, name };
@@ -158,6 +184,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const names = Object.keys(GAITS), gs = names.map((n) => gait(n, 'after')), lab = (n) => `${n.toUpperCase()} ${GAITS[n].pace} M/S`;
     const at60 = gs.map((G, i) => ({ w: 100, h: 120, frame: (t) => { const P = G.at(Math.floor(t * 60 + 1e-9) / 60); return cellOf(P, P.world, { w: 100, h: 120, z: 3.6, label: lab(names[i]) }); } }));
     const at24 = gs.map((G, i) => { const tp = taper(G, 24, 40); return { w: 100, h: 120, frame: (t) => { const P = G.at(tp(Math.floor(t * 24 + 1e-9))); return cellOf(P, P.world, { w: 100, h: 120, z: 3.6, label: lab(names[i]) }); } }; });
+    // and the four at their keys, a row each, so the bodies can be set side by side
+    const kc = []; gs.forEach((G, i) => { for (const k of G.keys) { const P = G.at(k.at * G.T); kc.push(cellOf(P, P.world, { w: 100, h: 120, z: 3.6, label: `${names[i].toUpperCase()} ${k.name.replace(/^\w+ /, '').toUpperCase()}` })); } while (kc.length % 4) { const sc = screen(100, 120); sc.fill(M); kc.push(sc); } });
+    sheet(kc, `${dir}/gaits-keys.png`, 4, 3);
     video(`${dir}/gaits.mp4`, at60, 4); video(`${dir}/gaits-24.mp4`, at24, 4); video(`${dir}/gaits-quarter.mp4`, at60, 8, 0.25);
   }
   for (const name of which.length ? which : Object.keys(GAITS)) {

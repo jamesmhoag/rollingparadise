@@ -147,7 +147,7 @@ export const POSES = [
   // alone under the body (mid-stance), and its heel rising as the left leg reaches out (terminal stance)
   { name: 'walk heel strike', family: 'walk', src: 'WALK', stance: 'RL',
     base: { root: { tilt: 8, yaw: -4, roll: 0 }, spine: { twist: 5 }, look: { flex: -2 }, toe: { L: { up: 30 } }, fore: { pron: 35 }, hand: 'relaxed' },
-    want: { thigh: { R: 24, L: -16 }, knee: { R: 3, L: 21 }, foot: { R: 20, L: -26 }, level: 'L', trunk: 3, arm: { L: 18, R: -18 }, elbow: { L: 25, R: 18 } },
+    want: { thigh: { R: 23, L: -12 }, knee: { R: 3, L: 21 }, foot: { R: 18, L: -26 }, level: 'L', trunk: 3, arm: { L: 18, R: -18 }, elbow: { L: 25, R: 18 } },
     ref: { thighR: [18, 30], kneeR: [0, 8], footR: [12, 28], thighL: [-22, -8], kneeL: [10, 40], footL: [-40, -15], trunk: [0, 6] } },
   { name: 'walk loading', family: 'walk', src: 'WALK', stance: 'RL',
     base: { root: { tilt: 8, yaw: -3 }, spine: { twist: 4 }, look: { flex: -2 }, toe: { L: { up: 50 } }, fore: { pron: 35 }, hand: 'relaxed' },
