@@ -214,27 +214,34 @@ function bug(scr, sec, mode = 'live') {
 // fourteen a square each with room round it; a bigger field (to twenty) packs them edge to edge, a gap shown as a
 // bright tick between two squares.
 const ORDER_Y = SH - SAFE_Y - 8; // (the running order's squares: their numbers clear of the bottom, BC-23)
+// X-5 every number in its own box with a gap: a field too big for one row (a box 9 wide, two digits in it, and a pixel
+// between) takes two, the first row the leaders, the bar standing a row higher for it (ROW2)
+const BOX = 10, PER_ROW = Math.floor((SW - SAFE_X * 2 + 1) / BOX), ROW2 = 8;
 function orderRow(scr, who, order, gaps = [], hold = 0, mark = -1) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
+  const two = order.length > PER_ROW; if (PENDING && PENDING[0] === scr) { const a = PENDING; PENDING = null; barNow(...a, two ? ROW2 : 0); }
   // (inside the safe area, BC-23: the row's squares fit between its sides, the numbers clear of the bottom)
-  const y = ORDER_Y, room = SW - SAFE_X * 2, wide = order.length * 11 + 12 <= room, cw = wide ? 11 : Math.min(8, Math.floor(room / Math.max(1, order.length))); let x = SAFE_X;
-  scr.rect(0, y - 1, SW, SH - y + 1, K);
+  const wide = order.length * 11 + 12 <= SW - SAFE_X * 2, cw = wide ? 11 : BOX, per = two ? Math.ceil(order.length / 2) : order.length;
+  scr.rect(0, ORDER_Y - 1 - (two ? ROW2 : 0), SW, SH - ORDER_Y + 1 + (two ? ROW2 : 0), K);
+  let x = SAFE_X, y = ORDER_Y - (two ? ROW2 : 0);
   order.forEach((i, k) => {
-    if (k && gaps[k]) { if (wide) x += 2; else scr.rect(x - 1, y, 1, 7, W); }
+    if (k === per) { x = SAFE_X; y = ORDER_Y; }
+    else if (k && gaps[k]) { if (wide) x += 2; else scr.rect(x - 1, y, 1, 7, W); }
     const info = who.runners[i], bg = TONES[info.silks?.body] ?? W, fg = bg === W || bg === H ? K : W, s = String(info.num), lit = hold && k < hold;
     scr.rect(x, y, cw - 1, 7, hold && !lit ? S : bg === K ? S : bg); scr.text(s, x + Math.round((cw - 1 - textWidth(s)) / 2), y + 1, hold && !lit ? M : fg); if (lit || i === mark) scr.rect(x, y + 7, cw - 1, 1, W);
     x += cw;
   });
 }
+let PENDING = null; // (the bar waits for its running order: how many rows that takes says where the bar stands)
 // the bar above it: the leader and its lead, the clock, the fraction or the distance to run; under them the call
 // line: a title (too long for the bar: onto a second line at a word, the bar a line taller, A-4) or the ticker, { plan,
 // at }: the race's calls crawling along their lane, each on whole from the right behind the one before (js/ui/crawl.js,
 // B3: never two calls run together, never one cut short by the next)
-function bar(scr, left, right, line, sec, lineCol = W) {
-  if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
+function bar(scr, left, right, line, sec, lineCol = W) { if (!scr.clean) PENDING = [scr, left, right, line, sec, lineCol]; }
+function barNow(scr, left, right, line, sec, lineCol = W, lift = 0) {
   const tick = line && typeof line === 'object' && line.plan;
   const lines = tick ? [] : line ? wrapLine(String(line), Math.floor((SW - SAFE_X * 2 + 1) / 4)).split('\n') : [], up = Math.max(0, lines.length - 1) * 6;
-  const y = ORDER_Y - 15 - up; scr.rect(0, y, SW, 14 + up, K); scr.rect(0, y, SW, 1, E);
+  const y = ORDER_Y - 15 - up - lift; scr.rect(0, y, SW, 14 + up, K); scr.rect(0, y, SW, 1, E);
   scr.text(left, SAFE_X, y + 2, W); if (right) scr.text(right, SW - SAFE_X - textWidth(right), y + 2, H);
   if (tick) crawl(scr, line.plan, line.at, SAFE_X, SW - SAFE_X, y + 8, lineCol);
   lines.forEach((l, n) => scr.text(l, SAFE_X, y + 8 + n * 6, lineCol));
@@ -243,7 +250,7 @@ function bar(scr, left, right, line, sec, lineCol = W) {
 // runner (the leader a bigger, brighter one), so where the whole field is can be seen while the camera is on the front
 // of it. xs: the runners (as runnersAt gives them); lead: the leader.
 // (bottom left, see-through: no box, the picture shows round the oval; scaled up so the dots in a bunch stand apart)
-const MAP = { x: SAFE_X - 2, y: SH - SAFE_Y - 8 - 15 - 35, w: 92, h: 33 }; // (over the bar: ORDER_Y, BC-23; low, on the infield under the field's line: the runners are above it, A-13, X-6)
+const MAP = { x: SAFE_X - 2, y: SH - SAFE_Y - 8 - 15 - 8 - 26, w: 72, h: 25 }; // (over the bar: ORDER_Y, BC-23; low, on the infield under the field's line: the runners are above it, A-13, X-6)
 function trackMap(scr, xs, lead) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const G = geo(), X = G.hw + G.far + 1, Z = G.far + 1, k = Math.min((MAP.w - 4) / (2 * X), (MAP.h - 4) / (2 * Z)), cx = MAP.x + MAP.w / 2, cy = MAP.y + MAP.h / 2;
@@ -318,8 +325,10 @@ export function introCard(scr, who, i, k = 1) {
   const form = x.form > 0 ? `+${x.form}` : `${x.form || 0}`, last = se.last?.length ? se.last.map(([p]) => p).join(' ') : t('tv.br.ic.none');
   const beast = [up(t('tv.br.ic.what', { kind: t(`tv.br.kind.${x.kind}`), style: t(`tv.br.style.${x.style}`), form })), up(t('tv.br.ic.career', { n: rec[0], rec: `${rec[1]}-${rec[2]}-${rec[3]}` })), up(t('tv.br.ic.season', { n: se.starts, rec: wps(se) })), up(t('tv.br.ic.last', { last }))];
   const rider = [up(t('tv.br.ic.rides', { n: js.rides, w: js.wins, pct: rate(js.wins, js.rides) })), up(t('tv.br.ic.season', { n: js.season.rides, rec: wps(js.season) }))];
-  const h = 10 + beast.length * 7 + 10 + rider.length * 7 + 2, y0 = SH - SAFE_Y - h + 1, x0 = Math.round(-CARD_W * (1 - smooth(k)));
-  if (x0 <= -CARD_W + 1) return;
+  // (B1 on by a wipe from its left edge, not a slide: its words never come on cut at the picture's edge)
+  const h = 10 + beast.length * 7 + 10 + rider.length * 7 + 2, y0 = SH - SAFE_Y - h + 1, x0 = 0, shown = Math.round(CARD_W * smooth(Math.max(0, Math.min(1, k))));
+  if (shown < 2) return;
+  const keep = shown < CARD_W ? scr.px.slice() : null;
   const tone = TONES[x.silks?.body] ?? W;
   scr.rect(x0, y0, CARD_W, h, S); scr.rect(x0, y0, CARD_W, 9, K); scr.rect(x0 + CARD_W - 1, y0, 1, h, M); scr.rect(x0, y0, 3, h, tone === K ? M : tone); // (the card; its silks stripe)
   const tx0 = x0 + SAFE_X + 2;
@@ -328,6 +337,8 @@ export function introCard(scr, who, i, k = 1) {
   const yj = y0 + 11 + beast.length * 7; scr.rect(x0 + 3, yj, CARD_W - 4, 1, M); // (the jockey under a rule)
   scr.text(up(t('tv.br.ic.jockey', { jockey: x.jockey.name, animal: t(`packing.animal.${x.jockey.animal}`) })), tx0, yj + 3, W);
   rider.forEach((l, j) => scr.text(l, tx0, yj + 10 + j * 7, H));
+  if (keep) for (let y = y0; y < SH; y++) for (let xx = shown; xx < CARD_W; xx++) scr.px[y * SW + xx] = keep[y * SW + xx]; // (the wipe: what is past its edge not drawn yet)
+  if (keep && shown > 0) scr.rect(shown - 1, y0, 1, h, W);
 }
 // The camera on a runner for its introduction, the picture to the bottom of the tube: aimed off the runner, so the
 // runner stands in the upper right of the picture, clear of its card in the lower left.
@@ -335,6 +346,20 @@ function introCam(at, look, lens, side = 1) {
   const f = [look[0] - at[0], look[1] - at[1], look[2] - at[2]], d = Math.hypot(...f), fl = Math.hypot(f[0], f[2]) || 1, right = [-f[2] / fl, 0, f[0] / fl], off = d * Math.tan(lens / 2) * 0.62;
   return camera(at, [look[0] - right[0] * off * side, look[1] - off * 0.75, look[2] - right[2] * off * side], lens, SW, SH);
 }
+// B1 the runner clear of its card: how far back the camera stands for this runner, found once by drawing the runner
+// alone through the camera and moving back (in steps of a tenth) until no pixel of it is on the card's rectangle (the
+// card of this runner, lines and all) or as far as twice as far. Cached by the runner's kind and the card's height.
+const FIT = new Map(), FIT_A = screen(SW, SH), FIT_B = screen(SW, SH);
+function fitBack(who, k, xs, camAt, sec) {
+  const x = who.runners[k], key = `${x.kind}`; if (FIT.has(key)) return FIT.get(key);
+  FIT_A.clean = FIT_B.clean = true; const h = cardH(), y0 = SH - SAFE_Y - h + 1;
+  let m = 1;
+  for (; m < 2; m += 0.1) { const c = camAt(m); scene(FIT_A, c, who, [], sec, { hype: 0.3 }); scene(FIT_B, c, who, [xs[k]], sec, { hype: 0.3 });
+    let hit = false; for (let y = y0; y < SH && !hit; y++) for (let xx = 0; xx < CARD_W + 2; xx++) if (FIT_A.px[y * SW + xx] !== FIT_B.px[y * SW + xx]) { hit = true; break; }
+    if (!hit) break; }
+  FIT.set(key, m); return m;
+}
+const cardH = () => 10 + 4 * 7 + 10 + 2 * 7 + 2; // (introCard's height: four lines of the beast, two of the rider)
 // ---------- the race show ----------
 // show: raceShow(); who: the field ({ runners, day, heat, race, of }), in post order. o.replay: the race shown again
 // (the highlights); o.xfade false: no dissolves of its own (a card show does them across its races).
@@ -380,7 +405,10 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
       let c;
       if (k < 0) c = camera(C(CO.at(look, 3).x, 9, -(G.far + 14)), wp(look - 1, 3, 0.5), 0.7, SW, PIC_H);
       else { const into = s - intro - k * each, from = k ? xs[k - 1].p : look, pan = smooth(into / Math.min(1, each * 0.45)), p = from + (xs[k].p - from) * pan, a = CO.at(p, 3);
-        c = introCam(C(a.x + 0.4, 0.95 + (k ? 0 : (1 - pan) * 6), -(G.far + 1.6 + (k ? 0 : (1 - pan) * 10))), C(a.x, 0.55, a.z), 0.8); }
+        // (the camera m times as far from the runner as it would stand: B1, fitBack)
+        const back = (pt, up, out) => (mm) => { const lk = C(pt.x, 0.55, pt.z), at = C(pt.x + 0.4, 0.95 + up, -(G.far + 1.6 + out)); return introCam([lk[0] + (at[0] - lk[0]) * mm, lk[1] + (at[1] - lk[1]) * mm, lk[2] + (at[2] - lk[2]) * mm], lk, 0.8); };
+        const settledAt = intro + k * each + each * 0.6, settled = back(CO.at(paradeAt(k, settledAt).p, 3), 0, 0);
+        c = back(a, k ? 0 : (1 - pan) * 6, k ? 0 : (1 - pan) * 10)(fitBack(who, k, who.runners.map((_, i) => ({ i, ...paradeAt(i, settledAt), gait: 'walk', v: 1.2 })), settled, 0)); }
       scene(scr, c, who, xs, sec, { hype: 0.3, board: favs });
       if (k >= 0) { introCard(scr, who, k, (s - intro - k * each - 0.5) / 0.35); return bug(scr, sec); } // (each runner close up with its card: no bar)
       bar(scr, title, up(goingOf(who)), up(t('tv.br.parade')), sec); orderRow(scr, who, all); return bug(scr, sec);
@@ -454,7 +482,9 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
     }
     // the winner's circle: the winner led in from off the picture, then the garland over the beast, the jockey's arm up,
     // the beast's own flourish
-    const G = geo(), wx = CO.at(CO.wireAt()).x, walk = Math.max(0, 2.8 - s), pos = C(wx - 6 - walk * 1.25, 0, -(G.far - 1.5)), c = camera(C(wx - 6 + Math.sin(f.k * 0.8) * 1.2, 0.9, -(G.far - 5.2)), C(wx - 6, 0.62, -(G.far - 1.5)), 0.6, SW, PIC_H);
+    // (B4 the camera back far enough for the whole of them, the jockey's arm up and all, clear of the bug; it pans with
+    // the beast as it is led in, so it is in the picture from the first moment)
+    const G = geo(), wx = CO.at(CO.wireAt()).x, walk = Math.max(0, 2.8 - s), px = wx - 6 - walk * 1.25, pos = C(px, 0, -(G.far - 1.5)), c = camera(C(px - 0.2 + Math.sin(f.k * 0.8) * 0.8, 1.05, -(G.far - 6.4)), C(px - 0.25, 0.98, -(G.far - 1.5)), 0.62, SW, PIC_H);
     scene(scr, c, who, [{ i: winner, pos, fwd: [1, 0, 0], gait: walk > 0 ? 'walk' : 'stand', v: 1.1, pose: walk > 0 ? 'sit' : wave(sec, 2.5) > -0.3 ? 'win' : 'sit', flourish: walk <= 0 && wave(sec, 1.3) > 0, garland: walk <= 0 }], sec, { hype: 0.9 });
     bar(scr, up(t('tv.br.circle')), clockText(fin.secs), wins, sec); orderRow(scr, who, off, [], 3); return bug(scr, sec, 'official');
   });
@@ -566,7 +596,7 @@ export function paddockChannel(show, whos) {
 // builds its own with the records and the odds, run.js beastWho()). race, of: its place on the card.
 export const castOf = (c, race = 0, of = 1) => ({ race, of, heat: c.heat || 'zoo', furlongs: c.furlongs, day: { going: c.going, wind: c.wind, furlongs: c.furlongs, heat: c.heat }, runners: c.runners.map((x, k) => { const b = BEASTS[x.beast]; return { name: b.name, kind: b.kind, num: k + 1, silks: SILKS[k % SILKS.length], jockey: JOCKEYS[x.jockey], record: [b.starts, b.wins, b.places, b.shows], season: labSeason(b.name), form: b.form, style: styleOf(b), odds: '', pays: [] }; }) });
 // (the lab and the stills have no season counted: a made-up one from the name, so the card has something to show)
-function labSeason(name) { let h = 7; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const n = h % 7, last = [...Array(n).keys()].map((j) => { const f = 8 + ((h >> (j + 3)) % 13); return [1 + ((h >> j) % f), f]; });
+function labSeason(name) { let h = 7; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const n = h % 7, last = [...Array(n).keys()].map((j) => { const f = 8 + ((h >>> (j + 3)) % 13); return [1 + ((h >>> j) % f), f]; });
   return { starts: n, wins: last.filter((x) => x[0] === 1).length, places: last.filter((x) => x[0] === 2).length, shows: last.filter((x) => x[0] === 3).length, last: last.slice(0, 6) }; }
 export const castsOf = (M) => M.races.map((c, k) => castOf(c, k, M.races.length));
 export { scene, camFor, world };
