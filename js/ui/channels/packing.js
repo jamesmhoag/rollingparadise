@@ -750,13 +750,20 @@ function person(scr, J, gy, dir, look, animal, fig, sec, cam, o = {}) {
 // The far arena camera (BC-24): from the back of the hall, the platform small in the middle of the picture, the stands
 // round it: the entrances, the walk out, the walk back to the chairs, and now and then a shoot at neutral. The pin and the
 // tap (BC-24) cut in again, to the two faces: the held one's agony, the holder's strain.
-const WIDE = { zoom: 0.5, gy: 70 };
+const WIDE = { zoom: 0.5, gy: 70 }, ENTRANCE_WIDE = 0.3; // (P1 the share of an entrance on the wide before the camera goes with them)
 // ED-1 the cutaways between rounds: the hall wide first (both back to their chairs), each corner close, the house
 export const CORNER_BANK = ['wide', 'p0', 'house', 'p1'];
 export const wideShot = (b) => ['entrance', 'walk', 'corner'].includes(b.kind) || (b.kind === 'idle' && ['stance', 'apart'].includes(b.pose) && hash(Math.round(b.t * 10)) < 0.35);
 export const faceShot = (b, k) => (b.kind === 'endfight' ? k > 0.3 && k < 0.78 : b.kind === 'end' ? k < 0.45 : false);
 function cameraFor(b, replay, cx, J = null, k = 0) {
   const at = (zoom, gy, far = false) => ({ zoom, yaw: 0, pitch: 0, gy, cx, far });
+  // P3 the end: in on the held one's face and the holder's, and (for the tap) the held one's free hand: the frame
+  // takes in all three, as close as they allow
+  if (b.kind === 'end' && J && faceShot(b, k)) {
+    const pts = [J[1 - b.att][HEAD], J[b.att][HEAD], J[1 - b.att][HF]], xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys) - 6, y1 = Math.max(...ys) + 3, zoom = Math.max(1.3, Math.min(2.7, 120 / (x1 - x0 + 16), 78 / (y1 - y0 + 8)));
+    return { zoom, yaw: 0, pitch: 0, gy: Math.round(62 - ((y0 + y1) / 2 - GROUND) * zoom), cx: (x0 + x1) / 2, far: replay };
+  }
   if ((b.kind === 'endfight' || b.kind === 'end') && J && faceShot(b, k)) { // (in on the two heads)
     const d = J[1 - b.att][HEAD], a = J[b.att][HEAD], hx = d[0] * 0.6 + a[0] * 0.4, hy = d[1] * 0.65 + a[1] * 0.35, zoom = Math.min(2.7, 56 / (Math.abs(a[1] - d[1]) + 18), 120 / (Math.abs(a[0] - d[0]) + 30)); // (on the held one's face, the holder's in with it, as close as both allow)
     return { zoom, yaw: 0, pitch: 0, gy: Math.round(56 - (hy - GROUND) * zoom), cx: hx, far: replay };
@@ -766,6 +773,17 @@ function cameraFor(b, replay, cx, J = null, k = 0) {
     const sh = shotIn(stopPlan(b.dur, CORNER_BANK, Math.round(b.t * 10)), k * b.dur).name;
     if (sh === 'p0' || sh === 'p1') { const i = sh === 'p0' ? 0 : 1; return { zoom: 2.3, yaw: 0, pitch: 0, gy: 104, cx: J[i][HIP][0] + (J[i][HIP][0] < MID ? 6 : -6), far: false }; }
     if (sh === 'house') return { zoom: 1.5, yaw: 0, pitch: 0, gy: 158, cx: MID + 20, far: true, house: true };
+  }
+  // P1 the entrance: the hall wide as they come out of the tunnel, then the camera with them down the aisle, close (the
+  // robe, the face, the fist to the crowd), framed to the side away from their card
+  if (b.kind === 'entrance' && J && k > ENTRANCE_WIDE) { const z = 2.1, hx = J[b.w][HIP][0]; return { zoom: z, yaw: 0, pitch: 0, gy: 106, cx: hx - (b.w ? 28 : -28) / z, far: false }; }
+  // P5 the end of it close: the arm raised, the winner and the referee holding the wrist up (once it is up); the winner
+  // celebrating; then the loser in his corner, the chair and the walk to it
+  if (J && b.scene === 'final' && b.att != null) {
+    const w = b.att, l = 1 - w, hx = (i) => J[i][HIP][0];
+    if (b.kind === 'result' && k > 0.35) return { zoom: 1.6, yaw: 0, pitch: 0, gy: 102, cx: (hx(w) + (J[2]?.[HIP]?.[0] ?? hx(w))) / 2, far: false };
+    if (b.kind === 'flex') return { zoom: 2.4, yaw: 0, pitch: 0, gy: 108, cx: hx(w), far: false };
+    if (b.kind === 'flexback') return { zoom: 2.3, yaw: 0, pitch: 0, gy: 104, cx: hx(l) + (hx(l) < MID ? 6 : -6), far: false };
   }
   if (wideShot(b)) return { zoom: WIDE.zoom, yaw: 0, pitch: 0, gy: WIDE.gy, cx: MID, far: replay, wide: true };
   if (b.scene === 'pre' || b.scene === 'final') return null;
@@ -840,9 +858,15 @@ function refAt(pk, att, cx, sig, swap) {
   if (sig === 'raise') return [MID + cx + 4 * s1, GROUND - 1, -s1]; // (between the two, the winner's wrist in hand)
   const side = s1, near = sig === 'close' || sig === 'stop', x = MID + cx + side * (near ? 24 : 34); return [x, GROUND - (near ? 4 : 7), -side];
 }
-function referee(scr, b, k, sec, hype, animal, wrist, cam) {
+function referee(scr, b, k, sec, hype, animal, wrist, cam, J = null) {
   const [x0, y0, d0] = refAt(b.from, b.attFrom, b.cxFrom ?? b.cx, b.ref, b.swapFrom), [x1, y1, d1] = refAt(b.pose, b.att, b.cx, b.ref, b.swap);
   const m = stepped(Math.min(1, (k * b.dur) / 0.8), 0.8), x = x0 + (x1 - x0) * m + wave(sec, 0.7, 2) * 1.5, y = y0 + (y1 - y0) * m;
+  // P2 never in the way of the pair: whatever the pair has spread to (a throw in the air, a body flat out), he stands
+  // clear of them on his side, a step beyond the nearest of their limbs, unless his job puts him with them (down at the
+  // shoulders for a pin, the winner's wrist in his hand)
+  const clear = (xx) => { if (!J || ['down', 'pin', 'raise'].includes(b.ref) || ['corner', 'sit', 'center', 'shake'].includes(b.pose)) return xx;
+    let lo = Infinity, hi = -Infinity; for (const P of J) for (const q of P) { lo = Math.min(lo, q[0]); hi = Math.max(hi, q[0]); }
+    const mid = (lo + hi) / 2, gap = 9; return xx >= mid ? Math.max(xx, hi + gap) : Math.min(xx, lo - gap); };
   // the start: an arm up, then swept down between them; a signal held up, then back to watching
   let sig = b.ref; if (sig === 'start') sig = k < 0.5 ? 'points' : 'start';
   if ((sig === 'takedown' || sig === 'escape' || sig === 'danger') && k > 0.85) sig = 'watch';
@@ -852,7 +876,7 @@ function referee(scr, b, k, sec, hype, animal, wrist, cam) {
   const pName = REF_POSE[sig] || 'watch', watching = pName === 'watch' || pName === 'rest', s0 = k * b.dur;
   const wv = REF_WATCH[VARIED.get(b)?.ref ?? Math.floor(hash(Math.round(b.t * 10) + 7) * 3)], base = F[watching ? (pName === 'rest' ? 'rest' : wv) : 'watch'];
   const inW = watching ? 1 : ease(Math.min(1, s0 / 0.25)), body = watching ? base : mix(base, F[pName], inW);
-  const circ = watching && b.kind !== 'pre' ? Math.sin(sec * 0.45 + b.t) * 7 : 0, xc = Math.round(x + circ);
+  const circ = watching && b.kind !== 'pre' ? Math.sin(sec * 0.45 + b.t) * 7 : 0, xc = Math.round(clear(x + circ));
   const T = turning(place(body, xc, Math.round(y), d0, Z), place(body, xc, Math.round(y), d1, Z), d0, d1, d0 === d1 ? 1 : m), dir = T.dir;
   const j = idle(T.j, REF_WIG[sig] || 'breathe', sec, 1.3, hype);
   // pointing at who scored: the attacker's side
@@ -1211,7 +1235,7 @@ export function packingChannel(bc, who, { replay = false, cams = replay } = {}) 
     const zs = Z * (cam?.zoom ?? 1), sx = (x) => (cam ? 80 + (x - cam.cx) * (cam.far ? -1 : 1) * cam.zoom : x);
     if (cam?.wide) arenaRoom(scr, sec, hype, cam, b.kind === 'entrance' ? Math.round(sx(J[b.w][HIP][0])) : null);
     else if (cam) { closeRoom(scr, sec, hype, cam); if (b.kind === 'corner') chairsAt(scr, cam); } else { room(scr, sec, hype, hall, hypeAt, (J[0][HIP][0] + J[1][HIP][0]) / 2, b.scene === 'final'); mat(scr); chairs(scr, !robed(b)); }
-    if (b.scene !== 'pre' && b.scene !== 'entrance' && !cam?.house) referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF], cam); // (not while the title card is up: he would stand behind it; behind the packers, even down at the shoulders for a pin)
+    if (b.scene !== 'pre' && b.scene !== 'entrance' && !cam?.house) referee(scr, b, k, sec, hype, cast.ref, J[b.att]?.[HF], cam, J); // (not while the title card is up: he would stand behind it; behind the packers, even down at the shoulders for a pin)
     if (!cam) for (const i of [0, 1]) matShadow(scr, J[i]);
     else for (const i of [0, 1]) { const lo = Math.min(J[i][HIP][0], J[i][FB][0], J[i][FF][0]), hi = Math.max(J[i][HIP][0], J[i][FB][0], J[i][FF][0]); scr.toneEllipse(Math.round(80 + ((lo + hi) / 2 - cam.cx) * (cam.far ? -1 : 1) * cam.zoom), cam.gy + 1, Math.round(((hi - lo) / 2 + 5) * cam.zoom), Math.round(2 * cam.zoom), 1); }
     const robe = robed(b), look = (i) => (robe ? robeLook(i) : LOOKS[i]), shown = [];
