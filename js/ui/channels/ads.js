@@ -663,8 +663,9 @@ const REELS = () => [...SPOTS.map((_, n) => [`spot:${n}`, (scr, u) => drawSpot(s
   ...['book', 'next'].map((kind) => [`promo:${kind}`, (scr, u) => promo(scr, kind, u, u), AD_EACH])];
 export const reelList = REELS;
 // (the reels begin when the Book's floor opens, ui/bookui.js warmBook, so most are in before the first break)
+// (fetched as the game loads, main.js; check: developer mode, each checked as it first airs)
 let reeling = false;
-export const wantReels = () => { if (reeling) return; reeling = true; loadReels('assets/tv/reels.bin').finally(() => drawReels(REELS())); };
+export const wantReels = (check = false) => { if (reeling) return; reeling = true; loadReels('assets/tv/reels.bin', check).finally(() => drawReels(REELS())); };
 export function commercial(scr, b, k, sec) {
   const s = k * b.dur; wantReels();
   if (s < AD_CARD) return breakCard(scr, s, sec);
