@@ -316,8 +316,8 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 14. **Walks are rare** (under one a match): a kicker puts the ball in play within two or three rolls, as in kickball.
 15. **The kicker's stance** on the roll camera: a right-footer stands to our right of the plate and steps in to it; a
     left-footer to our left.
-16. **Built**: the umpire's twirled finger for a dinger (the field view, once the ball is over the fence). **Not built yet**: the catcher seen throwing down to a base on a steal
-    from the roll camera (it is shown from high home); a pick-off throw to a runner leading off (a runner is only
+16. **Built**: the umpire's twirled finger for a dinger (the field view, once the ball is over the fence); the catcher seen throwing down to a base on a steal from the roll camera
+    (up out of the crouch and throwing, over the roller to second or across to third, before the high camera; STEAL_TAIL). **Not built yet**: a pick-off throw to a runner leading off (a runner is only
     thrown out stealing or going back after a catch); a close-up of its own for a diving or leaping catch in the
     infield (the outfield has one).
 

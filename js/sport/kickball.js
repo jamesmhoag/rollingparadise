@@ -571,6 +571,8 @@ export function runnerAt(p, r, tt, dug, stay = false) {
 // The kick is seen out on the roll camera: the swing, the follow-through and the first strides for first (KICK_TAIL
 // seconds past the ball being met); the cut to high home comes then, the ball already on its way.
 export const KICK_TAIL = 0.7;
+// a steal: the catcher up out of the crouch and throwing down to the base, seen from the roll camera before the high one
+export const STEAL_TAIL = 0.75;
 export const PRE_SECS = 7, CARD_SECS = 5, TAKE_SECS = 4.5, UP_SECS = 1.8, UP_QUICK = 1.2, DESK_SECS = 2.6, SETTLE_SECS = [2, 3.2], READY_SECS = 2;
 // what a run does to the score: mine, the scoring side's runs with it; other, the other side's
 export const liftOf = (mine, other, last) => (mine === other + 1 ? (last ? 'win' : 'lead') : mine === other ? 'tie' : 'add');
@@ -623,7 +625,7 @@ export function broadcast(m) {
     fresh = !!e.end; quick = false; prev = e;
     const wind = span(T.windMin, T.windMax), travel = T.rollSecs * [1.3, 1, 0.75][e.speed], ft = 1 - e.kt, p = e.play;
     const tense = 0.25 + (e.on[1] >= 0 || e.on[2] >= 0 ? 0.15 : 0) + (e.st === 2 ? 0.1 : 0) + (e.inn >= 8 ? 0.1 : 0), t0 = t;
-    const tail = e.res === 'play' ? KICK_TAIL : 0, rb = add('roll', wind + travel + tail, { e, wind, travel, tail, newBall, hype: tense }); rolls++; finale = t0; newBall = false;
+    const tail = e.res === 'play' ? KICK_TAIL : e.steal ? STEAL_TAIL : 0, rb = add('roll', wind + travel + tail, { e, wind, travel, tail, newBall, hype: tense }); rolls++; finale = t0; newBall = false;
     const after = () => { st.count = [e.after.b, e.after.st]; st.outs = e.after.outs; st.on = e.after.on.slice(); st.score = e.after.score.slice(); st.arms[ft] = e.arm; };
     if (e.dash) { // a runner off with the roll, or a roll by the catcher: out to the high camera for it, and the ball back
       const d = e.dash, total = d.end + 0.6, retire = e.after.outs >= 3, back = d.back.at(-1).t1, secs = retire ? 1.5 : clamp(back + 0.35, ...SETTLE_SECS);

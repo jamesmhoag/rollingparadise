@@ -225,7 +225,13 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   const thrown = fresh && s > 0.3 && s < 0.82 ? (() => { const f = (s - 0.3) / 0.52; return [lerp(PLATE[0] - side * 6, HAND[0], f), lerp(PLATE[1] - 30, HAND[1] - 14, f), 2 + 2 * f, Math.sin(Math.PI * f) * 12, 'near']; })() : null;
   // the catcher across to the line it is coming in on
   const cx = lerp(PLATE[0], lineX(e.line, side), clamp((u - 0.5) / 0.4, 0, 1));
-  rollView(scr, b, sec, sd, cast, { roller, rat, rlift: hop, kicker, kx, ky, kat, klift, kvary: runs || e.take ? undefined : kseed, kside: runs ? -1 : 0, ump, s, cx, ball: thrown || ball, catcher: u > 0.75 && (e.take || e.res === 'miss') ? P.scoop : 'crouch' });
+  // a steal: the catcher has it, comes up out of the crouch and throws down to the base the runner is going for: to
+  // second, over the roller's head and on past us; to third, away across to our right (first is to our left out here)
+  let catcher = u > 0.75 && (e.take || e.res === 'miss') ? P.scoop : 'crouch', held = false;
+  if (e.steal && s > tc) { const st = s - tc, f = clamp((st - 0.32) / 0.4, 0, 1), third = e.steal.from + 1 === 3;
+    catcher = st < 0.12 ? P.scoop : st < 0.32 ? P.heave : 'stand'; held = st < 0.32; ball = null;
+    if (f > 0 && f < 1) ball = third ? [lerp(cx, SW + 12, f), lerp(PLATE[1] - 10, PLATE[1] - 4, f), 2, Math.sin(Math.PI * f) * 8] : [lerp(cx, HAND[0] - 4, f), lerp(PLATE[1] - 10, 140, f), 2 + 4 * f, Math.sin(Math.PI * f) * 22, 'near']; }
+  rollView(scr, b, sec, sd, cast, { roller, rat, rlift: hop, kicker, kx, ky, kat, klift, kvary: runs || e.take ? undefined : kseed, kside: runs ? -1 : 0, ump, s, cx, held, ball: thrown || ball, catcher });
 }
 const AIRY = new Set(['fly', 'liner', 'pop', 'slice']);
 // After a roll that was not put in play. A take or a miss: the catcher down on the ball (across to its line), up with it
