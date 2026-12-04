@@ -125,6 +125,18 @@ D.MADE_CHIPS.testmover = { name: 'Test mover', move: 'retreating', value: 0, act
   ok(B._test.carryMove(bout, me, { r: 0, c: 0, cell }, mv2, 1, 0) && to.chips.includes(mv3) && to.chips.some((y) => y.id === 7.2e6 + 5), 'its own kind rides as one and does not count against what it carries');
   cell.chips = [{ id: 7.5e6, kind: 'std', value: 1, resist: 'anchor' }, mv, std(6)]; to.chips = [];
   ok(B._test.carryMove(bout, me, { r: 0, c: 0, cell }, mv, 1, 0) && to.chips.length === 1 && cell.chips.length === 2, 'out of an anchored stack it moves alone');
+  // ST-1: what it carries onto a full stack slides off to the nearest space that takes it, else falls in the Pit
+  for (const row of me.grid) for (const x of row) { x.chips = []; delete x.hole; delete x.link; delete x.anchor; delete x.roost; }
+  const full = () => Array.from({ length: me.dims.stackMax - 1 }, (_, k) => std(100 + k));
+  cell.chips = [mv, std(20), std(21)]; to.chips = full();
+  ok(B._test.carryMove(bout, me, { r: 0, c: 0, cell }, mv, 1, 0) && to.chips.includes(mv) && !to.chips.some((y) => y.id === 7.2e6 + 20 || y.id === 7.2e6 + 21), 'the mover takes the last room; what it carries cannot sit there');
+  const slid = [20, 21].map((k) => me.grid.flat().find((x) => x.chips.some((y) => y.id === 7.2e6 + k)));
+  ok(slid.every((x) => x && x !== to && Math.abs(me.grid.findIndex((row) => row.includes(x)) - 1) <= 1 && Math.abs(me.grid.find((row) => row.includes(x)).indexOf(x)) <= 1), 'each slides off to the nearest space that takes it');
+  for (const row of me.grid) for (const x of row) x.chips = full().map((y, k) => ({ ...y, id: y.id + 1000 * (row.indexOf(x) + 10 * me.grid.indexOf(row)) + k }));
+  for (const row of me.grid) for (const x of row) x.chips.push(std(9000 + me.grid.indexOf(row) * 10 + row.indexOf(x)));
+  cell.chips = [mv, std(30)]; to.chips = full(); const pit0 = (bout.pit?.[me.idx] || []).length, paid0 = bout.stage.paid[me.idx];
+  ok(B._test.carryMove(bout, me, { r: 0, c: 0, cell }, mv, 1, 0), 'the mover moves into the last room');
+  ok(!me.grid.flat().some((x) => x.chips.some((y) => y.id === 7.2e6 + 30)) && bout.pit[me.idx].length === pit0 + 1 && bout.stage.paid[me.idx] === paid0 + 1, 'with nowhere to go, what it carried falls in the Pit (a 1¢ chip, as a fee)');
   delete D.MADE_CHIPS.testmover;
 }
 if (fails.length) { console.log('FAIL ' + fails.join('\nFAIL ')); process.exit(1); }

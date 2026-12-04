@@ -14,6 +14,7 @@ import { beatSecs as brBeatSecs } from './beastrace.js';
 import { orderAt as brOrderAt } from './beastrace-broadcast.js';
 import { inBox, phaseLen } from './globall.js';
 import { periodSecs } from './dribblehoops.js';
+import { K_AT } from '../content/gridteams.js';
 
 export const SPORTS = ['packing', 'fastcar', 'globall', 'kickball', 'beast', 'dribblehoops', 'gridiron'];
 export const RACES = new Set(['fastcar', 'beast']);
@@ -82,41 +83,48 @@ function packing(bc) {
   return out;
 }
 
+// Globall's players by place on the pitch, as substitutions change them: the squad index of whoever holds each place at
+// each event (the event → [team 0's places, team 1's])
+function glLineups(m) {
+  const cur = [0, 1].map(() => Array.from({ length: 11 }, (_, i) => i)), at = new Map();
+  for (const e of m.ev || []) { for (const c of e.changes || []) for (const g of c.subs) cur[c.team][g.slot] = g.on; at.set(e, [cur[0].slice(), cur[1].slice()]); }
+  return at;
+}
 function globall(bc) {
-  const B = bc.beats, out = [], onPitch = (b) => b.scene === 'pitch' && !!b.e;
+  const B = bc.beats, out = [], onPitch = (b) => b.scene === 'pitch' && !!b.e, LU = glLineups(bc.match), pl = (e, team, slot) => (slot == null || slot < 0 ? null : LU.get(e)?.[team]?.[slot] ?? slot);
   const lastShot = B.findLastIndex((b) => b.kind === 'shot');
   let lastPlay = B.findLastIndex((b) => b.scene === 'pitch' && b.e && b.e.act !== 'whistle');
   B.forEach((b, i) => {
     const e = b.e;
     if (b.kind === 'setup' && b.set === 'wall') { // a free kick at a wall: the wall lined up, the kick, where it went
       const nx = B[i + 1], then = nx?.kind === 'shot' ? nx : B[i + 2]?.kind === 'shot' ? B[i + 2] : nx; if (!nx) return;
-      out.push(mk('globall', 'freekick', { side: e.s0.team, t0: b.t + Math.max(0, b.dur - 1.6), ta: nx.t, tk: nx.t + 0.2, t1: endOf(then) + 0.8, score: (then.e?.res === 'goal' ? then.e.score : b.score).slice(), w: then.e?.res === 'goal' ? 3 : then.e?.wall && then.e.res !== 'miss' ? 2.5 : 2, tags: then.e?.wallHit ? ['wall'] : [] }));
+      out.push(mk('globall', 'freekick', { side: e.s0.team, pl: pl(e, e.s0.team, then.e?.who ?? e.s0.who), t0: b.t + Math.max(0, b.dur - 1.6), ta: nx.t, tk: nx.t + 0.2, t1: endOf(then) + 0.8, score: (then.e?.res === 'goal' ? then.e.score : b.score).slice(), w: then.e?.res === 'goal' ? 3 : then.e?.wall && then.e.res !== 'miss' ? 2.5 : 2, tags: then.e?.wallHit ? ['wall'] : [] }));
       return;
     }
     if (b.kind === 'card' && e) { // a booking: the foul, the card
-      out.push(mk('globall', 'card', { side: e.team, t0: Math.max(playStart(B, i, onPitch, 2.5), b.t - 2.5), tk: b.t + 0.3, t1: endOf(b), score: b.score.slice(), w: e.card === 'yellow' ? 2.5 : 4, tags: [e.card] }));
+      out.push(mk('globall', 'card', { side: e.team, pl: pl(e, e.team, e.by), t0: Math.max(playStart(B, i, onPitch, 2.5), b.t - 2.5), tk: b.t + 0.3, t1: endOf(b), score: b.score.slice(), w: e.card === 'yellow' ? 2.5 : 4, tags: [e.card] }));
       return;
     }
     if (!e || b.kind !== e.act && !(b.kind === 'shot' && e.act === 'shot') && !(b.kind === 'pen') && !(b.kind === 'spot')) return;
     if (b.kind === 'spot') { // a penalty in play, scored: a goal (its kick close up)
-      if (e.res === 'goal' && B[i + 1]?.kind === 'spotRes') out.push(mk('globall', 'goal', { side: e.team, t0: b.t, ta: B[i + 1].t - 0.3, tk: B[i + 1].t + 0.2, t1: endOf(B[i + 1]) + (B[i + 2]?.kind === 'celebrate' ? Math.min(2.5, B[i + 2].dur) : 0), score: e.score.slice(), tags: ['penalty'] }));
+      if (e.res === 'goal' && B[i + 1]?.kind === 'spotRes') out.push(mk('globall', 'goal', { side: e.team, pl: pl(e, e.team, e.who), t0: b.t, ta: B[i + 1].t - 0.3, tk: B[i + 1].t + 0.2, t1: endOf(B[i + 1]) + (B[i + 2]?.kind === 'celebrate' ? Math.min(2.5, B[i + 2].dur) : 0), score: e.score.slice(), tags: ['penalty'] }));
       return;
     }
     if (b.kind === 'shot') {
       const t0 = playStart(B, i, onPitch, 7), tk = b.t + b.dur * 0.8, ta = b.t + Math.min(0.25, b.dur * 0.15), d = 100 - e.s0.x;
       if (e.res === 'goal') {
         let n = i + 1; while (n < B.length - 1 && ['goalreact', 'celebrate'].includes(B[n].kind)) n++; // (through the celebration, not its replay)
-        const x = mk('globall', e.header ? 'header' : 'goal', { side: e.team, t0, ta, tk, t1: B[n].t, score: e.score.slice() });
+        const x = mk('globall', e.header ? 'header' : 'goal', { side: e.team, pl: pl(e, e.team, e.who), t0, ta, tk, t1: B[n].t, score: e.score.slice() });
         if (!inBox(d, e.s0.y)) { x.tags.push('outside'); x.w += 2; }
         out.push(x);
-      } else if (e.res === 'miss' && (d <= 9 || e.open)) out.push(mk('globall', 'miss', { side: e.team, t0, ta, tk, t1: endOf(b) + 1.2, score: b.score.slice() }));
-      else if (i === lastShot) out.push(mk('globall', 'last', { side: e.team, t0, ta, tk, t1: endOf(B[i + 1] || b), score: b.score.slice() }));
+      } else if (e.res === 'miss' && (d <= 9 || e.open)) out.push(mk('globall', 'miss', { side: e.team, pl: pl(e, e.team, e.who), t0, ta, tk, t1: endOf(b) + 1.2, score: b.score.slice() }));
+      else if (i === lastShot) out.push(mk('globall', 'last', { side: e.team, pl: pl(e, e.team, e.who), t0, ta, tk, t1: endOf(B[i + 1] || b), score: b.score.slice() }));
       return;
     }
-    if (b.kind === 'corner') out.push(mk('globall', 'corner', { side: e.s0.team, t0: B[i - 2]?.kind === 'setup' ? B[i - 2].t + Math.max(0, B[i - 2].dur - 1.2) : b.t - 0.6, tk: b.t + b.dur * 0.5, t1: endOf(B[i + 1] || b) + 1.5, score: b.score.slice(), w: e.res === 'chance' ? 2 : 1.5 }));
+    if (b.kind === 'corner') out.push(mk('globall', 'corner', { side: e.s0.team, pl: pl(e, e.s0.team, e.s0.who), t0: B[i - 2]?.kind === 'setup' ? B[i - 2].t + Math.max(0, B[i - 2].dur - 1.2) : b.t - 0.6, tk: b.t + b.dur * 0.5, t1: endOf(B[i + 1] || b) + 1.5, score: b.score.slice(), w: e.res === 'chance' ? 2 : 1.5 }));
     else if (b.kind === 'face' && (e.res === 'tackled' || e.res === 'poked' || e.res === 'intercept') || b.kind === 'pass' && e.res === 'intercept') {
       const late = (e.ph % 2 === 1 || e.ph === 3) && e.c1 > phaseLen(e.ph) - 120;
-      out.push(mk('globall', 'steal', { side: 1 - (e.s0?.team ?? e.team), t0: Math.max(B[i - 1]?.t ?? b.t, b.t - 2.5), tk: b.t + b.dur * 0.6, t1: endOf(b) + 0.6, score: b.score.slice(), w: late ? 2.5 : 1, tags: late ? ['late'] : [] }));
+      out.push(mk('globall', 'steal', { side: 1 - (e.s0?.team ?? e.team), pl: e.s1 && e.s1.team !== e.s0?.team ? pl(e, e.s1.team, e.s1.who) : null, t0: Math.max(B[i - 1]?.t ?? b.t, b.t - 2.5), tk: b.t + b.dur * 0.6, t1: endOf(b) + 0.6, score: b.score.slice(), tags: late ? ['late'] : [] }));
     } else if (b.kind === 'pen' && B[i + 1]?.kind === 'penRes') {
       const last = !B.slice(i + 2).some((x) => x.kind === 'pen');
       if (last) out.push(mk('globall', 'shootout', { side: bc.match.winner, t0: b.t, tk: B[i + 1].t + 0.3, t1: endOf(B[i + 1]), score: b.score.slice(), tags: ['shootout'] }));
@@ -124,7 +132,7 @@ function globall(bc) {
   });
   // the last play of the match (when its last shot was not a goal already counted), and the winners celebrating
   if (lastPlay >= 0 && !out.some((x) => x.kind === 'last' || x.kind === 'shootout') && lastPlay !== lastShot) {
-    const b = B[lastPlay]; out.push(mk('globall', 'last', { side: b.e.s0?.team ?? b.e.team ?? 0, t0: playStart(B, lastPlay, onPitch, 6), tk: b.t + b.dur * 0.6, t1: endOf(b) + 0.8, score: b.score.slice() }));
+    const b = B[lastPlay], sd = b.e.s0?.team ?? b.e.team ?? 0; out.push(mk('globall', 'last', { side: sd, pl: pl(b.e, sd, b.e.s0?.who ?? b.e.who), t0: playStart(B, lastPlay, onPitch, 6), tk: b.t + b.dur * 0.6, t1: endOf(b) + 0.8, score: b.score.slice() }));
   }
   const fin = B.find((b) => b.kind === 'final'); if (fin) out.push(mk('globall', 'celebrate', { side: bc.match.winner, t0: fin.t, tk: fin.t + 1, t1: endOf(fin), score: bc.match.score.slice() }));
   // a goal that won it late: the decider
@@ -146,8 +154,8 @@ function kickball(bc) {
     const b = B[i], e = b.e; if (!e || b.kind !== 'roll') continue;
     const final = i === lastRoll;
     if (e.res !== 'play') {
-      if (e.end === 'k') { const c = B[i + 1]; out.push(mk('kickball', 'k', { side: 1 - e.kt, t0: b.t, tk: c.t + 0.2, t1: endOf(c), score: e.after.score.slice(), last: final })); }
-      if (final) out.push(mk('kickball', 'last', { side: 1 - e.kt, t0: b.t, tk: B[i + 1].t + 0.2, t1: endOf(B[i + 1]), score: e.after.score.slice() }));
+      if (e.end === 'k') { const c = B[i + 1]; out.push(mk('kickball', 'k', { side: 1 - e.kt, pl: e.rl, t0: b.t, tk: c.t + 0.2, t1: endOf(c), score: e.after.score.slice(), last: final })); }
+      if (final) out.push(mk('kickball', 'last', { side: 1 - e.kt, pl: e.rl, t0: b.t, tk: B[i + 1].t + 0.2, t1: endOf(B[i + 1]), score: e.after.score.slice() }));
       continue;
     }
     const p = e.play; if (p.took && !p.err) hits[e.kt]++;
@@ -158,11 +166,11 @@ function kickball(bc) {
     const ta = b.t + wind * (b.dur / (b.wind + b.travel || 1)), t0 = ta - 0.4, t1 = endOf(B[n - 1]), side = e.kt, score = e.after.score.slice();
     const walkoff = final && e.half === 1 && e.after.score[1] > e.after.score[0], lead = p.runs > 0 && Math.sign(e.after.score[e.kt] - e.after.score[1 - e.kt]) !== Math.sign(e.score[e.kt] - e.score[1 - e.kt]);
     const tags = []; if (walkoff) tags.push('walkoff', 'decider'); if (lead && !walkoff) tags.push('lead');
-    if (p.res === 'dinger') { const x = mk('kickball', 'dinger', { side, t0, ta, tk, t1, score, runs: p.runs, tags }); if (p.runs >= 4) { x.tags.push('grandslam'); x.w += 3; } out.push(x); }
-    else if (p.dp) out.push(mk('kickball', 'dp', { side: 1 - e.kt, t0, ta, tk, t1, score, tags }));
-    else if (p.runs > 0) out.push(mk('kickball', 'score', { side, t0, ta, tk, t1, score, runs: p.runs, tags, w: KINDS.kickball.score + (lead ? 1 : 0) }));
-    if (final && !walkoff) out.push(mk('kickball', 'last', { side: 1 - e.kt, t0, ta, tk, t1, score }));
-    else if (walkoff) { const x = out.at(-1); if (x?.tk !== tk) out.push(mk('kickball', 'last', { side, t0, ta, tk, t1, score, tags })); else x.w = Math.max(x.w, 7); }
+    if (p.res === 'dinger') { const x = mk('kickball', 'dinger', { side, pl: e.who, t0, ta, tk, t1, score, runs: p.runs, tags }); if (p.runs >= 4) { x.tags.push('grandslam'); x.w += 3; } out.push(x); }
+    else if (p.dp) out.push(mk('kickball', 'dp', { side: 1 - e.kt, pl: e.rl, t0, ta, tk, t1, score, tags }));
+    else if (p.runs > 0) out.push(mk('kickball', 'score', { side, pl: e.who, t0, ta, tk, t1, score, runs: p.runs, tags, w: KINDS.kickball.score + (lead ? 1 : 0) }));
+    if (final && !walkoff) out.push(mk('kickball', 'last', { side: 1 - e.kt, pl: e.rl, t0, ta, tk, t1, score }));
+    else if (walkoff) { const x = out.at(-1); if (x?.tk !== tk) out.push(mk('kickball', 'last', { side, pl: e.who, t0, ta, tk, t1, score, tags })); else x.w = Math.max(x.w, 7); }
   }
   // a game where a side never got a hit: the no-hitter, told on the last out
   const nohit = [0, 1].filter((s) => hits[s] === 0 && m.score[s] === 0).map((s) => 1 - s);
@@ -177,23 +185,24 @@ function dribblehoops(bc) {
   B.forEach((b, i) => {
     const e = b.e; if (!e || b.kind !== e.act) return;
     const t0 = playStart(B, i, isPlay, 6), tk = b.t + b.dur * 0.75, ta = b.t + b.dur * 0.4, t1 = endOf(b) + 1.2, score = (B[i + 1]?.score || b.score).slice();
+    const sq = (side, slot) => (slot == null || slot < 0 ? null : e.on?.[side]?.[slot] ?? slot), shooter = sq(e.off, e.who), stopper = sq(1 - e.off, e.by);
     if (b.kind === 'shot') {
       const made = e.res === 'make' || e.res === 'and1', tags = [];
       if (e.look && e.look !== 'open') tags.push(e.look === 'marked' ? 'traffic' : 'covered');
       if (e.buzzer) tags.push('buzzer');
-      if (made && e.kind === 'dunk') out.push(mk('dribblehoops', 'dunk', { side: e.off, t0, ta, tk, t1, score, tags, w: 3 + (e.look === 'marked' ? 2 : e.look === 'covered' ? 1 : 0) }));
-      else if (made && e.pts === 3) out.push(mk('dribblehoops', 'three', { side: e.off, t0, ta, tk, t1, score, tags, w: 2.5 + (e.look === 'marked' ? 2 : e.look === 'covered' ? 1 : 0) + (e.buzzer ? 2 : 0) }));
-      else if (made && e.brk) out.push(mk('dribblehoops', 'break', { side: e.off, t0, ta, tk, t1, score, tags }));
-      else if (e.res === 'block') out.push(mk('dribblehoops', 'block', { side: 1 - e.off, t0, ta, tk, t1, score, tags }));
-      if (i === lastShot) out.push(mk('dribblehoops', 'last', { side: e.off, t0, ta, tk, t1: t1 + 0.8, score, tags: tags.slice() }));
-    } else if ((b.kind === 'face' && e.res === 'strip') || (b.kind === 'pass' && e.res === 'cut')) out.push(mk('dribblehoops', 'steal', { side: 1 - e.off, t0: Math.max(t0, b.t - 3), tk: b.t + b.dur * 0.6, t1: endOf(b) + 0.8, score }));
+      if (made && e.kind === 'dunk') out.push(mk('dribblehoops', 'dunk', { side: e.off, pl: shooter, t0, ta, tk, t1, score, tags, w: 3 + (e.look === 'marked' ? 2 : e.look === 'covered' ? 1 : 0) }));
+      else if (made && e.pts === 3) out.push(mk('dribblehoops', 'three', { side: e.off, pl: shooter, t0, ta, tk, t1, score, tags, w: 2.5 + (e.look === 'marked' ? 2 : e.look === 'covered' ? 1 : 0) + (e.buzzer ? 2 : 0) }));
+      else if (made && e.brk) out.push(mk('dribblehoops', 'break', { side: e.off, pl: shooter, t0, ta, tk, t1, score, tags }));
+      else if (e.res === 'block') out.push(mk('dribblehoops', 'block', { side: 1 - e.off, pl: stopper, t0, ta, tk, t1, score, tags }));
+      if (i === lastShot) out.push(mk('dribblehoops', 'last', { side: e.off, pl: shooter, t0, ta, tk, t1: t1 + 0.8, score, tags: tags.slice() }));
+    } else if ((b.kind === 'face' && e.res === 'strip') || (b.kind === 'pass' && e.res === 'cut')) out.push(mk('dribblehoops', 'steal', { side: 1 - e.off, pl: stopper, t0: Math.max(t0, b.t - 3), tk: b.t + b.dur * 0.6, t1: endOf(b) + 0.8, score }));
   });
   // the game winner: the basket that put the winner ahead for good, in the last minute
   const w = m.winner; let go = null, prev = [0, 0];
   for (const i of shots) { const b = B[i], s = (B[i + 1]?.score || b.score); if (s[w] > s[1 - w] && prev[w] <= prev[1 - w] && b.e.off === w) go = { i, s: s.slice() }; prev = s; }
   if (go) { const b = B[go.i], e = b.e, late = e.q >= 4 && e.t >= periodSecs(e.q) - 60;
     if (late) { const at = out.find((x) => x.kind !== 'last' && Math.abs(x.tk - (b.t + b.dur * 0.75)) < 1e-6); const tags = ['decider', ...(at?.tags || [])];
-      out.push(mk('dribblehoops', 'winner', { side: w, t0: playStart(B, go.i, isPlay, 7), ta: b.t + b.dur * 0.4, tk: b.t + b.dur * 0.75, t1: endOf(b) + 2, score: go.s, tags })); if (at) at.w = 0; } }
+      out.push(mk('dribblehoops', 'winner', { side: w, pl: e.on?.[e.off]?.[e.who] ?? e.who, t0: playStart(B, go.i, isPlay, 7), ta: b.t + b.dur * 0.4, tk: b.t + b.dur * 0.75, t1: endOf(b) + 2, score: go.s, tags })); if (at) at.w = 0; } }
   return out.filter((x) => x.w > 0).sort((a, c) => a.tk - c.tk);
 }
 
@@ -234,25 +243,62 @@ function gridiron(bc) {
   B.forEach((b, i) => {
     const e = b.e; if (!e || b.kind !== e.act || b.rp) return;
     const t0 = playStart(B, i, isPlay, 4), ta = b.t + b.dur * 0.3, tk = b.t + b.dur * 0.85, t1 = endOf(b) + 1, score = (B[i + 1]?.score || b.score).slice(), d = 1 - e.off;
-    if (e.td) out.push(mk('gridiron', 'td', { side: e.pick6 ? d : e.act === 'kick' ? e.rec : e.act === 'punt' ? d : e.off, t0, ta, tk, t1, score, tags: e.pick6 ? ['pick6'] : [], w: 5 + (e.yds >= 30 ? 1 : 0) }));
-    else if (e.res === 'int') out.push(mk('gridiron', 'pick', { side: d, t0, ta, tk, t1, score }));
-    else if (e.res === 'fum' && e.lost) out.push(mk('gridiron', 'fumble', { side: d, t0, ta, tk, t1, score }));
-    else if (e.res === 'sack') out.push(mk('gridiron', 'sack', { side: d, t0, ta, tk, t1, score }));
-    else if (e.act === 'fg' && e.kind === 'fg' && e.good && e.dist >= 45) out.push(mk('gridiron', 'fg', { side: e.off, t0, ta, tk, t1, score }));
-    else if (e.downs) out.push(mk('gridiron', 'stop', { side: d, t0, ta, tk, t1, score }));
-    else if (e.act === 'snap' && e.yds >= 25) out.push(mk('gridiron', 'big', { side: e.off, t0, ta, tk, t1, score }));
+    // (who made it: the ball carrier or catcher on offence, the one who picked it, sacked or knocked it loose on defence,
+    // the kicker; places on the field turned into the squad by the lineup the play had: GR-20)
+    const lu = b.lu || [], sq = (k, place) => (place == null || place < 0 ? null : lu[k]?.[place] ?? place);
+    const carrier = sq(e.act === 'kick' ? e.rec : e.act === 'punt' ? d : e.off, e.car ?? e.runner), tackler = sq(d, e.tk), picker = sq(d, e.picked);
+    const stripper = sq(d, (e.moves || []).find((x) => x.kind === 'fumble')?.by);
+    if (e.td) out.push(mk('gridiron', 'td', { side: e.pick6 ? d : e.act === 'kick' ? e.rec : e.act === 'punt' ? d : e.off, pl: e.pick6 ? picker : carrier, size: e.yds >= 60 ? 2 : e.yds >= 40 ? 1 : 0, t0, ta, tk, t1, score, tags: e.pick6 ? ['pick6'] : [] }));
+    else if (e.res === 'int') out.push(mk('gridiron', 'pick', { side: d, pl: picker, t0, ta, tk, t1, score }));
+    else if (e.res === 'fum' && e.lost) out.push(mk('gridiron', 'fumble', { side: d, pl: stripper, t0, ta, tk, t1, score }));
+    else if (e.res === 'sack') out.push(mk('gridiron', 'sack', { side: d, pl: tackler, t0, ta, tk, t1, score }));
+    else if (e.act === 'fg' && e.kind === 'fg' && e.good && e.dist >= 45) out.push(mk('gridiron', 'fg', { side: e.off, pl: sq(e.off, K_AT), size: e.dist >= 55 ? 2 : e.dist >= 50 ? 1 : 0, t0, ta, tk, t1, score }));
+    else if (e.downs) out.push(mk('gridiron', 'stop', { side: d, pl: tackler, t0, ta, tk, t1, score }));
+    else if (e.act === 'snap' && e.yds >= 25) out.push(mk('gridiron', 'big', { side: e.off, pl: carrier, size: e.yds >= 60 ? 2 : e.yds >= 40 ? 1 : 0, t0, ta, tk, t1, score }));
     const s = b.e.score || score, w = m.winner;
-    if (s[w] > s[1 - w] && prev[w] <= prev[1 - w]) go = { i, t0, ta, tk, t1, s: s.slice() };
+    if (s[w] > s[1 - w] && prev[w] <= prev[1 - w]) go = { i, t0, ta, tk, t1, s: s.slice(), pl: e.pick6 ? picker : e.act === 'fg' ? sq(e.off, K_AT) : carrier };
     prev = s;
   });
-  if (go) { const at = out.find((x) => Math.abs(x.tk - go.tk) < 1e-6); out.push(mk('gridiron', 'winner', { side: m.winner, t0: go.t0, ta: go.ta, tk: go.tk, t1: go.t1 + 1, score: go.s, tags: ['decider', ...(at?.tags || [])] })); if (at) at.w = 0; }
+  if (go) { const at = out.find((x) => Math.abs(x.tk - go.tk) < 1e-6); out.push(mk('gridiron', 'winner', { side: m.winner, pl: go.pl, t0: go.t0, ta: go.ta, tk: go.tk, t1: go.t1 + 1, score: go.s, tags: ['decider', ...(at?.tags || [])] })); if (at) at.w = 0; }
   return out.filter((x) => x.w > 0).sort((a, c) => a.tk - c.tk);
 }
 
 const BY = { packing, globall, kickball, dribblehoops, gridiron, fastcar, beast };
-// A game's key moments, in the order they happened. show: the sport's broadcast (sport/<sport>.js broadcast(), or a
-// race's raceShow()).
-export function momentsOf(sport, show) { const f = BY[sport]; return f ? f(show).map((x) => ({ ...x, id: `${x.kind}@${Math.round(x.tk * 10)}` })).sort((a, c) => a.tk - c.tk) : []; }
+// A game's key moments, in the order they happened, each with what it did to the game (`swing`: 'lead' it put its side
+// in front, 'tie' it drew them level, 'extend' it added to a lead; `late`: in the last tenth of the game) and its merit
+// (meritOf). show: the sport's broadcast (sport/<sport>.js broadcast(), or a race's raceShow()).
+export function momentsOf(sport, show) {
+  const f = BY[sport]; if (!f) return [];
+  const out = f(show).map((x) => ({ ...x, id: `${x.kind}@${Math.round(x.tk * 10)}` })).sort((a, c) => a.tk - c.tk);
+  const B = show.beats || [], end = show.finale ?? show.total ?? out.at(-1)?.tk ?? 0;
+  const before = (t) => { let sc = null; for (const b of B) { if (b.t > t) break; if (b.score) sc = b.score; } return sc; };
+  for (const x of out) {
+    if (!RACES.has(sport) && x.score && x.side != null && x.side >= 0) {
+      const a = before(x.t0 ?? x.tk) || [0, 0], s0 = a[x.side] - a[1 - x.side], s1 = x.score[x.side] - x.score[1 - x.side];
+      x.swing = s1 > s0 ? (s0 <= 0 && s1 > 0 ? 'lead' : s0 < 0 && s1 === 0 ? 'tie' : 'extend') : null;
+    }
+    x.late = end > 0 && x.tk >= end * 0.9;
+    x.merit = meritOf(x);
+  }
+  return out;
+}
+
+// ---------- the merit of a play (what makes it a highlight) ----------
+// A play's merit: its kind's weight (KINDS: what it does in the sport), what made it special (TAG_BONUS: a photo, a
+// buzzer beater, a grand slam, a shot from distance, a three in coverage …), what it did to the game (SWING: a play that
+// put its side in front counts most, one that drew level next, one that added to a lead a little), when (LATE_BONUS in
+// the last tenth of the game), and its size (`size`: a long touchdown, a long field goal). A play is a highlight when its
+// merit reaches its sport's bar (BAR): a goal, a home run, a dunk through traffic, a slam, a lead change at the front are;
+// a throw-in, a tackle in midfield, a strikeout, a plain made two are not.
+export const TAG_BONUS = { photo: 3, buzzer: 4, grandslam: 3, walkoff: 4, outside: 2, covered: 1, traffic: 2, nohitter: 4, late: 2, decider: 2, shootout: 2, comeback: 2, pick6: 2, red: 1.5, penalty: 0.5 };
+export const SWING = { lead: 2, tie: 1.5, extend: 0.5 }, LATE_BONUS = 1.5;
+export const BAR = { packing: 4, fastcar: 4, beast: 4, globall: 4, kickball: 4, dribblehoops: 4, gridiron: 4 };
+export function meritOf(m) {
+  let v = m.w + (m.tags || []).reduce((n, t) => n + (TAG_BONUS[t] || 0), 0) + (SWING[m.swing] || 0) + (m.size || 0);
+  if (m.late && !(m.tags || []).includes('late')) v += LATE_BONUS;
+  return Math.round(v * 10) / 10;
+}
+export const isHighlight = (m) => (m.merit ?? meritOf(m)) >= (BAR[m.sport] ?? 4);
 
 // ---------- the story (HL-4) ----------
 // What the game was: a 'comeback' (the winner was behind by `come` or more), a 'dominant' win (never behind, and by
@@ -309,70 +355,143 @@ export function recapOf(sport, show, budget = RECAP_SECS, moments = momentsOf(sp
 }
 
 // ---------- the match highlights (HL-10) ----------
-// Every highlight of a game, in the order it happened, each play at speed as the match's own cameras saw it; the bigger
-// scoring plays (SCORING: a goal, a home run or a run that takes the lead, a dunk, a three, the game winner, a slam, a
-// pin, a submission, a lead change, the flag, the wire, any decider) then again slowed. Plays that run into each other
-// are one stretch. Inside `budget` seconds.
-export const MATCH_SECS = 150, MATCH_GAP = 0.8, MATCH_SLOW = 6;
-export const SCORING = { packing: ['slam', 'pin', 'sub'], fastcar: ['lead', 'flag', 'crash'], beast: ['lead', 'wire'], globall: ['goal', 'header', 'shootout'], kickball: ['dinger'], dribblehoops: ['dunk', 'three', 'winner'] , gridiron: ['td', 'fg', 'winner'] };
+// A game's top plays, by the players who made them: every play whose merit reaches its sport's bar (BAR), the best
+// MATCH_MAX of them at most (a game with fewer than MATCH_MIN reaching it gets its best MATCH_MIN all the same: a quiet
+// game still has a reel), a mix of kinds (KIND_MAX), the decider always; shown in the order they happened, each at speed in the match's own
+// cameras; the MATCH_SLOW best scoring plays among them again, slowed. Plays that run into each other are one stretch.
+// The celebration closes it. Inside `budget` seconds: past it, the least merit goes first.
+export const MATCH_SECS = 150, MATCH_GAP = 0.8, MATCH_SLOW = 4, MATCH_MAX = 10, MATCH_MIN = 3, KIND_MAX = 3, KIND_MAX_BIG = 6;
+export const SCORING = { packing: ['slam', 'pin', 'sub', 'reversal'], fastcar: ['lead', 'flag', 'crash'], beast: ['lead', 'wire'], globall: ['goal', 'header', 'shootout'], kickball: ['dinger'], dribblehoops: ['dunk', 'three', 'winner'] , gridiron: ['td', 'fg', 'winner', 'pick'] };
 export const isScoring = (m) => SCORING[m.sport]?.includes(m.kind) || m.tags.includes('decider') || m.tags.includes('walkoff') || m.tags.includes('grandslam') || (m.kind === 'score' && (m.runs >= 2 || m.tags.includes('lead')));
-// The slowed stretches: the biggest scoring plays (the decider first), MATCH_SLOW of them at most
+// the plays a game's reel is made of: its top plays by merit, the decider among them → moments, in the order they happened
+export function topPlays(sport, moments, max = MATCH_MAX) {
+  const meritOfM = (m) => m.merit ?? meritOf(m), pool = moments.filter((m) => m.kind !== 'celebrate' && m.kind !== 'k').sort((a, c) => meritOfM(c) - meritOfM(a) || a.tk - c.tk);
+  // (a mix of what the game had: no more than KIND_MAX of a lesser kind, KIND_MAX_BIG of a scoring one; past that the
+  // next best play of another kind takes the place)
+  const per = new Map(), cap = (m) => (KINDS[sport][m.kind] >= 5 ? KIND_MAX_BIG : KIND_MAX);
+  let pick = pool.filter((m) => meritOfM(m) >= (BAR[sport] ?? 4)).filter((m) => { const n = per.get(m.kind) || 0; if (n >= cap(m)) return false; per.set(m.kind, n + 1); return true; }).slice(0, max);
+  if (pick.length < MATCH_MIN) pick = pool.slice(0, Math.min(MATCH_MIN, pool.length));
+  const dec = moments.find((m) => m.tags.includes('decider') && m.kind !== 'celebrate');
+  if (dec && !pick.includes(dec)) { if (pick.length >= max) pick.pop(); pick.push(dec); }
+  return pick.sort((a, c) => a.tk - c.tk);
+}
 export function matchReelOf(sport, show, moments = momentsOf(sport, show), budget = MATCH_SECS) {
-  const keep = moments.slice(), must = (m) => m.kind === 'celebrate' || m.kind === 'last' || DECIDERS.has(m.kind) || m.tags.includes('decider');
-  const big = (m) => m.w + legacyScore(m) / 10 + (must(m) ? 10 : 0);
+  const meritOfM = (m) => m.merit ?? meritOf(m);
+  let keep = topPlays(sport, moments);
+  const cel = moments.find((m) => m.kind === 'celebrate');
   const build = () => {
     const clips = [];
-    for (const m of keep.slice().sort((a, c) => a.tk - c.tk)) {
+    for (const m of [...keep, ...(cel ? [cel] : [])].sort((a, c) => a.tk - c.tk)) {
       const live = replayOf(m).live, prev = clips.at(-1);
       if (prev && live[0] <= prev.live[1] + MATCH_GAP && m.kind !== 'celebrate') { prev.live[1] = Math.max(prev.live[1], live[1]); prev.ms.push(m); }
       else clips.push({ live: live.slice(), ms: [m] });
     }
-    for (const c of clips) { c.m = c.ms.slice().sort((a, b) => (isScoring(b) - isScoring(a)) || b.w - a.w)[0]; c.slow = null; }
-    const slows = clips.filter((c) => isScoring(c.m) && replayOf(c.m).slow).sort((a, b) => big(b.m) - big(a.m)).slice(0, MATCH_SLOW);
+    for (const c of clips) { c.m = c.ms.slice().sort((a, b) => meritOfM(b) - meritOfM(a))[0]; c.slow = null; }
+    const slows = clips.filter((c) => c.m.kind !== 'celebrate' && (isScoring(c.m) || meritOfM(c.m) >= (BAR[sport] ?? 4) + 3) && replayOf(c.m).slow).sort((a, b) => meritOfM(b.m) - meritOfM(a.m)).slice(0, MATCH_SLOW);
     for (const c of slows) { const r = replayOf(c.m); c.slow = { slow: r.slow, speed: r.speed, zoom: r.zoom }; }
     return clips;
   };
   const secs = (cs) => cs.reduce((n, c) => n + c.live[1] - c.live[0] + (c.slow ? (c.slow.slow[1] - c.slow.slow[0]) / c.slow.speed : 0), 0);
   let clips = build();
-  // (over the time: the plays that matter least go, the lesser kinds before the scoring ones; of a kind there are many
-  // of, the one nearest another of its kind, so what is left is every kind of play the game had, spread through it)
-  while (secs(clips) > budget) {
-    const count = (k) => keep.filter((m) => m.kind === k).length, gap = (m) => Math.min(...keep.filter((x) => x !== m && x.kind === m.kind).map((x) => Math.abs(x.tk - m.tk)), Infinity);
-    const drop = keep.filter((m) => !must(m)).sort((a, c) => (isScoring(a) - isScoring(c)) || a.w - c.w || count(c.kind) - count(a.kind) || gap(a) - gap(c))[0]; if (!drop) break;
-    keep.splice(keep.indexOf(drop), 1); clips = build();
+  while (secs(clips) > budget && keep.length > 1) {
+    const drop = keep.filter((m) => !m.tags.includes('decider')).sort((a, c) => meritOfM(a) - meritOfM(c))[0]; if (!drop) break;
+    keep = keep.filter((m) => m !== drop); clips = build();
   }
   return { clips, secs: secs(clips), story: storyOf(sport, show, moments) };
 }
 
-// ---------- the legacy reel (HL-6) ----------
-// The best moments ever aired, by sport, kept in this browser across runs. A moment's legacy score is its weight and
-// what made it special (a photo finish, a buzzer beater, a grand slam, a walk-off, a shot from outside the box, a three
-// in coverage, a dunk through traffic, a no-hitter, a comeback's decider). A moment scoring LEGACY_MIN or more is kept;
-// each sport keeps its best LEGACY_BEST and its newest LEGACY_NEW past those, so the reel stays the best and the newest.
-export const TAG_BONUS = { photo: 3, buzzer: 4, grandslam: 3, walkoff: 4, outside: 2, covered: 1, traffic: 2, nohitter: 4, late: 2, decider: 2, shootout: 2, comeback: 2 };
-export const LEGACY_MIN = 7, LEGACY_BEST = 8, LEGACY_NEW = 4, LEGACY_KEY = 'rp.legacy.v1';
-export const legacyScore = (m) => Math.round((m.w + m.tags.reduce((n, t) => n + (TAG_BONUS[t] || 0), 0)) * 10) / 10;
+// ---------- the library: the legacy reel, every team's top plays, every player's (HL-6) ----------
+// Every play good enough to be a highlight (its merit at its sport's bar, BAR) is offered to the library, kept in this
+// browser across runs:
+//  - the **classics**, by sport: the best LEGACY_BEST plays ever aired and the newest LEGACY_NEW past those, so the reel
+//    is the best and keeps up with newer, better plays (LEGACY_MAX a sport at most);
+//  - each **team's top plays** (TEAM_TOP: its best 50) and each **player's** (PLAYER_TOP: their best 10), by merit,
+//    so a show can pick from a side's or a star's best;
+//  - plays no list keeps any more are let go. Footage with no merit of its own (kept before merit was scored: the first
+//    version of the library) is re-scored from what was kept with it, and let go when it no longer reaches the bar.
+// With each play is kept what it takes to play its game again (its seed and sides), not the pictures, and how many
+// times it has aired: picks go round the best (pickPlays), the less aired first, so the reel cycles.
+export const LEGACY_BEST = 6, LEGACY_NEW = 3, LEGACY_MAX = LEGACY_BEST + LEGACY_NEW, TEAM_TOP = 50, PLAYER_TOP = 10;
+export const LEGACY_MIN = 4, LEGACY_KEY = 'rp.library.v2', OLD_KEY = 'rp.legacy.v1';
+export const legacyScore = (m) => m.merit ?? meritOf(m);
 const memory = new Map();
 const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
-function readAll() { const s = store(); if (!s) return memory.get(LEGACY_KEY) || {}; try { return JSON.parse(s.getItem(LEGACY_KEY) || '{}') || {}; } catch { return {}; } }
-function writeAll(v) { const s = store(); if (!s) { memory.set(LEGACY_KEY, v); return; } try { s.setItem(LEGACY_KEY, JSON.stringify(v)); } catch { memory.set(LEGACY_KEY, v); } }
-// keep the best and the newest: → the kept list, best first
+const empty = () => ({ plays: {}, classics: {}, teams: {}, players: {} });
+function readLib() {
+  const s = store(); let lib = null;
+  if (!s) lib = memory.get(LEGACY_KEY) || null; else try { lib = JSON.parse(s.getItem(LEGACY_KEY) || 'null'); } catch { lib = null; }
+  if (!lib || !lib.plays) { lib = empty(); migrate(lib, s); }
+  return lib;
+}
+function writeLib(lib) { const s = store(); if (!s) { memory.set(LEGACY_KEY, lib); return; } try { s.setItem(LEGACY_KEY, JSON.stringify(lib)); } catch { memory.set(LEGACY_KEY, lib); } }
+// the first library's reel: re-scored from the moment kept with each, the ones that still reach the bar taken in
+function migrate(lib, s) {
+  let old = null; try { old = s ? JSON.parse(s.getItem(OLD_KEY) || 'null') : memory.get(OLD_KEY) || null; } catch { old = null; }
+  if (!old) return;
+  for (const [sport, list] of Object.entries(old)) for (const e of list || []) { const m = { ...e.m, sport, tags: e.m?.tags || e.tags || [] }; if (m.w == null) continue; addPlay(lib, { ...e, sport, kind: m.kind, tags: m.tags, m, merit: meritOf(m), score: meritOf(m), aired: 0, team: null, player: null }); }
+  for (const sport of Object.keys(lib.classics)) trimClassics(lib, sport);
+  prune(lib);
+  try { if (s) s.removeItem(OLD_KEY); else memory.delete(OLD_KEY); } catch { /* (gone either way) */ }
+}
+// keep the best and the newest of a list of plays: → the kept, best first
 export function keepBest(list, best = LEGACY_BEST, fresh = LEGACY_NEW) {
-  const byScore = list.slice().sort((a, c) => c.score - a.score || c.at - a.at), top = byScore.slice(0, best);
+  const byScore = list.slice().sort((a, c) => c.merit - a.merit || c.at - a.at), top = byScore.slice(0, best);
   const rest = byScore.slice(best).sort((a, c) => c.at - a.at).slice(0, fresh);
   return [...top, ...rest];
 }
-// Offer a game's moments to the legacy reel. rec: how to play the game again ({ sport, match, who }: ui/channels/
-// highlights.js builds its channel from it); story: storyOf(). → how many were kept
-export function offerLegacy(sport, rec, moments, story = null, now = Date.now()) {
-  const all = readAll(), had = all[sport] || [], key = rec.key;
-  const fresh = moments.filter((m) => m.kind !== 'k' && m.kind !== 'celebrate').map((m) => {
-    const tags = story?.kind === 'comeback' && m.id === story.decider ? [...m.tags, 'comeback'] : m.tags;
-    return { id: `${key}:${m.id}`, sport, kind: m.kind, side: m.side, tags, score: legacyScore({ ...m, tags }), at: now, m: { kind: m.kind, sport, t0: m.t0, tk: m.tk, t1: m.t1, side: m.side, tags, w: m.w, photo: !!m.photo }, rec };
-  }).filter((x) => x.score >= LEGACY_MIN && !had.some((y) => y.id === x.id));
-  if (!fresh.length) return 0;
-  const kept = keepBest([...had, ...fresh]); all[sport] = kept; writeAll(all);
-  return fresh.filter((x) => kept.includes(x)).length;
+const topOf = (ids, lib, n) => ids.map((id) => lib.plays[id]).filter(Boolean).sort((a, c) => c.merit - a.merit || c.at - a.at).slice(0, n).map((e) => e.id);
+function addPlay(lib, e) {
+  if (e.merit < LEGACY_MIN || lib.plays[e.id]) return false;
+  lib.plays[e.id] = e; (lib.classics[e.sport] ||= []).push(e.id);
+  if (e.team) { const k = `${e.sport}:${e.team}`; lib.teams[k] = topOf([...(lib.teams[k] || []), e.id], lib, TEAM_TOP); }
+  if (e.player) { const k = `${e.sport}:${e.team || ''}:${e.player}`; lib.players[k] = topOf([...(lib.players[k] || []), e.id], lib, PLAYER_TOP); }
+  return true;
 }
-export const legacyOf = (sport) => (readAll()[sport] || []).slice();
-export const clearLegacy = () => writeAll({});
+// a sport's classics down to its best and newest
+const trimClassics = (lib, sport) => { lib.classics[sport] = keepBest(lib.classics[sport].map((id) => lib.plays[id]).filter(Boolean)).map((e) => e.id); };
+// let go of every play no list keeps any more
+function prune(lib) {
+  const used = new Set([...Object.values(lib.classics), ...Object.values(lib.teams), ...Object.values(lib.players)].flat());
+  for (const id of Object.keys(lib.plays)) if (!used.has(id)) delete lib.plays[id];
+}
+// Offer a game's plays to the library. rec: how to play the game again ({ sport, key, match, who }); story: storyOf();
+// whoOf(m) → { player, team } (the names the play goes under: ui/channels/highlights.js playerOfPlay). → how many of
+// its plays the classics kept
+export function offerLegacy(sport, rec, moments, story = null, now = Date.now(), whoOf = null) {
+  const lib = readLib(), key = rec.key, fresh = [];
+  for (const m of moments) {
+    if (m.kind === 'k' || m.kind === 'celebrate') continue;
+    const tags = story?.kind === 'comeback' && m.id === story.decider ? [...m.tags, 'comeback'] : m.tags, merit = meritOf({ ...m, tags });
+    const who = whoOf ? whoOf(m) : {};
+    const e = { id: `${key}:${m.id}`, sport, kind: m.kind, side: m.side, tags, merit, score: merit, at: now, aired: 0, team: who.team || null, player: who.player || null,
+      m: { kind: m.kind, sport, t0: m.t0, ta: m.ta, tk: m.tk, t1: m.t1, side: m.side, pl: m.pl ?? null, tags, w: m.w, swing: m.swing ?? null, late: !!m.late, size: m.size || 0, merit, photo: !!m.photo, other: m.other, cars: m.cars }, rec };
+    if (addPlay(lib, e)) fresh.push(e.id);
+  }
+  if (!fresh.length) return 0;
+  trimClassics(lib, sport);
+  prune(lib); writeLib(lib);
+  return fresh.filter((id) => lib.classics[sport].includes(id)).length;
+}
+// a sport's classics, best first (each { id, sport, kind, merit, score, at, aired, team, player, m, rec })
+export const legacyOf = (sport) => { const lib = readLib(); return (lib.classics[sport] || []).map((id) => lib.plays[id]).filter(Boolean).sort((a, c) => c.merit - a.merit || c.at - a.at); };
+export const teamTop = (sport, team) => { const lib = readLib(); return (lib.teams[`${sport}:${team}`] || []).map((id) => lib.plays[id]).filter(Boolean); };
+export const playerTop = (sport, team, player) => { const lib = readLib(); return (lib.players[`${sport}:${team || ''}:${player}`] || []).map((id) => lib.plays[id]).filter(Boolean); };
+export const clearLegacy = () => writeLib(empty());
+// Pick n plays to air: from a sport's classics (sport null: every sport's), or a team's or a player's best (from:
+// { teams: [names], players: [[team, name]] }). Round the best: the less aired first, then by merit, a game's plays
+// no more than `games` games (so one great game does not fill it); mode 'random' weights by merit instead (seed: the
+// draw). Each pick counts as aired. → plays
+export function pickPlays(sport = null, n = 4, o = {}) {
+  const lib = readLib(), games = o.games ?? 3, sports = sport ? [sport] : SPORTS;
+  let ids = sports.flatMap((sp) => lib.classics[sp] || []);
+  if (o.teams) ids = sports.flatMap((sp) => o.teams.flatMap((tm) => lib.teams[`${sp}:${tm}`] || []));
+  if (o.players) ids = sports.flatMap((sp) => o.players.flatMap(([tm, pl]) => lib.players[`${sp}:${tm || ''}:${pl}`] || []));
+  const pool = [...new Set(ids)].map((id) => lib.plays[id]).filter(Boolean);
+  let order;
+  if (o.mode === 'random') { let x = (o.seed >>> 0) || 1; const r = () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); order = pool.map((e) => [e, -Math.log(r() || 1e-9) / Math.max(0.1, e.merit) ** 2]).sort((a, c) => a[1] - c[1]).map((y) => y[0]); }
+  else order = pool.slice().sort((a, c) => (a.aired || 0) - (c.aired || 0) || c.merit - a.merit || c.at - a.at);
+  const keys = new Set(), out = [];
+  for (const e of order) { if (out.length >= n) break; if (!keys.has(e.rec?.key) && keys.size >= games) continue; keys.add(e.rec?.key); out.push(e); }
+  if (o.mark !== false && out.length) { for (const e of out) { e.aired = (e.aired || 0) + 1; e.last = Date.now(); } writeLib(lib); }
+  return out;
+}

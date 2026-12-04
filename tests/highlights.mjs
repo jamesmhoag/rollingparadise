@@ -50,16 +50,22 @@ for (const sp of HL.SPORTS) for (const s of SEEDS[sp]) {
   const secs = rc.clips.reduce((n, m) => n + HL.replaySecs(m), 0); ok(secs <= HL.RECAP_SECS + 30, `HL-5 ${sp} ${s}: the recap runs ${secs.toFixed(0)}s`);
   const ks = rc.clips.map((m, i) => (m.kind === 'k' ? i : -1)).filter((i) => i >= 0); ok(ks.every((i, n) => n === 0 || i === ks[n - 1] + 1), `HL-5 ${sp} ${s}: strikeouts cut together`);
   const rest = rc.clips.filter((m) => m.kind !== 'k'); ok(rest.every((m, i) => i === 0 || rest[i - 1].tk <= m.tk), `HL-5 ${sp} ${s}: the recap in the order it happened`);
-  // HL-10: the match highlights: every highlight in order (plays that run into each other one stretch, never two
-  // overlapping), inside the time; every scoring play in it when it fits; only scoring plays slowed, a few at most
-  const mr = HL.matchReelOf(sp, show, ms);
+  // HL-10: the match highlights are the game's top plays: only plays whose merit reaches the bar (or a quiet game's
+  // best three), MATCH_MAX at most, the decider always, in the order they happened, none overlapping; every play is
+  // merited; the slowed ones are the biggest
+  const mr = HL.matchReelOf(sp, show, ms), inReel = mr.clips.flatMap((c) => c.ms).filter((m) => m.kind !== 'celebrate');
+  ok(ms.every((m) => typeof m.merit === 'number'), `HL-15 ${sp} ${s}: every play has its merit`);
   ok(mr.clips.every((c, i) => i === 0 || mr.clips[i - 1].live[1] <= c.live[0] + 1e-9), `HL-10 ${sp} ${s}: in order, none overlapping`);
-  ok(mr.secs <= HL.MATCH_SECS + 1e-6 || mr.clips.every((c) => c.ms.every((m) => m.kind === 'celebrate' || m.kind === 'last' || HL.DECIDERS.has(m.kind) || m.tags.includes('decider'))), `HL-10 ${sp} ${s}: inside its time (${mr.secs.toFixed(0)}s)`);
-  ok(mr.clips.every((c) => !c.slow || HL.isScoring(c.m)) && mr.clips.filter((c) => c.slow).length <= HL.MATCH_SLOW, `HL-10 ${sp} ${s}: only the bigger scoring plays slowed`);
-  const inReel = new Set(mr.clips.flatMap((c) => c.ms));
-  if (ms.reduce((n, m) => n + HL.replaySecs(m), 0) <= HL.MATCH_SECS * 0.8) ok(ms.every((m) => inReel.has(m)), `HL-10 ${sp} ${s}: every highlight, when they fit`);
-  ok(ms.filter((m) => HL.isScoring(m) && m.w >= 5).every((m) => inReel.has(m)) || mr.secs > HL.MATCH_SECS * 0.9, `HL-10 ${sp} ${s}: the big scoring plays all in`);
-  ok(ms.filter(HL.isScoring).length === 0 || mr.clips.some((c) => c.slow), `HL-10 ${sp} ${s}: a scoring play slowed`);
+  ok(inReel.length <= HL.MATCH_MAX + 1, `HL-10 ${sp} ${s}: ${inReel.length} plays (no more than ${HL.MATCH_MAX})`);
+  const quiet = ms.filter((m) => m.kind !== 'celebrate' && m.kind !== 'k' && HL.isHighlight(m)).length < HL.MATCH_MIN;
+  ok(quiet || inReel.every((m) => HL.isHighlight(m) || m.tags.includes('decider')), `HL-10 ${sp} ${s}: only highlights (${inReel.filter((m) => !HL.isHighlight(m) && !m.tags.includes('decider')).map((m) => `${m.kind} ${m.merit}`).join(', ') || 'all at the bar'})`);
+  const best = ms.filter((m) => m.kind !== 'celebrate' && m.kind !== 'k').sort((a, c) => c.merit - a.merit).slice(0, 3);
+  ok(best.every((m) => inReel.includes(m)) || mr.secs > HL.MATCH_SECS * 0.9, `HL-10 ${sp} ${s}: the game's three best plays all in`);
+  const dec = ms.find((m) => m.tags.includes('decider') && m.kind !== 'celebrate'); ok(!dec || inReel.includes(dec), `HL-10 ${sp} ${s}: the decider in`);
+  ok(mr.secs <= HL.MATCH_SECS + 1e-6 || inReel.length <= 1, `HL-10 ${sp} ${s}: inside its time (${mr.secs.toFixed(0)}s)`);
+  ok(mr.clips.filter((c) => c.slow).length <= HL.MATCH_SLOW && mr.clips.every((c) => !c.slow || mr.clips.filter((x) => !x.slow && x.m.kind !== 'celebrate' && x.ms.length && HL.replayOf(x.m).slow).every((x) => x.m.merit <= c.m.merit || !HL.isScoring(x.m))), `HL-10 ${sp} ${s}: the biggest plays slowed`);
+  // the players: a team game's highlights name who made them
+  if (['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(sp)) { const named = inReel.filter((m) => m.pl != null && m.pl >= 0).length; ok(named >= inReel.length - 1, `HL-15 ${sp} ${s}: ${named} of ${inReel.length} highlights carry their player`); }
 }
 const WANT = { packing: ['takedown', 'slamEscape'], globall: ['goal', 'corner', 'steal', 'celebrate'], kickball: ['dinger', 'score', 'dp', 'k'], dribblehoops: ['dunk', 'three', 'steal', 'break', 'last'], gridiron: ['td', 'winner'], fastcar: ['pass', 'lead', 'flag'], beast: ['pass', 'wire'] };
 for (const [sp, ks] of Object.entries(WANT)) for (const k of ks) ok(seen[sp]?.has(k), `HL-2 ${sp}: ${k} is marked in the games played`);
@@ -71,17 +77,36 @@ ok(stories.beast.has('comeback'), 'HL-4 Beast Racing tells a comeback');
   ok(HL.storyOf('globall', fake([[0, 0], [2, 0], [4, 0]], 0), []).kind === 'dominant', 'HL-4 a dominant win');
   ok(HL.storyOf('globall', fake([[0, 0], [0, 1], [1, 1], [2, 1]], 0), []).kind === 'battle', 'HL-4 a battle'); }
 
-// HL-6: the legacy reel: a moment worth keeping is kept (with what it takes to play its game again), the best and the
-// newest per sport, nothing twice; the special ones score higher
+// HL-6: the library: a play worth keeping is kept (with what it takes to play its game again), the best and the newest
+// per sport (LEGACY_MAX at most), nothing twice; the special ones score higher; each team's top plays and each player's;
+// footage from the first library re-scored and let go below the bar; picks go round (the less aired first)
 HL.clearLegacy();
-{ const m = (kind, w, tags, tk) => ({ sport: 'kickball', kind, w, tags, t0: tk - 2, tk, t1: tk + 2, id: `${kind}@${tk}`, side: 0 });
+{ const m = (kind, w, tags, tk, side = 0) => ({ sport: 'kickball', kind, w, tags, t0: tk - 2, tk, t1: tk + 2, id: `${kind}@${tk}`, side, pl: 3 });
+  const who = (x) => ({ team: x.side ? 'Away' : 'Home', player: `P${x.tk % 7}` });
   ok(HL.legacyScore(m('dinger', 5, ['grandslam', 'walkoff'], 1)) > HL.legacyScore(m('dinger', 5, [], 1)), 'HL-6 a walk-off grand slam scores above a plain one');
-  const n = HL.offerLegacy('kickball', { sport: 'kickball', key: 'g1' }, [m('dinger', 5, ['grandslam'], 10), m('score', 3, [], 20)]);
+  ok(HL.meritOf({ ...m('dinger', 5, [], 1), swing: 'lead', late: true }) > HL.meritOf(m('dinger', 5, [], 1)), 'HL-15 a go-ahead home run late is worth more than a plain one');
+  ok(!HL.isHighlight({ ...m('k', 1.5, [], 1) }) && HL.isHighlight({ ...m('dinger', 5, [], 1) }), 'HL-15 a strikeout is no highlight, a home run is');
+  const n = HL.offerLegacy('kickball', { sport: 'kickball', key: 'g1' }, [m('dinger', 5, ['grandslam'], 10), m('score', 3, [], 20)], null, 1000, who);
   ok(n === 1 && HL.legacyOf('kickball').length === 1 && HL.legacyOf('kickball')[0].rec.key === 'g1', 'HL-6 the grand slam is kept, the plain run is not');
-  ok(HL.offerLegacy('kickball', { sport: 'kickball', key: 'g1' }, [m('dinger', 5, ['grandslam'], 10)]) === 0, 'HL-6 nothing kept twice');
-  for (let g = 2; g < 30; g++) HL.offerLegacy('kickball', { sport: 'kickball', key: `g${g}` }, [m('dinger', 5 + (g % 5), ['grandslam'], g)], null, 1000 + g);
-  const kept = HL.legacyOf('kickball'); ok(kept.length === HL.LEGACY_BEST + HL.LEGACY_NEW, `HL-6 the reel keeps ${HL.LEGACY_BEST} best and ${HL.LEGACY_NEW} newest (${kept.length})`);
-  ok(kept.slice(0, HL.LEGACY_BEST).every((x) => x.score >= kept[HL.LEGACY_BEST].score) && kept.some((x) => x.rec.key === 'g29'), 'HL-6 the best, and the newest'); }
+  ok(HL.offerLegacy('kickball', { sport: 'kickball', key: 'g1' }, [m('dinger', 5, ['grandslam'], 10)], null, 1000, who) === 0, 'HL-6 nothing kept twice');
+  for (let g = 2; g < 70; g++) HL.offerLegacy('kickball', { sport: 'kickball', key: `g${g}` }, [m('dinger', 5 + (g % 5), ['grandslam'], g, g % 2)], null, 1000 + g, who);
+  const kept = HL.legacyOf('kickball'); ok(kept.length === HL.LEGACY_MAX, `HL-6 the classics keep ${HL.LEGACY_BEST} best and ${HL.LEGACY_NEW} newest (${kept.length})`);
+  const top = kept.slice().sort((a, c) => c.merit - a.merit); ok(top.slice(0, HL.LEGACY_BEST).every((x) => x.merit >= Math.max(...kept.filter((y) => !top.slice(0, HL.LEGACY_BEST).includes(y)).map((y) => y.merit), 0) - 1e-9) && kept.some((x) => x.rec.key === 'g69'), 'HL-6 the best, and the newest');
+  const home = HL.teamTop('kickball', 'Home'); ok(home.length === 35 && home.every((x, i) => i === 0 || home[i - 1].merit >= x.merit), `HL-6 a team's top plays, best first (${home.length})`);
+  for (let g = 70; g < 140; g++) HL.offerLegacy('kickball', { sport: 'kickball', key: `g${g}` }, [m('dinger', 5 + (g % 5), ['grandslam'], g, 0)], null, 1000 + g, who);
+  ok(HL.teamTop('kickball', 'Home').length === HL.TEAM_TOP, `HL-6 a team keeps its best ${HL.TEAM_TOP}`);
+  ok(HL.playerTop('kickball', 'Home', 'P3').length === HL.PLAYER_TOP, `HL-6 a player keeps their best ${HL.PLAYER_TOP}`);
+  const a1 = HL.pickPlays('kickball', 3).map((x) => x.id), a2 = HL.pickPlays('kickball', 3).map((x) => x.id), a3 = HL.pickPlays('kickball', 3).map((x) => x.id);
+  ok(new Set([...a1, ...a2, ...a3]).size >= HL.LEGACY_MAX - 1, `HL-6 the classics go round (${new Set([...a1, ...a2, ...a3]).size} different in three picks)`);
+  ok(HL.pickPlays('kickball', 2, { teams: ['Away'], mark: false }).every((x) => x.team === 'Away'), 'HL-6 a team\'s plays picked from its own top plays');
+  const r1 = HL.pickPlays('kickball', 4, { mode: 'random', seed: 7, mark: false, games: 4 }).map((x) => x.id), r2 = HL.pickPlays('kickball', 4, { mode: 'random', seed: 7, mark: false, games: 4 }).map((x) => x.id);
+  ok(r1.join() === r2.join() && r1.length === 4, 'HL-6 a draw at random is the same draw for the same seed'); }
+HL.clearLegacy();
+{ // the first library: re-scored, the ones under the bar let go
+  const mem = new Map(); const was = globalThis.localStorage; globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  mem.set(HL.OLD_KEY, JSON.stringify({ globall: [{ id: 'o:1', rec: { key: 'o' }, at: 1, m: { kind: 'goal', w: 5, tags: [], tk: 3 } }, { id: 'o:2', rec: { key: 'o' }, at: 1, m: { kind: 'steal', w: 1, tags: [], tk: 5 } }, { id: 'o:3', rec: { key: 'o' }, at: 1 }] }));
+  const l = HL.legacyOf('globall'); ok(l.length === 1 && l[0].id === 'o:1' && !mem.has(HL.OLD_KEY), `HL-6 the old reel cycled: ${l.length} kept of 3 (a goal; the steal and the unscored let go)`);
+  globalThis.localStorage = was; }
 HL.clearLegacy();
 
 // HL-8: the post-game show: once the game is over, commercials, the open, the desk (the result, the story), the game's

@@ -1430,8 +1430,8 @@ function engage(b, att, def, r, c, amount, o = {}) {
     sendBack(back); notes.push(tx('feed.reflected', { back }));
   }
   if (open && st.resist > 0) { const cut = Math.min(amount, st.resist); amount -= cut; notes.push(tx('feed.resisted', { cut })); }
-  const bumpers = open ? shopCount(cell, 'reducer') : 0;
-  if (bumpers && amount > 0) { const cut = Math.min(amount, bumpers * (shopVars('reducer').absorb + pwr)); amount -= cut; notes.push(tx('feed.reduced', { cut })); }
+  const red = open ? reductionIn(def, cell) : 0;
+  if (red && amount > 0) { const cut = Math.min(amount, red); amount -= cut; notes.push(tx('feed.reduced', { cut })); }
   const mirrors = !o.reflected && att ? shopCount(cell, 'rebound') : 0;
   if (mirrors && amount > 0) { // the fee is still charged; the mirror sends some back down the same lane
     const back = mirrors * (shopVars('rebound').reflect + pwr); if (sendBack(back)) notes.push(tx('feed.mirrored', { back }));
@@ -1456,6 +1456,10 @@ function markDue(cell, o) {
   if (o.pierce) due.pierce = true; if (o.glean != null) due.glean = o.glean; if (o.element) due.element = o.element; if (o.att != null) due.att = o.att;
 }
 const anyDue = (s) => allCells(s).some((x) => x.cell.due);
+// A Reducer works on both sides of a fee, in any stack it is in, yours or your opponent's: every fee landing there is
+// this much smaller, and every chip there counts this much less worth when Debt comes to take it (down to 0, and only
+// while the Reducer is in the stack). Each Reducer chip adds its effect value, Power included.
+export const reductionIn = (s, cell) => { const k = shopCount(cell, 'reducer'); return k ? k * ((shopVars('reducer').absorb || 1) + stackPower(s, cell, { resist: 'reducer' })) : 0; };
 // The House settles one Roller's stacks, front to back. On each stack that owes:
 //   1. shields on top absorb 1¢ each;
 //   2. chips are paid from the top, each only if the Debt covers its whole value;
@@ -1491,7 +1495,8 @@ function* settleSide(b, s) {
         if (isShield(ch)) { const take = Math.min(left, 1 + stackPower(s, cell, ch)); cell.chips.splice(i, 1); b.fx[ch.id] = 'void'; left -= take; blocked += take; if (ch.kind === 'counter') counters++; continue; } // 1¢, one more per Power
         if (isFx(ch)) { cell.chips.splice(i, 1); b.fx[ch.id] = 'void'; knocked++; continue; } // an effect chip is knocked off; it pays nothing
         if (hardOf(cell) > 0 && !due.pierce) { cell.chips.splice(i, 1); paidChips.push(ch); left = 0; hardStop = true; break; } // a Hardened stack: one chip, and the fee is spent
-        if (left >= ch.value) { cell.chips.splice(i, 1); left -= ch.value; paidChips.push(ch); } else break;
+        const worth = due.pierce ? ch.value : Math.max(0, ch.value - reductionIn(s, cell)); // a Reducer in the stack brings worth down too, while it is there
+        if (left >= worth) { cell.chips.splice(i, 1); left -= worth; paidChips.push(ch); } else break;
       }
       if (left > 0 && !hardStop) { const got = reachPays(b, s, r, c, d, left, due.pierce); left -= got; reached += got; } // a made chip of negative value also takes what its reach covers
       d.value = left; pool += left; if (!left) { cell.chips.splice(cell.chips.indexOf(d), 1); b.fx[d.id] = 'void'; }
@@ -2897,8 +2902,20 @@ function carryMove(b, s, from, ch, dr, dc) {
       const same = y.kind === 'made' && y.model === ch.model; if (!same) { if (left <= 0) break; left--; } riders.push(y); } }
   if (!moveChip(b, s, from, ch, dr, dc)) return false;
   const to = s.grid[from.r + dr][from.c + dc];
-  for (const y of riders) { if (capacityLeft(s, to) <= 0) break; const k = cell.chips.indexOf(y); if (k < 0) continue; cell.chips.splice(k, 1); if (y.kind === 'made') (placeMade(to, y, 'over') || to.chips.push(y)); else pushChip(to, y); y.rode = b.turn; }
+  for (const y of riders) { const k = cell.chips.indexOf(y); if (k < 0) continue; cell.chips.splice(k, 1); y.rode = b.turn;
+    if (sits(s, to, y)) { if (y.kind === 'made') (placeMade(to, y, 'over') || to.chips.push(y)); else pushChip(to, y); } else slideOff(b, s, from.r + dr, from.c + dc, y, from); }
   emptyOut(b, cell); return true;
+}
+// ST-1: a chip carried onto a space where it can't sit slides off to the nearest space that takes it (the closest ring
+// first, then front to back, left to right; never back where it was carried from, `not`); with nowhere to go, it falls in the Pit, a chip with a value going in as a
+// fee the way a slide pushes one in. → 'slid' | 'fell'
+const sits = (s, cell, ch) => fits(s, cell, ch) && (capacityLeft(s, cell) > 0 || isHazard(ch) || tiny(ch));
+export function slideOff(b, s, r, c, ch, not = null) {
+  const ring = (x) => Math.max(Math.abs(x.r - r), Math.abs(x.c - c));
+  const x = allCells(s).filter((y) => (y.r !== r || y.c !== c) && !(not && y.r === not.r && y.c === not.c) && sits(s, y.cell, ch)).sort((p, q) => ring(p) - ring(q) || p.r - q.r || p.c - q.c)[0];
+  if (x) { if (ch.kind === 'made') (placeMade(x.cell, ch, 'over') || x.cell.chips.push(ch)); else pushChip(x.cell, ch); b.fx[ch.id] = 'hop'; return 'slid'; }
+  const pay = isPayable(ch) && ch.value > 0; if (pay) b.stage.paid[s.idx] += ch.value;
+  toPit(b, s.idx, ch, pay ? 'fee' : 'push'); return 'fell';
 }
 function moveByRule(b, s, at, M) {
   if (immuneTo(at.ch, 'moves') || at.ch.rode === b.turn) return false;
