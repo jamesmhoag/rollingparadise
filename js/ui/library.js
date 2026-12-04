@@ -14,8 +14,9 @@ import { multOf } from '../bout.js';
 import { cents } from '../util.js';
 import { passesOf } from '../run.js';
 import { t as tx } from '../text.js';
+import { binder } from './athletecards.js';
 
-const TABS = [['chips', 'Chips'], ['list', tx('library.chip-list')], ['traits', 'Traits'], ['tricks', 'Tricks'], ['dice', 'Dice'], ['cards', 'Cards'], ['drinks', 'Drinks'], ['wallets', 'Wallets'], ['jackets', 'Jackets'], ['felts', 'Felts']];
+const TABS = [['chips', 'Chips'], ['list', tx('library.chip-list')], ['traits', 'Traits'], ['tricks', 'Tricks'], ['dice', 'Dice'], ['cards', 'Cards'], ['athletes', tx('library.athletes')], ['drinks', 'Drinks'], ['wallets', 'Wallets'], ['jackets', 'Jackets'], ['felts', 'Felts']];
 let tab = 'chips';
 
 const sec = (title, sub) => h('div', { class: 'lib-sec' }, h('h3', { text: title }), sub ? h('p', { class: 'sub', html: sub }) : null);
@@ -233,7 +234,7 @@ function traitsTab() {
     out.push(entry(h('span', { class: `trait ${T.derived ? 'der' : 'lst'}`, text: T.name }), `${T.name} <span class="dim">${T.derived ? 'derived' : 'list'}</span>`, [T.text, dim(tx('library.line', { nameN: names.length, v: names.length ? ': ' + names.slice(0, 14).join(', ') + (names.length > 14 ? '…' : '') : '' }))])); }
   return out;
 }
-const BUILD = { traits: traitsTab, list: listTab, chips: chipsTab, tricks: tricksTab, dice: diceTab, cards: cardsTab, drinks: drinksTab, wallets: walletsTab, jackets: jacketsTab, felts: feltsTab };
+const BUILD = { athletes: () => binder(), traits: traitsTab, list: listTab, chips: chipsTab, tricks: tricksTab, dice: diceTab, cards: cardsTab, drinks: drinksTab, wallets: walletsTab, jackets: jacketsTab, felts: feltsTab };
 
 // o.title: opened from the title screen, so no run is in progress and only unlocked gear is marked
 export function openLibrary(start, o = {}) {

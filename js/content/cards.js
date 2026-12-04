@@ -37,6 +37,7 @@ export const CARD_EDGE_AT = ['none', 'corners', 'top', 'bottom', 'edge'];
 
 const look = (bg, sym, o = {}) => ({ bg, pattern: 'plain', border: 'plain', borderColor: '#ffffff', symbol: sym, symColor: '#ffffff', edge: 'star4', edgeAt: 'none', edgeColor: '#ffffff', ink: '#ffffff', font: 'display', ...o });
 // a coupon: printed like a clipping, cream with a dashed edge to cut along, its shop's colour in the symbol
+const GIFT_LOOK = (c) => look(['#ffe9f4', '#f0b8d6'], '🎁', { pattern: 'rays', border: 'double', borderColor: c, symColor: c, ink: '#3a1028' });
 const COUPON_LOOK = (c) => look(['#fff4d6', '#e8cf8f'], '¢', { pattern: 'dots', border: 'dashed', borderColor: c, symColor: c, ink: '#3a2410' });
 export const CARDS = {
   // coupons: each is exchanged for one thing at one shop
@@ -45,6 +46,12 @@ export const CARDS = {
   coupon_diesmith: { kind: 'coupon', shop: 'diesmith', item: 'd6', name: 'Coupon: d6 Cast', starter: true, look: COUPON_LOOK('#16607a') },
   coupon_dice: { kind: 'coupon', shop: 'dice', item: 'd6', name: 'Coupon: Dice Shop d6', corner: 0.05, look: COUPON_LOOK('#3d7a1c') },
   coupon_exchange: { kind: 'coupon', shop: 'exchange', item: 'burn', name: 'Coupon: Red Chip', corner: 0.05, look: COUPON_LOOK('#8a6a1c') },
+  // gift cards: each traded at its shop for that shop's own special gift, the cost covered (it is not on the shelf)
+  gift_trader: { kind: 'gift', shop: 'trader', give: { k: 'trick', foil: 1, gem: true }, name: 'Gift Card: Gem Mint Foil', text: 'Trade it at the Trick Trader for a Gem Mint Foil trick of the floor\'s quality.', corner: 0.03, look: GIFT_LOOK('#1c4f8a') },
+  gift_dice: { kind: 'gift', shop: 'dice', give: { k: 'die', type: 'd8', mat: 'glimmering' }, name: 'Gift Card: Glimmering d8', text: 'Trade it at the Dice Shop for a Glimmering d8.', corner: 0.03, look: GIFT_LOOK('#3d7a1c') },
+  gift_diesmith: { kind: 'gift', shop: 'diesmith', give: { k: 'die', type: 'd12', mat: 'metal' }, name: 'Gift Card: Metal d12', text: 'Trade it at the Diesmith for a d12 cast in metal.', corner: 0.03, look: GIFT_LOOK('#16607a') },
+  gift_lounge: { kind: 'gift', shop: 'lounge', give: { k: 'drink', id: 'diamond' }, name: 'Gift Card: Diamond Drop', text: 'Trade it at the Lounge for a Diamond Drop, the top shelf.', corner: 0.02, look: GIFT_LOOK('#6a2d8a') },
+  gift_exchange: { kind: 'gift', shop: 'exchange', give: { k: 'chips', id: 'boom', n: 3 }, name: 'Gift Card: Black Chips', text: 'Trade it at the Chip Exchange for three Black chips.', corner: 0.03, look: GIFT_LOOK('#8a6a1c') },
   // memberships: each carries its shop's discount
   membership: { kind: 'membership', shop: 'trader', early: 1, pct: 10, earn: { buys: 5 }, name: 'Membership Card', look: look(['#b08cff', '#4a2d8a'], 'M', { border: 'double', borderColor: '#ffd76a', font: 'script' }) },
   membership_diesmith: { kind: 'membership', shop: 'diesmith', early: 1, pct: 10, earn: { buys: 5 }, name: 'Diesmith Membership', look: look(['#b08cff', '#16607a'], 'M', { border: 'double', borderColor: '#ffd76a', font: 'script' }) },

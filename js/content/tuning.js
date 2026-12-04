@@ -28,7 +28,7 @@ export const TUNING = {
     cols: 2, // columns of stacks on each Roller's side
     balance: 3, // the Pit's own Balance: how deep it is sunk below the felt; a stack in it holds this plus its Roller's Balance (a table can set its own: FLOORS[floor].pit)
     bottomless: true, // off: the Pit has no limit and nothing is ever lost for good
-    big: 'spot', // a Big chip (or a big made chip) falling in: 'spot' takes one spot as it is; 'break' breaks into its worth in basic chips as it falls
+    big: 'spot', // a Big chip (or a big made chip) falling in: 'spot' takes one spot as it is; 'footprint' takes a 2×2 block of spots (one spot when no block has room); 'break' breaks into its worth in basic chips as it falls
   },
   // losing
   penalty: {
@@ -78,6 +78,11 @@ export const TUNING = {
   // TIP too. Each group is capped at capTop for the primary and capOther for the other two: +2 / +1 / +1.
   occupancy: { t1: 1, t2: 1, both: 1, capTop: 2, capOther: 1 },
   // the Sports Book
+  // athlete cards (docs/ATHLETE-CARDS.md): Athlete Packs at the Sports Book, for collecting
+  athletes: {
+    packPrice: [15, 30, 60, 120], // an Athlete Pack's price on each floor
+    perPack: 5, // cards in a pack
+  },
   book: {
     vigLo: 0.04, // the House's margin on a game between two it knows well (long records, a steady season): every bet priced as if its chance were this much more (docs/BOOK.md, BK-3)
     vigHi: 0.1, // … on one it barely knows (new sides, thin records)
@@ -103,6 +108,7 @@ export const TUNING = {
   bookTvs: { packing: [1, 2, 3, 4], fastcar: [1, 2, 3, 4], globall: [1, 2, 3, 4], kickball: [1, 2, 3, 4], gridiron: [1, 2, 3, 4], dribblehoops: [1, 2, 3, 4], beast: [1, 2, 3, 4] },
   // Prize Packing on the Sports Book's TV (docs/SPORTS-TV.md; the rules are in sport/packing.js)
   packing: {
+    bouts: 5, // bouts on the Book's fight card, a weight class each, the heaviest first (the main event; PP-14)
     rounds: 3, // rounds in a match
     shoots: 20, // shoots in a round
     roundClock: 120, // the clock at the start of a round, in seconds (each shoot takes roundClock ÷ shoots)

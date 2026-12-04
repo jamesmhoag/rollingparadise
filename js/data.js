@@ -45,6 +45,10 @@ export function classRule(cls) {
 }
 export const heroName = (cls, roller) => { const R0 = ROLLERS[roller] || ROLLERS[rollerOf(cls)]; const K = CLASSES[cls] || CLASSES[R0?.cls]; return R0 ? `${R0.name} the ${K?.name || ''}`.trim() : K?.name || ''; };
 export const BASE_DIMS = { cols: 5, stackMax: 3, meterRows: 2, barRows: 3 };
+export const BASE_DIMS_DEFAULT = Object.freeze({ ...BASE_DIMS });
+// If the base board is ever changed, scale each opponent's worth by its Bar capacity on the new board over its
+// capacity on the default board, so it fills the same share of its position. Off: worth stays set by the floor.
+export const BOARD_RULES = { scaleOppWorth: false };
 
 // `per`: what each point does, for hover text that says what a +1 or −1 actually changes
 export const STATS = {
@@ -731,8 +735,9 @@ export const TILT_PRESSURE = { lost: 1, overkill: 0.5, fill: 0.2, value: 0.3 };
 // Chips that can be laid on a space by id (the chip painter's rack, a tilt's chips): the table's own kinds, the hazards,
 // every made chip and every effect chip. layWhat(id): how the engine is asked for one (bout.js sandboxChip).
 export const LAY_TABLE = ['block', 'counter', 'opp'], LAY_HAZARDS = ['burn', 'acid', 'shock', 'corrupt', 'poison', 'boom', 'frost', 'lava', 'puddle'];
-export const layWhat = (id) => (MADE_CHIPS[id] ? { made: id } : SHOP_CHIPS[id] ? { shop: id } : { kind: id, value: 1 });
-export const layName = (id) => MADE_CHIPS[id]?.name || SHOP_CHIPS[id]?.name || CHIPS[id]?.name || id;
+// ('hazard:burn' names the hazard itself where a shop chip has the same id: the Red chip is 'burn', the Burning chip 'hazard:burn')
+export const layWhat = (id) => (String(id).startsWith('hazard:') ? { kind: id.slice(7), value: 1 } : MADE_CHIPS[id] ? { made: id } : SHOP_CHIPS[id] ? { shop: id } : { kind: id, value: 1 });
+export const layName = (id) => (String(id).startsWith('hazard:') ? CHIPS[id.slice(7)]?.name || id : MADE_CHIPS[id]?.name || SHOP_CHIPS[id]?.name || CHIPS[id]?.name || id);
 export const layIds = () => [...LAY_TABLE, ...LAY_HAZARDS, ...Object.keys(MADE_CHIPS), ...Object.keys(SHOP_CHIPS)];
 export const TILT_WHERE = ['random', 'front', 'back', 'bet', 'stake'];
 export const tiltFrom = (key) => Math.max(1, Math.round(TILTS[key].from ?? 2));
@@ -756,18 +761,20 @@ export const BOSSES = [null, [], [], [], []];
 export const ASCENT_NAMES = ['Shop Keeper', 'Veteran Hustler', 'Golden Parachute', 'Diamond Hands', 'The House'];
 // Table felts (a: centre, b: edge, rim: the rail). `weather`: the orbital weather the table brings (see ORBITALS);
 // `cold`: wet chips and Puddles on it freeze. `pool: false` felts are not dealt to random tables.
+// A felt is a table's theme too (`theme`): the chips the House lays on that table when it plays a tilt, by the tilt's kind
+// (challenge: against you; cheat: for you), on top of the tilt's own play. Set per felt in Build (Floors → Felts).
 export const FELTS = {
   felt: { name: 'Felt', a: '#1f8a63', b: '#0a3326', rim: '#c9f7df', line: 'Classic green baize.' },
-  satin: { name: 'Satin', a: '#a3366f', b: '#3d0c28', rim: '#ffc2e4', line: 'Slick and shiny. Chips slide a little.' },
-  buffet: { name: 'Buffet', a: '#b8742a', b: '#4a2808', rim: '#ffe0a8', line: 'Somebody spilled the gravy.' },
-  earthen: { name: 'Earthen', a: '#7a5a35', b: '#2c1d0d', rim: '#e6cba4', line: 'Packed clay and old roots.', weather: ['cloud'] },
-  frosty: { name: 'Frosty', a: '#7fbfe0', b: '#1d4a66', rim: '#f0fbff', line: 'Cold to the touch. Breath fogs over it.', weather: ['cloud'], cold: true },
-  urban: { name: 'Urban', a: '#5b5f6b', b: '#1b1c22', rim: '#cfd3dd', line: 'Asphalt grey with a painted line.' },
-  oceanic: { name: 'Oceanic', a: '#1f7fa8', b: '#06263d', rim: '#9fe8ff', line: 'Deep blue, with a tide to it.', weather: ['cloud'] },
-  molten: { name: 'Molten', a: '#d9531f', b: '#3d0a02', rim: '#ffd36a', line: 'Still warm from the forge.', weather: ['sun'] },
+  satin: { name: 'Satin', a: '#a3366f', b: '#3d0c28', rim: '#ffc2e4', line: 'Slick and shiny. Chips slide a little.', theme: { cheat: ['block'] } },
+  buffet: { name: 'Buffet', a: '#b8742a', b: '#4a2808', rim: '#ffe0a8', line: 'Somebody spilled the gravy.', theme: { cheat: ['bun'] } },
+  earthen: { name: 'Earthen', a: '#7a5a35', b: '#2c1d0d', rim: '#e6cba4', line: 'Packed clay and old roots.', weather: ['cloud'], theme: { challenge: ['hazard:acid'] } },
+  frosty: { name: 'Frosty', a: '#7fbfe0', b: '#1d4a66', rim: '#f0fbff', line: 'Cold to the touch. Breath fogs over it.', weather: ['cloud'], cold: true, theme: { challenge: ['hazard:frost'] } },
+  urban: { name: 'Urban', a: '#5b5f6b', b: '#1b1c22', rim: '#cfd3dd', line: 'Asphalt grey with a painted line.', theme: { challenge: ['hazard:corrupt'] } },
+  oceanic: { name: 'Oceanic', a: '#1f7fa8', b: '#06263d', rim: '#9fe8ff', line: 'Deep blue, with a tide to it.', weather: ['cloud'], theme: { challenge: ['hazard:puddle'] } },
+  molten: { name: 'Molten', a: '#d9531f', b: '#3d0a02', rim: '#ffd36a', line: 'Still warm from the forge.', weather: ['sun'], theme: { challenge: ['hazard:burn'] } },
   lunar: { name: 'Lunar', a: '#8d8aa3', b: '#25233a', rim: '#ecebff', line: 'Pale and cratered.', weather: ['moon'] },
-  polar: { name: 'Polar', a: '#d8e6f0', b: '#5d7488', rim: '#ffffff', line: 'Snow white and blinding.', weather: ['blizzard'], cold: true },
-  galactic: { name: 'Galactic', a: '#5a2fa8', b: '#0d0526', rim: '#d9c2ff', line: 'Stars in the weave.', weather: ['moon'] },
+  polar: { name: 'Polar', a: '#d8e6f0', b: '#5d7488', rim: '#ffffff', line: 'Snow white and blinding.', weather: ['blizzard'], cold: true, theme: { challenge: ['hazard:frost'] } },
+  galactic: { name: 'Galactic', a: '#5a2fa8', b: '#0d0526', rim: '#d9c2ff', line: 'Stars in the weave.', weather: ['moon'], theme: { challenge: ['hazard:shock'] } },
   royal: { name: 'Royal', a: '#7a2d7a', b: '#22082b', rim: '#ffd76a', line: 'The High Roller\'s own cloth.', pool: false },
   house: { name: 'House', a: '#2b2f6b', b: '#0b0b26', rim: '#7df3ff', line: 'The doorman and the barfly play on this.', pool: false },
   paradise: { name: 'Paradise', a: '#d4a52a', b: '#3a2604', rim: '#fff3bf', line: 'Gold thread. For the Ascent.', pool: false },
@@ -941,13 +948,18 @@ export function orderTable(tb, ids = []) {
   const T = TABLES[tb]; if (!isObj(T) || Array.isArray(T)) return; const keys = Object.keys(T), want = [...ids.filter((k) => k in T), ...keys.filter((k) => !ids.includes(k))];
   if (want.join() === keys.join()) return; const copy = {}; for (const k of want) copy[k] = T[k]; for (const k of keys) delete T[k]; Object.assign(T, copy);
 }
+// (whether the content has been changed since the page loaded, in Build mode: the Book's games are then played on the
+// page only, where the change is, not on another core, TV-18)
+let booted = false, edited = false;
+export const liveEdits = () => edited;
 export function setPath(path, value) {
+  if (booted) edited = true;
   if (isDeletion(path, value)) { const [tb, id] = splitPath(path), was = TABLES[tb]?.[id]; if (TABLES[tb]) delete TABLES[tb][id]; return was; }
   const ks = splitPath(path), last = ks.pop(); let o = TABLES;
   for (const k of ks) { if (!isObj(o[k])) o[k] = {}; o = o[k]; }
   const was = o[last]; o[last] = value; return was;
 }
-export function deletePath(path) { const ks = splitPath(path), last = ks.pop(); let o = TABLES; for (const k of ks) { o = o?.[k]; } if (isObj(o)) delete o[last]; }
+export function deletePath(path) { if (booted) edited = true; const ks = splitPath(path), last = ks.pop(); let o = TABLES; for (const k of ks) { o = o?.[k]; } if (isObj(o)) delete o[last]; }
 // lists worked out from the tables when the game loads, rebuilt after changes
 export function refreshDerived() {
   for (const [tb, ids] of Object.entries(ORDER)) if (Array.isArray(ids)) orderTable(tb, ids); // Build mode's own order
@@ -977,3 +989,4 @@ export function applyContent(changes = {}) {
 }
 // RP_CONTENT=stock (tests of the rules): the content as written in the tables, without the Build-mode changes
 applyContent(globalThis.process?.env?.RP_CONTENT === 'stock' ? {} : OVERRIDES);
+booted = true;

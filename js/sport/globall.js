@@ -21,6 +21,7 @@ import { CALIBRATION } from '../content/calibration.js';
 import { CLUBS } from '../content/clubs.js';
 import * as BALL from './ball.js';
 import { chooser } from '../variety.js';
+import { once, simKey } from '../played.js';
 // VG, VA-1 the ways a scorer celebrates (ui/channels/globall.js draws each): never one player's same way twice running
 export const CELEBRATIONS = ['slide', 'naruto', 'flag', 'fists', 'shush', 'knee'];
 
@@ -651,7 +652,8 @@ export function globHit(m, pick, market = 'win') {
 // ticket agree.
 // the strengths a side priced at p is played at (BK-1): calibrated, so it wins about p of the time
 export const strengthsFor = calibrated(CALIBRATION.globall);
-export const script = (seed, field) => { const f = formationsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, f), strengthsFor); };
+// (keep: played once a run and kept for the screen, played.js)
+export const script = (seed, field, keep = false) => { const f = formationsOf(field); return scriptBet(seed, field, (sd, st) => (keep ? once(simKey('globall', sd, st, f), () => simulate(sd, st, f)) : simulate(sd, st, f)), strengthsFor); };
 // each club's chance of landing each bet at strengths s, by sampling matches between them → [{ win, reg, by2 }, …]
 export const globChances = (s, seed = 1, N = 240) => sampleChances(simulate, globHit, GL_MARKETS, s, seed, N, 0x9e3779b1);
 
@@ -778,6 +780,9 @@ export function broadcast(m) {
     b.score = score.slice(); b.pens = pens.map((p) => p.slice()); b.off = off; b.on = on; beats.push(b); t += dur; call = b.call; return b; // (on: who is in each place, GL-1)
   };
   const { cast, adBreak } = crew(rng, add);
+  // after a goal: back live on the stadium camera, both sides walking back to their halves for the kickoff, the ball on
+  // the centre spot (where the next picture, a whistle or the kickoff, finds it)
+  const walkBack = (e, secs) => { const c = absOf(1 - e.team, e.ph, 50, 0.5); last = [c[0], c[1], c[0], c[1], 0]; play(e, 'walkback', secs, { ball: last.slice(), hype: 0.6, cheer: e.team, back: e.team }); };
   const cel = chooser(m.seed ^ 0x51ed), celOf = (team, who) => CELEBRATIONS[cel.pick(`${team}:${who}`, 'celebrate', CELEBRATIONS.length)];
   // a play on the pitch: dur on screen from its match seconds; the clock runs through it
   const play = (e, kind, secs, o = {}) => { const c0 = clock; clock += secs; return add(kind, secs / T.rate, { e, clock: [c0, clock], ...o }); };
@@ -842,7 +847,7 @@ export function broadcast(m) {
       play(e, 'spot', PEN_KICK * 0.73, { scene: 'pens', team: e.team, who: e.who, hype: 0.9, call: { key: 'tv.gl.call.penUp', team: e.team, who: e.who } });
       if (e.res === 'goal') score = e.score.slice();
       play(e, 'spotRes', PEN_KICK * 0.27, { scene: 'pens', team: e.team, who: e.who, hype: 1, cheer: e.res === 'goal' ? e.team : 1 - e.team, call: { key: SPOT_CALL[e.res], team: e.res === 'saved' ? 1 - e.team : e.team, who: e.res === 'saved' ? 0 : e.who } });
-      if (e.res === 'goal') { const cd = Math.max(2.6 * R, e.rest - DESK_SECS * R); play(e, 'celebrate', cd, { scene: 'close', close: celOf(e.team, e.who), team: e.team, who: e.who, hype: 1, cheer: e.team }); play(e, 'react', e.rest - cd, { scene: 'desk' }); }
+      if (e.res === 'goal') { const cd = Math.max(2.6 * R, e.rest - DESK_SECS * R); play(e, 'celebrate', cd, { scene: 'close', close: celOf(e.team, e.who), team: e.team, who: e.who, hype: 1, cheer: e.team }); walkBack(e, e.rest - cd); }
       else play(e, 'gutted', e.rest, { scene: 'close', close: rng.pick(['head', 'squat']), team: e.team, who: e.who, hype: 0.6, cheer: 1 - e.team });
       last = [at[0], at[1], at[0], at[1], 0]; continue;
     }
@@ -885,9 +890,13 @@ export function broadcast(m) {
         cut('strike', sd, { scene: 'close', close: 'strike', how: strikeOf(e, d, fed), fed, up, team: e.team, who: e.who, replay: true });
         cut('netcam', nd, { scene: 'net', side, replay: true, bonk: !!e.post }); // (in off the post or the bar: seen hitting it)
         cut('gutted', Math.min(rest - used - DESK_SECS * 0.5 * R, 1.6 * R), { scene: 'close', close: 'gutted', team: 1 - e.team, who: 0, hype: 0.8 });
-        cut('react', rest - used, { scene: 'desk' });
+        // (then back live, on the stadium camera, as both sides walk back to their halves for the kickoff and the scorers
+        // jog back slapping hands: in football the studio desk comes on only at half time and full time, A-3 / G3)
+        walkBack(e, rest - used);
       } else if (e.res === 'miss') { // again from behind the net (off the post or the bar, or past it), then the shooter
-        const nd = Math.min(rest * 0.5, 1.4 * T.rate);
+        // (held only until the ball has gone past the goal and the goalkeeper has come down: the shot's own moment, as the
+        // channel's netView times it, and half a second after, no empty goal held on)
+        const near = clamp(1 - (100 - s0.x) / 30, 0, 1), nd = Math.min(rest * 0.5, 1.4 * T.rate, 0.35 + (1 - near) * 0.45 + 0.55);
         const _ = rng.chance(0.5); // (kept so the broadcast's later picks are as they were)
         play(e, 'netcam', nd, { scene: 'net', side, replay: true, bonk: !!e.post, hype: 0.7, cheer: 1 - e.team }); // (off the woodwork only if it was)
         play(e, 'gutted', rest - nd, { scene: 'close', close: rng.pick(['head', 'squat']), team: e.team, who: e.who, hype: 0.6 });

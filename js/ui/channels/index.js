@@ -10,31 +10,34 @@ import { gridironChannel, gridironStudio } from './gridiron.js';
 import { broadcast } from '../../sport/packing.js';
 import { raceShow, qualiShow } from '../../sport/fastcar-broadcast.js';
 import { CIRCUIT } from '../../sport/track.js';
-import { broadcast as glBroadcast, simulate as glSimulate } from '../../sport/globall.js';
-import { broadcast as kbBroadcast, simulate as kbSimulate } from '../../sport/kickball.js';
-import { broadcast as dhBroadcast, simulate as dhSimulate } from '../../sport/dribblehoops.js';
-import { broadcast as giBroadcast, simulate as giSimulate } from '../../sport/gridiron.js';
+import { broadcast as glBroadcast } from '../../sport/globall.js';
+import { broadcast as kbBroadcast } from '../../sport/kickball.js';
+import { broadcast as dhBroadcast } from '../../sport/dribblehoops.js';
+import { broadcast as giBroadcast } from '../../sport/gridiron.js';
 import { cardChannel, paddockChannel } from './beastrace.js';
 import { cardShow, paddockShow } from '../../sport/beastrace-broadcast.js';
-import { fastcarQuali, beastWho, beastFeature, tvGame, homeAway, keyPlayers, season } from '../../run.js';
+import { previewOf } from '../../sport/preview.js';
+import { superLines } from './boxcards.js';
+import { fastcarQuali, beastWho, beastFeature, tvGame, homeAway, keyPlayers, season, boutField, packingFeature, packingBouts } from '../../run.js';
 import { hoopsCards } from '../../sport/stats.js';
 import { CLUBS } from '../../content/clubs.js';
 import { setLeaving, setHouse, setLight } from '../fieldcam.js';
 import { TEAMS } from '../../content/teams.js';
 import { HOOPS } from '../../content/hoopteams.js';
 import { GRID } from '../../content/gridteams.js';
-import { postShow, withHighlights, leagueRec, pregameShow, withCutaways, namesOf } from './highlights.js';
+import { postShow, withHighlights, leagueRec, pregameShow, withCutaways, namesOf, playsOf } from './highlights.js';
 import { t } from '../../text.js';
 import { costly, lazy, LIVE } from './soon.js';
 import { K, S, M, E } from '../pix.js';
 import { setPromoFootage } from './ads.js';
 
 // BR-3 a sport's trailer among the commercials is cut from its league round-up's clips (each studio made once, when
-// a trailer first wants it)
+// a trailer first wants it, a slice at a time: ui/channels/soon.js; till it is in, the trailer runs dark)
 const TRAILER_SHOWS = { globall: globallStudio, kickball: kickballStudio, dribblehoops: dribblehoopsStudio, gridiron: gridironStudio }, trailerClips = {};
+const footageOf = (sport) => (trailerClips[sport] ||= lazy(`trailer:${sport}`, () => TRAILER_SHOWS[sport](4242).segs.filter((g) => g.kind === 'hl' && g.dur > 1.2)))();
 setPromoFootage((sport, scr, u, n) => {
-  const make = TRAILER_SHOWS[sport]; if (!make) return false;
-  const clips = (trailerClips[sport] ||= make(4242).segs.filter((g) => g.kind === 'hl' && g.dur > 1.2)); if (!clips.length) return false;
+  if (!TRAILER_SHOWS[sport]) return false;
+  const clips = footageOf(sport); if (!clips?.length) return false;
   // (the play itself, clean: no bars, bugs or replay marks over it)
   const c = clips[((n % clips.length) + clips.length) % clips.length], was = scr.clean; scr.clean = true; try { c.ch.draw(scr, c.from + Math.min(u, c.dur - 0.05)); } finally { scr.clean = was; } return true;
 });
@@ -42,6 +45,7 @@ setPromoFootage((sport, scr, u, n) => {
 // A studio show is built once for its event and kept while that event is the sport's (one a sport): coming back to
 // the Book, or the wall being laid out again, tunes the set to the show it had rather than playing a dozen matches over.
 const STUDIOS = new Map();
+export const forgetStudios = () => STUDIOS.clear(); // (developer mode: the Book's games played again, ui/bookui.js)
 // (a studio show comes back from each commercial break on the legacy montage, docs/HIGHLIGHTS.md HL-7)
 // (each sport's show before the bet has the highlights cycling through it after its commercial breaks: the legacy
 // montage, then the match highlights of a game: today's of this sport on the Book's wall, and two from around the
@@ -68,8 +72,10 @@ export function beforeBet(run, ev, sp) {
 export function recOf(ev) {
   if (!ev.match || !tvGame(ev.sport)) return null;
   // (a card of races: the game's own is the last race bet on, the one the broadcast ends with)
-  const m = ev.sport === 'beast' && ev.match.races ? ev.match.races[beastFeature(ev)] : ev.match, key = `${ev.sport}:${m.seed ?? m.simSeed}:${ev.key}`;
-  const who = ev.sport === 'packing' ? { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: m.records, streaks: m.streaks }
+  // (Prize Packing's card: the game's own is the last bout bet on, as a race card's: PP-14)
+  const fk = ev.sport === 'packing' && ev.match.bouts ? packingFeature(ev) : null, pf = fk != null ? boutField(ev, fk) : ev.field;
+  const m = ev.sport === 'beast' && ev.match.races ? ev.match.races[beastFeature(ev)] : fk != null ? ev.match.bouts[fk] : ev.match, key = `${ev.sport}:${m.seed ?? m.simSeed}:${ev.key}`;
+  const who = ev.sport === 'packing' ? { names: pf.map((x) => x.name), animals: pf.map((x) => x.animal), records: m.records, streaks: m.streaks }
     : ev.sport === 'fastcar' ? ev.field.map((x) => x.driver)
     : ev.sport === 'globall' ? { clubs: ev.field.map((x) => x.club), records: m.records, forms: m.forms }
     : ev.sport === 'beast' ? beastWho(ev) : { teams: m.teams, records: m.records, forms: m.forms };
@@ -104,6 +110,7 @@ export function liveGame(ev, sp, run = null) {
 // What the desk says before a game between two, read off the league as it stood when the ticket went on: the records,
 // home and road, form and streaks, and who the House favours. (A race's field is set up by its own show.)
 function pregameOf(ev) {
+  if (ev.sport === 'packing' && ev.card && ev.match?.bouts) { const k = packingBouts(ev)[0] ?? 0; ev = { ...ev, field: boutField(ev, k), match: ev.match.bouts[k], card: null }; } // (PP-14: the tale of the tape of the first bout bet on)
   if (!['globall', 'kickball', 'dribblehoops', 'gridiron', 'packing'].includes(ev.sport) || ev.field.length !== 2) return null;
   const names = ev.field.map((x) => x.name), rec = ev.match?.records || [], forms = ev.match?.forms || [], streaks = ev.match?.streaks || [];
   const H = ev.field.findIndex((x) => x.home), ha = H >= 0 ? names.map((n) => homeAway(ev.sport, n)) : null;
@@ -130,28 +137,38 @@ function pregameOf(ev) {
   // playmaker or striker by position)
   const STAR = ['ST', 'FW', 'CF', 'QB', 'PG', 'SF', 'R', 'K'], stars = [0, 1].map((i) => { const tm = team(i); if (!tm) return null; const k = keys.find((x) => x.side === i && x.animal); if (k) return k;
     const sq = tm.squad || [], pl = STAR.map((pos) => sq.find((x) => x.pos === pos)).find(Boolean) || sq.at(-1); return pl ? { side: i, name: pl.name, num: pl.num, animal: pl.animal, kit: tm.kit } : null; });
-  return pregameShow({ sport: ev.sport, names, lines, rows, keys, stars, recent, seed: ev.key * 7919 + 1 });
+  // (PG-8 the league's numbers: each side's a game with its rank, its superlatives for the desk, the key matchups)
+  const ix = ev.field.map((x) => x.club ?? x.team), preview = ix.every((x) => x != null) ? previewOf(ev.sport, ix, season()) : null;
+  if (preview) lines.splice(Math.min(lines.length, 3), 0, ...superLines(preview, names));
+  const who = ev.sport === 'globall' ? { clubs: ix } : { teams: ix };
+  return pregameShow({ sport: ev.sport, names, lines, rows, keys, stars, recent, preview, who, seed: ev.key * 7919 + 1 });
 }
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);
+  // (PP-14: the card's bouts bet on, one after another, each its whole broadcast; the last of them is the game's own show)
+  if (ev.sport === 'packing' && ev.match.bouts) { const parts = ev.match.watch.map((k) => { const M = ev.match.bouts[k], f = boutField(ev, k), bc = broadcast(M); return { bc, ch: packingChannel(bc, { names: f.map((x) => x.name), animals: f.map((x) => x.animal), records: M.records, streaks: M.streaks }) }; });
+    return { ...boutsChannel(parts.map((p) => p.ch)), show: parts.at(-1).bc }; }
   if (ev.sport === 'packing') return withShow(broadcast(ev.match), (bc) => packingChannel(bc, { names: ev.field.map((x) => x.name), animals: ev.field.map((x) => x.animal), records: ev.match.records, streaks: ev.match.streaks }));
   if (ev.sport === 'fastcar') return withShow(costly(`race:${ev.key}:${ev.match.simSeed}:${ev.match.track}`, () => raceShow(ev.match)), (sh) => fastcarChannel(sh, ev.field.map((x) => x.driver), { cards: ev.cards, season: ev.season ?? 1 }));
   // (Globall's match is kept without its plays: its seed plays them again)
-  if (ev.sport === 'globall') return withShow(glBroadcast({ ...ev.match, ev: played(ev, () => glSimulate(ev.match.seed, ev.match.s, ev.match.formations)).ev }), (bc) => globallChannel(bc, { clubs: ev.field.map((x) => x.club), records: ev.match.records, forms: ev.match.forms, seasons: ev.match.seasons }));
+  if (ev.sport === 'globall') return withShow(glBroadcast({ ...ev.match, ev: playsOf('globall', ev.match).ev }), (bc) => globallChannel(bc, { clubs: ev.field.map((x) => x.club), records: ev.match.records, forms: ev.match.forms, seasons: ev.match.seasons }));
   // (a team game is kept without its plays, as Globall's: its seed plays them again)
-  const again = (simulate) => ({ ...ev.match, ev: played(ev, () => simulate(ev.match.seed, ev.match.s, ev.match.teams)).ev }), sides = () => ({ teams: ev.match.teams, records: ev.match.records, forms: ev.match.forms });
+  const again = (sport) => ({ ...ev.match, ev: playsOf(sport, ev.match).ev }), sides = () => ({ teams: ev.match.teams, records: ev.match.records, forms: ev.match.forms });
   // (DB-37: each starter's card for the introductions, from their season and how they have done against tonight's side)
   const hoopCards = () => hoopsCards(ev.match.teams, season(), ev.field.map((x) => x.name));
-  if (ev.sport === 'kickball') return withShow(kbBroadcast(again(kbSimulate)), (bc) => kickballChannel(bc, sides()));
-  if (ev.sport === 'dribblehoops') return withShow(dhBroadcast(again(dhSimulate)), (bc) => dribblehoopsChannel(bc, { ...sides(), cards: hoopCards() }));
-  if (ev.sport === 'gridiron') { const full = played(ev, () => giSimulate(ev.match.seed, ev.match.s, ev.match.teams)); return withShow(giBroadcast({ ...ev.match, ev: full.ev, stats: full.stats }), (bc) => gridironChannel(bc, sides())); }
+  if (ev.sport === 'kickball') return withShow(kbBroadcast(again('kickball')), (bc) => kickballChannel(bc, sides()));
+  if (ev.sport === 'dribblehoops') return withShow(dhBroadcast(again('dribblehoops')), (bc) => dribblehoopsChannel(bc, { ...sides(), cards: hoopCards() }));
+  if (ev.sport === 'gridiron') { const full = playsOf('gridiron', ev.match); return withShow(giBroadcast({ ...ev.match, ev: full.ev, stats: full.stats }), (bc) => gridironChannel(bc, sides())); }
   // (the races bet on, one after another, each with all of its own broadcast; the last of them is the game's own show,
   // for the post-game show's replays)
   if (ev.sport === 'beast') { const sh = cardShow(ev.match.watch.map((race) => ({ m: ev.match.races[race], race, of: ev.card.races.length })), ev.match.simSeed); return { ...cardChannel(sh, ev.card.races.map((_, k) => beastWho(ev, k))), show: sh.parts.at(-1).show }; }
   return testCard(sp.name);
 }
-// a game on the wall played out again from its seed for its broadcast (kept: ui/channels/soon.js)
-const played = (ev, play) => costly(`live:${ev.sport}:${ev.key}:${ev.match.seed}`, play);
+// channels one after another (PP-14: a fight card's bouts), each to its end
+function boutsChannel(chans) {
+  const at = []; let T = 0; for (const c of chans) { at.push(T); T += c.total; }
+  return { total: T, draw(scr, sec) { let n = chans.length - 1; while (n > 0 && sec < at[n]) n--; chans[n].draw(scr, sec - at[n]); } };
+}
 // What a set shows while its channel is being made (ui/channels/soon.js): the snow of a tube between stations
 export const snow = { total: Infinity, draw(scr, sec) { let x = (Math.floor(sec * 24) * 2654435761) >>> 0; const px = scr.px, T = [K, K, S, M, E];
   for (let i = 0; i < px.length; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; px[i] = T[(x >>> 0) % 5]; } } };

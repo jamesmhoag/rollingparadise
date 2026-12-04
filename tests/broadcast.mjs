@@ -77,5 +77,41 @@ function cutsAway(label, bc, ch, bankOf) {
   try { for (let t = b.t; t < b.t + b.dur; t += 1 / 24) ch.draw(s, t); } catch (e) { threw = e.message; }
   ok(Object.keys(GP).length >= 12 && !bad.length && !threw, `GA-1 GA-2 Grid Iron's own poses (${bad.map((x) => x[0]).join(', ') || 'all sound'})${threw ? `, a play threw: ${threw}` : ''}`); }
 
+// A-11, A-2 every shot has its intent, and shows it: each frame's shot (the first the channel notes) is in the intents
+// table (js/ui/intents.js), and a shot framed on the ball, a player or the fans has one of them in the picture from
+// its first moments to its last: no stretch of more than half a second without (the review: tools/shot-review.mjs)
+{ const { review } = await import('../tools/shot-review.mjs');
+  for (const sp of ['globall', 'dribblehoops', 'kickball', 'gridiron']) {
+    const r = await review(sp, 3, 0.5), long = r.runs.filter((x) => x.t1 - x.t0 + r.step > 0.5);
+    ok(r.missing === 0 && r.unknown.size === 0, `A-11 ${sp}: every frame's shot noted and every shot with its intent (${r.missing} unnoted; ${[...r.unknown].join(', ') || 'none unknown'})`);
+    ok(long.length === 0, `A-2 ${sp}: every shot has what it is framed on in the picture (${long.slice(0, 4).map((x) => `${x.name} ${x.t0.toFixed(1)}–${(x.t1 + r.step).toFixed(1)}`).join(', ') || 'no misses'})`);
+  } }
+
+// A-8 Grid Iron's result on every play: up as the play ends and over the pile after it
+{ const bc = GI.broadcast(GI.simulate(7)), ch = gridironChannel(bc, { teams: [0, 1] }), scr = screen(TV_W, TV_H), txt = scr.text.bind(scr); let n = 0, shown = 0, early = 0;
+  for (const [i, b] of bc.beats.entries()) { if (b.kind !== 'snap') continue; n++; const nx = bc.beats[i + 1];
+    const capAt = (t) => { let got = false; scr.text = (str, x, y, ...r) => { if (y > 100 && String(str).length > 8) got = true; return txt(str, x, y, ...r); }; ch.draw(scr, t); scr.text = txt; return got; };
+    if (capAt(nx?.kind === 'after' ? nx.t + nx.dur * 0.5 : b.t + b.dur * 0.97)) shown++; if (b.dur > 2.5 && capAt(b.t + 0.5)) early++; }
+  ok(n > 50 && shown === n && early === 0, `A-8 Grid Iron: every play's result on screen as it ends (${shown} of ${n}), never ahead of the play (${early})`); }
+// A-4 no word cut: every string a broadcast draws is whole words (none ends in the start of a word of the game's text
+// or its people's names) and inside the picture
+{ const fs = await import('fs'), FORM = await import('../js/sport/form.js'), vocab = new Set(), add = (x) => { for (const w of String(x ?? '').match(/[A-Za-z][A-Za-z']*/g) || []) vocab.add(w.toUpperCase()); };
+  for (const f of ['../js/text/en.js', ...fs.readdirSync(new URL('../js/content', import.meta.url)).map((x) => `../js/content/${x}`)]) add(fs.readFileSync(new URL(f, import.meta.url), 'utf8'));
+  for (const sp of ['globall', 'kickball', 'dribblehoops', 'gridiron']) for (let i = 0; i < 12; i++) { try { const tm = FORM.teamOf(sp, i); add(tm?.name); add(tm?.code); for (const p of FORM.squadOf(sp, i) || []) add(p.name); } catch { /* (a league with fewer sides) */ } }
+  const known = (w) => vocab.has(w) || vocab.has(w.replace(/'S$/, '')) || vocab.has(w.replace(/S$/, '')), words = [...vocab];
+  const cutIn = (str) => { const s = String(str).trim().toUpperCase(), last = s.split(/[^A-Z']+/).filter(Boolean).at(-1); return !!last && last.length >= 2 && !known(last) && (/[A-Z]\.$/.test(s) || words.some((v) => v.length > last.length && v.startsWith(last))); };
+  for (const [name, bc, ch] of [['Grid Iron', ...((b) => [b, gridironChannel(b, { teams: [0, 1] })])(GI.broadcast(GI.simulate(3)))], ['Globall', ...((b) => [b, globallChannel(b, { clubs: [0, 1] })])(G.broadcast(G.simulate(3)))]]) {
+    const scr = screen(TV_W, TV_H), txt = scr.text.bind(scr), bad = new Set();
+    scr.text = (str, x, y, c, sc = 1) => { const w = txt(str, x, y, c, sc); if (String(str).trim() && cutIn(str)) bad.add(String(str)); return w; };
+    for (let t = 0; t < bc.total; t += 1) { const b = bc.beats.find((q) => t >= q.t && t < q.t + q.dur); if (b?.scene === 'ad') continue; ch.draw(scr, t); }
+    ok(bad.size === 0, `A-4 ${name}: no word cut anywhere on the picture (${[...bad].slice(0, 4).join(' | ') || 'none'})`); } }
+
+// The crowd is fixed to its seats, never to the picture: what a stand shows at a spot in the world is the same
+// wherever on the screen that spot is drawn (a camera's pan moves the crowd with the stand), near or far
+{ const { crowd } = await import('../js/ui/fieldcam.js'); let moved = 0;
+  for (let i = 0; i < 400; i++) { const along = (i * 7.31) % 300, h = (i * 3.17) % 12, far = i % 3 ? (i % 5) + 1.2 : false, lively = () => false;
+    if (crowd(along, h, far, 3, 5, true, lively, 1) !== crowd(along, h, far, 150, 97, true, lively, 1)) moved++; }
+  ok(moved === 0, `the crowd is fixed to the stand, not the picture (${moved} of 400 spots changed with where they were drawn)`); }
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log('ok, broadcast: cameras that hold, stoppages cut away');

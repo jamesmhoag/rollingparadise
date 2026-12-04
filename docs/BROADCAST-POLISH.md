@@ -169,6 +169,31 @@ Everything docs/ANIMATION.md and docs/VARIETY.md did for the other sports, for G
   quarterback's and the linemen's towels tucked in at the waist, trailing as they move, seen on the close cameras
   (GA-5).
 
+## Review pass fixes (the full-pass findings, A- and per sport)
+
+The findings are in the review doc ("Full pass: every shot"). What each is now, and how it is checked.
+
+| # | Requirement | As built | Checked by |
+|---|---|---|---|
+| A-2 | **Every shot shows what it is framed on**, from its first moment to its last: the ball, the player, the goal, the fans. No lead-in or tail on an empty frame. | Targets are noted where they are drawn; `js/ui/targets.js` probes a camera before it is used. DribbleHoops' replays end as the ball drops through (k 0.85), and the rim camera is used only with the ball in it. Globall's miss from behind the net is held only until the ball has gone past. Grid Iron's end-zone replay is on a long lens. Kickball's field and Grid Iron's tunnel and whistle beats have their players in them. | `tests/broadcast.mjs` A-2: in every team sport no shot goes more than half a second without its target. Review with `tools/shot-review.mjs`. |
+| A-3 | **No desk or full card over the live picture**, and no score bug or LIVE over them. | Globall's goals end live, the sides walking back for the kickoff. The desk is at half time and full time in the studio, with the numbers. DribbleHoops' and Grid Iron's half time are in the studio. Kickball's booth comes back from the break every third change of sides and after a dinger. FastCar's desk has its own line, with no running order. | `tests/globall.mjs` GB-3/12; `tests/kickball.mjs` KB-21 |
+| A-4 | **No cut words.** | `js/ui/fitwords.js`: whole words, the abbreviations a graphic uses, a side's nickname. Calls wrap onto two lines in every sport, so FastCar's and Beast Racing's tickers are gone. | `tests/broadcast.mjs` A-4: every string drawn in a Grid Iron and a Globall broadcast is whole words |
+| A-6 | **Cutaways not identical.** | Grid Iron's play caller in three framings, either sideline. The huddle is low from behind, from above, or from its other side, easing round. | review sheet |
+| A-7 | **No clones.** | DribbleHoops' and Grid Iron's winners each celebrate their own way and pace. Kickball's dugout after a dinger is a mix of cheers, yeses and claps, each on its own variant. | review sheet |
+| A-8 | **Captions on every play, not held.** | Grid Iron's result comes up as the play ends and stays four seconds over the pile, on every snap (it was on during the play and gone before the tackle). Prize Packing's call is up five seconds. | `tests/broadcast.mjs` A-8: Grid Iron's result is on screen at the end of every snap, never ahead of it |
+| A-9 | **No camera on nothing.** | Crowd cutaways are the fans close in the front row (DribbleHoops' timeouts, Kickball's stand). Globall's half-time end stand is framed on the fans. Beast Racing's loading stands back from the stalls, out of the bars, cut to and not flown through the gate. | review sheet |
+| A-10 | **One portrait per player, the same everywhere.** | `js/ui/portrait.js`: the player's own body, kit and round head (one of the twelve). It is used by the player of the game, the pregame, the warm-up box, the studio screens and DribbleHoops' introductions. | `tests/bookshow.mjs` |
+| A-11 | **Every shot has an intent**, so its purpose can be judged when reviewing. | `js/ui/intents.js`: each camera's and each graphic's purpose and its targets. Channels note the shot they draw. `node tools/shot-review.mjs <sport> [seed] [step] [out.png]` prints each shot with its intent, its frames on target and its longest miss, and writes a captioned contact sheet. | `tests/broadcast.mjs` A-11: every frame's shot is noted and in the table |
+| A-12 | **The crowd is fixed to its seats, not to the picture.** A pan moves the crowd with the stand, and its size goes with the distance, never at random. | Every sport's stand far off was a speckle hashed from the pixel on the screen, so it stayed put while the stadium panned under it. Now the far crowd is blocks of seats in the world (one seat's tone for each, the block as wide as a pixel spans there, rounded to a power of two so it holds still between steps of zoom). Beast Racing's stands and rail crowd were the same speckle; they are now drawn as every sport's crowd is, on the stand's own plane (`planeFill` in `js/ui/pix3d.js`). | `tests/broadcast.mjs`: what a stand shows at a spot in the world is the same wherever on the screen it is drawn |
+| D3 | **DribbleHoops' bug in a fixed order.** | Visitors on the left, home on the right, all game. | `tests/dribblehoops.mjs` DB-21 |
+
+**Still open from the review:**
+- **The post-game desk's framing** (A-6). A closer shot needs the anchors drawn at any size; today they are drawn in pixels at one scale. This belongs with the rig work (the animation process).
+- **Prize Packing** P1–P5: the entrance, the referee between the camera and the pair, the submission close-up, the round stinger, the winner close.
+- **FastCar** F1 and F4: cars too small in about 60% of shots, and no onboard camera.
+- **Beast Racing** B1, B3 and B4: the post-parade cards over the runner, and the winner's circle crop.
+- **Globall** G1, G2, G4–G7: restarts close up, long stretches with no cut, the tackle close-up, cards and offside.
+
 ## Order of work
 
 1. **Stage C** first: the most seen thing, and it touches every sport.

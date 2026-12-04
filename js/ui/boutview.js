@@ -131,6 +131,8 @@ export function boutScene(root, bout, ctx, onDone) {
   const PD = B.pitDims(bout), pitW = (PIT.right - PIT.left) / (2 * PD.cols + 1), pitK = Math.min(0.78, (pitW - 2) / CHIP);
   const pitColX = (si, col) => PIT.left + (si === 0 ? PD.cols - 1 - col : PD.cols + 1 + col) * pitW;
   const pitSlot = (si, rec, lvl) => { const mid = rec.col == null, x = mid ? PIT.left + PD.cols * pitW : pitColX(si, rec.col), row = mid ? (lvl % PD.rows) : rec.row;
+    if (rec.pitFoot > 1 && !mid) { const x2 = (x + pitColX(si, rec.col + 1)) / 2, k = Math.min(1, pitK * 1.6); // a big chip on its 2×2 block of the Pit: drawn across the four spots
+      return { x: x2 + pitW / 2 - CHIP / 2, y: TOP + (row + 0.5) * CH + CH - 5 - CHIP * (1 + k) / 2 - Math.min(lvl, 12) * 3 * k, z: 30 + (row + 1) * 20 + lvl, s: k }; }
     return { x: x + pitW / 2 - CHIP / 2, y: TOP + row * CH + CH - 5 - CHIP * (1 + pitK) / 2 - Math.min(mid ? 0 : lvl, 12) * 3 * pitK, z: 30 + row * 20 + lvl, s: pitK }; };
   // a trick's bid pile sits just right of its BID ring: the ring (or the card) adds a bid, the pile gives its top chip back
   function bidSpot(el) { const s = el?.querySelector('.bidslot'); return s ? { x: s.offsetLeft + (s.offsetWidth - CHIP) / 2, y: s.offsetTop + (s.offsetHeight - CHIP) / 2 } : { x: 46, y: 80 }; } // the pile stacks in the space
@@ -889,7 +891,7 @@ export function boutScene(root, bout, ctx, onDone) {
   // board highlights for the current mode
   let hover = null;
   function marks() {
-    const cls = ['ok', 'sel', 'soft', 'full-tgt', 'cue']; for (const side of els.cells) for (const rowEls of side) for (const el of rowEls) el.classList.remove(...cls);
+    const cls = ['ok', 'sel', 'soft', 'full-tgt', 'cue', 'reach']; for (const side of els.cells) for (const rowEls of side) for (const el of rowEls) el.classList.remove(...cls);
     const mark = (si, r, c, k) => els.cells[si][r]?.[c]?.classList.add(k), offer = (si, r, c, k) => { mark(si, r, c, k); mark(si, r, c, 'cue'); }; // offered: a space that can be chosen now (the rolling light, cue.js)
     const e = me.run.find((x) => x.uid === ui.entry), aiming = ui.mode === 'target' && !!e, aims = [];
     root.style.setProperty('--cue-c', aiming ? D.TYPES[D.defOf(e.trick).type].color : ''); // a trick being aimed lights its targets in its type's colour
@@ -910,6 +912,7 @@ export function boutScene(root, bout, ctx, onDone) {
       if (he && he.state === 'bid' && he.target) fc = B.forecastFee(bout, me, he, he.target);
       if (A) heat(A.e, A.at, he && he.state !== 'shown' ? 'bid' : 'soft');
     }
+    if (hover && !aiming) { const hs = bout.sides[hover.side]; if (hs) for (const x of B.coverOf(bout, hs, hover.r, hover.c)) mark(hover.side, x.r, x.c, 'reach'); } // what the stack under the pointer reaches beyond itself
     showForecast(fc); showAims(aims);
     root.classList.toggle('m-bid', bout.phase === 'bid' && !ui.locked && ui.mode !== 'target'); root.classList.toggle('m-target', ui.mode === 'target'); root.classList.toggle('m-die', ui.mode === 'die');
   }

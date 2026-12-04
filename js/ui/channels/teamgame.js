@@ -3,8 +3,8 @@
 // differs from sport to sport as its arguments, so a new sport fits it to itself rather than copying it.
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { ANIMALS } from '../../content/packers.js';
-import { centred, studioShow, anchors, bottomLine, bigScreen } from './packing.js';
-import { rundown, asClips } from './globall.js';
+import { centred, studioShow, anchors, bottomLine, bigScreen, studioWall } from './packing.js';
+import { rundown, asClips, callStrip } from './globall.js';
 import { RNG } from '../../util.js';
 import { costly } from './soon.js';
 import { t } from '../../text.js';
@@ -28,7 +28,7 @@ export function scoreBoxes(scr, sd, score, lit, o = {}) {
 export function underBar(scr, line, rp, sec, o = {}) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const cy = o.callY ?? 13, tx = o.tagX ?? 0, ty = o.tagY ?? 111;
-  if (line) { scr.rect(0, cy, SW, 8, K); centred(scr, line, cy + 2, W); }
+  if (line) callStrip(scr, line, cy, 'over');
   // (its words kept inside the safe area, BC-23: the box grows out to the edge round them)
   const tag = (rp ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = rp ? 3 : 8, x = Math.min(SW - SAFE_X - textWidth(tag), Math.max(SAFE_X, tx + pad)), y = Math.min(SH - SAFE_Y - 5, Math.max(SAFE_Y, ty + 2));
   const x0 = x - pad <= SAFE_X ? 0 : x - pad, y0 = y - 2 <= SAFE_Y ? 0 : y - 2, x1 = x + textWidth(tag) + 3 >= SW - SAFE_X ? SW : x + textWidth(tag) + 3, y1 = y + 7 >= SH - SAFE_Y ? SH : y + 7;
@@ -53,7 +53,7 @@ export function teamStudio(seed, n, match, desk, o = {}) {
     return out;
   };
   const mark = (scr) => { const h = t('tv.highlights').toUpperCase(), x = SW - SAFE_X - textWidth(h), y = SH - SAFE_Y - 6; scr.rect(x - 3, y - 2, SW - x + 3, SH - y + 2, K); scr.text(h, x, y, W); };
-  const show = studioShow(rng, rundown(clips), mark, (scr, into, sec, line, shot) => desk(scr, into, sec, line, cast, home, shot));
+  const show = studioShow(rng, rundown(clips, match.sport), mark, (scr, into, sec, line, shot) => desk(scr, into, sec, line, cast, home, shot));
   return { ...show, cast: cast.desk };
 }
 // The line along the bottom in words: the call's key filled with the player it names (who, of call.team's squad; who2,
@@ -65,6 +65,10 @@ export function callText(call, sd) {
 }
 // a studio show's match from around the league: a game between two (SP: the sport's rules, broadcast and highlights),
 // its clips and the channel to play them, marked Replay
-export const studioMatch = (SP, channel) => (seed, teams) => { const bc = costly(`studio:${channel.name}:${seed}:${teams}`, () => SP.broadcast(SP.script(seed, teams.map((team) => ({ p: 0.5, team }))))); return { bc, clips: SP.highlights(bc), channel: (cut) => channel(cut, { teams }, { replay: true }) }; };
+export const studioMatch = (SP, channel, sport) => Object.assign((seed, teams) => { const field = teams.map((team) => ({ p: 0.5, team })), bc = costly(`studio:${channel.name}:${seed}:${teams}`, () => SP.broadcast(SP.script(seed, field)), ['show', sport, seed, field]); return { bc, clips: SP.highlights(bc), channel: (cut) => channel(cut, { teams }, { replay: true }) }; }, { sport: sport || channel.name.replace(/Channel$/, '') });
 // the announcers over the washed-out picture, a clip on the big screen behind them if there is one, and the desk's line
+// The studio desk at half time and full time (A-3): the station's studio, not the field; the two announcers, the big
+// screen behind them (words: up to two lines on it, or shot: a picture on it), the desk's own line along the bottom
+// carrying the score. No score bug or LIVE over it.
+export function studioDesk(scr, into, sec, cast, line, words = [], shot = null) { scr.fill(K); studioWall(scr, sec); bigScreen(scr, sec, words, shot); anchors(scr, into, sec, cast, t('tv.bug').toUpperCase()); bottomLine(scr, line); }
 export function deskOver(scr, into, sec, cast, line, shot = null) { washOut(scr); if (shot) bigScreen(scr, sec, [], shot); anchors(scr, into, sec, cast, t('tv.bug').toUpperCase()); bottomLine(scr, line); }

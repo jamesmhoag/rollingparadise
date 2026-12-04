@@ -78,31 +78,34 @@ function shadowOf(scr, c, x, z, h, rx, ry) {
   if (LIGHT.banks) return bankShadows(scr, c, x, z, h, s, rx, ry);
   scr.toneEllipse(Math.round(s[0]) + 1, Math.round(s[1]) + 1, rx, ry, 1);
   const many = false, w = rx;
-  for (const [dx, dz] of shadowsOf(x, z, h)) {
-    const t = onScreen(c, [x + dx, 0, z + dz]); if (!t) continue;
+  for (const t of shadowEnds(c, x, z, h)) {
     const n = Math.min(6, Math.max(1, Math.round(Math.hypot(t[0] - s[0], t[1] - s[1]) / Math.max(1, w))));
     for (let i = many ? 2 : 1; i <= n; i++) { const u = i / n; scr.toneEllipse(Math.round(s[0] + (t[0] - s[0]) * u), Math.round(s[1] + (t[1] - s[1]) * u), Math.max(1, Math.round(w * (1 - 0.45 * u))), ry, 1); }
   }
 }
+// where each of a figure's shadows ends, on the picture (those off it left out)
+const shadowEnds = (c, x, z, h) => shadowsOf(x, z, h).map(([dx, dz]) => onScreen(c, [x + dx, 0, z + dz])).filter(Boolean);
 // DB-40 under banks of lights: a shadow away from each bank, each a solid tapering shape from the foot (no dither, so
 // several do not break into speckle), the floor a step darker under one and two where they cross
 function bankShadows(scr, c, x, z, h, s, rx, ry) {
   const hit = new Map(), x0 = Math.round(s[0]), y0 = Math.round(s[1]), w = Math.max(1, Math.round(rx * 0.6));
   const add = (set, cx, cy, ax, ay) => { for (let j = -ay; j <= ay; j++) for (let i = -ax; i <= ax; i++) if ((i * i) / (ax * ax + 0.3) + (j * j) / (ay * ay + 0.3) <= 1) set.add((cy + j) * 4096 + cx + i); };
-  for (const [dx, dz] of shadowsOf(x, z, h)) {
-    const t = onScreen(c, [x + dx, 0, z + dz]); if (!t) continue; const one = new Set(), n = Math.max(1, Math.round(Math.hypot(t[0] - s[0], t[1] - s[1]) / Math.max(1, w * 0.7)));
+  for (const t of shadowEnds(c, x, z, h)) {
+    const one = new Set(), n = Math.max(1, Math.round(Math.hypot(t[0] - s[0], t[1] - s[1]) / Math.max(1, w * 0.7)));
     for (let i = 0; i <= n; i++) { const u = i / n; add(one, Math.round(s[0] + (t[0] - s[0]) * u), Math.round(s[1] + (t[1] - s[1]) * u), Math.max(1, Math.round(w * (1 - 0.5 * u))), Math.max(1, ry - (u > 0.6 ? 1 : 0))); }
     for (const k of one) hit.set(k, (hit.get(k) || 0) + 1);
   }
   for (const [k, n] of hit) { const py = Math.floor(k / 4096), px = k - py * 4096; scr.relight(px, py, px, py, () => Math.min(2, n)); }
   void x0; void y0;
 }
+// far: false (close enough for faces), or how many seats one pixel spans there (a number; true: two)
 export function crowd(along, h, far, px, py, light, lively, sec, rough = 0) {
   if (LEAVE > 0 && hash(Math.floor(along / 0.85) * 37 + Math.floor(h / 0.95) * 131 + 11) < LEAVE * (0.6 + 0.4 * Math.min(1, Math.abs(along) / 60))) return far ? K : S; // (an empty seat)
-  // (far off, a seat smaller than a pixel: the crowd as a speckle of the people's tones, pinned to the stand (cells of
-  // seats about a pixel across, by how much stand a pixel covers there, far: rows of it), so it moves with the stand as
-  // the camera does, never with the screen)
-  if (far) { const s2 = 2 ** Math.ceil(Math.log2(Math.max(1, far === true ? 1 : far))), r = hash(Math.floor(along / s2) * 7.13 + Math.floor(h / s2) * 131.7 + s2 * 3.1); void px; void py; return r < 0.5 ? K : r < 0.82 ? S : r < 0.95 ? M : light ? H : E; }
+  // (too far for faces: a speckle of heads and shirts fixed to the seats, not to the picture: a block of seats the size
+  // of a pixel there (far: how many seats' width one pixel covers, rounded up to a power of two so the blocks hold still
+  // as the camera moves and only change at a step of zoom) takes one seat's tone, so the stand pans with the stand)
+  if (far) { const f = typeof far === 'number' ? far : 2, cell = 2 ** Math.max(0, Math.ceil(Math.log2(Math.max(1, f)))), col = Math.floor(along / (0.85 * cell)), row = Math.floor(h / (0.95 * cell)), r = hash(row * 613 + col * 31 + 5 + HOUSE.seed + cell * 977);
+    return r < 0.45 ? K : r < 0.78 ? S : r < 0.93 ? M : light ? H : E; }
   const row = Math.floor(h / 0.95), a = along / 0.85 + (rough ? hash(row * 71 + 3) * 3 : (row % 2) * 0.5), col = Math.floor(a), r = hash(row * 613 + col * 31 + 5 + HOUSE.seed);
   if (emptySeat(row, Math.floor(col / 4))) return S; // (ST-1 an empty seat: a block of them)
   if (rough && hash(row * 97 + col * 13 + 1) < rough * 0.22) return K; // (rough: rows that do not line up, empty seats, nobody quite in the middle of theirs)

@@ -4,40 +4,46 @@ What is needed from the designer before the remaining systems can be built. Each
 comes from and the specific gaps.
 
 ## Artifacts (**Collectables**, **Gear**)
-1. Effects for the artifacts that have none listed: Windup, Ring ("Never ..."), Key, Token, Button, Locket, and all
-   five trash items.
-2. How artifacts are obtained. Only the Seed has a price.
-3. Where an artifact goes during a bout: does it take a space in the position, and who places it?
-4. Whether jacket pocket capacity (2 or 4) is the only limit on how many you carry.
+1–3. **Answered (December 2026): no artifacts.** The concept is not needed now; none are obtained or placed.
+4. **Answered: pockets are for the take.** Your jacket's pockets are how much of yours a winner can take; theirs, how
+   much of theirs you can take (docs/TRADES.md, built).
 
 ## Cards (**Collectables**)
-5. Identification cards: the "5 traits" for each of the three classes.
-6. Gift cards: the credit limit, and the interest the House charges on credit debt.
-7. Roller and High Roller cards: which traits each one grants.
-8. Collectable (athlete) cards: how a card gives "an edge" on a bet (better odds, a preview of the result, something else).
+5. **Answered: Identification cards may come back as the way to change class**: start classless and take an ID card to
+   become one of the three. They would not take a wallet slot.
+6. **Answered and built: a gift card is for one shop's own special gift.** Bring it to that shop and trade it for the
+   gift; the cost is covered (Gem Mint Foil trick, Glimmering d8, metal d12, Diamond Drop, three Black chips). Found in
+   the Dodgy Corner; rides in the ticket fold beside the coupons.
+7. **Answered: there are no Roller cards** (a collector's set of them to study possible opponents may come later).
+   High Roller cards are resolved: carry the card and you have their trait.
+8. **Answered and built (docs/ATHLETE-CARDS.md): athlete cards do nothing at the Book; they are for collecting.** A set for each season, seven
+   collections a season of its top performers, collected from packs that take up each new set. Each card has a posed
+   picture on one side and the season's stats (and perhaps lifetime) on the other.
 9. Trading cards and Notes: the text or lore to print on them.
-10. Whether passes (Royal, Membership, Suite Key, Punch) should take a wallet slot. They currently do not.
+10. **Answered: passes take a pass slot in the wallet now.**
 
 ## Sports Book (**Gamble**)
 11. How a game should play out on screen for each of the seven sports, if bets are to be more than a result. (Prize
     Packing answered and built: docs/SPORTS-TV.md, with its interpretations to confirm. Six sports to go.)
 12. Rosters or entrants per sport, if they should persist between floors.
-13. What a hedge is and when it can be placed.
+13. **Answered: no hedges**; resolved.
 
 ## Chips, elements and themes (**Chips**, **Effects**, **Commitment**)
 14. Which of the roughly 400 listed chips matter first, and effects for the many rows that have none.
 15. How each chip is obtained: bought, created by a trick, or brought by a theme.
-16. Rules for the element rows (Heat, Cold, Storm, Fog, Water, Lava and the rest): what each does to a chip, stack,
+16. **Answered: elements come in with the chip effects soon**; felts and environments will probably be an element.
+    Was: Rules for the element rows (Heat, Cold, Storm, Fog, Water, Lava and the rest): what each does to a chip, stack,
     space or table.
-17. What a theme changes: only the look of the table and chips, or also which chips and hazards appear.
+17. **Answered and built: a theme changes the chips the House generates for cheats and challenges**, set per felt in
+    Build (Floors → Felts → theme: challenge and cheat chips; a Molten table lays Burning chips with its Challenges). Was: What a theme changes: only the look of the table and chips, or also which chips and hazards appear.
 
 ## Tricks and dice (**Tricks**, **Dice**, **Splitting**)
-18. Rules for Splitting, and for the Rest conditional.
+18. **Answered: neither Splitting nor a Rest conditional is required.**
 19. (Answered: dice upgrades are permanent, including Rig, Enchant and Encase faces; only Upgrade chip effects reset.)
 
 ## The floor (**Floors**)
-20. The Secret Shop: what it sells and what "skip the next encounter" costs.
-21. Credit at the House: how much, at what interest, and what happens if a run ends in debt.
+20. **Answered: nothing for now**; the Secret Shop is room for another shop if one is needed.
+21. **Answered: the Debt system as it is stands**; polish later. Was: Credit at the House: how much, at what interest, and what happens if a run ends in debt.
 22. Whether the Lounge should have Rollers to recruit ("add to your pack"), and what a pack does.
 
 ## Paradise Ascent (**Paradise Ascent**, **Floors**)
@@ -341,7 +347,10 @@ Not built yet, or only in part:
 7. **All trick effects as chips.** Retreat, Advance, Lift, Sink and Renew are chip driven. Still on their own rules:
    Settle, Gather, Scatter, Sweep, Bulwark, Stack Up, Stash, Expose, Rout (the sorting arrangements need a "sort"
    action for chips), and every non-movement effect (Harden, Resist, Evade, Reflect, Freeze, Feather and the rest).
-   Which of these should become chips first, and should the sorting tricks stay as they are?
+   **Answered (December 2026): all of them, and they are.** Every trick but an Expense lays a chip and the chip plays
+   the effect (content/chipmaker.js: the movement tricks by the chip's own Move action, the rest by its Play-a-trick-
+   effect action, `fx`); an Expense lays Debt chips (or a hazard's). This note listed the `fx` ones as "on their own
+   rules": they are chips whose action is the effect.
 8. **Tilt chips:** each tilt's chance curve and placement are tunable; which chips a tilt lays is still fixed in code.
 9. **Insert and remove a chosen chip** works in the test table's chip tools. The Stake painter (pre-bout, Coat
    Check, Build) still adds to and takes from the top of a stack.

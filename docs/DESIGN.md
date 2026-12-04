@@ -860,10 +860,13 @@ effects (`OLD_RULES`). `tests/bizcards.mjs` plays every trigger, condition, effe
 
 ## Not built yet
 
-- Artifacts. (Jacket pockets are built: they limit the take after a bout, docs/TRADES.md.)
-- Gift, Identification, Collectable, Roller, High Roller and Ascended cards (Paradise and five Notes are built); cosmetics; the music player.
+- Artifacts: dropped (not needed). Jacket pockets are built: they set the take after a bout (docs/TRADES.md).
+- Identification cards as the way to change class (start classless), if they come back. Roller cards will not be
+  made; High Roller cards are built (carry one for its trait); gift cards and the athlete card collector are built
+  (docs/ATHLETE-CARDS.md). Cosmetics; the music player.
 - Play-by-play sports. Games are settled by a weighted draw from the posted odds. No hedges.
-- Themes per opponent, felt board effects, encounter modifiers.
+- Felt board effects and encounter modifiers. (A table's theme is built: its felt sets the chips the House lays with
+  its Challenges and Cheats.)
 - Most of the 400-entry chip list, the **Effects** element table, Splitting, the Rest conditional.
 - Online ladder. The Ascent uses generated legends and your own past builds on this device.
 - Saving in the middle of a bout. A reload returns you to the floor before it.

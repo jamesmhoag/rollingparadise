@@ -29,6 +29,7 @@ import { TUNING } from '../content/tuning.js';
 import { sampleChances, scriptBet, wrapUp, calibrated } from './packing.js';
 import { CALIBRATION } from '../content/calibration.js';
 import { teamsOf, adReel, aired } from './teamgame.js';
+import { once, simKey } from '../played.js';
 import { ANIMALS } from '../content/packers.js';
 import { TEAMS, ORDER } from '../content/teams.js';
 import * as BALL from './ball.js';
@@ -467,7 +468,8 @@ export function kickHit(m, pick, market = 'win') {
 // seed's line that agrees, so the screen and the ticket agree (as Globall's).
 // the strengths a side priced at p is played at (BK-1): calibrated, so it wins about p of the time
 export const strengthsFor = calibrated(CALIBRATION.kickball);
-export function script(seed, field) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => simulate(sd, st, teams), strengthsFor); }
+// (keep: played once a run and kept for the screen, played.js)
+export function script(seed, field, keep = false) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => (keep ? once(simKey('kickball', sd, st, teams), () => simulate(sd, st, teams)) : simulate(sd, st, teams)), strengthsFor); }
 // each side's chance of landing each bet at strengths s, by sampling matches → [{ win, runs2, runs5 }, …]
 export const kickChances = (s, seed = 1, N = 160, teams = [0, 1]) => sampleChances((sd, st) => simulate(sd, st, teams), kickHit, KB_MARKETS, s, seed, N, 0x9e3779b1);
 
@@ -571,6 +573,8 @@ export function runnerAt(p, r, tt, dug, stay = false) {
 // The kick is seen out on the roll camera: the swing, the follow-through and the first strides for first (KICK_TAIL
 // seconds past the ball being met); the cut to high home comes then, the ball already on its way.
 export const KICK_TAIL = 0.7;
+// a steal: the catcher up out of the crouch and throwing down to the base, seen from the roll camera before the high one
+export const STEAL_TAIL = 0.75;
 export const PRE_SECS = 7, CARD_SECS = 5, TAKE_SECS = 4.5, UP_SECS = 1.8, UP_QUICK = 1.2, DESK_SECS = 2.6, SETTLE_SECS = [2, 3.2], READY_SECS = 2;
 // what a run does to the score: mine, the scoring side's runs with it; other, the other side's
 export const liftOf = (mine, other, last) => (mine === other + 1 ? (last ? 'win' : 'lead') : mine === other ? 'tie' : 'add');
@@ -595,6 +599,7 @@ export function broadcast(m) {
   for (const team of [0, 1]) add('lineup', CARD_SECS, { scene: 'card', card: 'lineup', team });
   add('take', TAKE_SECS, { scene: 'field', move: 'take', hype: 0.5 });
   const upNext = (e) => { const nx = m.ev.slice(m.ev.indexOf(e) + 1).find((x) => x.act === 'roll'); if (nx) { st.who = nx.who; st.slot = nx.slot; } }; // (whoever kicks next is the one seen waiting)
+  const deskAfter = (e) => e.half === 0 && (e.inn - 1) % 3 === 0;
   for (const e of m.ev) {
     if (e.act === 'side') {
       if (beats.at(-1).kind !== 'take') { // the sides change over: an ad (three at the stretch), the desk
@@ -602,7 +607,10 @@ export function broadcast(m) {
         ads(e.inn === 7 && e.half === 1 ? 3 : 1);
       }
       Object.assign(st, { inn: e.inn, half: e.half, kt: e.kt, count: [0, 0], outs: 0, on: e.on.slice(), score: e.score.slice() }); upNext(e);
-      if (beats.at(-1).kind === 'ad') add('desk', DESK_SECS, { scene: 'desk' });
+      // (back from the break: the announcers' view only every third time the sides change (after the 3rd, the 6th and the
+      // 9th), otherwise straight back to the kicker coming up, so the change of sides' own
+      // pictures and the game carry it, KB-21 / A-3)
+      if (beats.at(-1).kind === 'ad' && deskAfter(e)) add('desk', DESK_SECS, { scene: 'desk' });
       add('kickerup', 1.6, { ump: 'up', hype: 0.4, call: { key: 'tv.kb.call.kickerUp' } }); fresh = true; continue;
     }
     if (e.act === 'change') { // the manager out to the strip, an ad while the new arm warms up
@@ -619,7 +627,7 @@ export function broadcast(m) {
     fresh = !!e.end; quick = false; prev = e;
     const wind = span(T.windMin, T.windMax), travel = T.rollSecs * [1.3, 1, 0.75][e.speed], ft = 1 - e.kt, p = e.play;
     const tense = 0.25 + (e.on[1] >= 0 || e.on[2] >= 0 ? 0.15 : 0) + (e.st === 2 ? 0.1 : 0) + (e.inn >= 8 ? 0.1 : 0), t0 = t;
-    const tail = e.res === 'play' ? KICK_TAIL : 0, rb = add('roll', wind + travel + tail, { e, wind, travel, tail, newBall, hype: tense }); rolls++; finale = t0; newBall = false;
+    const tail = e.res === 'play' ? KICK_TAIL : e.steal ? STEAL_TAIL : 0, rb = add('roll', wind + travel + tail, { e, wind, travel, tail, newBall, hype: tense }); rolls++; finale = t0; newBall = false;
     const after = () => { st.count = [e.after.b, e.after.st]; st.outs = e.after.outs; st.on = e.after.on.slice(); st.score = e.after.score.slice(); st.arms[ft] = e.arm; };
     if (e.dash) { // a runner off with the roll, or a roll by the catcher: out to the high camera for it, and the ball back
       const d = e.dash, total = d.end + 0.6, retire = e.after.outs >= 3, back = d.back.at(-1).t1, secs = retire ? 1.5 : clamp(back + 0.35, ...SETTLE_SECS);
