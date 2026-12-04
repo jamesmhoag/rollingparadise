@@ -480,3 +480,60 @@ To score (1–5; under 3 goes on the fix list with the reference frame it misses
   punt's two steps slide 2.5 px; a Kickball fielder's legs swap in one frame going from the reach to the tag; the
   kicker turns from square on to side on in one frame setting off for first; the gutted shooter turns round in one
   frame. The rig change for anchors and close-ups at any size is still to come with them.
+
+## The sport rig (step 1 of the rig process, December 2026)
+
+The process changed on 4 December 2026, ahead of the kicks. The 11-point flat skeleton cannot copy a reference's poses with enough nuance, so the work now runs in four steps:
+1. **A rig** for sport poses: anatomically shaped, built on athletes' bodies, with joints that bend the way a body bends. It should be detailed enough for the task, and no more complex than that.
+2. **Starting poses** on the rig, each compared to independent references and passed or failed with reasons.
+3. **Animation principles** applied to the passed poses, then recaptured and judged again: squash and stretch, anticipation, follow-through and overlap, arcs, and slow in and out.
+4. **Polish**, with final notes on anything still missing.
+
+### What the rig is (js/ui/body.js)
+- **Space.** The rig works in 3D body space: x forward, y up, z to the right. Every joint carries a frame (three axes), and angles are in degrees.
+- **Proportions.** Segment lengths are shares of standing height, from the standard anthropometric tables (Winter): thigh .245, shin .246, foot .183 split into heel, ball and toes, pelvis, two spine segments (lumbar .115, chest .16), neck, head .13, clavicle, upper arm .186, forearm .146, palm and fingers. A unit is a body's height over 23.
+- **Joints and their ranges.** The ranges in `LIMITS` are a fit adult's active range of motion, and every pose is held to them. Each joint turns about the axis a real one does:
+  - hip: flex, abduct, rotate
+  - knee: a hinge, 0–155°
+  - ankle: flex, plus inversion and eversion
+  - toes: bend up at the ball
+  - spine: lumbar and chest, each flexing, side-bending and twisting
+  - neck and head
+  - clavicle: elevate and protract (so a reach lifts the shoulder)
+  - shoulder: flex, abduct, rotate
+  - elbow: a hinge
+  - forearm: pronation
+  - wrist: flex and deviation
+  - hand: shapes (relaxed, open, fist, spread, grip, point)
+- **The rest stance.** An athlete's relaxed stand rather than a T-pose: a slight forward pelvic tilt, soft knees and elbows, and palms facing the thighs.
+- **Writing a pose.** A pose spec names only what differs from rest. Sided joints take one value for both sides or `{L, R}`. `spine` and `look` spread over their segments the way a real spine shares a bend.
+- **Squash and stretch.** These are built in from the start: `stretch[segment]` scales a bone's length, and the drawn width thins by 1/√k, so volume reads as kept. Step 3 uses this.
+- **Reaching.** `legTo` and `armTo` are two-bone IK: they put an ankle or a wrist on a point, choosing the knee's or elbow's direction, so a planted foot can be held while the body moves.
+- **Shape.** Each bone is drawn with the muscles that give it its outline at the TV's sizes:
+  - thigh: glute, the quads (including the vastus medialis teardrop), hamstrings, adductors, kneecap
+  - shin: the calf's two heads, soleus, Achilles, tibialis
+  - foot: heel, ball and toes
+  - trunk: rows tapering from chest to waist, plus lats, pecs and traps sloping from the neck
+  - arm: deltoid cap and heads, biceps, triceps, forearm
+  - hand: palm, fingers and thumb
+- **Builds.** Each sport has its own build: Globall (the base), Kickball (heavier chest and arms), Hoops (taller, 25.5 units, longer limbs), Gridiron (broad shoulders and legs) and Packing. Each changes lengths and widths rather than its joints.
+- **Drawing.** The rig draws through the athlete renderer's compositing pass (`draw3` in athlete.js: shading, the shadow line between parts, and the far side drawn darker), so the new body sits in the same picture as everything else. The head is a placeholder until the sports pass their animal heads in (`head3`).
+
+### Its checks (tests/body.mjs)
+- **BR-1:** bones keep their lengths over 100 random poses.
+- **BR-2:** every pose is held to the ranges.
+- **BR-3:** an ankle and a wrist reach where they are asked (within 0.01 units).
+- **BR-4:** the two sides mirror.
+- **BR-5:** each build has an athlete's proportions: hip joint about 0.53 of height, shoulder about 0.8, crown at the height, fingertips at mid-thigh.
+- **BR-6:** every build draws from every side at the TV's sizes.
+
+### The sheet (tools/rig-sheet.mjs)
+`node tools/rig-sheet.mjs out.png [build]` draws:
+- the rest stance from five sides, and at the close-up and wide sizes;
+- each joint family through its range: knee up, leg back, squat, on the toes, arm up, arms out, elbows bent, bent over, arched, twisted, side bend, lunge and the hands' shapes;
+- the five builds.
+
+### Open on the rig
+- The sports still draw the 11-point athlete. The new rig stands alone until steps 2–4 pass, then replaces it family by family.
+- The hands are small at the TV's sizes and read as shapes rather than fingers.
+- Side-on, the trunk reads a little shallow at close-up size.
