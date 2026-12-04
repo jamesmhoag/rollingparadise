@@ -835,7 +835,7 @@ function standsTone(sd, sec, hype, cheer) {
     if (h < 1) { const n = Math.floor(along / 6), k = ((n % 4) + 4) % 4, f = along / 6 - n; return f < 0.04 ? K : h > 0.3 && h < 0.7 && f > 0.15 && f < 0.75 ? [M, W, S, H][k] : [W, M, H, S][k]; } // (the boards)
     if (h < 1.25) return K;
     if (h > 15) return h < 15.6 ? M : K; // (the roof's edge, the dark over it)
-    const c = crowd(along, h, best * k > 0.2, px, py, sd.tone[end] === 'light', (r) => (cheer === end && r < 0.4 + hype * 0.5) || hype > 0.8 + r * 0.3, sec);
+    const c = crowd(along, h, best * k > 0.2 && best * k, px, py, sd.tone[end] === 'light', (r) => (cheer === end && r < 0.4 + hype * 0.5) || hype > 0.8 + r * 0.3, sec);
     return h > 7 ? darker(c, 1) : c; // (deeper under the roof)
   };
 }

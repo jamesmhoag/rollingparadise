@@ -79,16 +79,16 @@ function paintless(sd) {
     const yard = GOAL - ax; // (yards out from the nearer goal line: 0 … 50; below 0 in an end zone)
     if (yard < 0) { // the end zone: the home team's name across it, reading from the field (GF-2)
       if (Math.abs(yard) < lx) return W;
-      const v = ((-yard - 2) / 6) * 5, u = ((x > 0 ? -z : z) / 34 + 0.5) * nameW;
+      const v = ((-yard - 2) / 6) * 5, u = ((x > 0 ? z : -z) / 34 + 0.5) * nameW;
       return lit(name, u, 4.99 - v) ? W : M;
     }
     if (Math.abs(yard % 5) < lx || Math.abs((yard % 5) - 5) < lx) return W; // (a line every five yards)
     if (Math.abs(yard - 2) < lx && az < 0.6) return W; // (the try line)
     const y1 = Math.abs(yard - Math.round(yard)) < lx * 0.9;
     if (y1 && (Math.abs(az - (MID - 1)) < 0.6 || Math.abs(az - (MID - GI.HASH[0])) < 0.4)) return W; // (the yard ticks along the sidelines and the hash marks)
-    // the numbers every ten (10 … 50 … 10), their tops toward the sideline, 7 to 9 yards in
+    // the numbers every ten (10 … 50 … 10), their tops toward the sideline, 9 to 12 yards in, the yard line between the digits
     const n10 = Math.round(yard / 10) * 10;
-    if (n10 >= 10 && Math.abs(yard - n10) < 2.6 && az > MID - 12 && az < MID - 9) { const s = String(n10), v = ((MID - 9 - az) / 3) * 5, u = ((yard - n10) * (z > 0 ? 1 : -1) * (x > 0 ? -1 : 1) + 2.4) / 4.8 * 7; if (lit(s, u, z > 0 ? v : 4.99 - v)) return W; }
+    if (n10 >= 10 && Math.abs(yard - n10) < 2.6 && az > MID - 12 && az < MID - 9) { const s = String(n10), v = ((MID - 9 - az) / 3) * 5, u = ((yard - n10) * (z > 0 ? -1 : 1) * (x > 0 ? -1 : 1) + 2.4) / 4.8 * 7; if (lit(s, u, v)) return W; } // (read from its own sideline: the far side's upright to the camera, the near side's upside down to it, as on television)
     // the logo at centre field: a ring, the code in it (GF-2)
     const r2 = x * x + z * z, r = r2 < 42.25 ? Math.sqrt(r2) : 99;
     if (r < 6.5) { if (r > 5.9) return W; if (r > 5.2) return K; const u = (x / 9 + 0.5) * 11, v = (z / 3.2 + 0.5) * 5; return lit(code, u, v) ? W : S; }
@@ -111,7 +111,7 @@ function standsTone(sd, sec, hype, cheer) {
     if (h > 30) return K;
     if (face === 2 && h < 2.6 && Math.abs(along) < 30) return Math.sin(along * 1.7 + sec * 9) > 0.2 ? W : E; // (the cheerleaders' row along the front of the home stand)
     const visitors = face === 3 && along > -22 && along < 2, side = visitors ? 1 : 0, light = sd.tone[side] === 'light';
-    const c = crowd(along / 1.1, (h - 1.6) / 1.1, best * k > 0.8, px, py, light, (r) => (cheer === side ? r < 0.25 + hype * 0.7 : cheer === 1 - side && hype > 0.7 ? (r < 0.3 ? 'jeer' : false) : hype > 0.85 && r < 0.3), sec, 0.3);
+    const c = crowd(along / 1.1, (h - 1.6) / 1.1, best * k > 0.8 && (best * k) / 1.1, px, py, light, (r) => (cheer === side ? r < 0.25 + hype * 0.7 : cheer === 1 - side && hype > 0.7 ? (r < 0.3 ? 'jeer' : false) : hype > 0.85 && r < 0.3), sec, 0.3);
     return h > 22 ? darker(c) : c;
   };
 }
@@ -514,6 +514,7 @@ function bar(scr, f, sd, sec, replay, callT) {
 
 // ---------- the channel ----------
 // The channel for one game: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
+export const _paint = (sd) => fieldTone(sd); // (for the checks: the field's paint, by where on it)
 export function gridironChannel(bc, who, { replay = false } = {}) {
   const sd = people(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'], fan: 'emu', racer: 'fox' }, calls = callTimes(bc), B = bc.beats;
   const E = m.ev || [], house = houseOf(m?.seed ?? 1, bc.finale ? 1 : 0);
