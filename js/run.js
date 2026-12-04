@@ -795,7 +795,7 @@ function settleProps(run, ev) {
   let shown;
   if (!tell) shown = LN.pickProps(pool);
   else {
-    const m = TV_GAMES[ev.sport](matchSeed(run, ev.key), ev), sheet = sheetOf(ev.sport, m, { clubs: ev.field.map((x) => x.club), names: ev.field.map((x) => x.name) });
+    const m = TV_GAMES[ev.sport](matchSeed(run, ev.key), ev, { main: true }), sheet = sheetOf(ev.sport, m, { clubs: ev.field.map((x) => x.club), names: ev.field.map((x) => x.name) });
     const count = new Map(pool.map((pr) => [pr, LN.propCount(ev.sport, pr, sheet, m)])); shown = [];
     for (const g of ['game', 'pl']) {
       const grp = pool.filter((x) => x.group === g), used = new Set(), took = [], free = (x) => !took.includes(x) && !(x.player && used.has(x.player) && ev.sport !== 'packing');
@@ -882,18 +882,20 @@ export const packingChance = (p) => 0.5 + (p - 0.5) * (PK().trueOdds ?? 0);
 // Prize Packing's two packers: two of the roster in the same weight class, never the same animal. p: the price (the odds); win: the real chance.
 // Each packer's price on the ladder: the plain win from the odds, the rest that far down by how often matches between
 // them end that way (sampled at the price's strengths for the price, at the real ones for the real chance).
-// PP-14 the fight card: a bout in each weight class (the tuner's *Bouts*, the heaviest first: the main event), each two
-// of that class, every one priced on its own; bet on any of them, as Beast Racing's races. ev.field: every packer on
-// the card, each with its bout (0: the main event) and its class's header (group); ev.card.bouts[k]: { cls, at: the
-// bout's first entry in the field }. The main event's two are the field's first two, and its props are the card's.
-export function packingCard(rng) {
-  const n = clamp(Math.round(PK().bouts ?? 5), 1, D.PACKER_CLASSES.length), classes = D.PACKER_CLASSES.slice().reverse().slice(0, n), field = [], bouts = [];
-  classes.forEach((c, k) => {
-    const pool = D.PACKERS.filter((x) => D.classOf(x) === c.id), f = packingField(rng, rng.pick(pool));
+// PP-14 the fight card: a bout in each of the tuner's *Bouts* weight classes, every one priced on its own; bet on any
+// of them, as Beast Racing's races. The main event is the pair the Book drew as ever (its class, its props: the card's);
+// the undercard the other classes, the heaviest first, drawn by the card's own seed. ev.field: every packer on the
+// card, each with its bout (0: the main event) and its class's header (group); ev.card.bouts[k]: { cls, at: the bout's
+// first entry in the field }.
+export function packingCard(run0) {
+  const main = packingField(run0), cls0 = D.classOf(D.PACKERS.find((x) => x.name === main[0].name)), rng = new RNG(seedOfNames(main.map((x) => x.name)));
+  const n = clamp(Math.round(PK().bouts ?? 5), 1, D.PACKER_CLASSES.length), under = D.PACKER_CLASSES.slice().reverse().filter((c) => c.id !== cls0).slice(0, n - 1), field = [], bouts = [];
+  [{ id: cls0, f: main }, ...under.map((c) => ({ id: c.id }))].forEach((c, k) => {
+    const f = c.f || packingField(rng, rng.pick(D.PACKERS.filter((x) => D.classOf(x) === c.id)), false);
     bouts.push({ cls: c.id, at: field.length });
     f.forEach((x) => field.push({ ...x, bout: k, group: tx(k === 0 ? 'book.pk.main' : 'book.pk.bout', { cls: tx(`packing.class.${c.id}`) }) }));
-    if (k === 0) { field.props = f.props; field.vig = f.vig; }
   });
+  field.props = main.props; field.vig = main.vig;
   return { field, card: { bouts } };
 }
 // a bout's two in the field, and which of them a pick is (0, 1)
@@ -902,7 +904,7 @@ const boutPick = (ev, pick) => { const k = ev.field[pick].bout; return { k, i: p
 // the bouts bet on, the card's order (the undercard first, the main event last), and the last of them: the set's own
 export const packingBouts = (ev) => [...new Set((ev.bets || []).map((b) => ev.field[b.pick]?.bout).filter((x) => x != null))].sort((a, b) => b - a);
 export const packingFeature = (ev) => packingBouts(ev).at(-1) ?? 0;
-function packingField(rng, a = rng.pick(D.PACKERS)) {
+function packingField(rng, a = rng.pick(D.PACKERS), props = true) {
   const b = rng.pick(D.rivalsOf(a)), p = packingPrice(a.name, b.name);
   const field = [{ name: a.name, animal: a.animal, p, win: packingChance(p) }, { name: b.name, animal: b.animal, p: 1 - p, win: 1 - packingChance(p) }];
   // the margin from what the House knows of the two: their lifetime matches, and how far their streaks pull (BK-3)
@@ -911,7 +913,7 @@ function packingField(rng, a = rng.pick(D.PACKERS)) {
   const ch = LN.marketChances('packing', field[0].p, PACK_MARKETS), real = LN.marketChances('packing', field[0].win, PACK_MARKETS);
   field.forEach((x, i) => { x.mk = Object.fromEntries(PACK_MARKETS.map((m) => [m, offer(ch[i][m], real[i][m], m !== 'win', 2, { vig })])); });
   spreadMarket('packing', field[0].p, vig).forEach((sp, i) => { field[i].mk.spread = sp; }); // (on points: BK-10)
-  field.props = propMarkets('packing', field, { names: field.map((x) => x.name) }, vig); field.vig = vig;
+  if (props) field.props = propMarkets('packing', field, { names: field.map((x) => x.name) }, vig); field.vig = vig; // (a card's props are its main event's)
   return field;
 }
 // a match counted: a win and a streak for the winner, a loss and a streak for the loser
@@ -1230,9 +1232,10 @@ export function beastDay(run, M = null, day = 0) {
 // the one its ticket watches, so it is kept rather than played out again when the ticket goes on)
 const PLAYED = new Map(), played = (sport, seed, ev, play) => kept(PLAYED, `${sport}:${seed}:${ev.field.map((x) => `${x.win ?? x.p}`).join()}`, play, 16);
 const TV_GAMES = {
-  packing: (seed, ev) => {
+  packing: (seed, ev, o = {}) => {
     const one = (sd, f) => ({ ...scriptPacking(sd, f), records: f.map((x) => packerRecord(x.name)), streaks: f.map((x) => packerStats(x.name).s) });
     if (!ev.card) return one(seed, ev.field);
+    if (o.main) return one(seed, boutField(ev, 0)); // (the main event alone: its props)
     // (PP-14 every bout on the card wrestled, each from its own seed; the top of the match is the main event's, for its
     // props and the result; the set shows the bouts bet on, one after another)
     const bouts = ev.card.bouts.map((_, k) => one(k ? (seed ^ Math.imul(k + 1, 0x632be5ab)) >>> 0 : seed, boutField(ev, k))), watch = packingBouts(ev);
@@ -1335,7 +1338,8 @@ export function slipCheck(run, slip) {
   if (new Set(legs.map((l) => `${l.key}:${l.pick}:${l.market}`)).size < legs.length) return no('book.why.twice');
   for (const k of keys) { const on = legs.filter((l) => l.key === k), ev = eventOf(run, k), tiers = on.map((l) => String(legTier(ev, l)));
     if (new Set(tiers).size < tiers.length) return no('book.why.tier'); // (one pick a tier)
-    if (ev.field.length > 2 && new Set(on.map((l) => `${raceOf(ev, l)}:${l.pick}`)).size < on.length) return no('book.why.opposed'); // (a runner once)
+    const runs = on.filter((l) => !String(l.market).startsWith('prop:')); // (a prop's over and under are not runners)
+    if (ev.field.length > 2 && new Set(runs.map((l) => `${raceOf(ev, l)}:${l.pick}`)).size < runs.length) return no('book.why.opposed'); // (a runner once)
     if (twoSided(ev) && on.some((l) => String(l.market).startsWith('prop:')) && !on.some((l) => legTier(ev, l) === sideTier(ev))) return no('book.why.first'); }
   if (ownTickets(run).length >= ticketCap(run)) return no('book.why.wallet', { n: ticketCap(run) });
   if (slip.parlay && keys.length > ticketCap(run)) return no('book.why.parlayGames', { n: ticketCap(run) });
