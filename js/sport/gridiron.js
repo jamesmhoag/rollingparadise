@@ -174,9 +174,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // after the catch: [[tt, yard line, w] …], from at0, the seconds into the kick it is caught), by (the tackler), td
   // (true: the returner's; 1: the cover's, off a fumble), fum (the cover has it), nw, tt }; the event keeps the
   // engine's tracks and who each is (e.rix: the two units' squad places)
-  const kickReturn = (e, rk, kk, kind, land, rw, los, at0) => {
+  const kickReturn = (e, rk, kk, kind, land, rw, los, at0, gap = null) => {
     const who = rng.chance(0.5) ? WR3 : 19, offIx = [who, ...RET_UNIT.filter((i) => i !== who)].slice(0, 11), dfnIx = [kind === 'punt' ? P_AT : K_AT, ...COVER_UNIT];
-    const r = playSnap({ rng, T, play: 'return', def: 'zone', yl: land, w0: rw, form: 'gun', kick: { kind, land, w: rw, los }, off: offIx.map((i) => pl(rk, i)), dfn: dfnIx.map((i) => pl(kk, i)),
+    const r = playSnap({ rng, T, play: 'return', def: 'zone', yl: land, w0: rw, form: 'gun', kick: { kind, land, w: rw, los, gap }, off: offIx.map((i) => pl(rk, i)), dfn: dfnIx.map((i) => pl(kk, i)),
       num: (side, i) => (side ? num(kk, dfnIx[i - D]) : num(rk, offIx[i])), lite });
     const place = (i) => (i < D ? offIx[i] : dfnIx[i - D]), sideOf = (i) => (i < D ? rk : kk);
     for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) { hit(sideOf(m.by), place(m.by)); hit(sideOf(m.of), place(m.of)); }
@@ -370,22 +370,25 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // (GK-3 from the shadow of his own goal posts the punter has no room: he kicks sooner and the rush is on him sooner;
     // blocked back there, it is in the end zone)
     const blocked = rng.chance(T.puntBlock * (yl < 10 ? 1 + (10 - yl) * T.deepPunt : 1)), dist = 36 + Pp.leg * 16 + (rng.next() - 0.5) * T.puntSpread, land = 100 - yl - dist; // (the receiving side's yard line)
-    let res, start, ret = null, who = rng.chance(0.5) ? WR3 : 19, by = -1, td = false, nw = MID + (rng.next() - 0.5) * 16;
+    let res, start, ret = null, who = rng.chance(0.5) ? WR3 : 19, by = -1, td = false, nw = MID + (rng.next() - 0.5) * 16, gap = 99;
     if (blocked) { res = 'block'; start = 100 - (yl - 7); if (yl - 7 <= 0) { td = rng.chance(0.6); start = 99; e.safety = !td; } e.land = Math.round((100 - yl + 7) * 10) / 10; e.dt = 4; e.rt = 3; }
     else {
       e.land = Math.round(land * 10) / 10;
       if (land <= 0) { res = 'tb'; start = 20; }
       else if (land < 10 && rng.chance(0.6)) { res = 'down'; start = Math.max(1, Math.round(land)); }
       else if (rng.chance(T.puntOob)) { res = 'oob'; start = Math.round(land); nw = rng.chance(0.5) ? 1 : WID - 1; }
-      else if (rng.chance(T.fairCatch + (land < 15 ? 0.3 : 0))) { res = 'fc'; start = Math.round(land); }
+      // GR-14 the fair catch is the returner's read of the cover: the gunners down on him as it comes down (how far they
+      // got in the ball's hang time, by their speed, against the jammers holding them up) and he waves for it; with room
+      // he catches it and runs
+      else if ((gap = Math.max(1, dist - (4.9 + Pp.leg * 0.9 + (rng.next() - 0.5) * 0.8) * (6.4 + pl(k, 19).spd * 2.6) * (0.62 + rng.next() * 0.38))) < T.fcGap + (land < 15 ? 4 : 0) && rng.chance(T.fairCatch)) { res = 'fc'; start = Math.round(land); }
       else if (rng.chance(T.muff)) { res = 'muff'; start = Math.round(land); }
       else {
-        res = 'ret'; const r = kickReturn(e, rk, k, 'punt', land, nw, 100 - yl, 4.2); let fum2;
+        res = 'ret'; const r = kickReturn(e, rk, k, 'punt', land, nw, 100 - yl, 4.2, gap); let fum2;
         ({ start, ret, by, td, nw } = r); fum2 = r.fum; e.fum = fum2; e.retTt = r.tt;
       }
       e.dt = 5 + (ret ? Math.round(e.retTt) : 0); e.rt = 4.4 + (ret ? e.retTt : 0.6);
     }
-    Object.assign(e, { res, ret, who: e.who ?? who, by, td, dist: Math.round(dist) }); tick(e.dt);
+    Object.assign(e, { res, ret, who: e.who ?? who, by, td, dist: Math.round(dist), ...(gap < 99 ? { gap: Math.round(gap * 10) / 10 } : {}) }); tick(e.dt);
     if (e.safety) { points(rk, 2); fin(e); if (q >= 5 && otDone()) { over = true; return; } off = k; kickoff(k, 'free', 20); return; } // (blocked, and his side fell on it in its own end zone: a safety)
     if ((res === 'muff' && rng.chance(0.5)) || (e.fum && td !== 1)) { off = k; yl = clamp(Math.round(100 - start), 1, 99); down = 1; togo = Math.min(10, 100 - yl); running = false; fin(e); return; } // (muffed or fumbled, and the cover fell on it)
     if (td === 1) { off = k; yl = 100; points(k, 6); ST[k].td++; fin(e); tryAfter(k, e); return; }

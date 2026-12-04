@@ -801,7 +801,8 @@ export const TUNING = {
     onside: 0.2, // an onside kick is recovered by the kicking side
     puntSpread: 14, // how far a punt goes, give or take (yards)
     puntOob: 0.12, // a punt goes out of bounds
-    fairCatch: 0.32, // a punt is fair caught
+    fairCatch: 0.85, // GR-14 a returner with the cover on him (closer than fcGap as it comes down) waves for a fair catch
+    fcGap: 7, // GR-14 … the cover this close (yards)
     muff: 0.02, // a punt is muffed
     puntBlock: 0.008, // a punt is blocked
     blockKick: 0.012, // a field goal or extra point is blocked

@@ -255,6 +255,28 @@ function kickScene(e, tt) {
   const ret = e.ret, who = e.who ?? WR3, bp = (tt2) => (tt2 < kickT ? (punt ? [lerp(from, from + 13, clamp(tt2 / 0.5, 0, 1)), MID, 0.8] : [from, MID, 0.2]) : tt2 < retAt ? [lerp(from + (punt ? 13 : 0), land, (tt2 - kickT) / hang), MID + (ret?.[0]?.[2] != null ? (ret[0][2] - MID) * ((tt2 - kickT) / hang) : 0), 0.5 + Math.sin(Math.PI * (tt2 - kickT) / hang) * hang * 7] : ret ? [...along(ret.map(([x, y, w]) => [x - (punt ? 4.2 : 3.4) + retAt, y, w]), tt2), 1] : [land, MID, 0.2]);
   const ball = bp(tt), b2 = ball.slice(0, 2);
   // the kicking side: the kicker or punter, the rest across the field at the receiving side's 40 (a kickoff) or the line
+  // GR-14 a punt: the punter fifteen back takes the snap and kicks it; the gunners split wide go at the snap, straight
+  // for the returner, there (as close as they got: e.gap) as it comes down; the rest release after the kick and come
+  // down the field in lanes. The receiving side's line turns and drops back to form the return
+  if (punt) {
+    const rw = ret?.[0]?.[2] ?? MID, who0 = [land, rw], dA = e.res === 'fc' ? 1.8 : e.res === 'ret' || e.res === 'muff' ? Math.max(2, e.gap ?? 6) : 0.8;
+    for (let i = 0; i < 11; i++) {
+      const lane = MID + (i - 5) * 1.8 * (i === 1 || i === 2 ? 0 : 1) + (i === 1 ? -20 : i === 2 ? 20 : 0), start = i === 0 ? [from + 14, MID] : [from + 0.5, clamp(lane, 2, WID - 2)];
+      let p = start, k2 = 'set';
+      if (i === 0) { p = tt < kickT ? start : toward(start, [from, MID], (tt - kickT) * 3); k2 = Math.abs(tt - kickT) < 0.3 ? 'kick' : tt > kickT + 0.3 ? 'run' : 'set'; }
+      else { const gun = i <= 2, t0 = gun ? 0.15 : kickT + 0.2, goal = gun ? who0 : [land + 7 + (i % 3) * 3, clamp(rw + (i - 6.5) * 4, 3, WID - 3)], far = Math.hypot(goal[0] - start[0], goal[1] - start[1]) - (gun ? dA : 0);
+        const v = gun ? far / Math.max(0.5, retAt - t0) : 6 + hash(i) * 1.5, run = clamp((tt - t0) * v, 0, far); p = toward(start, goal, run); k2 = tt > t0 && run < far - 0.05 ? 'run' : 'set'; }
+      P.push(p); key.push(k2);
+    }
+    for (let i = 0; i < 11; i++) {
+      if (i === 10) { const fair = e.res === 'fc', u = tt - retAt; P.push(who0.slice()); key.push(fair && u > -1.7 && u < -0.35 ? 'fair' : u > -0.6 && u < 0.25 && e.res !== 'tb' && e.res !== 'down' && e.res !== 'oob' ? 'catch' : 'set'); continue; }
+      const start = [from - 1.5, clamp(MID + (i - 4.5) * 2, 2, WID - 2)], goal = [land + 10 + (i % 3) * 2, clamp(rw + (i - 4.5) * 3, 3, WID - 3)], far = Math.hypot(goal[0] - start[0], goal[1] - start[1]), run = clamp((tt - kickT - 0.3) * 6, 0, far);
+      P.push(toward(start, goal, run)); key.push(run > 0 && run < far - 0.05 ? 'run' : 'set');
+    }
+    if (!ret && tt > retAt && e.res === 'tb') key[21] = 'set';
+    const hold = e.res === 'fc' && tt > retAt - 0.05 ? [land, rw, 1] : null;
+    return { P, key, ball: hold || ball, rec: rk, up: {} };
+  }
   for (let i = 0; i < 11; i++) {
     const lane = 4 + (i / 10) * (WID - 8), start = punt ? (i === 0 ? [from + 14, MID] : [from + 0.5, MID + (i - 5) * 1.8]) : i === 0 ? [from + 4, MID] : [40, lane];
     const go = Math.max(0, tt - kickT + (punt ? 0.5 : 0.2)), p = i === 0 ? (tt < kickT ? [lerp(start[0], from, clamp(tt / kickT, 0, 1)), MID] : [from - Math.min(6, (tt - kickT) * 4), MID]) : toward(start, b2, go * (6.2 + hash(i) * 2));
@@ -293,7 +315,13 @@ function playAt(e, tt, q) {
   if (e.act === 'fg') { const s = fgScene(e, tt), k = e.off, net = { sg: Math.sign(at(k, q, 100, MID)[0]), hit: s.hit && { ...s.hit, z: at(k, q, e.yl, s.hit.z)[1] } }; return { net, list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i: i < 11 ? [K_AT, P_AT, 6, 7, 8, 9, 10, TE, 2, 3, 4][i] : 11 + (i - 11), at: at(k, q, e.yl + p[0], p[1]), key: s.key[i] })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], team: k }; }
   if (e.tracks) return returnAt(e, tt, q);
   const s = kickScene(e, tt), rk = s.rec, kk = 1 - rk;
-  return { list: s.P.map((p, i) => ({ team: i < 11 ? kk : rk, i: i < 11 ? (i === 0 ? (e.act === 'punt' ? P_AT : K_AT) : 11 + i) : i === 21 ? e.who ?? WR3 : 11 + (i - 11), at: at(rk, q, p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0 })), ball: [...at(rk, q, s.ball[0], s.ball[1]), s.ball[2]], team: rk, car: 21 };
+  return { list: s.P.map((p, i) => ({ team: i < 11 ? kk : rk, i: i < 11 ? (i === 0 ? (e.act === 'punt' ? P_AT : K_AT) : 11 + i) : i === 21 ? e.who ?? WR3 : 11 + (i - 11), at: at(rk, q, p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0 })), ball: [...at(rk, q, s.ball[0], s.ball[1]), s.ball[2]], team: rk, ...kickHolder(s, e, rk) };
+}
+// who has a kick in his hands: the punter before he kicks it, the returner once he has it (by who is nearest the
+// ball, near enough to hold it); nobody while it is in the air or on the tee
+function kickHolder(s, e, rk) {
+  const d = (j) => Math.hypot(s.P[j][0] - s.ball[0], s.P[j][1] - s.ball[1]), ret = d(21) < d(0);
+  return s.ball[2] > 1.6 || Math.min(d(0), d(21)) > 1.2 || (!ret && e.act !== 'punt') ? { car: null } : ret ? { car: e.who ?? WR3, carTeam: rk } : { car: P_AT, carTeam: 1 - rk };
 }
 // a returned kick (GM-19): the kick as kickScene has it till he catches it, the twenty-two easing from their places
 // to where the return starts; from the catch, the return as the engine played it (the return unit first, its men by
@@ -432,6 +460,7 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'horn') { const sw = Math.sin(sec * Math.PI * 2 + n * 0.3) * 0.7; return GP.horn.map((p, i) => (i <= 1 || (i >= 3 && i <= 6) ? [p[0] + sw * (i <= 1 ? 1 : 0.6), p[1]] : p)); }
   if (key === 'sigTD') return GP.armsUp;
   if (key === 'sigFirst') return GP.sigFirst;
+  if (key === 'fair') return Math.floor(sec * 4 + n) % 2 ? GP.sky : mix(GP.sky, F.stand, 0.4); // (GR-14 the fair catch: an arm up over his head, waved)
   if (key === 'coach') return Math.floor(sec * 0.7 + n) % 3 === 0 ? F.whistle : F.stand;
   return F.stand;
 }
@@ -481,7 +510,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
       list.add(s[2] - 0.004, () => { scr.rect(tx, ty, Math.max(1, Math.round(tall / 18)), len, W); scr.set(tx, ty + len, H); }); }
     if (a.pole) { const p0 = [a.at[0] + 0.5, 0, a.at[1] - 0.3], s2 = onScreen(c, p0); if (s2) list.add(s2[2] - 0.01, () => { line3(scr, c, p0, [p0[0], 2.4, p0[2]], H); line3(scr, c, [p0[0] - 0.25, 2.4, p0[2]], [p0[0] + 0.25, 2.4, p0[2]], W); }); }
     // GB-3 the ball in his arm: at his tucked hand, in front of his chest, drawn with him (hidden behind those in front)
-    if (a.carry && ball && ball[2] < 1.6) { const l = Math.hypot(hd[0], hd[1]), h = ps[6], fx = (h[0] * UNIT) / l, up = -h[1] * UNIT + (a.up || 0); list.add(s[2] - 0.05, () => drawBall(scr, c, [a.at[0] + hd[0] * fx, a.at[1] + hd[1] * fx, up - 0.15])); }
+    if (a.carry && ball && ball[2] < 1.6) { const l = Math.hypot(hd[0], hd[1]), h = ps[6], fx = (h[0] * UNIT) / l, up = -h[1] * UNIT + (a.up || 0); list.add(s[2] - 0.05, () => drawBall(scr, c, Object.assign([a.at[0] + hd[0] * fx, a.at[1] + hd[1] * fx, up - 0.15], { axis: [hd[0] / l, 0.4, hd[1] / l] }))); } // (along his forearm, the point up)
   }
   if (ball && !(carrier && ball[2] < 1.6)) { const sb = onScreen(c, [ball[0], ball[2], ball[1]]); if (sb) list.add(sb[2], () => drawBall(scr, c, ball)); } // (in the air or on the grass: with everyone else, by how near it is)
   if (extra) extra(list);
@@ -499,12 +528,27 @@ function figure(scr, s, tall, lk, key) {
 // GB-3 the ball: dark leather in a white rim with its laces, never under two pixels long; in the air it grows with its
 // height (as if it came up toward the lens) and throws a shadow on the grass under it, so a pass's arc reads. It is drawn
 // in its place among the players, not over them: a carried ball is in the carrier's arm (tucked()), his pose the tell
+// GB-3 the ball as a ball: a long leather shape (its length along its axis, ball.axis, in the world) with its laces
+// along one side, small, dark leather in a dark edge; in the air it grows with its height as it comes up toward the
+// lens, its shadow on the grass. Thrown, it spirals (its point along its flight, the laces round and round: ball.spin);
+// kicked or punted, it turns end over end; carried, along the arm; down, on its side; on the tee, stood up on end.
 function drawBall(scr, c, ball) {
-  const [x, z, h] = ball, s = onScreen(c, [x, h + 0.15, z]); if (!s) return;
-  const lift = clamp((h - 1.6) / 6, 0, 1), rx = Math.max(1, Math.round((c.F * 0.15) / s[2]) + Math.round(lift * 2)), ry = Math.max(1, Math.round(rx * 0.6));
-  if (h > 1.8) { const g = onScreen(c, [x, 0, z]); if (g) scr.ellipse(Math.round(g[0]), Math.round(g[1]), Math.max(1, rx - 1), 1, K); }
+  const [x, z, h] = ball, ctr = [x, h + 0.15, z], s = onScreen(c, ctr); if (!s) return; 
+  const lift = clamp((h - 1.6) / 6, 0, 1), grow = 1 + lift * 0.9, R = 0.12 * grow, L = 0.2 * grow, ax = ball.axis || [1, 0, 0];
+  const p1 = onScreen(c, [ctr[0] + ax[0] * L, ctr[1] + ax[1] * L, ctr[2] + ax[2] * L]), p2 = onScreen(c, [ctr[0] - ax[0] * L, ctr[1] - ax[1] * L, ctr[2] - ax[2] * L]); if (!p1 || !p2) return;
+  if (h > 1.8) { const g = onScreen(c, [x, 0, z]); if (g) scr.ellipse(Math.round(g[0]), Math.round(g[1]), Math.max(1, Math.round((c.F * L) / g[2])), 1, K); }
   const px = Math.round(s[0]), py = Math.round(s[1]); if (scr.note('ball', px, py, {})) return;
-  scr.ellipse(px, py, rx + 1, ry + 1, K); scr.ellipse(px, py, rx, ry, S); if (h > 1.6) scr.ellipse(px, py, rx + 2, ry + 2, K); if (rx > 1) scr.rect(px - (rx - 1), py, rx * 2 - 1, 1, W); else scr.set(px, py, W); // (leather brown with white laces in a dark edge: it reads on the grass and against either kit, light or dark)
+  // (never smaller than a few pixels: at the main camera's distance it is still a ball, a dark edge round leather and a lace)
+  const r = Math.max(1.1, (c.F * R) / s[2]), sc = Math.max(1, 1.6 / Math.max(0.01, Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) / 2));
+  const ax1 = s[0] + (p1[0] - s[0]) * Math.min(sc, 4), ay1 = s[1] + (p1[1] - s[1]) * Math.min(sc, 4), bx = s[0] + (p2[0] - s[0]) * Math.min(sc, 4), by = s[1] + (p2[1] - s[1]) * Math.min(sc, 4), dx = bx - ax1, dy = by - ay1, ll = dx * dx + dy * dy || 1e-6;
+  const dist = (X, Y) => { const u = clamp(((X - ax1) * dx + (Y - ay1) * dy) / ll, 0, 1), qx = ax1 + dx * u - X, qy = ay1 + dy * u - Y; return [Math.hypot(qx, qy) - r * (0.55 + 0.45 * Math.sin(Math.PI * u)), u]; }; // (a capsule that tapers to its points)
+  const x0 = Math.floor(Math.min(ax1, bx) - r - 2), x1 = Math.ceil(Math.max(ax1, bx) + r + 2), y0 = Math.floor(Math.min(ay1, by) - r - 2), y1 = Math.ceil(Math.max(ay1, by) + r + 2);
+  const laces = ball.spin == null || Math.cos(ball.spin) > -0.2, nx = -dy / Math.sqrt(ll), ny = dx / Math.sqrt(ll), side = ny > 0 ? -1 : 1; // (the laces on the side toward the sky, as it turns)
+  for (let Y = y0; Y <= y1; Y++) for (let X = x0; X <= x1; X++) {
+    const [d, u] = dist(X + 0.5, Y + 0.5); if (d > 1) continue; if (d > 0) { scr.set(X, Y, K); continue; }
+    const off = ((X + 0.5 - ax1 - dx * u) * nx + (Y + 0.5 - ay1 - dy * u) * ny) * side;
+    scr.set(X, Y, laces && u > 0.3 && u < 0.7 && Math.abs(off - r * 0.25 * Math.cos(ball.spin ?? 0)) < 0.6 ? W : S);
+  }
 }
 // (lying down with it: the ball is under him, not in his arm)
 const LYING = new Set(['down', 'pile', 'tumble', 'sprawl', 'dive', 'kneel']);
@@ -648,7 +692,14 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       let lo = tt - BLEND, hi = tt; for (let r = 0; r < 4; r++) { const m = (lo + hi) / 2; if (sceneAt(m).list[n].key === a.key) hi = m; else lo = m; }
       A[n].po.from = { key: was, w: clamp((tt - hi) / BLEND, 0, 1) }; });
     if (b.line && e.aud && A[0] && Math.floor(sec * 1.6) % 2 === 0) A[0].key = 'coach'; // (GK-7 the check: the passer up out of his stance, pointing out the change)
-    const cr = s.car != null ? A.find((a) => a.i === s.car && a.team === (s.carTeam ?? s.team)) : null; if (cr && !LYING.has(cr.key)) cr.carry = true; // (down with it: the ball is under him, on the grass)
+    const cr = s.car != null ? A.slice(0, s.list.length).find((a) => a.i === s.car && a.team === (s.carTeam ?? s.team)) : null; if (cr && !LYING.has(cr.key)) cr.carry = true; // (down with it: the ball is under him, on the grass)
+    if (s.ball) { const nb = sceneAt(tt + 0.05).ball, v = [(nb[0] - s.ball[0]) / 0.05, (nb[2] - s.ball[2]) / 0.05, (nb[1] - s.ball[1]) / 0.05], sp = Math.hypot(...v), air = s.ball[2] > 0.6 && !cr && sp > 3;
+      const kicked = e.act === 'kick' || e.act === 'punt' || e.act === 'fg', hv = Math.hypot(v[0], v[2]) || 1, fw = [v[0] / hv, 0, v[2] / hv];
+      if (air && kicked) { const th = tt * Math.PI * 2 * 2.6; s.ball.axis = [fw[0] * Math.cos(th), Math.sin(th), fw[2] * Math.cos(th)]; } // (end over end)
+      else if (air) { s.ball.axis = v.map((x) => x / sp); s.ball.spin = tt * 37; } // (a spiral, its point along its flight)
+      else if (e.act === 'kick' && tt < 1.15 && !b.chor) s.ball.axis = [0.15, 1, 0]; // (on the tee)
+      else if (cr) { const hd = cr.head ? [cr.head[0] - cr.at[0], cr.head[1] - cr.at[1]] : [1, 0], l = Math.hypot(...hd) || 1; s.ball.axis = [hd[0] / l, 0.35, hd[1] / l]; }
+      else s.ball.axis = [Math.cos(s.ball[0] * 3.1 + s.ball[1]), 0.05, Math.sin(s.ball[0] * 3.1 + s.ball[1])]; } // (down on its side)
     paint(scr, camFor(s), sd, b, sec, A, s.ball, null, cr?.carry ? cr : null, s.net);
   };
   const view = (scr, f, sec) => {

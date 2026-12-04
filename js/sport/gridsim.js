@@ -250,7 +250,7 @@ export function playSnap(ctx) {
     const L = kick.land, wc = clamp(kick.w ?? MID, 4, WID - 4), at = (a, d, w) => { a.d = d; a.w = clamp(w, 1, WID - 1); a.home = [a.d, a.w]; };
     if (kick.kind === 'punt') {
       const near = Math.max(8, (kick.los - L) * 0.45);
-      at(O[0], 0, wc); at(D[0], kick.los - L + 12, MID); at(D[1], 7 + rng.next() * 4, wc - 4); at(D[2], 7 + rng.next() * 4, wc + 4); at(O[1], D[1].d + 1.5, wc - 5); at(O[2], D[2].d + 1.5, wc + 5); // (the jammers a step behind the gunners)
+      at(O[0], 0, wc); at(D[0], kick.los - L + 12, MID); at(D[1], kick.gap ?? 7 + rng.next() * 4, wc - 4); at(D[2], (kick.gap ?? 7) + rng.next() * 4, wc + 4); // (the gunners as far off him as they got in the hang time) at(O[1], D[1].d + 1.5, wc - 5); at(O[2], D[2].d + 1.5, wc + 5); // (the jammers a step behind the gunners)
       for (let j = 3; j < 11; j++) { at(D[j], near + rng.next() * 6, MID + (j - 6.5) * 4); at(O[j], near - 2 + rng.next() * 4, MID + (j - 6.5) * 4 + 1.5); }
     } else {
       at(O[0], 0, wc); at(O[1], 3, wc + (wc > MID ? -8 : 8)); at(D[0], 45 - L, MID);
