@@ -6,8 +6,8 @@
 // They come drawn with the game (assets/tv/reels.bin, made in a browser by `npm run reels`, about 3 MB as it travels),
 // fetched as the game loads, and played from the first airing: a spot in the file is never drawn in play, so nothing
 // it shows is made for it (a filmed jacket's model, a few seconds' work, is not built for the commercials at all).
-// Whether the file is up to date is the checks' business: it carries a fingerprint of the code the commercials are
-// drawn by, and `npm test` says when that code has changed since (tests/bookshow.mjs). In developer mode each spot from
+// Whether the file is up to date is the checks' business: it notes what each commercial looked like and what the
+// browser drew it with (tools/reelsrc.mjs), and `npm test` fails when either has changed since (tests/reels.mjs). In developer mode each spot from
 // the file airs drawn live the first time instead, checked picture by picture against the file's (within a few pixels:
 // a graphics card may draw a filmed die's edge a pixel apart), and one that does not agree is said so and drawn into
 // frames here. A spot the file does not have is drawn into frames here after it first airs (what it shows is loaded by
@@ -129,7 +129,7 @@ export function unpackFile(buf) {
   let o = 4 + n; return { live: head.live || [], src: head.src ?? null, reels: head.reels.map((r) => { const at = new Uint32Array(buf.slice(o, o + (r.frames + 1) * 4).buffer); o += (r.frames + 1) * 4; const bytes = buf.slice(o, o + r.n); o += r.n; return { id: r.id, at, bytes, frames: r.frames }; }) };
 }
 // (the file's bytes, for the tool that makes it: tools/reels.mjs; live: the ones drawn live, not kept; src: the
-// fingerprint of the code they were drawn by)
+// what they were drawn from: tools/reelsrc.mjs)
 export function packFile(live = [], src = null) {
   const all = [...reels], head = new TextEncoder().encode(JSON.stringify({ reels: all.map(([id, r]) => ({ id, frames: r.frames, n: r.bytes.length })), live, src }));
   const size = 4 + head.length + all.reduce((a, [, r]) => a + r.at.byteLength + r.bytes.length, 0), out = new Uint8Array(size);

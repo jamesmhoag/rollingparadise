@@ -19,6 +19,24 @@ the repository and play it there.
 
 Hover anything — every chip, die, trick, number and button explains itself.
 
+## Deploying
+
+There is still no build step: deploying is publishing the folder as it is (GitHub Pages, or any static host). Before
+you publish:
+
+1. **`npm test` passes.** It runs every check, including the two below.
+2. **The commercials' video is current.** The Sports Book's commercials (every spot and the station's promos) are not
+   drawn in play: they are played from frames drawn ahead, `assets/tv/reels.bin` (TV-16, `js/ui/channels/adreel.js`).
+   **After changing anything a commercial shows** (its shots, words, timing or colours; a drink, die, coat or wallet
+   it films; the sports behind it; the fonts), **run `npm run reels` and commit the new `assets/tv/reels.bin`**. It
+   draws them in a headless browser (Playwright's Chromium: `npx playwright install chromium` once), takes about ten
+   minutes, and is about 4 MB. `npm test` fails until it is done (`tests/reels.mjs`), naming each commercial that has
+   changed: a commercial changed without it would air as it was before. (The sports' trailers, and any spot that
+   does not draw the same picture twice, are drawn live and need nothing.)
+3. **Served over http(s).** The game loads JavaScript modules, the commercials' file and its workers (the Sports
+   Book's games are played on other cores, TV-18: `js/sport/worker.js`, a module worker) from its own folder, so it
+   must be served, not opened from `file://`. A host that compresses files on the way is fine.
+
 ## The loop
 
 1. **Choose a Roller**: Owl the Hustler, Fox the Rascal or Hog the Technician. Each has different per-turn limits, rewards for holding
