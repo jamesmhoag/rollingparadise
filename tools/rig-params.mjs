@@ -2,6 +2,8 @@
 // and rest; the bones and their lengths by build; the flesh. Written from js/ui/body.js itself, so the sheet is the rig.
 //   node tools/rig-params.mjs > docs/RIG.md
 import { SHARE, FULL, HANDS, LIMITS, REST, BODIES, bodyOf, fk, pose, H } from '../js/ui/body.js';
+import { HEADS3, roundVolume, roundHeight } from '../js/ui/heads3d.js';
+import { roundSize, HEAD_SIZE } from '../js/ui/channels/packing.js';
 
 const M_UNIT = 1.8 / H; // (a 23-unit body 1.8 m tall: a unit about 7.8 cm)
 const cm = (u) => `${(u * M_UNIT * 100).toFixed(1)}`;
@@ -63,7 +65,11 @@ p(`| Part | What | ${builds.join(' | ')} |`, `| --- | --- | ${builds.map(() => '
 for (const k of Object.keys(FULL)) p(`| ${k} | ${ROLE[k] ?? ''} | ${Fs.map((F, i) => (BODIES[builds[i]].full[k] != null ? `**${F[k]}**` : `${F[k]}`)).join(' | ')} |`);
 p('', 'Bold marks a build\'s own value.', '');
 p('## Squash and stretch', '', '`pose.stretch[bone]` scales a bone\'s length (lumbar, chest, neck, clav, thighL/R, shinL/R, upperL/R, foreL/R). The flesh on it thins by 1/√k, so the bone reads as keeping its volume.', '');
-p('## Heads', '', 'The twelve animals\' heads (`js/ui/heads3d.js`: owl, hog, fox, ant, yak, emu, olm, eel, cod, bat, asp, fly) are set on the skull point. Their axes are the head joint\'s own, so they nod, tip and turn with `neck` and `head`. Their size is each animal\'s round size from Packing (`roundSize`), the same head against the body the sports use. The sheet: `node tools/rig-sheet.mjs out.png heads`.', '');
+p('## Heads', '', 'The twelve animals\' heads (`js/ui/heads3d.js`: owl, hog, fox, ant, yak, emu, olm, eel, cod, bat, asp, fly) are set on the skull point. Their axes are the head joint\'s own, so they nod, tip and turn with `neck` and `head`.', '',
+  `Every head holds the same volume: ${HEAD_SIZE.volume} cubic units, counting what its parts fill above the top of the neck (so an emu\'s or an asp\'s neck and an olm\'s nub count as neck, not head). A long, flat head and a tall, round one read as one size. The side-on drawings are scaled to stand as tall as their head in the round. The sheet: \`node tools/rig-sheet.mjs out.png heads\`.`, '');
+p('| Head | Volume at size 1 | Size | Height in the round (units) |', '| --- | --- | --- | --- |');
+for (const a of Object.keys(HEADS3)) p(`| ${a} | ${roundVolume(a).toFixed(1)} | ${roundSize(a).toFixed(2)} | ${(roundHeight(a) * roundSize(a)).toFixed(1)} |`);
+p('');
 p('## Simplifications, for review', '',
   '- **The spine is two pieces** (lower back and chest), plus the neck and head. There are no separate vertebrae: a bend is shared between the two pieces.',
   '- **No separate shoulder blade.** The collarbone (`clav`) carries the whole shoulder girdle, raising and bringing it forward. Raising the arm above the shoulder does not yet lift the girdle by itself; it has to be posed. A real shoulder does this automatically: about 1° of shoulder-blade turn for every 2° of arm raise.',

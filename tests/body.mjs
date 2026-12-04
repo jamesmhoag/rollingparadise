@@ -45,6 +45,9 @@ for (const kind of Object.keys(B.BODIES)) for (const yaw of [0, 0.8, 1.57, 3.14,
     try { B.draw(s, B.pose(), { skin: 2, suit: 0 }, { x: 60, y: 130, z: 4, yaw, body, head3: head3(a), head3size: 1 }); } catch (e) { threw = e.message; }
     const top = 130 - Math.round(sk.joints.skull[1] * 4) - 2, above = s.px.slice(0, Math.max(0, top) * 120).some((q) => q !== 4);
     ok(!threw && above, `BR-6 the ${a}'s head on the rig, turned ${yaw}${threw ? `: ${threw}` : above ? '' : ': nothing drawn above the neck'}`); } }
+// BR-6 every head holds the same amount at its size (the same volume, not the same box: docs/RIG.md, "Heads")
+{ const { HEADS3, roundVolume } = await import('../js/ui/heads3d.js'), { roundSize, HEAD_SIZE } = await import('../js/ui/channels/packing.js');
+  for (const a of Object.keys(HEADS3)) { const v = roundVolume(a) * roundSize(a) ** 3; ok(Math.abs(v / HEAD_SIZE.volume - 1) < 0.03, `BR-6 the ${a}'s head holds ${v.toFixed(1)} cubic units (all hold ${HEAD_SIZE.volume})`); } }
 // BR-7 the starting poses (step 2, tools/rig-poses.mjs): each measured back off the skeleton within its reference's
 // ranges, reached without passing a joint's range, the feet on and off the ground as the moment has them, a still
 // pose's weight over its feet and its knees out over them

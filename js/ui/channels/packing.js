@@ -6,7 +6,7 @@ import { emblem, logo, lockupSize, stinger, stingerAt, replayEdges } from '../st
 import { stopPlan, shotIn } from '../cutaway.js';
 import { W, E, S, K, H, M, darker, shadeOf, TV_W as SW, TV_H as SH, place, mix, snap, figure, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, textWidth, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { athlete, unplace, BUILDS } from '../athlete.js';
-import { head3, roundHeight } from '../heads3d.js';
+import { head3, roundHeight, roundVolume } from '../heads3d.js';
 import { frame, AD_SECS, ADS, script, broadcast, highlights, PARTS, OVER_SHOULDER } from '../../sport/packing.js';
 import { ANIMALS, PACKERS, classOf, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
@@ -741,7 +741,7 @@ function person(scr, J, gy, dir, look, animal, fig, sec, cam, o = {}) {
   const x = cam ? 80 + (off * Math.cos(th) + (o.near || 0) * Math.sin(th) * Z) * zoom : hx, y = cam ? cam.gy + (gy - GROUND) * zoom + depth * Math.sin(cam.pitch) * Z * zoom : gy;
   if (o.side != null) { const up = (gy - J[HIP][1]) * zoom; const gone = scr.note('actor', Math.round(x), Math.round(y - up), { side: o.side }); scr.note('part', Math.round(x), Math.round(y - up * 2.1), { side: o.side }); if (gone) o = { ...o, only: [] }; } // (the hip and about the head: HL-12)
   const z = Z * zoom, yaw = sq ? undefined : dir * th + (o.turn || 0), round = sq || Math.abs(yaw) > 0.25, shade = HEAD_LOOK.style === 'shade';
-  const head = round ? { head3: head3(animal, { turn: sq ? Math.sin(sec * 1.3) * 0.5 : -(o.turn || 0) * 0.6, size: roundSize(animal) }) } : { head: (Jr) => { const px = headFor(animal, Jr, dir, fig, sec, headScale(z), o.mood); return shade ? shaded(px) : px; } };
+  const head = round ? { head3: head3(animal, { turn: sq ? Math.sin(sec * 1.3) * 0.5 : -(o.turn || 0) * 0.6, size: roundSize(animal) }) } : { head: (Jr) => { const px = headFor(animal, Jr, dir, fig, sec, headScale(z, animal), o.mood); return shade ? shaded(px) : px; } };
   return athlete(scr, unplace(J, hx, gy, dir * far, Z), look, { x: Math.round(x), y: Math.round(y), z, dir, plane: sq, yaw, pitch: cam?.pitch || 0, build: o.build || BUILDS.packing, only: o.only, near: o.depth || 0, hold: o.hold, join: o.join, ...head });
 }
 // The cameras (BC-18). The main one is side on to the mat, wide. A hold put on is watched from closer; the fight at
@@ -981,14 +981,15 @@ function blownUp(px, f) {
   for (let ty = Math.floor(y0 * f); ty < Math.ceil((y1 + 1) * f); ty++) for (let tx = Math.floor(x0 * f); tx < Math.ceil((x1 + 1) * f); tx++) { const c = at.get(`${Math.floor(tx / f)},${Math.floor(ty / f)}`); if (c !== undefined) out.push([tx, ty, c]); }
   return out;
 }
-// One size for every head (AN-10, AN-11): a head is HEAD_SIZE.units of the body's units tall (the average animal's;
-// each keeps its own drawing's height against the others), at whatever zoom the body is drawn, and the same whether it
-// is its drawing, side on, or in the round. headScale(z): the drawing's pixels per pixel at zoom z; roundSize(animal):
-// the size to give heads3d's head3 so it stands as tall as that animal's drawing.
-export const HEAD_SIZE = { units: 5.6 };
-const DRAWN_AVG = Object.values(HEADS).reduce((a, h) => a + h.art.length, 0) / Object.keys(HEADS).length;
-export const headScale = (z) => (HEAD_SIZE.units * z) / DRAWN_AVG;
-export const roundSize = (animal) => ((HEADS[animal] || HEADS.owl).art.length / DRAWN_AVG) * HEAD_SIZE.units / roundHeight(animal);
+// One size for every head (AN-10, AN-11): every animal's head holds the same amount, HEAD_SIZE.volume cubic units of
+// the body's (heads3d roundVolume: what its parts fill above the neck), not the same height or the same box, so a long
+// flat head (the eel, the cod, the olm) and a tall round one (the owl) read as one size, and a small one on a long neck
+// (the emu) is not shrunk by its neck. That holds at whatever zoom the body is drawn, and the same whether it is the
+// drawing, side on, or in the round: roundSize(animal) is the size to give heads3d's head3; headScale(z, animal) the
+// drawing's pixels per pixel at zoom z, so the drawing stands as tall as the head in the round.
+export const HEAD_SIZE = { volume: 32 };
+export const roundSize = (animal) => Math.cbrt(HEAD_SIZE.volume / roundVolume(animal));
+export const headScale = (z, animal = 'owl') => (z * roundHeight(animal) * roundSize(animal)) / (HEADS[animal] || HEADS.owl).art.length;
 // Faces under strain (BC-24): where each drawing's eye and mouth are (in its art), and the two looks. In agony (the one
 // held, in a hold and at the finish): the eye screwed shut, the brow kinked up, the mouth open, a tear running and sweat
 // flying off; straining (the one holding): the eye fixed under a brow drawn down hard, the teeth gritted, sweat off the

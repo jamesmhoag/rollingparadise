@@ -607,3 +607,19 @@ All nine pass after two fixes:
   - the simplifications open for review.
 - **The heads.** The twelve animal heads go on the rig's neck and turn with it. The sheet (`node tools/rig-sheet.mjs out.png heads`) shows each from the side, three-quarter, front and behind, looking up, and turning.
 - **The frame rate for step 3.** The motion is made and captured at 60 frames a second first. The strips and the checks (snaps, easing, slide, arcs) run at 60, so the curves between the poses are judged with nothing hidden between frames. It is then tapered back to the frames the animated poses are shown at: the picture's 24, with poses held where the style wants a hold. The 60 and 24 versions go side by side, so anything lost in the taper shows.
+- **The heads, after review (4 December 2026).** The owner's notes on the heads sheet:
+  - the scale was better at angled shots than side on;
+  - the eel and the cod were far too big;
+  - the olm was too big and sat too far back: its drawing has a nub at the back of the head running down into the shoulders, and its frill sits further forward;
+  - the asp sat back the same way and was too small;
+  - the emu's head was made tiny by the height of its neck;
+  - the heads should match in volume, not fill the same box.
+
+  The cause: heads were sized so that their height in the round matched the height of their side-on drawing. A tall drawing (the eel, the cod) gave a big head, and a long neck (the emu) gave a small one. Measured as volume above the neck, they ranged from 7 cubic units (the emu) to 113 (the cod), sixteen times apart.
+
+  What changed:
+  - Every head is now sized to the same volume, 32 cubic units (`HEAD_SIZE.volume` in packing.js, measured by `roundVolume` in heads3d.js). The side-on drawings are scaled to stand as tall as their own head in the round (`headScale(z, animal)`), so AN-11 still holds.
+  - The olm has its nub down into the shoulders, its head runs forward from the nub, it is a little shorter and fuller, and its gills fan out from just behind the eyes.
+  - The asp's head is out in front of its short neck.
+  - The emu's head is half again as big, and its neck extends up with it.
+  - This applies in every sport, not only on the rig. BR-6 holds the volumes equal.

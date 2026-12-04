@@ -149,7 +149,24 @@ Bold marks a build's own value.
 
 ## Heads
 
-The twelve animals' heads (`js/ui/heads3d.js`: owl, hog, fox, ant, yak, emu, olm, eel, cod, bat, asp, fly) are set on the skull point. Their axes are the head joint's own, so they nod, tip and turn with `neck` and `head`. Their size is each animal's round size from Packing (`roundSize`), the same head against the body the sports use. The sheet: `node tools/rig-sheet.mjs out.png heads`.
+The twelve animals' heads (`js/ui/heads3d.js`: owl, hog, fox, ant, yak, emu, olm, eel, cod, bat, asp, fly) are set on the skull point. Their axes are the head joint's own, so they nod, tip and turn with `neck` and `head`.
+
+Every head holds the same volume: 32 cubic units, counting what its parts fill above the top of the neck (so an emu's or an asp's neck and an olm's nub count as neck, not head). A long, flat head and a tall, round one read as one size. The side-on drawings are scaled to stand as tall as their head in the round. The sheet: `node tools/rig-sheet.mjs out.png heads`.
+
+| Head | Volume at size 1 | Size | Height in the round (units) |
+| --- | --- | --- | --- |
+| owl | 36.2 | 0.96 | 4.6 |
+| hog | 43.2 | 0.90 | 4.3 |
+| fox | 36.3 | 0.96 | 5.5 |
+| ant | 29.1 | 1.03 | 6.9 |
+| yak | 44.5 | 0.90 | 5.6 |
+| emu | 8.6 | 1.55 | 9.9 |
+| olm | 28.3 | 1.04 | 5.5 |
+| eel | 32.5 | 0.99 | 4.4 |
+| cod | 33.5 | 0.98 | 4.3 |
+| bat | 38.2 | 0.94 | 5.5 |
+| asp | 27.0 | 1.06 | 5.6 |
+| fly | 29.3 | 1.03 | 5.8 |
 
 ## Simplifications, for review
 

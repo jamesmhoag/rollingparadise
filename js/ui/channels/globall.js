@@ -189,7 +189,7 @@ function actor(scr, pose, x, y, dir, z, look, animal, sec, o = {}) {
   const build = BUILDS[o.build] || BUILDS.globall, sk = rig(pose, o.plane || 'side', build);
   // (side on, the head is its drawing, in profile; square to the camera it is in the round, face or back of the head to
   // us, looking a little along the stands one way and then the other)
-  const round = o.plane === 'front' || o.plane === 'back' || Math.abs(o.turn || 0) > 0.25, heads = round ? { head3: head3(animal, { turn: Math.sin(sec * 1.3 + x) * 0.5, size: roundSize(animal) }) } : { head: (J) => headFor(animal, J, dir, o.as || 'stand', sec, headScale(z)) }; // (one size against the body at every zoom, either way it faces: AN-10, AN-11)
+  const round = o.plane === 'front' || o.plane === 'back' || Math.abs(o.turn || 0) > 0.25, heads = round ? { head3: head3(animal, { turn: Math.sin(sec * 1.3 + x) * 0.5, size: roundSize(animal) }) } : { head: (J) => headFor(animal, J, dir, o.as || 'stand', sec, headScale(z, animal)) }; // (one size against the body at every zoom, either way it faces: AN-10, AN-11)
   const at = { x: Math.round(x), y: Math.round(y), z, dir, plane: o.plane, build, sk, pat: o.pat, accent: o.accent, ...heads };
   const j = athlete(scr, pose, look, { ...at, dry: true });
   if (o.draw === false) return j; // (only where the pose puts its joints)
