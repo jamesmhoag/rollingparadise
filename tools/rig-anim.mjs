@@ -22,22 +22,32 @@ import { roundSize } from '../js/ui/channels/packing.js';
 
 export const M_UNIT = 1.8 / H; // (metres a unit, a 1.8 m athlete)
 const body = bodyOf('globall');
-// the gaits: their keys (the passed starting poses, by name), when in the stride each falls, the foot it stands on;
-// and the squash and stretch at each key (lengths of the segments, 1 is as built)
+// the gaits, each at its own pace and the step rate and contact time measured at that pace (runcycle.js): their keys
+// (the passed starting poses, by name), when in the stride each falls, the feet down in it; the squash and stretch at
+// each key (lengths of the segments, 1 is as built); and the accents (a channel or two between the keys). The weight:
+// the body gathered most at mid-stance, the shoulders and the head sinking just after it as the load comes on, the
+// trunk folding a touch over the landing; more of each the faster and harder the gait lands.
+const reach = (k, h) => ({ key: 'touchdown', shift: -k, ch: { 'knee*.flex': -h, 'hip*.flex': 3 } });
+const load = (sh, nk, fold, w = 0.12) => [{ key: 'mid-stance', shift: 0.02, width: w, ch: { 'clav*.elev': -sh, 'clav+.elev': -sh, 'neck.flex': nk } }, { key: 'touchdown', shift: 0.04, width: w, ch: { 'lumbar.flex': fold } }];
+const sq = (k) => ({ lumbar: 1 - 0.07 * k, chest: 1 - 0.04 * k, thighR: 1 - 0.03 * k, shinR: 1 - 0.03 * k });
+const st = (k) => ({ lumbar: 1 + 0.025 * k, chest: 1 + 0.012 * k, thighR: 1 + 0.03 * k, shinR: 1 + 0.03 * k });
 export const GAITS = {
-  sprint: { pace: 9, keys: [['sprint touchdown', 'td', 'R'], ['sprint mid-stance', 'mid', 'R'], ['sprint toe-off', 'off', 'R'], ['sprint flight', 'fly', null]],
-    accents: [{ before: 0.035, ch: { knee: -8, hip: 3 } }],
-    squash: { mid: { lumbar: 0.95, chest: 0.97, thighR: 0.98, shinR: 0.98 }, off: { lumbar: 1.02, chest: 1.01, thighR: 1.03, shinR: 1.03 }, fly: { lumbar: 1.03, chest: 1.02, shinR: 1.02, thighL: 1.01 } } },
+  walk: { pace: 1.3, keys: [['walk heel strike', 'hs', 'RL'], ['walk loading', 'load', 'RL'], ['walk mid-stance', 'wmid', 'R'], ['walk terminal stance', 'term', 'R']],
+    accents: [{ key: 'loading', shift: 0.07, ch: { 'knee+.flex': 20, 'ankle+.flex': 12 } }, /* (the foot just off the ground picked up: the knee folding and the toe coming up, so it clears) */ { key: 'heel strike', shift: 0.04, width: 0.15, ch: { 'lumbar.flex': 1.5 } }, { key: 'loading', shift: 0.03, width: 0.15, ch: { 'clav*.elev': -2, 'clav+.elev': -2, 'neck.flex': 2 } }],
+    squash: { load: { lumbar: 0.985, chest: 0.99 }, term: { lumbar: 1.01 } } },
   jog: { pace: 3.5, keys: [['jog touchdown', 'td', 'R'], ['jog mid-stance', 'mid', 'R'], ['jog toe-off', 'off', 'R']],
-    accents: [{ before: 0.04, ch: { knee: -10, hip: 2 } }],
-    squash: { mid: { lumbar: 0.97, chest: 0.98, thighR: 0.99, shinR: 0.99 }, off: { lumbar: 1.015, thighR: 1.02, shinR: 1.02 } } },
+    accents: [reach(0.04, 10), ...load(5, 4, 2)], squash: { mid: sq(0.6), off: st(0.5) } },
+  run: { pace: 5, keys: [['run touchdown', 'td', 'R'], ['run mid-stance', 'mid', 'R'], ['run toe-off', 'off', 'R'], ['run flight', 'fly', '']],
+    accents: [reach(0.035, 9), ...load(7, 6, 3)], squash: { mid: sq(0.75), off: st(0.8), fly: { lumbar: 1.025, chest: 1.015, shinR: 1.015 } } },
+  sprint: { pace: 9, keys: [['sprint touchdown', 'td', 'R'], ['sprint mid-stance', 'mid', 'R'], ['sprint toe-off', 'off', 'R'], ['sprint flight', 'fly', '']],
+    accents: [reach(0.035, 8), ...load(8, 6, 3)], squash: { mid: sq(1), off: st(1), fly: { lumbar: 1.03, chest: 1.02, shinR: 1.02, thighL: 1.01 } } },
 };
 export function gait(name, take) {
-  const g = GAITS[name], d = RC.duty(g.pace), T = 2 / RC.stepRate(g.pace), when = { td: 0, mid: 0.45 * d, off: d, fly: d + 0.25 * (0.5 - d) };
-  const keys = g.keys.map(([pn, w, st]) => { const p = POSES.find((q) => q.name === pn), P = fit(p.base, p.want, body).P; if (take !== 'before' && g.squash[w]) P.stretch = { ...g.squash[w] }; return { name: pn, at: when[w], P, stance: st, lift: p.lift || 0 }; });
+  const g = GAITS[name], d = RC.duty(g.pace), T = 2 / RC.stepRate(g.pace), when = { td: 0, mid: 0.45 * d, off: d, fly: d + 0.25 * (0.5 - d), hs: 0, load: d - 0.5, wmid: 0.3, term: 0.45 };
+  const keys = g.keys.map(([pn, w, stc]) => { const p = POSES.find((q) => q.name === pn), P = fit(p.base, p.want, body).P; if (take !== 'before' && g.squash[w]) P.stretch = { ...g.squash[w] }; return { name: pn, at: when[w], P, stance: stc, side: 'R', lift: p.lift || 0 }; });
   const o = { body, stride: T, speed: g.pace / M_UNIT, g: 9.81 / M_UNIT, how: take === 'before' ? 'linear' : 'eased', overlap: take !== 'before', squash: take !== 'before', accents: take === 'before' ? [] : g.accents };
   const at = cycle(keys, o);
-  return { at, T, d, keys, o, pace: g.pace };
+  return { at, T, d, keys, o, pace: g.pace, name };
 }
 
 // ---------- the taper to the picture's rate ----------
@@ -142,12 +152,20 @@ function video(file, panels, seconds, slow = 1, scale = 4) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [dir = 'rig-anim', ...which] = process.argv.slice(2); fs.mkdirSync(dir, { recursive: true });
   const argv = process.argv; process.argv = argv.slice(0, 2).concat(['x.png']); const { sheet } = await import('./tv-shots.mjs'); process.argv = argv;
+  // the four gaits side by side, each at its own pace (the ground going by under each at that pace): at 60, tapered to
+  // 24, and at a quarter speed
+  if (!which.length) {
+    const names = Object.keys(GAITS), gs = names.map((n) => gait(n, 'after')), lab = (n) => `${n.toUpperCase()} ${GAITS[n].pace} M/S`;
+    const at60 = gs.map((G, i) => ({ w: 100, h: 120, frame: (t) => { const P = G.at(Math.floor(t * 60 + 1e-9) / 60); return cellOf(P, P.world, { w: 100, h: 120, z: 3.6, label: lab(names[i]) }); } }));
+    const at24 = gs.map((G, i) => { const tp = taper(G, 24, 40); return { w: 100, h: 120, frame: (t) => { const P = G.at(tp(Math.floor(t * 24 + 1e-9))); return cellOf(P, P.world, { w: 100, h: 120, z: 3.6, label: lab(names[i]) }); } }; });
+    video(`${dir}/gaits.mp4`, at60, 4); video(`${dir}/gaits-24.mp4`, at24, 4); video(`${dir}/gaits-quarter.mp4`, at60, 8, 0.25);
+  }
   for (const name of which.length ? which : Object.keys(GAITS)) {
     const takes = { before: gait(name, 'before'), after: gait(name, 'after') }, out = {};
     for (const [tk, G] of Object.entries(takes)) out[tk] = measureTake(G).res;
     const a24 = measureTake(takes.after, 24).res, tp = taper(takes.after), t24 = measureTake(takes.after, 24, 2, tp).res;
     const f = (r) => `bones ${r.bones.toExponential(1)}; outside ${r.outside}${r.outsideWhat.length ? ` (${r.outsideWhat.join(', ')})` : ''}; slide ${r.slide.toFixed(3)} u; under ${r.under.toFixed(2)} u; down ${r.down.toFixed(1)} fr of ${r.strideFrames.toFixed(1)}; flight ${r.flight.toFixed(1)} fr; snap ${(r.snap.v / 1000).toFixed(0)}k°/s² (${r.snap.k} at ${r.snap.t?.toFixed(3)}s); arcs (peak acceleration, × its average) ${Object.entries(r.arcs).map(([k, v]) => `${k} ${v.max.toFixed(0)} m/s² ×${v.spike.toFixed(1)}`).join(', ')}; eased turns ${(r.easedTurns * 100).toFixed(0)}%; hips bob ${r.bob.toFixed(1)} cm`;
-    console.log(`\n${name} (${takes.after.pace} m/s, a stride ${takes.after.T.toFixed(3)} s, a foot down ${(takes.after.d * takes.after.T).toFixed(3)} s; in the stance the body goes ${takes.after.o.contactUnits.map((u) => (u * M_UNIT).toFixed(2)).join(' / ')} m, in the air ${(takes.after.o.flightUnits * M_UNIT).toFixed(2)} m)`);
+    console.log(`\n${name} (${takes.after.pace} m/s, a stride ${takes.after.T.toFixed(3)} s, a foot down ${(takes.after.d * takes.after.T).toFixed(3)} s; ${takes.after.o.flightUnits != null ? `in the stance the body goes ${takes.after.o.contactUnits.map((u) => (u * M_UNIT).toFixed(2)).join(' / ')} m, in the air ${(takes.after.o.flightUnits * M_UNIT).toFixed(2)} m` : `both feet down ${((takes.after.d - 0.5) * takes.after.T).toFixed(3)} s each step, never in the air; a stride ${(takes.after.pace * takes.after.T).toFixed(2)} m`})`);
     // the taper to 24: where each key moment falls among the picture's frames (a 24th of a second each)
     const G = takes.after, moments = [...G.keys.map((k) => [k.name.replace(/^\w+ /, ''), k.at]), ...G.keys.map((k) => [`${k.name.replace(/^\w+ /, '')} (other foot)`, k.at + 0.5])].sort((a, b) => a[1] - b[1]);
     console.log(`  at 24: ${moments.map(([nm, at]) => { const fr = at * G.T * 24, off = Math.abs(fr - Math.round(fr)); return `${nm} frame ${fr.toFixed(2)}${off <= 0.25 ? ' (caught)' : ` (between: ${(off / 24 * 1000).toFixed(0)} ms off)`}`; }).join('; ')}`);

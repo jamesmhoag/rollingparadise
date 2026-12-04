@@ -23,7 +23,7 @@ export function measure(sk) {
     m[`knee${s}`] = m[`thigh${s}`] - m[`shank${s}`]; m[`hip${s}`] = m[`thigh${s}`] + m.trunk;
     m[`foot${s}`] = Math.atan2(J[`ball${s}`][1] - J[`heel${s}`][1], J[`ball${s}`][0] - J[`heel${s}`][0]) * D; // (+ toe up)
     m[`arm${s}`] = seg(J[`shoulder${s}`], J[`elbow${s}`]); m[`elbow${s}`] = angle3(sub(J[`elbow${s}`], J[`shoulder${s}`]), sub(J[`wrist${s}`], J[`elbow${s}`]));
-    m[`low${s}`] = Math.min(J[`heel${s}`][1], J[`ball${s}`][1], J[`toe${s}`][1]); // (the foot's lowest bone point above the ground)
+    const fr = sk.body.F.footR; m[`low${s}`] = Math.min(J[`heel${s}`][1] - fr * 0.7, J[`ball${s}`][1] - fr * 0.7, J[`toe${s}`][1] - fr * 0.45); // (the foot's sole: its lowest point above the ground)
   }
   let w = 0, x = 0; for (const [, k, a, b] of MASS) { w += k; x += k * (J[a][0] + J[b][0]) / 2; } m.com = x / w;
   return m;
@@ -47,6 +47,10 @@ export function fit(base, want, body, lift = 0) {
     }
     if (want.trunk != null) sp.spine.flex += want.trunk - m.trunk;
   }
+  // both feet down (a walk between steps): the trailing leg's knee found so its foot meets the ground the leading one
+  // stands on (the step's length and the hips' height agree); the knee then measured against its range like the rest
+  if (want.level) { const s = want.level, o2 = s === 'L' ? 'R' : 'L', gap = (k) => { side('knee', s).flex = k; const m = measure(fk(pose(sp), body)); return m[`low${s}`] - m[`low${o2}`]; };
+    let a = 0, b = 90, ga = gap(a), gb = gap(b); for (let i = 0; i < 40 && Math.sign(ga) !== Math.sign(gb); i++) { const c = (a + b) / 2, gc = gap(c); if (Math.sign(gc) === Math.sign(ga)) { a = c; ga = gc; } else { b = c; gb = gc; } } gap((a + b) / 2); }
   // past its range a joint is held (pose() does it) and the measure misses: that is a failed pose, not a quiet fix
   const P = pose(sp), out = { P, spec: sp, raw: sp };
   if (lift) { const g = fk(P, body).ground ?? 0; P.root = { ...P.root, y: g + lift }; }
@@ -69,6 +73,17 @@ export function fit(base, want, body, lift = 0) {
 //  JOG     Physiopedia, running biomechanics (and the run family's table in this doc): touchdown knee 10–35, thigh
 //          20–40; mid-stance knee 35–60; toe-off knee 10–35, thigh −35 to −10; the swing knee's most 100–135; trunk
 //          3–10° lean.
+//  RUN     5 m/s, between the jog and the sprint (the run family's table in this doc, from Nagahara's regressions and
+//          Physiopedia): touchdown knee 10–35, thigh 20–40, the foot landing on the midfoot to the heel (−8 to 15);
+//          mid-stance knee 35–60, the swing knee's most 115–145; toe-off knee 10–30, thigh −40 to −15; trunk 4–12. The
+//          flight's thigh (45–65) is between the jog's and the sprint's highest, not measured at this pace.
+//  WALK    the standard clinical gait figures (Perry and Burnfield, Gait Analysis; Winter, Biomechanics and Motor
+//          Control of Human Movement): heel strike at 0% of the stride, the hip flexed about 30° (the thigh 18–30
+//          from vertical), the knee 0–8, the ankle neutral so the foot is up 12–28 at the heel; the other foot then on
+//          its toes, the knee 10–40; loading response (10%) the knee 12–22, the foot flat, the other foot's toe-off
+//          (knee 30–48, the foot 40–65 down on the toes); mid-stance (30%) the thigh −5 to 8, the knee 3–15, the
+//          swing knee at its most (50–70); terminal stance (45%) the thigh −10 to −22, the knee 0–12, the heel up
+//          4–20, the swing leg reaching (thigh 20–32, knee 0–15); trunk 0–6.
 //  STAND   PMC4951090 (side-stepping in an upright and a squat posture), table 3: upright knee 7.1 ± 6.8 / 10.4 ± 6.5,
 //          hip 13.7 ± 7.6 / 15.2 ± 7.4, trunk 9.7 ± 5.5; the squat (athletic) posture knee 41.1 ± 9.2 / 42.7 ± 8.6,
 //          hip 43.4 ± 13.3 / 44.4 ± 13.2, trunk 25.0 ± 8.5.
@@ -111,6 +126,41 @@ export const POSES = [
     base: { root: { tilt: 11, yaw: 4 }, spine: { twist: -8 }, look: { flex: -4 }, toe: { R: { up: 40 } }, ankle: { L: { flex: 10 } }, fore: { pron: 30 }, hand: 'relaxed' },
     want: { thigh: { R: -22, L: 35 }, knee: { R: 22, L: 80 }, foot: { R: -38 }, trunk: 7, arm: { L: -32, R: 30 }, elbow: { L: 105, R: 90 } },
     ref: { thighR: [-35, -10], kneeR: [10, 35], trunk: [3, 10] } },
+  // the run (5 m/s): the right foot down at touchdown, mid-stance and toe-off, then the flight with the left knee highest
+  { name: 'run touchdown', family: 'run', src: 'RUN', stance: 'R',
+    base: { root: { tilt: 12, yaw: -5 }, ankle: { L: { flex: 0 } }, spine: { twist: 10 }, look: { flex: -5 }, fore: { pron: 25 }, hand: 'relaxed' },
+    want: { thigh: { R: 28, L: -2 }, knee: { R: 22, L: 110 }, foot: { R: 2 }, trunk: 7, arm: { L: 35, R: -38 }, elbow: { L: 90, R: 105 } },
+    ref: { thighR: [20, 40], kneeR: [10, 35], footR: [-8, 15], trunk: [4, 12] } },
+  { name: 'run mid-stance', family: 'run', src: 'RUN', stance: 'R',
+    base: { root: { tilt: 12 }, ankle: { L: { flex: 8 } }, spine: { twist: 2 }, look: { flex: -5 }, fore: { pron: 25 }, hand: 'relaxed' },
+    want: { thigh: { R: 8, L: 30 }, knee: { R: 40, L: 125 }, foot: { R: 0 }, trunk: 7, arm: { L: 4, R: -6 }, elbow: { L: 90, R: 95 } },
+    ref: { kneeR: [35, 60], kneeL: [115, 145], trunk: [4, 12], footR: [-4, 4] } },
+  { name: 'run toe-off', family: 'run', src: 'RUN', stance: 'R',
+    base: { root: { tilt: 13, yaw: 5 }, spine: { twist: -10 }, look: { flex: -4 }, toe: { R: { up: 45 } }, ankle: { L: { flex: 12 } }, fore: { pron: 25 }, hand: 'relaxed' },
+    want: { thigh: { R: -24, L: 50 }, knee: { R: 18, L: 95 }, foot: { R: -52 }, trunk: 8, arm: { L: -38, R: 40 }, elbow: { L: 110, R: 88 } },
+    ref: { thighR: [-40, -15], kneeR: [10, 30], trunk: [4, 12] } },
+  { name: 'run flight', family: 'run', src: 'RUN', stance: null, lift: 0.6,
+    base: { root: { tilt: 12, yaw: 6 }, spine: { twist: -12 }, look: { flex: -5 }, toe: { R: { up: 15 } }, ankle: { L: { flex: 10 }, R: { flex: -30 } }, fore: { pron: 25 }, hand: 'relaxed' },
+    want: { thigh: { L: 55, R: -18 }, knee: { L: 85, R: 70 }, trunk: 7, arm: { R: 45, L: -45 }, elbow: { R: 88, L: 115 } },
+    ref: { thighL: [45, 65], trunk: [4, 12], thighR: [-40, -10] } },
+  // the walk (1.3 m/s): both feet down at the right heel's strike and at the left toe's leaving; then the right foot
+  // alone under the body (mid-stance), and its heel rising as the left leg reaches out (terminal stance)
+  { name: 'walk heel strike', family: 'walk', src: 'WALK', stance: 'RL',
+    base: { root: { tilt: 8, yaw: -4, roll: 0 }, spine: { twist: 5 }, look: { flex: -2 }, toe: { L: { up: 30 } }, fore: { pron: 35 }, hand: 'relaxed' },
+    want: { thigh: { R: 24, L: -16 }, knee: { R: 3, L: 21 }, foot: { R: 20, L: -26 }, level: 'L', trunk: 3, arm: { L: 18, R: -18 }, elbow: { L: 25, R: 18 } },
+    ref: { thighR: [18, 30], kneeR: [0, 8], footR: [12, 28], thighL: [-22, -8], kneeL: [10, 40], footL: [-40, -15], trunk: [0, 6] } },
+  { name: 'walk loading', family: 'walk', src: 'WALK', stance: 'RL',
+    base: { root: { tilt: 8, yaw: -3 }, spine: { twist: 4 }, look: { flex: -2 }, toe: { L: { up: 50 } }, fore: { pron: 35 }, hand: 'relaxed' },
+    want: { thigh: { R: 20, L: -10 }, knee: { R: 17, L: 31 }, foot: { R: 0, L: -52 }, level: 'L', trunk: 3, arm: { L: 15, R: -15 }, elbow: { L: 25, R: 18 } },
+    ref: { kneeR: [12, 22], footR: [-3, 3], kneeL: [30, 48], footL: [-65, -40], trunk: [0, 6] } },
+  { name: 'walk mid-stance', family: 'walk', src: 'WALK', stance: 'R', clear: 0.15, /* (a walking foot clears the ground by 1–2 cm at mid-swing: Winter's minimum toe clearance) */
+    base: { root: { tilt: 8, roll: 2 }, look: { flex: -2 }, ankle: { L: { flex: 6 } }, fore: { pron: 35 }, hand: 'relaxed' },
+    want: { thigh: { R: 2, L: 25 }, knee: { R: 8, L: 63 }, foot: { R: 0 }, trunk: 3, arm: { L: 0, R: 0 }, elbow: { L: 20, R: 20 } },
+    ref: { thighR: [-5, 8], kneeR: [3, 15], kneeL: [50, 70], thighL: [15, 30], footR: [-3, 3], trunk: [0, 6] } },
+  { name: 'walk terminal stance', family: 'walk', src: 'WALK', stance: 'R', clear: 0.15,
+    base: { root: { tilt: 8, yaw: 4 }, spine: { twist: -5 }, look: { flex: -2 }, toe: { R: { up: 15 } }, ankle: { L: { flex: 8 } }, fore: { pron: 35 }, hand: 'relaxed' },
+    want: { thigh: { R: -16, L: 26 }, knee: { R: 5, L: 8 }, foot: { R: -12 }, trunk: 3, arm: { L: -16, R: 16 }, elbow: { L: 18, R: 25 } },
+    ref: { thighR: [-22, -10], kneeR: [0, 12], footR: [-20, -4], thighL: [20, 32], kneeL: [0, 15], trunk: [0, 6] } },
 ];
 // ---------- the verdict ----------
 export function judge(p, body) {
@@ -124,7 +174,7 @@ export function judge(p, body) {
   // the feet: the one on the ground on it, the other off it; in flight, both off it
   const feet = [];
   for (const s of ['L', 'R']) {
-    const on = p.still || p.stance === s, v = m[`low${s}`], ok = on ? Math.abs(v) < 0.35 : v > 0.4;
+    const on = p.still || (p.stance || '').includes(s), v = m[`low${s}`], ok = on ? Math.abs(v) < 0.35 : v > (p.clear ?? 0.25); /* (a swinging foot 2 cm and more off the ground; a walk's less) */
     feet.push({ k: `${s} foot ${on ? 'on the ground' : 'off the ground'}`, v, ok }); pass &&= ok;
   }
   // the weight: a still pose's centre of mass over its feet (the ready stance's over the front half of them)

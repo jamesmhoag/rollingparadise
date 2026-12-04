@@ -685,3 +685,62 @@ Now the hips are lowest at mid-stance, and toe-off is as high as touchdown.
   - The open item is the stance knee at toe-off. Reaching to the footprint, it straightens in the last 20 ms of contact (about 1150°/s, about twice the measured rate), then turns at toe-off. That is the largest snap in the take: 149k °/s², against 141k before (at the toes).
   - Moving mid-stance between 35% and 50% of contact doesn't change it. It needs the heel to start rising earlier in the stance, so the knee straightens over the second half instead of the last fifth.
   - The ankles' paths are no smoother than before (×3.5 against ×3.8 and ×3.0), for the same reason.
+
+## The four gaits: walk, jog, run, sprint (December 2026)
+
+The owner's notes on step 3: the run "can be with more weight but is definitely looking good". In the end there are four moves (walk, jog, run and sprint), each distinct and each at the pace of its kind.
+
+Each gait has its own key poses, each judged in step 2 against its own references. Each runs at its own pace, with the step rate and contact time measured at that pace (`runcycle.js`):
+
+| Gait | Pace | Steps a minute | Stride | Foot down | In the air | Both feet down | Hips rise and fall (reference) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Walk | 1.3 m/s | 123 | 0.972 s, 1.26 m | 0.581 s | never | 0.095 s each step | 3.4 cm (2–6) |
+| Jog | 3.5 m/s | 160 | 0.750 s | 0.256 s | 0.119 s | never | 5.1 cm (4–10) |
+| Run | 5 m/s | 188 | 0.639 s | 0.186 s | 0.133 s | never | 7.1 cm (3–9) |
+| Sprint | 9 m/s | 262 | 0.458 s | 0.110 s | 0.119 s | never | 7.6 cm (2–8) |
+
+### What makes them distinct
+- **The walk** is the only gait with no flight. Both feet are on the ground for about a tenth of a second at each step: the leading heel strikes with the knee straight and the toe up, while the trailing foot is still on its toes. The body vaults up over the planted leg (hips highest at mid-stance, lowest between the steps), the trunk stays upright (3°), and the arms swing loose (elbows 18–25°).
+- **The jog** lands on the heel or midfoot with a short, low stride. Its flight is short, its knees and arms are soft, and the trunk leans 6°.
+- **The run** lands on the midfoot. The swinging knee comes up to 55° of thigh, the arms drive at about 90°, and the trunk leans 7°.
+- **The sprint** lands on the ball of the foot, under the body. The knee drives up to 70° of thigh, the heel comes up under the seat, the arms pump from the shoulder, and contact is the shortest of the four.
+
+### The walk's keys
+Step 2's references are the standard clinical gait figures (Perry and Burnfield; Winter). The four keys:
+- **Heel strike:** both feet down.
+- **Loading response:** the other foot's toe-off, both feet down.
+- **Mid-stance.**
+- **Terminal stance:** the heel rising.
+
+All four pass. The trailing knee in the two double-support keys is solved so both feet meet the ground. It lands at 22° and 35°, inside the 10–40 and 30–48 ranges. A walking foot clears the ground by only 1–2 cm at mid-swing (Winter's minimum toe clearance), so the walk's swing is held to that rather than the runs' 2 cm.
+
+### The run's keys
+Touchdown, mid-stance, toe-off and flight, from the run family's table at 5 m/s. All four pass. The mid-stance knee is 40° (35–60), set so the hips' rise and fall stays inside its reference.
+
+### What changed in the motion
+- **Both feet down.** A cycle now knows which feet are down at each key, and a walk's stance runs over the end of the stride. Each foot's footprint is held from its touchdown to its toe-off. Between those, the body travels exactly as far as that leg's geometry allows, eased from one footprint to the next. Where a straight leg can't reach its footprint, the hips come down to where it can, so a walking foot never lifts.
+- **Weight.** The body now shows the load coming on, more the faster and harder the gait lands:
+  - At touchdown, the lower back folds a little over the landing (2–3° in the runs).
+  - Just after mid-stance, the shoulders sink (5–8° at the collarbones) and the head nods (4–6°).
+  - The trunk and stance leg compress more at mid-stance: the lower back to 0.93 in the sprint, about 0.95 in the run, 0.96 in the jog and 0.985 in the walk.
+
+  These are swells: each rises and falls smoothly over about an eighth of the stride. As single in-between keys, they put sharp corners in the head's path; as swells, the head's path is smoother than before in every gait.
+- **The walk's foot is picked up** just after toe-off: the knee folds 20° further and the toe comes up, so it clears the ground. Without this it dragged 8 mm into the grass.
+
+### The four, before and after (at 60)
+Corners are each path's peak acceleration as a multiple of its average.
+
+| Gait | Head path corner | Wrist path corner | Worst snap (°/s²) |
+| --- | --- | --- | --- |
+| Walk | ×13.2 → ×2.1 | ×6.4 → ×3.2 | 50k → 35k |
+| Jog | ×10.0 → ×2.1 | ×8.4 → ×2.8 | 72k → 54k |
+| Run | ×7.5 → ×2.2 | ×3.5 → ×2.3 | 111k → 133k |
+| Sprint | ×5.7 → ×2.0 | ×3.1 → ×2.5 | 141k → 148k |
+
+None of the four slides, goes under the ground or leaves a joint's range. BR-8 holds all four.
+
+### Still open, for step 4
+- **The run's and sprint's stance knee.** It straightens in the last fifth of contact, then turns at toe-off. That is the snap, and it is slightly worse than the straight mix's. It needs the heel to start rising earlier in the stance.
+- **At 24 fps,** the run and the sprint need the taper to show every touchdown and toe-off. The walk and the jog land their keys within a frame without it.
+
+The video `gaits.mp4` (from `node tools/rig-anim.mjs <dir>`) shows the four side by side at their own paces, with the ground going by under each at its pace. There are also tapered-to-24 and quarter-speed versions.

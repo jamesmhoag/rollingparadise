@@ -57,7 +57,7 @@ for (const kind of Object.keys(B.BODIES)) for (const yaw of [0, 0.8, 1.57, 3.14,
 // 60th of a second: bones as built times their stretch, every joint in range, the planted foot on its footprint,
 // nothing under the ground, the hips' rise and fall within the reference's, the head's and hands' paths with fewer
 // corners than the poses mixed straight, and tapered to 24 with every touchdown and toe-off on a frame
-{ const A = await import('../tools/rig-anim.mjs'), BOB = { sprint: [2, 8], jog: [4, 10] };
+{ const A = await import('../tools/rig-anim.mjs'), BOB = { walk: [2, 6], jog: [4, 10], run: [3, 9], sprint: [2, 8] };
   for (const name of Object.keys(A.GAITS)) {
     const before = A.measureTake(A.gait(name, 'before')).res, G = A.gait(name, 'after'), r = A.measureTake(G).res;
     ok(r.bones < 0.01 && r.outside === 0 && r.slide < 0.01 && r.under < 0.05, `BR-8 ${name}: bones ${r.bones}, outside ${r.outside}, slide ${r.slide}, under ${r.under}`);
