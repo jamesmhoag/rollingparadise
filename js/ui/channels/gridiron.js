@@ -188,9 +188,23 @@ function sampled(e, tt, d0 = 0, ballOnly = false) {
   return { n, i0, ball, P: ballOnly ? null : e.tracks.map((tr) => [d0 + lerp(tr[i0 * 2], tr[i1 * 2], f), lerp(tr[i0 * 2 + 1], tr[i1 * 2 + 1], f)]) };
 }
 const KEY_OF = { s: 'set', r: 'run', b: 'push', k: 'lunge', d: 'down', w: 'push', t: 'throw', c: 'catch' };
+const GRASS = new WeakMap();
+function grassBall(e, g) {
+  let path = GRASS.get(e);
+  if (!path) { const B = e.ball, n = B.length / 3, i1 = n - 1, i0 = Math.max(0, n - 2), b = { d: B[i1 * 3], w: B[i1 * 3 + 1], h: B[i1 * 3 + 2], vd: (B[i1 * 3] - B[i0 * 3]) / 0.1, vw: (B[i1 * 3 + 1] - B[i0 * 3 + 1]) / 0.1, vh: (B[i1 * 3 + 2] - B[i0 * 3 + 2]) / 0.1 - 2 };
+    path = []; let k = 0; const r = () => hash(e.t * 13.1 + (k++) * 7.7 + e.q);
+    for (let st = 0; st <= 160; st++) { path.push([b.d, b.w, Math.max(0.12, b.h)]); for (let j = 0; j < 2; j++) { const dt = 0.01; b.d += b.vd * dt; b.w += b.vw * dt;
+      if (b.h > 0 || b.vh > 0) { b.vh -= 10.7 * dt; b.h += b.vh * dt; if (b.h <= 0) { b.h = 0; const sp = Math.hypot(b.vd, b.vw), a = Math.atan2(b.vw, b.vd) + (r() - 0.5) * 2.2, keep = 0.45 + r() * 0.35; b.vd = Math.cos(a) * sp * keep; b.vw = Math.sin(a) * sp * keep; b.vh = Math.abs(b.vh) * (0.2 + r() * 0.35) + sp * keep * r() * 0.25; if (b.vh < 0.6) b.vh = 0; } }
+      else { const kk = Math.max(0, 1 - 2.2 * dt); b.vd *= kk; b.vw *= kk; } } }
+    GRASS.set(e, path); }
+  return path[Math.min(path.length - 1, Math.floor(g / 0.02))].slice();
+}
 function snapScene(e, tt, ballOnly = false) {
   if (!e.tracks) return kneelScene(e, tt, ballOnly);
   const { n, i0, P } = sampled(e, tt, 0, ballOnly && !e.td), up = {}; let { ball } = sampled(e, tt, 0, true);
+  // GM-27 an incompletion is a football let go on the grass: it comes down at the pace it was going, bounces off at an
+  // angle (its points), lower each time, skids and rolls to a stop, and lies there till an official picks it up
+  if (e.res === 'inc' && tt > (n - 1) * 0.1) ball = grassBall(e, tt - (n - 1) * 0.1);
   if (ballOnly && !e.td) return { ball };
   const key = e.states.map((st, j) => (tt <= 0 ? (j >= 6 && j <= 14 || j === 5 ? 'low' : 'set') : KEY_OF[st[i0]] || 'set'));
   const runner = e.runner ?? e.car, end = (n - 1) * 0.1;
@@ -612,6 +626,7 @@ function officials(cast, o) {
   if (o.tt != null && o.end != null && o.tt > o.end && o.spot) { // (the ball down: the nearer judge in to the spot to mark it)
     const sd = o.spot[1] >= 0 ? 1 : -1, j = A[sd > 0 ? 2 : 3], from = [j.at[0], j.at[1]], to = [o.spot[0], o.spot[1] + sd * 1.1], d = Math.hypot(to[0] - from[0], to[1] - from[1]), u = clamp(((o.tt - o.end) * 6.5) / Math.max(1, d), 0, 1);
     j.at = [lerp(from[0], to[0], u), lerp(from[1], to[1], u)]; j.key = u < 1 ? 'run' : 'coach'; j.head = u < 1 ? to : [o.spot[0], o.spot[1]]; j.v = 6.5; j.dist = u * d;
+    if (o.fetch && u >= 1) { j.key = 'set'; A.fetched = [j.at[0], j.at[1] - sd * 0.5]; } // (an incompletion: he has gone and got the ball, and has it)
   }
   return A;
 }
@@ -669,7 +684,10 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     const sig = b.settle && e.act === 'snap' ? (e.td ? 'td' : e.down1 === 1 && e.next === e.off ? 'first' : null) : null;
     const los0 = b.chor ? [s.ball[0], s.ball[1]] : playAt(e, 0, e.q).ball.slice(0, 2), live = !b.chor && e.act === 'snap';
     const endS = live && tt > (e.rt || 2) ? playAt(e, e.rt || 2, e.q).ball : null;
-    A.push(...officials(cast, { los: los0, sgn, ball: [s.ball[0], s.ball[1]], lag: live ? playAt(e, Math.max(0, Math.min(tt, e.rt || 2) - 0.5), e.q).ball : null, tt: live ? tt : null, end: e.rt || 2, spot: endS, gun: e.form === 'gun', sig }), ...sidelines(sd, sec, b.hype, b.cheer), ...edgesOf(sd, e, b, sec));
+    const inc = live && e.res === 'inc', rest = inc && tt > (e.rt || 2) ? playAt(e, (e.rt || 2) + 3.2, e.q).ball : null; // (an incompletion: the official goes to where the ball came to rest)
+    const crew = officials(cast, { los: los0, sgn, ball: [s.ball[0], s.ball[1]], lag: live ? playAt(e, Math.max(0, Math.min(tt, e.rt || 2) - 0.5), e.q).ball : null, tt: live ? tt : null, end: (e.rt || 2) + (inc ? 1.2 : 0), spot: rest || endS, fetch: !!rest, gun: e.form === 'gun', sig });
+    if (crew.fetched && tt > (e.rt || 2) + 1.2) s.ball = [crew.fetched[0], crew.fetched[1], 1.05];
+    A.push(...crew, ...sidelines(sd, sec, b.hype, b.cheer), ...edgesOf(sd, e, b, sec));
     // (the heading of a runner: where he is going, a moment on)
     // (each one's pace and heading from where he is a moment on: a runner going under a yard a second walks, and stood
     // still stands; the stride turns over with the distance he has come)
