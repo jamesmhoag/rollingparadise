@@ -16,6 +16,6 @@ export function inFrame(draw, o = {}) {
   // (a player's mark is at their feet or middle: a close-up's player stands with their feet below the picture, so a
   // player counts whose mark is up to TALL rows below it)
   const tall = o.tall ?? 60, inA = (p) => p.x >= m && p.x < TV_W - m && p.y >= y0 && p.y < y1 + tall;
-  const ball = n.some((p) => p.kind === 'ball' && inP(p)), actors = n.filter((p) => p.kind !== 'ball' && inA(p) && (o.side == null || p.side === o.side));
+  const ball = n.some((p) => p.kind === 'ball' && inP(p)), actors = n.filter((p) => p.kind !== 'ball' && p.kind !== 'goal' && p.kind !== 'part' && p.kind !== 'shot' && p.kind !== 'crawl' && inA(p) && (o.side == null || p.side === o.side));
   return { ball, actors, any: ball || actors.length > 0 };
 }

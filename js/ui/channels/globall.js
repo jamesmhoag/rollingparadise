@@ -141,6 +141,13 @@ export const F = {
   tap: pose('1,-19 1,-16 0,-9 -2,-12 -3,-9 2,-12 3,-9 1,-5 1,0 0,-4 -4,-2'),
   // the shootout's goalkeeper
   fists: pose('0,-19 0,-16 0,-9 -2,-15 -2,-20 2,-15 2,-20 1,-5 2,0 -1,-5 -2,0'),
+  // G5 the referee's card held straight up over his head; the assistant's flag the same
+  cardUp: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 1,-23 1,-28 1,-5 1,0 -1,-5 -1,0'),
+  // G1 the throw-in: the ball up behind the head in both hands, rocked back on the heels; then over and out
+  throwUp: pose('-1,-19 -1,-16 0,-9 -3,-19 -2,-22 -1,-19 -1,-22 1,-5 2,0 -1,-5 -2,0'),
+  throwOut: pose('1,-19 1,-16 0,-9 3,-18 6,-20 3,-17 6,-19 1,-5 2,0 -1,-5 -3,0'),
+  // the wall: stood shoulder to shoulder, hands crossed in front of themselves
+  wallStand: pose('0,-19 0,-16 0,-9 -1,-12 1,-8 1,-12 -1,-8 1,-5 1,0 -1,-5 -1,0'),
   ready: pose('0,-18 0,-15 0,-8 -4,-12 -7,-11 4,-12 7,-11 -3,-4 -4,0 3,-4 4,0'),
   // (the dive, from slow-motion reference: laid out on the side and tilted up toward the ball, both arms past the head to
   // it, the head between them; the far leg kicked up bent at the knee, the push leg trailing straight down and back)
@@ -306,6 +313,7 @@ function goal(scr, g, cam) {
   const [y0, y1] = POSTS, bx = g + d * GOAL_DEEP;
   const G0 = at(g, y0, 0), F0 = at(g, y0, 1), G1 = at(g, y1, 0), F1 = at(g, y1, 1), C0 = at(bx, y0, 0), B0 = at(bx, y0, BACK_UP), C1 = at(bx, y1, 0), B1 = at(bx, y1, BACK_UP);
   const far = [G0, F0, B0, C0], back = [C0, B0, B1, C1], roof = [F0, F1, B1, B0], near = [G1, F1, B1, C1];
+  seen(scr, 'goal', (G0[0] + G1[0] + F0[0] + F1[0]) / 4, (G0[1] + G1[1] + F0[1] + F1[1]) / 4); // (the goalmouth: what a graphic must keep off, A-13)
   // inside the goal, in the net's shade; then the far side, the back and the roof
   for (const q of [far, back, roof]) shadeQuad(scr, q, 1);
   cords(scr, far, M); cords(scr, back, M); cords(scr, roof, H, true); // (the cords nearer the camera see-through: every other knot)
@@ -1272,16 +1280,80 @@ export function ball(scr, x, y, r) {
   if (r >= 2) { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * 0.8 && (j >= r - (r > 3 ? 1 : 0) || i + j >= r + 1)) scr.set(x + i, y + j, H); dot(-1, 0, M); if (r > 3) { dot(1, -2, M); dot(-2, 2, M); dot(0, 0, K); } }
   else scr.set(x, y + 1, H);
 }
+// G1 a restart close up, before the wide picture of everyone going to their places (b.set): the goalkeeper bringing the
+// ball to the edge of the goal box and bending to put it down, then stepping back from it, the goal behind him; the
+// thrower at the line with it up behind his head, rocking back, two teammates beyond waiting; the free kick's taker
+// stood over the ball looking up, and at one in range the wall lined up between him and the goal, shoulder to
+// shoulder, hands crossed. Facing the way the restart goes (b.team's way); the side alternates with the moment, so a
+// match's restarts are not all one picture.
+function restartView(scr, b, s, sec, sd) {
+  const D = Math.max(0.5, b.dur), k = s / D, flip = (Math.round(b.t * 10) & 1) ? -1 : 1, X = (x) => (flip > 0 ? x : SW - x);
+  closeBack(scr, sec, b.hype, -1, sd, s * 6 * flip);
+  const kit = kitOf(sd, b.team, b.who ?? 0);
+  if (b.set === 'goalkick') {
+    goalFront(scr, X(flip > 0 ? 12 : 12 + 70) - (flip > 0 ? 0 : 0), 30, 66, 60);
+    const keys = [[0, 'hold'], [0.32 * D, 'squat'], [0.55 * D, 'squat'], [0.72 * D, 'stand'], [0.85 * D, 'step1']], x = X(84 + (k > 0.72 ? -(k - 0.72) * 30 : 0)), j = drawAt(scr, keys, s, x, flip, kit, sec);
+    const placed = k > 0.42, bx = placed ? X(96) : (j[HB][0] + j[HF][0]) / 2 + 3 * flip, by = placed ? FEET - 3 : (j[HB][1] + j[HF][1]) / 2;
+    ball(scr, Math.round(bx), Math.round(by), 3);
+    return;
+  }
+  if (b.set === 'throw') {
+    for (const [n, x0] of [[0, 128], [1, 146]]) drawAt(scr, 'stand', s, X(x0 - n * 4), -flip, kitOf(sd, b.team, [5, 8][n]), sec, { scale: BODY * 0.55, y: FEET - 30 });
+    scr.rect(0, FEET + 1, SW, 1, W); // (the touchline under his feet)
+    const keys = [[0, 'stand'], [0.25 * D, 'throwUp'], [0.8 * D, 'throwUp'], [0.95 * D, 'throwOut']], x = X(60), j = drawAt(scr, keys, s, x, flip, kit, sec);
+    const up = k < 0.95, bx = up ? (j[HB][0] + j[HF][0]) / 2 : X(100), by = up ? Math.min(j[HB][1], j[HF][1]) - 3 : FEET - 46;
+    if (k > 0.2) ball(scr, Math.round(bx), Math.round(by), 3); else ball(scr, Math.round((j[HB][0] + j[HF][0]) / 2), Math.round((j[HB][1] + j[HF][1]) / 2), 3);
+    return;
+  }
+  // a free kick: the wall first (further off, smaller), then the taker over the ball
+  if (b.set === 'wall') { const ws = Math.max(3, Math.min(5, b.wall?.length || 4)); for (let n = 0; n < ws; n++) drawAt(scr, ['wallStand', 'hold', 'wallStand', 'fists', 'hold'][(n + Math.round(b.t)) % 5], s + n * 0.13, X(112 + n * 9 + (n % 2)), -flip, kitOf(sd, 1 - b.team, [2, 3, 4, 6, 7][n]), sec, { scale: BODY * (0.6 + 0.04 * ((n * 7 + Math.round(b.t)) % 3)), y: FEET - 22 - (n % 2), vary: n % 3 }); } // (each his own way: X-7)
+  const keys = [[0, 'stand'], [0.4 * D, 'ready2'], [0.75 * D, 'stand']], x = X(52), j = drawAt(scr, keys, s, x, flip, kit, sec);
+  void j; ball(scr, X(64), FEET - 3, 3);
+}
+// G5 the officials close up. booking: the referee side on, the card held straight up at the man booked, who stands
+// with his hands on his head (or his arms out wide at a red); the card the colour it is, held still. flagged: the
+// assistant on the touchline, square on, his flag straight up, the line chalked under him. whistled: the referee,
+// whistle to his mouth, the man fouled down on the grass behind and the man who did it with his arms out.
+function officialView(scr, b, s, sec, sd) {
+  const D = Math.max(0.5, b.dur), k = s / D, flip = (Math.round(b.t * 10) & 1) ? -1 : 1, X = (x) => (flip > 0 ? x : SW - x), ref = { look: REF, animal: sd.ref };
+  closeBack(scr, sec, b.hype, b.cheer ?? -1, sd, 0);
+  if (b.close === 'flagged') {
+    scr.rect(0, FEET + 1, SW, 1, W);
+    const j = drawAt(scr, [[0, 'stand'], [0.18 * D, 'cardUp']], s, X(80), flip, ref, sec, { view: 'front', as: 'flexFront' }); seen(scr, 'actor', X(80), FEET - BODY * 9, { official: true }); // (the shot is of him: A-11)
+    if (k > 0.15) { const hx = Math.round(j[HF][0]), hy = Math.round(j[HF][1]); for (let y = 0; y < 6; y++) for (let x = 0; x < 8; x++) scr.set(hx + (flip > 0 ? x : -x), hy - 7 + y, (Math.floor(x / 2) + Math.floor(y / 2)) % 2 ? K : W); scr.rect(hx, hy - 7, 1, 9, H); } // (the flag: chequered, on its stick)
+    return;
+  }
+  const off = kitOf(sd, b.team, b.who ?? 4), on = b.onTeam != null ? kitOf(sd, b.onTeam, b.on ?? 9) : null;
+  if (b.close === 'booking') {
+    const red = b.card !== 'yellow';
+    drawAt(scr, red ? 'wide' : 'head', s, X(104), -flip, off, sec);
+    const j = drawAt(scr, [[0, 'stand'], [0.2 * D, 'cardUp']], s, X(58), flip, ref, sec);
+    if (k > 0.18) { const hx = Math.round(j[HF][0]) - 2, hy = Math.round(j[HF][1]) - 9; scr.rect(hx - 1, hy - 1, 7, 10, K); scr.rect(hx, hy, 5, 8, red ? M : W); if (red) scr.rect(hx + 1, hy + 1, 3, 6, S); } // (the card: yellow the brightest, red a deep one)
+    return;
+  }
+  // whistled
+  if (on) drawAt(scr, 'sprawl', s, X(112), flip, on, sec);
+  drawAt(scr, 'wide', s, X(86), -flip, off, sec, { scale: BODY * 0.92 });
+  drawAt(scr, [[0, 'stand'], [0.15 * D, 'whistle']], s, X(46), flip, ref, sec);
+}
+// the picture turned left for right (and what it noted with it, from note n0 on)
+function mirrored(scr, n0 = 0) {
+  for (let y = 0; y < SH; y++) { const row = scr.px.subarray(y * SW, (y + 1) * SW); row.reverse(); }
+  if (scr.notes) for (let i = n0; i < scr.notes.length; i++) if (scr.notes[i].x >= 0) scr.notes[i].x = SW - 1 - scr.notes[i].x;
+}
 function closeUp(scr, b, k, sec, sd) {
   shotNote(scr, `close:${GL.CELEBRATIONS.includes(b.close) ? 'celebrate' : ['head', 'squat', 'gutted'].includes(b.close) ? 'gutted' : b.close}`);
   const s = k * b.dur;
   if (b.close === 'corner') return cornerView(scr, b, k, sec, sd);
+  if (b.close === 'restart') return restartView(scr, b, s, sec, sd);
+  if (b.close === 'booking' || b.close === 'flagged' || b.close === 'whistled') return officialView(scr, b, s, sec, sd);
   if (b.close === 'punt') return punt(scr, b, s, sec, sd);
   if (b.close === 'save') return saveReplay(scr, b, s, sec, sd);
   if (b.close === 'foul') return foulReplay(scr, b, s, sec, sd);
   if (b.close === 'strike') return strike(scr, b, s, sec, sd);
   if (b.close === 'gutted' || b.close === 'head' || b.close === 'squat') return gutted(scr, b, s, sec, sd);
-  if (b.close === 'duel') return duel(scr, b, s, sec, sd);
+  // (G4 the tackle seen from either side, by the moment: the same duel the other way round, not one picture twelve times)
+  if (b.close === 'duel') { const n0 = scr.notes ? scr.notes.length : 0; duel(scr, b, s, sec, sd); if (Math.round(b.t * 10) % 2) mirrored(scr, n0); return; }
   if (b.close === 'punch') return punchClear(scr, b, s, sec, sd);
   if (b.close === 'blocked') return blockedReplay(scr, b, s, sec, sd);
   if (b.close === 'tunnel') return tunnelView(scr, b, s, sec, sd);
@@ -1646,6 +1718,7 @@ export function callLine(text, sec, callT, b) {
 export function callStrip(scr, str, y, at = 'bottom') {
   const lines = String(str).split('\n'), n = lines.length, gap = 7;
   if (at === 'top') { scr.rect(0, 0, SW, y + 7 + (n - 1) * gap, K); scr.rect(0, y + 7 + (n - 1) * gap, SW, 1, S); lines.forEach((l, i) => centred(scr, l, y + i * gap, W)); return; }
+  if (at === 'under') { scr.tone(0, y - 2, SW, 10 + (n - 1) * gap, 1); scr.rect(0, y - 2, SW, 8 + (n - 1) * gap, K); scr.rect(0, y + 6 + (n - 1) * gap, SW, 1, M); lines.forEach((l, i) => centred(scr, l, y + i * gap, W)); return; } // (a band of its own from row y down: under the bug)
   if (at === 'over') { const y0 = y - (n - 1) * gap; scr.rect(0, y0, SW, 8 + (n - 1) * gap, K); lines.forEach((l, i) => centred(scr, l, y0 + 2 + i * gap, W)); return; }
   const y0 = y - (n - 1) * gap; scr.tone(0, y0 - 4, SW, SH - y0 + 4, 1); scr.rect(0, y0 - 2, SW, SH - y0 + 2, K); scr.rect(0, y0 - 2, SW, 1, M); lines.forEach((l, i) => centred(scr, l, y0 + i * gap, W));
 }
@@ -1666,9 +1739,11 @@ function bar(scr, f, sd, stop, sec, replay, callT) {
     const row = y + 18 + team * 6; scr.text(sd.c[team].code.slice(0, 1), x + 3, row, H);
     (b.pens?.[team] || []).forEach((g, i) => { const mx = x + 10 + i * 5; scr.rect(mx, row, 4, 4, g ? W : M); if (!g) scr.line(mx, row, mx + 3, row + 3, K); });
   }
-  // the call along the bottom, for a few seconds after it is made
-  const str = callLine(callText(b.call, sd), sec, callT, b);
-  const cy = SH - SAFE_Y - 6; if (str) callStrip(scr, str, cy);
+  // the call along the bottom, for a few seconds after it is made; in the shots framed low (the penalty from behind
+  // the taker, the kick-off on the centre spot, the close cameras on the ball at the feet), where the ball is at the
+  // foot of the picture, a band under the bug instead (A-13: never over the ball)
+  const str = callLine(callText(b.call, sd), sec, callT, b), low = b.scene === 'pens' || b.scene === 'kickoff' || (b.scene === 'close' && b.close !== 'sub'); // (G6 not the substitutions: the board is up there)
+  const cy = SH - SAFE_Y - 6; if (str) { if (low) callStrip(scr, str, y + h + 3, 'under'); else callStrip(scr, str, cy); }
   // live (or a replay, in the highlights)
   const tag = (replay ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = replay ? 3 : 9, tx = SW - SAFE_X - textWidth(tag) - pad;
   scr.rect(tx, SAFE_Y - 2, SW - tx, 9, K); if (!replay && wave(sec, 4, 0) > -0.5) scr.disc(tx + 4, SAFE_Y + 2, 1, W);
@@ -1812,7 +1887,7 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
       if (b.scene === 'update') { updateView(scr, b, k, sec, sd, LU, m); bar(scr, f, sd, m.stop, sec, false, Infinity); return; }
       if (b.scene === 'final' && b.wide && k * b.dur < b.wide) { // (PO-1: the stadium camera first, the winners running together)
         const into = k * b.dur, u = Math.min(1, into / (b.wide * 0.8)), hub = [b.team === 0 ? 62 : 38, 0.5];
-        const ps = lineUp(0, m.first, LU).map((p) => { if (p.team !== b.team) return { ...p, key: 'stand' }; const to = [hub[0] + Math.cos(p.i * 1.7) * 4, hub[1] + Math.sin(p.i * 1.7) * 0.12]; return { ...p, x: p.x + (to[0] - p.x) * u, y: p.y + (to[1] - p.y) * u, key: u < 1 ? (Math.floor(sec * 8 + p.i) % 2 ? 'run1' : 'run2') : Math.floor(sec * 5 + p.i) % 2 ? 'run1' : 'stand', dir: to[0] >= p.x ? 1 : -1 }; });
+        const ps = lineUp(0, m.first, LU).map((p) => { if (p.team !== b.team) return { ...p, key: 'stand' }; const to = [hub[0] + (hash(p.i * 13 + 5) - 0.5) * 7, hub[1] + (hash(p.i * 7 + 2) - 0.5) * 0.18]; /* (G7 a pile of them, each his own way in: not a ring) */ return { ...p, x: p.x + (to[0] - p.x) * u, y: p.y + (to[1] - p.y) * u, key: u < 1 ? (Math.floor(sec * 8 + p.i) % 2 ? 'run1' : 'run2') : Math.floor(sec * 5 + p.i) % 2 ? 'run1' : 'stand', dir: to[0] >= p.x ? 1 : -1 }; });
         stadium(scr, b, k, sec, sd, { ball: [50, 0.5, 0], cam: hub[0], players: ps }); bar(scr, f, sd, m.stop, sec, false, calls[f.i]); return;
       }
       if (b.scene === 'final' && b.wide) { const into = k * b.dur - b.wide, d = b.dur - b.wide; view(scr, { ...b, dur: d }, into / d, sec, sd); }

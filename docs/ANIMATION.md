@@ -357,3 +357,27 @@ of the frames between. The longest frame to draw is FastCar's, about 6 ms. And t
 - **DribbleHoops' referee** eases each signal up and back down rather than switching it.
 
 Still stepped on purpose: the far cameras' small figures (a few drawings each, at their size).
+
+## Judging the animation (the process, from 4 December 2026)
+
+The full pass judged the moves at broadcast scale, where a pose is a few pixels ("Hulk with the catch" could not be
+seen). From here every move is judged pose by pose, in five steps, each sport through all five before the next:
+
+1. **Capture.** Every kind of key moment a broadcast has (the highlights' moments: a goal, a tackle, a dunk, a slam, a
+   sack, a pass on the rail) drawn at the picture's own 24 frames a second, a second either side of its key instant,
+   through the replays' cameras (close on the play) and cropped to the athletes at the ball: `node
+   tools/anim-strips.mjs <sport> [seed] [out.png] [kinds] [every]`. One row a move, one frame a cell.
+2. **Measure.** What a machine can see, printed with each strip and marked under its frames: **pops** (a frame of the
+   crop that changes several times more than the frames round it, on the same shot: a pose that jumps, a limb that
+   snaps). To come: feet that slide while planted, limbs that stretch, a pose held dead.
+3. **Judge against the reference.** Each move beside its slow-motion breakdown (the Sports Animation Pose Reference
+   doc), phase by phase: the wind-up, the contact, the follow-through, the recovery. A finding names the move, the
+   frames, what the reference does and what ours does.
+4. **Fix**, the worst first; where the eleven-point figure cannot do it (a wrap, a grapple, a planted foot), it waits
+   for the rig (the review's decision 9: shoulders, pelvis and feet, two-bone reach with contact locks).
+5. **Lock.** The strips drawn again; no pops in a move that was fixed (a test per sport), and the strips kept as the
+   golden frames the next change is compared with.
+
+First capture (seed 101, every other frame): Globall 8 moves, DribbleHoops 6, Kickball 5, Grid Iron 6, Prize Packing 6,
+Beast Racing 3; pops flagged in Kickball's strikeout, Grid Iron's game winner and a Beast Racing pass. Step 3 starts
+from those sheets.

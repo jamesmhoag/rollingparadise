@@ -93,8 +93,11 @@ export function stinger(scr, u) {
   const edge = Math.round((into ? v * 2 : (v - 0.5) * 2) * span) - 25;
   for (let y = 0; y < scr.h; y++) {
     const sk = Math.round((scr.h / 2 - y) * 0.3), e = edge + sk;
-    if (into) { if (e > 0) scr.rect(0, y, Math.min(scr.w, e), 1, K); scr.rect(e, y, 2, 1, W); scr.rect(e + 2, y, 2, 1, E); }
-    else { if (e < scr.w) scr.rect(Math.max(0, e), y, scr.w - Math.max(0, e), 1, K); scr.rect(e - 2, y, 2, 1, W); scr.rect(e - 4, y, 2, 1, E); }
+    // (P4 the panel banded, the station's sun-bands across it, so it reads as a panel over a dark picture too: a studio,
+    // a night hall; not a lone line crossing the dark)
+    const fill = y % 8 < 2 ? S : K;
+    if (into) { if (e > 0) scr.rect(0, y, Math.min(scr.w, e), 1, fill); scr.rect(e, y, 2, 1, W); scr.rect(e + 2, y, 2, 1, E); }
+    else { if (e < scr.w) scr.rect(Math.max(0, e), y, scr.w - Math.max(0, e), 1, fill); scr.rect(e - 2, y, 2, 1, W); scr.rect(e - 4, y, 2, 1, E); }
   }
   const mid = into ? Math.min(Math.round(scr.w / 2), edge - 30) : Math.max(Math.round(scr.w / 2), edge + 30);
   emblem(scr, mid, Math.round(scr.h / 2) - 6, 12);

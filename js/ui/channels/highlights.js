@@ -144,7 +144,7 @@ const PROBE = screen(SW, SH); PROBE.clean = true;
 export function focusOf(ch, ts, m) {
   PROBE.notes = []; ch.draw(PROBE, ts); const n = PROBE.notes; PROBE.notes = null;
   const [y0, y1] = PIC[m.sport] || [10, 104], inPic = (p) => p.x >= -2 && p.x < SW + 2 && p.y >= y0 - 6 && p.y < y1 + 4;
-  const ball = n.find((p) => p.kind === 'ball' && inPic(p)) || null, acts = n.filter((p) => p.kind !== 'ball' && inPic(p));
+  const ball = n.find((p) => p.kind === 'ball' && inPic(p)) || null, acts = n.filter((p) => p.kind !== 'ball' && p.kind !== 'goal' && p.kind !== 'part' && p.kind !== 'shot' && p.kind !== 'crawl' && inPic(p));
   let key;
   if (m.sport === 'packing') key = acts;
   else if (RACES.has(m.sport)) { const ids = new Set([m.side, m.other, ...(m.cars || [])].filter((x) => x != null)); key = acts.filter((a) => ids.has(a.side)); }
