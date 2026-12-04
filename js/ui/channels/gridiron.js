@@ -190,7 +190,7 @@ function sampled(e, tt, d0 = 0, ballOnly = false) {
   const ball = [d0 + lerp(B[i0 * 3], B[i1 * 3], f), lerp(B[i0 * 3 + 1], B[i1 * 3 + 1], f), lerp(B[i0 * 3 + 2], B[i1 * 3 + 2], f)];
   return { n, i0, ball, P: ballOnly ? null : e.tracks.map((tr) => [d0 + lerp(tr[i0 * 2], tr[i1 * 2], f), lerp(tr[i0 * 2 + 1], tr[i1 * 2 + 1], f)]) };
 }
-const KEY_OF = { s: 'set', r: 'run', b: 'push', k: 'lunge', d: 'down', w: 'push', t: 'throw', c: 'catch' };
+const KEY_OF = { s: 'set', r: 'run', b: 'push', k: 'lunge', d: 'down', w: 'push', t: 'throw', c: 'catch', p: 'pocket' };
 const GRASS = new WeakMap();
 function grassBall(e, g) {
   let path = GRASS.get(e);
@@ -509,6 +509,9 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   // build's legs: a pose unit along them is legS of its units, each UNIT yards, so the foot down stays down)
   if (key === 'run') { const ms = v * 0.9144, g = runPoseM(ms, (dist * 0.9144) / cycleM(Math.max(0.05, ms)) + n * 0.37, { um: UM }); return o.stiff ? stiff(tucked(g)) : o.ball ? tucked(g) : g; }
   if (key === 'pile') return F.sprawl;
+  // GM-33 the passer in the pocket: the ball up in both hands at his chest, ready to throw, his feet shuffling under him
+  // as he drops and slides (the legs of a walk at his pace, the body set)
+  if (key === 'pocket') { if (v < 0.5) return GP.passSet; const g = runPoseM(Math.min(2.2, v * 0.9144), (dist * 0.9144) / cycleM(Math.max(0.05, Math.min(2.2, v * 0.9144))) + n * 0.37, { um: UM }); return GP.passSet.map((p, i) => (i >= 7 ? [g[i][0] - g[2][0] + GP.passSet[2][0], g[i][1] - g[2][1] + GP.passSet[2][1]] : p)); }
   if (key === 'tumble') return F.tumble;
   if (key === 'push') return o.role === 'line' && o.pass && o.off ? GP.passSet : GP.drive;
   if (key === 'low') return o.role === 'qb' ? GP.under : GP.stance3;
@@ -545,15 +548,23 @@ export const STOP_BANK = { timeout: ['coach', 'huddle', 'crowd', 'other', 'their
 // (it follows the ball all the way to the pylon and into the end zone's back corners, and opens out a little there so the
 // sideline and the end line both stay in it)
 // (re: the same camera aimed dz yards further across, for the composition round the graphics, A-13)
-const mainCam = (bx, bz = 0, dz = 0) => { const x = clamp(bx, -57, 57), deep = clamp((Math.abs(x) - 40) / 17, 0, 1); const c = camera([x * 0.94, 12.5 + deep * 2.5, MID + 15 + deep * 3], [x, 0, clamp(bz * 1.35, -32, 22) - 4 + dz], 0.6 + deep * 0.08); c.re = (d) => mainCam(bx, bz, dz + d); return c; };
+const mainCam = (bx, bz = 0, dz = 0) => { const x = clamp(bx, -57, 57), deep = clamp((Math.abs(x) - 40) / 17, 0, 1); const c = camera([x * 0.94, 12.5 + deep * 2.5, MID + 15 + deep * 3], [x, 0, clamp(bz * 1.35, -32, 34) - 4 + dz], 0.6 + deep * 0.08); c.re = (d) => mainCam(bx, bz, dz + d); c.along = (d) => mainCam(bx + d, bz, dz); return c; };
 // A-13 the main camera frames the play clear of the graphics: everyone on the field (not the benches, nor the band) with
 // their head under the bug's foot and their feet over the call's strip. Anyone under the bug and it aims further
 // across, so the picture comes down; anyone under the strip and it aims nearer; as little as it takes (found by halves),
 // so it moves with them and never jumps. A play that fills the picture top to bottom keeps the top clear.
 const TOP_CLEAR = 20, BOT_CLEAR = 106;
-function composed(c, A) {
+// (ball: the play is where the ball is: those round it, out of bounds or in the end zone too, are what must be clear of
+// the graphics, as a network frames a run to the sideline or a catch in the corner over its strip; the far side of a
+// wide field may go under the bug)
+function composed(c, A, ball = null) {
   if (!c.re) return c;
-  const span = (cam) => { let lo = Infinity, hi = -Infinity; for (const a of A) { if (!(a.team >= 0) || Math.abs(a.at[1]) > MID + 0.5 || Math.abs(a.at[0]) > ENDL || (cam.only && !cam.only(a))) continue; // (only: who the shot is of)
+  // (the ball never at the picture's side edge: a play running away from the camera's follow, a score in the corner,
+  // brought back in toward the middle, a network's operator leading the play)
+  if (ball && c.along) { const sx = (cam) => onScreen(cam, [ball[0], ball[2] ?? 0, ball[1]])?.[0] ?? cam.w / 2, M = 22, off = (cam) => { const x = sx(cam); return x < M ? x - M : x > cam.w - M ? x - (cam.w - M) : 0; };
+    const o = off(c); if (o) { const sg = Math.sign(o), bad = (d) => off(c.along(d)) * sg > 0; let a = 0, b = sg * 12; if (!bad(b)) { for (let n = 0; n < 7; n++) { const m = (a + b) / 2; if (bad(m)) a = m; else b = m; } } const c2 = c.along(b); c2.re = (d) => c.along(b).re(d); c = c2; } }
+  const onField = (a) => Math.abs(a.at[1]) <= MID + 0.5 && Math.abs(a.at[0]) <= ENDL, round = (a) => !!ball && Math.hypot(a.at[0] - ball[0], a.at[1] - ball[1]) < 12 && Math.abs(a.at[1]) <= MID + 6 && Math.abs(a.at[0]) <= ENDL + 3, inPlay = (a) => onField(a) || round(a);
+  const span = (cam) => { let lo = Infinity, hi = -Infinity; for (const a of A) { if (!(a.team >= 0) || a.raw || !inPlay(a) || (cam.only && !cam.only(a))) continue; // (only: who the shot is of)
     // (a figure is drawn standing up the picture from its feet, as tall as it is at that distance, whatever the camera's angle)
     const f = onScreen(cam, [a.at[0], 0, a.at[1]]); if (!f || f[0] < 0 || f[0] >= cam.w) continue; const h = f[1] - (cam.F * 2.05 * (a.size || 1)) / f[2]; if (h >= -3) lo = Math.min(lo, h); if (f[1] <= cam.h + 3) hi = Math.max(hi, f[1]); } return [lo, hi]; }; // (one cut by the picture's own edge, past it, is not under a graphic)
   const [lo, hi0] = span(c), hi = c.topOnly ? -Infinity : hi0; if (lo >= TOP_CLEAR && hi <= BOT_CLEAR) return c; // (topOnly: a close camera, the feet out of the picture as framed)
@@ -573,8 +584,8 @@ const endCam = (sgn, b) => { const at = [sgn * (WALL_X - 1.2), 16, clamp(b[1] * 
   return camera(at, look, clamp(0.74 * 24 / Math.max(24, d), 0.2, 0.74)); };
 // GB-4b the slow motion's camera: on the sideline at the field's level (a hand-held at the line, as the networks have
 // it), a long lens on where the ball is, a little behind it so the play comes toward it
-const lowCam = (sgn, b) => { const x = clamp(b[0], -ENDL + 4, ENDL - 4), at = [x - sgn * 7, 1.5, MID + 3], look = [x + sgn * 1.5, 0.9, clamp(b[1], -MID + 2, MID - 2)], d = Math.hypot(at[0] - look[0], at[2] - look[2]);
-  return camera(at, look, clamp(2 * Math.atan(4.2 / Math.max(4, d)), 0.16, 0.7)); };
+const lowCam = (sgn, b) => { const x = clamp(b[0], -ENDL + 4, ENDL - 4), at = [x - sgn * 7, 1.5, MID + 3], look = [x + sgn * 1.5, clamp((b[2] ?? 0.9) * 0.85, 0.9, 12), clamp(b[1], -MID + 2, MID - 2)], d = Math.hypot(at[0] - look[0], at[2] - look[2]);
+  return camera(at, look, clamp(2 * Math.atan(Math.max(4.2, (b[2] ?? 0) * 0.7) / Math.max(4, d)), 0.16, 0.9)); }; // (a ball up in the air: the camera tilts up after it and widens, so it stays in the picture)
 // behind the kicker, low, the posts beyond
 const kickCam = (sgn, b) => camera([b[0] - sgn * 13, 4.2, b[1] + 1.5], [b[0] + sgn * 22, 3.2, 0], 0.68);
 const close = (at, look, fov = 0.8) => camera(at, look, fov);
@@ -583,7 +594,7 @@ const close = (at, look, fov = 0.8) => camera(at, look, fov);
 // (what they face), look (else the kit), gear, v, up, size }]; ball: [x, z, height] or null
 // net: the kicking net raised at one end ({ sg: which end, hit: where a kick went into it, and when: kickNet })
 function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = null) {
-  c = composed(c, A);
+  c = composed(c, A, ball);
   // (GA-5 eyes on the ball: every head turned to it on the neck, the body going where it goes)
   const eyes = ball ? [ball[0], ball[1]] : null;
   ground(scr, c, fieldTone(sd), standsTone(sd, sec, b.hype ?? 0.3, b.cheer ?? -1));
@@ -595,7 +606,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
   if (net) { const p = onScreen(c, [net.sg * (ENDL + NET_BACK), NET_LO, 0]); if (p) list.add(p[2], () => kickNet(scr, c, net.sg, net.hit)); }
   const groups = new Map(), put = (a, z, fn) => { if (!a.grp) { list.add(z, fn); return; } const g = groups.get(a.grp) || []; g.push([z, fn]); groups.set(a.grp, g); }; // (GM-30 a group in contact: one picture, drawn together, the far one first)
   for (const a of A) {
-    const s = onScreen(c, [a.at[0], 0, a.at[1]]); if (!s || s[2] > 140 || s[2] < 2.5) continue; // (nobody right up against the lens: a man walking past a camera at the field's level is out of its way)
+    const s = onScreen(c, [a.at[0], 0, a.at[1]]); if (!s || s[2] > 140 || s[2] < 1.2) continue; // (nobody right up against the lens: a man walking past a camera at the field's level is out of its way)
     const g = a.team >= 0 && a.i >= 0 ? gearOf(sd, a.team, a.i, a.raw) : { look: a.look || REF, animal: a.animal || 'owl', gear: a.gear };
     const tall = (c.F * 2.05 * (a.size || 1)) / s[2];
     if (tall < FAR_PX) { const lk = a.look || g.look; put(a, s[2], () => figure(scr, s, tall, lk, a.key)); continue; } // (too far to be a body: a figure)
@@ -780,6 +791,8 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     // time from the start of the play, so it turns over smoothly however his pace changes: dist is that phase's ground)
     const s2 = sceneAt(tt + 0.15), PH = phasesAt(sceneKey ?? e, sceneAt, tt); s.list.forEach((a, n) => { const p2 = s2.list[n].at, dx = p2[0] - a.at[0], dz = p2[1] - a.at[1], v = Math.hypot(dx, dz) / 0.15;
       if (v > 0.35) { A[n].head = [a.at[0] + dx * 10, a.at[1] + dz * 10]; A[n].v = clamp(v, 1, 10); A[n].dist = ((PH[n] ?? 0) * cycleM(A[n].v * 0.9144)) / 0.9144; if (A[n].key === 'set') A[n].key = 'run'; } else if (A[n].key === 'run') A[n].key = 'set'; });
+    // GM-33 the passer in the pocket faces down the field whichever way his feet are going (the drop, a slide, a step up)
+    s.list.forEach((a, n) => { if (a.key === 'pocket' && n < A.length) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; });
     // GM-30 in contact: facing the man he is in it with, drawn as one group with him (and whoever else is in it)
     { const grp = s.list.map((_, n) => n), root = (n) => (grp[n] === n ? n : (grp[n] = root(grp[n])));
       s.list.forEach((a, n) => { if (a.pair >= 0 && a.pair < s.list.length && !LYING.has(a.key)) { A[n].head = s.list[a.pair].at; grp[root(n)] = root(a.pair); } });
