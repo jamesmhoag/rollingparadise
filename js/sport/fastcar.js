@@ -16,6 +16,7 @@
 // qualify() sets the grid from a seed; prices() the odds for the three bets; simulate() runs a race; script() the
 // race a bet will watch.
 import { drive, idealLine } from './drive.js';
+import { once, simKey } from '../played.js';
 import { RNG, clamp, placeChances, realChanceOf } from '../util.js';
 import { TUNING } from '../content/tuning.js';
 import { LAP, REF_LAP, TRACKS, LANES, MID_LANE, PIT, PIT_ROAD, PIT_ROAD_OUT, PIT_FAST, PIT_BOX, pitBox, BOXES, gridSpot, SECTIONS, TRACK, CIRCUIT, useTrack, sectionAt, wrap, ahead, nextCorner, inwardStep, insideOf, widthAhead, advance } from './track.js';
@@ -447,14 +448,17 @@ export function simulate(seed, opts = {}) {
 // The race a bet will watch: the one the seed runs. Nothing is drawn first and nothing is steered: the tickets are on,
 // the race is run, and the result is the result. aggr: each car's aggression. → { simSeed, track, aggr, order, winner }
 // (replay() runs it again, for the screen)
+// (a Grand Prix is played once a run: the result here and the race the screen runs are the one playing, played.js)
+// (and its track put in use, as playing it puts it)
+const race = (seed, aggr, track) => { const r = once(simKey('fastcar', seed, null, { aggr, track }), () => simulate(seed, { aggr, track })); useTrack(track ?? CIRCUIT[0]); return r; };
 export function script(seed, aggr = null, track = CIRCUIT[0]) {
-  const r = simulate(seed, { aggr, track }), bs = beatSecs();
+  const r = race(seed, aggr, track), bs = beatSecs();
   // (each car's race time in seconds, from the green flag to its chequered flag, for a car that ran the full distance)
   const times = r.finAt.map((x, i) => (r.finLaps[i] >= r.laps ? Math.round(x * bs * 10) / 10 : null));
-  return { simSeed: seed >>> 0, track, aggr, order: r.finish.order, winner: r.finish.winner, times };
+  return { simSeed: seed >>> 0, track, aggr, order: [...r.finish.order], winner: r.finish.winner, times };
 }
 // the race a scripted result runs (for the screen and the checks)
-export const replay = (m) => simulate(m.simSeed, { aggr: m.aggr, track: m.track });
+export const replay = (m) => race(m.simSeed, m.aggr, m.track);
 // a qualifying lap: one car alone round the racing line (for the screen)
 // A car alone on the track, qualifying: an out lap, then its flying lap flat out (as aggressive as a driver gets)
 export const soloLap = (seed, track) => simulate(seed, { n: 1, laps: 3, solo: true, track, aggr: [1] });

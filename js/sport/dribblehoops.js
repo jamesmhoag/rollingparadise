@@ -710,7 +710,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
 export const DH_MARKETS = ['win', 'by6', 'by12'];
 // (the tuned margins; the match a bet will watch: the one the seed plays (lite: without where everyone stood, for a
 // match nobody watches), the strengths a side priced at p is played at calibrated so it wins about p of the time, BK-1)
-const BETS = teamBets(simulate, DH_MARKETS, () => [H().byLow ?? 6, H().byHigh ?? 12], CALIBRATION.dribblehoops, 0x7f4a7c15);
+const BETS = teamBets(simulate, DH_MARKETS, () => [H().byLow ?? 6, H().byHigh ?? 12], CALIBRATION.dribblehoops, 0x7f4a7c15, 'dribblehoops');
 export const hoopHit = BETS.hit, strengthsFor = BETS.strengthsFor, script = BETS.script, hoopChances = BETS.chances;
 
 // ---------- the broadcast ----------

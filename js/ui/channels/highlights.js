@@ -30,6 +30,7 @@ import { GRID } from '../../content/gridteams.js';
 import { ANIMALS, PACKERS, rivalsOf } from '../../content/packers.js';
 import { RNG } from '../../util.js';
 import { costly, ready, lazy, soon, LIVE } from './soon.js';
+import { simKey } from '../../played.js';
 import { t } from '../../text.js';
 import { statsOf } from '../../sport/stats.js';
 import * as FORM from '../../sport/form.js';
@@ -41,16 +42,20 @@ const PIC = { packing: [8, 100], globall: [18, 110], kickball: [10, 84], dribble
 // ---------- a game, from what it takes to play it again ----------
 // rec: { sport, key, match, who } (match: as the Book keeps it; who: what the sport's channel is handed). A game is
 // played again from its seed (Globall's, Kickball's and DribbleHoops' plays are not kept: their seeds play them again).
-// (the game played out again for its broadcast: costly, kept, ui/channels/soon.js)
+// A team game's plays, kept by the Book without them (match: its seed, strengths and sides): the one playing of it this
+// run, the one its result came from (played.js: the Book played it, its set shows it, the highlights cut it)
+const SIMS = { globall: GL.simulate, kickball: KB.simulate, dribblehoops: DH.simulate, gridiron: GI.simulate };
+export const playsOf = (sport, m) => { const sides = sport === 'globall' ? m.formations : m.teams; return costly(simKey(sport, m.seed, m.s, sides), () => SIMS[sport](m.seed, m.s, sides)); };
+// (the game's broadcast, made once a run from its playing: costly, kept, ui/channels/soon.js)
 export const showOf = (rec) => costly(`show:${rec.key}`, () => playShow(rec));
 function playShow(rec) {
   const m = rec.match;
   switch (rec.sport) {
     case 'packing': return pkBroadcast(m);
-    case 'globall': return GL.broadcast({ ...m, ev: m.ev || GL.simulate(m.seed, m.s, m.formations).ev });
-    case 'kickball': return KB.broadcast({ ...m, ev: m.ev || KB.simulate(m.seed, m.s, m.teams).ev });
-    case 'dribblehoops': return DH.broadcast({ ...m, ev: m.ev || DH.simulate(m.seed, m.s, m.teams).ev });
-    case 'gridiron': { const full = m.ev ? m : GI.simulate(m.seed, m.s, m.teams); return GI.broadcast({ ...m, ev: full.ev, stats: full.stats }); }
+    case 'globall': return GL.broadcast({ ...m, ev: m.ev || playsOf('globall', m).ev });
+    case 'kickball': return KB.broadcast({ ...m, ev: m.ev || playsOf('kickball', m).ev });
+    case 'dribblehoops': return DH.broadcast({ ...m, ev: m.ev || playsOf('dribblehoops', m).ev });
+    case 'gridiron': { const full = m.ev ? m : playsOf('gridiron', m); return GI.broadcast({ ...m, ev: full.ev, stats: full.stats }); }
     case 'fastcar': return fcShow(m);
     case 'beast': return brShow(m, m.simSeed, { race: rec.who?.race ?? 0, of: rec.who?.of ?? 1 });
   }
@@ -307,10 +312,10 @@ function playLeague(sport, seed, track, side) {
   const rng = new RNG(seed >>> 0), pair = (n) => { const a = side ?? rng.int(n); return [a, (a + 1 + rng.int(n - 1)) % n]; }, key = `${sport}:league:${seed >>> 0}`;
   if (sport === 'packing') { const [a] = pair(PACKERS.length), rv = rivalsOf(PACKERS[a]), two = [PACKERS[a], rv[rng.int(rv.length)]]; // (a pair of one weight class)
     return { sport, key, match: pkScript(seed, two.map((x) => ({ ...x, p: 0.5 }))), who: { names: two.map((x) => x.name), animals: two.map((x) => x.animal), records: two.map((x) => [x.w, x.l]), streaks: two.map((x) => x.s) } }; }
-  if (sport === 'globall') { const c = pair(CLUBS.length); return { sport, key, match: GL.script(seed, c.map((club) => ({ p: 0.5, club }))), who: { clubs: c } }; }
-  if (sport === 'kickball') { const c = pair(TEAMS.length); return { sport, key, match: KB.script(seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
-  if (sport === 'dribblehoops') { const c = pair(HOOPS.length); return { sport, key, match: DH.script(seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
-  if (sport === 'gridiron') { const c = pair(GRID.length); return { sport, key, match: GI.script(seed, c.map((team) => ({ p: 0.5, team }))), who: { teams: c } }; }
+  if (sport === 'globall') { const c = pair(CLUBS.length); return { sport, key, match: GL.script(seed, c.map((club) => ({ p: 0.5, club })), true), who: { clubs: c } }; }
+  if (sport === 'kickball') { const c = pair(TEAMS.length); return { sport, key, match: KB.script(seed, c.map((team) => ({ p: 0.5, team })), true), who: { teams: c } }; }
+  if (sport === 'dribblehoops') { const c = pair(HOOPS.length); return { sport, key, match: DH.script(seed, c.map((team) => ({ p: 0.5, team })), false, true), who: { teams: c } }; }
+  if (sport === 'gridiron') { const c = pair(GRID.length); return { sport, key, match: GI.script(seed, c.map((team) => ({ p: 0.5, team })), false, true), who: { teams: c } }; }
   if (sport === 'fastcar') return { sport, key, match: FC.script(seed, DRIVERS.map((d) => d.aggr), ...(track ? [track] : [])), who: DRIVERS.map((_, i) => i) };
   if (sport === 'beast') { const c = BR.card(seed); return { sport, key, match: BR.script(seed, BR.runnersOf(c), c), who: castOf(c) }; }
   return null;
