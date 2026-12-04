@@ -1404,6 +1404,7 @@ function freezeTop(b, cell) {
 function engage(b, att, def, r, c, amount, o = {}) {
   ({ r, c } = homeOf(def, r, c));
   if (closed(def.grid[r][c])) return { placed: 0, notes: [tx('feed.closed-stops')] }; // 'nothing on top': no chip can sit on it, a negative one included
+  if (def.grid[r][c].hole && !def.grid[r][c].chips.length) return { placed: 0, notes: [] }; // a fee into a Hole falls through it: nothing is left on a Hole
   const cell = def.grid[r][c], st = def.status, notes = [];
   if (o.pierce && hardOf(cell)) { unHard(b, cell); notes.push('the Hardened chip is pierced'); }
   const open = !o.pierce && !o.reflected;
