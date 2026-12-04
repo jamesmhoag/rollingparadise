@@ -305,7 +305,7 @@ more in 65%, of 14 or more in 30%. A game takes about a tenth of a second to pla
 downs and 37% on third down a side; deep shots against a zone still come out a little rich (about 14 yards a throw).
 Still to tune: first downs short of football's 20.
 
-The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 87%.
+The odds are calibrated (`node tools/calibrate-book.mjs 800 gridiron`): a side played at strength 0.5 wins about 83%.
 
 ## Not built yet
 
