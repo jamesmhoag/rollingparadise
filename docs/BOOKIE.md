@@ -87,13 +87,16 @@ table bout means nobody drew the pictures; the result, the score and the stats a
 
 | ID | Requirement | Check |
 | --- | --- | --- |
-| PG-1 | **The desk sets up the game** (a game between two): who hosts whom, the records, home and road, streaks and form, who the House favours, with the two sides on the big screen. | Auto · Lab |
-| PG-2 | **The tale of the tape**: record, home or road record, form and the price, side by side. | Auto · Lab |
+| PG-1 | **The desk sets up the game** (a game between two): who hosts whom, the records, home and road, streaks and form, with the two sides on the big screen. Nothing about the bet (BX-1). | Auto · Lab |
+| PG-2 | **The tale of the tape**: each side's star (a bout: each packer) close up either side of the sides' codes, then record, home or road record, form and streak, side by side. | Auto · Lab |
 | PG-3 | Key players warming up: each side's walk-out from its last game, the player close up in the corner, then the desk on them (`warmUp`). | Lab |
 | PG-4 | Recent highlights of these sides: each side's last game, its best moment. | Lab |
 | PG-5 | An anthem (`anthemCard`; DribbleHoops has its own in the building, DB-37). | Lab |
 | PG-6 | Commercial breaks: the game's own opening follows the pregame, commercials first. | Auto |
 | PG-7 | The races keep their own shows (qualifying, the paddock). | Auto |
+| PG-8 | **Each side's numbers a game, ranked in the league** (`js/sport/preview.js`, `teamStatsCard`): a card of the two sides' numbers that matter in the sport side by side, each with the side's rank of the twelve (1st the best: the most goals, the fewest conceded), the better of the two bright. Globall: goals, conceded, shots, on target, tackles won, saves, clean sheets. Kickball: runs, runs allowed, hits, dingers, strikeouts rolled, struck out. DribbleHoops: points, points allowed, rebounds, assists, steals, threes. Grid Iron: points, points allowed, passing and rushing yards, sacks, interceptions, picks thrown. Each a game: the history leaned by this season (`teamLine`), points for and against from the record. **The desk says each side's superlatives**: its numbers in the league's top three, or last ("lead the league in tackles won: 33.5 a game", "have the league's fewest picks thrown"). | Auto · Lab |
+| PG-9 | **The key matchups by position** (`matchupCard`): for each position the sport keeps (Globall's forwards, midfield, defence and goalkeepers; Kickball's kickers and rollers; DribbleHoops' guards, forwards and centres; Grid Iron's quarterbacks, running backs, receivers, defensive line, linebackers and secondary), each side's best player there by their line against the league's average at the position, with their rank among the league's regulars there; the three with the league's best in them, each the two players' portraits side by side, their numbers against the league's average. | Auto · Lab |
+| PG-10 | **The top plays before the game**: each key player's best on record (their top ten, HL-6), and each side's best two this season (its top fifty), the less aired first, each with a title. | Auto · Lab |
 
 ## Stage 6 — Home and away
 
@@ -110,6 +113,11 @@ table bout means nobody drew the pictures; the result, the score and the stats a
 | PO-1 … PO-3 | The camera holding wide on the celebration first, the crowd leaving (the edges first, slower after a home win), a longer celebration after a home win. | Lab |
 | PO-4 | **The stats sheet** in every post-game show, counted from the game as played. | Auto · Lab |
 | PO-5 | **The player of the game** with their line. | Auto · Lab |
+| PO-6 | **The box score** (`js/sport/boxscore.js`, `lineCard`): the score by period, each side a row with its badge and code, a column each period and the total lit (Globall's halves and extra time; Kickball's innings with hits and errors, an X for the home side's last half not needed; DribbleHoops' and Grid Iron's quarters and overtime; Prize Packing's rounds), counted from the game as played: the periods add up to the final score. | Auto · Lab |
+| PO-7 | **The scoring summary** (`scoringCard`, pages of five): every score in order, its period and clock (Globall's minute, Kickball's half inning and outs, Grid Iron's quarter and clock), the side's badge, the scorer close up (the portrait every graphic uses, A-10) and named, what it was (a goal, a header, a penalty; a dinger and how many came in, a sac fly, a hit; a field goal and its length, a TD catch or run and its length with the extra point, a safety; a bout's moves), and the score after it, the side that scored lit. **DribbleHoops**, whose baskets come by the hundred, has **quarter by quarter** instead (each quarter's leading scorer for each side, close up with their points, and the score at its end) and **the game's flow** (the margin through the game as a line, each side's lead on its own half, the quarters marked, each side's biggest lead). | Auto · Lab |
+| PO-8 | **Each side's badge** (`js/ui/badge.js`): a shield in the side's kit and pattern with its three letters, a roundel with its first letter when small; one place, so the teams' own logos replace it everywhere. | Lab |
+| PO-9 | **Each side's players' lines** (`playersCard`), the winners first: the ones who did something, best first, in the sport's own columns (Globall's goals, assists, shots, on target, tackles, saves; Kickball's at bats, hits, home runs, RBI, walks, strikeouts; DribbleHoops' points, rebounds, assists, steals, field goals, threes; Grid Iron's passing, rushing, receiving, defence and kicking lines in words). | Auto · Lab |
+| PO-10 | **The player of the game's best plays**: their top ten on record (HL-6), up to two, after their card. | Auto · Lab |
 
 | ID | Sport | Match stats | Player of the game |
 | --- | --- | --- | --- |
@@ -129,6 +137,36 @@ a comparison against like positions; and when their stats update in an interesti
 | MV-9 | **Against their position**: where the sheet has the player's line (Globall, Kickball, DribbleHoops, Prize Packing), the card shows what their position is judged by, today and the league's average at that position a game (*Lg avg*: `js/sport/form.js`). | Auto |
 | MV-10 | **Cards in the game** (live, in its stops: BC-22): when a player's day passes a mark (Globall: two, three, four goals, eight saves; Kickball: two or three home runs, three or four hits, four or six runs kicked in, eight or eleven strikeouts rolled; DribbleHoops: 20, 30, 40 points, five or seven threes, 18 rebounds, 14 assists; Prize Packing: three or five takedowns) their card comes up in the next stop long enough to read it (2.6 s), in place of the fans: four at most a game. Once, in the first such stop after half way, the **player of the half** so far. | Auto (`tests/highlights.mjs`) · Lab |
 
+
+
+## Stage 8 — The broadcast is the game (added 3 December 2026)
+
+From the brief: *the Sports Book's games mention the bet though nothing required it; they should not spend the screen
+on anything that is not the game; the stats are presented as sportscasts present them, legible, and never with blank
+space.*
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| BX-1 | **No bet on air.** No game's broadcast, studio show, pregame or post-game show says anything of the bet: no prices, favourites, payouts or "bets open". The tale of the tape has no price row, the desk names no favourite; the studio shows close on what is coming up (*Kick-off coming up, live*); FastCar's grid is *set: lights out next*; Beast Racing's runner cards carry no odds, the infield board shows the race and its distance before the off, the close board in the paddock show is the field (number, name, career wins-places-shows), and the result card gives the margins, not what each place paid. The House's own commercials and promos in the breaks are untouched. | Auto · Lab |
+| BX-2 | **Box scores as broadcasts print them.** The stats sheet opens on the line score: Grid Iron and DribbleHoops by quarter and T, Kickball by inning then R H E (the home half not needed an X), Globall by half (extra time E1 E2, the shootout P) and T; the winner's row lit. Then the team stats side by side under the sides' codes, the rows the line score already says left off. | Auto · Lab |
+| BX-3 | **Never blank space.** Every stats graphic (the sheet, the tale of the tape, the player of the game, the day's results) fills the picture from its header band to its foot: spare height goes to the rows; a short sheet adds the game's leaders (a side's best lines, in the sheet's own figures); a long one is cut from its least important end. Every cell holds a figure: a period without a score is 0, never empty. No graphic builds up row by row from an empty card. | Auto · Lab |
+| BX-4 | **Legible.** Figures in the light tones on the bands, the labels a step down; long labels in the short forms a broadcast uses (RUSH TD, REC YDS) before they are cut; `%` and brackets drawn in the TV's font. | Lab |
+
+### As built (Stage 8)
+
+- `js/sport/stats.js`: each team game's sheet carries `box` (`{ heads, rows, periods, covers }`), from the game's own
+  lines (Globall's from its goals by half); every line adds up to the final score.
+- `js/ui/channels/highlights.js`: `statsCard`, `mvpCard` and `resultsCard` redrawn on one layout (`fill`), with the
+  line score (`boxRows`), the leaders (`leadersOf`) and the faces across the top (the tale of the tape, a bout's sheet).
+  The day's results as a scoreboard: each game's sport and FINAL (or what it is remembered for), its two sides and
+  scores, the winner lit; one game sits big, five tight.
+- The words: `tv.pg.fav`, `tv.pg.even`, `tv.pg.row.price` and `tv.fc.betsOpen` gone; the studio shows' second line and
+  the post-game show's last line now say what is coming up.
+- The box score's own cards (`js/ui/channels/boxcards.js`: the score by period, the scoring summary, quarter by
+  quarter, the players' lines, the pregame's numbers and matchups) on the same rule: their rows share the card to its
+  foot, the scores shared evenly across the summary's pages, nothing built up from an empty card. With that score by
+  period on air, the stats sheet leaves its own line score off.
+- Check: `node tests/bookshow.mjs` (BX-1 … BX-3).
 
 ## Decided
 

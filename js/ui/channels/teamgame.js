@@ -53,7 +53,7 @@ export function teamStudio(seed, n, match, desk, o = {}) {
     return out;
   };
   const mark = (scr) => { const h = t('tv.highlights').toUpperCase(), x = SW - SAFE_X - textWidth(h), y = SH - SAFE_Y - 6; scr.rect(x - 3, y - 2, SW - x + 3, SH - y + 2, K); scr.text(h, x, y, W); };
-  const show = studioShow(rng, rundown(clips), mark, (scr, into, sec, line, shot) => desk(scr, into, sec, line, cast, home, shot));
+  const show = studioShow(rng, rundown(clips, match.sport), mark, (scr, into, sec, line, shot) => desk(scr, into, sec, line, cast, home, shot));
   return { ...show, cast: cast.desk };
 }
 // The line along the bottom in words: the call's key filled with the player it names (who, of call.team's squad; who2,
@@ -65,7 +65,7 @@ export function callText(call, sd) {
 }
 // a studio show's match from around the league: a game between two (SP: the sport's rules, broadcast and highlights),
 // its clips and the channel to play them, marked Replay
-export const studioMatch = (SP, channel, sport) => (seed, teams) => { const field = teams.map((team) => ({ p: 0.5, team })), bc = costly(`studio:${channel.name}:${seed}:${teams}`, () => SP.broadcast(SP.script(seed, field)), ['show', sport, seed, field]); return { bc, clips: SP.highlights(bc), channel: (cut) => channel(cut, { teams }, { replay: true }) }; };
+export const studioMatch = (SP, channel, sport) => Object.assign((seed, teams) => { const field = teams.map((team) => ({ p: 0.5, team })), bc = costly(`studio:${channel.name}:${seed}:${teams}`, () => SP.broadcast(SP.script(seed, field)), ['show', sport, seed, field]); return { bc, clips: SP.highlights(bc), channel: (cut) => channel(cut, { teams }, { replay: true }) }; }, { sport: sport || channel.name.replace(/Channel$/, '') });
 // the announcers over the washed-out picture, a clip on the big screen behind them if there is one, and the desk's line
 // The studio desk at half time and full time (A-3): the station's studio, not the field; the two announcers, the big
 // screen behind them (words: up to two lines on it, or shot: a picture on it), the desk's own line along the bottom

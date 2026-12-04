@@ -32,6 +32,6 @@ export function wrapLine(line, n) {
   if (!a) return fitWords(line, n);
   return `${a}\n${fitWords(words.join(' '), n)}`;
 }
-// a side's name in n letters: in full if it fits, else by its nickname (the last word: JACKPOTS for Neon Jackpots, as a
-// graphic names a side), else as fitWords has it
-export function sideName(name, n) { const s = String(name ?? '').trim(); if (s.length <= n) return s; const last = s.split(/\s+/).pop(); return last.length <= n ? last : fitWords(s, n); }
+// a side's name in n letters: in full if it fits, else by as much of its nickname as fits (BANK SHOTS for Boardwalk Bank
+// Shots, JACKPOTS for Neon Jackpots, as a graphic names a side), else as fitWords has it
+export function sideName(name, n) { const s = String(name ?? '').trim(); if (s.length <= n) return s; const ws = s.split(/\s+/); for (let i = 1; i < ws.length; i++) { const tail = ws.slice(i).join(' '); if (tail.length <= n) return tail; } return fitWords(s, n); } // (the most of the nickname that fits: BANK SHOTS, then SHOTS)

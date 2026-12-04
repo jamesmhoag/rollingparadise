@@ -124,7 +124,7 @@ for (const sp of HL.SPORTS) {
   const post = ch.post; ok(!threw && post, `HL-8 ${sp}: the post-game show comes on after the game (${threw?.stack?.split('\n').slice(0, 3).join(' ')})`);
   if (!post) continue;
   const kinds = post.segs.map((g) => g.kind).join(' ');
-  ok(/^ad open desk desk desk stats mvp title (clip |desk )+final desk ad (bumper )?desk results/.test(kinds), `HL-8 ${sp}: the running order (${kinds})`);
+  ok(/^ad open desk desk desk stats mvp (box (scoring ){0,3}(quarters flow )?(players ){1,2})?(title (classic )+)?title (clip |desk )+final desk ad (bumper )?desk results/.test(kinds), `HL-8 PO-6 ${sp}: the running order, the box score after the player of the game (${kinds})`);
   ok(post.segs.slice(0, post.segs.findIndex((x) => x.kind === 'results')).filter((g) => g.kind === 'clip').length >= 2, `HL-8 ${sp}: the game's replays before the day's`);
   ok(post.rows.length === run.fs.book.events.length, `HL-8 ${sp}: the day's results, every finished game`);
   for (const g of post.segs) for (const k of [0.1, 0.6, 0.95]) { try { ch.draw(scr, ch.total + POST_AFTER + g.t + g.dur * k); } catch (e) { threw = e; } }
@@ -220,6 +220,42 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
     seen.length = 0; HC.clipSeg(g.ch, m, 'X').draw(out, 1e3, 1); ok(!HL.replayOf(m).slow || seen.includes(t('tv.status.replay').toUpperCase()), `HL-14 ${sp}: a replay's close-up is marked Replay`);
   }
   const all = HC.classicsOf(null, 8, 6); ok(all.length > 1 && new Set(all.map((x) => x.e.m.sport)).size > 1 && HC.classicsReel(null, 6).every((c) => c.kind === 'classic'), `HL-14 a reel of the classics of all Paradise Sports (${all.map((x) => x.e.m.sport)})`); }
+
+// PO-6 … PO-9 the box score, from the game as played: the score by period adds up to the final score; every score is
+// in the scoring summary, in order, its last the final score, its scorer named (but a bout's); DribbleHoops' quarters
+// add up and its flow ends on the final margin; each side has players' lines
+{ const { boxOf } = await import('../js/sport/boxscore.js'), HC = await import('../js/ui/channels/highlights.js');
+  for (const sp of ['globall', 'kickball', 'dribblehoops', 'gridiron', 'packing']) {
+    const rec = HC.leagueRec(sp, 21), g = HC.readGame(rec, () => []), b = boxOf(sp, g.show, { ...(rec.who || {}), names: g.names });
+    ok(!!b, `PO-6 ${sp}: a box score`); if (!b) continue;
+    const sums = b.line.map((r) => r.reduce((a, v) => a + (typeof v === 'number' ? v : 0), 0));
+    ok(sums[0] === b.total[0] && sums[1] === b.total[1], `PO-6 ${sp}: the score by period adds up to the final (${sums} against ${b.total})`);
+    if (b.byQuarter) ok(b.byQuarter.at(-1).score.join() === b.total.join() && b.flow.at(-1).d === b.total[1] - b.total[0] && b.byQuarter.every((q) => q.sides.every((p) => p && p.name && p.pts > 0)), `PO-7 ${sp}: each quarter's leading scorers and the flow to the final margin`);
+    else { const last = b.scoring.at(-1)?.score; ok(b.scoring.length > 0 && (!last || last.join() === b.total.join() || sp === 'globall' && b.scoring.length === b.total[0] + b.total[1]) && (sp === 'packing' || b.scoring.every((x) => x.name)) && b.scoring.every((x, i, a) => !i || x.score[0] + x.score[1] >= a[i - 1].score[0] + a[i - 1].score[1]), `PO-7 ${sp}: every score in order with its scorer (${b.scoring.length})`); }
+    ok(b.players.every((p) => p.length > 0), `PO-9 ${sp}: each side's players' lines`); }
+  const blank = boxOf('globall', { match: { ev: [], score: [0, 0] } }, { clubs: [0, 1] });
+  ok(blank && blank.scoring.length === 0 && blank.line.every((r) => r.every((v) => v === 0)), 'PO-6 a goalless game: an empty summary, noughts by half'); }
+// PG-8 … PG-10 the pregame's numbers, from the league: each side's numbers a game with a rank of the twelve; its
+// superlatives in its top three (or last); the key matchups, each position's best on each side ranked among its regulars
+{ const HC = await import('../js/ui/channels/highlights.js'), { previewOf } = await import('../js/sport/preview.js'), { superLines } = await import('../js/ui/channels/boxcards.js'), FM = await import('../js/sport/form.js');
+  for (const sp of ['globall', 'kickball', 'dribblehoops', 'gridiron']) {
+    const pv = previewOf(sp, [0, 5]), names = [0, 5].map((i) => FM.teamOf(sp, i).name);
+    ok(pv.stats.length >= 5 && pv.stats.every((x) => x.rank.every((r) => r >= 1 && r <= 12)) && pv.stats.every((x) => x.rank[0] !== x.rank[1] || x.per[0] === x.per[1]), `PG-8 ${sp}: each side's numbers a game, ranked in the league`);
+    ok(pv.supers.every((x) => x.rank <= 3 || x.worst) && superLines(pv, names).every((l) => names.some((n) => l.includes(n)) && !/\{/.test(l)), `PG-8 ${sp}: the superlatives, said with the side's name`);
+    ok(pv.matchups.length >= 2 && pv.matchups.every((m) => m.sides.every((p) => p.name && p.rank >= 1 && p.rank <= p.of && p.stats.length && p.animal)), `PG-9 ${sp}: the key matchups by position (${pv.matchups.map((m) => m.pos).join(' ')})`);
+    const pre = HC.pregameShow({ sport: sp, names, lines: ['x'], rows: [['r', '1', '2']], keys: [], preview: pv, who: sp === 'globall' ? { clubs: [0, 5] } : { teams: [0, 5] }, seed: 1 }), kinds = pre.segs.map((x) => x.kind);
+    ok(kinds.includes('teamstats') && kinds.filter((k) => k === 'matchup').length === Math.min(3, pv.matchups.length), `PG-8 PG-9 ${sp}: the pregame shows the numbers and the matchups (${kinds.join(' ')})`);
+    const scr = screen(TV_W, TV_H); let threw = null; try { for (const g of pre.segs) if (g.kind === 'teamstats' || g.kind === 'matchup') g.draw(scr, g.dur / 2, 1); } catch (e) { threw = e.message; } ok(!threw, `PG-8 ${sp}: the cards draw (${threw})`); } }
+
+// HL-16 the studio show's highlights from around the league are the league's own top plays, named, once the library
+// has some; until then the show's own matches
+{ const HC = await import('../js/ui/channels/highlights.js'), { dribblehoopsStudio } = await import('../js/ui/channels/dribblehoops.js'); HL.clearLegacy();
+  const before = dribblehoopsStudio(5).segs.filter((x) => x.kind === 'hl'); ok(before.length > 0 && before.every((x) => !x.label), 'HL-16 an empty library: the studio show makes up its matches');
+  const rec = HC.leagueRec('dribblehoops', 21), g = HC.readGame(rec, (ms) => ms); HL.offerLegacy('dribblehoops', rec, g.moments, g.recap.story, 1000, (m) => HC.playerOfPlay(rec, m));
+  const segs = dribblehoopsStudio(5).segs, lib = segs.filter((x) => x.kind === 'hl' && x.label);
+  ok(lib.length >= 2 && lib.every((x) => /: /.test(x.label)), `HL-16 the studio show leads with the league's top plays, each named (${lib.length}: ${lib.slice(0, 2).map((x) => x.label).join(' | ')})`);
+  const scr = screen(TV_W, TV_H); let threw = null; try { const st = dribblehoopsStudio(5), x = st.segs.find((y) => y.label); st.draw(scr, x.t + x.dur / 2); } catch (e) { threw = e.message; } ok(!threw, `HL-16 a library clip draws in the studio (${threw})`);
+  HL.clearLegacy(); }
 
 if (fails.length) { console.log('FAIL ' + fails.slice(0, 40).join('\nFAIL ')); process.exit(1); }
 console.log('ok, highlights: key moments in every sport, the replays, the story, the recap, the match highlights, the legacy reel, the post-game show and the shows before the bet');

@@ -106,5 +106,12 @@ function cutsAway(label, bc, ch, bankOf) {
     for (let t = 0; t < bc.total; t += 1) { const b = bc.beats.find((q) => t >= q.t && t < q.t + q.dur); if (b?.scene === 'ad') continue; ch.draw(scr, t); }
     ok(bad.size === 0, `A-4 ${name}: no word cut anywhere on the picture (${[...bad].slice(0, 4).join(' | ') || 'none'})`); } }
 
+// The crowd is fixed to its seats, never to the picture: what a stand shows at a spot in the world is the same
+// wherever on the screen that spot is drawn (a camera's pan moves the crowd with the stand), near or far
+{ const { crowd } = await import('../js/ui/fieldcam.js'); let moved = 0;
+  for (let i = 0; i < 400; i++) { const along = (i * 7.31) % 300, h = (i * 3.17) % 12, far = i % 3 ? (i % 5) + 1.2 : false, lively = () => false;
+    if (crowd(along, h, far, 3, 5, true, lively, 1) !== crowd(along, h, far, 150, 97, true, lively, 1)) moved++; }
+  ok(moved === 0, `the crowd is fixed to the stand, not the picture (${moved} of 400 spots changed with where they were drawn)`); }
+
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
 console.log('ok, broadcast: cameras that hold, stoppages cut away');

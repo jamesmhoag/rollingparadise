@@ -7,7 +7,8 @@ import { wrapLine } from '../fitwords.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { stinger, stingerAt, replayEdges } from '../station.js';
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
-import { camera, poly, line3, onScreen, painter, outline, text3, shadowFill, dither } from '../pix3d.js';
+import { camera, poly, line3, onScreen, painter, outline, text3, shadowFill, dither, planeFill } from '../pix3d.js';
+import { crowd as crowdAt } from '../fieldcam.js';
 import * as CO from '../../sport/course.js';
 import { runnersAt, orderAt, leaderAt, frame, shotAt, callAt, clockAt, fractionAt, toRun, tripAt, XFADE } from '../../sport/beastrace-broadcast.js';
 import { segAt } from '../../sport/fastcar-broadcast.js';
@@ -24,6 +25,9 @@ import { t } from '../../text.js';
 
 const PIC_H = 97; // the picture above the overlay (the bar and the running order take the rest)
 const C = (x, y, zc) => [x, y, -zc]; // a place on the course's own ground (x east, zc north) in the world
+// the people in a stand or along a rail, as every sport's crowd is drawn (ui/fieldcam.js crowd()): u along it and v up
+// it in the world, a seat about half a unit wide; foot: how much of the world a pixel spans there (far: a speckle of seats)
+const SEAT = 0.5, seats = (u, v, foot, lively, sec) => crowdAt(u / SEAT, v / SEAT, foot / SEAT > 1.1 && foot / SEAT / 0.85, 0, 0, true, lively, sec);
 const wp = (p, lat, y = 0) => { const a = CO.at(p, lat); return [a.x, y, -a.z]; };
 const fwdOf = (p, lat) => { const h = CO.at(p, lat).h; return [Math.cos(h), 0, -Math.sin(h)]; };
 const up = (s) => String(s).toUpperCase();
@@ -87,13 +91,13 @@ function world(scr, c, sec, o = {}) {
   { const b = C(G.hw * 0.25, 0, -G.R * 0.8), wd = 20, hgt = 4.5, d = depth(b);
     if (d > 0) pp.add(d, () => { poly(scr, c, [[b[0] - wd / 2, 1.5, b[2]], [b[0] + wd / 2, 1.5, b[2]], [b[0] + wd / 2, 1.5 + hgt, b[2]], [b[0] - wd / 2, 1.5 + hgt, b[2]]], K); for (const s of [-1, 1]) line3(scr, c, [b[0] + s * wd * 0.4, 0, b[2]], [b[0] + s * wd * 0.4, 1.5, b[2]], K);
       if (c.at[2] < b[2]) return; text3(scr, c, [b[0], 4.6, b[2]], [1, 0, 0], [0, 1, 0], up(t('tv.br.track')), 0.3, W); if (o.board) text3(scr, c, [b[0], 2.6, b[2]], [1, 0, 0], [0, 1, 0], o.board, 0.45, wave(sec, 5) > 0 || !o.flash ? H : K); }); }
-  { const z0 = G.far + 3, z1 = G.far + 20, x0 = -G.hw * 0.55, x1 = G.hw * 1.05, hgt = 11, d = depth(C((x0 + x1) / 2, 0, -z0)), crowd = (px, py) => { const n = hash(px * 13.7 + py * 7.3 + (o.hype > 0.6 ? Math.floor(sec * 6) : 0)); return n > 0.72 ? W : n > 0.5 ? H : n > 0.3 ? S : K; };
+  { const z0 = G.far + 3, z1 = G.far + 20, x0 = -G.hw * 0.55, x1 = G.hw * 1.05, hgt = 11, d = depth(C((x0 + x1) / 2, 0, -z0)), lively = (r) => o.hype > 0.6 && r < o.hype * 0.7, crowd = planeFill(c, C(x0, 0.8, -z0), C(x1 - x0, 0, 0), [0, hgt - 0.8, -(z1 - z0)].map((v, i) => (i === 2 ? -v : v)), (u, v, foot) => seats(u, v, foot, lively, sec)); // (the crowd fixed to the stand's steps: it pans with the stand, never with the picture)
     if (d > 0 && !(c.at[2] > z0 - 1 && c.f[2] < 0)) pp.add(d + 6, () => { // (not from a camera stood in it, looking out)
       poly(scr, c, [C(x0, 0.8, -z0), C(x1, 0.8, -z0), C(x1, hgt, -z1), C(x0, hgt, -z1)], crowd); // (the steps of the stand, full of crowd)
       poly(scr, c, [C(x0, hgt + 3, -z0 - 4), C(x1, hgt + 3, -z0 - 4), C(x1, hgt + 4, -z1), C(x0, hgt + 4, -z1)], K); // (the roof)
       for (const x of [x0, x1]) poly(scr, c, [C(x, 0, -z0), C(x, 0, -z1), C(x, hgt + 4, -z1), C(x, hgt + 3, -z0 - 4), C(x, 0.8, -z0)], S);
       for (const x of [G.hw * 0.35, G.hw * 0.62]) { poly(scr, c, [C(x - 2, hgt + 4, -z1 + 2), C(x + 2, hgt + 4, -z1 + 2), C(x, hgt + 15, -z1 + 2)], W); poly(scr, c, [C(x - 2, hgt + 4, -z1 + 2), C(x + 2, hgt + 4, -z1 + 2), C(x + 2, hgt + 7, -z1 + 2), C(x - 2, hgt + 7, -z1 + 2)], H); } // (the twin spires)
-      poly(scr, c, [C(x0, 0, -z0 + 0.6), C(x1, 0, -z0 + 0.6), C(x1, 0.9, -z0 + 0.6), C(x0, 0.9, -z0 + 0.6)], (px, py) => (hash(px * 3.1 + py) > 0.5 ? K : S)); // (the crowd on the rail)
+      poly(scr, c, [C(x0, 0, -z0 + 0.6), C(x1, 0, -z0 + 0.6), C(x1, 0.9, -z0 + 0.6), C(x0, 0.9, -z0 + 0.6)], planeFill(c, C(x0, 0, -z0 + 0.6), C(x1 - x0, 0, 0), [0, 0.9, 0], (u, v, foot) => seats(u, v + 0.3, foot, () => false, sec))); // (the crowd on the rail)
     }); }
   if (o.gate) { const n = Math.max(8, o.stalls || 12), tow = typeof o.gate === 'number' ? o.gate : 0, d = depth(wp(-0.7, CO.MID + tow)); // (tow: paths it has been drawn off to the outside, once the field is away)
     if (d > 0) pp.add(d - 0.3, () => { for (let k = 0; k <= n; k++) { const a = wp(-0.75, 0.5 + tow + (k * CO.PATHS) / n), b2 = wp(0.35, 0.5 + tow + (k * CO.PATHS) / n); line3(scr, c, a, [a[0], 1.5, a[2]], K); line3(scr, c, [a[0], 1.5, a[2]], [b2[0], 1.5, b2[2]], S); line3(scr, c, b2, [b2[0], 1.5, b2[2]], K); }
@@ -313,8 +317,8 @@ export function introCard(scr, who, i, k = 1) {
   if (x0 <= -CARD_W + 1) return;
   const tone = TONES[x.silks?.body] ?? W;
   scr.rect(x0, y0, CARD_W, h, S); scr.rect(x0, y0, CARD_W, 9, K); scr.rect(x0 + CARD_W - 1, y0, 1, h, M); scr.rect(x0, y0, 3, h, tone === K ? M : tone); // (the card; its silks stripe)
-  const tx0 = x0 + SAFE_X + 2, odds = x.odds || '';
-  scr.text(`${x.num} ${up(x.name)}`, tx0, y0 + 2, W); if (odds) scr.text(odds, x0 + CARD_W - 3 - textWidth(odds), y0 + 2, H);
+  const tx0 = x0 + SAFE_X + 2;
+  scr.text(`${x.num} ${up(x.name)}`, tx0, y0 + 2, W);
   beast.forEach((l, j) => scr.text(l, tx0, y0 + 11 + j * 7, H));
   const yj = y0 + 11 + beast.length * 7; scr.rect(x0 + 3, yj, CARD_W - 4, 1, M); // (the jockey under a rule)
   scr.text(up(t('tv.br.ic.jockey', { jockey: x.jockey.name, animal: t(`packing.animal.${x.jockey.animal}`) })), tx0, yj + 3, W);
@@ -340,7 +344,7 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
     const run = toRun(r.P[b * r.n + order[0]]), right = `${fr && bf - fr.b < 5 / bs ? clockText(fr.secs) : clockText(clockAt(r, bf))} ${run > 0 ? `${run.toFixed(run < 2 ? 1 : 0)}F` : ''}`.trim();
     bar(scr, left.slice(0, 26), right, call, sec); orderRow(scr, who, order, gapsOf(b, order), hold); bug(scr, sec, mode);
   };
-  const favs = who.runners.filter((x) => x.price != null).sort((a, b) => b.price - a.price).slice(0, 2).map((x) => `${x.num} ${x.odds}`).join('  '); // (the tote board before the race: the two favourites and their prices)
+  const favs = up(`${raceOf(who)} ${furlongsOf(who)}`); // (the infield board before the race: the race and its distance)
   // where the post parade walks: out from the horse path under the stands (beyond the outside fence, off the picture) onto
   // the track before the stands, then along it past them, in post order
   const P0 = () => CO.firstWire() - 100, paradeAt = (i, s) => { const p = P0() + s * 1.1 - i * 3.2, out = Math.max(0, Math.min(1, (P0() + 4 - p) / 6)); return { p, lat: 3 + out * 5.5 }; };
@@ -438,7 +442,7 @@ export function beastChannel(show, who, { replay = false, xfade = true } = {}) {
       const inq = fin.inquiry, row = (i, k) => `${ordinal(k)} ${tag(who, i)}${k ? ` ${up(marginText(marginOf(fin.margins[fin.order.indexOf(i)] || 0.5)))}` : ''}`;
       if (seg.kind === 'ruling') card(scr, up(t('tv.br.stewards')), [up(t('tv.br.call.inquiry', { a: who.runners[inq.by].num, b: who.runners[inq.on].num })), inq.down ? up(t('tv.br.call.down', { a: tag(who, inq.by), n: off.indexOf(inq.by) + 1 })) : up(t('tv.br.call.stands'))], 26);
       else if (seg.kind === 'official') card(scr, `${up(t('tv.br.official'))}  ${clockText(fin.secs)}`, off.slice(0, 4).map(row), 18);
-      else card(scr, up(t('tv.fc.result')), off.slice(0, 3).map((i, k) => `${ordinal(k)} ${tag(who, i)}  ${who.runners[i].pays?.[k] || ''}`).concat(r.fracs.length ? [up(t('tv.br.fractions', { times: r.fracs.map(clockText).join(' ') }))] : []), 18);
+      else card(scr, up(t('tv.fc.result')), off.slice(0, 3).map((i, k) => row(i, k)).concat(r.fracs.length ? [up(t('tv.br.fractions', { times: r.fracs.map(clockText).join(' ') }))] : []), 18);
       bar(scr, title, up(t('tv.final')), seg.kind === 'ruling' ? up(t(inq.down ? 'tv.br.call.down' : 'tv.br.call.stands', { a: tag(who, inq.by), n: off.indexOf(inq.by) + 1 })) : wins, sec); orderRow(scr, who, off, [], 3); return bug(scr, sec, seg.kind === 'ruling' ? 'inquiry' : 'official');
     }
     // the winner's circle: the winner led in from off the picture, then the garland over the beast, the jockey's arm up,
@@ -488,9 +492,9 @@ function paddockWorld(scr, c, sec) {
   // the rails (white posts and a top rail) and the crowd along the outer one
   for (const rr of [RAIL.in, RAIL.out]) ringPieces(48, rr, (i, a, b, u, v) => { if (gapAt(u) || gapAt(v)) return; const d = depth([(a[0] + b[0]) / 2, 0.3, (a[2] + b[2]) / 2]);
     if (d > 0) pp.add(d, () => { line3(scr, c, [a[0], 0.5, a[2]], [b[0], 0.5, b[2]], W); if (i % 3 === 0) line3(scr, c, a, [a[0], 0.5, a[2]], W); }); });
-  const crowd = (px, py) => { const n2 = hash(px * 13.7 + py * 7.3 + Math.floor(sec * 2)); return n2 > 0.72 ? W : n2 > 0.5 ? H : n2 > 0.3 ? S : K; };
+  // (the crowd along the outer rail, fixed to the rail: each piece's people by where along the ring they stand)
   ringPieces(40, RAIL.crowd, (i, a, b, u) => { if (Math.sin(u) < -0.55 && Math.abs(Math.cos(u)) < 0.6) return; // (none by the barn)
-    const d = depth([(a[0] + b[0]) / 2, 0.5, (a[2] + b[2]) / 2]); if (d > 0) pp.add(d, () => poly(scr, c, [a, b, [b[0], 1.1, b[2]], [a[0], 1.1, a[2]]], crowd)); });
+    const d = depth([(a[0] + b[0]) / 2, 0.5, (a[2] + b[2]) / 2]); if (d > 0) pp.add(d, () => poly(scr, c, [a, b, [b[0], 1.1, b[2]], [a[0], 1.1, a[2]]], planeFill(c, a, [b[0] - a[0], 0, b[2] - a[2]], [0, 1.1, 0], (uu, v, foot) => seats(uu + i * Math.hypot(b[0] - a[0], b[2] - a[2]), v, foot, (r) => r < 0.15, sec)))); });
   // trees round the back
   for (let k = 0; k < 9; k++) { const u = Math.PI + (k / 8) * Math.PI, rr = 11 + hash(k) * 3, x = Math.cos(u) * rr, z = Math.sin(u) * rr - 2, d = depth([x, 1, z]); if (Math.abs(x) < BARN.x + 1 && z < -6) continue;
     if (d > 0) pp.add(d, () => { const base = onScreen(c, [x, 0, z]), top = onScreen(c, [x, 3.4, z]); if (!base || !top) return; const r2 = Math.max(2, Math.round(c.F / base[2] * 1.4)); scr.rect(Math.round(base[0]) - 1, Math.round(top[1]), 2, Math.round(base[1] - top[1]), K); scr.disc(Math.round(top[0]), Math.round(top[1]), r2, S); scr.disc(Math.round(top[0]) - Math.round(r2 / 3), Math.round(top[1]) - Math.round(r2 / 3), Math.max(1, Math.round(r2 / 2)), M); }); }
@@ -518,13 +522,13 @@ function paddockScene(scr, c, who, xs, sec) {
 }
 // the camera outside the ring, with a runner (at pos): stood off it toward the outer rail, a little above
 const ringCam = (pos) => { const r2 = Math.hypot(pos[0], pos[2]), dir = r2 > 0.5 ? [pos[0] / r2, 0, pos[2] / r2] : [0, 0, 1]; return { at: [pos[0] + dir[0] * 3.3, 1.35, pos[2] + dir[2] * 3.3], look: [pos[0], 0.5, pos[2]] }; };
-// the tote board, close: the race's prices, two columns of number and odds
+// the field board, close: the race's runners, two columns of number, name and career record (wins-places-shows)
 function toteBoard(scr, who, sec) {
   scr.fill(K); scr.rect(4, 4, SW - 8, PIC_H - 8, S); scr.rect(6, 6, SW - 12, PIC_H - 12, K);
   centred(scr, `${heatOf(who)} - ${raceOf(who)}`, 9, W); scr.rect(8, 16, SW - 16, 1, M);
   const rows = Math.ceil(who.runners.length / 2);
   who.runners.forEach((x, k) => { const col = k < rows ? 0 : 1, row = k % rows, y = 20 + row * 7, x0 = 12 + col * 72, lit = wave(sec + k * 0.37, 3) > 0.92;
-    scr.text(String(x.num).padStart(2, ' '), x0, y, lit ? W : H); scr.text(up(x.name).slice(0, 8), x0 + 11, y, E); const o = x.odds || '-'; scr.text(o, x0 + 66 - textWidth(o), y, lit ? H : W); });
+    scr.text(String(x.num).padStart(2, ' '), x0, y, lit ? W : H); scr.text(up(x.name).slice(0, 8), x0 + 11, y, E); const rc = x.record || [0, 0, 0, 0], o = `${rc[1]}-${rc[2]}-${rc[3]}`; scr.text(o, x0 + 66 - textWidth(o), y, lit ? H : W); });
 }
 const liveBug = (...a) => bug(...a);
 export function paddockChannel(show, whos) {
