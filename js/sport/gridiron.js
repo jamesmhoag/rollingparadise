@@ -698,7 +698,7 @@ export function keyMoment(e) {
 // (a juke, a man run over, a cut to the open lane), the sack, the strip and the scramble for it, the score, the tackle
 // that ended it. The replays are cut round them (the full speed one from the first that matters to how it ended; the
 // slowed one round the biggest and those close to it) and the highlights pick the plays with the most. → [{ tt, kind, w }]
-const KEY_W = { int: 3, strip: 3, fumble: 3, recover: 3, sack: 3, tackle: 2, pancake: 1.5, shed: 1.5, beat: 1.5, escape: 1.5, readr: 1.5, ram: 1.5, broken: 2, tip: 2, hot: 1, greendog: 1, hurry: 1, stepup: 1, adjust: 1.5, slide: 1 };
+const KEY_W = { int: 3, strip: 3, fumble: 3, recover: 3, sack: 3, tackle: 2, hurdle: 2, cut: 1.5, spin: 1.5, stiff: 1.5, stumble: 1.5, stoned: 1.2, jumped: 1.2, pancake: 1.5, shed: 1.5, beat: 1.5, escape: 1.5, readr: 1.5, ram: 1.5, broken: 2, tip: 2, hot: 1, greendog: 1, hurry: 1, stepup: 1, adjust: 1.5, slide: 1 };
 export function keyPoints(e) {
   const P = [], mv = e.moves || [], rt = e.rt || 2;
   for (const m of mv) { const w = KEY_W[m.kind]; if (w && m.tt != null) P.push({ tt: m.tt, kind: m.kind, w }); }
@@ -841,8 +841,14 @@ export function broadcast(m) {
         // cut away to the stand or the other sideline, while there is time before the walk up)
         { const spent0 = since.reduce((a, x) => a + x.dur, 0), room = real - spent0 - hd - walk - ln - 1.5;
           if (!since.some((x) => x.kind === 'replay') && room >= 2) {
-            const prev = plays.filter((p) => p.i !== pi && p.v >= EARLIER_BAR && t - p.t < RECENT_SECS && !p.earlier && E[p.i].act !== 'fg').sort((a2, b2) => b2.v - a2.v || b2.t - a2.t)[0];
-            if (prev && room >= EARLIER_SECS) { prev.earlier = true; const pe2 = E[prev.i]; add('replay', EARLIER_SECS, { cam: 'low', rp: { i: prev.i, t0: t, dur: EARLIER_SECS, from: Math.max(0, keyMoment(pe2) - 1.2), to: Math.min(pe2.rt || 2, keyMoment(pe2) + 0.6) }, replay: true, earlier: true, hype: 0.45, e: pe2, i: prev.i, call: prev.b.call }); }
+            // (GB-4f football's rhythm: most plays are shown again while they walk back. The last one's own moment, from
+            // the field's level: the stop (the tackle, the man who beat his block to make it, the pass knocked away), the
+            // block that sprang it, the cut; a flag on it is not shown again: the time goes to a recent play that was
+            // worth it, or the story of the game)
+            const lp = E[pi], flagged = lp?.pen || E[pi + 1]?.act === 'flag', kp = lp && lp.act === 'snap' && !flagged ? keyPoints(lp).filter((x) => ['tackle', 'pancake', 'shed', 'beat', 'readr', 'cut', 'spin', 'stiff', 'pbu', 'sack', 'stoned', 'jumped'].includes(x.kind)).sort((a2, b2) => b2.w - a2.w || b2.tt - a2.tt)[0] : null;
+            if (kp && room >= EARLIER_SECS * 0.8) { const dur = Math.min(room, EARLIER_SECS), from = Math.max(0, kp.tt - 1.1), to = Math.min((lp.rt || 2) + 0.6, kp.tt + 0.9); add('replay', dur, { cam: (pi % 2) ? 'low' : 'endzone', rp: { i: pi, t0: t, dur, from, to }, replay: true, slow: kp.kind === 'tackle' || kp.kind === 'pbu' || kp.kind === 'sack', hype: 0.4, e: lp, i: pi, again: true }); }
+            const prev = kp ? null : plays.filter((p) => p.i !== pi && p.v >= EARLIER_BAR && t - p.t < RECENT_SECS && !p.earlier && E[p.i].act !== 'fg').sort((a2, b2) => b2.v - a2.v || b2.t - a2.t)[0];
+            if (kp) { /* (the last play again: above) */ } else if (prev && room >= EARLIER_SECS) { prev.earlier = true; const pe2 = E[prev.i]; add('replay', EARLIER_SECS, { cam: 'low', rp: { i: prev.i, t0: t, dur: EARLIER_SECS, from: Math.max(0, keyMoment(pe2) - 1.2), to: Math.min(pe2.rt || 2, keyMoment(pe2) + 0.6) }, replay: true, earlier: true, hype: 0.45, e: pe2, i: prev.i, call: prev.b.call }); }
             else { const away = rng.chance(0.5) ? 'crowd' : 'other'; add(away === 'crowd' ? 'crowd' : 'caller', Math.min(2.4, room), away === 'crowd' ? { cam: 'crowd', hype: 0.4, cheer: -1 } : { cam: 'coach', team: 1 - k, ...before(e), hype: 0.3 }); }
             since.push(...beats.slice(beats.indexOf(since.at(-1) ?? lastPlay.b) + 1).filter((x) => !since.includes(x)));
           } }
@@ -914,6 +920,10 @@ export function broadcast(m) {
     // (a catch on the sideline or at the back of the end zone: once more, slowed, at his feet: were they down in bounds?)
     { const ft = e.act === 'snap' && e.thr?.res === 'catch' && e.thr.to ? e.thr : null;
       if (ft) { const w2 = ft.to[1], dd = e.yl + ft.to[0]; if (w2 < 1.6 || w2 > WID - 1.6 || dd > LEN + END - 2.5) { const ct = ft.t + ft.air, fd = 1.1 / SLOW_SPEED; add('replay', fd, { cam: 'feet', rp: { i, t0: t, dur: fd, from: Math.max(0, ct - 0.4), to: ct + 0.7 }, replay: true, slow: true, hype: 0.6, e, i, call: { key: 'tv.gi.call.feet', team: k } }); } } }
+    // (GB-4g a big play's second point of emphasis: another moment of it from another camera, the block that sprang it,
+    // the man he made miss, the hit that ended it)
+    if (big && e.act === 'snap') { const km = keyMoment(e), k2 = keyPoints(e).filter((x) => x.w >= 1.5 && Math.abs(x.tt - km) > 1).sort((a2, b2) => b2.w - a2.w || a2.tt - b2.tt)[0];
+      if (k2) { const fd = 1.6 / SLOW_SPEED; add('replay', fd, { cam: 'low', rp: { i, t0: t, dur: fd, from: Math.max(0, k2.tt - 0.8), to: k2.tt + 0.8 }, replay: true, slow: true, hype: 0.5, e, i }); } }
     plays.push({ i, b, v: playValue(e), t: b.t, again: big });
     // (GB-21 the drive: each of a side's plays from when it got the ball to when it gave it up or scored)
     if ((e.act === 'snap' && !e.try) || e.act === 'punt' || (e.act === 'fg' && e.kind === 'fg')) {
