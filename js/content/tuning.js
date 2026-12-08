@@ -1,10 +1,13 @@
 import { GRID_MATCH } from './gridmatch.js';
+import { KB_MATCH } from './kbmatch.js';
 // The gameplay tuner: the numbers behind the game's systems (not any one trick or chip). Edit them in Build mode
 // (Gameplay tuner) or here. Tables of things (drinks, wallets, jackets, sports, odds, chip tiers, floors) are edited
 // in Build mode's tables; the tuner links to them.
 export const TUNING = {
   // MX-21 every Grid Iron matchup's plays, counters and how they stand to each other (js/content/gridmatch.js)
   gridMatch: GRID_MATCH,
+  // Kickball's matchups, the same way (js/content/kbmatch.js, docs/MATCHUPS.md "Kickball")
+  kbMatch: KB_MATCH,
   // what a bout is played for
   wager: {
     base: 1.5, // a table bout's wager multiplier
@@ -425,6 +428,35 @@ export const TUNING = {
   // Kickball on the Sports Book's TV (docs/KICKBALL.md; the rules are in sport/kickball.js). The field is in units: the
   // bases 60 apart; times in seconds.
   kickball: {
+    // the matchup engine's numbers (docs/MATCHUPS.md "Kickball", js/sport/kbplay.js): how fielders and runners get about
+    // (feet a second: moveBase + moveSpd × their speed; accBase − accPow × their power to reach it; the turn back over
+    // the head, turnBase − turnAgi × agility; a path longer than straight by lineTec × (1 − technique))
+    moveBase: 13, moveSpd: 6, accBase: 0.95, accPow: 0.6, turnBase: 0.4, turnAgi: 0.3, lineTec: 0.12,
+    // the first step off the kick (the jump matchup): a great read, a beat slow (× react)
+    jumpGood: 0.6, jumpBad: 1.6,
+    // a catch in the air: arm's reach on the run (feet), a dive's length (diveBase + diveAgi × catching agility), and how
+    // hard the ball is (0 … 1, its numbers against the fielder's): a routine one, a liner, one only just got to, a dive
+    reachRun: 3.5, diveBase: 3, diveAgi: 6, catchHard: 0.12, linerHard: 0.15, runHard: 0.15, diveHard: 0.4,
+    // at the wall: a fielder's standing reach and leap (feet: leapBase + leapPow × catching power), the moment to plant
+    // and go up, how hard (by how high over the wall it crosses: wallHard … + wallSpan at the top of their reach), the
+    // ball's height off the foot
+    standReach: 7.4, leapBase: 1.2, leapPow: 1.6, plant: 0.25, wallHard: 0.3, wallSpan: 0.5, footH: 1.5,
+    // the outfield fence: how tall (feet: the drawn wall and the leap's), and a ball off it: how far back in it caroms
+    // and how long it takes
+    fenceH: 7.5, carom: 14, caromSecs: 0.9,
+    // a ball on the ground (the field matchup): how hard a hop is (fieldHard + hopHard × the hop's hardness), a juggle
+    fieldHard: 0.05, hopHard: 0.4, juggle: 0.1,
+    // a throw (the throw matchup): how hard (throwHard + its length / throwFar, + throwRun on the run), off line (secs)
+    throwHard: 0, throwFar: 600, throwRun: 0.15, offLine: 0.18,
+    // reading a send (the send matchup): a beat late (secs held back), fooled (secs too bold); a liner's read for a
+    // runner off the base
+    readLate: 0.15, readFool: 0.3, linerRead: 0.1,
+    // the kicker's read: how much the sides' edge weighs in it; foul flies: how close to the line to be reached
+    // (degrees), how hard; a steal: what a great jump or a quick pop is worth (secs)
+    readEdge: 4, fieldEdge: 3, foulReach: 52, foulHard: 0.45, stealEdge: 0.15,
+    // the matchup roll: how hard a man leans to his best play (a power), how much a difference in opposite traits moves
+    // it, how much a second man adds
+    pickSharp: 3, contest: 1.6, crowdShare: 0.3,
     innings: 9, // innings in a match (level after them: extra innings)
     ghost: true, // extra innings start with a runner on second
     fence: 185, // how far out the outfield fence is: a fly that far is a dinger

@@ -24,14 +24,15 @@ const RELATED = {
 // what belongs to the gear is tuned in the Gear maker, with the gear: the drinks' table settings (on every drink's
 // page) and the foil packs' (on every pack's page); not here as well
 const IN_GEAR = { drinks: true, shops: PACK_TUNING };
-export const TUNER_SECTIONS = (() => { const ks = Object.keys(D.TUNING).filter((k) => IN_GEAR[k] !== true && k !== 'gridMatch'); const at = ks.indexOf('gridiron'); if (D.TUNING.gridMatch) ks.splice(at < 0 ? ks.length : at + 1, 0, 'gridMatch'); return ks; })(); // (the matchups right after Grid Iron's numbers)
+const MATCH_OF = { gridMatch: 'gridiron', kbMatch: 'kickball' }; // (each sport's matchup tables, and the section they follow)
+export const TUNER_SECTIONS = (() => { const ks = Object.keys(D.TUNING).filter((k) => IN_GEAR[k] !== true && !MATCH_OF[k]); for (const [m, sp] of Object.entries(MATCH_OF)) { if (!D.TUNING[m]) continue; const at = ks.indexOf(sp); ks.splice(at < 0 ? ks.length : at + 1, 0, m); } return ks; })(); // (the matchups right after their sport's numbers)
 
 // MX-21 Grid Iron's matchups: each its plays and counters (named, and what each does), how many phases, and the grid of
 // how each counter stands to each play (a click turns it: L the counter loses, E it escapes, C it counters)
 const REL_NEXT = { L: 'E', E: 'C', C: 'L' }, TR = ['pow', 'agi', 'spd', 'tec'];
 const OPEN_MX = new Set();
-function matchTuner(redraw) {
-  const M = D.TUNING.gridMatch || {}, F = draftForm(D.subPath('TUNING', 'gridMatch'), redraw);
+function matchTuner(redraw, section = 'gridMatch') {
+  const M = D.TUNING[section] || {}, F = draftForm(D.subPath('TUNING', section), redraw);
   const one = (kind, tb) => {
     const side = (part) => h('table', { class: 'mx-side' }, h('tr', {}, h('th', { text: t(`tuner.mx.${part}`) }), h('th', { text: t('tuner.mx.name') }), h('th', { text: t('tuner.mx.does') })),
       ...TR.map((m) => h('tr', {}, h('td', { class: `mx-tr mx-${m}`, text: t(`tuner.mx.trait.${m}`) }), h('td', {}, F.text([kind, part, m, 'name'], tb[part]?.[m]?.name ?? '')), h('td', {}, F.text([kind, part, m, 'does'], tb[part]?.[m]?.does ?? '')))));
@@ -40,18 +41,18 @@ function matchTuner(redraw) {
         return h('td', {}, btn(v, () => { const cur = (tb.rel?.[p] ?? 'EEEE').split(''); cur[j] = REL_NEXT[cur[j]] ?? 'E'; F.set([kind, 'rel', p], cur.join('')); }, () => t(`tuner.mx.rel.${v}`), `small mx-rel mx-${v}`)); }))));
     const n = Object.values(tb.rel || {}).join(''), cnt = (x) => n.split('').filter((y) => y === x).length;
     // (MX-21a the open ones stay open while you edit them: the form is redrawn on every change)
-    const det = h('details', { class: 'mx-kind', ...(OPEN_MX.has(kind) ? { open: true } : {}) }, h('summary', {}, h('b', { text: kind }), ' ', h('span', { class: 'dim', text: tb.about ?? '' })),
+    const det = h('details', { class: 'mx-kind', ...(OPEN_MX.has(`${section}:${kind}`) ? { open: true } : {}) }, h('summary', {}, h('b', { text: kind }), ' ', h('span', { class: 'dim', text: tb.about ?? '' })),
       h('div', { class: 'row wrap' }, h('span', { class: 'dim', text: t('tuner.mx.skills', { a: tb.a, b: tb.b }) }), F.field(t('tuner.mx.phases'), F.number([kind, 'phases'], tb.phases ?? 1, { step: 1, min: 1 }), [kind, 'phases']),
         F.field(t('tuner.mx.then'), F.select([kind, 'then'], [['', t('tuner.mx.thenNone')], ...Object.keys(M).filter((x) => x !== kind).map((x) => [x, x])], tb.then ?? '', { parse: (x) => x || undefined }), [kind, 'then']),
         h('span', { class: 'dim', text: t('tuner.mx.mix', { l: cnt('L'), e: cnt('E'), c: cnt('C') }) })),
       h('div', { class: 'row wrap mx-sides' }, side('plays'), side('counters')), grid);
-    det.addEventListener('toggle', () => { if (det.open) OPEN_MX.add(kind); else OPEN_MX.delete(kind); });
+    det.addEventListener('toggle', () => { if (det.open) OPEN_MX.add(`${section}:${kind}`); else OPEN_MX.delete(`${section}:${kind}`); });
     return det;
   };
-  return h('div', { class: 'b-maker mx' }, h('div', { class: 'b-fields' }, h('p', { class: 'sub', text: t('tuner.gridMatch.about') }), ...Object.entries(M).map(([k, tb]) => one(k, tb))));
+  return h('div', { class: 'b-maker mx' }, h('div', { class: 'b-fields' }, h('p', { class: 'sub', text: t(`tuner.${section}.about`) }), ...Object.entries(M).map(([k, tb]) => one(k, tb))));
 }
 export function tuner(section, redraw, openTable) {
-  if (section === 'gridMatch') return matchTuner(redraw);
+  if (MATCH_OF[section]) return matchTuner(redraw, section);
   const T = D.TUNING[section] || {}, F = draftForm(D.subPath('TUNING', section), redraw);
   const row = (k, el) => F.field(lab(`tuner.${section}.${k}`), el, [k]);
   const input = (k, v) => {

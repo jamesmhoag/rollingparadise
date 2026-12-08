@@ -10,8 +10,10 @@
 // quick ones up the middle (centre field, shortstop, second) or in left; the boopers at the corners (first, third, left,
 // right) or catching; the rest wherever is left. ORDER is the first team's, and the list of the nine positions. Each { name (10 letters at most), num, animal,
 // pos, foot ('R' | 'L': a right-footer pulls to left field), spd (0 … 1, on the bases and to a ball), arm (0 … 1, how
-// fast a throw goes), pow (0 … 1, how far a square kick carries) }. pen: the two relief rollers, the same.
+// fast a throw goes), pow (0 … 1, how far a square kick carries), and from kbskills.js: str, agi, tec, hands, eye and sk
+// (PAST in each of Kickball's nine skills, docs/MATCHUPS.md) }. pen: the two relief rollers, the same.
 import { ANIMALS } from './packers.js';
+import { kbPlayer } from './kbskills.js';
 
 export const ORDER = ['CF', 'SS', '1B', 'LF', '3B', 'RF', '2B', 'C', 'R'];
 const NUMS = [1, 7, 24, 44, 5, 21, 4, 8, 17, 31, 39];
@@ -46,6 +48,8 @@ const team = (k, name, code, shirt, pattern, w, l, gf, ga, form) => {
     name: n, num: NUMS[i], animal: ANIMALS[(k * 7 + i * 5 + 3) % ANIMALS.length], pos: i < 9 ? field[i] : 'R', foot: frac(k * 31 + i * 7) < 0.22 ? 'L' : 'R',
     spd: Math.round((SPD[i] + (frac(k * 13 + i) - 0.5) * 0.2) * 100) / 100, arm: Math.round((ARM[i < 9 ? field[i] : 'R'] + (frac(k * 17 + i * 3) - 0.5) * 0.2) * 100) / 100, pow: Math.round((POW[i] + (frac(k * 19 + i * 5) - 0.5) * 0.2) * 100) / 100,
   }));
+  // (each on the matchup engine: a body and PAST in every skill, kbskills.js)
+  all.forEach((p, i) => { all[i] = kbPlayer(p, k * 31 + i); });
   return { name, code, kit: { shirt, pattern }, w, l, gf, ga, form, squad: all.slice(0, 9), pen: all.slice(9), manager: ANIMALS[(k * 5 + 1) % ANIMALS.length], coaches: [ANIMALS[(k * 3 + 4) % ANIMALS.length], ANIMALS[(k * 11 + 8) % ANIMALS.length]] };
 };
 export const TEAMS = [
