@@ -65,30 +65,34 @@ const lagOf = (key) => LAG[key] ?? LAG[key.replace(/[LR]\./, '.').split('.')[0]]
 // ---------- the feet on the ground ----------
 // the foot's pitch (radians, the toe up +), and its pivot rolled heel → ball (→ the toes flat): the heel while the toe
 // is up, the ball once it tips forward of flat; `fromHeel`: how far along the footprint that pivot is
-export const pitchOf = (J, s) => Math.atan2(J[`ball${s}`][1] - J[`heel${s}`][1], J[`ball${s}`][0] - J[`heel${s}`][0]);
+// (measured along the foot's own heading, whichever way it is turned on the ground: a foot turned across the body is
+// as flat as one pointing ahead)
+export const pitchOf = (J, s) => Math.atan2(J[`ball${s}`][1] - J[`heel${s}`][1], Math.hypot(J[`ball${s}`][0] - J[`heel${s}`][0], J[`ball${s}`][2] - J[`heel${s}`][2]));
 export const pivotOf = (body, J, s) => (pitchOf(J, s) > 0 ? { at: J[`heel${s}`], fromHeel: 0 } : { at: J[`ball${s}`], fromHeel: body.L.heel + body.L.ball });
 // a planted foot held on its footprint (heelW: where its heel's flat print is, in the world; X: the root's way along
 // it): the leg reached to put the pivot there, the foot kept at the pitch it has, the toes laid flat once it tips
 const TOE_MAX = 55;
-export function holdFoot(P, body, s, heelW, X, knee = null, wantPitch = null, byHeel = false) {
+export function holdFoot(P, body, s, heelW, X, knee = null, wantPitch = null, byHeel = false, dir = null) {
   // byHeel: a foot in the air, carried by its heel (a planted one turns on its heel or its ball, whichever is down)
+  // dir: [x, z] the way the foot points on the ground (moves.js prints that turn); the knee turned that way, so the foot
+  // follows it, and the ball found along it from the heel. None: straight ahead along x, the knee where the hips face
   // knee: { want, w } — the knee the curves give, held to (by weight w) by choosing how far the heel is up: the heel's
   // rise is what lets the leg straighten as the body goes over the foot, so the knee bends and straightens as its curve
   // does and the foot's roll takes up the rest
   if (knee && knee.w > 0) {
-    const base = wantPitch ?? pitchOf(fk(P, body).joints, s), at = (p) => { const Q = holdFoot({ ...P }, body, s, heelW, X, null, p); return [Q, Q[`knee${s}`].flex]; };
+    const base = wantPitch ?? pitchOf(fk(P, body).joints, s), at = (p) => { const Q = holdFoot({ ...P }, body, s, heelW, X, null, p, false, dir); return [Q, Q[`knee${s}`].flex]; };
     let p0 = base, [Q0, k0] = at(p0), p1 = base - 0.08, [Q1, k1] = at(p1);
     for (let it = 0; it < 6 && Math.abs(k1 - knee.want) > 0.05 && Math.abs(k1 - k0) > 1e-6; it++) { const p2 = Math.max(-1.45, Math.min(0.5, p1 + ((knee.want - k1) * (p1 - p0)) / (k1 - k0))); p0 = p1; k0 = k1; p1 = p2; [Q1, k1] = at(p1); }
     // (never past the ankle's range: the roll given up where the ankle runs out of it)
-    let w = knee.w, Q = holdFoot({ ...P }, body, s, heelW, X, null, base + (p1 - base) * w), lim = LIMITS.ankle.flex;
-    for (let it = 0; it < 8 && (Q[`ankle${s}`].flex < lim[0] || Q[`ankle${s}`].flex > lim[1]); it++) { w *= 0.7; Q = holdFoot({ ...P }, body, s, heelW, X, null, base + (p1 - base) * w); }
+    let w = knee.w, Q = holdFoot({ ...P }, body, s, heelW, X, null, base + (p1 - base) * w, false, dir), lim = LIMITS.ankle.flex;
+    for (let it = 0; it < 8 && (Q[`ankle${s}`].flex < lim[0] || Q[`ankle${s}`].flex > lim[1]); it++) { w *= 0.7; Q = holdFoot({ ...P }, body, s, heelW, X, null, base + (p1 - base) * w, false, dir); }
     return Q;
   }
   const want = wantPitch ?? pitchOf(fk(P, body).joints, s);
   for (let it = 0; it < 4; it++) {
-    const J = fk(P, body).joints, pv = byHeel ? { at: J[`heel${s}`], fromHeel: 0 } : pivotOf(body, J, s), target = [heelW[0] + pv.fromHeel - X, heelW[1], heelW[2]], an = J[`ankle${s}`];
+    const J = fk(P, body).joints, pv = byHeel ? { at: J[`heel${s}`], fromHeel: 0 } : pivotOf(body, J, s), dx = dir ? dir[0] : 1, dz = dir ? dir[1] : 0, target = [heelW[0] + pv.fromHeel * dx - X, heelW[1], heelW[2] + pv.fromHeel * dz], an = J[`ankle${s}`];
     if (it && Math.hypot(pv.at[0] - target[0], pv.at[1] - target[1], pv.at[2] - target[2]) < 2e-4 && Math.abs(pitchOf(J, s) - want) < 2e-4) break; // (on its print and pitched: done)
-    P = legTo(P, body, s, [target[0] + an[0] - pv.at[0], target[1] + an[1] - pv.at[1], target[2] + an[2] - pv.at[2]]);
+    P = legTo(P, body, s, [target[0] + an[0] - pv.at[0], target[1] + an[1] - pv.at[1], target[2] + an[2] - pv.at[2]], dir ? [dir[0], 0, dir[1]] : undefined);
     const now = pitchTo(P, body, s, want);
     P[`toe${s}`] = { up: Math.min(TOE_MAX, Math.max(0, -now * (180 / Math.PI))) }; // (the toes laid flat, up to the 55° a pushing-off foot's toes bend; past that the tip lifts and the ball pushes)
   }

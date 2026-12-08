@@ -10,7 +10,9 @@
 //             its keys; or none (they stay at 0); which way the body faces is each key's root.yaw
 //     prints: { L: [[land, lift, x, z, free]], R: [...] } each foot's footprints in turn: put down at land, held until
 //             lift, its heel at (x, z) on the ground (z: across, + right); free: from this print's lift to the next's
-//             landing the leg goes as the keys have it (a kick's swing), not carried along an arc
+//             landing the leg goes as the keys have it (a kick's swing), not carried along an arc; yaw: which way the
+//             foot points on the ground (degrees, + to the left, as the body's yaw), a number or [[t, deg], …] for a foot
+//             that turns while it is down, pivoting on its ball (the heel swinging round it); none: straight ahead
 //     lift:   how high a foot is carried between prints (body units; 1.2)
 import { fk, mixPose } from './body.js';
 import { holdFoot, shortOf, pitchOf, offGround, flatten, unflatten, sited } from './bodyanim.js';
@@ -38,7 +40,13 @@ export function move(o) {
   const body = o.body, keys = o.keys.map(([t, P]) => [t, sited(P, body)]), lift = o.lift ?? 1.2, padY = body.F.footR * 0.7;
   const { names, curves } = keyCurves(keys);
   const rootX = o.root ? track(o.root.map(([t]) => t), o.root.map(([, x]) => x)) : () => 0, rootZ = o.root && o.root.some((r) => r[2] != null) ? track(o.root.map(([t]) => t), o.root.map(([, , z]) => z ?? 0)) : () => 0;
-  const prints = o.prints || {};
+  const prints = o.prints || {}, ballOff = body.L.heel + body.L.ball, DEG = Math.PI / 180;
+  // (a print's heading at t, and its heel then: a print that turns pivots on its ball, which stays where the first
+  // heading put it)
+  const yawAt = (p, t) => { const y = p[5]; if (y == null) return 0; if (typeof y === 'number') return y; return (p.yawT ??= track(y.map(([q]) => q), y.map(([, v]) => v)))(t); };
+  const dirOf = (deg) => [Math.cos(deg * DEG), -Math.sin(deg * DEG)];
+  const heelOf = (p, t) => { const y = p[5]; if (y == null || typeof y === 'number') return [p[2], p[3]]; const d0 = dirOf(yawAt(p, -1e9)), d = dirOf(yawAt(p, t)), bx = p[2] + ballOff * d0[0], bz = p[3] + ballOff * d0[1]; return [bx - ballOff * d[0], bz - ballOff * d[1]]; };
+  const footing = (f, t) => { const h = heelOf(f.at, t); return { heelW: [h[0], padY, h[1]], dir: f.at[5] == null ? null : dirOf(yawAt(f.at, t)) }; };
   // (where a foot is at t: on a print, or between two)
   const footAt = (s, t) => {
     const ps = prints[s] || []; if (!ps.length) return null;
@@ -48,7 +56,8 @@ export function move(o) {
       // (a free swing: the keys' own, eased in from where the leg left the ground over its first 0.08 s and out onto its
       // landing over its last 0.1, where it is carried down as any step is)
       if (nx && t > up && t < nx[0]) {
-        const u = (t - up) / (nx[0] - up), e = u * u * (3 - 2 * u), f = { held: false, u, x: ps[i][2] + (nx[2] - ps[i][2]) * e, z: ps[i][3] + (nx[3] - ps[i][3]) * e, rise: Math.sin(Math.PI * u) * lift };
+        const u = (t - up) / (nx[0] - up), e = u * u * (3 - 2 * u), h0 = heelOf(ps[i], up), h1 = heelOf(nx, nx[0]), f = { held: false, u, x: h0[0] + (h1[0] - h0[0]) * e, z: h0[1] + (h1[1] - h0[1]) * e, rise: Math.sin(Math.PI * u) * lift };
+        if (ps[i][5] != null || nx[5] != null) { const y0 = yawAt(ps[i], up), y1 = yawAt(nx, nx[0]); f.dir = dirOf(y0 + (y1 - y0) * e); } // (turned on the way from one heading to the next)
         if (ps[i][4]) { const a = Math.min(1, (t - up) / 0.08), b = Math.min(1, (nx[0] - t) / 0.1); f.free = true; f.w = Math.min(a * a * (3 - 2 * a), b * b * (3 - 2 * b)); }
         return f;
       }
@@ -60,7 +69,7 @@ export function move(o) {
   // (how far the hips must come down at t for the planted legs to reach their prints)
   // (a foot on its way counts too: a stride reaching out for its print brings the hips down as it reaches, not as it lands)
   const need = (t) => { let P = posed(t), d = 0;
-    for (let pass = 0; pass < 4; pass++) { let worst = 0; for (const s of ['L', 'R']) { const f = footAt(s, t); if (!f || f.free) continue; const heelW = f.held ? [f.at[2], padY, f.at[3]] : [f.x, padY + f.rise, f.z]; P = holdFoot(P, body, s, heelW, 0, null, Math.max(-0.9, pitchOf(fk(P, body).joints, s)), !f.held); worst = Math.max(worst, shortOf(P, body, s, heelW)); }
+    for (let pass = 0; pass < 4; pass++) { let worst = 0; for (const s of ['L', 'R']) { const f = footAt(s, t); if (!f || f.free) continue; const ft = f.held ? footing(f, t) : { heelW: [f.x, padY + f.rise, f.z], dir: f.dir }, heelW = ft.heelW; P = holdFoot(P, body, s, heelW, 0, null, Math.max(-0.9, pitchOf(fk(P, body).joints, s)), !f.held, ft.dir); worst = Math.max(worst, shortOf(P, body, s, heelW)); }
       if (worst < 1e-3) break; P.root = { ...P.root, y: P.root.y - worst }; d += worst; } // (again until it reaches: a leg stretched far forward is short by more than one drop makes up)
     return d; };
   // (worked out ahead, a 120th of a second apart, and eased: the hips go down into a stride before it lands, never with
@@ -73,22 +82,22 @@ export function move(o) {
   return (t) => {
     let P = posed(t); P.root = { ...P.root, y: P.root.y - dropAt(t) };
     // (a planted foot's pitch no steeper than its toes can bend flat under it: past that the toes would go into the ground)
-    const want = { L: Math.max(-0.9, pitchOf(fk(P, body).joints, 'L')), R: Math.max(-0.9, pitchOf(fk(P, body).joints, 'R')) }, held = {}, downs = {};
+    const want = { L: Math.max(-0.9, pitchOf(fk(P, body).joints, 'L')), R: Math.max(-0.9, pitchOf(fk(P, body).joints, 'R')) }, held = {}, downs = {}, dirs = {};
     // (the planted feet first: where a straight leg cannot reach its print, the hips come down to it)
     for (let pass = 0; pass < 3; pass++) for (const s of ['L', 'R']) {
       const f = footAt(s, t); if (!f || !f.held) continue;
-      const heelW = [f.at[2], padY, f.at[3]]; P = holdFoot(P, body, s, heelW, 0, null, want[s]); held[s] = heelW; downs[s] = heelW;
+      const { heelW, dir } = footing(f, t); P = holdFoot(P, body, s, heelW, 0, null, want[s], false, dir); held[s] = heelW; downs[s] = heelW; if (dir) dirs[s] = dir;
       if (pass === 0) { const sh = shortOf(P, body, s, heelW); if (sh > 1e-4) P.root = { ...P.root, y: P.root.y - sh }; }
     }
     // (a foot on its way: carried along between its prints, up off the ground and down onto the next)
     for (const s of ['L', 'R']) { const f = footAt(s, t); if (!f || f.held) continue;
-      if (!f.free) { P = holdFoot(P, body, s, [f.x, padY + f.rise, f.z], 0, null, want[s], true); continue; }
+      if (!f.free) { P = holdFoot(P, body, s, [f.x, padY + f.rise, f.z], 0, null, want[s], true, f.dir); continue; }
       if (f.w >= 1) continue; // (all the keys')
-      const C = holdFoot({ ...P }, body, s, [f.x, padY + f.rise, f.z], 0, null, want[s], true), fa = flatten(P), fc = flatten(C), o = {};
+      const C = holdFoot({ ...P }, body, s, [f.x, padY + f.rise, f.z], 0, null, want[s], true, f.dir), fa = flatten(P), fc = flatten(C), o = {};
       for (const k of Object.keys(fa)) o[k] = k.endsWith(`${s}.flex`) || k.endsWith(`${s}.abd`) || k.endsWith(`${s}.rot`) || k.endsWith(`${s}.up`) || k.endsWith(`${s}.inv`) ? fc[k] + (fa[k] - fc[k]) * f.w : fa[k];
       const keepP = P; P = unflatten(P, o); P.root = keepP.root; }
     P = offGround(P, body, held);
-    P.downs = downs; P.world = 0;
+    P.downs = downs; P.dirs = dirs; P.world = 0; // (dirs: the way a turned foot points, where its print says)
     return P;
   };
 }

@@ -1081,8 +1081,8 @@ What the first version failed:
 - The hand reached 20.5 m/s; the cocking was moved 0.02 s earlier.
 - The body leaned back as if falling through the gather, because the hips were behind both feet. They were moved over the back foot.
 
-**Still open:**
-- A planted foot can't turn yet in the move tool. The back foot stays pointed along its print while the hips turn side-on over it, and its toes dip up to 6 mm as the body turns. MV-13 allows 8 mm for the throw (4 for the kick).
+**Still open** (closed in step 10):
+- A planted foot couldn't turn in the move tool. The back foot stayed pointed along its print while the hips turned side-on over it, and its toes dipped up to 6 mm as the body turned.
 
 ### Step 7: the catcher behind the plate
 The catcher is seen in every roll's close-up, small, behind the plate and facing us. Their squat and the scoop down on a ball were stick poses drawn square to us. Converted to the rig they read as a body bent over sideways: a figure leaning toward the camera can't be told from one leaning to the side in eleven points. The throw back to the roller was two held poses (wind, toss).
@@ -1163,9 +1163,9 @@ On the rig now, each judged on the broadcast and held by `tests/moves.mjs`:
 Still converted from the old sticks, and reading acceptably on the rig: the tag, fielding a grounder (`scoop`, `chestC`, `mitt`), the umpire's calls, the celebrations, the get-up after a dive, the fans and the people at the edges.
 
 Still open:
-- **A planted foot can't turn in the move tool.** It shows in the throw (the back foot stays along its print while the hips turn over it) and would in any pivot. This is the next tool change.
-- **Tags and throws on the run** (a throw after running a ball down) still switch from the run to the throw. They should be laid over the run's last strides, as the catch is.
-- **The wide overhead camera's figures** are a few pixels tall. They're on the rig, but nothing there was judged.
+- ~~A planted foot can't turn in the move tool.~~ Done in step 10.
+- ~~Throws out of a run switch in a frame.~~ Done in step 10.
+- ~~The wide overhead camera's figures.~~ Judged (step 10): it draws its own small sprites, about 8 px tall, not the rig, and old and new are identical. At that size the sprites read better than any body would, so they stay, as the far cameras' small figures do.
 
 ### The playbook, for the next sport (Gridiron)
 What Kickball taught, as the order of work.
@@ -1193,3 +1193,25 @@ Gridiron-specific notes, from a first look:
 - Its players are drawn only through its 3D cameras (`stood` in `paint`), not as 2D close-ups. Turning on `rig: true` there is the first step, as Kickball's field camera did.
 - Its runs are the old `runPoseM` by the ground covered, not the rig's gaits. They want `gaitRun`'s equivalent for a figure placed in 3D every frame (the runs are on the field's own path, not one scene's x).
 - Two bodies in contact (the tackle, the pile, the line) are its centre. Kickball had only the tag and the collision at the plate. The pair pose (AN-30) on the rig is new work.
+
+### Step 10: feet that turn, and throws out of a run
+**A planted foot can turn** (`moves.js`). A footprint can now say which way the foot points (`yaw`, degrees, + to the left as the body's), fixed or keyed over time for a foot that turns while it's down. A foot that turns pivots on its ball: the ball stays where it was put and the heel swings round it. Feet in the air turn from one print's heading to the next's.
+
+To hold a foot turned on the ground, `holdFoot` (`bodyanim.js`) takes the way it points:
+- the knee is aimed that way, so the foot follows it;
+- the ball is found along it from the heel.
+
+The foot's pitch (`pitchOf`) is now measured along the foot's own heading, not along x. A foot turned across the body read as steeply pitched before. The gaits' feet point along x, so they are unchanged (all the gait tests pass as before).
+
+**The throw's feet** now turn with the hips:
+- the back foot turns side-on (65°) under the hips in the gather, pivoting on its ball, then round on its ball toward the target (25° off) as the hips open into the release;
+- the front foot turns 45° with the hips before it lifts for the stride, and lands 20° closed.
+
+Before, the back foot stayed pointing ahead while the hips turned 70° over it. Its toes dipped up to 6 mm into the dirt, which MV-13 had been allowing. Now the deepest dip is 0, and the throw's check is back to the kick's 4 mm. The planted-foot check now measures across the ground as well as along it (a turned foot's ball is off to the side). The first try failed it twice: the front hip turned 69° out (past 45°) because the front foot didn't turn with the hips before lifting; and an x-only slip check missed a sideways slip.
+
+**Throws out of a run, or out of taking the ball** (field cameras). The throw used to replace whatever the fielder was doing in one frame. Now:
+- it is mixed over the pose they were in over its first 0.15 s, and back out into the pose after over its last 0.15 s (on the rig, joint by joint);
+- the way they face turns with it, from the way they were running (or toward the ball) round to where the throw goes;
+- a fielder who wasn't busy starts the throw's gather 0.45 s before the release; one taking the ball goes into it 0.3 s before, as before.
+
+Found by the chain on the way: a move's turned feet are marked on its pose (`dirs`), and mixing a move's pose with another one tried to mix that mark as if it were a joint, so a catcher's throw blending into its stand threw an error. It is now set aside with the other marks before a mix (`sportbody.js`). sportbody's own copy of the foot's pitch is now bodyanim's.

@@ -102,13 +102,13 @@ for (const hand of ['R', 'L']) for (const len of [0, 0.5, 1]) {
   let slip = 0, under = 0, range = [], fast = 0, prev = null;
   for (let t = tr - THROW_START; t <= tr + 0.6 + 1e-9; t += 1 / 120) {
     const P = m(t).rig, J = fk(P, body).joints;
-    for (const s of ['L', 'R']) { if (P.downs[s]) { const pv = pivotOf(body, J, s); slip = Math.max(slip, Math.abs(pv.at[0] - (P.downs[s][0] + pv.fromHeel)), Math.abs(pv.at[1] - P.downs[s][1])); } under = Math.min(under, lowOf(P, body, s)); }
+    for (const s of ['L', 'R']) { if (P.downs[s]) { const pv = pivotOf(body, J, s), d = P.dirs?.[s] ?? [1, 0]; slip = Math.max(slip, Math.hypot(pv.at[0] - (P.downs[s][0] + pv.fromHeel * d[0]), pv.at[2] - (P.downs[s][2] + pv.fromHeel * d[1])), Math.abs(pv.at[1] - P.downs[s][1])); } under = Math.min(under, lowOf(P, body, s)); }
     for (const c of check(P)) range.push(`${c.joint}.${c.what}`);
     const k = J[`knuckles${hand}`]; if (prev) fast = Math.max(fast, Math.hypot(k[0] - prev[0], k[1] - prev[1], k[2] - prev[2]) * 120 / M); prev = k.slice();
   }
-  // (the back foot stays pointed along its print while the hips turn side-on over it (the move tool has no turn of a
-  // planted foot yet), and its toes dip up to 6 mm as the body turns: 8 mm allowed here, 4 for the kick)
-  ok(slip < 0.1 && under > -0.1, `MV-13 ${name}: the planted feet held (${slip.toFixed(3)}), nothing under the ground (${(-under).toFixed(2)})`);
+  // (the feet turn with the hips, pivoting on their balls, so a planted foot is held at its ball's spot whichever way it
+  // points: measured across the ground as well as along it)
+  ok(slip < 0.1 && under > -0.05, `MV-13 ${name}: the planted feet held (${slip.toFixed(3)}), nothing under the ground (${(-under).toFixed(2)})`);
   ok(!range.length, `MV-13 ${name}: every joint in its range (${[...new Set(range)].join(', ')})`);
   ok(fast < 20, `MV-13 ${name}: the hand no faster than a throw (${fast.toFixed(1)} m/s)`);
   const at = (t) => fk(m(t).rig, body).joints, C = at(tr - 0.12 * (0.75 + 0.35 * len)), R = at(tr), F = at(tr + 0.16 * (0.75 + 0.35 * len));

@@ -292,7 +292,11 @@ function throwFrom(len, hand, build) {
   // (the feet: the back foot holds through the release and then comes up and through; the front foot lifts as the body
   // turns side-on and lands a stride on toward the target)
   const fz = hand === 'R' ? 1 : -1, F = hand === 'R' ? 'L' : 'R', B = hand;
-  const prints = { [F]: [[-9, -0.3 * p, 0.2 * M, -0.12 * M * fz], [-0.12 * p, 99, 0.2 * M + stride, -0.06 * M * fz]], [B]: [[-9, 0.08 * p, 0, 0.14 * M * fz], [0.36 * p, 99, 0.3 * M + stride, 0.12 * M * fz]] };
+  // (which way each foot points: the back foot turned side-on under the hips as they turn away (pivoting on its ball),
+  // then round on its ball toward the target as the hips open into the release; the front foot lands a little closed)
+  const yB = [[-0.48 * p, 0], [-0.3 * p, -65 * fz], [-0.12 * p, -65 * fz], [0.06 * p, -25 * fz]];
+  const yF = [[-0.48 * p, 0], [-0.3 * p, -45 * fz]]; // (the front foot turned with the hips too, on its ball, before it lifts for the stride)
+  const prints = { [F]: [[-9, -0.3 * p, 0.2 * M, -0.12 * M * fz, false, yF], [-0.12 * p, 99, 0.2 * M + stride, -0.06 * M * fz, false, -20 * fz]], [B]: [[-9, 0.08 * p, 0, 0.14 * M * fz, false, yB], [0.36 * p, 99, 0.3 * M + stride, 0.12 * M * fz, false, -10 * fz]] };
   const root = [[-0.48 * p, 0.22 * M, 0], [-0.3 * p, 0.17 * M, 0], [-0.12 * p, 0.2 * M + stride * 0.35, 0], [0, 0.2 * M + stride * 0.62, 0], [0.16 * p, 0.2 * M + stride * 0.82, 0], [0.48 * p, 0.25 * M + stride, 0]];
   const mv = move({ body, keys, root, prints, lift: 1.2 });
   return (t) => toOld(mv(t), body, build);

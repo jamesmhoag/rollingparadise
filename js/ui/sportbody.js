@@ -27,7 +27,7 @@ const bodies = new Map(); export const bodyFor = (B) => { const k = KIND[kindOf(
 
 // a line's lean in a frame: forward (toward f) and to the side (toward r) from straight up (u), degrees
 const leanOf = (v, f, u, r) => [Math.atan2(dot(v, f), dot(v, u)) * D, Math.atan2(dot(v, r), dot(v, u)) * D];
-const pitchOf = (J, s) => Math.atan2(J[`ball${s}`][1] - J[`heel${s}`][1], Math.hypot(J[`ball${s}`][0] - J[`heel${s}`][0], J[`ball${s}`][2] - J[`heel${s}`][2]));
+const pitchOf = (J, s) => footPitch(J, s); // (bodyanim.js's, along the foot's own heading)
 
 // the old skeleton (athlete.js rig()) → a sport rig pose standing where it stood
 export function fromOld(sk, body, o = {}) {
@@ -76,7 +76,7 @@ function rigOf(pose, body, B, plane, hand) {
   if (pose.rig) return sited(pose.rig, body); // (a pose written on the rig stands where its own lowest point puts it)
   if (!pose.pair) return sited(convert(pose, body, B, plane, hand), body);
   const [a, b, w] = pose.pair, A = sited(rigOf(a, body, B, plane, hand), body), Bp = sited(rigOf(b, body, B, plane, hand), body);
-  const bare = (Q) => { const { downs, world, headSway, ...rest } = Q; return rest; }; // (a run's own marks, not joints)
+  const bare = (Q) => { const { downs, dirs, world, headSway, ...rest } = Q; return rest; }; // (a run's or a move's own marks, not joints)
   let P = mixPose(bare(A), bare(Bp), w); P.downs = w < 0.5 ? A.downs : Bp.downs; P.world = w < 0.5 ? A.world : Bp.world; P.headSway = A.headSway;
   for (const s of ['L', 'R']) {
     const down = (Q) => Q.downs ? !!Q.downs[s] : lowOf(Q, body, s) < 0.3, inA = down(A), inB = down(Bp); if (!inA || !inB) continue;
