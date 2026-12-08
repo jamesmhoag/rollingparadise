@@ -1559,8 +1559,6 @@ export default {
   "floor.gift.done": "{name} traded.",
   "book.athletePack.row": "Season {season} Athlete Packs, {amt}:",
   "book.athletePack.sportTip": "<b>A {sport} pack</b><p>{n} cards of the Season {season} {sport} collection for {amt}, the chase card at the back.</p>",
-  "book.athletePack": "Season {season} Athlete Pack · {amt}",
-  "book.athletePack.tip": "<b>Athlete Pack</b><p>A foil pack of season {season}'s set: {n} cards, the top performers of each sport. They go into your collection, kept from run to run (the Library's Athletes tab). For collecting only.</p>",
   "book.athletePack.short": "Not enough in your purse.",
   "book.athletePack.done": "Into your collection",
   "book.athletePack.fanned": "Point at a card to bring it forward; click to turn it over. The chase card is always at the back.",
