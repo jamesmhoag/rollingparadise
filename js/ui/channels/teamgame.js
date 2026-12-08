@@ -52,7 +52,8 @@ export function teamStudio(seed, n, match, desk, o = {}) {
     for (let tries = 0; out.length < k && tries < 8; tries++) { const teams = pair(), g = match(rng.int(2 ** 31), teams); out.push(...asClips(rng.shuffle(g.clips).slice(0, o.each ?? 2), g.bc, g.channel)); }
     return out;
   };
-  const mark = (scr) => { const h = t('tv.highlights').toUpperCase(), x = SW - SAFE_X - textWidth(h), y = SH - SAFE_Y - 6; scr.rect(x - 3, y - 2, SW - x + 3, SH - y + 2, K); scr.text(h, x, y, W); };
+  const mark = o.markAt === 'top' ? (scr) => { const h = t('tv.highlights').toUpperCase(); scr.rect(0, 0, SAFE_X + textWidth(h) + 3, SAFE_Y + 7, K); scr.text(h, SAFE_X, SAFE_Y, W); } // (o.markAt: where the show's mark goes, clear of the sport's own bug: 'top' left, else bottom right)
+    : (scr) => { const h = t('tv.highlights').toUpperCase(), x = SW - SAFE_X - textWidth(h), y = SH - SAFE_Y - 6; scr.rect(x - 3, y - 2, SW - x + 3, SH - y + 2, K); scr.text(h, x, y, W); };
   const show = studioShow(rng, rundown(clips, match.sport), mark, (scr, into, sec, line, shot) => desk(scr, into, sec, line, cast, home, shot));
   return { ...show, cast: cast.desk };
 }

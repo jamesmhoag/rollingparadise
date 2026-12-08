@@ -15,7 +15,7 @@ import { TUNING } from '../content/tuning.js';
 import { ANIMALS } from '../content/packers.js';
 import { clamp, RNG } from '../util.js';
 import { tvBreaks, teamBets, signOff } from './teamgame.js';
-import { playSnap, PLAYS_OF, PASSES, shoot1, trialOf, thing } from './gridsim.js';
+import { playSnap, PLAYS_OF, PASSES, RUNS as RUN_PLAYS, FB_FORMS, shoot1, trialOf, thing } from './gridsim.js';
 import { CALIBRATION } from '../content/calibration.js';
 import { previewOf, sideLine } from './preview.js';
 
@@ -150,8 +150,12 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // receiver's route but the reads' (any of the routes that go as deep) ----
   const FAM = { slant: 'q', hitch: 'q', stick: 'q', cross: 'm', dig: 'm', out: 'm', corner: 'd', post: 'd', go: 'd', seam: 'd', wheel: 'd' }, FAMS = { q: ['slant', 'hitch', 'stick'], m: ['cross', 'dig', 'out'], d: ['corner', 'post', 'go', 'seam', 'wheel'] };
   const callOf = (o, S) => {
-    const name = S?.hail ? 'hail' : o === 'in' && S && S.pp > 0.6 && rng.chance(T.draw) ? 'draw' : rng.pick(PLAYS_OF[o].filter((x) => x !== 'draw' && x !== 'hail'));
-    const form = rng.weighted(['under', 'gun'], (f) => (f === 'under' ? { in: 0.6, pa: 0.6, out: 0.4 }[o] ?? 0.05 : { in: 0.4, pa: 0.4, out: 0.6 }[o] ?? 1));
+    const inches = o === 'in' && togo <= 1 && (down >= 3 || yl >= 97); // (GM-9d third and inches, the goal line: the jumbo, the fullback)
+    const name = S?.hail ? 'hail' : inches ? rng.pick(['fbdive', 'iso', 'power', 'dive']) : o === 'in' && S && S.pp > 0.6 && rng.chance(T.draw) ? 'draw' : rng.pick(PLAYS_OF[o].filter((x) => x !== 'draw' && x !== 'hail' && x !== 'fbdive'));
+    // (the formation the play is run from: the fullback's plays from the I, a draw from the gun, an end around never
+    // from the I; the passes mostly from the gun, play action from under centre or the I)
+    const RP = RUN_PLAYS[name], form = inches ? 'jumbo' : RP?.needFb ? 'iform' : RP ? rng.weighted(['under', 'iform', 'pistol', 'gun'], (f) => ({ under: 1, iform: name === 'endaround' || name === 'draw' ? 0 : 0.8, pistol: 0.5, gun: name === 'draw' ? 2 : 0.35 })[f])
+      : rng.weighted(['gun', 'under', 'pistol', 'iform'], (f) => ({ gun: o === 'pa' ? 0.3 : 2, under: o === 'pa' ? 1.4 : 0.35, pistol: 0.4, iform: o === 'pa' ? 0.9 : 0.05 })[f]);
     const wide = w < MID ? 1 : w > MID ? -1 : rng.chance(0.5) ? 1 : -1, dir = rng.weighted([1, -1], (x) => (x === wide ? 0.6 : 0.4));
     const cl = { name, form, dir };
     const pp = PASSES[name];
@@ -204,7 +208,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       if (motion) { s = Math.min(s, 2.2); ctx.motion = { slot: mv, dir: Math.sign(where[mv] - from) || 1 }; }
       at(motion ? 'motion' : 'shift', motion ? 2.2 : 2.6, { who: mv, res: r.res, from, to: where[mv], cov, shows }); s = Math.max(0, s - (motion ? 0 : 0.5 + rng.next()));
     };
-    const mover = (n) => rng.weighted([-1, RB, WR1, WR2, WR3, TE], (x) => (x < 0 ? 1 + n : x === WR3 || x === TE ? 0.35 : 0.2));
+    const mover = (n) => rng.weighted([-1, RB, WR1, WR2, WR3, TE], (x) => (x < 0 ? 1 + n : FB_FORMS.has(cl.form) && (x === WR3 || x === RB) ? 0 : x === WR3 || x === TE ? 0.35 : 0.2)); // (in the I and the jumbo the backs stay put)
     for (let n = 0; n < 2 && s > 6; n++) { const mv = mover(n); if (mv < 0) break; move(mv, false); }
     // the checks, back and forth (only out of a call he thinks will not work against what he thinks it is)
     for (let n = 0; n < 3 && thinks && READ[o][thinks] < 0 && s > 3; n++) {
@@ -226,7 +230,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // ---- the play (GR-6) ----
   const D = 11, OFF_ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], DEF_ALL = OFF_ALL.map((i) => i + D); // (the defence's first place in a squad)
   const RET_UNIT = [RB, WR1, WR2, TE, 15, 16, 17, 20, 21, 18], COVER_UNIT = [18, 19, 20, 21, 15, 16, 17, TE, WR1, WR2];
-  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram']), CALLED = new Set(['ram', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble']);
+  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram']), CALLED = new Set(['ram', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble', 'stumble']);
   const at = (d, ww) => [Math.round(d * 10) / 10, Math.round(clamp(ww, -1, WID + 1) * 10) / 10];
   // a snap played out (Stage 23): the call's play, the twenty-two at their numbers, each man's edge, legs and mood
   // folded into his (ctx.num); every man tires by his part in it, every hit can hurt either man (GR-20)
@@ -269,7 +273,6 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // the kick counters him (short, hooked, pushed, off the upright), not when nobody wins it. f: his numbers as he
   // comes into it (iced)
   const kickGood = (k, dist, f = 1) => tr('fieldGoal', pl(k, K_AT), thing('kicking', clamp((dist - 18) / 45, 0.05, 0.98)), null, null, f).res !== 'rev';
-  const fgChance = (dist, k) => { const K = pl(k, K_AT); return clamp(T.fgBase + T.fgLeg * (K.leg - 0.75) + T.fgAim * (K.aim - 0.75) - T.fgFall * Math.max(0, dist - 30) - T.fgFall2 * Math.max(0, dist - 48), 0.02, 0.995); };
   // a return (GM-19): the receiving side's return unit (the returner first) against the kicking side's cover unit,
   // played by the engine from the catch. → { start (the receiving side's yard line where it ends), ret (the ball's path
   // after the catch: [[tt, yard line, w] …], from at0, the seconds into the kick it is caught), by (the tackler), td
@@ -346,7 +349,12 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // overtime (GR-19): after both sides have had the ball, the next score ends it; after any score, if both have had it
   const otDone = () => q >= 5 && otPoss[0] >= 1 && otPoss[1] >= 1 && score[0] !== score[1];
   // ---- a snap ----
-  const snap = () => {
+  // GM-9d the fullback: in the I and the jumbo the slot's place is the bench back's for the snap (his lines, his look),
+  // the slot back again after it
+  const BENCH_BACK = GRID[0].squad.length + 1;
+  const snap = () => { try { snap0(); } finally { if (fbFor >= 0) { if (lu[fbFor][4] === BENCH_BACK) lu[fbFor][4] = keep4s[fbFor]; fbFor = -1; } } };
+  let fbFor = -1; const keep4s = [4, 4];
+  const snap0 = () => {
     // the timeouts (GR-18): the defence stopping the clock late, the offence saving time, or getting out of a bad call
     const k = off, dk = 1 - k, mins = left() / 60, h2 = q === 2 || q === 4;
     if (running && h2 && mins < 2.5 && tos[dk] > 0 && lead(dk) < 0 && lead(dk) >= -16) { tos[dk]--; running = false; fin(push('to', { team: dk, why: 'clock' })); }
@@ -397,8 +405,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // the calls, and a timeout to get out of a bad one once they see the defence (GR-18)
     const S = situ(); S.hail = hail; const call = presnap(S, hail ? 'deep' : offCall(S), hail ? 'prevent' : defCall(S), hail); let o = call.o, d = call.d, cl = call.cl;
     if (READ[o][d] <= -0.2 && READ[o][d] <= -0.3 && tos[k] > 0 && !(h2 && mins < 2.5)) { tos[k]--; running = false; fin(push('to', { team: k, why: 'call' })); o = offCall(S); cl = callOf(o, S); call.ctx = { dir: cl.dir, drop: cl.drop, routes: cl.routes }; call.pre = []; }
+    if (FB_FORMS.has(cl.form) && lu[k].includes(BENCH_BACK)) { cl.form = 'under'; if (RUN_PLAYS[cl.name]?.needFb) cl.name = 'dive'; } // (the bench back already on for a hurt man: no fullback today)
+    if (FB_FORMS.has(cl.form)) { keep4s[k] = lu[k][4]; lu[k][4] = BENCH_BACK; fbFor = k; }
     const form = cl.form, checked = call.pre.find((x) => x.kind === 'check');
-    const e = push('snap', { o, def: d, form, hurry, pc, ran, tempo, setPc: Math.round(setPc * 10) / 10, pre: call.pre, ...(checked ? { aud: call.pre.filter((x) => x.kind === 'check')[0].from, dchk: call.pre.some((x) => x.kind === 'dcheck' && x.s < checked.s) } : {}), ...(hail ? { hail: true } : {}) });
+    const e = push('snap', { o, def: d, form, ...(fbFor === k ? { fb: BENCH_BACK } : {}), hurry, pc, ran, tempo, setPc: Math.round(setPc * 10) / 10, pre: call.pre, ...(checked ? { aud: call.pre.filter((x) => x.kind === 'check')[0].from, dchk: call.pre.some((x) => x.kind === 'dcheck' && x.s < checked.s) } : {}), ...(hail ? { hail: true } : {}) });
     const r = play(o, d, form, yl, { ...S, pre: call.pre }, cl, call.ctx); Object.assign(e, outcome(r));
     e.rt = Math.round((r.tt + 0.6) * 100) / 100; // (how long the play takes, as it is seen: to the whistle and a moment after)
     ST[k].plays++;
@@ -591,7 +601,7 @@ export const PRE_SECS = 6, CARD_SECS = 5, TOSS_SECS = 5, HUDDLE_SECS = 2.4, LINE
 const PEN_CALL = { false: 'tv.gi.pen.false', offside: 'tv.gi.pen.offside', delay: 'tv.gi.pen.delay', hold: 'tv.gi.pen.hold', dhold: 'tv.gi.pen.dhold', dpi: 'tv.gi.pen.dpi', rough: 'tv.gi.pen.rough', mask: 'tv.gi.pen.mask' };
 const INJ_CALL = { plays: 'tv.gi.call.inj.plays', game: 'tv.gi.call.inj.game', weeks: 'tv.gi.call.inj.weeks' };
 // (a tackler made to miss, by the runner's move: GM-10)
-const MOVE_CALL = { cut: 'tv.gi.move.juke', spin: 'tv.gi.move.spin', stiff: 'tv.gi.move.stiff', sprint: 'tv.gi.move.outrun' };
+const MOVE_CALL = { cut: 'tv.gi.move.juke', spin: 'tv.gi.move.spin', stiff: 'tv.gi.move.stiff', sprint: 'tv.gi.move.outrun', hurdle: 'tv.gi.move.hurdle', stumble: 'tv.gi.move.stumble' };
 const END_OF = ['tv.gi.call.end1', 'tv.gi.call.half', 'tv.gi.call.end3', 'tv.gi.call.full'];
 // a big play (GB-4): shown again from the end zone
 // GB-4b what a play is worth showing again (a score of it): a score, a takeaway, a stop on fourth down, a sack, a long
@@ -708,8 +718,11 @@ export function broadcast(m) {
     if (mine && mine.v >= 2) { const em = E[mine.j], km = keyMoment(em), from = Math.max(0, km - 0.8), to = Math.min((em.rt || 2) + 0.6, km + 0.8); add('replay', (to - from) / SLOW_SPEED, { cam: 'low', rp: { i: mine.j, t0: t, dur: (to - from) / SLOW_SPEED, from, to }, replay: true, slow: true, drive: true, hype: 0.4, e: em, i: mine.j, call: dcall }); }
     else add('bench', 2.2, { cam: 'bench', team: side, who, mood: side === d ? 1 : mood, line: gameLine, wide: true, hype: 0.3, cheer: -1, call: dcall });
   };
+  let fbKeep = null; // (a snap in a fullback set: the bench back stands in at place 4 for that play only)
   for (let i = 0; i < E.length; i++) {
     const e = E[i], h = e.q >= 4 && !finale && e.t >= quarterSecs(e.q) - 120;
+    if (fbKeep) { st.lu = fbKeep; fbKeep = null; }
+    if (e.act === 'snap' && e.fb != null) { fbKeep = st.lu; st.lu = st.lu.map((x, k) => (k === e.off ? x.map((v, j) => (j === 4 ? e.fb : v)) : x)); }
     if (h) finale = t;
     if (e.act === 'toss') { st.q = e.q; add('toss', TOSS_SECS, { scene: 'field', cam: 'toss', e, i, hype: 0.5, call: { key: 'tv.gi.call.toss', team: e.won, n: e.defer ? 0 : 1 } }); continue; }
     if (e.act === 'period') { st.q = e.q; clk = 0; if (e.q === 5) tv.fixed('overtime'); continue; }

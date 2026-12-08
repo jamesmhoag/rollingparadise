@@ -206,14 +206,15 @@ export function parlayChain(run, legs) {
   });
   return { el: h('div', { class: 'parlay-chain' }, ...links), marks };
 }
-// Hold a TV up close (WV-3): click it and it lifts toward you, filling three quarters of the window's height (kept 4:3);
-// click again, right-click or press Escape and it goes back to its place. It plays on through the lift. A set showing a
+// Hold a TV up close (WV-3): left-click it and it lifts toward you, filling three quarters of the window's height (kept
+// 4:3); right-click (anywhere), click off it or press Escape and it goes back to its place (a left click on the held
+// set does nothing: it stays up). The pointer never turns into a magnifier. It plays on through the lift. A set showing a
 // game you hold a ticket on comes up with the ticket out beside it, in your other hand (BK-17): ticketOf() → an element
 // for it (or null), drawn again while it is held, so Check comes up on it once the game is over.
 let held = null;
 export function liftable(set, ticketOf = null) {
   const el = set.el; el.classList.add('liftable'); el._ticketOf = ticketOf;
-  el.addEventListener('click', (e) => { if (e.target.closest('button, a')) return; e.stopPropagation(); if (held?.el === el) putBack(); else lift(el); });
+  el.addEventListener('click', (e) => { if (e.target.closest('button, a')) return; e.stopPropagation(); if (held?.el !== el) lift(el); });
   return set;
 }
 // the ticket held out beside the set: right of it where there is room, else over its lower corner

@@ -1853,8 +1853,8 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .bticket .tk-toss { margin-left: auto; padding: 0 6px; opacity: .55; } .bticket .tk-toss:hover { opacity: 1; }
 
 /* a TV held up close (WV-3) */
-.tv.liftable { cursor: zoom-in; }
-.tv.held { cursor: zoom-out; transition: left .25s ease, top .25s ease, width .25s ease; }
+.tv.liftable { cursor: var(--cur-pointer, pointer); }
+.tv.held { cursor: var(--cur-default, default); transition: left .25s ease, top .25s ease, width .25s ease; }
 .tv-veil { position: fixed; inset: 0; z-index: 8999; background: rgba(0, 0, 0, .6); backdrop-filter: blur(2px); }
 .tv-place { flex: none; }
 /* the lounge's screens over the bar (WV-1), and the one in view at a bar bout (WV-2) */
@@ -1885,9 +1885,18 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .bb-chip.ready { animation: bbReady 1.6s ease-in-out infinite; }
 .bb-chip.linked { outline: 1px dashed var(--gold, #e8c66a); outline-offset: 2px; }
 @keyframes bbReady { 50% { box-shadow: inset 0 -2px 0 var(--gold, #e8c66a), 0 0 12px rgba(232, 196, 104, .55); } }
-.bb-main { display: grid; grid-template-columns: minmax(420px, 58%) minmax(0, 1fr); gap: 24px; align-items: start; padding: 18px; border-radius: 10px;
+/* BK-31 the stage: the set as tall as the window (less the panel's head), kept 4:3 in its bezel, with the remote and
+   the tracker down its left and the receipts down its right */
+.bb-stage { --tvh: max(300px, calc(100vh - 210px)); display: grid; grid-template-columns: minmax(118px, 1fr) min(calc((var(--tvh) - 30px) * 4 / 3 + 24px), calc(100% - 330px)) minmax(196px, 1fr); gap: 14px; align-items: start; padding: 12px; border-radius: 10px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .018) 0 2px, transparent 2px 22px), radial-gradient(ellipse at 50% 0%, #142019, #070b09 85%); box-shadow: inset 0 0 40px rgba(0, 0, 0, .7); }
+.bb-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-height: var(--tvh); overflow: auto; }
+.bb-left .remote { flex: none; align-self: stretch; width: auto; max-width: 170px; }
+.panel.book-big .book > div:first-child .sub { display: none; } .panel.book-big { padding-top: 12px; padding-bottom: 12px; } .panel.book-big .book > div:first-child { margin-bottom: 4px !important; } .panel.book-big .book-top { margin-bottom: 6px; } .panel.book-big .bigboard { gap: 8px; }
+.panel.book-big .book > div:first-child .panel-brand { zoom: .7; }
+.bb-right .bticket.receipt { width: 100%; max-width: 220px; }
+.bb-main { display: flex; flex-direction: column; gap: 12px; padding: 14px 18px; border-radius: 10px;
   background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .018) 0 2px, transparent 2px 22px), radial-gradient(ellipse at 30% 0%, #142019, #070b09 85%); box-shadow: inset 0 0 40px rgba(0, 0, 0, .7); }
-.bb-screen { position: sticky; top: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bb-screen { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .bb-frame .tv { width: 100%; }
 .bb-title h3 { margin: 0; font-size: 17px; }
 .bb-tickets { display: flex; flex-direction: column; gap: 8px; }
@@ -1898,7 +1907,7 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .bb-odds .odds-board > .odds-wrap { display: block !important; }
 .bb-odds .odds-stats { display: contents; }
 .odds-stats-shut { margin: 4px 0; align-self: center; }
-@media (max-width: 760px) { .bb-main { grid-template-columns: minmax(0, 1fr); padding: 10px; } .bb-screen { position: static; } }
+@media (max-width: 900px) { .bb-stage { grid-template-columns: minmax(0, 1fr); } .bb-side { max-height: none; } .bb-left { flex-direction: row; flex-wrap: wrap; } .bb-main { padding: 10px; } }
 /* the wallet along the top of the big board (TK-11): every ticket held, Check or ✕ on each; full, it says so */
 .bb-wallet .wallet { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, .22); border: 1px solid rgba(232, 196, 104, .18); }
 .bb-wallet .wallet.full { border-color: rgba(255, 140, 120, .5); }

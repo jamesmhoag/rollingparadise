@@ -29,6 +29,7 @@ export const TUNER_SECTIONS = (() => { const ks = Object.keys(D.TUNING).filter((
 // MX-21 Grid Iron's matchups: each its plays and counters (named, and what each does), how many phases, and the grid of
 // how each counter stands to each play (a click turns it: L the counter loses, E it escapes, C it counters)
 const REL_NEXT = { L: 'E', E: 'C', C: 'L' }, TR = ['pow', 'agi', 'spd', 'tec'];
+const OPEN_MX = new Set();
 function matchTuner(redraw) {
   const M = D.TUNING.gridMatch || {}, F = draftForm(D.subPath('TUNING', 'gridMatch'), redraw);
   const one = (kind, tb) => {
@@ -38,10 +39,14 @@ function matchTuner(redraw) {
       ...TR.map((p) => h('tr', {}, h('th', { text: tb.plays?.[p]?.name ?? p }), ...TR.map((c, j) => { const v = (tb.rel?.[p] ?? 'EEEE')[j] ?? 'E';
         return h('td', {}, btn(v, () => { const cur = (tb.rel?.[p] ?? 'EEEE').split(''); cur[j] = REL_NEXT[cur[j]] ?? 'E'; F.set([kind, 'rel', p], cur.join('')); }, () => t(`tuner.mx.rel.${v}`), `small mx-rel mx-${v}`)); }))));
     const n = Object.values(tb.rel || {}).join(''), cnt = (x) => n.split('').filter((y) => y === x).length;
-    return h('details', { class: 'mx-kind' }, h('summary', {}, h('b', { text: kind }), ' ', h('span', { class: 'dim', text: tb.about ?? '' })),
+    // (MX-21a the open ones stay open while you edit them: the form is redrawn on every change)
+    const det = h('details', { class: 'mx-kind', ...(OPEN_MX.has(kind) ? { open: true } : {}) }, h('summary', {}, h('b', { text: kind }), ' ', h('span', { class: 'dim', text: tb.about ?? '' })),
       h('div', { class: 'row wrap' }, h('span', { class: 'dim', text: t('tuner.mx.skills', { a: tb.a, b: tb.b }) }), F.field(t('tuner.mx.phases'), F.number([kind, 'phases'], tb.phases ?? 1, { step: 1, min: 1 }), [kind, 'phases']),
+        F.field(t('tuner.mx.then'), F.select([kind, 'then'], [['', t('tuner.mx.thenNone')], ...Object.keys(M).filter((x) => x !== kind).map((x) => [x, x])], tb.then ?? '', { parse: (x) => x || undefined }), [kind, 'then']),
         h('span', { class: 'dim', text: t('tuner.mx.mix', { l: cnt('L'), e: cnt('E'), c: cnt('C') }) })),
       h('div', { class: 'row wrap mx-sides' }, side('plays'), side('counters')), grid);
+    det.addEventListener('toggle', () => { if (det.open) OPEN_MX.add(kind); else OPEN_MX.delete(kind); });
+    return det;
   };
   return h('div', { class: 'b-maker mx' }, h('div', { class: 'b-fields' }, h('p', { class: 'sub', text: t('tuner.gridMatch.about') }), ...Object.entries(M).map(([k, tb]) => one(k, tb))));
 }

@@ -466,7 +466,10 @@ function bookPanel() {
   const trackOn = (box) => { const keys = rows.map((r) => r.ev.key), el = betTracker(run, keys, nowOf), sig = el ? el.textContent : ''; if (box._sig === sig) return; box._sig = sig; box.replaceChildren(...(el ? [el] : [])); };
   const chans = (list, big2) => list.map((r, n) => ({ key: r.ev.key, num: n + 1, name: r.sp.name, on: big2 && view === 'big' && r.ev.key === focus, bet: R.ticketsHeld(run).some((tk) => tk.legs.some((l) => l.key === r.ev.key)), status: statusOf(r.ev) })); // (TV-20a the remote's channels: a button for each game)
   const remote = remoteEl(() => rowOf.get(focus), (d) => step(d), devOn(), { channels: () => chans(rows, true), tune: (key) => goView('big', key) });
-  const big = h('div', { class: 'bigboard' }, bbWallet, bbPick, h('div', { class: 'bb-main' }, h('div', { class: 'bb-screen' }, h('div', { class: 'bb-set' }, bbFrame, remote.el), bbTrack, h('div', { class: 'row between' }, bbTitle, bbStatus), bbTickets), h('div', {}, bbClosed, bbBet)));
+  // (BK-31 the big screen as tall as the window lets it be, top to bottom; the remote and the bet tracker down its left,
+  // your receipts down its right; the board to bet on under it)
+  const big = h('div', { class: 'bigboard' }, bbPick, h('div', { class: 'bb-stage' }, h('div', { class: 'bb-side bb-left' }, remote.el, bbTrack), h('div', { class: 'bb-screen' }, bbFrame), h('div', { class: 'bb-side bb-right' }, bbWallet, bbTickets)),
+    h('div', { class: 'bb-main' }, h('div', { class: 'row between' }, bbTitle, bbStatus), bbClosed, bbBet));
   const wall = rows.some((r) => !r.away) ? h('div', { class: 'book-wall' }, rows.filter((r) => !r.away).map((r) => r.el)) : h('p', { class: 'sub', text: tx('floor.book-dark') });
   const boardOf = (r) => r.board ??= oddsBoard(r.ev, r.sp, (i, m) => pick(r.ev, i, m), (i, m) => ticketTip(r.ev, i, m));
   // the set in frame: the focused game's own, taken off the wall (and put back when the board moves on or closes)
@@ -476,7 +479,10 @@ function bookPanel() {
   const goView = (v, key = focus) => { view = rows.length ? v : 'wall'; focus = key ?? firstFocus(); try { localStorage.setItem(BIG_VIEW, view); } catch { /* per-viewer only */ }
     if (view === 'wall') for (const r of rows) home(r); else { const r = rowOf.get(focus); if (r) frameOn(r); }
     wallBox.style.display = view === 'wall' ? '' : 'none'; big.style.display = view === 'big' ? '' : 'none'; viewBtn.textContent = view === 'big' ? tx('book.wall') : tx('book.big');
-    viewBtn.classList.toggle('on', view === 'big'); root.closest('.panel')?.classList.toggle('book-big', view === 'big'); render(); };
+    viewBtn.classList.toggle('on', view === 'big'); root.closest('.panel')?.classList.toggle('book-big', view === 'big'); render(); requestAnimationFrame(fitStage); };
+  // (BK-31 the set's height: what the panel has left under its head, so the picture runs top to bottom of it)
+  const fitStage = () => { const st = big.querySelector('.bb-stage'), pn = root.closest('.panel'); if (!st || !pn || view !== 'big') return; const top = st.getBoundingClientRect().top - pn.getBoundingClientRect().top + pn.scrollTop, pad = parseFloat(getComputedStyle(pn).paddingBottom) || 0; st.style.setProperty('--tvh', `${Math.max(300, pn.clientHeight - top - pad - 24)}px`); };
+  if (typeof window !== 'undefined') window.addEventListener('resize', () => { if (root.isConnected) fitStage(); });
   const step = (d) => { const list = rows.map((r) => r.ev.key), at = list.indexOf(focus); goView('big', list[(at + d + list.length) % list.length]); };
   const viewBtn = btn(tx('book.big'), () => goView(view === 'big' ? 'wall' : 'big'), () => tx(view === 'big' ? 'book.wall.tip' : 'book.big.tip'), 'small book-view'); viewBtn.dataset.guide = 'btn:book-big';
   const wallRemote = remoteEl(() => null, (d) => step(d), false, { channels: () => chans(rows.filter((r) => !r.away), false), tune: (key) => goView('big', key) });

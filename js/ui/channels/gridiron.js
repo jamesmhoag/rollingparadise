@@ -6,7 +6,7 @@
 // home team's name in both end zones; goal posts on the end lines; the two benches on opposite sidelines; the stands
 // full round all four sides. Every player is an athlete (ui/athlete.js) padded up, in a leather helmet over one of the
 // twelve animals' heads. Everything here is a function of the moment, so the same second always draws the same picture.
-import { fitWords } from '../fitwords.js';
+import { fitWords, wrapLine } from '../fitwords.js';
 import { stinger, stingerAt, replayEdges, emblem } from '../station.js';
 import { W, E, S, K, H, M, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y, glyphOf } from '../pix.js';
 import { frame } from '../../sport/packing.js';
@@ -445,7 +445,10 @@ function returnAt(e, tt, q) {
   if (tt < retAt) { const kT = punt ? 1.2 : 1.1, v = ease(clamp((tt - kT) / (retAt - kT), 0, 1)), from = [...ks.P.slice(11, 22).reverse(), ...ks.P.slice(0, 11)], fk = [...ks.key.slice(11, 22).reverse(), ...ks.key.slice(0, 11)]; // (the receiving side's returner is kickScene's last; the kicking side its first eleven)
     // (GR-2 nobody goes till the ball is kicked: until then each is where the kick has him, the kicker running in on it;
     // after it they go to where the return finds them)
-    P.forEach((p, j) => { const a = from[j] || p; P[j] = [lerp(a[0], p[0], v), lerp(a[1], p[1], v)]; key[j] = tt < kT ? fk[j] || 'set' : tt > retAt - 1.2 || v > 0.05 ? 'run' : 'set'; }); key[0] = tt > retAt - 0.6 ? 'catch' : key[0];
+    // (GR-2 a kickoff: nobody on either side moves until the ball comes down in the landing zone or is caught there;
+    // each stands on the mark the return starts him from. Only the kicker, following through, and the returner going
+    // under the ball move. A punt's coverage goes at the snap)
+    P.forEach((p, j) => { if (!punt && j !== 0 && j !== 11) { key[j] = 'set'; return; } const a = from[j] || p; P[j] = [lerp(a[0], p[0], v), lerp(a[1], p[1], v)]; key[j] = tt < kT ? fk[j] || 'set' : tt > retAt - 1.2 || v > 0.05 ? 'run' : 'set'; }); key[0] = tt > retAt - 0.6 ? 'catch' : key[0];
     if (!punt && ks.us?.[0] != null && ks.us[0] < 0.35) { P[11] = from[11]; key[11] = fk[11]; us = { 11: ks.us[0] }; } }
   const fin = (e.moves || []).find((m) => m.kind === 'tackle'), end = retAt + (n - 1) * 0.1;
   if (fin && tt >= fin.tt - 0.25) { const v = clamp((tt - fin.tt + 0.25) / 0.45, 0, 1); key[fin.by] = v < 1 ? 'dive' : 'pile'; up[fin.by] = v < 1 ? 0.4 * Math.sin(Math.PI * v) : 0.22; key[fin.of] = tt < fin.tt + 0.35 ? 'tumble' : 'down'; }
@@ -617,10 +620,10 @@ export const STOP_BANK = { timeout: ['coach', 'huddle', 'crowd', 'other', 'their
 // (re: the same camera aimed dz yards further across, for the composition round the graphics, A-13)
 const mainCam = (bx, bz = 0, dz = 0) => { const x = clamp(bx, -57, 57), deep = clamp((Math.abs(x) - 40) / 17, 0, 1), lz = clamp(clamp(bz * 1.35, -32, 34) - 4 + dz, -40, 27), wide = Math.max(0, lz - 18) * 0.014; /* (GB-1b never looking straight down: toward the near sideline it tilts down only so far and opens out instead) */ const c = camera([x * 0.94, 12.5 + deep * 2.5, MID + 15 + deep * 3], [x, 0, lz], 0.6 + deep * 0.08 + wide); c.re = (d) => mainCam(bx, bz, dz + d); c.along = (d) => mainCam(bx + d, bz, dz); return c; };
 // A-13 the main camera frames the play clear of the graphics: everyone on the field (not the benches, nor the band) with
-// their head under the bug's foot and their feet over the call's strip. Anyone under the bug and it aims further
+// their head under the live tag and their feet over the bug and the feed. Anyone under the top and it aims further
 // across, so the picture comes down; anyone under the strip and it aims nearer; as little as it takes (found by halves),
 // so it moves with them and never jumps. A play that fills the picture top to bottom keeps the top clear.
-const TOP_CLEAR = 20, BOT_CLEAR = 106;
+const TOP_CLEAR = 9, BOT_CLEAR = SH - 26; // (GB-7c the bug and the feed are along the bottom, 25 rows; the top only has the live tag)
 // (ball: the play is where the ball is: those round it, out of bounds or in the end zone too, are what must be clear of
 // the graphics, as a network frames a run to the sideline or a catch in the corner over its strip; the far side of a
 // wide field may go under the bug)
@@ -809,32 +812,36 @@ const QN = ['1ST', '2ND', '3RD', '4TH'], DN = ['1ST', '2ND', '3RD', '4TH'];
 // the stands, the walk back): it goes only where another graphic takes its place and the score means nothing to what
 // is shown: a full-screen card, the desk, the half-time show, the commercials (which never reach here)
 const BUG_OFF = new Set(['card', 'desk', 'halftime']);
+// GB-7c the bug sits bottom right (the field runs across the picture and the line of scrimmage up the middle of it, so
+// the turf low in the corner is what it covers), three rows and nothing else: the visitors over the home side, each
+// with the ball by it when it has it, its mark, its city's letters, its timeouts left as pips and its score; the
+// quarter and the time left in a column at the right; under them the down and distance, the play clock (from 15 down,
+// or all the way on a no-huddle drive) and the station's sun. Beside it, as tall as it, the feed (bar)
+const BUG_H = 24, BUG_Y = SH - BUG_H - 1;
+const bugWidth = (sd, b) => { const sc = Math.max(...[0, 1].map((tm) => textWidth(String(b.score[tm])))), cd = Math.max(...[0, 1].map((tm) => textWidth(sd.c[tm].code))); return 4 + 7 + cd + 2 + 3 + sc + 4 + 2 + textWidth('00:00') + 2; };
 function bug(scr, f, sd, sec) {
   const b = f.b, fin = b.scene === 'final' || b.card === 'result';
-  if (BUG_OFF.has(b.scene)) return;
-  {
-    // GB-7 the bug, two rows. The top: each side (the visitors first) as its mark and its city's letters, its timeouts
-    // left stacked upright beside it, its score in a box, and the ball by the side that has it; then the quarter, and
-    // the station's sun at the end. The row under: the down and distance, the play clock in its own box (from 15 down;
-    // all the way on a no-huddle drive), and the time left in the quarter under the quarter
-    const y = SAFE_Y - 1, x0 = SAFE_X - 2, w0 = 116; scr.rect(x0 - 1, y - 2, w0, 18, K); scr.rect(x0 - 1, y + 7, w0, 1, S);
-    let x = x0 + 1;
-    for (const tm of [1, 0]) {
-      const has = !fin && b.off === tm, s2 = String(b.score[tm]), bw = textWidth(s2) + 4;
-      drawLogoSmall(scr, sd.c[tm], x, y); x += 7;
-      x += scr.text(sd.c[tm].code, x, y, has ? W : H) + 1;
-      for (let j = 0; j < 3; j++) scr.rect(x, y + j * 2, 2, 1, j < (b.tos?.[tm] ?? 0) ? W : M); // (the timeouts, upright)
-      x += 3; scr.rect(x, y - 1, bw, 7, tm === 1 ? E : M); scr.text(s2, x + 2, y, W); x += bw + 1;
-      if (has) { scr.rect(x, y + 2, 3, 1, W); scr.rect(x + 1, y + 1, 1, 3, W); } x += 4; // (the ball: a little diamond, after the side with it)
-    }
-    const right = x0 + w0 - 17, q = b.q > 4 ? 'OT' : QN[b.q - 1], clk = clockText(GI.quarterSecs(b.q) - lerp(b.clock[0], b.clock[1], f.k)), qs = fin ? t('tv.gi.final').toUpperCase() : q;
-    scr.text(qs, right - textWidth(qs), y, W); if (!fin) scr.text(clk, right - textWidth(clk), y + 9, W);
-    emblem(scr, x0 + w0 - 9, y + 6, 4, { sec }); // (the station's sun: Paradise Sports)
-    if (!fin && b.off >= 0 && b.down && !b.e?.try && !(b.e?.act === 'fg' && b.e.kind === 'pat') && b.e?.act !== 'kick' && b.kind !== 'kick' && !b.e?.td && !(b.e?.act === 'fg') && b.kind !== 'bench' && b.kind !== 'celebrate') { /* (no down on a try, a kickoff, or between a score and the kickoff) */ const dd = (b.yl + b.togo >= 100 ? t('tv.gi.goal', { d: DN[b.down - 1] }) : t('tv.gi.and', { d: DN[b.down - 1], n: b.togo })).toUpperCase(); scr.text(dd, x0 + 2, y + 9, b.flag && Math.sin(sec * 8) > 0 ? H : W);
-      if (b.pcl) { const left = Math.max(0, Math.ceil(lerp(b.pcl[0], b.pcl[1], f.k))), fast = b.e?.tempo === 'nohuddle' || b.e?.tempo === 'hurry';
-        if (left <= 15 || fast) { const str2 = `:${String(left).padStart(2, '0')}`, pw = textWidth(str2) + 4, px = x0 + 4 + textWidth(dd); scr.rect(px, y + 8, pw, 7, left <= 5 ? H : M); scr.text(str2, px + 2, y + 9, left <= 5 ? K : W); } } } // (the play clock: its own box on the down and distance's row)
-    if (b.flag && Math.sin(sec * 8) > -0.3) { const fl = t('tv.gi.flag').toUpperCase(), fx = x0 + 40; scr.rect(fx, y + 8, textWidth(fl) + 4, 7, H); scr.text(fl, fx + 2, y + 9, K); }
-  }
+  if (BUG_OFF.has(b.scene)) return 0;
+  const bw = bugWidth(sd, b), x0 = SW - bw - 1, y = BUG_Y + 2, cd = Math.max(...[0, 1].map((tm) => textWidth(sd.c[tm].code))), sc = Math.max(...[0, 1].map((tm) => textWidth(String(b.score[tm]))));
+  scr.rect(x0, BUG_Y, bw, BUG_H, K); scr.rect(x0, BUG_Y, bw, 1, S);
+  [1, 0].forEach((tm, r) => {
+    const yy = y + r * 7, has = !fin && b.off === tm; let x = x0 + 1;
+    if (has) { scr.rect(x, yy + 2, 3, 1, W); scr.rect(x + 1, yy + 1, 1, 3, W); } x += 4; // (the ball: a little diamond, by the side with it)
+    drawLogoSmall(scr, sd.c[tm], x, yy + 1); x += 7;
+    scr.text(sd.c[tm].code, x, yy, has ? W : H); x += cd + 2;
+    for (let j = 0; j < 3; j++) scr.rect(x, yy + j * 2, 2, 1, j < (b.tos?.[tm] ?? 0) ? W : M); x += 3; // (the timeouts, upright pips)
+    const s2 = String(b.score[tm]); scr.rect(x, yy - 1, sc + 4, 7, tm === 1 ? E : M); scr.text(s2, x + 2 + sc - textWidth(s2), yy, W);
+  });
+  const rx = x0 + bw - 2, q = b.q > 4 ? 'OT' : QN[b.q - 1], clk = clockText(GI.quarterSecs(b.q) - lerp(b.clock[0], b.clock[1], f.k)), qs = fin ? t('tv.gi.final').toUpperCase() : q;
+  scr.text(qs, rx - textWidth(qs), y, W); if (!fin) scr.text(clk, rx - textWidth(clk), y + 7, W);
+  const y3 = y + 15; scr.rect(x0 + 1, y3 - 2, bw - 2, 1, M);
+  emblem(scr, rx - 5, y3 + 2, 3, { sec }); // (the station's sun: Paradise Sports)
+  if (!fin && b.off >= 0 && b.down && !b.e?.try && !(b.e?.act === 'fg' && b.e.kind === 'pat') && b.e?.act !== 'kick' && b.kind !== 'kick' && !b.e?.td && !(b.e?.act === 'fg') && b.kind !== 'bench' && b.kind !== 'celebrate') { /* (no down on a try, a kickoff, or between a score and the kickoff) */
+    const dd = (b.yl + b.togo >= 100 ? t('tv.gi.goal', { d: DN[b.down - 1] }) : t('tv.gi.and', { d: DN[b.down - 1], n: b.togo })).toUpperCase(); scr.text(dd, x0 + 2, y3, b.flag && Math.sin(sec * 8) > 0 ? H : W);
+    if (b.pcl) { const left = Math.max(0, Math.ceil(lerp(b.pcl[0], b.pcl[1], f.k))), fast = b.e?.tempo === 'nohuddle' || b.e?.tempo === 'hurry';
+      if (left <= 15 || fast) { const str2 = `:${String(left).padStart(2, '0')}`, pw = textWidth(str2) + 4, px = x0 + 4 + textWidth(dd); if (px + pw < rx - 10) { scr.rect(px, y3 - 1, pw, 7, left <= 5 ? H : M); scr.text(str2, px + 2, y3, left <= 5 ? K : W); } } } } // (the play clock: its own box on the down and distance's row)
+  if (b.flag && Math.sin(sec * 8) > -0.3) { const fl = t('tv.gi.flag').toUpperCase(); scr.rect(x0 + 1, y3 - 1, textWidth(fl) + 4, 7, H); scr.text(fl, x0 + 3, y3, K); }
+  return bw;
 }
 // GB-8b the booth calls the play as it happens, a line at a time along the bottom (the drop or the handoff, the throw
 // and who for, the catch, the pick, the sack, a cut to the open lane, a man made to miss, the score), and as the play
@@ -859,16 +866,25 @@ function pbpLine(e, tt, sd) {
   const now = items.filter((x) => x[0] <= tt).sort((a, b) => a[0] - b[0]).at(-1);
   return now ? t(now[1], { name: now[2] || '', name2: now[3] || '' }) : '';
 }
+// GB-8c the feed: beside the bug and as tall as it (three lines), the booth's words as they are said: the play by play
+// while the play runs, what happened on it when it ends, and the story of the game between plays; empty (nothing drawn,
+// the picture clear) when nobody is saying anything. Where the bug is off (a card, the desk), it runs the width
+const feedLines = (text, n) => wrapLine(String(text).replace(/\n/g, ' '), n, 3);
 function bar(scr, f, sd, sec, replay, callT) {
-  if (scr.clean) return;
-  const b = f.b; bug(scr, f, sd, sec);
+  if (scr.clean) { scr.said = null; return; }
+  const b = f.b, bw = bug(scr, f, sd, sec);
   const live = b.e && !b.rp && !b.line && !b.settle && b.kind === b.e.act && b.e.act === 'snap', pbp = live && sec < callT ? pbpLine(b.e, f.k * b.dur, sd) : '';
-  const str = pbp ? wrapCall(String(pbp).toUpperCase()) : callLine(callText(b.call, sd), sec, callT, b, HOLD), cy = SH - SAFE_Y - 6;
-  if (str) callStrip(scr, str, cy);
+  const said = pbp ? String(pbp).toUpperCase() : callLine(callText(b.call, sd), sec, callT, b, HOLD) || (scr.said ? String(scr.said).toUpperCase() : ''); scr.said = null; // (scr.said: a word from the picture itself, the fan cam's or the mascots' race's)
+  if (said) feed(scr, said, bw);
   const rp = replay || b.replay, tag = (b.slow ? t('tv.hl.slowmo') : b.earlier ? t('tv.gi.earlier') : rp ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = rp ? 3 : 9, tx = SW - SAFE_X - textWidth(tag) - pad;
   scr.rect(tx, SAFE_Y - 2, SW - tx, 9, K); if (!rp && Math.sin(sec * 4) > -0.5) scr.disc(tx + 4, SAFE_Y + 2, 1, W); scr.text(tag, tx + pad, SAFE_Y, W);
 }
-
+export const FEED_X = 1;
+function feed(scr, said, bw) {
+  const right = bw ? SW - bw - 2 : SW - 1, w = right - FEED_X, n = Math.floor((w - 4 + 1) / 4), lines = feedLines(said, n).split('\n'), y0 = BUG_Y + 2 + Math.round((3 - lines.length) * 3.5);
+  scr.rect(FEED_X, BUG_Y, w, BUG_H, K); scr.rect(FEED_X, BUG_Y, w, 1, M);
+  lines.forEach((l, i) => scr.text(l, FEED_X + 2, y0 + i * 7, W));
+}
 // ---------- the channel ----------
 // The channel for one game: draw(scr, sec) paints the broadcast at `sec` seconds in. who: { teams, records, forms }.
 export const _paint = (sd) => fieldTone(sd); // (for the checks: the field's paint, by where on it)
@@ -1026,7 +1042,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       paint(scr, cam, sd, b, sec, A, null);
       // (his name and his day so far, low in the picture over the call's strip)
       const p = man(sd, tm, b.who, true), L = b.line || {}, ln = L.kind === 'pass' ? t('tv.gi.line.pass', { a: L.a, b: L.b, y: L.y, td: L.td, i: L.i }) : L.kind === 'rush' ? t('tv.gi.line.rush', { a: L.a, y: L.y, td: L.td }) : L.kind === 'rec' ? t('tv.gi.line.rec', { a: L.a, y: L.y, td: L.td }) : t('tv.gi.line.def', { a: L.a, b: L.b, i: L.i });
-      const nm = `${p.num != null ? `#${p.num} ` : ''}${p.name} - ${sd.c[tm].code}`.toUpperCase(), y2 = SH - SAFE_Y - 30, w2 = Math.max(textWidth(nm), textWidth(ln.toUpperCase())) + 8;
+      const nm = `${p.num != null ? `#${p.num} ` : ''}${p.name} - ${sd.c[tm].code}`.toUpperCase(), y2 = BUG_Y - 18, w2 = Math.max(textWidth(nm), textWidth(ln.toUpperCase())) + 8;
       scr.rect(SAFE_X, y2, w2, 16, K); scr.rect(SAFE_X, y2, 2, 16, good ? W : H); scr.text(nm, SAFE_X + 5, y2 + 2, W); scr.text(ln.toUpperCase(), SAFE_X + 5, y2 + 9, H);
       return;
     }
@@ -1108,7 +1124,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
         { team: -1, at: [x0 - 2, MID + 3], key: 'clap', head: [x0, 0], look: SUIT, animal: sd.c[0].coach }];
       const fly = k < kickT ? { ball: [x0, 0, 0.2], hit: null } : kickArc(Math.max(0, (k - kickT) / 0.4), x0, ENDL, 0, side, BAR + 3, 0.4 * b.dur);
       paint(scr, kickCam(1, [x0, 0]), sd, { ...b, cheer: u > 1 && good ? 0 : -1, hype: u > 1 && good ? 1 : 0.5 }, sec, A, fly.ball, null, null, { sg: 1, hit: fly.hit });
-      if (u > 1) bottomLine(scr, t(good ? 'tv.gi.fan.good' : 'tv.gi.fan.miss'));
+      if (u > 1) scr.said = t(good ? 'tv.gi.fan.good' : 'tv.gi.fan.miss');
       return;
     }
     // the race: from the far 10 down the near sideline; the order they finish in is the beat's (0 the fan, 1 the mascot, 2 the beast)
@@ -1123,7 +1139,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       const s = onScreen(c, [beastAt[0], 0, beastAt[1]]); if (!s) return;
       list.add(s[2], () => { const model = steed(mascot, { phase: (sec * 2.6) % 1, gait: u < 1 ? 'run' : 'stand', jockey: null }); drawSteed(scr, c, model, [beastAt[0], 0, beastAt[1]], [1, 0, 0], null, 1.9); });
     });
-    if (u >= 1) bottomLine(scr, t(`tv.gi.race.${order[0]}`, { beast: mascot }));
+    if (u >= 1) scr.said = t(`tv.gi.race.${order[0]}`, { beast: mascot });
   };
   // (BR-2, ED-4 the station's stinger over every cut into and out of a replay)
   const edges = replay ? [] : replayEdges(bc.beats, (b) => b.replay);
@@ -1158,5 +1174,5 @@ export function gridironStudio(seed) {
   return teamStudio(seed, GRID.length, studioMatch(GI, gridironChannel, 'gridiron'), (scr, into, sec, line, cast, home, shot) => {
     sd ||= people({ teams: home });
     paint(scr, mainCam(0), sd, { hype: 0.3, cheer: -1 }, sec, sidelines(sd, sec, 0.3, -1), null); deskOver(scr, into, sec, cast.desk, t(`tv.gi.studio.${line}`, deskNames(cast.desk)), shot);
-  });
+  }, { markAt: 'top' }); // (GB-7c the bug is bottom right here, so the mark goes top left)
 }

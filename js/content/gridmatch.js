@@ -21,8 +21,26 @@ export const GRID_MATCH = {
     [['Anchor', 'sits down on the bull rush and stops it dead, then turns him'], ['Mirror', 'slides with him, square, and rides him past'], ['Kick slide', 'gets depth and pushes the speed rush wide past the passer'], ['Punch', 'gets his hands on first and controls him']]),
   tackle: mk('A tackle: the tackler on the man with the ball', 'tackling', 'carrying',
     [['Hit', 'a shoulder through him: stopped where he stands, driven back'], ['Strip', 'an arm at the ball as he wraps'], ['Dive', 'at the legs: down, falling forward'], ['Wrap', 'arms round him, a sure tackle']],
-    [['Stiff arm', 'the arm in his face: out of it, the tackler on the grass'], ['Spin', 'spins out of the arms'], ['Sprint', 'outruns the angle'], ['Cut', 'a step one way and away the other']], 2,
+    [['Stiff arm', 'the arm in his face: out of it, the tackler on the grass'], ['Spin', 'spins out of the arms'], ['Sprint', 'outruns the angle'], ['Cut', 'a step one way and away the other']], 1,
     { ...BASIC, pow: 'LEEE', spd: 'EELE' }), // (balanced: a square hit and a dive at the legs cannot be counter-punched, only escaped, as the strip and the wrap can)
+  // MX-25 a tackle by where it comes from. From the side or from behind the runner has no answer that turns the
+  // tackler round (nothing counters: he goes on forward, goes away to the side, or escapes it); the low one from there
+  // is a trip, played against gravity (MX-26). Tripped, stumbling, he has only his balance left against the next man.
+  tackleSide: mk('A tackle from the side: the tackler across the runner\'s path', 'tackling', 'carrying',
+    [['Drive across', 'hits him across his line: down sideways'], ['Strip', 'an arm at the ball as he goes by'], ['Trip', 'at his legs as they pass: a trip'], ['Wrap', 'arms round him from the side']],
+    [['Lower and drive', 'drops his pads and drives on forward through it'], ['Cut away', 'steps away from him to the far side'], ['Burst', 'outruns the angle, forward'], ['Shrug', 'shrugs him off']], 1,
+    { pow: 'LEEE', agi: 'ELEE', spd: 'EELE', tec: 'EEEL' }),
+  tackleBehind: mk('A tackle from behind: the chaser catching the runner', 'tackling', 'carrying',
+    [['Drag down', 'hauls him down from behind: he falls forward'], ['Punch out', 'punches at the ball from behind'], ['Ankle tap', 'taps his heel: a trip'], ['Jersey', 'gets a hold of the back of him']],
+    [['Drive on', 'keeps his legs going, dragging him forward'], ['Spin out', 'spins away to the side'], ['Pull away', 'pulls away from him, forward'], ['Lean', 'leans forward out of his grasp']], 1,
+    { pow: 'LEEE', agi: 'ELEE', spd: 'EELE', tec: 'EEEL' }),
+  trip: mk('A trip, or the landing from a hurdle: the runner\'s balance against gravity', 'carrying', 'carrying',
+    [['Pitch', 'his feet gone from under him: down'], ['Twist', 'turned as he goes down'], ['Momentum', 'his own speed takes him over'], ['Catch', 'a foot caught: down']],
+    [['Plant', 'gets a foot down under him'], ['Skip', 'skips through it'], ['Run through', 'runs on through it'], ['Balance', 'a hand down, back up']]),
+  tackleTripped: mk('A tackle on a man stumbling from a trip', 'tackling', 'carrying',
+    [['Hit', 'hits him while he is off balance'], ['Strip', 'goes for the ball'], ['Shove', 'shoves him on over'], ['Wrap', 'wraps him up']],
+    [['Brace', 'braces against it'], ['Twist', 'twists away'], ['Stumble on', 'stumbles on forward'], ['Recover', 'finds his feet']], 1,
+    { pow: 'LLEE', agi: 'LLEE', spd: 'ELLE', tec: 'EELL' }),
   wrapped: mk('A tackle\'s second phase: the runner wrapped up, still going', 'tackling', 'carrying',
     [['Drive down', 'puts him on the ground'], ['Twist', 'turns him down'], ['Trip', 'takes the legs'], ['Roll', 'rolls him over']],
     [['Leg drive', 'drives on for more ground, then out of it'], ['Twist out', 'twists free'], ['Lunge', 'lunges on and away'], ['Balance', 'keeps his feet and goes on']]),
@@ -93,4 +111,6 @@ export const GRID_MATCH = {
   fieldGoal: mk('A field goal or an extra point: the kicker against the kick (its distance, the snap, the hold)', 'kicking', 'kicking',
     [['Leg', 'plenty of leg'], ['Draw', 'a little draw onto the posts'], ['Through', 'through it fast'], ['Line', 'straight down the middle']],
     [['Short', 'falls short'], ['Hook', 'hooks wide'], ['Push', 'pushes wide'], ['Doinks', 'off the upright']]),
-};
+};// (MX-24 the tackle's progression: the hit, then the runner wrapped up and still going)
+GRID_MATCH.tackle.then = 'wrapped';
+

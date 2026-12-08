@@ -722,7 +722,6 @@ export const TUNING = {
     d_blitz: 1, // … a blitz
     d_prevent: 1, // … prevent
     pickSharp: 3, // GM-1 how hard a player leans to his best move (1: a little, 4: nearly always it)
-    reverse: 0.11, // GM-2 a right read turns it round (times the reader's number in the opposite move over the move's)
     pushOut: 2, // a tackle this near the sideline drives him out of bounds (yards)
     tecLift: 0.35, // GM-1 technique lifts a man's power, speed and agility toward what a better man would show (by this much, at technique 1)
     vBase: 4.6, // GM-1 top speed in a line, yards a second: this, …
@@ -738,7 +737,6 @@ export const TUNING = {
     square: 0.35, // GM-3 a holder who reads the move squares up again: this much of the ground taken back (yards along, and the part of it beside)
     routeSep: 3, // GM-14 a route's won ground is this much separation, times
     recover: 1.2, // GM-14 a cover behind closes the gap (yards a second, by how much quicker he is)
-    avoid: 0.25, // GM-1 a quicker man makes one who cannot turn with him miss before they meet (by the gap in agility)
     contest: 2.2, // GM-2 a wrong read: how much the gap in their numbers decides it
     crowdShare: 0.35, // GM-5 the others on a side of a matchup add this part of their number to its best man's
     closeGain: 2.5, // GM-14 … his won ground, times this, against the gap to the ball
@@ -753,11 +751,8 @@ export const TUNING = {
     screenOff: 0.9, // GM-16 a screen's line lets the rush go and leaks out after (seconds)
     openTrail: 0.7, // GM-13 a man-covered receiver is open his man this far behind
     scrambleBack: 3, // … receivers come back toward him (yards)
-    tip: 0.02, // GM-13 a rusher in front of the passer, in his block, tips the throw
-    strip: 0.12, // … a tackle with a strip
     refLook: 30, // the officials: how far an official reads a foul (yards, by his sharpness)
     refSpan: 1.05, // … and how wide he looks either side of where he faces (radians)
-    dpi: 0.15, // GM-14 a won play on the ball with a hit draws interference
     tiredFlags: 1.2, // tired players draw more flags
     twoAggr: 0.85, // MX-21 a side this bold (its aggression) goes for two whenever it scores, not only by the chart
     goAggr: 0.55, // MX-21 … and goes for it on fourth and short past midfield
@@ -767,15 +762,7 @@ export const TUNING = {
     moodFade: 0.97, // frustration fades this much a snap
     touchback: 35, // a kickoff into the end zone comes out to the (GR-2)
     shortSpot: 40, // a kickoff short of the landing zone or out of bounds: the ball at the
-    onside: 0.2, // an onside kick is recovered by the kicking side
     fcGap: 7, // GR-14 … the cover this close (yards)
-    muff: 0.02, // a punt is muffed
-    blockKick: 0.012, // a field goal or extra point is blocked
-    fgBase: 0.97, // a field goal from 30 yards
-    fgLeg: 0.12, // … more for a big leg
-    fgAim: 0.12, // … more for a good aim
-    fgFall: 0.011, // … less for each yard past 30
-    fgFall2: 0.03, // … and less again for each past 48
     fgRange: 49, // a coach tries a field goal from this far (yards), more for a big leg
     betweenReal: 1, // GB-17 how much of the real time between plays the broadcast shows (1: all of it, as it passes)
     easeMin: 0.35, // GM-26 a man with no hurry in his job moves at least this share of his top speed …
@@ -784,12 +771,8 @@ export const TUNING = {
     rollDrag: 2.2, // GM-27 how quickly a loose ball on the grass skids and rolls to a stop (each second)
     carryYds: 12, // GM-24 an underneath zone man carries a vertical this far past his area's depth, up to the deep help
     cushion: 4, // GM-24 yards a deep defender keeps over the deepest receiver in his half
-    help: 0.6, // GM-22 the deep safety shades over the offence's best receiver
     lastPlay: 6, // GK-9 seconds left in a half that make it the last play: the kick in range, the heave out of it
     spikeSecs: 45, // GK-8 under this many seconds, chasing with no timeouts, the passer spikes it
-    spike: 0.85, // GK-8 how often he does
-    ice: 0.5, // a timeout to ice the kicker
-    defer: 0.85, // the winner of the toss defers
     halfRest: 0.4, // legs back at half time
     quarterRest: 0.08, // legs back between quarters
     pace: 1, // playback speed of the broadcast

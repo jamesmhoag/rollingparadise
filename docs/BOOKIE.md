@@ -68,7 +68,7 @@ table bout means nobody drew the pictures; the result, the score and the stats a
 | --- | --- | --- |
 | WV-1 | **Screens in the lounge.** Three TVs over the bar: your tickets' games first (newest first), the rest of the wall on the spares, a switch under each. | Game |
 | WV-2 | **And during a lounge match.** A bar bout keeps a screen in view in the corner of the table, playing on. | Game |
-| WV-3 | **Hold a screen up close.** Click any TV (the Book, the lounge, a bar bout) and it lifts to fill 75% of the window's height (4:3, centred), playing on; click, right-click or Escape puts it back. | Game |
+| WV-3 | **Hold a screen up close.** Left-click any TV (the Book, the lounge, a bar bout) and it lifts to fill 75% of the window's height (4:3, centred), playing on; right-click (anywhere), a click off it or Escape puts it back; a left click on the held set leaves it up. The pointer never turns into a magnifier. [changed 8 December] | Game |
 | WV-4 | **The cut to the match waits for the segment.** A new ticket lets the set finish the segment it has on (a desk, a clip, a commercial, a lap), at most `cutWait` (20 s), then cuts to the match, whose clock starts there (*Starting* until then). | Auto · Game |
 | WV-6 | **Nothing of a live game until it is over.** No replay, highlight or picture of a game not yet over plays anywhere but its own live broadcast: the pregame's warm-up is each side's walk-out from its last game, the studio shows and the post-game shows' day take only finished games, and a game joins the highlight sets and the legacy reel only once it is over. | Auto |
 | SIM-1 | **Watched and unwatched are the same game.** | Auto |
@@ -182,6 +182,7 @@ space.*
 | TV-20a | **The remote is a remote** [8 December PM]: a handset beside the set, on the big board and by the wall: the red Live button at the top, a numbered channel button for each sport on the wall (press one and that game's set comes up close; a dot on the ones you hold a ticket on), the channel rocker, back ten and pause, the Stat Network and its pad. | Game |
 | TK-12a | **A ticket is a receipt** [8 December PM]: narrow, printed top to bottom, each line item (the game, the bet, the price, the stake) wrapping onto as many lines as it takes; the stake and what it pays at the foot; stamped won or lost once over. It does not track the game. | Game |
 | BK-30 | **Your bets, if it ended now** [8 December PM]: beside the set (and by the wall), every bet held on the floor's games with how it would go if the game ended on the play its set is showing live: WINNING, LOSING or LEVEL, by how much (points against the line; a prop's count so far against its line, from each play's part in the players' lines), and the score; WON or LOST once over. | Game |
+| BK-31 | **The big screen, top to bottom** [8 December]: the big board's set is as tall as the panel leaves room for, kept 4:3; the remote and the bet tracker (BK-30) down its left, your receipts down its right; the board to bet on under it. | Game |
 | BK-27 | **Grid Iron always on the wall** [8 December]: every floor's Book has a screen for Grid Iron (its line, its tickets, its Stat Network); the other sports share the rest at random. | Auto · Game |
 
 ## Decided
