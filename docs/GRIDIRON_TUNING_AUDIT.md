@@ -57,24 +57,22 @@ These are needed because a matchup says who won, and something has to say how fa
 
 These scale the players' numbers before the matchup. They are not separate rolls.
 
-## Kept: coaching tendencies (choices, not outcomes)
+## Removed in the second pass (8 December, noon): the tendencies and the last rolls
 
-- `w_in` … `w_pa`, `d_box` … `d_prevent`: how often each kind of play is called.
-- `ppRun`, `ppPass`, `concede`: pass or run by down and distance.
+| Key | What it was | Now |
+| --- | --- | --- |
+| `w_in` … `w_pa`, `d_box` … `d_prevent` | How often each kind of play or defence was called | The playbook filtered by the situation, the call played against what the down says (GK-13, GK-14) |
+| `ppRun`, `ppPass`, `concede` | A side's likelihood of passing by down and distance | Gone: there is no lean to pass, only plays that fit the down |
+| `draw` | A chance an inside run on a passing down was a draw | The draw is a play in the book (a run off a pass look) that fits passing downs |
+| `noHuddle` | A weight for going no huddle after plays that went nowhere | The tempo decision (GK-16): behind late, or an offence short of first downs and points, by its aggression |
+| `deepPunt` | Punts from deep blocked more | The punter's real depth (15, less when backed up), the speed punt and the rush on him (GR-14b) |
+| `injShort`, `injGame` | A roll splitting how long a hurt man was out | What was hurt and how (GR-20a): legs for weeks, the head a concussion check, the rest a few snaps |
+
+## Kept: coaching choices that are rules of thumb, not rolls
+
 - `twoAggr`, `goAggr`, `fgRange`, `lastPlay`, `spikeSecs`: when to go for two, go for it, kick, or spike.
 - `clockLean`, `stripLate`: chasing the clock, going for the ball late.
 - `carryYds`, `cushion`, `openTrail`, `scrambleBack`, `screenOff`, `fcGap`: assignments in coverage, screens and the fair catch.
-
-These decide what a team tries, never whether it works.
-
-## Still magic: recommended to resolve
-
-| Key | Today | Proposal |
-| --- | --- | --- |
-| `injShort`, `injGame` | A roll splits an injury into a few plays, the game, or weeks | Make it a matchup: the hit's power against the player's durability, with the margin deciding how long he is out |
-| `draw` | A chance an inside run on a passing down is a draw | Make it a call weight (`w_draw`) like the other plays, so it is a tendency |
-| `noHuddle` | A weight for going no-huddle after plays that went nowhere | Keep it as a tendency, or tie it to the coach's aggression |
-| `deepPunt` | A punt from deep in his own end is easier to block | Drop it once the punt rush is simulated (the punter's depth already makes it harder) |
 
 ## Kept: presentation and the Book (not the game)
 
