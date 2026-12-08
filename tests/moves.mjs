@@ -1,10 +1,10 @@
 // Moves on the sport rig (js/ui/moves.js) and Kickball's own (js/ui/kbmoves.js): docs/ANIMATION.md, "Kickball: the roll".
 // Every delivery at every speed, by either hand: the planted feet held on their prints, nothing under the ground, every
 // joint in its range, nothing faster than a body moves; the roll let go low and on through to the target.
-import { rollMove, kickMove, KICK_START, KICK_AT, catchUpper } from '../js/ui/kbmoves.js';
+import { rollMove, kickMove, KICK_START, KICK_AT, catchUpper, groundPose, throwMove, THROW_START, catcherPose } from '../js/ui/kbmoves.js';
 import { gaitRun } from '../js/ui/sportbody.js';
 import { fk, check, bodyOf } from '../js/ui/body.js';
-import { pivotOf, lowOf } from '../js/ui/bodyanim.js';
+import { pivotOf, lowOf, sited } from '../js/ui/bodyanim.js';
 import { track } from '../js/ui/moves.js';
 
 let failed = 0;
@@ -80,5 +80,49 @@ for (const foot of ['R', 'L']) for (const kind of ['air', 'line', 'low', 'push']
     const T = fk(m(at + 0.35).rig, body).joints, tuck = Math.hypot(...[0, 1, 2].map((i) => (T.knucklesL[i] + T.knucklesR[i]) / 2 - T.notch[i])) / M;
     const feet = ['ankleL', 'ankleR'].every((a) => Math.hypot(...[0, 1, 2].map((i) => J[a][i] - R[a][i])) < 1e-6);
     ok(ok1 && gap < 0.3 && tuck < 0.4 && feet, `MV-11 a catch ${where}: the hands together there as it arrives (${gap.toFixed(2)} m apart), pulled in to the chest after (${tuck.toFixed(2)} m from it), the run's feet its own`); } }
+// MV-12 the plays on the dirt: every joint in range, set down on the ground and nothing under it; the hook slide sat on
+// the backside with the lead leg out along the dirt (its heel down, the knee nearly straight); the head-first slide laid
+// out low with the hands out ahead of the head (the head up off the dirt, eyes on the bag); the runner flat on their back; the stretch at first with both feet down,
+// the glove leg's knee well bent and the hands out past it
+{ const at = (n) => { const P = sited(groundPose(n), body); return { P, J: fk(P, body).joints }; }, y = (J, j) => J[j][1] / M;
+  for (const n of ['headfirst', 'hook', 'flat', 'stretch']) { const { P, J } = at(n), low = Math.min(...Object.values(J).map((v) => v[1])) / M;
+    ok(!check(P).length && low > -0.02 && low < 0.03, `MV-12 ${n}: in range (${check(P).map((c) => c.joint).join(',') || 'all'}), set on the ground (lowest ${low.toFixed(2)} m)`); }
+  { const { P, J } = at('hook'); ok(y(J, 'pelvis') < 0.2 && y(J, 'heelL') < 0.05 && P.kneeL.flex < 15 && J.ankleL[0] - J.pelvis[0] > 0.6 * M, `MV-12 the hook: sat down (hips ${y(J, 'pelvis').toFixed(2)} m up), the lead leg out to the bag along the dirt`); }
+  { const { J } = at('headfirst'); ok(y(J, 'pelvis') < 0.25 && y(J, 'crown') < 0.6 && J.knucklesL[0] > J.crown[0] && J.knucklesR[0] > J.crown[0], `MV-12 the head-first slide: laid out low (hips ${y(J, 'pelvis').toFixed(2)} m, head ${y(J, 'crown').toFixed(2)} m), the hands out ahead`); }
+  { const { J } = at('flat'); ok(y(J, 'notch') < 0.3 && y(J, 'pelvis') < 0.25, `MV-12 flat on their back (chest ${y(J, 'notch').toFixed(2)} m)`); }
+  { const { P, J } = at('stretch'); ok(['heelL', 'toeR'].every((j) => y(J, j) < 0.05) && P.kneeL.flex > 60 && J.knucklesL[0] > J.kneeL[0], `MV-12 the stretch: both feet down, the glove leg lunged (${P.kneeL.flex.toFixed(0)}°), the hands out past the knee`); } }
+// MV-13 … MV-14 the throw, a flip to a heave, by either hand: the planted feet held, nothing under the ground, every joint
+// in range, the throwing hand no faster than a thrown ball's 20 m/s (a kickball, not a baseball's 35); the glove arm out
+// at the target as the front foot lands with the throwing hand up behind the head; let go ahead of and above the
+// throwing shoulder; through across the body to below the hips on the glove side
+for (const hand of ['R', 'L']) for (const len of [0, 0.5, 1]) {
+  const tr = 2, m = throwMove(tr, len, hand), sg = hand === 'R' ? 1 : -1, G = hand === 'R' ? 'L' : 'R', name = `the throw ${['a flip', 'across the infield', 'a heave'][len * 2]}, ${hand === 'R' ? 'right' : 'left'}-handed`;
+  let slip = 0, under = 0, range = [], fast = 0, prev = null;
+  for (let t = tr - THROW_START; t <= tr + 0.6 + 1e-9; t += 1 / 120) {
+    const P = m(t).rig, J = fk(P, body).joints;
+    for (const s of ['L', 'R']) { if (P.downs[s]) { const pv = pivotOf(body, J, s); slip = Math.max(slip, Math.abs(pv.at[0] - (P.downs[s][0] + pv.fromHeel)), Math.abs(pv.at[1] - P.downs[s][1])); } under = Math.min(under, lowOf(P, body, s)); }
+    for (const c of check(P)) range.push(`${c.joint}.${c.what}`);
+    const k = J[`knuckles${hand}`]; if (prev) fast = Math.max(fast, Math.hypot(k[0] - prev[0], k[1] - prev[1], k[2] - prev[2]) * 120 / M); prev = k.slice();
+  }
+  // (the back foot stays pointed along its print while the hips turn side-on over it (the move tool has no turn of a
+  // planted foot yet), and its toes dip up to 6 mm as the body turns: 8 mm allowed here, 4 for the kick)
+  ok(slip < 0.1 && under > -0.1, `MV-13 ${name}: the planted feet held (${slip.toFixed(3)}), nothing under the ground (${(-under).toFixed(2)})`);
+  ok(!range.length, `MV-13 ${name}: every joint in its range (${[...new Set(range)].join(', ')})`);
+  ok(fast < 20, `MV-13 ${name}: the hand no faster than a throw (${fast.toFixed(1)} m/s)`);
+  const at = (t) => fk(m(t).rig, body).joints, C = at(tr - 0.12 * (0.75 + 0.35 * len)), R = at(tr), F = at(tr + 0.16 * (0.75 + 0.35 * len));
+  const cocked = C[`knuckles${hand}`][1] > C[`shoulder${hand}`][1] && C[`knuckles${hand}`][0] < C[`shoulder${hand}`][0] && C[`knuckles${G}`][0] - C[`shoulder${G}`][0] > 0.3 * M;
+  const let_ = R[`knuckles${hand}`][0] - R[`shoulder${hand}`][0] > 0.2 * M && R[`knuckles${hand}`][1] > R[`shoulder${hand}`][1];
+  const across = F[`knuckles${hand}`][1] < F.pelvis[1] && (F[`knuckles${hand}`][2] - F.pelvis[2]) * sg < 0;
+  ok(cocked && let_ && across, `MV-14 ${name}: cocked (the hand up behind, the glove out at the target: ${cocked}), let go ahead and high (${let_}), through across the body (${across})`);
+}
+// MV-15 the catcher: in the crouch and down on the ball, every joint in range and both feet flat on the dirt (heel and
+// toe within 1.5 cm of it); the crouch with the hips about knee height (0.35–0.5 m) and both hands out ahead of the knees
+// at their height; the scoop with both hands down on the dirt (within 10 cm) ahead of the feet
+for (const n of ['crouch', 'scoop']) {
+  const P = sited(catcherPose(n), body), J = fk(P, body).joints, y = (j) => J[j][1] / M;
+  const flat = ['L', 'R'].every((s) => Math.abs(y(`heel${s}`)) < 0.015 && Math.abs(y(`toe${s}`)) < 0.015), hips = y('pelvis') > 0.35 && y('pelvis') < 0.5;
+  const hands = n === 'crouch' ? ['L', 'R'].every((s) => J[`knuckles${s}`][0] > J[`knee${s}`][0] && Math.abs(y(`knuckles${s}`) - y(`knee${s}`)) < 0.15) : ['L', 'R'].every((s) => y(`knuckles${s}`) < 0.1 && J[`knuckles${s}`][0] > J[`toe${s}`][0]);
+  ok(!check(P).length && flat && hips && hands, `MV-15 the catcher's ${n}: in range (${check(P).map((c) => c.joint).join(',') || 'all'}), feet flat (${flat}), hips ${y('pelvis').toFixed(2)} m, the hands where they go (${hands})`);
+}
 if (failed) { console.log(`${failed} move check(s) failed`); process.exit(1); }
-console.log('ok, the moves: their curves; the roll by every delivery, pace and hand; the kick by kind, foot and height (held feet, ranges, speeds, contact, follow-through); the catch on the run');
+console.log('ok, the moves: their curves; the roll by every delivery, pace and hand; the kick by kind, foot and height (held feet, ranges, speeds, contact, follow-through); the catch on the run; the plays on the dirt; the throw by length and hand; the catcher');

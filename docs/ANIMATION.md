@@ -1024,3 +1024,87 @@ The scene already draws the ball between the hands, so the ball follows the rig'
 
 **Its checks** (`tests/moves.mjs`, MV-11): for a catch overhead, at the chest and at the belly, the hands are together where it is taken as the ball arrives, it is pulled in to the chest after (within 0.4 m), and the run's feet are untouched. The first version failed them: the hands came up 0.67 m apart overhead and 0.45 m at the chest, the arms reaching up parallel rather than in to the ball.
 
+**The roller taking the ball back** (`close/getball`, about 15 a match) had the same fault: caught at the chest, then dropped to a hold at the thigh. It now uses the same catch, laid over a body stood still (the gaits' own stand) at the throw's height, and the ball is kept at the chest.
+
+
+### Step 5: the plays at a base
+The slides, the runner knocked flat and the stretch at first were 2D stick poses converted to the rig. On the rig they read wrongly: the hook slide stood on its folded foot, the runner knocked down lay with the arms in the air, and the first baseman's "stretch" was the same standing reach as the tagger's.
+
+**Written on the rig** (`GROUND` and `groundPose` in `js/ui/kbmoves.js`), and attached to the old poses as `.rig` in `js/ui/channels/kickball.js`, so the sport rig draws them as written and the old figure keeps its sticks:
+- **The hook slide:** sat down on the backside, the hips about 0.16 m up. The lead leg goes out straight along the dirt to the bag, heel down. The folded leg's foot goes under the lead knee, the knee out to the side and the foot flat. The legs are placed by IK, not written as angles; as angles, the folded shin hung down and propped the hips 0.35–0.4 m up. The first IK placement turned the hip out 67°, past its 45°, so the knee's pole was moved up and out.
+- **The head-first slide:** laid out flat, the hips on the dirt, the arms out past the head, the head up to look at the bag.
+- **Flat on the back:** the runner knocked down at the plate, on their back with the knees up.
+- **The stretch at first:** a deep lunge to the throw. The glove-side knee is bent about 78° and the front foot flat, the hips lowered until it is. The back leg reaches to the ground behind, and the hands go out past the knee. It is now its own pose (`P.stretch`), used only at first. The tagger's set (`P.reach`) stays standing, and the tag itself stays the converted pose, which reads well on the rig.
+
+`sportbody.js`'s `rigOf` now sites a rig pose by its own lowest point, so a pose written lying down lands on the ground.
+
+**Its checks** (`tests/moves.mjs`, MV-12):
+- Every ground pose is in range and set on the ground: nothing under it, nothing floating.
+- The hook's hips are under 0.2 m and its lead heel is on the dirt with the knee nearly straight.
+- The head-first slide is low, with the hands ahead of the head.
+- Flat really is flat.
+- The stretch has both feet down, the lunge knee past 60° and the hands past the knee.
+
+The first version failed three of them: the hook's folded toes were 0.10 m under the dirt, which was fixed by bringing the foot up flat; the stretch's front heel was 0.18 m off the ground; and the head-first's head-height limit was too strict for a head that is up and looking.
+
+**Judged on the broadcast** (`tools/beat-review.mjs kickball close/base`, plays 2, 8, 14 and 15): the hook slide into second reads as a slide. The runners knocked flat at the plate lie on their backs.
+
+### Step 6: the throws
+A throw on the field was one held stick pose ("flip", "toss" or "heave", picked by its length) for half a second either side of the release. The body didn't move; it just stood in its pose.
+
+**The throw as a move** (`throwMove` in `js/ui/kbmoves.js`), from the overhand throw's phases (Fleisig, Escamilla) and slowed for a 10" rubber ball. For the right hand, mirrored for the left:
+- **The gather:** set square, the ball in both hands at the chest.
+- **Side-on:** the hips turn about 70° away from the target, the front foot lifts, and the throwing arm swings down and back past the hip. The glove arm points out at the target.
+- **The front foot lands** a stride on: 0.4 m for a flip, 0.8 m for a heave. The hips open while the shoulders stay closed (the trunk twisted 30° against them). The throwing hand is up behind the head: the elbow at shoulder height, the forearm laid back.
+- **The release:** square to the target, the hand ahead of and above the throwing shoulder. The trunk is flexed 18–30° over the braced front knee and the back heel is up. The glove arm is pulled in to the chest.
+- **On over:** the arm goes down across the body to the outside of the front knee. The back leg comes up and through to land beside the front foot.
+
+The throw's length sets the stride, how far back and up the arm goes, how far over the body goes after it, and the time (0.75–1.1 of the heave's).
+
+The hands are placed by IK against each pose's own shoulders, then held to the joints' ranges. Where IK turned an all-but-straight arm past its turn, clamping the turn is all that changes.
+
+**In the game:**
+- In the field cameras, each fielder's throw runs from 0.45 s before it is let go to 0.4 s after. It faces where the throw goes and is pinned where the play has the fielder at the release, so the move's own stride doesn't move them off their spot.
+- A throw straight after taking the ball takes over from the taking as the arm swings back (0.3 s before the release), not half-way through its cocking.
+- The old figure keeps its held poses.
+
+**Its checks** (`tests/moves.mjs`, MV-13 and 14), for a flip, a throw across the infield and a heave, by either hand:
+- The planted feet are held and every joint is in range.
+- The throwing hand goes no faster than 20 m/s.
+- At the front foot's landing, the hand is up behind the throwing shoulder and the glove hand is 0.3 m or more out toward the target.
+- At the release, the hand is ahead of and above the throwing shoulder.
+- After it, the hand is below the hips on the glove side.
+
+What the first version failed:
+- The arm's swing back was solved with the elbow bent 94° and the arm turned 147° in (the target was too close to the shoulder). It was moved out to an all-but-straight arm.
+- The glove arm's point at the target, with the body side-on, read as the arm reaching 68° behind the back. It was aimed a little forward of side-on.
+- The hand reached 20.5 m/s; the cocking was moved 0.02 s earlier.
+- The body leaned back as if falling through the gather, because the hips were behind both feet. They were moved over the back foot.
+
+**Still open:**
+- A planted foot can't turn yet in the move tool. The back foot stays pointed along its print while the hips turn side-on over it, and its toes dip up to 6 mm as the body turns. MV-13 allows 8 mm for the throw (4 for the kick).
+
+### Step 7: the catcher behind the plate
+The catcher is seen in every roll's close-up, small, behind the plate and facing us. Their squat and the scoop down on a ball were stick poses drawn square to us. Converted to the rig they read as a body bent over sideways: a figure leaning toward the camera can't be told from one leaning to the side in eleven points. The throw back to the roller was two held poses (wind, toss).
+
+**Written on the rig** (`catcherPose` in `js/ui/kbmoves.js`), from baseball's receiving stance, which kickball's catcher copies, lower and two-handed:
+- **The crouch:** the feet a little wider than the shoulders and turned out, the hips down to about knee height (0.42 m) with the thighs near level, the trunk up and a little forward, both hands out ahead of the knees.
+- **The scoop**, down on a ball rolling in: the knees out, the trunk over, both hands on the dirt ahead of the feet.
+
+The legs are placed: the ankles go where the feet stand, the knees go out over the toes, and each foot is turned flat. As written, the toes dipped 4 cm into the dirt.
+
+**The throws:**
+- **Back to the roller** after a take or a miss: the throw move (`throwMove`, a short one) up off the ball, released when the old toss was.
+- **Down on a steal:** a longer throw up out of the crouch. It goes over the roller's head to second, or turned to our right for third.
+- Both are pinned where the catcher stands at the release. The ball is held in the throwing hand once the hands part, so it follows the arm down and back, up behind the head and out.
+
+The old figure keeps its sticks.
+
+**Its checks** (`tests/moves.mjs`, MV-15):
+- Both poses are in range with both feet flat.
+- The crouch's hips are 0.35–0.5 m up, with the hands out ahead of the knees at their height.
+- The scoop's hands are on the dirt ahead of the feet.
+
+**Judged on the broadcast:**
+- `roll/call` 1: a take, scooped and thrown back.
+- `roll/roll` 69: a steal of third, the catcher up and throwing across to our right.

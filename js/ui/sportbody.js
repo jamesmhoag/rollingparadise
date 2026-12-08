@@ -73,7 +73,7 @@ function convert(pose, body, B, plane, hand, sk = null) {
 // its own, a mix, or converted. In a mix out of a run, a foot the run has down stays where the run has it, and once
 // the move is most of the way in, steps (lifted) to where the move puts it: no slide into a pose
 function rigOf(pose, body, B, plane, hand) {
-  if (pose.rig) return pose.rig;
+  if (pose.rig) return sited(pose.rig, body); // (a pose written on the rig stands where its own lowest point puts it)
   if (!pose.pair) return sited(convert(pose, body, B, plane, hand), body);
   const [a, b, w] = pose.pair, A = sited(rigOf(a, body, B, plane, hand), body), Bp = sited(rigOf(b, body, B, plane, hand), body);
   const bare = (Q) => { const { downs, world, headSway, ...rest } = Q; return rest; }; // (a run's own marks, not joints)
