@@ -1,0 +1,14 @@
+// Work done in the TV's spare time (docs/ANIMATION.md, "Kickball", step 9; not idle.js, which paces the title
+// screen's loading): a task is a function given the milliseconds
+// it may take this frame, which does that much of its work and says whether it is finished. The TV's loop gives what is
+// left of its frame budget after the pictures to the tasks in turn (tv.js); a task finished is dropped. So a cost paid
+// once (the gaits' cycles laid out for a sport's body, gaits.js) is paid in slices before it is wanted, not in one
+// stall at the first runner. Nothing here is needed for correctness: whatever is not yet done is done when it is asked
+// for.
+const tasks = new Map();
+export function idleTask(key, work) { if (!tasks.has(key)) tasks.set(key, work); }
+export function runIdle(ms) {
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
+  for (const [key, work] of tasks) { const left = ms - (now() - t0); if (left <= 0) break; if (work(left)) tasks.delete(key); }
+}
+export const idlePending = () => tasks.size;

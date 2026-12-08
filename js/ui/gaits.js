@@ -81,7 +81,7 @@ function baked(at, T) {
   return f;
 }
 // (made a gait at a time, then its table a few rows at a time: gaitSet finishes it at once when it is wanted, warmGaits
-// a slice at a time in the TV's spare time before then, idle.js)
+// a slice at a time in the TV's spare time before then, spare.js)
 const BUILDING = new Map();
 function* building(body) {
   const gs = {}; for (const n of Object.keys(GAITS)) { const G = yield* gaitSteps(n, 'after', body); gs[n] = { pace: G.pace, at: baked(G.at, G.T), T: G.T, d: G.d }; yield; }

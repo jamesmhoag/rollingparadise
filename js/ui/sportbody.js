@@ -134,7 +134,7 @@ export function drawSport(scr, pose, look, o = {}) {
 // foot's spot depends on every step before it) and kept, a 120th of a second at a time.
 import { locomotion, pitchOf as footPitch, pivotOf, pitchTo, lowOf, flatten, unflatten, sited } from './bodyanim.js';
 import { gaitSet, warmGaits, M_UNIT } from './gaits.js';
-import { idleTask } from './idle.js';
+import { idleTask } from './spare.js';
 import { stepRate, FOOT } from './runcycle.js';
 const RUNS = new Map(), RUN_FPS = 120; // (a run worked out 60 times a second, and mixed between: the TV shows 24)
 export function gaitRun(vAt, o = {}) {
@@ -169,6 +169,6 @@ export function toOld(P, body, B = BUILDS.globall) {
   return out;
 }
 
-// a sport's runs made ready in the TV's spare time (idle.js): its body's gaits laid out a slice a frame from when its
+// a sport's runs made ready in the TV's spare time (spare.js): its body's gaits laid out a slice a frame from when its
 // channel is made, so the first runner on air does not stall for them (about 0.8 s at once)
 export const warmSport = (B) => { if (RIG.on) idleTask(`gaits:${kindOf(B)}`, (ms) => warmGaits(bodyFor(B), ms)); };

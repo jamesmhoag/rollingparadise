@@ -7,7 +7,7 @@ import { fk, check, bodyOf } from '../js/ui/body.js';
 import { pivotOf, lowOf, sited } from '../js/ui/bodyanim.js';
 import { track } from '../js/ui/moves.js';
 import { gaitSet, warmGaits } from '../js/ui/gaits.js';
-import { runIdle, idleTask, idlePending } from '../js/ui/idle.js';
+import { runIdle, idleTask, idlePending } from '../js/ui/spare.js';
 
 let failed = 0;
 const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };

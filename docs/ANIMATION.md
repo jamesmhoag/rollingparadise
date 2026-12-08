@@ -1132,7 +1132,7 @@ Judged on the broadcast: `close/catch` 1 of seed 103 (seed 101 has no dive).
 ### Step 9: the gaits made ahead
 A sport's four gaits are made once per body: their cycles built (the walk's alone solves 34 poses) and their tables laid out, 120 poses a stride. All at once at the first runner, that was about 0.8 s, a freeze on air.
 
-Now (`js/ui/idle.js`, `warmGaits` in `js/ui/gaits.js`):
+Now (`js/ui/spare.js`, `warmGaits` in `js/ui/gaits.js`):
 - **The work is split.** The cycle's making (`cycleSteps` in `bodyanim.js`) and the gaits' (`gaitSteps`) are generators that yield between the poses they solve. The tables are filled six rows at a time.
 - **It runs in the TV's spare time.** The TV loop gives what is left of its 7 ms frame budget, after the pictures, to the waiting tasks (`runIdle`). Kickball's channel queues its body's gaits when it is made (`warmSport`).
 - **Nothing depends on it.** Whatever isn't done yet is finished at once when it's asked for (`gaitSet`), as before.
@@ -1158,7 +1158,7 @@ On the rig now, each judged on the broadcast and held by `tests/moves.mjs`:
 | Every fielder's throw, a flip to a heave, either hand | a move (`throwMove`) | MV-13, MV-14 |
 | The catcher's crouch and scoop; the throw back, the throw on a steal | written poses and the throw | MV-15 |
 | The diving catch | written poses (`divePose`) | MV-16 |
-| The gaits made ahead, in the TV's spare time | `warmGaits`, `idle.js` | MV-17 |
+| The gaits made ahead, in the TV's spare time | `warmGaits`, `spare.js` | MV-17 |
 
 Still converted from the old sticks, and reading acceptably on the rig: the tag, fielding a grounder (`scoop`, `chestC`, `mitt`), the umpire's calls, the celebrations, the get-up after a dive, the fans and the people at the edges.
 
