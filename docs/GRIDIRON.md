@@ -130,7 +130,7 @@ animals), a way of playing, a squad, and a record from before the House started 
 Every snap is played out on the field, not drawn: twenty-two players, each with a job, each moving fluidly as his own
 numbers let him, and every meeting of them settled by a **matchup**. There is one kind of matchup, not one for the
 line, one for the backfield and one for the secondary: whoever meets, and however many of them, it is resolved the same
-way, and what makes it different is the context: which of the ten matchup types each man brings to it, how many are on
+way, and what makes it different is the context: which of his ten skills each man brings to it (his PAST in that skill: docs/MATCHUPS.md), how many are on
 each side, where on the field it is and what getting past means there. The yards, the sacks, the picks and the tackles
 are what the matchups make, and the picture shows the players where the play put them (`js/sport/gridsim.js`).
 
@@ -289,12 +289,13 @@ score and the time (`situ()` in js/sport/gridiron.js).
     getting up to it by speed, turning by agility; technique lifts the three by up to a third of what they lack. A
     shoot's ground is under a yard; a man is free once he is out of the holder's reach (GM-31: by the holder's body and arms,
     not a figure for everyone).
-14. **The matchup types** (GM-1): each player's ten are made from his numbers (ball carrying from agility, speed,
-    strength and hands; pass protection from blocking, strength and technique; pushing the pocket from rush and
-    strength; getting off blocks from rush, strength and technique; and so on) times how much his position trains that
-    type (a lineman is fully trained in blocking, a little in carrying; a corner fully in covering, somewhat in
-    blocking). An inside rusher (a tackle) rushes with pushing the pocket, an end with pass rushing. Say if a type
-    should come from other numbers, or if players should carry their ten as numbers of their own.
+14. **The skills** (MX-2, replacing the ten matchup types): each player has power, agility, speed and technique in
+    each of the ten skills (carrying, chasing, tackling, blocking, passing, catching, defending, running, reading,
+    kicking), made from his body (power from strength, agility and speed from his own) blended with his trade number
+    in that skill (hands for catching, blocking for blocking, rush or coverage for defending by position group, and so
+    on; technique leans most on the trade), times how much his position trains the skill, with his own spread. In a
+    matchup each man brings the skill he is using right then (the carrier carrying, a blocker blocking, the passer
+    reading before the throw and passing at it). Say if a skill should come from other numbers.
 15. **Who joins a matchup** (GM-5): blockers on a run double the man in front of the spare one and the second comes off
     to the second level after half a second; a free protector helps the nearest single block; a second and third
     tackler join a wrapped-up runner; a second rusher joins the one on the quarterback. Coverage does not double a

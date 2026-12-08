@@ -10,7 +10,7 @@
 // The way it plays (GT-2): run (0 … 1: how much it runs against passing), aggr (0 … 1: fourth downs and two-point tries),
 // blitz (0 … 1: how often its defence sends an extra man).
 // A player: { name (10 letters at most), num, animal, pos, and 0 … 1 each: spd, str, agi, hands, blk, rush, cov, tkl,
-// arm, acc, leg, aim, disc, stam, tec (technique: GM-1), ty: his ten matchup types (TYPES), and el: how elusive he is (GM-21) }. The squad is in this order: OFFENCE, then DEFENCE, then K and P.
+// arm, acc, leg, aim, disc, stam, tec (technique: GM-1), sk: his PAST in each of the ten skills (SKILLS, MX-2), and el: how elusive he is (GM-21) }. The squad is in this order: OFFENCE, then DEFENCE, then K and P.
 import { ANIMALS } from './packers.js';
 import { frac, r2 } from './hoopteams.js';
 
@@ -55,45 +55,55 @@ const NAMES = [
   'Captain Trucker Bullet Slip Wisp Steer Rampart Tile Ratchet Rafter Levee Cyclone Monolith Bulky Plunder Vise Stalker Flit Shadower Signal Warden Gale Blast Sail',
 ];
 const KEYS = Object.keys(SHAPE.QB);
-// The matchup types (GM-1): what a player is in each kind of meeting, made of his numbers and how much his position
-// trains it. The offence's: ball carrying, passing, route running, pass protection, run blocking; the defence's:
-// tackling, pass rushing, route covering, pushing the pocket, getting off blocks. Anyone can be in any of them (a
-// lineman can carry a fumble, a corner can block on a return, a kicker can tackle, badly); the side's own are better
-// at its own. The kicks are the same: a return is ball carrying, its blocks run blocking, the cover tackling and
-// getting off blocks.
-export const TYPES = ['carry', 'pass', 'route', 'protect', 'runblock', 'tackle', 'rush', 'cover', 'pocket', 'shed'];
+// MX-2 (docs/MATCHUPS.md) every player's PAST (power, agility, speed, technique) in each of ten skills: carrying,
+// chasing, tackling, blocking, passing, catching, defending (the pass rush, coverage, getting off blocks), running (a
+// path or a route), reading and kicking. Each is made from his body (strength, agility, speed, technique) and his
+// trade's numbers (hands, blocking, the rush, coverage, tackling, the arm and accuracy, the leg and the aim, his
+// discipline), worked up by how much his position trains the skill (1 its own trade, less the further from it) and his
+// own spread, so a man can be quick on his routes and slow to read, strong tackling and weak blocking.
+export const SKILLS = ['carrying', 'chasing', 'tackling', 'blocking', 'passing', 'catching', 'defending', 'running', 'reading', 'kicking'];
 const GROUP = (pos) => (pos === 'QB' ? 'qb' : ['RB', 'WR', 'TE'].includes(pos) ? pos.toLowerCase() : ['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 'ol' : ['DE', 'DT'].includes(pos) ? 'dl' : ['OLB', 'MLB'].includes(pos) ? 'lb' : ['CB', 'FS', 'SS'].includes(pos) ? 'db' : 'k');
-// (how much each group is trained in each type: 1 its own trade, less the further from it)
 const TRAIN = {
-  carry: { qb: 0.85, rb: 1, wr: 1, te: 0.95, ol: 0.55, dl: 0.6, lb: 0.75, db: 0.85, k: 0.45 },
-  pass: { qb: 1, rb: 0.35, wr: 0.35, te: 0.3, ol: 0.2, dl: 0.2, lb: 0.2, db: 0.25, k: 0.4 },
-  route: { qb: 0.5, rb: 0.9, wr: 1, te: 0.95, ol: 0.3, dl: 0.3, lb: 0.5, db: 0.7, k: 0.3 },
-  protect: { qb: 0.4, rb: 0.8, wr: 0.55, te: 0.9, ol: 1, dl: 0.6, lb: 0.6, db: 0.5, k: 0.3 },
-  runblock: { qb: 0.4, rb: 0.75, wr: 0.75, te: 0.95, ol: 1, dl: 0.65, lb: 0.7, db: 0.65, k: 0.3 },
-  tackle: { qb: 0.45, rb: 0.6, wr: 0.6, te: 0.65, ol: 0.6, dl: 1, lb: 1, db: 1, k: 0.4 },
-  rush: { qb: 0.3, rb: 0.5, wr: 0.4, te: 0.55, ol: 0.55, dl: 1, lb: 0.9, db: 0.7, k: 0.3 },
-  cover: { qb: 0.3, rb: 0.5, wr: 0.7, te: 0.5, ol: 0.25, dl: 0.4, lb: 0.85, db: 1, k: 0.3 },
-  pocket: { qb: 0.3, rb: 0.45, wr: 0.35, te: 0.55, ol: 0.6, dl: 1, lb: 0.8, db: 0.5, k: 0.3 },
-  shed: { qb: 0.4, rb: 0.6, wr: 0.6, te: 0.7, ol: 0.6, dl: 1, lb: 0.95, db: 0.85, k: 0.4 },
+  carrying: { qb: 0.85, rb: 1, wr: 1, te: 0.95, ol: 0.55, dl: 0.6, lb: 0.75, db: 0.85, k: 0.45 },
+  chasing: { qb: 0.5, rb: 0.75, wr: 0.75, te: 0.7, ol: 0.6, dl: 0.85, lb: 1, db: 1, k: 0.45 },
+  tackling: { qb: 0.45, rb: 0.6, wr: 0.6, te: 0.65, ol: 0.6, dl: 1, lb: 1, db: 1, k: 0.4 },
+  blocking: { qb: 0.4, rb: 0.8, wr: 0.7, te: 0.95, ol: 1, dl: 0.65, lb: 0.7, db: 0.6, k: 0.3 },
+  passing: { qb: 1, rb: 0.35, wr: 0.35, te: 0.3, ol: 0.2, dl: 0.2, lb: 0.2, db: 0.25, k: 0.4 },
+  catching: { qb: 0.4, rb: 0.85, wr: 1, te: 0.95, ol: 0.2, dl: 0.35, lb: 0.55, db: 0.75, k: 0.3 },
+  defending: { qb: 0.3, rb: 0.5, wr: 0.6, te: 0.55, ol: 0.55, dl: 1, lb: 1, db: 1, k: 0.3 },
+  running: { qb: 0.5, rb: 0.9, wr: 1, te: 0.95, ol: 0.3, dl: 0.4, lb: 0.6, db: 0.8, k: 0.3 },
+  reading: { qb: 1, rb: 0.65, wr: 0.7, te: 0.65, ol: 0.75, dl: 0.65, lb: 0.95, db: 0.9, k: 0.3 },
+  kicking: { qb: 0.3, rb: 0.2, wr: 0.2, te: 0.2, ol: 0.15, dl: 0.15, lb: 0.15, db: 0.2, k: 1 },
 };
+// (each skill's four from his numbers: P strength, A agility, S speed, T technique, and his trade's)
+const mix = (a, x, b, y) => a * x + b * y;
+// (a skill on his body and his trade's number in it: speed and agility mostly his body's, power his strength with some
+// of the trade, technique mostly the trade)
+const ON = (p, trade) => ({ pow: mix(0.7, p.str, 0.3, trade), agi: mix(0.85, p.agi, 0.15, trade), spd: mix(0.85, p.spd, 0.15, trade), tec: mix(0.4, p.tec, 0.6, trade) });
 const MAKE = {
-  carry: (p) => 0.3 * p.agi + 0.25 * p.spd + 0.2 * p.str + 0.25 * p.hands, pass: (p) => 0.45 * p.acc + 0.35 * p.arm + 0.2 * p.tec,
-  route: (p) => 0.3 * p.hands + 0.25 * p.agi + 0.2 * p.spd + 0.25 * p.tec, protect: (p) => 0.6 * p.blk + 0.2 * p.str + 0.2 * p.tec,
-  runblock: (p) => 0.6 * p.blk + 0.3 * p.str + 0.1 * p.agi, tackle: (p) => 0.7 * p.tkl + 0.15 * p.str + 0.15 * p.tec,
-  rush: (p) => 0.6 * p.rush + 0.25 * p.spd + 0.15 * p.agi, cover: (p) => 0.7 * p.cov + 0.15 * p.spd + 0.15 * p.agi,
-  pocket: (p) => 0.55 * p.rush + 0.45 * p.str, shed: (p) => 0.45 * p.rush + 0.25 * p.str + 0.3 * p.tec,
+  carrying: (p) => ON(p, mix(0.5, p.hands, 0.5, p.agi)),
+  chasing: (p) => ON(p, p.tkl),
+  tackling: (p) => ON(p, p.tkl),
+  blocking: (p) => ON(p, p.blk),
+  passing: (p) => ({ pow: p.arm, agi: mix(0.5, p.agi, 0.5, p.acc), spd: mix(0.5, p.arm, 0.5, p.acc), tec: p.acc }),
+  catching: (p) => ON(p, p.hands),
+  defending: (p, g) => ON(p, g === 'dl' ? p.rush : g === 'db' ? p.cov : Math.max(p.rush, p.cov)),
+  running: (p) => ON(p, mix(0.5, p.hands, 0.5, p.tec)),
+  reading: (p) => ({ pow: mix(0.5, p.tec, 0.5, p.disc), agi: mix(0.6, p.tec, 0.4, p.agi), spd: mix(0.7, p.tec, 0.3, p.spd), tec: p.tec }),
+  kicking: (p) => ({ pow: p.leg, agi: mix(0.5, p.agi, 0.5, p.aim), spd: p.leg, tec: p.aim }),
 };
 // GM-21 how he goes about it: elusive (1: goes round what is in his way to where he is going, if his numbers let him) or
 // aggressive (0: takes on whatever is in the way), by his position's way, his agility against his power, and himself
 const EL = { qb: 0.5, rb: 0.65, wr: 0.75, te: 0.3, ol: 0.1, dl: 0.4, lb: 0.35, db: 0.65, k: 0.6 };
 export const elusiveOf = (p, salt = 0) => r2(Math.min(1, Math.max(0, EL[GROUP(p.pos)] + 0.6 * (p.agi - p.str) + (frac(salt * 17 + p.num * 7) - 0.5) * 0.3)));
-// (a player's ten, made once: his numbers worked up by his position's training, scaled so his own trade sits near his best numbers)
-const typesOf = (p) => { const g = GROUP(p.pos), o = {}; for (const ty of TYPES) o[ty] = r2(Math.min(1, MAKE[ty](p) * TRAIN[ty][g] * 1.15)); return o; };
+// (a player's forty, made once: each skill's four from his numbers, worked up by his position's training, and his own
+// spread in each: the same seed every time)
+export const skillsOf = (p, salt = 0) => { const g = GROUP(p.pos), o = {}; SKILLS.forEach((sk, j) => { const f = MAKE[sk](p, g), tr = 0.45 + 0.55 * TRAIN[sk][g]; o[sk] = {}; ['pow', 'agi', 'spd', 'tec'].forEach((m, n) => { o[sk][m] = r2(Math.max(0.02, Math.min(1, (f[m] ?? 0.3) * tr + (frac(salt * 13 + j * 7 + n * 3 + p.num) - 0.5) * 0.12))); }); }); return o; };
 const team = (k, name, code, stadium, shirt, pattern, mascot, w, l, gf, ga, form, run, aggr, blitz) => {
   const squad = NAMES[k].split(' ').map((n, i) => {
     const pos = SQUAD[i], S = shapeOf(pos), p = { name: n.slice(0, 10), num: NUMS[i], animal: ANIMALS[(k * 5 + i * 7 + 3) % ANIMALS.length], pos };
     KEYS.forEach((key, n2) => { p[key] = r2(S[key] + (frac(k * 31 + i * 13 + n2 * 3) - 0.5) * 0.2); });
-    p.ty = typesOf(p); p.el = elusiveOf(p, k * 31 + i); return p;
+    p.sk = skillsOf(p, k * 31 + i); p.el = elusiveOf(p, k * 31 + i); return p;
   });
   const coach = (n) => ANIMALS[(k * 7 + n * 5 + 1) % ANIMALS.length];
   return { name, code, stadium, kit: { shirt, pattern }, mascot, w, l, gf, ga, form, squad, bench: benchOf(k), coach: coach(0), oc: coach(1), dc: coach(2), run, aggr, blitz };
@@ -106,7 +116,7 @@ export const BENCH_FOR = SQUAD.map((pos) => (pos === 'QB' ? 0 : pos === 'RB' ? 1
 const PRE = ['Bram', 'Cole', 'Dax', 'Fen', 'Gus', 'Hux', 'Ike', 'Jax', 'Kip', 'Lux', 'Moe', 'Nix'], SUF = ['ley', 'ton', 'ard', 'ick', 'er', 'son'];
 const STAND_IN = { QB: 'QB', RB: 'RB', WR: 'WR', OL: 'LG', DL: 'DT', DB: 'CB' };
 const benchOf = (k) => BENCH.map((g, j) => { const pos = STAND_IN[g], S = shapeOf(pos), p = { name: PRE[(k * 5 + j * 7) % 12] + SUF[(k + j) % 6], num: [7, 35, 84, 68, 98, 26][j], animal: ANIMALS[(k * 3 + j * 5 + 7) % ANIMALS.length], pos, bench: g };
-  KEYS.forEach((key, n2) => { p[key] = r2((S[key] + (frac(k * 37 + j * 11 + n2 * 5) - 0.5) * 0.2) * 0.9); }); p.ty = typesOf(p); p.el = elusiveOf(p, k * 37 + j + 200); return p; });
+  KEYS.forEach((key, n2) => { p[key] = r2((S[key] + (frac(k * 37 + j * 11 + n2 * 5) - 0.5) * 0.2) * 0.9); }); p.sk = skillsOf(p, k * 37 + j + 200); p.el = elusiveOf(p, k * 37 + j + 200); return p; });
 // (the season before the House: seventeen games a team)
 export const GRID = [
   team(0, 'Paradise Bears', 'PAR', 'Royal Paradise Field', 'dark', 'plain', 'bear', 11, 6, 402, 341, 1, 0.5, 0.55, 0.35),

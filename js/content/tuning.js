@@ -768,7 +768,7 @@ export const TUNING = {
     roughFlag: 0.012, // roughing the passer on a sack or a hurry
     maskFlag: 0.01, // GM-17 a big hit grabs the face mask
     tiredFlags: 1.2, // tired players draw more flags
-    injury: 0.006, // a hit hurts a man (more for the tired, less for those with stamina)
+    injury: 0.0045, // a hit hurts a man (more for the tired, less for those with stamina)
     injShort: 0.6, // … he is off a few snaps
     injGame: 0.3, // … the rest of the game (the rest: out for weeks)
     moodFlags: 1.5, // frustrated sides draw more flags

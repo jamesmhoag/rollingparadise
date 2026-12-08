@@ -175,21 +175,22 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const MAN = new Set(['box', 'man', 'blitz']);
   const presnap = (S, o, d, hail) => {
     const k = off, dk = 1 - k, sh = (a, ta, b, tb) => shoot1(rng, T, pl(a < D ? k : dk, a < D ? a : a), ta, pl(b < D ? k : dk, b), tb, num(a < D ? k : dk, a), num(b < D ? k : dk, b));
+    const sees = (r) => r.res !== 'win'; // (MX-5 a read: lost to it, he is fooled; escaped, he is not, only slower to it; countered, he is through it and ahead)
     let cl = callOf(o, S); const pre = [], ctx = { dir: cl.dir, drop: cl.drop, routes: cl.routes }, total = Math.max(0, setPc - pc);
     let s = total; const at = (kind, dur, o2) => { const x = { s: Math.round(s * 10) / 10, dur, kind, ...o2 }; pre.push(x); s = Math.max(0, s - dur); return x; };
     if (hail) return { o, d, cl, pre, ctx };
     let thinks = null, knowsRun = null;
     // the look, the front, the tells
-    const look = sh(FS, 'cover', QB, 'pass'); thinks = look.res === 'hold' || look.res === 'rev' ? d : look.res === 'win' ? rng.pick(DEFS.filter((x) => x !== d && x !== 'prevent')) : null;
+    const look = sh(FS, 'defending', QB, 'reading'); thinks = sees(look) ? d : look.res === 'win' ? rng.pick(DEFS.filter((x) => x !== d && x !== 'prevent')) : null;
     at('look', 1.2, { who: FS, res: look.res }); s = Math.max(0, s - 0.4 - rng.next() * 0.8);
-    if (d === 'blitz') { const c = sh(15, 'rush', 8, 'protect'); if (c.res === 'hold' || c.res === 'rev' || look.res === 'rev') { ctx.hot = true; const keep = [RB, TE].find((x) => !(PASSES[cl.name]?.reads || []).includes(x)); if (keep != null && !RUNS.has(o)) ctx.keep = keep; } at('slide', 1.2, { who: 8, res: c.res }); }
-    const tell = sh(7, RUNS.has(o) ? 'runblock' : 'protect', MLB, 'tackle'); if (tell.res === 'hold' || tell.res === 'rev') knowsRun = RUNS.has(o);
+    if (d === 'blitz') { const c = sh(15, 'defending', 8, 'reading'); if (sees(c) || look.res === 'rev') { ctx.hot = true; const keep = [RB, TE].find((x) => !(PASSES[cl.name]?.reads || []).includes(x)); if (keep != null && !RUNS.has(o)) ctx.keep = keep; } at('slide', 1.2, { who: 8, res: c.res }); }
+    const tell = sh(7, 'blocking', MLB, 'reading'); if (sees(tell)) knowsRun = RUNS.has(o);
     const counter = (oo) => rng.weighted(DEFS, (x) => (x === 'prevent' && !S.chase ? 0 : Math.max(0.02, 0.3 - READ[oo][x])));
     if (knowsRun != null && s > 2) { const d0 = d; d = tell.res === 'rev' ? counter(o) : rng.weighted(DEFS, (x) => (x === 'prevent' && !S.chase ? 0 : Math.max(0.02, 0.3 - (knowsRun ? (READ.in[x] + READ.out[x]) / 2 : (READ.quick[x] + READ.deep[x]) / 2)))); if (d !== d0) at('dcheck', 1.6, { who: MLB, res: tell.res, from: d0, to: d }); }
     // the shifts, one man at a time, while there is time; the checks; then a man sent in motion, going at the snap
     const where = { [RB]: null, [WR1]: null, [WR2]: null, [WR3]: null, [TE]: null }, home = { [RB]: MID, [WR1]: MID - 17, [WR2]: MID + 17, [WR3]: MID - 9, [TE]: MID + 4.6 };
     const move = (mv, motion) => {
-      const cov = COVER_OF[mv], r = sh(mv, 'route', cov, 'cover'), from = where[mv] ?? w + (home[mv] - MID), side = from < w ? -1 : 1;
+      const cov = COVER_OF[mv], r = sh(mv, 'running', cov, 'reading'), from = where[mv] ?? w + (home[mv] - MID), side = from < w ? -1 : 1;
       const to = mv === RB ? w + (from > w ? -14 : 14) : mv === TE ? w - (from - w) : motion ? w - side * 3 : w - side * (mv === WR3 ? 9 : 12);
       where[mv] = clamp(to, 2, WID - 2); ctx.align = { ...ctx.align, [mv]: where[mv] };
       const man = MAN.has(d), shows = r.res === 'hold' ? null : r.res === 'rev' ? !man : man; if (shows != null && !thinks) thinks = shows ? 'man' : 'zone'; // (shows: what the coverage showed with him, true: man)
@@ -204,19 +205,19 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       const same = rng.chance(0.75), o2 = rng.weighted(PLAYS, (p) => (same && RUNS.has(p) !== RUNS.has(o) ? 0 : Math.max(0.02, 0.3 + READ[p][thinks]) * (RUNS.has(p) ? 1.1 - S.pp : 0.1 + S.pp)));
       if (o2 === o) break;
       const was = o; o = o2; cl = callOf(o, S); Object.assign(ctx, { dir: cl.dir, drop: cl.drop, routes: cl.routes }); if (ctx.keep != null && RUNS.has(o)) delete ctx.keep;
-      const r = sh(QB, 'pass', MLB, 'cover'); at('check', 2, { who: QB, res: r.res, from: was, to: o, thinks }); s = Math.max(0, s - 0.3 - rng.next() * 0.6);
-      if ((r.res === 'hold' || r.res === 'rev') && s > 1.6) { const d0 = d; d = counter(o); if (d !== d0) { at('dcheck', 1.6, { who: MLB, res: r.res, from: d0, to: d }); const again = sh(FS, 'cover', QB, 'pass'); thinks = again.res === 'hold' || again.res === 'rev' ? d : null; } else break; } else break;
+      const r = sh(QB, 'passing', MLB, 'reading'); at('check', 2, { who: QB, res: r.res, from: was, to: o, thinks }); s = Math.max(0, s - 0.3 - rng.next() * 0.6);
+      if (sees(r) && s > 1.6) { const d0 = d; d = counter(o); if (d !== d0) { at('dcheck', 1.6, { who: MLB, res: r.res, from: d0, to: d }); const again = sh(FS, 'defending', QB, 'reading'); thinks = sees(again) ? d : null; } else break; } else break;
     }
     if (s > 2.4) { const mv = mover(0); if (mv >= 0) move(mv, true); }
     // the quick snap
-    if (tempo === 'nohuddle' || tempo === 'hurry') { const r = sh(QB, 'pass', MLB, 'cover'), n = r.res === 'win' ? 2 : r.res === 'nil' ? 1 : 0; if (n) { const back = [15, 16, 17, 18, 19, 20, 21].filter((x) => !(ctx.unset || []).includes(x - D)); for (let j = 0; j < n; j++) ctx.unset = [...(ctx.unset || []), back.splice(rng.int(back.length), 1)[0] - D]; at('quick', 0.6, { who: QB, res: r.res, n }); } }
+    if (tempo === 'nohuddle' || tempo === 'hurry') { const r = sh(QB, 'passing', MLB, 'reading'), n = r.res === 'win' ? 2 : r.res === 'nil' ? 1 : 0; if (n) { const back = [15, 16, 17, 18, 19, 20, 21].filter((x) => !(ctx.unset || []).includes(x - D)); for (let j = 0; j < n; j++) ctx.unset = [...(ctx.unset || []), back.splice(rng.int(back.length), 1)[0] - D]; at('quick', 0.6, { who: QB, res: r.res, n }); } }
     if (ctx.unset) ctx.unset = [...new Set(ctx.unset)];
     return { o, d, cl, pre, ctx };
   };
   // ---- the play (GR-6) ----
   const D = 11, OFF_ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], DEF_ALL = OFF_ALL.map((i) => i + D); // (the defence's first place in a squad)
   const RET_UNIT = [RB, WR1, WR2, TE, 15, 16, 17, 20, 21, 18], COVER_UNIT = [18, 19, 20, 21, 15, 16, 17, TE, WR1, WR2];
-  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram']), CALLED = new Set(['ram', 'pileup', 'bump', 'collide', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble']);
+  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram']), CALLED = new Set(['ram', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble']);
   const at = (d, ww) => [Math.round(d * 10) / 10, Math.round(clamp(ww, -1, WID + 1) * 10) / 10];
   // a snap played out (Stage 23): the call's play, the twenty-two at their numbers, each man's edge, legs and mood
   // folded into his (ctx.num); every man tires by his part in it, every hit can hurt either man (GR-20)

@@ -9,7 +9,7 @@ import { screen, TV_W, TV_H, TONES } from '../js/ui/pix.js';
 import { gridStats } from '../js/sport/stats.js';
 import { momentsOf } from '../js/sport/highlights.js';
 import { gridironChannel, gridironStudio, formation } from '../js/ui/channels/gridiron.js';
-import { GRID, OFFENCE, DEFENCE, SQUAD, TYPES } from '../js/content/gridteams.js';
+import { GRID, OFFENCE, DEFENCE, SQUAD, SKILLS } from '../js/content/gridteams.js';
 import { KINDS as BEASTS } from '../js/content/beasts.js';
 import { KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
@@ -111,9 +111,27 @@ ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some(
   for (let n = 0; n < N2; n++) { const r = playSnap({ rng: new RNG(n * 31 + 7), T, play: 'hail', def: 'prevent', yl: 52, w0: GI.MID, form: 'gun', down: 1, togo: 10, hail: true, off: Array.from({ length: 11 }, (_, i) => GI.playerOf(n % 12, i)), dfn: Array.from({ length: 11 }, (_, i) => GI.playerOf((n + 5) % 12, 11 + i)), num: () => 1, lite: true }); if (r.td === 0) td++; }
   ok(td / N2 > 0.02 && td / N2 < 0.2, `GK-9 a heave from midfield is a long shot (${(td / N2 * 100).toFixed(0)}% scored)`); }
 // Stage 23: the matchups
-{ const sq = GRID.flatMap((tm) => tm.squad), avg = (pos, ty) => { const x = sq.filter((p) => pos.includes(p.pos)); return x.reduce((a, p) => a + p.ty[ty], 0) / x.length; };
-  ok(sq.every((p) => TYPES.every((ty) => p.ty[ty] >= 0 && p.ty[ty] <= 1)), 'GM-1 every player has a number in each of the ten matchup types');
-  ok(avg(['LT', 'LG', 'C', 'RG', 'RT'], 'runblock') > avg(['DE', 'DT'], 'runblock') && avg(['DE', 'DT'], 'shed') > avg(['LT', 'LG', 'C', 'RG', 'RT'], 'shed') && avg(['RB', 'WR'], 'carry') > avg(['CB', 'FS', 'SS'], 'carry') && avg(['CB', 'FS', 'SS'], 'tackle') > avg(['RB', 'WR'], 'tackle') && avg(['K', 'P'], 'tackle') < avg(['WR'], 'tackle'), 'GM-1 the offence is better at the offence\'s types, the defence at the defence\'s, the kickers poor at both'); }
+{ const sq = GRID.flatMap((tm) => tm.squad), M4 = ['pow', 'agi', 'spd', 'tec'], all = (p, sk) => M4.reduce((a, m) => a + p.sk[sk][m], 0) / 4, avg = (pos, sk) => { const x = sq.filter((p) => pos.includes(p.pos)); return x.reduce((a, p) => a + all(p, sk), 0) / x.length; };
+  ok(sq.every((p) => SKILLS.every((sk) => M4.every((m) => p.sk[sk][m] >= 0 && p.sk[sk][m] <= 1))), 'MX-2 every player has PAST in each of the ten skills');
+  ok(sq.every((p) => new Set(SKILLS.map((sk) => all(p, sk).toFixed(2))).size >= 6) && new Set(sq.map((p) => JSON.stringify(p.sk.running))).size === sq.length, 'MX-2 a man differs from skill to skill, and no two men are alike');
+  ok(avg(['LT', 'LG', 'C', 'RG', 'RT'], 'blocking') > avg(['DE', 'DT'], 'blocking') && avg(['DE', 'DT'], 'defending') > avg(['LT', 'LG', 'C', 'RG', 'RT'], 'defending') && avg(['RB', 'WR'], 'carrying') > avg(['CB', 'FS', 'SS'], 'carrying') && avg(['CB', 'FS', 'SS'], 'tackling') > avg(['RB', 'WR'], 'tackling') && avg(['K', 'P'], 'tackling') < avg(['WR'], 'tackling') && avg(['K', 'P'], 'kicking') > avg(['QB', 'WR', 'DE'], 'kicking') && avg(['QB'], 'passing') > avg(['WR', 'TE'], 'passing') && avg(['QB'], 'reading') > avg(['LT', 'RT'], 'reading'), 'MX-2 each position trained in its own skills: the offence better at the offence\'s, the defence at the defence\'s, the kickers at kicking'); }
+// MX-4 … MX-10 the roll itself (js/sport/matchup.js), the same for every sport
+{ const MX = await import('../js/sport/matchup.js'), { RNG } = await import('../js/util.js'), ph = MX.basicPhase();
+  const rels = ph.plays.flatMap((p) => ph.counters.map((c) => MX.basicRel(p, c))), cnt = (r) => rels.filter((x) => x === r).length;
+  ok(ph.plays.length <= 4 && cnt(MX.LOSE) === 4 && cnt(MX.ESCAPE) === 8 && cnt(MX.COUNTER) === 4 && ph.plays.every((p) => MX.basicRel(p, { m: p.m }) === MX.LOSE && MX.basicRel(p, { m: MX.OPPOSITE[p.m] }) === MX.COUNTER), 'MX-6 MX-7 the basic pattern: the matching counter loses, the opposite counters, the other two escape (a quarter, a half, a quarter)');
+  const even = { pow: 0.5, agi: 0.5, spd: 0.5, tec: 0.5 }, man = (v, n = 1) => ({ val: v, lead: v, n }), rng = new RNG(5), N = 4000, tally = (f) => { const o = { lose: 0, escape: 0, counter: 0 }; for (let i = 0; i < N; i++) o[f().rel]++; return o; };
+  const e0 = tally(() => MX.roll(rng, ph, man(even), man(even), { shift: 1 }));
+  ok(Math.abs(e0.lose / N - 0.25) < 0.04 && Math.abs(e0.escape / N - 0.5) < 0.04 && Math.abs(e0.counter / N - 0.25) < 0.04, `MX-7 even men: a quarter won, a half escaped, a quarter countered (${e0.lose}/${e0.escape}/${e0.counter})`);
+  ok(tally(() => MX.roll(rng, ph, man(even), null)).lose === N, 'MX-4 an engaged that cannot answer (a route, a spot): the play goes through');
+  const strong = { pow: 0.9, agi: 0.9, spd: 0.9, tec: 0.9 }, weak = { pow: 0.2, agi: 0.2, spd: 0.2, tec: 0.2 }, s1 = tally(() => MX.roll(rng, ph, man(strong), man(weak), { shift: 1 }));
+  ok(s1.counter < e0.counter * 0.5, `MX-9 the stronger in opposite traits moves the outcome his way (${s1.lose}/${s1.escape}/${s1.counter})`);
+  let same = 0; for (let i = 0; i < N; i++) { const r = MX.roll(rng, ph, man(strong), man(weak), { shift: 1 }); if (r.play.m === r.counter.m && (r.shifted || r.rel !== MX.LOSE) || (r.play.m !== r.counter.m && MX.OPPOSITE[r.play.m] !== r.counter.m && r.shifted)) same++; }
+  ok(same === 0, 'MX-9 the same or unrelated traits: the written outcome stands');
+  const powMan = { pow: 0.95, agi: 0.1, spd: 0.1, tec: 0.6 }; let best = 0; for (let i = 0; i < N; i++) if (MX.roll(rng, ph, man(powMan), man(even)).play.m === 'pow') best++;
+  ok(best / N > 0.6, `MX-9 each side picks toward what it is good at, technique sharpening it (${(best / N * 100).toFixed(0)}% power)`);
+  ok(tally(() => MX.roll(rng, ph, man(even, 2), man(even, 1), { shift: 1 })).counter === 0, 'MX-10 one man against two cannot counter-punch them');
+  ok(MX.sideValue([0.6, 0.5], 0.5) > MX.sideValue([0.6], 0.5) && MX.sideValue([0.6, 0.5], 0.5) === 0.85, 'MX-10 each extra man raises his side\'s number');
+  const one = { ...ph, counterable: (p) => p.m === 'spd' }; ok(Array.from({ length: N }, () => MX.roll(rng, one, man(weak), man(strong), { shift: 1 })).every((r) => r.rel !== MX.COUNTER || r.play.m === 'spd'), 'MX-6 a phase whose plays cannot be counter-punched (its lever): the shift only gets him away'); }
 ok(moves.some((m) => m.kind === 'tackle' && m.n > 1) && moves.some((m) => m.kn === 'passrush' && m.n > 2), 'GM-5 matchups of more than two: gang tackles and double teams');
 ok(['pancake', 'shed', 'beat', 'stoned', 'open', 'jumped'].every((k) => moves.some((m) => m.kind === k)), 'GM-6 GM-8 GM-14 blocks driven, shed, beaten and stoned; routes open and jumped');
 ok(['fake', 'route', 'block', 'pump'].every((oi) => moves.some((m) => m.kind === 'check' && m.oi === oi)) && moves.some((m) => m.kind === 'check' && m.res === 'win') && moves.some((m) => m.kind === 'check' && (m.res === 'hold' || m.res === 'rev')), 'GM-20 reads at a distance: fakes, stems, blitz pickups and pump fakes, bitten on and read');

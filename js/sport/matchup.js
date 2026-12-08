@@ -1,0 +1,50 @@
+// The matchup (docs/MATCHUPS.md): one mechanism for every meeting in every sport. An engager (the aggressor, who starts
+// it) against the engaged (the man or men he targets, or a thing that cannot answer: a route, a catch point). In each
+// phase the engager has up to four plays and the engaged his counters; both pick at once, each toward what he is good
+// at; each counter stands to each play as LOSE (the engager's result), ESCAPE (nobody wins: the engaged does not lose)
+// or COUNTER (the engaged's own result, and the control of the next roll). PAST (power, agility, speed, technique) is
+// every player's in every skill; a play and a counter each rest on one of the four, and where the two rest on opposite
+// traits the two men's numbers in them are set against each other and the stronger may move the outcome a step his
+// way. Two or more on a side raise that side's numbers; one man against several cannot counter-punch them.
+//
+// A sport gives the data (the phases' plays, counters and relations, and what each outcome does); this file only
+// resolves the roll, the same for all of them.
+
+export const TRAITS = ['pow', 'agi', 'spd', 'tec'];
+export const OPPOSITE = { pow: 'agi', agi: 'pow', spd: 'tec', tec: 'spd' }; // (MX-1: power against agility, speed against technique)
+export const LOSE = 'lose', ESCAPE = 'escape', COUNTER = 'counter';
+
+// MX-7 the basic pattern: the counter on the same trait as the play loses to it, the opposite counters it, the other two
+// escape it (four and four, even numbers: a quarter won, a half escaped, a quarter countered)
+export const basicRel = (play, counter) => (play.m === counter.m ? LOSE : OPPOSITE[play.m] === counter.m ? COUNTER : ESCAPE);
+// a phase of four plays and four counters, one on each trait, by the basic pattern (names: { trait: name } for the calls)
+export const basicPhase = (names = {}, cnames = {}) => ({ plays: TRAITS.map((m) => ({ m, name: names[m] ?? m })), counters: TRAITS.map((m) => ({ m, name: cnames[m] ?? m })), rel: basicRel });
+
+// a side's number in a trait: its best man's whole and each other's part (share), as the sport counts a crowd
+export const sideValue = (vals, share) => { const v = [...vals].sort((a, b) => b - a); return v.length ? v[0] + v.slice(1).reduce((s, x) => s + x * share, 0) : 0; };
+
+// MX-7, MX-9, MX-10 a roll. eng/engd: { val (trait → the side's number in the skill it brings), lead (trait → the lead
+// man's own number, by which he picks; his technique sharpening it), n (how many) }; engd may be null (a thing that
+// cannot answer: the play goes through as the engager's). o: { sharp (how hard a man leans to his best: a power), lean
+// ({ trait: weight } on the engager's pick: a style, a situation), shift (how much a difference in opposite traits moves
+// the outcome) }.
+// → { play, counter, rel, shifted, gap (the engager's number in his play's trait less the engaged's in his counter's) }
+export function roll(rng, phase, eng, engd, o = {}) {
+  const sharp = o.sharp ?? 3, pickBy = (side, opts, lean) => { const tec = side.lead.tec ?? 0.5, k = sharp * (0.5 + tec); return rng.weighted(opts, (x) => Math.max(1e-6, side.lead[x.m] ?? 0) ** k * (lean?.[x.m] ?? 1) + 1e-6); };
+  const play = pickBy(eng, phase.plays, o.lean);
+  if (!engd) return { play, counter: null, rel: LOSE, shifted: false, gap: eng.val[play.m] ?? 0 };
+  let counters = phase.counters;
+  const counter = pickBy(engd, counters, null);
+  let rel = (phase.rel || basicRel)(play, counter);
+  const a = eng.val[play.m] ?? 0, b = engd.val[counter.m] ?? 0, gap = a - b;
+  let shifted = false;
+  if (OPPOSITE[play.m] === counter.m && rng.chance(Math.min(0.9, Math.abs(gap) * (o.shift ?? 1)))) { // (MX-9 opposite traits: the stronger moves it a step his way)
+    const up = gap > 0, next = up ? (rel === COUNTER ? ESCAPE : rel === ESCAPE ? LOSE : LOSE) : rel === LOSE ? ESCAPE : rel === ESCAPE ? COUNTER : COUNTER;
+    shifted = next !== rel; rel = next;
+  }
+  if (rel === COUNTER && phase.counterable && !phase.counterable(play)) rel = ESCAPE; // (a play the engaged cannot counter-punch at all: the shift only gets him away)
+  // MX-10 one against several: no counter-punch for him (escape at best); several engaged by one: their numbers are
+  // the raised side's, so what he wins off them is worth less (the sport's outcome reads the margin), but he can win
+  if (rel === COUNTER && (engd.n ?? 1) === 1 && (eng.n ?? 1) > 1) rel = ESCAPE;
+  return { play, counter, rel, shifted, gap };
+}

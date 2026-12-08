@@ -31,11 +31,34 @@ balance report prints it, to tune against; **Lab** means look at it on the TV.
 | MX-11 | **Every outcome is an action**: what happens (ground moved, a man held, a man down and for how long, the ball out, a read made or missed), when (its timing from the men's PAST in the skill: how long the motion takes, how soon the next roll), where it leaves them, and how it is animated: the picture plays the outcome, not a jump between states. | Auto · Lab |
 | MX-12 | **Tuned by the levers, not by odds**: the number of plays and counters, their relations, their traits, the phases and what each outcome does are what shape the real-world numbers (completions, yards a carry, sacks). No outcome is a percentage chance standing on its own. | Report |
 
-## Open questions
+## MX-C The rules the build settled
 
-1. MX-9: when the play's and the counter's traits are the **same**, should the two numbers also be set against each
-   other, or leave the written outcome alone?
-2. MX-7 swaps today's rule: now a read-right engaged *holds* (the engager loses). Under MX-7 a matching counter
-   *loses*. Confirm this is meant for every matchup, including reads.
-3. MX-2: should the ten skills replace the current ten matchup types outright, or sit beside them while the engine
-   moves over?
+These came up building Grid Iron on the engine, and are part of it for every sport.
+
+| ID | Rule | Check |
+| --- | --- | --- |
+| MX-13 | **The same or unrelated traits: the written outcome stands.** Only a play and a counter on opposite traits set the two numbers against each other (MX-9). With the basic pattern the opposite pairing is the counter, so the shift is the engager, stronger in his trait, getting out of being counter-punched (to an escape), and a weaker engager stays countered. | Auto |
+| MX-14 | **An escape is nobody winning, everywhere.** It is never the engaged's win in disguise: a read escaped is a man **not fooled, but slower to it** (a beat later, or nothing seen before the snap is called); a hand on the passer escaped is **still on him**; a ball escaped is a **catchable ball, played as it comes**. Only the counter is the engaged's own result. | Report |
+| MX-15 | **A read**: lost, he is fooled (he sees it the other way, or bites); escaped, MX-14; countered, he is through it and a step ahead (he jumps the route, the throw, the snap count). | Report |
+| MX-16 | **The engager going somewhere through the engaged keeps his feet on an escape**: a runner wrapped and still driving, a rusher on his blocker with the passer behind him. A little of his ground, not nothing, so a stalemate still closes on the target as it does on a field. | Report |
+| MX-17 | **The counter lever, per phase** (`cOn`): which plays the engaged can counter-punch at all. A play he cannot counter, the opposite counter only escapes it. Grid Iron: a run block countered only off a reach (speed); a pass rush only off a bull rush (power: anchored and turned); a tackle only by a runner's speed or agility (a hit or a wrap-up cannot be countered, only escaped); a route only at the release (power) or the break (agility); a read only on its speed or technique. | Auto · Report |
+| MX-18 | **A throw's engaged is the cover who can get to where it is going** in its air time; nobody there, the throw is the passer's (MX-4). Won, his man is thrown open; escaped, a catchable ball; countered, the cover read it and it comes off his man toward the cover. Off the mark is otherwise only the rush's doing. | Auto · Report |
+| MX-19 | **A crowd is one matchup** (MX-10): several men up for one ball, on one runner, on one passer, roll together with their side's number raised, never one roll each (which would make a crowd near certain). | Report |
+| MX-20 | **A beaten man has no block in him** until he has turned (his recovery from his PAST): the man who beat him runs by, not into a fresh matchup with him. | Report |
+
+## Answered (were open)
+
+1. MX-9 with the **same** traits: the written outcome stands (MX-13).
+2. A matching counter **loses** for every matchup, reads included; a read-right engaged now **escapes** or **counters**
+   rather than holding as a win (MX-14, MX-15).
+3. The ten skills **replace** the ten matchup types outright (`p.sk`, `SKILLS` in js/content/gridteams.js; the old
+   type names survive only as aliases for the pre-snap reads).
+
+## Still open
+
+1. MX-10's one-against-many: the lone man cannot counter-punch (taken as: a counter becomes an escape). Should he also
+   lose access to some counters entirely (fewer options), or is "no counter-punch" enough?
+2. MX-16: is "keeps his feet" right for any other kind (a run block's drive, a route's stem), or only where the target
+   lies through the engaged?
+3. The passing game is too rich (completions ~71%, 11 yards an attempt, a fifth of completions 20+): the lever to pull
+   is yours to pick, see the report.
