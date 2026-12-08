@@ -1024,3 +1024,5 @@ The scene already draws the ball between the hands, so the ball follows the rig'
 
 **Its checks** (`tests/moves.mjs`, MV-11): for a catch overhead, at the chest and at the belly, the hands are together where it is taken as the ball arrives, it is pulled in to the chest after (within 0.4 m), and the run's feet are untouched. The first version failed them: the hands came up 0.67 m apart overhead and 0.45 m at the chest, the arms reaching up parallel rather than in to the ball.
 
+**The roller taking the ball back** (`close/getball`, about 15 a match) had the same fault: caught at the chest, then dropped to a hold at the thigh. It now uses the same catch, laid over a body stood still (the gaits' own stand) at the throw's height, and the ball is kept at the chest.
+

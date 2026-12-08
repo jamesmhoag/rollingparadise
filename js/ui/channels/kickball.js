@@ -15,7 +15,7 @@ import * as BALL from '../../sport/ball.js';
 import { TEAMS, ORDER } from '../../content/teams.js';
 import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
-import { RIG, drawSport } from '../sportbody.js';
+import { RIG, drawSport, gaitRun } from '../sportbody.js';
 import { rollMove, kickMove, KICK_START, catchUpper } from '../kbmoves.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
 import { DIVE } from '../animstate.js';
@@ -23,7 +23,7 @@ import { reach, byHeight } from '../fit.js';
 import { tire } from '../variety.js';
 import { fanShot } from './highlights.js';
 import { shotNote } from '../intents.js';
-import { runPoseM, cycleM } from '../runcycle.js';
+import { runPoseM, cycleM, PX_M } from '../runcycle.js';
 import { F as GF, sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, runAlong, fromRest, runTo, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, setLight, lightOf, HOUSE } from '../fieldcam.js';
@@ -218,6 +218,8 @@ const RELEASE = [P.bowl, P.flick, P.skip], FINISH = [P.bowlEnd, P.spinEnd, P.bow
 // for first (to our left from out here), and the kicker placed so the kicking ankle is on the ball at contact)
 const kickKind = (kk) => (kk === 'bunt' ? 'push' : kk === 'grounder' || kk === 'dribbler' ? 'low' : kk === 'liner' || kk === 'slice' ? 'line' : 'air');
 const KICK_PITCH = 0.12, RUN_YAW = -90;
+// (a body stood still on the rig, the base for an action done standing: the gaits' own stand)
+const STILL = () => gaitRun(() => 0, { pxm: PX_M, pxu: 3.1 });
 // (a kick's own seed, from the play (its kicker and the roll), so the roll camera and the call after it agree on its pace)
 const kickSeed = (b) => (b.who ?? 0) * 7 + (b.e?.line ?? 0) * 3 + (b.e?.del ?? 0) * 11 + (b.e?.speed ?? 0) * 5 + (b.e?.time ?? 0) * 13;
 const KANCHORS = new Map();
@@ -741,7 +743,8 @@ function getBall(scr, b, k, sec, sd) {
   // short one from the infield flat to the chest; the roller's hands go to where it comes in)
   const far = clamp(Math.hypot(fr[0], fr[1] - 30) / 90, 0, 1), h = clamp(0.62 - 0.4 * far + (hash(Math.round(fr[0] * 7 + fr[1] * 13)) - 0.5) * 0.2, 0.1, 0.9);
   const take = reach(byHeight(P.basket, P.chestC, P.mitt, h), 'both', [3.5, -(10 + 12 * h)]);
-  const keys = [[0, 'ready2'], [at - 0.4, 'ready2'], [at - 0.15, take], [at + 0.15, take], [at + 0.45, 'hold'], [at + 0.9, 'stand']], me = kit(sd, ft, e.rl);
+  // (on the rig: stood, the catch's arms over it at the throw's height, and held in at the chest after, kbmoves.js)
+  const keys = RIG.on ? [[0, catchUpper(STILL(), at, h)]] : [[0, 'ready2'], [at - 0.4, 'ready2'], [at - 0.15, take], [at + 0.15, take], [at + 0.45, 'hold'], [at + 0.9, 'stand']], me = kit(sd, ft, e.rl);
   const j = drawAt(scr, keys, s, 80, side, me, sec, { as: 'stand', draw: false });
   const hx = Math.round((j[4][0] + j[6][0]) / 2), hy = Math.min(j[4][1], j[6][1]) - 2, ballAt = (u) => [lerp(80 + side * 96, hx, u), lerp(34 - 14 * far, hy, u) - Math.sin(Math.PI * u) * (8 + 22 * far)];
   drawAt(scr, keys, s, 80, side, me, sec, { as: 'stand', eyes: f < 1 ? ballAt(clamp((s - 0.08) / at, 0, 1)) : null }); // (VA-6 watching it in)
