@@ -938,6 +938,9 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     s.list.forEach((a, n) => { if (a.lie && n < A.length) A[n].head = a.lie; }); // (down: lying the way the tackle put him)
     // GM-33 the passer in the pocket faces down the field whichever way his feet are going (the drop, a slide, a step up)
     s.list.forEach((a, n) => { if (a.key === 'pocket' && n < A.length) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; });
+    // (GM-12c a back or an end kept in to block on a pass, stood by the passer: facing up the field for a rusher, never
+    // turned round to the ball in the passer's hands)
+    if (pass && tt > 0.3) s.list.forEach((a, n) => { if (n < A.length && a.team === e.off && a.i !== 0 && (a.key === 'set' || a.key === 'push') && !A[n].v) { const qb = s.list.find((x) => x.team === e.off && x.i === 0); if (qb && Math.hypot(qb.at[0] - a.at[0], qb.at[1] - a.at[1]) < 5) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; } });
     // (the backs and the ends in their stance face down the field, and at the snap look up it, not back at the ball,
     // till they are on their way: their heading is then where they run)
     if (e.act === 'snap' && s.team === e.off) s.list.forEach((a, n) => { if (n >= 1 && n <= 5 && n < A.length && a.team === e.off && A[n].key !== 'run' && A[n].key !== 'catch' && (tt <= 0 || (tt < 1 && (n > 1 || e.kind === 'pass')))) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; });

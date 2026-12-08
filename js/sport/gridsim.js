@@ -756,7 +756,7 @@ export function playSnap(ctx) {
             const loose2 = D.filter((x) => !x.eng && (x.job === 'rush' || x.job === 'free') && t >= x.downTo && dist(x, QB) < 9 && !O.some((y) => y !== a && y.target === x)).sort((x, y) => dist(x, QB) - dist(y, QB))[0]; // (inside out: the most dangerous first, the one nearest the passer)
             if (loose2) { if (a.check && !a.checked) { a.checked = true; check(a, loose2, 'block', 'rush'); if (loose2.onIt) { a.beatTo = t + rec(a); return; } } a.target = loose2; return; } // (the back on the blitz: squares him up, or the blitzer read him and is by)
             if (a.check && t > react(a) * 3 && !D.some((x) => !x.eng && (x.job === 'rush' || x.job === 'free') && dist(x, QB) < lookOf(a) * 0.4)) { a.job = 'route'; a.check = false; return; } // (GM-31 nobody coming that he can see: out to his route)
-            const h = D.find((x) => x.eng && x.eng.kind === 'passrush' && x.eng.rs.length === 1 && dist(a, x) < 3); if (h && t < 2.5) { join(h.eng, a, true); return; } if (keptIn(a)) { const sd2 = Math.sign(a.home[1] - QB.w) || 1; go(a, QB.d + 1.2, QB.w + sd2 * 1.6, 0.7); } else go(a, a.home[0] - 1.5, a.home[1]); a.state = 's'; return; } // (a back kept in sets beside the passer, a step up from him, eyes inside out)
+            const h = D.find((x) => x.eng && x.eng.kind === 'passrush' && x.eng.rs.length === 1 && dist(a, x) < 3); if (h && t < 2.5) { join(h.eng, a, true); return; } if (keptIn(a)) { const sd2 = Math.sign(a.home[1] - QB.w) || 1; go(a, QB.d + 0.4, QB.w + sd2 * 1.9, 0.7); } /* (GM-12c set beside the passer, at his depth, a big step to his side: never stood in front of him) */ else go(a, a.home[0] - 1.5, a.home[1]); a.state = 's'; return; } // (a back kept in sets beside the passer, a step up from him, eyes inside out)
           a.job = 'climb'; return;
         }
         if (a.job === 'pro' && keptIn(a) && dist(a, tg) >= 1.3) { const l = dist(tg, QB) || 1, k2 = Math.min(1, 2.2 / l); go(a, QB.d + (tg.d - QB.d) * k2, QB.w + (tg.w - QB.w) * k2); return; } // (the back on a blitzer: into the line between him and the passer, meeting him a couple of yards off the passer, not chasing him)
@@ -866,7 +866,7 @@ export function playSnap(ctx) {
       // is; escaped, he is not sure (a beat more, once, then on); countered, he is fooled: sees it the other way
       const cv = r && D.find((x) => ((x.mark === r && x.job === 'man') || x.zoneOn === r) && !x.eng), truth = !!(r && r.route && openOf(r));
       let sees = truth; if (cv) { const s3 = step({ kind: 'read', as: [a], rs: [cv] }); moves.push({ tt: t, kind: 'readr', by: cv.i, of: r.i, res: s3.res });
-        if (s3.res === 'rev') sees = !truth && !!r.route; else if (s3.res !== 'win' && !(a.unsure ??= {})[n]) { a.unsure[n] = true; a.at[n] = t + rec(a) * 0.6; return; } }
+        if (s3.res === 'rev') sees = !truth && !!r.route && cv.job === 'zone' && n === 1; /* (GM-13d fooled: mostly he passes up the man (sees him covered); only a zone baiting his last read, sitting off it and breaking on it, gets a throw into it) */ else if (s3.res !== 'win' && !(a.unsure ??= {})[n]) { a.unsure[n] = true; a.at[n] = t + rec(a) * 0.6; return; } }
       if (r && r.route && sees) { ready(a, r, a.hurried ? 1 : 0); moves.push({ tt: t, kind: 'read', of: r.i, n }); return; }
       // covered: a pump fake at his man (GM-20), once; bitten, he comes off him a step and the read is looked at again
       const c = r && D.find((x) => (x.mark === r || x.zoneOn === r) && dist(x, r) < 4);
