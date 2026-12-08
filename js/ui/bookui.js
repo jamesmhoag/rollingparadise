@@ -112,12 +112,7 @@ function trackRow(run, tk, l, ev, now) {
 // a prop's line), the score; WON or LOST once it is over. nowOf(key): gameNow() for that game. → the element
 export function betTracker(run, keys, nowOf) {
   const rows = [];
-  for (const tk of R.ticketsHeld(run)) for (const l of tk.legs) { if (!keys.includes(l.key)) continue; const ev = R.eventOf(run, l.key); if (!ev) continue;
-    const now = nowOf(l.key), st = R.legNow(run, l, now), sp = D.SPORTS.find((x) => x.id === ev.sport), names = ev.field.map((x) => (ev.sport === 'gridiron' ? GRID[x.team ?? 0]?.code : null) ?? x.name);
-    const how = st.state === 'starting' ? tx('book.tr.starting') : st.state === 'live' ? tx('book.tr.live') : st.count != null ? tx('book.tr.count', { n: st.count, line: st.line })
-      : st.by != null ? tx(st.state === 'level' ? 'book.tr.level' : 'book.tr.by', { by: Number.isInteger(st.by) ? st.by : st.by.toFixed(1) }) : '';
-    const sc = now?.score && ev.field.length === 2 ? `${names[0]} ${now.score[0]} – ${now.score[1]} ${names[1]}` : '';
-    rows.push(h('div', { class: `tr-row st-${st.state}` }, h('span', { class: 'tr-state', text: tx(`book.leg.${st.state}`) }), h('div', { class: 'tr-what' }, h('b', { text: R.betName(ev, l) }), h('small', { class: 'dim', text: [sp?.name, sc, how].filter(Boolean).join(' · ') })), h('span', { class: 'tr-price num', text: tk.parlay ? tx('book.tr.leg') : cents(l.stake) }))); }
+  for (const tk of R.ticketsHeld(run)) for (const l of tk.legs) { if (!keys.includes(l.key)) continue; const ev = R.eventOf(run, l.key); if (ev) rows.push(trackRow(run, tk, l, ev, nowOf(l.key))); }
   if (!rows.length) return null;
   return h('div', { class: 'bet-tracker' }, h('div', { class: 'tr-head' }, h('b', { text: tx('book.tr.head') }), h('small', { class: 'dim', text: tx('book.tr.sub') })), ...rows);
 }

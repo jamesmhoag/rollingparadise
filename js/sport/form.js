@@ -49,15 +49,17 @@ export function teamLine(sport, team, season = null) {
 // last season's: the line's base, its averages times its games). → { gp, tot: { stat: total }, last }
 // Grid Iron's touchdowns as the sheet counts them: rushing, receiving and returns (a passer's are his receivers')
 const derive = (sport, o) => { if (sport === 'gridiron') o.td = (o.rtd || 0) + (o.ctd || 0) + (o.dtd || 0); return o; };
+// (the totals before this season: the base's averages times its games)
+const baseTotals = (sport, B, gp) => { const tot = {}; for (const [k, v] of Object.entries(B)) if (k !== 'gp' && k !== 'num') tot[k] = Math.round(v * gp); return { gp, tot: derive(sport, tot), last: true }; };
 export function playerSeason(sport, team, name, season = null) {
   const B = PLAYER_BASE[sport]?.[sport === 'packing' ? 0 : team]?.players?.[name] || {}, tn = sport === 'packing' ? null : teamOf(sport, team)?.name, S = tn ? season?.[sport]?.[tn]?.[name] : season?.[sport]?.packers?.[name];
   if (S?.gp) { const tot = {}; for (const [k, v] of Object.entries(S)) if (k !== 'gp' && k !== 'num') tot[k] = v; return { gp: S.gp, tot: derive(sport, tot), last: false }; }
-  const gp = B.gp || 0, tot = {}; for (const [k, v] of Object.entries(B)) if (k !== 'gp' && k !== 'num') tot[k] = Math.round(v * gp); return { gp, tot: derive(sport, tot), last: true };
+  return baseTotals(sport, B, B.gp || 0);
 }
 export function teamSeason(sport, team, season = null) {
   const tn = teamOf(sport, team)?.name, S = tn ? season?.[sport]?.[tn] : null, B = PLAYER_BASE[sport]?.[team]?.team || {};
   if (S && Object.values(S).some((x) => x.gp)) { const tot = {}; let gp = 0; for (const x of Object.values(S)) { gp = Math.max(gp, x.gp || 0); for (const [k, v] of Object.entries(x)) if (k !== 'gp' && k !== 'num') tot[k] = (tot[k] || 0) + v; } return { gp, tot: derive(sport, tot), last: false }; }
-  const P = PLAYER_BASE[sport]?.[team]?.players || {}, gp = B.gp || Math.max(0, ...Object.values(P).map((x) => x.gp || 0)), tot = {}; for (const [k, v] of Object.entries(B)) if (k !== 'gp' && k !== 'num') tot[k] = Math.round(v * gp); return { gp, tot: derive(sport, tot), last: true };
+  const P = PLAYER_BASE[sport]?.[team]?.players || {}; return baseTotals(sport, B, B.gp || Math.max(0, ...Object.values(P).map((x) => x.gp || 0)));
 }
 // The league's average line at a position (its regulars: who played in most of their side's games)
 const AVG = new Map();
