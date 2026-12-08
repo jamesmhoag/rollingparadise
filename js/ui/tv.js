@@ -6,6 +6,7 @@
 // A channel is { draw(scr, sec), total }: total is when it ends (onEnd fires once, when the clock passes it).
 import { h } from './core.js';
 import { screen, TV_W, TV_H } from './pix.js';
+import { runIdle } from './idle.js';
 
 const FPS = 24; // the picture's own frame rate: still a step at a time, with twice the in-between frames it had at 12
 const VERT = 'attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x, -p.y) * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }';
@@ -70,6 +71,7 @@ function loop(now) {
   due.sort((a, b) => a.waited - b.waited);
   for (const set of due) { if (set !== due[0] && ms() - t0 > BUDGET) break; safely(set, () => set.picture(now / 1000)); }
   for (const set of live) safely(set, () => set.show(now / 1000));
+  { const left = BUDGET - (ms() - t0); if (left > 1) runIdle(left); } // (the frame's spare time to the work done ahead: idle.js)
   looping = live.size > 0; if (looping) requestAnimationFrame(loop);
 }
 const wake = (set) => { live.add(set); if (!looping && typeof requestAnimationFrame === 'function') { looping = true; requestAnimationFrame(loop); } };

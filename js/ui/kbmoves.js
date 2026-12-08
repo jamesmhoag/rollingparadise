@@ -318,3 +318,26 @@ export function catcherPose(name) {
   if (name === 'scoop') { const J = fk(Q, body).joints; for (const s of ['L', 'R']) Q = armTo(Q, body, s, [J.kneeL[0] + 0.22 * M, 0.08 * M, (s === 'R' ? 1 : -1) * 0.08 * M]); }
   return held(Q);
 }
+
+// THE DIVING CATCH (docs/ANIMATION.md, "Kickball: the diving catch"), out of a sprint, facing +x. From references (an
+// outfielder's layout dive, side on in slow motion): launched off the last stride's foot, the body going out low and
+// near flat, both arms reaching out past the head with the hands together for the ball; laid out level in the air, the
+// legs trailing together; down on the chest and the forearms with the ball held up off the ground in both hands, the
+// legs coming down after, sliding on; then up off it (the old get-up poses)
+//   launch: off the push foot (R), the other knee driven up and forward, the trunk tipped well forward, the arms reaching
+//   flight: laid out flat, the arms out past the head with the hands together, the legs straight back, the toes pointed
+//   chest:  down on the chest and forearms, the head and the ball up, the knees bent a little with the feet up off it
+const DIVE_RIG = {
+  launch: { root: { tilt: 52 }, spine: { flex: 6 }, look: { flex: -36 }, hip: { L: { flex: 34 }, R: { flex: -14 } }, knee: { L: { flex: 95 }, R: { flex: 10 } }, ankle: { L: { flex: -30 }, R: { flex: -40 } }, shoulder: { flex: 150, abd: -6 }, elbow: { flex: 14 }, fore: { pron: 60 }, wrist: { flex: -20 }, hand: 'spread' },
+  flight: { root: { tilt: 84 }, spine: { flex: -8 }, look: { flex: -50 }, hip: { flex: -4, abd: 4 }, knee: { L: { flex: 18 }, R: { flex: 8 } }, ankle: { flex: -45 }, shoulder: { flex: 172, abd: -10 }, elbow: { flex: 10 }, fore: { pron: 70 }, wrist: { flex: -15 }, hand: 'spread' },
+  chest: { root: { tilt: 88 }, spine: { flex: -20 }, look: { flex: -40 }, hip: { flex: -8, abd: 6 }, knee: { flex: 40 }, ankle: { flex: -40 }, shoulder: { flex: 150, abd: -14 }, elbow: { flex: 50 }, fore: { pron: 50 }, wrist: { flex: -10 }, hand: 'grip' },
+};
+// (the launch stood on its push foot: the hips 0.8 m up, that foot's toes on the ground behind them, the other leg up in
+// the air; the flight and the landing set down on their lowest point)
+export function divePose(name) {
+  const P = pose(DIVE_RIG[name]); if (name !== 'launch') return held(P);
+  const body = bodyOf('kickball'); P.root = { ...P.root, y: 0.8 * M };
+  let Q = legTo(P, body, 'R', [-0.5 * M, 0.14 * M, 0.08 * M]);
+  for (let it = 0; it < 3; it++) { const J = fk(Q, body).joints; Q = legTo(Q, body, 'R', [J.ankleR[0], J.ankleR[1] - Math.min(J.toeR[1], J.ballR[1]), J.ankleR[2]]); }
+  return held(Q);
+}

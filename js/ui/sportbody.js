@@ -23,7 +23,7 @@ const sub = vsub, dot = vdot, len = vlen, norm = vnorm, cross = vcross;
 // the sport rig's build for each sport's (athlete.js BUILDS key → body.js BODIES kind)
 const KIND = { globall: 'globall', kickball: 'kickball', hoops: 'hoops', gridiron: 'gridiron', packing: 'packing' };
 const kindOf = (B) => Object.keys(BUILDS).find((k) => BUILDS[k] === B) || 'globall';
-const bodies = new Map(); const bodyFor = (B) => { const k = KIND[kindOf(B)] || 'globall'; if (!bodies.has(k)) bodies.set(k, bodyOf(k)); return bodies.get(k); };
+const bodies = new Map(); export const bodyFor = (B) => { const k = KIND[kindOf(B)] || 'globall'; if (!bodies.has(k)) bodies.set(k, bodyOf(k)); return bodies.get(k); };
 
 // a line's lean in a frame: forward (toward f) and to the side (toward r) from straight up (u), degrees
 const leanOf = (v, f, u, r) => [Math.atan2(dot(v, f), dot(v, u)) * D, Math.atan2(dot(v, r), dot(v, u)) * D];
@@ -133,7 +133,8 @@ export function drawSport(scr, pose, look, o = {}) {
 // rig's own pose on it (pose.rig), which drawSport draws as it is. The run is worked out from the start once (a
 // foot's spot depends on every step before it) and kept, a 120th of a second at a time.
 import { locomotion, pitchOf as footPitch, pivotOf, pitchTo, lowOf, flatten, unflatten, sited } from './bodyanim.js';
-import { gaitSet, M_UNIT } from './gaits.js';
+import { gaitSet, warmGaits, M_UNIT } from './gaits.js';
+import { idleTask } from './idle.js';
 import { stepRate, FOOT } from './runcycle.js';
 const RUNS = new Map(), RUN_FPS = 120; // (a run worked out 60 times a second, and mixed between: the TV shows 24)
 export function gaitRun(vAt, o = {}) {
@@ -167,3 +168,7 @@ export function toOld(P, body, B = BUILDS.globall) {
   for (const [i, s, k] of [[0, 'L', FB], [1, 'R', FF]]) if (out.hold[i] != null) out[k] = [out.hold[i] - FOOT * Math.cos(Math.max(0, out.pitch[i])), out[k][1]];
   return out;
 }
+
+// a sport's runs made ready in the TV's spare time (idle.js): its body's gaits laid out a slice a frame from when its
+// channel is made, so the first runner on air does not stall for them (about 0.8 s at once)
+export const warmSport = (B) => { if (RIG.on) idleTask(`gaits:${kindOf(B)}`, (ms) => warmGaits(bodyFor(B), ms)); };

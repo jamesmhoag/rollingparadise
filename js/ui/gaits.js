@@ -2,7 +2,7 @@
 // (bodyanim.js) made from its passed starting poses (gaitposes.js), at its pace, with its squash and stretch, its accents
 // and the exaggeration that makes each its own body. tools/rig-anim.mjs draws, measures and films them.
 import { bodyOf, H, pose, fk } from './body.js';
-import { cycle, flatten, unflatten } from './bodyanim.js';
+import { cycleSteps, flatten, unflatten } from './bodyanim.js';
 import { POSES, fit } from './gaitposes.js';
 import * as RC from './runcycle.js';
 
@@ -55,13 +55,14 @@ function exaggerate(P, w, e, X = EXAGGERATE) {
   if (w === 'mid' && X.gather) { mul('thighR', 1 - X.gather * e); mul('shinR', 1 - X.gather * e); }
   Q.stretch = st; return Q;
 }
-export function gait(name, take, body = BODY0) {
+function* gaitSteps(name, take, body = BODY0) {
   const g = GAITS[name], d = RC.duty(g.pace), T = 2 / RC.stepRate(g.pace), when = { td: 0, mid: 0.45 * d, off: d, fly: d + 0.4 * (0.5 - d), hs: 0, load: d - 0.5, wmid: 0.3, term: 0.45 };
   const keys = g.keys.map(([pn, w, stc]) => { const p = POSES.find((q) => q.name === pn), want = g.reach ? { ...p.want, thigh: Object.fromEntries(Object.entries(p.want.thigh || {}).map(([s2, v]) => [s2, v * g.reach])), arm: Object.fromEntries(Object.entries(p.want.arm || {}).map(([s2, v]) => [s2, v * g.reach])) } : p.want, P = fit(p.base, want, body).P; let Q = P; if (take !== 'before') { if (g.squash[w]) Q.stretch = { ...g.squash[w] }; Q = exaggerate(Q, w, E_OF[name] ?? 0); } return { name: pn, at: when[w], P: Q, stance: stc, side: 'R', lift: p.lift || 0 }; });
   const o = { body, stride: T, speed: g.pace / M_UNIT, g: 9.81 / M_UNIT, how: take === 'before' ? 'linear' : 'eased', overlap: take !== 'before', squash: take !== 'before', kneeRoll: take !== 'before', accents: take === 'before' ? [] : g.accents, vault: take === 'before' || !g.vault ? null : { key: g.vault.key, amp: g.vault.cm / 100 / 2 / M_UNIT } };
-  const at = cycle(keys, o);
+  const at = yield* cycleSteps(keys, o);
   return { at, T, d, keys, o, pace: g.pace, name };
 }
+export function gait(name, take, body = BODY0) { const g = gaitSteps(name, take, body); let r; while (!(r = g.next()).done); return r.value; }
 
 
 // the gaits a sport's body runs in, ready for locomotion() (bodyanim.js): each one's cycle, pace, stride and stance, and
@@ -73,13 +74,29 @@ const SETS = new Map();
 const BAKE = 120;
 function baked(at, T) {
   const base = at(0), rows = new Array(BAKE), row = (i) => (rows[i] ??= flatten(at((i / BAKE) * T))), keys = Object.keys(row(0)); // (each row worked out the first time it is wanted)
-  return (sec) => { const f = ((((sec / T) % 1) + 1) % 1) * BAKE, i = Math.floor(f) % BAKE, u = f - Math.floor(f), a = row(i), b = row((i + 1) % BAKE), o = {};
+  const f = (sec) => { const f = ((((sec / T) % 1) + 1) % 1) * BAKE, i = Math.floor(f) % BAKE, u = f - Math.floor(f), a = row(i), b = row((i + 1) % BAKE), o = {};
     for (const k of keys) o[k] = a[k] + ((b[k] ?? a[k]) - a[k]) * u;
     const P = unflatten(base, o); P.root = { ...P.root, x: 0 }; return P; };
+  f.fill = (from, to) => { for (let i = from; i < Math.min(to, BAKE); i++) row(i); }; // (rows laid out ahead of being read: warmGaits)
+  return f;
 }
+// (made a gait at a time, then its table a few rows at a time: gaitSet finishes it at once when it is wanted, warmGaits
+// a slice at a time in the TV's spare time before then, idle.js)
+const BUILDING = new Map();
+function* building(body) {
+  const gs = {}; for (const n of Object.keys(GAITS)) { const G = yield* gaitSteps(n, 'after', body); gs[n] = { pace: G.pace, at: baked(G.at, G.T), T: G.T, d: G.d }; yield; }
+  const st = POSES.find((q) => q.name === 'stand'), S0 = pose(st.base); S0.root = { ...S0.root, y: fk(S0, body).ground }; gs.stand = { pace: 0, pose: S0 };
+  SETS.set(body, gs);
+  for (const n of Object.keys(GAITS)) for (let i = 0; i < BAKE; i += 6) { gs[n].at.fill(i, i + 6); yield; }
+}
+const builder = (body) => { if (!BUILDING.has(body)) BUILDING.set(body, building(body)); return BUILDING.get(body); };
 export function gaitSet(body = BODY0) {
   if (SETS.has(body)) return SETS.get(body);
-  const gs = {}; for (const n of Object.keys(GAITS)) { const G = gait(n, 'after', body); gs[n] = { pace: G.pace, at: baked(G.at, G.T), T: G.T, d: G.d }; }
-  const st = POSES.find((q) => q.name === 'stand'), S0 = pose(st.base); S0.root = { ...S0.root, y: fk(S0, body).ground }; gs.stand = { pace: 0, pose: S0 };
-  SETS.set(body, gs); return gs;
+  const g = builder(body); while (!SETS.has(body)) g.next(); return SETS.get(body);
+}
+// a body's gaits made and laid out for up to ms milliseconds; true once all of it is done
+export function warmGaits(body = BODY0, ms = 4) {
+  const g = builder(body), now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
+  do { if (g.next().done) return true; } while (now() - t0 < ms);
+  return false;
 }

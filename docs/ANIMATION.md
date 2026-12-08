@@ -908,7 +908,7 @@ Measured: the first frame of a run took 1.2–2.6 s to solve (a 4-second run at 
 | Kickball's slowest scene, per frame | – | 18 ms (a 24 fps frame allows 41) |
 | Kickball, Globall and highlights tests | 30+ min | 8.5 min |
 
-Still to do: building and baking the gaits costs about 0.8 s, once per body per session, at the first runner.
+Building and baking the gaits cost about 0.8 s, once per body per session, at the first runner. That is now done ahead, in the TV's spare time (step 9).
 
 ### Faults found in the motion on the way
 - **The first step from a stand flickered.** Standing still, the stride clock kept ticking, so one foot lifted and dropped again within 40 ms of setting off. The stride now waits until the body moves.
@@ -1108,3 +1108,88 @@ The old figure keeps its sticks.
 **Judged on the broadcast:**
 - `roll/call` 1: a take, scooped and thrown back.
 - `roll/roll` 69: a steal of third, the catcher up and throwing across to our right.
+
+### Step 8: the diving catch
+The outfielder's dive out of the sprint went through the shared stick poses (launch, flight, down on the chest). On the rig, a body lying out flat converted from eleven points can't be told which way up it is: the same fault as the slides.
+
+**Written on the rig** (`divePose` in `js/ui/kbmoves.js`), from an outfielder's layout dive side on:
+- **The launch:** up on the push foot's toes behind the hips (placed by IK, the hips 0.8 m up), the other knee driven up, the trunk tipped well forward, both arms reaching out ahead.
+- **Laid out:** level in the air, the arms out past the head with the hands together, the legs straight back and the toes pointed. The scene lifts it off the grass as before.
+- **Down on the chest:** on the chest and forearms, the head up and the ball held up off the grass in both hands, the knees bent with the feet up off it.
+
+The get-up after is unchanged. The shared dive poses stay as they are for Globall and the old figure; Kickball's copies carry the rig poses.
+
+**Its checks** (`tests/moves.mjs`, MV-16):
+- In range.
+- The launch is on the push foot's toes, the other foot 0.15 m or more off the ground, the hands out ahead.
+- Laid out: the trunk within 20° of level and the hands together past the head.
+- Down: the chest under 0.3 m and the ball held up over 0.2 m in both hands.
+
+The first launch sat on its folded lead knee (set down on its lowest point); it is now stood on the push foot by IK.
+
+Judged on the broadcast: `close/catch` 1 of seed 103 (seed 101 has no dive).
+
+### Step 9: the gaits made ahead
+A sport's four gaits are made once per body: their cycles built (the walk's alone solves 34 poses) and their tables laid out, 120 poses a stride. All at once at the first runner, that was about 0.8 s, a freeze on air.
+
+Now (`js/ui/idle.js`, `warmGaits` in `js/ui/gaits.js`):
+- **The work is split.** The cycle's making (`cycleSteps` in `bodyanim.js`) and the gaits' (`gaitSteps`) are generators that yield between the poses they solve. The tables are filled six rows at a time.
+- **It runs in the TV's spare time.** The TV loop gives what is left of its 7 ms frame budget, after the pictures, to the waiting tasks (`runIdle`). Kickball's channel queues its body's gaits when it is made (`warmSport`).
+- **Nothing depends on it.** Whatever isn't done yet is finished at once when it's asked for (`gaitSet`), as before.
+
+Measured in 1 ms slices for Kickball's body:
+- 221 slices, 660 ms of work in all.
+- The longest slice is 37 ms (the first, with the code still warming up); the rest are 15 ms or under. One indivisible piece was 140 ms before the cycle's making was split.
+- After it, `gaitSet` takes 0.02 ms.
+
+**Its check** (`tests/moves.mjs`, MV-17): made a slice at a time, no slice over 60 ms, and the gaits are identical to those made at once.
+
+### Kickball: where it stands (the final survey)
+On the rig now, each judged on the broadcast and held by `tests/moves.mjs`:
+
+| Move | How it's made | Check |
+| --- | --- | --- |
+| Every run, walk to sprint, with its starts and stops | the four gaits (`gaitRun`) | BR-8, BR-9, AR-6 |
+| Blends between any two poses | mixed on the rig (`pose.pair`) | AR-5 |
+| The roll, three deliveries, three paces, either hand | a move (`rollMove`) | MV-2 to MV-6 |
+| The kick, four kinds, either foot, met low or on a bounce | a move (`kickMove`) | MV-7 to MV-10 |
+| The fly caught on the run; the roller taking the ball back | a layer over the run (`catchUpper`) | MV-11 |
+| The hook and head-first slides, knocked flat, the stretch at first | written poses (`groundPose`) | MV-12 |
+| Every fielder's throw, a flip to a heave, either hand | a move (`throwMove`) | MV-13, MV-14 |
+| The catcher's crouch and scoop; the throw back, the throw on a steal | written poses and the throw | MV-15 |
+| The diving catch | written poses (`divePose`) | MV-16 |
+| The gaits made ahead, in the TV's spare time | `warmGaits`, `idle.js` | MV-17 |
+
+Still converted from the old sticks, and reading acceptably on the rig: the tag, fielding a grounder (`scoop`, `chestC`, `mitt`), the umpire's calls, the celebrations, the get-up after a dive, the fans and the people at the edges.
+
+Still open:
+- **A planted foot can't turn in the move tool.** It shows in the throw (the back foot stays along its print while the hips turn over it) and would in any pivot. This is the next tool change.
+- **Tags and throws on the run** (a throw after running a ball down) still switch from the run to the throw. They should be laid over the run's last strides, as the catch is.
+- **The wide overhead camera's figures** are a few pixels tall. They're on the rig, but nothing there was judged.
+
+### The playbook, for the next sport (Gridiron)
+What Kickball taught, as the order of work.
+
+1. **Make the review tool work for that sport first.** `tools/beat-review.mjs <sport> <scene/kind>` draws a beat as broadcast, old against new. List the beats by scene and kind (a short script over `showOf(leagueRec(sport, seed))`), and find the seeds and beat numbers where each move happens. Some moves happen once a match or not at all: look across seeds (the dive was only in seed 103).
+2. **Survey before building.** Render every kind of beat old against new, cropped and enlarged on the athletes. Write down what reads wrong on the rig, not just what's missing. Kickball's worst faults weren't missing moves:
+   - converted poses that can't say which way up a body lying down is (every slide, the dive, knocked flat);
+   - front-on crouches read as bent sideways (the catcher);
+   - held poses where a move should be (the throw).
+3. **Pick the moves by how often they're seen and how wrong they read.** For Kickball that was the roll (every pitch), the kick, the catches, then the base plays, throws, catcher and dive. For Gridiron, likely: the snap and the stance (`stance3`, `stance2`), the pass (`cock`, `release`, `follow`, and the pocket's shuffle), the run with the ball tucked and the stiff arm, the tackle (wrap, drive and the dive at the legs), the catch, the punt and the kick, the pile.
+4. **For each move, references first.** Measured numbers from studies where they exist (angles, times, distances, speeds), coaching cues where they don't. Write them at the top of the move's code.
+5. **Build it on the rig, by the right tool.**
+   - A **move** (`move()` in `moves.js`) for anything with steps and timing: keys, footprints and the hips' path. The legs are placed and the hips planned for you.
+   - A **layer** (`layer()`) for an upper-body action over a run.
+   - A **written pose** for a held position, with the legs (and the arms, where they must reach a point) **placed by IK, not written as angles**. Angles for a body on the ground came out wrong every time: the folded leg propping the hook slide up, the scoop's hands, the launch on its knee.
+   - Hold IK results to the joints' ranges (`held()`); where IK turns a near-straight arm past its turn, clamping the turn is all that changes.
+   - Attach a written pose to the old one as `.rig`, so the old figure keeps its sticks and blends happen on the rig.
+6. **Draw a sheet before the broadcast.** Each pose or move from the side, three-quarter and front, at a size where you can see the joints. Most faults show here, faster than on the broadcast.
+7. **Write the checks, then let them fail you.** Per move: planted feet held, nothing under the ground, every joint in range, speeds a body can make (trunk and head ≤ 6 m/s; the limb's own limit from references), and the move's own landmarks (where the hand is at the release, where the foot is at contact, what touches the ground). Every move here failed its first checks at least once, on something the eye had passed.
+8. **Then judge it on the broadcast,** old against new, at the beats you found in step 1. Fix where the scene puts the body (pinned at a moment that matters: the release, the contact) and what it carries (the ball in the right hand).
+9. **Run the whole chain before each push:** syntax, dupes, body, anim-run, animation, moves, the sport's own tests, the reels and their test. Push each step to main, and mirror the doc to the project.
+10. **Watch the cost.** Time the slowest scene per frame (under 41 ms at 24 fps, aim for under 20). Anything made once (a cycle, a table) is made ahead in the TV's spare time (`idleTask`).
+
+Gridiron-specific notes, from a first look:
+- Its players are drawn only through its 3D cameras (`stood` in `paint`), not as 2D close-ups. Turning on `rig: true` there is the first step, as Kickball's field camera did.
+- Its runs are the old `runPoseM` by the ground covered, not the rig's gaits. They want `gaitRun`'s equivalent for a figure placed in 3D every frame (the runs are on the field's own path, not one scene's x).
+- Two bodies in contact (the tackle, the pile, the line) are its centre. Kickball had only the tag and the collision at the plate. The pair pose (AN-30) on the rig is new work.

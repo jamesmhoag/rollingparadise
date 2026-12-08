@@ -1,11 +1,13 @@
 // Moves on the sport rig (js/ui/moves.js) and Kickball's own (js/ui/kbmoves.js): docs/ANIMATION.md, "Kickball: the roll".
 // Every delivery at every speed, by either hand: the planted feet held on their prints, nothing under the ground, every
 // joint in its range, nothing faster than a body moves; the roll let go low and on through to the target.
-import { rollMove, kickMove, KICK_START, KICK_AT, catchUpper, groundPose, throwMove, THROW_START, catcherPose } from '../js/ui/kbmoves.js';
+import { rollMove, kickMove, KICK_START, KICK_AT, catchUpper, groundPose, throwMove, THROW_START, catcherPose, divePose } from '../js/ui/kbmoves.js';
 import { gaitRun } from '../js/ui/sportbody.js';
 import { fk, check, bodyOf } from '../js/ui/body.js';
 import { pivotOf, lowOf, sited } from '../js/ui/bodyanim.js';
 import { track } from '../js/ui/moves.js';
+import { gaitSet, warmGaits } from '../js/ui/gaits.js';
+import { runIdle, idleTask, idlePending } from '../js/ui/idle.js';
 
 let failed = 0;
 const ok = (c, m) => { if (!c) { failed++; console.log(`FAIL ${m}`); } };
@@ -124,5 +126,24 @@ for (const n of ['crouch', 'scoop']) {
   const hands = n === 'crouch' ? ['L', 'R'].every((s) => J[`knuckles${s}`][0] > J[`knee${s}`][0] && Math.abs(y(`knuckles${s}`) - y(`knee${s}`)) < 0.15) : ['L', 'R'].every((s) => y(`knuckles${s}`) < 0.1 && J[`knuckles${s}`][0] > J[`toe${s}`][0]);
   ok(!check(P).length && flat && hips && hands, `MV-15 the catcher's ${n}: in range (${check(P).map((c) => c.joint).join(',') || 'all'}), feet flat (${flat}), hips ${y('pelvis').toFixed(2)} m, the hands where they go (${hands})`);
 }
+// MV-16 the diving catch: every joint in range; the launch on the push foot's toes (on the ground, the other foot well
+// off it) with the hands out ahead of and above the head; laid out in the air, the trunk within 20° of level and the
+// hands together out past the head; down on the chest (under 0.3 m) with the ball held up off the dirt (the hands over
+// 0.2 m) and together
+{ const at = (n) => { const P = sited(divePose(n), body); return { P, J: fk(P, body).joints }; }, gap = (J) => Math.hypot(...[0, 1, 2].map((i) => J.knucklesL[i] - J.knucklesR[i])) / M;
+  { const { P, J } = at('launch'), toe = Math.min(J.toeR[1], J.ballR[1]) / M, other = Math.min(J.toeL[1], J.heelL[1]) / M;
+    ok(!check(P).length && Math.abs(toe) < 0.02 && other > 0.15 && J.knucklesL[0] > J.crown[0] && J.knucklesL[1] > J.crown[1] - 0.3 * M, `MV-16 the dive's launch: on the push foot's toes (${toe.toFixed(2)} m), the other off (${other.toFixed(2)} m), reaching out ahead`); }
+  { const { P, J } = at('flight'), lean = Math.atan2(J.notch[1] - J.pelvis[1], J.notch[0] - J.pelvis[0]) * 180 / Math.PI;
+    ok(!check(P).length && Math.abs(lean) < 20 && gap(J) < 0.3 && J.knucklesL[0] > J.crown[0], `MV-16 laid out: the trunk ${lean.toFixed(0)}° off level, the hands together (${gap(J).toFixed(2)} m) past the head`); }
+  { const { P, J } = at('chest'), hy = Math.min(J.knucklesL[1], J.knucklesR[1]) / M;
+    ok(!check(P).length && J.notch[1] / M < 0.3 && hy > 0.2 && gap(J) < 0.3, `MV-16 down on the chest (${(J.notch[1] / M).toFixed(2)} m), the ball held up (${hy.toFixed(2)} m) in both hands (${gap(J).toFixed(2)} m apart)`); } }
+// MV-17 the gaits made ahead in the TV's spare time (idle.js, gaits.js warmGaits): in slices of a few milliseconds, none
+// over 60 ms (the whole was about 800 at once at the first runner), and the same gaits as made at once
+{ const A = gaitSet(bodyOf('packing')), body2 = bodyOf('packing'), now = () => performance.now(); let worst = 0, n = 0;
+  idleTask('test-gaits', (ms) => warmGaits(body2, ms));
+  while (idlePending() && n < 5000) { const t0 = now(); runIdle(2); worst = Math.max(worst, now() - t0); n++; }
+  const B = gaitSet(body2); let diff = 0;
+  for (const g of ['walk', 'jog', 'run', 'sprint']) for (let t = 0; t < 1; t += 0.13) { const a = fk(A[g].at(t), body2).joints, b = fk(B[g].at(t), body2).joints; for (const j of Object.keys(a)) diff = Math.max(diff, Math.hypot(a[j][0] - b[j][0], a[j][1] - b[j][1], a[j][2] - b[j][2])); }
+  ok(!idlePending() && worst < 60 && diff < 1e-9, `MV-17 the gaits made ahead a slice at a time (${n} slices, the longest ${worst.toFixed(0)} ms), the same as made at once (${diff.toExponential(1)})`); }
 if (failed) { console.log(`${failed} move check(s) failed`); process.exit(1); }
-console.log('ok, the moves: their curves; the roll by every delivery, pace and hand; the kick by kind, foot and height (held feet, ranges, speeds, contact, follow-through); the catch on the run; the plays on the dirt; the throw by length and hand; the catcher');
+console.log('ok, the moves: their curves; the roll by every delivery, pace and hand; the kick by kind, foot and height (held feet, ranges, speeds, contact, follow-through); the catch on the run; the plays on the dirt; the throw by length and hand; the catcher; the diving catch; the gaits made ahead');

@@ -139,7 +139,10 @@ export function offGround(P, body, feet) {
 // o: { body, speed (units a second), stride (seconds), how: 'linear' | 'eased', overlap, squash, g (gravity, units a
 // second a second), accents }. A walk has both feet down between steps and nothing in the air; a run has a flight.
 const mod1 = (x) => ((x % 1) + 1) % 1;
-export function cycle(keys, o) {
+// (made a piece at a time: a generator that yields between the poses it solves, so its making can be spread over the
+// TV's spare time, gaits.js warmGaits; cycle() makes it at once)
+export function cycle(keys, o) { const g = cycleSteps(keys, o); let r; while (!(r = g.next()).done); return r.value; }
+export function* cycleSteps(keys, o) {
   const body = o.body, T = o.stride, v = o.speed, S = v * T, how = o.how ?? 'eased', g = o.g ?? 9.81 / (1.8 / 23);
   const swap = (st) => (st || '').replace(/[LR]/g, (c) => (c === 'L' ? 'R' : 'L'));
   const all = [...keys.map((k) => ({ ...k, stance: k.stance || '', side: k.side || 'R' })), ...keys.map((k) => ({ ...k, at: k.at + 0.5, P: mirror(k.P), stance: swap(k.stance), side: swap(k.side || 'R') }))].sort((a, b) => a.at - b.at);
@@ -255,7 +258,7 @@ export function cycle(keys, o) {
   const baked = { ...curves }, N = 16;
   for (const r of runs) {
     const chans = Object.keys(curves).filter((k) => [`hip${r.s}.`, `knee${r.s}.`, `ankle${r.s}.`, `toe${r.s}.`].some((q) => k.startsWith(q)));
-    const samp = Array.from({ length: N + 1 }, (_, i) => r.t0 + ((r.t1 - r.t0) * i) / N), poses = samp.map((x) => flatten(at(x * T)));
+    const samp = Array.from({ length: N + 1 }, (_, i) => r.t0 + ((r.t1 - r.t0) * i) / N), poses = []; for (const x of samp) { poses.push(flatten(at(x * T))); yield; }
     const swing = all.filter((k) => inRun(r, k.at) == null);
     for (const ch of chans) { if (extra[ch]) extra[ch] = extra[ch].filter(([t]) => inRun(r, t) == null);
       // (the toes leave the ground springing back at the speed they were bending: no flick in a frame)
