@@ -79,22 +79,33 @@ export function startAtFor(sets) {
 // the game is over each line is stamped won or lost. Check and give-up are the Book's, beside it.
 export function ticketEl(run, tk, o = {}) {
   const ready = R.ticketReady(run, tk), starting = !ready && tk.legs.some((l) => { const ev = R.eventOf(run, l.key); return ev?.match && ev.match.on > Date.now(); });
-  const legs = tk.legs.map((l) => { const ev = R.eventOf(run, l.key), st = ev?.done ? R.legState(run, l) : '', sp = ev && D.SPORTS.find((x) => x.id === ev.sport);
+  const legs = tk.legs.map((l) => { const ev = R.eventOf(run, l.key), st = '', sp = ev && D.SPORTS.find((x) => x.id === ev.sport); /* (TK-12a printed: nothing on it changes after it comes out of the printer) */
     const li = h('li', { class: `tk-leg${st ? ` st-${st}` : ''}` }, h('span', { class: 'tk-game', text: ev ? [...new Set([sp?.name ?? '', R.eventName(ev, sp)])].filter(Boolean).join(' · ') : '?' }), h('span', { class: 'tk-bet', text: ev ? R.betName(ev, l) : '?' }),
       h('span', { class: 'tk-dots' }, h('span', { class: 'tk-price num', text: `@ ${l.label}` }), !tk.parlay ? h('b', { class: 'num', text: cents(l.stake) }) : null), st ? h('span', { class: 'tk-stamp', text: tx(`book.leg.${st}`) }) : null);
     const why = R.legWhy(run, l); if (why) tip(li, () => why); return li; });
   const pays = tk.parlay ? Math.round(tk.stake * (1 + tk.pay)) : tk.legs.reduce((n, l) => n + Math.round(l.stake * (1 + l.pay)), 0);
-  const state = ready ? tx('book.tk.ready') : starting ? tx('book.tk.starting') : '';
-  const el = h('div', { class: `bticket receipt${tk.parlay ? ' parlay' : ''}${ready ? ' ready' : ''}${tk.found ? ' found' : ''}` },
+  const state = ''; void starting;
+  const el = h('div', { class: `bticket receipt${tk.parlay ? ' parlay' : ''}${tk.found ? ' found' : ''}${o.fresh ? ' printing' : ''}` },
     h('div', { class: 'tk-head' }, h('b', { text: tx('book.tk.house') }), h('span', { text: tk.parlay ? tx('book.tk.parlay', { n: tk.legs.length, label: tk.label }) : tx('book.tk.plain') }), h('small', { class: 'dim', text: `№ ${String(tk.id).slice(-6).toUpperCase()}` })),
     h('ul', { class: 'tk-legs' }, ...legs),
     h('div', { class: 'tk-foot' }, h('div', { class: 'tk-tot' }, h('span', { text: tk.found ? tx('book.tk.found') : tx('book.tk.stakeL') }), h('b', { class: 'num', text: tk.found ? '' : cents(tk.stake) })),
       h('div', { class: 'tk-tot' }, h('span', { text: tx('book.tk.paysL') }), h('b', { class: 'num', text: cents(pays) })), state ? h('span', { class: `tk-state${ready ? ' gold-t' : ''}`, text: state }) : null),
     h('div', { class: 'tk-bar' }));
   tip(el.firstChild, () => tx(tk.parlay ? 'book.tk.parlay.tip' : 'book.tk.plain.tip'));
-  if (!o.check && !o.toss) return el;
-  // (the Book's hand beside the ticket: check it, or give it up)
-  return h('div', { class: 'tk-held' }, el, h('div', { class: 'tk-side' }, o.check && ready ? btn(tx('book.tk.check'), () => o.check(tk), () => tx('book.tk.check.tip'), 'small go') : null, o.toss ? btn('✕', () => o.toss(tk), () => tx('book.tk.toss.tip'), 'small tk-toss') : null));
+  if (!o.check && !o.toss && !o.nowOf) return el;
+  // (TK-12b the ticket in your hand, and beside it how each of its bets stands on the set now, live; Check once it is
+  // over, or give it up)
+  return h('div', { class: 'tk-held' }, el, h('div', { class: 'tk-side' }, o.nowOf ? trackRows(run, tk, o.nowOf) : null, h('div', { class: 'tk-acts' }, o.check && ready ? btn(tx('book.tk.check'), () => o.check(tk), () => tx('book.tk.check.tip'), 'small go') : null, o.toss ? btn('✕', () => o.toss(tk), () => tx('book.tk.toss.tip'), 'small tk-toss') : null)));
+}
+// BK-30a one ticket's bets as they stand on the set now (beside the ticket held): → the element
+export function trackRows(run, tk, nowOf) {
+  return h('div', { class: 'bet-tracker tk-track' }, ...tk.legs.map((l) => { const ev = R.eventOf(run, l.key); return ev ? trackRow(run, tk, l, ev, nowOf(l.key)) : null; }).filter(Boolean));
+}
+function trackRow(run, tk, l, ev, now) {
+  const st = R.legNow(run, l, now), names = ev.field.map((x) => (ev.sport === 'gridiron' ? GRID[x.team ?? 0]?.code : null) ?? x.name);
+  const how = st.state === 'starting' ? tx('book.tr.starting') : st.state === 'live' ? tx('book.tr.live') : st.count != null ? tx('book.tr.count', { n: st.count, line: st.line }) : st.by != null ? tx(st.state === 'level' ? 'book.tr.level' : 'book.tr.by', { by: Number.isInteger(st.by) ? st.by : st.by.toFixed(1) }) : '';
+  const sc = now?.score && ev.field.length === 2 ? `${names[0]} ${now.score[0]} – ${now.score[1]} ${names[1]}` : '';
+  return h('div', { class: `tr-row st-${st.state}` }, h('span', { class: 'tr-state', text: tx(`book.leg.${st.state}`) }), h('div', { class: 'tr-what' }, h('b', { text: R.betName(ev, l) }), h('small', { class: 'dim', text: [sc, how].filter(Boolean).join(' · ') })));
 }
 // BK-30 the bet tracker beside the set: every bet you hold on the games, each with how it would go if the game ended on
 // the play the set is showing live: WINNING or LOSING (or LEVEL), by how much (points against the line, a count against
@@ -175,7 +186,7 @@ export function bookWallet(run, o = {}) {
 export function ticketsOn(run, key, o = {}) {
   const tks = R.ticketsHeld(run).filter((x) => x.legs.some((l) => l.key === key)); if (!tks.length) return null;
   const el = h('div', { class: 'tk-hand' }, ...tks.map((tk) => ticketEl(run, tk, o)));
-  el._sig = tks.map((tk) => `${tk.id}:${R.ticketReady(run, tk)}:${tk.legs.map((l) => R.eventOf(run, l.key)?.match?.on > Date.now()).join()}`).join(';'); return el;
+  el._sig = (o.nowOf ? el.textContent : '') + tks.map((tk) => `${tk.id}:${R.ticketReady(run, tk)}:${tk.legs.map((l) => R.eventOf(run, l.key)?.match?.on > Date.now()).join()}`).join(';'); return el;
 }
 // A ticket being drawn up above a game's board (TK-1): its bets so far, with their prices, and what Place puts on
 export function draftEl(run, legs, { parlay, stake, price, place, clear, why }) {

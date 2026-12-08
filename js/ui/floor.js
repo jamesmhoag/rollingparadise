@@ -420,9 +420,10 @@ function bookPanel() {
   let par = [];
   const sets = new Map(), whyText = (c) => (c.ok ? '' : tx(c.why, { n: c.n }));
   const OK_DRAFT = ['book.why.parlay1', 'book.why.short', 'book.why.min', 'book.why.wallet']; // (a ticket still being drawn up)
+  let fresh = null; // (the ticket just printed: it comes out of the printer and is torn off)
   const place = (slip, clear) => { const c = R.slipCheck(run, slip); if (!c.ok) { if (c.why === 'book.why.wallet') { bbWallet.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); bbWallet.classList.remove('flash'); void bbWallet.offsetWidth; bbWallet.classList.add('flash'); } return toast(whyText(c), 'warn'); }
     const tk = R.placeTicket(run, slip, startAtFor(sets)); if (!tk) return toast(tx('book.why.off'), 'warn');
-    clear(); sfx('chip', { n: 2 }); toast(tx(tk.parlay ? 'book.placed.parlay' : 'book.placed', { label: tk.label ?? '', n: tk.legs.length }));
+    clear(); sfx('chip', { n: 2 }); fresh = tk.id; setTimeout(() => { if (fresh === tk.id) { fresh = null; render(); } }, 2600); toast(tx(tk.parlay ? 'book.placed.parlay' : 'book.placed', { label: tk.label ?? '', n: tk.legs.length })); // (TK-12c it prints, and is torn off and handed over)
     stake = Math.min(stake, Math.max(B.min, run.purse)); done(); };
   const pick = (ev, i, m) => {
     if (ev.bet || R.priceOf(ev.field[i], m).off) return;
@@ -439,7 +440,7 @@ function bookPanel() {
   // one set a game, made once; it moves between its place on the wall and the big board's frame (the same picture)
   const rows = [], rowOf = new Map();
   const mkRow = (ev, away = false) => { const sp = D.SPORTS.find((s) => s.id === ev.sport), status = h('small', { class: 'dim fade-t' });
-    const set = liftable(tv({ label: R.eventName(ev, sp) }), () => ticketsOn(run, ev.key, { check })); sets.set(ev.key, set);
+    const set = liftable(tv({ label: R.eventName(ev, sp) }), () => ticketsOn(run, ev.key, { check, nowOf })); sets.set(ev.key, set);
     const frame = h('div', { class: 'book-frame' }, set.el);
     const r = { ev, sp, set, status, frame, away, board: null, el: h('div', { class: 'book-slot' }, frame, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: R.eventName(ev, sp) }), h('small', { class: 'dim', text: `“${R.eventLine(ev, sp)}”` })), status)) };
     rows.push(r); rowOf.set(ev.key, r); follow(run, ev, r, () => done(), true); return r; };
@@ -478,7 +479,7 @@ function bookPanel() {
   const remote = remoteEl(() => rowOf.get(focus), (d) => step(d), devOn(), { channels: () => chans(rows, true), tune: tuneTo });
   // (BK-31 the big screen as tall as the window lets it be, top to bottom; the remote and the bet tracker down its left,
   // your receipts down its right; the board to bet on under it)
-  const big = h('div', { class: 'bigboard' }, bbPick, h('div', { class: 'bb-stage' }, h('div', { class: 'bb-side bb-left' }, remote.el, bbTrack), h('div', { class: 'bb-screen' }, bbFrame), h('div', { class: 'bb-side bb-right' }, bbWallet, bbTickets)),
+  void bbTrack; const big = h('div', { class: 'bigboard' }, bbPick, h('div', { class: 'bb-stage' }, h('div', { class: 'bb-side bb-left' }, remote.el), h('div', { class: 'bb-screen' }, bbFrame), h('div', { class: 'bb-side bb-right' }, bbWallet, bbTickets)),
     h('div', { class: 'bb-main' }, h('div', { class: 'row between' }, bbTitle, bbStatus), bbClosed, bbBet));
   // (SL-4 the wall shows your games and only them, however many screens that takes; with none yet, the day's slate:
   // every game on the board with its line, to pick one and bet)
@@ -516,8 +517,8 @@ function bookPanel() {
     const { ev, sp } = r, legs = legsOn(ev), held = heldOn(ev.key);
     remote.update();
     // the wallet: every ticket, checked or given up from here; a ticket brings its game up (TK-5, TK-11)
-    const wl = bookWallet(run, { check, toss, focus, go: (tk) => { const k = tk.legs.map((l) => l.key).find((x) => rowOf.has(x)); if (k != null && k !== focus) goView('big', k); } });
-    if (bbWallet._sig !== wl._sig) { bbWallet._sig = wl._sig; bbWallet.replaceChildren(wl); }
+    // (TK-12b no wallet list: the tickets themselves are what you hold. The fold's count, so you know when it is full)
+    put(bbWallet, `${R.ownTickets(run).length}/${R.ticketCap(run)}`, () => [h('div', { class: 'cap', text: tx('book.wallet', { n: R.ownTickets(run).length, cap: R.ticketCap(run) }) })]);
     // the games to step through: each a chip (its ticket, a check waiting, a leg of the parlay on it)
     put(bbPick, rows.map((x) => `${x.ev.key}:${x.ev.key === focus}:${x.ev.bet ? 1 : 0}:${x.ev.done ? 1 : 0}:${heldOn(x.ev.key).map(stateOf).join()}:${par.some((l) => l.key === x.ev.key)}`).join('|'), () => [
       btn('‹', () => step(-1), () => tx('book.bb.prev'), 'small'),
@@ -528,10 +529,12 @@ function bookPanel() {
     swapText(bbStatus, statusOf(ev, legs));
     // the tickets you hold on it, Check once it is over (TK-5)
     const allReady = R.ticketsHeld(run).filter((tk) => R.ticketReady(run, tk));
-    put(bbTickets, `${held.map(stateOf).join(';')}|${allReady.length}|${held.map((tk) => tk.legs.map((l) => R.eventOf(run, l.key)?.done ? 1 : 0).join()).join()}`, () => [
+    // (TK-12b every ticket you hold, in your hand beside the set: the printed receipt, and next to it how its bets stand on
+    // the set now; the one for this game first)
+    const hand = [...held, ...R.ticketsHeld(run).filter((tk) => !held.includes(tk))], trackSig = hand.map((tk) => tk.legs.map((l) => { const st = R.legNow(run, l, nowOf(l.key)); return `${st.state}:${st.by ?? ''}:${st.count ?? ''}`; }).join()).join(';');
+    put(bbTickets, `${hand.map(stateOf).join(';')}|${allReady.length}|${trackSig}|${fresh}`, () => [
       ...(allReady.length > 1 ? [btn(tx('book.tk.checkAll', { n: allReady.length }), () => allReady.forEach((tk) => check(tk)), () => tx('book.tk.checkAll.tip'), 'small go tk-all')] : []),
-      h('div', { class: 'tk-rack' }, ...held.map((tk) => ticketEl(run, tk, { check, toss })))]); // (TK-12 the receipts held up beside the set; every finished one checked at once)
-    trackOn(bbTrack);
+      h('div', { class: 'tk-rack' }, ...hand.map((tk) => ticketEl(run, tk, { check, toss, nowOf, fresh: tk.id === fresh })))]);
     // its board: every line and prop, until a ticket goes on it (TK-4); a game from an earlier floor only checks
     bbBet.style.display = ev.bet || r.away ? 'none' : '';
     swapText(bbClosed, r.away ? tx('book.bb.closed.away') : ev.done ? tx(held.length ? 'book.bb.closed.final' : 'book.bb.closed.settled') : ev.bet ? tx('book.bb.closed.live') : ''); bbClosed.style.display = ev.bet || r.away ? '' : 'none';

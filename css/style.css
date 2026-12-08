@@ -2102,3 +2102,14 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .slate h3 { margin: 0 0 4px; }
 .slate-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; align-items: baseline; text-align: left; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(9, 6, 24, .5); color: inherit; font: inherit; cursor: var(--cur-pointer, pointer); }
 .slate-row:hover { border-color: var(--gold); }
+/* TK-12b the tickets in your hand beside the set: the printed receipt and, beside it, how each bet stands now */
+.bb-right .tk-held { display: grid; grid-template-columns: minmax(0, 176px) minmax(0, 1fr); gap: 8px; align-items: start; }
+.bb-right .tk-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tk-track { padding: 6px 8px; } .tk-track .tr-row { grid-template-columns: auto 1fr; }
+.tk-acts { display: flex; gap: 6px; }
+.bb-side.bb-right { min-width: 0; }
+.bb-stage { grid-template-columns: minmax(118px, .6fr) min(calc((var(--tvh) - 30px) * 4 / 3 + 24px), calc(100% - 420px)) minmax(290px, 1.4fr); }
+/* TK-12c printed and torn: it feeds out of the printer top first, then the tear */
+.bticket.receipt.printing { animation: tkPrint 1.4s steps(14) both, tkTear .35s 1.5s ease-out both; transform-origin: top; }
+@keyframes tkPrint { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes tkTear { 0% { transform: rotate(0); } 40% { transform: rotate(-2.5deg) translateY(2px); } 100% { transform: rotate(0) translateY(0); } }
