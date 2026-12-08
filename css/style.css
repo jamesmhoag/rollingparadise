@@ -1885,7 +1885,7 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .bb-chip.ready { animation: bbReady 1.6s ease-in-out infinite; }
 .bb-chip.linked { outline: 1px dashed var(--gold, #e8c66a); outline-offset: 2px; }
 @keyframes bbReady { 50% { box-shadow: inset 0 -2px 0 var(--gold, #e8c66a), 0 0 12px rgba(232, 196, 104, .55); } }
-.bb-main { display: grid; grid-template-columns: minmax(300px, 44%) minmax(0, 1fr); gap: 24px; align-items: start; padding: 18px; border-radius: 10px;
+.bb-main { display: grid; grid-template-columns: minmax(420px, 58%) minmax(0, 1fr); gap: 24px; align-items: start; padding: 18px; border-radius: 10px;
   background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .018) 0 2px, transparent 2px 22px), radial-gradient(ellipse at 30% 0%, #142019, #070b09 85%); box-shadow: inset 0 0 40px rgba(0, 0, 0, .7); }
 .bb-screen { position: sticky; top: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .bb-frame .tv { width: 100%; }
@@ -2002,10 +2002,39 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .btn.swaps:not(.picked):hover { filter: none; opacity: 1; }
 
 /* TV-20 the remote under the big board's set */
-.remote { display: flex; gap: 4px; align-items: center; margin: 6px 0 2px; padding: 4px 6px; border-radius: 8px; background: rgba(0, 0, 0, .35); width: fit-content; }
-.remote .rm-gap { width: 8px; }
-.remote .rm-live.on { color: #ff6a6a; border-color: #ff6a6a; }
+/* TV-20 the remote: a handset beside the set */
+.bb-set { display: flex; gap: 12px; align-items: flex-start; }
+.bb-set .bb-frame { flex: 1; min-width: 0; }
+.book-wallbox { display: flex; gap: 14px; align-items: flex-start; }
+.book-wallbox > .book-wall { flex: 1; min-width: 0; }
+.remote { flex: 0 0 96px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 12px 8px 14px; border-radius: 22px 22px 30px 30px;
+  background: linear-gradient(90deg, #15171a, #2a2d31 45%, #1b1d20); border: 1px solid #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 -3px 6px rgba(0,0,0,.6), 0 6px 14px rgba(0,0,0,.55); }
+.remote .rm-eye { align-self: center; width: 22px; height: 8px; border-radius: 6px; background: radial-gradient(ellipse at 40% 30%, #5a2228, #1a0608); margin-bottom: 2px; }
+.remote .btn { margin: 0; min-height: 0; font-size: 10px; letter-spacing: .02em; color: #d8dde2; border: 1px solid #050607; background: linear-gradient(#3a3e44, #24272b);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 1px 0 #000; border-radius: 7px; padding: 3px 4px; line-height: 1.15; }
+.remote .btn:active { transform: translateY(1px); box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
+.remote .btn:disabled, .remote .btn.off { opacity: .35; cursor: default; }
+.remote .rm-live { background: linear-gradient(#7a1d22, #4a0d11); color: #ffd6d6; border-radius: 12px; font-weight: 700; }
+.remote .rm-live.on { background: linear-gradient(#d0333b, #8a1218); color: #fff; box-shadow: 0 0 8px rgba(255, 70, 80, .55), inset 0 1px 0 rgba(255,255,255,.25); }
+.remote .rm-chans { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.remote .rm-ch { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 3px 2px; border-radius: 9px; }
+.remote .rm-ch i { font-style: normal; font-size: 12px; font-weight: 700; color: #fff; }
+.remote .rm-ch span { font-size: 8px; color: #aeb6bd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.remote .rm-ch.on { background: linear-gradient(#4b6b52, #2c4432); border-color: #0d1a10; }
+.remote .rm-ch.bet i::after { content: '•'; color: #e9c46a; margin-left: 2px; }
+.remote .rm-rocker { display: flex; flex-direction: column; gap: 2px; border-radius: 12px; padding: 2px; background: #111316; }
+.remote .rm-rocker .btn { border-radius: 10px 10px 3px 3px; } .remote .rm-rocker .btn + .btn { border-radius: 3px 3px 10px 10px; }
+.remote .rm-row { display: flex; justify-content: space-between; gap: 3px; }
+.remote .rm-round { flex: 1; border-radius: 50%; aspect-ratio: 1; padding: 0; display: grid; place-items: center; font-size: 10px; }
+.remote .rm-stats { background: linear-gradient(#2e4a6b, #1b2e45); color: #dbe9ff; }
+.remote .rm-dpad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 22px); gap: 2px; align-self: center; width: 76px; padding: 3px; border-radius: 50%; background: #101215; }
+.remote .rm-dpad.off { opacity: .45; }
+.remote .rm-dpad .up { grid-area: 1 / 2; } .remote .rm-dpad .lt { grid-area: 2 / 1; } .remote .rm-dpad .rt { grid-area: 2 / 3; } .remote .rm-dpad .dn { grid-area: 3 / 2; }
+.remote .rm-dpad .btn { padding: 0; font-size: 9px; border-radius: 6px; }
+.remote .rm-ok { grid-area: 2 / 2; display: grid; place-items: center; font-size: 8px; color: #8f979e; border-radius: 50%; background: #2a2d31; }
 .remote .rm-dev { opacity: .7; }
+.remote .rm-brand { align-self: center; font-size: 7px; letter-spacing: .25em; color: #6d747a; margin-top: 4px; }
+@media (max-width: 720px) { .bb-set, .book-wallbox { flex-direction: column; } .remote { flex-basis: auto; width: 100%; max-width: 320px; } }
 
 /* MX-21 the Grid Iron matchups in the tuner */
 .mx .mx-kind { border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
@@ -2021,3 +2050,39 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .lg-pic { image-rendering: pixelated; border-radius: 4px; }
 .lg-gear { display: grid; place-items: center; width: 70px; height: 70px; border-radius: 8px; }
 .lg-jacket { background: linear-gradient(180deg, #3b2f5c, #241c3a); } .lg-wallet { background: linear-gradient(180deg, #6b4a2b, #4a321c); }
+
+/* TK-12 a ticket is a receipt: narrow, printed top to bottom, every line item wrapping */
+.bticket.receipt { width: 176px; max-width: 176px; padding: 10px 10px 6px; gap: 6px; font-family: 'Courier New', ui-monospace, monospace; font-size: 11px; line-height: 1.3; color: #26221c;
+  background: linear-gradient(180deg, #f7f3ea, #ece6d6); border-radius: 0; box-shadow: 0 3px 10px rgba(0,0,0,.45);
+  -webkit-mask: radial-gradient(circle 4px at 6px 100%, transparent 98%, #000) 0 0 / 12px 100% repeat-x; mask: radial-gradient(circle 4px at 6px 100%, transparent 98%, #000) 0 0 / 12px 100% repeat-x; padding-bottom: 12px; }
+.bticket.receipt.parlay { background: linear-gradient(180deg, #f1f6e8, #e2ecd2); }
+.bticket.receipt .tk-head { align-items: center; text-align: center; gap: 1px; border-bottom: 1px dashed rgba(38,34,28,.5); padding-bottom: 5px; }
+.bticket.receipt .tk-head b { font-family: inherit; font-size: 11px; letter-spacing: .12em; }
+.bticket.receipt .tk-head span { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.bticket.receipt .tk-legs { gap: 6px; }
+.bticket.receipt .tk-legs li { display: flex; flex-direction: column; gap: 1px; padding-bottom: 5px; border-bottom: 1px dotted rgba(38,34,28,.35); }
+.bticket.receipt .tk-game { font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; white-space: normal; overflow-wrap: anywhere; }
+.bticket.receipt .tk-bet { font-weight: 700; white-space: normal; overflow-wrap: anywhere; }
+.bticket.receipt .tk-dots { display: flex; justify-content: space-between; gap: 6px; }
+.bticket.receipt .tk-stamp { align-self: flex-end; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 10px; padding: 0 4px; border: 2px solid currentColor; border-radius: 3px; transform: rotate(-4deg); }
+.bticket.receipt .st-won .tk-stamp { color: #2f6b1d; } .bticket.receipt .st-lost .tk-stamp { color: #a32b1d; } .bticket.receipt .st-lost .tk-bet { text-decoration: line-through; opacity: .7; }
+.bticket.receipt .tk-foot { flex-direction: column; align-items: stretch; gap: 1px; border-top: 0; padding-top: 0; }
+.bticket.receipt .tk-tot { display: flex; justify-content: space-between; text-transform: uppercase; font-size: 10.5px; }
+.bticket.receipt .tk-state { text-align: center; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin-top: 3px; }
+.bticket.receipt .tk-bar { height: 16px; margin-top: 4px; background: repeating-linear-gradient(90deg, #26221c 0 1px, transparent 1px 3px, #26221c 3px 5px, transparent 5px 6px, #26221c 6px 7px, transparent 7px 10px); opacity: .75; }
+.tk-rack { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.held-ticket .bticket.receipt, .bb-tickets .bticket.receipt { width: 176px; max-width: 176px; }
+.tk-held { display: inline-flex; gap: 4px; align-items: flex-start; }
+
+/* BK-30 the bet tracker beside the set */
+.wall-side { flex: 0 0 260px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.wall-side .remote { align-self: flex-start; }
+.bet-tracker { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px; background: rgba(8, 14, 10, .85); border: 1px solid rgba(120, 200, 140, .25); }
+.bet-tracker .tr-head { display: flex; flex-direction: column; } .bet-tracker .tr-head b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.bet-tracker .tr-row { display: grid; grid-template-columns: 76px 1fr auto; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px solid rgba(255,255,255,.07); }
+.bet-tracker .tr-state { font-weight: 800; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; text-align: center; padding: 3px 4px; border-radius: 4px; background: rgba(255,255,255,.08); }
+.bet-tracker .st-winning .tr-state, .bet-tracker .st-won .tr-state { background: #2f7a32; color: #eaffea; }
+.bet-tracker .st-losing .tr-state, .bet-tracker .st-lost .tr-state { background: #8e2626; color: #ffe9e9; }
+.bet-tracker .st-level .tr-state { background: #7a6a22; color: #fff6d8; }
+.bet-tracker .tr-what { display: flex; flex-direction: column; min-width: 0; } .bet-tracker .tr-what b, .bet-tracker .tr-what small { overflow-wrap: anywhere; }
+.bet-tracker .tr-price { font-size: 11px; opacity: .8; }

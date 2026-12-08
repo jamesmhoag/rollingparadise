@@ -94,7 +94,7 @@ ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some(
   const pre = snaps.flatMap((e) => (e.pre || []).map((x) => ({ ...x, e })));
   ok(['look', 'shift', 'motion', 'check', 'dcheck', 'slide', 'quick'].every((k) => pre.some((x) => x.kind === k)), 'GK-10 the look, shifts, motion, checks both ways, the slide and the quick snap at the line');
   ok(pre.filter((x) => x.kind === 'shift' || x.kind === 'motion').every((x) => [1, 2, 3, 4, 5].includes(x.who)) && snaps.every((e) => (e.pre || []).filter((x) => x.kind === 'motion').length <= 1 && (!(e.pre || []).some((x) => x.kind === 'motion') || e.pre.filter((x) => x.kind !== 'quick').at(-1).kind === 'motion')), 'GK-10 only a back, a receiver or the end moves, one at a time, the motion last');
-  ok(pre.filter((x) => x.kind === 'motion').every((x) => x.s <= 2.2 + 1e-9), 'GK-10 the man in motion is going at the snap');
+  ok(pre.filter((x) => x.kind === 'motion').every((x) => x.s <= 6 + 1e-9 && (!x.path || Math.hypot(x.path.at(-1) - x.path.at(-3), x.path.at(-2) - x.path.at(-4)) > 0.15)), 'GK-10 the man in motion is going at the snap (GK-10b: his own run, still moving as the ball is snapped)');
   ok(pre.filter((x) => (x.kind === 'shift' || x.kind === 'motion') && x.shows === true && x.res !== 'rev').every((x) => ['box', 'man', 'blitz'].includes(x.e.def) || pre.some((y) => y.e === x.e && y.kind === 'dcheck' && y.s < x.s)), 'GK-10 a man going with the shift shows man coverage');
   ok(pre.filter((x) => x.kind === 'quick').every((x) => x.e.tempo === 'hurry' || x.e.tempo === 'nohuddle'), 'GK-10 the quick snap, without a huddle');
   // GK-11 the huddle breaks with about 20 on the play clock; without one, they are set long before

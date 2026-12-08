@@ -225,7 +225,7 @@ export function playSnap(ctx) {
     // (MX-6 an escape, held or slipped: nobody wins it, no ground changes hands; a holder squares up again; MX-11 but a
     // runner wrapped and still going keeps his legs driving: a little of his ground, as an escape's outcome in a tackle)
     else if (mu.kind === 'tackle' || mu.kind === 'passrush') { W = 'E'; f = 0.35; } /* (the engager whose target lies through the engaged, the runner's goal line, the rusher's passer: his feet keep going) */
-    else { const push = (E.ef.pow - holdOf(H, 'pow')) * T.gPow * 0.25; mu.c[0] += g[0] * push; mu.c[1] += g[1] * push; if (eAgg && s.res === 'hold' && mu.kind !== 'passrush') { mu.along = Math.max(-0.8, mu.along - T.square); mu.side *= 1 - T.square; } return; } // (read and held: only weight leans, and a holder who read him squares up again)
+    else { const push = (E.ef.pow - holdOf(H, 'pow')) * T.gPow * 0.25 * (mu.kind === 'runblock' || mu.kind === 'climb' ? H.length : 1); /* (GM-9a an escape against a double still gives ground: two men's weight against his) */ mu.c[0] += g[0] * push; mu.c[1] += g[1] * push; if (eAgg && s.res === 'hold' && mu.kind !== 'passrush') { mu.along = Math.max(-0.8, mu.along - T.square); mu.side *= 1 - T.square; } return; } // (read and held: only weight leans, and a holder who read him squares up again)
     const ep = E.ef, hp = { pow: holdOf(H, 'pow'), spd: holdOf(H, 'spd'), agi: holdOf(H, 'agi'), tec: holdOf(H, 'tec') }, sg = mu.side >= 0 ? 1 : -1;
     if (W === 'E') {
       const drive = (x) => { mu.c[0] += g[0] * x; mu.c[1] += g[1] * x; mu.drive += x; };
@@ -275,9 +275,13 @@ export function playSnap(ctx) {
     plan(QB, 'hand', { boot: -dir });
     // each lineman his man across, the spare one doubling and climbing (GM-5, GM-6); the tight end the edge
     const front = [...dl, ...(box ? [lbs[0]] : [])].sort((a, b) => a.w - b.w), ol = [...line].sort((a, b) => a.w - b.w);
-    ol.forEach((x, n) => { const target = front[Math.min(front.length - 1, Math.round(n * (front.length - 1) / 4))]; plan(x, 'runblock', { target }); });
-    const used = new Map(); for (const x of ol) used.set(x.target, (used.get(x.target) || 0) + 1);
-    for (const x of ol) if (used.get(x.target) > 2) { x.target = null; x.job = 'climb'; }
+    // GM-9a the hole is made where the play is going: the man over the hole (the point of attack) is doubled by the two
+    // linemen either side of him, a two on one that moves him; the rest of the line each take the man across and turn
+    // him away from the hole (GM-3: the holders win ground away from what he wants); a spare man climbs
+    const poa = front.slice().sort((a, b) => Math.abs(a.w - hole) - Math.abs(b.w - hole))[0], pair = ol.slice().sort((a, b) => Math.abs(a.w - poa.w) - Math.abs(b.w - poa.w)).slice(0, 2);
+    const rest = front.filter((x) => x !== poa), others = ol.filter((x) => !pair.includes(x));
+    for (const x of pair) plan(x, 'runblock', { target: poa, combo: true });
+    others.forEach((x) => { const tg = rest.filter((y) => !others.some((z) => z !== x && z.target === y)).sort((a, b) => Math.abs(a.w - x.w) - Math.abs(b.w - x.w))[0]; plan(x, tg && Math.abs(tg.w - x.w) < 4 ? 'runblock' : 'climb', { target: tg && Math.abs(tg.w - x.w) < 4 ? tg : null }); });
     plan(O[5], 'runblock', { target: dir > 0 ? dl[3] : lbs[2] });
     for (const r of [O[2], O[3], O[4]]) plan(r, 'stalk', { target: null });
   } else if (!kick) {
@@ -457,8 +461,8 @@ export function playSnap(ctx) {
   const becomeCarrier = (a) => { car = a; a.job = 'carry'; a.state = 'r'; if (a.eng) release(a.eng); };
   const runnerAim = (a) => {
     // to the hole first, then up the field to the side with fewest free defenders in front (a cutback when it fills)
-    if (a.hole != null && ahead(a, { d: 0 }) < 0 && poss === 0 && !a.past) { a.past = a.d >= -0.2; return [Math.max(a.d + 2, 0.5), a.hole]; }
-    a.past = true;
+    if (a.hole != null && ahead(a, { d: 0 }) < 0 && poss === 0 && !a.past) { a.past = a.d >= -0.2; const w2 = holeRead(a); return [Math.max(a.d + 2, 0.5), w2]; }
+    a.past = true; a.wait = 0;
     let best = 0, bestS = -1e9;
     const e = a.p.el ?? 0.5, out = ctx.clock === 'out' && poss === 0 && a.d > 1, keepIn = ctx.clock === 'in' && poss === 0; // (GK-6 the clock: out of bounds, or kept in)
     for (const dw of [-6, -3, 0, 3, 6]) { const pt = { d: a.d + sign() * 5, w: clamp(a.w + dw, 1, WID - 1) }; let s = -Math.abs(dw) * 0.15 * (2 - e) + (dw === a.lane ? 0.6 : 0);
@@ -469,6 +473,28 @@ export function playSnap(ctx) {
     if (out && Math.min(a.w, WID - a.w) < 10) return [a.d + sign() * Math.min(a.w, WID - a.w) * 0.6, a.w < MID ? -1 : WID + 1]; // (GK-6 chasing the clock, within ten yards of it: for the sideline at an angle, out of bounds, the clock stopped)
     return [a.d + sign() * 6, clamp(a.w + best, 0.6, WID - 0.6)];
   };
+  // GM-9b the runner's read of the line (no odds: what he sees). The hole the play is going to, open (nobody free in it
+  // and no block standing in it), he hits at full speed, no read, cutting straight into it from the handoff. Filled,
+  // he reads it: an aggressive man hits it anyway where the man in it is no bigger than he is, else looks for the
+  // nearest other gap; an elusive man looks for any lane that has opened (another gap, the cutback, bouncing it
+  // outside) and goes for it, and with nothing there waits a beat behind his blocks to see what develops (patience,
+  // by his reading), then goes. He looks again every few tenths until he is past the line. → the gap he goes for (w)
+  const GAPS = [0.8, 2.3, 3.6, 5.5, 9.5];
+  const clogOf = (a, wg) => { let c = 0; for (const x of A) { if (t < x.downTo || x.d < a.d - 0.5 || x.d > 3 || x === a) continue; const dw2 = Math.abs(x.w - wg); if (dw2 > 1.5) continue;
+      const near = 1 - dw2 / 1.5; if (x.side !== poss) c += near * (x.eng ? 0.4 : 1) * (a.agg ? clamp(0.6 + (x.ef.pow - a.ef.pow), 0.2, 1.4) : 1); else if (x.eng) c += near * 0.25; } return c; };
+  const holeRead = (a) => {
+    a.agg ??= (a.p.el ?? 0.5) < 0.45 || a.ef.pow > a.ef.agi + 0.1;
+    if (a.committed != null) return a.committed;
+    if (t < (a.lookAt ?? 0)) return a.goW ?? a.hole;
+    a.lookAt = t + 0.1 + 0.25 * (1 - a.in('reading').spd);
+    const plan0 = clogOf(a, a.hole); if (plan0 < 0.5) { a.committed = a.hole; a.goW = a.hole; a.slowRun = 1; return a.hole; } // (open: hit it)
+    const opts = GAPS.flatMap((g) => [w0 + g, w0 - g]).filter((g) => g > 1 && g < WID - 1).map((g) => ({ g, c: clogOf(a, g) }));
+    const score = (o) => -o.c * 3 - Math.abs(o.g - a.hole) * (a.agg ? 0.3 : 0.07);
+    const best = opts.sort((x, y) => score(y) - score(x))[0];
+    if (a.agg && plan0 < 1.2) { a.goW = a.hole; a.slowRun = 1; return a.hole; } // (aggressive: into it anyway, a man his size in it)
+    if (best && best.c < 0.6) { a.goW = best.g; a.slowRun = 1; if (Math.abs(best.g - a.hole) > 0.6) moves.push({ tt: t, kind: 'readr', by: a.i, of: -1, m: Math.abs(best.g - w0) > 5 ? 'spd' : 'agi' }); return best.g; } // (a lane: there)
+    a.wait = (a.wait ?? 0) + 0.1; if (a.wait < 0.3 + 0.4 * a.in('reading').tec && !a.agg) { a.slowRun = 0.35; return a.goW ?? a.hole; } // (patience: a beat behind his blocks)
+    a.goW = best ? best.g : a.hole; a.slowRun = 1; return a.goW; };
   // ---- ends ----
   const endPlay = (r, who = null) => { if (over) return; over = true; res = r; if (who) tk = who; };
   // ---- the pass ----
@@ -516,6 +542,37 @@ export function playSnap(ctx) {
     if (tipper && trial([tipper], [QB], 'tip', 'defending', 'passing').res === 'win') { thr.res = 'tip'; thr.by = tipper.i; thr.on = false; ball.flight = { t0: t, from: [QB.d, QB.w], to: [tipper.d + 1.5 * sign(), tipper.w + (tipper.w > QB.w ? 1.2 : -1.2)], air: 0.7, r: null, tip: tipper }; moves.push({ tt: t, kind: 'tip', by: tipper.i }); }
   };
   const throwAway = () => { thr = { t: Math.round(t * 100) / 100, from: [QB.d, QB.w], to: [QB.d + 12, QB.w < MID ? -3 : WID + 3], air: 1, tgt: -1, res: 'away', on: false, by: -1 }; threw = true; ball.flight = { t0: t, from: [QB.d, QB.w], to: thr.to, air: 1, r: null }; };
+  // ---- GK-10b before the snap: the shifts, the motion and the safety's creep run as pre-snap routes ----
+  // Each man moving before the snap moves as he moves in the play, by his own numbers (his speed, getting up to it,
+  // turning by his agility) and round his team-mates, never through them: a man going across the formation runs his
+  // route round the back of the line (behind the tackles, then out to his spot). A shift is a jog to his new spot and
+  // set; the motion is a jog that is still going at the snap; the man covering him goes with him when it is man. Each
+  // path is kept on its move (x.path: [d, w, …] every tenth; x.cpath the cover's), and the move takes as long as his
+  // legs take (x.dur). Nobody else moves; at the end everyone is back where the snap has him.
+  if (!kick && ctx.pre?.length) {
+    const keep = A.map((a) => [a.d, a.w, a.vd, a.vw]), moves = ctx.pre.filter((x) => x.kind === 'shift' || x.kind === 'motion' || x.kind === 'look').sort((x, y) => y.s - x.s);
+    // (each man where he first lined up: before his first move)
+    for (const x of moves.slice().reverse()) if (x.kind !== 'look') { const a = A[x.who]; a.w = x.from; if (x.shows && x.cov != null) { const c = A[x.cov]; c.w = clamp(c.home[1] + (x.from - x.to), 1, WID - 1); } }
+    for (const a of A) { a.vd = 0; a.vw = 0; }
+    const run1 = (a, pts, slow, motion, cov) => { // (to each point in turn, as fast as he goes at this pace; → the path, his and his cover's)
+      const path = [], cp = [], off = cov ? cov.w - a.w : 0, mdir = Math.sign(pts[pts.length - 1][1] - a.w) || 1; let k = 0, n = 0;
+      while (k < pts.length && n < 120) { const [pd, pw] = pts[k], last = k === pts.length - 1; go(a, pd, motion && last ? pw + mdir * 4 : pw, slow); a.d += a.vd * DT; a.w += a.vw * DT;
+        if (cov) { go(cov, cov.d, a.w + off, slow * 1.05); cov.d += cov.vd * DT; cov.w += cov.vw * DT; }
+        path.push(Math.round(a.d * 10) / 10, Math.round(a.w * 10) / 10); if (cov) cp.push(Math.round(cov.d * 10) / 10, Math.round(cov.w * 10) / 10); n++;
+        const near = motion && last ? (pw - a.w) * mdir <= 0.2 : hyp(pd - a.d, pw - a.w) < (last ? 0.12 : 0.8); if (near && (!last || motion || spdOf(a) < 0.3)) k++; }
+      if (!motion) { a.vd = 0; a.vw = 0; if (cov) { cov.vd = 0; cov.vw = 0; } } return { path, cp }; };
+    for (const x of moves) {
+      if (x.kind === 'look') { const fs = A[x.who]; const a1 = run1(fs, [[fs.home[0] - 3, fs.home[1]], [fs.home[0], fs.home[1]]], 0.35, false, null); x.path = a1.path; x.dur = Math.round(a1.path.length / 2) / 10; continue; }
+      const a = A[x.who], d0 = a.home[0], cross = Math.sign(x.from - w0) !== Math.sign(x.to - w0) || Math.min(Math.abs(x.from - w0), Math.abs(x.to - w0)) < 5.5, back = Math.min(d0, -2.6);
+      const pts = [...(cross && d0 > -2.6 ? [[back, w0 + Math.sign(x.from - w0 || 1) * 6], [back, w0 + Math.sign(x.to - w0 || 1) * 6]] : []), [x.kind === 'motion' ? Math.min(d0, back + 0.4) : d0, x.to]];
+      const cov = x.shows && x.cov != null ? A[x.cov] : null, r1 = run1(a, pts, x.kind === 'motion' ? 0.85 : 0.5, x.kind === 'motion', cov);
+      x.path = r1.path; if (cov) x.cpath = r1.cp; x.dur = Math.round(r1.path.length / 2) / 10; if (x.kind === 'motion') x.s = x.dur; /* (in motion: he goes as long before the snap as his run takes) */ else x.s = Math.max(x.s, x.dur + 1); // (a shift is set a full second before the snap)
+    }
+    A.forEach((a, n) => { [a.d, a.w, a.vd, a.vw] = keep[n]; });
+    // (the man in motion is wherever his run has him at the snap, going as fast as he was: the running start)
+    const mo = moves.find((x) => x.kind === 'motion'); if (mo?.path) { const a = A[mo.who], P2 = mo.path, n2 = P2.length; a.d = P2[n2 - 2]; a.w = P2[n2 - 1]; a.vd = n2 >= 4 ? (P2[n2 - 2] - P2[n2 - 4]) / DT : 0; a.vw = n2 >= 4 ? (P2[n2 - 1] - P2[n2 - 3]) / DT : 0; a.home = [a.d, a.w]; }
+    if (ctx.lite) for (const x of moves) { delete x.path; delete x.cpath; } // (nobody to draw them for)
+  }
   // ---- the loop ----
   if (kick) becomeCarrier(O[0]); // (caught: he has it)
   record();
@@ -578,9 +635,9 @@ export function playSnap(ctx) {
     if (t < a.downTo) { a.state = 'd'; return; }
     if (t < (a.setTo ?? 0)) return;
     if (a.state === 'd' || a.state === 'k' && t >= a.beatTo) a.state = 'r';
-    if (a === car && !a.eng) { const [d2, w2] = runnerAim(a); a.state = 'r'; go(a, d2, w2); return; }
+    if (a === car && !a.eng) { const [d2, w2] = runnerAim(a); a.state = 'r'; go(a, d2, w2, a.past ? 1 : a.slowRun ?? 1); return; }
     // the combo (GM-5): the second man on a double comes off it to the second level once the first has his man
-    if (a.eng && isRun && a.eng.kind === 'runblock' && a.eng.as.length > 1 && a.eng.as[0] !== a && (a.eng.last === 'win' || a.eng.last === 'hold')) { leave(a.eng, a); a.job = 'climb'; } // (GM-31 the first has his man: the second off to the next level)
+    if (a.eng && isRun && a.eng.kind === 'runblock' && a.eng.as.length > 1 && a.eng.as[0] !== a && (a.eng.last === 'win' || a.eng.last === 'hold') && (a.eng.drive <= -0.6 || t > 0.7 || D.some((x) => !x.eng && x.d > 1.5 && x.d < 6 && Math.abs(x.w - a.w) < 3 && dist(x, a) < 3.5))) { /* (GM-9a the combo: the double drives him first, then the second climbs to the backer coming to the hole) */ leave(a.eng, a); a.job = 'climb'; } // (GM-31 the first has his man: the second off to the next level)
     if (a.screenOff && t >= a.screenOff) { a.screenOff = 0; if (a.eng) release(a.eng); a.job = 'screen'; }
     if (a.eng) { const mu = a.eng; // (in a contact: at his place by it, moving with it as the ground goes)
       if (!mu.c) { const o = mu.as.includes(a) ? mu.rs[0] : mu.a; a.state = 'b'; go(a, o.d + (a.side === 0 ? -0.9 : 0.9), o.w, 0.3); return; }

@@ -2,7 +2,7 @@
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
 import { devShopRow, devOn } from './dev.js';
-import { follow, finishIfOver, startAtFor, scoreOnSet, remoteEl, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet, warmBook, openBook } from './bookui.js';
+import { follow, finishIfOver, startAtFor, gameNow, betTracker, remoteEl, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet, warmBook, openBook } from './bookui.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
 import { openPack } from './foilpack.js';
@@ -460,8 +460,13 @@ function bookPanel() {
   const stakeRow = h('div', { class: 'row wrap bb-stake' }, modeBtns, h('span', { class: 'cap', text: tx('floor.stake-per-ticket') }), btn('−', () => setStake(stake / 2), null, 'small'), stakeNum, btn('+', () => setStake(stake * 2), null, 'small'), btn(tx('floor.min'), () => setStake(B.min), null, 'small'), btn(tx('floor.10-of-purse'), () => setStake(run.purse * 0.1), null, 'small'), btn(tx('floor.half'), () => setStake(run.purse / 2), null, 'small'),
     h('small', { class: 'dim', text: `${tx('floor.minimum-on-this-floor', { min: cents(B.min) })} · ${tx('book.rules', { n: R.legsAGame(), cap: R.ticketCap(run) })}` }));
   const bbBet = h('div', { class: 'bb-bet' }, stakeRow, bbBadge, bbDraft, parBar, bbBoard);
-  const remote = remoteEl(() => rowOf.get(focus), (d) => step(d), devOn());
-  const big = h('div', { class: 'bigboard' }, bbWallet, bbPick, h('div', { class: 'bb-main' }, h('div', { class: 'bb-screen' }, bbFrame, remote.el, h('div', { class: 'row between' }, bbTitle, bbStatus), bbTickets), h('div', {}, bbClosed, bbBet)));
+  // BK-30 the bet tracker: every bet held on these games, how it would go if each game ended on the play its set shows
+  const nowOf = (key) => { const rr = rowOf.get(key); const ch = rr?.ch || rr?.set?.channel; return ch && rr.ev.bet ? gameNow(ch, rr.ev) : null; };
+  const bbTrack = h('div', { class: 'bb-track' }), wallTrack = h('div', { class: 'bb-track' });
+  const trackOn = (box) => { const keys = rows.map((r) => r.ev.key), el = betTracker(run, keys, nowOf), sig = el ? el.textContent : ''; if (box._sig === sig) return; box._sig = sig; box.replaceChildren(...(el ? [el] : [])); };
+  const chans = (list, big2) => list.map((r, n) => ({ key: r.ev.key, num: n + 1, name: r.sp.name, on: big2 && view === 'big' && r.ev.key === focus, bet: R.ticketsHeld(run).some((tk) => tk.legs.some((l) => l.key === r.ev.key)), status: statusOf(r.ev) })); // (TV-20a the remote's channels: a button for each game)
+  const remote = remoteEl(() => rowOf.get(focus), (d) => step(d), devOn(), { channels: () => chans(rows, true), tune: (key) => goView('big', key) });
+  const big = h('div', { class: 'bigboard' }, bbWallet, bbPick, h('div', { class: 'bb-main' }, h('div', { class: 'bb-screen' }, h('div', { class: 'bb-set' }, bbFrame, remote.el), bbTrack, h('div', { class: 'row between' }, bbTitle, bbStatus), bbTickets), h('div', {}, bbClosed, bbBet)));
   const wall = rows.some((r) => !r.away) ? h('div', { class: 'book-wall' }, rows.filter((r) => !r.away).map((r) => r.el)) : h('p', { class: 'sub', text: tx('floor.book-dark') });
   const boardOf = (r) => r.board ??= oddsBoard(r.ev, r.sp, (i, m) => pick(r.ev, i, m), (i, m) => ticketTip(r.ev, i, m));
   // the set in frame: the focused game's own, taken off the wall (and put back when the board moves on or closes)
@@ -474,7 +479,8 @@ function bookPanel() {
     viewBtn.classList.toggle('on', view === 'big'); root.closest('.panel')?.classList.toggle('book-big', view === 'big'); render(); };
   const step = (d) => { const list = rows.map((r) => r.ev.key), at = list.indexOf(focus); goView('big', list[(at + d + list.length) % list.length]); };
   const viewBtn = btn(tx('book.big'), () => goView(view === 'big' ? 'wall' : 'big'), () => tx(view === 'big' ? 'book.wall.tip' : 'book.big.tip'), 'small book-view'); viewBtn.dataset.guide = 'btn:book-big';
-  const wallBox = h('div', {}, wall);
+  const wallRemote = remoteEl(() => null, (d) => step(d), false, { channels: () => chans(rows.filter((r) => !r.away), false), tune: (key) => goView('big', key) });
+  const wallBox = h('div', { class: 'book-wallbox' }, wall, rows.some((r) => !r.away) ? h('div', { class: 'wall-side' }, wallRemote.el, wallTrack) : null); /* (TV-20 the remote by the wall too: a channel picks that game's set up close) */
   const root = h('div', { class: 'book' }, head(tx('tuner.book'), tx('floor.are-you-here-to'), 'book'), h('div', { class: 'row book-top' }, viewBtn, packBtn()), wallBox, big);
   function render() {
     tween(stakeNum, stake, cents, 250); awayGames();
@@ -485,7 +491,7 @@ function bookPanel() {
       swapText(status, held.length ? `${tx('book.bb.ticket')} · ${statusOf(ev)}` : statusOf(ev, legs));
       tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : ev.sport === 'fastcar' ? 'floor.tv-quali' : ev.sport === 'beast' ? 'floor.tv-paddock' : R.tvGame(ev.sport) ? 'floor.tv-studio' : 'floor.tv-test', { sport: sp.name }) + tx('book.tv.lift'));
     }
-    if (view !== 'big') return;
+    if (view !== 'big') { wallRemote.update(); trackOn(wallTrack); return; }
     const r = rowOf.get(focus); if (!r) return;
     const { ev, sp } = r, legs = legsOn(ev), held = heldOn(ev.key);
     remote.update();
@@ -501,11 +507,11 @@ function bookPanel() {
     put(bbTitle, `${ev.key}`, () => [h('h3', { text: R.eventName(ev, sp) }), h('small', { class: 'dim', text: `“${R.eventLine(ev, sp)}”` })]);
     swapText(bbStatus, statusOf(ev, legs));
     // the tickets you hold on it, Check once it is over (TK-5)
-    const scoreOf = (key) => { const rr = rowOf.get(key); return rr?.ch || rr?.set?.channel ? scoreOnSet(rr.ch || rr.set.channel, rr.ev) : null; };
     const allReady = R.ticketsHeld(run).filter((tk) => R.ticketReady(run, tk));
-    put(bbTickets, `${held.map(stateOf).join(';')}|${held.map((tk) => tk.legs.map((l) => R.legState(run, l, scoreOf(l.key))).join()).join()}|${allReady.length}`, () => [
+    put(bbTickets, `${held.map(stateOf).join(';')}|${allReady.length}|${held.map((tk) => tk.legs.map((l) => R.eventOf(run, l.key)?.done ? 1 : 0).join()).join()}`, () => [
       ...(allReady.length > 1 ? [btn(tx('book.tk.checkAll', { n: allReady.length }), () => allReady.forEach((tk) => check(tk)), () => tx('book.tk.checkAll.tip'), 'small go tk-all')] : []),
-      ...held.map((tk) => ticketEl(run, tk, { check, toss, scoreOf }))]); // (TK-12 held up beside the set, each leg's state live; every finished one checked at once)
+      h('div', { class: 'tk-rack' }, ...held.map((tk) => ticketEl(run, tk, { check, toss })))]); // (TK-12 the receipts held up beside the set; every finished one checked at once)
+    trackOn(bbTrack);
     // its board: every line and prop, until a ticket goes on it (TK-4); a game from an earlier floor only checks
     bbBet.style.display = ev.bet || r.away ? 'none' : '';
     swapText(bbClosed, r.away ? tx('book.bb.closed.away') : ev.done ? tx(held.length ? 'book.bb.closed.final' : 'book.bb.closed.settled') : ev.bet ? tx('book.bb.closed.live') : ''); bbClosed.style.display = ev.bet || r.away ? '' : 'none';

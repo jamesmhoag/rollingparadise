@@ -3,6 +3,7 @@
 // its game is over (commercials, the Paradise Sports open, the desk, the game's replays, then the day's highlights and
 // the legacy reel round and round, the anchors between), and the legacy montage a studio show comes back from its
 // commercials on. The moments, the story and the legacy are sport/highlights.js; this is the pictures.
+import { drawFlag } from '../flag.js';
 import { ident, logoCentred } from '../station.js';
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, screen, SAFE_X, SAFE_Y } from '../pix.js';
 import { commercial, studioSet, studioWall, centred, packingChannel, bigHead, crowdHead } from './packing.js';
@@ -607,7 +608,7 @@ export function pregameShow(o) {
   if (o.names?.length === 2) for (const nm of o.names) segs.push(...bestReel(o.sport, 2, { teams: [nm] }, t('tv.pv.teamplays', { team: nm }), ''));
   for (const rec of (o.recent || []).filter(Boolean)) { const d = readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').sort((a, c) => legacyScore(c) - legacyScore(a)).slice(0, 1)); if (d) for (const m of d.clips) segs.push(clipSeg(d.ch, m, labelOf(m, d.names, d.rec), up(t('tv.pg.last')))); }
   if (o.names.length === 2 && o.sport !== 'dribblehoops') segs.push(fixed('anthem', PRE_ANTHEM, // (DribbleHoops has its own, in the building with both benches: DB-37)
-     (scr, into, sec) => anthemCard(scr, into / PRE_ANTHEM, sec, o)));
+     (scr, into, sec) => (o.anthem ? o.anthem(scr, into / PRE_ANTHEM, sec) : anthemCard(scr, into / PRE_ANTHEM, sec, o))));
   let at = 0; for (const g of segs) { g.t = at; at += g.dur; }
   return { dur: at, segs, draw(scr, sec, wall = sec) { const g = segs.find((x) => sec < x.t + x.dur) || segs[segs.length - 1]; g.draw(scr, sec - g.t, wall); } };
 }
@@ -634,10 +635,8 @@ function warmUp(scr, into, sec, field, p, team) {
 function anthemCard(scr, k, sec, o) {
   scr.fill(S); scr.rect(0, 0, SW, 40, M);
   for (let r = 0; r < 5; r++) for (let x = 4 + (r % 2) * 5; x < SW; x += 10) crowdHead(scr, x, 50 + r * 11 - (Math.sin(sec * 3 + x * 0.3 + r) > 0.6 ? 1 : 0), ANIMALS[(x * 7 + r * 5) % ANIMALS.length], (x + r) % 2 ? 1 : -1, 1, true);
-  // the banner: a flag on a pole, waving
-  scr.rect(30, 4, 2, 40, K);
-  for (let x = 0; x < 90; x++) { const y = 6 + Math.round(Math.sin(sec * 4 - x * 0.12) * 2); scr.rect(32 + x, y, 1, 18, x % 30 < 15 ? W : H); }
-  centred(scr, up(t('tv.bug')).slice(0, 20), 13 + Math.round(Math.sin(sec * 4 - 3) * 2), K);
+  // the flag: the league's, flying from its pole over the stand (ui/flag.js, as Globall's anthem)
+  drawFlag(scr, 26, 4, 96, 36, sec, { poleTo: 46 });
   scr.rect(0, 104, SW, 16, K); centred(scr, up(t('tv.pg.anthem')), 106, W); centred(scr, up(`${o.names[0]} · ${o.names[1]}`).slice(0, 38), 113, H);
 }
 // A section's title card: what is coming up, over the network's stripes
@@ -948,11 +947,11 @@ export function withCutaways(ch, sport, names = null, rec = null) {
   const list = () => (cuts ??= cutawaysOf(sport, { ...show, overAt: ch.overAt }, undefined, rec));
   return { ...ch, get cutaways() { return list(); }, draw(scr, sec) {
     const w = list().find((x) => sec >= x.a && sec < x.b); if (!w) return ch.draw(scr, sec);
-    if (w.kind === 'crowd') return fanShot(scr, sec, w);
-    if (w.kind === 'player') return mvpCard(scr, Math.min(1, (sec - w.a) / 1.2), sec, w.card);
+    if (w.kind === 'crowd') { fanShot(scr, sec, w); ch.overlay?.(scr, sec); return; } // (GB-7b the score bug stays over the broadcast's cutaways)
+    if (w.kind === 'player') return mvpCard(scr, Math.min(1, (sec - w.a) / 1.2), sec, w.card); // (a full card of its own: no bug)
     // (the instant replay: the play's action slowed to fit the stop, framed on it)
     const r = replayOf(w.m), len = r.slow[1] - r.slow[0], sp = Math.min(0.55, len / (w.b - w.a)), ts = Math.min(r.slow[1], r.slow[0] + (sec - w.a) * sp);
     let f = frames.get(w); if (!f) frames.set(w, (f = framer(ch, w.m, r)));
-    closeUp(scr, ch, ts, f.at(ts), f.zoom); marks(scr, sec, true, labelOf(w.m, names, rec), up(t("tv.replay")));
+    closeUp(scr, ch, ts, f.at(ts), f.zoom); ch.overlay?.(scr, sec); marks(scr, sec, true, labelOf(w.m, names, rec), up(t("tv.replay")));
   } };
 }

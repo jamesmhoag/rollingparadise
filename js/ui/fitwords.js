@@ -25,12 +25,13 @@ export function fitWords(label, n) {
 }
 // a line too long for n letters onto a second line at a word, the second shortened as above if it is too long as well
 // (the lines joined by a newline); one that fits as it is
-export function wrapLine(line, n) {
+// (X-5a a call that will not go in two lines takes a third rather than lose its words; only past that is it shortened)
+export function wrapLine(line, n, most = 3) {
   if (line.length <= n) return line;
-  const words = line.split(' '); let a = '';
-  while (words.length && (a ? `${a} ${words[0]}` : words[0]).length <= n) a = a ? `${a} ${words.shift()}` : words.shift();
-  if (!a) return fitWords(line, n);
-  return `${a}\n${fitWords(words.join(' '), n)}`;
+  const words = line.split(' '), out = [];
+  while (words.length && out.length < most - 1) { let a = ''; while (words.length && (a ? `${a} ${words[0]}` : words[0]).length <= n) a = a ? `${a} ${words.shift()}` : words.shift(); if (!a) break; out.push(a); if (words.join(' ').length <= n) break; }
+  if (!out.length) return fitWords(line, n);
+  return [...out, ...(words.length ? [fitWords(words.join(' '), n)] : [])].join('\n');
 }
 // a side's name in n letters: in full if it fits, else by as much of its nickname as fits (BANK SHOTS for Boardwalk Bank
 // Shots, JACKPOTS for Neon Jackpots, as a graphic names a side), else as fitWords has it

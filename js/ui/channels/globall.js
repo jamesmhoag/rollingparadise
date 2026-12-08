@@ -1882,9 +1882,9 @@ const clockOf = (b, f) => (b.ph > 3 ? t('tv.gl.pens') : `${t(`tv.gl.period.${b.p
 // graphic shortens (ui/fitwords.js) if it is too long as well; never a word cut (A-4). '' once it has gone (Kickball's,
 // DribbleHoops' and Grid Iron's too)
 export const CALL_MAX = Math.floor((SW - SAFE_X * 2 + 1) / 4);
-export function callLine(text, sec, callT, b) {
+export function callLine(text, sec, callT, b, hold = 4) {
   const line = String(text).toUpperCase();
-  return line && sec >= callT && sec - callT < 4 && b.scene !== 'ad' ? wrapCall(line) : '';
+  return line && sec >= callT && sec - callT < hold && b.scene !== 'ad' ? wrapCall(line) : '';
 }
 // the call's strip: one line or two, centred, on a dark band. at: 'bottom' (its last line at row y, the band down to
 // the bottom edge and up over the lines), 'top' (its first line at row y, the band from the top edge), 'over' (a band

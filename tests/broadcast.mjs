@@ -90,8 +90,9 @@ function cutsAway(label, bc, ch, bankOf) {
 // A-8 Grid Iron's result on every play: up as the play ends and over the pile after it
 { const bc = GI.broadcast(GI.simulate(7)), ch = gridironChannel(bc, { teams: [0, 1] }), scr = screen(TV_W, TV_H), txt = scr.text.bind(scr); let n = 0, shown = 0, early = 0;
   for (const [i, b] of bc.beats.entries()) { if (b.kind !== 'snap') continue; n++; const nx = bc.beats[i + 1];
-    const capAt = (t) => { let got = false; scr.text = (str, x, y, ...r) => { if (y > 100 && String(str).length > 8) got = true; return txt(str, x, y, ...r); }; ch.draw(scr, t); scr.text = txt; return got; };
-    if (capAt(nx?.kind === 'after' ? nx.t + nx.dur * 0.5 : b.t + b.dur * 0.97)) shown++; if (b.dur > 2.5 && capAt(b.t + 0.5)) early++; }
+    // (GB-8b the booth's play-by-play runs along the bottom during the play; the result is what must not be up ahead of it)
+    const capAt = (t) => { const got = []; scr.text = (str, x, y, ...r) => { if (y > 100 && String(str).length > 8) got.push(String(str)); return txt(str, x, y, ...r); }; ch.draw(scr, t); scr.text = txt; return got; };
+    const res = capAt(nx?.kind === 'after' ? nx.t + nx.dur * 0.5 : b.t + b.dur * 0.97); if (res.length) shown++; if (b.dur > 2.5 && capAt(b.t + 0.5).some((x) => res.includes(x))) early++; }
   ok(n > 50 && shown === n && early === 0, `A-8 Grid Iron: every play's result on screen as it ends (${shown} of ${n}), never ahead of the play (${early})`); }
 // A-4 no word cut: every string a broadcast draws is whole words (none ends in the start of a word of the game's text
 // or its people's names) and inside the picture

@@ -9,6 +9,8 @@ import { playedOn, forgetPlayed } from '../played.js';
 import { devOn } from './dev.js';
 import { ready, soon } from './channels/soon.js';
 import * as D from '../data.js';
+import { GRID } from '../content/gridteams.js';
+import { frame } from '../sport/packing.js';
 import * as R from '../run.js';
 import { cents } from '../util.js';
 import { t as tx } from '../text.js';
@@ -71,25 +73,42 @@ export function startAtFor(sets) {
     return now + Math.min(wait, Math.max(0, (at - sec) * 1000));
   };
 }
-// A ticket as it lies in the fold: the games and bets on it, their prices, the stake, and how it stands (Live, Starting,
-// or ready to check). o.check: what Check does (the Book); without it the ticket only says it is ready.
-// (TK-12 a ticket stands up: its bets one under another, each wrapping rather than cut off, each with how it stands
-// now: winning or losing on the score the set is showing, won or lost once over; hover one for what it rests on. Its
-// Check and give-up live on the Book beside it, not on the ticket. o.scoreOf(key): a game's score on its set now)
+// TK-12 a ticket is a receipt: narrow, printed top to bottom, each line item (its game, its bet, its price, its
+// stake) wrapping onto as many lines as it takes rather than cut off or spread wide; the stake and what it pays at the
+// foot. It does not track the game: how each bet stands now is on the Book's bet tracker beside the set (BK-30). Once
+// the game is over each line is stamped won or lost. Check and give-up are the Book's, beside it.
 export function ticketEl(run, tk, o = {}) {
   const ready = R.ticketReady(run, tk), starting = !ready && tk.legs.some((l) => { const ev = R.eventOf(run, l.key); return ev?.match && ev.match.on > Date.now(); });
-  const legs = tk.legs.map((l) => { const ev = R.eventOf(run, l.key), st = R.legState(run, l, o.scoreOf?.(l.key) ?? null), li = h('li', { class: `tk-leg st-${st}` }, h('span', { class: 'tk-bet', text: ev ? R.betName(ev, l) : '?' }), h('span', { class: 'tk-price num', text: l.label }), !tk.parlay ? h('b', { class: 'num', text: cents(l.stake) }) : null, h('span', { class: 'tk-legst', text: tx(`book.leg.${st}`) }));
+  const legs = tk.legs.map((l) => { const ev = R.eventOf(run, l.key), st = ev?.done ? R.legState(run, l) : '', sp = ev && D.SPORTS.find((x) => x.id === ev.sport);
+    const li = h('li', { class: `tk-leg${st ? ` st-${st}` : ''}` }, h('span', { class: 'tk-game', text: ev ? [...new Set([sp?.name ?? '', R.eventName(ev, sp)])].filter(Boolean).join(' · ') : '?' }), h('span', { class: 'tk-bet', text: ev ? R.betName(ev, l) : '?' }),
+      h('span', { class: 'tk-dots' }, h('span', { class: 'tk-price num', text: `@ ${l.label}` }), !tk.parlay ? h('b', { class: 'num', text: cents(l.stake) }) : null), st ? h('span', { class: 'tk-stamp', text: tx(`book.leg.${st}`) }) : null);
     const why = R.legWhy(run, l); if (why) tip(li, () => why); return li; });
   const pays = tk.parlay ? Math.round(tk.stake * (1 + tk.pay)) : tk.legs.reduce((n, l) => n + Math.round(l.stake * (1 + l.pay)), 0);
-  const state = ready ? tx('book.tk.ready') : starting ? tx('book.tk.starting') : tx('book.tk.live');
-  const el = h('div', { class: `bticket tall${tk.parlay ? ' parlay' : ''}${ready ? ' ready' : ''}${tk.found ? ' found' : ''}` },
-    h('div', { class: 'tk-head' }, h('b', { text: tk.parlay ? tx('book.tk.parlay', { n: tk.legs.length, label: tk.label }) : tx('book.tk.plain') }), h('small', { class: 'dim', text: R.ticketName(run, tk) })),
+  const state = ready ? tx('book.tk.ready') : starting ? tx('book.tk.starting') : '';
+  const el = h('div', { class: `bticket receipt${tk.parlay ? ' parlay' : ''}${ready ? ' ready' : ''}${tk.found ? ' found' : ''}` },
+    h('div', { class: 'tk-head' }, h('b', { text: tx('book.tk.house') }), h('span', { text: tk.parlay ? tx('book.tk.parlay', { n: tk.legs.length, label: tk.label }) : tx('book.tk.plain') }), h('small', { class: 'dim', text: `№ ${String(tk.id).slice(-6).toUpperCase()}` })),
     h('ul', { class: 'tk-legs' }, ...legs),
-    h('div', { class: 'tk-foot' }, h('span', { class: 'cap', text: tk.found ? tx('book.tk.found') : tx('book.tk.stake', { stake: cents(tk.stake) }) }), h('span', { class: 'dim', text: tx('book.tk.pays', { pay: cents(pays) }) }), h('span', { class: `tk-state${ready ? ' gold-t' : ''}`, text: state })));
+    h('div', { class: 'tk-foot' }, h('div', { class: 'tk-tot' }, h('span', { text: tk.found ? tx('book.tk.found') : tx('book.tk.stakeL') }), h('b', { class: 'num', text: tk.found ? '' : cents(tk.stake) })),
+      h('div', { class: 'tk-tot' }, h('span', { text: tx('book.tk.paysL') }), h('b', { class: 'num', text: cents(pays) })), state ? h('span', { class: `tk-state${ready ? ' gold-t' : ''}`, text: state }) : null),
+    h('div', { class: 'tk-bar' }));
   tip(el.firstChild, () => tx(tk.parlay ? 'book.tk.parlay.tip' : 'book.tk.plain.tip'));
   if (!o.check && !o.toss) return el;
   // (the Book's hand beside the ticket: check it, or give it up)
   return h('div', { class: 'tk-held' }, el, h('div', { class: 'tk-side' }, o.check && ready ? btn(tx('book.tk.check'), () => o.check(tk), () => tx('book.tk.check.tip'), 'small go') : null, o.toss ? btn('✕', () => o.toss(tk), () => tx('book.tk.toss.tip'), 'small tk-toss') : null));
+}
+// BK-30 the bet tracker beside the set: every bet you hold on the games, each with how it would go if the game ended on
+// the play the set is showing live: WINNING or LOSING (or LEVEL), by how much (points against the line, a count against
+// a prop's line), the score; WON or LOST once it is over. nowOf(key): gameNow() for that game. → the element
+export function betTracker(run, keys, nowOf) {
+  const rows = [];
+  for (const tk of R.ticketsHeld(run)) for (const l of tk.legs) { if (!keys.includes(l.key)) continue; const ev = R.eventOf(run, l.key); if (!ev) continue;
+    const now = nowOf(l.key), st = R.legNow(run, l, now), sp = D.SPORTS.find((x) => x.id === ev.sport), names = ev.field.map((x) => (ev.sport === 'gridiron' ? GRID[x.team ?? 0]?.code : null) ?? x.name);
+    const how = st.state === 'starting' ? tx('book.tr.starting') : st.state === 'live' ? tx('book.tr.live') : st.count != null ? tx('book.tr.count', { n: st.count, line: st.line })
+      : st.by != null ? tx(st.state === 'level' ? 'book.tr.level' : 'book.tr.by', { by: Number.isInteger(st.by) ? st.by : st.by.toFixed(1) }) : '';
+    const sc = now?.score && ev.field.length === 2 ? `${names[0]} ${now.score[0]} – ${now.score[1]} ${names[1]}` : '';
+    rows.push(h('div', { class: `tr-row st-${st.state}` }, h('span', { class: 'tr-state', text: tx(`book.leg.${st.state}`) }), h('div', { class: 'tr-what' }, h('b', { text: R.betName(ev, l) }), h('small', { class: 'dim', text: [sp?.name, sc, how].filter(Boolean).join(' · ') })), h('span', { class: 'tr-price num', text: tk.parlay ? tx('book.tr.leg') : cents(l.stake) }))); }
+  if (!rows.length) return null;
+  return h('div', { class: 'bet-tracker' }, h('div', { class: 'tr-head' }, h('b', { text: tx('book.tr.head') }), h('small', { class: 'dim', text: tx('book.tr.sub') })), ...rows);
 }
 // TV-20 the remote beside the big board's set: a game back or on (the channels), pause and play, ten seconds back, back
 // to live; in developer mode, on to the next segment. step(d): the channel change. → { el, update }
@@ -97,25 +116,43 @@ export function ticketEl(run, tk, o = {}) {
 // to live; in developer mode, on to the next segment. Once a Grid Iron game is over, the Stat Network (TV-21): a press
 // takes the set to it and back to the game, and on it the page buttons page and scroll it. getRow(): the focused
 // game's row ({ set, ev, live: its channel and clock }). → { el, update }
-export function remoteEl(getRow, step, dev = false) {
-  const set = () => getRow()?.set, b = (txt, fn, tipKey, cls = '') => btn(txt, () => { const s0 = set(); if (s0) fn(s0, getRow()); upd(); }, () => tx(tipKey), `small rm-b ${cls}`);
-  const pp = b('❚❚', (s0) => (s0.remote.paused ? s0.remote.play() : s0.remote.pause()), 'book.rm.pause.tip'), liveB = b(tx('book.rm.live'), (s0) => s0.remote.live(), 'book.rm.live.tip', 'rm-live');
+// TV-20 the remote: a handset beside the set, as a remote is: the power-red LIVE at the top, a channel button for
+// every sport on the wall (its number and its name: press it and the set is on that game), the channel rocker, the
+// transport (back ten, pause/play), the Stat Network and its pad (pages left and right, scroll up and down), and the
+// developer's skip. o: { channels: () => [{ key, num, name, on }], tune: (key) => … }
+export function remoteEl(getRow, step, dev = false, o = {}) {
+  const set = () => getRow()?.set, b = (txt, fn, tipKey, cls = '') => btn(txt, () => { const s0 = set(); if (s0) fn(s0, getRow()); upd(); }, () => tx(tipKey), `rm-b ${cls}`);
+  const pp = b('❚❚', (s0) => (s0.remote.paused ? s0.remote.play() : s0.remote.pause()), 'book.rm.pause.tip', 'rm-round'), liveB = b(tx('book.rm.live'), (s0) => s0.remote.live(), 'book.rm.live.tip', 'rm-live');
   const statB = b(tx('book.rm.stats'), (s0, r) => { if (s0.channel?.statNet) { if (r.live) s0.tune(...r.live); return; } r.statCh ??= statNetChannel(r.ev); s0.tune(r.statCh, () => (Date.now() / 1000) % 1e6); }, 'book.rm.stats.tip', 'rm-stats');
-  const pg = (dp, ds, txt, tipKey) => b(txt, (s0) => s0.channel?.statNet && s0.channel.nav(dp, ds), tipKey, 'rm-page');
-  const pages = h('span', { class: 'rm-pages' }, pg(-1, 0, '⇤', 'book.rm.page.tip'), pg(1, 0, '⇥', 'book.rm.page.tip'), pg(0, -1, '▴', 'book.rm.scroll.tip'), pg(0, 1, '▾', 'book.rm.scroll.tip'));
-  const el = h('div', { class: 'remote' }, btn('◂', () => { step(-1); upd(); }, () => tx('book.rm.ch.tip'), 'small rm-b'), btn('▸', () => { step(1); upd(); }, () => tx('book.rm.ch.tip'), 'small rm-b'), h('span', { class: 'rm-gap' }),
-    b('⟲10', (s0) => s0.remote.back(10), 'book.rm.back.tip'), pp, liveB,
-    dev ? b('⏭', (s0) => { let to = s0.remote.shown(); try { to = cutAt(s0.channel, to + 0.05); } catch { /* none */ } s0.remote.skip(to + 0.01); }, 'book.rm.skip.tip', 'rm-dev') : null, statB, pages);
+  const pg = (dp, ds, txt, tipKey, cls) => b(txt, (s0) => s0.channel?.statNet && s0.channel.nav(dp, ds), tipKey, `rm-pad ${cls}`);
+  const pad = h('div', { class: 'rm-dpad' }, pg(0, -1, '▲', 'book.rm.scroll.tip', 'up'), pg(-1, 0, '◀', 'book.rm.page.tip', 'lt'), h('span', { class: 'rm-ok', text: 'PG' }), pg(1, 0, '▶', 'book.rm.page.tip', 'rt'), pg(0, 1, '▼', 'book.rm.scroll.tip', 'dn'));
+  const chans = h('div', { class: 'rm-chans' });
+  const rocker = h('div', { class: 'rm-rocker' }, btn('CH ▲', () => { step(-1); upd(); }, () => tx('book.rm.ch.tip'), 'rm-b'), btn('CH ▼', () => { step(1); upd(); }, () => tx('book.rm.ch.tip'), 'rm-b'));
+  const el = h('div', { class: 'remote' }, h('div', { class: 'rm-eye' }), liveB, chans, rocker,
+    h('div', { class: 'rm-row' }, b('⟲10', (s0) => s0.remote.back(10), 'book.rm.back.tip', 'rm-round'), pp,
+      dev ? b('⏭', (s0) => { let to = s0.remote.shown(); try { to = cutAt(s0.channel, to + 0.05); } catch { /* none */ } s0.remote.skip(to + 0.01); }, 'book.rm.skip.tip', 'rm-round rm-dev') : null),
+    statB, pad, h('div', { class: 'rm-brand', text: 'PARADISE' }));
+  let chSig = '';
   const upd = () => { const r = getRow(), s0 = r?.set, onStats = !!s0?.channel?.statNet; pp.textContent = s0?.remote.paused ? '▶' : '❚❚'; liveB.classList.toggle('on', !!s0 && !s0.remote.behind);
-    statB.style.display = r?.ev?.done && r.ev.sport === 'gridiron' && r.ev.match ? '' : 'none'; statB.textContent = onStats ? tx('book.rm.game') : tx('book.rm.stats'); pages.style.display = onStats ? '' : 'none'; };
+    const can = r?.ev?.done && r.ev.sport === 'gridiron' && r.ev.match; statB.disabled = !can; statB.classList.toggle('off', !can); statB.textContent = onStats ? tx('book.rm.game') : tx('book.rm.stats');
+    pad.classList.toggle('off', !onStats); pad.querySelectorAll('button').forEach((x) => { x.disabled = !onStats; });
+    const list = o.channels?.() || [], sig = list.map((c) => `${c.key}:${c.on}:${c.bet ? 1 : 0}`).join('|');
+    if (sig !== chSig) { chSig = sig; chans.replaceChildren(...list.map((c) => h('button', { class: `btn rm-ch${c.on ? ' on' : ''}${c.bet ? ' bet' : ''}`, onclick: () => { o.tune?.(c.key); upd(); }, tip: () => `<b>${c.num}. ${c.name}</b><p>${c.status || ''}</p>` }, h('i', { text: String(c.num) }), h('span', { text: c.name })))); } };
   return { el, update: upd };
 }
 // (the score a game's set is showing now, from its broadcast: null when it is not on one)
-export function scoreOnSet(ch, ev) {
+export const scoreOnSet = (ch, ev) => gameNow(ch, ev)?.score ?? null;
+// BK-30 the game as it stands on its set now, live: the score on the bug, and (Grid Iron) each side's players' lines
+// from every play finished so far (a play still running counts once it is over). → { score, players } or null
+export function gameNow(ch, ev) {
   const show = ch?.show || ch?.inner?.show; if (!show?.beats || !ev?.match) return null;
   const sec = (Date.now() - (ev.match.on ?? ev.betAt ?? Date.now())) / 1000 - (ch.pregame || 0); if (sec < 0) return null;
-  let lo = 0, hi = show.beats.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (show.beats[mid].t <= sec) lo = mid; else hi = mid - 1; }
-  return show.beats[lo]?.score ?? null;
+  const B = show.beats, lo = frame(show, sec).i, score = B[lo]?.score ?? null; if (ev.sport !== 'gridiron') return score && { score };
+  const seen = new Set(), done = []; for (let i = 0; i <= lo; i++) { const e = B[i].e; if (e && !B[i].rp && !seen.has(e)) { seen.add(e); done.push(e); } }
+  const cur = B[lo], playing = cur?.e && !cur.rp && ['snap', 'kick', 'punt', 'fg'].includes(cur.e.act) && sec < cur.t + (cur.dur || 0); if (playing && done[done.length - 1] === cur.e) done.pop();
+  const lines = [new Map(), new Map()]; for (const e of done) for (const [k, w, st, d] of e.cr || []) { const L = lines[k].get(w) || {}; L[st] = (L[st] || 0) + d; lines[k].set(w, L); }
+  const squad = (k) => { const tm = GRID[ev.field[k]?.team ?? 0]; return [...(tm?.squad || []), ...(tm?.bench || [])]; };
+  return { score, players: [0, 1].map((k) => [...lines[k]].map(([w, line]) => ({ name: squad(k)[w]?.name || '', line }))) };
 }
 // The wallet on the big board: every ticket held, wherever its games are (this floor, an earlier one), each with its
 // state, Check ticket once over and ✕ to give it up; click one to bring its game up (go). When the fold is full it

@@ -63,7 +63,7 @@ export const ord = (n) => t(n % 100 >= 11 && n % 100 <= 13 ? 'tv.pv.ord.n' : n %
 export function callText(call, sd) {
   if (!call) return '';
   const tm = sd.c[call.team ?? 0], t2 = sd.c[call.other ?? call.team ?? 0], nm = (id, x = tm) => (id != null && id >= 0 ? x.squad[id]?.name ?? '' : '');
-  return t(call.key, { name: nm(call.who), name2: nm(call.who2, t2), team: tm.name, code: tm.code, code2: t2.code, n: call.n ?? 0, r1: call.r1 != null ? ord(call.r1) : '', r2: call.r2 != null ? ord(call.r2) : '', stat: call.stat ? t(call.stat) : '' });
+  return t(call.key, { name: nm(call.who), name2: nm(call.who2, t2), team: tm.name, code: tm.code, code2: t2.code, n: call.n ?? 0, r1: call.r1 != null ? ord(call.r1) : '', r2: call.r2 != null ? ord(call.r2) : '', stat: call.stat ? t(call.stat) : '', ...(call.vars || {}) });
 }
 // a studio show's match from around the league: a game between two (SP: the sport's rules, broadcast and highlights),
 // its clips and the channel to play them, marked Replay

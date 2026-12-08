@@ -1436,13 +1436,20 @@ export function finishGame(run, ev) {
 // TK-12 how a leg stands now: 'won' / 'lost' once its game is over; while it is on, a side's bet (the win, the line) by
 // the score on the set at the moment (score: [a, b] or null): 'winning', 'losing' or 'level'; otherwise 'live' or
 // 'starting'. The score is the broadcast's, as the set shows it, not the result
-export function legState(run, leg, score = null) {
-  const ev = eventOf(run, leg.key); if (!ev) return 'void';
-  if (ev.done) return betHits(ev, leg) ? 'won' : 'lost';
-  if (!ev.bet || (ev.match && ev.match.on > Date.now())) return 'starting';
-  const m = leg.market || 'win';
-  if (score && ev.field.length === 2 && (m === 'win' || m === 'spread')) { const d = score[leg.pick] - score[1 - leg.pick] + (m === 'spread' ? ev.field[leg.pick].mk.spread?.line ?? 0 : 0); return d > 0 ? 'winning' : d < 0 ? 'losing' : 'level'; }
-  return 'live';
+export function legState(run, leg, now = null) { return legNow(run, leg, now).state; }
+// BK-30 a bet as the game stands now: what would happen to it if the game ended on the play the set is showing.
+// now: { score: [a, b], players: [[{ name, line }] …] (each side's lines so far) } or just the score. → { state
+// ('winning', 'losing', 'level', 'won', 'lost', 'starting', 'live'), by (how far it is in or out: points against the
+// line, or the count against a prop's line), count (a prop's count so far) }
+export function legNow(run, leg, now = null) {
+  const ev = eventOf(run, leg.key); if (!ev) return { state: 'void' };
+  if (ev.done) return { state: betHits(ev, leg) ? 'won' : 'lost' };
+  if (!ev.bet || (ev.match && ev.match.on > Date.now())) return { state: 'starting' };
+  const m = leg.market || 'win', score = Array.isArray(now) ? now : now?.score, players = Array.isArray(now) ? null : now?.players;
+  const of = (d) => ({ state: d > 0 ? 'winning' : d < 0 ? 'losing' : 'level', by: Math.abs(d) });
+  if (score && ev.field.length === 2 && (m === 'win' || m === 'spread')) return { ...of(score[leg.pick] - score[1 - leg.pick] + (m === 'spread' ? ev.field[leg.pick].mk.spread?.line ?? 0 : 0)), score };
+  if (m.startsWith('prop:') && players) { const pr = propOf(ev, m); if (pr) { const n = LN.propCount(ev.sport, pr, { players }, null); return { ...of(leg.pick === 0 ? n - pr.line : pr.line - n), count: n, line: pr.line }; } }
+  return { state: 'live' };
 }
 // TK-13 what a leg rests on, for its hover: the House's guess behind a Grid Iron line (BK-25), a prop's line and the
 // average it was set from
