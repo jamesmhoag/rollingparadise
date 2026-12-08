@@ -9,7 +9,7 @@
 // No odds anywhere: what happens is the plays, the counters, the men's PAST in their skills, and these tables.
 export const TRAITS = ['pow', 'agi', 'spd', 'tec'];
 export const BASIC = { pow: 'LCEE', agi: 'CLEE', spd: 'EELC', tec: 'EECL' };
-const mk = (about, a, b, plays, counters, phases = 1, rel = BASIC) => ({ about, a, b, phases, plays: Object.fromEntries(TRAITS.map((m, i) => [m, { name: plays[i][0], does: plays[i][1] }])), counters: Object.fromEntries(TRAITS.map((m, i) => [m, { name: counters[i][0], does: counters[i][1] }])), rel: { ...rel } });
+export const mk = (about, a, b, plays, counters, phases = 1, rel = BASIC) => ({ about, a, b, phases, plays: Object.fromEntries(TRAITS.map((m, i) => [m, { name: plays[i][0], does: plays[i][1] }])), counters: Object.fromEntries(TRAITS.map((m, i) => [m, { name: counters[i][0], does: counters[i][1] }])), rel: { ...rel } });
 
 export const GRID_MATCH = {
   runblock: mk('A run block: the blocker on the man in front of him', 'blocking', 'defending',

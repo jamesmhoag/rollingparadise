@@ -33,6 +33,8 @@ import { once, simKey } from '../played.js';
 import { ANIMALS } from '../content/packers.js';
 import { TEAMS, ORDER } from '../content/teams.js';
 import * as BALL from './ball.js';
+import { meet, thing, past, mover, reachTime, covered, Track, LOSE, COUNTER, ESCAPE } from './kbplay.js';
+export { fielderAt } from './kbplay.js';
 
 const K = () => TUNING.kickball;
 export const LINES = ['offIn', 'in', 'mid', 'out', 'offOut'], SPEEDS = ['slow', 'mod', 'fast'], DELIVERIES = ['roll', 'spin', 'bounce'];
@@ -112,7 +114,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
   const run = (p) => T.runBase + T.runSpd * p.spd, thr = (p) => T.throwBase + T.throwArm * p.arm, glove = (p) => (p.spd + p.arm) / 2;
 
   // ---- a ball kicked: where it goes ----
-  function kicked(kicker, kind, q, dir, speed) {
+  function kicked(kicker, kind, q, dir, speed, def = null) {
     const pull = kicker.foot === 'R' ? -1 : 1, lift = kind === 'fly' || kind === 'liner' ? 1 : 0.3;
     const pow = [T.powSlow, T.powMod, T.powFast][speed] * (q === 'square' ? 1 : q === 'hook' ? T.offPow * 0.9 : T.offPow) * (1 + T.boop * (kicker.pow - 0.5) * 2 * lift);
     if (q === 'weak') kind = rng.chance(0.5) ? 'dribbler' : 'pop';
@@ -134,8 +136,11 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
     // (in the air, how far from anyone it comes down; on the ground, how wide of the infielders its line runs)
     const wide = (th, at) => { const [ux, uy] = polar(th, 1), along = at[0] * ux + at[1] * uy; return along < 0 ? 99 : Math.abs(at[0] * uy - at[1] * ux); };
     const gap = (k) => (Math.abs(k.th) > 45 ? -1 : AIR.has(k.kind) ? Math.min(...ORDER.map((pos) => dist(STATION[pos], polar(k.th, k.d)))) : Math.min(...INFIELD.map((pos) => wide(k.th, STATION[pos]))));
+    // (a square kick's placement, a matchup: the kicker's placing against the field's read of them (its shortstop and
+    // centre fielder, the middle of the field): into the gap (the best of a few places), as it comes, or at someone)
     let k = draw();
-    if (q === 'square') for (let n = 1; n < T.place; n++) { const c = draw(); if (gap(c) > gap(k)) k = c; }
+    if (q === 'square') { const r = meet(rng, 'place', kicker, def), n = r.rel === ESCAPE ? 2 : T.place; // (escaped: placed a little, the better of two)
+      for (let i = 1; i < n; i++) { const c = draw(); if (r.rel !== COUNTER ? gap(c) > gap(k) : gap(c) < gap(k)) k = c; } }
     return k;
   }
 
@@ -143,7 +148,13 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
   function inPlay(kt, who, kicker, k, going = -1) {
     const ft = 1 - kt, F = {};
     for (const pos of ORDER) { const id = idAt(ft, slotOf(teams[ft], pos)); F[pos] = { id, p: man(ft, id), at: STATION[pos] }; }
-    const legs = (p) => T.chase + 4 * p.spd, two = outs === 2;
+    // (each fielder how they get about, and their first step off the kick: a matchup, their read against the kick)
+    // (the fielding side's edge (the sides' strength, as the kicker's read has it) in each fielder's numbers as they come
+    // into a matchup: the first step, the catch, the dive, the hop, the throw)
+    const fe = Math.max(0.2, 1 + T.fieldEdge * ((T.edge * (s[ft] - s[kt])) / 2));
+    for (const f of Object.values(F)) { f.m = mover(f.p, 'chasing', T); const j = meet(rng, 'jump', f.p, kicker, fe); f.jump = j.rel; f.delay = T.react * (j.rel === LOSE ? T.jumpGood : j.rel === COUNTER ? T.jumpBad : 1); }
+    const track = new Track(F), when = (f, to) => reachTime(f.m, f.at, to, f.delay), two = outs === 2;
+    for (const [pos, f] of Object.entries(F)) track.act(pos, 0, 'jump', { res: f.jump });
     const play = { kind: k.kind, th: k.th, d: k.d, hang: k.hang, foul: false, res: 'hit', by: null, tf: 0, at: null, land: null, ball: [], runners: [], sig: [], calls: [], outs: 0, runs: 0, took: 0, dp: false, sac: false, err: null, end: 0 };
     const R = [];
     for (let b = 2; b >= 0; b--) if (on[b] >= 0) R.push({ id: on[b], p: man(kt, on[b]), from: b + 1, base: b + 1, pos: 0, go: false, forced: [0, 1, 2].slice(0, b).every((x) => on[x] >= 0), legs: [], trips: [], out: null, home: null });
@@ -170,7 +181,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
       const toss = (b, to) => { const t1 = tb + dist(at, b) / lob; back.push({ t0: tb, t1, a: at, b, from, by: to, h: Math.min(9, dist(at, b) / 12), kind: 'throw', to: to === 'R' ? 'R' : 'cut' }); tb = t1 + T.release; at = b; from = to; };
       if (dist(at, strip) > T.cutDist && cutOf(at[0]) !== from) toss([strip[0] + (at[0] - strip[0]) * 0.42, strip[1] + (at[1] - strip[1]) * 0.42], cutOf(at[0]));
       if (from !== 'R') toss(strip, 'R');
-      play.held = held; play.back = back;
+      play.held = held; play.back = back; play.track = track.out();
       play.runners = R.map((r) => ({ id: r.id, from: r.from, legs: r.legs, trips: r.trips, out: r.out, home: r.home, end: r.end }));
       return play;
     };
@@ -184,46 +195,72 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
     const air = AIR.has(k.kind);
     if (air) {
       const land = polar(k.th, k.d); play.land = land;
-      let robbed = null;
+      // (the ball's height in feet at a share u of its flight: a thrown path off the foot, its top from its hang time)
+      const apex = (32.2 * k.hang * k.hang) / 8, hAt = (u) => 4 * apex * u * (1 - u) + T.footH * (1 - u);
+      let robbed = false;
       if ((k.kind === 'fly' || k.kind === 'liner') && k.d >= T.fence) { // a dinger: out of the yard on the fly …
-        // … unless it is only just over and an outfielder is at the wall in time to leap for it (AK-1): then, now and
-        // then, pulled back, a catch
-        const wall = polar(k.th, T.fence - 1);
-        if (k.d < T.fence + T.robReach) for (const pos of ['LF', 'CF', 'RF']) if (dist(F[pos].at, wall) / legs(F[pos].p) + T.react < k.hang && (!robbed || dist(F[pos].at, wall) < dist(F[robbed].at, wall))) robbed = pos;
-        if (!robbed || !rng.chance(T.rob)) { play.res = 'dinger'; play.ball.push({ t0: 0, t1: k.hang, a: [0, 0], b: land, h: k.up * 1.2, kind: 'air' }); t = k.hang * 0.5; free(4, 0.62); return finish(); }
+        // … unless an outfielder gets to the wall in time and it crosses low enough to reach with a leap: then the leap
+        // against the ball (the wall matchup), the glove over the top of the wall. Who goes back for it is whoever can get
+        // there soonest; how far up they reach is their own (standing reach and the leap, their catching's power)
+        const wall = polar(k.th, T.fence - 1.5), tw = (k.hang * T.fence) / k.d, hw = hAt(T.fence / k.d), offWall = hw <= T.fenceH; // (under the top of the fence: it hits the wall)
+        const w = ['LF', 'CF', 'RF'].map((pos) => ({ pos, t: when(F[pos], wall) })).sort((a, b) => a.t - b.t)[0], f = F[w.pos];
+        const reach = T.standReach + T.leapBase + T.leapPow * past(f.p, 'catching').pow, there = w.t <= tw - T.plant;
+        const stop = there ? wall : polar(k.th, Math.max(dist(f.at, [0, 0]), T.fence - 1.5 - Math.max(0, (w.t - tw) * f.m.vmax))); // (short of it: as far as they got)
+        track.run(w.pos, f.delay, f.at, stop, 'wall');
+        play.wall = { pos: w.pos, t: tw, h: hw, reach, there, at: stop };
+        play.wall.off = offWall;
+        if (there && hw <= reach) { // (up for it: a leap with the glove over the top, or a catch against the wall for one off it)
+          const r = meet(rng, 'wall', f.p, thing('catching', clamp(T.wallHard + T.wallSpan * ((hw - T.fenceH) / Math.max(0.5, reach - T.fenceH)), 0, 1)));
+          robbed = r.rel === LOSE; play.wall.res = r.rel; track.act(w.pos, tw - T.plant, hw > T.fenceH - 1 ? 'leap' : 'catch', { res: r.rel, at: wall, h: hw });
+        } else track.act(w.pos, there ? tw : w.t, 'watch', { how: there ? 'wall' : 'gone', at: stop });
+        if (!robbed && offWall) { // off the wall: back off the boards to where it can be played, the fielder there (or on their way) to it
+          const back = polar(k.th, T.fence - T.carom), tb = tw + T.caromSecs, q = ['LF', 'CF', 'RF'].map((pos) => ({ pos, t: Math.max(tb, when(F[pos], back)) })).sort((a, b) => a.t - b.t)[0];
+          play.ball.push({ t0: 0, t1: tw, a: [0, 0], b: wall, h: k.up, kind: 'air' }, { t0: tw, t1: tb, a: wall, b: back, h: 3, kind: 'bounce' });
+          play.offWall = true; by = q.pos; spot = back; tf = q.t + T.pickup; hop = 0.4; if (q.pos !== w.pos) track.run(q.pos, F[q.pos].delay, F[q.pos].at, back, 'ball'); else track.run(w.pos, tw + 0.2, stop, back, 'ball');
+        }
+        else if (!robbed) { play.res = 'dinger'; play.ball.push({ t0: 0, t1: k.hang, a: [0, 0], b: land, h: k.up * 1.2, kind: 'air' }); t = k.hang * 0.5; free(4, 0.62); return finish(); }
+        else { play.robbed = hw > T.fenceH; play.land = wall; play.hang = tw; caught = true; by = w.pos; tf = tw; spot = wall; play.dive = false; play.star = play.robbed; /* (caught at the wall: its flight ends there) */ track.act(w.pos, tw, 'catch', { res: LOSE, at: wall, how: 'wall' });
+          play.ball.push({ t0: 0, t1: tw, a: [0, 0], b: wall, h: k.up, kind: 'air' }); }
       }
-      // a catch is being there: each at their own speed; a good fielder (quick, a good arm) makes up a little more with a dive or a leap
-      let best = null; for (const pos of ORDER) { const raw = dist(F[pos].at, land) / legs(F[pos].p) + T.react, need = raw - T.reach * glove(F[pos].p); if (!best || need < best.need) best = { pos, need, raw }; }
-      hard = k.hang - best.need < T.hardCatch;
-      caught = robbed ? true : rng.chance(Math.min(T.catchMax, 1 / (1 + Math.exp(-(k.hang - best.need) / T.catchSoft)))); by = robbed || best.pos;
-      if (robbed) { play.robbed = true; play.land = polar(k.th, T.fence - 1); }
-      play.ball.push({ t0: 0, t1: k.hang, a: [0, 0], b: robbed ? play.land : land, h: k.up, kind: 'air' });
-      if (robbed) { tf = k.hang; spot = play.land; play.dive = false; play.star = true; }
-      else if (caught) { tf = k.hang; spot = land; play.dive = k.hang - best.raw < 0.2; play.star = k.hang - best.raw < 0; } // (star: only a dive or a leap got there)
-      else {
-        // (BP-4: it lands with the pace of its flight and bounces on along its line: over the fence on the hop if it
-        // gets there high enough, a ground-rule double; else whoever can cut it off soonest takes it, on whatever hop)
-        const vx = k.d / k.hang, vh = (BALL.G * k.hang) / 2, roll = { v: Math.hypot(vx, vh), el: -Math.atan2(vh, vx), spin: k.kind === 'liner' ? 0.4 : 0.1, h0: 1 }, P = rollOf(k.th, land, roll);
-        if (P.wallH != null && P.wallH > T.wallH) { play.res = 'gr2'; play.ball.push({ t0: k.hang, t1: k.hang + 0.9, a: land, b: polar(k.th, T.fence + 6), h: 9, kind: 'bounce' }); t = k.hang; free(2, 0.85); t += 1; return finish(); }
-        const [ux, uy] = polar(k.th, 1), along = (r) => [land[0] + ux * r, land[1] + uy * r];
-        best = null; for (const pos of ORDER) for (let r = 2; ; r += 3) { const rr = Math.min(r, P.stop.r), pt = along(rr), tb = k.hang + BALL.tAt(P, rr), tm = dist(F[pos].at, pt) / legs(F[pos].p) + T.react;
-          if (tm <= tb || rr >= P.stop.r) { const tt = Math.max(tb, tm, k.hang + 0.3); if (!best || tt < best.t) best = { pos, t: tt, pt, rr }; break; } }
-        hop = BALL.hardness(P, best.t - k.hang); tf = best.t + T.pickup; spot = best.pt; by = best.pos; play.roll = roll;
-        play.ball.push({ t0: k.hang, t1: best.t, a: land, b: spot, h: 2, kind: 'bounce', roll });
+      if (!robbed && !play.offWall) {
+        // the catch: whoever can get under it soonest goes for it; at the moment it comes down, how far they still are from
+        // it says what they can do: there (a catch on the run or waiting), a dive's length away (a dive), or not there
+        const C = ORDER.map((pos) => ({ pos, t: when(F[pos], land) })).sort((a, b) => a.t - b.t), f = F[C[0].pos], pos = C[0].pos;
+        const back = land[1] - f.at[1] > 0.5 * dist(f.at, land), ran = Math.max(0, k.hang - f.delay - (back ? f.m.turn : 0)), left = Math.max(0, dist(f.at, land) - covered(f.m, ran) / f.m.line);
+        const dive = T.diveBase + T.diveAgi * past(f.p, 'catching').agi, hardBall = (k.kind === 'liner' ? T.linerHard : 0) + (C[0].t > k.hang - 0.3 ? T.runHard : 0);
+        by = pos; hard = k.hang - C[0].t < T.hardCatch;
+        if (left <= T.reachRun) { const r = meet(rng, 'catch', f.p, thing('catching', clamp(T.catchHard + hardBall, 0, 1)), fe); caught = r.rel !== COUNTER; play.catchRes = r.rel; track.run(pos, f.delay, f.at, land, 'ball'); track.act(pos, k.hang, 'catch', { res: r.rel, at: land }); }
+        else if (left <= T.reachRun + dive) { const r = meet(rng, 'dive', f.p, thing('catching', clamp(T.catchHard + hardBall + T.diveHard, 0, 1)), fe); caught = r.rel !== COUNTER; play.dive = true; play.catchRes = r.rel; const got = [land[0] + (f.at[0] - land[0]) * (left / dist(f.at, land)), land[1] + (f.at[1] - land[1]) * (left / dist(f.at, land))]; track.run(pos, f.delay, f.at, got, 'ball'); track.act(pos, k.hang - 0.2, 'dive', { res: r.rel, at: land }); }
+        else { caught = false; const got = [land[0] + (f.at[0] - land[0]) * (left / dist(f.at, land)), land[1] + (f.at[1] - land[1]) * (left / dist(f.at, land))]; track.run(pos, f.delay, f.at, got, 'ball'); }
+        play.ball.push({ t0: 0, t1: k.hang, a: [0, 0], b: land, h: k.up, kind: 'air' });
+        if (caught) { tf = k.hang; spot = land; play.star = !!play.dive; }
+        else {
+          // (BP-4: it lands with the pace of its flight and bounces on along its line: over the fence on the hop if it
+          // gets there high enough, a ground-rule double; else whoever can cut it off soonest takes it, on whatever hop)
+          const vx = k.d / k.hang, vh = (BALL.G * k.hang) / 2, roll = { v: Math.hypot(vx, vh), el: -Math.atan2(vh, vx), spin: k.kind === 'liner' ? 0.4 : 0.1, h0: 1 }, P = rollOf(k.th, land, roll);
+          if (P.wallH != null && P.wallH > T.wallH) { play.res = 'gr2'; play.ball.push({ t0: k.hang, t1: k.hang + 0.9, a: land, b: polar(k.th, T.fence + 6), h: 9, kind: 'bounce' }); t = k.hang; free(2, 0.85); t += 1; play.track = track.out(); return finish(); }
+          const [ux, uy] = polar(k.th, 1), along = (r) => [land[0] + ux * r, land[1] + uy * r];
+          let best2 = null; for (const q of ORDER) for (let r = 2; ; r += 3) { const rr = Math.min(r, P.stop.r), pt = along(rr), tb = k.hang + BALL.tAt(P, rr), tm = when(F[q], pt);
+            if (tm <= tb || rr >= P.stop.r) { const tt = Math.max(tb, tm, k.hang + 0.3); if (!best2 || tt < best2.t) best2 = { pos: q, t: tt, pt, rr }; break; } }
+          hop = BALL.hardness(P, best2.t - k.hang); tf = best2.t + T.pickup; spot = best2.pt; by = best2.pos; play.roll = roll;
+          if (best2.pos !== pos) track.run(best2.pos, F[best2.pos].delay, F[best2.pos].at, spot, 'ball'); else track.run(pos, k.hang + 0.1, track.F[pos].runs.at(-1)?.b ?? f.at, spot, 'ball');
+          play.ball.push({ t0: k.hang, t1: best2.t, a: land, b: spot, h: 2, kind: 'bounce', roll });
+        }
       }
     } else { // on the ground (BP-4): hopping, then rolling to a stop, by the ball; whoever can cut it off soonest fields it, on whatever hop it is on
       const roll = { v: k.v, el: k.el ?? 0.05, spin: k.spin ?? 0 }, P = rollOf(k.th, [0, 0], roll), D = P.stop.r; play.d = D; play.roll = roll;
       let best = null;
       for (const pos of ORDER) {
-        const sp = (T.range + 4 * F[pos].p.spd) * span(0.92, 1.08);
-        for (let r = 4; ; r += 4) { const rr = Math.min(r, D), pt = polar(k.th, rr), tb = BALL.tAt(P, rr), tm = dist(F[pos].at, pt) / sp + T.react;
+        for (let r = 4; ; r += 4) { const rr = Math.min(r, D), pt = polar(k.th, rr), tb = BALL.tAt(P, rr), tm = when(F[pos], pt);
           if (tm <= tb || rr >= D) { const tt = Math.max(tb, tm); if (!best || tt < best.t) best = { pos, t: tt, pt }; break; } }
       }
       hop = BALL.hardness(P, best.t); by = best.pos; spot = best.pt; tf = best.t + T.pickup * 0.6; play.ball.push({ t0: 0, t1: best.t, a: [0, 0], b: spot, h: 0, kind: 'ground', roll });
+      track.run(by, F[by].delay, F[by].at, spot, 'ball');
     }
     // a bobble: on a ball down, by the hop it was taken on (a short hop, an in-between one) and its pace (BP-4); a fly dropped, as it was
     play.hop = hop;
-    if (!caught && rng.chance(Math.min(0.5, T.bobble * (hop == null ? 1 : hop * T.hopBobble)))) { tf += 1.1; play.err = 'bobble'; }
+    // (a ball down: taken off the hop, a matchup, the fielder's hands against the hop: clean, a juggle, or bobbled)
+    if (!caught) { const r = meet(rng, 'field', F[by].p, thing('catching', clamp(T.fieldHard + T.hopHard * (hop ?? 0.3), 0, 1)), fe); play.fieldRes = r.rel; if (r.rel === COUNTER) { tf += 1.1; play.err = 'bobble'; } else if (r.rel === ESCAPE) tf += T.juggle; track.act(by, tf - T.pickup * 0.6, 'field', { res: r.rel, at: spot }); }
     play.by = by; play.tf = tf; play.at = spot; play.res = caught ? 'caught' : 'hit';
     const through = !air && dist(spot, [0, 0]) > 100; // (a grounder through the infield: everyone runs)
     let fielded = false, dead = false, down = false;
@@ -238,15 +275,22 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
       const next = r.base + 1; if (R.some((x) => x !== r && alive(x) && x.base === next && !x.go)) return false; // (the base ahead is taken)
       const tgt = BASES[next % 4];
       const tb = fl ? fl.t1 + (fl.to === next ? 0 : T.release + dist(fl.b, tgt) / T.throwBase) : hold ? Math.max(t, hold.until || 0) + T.release + dist(hold.at, tgt) / thr(F[hold.pos].p) : tf + T.release + dist(spot, tgt) / thr(F[by].p);
-      const send = tb + T.tag - eta(r) + (rng.next() - 0.5) * T.coachNoise > T.sendMargin - (outs + play.outs === 2 ? 0.15 : 0);
+      // (the coach and the runner reading it against the fielder with the ball: read right, read a beat late (held back a
+      // little), or fooled by the arm (sent into an out))
+      const holder = fl ? F[fl.by]?.p : hold ? F[hold.pos]?.p : F[by]?.p, rd = meet(rng, 'send', r.p, holder);
+      const send = tb + T.tag - eta(r) + (rd.rel === LOSE ? 0 : rd.rel === ESCAPE ? -T.readLate : T.readFool) > T.sendMargin - (outs + play.outs === 2 ? 0.15 : 0);
       play.sig.push({ t, coach: next <= 2 ? 1 : 3, go: send, id: r.id });
       if (send) start(r);
       return send;
     }
     const coaches = () => { let any = false; for (const r of R) any = consider(r) || any; return any; };
     const throwTo = (b, to, cover, far) => {
-      const sp = thr(F[hold.pos].p) / (far ? 1.12 : 1), t0 = t + T.release;
-      fl = { t0, t1: t0 + dist(hold.at, b) / sp, a: hold.at, b, to, from: hold.pos, by: cover, wild: to !== 'cut' && rng.chance(T.wild) }; hold = null;
+      const sp = thr(F[hold.pos].p) / (far ? 1.12 : 1), t0 = t + T.release, d = dist(hold.at, b);
+      // (the throw against how hard a throw it is: on the bag, off line (the cover pulled off it a moment), or away)
+      const r = to === 'cut' ? { rel: LOSE } : meet(rng, 'throw', F[hold.pos].p, thing('throwing', clamp(T.throwHard + d / T.throwFar + (hold.run ? T.throwRun : 0), 0, 1)), fe);
+      fl = { t0, t1: t0 + d / sp + (r.rel === ESCAPE ? T.offLine : 0), a: hold.at, b, to, from: hold.pos, by: cover, wild: r.rel === COUNTER, res: r.rel };
+      track.act(hold.pos, t0, 'throw', { to, res: r.rel, at: hold.at, b }); if (F[cover]) { track.run(cover, Math.max(0, t0 - 1.2), track.F[cover].runs.at(-1)?.b ?? F[cover].at, b, 'cover'); track.act(cover, fl.t1, 'take', { at: b, res: r.rel }); }
+      hold = null;
       play.ball.push({ t0: fl.t0, t1: fl.t1, a: fl.a, b: fl.b, h: Math.min(8, dist(fl.a, fl.b) / 14), kind: 'throw', to, by: cover, from: fl.from });
     };
     // the fielder with the ball: where it goes
@@ -259,7 +303,6 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
       // the plate; otherwise the surest (first, as a rule). With two out, the surest: any out ends it.
       const sure = live.filter((x) => x.by > T.sure).sort((a, b) => b.base - a.base)[0];
       let pick = !live.length ? null : outs + play.outs === 2 ? surest : sure || live.find((x) => crit(x.base)) || surest;
-      if (pick && plays.length > 1 && rng.chance(T.misthrow)) pick = rng.pick(plays.filter((x) => x !== pick));
       const deep = dist(hold.at, BASES[2]) > 48;
       if (!pick) { // nobody to get: in to the cut-off from the outfield, else held
         if (deep) { throwTo([BASES[2][0] + (hold.at[0] - BASES[2][0]) * 0.3, BASES[2][1] + (hold.at[1] - BASES[2][1]) * 0.3], 'cut', cutOf(hold.at[0])); coaches(); }
@@ -286,7 +329,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
           if (off2) { const r = off2.r, cover = coverOf(r.base, by, spot[0]); t = r.late; play.ball.push({ t0: tf + T.release, t1: off2.tb, a: spot, b: BASES[r.base], h: 4, kind: 'throw', to: r.base, by: cover, from: by }); putOut(r, r.base, 'doubled'); if (third) break; hold = { pos: cover, at: BASES[r.base] }; }
           // a liner snagged in the infield can catch a runner off the base
           const off = R.find((r) => alive(r) && r.base >= 1);
-          if (off && (k.kind === 'liner' || k.kind === 'slice') && dist(spot, [0, 0]) < 95 && rng.chance(T.doubleOff)) { t += 1.1; play.ball.push({ t0: tf + T.release, t1: t, a: spot, b: BASES[off.base], h: 3, kind: 'throw', to: off.base, by: coverOf(off.base, by, spot[0]), from: by }); putOut(off, off.base, 'doubled'); if (third) break; hold = { pos: coverOf(off.base, by, spot[0]), at: BASES[off.base] }; }
+          if (off && (k.kind === 'liner' || k.kind === 'slice') && dist(spot, [0, 0]) < 95 && meet(rng, 'send', off.p, thing('throwing', T.linerRead)).rel === COUNTER) { t += 1.1; play.ball.push({ t0: tf + T.release, t1: t, a: spot, b: BASES[off.base], h: 3, kind: 'throw', to: off.base, by: coverOf(off.base, by, spot[0]), from: by }); putOut(off, off.base, 'doubled'); if (third) break; hold = { pos: coverOf(off.base, by, spot[0]), at: BASES[off.base] }; }
         }
         coaches(); decide();
       }
@@ -303,13 +346,13 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
         const forced = r.forced; r.legs.push({ t0: r.t0, t1: t, a: r.base, b: r.base + 1 }); r.base++; r.pos = 0; r.go = false; r.forced = false;
         if (r.base === 4) {
           if (hold?.base === 4 && !forced) { // the catcher is waiting with it: the runner charges, and now and then jars it loose
-            if (rng.chance(T.jar)) { r.home = t; play.jar = true; play.calls.push({ t, safe: true, base: 4, id: r.id, how: 'jar', charge: true }); hold.base = null; hold.until = t + JAR_SECS; continue; }
+            if (F.C && meet(rng, 'charge', F.C.p, r.p).rel === COUNTER) { r.home = t; play.jar = true; play.calls.push({ t, safe: true, base: 4, id: r.id, how: 'jar', charge: true }); hold.base = null; hold.until = t + JAR_SECS; continue; }
             r.base--; putOut(r, 4, 'tag'); r.legs.at(-1).part = 1; play.calls.at(-1).charge = true; hold.until = t + 0.3; if (third) { dead = true; break; } continue;
           }
           r.home = t; if (fl && fl.to === 4) play.calls.push({ t, safe: true, base: 4, id: r.id, how: 'tag' }); continue;
         }
         // beaten to the base by a whisker either way: the umpire's call
-        if (fl && fl.to === r.base && fl.t1 - t < T.bang && forced && rng.chance(0.5)) { r.base--; putOut(r, r.base + 1, 'force'); r.legs.at(-1).part = 1; if (third) { dead = true; break; } continue; }
+        if (fl && fl.to === r.base && fl.t1 - t < T.bang && forced && F[fl.by] && meet(rng, 'force', F[fl.by].p, r.p).rel === LOSE) { r.base--; putOut(r, r.base + 1, 'force'); r.legs.at(-1).part = 1; track.act(fl.by, t, 'tag', { how: 'force', res: LOSE, at: BASES[r.base + 1] }); if (third) { dead = true; break; } continue; } // (beaten to it by a whisker: the cover's stretch against the runner's lunge)
         if (hold && hold.base === r.base && !forced) { r.base--; putOut(r, r.base + 1, 'tag'); r.legs.at(-1).part = 1; hold.until = t + 0.3; if (third) { dead = true; break; } continue; }
         if (fl && fl.to === r.base || hold?.base === r.base) play.calls.push({ t, safe: true, base: r.base, id: r.id, how: forced ? 'force' : 'tag' });
         if (consider(r) && hold) decide();
@@ -322,12 +365,18 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
         const r = f.to === 'cut' ? null : R.find((x) => alive(x) && x.go && x.base + 1 === f.to);
         if (r) {
           const lead = eta(r) - t;
-          if (r.forced) { if (lead > T.bang || rng.chance(0.5)) { putOut(r, f.to, 'force'); if (third) break; } }
-          else if (lead > T.tag * 0.5) { // the ball is waiting: tagged as they come in; at the plate they charge the catcher, and now and then jar it loose
-            const when = eta(r); r.pos = BASE;
-            if (f.to === 4 && rng.chance(T.jar)) { r.legs.push({ t0: r.t0, t1: when, a: 3, b: 4 }); r.base = 4; r.pos = 0; r.go = false; r.forced = false; r.home = when; play.jar = true; play.calls.push({ t: when, safe: true, base: 4, id: r.id, how: 'jar', charge: true }); hold.base = null; hold.until = when + JAR_SECS; }
+          const cov = F[f.by]?.p;
+          // (a force: the ball there first is out; by a whisker, out unless the runner's lunge beats the stretch (MX-14: an
+          // escape leaves the timing standing))
+          if (r.forced) { if (lead > T.bang || !cov || meet(rng, 'force', cov, r.p).rel !== COUNTER) { putOut(r, f.to, 'force'); track.act(f.by, t, 'tag', { how: 'force', at: f.b }); if (third) break; } }
+          // the ball is waiting: tagged as they come in, a matchup when it is close (the tag against the slide: round it, under
+          // it); at the plate they charge the catcher (the charge: held on, or jarred loose)
+          else if (lead > T.tag * 1.5 || (lead > T.tag * 0.5 && (!cov || meet(rng, 'tag', cov, r.p).rel !== COUNTER))) {
+            const when = eta(r); r.pos = BASE; track.act(f.by, when, 'tag', { how: 'tag', at: f.b });
+            if (f.to === 4 && F.C && meet(rng, 'charge', F.C.p, r.p).rel === COUNTER) { r.legs.push({ t0: r.t0, t1: when, a: 3, b: 4 }); r.base = 4; r.pos = 0; r.go = false; r.forced = false; r.home = when; play.jar = true; play.calls.push({ t: when, safe: true, base: 4, id: r.id, how: 'jar', charge: true }); hold.base = null; hold.until = when + JAR_SECS; }
             else { putOut(r, f.to, 'tag', when); if (f.to === 4) play.calls.at(-1).charge = true; hold.until = when; if (third) { t = when; break; } }
-          } else { hold.base = null; play.calls.push({ t: eta(r), safe: true, base: f.to, id: r.id, how: 'tag', under: true }); } // (in under the tag)
+          } else if (lead > 0 && cov && meet(rng, 'tag', cov, r.p).rel === LOSE) { const when = eta(r); r.pos = BASE; putOut(r, f.to, 'tag', when); track.act(f.by, when, 'tag', { how: 'tag', at: f.b, res: LOSE }); hold.until = when; if (third) { t = when; break; } } // (a quick tag down in time)
+          else { hold.base = null; play.calls.push({ t: eta(r), safe: true, base: f.to, id: r.id, how: 'tag', under: true }); track.act(f.by, eta(r), 'tag', { how: 'tag', at: f.b, res: COUNTER }); } // (in under the tag)
         }
         coaches(); decide();
       }
@@ -372,17 +421,23 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
     e.aimed = rng.chance(zoneP) ? rng.weighted([1, 2, 3], (l) => (l === 2 ? 0.8 : 1)) : rng.pick([0, 4]);
     e.speed = rng.weighted([0, 1, 2], (v) => [1 + (kind === 'booper' ? T.boopSlow : 0) + (scoring ? 0.3 : 0), 1.3, 1][v]);
     e.del = rng.weighted([0, 1, 2], (d) => [2, 1, 1][d]);
-    const drift = rng.chance(clamp(T.ctl + (e.speed === 2 ? T.ctlFast : 0) + (e.del ? T.ctlTrick : 0) + T.ctlTired * tired, 0, 0.9));
+    // (on its line or drifted a line: the roller against their own tiredness and how hard a roll it is, a matchup)
+    const roller = man(ft, rl[ft]), drift = meet(rng, 'control', roller, thing('rolling', clamp(T.ctl + (e.speed === 2 ? T.ctlFast : 0) + (e.del ? T.ctlTrick : 0) + T.ctlTired * tired, 0, 1))).rel === COUNTER;
     e.line = drift ? clamp(e.aimed + (rng.chance(0.5) ? 1 : -1), 0, 4) : e.aimed;
     const zone = e.line >= 1 && e.line <= 3;
     arm[ft] = Math.max(0, arm[ft] - [T.armSlow, T.armMod, T.armFast][e.speed] - (e.del ? T.armTrick : 0)); e.arm = arm[ft];
     // the kicker: take or kick (a good eye sees whether it is in the zone), then the aim, the timing, the delivery
-    const read = (base) => rng.chance(clamp(base + gap + T.tiredRead * tired, 0, 0.95));
-    e.take = read(T.eye) ? (zone ? b === 3 && st < 2 && rng.chance(0.4) : !(st === 2 && rng.chance(0.2))) : rng.chance(st === 2 ? T.take * 0.3 : b === 3 ? T.take * 2 : b > st ? T.take * 1.3 : T.take);
+    // the kicker's read of the roll, a matchup (the roller hiding it against the kicker seeing it), the side's edge and a
+    // tired arm in the numbers: read (the zone, the line, the pace and the delivery all seen: e.read 'counter'), part read
+    // (the eye and only one of the three, by what the roller's play leaves: the heat the line, the spin the pace, the
+    // quick roll and the edges the delivery), or fooled (guessing all of it)
+    const rd = meet(rng, 'read', roller, kicker, 1 - gap * T.readEdge, 1 + gap * T.readEdge + T.tiredRead * tired); e.read = rd.rel;
+    const seen = rd.rel === COUNTER ? 'all' : rd.rel === LOSE ? null : { pow: 'aim', agi: 'time', spd: 'guess', tec: 'guess' }[rd.play], sees = (what) => seen === 'all' || seen === what, hides = seen ? null : 'all';
+    e.take = hides !== 'all' ? (zone ? b === 3 && st < 2 && rng.chance(0.4) : !(st === 2 && rng.chance(0.2))) : rng.chance(st === 2 ? T.take * 0.3 : b === 3 ? T.take * 2 : b > st ? T.take * 1.3 : T.take);
     const hedge = kind === 'volume' ? T.hedge : 1, quick = kind === 'booper' ? T.boopFast : 1;
-    e.aim = read(T.readAim) ? clamp(e.line, 1, 3) : rng.weighted([1, 2, 3], (l) => (l === 2 ? hedge : 1));
-    e.time = read(T.readTime) ? e.speed : rng.weighted([0, 1, 2], (v) => [1, 1.2 * hedge, quick][v]);
-    e.guess = read(T.readDel) ? e.del : rng.weighted([0, 1, 2], (d) => [2, 1, 1][d]);
+    e.aim = sees('aim') ? clamp(e.line, 1, 3) : rng.weighted([1, 2, 3], (l) => (l === 2 ? hedge : 1));
+    e.time = sees('time') ? e.speed : rng.weighted([0, 1, 2], (v) => [1, 1.2 * hedge, quick][v]);
+    e.guess = sees('guess') ? e.del : rng.weighted([0, 1, 2], (d) => [2, 1, 1][d]);
     const sacOn = on[2] >= 0 && outs < 2;
     e.intent = rng.weighted(INTENTS, (w) => WANT[kind][w] * (w === 'fly' && sacOn ? 1.8 : 1) * (w === 'bunt' && st === 2 ? 0.2 : 1));
     e.q = null; e.dir = 0; e.play = null; e.end = null;
@@ -398,9 +453,11 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
       else if (e.q === 'off' && rng.chance(T.tiredSquare * tired)) e.q = 'square';
       if (e.q === 'miss') { e.res = 'miss'; ns++; }
       else {
-        const k = kicked(kicker, kickKind(e.intent, e.guess, e.del), e.q, e.dir, e.speed);
+        const k = kicked(kicker, kickKind(e.intent, e.guess, e.del), e.q, e.dir, e.speed, ['SS', 'CF'].map((pos) => man(ft, idAt(ft, slotOf(teams[ft], pos)))));
         if (Math.abs(k.th) > 45) { // foul: a strike, but never the third; caught in the air, an out
-          const got = (k.kind === 'fly' || k.kind === 'pop') && rng.chance(T.foulCatch);
+          // (a foul in the air close enough to the line to get to: the catcher, first or third against it, a matchup)
+          const fc = man(ft, idAt(ft, slotOf(teams[ft], k.th > 0 ? (k.d < 60 ? 'C' : '1B') : k.d < 60 ? 'C' : '3B')));
+          const got = (k.kind === 'fly' || k.kind === 'pop') && Math.abs(k.th) < T.foulReach && meet(rng, 'catch', fc, thing('catching', T.foulHard)).rel === LOSE;
           e.play = { kind: k.kind, th: k.th, d: k.d, hang: k.hang || 1.2, foul: true, res: got ? 'caught' : 'foul' }; e.res = got ? 'foulout' : 'foul';
           if (got) { outs++; e.end = 'out'; } else if (ns < 2) ns++;
         } else {
@@ -420,7 +477,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
         if (on[2] >= 0) runs(kt, 1); on = [-1, on[0], on[1]];
       } else if (goes) {
         const id = on[sb], tRun = (BASE - T.stealJump) / run(thief), tBall = [T.stealSlow, T.stealMod, T.stealFast][e.speed] + (e.line >= 3 ? T.stealOut : 0) + (e.del ? 0.08 : 0) + T.stealPop + dist(STATION.C, BASES[sb + 2]) / thr(cat) + T.tag;
-        const safe = tRun + (rng.next() - 0.5) * T.stealNoise < tBall;
+        // (the runner's jump against the catcher's pop and throw, a matchup: a great jump, as it stands, or thrown out)
+        const sr = meet(rng, 'steal', thief, cat), safe = tRun - (sr.rel === LOSE ? T.stealEdge : 0) < tBall - (sr.rel === COUNTER ? T.stealEdge : 0);
         e.steal = { id, from: sb + 1, safe, tRun, tBall }; e.dash = dash(kt, on, { res: 'steal', ...e.steal }); on[sb] = -1; if (safe) on[sb + 1] = id; else outs++;
         if (outs >= 3) e.end = 'cs'; // (caught for the third out: the kicker is up again next time)
       }
@@ -587,7 +645,7 @@ export const KICK_TAIL = 0.7;
 // Every shot holds two seconds at least; a shot that cannot fit is left out, the field holding instead.
 function dingerCuts(p, e, star, across) {
   const H = p.hang, me = p.runners.find((r) => r.id === e.who), legs = me?.legs || [], seed = Math.floor(p.end * 977 + H * 131) % 1000;
-  const over = Math.hypot(p.land?.[0] ?? 0, p.land?.[1] ?? 0) - TUNING.kickball.fence, how = over < 2 * TUNING.kickball.robReach ? 'leap' : over < 28 ? 'wall' : 'gone';
+  const w = p.wall, leapt = w && p.track?.[w.pos]?.acts.some((a) => a.act === 'leap'), how = leapt ? 'leap' : w?.there ? 'wall' : 'gone'; // (what the simulation had the outfielder do: up at the wall, back to it watching, or short of it)
   const fa = Math.max(KICK_TAIL + 1.2, H - 1.1), fence = { cam: 'fence', a: fa, b: Math.max(H + 1.4, fa + 2.5), at: H, how }, end = across ? across.t0 : p.end; // (a low one, out before a wide shot could hold two seconds: the wide shot a moment, then the wall)
   const lo = fence.b + 2, hi = end - 2, REACT = 2.6; // (the first close after the wall can start at lo, the last must end by hi)
   // (the kicker rounding a base: one they touch between, picked by the seed; the reactions, the roller and the fans in

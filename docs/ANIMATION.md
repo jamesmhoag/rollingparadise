@@ -1258,3 +1258,27 @@ Found on the way: my own inline `//` comment in `tests/kickball.mjs` swallowed a
 - `tests/bookmath.mjs:83`: a check's failure report was swallowed, and its `if` silently governed the next check's line instead.
 
 Both are fixed.
+
+### Kickball: replays and close-ups on the simulation (8 December)
+The owner's direction: no canned replays. The players make a play for the ball from their PAST and the matchups, and the replays show that simulation, closer up. The base plays never showed the base.
+
+What was canned, and what replaced it:
+- **The simulation** is now on the matchup engine (docs/MATCHUPS.md "Kickball on the engine"). Every fielder's runs and acts are recorded on the play.
+- **The cameras draw the record.** The live overhead, the replays' 3D cameras and the close-ups all put each fielder where the simulation had them, with their own first step and speed (`fielderAt`). The UI's invented routes (`tracks`) are kept only for plays from before the engine.
+- **The close-ups are 3D cameras on the play** (`closeCam`), not the scripted side-on 2D shots. A camera is placed where a director would put one, low with a long lens:
+  - **a base or the plate:** in front of the bag and off the base path, the runner coming at the lens, with the bag between them and us. It tries either side of the path or behind the bag and takes whichever has nobody standing in its line to the bag.
+  - **the trot:** off the path at the bag they round, turning with the kicker.
+  - **the wall:** in front of it and to the side, the outfielder going back into the shot.
+  - **a catch:** from the infield side of where it was taken.
+
+  The umpires, coaches and people at the edges stand clear of a close camera's lens. The ball is drawn at its size (a 10-inch ball) and is gone once it is over the fence.
+- **The dinger's wall shot** is what the simulation had the outfielder do (up at the wall, back to it watching, or short of it), not a kind drawn from its distance.
+
+Judged on the broadcast:
+- base plays at second, head-first and feet-first, the bag in shot;
+- a catch in front of the wall;
+- a run across the plate;
+- a dinger with the left fielder back at the wall watching it go over;
+- the kicker rounding third.
+
+Still 2D and not on the simulation: the roller's reaction and the fans, which aren't plays, and the next kicker walking up.

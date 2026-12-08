@@ -76,10 +76,10 @@ const TRAIN = {
   kicking: { qb: 0.3, rb: 0.2, wr: 0.2, te: 0.2, ol: 0.15, dl: 0.15, lb: 0.15, db: 0.2, k: 1 },
 };
 // (each skill's four from his numbers: P strength, A agility, S speed, T technique, and his trade's)
-const mix = (a, x, b, y) => a * x + b * y;
+export const mix = (a, x, b, y) => a * x + b * y;
 // (a skill on his body and his trade's number in it: speed and agility mostly his body's, power his strength with some
 // of the trade, technique mostly the trade)
-const ON = (p, trade) => ({ pow: mix(0.7, p.str, 0.3, trade), agi: mix(0.85, p.agi, 0.15, trade), spd: mix(0.85, p.spd, 0.15, trade), tec: mix(0.4, p.tec, 0.6, trade) });
+export const ON = (p, trade) => ({ pow: mix(0.7, p.str, 0.3, trade), agi: mix(0.85, p.agi, 0.15, trade), spd: mix(0.85, p.spd, 0.15, trade), tec: mix(0.4, p.tec, 0.6, trade) });
 const MAKE = {
   carrying: (p) => ON(p, mix(0.5, p.hands, 0.5, p.agi)),
   chasing: (p) => ON(p, p.tkl),
