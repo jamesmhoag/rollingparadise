@@ -12,7 +12,7 @@
 //   the spin (1): side-arm, the wrist turned over it, the arm across the body after it and the back leg kicked out;
 //   the bounce (2): let go higher, at the knee, flicked up, a hop off the front foot after it.
 // The approach by the roll's speed (slow, moderate, fast): its time, how far back the arm goes and how low the body.
-import { pose, bodyOf, fk, legTo } from './body.js';
+import { pose, bodyOf, fk, legTo, armTo, held } from './body.js';
 import { move, layer } from './moves.js';
 import { sited } from './bodyanim.js';
 import { toOld } from './sportbody.js';
@@ -199,4 +199,122 @@ export function catchUpper(run, at, h) {
   const held = { spine: { flex: 8 }, look: { flex: -6, twist: 14 }, shoulder: { flex: 30, abd: 20, rot: 40 }, elbow: { flex: 118 }, fore: { pron: 10 }, hand: 'grip' };
   const keys = [[at - 0.45, pose(reach)], [at - 0.12, pose(reach)], [at + 0.06, pose(give)], [at + 0.3, pose(tuck)], [at + 0.75, pose(held)]];
   return layer(run, keys, [[at - 0.45, 0], [at - 0.15, 1]]);
+}
+
+// THE POSES ON THE GROUND AND THE STRETCH (docs/ANIMATION.md, "Kickball: the plays at a base"), written on the rig: the
+// eleven points can't say which way up a body lying on the ground is (the old figure was told so by the scene; the
+// converter isn't), and the stretch at first needs a lunge the points don't carry. Each is put on its eleven-point
+// pose (pose.rig), so a blend into or out of it is mixed on the rig. Facing +x (toward the base).
+//   headfirst: down on the chest and belly, both arms out for the bag, the head up, the legs out straight behind
+//   hook:      the feet-first slide: on the backside and hip, the lead leg straight along the dirt to the bag with its
+//              foot up, the other folded under its knee, the trunk upright leaning back, both hands up off the dirt
+//   flat:      on the back in the dirt, the knees up
+//   stretch:   the first baseman's: the back foot on the bag, a long lunge out toward the throw, the trunk over the
+//              front knee, both hands out together for it (AK-4: early, a long stretch on a close play)
+export const GROUND = {
+  headfirst: { root: { tilt: 88 }, spine: { flex: -24 }, look: { flex: -46 }, hip: { flex: -6, abd: 8 }, knee: { flex: 12 }, ankle: { flex: -40 }, shoulder: { flex: 165, abd: 18 }, elbow: { flex: 12 }, fore: { pron: 80 }, wrist: { flex: -20 }, hand: 'open' },
+  // (the hips' flex is against the pelvis, which is tipped well back: a leg along the ground is about 90° less that)
+  hook: { root: { tilt: -48 }, spine: { flex: 22 }, look: { flex: 12 }, hip: { L: { flex: 40, abd: 6 }, R: { flex: 46, abd: 30, rot: -78 } }, /* (the folded leg turned out at the hip, so it folds flat on the dirt under the lead knee) */ knee: { L: { flex: 4 }, R: { flex: 128 } }, ankle: { L: { flex: 12 }, R: { flex: 15 } }, shoulder: { flex: 40, abd: 26 }, elbow: { flex: 70 }, hand: 'open' },
+  flat: { root: { tilt: -84 }, spine: { flex: 10 }, look: { flex: 30 }, hip: { flex: 60 }, knee: { flex: 95 }, shoulder: { flex: 20, abd: 40 }, elbow: { flex: 40 }, hand: 'relaxed' },
+  stretch: { root: { tilt: 18 }, spine: { flex: 22 }, look: { flex: -22 }, hip: { L: { flex: 82, abd: 4 }, R: { flex: -24, abd: 10 } }, knee: { L: { flex: 78 }, R: { flex: 6 } }, ankle: { L: { flex: 14 }, R: { flex: -14 } }, shoulder: { flex: 82, abd: -16 }, elbow: { flex: 18 }, wrist: { flex: -20 }, hand: 'spread' },
+};
+// (the hook's legs placed, not written: the hips set down on the backside 0.16 m up, the lead leg reached out along the
+// dirt to the bag, the folded one's foot put under the lead knee with its knee out to the side and its toes pointed back
+// along the dirt; written as angles they stood the slide up on the folded foot. The stretch's front foot set flat: the
+// lunge written as angles left its heel off the ground)
+export function groundPose(name) {
+  const P = pose(GROUND[name]), body = bodyOf('kickball');
+  if (name === 'stretch') { // (the hips lowered until the front foot is flat on the dirt, the back leg reaching to the ground behind)
+    const S = sited(P, body), J0 = fk(S, body).joints, drop = Math.min(J0.heelL[1], J0.toeL[1]) - J0.toeR[1];
+    let Q = { ...S, root: { ...S.root, y: S.root.y - drop } };
+    for (let it = 0; it < 3; it++) { const J = fk(Q, body).joints, low = Math.min(J.toeR[1], J.ballR[1]); Q = legTo(Q, body, 'R', [J.ankleR[0] - 0.4 * low, J.ankleR[1] - low, J.ankleR[2]]); }
+    return Q;
+  }
+  if (name !== 'hook') return P;
+  P.root = { ...P.root, y: 0.16 * M };
+  let Q = legTo(P, body, 'L', [0.95 * M, 0.08 * M, -0.12 * M], [0, 1, 0]);
+  Q = legTo(Q, body, 'R', [0.2 * M, 0.07 * M, 0], [0.2, 1, 1]);
+  return Q;
+}
+
+// THE THROW (docs/ANIMATION.md, "Kickball: the throws"). From references: the overhand throw's phases (Fleisig et al.,
+// J Biomech 1999 / Escamilla 1998 on position players and pitchers: wind-up, stride, arm cocking, acceleration,
+// deceleration, follow-through; the shoulder abducted about 90° through the cocking with the forearm laid back behind
+// the head; the stride about 70–85% of height for a pitcher, shorter for an infielder's throw; the glove arm out at the
+// target and pulled in to the chest as the trunk turns; release about 0.03–0.05 s after the trunk faces the target, the
+// trunk then flexed 30–40° over the front leg; the arm through across the body to the opposite hip, the back leg coming
+// up and through). Kickball's ball is a 10" rubber ball, thrown more like a long two-handed-gathered overhand than a
+// baseball whip, so the movement is the same but slower. Facing the target along +x; written for the right hand and
+// mirrored for the left.
+//   len: how long the throw is (0 a flip to a base a few strides away … 1 a heave in from the outfield), which sets the
+//   stride, how far back the arm goes, the time it takes and how far over the body goes after it
+const THROWS = new Map();
+export const THROW_START = 0.5; // (how long before the release the throw's move begins, at most: the gather)
+export function throwMove(tr, len, hand = 'R', build = BUILDS.kickball) {
+  const key = [Math.round(len * 10), hand].join(','); let m = THROWS.get(key);
+  if (!m) { m = { at: throwFrom(Math.round(len * 10) / 10, hand, build), by: new Map() }; THROWS.set(key, m); }
+  let f = m.by.get(tr); if (!f) { f = (t) => m.at(t - tr); m.by.set(tr, f); if (m.by.size > 300) m.by.delete(m.by.keys().next().value); }
+  return f;
+}
+function throwFrom(len, hand, build) {
+  const body = bodyOf('kickball'), p = lerp(0.75, 1.1, len), stride = lerp(0.4, 0.8, len) * M, sp = (s) => pose(hand === 'R' ? s : mirrored(s));
+  // (the trunk and legs by phase: set square with the ball in both hands at the chest; turned side-on as the front foot
+  // lifts, the weight back; the front foot down with the hips opening and the shoulders still closed (the trunk's
+  // twist against the hips: the separation), leant back; the release, square to the target, flexed over the braced
+  // front knee, the back heel up; on over, the trunk down across the front leg; gathered up after)
+  const set = { spine: { flex: 10 }, look: { flex: -6 }, hip: { flex: 22 }, knee: { flex: 24 }, hand: { L: 'open', R: 'grip' } };
+  const load = { root: { yaw: -70 }, spine: { flex: 6, twist: -10 }, look: { flex: -4, twist: 70 }, hip: { L: { flex: 40 }, R: { flex: 18 } }, knee: { L: { flex: 60 }, R: { flex: 26 } }, hand: { L: 'open', R: 'grip' } };
+  const cock = { root: { yaw: -40 }, spine: { flex: -2, twist: -30, side: lerp(2, 6, len) }, look: { flex: -2, twist: 64 }, hip: { L: { flex: 44 }, R: { flex: -4 } }, knee: { L: { flex: 38 }, R: { flex: 30 } }, hand: { L: 'open', R: 'grip' } };
+  const rel = { root: { yaw: 0 }, spine: { flex: lerp(18, 30, len), twist: 8 }, look: { flex: -lerp(16, 26, len) }, hip: { L: { flex: 48 }, R: { flex: -18 } }, knee: { L: { flex: 26 }, R: { flex: 40 } }, toe: { R: { up: 40 } }, hand: { L: 'grip', R: 'open' } };
+  const over = { root: { yaw: 14 }, spine: { flex: lerp(28, 44, len), twist: 26 }, look: { flex: -lerp(26, 38, len), twist: -20 }, hip: { L: { flex: 58 }, R: { flex: -22 } }, knee: { L: { flex: 32 }, R: { flex: 70 } }, hand: { L: 'grip', R: 'relaxed' } };
+  const after = { root: { yaw: 6 }, spine: { flex: 12 }, look: { flex: -8 }, hip: { flex: 20 }, knee: { flex: 22 }, hand: 'relaxed' };
+  // (the hands placed, against each pose's own shoulders and chest (in body units, x to the target, z right): the throwing
+  // hand at the chest with the glove, down and back past the hip as the arm swings back, up behind the head (the elbow
+  // at shoulder height, the forearm laid back), out ahead and above the shoulder at the release, down across to the
+  // outside of the front knee; the glove hand on the ball, then out at the target, then pulled in to the chest)
+  const back = lerp(0.18, 0.36, len) * M, up = lerp(0.02, 0.22, len) * M;
+  const place = (spec, R, L, poleR, poleL) => {
+    let Q = sited(sp(spec), body); const J = fk(Q, body).joints, sg = hand === 'R' ? 1 : -1, sR = `shoulder${hand}`, sL = `shoulder${hand === 'R' ? 'L' : 'R'}`;
+    const at = (f, j) => { const [x, y, z] = f(J); return [x, y, z * sg]; };
+    Q = armTo(Q, body, hand, at(R, sR), poleR && [poleR[0], poleR[1], poleR[2] * sg]);
+    return held(armTo(Q, body, hand === 'R' ? 'L' : 'R', at(L, sL), poleL && [poleL[0], poleL[1], poleL[2] * sg])); // (held to the joints' ranges: where IK turned an all-but-straight arm past its turn, the turn is all it changes)
+  };
+  const S = (j, J, dx, dy, dz) => [J[j][0] + dx * M, J[j][1] + dy * M, J[j][2] * (hand === 'R' ? 1 : -1) + dz * M];
+  const sR = `shoulder${hand}`, sL = `shoulder${hand === 'R' ? 'L' : 'R'}`, kL = `knee${hand === 'R' ? 'L' : 'R'}`;
+  const keys = [
+    [-0.48 * p, place(set, (J) => S('notch', J, 0.22, -0.12, 0.06), (J) => S('notch', J, 0.24, -0.08, -0.04))],
+    [-0.3 * p, place(load, (J) => S(sR, J, -0.34, -0.44, 0.1), (J) => S(sL, J, 0.3, -0.06, 0.25), [-1, 0, 0.3], [0, -1, 0])],
+    [-0.12 * p, place(cock, (J) => [J[sR][0] - back, J[sR][1] + up, J[sR][2] * (hand === 'R' ? 1 : -1) + 0.06 * M], (J) => S(sL, J, 0.46, 0.02, -0.04), [-0.3, -0.6, 1])],
+    [0, place(rel, (J) => S(sR, J, 0.34, 0.14, -0.06), (J) => S('notch', J, 0.12, -0.14, -0.1), [0.2, -0.6, 1])],
+    [0.16 * p, place(over, (J) => S(kL, J, 0.12, 0.1, -0.12), (J) => S('notch', J, 0.1, -0.24, -0.16), [0, 0.3, 1])],
+    [0.48 * p, sp(after)],
+  ];
+  // (the feet: the back foot holds through the release and then comes up and through; the front foot lifts as the body
+  // turns side-on and lands a stride on toward the target)
+  const fz = hand === 'R' ? 1 : -1, F = hand === 'R' ? 'L' : 'R', B = hand;
+  const prints = { [F]: [[-9, -0.3 * p, 0.2 * M, -0.12 * M * fz], [-0.12 * p, 99, 0.2 * M + stride, -0.06 * M * fz]], [B]: [[-9, 0.08 * p, 0, 0.14 * M * fz], [0.36 * p, 99, 0.3 * M + stride, 0.12 * M * fz]] };
+  const root = [[-0.48 * p, 0.22 * M, 0], [-0.3 * p, 0.17 * M, 0], [-0.12 * p, 0.2 * M + stride * 0.35, 0], [0, 0.2 * M + stride * 0.62, 0], [0.16 * p, 0.2 * M + stride * 0.82, 0], [0.48 * p, 0.25 * M + stride, 0]];
+  const mv = move({ body, keys, root, prints, lift: 1.2 });
+  return (t) => toOld(mv(t), body, build);
+}
+
+// THE CATCHER (docs/ANIMATION.md, "Kickball: the catcher"), behind the plate facing the roller (+x). From references
+// (baseball's receiving stance, which kickball's catcher copies, lower and with both hands for the big ball): the feet a
+// little wider than the shoulders, the toes turned out, the weight on the balls of the feet, the hips down to about knee
+// height with the thighs near level, the trunk up and a little forward, both hands out in front at the knees with the
+// palms toward the roll; down on a ball rolling in: the knees out and down, the trunk over, both hands on the dirt in
+// front (the scoop); and the throw back to the roller (throwMove, a short one)
+//   crouch, scoop: the poses, their legs placed (the feet flat where they are, the hips set at their height)
+const CATCH = {
+  crouch: { root: { tilt: 16 }, spine: { flex: 8 }, look: { flex: -14 }, hip: { flex: 100, abd: 30, rot: -20 }, knee: { flex: 120 }, ankle: { flex: 30 }, shoulder: { flex: 40, abd: 6, rot: 20 }, elbow: { flex: 60 }, fore: { pron: -20 }, wrist: { flex: -20 }, hand: 'open' },
+  scoop: { root: { tilt: 44 }, spine: { flex: 22 }, look: { flex: -40 }, hip: { flex: 100, abd: 26, rot: -16 }, knee: { flex: 100 }, ankle: { flex: 26 }, shoulder: { flex: 70, abd: 4 }, elbow: { flex: 14 }, fore: { pron: -60 }, wrist: { flex: -10 }, hand: 'spread' },
+};
+export function catcherPose(name) {
+  const body = bodyOf('kickball'), [hy, fx, fz] = { crouch: [0.42, 0.06, 0.24], scoop: [0.44, 0.08, 0.27] }[name];
+  let Q = pose(CATCH[name]); Q.root = { ...Q.root, y: hy * M };
+  // (the feet: ankles over flat feet a little ahead of the hips and out to either side, the knees out over the toes)
+  for (const s of ['L', 'R']) Q = legTo(Q, body, s, [fx * M, 0.075 * M, (s === 'R' ? 1 : -1) * fz * M], [1, 0.3, (s === 'R' ? 1 : -1) * 0.8]);
+  for (const s of ['L', 'R']) { let best = null; for (let a = -20; a <= 40; a += 1) { const T = { ...Q, [`ankle${s}`]: { ...Q[`ankle${s}`], flex: a } }, J = fk(T, body).joints, d = Math.abs(J[`heel${s}`][1] - J[`toe${s}`][1]); if (!best || d < best[0]) best = [d, a]; } Q = { ...Q, [`ankle${s}`]: { ...Q[`ankle${s}`], flex: best[1] } }; } // (each foot turned flat on the ground)
+  if (name === 'scoop') { const J = fk(Q, body).joints; for (const s of ['L', 'R']) Q = armTo(Q, body, s, [J.kneeL[0] + 0.22 * M, 0.08 * M, (s === 'R' ? 1 : -1) * 0.08 * M]); }
+  return held(Q);
 }

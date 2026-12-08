@@ -16,7 +16,7 @@ import { TEAMS, ORDER } from '../../content/teams.js';
 import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
 import { RIG, drawSport, gaitRun } from '../sportbody.js';
-import { rollMove, kickMove, KICK_START, catchUpper } from '../kbmoves.js';
+import { rollMove, kickMove, KICK_START, catchUpper, groundPose, throwMove, catcherPose } from '../kbmoves.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
 import { DIVE } from '../animstate.js';
 import { reach, byHeight } from '../fit.js';
@@ -71,6 +71,21 @@ export const P = {
   // the ball, the glove out in front on the dirt with the bare hand above it)
   scoop: pose('4,-11 3,-10 -1,-6 3,-7 6,-1 4,-7 6,-3 -4,-4 -5,0 3,-4 4,0'),
 };
+// (the plays on the dirt written on the sport rig, kbmoves.js: the hook slide sat down on the backside with the lead leg
+// out along the ground to the bag, the head-first slide laid out with the hands out, the runner flat on their back, and
+// the stretch at first, the bag foot back and the glove leg lunged out for the throw; the sticks stay for the old figure)
+P.stretch = P.reach.slice(); // (a copy of the reach's sticks: the reach itself is also the tagger's set, which stays standing)
+for (const [k, g] of [['hook', 'hook'], ['headfirst', 'headfirst'], ['flat', 'flat'], ['stretch', 'stretch']]) P[k].rig = groundPose(g);
+// (the catcher behind the plate, kbmoves.js: the receiving crouch, low with the thighs near level and both hands out at
+// the knees; down on a ball rolling in, both hands on the dirt; the sticks are the old figure's own)
+P.squat = GF.crouch.slice(); P.squat.rig = catcherPose('crouch'); P.cscoop = P.scoop.slice(); P.cscoop.rig = catcherPose('scoop');
+// (a throw on the rig, its stride taken off at the release: the body is where the scene has it as the ball leaves the
+// hand; yaw: turned (degrees) to where it goes, against the way the figure faces)
+const pinThrow = (m, tr, yaw = 0) => (t) => { const q = m(t), at = m(tr).rig.root, out = q.slice(); Object.assign(out, q); out.rig = { ...q.rig, root: { ...q.rig.root, yaw: (q.rig.root.yaw ?? 0) + yaw, x: q.rig.root.x - at.x, z: (q.rig.root.z ?? 0) - (at.z ?? 0) } }; return out; };
+// the catcher's throw (released at tr: len how far, yaw where to), by their own hand
+const catcherLeft = (sd, b) => man(sd, 1 - b.kt, idOf('C', 0, sd.c[1 - b.kt])).foot === 'L';
+const catcherHand = (sd, b) => (catcherLeft(sd, b) ? 4 : 6); // (the figure's point the ball is held in once the hands part: the throwing hand)
+const catcherThrow = (sd, b) => (tr, len, yaw = 0) => pinThrow(throwMove(tr, len, catcherLeft(sd, b) ? 'L' : 'R'), tr, yaw);
 // The kick, square to the camera (it is kicked out at us). The kicking leg is the one drawn on the right; mirrored for the
 // other foot. A step in; the other foot planted beside the ball, the kicking leg drawn back with the knee bent, the
 // opposite arm out for balance; the thigh through first and the shin after it; the ball met with the leg all but
@@ -197,8 +212,8 @@ function rollView(scr, b, sec, sd, cast, o) {
   const kt = b.kt, ft = 1 - kt, who = man(sd, kt, b.who), side = kickSide(who);
   rollBack(scr, sec, crowdOf(b, sec));
   drawAt(scr, o.ump ?? UMP[b.ump] ?? 'stand', sec, PLATE[0] - side * 6, b.ump === 'ball4' ? -1 : 1, official(cast.ump), sec, { scale: 1.15, y: PLATE[1] - 15, big: 1, view: 'front', as: 'flexFront' });
-  const cj = drawAt(scr, o.catcher || 'crouch', o.s ?? sec, o.cx ?? PLATE[0], 1, kit(sd, ft, idOf('C', 0, sd.c[ft])), sec, { scale: 1, y: PLATE[1] - 5, big: 1, view: 'front', as: 'flexFront' });
-  if (o.held) smallBall(scr, Math.round((cj[4][0] + cj[6][0]) / 2), Math.min(cj[4][1], cj[6][1]) - 1, 2, 0);
+  const cj = drawAt(scr, o.catcher || P.squat, o.s ?? sec, o.cx ?? PLATE[0], 1, kit(sd, ft, idOf('C', 0, sd.c[ft])), sec, { scale: 1, y: PLATE[1] - 5, big: 1, view: 'front', as: 'flexFront' });
+  if (o.held) { const h = o.heldBy != null ? cj[o.heldBy] : null; smallBall(scr, h ? h[0] : Math.round((cj[4][0] + cj[6][0]) / 2), h ? h[1] - 1 : Math.min(cj[4][1], cj[6][1]) - 1, 2, 0); } // (heldBy: in the one hand, the throwing one once the hands part)
   if (o.ball && o.ball[4] !== 'near') smallBall(scr, ...o.ball);
   // (on the rig the kicker is drawn square to us throughout, turned on the rig itself (they face us, then turn for first),
   // the camera's slight look down: else turned to side on to run)
@@ -227,6 +242,13 @@ function kickAnchor(kmv, tc, foot, ball) {
   const key = `${tc},${foot},${ball[0].toFixed(1)},${(ball[1] - ball[3]).toFixed(1)}`; if (KANCHORS.has(key)) return KANCHORS.get(key);
   const j = drawSport(screen(SW, SH), kmv(tc), {}, { x: 0, y: 0, z: 1.3, dir: 1, plane: 'front', pitch: KICK_PITCH, build: BUILDS.kickball, dry: true }), a = j[foot === 'L' ? FB : FF];
   const out = [ball[0] - a[0], ball[1] - ball[3] - a[1] - (PLATE[1] + 4) + 1]; KANCHORS.set(key, out); if (KANCHORS.size > 400) KANCHORS.delete(KANCHORS.keys().next().value); return out;
+}
+// a throw on the rig at the play's time tt (g: the throw, from p.ball or p.back; its length by how far it goes, as FT-7's
+// poses were picked), pinned where the fielder is when it is let go: the move's own stride taken off, so the body is where
+// the play has them as the ball leaves the hand
+function throwAt(g, tt, hand) {
+  const len = Math.round(clamp((Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]) - 25) / 110, 0, 1) * 10) / 10;
+  return pinThrow(throwMove(g.t0, len, hand), g.t0)(tt);
 }
 // a run set off from where a move left the body (its hips' place on the ground), and turned (yaw, degrees) on the rig
 function turned(run, from, yaw) {
@@ -283,11 +305,11 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   const cx = lerp(PLATE[0], lineX(e.line, side), clamp((u - 0.5) / 0.4, 0, 1));
   // a steal: the catcher has it, comes up out of the crouch and throws down to the base the runner is going for: to
   // second, over the roller's head and on past us; to third, away across to our right (first is to our left out here)
-  let catcher = u > 0.75 && (e.take || e.res === 'miss') ? P.scoop : 'crouch', held = false;
-  if (e.steal && s > tc) { const st = s - tc, f = clamp((st - 0.32) / 0.4, 0, 1), third = e.steal.from + 1 === 3;
-    catcher = st < 0.12 ? P.scoop : st < 0.32 ? P.heave : 'stand'; held = st < 0.32; ball = null;
+  let catcher = u > 0.75 && (e.take || e.res === 'miss') ? P.cscoop : P.squat, held = false, heldBy = null;
+  if (e.steal && s > tc) { const cthrow = catcherThrow(sd, b), st = s - tc, f = clamp((st - 0.32) / 0.4, 0, 1), third = e.steal.from + 1 === 3;
+    catcher = RIG.on ? [[0, P.cscoop], [tc + 0.1, P.cscoop], [tc + 0.12, cthrow(tc + 0.32, 0.6, third ? 70 : 0)], [tc + 0.75, cthrow(tc + 0.32, 0.6, third ? 70 : 0)], [tc + 1.1, 'stand']] : st < 0.12 ? P.scoop : st < 0.32 ? P.heave : 'stand'; held = st < 0.32; heldBy = RIG.on && st > 0.12 ? catcherHand(sd, b) : null; ball = null; // (on the rig: up out of the crouch into the throw down, turned to third for one there, kbmoves.js)
     if (f > 0 && f < 1) ball = third ? [lerp(cx, SW + 12, f), lerp(PLATE[1] - 10, PLATE[1] - 4, f), 2, Math.sin(Math.PI * f) * 8] : [lerp(cx, HAND[0] - 4, f), lerp(PLATE[1] - 10, 140, f), 2 + 4 * f, Math.sin(Math.PI * f) * 22, 'near']; }
-  rollView(scr, b, sec, sd, cast, { roller, rat, ry: rig ? HAND[1] - at0[1] : undefined, rpitch: rig ? ROLL_PITCH : undefined, inHand: rig && s > w - A - 0.15 && s < w ? (s < w - A * 0.55 ? 'both' : rh) : null, rlift: hop, kicker, kx, ky, kat, klift, kvary: (play && s > tGo) || e.take ? undefined : kseed, kside: play && s > tGo - 0.06 ? -1 : 0, krig: !!kmv, kground: play ? katOf : undefined, ump, s, cx, held, ball: thrown || ball, catcher });
+  rollView(scr, b, sec, sd, cast, { roller, rat, ry: rig ? HAND[1] - at0[1] : undefined, rpitch: rig ? ROLL_PITCH : undefined, inHand: rig && s > w - A - 0.15 && s < w ? (s < w - A * 0.55 ? 'both' : rh) : null, rlift: hop, kicker, kx, ky, kat, klift, kvary: (play && s > tGo) || e.take ? undefined : kseed, kside: play && s > tGo - 0.06 ? -1 : 0, krig: !!kmv, kground: play ? katOf : undefined, ump, s, cx, held, heldBy, ball: thrown || ball, catcher });
 }
 const AIRY = new Set(['fly', 'liner', 'pop', 'slice']);
 // After a roll that was not put in play. A take or a miss: the catcher down on the ball (across to its line), up with it
@@ -314,8 +336,8 @@ function callBeat(scr, b, k, sec, sd, cast) {
   const katOf = (t) => (kg ? kg[0] : PLATE[0] + side * (e.take ? 17 : 12)) + out + (e.end === 'k' ? kd * fromRest(t - t0w, 40, 0.35) : e.end === 'walk' ? -fromRest(t - t0w, 30, 0.35) : 0), kat = katOf(s);
   const walkOff = Number.isFinite(t0w) ? [...kicker, [t0w, onFoot(katOf, 1.3, { n: b.who ?? 0, from: 'stand' })]] : kicker;
   const held = !foul && s > 0.08 && s <= 1;
-  const catcher = foul ? 'crouch' : [[0, P.scoop], [0.35, P.scoop], [0.6, 'stand'], [0.8, P.wind], [0.98, P.toss], [1.25, 'ready'], [1.5, 'crouch']];
-  rollView(scr, b, sec, sd, cast, { roller: foul ? 'ready' : [[0, 'ready'], [1.3, 'ready'], [1.45, P.mitt], [1.6, 'hold']], kicker: walkOff, kat, ky: kg ? kg[1] : undefined, krig: !!kmv, kside: walks ? (e.end === 'k' ? kd : -1) : 0, kas: 'stand', kground: walks ? katOf : undefined, s, ball, catcher, held, cx: foul ? PLATE[0] : lerp(lineX(e.line, side), PLATE[0], clamp((s - 1.1) / 0.3, 0, 1)) });
+  const cthrow = catcherThrow(sd, b), heldBy = RIG.on && s > 0.66 ? catcherHand(sd, b) : null, catcher = foul ? P.squat : RIG.on ? [[0, P.cscoop], [0.35, P.cscoop], [0.55, cthrow(0.98, 0)], [1.38, cthrow(0.98, 0)], [1.55, 'ready'], [1.8, P.squat]] /* (on the rig: up off the ball into the throw back to the roller, kbmoves.js) */ : [[0, P.scoop], [0.35, P.scoop], [0.6, 'stand'], [0.8, P.wind], [0.98, P.toss], [1.25, 'ready'], [1.5, 'crouch']];
+  rollView(scr, b, sec, sd, cast, { roller: foul ? 'ready' : [[0, 'ready'], [1.3, 'ready'], [1.45, P.mitt], [1.6, 'hold']], kicker: walkOff, kat, ky: kg ? kg[1] : undefined, krig: !!kmv, kside: walks ? (e.end === 'k' ? kd : -1) : 0, kas: 'stand', kground: walks ? katOf : undefined, s, ball, catcher, held, heldBy, cx: foul ? PLATE[0] : lerp(lineX(e.line, side), PLATE[0], clamp((s - 1.1) / 0.3, 0, 1)) });
 }
 // a new kicker walks in from their side's dugout (off the picture) to the plate, and turns to face the roll; the umpire's "Kicker up!"
 function upBeat(scr, b, k, sec, sd, cast) {
@@ -338,7 +360,7 @@ function changeBeat(scr, b, k, sec, sd, cast) {
   }
   const f = (s - 1.7) / 0.7; // (the new arm, on the strip already: a roll to warm up)
   rollView(scr, b, sec, sd, cast, { kicker: BOUNCE, rid: b.now, roller: [[0, 'hold'], [1.2, 'hold'], [1.45, P.wind], [1.7, P.bowl], [2.1, 'ready']], s,
-    ball: f > 0 && f < 1 ? [lerp(HAND[0], PLATE[0], f), lerp(HAND[1], PLATE[1] - 6, f), 4 - 2 * f, 0] : null, catcher: f > 0.9 ? 'ready' : 'crouch' });
+    ball: f > 0 && f < 1 ? [lerp(HAND[0], PLATE[0], f), lerp(HAND[1], PLATE[1] - 6, f), 4 - 2 * f, 0] : null, catcher: f > 0.9 ? 'ready' : P.squat });
 }
 
 // ---------- the camera high behind home plate ----------
@@ -483,10 +505,17 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
     const tr = tracks(p), dug = DUGOUT[kt]; ball = back0 != null ? ballBack(p, tt - back0) : ballIn(p, tt);
     for (const pos of ORDER) {
       const at = homeward(p, tr, pos, back0, tt), nx = homeward(p, tr, pos, back0, tt + 0.2), mv = Math.hypot(nx[0] - at[0], nx[1] - at[1]) > 0.4;
-      const mine = pos === p.by, got = mine && Math.abs(tt - p.tf) < 0.35, thr = p.ball.some((g) => g.kind === 'throw' && g.from === pos && Math.abs(tt - g.t0) < 0.25) || (back0 != null && p.back.some((g) => g.from === pos && Math.abs(tt - back0 - g.t0) < 0.25));
+      const mine = pos === p.by, got = mine && Math.abs(tt - p.tf) < 0.35;
+      // (a throw from here: the gather 0.45 s before it is let go to the follow-through 0.4 s after, kbmoves.js; its time
+      // on the play's clock (a throw back in after the play, from when the ball started back))
+      const tg = (back0 != null ? p.back.map((g) => ({ ...g, t0: g.t0 + back0 })) : []).concat(p.ball.filter((g) => g.kind === 'throw')).find((g) => g.from === pos && tt - g.t0 > -0.45 && tt - g.t0 < 0.4), thr = !!tg;
       const wall = tr[pos].wall, leap = wall && wall.close && Math.abs(tt - wall.t) < 0.3, watch = wall && !wall.close && tt > wall.t - 1.1; // (at the wall: the leap, or pulled up watching it go)
       const taking = p.ball.find((g) => g.kind === 'throw' && g.by === pos && tt > g.t1 - 0.4 && tt < g.t1 + 0.15); // (stretched out for a throw coming in)
-      put(at[0], at[1], got ? (p.dive ? 'dive' : p.res === 'caught' ? 'jump' : 'lunge') : leap ? 'jump' : watch && !mv ? 'stand' : taking ? 'lunge' : thr ? 'point' : mv ? step(sec, pos.length) : 'stand', mv ? facing(at[0], nx) : facing(at[0], [ball[0], 0]), sd.small[ft], idOf(pos, e.rl, sd.c[ft]), mv ? [nx[0] - at[0], nx[1] - at[1]] : null);
+      const key = thr && tt - tg.t0 > -0.3 ? 'point' : got ? (p.dive ? 'dive' : p.res === 'caught' ? 'jump' : 'lunge') : leap ? 'jump' : watch && !mv ? 'stand' : taking ? 'lunge' : thr ? 'point' : mv ? step(sec, pos.length) : 'stand', id = idOf(pos, e.rl, sd.c[ft]);
+      put(at[0], at[1], key, mv ? facing(at[0], nx) : facing(at[0], [ball[0], 0]), sd.small[ft], id, key === 'point' ? [tg.b[0] - at[0], tg.b[1] - at[1]] : mv ? [nx[0] - at[0], nx[1] - at[1]] : null);
+      // (the throw takes over from the fielding (the ball taken, a throw coming in) as the arm swings back for it: a throw
+      // straight after taking the ball comes out of the taking from there, not cut in half-way through its cocking)
+      if (key === 'point' && RIG.on) A.at(-1).mv = throwAt(tg, tt, man(sd, ft, id).foot === 'L' ? 'L' : 'R'); // (the throw as a move on the rig, toward where it goes)
     }
     for (const r of p.runners) {
       const stay = b.win?.id === r.id, w = KB.runnerAt(p, r, tt, dug, stay); if (w.how === 'gone') continue;
@@ -613,7 +642,7 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null) {
     const near = team >= 0 && team !== b.kt && a.id >= 0 && (a.key === 'lunge' || a.key === 'jump') && Math.hypot(ball[0] - x, ball[1] - a.y) < 6, h = clamp((ball[2] - 1.3) / 5, 0, 1);
     // (FT-7 the throw by its length: the throw that starts nearest them)
     const thr = a.key === 'point' ? p.back?.filter((g) => g.kind === 'throw').sort((g1, g2) => Math.hypot(g1.a[0] - x, g1.a[1] - a.y) - Math.hypot(g2.a[0] - x, g2.a[1] - a.y))[0] : null, tf = thr ? clamp((Math.hypot(thr.b[0] - thr.a[0], thr.b[1] - thr.a[1]) - 25) / 110, 0, 1) : 0.5;
-    const pose = near ? byHeight(P.scoop, P.chestC, P.mitt, h) : a.key === 'point' ? byHeight(P.flip, P.toss, P.heave, tf) : a.key === 'hook' ? P.hook : a.key === 'reach' ? P.headfirst : a.key === 'jump' && a.id >= 0 && team !== b.kt ? P.mitt
+    const pose = near ? byHeight(P.scoop, P.chestC, P.mitt, h) : a.mv ? a.mv : a.key === 'point' ? byHeight(P.flip, P.toss, P.heave, tf) : a.key === 'hook' ? P.hook : a.key === 'reach' ? P.headfirst : a.key === 'jump' && a.id >= 0 && team !== b.kt ? P.mitt
       : STEPS.includes(a.key) && a.ph != null ? runPoseM(a.ms, a.ph, { um: UM_KB }) : verbPose(a.key, sec, a.id + team * 9 + 20); // (a run: the stride from the ground they cover, kbStrides)
     list.add(s[2], () => stood(scr, c, x, z, go, FT, pose, who.look, { lookAt: bw, animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball, rig: true }));
   }
@@ -697,7 +726,7 @@ function baseCam(scr, b, k, sec, sd, cast) {
   // A tag: set at the bag, the throw taken, the tag swiped down at the runner, braced for them coming in: AK-5)
   // (FT-3 the tag goes to where the runner's lead foot, or the hand of a head-first slide, is coming in)
   const tagging = tag && !first && s > Math.max(tb + 0.1, at - 0.2) && s < at + 0.5, rj = tagging ? runnerAt(false).j : null, tagAt = rj ? (slide === 'dive' ? rj[6] : rj[10]) : null;
-  const fj = drawAt(scr, tag ? [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.05, P.reach], [Math.max(tb + 0.15, at - 0.12), P.tag], [at + 0.6, P.tag], [at + 0.9, 'stand']] : first ? [[0, 'ready'], [tb - 0.55, 'ready'], [tb - 0.3, P.reach], [tb + 0.35, P.reach], [tb + 0.7, 'stand']] : [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.3, P.reach], [tb + 0.6, 'stand']], s, first ? 118 : 115, -1, them, sec, { as: 'stand', y: first ? FEET - 3 : undefined, hand: tagAt ? [tagAt[0], tagAt[1] - 1, 'F'] : null });
+  const fj = drawAt(scr, tag ? [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.05, P.reach], [Math.max(tb + 0.15, at - 0.12), P.tag], [at + 0.6, P.tag], [at + 0.9, 'stand']] : first ? [[0, 'ready'], [tb - 0.55, 'ready'], [tb - 0.3, P.stretch], [tb + 0.35, P.stretch], [tb + 0.7, 'stand']] : [[0, 'ready'], [tb - 0.3, P.reach], [tb + 0.3, P.reach], [tb + 0.6, 'stand']], s, first ? 118 : 115, -1, them, sec, { as: 'stand', y: first ? FEET - 3 : undefined, hand: tagAt ? [tagAt[0], tagAt[1] - 1, 'F'] : null });
   if (s > tb - 0.5 && s < tb) bigBall(scr, Math.round(lerp(170, fj[6][0], f)), Math.round(lerp(40, fj[6][1], f) - Math.sin(Math.PI * f) * 6), 3);
   else if (s >= tb) bigBall(scr, fj[6][0], fj[6][1], 3);
   if (first) { // through the bag at a run, safe or out; then easing up beyond it (they need not stop on it)
