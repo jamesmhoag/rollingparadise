@@ -1,7 +1,8 @@
 // Moves on the sport rig (js/ui/moves.js) and Kickball's own (js/ui/kbmoves.js): docs/ANIMATION.md, "Kickball: the roll".
 // Every delivery at every speed, by either hand: the planted feet held on their prints, nothing under the ground, every
 // joint in its range, nothing faster than a body moves; the roll let go low and on through to the target.
-import { rollMove, kickMove, KICK_START, KICK_AT } from '../js/ui/kbmoves.js';
+import { rollMove, kickMove, KICK_START, KICK_AT, catchUpper } from '../js/ui/kbmoves.js';
+import { gaitRun } from '../js/ui/sportbody.js';
 import { fk, check, bodyOf } from '../js/ui/body.js';
 import { pivotOf, lowOf } from '../js/ui/bodyanim.js';
 import { track } from '../js/ui/moves.js';
@@ -69,5 +70,15 @@ for (const foot of ['R', 'L']) for (const kind of ['air', 'line', 'low', 'push']
   const want = { air: [0, 0.7], line: [-0.15, 0.5], low: [-0.35, 0.25], push: [-1, -0.45] }[kind];
   ok(rise > want[0] && rise < want[1], `MV-10 ${name}: the follow-through's height (the foot ${rise.toFixed(2)} m against the hips)`);
 }
+// MV-11 the catch on the run: a run pulled up (the gaits, stopping at the catch), the arms catching over it. When the
+// ball arrives the hands are together where it is taken: over the head for one dropping from high, at the chest for
+// one flatter, at the belly for one sinking low; then it is pulled in to the chest, and the run's feet stay its own
+{ const pxm = 40.765, run = gaitRun((t) => (t < 0.6 ? 180 : t < 1 ? 180 * (1 - (t - 0.6) / 0.4) : 0), { pxm, pxu: 3.1 }), at = 1.05;
+  for (const [h, where] of [[1, 'over the head'], [0.65, 'at the chest'], [0.1, 'at the belly']]) {
+    const m = catchUpper(run, at, h), J = fk(m(at).rig, body).joints, R = fk(run(at).rig, body).joints, gap = Math.hypot(...[0, 1, 2].map((i) => J.knucklesL[i] - J.knucklesR[i])) / M;
+    const hy = (J.knucklesL[1] + J.knucklesR[1]) / 2, ok1 = where === 'over the head' ? hy > J.crown[1] : where === 'at the chest' ? hy > J.pelvis[1] && hy < J.crown[1] : hy < J.notch[1] && hy > J.pelvis[1] - 0.15 * M;
+    const T = fk(m(at + 0.35).rig, body).joints, tuck = Math.hypot(...[0, 1, 2].map((i) => (T.knucklesL[i] + T.knucklesR[i]) / 2 - T.notch[i])) / M;
+    const feet = ['ankleL', 'ankleR'].every((a) => Math.hypot(...[0, 1, 2].map((i) => J[a][i] - R[a][i])) < 1e-6);
+    ok(ok1 && gap < 0.3 && tuck < 0.4 && feet, `MV-11 a catch ${where}: the hands together there as it arrives (${gap.toFixed(2)} m apart), pulled in to the chest after (${tuck.toFixed(2)} m from it), the run's feet its own`); } }
 if (failed) { console.log(`${failed} move check(s) failed`); process.exit(1); }
-console.log('ok, the moves: their curves; the roll by every delivery, pace and hand; the kick by kind, foot and height (held feet, ranges, speeds, contact, follow-through)');
+console.log('ok, the moves: their curves; the roll by every delivery, pace and hand; the kick by kind, foot and height (held feet, ranges, speeds, contact, follow-through); the catch on the run');

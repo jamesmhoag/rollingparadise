@@ -16,7 +16,7 @@ import { TEAMS, ORDER } from '../../content/teams.js';
 import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
 import { RIG, drawSport } from '../sportbody.js';
-import { rollMove, kickMove, KICK_START } from '../kbmoves.js';
+import { rollMove, kickMove, KICK_START, catchUpper } from '../kbmoves.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
 import { DIVE } from '../animstate.js';
 import { reach, byHeight } from '../fit.js';
@@ -771,6 +771,7 @@ function catchCam(scr, b, k, sec, sd) {
   // (AN-26 the dive out of the sprint, by state: launched off the last stride, laid out reaching for it, down on the chest
   // sliding with it, then up a knee at a time; a catch on the run pulls up hard into it, the stop's lean back first)
   const anim = p.dive ? [{ pose: run }, { pose: DIVE.launch, at: at - 0.24, blend: 0.08, windup: { secs: 0.1, kind: 'dip' }, plant: true }, { pose: DIVE.flight, after: 0.12, blend: 0.1 }, { pose: DIVE.chest, at: at + 0.18, blend: 0.16 }, { pose: 'upKnee', at: at + 0.75, blend: 0.3 }, { pose: 'kneel', after: 0.3, blend: 0.25 }]
+    : RIG.on ? [[0, catchUpper(run, at, p.hard ? 0.1 : CATCH_H[p.kind] ?? 0.8)]] // (on the rig: run down and pulled up under it, the arms catching it over the legs, kbmoves.js)
     : [{ pose: run }, { pose: 'brake', at: at - 0.05, blend: 0.14, windup: { secs: 0.1, kind: 'leanBack' }, plant: true }, { pose: catchPose(p), after: 0.18, blend: 0.12 }, { pose: 'hold', at: at + 0.6, blend: 0.25, settle: 0.1 }];
   const o = { as: p.dive && s > at - 0.12 && s < at + 0.7 ? 'flat' : 'run', lift: p.dive && s > at - 0.12 && s < at + 0.1 ? 8 : 0 };
   // (VA-6 drawn once to find the hands, then again watching the ball all the way in, the head a moment behind it)

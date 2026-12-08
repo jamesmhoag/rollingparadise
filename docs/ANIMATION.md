@@ -1009,3 +1009,18 @@ The kick is seen from the roll camera, from in front, the kicker about 30 px tal
 
 They failed the first versions: the follow-throughs of liners and kept-down kicks ended 0.26 and 0.52 m under the hips, and the step's foot spiked as above. The kicking foot now peaks at 13.6 m/s at contact.
 
+### Step 4: the catches, first the fly caught on the run
+The old fly catch ran in, put the hands up to the ball, and then dropped it to a "hold" with the ball at the side of the thigh. On the rig that read even worse, since the converted pose held the ball low and out to the side.
+
+**New in the move tool: layers.** An action's upper body (arms, shoulders, chest, neck and head) goes through its own eased keys over a run's legs, by how far the action has taken over (`layer` in `js/ui/moves.js`). The run's feet stay its own, held on the ground. Catches on the run use it, and tags and throws on the run will.
+
+**The catch on the run** (`catchUpper` in `js/ui/kbmoves.js`). The fielder runs it down and pulls up under it with the gaits. The arms do the catching:
+- **Up into the ball's way** 0.45–0.15 s before it comes, both hands, the arms drawn in so the hands are together: over the forehead for one dropping from high (a pop or a fly), at the chest for one coming in flatter (a slice), a basket at the belly for one sinking low or hit hard (a liner).
+- **The give:** the hands go back with the ball as it arrives.
+- **Pulled in** to the chest, the body curled over it.
+- **Held** there, the head up to the infield.
+
+The scene already draws the ball between the hands, so the ball follows the rig's hands.
+
+**Its checks** (`tests/moves.mjs`, MV-11): for a catch overhead, at the chest and at the belly, the hands are together where it is taken as the ball arrives, it is pulled in to the chest after (within 0.4 m), and the run's feet are untouched. The first version failed them: the hands came up 0.67 m apart overhead and 0.45 m at the chest, the arms reaching up parallel rather than in to the ball.
+

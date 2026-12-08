@@ -29,10 +29,14 @@ export function track(ts, vs) {
   };
 }
 
+// keyed rig poses as eased curves, one an angle (those its names keep: keep(name))
+function keyCurves(keys, keep = () => true) {
+  const rows = keys.map(([, P]) => flatten(P)), ts = keys.map(([t]) => t), names = Object.keys(rows[0]).filter(keep);
+  return { names, curves: Object.fromEntries(names.map((k) => [k, track(ts, rows.map((r) => r[k] ?? rows[0][k]))])) };
+}
 export function move(o) {
   const body = o.body, keys = o.keys.map(([t, P]) => [t, sited(P, body)]), lift = o.lift ?? 1.2, padY = body.F.footR * 0.7;
-  const rows = keys.map(([, P]) => flatten(P)), names = Object.keys(rows[0]), ts = keys.map(([t]) => t);
-  const curves = Object.fromEntries(names.map((k) => [k, track(ts, rows.map((r) => r[k] ?? rows[0][k]))]));
+  const { names, curves } = keyCurves(keys);
   const rootX = o.root ? track(o.root.map(([t]) => t), o.root.map(([, x]) => x)) : () => 0, rootZ = o.root && o.root.some((r) => r[2] != null) ? track(o.root.map(([t]) => t), o.root.map(([, , z]) => z ?? 0)) : () => 0;
   const prints = o.prints || {};
   // (where a foot is at t: on a print, or between two)
@@ -61,7 +65,7 @@ export function move(o) {
     return d; };
   // (worked out ahead, a 120th of a second apart, and eased: the hips go down into a stride before it lands, never with
   // a drop in one frame; widened by a twentieth either side first, so the eased drop is never short of what is needed)
-  const DT = 1 / 120, t0 = ts[0], t1 = ts[ts.length - 1], n = Math.ceil((t1 - t0) / DT) + 1, raw = [];
+  const DT = 1 / 120, t0 = keys[0][0], t1 = keys[keys.length - 1][0], n = Math.ceil((t1 - t0) / DT) + 1, raw = [];
   for (let i = 0; i < n; i++) raw.push(need(t0 + i * DT));
   const R = 6, wide = raw.map((_, i) => { let m = 0; for (let j = Math.max(0, i - R); j <= Math.min(n - 1, i + R); j++) m = Math.max(m, raw[j]); return m; });
   const eased = wide.map((_, i) => { let a = 0, wsum = 0; for (let j = -R; j <= R; j++) { const q = wide[Math.max(0, Math.min(n - 1, i + j))], wt = R + 1 - Math.abs(j); a += q * wt; wsum += wt; } return a / wsum; });
@@ -87,4 +91,23 @@ export function move(o) {
     P.downs = downs; P.world = 0;
     return P;
   };
+}
+
+// An action's upper body over a run's legs (a catch, a tag or a throw on the run): the run's own pose (a gaits run,
+// with its feet held on the ground) with the arms, the shoulders, the chest, the neck and the head going through the
+// action's keyed poses instead, by how much the action has taken over at t (fade: [[t, 0 … 1]], eased).
+//   layer(base, keys, fade) → (t) => the eleven points with the rig's pose on them (pose.rig)
+//     base: (t) => a pose with its rig pose on it (sportbody.js gaitRun); keys: [[t, P]] rig poses
+const UPPER = ['chest', 'neck', 'head'], UPPER_SIDED = ['clav', 'shoulder', 'elbow', 'fore', 'wrist'];
+const upperKey = (k) => UPPER.some((j) => k.startsWith(`${j}.`)) || UPPER_SIDED.some((j) => k.startsWith(`${j}L.`) || k.startsWith(`${j}R.`));
+export function layer(base, keys, fade) {
+  const { names, curves } = keyCurves(keys, upperKey), w = track(fade.map(([t]) => t), fade.map(([, v]) => v));
+  const handAt = (t) => { let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= t) i++; return keys[i][1]; };
+  return Object.assign((t) => {
+    const p = base(t); if (!p || !p.rig) return p; const k = Math.max(0, Math.min(1, w(t))); if (k <= 0) return p;
+    const f = flatten(p.rig), o = { ...f }; for (const n of names) o[n] = (f[n] ?? curves[n](t)) * (1 - k) + curves[n](t) * k;
+    const R = unflatten(p.rig, o); if (k > 0.5) { const h = handAt(t); R.handL = h.handL; R.handR = h.handR; }
+    R.downs = p.rig.downs; R.world = p.rig.world; R.headSway = p.rig.headSway;
+    const q = p.slice(); Object.assign(q, p); q.rig = R; return q;
+  }, { along: base.along, rig: true });
 }

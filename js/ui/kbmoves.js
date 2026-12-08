@@ -13,7 +13,7 @@
 //   the bounce (2): let go higher, at the knee, flicked up, a hop off the front foot after it.
 // The approach by the roll's speed (slow, moderate, fast): its time, how far back the arm goes and how low the body.
 import { pose, bodyOf, fk, legTo } from './body.js';
-import { move } from './moves.js';
+import { move, layer } from './moves.js';
 import { sited } from './bodyanim.js';
 import { toOld } from './sportbody.js';
 import { BUILDS } from './athlete.js';
@@ -179,4 +179,24 @@ function kickFrom(kind, h, foot, pace, build) {
     : [[q(-0.62), A(P.set, 1)], [q(-0.38), A(P.step, 1)], [q(-0.12), A(P.plant, 0.7)], [q(-0.065), A(P.cock, 0.55)], [0, meet], [q(0.1), A(P.thru, -0.25)], [q(0.22), A(P.high, -0.45)], [q(0.46), A(P.land, -0.3)]];
   const mv = move({ body, keys, root, prints, lift: 1.1 });
   return (t) => toOld(mv(t), body, build);
+}
+
+// THE CATCH ON THE RUN (docs/ANIMATION.md, "Kickball: the catches"). The fielder runs it down (the gaits, pulling up
+// under it) and the arms do the catching: up into the ball's way a moment before it comes, both hands, thumbs together
+// over the forehead for one dropping from high, out at the chest for one coming in flatter, a basket at the belly
+// (pinkies together, palms up) for one sinking low; the hands give with it as it arrives, and it is pulled in to the
+// chest, the body curled over it; then held there, the head up to the infield. h: how high it is taken (0 low … 1
+// overhead; the arms drawn in to the middle, so the hands are together); at: when it arrives (s); hand-off: the run's own arms until the reach (0.45 s before), all the catch's by
+// 0.15 s before.
+export function catchUpper(run, at, h) {
+  const mixS = (a, b, u) => { const o = JSON.parse(JSON.stringify(a)); const walk = (x, y, z) => { for (const k of Object.keys(y)) { if (typeof y[k] === 'number') x[k] = (z?.[k] ?? y[k]) * u + y[k] * (1 - u); else if (y[k] && typeof y[k] === 'object') { x[k] = x[k] || {}; walk(x[k], y[k], z?.[k]); } } }; walk(o, a, b); return o; };
+  const over = { spine: { flex: -6 }, look: { flex: -38 }, shoulder: { flex: 158, abd: -12, rot: -10 }, elbow: { flex: 28 }, fore: { pron: 10 }, wrist: { flex: -25 }, hand: 'spread' };
+  const chest = { spine: { flex: 4 }, look: { flex: -12 }, shoulder: { flex: 72, abd: -22, rot: 10 }, elbow: { flex: 62 }, fore: { pron: 20 }, wrist: { flex: -20 }, hand: 'spread' };
+  const basket = { spine: { flex: 14 }, look: { flex: 6 }, shoulder: { flex: 30, abd: 12, rot: 30 }, elbow: { flex: 92 }, fore: { pron: -70 }, wrist: { flex: -10 }, hand: 'open' };
+  const reach = h >= 0.6 ? mixS(chest, over, Math.min(1, (h - 0.6) / 0.3)) : mixS(basket, chest, Math.max(0, (h - 0.3) / 0.3));
+  const give = mixS(reach, { spine: { flex: 8 }, look: { flex: -16 }, shoulder: { flex: 60, abd: 14, rot: 20 }, elbow: { flex: 100 }, fore: { pron: 0 }, wrist: { flex: -10 } }, 0.45);
+  const tuck = { spine: { flex: 16 }, look: { flex: 10 }, shoulder: { flex: 26, abd: 22, rot: 45 }, elbow: { flex: 125 }, fore: { pron: 10 }, wrist: { flex: 0 }, hand: 'grip' };
+  const held = { spine: { flex: 8 }, look: { flex: -6, twist: 14 }, shoulder: { flex: 30, abd: 20, rot: 40 }, elbow: { flex: 118 }, fore: { pron: 10 }, hand: 'grip' };
+  const keys = [[at - 0.45, pose(reach)], [at - 0.12, pose(reach)], [at + 0.06, pose(give)], [at + 0.3, pose(tuck)], [at + 0.75, pose(held)]];
+  return layer(run, keys, [[at - 0.45, 0], [at - 0.15, 1]]);
 }
