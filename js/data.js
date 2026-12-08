@@ -23,6 +23,7 @@ export const CLASSES = {
   },
 };
 import { LOGOS } from './content/gridlogos.js';
+import { DESIGNS } from './content/griddesigns.js';
 import { ROLLERS } from './content/rollers.js';
 export { ROLLERS };
 // a Roller id from a Roller id or a class id (the first Roller of that class), so old saves and tests that name a class still work
@@ -915,8 +916,8 @@ import { MATERIALS as _MAT, DICE_SHOP as _DS, BONE as _BONE, MELT as _MELT, CAST
 // The order entries are listed in, where Build mode has moved them: { TABLE: [ids, first to last] }. Ids not named keep
 // their own order after the named ones.
 export const ORDER = {};
-export { LOGOS };
-export const TABLES = { LOGOS, ORDER, CLASSES, ROLLERS, BASE_DIMS, STATS, DICE, MATERIALS: _MAT, DICE_SHOP: _DS, BONE: _BONE, MELT: _MELT, CASTS: _CASTS, DYES: _DYES, DIAMOND: _DIA, DIE_VARS,
+export { LOGOS, DESIGNS };
+export const TABLES = { LOGOS, DESIGNS, ORDER, CLASSES, ROLLERS, BASE_DIMS, STATS, DICE, MATERIALS: _MAT, DICE_SHOP: _DS, BONE: _BONE, MELT: _MELT, CASTS: _CASTS, DYES: _DYES, DIAMOND: _DIA, DIE_VARS,
   TYPES, TRICKS, CHIPS, SHOP_CHIPS, CHIP_TIERS, CREATURES, ORBITALS, CALAMITIES, TILTS, TILT_PRESSURE, FELTS, FLOORS, DRINKS, SPORTS, JACKETS, CARDS, WALLETS,
   PASSES, CONDITIONS, PACKS, PRIZES, GUIDE, TEXT, MADE_CHIPS, ROSTER, BOSS_TRAITS, FLAVOR, TUNING, SHOPS, SHADY, ODDS, DENOMS, WEAR, IMAGES, ICONS, TEXTURES, NEON };
 const isObj = (x) => x && typeof x === 'object';

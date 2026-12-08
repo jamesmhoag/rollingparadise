@@ -289,5 +289,23 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   ok(lit > 60 && lit < 700, `GT-6b words are drawn from the face's outlines (${lit} of 1024 lit)`);
   ok(specs.every((sp) => !/NaN/.test(LG.logoSvg(sp, 40))), 'GT-6b the marks as vectors for the gear'); }
 
+// Stage 31: the plays drawn up (GK-17)
+{ const { DESIGNS, engineOf } = await import('../js/content/griddesigns.js'), { playbook } = await import('../js/content/gridplaybook.js'), { playSnap } = await import('../js/sport/gridsim.js'), { RNG } = await import('../js/util.js');
+  ok(Object.keys(DESIGNS).filter((k) => DESIGNS[k].side === 'off').every((k) => playbook().some((p) => p.id === `dz/${k}`)), 'GK-17 every designed offence is in the book every team runs');
+  const dzSnaps = snaps.filter((e) => e.dz), ddSnaps = snaps.filter((e) => e.dplay);
+  ok(dzSnaps.length > 20 && ddSnaps.length > 100, `GK-17 the designed plays are called in games (${dzSnaps.length} offence, ${ddSnaps.length} defence)`);
+  const snapOf = (dz, dd, k, o = {}) => playSnap({ rng: new RNG(k * 31 + 7), T, play: 'dive', design: dz, ddesign: dd, def: dd?.call ?? 'zone', yl: 35, w0: GI.MID, form: dz.form, pers: dz.pers, dir: 1, down: 1, togo: 10, off: Array.from({ length: 11 }, (_, i) => GI.playerOf(k % 12, i)), dfn: Array.from({ length: 11 }, (_, i) => GI.playerOf((k + 5) % 12, 11 + i)), num: () => 1, ...o });
+  // (the carrier through the gap drawn: where he crosses the line, across from the ball by about the gap's width, to the play's side)
+  let near = 0; const N3 = 40; for (let k = 0; k < N3; k++) { const r = snapOf(DESIGNS.powerO, null, k), tr = r.tracks[1]; let w = null; for (let j = 0; j < tr.length; j += 2) if (tr[j] >= 0) { w = tr[j + 1]; break; } if (w != null && w - GI.MID > 0.5 && w - GI.MID < 7) near++; }
+  ok(near / N3 > 0.6, `GK-17 a designed run goes through its gap, to its side (${near} of ${N3})`);
+  // (a pass only ever goes to a man running a route in it)
+  const rt = (dz) => Object.entries(dz.jobs).filter(([, j]) => j.job === 'route' || j.job === 'check').map(([n]) => +n); let bad = 0, thrown = 0;
+  for (const name of ['smash', 'mesh', 'fourVerts']) for (let k = 0; k < 40; k++) { const r = snapOf(DESIGNS[name], DESIGNS.cover3, k, { lite: true }); if (r.thr?.tgt >= 0) { thrown++; if (!rt(DESIGNS[name]).includes(r.thr.tgt)) bad++; } }
+  ok(thrown > 40 && bad === 0, `GK-17 the passer throws only to his receivers on their routes (${thrown} throws, ${bad} elsewhere)`);
+  // (a defence as drawn: Cover 2's corners sit in the flats, Cover 3's bail to deep thirds)
+  const cbDepth = (dd) => { let s2 = 0; for (let k = 0; k < 20; k++) { const r = snapOf(DESIGNS.smash, dd, k), tr = r.tracks[18], j = Math.min(tr.length - 2, 24); s2 += tr[j]; } return s2 / 20; };
+  ok(cbDepth(DESIGNS.cover3) > cbDepth(DESIGNS.cover2) + 3, 'GK-17 a designed defence plays its zones: Cover 3\'s corners deep, Cover 2\'s in the flats');
+  ok(engineOf(DESIGNS.smash).P.reads.join() === '4,2' && engineOf(DESIGNS.powerO).P.hole === 2.3, 'GK-17 a design becomes the engine\'s play: its reads, its gap'); }
+
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Grid Iron: the field, the teams, the kickoff, downs, the calls, the conflicts, scoring, the clock, the bets and the broadcast');

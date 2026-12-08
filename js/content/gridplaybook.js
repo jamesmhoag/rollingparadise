@@ -9,6 +9,8 @@
 // the timing game. o: the old family (the read and the stats use it). flip: the play it turns into when the call does
 // not fit what the situation says the defence will do.
 
+import { DESIGNS, tagsOf } from './griddesigns.js';
+
 // personnel (as football names it: backs then tight ends): who is on the field. sub: the squad's place taken by a man
 // off the bench (BENCH: 0 QB, 1 RB, 2 WR, 3 OL, 4 DL, 5 DB, after the squad's 22): 21 brings the bench back in as a
 // fullback for the third receiver; 12 a lineman in as a second tight end for him; 10 the bench receiver for the tight end
@@ -47,7 +49,17 @@ export const SCHEMES = {
 };
 // the playbook: every scheme from every personnel and formation it is run from
 export const PLAYBOOK = Object.entries(SCHEMES).flatMap(([sim, s]) => s.forms.map(([pers, form]) => ({ id: `${sim}/${pers}/${form}`, sim, pers: String(pers), form, ...s })));
-export const playOf = (id) => PLAYBOOK.find((p) => p.id === id);
+// GK-17 and the plays drawn up in Build → Playbook (content/griddesigns.js), every team's too: each as its own entry,
+// its sim the design's ('dz:' and its id), its flip another design or a scheme
+let BOOK = null, BOOK_KEY = '';
+export function playbook() {
+  const key = JSON.stringify(DESIGNS); if (BOOK && key === BOOK_KEY) return BOOK; BOOK_KEY = key;
+  const dz = Object.entries(DESIGNS).filter(([, d]) => d && d.side === 'off').map(([id, d]) => ({ id: `dz/${id}`, sim: `dz:${id}`, pers: String(d.pers || '11'), form: d.form || 'gun', call: d.call || 'tec', flip: d.flip ? (DESIGNS[d.flip] ? `dz:${d.flip}` : d.flip) : null, design: d, name: d.name, ...tagsOf(d) }));
+  return (BOOK = [...PLAYBOOK, ...dz]);
+}
+export const playOf = (id) => playbook().find((p) => p.id === id);
+// the defences drawn up, by the family each is called as
+export const defDesigns = (fam) => Object.entries(DESIGNS).filter(([, d]) => d && d.side === 'def' && d.call === fam).map(([id, d]) => ({ id, ...d }));
 
 // GK-14 the situation's filter: which plays are good things to do here. S: { down, togo, yl (own goal 0 … 100),
 // zone, chase, protect, late, last (the last play of a half), mustGain }. A play fits or it does not; nothing here is a
