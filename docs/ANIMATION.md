@@ -966,3 +966,61 @@ The checks failed the first versions:
 - The hips dropped a unit in a frame as the stride landed.
 - A slow roll swung its arm as fast as a hard one.
 
+### Step 3: the kick
+The kick is seen from the roll camera, from in front, the kicker about 30 px tall, kicking out at us. Kicked square to the camera, the leg swings straight at the lens and the follow-through hides in front of the body. A real kick comes in at an angle, which is what makes it read from here. The kick is now one move on the rig (`kickMove` in `js/ui/kbmoves.js`).
+
+**References.**
+- **The soccer instep kick** (Kellis & Katis 2007, PMC3786235):
+  - the support foot 5–10 cm behind and 5–28 cm beside the ball (Hay);
+  - the hip extended up to 29° in the backswing, the knee folding;
+  - through to contact with the hip flexed about 20° and the ankle pointed about 12°;
+  - the knee straightening at 1,100–1,900°/s;
+  - an approach under 45° to the target.
+- **Youth players** (PMC4234773): the foot at 13.6 ± 1.7 m/s at contact.
+- **Kickball's own reference pass:** the thigh through first and the shin trailing (the knee leads); a kick in the air's big follow-through near chest height with a hop off the plant foot; a grounder's short and low, the body over the ball, stopping about hip height; a bunt only a push of the foot.
+
+**The move.**
+- **The approach:** from behind and to the support side, 35° off the line to the target, the body facing along its run. A step in with the kicking foot, then the support foot planted beside the ball: its heel 14 cm behind the ball's middle and 22 cm to the side.
+- **The backswing and contact:** the kicking leg drawn back as the plant lands (hip 24° extended, the heel up behind), cocked with the thigh through and the shin trailing (knee 112°), then all but straight through the ball. At contact the ankle is pointed and the foot's top is behind the ball's middle, at whatever height the roll brings it (on a bounce too). The hips turn through to the target from the run's angle.
+- **The follow-through, by kind:**
+  - **Air** (fly, pop, a whiff): up past the hips toward chest height, leant back, with the hop off the plant foot.
+  - **Line** (liner, slice): about hip height.
+  - **Low** (grounder, dribbler): over the ball, a little under the hips.
+  - **Push** (a bunt): a push, low.
+  - All carry the leg across the body, the hips turning on past the target.
+- **After:** down onto the kicking foot ahead, the first step for first.
+- **Mirrored:** a left-footed kicker (their foot) gets the same move mirrored. Each kick has its own pace (0.88–1.12), seeded from the play so the roll camera and the call after it agree.
+- **On the broadcast:**
+  - The kicker is drawn so the kicking ankle is on the ball where the ball is at contact.
+  - They stay square to the camera, turned on the rig itself, and turn for first with their facing eased from the kick into the run. The old figure snapped from facing us to side-on in one frame.
+  - A foul or a miss carries the same move on into the call.
+
+**New in the move tool:**
+- **Free swings:** between a lift and the next landing, a leg can go as the keys have it (a kick's swing), eased in from where it left the ground over 0.08 s and out onto its landing over 0.1 s.
+- **The hips' path** can run across the ground as well as forward.
+- **A foot in the air is carried by its heel.** It had been carried by whichever of heel or ball was lower, and as its pitch crossed level mid-step the pivot flipped and the foot jumped (21–22 m/s spikes in a 0.2 s step).
+
+**Its checks** (`tests/moves.mjs`), for every kind, by either foot, met low and met on a bounce:
+- the planted feet held, nothing under the ground, every joint in its range;
+- the trunk and head no faster than 6 m/s, the kicking foot no faster than 22;
+- the foot's top on the ball at contact (within 6 cm; measured 0);
+- the support foot planted beside the ball (5–20 cm behind, 10–30 cm aside);
+- the follow-through's height by kind.
+
+They failed the first versions: the follow-throughs of liners and kept-down kicks ended 0.26 and 0.52 m under the hips, and the step's foot spiked as above. The kicking foot now peaks at 13.6 m/s at contact.
+
+### Step 4: the catches, first the fly caught on the run
+The old fly catch ran in, put the hands up to the ball, and then dropped it to a "hold" with the ball at the side of the thigh. On the rig that read even worse, since the converted pose held the ball low and out to the side.
+
+**New in the move tool: layers.** An action's upper body (arms, shoulders, chest, neck and head) goes through its own eased keys over a run's legs, by how far the action has taken over (`layer` in `js/ui/moves.js`). The run's feet stay its own, held on the ground. Catches on the run use it, and tags and throws on the run will.
+
+**The catch on the run** (`catchUpper` in `js/ui/kbmoves.js`). The fielder runs it down and pulls up under it with the gaits. The arms do the catching:
+- **Up into the ball's way** 0.45–0.15 s before it comes, both hands, the arms drawn in so the hands are together: over the forehead for one dropping from high (a pop or a fly), at the chest for one coming in flatter (a slice), a basket at the belly for one sinking low or hit hard (a liner).
+- **The give:** the hands go back with the ball as it arrives.
+- **Pulled in** to the chest, the body curled over it.
+- **Held** there, the head up to the infield.
+
+The scene already draws the ball between the hands, so the ball follows the rig's hands.
+
+**Its checks** (`tests/moves.mjs`, MV-11): for a catch overhead, at the chest and at the belly, the hands are together where it is taken as the ball arrives, it is pulled in to the chest after (within 0.4 m), and the run's feet are untouched. The first version failed them: the hands came up 0.67 m apart overhead and 0.45 m at the chest, the arms reaching up parallel rather than in to the ball.
+
