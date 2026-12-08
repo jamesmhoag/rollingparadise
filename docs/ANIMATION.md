@@ -1282,3 +1282,35 @@ Judged on the broadcast:
 - the kicker rounding third.
 
 Still 2D and not on the simulation: the roller's reaction and the fans, which aren't plays, and the next kicker walking up.
+
+### Kickball: the fielders, and between the plays (8 December)
+The owner's direction: the men at the bases stood there; nobody looked ready to play. Fielders get athletic positions and move out of them, and the ones not in a play aren't lifeless.
+
+**The field's own states** (`js/ui/kbmoves.js`, FT-9), on the rig, written from infield and outfield coaching:
+- **ready:** an infielder as the ball is kicked: feet a little wider than the shoulders, knees bent, hips back and down, the back flat and tipped forward, the head up, both hands out at the knees and open. An outfielder's is higher, hands in front of the thighs. The catcher stays in the crouch.
+- **the split step:** down lower and wider as the foot meets the ball, and back up out of it; an outfielder's less deep.
+- **out of the stance:** the first strides blend out of the ready over a quarter of a second, not from a stand.
+- **watching:** in the play but not on the ball, set in the outfielder's ready, turned to it.
+- **at a bag:** waiting for a throw, square to the thrower with both hands up at the chest as a target.
+  - On a force, the stretch: a foot on the bag, a long lunge toward the throw.
+  - On a tag, down low with the ball at the dirt where the slide comes in (the swipe), until the call.
+  - After an out, up with the ball shown.
+- **a ball over an infielder's head:** they leap from the stance, both arms up, as high as the ball needs and no higher than their own leap.
+- **a ball going out:** the outfielder at the wall watches it over with the head back, then stands with hands on the hips.
+
+Which state is the simulation's: the throw coming, the call it ends in, when each fielder sets off, the cut-off and the wall acts.
+
+**Between the plays** (`idleAt`). Once a play is over, every fielder and every runner on a bag stands about as a ball player does. Each has their own order and pace of acts, from a seed, each eased into the next over half a second:
+- weight shifting from foot to foot;
+- a fist punched into the glove;
+- dirt scraped with a cleat;
+- bent over with the hands on the knees;
+- a word with the nearest one (turned to them, eyes on them, a hand going);
+- talking behind the glove, up over the mouth;
+- hands on the hips.
+
+A runner on a bag and the baseman there talk to each other. The overhead camera's small figures show the ready as the goalkeeper's set and the stretch as the lunge.
+
+**The ball at its real height.** The cameras on the field draw a ball in the air at the heights the simulation had it: off the foot, up to its top from its hang time, and down to where it is caught. The overhead keeps its own, lower arc so a fly stays in its picture. A dinger now clears the wall in the replays instead of passing through it, and the 3D cameras tilt up with a high ball.
+- **The fence camera for a dinger** stands back far enough for the height it crosses at. The outfielder is at the foot of the picture and the ball in its top half as it comes; once it's over, the camera comes down onto the wall.
+- **A ball kicked back at the roller and caught** shows on the roll camera: the ball comes at them and up into their hands at its height (a leap for one over the head), and they hold it.

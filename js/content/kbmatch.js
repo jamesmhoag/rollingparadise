@@ -14,6 +14,13 @@ export const KB_MATCH = {
   control: mk('The roller\'s control: putting it where it is meant to go, tired or not', 'rolling', 'rolling',
     [['Power', 'through the arm: on its line'], ['Touch', 'a feel for it: on its line'], ['Tempo', 'quick and repeated: on its line'], ['Mechanics', 'the same every time: on its line']],
     [['Fatigue', 'the arm drops: drifts a line'], ['Slip', 'off the fingers: drifts a line'], ['Rush', 'too quick: drifts a line'], ['Strain', 'forced: drifts a line']]), // (the engaged is the roller's tiredness and how hard a roll it is, a thing: fresh, a good roller is rarely off; tired, often)
+  launch: mk('The kick itself: the foot against the ball as it was rolled (its pace, its spin, how well the kicker read it)', 'kicking', 'kicking',
+    [['Drive', 'through the ball with everything: further'], ['Lift', 'under it just so: up into the air'], ['Snap', 'a quick foot: on a line'], ['Sweet spot', 'exactly the kick meant']],
+    [['Dead', 'dead off the foot: no carry'], ['Under', 'gets under the foot: up and short'], ['Over', 'on the foot before it is set: topped into the ground'], ['Spin', 'spins off the side of the foot: sliced']]), // (the engaged is the ball, a thing: harder the faster the roll, the further off the kick, a misread delivery; easier off a spent arm. What the winning play or the counter is shapes the flight)
+  block: mk('The catcher blocking a hard roll off the plate (a fast one, a bounce in the dirt) with runners on', 'catching', 'catching',
+    [['Smother', 'down on it: in front'], ['Slide', 'across to it: in front'], ['Quick', 'the glove there first: held'], ['Soft', 'gives with it: held']],
+    [['Skips', 'skips off the dirt past him'], ['Kicks', 'kicks off the shin pad away'], ['Pace', 'by him before he is down'], ['Spin', 'spins off the glove to the backstop']], 1,
+    { pow: 'LEEE', agi: 'ELEE', spd: 'EELE', tec: 'EECL' }), // (balanced: only a catcher reaching softly for it lets one get by, off a ball with pace)
   place: mk('The kick placed against the field: the kicker finds a gap, the fielders are set for it', 'kicking', 'reading',
     [['Drive', 'hit hard through the gap'], ['Steer', 'turned away from the fielder'], ['Pull', 'pulled early into the hole'], ['Place', 'put where nobody is']],
     [['Shade', 'shifted toward the kicker\'s side'], ['Read the foot', 'sees the plant foot and moves'], ['Deep', 'played back for it'], ['Set', 'in the right place already']]),

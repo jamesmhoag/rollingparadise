@@ -309,16 +309,22 @@ function throwFrom(len, hand, build) {
 // palms toward the roll; down on a ball rolling in: the knees out and down, the trunk over, both hands on the dirt in
 // front (the scoop); and the throw back to the roller (throwMove, a short one)
 //   crouch, scoop: the poses, their legs placed (the feet flat where they are, the hips set at their height)
+// a pose stood with its hips at hy (metres) and its feet set flat at fx ahead and fz out either side (metres), the knees
+// out over the toes by out (the catcher's wide, a fielder's a little)
+function planted(Q, body, hy, fx, fz, out) {
+  Q = { ...Q, root: { ...Q.root, y: hy * M } };
+  for (const s of ['L', 'R']) Q = legTo(Q, body, s, [fx * M, 0.075 * M, (s === 'R' ? 1 : -1) * fz * M], [1, 0.3, (s === 'R' ? 1 : -1) * out]);
+  for (const s of ['L', 'R']) { let best = null; for (let a = -25; a <= 40; a += 1) { const T = { ...Q, [`ankle${s}`]: { ...Q[`ankle${s}`], flex: a } }, J = fk(T, body).joints, d = Math.abs(J[`heel${s}`][1] - J[`toe${s}`][1]); if (!best || d < best[0]) best = [d, a]; } Q = { ...Q, [`ankle${s}`]: { ...Q[`ankle${s}`], flex: best[1] } }; } // (each foot turned flat on the ground)
+  return Q;
+}
 const CATCH = {
   crouch: { root: { tilt: 16 }, spine: { flex: 8 }, look: { flex: -14 }, hip: { flex: 100, abd: 30, rot: -20 }, knee: { flex: 120 }, ankle: { flex: 30 }, shoulder: { flex: 40, abd: 6, rot: 20 }, elbow: { flex: 60 }, fore: { pron: -20 }, wrist: { flex: -20 }, hand: 'open' },
   scoop: { root: { tilt: 44 }, spine: { flex: 22 }, look: { flex: -40 }, hip: { flex: 100, abd: 26, rot: -16 }, knee: { flex: 100 }, ankle: { flex: 26 }, shoulder: { flex: 70, abd: 4 }, elbow: { flex: 14 }, fore: { pron: -60 }, wrist: { flex: -10 }, hand: 'spread' },
 };
 export function catcherPose(name) {
   const body = bodyOf('kickball'), [hy, fx, fz] = { crouch: [0.42, 0.06, 0.24], scoop: [0.44, 0.08, 0.27] }[name];
-  let Q = pose(CATCH[name]); Q.root = { ...Q.root, y: hy * M };
   // (the feet: ankles over flat feet a little ahead of the hips and out to either side, the knees out over the toes)
-  for (const s of ['L', 'R']) Q = legTo(Q, body, s, [fx * M, 0.075 * M, (s === 'R' ? 1 : -1) * fz * M], [1, 0.3, (s === 'R' ? 1 : -1) * 0.8]);
-  for (const s of ['L', 'R']) { let best = null; for (let a = -20; a <= 40; a += 1) { const T = { ...Q, [`ankle${s}`]: { ...Q[`ankle${s}`], flex: a } }, J = fk(T, body).joints, d = Math.abs(J[`heel${s}`][1] - J[`toe${s}`][1]); if (!best || d < best[0]) best = [d, a]; } Q = { ...Q, [`ankle${s}`]: { ...Q[`ankle${s}`], flex: best[1] } }; } // (each foot turned flat on the ground)
+  let Q = planted(pose(CATCH[name]), body, hy, fx, fz, 0.8);
   if (name === 'scoop') { const J = fk(Q, body).joints; for (const s of ['L', 'R']) Q = armTo(Q, body, s, [J.kneeL[0] + 0.22 * M, 0.08 * M, (s === 'R' ? 1 : -1) * 0.08 * M]); }
   return held(Q);
 }
@@ -393,3 +399,111 @@ export function trotUpper(run, at, kind) {
     K.push([at - 0.25, U(out)], [at + 0.25, U(out)]); }
   return layer(run, K, [[at - 0.5, 0], [at - 0.25, 1], [at + 0.7, 1], [at + 1, 0]]);
 }
+
+// THE FIELDERS (docs/ANIMATION.md, "Kickball: the fielders"). From references (infield and outfield coaching):
+//   ready:   an infielder's ready position as the ball is kicked: the feet a little wider than the shoulders, the weight
+//            on the balls of the feet, the knees bent and the hips back and down, the back flat and tipped forward, the
+//            head up, both hands out in front at the knees, open to the ball
+//   readyOF: an outfielder's, higher: the knees soft, the trunk a little forward, the hands in front of the thighs
+//   split:   the split step as the foot meets the ball: down a little lower and wider, off which the first step goes
+//   target:  covering a bag for a throw: square to the thrower, a foot on the bag, both hands up at the chest as a target
+//   swipe:   the tag: down low in front of the bag, both hands with the ball down at the dirt where the slide comes in
+//   show:    up from the tag with the ball held up to the umpire
+//   leapUp:  a leap from the stance for a ball over the head: both arms straight up, the knees tucked a little
+// Facing +x; the hands placed against each pose's own body.
+const FIELD = {
+  ready: { root: { tilt: 32 }, spine: { flex: 20 }, look: { flex: -44 }, shoulder: { flex: 30, abd: 10, rot: 20 }, elbow: { flex: 30 }, fore: { pron: -55 }, wrist: { flex: -15 }, hand: 'open' },
+  readyOF: { root: { tilt: 12 }, spine: { flex: 10 }, look: { flex: -18 }, shoulder: { flex: 18, abd: 12, rot: 10 }, elbow: { flex: 50 }, fore: { pron: -30 }, hand: 'relaxed' },
+  split: { root: { tilt: 34 }, spine: { flex: 22 }, look: { flex: -46 }, shoulder: { flex: 34, abd: 14, rot: 20 }, elbow: { flex: 28 }, fore: { pron: -55 }, wrist: { flex: -15 }, hand: 'spread' },
+  target: { root: { tilt: 6 }, spine: { flex: 4 }, look: { flex: -6 }, shoulder: { flex: 80, abd: -8 }, elbow: { flex: 40 }, fore: { pron: -20 }, wrist: { flex: -25 }, hand: 'spread' },
+  swipe: { root: { tilt: 36 }, spine: { flex: 26 }, look: { flex: -10 }, shoulder: { flex: 60, abd: 4 }, elbow: { flex: 12 }, fore: { pron: -40 }, wrist: { flex: -10 }, hand: { L: 'spread', R: 'grip' } },
+  show: { spine: { flex: -2 }, look: { flex: -14 }, shoulder: { L: { flex: 165, abd: 10 }, R: { flex: 20, abd: 12 } }, elbow: { L: { flex: 10 }, R: { flex: 30 } }, hand: { L: 'grip', R: 'relaxed' } },
+  leapUp: { spine: { flex: -8 }, look: { flex: -46 }, hip: { L: { flex: 44 }, R: { flex: 22 } }, knee: { L: { flex: 74 }, R: { flex: 44 } }, ankle: { flex: -40 }, shoulder: { flex: 172, abd: -6 }, elbow: { flex: 8 }, wrist: { flex: -20 }, hand: 'spread' },
+};
+// (the stance's legs placed: the hips set at their height, the feet flat a little ahead of them and out either side,
+// the knees forward over the toes)
+const STANCE = { ready: [0.66, 0.31, 0.04], readyOF: [0.84, 0.25, 0.02], split: [0.6, 0.35, 0.04], target: [0.88, 0.2, 0.02], swipe: [0.5, 0.38, 0.06] };
+const stance = (Q, body, [hy, fz, fx]) => planted(Q, body, hy, fx, fz, 0.45);
+const FPOSES = new Map();
+export function fieldPose(name) {
+  if (FPOSES.has(name)) return FPOSES.get(name);
+  const body = bodyOf('kickball'); let Q = pose(FIELD[name]);
+  if (STANCE[name]) Q = stance(Q, body, STANCE[name]); else Q = sited(Q, body);
+  const J = fk(Q, body).joints, sg = (s) => (s === 'R' ? 1 : -1);
+  // (the hands: out in front at the knees, open (the ready, the split); up at the chest (the target); down at the dirt
+  // ahead of the feet (the swipe))
+  if (name === 'ready' || name === 'split') for (const s of ['L', 'R']) Q = armTo(Q, body, s, [J[`knee${s}`][0] + 0.2 * M, J[`knee${s}`][1] - 0.02 * M, sg(s) * 0.16 * M], [-0.4, 0, sg(s)]);
+  if (name === 'target') for (const s of ['L', 'R']) Q = armTo(Q, body, s, [J.notch[0] + 0.38 * M, J.notch[1] - 0.08 * M, sg(s) * 0.1 * M], [-0.2, -0.6, sg(s)]);
+  if (name === 'swipe') for (const s of ['L', 'R']) Q = armTo(Q, body, s, [J.kneeL[0] + 0.42 * M, 0.12 * M, sg(s) * 0.09 * M], [0, 0.5, sg(s)]);
+  const out = held(Q); FPOSES.set(name, out); return out;
+}
+
+// IDLE (docs/ANIMATION.md, "Kickball: between the plays"): a fielder or a runner not in the play, as a ball player
+// stands about: the weight shifting from foot to foot, a fist punched into the glove, the dirt scraped with a cleat, bent
+// over with the hands on the knees, a word with the one beside them (the head turned to them, a hand going), talking
+// behind the glove (it up over the mouth), hands on the hips. Each player their own order and pace of them, from a
+// seed; one eased into the next over half a second. Standing poses, set down on their lowest point.
+const IDLE = {
+  loose: { spine: { flex: 4 }, look: { flex: -4 }, hip: { flex: 4, abd: 5 }, knee: { flex: 8 }, ankle: { flex: 4 }, shoulder: { flex: 6, abd: 8 }, elbow: { flex: 25 }, hand: 'relaxed' },
+  onL: { root: { roll: 3 }, spine: { flex: 4, side: -3 }, look: { flex: -4, side: 2 }, hip: { L: { flex: 2, abd: 3 }, R: { flex: 14, abd: 8 } }, knee: { L: { flex: 4 }, R: { flex: 24 } }, ankle: { L: { flex: 2 }, R: { flex: 10 } }, shoulder: { flex: 4, abd: 8 }, elbow: { flex: 22 }, hand: 'relaxed' },
+  onR: { root: { roll: -3 }, spine: { flex: 4, side: 3 }, look: { flex: -4, side: -2 }, hip: { R: { flex: 2, abd: 3 }, L: { flex: 14, abd: 8 } }, knee: { R: { flex: 4 }, L: { flex: 24 } }, ankle: { R: { flex: 2 }, L: { flex: 10 } }, shoulder: { flex: 4, abd: 8 }, elbow: { flex: 22 }, hand: 'relaxed' },
+  glove: { spine: { flex: 6 }, look: { flex: 4 }, hip: { flex: 5, abd: 6 }, knee: { flex: 10 }, shoulder: { L: { flex: 45, abd: -12, rot: 35 }, R: { flex: 42, abd: -16, rot: 30 } }, elbow: { L: { flex: 100 }, R: { flex: 82 } }, fore: { L: { pron: -70 }, R: { pron: 20 } }, hand: { L: 'open', R: 'fist' } },
+  punch: { spine: { flex: 8 }, look: { flex: 6 }, hip: { flex: 5, abd: 6 }, knee: { flex: 10 }, shoulder: { L: { flex: 45, abd: -12, rot: 35 }, R: { flex: 46, abd: -22, rot: 36 } }, elbow: { L: { flex: 100 }, R: { flex: 105 } }, fore: { L: { pron: -70 }, R: { pron: 20 } }, hand: { L: 'open', R: 'fist' } },
+  dirtA: { spine: { flex: 10 }, look: { flex: 30 }, hip: { L: { flex: 3, abd: 5 }, R: { flex: 22, abd: 6 } }, knee: { L: { flex: 6 }, R: { flex: 18 } }, ankle: { R: { flex: -24 } }, shoulder: { flex: 4, abd: 10 }, elbow: { flex: 30 }, hand: 'relaxed' },
+  dirtB: { spine: { flex: 10 }, look: { flex: 30 }, hip: { L: { flex: 3, abd: 5 }, R: { flex: -6, abd: 6 } }, knee: { L: { flex: 6 }, R: { flex: 30 } }, ankle: { R: { flex: -30 } }, shoulder: { flex: 4, abd: 10 }, elbow: { flex: 30 }, hand: 'relaxed' },
+  talkA: { spine: { flex: 2, twist: 8 }, look: { flex: -2, twist: 20 }, hip: { flex: 4, abd: 6 }, knee: { flex: 8 }, shoulder: { L: { flex: 8, abd: 8 }, R: { flex: 38, abd: 22, rot: 10 } }, elbow: { L: { flex: 30 }, R: { flex: 85 } }, fore: { R: { pron: -60 } }, hand: { L: 'relaxed', R: 'open' } },
+  talkB: { spine: { flex: 2, twist: 10 }, look: { flex: 2, twist: 24 }, hip: { flex: 4, abd: 6 }, knee: { flex: 8 }, shoulder: { L: { flex: 8, abd: 8 }, R: { flex: 28, abd: 34, rot: 20 } }, elbow: { L: { flex: 30 }, R: { flex: 70 } }, fore: { R: { pron: -80 } }, hand: { L: 'relaxed', R: 'spread' } },
+  mouth: { spine: { flex: 6, twist: 10 }, look: { flex: 4, twist: 26 }, hip: { flex: 4, abd: 6 }, knee: { flex: 10 }, shoulder: { R: { flex: 8, abd: 10 } }, elbow: { R: { flex: 35 } }, hand: { L: 'open', R: 'relaxed' } },
+};
+const IPOSES = new Map();
+export function idlePose(name) {
+  if (IPOSES.has(name)) return IPOSES.get(name);
+  const body = bodyOf('kickball'); let Q;
+  if (name === 'knees' || name === 'hips') Q = reactPose(name);
+  else { Q = sited(pose(IDLE[name]), body);
+    // (the glove up over the mouth: its palm to the lips, the elbow out and down)
+    if (name === 'mouth') { const J = fk(Q, body).joints; Q = held(armTo(Q, body, 'L', [J.head[0] + 0.13 * M, J.head[1] - 0.12 * M, J.head[2] - 0.02 * M], [0.3, -1, -0.6])); } }
+  IPOSES.set(name, Q); return Q;
+}
+// the idle acts, and how often each comes up
+const ACTS = [['sway', 4], ['punch', 2], ['dirt', 1.5], ['knees', 1.5], ['talk', 2], ['mouth', 1], ['hips', 1.5]];
+const hsh = (n) => { const x = Math.sin(n * 91.7 + 17.3) * 43758.5453; return x - Math.floor(x); };
+const SCHED = new Map();
+function schedule(seed) {
+  let S = SCHED.get(seed); if (S) return S;
+  const tot = ACTS.reduce((a, x) => a + x[1], 0), list = []; let t = 0, prev = null;
+  for (let i = 0; i < 14; i++) { let r = hsh(seed * 13.1 + i * 7.7) * tot, act = ACTS[0][0]; for (const [a, w] of ACTS) { if ((r -= w) < 0) { act = a; break; } }
+    if (act === prev) act = 'sway'; const dur = 2.2 + 2.6 * hsh(seed * 5.3 + i * 3.1); list.push({ t, act, dur }); t += dur; prev = act; }
+  S = { list, period: t }; SCHED.set(seed, S); if (SCHED.size > 200) SCHED.delete(SCHED.keys().next().value); return S;
+}
+// a mix of two rig poses (w of b), as a pose for the picture (the eleven points carry the rig's own)
+const asOld = (P) => toOld(P, bodyOf('kickball'), BUILDS.kickball), OLD = new Map(), old = (name, P) => { let o = OLD.get(name); if (!o) { o = asOld(P); OLD.set(name, o); } return o; };
+function mixOld(a, b, w) { if (w <= 0.001) return a; if (w >= 0.999) return b; const o = a.map((p, i) => [p[0] + (b[i][0] - p[0]) * w, p[1] + (b[i][1] - p[1]) * w]); o.free = true; o.pitch = (w < 0.5 ? a : b).pitch; o.pair = [a, b, w]; return o; }
+const smooth = (u) => { const v = Math.max(0, Math.min(1, u)); return v * v * (3 - 2 * v); };
+const F_ = (n) => old(`f:${n}`, fieldPose(n)), I_ = (n) => old(`i:${n}`, idlePose(n));
+// one act at τ seconds into it (k: this player's own pace, 0.85 … 1.15)
+function actAt(act, tau, k, seed) {
+  const sway = 0.5 + 0.5 * Math.sin(tau * 0.9 * k + seed * 2.1), base = mixOld(I_('onL'), I_('onR'), smooth(sway));
+  if (act === 'sway') return base;
+  if (act === 'punch') { const hit = tau < 1.6 ? 0.5 - 0.5 * Math.cos(tau * Math.PI * 2 * 1.6 * k) : 0; return mixOld(I_('glove'), I_('punch'), hit); }
+  if (act === 'dirt') { const sc = tau < 2 ? 0.5 + 0.5 * Math.sin(tau * Math.PI * 2 * 0.9 * k) : 0.5; return mixOld(I_('dirtA'), I_('dirtB'), smooth(sc)); }
+  if (act === 'talk') return mixOld(I_('talkA'), I_('talkB'), smooth(0.5 + 0.5 * Math.sin(tau * 3.1 * k + seed)));
+  if (act === 'knees') return mixOld(I_('knees'), base, 0.12 + 0.12 * Math.sin(tau * 1.2 * k));
+  return I_(act); // (mouth, hips)
+}
+// a player standing about at sec (their own seed) → { pose, act }: the act they are in, eased into from the last
+export function idleAt(sec, seed) {
+  const S = schedule(seed), k = 0.85 + 0.3 * hsh(seed * 2.9), t = (((sec * k) % S.period) + S.period) % S.period;
+  let i = S.list.length - 1; while (i > 0 && S.list[i].t > t) i--;
+  const cur = S.list[i], prev = S.list[(i + S.list.length - 1) % S.list.length], tau = t - cur.t, BL = 0.5;
+  const now = actAt(cur.act, tau, k, seed);
+  return { pose: tau < BL ? mixOld(actAt(prev.act, prev.dur + tau, k, seed), now, smooth(tau / BL)) : now, act: cur.act };
+}
+// a fielder's stance on the play at τ seconds from the kick: the ready (or the outfielder's), down into the split step
+// as it is kicked and back up out of it; → the pose
+export function readyAt(tau, infield) {
+  const R = F_(infield ? 'ready' : 'readyOF'), S = F_('split');
+  const d = tau < 0 ? 0 : tau < 0.12 ? smooth(tau / 0.12) : smooth(1 - (tau - 0.12) / 0.25);
+  return mixOld(R, S, infield ? d : d * 0.6);
+}
+export const fieldOld = (name) => F_(name);
