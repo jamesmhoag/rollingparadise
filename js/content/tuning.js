@@ -439,11 +439,11 @@ export const TUNING = {
     reachRun: 3.5, diveBase: 3, diveAgi: 6, catchHard: 0.12, linerHard: 0.15, runHard: 0.15, diveHard: 0.4,
     // at the wall: a fielder's standing reach and leap (feet: leapBase + leapPow × catching power), the moment to plant
     // and go up, how hard (by how high over the wall it crosses: wallHard … + wallSpan at the top of their reach), the
-    // ball's height off the foot
-    standReach: 7.4, leapBase: 1.2, leapPow: 1.6, plant: 0.25, wallHard: 0.3, wallSpan: 0.5, footH: 1.5,
-    // the outfield fence: how tall (feet: the drawn wall and the leap's), and a ball off it: how far back in it caroms
-    // and how long it takes
-    fenceH: 7.5, carom: 14, caromSecs: 0.9,
+    // ball's height off the foot; an infielder's leap for a ball in the air over the head (how hard at the top of the reach)
+    standReach: 7.4, leapBase: 1.2, leapPow: 1.6, plant: 0.25, wallHard: 0.3, wallSpan: 0.5, footH: 1.5, leapHard: 0.35,
+    // the outfield fence: how tall (feet: the drawn wall and the leap's), and a ball off it: the share of its pace that
+    // comes back off the boards, and how long it takes
+    fenceH: 7.5, caromE: 0.35, caromSecs: 0.9,
     // a ball on the ground (the field matchup): how hard a hop is (fieldHard + hopHard × the hop's hardness), a juggle
     fieldHard: 0.05, hopHard: 0.4, juggle: 0.1,
     // a throw (the throw matchup): how hard (throwHard + its length / throwFar, + throwRun on the run), off line (secs)
@@ -451,9 +451,9 @@ export const TUNING = {
     // reading a send (the send matchup): a beat late (secs held back), fooled (secs too bold); a liner's read for a
     // runner off the base
     readLate: 0.15, readFool: 0.3, linerRead: 0.1,
-    // the kicker's read: how much the sides' edge weighs in it; foul flies: how close to the line to be reached
+    // the kicker's read and the kick: how much the sides' edge weighs in each; foul flies: how close to the line to be reached
     // (degrees), how hard; a steal: what a great jump or a quick pop is worth (secs)
-    readEdge: 4, fieldEdge: 3, foulReach: 52, foulHard: 0.45, stealEdge: 0.15,
+    readEdge: 4, fieldEdge: 3, kickEdge: 3, foulReach: 52, foulHard: 0.45, stealEdge: 0.15,
     // the matchup roll: how hard a man leans to his best play (a power), how much a difference in opposite traits moves
     // it, how much a second man adds
     pickSharp: 3, contest: 1.6, crowdShare: 0.3,
@@ -473,43 +473,42 @@ export const TUNING = {
     relArm: 0.3, // the arm left at which the manager brings in a relief roller
     relRuns: 4, // … or this many runs given up in the inning, on a tiring arm
     tiredRead: 0.15, // how much better kickers read a spent arm (the eye, the aim, the timing, the delivery)
-    tiredSquare: 0.35, // chance a kick a step off is hit square anyway, off a spent arm
-    eye: 0.5, // chance the kicker sees whether the roll is in the zone (and takes or kicks by it)
-    take: 0.36, // chance a kicker who cannot tell takes it, on a level count
-    readAim: 0.26, // chance the kicker reads the line whatever the guess
-    readTime: 0.26, // … the speed
-    readDel: 0.25, // … the delivery (and so gets the kick they meant)
     edge: 0.2, // how far the favourite's odds lift their reads (and lower their opponent's)
-    hedge: 2.2, // how much a volume kicker (spots 1–2) leans to the middle and the moderate
-    boopFast: 2.2, // how much a booper (spots 3–5) leans to timing it fast
     boopSlow: 0.6, // how much more a roller goes slow to a booper
-    boopMiss: 0.25, // chance a booper a step off swings clean through it
-    boop: 0.14, // how much further the hardest kicker's fly or liner carries (and the softest's less)
-    powSlow: 0.55, // how far a kick carries off a slow roll, against a fast one
-    powMod: 0.8, // … off a moderate one
-    powFast: 1, // … off a fast one
-    offPow: 0.72, // … and a kick a step off, against a square one
-    place: 5, // places a square kick picks from (it goes to the one furthest from a fielder)
+    place: 5, // lines a square kick is placed among (round the one it was aimed down)
+    placeStep: 6, // … degrees apart
+    // the kick (docs/MATCHUPS.md "The kick"): speed off the foot (feet a second) = kickV × the roll's pace (paceSlow,
+    // paceMod, a fast one 1) × (kickBase + kickPow × the kicker's kicking power) × how well it was met (square 1, offV,
+    // hookV, weakV) × the launch (escaped escV; driven 1 + drivePow; dead deadV)
+    kickV: 118, paceSlow: 0.8, paceMod: 0.91, kickBase: 0.72, kickPow: 0.32, offV: 0.86, hookV: 0.8, weakV: 0.55, escV: 0.93, drivePow: 0.09, deadV: 0.78,
+    // its angle (degrees): meant (flyA, linerA, groundA), lifted (liftA), under it (underA), over it (overA), a misread
+    // bounce (bounceA) or roll (rollA); into the ground below groundTop, a liner below lineTop, a pop from popA; the air's drag (the longer it hangs)
+    flyA: 30, linerA: 12, groundA: -6, liftA: 4, underA: 30, overA: -20, bounceA: 9, rollA: 10, groundTop: 5, lineTop: 19, popA: 40, drag: 0.2,
+    // on the ground: the share of its speed kept into the ground, under which it is a dribbler (feet a second); a bunt's
+    groundV: 0.62, dribV: 36, buntV: 0.24,
+    // where it goes (degrees): aimed inside or outside the ball (aimSpread from centre each), a step off (offAngle),
+    // hooked (hookAngle)
+    aimSpread: 16, offAngle: 30, hookAngle: 56,
+    // how hard the ball is to kick, as the launch's engaged (0 … 1): to start, more for each step of pace, a kick a step
+    // off, hooked, weak, a delivery misread; less off a spent arm
+    launchHard: 0.32, launchFast: 0.07, launchOff: 0.12, launchHook: 0.18, launchWeak: 0.35, launchMisread: 0.15, launchTired: 0.2,
+    // what a kicker means to do (intentOf): a deep fly for each of power, each ball ahead in the count, a sacrifice on,
+    // behind late; a liner to start and for technique; two strikes shortening up; a grounder for each of speed; a bunt
+    // for speed over power, less with the corners in
+    wantDeep: 2, wantCount: 0.3, wantSac: 0.8, wantLate: 0.3, wantShort: 0.6, wantLine: 1, wantTec: 0.5, wantQuick: 2.2, wantBunt: 3.2, wantIn: 1.2,
+    // a steal (a decision): the runner's speed less stealArm × the catcher's arm, more (stealTwo) with two out and in a
+    // close game (less in a loose one), less for third (stealThird), against stealGo
+    stealArm: 0.5, stealTwo: 0.08, stealThird: 0.25, stealGo: 0.63,
+    // a hard roll off the plate with runners on (the block matchup): how hard to block (blockHard), more for pace, a
+    // bounce, outside
+    blockHard: 0.3, blockPace: 0.12,
+    // the corners in for a bunt (setFor): a kicker's running speed over their kicking power by more than buntThreat, and
+    // how far in (feet)
+    buntThreat: 0.3, creepIn: 16,
     sliceCurl: 10, // degrees a sliced kick (a spin misread) curls toward the kicker's pull side
-    flyMin: 138, // the shortest a square fly off a fast roll carries
-    flySpan: 80, // … and how much further the longest
-    hangBase: 1.3, // seconds a fly hangs, kicked no distance
-    hangPer: 70, // … and a second more for each this many units it carries
-    chase: 13, // a fielder's speed to a ball (units a second, the slowest)
-    range: 11.5, // an infielder's speed across to a grounder
     react: 0.35, // seconds before a fielder moves
-    catchSoft: 0.35, // how sharply a catch goes from sure to hopeless as the time runs out (seconds)
-    catchMax: 0.97, // the surest catch
     pickup: 0.8, // seconds to gather a ball that is down
-    bobble: 0.03, // chance a fielder bobbles it (an error)
-    hopBobble: 1, // … on a ball down, times how hard its hop and pace make it (sport/ball.js hardness: a roller 0.7, a short hop 1.7, an in-between hop 2.3)
     wallH: 3.6, // feet: a ball bouncing on that gets to the fence higher than this goes over (a ground-rule double)
-    wild: 0.02, // chance a throw to a base is wild (every runner a base more)
-    misthrow: 0.05, // chance the fielder throws to the wrong base
-    foulCatch: 0.08, // chance a fly or a pop kicked foul is caught for an out
-    doubleOff: 0.05, // chance a liner caught in the infield doubles a runner off their base
-    robReach: 6, // how far over the fence a fly can still be pulled back at the wall (units)
-    rob: 0.3, // chance an outfielder there in time pulls back a fly that is only just over: a robbed dinger is a catch
     runBase: 17, // a runner's speed (units a second, the slowest)
     runSpd: 5, // … and how much more the quickest
     jump: 0.45, // seconds before the kicker is away
@@ -519,25 +518,19 @@ export const TUNING = {
     release: 0.45, // seconds to get a throw away
     tag: 0.25, // seconds a tag takes (a force takes none)
     leadoff: 5, // how far off the base a runner stands as the ball is rolled
-    steal: 0.05, // chance a runner of middling speed goes with the roll, the base ahead open (the quickest, three times that)
     stealJump: 14, // how far off the base a runner stealing is as the roll crosses the plate
     stealSlow: 0.4, // seconds a slow roll gives a runner stealing before the catcher has it
     stealMod: 0.3, // … a moderate one
     stealFast: 0.1, // … a fast one
     stealOut: 0.25, // … and more for one outside (the catcher reaching across)
     stealPop: 0.5, // seconds the catcher takes to get the throw away
-    stealNoise: 0.4, // how far a steal's timing can be out either way (seconds)
-    wildRoll: 0.004, // chance a roll not kicked gets by the catcher with runners on (a fast one off the plate outside, fifteen times that)
-    reach: 0.12, // seconds a good fielder makes up with a dive or a leap
     hardCatch: 0.15, // a fly this close to not being caught sends the runners half-way (seconds)
     deep: 150, // a ball fielded nearer than this never gets a runner from first to third without an error
     sure: 0.25, // how far ahead of the runner the ball has to be for the out to be sure (seconds)
-    jar: 0.15, // chance a runner charging the catcher at the plate jars the ball loose (and is safe)
     bang: 0.1, // how close a force has to be for the umpire's call to go either way (seconds)
     tryFor: 0.25, // how far behind the runner a fielder still throws (seconds)
     cutDist: 105, // a throw longer than this goes through the cut-off, unless there is no time
     sendMargin: 0.04, // how safe a base coach wants a runner to be before sending them (seconds)
-    coachNoise: 0.5, // how far out a coach's judgement of that can be (seconds)
     rollSecs: 1.15, // seconds a moderate roll takes to the plate, on screen
     windMin: 1.3, // shortest wait before a roll
     windMax: 2.6, // longest

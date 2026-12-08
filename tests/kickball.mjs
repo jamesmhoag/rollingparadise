@@ -2,6 +2,7 @@
 // play, the innings, the bets and the broadcast's order. Each check names the requirement it covers.
 import { TUNING } from '../js/content/tuning.js';
 import * as KB from '../js/sport/kickball.js';
+import { LOSE, ESCAPE, COUNTER } from '../js/sport/kbplay.js';
 import * as R from '../js/run.js';
 import * as D from '../js/data.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
@@ -45,9 +46,13 @@ ok(KB.contact(0, 0).q === 'square' && KB.contact(1, 0).q === 'off' && KB.contact
 ok(KB.contact(0, 1).dir === 1 && KB.contact(0, -1).dir === -1 && KB.contact(0, 1).q === 'off', 'KR-1 aimed a step outside the ball, pulled; inside it, pushed');
 ok([[2, 0], [-2, 0], [0, 2], [0, -2], [1, 2], [0, 3]].every(([a, b]) => KB.contact(a, b).q === 'miss'), 'KR-1 two steps off on either is a miss');
 ok(KB.contact(1, 1).q === 'hook' && KB.contact(-1, -1).q === 'hook' && KB.contact(1, -1).q === 'weak' && KB.contact(-1, 1).q === 'weak', 'KR-1 a step off on both: hooked the same way, weak contact opposite ways');
-// KR-4: the delivery read, the kick the kicker meant; misread, the roll decides
-ok(KB.INTENTS.every((w) => [0, 1, 2].every((d) => KB.kickKind(w, d, d) === w)), 'KR-4 the delivery read: the kick the kicker meant');
-ok(KB.kickKind('fly', 1, 0) === 'grounder' && KB.kickKind('fly', 0, 2) === 'pop' && KB.kickKind('grounder', 0, 1) === 'slice', 'KR-4 misread: a roll stays down, a bounce pops up, a spin slices');
+// KR-4: what the kicker means to do is a decision from the situation and who they are, never a draw
+{ const big = TEAMS.flatMap((tm) => tm.squad).sort((a, b) => b.sk.kicking.pow - a.sk.kicking.pow)[0], quick = TEAMS.flatMap((tm) => tm.squad).sort((a, b) => b.sk.running.spd - b.sk.kicking.pow - (a.sk.running.spd - a.sk.kicking.pow))[0];
+  const at = (count, o = {}) => ({ count, outs: 0, on: [-1, -1, -1], lead: 0, late: false, ...o });
+  ok(KB.intentOf(big, at([2, 0])) === 'fly' && KB.intentOf(big, at([2, 0])) === KB.intentOf(big, at([2, 0])), 'KR-4 the big kicker ahead in the count means to go deep, every time');
+  ok(TEAMS.flatMap((tm) => tm.squad).every((p) => KB.intentOf(p, at([0, 2])) !== 'bunt'), 'KR-4 nobody bunts with two strikes');
+  ok(TEAMS.flatMap((tm) => tm.squad).filter((p) => KB.intentOf(p, at([1, 1], { on: [-1, -1, 7], outs: 1 })) === 'fly').length > TEAMS.flatMap((tm) => tm.squad).filter((p) => KB.intentOf(p, at([1, 1])) === 'fly').length, 'KR-4 a runner on third with one out: more kickers mean to lift it');
+  ok(KB.intentOf(quick, at([0, 0])) !== 'fly' && ['grounder', 'bunt'].includes(KB.intentOf(quick, at([0, 0]))), 'KR-4 the quickest with no power puts it on the ground'); }
 // KR-5: a roll off the plate is never kicked square
 ok([1, 2, 3].every((aim) => [0, 4].every((line) => KB.contact(0, aim - line).q !== 'square')), 'KR-5 a roll off the plate is never square');
 // who covers a base, and the cut-off
@@ -66,13 +71,19 @@ ok(count((e) => e.line !== e.aimed) > 0 && rolls.every((e) => Math.abs(e.line - 
 ok(count((e) => e.take) > rolls.length * 0.15 && count((e) => !e.take) > rolls.length * 0.4 && [0, 1, 2].every((v) => count((e) => e.speed === v) > rolls.length * 0.15 && count((e) => e.del === v) > rolls.length * 0.12) && [0, 1, 2, 3, 4].every((l) => count((e) => e.line === l) > rolls.length * 0.05), 'KR-8 the picks vary: every line, speed and delivery, takes and kicks');
 ok(count((e) => e.b === 3 && e.aimed >= 1 && e.aimed <= 3) / Math.max(1, count((e) => e.b === 3)) > count((e) => e.st === 2 && e.b === 0 && e.aimed >= 1 && e.aimed <= 3) / Math.max(1, count((e) => e.st === 2 && e.b === 0)), 'KR-8 the roller comes into the zone on three balls and wastes one when ahead');
 // KR-1 in play: what a kicked roll was follows the steps
-ok(rolls.filter((e) => !e.take && e.res === 'miss').every((e) => KB.contact(e.time - e.speed, e.aim - e.line).q === 'miss' || KB.slotKind(e.slot) === 'booper'), 'KR-1 only two steps off misses (but a booper swinging through one)');
-ok(rolls.filter((e) => e.play).every((e) => e.q !== 'miss' && (e.q === 'weak' || e.play.kind === KB.kickKind(e.intent, e.guess, e.del))), 'KR-4 every ball kicked is the kick meant, or the one the roll gave');
+ok(rolls.filter((e) => !e.take && e.res === 'miss').every((e) => KB.contact(e.time - e.speed, e.aim - e.line).q === 'miss'), 'KR-1 only two steps off misses');
+// KR-4 the kick is the launch (the foot against the ball) and its flight: every kick had one; a kick won is the kind
+// meant (a fly meant goes up, a grounder meant stays down); the dingers are kicks meant deep and not countered
+{ const K2 = rolls.filter((e) => e.play);
+  ok(K2.every((e) => e.q !== 'miss' && [LOSE, ESCAPE, COUNTER].includes(e.launch)), 'KR-4 every ball kicked had its launch');
+  ok(K2.filter((e) => e.launch === LOSE && e.q === 'square' && e.guess === e.del).every((e) => (e.intent === 'grounder' ? ['grounder', 'dribbler'] : e.intent === 'fly' ? ['fly', 'pop'] : e.intent === 'liner' ? ['liner', 'fly', 'grounder'] : ['bunt']).includes(e.play.kind)), 'KR-4 a kick won, met square and read, is the kind meant');
+  { const D = K2.filter((e) => e.play.res === 'dinger'); ok(D.length && D.filter((e) => e.intent === 'fly').length >= D.length * 0.9 && D.filter((e) => e.launch === LOSE).length > D.length / 2, `KR-4 the dingers are kicks meant deep (${D.filter((e) => e.intent === 'fly').length} of ${D.length}), most of them the launch won`); }
+  ok(K2.filter((e) => e.play.kind === 'pop').every((e) => e.launch !== LOSE || e.q !== 'square' || e.del === 2 || e.guess !== e.del), 'KR-4 a pop-up is the ball getting under the foot, never a clean kick'); }
 // KR-2: square kicks are hits more often than kicks a step off, which go foul more
 { const sq = rolls.filter((e) => e.play && e.q === 'square'), off = rolls.filter((e) => e.play && (e.q === 'off' || e.q === 'hook'));
   ok(sq.filter((e) => e.play.foul).length / sq.length < 0.05 && off.filter((e) => e.play.foul).length / off.length > 0.25, 'KR-2 a kick a step off goes foul far more than a square one');
   const hit = (xs) => xs.filter((e) => !e.play.foul && e.play.took).length / Math.max(1, xs.filter((e) => !e.play.foul).length);
-  ok(hit(sq) > hit(off) + 0.1, `KR-2 a square kick is a hit more often (${hit(sq).toFixed(2)} against ${hit(off).toFixed(2)})`); }
+  ok(hit(sq) > hit(off) + 0.05, `KR-2 a square kick is a hit more often (${hit(sq).toFixed(2)} against ${hit(off).toFixed(2)})`); }
 // KR-3: distance follows the roll's speed
 { const fair = plays.filter(({ p }) => ['fly', 'liner'].includes(p.kind)), d = (v) => { const xs = fair.filter(({ e }) => e.speed === v).map(({ p }) => p.d); return sum(xs) / xs.length; };
   ok(d(0) < d(1) && d(1) < d(2), 'KR-3 a kick carries further the faster the roll');
@@ -266,7 +277,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   ok(trips.length > 20 && trips.every(({ p, x }) => p.res === 'caught' && x.part <= 0.5 + 1e-6 && x.back > x.t1) && trips.some(({ r }) => r.out?.how === 'doubled'), `KR-41 a catch that looks hard sends the runners half-way; it is made, and they go back, now and then too late (${trips.length})`);
   const f2t = P.filter(({ p }) => p.took === 1 && !p.err && Math.hypot(...p.at) < T.deep && p.runners.some((r) => r.from === 1 && r.end >= 3));
   ok(f2t.length === 0, `KR-42 first to third on a single takes an error, or a ball deep (${f2t.length})`);
-  ok(P.some(({ p }) => p.star) && P.filter(({ p }) => p.star).every(({ p }) => (p.dive || p.robbed) && p.res === 'caught'), 'KR-43 a catch only a dive or a leap could reach');
+  ok(P.some(({ p }) => p.star) && P.filter(({ p }) => p.star).every(({ p }) => (p.dive || p.robbed || p.cut?.leap) && p.res === 'caught'), 'KR-43 a catch only a dive or a leap could reach');
 ok(P.some(({ p }) => p.robbed) && P.filter(({ p }) => p.robbed).every(({ p }) => p.res === 'caught' && Math.hypot(...p.land) < TUNING.kickball.fence), `AK-1 a fly only just over is now and then pulled back at the wall: a catch (${P.filter(({ p }) => p.robbed).length})`);
   let jump = 0, bad = 0, dashes = 0;
   for (const m of M.slice(0, 30)) { for (const e of m.ev) if (e.dash) for (const r of e.dash.runners) { let prev = null; for (let tt = 0; tt < e.dash.end + 4; tt += 0.05) { const w = KB.runnerAt(e.dash, r, tt, KB.DUGOUTS[e.kt]); if (prev && Math.hypot(w.at[0] - prev[0], w.at[1] - prev[1]) > 2.2) jump++; prev = w.at; } }

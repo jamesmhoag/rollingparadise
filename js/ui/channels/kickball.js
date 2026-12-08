@@ -16,7 +16,7 @@ import { TEAMS, ORDER } from '../../content/teams.js';
 import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
 import { RIG, drawSport, gaitRun, warmSport } from '../sportbody.js';
-import { rollMove, kickMove, KICK_START, catchUpper, groundPose, throwMove, catcherPose, divePose, reactPose, trotUpper } from '../kbmoves.js';
+import { rollMove, kickMove, KICK_START, catchUpper, groundPose, throwMove, catcherPose, divePose, reactPose, trotUpper, idleAt, readyAt, fieldOld } from '../kbmoves.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
 import { DIVE } from '../animstate.js';
 import { reach, byHeight } from '../fit.js';
@@ -279,7 +279,12 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   const rh = man(sd, 1 - b.kt, b.rl).foot === 'L' ? 'L' : 'R', rig = RIG.on ? rollMove(w, A, e.speed / 2, e.del, rh) : null;
   const roller = rig ? [[0, fresh ? 'ready' : sway], ...(fresh ? [[0.65, 'ready'], [0.8, P.mitt], [1, 'hold']] : []), [w - A - 0.15, 'hold'], [w - A, rig], [w + 0.75, rig], [w + 1.05, 'ready']]
     : [[0, fresh ? 'ready' : sway], ...(fresh ? [[0.65, 'ready'], [0.8, P.mitt], [1, 'hold']] : []), [w - A, 'hold'], [w - A * 0.72, 'step1'], [w - A * 0.45, P.wind], [w - 0.12, P.wind], [w, RELEASE[e.del]], [w + 0.2, FINISH[e.del]], [w + 0.6, FINISH[e.del]], [w + 0.9, 'ready']];
-  const adv = clamp((s - (w - A)) / A, 0, 1), hop = e.del === 2 && s > w && s < w + 0.4 ? Math.round(Math.sin(((s - w) / 0.4) * Math.PI) * 4) : 0;
+  // (a ball kicked straight back and caught by the roller, as the simulation had it: in front of us, the ball coming
+  // at them, up into the hands at its height, a leap for one over the head, then held)
+  const pr = e.res === 'play' ? e.play : null, rc = pr && pr.by === 'R' && pr.res === 'caught' && pr.tf < 1.2 ? pr.tf : null, rh8 = rc != null ? clamp((pr.cut?.h ?? 4) / 8, 0, 1) : 0;
+  if (rc != null) { const tC = tc + rc; for (let i = roller.length - 1; i > 0 && roller[i][0] > tC - 0.35; i--) roller.pop(); const take = byHeight(P.scoop, P.chestC, P.mitt, rh8); roller.push([tC - 0.32, 'ready'], [tC - 0.05, take], [tC + 0.7, take], [tC + 1, 'hold']); }
+  const rleap = rc != null && pr.cut?.leap && s > tc + rc - 0.25 && s < tc + rc + 0.25 ? Math.round(Math.sin(((s - (tc + rc - 0.25)) / 0.5) * Math.PI) * 9) : 0;
+  const adv = clamp((s - (w - A)) / A, 0, 1), hop = rleap || (e.del === 2 && s > w && s < w + 0.4 ? Math.round(Math.sin(((s - w) / 0.4) * Math.PI) * 4) : 0);
   const at0 = rig ? rollAnchor(rig, w, rh) : null, rat = rig ? HAND[0] + letGo(e, side) - at0[0] : HAND[0] - 12 + letGo(e, side) * adv;
   // the kicker, looking out at it: on their toes; two steps in, the plant, the swing, on through it and (in play) away for first
   const met = s - tc, play = e.res === 'play';
@@ -303,6 +308,7 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   if (play && met > 0) { // off the foot, out at us: up and over for one in the air, along the ground for the rest
     const f = met / KB.KICK_TAIL, p = e.play, at = rolled(e, 1, side), up = AIRY.has(p.kind) ? Math.sin(f * Math.PI * 0.5) * (p.kind === 'pop' ? 62 : 44) : 0;
     ball = [at[0] - (p.th / 45) * 46 * f, at[1] + f * (up ? 26 : 50), 2 + f * 3.5, up, 'near'];
+    if (rc != null) { const g = clamp(met / rc, 0, 1); ball = g < 1 ? [lerp(at[0], rat, g), lerp(at[1], 126 - rh8 * 52, g), 2 + 3 * g, Math.sin(Math.PI * g) * 6, 'near'] : null; } // (back at the roller: into their hands)
   }
   const ump = fresh && s < 0.75 ? [[0, 'stand'], [0.12, P.wind], [0.3, P.toss], [0.6, 'stand']] : undefined;
   const thrown = fresh && s > 0.3 && s < 0.82 ? (() => { const f = (s - 0.3) / 0.52; return [lerp(PLATE[0] - side * 6, HAND[0], f), lerp(PLATE[1] - 30, HAND[1] - 14, f), 2 + 2 * f, Math.sin(Math.PI * f) * 12, 'near']; })() : null;
@@ -314,7 +320,7 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   if (e.steal && s > tc) { const cthrow = catcherThrow(sd, b), st = s - tc, f = clamp((st - 0.32) / 0.4, 0, 1), third = e.steal.from + 1 === 3;
     catcher = RIG.on ? [[0, P.cscoop], [tc + 0.1, P.cscoop], [tc + 0.12, cthrow(tc + 0.32, 0.6, third ? 70 : 0)], [tc + 0.75, cthrow(tc + 0.32, 0.6, third ? 70 : 0)], [tc + 1.1, 'stand']] : st < 0.12 ? P.scoop : st < 0.32 ? P.heave : 'stand'; held = st < 0.32; heldBy = RIG.on && st > 0.12 ? catcherHand(sd, b) : null; ball = null; // (on the rig: up out of the crouch into the throw down, turned to third for one there, kbmoves.js)
     if (f > 0 && f < 1) ball = third ? [lerp(cx, SW + 12, f), lerp(PLATE[1] - 10, PLATE[1] - 4, f), 2, Math.sin(Math.PI * f) * 8] : [lerp(cx, HAND[0] - 4, f), lerp(PLATE[1] - 10, 140, f), 2 + 4 * f, Math.sin(Math.PI * f) * 22, 'near']; }
-  rollView(scr, b, sec, sd, cast, { roller, rat, ry: rig ? HAND[1] - at0[1] : undefined, rpitch: rig ? ROLL_PITCH : undefined, inHand: rig && s > w - A - 0.15 && s < w ? (s < w - A * 0.55 ? 'both' : rh) : null, rlift: hop, kicker, kx, ky, kat, klift, kvary: (play && s > tGo) || e.take ? undefined : kseed, kside: play && s > tGo - 0.06 ? -1 : 0, krig: !!kmv, kground: play ? katOf : undefined, ump, s, cx, held, heldBy, ball: thrown || ball, catcher });
+  rollView(scr, b, sec, sd, cast, { roller, rat, ry: rig ? HAND[1] - at0[1] : undefined, rpitch: rig ? ROLL_PITCH : undefined, inHand: rc != null && s >= tc + rc ? 'both' : rig && s > w - A - 0.15 && s < w ? (s < w - A * 0.55 ? 'both' : rh) : null, rlift: hop, kicker, kx, ky, kat, klift, kvary: (play && s > tGo) || e.take ? undefined : kseed, kside: play && s > tGo - 0.06 ? -1 : 0, krig: !!kmv, kground: play ? katOf : undefined, ump, s, cx, held, heldBy, ball: thrown || ball, catcher });
 }
 const AIRY = new Set(['fly', 'liner', 'pop', 'slice']);
 // After a roll that was not put in play. A take or a miss: the catcher down on the ball (across to its line), up with it
@@ -427,8 +433,12 @@ function park(scr, ox, oy, sec, hype, cr, sd, kt) {
   return at;
 }
 // a ball along its path through a play, tt seconds in → [x, y, h]
-function ballIn(p, tt) {
+// (real: the heights in feet the play had, for the cameras on the field; else the high camera's own, lower, so a fly
+// stays in its picture)
+function ballIn(p, tt, real = false) {
   let g = p.ball[0]; for (const x of p.ball) if (x.t0 <= tt) g = x;
+  if (real && g.kind === 'air' && g.apex != null && tt <= g.t1) { const u = clamp((tt - g.t0) / Math.max(0.01, g.t1 - g.t0), 0, 1), U = u * g.u1, at = mid(g.a, g.b, u), e = clamp((u - 0.8) / 0.2, 0, 1);
+    const h = 4 * g.apex * U * (1 - U) + g.h0 * (1 - U); return [at[0], at[1], g.hc != null ? lerp(h, g.hc, e * e * (3 - 2 * e)) : h]; }
   if (g.roll && tt <= g.t1) { // (BP-2: a ball down hops and rolls along the same path the play was decided on: sport/ball.js)
     const P = KB.rollOf(p.th, g.a, g.roll), [r, h] = BALL.at(P, tt - g.t0), [ux, uy] = KB.polar(p.th, 1);
     return [g.a[0] + ux * r, g.a[1] + uy * r, Math.max(0, h - BALL.BALLS.kickball.r)];
@@ -438,7 +448,7 @@ function ballIn(p, tt) {
   return [at[0], at[1], tt > g.t1 ? 1.2 : h + (g.kind === 'throw' ? 1.2 : 0)];
 }
 // where each fielder goes through a play: to the ball, to the base a throw is coming to, to their own base
-const TRACKS = new WeakMap(), DUTY = { '1B': 1, '3B': 3, C: 0 }, T_PLANT = 0.25; // (T_PLANT: the tuner's plant, from the leap's start to its top)
+const TRACKS = new WeakMap(), DUTY = { '1B': 1, '3B': 3, C: 0 }, T_PLANT = 0.25, INFIELD = new Set(['1B', '2B', 'SS', '3B', 'R']); // (T_PLANT: the tuner's plant, from the leap's start to its top)
 // where a fielder stands to take a throw at a base: at first, a stride inside the bag, a foot on it, out of the runner's
 // lane (they run through it: AK-4)
 const onBag = (b) => (b === KB.BASES[1] || (b[0] === KB.BASES[1][0] && b[1] === KB.BASES[1][1]) ? [b[0] - 3.5, b[1] + 0.5] : b);
@@ -459,7 +469,7 @@ function tracks(p) {
   // leap (and a robbed one is a catch, above); well over, they pull up short and turn to watch it go
   const gone = p.res === 'dinger' || p.res === 'gr2', far = gone ? Math.hypot(aim[0], aim[1]) : 0, fence = TUNING.kickball.fence;
   if (gone) { const wallMan = ['LF', 'CF', 'RF'].reduce((a, q) => (Math.hypot(KB.STATION[q][0] - aim[0], KB.STATION[q][1] - aim[1]) < Math.hypot(KB.STATION[a][0] - aim[0], KB.STATION[a][1] - aim[1]) ? q : a)), u = (fence - 2) / far;
-    const wall = [aim[0] * u, aim[1] * u], close = far < fence + 2 * TUNING.kickball.robReach, stop = close ? wall : mid(KB.STATION[wallMan], wall, 0.55);
+    const wall = [aim[0] * u, aim[1] * u], close = far < fence + 12, stop = close ? wall : mid(KB.STATION[wallMan], wall, 0.55);
     out[wallMan].push([Math.max(0.6, (p.hang || 2) - (close ? 0.15 : 1.1)), stop]); out[wallMan].wall = { close, t: p.hang || 2 }; }
   for (const pos of ORDER) {
     if (out[pos].length > 1) continue;
@@ -471,6 +481,11 @@ function tracks(p) {
 const along = (keys, tt) => { let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= tt) i++; const a = keys[i], b = keys[i + 1]; return !b || tt <= a[0] ? a[1] : mid(a[1], b[1], clamp((tt - a[0]) / (b[0] - a[0]), 0, 1)); };
 const DUGOUT = KB.DUGOUTS, COACH = { 1: [52, 30], 3: [-52, 30] }, DECK = [[-24, -4], [24, -4]];
 // a runner as the high camera has them: the sprite for what they are doing (sport/kickball.js's runnerAt)
+// (the field's own states as the high camera's small figures show them)
+const FACE_BALL = new Set(['stand', 'jump', 'ready', 'watch', 'idle', 'target', 'swipe', 'show', 'stretch']);
+// (a ball going out over them: the head back watching it go, then the hands on the hips (the 2D figure: stood))
+const SMALL_RX = { gone: 'stand', hips: 'stand' };
+const SMALL_OF = { ready: 'set', watch: 'stand', idle: 'stand', target: 'up', stretch: 'lunge', swipe: 'low', show: 'up', ...SMALL_RX };
 const SMALL = { kick: 'kick', stand: 'stand', hook: 'hook', dive: 'reach', charge: 'lunge', down: 'slide' }, PACE = { run: 8, trot: 5, walk: 4 };
 // where everyone in the field is once a play is over: where it left them, then (back0 on) to where they throw the ball
 // back from, and to their own places
@@ -514,7 +529,7 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
   const stations = (team, rl, u = 1, from = null) => { for (const pos of ORDER) { const st = KB.STATION[pos], at = from ? mid(from, st, u) : st; put(at[0], at[1], u < 1 ? step(sec, pos.length) : 'stand', from ? facing(from[0], st) : 1, sd.small[team], idOf(pos, rl, sd.c[team])); } };
   const onBase = (on) => on.forEach((id, i) => { if (id >= 0) put(KB.BASES[i + 1][0], KB.BASES[i + 1][1] - 1, 'stand', 1, sd.small[kt], id); }); // (each runner their own self: AN-heads)
   if (live && p) {
-    const tr = tracks(p), dug = DUGOUT[kt]; ball = back0 != null ? ballBack(p, tt - back0) : ballIn(p, tt);
+    const tr = tracks(p), dug = DUGOUT[kt]; ball = back0 != null ? ballBack(p, tt - back0) : ballIn(p, tt, !!opts.cam3);
     for (const pos of ORDER) {
       const at = homeward(p, tr, pos, back0, tt), nx = homeward(p, tr, pos, back0, tt + 0.2), mv = Math.hypot(nx[0] - at[0], nx[1] - at[1]) > 0.4;
       const mine = pos === p.by, got = mine && Math.abs(tt - p.tf) < 0.35;
@@ -522,11 +537,27 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
       // on the play's clock (a throw back in after the play, from when the ball started back))
       const tg = (back0 != null ? p.back.map((g) => ({ ...g, t0: g.t0 + back0 })) : []).concat(p.ball.filter((g) => g.kind === 'throw')).find((g) => g.from === pos && tt - g.t0 > -0.45 && tt - g.t0 < 0.4), thr = !!tg;
       const wall = tr[pos].wall, leap = wall && wall.close && Math.abs(tt - wall.t) < 0.3, watch = wall && !wall.close && tt > wall.t - 1.1; // (at the wall: the leap, or pulled up watching it go)
-      const taking = p.ball.find((g) => g.kind === 'throw' && g.by === pos && tt > g.t1 - 0.4 && tt < g.t1 + 0.15); // (stretched out for a throw coming in)
-      const busy = got ? (p.dive ? 'dive' : p.res === 'caught' ? 'jump' : 'lunge') : leap ? 'jump' : watch && !mv ? 'stand' : taking ? 'lunge' : null, other = busy ?? (mv ? step(sec, pos.length) : 'stand');
-      const up = leap ? Math.max(0, Math.sin(clamp((tt - wall.t + 0.3) / 0.6, 0, 1) * Math.PI)) * (1.2 + 1.6 * (man(sd, ft, idOf(pos, e.rl, sd.c[ft])).sk?.catching?.pow ?? 0.5)) : 0; // (off the ground at the wall: their own leap, feet)
+      // (a throw coming to them at a bag: the call it ends in says what they do with it: a tag (or the plate), down for
+      // the swipe until the call and the ball shown after an out; else the stretch for it, a foot on the bag)
+      const inc = p.ball.find((g) => g.kind === 'throw' && g.by === pos && tt > g.t0 - 1.6 && tt < g.t1 + 1.2), call = inc ? p.calls.find((c) => c.base === inc.to && c.t >= inc.t1 - 0.05 && c.t - inc.t1 < 0.8) : null;
+      const tagging = !!call && (call.how === 'tag' || call.how === 'jar'), tEnd = inc ? (tagging ? call.t + 0.15 : inc.t1 + 0.15) : 0;
+      const taking = inc && tt > inc.t1 - 0.4 && tt < tEnd ? inc : null, showing = inc && tagging && !call.safe && tt >= tEnd && tt < call.t + 1.1;
+      const waiting = inc && !taking && !showing && !mv && tt < inc.t1; // (at the bag for it, a target: both hands up)
+      // (a cut-off leap for a ball in the air over an infielder: up off the ground, their own leap, at its moment)
+      const acts = tr[pos].acts || [], cl = !wall && acts.find((x) => x.act === 'leap'), cleap = cl && tt > cl.t - 0.05 && tt < cl.t + T_PLANT * 2 + 0.15;
+      const busy = got ? (p.dive ? 'dive' : p.res === 'caught' ? 'jump' : 'lunge') : leap || cleap ? 'jump' : watch && !mv ? (tt < wall.t + 0.7 ? 'gone' : 'hips') : taking ? (tagging ? 'swipe' : 'stretch') : showing ? 'show' : waiting ? 'target' : null;
+      // (not in it, standing: before they set off, the ready (the split step as it is kicked); in the play, watching it,
+      // set; once it is over, standing about (FT-9))
+      const go0 = p.track?.[pos]?.runs[0]?.t0 ?? Infinity, over = back0 != null || tt > p.end + 0.3;
+      const still = over ? 'idle' : tt < Math.min(go0, 1.4) ? 'ready' : 'watch', other = busy ?? (mv ? step(sec, pos.length) : still);
+      const lift = (who) => 1.2 + 1.6 * (man(sd, ft, who).sk?.catching?.pow ?? 0.5);
+      const up = leap ? Math.max(0, Math.sin(clamp((tt - wall.t + 0.3) / 0.6, 0, 1) * Math.PI)) * lift(idOf(pos, e.rl, sd.c[ft])) : cleap ? Math.max(0, Math.sin(clamp((tt - cl.t + 0.05) / (T_PLANT * 2 + 0.2), 0, 1) * Math.PI)) * Math.min(lift(idOf(pos, e.rl, sd.c[ft])), Math.max(0.6, (cl.h ?? 8) - 6.4)) : 0; // (off the ground: their own leap, feet; at a cut-off, only as high as the ball needs)
       const key = thr && (tt - tg.t0 > -0.3 || !busy) ? 'point' : other, id = idOf(pos, e.rl, sd.c[ft]);
-      put(at[0], at[1], key, mv ? facing(at[0], nx) : facing(at[0], [ball[0], 0]), sd.small[ft], id, key === 'point' ? [tg.b[0] - at[0], tg.b[1] - at[1]] : mv ? [nx[0] - at[0], nx[1] - at[1]] : wall && tt > wall.t - 0.6 ? [at[0], at[1]] : null); if (up) A.at(-1).up = up; // (at the wall: facing it)
+      const toThrow = inc && (taking || waiting) ? [inc.a[0] - at[0], inc.a[1] - at[1]] : null;
+      put(at[0], at[1], key, mv ? facing(at[0], nx) : facing(at[0], [ball[0], 0]), sd.small[ft], id, key === 'point' ? [tg.b[0] - at[0], tg.b[1] - at[1]] : mv ? [nx[0] - at[0], nx[1] - at[1]] : toThrow && !tagging ? toThrow : wall && tt > wall.t - 0.6 ? [at[0], at[1]] : null); if (up) A.at(-1).up = up; // (at the wall: facing it; at a bag, the throw)
+      { const a = A.at(-1); a.tau = tt; a.pos = pos; a.infield = INFIELD.has(pos); a.seed = id * 7 + ft * 31 + pos.length;
+        // (off from the ready: the first strides come out of the stance, over a quarter of a second)
+        if (mv && tt - go0 < 0.25 && tt >= go0) a.rise = { w: (tt - go0) / 0.25, tau: go0 }; }
       // (the throw takes over from the fielding (the ball taken, a throw coming in) as the arm swings back for it: a throw
       // straight after taking the ball comes out of the taking from there, not cut in half-way through its cocking)
       if (key === 'point' && RIG.on) { const a = A.at(-1), tIn = tg.t0 - (busy ? 0.3 : 0.45), ease = (u) => { const v = clamp(u, 0, 1); return v * v * (3 - 2 * v); };
@@ -539,8 +570,9 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
     for (const r of p.runners) {
       const stay = b.win?.id === r.id, w = KB.runnerAt(p, r, tt, dug, stay); if (w.how === 'gone') continue;
       const a = KB.runnerAt(p, r, tt - 0.15, dug, stay).at, n = KB.runnerAt(p, r, tt + 0.15, dug, stay).at, d = [n[0] - a[0], n[1] - a[1]], mv = Math.hypot(d[0], d[1]) > 0.2, dir = mv ? (d[0] >= 0 ? 1 : -1) : w.at[0] < 0 ? -1 : 1;
-      const key = SMALL[w.how] || (w.how === 'pump' ? (b.lifts?.[r.id] === 'add' ? 'up' : bounce(r.id)) : !mv ? (stay && r.home != null && tt > r.home ? bounce(r.id) : 'stand') : STEPS[Math.floor(sec * PACE[w.how] * 1.5 + r.id * 2) % 4]);
-      put(w.at[0], w.at[1] - 1, key, key === 'reach' ? -dir : dir, sd.small[kt], r.id, mv ? d : null);
+      const done = back0 != null || tt > p.end + 0.3, onBag2 = !mv && r.end >= 1 && r.end <= 3 && w.how !== 'pump'; // (on a bag once it is over: standing about with the one there)
+      const key = SMALL[w.how] || (w.how === 'pump' ? (b.lifts?.[r.id] === 'add' ? 'up' : bounce(r.id)) : !mv ? (stay && r.home != null && tt > r.home ? bounce(r.id) : done && onBag2 ? 'idle' : 'stand') : STEPS[Math.floor(sec * PACE[w.how] * 1.5 + r.id * 2) % 4]);
+      put(w.at[0], w.at[1] - 1, key, key === 'reach' ? -dir : dir, sd.small[kt], r.id, mv ? d : null); A.at(-1).seed = r.id * 11 + kt * 17 + 101;
     }
     // the winning run: the bench out to the plate to meet it, at once if nothing can stop it, else once it is in
     if (b.win && !b.replay) { const from = b.win.sure ? Math.max(0.6, b.win.t - 3) : b.win.t + 0.4;
@@ -598,7 +630,7 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
   if (opts.dry) return A; // (only where everyone is: kbStrides, below)
   if (opts.cam3 && live && p && ball) { const PH = kbStrides(b, k, sec, sd, cast, opts, A); A.forEach((a, i) => { if (PH[i]) { a.ph = PH[i].ph; a.ms = PH[i].ms; } }); }
   b.__tt = tt; // (the play's clock for field3's camera)
-  if (opts.cam3 && live && p && ball) return field3(scr, b, sec, sd, cast, A, ball, p, (d) => (back0 != null ? (tt - d >= back0 ? ballBack(p, tt - d - back0) : ballIn(p, tt - d)) : ballIn(p, Math.max(0, tt - d))), opts.close); // (shown again: from another camera; a close camera on the play)
+  if (opts.cam3 && live && p && ball) return field3(scr, b, sec, sd, cast, A, ball, p, (d) => (back0 != null ? (tt - d >= back0 ? ballBack(p, tt - d - back0) : ballIn(p, tt - d, true)) : ballIn(p, Math.max(0, tt - d), true)), opts.close); // (shown again: from another camera; a close camera on the play)
   // the camera follows the ball: across a little, and up when it is deep
   // (once a dinger is gone the shot follows the runners, the kicker on their trot, not the ball at the fence: b.follow)
   const me = b.follow === 'runners' && live && p ? p.runners.find((r) => r.id === e.who) : null, rw = me ? KB.runnerAt(p, me, tt) : null;
@@ -608,7 +640,7 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
   if (b.sky) fireworks(scr, sec);
   // (each player and the ball noted where they are drawn: what the shot has in it, HL-12, ED-6)
   const teamOfLook = (look) => (look === sd.small[0] ? 0 : look === sd.small[1] ? 1 : -1);
-  for (const a of A.sort((x, y) => y.y - x.y)) { const [x, y] = at(a.x, a.y), tm = teamOfLook(a.look); if (tm >= 0 && scr.note('actor', x, y - 4, { side: tm, id: a.id })) continue; sprite(scr, a.key, x, y, a.dir, a.look); }
+  for (const a of A.sort((x, y) => y.y - x.y)) { const [x, y] = at(a.x, a.y), tm = teamOfLook(a.look); if (tm >= 0 && scr.note('actor', x, y - 4, { side: tm, id: a.id })) continue; sprite(scr, SMALL_OF[a.key] ?? a.key, x, y, a.dir, a.look); }
   if (ball && !scr.note('ball', at(ball[0], ball[1])[0], at(ball[0], ball[1])[1] - Math.round(lift))) { const [x, y] = at(ball[0], ball[1]), up = Math.round(lift); scr.tone(x - 1, y, 3, 1, up > 1 ? 2 : 1); scr.rect(x - 2, y - 2 - up, 4, 3, K); scr.rect(x - 1, y - 3 - up, 2, 5, K); scr.rect(x - 1, y - 2 - up, 2, 3, W); scr.set(x, y - up, H); }
 }
 
@@ -668,15 +700,24 @@ function closeCam(kind, b, p, tt, A = null) {
     return camera(P3(at, 5), P3(look, 2.5), 0.56);
   }
   if (kind === 'fence') { const W = p.wall?.at || p.land || [0, 180], rad = unitOf(W), tan = [rad[1], -rad[0]], s = (p.th ?? 0) >= 0 ? 1 : -1;
-    return camera(P3([W[0] - rad[0] * 40 + tan[0] * 18 * s, W[1] - rad[1] * 40 + tan[1] * 18 * s], 4), P3([W[0] - rad[0] * 4, W[1] - rad[1] * 4], 6.5), 0.6); }
+    // (back far enough to have the ball in as it comes over the wall at its height (p.wall.h), tilted up to it as it
+    // comes, and down onto the wall and the fielder once it is over)
+    // (the fielder kept in at the foot of the picture, the ball in its top half as it comes: the lens wider for a high one)
+    const hx = clamp(p.wall?.h ?? 8, 6.5, 40), cross = p.res === 'dinger' ? p.hang - 0.15 : p.wall?.t ?? p.hang ?? 3, bh = clamp(ballIn(p, Math.min(tt, cross), true)[2], 6.5, hx + 6), e = clamp((tt - cross - 0.25) / 0.8, 0, 1), top = tt < cross + 0.25 ? bh : lerp(hx, 6.5, e * e * (3 - 2 * e)), back = 40 + Math.max(0, hx - 10) * 0.6;
+    return camera(P3([W[0] - rad[0] * back + tan[0] * 18 * s, W[1] - rad[1] * back + tan[1] * 18 * s], 4), P3([W[0] - rad[0] * 4, W[1] - rad[1] * 4], 3 + top * 0.6), clamp(Math.atan(top / back) * 2.6, 0.6, 1.25)); }
   if (kind === 'catch') { const S = p.at || p.land || [0, 120], rad = unitOf(S), tan = [rad[1], -rad[0]];
     return camera(P3([S[0] - rad[0] * 34 + tan[0] * 12, S[1] - rad[1] * 34 + tan[1] * 12], 4.5), P3(S, 4), 0.55); }
+  // (between the plays: on the bag the lead runner stands on (else second), from outside it in foul ground or the
+  // outfield grass, low and long: the runner and the baseman there standing about, the infield behind them)
+  if (kind === 'between') { const lead = p.runners.filter((r) => r.end >= 1 && r.end <= 3).reduce((m, r) => Math.max(m, r.end), 0) || 2, B = KB.BASES[lead], out = unitOf(lead === 2 ? [0, 1] : [B[0], B[1] - KB.BASES[2][1] / 2]), side = lead === 1 ? -1 : 1, tn = [out[1] * side, -out[0] * side];
+    return camera(P3([B[0] + out[0] * 34 + tn[0] * 10, B[1] + out[1] * 34 + tn[1] * 10], 5.5), P3([B[0] - out[0] * 6, B[1] - out[1] * 6], 3), 0.62); }
   return camera([0, 4.5, 16], [0, 4, -40], 0.42); // (roller, getball: the strip from behind the plate)
 }
 function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = null) {
   // (CC-4 aimed at where the ball has been over the last moment, not this frame: the camera follows, never jerks)
   const seen = ballBefore ? [0, 0.1, 0.2, 0.3, 0.4].map((d) => (d ? ballBefore(d) : ball)).filter(Boolean) : [ball], am = [seen.reduce((a2, q) => a2 + q[0], 0) / seen.length, seen.reduce((a2, q) => a2 + q[1], 0) / seen.length];
-  const fence = TUNING.kickball.fence, bw = [ball[0], -ball[1]], aw = [am[0], -am[1]], toward = (to, f) => [lerp(aw[0], to[0], f), 3, lerp(aw[1], -to[1], f)];
+  const amH = seen.reduce((a2, q) => a2 + q[2], 0) / seen.length; // (and up with it: a fly is sixty feet up at the top)
+  const fence = TUNING.kickball.fence, bw = [ball[0], -ball[1]], aw = [am[0], -am[1]], toward = (to, f) => [lerp(aw[0], to[0], f), 3 + Math.max(0, amH - 3) * (1 - f) * 0.85, lerp(aw[1], -to[1], f)];
   const side = hash(Math.round(p.end * 100) + b.inn * 7) < 0.5 ? -1 : 1;
   // (a dinger, from one of three angles by the play (b.angle): low behind the plate, the ball going away; from the
   // stand behind the wall, the ball and the outfielder coming at us; down the line, the flight across the picture. Once
@@ -696,7 +737,7 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = nu
   for (const a of A) {
     const team = teamOf(a.look), x = a.x, z = -a.y, s = onScreen(c, [x, 0, z]); if (!s) continue;
     if (team >= 0 && scr.note('actor', s[0], s[1] - 6, { side: team, id: a.id, animal: kit(sd, team, a.id >= 0 || a.id === COACH_ID ? a.id : 0).animal })) continue;
-    const who = team < 0 ? official(cast.ump) : kit(sd, team, a.id >= 0 || a.id === COACH_ID ? a.id : 0), go = a.go ? [a.go[0], -a.go[1]] : a.key === 'stand' || a.key === 'jump' ? [bw[0] - x, bw[1] - z] : [a.dir, 0];
+    const who = team < 0 ? official(cast.ump) : kit(sd, team, a.id >= 0 || a.id === COACH_ID ? a.id : 0), go = a.go ? [a.go[0], -a.go[1]] : FACE_BALL.has(a.key) ? [bw[0] - x, bw[1] - z] : [a.dir, 0];
     // (FT-2, VK-2 a fielder taking the ball close by, a grounder or a throw coming in: the hands where the ball is, down in
     // the dirt for one rolling, at the waist or the chest for one on the hop, up for one bounding high)
     const nearOf = (key) => team >= 0 && team !== b.kt && a.id >= 0 && (key === 'lunge' || key === 'jump') && Math.hypot(ball[0] - x, ball[1] - a.y) < 6, h = clamp((ball[2] - 1.3) / 5, 0, 1);
@@ -705,10 +746,23 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = nu
     // (the pose a key gives them; a throw on the rig (a.mv) eased in over the pose they were in before it and out into the
     // one after (a.from: that key and how far the throw has taken over), so a fielder running or taking the ball goes into
     // the throw and out of it, not in one frame)
-    const poseFor = (key) => nearOf(key) ? byHeight(P.scoop, P.chestC, P.mitt, h) : key === 'point' ? byHeight(P.flip, P.toss, P.heave, tf) : key === 'hook' ? P.hook : key === 'reach' ? P.headfirst : key === 'jump' && a.id >= 0 && team !== b.kt ? P.mitt
+    // (FT-9 the field's own states on the rig (kbmoves.js): the ready and the split step as it is kicked (the catcher in
+    // the crouch), set and watching it, a target at the bag, the stretch, the swipe and the ball shown, standing about
+    // once it is over; a leap for a ball over the head)
+    const idle = (key) => (key === 'idle' ? idleAt(sec, a.seed ?? a.id) : null);
+    const poseFor = (key) => nearOf(key) ? byHeight(P.scoop, P.chestC, P.mitt, h) : key === 'point' ? byHeight(P.flip, P.toss, P.heave, tf) : key === 'hook' ? P.hook : key === 'reach' ? P.headfirst
+      : key === 'jump' && a.id >= 0 && team !== b.kt ? (a.up ? fieldOld('leapUp') : P.mitt)
+      : key === 'ready' ? (a.pos === 'C' ? P.squat : readyAt(a.tau, a.infield)) : key === 'watch' ? fieldOld('readyOF') : key === 'idle' ? idleNow.pose
+      : key === 'target' || key === 'swipe' || key === 'show' ? fieldOld(key) : key === 'stretch' ? P.stretch : key === 'gone' ? RX.watch : key === 'hips' ? RX.hips
       : STEPS.includes(key) && a.ph != null ? runPoseM(a.ms, a.ph, { um: UM_KB }) : verbPose(key, sec, a.id + team * 9 + 20); // (a run: the stride from the ground they cover, kbStrides)
-    const pose = a.mv ? (a.from && a.from.w < 1 ? mix(poseFor(a.from.key), a.mv, a.from.w) : a.mv) : poseFor(a.key);
-    list.add(s[2], () => stood(scr, c, x, z, go, FT, pose, who.look, { lookAt: bw, animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball, rig: true, up: a.up || 0 }));
+    const idleNow = idle(a.key) || idle(a.from?.key);
+    let pose = a.mv ? (a.from && a.from.w < 1 ? mix(poseFor(a.from.key), a.mv, a.from.w) : a.mv) : poseFor(a.key);
+    if (a.rise && a.rise.w < 1) pose = mix(readyAt(a.rise.tau, a.infield), pose, a.rise.w * a.rise.w * (3 - 2 * a.rise.w)); // (out of the stance into the first strides)
+    // (standing about, talking: turned to the nearest of the others standing about, eyes on them, not the ball)
+    let eyes = bw, face = go;
+    if (idleNow && (idleNow.act === 'talk' || idleNow.act === 'mouth')) { const o = A.filter((q) => q !== a && (q.key === 'idle' || q.key === 'watch' || q.key === 'stand') && Math.hypot(q.x - x, q.y - a.y) < 30).sort((q1, q2) => Math.hypot(q1.x - x, q1.y - a.y) - Math.hypot(q2.x - x, q2.y - a.y))[0];
+      if (o) { eyes = [o.x, -o.y]; face = [o.x - x, -o.y - z]; } }
+    list.add(s[2], () => stood(scr, c, x, z, face, FT, pose, who.look, { lookAt: eyes, animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball, rig: true, up: a.up || 0 }));
   }
   // ST-6 the edges alive: a ball kid down in foul ground off each line, crouched, up on their feet as the ball comes their
   // way; photographers knelt either side behind the plate, lenses swinging after the ball each at their own speed
@@ -724,7 +778,7 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = nu
   // (EX-1 the base umpires: one in foul ground off first, one behind second, set with the hands on the knees, eyes on the
   // ball; up and turned to it once it is past them)
   for (const [n, x, y] of [[0, KB.BASES[1][0] + 9, KB.BASES[1][1] - 4], [1, 10, KB.BASES[2][1] + 12]]) { const s2 = onScreen(c, [x, 0, -y]); if (s2 && Math.hypot(x - c.at[0], -y - c.at[2]) >= CLEAR) list.add(s2[2], () => stood(scr, c, x, -y, [bw[0] - x, bw[1] + y], FT, ball[1] > y + 10 ? GF.stand : GF.ready2, REF, { animal: n ? 'owl' : 'emu', lookAt: bw, build: BUILDS.kickball, rig: true })); }
-  const outOfPark = p.res === 'dinger' && p.d && ballT(b) > (p.hang * TUNING.kickball.fence) / p.d + 0.15; // (over the fence and into the seats: gone from the field)
+  const outOfPark = p.res === 'dinger' && p.d && ballT(b) > p.hang - 0.15; // (over the fence and on into the seats, until it comes down among them)
   if (!outOfPark) list.ball([bw[0], ball[2] + 0.8, bw[1]], close ? 0.42 : 0.75, (x, y, r) => bigBall(scr, x, y, r)); list.flush(); // (a 10-inch ball, close; a touch big from afar so it reads)
 }
 const EDGE_ANIMALS = ['owl', 'hog', 'fox', 'yak', 'emu', 'cod', 'bat', 'ant'];
@@ -1044,7 +1098,7 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
         else if (sh.name === 'stand') fanShot(scr, sec, { seed: Math.round(b.t), side: 1, mood: b.cheer === 1 ? 'cheer' : 'clap', tag: false }); // (the fans close in the stand behind the plate, standing and stretching: A-9, the crowd shot framed on the crowd)
         else fieldView(scr, b, k, sec, sd, cast, { cam3: cams || !!b.replay });
       }
-      else if (b.scene === 'field') fieldView(scr, b, k, sec, sd, cast, { cam3: cams || !!b.replay });
+      else if (b.scene === 'field') fieldView(scr, b, k, sec, sd, cast, { cam3: cams || !!b.replay || (RIG.on && b.kind === 'settle' && !b.retire), close: !cams && !b.replay && b.kind === 'settle' && !b.retire ? 'between' : undefined }); // (after a play, the infield between the plays, close: FT-9)
       else if (b.scene === 'close' && RIG.on && CLOSE3.has(b.cam) && b.e?.play && !b.e.play.foul && b.pt) fieldView(scr, b, k, sec, sd, cast, { cam3: true, close: b.cam }); // (the close cameras on the simulated play)
       else if (b.scene === 'close') closeUp(scr, b, k, sec, sd, cast);
       else if (b.scene === 'change') changeBeat(scr, b, k, sec, sd, cast);

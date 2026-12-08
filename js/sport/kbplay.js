@@ -13,17 +13,26 @@ export { LOSE, COUNTER, ESCAPE };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const TR = ['pow', 'agi', 'spd', 'tec'];
 // a player's (or a thing's) four in a skill, the technique lifting the other three a little as Grid Iron's does
-export const past = (x, sk) => { const v = x?.sk?.[sk] ?? { pow: 0.5, agi: 0.5, spd: 0.5, tec: 0.5 }; const lift = 0.15 * (v.tec - 0.5); return { pow: clamp(v.pow + lift, 0, 1.2), agi: clamp(v.agi + lift, 0, 1.2), spd: clamp(v.spd + lift, 0, 1.2), tec: v.tec }; };
+const PAST = new WeakMap(), MID = { pow: 0.5, agi: 0.5, spd: 0.5, tec: 0.5 };
+const pastOf = (v) => { const lift = 0.15 * (v.tec - 0.5); return { pow: clamp(v.pow + lift, 0, 1.2), agi: clamp(v.agi + lift, 0, 1.2), spd: clamp(v.spd + lift, 0, 1.2), tec: v.tec }; };
+// (kept per player and skill: a player's numbers do not change through a match)
+export const past = (x, sk) => { const v = x?.sk?.[sk]; if (!v) return pastOf(MID); let m = PAST.get(v); if (!m) { m = pastOf(v); PAST.set(v, m); } return m; };
 // the ball (or any thing) at x in all four (x: 0 easy … 1 as hard as it gets), as the skill it meets
 export const thing = (skill, x) => ({ sk: { [skill]: { pow: x, agi: x, spd: x, tec: x } } });
 // MX-7 … MX-10 a matchup from its table: A the engager(s), B the engaged (or none: it goes through). na, nb: a number
 // each side's are multiplied by as they come into it (tired legs, a dive's stretch). → { rel: LOSE (the engager's
 // result) | ESCAPE | COUNTER (the engaged's), play, counter (traits), gap }
+const PHASES = new WeakMap(), BASIC_PHASE = basicPhase();
+const phaseOf = (tb) => { if (!tb) return BASIC_PHASE; let ph = PHASES.get(tb); if (!ph) { ph = tablePhase(tb); PHASES.set(tb, ph); } return ph; };
+// (a side's four in a skill as it comes in: one man's own, times n; several, the best man's whole and a share of each other's)
+const side = (xs, sk, n, share) => {
+  if (xs.length === 1) { const v = past(xs[0], sk); return n === 1 ? v : { pow: v.pow * n, agi: v.agi * n, spd: v.spd * n, tec: v.tec * n }; }
+  const o = {}; for (const m of TR) o[m] = sideValue(xs.map((x) => past(x, sk)[m] * n), share); return o;
+};
+const leadOf = (x, sk, n) => { const v = past(x, sk); return n === 1 ? v : { pow: v.pow * n, agi: v.agi * n, spd: v.spd * n, tec: v.tec * n }; };
 export function meet(rng, kind, A, B, na = 1, nb = 1) {
-  const tb = TUNING.kbMatch?.[kind], T = TUNING.kickball, As = [].concat(A), Bs = B == null ? [] : [].concat(B);
-  const val = (xs, sk, n) => Object.fromEntries(TR.map((m) => [m, sideValue(xs.map((x) => past(x, sk)[m] * n), T.crowdShare ?? 0.3)]));
-  const lead = (x, sk, n) => Object.fromEntries(TR.map((m) => [m, past(x, sk)[m] * n]));
-  const r = roll(rng, tb ? tablePhase(tb) : basicPhase(), { val: val(As, tb?.a, na), lead: lead(As[0], tb?.a, na), n: As.length }, Bs.length ? { val: val(Bs, tb?.b, nb), lead: lead(Bs[0], tb?.b, nb), n: Bs.length } : null, { sharp: T.pickSharp ?? 3, shift: T.contest ?? 1.6 });
+  const tb = TUNING.kbMatch?.[kind], T = TUNING.kickball, As = Array.isArray(A) ? A : [A], Bs = B == null ? [] : Array.isArray(B) ? B : [B], share = T.crowdShare ?? 0.3;
+  const r = roll(rng, phaseOf(tb), { val: side(As, tb?.a, na, share), lead: leadOf(As[0], tb?.a, na), n: As.length }, Bs.length ? { val: side(Bs, tb?.b, nb, share), lead: leadOf(Bs[0], tb?.b, nb), n: Bs.length } : null, { sharp: T.pickSharp ?? 3, shift: T.contest ?? 1.6 });
   return { rel: r.rel, play: r.play.m, counter: r.counter?.m, gap: r.gap };
 }
 

@@ -98,7 +98,9 @@ Kickball was a sim of odds: a logistic chance for a catch, `rob` for a robbed di
 | --- | --- | --- | --- | --- |
 | read | roller (rolling) against kicker (reading) | fooled: line, pace and delivery all guessed | part read: the eye and one of the three | read: all seen (one in eight) |
 | control | roller against their own tiredness | on the line | on the line | drifted a line |
-| place | kicker (kicking) against the field's shortstop and centre fielder (reading) | into the gap | as it comes | at someone |
+| place | kicker (kicking) against the field's shortstop and centre fielder (reading) | into the gap | as it comes (the best of the near lines) | at someone |
+| launch | kicker (kicking) against the ball as rolled (a thing: its pace, the contact, a misread delivery; a spent arm's easier) | the kick meant, shaped by the winning play: driven further (power), lifted (agility), on a line (speed), as meant (technique) | most of it (× 0.93), the ball's counter taking a little | the ball's: dead off the foot, under it (popped up), over it (topped), sliced |
+| block | the catcher against a hard roll off the plate (fast, or a bounce in the dirt) with runners on | blocked | blocked | by him: a wild roll |
 | jump | fielder (reading) against the kicker (kicking) | a great first step (× 0.6) | a normal one | a beat slow (× 1.6) |
 | catch | fielder against the ball | held | held | dropped |
 | dive | fielder laid out against the ball | held | held | not held |
@@ -121,32 +123,43 @@ Tables that are not the basic pattern say so in the file. `read` fools a kicker 
 
 Whoever really gets there first plays the ball. For an air ball, how far they still are from it when it comes down decides the rest: there (`catch`), a dive's length away (2 + 6 × catching agility ft, `dive`), or not there. Every fielder's runs and acts are recorded on the play (`play.track`: runs from a place to a place with their mover, and acts: jump, dive, leap, catch, field, throw, take, tag, watch). The picture plays that back.
 
+**The kick** (`intentOf`, `kicked` in `js/sport/kickball.js`). Nothing in it is drawn at random.
+- **What the kicker means to do** is a decision from the situation and who they are, the best of four by weight (`want…` in the tuner): a deep fly for kicking power, more ahead in the count, with a runner on third and fewer than two out, behind late; a liner to start and for technique, more with two strikes and runners in scoring position; a grounder for running speed, or to move a runner from second with nobody out, less with a double play on; a bunt for speed over power (less when first and third play in for it), or the sacrifice late in a close game, never with two strikes. On a level count the big kickers go deep and the quick ones put it on the ground.
+- **Guessing the roll** is the read against the roller (above). What the kicker can't see they sit on, by what they mean to do: going deep, the fast one inside; a liner, the moderate one down the middle (away when behind); a grounder, the slow one outside (the moderate one with two strikes). Fooled, they take when ahead in the count. The steps off between their guess and the roll say how they met it: square, a step off, hooked, weak, or a miss.
+- **The kick itself** is the launch matchup: the foot against the ball. Its speed off the foot is `kickV` × the roll's pace (slow 0.8, moderate 0.91, fast 1) × (0.72 + 0.32 × kicking power) × the contact (square 1, a step off 0.86, hooked 0.8, weak 0.55) × the launch. Its angle is the one meant (a deep fly 30°, a liner 12°, a grounder −6°), moved by the launch, a misread delivery (a bounce gets under the foot +9°, a roll stays down −10°, a spin curls off it) and weak contact. How high and how far is that flight, slowed by the air the longer it hangs (`drag`). Under 5° it goes into the ground, over 19° it's a fly, from 40° a pop-up.
+- **Where it goes** is the aim (inside or outside the ball, 16° to the pull side or the other way), a step off (30° more round) or hooked (56°). A square kick is placed among five lines 6° apart round the one aimed down by the place matchup.
+- **Dingers** come from kicks meant deep with the launch won or escaped. A big kicker gets one out off a fast roll met square; anyone can with power behind it (a driven launch). Of 552 dingers in 300 matches, 545 were meant deep, 7 were liners that got lifted.
+- **A ball through the infield in the air** can be taken on its way up and out by an infielder in its path who is there in time, with a leap if it's over the head (the catch matchup, harder the higher: `leapHard`). Held, or knocked down there off the glove. About 1.1 a match, 0.4 of them leaps.
+- **Steals and wild rolls are decisions and matchups too.** The lead runner goes in a running count when their speed, less half the catcher's arm, and the situation (two out, a close game, not for third) come to more than `stealGo`. A wild roll is the block matchup on a hard roll off the plate.
+
 **The wall** is physical. The fence is 7.5 ft tall. A fly's path is a thrown one from its hang time, so where it crosses the fence and how high are known.
-- Below the top, it hits the wall and caroms back 14 ft. It's played off the wall (about 0.3 a match), or caught against the wall by a fielder who got there.
+- Below the top, it hits the wall and comes back off it as far as its pace takes it: 0.35 of its speed along the ground into the wall, for the 0.9 s it takes (14–23 ft, a hard liner furthest). It's played off the wall (about 0.4 a match), or caught against the wall by a fielder who got there.
 - Above the top, but within the fielder's reach (7.4 ft standing, plus a leap of 1.2 + 1.6 × catching power), is the leap: the wall matchup.
 - Higher than that is gone. The outfielder who got there watches it go over their head (about 1.1 a match), or is still on the way.
 
 About one ball in ten past the fence comes over low enough to leap for: a leap about once every ten matches, a robbery rarer.
 
-**The balance** (400 matches, before and after). The sides' strength now enters the kicker's read (`readEdge`) and every fielding matchup (`fieldEdge`), so a stronger side is better in the field as well as at the plate. The Book's calibration, its lines and the players' history were read again off the new games (`tools/calibrate-book.mjs`, `js/sport/lines.js`, `tools/player-base.mjs`).
+**The balance** (400 matches). The sides' strength enters the kicker's read (`readEdge`), the launch (`kickEdge`) and every fielding matchup (`fieldEdge`), so a stronger side is better in the field as well as at the plate. The Book's calibration, its lines and the players' history were read again off the new games (`tools/calibrate-book.mjs`, `js/sport/lines.js`, `tools/player-base.mjs`).
 
-| | Before (odds) | After (the engine) |
-| --- | --- | --- |
-| Runs a match | 9.09 | 8.70 |
-| Hits | 28.8 | 29.2 |
-| Square kicks | 33.2 | 32.7 |
-| Dingers | 1.81 | 1.27 (some now off the wall) |
-| Robbed | 0.09 | 0.02 |
-| Strikeouts | 11.2 | 15.1 |
-| Errors | 2.01 | 1.54 |
-| Fly-outs | 17.7 | 22.5 |
-| Doubled off | 0.69 | 1.28 |
-| Win chance across the strengths | 0.06 … 0.94 | 0.12 … 0.89 |
+| | Before (odds) | The engine | The kick from the matchups |
+| --- | --- | --- | --- |
+| Runs a match | 9.09 | 8.70 | 9.28 |
+| Hits | 28.8 | 29.2 | 30.8 |
+| Square kicks | 33.2 | 32.7 | 29.3 |
+| Dingers | 1.81 | 1.27 | 1.79 |
+| Robbed | 0.09 | 0.02 | 0.01 |
+| Strikeouts | 11.2 | 15.1 | 10.8 |
+| Errors | 2.01 | 1.54 | 1.72 |
+| Fly-outs | 17.7 | 22.5 | 22.6 |
+| Doubled off | 0.69 | 1.28 | 2.04 |
+| Steals | | 1.30 | 1.71 |
+| Win chance across the strengths | 0.06 … 0.94 | 0.12 … 0.89 | 0.20 … 0.83 |
 
 The read table now fools a kicker half the time, part-reads three in eight and reads one in eight in full (only off the heat and the quick roll). With a quarter read in full, square kicks were 50 a match and runs 13.
 
 ### Kickball: still open
 1. The base coach's decision is a matchup between the runner's reading and the fielder's arm; the coaches themselves carry no PAST.
-2. Where the ball goes off the foot (its line, height and distance) is still drawn from the kick's ranges. Only a square kick's placement is a matchup.
-3. Strikeouts are up four a match (15.1 against 11.2), and fly-outs five and ground balls fielded down: outfielders cover more ground than the old flat speed gave them. The runs and hits are where they were.
-4. Doubled-off is up (1.28 against 0.69), mostly runners who strayed on a catch that looked hard, a rule the engine kept as it was.
+2. The roller's picks (the line, the pace, the delivery) are still a mix by the count, as a roller mixes them; only their control is a matchup.
+3. Doubled-off is up (2.04 a match): more liners in the infield, and runners who strayed on a catch that looked hard, a rule kept as it was.
+4. The win chance across the strengths is narrower (0.20 … 0.83): a matchup's edge saturates (an opposite-trait shift is at most 0.9), so a side much stronger than another wins at most about four in five.
+5. Extra-base hits are fewer (2.2 doubles a match against 3.8): liners come down in front of the outfielders more than they split them.
