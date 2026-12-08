@@ -712,7 +712,7 @@ Step 2's references are the standard clinical gait figures (Perry and Burnfield;
 - **Mid-stance.**
 - **Terminal stance:** the heel rising.
 
-All four pass. The trailing knee in the two double-support keys is solved so both feet meet the ground. It lands at 22° and 35°, inside the 10–40 and 30–48 ranges. A walking foot clears the ground by only 1–2 cm at mid-swing (Winter's minimum toe clearance), so the walk's swing is held to that rather than the runs' 2 cm.
+All four pass. The trailing knee in the two double-support keys is solved so both feet meet the ground. It lands at 13° and 35°, inside the 10–40 and 30–48 ranges. (The heel strike's thighs were moved to 21° and −15° when the walk went into the games; see "Into the games" below.) A walking foot clears the ground by only 1–2 cm at mid-swing (Winter's minimum toe clearance), so the walk's swing is held to that rather than the runs' 2 cm.
 
 ### The run's keys
 Touchdown, mid-stance, toe-off and flight, from the run family's table at 5 m/s. All four pass. The mid-stance knee is 40° (35–60), set so the hips' rise and fall stays inside its reference.
@@ -848,3 +848,38 @@ The largest slips (5–7 mm) are the first steps out of the stand and the jog at
   The sprint knee's own snap measured at 240 fps went from 376k to 158k °/s².
 - **#6 The hands: done.** Each shape now sets every finger's bend at the knuckle and the middle joint, how far they fan, and the thumb. Close up (5 px a unit and more) four fingers are drawn, and the palm is flat. Smaller, the fingers are drawn as two pairs. Side on, the shapes read apart: open is long and flat, spread is fanned, a fist is round with the thumb folded over it, a grip is a hook, and a point has one finger out (`hands-close.png`).
 - **#9 The rig in the sports** is the next step, not a note.
+
+## Into the games: Globall and Kickball (December 2026)
+The sport rig now draws every player in Globall and Kickball, close up. Kickball shares Globall's runs and its drawing, so both moved together.
+
+- **Runs.** Every run a scene makes (`runAlong`) is now the four gaits, mixed by the speed the play gives (`gaitRun`, `js/ui/sportbody.js`). Each foot is held on its spot of the picture's ground. A run is worked out once, at 120 fps, and kept: a scene asks for it again every frame.
+- **Every other pose.** Each of the old 11-point poses is converted onto the rig (`fromOld`). The hips, the spine's bend and twist, and the head match the old figure. Each hand and ankle points the old way from its shoulder or hip, scaled by the arm's or leg's length. The knees and elbows bend the old way, and the feet are pitched as before. `RP_OLDRIG=1` draws the old figure for comparison.
+- **Heads.** Each animal's 3D head (equal volume) replaces the side-on sprite, so the head turns with the body at every angle.
+
+### What judging it on the broadcast found, and fixed
+- **Kit.** The old figure took its shorts' length and the sock line from the sport's build (Kickball: long, loose shorts to the knee, socks from just under it). The new one now does too (`look.shortsAt`, `look.sockAt`, `look.baggy`).
+- **Arms lost in the shirt.** A hanging arm lies too close to the side of the trunk for the drawer's shadow line between parts (0.75 units of depth), so a sleeve the shirt's colour vanished at TV size. An arm across the trunk or a thigh now always draws that line (`draw3.hard`).
+- **Crouched poses.** The rig's legs are longer than the old figure's (Kickball 3.6%, Packing 13%). Pinned to the old ankles, every converted pose bent its knees about 30°. Each ankle is now scaled by the leg-length ratio, as the hands already were.
+- **The walk.** Kickball's players walk at about 0.8 m/s. There the walk crept on bent knees, landing at 35°. Three causes:
+  - **The heel strike's step was short.** It was 0.56 m against the walk's 0.63 m, and the cycle took up the rest by bending the landing knee. Its thighs moved from 18° and −12° to 21° and −15°, both inside the clinical ranges (18–30 and −22 to −8). The step is now 0.63 m.
+  - **The hips went lower than the keys.** The walk's rise and fall was a cosine set 0.1 units under mid-stance. It now runs through each key's own hip height at its place in the stride. The hips rise and fall 2.0 cm, inside the 2–6 cm reference.
+  - **The trailing heel stayed down.** From mid-stance on, a straight trailing leg came up short of its footprint, and the hips dropped instead. Now the heel rises onto the ball just far enough for the leg to reach (`rollUp`), as a walker's does through terminal stance.
+
+  Below its pace, a walk's hips also ride flatter, since the drop goes with the square of the step (an inverted pendulum). That rule follows the stride over about an eighth of a second, so the first step out of a stand stays smooth.
+
+  Landing knee at each speed:
+
+  | Speed (m/s) | 0.5 | 0.78 | 1.0 | 1.3 | 1.6 |
+  | --- | --- | --- | --- | --- | --- |
+  | Before | – | 35° | – | 33° (the cycle) | – |
+  | New keys only | 24° | 30° | 27° | 10–14° | – |
+  | After | 9° | 16° | 18° | 10–14° | 9–14° |
+
+  At pace, heel strike now lands at knee 8° and hip 30° (references: 0–8°, about 30°).
+
+### Still to do in the games
+- Runs ignore a player's manner (`styled`), their eyes on the ball, and the pose a run sets off from (`from`). These apply to converted poses only.
+- Runs chained from `gait(v)` keys still go through the converter, not the rig's gaits.
+- The wide match cameras (`fieldcam.js`) still draw the old figure.
+- Gridiron, DribbleHoops and Packing are next, in that order. Each gets the same broadcast review.
+

@@ -20,62 +20,9 @@ import * as RC from '../js/ui/runcycle.js';
 import { head3 } from '../js/ui/heads3d.js';
 import { roundSize } from '../js/ui/channels/packing.js';
 
-export const M_UNIT = 1.8 / H; // (metres a unit, a 1.8 m athlete)
+export { M_UNIT, GAITS, EXAGGERATE, gait, gaitSet } from '../js/ui/gaits.js';
+import { M_UNIT, GAITS, EXAGGERATE, gait, gaitSet } from '../js/ui/gaits.js';
 const body = bodyOf('globall');
-// the gaits, each at its own pace and the step rate and contact time measured at that pace (runcycle.js): their keys
-// (the passed starting poses, by name), when in the stride each falls, the feet down in it; the squash and stretch at
-// each key (lengths of the segments, 1 is as built); and the accents (a channel or two between the keys). The weight:
-// the body gathered most at mid-stance, the shoulders and the head sinking just after it as the load comes on, the
-// trunk folding a touch over the landing; more of each the faster and harder the gait lands.
-const reach = (k, h) => ({ key: 'touchdown', shift: -k, ch: { 'knee*.flex': -h, 'hip*.flex': 3 } });
-const load = (sh, nk, fold, w = 0.12) => [{ key: 'mid-stance', shift: 0.02, width: w, ch: { 'clav*.elev': -sh, 'clav+.elev': -sh, 'neck.flex': nk } }, { key: 'touchdown', shift: 0.04, width: w, ch: { 'lumbar.flex': fold } }];
-const sq = (k) => ({ lumbar: 1 - 0.07 * k, chest: 1 - 0.04 * k, thighR: 1 - 0.03 * k, shinR: 1 - 0.03 * k });
-const st = (k) => ({ lumbar: 1 + 0.025 * k, chest: 1 + 0.012 * k, thighR: 1 + 0.03 * k, shinR: 1 + 0.03 * k });
-export const GAITS = {
-  walk: { pace: 1.3, keys: [['walk heel strike', 'hs', 'RL'], ['walk loading', 'load', 'RL'], ['walk mid-stance', 'wmid', 'R'], ['walk terminal stance', 'term', 'R']],
-    accents: [{ key: 'loading', shift: 0.07, ch: { 'knee+.flex': 20, 'ankle+.flex': 12 } }, /* (the foot just off the ground picked up: the knee folding and the toe coming up, so it clears) */ { key: 'heel strike', shift: 0.04, width: 0.15, ch: { 'lumbar.flex': 1.5 } }, { key: 'loading', shift: 0.03, width: 0.15, ch: { 'clav*.elev': -2, 'clav+.elev': -2, 'neck.flex': 2 } }],
-    vault: { key: 'mid-stance', cm: 3 }, /* (the hips' rise and fall walking: about 4 cm, Perry and Burnfield) */
-    squash: { load: { lumbar: 0.985, chest: 0.99 }, term: { lumbar: 1.01 } } },
-  jog: { pace: 3.5, keys: [['jog touchdown', 'td', 'R'], ['jog mid-stance', 'mid', 'R'], ['jog toe-off', 'off', 'R']],
-    accents: [reach(0.04, 10), ...load(5, 4, 2)], squash: { mid: sq(0.6), off: st(0.5) } },
-  run: { pace: 5, keys: [['run touchdown', 'td', 'R'], ['run mid-stance', 'mid', 'R'], ['run toe-off', 'off', 'R'], ['run flight', 'fly', '']],
-    accents: [reach(0.035, 9), ...load(7, 6, 3)], squash: { mid: sq(0.75), off: st(0.8), fly: { lumbar: 1.025, chest: 1.015, shinR: 1.015 } } },
-  sprint: { pace: 9, keys: [['sprint touchdown', 'td', 'R'], ['sprint mid-stance', 'mid', 'R'], ['sprint toe-off', 'off', 'R'], ['sprint flight', 'fly', '']],
-    accents: [reach(0.035, 8), ...load(8, 6, 3)], squash: { mid: sq(1), off: st(1), fly: { lumbar: 1.03, chest: 1.02, shinR: 1.02, thighL: 1.01 } } },
-};
-// Exaggeration (the principle): what changes from one gait to the next pushed past the measured poses, more the
-// faster the gait (e: walk 0 … sprint 1), so that going faster reads as a different body, not the same one sped up:
-//   lean     the whole trunk tipped further into the run (degrees at e = 1), the pelvis tipped with it, the head held
-//            level against it (so the eyes stay on the way ahead);
-//   reach    the legs' swing wider: the stance thigh driven further back at the toe-off, the swinging thigh higher in
-//            the flight, the heel folded higher under the seat at mid-stance;
-//   stretch  the push leg lengthened at the toe-off and the reaching leg in the flight, the stance leg gathered at
-//            mid-stance (squash and stretch scaled with speed);
-//   arms     the arms' swing wider from the shoulder.
-export const EXAGGERATE = { lean: 7, tilt: 4, toeOff: 7, flight: 8, fold: 10, push: 0.05, reach: 0.05, gather: 0, arms: 0.35, armsFwd: 0.1, cross: 10 };
-const E_OF = { walk: 0, jog: 0.35, run: 0.65, sprint: 1 };
-function exaggerate(P, w, e, X = EXAGGERATE) {
-  if (!e) return P;
-  const Q = JSON.parse(JSON.stringify(P)), add = (j, k, v) => { Q[j] = { ...Q[j], [k]: (Q[j]?.[k] ?? 0) + v }; };
-  const tilt = X.tilt * e; add('root', 'tilt', tilt); add('hipL', 'flex', tilt); add('hipR', 'flex', tilt); // (the thighs kept where they were)
-  add('lumbar', 'flex', X.lean * e * 0.35); add('chest', 'flex', X.lean * e * 0.65 - tilt * 0); add('neck', 'flex', -X.lean * e * 0.4); add('head', 'flex', -X.lean * e * 0.4);
-  if (w === 'off') { add('hipR', 'flex', -X.toeOff * e); add('hipL', 'flex', X.flight * e * 0.5); }
-  if (w === 'fly') { add('hipL', 'flex', X.flight * e); add('hipR', 'flex', -X.toeOff * e * 0.7); }
-  if (w === 'mid') Q.kneeL = { ...Q.kneeL, flex: Math.min(150, Q.kneeL.flex + X.fold * e) }; /* (the heel under the seat, short of the knee's last 5°) */
-  for (const s of ['L', 'R']) { const sh = Q[`shoulder${s}`] || {}, f = sh.flex ?? 0; Q[`shoulder${s}`] = { ...sh, flex: f * (1 + (f < 0 ? X.arms : X.armsFwd) * e) - (f > 0 ? X.lean * e * 0.8 : 0), abd: (sh.abd ?? 8) - (f > 0 ? X.cross * e * Math.min(1, f / 40) : 0) }; } // (the front hand crossing toward the middle as it drives up) // (the back swing wider; the front hand still to the chin, not the face, against the lean)
-  const st = { ...(Q.stretch || {}) }, mul = (k, m) => { st[k] = (st[k] ?? 1) * m; };
-  if (w === 'off') { mul('thighR', 1 + X.push * e); mul('shinR', 1 + X.push * e); }
-  if (w === 'fly') { mul('thighL', 1 + X.reach * e); mul('shinL', 1 + X.reach * e); mul('shinR', 1 + X.reach * e * 0.6); }
-  if (w === 'mid' && X.gather) { mul('thighR', 1 - X.gather * e); mul('shinR', 1 - X.gather * e); }
-  Q.stretch = st; return Q;
-}
-export function gait(name, take) {
-  const g = GAITS[name], d = RC.duty(g.pace), T = 2 / RC.stepRate(g.pace), when = { td: 0, mid: 0.45 * d, off: d, fly: d + 0.4 * (0.5 - d), hs: 0, load: d - 0.5, wmid: 0.3, term: 0.45 };
-  const keys = g.keys.map(([pn, w, stc]) => { const p = POSES.find((q) => q.name === pn), want = g.reach ? { ...p.want, thigh: Object.fromEntries(Object.entries(p.want.thigh || {}).map(([s2, v]) => [s2, v * g.reach])), arm: Object.fromEntries(Object.entries(p.want.arm || {}).map(([s2, v]) => [s2, v * g.reach])) } : p.want, P = fit(p.base, want, body).P; let Q = P; if (take !== 'before') { if (g.squash[w]) Q.stretch = { ...g.squash[w] }; Q = exaggerate(Q, w, E_OF[name] ?? 0); } return { name: pn, at: when[w], P: Q, stance: stc, side: 'R', lift: p.lift || 0 }; });
-  const o = { body, stride: T, speed: g.pace / M_UNIT, g: 9.81 / M_UNIT, how: take === 'before' ? 'linear' : 'eased', overlap: take !== 'before', squash: take !== 'before', kneeRoll: take !== 'before', accents: take === 'before' ? [] : g.accents, vault: take === 'before' || !g.vault ? null : { key: g.vault.key, amp: g.vault.cm / 100 / 2 / M_UNIT } };
-  const at = cycle(keys, o);
-  return { at, T, d, keys, o, pace: g.pace, name };
-}
 
 // ---------- the taper to the picture's rate ----------
 // Sampled straight at 24 a second, a sprint's foot is down for 2.6 frames, so a touchdown or a toe-off can fall between
@@ -184,9 +131,7 @@ function video(file, panels, seconds, slow = 1, scale = 4) {
 export const PROFILE = [[0, 0], [1, 0], [2.4, 1.3], [4, 1.3], [5.2, 3.5], [6.6, 5], [8.6, 9], [10, 9], [12.5, 3.5], [13.8, 1.3], [15.4, 1.3], [16.6, 0], [17.5, 0]];
 export const speedAt = (prof) => (t) => { let i = 0; while (i < prof.length - 2 && t > prof[i + 1][0]) i++; const [t0, v0] = prof[i], [t1, v1] = prof[i + 1], u = Math.max(0, Math.min(1, (t - t0) / (t1 - t0))), e = u * u * (3 - 2 * u); return v0 + (v1 - v0) * e; };
 export function transitions(prof = PROFILE, fps = 60) {
-  const gs = {}; for (const n of Object.keys(GAITS)) { const G = gait(n, 'after'); gs[n] = { pace: G.pace, at: G.at, T: G.T, d: G.d }; }
-  const st = POSES.find((q) => q.name === 'stand'), S0 = pose(st.base); S0.root = { ...S0.root, y: fk(S0, body).ground };
-  gs.stand = { pace: 0, pose: S0 };
+  const gs = gaitSet(body);
   return locomotion(gs, { body, vAt: speedAt(prof), dur: prof[prof.length - 1][0], fps, stepRate: RC.stepRate });
 }
 export function measureFrames(frames, fps = 60) {

@@ -251,6 +251,7 @@ export function draw(scr, P, look, o = {}) {
       seg(0.04, 0.5, 0.05, -0.5, 0, -0.32, F.add, F.add * 0.72); // (the adductors, high inside)
       seg(0.14, 0.86, -0.44, 0.05, -0.32, 0, F.ham, F.ham * 0.66); // (the hamstrings)
     }
+    if (look.baggy) run(hip, v3.mix(hip, knee, cut), (F.thighR * 1.14 + F.quad * 0.2) * k, (F.thighR * 1.06 + F.quad * 0.2) * k, shorts, pt); // (long, loose shorts: cloth hanging off the thigh, not shaped to it)
     sph(v3.add(knee, app(tf, [0.5, 0.15, 0])), F.kneeR * 0.62 * k, skin, pt); // (the kneecap)
     // the shin: the tibia's edge, the calf's two heads high on the back, the soleus under, the Achilles into the heel
     const sockAt = look.sockAt ?? 0.18, sc = (t) => (t < sockAt ? skin : socks);
@@ -273,11 +274,17 @@ export function draw(scr, P, look, o = {}) {
   // [u, half width, depth radius, push ahead]
   const rows = [[0, F.hipW, F.waistR * 1.08, -0.15], [0.2, F.hipW * 0.92, F.waistR * 1.04, -0.02], [0.4, F.waistW, F.waistR, 0.08], [0.58, F.ribW, F.ribR, 0.16], [0.74, F.chestW, F.chestR, 0.22], [0.86, F.chestW * 0.86, F.chestR * 0.9, 0.12], [0.95, F.chestW * 0.55, F.chestR * 0.72, -0.05], [1, F.chestW * 0.3, F.neckR * 1.25, -0.15]];
   const rowAt = (u) => { let i = 0; while (i < rows.length - 2 && rows[i + 1][0] <= u) i++; const a = rows[i], b = rows[i + 1], t = clamp((u - a[0]) / (b[0] - a[0]), 0, 1); return a.map((v, j) => lerp(v, b[j], t)); };
+  const pat = o.pat && o.pat !== 'plain' && o.accent != null ? o.pat : null, len0 = v3.len(v3.sub(S2, S0)); // (the kit's pattern: stripes, hoops, halves or a sash, in o.accent)
   const kt = thin('lumbar') * 0.5 + thin('chest') * 0.5, nSteps = Math.max(6, Math.ceil(v3.len(v3.sub(S2, S0)) * z * 0.9));
   for (let i = 0; i <= nSteps; i++) {
     const u = (i / nSteps) * 0.97, [, hw, r, push] = rowAt(u), f = frameAt(u), c = v3.add(spineAt(u), app(f, [push, 0, 0])), lat = app(f, [0, 0, 1]), n = Math.max(2, Math.ceil(hw * 2 * z * 0.8));
-    const cloth = u < 0.22 ? shorts : shirt;
-    for (let q = 0; q <= n; q++) { const w = ((q / n) * 2 - 1) * hw * kt, p = pr(v3.add(c, v3.mul(lat, w))); ball(p[0], p[1], p[2], r * kt * z, cloth, PART.trunk); }
+    const cloth = u < 0.22 ? shorts : shirt, U = turn(lat), V = turn(v3.mul(v3.norm(v3.sub(S2, S0)), -1)), Wd = turn(app(f, [1, 0, 0])), v0 = (1 - u) * len0;
+    for (let q = 0; q <= n; q++) { const w = ((q / n) * 2 - 1) * hw * kt, p = pr(v3.add(c, v3.mul(lat, w))), rr = r * kt;
+      // (a singlet: the top of the chest and the shoulders bare but for a strap over each; the kit's pattern by where on
+      // the shirt each pixel is, across it and down it, so it turns and folds with the body)
+      const strap = look.bare && u > 0.66 && !(Math.abs(w) > hw * 0.34 && Math.abs(w) < hw * 0.78) && (u > 0.76 || Math.abs(w) >= hw * 0.78);
+      const tone = strap ? skin : pat && cloth === shirt ? (nx, ny, nz) => { const nn = [nx, ny, nz], d3 = (a2, b2) => a2[0] * b2[0] + a2[1] * b2[1] + a2[2] * b2[2], uu = w + rr * d3(U, nn), vv = v0 + rr * d3(V, nn); return (pat === 'stripes' ? Math.floor((uu + 20) / 1.05) % 2 === 0 : pat === 'hoops' ? Math.floor(vv / 1.2) % 2 === 0 : pat === 'halves' ? uu < 0 : Math.abs(uu - (vv - len0 * 0.45) * 0.75 * Math.sign(d3(Wd, nn) || 1)) < 0.95) ? o.accent : cloth; } : cloth;
+      ball(p[0], p[1], p[2], rr * z, tone, PART.trunk); }
   }
   for (const sg of [-1, 1]) {
     run(at(Fr.chest, J.t12, [0.2, L.chest * 0.42, sg * F.ribW * 0.9]), at(Fr.chest, J.t12, [-0.2, L.chest * 0.82, sg * F.chestW * 0.88]), F.lat * 0.8, F.lat, shirt, PART.trunk); // (the lats, flaring up under the arm)
@@ -325,6 +332,10 @@ export function draw(scr, P, look, o = {}) {
     run(tb, tt, F.fingerR * 1.25, F.fingerR, glove, ph2); // (the thumb)
   }
   draw3.soft((a, b) => (a === PART.trunk && (b === PART.thighL || b === PART.thighR)) || (b === PART.trunk && (a === PART.thighL || a === PART.thighR)));
+  // (an arm across the trunk or a thigh always parted from it by its line of shadow, close as a hanging arm lies to the
+  // body's side: else a sleeve the shirt's colour is lost in the shirt at the size the TV shows a player)
+  const limb = (k) => k % 32 >= PART.upperL && k % 32 <= PART.handR, under = (k) => k % 32 === PART.trunk || (k % 32 >= PART.thighL && k % 32 <= PART.shinR);
+  draw3.hard((a, b) => limb(a) && under(b));
   if (!o.hold) draw3.paint(scr);
   return out;
 }

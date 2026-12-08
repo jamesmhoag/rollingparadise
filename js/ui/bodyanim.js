@@ -87,19 +87,39 @@ export function holdFoot(P, body, s, heelW, X, knee = null, wantPitch = null) {
   for (let it = 0; it < 4; it++) {
     const J = fk(P, body).joints, pv = pivotOf(body, J, s), target = [heelW[0] + pv.fromHeel - X, heelW[1], heelW[2]], an = J[`ankle${s}`];
     P = legTo(P, body, s, [target[0] + an[0] - pv.at[0], target[1] + an[1] - pv.at[1], target[2] + an[2] - pv.at[2]]);
-    const now = pitchOf(fk(P, body).joints, s), a = P[`ankle${s}`];
-    P[`ankle${s}`] = { ...a, flex: Math.max(LIMITS.ankle.flex[0], Math.min(LIMITS.ankle.flex[1], a.flex + (want - now) * (180 / Math.PI))) }; // (past the ankle's range the heel comes up instead)
+    const now = pitchTo(P, body, s, want);
     P[`toe${s}`] = { up: Math.min(TOE_MAX, Math.max(0, -now * (180 / Math.PI))) }; // (the toes laid flat, up to the 55° a pushing-off foot's toes bend; past that the tip lifts and the ball pushes)
   }
   return P;
 }
+// the ankle turned (in place, within its range) to bring the foot's pitch toward want; returns the pitch it had before
+// (past the ankle's range the heel comes up instead)
+export function pitchTo(P, body, s, want, of = pitchOf) {
+  const now = of(fk(P, body).joints, s), a = P[`ankle${s}`];
+  P[`ankle${s}`] = { ...a, flex: Math.max(LIMITS.ankle.flex[0], Math.min(LIMITS.ankle.flex[1], a.flex + (want - now) * (180 / Math.PI))) };
+  return now;
+}
+// the lowest point of a foot's sole (heel, ball and toe tip, less their pads), in rig units above the ground
+export const lowOf = (Q, body, s, J = fk(Q, body).joints) => { const F = body.F; return Math.min(J[`heel${s}`][1] - F.footR * 0.7, J[`ball${s}`][1] - F.footR * 0.7, J[`toe${s}`][1] - F.footR * 0.45); };
 // how far a held foot's pivot is still above its footprint (a straight leg that cannot reach it)
 export const shortOf = (P, body, s, heelW) => pivotOf(body, fk(P, body).joints, s).at[1] - heelW[1];
+// a foot behind the hips whose leg, out straight, is still short of its footprint: rolled up onto its ball (the heel
+// rising, as a trailing foot's does through the terminal stance) just far enough for the leg to reach, rather than the
+// hips dropping to it; whatever the roll cannot make up (the ankle's range, the toes' bend) is left for the hips
+export function rollUp(P, body, s, heelW, X) {
+  const short = shortOf(P, body, s, heelW), J = fk(P, body).joints;
+  if (short <= 1e-4 || J[`ankle${s}`][0] > J[`hip${s}`][0] - 0.5) return P;
+  const p0 = pitchOf(J, s); let lo = p0, hi = -1.2, best = P;
+  for (let it = 0; it < 10; it++) { const m = (lo + hi) / 2, Q = holdFoot({ ...P }, body, s, heelW, X, null, m), q = shortOf(Q, body, s, heelW);
+    if (q > 1e-4) lo = m; else { hi = m; best = Q; } }
+  if (best === P) best = holdFoot({ ...P }, body, s, heelW, X, null, hi);
+  const lim = LIMITS.ankle.flex; return best[`ankle${s}`].flex < lim[0] - 1e-6 ? P : best;
+}
 // a swinging foot kept out of the ground: if a heel or a toe would go into it, the leg is drawn up just enough
 export function offGround(P, body, feet) {
-  const F = body.F, lowOf = (Q, s) => { const J = fk(Q, body).joints; return Math.min(J[`heel${s}`][1] - F.footR * 0.7, J[`ball${s}`][1] - F.footR * 0.7, J[`toe${s}`][1] - F.footR * 0.45); };
+  const F = body.F;
   for (const s of ['L', 'R']) if (!feet[s]) for (let it = 0; it < 8; it++) {
-    const low = lowOf(P, s); if (low > -1e-3) break;
+    const low = lowOf(P, body, s); if (low > -1e-3) break;
     // (the toe caught: the foot drawn up at the ankle first, as a swinging foot clears the ground; then the leg lifted)
     const J = fk(P, body).joints, toeLow = J[`toe${s}`][1] - F.footR * 0.45 <= J[`heel${s}`][1] - F.footR * 0.7, a = P[`ankle${s}`];
     if (toeLow && it < 4 && a.flex < LIMITS.ankle.flex[1] - 1) { P[`ankle${s}`] = { ...a, flex: Math.min(LIMITS.ankle.flex[1] - 1, a.flex + 6) }; continue; }
@@ -171,9 +191,12 @@ export function cycle(keys, o) {
   // the hips' height, eased. A run: on the thrown path in the air; on the ground a curve through the stance's keys that
   // leaves and meets that path at its own speed. A walk: a curve through the keys (up over the planted leg, down
   // between the steps), its speed through each key the mean of either side's
+  let vaultY = null;
   const rootY = (f) => {
-    if (!flights.length && o.vault) { // (a walk: the hips vaulting over each planted leg, highest at its mid-stance, lowest as the feet share the ground: twice a stride, smoothly)
-      const top = all.find((k) => k.name.endsWith(o.vault.key)), ymax = top.P.root.y - 0.1, amp = o.vault.amp; return ymax - amp + amp * Math.cos(4 * Math.PI * (f - top.at)); } // (to just short of the straight leg's reach over the foot)
+    if (!flights.length && o.vault) { // (a walk: the hips vaulting over each planted leg, highest at its mid-stance, lowest as the feet share the ground: twice a stride, smoothly; never lower than the keys' own hips, or the legs fold to meet the ground)
+      const top = all.find((k) => k.name.endsWith(o.vault.key)), ys = all.map((k) => k.P.root.y), ymax = top.P.root.y, low = Math.min(...ys), amp = (ymax - low) / 2;
+      if (amp <= o.vault.amp) return (vaultY ??= curve(all.map((k) => k.at), ys, 'eased'))(f); // (through each key's own hips, where it falls in the stride: the poses landed as they are)
+      return ymax - o.vault.amp + o.vault.amp * Math.cos(4 * Math.PI * (f - top.at)); } // (else no more than the vault's own rise and fall, from the mid-stance's hips)
     if (!flights.length) return curves['root.y'](f);
     const fy = flightY(f); if (fy) return fy.y;
     for (const r of runs) { const x = inRun(r, f); if (x == null) continue;
@@ -204,9 +227,10 @@ export function cycle(keys, o) {
       const x = inRun(r, f); if (x == null) continue; const back = x > f + 0.5 ? 1 : 0; // (in a run that began last time round)
       const JA = fk(raw(r.t0), body).joints, pa = pivotAt(JA, r.s);
       const heelW = [pa.at[0] - pa.fromHeel + rootX(r.t0) + (n - back) * S, padY, pa.at[2]];
-      // (a run's stance, from its mid-stance on: the knee held to its curve by the heel's rise)
-      let kw = null; if (o.kneeRoll && flights.length) { const mid = r.keys[1]?.at ?? r.t0, xm = mid + (mid < r.t0 - 1e-9 ? 1 : 0), u = (x - xm) / Math.max(1e-6, (r.t1 - xm) * 0.4); if (u > 0) kw = { want: P[`knee${r.s}`].flex, w: Math.min(1, u) ** 2 * (3 - 2 * Math.min(1, u)) }; }
-      P = holdFoot(P, body, r.s, heelW, X, kw); feet[r.s] = heelW;
+      // (a stance, from its mid-stance on: the knee held to its curve by the heel's rise; walking too, the trailing heel
+      // coming up through the terminal stance so the leg behind stays long rather than the hips dropping to it)
+      let kw = null; if (o.kneeRoll) { const mid = (r.keys.find((k) => k.name.endsWith('mid-stance')) ?? r.keys[1])?.at ?? r.t0, xm = mid + (mid < r.t0 - 1e-9 ? 1 : 0), u = (x - xm) / Math.max(1e-6, (r.t1 - xm) * 0.4); if (u > 0) kw = { want: P[`knee${r.s}`].flex, w: Math.min(1, u) ** 2 * (3 - 2 * Math.min(1, u)) }; }
+      P = holdFoot(P, body, r.s, heelW, X, kw); feet[r.s] = heelW; if (o.vault) P = rollUp(P, body, r.s, heelW, X); // (a walk: the trailing heel up, not the hips down)
       if (pass === 0) { const short = shortOf(P, body, r.s, heelW); if (short > 1e-4) P.root = { ...P.root, y: P.root.y - short }; }
     }
     P = offGround(P, body, feet); // (a moment before the heel lands, with the hips low)
@@ -258,11 +282,20 @@ export function locomotion(gaits, o) {
   // pace the swing is scaled about that mean by how long the stride is against the gait's own, so a walk at 1.8 m/s
   // reaches further and a jog at 2.5 shorter, the feet landing where the legs can carry the body over them
   const SW = ['hipL.flex', 'hipR.flex', 'shoulderL.flex', 'shoulderR.flex'], means = {};
-  for (const [n, g] of Object.entries(gaits)) if (!g.pose) { means[n] = {}; for (const k of SW) { let a = 0; for (let q = 0; q < 24; q++) a += flatten(g.at((q / 24) * g.T))[k]; means[n][k] = a / 24; } }
-  let reach = 1;
+  // (and a walk's hips, which vault over each leg: their drop from the top of the vault, that of an inverted pendulum,
+  // goes with the square of the step, so a short slow step rides nearly level rather than creeping on bent knees)
+  const tops = {};
+  for (const [n, g] of Object.entries(gaits)) if (!g.pose) { means[n] = {}; for (const k of SW) { let a = 0; for (let q = 0; q < 24; q++) a += flatten(g.at((q / 24) * g.T))[k]; means[n][k] = a / 24; }
+    if (FAM.feet.includes(n)) { let m = -1e9; for (let q = 0; q < 48; q++) m = Math.max(m, g.at((q / 48) * g.T).root.y); tops[n] = m; } }
+  // the strides a second at a speed, and how long the stride is against the gaits' own there (null: stood still)
+  const rateOf = (vv) => { const ns = FAM[fam].filter((q) => gaits[q]), top = gaits[ns[ns.length - 1]]; return Math.max(rate(Math.max(vv, 0.3)) / 2, vv / (top.pace * top.T)); };
+  const reachOf = (vv, pr) => { const mixNow = weights(fam, vv).filter(([q]) => !gaits[q].pose), wm = mixNow.reduce((a, [, w]) => a + w, 0); if (!(wm > 0)) return null;
+    const sg = mixNow.reduce((a, [q, w]) => a + w * gaits[q].pace * gaits[q].T, 0) / wm; return Math.max(0.35, Math.min(1.3, vv / pr / sg)); };
+  let reach = 1, reachY = 1; // (reachY: the step's length as the hips feel it, following reach over about an eighth of a second, as a step is changed a step at a time)
   const sample = (mix, phi) => { const acc = {}, wsum = {}; let base = null, heavy = 0;
     for (const [n, w] of mix) { const g = gaits[n], P = g.pose ? g.pose : g.at(phi * g.T), f = flatten(P); if (w > heavy) { heavy = w; base = P; }
       if (!g.pose) for (const k of SW) f[k] = means[n][k] + (f[k] - means[n][k]) * reach;
+      if (tops[n] != null && reachY < 1) f['root.y'] = tops[n] - (tops[n] - f['root.y']) * reachY * reachY;
       for (const [k, v] of Object.entries(f)) { acc[k] = (acc[k] ?? 0) + v * w; wsum[k] = (wsum[k] ?? 0) + w; } }
     for (const k of Object.keys(acc)) acc[k] = acc[k] / wsum[k] * Math.min(1, wsum[k]) + (k.startsWith('stretch.') ? 1 : 0) * (1 - Math.min(1, wsum[k]));
     const P = unflatten(base, acc); P.root = { ...P.root, x: 0 }; return P; };
@@ -270,20 +303,21 @@ export function locomotion(gaits, o) {
   const dutyOf = (mix) => { const mv = mix.filter(([n]) => !gaits[n].pose), wm = mv.reduce((a, [, w]) => a + w, 0); return wm < 0.15 ? 1 : mv.reduce((a, [n, w]) => a + w * gaits[n].d, 0) / wm; };
   const mixP = (A, B, u) => { const fa = flatten(A), fb = flatten(B), out = {}; for (const k of new Set([...Object.keys(fa), ...Object.keys(fb)])) out[k] = (fa[k] ?? fb[k]) * (1 - u) + (fb[k] ?? fa[k]) * u; const P = unflatten(u < 0.5 ? A : B, out); P.root = { ...P.root, x: 0 }; return P; };
   const ease = (u) => u * u * (3 - 2 * u), rate = o.stepRate;
-  let phi = 0, X = 0, fam = 'feet', from = null, fromT = -1e9, wasDown = { L: true, R: true };
-  const feet = { L: null, R: null }, frames = [], ys = [];
+  let phi = o.phi0 ?? 0, X = 0, fam = o.vAt(0) > up ? 'air' : 'feet', from = null, fromT = -1e9, wasDown = { L: true, R: true }; // (setting off already at a run's speed: in the air from the first step)
+  const feet = { L: null, R: null }, gone = { L: false, R: false }, left = { L: null, R: null }, frames = [], ys = [], LEAVE = 0.18, legOf = (Q, s) => Object.fromEntries(['hip', 'knee', 'ankle', 'toe'].map((j) => [`${j}${s}`, { ...Q[`${j}${s}`] }]));
+  let prevP = null;
   const n = Math.round(o.dur * fps);
   for (let i = 0; i <= n; i++) {
     const t = i / fps; let v = o.vAt(t);
     if (i) for (let k = 0; k < sub; k++) { const tt = t - (sub - k - 1) / (fps * sub), vv = o.vAt(tt), dt = 1 / (fps * sub), prev = phi;
       // (the stride turned over at the step rate for the speed, but never longer than the family's longest gait's
       // stride: past it, the steps quicken rather than the legs reaching further than they can)
-      const top = gaits[FAM[fam].filter((q) => gaits[q])[FAM[fam].filter((q) => gaits[q]).length - 1]], sTop = top.pace * top.T;
-      const pr = Math.max(rate(Math.max(vv, 0.3)) / 2, vv / sTop); phi += dt * pr; X += (vv * dt) / M;
-      { const mixNow = weights(fam, vv).filter(([q]) => !gaits[q].pose), wm = mixNow.reduce((a, [, w]) => a + w, 0); if (wm > 0) { const sg = mixNow.reduce((a, [q, w]) => a + w * gaits[q].pace * gaits[q].T, 0) / wm; reach = Math.max(0.35, Math.min(1.3, vv / pr / sg)); } }
+      const pr = rateOf(vv); phi += dt * pr; X += (o.uAt ? o.uAt(tt) : vv / M) * dt; // (o.uAt: the body's own units a second along the ground, when the picture's scale is not the rig's)
+      { const r = reachOf(vv, pr); if (r != null) { reach = r; reachY += (reach - reachY) * Math.min(1, dt / 0.12); } }
       // (a footfall: the right foot at 0, the left at 0.5; the change of family made there)
       const crossed = Math.floor(prev * 2) !== Math.floor(phi * 2);
       if (crossed && ((fam === 'feet' && vv > up) || (fam === 'air' && vv < down))) { from = fam; fam = fam === 'feet' ? 'air' : 'feet'; fromT = tt; } }
+    if (!i) { const r = reachOf(v, rateOf(v)); if (r != null) reach = reachY = r; } // (set off at the stride the starting speed has)
     const mix = weights(fam, v); let P = sample(mix, phi), dm = dutyOf(mix);
     if (t - fromT < fade && from) { const u = ease((t - fromT) / fade), oldMix = weights(from, v); P = mixP(sample(oldMix, phi), P, u); dm = dutyOf(oldMix) * (1 - u) + dm * u; }
     // speeding up the body leans into it, slowing down it sits back (o.lean degrees a m/s² of change, the trunk's
@@ -293,13 +327,23 @@ export function locomotion(gaits, o) {
     // which feet are down at this moment of the stride, at this mix of gaits
     const f = ((phi % 1) + 1) % 1, isDown = { R: f < dm || dm >= 1, L: ((f - 0.5 + 1) % 1) < dm || dm >= 1 };
     for (const s of ['L', 'R']) {
-      if (isDown[s] && !feet[s]) { const pv = pivotOf(body, fk(P, body).joints, s); feet[s] = [pv.at[0] - pv.fromHeel + X, body.F.footR * 0.7, pv.at[2]]; }
-      if (!isDown[s]) feet[s] = null; }
-    for (let pass = 0; pass < 2; pass++) for (const s of ['L', 'R']) if (feet[s]) { P = holdFoot(P, body, s, feet[s], X); if (pass === 0) { const sh = shortOf(P, body, s, feet[s]); if (sh > 1e-4) P.root = { ...P.root, y: P.root.y - sh }; } }
+      // (a foot is put down only once it has come down to the ground: a change of gait that would have it down while it
+      // is still in the air lets it finish its swing first, so it lands rather than being pulled down)
+      if (isDown[s] && !feet[s]) { const J = fk(P, body).joints, pv = pivotOf(body, J, s), low = lowOf(P, body, s, J);
+        if ((low < 0.25 || o.landAll) && !gone[s]) feet[s] = [pv.at[0] - pv.fromHeel + X, body.F.footR * 0.7, pv.at[2]]; }
+      if (!isDown[s]) { if (feet[s]) left[s] = { t, leg: legOf(prevP, s) }; feet[s] = null; gone[s] = false; } }
+    for (let pass = 0; pass < 2; pass++) for (const s of ['L', 'R']) if (feet[s]) { P = holdFoot(P, body, s, feet[s], X); if (fam === 'feet') P = rollUp(P, body, s, feet[s], X); if (pass === 0) { const sh = shortOf(P, body, s, feet[s]); if (sh > 1e-4) P.root = { ...P.root, y: P.root.y - sh }; } }
+    // (a foot left behind, its leg out straight and still short of it, as when the stride slows faster than the feet
+    // can follow: it goes, as a foot pushing off does, rather than the leg locking and the body dragging it)
+    for (const s of ['L', 'R']) if (feet[s]) { const J = fk(P, body).joints; if (P[`knee${s}`].flex < 9 && J[`ankle${s}`][0] < J[`hip${s}`][0] - 1.5 && shortOf(P, body, s, feet[s]) > 0.05) { left[s] = { t, leg: legOf(P, s) }; feet[s] = null; gone[s] = true; } }
+    // (a foot that has just left the ground eased from where its leg was into the swing the gaits give it, over a fifth
+    // of a second: when the gait changes under it, its swing is not where its stance ended)
+    for (const s of ['L', 'R']) if (!feet[s] && left[s] && t - left[s].t < LEAVE) { const u = (t - left[s].t) / LEAVE, w = 1 - u * u * (3 - 2 * u);
+      for (const [j, vals] of Object.entries(left[s].leg)) { const q = { ...P[j] }; for (const [k, v] of Object.entries(vals)) if (typeof q[k] === 'number') q[k] = q[k] * (1 - w) + v * w; P[j] = q; } }
     const held = { L: feet.L, R: feet.R }; P = offGround(P, body, held);
     ys.push(P.root.y); const lag = Math.round(0.035 * fps), j = Math.max(1, ys.length - 1 - lag), vy = (ys[j] - ys[j - 1] ?? 0) * fps * M; P.headSway = Math.max(-0.4, Math.min(0.4, (vy || 0) * 0.28));
     P.world = X; P.downs = { ...(feet.L ? { L: feet.L } : {}), ...(feet.R ? { R: feet.R } : {}) };
-    frames.push({ t, v, P, mix, fam });
+    frames.push({ t, v, P, mix, fam }); prevP = P;
   }
   return frames;
 }
