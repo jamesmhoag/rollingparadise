@@ -883,3 +883,41 @@ The sport rig now draws every player in Globall and Kickball, close up. Kickball
 - The wide match cameras (`fieldcam.js`) still draw the old figure.
 - Gridiron, DribbleHoops and Packing are next, in that order. Each gets the same broadcast review.
 
+## One sport at a time: Kickball (December 2026)
+The owner's direction (7 December 2026): finish one sport fully, learn everything it needs, then take those findings and the process to the next. Kickball goes first; its roll, kick and catching are the critical, nuanced moves. Each step is pushed to main.
+
+### Step 1: closing the gaps from going into the games
+- **The broadcast was drawing the converter, not the rig.** Globall's `actor` always passed its old skeleton to the drawer, and `drawSport` only used a run's own rig pose when no skeleton was given. Every run on the broadcast went through the converter. Now a rig pose always draws as itself.
+- **Blends now happen on the rig.** Going from a run into a move used to swap the run's rig pose for a converted 2D one at the first frame of the blend: a jump of 5–8 px at close-up size, mostly knees and hands. The shared 2D `mix` now keeps both poses and the share whenever either is on the rig (`pose.pair`), and the drawer mixes the bodies joint by joint. A foot the run has down stays on its print, then steps, lifted, into the move's place over the last 40% of the blend.
+- **Manner and eyes on runs.** A player's carriage and reach (VA-3) and their eyes on the ball (VA-6) used to be dropped from rig runs. They now go onto the rig: carriage tips the chest and neck, reach lengthens the arms, the head nods toward the target, and a hand can be put on a point.
+- **Runs keyed by speed** (`gait(v)` keys) now run on the rig's gaits too.
+- **The wide cameras.** Kickball's 3D field camera draws its players, coaches, umpires and the people at the edges on the rig (`stood(…, { rig: true })`). It's opt-in, so Gridiron, DribbleHoops and Beast Racing keep the old figure until their turn. Globall's wide cameras are left for its own pass.
+- **The converter's elbows and knees no longer flip.** As an old arm or leg straightened, the direction to bend the new one became noise. The old bend now leads, with a small natural default (elbows back and down, knees forward) under it.
+
+### Speed: a run cost a second to start
+Measured: the first frame of a run took 1.2–2.6 s to solve (a 4-second run at 120 fps, all at once), and a full Kickball test run took 15–30 minutes against 1 with the old figure. On the live TV that would be a freeze at every cut to a runner. Now:
+- **The gait cycles are baked:** each is laid out once in a table, 120 poses a stride, and read back between them. Before this, every frame re-solved two or three cycles' planted legs.
+- **Runs are solved lazily**, only as far as the moment asked for, carrying on from there.
+- **The roll-up** (a walking heel coming up behind) is found by halving in a tight bracket, and only once a frame.
+- **A planted foot's hold** stops as soon as it is on its print and pitched, to a tolerance tight enough that the motion is unchanged.
+
+| | Before | After |
+| --- | --- | --- |
+| A new run's first frame | 1,200–2,600 ms | 20–30 ms |
+| A run, per TV frame | – | 2–3 ms (a walk 4–8 ms) |
+| Kickball's slowest scene, per frame | – | 18 ms (a 24 fps frame allows 41) |
+| Kickball, Globall and highlights tests | 30+ min | 8.5 min |
+
+Still to do: building and baking the gaits costs about 0.8 s, once per body per session, at the first runner.
+
+### Faults found in the motion on the way
+- **The first step from a stand flickered.** Standing still, the stride clock kept ticking, so one foot lifted and dropped again within 40 ms of setting off. The stride now waits until the body moves.
+- **A foot was put down where it wasn't drawn.** A foot that had just lifted is eased from where its leg was, but a landing was placed from the uneased gait pose, so the print could land 0.8 units from the drawn foot. The ease now comes first.
+- **Hips jumped when a foot left.** Where a straight leg had needed the hips down to reach its print, the drop vanished in one frame when that foot lifted. A drop no longer needed now eases off at 3 units (0.23 m) a second.
+- **The change from walk to jog dropped the hips a unit.** The trailing foot stopped rolling up onto its ball at the change of family. A foot put down walking now keeps rolling up through the change.
+- **The roll-up overshot.** A secant search found a heel rise where the leg reached, but not the least one, so the heel rose 9° too far and the knee bent 34°. It's back to halving, in a close bracket.
+- **A slip in my own code, and the same one in FastCar.** A `//` comment written mid-line silently swallowed the statement after it. The syntax check now also catches an assignment with a call in it after a `;` or `)` inside a comment. It found the same slip in FastCar (`fastcar.js:222`): a car sliding after a wreck never had its lane updated. Fixed; FastCar's tests pass.
+
+### Tools
+- `node tools/beat-review.mjs <sport> <scene/kind> <out.png> [n] [fps] [crop] [zoom] [from,to] [seed] [new|old]`: one beat as broadcast, frame by frame, old against new. `CAMS=1` uses the replays' 3D cameras; `COLS` sets frames per row.
+

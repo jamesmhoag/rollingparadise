@@ -186,5 +186,7 @@ export const place = (pose, x, y, dir = 1, z = 1) => pose.map(([px, py]) => [x +
 // two poses mixed (k 0 … 1), joint by joint
 // (two poses that each put themselves on the ground, pose.free (ui/runcycle.js), make one that does; the feet's pitch is
 // the nearer one's. Mixed with any other pose the mix is stood on the ground as poses are)
-export const mix = (a, b, k) => { const o = a.map((p, i) => [p[0] + (b[i][0] - p[0]) * k, p[1] + (b[i][1] - p[1]) * k]); if (a.free && b.free) { o.free = true; o.pitch = (k < 0.5 ? a : b).pitch; } return o; };
+// (and where either is the sport rig's own pose (pose.rig, or a mix that holds one: pose.pair), the mix keeps the two and
+// its share, so the rig mixes the bodies themselves rather than these points: sportbody.js drawSport)
+export const mix = (a, b, k) => { const o = a.map((p, i) => [p[0] + (b[i][0] - p[0]) * k, p[1] + (b[i][1] - p[1]) * k]); if (a.free && b.free) { o.free = true; o.pitch = (k < 0.5 ? a : b).pitch; } if (a.rig || b.rig || a.pair || b.pair) o.pair = [a, b, k]; return o; };
 export const snap = (j) => j.map(([x, y]) => [Math.round(x), Math.round(y)]);

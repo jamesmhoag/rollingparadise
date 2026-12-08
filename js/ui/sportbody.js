@@ -12,9 +12,9 @@
 // drawSport() is athlete()'s stand-in: the same options (x, y, z, dir, plane, yaw, pitch, build, pat, accent, near,
 // dry, head3), the same eleven points back.
 import { rig as oldRig, BUILDS } from './athlete.js';
-import { pose as rigPose, fk, legTo, armTo, draw as drawBody, bodyOf, LIMITS } from './body.js';
+import { pose as rigPose, fk, legTo, armTo, draw as drawBody, bodyOf, LIMITS, mixPose } from './body.js';
 import { HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF } from './pix.js';
-import { vsub, vdot, vcross, vlen, vnorm } from '../util.js';
+import { vsub, vdot, vcross, vlen, vnorm, clamp } from '../util.js';
 
 // whether the sports draw with the sport rig (the lab can turn it off to compare)
 export const RIG = { on: !(typeof process !== 'undefined' && process.env && process.env.RP_OLDRIG) }; // (RP_OLDRIG=1: the old figure, to compare)
@@ -49,26 +49,71 @@ export function fromOld(sk, body, o = {}) {
   // legs are longer than the old figure's, by up to an eighth: pinned to the old ankles they would crouch); the knee the
   // old knee's way; the foot pitched as the old foot was
   const B = sk.B, oldLeg = B.thigh + B.shin, newLeg = body.L.thigh + body.L.shin;
-  for (const g of sk.legs) { const s = g.s < 0 ? 'L' : 'R', pole = norm(sub(g.knee, mul(add(g.root, g.ankle), 0.5))), hip = fk(P, body).joints[`hip${s}`];
-    P = legTo(P, body, s, add(hip, mul(sub(g.ankle, g.root), newLeg / oldLeg)), len(pole) > 0.1 ? pole : fwd);
+  for (const g of sk.legs) { const s = g.s < 0 ? 'L' : 'R', pole = add(sub(g.knee, mul(add(g.root, g.ankle), 0.5)), mul(fwd, 0.35)), hip = fk(P, body).joints[`hip${s}`]; // (the old knee's way; a straight leg's, forward: no flip as it straightens)
+    P = legTo(P, body, s, add(hip, mul(sub(g.ankle, g.root), newLeg / oldLeg)), pole);
     const want = Math.atan2(g.toe[1], Math.hypot(g.toe[0], g.toe[2]));
     for (let it = 0; it < 3; it++) pitchTo(P, body, s, want, pitchOf);
     if (want < -0.2 && !g.air) P[`toe${s}`] = { up: Math.min(55, -want * D * 0.9) }; } // (up on the toes, the toes flat on the grass)
   // the arms: each hand along the same line from its shoulder as the old, as far along it as the old arm's share of
   // its reach; the elbow the old elbow's way
   const oldArm = B.upper + B.fore, newArm = body.L.upper + body.L.fore;
-  for (const g of sk.arms) { const s = g.s < 0 ? 'L' : 'R', J = fk(P, body).joints, sh = J[`shoulder${s}`], want = add(sh, mul(sub(g.wrist, g.root), newArm / oldArm)), pole = norm(sub(g.elbow, mul(add(g.root, g.wrist), 0.5)));
-    P = armTo(P, body, s, want, len(pole) > 0.1 ? pole : mul(fwd, -1)); }
+  for (const g of sk.arms) { const s = g.s < 0 ? 'L' : 'R', J = fk(P, body).joints, sh = J[`shoulder${s}`], want = add(sh, mul(sub(g.wrist, g.root), newArm / oldArm)), pole = add(sub(g.elbow, mul(add(g.root, g.wrist), 0.5)), mul(add(mul(fwd, -1), [0, -0.5, 0]), 0.3)); // (the old elbow's way; a straight arm's, back and down)
+    P = armTo(P, body, s, want, pole); }
   // on the ground as the old one was, or held where it was in the air
   if (o.grounded) P.root = { ...P.root, y: undefined };
   return P;
 }
 
+// the eleven points on the rig (fromOld), stood on the ground or held where it is in the air, its hips' height given
+function convert(pose, body, B, plane, hand, sk = null) {
+  const grounded = B.snap !== false && pose && !pose.free && Math.min(...pose.map((q) => -q[1])) < 1.2;
+  return fromOld(sk || oldRig(pose, plane, B), body, { grounded, hand });
+}
+const sited = (P, body) => (P.root.y == null ? { ...P, root: { ...P.root, y: fk(P, body).ground } } : P); // (a pose stood on the ground: its hips' height, so it can be mixed)
+// a pose as the rig has it: its own (a run's), or a mix of two (pose.pair: [a, b, share], from pix.js mix), each in turn
+// its own, a mix, or converted. In a mix out of a run, a foot the run has down stays where the run has it, and once
+// the move is most of the way in, steps (lifted) to where the move puts it: no slide into a pose
+function rigOf(pose, body, B, plane, hand) {
+  if (pose.rig) return pose.rig;
+  if (!pose.pair) return sited(convert(pose, body, B, plane, hand), body);
+  const [a, b, w] = pose.pair, A = sited(rigOf(a, body, B, plane, hand), body), Bp = sited(rigOf(b, body, B, plane, hand), body);
+  const bare = (Q) => { const { downs, world, headSway, ...rest } = Q; return rest; }; // (a run's own marks, not joints)
+  let P = mixPose(bare(A), bare(Bp), w); P.downs = w < 0.5 ? A.downs : Bp.downs; P.world = w < 0.5 ? A.world : Bp.world; P.headSway = A.headSway;
+  for (const s of ['L', 'R']) {
+    const down = (Q) => Q.downs ? !!Q.downs[s] : lowOf(Q, body, s) < 0.3, inA = down(A), inB = down(Bp); if (!inA || !inB) continue;
+    const JA = fk(A, body).joints, JB = fk(Bp, body).joints, a0 = JA[`ankle${s}`], b0 = JB[`ankle${s}`], r = clamp((w - 0.6) / 0.4, 0, 1), e = r * r * (3 - 2 * r), d = vlen(sub(b0, a0));
+    const lift = d > 0.4 ? Math.min(1.5, 0.4 + d * 0.4) * Math.sqrt(Math.sin(Math.PI * e)) : 0;
+    P = legTo(P, body, s, [a0[0] + (b0[0] - a0[0]) * e, a0[1] + (b0[1] - a0[1]) * e + lift, a0[2] + (b0[2] - a0[2]) * e]);
+    const want = footPitch(JA, s) + (footPitch(JB, s) - footPitch(JA, s)) * e; for (let it = 0; it < 2; it++) pitchTo(P, body, s, want);
+  }
+  return P;
+}
+// the small things a scene does to a pose (drawAt): carried more upright or hunched (carriage, VA-3), the arms longer or
+// shorter (size), the head nodded toward what they watch (nod, radians, VA-6), a hand put on a point (hand: { side
+// 'B' | 'F' | 'both', at: [x, y] in the eleven points' units, facing forward })
+export function touched(P, t, body, B) {
+  const Q = { ...P }, add = (j, k, v) => { Q[j] = { ...(Q[j] || {}), [k]: (Q[j]?.[k] ?? 0) + v }; };
+  if (t.carriage) { add('chest', 'flex', -t.carriage * 5.4); add('neck', 'flex', -t.carriage * 2.5); }
+  if (t.size && t.size !== 1) { Q.stretch = { ...(Q.stretch || {}) }; for (const k of ['upperL', 'upperR', 'foreL', 'foreR']) Q.stretch[k] = (Q.stretch[k] ?? 1) * t.size; }
+  if (t.nod) { add('neck', 'flex', t.nod * D * 0.5); add('head', 'flex', t.nod * D * 0.5); }
+  if (t.hand) {
+    const J = fk(Q, body).joints, legS = B.legS ?? (B.thigh + B.shin + B.ankle) / 9.2, armS = B.armS ?? (B.upper + B.fore + B.hand * 0.5) / 7, n2 = [J.notch[0] / legS, -J.notch[1] / legS];
+    for (const s of t.hand.side === 'both' ? ['L', 'R'] : [t.hand.side === 'B' ? 'L' : 'R']) {
+      const w = J[`wrist${s}`], at = [J.notch[0] + (t.hand.at[0] - n2[0]) * armS, J.notch[1] - (t.hand.at[1] - n2[1]) * armS, w[2]];
+      const sh = J[`shoulder${s}`], pole = norm(sub(J[`elbow${s}`], mul(add2(sh, w), 0.5))); Object.assign(Q, armTo(Q, body, s, at, len(pole) > 0.1 ? pole : [0, -1, 0]));
+    }
+  }
+  return Q;
+}
+const add2 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
 // athlete()'s stand-in: pose (the eleven points) or o.sk (the old skeleton), look, o → the eleven points on the picture
 export function drawSport(scr, pose, look, o = {}) {
-  const B = o.build || BUILDS.globall, plane = o.plane || 'side', sk = o.sk || oldRig(pose, plane, B), body = bodyFor(B);
-  const grounded = B.snap !== false && pose && !pose.free && Math.min(...pose.map((q) => -q[1])) < 1.2;
-  const P = pose && pose.rig && !o.sk ? pose.rig : fromOld(sk, body, { grounded, hand: o.hand }); // (a run's own pose, drawn as it is)
+  const B = o.build || BUILDS.globall, plane = o.plane || 'side', body = bodyFor(B);
+  // (the pose on the rig: a run's own, drawn as it is; a mix with one in it, mixed on the rig; else the eleven points
+  // converted, through the old skeleton the caller made of them if it did)
+  let P = pose && (pose.rig || pose.pair) ? rigOf(pose, body, B, plane, o.hand) : convert(pose, body, B, plane, o.hand, o.sk);
+  if (pose && pose.touch) P = touched(P, pose.touch, body, B);
   const yaw = o.yaw ?? (plane === 'front' ? Math.PI / 2 : plane === 'back' ? -Math.PI / 2 : 0);
   const at = { x: o.x, y: o.y, z: o.z, dir: o.dir, yaw, pitch: o.pitch, body, join: o.join, pat: o.pat, accent: o.accent, head3: o.head3, head3size: o.head3size };
   // (the sport's cut of kit, which the old figure took from its build: long shorts to the knee, socks from just under it)
@@ -88,19 +133,19 @@ export function drawSport(scr, pose, look, o = {}) {
 // The pose is the eleven points (for everything that mixes poses, follows a hand or checks a foot) with the sport
 // rig's own pose on it (pose.rig), which drawSport draws as it is. The run is worked out from the start once (a
 // foot's spot depends on every step before it) and kept, a 120th of a second at a time.
-import { locomotion, pitchOf as footPitch, pivotOf, pitchTo, flatten, unflatten } from './bodyanim.js';
+import { locomotion, pitchOf as footPitch, pivotOf, pitchTo, lowOf, flatten, unflatten } from './bodyanim.js';
 import { gaitSet, M_UNIT } from './gaits.js';
 import { stepRate, FOOT } from './runcycle.js';
-const RUNS = new Map();
+const RUNS = new Map(), RUN_FPS = 120; // (a run worked out 60 times a second, and mixed between: the TV shows 24)
 export function gaitRun(vAt, o = {}) {
-  const B = o.build || BUILDS.globall, body = bodyFor(B), gs = gaitSet(body), fps = 120;
+  const B = o.build || BUILDS.globall, body = bodyFor(B), gs = gaitSet(body), fps = RUN_FPS;
   // (the scenes make their runs afresh each frame, so a run is known by what it does: its speeds through its first
   // seconds, its scale and where it starts in the stride; worked out once and kept for every frame after)
   const sig = [o.pxm, o.pxu, o.phi0 ?? 0, kindOf(B), ...Array.from({ length: 33 }, (_, i) => Math.round(vAt(i * 0.125) * 10))].join(',');
-  let run = RUNS.get(sig); if (!run) { run = { frames: [] }; RUNS.set(sig, run); if (RUNS.size > 400) RUNS.delete(RUNS.keys().next().value); }
-  const make = (dur) => { run.frames = locomotion(gs, { body, fps, dur, vAt: (t) => Math.max(0, vAt(t)) / o.pxm, uAt: (t) => Math.max(0, vAt(t)) / o.pxu, stepRate, phi0: o.phi0 ?? 0 }); };
+  // (worked out lazily: only as far as the moment asked for, carrying on from there as the scene goes on)
+  let run = RUNS.get(sig); if (!run) { run = locomotion(gs, { body, fps, lazy: true, vAt: (t) => Math.max(0, vAt(t)) / o.pxm, uAt: (t) => Math.max(0, vAt(t)) / o.pxu, stepRate, phi0: o.phi0 ?? 0 }); RUNS.set(sig, run); if (RUNS.size > 400) RUNS.delete(RUNS.keys().next().value); }
   return Object.assign((s) => {
-    if (!run.frames.length || s > run.frames[run.frames.length - 1].t) make(Math.max(4, s * 1.5 + 0.5));
+    run.upTo(Math.max(0, s));
     // (between two of the kept moments, the two mixed: a foot held on its spot stays on it between them too)
     const frames = run.frames, q = Math.max(0, s) * fps, i0 = Math.max(0, Math.min(frames.length - 2, Math.floor(q))), u = Math.max(0, Math.min(1, q - i0)), A = frames[i0].P, Bp = frames[i0 + 1].P;
     const fa = flatten(A), fb = flatten(Bp), m = {}; for (const k of Object.keys(fa)) m[k] = fb[k] == null ? fa[k] : fa[k] + (fb[k] - fa[k]) * u;
