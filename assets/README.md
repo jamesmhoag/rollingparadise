@@ -39,3 +39,13 @@ At a table the band plays the floor's own loop instead, and the High Roller (and
 
 Every tune and every loop layer also comes as a chiptune version in `assets/music/chip/`: the same notes, swing, ritards and bends, played by `tools/jazz/chip.py` on 8-bit voices the way an old console's sound chip would. The tune is a pulse wave with a soft echo, its answer a thinner pulse, chords fast arpeggios, the bass a stepped triangle and the drums shaped noise; envelopes move in 60 Hz frames and 16 volume steps. The room, the breathing and the Leslie don't carry over. `tools/jazz/chiptune.py` renders them all. The ♪ button cycles the band, the chiptune band and off, and keeps your place in the tune when you switch.
 
+
+## The teams' marks
+
+The Grid Iron marks are vector art (`js/content/gridlogos.js`), drawn at whatever size the picture wants them. Their mascots are side-on silhouettes in `js/content/logoart.js`:
+
+- bear, elk, vulture, elephant, scorpion, heron, raven and camel from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/);
+- hippo and otter from [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+- wolf and crocodile drawn for this game.
+
+Their lettering is the outlines of the display faces in `assets/fonts/` (SIL OFL), cut into `js/content/logofonts.js` by `tools/logo-fonts.py`.

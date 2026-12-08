@@ -12,7 +12,7 @@ import { W, E, S, K, H, M, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_
 import { frame } from '../../sport/packing.js';
 import * as GI from '../../sport/gridiron.js';
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
-import { logoAt, logoAtBare, logoSpec, lightOf, partColour } from '../../content/gridlogos.js';
+import { logoAt, logoMask, logoSpec, lightOf, partColour } from '../../content/gridlogos.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen, seen as noteSeen } from '../intents.js';
@@ -877,9 +877,9 @@ function flagThing(scr, list, c, F, u, sec) {
 // GT-6 a team's mark at half size (six pixels square), for the bug: every other pixel of it
 // (a mark's part in the TV's greens, by how light its colour is)
 const toneOfPart = (team, g) => { const l = lightOf(partColour(logoSpec(team), g)); return l > 0.78 ? W : l > 0.55 ? H : l > 0.35 ? E : M; };
-function drawLogoSmall(scr, team, x, y) { for (let v = 0; v < 6; v++) for (let u = 0; u < 6; u++) { const g = logoAtBare(team, (u + 0.5) * 11 / 6, (v + 0.5) * 11 / 6); if (g) scr.rect(x + u, y + v - 1, 1, 1, toneOfPart(team, g)); } }
+function drawLogoSmall(scr, team, x, y) { const m = logoMask(logoSpec(team), 6, { bare: true }); for (let v = 0; v < 6; v++) for (let u = 0; u < 6; u++) { const g = m[v * 6 + u]; if (g) scr.rect(x + u, y + v - 1, 1, 1, toneOfPart(team, g)); } }
 // GT-6 a team's mark drawn on the picture at (x, y), px a pixel's size: the letter in white, the mascot's part in the hint
-function drawLogo(scr, team, x, y, px = 1) { for (let v = 0; v < 11; v++) for (let u = 0; u < 11; u++) { const g = logoAt(team, u, v); if (g) scr.rect(x + u * px, y + v * px, px, px, toneOfPart(team, g)); } }
+function drawLogo(scr, team, x, y, px = 1) { const n = 11 * px, m = logoMask(logoSpec(team), n); for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) { const g = m[v * n + u]; if (g) scr.set(x + u, y + v, toneOfPart(team, g)); } } // (GT-6b drawn at its size: the picture's pixels, not the mark's)
 // ---------- the bar (GB-7, GB-8) ----------
 const clockText = (secs) => { const s = Math.max(0, Math.ceil(secs)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const QN = ['1ST', '2ND', '3RD', '4TH'], DN = ['1ST', '2ND', '3RD', '4TH'];
@@ -915,7 +915,7 @@ function bug(scr, f, sd, sec) {
   // the play clock in its own box beside it whenever it is running; a flag takes the play clock's place (that time is
   // not being used: both clocks stop while it is sorted out, GR-10b)
   if (!fin) {
-    const e = b.e, tryOn = e?.try || (e?.act === 'fg' && e.kind === 'pat') || (e?.td && b.kind !== 'snap') || b.kind === 'celebrate', kick = e?.act === 'kick' || b.kind === 'kick';
+    const e = b.e, tryOn = e?.try || (e?.act === 'fg' && e.kind === 'pat') || b.kind === 'celebrate' || (e?.td && !b.earlier && (b.settle || b.rp || b.kind === 'after' || b.kind === 'replay')) /* (after the score, before the try: never ahead of the play that scores) */, kick = e?.act === 'kick' || b.kind === 'kick';
     const dd = (tryOn ? t(e?.try ? 'tv.gi.bug.two' : 'tv.gi.bug.try') : kick ? t('tv.gi.bug.kickoff') : b.off >= 0 && b.down ? (b.yl + b.togo >= 100 ? t('tv.gi.goal', { d: DN[b.down - 1] }) : t('tv.gi.and', { d: DN[b.down - 1], n: b.togo })) : '').toUpperCase();
     if (dd) scr.text(dd, x0 + 2, y3, W);
     const px = Math.max(x0 + 4 + textWidth(dd), rx - 10 - textWidth('FLAG') - 4);

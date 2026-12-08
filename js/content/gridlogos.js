@@ -1,102 +1,145 @@
-// GT-6 the teams' marks, each built from its settings (Build → Logo maker, the LOGOS table): a letter (the first of the
-// city, by default) in one of the fonts, a graphic worked into it (the mascot's part by default: the bear's ears, the
-// elk's antlers, the crocodile's teeth …, or a star, a bolt, a stripe), where each sits, a frame round it, and their
-// colours. Eleven pixels square. The colours are the team's own; the TV turns them into its six greens by how light
-// each is. The same marks can go on jackets and wallets (Gear maker: a mark and its colour).
-import { glyphOf } from '../ui/pix.js';
+// GT-6 the teams' marks (Build → Logo maker, the LOGOS table). A mark is vector art, as a club's crest is drawn: layers
+// one over another, each a shape (a roundel, a shield, a diamond, a banner …), a mascot (the animal side on, whole) or
+// words (in one of the display faces), each placed, sized and turned, filled in one of the mark's three colours (or
+// white or black), with an outline round it if wanted. Nothing in it is pixels: the picture that shows it (the TV at
+// six pixels in the bug or twenty-four on a card, the wall, a jacket) draws it at its own size, and the coarsening is
+// that picture's. The TV turns its colours into its greens by how light each is.
 import { GRID } from './gridteams.js';
+import { MASCOT_ART } from './logoart.js';
+import { LOGO_FACES } from './logofonts.js';
+import { parsePath, bounds, apply, mul, move, scale, turn, fill as fillMask, grow, ngon, star, reversed, pathOf } from './vector.js';
 
-export const LOGO_FONTS = ['block', 'thin', 'outline', 'slant', 'small'];
-export const LOGO_FRAMES = ['none', 'ring', 'box', 'bar', 'shield'];
-export const MOTIFS = {
-  none: [],
-  bear: [[1, 0], [2, 0], [1, 1], [8, 0], [9, 0], [9, 1]],
-  elk: [[0, 0], [1, 1], [2, 0], [1, 2], [10, 0], [9, 1], [8, 0], [9, 2]],
-  wolf: [[1, 0], [1, 1], [2, 1], [9, 0], [9, 1], [8, 1]],
-  crocodile: [[0, 10], [2, 10], [4, 10], [6, 10], [8, 10], [10, 10], [1, 9], [3, 9], [5, 9], [7, 9], [9, 9]],
-  vulture: [[0, 3], [0, 4], [1, 4], [1, 5], [10, 3], [10, 4], [9, 4], [9, 5], [9, 0], [10, 1]],
-  elephant: [[9, 3], [9, 4], [9, 5], [9, 6], [9, 7], [10, 8], [10, 9], [9, 10]],
-  scorpion: [[8, 10], [9, 9], [10, 8], [10, 7], [10, 6], [10, 5], [9, 4], [8, 4], [8, 5]],
-  heron: [[8, 2], [9, 2], [10, 2], [0, 0], [1, 0], [0, 1]],
-  hippo: [[2, 0], [8, 0], [0, 10], [1, 10], [9, 10], [10, 10]],
-  otter: [[0, 6], [0, 7], [0, 8], [1, 9], [2, 10], [3, 10]],
-  raven: [[9, 3], [10, 3], [10, 4], [0, 5], [0, 6], [0, 7], [1, 7]],
-  camel: [[2, 1], [3, 0], [4, 1], [6, 1], [7, 0], [8, 1]],
-  star: [[9, 0], [8, 1], [9, 1], [10, 1], [9, 2]],
-  bolt: [[10, 0], [9, 1], [10, 2], [9, 3], [8, 4]],
-  stripe: [[0, 5], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [6, 5], [7, 5], [8, 5], [9, 5], [10, 5]],
-  crown: [[1, 0], [3, 0], [5, 0], [7, 0], [9, 0], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [9, 1]],
+// ---- the pieces ----
+// GT-6d the shapes, in a unit box (centre 0.5, 0.5), as outlines
+const P = (d) => parsePath(d, 12);
+export const SHAPES = {
+  circle: [ngon(96)],
+  ring: [ngon(96), reversed(ngon(96, 0.38))],
+  square: P('M0 0H1V1H0Z'),
+  rounded: P('M.18 0H.82A.18 .18 0 0 1 1 .18V.82A.18 .18 0 0 1 .82 1H.18A.18 .18 0 0 1 0 .82V.18A.18 .18 0 0 1 .18 0Z'),
+  pill: P('M.3 .2H.7A.3 .3 0 0 1 .7 .8H.3A.3 .3 0 0 1 .3 .2Z'),
+  diamond: [ngon(4)],
+  hexagon: [ngon(6, 0.5, 0.5, 0.5, 0)],
+  octagon: [ngon(8, 0.5, 0.5, 0.5, -Math.PI / 8)],
+  triangle: [ngon(3, 0.55, 0.5, 0.6)],
+  star: [star(5, 0.5, 0.2, 0.5, 0.54)],
+  burst: [star(16, 0.5, 0.41)],
+  shield: P('M0 0H1V.55C1 .8 .75 .92 .5 1C.25 .92 0 .8 0 .55Z'),
+  crest: P('M0 .1L.5 0L1 .1V.5C1 .78 .78 .92 .5 1C.22 .92 0 .78 0 .5Z'),
+  banner: P('M0 .3H1L.9 .5L1 .7H0L.1 .5Z'),
+  chevron: P('M0 .15L.5 .55L1 .15V.45L.5 .85L0 .45Z'),
+  bolt: P('M.62 0L.2 .58H.46L.36 1L.82 .38H.55Z'),
+  pennant: P('M0 .1L1 .5L0 .9Z'),
+  stripe: P('M0 .4H1V.6H0Z'),
+  swoosh: P('M0 .7C.3 .9 .75 .8 1 .35C.8 .62 .45 .74 0 .7Z'),
 };
-// GT-6a the marks are the animals: each mascot a clean silhouette (as a club's crest is: one shape that reads in the
-// middle of the field and still reads at six pixels in the bug), drawn from a few shapes in a unit square (e: an
-// ellipse [cx, cy, rx, ry], p: a polygon [[x, y] …]), each in a part: 2 the animal, 1 its light detail (a tusk, the
-// teeth, the snout, a bill), 0 cut out of it (an eye, a mouth, the gap between legs). Letters are for marks that are not
-// an animal (or a team's choice in the Logo maker).
-export const LOGO_N = 32;
-const E2 = (cx, cy, rx, ry, part = 2) => ['e', cx, cy, rx, ry, part], P2 = (pts, part = 2) => ['p', pts, part];
-export const ART = {
-  none: [],
-  bear: [E2(0.5, 0.56, 0.34, 0.31), E2(0.24, 0.24, 0.11, 0.11), E2(0.76, 0.24, 0.11, 0.11), E2(0.24, 0.24, 0.05, 0.05, 1), E2(0.76, 0.24, 0.05, 0.05, 1), E2(0.5, 0.7, 0.17, 0.13, 1), E2(0.5, 0.64, 0.07, 0.045, 0), E2(0.37, 0.5, 0.035, 0.04, 0), E2(0.63, 0.5, 0.035, 0.04, 0)],
-  elk: [P2([[0.38, 0.42], [0.62, 0.42], [0.6, 0.78], [0.5, 0.95], [0.4, 0.78]]), P2([[0.4, 0.44], [0.16, 0.08], [0.22, 0.06], [0.3, 0.22], [0.3, 0.06], [0.36, 0.06], [0.37, 0.28], [0.46, 0.42]]), P2([[0.6, 0.44], [0.84, 0.08], [0.78, 0.06], [0.7, 0.22], [0.7, 0.06], [0.64, 0.06], [0.63, 0.28], [0.54, 0.42]]), E2(0.3, 0.5, 0.1, 0.05), E2(0.7, 0.5, 0.1, 0.05), E2(0.44, 0.56, 0.03, 0.035, 0), E2(0.56, 0.56, 0.03, 0.035, 0), E2(0.5, 0.86, 0.06, 0.05, 1)],
-  wolf: [P2([[0.2, 0.08], [0.38, 0.32], [0.62, 0.32], [0.8, 0.08], [0.84, 0.5], [0.68, 0.8], [0.5, 0.96], [0.32, 0.8], [0.16, 0.5]]), P2([[0.26, 0.2], [0.34, 0.34], [0.26, 0.4]], 1), P2([[0.74, 0.2], [0.66, 0.34], [0.74, 0.4]], 1), P2([[0.3, 0.5], [0.44, 0.46], [0.42, 0.54]], 0), P2([[0.7, 0.5], [0.56, 0.46], [0.58, 0.54]], 0), E2(0.5, 0.86, 0.06, 0.04, 0), P2([[0.42, 0.62], [0.5, 0.92], [0.58, 0.62]], 1)],
-  crocodile: [E2(0.3, 0.36, 0.12, 0.1), P2([[0.04, 0.42], [0.62, 0.36], [0.86, 0.34], [0.96, 0.4], [0.92, 0.5], [0.62, 0.52], [0.04, 0.54]]), E2(0.92, 0.36, 0.04, 0.04), E2(0.3, 0.32, 0.035, 0.035, 0), P2([[0.04, 0.58], [0.6, 0.58], [0.86, 0.6], [0.86, 0.72], [0.56, 0.76], [0.04, 0.68]]), ...[0.1, 0.22, 0.34, 0.46].map((x) => P2([[x, 0.53], [x + 0.05, 0.6], [x + 0.1, 0.53]], 1)), ...[0.16, 0.28, 0.4, 0.52].map((x) => P2([[x, 0.59], [x + 0.05, 0.52], [x + 0.1, 0.59]], 1)), E2(0.78, 0.3, 0.05, 0.04, 0)],
-  vulture: [E2(0.6, 0.28, 0.14, 0.14), P2([[0.72, 0.24], [0.94, 0.3], [0.96, 0.44], [0.86, 0.4], [0.74, 0.36]], 1), E2(0.6, 0.25, 0.03, 0.03, 0), P2([[0.48, 0.38], [0.72, 0.4], [0.78, 0.62], [0.6, 0.96], [0.26, 0.96], [0.08, 0.62], [0.18, 0.46]]), P2([[0.34, 0.46], [0.66, 0.44], [0.6, 0.54], [0.4, 0.56]], 1)],
-  elephant: [E2(0.42, 0.42, 0.28, 0.27), E2(0.22, 0.48, 0.2, 0.3), P2([[0.56, 0.5], [0.72, 0.56], [0.74, 0.8], [0.84, 0.94], [0.7, 0.96], [0.6, 0.8], [0.54, 0.62]]), P2([[0.6, 0.6], [0.86, 0.66], [0.84, 0.72], [0.6, 0.68]], 1), E2(0.52, 0.36, 0.04, 0.04, 0), E2(0.22, 0.48, 0.11, 0.18, 1)],
-  scorpion: [E2(0.5, 0.56, 0.12, 0.17), E2(0.5, 0.36, 0.1, 0.07), P2([[0.43, 0.33], [0.26, 0.26], [0.22, 0.14], [0.28, 0.16], [0.3, 0.24], [0.45, 0.3]]), E2(0.22, 0.12, 0.07, 0.05), E2(0.78, 0.12, 0.07, 0.05), P2([[0.57, 0.33], [0.74, 0.26], [0.78, 0.14], [0.72, 0.16], [0.7, 0.24], [0.55, 0.3]]), E2(0.22, 0.09, 0.03, 0.03, 0), E2(0.78, 0.09, 0.03, 0.03, 0), ...[0.46, 0.54, 0.62].map((y) => P2([[0.4, y], [0.2, y + 0.08], [0.22, y + 0.11], [0.41, y + 0.04]])), ...[0.46, 0.54, 0.62].map((y) => P2([[0.6, y], [0.8, y + 0.08], [0.78, y + 0.11], [0.59, y + 0.04]])), E2(0.5, 0.76, 0.06, 0.05), E2(0.56, 0.84, 0.055, 0.045), E2(0.65, 0.88, 0.05, 0.04), E2(0.74, 0.84, 0.045, 0.045), E2(0.78, 0.75, 0.04, 0.045), P2([[0.76, 0.7], [0.84, 0.62], [0.8, 0.72]], 1)],
-  heron: [E2(0.42, 0.2, 0.1, 0.08), P2([[0.5, 0.18], [0.96, 0.24], [0.5, 0.25]], 1), P2([[0.36, 0.14], [0.14, 0.1], [0.34, 0.2]]), P2([[0.38, 0.24], [0.48, 0.26], [0.36, 0.52], [0.46, 0.66], [0.34, 0.66], [0.26, 0.5]]), E2(0.4, 0.74, 0.2, 0.14), P2([[0.36, 0.86], [0.38, 0.98], [0.42, 0.86]]), E2(0.45, 0.19, 0.025, 0.025, 0)],
-  hippo: [P2([[0.16, 0.3], [0.84, 0.3], [0.9, 0.56], [0.86, 0.84], [0.14, 0.84], [0.1, 0.56]]), E2(0.24, 0.24, 0.07, 0.07), E2(0.76, 0.24, 0.07, 0.07), E2(0.34, 0.42, 0.04, 0.04, 0), E2(0.66, 0.42, 0.04, 0.04, 0), E2(0.36, 0.62, 0.06, 0.05, 0), E2(0.64, 0.62, 0.06, 0.05, 0), P2([[0.3, 0.84], [0.34, 0.96], [0.38, 0.84]], 1), P2([[0.62, 0.84], [0.66, 0.96], [0.7, 0.84]], 1)],
-  otter: [E2(0.5, 0.42, 0.26, 0.24), E2(0.28, 0.22, 0.06, 0.06), E2(0.72, 0.22, 0.06, 0.06), E2(0.5, 0.54, 0.14, 0.1, 1), E2(0.5, 0.5, 0.05, 0.035, 0), E2(0.4, 0.38, 0.03, 0.035, 0), E2(0.6, 0.38, 0.03, 0.035, 0), P2([[0.3, 0.6], [0.7, 0.6], [0.64, 0.96], [0.36, 0.96]]), P2([[0.14, 0.54], [0.36, 0.56], [0.14, 0.58]], 1), P2([[0.86, 0.54], [0.64, 0.56], [0.86, 0.58]], 1)],
-  raven: [E2(0.62, 0.26, 0.13, 0.12), P2([[0.72, 0.22], [0.96, 0.3], [0.72, 0.34]], 1), E2(0.64, 0.24, 0.025, 0.025, 0), P2([[0.5, 0.32], [0.74, 0.38], [0.66, 0.66], [0.3, 0.86], [0.04, 0.96], [0.18, 0.7]]), P2([[0.52, 0.42], [0.2, 0.44], [0.06, 0.6], [0.36, 0.58]], 1)],
-  camel: [E2(0.4, 0.5, 0.24, 0.13), E2(0.32, 0.36, 0.1, 0.1), E2(0.5, 0.36, 0.09, 0.09), P2([[0.6, 0.48], [0.74, 0.22], [0.8, 0.2], [0.76, 0.32], [0.66, 0.54]]), E2(0.82, 0.2, 0.08, 0.05), P2([[0.84, 0.24], [0.94, 0.26], [0.86, 0.28]], 1), ...[0.2, 0.3, 0.48, 0.58].map((x) => P2([[x, 0.58], [x + 0.06, 0.58], [x + 0.05, 0.96], [x + 0.01, 0.96]]))],
-};
-// each team's mark, by its code: by default its mascot's silhouette (in its colour), no letter, a ring round it in the
-// side's second colour; the Logo maker can put the city's letter back, move it, change the shapes' colours
-const MASCOT_COLOUR = { bear: '#d4a72c', elk: '#c8b28a', wolf: '#b8c4d0', crocodile: '#7fae5a', vulture: '#a8806a', elephant: '#b0b6c0', scorpion: '#d48a2c', heron: '#e6e2d4', hippo: '#9a8cb0', otter: '#9a6a4a', raven: '#3a3f4a', camel: '#d6b27a' };
-export const LOGOS = Object.fromEntries(GRID.map((tm) => [tm.code, { art: ART[tm.mascot] ? tm.mascot : 'none', letter: ART[tm.mascot] ? '' : tm.name[0], font: 'block', motif: 'none', lx: 0, ly: 0, mx: 0, my: 0, frame: 'ring', letterColour: '#f2ecd8', motifColour: MASCOT_COLOUR[tm.mascot] ?? '#d4a72c', frameColour: '#8fa8c8' }]));
-export const defaultLogo = (code) => { const tm = GRID.find((x) => x.code === code); return tm ? { art: ART[tm.mascot] ? tm.mascot : 'none', letter: ART[tm.mascot] ? '' : tm.name[0], font: 'block', motif: 'none', lx: 0, ly: 0, mx: 0, my: 0, frame: 'ring', letterColour: '#f2ecd8', motifColour: MASCOT_COLOUR[tm.mascot] ?? '#d4a72c', frameColour: '#8fa8c8' } : null; };
-
-const CACHE = new Map();
-const glyph = (ch) => { const rows = glyphOf(ch); return (u, v) => u >= 0 && u < 3 && v >= 0 && v < 5 && ((+rows[v] >> (2 - u)) & 1); };
-const inPoly = (x, y, pts) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
-// → LOGO_N rows of LOGO_N: 0 nothing, 1 the letter (or the animal's light detail), 2 the graphic (the animal), 3 the frame
-export function logoGrid(spec) {
-  const key = JSON.stringify(spec); if (CACHE.has(key)) return CACHE.get(key);
-  const N = LOGO_N, g = Array.from({ length: N }, () => Array(N).fill(0)), set = (x, y, v) => { if (x >= 0 && y >= 0 && x < N && y < N) g[y][x] = v; };
-  // the animal (inside the frame's ring: a margin of an eighth)
-  const art = ART[spec.art] || [], m = spec.frame && spec.frame !== 'none' ? 0.14 : 0.04, sc = 1 - 2 * m, ox = (spec.mx || 0) / 11, oy = (spec.my || 0) / 11;
-  if (art.length) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const u = ((x + 0.5) / N - m - ox) / sc, v = ((y + 0.5) / N - m - oy) / sc; let part = 0, hit = false;
-    for (const sh of art) { const inside = sh[0] === 'e' ? ((u - sh[1]) / sh[3]) ** 2 + ((v - sh[2]) / sh[4]) ** 2 <= 1 : inPoly(u, v, sh[1]); if (inside) { hit = true; part = sh[0] === 'e' ? sh[5] : sh[2]; } }
-    if (hit && part) set(x, y, part === 1 ? 1 : 2);
-  }
-  // the letter (when there is one): the font at four pixels to the font's one (block, slant), its outline, or thinner
-  const lit = glyph(spec.letter || ''), f = spec.font || 'block', S4 = f === 'small' ? 2 : 4, lx0 = Math.round((N - 3 * S4) / 2 + (spec.lx || 0) * 2), ly0 = Math.round((N - 5 * S4) / 2 + (spec.ly || 0) * 2);
-  if (spec.letter) for (let v = 0; v < 5 * S4; v++) for (let u = 0; u < 3 * S4; u++) {
-    const on = (a, b) => lit(Math.floor(a / S4), Math.floor(b / S4)); let ok = on(u, v);
-    if (f === 'outline') ok = ok && (!on(u - 1, v) || !on(u + 1, v) || !on(u, v - 1) || !on(u, v + 1) || !on(u - 2, v) || !on(u + 2, v));
-    if (f === 'thin') ok = ok && (u % S4 < 2 || !on(u + S4, v)) && (v % S4 < 2 || !on(u, v + S4));
-    if (ok) set(lx0 + u + (f === 'slant' ? Math.floor((5 * S4 - v) / 4) - 2 : 0), ly0 + v, 1);
-  }
-  for (const [x, y] of MOTIFS[spec.motif] || []) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) set(Math.floor(((x + (spec.mx || 0)) * N) / 11) + a, Math.floor(((y + (spec.my || 0)) * N) / 11) + b, 2);
-  const fr = spec.frame || 'none', r = N / 2 - 0.8;
-  if (fr === 'ring') for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const d = Math.hypot(x + 0.5 - N / 2, y + 0.5 - N / 2); if (d <= r && d >= r - 2.2 && !g[y][x]) set(x, y, 3); }
-  if (fr === 'box') for (let i = 0; i < N; i++) for (const w of [0, 1]) { set(i, w, 3); set(i, N - 1 - w, 3); set(w, i, 3); set(N - 1 - w, i, 3); }
-  if (fr === 'bar') for (let i = 2; i < N - 2; i++) { set(i, N - 1, 3); set(i, N - 2, 3); }
-  if (fr === 'shield') for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = (x + 0.5) / N, v = (y + 0.5) / N, inS = v < 0.62 ? Math.abs(u - 0.5) <= 0.48 : Math.abs(u - 0.5) <= 0.48 * (1 - (v - 0.62) / 0.38); const inI = v > 0.05 && (v < 0.6 ? Math.abs(u - 0.5) <= 0.41 : Math.abs(u - 0.5) <= 0.41 * (1 - (v - 0.6) / 0.34)) && v < 0.92; if (inS && !inI && !g[y][x]) set(x, y, 3); }
-  CACHE.set(key, g); if (CACHE.size > 200) CACHE.delete(CACHE.keys().next().value); return g;
+export const ART_IDS = Object.keys(MASCOT_ART), FACE_IDS = Object.keys(LOGO_FACES), SHAPE_IDS = Object.keys(SHAPES);
+export const FILLS = ['p', 's', 'a', 'w', 'k']; // (the mark's primary, second and accent colours; white; black)
+const CODE = { p: 1, s: 2, a: 3, w: 4, k: 5 }, FIXED = { w: '#f4f1e6', k: '#16161a' };
+// each animal's outlines once: the parts in its own box, its tight bounds (so a mascot is sized by itself, never by the
+// empty edges of its box, and never cut off)
+const ARTS = new Map();
+function artOf(id) {
+  if (ARTS.has(id)) return ARTS.get(id); const a = MASCOT_ART[id]; if (!a) return null;
+  const parts = a.parts.map(([d, k]) => [parsePath(d, 8), k]), b = bounds(parts.filter(([, k]) => k !== 'x').flatMap(([p]) => p));
+  const r = { parts, b }; ARTS.set(id, r); return r;
 }
-export const logoSpec = (team) => LOGOS[team?.code] || defaultLogo(team?.code) || { art: 'none', letter: team?.name?.[0] ?? '?', font: 'block', motif: 'none', frame: 'none', letterColour: '#f2ecd8', motifColour: '#d4a72c', frameColour: '#8fa8c8' };
-export const logoOf = (team) => logoGrid(logoSpec(team));
-// (the mark without its frame, for where it is a few pixels across: the bug)
-export const logoAtBare = (team, u, v) => (u < 0 || v < 0 || u >= 11 || v >= 11 ? 0 : logoGrid({ ...logoSpec(team), frame: 'none' })[Math.floor((v * LOGO_N) / 11)][Math.floor((u * LOGO_N) / 11)]);
-// is (u, v) of a team's mark lit: 0, 1 (the letter), 2 (the graphic) or 3 (the frame)
-export const logoAt = (team, u, v) => (u < 0 || v < 0 || u >= 11 || v >= 11 ? 0 : logoOf(team)[Math.floor((v * LOGO_N) / 11)][Math.floor((u * LOGO_N) / 11)]); // (u, v: 0 … 11 across the mark, sampled from its finer grid)
+// a face's glyph outlines, once each
+const GLYPHS = new Map();
+function glyphOf(face, ch) { const k = `${face}:${ch}`; if (GLYPHS.has(k)) return GLYPHS.get(k); const F = LOGO_FACES[face] || LOGO_FACES.graduate, g = F.g[ch] ?? F.g[ch.toUpperCase()] ?? F.g[' '] ?? [500, ''], r = { adv: g[0], polys: g[1] ? parsePath(g[1], 6) : [] }; GLYPHS.set(k, r); return r; }
+
+// ---- a layer's outlines, in the mark's unit square ----
+// shape: { k: 'shape', id, x, y, w, h, r }; art: { k: 'art', id, x, y, size, r, flip }; text: { k: 'text', str, font,
+// x, y, size (the capitals' height), track (between letters, in the capitals' heights), arc (bent round a circle: + up, − down) }
+// → { polys (the fill), detail (the light parts), cut (cut out) }
+export function layerShape(L) {
+  const at = (m) => mul(move(L.x ?? 0.5, L.y ?? 0.5), mul(turn(L.r || 0), m));
+  if (L.k === 'shape') { const S = SHAPES[L.id] || SHAPES.circle; return { polys: apply(S, at(mul(scale(L.w ?? 1, L.h ?? L.w ?? 1), move(-0.5, -0.5)))), detail: [], cut: [] }; }
+  if (L.k === 'art') { const A = artOf(L.id); if (!A) return { polys: [], detail: [], cut: [] };
+    const [x0, y0, x1, y1] = A.b, k = (L.size ?? 0.7) / Math.max(x1 - x0, y1 - y0), m = at(mul(scale(L.flip ? -k : k, k), move(-(x0 + x1) / 2, -(y0 + y1) / 2)));
+    const of = (kind) => A.parts.filter(([, x]) => x === kind).flatMap(([p]) => apply(p, m)); return { polys: of('f'), detail: of('d'), cut: of('x') }; }
+  if (L.k === 'text') {
+    const face = LOGO_FACES[L.font] ? L.font : 'graduate', F = LOGO_FACES[face], k = (L.size ?? 0.2) / (F.cap || 700), str = [...String(L.str ?? '')], track = (L.track ?? 0.06) * (F.cap || 700);
+    const gl = str.map((ch) => glyphOf(face, ch)), total = gl.reduce((a, g) => a + g.adv, 0) + track * Math.max(0, gl.length - 1);
+    const polys = []; let pen = -total / 2; const R = L.arc ? 1 / Math.abs(L.arc) : 0, up = (L.arc || 0) > 0 ? 1 : -1;
+    for (const g of gl) { const mid = (pen + g.adv / 2) * k; let m;
+      if (!R) m = at(mul(move(pen * k, (F.cap * k) / 2), scale(k)));
+      else { const a = mid / R; /* (round a circle of radius R: each letter turned to it, its foot on the circle) */ m = mul(move(L.x ?? 0.5, L.y ?? 0.5), mul(turn(L.r || 0), mul(move(0, up * R), mul(turn((up * a * 180) / Math.PI), mul(move(0, -up * R), mul(move(-mid + pen * k, (F.cap * k) / 2), scale(k))))))); }
+      polys.push(...apply(g.polys, m)); pen += g.adv + track; }
+    return { polys, detail: [], cut: [] }; }
+  return { polys: [], detail: [], cut: [] };
+}
+
+// ---- the marks ----
+// GT-6c the default marks: each club's own concept, the animal driving it (its silhouette side on, in the club's
+// colours, on its badge); the city's letters only where a mark wants words
+const R_ = (k, o) => ({ k, x: 0.5, y: 0.5, r: 0, ...o });
+const DEFAULTS = {
+  PAR: { colours: { p: '#e2b13c', s: '#1d2742', a: '#f4f1e6' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.025, lineFill: 'p' }), R_('art', { id: 'bear', size: 0.74, y: 0.52, fill: 'p', line: 0.018, lineFill: 'a' })] },
+  BWK: { colours: { p: '#d8c29a', s: '#1f3d2c', a: '#f4f1e6' }, layers: [R_('shape', { id: 'shield', w: 0.86, h: 0.96, fill: 's', line: 0.025, lineFill: 'p' }), R_('art', { id: 'elk', size: 0.7, y: 0.46, fill: 'p' })] },
+  NEO: { colours: { p: '#7ff3ff', s: '#120a24', a: '#ff4fd8' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'wolf', size: 0.78, y: 0.53, fill: 'p' })] },
+  MAR: { colours: { p: '#86c25a', s: '#0e4a5a', a: '#f4f1e6' }, layers: [R_('shape', { id: 'rounded', w: 0.98, h: 0.7, fill: 's', line: 0.025, lineFill: 'a' }), R_('art', { id: 'crocodile', size: 0.9, y: 0.48, fill: 'p', detail: 'a' })] },
+  CAN: { colours: { p: '#5a2f1e', s: '#e8b36a', a: '#2a1510' }, layers: [R_('shape', { id: 'diamond', w: 1, fill: 's', line: 0.025, lineFill: 'a' }), R_('art', { id: 'vulture', size: 0.62, y: 0.5, fill: 'p' })] },
+  VEL: { colours: { p: '#c9ccd6', s: '#3d1f4f', a: '#e2b13c' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'elephant', size: 0.72, y: 0.53, fill: 'p' })] },
+  MES: { colours: { p: '#f08a24', s: '#2b1a10', a: '#f4f1e6' }, layers: [R_('shape', { id: 'hexagon', w: 1, fill: 's', line: 0.03, lineFill: 'p' }), R_('art', { id: 'scorpion', size: 0.72, fill: 'p', r: -12 })] },
+  HAR: { colours: { p: '#f4f1e6', s: '#1b3550', a: '#e2b13c' }, layers: [R_('shape', { id: 'crest', w: 0.86, h: 0.98, fill: 's', line: 0.025, lineFill: 'a' }), R_('art', { id: 'heron', size: 0.72, y: 0.48, fill: 'p' })] },
+  COP: { colours: { p: '#d4824a', s: '#123a3a', a: '#f4f1e6' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.025, lineFill: 'p' }), R_('art', { id: 'hippo', size: 0.78, y: 0.53, fill: 'p', line: 0.015, lineFill: 'a' })] },
+  LAG: { colours: { p: '#5a3a26', s: '#9fe3e0', a: '#f4f1e6' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'p' }), R_('art', { id: 'otter', size: 0.8, y: 0.52, fill: 'p' })] },
+  GLA: { colours: { p: '#15171f', s: '#cfe6f5', a: '#4f7fa8' }, layers: [R_('shape', { id: 'shield', w: 0.86, h: 0.96, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'raven', size: 0.7, y: 0.46, fill: 'p', flip: true })] },
+  SUN: { colours: { p: '#3a2414', s: '#f29a3a', a: '#ffd76a' }, layers: [R_('shape', { id: 'burst', w: 1, fill: 'a' }), R_('shape', { id: 'circle', w: 0.8, fill: 's' }), R_('art', { id: 'camel', size: 0.62, y: 0.52, fill: 'p' })] },
+};
+// a team's default mark by its code (a side not in the list: its mascot on a roundel, or its letter)
+export function defaultLogo(code) {
+  const d = DEFAULTS[code]; if (d) return JSON.parse(JSON.stringify(d));
+  const tm = GRID.find((x) => x.code === code); if (!tm) return null;
+  return { colours: { p: '#e2b13c', s: '#1d2742', a: '#f4f1e6' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.025, lineFill: 'p' }), MASCOT_ART[tm.mascot] ? R_('art', { id: tm.mascot, size: 0.72, fill: 'p' }) : R_('text', { str: tm.name[0], font: 'graduate', size: 0.5, fill: 'p' })] };
+}
+export const LOGOS = Object.fromEntries(GRID.map((tm) => [tm.code, defaultLogo(tm.code)]));
+// (a mark saved in the old settings (a letter, a graphic, a frame): read as layers)
+function fromOld(o) {
+  const layers = [], fr = { ring: ['ring', 1], box: ['square', 1], shield: ['shield', 1], bar: ['stripe', 1] }[o.frame];
+  if (fr) layers.push(R_('shape', { id: fr[0], w: 0.98, fill: 's' }));
+  if (o.art && MASCOT_ART[o.art]) layers.push(R_('art', { id: o.art, size: 0.7, x: 0.5 + (o.mx || 0) / 11, y: 0.5 + (o.my || 0) / 11, fill: 'p' }));
+  if (o.letter) layers.push(R_('text', { str: o.letter, font: 'graduate', size: 0.45, x: 0.5 + (o.lx || 0) / 11, y: 0.5 + (o.ly || 0) / 11, fill: 'a' }));
+  return { colours: { p: o.motifColour || '#e2b13c', s: o.frameColour || '#1d2742', a: o.letterColour || '#f4f1e6' }, layers };
+}
+export const logoSpec = (team) => { const s = LOGOS[team?.code] || defaultLogo(team?.code) || { colours: { p: '#e2b13c', s: '#1d2742', a: '#f4f1e6' }, layers: [R_('text', { str: team?.name?.[0] ?? '?', size: 0.5, fill: 'p' })] }; return s.layers ? s : fromOld(s); };
+export const partColour = (spec, code) => { const k = FILLS[code - 1]; return FIXED[k] || spec.colours?.[k] || '#888888'; };
 // how light a colour is (0 … 1): the TV turns a mark's colours into its greens by it
 export const lightOf = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return 0.5; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
-export const partColour = (spec, part) => (part === 1 ? spec.letterColour : part === 2 ? spec.motifColour : spec.frameColour);
-// a mark as an SVG, w pixels wide, in its own colours (for the gear: a jacket's chest, a wallet's face)
+
+// ---- drawn at a size ----
+// GT-6b the mark on an n × n grid: each cell the colour code (1 … 5, FILLS) most of it is covered by, or 0. Drawn
+// four times finer and each cell taken by what covers most of it: a line thinner than a cell may go, as on any
+// screen. bare: only the mascots and words, no badge (the bug's six pixels)
+const CACHE = new Map();
+export function logoMask(spec, n, { bare = false } = {}) {
+  spec = spec.layers ? spec : fromOld(spec);
+  const key = `${n}:${bare ? 1 : 0}:${JSON.stringify(spec)}`; if (CACHE.has(key)) return CACHE.get(key);
+  const ss = n <= 8 ? 6 : n <= 24 ? 4 : 3, G = n * ss, buf = new Uint8Array(G * G);
+  let layers = spec.layers || []; if (bare) { const fg = layers.filter((L) => L.k !== 'shape'); if (fg.length) layers = fg; }
+  for (const L of layers) {
+    const S = layerShape(L), f = fillMask(S.polys, G), was = S.cut.length ? buf.slice() : null;
+    if (L.line > 0) { const d = S.detail.length ? fillMask(S.detail, G) : null, all = d ? f.map((v, i) => v | d[i]) : f, g2 = grow(all, G, L.line * G), c = CODE[L.lineFill] || 5; for (let i = 0; i < g2.length; i++) if (g2[i]) buf[i] = c; }
+    const c = CODE[L.fill] || 1; for (let i = 0; i < f.length; i++) if (f[i]) buf[i] = c;
+    if (S.detail.length) { const d = fillMask(S.detail, G), c2 = CODE[L.detail] || 4; for (let i = 0; i < d.length; i++) if (d[i]) buf[i] = c2; }
+    if (was) { const x = fillMask(S.cut, G); for (let i = 0; i < x.length; i++) if (x[i]) buf[i] = was[i]; }
+  }
+  const out = new Uint8Array(n * n), cnt = new Uint16Array(6);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { cnt.fill(0); for (let b = 0; b < ss; b++) for (let a = 0; a < ss; a++) cnt[buf[(y * ss + b) * G + x * ss + a]]++;
+    let best = 0; for (let c = 1; c < 6; c++) if (cnt[c] > cnt[best] || (best === 0 && cnt[c] * 2.2 >= ss * ss && cnt[c] >= cnt[best] * 0.8)) best = c; out[y * n + x] = best; } // (an edge cell half covered goes to the mark: it holds its shape small)
+  CACHE.set(key, out); if (CACHE.size > 400) CACHE.delete(CACHE.keys().next().value); return out;
+}
+// the old way in: (u, v) 0 … 11 across a team's mark → its colour code there (or 0), sampled from a finer drawing
+const at = (team, u, v, bare) => { if (u < 0 || v < 0 || u >= 11 || v >= 11) return 0; const n = 44, m = logoMask(logoSpec(team), n, { bare }); return m[Math.floor((v * n) / 11) * n + Math.floor((u * n) / 11)]; };
+export const logoAt = (team, u, v) => at(team, u, v, false), logoAtBare = (team, u, v) => at(team, u, v, true);
+let MASKS = 0;
+// a mark as an SVG, w pixels wide, in its own colours, as vectors (the gear: a jacket's chest, a wallet's face)
 export function logoSvg(spec, w = 22) {
-  const g = logoGrid(spec), px = w / LOGO_N; let r = '';
-  for (let v = 0; v < LOGO_N; v++) for (let u = 0; u < LOGO_N; u++) if (g[v][u]) r += `<rect x="${(u * px).toFixed(2)}" y="${(v * px).toFixed(2)}" width="${px.toFixed(2)}" height="${px.toFixed(2)}" fill="${partColour(spec, g[v][u])}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w}" viewBox="0 0 ${w} ${w}" shape-rendering="crispEdges">${r}</svg>`;
+  spec = spec.layers ? spec : fromOld(spec); const col = (k) => FIXED[k] || spec.colours?.[k] || '#888', D = (polys) => pathOf(polys, w); let body = '';
+  for (const L of spec.layers || []) { const S = layerShape(L); if (!S.polys.length) continue; let g = '';
+    if (L.line > 0) g += `<path d="${D([...S.polys, ...S.detail])}" fill="${col(L.lineFill || 'k')}" stroke="${col(L.lineFill || 'k')}" stroke-width="${(L.line * 2 * w).toFixed(2)}" stroke-linejoin="round"/>`;
+    g += `<path d="${D(S.polys)}" fill="${col(L.fill || 'p')}"/>`; if (S.detail.length) g += `<path d="${D(S.detail)}" fill="${col(L.detail || 'w')}"/>`;
+    if (S.cut.length) { const m = `lgm${++MASKS}`; /* (an id of its own on the page: every mark's mask is its own) */ body += `<mask id="${m}"><rect width="${w}" height="${w}" fill="#fff"/><path d="${D(S.cut)}" fill="#000"/></mask><g mask="url(#${m})">${g}</g>`; } else body += g; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w}" viewBox="0 0 ${w} ${w}">${body}</svg>`;
 }

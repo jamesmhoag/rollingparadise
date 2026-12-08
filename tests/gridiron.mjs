@@ -278,5 +278,16 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   ok(B[j].call?.key === 'tv.gi.call.flagdown' && seq[2].call?.key?.startsWith('tv.gi.pen.'), 'GB-23 the flag seen on the play, the call made by the white cap');
   const ch = gridironChannel(bc, { teams: [0, 4], records: [[9, 8], [7, 10]], forms: [1, -1] }), s = screen(TV_W, TV_H); let threw = null; try { for (const b of seq) ch.draw(s, b.t + b.dur * 0.5); } catch (e) { threw = e.message; } ok(!threw, `GB-23 the conference and the signal draw (${threw})`); }
 
+// Stage 31: the marks as vector art (GT-6b … GT-6e)
+{ const LG = await import('../js/content/gridlogos.js'), V = await import('../js/content/vector.js'), { LOGO_FACES } = await import('../js/content/logofonts.js');
+  const specs = GRID.map((tm) => LG.logoSpec(tm));
+  ok(specs.every((sp) => sp.layers.some((L) => L.k === 'art')) && GRID.every((tm, n) => specs[n].layers.find((L) => L.k === 'art').id === tm.mascot), 'GT-6c every team\'s own mark is its mascot, side on');
+  ok(specs.every((sp) => [6, 11, 24].every((n) => LG.logoMask(sp, n).some((c) => c > 0)) && LG.logoMask(sp, 6, { bare: true }).some((c) => c > 0)), 'GT-6b every mark draws at the bug\'s six pixels, at eleven and on a card');
+  ok(specs.every((sp) => sp.layers.every((L) => { const S = LG.layerShape(L), b = V.bounds([...S.polys, ...S.detail]); return b[0] >= -1e-3 && b[1] >= -1e-3 && b[2] <= 1.001 && b[3] <= 1.001; })), 'GT-6e nothing in a team\'s own mark is cut off by its square');
+  ok(Object.values(LOGO_FACES).every((F) => [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].every((ch) => F.g[ch])), 'GT-6b every display face has its capitals and figures');
+  const txt = { colours: { p: '#ffffff', s: '#000000', a: '#888888' }, layers: [{ k: 'text', str: 'GO', font: 'graduate', x: 0.5, y: 0.5, size: 0.5, fill: 'p' }] }, m = LG.logoMask(txt, 32), lit = m.reduce((a, c) => a + (c ? 1 : 0), 0);
+  ok(lit > 60 && lit < 700, `GT-6b words are drawn from the face's outlines (${lit} of 1024 lit)`);
+  ok(specs.every((sp) => !/NaN/.test(LG.logoSvg(sp, 40))), 'GT-6b the marks as vectors for the gear'); }
+
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Grid Iron: the field, the teams, the kickoff, downs, the calls, the conflicts, scoring, the clock, the bets and the broadcast');

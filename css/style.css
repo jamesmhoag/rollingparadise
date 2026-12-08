@@ -2169,3 +2169,17 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .cs-tk.wait { opacity: .45; filter: grayscale(.6); }
 .cs-empty { padding: 10px; }
 .cashier button:disabled { opacity: .4; pointer-events: none; box-shadow: none; }
+/* GT-6e the Logo maker: the layers, the big sharp view with its square dashed, the TV's sizes */
+.lg-maker .b-fields h4 { margin: 10px 0 4px; }
+.lg-layers { display: flex; flex-direction: column; gap: 3px; }
+.lg-layer { display: grid; grid-template-columns: 14px 56px 1fr auto; gap: 6px; align-items: center; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); cursor: var(--cur-pointer, pointer); }
+.lg-layer.on { border-color: var(--gold); background: rgba(232, 196, 104, .08); }
+.lg-layer .lg-kind { font-size: 11px; opacity: .7; text-transform: uppercase; letter-spacing: .05em; }
+.lg-swatch { width: 12px; height: 12px; border-radius: 3px; display: block; box-shadow: 0 0 0 1px rgba(255, 255, 255, .25); }
+.lg-fills { display: flex; gap: 4px; } .lg-fill { width: 22px; height: 22px; border-radius: 5px; border: 2px solid transparent; box-shadow: 0 0 0 1px rgba(255, 255, 255, .25); cursor: var(--cur-pointer, pointer); } .lg-fill.on { border-color: var(--gold); }
+.lg-colours .lg-col { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
+.lg-stage { position: relative; width: 320px; height: 320px; background: repeating-conic-gradient(#1b1d24 0 25%, #22252e 0 50%) 0 0 / 20px 20px; border-radius: 8px; cursor: move; touch-action: none; }
+.lg-stage .lg-edge { position: absolute; inset: 0; border: 1px dashed rgba(232, 196, 104, .5); border-radius: 8px; pointer-events: none; }
+.lg-svg svg { display: block; } .lg-thumb { display: inline-block; vertical-align: middle; }
+.lg-tvs { align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.lg-gear .lg-svg { display: grid; place-items: center; }
