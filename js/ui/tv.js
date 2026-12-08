@@ -78,11 +78,14 @@ const wake = (set) => { live.add(set); if (!looping && typeof requestAnimationFr
 
 // gl: false shows the picture without the CRT pass (also when WebGL is not there)
 export function tv({ gl: useGl = true, label = '' } = {}) {
-  const pic = h('canvas', { class: 'tv-picture', width: TV_W * 4, height: TV_H * 4 });
+  let pic = h('canvas', { class: 'tv-picture', width: TV_W * 4, height: TV_H * 4 });
   const el = h('div', { class: 'tv' }, h('div', { class: 'tv-bezel' }, h('div', { class: 'tv-screen' }, pic, h('div', { class: 'tv-glass' })), h('i', { class: 'tv-led' }), label ? h('span', { class: 'tv-badge', text: label }) : null));
   const scr = screen(TV_W, TV_H), low = document.createElement('canvas'); low.width = TV_W; low.height = TV_H;
   const lctx = low.getContext('2d'), img = lctx.createImageData(TV_W, TV_H);
-  const crt = useGl ? glScreen(pic) : null, flat = crt ? null : pic.getContext('2d'); el.classList.toggle('nogl', !crt);
+  let crt = useGl ? glScreen(pic) : null, lost = false; const flat = crt ? null : pic.getContext('2d'); el.classList.toggle('nogl', !crt);
+  // (a set given back its context while off the page (moved off the wall a while) gets a fresh picture when it is on the
+  // page again: a new canvas and context in the old one's place, rather than a dead white tube)
+  const revive = () => { if (!lost || !el.isConnected) return; const np = h('canvas', { class: 'tv-picture', width: pic.width, height: pic.height }); np.style.cssText = pic.style.cssText; pic.replaceWith(np); pic = np; crt = glScreen(pic); lost = false; fresh = true; lastPic = -1; if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(pic); };
   let view = { off: 0, held: null }; // (TV-20 the remote: what the viewer is watching against the live clock: paused, rewound, caught up)
   let channel = null, clock = () => 0, onEnd = null, ended = false, on = false, power = 0, lastPic = -1, paused = false, fresh = true, glowAt = -1, glowKey = '';
   const phase = (phases++ * 0.381966) % 1; // (its moment in each 24th of a second)
@@ -95,7 +98,7 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
   // (a set out of sight, scrolled off the wall or behind the page's own tab, draws nothing: its clock runs on, and its
   // show moves on with it about once a second, so it comes back where it would have been, as if you had missed it)
   let seen = true, movedAt = -1;
-  if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver((es) => { const was = seen; seen = es.some((e) => e.isIntersecting); if (seen && !was) { lastPic = -1; fresh = true; } }).observe(el);
+  if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver((es) => { const was = seen; seen = es.some((e) => e.isIntersecting); if (seen && !was) { lastPic = -1; fresh = true; revive(); if (on) wake(set); } }).observe(el); // (back in sight, perhaps put back on the page: drawing again)
   const hidden = () => !seen || (typeof document !== 'undefined' && document.hidden);
   const set = {
     el, scr,
@@ -111,12 +114,12 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
       live() { view = { off: 0, held: null }; lastPic = -1; },
       skip(to) { const now = view.held ?? clock() + view.off; view.held = null; view.off = Math.max(view.off, to - clock()); void now; lastPic = -1; },
     },
-    tune(ch, clk, end) { view = { off: 0, held: null }; channel = ch; clock = clk || (() => 0); onEnd = end || null; ended = false; lastPic = -1; fresh = true; if (on) wake(set); return set; },
+    tune(ch, clk, end) { revive(); view = { off: 0, held: null }; channel = ch; clock = clk || (() => 0); onEnd = end || null; ended = false; lastPic = -1; fresh = true; if (on) wake(set); return set; },
     // turn it on or off (instant: no tube animation, as when a screen is already on when you walk up)
-    power(want, instant) { on = !!want; if (instant) power = on ? 1 : 0; el.classList.toggle('on', on); wake(set); return set; },
+    power(want, instant) { revive(); on = !!want; if (instant) power = on ? 1 : 0; el.classList.toggle('on', on); wake(set); return set; },
     pause(p) { paused = !!p; },
     // a set taken off the screen for good (its panel closed) gives its picture's context back
-    gone() { if (!el.isConnected && crt) setTimeout(() => { if (!el.isConnected) crt.dispose(); }, 1500); },
+    gone() { if (!el.isConnected && crt) setTimeout(() => { if (!el.isConnected && !lost) { crt.dispose(); lost = true; } }, 1500); },
     get waited() { return lastPic; },
     // each frame: the tube warming or cooling; → whether a new picture is due (picture() draws it, the loop's budget allowing)
     tick(now) {
