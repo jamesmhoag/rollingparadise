@@ -20,6 +20,11 @@ export const basicRel = (play, counter) => (play.m === counter.m ? LOSE : OPPOSI
 // a phase of four plays and four counters, one on each trait, by the basic pattern (names: { trait: name } for the calls)
 export const basicPhase = (names = {}, cnames = {}) => ({ plays: TRAITS.map((m) => ({ m, name: names[m] ?? m })), counters: TRAITS.map((m) => ({ m, name: cnames[m] ?? m })), rel: basicRel });
 
+// MX-21 a phase from a table (js/content/gridmatch.js): its plays and counters by trait, rel[play] a string of L, E, C
+// for the counters in TRAITS order
+const REL_OF = { L: LOSE, E: ESCAPE, C: COUNTER };
+export const tablePhase = (tb) => ({ plays: TRAITS.map((m) => ({ m, name: tb.plays?.[m]?.name ?? m })), counters: TRAITS.map((m) => ({ m, name: tb.counters?.[m]?.name ?? m })),
+  rel: (p, c) => REL_OF[(tb.rel?.[p.m] ?? '')[TRAITS.indexOf(c.m)]] ?? basicRel(p, c) });
 // a side's number in a trait: its best man's whole and each other's part (share), as the sport counts a crowd
 export const sideValue = (vals, share) => { const v = [...vals].sort((a, b) => b - a); return v.length ? v[0] + v.slice(1).reduce((s, x) => s + x * share, 0) : 0; };
 
@@ -42,7 +47,6 @@ export function roll(rng, phase, eng, engd, o = {}) {
     const up = gap > 0, next = up ? (rel === COUNTER ? ESCAPE : rel === ESCAPE ? LOSE : LOSE) : rel === LOSE ? ESCAPE : rel === ESCAPE ? COUNTER : COUNTER;
     shifted = next !== rel; rel = next;
   }
-  if (rel === COUNTER && phase.counterable && !phase.counterable(play)) rel = ESCAPE; // (a play the engaged cannot counter-punch at all: the shift only gets him away)
   // MX-10 one against several: no counter-punch for him (escape at best); several engaged by one: their numbers are
   // the raised side's, so what he wins off them is worth less (the sport's outcome reads the margin), but he can win
   if (rel === COUNTER && (engd.n ?? 1) === 1 && (eng.n ?? 1) > 1) rel = ESCAPE;

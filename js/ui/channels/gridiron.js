@@ -7,12 +7,12 @@
 // full round all four sides. Every player is an athlete (ui/athlete.js) padded up, in a leather helmet over one of the
 // twelve animals' heads. Everything here is a function of the moment, so the same second always draws the same picture.
 import { fitWords } from '../fitwords.js';
-import { stinger, stingerAt, replayEdges } from '../station.js';
+import { stinger, stingerAt, replayEdges, emblem } from '../station.js';
 import { W, E, S, K, H, M, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y, glyphOf } from '../pix.js';
 import { frame } from '../../sport/packing.js';
 import * as GI from '../../sport/gridiron.js';
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
-import { logoAt } from '../../content/gridlogos.js';
+import { logoAt, logoSpec, lightOf, partColour } from '../../content/gridlogos.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen } from '../intents.js';
@@ -113,7 +113,7 @@ function standsTone(sd, sec, hype, cheer) {
     if (best === Infinity) return dy > 0 ? K : S;
     const h = oy + dy * best;
     if (h < 0) return S;
-    if (h < 1.6) { const n = Math.floor(along / 9); if (h > 1.35) return H; if (((n % 3) + 3) % 3 !== 0) return M; const lv = ((1.3 - h) / 1.2) * 11, lu = ((along - n * 9 - 4.5) / 1.2) * 11 + 5.5, g = logoAt(sd.c[0], lu, lv); return g === 1 ? W : g === 2 ? H : K; } // (the wall: its boards, the home team's mark on every third, GT-6)
+    if (h < 1.6) { const n = Math.floor(along / 9); if (h > 1.35) return H; if (((n % 3) + 3) % 3 !== 0) return M; const lv = ((1.3 - h) / 1.2) * 11, lu = ((along - n * 9 - 4.5) / 1.2) * 11 + 5.5, g = logoAt(sd.c[0], lu, lv); return g ? toneOfPart(sd.c[0], g) : K; } // (the wall: its boards, the home team's mark on every third, GT-6)
     if (h > 30) return K;
     if (face === 2 && h < 2.6 && Math.abs(along) < 30) return Math.sin(along * 1.7 + sec * 9) > 0.2 ? W : E; // (the cheerleaders' row along the front of the home stand)
     const visitors = face === 3 && along > -22 && along < 2, side = visitors ? 1 : 0, light = sd.tone[side] === 'light';
@@ -768,8 +768,12 @@ function officials(cast, o) {
   return A;
 }
 
+// GT-6 a team's mark at half size (six pixels square), for the bug: every other pixel of it
+// (a mark's part in the TV's greens, by how light its colour is)
+const toneOfPart = (team, g) => { const l = lightOf(partColour(logoSpec(team), g)); return l > 0.78 ? W : l > 0.55 ? H : l > 0.35 ? E : M; };
+function drawLogoSmall(scr, team, x, y) { for (let v = 0; v < 6; v++) for (let u = 0; u < 6; u++) { const g = logoAt(team, u * 2 - (u > 2 ? 1 : 0), v * 2 - (v > 2 ? 1 : 0)); if (g) scr.rect(x + u, y + v - 1, 1, 1, toneOfPart(team, g)); } }
 // GT-6 a team's mark drawn on the picture at (x, y), px a pixel's size: the letter in white, the mascot's part in the hint
-function drawLogo(scr, team, x, y, px = 1) { for (let v = 0; v < 11; v++) for (let u = 0; u < 11; u++) { const g = logoAt(team, u, v); if (g) scr.rect(x + u * px, y + v * px, px, px, g === 1 ? W : H); } }
+function drawLogo(scr, team, x, y, px = 1) { for (let v = 0; v < 11; v++) for (let u = 0; u < 11; u++) { const g = logoAt(team, u, v); if (g) scr.rect(x + u * px, y + v * px, px, px, toneOfPart(team, g)); } }
 // ---------- the bar (GB-7, GB-8) ----------
 const clockText = (secs) => { const s = Math.max(0, Math.ceil(secs)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const QN = ['1ST', '2ND', '3RD', '4TH'], DN = ['1ST', '2ND', '3RD', '4TH'];
@@ -777,24 +781,26 @@ function bar(scr, f, sd, sec, replay, callT) {
   if (scr.clean) return;
   const b = f.b, fin = b.scene === 'final' || b.card === 'result';
   if (b.scene !== 'card') {
-    // GB-7 the bug, two rows. The top: each side (the visitors first) as its code, its timeouts left stacked upright
-    // beside it, its score in a box, the ball by the side that has it. The row under: the down and distance, the quarter
-    // and the time left; the play clock in a box of its own riding on the down and distance, from 15 down (all the
-    // way on a no-huddle drive)
-    const y = SAFE_Y - 1, x0 = SAFE_X - 2, w0 = 100; scr.rect(x0 - 1, y - 2, w0, 18, K); scr.rect(x0 - 1, y + 7, w0, 1, S);
+    // GB-7 the bug, two rows. The top: each side (the visitors first) as its mark and its city's letters, its timeouts
+    // left stacked upright beside it, its score in a box, and the ball by the side that has it; then the quarter, and
+    // the station's sun at the end. The row under: the down and distance, the play clock in its own box (from 15 down;
+    // all the way on a no-huddle drive), and the time left in the quarter under the quarter
+    const y = SAFE_Y - 1, x0 = SAFE_X - 2, w0 = 116; scr.rect(x0 - 1, y - 2, w0, 18, K); scr.rect(x0 - 1, y + 7, w0, 1, S);
     let x = x0 + 1;
     for (const tm of [1, 0]) {
       const has = !fin && b.off === tm, s2 = String(b.score[tm]), bw = textWidth(s2) + 4;
-      if (has) { scr.rect(x, y + 1, 3, 3, W); scr.rect(x + 1, y, 1, 5, W); } // (the ball: a little diamond)
-      x += 4; x += scr.text(sd.c[tm].code, x, y, has ? W : H) + 1;
+      drawLogoSmall(scr, sd.c[tm], x, y); x += 7;
+      x += scr.text(sd.c[tm].code, x, y, has ? W : H) + 1;
       for (let j = 0; j < 3; j++) scr.rect(x, y + j * 2, 2, 1, j < (b.tos?.[tm] ?? 0) ? W : M); // (the timeouts, upright)
-      x += 3; scr.rect(x, y - 1, bw, 7, tm === 1 ? E : M); scr.text(s2, x + 2, y, W); x += bw + 3;
+      x += 3; scr.rect(x, y - 1, bw, 7, tm === 1 ? E : M); scr.text(s2, x + 2, y, W); x += bw + 1;
+      if (has) { scr.rect(x, y + 2, 3, 1, W); scr.rect(x + 1, y + 1, 1, 3, W); } x += 4; // (the ball: a little diamond, after the side with it)
     }
-    const q = b.q > 4 ? 'OT' : QN[b.q - 1], clk = fin ? t('tv.gi.final').toUpperCase() : `${q} ${clockText(GI.quarterSecs(b.q) - lerp(b.clock[0], b.clock[1], f.k))}`;
-    scr.text(clk, x0 + w0 - 3 - textWidth(clk), y + 9, W);
+    const right = x0 + w0 - 17, q = b.q > 4 ? 'OT' : QN[b.q - 1], clk = clockText(GI.quarterSecs(b.q) - lerp(b.clock[0], b.clock[1], f.k)), qs = fin ? t('tv.gi.final').toUpperCase() : q;
+    scr.text(qs, right - textWidth(qs), y, W); if (!fin) scr.text(clk, right - textWidth(clk), y + 9, W);
+    emblem(scr, x0 + w0 - 9, y + 6, 4, { sec }); // (the station's sun: Paradise Sports)
     if (!fin && b.off >= 0 && b.down && !b.e?.try && !(b.e?.act === 'fg' && b.e.kind === 'pat')) { const dd = (b.yl + b.togo >= 100 ? t('tv.gi.goal', { d: DN[b.down - 1] }) : t('tv.gi.and', { d: DN[b.down - 1], n: b.togo })).toUpperCase(); scr.text(dd, x0 + 2, y + 9, b.flag && Math.sin(sec * 8) > 0 ? H : W);
       if (b.pcl) { const left = Math.max(0, Math.ceil(lerp(b.pcl[0], b.pcl[1], f.k))), fast = b.e?.tempo === 'nohuddle' || b.e?.tempo === 'hurry';
-        if (left <= 15 || fast) { const str2 = `:${String(left).padStart(2, '0')}`, pw = textWidth(str2) + 4, px = x0 + 4 + textWidth(dd); scr.rect(px, y + 8, pw, 7, left <= 5 ? H : M); scr.text(str2, px + 2, y + 9, left <= 5 ? K : W); } } } // (its own box on the down and distance's row, right after it)
+        if (left <= 15 || fast) { const str2 = `:${String(left).padStart(2, '0')}`, pw = textWidth(str2) + 4, px = x0 + 4 + textWidth(dd); scr.rect(px, y + 8, pw, 7, left <= 5 ? H : M); scr.text(str2, px + 2, y + 9, left <= 5 ? K : W); } } } // (the play clock: its own box on the down and distance's row)
     if (b.flag && Math.sin(sec * 8) > -0.3) { const fl = t('tv.gi.flag').toUpperCase(), fx = x0 + 40; scr.rect(fx, y + 8, textWidth(fl) + 4, 7, H); scr.text(fl, fx + 2, y + 9, K); }
   }
   const str = callLine(callText(b.call, sd), sec, callT, b), cy = SH - SAFE_Y - 6;
@@ -952,6 +958,16 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     const e = b.rp ? E[b.rp.i] : b.e;
     if (e && (e.act === 'snap' || e.act === 'kick' || e.act === 'punt' || e.act === 'fg')) {
       const tt = b.rp ? (b.rp.from != null ? lerp(b.rp.from, b.rp.to, clamp((sec - b.rp.t0) / b.rp.dur, 0, 1)) : clamp((sec - b.rp.t0) / b.rp.dur, 0, 1) * (e.rt || 2)) : b.line ? 0 : b.settle ? (e.rt || 2) + k * b.dur : b.kind === 'celebrate' ? (e.rt || 2) : k * b.dur;
+      if (b.kind === 'swap') { // GB-20 the units change, live: the men on the field jog off to their sidelines, the kicking and the return units come on to their marks
+        const pv = E[b.from], end = pv ? playAt(pv, (pv.rt || 2) + 1.5, pv.q) : null, to = playAt(e, 0, e.q), u = clamp(k * 1.05, 0, 1), off = ease(clamp(u / 0.55, 0, 1)), on = ease(clamp((u - 0.3) / 0.65, 0, 1));
+        const benchZ = (tm) => (tm === 0 ? 1 : -1) * (MID + 4), A = [];
+        for (const a of end?.list || []) { if (to.list.some((x) => x.team === a.team && x.i === a.i)) continue; // (a man on both units stays: he walks to his new mark)
+          const dst = [a.at[0] + (a.at[0] > 0 ? -1 : 1) * 3, benchZ(a.team)], p = [lerp(a.at[0], dst[0], off), lerp(a.at[1], dst[1], off)]; if (off >= 1) continue; A.push({ ...a, at: p, key: off > 0 && off < 1 ? 'run' : 'set', head: dst, v: 4, dist: off * 20 }); }
+        for (const a of to.list) { const was = end?.list.find((x) => x.team === a.team && x.i === a.i), src = was ? was.at : [a.at[0], benchZ(a.team)], p = [lerp(src[0], a.at[0], on), lerp(src[1], a.at[1], on)];
+          A.push({ ...a, at: p, key: on > 0 && on < 1 ? 'run' : on >= 1 ? a.key : 'set', head: on < 1 ? a.at : a.head, v: 4.5, dist: on * 24 }); }
+        const sc = { list: A, ball: [to.ball[0], to.ball[1], 0.15], team: to.team, car: null };
+        field(scr, b, k, sec, e, 0, () => mainCam(to.ball[0], to.ball[1]), () => sc); return;
+      }
       if (b.kind === 'celebrate') { // the scorer and his teammates in the end zone (GB-6)
         // (GB-6a his own way (arms up and a jump, the ball spiked, a finger to the sky, a flex, or a dance his team joins);
         // the team-mates who were near run to him and gather round, the rest come jogging; first wide from the end zone,

@@ -41,10 +41,30 @@ These came up building Grid Iron on the engine, and are part of it for every spo
 | MX-14 | **An escape is nobody winning, everywhere.** It is never the engaged's win in disguise: a read escaped is a man **not fooled, but slower to it** (a beat later, or nothing seen before the snap is called); a hand on the passer escaped is **still on him**; a ball escaped is a **catchable ball, played as it comes**. Only the counter is the engaged's own result. | Report |
 | MX-15 | **A read**: lost, he is fooled (he sees it the other way, or bites); escaped, MX-14; countered, he is through it and a step ahead (he jumps the route, the throw, the snap count). | Report |
 | MX-16 | **The engager going somewhere through the engaged keeps his feet on an escape**: a runner wrapped and still driving, a rusher on his blocker with the passer behind him. A little of his ground, not nothing, so a stalemate still closes on the target as it does on a field. | Report |
-| MX-17 | **The counter lever, per phase** (`cOn`): which plays the engaged can counter-punch at all. A play he cannot counter, the opposite counter only escapes it. Grid Iron: a run block countered only off a reach (speed); a pass rush only off a bull rush (power: anchored and turned); a tackle only by a runner's speed or agility (a hit or a wrap-up cannot be countered, only escaped); a route only at the release (power) or the break (agility); a read only on its speed or technique. | Auto · Report |
+| MX-17 | *(Withdrawn, 7 December: no matchup has plays its engaged cannot counter. Every counter stands to every play as lose, escape or counter, by its table: MX-21.)* | — |
 | MX-18 | **A throw's engaged is the cover who can get to where it is going** in its air time; nobody there, the throw is the passer's (MX-4). Won, his man is thrown open; escaped, a catchable ball; countered, the cover read it and it comes off his man toward the cover. Off the mark is otherwise only the rush's doing. | Auto · Report |
 | MX-19 | **A crowd is one matchup** (MX-10): several men up for one ball, on one runner, on one passer, roll together with their side's number raised, never one roll each (which would make a crowd near certain). | Report |
 | MX-20 | **A beaten man has no block in him** until he has turned (his recovery from his PAST): the man who beat him runs by, not into a fresh matchup with him. | Report |
+
+
+## MX-D Every matchup a table (7 December)
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| MX-21 | **Every Grid Iron matchup is a table in the tuner** (Build → Tuner → Grid Iron matchups, `js/content/gridmatch.js`): the engager's four plays and the engaged's four counters, one on each trait, each named and saying what it does; how many phases the engager must win in a row for the end result; and a 4×4 grid of how each counter stands to each play (L the counter loses, E it escapes, C it counters). The default is the basic pattern (MX-7): with even men a quarter lost, a half escaped, a quarter countered. Balance is made by editing a table, and every exception says so in the table (today: the run block's drive and scoop, the tackle's hit and dive, the throw's lead and back-shoulder ball, and the catch point's hit and high point). | Auto |
+| MX-22 | **No odds.** Nothing in a Grid Iron play happens by a percentage: a man goes to where his job takes him by his PAST, and when he meets someone it is a matchup from its table. What used to be odds are now matchups (the slip round a man, the strength at contact, the hand up at the line, a beaten man's grab and whether he hides it, the ball in the hit, a hurt man, the kick, the field goal, the block of a kick, the punt's hang against the returner's hands, the snap count against the line, a loose ball) or a man's own call by what he sees and who he is (the green dog when he reads the back staying in, the passer pumping when his man is covered, running when there is room, throwing it away with a man on him, a side going for it or for two by its boldness, the timeouts, the ice, the spike, the deferral). Officials throw a flag only for what they see. | Auto |
+
+### What does not fit yet
+
+1. **The calls** (the offence's play, the defence's, the run's side, the draw, the audible's new play) are still the
+   coordinators' choices weighed by the situation, not matchups: a call is a choice, not a meeting of two men. They could
+   become a matchup between the two coordinators (the call against the read table) once coaches carry PAST.
+2. **The coin toss** is a coin.
+3. **The physics of a loose ball** (how a bounce goes off its points) and the small spread in where men line up on a
+   return are the world's, not a resolution.
+4. **The opposite-trait shift** (MX-9) is itself a roll on the gap between the two men's numbers: the softening the
+   design asks for, kept.
+5. **Delay of game** is no longer called: nothing in the game at the line runs the play clock out yet.
 
 ## Answered (were open)
 

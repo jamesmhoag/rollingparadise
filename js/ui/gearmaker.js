@@ -61,6 +61,8 @@ function pieceForm(F) {
   // the emblem: a symbol, its colour (and, given `mats`, what it is made of)
   const emblem = (L, withMat) => [h('span', { class: 'cap', text: t('gear.part.emblem') }), field('symbol', F.select(['look', 'symbol', 'id'], syms, L.symbol?.id || null), ['look', 'symbol']),
     L.symbol ? field('symbolColor', colour(['look', 'symbol', 'color'], L.symbol.color), ['look', 'symbol', 'color']) : null,
+    field('teamMark', F.select(['look', 'teamMark', 'code'], [['', t('gear.symbol.none')], ...Object.keys(D.LOGOS || {}).map((k) => [k, k])], L.teamMark?.code || ''), ['look', 'teamMark', 'code']),
+    L.teamMark?.code ? field('teamMarkColor', colour(['look', 'teamMark', 'color'], L.teamMark.color || ''), ['look', 'teamMark', 'color']) : null,
     L.symbol && withMat ? field('symbolMat', F.select(['look', 'symbol', 'mat'], [[null, t('gear.symbol.plain')], ...Object.entries(FINISHES).map(([k, Fi]) => [k, Fi.name])], L.symbol.mat || null), ['look', 'symbol', 'mat']) : null];
   const syms = [[null, t('gear.symbol.none')], ...Object.keys(SYMBOLS).map((k) => [k, k])];
   const preview = (el, key) => h('div', {}, h('span', { class: 'cap', text: t('maker.preview') }), el, h('p', { class: 'sub', text: t(key) }));

@@ -1,0 +1,96 @@
+// MX-21 Grid Iron's matchups, every one of them, as data the tuner edits (Build → Tuner → Grid Iron matchups). Each is
+// an engager (his skill: a) against the engaged (b). The engager brings four plays and the engaged four counters, one
+// on each trait (pow power, agi agility, spd speed, tec technique), each with its name and what it does when it comes
+// off. rel: for each play, how each counter stands to it, in the order power, agility, speed, technique: L the engaged
+// loses (the play's result), E he escapes it (nobody wins), C he counters it (his own result, and the next roll his).
+// The basic pattern: the counter on the play's own trait loses to it, the opposite one (power and agility, speed and
+// technique) counters it, the other two escape it: with even men a quarter won, a half escaped, a quarter countered.
+// phases: how many plays in a row the engager must win for the matchup's end result (each a roll of its own).
+// No odds anywhere: what happens is the plays, the counters, the men's PAST in their skills, and these tables.
+export const TRAITS = ['pow', 'agi', 'spd', 'tec'];
+export const BASIC = { pow: 'LCEE', agi: 'CLEE', spd: 'EELC', tec: 'EECL' };
+const mk = (about, a, b, plays, counters, phases = 1, rel = BASIC) => ({ about, a, b, phases, plays: Object.fromEntries(TRAITS.map((m, i) => [m, { name: plays[i][0], does: plays[i][1] }])), counters: Object.fromEntries(TRAITS.map((m, i) => [m, { name: counters[i][0], does: counters[i][1] }])), rel: { ...rel } });
+
+export const GRID_MATCH = {
+  runblock: mk('A run block: the blocker on the man in front of him', 'blocking', 'defending',
+    [['Drive', 'moves him back off the ball: the hole opens'], ['Scoop', 'turns him sideways out of the lane'], ['Reach', 'gets to his outside shoulder first and seals him'], ['Leverage', 'a little of each: inside hands, low pads']],
+    [['Anchor', 'stands him up and gives no ground, then pushes the pile back'], ['Rip', 'swims under and off the block toward the ball'], ['Slant', 'beats him across his face to the gap'], ['Read', 'feels where the play goes and fills it']], 1,
+    { ...BASIC, pow: 'LEEE', agi: 'ELEE' }), // (balanced: a drive and a scoop with a man's weight behind them are only escaped, not turned round; a reach and leverage can be)
+  passrush: mk('A pass rush: the rusher on his protector', 'defending', 'blocking',
+    [['Bull', 'drives him back into the passer\'s lap'], ['Spin', 'spins off him inside or out'], ['Speed', 'runs the arc round him'], ['Hands', 'swats his hands down and slips by']],
+    [['Anchor', 'sits down on the bull rush and stops it dead, then turns him'], ['Mirror', 'slides with him, square, and rides him past'], ['Kick slide', 'gets depth and pushes the speed rush wide past the passer'], ['Punch', 'gets his hands on first and controls him']]),
+  tackle: mk('A tackle: the tackler on the man with the ball', 'tackling', 'carrying',
+    [['Hit', 'a shoulder through him: stopped where he stands, driven back'], ['Strip', 'an arm at the ball as he wraps'], ['Dive', 'at the legs: down, falling forward'], ['Wrap', 'arms round him, a sure tackle']],
+    [['Stiff arm', 'the arm in his face: out of it, the tackler on the grass'], ['Spin', 'spins out of the arms'], ['Sprint', 'outruns the angle'], ['Cut', 'a step one way and away the other']], 2,
+    { ...BASIC, pow: 'LEEE', spd: 'EELE' }), // (balanced: a square hit and a dive at the legs cannot be counter-punched, only escaped, as the strip and the wrap can)
+  wrapped: mk('A tackle\'s second phase: the runner wrapped up, still going', 'tackling', 'carrying',
+    [['Drive down', 'puts him on the ground'], ['Twist', 'turns him down'], ['Trip', 'takes the legs'], ['Roll', 'rolls him over']],
+    [['Leg drive', 'drives on for more ground, then out of it'], ['Twist out', 'twists free'], ['Lunge', 'lunges on and away'], ['Balance', 'keeps his feet and goes on']]),
+  route: mk('A route against the man covering it, at the release and each break', 'running', 'defending',
+    [['Release', 'through the jam'], ['Break', 'cuts away at the break'], ['Stem', 'runs past him'], ['Craft', 'sells one way, goes the other']],
+    [['Jam', 'gets hands on and knocks him off his line'], ['Undercut', 'jumps the break and sits under the route'], ['Trail', 'runs with him step for step'], ['Read', 'reads the route and is there first']]),
+  sack: mk('The rush on the passer, once there', 'defending', 'passing',
+    [['Bull', 'drives him down'], ['Swipe', 'an arm at the ball: it comes out'], ['Chase', 'runs him down'], ['Contain', 'wraps him up in the pocket']],
+    [['Step up', 'steps into the pocket, out of the arms'], ['Spin out', 'spins out of it, on the move'], ['Escape', 'runs from it, out of the pocket'], ['Get it out', 'gets rid of the ball as he is hit']], 1,
+    { ...BASIC, pow: 'LEEE', tec: 'EEEL' }), // (balanced: a man driving through him or wrapping him up in the pocket can be slipped, not turned round)
+  ball: mk('The play on the ball at the catch point: the cover against the receiver', 'defending', 'catching',
+    [['Hit', 'hits him as it arrives: the ball out'], ['Rake', 'an arm through his hands'], ['Undercut', 'in front of him for it'], ['High point', 'up over him for it']],
+    [['Strong hands', 'takes it through the contact'], ['Adjust', 'turns to it away from the cover'], ['Run through', 'catches it in stride, the cover beaten'], ['Box out', 'keeps the cover behind him']], 1,
+    { ...BASIC, pow: 'LEEE', tec: 'EEEL' }), // (balanced: a hit as it arrives, or a high point over him, can be held on through but not turned into the cover beaten)
+  scramble: mk('Two men on a loose ball', 'carrying', 'carrying',
+    [['Smother', 'falls on it'], ['Scoop', 'picks it up on the bounce'], ['Race', 'gets there first'], ['Secure', 'covers it up']],
+    [['Rip', 'rips it out of the pile'], ['Poke', 'pokes it away'], ['Beat him', 'beats him to it'], ['Strip', 'takes it off him']]),
+  check: mk('A read at a distance: what one man shows the other (a fake, a stem, a blitz, a look)', 'running', 'reading',
+    [['Sell', 'sells it hard: he bites'], ['Hesitate', 'a hitch: he is frozen'], ['Burst', 'goes before he can see it'], ['Disguise', 'hides it till late']],
+    [['Sit', 'stays home and is not moved'], ['Mirror', 'goes where he goes'], ['Jump', 'reads it early and is ahead of it'], ['Key', 'reads the giveaway and knows']]),
+  adjust: mk('A ball off the receiver: him against the throw', 'catching', 'passing',
+    [['Box', 'gets his body to it'], ['Turn', 'turns back for it'], ['Run under', 'runs under it'], ['Hands', 'hands out for it']],
+    [['Hang', 'it hangs: he gets there'], ['Away', 'it goes away from him'], ['Pace', 'it beats him to the grass'], ['Spin', 'it comes off his hands']]),
+  eyes: mk('The cover reading the passer\'s eyes', 'passing', 'reading',
+    [['Stare', 'stares one way to throw the other: he is looked off'], ['Pump', 'a pump fake: he bites'], ['Quick', 'out before he can read it'], ['Look off', 'eyes, shoulders, then the throw']],
+    [['Sit', 'sits in his area and sees it'], ['Flip', 'turns on it'], ['Break', 'breaks on it as it leaves'], ['Read', 'reads the eyes and jumps it']]),
+  pick: mk('A ball off the receiver toward the cover: the receiver going back for it, the defender playing it', 'catching', 'defending',
+    [['Fight', 'fights back for it: his'], ['Reach', 'reaches across him'], ['Come back', 'comes back to it first'], ['Hands', 'gets his hands on it']],
+    [['Box out', 'knocks it away'], ['Undercut', 'steps in front'], ['Beat him', 'gets to it first: knocked down'], ['Pick', 'catches it: intercepted']]),
+  place: mk('The throw: the passer\'s placement against the cover who can get to where it is going', 'passing', 'defending',
+    [['Fastball', 'drilled in on a line, at the body'], ['Touch', 'over the top, to his inside'], ['Lead', 'out in front, in stride'], ['Back shoulder', 'to the side away from the cover']],
+    [['Break up', 'gets a hand to it'], ['Turn', 'turns and plays it'], ['Close', 'closes on it'], ['Read', 'read where it was going: off the man, to him']], 1,
+    { ...BASIC, spd: 'EECC', tec: 'EECC' }), // (balanced: a ball led out in front or to a shoulder is there to be read or closed on, either way)
+  read: mk('The passer reading a route against its cover', 'reading', 'defending',
+    [['Key', 'reads the cover\'s leverage'], ['Scan', 'works the field'], ['Snap', 'reads it at once'], ['Progress', 'through his reads in order']],
+    [['Disguise', 'shows one thing, plays another: he is fooled'], ['Rotate', 'rotates late'], ['Bait', 'baits the throw'], ['Mask', 'hides it, he is unsure']]),
+  // (the matchups that were odds before: each now his plays against the other's)
+  slip: mk('An elusive man going round the man in his way (a block, a tackler) rather than through him (two phases: round him only if he wins both)', 'carrying', 'tackling',
+    [['Jump cut', 'jumps out of his reach'], ['Juke', 'one way, then the other'], ['Bounce', 'bounces outside him'], ['Dip', 'dips under him']],
+    [['Square', 'squares him up: he has to go through'], ['Shuffle', 'shuffles with him'], ['Angle', 'takes the angle away'], ['Breakdown', 'breaks down and waits']], 2),
+  contest: mk('Strength at contact: who holds on (the catch through the hit, the ball through the sack, the wrap)', 'catching', 'defending',
+    [['Grip', 'holds on'], ['Twist', 'twists it free of him'], ['Pull', 'pulls through'], ['Secure', 'keeps it tight']],
+    [['Rip', 'rips it loose'], ['Pry', 'pries it out'], ['Punch', 'punches it out'], ['Peel', 'peels a finger off it']]),
+  tip: mk('A hand up at the line: the rusher in front of the passer against the throw (two phases: tipped only if he wins both)', 'defending', 'passing',
+    [['Jump', 'jumps into the lane'], ['Arms up', 'gets his arms up'], ['Read', 'reads the release'], ['Bat', 'times the bat']],
+    [['Throw over', 'throws over him'], ['Slide', 'slides to a new lane'], ['Quick', 'out before he is up'], ['Arm angle', 'drops his arm round him']], 2),
+  grab: mk('A man beaten reaching back to hold (a lineman on his rusher, a cover on his receiver): the foul is only called if an official sees it', 'blocking', 'defending',
+    [['Grab', 'gets a fist of jersey: holds him up'], ['Hook', 'hooks his arm'], ['Lunge', 'lunges and catches him'], ['Hide', 'holds where no one sees it']],
+    [['Swat', 'swats the hands off: free'], ['Spin', 'spins out of it'], ['Run on', 'runs out of it'], ['Sell', 'sells it to the official']], 1),
+  secure: mk('The ball in the hit: the man with it against the hit or the strip (three phases: he has to lose all three to put it on the ground)', 'tackling', 'carrying',
+    [['Punch', 'punches at the ball'], ['Rip', 'rips at it'], ['Hit', 'hits it as he goes down'], ['Peel', 'peels it out']],
+    [['Tuck', 'tucks it high and tight'], ['Two hands', 'covers it with both'], ['Fall on it', 'falls on it'], ['High', 'holds it high and away']], 3),
+  hurt: mk('A hard hit and who comes off worse (five phases: a man is hurt only when he loses all five)', 'tackling', 'carrying',
+    [['Crack', 'a big hit square on'], ['Twist', 'a twist as he goes down'], ['Collide', 'full speed into him'], ['Landing', 'lands on him']],
+    [['Brace', 'braced for it'], ['Roll', 'rolls with it'], ['Ride', 'rides it out'], ['Fall right', 'falls the right way']], 5),
+  kick: mk('A kick (a kickoff, a punt, a field goal) against what it has to beat: the distance, the rush, the wind', 'kicking', 'kicking',
+    [['Boom', 'all leg: as far as it goes'], ['Hook', 'curls it where he wants it'], ['Line drive', 'low and fast'], ['Placement', 'exactly where he aimed']],
+    [['Short', 'comes up short'], ['Wide', 'drifts wide'], ['Out', 'carries out of bounds'], ['Hangs', 'hangs and dies']]),
+  catchKick: mk('A returner under a punt: the hang and the spin against his hands (three phases: a muff only when he loses all three)', 'kicking', 'catching',
+    [['Hang', 'hangs up there forever'], ['Knuckle', 'knuckles as it comes down'], ['Spiral', 'a tight spiral that turns over'], ['Spin', 'spinning away from him']],
+    [['Basket', 'basket catch, body behind it'], ['Hands', 'snatches it'], ['Step up', 'steps up to it early'], ['Watch it in', 'watches it all the way in']], 3),
+  cadence: mk('The snap count: the passer\'s cadence against a lineman across from him (five phases: early only if he loses all five)', 'passing', 'reading',
+    [['Hard count', 'a sudden bark: he jumps'], ['Stutter', 'a broken rhythm'], ['Quick', 'the ball out on the first sound'], ['Rhythm', 'the same every time, then not']],
+    [['Ball', 'watches the ball, not the man'], ['Patience', 'sits on it'], ['Get-off', 'a perfect jump at the snap'], ['Tell', 'reads the center\'s tell']], 5),
+  blockKick: mk('A rusher getting a hand on a kick (three phases: blocked only when the kicker loses all three)', 'defending', 'kicking',
+    [['Leap', 'leaps over the line'], ['Swim', 'swims through the gap'], ['Edge', 'comes off the edge'], ['Time it', 'times the snap']],
+    [['Get it up', 'gets it up quickly'], ['Angle', 'kicks round him'], ['Quick', 'out before he is there'], ['Trajectory', 'gets it over him']], 3),
+  fieldGoal: mk('A field goal or an extra point: the kicker against the kick (its distance, the snap, the hold)', 'kicking', 'kicking',
+    [['Leg', 'plenty of leg'], ['Draw', 'a little draw onto the posts'], ['Through', 'through it fast'], ['Line', 'straight down the middle']],
+    [['Short', 'falls short'], ['Hook', 'hooks wide'], ['Push', 'pushes wide'], ['Doinks', 'off the upright']]),
+};

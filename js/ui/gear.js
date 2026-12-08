@@ -9,6 +9,7 @@
 // closure, pockets, emblem, each made of its own material in its own colour, shaded as cloth that hangs.
 // What is drawn here is the piece's place and its stand-in: where the renderer is there, each is a body made of its
 // materials (ui/gear3d.js: the same material a die of it has), and this drawing gives way to it.
+import { logoSvg } from '../content/gridlogos.js';
 import { h } from './core.js';
 import * as D from '../data.js';
 import { thing } from './thing.js';
@@ -22,7 +23,9 @@ import { loadMeta } from '../run.js';
 
 const lookFinish = (L, over = {}) => ({ m: L.mat, color: L.color, glint: L.glint, sparkle: L.sparkle, ...over });
 // the emblem of a look, in its own material (lit as the piece is)
-const emblemEl = (L, cls) => (L.symbol ? finishSvg(symEl(L.symbol.id, L.symbol.color, cls), L.symbol.mat ? lookFinish(L, { m: L.symbol.mat, color: L.symbol.color }) : null) : null);
+// (GT-6 a team's mark on it, in its own colours or one colour of the piece's choosing)
+const teamMarkEl = (M, cls) => { const sp = D.LOGOS?.[M.code]; if (!sp) return null; const el = h('span', { class: `${cls} gteam` }); el.innerHTML = logoSvg(M.color ? { ...sp, letterColour: M.color, motifColour: M.color, frameColour: M.color } : sp, 24); return el; };
+const emblemEl = (L, cls) => (L.teamMark?.code ? teamMarkEl(L.teamMark, cls) : L.symbol ? finishSvg(symEl(L.symbol.id, L.symbol.color, cls), L.symbol.mat ? lookFinish(L, { m: L.symbol.mat, color: L.symbol.color }) : null) : null);
 
 // ---------- wallets ----------
 // things tucked in a row `room` px wide: each laps over the one before by as much as it takes for all to show

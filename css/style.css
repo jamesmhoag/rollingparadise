@@ -2015,3 +2015,18 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .statsite .site-t { border-collapse: collapse; width: 100%; } .statsite .site-t th, .statsite .site-t td { padding: 2px 6px; border-bottom: 1px solid #d7d3c6; text-align: left; } .statsite .site-t td { text-align: right; }
 .statsite .site-lead ul, .statsite .site-list { margin: 4px 0 8px; padding-left: 16px; } .statsite .dim { color: #6b6658; }
 .statsite .site-dh { width: 100%; text-align: left; color: #1d2230; margin-top: 3px; } .statsite .site-drive { margin: 2px 0 6px; padding-left: 22px; }
+
+/* MX-21 the Grid Iron matchups in the tuner */
+.mx .mx-kind { border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
+.mx .mx-kind summary { cursor: pointer; }
+.mx .mx-sides { gap: 12px; align-items: flex-start; }
+.mx table { border-collapse: collapse; } .mx th, .mx td { padding: 2px 4px; text-align: left; vertical-align: middle; }
+.mx .mx-side input { width: 150px; } .mx .mx-side td:last-child input { width: 300px; }
+.mx .mx-tr { font-weight: 700; } .mx .mx-pow { color: #e57a5a; } .mx .mx-agi { color: #7ad18a; } .mx .mx-spd { color: #6fb4ff; } .mx .mx-tec { color: #d8b45a; }
+.mx .mx-rel { min-width: 30px; font-weight: 700; } .mx .mx-L { color: #ff8b7a; } .mx .mx-E { color: #c9c9c9; } .mx .mx-C { color: #8be08b; }
+
+/* GT-6 the Logo maker */
+.lg-side { display: flex; flex-direction: column; gap: 6px; }
+.lg-pic { image-rendering: pixelated; border-radius: 4px; }
+.lg-gear { display: grid; place-items: center; width: 70px; height: 70px; border-radius: 8px; }
+.lg-jacket { background: linear-gradient(180deg, #3b2f5c, #241c3a); } .lg-wallet { background: linear-gradient(180deg, #6b4a2b, #4a321c); }
