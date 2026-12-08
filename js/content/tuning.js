@@ -760,7 +760,7 @@ export const TUNING = {
     openTrail: 0.7, // GM-13 a man-covered receiver is open his man this far behind
     scrambleBack: 3, // … receivers come back toward him (yards)
     refLook: 30, // the officials: how far an official reads a foul (yards, by his sharpness)
-    refSpan: 1.05, // … and how wide he looks either side of where he faces (radians)
+    refSpan: 0.45, // … and how wide he looks either side of where he faces (radians)
     tiredFlags: 1.2, // tired players draw more flags
     twoAggr: 0.85, // MX-21 a side this bold (its aggression) goes for two whenever it scores, not only by the chart
     goAggr: 0.55, // MX-21 … and goes for it on fourth and short past midfield

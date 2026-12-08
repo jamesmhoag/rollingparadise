@@ -1083,13 +1083,21 @@ export function playSnap(ctx) {
   // the back judge deep), each looking at his part of the field. A foul is seen by one who has it within his look (his
   // reach by his technique), within his eyes' span from where he is facing, and in clear sight: no body between him and
   // the hands, the fouling man's own body hiding them as often as anyone's. Seen, he throws it by how sharp he is.
-  function flagHold(blk, def) { if (!blk || blk.side !== 0) return false; if (blk.disc >= 0.5 || !def) return false; const g = trial([blk], [def], 'grab', 'blocking', 'defending'); if (g.res !== 'win') return false; if (g.m !== 'tec' && seenBy(blk, def)) pens.push({ kind: 'hold', who: blk.i, side: 0 }); return true; } // (MX-21 a disciplined man, or a fresh one, does not grab; one who does holds him only if his grab wins it, and hides it with his technique)
+  // GR-10a holding is not a move anyone makes: it is what a beaten blocker's hands do when his discipline has worn thin
+  // (tired, frustrated, already flagged: ctx.disc), the man he had going by him. Called only if an official sees it: each
+  // official looks where the ball is (the referee and the umpire at the passer or the runner, the judges across at the
+  // ball), watches one thing at a time (once he has his eyes on one, the next second is that), and cannot see through
+  // bodies, so what is called is mostly in the open, behind the line, near the ball.
+  function flagHold(blk, def) { if (!blk || blk.side !== 0 || !def) return false; if (blk.disc >= 0.5 || blk.disc > (blk.p.disc ?? 0.5) * 0.7) return false; /* (worn: his discipline three tenths or more below his own, by his legs and his side's mood) */ if (seenBy(blk, def)) pens.push({ kind: 'hold', who: blk.i, side: 0 }); return true; }
   function seenBy(foul, on) {
     const sp = { d: on.d + (foul.d - on.d) * 0.35, w: on.w + (foul.w - on.w) * 0.35 }; // (the hands: on the man held, just his side of him)
+    const bp = car ? [car.d, car.w] : ball.flight ? [ball.flight.to[0], ball.flight.to[1]] : [QB.d, QB.w];
     for (const o of crew) {
+      if ((o.busyTo ?? -1) > t) continue; // (his eyes are on something else)
       const vd = sp.d - o.d, vw = sp.w - o.w, l = hyp(vd, vw) || 1e-3; if (l > T.refLook * (0.6 + 0.4 * o.tec)) continue;
-      if ((vd * o.fd + vw * o.fw) / l < Math.cos(T.refSpan)) continue; // (not where he is looking)
-      let clear = true; for (const x of A) { if (x === on) continue; const u = ((x.d - o.d) * vd + (x.w - o.w) * vw) / (l * l); if (u <= 0 || u >= 1) continue; const px = o.d + vd * u - x.d, pw = o.w + vw * u - x.w; if (hyp(px, pw) < body(x) * 0.9) { clear = false; break; } }
-      if (clear) return true; }
+      const fd = bp[0] - o.d, fw = bp[1] - o.w, fl = hyp(fd, fw) || 1; // (looking at the ball)
+      if ((vd * fd + vw * fw) / (l * fl) < Math.cos(T.refSpan)) continue; // (not where he is looking)
+      let clear = true; for (const x of A) { if (x === on) continue; const u = ((x.d - o.d) * vd + (x.w - o.w) * vw) / (l * l); if (u <= 0 || u >= 1) continue; const px = o.d + vd * u - x.d, pw = o.w + vw * u - x.w; if (hyp(px, pw) < body(x) * 1.4) { clear = false; break; } /* (a body, his pads and his arms, in the way) */ }
+      if (clear) { o.busyTo = t + 1; return true; } }
     return false; }
 }

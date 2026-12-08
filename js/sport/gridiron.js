@@ -74,8 +74,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const edge = (k) => T.edge * s[k];
   // (a man's numbers in a matchup, times this: his side's edge, his legs, his side's mood)
   // (a man's discipline as he plays: lower tired, lower frustrated, GR-10)
-  const discOf = (k, i) => pl(k, i).disc / (1 + T.tiredFlags * 0.5 * (1 - legs(k, i)) + T.moodFlags * 0.5 * mood[k]);
-  const num = (k, i) => clamp(1 + edge(k) + T.legs * (legs(k, i) - 1) - T.mood * mood[k] * 0.5, 0.5, 1.5);
+  // (GR-10a a man flagged plays it straighter after: his discipline up for the rest of the game, his edge a little down)
+  const caution = [new Map(), new Map()], cautionOf = (k, i) => caution[k].get(lu[k][i]) ?? 0;
+  const discOf = (k, i) => (pl(k, i).disc * (1 + cautionOf(k, i))) / (1 + T.tiredFlags * 0.5 * (1 - legs(k, i)) + T.moodFlags * 0.5 * mood[k]);
+  const num = (k, i) => clamp(1 + edge(k) + T.legs * (legs(k, i) - 1) - T.mood * mood[k] * 0.5 - 0.12 * cautionOf(k, i), 0.5, 1.5); // (a man playing it safe after a flag gets beaten a little more)
   const left = () => quarterSecs(q) - t, half = () => (q <= 2 ? 1 : q <= 4 ? 2 : 3), lead = (k) => score[k] - score[1 - k];
   const late = (k, secs) => (q === 4 || q === 2) && left() <= secs;
   // (BK-30 each play's part in the players' lines, kept on it, so a bet can be judged as the game stands at any play:
@@ -470,6 +472,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (pf('hold') && !turned && (yds > 0 || r.res === 'td')) pen = { kind: 'hold', team: k, who: pf('hold').who, yds: -Math.min(10, Math.floor(yl / 2)) };
     if (!pen && pf('dpi') && r.res === 'inc') pen = { kind: 'dpi', team: dk, who: pf('dpi').who, yds: Math.max(1, Math.min(Math.round(pf('dpi').at), 99 - yl)) };
     if (!pen && (r.kind === 'sack' || r.moves.some((m) => m.kind === 'hurry'))) { const hm = r.moves.find((m) => m.kind === 'hurried' || m.kind === 'hurry'), hb = hm ? (hm.kind === 'hurried' ? hm.by : hm.of) : -1, by = hb >= 11 && pl(dk, hb).disc < 0.65 && wins(tr('lateHit', pl(dk, hb), pl(k, QB), 'defending', 'passing')) ? hb : -1; /* (MX-21 a late shot: the man who got there after the ball was gone, undisciplined, and his shot won) */ if (by >= 0) pen = { kind: 'rough', team: dk, who: by, yds: Math.min(15, Math.floor((100 - yl) / 2)) }; }
+    if (pen?.who != null && pen.who >= 0) { const side = pen.team, pi = pen.who >= 11 ? pen.who : pen.who; caution[side].set(lu[side][pi], Math.min(0.6, (caution[side].get(lu[side][pi]) ?? 0) + 0.25)); } // (GR-10a flagged once, he backs off it)
     if (!pen && pf('mask') && r.res === 'tackle' && !turned) pen = { kind: 'mask', team: dk, who: pf('mask').who, yds: Math.min(15, Math.floor((100 - Math.min(99, yl + Math.max(0, yds))) / 2)) };
     if (!pen && pf('dhold') && r.kind === 'pass' && !turned && (r.res === 'inc' || r.caught) && yds < 10) pen = { kind: 'dhold', team: dk, who: pf('dhold').who, yds: Math.min(5, Math.floor((100 - yl) / 2)) }; // (the cover seen grabbing, GR-10)
     if (pen) { // enforced: the offence's back from the spot of the snap; the defence's on top of the play (from where it ended for a face mask)
