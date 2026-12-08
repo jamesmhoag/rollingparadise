@@ -399,16 +399,19 @@ function loungePanel() {
 // Checked there once it is over. Games your tickets need from earlier floors are on the big board too, to check.
 // An Athlete Pack at the counter (docs/ATHLETE-CARDS.md): a foil pack of the season's set, torn open as a trick pack is
 // (ui/foilpack.js), five cards inside, the chase card at the back, each new one marked
+// AC-9 a pack for each sport: its own collection's cards only, its own colourway
 function packBtn() {
-  const run = app.run, cost = R.athletePackPrice(run), season = R.cardSeason();
-  const b = btn(tx('book.athletePack', { amt: cents(cost), season }), async () => {
-    const before = new Set(Object.keys(AC.collection().have).filter((k) => AC.owned(k) > 0)), got = R.buyAthletePack(run);
-    if (!got) return tryDo(false, b, tx('book.athletePack.short'));
-    sfx('earn', 0, { n: cost }); hud(); closePanel(true);
-    await openPack(1, got, run.cls, { pack: AC.packOf(season), done: tx('book.athletePack.done'), fanned: tx('book.athletePack.fanned'), spread: 150, card: (c) => { const e = athleteCard(c, 1); if (!before.has(c.id)) e.append(h('i', { class: 'ac-new', text: tx('ac.new') })); return e; } });
-    bookPanel();
-  }, () => tx('book.athletePack.tip', { amt: cents(cost), n: D.TUNING.athletes.perPack, season }), 'small');
-  return b;
+  const run = app.run, cost = R.athletePackPrice(run), season = R.cardSeason(), sports = R.athleteSet().collections.map((c) => c.sport);
+  const one = (sport) => { const name = D.SPORTS.find((x) => x.id === sport)?.name ?? sport;
+    const b = btn(name, async () => {
+      const before = new Set(Object.keys(AC.collection().have).filter((k) => AC.owned(k) > 0)), got = R.buyAthletePack(run, sport);
+      if (!got) return tryDo(false, b, tx('book.athletePack.short'));
+      sfx('earn', 0, { n: cost }); hud(); closePanel(true);
+      await openPack(1, got, run.cls, { pack: AC.packOf(season, sport), done: tx('book.athletePack.done'), fanned: tx('book.athletePack.fanned'), spread: 150, card: (c) => { const e = athleteCard(c, 1); if (!before.has(c.id)) e.append(h('i', { class: 'ac-new', text: tx('ac.new') })); return e; } });
+      bookPanel();
+    }, () => tx('book.athletePack.sportTip', { amt: cents(cost), n: D.TUNING.athletes.perPack, season, sport: name }), 'small');
+    return b; };
+  return h('span', { class: 'row ac-packs', style: { gap: '4px', alignItems: 'center' } }, h('small', { class: 'dim', text: tx('book.athletePack.row', { amt: cents(cost), season }) }), ...sports.map(one));
 }
 function bookPanel() {
   const run = app.run, B = run.fs.book; openBook(run); let stake = Math.min(Math.max(B.min, 0), run.purse), parlay = false;

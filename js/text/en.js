@@ -1557,6 +1557,8 @@ export default {
   "floor.are-you-here-to": "“Are you here to gamble?” Bet on a game and its set comes on. Watch it through, or play a table: games go on while you are at the table.",
   "floor.gift.trade": "Trade gift card",
   "floor.gift.done": "{name} traded.",
+  "book.athletePack.row": "Season {season} Athlete Packs, {amt}:",
+  "book.athletePack.sportTip": "<b>A {sport} pack</b><p>{n} cards of the Season {season} {sport} collection for {amt}, the chase card at the back.</p>",
   "book.athletePack": "Season {season} Athlete Pack · {amt}",
   "book.athletePack.tip": "<b>Athlete Pack</b><p>A foil pack of season {season}'s set: {n} cards, the top performers of each sport. They go into your collection, kept from run to run (the Library's Athletes tab). For collecting only.</p>",
   "book.athletePack.short": "Not enough in your purse.",
@@ -2177,6 +2179,9 @@ export default {
   "library.everything-in-the-game": "Everything in the game, as it looks on the table. What you own is marked in green.",
   "library.everything-in-the-game-2": "Everything in the game, as it looks on the table. Hover any piece for its full text.",
   // ---------- parts (moved from the code by tools/extract-text.mjs) ----------
+  "ac.back.before": "PRE",
+  "ac.back.now": "S{season}",
+  "ac.back.foot": "Paradise Sports · Season {season} Athletes",
   "ac.season": "This season",
   "ac.no-games": "no games yet",
   "ac.games": "Games",

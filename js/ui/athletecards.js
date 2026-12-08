@@ -39,7 +39,7 @@ function figureOf(scr, card) {
     const pk = sp === 'globall' ? { GK: 'dive', DF: 'head', MF: 'follow' }[card.pos] || 'strike' : card.rank % 3 === 0 ? 'follow' : card.rank % 3 === 1 ? 'strike' : 'leap';
     const j = athlete(scr, GF[pk] || GF.strike, look, { x: 30, y: FOOT, z: 2.3, build: BUILDS[sp], yaw: 0.55, pitch: 0.12, pat, accent, ...head });
     const f = j?.[11] || [40, FOOT - 6]; scr.disc(f[0] + 6, f[1] - 4, 4, K); scr.disc(f[0] + 6, f[1] - 4, 3, W); return; }
-  if (sp === 'gridiron') { const qb = card.pos === 'QB', pose = GP[qb ? 'cock' : { WR: 'sky', TE: 'sky', RB: 'drive', K: 'punt', P: 'punt', DE: 'wrap', DT: 'wrap', OLB: 'wrap', MLB: 'wrap', CB: 'armsUp', FS: 'armsUp', SS: 'armsUp' }[card.pos] || 'stance3'] || GP.stance2;
+  if (sp === 'gridiron') { const qb = card.pos === 'QB', pose = (card.pos === 'WR' || card.pos === 'TE' ? GF.leap : card.pos === 'RB' ? GF.dive : ['DE', 'DT', 'OLB', 'MLB'].includes(card.pos) ? GP.drive : ['CB', 'FS', 'SS'].includes(card.pos) ? GF.leap : card.pos === 'K' ? GF.strike : null) || GP[qb ? 'cock' : { P: 'punt' }[card.pos] || 'stance3'] || /* (AC-11 in the act: the receiver up for the ball, the back stretching for the line, the rusher driving, the kicker through it) */ GP.stance2;
     const j = athlete(scr, pose, look, { x: 30, y: FOOT, z: 2.2, build: BUILDS.gridiron, yaw: 0.6, pitch: 0.12, pat, accent, ...head });
     const hnd = j?.[qb ? 8 : 9] || [24, 40]; scr.ellipse(hnd[0] + (qb ? -1 : 2), hnd[1] - 1, 4, 3, K); scr.ellipse(hnd[0] + (qb ? -1 : 2), hnd[1] - 1, 3, 2, S); return; }
   if (sp === 'dribblehoops') { const p = findIn(HOOPS, card); if (!p) return;
@@ -78,8 +78,13 @@ const darkOf = (c) => (c === W ? H : c === H ? E : c === E ? M : c === M ? S : K
 // a card: its front, turned over (a click) its back. owned: how many you have (0: an empty sleeve)
 export function athleteCard(card, owned = 1) {
   if (!owned) return h('div', { class: 'ac-card ac-missing', title: t('ac.missing', { rank: card.rank }) }, h('b', { text: `#${card.rank}` }), h('small', { text: t(`ac.sport.${card.sport}`) }));
-  const back = h('div', { class: 'ac-back' }, h('b', { text: card.name }), h('small', { class: 'dim', text: `${t(`ac.sport.${card.sport}`)} · ${t('ac.rank', { rank: card.rank, season: card.id.split(':')[0] })}` }),
-    ...R.athleteBack(card).map(([k, v]) => h('div', { class: 'row between ac-line' }, h('span', { class: 'dim', text: k }), h('span', { text: v }))));
+  // (AC-10 the back as a sports card's: the card's number, the name across a band in the side's colour, the position,
+  // the number and the side, then the season's line in the sport's own columns, last season's row above it)
+  const L = R.athleteLine(card), dark = card.kit?.shirt === 'dark';
+  const table = L ? h('table', { class: 'ac-stats' }, h('tr', {}, h('th', { text: '' }), ...L.cols.map((c) => h('th', { text: c }))), ...L.rows.map((r) => h('tr', {}, ...r.map((x, i) => h(i ? 'td' : 'th', { text: x })))))
+    : h('div', { class: 'ac-lines' }, ...R.athleteBack(card).map(([k, v]) => h('div', { class: 'row between ac-line' }, h('span', { text: k }), h('b', { text: v }))));
+  const back = h('div', { class: 'ac-back' }, h('div', { class: 'ac-bk-no', text: `${card.rank}` }), h('div', { class: `ac-bk-band ${dark ? 'dark' : 'light'}` }, h('b', { text: String(card.name).toUpperCase() }), h('span', { text: [card.pos, card.num != null ? `#${card.num}` : null, card.team].filter(Boolean).join(' · ') })),
+    h('div', { class: 'ac-bk-sub', text: `${t(`ac.sport.${card.sport}`)} · ${t('ac.rank', { rank: card.rank, season: card.id.split(':')[0] })}` }), table, h('div', { class: 'ac-bk-foot', text: t('ac.back.foot', { season: card.id.split(':')[0] }) }));
   const el = h('div', { class: 'ac-card clickable', title: t('ac.flip') }, front(card), back, owned > 1 ? h('i', { class: 'ac-count', text: `×${owned}` }) : null);
   el.onclick = () => el.classList.toggle('flipped');
   return el;

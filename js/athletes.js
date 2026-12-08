@@ -60,13 +60,15 @@ export function progress(set, sport) {
 }
 // An Athlete Pack: `n` cards of the season's set, drawn from the seed (each card as likely; the top three of a
 // collection a third as likely: the chase cards). They go straight into the collection. → [card]
-export function openPack(set, seed, n = 5) {
-  const rng = new RNG(seed >>> 0 || 1), all = cardsOf(set), C = collection(), got = [];
+export function openPack(set, seed, n = 5, sport = null) {
+  const rng = new RNG(seed >>> 0 || 1), all = cardsOf(set).filter((c) => !sport || c.sport === sport), C = collection(), got = []; // (AC-9 a pack is one sport's: its collection's cards only)
   for (let k = 0; k < n; k++) { const c = rng.weighted(all, (x) => (x.rank <= 3 ? 1 : 3)); C.have[c.id] = (C.have[c.id] || 0) + 1; got.push(c); }
   save(); return [...got.filter((c) => c.rank > 3), ...got.filter((c) => c.rank <= 3)]; // (the chase cards at the back, as a pack is packed)
 }
 // An Athlete Pack's look: the season's set on it, a new colourway each season (so a new set's packs are told apart on
 // the counter). For ui/foilpack.js openPack.
+const SPORT_NAME = { gridiron: 'Grid Iron', globall: 'Globall', dribblehoops: 'DribbleHoops', kickball: 'Kickball', packing: 'Prize Packing', fastcar: 'FastCar', beast: 'Beast Racing' };
 const PACK_INKS = [['#d23a3a', '#ffffff', '#1d3a8a'], ['#1d7a3a', '#ffe25a', '#0b2a14'], ['#1d3a8a', '#ff8a00', '#ffffff'], ['#7a2d7a', '#ffd76a', '#22082b']];
-export function packOf(season) { const [color, a, b] = PACK_INKS[(season - 1) % PACK_INKS.length];
-  return { name: `Season ${season} Athletes`, look: { color, ink: '#ffffff', print: { pattern: season % 2 ? 'stripes' : 'diamonds', colors: [a, b] }, symbol: { id: 'star5' } } }; }
+const SPORT_INK = { gridiron: 0, globall: 1, dribblehoops: 2, kickball: 3, packing: 0, fastcar: 2, beast: 1 };
+export function packOf(season, sport = null) { const [color, a, b] = PACK_INKS[(season - 1 + (sport ? SPORT_INK[sport] ?? 0 : 0)) % PACK_INKS.length];
+  return { name: sport ? `Season ${season} ${SPORT_NAME[sport] ?? sport}` : `Season ${season} Athletes`, look: { color, ink: '#ffffff', print: { pattern: season % 2 ? 'stripes' : 'diamonds', colors: [a, b] }, symbol: { id: 'star5' } } }; }

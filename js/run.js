@@ -1075,6 +1075,26 @@ export const cardSeason = () => seasonOf(circuitRound());
 export const athleteSet = () => AC.setOf(cardSeason(), { season: season(), drivers: driverStats, packers: packerStats, beasts: (n) => beastStats(n) });
 export const athletePackPrice = (run) => D.perFloor(D.TUNING.athletes.packPrice, run.floor, 15);
 // the back of a card: this season's line and the career, where the leagues keep them → [[label, value]]
+// AC-10 the back of a card as a sports card's is: the season's line in the columns its sport's fans read (Grid Iron's
+// by position), the season before it on the row above (where there is one), as totals. → { cols, rows: [[label, …]] }
+const BACK_COLS = {
+  gridiron: { QB: [['G', 'gp'], ['CMP', 'cmp'], ['ATT', 'att'], ['YDS', 'pyd'], ['TD', 'ptd'], ['INT', 'int']], RB: [['G', 'gp'], ['CAR', 'car'], ['YDS', 'ryd'], ['AVG', 'ryd/car'], ['TD', 'rtd'], ['REC', 'rec']], WR: [['G', 'gp'], ['REC', 'rec'], ['YDS', 'cyd'], ['AVG', 'cyd/rec'], ['TD', 'ctd']], TE: [['G', 'gp'], ['REC', 'rec'], ['YDS', 'cyd'], ['AVG', 'cyd/rec'], ['TD', 'ctd']], DEF: [['G', 'gp'], ['TKL', 'tkl'], ['SK', 'sk'], ['INT', 'pick'], ['FF', 'ff']], K: [['G', 'gp'], ['FGM', 'fgm'], ['FGA', 'fga'], ['XP', 'xp']], OL: [['G', 'gp']] },
+  globall: { _: [['G', 'gp'], ['GLS', 'goals'], ['AST', 'assists'], ['SH', 'shots'], ['TKL', 'tackles']], GK: [['G', 'gp'], ['SV', 'saves']] },
+  kickball: { _: [['G', 'gp'], ['H', 'h'], ['HR', 'hr'], ['RBI', 'rbi'], ['R', 'r'], ['SO', 'so']], R: [['G', 'gp'], ['K', 'k'], ['OUTS', 'outs']] },
+  dribblehoops: { _: [['G', 'gp'], ['PTS', 'pts'], ['PPG', 'pts/gp'], ['REB', 'reb'], ['AST', 'ast'], ['STL', 'stl'], ['3PM', 'tpm']] },
+};
+const DEF_POS = new Set(['DE', 'DT', 'OLB', 'MLB', 'CB', 'FS', 'SS']), OL_POS = new Set(['LT', 'LG', 'C', 'RG', 'RT', 'P']);
+export function athleteLine(card) {
+  const sp = card.sport, C = BACK_COLS[sp]; if (!C) return null;
+  const pos = sp === 'gridiron' ? (DEF_POS.has(card.pos) ? 'DEF' : OL_POS.has(card.pos) ? 'OL' : card.pos) : card.pos, cols = C[pos] || C._ || C.OL;
+  const list = LEAGUE_STATS[sp]?.[0], team = list ? list.findIndex((x) => x.name === card.team) : -1; if (team < 0) return null;
+  const val = (T, k) => { if (k === 'gp') return T.gp; if (k.includes('/')) { const [a, b] = k.split('/'), d = b === 'gp' ? T.gp : T.tot[b]; return d ? (T.tot[a] || 0) / d : 0; } return T.tot[k] ?? 0; };
+  const fmt = (k, v) => (k.includes('/') ? v.toFixed(1) : String(Math.round(v))); // (no separators: the columns are narrow, as a card's are)
+  const now = F.playerSeason(sp, team, card.name, season()), before = F.playerSeason(sp, team, card.name, null), rows = [];
+  if (before.gp) rows.push([tx('ac.back.before'), ...cols.map(([, k]) => fmt(k, val(before, k)))]);
+  rows.push([tx('ac.back.now', { season: cardSeason() }), ...(now.last ? cols.map(() => '–') : cols.map(([, k]) => fmt(k, val(now, k))))]);
+  return { cols: cols.map(([c]) => c), rows };
+}
 export function athleteBack(card) {
   const out = [];
   if (['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(card.sport)) { const p = keyOf(season(), card.sport, card.team, 99).find((x) => x.name === card.name);
@@ -1085,9 +1105,9 @@ export function athleteBack(card) {
   return out;
 }
 // an Athlete Pack from the Book: its cards go straight into the collection (kept across runs) → [card] or null
-export function buyAthletePack(run) {
+export function buyAthletePack(run, sport = null) {
   const cost = athletePackPrice(run); if (!spend(run, cost, tx('run.athlete-pack'))) return null;
-  return AC.openPack(athleteSet(), run.rng.int(2 ** 31), D.TUNING.athletes.perPack || 5);
+  return AC.openPack(athleteSet(), run.rng.int(2 ** 31), D.TUNING.athletes.perPack || 5, sport); // (AC-9 a sport's own pack)
 }
 // the home side of a game on the wall (its index), or null (a race, a bout)
 export const homeOf = (ev) => { const i = ev?.field?.findIndex((x) => x.home); return i >= 0 ? i : null; };
