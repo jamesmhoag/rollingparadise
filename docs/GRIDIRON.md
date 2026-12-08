@@ -280,6 +280,21 @@ Each built from the list of 7 December 2026 (its item number in brackets).
 | GB-19 | **The story of the game** [13] in the quiet moments (a sideline shot, the huddle, the walk back, the crowd): before it, one side's strength against the other's (where each ranks coming in); during it, how that is going against what was expected (a strength held to nothing, a weakness running riot, a side doing what it does); late, what a side behind needs. A storyline told once, maybe twice, never straight again. | Auto · Lab |
 | PG-11 | **Season totals, ranks beside them** [11, 12]: Grid Iron's numbers before a game are the season's totals (yards, sacks, picks), as football's broadcasts count them; each number with its rank right by it (*1,204 1ST*), a player's position rank beside his position (*QB 2ND*), no "of so many". | Lab |
 
+## Stage 26 — The 8 December list
+
+Each built from the list of 8 December 2026 (its item number in brackets).
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-12b | **The pocket** [5]: at the snap the five kick back into their sets, the centre a yard, the guards a little more, the tackles back and out over two (their set point by how far out they line up), and meet the rush there, each between his man and the passer, a step off him: a cup the passer stands in. The ends line up wide, outside the tackles: up the field round the outside of the man on them to the passer's depth, then they bend the corner in on him; the men inside go straight at him and push the pocket. | Lab · Report |
+| GM-13b | **Out of the pocket** [5]: when the pocket caves in from the inside (a free man on him, or a block pushed back into him) and no rusher holds the edge on one side, the passer gets out that way and runs; a contained edge keeps him in. | Report |
+| GM-33a | **The drop by the concept** [4]: under centre, three steps to about four and a half yards (a quick game), five to about six, seven to about seven and a half, a step either way by the call; from the gun (five yards back) a step to three more. Set, he stands in the pocket ball up, facing down the field. | Auto · Lab |
+| GA-6 | **Eyes down the field** [3]: the backs and the ends in their stance face down the field, and at the snap look up it, not back at the ball, until they are on their way (their heading is then where they run); on a pass the back too. | Lab |
+| GK-10b | **Motion round the back** [2]: a man in motion or shifting across the formation drops off the ball as he comes inside the ends and goes round behind the line, never through his own men, back up to his place once he is past. | Lab |
+| PG-11a | **Fans' numbers** [6]: every count before a game is a whole number, the season's total (with thousands separated: *1,204*), or last season's when none have been played this one; points for and against stay *a game* (*24.3 a game*), as football's broadcasts give them. No decimal touchdowns, sacks or picks anywhere. | Auto · Lab |
+| GT-3a | **Records and streaks, never form** [9]: the pre-game card gives each side's record and streak (*8-5 W3*); the league keeps each side's streak, and the House's line leans on streaks, not form. | Auto · Lab |
+| TV-21a | **The Stat Network is a channel** [7, 8]: after a Grid Iron game the remote's *Stat Network* button tunes the same set to the network's pages, drawn as the set draws (its greens, its letters), and *Back to the game* returns to the broadcast where it was. Pages, stepped with ⇤ ⇥ and scrolled with ▴ ▾: the summary (score by quarter, the team stats: first downs, total yards, passing, rushing, turnovers, sacked, third downs), passing (C/ATT YDS TD INT), rushing (CAR YDS AVG TD LG), receiving (REC YDS TD LG TGT), defense (TKL SK INT FF), kicking (FG LG XP, punts and their average), scoring (each score, its time and the score after it) and the play by play (each drive, down and distance, *1-10*). | Game |
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

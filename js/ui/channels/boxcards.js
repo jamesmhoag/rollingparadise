@@ -4,6 +4,7 @@
 // was and the score after it), DribbleHoops' quarter by quarter and its game flow, each side's players' lines; and
 // before a game, the two sides' numbers a game with their league ranks, and the key matchups by position, the two
 // players close up with their lines against the league's average there.
+import { PER_GAME } from '../../sport/preview.js';
 import { ord } from './teamgame.js';
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth } from '../pix.js';
 import { studioWall, centred } from './packing.js';
@@ -31,7 +32,7 @@ const FOOT = SH - 3;
 const spread = (n, top = 20, base = 18) => { const h = Math.max(base, Math.floor((FOOT - top) / Math.max(1, n))); return (i) => { const y = top + i * h; return { h: i === n - 1 ? FOOT - y : h, y, o: Math.floor((h - base) / 2) }; }; };
 // a row's band at its place (the tone by turns) → the y to draw its contents at (off: below the centred top)
 const band = (scr, at, i, off = 0) => { const { h, o, y } = at(i); scr.rect(6, y, 148, h - 1, i % 2 ? S : M); return y + o + off; };
-const fmt = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v >= 100 ? v.toFixed(0) : v.toFixed(1)) : String(v ?? ''));
+const fmt = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? v.toLocaleString('en-US') : v >= 100 ? Math.round(v).toLocaleString('en-US') : v.toFixed(1)) : String(v ?? '')); // (counts whole, thousands with a comma: 1,204)
 
 // the card's frame: the wall, dimmed, and the head band with the title (and a badge each side, for two sides)
 function frame(scr, sec, title, teams = null) {
@@ -125,7 +126,7 @@ export function playersCard(scr, k, sec, box, teams, names, side) {
 // ---------- before the game ----------
 // the two sides' numbers a game, side by side, each with its league rank (the better of the two lit)
 export function teamStatsCard(scr, k, sec, pv, teams, names) {
-  frame(scr, sec, t(pv.totals ? 'tv.pv.statsTot' : 'tv.pv.stats'), teams);
+  frame(scr, sec, t(pv.totals === 'season' ? 'tv.pv.statsTot' : pv.totals === 'last' ? 'tv.pv.statsLast' : 'tv.pv.stats'), teams);
   const st = pv.stats.slice(0, 7), at = spread(st.length, 18, 11); st.forEach((x, i) => { const y = band(scr, at, i, 2);
     const better = x.rank[0] === x.rank[1] ? -1 : x.rank[0] < x.rank[1] ? 0 : 1, l = fitWords(up(t(`tv.pv.stat.${pv.sport}.${x.key}`)), 13);
     centred(scr, l, y, H);
@@ -150,6 +151,6 @@ export function matchupCard(scr, k, sec, pv, mu, teams, names) {
 // each side's superlatives as the desk says them: its numbers in the league's top three (or last)
 export function superLines(pv, names) {
   // (for a number fewer of is better, conceded or thrown away, the fewest is the best: said that way round)
-  return pv.supers.map((x) => t(x.dir < 0 ? (x.worst ? 'tv.pv.super.worstLow' : x.rank === 1 ? 'tv.pv.super.bestLow' : 'tv.pv.super.topLow') : x.worst ? 'tv.pv.super.worst' : x.rank === 1 ? 'tv.pv.super.best' : 'tv.pv.super.top', { team: names[x.side], stat: t(`tv.pv.stat.${pv.sport}.${x.key}`).toLowerCase(), rank: ord(x.rank), v: fmt(x.v) }).replace(pv.totals ? t('tv.pv.aGame') : '\u0000', pv.totals ? t('tv.pv.thisSeason') : ''));
+  return pv.supers.map((x) => t(x.dir < 0 ? (x.worst ? 'tv.pv.super.worstLow' : x.rank === 1 ? 'tv.pv.super.bestLow' : 'tv.pv.super.topLow') : x.worst ? 'tv.pv.super.worst' : x.rank === 1 ? 'tv.pv.super.best' : 'tv.pv.super.top', { team: names[x.side], stat: t(`tv.pv.stat.${pv.sport}.${x.key}`).toLowerCase(), rank: ord(x.rank), v: fmt(x.v) }).replace(pv.totals && !PER_GAME.has(x.key) ? t('tv.pv.aGame') : '\u0000', pv.totals === 'last' ? t('tv.pv.lastSeason') : t('tv.pv.thisSeason')));
 }
 void E; void H; void K;

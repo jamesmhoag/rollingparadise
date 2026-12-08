@@ -18,7 +18,6 @@ import { traitRule } from '../bout.js';
 import { planner, loadoutBox, oppPreview } from './prep.js';
 import { rollerCard } from './rollercard.js';
 import { trickItem as trickListItem } from './trickcard.js';
-import { statSite } from './statsite.js';
 import { cents } from '../util.js';
 import { petName, PET_MAX } from '../dice.js';
 import { t } from '../text.js';
@@ -461,9 +460,8 @@ function bookPanel() {
   const stakeRow = h('div', { class: 'row wrap bb-stake' }, modeBtns, h('span', { class: 'cap', text: tx('floor.stake-per-ticket') }), btn('−', () => setStake(stake / 2), null, 'small'), stakeNum, btn('+', () => setStake(stake * 2), null, 'small'), btn(tx('floor.min'), () => setStake(B.min), null, 'small'), btn(tx('floor.10-of-purse'), () => setStake(run.purse * 0.1), null, 'small'), btn(tx('floor.half'), () => setStake(run.purse / 2), null, 'small'),
     h('small', { class: 'dim', text: `${tx('floor.minimum-on-this-floor', { min: cents(B.min) })} · ${tx('book.rules', { n: R.legsAGame(), cap: R.ticketCap(run) })}` }));
   const bbBet = h('div', { class: 'bb-bet' }, stakeRow, bbBadge, bbDraft, parBar, bbBoard);
-  const bbSite = h('div', { class: 'bb-site' });
-  const remote = remoteEl(() => rowOf.get(focus)?.set, (d) => step(d), devOn());
-  const big = h('div', { class: 'bigboard' }, bbWallet, bbPick, h('div', { class: 'bb-main' }, h('div', { class: 'bb-screen' }, bbFrame, remote.el, bbSite, h('div', { class: 'row between' }, bbTitle, bbStatus), bbTickets), h('div', {}, bbClosed, bbBet)));
+  const remote = remoteEl(() => rowOf.get(focus), (d) => step(d), devOn());
+  const big = h('div', { class: 'bigboard' }, bbWallet, bbPick, h('div', { class: 'bb-main' }, h('div', { class: 'bb-screen' }, bbFrame, remote.el, h('div', { class: 'row between' }, bbTitle, bbStatus), bbTickets), h('div', {}, bbClosed, bbBet)));
   const wall = rows.some((r) => !r.away) ? h('div', { class: 'book-wall' }, rows.filter((r) => !r.away).map((r) => r.el)) : h('p', { class: 'sub', text: tx('floor.book-dark') });
   const boardOf = (r) => r.board ??= oddsBoard(r.ev, r.sp, (i, m) => pick(r.ev, i, m), (i, m) => ticketTip(r.ev, i, m));
   // the set in frame: the focused game's own, taken off the wall (and put back when the board moves on or closes)
@@ -491,7 +489,6 @@ function bookPanel() {
     const r = rowOf.get(focus); if (!r) return;
     const { ev, sp } = r, legs = legsOn(ev), held = heldOn(ev.key);
     remote.update();
-    { const site = ev.done && !r.away ? statSite(run, ev) : null; if (bbSite.firstChild !== site) bbSite.replaceChildren(...(site ? [site] : [])); } // (TV-21 the game over: its Stat Network page under the set)
     // the wallet: every ticket, checked or given up from here; a ticket brings its game up (TK-5, TK-11)
     const wl = bookWallet(run, { check, toss, focus, go: (tk) => { const k = tk.legs.map((l) => l.key).find((x) => rowOf.has(x)); if (k != null && k !== focus) goView('big', k); } });
     if (bbWallet._sig !== wl._sig) { bbWallet._sig = wl._sig; bbWallet.replaceChildren(wl); }
@@ -584,7 +581,7 @@ function oddsBoard(ev, sp, onPick, tipFor) {
     return h('div', { class: 'odds-wrap' }, h('table', { class: 'odds proptab' }, h('thead', {}, h('tr', {}, h('th', { class: 'runner', text: tx(`book.tier.${n}.head`) }), h('th', { text: tx('book.prop.line') }), h('th', { text: tx('book.prop.over') }), h('th', { text: tx('book.prop.under') }))), h('tbody', {}, ...trs)));
   };
   // (BK-21: the stats open once a side is picked: three of the game's, three of the players', a pick each)
-  const stats = h('div', { class: 'odds-stats' }, tier(2), tier(3)), shut = h('p', { class: 'dim odds-stats-shut', text: tx('book.stats.shut') });
+  const stats = h('div', { class: 'odds-stats' }, tier(2), tier(3)), shut = h('p', { class: 'dim odds-stats-shut', text: tx(ev.sport === 'gridiron' ? 'book.stats.shut.line' : 'book.stats.shut') });
   const open = (on) => { stats.style.display = on ? '' : 'none'; shut.style.display = on ? 'none' : ''; };
   open(false);
   return { el: h('div', { class: 'odds-board' }, lines, shut, stats), cells, update, open };

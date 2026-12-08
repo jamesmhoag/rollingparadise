@@ -78,7 +78,7 @@ export function recOf(ev) {
   const who = ev.sport === 'packing' ? { names: pf.map((x) => x.name), animals: pf.map((x) => x.animal), records: m.records, streaks: m.streaks }
     : ev.sport === 'fastcar' ? ev.field.map((x) => x.driver)
     : ev.sport === 'globall' ? { clubs: ev.field.map((x) => x.club), records: m.records, forms: m.forms }
-    : ev.sport === 'beast' ? beastWho(ev) : { teams: m.teams, records: m.records, forms: m.forms };
+    : ev.sport === 'beast' ? beastWho(ev) : { teams: m.teams, records: m.records, forms: m.forms, streaks: m.streaks };
   return { sport: ev.sport, key, match: m, who };
 }
 // The game live from the bet; once it is over, the set stays with Paradise Sports: the post-game show (the game's
@@ -153,7 +153,7 @@ function gameChannel(ev, sp) {
   // (Globall's match is kept without its plays: its seed plays them again)
   if (ev.sport === 'globall') return withShow(glBroadcast({ ...ev.match, ev: playsOf('globall', ev.match).ev }), (bc) => globallChannel(bc, { clubs: ev.field.map((x) => x.club), records: ev.match.records, forms: ev.match.forms, seasons: ev.match.seasons }));
   // (a team game is kept without its plays, as Globall's: its seed plays them again)
-  const again = (sport) => ({ ...ev.match, ev: playsOf(sport, ev.match).ev }), sides = () => ({ teams: ev.match.teams, records: ev.match.records, forms: ev.match.forms });
+  const again = (sport) => ({ ...ev.match, ev: playsOf(sport, ev.match).ev }), sides = () => ({ teams: ev.match.teams, records: ev.match.records, forms: ev.match.forms, streaks: ev.match.streaks });
   // (DB-37: each starter's card for the introductions, from their season and how they have done against tonight's side)
   const hoopCards = () => hoopsCards(ev.match.teams, season(), ev.field.map((x) => x.name));
   if (ev.sport === 'kickball') return withShow(kbBroadcast(again('kickball')), (bc) => kickballChannel(bc, sides()));

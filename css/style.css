@@ -2007,15 +2007,6 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .remote .rm-live.on { color: #ff6a6a; border-color: #ff6a6a; }
 .remote .rm-dev { opacity: .7; }
 
-/* TV-21 the Stat Network page under the big board's set once its game is over */
-.statsite { margin-top: 8px; background: #f3f1ea; color: #1d2230; border-radius: 6px; padding: 8px 10px; font-size: 12px; max-height: 340px; overflow-y: auto; }
-.statsite .site-top { display: flex; justify-content: space-between; gap: 8px; border-bottom: 2px solid #1d2230; padding-bottom: 4px; }
-.statsite .site-brand { font-family: var(--display, inherit); letter-spacing: .05em; text-transform: uppercase; color: #b3261e; }
-.statsite .site-tabs { display: flex; gap: 4px; margin: 6px 0; } .statsite .site-tabs .btn { color: #1d2230; } .statsite .site-tabs .btn.on { background: #1d2230; color: #f3f1ea; }
-.statsite .site-t { border-collapse: collapse; width: 100%; } .statsite .site-t th, .statsite .site-t td { padding: 2px 6px; border-bottom: 1px solid #d7d3c6; text-align: left; } .statsite .site-t td { text-align: right; }
-.statsite .site-lead ul, .statsite .site-list { margin: 4px 0 8px; padding-left: 16px; } .statsite .dim { color: #6b6658; }
-.statsite .site-dh { width: 100%; text-align: left; color: #1d2230; margin-top: 3px; } .statsite .site-drive { margin: 2px 0 6px; padding-left: 22px; }
-
 /* MX-21 the Grid Iron matchups in the tuner */
 .mx .mx-kind { border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
 .mx .mx-kind summary { cursor: pointer; }

@@ -4,6 +4,7 @@
 import { h, btn, tip } from './core.js';
 import { tv } from './tv.js';
 import { beforeBet, liveGame, cutAt, snow, forgetStudios } from './channels/index.js';
+import { statNetChannel } from './channels/statnet.js';
 import { playedOn, forgetPlayed } from '../played.js';
 import { devOn } from './dev.js';
 import { ready, soon } from './channels/soon.js';
@@ -36,7 +37,8 @@ export function follow(run, ev, r, onFinal, instant = false) {
     r.pre = false; r.key = ev.key; r.ch = null;
     const live = () => (Date.now() - (ev.match?.on ?? ev.betAt ?? Date.now())) / 1000;
     tuneSoon(r, `live:${run.seed}:${ev.key}`, () => liveGame(ev, sp, run), (ch) => { r.ch = ch;
-      set.tune(ch, () => { const s = live(); return ev.done && ev.doneAt && ch.finale != null && s < ch.finale ? ch.finale + (Date.now() - ev.doneAt) / 1000 : s; }, () => { if (R.settleWatched(run, ev.key)) onFinal?.(ev); }); });
+      const clk = () => { const s = live(); return ev.done && ev.doneAt && ch.finale != null && s < ch.finale ? ch.finale + (Date.now() - ev.doneAt) / 1000 : s; }, end = () => { if (R.settleWatched(run, ev.key)) onFinal?.(ev); };
+      r.live = [ch, clk, end]; set.tune(ch, clk, end); });
     set.power(true, instant);
   }
 }
@@ -91,13 +93,21 @@ export function ticketEl(run, tk, o = {}) {
 }
 // TV-20 the remote beside the big board's set: a game back or on (the channels), pause and play, ten seconds back, back
 // to live; in developer mode, on to the next segment. step(d): the channel change. → { el, update }
-export function remoteEl(getSet, step, dev = false) {
-  const b = (txt, fn, tipKey, cls = '') => btn(txt, () => { const set = getSet(); if (set) fn(set); upd(); }, () => tx(tipKey), `small rm-b ${cls}`);
-  const pp = b('❚❚', (set) => (set.remote.paused ? set.remote.play() : set.remote.pause()), 'book.rm.pause.tip'), liveB = b(tx('book.rm.live'), (set) => set.remote.live(), 'book.rm.live.tip', 'rm-live');
+// TV-20 the remote beside the big board's set: a game back or on (the channels), pause and play, ten seconds back, back
+// to live; in developer mode, on to the next segment. Once a Grid Iron game is over, the Stat Network (TV-21): a press
+// takes the set to it and back to the game, and on it the page buttons page and scroll it. getRow(): the focused
+// game's row ({ set, ev, live: its channel and clock }). → { el, update }
+export function remoteEl(getRow, step, dev = false) {
+  const set = () => getRow()?.set, b = (txt, fn, tipKey, cls = '') => btn(txt, () => { const s0 = set(); if (s0) fn(s0, getRow()); upd(); }, () => tx(tipKey), `small rm-b ${cls}`);
+  const pp = b('❚❚', (s0) => (s0.remote.paused ? s0.remote.play() : s0.remote.pause()), 'book.rm.pause.tip'), liveB = b(tx('book.rm.live'), (s0) => s0.remote.live(), 'book.rm.live.tip', 'rm-live');
+  const statB = b(tx('book.rm.stats'), (s0, r) => { if (s0.channel?.statNet) { if (r.live) s0.tune(...r.live); return; } r.statCh ??= statNetChannel(r.ev); s0.tune(r.statCh, () => (Date.now() / 1000) % 1e6); }, 'book.rm.stats.tip', 'rm-stats');
+  const pg = (dp, ds, txt, tipKey) => b(txt, (s0) => s0.channel?.statNet && s0.channel.nav(dp, ds), tipKey, 'rm-page');
+  const pages = h('span', { class: 'rm-pages' }, pg(-1, 0, '⇤', 'book.rm.page.tip'), pg(1, 0, '⇥', 'book.rm.page.tip'), pg(0, -1, '▴', 'book.rm.scroll.tip'), pg(0, 1, '▾', 'book.rm.scroll.tip'));
   const el = h('div', { class: 'remote' }, btn('◂', () => { step(-1); upd(); }, () => tx('book.rm.ch.tip'), 'small rm-b'), btn('▸', () => { step(1); upd(); }, () => tx('book.rm.ch.tip'), 'small rm-b'), h('span', { class: 'rm-gap' }),
-    b('⟲10', (set) => set.remote.back(10), 'book.rm.back.tip'), pp, liveB,
-    dev ? b('⏭', (set) => { let to = set.remote.shown(); try { to = cutAt(set.channel, to + 0.05); } catch { /* none */ } set.remote.skip(to + 0.01); }, 'book.rm.skip.tip', 'rm-dev') : null);
-  const upd = () => { const set = getSet(); pp.textContent = set?.remote.paused ? '▶' : '❚❚'; liveB.classList.toggle('on', !!set && !set.remote.behind); };
+    b('⟲10', (s0) => s0.remote.back(10), 'book.rm.back.tip'), pp, liveB,
+    dev ? b('⏭', (s0) => { let to = s0.remote.shown(); try { to = cutAt(s0.channel, to + 0.05); } catch { /* none */ } s0.remote.skip(to + 0.01); }, 'book.rm.skip.tip', 'rm-dev') : null, statB, pages);
+  const upd = () => { const r = getRow(), s0 = r?.set, onStats = !!s0?.channel?.statNet; pp.textContent = s0?.remote.paused ? '▶' : '❚❚'; liveB.classList.toggle('on', !!s0 && !s0.remote.behind);
+    statB.style.display = r?.ev?.done && r.ev.sport === 'gridiron' && r.ev.match ? '' : 'none'; statB.textContent = onStats ? tx('book.rm.game') : tx('book.rm.stats'); pages.style.display = onStats ? '' : 'none'; };
   return { el, update: upd };
 }
 // (the score a game's set is showing now, from its broadcast: null when it is not on one)

@@ -49,11 +49,18 @@ function boardOf(sport, pos, season) {
 
 // the sports whose broadcasts count a season in totals (a quarterback's yards, a side's sacks), not a game's average
 export const TOTALS = new Set(['gridiron']);
-const gamesOf = (sport, i) => { const tm = teamOf(sport, i % N) || {}; return (tm.w || 0) + (tm.l || 0) + (tm.d || 0); };
+// PG-11 a season's numbers as a football broadcast gives them: counts as whole numbers, this season's own once it has
+// games (the season store's sums, ST-7), else last season's (its line a game over a full season); points for and
+// against stay a game (points a game, as every scoring table has them)
+export const SEASON_GAMES = 17, PER_GAME = new Set(['gf', 'ga']);
+const seasonOf = (sport, i, season) => season?.[sport]?.[teamOf(sport, i % N)?.name] || null;
+const seasonGP = (sport, i, season) => { const S = seasonOf(sport, i, season); return S ? Math.max(0, ...Object.values(S).map((x) => x.gp || 0)) : 0; };
 export function previewOf(sport, teams, season = null) {
   if (!TEAM_STATS[sport] || teams?.length !== 2) return null;
-  const { lines, ranks } = ranksOf(sport, season), tot = TOTALS.has(sport) && teams.every((i) => gamesOf(sport, i) > 0), x1 = (i) => (tot ? gamesOf(sport, i) : 1);
-  const stats = TEAM_STATS[sport].map(([k, dir]) => ({ key: k, dir, per: teams.map((i) => (lines[i % N][k] || 0) * x1(i)), rank: teams.map((i) => ranks[k].get(i % N)) }));
+  const { lines, ranks } = ranksOf(sport, season), tot = TOTALS.has(sport), live = tot && teams.every((i) => seasonGP(sport, i, season) > 0);
+  const teamVal = (i, k) => { const per = lines[i % N][k] || 0; if (!tot || PER_GAME.has(k)) return Math.round(per * 10) / 10; if (live) return Object.values(seasonOf(sport, i, season)).reduce((a, x) => a + (x[k] || 0), 0); return Math.round(per * SEASON_GAMES); };
+  const playerVal = (tm, name, k, per) => { if (!tot) return per; if (live) return seasonOf(sport, tm, season)?.[name]?.[k] ?? 0; return Math.round(per * SEASON_GAMES); };
+  const stats = TEAM_STATS[sport].map(([k, dir]) => ({ key: k, dir, per: teams.map((i) => teamVal(i, k)), rank: teams.map((i) => ranks[k].get(i % N)) }));
   // (superlatives: a top three, or a bottom one, by how high; the side's best two)
   const supers = [0, 1].flatMap((s) => stats.map((x) => ({ side: s, key: x.key, dir: x.dir, v: x.per[s], rank: x.rank[s], worst: x.rank[s] === N })).filter((x) => x.rank <= 3 || x.worst).sort((a, b) => a.rank - b.rank).slice(0, 2));
   // (the matchups: each position's best player on each side, the positions where the two are best between them first)
@@ -63,8 +70,8 @@ export function previewOf(sport, teams, season = null) {
       const sq = squadOf(sport, tm), idx = sq.findIndex((p) => p.name === best.name), p = sq[idx] || {}, l = playerLine(sport, tm, best.name, season);
       // (each of his numbers with his rank in it among the regulars at his position: a strikeout kicked, a pick thrown, the fewer the better)
       const rk = (k) => { const dir = (STATS[sport]?.[k] ?? 1) < 0 ? -1 : 1, mine = l[k] || 0; return 1 + board.filter((x) => (playerLine(sport, x.team, x.name, season)[k] || 0) * dir > mine * dir).length; };
-      return { name: best.name, idx, num: p.num, animal: p.animal, pos, worth: best.worth, rank: board.indexOf(best) + 1, of: board.length, stats: keys.map((k) => [k, (l[k] || 0) * x1(tm), (avg[k] || 0) * (tot ? gamesOf(sport, tm) : 1), rk(k)]) }; });
+      return { name: best.name, idx, num: p.num, animal: p.animal, pos, worth: best.worth, rank: board.indexOf(best) + 1, of: board.length, stats: keys.map((k) => [k, playerVal(tm, best.name, k, l[k] || 0), tot ? Math.round((avg[k] || 0) * (live ? seasonGP(sport, tm, season) : SEASON_GAMES)) : avg[k] || 0, rk(k)]) }; });
     return sides.every(Boolean) && keys.length ? { pos, sides } : null;
   }).filter(Boolean).sort((a, b) => Math.min(a.sides[0].rank, a.sides[1].rank) - Math.min(b.sides[0].rank, b.sides[1].rank));
-  return { sport, teams, stats, supers, matchups, totals: tot };
+  return { sport, teams, stats, supers, matchups, totals: tot ? (live ? 'season' : 'last') : null };
 }

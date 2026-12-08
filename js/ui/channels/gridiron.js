@@ -17,7 +17,7 @@ import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen } from '../intents.js';
 import { commercial, hash, bottomLine, centred } from './packing.js';
-import { sides, card, callTimes, preCard, callLine, callStrip, deskNames, F, verbPose } from './globall.js';
+import { sides, card, callTimes, callLine, callStrip, deskNames, F, verbPose } from './globall.js';
 import { runPoseM, cycleM } from '../runcycle.js';
 import { teamStudio, washOut, scoreBoxes, lerp, callText, studioMatch, deskOver, studioDesk, pose } from './teamgame.js';
 import { camera, onScreen, line3 } from '../pix3d.js';
@@ -42,7 +42,9 @@ const short = (s) => fitWords(String(s).toUpperCase(), 20); // (whole words: A-4
 // who: { teams: [two team indexes, the first at home], records, forms }. The visitors change tone if both wear the same.
 // Each team's squad here runs on into its bench (24 on), so a player's index names him either way; sd.lu: the lineup the
 // moment being drawn has (each place's player, as injuries change it: GR-20)
-function people(who) { const sd = sides({ clubs: who.teams, records: who.records, forms: who.forms }, GRID); sd.c = sd.c.map((c) => ({ ...c, squad: [...c.squad, ...(c.bench || [])] })); sd.ix = who.teams; sd.kit = sd.tone.map((x) => LOOK[x]); sd.cap = sd.tone.map((x) => (x === 'light' ? W : S)); sd.lu = null; return sd; }
+// (a side's record and its streak as football says them: 8-5, W3)
+const recLine = (rec, st) => [rec ? `${rec[0]}-${rec[1]}` : '', st > 0 ? `W${st}` : st < 0 ? `L${-st}` : ''].filter(Boolean).join('  ');
+function people(who) { const sd = sides({ clubs: who.teams, records: who.records, forms: who.forms }, GRID); sd.c = sd.c.map((c) => ({ ...c, squad: [...c.squad, ...(c.bench || [])] })); sd.ix = who.teams; sd.streaks = who.streaks || []; sd.kit = sd.tone.map((x) => LOOK[x]); sd.cap = sd.tone.map((x) => (x === 'light' ? W : S)); sd.lu = null; return sd; }
 // a man by his place on the field (raw: by his index in the squad and bench)
 const man = (sd, team, i, raw = false) => sd.c[team].squad[raw ? i : sd.lu?.[team]?.[i] ?? i] || sd.c[team].squad[0];
 // a player as drawn: his side's kit, his own head in a dark leather helmet (GT-4: the light side's in shade with a white
@@ -173,7 +175,7 @@ function formationOf(e) {
   const O = [[gun ? -5 : -1.2, w0], gun ? [-5, w0 + 1.6] : [-7, w0], [-1, clamp(w0 - 17, 3, WID - 3)], [-1, clamp(w0 + 17, 3, WID - 3)], [-1.6, lane(-9)], [-1, lane(4.6)],
     [-1, lane(-3)], [-1, lane(-1.5)], [-0.5, w0], [-1, lane(1.5)], [-1, lane(3)]];
   const deep = d === 'prevent' ? 7 : 0, box = d === 'box';
-  const D = [[1, lane(-3.8)], [1, lane(-1)], [1, lane(1.2)], [1, lane(3.8)], [4.5 + deep * 0.4, lane(-5)], [4.5 + deep * 0.4, w0], [4.5 + deep * 0.4, lane(5)],
+  const D = [[1, lane(-4.9)], [1, lane(-1)], [1, lane(1.2)], [1, lane(5.6)], [4.5 + deep * 0.4, lane(-5)], [4.5 + deep * 0.4, w0], [4.5 + deep * 0.4, lane(5)],
     [6 + deep, O[2][1]], [6 + deep, O[3][1]], [13 + deep, lane(-6)], [box ? 5 : 11 + deep, lane(box ? 3 : 6)]];
   return [...O, ...D];
 }
@@ -405,7 +407,10 @@ function preAt(e, sb, q) {
   const s = snapScene(e, 0), k = e.off, P = s.P.map((p) => p.slice()), key = s.key.slice();
   for (const x of e.pre || []) {
     const u = clamp((x.s - sb) / x.dur, 0, 1), left = (x.to - x.from) * (1 - u);
-    if (x.kind === 'shift' || x.kind === 'motion') { P[x.who][1] -= left; if (x.shows && x.cov != null) P[x.cov][1] -= left; }
+    if (x.kind === 'shift' || x.kind === 'motion') { P[x.who][1] -= left; if (x.shows && x.cov != null) P[x.cov][1] -= left;
+      // (GK-10 a man in motion across the formation goes round behind the line, never through it: back off the ball
+      // as he comes inside the ends, up to his place once he is past)
+      if (u > 0 && u < 1) { const inside = clamp((6.5 - Math.abs(P[x.who][1] - s.ball[1])) / 2, 0, 1); P[x.who][0] = Math.min(P[x.who][0], -1 - 1.8 * inside * Math.min(1, 3 * Math.sin(Math.PI * u))); } }
     if (x.kind === 'look' && u > 0 && u < 1) P[20][0] -= 3 * Math.sin(Math.PI * u);
     if (POINTS[x.kind] != null && u > 0 && u < 1 && Math.floor(sb * 1.6) % 2 === 0) key[POINTS[x.kind] ?? x.who] = 'coach';
   }
@@ -853,6 +858,9 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     s.list.forEach((a, n) => { if (a.lie && n < A.length) A[n].head = a.lie; }); // (down: lying the way the tackle put him)
     // GM-33 the passer in the pocket faces down the field whichever way his feet are going (the drop, a slide, a step up)
     s.list.forEach((a, n) => { if (a.key === 'pocket' && n < A.length) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; });
+    // (the backs and the ends in their stance face down the field, and at the snap look up it, not back at the ball,
+    // till they are on their way: their heading is then where they run)
+    if (e.act === 'snap' && s.team === e.off) s.list.forEach((a, n) => { if (n >= 1 && n <= 5 && n < A.length && a.team === e.off && A[n].key !== 'run' && A[n].key !== 'catch' && (tt <= 0 || (tt < 1 && (n > 1 || e.kind === 'pass')))) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; });
     // GM-30 in contact: facing the man he is in it with, drawn as one group with him (and whoever else is in it)
     { const grp = s.list.map((_, n) => n), root = (n) => (grp[n] === n ? n : (grp[n] = root(grp[n])));
       s.list.forEach((a, n) => { if (a.pair >= 0 && a.pair < s.list.length && !LYING.has(a.key)) { A[n].head = s.list[a.pair].at; grp[root(n)] = root(a.pair); } });
@@ -897,7 +905,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     if (scr.notes) shotNote(scr, ['card', 'desk', 'halftime', 'final'].includes(b.scene) ? b.scene : b.cam || 'main'); // (A-11 the shot's intent: the first noted is the shot)
     if (b.scene === 'card') {
       scr.fill(K); paint(scr, mainCam(0), sd, { hype: 0.3, cheer: -1 }, sec, sidelines(sd, sec, 0.3, -1), null); washOut(scr);
-      if (b.card === 'pre') { preCard(scr, sd, t('tuner.gridiron')); scr.rect(0, 104, SW, 9, K); centred(scr, short(sd.c[0].stadium), 106, H); scr.rect(SAFE_X, 46, 24, 24, K); drawLogo(scr, sd.c[1], SAFE_X + 1, 47, 2); scr.rect(SW - SAFE_X - 24, 46, 24, 24, K); drawLogo(scr, sd.c[0], SW - SAFE_X - 23, 47, 2); } // (GT-6 the visitors' mark and the home side's)
+      if (b.card === 'pre') { card(scr, [t('tuner.gridiron').toUpperCase(), short(sd.c[0].name), recLine(sd.records?.[0], sd.streaks?.[0] ?? 0), t('tv.vs').toUpperCase(), short(sd.c[1].name), recLine(sd.records?.[1], sd.streaks?.[1] ?? 0)]); /* (GT-3 football's way: the record and the streak, not form) */ scr.rect(0, 104, SW, 9, K); centred(scr, short(sd.c[0].stadium), 106, H); scr.rect(SAFE_X, 46, 24, 24, K); drawLogo(scr, sd.c[1], SAFE_X + 1, 47, 2); scr.rect(SW - SAFE_X - 24, 46, 24, 24, K); drawLogo(scr, sd.c[0], SW - SAFE_X - 23, 47, 2); } // (GT-6 the visitors' mark and the home side's)
       else if (b.card === 'half' || b.card === 'result') { const S = m.stats || [{}, {}], rows = [['yds', 'yds'], ['pass', 'pass'], ['rush', 'rush'], ['first', 'first'], ['to', 'to']];
         card(scr, [(b.card === 'half' ? t('tv.gi.half') : t('tv.gi.final')).toUpperCase(), `${sd.c[1].code} ${b.score[1]}-${b.score[0]} ${sd.c[0].code}`, ...(b.card === 'result' ? rows.map(([key, lab]) => `${t(`tv.gi.stat.${lab}`).toUpperCase().padEnd(12)} ${String(S[1][key] ?? 0).padStart(4)} ${String(S[0][key] ?? 0).padStart(4)}`) : []),
           ...(b.card === 'result' ? [t('tv.gi.call.wins', { team: short(sd.c[b.team].name) }).toUpperCase()] : [])]); scr.rect(SAFE_X, 46, 24, 24, K); drawLogo(scr, sd.c[1], SAFE_X + 1, 47, 2); scr.rect(SW - SAFE_X - 24, 46, 24, 24, K); drawLogo(scr, sd.c[0], SW - SAFE_X - 23, 47, 2); }

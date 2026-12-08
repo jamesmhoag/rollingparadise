@@ -773,14 +773,14 @@ function offer(p, real, gated, n = 2, ctx = {}) {
   return { p: o.q, real, pay: o.pay, label: o.label, vig, off: o.short || real < 0.002 || (gated && o.pay <= 1) };
 }
 // BK-25 Grid Iron's line: the House guesses the score from what it knows before the game (each side's points for and
-// against a game from the records, form pulling them), its margin the line. How sure it is (the games behind each
+// against a game from the records, the streak each is on pulling them), its margin the line. How sure it is (the games behind each
 // record, how much they swing, how big a margin it is calling: the bigger, the less sure) only judges the line, never
 // makes it: an unsure House pulls its line in toward even and hangs it on the half point so nothing pushes. Both
 // sides priced even, the House's edge its margin. → [mk.spread for each side] with guess: { score: [a, b], margin, sure }
 function gridLine(A, B, vig) {
-  const g = (x) => Math.max(1, (x.w || 0) + (x.l || 0)), pf = (x) => (x.gf || 0) / g(x), pa = (x) => (x.ga || 0) / g(x), form = (x) => (x.form || 0) * 1.2, home = D.TUNING.book.homePts ?? 1.5;
+  const g = (x) => Math.max(1, (x.w || 0) + (x.l || 0)), pf = (x) => (x.gf || 0) / g(x), pa = (x) => (x.ga || 0) / g(x), form = (x) => Math.max(-5, Math.min(5, x.streak || 0)) * 0.25, /* (football's way: the streak a side is on, not form) */ home = D.TUNING.book.homePts ?? 1.5;
   const sa = (pf(A) + pa(B)) / 2 + form(A) / 2 + home / 2, sb = (pf(B) + pa(A)) / 2 + form(B) / 2 - home / 2, margin = sa - sb;
-  const known = Math.min(1, Math.min(g(A), g(B)) / 40), swing = Math.min(1, (Math.abs(A.form || 0) + Math.abs(B.form || 0)) / 4), sure = Math.max(0.2, Math.min(1, (0.55 + 0.45 * known) * (1 - 0.25 * swing) * (1 - Math.min(0.5, Math.abs(margin) / 28))));
+  const known = Math.min(1, Math.min(g(A), g(B)) / 40), swing = Math.min(1, (Math.min(5, Math.abs(A.streak || 0)) + Math.min(5, Math.abs(B.streak || 0))) / 10), sure = Math.max(0.2, Math.min(1, (0.55 + 0.45 * known) * (1 - 0.25 * swing) * (1 - Math.min(0.5, Math.abs(margin) / 28))));
   const shaded = margin * (0.6 + 0.4 * sure), half = (x) => Math.floor(Math.abs(x)) + 0.5, line = [-Math.sign(shaded || 1) * half(shaded), Math.sign(shaded || 1) * half(shaded)]; // (the favourite gives the points)
   const o = offer(0.5, 0.5, false, 2, { vig });
   const out = [0, 1].map((i) => ({ ...o, line: line[i], cell: `${fmtLine(line[i])} ${o.label}` }));
@@ -825,7 +825,7 @@ function settleProps(run, ev) {
       const want = (truth, k) => { // (at its own line first, then a line moved to fit)
         for (const x of grp) { if (k <= 0) return 0; if (!free(x)) continue; const c = count.get(x); if (truth ? c >= x.n : c < x.n) { take(x, x.n); k--; } }
         // (a line moved: the one whose new line is nearest an even bet, so both sides stay on the board)
-        const moves = grp.filter((x) => free(x) && (truth ? count.get(x) >= 1 : true)).map((x) => { const n = truth ? count.get(x) : count.get(x) + 1; const o = LN.overAt(x.stat, x.mean, n); return { x, n, o, d: Math.abs(o - 0.45) }; }).filter((m) => m.o > 0.12 && m.o < 0.88).sort((a, b) => a.d - b.d); // (a line so far off its price is not worth showing)
+        const moves = grp.filter((x) => free(x) && (truth ? count.get(x) >= 1 : true)).map((x) => { const n = truth ? count.get(x) : count.get(x) + 1; const o = LN.overAt(x.stat, x.mean, n); return { x, n, o, d: Math.abs(o - 0.45) }; }).filter((m) => m.o > 0.14 && m.o < 0.84) /* (both sides still priced once the margin is on) */.sort((a, b) => a.d - b.d); // (a line so far off its price is not worth showing)
         for (const mv of moves) { if (k <= 0) return 0; if (!free(mv.x)) continue; take(mv.x, mv.n); k--; }
         return k; };
       const short = want(true, size - lies); want(false, Math.min(lies, Math.ceil((size - lies - short) / 2))); // (a truth missing: fewer lies too, never a lie alone)
@@ -856,7 +856,8 @@ export const bookSports = (floor) => D.SPORTS.filter((sp) => (D.TUNING.bookTvs?.
 const screensOn = (floor) => Math.max(0, D.TUNING.book.screens?.[tvFloor(floor) - 1] ?? 5);
 const seedOf = (...xs) => xs.reduce((h, x) => Math.imul(h ^ (typeof x === 'number' ? x : [...String(x)].reduce((a, ch) => Math.imul(a ^ ch.charCodeAt(0), 16777619), 2166136261)), 0x9e3779b1) >>> 0, 0x811c9dc5);
 function genBook(run, floor, sports = null) {
-  const rng = run.rng; const events = (sports || rng.shuffle(bookSports(floor)).slice(0, screensOn(floor))).map((sp) => {
+  const rng = run.rng; const pickSports = () => { const all = rng.shuffle(bookSports(floor)), n = screensOn(floor), on = all.slice(0, n), gi = all.find((x) => x.id === 'gridiron'); if (gi && n > 0 && !on.includes(gi)) on[n - 1] = gi; return on; }; /* (Grid Iron always has a screen on the wall: its line, its tickets and its Stat Network are always there to find) */
+  const events = (sports || pickSports()).map((sp) => {
     let field, extra = {};
     if (sp.id === 'packing') { const pc = packingCard(rng); field = pc.field; extra = { card: pc.card }; }
     else if (sp.id === 'globall') field = globallField(rng);
@@ -978,7 +979,8 @@ function league(key, list, tune, G, markets, [pf, pd]) {
     const base = list.find((x) => x.name === name) || {}, g = saved()[name] || {};
     // home and road (HA-1): the career record split as most sides' are (a little better at home), then every match since
     const bw = base.w || 0, bl = base.l || 0, bhw = base.hw ?? Math.round(bw * 0.55), bhl = base.hl ?? Math.round(bl * 0.45);
-    return { w: bw + (g.w || 0), l: bl + (g.l || 0), gf: (base.gf || 0) + (g.gf || 0), ga: (base.ga || 0) + (g.ga || 0), form: g.form ?? base.form ?? 0,
+    return { w: bw + (g.w || 0), l: bl + (g.l || 0), gf: (base.gf || 0) + (g.gf || 0), ga: (base.ga || 0) + (g.ga || 0), form: g.form ?? base.form ?? 0, streak: g.streak ?? Math.sign(base.form || 0) * Math.min(3, Math.abs(base.form || 0)), // (the run of wins or losses it is on: W3, L2)
+     
       hw: bhw + (g.hw || 0), hl: bhl + (g.hl || 0), aw: bw - bhw + (g.aw || 0), al: bl - bhl + (g.al || 0) };
   };
   // the House's price on side a beating side b, and how likely the side priced at p really is to win. The home side
@@ -1010,7 +1012,7 @@ function league(key, list, tune, G, markets, [pf, pd]) {
       const g = all[name] || {}, base = list.find((x) => x.name === name) || {}, won = i === winner;
       g.w = (g.w || 0) + (won ? 1 : 0); g.l = (g.l || 0) + (won ? 0 : 1); g.gf = (g.gf || 0) + score[i]; g.ga = (g.ga || 0) + score[1 - i];
       if (i === (G.home ?? 0)) { g.hw = (g.hw || 0) + (won ? 1 : 0); g.hl = (g.hl || 0) + (won ? 0 : 1); } else { g.aw = (g.aw || 0) + (won ? 1 : 0); g.al = (g.al || 0) + (won ? 0 : 1); } // (HA-1)
-      g.form = clamp((g.form ?? base.form ?? 0) + (won ? 1 : -1), -2, 2); all[name] = g;
+      g.form = clamp((g.form ?? base.form ?? 0) + (won ? 1 : -1), -2, 2); g.streak = won ? Math.max(0, g.streak ?? 0) + 1 : Math.min(0, g.streak ?? 0) - 1; all[name] = g;
     });
     if (save) keep(all);
     return all;
@@ -1266,7 +1268,7 @@ const TV_GAMES = {
   globall: (seed, ev) => { const { ev: _plays, ...m } = GL.script(seed, ev.field, true); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form), seasons: ev.field.map((x) => clubSeason(x.name)) }; },
   kickball: (seed, ev) => { const { ev: _plays, ...m } = KB.script(seed, ev.field, true); return { kind: 'kickball', ...m, records: ev.field.map((x) => teamRecord(x.name)), forms: ev.field.map((x) => teamStats(x.name).form) }; },
   dribblehoops: (seed, ev) => { const { ev: _plays, ...m } = DH.script(seed, ev.field, false, true); return { kind: 'dribblehoops', ...m, records: ev.field.map((x) => hoopRecord(x.name)), forms: ev.field.map((x) => hoopStats(x.name).form) }; },
-  gridiron: (seed, ev) => { const { ev: _plays, ...m } = GI.script(seed, ev.field, false, true); return { kind: 'gridiron', ...m, records: ev.field.map((x) => gridRecord(x.name)), forms: ev.field.map((x) => gridStats(x.name).form) }; },
+  gridiron: (seed, ev) => { const { ev: _plays, ...m } = GI.script(seed, ev.field, false, true); return { kind: 'gridiron', ...m, records: ev.field.map((x) => gridRecord(x.name)), streaks: ev.field.map((x) => gridStats(x.name).streak) }; }, // (football speaks of records and streaks, never form)
   // (every race on the card is run, each from its own seed; the TV shows the ones bet on, one after another, and the
   // last of them is the game's own for its highlights. The screen runs the same playing: BR.replay(), played.js)
   beast: (seed, ev) => { const races = ev.card.races.map((c, k) => BR.script((seed ^ Math.imul(k + 1, 0x632be5ab)) >>> 0, beastRunners(ev, k), { going: c.going, wind: c.wind, furlongs: c.furlongs, heat: c.heat }));
