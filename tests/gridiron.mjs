@@ -219,7 +219,7 @@ const first = (k) => kinds.indexOf(k);
 ok(first('pre') < first('runout') && first('runout') < first('toss') && first('toss') < first('kick'), 'GB-9 the pre-game: the card, the run-out, the coin toss, the kickoff');
 ok(B.filter((b) => b.kind === 'snap').every((b) => { const n = B.indexOf(b); return B[n - 1].kind === 'line'; }), 'GB-2 every snap is lined up first');
 ok(kinds.includes('huddle') && kinds.includes('caller'), 'GB-2 the huddle and the play caller between plays');
-ok(kinds.includes('replay') && B.filter((b) => b.kind === 'replay').every((b) => b.rp && (b.cam === 'endzone' || (b.cam === 'low' && (b.slow || b.earlier)))), 'GB-4 replays from the end zone (their moments slowed, and earlier plays, from the field\'s level)');
+ok(kinds.includes('replay') && B.filter((b) => b.kind === 'replay').every((b) => b.rp && (b.cam === 'endzone' || (b.cam === 'low' && (b.slow || b.earlier)) || (b.cam === 'feet' && b.slow))), 'GB-4 replays from the end zone (their moments slowed, and earlier plays, from the field\'s level)');
 // GB-4b after every play worth it: again at speed, then its moment slowed (from the field's level, at 0.4); after a
 // lesser one, a recent play worth it again, or a cut away (the stand, the other sideline); nothing shown again twice
 { const GIs = await import('../js/sport/gridiron.js'), bad = [], seenEarlier = new Set(); let slowed = 0, earlier = 0, away = 0;

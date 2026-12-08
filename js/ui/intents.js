@@ -93,6 +93,7 @@ export const INTENTS = {
     huddle: A('a huddle: the side gathered before the snap'),
     crowd: C('the crowd at a stoppage'),
     kick: P('the kick: the holder, the kicker and the ball off the foot'),
+    feet: { intent: 'a catch by the sideline or the end line again, slowed, tight on his feet: were they down in bounds? (framed on the feet: the ball and the heads are above it)', targets: ['set'] },
     toss: A('the coin toss at midfield'),
     tunnel: A('the run out of the tunnel'),
     locker: A('half time: the side walking into the locker room'),

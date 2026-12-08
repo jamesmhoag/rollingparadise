@@ -202,7 +202,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     for (let n = 0; n < 2 && s > 6; n++) { const mv = mover(n); if (mv < 0) break; move(mv, false); }
     // the checks, back and forth (only out of a call he thinks will not work against what he thinks it is)
     for (let n = 0; n < 3 && thinks && READ[o][thinks] < 0 && s > 3; n++) {
-      const same = rng.chance(0.75), o2 = rng.weighted(PLAYS, (p) => (same && RUNS.has(p) !== RUNS.has(o) ? 0 : Math.max(0.02, 0.3 + READ[p][thinks]) * (RUNS.has(p) ? 1.1 - S.pp : 0.1 + S.pp)));
+      const same = togo <= 2 || rng.chance(0.75), o2 = /* (short yardage: a run is checked to another run, never out of it) */ rng.weighted(PLAYS, (p) => (same && RUNS.has(p) !== RUNS.has(o) ? 0 : Math.max(0.02, 0.3 + READ[p][thinks]) ** 2 * (RUNS.has(p) ? 1.1 - S.pp : 0.1 + S.pp)));
       if (o2 === o) break;
       const was = o; o = o2; cl = callOf(o, S); Object.assign(ctx, { dir: cl.dir, drop: cl.drop, routes: cl.routes }); if (ctx.keep != null && RUNS.has(o)) delete ctx.keep;
       const r = sh(QB, 'passing', MLB, 'reading'); at('check', 2, { who: QB, res: r.res, from: was, to: o, thinks }); s = Math.max(0, s - 0.3 - rng.next() * 0.6);
@@ -212,6 +212,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // the quick snap
     if (tempo === 'nohuddle' || tempo === 'hurry') { const r = sh(QB, 'passing', MLB, 'reading'), n = r.res === 'win' ? 2 : r.res === 'nil' ? 1 : 0; if (n) { const back = [15, 16, 17, 18, 19, 20, 21].filter((x) => !(ctx.unset || []).includes(x - D)); for (let j = 0; j < n; j++) ctx.unset = [...(ctx.unset || []), back.splice(rng.int(back.length), 1)[0] - D]; at('quick', 0.6, { who: QB, res: r.res, n }); } }
     if (ctx.unset) ctx.unset = [...new Set(ctx.unset)];
+    // (the clock stopped and the call the one they want: nothing to wait for, so the ball is snapped now, not in the
+    // play clock's last seconds as it would be with the clock running)
+    if (!ran && tempo === 'huddle' && s > 2) { const cut = Math.round(s - 1.5); pc = Math.min(39, pc + cut); for (const x of pre) x.s = Math.max(0, Math.round((x.s - cut) * 10) / 10); }
     return { o, d, cl, pre, ctx };
   };
   // ---- the play (GR-6) ----
@@ -381,7 +384,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (!pen && pf('dpi') && r.res === 'inc') pen = { kind: 'dpi', team: dk, who: pf('dpi').who, yds: Math.max(1, Math.min(Math.round(pf('dpi').at), 99 - yl)) };
     if (!pen && (r.kind === 'sack' || r.moves.some((m) => m.kind === 'hurry'))) { const by = flagged(dk, T.roughFlag, [11, 12, 13, 14]); if (by >= 0) pen = { kind: 'rough', team: dk, who: by, yds: Math.min(15, Math.floor((100 - yl) / 2)) }; }
     if (!pen && pf('mask') && r.res === 'tackle' && !turned) pen = { kind: 'mask', team: dk, who: pf('mask').who, yds: Math.min(15, Math.floor((100 - Math.min(99, yl + Math.max(0, yds))) / 2)) };
-    if (!pen && r.kind === 'pass' && !turned && (r.res === 'inc' || r.caught) && yds < 10) { const by = flagged(dk, T.playFlag * 0.4, [18, 19, 20, 21, 15, 17]); if (by >= 0) pen = { kind: 'dhold', team: dk, who: by, yds: Math.min(5, Math.floor((100 - yl) / 2)) }; }
+    if (!pen && pf('dhold') && r.kind === 'pass' && !turned && (r.res === 'inc' || r.caught) && yds < 10) pen = { kind: 'dhold', team: dk, who: pf('dhold').who, yds: Math.min(5, Math.floor((100 - yl) / 2)) }; // (the cover seen grabbing, GR-10)
     if (pen) { // enforced: the offence's back from the spot of the snap; the defence's on top of the play (from where it ended for a face mask)
       e.pen = pen; ST[pen.team].pen++; ST[pen.team].penYds += Math.abs(pen.yds); mood[pen.team] = Math.min(1, mood[pen.team] + 0.1);
       tick(Math.ceil(r.tt));
@@ -439,13 +442,13 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const fieldGoal = (dist) => {
     const k = off, dk = 1 - k, iced = q === 4 && left() < 60 && Math.abs(lead(k)) <= 3 && tos[dk] > 0 && rng.chance(T.ice);
     if (iced) { tos[dk]--; fin(push('to', { team: dk, why: 'ice' })); }
-    const blocked = rng.chance(T.blockKick), good = !blocked && rng.chance(fgChance(dist, k) - (iced ? 0.02 : 0)), e = push('fg', { kind: 'fg', dist, good, blocked, rt: 4 });
+    const blocked = rng.chance(T.blockKick), good = !blocked && rng.chance(fgChance(dist, k) - (iced ? 0.02 : 0)), e = push('fg', { kind: 'fg', dist, good, blocked, rt: 4, pc, setPc: Math.round(setPc * 10) / 10, ran });
     ST[k].fga++; ps(k, K_AT).fga++; tick(5);
     if (good) { ST[k].fg++; ps(k, K_AT).fgm++; points(k, 3); fin(e); if (q >= 5 && otDone()) { over = true; return; } yl = 0; kickoff(k); return; }
     mood[k] = Math.min(1, mood[k] + 0.08); turnover(100 - Math.max(20, yl - 7)); fin(e);
   };
   const punt = () => {
-    const k = off, rk = 1 - k, Pp = pl(k, P_AT), e = push('punt', {}); ST[k].punts++;
+    const k = off, rk = 1 - k, Pp = pl(k, P_AT), e = push('punt', { pc, setPc: Math.round(setPc * 10) / 10, ran }); ST[k].punts++;
     // (GK-3 from the shadow of his own goal posts the punter has no room: he kicks sooner and the rush is on him sooner;
     // blocked back there, it is in the end zone)
     const blocked = rng.chance(T.puntBlock * (yl < 10 ? 1 + (10 - yl) * T.deepPunt : 1)), dist = 36 + Pp.leg * 16 + (rng.next() - 0.5) * T.puntSpread, land = 100 - yl - dist; // (the receiving side's yard line)
@@ -677,6 +680,12 @@ export function broadcast(m) {
         lineShot(false);
         for (const x of [...since, ...beats.slice(beats.indexOf(since.at(-1)) + 1)]) Object.assign(x, ticking(e, t - x.t, x.dur)); // (the clocks through it all, to the snap)
       } else { if (hd) huddleShot(rng.chance(0.55), ticking(e, hd + ln, hd)); lineShot(true); }
+    } else if ((e.act === 'punt' || e.act === 'fg' && e.kind === 'fg') && e.pc != null && !e.hurry) {
+      // (the kicking unit comes on: the offence off, the punt or field-goal team on, on the sideline camera while it
+      // happens, then up to the line and the snap; the clocks running through it as through any other play's wait)
+      const ln = Math.max(1.4, Math.min(4, ((e.setPc ?? e.pc + 4) - e.pc) * T.betweenReal)), sub = clamp((40 - e.pc) * T.betweenReal - ln - 4, 2.5, 7);
+      add('caller', sub, { cam: 'coach', team: k, ...before(e), ...ticking(e, sub + ln, sub), hype: 0.35, call: { key: e.act === 'punt' ? 'tv.gi.call.punton' : 'tv.gi.call.fgon', team: k } });
+      add('line', ln, { e, i, ...before(e), ...ticking(e, ln, ln), hype: 0.4, line: true });
     } else if (e.act === 'fg' || e.act === 'punt' || e.act === 'snap') add('line', 1.2, { e, i, ...before(e), ...(e.pc != null ? ticking(e, 1.2, 1.2) : {}), hype: 0.4, line: true });
     else if (e.act === 'kick') add('line', 1.4, { e, i, ...before(e), hype: 0.45, line: true, call: { key: e.kind === 'onside' ? 'tv.gi.call.onside' : 'tv.gi.call.kickoff', team: e.off } });
     const o = { hype: 0.4, cheer: -1, cam: e.act === 'fg' ? 'kick' : 'main' };
@@ -717,8 +726,11 @@ export function broadcast(m) {
     if (e.td) add('celebrate', 3, { cam: 'endzone', e, i, team: e.pick6 ? 1 - k : e.act === 'punt' || e.act === 'kick' ? (e.act === 'kick' ? e.rec : 1 - e.off) : k, hype: 1, cheer: o.cheer });
     else if (e.act === 'snap' || e.act === 'kick' || e.act === 'punt') add('after', AFTER_SECS, { e, i, hype: Math.max(0.25, o.hype * 0.7), cheer: o.cheer, settle: true });
     // (GB-4b the play again at speed from the end zone, then its moment slowed, from the field's level on the sideline)
-    if (big) { add('replay', REPLAY_SECS, { cam: 'endzone', rp: { i, t0: t, dur: REPLAY_SECS }, replay: true, hype: 0.5, e, i }); clips.push({ t0: b.t - (beats[beats.indexOf(b) - 1]?.kind === 'line' ? beats[beats.indexOf(b) - 1].dur : 0), t1: t, team: o.cheer, i });
-      if (playValue(e) >= REPLAY_BAR && e.act !== 'fg') { const km = keyMoment(e), from = Math.max(0, km - 0.75), to = Math.min(e.rt || 2, km + 0.55); add('replay', (to - from) / SLOW_SPEED, { cam: 'low', rp: { i, t0: t, dur: (to - from) / SLOW_SPEED, from, to }, replay: true, slow: true, hype: 0.5, e, i }); } }
+    if (big) { const to0 = (e.rt || 2) + (e.td ? -0.2 : 1), from0 = Math.max(0, to0 - 7), d0 = Math.max(REPLAY_SECS, to0 - from0); add('replay', d0, { cam: 'endzone', rp: { i, t0: t, dur: d0, from: from0, to: to0 }, replay: true, hype: 0.5, e, i }); /* (at its own speed, on past the whistle to how it ended) */ clips.push({ t0: b.t - (beats[beats.indexOf(b) - 1]?.kind === 'line' ? beats[beats.indexOf(b) - 1].dur : 0), t1: t, team: o.cheer, i });
+      if (playValue(e) >= REPLAY_BAR && e.act !== 'fg') { const km = keyMoment(e), from = Math.max(0, km - 0.75), to = e.td ? Math.min((e.rt || 2) - 0.5, km + 0.55) : Math.min((e.rt || 2) + 1.2, km + 1.6); /* (slowed through to how it ended: the tackle put down, the arms up) */ add('replay', (to - from) / SLOW_SPEED, { cam: 'low', rp: { i, t0: t, dur: (to - from) / SLOW_SPEED, from, to }, replay: true, slow: true, hype: 0.5, e, i }); } }
+    // (a catch on the sideline or at the back of the end zone: once more, slowed, at his feet: were they down in bounds?)
+    { const ft = e.act === 'snap' && e.thr?.res === 'catch' && e.thr.to ? e.thr : null;
+      if (ft) { const w2 = ft.to[1], dd = e.yl + ft.to[0]; if (w2 < 1.6 || w2 > WID - 1.6 || dd > LEN + END - 2.5) { const ct = ft.t + ft.air, fd = 1.1 / SLOW_SPEED; add('replay', fd, { cam: 'feet', rp: { i, t0: t, dur: fd, from: Math.max(0, ct - 0.4), to: ct + 0.7 }, replay: true, slow: true, hype: 0.6, e, i, call: { key: 'tv.gi.call.feet', team: k } }); } } }
     plays.push({ i, b, v: playValue(e), t: b.t, again: big });
     if (scored && rng.chance(0.5)) add('crowd', 1.6, { cam: 'crowd', hype: 1, cheer: o.cheer });
     if (e.act === 'punt' && !e.td && e.res !== 'block') tv.window('punt');

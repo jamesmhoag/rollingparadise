@@ -28,7 +28,7 @@ const KINDS = {
   passrush: { a: 'defending', b: 'blocking', secs: 0.36, cOn: 'pow' },
   climb: { a: 'blocking', b: 'defending', secs: 0.4, cOn: 'spd' },
   stalk: { a: 'blocking', b: 'defending', secs: 0.4, cOn: 'spd' },
-  tackle: { a: 'tackling', b: 'carrying', secs: 0.3, cOn: 'spd agi' },
+  tackle: { a: 'tackling', b: 'carrying', secs: 0.3, cOn: 'agi tec' },
   route: { a: 'running', b: 'defending', secs: 0.35, cOn: 'pow agi' },
   sack: { a: 'defending', b: 'passing', secs: 0.35 },
   ball: { a: 'defending', b: 'catching', secs: 0.25 },
@@ -125,6 +125,9 @@ export function playSnap(ctx) {
   const DT = 0.1, END = 30, gun = ctx.form === 'gun';
   // ---- the players: where they line up, their numbers, their jobs ----
   const A = [...ctx.off, ...ctx.dfn].map((p, i) => ({ i, side: i < 11 ? 0 : 1, p, pos: p.pos, d: 0, w: w0, vd: 0, vw: 0, job: 'set', state: 's', eng: null, free: false, downTo: -1, beatTo: -1, mark: null, trail: 0, route: null, rt: 0, zone: null, out: false }));
+  // (the officials where the crew stands at the snap: [d, w], facing, and how sharp each is; ctx.crew: the game's crew)
+  const crew = (() => { const sh = ctx.crew || [0.7, 0.65, 0.6, 0.6, 0.62], toL = (d, w) => { const vd = -d, vw = w0 - w, l = hyp(vd, vw) || 1; return [vd / l, vw / l]; };
+    return [[-12, w0 + 4], [6, w0], [0, -1], [0, WID + 1], [22, w0]].map(([d, w], n) => { const [fd, fw] = n === 2 ? [0, 1] : n === 3 ? [0, -1] : toL(d, w); return { d, w, fd, fw, tec: sh[n] }; }); })();
   const O = A.slice(0, 11), D = A.slice(11);
   for (const a of A) a.nm = ctx.num(a.side, a.i); // (his edge, legs and mood: fixed for the play)
   const side = (dw) => clamp(w0 + dw, 2, WID - 2), defc = ctx.def;
@@ -451,11 +454,11 @@ export function playSnap(ctx) {
   const openOf = (r, drill = false) => { if (r.eng && r.eng.kind === 'route') return false; if (dist(QB, r) > lookOf(QB) * 2.5) return false; // (GM-31 a passer on the move sees only what is near: his look narrows with his speed)
     let near = 9; for (const x of D) if (!x.eng || x.eng.kind === 'route') { const l = dist(x, r) - reachOf(x) - vmax(x) * react(x); if (l < near) near = l; } /* (GM-31 nobody who could get a hand on him before the ball does: his reach and his reaction's ground) */ const cover = D.find((x) => x.mark === r && x.job === 'man'); return (drill || !cover || cover.trail >= T.openTrail) && near >= body(r); };
   const whereIn = (r, secs) => {
-    let p = [r.d, r.w], left = Math.max(hyp(r.vd, r.vw), vmax(r) * 0.85) * secs; const pts = r.pts && r.job === 'route' ? r.pts.slice(Math.min(r.rt ?? 0, r.pts.length - 1)) : null;
-    if (!pts) return [r.d + r.vd * secs, r.w + r.vw * secs];
+    let p = [r.d, r.w], left = Math.max(hyp(r.vd, r.vw), vmax(r)) * secs; /* (led to where he will be in full stride: he takes it without breaking it) */ const pts = r.pts && r.job === 'route' ? r.pts.slice(Math.min(r.rt ?? 0, r.pts.length - 1)) : null;
+    if (!pts) return [Math.min(r.d + r.vd * secs, goal + 9.2), clamp(r.w + r.vw * secs, 0.5, WID - 0.5)];
     let dir = [r.vd, r.vw];
     for (const q of pts) { const l = hyp(q[0] - p[0], q[1] - p[1]); if (l > 1e-3) dir = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; if (l >= left) return [p[0] + dir[0] * left, p[1] + dir[1] * left]; left -= l; p = q.slice(); }
-    return ['go', 'seam', 'post', 'corner', 'slant', 'cross', 'drag'].includes(r.rname) ? [p[0] + dir[0] * left, clamp(p[1] + dir[1] * left, 1, WID - 1)] : p;
+    return ['go', 'seam', 'post', 'corner', 'slant', 'cross', 'drag'].includes(r.rname) ? [Math.min(p[0] + dir[0] * left, goal + 9.2), clamp(p[1] + dir[1] * left, 1, WID - 1)] : p; // (never past the back of the end zone: he runs out of room there)
   };
   const throwTo = (r, hurry = 0, spot = null) => { // (spot: thrown to a place, not led to the man: the heave, GK-9)
     // GM-27 thrown to where he will be: along the rest of his route at his pace, on past its end on a vertical; the ball
@@ -630,6 +633,7 @@ export function playSnap(ctx) {
     const c = D.find((x) => (x.mark === a && x.job === 'man') || (x.job === 'zone' && x.zoneOn === a)); if (!c || dist(a, c) > lookOf(c)) return;
     const s = duel(a, c, 'route', stage === 'release' ? { pow: 1.6, spd: 1.2 } : { agi: 1.5, tec: 1.3 }), m = s.res === 'rev' ? OPP[s.m] : s.m, k = (0.6 + s.by) * (s.res === 'nil' ? 0.45 : 1);
     const gain = (x, y) => (m === 'pow' ? T.gPow * x.ef.pow * (1 - T.powHold * y.ef.pow) : m === 'spd' ? T.gSpd * x.ef.spd * (1 - T.spdHold * y.ef.spd) : m === 'agi' ? T.gAgi * x.ef.agi * (1 - T.agiHold * y.ef.agi) : 0.5 * (T.gSpd + T.gAgi) * x.ef.tec * (1 - 0.5 * y.ef.tec));
+    if (s.res === 'win' && c.job === 'man' && rng.chance(T.holdTry * (1.7 - c.p.disc))) { if (seenBy(c, a)) pens.push({ kind: 'dhold', who: c.i, side: 1 }); moves.push({ tt: t, kind: 'grab', by: c.i, of: a.i }); return; } // (beaten, the cover grabs him: the ground not given up, if nobody sees it)
     if (s.res === 'win') c.trail = Math.min(5, c.trail + gain(a, c) * k * T.routeSep);
     else if (s.res === 'rev') c.trail = -1;
     else if (s.res === 'nil') { if (m === 'pow' && stage === 'release') a.beatTo = t + 0.35 * c.ef.pow; else c.trail = Math.max(0, c.trail - gain(c, a) * k * T.routeSep); }
@@ -785,7 +789,7 @@ export function playSnap(ctx) {
         if (s.m === 'pow' && rng.chance(T.maskFlag * (1.7 - a.p.disc))) pens.push({ kind: 'mask', who: a.i, side: a.side });
         if (ctx.dclock !== 'keep' && Math.min(r.w, WID - r.w) < T.pushOut * (ctx.dclock === 'stop' ? 1.8 : 1) && s.m !== 'spd') { r.w = r.w < MID ? -0.4 : WID + 0.4; r.state = 'r'; tk = a; moves.push({ tt: t, kind: 'tackle', by: a.i, of: r.i, m: s.m, out: true }); endPlay('oob', a); return; } // (by the sideline: driven out of bounds)
         // down: a big hit stops him where he stands or drives him back; a wrap-up or a dive, he falls forward by his power
-        const hp = holdOf(mu.as, 'pow'), fall = s.m === 'pow' ? -T.gPow * hp * (1 - T.powHold * r.ef.pow) * (0.6 + s.by) : T.gPow * r.ef.pow * (1 - T.powHold * hp) * (0.6 + rng.next());
+        const hp = holdOf(mu.as, 'pow'), low = s.m === 'spd' || mu.dive, rs = hyp(r.vd, r.vw), fall = s.m === 'pow' ? -T.gPow * hp * (1 - T.powHold * r.ef.pow) * (0.6 + s.by) : T.gPow * r.ef.pow * (1 - T.powHold * hp) * (0.6 + rng.next()) * (low ? 1 + rs * 0.08 : 0.7); // (high, he is stopped where he is hit; low, his legs taken, he goes on over, the further the faster he was)
         r.d += sign() * fall;
         r.state = 'd'; r.downTo = t + 3; for (const x of mu.as) { x.state = 'd'; x.downTo = t + 2; } tk = a; moves.push({ tt: t, kind: 'tackle', by: a.i, of: r.i, m: s.m, hit: s.m === 'pow', n: mu.as.length, all: mu.as.map((x) => x.i) });
         endPlay('tackle', a); return;
@@ -889,5 +893,18 @@ export function playSnap(ctx) {
     if (got.side === 0) { got.state = 'd'; endPlay('tackle', null); } // (the offence falls on it: down where it is)
   }
   // GM-17 a beaten lineman holds to save it: more for the tired, the frustrated, the undisciplined; seen or not
-  function flagHold(blk, def) { if (!blk || blk.side !== 0) return false; const p = T.holdTry * (1.7 - blk.p.disc) * (2 - blk.nm); if (!rng.chance(p)) return false; if (rng.chance(T.holdSeen)) pens.push({ kind: 'hold', who: blk.i, side: 0 }); void def; return true; }
+  // A flag is thrown because an official saw it, not because it happened. The crew stand where officials stand (the
+  // referee behind and beside the passer, the umpire behind the defensive line, a judge on each sideline at the line,
+  // the back judge deep), each looking at his part of the field. A foul is seen by one who has it within his look (his
+  // reach by his technique), within his eyes' span from where he is facing, and in clear sight: no body between him and
+  // the hands, the fouling man's own body hiding them as often as anyone's. Seen, he throws it by how sharp he is.
+  function flagHold(blk, def) { if (!blk || blk.side !== 0) return false; const p = T.holdTry * (1.7 - blk.p.disc) * (2 - blk.nm); if (!rng.chance(p)) return false; if (def && seenBy(blk, def)) pens.push({ kind: 'hold', who: blk.i, side: 0 }); return true; }
+  function seenBy(foul, on) {
+    const sp = { d: on.d + (foul.d - on.d) * 0.35, w: on.w + (foul.w - on.w) * 0.35 }; // (the hands: on the man held, just his side of him)
+    for (const o of crew) {
+      const vd = sp.d - o.d, vw = sp.w - o.w, l = hyp(vd, vw) || 1e-3; if (l > T.refLook * (0.6 + 0.4 * o.tec)) continue;
+      if ((vd * o.fd + vw * o.fw) / l < Math.cos(T.refSpan)) continue; // (not where he is looking)
+      let clear = true; for (const x of A) { if (x === on) continue; const u = ((x.d - o.d) * vd + (x.w - o.w) * vw) / (l * l); if (u <= 0 || u >= 1) continue; const px = o.d + vd * u - x.d, pw = o.w + vw * u - x.w; if (hyp(px, pw) < body(x) * 0.9) { clear = false; break; } }
+      if (clear && rng.chance(T.holdSeen * (0.6 + 0.8 * o.tec))) return true; }
+    return false; }
 }

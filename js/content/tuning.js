@@ -760,15 +760,17 @@ export const TUNING = {
     sackStrip: 0.15, // GM-11 a sack with a swipe knocks the ball out
     strip: 0.12, // … a tackle with a strip
     hitFumble: 0.03, // … a big hit
-    holdTry: 0.05, // GM-17 a beaten blocker grabs (more for the tired, the frustrated, the undisciplined)
-    holdSeen: 0.6, // … and the flag flies
+    holdTry: 0.035, // GM-17 a beaten blocker grabs (more for the tired, the frustrated, the undisciplined)
+    holdSeen: 0.75, // … an official with it in clear sight throws the flag (by how sharp he is)
+    refLook: 30, // the officials: how far an official reads a foul (yards, by his sharpness)
+    refSpan: 1.05, // … and how wide he looks either side of where he faces (radians)
     preFlag: 0.022, // a flag before the snap (false start, offside, delay)
     playFlag: 0.018, // a defender holds on a pass play (at this, times)
     dpi: 0.15, // GM-14 a won play on the ball with a hit draws interference
     roughFlag: 0.012, // roughing the passer on a sack or a hurry
     maskFlag: 0.01, // GM-17 a big hit grabs the face mask
     tiredFlags: 1.2, // tired players draw more flags
-    injury: 0.0045, // a hit hurts a man (more for the tired, less for those with stamina)
+    injury: 0.0036, // a hit hurts a man (more for the tired, less for those with stamina)
     injShort: 0.6, // … he is off a few snaps
     injGame: 0.3, // … the rest of the game (the rest: out for weeks)
     moodFlags: 1.5, // frustrated sides draw more flags
