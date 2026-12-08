@@ -132,6 +132,35 @@ Whoever really gets there first plays the ball. For an air ball, how far they st
 - **A ball through the infield in the air** can be taken on its way up and out by an infielder in its path who is there in time, with a leap if it's over the head (the catch matchup, harder the higher: `leapHard`). Held, or knocked down there off the glove. About 1.1 a match, 0.4 of them leaps.
 - **Steals and wild rolls are decisions and matchups too.** The lead runner goes in a running count when their speed, less half the catcher's arm, and the situation (two out, a close game, not for third) come to more than `stealGo`. A wild roll is the block matchup on a hard roll off the plate.
 
+**The roller's approach** (`approachOf`, `pitchOf`). A roller reads the situation as Grid Iron's play caller reads the down and distance, picks an approach to this kicker, and picks the pitch from it, weighted by what they're good at (their rolling: power for pace, technique for the corners, agility for the spinning ones):
+- **attack** the zone: behind in the count, three balls, the bases full, a weak kicker;
+- **edges**: the corners, the spinning ones and the change, against a kicker who can hurt them;
+- **chase**: ahead in the count (0-2 above all), off the plate and the high bouncy, the ones that look hittable and aren't;
+- **ground**: the topspin low and quick, for a grounder with a double play on or a runner on third;
+- **around**: a big kicker with first open and a runner in scoring position, late and close or with two out: four off the plate on purpose;
+- **hold**: a quick runner about to go: the quick one, so the catcher has it at once.
+
+**Seven deliveries.** The rules (WAKA's) put no limit on a pitching style, only that it rolls or bounces in under a foot high: a bouncy in over a foot is a ball wherever it crosses, so a fast bouncy is always out of the zone.
+- **roll:** the plain one.
+- **spin:** a curve off the side of the hand.
+- **bounce:** the bouncy.
+- **back:** backspin, braking on the dirt; it arrives a pace slower than it was let go.
+- **top:** topspin, skidding on; it arrives a pace quicker.
+- **knuckle:** no spin; it wobbles late, hard to read and twice as hard to control.
+- **change:** the fast one's motion, let go soft; a pace slower than it looks.
+
+A kicker who reads the pace off the arm but not the spin times it to the pace it was let go at, not the one it arrives at, and is a step early or late. A misread backspin gets under the foot, a topspin is topped, a knuckler comes off the side of the foot the way it was wobbling.
+
+**The kick, wider.** The kick's flight is still the launch matchup's, with continuous pieces in it, so no two kicks off the same roll go the same way:
+- **the side of the field meant** (`sideOf`): the power kicker going deep pulls it; on the ground with a runner on second and nobody out, the other way, behind the runner; sitting outside, the other way.
+- **margins, not steps:** how far into a step off the kicker was (the read's margin) takes it round; the launch's margin moves its speed and angle. Met square, it stays inside the lines.
+- **the roller's own pace** in each speed (their rolling power).
+- **a kick a step early or late:** a little lower or higher.
+- **spin off the foot:** under the ball, backspin, carrying a little further and checking where it lands; over the top, topspin, dipping and running on.
+- **the chopper:** a fifth kick to mean, for the quick with little power.
+
+Slow rollers and bunts are charged and taken barehanded (`pickupSlow`), so a dribbler is no longer a sure hit.
+
 **The wall** is physical. The fence is 7.5 ft tall. A fly's path is a thrown one from its hang time, so where it crosses the fence and how high are known.
 - Below the top, it hits the wall and comes back off it as far as its pace takes it: 0.35 of its speed along the ground into the wall, for the 0.9 s it takes (14–23 ft, a hard liner furthest). It's played off the wall (about 0.4 a match), or caught against the wall by a fielder who got there.
 - Above the top, but within the fielder's reach (7.4 ft standing, plus a leap of 1.2 + 1.6 × catching power), is the leap: the wall matchup.
@@ -141,25 +170,27 @@ About one ball in ten past the fence comes over low enough to leap for: a leap a
 
 **The balance** (400 matches). The sides' strength enters the kicker's read (`readEdge`), the launch (`kickEdge`) and every fielding matchup (`fieldEdge`), so a stronger side is better in the field as well as at the plate. The Book's calibration, its lines and the players' history were read again off the new games (`tools/calibrate-book.mjs`, `js/sport/lines.js`, `tools/player-base.mjs`).
 
-| | Before (odds) | The engine | The kick from the matchups |
-| --- | --- | --- | --- |
-| Runs a match | 9.09 | 8.70 | 9.28 |
-| Hits | 28.8 | 29.2 | 30.8 |
-| Square kicks | 33.2 | 32.7 | 29.3 |
-| Dingers | 1.81 | 1.27 | 1.79 |
-| Robbed | 0.09 | 0.02 | 0.01 |
-| Strikeouts | 11.2 | 15.1 | 10.8 |
-| Errors | 2.01 | 1.54 | 1.72 |
-| Fly-outs | 17.7 | 22.5 | 22.6 |
-| Doubled off | 0.69 | 1.28 | 2.04 |
-| Steals | | 1.30 | 1.71 |
-| Win chance across the strengths | 0.06 … 0.94 | 0.12 … 0.89 | 0.20 … 0.83 |
+| | Before (odds) | The engine | The kick from the matchups | The roller's approach, the wider kick |
+| --- | --- | --- | --- | --- |
+| Runs a match | 9.09 | 8.70 | 9.28 | 9.77 |
+| Hits | 28.8 | 29.2 | 30.8 | 31.2 |
+| Square kicks | 33.2 | 32.7 | 29.3 | 30.1 |
+| Dingers | 1.81 | 1.27 | 1.79 | 1.32 |
+| Doubles | | 3.78 | 2.23 | 3.41 |
+| Robbed | 0.09 | 0.02 | 0.01 | 0.01 |
+| Strikeouts | 11.2 | 15.1 | 10.8 | 7.4 |
+| Walks | | 0.48 | 0.52 | 0.20 |
+| Errors | 2.01 | 1.54 | 1.72 | 1.89 |
+| Fly-outs | 17.7 | 22.5 | 22.6 | 18.4 |
+| Doubled off | 0.69 | 1.28 | 2.04 | 1.77 |
+| Steals | | 1.30 | 1.71 | 0.98 |
+| Win chance across the strengths | 0.06 … 0.94 | 0.12 … 0.89 | 0.20 … 0.83 | 0.12 … 0.90 |
 
 The read table now fools a kicker half the time, part-reads three in eight and reads one in eight in full (only off the heat and the quick roll). With a quarter read in full, square kicks were 50 a match and runs 13.
 
 ### Kickball: still open
 1. The base coach's decision is a matchup between the runner's reading and the fielder's arm; the coaches themselves carry no PAST.
-2. The roller's picks (the line, the pace, the delivery) are still a mix by the count, as a roller mixes them; only their control is a matchup.
-3. Doubled-off is up (2.04 a match): more liners in the infield, and runners who strayed on a catch that looked hard, a rule kept as it was.
-4. The win chance across the strengths is narrower (0.20 … 0.83): a matchup's edge saturates (an opposite-trait shift is at most 0.9), so a side much stronger than another wins at most about four in five.
-5. Extra-base hits are fewer (2.2 doubles a match against 3.8): liners come down in front of the outfielders more than they split them.
+2. The roller's approach and pitch are weighted picks from the situation, as Grid Iron's calls are: a choice, not a meeting of two players. Once rollers and kickers carry a book on each other, it could become the call against the read.
+3. Walks are rare (0.20 a match) and strikeouts down to 7.4: a square kick now always stays fair, so fewer fouls run counts to two strikes: a kicker who sees the zone kicks only what is in it, and the pitches off the plate are mostly the chase and the pitch-around.
+4. Grounders are hits half the time: the infielders' first step and throw still give a quick kicker the base on most balls not hit right at someone.
+5. Doubled-off is 1.6 a match: runners who strayed on a catch that looked hard, a rule kept as it was.

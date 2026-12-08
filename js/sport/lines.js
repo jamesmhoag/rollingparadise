@@ -24,7 +24,7 @@ export function over(lambda, x) { let k = 0, term = Math.exp(-lambda), cdf = 0; 
 export const LINES = {
   packing: { lean: 7.5, sd: 11, finish: 0.5, finishLean: 0.5, rounds: [0.4, 0.33, 0.27] },
   globall: { lean: 1.45, sd: 1.65, reg: 0.76 },
-  kickball: { lean: 3.85, sd: 4.33, tail: [3.51, 3.73] }, // (read again 8 December: the kick from the matchups)
+  kickball: { lean: 4.29, sd: 4.3, tail: [3.48, 4.2] }, // (read again 8 December: the roller's approach and the wider kick)
   dribblehoops: { lean: 12, sd: 11 },
   gridiron: { lean: 12, sd: 14 },
 };

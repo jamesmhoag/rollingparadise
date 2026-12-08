@@ -114,7 +114,7 @@ export function drawSport(scr, pose, look, o = {}) {
   let P = pose && (pose.rig || pose.pair) ? rigOf(pose, body, B, plane, o.hand) : convert(pose, body, B, plane, o.hand, o.sk);
   if (pose && pose.touch) P = touched(P, pose.touch, body, B);
   const yaw = o.yaw ?? (plane === 'front' ? Math.PI / 2 : plane === 'back' ? -Math.PI / 2 : 0);
-  const at = { x: o.x, y: o.y, z: o.z, dir: o.dir, yaw, pitch: o.pitch, body, join: o.join, pat: o.pat, accent: o.accent, head3: o.head3, head3size: o.head3size };
+  const at = { x: o.x, y: o.y, z: o.z, dir: o.dir, yaw, pitch: o.pitch, body, join: o.join, pat: o.pat, accent: o.accent, head3: o.head3, head3size: o.head3size, prop: o.prop };
   // (the sport's cut of kit, which the old figure took from its build: long shorts to the knee, socks from just under it)
   if ((B.shorts != null && look.shortsAt == null) || (B.sock != null && look.sockAt == null)) look = { ...look, shortsAt: look.shortsAt ?? B.shorts, sockAt: look.sockAt ?? B.sock, baggy: look.baggy ?? (B.shorts > 0.6) };
   const J = drawBody(scr, P, look, { ...at, dry: true }), out = [];
