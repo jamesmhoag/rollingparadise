@@ -36,14 +36,28 @@ const blend = (base = {}, seas = null) => {
 // (its name in the season store: teamName)
 export function playerLine(sport, team, name, season = null) {
   const B = PLAYER_BASE[sport]?.[sport === 'packing' ? 0 : team]?.players?.[name], tn = sport === 'packing' ? null : teamOf(sport, team)?.name;
-  return blend(B, tn ? season?.[sport]?.[tn]?.[name] : season?.[sport]?.packers?.[name]);
+  return derive(sport, blend(B, tn ? season?.[sport]?.[tn]?.[name] : season?.[sport]?.packers?.[name]));
 }
 // A side's line per game (its players' summed)
 export function teamLine(sport, team, season = null) {
   const B = PLAYER_BASE[sport]?.[team]?.team || {}, tn = teamOf(sport, team)?.name, S = tn ? season?.[sport]?.[tn] : null;
-  if (!S) return blend(B, null);
+  if (!S) return derive(sport, blend(B, null));
   const sum = { gp: 0 }; for (const x of Object.values(S)) { sum.gp = Math.max(sum.gp, x.gp || 0); for (const [k, v] of Object.entries(x)) if (k !== 'gp' && k !== 'num') sum[k] = (sum[k] || 0) + v; }
-  return blend(B, sum);
+  return derive(sport, blend(B, sum));
+}
+// BK-14a the season as fans read it: totals and games played, not rates (this season's own; before a side has played,
+// last season's: the line's base, its averages times its games). → { gp, tot: { stat: total }, last }
+// Grid Iron's touchdowns as the sheet counts them: rushing, receiving and returns (a passer's are his receivers')
+const derive = (sport, o) => { if (sport === 'gridiron') o.td = (o.rtd || 0) + (o.ctd || 0) + (o.dtd || 0); return o; };
+export function playerSeason(sport, team, name, season = null) {
+  const B = PLAYER_BASE[sport]?.[sport === 'packing' ? 0 : team]?.players?.[name] || {}, tn = sport === 'packing' ? null : teamOf(sport, team)?.name, S = tn ? season?.[sport]?.[tn]?.[name] : season?.[sport]?.packers?.[name];
+  if (S?.gp) { const tot = {}; for (const [k, v] of Object.entries(S)) if (k !== 'gp' && k !== 'num') tot[k] = v; return { gp: S.gp, tot: derive(sport, tot), last: false }; }
+  const gp = B.gp || 0, tot = {}; for (const [k, v] of Object.entries(B)) if (k !== 'gp' && k !== 'num') tot[k] = Math.round(v * gp); return { gp, tot: derive(sport, tot), last: true };
+}
+export function teamSeason(sport, team, season = null) {
+  const tn = teamOf(sport, team)?.name, S = tn ? season?.[sport]?.[tn] : null, B = PLAYER_BASE[sport]?.[team]?.team || {};
+  if (S && Object.values(S).some((x) => x.gp)) { const tot = {}; let gp = 0; for (const x of Object.values(S)) { gp = Math.max(gp, x.gp || 0); for (const [k, v] of Object.entries(x)) if (k !== 'gp' && k !== 'num') tot[k] = (tot[k] || 0) + v; } return { gp, tot: derive(sport, tot), last: false }; }
+  const P = PLAYER_BASE[sport]?.[team]?.players || {}, gp = B.gp || Math.max(0, ...Object.values(P).map((x) => x.gp || 0)), tot = {}; for (const [k, v] of Object.entries(B)) if (k !== 'gp' && k !== 'num') tot[k] = Math.round(v * gp); return { gp, tot: derive(sport, tot), last: true };
 }
 // The league's average line at a position (its regulars: who played in most of their side's games)
 const AVG = new Map();

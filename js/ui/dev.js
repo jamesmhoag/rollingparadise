@@ -68,6 +68,7 @@ export function devShopRow(room, reopen) {
   const row = h('div', { class: 'row dev-row dev-shop' }, h('span', { class: 'cap', text: t('dev.btn') }), freeBtn(() => did(t(R.devFree(run) ? 'dev.free.on' : 'dev.free.off'))),
     R.devRestockable(room) && room !== 'book' ? btn(t('dev.restock'), () => { R.devRestock(run, room); did(t('dev.restock.done')); }, t('dev.restock.tip'), 'small') : null,
     room === 'book' ? btn(t('dev.book.new'), () => { R.devRestock(run, 'book'); did(t('dev.book.new.done')); }, t('dev.book.new.tip'), 'small') : null,
+    room === 'book' ? h('span', { class: 'row', style: { gap: '4px', alignItems: 'center' } }, btn('−', () => { R.devSetDay(run, (run.day ?? 0) - 1); did(t('dev.day.done', { day: R.dayName(run) })); }, t('dev.day.tip'), 'small'), h('small', { class: 'dim', text: t('dev.day', { day: R.dayName(run) }) }), btn('+', () => { R.devSetDay(run, (run.day ?? 0) + 1); did(t('dev.day.done', { day: R.dayName(run) })); }, t('dev.day.tip'), 'small')) : null, // (SL-5 another day: its slate)
     room === 'book' ? btn(t('dev.book.end'), () => { const n = R.devEndGames(run); did(t('dev.book.end.done', { n })); }, t('dev.book.end.tip'), 'small') : null,
     btn(`+${cents(10000)}`, () => { run.purse += 10000; did(t('dev.purse.done', { purse: cents(run.purse) })); }, null, 'small'));
   return guided(row, 'dev');

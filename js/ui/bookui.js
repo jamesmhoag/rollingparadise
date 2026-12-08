@@ -302,6 +302,7 @@ export function boutScreen(run) {
 // game against the league's average at their position for a player's
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const num = (x) => (x >= 10 ? x.toFixed(0) : x >= 1 ? x.toFixed(1) : x.toFixed(2));
+const PER_GAME = new Set(['pyd', 'ryd', 'cyd', 'pts', 'reb', 'ast']);
 export function historyHtml(hs) {
   if (!hs) return '';
   if (hs.kind === 'table') {
@@ -309,10 +310,13 @@ export function historyHtml(hs) {
     const ha = [hs.pick, hs.other].map((n) => hs.rows.find((r) => r.name === n)).filter((r) => r && r.hw != null).map((r) => `<div class="bh-note">${esc(tx('book.hist.homeRoad', r))}</div>`).join('');
     return `<div class="bh"><div class="bh-h">${esc(tx('book.hist.table'))} <span class="dim">${esc(tx('book.hist.table.cols'))}</span></div><table class="bh-t">${rows}</table>${ha}</div>`;
   }
+  // (BK-14a season totals and games played, as a fan reads them; yards and a basketball side's counts with their per
+  // game beside, as the broadcasts give those)
+  const tot = (x) => Math.round(x).toLocaleString('en-US'), pg = (k, per) => (PER_GAME.has(k) ? ` <span class="dim">${num(per)}/g</span>` : '');
   if (hs.kind === 'team') {
-    const rows = hs.rows.map((r) => `<tr class="${r.on ? 'bh-pick' : ''}"><td>${esc(r.name)}</td><td class="num">${num(r.per)}</td></tr>`).join('');
-    return `<div class="bh"><div class="bh-h">${esc(tx('book.hist.team', { stat: hs.stat }))}</div><table class="bh-t">${rows}<tr class="bh-avg"><td>${esc(tx('book.hist.leagueSide'))}</td><td class="num">${num(hs.avg)}</td></tr></table>${hs.game != null ? `<div class="bh-note">${esc(tx('book.hist.game', { n: num(hs.game) }))}</div>` : ''}</div>`;
+    const rows = hs.rows.map((r) => `<tr class="${r.on ? 'bh-pick' : ''}"><td>${esc(r.name)}</td><td class="num">${tot(r.tot)}${pg(hs.key, r.gp ? r.tot / r.gp : 0)}</td><td class="num dim">${esc(tx(r.last ? 'book.hist.gpLast' : 'book.hist.gpN', { n: r.gp }))}</td></tr>`).join('');
+    return `<div class="bh"><div class="bh-h">${esc(tx('book.hist.teamTot', { stat: hs.stat }))}</div><table class="bh-t">${rows}</table></div>`;
   }
-  const rows = hs.rows.map((r) => `<tr class="${r.on ? 'bh-pick' : ''}"><td>${esc(r.stat)}</td><td class="num">${num(r.mine)}</td><td class="num dim">${num(r.avg)}</td></tr>`).join('');
-  return `<div class="bh"><div class="bh-h">${esc(tx('book.hist.player', hs))}</div><table class="bh-t"><tr class="bh-cols"><td></td><td class="num">${esc(hs.name)}</td><td class="num dim">${esc(tx('book.hist.vs', hs))}</td></tr>${rows}</table><div class="bh-note">${esc(hs.gp ? tx('book.hist.gp', { n: hs.gp }) : tx('book.hist.gp0'))}</div></div>`;
+  const rows = hs.rows.map((r) => `<tr class="${r.on ? 'bh-pick' : ''}"><td>${esc(r.stat)}</td><td class="num">${tot(r.tot)}${pg(r.key, r.per)}</td></tr>`).join('');
+  return `<div class="bh"><div class="bh-h">${esc(tx('book.hist.playerTot', hs))}</div><table class="bh-t">${rows}</table><div class="bh-note">${esc(hs.gp ? tx(hs.last ? 'book.hist.gpLast' : 'book.hist.gpN', { n: hs.gp }) : tx('book.hist.gp0'))}</div></div>`;
 }

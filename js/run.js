@@ -1545,12 +1545,14 @@ export function betHistory(ev, pick, m) {
   if (pr?.tier === 3) {
     const team = sport === 'packing' ? 0 : ids[pr.side], L = F.playerLine(sport, team, pr.player, S), pos = F.posOf(sport, team, pr.player), avg = F.leagueAvg(sport, pos);
     const keys = [pr.stat, ...(F.SHOWN[sport]?.[pos] || []).filter((k) => k !== pr.stat)].slice(0, 4);
-    return { kind: 'player', name: pr.player, side: ev.field[pr.side].name, pos: tx(`run.pos.${sport}.${pos}`), gp: L.gp, rows: keys.map((k) => ({ stat: stat(k), key: k, mine: L[k] ?? 0, avg: avg[k] ?? 0, on: k === pr.stat })) };
+    const T = F.playerSeason(sport, team, pr.player, S); // (BK-14a the season as fans read it: totals, the games, a few per game)
+    return { kind: 'player', name: pr.player, side: ev.field[pr.side].name, pos: tx(`run.pos.${sport}.${pos}`), gp: T.gp, last: T.last, rows: keys.map((k) => ({ stat: stat(k), key: k, tot: T.tot[k] ?? 0, per: T.gp ? (T.tot[k] ?? 0) / T.gp : 0, avg: avg[k] ?? 0, on: k === pr.stat })) };
   }
   if (pr) {
     const per = (i) => (sport === 'packing' ? F.playerLine('packing', 0, ev.field[i].name, S) : F.teamLine(sport, ids[i], S))[pr.stat] ?? 0;
     const all = sport === 'packing' ? F.leagueAvg('packing', 'P')[pr.stat] ?? 0 : (() => { const L = LEAGUE_STATS[sport][0]; return L.reduce((n, _, i) => n + (F.teamLine(sport, i, S)[pr.stat] ?? 0), 0) / L.length; })();
-    return { kind: 'team', stat: stat(pr.stat), side: pr.side, rows: [0, 1].map((i) => ({ name: ev.field[i].name, per: per(i), on: pr.side == null || pr.side === i })), avg: all, game: pr.side == null ? per(0) + per(1) : null };
+    const tots = [0, 1].map((i) => (sport === 'packing' ? F.playerSeason('packing', 0, ev.field[i].name, S) : F.teamSeason(sport, ids[i], S)));
+    return { kind: 'team', stat: stat(pr.stat), key: pr.stat, side: pr.side, rows: [0, 1].map((i) => ({ name: ev.field[i].name, per: per(i), tot: tots[i].tot[pr.stat] ?? 0, gp: tots[i].gp, last: tots[i].last, on: pr.side == null || pr.side === i })), avg: all, game: pr.side == null ? per(0) + per(1) : null };
   }
   const names = ev.field.map((x) => x.name), table = standings(sport, names);
   return { kind: 'table', pick: names[pick], other: names[1 - pick], rows: table, home: ev.field.findIndex((x) => x.home) };
@@ -1641,6 +1643,8 @@ const RESTOCK = {
   },
 };
 const untake = (fs, pre) => { for (const k of Object.keys(fs.taken || {})) if (k.startsWith(pre)) delete fs.taken[k]; };
+// SL-5 developer mode: the run moved to another day of the calendar, its early games played, the Book dealt that day's slate
+export function devSetDay(run, day) { const d = Math.max(0, Math.round(day)), c = CAL.calendar(); c.day = d; CAL.saveCalendar(c); run.day = d; startDay(run); if (run.fs?.book) RESTOCK.book(run, run.fs); return d; }
 export const devRestockable = (shop) => !!RESTOCK[shop];
 export function devRestock(run, shop) { if (!run.fs || !RESTOCK[shop]) return false; RESTOCK[shop](run, run.fs); return true; }
 // every live game on the Book's TVs jumps to its end (the screens then settle them as if watched)
