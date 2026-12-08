@@ -12,7 +12,7 @@ import { W, E, S, K, H, M, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_
 import { frame } from '../../sport/packing.js';
 import * as GI from '../../sport/gridiron.js';
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
-import { logoAt, logoMask, logoSpec, lightOf, partColour } from '../../content/gridlogos.js';
+import { logoMask, logoSpec, lightOf, partColour } from '../../content/gridlogos.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen, seen as noteSeen } from '../intents.js';
@@ -75,8 +75,11 @@ function fieldTone(sd) {
   const tone = paintless(sd);
   return (x, z, fp, vx, vz, se) => { const t = tone(x, z, fp, vx, vz, se); return t === W ? paintAt(x, z, fp) : t; };
 }
+// a team's mark at (u, v) (0 … 1 across it), from its vector art drawn finer than any camera sees it
+const MARK_YDS = 13, MARK_N = 256;
+const markAt = (team, u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return 0; const m = logoMask(logoSpec(team), MARK_N); return m[Math.floor(v * MARK_N) * MARK_N + Math.floor(u * MARK_N)]; };
 function paintless(sd) {
-  const name = sd.c[0].name.split(' ').at(-1).toUpperCase(), code = sd.c[0].code, nameW = name.length * 4 - 1;
+  const name = sd.c[0].name.split(' ').at(-1).toUpperCase(), nameW = name.length * 4 - 1;
   return (x, z, fp, vx, vz, se) => {
     const ax = Math.abs(x), az = Math.abs(z);
     if (ax > ENDL + APRON || az > MID + APRON) return -1;
@@ -96,9 +99,9 @@ function paintless(sd) {
     // the numbers every ten (10 … 50 … 10), their tops toward the sideline, 9 to 12 yards in, the yard line between the digits
     const n10 = Math.round(yard / 10) * 10;
     if (n10 >= 10 && Math.abs(yard - n10) < 2.6 && az > MID - 12 && az < MID - 9) { const s = String(n10), v = ((MID - 9 - az) / 3) * 5, u = ((yard - n10) * (z > 0 ? -1 : 1) * (x > 0 ? -1 : 1) + 2.4) / 4.8 * 7; if (lit(s, u, v)) return W; } // (read from its own sideline: the far side's upright to the camera, the near side's upside down to it, as on television)
-    // the logo at centre field: a ring, the code in it (GF-2)
-    const r2 = x * x + z * z, r = r2 < 42.25 ? Math.sqrt(r2) : 99;
-    if (r < 6.5) { if (r > 5.9) return W; if (r > 5.2) return K; const u = (x / 9 + 0.5) * 11, v = (z / 3.2 + 0.5) * 5; return lit(code, u, v) ? W : S; }
+    // GF-2a the home side's mark at centre field, painted at full size (13 yards across, from its vector art drawn fine):
+    // the camera's own pixels are all that coarsen it
+    if (Math.abs(x) < MARK_YDS / 2 && Math.abs(z) < MARK_YDS / 2) { const g = markAt(sd.c[0], x / MARK_YDS + 0.5, z / MARK_YDS + 0.5); if (g) return toneOfPart(sd.c[0], g); }
     return Math.floor((yard + 50) / 5) % 2 ? E : M; // (the grass, mown in five-yard bands)
   };
 }
@@ -116,7 +119,7 @@ function standsTone(sd, sec, hype, cheer) {
     if (best === Infinity) return dy > 0 ? K : S;
     const h = oy + dy * best;
     if (h < 0) return S;
-    if (h < 1.6) { const n = Math.floor(along / 9); if (h > 1.35) return H; if (((n % 3) + 3) % 3 !== 0) return M; const lv = ((1.3 - h) / 1.2) * 11, lu = ((along - n * 9 - 4.5) / 1.2) * 11 + 5.5, g = logoAt(sd.c[0], lu, lv); return g ? toneOfPart(sd.c[0], g) : K; } // (the wall: its boards, the home team's mark on every third, GT-6)
+    if (h < 1.6) { const n = Math.floor(along / 9); if (h > 1.35) return H; if (((n % 3) + 3) % 3 !== 0) return M; const lv = ((1.3 - h) / 1.2) * 11, lu = ((along - n * 9 - 4.5) / 1.2) * 11 + 5.5, g = markAt(sd.c[0], lu / 11, lv / 11); return g ? toneOfPart(sd.c[0], g) : K; } // (the wall: its boards, the home team's mark on every third, GT-6)
     if (h > 30) return K;
     if (face === 2 && h < 2.6 && Math.abs(along) < 30) return Math.sin(along * 1.7 + sec * 9) > 0.2 ? W : E; // (the cheerleaders' row along the front of the home stand)
     const visitors = face === 3 && along > -22 && along < 2, side = visitors ? 1 : 0, light = sd.tone[side] === 'light';
