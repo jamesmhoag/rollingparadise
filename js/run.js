@@ -1084,10 +1084,15 @@ const BACK_COLS = {
   dribblehoops: { _: [['G', 'gp'], ['PTS', 'pts'], ['PPG', 'pts/gp'], ['REB', 'reb'], ['AST', 'ast'], ['STL', 'stl'], ['3PM', 'tpm']] },
 };
 const DEF_POS = new Set(['DE', 'DT', 'OLB', 'MLB', 'CB', 'FS', 'SS']), OL_POS = new Set(['LT', 'LG', 'C', 'RG', 'RT', 'P']);
+// AC-12 every back the same sections: a table of the sport's columns, the career or the seasons as its rows
+const CAREER_COLS = { fastcar: [['ST', 'starts'], ['W', 'wins'], ['POD', 'podiums'], ['FORM', 'form']], packing: [['W', 'w'], ['L', 'l'], ['STK', 's']], beast: [['ST', 'starts'], ['1ST', 'wins'], ['2ND', 'places'], ['3RD', 'shows']] };
 export function athleteLine(card) {
-  const sp = card.sport, C = BACK_COLS[sp]; if (!C) return null;
+  const sp = card.sport, C = BACK_COLS[sp];
+  if (!C) { const K = CAREER_COLS[sp]; if (!K) return null; const r = sp === 'fastcar' ? driverStats(card.name) : sp === 'packing' ? packerStats(card.name) : beastStats(card.name);
+    return { cols: K.map(([c]) => c), rows: [[tx('ac.career'), ...K.map(([, k]) => String(r?.[k] ?? 0))]] }; }
   const pos = sp === 'gridiron' ? (DEF_POS.has(card.pos) ? 'DEF' : OL_POS.has(card.pos) ? 'OL' : card.pos) : card.pos, cols = C[pos] || C._ || C.OL;
-  const list = LEAGUE_STATS[sp]?.[0], team = list ? list.findIndex((x) => x.name === card.team) : -1; if (team < 0) return null;
+  const list = LEAGUE_STATS[sp]?.[0], team = list ? list.findIndex((x) => x.name === card.team) : -1;
+  if (team < 0) return { cols: cols.map(([c]) => c), rows: [[tx('ac.back.now', { season: cardSeason() }), ...cols.map(() => '–')]] };
   const val = (T, k) => { if (k === 'gp') return T.gp; if (k.includes('/')) { const [a, b] = k.split('/'), d = b === 'gp' ? T.gp : T.tot[b]; return d ? (T.tot[a] || 0) / d : 0; } return T.tot[k] ?? 0; };
   const fmt = (k, v) => (k.includes('/') ? v.toFixed(1) : String(Math.round(v))); // (no separators: the columns are narrow, as a card's are)
   const now = F.playerSeason(sp, team, card.name, season()), before = F.playerSeason(sp, team, card.name, null), rows = [];

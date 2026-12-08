@@ -1,7 +1,7 @@
 // Athlete cards on screen (docs/ATHLETE-CARDS.md): a card's front (the athlete posed, drawn in the TV's six tones) and
 // back (the season's line and the career), turned over with a click; an Athlete Pack opened; the binder in the Library.
 import { h } from './core.js';
-import { screen, W, E, S, K, H, M } from './pix.js';
+import { screen, W, E, S, K, H, M, HEAD, HB, HF, FF } from './pix.js';
 import { F as PF } from './channels/packing.js';
 import { F as GF } from './channels/globall.js';
 import { GP } from './channels/gridiron.js';
@@ -32,28 +32,48 @@ function scene(scr, sport) {
   if (sport === 'fastcar') for (let x = 0; x < CW; x += 8) scr.rect(x, FOOT - 6, 4, 2, W); // (the kerb)
 }
 const findIn = (L, card) => L.find((T) => T.name === card.team)?.squad.find((p) => p.name === card.name);
+// AC-12 no two cards strike the same pose: the card's own number seeds how far into the move it is caught (blended
+// toward the next frame of the same move), each joint a touch off the book, the turn and tilt of the camera, the zoom
+const seedOf = (s) => { let x = 2166136261; for (const c of String(s)) x = Math.imul(x ^ c.charCodeAt(0), 16777619); return () => ((x = Math.imul(x ^ (x >>> 15), 2246822507) ^ Math.imul(x ^ (x >>> 13), 3266489909)) >>> 0) / 4294967296; };
+function vary(A, B, rnd, far = 0.4) { const u = rnd() * far; return A.map((q, i) => [q[0] + ((B?.[i]?.[0] ?? q[0]) - q[0]) * u + (rnd() - 0.5) * (i ? 1.1 : 0.6), q[1] + ((B?.[i]?.[1] ?? q[1]) - q[1]) * u + (rnd() - 0.5) * (i ? 1.1 : 0.6)]); }
+const pick = (rnd, list) => list[Math.floor(rnd() * list.length) % list.length];
+// where the ball is on a card, by the move: at the boot at the moment of the strike (on the ground, the boot on it),
+// on the brow for a header, in the gloves for a save, in the hands up for a catch, tucked for a carry
+function ballAt(scr, j, at, foot = false, oval = false) {
+  const p = at === 'foot' ? [j[FF][0] + 2, j[FF][1] - 2] : at === 'head' ? [j[HEAD][0] + 2, j[HEAD][1] - 5] : at === 'hands' ? [Math.round((j[HF][0] + j[HB][0]) / 2), Math.round((j[HF][1] + j[HB][1]) / 2) - 2] : at === 'tuck' ? [j[HF][0] + 1, j[HF][1] - 1] : null;
+  if (!p) return; void foot;
+  if (oval) { scr.ellipse(p[0], p[1], 4, 3, K); scr.ellipse(p[0], p[1], 3, 2, S); scr.rect(p[0] - 1, p[1] - 1, 3, 1, W); } else { scr.disc(p[0], p[1], 4, K); scr.disc(p[0], p[1], 3, W); scr.rect(p[0] - 1, p[1] - 1, 1, 1, H); }
+}
+// the moves a card can catch, by sport and position: [pose, the next frame of it, where the ball is]
+const KICKS = [['contact', 'backswing', 'foot'], ['backswing', 'contact', 'foot']];
 function figureOf(scr, card) {
   const dark = card.kit?.shirt === 'dark', look = KITS[dark ? 'dark' : 'light'], pat = card.kit?.pattern || 'plain', accent = dark ? M : E;
-  const head = { head3: head3(card.animal || 'fox', { turn: 0.35, size: 1.05 }) }, sp = card.sport;
-  if (sp === 'globall' || sp === 'kickball') { // the strike, the ball off the boot (a keeper diving, a defender heading it, a kicker's own swing)
-    const pk = sp === 'globall' ? { GK: 'dive', DF: 'head', MF: 'follow' }[card.pos] || 'strike' : card.rank % 3 === 0 ? 'follow' : card.rank % 3 === 1 ? 'strike' : 'leap';
-    const j = athlete(scr, GF[pk] || GF.strike, look, { x: 30, y: FOOT, z: 2.3, build: BUILDS[sp], yaw: 0.55, pitch: 0.12, pat, accent, ...head });
-    const f = j?.[11] || [40, FOOT - 6]; scr.disc(f[0] + 6, f[1] - 4, 4, K); scr.disc(f[0] + 6, f[1] - 4, 3, W); return; }
-  if (sp === 'gridiron') { const qb = card.pos === 'QB', pose = (card.pos === 'WR' || card.pos === 'TE' ? GF.leap : card.pos === 'RB' ? GF.dive : ['DE', 'DT', 'OLB', 'MLB'].includes(card.pos) ? GP.drive : ['CB', 'FS', 'SS'].includes(card.pos) ? GF.leap : card.pos === 'K' ? GF.strike : null) || GP[qb ? 'cock' : { P: 'punt' }[card.pos] || 'stance3'] || /* (AC-11 in the act: the receiver up for the ball, the back stretching for the line, the rusher driving, the kicker through it) */ GP.stance2;
-    const j = athlete(scr, pose, look, { x: 30, y: FOOT, z: 2.2, build: BUILDS.gridiron, yaw: 0.6, pitch: 0.12, pat, accent, ...head });
-    const hnd = j?.[qb ? 8 : 9] || [24, 40]; scr.ellipse(hnd[0] + (qb ? -1 : 2), hnd[1] - 1, 4, 3, K); scr.ellipse(hnd[0] + (qb ? -1 : 2), hnd[1] - 1, 3, 2, S); return; }
+  const rnd = seedOf(card.id || card.name), head = { head3: head3(card.animal || 'fox', { turn: 0.2 + rnd() * 0.35, size: 1.05 }) }, sp = card.sport;
+  const cam = { x: 28 + Math.round(rnd() * 6), y: FOOT, yaw: 0.35 + rnd() * 0.55, pitch: 0.05 + rnd() * 0.16 };
+  if (sp === 'globall' || sp === 'kickball') { // the strike with the boot on the ball, a keeper full length, a header, a catch
+    const book = sp === 'globall' ? { GK: [['dive', 'dive', 'hands']], DF: [['head', 'leap', 'head'], ...KICKS], MF: KICKS, FW: KICKS }[card.pos] || KICKS : [...KICKS, ['leap', 'head', 'hands']];
+    const [a, b, at] = pick(rnd, book), P = vary(GF[a], GF[b], rnd);
+    const j = athlete(scr, P, look, { ...cam, z: 2.15 + rnd() * 0.25, build: BUILDS[sp], pat, accent, ...head });
+    if (j) ballAt(scr, j, at); return; }
+  if (sp === 'gridiron') { // (AC-11 in the act: the receiver up for the ball, the back stretching for the line, the rusher driving, the kicker on it)
+    const P_ = card.pos, book = ['WR', 'TE'].includes(P_) ? [[GF.leap, GF.head, 'hands'], [GF.run1, GF.run2, 'tuck']] : P_ === 'RB' ? [[GF.dive, GF.dive, 'tuck'], [GF.run1, GF.run2, 'tuck'], [GF.run2, GF.run1, 'tuck']]
+      : ['DE', 'DT', 'OLB', 'MLB'].includes(P_) ? [[GP.drive, GP.stance3, null], [GF.run1, GP.drive, null]] : ['CB', 'FS', 'SS'].includes(P_) ? [[GF.leap, GF.head, 'hands'], [GF.run2, GF.run1, null]]
+      : P_ === 'K' ? [[GF.contact, GF.backswing, 'foot']] : P_ === 'P' ? [[GP.punt, GF.through, 'foot']] : P_ === 'QB' ? [[GP.cock, GF.stand, 'qb']] : [[GP.stance3, GP.drive, null], [GP.drive, GP.stance3, null]];
+    const [a, b, at] = pick(rnd, book), P = vary(a, b, rnd, 0.3);
+    const j = athlete(scr, P, look, { ...cam, z: 2.1 + rnd() * 0.2, build: BUILDS.gridiron, pat, accent, ...head });
+    if (!j) return; if (at === 'qb') { const hd = j[HB]; scr.ellipse(hd[0] - 1, hd[1] - 1, 4, 3, K); scr.ellipse(hd[0] - 1, hd[1] - 1, 3, 2, S); } else ballAt(scr, j, at, false, true); return; }
   if (sp === 'dribblehoops') { const p = findIn(HOOPS, card); if (!p) return;
-    const B = bodyOf(p), m = hmove(B, 'shot', { u: 0.2, sec: 0.2 }), sk = rigOf(B, m.pose), zoom = 7.5, z = zoom * B.unit, y = FOOT - Math.round(m.up * zoom), yaw = 0.45, x = 28;
+    const B = bodyOf(p), m = hmove(B, 'shot', { u: 0.08 + rnd() * 0.3, sec: rnd() }), sk = rigOf(B, m.pose), zoom = 7.1 + rnd() * 0.7, z = zoom * B.unit, y = FOOT - Math.round(m.up * zoom), yaw = 0.25 + rnd() * 0.5, x = 26 + Math.round(rnd() * 5);
     athlete(scr, null, { skin: H, sleeve: H, suit: dark ? K : W, thigh: dark ? K : W, legs: W, shoes: dark ? W : K, bare: true }, { sk, build: B, x, y, z, yaw, pat, accent, ...head });
     if (m.ball) { const b = ballIn(sk, m.ball), bx = x + (b[0] * Math.cos(yaw) - b[2] * Math.sin(yaw)) * z, by = y + 1 - b[1] * z; scr.disc(Math.round(bx), Math.round(by), 4, K); scr.disc(Math.round(bx), Math.round(by), 3, M); } return; }
-  if (sp === 'packing') { athlete(scr, PF[['stance', 'lunge', 'up'][card.rank % 3]] || PF.stance, { skin: H, sleeve: H, suit: dark ? K : M, thigh: dark ? K : M, legs: H, shoes: K, bare: true }, { x: 32, y: FOOT, z: 2.3, build: BUILDS.packing, plane: 'front', yaw: 1.2, pitch: 0.1, ...head }); return; }
+  if (sp === 'packing') { const pk = pick(rnd, ['stance', 'lunge', 'up']); athlete(scr, vary(PF[pk] || PF.stance, PF[pick(rnd, ['stance', 'lunge', 'up'])], rnd), { skin: H, sleeve: H, suit: dark ? K : M, thigh: dark ? K : M, legs: H, shoes: K, bare: true }, { x: 30 + Math.round(rnd() * 4), y: FOOT, z: 2.2 + rnd() * 0.2, build: BUILDS.packing, plane: 'front', yaw: 1.0 + rnd() * 0.4, pitch: 0.05 + rnd() * 0.1, ...head }); return; }
   if (sp === 'fastcar') { // the driver in the suit, helmet under the arm, a fist up on the podium
     scr.rect(14, FOOT - 9, 36, 4, H); scr.rect(14, FOOT - 9, 36, 1, W);
-    const fp = ['fists', 'kneelSky', 'shush'][card.rank % 3], plane = fp === 'fists' ? 'front' : 'side';
-    athlete(scr, GF[fp] || GF.stand, { skin: H, sleeve: M, suit: M, thigh: M, legs: M, shoes: K }, { x: 32, y: FOOT - 8, z: 2.2, build: BUILDS.globall, plane, yaw: plane === 'side' ? 0.5 : undefined, pat: 'sash', accent: W, ...head });
+    const fp = pick(rnd, ['fists', 'kneelSky', 'shush']), plane = fp === 'fists' ? 'front' : 'side';
+    athlete(scr, vary(GF[fp] || GF.stand, GF.stand, rnd, 0.25), { skin: H, sleeve: M, suit: M, thigh: M, legs: M, shoes: K }, { x: 32, y: FOOT - 8, z: 2.2, build: BUILDS.globall, plane, yaw: plane === 'side' ? 0.35 + rnd() * 0.4 : undefined, pat: 'sash', accent: W, ...head });
     return; }
   if (sp === 'beast') { // the runner at full stretch, side on
-    const model = steed(card.kind || 'horse', { phase: 0.35, gait: 'run', jockey: { silks: { body: card.silks || 'white', pattern: 'plain', accent: 'shade' }, head: 0, pose: 'crouch' } }), c = camera([0.3, 1.2, -2.5], [0, 0.95, 0], 0.95, CW, CH);
+    const model = steed(card.kind || 'horse', { phase: rnd(), gait: 'run', jockey: { silks: { body: card.silks || 'white', pattern: 'plain', accent: 'shade' }, head: 0, pose: 'crouch' } }), c = camera([0.1 + rnd() * 0.5, 1.0 + rnd() * 0.4, -2.5], [0, 0.95, 0], 0.95, CW, CH);
     drawSteed(scr, c, model, [0, 0, 0], [1, 0, 0]); }
 }
 // the card's picture (its pixels: a screen of CW × CH) → the screen

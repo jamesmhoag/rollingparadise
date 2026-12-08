@@ -2735,7 +2735,6 @@ export default {
   "book.tr.count": "{n} so far, line {line}",
   "book.tr.starting": "game not started",
   "book.tr.live": "on the board",
-  "book.tr.leg": "parlay leg",
   "book.tk.parlay": "Parlay · {n} legs · {label}",
   "book.tk.found": "Found in the corner",
   "book.tk.pays": "pays {pay}",
