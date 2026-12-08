@@ -6000,6 +6000,8 @@ export default {
   "tv.gi.call.rettd": "{name} takes it all the way!",
   "tv.gi.call.punt": "{code} punt it away, {n} yards",
   "tv.gi.call.feet": "Let's look at the feet...",
+  "tv.gi.call.livetd": "Nobody went for it! {code} fall on it in the end zone: touchdown",
+  "tv.gi.call.latetb": "{name} thought it was going out the back, gets there just in time: touchback",
   "tv.gi.call.punton": "{code} send the punt team on",
   "tv.gi.call.fgon": "{code} send the kicking team out",
   "tv.gi.call.puntblock": "Punt blocked! {code} ball",

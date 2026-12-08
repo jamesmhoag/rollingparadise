@@ -323,7 +323,11 @@ function tackle(fin, tt, bp, P, key, up, base = 0) {
 function kickScene(e, tt) {
   const punt = e.act === 'punt', rk = punt ? 1 - e.off : e.rec, P = [], key = [];
   const from = punt ? 100 - e.yl : e.kind === 'free' ? 80 : 65, land = e.land ?? 10, kickT = punt ? 1.2 : 1.1, hang = punt ? 3 : 2.3, retAt = kickT + hang;
-  const ret = e.ret, who = e.who ?? WR3, bp = (tt2) => (tt2 < kickT ? (punt ? [lerp(from, from + 13, clamp(tt2 / 0.5, 0, 1)), MID, 0.8] : [from, MID, 0.2]) : tt2 < retAt ? [lerp(from + (punt ? 13 : 0), land, (tt2 - kickT) / hang), MID + (ret?.[0]?.[2] != null ? (ret[0][2] - MID) * ((tt2 - kickT) / hang) : 0), 0.5 + Math.sin(Math.PI * (tt2 - kickT) / hang) * hang * 7] : ret ? [...along(ret.map(([x, y, w]) => [x - (punt ? 4.2 : 3.4) + retAt, y, w]), tt2), 1] : [land, MID, 0.2]);
+  // (GR-14a a punt let go: it bounces by its spin from where it came down, checking up, popping up and staying, rolling
+  // on, or running off toward the sideline, until it stops, goes into the end zone or a gunner downs it)
+  const rolled = (u) => { const p = (e.roll ?? 0) * Math.min(1, (1 - Math.exp(-u / 0.8)) / 0.95), sd = (e.land ?? 10) > 0 && (hash(e.t * 7) < 0.5) ? -1 : 1, h = e.spin === 'dead' ? 1.1 * Math.abs(Math.sin(u * 5)) * Math.exp(-u * 2.5) : 0.7 * Math.abs(Math.sin(u * 7)) * Math.exp(-u * 1.8);
+    return [(e.land ?? 10) - p, MID + (ret?.[0]?.[2] != null ? ret[0][2] - MID : 0) + (e.spin === 'side' ? sd * p * 0.9 : 0), 0.15 + h]; };
+  const ret = e.ret, who = e.who ?? WR3, bp = (tt2) => (tt2 < kickT ? (punt ? [lerp(from, from + 13, clamp(tt2 / 0.5, 0, 1)), MID, 0.8] : [from, MID, 0.2]) : tt2 < retAt ? [lerp(from + (punt ? 13 : 0), land, (tt2 - kickT) / hang), MID + (ret?.[0]?.[2] != null ? (ret[0][2] - MID) * ((tt2 - kickT) / hang) : 0), 0.5 + Math.sin(Math.PI * (tt2 - kickT) / hang) * hang * 7] : ret ? [...along(ret.map(([x, y, w]) => [x - (punt ? 4.2 : 3.4) + retAt, y, w]), tt2), 1] : e.letGo ? rolled(tt2 - retAt) : [land, MID, 0.2]);
   const ball = bp(tt), b2 = ball.slice(0, 2);
   // the kicking side: the kicker or punter, the rest across the field at the receiving side's 40 (a kickoff) or the line
   // GR-14 a punt: the punter fifteen back takes the snap and kicks it; the gunners split wide go at the snap, straight
@@ -335,11 +339,12 @@ function kickScene(e, tt) {
       const lane = MID + (i - 5) * 1.8 * (i === 1 || i === 2 ? 0 : 1) + (i === 1 ? -20 : i === 2 ? 20 : 0), start = i === 0 ? [from + 14, MID] : [from + 0.5, clamp(lane, 2, WID - 2)];
       let p = start, k2 = 'set';
       if (i === 0) { p = tt < kickT ? start : toward(start, [from, MID], (tt - kickT) * 3); k2 = Math.abs(tt - kickT) < 0.3 ? 'kick' : tt > kickT + 0.3 ? 'run' : 'set'; }
-      else { const gun = i <= 2, t0 = gun ? 0.15 : kickT + 0.2, goal = gun ? who0 : [land + 7 + (i % 3) * 3, clamp(rw + (i - 6.5) * 4, 3, WID - 3)], far = Math.hypot(goal[0] - start[0], goal[1] - start[1]) - (gun ? dA : 0);
+      else { const gun = i <= 2, t0 = gun ? 0.15 : kickT + 0.2, goal = gun ? (e.letGo && tt > retAt ? b2 : who0) : [land + 7 + (i % 3) * 3, clamp(rw + (i - 6.5) * 4, 3, WID - 3)], far = Math.hypot(goal[0] - start[0], goal[1] - start[1]) - (gun ? dA : 0);
         const v = gun ? far / Math.max(0.5, retAt - t0) : 6 + hash(i) * 1.5, run = clamp((tt - t0) * v, 0, far); p = toward(start, goal, run); k2 = tt > t0 && run < far - 0.05 ? 'run' : 'set'; }
       P.push(p); key.push(k2);
     }
     for (let i = 0; i < 11; i++) {
+      if (i === 10 && e.letGo) { P.push([land + 3 + Math.min(2, Math.max(0, tt - retAt + 1)), rw]); key.push('set'); continue; } // (he lets it go: steps off it, waving his men away)
       if (i === 10) { const fair = e.res === 'fc', u = tt - retAt; P.push(who0.slice()); key.push(fair && u > -1.7 && u < -0.35 ? 'fair' : u > -0.6 && u < 0.25 && e.res !== 'tb' && e.res !== 'down' && e.res !== 'oob' ? 'catch' : 'set'); continue; }
       const start = [from - 1.5, clamp(MID + (i - 4.5) * 2, 2, WID - 2)], goal = [land + 10 + (i % 3) * 2, clamp(rw + (i - 4.5) * 3, 3, WID - 3)], far = Math.hypot(goal[0] - start[0], goal[1] - start[1]), run = clamp((tt - kickT - 0.3) * 6, 0, far);
       P.push(toward(start, goal, run)); key.push(run > 0 && run < far - 0.05 ? 'run' : 'set');
@@ -350,15 +355,17 @@ function kickScene(e, tt) {
   }
   for (let i = 0; i < 11; i++) {
     const lane = 4 + (i / 10) * (WID - 8), start = punt ? (i === 0 ? [from + 14, MID] : [from + 0.5, MID + (i - 5) * 1.8]) : i === 0 ? [from + 4, MID] : [40, lane];
-    const go = Math.max(0, tt - kickT + (punt ? 0.5 : 0.2)), p = i === 0 ? (tt < kickT ? [lerp(start[0], from, clamp(tt / kickT, 0, 1)), MID] : [from - Math.min(6, (tt - kickT) * 4), MID]) : toward(start, b2, go * (6.2 + hash(i) * 2));
-    P.push(p); key.push(i === 0 && Math.abs(tt - kickT) < 0.3 ? 'kick' : go > 0 || (i === 0 && tt < kickT) ? 'run' : 'set');
+    // (GR-2 the ten hold their marks until the ball is down; the kicker follows through a few steps and jogs; on a ball
+    // left live in the end zone the nearest of the cover runs on to it and falls on it)
+    const go = Math.max(0, tt - (punt ? kickT - 0.5 : retAt)), fall = e.res === 'live' && i === 1, goal = fall ? [Math.min(land, -1), MID] : b2, lim = e.res === 'tb' && !fall ? 12 : 99, p = i === 0 ? (tt < kickT ? [lerp(start[0], from, clamp(tt / kickT, 0, 1)), MID] : [from - Math.min(3, (tt - kickT) * 3), MID]) : toward(start, goal, Math.min(lim, go * (6.2 + hash(i) * 2)));
+    const there = i > 0 && Math.hypot(goal[0] - p[0], goal[1] - p[1]) < 0.6; P.push(p); key.push(i === 0 && Math.abs(tt - kickT) < 0.3 ? 'kick' : fall && there ? 'down' : (go > 0 && !there && (i > 0 ? go * 6 < lim : tt - kickT < 1)) || (i === 0 && tt < kickT) ? 'run' : 'set');
   }
   // the receiving side: five on its 35, four in the setup zone, the returners in the landing zone (GR-2); for a punt,
   // the line and the returner deep
   for (let i = 0; i < 11; i++) {
     const r = i === 10 ? who : i, start = punt ? (i === 10 ? [land, ret?.[0]?.[2] ?? MID] : [from - 1.5, MID + (i - 5) * 2]) : i < 5 ? [35, 6 + i * 10] : i < 9 ? [30, 10 + (i - 5) * 11] : [i === 9 ? 12 : land, i === 9 ? MID - 8 : MID];
     let p, k2 = 'set';
-    if (i === 10 && ret && tt >= retAt) { p = b2; k2 = 'run'; } else if (i === 10) { p = toward(start, [land, ball[1]], Math.max(0, tt - kickT) * 4); k2 = tt > retAt - 0.6 && tt < retAt + 0.2 ? 'catch' : 'set'; } else { p = tt < kickT + 0.6 ? start : toward(start, [lerp(start[0], b2[0], 0.6), lerp(start[1], b2[1], 0.5)], (tt - kickT - 0.6) * 6); k2 = tt > kickT + 0.6 ? 'run' : 'set'; }
+    if (i === 10 && ret && tt >= retAt) { p = b2; k2 = 'run'; } else if (i === 10 && e.late != null) { const g0 = retAt + e.late; p = toward(start, [Math.min(land, -0.5), ball[1]], Math.max(0, tt - g0) * 7); k2 = tt > g0 ? 'run' : 'set'; } /* (GR-2c he read it going out the back, and only went once he saw it had not) */ else if (i === 10) { p = toward(start, [land, ball[1]], Math.max(0, tt - kickT) * 4); k2 = tt > retAt - 0.6 && tt < retAt + 0.2 ? 'catch' : 'set'; } else { const g1 = punt ? kickT + 0.6 : retAt; p = tt < g1 ? start : toward(start, [lerp(start[0], b2[0], 0.6), lerp(start[1], b2[1], 0.5)], (tt - g1) * 6); k2 = tt > g1 ? 'run' : 'set'; } /* (GR-2 the setup zone holds until it is down) */
     P.push(p); key.push(k2); void r;
   }
   const up = {};

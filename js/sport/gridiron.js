@@ -290,7 +290,16 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       if (rng.chance(T.kickOob)) res = 'oob';
     }
     e.land = Math.round(land * 10) / 10;
-    if (res === 'tb') { start = from === 50 ? 20 : T.touchback; e.dt = 0; e.rt = 3.2; }
+    // GR-2c a kick that comes down in the end zone short of the back of it is a live ball: one of the returners goes and
+    // gets it (and downs it: the touchback). He reads from where it is coming down whether it will go out the back (his
+    // reading: the sharper, the truer, and the nearer the end line the harder to tell); read wrong, he lets it go, and
+    // looks again every moment, until he sees it has stayed in, while the cover, free to go once it is down, runs at it.
+    // Only a man who keeps getting it wrong all the way until the cover is there loses it: their touchdown.
+    if (res === 'tb' && land > -10) { const R = pl(rk, who), tec = R.sk?.reading?.tec ?? 0.5, clear = clamp((land + 10) / 4, 0, 1), seen = land + (rng.next() - 0.5) * 8 * (1 - tec);
+      if (seen <= -10) { const cover = (40 - land) / 8.4 - 1; let late = -1; for (let t2 = 0.3; t2 < cover; t2 += 0.3) if (rng.chance((0.25 + 0.5 * tec) * (0.35 + 0.65 * clear))) { late = t2; break; }
+        e.late = late < 0 ? Math.round(cover * 10) / 10 : Math.round(late * 10) / 10; if (late < 0) { res = 'live'; td = 1; } } }
+    if (res === 'live') { e.dt = 6; e.rt = 3.4 + e.late + 1.6; start = 0; }
+    else if (res === 'tb') { start = from === 50 ? 20 : T.touchback; e.dt = 0; e.rt = 3.2 + (e.late ?? 0); }
     else if (res === 'short' || res === 'oob') { start = T.shortSpot; e.dt = 0; e.rt = 3.2; }
     else { // returned (no fair catch in the landing zone): the return played out (GM-19)
       const r = kickReturn(e, rk, k, kind === 'free' ? 'punt' : 'kick', land, MID + (rng.next() - 0.5) * 12, kind === 'free' ? 100 - from : 0, 3.4);
@@ -456,13 +465,29 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (blocked) { res = 'block'; start = 100 - (yl - 7); if (yl - 7 <= 0) { td = rng.chance(0.6); start = 99; e.safety = !td; } e.land = Math.round((100 - yl + 7) * 10) / 10; e.dt = 4; e.rt = 3; }
     else {
       e.land = Math.round(land * 10) / 10;
+      // GR-14 the gunners: how far off the spot they are as it comes down (how far they got in the ball's hang time, by
+      // their speed, against the jammers holding them up)
+      gap = Math.max(1, dist - (4.9 + Pp.leg * 0.9 + (rng.next() - 0.5) * 0.8) * (6.4 + pl(k, 19).spd * 2.6) * (0.62 + rng.next() * 0.38));
+      // GR-14a the returner reads where it is coming down (his reading: the sharper, the truer). Deep in his own end
+      // (inside his 10) he lets it go for the chance of a touchback; with the gunners there and it no deeper than his 5,
+      // he may wave for it instead rather than have them down it at the 2. Let go, it bounces by the punter's spin
+      // (back spin checks it up, a dead one pops up and stays, end over end it rolls on, a slice runs to the sideline),
+      // and the gunners down it before it gets into the end zone if they get to it first: else a touchback
+      const rr = pl(rk, who), seen = land + (rng.next() - 0.5) * 6 * (1 - (rr.sk?.reading?.tec ?? 0.5));
+      const spin = rng.weighted(['back', 'dead', 'roll', 'side'], (x) => (x === 'back' ? 0.4 + (Pp.tec ?? 0.5) : x === 'dead' ? 0.6 : x === 'roll' ? 1.3 - (Pp.tec ?? 0.5) : 0.5));
       if (land <= 0) { res = 'tb'; start = 20; }
-      else if (land < 10 && rng.chance(0.6)) { res = 'down'; start = Math.max(1, Math.round(land)); }
+      else if (seen < 10 && !(seen >= 5 && gap < T.fcGap + 2)) {
+        const r = spin === 'back' ? -(1 + rng.next() * 3) : spin === 'dead' ? rng.next() * 1.2 : spin === 'roll' ? 3 + rng.next() * 9 : 1 + rng.next() * 4, tau = 0.8, tg = gap / 8, at = (t2) => r * (1 - Math.exp(-t2 / tau));
+        let spot = land - r;
+        if (spot <= 0) { const tz = -tau * Math.log(Math.max(1e-3, 1 - land / r)); if (tg < tz) { spot = Math.max(1, land - at(tg)); res = 'down'; } else { res = 'tb'; spot = -1; } }
+        else { res = spin === 'side' && rng.chance(0.5) ? 'oob' : 'down'; if (res === 'oob') nw = rng.chance(0.5) ? 1 : WID - 1; }
+        start = res === 'tb' ? 20 : Math.max(1, Math.round(spot)); e.spin = spin; e.roll = Math.round((res === 'tb' ? land + 2 : land - spot) * 10) / 10; e.letGo = true;
+      }
+      else if (seen < 10) { res = 'fc'; start = Math.max(1, Math.round(land)); }
       else if (rng.chance(T.puntOob)) { res = 'oob'; start = Math.round(land); nw = rng.chance(0.5) ? 1 : WID - 1; }
-      // GR-14 the fair catch is the returner's read of the cover: the gunners down on him as it comes down (how far they
-      // got in the ball's hang time, by their speed, against the jammers holding them up) and he waves for it; with room
-      // he catches it and runs
-      else if ((gap = Math.max(1, dist - (4.9 + Pp.leg * 0.9 + (rng.next() - 0.5) * 0.8) * (6.4 + pl(k, 19).spd * 2.6) * (0.62 + rng.next() * 0.38))) < T.fcGap + (land < 15 ? 4 : 0) && rng.chance(T.fairCatch)) { res = 'fc'; start = Math.round(land); }
+      // GR-14 the fair catch is the returner's read of the cover: the gunners down on him as it comes down and he waves
+      // for it; with room he catches it and runs
+      else if (gap < T.fcGap + (land < 15 ? 4 : 0) && rng.chance(T.fairCatch)) { res = 'fc'; start = Math.round(land); }
       else if (rng.chance(T.muff)) { res = 'muff'; start = Math.round(land); }
       else {
         res = 'ret'; const r = kickReturn(e, rk, k, 'punt', land, nw, 100 - yl, 4.2, gap); let fum2;
@@ -691,7 +716,8 @@ export function broadcast(m) {
     const o = { hype: 0.4, cheer: -1, cam: e.act === 'fg' ? 'kick' : 'main' };
     const nm = (tm, who) => ({ team: tm, who });
     if (e.act === 'kick') {
-      if (e.res === 'tb') o.call = { key: 'tv.gi.call.touchback' }; else if (e.res === 'short' || e.res === 'oob') o.call = { key: 'tv.gi.call.kickshort', team: e.off };
+      if (e.res === 'live') { o.call = { key: 'tv.gi.call.livetd', team: e.off }; o.hype = 1; o.cheer = e.off; }
+      else if (e.res === 'tb') o.call = { key: e.late ? 'tv.gi.call.latetb' : 'tv.gi.call.touchback', ...(e.late ? { team: e.rec, who: e.who } : {}) }; else if (e.res === 'short' || e.res === 'oob') o.call = { key: 'tv.gi.call.kickshort', team: e.off };
       else if (e.kind === 'onside') { o.call = { key: e.got ? 'tv.gi.call.onsidegot' : 'tv.gi.call.onsidelost', team: e.got ? e.off : e.rec }; o.hype = 0.9; o.cheer = e.got ? e.off : e.rec; }
       else if (e.td) { o.call = { key: 'tv.gi.call.rettd', ...nm(e.rec, e.who) }; o.hype = 1; o.cheer = e.rec; }
       else o.call = { key: 'tv.gi.call.return', ...nm(e.rec, e.who), n: Math.max(0, Math.round(e.spot)) };
@@ -723,7 +749,7 @@ export function broadcast(m) {
     if (isFinite(b.e?.t)) lastSnapT = b.e.t;
     // after it: the pile, a celebration, the replay (GB-4, GB-6)
     const scored = e.td || (e.act === 'fg' && e.kind === 'fg' && e.good) || e.safety;
-    if (e.td) add('celebrate', 3, { cam: 'endzone', e, i, team: e.pick6 ? 1 - k : e.act === 'punt' || e.act === 'kick' ? (e.act === 'kick' ? e.rec : 1 - e.off) : k, hype: 1, cheer: o.cheer });
+    if (e.td) add('celebrate', 3, { cam: 'endzone', e, i, team: e.pick6 ? 1 - k : e.act === 'punt' || e.act === 'kick' ? (e.td === 1 ? e.off : e.act === 'kick' ? e.rec : 1 - e.off) : k, hype: 1, cheer: o.cheer });
     else if (e.act === 'snap' || e.act === 'kick' || e.act === 'punt') add('after', AFTER_SECS, { e, i, hype: Math.max(0.25, o.hype * 0.7), cheer: o.cheer, settle: true });
     // (GB-4b the play again at speed from the end zone, then its moment slowed, from the field's level on the sideline)
     if (big) { const to0 = (e.rt || 2) + (e.td ? -0.2 : 1), from0 = Math.max(0, to0 - 7), d0 = Math.max(REPLAY_SECS, to0 - from0); add('replay', d0, { cam: 'endzone', rp: { i, t0: t, dur: d0, from: from0, to: to0 }, replay: true, hype: 0.5, e, i }); /* (at its own speed, on past the whistle to how it ended) */ clips.push({ t0: b.t - (beats[beats.indexOf(b) - 1]?.kind === 'line' ? beats[beats.indexOf(b) - 1].dur : 0), t1: t, team: o.cheer, i });

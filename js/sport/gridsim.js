@@ -29,6 +29,7 @@ const KINDS = {
   climb: { a: 'blocking', b: 'defending', secs: 0.4, cOn: 'spd' },
   stalk: { a: 'blocking', b: 'defending', secs: 0.4, cOn: 'spd' },
   tackle: { a: 'tackling', b: 'carrying', secs: 0.3, cOn: 'agi tec' },
+  wrapped: { a: 'tackling', b: 'carrying', secs: 0.3, cOn: 'none' }, // (MX-8 a tackle's second phase: his arms round him, the runner can escape it, driving his legs, but not turn it round)
   route: { a: 'running', b: 'defending', secs: 0.35, cOn: 'pow agi' },
   sack: { a: 'defending', b: 'passing', secs: 0.35 },
   ball: { a: 'defending', b: 'catching', secs: 0.25 },
@@ -364,6 +365,7 @@ export function playSnap(ctx) {
   // stepped over.
   const intends = (x, y) => { if (x.target === y || x.mark === y) return true; const sp = hyp(x.vd, x.vw), l = dist(x, y) || 1; return sp > 1.5 && (x.vd * (y.d - x.d) + x.vw * (y.w - x.w)) / (sp * l) > 0.8; };
   const BLOCKS = new Set(['pro', 'runblock', 'climb', 'stalk', 'screen', 'block']);
+  const keptIn = (a) => a.side === 0 && (a.pos === 'RB' || a.pos === 'TE' || a.pos === 'WR') && a !== QB; // (a back or an end kept in to protect, not a lineman)
   // (bodies apart: each his own size, GM-31)
   const separate = (a, b, l) => { const room = body(a) + body(b), need = room - l; if (need <= 0) return; let ud = (a.d - b.d) / (l || 1), uw = (a.w - b.w) / (l || 1); if (l < 1e-3) { ud = 0; uw = a.i < b.i ? -1 : 1; }
     const wa = a.eng || hyp(a.vd, a.vw) < 0.3 ? 0.25 : 1, wb = b.eng || hyp(b.vd, b.vw) < 0.3 ? 0.25 : 1, k = need / (wa + wb);
@@ -506,7 +508,7 @@ export function playSnap(ctx) {
     // the matchups due a step (GM-2, GM-3)
     for (const mu of [...live]) {
       if (t < mu.at || !live.includes(mu)) continue;
-      const s = step(mu); mu.last = s.res; mu.at = t + KINDS[mu.kind].secs * (1.5 - (mu.as[0].ef[s.m] + mu.rs[0].ef[s.m]) / 2) / 0.85; // (GM-31 the next as soon as the two motions are through: the kind's motions as a middling man makes them, quicker for men good in the move, slower for men poor in it)
+      const s = step(mu.kind === 'tackle' && mu.phase === 1 ? { ...mu, kind: 'wrapped' } : mu); /* (MX-8 the second phase of a tackle is its own: wrapped up, he can fight it but not counter-punch out of it) */ mu.last = s.res; mu.at = t + KINDS[mu.kind].secs * (1.5 - (mu.as[0].ef[s.m] + mu.rs[0].ef[s.m]) / 2) / 0.85; // (GM-31 the next as soon as the two motions are through: the kind's motions as a middling man makes them, quicker for men good in the move, slower for men poor in it)
       settle(mu, s);
     }
     // everyone's job
@@ -592,12 +594,13 @@ export function playSnap(ctx) {
         const tg = a.target;
         if (!tg || tg.out || (tg.eng && tg.eng.a !== tg && !tg.eng.rs.includes(a) && !tg.eng.as.includes(a))) { // (his man is taken: help the nearest, or climb)
           if (a.job === 'pro') { // (a man free to block: pick up a rusher nobody has (a blitzer), or help on the nearest: a double)
-            const loose2 = D.find((x) => !x.eng && (x.job === 'rush' || x.job === 'free') && t >= x.downTo && dist(x, QB) < 9 && !O.some((y) => y !== a && y.target === x));
+            const loose2 = D.filter((x) => !x.eng && (x.job === 'rush' || x.job === 'free') && t >= x.downTo && dist(x, QB) < 9 && !O.some((y) => y !== a && y.target === x)).sort((x, y) => dist(x, QB) - dist(y, QB))[0]; // (inside out: the most dangerous first, the one nearest the passer)
             if (loose2) { if (a.check && !a.checked) { a.checked = true; check(a, loose2, 'block', 'rush'); if (loose2.onIt) { a.beatTo = t + rec(a); return; } } a.target = loose2; return; } // (the back on the blitz: squares him up, or the blitzer read him and is by)
             if (a.check && t > react(a) * 3 && !D.some((x) => !x.eng && (x.job === 'rush' || x.job === 'free') && dist(x, QB) < lookOf(a) * 0.4)) { a.job = 'route'; a.check = false; return; } // (GM-31 nobody coming that he can see: out to his route)
-            const h = D.find((x) => x.eng && x.eng.kind === 'passrush' && x.eng.rs.length === 1 && dist(a, x) < 3); if (h && t < 2.5) { join(h.eng, a, true); return; } go(a, a.home[0] - 1.5, a.home[1]); a.state = 's'; return; }
+            const h = D.find((x) => x.eng && x.eng.kind === 'passrush' && x.eng.rs.length === 1 && dist(a, x) < 3); if (h && t < 2.5) { join(h.eng, a, true); return; } if (keptIn(a)) { const sd2 = Math.sign(a.home[1] - QB.w) || 1; go(a, QB.d + 1.2, QB.w + sd2 * 1.6, 0.7); } else go(a, a.home[0] - 1.5, a.home[1]); a.state = 's'; return; } // (a back kept in sets beside the passer, a step up from him, eyes inside out)
           a.job = 'climb'; return;
         }
+        if (a.job === 'pro' && keptIn(a) && dist(a, tg) >= 1.3) { const l = dist(tg, QB) || 1, k2 = Math.min(1, 2.2 / l); go(a, QB.d + (tg.d - QB.d) * k2, QB.w + (tg.w - QB.w) * k2); return; } // (the back on a blitzer: into the line between him and the passer, meeting him a couple of yards off the passer, not chasing him)
         if (a.job === 'pro') { if (dist(a, tg) < 1.3) { if (!a.tried && (a.tried = true) && dodges(tg, a, a.target === tg)) { a.beatTo = t + rec(a) * 0.8; tg.d -= 0.6 * sign(); moves.push({ tt: t, kind: 'beat', by: a.i, of: tg.i, m: 'agi', kn: 'passrush', n: 2 }); return; } engage('passrush', tg, [a]); } /* (a quick rusher the blocker cannot turn with: by him before they meet) */ else go(a, Math.max(a.home[0] - 1.6, (tg.d + QB.d) / 2), tg.w * 0.6 + a.home[1] * 0.4); return; }
         if (dist(a, tg) < 1.3) { const two = O.find((x) => x !== a && x.target === tg && x.eng?.a === x); if (two && two.eng.kind === 'runblock' && two.eng.as.length === 1) { if (!a.slipTried && (a.slipTried = true) && dodges(tg, a, true)) { a.beatTo = t + rec(a) * 0.8; a.job = 'climb'; } else join(two.eng, a); } else engage('runblock', a, [tg]); /* (an elusive man slips the double) */ } else go(a, tg.d, tg.w);
         return;
