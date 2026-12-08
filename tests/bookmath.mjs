@@ -80,7 +80,7 @@ ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig
   for (const ev of two) {
     const [a, b] = ev.field.map((x) => x.mk.spread); if (!a || !b) { bad.push(`${ev.sport}: no spread`); continue; }
     if (a.line !== -b.line || Math.abs(Math.abs(a.line) % 1 - 0.5) > 1e-9) bad.push(`${ev.sport}: lines ${a.line} / ${b.line}`);
-    const fav = ev.field[0].p - ev.field[1].p >= 0.2 ? 0 : ev.field[1].p - ev.field[0].p >= 0.2 ? 1 : -1; if (fav >= 0 && ev.field[fav].mk.spread.line > 0.5) // (a clear favourite: a close game's line can go either way) bad.push(`${ev.sport}: the favourite takes points (${ev.field[fav].mk.spread.line})`);
+    const fav = ev.field[0].p - ev.field[1].p >= 0.2 ? 0 : ev.field[1].p - ev.field[0].p >= 0.2 ? 1 : -1; if (fav >= 0 && ev.field[fav].mk.spread.line > 0.5) /* (a clear favourite: a close game's line can go either way) */ bad.push(`${ev.sport}: the favourite takes points (${ev.field[fav].mk.spread.line})`);
     if (Math.abs(a.p - 0.5) > (ev.sport === 'globall' ? 0.25 : 0.15)) bad.push(`${ev.sport}: the line is far from even (${a.p.toFixed(2)})`);
   }
   ok(two.length > 50 && !bad.length, `BK-10 a spread on every two-sided board, about even (${two.length} boards; ${bad.slice(0, 4).join('; ')})`);

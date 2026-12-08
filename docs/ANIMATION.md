@@ -1215,3 +1215,46 @@ Before, the back foot stayed pointing ahead while the hips turned 70° over it. 
 - a fielder who wasn't busy starts the throw's gather 0.45 s before the release; one taking the ball goes into it 0.3 s before, as before.
 
 Found by the chain on the way: a move's turned feet are marked on its pose (`dirs`), and mixing a move's pose with another one tried to mix that mark as if it were a joint, so a catcher's throw blending into its stand threw an error. It is now set aside with the other marks before a mix (`sportbody.js`). sportbody's own copy of the foot's pitch is now bodyanim's.
+
+### Kickball: the dinger, directed (December 2026)
+The owner's notes: one shot of a defender watching it go out, every time; nobody ever at the wall trying to catch it; it always looked like right field; and the replay camera locked on the wall for the whole trot. "Follow the action" shouldn't mean a ball that has already left the park.
+
+What it was:
+- After the wall close-up, the broadcast held the high camera for about 16 s while the runners trotted. That camera follows the ball, and a ball that's gone sits at the fence, so the shot was the wall.
+- The wall close-up was one composition: the fielder running left to right and stopping. Left, centre and right fields only changed the uniform.
+- The replay was one camera, low behind the plate, aimed at the fence.
+
+**The shot list** (`dingerCuts` in `js/sport/kickball.js`): once the ball is gone, the story is the trot, cut as a director would:
+1. **The flight**, high behind home (a low line drive skips this and goes straight from the kick to the wall).
+2. **The wall** (`close/fence`), by how far over it went:
+   - just over: the outfielder sprints, plants, and leaps with the glove over the top of the wall, the ball over the glove by a hand;
+   - further: back to the wall with a hand on it, watching it go over the top;
+   - way out: pulled up short on the track, watching it go.
+
+   Then their own reaction (slumped over the knees, hands on the head, hands on the hips). The shot is mirrored to the side of the field it went to, and centre field goes either way. **A robbed dinger** (`p.robbed`) is now shown here as the leap with the ball in the glove over the top, coming down with it held up.
+3. **The field, following the runners** (`follow: 'runners'`): the high camera framed on the kicker's trot, not on the ball.
+4. **The kicker close up rounding a base** (`close/trot`), the camera running with them, with a celebration over the trot (`trotUpper` in `kbmoves.js`, laid over the run so the legs keep trotting): a finger at the sky, a fist pumped, a clap, the base coach's hand slapped at third, or nothing at all, head down.
+5. **A reaction:** the roller on the strip (`close/roller`) turning to watch it go, hands on the head, bent over the knees, or a look up at the scoreboard (never held still); or the kicking side's fans (`close/fans`).
+6. The field again, following.
+7. **Home** (`close/home`), as before.
+
+The order, the base, the reactions and their kinds all come from the play's seed, so no two dingers are cut the same. Every shot holds two seconds at least. Across eight dingers the field holds between close-ups are 2–6.5 s (one was 16 s).
+
+**The replay** for a dinger: one of three angles by the play:
+- behind the plate, up over the catcher;
+- from the front row just over the wall, the ball and the outfielder coming at us;
+- down the line, the flight across the picture.
+
+Once the ball is over, the camera eases down onto the outfielder at the wall, not onto the seats. The replay is 0.4 s longer, to see the aftermath.
+
+**New poses on the rig** (`reactPose` in `kbmoves.js`): hands on the hips, hands on the head, bent over the knees, the leap with the glove up, landed against the wall reaching up it, a finger at the sky, watching. The hands are placed by IK against each pose's own body. Hands-on-head first solved with the shoulders bent past their range and the arms out in front; the elbows were aimed up and out.
+
+Still open:
+- How often a dinger is robbed is the tuner's `rob` (about 0.1 a match). The leaps and near misses are now seen on every dinger just over the wall; making real robberies more common is a balance change, so it wasn't made here.
+- The wall close-up's wall is drawn edge-on and thin; a deeper, padded look would read better.
+
+Found on the way: my own inline `//` comment in `tests/kickball.mjs` swallowed a count after it. The syntax check didn't look in `tests/` and didn't know an `if` or a `const` after a comment's `)` or `;` was code. It now does both. It found two more:
+- `js/ui/dice3d.js:528`: the dice marks' texture cache was never read, so every mark was redrawn;
+- `tests/bookmath.mjs:83`: a check's failure report was swallowed, and its `if` silently governed the next check's line instead.
+
+Both are fixed.

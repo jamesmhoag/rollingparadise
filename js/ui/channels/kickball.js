@@ -16,7 +16,7 @@ import { TEAMS, ORDER } from '../../content/teams.js';
 import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
 import { RIG, drawSport, gaitRun, warmSport } from '../sportbody.js';
-import { rollMove, kickMove, KICK_START, catchUpper, groundPose, throwMove, catcherPose, divePose } from '../kbmoves.js';
+import { rollMove, kickMove, KICK_START, catchUpper, groundPose, throwMove, catcherPose, divePose, reactPose, trotUpper } from '../kbmoves.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
 import { DIVE } from '../animstate.js';
 import { reach, byHeight } from '../fit.js';
@@ -80,6 +80,8 @@ for (const [k, g] of [['hook', 'hook'], ['headfirst', 'headfirst'], ['flat', 'fl
 // the knees; down on a ball rolling in, both hands on the dirt; the sticks are the old figure's own)
 // (the diving catch on the rig, kbmoves.js: off the push foot, laid out flat with the hands together out past the
 // head, down on the chest with the ball held up; the sticks are the shared dive's)
+// (the dinger's reactions on the rig, kbmoves.js; the sticks are the nearest old ones)
+const RX = Object.fromEntries([['hips', GF.stand], ['headHands', GF.head], ['knees', GF.squat], ['leap', GF.leap], ['reachTop', GF.wallStand], ['sky', P.yes], ['watch', GF.lookUp]].map(([k, q]) => { const c = q.slice(); c.rig = reactPose(k); return [k, c]; }));
 const KDIVE = Object.fromEntries(['launch', 'flight', 'chest'].map((k) => { const q = DIVE[k].slice(); q.rig = divePose(k); return [k, q]; }));
 P.squat = GF.crouch.slice(); P.squat.rig = catcherPose('crouch'); P.cscoop = P.scoop.slice(); P.cscoop.rig = catcherPose('scoop');
 // (a throw on the rig, its stride taken off at the release: the body is where the scene has it as the ball leaves the
@@ -587,9 +589,12 @@ function fieldView(scr, b, k, sec, sd, cast, opts = {}) {
   }
   if (opts.dry) return A; // (only where everyone is: kbStrides, below)
   if (opts.cam3 && live && p && ball) { const PH = kbStrides(b, k, sec, sd, cast, opts, A); A.forEach((a, i) => { if (PH[i]) { a.ph = PH[i].ph; a.ms = PH[i].ms; } }); }
+  b.__tt = tt; // (the play's clock for field3's camera)
   if (opts.cam3 && live && p && ball) return field3(scr, b, sec, sd, cast, A, ball, p, (d) => (back0 != null ? (tt - d >= back0 ? ballBack(p, tt - d - back0) : ballIn(p, tt - d)) : ballIn(p, Math.max(0, tt - d)))); // (shown again: from another camera)
   // the camera follows the ball: across a little, and up when it is deep
-  const bs = ball ? proj(ball[0], ball[1]) : [80, HY, 1], lift = ball ? ball[2] * 1.5 * bs[2] : 0;
+  // (once a dinger is gone the shot follows the runners, the kicker on their trot, not the ball at the fence: b.follow)
+  const me = b.follow === 'runners' && live && p ? p.runners.find((r) => r.id === e.who) : null, rw = me ? KB.runnerAt(p, me, tt) : null;
+  const look = rw ? [rw.at[0], rw.at[1], 0] : ball, bs = look ? proj(look[0], look[1]) : [80, HY, 1], lift = look ? look[2] * 1.5 * bs[2] : 0;
   const ox = opts.still ? 0 : clamp(Math.round((80 - bs[0]) * 0.45), -30, 30), oy = opts.still ? 0 : clamp(Math.round((66 - (bs[1] - lift)) * 0.8), 0, 26);
   const at = park(scr, ox, oy, sec, b.hype, crowdOf(b, sec), sd, kt);
   if (b.sky) fireworks(scr, sec);
@@ -631,12 +636,21 @@ function parkBeyond(fence, sd, sec, hype, cheer) {
     return h > 26 ? darker(c) : c;
   };
 }
+const ballT = (b) => b.__tt ?? 0;
 function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null) {
   // (CC-4 aimed at where the ball has been over the last moment, not this frame: the camera follows, never jerks)
   const seen = ballBefore ? [0, 0.1, 0.2, 0.3, 0.4].map((d) => (d ? ballBefore(d) : ball)).filter(Boolean) : [ball], am = [seen.reduce((a2, q) => a2 + q[0], 0) / seen.length, seen.reduce((a2, q) => a2 + q[1], 0) / seen.length];
   const fence = TUNING.kickball.fence, bw = [ball[0], -ball[1]], aw = [am[0], -am[1]], toward = (to, f) => [lerp(aw[0], to[0], f), 3, lerp(aw[1], -to[1], f)];
   const side = hash(Math.round(p.end * 100) + b.inn * 7) < 0.5 ? -1 : 1;
-  const c = p.res === 'dinger' ? camera([side * 9, 7, 20], toward([0, 120], 0.35), 0.72) // (low behind the plate)
+  // (a dinger, from one of three angles by the play (b.angle): low behind the plate, the ball going away; from the
+  // stand behind the wall, the ball and the outfielder coming at us; down the line, the flight across the picture. Once
+  // it is over, the camera eases down onto the outfielder at the wall, not on to the seats the ball has gone into)
+  const land = p.land || [0, fence], lw = [land[0] * (fence - 4) / Math.hypot(land[0], land[1]), 2, -land[1] * (fence - 4) / Math.hypot(land[0], land[1])];
+  const gone = p.res === 'dinger' ? clamp((ballT(b) - (p.hang - 0.3)) / 0.8, 0, 1) : 0, settle = (q) => [lerp(q[0], lw[0], gone), lerp(q[1], lw[1], gone), lerp(q[2], lw[2], gone)];
+  const ang = b.angle ?? 0, ls = land[0] < 0 ? -1 : 1;
+  const c = p.res === 'dinger' ? (ang === 1 ? camera([land[0] * 1.03, 7, -land[1] * 1.03], settle(toward([0, 30], 0.5)), 0.62) // (from just over the wall, in the front row)
+      : ang === 2 ? camera([ls * 78, 12, -48], settle(toward([0, 80], 0.3)), 0.6) // (down the line)
+      : camera([side * 14, 13, 30], settle(toward([0, 120], 0.35)), 0.66)) // (behind the plate, up over the catcher)
     : p.calls.some((x) => x.base === 4) ? camera([-40, 5, -14], toward([0, 0], 0.6), 0.6) // (down the third-base line, on the plate)
     : p.dive || p.res === 'caught' ? camera([clamp(ball[0] * 0.5, -60, 60), 12, -(fence - 6)], toward([0, 60], 0.25), 0.5) // (from the outfield fence, looking in)
     : camera([side * 62, 6, -10], toward([0, 62], 0.5), 0.62); // (beside a dugout)
@@ -825,15 +839,66 @@ function catchCam(scr, b, k, sec, sd) {
   drawAt(scr, anim, s, x - pan, 1, who, sec, { ...o, eyes: s < at + 0.1 ? [lerp(hx - 30, hx, fl), lerp(-10, hy, fl * fl)] : null });
   bigBall(scr, Math.round(s < at ? lerp(hx - 30, hx, f) : hx), Math.round(s < at ? lerp(-10, hy, f * f) : hy), 4);
 }
-// a dinger: the outfielder back to the fence and out of room, the ball over it and into the seats
+// A dinger at the wall (docs/ANIMATION.md, "Kickball: the dinger"), side on, the wall at the end of the warning track on
+// the side of the field it went to (left field from the other side: the picture mirrored). By how far over it went
+// (b.how, the broadcast's): just over, the outfielder at a sprint, planted at the wall and up with the glove over the
+// top of it, the ball over the glove by a hand (or into it: a robbed dinger, b.how 'rob'); further, back to the wall in
+// time to put a hand on it and look up as it goes over the top; way out, pulled up short on the track, watching it go.
+// Then what they do about it, by the seed: slumped over the knees, hands on the head, hands on the hips; a robbed one
+// comes down with the glove up, the ball in it.
+const WALL_X = 132, WALL_H = 38; // (the wall's face, and how tall it stands in the picture: about 1.3 m at this size)
 function fenceCam(scr, b, k, sec, sd) {
-  // (back to the fence at a run, pulling up at it: the strides the ground covered (where they are on it: 40 + x))
-  const { e, p, s, at, ft } = deepShot(b, k), xOf = (t) => 30 + runTo(t, 120, Math.max(0.05, at - 0.45), 0.3), x = xOf(s), g = (t) => 40 + xOf(t), run = onFoot(g, 3.1, { n: 7 });
-  closeBack(scr, sec, 1, e.kt, sd, x * 0.6);
-  drawAt(scr, [[0, run], [at - 0.2, run], [at - 0.05, 'brake'], [at + 0.1, 'lookUp'], [at + 0.5, 'head']], s, 40 + x * 0.4, 1, kit(sd, ft, idOf(p.th < -15 ? 'LF' : p.th > 15 ? 'RF' : 'CF', 0, sd.c[ft])), sec, { as: 'stand', ground: g });
-  const f = s / at, bx = lerp(-10, 150, f * 0.75), by = 20 + (f - 0.6) * (f - 0.6) * 60;
-  if (f < 1.25) bigBall(scr, Math.round(bx), Math.round(by), Math.max(1, Math.round(5 - f * 3)));
+  const { e, p, s, at, ft } = deepShot(b, k), how = b.how || 'wall', rob = how === 'rob', seed = Math.floor(b.t * 7) % 12;
+  const side = p.th < -6 ? -1 : p.th > 6 ? 1 : seed % 2 ? 1 : -1, X = (x) => (side > 0 ? x : SW - x), dir = side;
+  const who = kit(sd, ft, idOf(p.th < -15 ? 'LF' : p.th > 15 ? 'RF' : 'CF', 0, sd.c[ft])), SC = 1.8, V = 110;
+  // (where they stop: at the wall for one just over (the plant before the leap), a hand on it for one further, well
+  // short of it for one way out; how they get there: at a sprint, easing over the last 0.3 s)
+  const stop = how === 'gone' ? WALL_X - 46 : how === 'wall' ? WALL_X - 9 : WALL_X - 13, tStop = how === 'gone' ? at - 0.5 : how === 'wall' ? at - 0.3 : at - 0.3;
+  const far = runTo(9, V, tStop, 0.3), xOf = (t) => stop - far + runTo(Math.max(0, t), V, tStop, 0.3), x = xOf(s), run = onFoot((t) => X(xOf(t)), SC, { n: 6 });
+  closeBack(scr, sec, b.hype, ft, sd, 0);
+  // (the warning track up to the wall, the wall's padded face and its cap, the boards along it)
+  for (let y = FEET - 6; y < SH; y++) for (let xx = 0; xx < SW; xx++) if ((side > 0 ? xx > WALL_X - 60 : xx < SW - WALL_X + 60) && hash(xx * 37 + y * 101) < 0.5) scr.set(xx, y, hash(xx * 7 + y) < 0.3 ? E : H);
+  const wx = side > 0 ? X(WALL_X) : X(WALL_X) - 9; scr.rect(wx, FEET - WALL_H, 10, WALL_H + 2, S); scr.rect(wx, FEET - WALL_H - 2, 10, 2, H);
+  for (let y = FEET - WALL_H + 4; y < FEET; y += 9) scr.rect(wx + 1, y, 8, 1, M);
+  scr.rect(side > 0 ? wx + 10 : 0, FEET - WALL_H - 26, side > 0 ? SW - wx - 10 : wx, WALL_H + 28, K); // (beyond it: the stand's dark)
+  for (let n = 0; n < 9; n++) blob(scr, (side > 0 ? wx + 14 : 6) + (n % 3) * 8, FEET - WALL_H - 20 + Math.floor(n / 3) * 7 - (Math.sin(sec * 6 + n) > 0.4 ? 1 : 0), [W, H, E][n % 3]); // (the fans over the wall, up for it)
+  // (what they do: by the kind, then the aftermath by the seed)
+  const after = rob ? CHEER : [RX.knees, RX.headHands, RX.hips][seed % 3], q = s - at;
+  const anim = how === 'gone' ? [[0, run], [tStop - 0.1, run], [tStop + 0.15, RX.watch], [at + 0.7, RX.watch], [at + 1.0, after]]
+    : how === 'wall' ? [[0, run], [tStop - 0.1, run], [tStop + 0.1, RX.reachTop], [at + 0.6, RX.reachTop], [at + 0.95, after]]
+    : [[0, run], [at - 0.32, run], [at - 0.24, RX.leap], [at + 0.18, RX.leap], [at + 0.36, RX.reachTop], [at + 0.8, RX.reachTop], [at + 1.1, after]];
+  const up = how === 'leap' || rob ? Math.round(Math.max(0, Math.sin(clamp((q + 0.26) / 0.48, 0, 1) * Math.PI)) * 13) : 0;
+  const o = { as: 'run', ground: (t) => X(xOf(t)), scale: SC, lift: up };
+  const j = drawAt(scr, anim, s, X(x), dir, who, sec, { ...o, draw: false }), glove = j[4][1] < j[6][1] ? j[4] : j[6];
+  // (the ball: in from high on the field side, over the top of the wall at the moment; just over the glove for a leap, in
+  // it for a robbed one, well over for the others; out into the stand)
+  const overBy = rob ? 0 : how === 'leap' ? 5 : how === 'wall' ? 22 : 40, f = s / at, topY = (how === 'leap' || rob ? glove[1] : FEET - WALL_H - 10) - overBy;
+  drawAt(scr, anim, s, X(x), dir, who, sec, { ...o, eyes: f < 1.3 ? [X(lerp(-20, WALL_X, Math.min(1, f))), lerp(-20, topY, Math.min(1, f))] : null });
+  if (rob && q > 0) bigBall(scr, glove[0], glove[1] - 2, 3);
+  else if (f < 1.6) { const bx = X(lerp(-20, WALL_X, f)), by = f < 1 ? lerp(-20, topY, 1 - (1 - f) ** 2) : topY + (f - 1) * (f - 1) * 40; bigBall(scr, Math.round(bx), Math.round(by), f > 1.1 ? 2 : 3); }
 }
+// The kicker close up on their trot, side on, round the base the broadcast picked (b.base), the camera running with
+// them; at the bag their own celebration (kbmoves.js trotUpper): a finger at the sky, a fist pumped, a clap, the base
+// coach's hand slapped at third, or nothing at all, head down
+function trotCam(scr, b, k, sec, sd) {
+  const e = b.e, kt = e.kt, s = k * b.dur, at = b.at - b.pt[0], me = kit(sd, kt, b.id), seed = Math.floor(b.t * 13) % 10, V = 120;
+  const kind = b.base === 3 && seed % 5 < 3 ? 'five' : ['sky', 'pump', 'clap', 'none', 'sky'][seed % 5];
+  const xOf = (t) => 100 + V * (t - at), x = xOf(s), pan = x - 76, run = onFoot(xOf, 3.1, { n: b.id });
+  closeBack(scr, sec, b.hype, kt, sd, pan); dirt(scr, Math.round(100 - pan)); // (the ground pans with the camera, as the catch's: the feet held on it)
+  if (kind === 'five') drawAt(scr, s > at - 0.4 && s < at + 0.6 ? P.five : 'ready2', s, Math.round(150 - pan), -1, kit(sd, kt, COACH_ID), sec, { as: 'stand' });
+  drawAt(scr, [[0, RIG.on ? trotUpper(run, at, kind) : run]], s, x - pan, 1, me, sec, { as: 'run' });
+}
+// The roller on the strip as the kicker goes round, square on (from behind the plate), the outfield behind: their own
+// way of taking it, by the seed: turned to watch it go then hands on the hips; hands on the head; bent over the knees,
+// then up; or hands on the hips, a look up at the scoreboard, then the hands to the head. Never held still
+function rollerCam(scr, b, k, sec, sd) {
+  const e = b.e, ft = 1 - e.kt, s = k * b.dur, seed = Math.floor(b.t * 11) % 4, me = kit(sd, ft, e.rl);
+  closeBack(scr, sec, 0.3, ft, sd, 0); dirt(scr, -99);
+  const anim = [[[0, RX.watch], [0.9, RX.watch], [1.25, RX.hips]], [[0, RX.headHands], [1.4, RX.headHands], [1.8, RX.hips]], [[0, RX.knees], [1.3, RX.knees], [1.8, RX.hips]], [[0, RX.hips], [0.7, RX.hips], [1.05, RX.watch], [1.8, RX.watch], [2.2, RX.headHands]]][seed]; // (the last: a look up at the board, then the hands to the head)
+  drawAt(scr, anim, s, 80, 1, me, sec, { view: 'front', as: 'flexFront', vary: seed });
+}
+// The kicking side's fans for a dinger, up and roaring (or the other side's, silent and shaking their heads)
+function fansCam(scr, b, k, sec) { fanShot(scr, sec, { seed: Math.round(b.t), side: b.e.kt, mood: Math.floor(b.t * 3) % 4 ? 'cheer' : 'jeer', tag: false }); }
 // the dugout: the side on its bench, the manager at the rail; up and out for a dinger
 function dugout(scr, b, k, sec, sd) {
   const team = b.team, s = k * b.dur, up = b.hype > 0.8;
@@ -860,7 +925,7 @@ function finalUp(scr, b, k, sec, sd) {
   drawAt(scr, 'sat', sec, 134, -1, kit(sd, l, 2), sec, { scale: 2.2, y: FEET - 14, as: 'sitHead' });
   for (const [id, x, ph] of [[3, 44, 0], [0, 90, 1.7]]) drawAt(scr, (q) => (Math.sin(q * 7 + ph) > 0 ? P.arms : P.clap), sec, x, 1, kit(sd, w, id), sec, { lift: Math.round(Math.max(0, Math.sin(sec * 7 + ph)) * 10), view: 'front', as: 'flexFront' });
 }
-const CLOSE = { catch: catchCam, fence: fenceCam, base: baseCam, home: homeCam, getball: getBall, nextup: nextUp };
+const CLOSE = { catch: catchCam, fence: fenceCam, base: baseCam, home: homeCam, getball: getBall, nextup: nextUp, trot: trotCam, roller: rollerCam, fans: fansCam };
 function closeUp(scr, b, k, sec, sd, cast) { return CLOSE[b.cam](scr, b, k, sec, sd, cast); }
 
 // ---------- the bar, the cards, the desk ----------

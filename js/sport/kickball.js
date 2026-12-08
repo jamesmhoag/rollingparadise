@@ -573,6 +573,34 @@ export function runnerAt(p, r, tt, dug, stay = false) {
 // The kick is seen out on the roll camera: the swing, the follow-through and the first strides for first (KICK_TAIL
 // seconds past the ball being met); the cut to high home comes then, the ball already on its way.
 export const KICK_TAIL = 0.7;
+// A dinger's shots (docs/ANIMATION.md, "Kickball: the dinger"). Once the ball is gone the story is the trot, so it is
+// cut up as a director would, never one wide shot held on a fence the ball has already left:
+//   the flight, high behind home (the field before the first cut; 1.2 s at least, two for any other play);
+//   the wall: the outfielder back to it, leaping for one just over, out of room for one further, watching one that is
+//   way out (the close camera 'fence', its kind from how far over it went);
+//   the field again, following the runners (follow: 'runners');
+//   the kicker close up rounding a base, celebrating their own way ('trot', the base picked by the seed from those that
+//   fit);
+//   a reaction: the roller on the strip ('roller'), or the fans ('fans'), by the seed;
+//   the field following the kicker on round;
+//   home: the kicker across the plate ('home', as any run that matters).
+// Every shot holds two seconds at least; a shot that cannot fit is left out, the field holding instead.
+function dingerCuts(p, e, star, across) {
+  const H = p.hang, me = p.runners.find((r) => r.id === e.who), legs = me?.legs || [], seed = Math.floor(p.end * 977 + H * 131) % 1000;
+  const over = Math.hypot(p.land?.[0] ?? 0, p.land?.[1] ?? 0) - TUNING.kickball.fence, how = over < 2 * TUNING.kickball.robReach ? 'leap' : over < 28 ? 'wall' : 'gone';
+  const fa = Math.max(KICK_TAIL + 1.2, H - 1.1), fence = { cam: 'fence', a: fa, b: Math.max(H + 1.4, fa + 2.5), at: H, how }, end = across ? across.t0 : p.end; // (a low one, out before a wide shot could hold two seconds: the wide shot a moment, then the wall)
+  const lo = fence.b + 2, hi = end - 2, REACT = 2.6; // (the first close after the wall can start at lo, the last must end by hi)
+  // (the kicker rounding a base: one they touch between, picked by the seed; the reactions, the roller and the fans in
+  // an order by the seed, one in the time before the trot and one after it if they fit, the field between each)
+  const bases = [1, 2, 3].map((n) => ({ n, t: legs.find((l) => l.b === n)?.t1 })).filter((x) => x.t && x.t - 1.5 >= lo && x.t + 1.5 <= hi);
+  const pick = bases.length ? bases[seed % bases.length] : null, trot = pick && { cam: 'trot', a: pick.t - 1.5, b: pick.t + 1.5, at: pick.t, id: e.who, base: pick.n };
+  const kinds = (seed >> 3) % 2 ? ['roller', 'fans'] : ['fans', 'roller'], cuts = [fence];
+  const react = (a, b, tight = false) => { if (b - a < REACT || !kinds.length) return; const at = tight ? a : a + (b - a - REACT) * ((seed >> 5) % 3 === 0 ? 0 : 0.5); cuts.push({ cam: kinds.shift(), a: at, b: at + REACT, at }); }; // (tight: straight on from the shot before)
+  if (trot) { react(lo, trot.a - 2); cuts.push(trot); (seed >> 7) % 2 ? react(trot.b, hi, true) : react(trot.b + 2, hi); }
+  else react(lo, hi);
+  if (across) cuts.push({ ...across, a: Math.max(across.t0, cuts.at(-1).b + 2), b: across.t1 });
+  return cuts.map((c, i) => ({ ...c, follow: i ? 'runners' : undefined }));
+}
 // a steal: the catcher up out of the crouch and throwing down to the base, seen from the roll camera before the high one
 export const STEAL_TAIL = 0.75;
 export const PRE_SECS = 7, CARD_SECS = 5, TAKE_SECS = 4.5, UP_SECS = 1.8, UP_QUICK = 1.2, DESK_SECS = 2.6, SETTLE_SECS = [2, 3.2], READY_SECS = 2;
@@ -669,13 +697,14 @@ export function broadcast(m) {
     if (p.res === 'dinger') cands.push({ cam: 'fence', t0: p.hang - 1, t1: p.hang + 1.3, at: p.hang });
     else if (plate) cands.push({ cam: 'base', t0: plate.t - 1, t1: plate.t + (win ? 4 : 1.3), at: plate.t, c: plate });
     if (across && lift !== 'add') cands.push(across);
-    if (p.res === 'caught' && OUTFIELD.has(p.by)) cands.push({ cam: 'catch', t0: p.hang - 0.9, t1: p.hang + 1.1, at: p.hang });
+    if (p.robbed) cands.push({ cam: 'fence', how: 'rob', t0: p.hang - 1.1, t1: p.hang + 1.6, at: p.hang }); // (a dinger taken back at the wall: the leap, the glove over the top, the ball in it)
+    else if (p.res === 'caught' && OUTFIELD.has(p.by)) cands.push({ cam: 'catch', t0: p.hang - 0.9, t1: p.hang + 1.1, at: p.hang });
     if (across && lift === 'add') cands.push(across);
     if (last && last !== plate) cands.push({ cam: 'base', t0: last.t - 0.9, t1: last.t + 1.2, at: last.t, c: last });
     // each holds two seconds at least, and no cut comes within two seconds of another (or of the kick): one that cannot
     // be on air before its moment is left out
-    const wins = [], near = (a, b, but) => wins.find((x) => x !== but && a < x.b + 2 && b > x.a - 2);
-    for (const w of cands) {
+    const wins = p.res === 'dinger' ? dingerCuts(p, e, star, across) : [], near = (a, b, but) => wins.find((x) => x !== but && a < x.b + 2 && b > x.a - 2);
+    if (p.res !== 'dinger') for (const w of cands) {
       if (wins.length === 2) break;
       let a = Math.max(KICK_TAIL + 2, w.t0), hit = near(a, Math.max(a + 2, w.t1));
       if (hit && hit.b + 2 <= w.at - 0.4) { a = hit.b + 2; hit = near(a, Math.max(a + 2, w.t1), hit); }
@@ -698,8 +727,8 @@ export function broadcast(m) {
     const hype = p.res === 'dinger' || (lift && lift !== 'add') ? 1 : big ? 0.85 : 0.6, cheer = p.took || p.runs ? e.kt : ft;
     const shot = (kind, scene, a, b, o = {}) => add(kind, b - a, { scene, e, pt: [a, b], hype, cheer, lifts, win, ...o });
     let cur = KICK_TAIL; const seen = () => cur > KICK_TAIL;
-    for (const w of wins) { shot('play', 'field', cur, w.a, { call: seen() ? said : first }); shot('play', 'close', w.a, w.b, { cam: w.cam, c: w.c, id: w.id, call: seen() ? said : first, said, at: w.at }); cur = w.b; }
-    if (cur < over) shot('play', 'field', cur, over, { call: seen() ? said : first, said });
+    for (const w of wins) { if (w.a > cur + 0.05) shot('play', 'field', cur, w.a, { call: seen() ? said : first, follow: w.follow }); shot('play', 'close', w.a, w.b, { cam: w.cam, c: w.c, id: w.id, base: w.base, how: w.how, call: seen() ? said : first, said, at: w.at }); cur = w.b; }
+    if (cur < over) shot('play', 'field', cur, over, { call: seen() ? said : first, said, follow: p.res === 'dinger' ? 'runners' : undefined });
     after();
     // then the field clears and the ball goes back (not on the third out, nor when the game is won)
     const back = p.back.length ? p.back.at(-1).t1 : 0, secs = retire ? 1.5 : clamp(back + 0.35, ...SETTLE_SECS);
@@ -713,7 +742,7 @@ export function broadcast(m) {
     if (again) {
       const c = plate || p.calls.findLast((x) => x.how !== 'caught' && x.how !== 'doubled'), view = { e, replay: true, hype: 0.6, lifts, win };
       add('replay', 1.5, { scene: 'roll', src: rb, from: rb.dur - 1.5, ...view });
-      if (p.res === 'dinger') add('replay', Math.min(4.5, p.hang + 1), { scene: 'field', pt: [0.3, Math.min(4.8, p.hang + 1.3)], ...view });
+      if (p.res === 'dinger') add('replay', Math.min(4.5, p.hang + 1.4), { scene: 'field', pt: [0.3, Math.min(5.2, p.hang + 1.7)], angle: Math.floor(p.end * 31 + p.hang * 7) % 3, ...view }); // (one of three angles, the field cam's own)
       else add('replay', 2.2, { scene: 'field', pt: [Math.max(0.3, p.tf - 1.3), Math.max(0.3, p.tf - 1.3) + 2.2], ...view });
       if (c) add('replay', 2.6, { scene: 'close', cam: 'base', c, pt: [c.t - 1.1, c.t + 1.5], at: c.t, ...view });
     }

@@ -345,3 +345,51 @@ export function divePose(name) {
   for (let it = 0; it < 3; it++) { const J = fk(Q, body).joints; Q = legTo(Q, body, 'R', [J.ankleR[0], J.ankleR[1] - Math.min(J.toeR[1], J.ballR[1]), J.ankleR[2]]); }
   return held(Q);
 }
+
+// REACTIONS (docs/ANIMATION.md, "Kickball: the dinger"): the poses the dinger's shots are made of, written on the rig.
+//   hips:     hands on the hips, the head down (the roller, a fielder who watched it go)
+//   headHands: both hands on top of the head (it is gone)
+//   knees:    bent over, hands on the knees (out of room at the wall)
+//   leap:     up at the wall, the glove arm (L) straight up over the top of it, the other down for the jump, knees
+//             tucked a little, the head back to the ball
+//   reachTop: landed against the wall, the glove arm still up on it, the other hand flat on it, the head back
+//   sky:      one arm up at the sky with a finger out (the kicker rounding a base), the other in a fist by the hip
+//   watch:    stood, the head back, watching it go
+const REACT = {
+  hips: { spine: { flex: 10 }, look: { flex: 34 }, hip: { flex: 4, abd: 6 }, knee: { flex: 6 }, hand: 'relaxed' },
+  headHands: { spine: { flex: -6 }, look: { flex: -10 }, hip: { flex: 2, abd: 5 }, knee: { flex: 4 }, hand: 'open' },
+  knees: { root: { tilt: 34 }, spine: { flex: 22 }, look: { flex: 10 }, hip: { flex: 48, abd: 10 }, knee: { flex: 34 }, ankle: { flex: 14 }, hand: 'open' },
+  leap: { spine: { flex: -10 }, look: { flex: -44 }, hip: { L: { flex: 40 }, R: { flex: 14 } }, knee: { L: { flex: 70 }, R: { flex: 30 } }, ankle: { flex: -40 }, shoulder: { L: { flex: 178, abd: 6 }, R: { flex: 30, abd: 30 } }, elbow: { L: { flex: 4 }, R: { flex: 60 } }, wrist: { flex: -20 }, hand: { L: 'spread', R: 'fist' } },
+  reachTop: { spine: { flex: -16 }, look: { flex: -40 }, hip: { flex: 4 }, knee: { flex: 10 }, ankle: { flex: 10 }, shoulder: { L: { flex: 172, abd: 8 }, R: { flex: 120, abd: 24 } }, elbow: { L: { flex: 6 }, R: { flex: 30 } }, hand: 'spread' },
+  sky: { spine: { flex: -4 }, look: { flex: -30 }, shoulder: { R: { flex: 172, abd: 10 }, L: { flex: 20, abd: 10 } }, elbow: { R: { flex: 6 }, L: { flex: 110 } }, hand: { R: 'point', L: 'fist' } },
+  watch: { spine: { flex: -6 }, look: { flex: -42 }, hip: { flex: 3, abd: 5 }, knee: { flex: 6 }, shoulder: { flex: 10, abd: 8 }, elbow: { flex: 20 }, hand: 'relaxed' },
+};
+export function reactPose(name) {
+  const body = bodyOf('kickball'), P = sited(pose(REACT[name]), body), J = fk(P, body).joints, M3 = (j, dx, dy, dz) => [J[j][0] + dx * M, J[j][1] + dy * M, J[j][2] + dz * M];
+  let Q = P;
+  // (the hands put where they go, against this pose's own body: on the hips, on top of the head, on the knees)
+  if (name === 'hips') for (const s of ['L', 'R']) Q = armTo(Q, body, s, M3('pelvis', -0.02, 0.07, (s === 'R' ? 1 : -1) * 0.19), [-0.3, 0, (s === 'R' ? 1 : -1)]);
+  if (name === 'headHands') for (const s of ['L', 'R']) Q = armTo(Q, body, s, M3('crown', -0.03, 0.0, (s === 'R' ? 1 : -1) * 0.07), [0.5, 0.5, (s === 'R' ? 1 : -1)]); // (the elbows up and out to the sides, a little forward)
+  if (name === 'knees') for (const s of ['L', 'R']) Q = armTo(Q, body, s, M3(`knee${s}`, 0.02, 0.06, (s === 'R' ? 1 : -1) * 0.02), [0, 0, (s === 'R' ? 1 : -1)]);
+  return held(Q);
+}
+
+// THE TROT'S CELEBRATION: an upper body over the kicker's trot round a base (layer: the legs keep trotting their own),
+// at the moment they touch it (at), in by 0.25 s before and out over 0.3 s from 0.7 s after.
+//   sky:  one arm up, a finger at the sky, the head back
+//   pump: a fist pumped down twice from by the ear, the head down
+//   clap: the hands clapped in front, three times
+//   five: the right hand up and out for the base coach's (third base)
+//   none: business-like, head down, the arms in the trot's own swing (no layer)
+export function trotUpper(run, at, kind) {
+  if (kind === 'none') return run;
+  const U = (s) => pose(s), K = [];
+  if (kind === 'sky') K.push([at - 0.25, U(REACT.sky)], [at + 0.7, U(REACT.sky)]);
+  if (kind === 'pump') { const up = { spine: { flex: -4 }, look: { flex: -10 }, shoulder: { R: { flex: 95, abd: 35 }, L: { flex: 20, abd: 10 } }, elbow: { R: { flex: 125 }, L: { flex: 90 } }, hand: 'fist' }, down = { spine: { flex: 14 }, look: { flex: 16 }, shoulder: { R: { flex: 40, abd: 10 }, L: { flex: 20, abd: 10 } }, elbow: { R: { flex: 120 }, L: { flex: 90 } }, hand: 'fist' };
+    K.push([at - 0.25, U(up)], [at - 0.05, U(down)], [at + 0.15, U(up)], [at + 0.35, U(down)], [at + 0.7, U(down)]); }
+  if (kind === 'clap') { const open = { look: { flex: -8 }, shoulder: { flex: 62, abd: 8 }, elbow: { flex: 70 }, fore: { pron: -80 }, hand: 'open' }, shut = { look: { flex: -8 }, shoulder: { flex: 58, abd: -14 }, elbow: { flex: 64 }, fore: { pron: -80 }, hand: 'open' };
+    for (let n = 0; n < 4; n++) K.push([at - 0.25 + n * 0.24, U(open)], [at - 0.13 + n * 0.24, U(shut)]); }
+  if (kind === 'five') { const out = { look: { flex: -10, twist: -20 }, shoulder: { R: { flex: 130, abd: 40 }, L: { flex: 20, abd: 10 } }, elbow: { R: { flex: 14 }, L: { flex: 90 } }, hand: { R: 'spread', L: 'fist' } };
+    K.push([at - 0.25, U(out)], [at + 0.25, U(out)]); }
+  return layer(run, K, [[at - 0.5, 0], [at - 0.25, 1], [at + 0.7, 1], [at + 1, 0]]);
+}
