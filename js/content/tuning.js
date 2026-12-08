@@ -738,21 +738,9 @@ export const TUNING = {
     breakSpread: 3, // … give or take, up to
     walkUp: 4, // … seconds from the break to set at the line
     hurrySet: 9, // … with no huddle, seconds from the end of the play to set at the line
-    noHuddle: 0.12, // … a side going nowhere goes no huddle to catch the defence (each play in a row gone nowhere, against 1 for the huddle)
     edge: 0.06, // how much a side's strength leans every one-on-one
     legs: 0.25, // how much fresher legs lean it
     mood: 0.12, // how much a frustrated side loses of them
-    w_in: 1, // the offence calls: an inside run
-    w_out: 1, // … an outside run
-    w_quick: 1, // … a quick pass
-    w_deep: 1, // … a deep pass
-    w_screen: 1, // … a screen
-    w_pa: 1, // … play action
-    d_box: 1, // the defence calls: stack the box
-    d_zone: 1, // … zone
-    d_man: 1, // … man
-    d_blitz: 1, // … a blitz
-    d_prevent: 1, // … prevent
     pickSharp: 3, // GM-1 how hard a player leans to his best move (1: a little, 4: nearly always it)
     pushOut: 2, // a tackle this near the sideline drives him out of bounds (yards)
     tecLift: 0.35, // GM-1 technique lifts a man's power, speed and agility toward what a better man would show (by this much, at technique 1)
@@ -772,11 +760,6 @@ export const TUNING = {
     contest: 2.2, // GM-2 a wrong read: how much the gap in their numbers decides it
     crowdShare: 0.35, // GM-5 the others on a side of a matchup add this part of their number to its best man's
     closeGain: 2.5, // GM-14 … his won ground, times this, against the gap to the ball
-    ppRun: 0.35, // GK-2 a pass is this likely at a running distance (1st and 10 or less, 2nd and 7 or less, 3rd and 1) …
-    ppPass: 0.75, // … and this at a passing one (1st and 15, 2nd and 10, 3rd and 3 or more); between, between
-    concede: 0.5, // GK-4 a comfortable offence (13 up, not aggressive) passes on 3rd and long this much as often
-    draw: 0.35, // GK-1 an inside run on a passing down is a draw
-    deepPunt: 0.15, // GK-3 a punt from inside his own 10 is blocked more, by this much a yard nearer
     styleLean: 0.6, // GM-21 how much an aggressive man leans to power and an elusive one to agility and speed
     clockLean: 1.5, // GK-6 how hard a runner goes for the sideline (chasing) or stays off it (protecting)
     stripLate: 1.6, // GK-6 a defence chasing late goes for the ball this much more
@@ -788,8 +771,6 @@ export const TUNING = {
     tiredFlags: 1.2, // tired players draw more flags
     twoAggr: 0.85, // MX-21 a side this bold (its aggression) goes for two whenever it scores, not only by the chart
     goAggr: 0.55, // MX-21 … and goes for it on fourth and short past midfield
-    injShort: 0.6, // … he is off a few snaps
-    injGame: 0.3, // … the rest of the game (the rest: out for weeks)
     moodFlags: 1.5, // frustrated sides draw more flags
     moodFade: 0.97, // frustration fades this much a snap
     touchback: 35, // a kickoff into the end zone comes out to the (GR-2)

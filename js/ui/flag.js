@@ -32,10 +32,14 @@ export function windAt(t) {
   const gust = Math.max(0, Math.min(1, 0.62 + 0.3 * drift(t * 0.31, 1) + 0.12 * drift(t * 1.3, 2)));
   return { gust, p1: t * 5.1 + 2.4 * drift(t * 0.22, 3), p2: t * 7.9 + 2.1 * drift(t * 0.37, 4), a1: 0.8 + 0.35 * drift(t * 0.5, 5), a2: 0.45 + 0.3 * drift(t * 0.7, 6) };
 }
+// every thread of the cloth, N to a thread's width: fn(u, v) at its middle
+const threads = (N, fn) => { const { w: cw, h: ch } = CLOTH; for (let j = 0; j < ch * N; j++) for (let i = 0; i < cw * N; i++) fn((i + 0.5) / (cw * N), (j + 0.5) / (ch * N)); };
+// the two waves' height at thread (u, v)
+const waveOf = (u, v, wd) => Math.sin(u * 9.4 - wd.p1 + v * 0.9) * wd.a1 + Math.sin(u * 15.2 - wd.p2 + v * 2.1) * wd.a2 * 0.5;
 // where thread (u, v) of the cloth is at time t, from the top of the pole: [x, y] in pixels for a flag w × h
 export function clothAt(u, v, t, w, h, wd = windAt(t)) {
   const amp = h * (0.09 + 0.12 * wd.gust) * Math.pow(u, 1.15);
-  const wave = Math.sin(u * 9.4 - wd.p1 + v * 0.9) * wd.a1 + Math.sin(u * 15.2 - wd.p2 + v * 2.1) * wd.a2 * 0.5;
+  const wave = waveOf(u, v, wd);
   const sag = (1 - wd.gust) * h * 0.32 * u * u, reach = w * (0.86 + 0.14 * wd.gust);
   return [u * reach - Math.abs(wave) * u * w * 0.03, v * h * (1 - 0.1 * u * (1 - wd.gust)) + wave * amp + sag];
 }
@@ -44,11 +48,35 @@ export function clothAt(u, v, t, w, h, wd = windAt(t)) {
 export function drawFlag(scr, x0, y0, w, h, t, { dir = 1, poleTo = null } = {}) {
   const { w: cw, h: ch } = CLOTH, wd = windAt(t), N = 3, dv = 1 / (ch * N);
   if (poleTo != null) { scr.rect(x0 - 1, y0 - 2, 2, poleTo - y0 + 2, W); scr.rect(x0, y0 - 2, 1, poleTo - y0 + 2, H); scr.rect(x0 - 1, y0 - 3, 3, 1, W); }
-  for (let j = 0; j < ch * N; j++) for (let i = 0; i < cw * N; i++) {
-    const u = (i + 0.5) / (cw * N), v = (j + 0.5) / (ch * N), [px, py] = clothAt(u, v, t, w, h, wd);
+  threads(N, (u, v) => {
+    const [px, py] = clothAt(u, v, t, w, h, wd);
     // (the cloth's tilt across the folds: turned up to the light, it is lit; turned down, in shade)
     const slope = (clothAt(Math.min(1, u + 0.02), v, t, w, h, wd)[1] - py) / Math.max(1e-3, w * 0.02) + (clothAt(u, Math.min(1, v + dv), t, w, h, wd)[1] - py - h * dv) * 0.02;
     const part = EMBLEM[Math.floor(v * ch) * cw + Math.floor(u * cw)], light = slope < -0.2 ? 0 : slope > 0.2 ? 2 : 1;
     scr.set(Math.round(x0 + dir * (1 + px)), Math.round(y0 + py), RAMP[part][light]);
-  }
+  });
+}
+// GB-9b the same flag as a thing in the world, for a camera anywhere round it: its pole from base (world yards [x, y up,
+// z]) up `pole` yards, the cloth L × h yards flying off the top on the wind (a direction along the ground, [x, z]),
+// its folds both up and down and across the wind, so from the side it streams, from behind it ripples end on. proj:
+// the camera's projection (pix3d onScreen with the camera bound): [x, y, depth] or null. Drawn over the picture (it
+// flies above the stand), each thread as big as it comes out at that distance.
+export function drawFlag3d(scr, proj, base, t, { pole = 18, L = 6, h = 4, wind = [1, 0.25] } = {}) {
+  const wl = Math.hypot(wind[0], wind[1]) || 1, wx = wind[0] / wl, wz = wind[1] / wl, nx = -wz, nz = wx, wd = windAt(t), top = [base[0], base[1] + pole, base[2]];
+  const a = proj(base), b = proj(top); if (!a || !b) return false;
+  // the pole: a line from its foot to its top, thicker as it comes nearer
+  const pw = Math.max(1, Math.round(0.25 * (a[0] !== b[0] || a[1] !== b[1] ? (Math.abs(a[1] - b[1]) / pole) : 1)));
+  for (let s = 0, n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])) + 1; s <= n; s++) { const x = a[0] + ((b[0] - a[0]) * s) / n, y = a[1] + ((b[1] - a[1]) * s) / n; scr.rect(Math.round(x), Math.round(y), pw, 1, s < 2 ? H : W); }
+  scr.rect(Math.round(b[0]) - pw, Math.round(b[1]) - 1, pw * 2 + 1, 1, W); // (the finial)
+  const tip = proj([top[0] + wx * L, top[1], top[2] + wz * L]), span = tip ? Math.hypot(tip[0] - b[0], tip[1] - b[1]) : 0, hpx = Math.abs((proj([top[0], top[1] - h, top[2]]) || b)[1] - b[1]);
+  const { w: cw, h: ch } = CLOTH, N = Math.max(1, Math.min(5, Math.ceil(Math.max(span, hpx * 1.5) / cw))), dot = Math.max(1, Math.round(Math.max(span, hpx * 1.5) / (cw * N)));
+  threads(N, (u, v) => {
+    const [along, down] = clothAt(u, v, t, L, h, wd);
+    const fold = waveOf(u, v, wd) * h * (0.06 + 0.1 * wd.gust) * Math.pow(u, 1.1);
+    const p = proj([top[0] + wx * along + nx * fold, top[1] - down, top[2] + wz * along + nz * fold]); if (!p) return;
+    const slope = Math.cos(u * 9.4 - wd.p1 + v * 0.9) * wd.a1 + Math.cos(u * 15.2 - wd.p2 + v * 2.1) * wd.a2; // (the cloth turned to the light or away from it)
+    const part = EMBLEM[Math.floor(v * ch) * cw + Math.floor(u * cw)], light = slope > 0.45 ? 0 : slope < -0.45 ? 2 : 1;
+    scr.rect(Math.round(p[0]), Math.round(p[1]), dot, dot, RAMP[part][light]);
+  });
+  return true;
 }

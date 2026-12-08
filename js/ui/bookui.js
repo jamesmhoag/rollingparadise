@@ -136,8 +136,8 @@ export function remoteEl(getRow, step, dev = false, o = {}) {
   const upd = () => { const r = getRow(), s0 = r?.set, onStats = !!s0?.channel?.statNet; pp.textContent = s0?.remote.paused ? '▶' : '❚❚'; liveB.classList.toggle('on', !!s0 && !s0.remote.behind);
     const can = r?.ev?.done && r.ev.sport === 'gridiron' && r.ev.match; statB.disabled = !can; statB.classList.toggle('off', !can); statB.textContent = onStats ? tx('book.rm.game') : tx('book.rm.stats');
     pad.classList.toggle('off', !onStats); pad.querySelectorAll('button').forEach((x) => { x.disabled = !onStats; });
-    const list = o.channels?.() || [], sig = list.map((c) => `${c.key}:${c.on}:${c.bet ? 1 : 0}`).join('|');
-    if (sig !== chSig) { chSig = sig; chans.replaceChildren(...list.map((c) => h('button', { class: `btn rm-ch${c.on ? ' on' : ''}${c.bet ? ' bet' : ''}`, onclick: () => { o.tune?.(c.key); upd(); }, tip: () => `<b>${c.num}. ${c.name}</b><p>${c.status || ''}</p>` }, h('i', { text: String(c.num) }), h('span', { text: c.name })))); } };
+    const list = o.channels?.() || [], sig = list.map((c) => `${c.key}:${c.on}:${c.bet ? 1 : 0}:${c.locked ? 1 : 0}`).join('|');
+    if (sig !== chSig) { chSig = sig; chans.replaceChildren(...list.map((c) => h('button', { class: `btn rm-ch${c.on ? ' on' : ''}${c.bet ? ' bet' : ''}${c.locked ? ' locked' : ''}${c.net ? ' net' : ''}`, ...(c.locked ? { 'aria-disabled': 'true' } : {}), onclick: () => { o.tune?.(c.key); upd(); }, tip: () => `<b>${c.num}. ${c.name}</b><p>${c.status || ''}</p>` }, h('i', { text: String(c.num) }), h('span', { text: c.name })))); } };
   return { el, update: upd };
 }
 // (the score a game's set is showing now, from its broadcast: null when it is not on one)

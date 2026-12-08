@@ -16,6 +16,8 @@ import { ANIMALS } from '../content/packers.js';
 import { clamp, RNG } from '../util.js';
 import { tvBreaks, teamBets, signOff } from './teamgame.js';
 import { playSnap, PLAYS_OF, PASSES, RUNS as RUN_PLAYS, FB_FORMS, shoot1, trialOf, thing } from './gridsim.js';
+import { PLAYBOOK, PERSONNEL, fits, DEF_BOOK, defFits, downSays } from '../content/gridplaybook.js';
+import { GRID_MATCH } from '../content/gridmatch.js';
 import { CALIBRATION } from '../content/calibration.js';
 import { previewOf, sideLine } from './preview.js';
 
@@ -23,6 +25,8 @@ const G = () => TUNING.gridiron;
 export const LEN = 100, WID = 160 / 3, END = 10, HASH = [23.58, 29.75], MID = WID / 2;
 export const PLAYS = ['in', 'out', 'quick', 'deep', 'screen', 'pa'], DEFS = ['box', 'zone', 'man', 'blitz', 'prevent'];
 export const RUNS = new Set(['in', 'out']);
+// GK-13 does the defence's call counter the play (the play call's matchup table: content/gridmatch.js call)
+export const callCountered = (pid, d) => { const p = PLAYBOOK.find((x) => x.id === pid); return !!p && (TUNING.gridMatch?.call?.rel?.[p.call] ?? GRID_MATCH.call.rel[p.call])[['pow', 'agi', 'spd', 'tec'].indexOf(DEF_BOOK[d])] === 'C'; };
 // GR-5 the read: how each offensive call fares against each defence (+: the offence's way). The matchups decide the
 // play (GM-16); this is what the sideline sees coming, so a side calls a timeout to get out of a bad one (GR-18)
 export const READ = {
@@ -86,13 +90,19 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // a play's game time; then, if the clock is still running, the time to the next snap (the play clock's use: a huddle,
   // no huddle, or bleeding it)
   // GK-11 the tempo, the offence's: the huddle (broken with about 20 on the play clock, up to the line and set, the snap
-  // in the last seconds of it); ahead late, the same but the snap at the last second (GK-6); the two-minute drill, no
-  // huddle and the snap as soon as they are set; and a side whose plays are going nowhere may go no huddle too, to
-  // catch the defence before it is set (a roll of the situation: the more plays in a row gone nowhere, the likelier).
+  // in the last seconds of it); ahead late, the same but the snap at the last second (GK-6); behind late, the two-minute
+  // drill (no huddle, the snap as soon as they are set: the clock stopped on a failed play matters more to them than
+  // using it). GK-16 and an offence that has not been moving the ball (first downs and points short of what its plays
+  // should have made) may go faster for a drive, no huddle (the 'tempo' matchup: how much it needs it, by its
+  // aggression, against staying in the huddle); no huddle, the eleven on the field stay on (the call from their
+  // personnel), where a huddle brings on the personnel the play wants. Decided at the start of each drive.
   // → the seconds from the end of the last play to the snap; setPc: the play clock as they set at the line
-  const slump = () => { let n = 0; for (let j = ev.length - 1; j >= 0 && n < 6; j--) { const e = ev[j]; if (e.act === 'snap' && !e.try) { if (e.off !== off || (e.yds ?? 0) >= 4 || e.first) break; n++; } else if (e.act === 'kick' || e.act === 'punt' || e.act === 'fg') break; } return n; };
+  const pace = [null, null];
+  const struggle = (k) => { const n = ST[k].plays; if (n < 12) return 0; return clamp((0.27 - ST[k].first / n) / 0.12, 0, 1) * 0.6 + clamp((0.3 - score[k] / n) / 0.25, 0, 1) * 0.4; };
+  const newDrive = () => { for (let j = ev.length - 1; j >= 0; j--) { const e = ev[j]; if (e.act === 'snap' && !e.try) return e.off !== off; if (e.act === 'kick' || e.act === 'punt' || e.act === 'fg') return true; } return true; };
   const runoff = () => {
-    tempo = bleed() ? 'bleed' : hurry ? 'hurry' : rng.weighted(['huddle', 'nohuddle'], (x) => (x === 'huddle' ? 1 : slump() * T.noHuddle));
+    if (newDrive() || pace[off] == null) { const need = struggle(off) * (0.6 + 0.8 * TM[off].aggr), r = need > 0 ? trialOf(rng, T, 'tempo', thing('calling', need), thing('calling', 0.5), 'calling', 'calling') : null; pace[off] = r && r.res === 'win' ? 'nohuddle' : 'huddle'; }
+    tempo = bleed() ? 'bleed' : hurry ? 'hurry' : pace[off];
     if (tempo === 'hurry' || tempo === 'nohuddle') { setPc = 40 - T.hurrySet - rng.next() * 3; const snapPc = setPc - (tempo === 'hurry' ? 0.5 + rng.next() * 2 : 1 + rng.next() * 3); return 40 - snapPc; }
     const brk = T.huddleBreak + (rng.next() - 0.5) * 2 * T.breakSpread; setPc = brk - T.walkUp;
     return 40 - (tempo === 'bleed' ? 0.6 + rng.next() * 0.8 : 1 + rng.next() * 5); // (the snap in the last seconds; the clock's last one when bleeding it)
@@ -109,59 +119,59 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const turnover = (spotForNew, nw = w) => { off = 1 - off; yl = clamp(Math.round(spotForNew), 1, 99); down = 1; togo = Math.min(10, 100 - yl); w = hashOf(nw); running = false; hurry = false; if (q >= 5) otPoss[off]++; };
   const firstDown = () => { down = 1; togo = Math.min(10, 100 - yl); };
   // ---- the situation (Stage 24): what both sides read before every snap ----
-  // → { m (the offence's lead), late (0 … 1: how near the end of the game, or of the half), pp (how likely a pass is,
-  // as anyone watching would say: GK-2's down and distance, then the score and the clock, the field, the team's lean),
-  // zone (GK-3: 'goal' inside its own 10, 'own' to its 40, 'mid', 'theirs' past the other 40, 'red' inside their 20),
-  // protect (ahead late: keep the clock running), chase (behind late: stop it), comfy (a lead of 13 and no need to
-  // press: GK-4) }
-  const ramp = (x, a, b, va, vb) => (x <= a ? va : x >= b ? vb : va + ((vb - va) * (x - a)) / (b - a));
+  // → { m (the offence's lead), late (0 … 1: how near the end of the game, or of the half), zone (GK-3: 'goal' inside
+  // its own 10, 'own' to its 40, 'mid', 'theirs' past the other 40, 'red' inside their 20), protect (ahead late: keep
+  // the clock running), chase (behind late: stop it), down, togo, yl }. What to call from it is the playbook's filter
+  // (GK-14), never a lean to run or pass.
   const situ = () => {
     const k = off, m = lead(k), mins = left() / 60, late = q >= 5 ? 1 : q === 4 ? clamp(1 - mins / 8, 0, 1) : q === 2 ? clamp(1 - mins / 2, 0, 1) * 0.6 : 0;
-    let pp = down === 1 ? ramp(togo, 10, 15, T.ppRun, T.ppPass) : down === 2 ? ramp(togo, 7, 10, T.ppRun, T.ppPass) : ramp(togo, 1, 3, T.ppRun * 0.7, T.ppPass + 0.08);
-    const behind = clamp(-m / 14, 0, 1), ahead = clamp(m / 14, 0, 1), comfy = m >= 13 && TM[k].aggr < 0.6;
-    pp += behind * (0.1 + 0.4 * late) - ahead * (0.08 + 0.45 * late);
-    if (down >= 3 && togo >= 7 && comfy) pp *= T.concede; // (no need to press: a run, then a punt, not a pass into a rush pinning its ears back)
     const zone = yl < 10 ? 'goal' : yl < 40 ? 'own' : yl <= 60 ? 'mid' : yl < 80 ? 'theirs' : 'red';
-    pp += { goal: -0.15, own: 0.03, mid: 0, theirs: -0.06, red: -0.05 }[zone] + (0.5 - TM[k].run) * 0.3;
-    return { m, late, pp: clamp(pp, 0.05, 0.95), zone, protect: m > 0 && late > 0.55 && q >= 4, chase: m < 0 && late > 0.4 && q >= 4, comfy };
+    return { m, late, zone, protect: m > 0 && late > 0.55 && q >= 4, chase: m < 0 && late > 0.4 && q >= 4, down, togo, yl };
   };
-  // ---- the calls (GR-3, GR-4, GK-1 … GK-6) ----
-  // the offence: a run or a pass by the situation's lean, then which: deep where the field gives room for it (its own 10
-  // to 40, and chasing late), short and sure in the middle of the field to get into field-goal range, runs past the
-  // other 40; play action where a run is expected, a screen where the rush is coming; protecting a lead late, inside
-  // runs (staying in bounds), chasing, the sideline and deep
-  const offCall = (S = situ()) => {
-    const tm = TM[off], run = { in: 1.1 * (S.protect ? 1.4 : 1), out: 0.75 * (S.protect ? 0.6 : S.chase ? 1.3 : 1) };
-    const deep = { goal: 0.08, own: 0.75, mid: 0.35, theirs: 0.45, red: 0.1 }[S.zone] * (S.chase ? 1.5 + S.late : 1) * (S.protect ? 0.3 : 1) * (down >= 3 && togo >= 15 ? 1.4 : 1);
-    const pass = { quick: S.zone === 'mid' || S.zone === 'red' ? 1.6 : 1.3, deep, screen: 0.25 + (down >= 3 && togo >= 7 ? 0.3 : 0), pa: Math.max(0.05, 1 - S.pp) * (S.zone === 'goal' ? 0.2 : 0.9) };
-    const rs = run.in + run.out, ps = pass.quick + pass.deep + pass.screen + pass.pa; void tm;
-    return rng.weighted(PLAYS, (p) => (run[p] != null ? (1 - S.pp) * run[p] / rs : S.pp * pass[p] / ps) * (T[`w_${p}`] ?? 1));
+  // ---- the calls (GK-13, GK-14: docs/GRIDIRON.md Stage 29) ----
+  // The situation filters the playbook (content/gridplaybook.js fits): what is a good thing to do on this down, at this
+  // distance, on this part of the field, at this point of the game; from what is left the caller makes a short list.
+  // He calls the first, and checks it against what the down says the defence will do (the play call's matchup, the
+  // situation the roller: downSays): countered, he does not like it, and flips it to its counter (the same look, the
+  // other way) or goes to the next on his list, until he has one the down does not counter. The defence makes its call
+  // the same way: its book filtered by the situation, then what the down says, rolled.
+  const BENCH0 = GRID[0].squad.length; // (the bench's first place: QB, RB, WR, OL, DL, DB)
+  const persOk = (k, pers) => Object.values(PERSONNEL[pers] || {}).every((j) => !lu[k].includes(BENCH0 + j)); // (the man he would bring on already on for a hurt one: not that group today)
+  const callable = (S, k, pers = null) => PLAYBOOK.filter((p) => fits(p, S) && persOk(k, p.pers) && (!pers || p.pers === pers));
+  const ALL1 = (m) => ({ pow: 0.02, agi: 0.02, spd: 0.02, tec: 0.02, [m]: 1 });
+  const countered = (p, d) => callCountered(p.id, d);
+  const pickPlay = (S, k, says, pers = null, from = null) => {
+    let pool = callable(S, k, pers); if (!pool.length) pool = callable(S, k); if (!pool.length) pool = PLAYBOOK.filter((p) => p.sim === 'quick');
+    const list = from ? [from, ...rng.shuffle(pool.filter((p) => p !== from)).slice(0, 4)] : rng.shuffle(pool).slice(0, 5), tried = new Set(), sit = thing('calling', says);
+    let p = list[0], last = p;
+    for (let n = 0; p && n < 8; n++) {
+      tried.add(p.id); last = p;
+      const r = trialOf(rng, T, 'call', thing('calling', ALL1(p.call)), sit, 'calling', 'calling');
+      if (r.res !== 'rev') return p;
+      const flip = p.flip && pool.find((x) => x.sim === p.flip && x.pers === p.pers && x.form === p.form && !tried.has(x.id)) || pool.find((x) => x.sim === p.flip && x.pers === p.pers && !tried.has(x.id));
+      p = flip || list.find((x) => !tried.has(x.id));
+    }
+    return last;
   };
-  // the defence: the down and distance are its to make (GK-5): a pass expected, the ears pinned back (zone, the blitz);
-  // a run expected, the box; ahead late, prevent (keep it in front, keep them in bounds); behind late, everything up
-  const defCall = (S = situ()) => {
-    const tm = TM[1 - off], pe = S.pp, goalLine = S.zone === 'red' || S.zone === 'goal';
-    const wts = { box: (1 - pe) * 1.6 * (goalLine ? 1.3 : 1) * (S.protect ? 1.5 : 1), zone: 0.7 + pe * 0.6, man: 0.8 * (goalLine ? 1.3 : 1), blitz: (0.15 + pe * 0.6) * (0.5 + tm.blitz) * (S.protect ? 1.5 : 1), prevent: S.chase && S.late > 0.7 && S.m < 0 ? 2.5 * S.late : 0.04 };
-    return rng.weighted(DEFS, (d) => wts[d] * (T[`d_${d}`] ?? 1));
+  const offCall = (S) => pickPlay(S, off, downSays(S), S.pers);
+  const defCall = (S) => {
+    const ok = DEF_BOOK_KEYS.filter((d) => defFits(d, S)), r = trialOf(rng, T, 'call', thing('calling', 0.5), thing('calling', downSays(S)), 'calling', 'calling'), want = ok.filter((d) => DEF_BOOK[d] === r.c);
+    return (want.length ? want : ok.length ? ok : ['zone'])[rng.int((want.length ? want : ok.length ? ok : ['zone']).length)];
   };
-  // ---- the call's elements (GK-10): the play caller rolls each part of it by the situation: under centre or the
-  // shotgun; a run's lane (the family's plays: inside, off tackle, the sweep, a counter, the draw on a passing down) and
-  // its side (more often to the wide side of the field); a pass's concept, its drop (a step shorter or longer) and each
-  // receiver's route but the reads' (any of the routes that go as deep) ----
+  const DEF_BOOK_KEYS = Object.keys(DEF_BOOK);
+  // GK-15 the side a play goes to: the field's choice (the wide side against the boundary, by how much wider it is)
+  const sideOf = () => { const wideSide = w < MID ? 1 : w > MID ? -1 : 0; if (!wideSide) return trialOf(rng, T, 'side', thing('field', 0.5), thing('field', 0.5)).res === 'win' ? 1 : -1;
+    const room = Math.max(w, WID - w) / WID, r = trialOf(rng, T, 'side', thing('field', room), thing('field', 1 - room)); return r.res === 'win' || r.res === 'hold' ? wideSide : -wideSide; };
+  // the call's elements: the play's scheme, personnel and formation from the book, the side, a pass's drop (a step
+  // shorter or longer, by the passer's numbers against the down) and its non-read routes (each one's family, by the
+  // receiver against his likely cover)
   const FAM = { slant: 'q', hitch: 'q', stick: 'q', cross: 'm', dig: 'm', out: 'm', corner: 'd', post: 'd', go: 'd', seam: 'd', wheel: 'd' }, FAMS = { q: ['slant', 'hitch', 'stick'], m: ['cross', 'dig', 'out'], d: ['corner', 'post', 'go', 'seam', 'wheel'] };
-  const callOf = (o, S) => {
-    const inches = o === 'in' && togo <= 1 && (down >= 3 || yl >= 97); // (GM-9d third and inches, the goal line: the jumbo, the fullback)
-    const name = S?.hail ? 'hail' : inches ? rng.pick(['fbdive', 'iso', 'power', 'dive']) : o === 'in' && S && S.pp > 0.6 && rng.chance(T.draw) ? 'draw' : rng.pick(PLAYS_OF[o].filter((x) => x !== 'draw' && x !== 'hail' && x !== 'fbdive'));
-    // (the formation the play is run from: the fullback's plays from the I, a draw from the gun, an end around never
-    // from the I; the passes mostly from the gun, play action from under centre or the I)
-    const RP = RUN_PLAYS[name], form = inches ? 'jumbo' : RP?.needFb ? 'iform' : RP ? rng.weighted(['under', 'iform', 'pistol', 'gun'], (f) => ({ under: 1, iform: name === 'endaround' || name === 'draw' ? 0 : 0.8, pistol: 0.5, gun: name === 'draw' ? 2 : 0.35 })[f])
-      : rng.weighted(['gun', 'under', 'pistol', 'iform'], (f) => ({ gun: o === 'pa' ? 0.3 : 2, under: o === 'pa' ? 1.4 : 0.35, pistol: 0.4, iform: o === 'pa' ? 0.9 : 0.05 })[f]);
-    const wide = w < MID ? 1 : w > MID ? -1 : rng.chance(0.5) ? 1 : -1, dir = rng.weighted([1, -1], (x) => (x === wide ? 0.6 : 0.4));
-    const cl = { name, form, dir };
-    const pp = PASSES[name];
+  const callOf = (p) => {
+    const cl = { name: p.sim, form: p.form, pers: p.pers, id: p.id, o: p.o, dir: sideOf() };
+    const pp = PASSES[p.sim];
     if (pp && !pp.hail && !pp.screen) {
-      cl.drop = rng.weighted([-1, 0, 1], (x) => (o === 'quick' ? [1, 2, 0] : [0.5, 2, 0.7])[x + 1]);
-      cl.routes = {}; for (const [slot, rt] of Object.entries(pp.routes)) if (FAM[rt] && !pp.reads.includes(+slot)) cl.routes[slot] = rng.weighted(FAMS[FAM[rt]], (x) => (x === rt ? 2 : 1));
+      const dr = trialOf(rng, T, 'side', pl(off, QB), thing('passing', 0.5), 'passing', 'passing'); cl.drop = dr.res === 'win' ? (p.o === 'quick' ? -1 : 1) : dr.res === 'rev' ? (p.o === 'quick' ? 0 : -1) : 0;
+      cl.routes = {}; for (const [slot, rt] of Object.entries(pp.routes)) if (FAM[rt] && !pp.reads.includes(+slot)) { const r2 = trialOf(rng, T, 'side', pl(off, +slot), thing('running', 0.5), 'running', 'running'), fam = FAMS[FAM[rt]]; cl.routes[slot] = r2.res === 'win' ? rt : fam[(fam.indexOf(rt) + (r2.res === 'rev' ? 2 : 1)) % fam.length]; }
     }
     return cl;
   };
@@ -183,20 +193,22 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // 21), res, … }], ctx (the engine's: GM-29) }
   const COVER_OF = { [RB]: 15, [WR1]: 18, [WR2]: 19, [WR3]: 21, [TE]: 16 }, MLB = 16, FS = 20;
   const MAN = new Set(['box', 'man', 'blitz']);
-  const presnap = (S, o, d, hail) => {
+  const presnap = (S, p0, d, hail) => {
     const k = off, dk = 1 - k, sh = (a, ta, b, tb) => shoot1(rng, T, pl(a < D ? k : dk, a < D ? a : a), ta, pl(b < D ? k : dk, b), tb, num(a < D ? k : dk, a), num(b < D ? k : dk, b));
     const sees = (r) => r.res !== 'win'; // (MX-5 a read: lost to it, he is fooled; escaped, he is not, only slower to it; countered, he is through it and ahead)
-    let cl = callOf(o, S); const pre = [], ctx = { dir: cl.dir, drop: cl.drop, routes: cl.routes }, total = Math.max(0, setPc - pc);
+    let play0 = p0, cl = callOf(p0), o = p0.o; const pre = [], ctx = { dir: cl.dir, drop: cl.drop, routes: cl.routes }, total = Math.max(0, setPc - pc);
     let s = total; const at = (kind, dur, o2) => { const x = { s: Math.round(s * 10) / 10, dur, kind, ...o2 }; pre.push(x); s = Math.max(0, s - dur); return x; };
-    if (hail) return { o, d, cl, pre, ctx };
+    if (hail) return { o, d, cl, pre, ctx, play: play0 };
     let thinks = null, knowsRun = null;
     // the look, the front, the tells
     const look = sh(FS, 'defending', QB, 'reading'); thinks = sees(look) ? d : look.res === 'win' ? rng.pick(DEFS.filter((x) => x !== d && x !== 'prevent')) : null;
     at('look', 1.2, { who: FS, res: look.res }); s = Math.max(0, s - 0.4 - rng.next() * 0.8);
     if (d === 'blitz') { const c = sh(15, 'defending', 8, 'reading'); if (sees(c) || look.res === 'rev') { ctx.hot = true; const keep = [RB, TE].find((x) => !(PASSES[cl.name]?.reads || []).includes(x)); if (keep != null && !RUNS.has(o)) ctx.keep = keep; } at('slide', 1.2, { who: 8, res: c.res }); }
     const tell = sh(7, 'blocking', MLB, 'reading'); if (sees(tell)) knowsRun = RUNS.has(o);
-    const counter = (oo) => rng.weighted(DEFS, (x) => (x === 'prevent' && !S.chase ? 0 : Math.max(0.02, 0.3 - READ[oo][x])));
-    if (knowsRun != null && s > 2) { const d0 = d; d = tell.res === 'rev' ? counter(o) : rng.weighted(DEFS, (x) => (x === 'prevent' && !S.chase ? 0 : Math.max(0.02, 0.3 - (knowsRun ? (READ.in[x] + READ.out[x]) / 2 : (READ.quick[x] + READ.deep[x]) / 2)))); if (d !== d0) at('dcheck', 1.6, { who: MLB, res: tell.res, from: d0, to: d }); }
+    // (the defence meeting a call it has read: a call of its book that counters it, if it has one that fits)
+    const counter = (pp) => { const ok = DEF_BOOK_KEYS.filter((x) => defFits(x, S) && countered(pp, x)); return ok.length ? ok[rng.int(ok.length)] : d; };
+    const ofKind = (run) => { const ok = DEF_BOOK_KEYS.filter((x) => defFits(x, S) && (run ? DEF_BOOK[x] === 'pow' || x === 'zone' : DEF_BOOK[x] !== 'pow')); return ok.length ? ok[rng.int(ok.length)] : d; };
+    if (knowsRun != null && s > 2) { const d0 = d; d = tell.res === 'rev' ? counter(play0) : ofKind(knowsRun); if (d !== d0) at('dcheck', 1.6, { who: MLB, res: tell.res, from: d0, to: d }); }
     // the shifts, one man at a time, while there is time; the checks; then a man sent in motion, going at the snap
     const where = { [RB]: null, [WR1]: null, [WR2]: null, [WR3]: null, [TE]: null }, home = { [RB]: MID, [WR1]: MID - 17, [WR2]: MID + 17, [WR3]: MID - 9, [TE]: MID + 4.6 };
     const move = (mv, motion) => {
@@ -211,12 +223,14 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const mover = (n) => rng.weighted([-1, RB, WR1, WR2, WR3, TE], (x) => (x < 0 ? 1 + n : FB_FORMS.has(cl.form) && (x === WR3 || x === RB) ? 0 : x === WR3 || x === TE ? 0.35 : 0.2)); // (in the I and the jumbo the backs stay put)
     for (let n = 0; n < 2 && s > 6; n++) { const mv = mover(n); if (mv < 0) break; move(mv, false); }
     // the checks, back and forth (only out of a call he thinks will not work against what he thinks it is)
-    for (let n = 0; n < 3 && thinks && READ[o][thinks] < 0 && s > 3; n++) {
-      const same = togo <= 2 || rng.chance(0.75), o2 = /* (short yardage: a run is checked to another run, never out of it) */ rng.weighted(PLAYS, (p) => (same && RUNS.has(p) !== RUNS.has(o) ? 0 : Math.max(0.02, 0.3 + READ[p][thinks]) ** 2 * (RUNS.has(p) ? 1.1 - S.pp : 0.1 + S.pp)));
-      if (o2 === o) break;
-      const was = o; o = o2; cl = callOf(o, S); Object.assign(ctx, { dir: cl.dir, drop: cl.drop, routes: cl.routes }); if (ctx.keep != null && RUNS.has(o)) delete ctx.keep;
-      const r = sh(QB, 'passing', MLB, 'reading'); at('check', 2, { who: QB, res: r.res, from: was, to: o, thinks }); s = Math.max(0, s - 0.3 - rng.next() * 0.6);
-      if (sees(r) && s > 1.6) { const d0 = d; d = counter(o); if (d !== d0) { at('dcheck', 1.6, { who: MLB, res: r.res, from: d0, to: d }); const again = sh(FS, 'defending', QB, 'reading'); thinks = sees(again) ? d : null; } else break; } else break;
+    // (GK-14 at the line: he checks out of a call he thinks the defence he sees counters, by the same tree as the call:
+    // the down now saying what he sees, his personnel fixed, flipped to its counter or the next on his list)
+    for (let n = 0; n < 3 && thinks && countered(play0, thinks) && s > 3; n++) {
+      const was = o, playWas = play0.id, p2 = pickPlay(S, k, ALL1(DEF_BOOK[thinks]), play0.pers, null);
+      if (p2.id === play0.id) break;
+      play0 = p2; o = p2.o; cl = callOf(p2); Object.assign(ctx, { dir: cl.dir, drop: cl.drop, routes: cl.routes }); if (ctx.keep != null && RUNS.has(o)) delete ctx.keep;
+      const r = sh(QB, 'passing', MLB, 'reading'); at('check', 2, { who: QB, res: r.res, from: was, to: o, thinks, fromP: playWas, toP: play0.id }); s = Math.max(0, s - 0.3 - rng.next() * 0.6);
+      if (sees(r) && s > 1.6) { const d0 = d; d = counter(play0); if (d !== d0) { at('dcheck', 1.6, { who: MLB, res: r.res, from: d0, to: d }); const again = sh(FS, 'defending', QB, 'reading'); thinks = sees(again) ? d : null; } else break; } else break;
     }
     if (s > 2.4) { const mv = mover(0); if (mv >= 0) move(mv, true); }
     // the quick snap
@@ -225,41 +239,68 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // (the clock stopped and the call the one they want: nothing to wait for, so the ball is snapped now, not in the
     // play clock's last seconds as it would be with the clock running)
     if (!ran && tempo === 'huddle' && s > 2) { const cut = Math.round(s - 1.5); pc = Math.min(39, pc + cut); for (const x of pre) x.s = Math.max(0, Math.round((x.s - cut) * 10) / 10); }
-    return { o, d, cl, pre, ctx };
+    return { o, d, cl, pre, ctx, play: play0 };
   };
   // ---- the play (GR-6) ----
   const D = 11, OFF_ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], DEF_ALL = OFF_ALL.map((i) => i + D); // (the defence's first place in a squad)
   const RET_UNIT = [RB, WR1, WR2, TE, 15, 16, 17, 20, 21, 18], COVER_UNIT = [18, 19, 20, 21, 15, 16, 17, TE, WR1, WR2];
-  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram']), CALLED = new Set(['ram', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble', 'stumble']);
+  const HITS = new Set(['tackle', 'sack', 'pancake', 'strip', 'fumble', 'ram', 'rollup']), CALLED = new Set(['ram', 'pileup', 'bump', 'collide', 'rushbeat', 'readr', 'hot', 'greendog', 'tackle', 'sack', 'strip', 'fumble', 'int', 'recover', 'pancake', 'shed', 'beat', 'stoned', 'escape', 'stepup', 'hurry', 'tip', 'slide', 'check', 'adjust', 'close', 'slip', 'open', 'jumped', 'scramble', 'stumble', 'armhit', 'timing']);
   const at = (d, ww) => [Math.round(d * 10) / 10, Math.round(clamp(ww, -1, WID + 1) * 10) / 10];
   // a snap played out (Stage 23): the call's play, the twenty-two at their numbers, each man's edge, legs and mood
   // folded into his (ctx.num); every man tires by his part in it, every hit can hurt either man (GR-20)
   // (a draw on a passing down: the inside run that looks like a pass, GK-1)
   const play = (o, dc, form, yl0 = yl, S = null, cl = null, pctx = {}) => {
-    const k = off, dk = 1 - k, name = cl?.name ?? (S?.hail ? 'hail' : o === 'in' && S && S.pp > 0.6 && rng.chance(T.draw) ? 'draw' : rng.pick(PLAYS_OF[o].filter((x) => x !== 'draw' && x !== 'hail')));
+    const k = off, dk = 1 - k, name = cl?.name ?? (S?.hail ? 'hail' : PLAYS_OF[o][0]);
     // (the clock as each side wants it, GK-6: the side chasing gets out of bounds, the side protecting stays in; their
     // defences the other way round)
     const clock = S?.chase ? 'out' : S?.protect ? 'in' : null, dclock = S?.protect ? 'stop' : S?.chase ? 'keep' : null;
-    const r = playSnap({ rng, T, ...pctx, pre: S?.pre, play: name, def: dc, yl: yl0, w0: w, form, clock, dclock, down, togo, hail: !!S?.hail, off: Array.from({ length: 11 }, (_, i) => pl(k, i)), dfn: Array.from({ length: 11 }, (_, i) => pl(dk, D + i)),
+    const r = playSnap({ rng, T, ...pctx, pre: S?.pre, play: name, def: dc, yl: yl0, w0: w, form, pers: cl?.pers ?? '11', clock, dclock, down, togo, hail: !!S?.hail, off: Array.from({ length: 11 }, (_, i) => pl(k, i)), dfn: Array.from({ length: 11 }, (_, i) => pl(dk, D + i)),
       num: (side, i) => num(side ? dk : k, i), disc: (side, i) => discOf(side ? dk : k, i), lite });
     const sideOf = (i) => (i < D ? k : dk);
     tire(k, OFF_ALL, 0.008); tire(dk, DEF_ALL, 0.008);
-    for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) { tire(sideOf(m.by), [m.by], 0.012); tire(sideOf(m.of), [m.of], 0.012); hit(sideOf(m.by), m.by); hit(sideOf(m.of), m.of); }
+    for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) { tire(sideOf(m.by), [m.by], 0.012); tire(sideOf(m.of), [m.of], 0.012); hitBy(m, (i) => sideOf(i), (i) => i); }
     if (r.states) r.states = r.states.map((x) => x.join(''));
     return r;
   };
-  // ---- injuries (GR-20): a hit can hurt either man; he goes down, the game stops for him, and his group's backup comes
-  // on: for a few snaps, the rest of the game, or longer (weeks, kept with the event) ----
-  const hit = (k, i) => { if (i >= 0 && BENCH_FOR[i] >= 0 && wins(tr('hurt', thing('tackling', 0.5), pl(k, i), null, 'carrying', 1, (0.7 + 0.3 * pl(k, i).stam) * (0.6 + 0.4 * legs(k, i))))) hurt.push([k, i]); }; // (MX-21 the hit against him: hurt only if he loses every phase of it; tired and short of stamina, his numbers in it lower)
+  // ---- injuries (GR-20, GR-20a): who is hurt is how he was hit. Few hits can hurt anyone (the 'hurt' matchup: he is
+  // hurt only when he loses every phase of it, its force by how the hit happened); what is hurt is where it hit him,
+  // and how long he is out is what is hurt (with a little give either way):
+  //   a low tackle at speed, or a man in a block rolled up by a pile going down: the knee or the ankle, his legs, out
+  //   for weeks (a knee at full speed can be the season);
+  //   a big hit or two men running into each other: the head, a concussion check (off for a series while the trainers
+  //   look at him; then a matchup, the hit against him, says whether he has one: back in, or out the rest of the game
+  //   and the next one at least);
+  //   a sack: the shoulder (the throwing arm), a game or a few weeks;
+  //   the rest (a strip, a pancake, a wrap-up): a hand, the ribs, a stinger: a few snaps.
+  // → hurt: [k, place, { part, force, v }]
+  const hit = (k, i, how) => { if (i >= 0 && BENCH_FOR[i] >= 0 && wins(tr('hurt', thing('tackling', how.force), pl(k, i), null, 'carrying', 1, (0.7 + 0.3 * pl(k, i).stam) * (0.6 + 0.4 * legs(k, i))))) hurt.push([k, i, how]); };
+  const hitBy = (m, sideOf, place) => {
+    const v = m.v ?? 5, fast = clamp((v - 5) / 4, 0, 1), how = (part, force) => ({ part, force: clamp(force, 0.1, 0.95), v });
+    if (m.kind === 'tackle') {
+      if (m.low && fast > 0) hit(sideOf(m.of), place(m.of), how('knee', 0.45 + 0.4 * fast)); // (taken low at speed: his legs)
+      else if (m.hit) { hit(sideOf(m.of), place(m.of), how('head', 0.5 + 0.2 * fast)); hit(sideOf(m.by), place(m.by), how('head', 0.4 + 0.2 * fast)); }
+      else hit(sideOf(m.of), place(m.of), how('body', 0.3));
+    } else if (m.kind === 'ram') { hit(sideOf(m.of), place(m.of), how('head', 0.45 + 0.04 * v)); hit(sideOf(m.by), place(m.by), how('head', 0.45 + 0.04 * v)); }
+    else if (m.kind === 'rollup') hit(sideOf(m.of), place(m.of), how(fast > 0.3 ? 'knee' : 'ankle', 0.5 + 0.3 * fast));
+    else if (m.kind === 'sack') hit(sideOf(m.of), place(m.of), how('shoulder', 0.45));
+    else hit(sideOf(m.of), place(m.of), how(m.kind === 'pancake' ? 'body' : 'hand', 0.25));
+  };
+  const SEASON_WEEKS = 17;
   const injuries = () => {
     const got = new Set();
-    for (const [k, i] of hurt.splice(0)) {
+    for (const [k, i, how = { part: 'body', force: 0.3, v: 5 }] of hurt.splice(0)) {
       if (got.has(`${k}:${i}`)) continue; got.add(`${k}:${i}`);
       const sub = 24 + BENCH_FOR[i]; if (lu[k].includes(sub) || lu[k][i] >= 24) continue; // (his backup is already on: he plays through it)
-      const r = rng.next(), sev = r < T.injShort ? 'plays' : r < T.injShort + T.injGame ? 'game' : 'weeks', who = lu[k][i];
-      const plays = sev === 'plays' ? 2 + rng.int(6) : 0, weeks = sev === 'weeks' ? 1 + rng.int(8) : 0;
+      const who = lu[k][i], part = how.part, fast = clamp((how.v - 5) / 4, 0, 1), give = rng.next(); // (give: the little either way in how bad it is)
+      let sev = 'plays', plays = 0, weeks = 0, check = false, conc = false;
+      if (part === 'head') { check = true; conc = wins(tr('hurt', thing('tackling', how.force), pl(k, i), null, 'carrying', 1, 1.1)); if (conc) { sev = 'weeks'; weeks = 1 + Math.floor(give * 2); } else { plays = 3 + Math.floor(give * 4); } }
+      else if (part === 'knee') { sev = 'weeks'; weeks = Math.max(1, Math.round(2 + fast * (SEASON_WEEKS - 2) * (0.5 + give * 0.5))); }
+      else if (part === 'ankle') { sev = give < 0.35 ? 'game' : 'weeks'; weeks = sev === 'weeks' ? 1 + Math.floor(give * 4) : 0; }
+      else if (part === 'shoulder') { sev = give < 0.5 ? 'game' : 'weeks'; weeks = sev === 'weeks' ? 1 + Math.floor(give * 6) : 0; }
+      else { plays = 2 + Math.floor(give * 6); }
+      if (sev === 'plays') plays = Math.max(2, plays);
       lu[k][i] = sub; wind[k][i] = 1; running = false; if (sev === 'plays') outFor[k].set(i, { who, plays });
-      fin(push('inj', { team: k, slot: i, who, sub, sev, plays, weeks, rt: 3 }));
+      fin(push('inj', { team: k, slot: i, who, sub, sev, plays, weeks, part, check, conc, rt: 3 }));
     }
   };
   // a snap played: each man off for a few snaps is one nearer coming back (GR-20)
@@ -283,7 +324,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const r = playSnap({ rng, T, play: 'return', def: 'zone', yl: land, w0: rw, form: 'gun', kick: { kind, land, w: rw, los, gap }, off: offIx.map((i) => pl(rk, i)), dfn: dfnIx.map((i) => pl(kk, i)),
       num: (side, i) => (side ? num(kk, dfnIx[i - D]) : num(rk, offIx[i])), lite });
     const place = (i) => (i < D ? offIx[i] : dfnIx[i - D]), sideOf = (i) => (i < D ? rk : kk);
-    for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) { hit(sideOf(m.by), place(m.by)); hit(sideOf(m.of), place(m.of)); }
+    for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) hitBy(m, sideOf, place);
     const lost = r.poss === 1, d = r.td === 0 ? 100 - land : r.d;
     e.who = who; e.rix = [offIx, dfnIx]; e.moves = r.moves.filter((m) => CALLED.has(m.kind) || m.miss).map((m) => ({ ...m, tt: Math.round((m.tt + at0) * 100) / 100 }));
     if (r.tracks) { e.tracks = r.tracks; e.states = r.states.map((x) => x.join('')); e.links = r.links; e.ball = r.ball; }
@@ -338,8 +379,11 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       const good = kickGood(k, 33), e = push('fg', { kind: 'pat', off: k, yl: 85, dist: 33, good, rt: 3.6, pc: 6 + (Math.round(t * 7) % 10) }); // (the play clock come down through the celebration and the look at it)
       if (good) points(k, 1); ps(k, K_AT).xp += good ? 1 : 0; fin(e);
     } else {
-      yl = 98; const o = TM[k].run >= 0.5 ? 'in' : 'quick', d = defCall(), e = push('snap', { o, def: d, try: true, form: o === 'in' ? 'under' : 'gun', yl: 98, down: 1, togo: 2 });
-      const r = play(o, d, e.form); Object.assign(e, outcome(r)); e.rt = r.tt + 0.6;
+      // (the try for two from the 2: a down and two to go at the goal line, called from the book as any down is)
+      yl = 98; const S2 = { m: lead(k), late: 0, zone: 'red', protect: false, chase: false, down: 3, togo: 2, yl: 98 }, p2 = offCall(S2), cl2 = callOf(p2), d = defCall(S2), e = push('snap', { o: p2.o, def: d, try: true, form: p2.form, play: p2.sim, pers: p2.pers, pid: p2.id, yl: 98, down: 1, togo: 2 });
+      for (const [place, j] of Object.entries(PERSONNEL[p2.pers] || {})) { subs.push([k, +place, lu[k][place]]); lu[k][place] = BENCH0 + j; }
+      let r; try { r = play(p2.o, d, p2.form, 98, null, cl2, { dir: cl2.dir, drop: cl2.drop, routes: cl2.routes }); } finally { while (subs.length) { const [k2, place, was] = subs.pop(); if (lu[k2][place] >= BENCH0) lu[k2][place] = was; } }
+      Object.assign(e, outcome(r)); e.rt = r.tt + 0.6;
       e.good = r.poss === 0 && (r.res === 'td' || (r.res !== 'inc' && r.res !== 'sack' && r.d >= 2));
       if (e.good) points(k, 2); fin(e);
     }
@@ -351,9 +395,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // ---- a snap ----
   // GM-9d the fullback: in the I and the jumbo the slot's place is the bench back's for the snap (his lines, his look),
   // the slot back again after it
-  const BENCH_BACK = GRID[0].squad.length + 1;
-  const snap = () => { try { snap0(); } finally { if (fbFor >= 0) { if (lu[fbFor][4] === BENCH_BACK) lu[fbFor][4] = keep4s[fbFor]; fbFor = -1; } } };
-  let fbFor = -1; const keep4s = [4, 4];
+  const subs = [], lastPers = [null, null];
+  const snap = () => { try { snap0(); } finally { while (subs.length) { const [k2, place, was] = subs.pop(); if (lu[k2][place] >= BENCH0) lu[k2][place] = was; } } };
   const snap0 = () => {
     // the timeouts (GR-18): the defence stopping the clock late, the offence saving time, or getting out of a bad call
     const k = off, dk = 1 - k, mins = left() / 60, h2 = q === 2 || q === 4;
@@ -403,12 +446,18 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       fin(push('flag', { pen: { kind, team: side, who: pre, yds: gain }, rt: 2 })); running = false; return;
     }
     // the calls, and a timeout to get out of a bad one once they see the defence (GR-18)
-    const S = situ(); S.hail = hail; const call = presnap(S, hail ? 'deep' : offCall(S), hail ? 'prevent' : defCall(S), hail); let o = call.o, d = call.d, cl = call.cl;
-    if (READ[o][d] <= -0.2 && READ[o][d] <= -0.3 && tos[k] > 0 && !(h2 && mins < 2.5)) { tos[k]--; running = false; fin(push('to', { team: k, why: 'call' })); o = offCall(S); cl = callOf(o, S); call.ctx = { dir: cl.dir, drop: cl.drop, routes: cl.routes }; call.pre = []; }
-    if (FB_FORMS.has(cl.form) && lu[k].includes(BENCH_BACK)) { cl.form = 'under'; if (RUN_PLAYS[cl.name]?.needFb) cl.name = 'dive'; } // (the bench back already on for a hurt man: no fullback today)
-    if (FB_FORMS.has(cl.form)) { keep4s[k] = lu[k][4]; lu[k][4] = BENCH_BACK; fbFor = k; }
+    // (GK-16 no huddle: the eleven on the field stay on, so the call is from their personnel; with a huddle, the
+    // personnel the play wants comes on)
+    const S = situ(); S.hail = hail; S.last = hail; if ((tempo === 'nohuddle' || tempo === 'hurry') && lastPers[k]) S.pers = lastPers[k];
+    const p0 = hail ? PLAYBOOK.find((x) => x.hail && persOk(k, x.pers)) || PLAYBOOK.find((x) => x.sim === 'verticals') : offCall(S);
+    const call = presnap(S, p0, hail ? 'prevent' : defCall(S), hail); let o = call.o, d = call.d, cl = call.cl;
+    // (GR-18 a timeout to get out of it: the defence he sees counters the call and there was no time to check out of it)
+    if (!hail && countered(call.play, d) && call.pre.some((x) => x.kind === 'look' && x.res !== 'win') && tos[k] > 0 && !(h2 && mins < 2.5) && !call.pre.some((x) => x.kind === 'check')) { tos[k]--; running = false; fin(push('to', { team: k, why: 'call' })); const p2 = pickPlay(S, k, ALL1(DEF_BOOK[d])); call.play = p2; o = p2.o; cl = callOf(p2); call.ctx = { dir: cl.dir, drop: cl.drop, routes: cl.routes }; call.pre = []; }
+    // GR-31 the personnel: the bench men the play brings on, for this snap
+    for (const [place, j] of Object.entries(PERSONNEL[cl.pers] || {})) { subs.push([k, +place, lu[k][place]]); lu[k][place] = BENCH0 + j; }
+    lastPers[k] = cl.pers;
     const form = cl.form, checked = call.pre.find((x) => x.kind === 'check');
-    const e = push('snap', { o, def: d, form, ...(fbFor === k ? { fb: BENCH_BACK } : {}), hurry, pc, ran, tempo, setPc: Math.round(setPc * 10) / 10, pre: call.pre, ...(checked ? { aud: call.pre.filter((x) => x.kind === 'check')[0].from, dchk: call.pre.some((x) => x.kind === 'dcheck' && x.s < checked.s) } : {}), ...(hail ? { hail: true } : {}) });
+    const e = push('snap', { o, def: d, form, play: cl.name, pers: cl.pers, pid: cl.id, ...(subs.length ? { subs: Object.fromEntries(subs.map(([, pl2, ]) => [pl2, lu[k][pl2]])) } : {}), hurry, pc, ran, tempo, setPc: Math.round(setPc * 10) / 10, pre: call.pre, ...(checked ? { aud: call.pre.filter((x) => x.kind === 'check')[0].from, dchk: call.pre.some((x) => x.kind === 'dcheck' && x.s < checked.s) } : {}), ...(hail ? { hail: true } : {}) });
     const r = play(o, d, form, yl, { ...S, pre: call.pre }, cl, call.ctx); Object.assign(e, outcome(r));
     e.rt = Math.round((r.tt + 0.6) * 100) / 100; // (how long the play takes, as it is seen: to the whistle and a moment after)
     ST[k].plays++;
@@ -420,7 +469,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const pf = (kind) => r.pens.find((x) => x.kind === kind);
     if (pf('hold') && !turned && (yds > 0 || r.res === 'td')) pen = { kind: 'hold', team: k, who: pf('hold').who, yds: -Math.min(10, Math.floor(yl / 2)) };
     if (!pen && pf('dpi') && r.res === 'inc') pen = { kind: 'dpi', team: dk, who: pf('dpi').who, yds: Math.max(1, Math.min(Math.round(pf('dpi').at), 99 - yl)) };
-    if (!pen && (r.kind === 'sack' || r.moves.some((m) => m.kind === 'hurry'))) { const hm = r.moves.find((m) => m.kind === 'hurried' || m.kind === 'hurry'), hb = hm ? (hm.kind === 'hurried' ? hm.by : hm.of) : -1, by = hb >= 11 && pl(dk, hb).disc < 0.55 && wins(tr('grab', pl(dk, hb), pl(k, QB), 'defending', 'passing')) ? hb : -1; /* (MX-21 a late shot: the man who got there after the ball was gone, undisciplined, and his shot won) */ if (by >= 0) pen = { kind: 'rough', team: dk, who: by, yds: Math.min(15, Math.floor((100 - yl) / 2)) }; }
+    if (!pen && (r.kind === 'sack' || r.moves.some((m) => m.kind === 'hurry'))) { const hm = r.moves.find((m) => m.kind === 'hurried' || m.kind === 'hurry'), hb = hm ? (hm.kind === 'hurried' ? hm.by : hm.of) : -1, by = hb >= 11 && pl(dk, hb).disc < 0.65 && wins(tr('lateHit', pl(dk, hb), pl(k, QB), 'defending', 'passing')) ? hb : -1; /* (MX-21 a late shot: the man who got there after the ball was gone, undisciplined, and his shot won) */ if (by >= 0) pen = { kind: 'rough', team: dk, who: by, yds: Math.min(15, Math.floor((100 - yl) / 2)) }; }
     if (!pen && pf('mask') && r.res === 'tackle' && !turned) pen = { kind: 'mask', team: dk, who: pf('mask').who, yds: Math.min(15, Math.floor((100 - Math.min(99, yl + Math.max(0, yds))) / 2)) };
     if (!pen && pf('dhold') && r.kind === 'pass' && !turned && (r.res === 'inc' || r.caught) && yds < 10) pen = { kind: 'dhold', team: dk, who: pf('dhold').who, yds: Math.min(5, Math.floor((100 - yl) / 2)) }; // (the cover seen grabbing, GR-10)
     if (pen) { // enforced: the offence's back from the spot of the snap; the defence's on top of the play (from where it ended for a face mask)
@@ -487,16 +536,24 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   };
   const punt = () => {
     const k = off, rk = 1 - k, Pp = pl(k, P_AT), e = push('punt', { pc, setPc: Math.round(setPc * 10) / 10, ran }); ST[k].punts++;
-    // (GK-3 from the shadow of his own goal posts the punter has no room: he kicks sooner and the rush is on him sooner;
-    // blocked back there, it is in the end zone)
-    const blocked = wins(tr('blockKick', pl(rk, 12), Pp, null, null, yl < 10 ? 1 + (10 - yl) * T.deepPunt : 1)), pk = tr('kick', Pp, thing('kicking', 0.4)), pmiss = pk.res === 'rev' ? pk.c : null, dist = 36 + Pp.leg * 16 + ({ pow: 5, agi: -2, spd: 2, tec: 0 }[pk.m] ?? 0) - (pmiss === 'pow' ? 10 : pmiss === 'tec' ? 4 : 0), land = /* (MX-21 his play against the kick going wrong: a boom, a hook, a line drive, placement; short, wide, out, hanging) */ 100 - yl - dist; // (the receiving side's yard line)
+    // GR-14b the punt and its protection: the punter 15 yards back, as football's stand (13 to 15: the snap there in
+    // about 0.7 s, the ball off his foot about 2 s after the snap). Backed up, he can go only as deep as the end line
+    // lets him (a yard and a half in front of it), so the call is the speed punt, max protect: a quicker operation, the
+    // edge rushers doubled, one gunner down. The block is a rush on the punter (as on the passer): each edge rusher
+    // against his protection (doubled in max protect); one who beats it gets to the block point (a yard in front of
+    // where the punter's foot meets the ball) by his reaction and his speed, and only there before the ball does he
+    // get his hand on it (blockKick)
+    const depth = Math.min(15, yl + 10 - 1.5), speedP = depth < 13, opT = speedP ? 1.85 : 2.05; e.depth = Math.round(depth * 10) / 10; e.call = speedP ? 'speedpunt' : 'punt';
+    const blockAt = depth - 3.2, blocker = [11, 14].map((i) => pl(rk, i)).find((r, j) => { const pr = tr('passrush', r, [pl(k, j ? 10 : 6)], 'defending', 'blocking', 1, speedP ? 2 : 1); if (pr.res !== 'win') return false;
+      const sp = T.vBase + T.vSpd * (r.spd ?? 0.5), tm = 0.15 + 0.25 * (1 - (r.tec ?? 0.5)) + Math.hypot(blockAt, 4) / sp; return tm < opT; /* (off at the snap: his get-off, then flat out to the spot) */ });
+    const blocked = !!blocker && wins(tr('blockKick', blocker, Pp)), pk = tr('kick', Pp, thing('kicking', 0.4)), pmiss = pk.res === 'rev' ? pk.c : null, dist = 36 + Pp.leg * 16 + ({ pow: 5, agi: -2, spd: 2, tec: 0 }[pk.m] ?? 0) - (pmiss === 'pow' ? 10 : pmiss === 'tec' ? 4 : 0), land = /* (MX-21 his play against the kick going wrong: a boom, a hook, a line drive, placement; short, wide, out, hanging) */ 100 - yl - dist; // (the receiving side's yard line)
     let res, start, ret = null, who = retOf(rk), by = -1, td = false, nw = MID, gap = 99;
-    if (blocked) { res = 'block'; start = 100 - (yl - 7); if (yl - 7 <= 0) { td = wins(tr('scramble', pl(rk, 12), Pp)); start = 99; e.safety = !td; } e.land = Math.round((100 - yl + 7) * 10) / 10; e.dt = 4; e.rt = 3; }
+    if (blocked) { res = 'block'; const bAt = yl - blockAt; start = 100 - bAt; if (bAt <= 0) { td = wins(tr('scramble', blocker, Pp)); start = 99; e.safety = !td; } else start = Math.min(99, Math.round(start)); e.land = Math.round((100 - bAt) * 10) / 10; e.dt = 4; e.rt = 3; }
     else {
       e.land = Math.round(land * 10) / 10;
       // GR-14 the gunners: how far off the spot they are as it comes down (how far they got in the ball's hang time, by
       // their speed, against the jammers holding them up)
-      gap = Math.max(1, dist - (4.9 + Pp.leg * 0.9 + (rng.next() - 0.5) * 0.8) * (6.4 + pl(k, 19).spd * 2.6) * (0.62 + rng.next() * 0.38));
+      gap = Math.max(1, dist - (4.9 + Pp.leg * 0.9 + (rng.next() - 0.5) * 0.8) * (6.4 + pl(k, 19).spd * 2.6) * (0.62 + rng.next() * 0.38)) + (speedP ? 5 : 0); // (max protect: one gunner, released late)
       // GR-14a the returner reads where it is coming down (his reading: the sharper, the truer). Deep in his own end
       // (inside his 10) he lets it go for the chance of a touchback; with the gunners there and it no deeper than his 5,
       // he may wave for it instead rather than have them down it at the 2. Let go, it bounces by the punter's spin
@@ -748,7 +805,7 @@ export function broadcast(m) {
       const who = { team: e.team, who: e.who, who2: e.sub, ids: true };
       add('injury', 3, { e, i, hype: 0.15, cheer: -1, call: { key: 'tv.gi.call.hurt', ...who } });
       tv.window('injury', true);
-      add('helped', 2.6, { e, i, hype: 0.35, cheer: e.team, call: { key: INJ_CALL[e.sev], ...who, n: e.weeks } });
+      add('helped', 2.6, { e, i, hype: 0.35, cheer: e.team, call: { key: e.check ? (e.conc ? 'tv.gi.call.inj.conc' : 'tv.gi.call.inj.check') : e.part === 'knee' && e.weeks >= 12 ? 'tv.gi.call.inj.season' : INJ_CALL[e.sev], ...who, n: e.weeks } });
       st.lu = st.lu.map((x, k) => (k === e.team ? x.map((v, j) => (j === e.slot ? e.sub : v)) : x));
       continue;
     }

@@ -6,7 +6,7 @@ import { fastcarChannel, qualiChannel } from './fastcar.js';
 import { globallChannel, globallStudio } from './globall.js';
 import { kickballChannel, kickballStudio } from './kickball.js';
 import { dribblehoopsChannel, dribblehoopsStudio } from './dribblehoops.js';
-import { gridironChannel, gridironStudio, gridironAnthem } from './gridiron.js';
+import { gridironChannel, gridironStudio, gridironAnthem, ANTHEM_SECS } from './gridiron.js';
 import { broadcast } from '../../sport/packing.js';
 import { raceShow, qualiShow } from '../../sport/fastcar-broadcast.js';
 import { CIRCUIT } from '../../sport/track.js';
@@ -142,7 +142,7 @@ function pregameOf(ev) {
   // (a bout's two fighters stand in for stars: their own animals, in light and dark)
   if (ev.sport === 'packing') ev.field.forEach((x, i) => { stars[i] = { side: i, name: x.name, animal: x.animal, kit: { shirt: i ? 'dark' : 'light' } }; });
   const anthem = ev.sport === 'gridiron' ? (scr, k, sec) => gridironAnthem(scr, k, sec, { teams: ix }) : null; // (each sport its own anthem: Grid Iron's both teams on their sidelines, helmets off, the flag over the stand)
-  return pregameShow({ sport: ev.sport, names, lines, rows, keys, stars, recent, preview, who, anthem, codes: [0, 1].map((i) => team(i)?.code), seed: ev.key * 7919 + 1 });
+  return pregameShow({ sport: ev.sport, names, lines, rows, keys, stars, recent, preview, who, anthem, anthemSecs: anthem ? ANTHEM_SECS : undefined, codes: [0, 1].map((i) => team(i)?.code), seed: ev.key * 7919 + 1 });
 }
 function gameChannel(ev, sp) {
   if (!ev.match) return testCard(sp.name);

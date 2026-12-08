@@ -8,7 +8,7 @@
 // twelve animals' heads. Everything here is a function of the moment, so the same second always draws the same picture.
 import { fitWords, wrapLine } from '../fitwords.js';
 import { stinger, stingerAt, replayEdges, emblem } from '../station.js';
-import { W, E, S, K, H, M, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y, glyphOf } from '../pix.js';
+import { W, E, S, K, H, M, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y, glyphOf, NECK, HEAD } from '../pix.js';
 import { frame } from '../../sport/packing.js';
 import * as GI from '../../sport/gridiron.js';
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
@@ -24,7 +24,7 @@ import { camera, onScreen, line3 } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
 import { steed, draw as drawSteed } from '../steed.js';
 import { clamp } from '../../util.js';
-import { drawFlag } from '../flag.js';
+import { drawFlag, drawFlag3d } from '../flag.js';
 import { followTrack } from '../follow.js';
 import { reach, byHeight } from '../fit.js';
 import { stopPlan, shotIn } from '../cutaway.js';
@@ -338,24 +338,25 @@ function placeKick(tt, kickT, bx, by, dir, far, fol) {
 }
 function kickScene(e, tt) {
   const punt = e.act === 'punt', rk = punt ? 1 - e.off : e.rec, P = [], key = [], us = {};
-  const from = punt ? 100 - e.yl : e.kind === 'free' ? 80 : 65, land = e.land ?? 10, kickT = punt ? 1.2 : 1.1, hang = punt ? 3 : 2.3, retAt = kickT + hang;
+  // (GR-14b the snap back to him in 0.7 s, two steps up and the ball off his foot: at 2 s, the speed punt's at 1.85 s)
+  const dep = e.depth ?? 15, kp = dep - 2.2, from = punt ? 100 - e.yl : e.kind === 'free' ? 80 : 65, land = e.land ?? 10, kickT = punt ? (e.call === 'speedpunt' ? 1.85 : 2.05) : 1.1, hang = punt ? 3 : 2.3, retAt = kickT + hang;
   // (GR-14a a punt let go: it bounces by its spin from where it came down, checking up, popping up and staying, rolling
   // on, or running off toward the sideline, until it stops, goes into the end zone or a gunner downs it)
   const rolled = (u) => { const p = (e.roll ?? 0) * Math.min(1, (1 - Math.exp(-u / 0.8)) / 0.95), sd = (e.land ?? 10) > 0 && (hash(e.t * 7) < 0.5) ? -1 : 1, h = e.spin === 'dead' ? 1.1 * Math.abs(Math.sin(u * 5)) * Math.exp(-u * 2.5) : 0.7 * Math.abs(Math.sin(u * 7)) * Math.exp(-u * 1.8);
     return [(e.land ?? 10) - p, MID + (ret?.[0]?.[2] != null ? ret[0][2] - MID : 0) + (e.spin === 'side' ? sd * p * 0.9 : 0), 0.15 + h]; };
-  const ret = e.ret, who = e.who ?? WR3, bp = (tt2) => (tt2 < kickT ? (punt ? [lerp(from, from + 13, clamp(tt2 / 0.5, 0, 1)), MID, 0.8] : [from, MID, 0.2]) : tt2 < retAt ? [lerp(from + (punt ? 13 : 0), land, (tt2 - kickT) / hang), MID + (ret?.[0]?.[2] != null ? (ret[0][2] - MID) * ((tt2 - kickT) / hang) : 0), 0.5 + Math.sin(Math.PI * (tt2 - kickT) / hang) * hang * 7] : ret ? [...along(ret.map(([x, y, w]) => [x - (punt ? 4.2 : 3.4) + retAt, y, w]), tt2), 1] : e.letGo ? rolled(tt2 - retAt) : [land, MID, 0.2]);
+  const ret = e.ret, who = e.who ?? WR3, bp = (tt2) => (tt2 < kickT ? (punt ? [tt2 < 0.7 ? lerp(from, from + dep - 0.5, tt2 / 0.7) : lerp(from + dep - 0.5, from + kp, clamp((tt2 - 0.7) / (kickT - 0.7), 0, 1)), MID, 0.8] : [from, MID, 0.2]) : tt2 < retAt ? [lerp(from + (punt ? kp : 0), land, (tt2 - kickT) / hang), MID + (ret?.[0]?.[2] != null ? (ret[0][2] - MID) * ((tt2 - kickT) / hang) : 0), 0.5 + Math.sin(Math.PI * (tt2 - kickT) / hang) * hang * 7] : ret ? [...along(ret.map(([x, y, w]) => [x - (punt ? 4.2 : 3.4) + retAt, y, w]), tt2), 1] : e.letGo ? rolled(tt2 - retAt) : [land, MID, 0.2]);
   const ball = bp(tt), b2 = ball.slice(0, 2);
   // the kicking side: the kicker or punter, the rest across the field at the receiving side's 40 (a kickoff) or the line
-  // GR-14 a punt: the punter fifteen back takes the snap and kicks it; the gunners split wide go at the snap, straight
+  // GR-14 a punt: the punter fifteen back (backed up, as deep as the end line lets him: e.depth) takes the snap and kicks it; the gunners split wide go at the snap, straight
   // for the returner, there (as close as they got: e.gap) as it comes down; the rest release after the kick and come
   // down the field in lanes. The receiving side's line turns and drops back to form the return
   if (punt) {
     const rw = ret?.[0]?.[2] ?? MID, who0 = [land, rw], dA = e.res === 'fc' ? 1.8 : e.res === 'ret' || e.res === 'muff' ? Math.max(2, e.gap ?? 6) : 0.8;
     for (let i = 0; i < 11; i++) {
-      const lane = MID + (i - 5) * 1.8 * (i === 1 || i === 2 ? 0 : 1) + (i === 1 ? -20 : i === 2 ? 20 : 0), start = i === 0 ? [from + 14, MID] : [from + 0.5, clamp(lane, 2, WID - 2)];
+      const lane = MID + (i - 5) * 1.8 * (i === 1 || i === 2 ? 0 : 1) + (i === 1 ? -20 : i === 2 ? 20 : 0), start = i === 0 ? [from + (e.depth ?? 15), MID] : [from + 0.5, clamp(lane, 2, WID - 2)];
       let p = start, k2 = 'set';
-      if (i === 0) { p = tt < kickT ? start : toward(start, [from, MID], (tt - kickT) * 3); k2 = Math.abs(tt - kickT) < 0.3 ? 'kick' : tt > kickT + 0.3 ? 'run' : 'set'; }
-      else { const gun = i <= 2, t0 = gun ? 0.15 : kickT + 0.2, goal = gun ? (e.letGo && tt > retAt ? b2 : who0) : [land + 7 + (i % 3) * 3, clamp(rw + (i - 6.5) * 4, 3, WID - 3)], far = Math.hypot(goal[0] - start[0], goal[1] - start[1]) - (gun ? dA : 0);
+      if (i === 0) { p = tt < 0.7 ? start : tt < kickT ? toward(start, [from + kp, MID], (tt - 0.7) * (2.2 / (kickT - 0.7))) : toward([from + kp, MID], [from, MID], (tt - kickT) * 3); k2 = Math.abs(tt - kickT) < 0.3 ? 'kick' : tt > kickT + 0.3 ? 'run' : 'set'; }
+      else { const gun = i === 1 || (i === 2 && e.call !== 'speedpunt'), t0 = gun ? 0.15 : kickT + 0.2, /* (GR-14b max protect: one gunner, the other stays in to block) */ goal = gun ? (e.letGo && tt > retAt ? b2 : who0) : [land + 7 + (i % 3) * 3, clamp(rw + (i - 6.5) * 4, 3, WID - 3)], far = Math.hypot(goal[0] - start[0], goal[1] - start[1]) - (gun ? dA : 0);
         const v = gun ? far / Math.max(0.5, retAt - t0) : 6 + hash(i) * 1.5, run = clamp((tt - t0) * v, 0, far); p = toward(start, goal, run); k2 = tt > t0 && run < far - 0.05 ? 'run' : 'set'; }
       P.push(p); key.push(k2);
     }
@@ -608,6 +609,10 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'sigFirst') return GP.sigFirst;
   if (key === 'fair') return Math.floor(sec * 4 + n) % 2 ? GP.sky : mix(GP.sky, F.stand, 0.4); // (GR-14 the fair catch: an arm up over his head, waved)
   if (key === 'coach') return Math.floor(sec * 0.7 + n) % 3 === 0 ? F.whistle : F.stand;
+  // GB-9b the anthem: a hand over the heart (the helmet under the other arm); the singer, the microphone up at the mouth,
+  // the free arm opening out on the long notes (o.u: how far into the song)
+  if (key === 'heart') return reach(F.stand, 'F', [F.stand[NECK][0] + 0.4, F.stand[NECK][1] + 2.4], { lean: 0 });
+  if (key === 'sing') { const out = reach(F.stand, 'F', [F.stand[HEAD][0] + 1.3, F.stand[HEAD][1] + 0.9], { lean: 0 }), open = 0.5 + 0.5 * Math.sin(sec * 0.9 + n); return (o.u ?? 0) > 0.9 ? reach(out, 'B', [F.stand[HEAD][0] - 2, F.stand[HEAD][1] - 3], { lean: 0 }) : reach(out, 'B', [F.stand[NECK][0] - 2 - 2 * open, F.stand[NECK][1] + 3 - 2 * open], { lean: 0 }); }
   return F.stand;
 }
 // ---------- the cameras ----------
@@ -687,7 +692,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
     { const hh = (c.F * 2.05 * (a.size || 1)) / s[2]; if ((a.team >= 0 || a.subject != null) && hh > 40) seen(scr, 'part', s[0], s[1] - hh * 0.9, { side: a.team >= 0 ? a.team : a.subject }); } // (a close-up's head: what a graphic must keep off, A-13)
     if ((a.team >= 0 || a.subject != null) && scr.note('actor', s[0], s[1] - Math.max(6, (c.F * 2.05 * (a.size || 1)) / s[2] * 0.6), { side: a.team >= 0 ? a.team : a.subject, id: a.i, animal: g.animal, bench: (!!c.re || a.raw) && Math.abs(a.at[1]) > MID + 2, h: (c.F * 2.05 * (a.size || 1)) / s[2] })) continue; // (left out for the camera check, tools/cams.mjs; bench: on the sideline, not in play: A-13)
     const hd = Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], ps = blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0));
-    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, build: BUILD, up: a.up || 0, headGear: g.gear, lookAt: eyes }));
+    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, build: BUILD, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
     // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
     // move and swinging on the stride)
     if (a.team >= 0 && tall > 16 && (a.i === 0 || (a.i >= 6 && a.i <= 10)) && !['down', 'pile', 'tumble', 'dive', 'sprawl'].includes(a.key)) {
@@ -1156,15 +1161,39 @@ function resultTimes(bc) {
   return B.map((b, i) => { const ob = B[first.get(at[i])]; return ob && ob.e && PLAY.has(ob.e.act) && ob.kind === ob.e.act ? ob.t + ob.dur * 0.92 : at[i]; });
 }
 
-// GB-9a the anthem, Grid Iron's own: each side in a line along its sideline, helmets off and under the arm, the
-// camera going slowly along the home side's line and then the visitors', the flag flying over the stand behind them
+// GB-9a, GB-9b the anthem, Grid Iron's own, produced as a network does it (ANTHEM_SECS long): in the home stadium, both
+// teams in a line along their sidelines, helmets off under the arm and a hand on the heart, the coaches in front of
+// them, the singer on the riser at midfield; the league's flag on its pole up over the end stand, flying on the wind,
+// seen from wherever the shot is. The shots, one after another: wide from high behind the end zone over the whole
+// stadium; the singer, low and pushing in, the name on a lower third; slowly along the home side's line; the flag from
+// the field looking up at it; along the visitors' line from across the field; tight on three faces; and wide again
+// from the other end as the song ends and the stadium comes up.
+export const ANTHEM_SECS = 30;
+const SINGERS = ['emu', 'owl', 'fox', 'yak', 'bat', 'eel'];
 export function gridironAnthem(scr, k, sec, who) {
-  const sd = people(who), tm = k < 0.55 ? 0 : 1, u = tm === 0 ? k / 0.55 : (k - 0.55) / 0.45, z = tm === 0 ? MID + 1.5 : -(MID + 1.5), sz = Math.sign(z);
-  const A = []; for (let n = 0; n < 14; n++) A.push({ team: tm, i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 20][n], raw: true, at: [-13 + n * 2, z], key: 'set', head: [-13 + n * 2, 0] });
-  const x = -9 + u * 18, cam = close([x, 1.5, z - sz * 7.5], [x + 1.5, 1.35, z], 0.6);
-  paint(scr, cam, sd, { hype: 0.25, cheer: -1, scene: 'field' }, sec, A, null);
-  drawFlag(scr, 70, 4, 70, 28, sec, { poleTo: 48 });
-  scr.rect(0, SH - 16, SW, 16, K); centred(scr, t('tv.pg.anthem').toUpperCase(), SH - 14, W); centred(scr, sd.c[tm].name.toUpperCase().slice(0, 38), SH - 7, H);
+  const sd = people(who), seed = (who.teams?.[0] ?? 0) * 13 + (who.teams?.[1] ?? 1) * 7, singer = { animal: SINGERS[seed % SINGERS.length], name: t(`tv.gi.anthem.singer.${seed % 4}`) };
+  const lineOf = (tm) => { const z = tm === 0 ? MID + 1.6 : -(MID + 1.6), out = [];
+    for (let n = 0; n < 22; n++) { const i = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21][n], x = -21 + n * 2; out.push({ team: tm, i, raw: true, at: [x, z + (n % 2) * 0.5], key: 'heart', head: [x, 0], bare: true }); }
+    const T2 = sd.c[tm]; out.push({ team: -1, subject: tm, raw: true, at: [-1, z * 0.93], key: 'heart', head: [0, 0], look: SUIT, animal: T2.coach, gear: CALLER[sd.cap[tm]] }, { team: -1, at: [2.5, z * 0.93], key: 'heart', head: [0, 0], look: SUIT, animal: T2.oc }, { team: -1, at: [-4.5, z * 0.93], key: 'heart', head: [0, 0], look: SUIT, animal: T2.dc });
+    return out; };
+  const A = [...lineOf(0), ...lineOf(1), { team: -1, at: [0, 0], key: 'sing', po: { u: k }, head: [0, MID], look: { skin: H, sleeve: W, suit: S, thigh: S, legs: S, shoes: K }, animal: singer.animal, size: 1 }];
+  // the shots: [from k, to k, camera at u (0 … 1 through the shot)]
+  const POLES = [[WALL_X + 0.5, 30, 0], [-(WALL_X + 0.5), 30, 0]], POLE = POLES[0], SHOTS = [ // (a flag on its pole over each end stand, up against the sky)
+    [0, 0.13, (u) => close([-34 + u * 10, 10 - u * 2, MID + 14], [4 + u * 4, 0, -4], 1.05)], // (wide from high in the home stand's corner) // (wide from high behind the end zone)
+    [0.13, 0.27, (u) => close([0, 1.1, 7 - u * 3], [0, 1.4, 0], 0.55 - u * 0.15)], // (the singer, low, pushing in)
+    [0.27, 0.43, (u) => close([-14 + u * 26, 1.6, MID - 5.5], [-12 + u * 26, 1.3, MID + 1.6], 0.6)], // (along the home side's line)
+    [0.43, 0.55, (u) => close([WALL_X - 30 - u * 3, 1, -4 + u * 6], [POLE[0] - 3, POLE[1] + 5, POLE[2] + 6], 0.55)], // (the flag, from the field looking up at it)
+    [0.55, 0.7, (u) => close([12 - u * 26, 1.8, -(MID - 6)], [10 - u * 26, 1.3, -(MID + 1.6)], 0.6)], // (along the visitors' line, from across the field)
+    [0.7, 0.84, (u) => { const n = Math.min(2, Math.floor(u * 3)), x = [-9, 5, 13][n], z = n === 1 ? -(MID + 1.6) : MID + 1.6, sz = Math.sign(z); return close([x + 0.4, 1.6, z - sz * 2.6], [x, 1.55, z], 0.42); }], // (tight on three faces)
+    [0.84, 1.01, (u) => close([36 - u * 6, 9 + u * 4, -(MID + 12)], [-6, 4 + u * 10, 2], 1.05 + u * 0.1)], // (wide from the other corner, tilting up to the flag as it ends) // (wide from the other end as it ends)
+  ];
+  const sh = SHOTS.find((x) => k >= x[0] && k < x[1]) || SHOTS.at(-1), u = clamp((k - sh[0]) / (sh[1] - sh[0]), 0, 1), cam = sh[2](u);
+  const ends = k > 0.93, A2 = ends ? A.map((a) => (a.team >= 0 && a.key === 'heart' ? { ...a, key: Math.floor(sec * 3 + (a.i ?? 0)) % 4 ? 'clap' : 'up' } : a)) : A;
+  paint(scr, { ...cam, re: null }, sd, { hype: ends ? 0.95 : 0.2, cheer: ends ? 0 : -1, scene: 'field' }, sec, A2, null);
+  for (const P0 of POLES) drawFlag3d(scr, (p) => onScreen(cam, p), P0, sec + P0[0] * 0.01, { pole: 10, L: 13, h: 8.5, wind: [-0.35, 1] });
+  // the lower third: the anthem and who sings it, on the singer's shot; the song's name over the opening wide shot
+  if (sh === SHOTS[1] && u > 0.15) { const l1 = t('tv.gi.anthem.title').toUpperCase(), l2 = singer.name.toUpperCase(), w2 = Math.max(textWidth(l1), textWidth(l2)) + 10, y2 = SH - 30; scr.rect(SAFE_X, y2, w2, 17, K); scr.rect(SAFE_X, y2, 2, 17, W); scr.text(l1, SAFE_X + 6, y2 + 2, H); scr.text(l2, SAFE_X + 6, y2 + 9, W); }
+  if (sh === SHOTS[0] && u > 0.2) { const l = t('tv.pg.anthem').toUpperCase(), x = SW - SAFE_X - textWidth(l) - 6; scr.rect(x - 4, SAFE_Y, textWidth(l) + 10, 9, K); scr.text(l, x, SAFE_Y + 2, W); }
 }
 // ---------- before a bet: the studio show (GB-13) ----------
 // Highlights from games around the league (touchdowns, picks, sacks, long field goals; marked Highlights, Replay), the

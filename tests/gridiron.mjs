@@ -85,8 +85,8 @@ ok(snaps.filter((e) => e.path).every((e) => e.path.every((p, i) => i === 0 || p[
 ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some((m) => m.kind === 'tackle')), 'GR-6 a play that ends in a tackle names the tackler');
 // GK-7 … GK-9, GM-22, GM-23: the checks at the line, the hot read, the help over the top and the green dog, the spike,
 // the last play
-{ const chk = snaps.flatMap((e) => (e.pre || []).filter((x) => x.kind === 'check')), rd = GI.READ, left = (e) => GI.quarterSecs(e.q) - e.t;
-  ok(chk.length > 0 && chk.every((x) => rd[x.from][x.thinks] < 0 && x.to !== x.from) && chk.reduce((a, x) => a + rd[x.to][x.thinks] - rd[x.from][x.thinks], 0) / chk.length > 0.1, 'GK-7 the passer checks out of a call that will not work against what he reads into one that will');
+{ const chk = snaps.flatMap((e) => (e.pre || []).filter((x) => x.kind === 'check')), left = (e) => GI.quarterSecs(e.q) - e.t;
+  ok(chk.length > 0 && chk.every((x) => GI.callCountered(x.fromP, x.thinks) && x.toP !== x.fromP) && chk.filter((x) => !GI.callCountered(x.toP, x.thinks)).length > chk.length * 0.7, 'GK-7 the passer checks out of a call that will not work against what he reads (the call\'s table counters it) into one that will');
   ok(snaps.some((e) => e.dchk), 'GK-7 the defence checks again to meet it');
   // GK-10 at the line: the look, the shifts and the motion (one man at a time, never a lineman; the motion last, going
   // at the snap), the centre's slide, the defence's checks, the quick snap; man coverage shown only by a man defence

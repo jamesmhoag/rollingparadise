@@ -14,17 +14,19 @@ const keep = JSON.parse(JSON.stringify(TUNING));
 const restore = () => { for (const k of Object.keys(keep)) TUNING[k] = JSON.parse(JSON.stringify(keep[k])); };
 const fresh = (seed = 7, floor = 1) => { const run = R.newRun('hustler', 'standard', seed); run.phase = 'floor'; R.enterFloor(run, floor); run.purse = 1e7; return run; };
 
-// SB-1: each sport's TV only on the floors the tuner puts it on; as many games as the floor has TVs
-{ TUNING.bookTvs.fastcar = [2]; TUNING.bookTvs.kickball = [3, 4];
+// SB-1: each sport's TV only on the floors the tuner puts it on; as many cards and races as the floor has TVs (SL-3:
+// the team sports are the day's slate, whatever the screens)
+{ TUNING.bookTvs.fastcar = [2]; TUNING.bookTvs.beast = [3, 4];
   let seen1 = new Set(), seen2 = new Set();
   for (let s = 1; s <= 30; s++) { for (const e of fresh(s, 1).fs.book.events) seen1.add(e.sport); for (const e of fresh(s, 2).fs.book.events) seen2.add(e.sport); }
-  ok(!seen1.has('fastcar') && !seen1.has('kickball'), 'SB-1 a sport is off the floors the tuner keeps it off');
-  ok(seen2.has('fastcar') && !seen2.has('kickball'), 'SB-1 and on the floors it puts it on');
+  ok(!seen1.has('fastcar') && !seen1.has('beast'), 'SB-1 a sport is off the floors the tuner keeps it off');
+  ok(seen2.has('fastcar') && !seen2.has('beast'), 'SB-1 and on the floors it puts it on');
   ok(R.bookSports(7).map((s) => s.id).join() === R.bookSports(4).map((s) => s.id).join(), 'SB-1 floors past the fourth take the fourth\'s TVs');
-  TUNING.book.screens = [2, 3, 7, 0];
-  ok(fresh(3, 1).fs.book.events.length === 2 && fresh(3, 2).fs.book.events.length === 3, 'SB-2 a floor has as many games as its TVs');
-  ok(fresh(3, 3).fs.book.events.length === R.bookSports(3).length, 'SB-2 never more games than the sports on that floor');
-  ok(fresh(3, 4).fs.book.events.length === 0, 'SB-2 a floor with no TVs has no games');
+  TUNING.book.screens = [1, 2, 7, 0]; const nonSlate = (r) => r.fs.book.events.filter((e) => !e.slate).length, nonTeam = (f) => R.bookSports(f).filter((s) => !['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(s.id)).length;
+  ok(nonSlate(fresh(3, 1)) === 1 && nonSlate(fresh(3, 2)) === 2, 'SB-2 a floor has as many cards and races as its TVs');
+  ok(nonSlate(fresh(3, 3)) === nonTeam(3), 'SB-2 never more than the sports on that floor');
+  ok(nonSlate(fresh(3, 4)) === 0, 'SB-2 a floor with no TVs has no cards or races');
+  ok(fresh(3, 1).fs.book.events.every((e) => !['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(e.sport) || e.slate), 'SL-3 the team sports\' games on the Book are the day\'s slate');
   restore(); }
 
 // SB-3: the least stake is the tuned number times the floor squared

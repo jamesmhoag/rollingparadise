@@ -171,6 +171,7 @@ const takeStock = (run, key) => { run.fs.taken = run.fs.taken || {}; run.fs.take
 function spend(run, amt, label) { if (run.purse < amt) return false; run.purse -= amt; run.stats.spent += amt; ledger(run, label, -amt); return true; }
 
 // who: a Roller id (ROLLERS), or a class id for the first Roller of that class
+import * as CAL from './content/calendar.js';
 export function newRun(who, jacketReq = 'standard', seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, gear = {}) {
   const roller = D.rollerOf(who), Rl = D.ROLLERS[roller], cls = Rl.cls;
   const jacket = jacketFits(cls, jacketReq) ? jacketReq : 'standard'; // a level 0 jacket only fits the class it was cut for
@@ -190,6 +191,7 @@ export function newRun(who, jacketReq = 'standard', seed = (Date.now() ^ (Math.r
   // two starter coupons go into the ticket fold
   run.coupons = []; for (const id of run.rng.shuffle(D.STARTER_COUPONS)) { if (run.coupons.length >= Math.min(2, couponCap(run))) break; if (!run.coupons.includes(id)) addCoupon(run, id); }
   pocketMoney(run); // a jacket worn in finds its money
+  run.day = CAL.nextDay(); startDay(run); // (SL-1 a run is a day: the calendar moves on one, and the day's early games are played before you get to the Book)
   return run;
 }
 
@@ -284,10 +286,7 @@ export function enterFloor(run, floor) {
   run.floor = floor; run.phase = 'floor'; run.suiteKey = false;
   playedOn(run); // (the games played on the floors before it let go, played.js)
   leagueDay(run, [], -1); // (a new floor, a new day in the Prize Packing league: everyone's records move on)
-  clubDay(run, [], -1); // (and in Globall's)
-  teamDay(run, [], -1); // (and in Kickball's)
-  hoopDay(run, [], -1); // (and in DribbleHoops')
-  gridDay(run, [], -1); // (and in Grid Iron's)
+  closeSlate(run); // (SL-2 the day's games the last floor offered that nobody bet on: played and in the records)
   beastDay(run, null, -1); // (and a card run at Paradise Downs)
   run.fs = {
     tables: F.worth.map((w, i) => ({ opp: genOpponent(run, floor, Math.round(w * (0.9 + rng.next() * 0.2)), rosterOpts(seat(i), { name: names[i] })), beaten: false, seen: i === 0, felt: rng.pick(D.FELT_POOL) })),
@@ -823,9 +822,9 @@ function settleProps(run, ev) {
       const lies = size >= 2 ? Math.max(0, size - Math.round(size * clamp(B.propTrue ?? 2, 0, 3) / 3)) : 0;
       const take = (x, n) => { const y = n === x.n ? x : { ...x, n, line: n - 0.5, moved: true }; took.push(x); if (x.player) used.add(x.player); shown.push(y); };
       const want = (truth, k) => { // (at its own line first, then a line moved to fit)
-        for (const x of grp) { if (k <= 0) return 0; if (!free(x)) continue; const c = count.get(x); if (truth ? c >= x.n : c < x.n) { take(x, x.n); k--; } }
+        for (const x of grp) { if (k <= 0) return 0; if (!free(x) || ev.field.some((f) => f.mk?.[`prop:${x.id}`]?.off)) continue; /* (a side of it not on the board: not one to show) */ const c = count.get(x); if (truth ? c >= x.n : c < x.n) { take(x, x.n); k--; } }
         // (a line moved: the one whose new line is nearest an even bet, so both sides stay on the board)
-        const moves = grp.filter((x) => free(x) && (truth ? count.get(x) >= 1 : true)).map((x) => { const n = truth ? count.get(x) : count.get(x) + 1; const o = LN.overAt(x.stat, x.mean, n); return { x, n, o, d: Math.abs(o - 0.45) }; }).filter((m) => m.o > 0.14 && m.o < 0.84) /* (both sides still priced once the margin is on) */.sort((a, b) => a.d - b.d); // (a line so far off its price is not worth showing)
+        const moves = grp.filter((x) => free(x) && (truth ? count.get(x) >= 1 : true)).map((x) => { const n = truth ? count.get(x) : count.get(x) + 1; const o = LN.overAt(x.stat, x.mean, n); return { x, n, o, d: Math.abs(o - 0.45) }; }).filter((m) => m.o > 0.18 && m.o < 0.78) /* (both sides still priced once the margin is on) */.sort((a, b) => a.d - b.d); // (a line so far off its price is not worth showing)
         for (const mv of moves) { if (k <= 0) return 0; if (!free(mv.x)) continue; take(mv.x, mv.n); k--; }
         return k; };
       const short = want(true, size - lies); want(false, Math.min(lies, Math.ceil((size - lies - short) / 2))); // (a truth missing: fewer lies too, never a lie alone)
@@ -856,8 +855,14 @@ export const bookSports = (floor) => D.SPORTS.filter((sp) => (D.TUNING.bookTvs?.
 const screensOn = (floor) => Math.max(0, D.TUNING.book.screens?.[tvFloor(floor) - 1] ?? 5);
 const seedOf = (...xs) => xs.reduce((h, x) => Math.imul(h ^ (typeof x === 'number' ? x : [...String(x)].reduce((a, ch) => Math.imul(a ^ ch.charCodeAt(0), 16777619), 2166136261)), 0x9e3779b1) >>> 0, 0x811c9dc5);
 function genBook(run, floor, sports = null) {
-  const rng = run.rng; const pickSports = () => { const all = rng.shuffle(bookSports(floor)), n = screensOn(floor), on = all.slice(0, n), gi = all.find((x) => x.id === 'gridiron'); if (gi && n > 0 && !on.includes(gi)) on[n - 1] = gi; return on; }; /* (Grid Iron always has a screen on the wall: its line, its tickets and its Stat Network are always there to find) */
-  const events = (sports || pickSports()).map((sp) => {
+  const rng = run.rng; const pickSports = () => rng.shuffle(bookSports(floor).filter((sp) => !CAL.SEASONS[sp.id])).slice(0, screensOn(floor)); /* (SL-3 the cards and the races on the floor's screens; the team sports come from the day's slate) */
+  // (SL-3 the team sports' games are the day's slate for this floor; the others (a card, a race) as before, on the
+  // screens left)
+  const slate = sports ? [] : slateFor(run.day ?? 0, floor), teamIds = new Set(CAL.TEAM_SPORTS);
+  const others = sports || pickSports(); void teamIds;
+  const slateEvents = slate.map((g) => { const L = LEAGUES[g.sport](), field = L.field(rng, g.sport === 'globall' ? 'club' : 'team', g.pair);
+    const ev = { key: run.nextId++, sport: g.sport, field: field.map((x) => ({ ...x, ...oddsFor(x.p, 2) })), bet: null, slate: { day: run.day ?? 0, j: g.j, pair: g.pair, sport: g.sport }, ...(field.props ? { props: field.props } : {}) }; settleProps(run, ev); return ev; });
+  const events = [...slateEvents, ...others.map((sp) => {
     let field, extra = {};
     if (sp.id === 'packing') { const pc = packingCard(rng); field = pc.field; extra = { card: pc.card }; }
     else if (sp.id === 'globall') field = globallField(rng);
@@ -871,7 +876,7 @@ function genBook(run, floor, sports = null) {
     const ev = { key: run.nextId++, sport: sp.id, field: field.map((x) => ({ ...x, ...oddsFor(x.p, x.bout != null ? 2 : field.length) })), bet: null, ...(field.props ? { props: field.props } : {}), ...extra };
     settleProps(run, ev); // (BK-18)
     return ev;
-  });
+  })];
   return { events, min: (D.TUNING.book.minStake ?? 10) * floor * floor };
 }
 // one sport's game for the Book, fresh (developer mode, and the checks)
@@ -990,8 +995,8 @@ function league(key, list, tune, G, markets, [pf, pd]) {
   // two sides, never the same one. p: the price; win: the real chance. Each side's price on the ladder: the plain win
   // from the odds, the rest that far down by how often matches between them end that way. as: what a side's index is
   // called on its field entry.
-  const field = (rng, as) => {
-    const a = rng.pick(list), b = rng.pick(list.filter((x) => x !== a)), p = price(a.name, b.name);
+  const field = (rng, as, pair = null) => {
+    const a = pair ? list.find((x) => x.name === pair[0]) : rng.pick(list), b = pair ? list.find((x) => x.name === pair[1]) : rng.pick(list.filter((x) => x !== a)), p = price(a.name, b.name);
     const A = stats(a.name), B = stats(b.name), H = G.home ?? 0, note = (st, home) => (home ? tx('run.home-note', { w: st.hw, l: st.hl }) : tx('run.road-note', { w: st.aw, l: st.al }));
     const out = [{ name: a.name, [as]: list.indexOf(a), p, win: chance(p), home: H === 0, note: note(A, H === 0) }, { name: b.name, [as]: list.indexOf(b), p: 1 - p, win: 1 - chance(p), home: H === 1, note: note(B, H === 1) }];
     // the margin from what the House knows: the sides' lifetime records, how far form pulls, and whether either side's key
@@ -1030,7 +1035,13 @@ function league(key, list, tune, G, markets, [pf, pd]) {
     keep(all);
     return go.length / 2;
   };
-  return { stats, price, chance, field, record, day };
+  // SL-2 one game of the day played out where nobody bet on it (or before the Book opened): from a seed, never drawn
+  const playOne = (seed, names) => {
+    if (!store()) return null; const go = names.map((n) => list.find((x) => x.name === n)), rng = new RNG(seed >>> 0), all = saved(), p = chance(price(names[0], names[1]));
+    const m = G.play(rng.int(2 ** 31), go.map((x, k) => ({ name: x.name, [G.as]: list.indexOf(x), p: k ? 1 - p : p })));
+    record(names, m.score, m.winner, all, false); if (G.id) seasonGame(G.id, names, m, go.map((x) => list.indexOf(x))); keep(all); return m;
+  };
+  return { stats, price, chance, field, record, day, playOne, list };
 }
 const GLL = league('rollingparadise.clubs.v1', CLUBS, () => D.TUNING.globall, { id: 'globall', play: GL.script, as: 'club' }, GL.GL_MARKETS, [6271, 92821]);
 export const clubStats = GLL.stats, globallPrice = GLL.price, globallChance = GLL.chance, clubDay = GLL.day;
@@ -1095,6 +1106,32 @@ const GIL = league('rollingparadise.grid.v1', GRID, () => D.TUNING.gridiron, { i
 export const gridStats = GIL.stats, gridPrice = GIL.price, gridChance = GIL.chance, gridDay = GIL.day;
 export const gridRecord = (name) => { const st = gridStats(name); return [st.w, st.l]; };
 const gridField = (rng) => GIL.field(rng, 'team');
+// ---------- SL-1 … SL-4 the day's games ----------
+// Each team league's games today (content/calendar.js): Grid Iron's from the week's schedule (every team once a week,
+// the pairs drawn for the week and played out over its days), the rest a fresh pairing each day; the first of a day's
+// games (a third of them, at least one where there are two or more) are played before you get to the Book, the rest
+// are the slate, spread over the run's floors (a floor's Book offers its share: several games of a sport at once).
+const LEAGUES = { globall: () => GLL, kickball: () => KBL, dribblehoops: () => DHL, gridiron: () => GIL };
+export function gamesToday(sport, day) {
+  const L = LEAGUES[sport]?.(), S = CAL.SEASONS[sport], n = CAL.gamesOn(sport, day); if (!L || !n) return [];
+  const names = L.list.map((x) => x.name), wd = CAL.weekdayOf(day);
+  if (S.pairs === 'week') { const wk = new RNG(seedOf(sport, 'week', CAL.weekOf(day))).shuffle(names), pairs = []; for (let i = 0; i + 1 < wk.length; i += 2) pairs.push([wk[i], wk[i + 1]]); const from = S.perDay.slice(0, wd).reduce((a, x) => a + x, 0); return pairs.slice(from, from + n); }
+  const sh = new RNG(seedOf(sport, 'day', day)).shuffle(names), pairs = []; for (let i = 0; i + 1 < sh.length && pairs.length < n; i += 2) pairs.push([sh[i], sh[i + 1]]); return pairs;
+}
+// the day's games: [{ sport, pair, early, j }] (j: its place in the league's day)
+export const dayName = (run) => tx('book.day', { w: CAL.weekOf(run.day ?? 0), d: CAL.weekdayOf(run.day ?? 0) + 1 });
+export function dayGames(day) { return CAL.TEAM_SPORTS.flatMap((sport) => { const g = gamesToday(sport, day), early = g.length >= 2 ? Math.max(1, Math.floor(g.length / 3)) : 0; return g.map((pair, j) => ({ sport, pair, early: j < early, j })); }); }
+// the slate's games a floor's Book offers (the day's slate dealt round the four floors, the fourth's share on every one after it)
+export function slateFor(day, floor) { const sl = dayGames(day).filter((g) => !g.early); return sl.filter((_, i) => (i % 4) + 1 === Math.min(4, Math.max(1, floor | 0))); }
+const gameSeed = (day, g) => seedOf(g.sport, day, g.j, ...g.pair);
+// the early games: played once (kept against the day in the calendar, so a reload or a second run that day does not play them again)
+export function startDay(run) { const c = CAL.calendar(); c.played ??= {}; for (const g of dayGames(run.day ?? 0)) { const k = `${g.sport}:${run.day}:${g.j}`; if (!g.early || c.played[k]) continue; LEAGUES[g.sport]().playOne(gameSeed(run.day, g), g.pair); c.played[k] = true; } CAL.saveCalendar(c); }
+// a floor left: its slate games nobody bet on are played (bet ones are played by their broadcast, finishGame)
+export function closeSlate(run) {
+  const evs = run.fs?.book?.events || [], c = CAL.calendar(); c.played ??= {};
+  for (const ev of evs) { if (!ev.slate || ev.bet || ev.done) continue; const k = `${ev.sport}:${ev.slate.day}:${ev.slate.j}`; if (c.played[k]) continue; LEAGUES[ev.sport]().playOne(gameSeed(ev.slate.day, ev.slate), ev.slate.pair); c.played[k] = true; }
+  CAL.saveCalendar(c);
+}
 // ---------- FastCar's drivers, and its circuit ----------
 // Every driver's career (content/drivers.js) and every race since, kept in this browser across runs: starts, wins,
 // podiums, and form (−2 … +2: a podium lifts it, the back half of the field drops it). Qualifying is run from a seed
@@ -1426,10 +1463,10 @@ export function finishGame(run, ev) {
   if (ev.sport === 'fastcar' && ev.match) recordRace(ev.field, ev.match.order, ev);
   if (ev.sport === 'beast' && ev.match) { ev.card.races.forEach((c, k) => recordBeasts(c.runners, ev.match.races[k].order)); beastDay(run, ev.card, ev.key); } // (every race on the card counts, and the undercard is run too)
   if (['globall', 'kickball', 'dribblehoops'].includes(ev.sport) && ev.match) seasonGame(ev.sport, ev.field.map((x) => x.name), ev.match, ev.field.map((x) => x.club ?? x.team)); // (ST-7)
-  if (ev.sport === 'globall' && ev.match) { recordClubs(ev.field.map((x) => x.name), ev.match.score, winner); clubDay(run, ev.field.map((x) => x.name), ev.key); }
-  if (ev.sport === 'kickball' && ev.match) { KBL.record(ev.field.map((x) => x.name), ev.match.score, winner); teamDay(run, ev.field.map((x) => x.name), ev.key); }
-  if (ev.sport === 'dribblehoops' && ev.match) { DHL.record(ev.field.map((x) => x.name), ev.match.score, winner); hoopDay(run, ev.field.map((x) => x.name), ev.key); }
-  if (ev.sport === 'gridiron' && ev.match) { GIL.record(ev.field.map((x) => x.name), ev.match.score, winner); gridDay(run, ev.field.map((x) => x.name), ev.key); }
+  if (ev.sport === 'globall' && ev.match) { recordClubs(ev.field.map((x) => x.name), ev.match.score, winner); }
+  if (ev.sport === 'kickball' && ev.match) { KBL.record(ev.field.map((x) => x.name), ev.match.score, winner); }
+  if (ev.sport === 'dribblehoops' && ev.match) { DHL.record(ev.field.map((x) => x.name), ev.match.score, winner); }
+  if (ev.sport === 'gridiron' && ev.match) { GIL.record(ev.field.map((x) => x.name), ev.match.score, winner); }
   return true;
 }
 // a ticket is ready to check when every game on it has finished

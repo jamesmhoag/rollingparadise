@@ -2095,3 +2095,10 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .bet-tracker .st-level .tr-state { background: #7a6a22; color: #fff6d8; }
 .bet-tracker .tr-what { display: flex; flex-direction: column; min-width: 0; } .bet-tracker .tr-what b, .bet-tracker .tr-what small { overflow-wrap: anywhere; }
 .bet-tracker .tr-price { font-size: 11px; opacity: .8; }
+/* SL-4 the remote's locked channels (games not bet on) and the network's own; the slate on the wall when you hold no bets */
+.remote .rm-ch.locked { opacity: .4; } .remote .rm-ch.net { background: linear-gradient(#2e4a6b, #1b2e45); color: #dbe9ff; }
+.book-wall.slate-on { display: block; }
+.slate { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.slate h3 { margin: 0 0 4px; }
+.slate-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; align-items: baseline; text-align: left; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: rgba(9, 6, 24, .5); color: inherit; font: inherit; cursor: var(--cur-pointer, pointer); }
+.slate-row:hover { border-color: var(--gold); }

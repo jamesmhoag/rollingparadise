@@ -1,0 +1,33 @@
+// SL-1 … SL-4 the leagues' calendar (docs/BOOKIE.md Stage 10). One run is one day; five days make a week. The day
+// count is kept in this browser and moves on a day each time a run starts, so the leagues go on between runs. Each team
+// sport has its own season, at its own point in the year: some in their season, some before it, some done for the
+// year, and in a season only some of its games are played on any one day (Grid Iron's week: a Thursday game, most of
+// them on the fourth day, one on the last). Of a day's games some are played before you get to the Book (their
+// results are in when you arrive) and the rest are the day's slate: the games you can bet on.
+export const WEEK_DAYS = 5;
+// each league's year: weeks (the regular season), off (weeks between seasons), at (where the first run of the browser
+// finds it: days into its year), perDay[weekday] (how many games on that day of the week; a team plays at most once a
+// week where pairs: 'week', else at most once a day)
+export const SEASONS = {
+  gridiron: { weeks: 14, off: 6, at: 12, perDay: [0, 1, 0, 4, 1], pairs: 'week' },
+  globall: { weeks: 22, off: 5, at: 40, perDay: [0, 3, 0, 3, 3], pairs: 'day' },
+  kickball: { weeks: 26, off: 8, at: 120, perDay: [3, 3, 3, 3, 3], pairs: 'day' },
+  dribblehoops: { weeks: 18, off: 7, at: 75, perDay: [3, 2, 3, 2, 4], pairs: 'day' },
+};
+export const TEAM_SPORTS = Object.keys(SEASONS);
+const KEY = 'rollingparadise.calendar.v1';
+const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+export const calendar = () => { try { return JSON.parse(store()?.getItem(KEY) || 'null') || { day: 0, played: {} }; } catch { return { day: 0, played: {} }; } };
+export const saveCalendar = (c) => { try { store()?.setItem(KEY, JSON.stringify(c)); } catch { /* storage unavailable */ } };
+// a new run: the next day (→ the day's number)
+export function nextDay() { const c = calendar(); c.day = (c.day ?? 0) + 1; for (const k of Object.keys(c.played || {})) if (+k.split(':')[1] < c.day - 10) delete c.played[k]; saveCalendar(c); return c.day; }
+export const weekOf = (day) => Math.floor(day / WEEK_DAYS) + 1, weekdayOf = (day) => day % WEEK_DAYS;
+// where a league is on a day: { on (in its season), week (of the season, from 1), weeks, phase: 'season' | 'off', next
+// (days until the season starts, off season) }
+export function phaseOf(sport, day) {
+  const S = SEASONS[sport]; if (!S) return { on: true, week: 1, weeks: 1, phase: 'season' };
+  const year = (S.weeks + S.off) * WEEK_DAYS, pos = (((day + S.at) % year) + year) % year, onDays = S.weeks * WEEK_DAYS;
+  return pos < onDays ? { on: true, week: Math.floor(pos / WEEK_DAYS) + 1, weeks: S.weeks, phase: 'season' } : { on: false, week: 0, weeks: S.weeks, phase: 'off', next: year - pos };
+}
+// how many of a league's games are played on a day (0 out of its season)
+export function gamesOn(sport, day) { const S = SEASONS[sport], ph = phaseOf(sport, day); return S && ph.on ? S.perDay[weekdayOf(day)] ?? 0 : 0; }

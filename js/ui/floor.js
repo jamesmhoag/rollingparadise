@@ -2,6 +2,7 @@
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
 import { devShopRow, devOn } from './dev.js';
+import { statNetChannel } from './channels/statnet.js';
 import { follow, finishIfOver, startAtFor, gameNow, betTracker, remoteEl, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet, warmBook, openBook } from './bookui.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
@@ -464,13 +465,26 @@ function bookPanel() {
   const nowOf = (key) => { const rr = rowOf.get(key); const ch = rr?.ch || rr?.set?.channel; return ch && rr.ev.bet ? gameNow(ch, rr.ev) : null; };
   const bbTrack = h('div', { class: 'bb-track' }), wallTrack = h('div', { class: 'bb-track' });
   const trackOn = (box) => { const keys = rows.map((r) => r.ev.key), el = betTracker(run, keys, nowOf), sig = el ? el.textContent : ''; if (box._sig === sig) return; box._sig = sig; box.replaceChildren(...(el ? [el] : [])); };
-  const chans = (list, big2) => list.map((r, n) => ({ key: r.ev.key, num: n + 1, name: r.sp.name, on: big2 && view === 'big' && r.ev.key === focus, bet: R.ticketsHeld(run).some((tk) => tk.legs.some((l) => l.key === r.ev.key)), status: statusOf(r.ev) })); // (TV-20a the remote's channels: a button for each game)
-  const remote = remoteEl(() => rowOf.get(focus), (d) => step(d), devOn(), { channels: () => chans(rows, true), tune: (key) => goView('big', key) });
+  // (TV-20a the remote's channels: a button for every game on the board, and (SL-4) the Stat Network as a channel of its
+  // own; only the games you hold a ticket on and the network can be tuned, the rest are on the slate to bet on)
+  const mine = (r) => R.ticketsHeld(run).some((tk) => tk.legs.some((l) => l.key === r.ev.key)) || !!r.ev.bet;
+  const chans = (list, big2) => [{ key: 'net', num: 0, name: tx('book.rm.net'), net: true, on: big2 && view === 'big' && netOn, bet: false, status: tx('book.rm.net.tip') },
+    ...list.map((r, n) => ({ key: r.ev.key, num: n + 1, name: r.sp.name, on: big2 && view === 'big' && !netOn && r.ev.key === focus, bet: mine(r), locked: !mine(r), status: mine(r) ? statusOf(r.ev) : tx('book.rm.locked') }))];
+  let netOn = false;
+  // (the network: the latest Grid Iron game on the board with its box score to show, over or going on, on the set in view)
+  const tuneNet = () => { const r = [...rows].reverse().find((x) => x.ev.sport === 'gridiron' && x.ev.match && x.ev.done) || [...rows].reverse().find((x) => x.ev.sport === 'gridiron' && x.ev.match && mine(x));
+    if (!r) { toast(tx('book.rm.net.none'), 'warn'); return; } netOn = true; goView('big', r.ev.key); r.set.tune(statNetChannel(r.ev), () => (Date.now() / 1000) % 1e6); };
+  const tuneTo = (key) => { if (key === 'net') return tuneNet(); const r = rowOf.get(key); if (!r || !mine(r)) { toast(tx('book.rm.locked'), 'warn'); return; } if (netOn && r.live) r.set.tune(...r.live); netOn = false; goView('big', key); };
+  const remote = remoteEl(() => rowOf.get(focus), (d) => step(d), devOn(), { channels: () => chans(rows, true), tune: tuneTo });
   // (BK-31 the big screen as tall as the window lets it be, top to bottom; the remote and the bet tracker down its left,
   // your receipts down its right; the board to bet on under it)
   const big = h('div', { class: 'bigboard' }, bbPick, h('div', { class: 'bb-stage' }, h('div', { class: 'bb-side bb-left' }, remote.el, bbTrack), h('div', { class: 'bb-screen' }, bbFrame), h('div', { class: 'bb-side bb-right' }, bbWallet, bbTickets)),
     h('div', { class: 'bb-main' }, h('div', { class: 'row between' }, bbTitle, bbStatus), bbClosed, bbBet));
-  const wall = rows.some((r) => !r.away) ? h('div', { class: 'book-wall' }, rows.filter((r) => !r.away).map((r) => r.el)) : h('p', { class: 'sub', text: tx('floor.book-dark') });
+  // (SL-4 the wall shows your games and only them, however many screens that takes; with none yet, the day's slate:
+  // every game on the board with its line, to pick one and bet)
+  const wall = h('div', { class: 'book-wall' });
+  const slateList = () => h('div', { class: 'slate' }, h('h3', { text: tx('book.slate', { day: R.dayName ? R.dayName(run) : '' }) }), ...rows.filter((r) => !r.away).map((r) => h('button', { class: 'slate-row', onclick: () => { focus = r.ev.key; goView('big', r.ev.key); } }, h('b', { text: r.sp.name }), h('span', { text: r.ev.field.length === 2 ? `${r.ev.field[0].name} v ${r.ev.field[1].name}` : R.eventName(r.ev, r.sp) }), h('small', { class: 'dim', text: r.ev.field.length === 2 ? r.ev.field.map((x) => `${x.name.split(" ").at(-1)} ${x.label ?? ""}`).join(" · ") || `“${R.eventLine(r.ev, r.sp)}”` : `“${R.eventLine(r.ev, r.sp)}”` }))));
+  const wallOn = () => { const my = rows.filter(mine), sig = my.map((r) => r.ev.key).join(','); if (wall._sig === sig) return; wall._sig = sig; wall.classList.toggle('slate-on', !my.length); wall.replaceChildren(...(my.length ? my.map((r) => { if (r.set.el.parentNode !== r.frame) r.frame.append(r.set.el); return r.el; }) : rows.length ? [slateList()] : [h('p', { class: 'sub', text: tx('floor.book-dark') })])); };
   const boardOf = (r) => r.board ??= oddsBoard(r.ev, r.sp, (i, m) => pick(r.ev, i, m), (i, m) => ticketTip(r.ev, i, m));
   // the set in frame: the focused game's own, taken off the wall (and put back when the board moves on or closes)
   const home = (r) => { if (r && r.set.el.parentNode !== r.frame) { putBack(true); r.frame.append(r.set.el); } };
@@ -483,9 +497,9 @@ function bookPanel() {
   // (BK-31 the set's height: what the panel has left under its head, so the picture runs top to bottom of it)
   const fitStage = () => { const st = big.querySelector('.bb-stage'), pn = root.closest('.panel'); if (!st || !pn || view !== 'big') return; const top = st.getBoundingClientRect().top - pn.getBoundingClientRect().top + pn.scrollTop, pad = parseFloat(getComputedStyle(pn).paddingBottom) || 0; st.style.setProperty('--tvh', `${Math.max(300, pn.clientHeight - top - pad - 24)}px`); };
   if (typeof window !== 'undefined') window.addEventListener('resize', () => { if (root.isConnected) fitStage(); });
-  const step = (d) => { const list = rows.map((r) => r.ev.key), at = list.indexOf(focus); goView('big', list[(at + d + list.length) % list.length]); };
+  const step = (d) => { const list = rows.filter(mine).map((r) => r.ev.key); if (!list.length) return; const at = list.indexOf(focus); tuneTo(list[(at + d + list.length) % list.length]); }; // (the rocker: through your games only)
   const viewBtn = btn(tx('book.big'), () => goView(view === 'big' ? 'wall' : 'big'), () => tx(view === 'big' ? 'book.wall.tip' : 'book.big.tip'), 'small book-view'); viewBtn.dataset.guide = 'btn:book-big';
-  const wallRemote = remoteEl(() => null, (d) => step(d), false, { channels: () => chans(rows.filter((r) => !r.away), false), tune: (key) => goView('big', key) });
+  const wallRemote = remoteEl(() => null, (d) => step(d), false, { channels: () => chans(rows.filter((r) => !r.away), false), tune: tuneTo });
   const wallBox = h('div', { class: 'book-wallbox' }, wall, rows.some((r) => !r.away) ? h('div', { class: 'wall-side' }, wallRemote.el, wallTrack) : null); /* (TV-20 the remote by the wall too: a channel picks that game's set up close) */
   const root = h('div', { class: 'book' }, head(tx('tuner.book'), tx('floor.are-you-here-to'), 'book'), h('div', { class: 'row book-top' }, viewBtn, packBtn()), wallBox, big);
   function render() {
@@ -497,7 +511,7 @@ function bookPanel() {
       swapText(status, held.length ? `${tx('book.bb.ticket')} · ${statusOf(ev)}` : statusOf(ev, legs));
       tip(set.el, () => tx(ev.bet ? 'floor.tv-on' : ev.sport === 'fastcar' ? 'floor.tv-quali' : ev.sport === 'beast' ? 'floor.tv-paddock' : R.tvGame(ev.sport) ? 'floor.tv-studio' : 'floor.tv-test', { sport: sp.name }) + tx('book.tv.lift'));
     }
-    if (view !== 'big') { wallRemote.update(); trackOn(wallTrack); return; }
+    if (view !== 'big') { wallOn(); wallRemote.update(); trackOn(wallTrack); return; }
     const r = rowOf.get(focus); if (!r) return;
     const { ev, sp } = r, legs = legsOn(ev), held = heldOn(ev.key);
     remote.update();

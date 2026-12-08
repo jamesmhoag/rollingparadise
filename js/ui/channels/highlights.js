@@ -607,8 +607,8 @@ export function pregameShow(o) {
   for (const p of o.keys || []) segs.push(...bestReel(o.sport, 1, { players: [[o.names[p.side] || '', p.name]] }, t('tv.pv.keyplays', { name: p.name }), o.names[p.side] || ''));
   if (o.names?.length === 2) for (const nm of o.names) segs.push(...bestReel(o.sport, 2, { teams: [nm] }, t('tv.pv.teamplays', { team: nm }), ''));
   for (const rec of (o.recent || []).filter(Boolean)) { const d = readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').sort((a, c) => legacyScore(c) - legacyScore(a)).slice(0, 1)); if (d) for (const m of d.clips) segs.push(clipSeg(d.ch, m, labelOf(m, d.names, d.rec), up(t('tv.pg.last')))); }
-  if (o.names.length === 2 && o.sport !== 'dribblehoops') segs.push(fixed('anthem', PRE_ANTHEM, // (DribbleHoops has its own, in the building with both benches: DB-37)
-     (scr, into, sec) => (o.anthem ? o.anthem(scr, into / PRE_ANTHEM, sec) : anthemCard(scr, into / PRE_ANTHEM, sec, o))));
+  if (o.names.length === 2 && o.sport !== 'dribblehoops') segs.push(fixed('anthem', o.anthemSecs ?? PRE_ANTHEM, // (DribbleHoops has its own, in the building with both benches: DB-37)
+     (scr, into, sec) => (o.anthem ? o.anthem(scr, into / (o.anthemSecs ?? PRE_ANTHEM), sec) : anthemCard(scr, into / PRE_ANTHEM, sec, o))));
   let at = 0; for (const g of segs) { g.t = at; at += g.dur; }
   return { dur: at, segs, draw(scr, sec, wall = sec) { const g = segs.find((x) => sec < x.t + x.dur) || segs[segs.length - 1]; g.draw(scr, sec - g.t, wall); } };
 }

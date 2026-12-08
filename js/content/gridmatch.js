@@ -89,7 +89,7 @@ export const GRID_MATCH = {
     [['Throw over', 'throws over him'], ['Slide', 'slides to a new lane'], ['Quick', 'out before he is up'], ['Arm angle', 'drops his arm round him']], 2),
   grab: mk('A man beaten reaching back to hold (a lineman on his rusher, a cover on his receiver): the foul is only called if an official sees it', 'blocking', 'defending',
     [['Grab', 'gets a fist of jersey: holds him up'], ['Hook', 'hooks his arm'], ['Lunge', 'lunges and catches him'], ['Hide', 'holds where no one sees it']],
-    [['Swat', 'swats the hands off: free'], ['Spin', 'spins out of it'], ['Run on', 'runs out of it'], ['Sell', 'sells it to the official']], 1),
+    [['Swat', 'swats the hands off: free'], ['Spin', 'spins out of it'], ['Run on', 'runs out of it'], ['Sell', 'sells it to the official']], 2), // (two phases: a hold that sticks long enough to be one)
   secure: mk('The ball in the hit: the man with it against the hit or the strip (three phases: he has to lose all three to put it on the ground)', 'tackling', 'carrying',
     [['Punch', 'punches at the ball'], ['Rip', 'rips at it'], ['Hit', 'hits it as he goes down'], ['Peel', 'peels it out']],
     [['Tuck', 'tucks it high and tight'], ['Two hands', 'covers it with both'], ['Fall on it', 'falls on it'], ['High', 'holds it high and away']], 3),
@@ -111,6 +111,31 @@ export const GRID_MATCH = {
   fieldGoal: mk('A field goal or an extra point: the kicker against the kick (its distance, the snap, the hold)', 'kicking', 'kicking',
     [['Leg', 'plenty of leg'], ['Draw', 'a little draw onto the posts'], ['Through', 'through it fast'], ['Line', 'straight down the middle']],
     [['Short', 'falls short'], ['Hook', 'hooks wide'], ['Push', 'pushes wide'], ['Doinks', 'off the upright']]),
+  // GK-13 the play call: the offence's play (its call trait, content/gridplaybook.js) against what the down says the
+  // defence will do (the situation is the roller: content/gridplaybook.js downSays). Countered, the caller does not
+  // like it: he flips it or calls the next on his list (GK-14)
+  call: mk('The play call: the offence\'s play against what the down says the defence will do', 'calling', 'calling',
+    [['Downhill', 'a run straight at them: power, the dive, the iso'], ['Misdirection', 'the counter, the trap, the draw, the screen, play action'], ['Perimeter', 'the edge and the deep ball: the sweep, the toss, the verticals'], ['Timing', 'the quick game: the ball out on rhythm']],
+    [['Load the box', 'eight up against the run'], ['Stay home', 'everyone his gap and his area, eyes on his key'], ['Keep a lid', 'contain the edge, nothing over the top'], ['Press and pressure', 'jam the routes, bring a rusher']], 1,
+    { pow: 'CELE', agi: 'LCEE', spd: 'EECL', tec: 'LEEC' }),
+  // GK-15 a choice made by the field rather than a man (the side a play goes to): the wide side of the field against the
+  // boundary; the wider it is, the more the wide side wins
+  side: mk('Which way the play goes: the field side against the boundary', 'field', 'field',
+    [['Room', 'the wide side: room to run'], ['Numbers', 'the side with fewer of them'], ['Leverage', 'away from where they slant'], ['Strength', 'to the strength of the formation']],
+    [['Boundary', 'the short side, the sideline as a blocker'], ['Back side', 'the cutback'], ['Tight', 'into the boundary'], ['Weak side', 'away from the strength']]),
+  // GK-16 going faster: an offence not moving the ball (its need, by its aggression) against staying in the huddle
+  tempo: mk('Going no huddle for a drive: what the offence needs against keeping the huddle', 'calling', 'calling',
+    [['Push the pace', 'line up fast, snap it before they can sub'], ['Keep them guessing', 'snap on the first sound'], ['Wear them out', 'tire their rush'], ['Rhythm', 'get the passer into a rhythm']],
+    [['Settle in', 'huddle, get the right men on'], ['Take a breath', 'slow it down'], ['Talk it over', 'the call in the huddle'], ['Stay patient', 'the plan as it was']]),
+  // GR-10 a late shot on the passer: the rusher who got there after the ball was gone, his hit against the passer
+  // braced for it (an undisciplined man only)
+  lateHit: mk('A late hit on the passer: the rusher who got there after the throw, against the passer braced for it', 'defending', 'passing',
+    [['Drive through', 'carries on through him'], ['Shove', 'a shove after the throw'], ['Launch', 'leaves his feet into him'], ['High', 'up high, at the helmet']],
+    [['Brace', 'braced, he takes it'], ['Step away', 'steps out of it'], ['Ride', 'rides it to the ground'], ['Protect', 'arms up, protected']]),
+  // GR-10 interference: a cover playing the man and not the ball, against the receiver selling it
+  interfere: mk('Interference: a cover beaten at the catch playing the man, against the receiver', 'defending', 'catching',
+    [['Arm bar', 'an arm across him'], ['Hook', 'hooks his arm'], ['Early', 'into him before the ball'], ['Face guard', 'never looks for the ball']],
+    [['Through it', 'plays through it'], ['Sell', 'sells it to the official'], ['Separate', 'gets away from it'], ['Hands', 'gets his hands up anyway']]),
 };// (MX-24 the tackle's progression: the hit, then the runner wrapped up and still going)
 GRID_MATCH.tackle.then = 'wrapped';
 
