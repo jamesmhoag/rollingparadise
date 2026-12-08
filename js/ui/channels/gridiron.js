@@ -478,6 +478,14 @@ function betweenPlan(plan) {
       : [a.at[0] + sgn * (2.5 + r(n) * 2), los[1] + (a.at[1] - los[1]) * 0.75];
     return { a, off, n, p: st.at.slice(), end: st.key, up: LYING.has(st.key) ? 0.7 + r(n + 40) * 1.2 : 0, hud, set: a.at, fkey: a.key, rel: false };
   });
+  // GB-20b the personnel changing in the picture: where the man in a place for the next snap is not the one who played
+  // the last (the play wants a fullback, a second end, a fourth receiver), the new man jogs on from his sideline to the
+  // huddle and the man he replaces jogs off to it, each at his own pace
+  const personOf = (ev, slot) => ev?.subs?.[slot] ?? slot, benchZ = (tm) => (tm === 0 ? 1 : -1) * (MID + 3.2);
+  for (const x of men.slice()) { if (!x.off || p.act !== 'snap' || p.off !== e.off) continue; const was = personOf(p, x.a.i), now = personOf(e, x.a.i); if (was === now) continue;
+    const z = benchZ(x.a.team), pace = JOG * (0.75 + 0.5 * r(x.n + 77));
+    men.push({ a: { team: x.a.team, i: was }, raw: was, off: true, n: men.length, p: x.p.slice(), end: x.end, up: x.up, hud: [x.p[0] - sgn * 2, z], set: [x.p[0] - sgn * 2, z], fkey: 'set', leaving: true, pace });
+    x.raw = now; x.pace = pace; x.p = [los[0] - sgn * (3 + r(x.n + 5) * 6), z]; x.up = 0; x.end = 'run'; }
   // (a shove: two of the other sides who finished the play on top of each other, now and then)
   const pairs = []; for (const x of men) for (const y of men) if (x.off && !y.off && !x.up && !y.up && Math.hypot(x.p[0] - y.p[0], x.p[1] - y.p[1]) < 1.6 && pairs.length < 1 && r(x.n * 3 + y.n) < 0.35) { pairs.push([x, y]); x.shove = y; y.shove = x; }
   const cel = p.act === 'snap' && p.first && (p.yds ?? 0) >= 8 ? men.find((x) => x.off && x.a.i === p.car) : null;
@@ -490,23 +498,24 @@ function betweenPlan(plan) {
       if (t < x.up) { x.key = x.end; x.v = 0; continue; }
       if (x.shove && t < 1.6) { x.key = 'push'; x.v = 0; x.hd = x.shove.p; continue; }
       if (x === cel && t < 1.4) { x.key = 'up'; x.v = 0; continue; }
-      if (brk) v = d > 0.15 ? clamp(d / Math.max(0.3, plan.line - t - 0.3), WALK * 0.7, 7) : 0;
-      else v = d > 0.25 ? (d > 12 ? JOG : WALK) : 0;
+      if (x.leaving) goal = x.hud;
+      if (brk && !x.leaving) v = d > 0.15 ? clamp(d / Math.max(0.3, plan.line - t - 0.3), WALK * 0.7, 7) : 0;
+      else v = d > 0.25 ? (x.pace ?? (d > 12 ? JOG : WALK)) : 0;
       const step = Math.min(d, v * 0.1); if (d > 0) { x.p[0] += ((goal[0] - x.p[0]) / d) * step; x.p[1] += ((goal[1] - x.p[1]) / d) * step; }
       x.v = v; x.hd = v > 0 ? goal : brk ? [x.p[0] + sgn * (x.off ? 5 : -5), x.p[1]] : x.off ? [hx, los[1]] : [los[0], los[1]];
-      x.key = v > 0.5 ? 'run' : brk ? x.fkey : x.off ? (x.a.i === QB ? 'coach' : 'huddle') : 'set';
+      x.key = v > 0.5 ? 'run' : x.leaving ? 'set' : brk ? x.fkey : x.off ? (x.a.i === QB ? 'coach' : 'huddle') : 'set';
     }
     // (room: nobody walks through anybody; each pair too close steps apart, the one still standing the less)
     for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const x = men[i], y = men[j]; if (x.shove === y) continue; const dx = y.p[0] - x.p[0], dz = y.p[1] - x.p[1], dd = Math.hypot(dx, dz);
       if (dd > 0.001 && dd < ROOM && !(brk && plan.line - t < 0.6)) { const push = (ROOM - dd) / 2, ux = dx / dd, uz = dz / dd, wx2 = x.v > 0 ? 1 : 0.4, wy = y.v > 0 ? 1 : 0.4; x.p[0] -= ux * push * wx2; x.p[1] -= uz * push * wx2; y.p[0] += ux * push * wy; y.p[1] += uz * push * wy; } }
-    if (plan.line - t < 0.25) for (const x of men) x.p = x.set.slice(); // (set, on their marks, for the snap)
+    if (plan.line - t < 0.25) for (const x of men) if (!x.leaving) x.p = x.set.slice(); // (set, on their marks, for the snap)
     pos.push(men.map((x) => x.p.slice())); keys.push(men.map((x) => x.key)); heads.push(men.map((x) => x.hd?.slice() ?? null));
   }
   P = { men, pos, keys, heads, los, team: e.off }; BETWEEN.set(key, P); return P;
 }
 function betweenAt(plan, tb) {
   const P = betweenPlan(plan), f = clamp(tb / 0.1, 0, P.pos.length - 1), k0 = Math.floor(f), k1 = Math.min(P.pos.length - 1, k0 + 1), u = f - k0;
-  const list = P.men.map((x, n) => ({ team: x.a.team, i: x.a.i, at: [lerp(P.pos[k0][n][0], P.pos[k1][n][0], u), lerp(P.pos[k0][n][1], P.pos[k1][n][1], u)], key: P.keys[k0][n], head: P.heads[k0][n] }));
+  const list = P.men.map((x, n) => ({ team: x.a.team, i: x.raw ?? x.a.i, raw: x.raw != null, at: [lerp(P.pos[k0][n][0], P.pos[k1][n][0], u), lerp(P.pos[k0][n][1], P.pos[k1][n][1], u)], key: P.keys[k0][n], head: P.heads[k0][n] }));
   return { list, ball: [P.los[0], P.los[1], 0.15], team: P.team, car: null };
 }
 function ballAt(e, tt, q) { if (e.act !== 'snap') return playAt(e, tt, q).ball; const s = snapScene(e, tt, true); return [...at(e.off, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]]; }
