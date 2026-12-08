@@ -1092,12 +1092,14 @@ export function athleteLine(card) {
     return { cols: K.map(([c]) => c), rows: [[tx('ac.career'), ...K.map(([, k]) => String(r?.[k] ?? 0))]] }; }
   const pos = sp === 'gridiron' ? (DEF_POS.has(card.pos) ? 'DEF' : OL_POS.has(card.pos) ? 'OL' : card.pos) : card.pos, cols = C[pos] || C._ || C.OL;
   const list = LEAGUE_STATS[sp]?.[0], team = list ? list.findIndex((x) => x.name === card.team) : -1;
-  if (team < 0) return { cols: cols.map(([c]) => c), rows: [[tx('ac.back.now', { season: cardSeason() }), ...cols.map(() => '–')]] };
+  if (team < 0) return { cols: cols.map(([c]) => c), rows: [[tx('ac.back.now', { season: cardSeason() }), ...cols.map(() => '–')], [tx('ac.career'), ...cols.map(() => '–')]] };
   const val = (T, k) => { if (k === 'gp') return T.gp; if (k.includes('/')) { const [a, b] = k.split('/'), d = b === 'gp' ? T.gp : T.tot[b]; return d ? (T.tot[a] || 0) / d : 0; } return T.tot[k] ?? 0; };
   const fmt = (k, v) => (k.includes('/') ? v.toFixed(1) : String(Math.round(v))); // (no separators: the columns are narrow, as a card's are)
+  // AC-12a a card is of a season played: its line for that season, and the career under it (every season before it too)
   const now = F.playerSeason(sp, team, card.name, season()), before = F.playerSeason(sp, team, card.name, null), rows = [];
-  if (before.gp) rows.push([tx('ac.back.before'), ...cols.map(([, k]) => fmt(k, val(before, k)))]);
+  const career = { gp: (before.gp || 0) + (now.last ? 0 : now.gp || 0), tot: Object.fromEntries([...new Set([...Object.keys(before.tot || {}), ...Object.keys(now.tot || {})])].map((k) => [k, (before.tot?.[k] || 0) + (now.last ? 0 : now.tot?.[k] || 0)])) };
   rows.push([tx('ac.back.now', { season: cardSeason() }), ...(now.last ? cols.map(() => '–') : cols.map(([, k]) => fmt(k, val(now, k))))]);
+  rows.push([tx('ac.career'), ...cols.map(([, k]) => fmt(k, val(career, k)))]);
   return { cols: cols.map(([c]) => c), rows };
 }
 export function athleteBack(card) {

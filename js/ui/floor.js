@@ -6,7 +6,6 @@ import { statNetChannel } from './channels/statnet.js';
 import { follow, finishIfOver, startAtFor, gameNow, betTracker, remoteEl, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet, warmBook, openBook } from './bookui.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
-import { openCashier } from './cashier.js';
 import { openPack } from './foilpack.js';
 import { bookBar, bookView, onBook, pouchBar, pouchView, onPouch } from './bookbar.js';
 import { app, hud, oppTip, trickTag, diceSummary, nameTag, markWanted } from './app.js';
@@ -437,7 +436,8 @@ function bookPanel() {
     const list = parlay ? par : draftOf(ev), next = R.pickLeg(run, list, { key: ev.key, pick: i, market: m });
     if (next.length > list.length) { const c = R.slipCheck(run, { parlay, stake, legs: next.map((l) => ({ ...l })) }); if (!c.ok && !OK_DRAFT.includes(c.why)) return toast(whyText(c), 'warn'); }
     if (parlay) par = next; else drafts.set(ev.key, next); render(); };
-  const check = () => openCashier(run, () => done()); // (TK-13 a finished ticket is taken to the Cashier's window)
+  const check = (tk) => { const r = R.checkTicket(run, tk.id); if (!r) return;
+    sfx(r.won ? 'pay' : 'lost', { n: 4 }); toast(r.won ? tx('book.checked.won', { pay: cents(r.pay), name: R.ticketName(run, tk) }) : tx('book.checked.lost', { name: R.ticketName(run, tk) }), r.won ? '' : 'warn'); done(); };
   const toss = (tk) => { if (!R.loseTicket(run, tk.id, app.meta)) return; sfx('lost', { n: 1 }); toast(tx('book.tossed', { name: R.ticketName(run, tk) })); done(); };
   const ticketTip = (ev, i, m) => { const x = ev.field[i], pr = R.priceOf(x, m); return pr.off ? tx('floor.no-bet-tip', { name: x.name }) : tx(parlay || draftOf(ev).length ? 'book.pick.parlay.tip' : 'floor.a-winning-ticket-slip', { name: R.betName(ev, { pick: i, market: m }), label: pr.label, next: R.slipPrice(run, R.pickLeg(run, parlay ? par : draftOf(ev), { key: ev.key, pick: i, market: m })).label, legs: R.pickLeg(run, parlay ? par : draftOf(ev), { key: ev.key, pick: i, market: m }).length, chance: Math.round(1 + R.slipPrice(run, R.pickLeg(run, parlay ? par : draftOf(ev), { key: ev.key, pick: i, market: m })).pay), stake: cents(stake), stake2: cents(Math.round(stake * (1 + pr.pay))), n: R.legsAGame() }) + historyHtml(R.betHistory(ev, i, m)); }; // (BK-15: what the bet rests on)
   // one set a game, made once; it moves between its place on the wall and the big board's frame (the same picture)
@@ -536,7 +536,7 @@ function bookPanel() {
     // the set now; the one for this game first)
     const hand = [...held, ...R.ticketsHeld(run).filter((tk) => !held.includes(tk))], trackSig = hand.map((tk) => tk.legs.map((l) => { const st = R.legNow(run, l, nowOf(l.key)); return `${st.state}:${st.by ?? ''}:${st.count ?? ''}`; }).join()).join(';');
     put(bbTickets, `${hand.map(stateOf).join(';')}|${allReady.length}|${trackSig}|${fresh}`, () => [
-      btn(tx('book.cs.open', { n: allReady.length }), check, () => tx('book.cs.open.tip'), `small tk-all${allReady.length ? ' go' : ''}`),
+      ...(allReady.length > 1 ? [btn(tx('book.tk.checkAll', { n: allReady.length }), () => allReady.forEach((tk) => check(tk)), () => tx('book.tk.checkAll.tip'), 'small go tk-all')] : []),
       h('div', { class: 'tk-rack' }, ...hand.map((tk) => ticketEl(run, tk, { check, toss, nowOf, fresh: tk.id === fresh })))]);
     // its board: every line and prop, until a ticket goes on it (TK-4); a game from an earlier floor only checks
     bbBet.style.display = ev.bet || r.away ? 'none' : '';

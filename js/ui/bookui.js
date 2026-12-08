@@ -95,7 +95,7 @@ export function ticketEl(run, tk, o = {}) {
   if (!o.check && !o.toss && !o.nowOf) return el;
   // (TK-12b the ticket in your hand, and beside it how each of its bets stands on the set now, live; Check once it is
   // over, or give it up)
-  return h('div', { class: 'tk-held' }, el, h('div', { class: 'tk-side' }, o.nowOf ? trackRows(run, tk, o.nowOf) : null, h('div', { class: 'tk-acts' }, o.check && ready ? btn(tx('book.tk.window'), () => o.check(tk), () => tx('book.tk.window.tip'), 'small go') : null, /* (TK-13 cashed at the window, not on the ticket) */ o.toss ? btn('✕', () => o.toss(tk), () => tx('book.tk.toss.tip'), 'small tk-toss') : null)));
+  return h('div', { class: 'tk-held' }, el, h('div', { class: 'tk-side' }, o.nowOf ? trackRows(run, tk, o.nowOf) : null, h('div', { class: 'tk-acts' }, o.check && ready ? btn(tx('book.tk.check'), () => o.check(tk), () => tx('book.tk.check.tip'), 'small go') : null, o.toss ? btn('✕', () => o.toss(tk), () => tx('book.tk.toss.tip'), 'small tk-toss') : null)));
 }
 // BK-30a one ticket's bets as they stand on the set now (beside the ticket held): → the element
 export function trackRows(run, tk, nowOf) {
@@ -184,14 +184,16 @@ export function ticketsOn(run, key, o = {}) {
   el._sig = (o.nowOf ? el.textContent : '') + tks.map((tk) => `${tk.id}:${R.ticketReady(run, tk)}:${tk.legs.map((l) => R.eventOf(run, l.key)?.match?.on > Date.now()).join()}`).join(';'); return el;
 }
 // A ticket being drawn up above a game's board (TK-1): its bets so far, with their prices, and what Place puts on
+// TK-14 buying a bet: a plain form, not a ticket. The bets picked (each with its price), the stake, what it pays, and
+// Buy: the ticket is printed and handed over only once it is bought
 export function draftEl(run, legs, { parlay, stake, price, place, clear, why }) {
-  const rows = legs.map((l) => { const ev = R.eventOf(run, l.key), pr = R.priceOf(ev.field[l.pick], l.market); return h('li', {}, h('span', { class: 'tk-bet', text: R.betName(ev, l) }), h('span', { class: 'tk-price num', text: pr.label })); });
   const pr = price || R.slipPrice(run, legs), pays = Math.round(stake * (1 + pr.pay));
-  return h('div', { class: `bticket draft${parlay ? ' parlay' : ''}` },
-    h('div', { class: 'tk-head' }, h('b', { text: parlay ? tx('book.draft.parlay', { n: legs.length, label: pr.label ?? '—' }) : tx('book.draft.plain', { n: legs.length, max: R.legsAGame() }) })),
-    h('ul', { class: 'tk-legs' }, ...rows),
-    h('div', { class: 'tk-foot' }, h('b', { class: 'num gold-t', text: cents(stake) }), h('span', { class: 'dim', text: tx('book.tk.pays', { pay: cents(pays) }) }), why ? h('small', { class: 'warn-t', text: why }) : null,
-      btn(tx('book.draft.place'), place, () => tx(parlay ? 'book.draft.place.parlay' : 'book.draft.place.tip'), `small go${why ? ' off' : ''}`), btn(tx('floor.slip-clear'), clear, null, 'small')));
+  const rows = legs.map((l) => { const ev = R.eventOf(run, l.key), p2 = R.priceOf(ev.field[l.pick], l.market); return h('tr', {}, h('td', { text: R.betName(ev, l) }), h('td', { class: 'num', text: p2.label })); });
+  return h('div', { class: 'buy-form' },
+    h('table', {}, h('tr', {}, h('th', { text: tx(parlay ? 'book.buy.parlay' : 'book.buy.bets') }), h('th', { class: 'num', text: tx('book.buy.price') })), ...rows,
+      h('tr', { class: 'buy-sum' }, h('td', { text: tx('book.buy.stake') }), h('td', { class: 'num', text: cents(stake) })), h('tr', { class: 'buy-sum' }, h('td', { text: tx('book.buy.pays') }), h('td', { class: 'num gold-t', text: cents(pays) }))),
+    why ? h('small', { class: 'warn-t', text: why }) : null,
+    h('div', { class: 'row' }, btn(tx('book.buy.go', { stake: cents(stake) }), place, () => tx(parlay ? 'book.draft.place.parlay' : 'book.draft.place.tip'), `go${why ? ' off' : ''}`), btn(tx('floor.slip-clear'), clear, null, 'small')));
 }
 // A parlay as it is drawn up (BK-9): its legs linked game to game, the price climbing as each link goes on: each game a
 // link with its bet and price, the running price after it, a bar that grows with it. → the chain, and each game's
