@@ -871,11 +871,13 @@ export function broadcast(m) {
       // the men jogging off and the unit coming on, then up to the line)
       const ln = Math.max(1.4, Math.min(4, ((e.setPc ?? e.pc + 4) - e.pc) * T.betweenReal)), all = clamp((40 - e.pc) * T.betweenReal - ln - 2, 5, 14), sw = Math.min(5, all * 0.5), cut = all - sw;
       const prevI = (() => { for (let j = i - 1; j >= 0; j--) if (E[j].act === 'snap') return j; return -1; })();
-      add('caller', cut, { cam: 'coach', team: rng.chance(0.5) ? k : 1 - k, ...before(e), ...ticking(e, all + ln, cut), hype: 0.35, call: { key: e.act === 'punt' ? 'tv.gi.call.punton' : 'tv.gi.call.fgon', team: k } });
-      add('swap', sw, { e, i, from: prevI, ...before(e), ...ticking(e, sw + ln, sw), hype: 0.35 });
+      // (GB-20a the units change in the world whether or not the picture is on them: the broadcast stays on the
+      // sideline, where the unit going on is stood at the white, and comes back live with them on their marks)
+      void sw; void prevI;
+      add('caller', all, { cam: 'coach', team: rng.chance(0.5) ? k : 1 - k, ...before(e), ...ticking(e, all + ln, all), hype: 0.35, call: { key: e.act === 'punt' ? 'tv.gi.call.punton' : 'tv.gi.call.fgon', team: k } });
       add('line', ln, { e, i, ...before(e), ...ticking(e, ln, ln), hype: 0.4, line: true });
     } else if (e.act === 'fg' || e.act === 'punt' || e.act === 'snap') add('line', 1.2, { e, i, ...before(e), ...(e.pc != null ? ticking(e, 1.2, 1.2) : {}), hype: 0.4, line: true });
-    else if (e.act === 'kick') { const prevI = (() => { for (let j = i - 1; j >= 0; j--) if (['snap', 'fg', 'punt'].includes(E[j].act)) return j; return -1; })(); if (prevI >= 0 && E[prevI].q === e.q) add('swap', 4, { e, i, from: prevI, ...before(e), hype: 0.35 }); add('line', 1.4, { e, i, ...before(e), hype: 0.45, line: true, call: { key: e.kind === 'onside' ? 'tv.gi.call.onside' : 'tv.gi.call.kickoff', team: e.off } }); }
+    else if (e.act === 'kick') { const prevI = (() => { for (let j = i - 1; j >= 0; j--) if (['snap', 'fg', 'punt'].includes(E[j].act)) return j; return -1; })(); if (prevI >= 0 && E[prevI].q === e.q) add('crowd', 3, { cam: 'crowd', hype: 0.45, cheer: -1 }); /* (GB-20a the kicking teams run on while the picture is on the stand) */ add('line', 1.4, { e, i, ...before(e), hype: 0.45, line: true, call: { key: e.kind === 'onside' ? 'tv.gi.call.onside' : 'tv.gi.call.kickoff', team: e.off } }); }
     const o = { hype: 0.4, cheer: -1, cam: e.act === 'fg' ? 'kick' : 'main' };
     const nm = (tm, who) => ({ team: tm, who });
     if (e.act === 'kick') {

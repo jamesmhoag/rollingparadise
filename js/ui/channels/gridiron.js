@@ -767,17 +767,48 @@ function edgesOf(sd, e, b, sec) {
   return A;
 }
 const BAND = ['owl', 'fox', 'hog', 'yak', 'emu', 'bat', 'cod'];
-function sidelines(sd, sec, hype, cheer, only = null) {
-  const A = [];
+// GB-22 the sidelines, live (the world the broadcast is a layer over): every man of each side's active roster who is
+// not on the field (the starters of the other unit, the specialists, the backups, the depth men), on his team's
+// sideline between the 30s: most of them stood along the front of the team area or sat on the bench behind; the unit
+// that goes on next stood up at the white with its helmets on (the punt or the kicking team before a fourth down); the
+// kicker warming up, kicking into the net behind the bench when a kick may be next; a man hurt earlier on the bench with
+// a trainer; a passer who has just thrown a pick, or a man who missed a tackle on a score, sat with his coordinator and
+// the tablet going over it; the head coach and his coordinators at the front. ctx: { E (the game's events), i (the
+// event being shown), lu (each side's lineup) }
+const DEPTH = 14, ANIMAL_LIST = ['owl', 'hog', 'fox', 'ant', 'yak', 'emu', 'olm', 'eel', 'cod', 'bat', 'asp', 'fly']; // (the depth men each side dresses beyond its squad and bench: a look, a number, no name on the broadcast)
+const TRAINER = { skin: H, sleeve: W, suit: W, thigh: S, legs: S, shoes: K };
+function sidelines(sd, sec, hype, cheer, only = null, ctx = null) {
+  const A = [], E = ctx?.E || [], ci = ctx?.i ?? -1, cur = E[ci] || null, ahead = (n) => { for (let j = ci + 1; j < E.length && j <= ci + n; j++) if (['snap', 'punt', 'fg', 'kick'].includes(E[j].act)) return E[j]; return null; };
+  const next = ahead(4), off = cur?.off ?? next?.off ?? 0;
   for (const team of only ?? [0, 1]) {
-    const z = team === 0 ? MID + 4 : -(MID + 4), face = [0, -Math.sign(z) * 10];
-    for (let n = 0; n < 7; n++) { const i = 11 + ((n * 5 + team * 3) % 13), x = -15 + n * 5 + hash(n * 7 + team) * 1.5, up = cheer === team && hype > 0.7 && Math.sin(sec * 7 + n) > 0.3;
-      A.push({ team, i: Math.min(23, i), raw: true, at: [x, z + (n % 2) * 1.6], key: up ? 'up' : 'set', head: [x, 0], up: up ? 0.25 : 0 }); }
-    const tm = sd.c[team];
+    const z = team === 0 ? MID + 4 : -(MID + 4), sz = Math.sign(z), tm = sd.c[team], squadN = tm.squad.length;
+    // (who is on the field now: the side with the ball its offence, the other its defence; the rest are here)
+    const onField = new Set(team === off ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] : [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+    const here = [...Array(squadN + (tm.bench?.length || 0)).keys()].filter((j) => !onField.has(j));
+    // (GB-22a the unit going on next, at the white with helmets on)
+    const unit = next && next.act !== 'snap' && (next.act === 'punt' || next.act === 'fg' ? next.off === team : next.act === 'kick' && (next.rec === team || next.off === team)) ? new Set(next.act === 'punt' ? [P_AT, 19, 20, 5, 15] : next.act === 'fg' ? [K_AT, P_AT, 5] : [K_AT, 19, 20, 15, 16]) : new Set();
+    // (GB-22b the stories on the bench: the last hurt man of this side, sat with a trainer; a pick thrown or a score given
+    // up on this side's last drive: the man and his coordinator over the tablet)
+    let hurt = -1, review = -1; for (let j = ci; j >= 0 && j >= ci - 40; j--) { const x = E[j]; if (!x) continue; if (hurt < 0 && x.act === 'inj' && x.team === team && x.sev !== 'plays') hurt = x.who; if (review < 0 && x.act === 'snap' && x.res === 'int' && x.off === team) review = 0; if (review < 0 && x.act === 'snap' && x.td && x.off !== team && x.tk == null && x.moves?.some((m) => m.miss && m.by >= 11)) review = (x.moves.find((m) => m.miss && m.by >= 11).by); }
+    let row = 0, bench = 0;
+    for (const j of here) {
+      if (j === hurt) { A.push({ team, i: j, raw: true, at: [9, z + sz * 1.6], key: 'kneel', head: [9, z - sz * 3], bare: true }, { team: -1, at: [9.8, z + sz * 1.2], key: 'kneel', head: [9, z + sz * 1.6], look: TRAINER, animal: 'emu' }); continue; }
+      if (j === review) { A.push({ team, i: j, raw: true, at: [3.6, z + sz * 1.7], key: 'kneel', head: [4.6, z + sz * 1.7], bare: true }, { team: -1, at: [4.7, z + sz * 1.5], key: 'coach', head: [3.6, z + sz * 1.7], look: SUIT, animal: tm.oc, gear: HEADSET }); continue; }
+      if (unit.has(j)) { const x = -6 + [...unit].indexOf(j) * 2.2; A.push({ team, i: j, raw: true, at: [x, z - sz * 1.6], key: 'set', head: [x, 0] }); continue; }
+      if (j === K_AT && next && (next.act === 'fg' || next.act === 'kick' || (next.down ?? 0) >= 3)) { const ph = (sec * 0.45) % 1; A.push({ team, i: j, raw: true, at: [-22 + (ph < 0.6 ? ph * 2 : 1.2), z + sz * 1.2], key: 'kick', po: { u: ph * 1.8 - 0.7 }, head: [-26, z + sz * 1.2], bare: true }); continue; } // (warming up into the net)
+      // (the rest: a front row stood along the team area, a second behind it, and those sat on the bench at the back)
+      const sit = (j % 3 === 2) && bench < 10;
+      if (sit) { const x = -14 + bench * 2.8; bench++; A.push({ team, i: j, raw: true, at: [x, z + sz * 2.4], key: 'kneel', head: [x, 0], bare: hash(j + team * 7) < 0.6 }); continue; }
+      const x = -16 + (row % 15) * 2.2 + hash(j * 7 + team) * 0.8, depthRow = Math.floor(row / 15); row++;
+      const up = cheer === team && hype > 0.7 && Math.sin(sec * 7 + j) > 0.3;
+      A.push({ team, i: Math.min(squadN + (tm.bench?.length || 0) - 1, j), raw: true, at: [x, z + depthRow * 1.3 * sz - sz * 0.3], key: up ? 'up' : 'set', head: [x, 0], up: up ? 0.25 : 0, bare: hash(j * 3 + team) < 0.35 });
+    }
+    // (the depth men: a look and a number, filling out the sideline)
+    for (let n = 0; n < DEPTH; n++) { const x = -15 + n * 2.3 + hash(n * 11 + team) * 0.6, up = cheer === team && hype > 0.7 && Math.sin(sec * 6 + n) > 0.4; const bareD = hash(n + team * 5) < 0.5; A.push({ team: -1, at: [x, z + sz * 3.4], key: up ? 'up' : 'set', head: [x, 0], look: sd.kit[team], animal: ANIMAL_LIST[Math.floor(hash(n * 13 + team * 29) * ANIMAL_LIST.length)], gear: bareD ? null : HELMET[sd.cap[team]], up: up ? 0.25 : 0 }); }
     A.push({ team: -1, subject: team, raw: true, at: [-1, z * 0.94], key: 'coach', head: [0, 0], look: SUIT, animal: tm.coach, gear: CALLER[sd.cap[team]] }); // (the head coach: the play caller's shot is of him)
-    A.push({ team: -1, at: [2.5, z * 0.97], key: 'set', head: [0, 0], look: SUIT, animal: tm.oc, gear: HEADSET }); // (a coordinator)
-    A.push({ team: -1, at: [7 + team * 3, z * 1.04], key: 'set', head: [0, 0], look: { ...SUIT, suit: H, sleeve: H }, animal: tm.dc }); // (the equipment manager)
-    void face;
+    if (review < 0) A.push({ team: -1, at: [2.5, z * 0.97], key: 'set', head: [0, 0], look: SUIT, animal: tm.oc, gear: HEADSET }); // (a coordinator)
+    A.push({ team: -1, at: [-3.5, z * 0.97], key: 'set', head: [0, 0], look: SUIT, animal: tm.dc, gear: HEADSET }); // (the other coordinator)
+    A.push({ team: -1, at: [12 + team * 3, z * 1.04], key: 'set', head: [0, 0], look: { ...SUIT, suit: H, sleeve: H }, animal: tm.dc }); // (the equipment manager)
   }
   return A;
 }
@@ -927,7 +958,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     const inc = live && e.res === 'inc', rest = inc && tt > (e.rt || 2) ? playAt(e, (e.rt || 2) + 3.2, e.q).ball : null; // (an incompletion: the official goes to where the ball came to rest)
     const crew = officials(cast, { los: los0, sgn, ball: [s.ball[0], s.ball[1]], lag: live ? playAt(e, Math.max(0, Math.min(tt, e.rt || 2) - 0.5), e.q).ball : null, tt: live ? tt : null, end: (e.rt || 2) + (inc ? 1.2 : 0), spot: rest || endS, fetch: !!rest, gun: e.form === 'gun', sig });
     if (crew.fetched && tt > (e.rt || 2) + 1.2) s.ball = [crew.fetched[0], crew.fetched[1], 1.05];
-    A.push(...crew, ...sidelines(sd, sec, b.hype, b.cheer), ...edgesOf(sd, e, b, sec));
+    A.push(...crew, ...sidelines(sd, sec, b.hype, b.cheer, null, { E, i: b.i ?? E.indexOf(e) }), ...edgesOf(sd, e, b, sec));
     // (the heading of a runner: where he is going, a moment on)
     // (each one's pace and heading from where he is a moment on: a runner going under a yard a second walks, and stood
     // still stands; the stride turns over with the distance he has come)
@@ -940,7 +971,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     s.list.forEach((a, n) => { if (a.key === 'pocket' && n < A.length) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; });
     // (GM-12c a back or an end kept in to block on a pass, stood by the passer: facing up the field for a rusher, never
     // turned round to the ball in the passer's hands)
-    if (pass && tt > 0.3) s.list.forEach((a, n) => { if (n < A.length && a.team === e.off && a.i !== 0 && (a.key === 'set' || a.key === 'push') && !A[n].v) { const qb = s.list.find((x) => x.team === e.off && x.i === 0); if (qb && Math.hypot(qb.at[0] - a.at[0], qb.at[1] - a.at[1]) < 5) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; } });
+    if (e.act === 'snap' && !!e.states?.[0]?.includes('t') && tt > 0.3) s.list.forEach((a, n) => { if (n < A.length && a.team === e.off && a.i !== 0 && (a.key === 'set' || a.key === 'push') && !A[n].v) { const qb = s.list.find((x) => x.team === e.off && x.i === 0); if (qb && Math.hypot(qb.at[0] - a.at[0], qb.at[1] - a.at[1]) < 5) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; } });
     // (the backs and the ends in their stance face down the field, and at the snap look up it, not back at the ball,
     // till they are on their way: their heading is then where they run)
     if (e.act === 'snap' && s.team === e.off) s.list.forEach((a, n) => { if (n >= 1 && n <= 5 && n < A.length && a.team === e.off && A[n].key !== 'run' && A[n].key !== 'catch' && (tt <= 0 || (tt < 1 && (n > 1 || e.kind === 'pass')))) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; });
