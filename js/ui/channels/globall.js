@@ -5,11 +5,12 @@
 // view for each kick-off; the shootout from behind the kicker; and, for a goal shown again in the studio show, a camera
 // somewhere else in the ground. Everyone is one of the twelve animals, and an athlete (ui/athlete.js).
 // Everything here is a function of the moment, so the same second always draws the same picture.
+import { RIG, drawSport, gaitRun } from '../sportbody.js';
 import { stinger, stingerAt, replayEdges, logo, lockupSize } from '../station.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { poseOf as trackPose, DIVE, variant } from '../animstate.js';
 import { mannerOf, styled, tire, tiredAt, keep } from '../variety.js';
-import { runPose, runPoseM, runner, cycleLen, cycleM, FOOT } from '../runcycle.js';
+import { runPose, runPoseM, runner, cycleLen, cycleM, FOOT, PX_M } from '../runcycle.js';
 import { strideTo, reach as reachTo, eyesOn } from '../fit.js';
 import { followTrack, liveliness } from '../follow.js';
 import { W, E, S, K, H, M, HEAD, NECK, KB, KF, darker, TV_W as SW, TV_H as SH, mix, textWidth, HIP, HB, HF, FB, FF, screen, SAFE_X, SAFE_Y } from '../pix.js';
@@ -190,11 +191,13 @@ function actor(scr, pose, x, y, dir, z, look, animal, sec, o = {}) {
   // (side on, the head is its drawing, in profile; square to the camera it is in the round, face or back of the head to
   // us, looking a little along the stands one way and then the other)
   const round = o.plane === 'front' || o.plane === 'back' || Math.abs(o.turn || 0) > 0.25, heads = round ? { head3: head3(animal, { turn: Math.sin(sec * 1.3 + x) * 0.5, size: roundSize(animal) }) } : { head: (J) => headFor(animal, J, dir, o.as || 'stand', sec, headScale(z, animal)) }; // (one size against the body at every zoom, either way it faces: AN-10, AN-11)
-  const at = { x: Math.round(x), y: Math.round(y), z, dir, plane: o.plane, build, sk, pat: o.pat, accent: o.accent, ...heads };
-  const j = athlete(scr, pose, look, { ...at, dry: true });
+  // (the sport rig, sportbody.js: the same pose on the anatomical body, its animal's head in the round at every angle)
+  const draw = RIG.on ? drawSport : athlete, hd = RIG.on ? { head3: head3(animal, { turn: round ? Math.sin(sec * 1.3 + x) * 0.5 : 0, size: roundSize(animal) }), head3size: roundSize(animal) } : heads;
+  const at = { x: Math.round(x), y: Math.round(y), z, dir, plane: o.plane, build, sk, pat: o.pat, accent: o.accent, ...hd };
+  const j = draw(scr, pose, look, { ...at, dry: true });
   if (o.draw === false) return j; // (only where the pose puts its joints)
   if (o.shadow !== false) { const fx0 = Math.min(j[FB][0], j[FF][0], j[HIP][0]), fx1 = Math.max(j[FB][0], j[FF][0], j[HIP][0]); const lx = LIGHT.side * LIGHT.len * 9 * z * Math.abs(LIGHT.sx); scr.toneEllipse(Math.round((fx0 + fx1) / 2 + 2 + lx * 0.5), Math.min(SH - 2, (o.floor ?? Math.round(y)) + 1), Math.round((fx1 - fx0) / 2 + 2.2 * z + Math.abs(lx) * 0.5), Math.max(1, Math.round(z * 0.6)), 1); } // (their shadow on the grass: ST-3 drawn out the way the sun throws it)
-  return athlete(scr, pose, look, at);
+  return draw(scr, pose, look, at);
 }
 // one big figure of the shootout: a pose from the table (or o.pose) at (x, y)
 function big(scr, key, x, y, dir, z, look, animal, sec, o = {}) {
@@ -1095,6 +1098,9 @@ function phaseAlong(vAt, t0, p0, t, k = 1) {
 // o.k the body's size against the close-ups', o.n their own offset in the stride, o.vOf(t) a speed of its own)
 export function runAlong(xOf, o = {}) {
   const k = o.k ?? 1, vAt = o.vOf ?? ((t) => Math.abs(xOf(t + 0.01) - xOf(t - 0.01)) / 0.02); // (either way along the ground)
+  // (the sport rig, sportbody.js: the gaits, walk, jog, run or sprint, by the speed on the picture (k times the body's
+  // size, k times the pixels a metre), each foot held on its spot of the ground)
+  if (RIG.on) return gaitRun(vAt, { pxm: PX_M * k, pxu: BODY * k, phi0: (o.n ?? 0) * 0.37, back: o.back });
   const at = runner(vAt, { k, p0: (o.n ?? 0) * 0.37, from: o.from ? poseOf(o.from, 0) : null }); // (each foot held on its spot of ground however the speed changes; o.from: the pose it sets off out of)
   return Object.assign(o.back ? (s) => armsBack(at(s), s) : at, { along: true });
 }
@@ -1214,6 +1220,7 @@ export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   // (VA-6 o.eyes: a point on the picture they look at, the ball or whoever; turned to it in the pose's own units)
   // (FT-3 o.hand: [x, y, 'B' | 'F' | 'both'], a point on the picture a hand is put on, the arm's lengths kept)
   const sc = o.scale ?? BODY, toP = (q) => [((q[0] - x) / sc) * dir, (q[1] - ((o.y ?? FEET) - (o.lift || 0))) / sc], p3 = o.hand ? reachTo(p2, o.hand[2] || 'F', toP(o.hand), { lean: 2 }) : p2, p = keep(p0, o.eyes ? eyesOn(p3, toP(o.eyes)) : p3);
+  if (p0 && p0.rig && !p.rig) { p.rig = p0.rig; p.hold = p0.hold; } // (a run's own sport-rig pose kept through the finishing touches)
   // (for the checks, tools/anim-slide.mjs: every figure drawn, its pose and where, and the ground's pan under it)
   if (scr.poseLog && o.draw !== false) scr.poseLog.push({ pose: p, x, y: (o.y ?? FEET) - (o.lift || 0), row: o.y ?? FEET, lift: o.lift || 0, ...(globalThis.__poseStack ? { at: new Error().stack.split('\n')[2] } : {}), dir, scale: sc, build: kit.build || 'globall', id: kit.id, side: kit.side, as: o.as, view: o.view || 'side', pan: scr.groundPan ?? 0 });
   if (kit.side != null && o.draw !== false && scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops', animal: kit.animal })) return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, draw: false }); // (left out for the camera check: its joints, nothing drawn)

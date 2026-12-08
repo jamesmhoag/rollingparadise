@@ -63,7 +63,9 @@ export function limits(frames) {
 // its heel, toe up, is turning on the heel, which holds where the flat foot's ball will come down)
 // (a pose without a pitch stands flat: its ball is on the ground too, FOOT ahead of the ankle; measured there, a foot
 // handed from one kind of pose to the other is measured at the same point)
-export const holdX = (p, i) => { const f = i === 0 ? p[FB] : p[FF], pt = p.pitch ? p.pitch[i] : null; return f[0] + FOOT * Math.cos(Math.max(0, pt ?? 0)); };
+// (a pose may say where each planted foot holds the ground, pose.hold [far, near]: the sport rig's foot rolls on its
+// print heel to ball, so the point it holds is its print, not the ball)
+export const holdX = (p, i) => { if (p.hold && p.hold[i] != null) return p.hold[i]; const f = i === 0 ? p[FB] : p[FF], pt = p.pitch ? p.pitch[i] : null; return f[0] + FOOT * Math.cos(Math.max(0, pt ?? 0)); };
 export function slide(track, o = {}) {
   const tol = o.tol ?? 0.12, out = []; // (units a frame: a pixel at the close-ups' scale is about a third of one)
   for (let f = 1; f < track.length; f++) {

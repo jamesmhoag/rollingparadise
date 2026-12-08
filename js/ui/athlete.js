@@ -135,7 +135,7 @@ export function rig(pose, plane = 'side', B = BUILDS.globall) {
 // A layer the size of the picture: for every pixel the depth of what is nearest there, its tone, how the light falls
 // on it (a band: lit, plain, in shade) and which part of the body it is.
 const EMPTY = 255, FLAT = 64, HEADP = 1, TORSO = 2;
-let LW = 0, LH = 0, DEP, TON, BND, PRT, bx0, by0, bx1, by1, ONLY = null, PB = 0, FAR = [], ZG = 2.6, SOFT = null; // (PB: the figure's part numbers start here, when several share a layer; FAR: the far parts of all of them) // (ONLY: the parts to draw, when only some are wanted)
+let LW = 0, LH = 0, DEP, TON, BND, PRT, bx0, by0, bx1, by1, ONLY = null, PB = 0, FAR = [], ZG = 2.6, SOFT = null, HARD = null; // (PB: the figure's part numbers start here, when several share a layer; FAR: the far parts of all of them) // (ONLY: the parts to draw, when only some are wanted)
 function layer(w, h) { FAR = []; if (LW !== w || LH !== h) { LW = w; LH = h; DEP = new Float32Array(w * h); TON = new Uint8Array(w * h).fill(EMPTY); BND = new Int8Array(w * h); PRT = new Uint8Array(w * h); } bx0 = w; by0 = h; bx1 = -1; by1 = -1; }
 const LX = -0.42, LY = -0.74, LZ = 0.52; // (the light: from above and the left, a little toward us)
 // one sphere: centre and radius in pixels, depth toward us. tone: a tone, or (nx, ny, nz) → a tone (a kit's pattern)
@@ -252,7 +252,7 @@ export function paint(scr) {
       else if (band === -2) { if (y === LH - 1 || TON[i + LW] === EMPTY) c = shadeOf(c); } // (a drawn head: shade along its under edge only)
       else {
         // (the part in front, up and to the left, throws a line of shadow here)
-        let cast = false; for (const off of [-LW - 1, -1, -LW]) { const t = i + off; if (t >= 0 && x > 0 && TON[t] !== EMPTY && PRT[t] !== part && DEP[t] - DEP[i] > gap && !(PRT[t] % 32 === HEADP && part % 32 === TORSO) && !(SOFT && SOFT(PRT[t], part))) { cast = true; break; } }
+        let cast = false; for (const off of [-LW - 1, -1, -LW]) { const t = i + off; if (t >= 0 && x > 0 && TON[t] !== EMPTY && PRT[t] !== part && DEP[t] - DEP[i] > (HARD && HARD(PRT[t], part) ? gap * 0.15 : gap) && !(PRT[t] % 32 === HEADP && part % 32 === TORSO) && !(SOFT && SOFT(PRT[t], part))) { cast = true; break; } }
         c = cast || band < 0 ? shadeOf(c) : band > 0 ? sheenOf(c) : c;
         // (black on black: the edge of the nearer part catches the light instead)
         if (c === K) for (const off of [LW + 1, 1, LW]) { const t = i + off; if (t < LW * LH && TON[t] !== EMPTY && PRT[t] !== part && DEP[i] - DEP[t] > gap && (TON[t] & 7) === K) { c = sheenOf(K); break; } }
@@ -265,16 +265,17 @@ export function paint(scr) {
     }
     for (let y = by0; y <= by1; y++) TON.fill(EMPTY, y * LW + bx0, y * LW + bx1 + 1);
   }
-  ONLY = null; SOFT = null;
+  ONLY = null; SOFT = null; HARD = null;
 }
 // (for body.js: a fresh layer the size of the picture, a sphere into it, the far parts marked, the scale for the shadow
-// line's gap, and which pairs of parts meet without a line of shadow between them, soft(a, b))
+// line's gap, which pairs of parts meet without a line of shadow between them, soft(a, b), and which always show one
+// where the first is in front of the second at all, hard(front, back): a limb across the body, however close to it)
 // a sphere at a body-space point, and a run of spheres from a to b with the radius going from ra to rb, through a
 // projection pr (body space to the picture's x, y and depth) at z pixels a unit (shared with the sport rig, body.js)
 export function strokes(pr, z, den = 1.3) {
   return { sph: (c, r, tone, part) => { const q = pr(c); ball(q[0], q[1], q[2], r * z, tone, part); },
     run: (a, b, ra, rb, tone, part) => { const p = pr(a), q = pr(b), n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * den)); for (let i = 0; i <= n; i++) { const t = i / n; ball(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, (ra + (rb - ra) * t) * z, tone, part); } } };
 }
-export const draw3 = { paint: (scr) => paint(scr), layer: (w, h) => layer(w, h), ball: (...a) => ball(...a), far: (k) => { FAR[k] = true; }, scale: (z) => { ZG = z; }, soft: (f) => { SOFT = f; } };
+export const draw3 = { paint: (scr) => paint(scr), layer: (w, h) => layer(w, h), ball: (...a) => ball(...a), far: (k) => { FAR[k] = true; }, scale: (z) => { ZG = z; }, soft: (f) => { SOFT = f; }, hard: (f) => { HARD = f; } };
 // joints placed on the picture (pix.js place(): z pixels a unit, facing dir, about (ax, gy)) → the pose they are of
 export const unplace = (J, ax, gy, dir, z) => J.map(([x, y]) => [((x - ax) * dir) / z, (y - gy) / z]);
