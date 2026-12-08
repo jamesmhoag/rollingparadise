@@ -718,6 +718,10 @@ export function playSnap(ctx) {
     if (t < (a.setTo ?? 0)) return;
     if (a.state === 'd' || a.state === 'k' && t >= a.beatTo) a.state = 'r';
     if (a === car && !a.eng) { const [d2, w2] = runnerAim(a); a.state = 'r'; go(a, d2, w2, a.past ? 1 : Math.max(0.85, a.slowRun ?? 1)); return; }
+    // GM-38 a man who has gone out of bounds (carried out by his block or his route) comes straight back in before he
+    // does anything else: square to the line, a step inside it, at his own pace; out there he is in nobody's matchup
+    if (a !== car && (a.w < -0.2 || a.w > WID + 0.2) && !kick) { if (a.eng) release(a.eng); a.oob = true; a.state = 'r'; go(a, a.d + (a.vd || 0) * 0.15, a.w < 0 ? 1.2 : WID - 1.2, 0.8); return; }
+    if (a.oob && a.w > 0.6 && a.w < WID - 0.6) a.oob = false;
     // the combo (GM-5): the second man on a double comes off it to the second level once the first has his man
     if (a.eng && isRun && a.eng.kind === 'runblock' && a.eng.as.length > 1 && a.eng.as[0] !== a && (a.eng.last === 'win' || a.eng.last === 'hold') && (a.eng.drive <= -0.6 || t > 0.7 || D.some((x) => !x.eng && x.d > 1.5 && x.d < 6 && Math.abs(x.w - a.w) < 3 && dist(x, a) < 3.5))) { /* (GM-9a the combo: the double drives him first, then the second climbs to the backer coming to the hole) */ leave(a.eng, a); a.job = 'climb'; } // (GM-31 the first has his man: the second off to the next level)
     if (a.screenOff && t >= a.screenOff) { a.screenOff = 0; if (a.eng) release(a.eng); a.job = 'screen'; }
