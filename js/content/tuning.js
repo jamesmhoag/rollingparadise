@@ -440,7 +440,7 @@ export const TUNING = {
     // at the wall: a fielder's standing reach and leap (feet: leapBase + leapPow × catching power), the moment to plant
     // and go up, how hard (by how high over the wall it crosses: wallHard … + wallSpan at the top of their reach), the
     // ball's height off the foot; an infielder's leap for a ball in the air over the head (how hard at the top of the reach)
-    standReach: 7.4, leapBase: 1.2, leapPow: 1.6, plant: 0.25, wallHard: 0.3, wallSpan: 0.5, footH: 1.5, leapHard: 0.35,
+    standReach: 7.4, leapBase: 1.2, leapPow: 1.6, plant: 0.25, wallHard: 0.1, wallSpan: 0.4, footH: 1.5, leapHard: 0.35,
     // the outfield fence: how tall (feet: the drawn wall and the leap's), and a ball off it: the share of its pace that
     // comes back off the boards, and how long it takes
     fenceH: 7.5, caromE: 0.35, caromSecs: 0.9,
@@ -475,39 +475,47 @@ export const TUNING = {
     tiredRead: 0.15, // how much better kickers read a spent arm (the eye, the aim, the timing, the delivery)
     edge: 0.2, // how far the favourite's odds lift their reads (and lower their opponent's)
     boopSlow: 0.6, // how much more a roller goes slow to a booper
-    place: 5, // lines a square kick is placed among (round the one it was aimed down)
-    placeStep: 6, // … degrees apart
+    place: 7, // lines a square kick is placed among (round the one it was aimed down)
+    placeStep: 7, // … degrees apart
     // the kick (docs/MATCHUPS.md "The kick"): speed off the foot (feet a second) = kickV × the roll's pace (paceSlow,
     // paceMod, a fast one 1) × (kickBase + kickPow × the kicker's kicking power) × how well it was met (square 1, offV,
     // hookV, weakV) × the launch (escaped escV; driven 1 + drivePow; dead deadV)
-    kickV: 118, paceSlow: 0.8, paceMod: 0.91, kickBase: 0.72, kickPow: 0.32, offV: 0.86, hookV: 0.8, weakV: 0.55, escV: 0.93, drivePow: 0.09, deadV: 0.78,
+    kickV: 100, paceSlow: 0.8, paceMod: 0.91, kickBase: 0.72, kickPow: 0.32, offV: 0.86, hookV: 0.8, weakV: 0.55, escV: 0.93, drivePow: 0.09, deadV: 0.78,
     // its angle (degrees): meant (flyA, linerA, groundA), lifted (liftA), under it (underA), over it (overA), a misread
     // bounce (bounceA) or roll (rollA); into the ground below groundTop, a liner below lineTop, a pop from popA; the air's drag (the longer it hangs)
-    flyA: 30, linerA: 12, groundA: -6, liftA: 4, underA: 30, overA: -20, bounceA: 9, rollA: 10, groundTop: 5, lineTop: 19, popA: 40, drag: 0.2,
+    flyA: 30, linerA: 12, groundA: -6, chopA: -18, deepA: 8, earlyA: 4, liftA: 4, underA: 30, overA: -20, bounceA: 9, rollA: 10, groundTop: 5, lineTop: 19, popA: 40, drag: 0.2,
     // on the ground: the share of its speed kept into the ground, under which it is a dribbler (feet a second); a bunt's
     groundV: 0.62, dribV: 36, buntV: 0.24,
     // where it goes (degrees): aimed inside or outside the ball (aimSpread from centre each), a step off (offAngle),
     // hooked (hookAngle)
-    aimSpread: 16, offAngle: 30, hookAngle: 56,
+    aimSpread: 10, offAngle: 30, hookAngle: 56, sideAngle: 20, readSpread: 14,
+    // how much the launch's margin moves the speed off the foot (a share) and the angle (degrees); the roll's own pace by the
+    // roller's power (a share either side); how much backspin carries and topspin dips (a share)
+    gapV: 0.18, gapA: 10, rollerPace: 0.16, spinCarry: 0.08,
     // how hard the ball is to kick, as the launch's engaged (0 … 1): to start, more for each step of pace, a kick a step
     // off, hooked, weak, a delivery misread; less off a spent arm
     launchHard: 0.32, launchFast: 0.07, launchOff: 0.12, launchHook: 0.18, launchWeak: 0.35, launchMisread: 0.15, launchTired: 0.2,
     // what a kicker means to do (intentOf): a deep fly for each of power, each ball ahead in the count, a sacrifice on,
     // behind late; a liner to start and for technique; two strikes shortening up; a grounder for each of speed; a bunt
     // for speed over power, less with the corners in
-    wantDeep: 2, wantCount: 0.3, wantSac: 0.8, wantLate: 0.3, wantShort: 0.6, wantLine: 1, wantTec: 0.5, wantQuick: 2.2, wantBunt: 3.2, wantIn: 1.2,
+    wantDeep: 2, wantCount: 0.3, wantSac: 0.8, wantLate: 0.3, wantShort: 0.6, wantLine: 1, wantTec: 0.5, wantQuick: 2.2, wantChop: 1.6, wantBunt: 3.2, wantIn: 1.2,
     // a steal (a decision): the runner's speed less stealArm × the catcher's arm, more (stealTwo) with two out and in a
     // close game (less in a loose one), less for third (stealThird), against stealGo
     stealArm: 0.5, stealTwo: 0.08, stealThird: 0.25, stealGo: 0.63,
     // a hard roll off the plate with runners on (the block matchup): how hard to block (blockHard), more for pace, a
     // bounce, outside
     blockHard: 0.3, blockPace: 0.12,
+    // the roller's approach (approachOf): how strongly each is called for: to attack the zone, and more for each ball
+    // behind, against a weak kicker; the edges against a strong one; to make them chase when ahead; for a grounder with a
+    // double play on; around a big kicker with first open (over aroundThreat of kicking power); to hold a quick runner
+    appAttack: 1, appBehind: 0.7, appWeak: 0.8, appEdges: 0.8, appChase: 1.4, appGround: 1.1, appAround: 3, aroundThreat: 0.8, appHold: 1.2, tiredMiddle: 3,
     // the corners in for a bunt (setFor): a kicker's running speed over their kicking power by more than buntThreat, and
     // how far in (feet)
     buntThreat: 0.3, creepIn: 16,
     sliceCurl: 10, // degrees a sliced kick (a spin misread) curls toward the kicker's pull side
     react: 0.35, // seconds before a fielder moves
     pickup: 0.8, // seconds to gather a ball that is down
+    pickupSlow: 0.05, // … a slow roller or a bunt, charged and taken barehanded on the run
     wallH: 3.6, // feet: a ball bouncing on that gets to the fence higher than this goes over (a ground-rule double)
     runBase: 17, // a runner's speed (units a second, the slowest)
     runSpd: 5, // … and how much more the quickest

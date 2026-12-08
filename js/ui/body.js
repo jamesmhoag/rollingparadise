@@ -205,7 +205,7 @@ export const armTo = (P, body, side, want, pole) => twoBoneAngles(P, body, side,
 // the neck; the deltoid capping the shoulder, the biceps and triceps, the forearm full below the elbow and thin at the
 // wrist; a hand with a palm, fingers and a thumb. A stretched bone (squash and stretch) thins its flesh to keep its
 // volume.
-const PART = { head: 1, trunk: 2, thighL: 10, shinL: 11, footL: 12, thighR: 14, shinR: 15, footR: 16, upperL: 20, foreL: 21, handL: 22, upperR: 24, foreR: 25, handR: 26 };
+const PART = { head: 1, trunk: 2, thighL: 10, shinL: 11, footL: 12, thighR: 14, shinR: 15, footR: 16, upperL: 20, foreL: 21, handL: 22, upperR: 24, foreR: 25, handR: 26, prop: 28 };
 export { PART };
 // The hands' shapes: each finger's bend (radians) at its knuckle and at its middle joint (index, middle, ring, little),
 // how far the fingers fan apart, and the thumb's swing across the palm: an open hand flat, a spread one fanned, a fist
@@ -331,6 +331,13 @@ export function draw(scr, P, look, o = {}) {
     const tb = at(hf, wr, [0.35, -L.palm * 0.3, -sg * 0.3]), tt = at(mm(hf, rx(sg * hand.thumb)), tb, [0.45 + 0.35 * Math.max(0, hand.thumb - 0.6), -L.fingers * (0.65 - 0.35 * Math.max(0, hand.thumb - 0.6)), -sg * 0.2]); // (folded over the curled fingers in a fist, not hanging below them)
     run(tb, tt, F.fingerR * 1.25, F.fingerR, glove, ph2); // (the thumb)
   }
+  // ----- a ball held (o.prop: { hand: 'L' | 'R' | 'both', r: its radius in units, tone }) -----
+  // drawn in the same pass as the body, so the fingers curl over it where they are in front and the body never shows
+  // through it: in one hand, in front of the palm (a hand's fingers curl to its frame's +x) and down along the fingers;
+  // in both, between the two, or in the nearer one if the hands are too far apart to hold it together
+  if (o.prop) { const r = o.prop.r ?? 1.53, inHand = (s) => v3.add(J[`knuckles${s}`], app(Fr[`hand${s}`], [r * 0.9, -L.fingers * 0.35, 0]));
+    let c; if (o.prop.hand === 'both') { const a = inHand('L'), b = inHand('R'); c = v3.len(v3.sub(a, b)) < r * 2.6 ? v3.mix(a, b, 0.5) : pr(a)[2] < pr(b)[2] ? a : b; } else c = inHand(o.prop.hand === 'L' ? 'L' : 'R');
+    sph(c, r, o.prop.tone ?? W, PART.prop); }
   draw3.soft((a, b) => (a === PART.trunk && (b === PART.thighL || b === PART.thighR)) || (b === PART.trunk && (a === PART.thighL || a === PART.thighR)));
   // (an arm across the trunk or a thigh always parted from it by its line of shadow, close as a hanging arm lies to the
   // body's side: else a sleeve the shirt's colour is lost in the shirt at the size the TV shows a player)
