@@ -12,6 +12,7 @@ import { W, E, S, K, H, M, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_
 import { frame } from '../../sport/packing.js';
 import * as GI from '../../sport/gridiron.js';
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
+import { logoAt } from '../../content/gridlogos.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen } from '../intents.js';
@@ -112,7 +113,7 @@ function standsTone(sd, sec, hype, cheer) {
     if (best === Infinity) return dy > 0 ? K : S;
     const h = oy + dy * best;
     if (h < 0) return S;
-    if (h < 1.6) { const n = Math.floor(along / 9); return h > 1.35 ? H : ((n % 3) + 3) % 3 === 0 ? (h > 0.5 && h < 1.1 && hash(n * 7) < 0.6 ? W : K) : M; } // (the wall: its boards)
+    if (h < 1.6) { const n = Math.floor(along / 9); if (h > 1.35) return H; if (((n % 3) + 3) % 3 !== 0) return M; const lv = ((1.3 - h) / 1.2) * 11, lu = ((along - n * 9 - 4.5) / 1.2) * 11 + 5.5, g = logoAt(sd.c[0], lu, lv); return g === 1 ? W : g === 2 ? H : K; } // (the wall: its boards, the home team's mark on every third, GT-6)
     if (h > 30) return K;
     if (face === 2 && h < 2.6 && Math.abs(along) < 30) return Math.sin(along * 1.7 + sec * 9) > 0.2 ? W : E; // (the cheerleaders' row along the front of the home stand)
     const visitors = face === 3 && along > -22 && along < 2, side = visitors ? 1 : 0, light = sd.tone[side] === 'light';
@@ -767,6 +768,8 @@ function officials(cast, o) {
   return A;
 }
 
+// GT-6 a team's mark drawn on the picture at (x, y), px a pixel's size: the letter in white, the mascot's part in the hint
+function drawLogo(scr, team, x, y, px = 1) { for (let v = 0; v < 11; v++) for (let u = 0; u < 11; u++) { const g = logoAt(team, u, v); if (g) scr.rect(x + u * px, y + v * px, px, px, g === 1 ? W : H); } }
 // ---------- the bar (GB-7, GB-8) ----------
 const clockText = (secs) => { const s = Math.max(0, Math.ceil(secs)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const QN = ['1ST', '2ND', '3RD', '4TH'], DN = ['1ST', '2ND', '3RD', '4TH'];
@@ -888,10 +891,10 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     if (scr.notes) shotNote(scr, ['card', 'desk', 'halftime', 'final'].includes(b.scene) ? b.scene : b.cam || 'main'); // (A-11 the shot's intent: the first noted is the shot)
     if (b.scene === 'card') {
       scr.fill(K); paint(scr, mainCam(0), sd, { hype: 0.3, cheer: -1 }, sec, sidelines(sd, sec, 0.3, -1), null); washOut(scr);
-      if (b.card === 'pre') { preCard(scr, sd, t('tuner.gridiron')); scr.rect(0, 104, SW, 9, K); centred(scr, short(sd.c[0].stadium), 106, H); }
+      if (b.card === 'pre') { preCard(scr, sd, t('tuner.gridiron')); scr.rect(0, 104, SW, 9, K); centred(scr, short(sd.c[0].stadium), 106, H); scr.rect(SAFE_X, 46, 24, 24, K); drawLogo(scr, sd.c[1], SAFE_X + 1, 47, 2); scr.rect(SW - SAFE_X - 24, 46, 24, 24, K); drawLogo(scr, sd.c[0], SW - SAFE_X - 23, 47, 2); } // (GT-6 the visitors' mark and the home side's)
       else if (b.card === 'half' || b.card === 'result') { const S = m.stats || [{}, {}], rows = [['yds', 'yds'], ['pass', 'pass'], ['rush', 'rush'], ['first', 'first'], ['to', 'to']];
         card(scr, [(b.card === 'half' ? t('tv.gi.half') : t('tv.gi.final')).toUpperCase(), `${sd.c[1].code} ${b.score[1]}-${b.score[0]} ${sd.c[0].code}`, ...(b.card === 'result' ? rows.map(([key, lab]) => `${t(`tv.gi.stat.${lab}`).toUpperCase().padEnd(12)} ${String(S[1][key] ?? 0).padStart(4)} ${String(S[0][key] ?? 0).padStart(4)}`) : []),
-          ...(b.card === 'result' ? [t('tv.gi.call.wins', { team: short(sd.c[b.team].name) }).toUpperCase()] : [])]); }
+          ...(b.card === 'result' ? [t('tv.gi.call.wins', { team: short(sd.c[b.team].name) }).toUpperCase()] : [])]); scr.rect(SAFE_X, 46, 24, 24, K); drawLogo(scr, sd.c[1], SAFE_X + 1, 47, 2); scr.rect(SW - SAFE_X - 24, 46, 24, 24, K); drawLogo(scr, sd.c[0], SW - SAFE_X - 23, 47, 2); }
       return;
     }
     if (b.scene === 'desk') { studioDesk(scr, k * b.dur, sec, cast.desk, `${sd.c[1].code} ${b.score[1]}-${b.score[0]} ${sd.c[0].code}`, [t('tuner.gridiron'), t('tv.gi.half')]); return; } // (A-3 half time in the studio)
@@ -950,9 +953,18 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     if (e && (e.act === 'snap' || e.act === 'kick' || e.act === 'punt' || e.act === 'fg')) {
       const tt = b.rp ? (b.rp.from != null ? lerp(b.rp.from, b.rp.to, clamp((sec - b.rp.t0) / b.rp.dur, 0, 1)) : clamp((sec - b.rp.t0) / b.rp.dur, 0, 1) * (e.rt || 2)) : b.line ? 0 : b.settle ? (e.rt || 2) + k * b.dur : b.kind === 'celebrate' ? (e.rt || 2) : k * b.dur;
       if (b.kind === 'celebrate') { // the scorer and his teammates in the end zone (GB-6)
-        const s = playAt(e, e.rt || 2, e.q), tm = b.team, sgn = s.ball[0] > 0 ? 1 : -1, cx = sgn * (GOAL + 4), A = [];
-        for (let i = 0; i < 8; i++) { const a = i * 0.8 + k * 2, r = i ? 2.2 + (i % 2) : 0; A.push({ team: tm, i: i ? [2, 3, 4, 5, 6, 7, 8][i - 1] : e.car ?? 2, at: [cx + Math.cos(a) * r, s.ball[1] + Math.sin(a) * r], key: i ? 'clap' : 'up', head: [cx, s.ball[1]], up: i ? 0 : Math.max(0, Math.sin(sec * 6)) * 0.6, po: i ? null : { way: Math.floor(hash(Math.round(e.t * 10) + e.q * 97) * 4) } }); }
-        paint(scr, endCam(sgn, [cx, s.ball[1]]), sd, b, sec, A, null); return;
+        // (GB-6a his own way (arms up and a jump, the ball spiked, a finger to the sky, a flex, or a dance his team joins);
+        // the team-mates who were near run to him and gather round, the rest come jogging; first wide from the end zone,
+        // then close on him)
+        const s = playAt(e, e.rt || 2, e.q), tm = b.team, sgn = s.ball[0] > 0 ? 1 : -1, mine = s.list.filter((a) => a.team === tm), sc = mine.find((a) => a.i === (e.car ?? -1)) || mine.sort((x, y) => Math.hypot(x.at[0] - s.ball[0], x.at[1] - s.ball[1]) - Math.hypot(y.at[0] - s.ball[0], y.at[1] - s.ball[1]))[0];
+        const way = Math.floor(hash(Math.round(e.t * 10) + e.q * 97) * 5), cxz = sc ? [sc.at[0] + sgn * Math.min(2, k * 3), sc.at[1]] : [sgn * (GOAL + 4), s.ball[1]], A = [], u = ease(clamp(k * 1.5, 0, 1));
+        A.push({ team: tm, i: sc?.i ?? 2, at: cxz, key: 'up', head: [cxz[0] - sgn * 4, cxz[1]], up: way === 4 ? 0 : Math.max(0, Math.sin(sec * 6)) * 0.6, po: way === 4 ? null : { way } });
+        mine.filter((a) => a !== sc).forEach((a, n) => { const near = Math.hypot(a.at[0] - cxz[0], a.at[1] - cxz[1]) < 22, ang = n * 0.9 + k * (way === 4 ? 3 : 0.6), ring = [cxz[0] + Math.cos(ang) * (2 + (n % 2)), cxz[1] + Math.sin(ang) * (2 + (n % 2))];
+          const p = near ? [lerp(a.at[0], ring[0], u), lerp(a.at[1], ring[1], u)] : [lerp(a.at[0], cxz[0] - sgn * 12, u * 0.4), lerp(a.at[1], cxz[1], u * 0.3)];
+          A.push({ team: tm, i: a.i, at: p, key: u < 0.95 && near ? 'run' : way === 4 && near ? (Math.floor(sec * 4 + n) % 2 ? 'up' : 'clap') : 'clap', head: cxz, v: 6, dist: u * 20 }); });
+        const ball = way === 1 ? (k < 0.3 ? [cxz[0] + 0.3, cxz[1], 1.6] : [cxz[0] + 0.8 + (k - 0.3), cxz[1], 0.15 + Math.abs(Math.sin((k - 0.3) * 18)) * 0.6 * Math.exp(-(k - 0.3) * 6)]) : null; // (spiked: down off the grass)
+        const cam = k < 0.45 ? endCam(sgn, [cxz[0], cxz[1]]) : close([cxz[0] - sgn * 7.5, 1.8, cxz[1] + 3], [cxz[0], 1.15, cxz[1]], 0.62);
+        paint(scr, cam, sd, b, sec, A, ball); return;
       }
       const camFor = (s) => { if (b.cam === 'feet') return feetCam(s.ball); if (b.cam === 'low' && b.rp) return lowCam(GI.dirOf(s.team, e.q), s.ball); // (GB-4b the moment slowed, from the field's level)
         if ((b.rp || b.cam === 'endzone') && e.act !== 'fg') { const sgn = GI.dirOf(s.team, e.q) * (e.act === 'kick' || e.act === 'punt' ? 1 : 1); return endCam(sgn, s.ball); }

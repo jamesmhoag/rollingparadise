@@ -98,6 +98,7 @@ export const TUNING = {
     minStake: 10, // the least stake on a floor: this × the floor's number squared
     screens: [5, 5, 5, 5], // TVs on the Book's wall, floor by floor (each a game; as many as the sports on that floor allow)
     maxBets: 3, // most bets on one game on a ticket (a plain ticket's bets, or a parlay's legs on that game)
+    homePts: 1.5, // BK-25 Grid Iron's line: the points the House gives the home side in its guess
     homeEdge: 0.03, // HA-2: what home field adds to the home side's price in a team game (Kickball, Globall, DribbleHoops)
     parlayVig: 0.05, // BK-9: each leg of a parlay after the first takes this much off its price before the prices are multiplied
     propTell: true, // BK-18: the props on a game's board are picked by how the game goes (it is played from its seed already): of each three, propTrue come true

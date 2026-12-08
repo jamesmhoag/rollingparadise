@@ -17,6 +17,7 @@ import { clamp, RNG } from '../util.js';
 import { tvBreaks, teamBets, signOff } from './teamgame.js';
 import { playSnap, PLAYS_OF, PASSES, shoot1 } from './gridsim.js';
 import { CALIBRATION } from '../content/calibration.js';
+import { previewOf, sideLine } from './preview.js';
 
 const G = () => TUNING.gridiron;
 export const LEN = 100, WID = 160 / 3, END = 10, HASH = [23.58, 29.75], MID = WID / 2;
@@ -318,7 +319,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const behind = -lead(k), lateGame = q >= 4 && left() < 600, chart = [2, 5, 9, 10, 12].includes(behind) && lateGame, goTwo = chart || rng.chance(T.twoBase * TM[k].aggr) || (q >= 5);
     off = k; down = 1; togo = 2;
     if (!goTwo || q >= 5) {
-      const good = rng.chance(fgChance(33, k) * (1 - T.blockKick)), e = push('fg', { kind: 'pat', off: k, yl: 85, dist: 33, good, rt: 3.6 });
+      const good = rng.chance(fgChance(33, k) * (1 - T.blockKick)), e = push('fg', { kind: 'pat', off: k, yl: 85, dist: 33, good, rt: 3.6, pc: 6 + (Math.round(t * 7) % 10) }); // (the play clock come down through the celebration and the look at it)
       if (good) points(k, 1); ps(k, K_AT).xp += good ? 1 : 0; fin(e);
     } else {
       yl = 98; const o = rng.chance(0.5) ? 'in' : 'quick', d = defCall(), e = push('snap', { o, def: d, try: true, form: o === 'in' ? 'under' : 'gun', yl: 98, down: 1, togo: 2 });
@@ -558,11 +559,13 @@ export const gridHit = BETS.hit, strengthsFor = BETS.strengthsFor, script = BETS
 const LINE_CALL = { motion: { '': 'tv.gi.call.motion', man: 'tv.gi.call.motionman', zone: 'tv.gi.call.motionzone' }, shift: { '': 'tv.gi.call.shift', man: 'tv.gi.call.shiftman', zone: 'tv.gi.call.shiftzone' } };
 const PRE_CALL = (e, x) => {
   const k = e.off, dk = 1 - k, look = x.shows == null ? '' : x.shows ? 'man' : 'zone';
-  if (x.kind === 'motion' || x.kind === 'shift') return { key: LINE_CALL[x.kind][look], team: k, who: x.who };
+  // (GB-8a the booth does not narrate the game at the line move by move: now and then it notes the passer checking out
+  // of it, a man in motion, the defence shifting, no more; the details are for the picture)
+  void look; const now = ((Math.round((e.t ?? 0) * 13) + (x.who ?? 0) * 7) % 5) === 0;
+  if (!now) return null;
+  if (x.kind === 'motion') return { key: 'tv.gi.call.inmotion', team: k, who: x.who };
   if (x.kind === 'check') return { key: 'tv.gi.call.audible', team: k, who: QB };
-  if (x.kind === 'dcheck') return { key: 'tv.gi.call.dcheck', team: dk, who: x.who };
-  if (x.kind === 'slide' && (x.res === 'hold' || x.res === 'rev')) return { key: 'tv.gi.call.slide', team: k, who: x.who };
-  if (x.kind === 'quick') return { key: 'tv.gi.call.quick', team: k };
+  if (x.kind === 'dcheck') return { key: 'tv.gi.call.dshift', team: dk };
   return null;
 };
 export const PRE_SECS = 6, CARD_SECS = 5, TOSS_SECS = 5, HUDDLE_SECS = 2.4, LINE_SECS = 1.4, REPLAY_SECS = 3, AFTER_SECS = 2.4, WALKUP_SECS = 3.6;
@@ -753,7 +756,7 @@ export function broadcast(m) {
     else if (e.act === 'snap' || e.act === 'kick' || e.act === 'punt') add('after', AFTER_SECS, { e, i, hype: Math.max(0.25, o.hype * 0.7), cheer: o.cheer, settle: true });
     // (GB-4b the play again at speed from the end zone, then its moment slowed, from the field's level on the sideline)
     if (big) { const to0 = (e.rt || 2) + (e.td ? -0.2 : 1), from0 = Math.max(0, to0 - 7), d0 = Math.max(REPLAY_SECS, to0 - from0); add('replay', d0, { cam: 'endzone', rp: { i, t0: t, dur: d0, from: from0, to: to0 }, replay: true, hype: 0.5, e, i }); /* (at its own speed, on past the whistle to how it ended) */ clips.push({ t0: b.t - (beats[beats.indexOf(b) - 1]?.kind === 'line' ? beats[beats.indexOf(b) - 1].dur : 0), t1: t, team: o.cheer, i });
-      if (playValue(e) >= REPLAY_BAR && e.act !== 'fg') { const km = keyMoment(e), from = Math.max(0, km - 0.75), to = e.td ? Math.min((e.rt || 2) - 0.5, km + 0.55) : Math.min((e.rt || 2) + 1.2, km + 1.6); /* (slowed through to how it ended: the tackle put down, the arms up) */ add('replay', (to - from) / SLOW_SPEED, { cam: 'low', rp: { i, t0: t, dur: (to - from) / SLOW_SPEED, from, to }, replay: true, slow: true, hype: 0.5, e, i }); } }
+      if (playValue(e) >= REPLAY_BAR && e.act !== 'fg') { const km = keyMoment(e), from = Math.max(0, km - 0.75), to = e.td ? Math.min((e.rt || 2) - 0.5, km + 0.55) : Math.min((e.rt || 2) + 1.2, km + 1.6); /* (slowed through to how it ended: the tackle put down, the arms up) */ add('replay', (to - from) / SLOW_SPEED, { cam: 'low', rp: { i, t0: t, dur: (to - from) / SLOW_SPEED, from, to }, replay: true, slow: true, hype: 0.5, e, i, ...(e.td && e.act === 'snap' ? { call: { key: 'tv.gi.call.tdconfirm' } } : {}) }); /* (GB-6a every score is looked at again: the call confirmed) */ } }
     // (a catch on the sideline or at the back of the end zone: once more, slowed, at his feet: were they down in bounds?)
     { const ft = e.act === 'snap' && e.thr?.res === 'catch' && e.thr.to ? e.thr : null;
       if (ft) { const w2 = ft.to[1], dd = e.yl + ft.to[0]; if (w2 < 1.6 || w2 > WID - 1.6 || dd > LEN + END - 2.5) { const ct = ft.t + ft.air, fd = 1.1 / SLOW_SPEED; add('replay', fd, { cam: 'feet', rp: { i, t0: t, dur: fd, from: Math.max(0, ct - 0.4), to: ct + 0.7 }, replay: true, slow: true, hype: 0.6, e, i, call: { key: 'tv.gi.call.feet', team: k } }); } } }
@@ -761,6 +764,40 @@ export function broadcast(m) {
     if (scored && rng.chance(0.5)) add('crowd', 1.6, { cam: 'crowd', hype: 1, cheer: o.cheer });
     if (e.act === 'punt' && !e.td && e.res !== 'block') tv.window('punt');
   }
+  narrate(m, beats);
   return signOff(add, beats, finale, pace, m, cast, clips, { key: 'tv.gi.call.wins', team: m.winner });
+}
+// GB-19 the story of the game, told in the quiet moments (a sideline shot, the huddle, the walk back, the crowd), not
+// the plays' details: before it, one side's strength against the other's (where each ranks coming in); during it, how
+// that is going against what was expected (a strength held to nothing, a weakness running riot, a side doing what it
+// does), and late, what a side behind needs. Never more than one a couple of minutes.
+function narrate(m, beats) {
+  const tm = m.teams?.map((x) => x.team ?? x) ?? [0, 1]; let pv = null; try { pv = previewOf('gridiron', tm); } catch { pv = null; } if (!pv) return;
+  const rk = (key, s) => pv.stats.find((x) => x.key === key)?.rank[s] ?? 6, per = tm.map((i) => sideLine('gridiron', i));
+  const pre = [];
+  for (const s of [0, 1]) { const o = 1 - s;
+    pre.push({ v: Math.abs(rk('pyd', s) - rk('pick', o)) < 3 && rk('pyd', s) <= 4 ? 9 - rk('pyd', s) : 12 - rk('pyd', s) - (12 - rk('pick', o)) / 2, call: { key: 'tv.gi.nar.pre.pass', team: s, other: o, r1: rk('pyd', s), r2: rk('pick', o) } });
+    pre.push({ v: 12 - rk('ryd', s) - (12 - rk('ga', o)) / 2, call: { key: 'tv.gi.nar.pre.rush', team: s, other: o, r1: rk('ryd', s), r2: rk('ga', o) } });
+    pre.push({ v: 12 - rk('sk', o) - (12 - rk('int', s)) / 2, call: { key: 'tv.gi.nar.pre.rushD', team: s, other: o, r1: rk('int', s), r2: rk('sk', o) } }); }
+  pre.sort((a, b) => b.v - a.v);
+  const live = [{ p: 0, r: 0 }, { p: 0, r: 0 }], qs = quarterSecs(1), said = new Map(); let last = -999, preN = 0;
+  let prev = null;
+  for (const b of beats) {
+    const e = b.e, stale = !b.call || (prev && prev.call === b.call && !prev.nar); prev = b; // (a call carried on from the play before: the booth is free to talk)
+    if (b.kind === 'snap' && e?.act === 'snap' && e.res !== 'pen' && !e.try) { const side = e.off, k = e.kind; if (k === 'pass' && e.caught) live[side].p += e.yds || 0; else if (k === 'run' || k === 'scramble') live[side].r += e.yds || 0; }
+    if (!stale || b.scene !== 'field' || !['caller', 'huddle', 'back', 'crowd'].includes(b.kind) || b.t - last < 200 || b.dur < 2) continue;
+    const frac = clamp((((b.q ?? 1) > 4 ? 4 : b.q ?? 1) - 1 + (b.clock?.[0] ?? 0) / qs) / 4, 0, 1);
+    let call = null;
+    if (preN < 2 && frac < 0.2) call = pre[preN++]?.call;
+    else if (frac > 0.85 && b.score && Math.abs(b.score[0] - b.score[1]) <= 8 && b.score[0] !== b.score[1]) { const s = b.score[0] < b.score[1] ? 0 : 1; call = { key: 'tv.gi.nar.need', team: s, n: Math.abs(b.score[0] - b.score[1]) }; }
+    else if (frac > 0.2) { const cands = [];
+      for (const s of [0, 1]) for (const [key, f, st] of [['pyd', 'p', 'tv.gi.nar.s.pass'], ['ryd', 'r', 'tv.gi.nar.s.rush']]) { const want = (per[s][key] || 0) * frac, got = live[s][f], r = rk(key, s);
+        if (want < 15) continue; const ratio = got / want;
+        if (r <= 4 && ratio < 0.6) cands.push({ v: 1 - ratio + (5 - r) * 0.1, call: { key: 'tv.gi.nar.under', team: s, other: 1 - s, r1: r, n: got, stat: st } });
+        else if (r >= 8 && ratio > 1.4) cands.push({ v: ratio - 1 + (r - 7) * 0.1, call: { key: 'tv.gi.nar.over', team: s, other: 1 - s, r1: r, n: got, stat: st } });
+        else if (r <= 3 && ratio > 0.9) cands.push({ v: 0.2, call: { key: 'tv.gi.nar.plan', team: s, other: 1 - s, r1: r, n: got, stat: st } }); }
+      call = cands.sort((a, b2) => b2.v - a.v)[0]?.call ?? null; }
+    if (call) { const id = `${call.key}:${call.team}:${call.stat ?? ''}:${call.n != null && call.key === 'tv.gi.nar.need' ? call.n : ''}`, was = said.get(id); if (was && (b.t - was.t < 900 || was.n >= 2)) continue; said.set(id, { t: b.t, n: (was?.n ?? 0) + 1 }); b.call = call; b.nar = true; last = b.t; } // (a storyline told once, maybe twice, never again straight away)
+  }
 }
 export const highlights = (bc) => bc.clips;

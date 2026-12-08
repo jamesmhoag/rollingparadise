@@ -1,8 +1,8 @@
 // The floor: a map of places to visit between bouts, each opening as a panel.
 import { h, syncList, openPanel, closePanel, toast, btn, tween, pulse, swapText, guided, tip } from './core.js';
 import { tv } from './tv.js';
-import { devShopRow } from './dev.js';
-import { follow, finishIfOver, startAtFor, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet, warmBook, openBook } from './bookui.js';
+import { devShopRow, devOn } from './dev.js';
+import { follow, finishIfOver, startAtFor, scoreOnSet, remoteEl, ticketEl, draftEl, parlayChain, historyHtml, liftable, loungeScreens, ticketsOn, putBack, bookWallet, warmBook, openBook } from './bookui.js';
 import { holdUp } from './spin.js';
 import { sfx } from './sfx.js';
 import { openPack } from './foilpack.js';
@@ -18,6 +18,7 @@ import { traitRule } from '../bout.js';
 import { planner, loadoutBox, oppPreview } from './prep.js';
 import { rollerCard } from './rollercard.js';
 import { trickItem as trickListItem } from './trickcard.js';
+import { statSite } from './statsite.js';
 import { cents } from '../util.js';
 import { petName, PET_MAX } from '../dice.js';
 import { t } from '../text.js';
@@ -460,7 +461,9 @@ function bookPanel() {
   const stakeRow = h('div', { class: 'row wrap bb-stake' }, modeBtns, h('span', { class: 'cap', text: tx('floor.stake-per-ticket') }), btn('−', () => setStake(stake / 2), null, 'small'), stakeNum, btn('+', () => setStake(stake * 2), null, 'small'), btn(tx('floor.min'), () => setStake(B.min), null, 'small'), btn(tx('floor.10-of-purse'), () => setStake(run.purse * 0.1), null, 'small'), btn(tx('floor.half'), () => setStake(run.purse / 2), null, 'small'),
     h('small', { class: 'dim', text: `${tx('floor.minimum-on-this-floor', { min: cents(B.min) })} · ${tx('book.rules', { n: R.legsAGame(), cap: R.ticketCap(run) })}` }));
   const bbBet = h('div', { class: 'bb-bet' }, stakeRow, bbBadge, bbDraft, parBar, bbBoard);
-  const big = h('div', { class: 'bigboard' }, bbWallet, bbPick, h('div', { class: 'bb-main' }, h('div', { class: 'bb-screen' }, bbFrame, h('div', { class: 'row between' }, bbTitle, bbStatus), bbTickets), h('div', {}, bbClosed, bbBet)));
+  const bbSite = h('div', { class: 'bb-site' });
+  const remote = remoteEl(() => rowOf.get(focus)?.set, (d) => step(d), devOn());
+  const big = h('div', { class: 'bigboard' }, bbWallet, bbPick, h('div', { class: 'bb-main' }, h('div', { class: 'bb-screen' }, bbFrame, remote.el, bbSite, h('div', { class: 'row between' }, bbTitle, bbStatus), bbTickets), h('div', {}, bbClosed, bbBet)));
   const wall = rows.some((r) => !r.away) ? h('div', { class: 'book-wall' }, rows.filter((r) => !r.away).map((r) => r.el)) : h('p', { class: 'sub', text: tx('floor.book-dark') });
   const boardOf = (r) => r.board ??= oddsBoard(r.ev, r.sp, (i, m) => pick(r.ev, i, m), (i, m) => ticketTip(r.ev, i, m));
   // the set in frame: the focused game's own, taken off the wall (and put back when the board moves on or closes)
@@ -487,6 +490,8 @@ function bookPanel() {
     if (view !== 'big') return;
     const r = rowOf.get(focus); if (!r) return;
     const { ev, sp } = r, legs = legsOn(ev), held = heldOn(ev.key);
+    remote.update();
+    { const site = ev.done && !r.away ? statSite(run, ev) : null; if (bbSite.firstChild !== site) bbSite.replaceChildren(...(site ? [site] : [])); } // (TV-21 the game over: its Stat Network page under the set)
     // the wallet: every ticket, checked or given up from here; a ticket brings its game up (TK-5, TK-11)
     const wl = bookWallet(run, { check, toss, focus, go: (tk) => { const k = tk.legs.map((l) => l.key).find((x) => rowOf.has(x)); if (k != null && k !== focus) goView('big', k); } });
     if (bbWallet._sig !== wl._sig) { bbWallet._sig = wl._sig; bbWallet.replaceChildren(wl); }
@@ -499,7 +504,11 @@ function bookPanel() {
     put(bbTitle, `${ev.key}`, () => [h('h3', { text: R.eventName(ev, sp) }), h('small', { class: 'dim', text: `“${R.eventLine(ev, sp)}”` })]);
     swapText(bbStatus, statusOf(ev, legs));
     // the tickets you hold on it, Check once it is over (TK-5)
-    put(bbTickets, held.map(stateOf).join(';'), () => held.length ? held.map((tk) => ticketEl(run, tk, { check, toss })) : []);
+    const scoreOf = (key) => { const rr = rowOf.get(key); return rr?.ch || rr?.set?.channel ? scoreOnSet(rr.ch || rr.set.channel, rr.ev) : null; };
+    const allReady = R.ticketsHeld(run).filter((tk) => R.ticketReady(run, tk));
+    put(bbTickets, `${held.map(stateOf).join(';')}|${held.map((tk) => tk.legs.map((l) => R.legState(run, l, scoreOf(l.key))).join()).join()}|${allReady.length}`, () => [
+      ...(allReady.length > 1 ? [btn(tx('book.tk.checkAll', { n: allReady.length }), () => allReady.forEach((tk) => check(tk)), () => tx('book.tk.checkAll.tip'), 'small go tk-all')] : []),
+      ...held.map((tk) => ticketEl(run, tk, { check, toss, scoreOf }))]); // (TK-12 held up beside the set, each leg's state live; every finished one checked at once)
     // its board: every line and prop, until a ticket goes on it (TK-4); a game from an earlier floor only checks
     bbBet.style.display = ev.bet || r.away ? 'none' : '';
     swapText(bbClosed, r.away ? tx('book.bb.closed.away') : ev.done ? tx(held.length ? 'book.bb.closed.final' : 'book.bb.closed.settled') : ev.bet ? tx('book.bb.closed.live') : ''); bbClosed.style.display = ev.bet || r.away ? '' : 'none';
@@ -522,6 +531,7 @@ function bookPanel() {
       const cur = parlay ? par : legs, with_ = !picked && !c.off && !shut && cur.length ? R.pickLeg(run, cur, { key: ev.key, pick: c.i, market: c.m }) : null;
       const next = with_ && with_.length > 1 ? `${c.lead}${R.parlayPrice(run, with_).label}` : c.std;
       if (c.b.textContent !== next) c.b.textContent = next; c.b.classList.toggle('pl-next', next !== c.std);
+      const tierC = R.legTier(ev, { key: ev.key, pick: c.i, market: c.m }), swaps = !picked && legs.some((l) => R.legTier(ev, l) === tierC); c.b.classList.toggle('swaps', swaps); // (BK-26 a price that would swap the pick already in its tier: greyed, still a click; one that adds to the ticket stays bright)
       c.b.classList.toggle('picked', picked); c.b.classList.toggle('off', !picked && (c.off || run.purse < B.min)); c.row.classList.toggle('mine', c.prop ? legs.some((l) => l.market === c.m) : legs.some((l) => l.pick === c.i && !String(l.market).startsWith('prop:'))); }
     // the ticket being drawn up on this game; a parlay's whole chain under it, its legs from every game
     if (legs.length && !parlay) { const slip = { stake, legs: legs.map((l) => ({ ...l })) }, c = R.slipCheck(run, slip);

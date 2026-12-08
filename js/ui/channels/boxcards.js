@@ -4,6 +4,7 @@
 // was and the score after it), DribbleHoops' quarter by quarter and its game flow, each side's players' lines; and
 // before a game, the two sides' numbers a game with their league ranks, and the key matchups by position, the two
 // players close up with their lines against the league's average there.
+import { ord } from './teamgame.js';
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth } from '../pix.js';
 import { studioWall, centred } from './packing.js';
 import { badge } from '../badge.js';
@@ -21,7 +22,7 @@ const LISTS = { globall: CLUBS, kickball: TEAMS, dribblehoops: HOOPS, gridiron: 
 // the two sides of a game, as the badge draws them (null for a bout: its packers have no side's badge)
 export const sidesOf = (sport, who = {}) => { const L = LISTS[sport], ix = who.clubs || who.teams; return L && ix ? ix.map((i) => L[i % L.length]) : [null, null]; };
 // an ordinal, in the text's words (1st, 2nd, 3rd, 12th)
-export const ord = (n) => t(n % 100 >= 11 && n % 100 <= 13 ? 'tv.pv.ord.n' : n % 10 === 1 ? 'tv.pv.ord.1' : n % 10 === 2 ? 'tv.pv.ord.2' : n % 10 === 3 ? 'tv.pv.ord.3' : 'tv.pv.ord.n', { n });
+export { ord } from './teamgame.js';
 // what a score was, in words ('Goal', 'TD pass 19', 'RBI hit'); a bout's moves by their own name
 export const whatOf = (s) => { const v = t(`tv.box.what.${s.what}`, { n: s.n ?? 0, runs: s.runs ?? 0, from: s.from || '' }); return v === `tv.box.what.${s.what}` ? up(String(s.what).replace(/([A-Z])/g, ' $1')) : v; };
 // rows that between them fill the card from under its head band to its foot (docs/BOOKIE.md BX-3: never blank
@@ -124,7 +125,7 @@ export function playersCard(scr, k, sec, box, teams, names, side) {
 // ---------- before the game ----------
 // the two sides' numbers a game, side by side, each with its league rank (the better of the two lit)
 export function teamStatsCard(scr, k, sec, pv, teams, names) {
-  frame(scr, sec, t('tv.pv.stats'), teams);
+  frame(scr, sec, t(pv.totals ? 'tv.pv.statsTot' : 'tv.pv.stats'), teams);
   const st = pv.stats.slice(0, 7), at = spread(st.length, 18, 11); st.forEach((x, i) => { const y = band(scr, at, i, 2);
     const better = x.rank[0] === x.rank[1] ? -1 : x.rank[0] < x.rank[1] ? 0 : 1, l = fitWords(up(t(`tv.pv.stat.${pv.sport}.${x.key}`)), 13);
     centred(scr, l, y, H);
@@ -142,13 +143,13 @@ export function matchupCard(scr, k, sec, pv, mu, teams, names) {
     const sq = tm ? FORM.squadOf(pv.sport, LISTS[pv.sport]?.indexOf(tm) ?? 0)[p.idx] : null;
     scr.rect(x + 2, 21, 68, 46, W); portrait(scr, x + 3, 22, 66, 44, { sport: pv.sport, animal: p.animal || sq?.animal || 'owl', num: p.num, kit: tm?.kit }, sec, { turn: s ? -1 : 1 });
     if (tm) badge(scr, x + 4, 23, 10, tm);
-    scr.text(fitWords(up(`${p.num != null ? `#${p.num} ` : ''}${p.name}`), 17), x + 3, 69, W); scr.text(up(t('tv.pv.posrank', { rank: ord(p.rank), of: p.of })), x + 3, 76, p.rank <= 3 ? W : H);
-    p.stats.slice(0, 3).forEach(([key, v, avg], i) => { const y = 84 + i * 11; const lab = fitWords(up(t(`run.prop.stat.${pv.sport}.${key}`)), 10), val = fmt(v), lg = fmt(avg);
-      scr.text(lab, x + 3, y, H); scr.text(val, x + 69 - textWidth(val), y, W); scr.text(`${up(t('tv.mv.lg'))} ${lg}`, x + 3, y + 5, E); }); });
+    scr.text(fitWords(up(`${p.num != null ? `#${p.num} ` : ''}${p.name}`), 17), x + 3, 69, W); scr.text(up(`${t(`tv.pv.pos.${pv.sport}.${mu.pos}`)} ${ord(p.rank)}`), x + 3, 76, p.rank <= 3 ? W : H); // (his rank at his position, right by it: no 'of so many')
+    p.stats.slice(0, 3).forEach(([key, v, avg, rk], i) => { const y = 84 + i * 11; const lab = fitWords(up(t(`run.prop.stat.${pv.sport}.${key}`)), 10), val = fmt(v), lg = fmt(avg), r = rk ? up(ord(rk)) : '';
+      scr.text(lab, x + 3, y, H); scr.text(r, x + 69 - textWidth(r), y, rk && rk <= 3 ? W : E); scr.text(val, x + 69 - textWidth(r) - (r ? 3 : 0) - textWidth(val), y, W); scr.text(`${up(t('tv.mv.lg'))} ${lg}`, x + 3, y + 5, E); }); }); // (the number, then his rank in it)
 }
 // each side's superlatives as the desk says them: its numbers in the league's top three (or last)
 export function superLines(pv, names) {
   // (for a number fewer of is better, conceded or thrown away, the fewest is the best: said that way round)
-  return pv.supers.map((x) => t(x.dir < 0 ? (x.worst ? 'tv.pv.super.worstLow' : x.rank === 1 ? 'tv.pv.super.bestLow' : 'tv.pv.super.topLow') : x.worst ? 'tv.pv.super.worst' : x.rank === 1 ? 'tv.pv.super.best' : 'tv.pv.super.top', { team: names[x.side], stat: t(`tv.pv.stat.${pv.sport}.${x.key}`).toLowerCase(), rank: ord(x.rank), v: fmt(x.v) }));
+  return pv.supers.map((x) => t(x.dir < 0 ? (x.worst ? 'tv.pv.super.worstLow' : x.rank === 1 ? 'tv.pv.super.bestLow' : 'tv.pv.super.topLow') : x.worst ? 'tv.pv.super.worst' : x.rank === 1 ? 'tv.pv.super.best' : 'tv.pv.super.top', { team: names[x.side], stat: t(`tv.pv.stat.${pv.sport}.${x.key}`).toLowerCase(), rank: ord(x.rank), v: fmt(x.v) }).replace(pv.totals ? t('tv.pv.aGame') : '\u0000', pv.totals ? t('tv.pv.thisSeason') : ''));
 }
 void E; void H; void K;

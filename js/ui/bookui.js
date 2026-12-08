@@ -71,19 +71,41 @@ export function startAtFor(sets) {
 }
 // A ticket as it lies in the fold: the games and bets on it, their prices, the stake, and how it stands (Live, Starting,
 // or ready to check). o.check: what Check does (the Book); without it the ticket only says it is ready.
+// (TK-12 a ticket stands up: its bets one under another, each wrapping rather than cut off, each with how it stands
+// now: winning or losing on the score the set is showing, won or lost once over; hover one for what it rests on. Its
+// Check and give-up live on the Book beside it, not on the ticket. o.scoreOf(key): a game's score on its set now)
 export function ticketEl(run, tk, o = {}) {
   const ready = R.ticketReady(run, tk), starting = !ready && tk.legs.some((l) => { const ev = R.eventOf(run, l.key); return ev?.match && ev.match.on > Date.now(); });
-  const legs = tk.legs.map((l) => { const ev = R.eventOf(run, l.key); return h('li', {}, h('span', { class: 'tk-bet', text: ev ? R.betName(ev, l) : '?' }), h('span', { class: 'tk-price num', text: l.label }), !tk.parlay ? h('b', { class: 'num', text: cents(l.stake) }) : null); });
+  const legs = tk.legs.map((l) => { const ev = R.eventOf(run, l.key), st = R.legState(run, l, o.scoreOf?.(l.key) ?? null), li = h('li', { class: `tk-leg st-${st}` }, h('span', { class: 'tk-bet', text: ev ? R.betName(ev, l) : '?' }), h('span', { class: 'tk-price num', text: l.label }), !tk.parlay ? h('b', { class: 'num', text: cents(l.stake) }) : null, h('span', { class: 'tk-legst', text: tx(`book.leg.${st}`) }));
+    const why = R.legWhy(run, l); if (why) tip(li, () => why); return li; });
   const pays = tk.parlay ? Math.round(tk.stake * (1 + tk.pay)) : tk.legs.reduce((n, l) => n + Math.round(l.stake * (1 + l.pay)), 0);
   const state = ready ? tx('book.tk.ready') : starting ? tx('book.tk.starting') : tx('book.tk.live');
-  const el = h('div', { class: `bticket${tk.parlay ? ' parlay' : ''}${ready ? ' ready' : ''}${tk.found ? ' found' : ''}` },
+  const el = h('div', { class: `bticket tall${tk.parlay ? ' parlay' : ''}${ready ? ' ready' : ''}${tk.found ? ' found' : ''}` },
     h('div', { class: 'tk-head' }, h('b', { text: tk.parlay ? tx('book.tk.parlay', { n: tk.legs.length, label: tk.label }) : tx('book.tk.plain') }), h('small', { class: 'dim', text: R.ticketName(run, tk) })),
     h('ul', { class: 'tk-legs' }, ...legs),
-    h('div', { class: 'tk-foot' }, h('span', { class: 'cap', text: tk.found ? tx('book.tk.found') : tx('book.tk.stake', { stake: cents(tk.stake) }) }), h('span', { class: 'dim', text: tx('book.tk.pays', { pay: cents(pays) }) }), h('span', { class: `tk-state${ready ? ' gold-t' : ''}`, text: state }),
-      o.check && ready ? btn(tx('book.tk.check'), () => o.check(tk), () => tx('book.tk.check.tip'), 'small go') : null,
-      o.toss ? btn('✕', () => o.toss(tk), () => tx('book.tk.toss.tip'), 'small tk-toss') : null));
-  tip(el, () => tx(tk.parlay ? 'book.tk.parlay.tip' : 'book.tk.plain.tip'));
-  return el;
+    h('div', { class: 'tk-foot' }, h('span', { class: 'cap', text: tk.found ? tx('book.tk.found') : tx('book.tk.stake', { stake: cents(tk.stake) }) }), h('span', { class: 'dim', text: tx('book.tk.pays', { pay: cents(pays) }) }), h('span', { class: `tk-state${ready ? ' gold-t' : ''}`, text: state })));
+  tip(el.firstChild, () => tx(tk.parlay ? 'book.tk.parlay.tip' : 'book.tk.plain.tip'));
+  if (!o.check && !o.toss) return el;
+  // (the Book's hand beside the ticket: check it, or give it up)
+  return h('div', { class: 'tk-held' }, el, h('div', { class: 'tk-side' }, o.check && ready ? btn(tx('book.tk.check'), () => o.check(tk), () => tx('book.tk.check.tip'), 'small go') : null, o.toss ? btn('✕', () => o.toss(tk), () => tx('book.tk.toss.tip'), 'small tk-toss') : null));
+}
+// TV-20 the remote beside the big board's set: a game back or on (the channels), pause and play, ten seconds back, back
+// to live; in developer mode, on to the next segment. step(d): the channel change. → { el, update }
+export function remoteEl(getSet, step, dev = false) {
+  const b = (txt, fn, tipKey, cls = '') => btn(txt, () => { const set = getSet(); if (set) fn(set); upd(); }, () => tx(tipKey), `small rm-b ${cls}`);
+  const pp = b('❚❚', (set) => (set.remote.paused ? set.remote.play() : set.remote.pause()), 'book.rm.pause.tip'), liveB = b(tx('book.rm.live'), (set) => set.remote.live(), 'book.rm.live.tip', 'rm-live');
+  const el = h('div', { class: 'remote' }, btn('◂', () => { step(-1); upd(); }, () => tx('book.rm.ch.tip'), 'small rm-b'), btn('▸', () => { step(1); upd(); }, () => tx('book.rm.ch.tip'), 'small rm-b'), h('span', { class: 'rm-gap' }),
+    b('⟲10', (set) => set.remote.back(10), 'book.rm.back.tip'), pp, liveB,
+    dev ? b('⏭', (set) => { let to = set.remote.shown(); try { to = cutAt(set.channel, to + 0.05); } catch { /* none */ } set.remote.skip(to + 0.01); }, 'book.rm.skip.tip', 'rm-dev') : null);
+  const upd = () => { const set = getSet(); pp.textContent = set?.remote.paused ? '▶' : '❚❚'; liveB.classList.toggle('on', !!set && !set.remote.behind); };
+  return { el, update: upd };
+}
+// (the score a game's set is showing now, from its broadcast: null when it is not on one)
+export function scoreOnSet(ch, ev) {
+  const show = ch?.show || ch?.inner?.show; if (!show?.beats || !ev?.match) return null;
+  const sec = (Date.now() - (ev.match.on ?? ev.betAt ?? Date.now())) / 1000 - (ch.pregame || 0); if (sec < 0) return null;
+  let lo = 0, hi = show.beats.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (show.beats[mid].t <= sec) lo = mid; else hi = mid - 1; }
+  return show.beats[lo]?.score ?? null;
 }
 // The wallet on the big board: every ticket held, wherever its games are (this floor, an earlier one), each with its
 // state, Check ticket once over and ✕ to give it up; click one to bring its game up (go). When the fold is full it

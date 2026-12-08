@@ -772,6 +772,20 @@ function offer(p, real, gated, n = 2, ctx = {}) {
   const vig = ctx.vig ?? marginOf({ n, ...ctx }), o = quote(real, vig, ctx.N, ctx.shade);
   return { p: o.q, real, pay: o.pay, label: o.label, vig, off: o.short || real < 0.002 || (gated && o.pay <= 1) };
 }
+// BK-25 Grid Iron's line: the House guesses the score from what it knows before the game (each side's points for and
+// against a game from the records, form pulling them), its margin the line. How sure it is (the games behind each
+// record, how much they swing, how big a margin it is calling: the bigger, the less sure) only judges the line, never
+// makes it: an unsure House pulls its line in toward even and hangs it on the half point so nothing pushes. Both
+// sides priced even, the House's edge its margin. → [mk.spread for each side] with guess: { score: [a, b], margin, sure }
+function gridLine(A, B, vig) {
+  const g = (x) => Math.max(1, (x.w || 0) + (x.l || 0)), pf = (x) => (x.gf || 0) / g(x), pa = (x) => (x.ga || 0) / g(x), form = (x) => (x.form || 0) * 1.2, home = D.TUNING.book.homePts ?? 1.5;
+  const sa = (pf(A) + pa(B)) / 2 + form(A) / 2 + home / 2, sb = (pf(B) + pa(A)) / 2 + form(B) / 2 - home / 2, margin = sa - sb;
+  const known = Math.min(1, Math.min(g(A), g(B)) / 40), swing = Math.min(1, (Math.abs(A.form || 0) + Math.abs(B.form || 0)) / 4), sure = Math.max(0.2, Math.min(1, (0.55 + 0.45 * known) * (1 - 0.25 * swing) * (1 - Math.min(0.5, Math.abs(margin) / 28))));
+  const shaded = margin * (0.6 + 0.4 * sure), half = (x) => Math.floor(Math.abs(x)) + 0.5, line = [-Math.sign(shaded || 1) * half(shaded), Math.sign(shaded || 1) * half(shaded)]; // (the favourite gives the points)
+  const o = offer(0.5, 0.5, false, 2, { vig });
+  const out = [0, 1].map((i) => ({ ...o, line: line[i], cell: `${fmtLine(line[i])} ${o.label}` }));
+  out.guess = { score: [Math.round(sa), Math.round(sb)], margin: Math.round(margin * 10) / 10, sure: Math.round(sure * 100) / 100 }; return out;
+}
 // A two-sided game's spread (BK-10), on both sides: the half-point line nearest the model's margin (sport/lines.js), each
 // side priced from its chance of covering. → [mk.spread for the first side, for the second]
 function spreadMarket(sport, p, vig) {
@@ -986,6 +1000,7 @@ function league(key, list, tune, G, markets, [pf, pd]) {
     const by = (m) => marketN(G.id, m) ?? 1, ch = LN.marketChances(G.id, p, markets, by), real = LN.marketChances(G.id, out[0].win, markets, by);
     out.forEach((x, i) => { x.mk = Object.fromEntries(markets.map((m) => [m, offer(ch[i][m], real[i][m], m !== 'win', 2, { vig })])); });
     spreadMarket(G.id, p, vig).forEach((sp, i) => { out[i].mk.spread = sp; }); // (BK-10)
+    if (G.id === 'gridiron') { const L = gridLine(A, B, vig); L.forEach((sp, i) => { out[i].mk.spread = sp; }); out.line = L.guess; } // (BK-25 Grid Iron: the House's own line, from what it knows, before a snap is played)
     out.props = propMarkets(G.id, out, { [`${as}s`]: out.map((x) => x[as]) }, vig); // (BK-12)
     return out;
   };
@@ -1288,7 +1303,7 @@ export const ticketsOf = (ev) => ev.bets || [];
 // the board's bets (BK-21): a game between two, the winner and the spread; a race, win, podium (place) and top ten
 // (show). The sports' other bets are still priced (and each its tuner switch), but not on the board.
 const BOARD = ['win', 'spread', 'podium', 'top10', 'place', 'show'];
-export const boardMarkets = (sport) => marketsOf(sport).filter((m) => BOARD.includes(m));
+export const boardMarkets = (sport) => marketsOf(sport).filter((m) => BOARD.includes(m) && !(sport === 'gridiron' && m === 'win')); // (BK-25 Grid Iron: the line only)
 // a pick's tier on its game (BK-21): 1, 2, 3 for a game between two; a race's, the market (in its race)
 const RACE_TIER = { win: 1, podium: 2, place: 2, top10: 3, show: 3 };
 export function legTier(ev, leg) {
@@ -1416,6 +1431,26 @@ export function finishGame(run, ev) {
   return true;
 }
 // a ticket is ready to check when every game on it has finished
+// TK-12 how a leg stands now: 'won' / 'lost' once its game is over; while it is on, a side's bet (the win, the line) by
+// the score on the set at the moment (score: [a, b] or null): 'winning', 'losing' or 'level'; otherwise 'live' or
+// 'starting'. The score is the broadcast's, as the set shows it, not the result
+export function legState(run, leg, score = null) {
+  const ev = eventOf(run, leg.key); if (!ev) return 'void';
+  if (ev.done) return betHits(ev, leg) ? 'won' : 'lost';
+  if (!ev.bet || (ev.match && ev.match.on > Date.now())) return 'starting';
+  const m = leg.market || 'win';
+  if (score && ev.field.length === 2 && (m === 'win' || m === 'spread')) { const d = score[leg.pick] - score[1 - leg.pick] + (m === 'spread' ? ev.field[leg.pick].mk.spread?.line ?? 0 : 0); return d > 0 ? 'winning' : d < 0 ? 'losing' : 'level'; }
+  return 'live';
+}
+// TK-13 what a leg rests on, for its hover: the House's guess behind a Grid Iron line (BK-25), a prop's line and the
+// average it was set from
+export function legWhy(run, leg) {
+  const ev = eventOf(run, leg.key); if (!ev) return '';
+  const m = leg.market || 'win', g = ev.field.line;
+  if (m === 'spread' && g) return tx('book.why.line', { a: ev.field[0].name, b: ev.field[1].name, sa: g.score[0], sb: g.score[1], sure: Math.round(g.sure * 100) });
+  if (m.startsWith('prop:')) { const pr = propOf(ev, m); if (pr) return tx('book.why.prop', { line: pr.line, mean: Math.round((pr.mean ?? pr.line) * 10) / 10 }); }
+  return '';
+}
 export const ticketReady = (run, t) => t.legs.every((l) => { const ev = eventOf(run, l.key); return !ev || ev.done; }); // (a game gone: void)
 // how a ticket went: each leg landed or not, whether it pays and what. → { won, pay, legs: [bool] }
 export function ticketResult(run, t) {

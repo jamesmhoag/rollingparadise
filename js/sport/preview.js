@@ -47,10 +47,13 @@ function boardOf(sport, pos, season) {
   out.sort((a, b) => b.worth - a.worth); if (!season) BOARD.set(ck, out); return out;
 }
 
+// the sports whose broadcasts count a season in totals (a quarterback's yards, a side's sacks), not a game's average
+export const TOTALS = new Set(['gridiron']);
+const gamesOf = (sport, i) => { const tm = teamOf(sport, i % N) || {}; return (tm.w || 0) + (tm.l || 0) + (tm.d || 0); };
 export function previewOf(sport, teams, season = null) {
   if (!TEAM_STATS[sport] || teams?.length !== 2) return null;
-  const { lines, ranks } = ranksOf(sport, season);
-  const stats = TEAM_STATS[sport].map(([k, dir]) => ({ key: k, dir, per: teams.map((i) => lines[i % N][k] || 0), rank: teams.map((i) => ranks[k].get(i % N)) }));
+  const { lines, ranks } = ranksOf(sport, season), tot = TOTALS.has(sport) && teams.every((i) => gamesOf(sport, i) > 0), x1 = (i) => (tot ? gamesOf(sport, i) : 1);
+  const stats = TEAM_STATS[sport].map(([k, dir]) => ({ key: k, dir, per: teams.map((i) => (lines[i % N][k] || 0) * x1(i)), rank: teams.map((i) => ranks[k].get(i % N)) }));
   // (superlatives: a top three, or a bottom one, by how high; the side's best two)
   const supers = [0, 1].flatMap((s) => stats.map((x) => ({ side: s, key: x.key, dir: x.dir, v: x.per[s], rank: x.rank[s], worst: x.rank[s] === N })).filter((x) => x.rank <= 3 || x.worst).sort((a, b) => a.rank - b.rank).slice(0, 2));
   // (the matchups: each position's best player on each side, the positions where the two are best between them first)
@@ -58,8 +61,10 @@ export function previewOf(sport, teams, season = null) {
     const board = boardOf(sport, pos, season), avg = leagueAvg(sport, pos), keys = SHOWN[sport]?.[pos] || [];
     const sides = teams.map((tm) => { const mine = board.filter((x) => x.team === tm % N); const best = mine[0]; if (!best) return null;
       const sq = squadOf(sport, tm), idx = sq.findIndex((p) => p.name === best.name), p = sq[idx] || {}, l = playerLine(sport, tm, best.name, season);
-      return { name: best.name, idx, num: p.num, animal: p.animal, pos, worth: best.worth, rank: board.indexOf(best) + 1, of: board.length, stats: keys.map((k) => [k, l[k] || 0, avg[k] || 0]) }; });
+      // (each of his numbers with his rank in it among the regulars at his position: a strikeout kicked, a pick thrown, the fewer the better)
+      const rk = (k) => { const dir = (STATS[sport]?.[k] ?? 1) < 0 ? -1 : 1, mine = l[k] || 0; return 1 + board.filter((x) => (playerLine(sport, x.team, x.name, season)[k] || 0) * dir > mine * dir).length; };
+      return { name: best.name, idx, num: p.num, animal: p.animal, pos, worth: best.worth, rank: board.indexOf(best) + 1, of: board.length, stats: keys.map((k) => [k, (l[k] || 0) * x1(tm), (avg[k] || 0) * (tot ? gamesOf(sport, tm) : 1), rk(k)]) }; });
     return sides.every(Boolean) && keys.length ? { pos, sides } : null;
   }).filter(Boolean).sort((a, b) => Math.min(a.sides[0].rank, a.sides[1].rank) - Math.min(b.sides[0].rank, b.sides[1].rank));
-  return { sport, teams, stats, supers, matchups };
+  return { sport, teams, stats, supers, matchups, totals: tot };
 }

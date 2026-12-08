@@ -81,6 +81,7 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
   const scr = screen(TV_W, TV_H), low = document.createElement('canvas'); low.width = TV_W; low.height = TV_H;
   const lctx = low.getContext('2d'), img = lctx.createImageData(TV_W, TV_H);
   const crt = useGl ? glScreen(pic) : null, flat = crt ? null : pic.getContext('2d'); el.classList.toggle('nogl', !crt);
+  let view = { off: 0, held: null }; // (TV-20 the remote: what the viewer is watching against the live clock: paused, rewound, caught up)
   let channel = null, clock = () => 0, onEnd = null, ended = false, on = false, power = 0, lastPic = -1, paused = false, fresh = true, glowAt = -1, glowKey = '';
   const phase = (phases++ * 0.381966) % 1; // (its moment in each 24th of a second)
   // (the glass is drawn near the size it is shown, two to four of its pixels to one of the picture's, a whole number so
@@ -98,7 +99,17 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
     el, scr,
     get channel() { return channel; }, get on() { return on; },
     // what it shows: a channel, the clock it reads (seconds into it) and what to do when it ends
-    tune(ch, clk, end) { channel = ch; clock = clk || (() => 0); onEnd = end || null; ended = false; lastPic = -1; fresh = true; if (on) wake(set); return set; },
+    // TV-20 the remote: pause, play, back a few seconds, back to live (dev: on to the next segment, live or not)
+    remote: {
+      shown: () => (view.held ?? clock() + view.off),
+      get paused() { return view.held != null; }, get behind() { return view.held != null || view.off < -0.5; },
+      pause() { if (view.held == null) view.held = Math.max(0, clock() + view.off); lastPic = -1; },
+      play() { if (view.held != null) { view.off = Math.min(0, view.held - clock()); view.held = null; } lastPic = -1; },
+      back(s = 10) { if (view.held != null) view.held = Math.max(0, view.held - s); else view.off = Math.max(-clock(), view.off - s); lastPic = -1; },
+      live() { view = { off: 0, held: null }; lastPic = -1; },
+      skip(to) { const now = view.held ?? clock() + view.off; view.held = null; view.off = Math.max(view.off, to - clock()); void now; lastPic = -1; },
+    },
+    tune(ch, clk, end) { view = { off: 0, held: null }; channel = ch; clock = clk || (() => 0); onEnd = end || null; ended = false; lastPic = -1; fresh = true; if (on) wake(set); return set; },
     // turn it on or off (instant: no tube animation, as when a screen is already on when you walk up)
     power(want, instant) { on = !!want; if (instant) power = on ? 1 : 0; el.classList.toggle('on', on); wake(set); return set; },
     pause(p) { paused = !!p; },
@@ -114,10 +125,10 @@ export function tv({ gl: useGl = true, label = '' } = {}) {
       if (pic.style.opacity !== '1') pic.style.opacity = 1; if (!crt && fresh) pic.style.transform = `scale(${Math.min(1, power * 5)}, ${Math.max(0.01, power * 1.4 - 0.25)})`;
       if (channel && onEnd && !ended && clock() >= channel.total) { ended = true; onEnd(); }
       if (hidden()) { if (channel?.advance && now - movedAt >= 1) { movedAt = now; channel.advance(clock()); } return false; }
-      return !!channel && !paused && Math.floor(now * FPS + phase) !== lastPic; // a new picture, a step at a time
+      return !!channel && !paused && (view.held == null || lastPic < 0) && Math.floor(now * FPS + phase) !== lastPic; // a new picture, a step at a time (held by the remote: the one picture)
     },
     picture(now) {
-      lastPic = Math.floor(now * FPS + phase); channel.draw(scr, clock());
+      lastPic = Math.floor(now * FPS + phase); channel.draw(scr, view.held ?? Math.max(0, clock() + view.off));
       if (hidden()) return; // (stepped, not shown)
       scr.toImage(img); lctx.putImageData(img, 0, 0); if (crt) crt.upload(low); else { flat.imageSmoothingEnabled = false; flat.drawImage(low, 0, 0, pic.width, pic.height); }
       fresh = true;

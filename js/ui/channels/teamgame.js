@@ -58,10 +58,12 @@ export function teamStudio(seed, n, match, desk, o = {}) {
 }
 // The line along the bottom in words: the call's key filled with the player it names (who, of call.team's squad; who2,
 // of call.other's, else the same side's), the side, its code and n
+// a place in a table as said: 1st, 2nd, 3rd, 4th … 11th, 12th
+export const ord = (n) => t(n % 100 >= 11 && n % 100 <= 13 ? 'tv.pv.ord.n' : n % 10 === 1 ? 'tv.pv.ord.1' : n % 10 === 2 ? 'tv.pv.ord.2' : n % 10 === 3 ? 'tv.pv.ord.3' : 'tv.pv.ord.n', { n });
 export function callText(call, sd) {
   if (!call) return '';
   const tm = sd.c[call.team ?? 0], t2 = sd.c[call.other ?? call.team ?? 0], nm = (id, x = tm) => (id != null && id >= 0 ? x.squad[id]?.name ?? '' : '');
-  return t(call.key, { name: nm(call.who), name2: nm(call.who2, t2), team: tm.name, code: tm.code, n: call.n ?? 0 });
+  return t(call.key, { name: nm(call.who), name2: nm(call.who2, t2), team: tm.name, code: tm.code, code2: t2.code, n: call.n ?? 0, r1: call.r1 != null ? ord(call.r1) : '', r2: call.r2 != null ? ord(call.r2) : '', stat: call.stat ? t(call.stat) : '' });
 }
 // a studio show's match from around the league: a game between two (SP: the sport's rules, broadcast and highlights),
 // its clips and the channel to play them, marked Replay
