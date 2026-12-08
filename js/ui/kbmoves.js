@@ -12,7 +12,7 @@
 //   the spin (1): side-arm, the wrist turned over it, the arm across the body after it and the back leg kicked out;
 //   the bounce (2): let go higher, at the knee, flicked up, a hop off the front foot after it.
 // The approach by the roll's speed (slow, moderate, fast): its time, how far back the arm goes and how low the body.
-import { pose, bodyOf } from './body.js';
+import { pose, bodyOf, fk, legTo } from './body.js';
 import { move } from './moves.js';
 import { sited } from './bodyanim.js';
 import { toOld } from './sportbody.js';
@@ -110,4 +110,73 @@ function rollFrom(A, k, del, hand, build) {
   const root = [[at(1), 0], ...land.slice(0, -1).map((t, i) => [t, (xs[i] + (i ? xs[i - 1] : 0)) / 2]), [-STRIDE_T, xBack + stride * 0.35], [0, xBack + stride * 0.55], [THRU, xBack + stride * 0.7], [THRU + 0.48, xLast + 0.6]];
   const m = move({ body, keys, root, prints: pr, lift: 1.4 });
   return (t) => toOld(m(t), body, build);
+}
+
+// THE KICK (docs/ANIMATION.md, "Kickball: the kick"). From references: the soccer instep kick (Kellis & Katis 2007,
+// PMC3786235: the support foot 5–10 cm behind and 5–28 cm beside the ball (Hay); the hip extended up to 29° in the
+// backswing, the knee folding; through to contact with the hip flexed about 20° and the ankle pointed about 12°; the knee
+// straightening at 1,100–1,900°/s; an approach under 45° to the target (PMC4234773: the foot at 13.6 ± 1.7 m/s at contact,
+// youth players)), and Kickball's own reference pass (the thigh through first with the shin trailing, the knee leading;
+// an airborne kick's big follow-through near chest height with a hop off the plant foot; a grounder's short and low, the
+// body over the ball, stopping about hip height; a bunt only a push of the foot). Facing the target along +x; written
+// for the right foot and mirrored for the left.
+//   kind: 'air' (fly, pop, a whiff), 'line' (liner, slice), 'low' (grounder, dribbler), 'push' (a bunt); h: how high the
+//   ball is met (body units, its middle); pace: the kick's own (AN-7: 0.88 … 1.12)
+const KICKS = new Map();
+export function kickMove(tc, kind, h, foot = 'R', pace = 1, build = BUILDS.kickball) {
+  const key = [kind, Math.round(h * 4), foot, Math.round(pace * 50)].join(','); let m = KICKS.get(key);
+  if (!m) { m = { at: kickFrom(kind, h, foot, pace, build), by: new Map() }; KICKS.set(key, m); }
+  let f = m.by.get(tc); if (!f) { f = (t) => m.at(t - tc); m.by.set(tc, f); if (m.by.size > 300) m.by.delete(m.by.keys().next().value); }
+  return f;
+}
+export const KICK_START = 0.62; // (how long before contact the kick's move begins: the step in)
+// where the ball is met, against where the kicker started (the move's own space): ahead and to the kicking side
+export const KICK_AT = [0.95 * M, 0.3 * M];
+function kickPoses(kind) {
+  const loft = { air: -10, line: -3, low: 8, push: 4 }[kind], hi = { air: 120, line: 105, low: 85, push: 24 }[kind];
+  const arms = (l, r) => ({ shoulder: { L: l, R: r }, elbow: { L: { flex: 35 }, R: { flex: 40 } }, hand: 'relaxed' });
+  const set = { spine: { flex: 12 }, look: { flex: -10 }, hip: { flex: 26 }, knee: { flex: 22 }, ...arms({ flex: 20, abd: 18 }, { flex: 20, abd: 18 }) };
+  const step = { spine: { flex: 10 }, look: { flex: -8 }, ...arms({ flex: 28, abd: 16 }, { flex: -18, abd: 14 }) };
+  // (the plant: the support foot down beside the ball, its knee taking the weight; the kicking leg drawn back, the heel up
+  // behind, the hips turned back with it; the arm on the support side out and forward, the other back)
+  const plant = { spine: { flex: 4 + loft * 0.4, twist: -10 }, look: { flex: -6 }, hip: { L: { flex: 32 }, R: { flex: -24 } }, knee: { L: { flex: 28 }, R: { flex: 96 } }, ankle: { R: { flex: -30 } }, ...arms({ flex: 40, abd: 48 }, { flex: -30, abd: 26 }) };
+  // (cocked: the thigh coming through to under the hips, the shin still trailing: the knee leads)
+  const cock = { spine: { flex: 4 + loft * 0.6, twist: -6 }, look: { flex: -4 }, hip: { L: { flex: 34 }, R: { flex: -4 } }, knee: { L: { flex: 30 }, R: { flex: 112 } }, ankle: { R: { flex: -28 } }, ...arms({ flex: 36, abd: 58 }, { flex: -24, abd: 30 }) };
+  // (met: the leg all but straight through the ball, the ankle pointed; leant back to loft it, over it to keep it down)
+  const meet = { spine: { flex: loft, twist: 4 }, look: { flex: -loft * 0.5 }, hip: { L: { flex: 30 }, R: { flex: 22 } }, knee: { L: { flex: 30 }, R: { flex: 26 } }, ankle: { R: { flex: -14 } }, ...arms({ flex: 24, abd: 62 }, { flex: -12, abd: 34 }) };
+  // (on through and up: chest height for one in the air, hip height for one kept down; the body up off the plant foot)
+  const thru = { spine: { flex: loft * 1.3, twist: 12 }, look: { flex: -loft * 0.6 }, hip: { L: { flex: 18 }, R: { flex: hi * 0.6, abd: -10 } }, knee: { L: { flex: 22 }, R: { flex: 12 } }, ankle: { R: { flex: -10 } }, ...arms({ flex: 10, abd: 55 }, { flex: 20, abd: 30 }) };
+  const high = { spine: { flex: loft * 1.6, twist: 16 }, look: { flex: -loft * 0.7 }, hip: { L: { flex: 14 }, R: { flex: hi, abd: -16 } }, knee: { L: { flex: kind === 'air' ? 34 : 20 }, R: { flex: 8 } }, ankle: { R: { flex: -6 } }, ...arms({ flex: -6, abd: 50 }, { flex: 34, abd: 26 }) };
+  // (down onto the kicking foot ahead, and off: the first step for first)
+  const land = { spine: { flex: 14, twist: 6 }, look: { flex: -10 }, hip: { L: { flex: -6 }, R: { flex: 34 } }, knee: { L: { flex: 30 }, R: { flex: 32 } }, ...arms({ flex: -20, abd: 20 }, { flex: 30, abd: 16 }) };
+  return { set, step, plant, cock, meet, thru, high, land };
+}
+// (the approach: from behind and to the support side, 35° off the line to the target (an instep kick's, under 45°),
+// the body facing along its run; turned through to the target as it plants and kicks, and on past it after, the leg
+// carried across the body)
+const APPROACH_DEG = 35;
+function kickFrom(kind, h, foot, pace, build) {
+  const body = bodyOf('kickball'), P = kickPoses(kind), sp = (s) => pose(foot === 'R' ? s : mirrored(s)), q = (t) => t * pace;
+  const [bx, bz] = KICK_AT, sg = foot === 'R' ? 1 : -1, sup = foot === 'R' ? 'L' : 'R', th = (APPROACH_DEG * Math.PI) / 180;
+  const u = [Math.cos(th), Math.sin(th)], n = [-u[1], u[0]], D = 1.25 * M, S0 = [bx - D * u[0], bz - D * u[1]], along = (d, side) => [S0[0] + u[0] * d + n[0] * side, S0[1] + u[1] * d + n[1] * side];
+  // (the feet: a step in with the kicking foot along the run; the support foot planted beside the ball (its heel 0.14 m
+  // behind the ball's middle, 0.22 m to the side); the kicking leg free through the kick and down ahead and a little
+  // across after it; on a kick in the air the support foot hops forward off the ground with the follow-through)
+  const plant = [bx - 0.14 * M, bz - 0.22 * M], hop = kind === 'air', push = kind === 'push';
+  const kickP = [[-9, q(-0.58), ...along(0, 0.15 * M)], [q(-0.38), q(-0.1), ...along(0.5 * M, 0.12 * M), true], [q(push ? 0.34 : 0.44), 99, bx + (push ? 0.22 : 0.42) * M, bz - 0.06 * M]];
+  const supP = [[-9, q(-0.33), ...along(0, -0.15 * M)], [q(-0.12), hop ? q(0.1) : 99, ...plant], ...(hop ? [[q(0.3), 99, plant[0] + 0.22 * M, plant[1] + 0.02 * M]] : [])];
+  const flipZ = (ps) => ps.map((p) => [p[0], p[1], p[2], p[3] * sg, p[4]]);
+  const prints = { [foot]: flipZ(kickP), [sup]: flipZ(supP) };
+  const hipAt = [[q(-0.62), ...along(0, 0)], [q(-0.38), ...along(0.3 * M, 0)], [q(-0.12), plant[0] - 0.18 * M, plant[1] + 0.12 * M], [0, plant[0] - 0.06 * M, plant[1] + 0.14 * M], [q(0.22), plant[0] + 0.1 * M, plant[1] + 0.12 * M], [q(0.46), bx + 0.25 * M, bz - 0.05 * M]];
+  const root = hipAt.map(([t, x, z]) => [t, x, z * sg]);
+  // (which way the hips face, by key: along the run, turning through to the target, and past it)
+  const turn = (spec, f) => ({ ...spec, root: { ...(spec.root || {}), yaw: -APPROACH_DEG * f } }), A = (spec, f) => sp(turn(spec, f));
+  // (the contact pose: its kicking leg reached so the foot's top is behind the ball's middle at h, the hips where they are then)
+  const meet = sited(A(P.meet, 0.1), body), legs = (Q) => fk(Q, body).joints; meet.root = { ...meet.root, x: hipAt[3][1], z: hipAt[3][2] * sg };
+  { const r = 0.11 * M, aim = [bx - r - 0.06 * M, Math.max(r, h) + 0.05 * M, bz * sg]; let Q = meet; for (let it = 0; it < 3; it++) { const J = legs(Q), off = [J[`ankle${foot}`][0] - J[`ball${foot}`][0], J[`ankle${foot}`][1] - J[`ball${foot}`][1], J[`ankle${foot}`][2] - J[`ball${foot}`][2]]; Q = legTo(Q, body, foot, [aim[0] + off[0], aim[1] + off[1], aim[2] + off[2]]); } Object.assign(meet, Q); }
+  const keys = push
+    ? [[q(-0.62), A(P.set, 1)], [q(-0.38), A(P.step, 1)], [q(-0.12), A({ ...P.plant, hip: { L: { flex: 30 }, R: { flex: -6 } }, knee: { L: { flex: 28 }, R: { flex: 40 } } }, 0.5)], [0, meet], [q(0.18), A(P.thru, 0)], [q(0.42), A(P.land, -0.2)]]
+    : [[q(-0.62), A(P.set, 1)], [q(-0.38), A(P.step, 1)], [q(-0.12), A(P.plant, 0.7)], [q(-0.065), A(P.cock, 0.55)], [0, meet], [q(0.1), A(P.thru, -0.25)], [q(0.22), A(P.high, -0.45)], [q(0.46), A(P.land, -0.3)]];
+  const mv = move({ body, keys, root, prints, lift: 1.1 });
+  return (t) => toOld(mv(t), body, build);
 }

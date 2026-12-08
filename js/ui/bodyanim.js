@@ -70,7 +70,8 @@ export const pivotOf = (body, J, s) => (pitchOf(J, s) > 0 ? { at: J[`heel${s}`],
 // a planted foot held on its footprint (heelW: where its heel's flat print is, in the world; X: the root's way along
 // it): the leg reached to put the pivot there, the foot kept at the pitch it has, the toes laid flat once it tips
 const TOE_MAX = 55;
-export function holdFoot(P, body, s, heelW, X, knee = null, wantPitch = null) {
+export function holdFoot(P, body, s, heelW, X, knee = null, wantPitch = null, byHeel = false) {
+  // byHeel: a foot in the air, carried by its heel (a planted one turns on its heel or its ball, whichever is down)
   // knee: { want, w } — the knee the curves give, held to (by weight w) by choosing how far the heel is up: the heel's
   // rise is what lets the leg straighten as the body goes over the foot, so the knee bends and straightens as its curve
   // does and the foot's roll takes up the rest
@@ -85,7 +86,7 @@ export function holdFoot(P, body, s, heelW, X, knee = null, wantPitch = null) {
   }
   const want = wantPitch ?? pitchOf(fk(P, body).joints, s);
   for (let it = 0; it < 4; it++) {
-    const J = fk(P, body).joints, pv = pivotOf(body, J, s), target = [heelW[0] + pv.fromHeel - X, heelW[1], heelW[2]], an = J[`ankle${s}`];
+    const J = fk(P, body).joints, pv = byHeel ? { at: J[`heel${s}`], fromHeel: 0 } : pivotOf(body, J, s), target = [heelW[0] + pv.fromHeel - X, heelW[1], heelW[2]], an = J[`ankle${s}`];
     if (it && Math.hypot(pv.at[0] - target[0], pv.at[1] - target[1], pv.at[2] - target[2]) < 2e-4 && Math.abs(pitchOf(J, s) - want) < 2e-4) break; // (on its print and pitched: done)
     P = legTo(P, body, s, [target[0] + an[0] - pv.at[0], target[1] + an[1] - pv.at[1], target[2] + an[2] - pv.at[2]]);
     const now = pitchTo(P, body, s, want);
