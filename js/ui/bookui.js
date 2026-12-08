@@ -95,7 +95,7 @@ export function ticketEl(run, tk, o = {}) {
   if (!o.check && !o.toss && !o.nowOf) return el;
   // (TK-12b the ticket in your hand, and beside it how each of its bets stands on the set now, live; Check once it is
   // over, or give it up)
-  return h('div', { class: 'tk-held' }, el, h('div', { class: 'tk-side' }, o.nowOf ? trackRows(run, tk, o.nowOf) : null, h('div', { class: 'tk-acts' }, o.check && ready ? btn(tx('book.tk.check'), () => o.check(tk), () => tx('book.tk.check.tip'), 'small go') : null, o.toss ? btn('✕', () => o.toss(tk), () => tx('book.tk.toss.tip'), 'small tk-toss') : null)));
+  return h('div', { class: 'tk-held' }, el, h('div', { class: 'tk-side' }, o.nowOf ? trackRows(run, tk, o.nowOf) : null, h('div', { class: 'tk-acts' }, o.check && ready ? btn(tx('book.tk.window'), () => o.check(tk), () => tx('book.tk.window.tip'), 'small go') : null, /* (TK-13 cashed at the window, not on the ticket) */ o.toss ? btn('✕', () => o.toss(tk), () => tx('book.tk.toss.tip'), 'small tk-toss') : null)));
 }
 // BK-30a one ticket's bets as they stand on the set now (beside the ticket held): → the element
 export function trackRows(run, tk, nowOf) {

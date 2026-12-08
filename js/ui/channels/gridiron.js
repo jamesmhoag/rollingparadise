@@ -539,7 +539,15 @@ export const GP = {
   hips: pose('0.5,-18.5 0.3,-16 0,-9 -2.5,-12 -1,-9.5 2.5,-12 1,-9.5 1,-5 1.5,0 -1,-5 -1.5,0'),
   horn: pose('0,-19 0,-16 0,-9 1.5,-15 3,-17 2,-15.5 3.5,-17.5 1,-5 1,0 -1,-5 -1,0'),
   sigFirst: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 3,-16 6.5,-16 1,-5 1,0 -1,-5 -1,0'),
+  // GB-23 the white cap's signals for a foul: holding (a wrist gripped at the chest), interference (both hands pushed
+  // out), a personal foul (one hand chopping at the other wrist over his head), a face mask (a hand pulling down at
+  // his face), offside (hands on the hips: hips), a false start (the forearms rolled over each other: sigRoll)
+  sigHold: pose('0,-19 0,-16 0,-9 1.5,-13 3,-14.5 1.5,-12.5 3,-14 1,-5 1,0 -1,-5 -1,0'),
+  sigPush: pose('0,-19 0,-16 0,-9 2.5,-15 5.5,-15.5 2.5,-14.5 5.5,-15 1,-5 1,0 -1,-5 -1,0'),
+  sigChop: pose('0,-19 0,-16 0,-9 -0.5,-19 0,-22.5 2,-17.5 1,-21 1,-5 1,0 -1,-5 -1,0'),
+  sigMask: pose('0,-19 0,-16 0,-9 -1,-12 -1,-9 2.5,-16 1.5,-18.5 1,-5 1,0 -1,-5 -1,0'),
 };
+const SIG_OF = { hold: 'sigHold', dhold: 'sigHold', dpi: 'sigPush', rough: 'sigChop', mask: 'sigMask', offside: 'hips', false: 'sigRoll', delay: 'sigHold' };
 // the ball carried: a run's stride with the near arm tucked round the ball against the chest; or the far arm out
 // straight at a tackler, the stiff arm
 const tucked = (p) => { const q = p.map((x) => x.slice()); q[5] = [q[1][0] + 0.5, q[1][1] + 5]; q[6] = [q[1][0] + 2, q[1][1] + 2.5]; return q; };
@@ -607,6 +615,9 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'horn') { const sw = Math.sin(sec * Math.PI * 2 + n * 0.3) * 0.7; return GP.horn.map((p, i) => (i <= 1 || (i >= 3 && i <= 6) ? [p[0] + sw * (i <= 1 ? 1 : 0.6), p[1]] : p)); }
   if (key === 'sigTD') return GP.armsUp;
   if (key === 'sigFirst') return GP.sigFirst;
+  if (key === 'sigRoll') { const a2 = sec * 9; return GP.sigHold.map((p, i) => (i === 4 || i === 6 ? [p[0] + Math.cos(a2 + (i === 4 ? 0 : Math.PI)) * 0.9, p[1] + Math.sin(a2 + (i === 4 ? 0 : Math.PI)) * 0.9] : p)); }
+  if (key === 'hips') return GP.hips;
+  if (key === 'sigHold' || key === 'sigPush' || key === 'sigChop' || key === 'sigMask') { const pump = Math.floor(sec * 2.2 + n) % 2; return pump ? GP[key] : mix(GP[key], F.stand, 0.35); }
   if (key === 'fair') return Math.floor(sec * 4 + n) % 2 ? GP.sky : mix(GP.sky, F.stand, 0.4); // (GR-14 the fair catch: an arm up over his head, waved)
   if (key === 'coach') return Math.floor(sec * 0.7 + n) % 3 === 0 ? F.whistle : F.stand;
   // GB-9b the anthem: a hand over the heart (the helmet under the other arm); the singer, the microphone up at the mouth,
@@ -705,7 +716,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
   }
   for (const g of groups.values()) { g.sort((p, q) => q[0] - p[0]); list.add(Math.min(...g.map((x) => x[0])), () => { for (const [, fn] of g) fn(); }); }
   if (ball && !(carrier && ball[2] < 1.6)) { const sb = onScreen(c, [ball[0], ball[2], ball[1]]); if (sb) list.add(sb[2], () => drawBall(scr, c, ball)); } // (in the air or on the grass: with everyone else, by how near it is)
-  if (extra) extra(list);
+  if (extra) extra(list, c);
   list.flush();
   for (const sg of [1, -1]) if (near(sg)) posts(scr, c, sg);
 }
@@ -835,6 +846,34 @@ function officials(cast, o) {
   return A;
 }
 
+// GB-23 the flag: out of the hand of the official who saw it, at the moment he saw it, a bright little flop through the
+// air to the grass a few yards on toward the foul; there it lies till the penalty is sorted out. → { ci (which of the
+// crew threw it), from, to ([x, z]), ft (when, in the play) } or null. The crew in order: the white cap, the umpire,
+// the judge on the near sideline (z > 0), the far one, the back judge
+const FLAG_AIR = 0.65;
+const CREW_OF = { 0: 0, 1: 1, 2: 3, 3: 2, 4: 4 }; // (the sim's crew → the picture's: its line judges by the sideline they are on)
+function flagPath(cast, e, los0, sgn) {
+  const p = e?.pen; if (!p || p.ft == null) return null;
+  const ft = Math.max(0, p.ft), ball = e.act === 'snap' ? playAt(e, ft, e.q).ball : [los0[0], los0[1], 0], ci = CREW_OF[p.ref ?? 0] ?? 0;
+  const crew = officials(cast, { los: los0, sgn, ball: [ball[0], ball[1]], lag: e.act === 'snap' ? playAt(e, Math.max(0, ft - 0.5), e.q).ball : null, tt: e.act === 'snap' ? ft : null, end: 99, gun: e.form === 'gun' });
+  const from = crew[ci].at, spot = p.fd != null ? at(e.off, e.q, e.yl + p.fd, p.fw) : [ball[0], ball[1]], dx = spot[0] - from[0], dz = spot[1] - from[1], l = Math.hypot(dx, dz) || 1, go = Math.min(l * 0.8, 6) + 0.8;
+  return { ci, from, to: [from[0] + (dx / l) * go, from[1] + (dz / l) * go], ft };
+}
+// the official who threw it walks to the white cap, between him and the flag, and they talk it over, facing each other
+// (the white cap threw it himself: the umpire comes to him)
+function meet(crew, F, k) {
+  const a = crew[0], o = crew[F.ci === 0 ? 1 : F.ci], mid = [lerp(a.at[0], F.to[0], 0.5), lerp(a.at[1], F.to[1], 0.5)], u = smooth(clamp(k * 2.2, 0, 1));
+  for (const [m, sd] of [[a, -1], [o, 1]]) { const goal = [mid[0] + sd * 0.55, mid[1] + sd * 0.2], from = m.at; m.at = [lerp(from[0], goal[0], u), lerp(from[1], goal[1], u)]; m.key = u < 1 ? 'run' : 'coach'; m.v = 3; m.dist = u * Math.hypot(goal[0] - from[0], goal[1] - from[1]); m.head = u < 1 ? goal : [mid[0] - sd * 2, mid[1] - sd * 0.4]; }
+  return mid;
+}
+// the flag where it is u seconds after it left the hand (in the air for FLAG_AIR, then on the grass), drawn among the rest
+function flagThing(scr, list, c, F, u, sec) {
+  const v = clamp(u / FLAG_AIR, 0, 1), x = lerp(F.from[0], F.to[0], v), z = lerp(F.from[1], F.to[1], v), y = v < 1 ? 1.9 * (1 - v) + 1.6 * Math.sin(Math.PI * v) : 0.03;
+  const s = onScreen(c, [x, y, z]); if (!s) return;
+  list.add(s[2] - 0.02, () => { const n = Math.max(1, Math.round((c.F * 0.22) / s[2])), px = Math.round(s[0]), py = Math.round(s[1]);
+    if (v < 1) { const fl = Math.floor(sec * 14) % 2; scr.rect(px - (fl ? n : 0), py - n, n * 2 - (fl ? 0 : 1), n + fl, W); scr.set(px + n, py - n + 1, H); } // (tumbling, the cloth flopping over its weight)
+    else { const g = onScreen(c, [x, 0, z]); if (g) { scr.rect(Math.round(g[0]) - n, Math.round(g[1]) - 1, n * 2 + 1, Math.max(1, Math.round(n * 0.6)), W); scr.set(Math.round(g[0]) + n + 1, Math.round(g[1]) - 1, H); } } });
+}
 // GT-6 a team's mark at half size (six pixels square), for the bug: every other pixel of it
 // (a mark's part in the TV's greens, by how light its colour is)
 const toneOfPart = (team, g) => { const l = lightOf(partColour(logoSpec(team), g)); return l > 0.78 ? W : l > 0.55 ? H : l > 0.35 ? E : M; };
@@ -854,7 +893,7 @@ const BUG_OFF = new Set(['card', 'desk', 'halftime']);
 // quarter and the time left in a column at the right; under them the down and distance, the play clock (from 15 down,
 // or all the way on a no-huddle drive) and the station's sun. Beside it, as tall as it, the feed (bar)
 const BUG_H = 24, BUG_Y = SH - BUG_H - 1;
-const bugWidth = (sd, b) => { const sc = Math.max(...[0, 1].map((tm) => textWidth(String(b.score[tm])))), cd = Math.max(...[0, 1].map((tm) => textWidth(sd.c[tm].code))); return 4 + 7 + cd + 2 + 3 + sc + 4 + 2 + textWidth('00:00') + 2; };
+const bugWidth = (sd, b) => { const sc = Math.max(...[0, 1].map((tm) => textWidth(String(b.score[tm])))), cd = Math.max(...[0, 1].map((tm) => textWidth(sd.c[tm].code))); return Math.max(4 + 7 + cd + 2 + 3 + sc + 4 + 2 + textWidth('00:00') + 2, 2 + textWidth('4TH & 10') + 3 + textWidth('FLAG') + 4 + 10); }; // (GB-7d room on the bottom row for the down and distance and the play clock's box (or the flag's) beside it, the sun after)
 function bug(scr, f, sd, sec) {
   const b = f.b, fin = b.scene === 'final' || b.card === 'result';
   if (BUG_OFF.has(b.scene)) return 0;
@@ -872,11 +911,16 @@ function bug(scr, f, sd, sec) {
   scr.text(qs, rx - textWidth(qs), y, W); if (!fin) scr.text(clk, rx - textWidth(clk), y + 7, W);
   const y3 = y + 15; scr.rect(x0 + 1, y3 - 2, bw - 2, 1, M);
   emblem(scr, rx - 5, y3 + 2, 3, { sec }); // (the station's sun: Paradise Sports)
-  if (!fin && b.off >= 0 && b.down && !b.e?.try && !(b.e?.act === 'fg' && b.e.kind === 'pat') && b.e?.act !== 'kick' && b.kind !== 'kick' && !b.e?.td && !(b.e?.act === 'fg') && b.kind !== 'bench' && b.kind !== 'celebrate') { /* (no down on a try, a kickoff, or between a score and the kickoff) */
-    const dd = (b.yl + b.togo >= 100 ? t('tv.gi.goal', { d: DN[b.down - 1] }) : t('tv.gi.and', { d: DN[b.down - 1], n: b.togo })).toUpperCase(); scr.text(dd, x0 + 2, y3, b.flag && Math.sin(sec * 8) > 0 ? H : W);
-    if (b.pcl) { const left = Math.max(0, Math.ceil(lerp(b.pcl[0], b.pcl[1], f.k))), fast = b.e?.tempo === 'nohuddle' || b.e?.tempo === 'hurry';
-      if (left <= 15 || fast) { const str2 = `:${String(left).padStart(2, '0')}`, pw = textWidth(str2) + 4, px = x0 + 4 + textWidth(dd); if (px + pw < rx - 10) { scr.rect(px, y3 - 1, pw, 7, left <= 5 ? H : M); scr.text(str2, px + 2, y3, left <= 5 ? K : W); } } } } // (the play clock: its own box on the down and distance's row)
-  if (b.flag && Math.sin(sec * 8) > -0.3) { const fl = t('tv.gi.flag').toUpperCase(); scr.rect(x0 + 1, y3 - 1, textWidth(fl) + 4, 7, H); scr.text(fl, x0 + 3, y3, K); }
+  // GB-7d the down and distance always there while the game is on (KICKOFF for a kickoff, the try after a score);
+  // the play clock in its own box beside it whenever it is running; a flag takes the play clock's place (that time is
+  // not being used: both clocks stop while it is sorted out, GR-10b)
+  if (!fin) {
+    const e = b.e, tryOn = e?.try || (e?.act === 'fg' && e.kind === 'pat') || (e?.td && b.kind !== 'snap') || b.kind === 'celebrate', kick = e?.act === 'kick' || b.kind === 'kick';
+    const dd = (tryOn ? t(e?.try ? 'tv.gi.bug.two' : 'tv.gi.bug.try') : kick ? t('tv.gi.bug.kickoff') : b.off >= 0 && b.down ? (b.yl + b.togo >= 100 ? t('tv.gi.goal', { d: DN[b.down - 1] }) : t('tv.gi.and', { d: DN[b.down - 1], n: b.togo })) : '').toUpperCase();
+    if (dd) scr.text(dd, x0 + 2, y3, W);
+    const px = Math.max(x0 + 4 + textWidth(dd), rx - 10 - textWidth('FLAG') - 4);
+    if (b.flag) { const fl = t('tv.gi.flag').toUpperCase(), pw = textWidth(fl) + 4; if (px + pw <= rx - 7) { scr.rect(px, y3 - 1, pw, 7, Math.sin(sec * 6) > -0.6 ? W : H); scr.text(fl, px + 2, y3, K); } }
+    else if (b.pcl) { const left = Math.max(0, Math.ceil(lerp(b.pcl[0], b.pcl[1], f.k))), str2 = `:${String(left).padStart(2, '0')}`, pw = textWidth(str2) + 4; if (px + pw <= rx - 7) { scr.rect(px, y3 - 1, pw, 7, left <= 5 ? H : M); scr.text(str2, px + 2, y3, left <= 5 ? K : W); } } }
   return bw;
 }
 // GB-8b the booth calls the play as it happens, a line at a time along the bottom (the drop or the handoff, the throw
@@ -958,6 +1002,10 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     const inc = live && e.res === 'inc', rest = inc && tt > (e.rt || 2) ? playAt(e, (e.rt || 2) + 3.2, e.q).ball : null; // (an incompletion: the official goes to where the ball came to rest)
     const crew = officials(cast, { los: los0, sgn, ball: [s.ball[0], s.ball[1]], lag: live ? playAt(e, Math.max(0, Math.min(tt, e.rt || 2) - 0.5), e.q).ball : null, tt: live ? tt : null, end: (e.rt || 2) + (inc ? 1.2 : 0), spot: rest || endS, fetch: !!rest, gun: e.form === 'gun', sig });
     if (crew.fetched && tt > (e.rt || 2) + 1.2) s.ball = [crew.fetched[0], crew.fetched[1], 1.05];
+    // GB-23 the flag out of the hand of the official who saw it; at the conference after, he and the white cap together
+    const FP = !b.chor && e.pen ? flagPath(cast, e, los0, sgn) : null;
+    if (FP && tt >= FP.ft && tt < FP.ft + 0.45) { crew[FP.ci].key = 'sigFirst'; crew[FP.ci].head = FP.to; }
+    const mid = FP && b.kind === 'confer' ? meet(crew, FP, k) : null;
     A.push(...crew, ...sidelines(sd, sec, b.hype, b.cheer, null, { E, i: b.i ?? E.indexOf(e) }), ...edgesOf(sd, e, b, sec));
     // (the heading of a runner: where he is going, a moment on)
     // (each one's pace and heading from where he is a moment on: a runner going under a yard a second walks, and stood
@@ -1008,7 +1056,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       else if (e.act === 'kick' && tt < 1.15 && !b.chor) s.ball.axis = [0.15, 1, 0]; // (on the tee)
       else if (cr) { const hd = cr.head ? [cr.head[0] - cr.at[0], cr.head[1] - cr.at[1]] : [1, 0], l = Math.hypot(...hd) || 1; s.ball.axis = [hd[0] / l, 0.35, hd[1] / l]; }
       else s.ball.axis = [Math.cos(s.ball[0] * 3.1 + s.ball[1]), 0.05, Math.sin(s.ball[0] * 3.1 + s.ball[1])]; } // (down on its side)
-    paint(scr, camFor(s), sd, b, sec, A, s.ball, null, cr?.carry ? cr : null, s.net);
+    paint(scr, mid ? close([mid[0] + 1.5, 3.2, mid[1] + 9], [mid[0], 0.9, mid[1]], 0.62) : camFor(s), sd, b, sec, A, s.ball, FP && tt >= FP.ft ? (list, c) => flagThing(scr, list, c, FP, tt - FP.ft, sec) : null, cr?.carry ? cr : null, s.net);
   };
   const view = (scr, f, sec) => {
     let { b, k } = f;
@@ -1092,6 +1140,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       return;
     }
     if (b.kind === 'injury' || b.kind === 'helped') return injured(scr, b, k, sec);
+    if (b.kind === 'signal') return whiteCap(scr, b, k, sec);
     // ---- the plays ----
     if (b.chor) { const plan = { p: E[b.chor.p], e: b.e, after: b.chor.after, brk: b.chor.brk, line: b.chor.line }, tb = sec - b.chor.t0;
       field(scr, b, k, sec, b.e, tb, () => { const fo = focus(sec) || cached(b.e, 0); return mainCam(fo[0], fo[1]); }, (x) => betweenAt(plan, x), plan); return; }
@@ -1133,13 +1182,29 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     }
     // anything else (a whistle, a flag, a timeout, the two-minute warning): the main camera on the line of scrimmage
     const los = b.off >= 0 ? at(b.off, b.q, b.yl ?? 50, b.w ?? MID) : [0, 0], A = sidelines(sd, sec, b.hype, b.cheer);
-    A.push(...officials(cast, { los, sgn: b.off >= 0 ? GI.dirOf(b.off, b.q) : 1 }).map((a, n) => (n === 0 && (b.kind === 'flag' || b.flag) ? { ...a, key: 'coach' } : a)));
+    const crew0 = officials(cast, { los, sgn: b.off >= 0 ? GI.dirOf(b.off, b.q) : 1 }), pre = b.e?.act === 'flag' && (b.kind === 'flag' || b.kind === 'confer') ? flagPath(cast, b.e, los, b.off >= 0 ? GI.dirOf(b.off, b.q) : 1) : null;
+    // (GB-23 a flag before the snap: thrown at the line as the man moved, the official's arm out; then he and the white cap)
+    const fu = pre ? (b.kind === 'flag' ? k * b.dur - 0.25 : 9) : -1;
+    if (pre && fu >= 0 && fu < 0.45) { crew0[pre.ci].key = 'sigFirst'; crew0[pre.ci].head = pre.to; }
+    const mid0 = pre && b.kind === 'confer' ? meet(crew0, pre, k) : null;
+    A.push(...crew0);
     // (the players are on the field for it, ED-6: round the spot of the last play, waiting; at a whistle ending a half
     // or the game, walking off to their sidelines)
     const off = b.kind === 'whistle' ? ease(k) : 0;
     for (const tm of [0, 1]) for (let i = 0; i < 11; i++) { const sz = tm === 0 ? 1 : -1, a0 = [los[0] + (tm === b.off ? -1 : 1) * (2 + (i % 4) * 1.6) + hash(i * 7 + tm) * 2, los[1] + (i - 5) * 1.7];
       const p = [a0[0], lerp(a0[1], sz * (MID - 1), off * 0.7)]; A.push({ team: tm, i, at: p, key: off > 0.05 ? 'run' : 'set', head: off > 0.05 ? [p[0], sz * 40] : los, v: 1.4, dist: off * 15 }); }
-    paint(scr, mainCam(los[0], los[1]), sd, b, sec, A, null);
+    paint(scr, mid0 ? close([mid0[0] + 1.5, 3.2, mid0[1] + 9], [mid0[0], 0.9, mid0[1]], 0.62) : mainCam(los[0], los[1]), sd, b, sec, A, null, pre && fu >= 0 ? (list, c) => flagThing(scr, list, c, pre, fu, sec) : null);
+  };
+  // GB-23 the white cap's call: close on him, the flag a yellow blur on the grass behind; he points to the side that
+  // fouled, then gives the foul's own signal, over and over as the call is made (the words in the feed)
+  const whiteCap = (scr, b, k, sec) => {
+    const e = b.e, sgn = b.off >= 0 ? GI.dirOf(b.off, b.q) : 1, los = b.off >= 0 ? at(b.off, b.q, b.yl ?? 50, b.w ?? MID) : [0, 0], deep = e?.form === 'gun' ? 5 : 1.2;
+    const me = [los[0] - sgn * (deep + 5), los[1] + 3], fouled = e?.pen ? (e.pen.team === b.off ? -sgn : sgn) : sgn, pt = k < 0.28, A = sidelines(sd, sec, b.hype, b.cheer);
+    const camAt = [me[0] + sgn * 1.4, 1.75, me[1] + 5.2];
+    A.push({ team: -1, at: me, key: pt ? 'sigFirst' : SIG_OF[e?.pen?.kind] || 'sigHold', head: pt ? [me[0] + fouled * 10, me[1] + 2] : [camAt[0], camAt[2]], look: REF, animal: cast.ref, gear: CAP[W] });
+    for (let n = 0; n < 8; n++) { const tm = n % 2, p = [los[0] + (tm === b.off ? -1 : 1) * (2 + (n % 3) * 1.8), los[1] - 1 - n * 0.9]; A.push({ team: tm, i: [6, 11, 8, 13, 2, 15, 0, 17][n], at: p, key: 'set', head: me }); }
+    const F = e?.pen ? flagPath(cast, e, los, sgn) : null;
+    paint(scr, close(camAt, [me[0], 1.25, me[1]], 0.62), sd, b, sec, A, null, F ? (list, c) => flagThing(scr, list, c, F, 9, sec) : null);
   };
   // GR-20 a man down where the play ended: the trainers knelt over him, his teammates stood round, a knee taken; then up
   // between two trainers and off to his sideline (carted, if it is weeks), the crowd clapping him off

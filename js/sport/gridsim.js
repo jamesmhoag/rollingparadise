@@ -224,7 +224,7 @@ export function playSnap(ctx) {
     moves.push({ tt: t, kind: 'check', of: o.i, by: d.i, oi, di, res: s2.res, m: s2.m }); return s2;
   };
   // ---- the matchups ----
-  const live = [], moves = [], pens = [];
+  const live = [], moves = [], pens = []; let seen = {}; // (seen: who threw the last flag, when, at what: GB-23)
   let fp = null, faked = false, t = 0, over = false, res = null, car = null, tk = null, thr = null, td = -1, poss = 0, ballLoose = null, ball = { d: OF[8][0], w: w0, h: 0.4 }, rushOn = null, threw = false, hand = false;
   // GM-3 ground: in a matchup that is a contact (a block, a rush, a tackle, the rush on the passer) one man wants past
   // (the escaper, E: the defender off the run block, the rusher round the protection, the runner through the tackle, the
@@ -805,7 +805,7 @@ export function playSnap(ctx) {
     const c = D.find((x) => (x.mark === a && x.job === 'man') || (x.job === 'zone' && x.zoneOn === a)); if (!c || dist(a, c) > lookOf(c)) return;
     const s = duel(a, c, 'route', stage === 'release' ? { pow: 1.6, spd: 1.2 } : { agi: 1.5, tec: 1.3 }), m = s.res === 'rev' ? OPP[s.m] : s.m, k = (0.6 + s.by) * (s.res === 'nil' ? 0.45 : 1);
     const gain = (x, y) => (m === 'pow' ? T.gPow * x.ef.pow * (1 - T.powHold * y.ef.pow) : m === 'spd' ? T.gSpd * x.ef.spd * (1 - T.spdHold * y.ef.spd) : m === 'agi' ? T.gAgi * x.ef.agi * (1 - T.agiHold * y.ef.agi) : 0.5 * (T.gSpd + T.gAgi) * x.ef.tec * (1 - 0.5 * y.ef.tec));
-    if (s.res === 'win' && c.job === 'man' && c.disc < 0.5) { const g = trial([c], [a], 'grab', 'defending', 'running'); if (g.res === 'win') { if (g.m !== 'tec' && seenBy(c, a)) pens.push({ kind: 'dhold', who: c.i, side: 1 }); moves.push({ tt: t, kind: 'grab', by: c.i, of: a.i }); return; } } /* (missed his grab: the route's ground stands) */ // (beaten, the cover grabs him: the ground not given up, if nobody sees it)
+    if (s.res === 'win' && c.job === 'man' && c.disc < 0.5) { const g = trial([c], [a], 'grab', 'defending', 'running'); if (g.res === 'win') { if (g.m !== 'tec' && seenBy(c, a)) pens.push({ ...seen, kind: 'dhold', who: c.i, side: 1 }); moves.push({ tt: t, kind: 'grab', by: c.i, of: a.i }); return; } } /* (missed his grab: the route's ground stands) */ // (beaten, the cover grabs him: the ground not given up, if nobody sees it)
     if (s.res === 'win') c.trail = Math.min(5, c.trail + gain(a, c) * k * T.routeSep);
     else if (s.res === 'rev') c.trail = -1;
     else if (s.res === 'nil') { if (m === 'pow' && stage === 'release') a.beatTo = t + 0.35 * c.ef.pow; else c.trail = Math.max(0, c.trail - gain(c, a) * k * T.routeSep); }
@@ -973,7 +973,7 @@ export function playSnap(ctx) {
         if (s.m === 'spd' && (mu.tk2 === 'tackleSide' || mu.tk2 === 'tackleBehind')) { if (tripOf(r, a)) return; return; } // (MX-26 the trip: his balance against gravity; down, he still falls forward)
         const strip = (s.m === 'agi' || s.m === 'pow') && trial([a], [r], 'secure', 'tackling', 'carrying', ctx.dclock === 'stop' ? { agi: T.stripLate } : null).res === 'win'; // (MX-21 a strip or a hit won: the ball out only if he loses the fight for it)
         if (strip) { fumble(r, a); moves.push({ tt: t, kind: 'strip', by: a.i, of: r.i }); return; }
-        if (s.m === 'pow' && a.disc < 0.5 && trial([a], [r], 'grab', 'tackling', 'carrying').res === 'win' && seenBy(a, r)) pens.push({ kind: 'mask', who: a.i, side: a.side });
+        if (s.m === 'pow' && a.disc < 0.5 && trial([a], [r], 'grab', 'tackling', 'carrying').res === 'win' && seenBy(a, r)) pens.push({ ...seen, kind: 'mask', who: a.i, side: a.side });
         if (ctx.dclock !== 'keep' && Math.min(r.w, WID - r.w) < T.pushOut * (ctx.dclock === 'stop' ? 1.8 : 1) && s.m !== 'spd') { r.w = r.w < MID ? -0.4 : WID + 0.4; r.state = 'r'; tk = a; moves.push({ tt: t, kind: 'tackle', by: a.i, of: r.i, m: s.m, out: true }); endPlay('oob', a); return; } // (by the sideline: driven out of bounds)
         // down: a big hit stops him where he stands or drives him back; a wrap-up or a dive, he falls forward by his power
         const hp = holdOf(mu.as, 'pow'), low = s.m === 'spd' || mu.dive, rs = hyp(r.vd, r.vw), fall = mu.tk2 === 'tackleBehind' || mu.tk2 === 'tackleSide' ? T.gPow * (0.4 + 0.6 * r.ef.pow) * (0.6 + rng.next()) * (1 + rs * 0.06) /* (from behind or the side nothing stops him where he is: he goes down forward with his momentum) */ : s.m === 'pow' ? -T.gPow * hp * (1 - T.powHold * r.ef.pow) * (0.6 + s.by) : T.gPow * r.ef.pow * (1 - T.powHold * hp) * (0.6 + rng.next()) * (low ? 1 + rs * 0.08 : 0.7); // (high, he is stopped where he is hit; low, his legs taken, he goes on over, the further the faster he was)
@@ -990,7 +990,7 @@ export function playSnap(ctx) {
         const f = mu.flight; release(mu);
         if ((s.res === 'win' || s.res === 'through') && holds(b, a)) { catchIt(b, false); for (const x of mu.as) if (!x.eng && car === b) { engage('tackle', x, [b]); break; } moves.push({ tt: t, kind: 'strong', by: a.i, of: b.i }); return; } // (GM-32 there first, but the receiver's hands are the stronger: he takes it off him, the cover on him)
         if (s.res === 'win' || s.res === 'through') { const pick = picks(a, b); // (GM-28 and then his catch: a second shoot)
-          if (s.m === 'pow' && a.disc < 0.6 && trial([a], [b], 'interfere', 'defending', 'catching').res === 'win' && seenBy(a, b)) pens.push({ kind: 'dpi', who: a.i, side: 1, at: f.to[0] });
+          if (s.m === 'pow' && a.disc < 0.6 && trial([a], [b], 'interfere', 'defending', 'catching').res === 'win' && seenBy(a, b)) pens.push({ ...seen, kind: 'dpi', who: a.i, side: 1, at: f.to[0] });
           thr.by = a.i; if (pick) { thr.res = 'int'; poss = 1; becomeCarrier(a); moves.push({ tt: t, kind: 'int', by: a.i, of: b.i }); return; } thr.res = 'pbu'; moves.push({ tt: t, kind: 'pbu', by: a.i, of: b.i }); endPlay('inc'); return; }
         catchIt(b, s.res === 'rev');
         if (s.res === 'rev') { for (const x of mu.as) x.beatTo = t + rec(x) * 1.4; return; }
@@ -1092,7 +1092,7 @@ export function playSnap(ctx) {
   // official looks where the ball is (the referee and the umpire at the passer or the runner, the judges across at the
   // ball), watches one thing at a time (once he has his eyes on one, the next second is that), and cannot see through
   // bodies, so what is called is mostly in the open, behind the line, near the ball.
-  function flagHold(blk, def) { if (!blk || blk.side !== 0 || !def) return false; if (blk.disc >= 0.5 || blk.disc > (blk.p.disc ?? 0.5) * 0.7) return false; /* (worn: his discipline three tenths or more below his own, by his legs and his side's mood) */ if (seenBy(blk, def)) pens.push({ kind: 'hold', who: blk.i, side: 0 }); return true; }
+  function flagHold(blk, def) { if (!blk || blk.side !== 0 || !def) return false; if (blk.disc >= 0.5 || blk.disc > (blk.p.disc ?? 0.5) * 0.7) return false; /* (worn: his discipline three tenths or more below his own, by his legs and his side's mood) */ if (seenBy(blk, def)) pens.push({ ...seen, kind: 'hold', who: blk.i, side: 0 }); return true; }
   function seenBy(foul, on) {
     const sp = { d: on.d + (foul.d - on.d) * 0.35, w: on.w + (foul.w - on.w) * 0.35 }; // (the hands: on the man held, just his side of him)
     const bp = car ? [car.d, car.w] : ball.flight ? [ball.flight.to[0], ball.flight.to[1]] : [QB.d, QB.w];
@@ -1102,6 +1102,6 @@ export function playSnap(ctx) {
       const fd = bp[0] - o.d, fw = bp[1] - o.w, fl = hyp(fd, fw) || 1; // (looking at the ball)
       if ((vd * fd + vw * fw) / (l * fl) < Math.cos(T.refSpan)) continue; // (not where he is looking)
       let clear = true; for (const x of A) { if (x === on) continue; const u = ((x.d - o.d) * vd + (x.w - o.w) * vw) / (l * l); if (u <= 0 || u >= 1) continue; const px = o.d + vd * u - x.d, pw = o.w + vw * u - x.w; if (hyp(px, pw) < body(x) * 1.4) { clear = false; break; } /* (a body, his pads and his arms, in the way) */ }
-      if (clear) { o.busyTo = t + 1; return true; } }
+      if (clear) { o.busyTo = t + 1; seen = { ref: crew.indexOf(o), ft: Math.round(t * 100) / 100, fd: Math.round(sp.d * 10) / 10, fw: Math.round(sp.w * 10) / 10 }; return true; } }
     return false; }
 }

@@ -69,7 +69,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // (GR-20); every count is the player's, by his index
   const lu = [0, 1].map(() => Array.from({ length: 24 }, (_, i) => i)), hurt = [], outFor = [new Map(), new Map()];
   const PL = TM.map((tm) => [...tm.squad, ...tm.bench].map(() => ({ att: 0, cmp: 0, pyd: 0, ptd: 0, int: 0, car: 0, ryd: 0, rtd: 0, rec: 0, tgt: 0, cyd: 0, ctd: 0, tkl: 0, sk: 0, pick: 0, ff: 0, fgm: 0, fga: 0, xp: 0 })));
-  let q = 1, t = 0, off = 0, yl = 25, down = 1, togo = 10, w = MID, running = false, warned = false, hurry = false, otPoss = [0, 0], over = false, lastScore = -1, pc = 40, ran = false, tempo = 'huddle', setPc = 16;
+  let q = 1, t = 0, off = 0, yl = 25, down = 1, togo = 10, w = MID, running = false, warned = false, hurry = false, otPoss = [0, 0], over = false, lastScore = -1, pc = 40, ran = false, tempo = 'huddle', setPc = 16, admin = false, pc0 = 40;
+  const lateHalf = () => (q === 2 && left() <= 120) || (q >= 4 && left() <= 300);
+  const flagOf = (x) => (x ? { ref: x.ref, ft: x.ft, fd: x.fd, fw: x.fw } : {});
   const pl = (k, i) => playerOf(teams[k], lu[k][i]), legs = (k, i) => wind[k][i], ps = (k, i) => PL[k][lu[k][i]];
   const edge = (k) => T.edge * s[k];
   // (a man's numbers in a matchup, times this: his side's edge, his legs, his side's mood)
@@ -116,7 +118,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   };
   // (the 40-second play clock starts as a play ends: what is left of it at the snap is pc, whether the game clock ran
   // meanwhile is ran; both for the score bar, GB-7)
-  const between = () => { const r = runoff(); pc = clamp(Math.round(40 - r), 1, 39); ran = running && left() > 0 && warned !== 'due'; if (ran) tick(r); if (warned === 'due') { warned = true; running = false; ran = false; /* (it ran to the warning and stopped there) */ push('warn', { dt: 0, rt: 0 }); fin(ev.at(-1)); } };
+  // (GR-10b after a flag is enforced (an administrative stop) the play clock is set to 25, not 40: the snap that much sooner)
+  const between = () => { const base = admin ? 25 : 40; admin = false; const r = Math.max(1, runoff() - (40 - base)); pc = clamp(Math.round(base - r), 1, base - 1); setPc = Math.max(pc, Math.min(setPc, base - 2)); pc0 = base; ran = running && left() > 0 && warned !== 'due'; if (ran) tick(r); if (warned === 'due') { warned = true; running = false; ran = false; /* (it ran to the warning and stopped there) */ push('warn', { dt: 0, rt: 0 }); fin(ev.at(-1)); } };
   // ---- possession ----
   const turnover = (spotForNew, nw = w) => { off = 1 - off; yl = clamp(Math.round(spotForNew), 1, 99); down = 1; togo = Math.min(10, 100 - yl); w = hashOf(nw); running = false; hurry = false; if (q >= 5) otPoss[off]++; };
   const firstDown = () => { down = 1; togo = Math.min(10, 100 - yl); };
@@ -444,8 +447,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (pre >= 0) {
       const kind = offFoul ? 'false' : 'offside', P = PENALTIES[kind], yds = P.yds;
       const side = offFoul ? k : dk, gain = Math.sign(yds) * Math.min(Math.abs(yds), yds < 0 ? Math.floor(yl / 2) : Math.floor((100 - yl) / 2));
+      const fe = push('flag', { pen: { ref: offFoul ? 1 : (w > MID ? 3 : 2), ft: 0, kind, team: side, who: pre, yds: gain }, rt: 2 }); // (the down and distance as it was when the flag flew: GB-23)
       yl += gain; togo -= gain; if (togo <= 0) firstDown(); ST[side].pen++; ST[side].penYds += Math.abs(gain); mood[side] = Math.min(1, mood[side] + 0.08);
-      fin(push('flag', { pen: { kind, team: side, who: pre, yds: gain }, rt: 2 })); running = false; return;
+      fin(fe); running = running && !lateHalf(); admin = true; return; // (GR-10b dead before the snap: the clock as it was, on the ready)
     }
     // the calls, and a timeout to get out of a bad one once they see the defence (GR-18)
     // (GK-16 no huddle: the eleven on the field stay on, so the call is from their personnel; with a huddle, the
@@ -459,7 +463,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     for (const [place, j] of Object.entries(PERSONNEL[cl.pers] || {})) { subs.push([k, +place, lu[k][place]]); lu[k][place] = BENCH0 + j; }
     lastPers[k] = cl.pers;
     const form = cl.form, checked = call.pre.find((x) => x.kind === 'check');
-    const e = push('snap', { o, def: d, form, play: cl.name, pers: cl.pers, pid: cl.id, ...(subs.length ? { subs: Object.fromEntries(subs.map(([, pl2, ]) => [pl2, lu[k][pl2]])) } : {}), hurry, pc, ran, tempo, setPc: Math.round(setPc * 10) / 10, pre: call.pre, ...(checked ? { aud: call.pre.filter((x) => x.kind === 'check')[0].from, dchk: call.pre.some((x) => x.kind === 'dcheck' && x.s < checked.s) } : {}), ...(hail ? { hail: true } : {}) });
+    const e = push('snap', { o, def: d, form, play: cl.name, pers: cl.pers, pid: cl.id, ...(subs.length ? { subs: Object.fromEntries(subs.map(([, pl2, ]) => [pl2, lu[k][pl2]])) } : {}), hurry, pc, pc0, ran, tempo, setPc: Math.round(setPc * 10) / 10, pre: call.pre, ...(checked ? { aud: call.pre.filter((x) => x.kind === 'check')[0].from, dchk: call.pre.some((x) => x.kind === 'dcheck' && x.s < checked.s) } : {}), ...(hail ? { hail: true } : {}) });
     const r = play(o, d, form, yl, { ...S, pre: call.pre }, cl, call.ctx); Object.assign(e, outcome(r));
     e.rt = Math.round((r.tt + 0.6) * 100) / 100; // (how long the play takes, as it is seen: to the whistle and a moment after)
     ST[k].plays++;
@@ -469,18 +473,21 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // there, a hand in the face mask on the tackle), and a defender holding or a late hit on the passer
     let pen = null;
     const pf = (kind) => r.pens.find((x) => x.kind === kind);
-    if (pf('hold') && !turned && (yds > 0 || r.res === 'td')) pen = { kind: 'hold', team: k, who: pf('hold').who, yds: -Math.min(10, Math.floor(yl / 2)) };
-    if (!pen && pf('dpi') && r.res === 'inc') pen = { kind: 'dpi', team: dk, who: pf('dpi').who, yds: Math.max(1, Math.min(Math.round(pf('dpi').at), 99 - yl)) };
-    if (!pen && (r.kind === 'sack' || r.moves.some((m) => m.kind === 'hurry'))) { const hm = r.moves.find((m) => m.kind === 'hurried' || m.kind === 'hurry'), hb = hm ? (hm.kind === 'hurried' ? hm.by : hm.of) : -1, by = hb >= 11 && pl(dk, hb).disc < 0.65 && wins(tr('lateHit', pl(dk, hb), pl(k, QB), 'defending', 'passing')) ? hb : -1; /* (MX-21 a late shot: the man who got there after the ball was gone, undisciplined, and his shot won) */ if (by >= 0) pen = { kind: 'rough', team: dk, who: by, yds: Math.min(15, Math.floor((100 - yl) / 2)) }; }
+    if (pf('hold') && !turned && (yds > 0 || r.res === 'td')) pen = { ...flagOf(pf('hold')), kind: 'hold', team: k, who: pf('hold').who, yds: -Math.min(10, Math.floor(yl / 2)) };
+    if (!pen && pf('dpi') && r.res === 'inc') pen = { ...flagOf(pf('dpi')), kind: 'dpi', team: dk, who: pf('dpi').who, yds: Math.max(1, Math.min(Math.round(pf('dpi').at), 99 - yl)) };
+    if (!pen && (r.kind === 'sack' || r.moves.some((m) => m.kind === 'hurry'))) { const hm = r.moves.find((m) => m.kind === 'hurried' || m.kind === 'hurry'), hb = hm ? (hm.kind === 'hurried' ? hm.by : hm.of) : -1, by = hb >= 11 && pl(dk, hb).disc < 0.65 && wins(tr('lateHit', pl(dk, hb), pl(k, QB), 'defending', 'passing')) ? hb : -1; /* (MX-21 a late shot: the man who got there after the ball was gone, undisciplined, and his shot won) */ if (by >= 0) pen = { ref: 0, ft: Math.round(((hm?.tt ?? r.tt) + 0.3) * 100) / 100, kind: 'rough', team: dk, who: by, yds: Math.min(15, Math.floor((100 - yl) / 2)) }; }
     if (pen?.who != null && pen.who >= 0) { const side = pen.team, pi = pen.who >= 11 ? pen.who : pen.who; caution[side].set(lu[side][pi], Math.min(0.6, (caution[side].get(lu[side][pi]) ?? 0) + 0.25)); } // (GR-10a flagged once, he backs off it)
-    if (!pen && pf('mask') && r.res === 'tackle' && !turned) pen = { kind: 'mask', team: dk, who: pf('mask').who, yds: Math.min(15, Math.floor((100 - Math.min(99, yl + Math.max(0, yds))) / 2)) };
-    if (!pen && pf('dhold') && r.kind === 'pass' && !turned && (r.res === 'inc' || r.caught) && yds < 10) pen = { kind: 'dhold', team: dk, who: pf('dhold').who, yds: Math.min(5, Math.floor((100 - yl) / 2)) }; // (the cover seen grabbing, GR-10)
+    if (!pen && pf('mask') && r.res === 'tackle' && !turned) pen = { ...flagOf(pf('mask')), kind: 'mask', team: dk, who: pf('mask').who, yds: Math.min(15, Math.floor((100 - Math.min(99, yl + Math.max(0, yds))) / 2)) };
+    if (!pen && pf('dhold') && r.kind === 'pass' && !turned && (r.res === 'inc' || r.caught) && yds < 10) pen = { ...flagOf(pf('dhold')), kind: 'dhold', team: dk, who: pf('dhold').who, yds: Math.min(5, Math.floor((100 - yl) / 2)) }; // (the cover seen grabbing, GR-10)
     if (pen) { // enforced: the offence's back from the spot of the snap; the defence's on top of the play (from where it ended for a face mask)
       e.pen = pen; ST[pen.team].pen++; ST[pen.team].penYds += Math.abs(pen.yds); mood[pen.team] = Math.min(1, mood[pen.team] + 0.1);
       tick(Math.ceil(r.tt));
-      if (pen.team === k) { yl += pen.yds; togo -= pen.yds; e.res = 'pen'; e.yds = pen.yds; running = false; fin(e); return; }
+      // GR-10b both clocks stop while the flag is sorted out; after it, the game clock starts again on the ready (the
+      // play clock from 25) if the play would have left it running (in bounds, not incomplete), late in a half on the snap
+      const keep = r.res !== 'inc' && r.res !== 'oob' && r.res !== 'td' && !lateHalf(); admin = true;
+      if (pen.team === k) { yl += pen.yds; togo -= pen.yds; e.res = 'pen'; e.yds = pen.yds; running = keep; fin(e); return; }
       const base = pen.kind === 'mask' && (r.res === 'tackle') ? Math.max(0, yds) : 0; yl = Math.min(99, yl + base + pen.yds); e.yds = base + pen.yds; e.res = 'pen';
-      if (PENALTIES[pen.kind].first || base + pen.yds >= togo) { firstDown(); ST[k].first++; } else togo -= base + pen.yds; /* (a first down by penalty counts) */ running = false; fin(e); return;
+      if (PENALTIES[pen.kind].first || base + pen.yds >= togo) { firstDown(); ST[k].first++; } else togo -= base + pen.yds; /* (a first down by penalty counts) */ running = keep; fin(e); return;
     }
     // the result (GR-7, GR-9, GR-11, GR-13)
     const thrown = r.kind === 'pass' && !!r.thr;
@@ -532,13 +539,13 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const fieldGoal = (dist) => {
     const k = off, dk = 1 - k, iced = q === 4 && left() < 60 && Math.abs(lead(k)) <= 3 && tos[dk] > 0; // (a kick to win or tie late: the other side ices him, always)
     if (iced) { tos[dk]--; fin(push('to', { team: dk, why: 'ice' })); }
-    const blocked = wins(tr('blockKick', pl(dk, 12), pl(k, K_AT))), good = !blocked && kickGood(k, dist, iced ? 0.93 : 1), e = push('fg', { kind: 'fg', dist, good, blocked, rt: 4, pc, setPc: Math.round(setPc * 10) / 10, ran });
+    const blocked = wins(tr('blockKick', pl(dk, 12), pl(k, K_AT))), good = !blocked && kickGood(k, dist, iced ? 0.93 : 1), e = push('fg', { kind: 'fg', dist, good, blocked, rt: 4, pc, pc0, setPc: Math.round(setPc * 10) / 10, ran });
     ST[k].fga++; ps(k, K_AT).fga++; tick(5);
     if (good) { ST[k].fg++; ps(k, K_AT).fgm++; points(k, 3); fin(e); if (q >= 5 && otDone()) { over = true; return; } yl = 0; kickoff(k); return; }
     mood[k] = Math.min(1, mood[k] + 0.08); turnover(100 - Math.max(20, yl - 7)); fin(e);
   };
   const punt = () => {
-    const k = off, rk = 1 - k, Pp = pl(k, P_AT), e = push('punt', { pc, setPc: Math.round(setPc * 10) / 10, ran }); ST[k].punts++;
+    const k = off, rk = 1 - k, Pp = pl(k, P_AT), e = push('punt', { pc, pc0, setPc: Math.round(setPc * 10) / 10, ran }); ST[k].punts++;
     // GR-14b the punt and its protection: the punter 15 yards back, as football's stand (13 to 15: the snap there in
     // about 0.7 s, the ball off his foot about 2 s after the snap). Backed up, he can go only as deep as the end line
     // lets him (a yard and a half in front of it), so the call is the speed punt, max protect: a quicker operation, the
@@ -656,7 +663,7 @@ const PRE_CALL = (e, x) => {
   if (x.kind === 'dcheck') return { key: 'tv.gi.call.dshift', team: dk };
   return null;
 };
-export const PRE_SECS = 6, CARD_SECS = 5, TOSS_SECS = 5, HUDDLE_SECS = 2.4, LINE_SECS = 1.4, REPLAY_SECS = 3, AFTER_SECS = 2.4, WALKUP_SECS = 3.6;
+export const PRE_SECS = 6, CARD_SECS = 5, TOSS_SECS = 5, HUDDLE_SECS = 2.4, LINE_SECS = 1.4, REPLAY_SECS = 3, AFTER_SECS = 2.4, WALKUP_SECS = 3.6, CONFER_SECS = 2.6, SIGNAL_SECS = 3.6;
 // a flag's call and a runner's move's call, by kind
 const PEN_CALL = { false: 'tv.gi.pen.false', offside: 'tv.gi.pen.offside', delay: 'tv.gi.pen.delay', hold: 'tv.gi.pen.hold', dhold: 'tv.gi.pen.dhold', dpi: 'tv.gi.pen.dpi', rough: 'tv.gi.pen.rough', mask: 'tv.gi.pen.mask' };
 const INJ_CALL = { plays: 'tv.gi.call.inj.plays', game: 'tv.gi.call.inj.game', weeks: 'tv.gi.call.inj.weeks' };
@@ -736,7 +743,7 @@ export function broadcast(m) {
   // the clocks on the bar between plays (GB-7): the huddle and the line-up are the last seconds before the snap, so
   // both clocks count down through them at the real rate: the game clock if it was running, the play clock to its
   // number at the snap. (from: seconds before the snap the beat starts; dur: how long it is)
-  const ticking = (e, from, dur) => ({ clock: e.ran ? [Math.max(clk, e.t - from), Math.max(clk, e.t - from + dur)] : [e.t, e.t], pcl: e.pc != null ? [e.pc + from, e.pc + from - dur] : null });
+  const ticking = (e, from, dur) => ({ clock: e.ran ? [Math.max(clk, e.t - from), Math.max(clk, e.t - from + dur)] : [e.t, e.t], pcl: e.pc != null ? [Math.min(e.pc0 ?? 40, e.pc + from), Math.min(e.pc0 ?? 40, e.pc + from) - dur] : null });
   const live = (e, i, o = {}) => { const dur = Math.max(1.2, e.rt || 1.5) + (e.td && e.act === 'snap' ? 1.3 : 0), b = add(e.act, dur, // (a score: the run-in after it, GB-3)
     { e, i, ...before(e), clock: [e.t, Math.min(quarterSecs(e.q), e.t + e.dt)], ...o }); sync(e); return b; };
   tv.fixed('pre');
@@ -814,7 +821,11 @@ export function broadcast(m) {
     }
     if (e.act === 'back') { st.lu = st.lu.map((x, k) => (k === e.team ? x.map((v, j) => (j === e.slot ? e.who : v)) : x)); add('back', 1.6, { e, i, cam: 'coach', team: e.team, hype: 0.4, cheer: e.team, call: { key: 'tv.gi.call.back', team: e.team, who: e.who, ids: true } }); continue; }
     if (e.act === 'kick' && beats.at(-1)?.scene !== 'ad' && (E[i - 1]?.act === 'fg' || (E[i - 1]?.act === 'snap' && (E[i - 1].try || E[i - 1].safety)))) tv.window('score');
-    if (e.act === 'flag') { st.flag = true; const b = add('flag', 2.4, { e, i, ...before(e), hype: 0.45, cheer: 1 - e.pen.team, call: { key: PEN_CALL[e.pen.kind], team: e.pen.team, who: e.pen.who, n: Math.abs(e.pen.yds) } }); st.flag = false; sync(e); b.after = true; continue; }
+    // GB-23 a flag before the snap: thrown at the line, the white cap told what it was, his signal and the call; the spot
+    // and the down then moved. Both clocks stopped through it (GR-10b)
+    if (e.act === 'flag') { st.flag = true; const pc = { key: PEN_CALL[e.pen.kind], team: e.pen.team, who: e.pen.who, n: Math.abs(e.pen.yds) };
+      const b = add('flag', 1.6, { e, i, ...before(e), hype: 0.45, cheer: 1 - e.pen.team, call: { key: 'tv.gi.call.flagdown' } }); add('confer', CONFER_SECS, { e, i, ...before(e), hype: 0.35, cheer: -1, call: { key: 'tv.gi.call.flagdown' } }); add('signal', SIGNAL_SECS, { e, i, ...before(e), hype: 0.45, cheer: 1 - e.pen.team, call: pc });
+      st.flag = false; sync(e); b.after = true; continue; }
     // ---- GB-21 after a drive: the man who made it (or broke it) on his sideline, his day so far, his moment again ----
     if (drive && (e.act === 'kick' || (e.act === 'snap' && !e.try && e.off !== drive.k))) { benchShots(drive, i); drive = null; }
     // ---- the plays ----
@@ -901,7 +912,7 @@ export function broadcast(m) {
       else if (e.o === 'spike') o.call = { key: 'tv.gi.call.spike', team: k };
       else if (e.hail && e.res === 'inc') { o.call = { key: 'tv.gi.call.hailmiss', team: k }; o.hype = 0.8; o.cheer = 1 - k; }
       else if (e.try) { o.call = { key: e.good ? 'tv.gi.call.twogood' : 'tv.gi.call.twomiss', team: k }; o.hype = 0.8; o.cheer = e.good ? k : d; }
-      else if (e.pen) { o.call = { key: PEN_CALL[e.pen.kind], team: e.pen.team, who: e.pen.who, n: Math.abs(e.pen.yds) }; o.cheer = 1 - e.pen.team; o.hype = 0.5; o.flag = true; }
+      else if (e.pen) { o.call = { key: 'tv.gi.call.flagdown' }; o.cheer = 1 - e.pen.team; o.hype = 0.5; o.flag = true; } // (GB-23 the flag seen on the play; the call itself is the white cap's, after)
       else if (e.res === 'int') { o.call = { key: e.pick6 ? 'tv.gi.call.pick6' : 'tv.gi.call.int', ...nm(d, e.picked) }; o.hype = 1; o.cheer = d; }
       else if (e.res === 'fum') { o.call = { key: e.lost ? 'tv.gi.call.fumlost' : 'tv.gi.call.fumkept', ...nm(e.lost ? d : k, e.tk), who2: car, other: k }; o.hype = 0.95; o.cheer = e.lost ? d : k; }
       else if (e.safety) { o.call = { key: 'tv.gi.call.safety', ...nm(d, e.tk) }; o.hype = 1; o.cheer = d; }
@@ -918,6 +929,9 @@ export function broadcast(m) {
     // after it: the pile, a celebration, the replay (GB-4, GB-6)
     const scored = e.td || (e.act === 'fg' && e.kind === 'fg' && e.good) || e.safety;
     if (e.td) add('celebrate', 3, { cam: 'endzone', e, i, team: e.pick6 ? 1 - k : e.act === 'punt' || e.act === 'kick' ? (e.td === 1 ? e.off : e.act === 'kick' ? e.rec : 1 - e.off) : k, hype: 1, cheer: o.cheer });
+    else if (e.pen) { // GB-23 the flag: the play over, the flag on the grass; the official who threw it with the white cap; the white cap's signal and the call; then the spot and the down moved. Both clocks stopped (GR-10b)
+      const was = { ...before(e), clock: [clk, clk], flag: true, e, i }, pc = { key: PEN_CALL[e.pen.kind], team: e.pen.team, who: e.pen.who, n: Math.abs(e.pen.yds) };
+      add('after', AFTER_SECS, { ...was, hype: 0.4, cheer: o.cheer, settle: true }); add('confer', CONFER_SECS, { ...was, hype: 0.3, cheer: -1, settle: true }); add('signal', SIGNAL_SECS, { ...was, hype: 0.45, cheer: o.cheer, call: pc, settle: true }); }
     else if (e.act === 'snap' || e.act === 'kick' || e.act === 'punt') add('after', AFTER_SECS, { e, i, hype: Math.max(0.25, o.hype * 0.7), cheer: o.cheer, settle: true });
     // (GB-4b the play again at speed from the end zone, then its moment slowed, from the field's level on the sideline)
     if (big) { const [from0, to0] = replayWindow(e), d0 = Math.max(REPLAY_SECS, to0 - from0); /* (GB-4e the whole play, or from its first key moment to how it ended) */ add('replay', d0, { cam: 'endzone', rp: { i, t0: t, dur: d0, from: from0, to: to0 }, replay: true, hype: 0.5, e, i }); /* (at its own speed, on past the whistle to how it ended) */ clips.push({ t0: b.t - (beats[beats.indexOf(b) - 1]?.kind === 'line' ? beats[beats.indexOf(b) - 1].dur : 0), t1: t, team: o.cheer, i });

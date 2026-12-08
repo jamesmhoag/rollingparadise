@@ -75,7 +75,8 @@ ok(snaps.filter((e) => e.down === 3 && e.togo >= 8).filter((e) => e.def === 'box
   ok(oob((e) => late(e) && ctx.get(e).lead < 0) > oob((e) => late(e) && ctx.get(e).lead > 0), 'GK-6 behind late, the runner gets out of bounds; ahead, he stays in'); }
 // GR-5 the read leans the play
 const ypp = (f) => { const x = snaps.filter((e) => f(e) && !e.pen); return x.reduce((a, e) => a + (e.yds || 0), 0) / Math.max(1, x.length); };
-ok(ypp((e) => (e.o === 'in' || e.o === 'out') && e.def === 'prevent') > ypp((e) => (e.o === 'in' || e.o === 'out') && e.def === 'box'), 'GR-5 a run goes better against prevent than into a stacked box'); // (inside and outside runs together: prevent is rare)
+{ const run = (d) => snaps.filter((e) => (e.o === 'in' || e.o === 'out') && e.def === d && !e.pen), lighter = ['prevent', 'zone', 'man'].filter((d) => run(d).length >= 40); // (inside and outside runs together; a front only with enough runs against it to say: prevent is rare)
+  ok(lighter.length >= 2 && lighter.every((d) => ypp((e) => (e.o === 'in' || e.o === 'out') && e.def === d) > ypp((e) => (e.o === 'in' || e.o === 'out') && e.def === 'box')), 'GR-5 a run goes better against a lighter front (prevent, zone, man) than into a stacked box'); }
 ok(ypp((e) => e.o === 'screen' && e.def === 'blitz') > ypp((e) => e.o === 'screen' && e.def === 'zone'), 'GR-5 a screen beats the blitz');
 // GR-6 the conflicts
 const moves = snaps.flatMap((e) => e.moves || []);
@@ -100,7 +101,7 @@ ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some(
   // GK-11 the huddle breaks with about 20 on the play clock; without one, they are set long before
   const hud = snaps.filter((e) => e.tempo === 'huddle'), nh = snaps.filter((e) => e.tempo === 'hurry' || e.tempo === 'nohuddle');
   ok(hud.length && hud.every((e) => Math.abs(e.setPc + T.walkUp - T.huddleBreak) <= T.breakSpread + 1e-6 && e.pc < e.setPc), 'GK-11 a huddle breaks with about 20 on the play clock, the snap after they are set');
-  ok(nh.length && nh.every((e) => e.setPc >= 40 - T.hurrySet - 3 - 1e-6 && e.pc > 20), 'GK-11 with no huddle they are set and snap it with most of the play clock left');
+  ok(nh.length && nh.every((e) => e.setPc >= Math.min((e.pc0 ?? 40) - 2, 40 - T.hurrySet - 3) - 1e-6 && e.pc > (e.pc0 ?? 40) / 2), 'GK-11 with no huddle they are set and snap it with most of the play clock left (25 after a flag, GR-10b)');
   ok(moves.some((m) => m.kind === 'hot') && snaps.filter((e) => e.moves?.some((m) => m.kind === 'hot')).every((e) => e.def === 'blitz'), 'GM-23 the hot read, against the blitz only');
   ok(moves.some((m) => m.kind === 'greendog'), 'GM-22 a man-coverage defender whose man stays in to block comes after the passer');
   const spikes = snaps.filter((e) => e.o === 'spike'), hails = snaps.filter((e) => e.hail);
@@ -266,6 +267,16 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
     for (const k of [0.1, 0.6]) { const s = screen(TV_W, TV_H); try { ch.draw(s, b.t + b.dur * k); } catch (e) { threw = `${key}: ${e.message}`; } if (s.px.some((c) => c >= TONES)) tones = false; } }
   ok(!threw, `GB- every scene draws (${threw})`); ok(tones, 'GB- every picture is in the six tones'); }
 { const st = gridironStudio(5); const s = screen(TV_W, TV_H); let threw = null; try { for (const x of [1, 30, 90]) st.draw(s, x); } catch (e) { threw = e.message; } ok(!threw, `GB-13 the studio show draws (${threw})`); }
+
+// Stage 31: the flag (GR-10b, GB-23, GB-7d)
+{ const after = []; for (const m of games.slice(0, 30)) m.ev.forEach((e, j) => { if (e.pen) { const nx = m.ev.slice(j + 1).find((x) => x.act === 'snap' || x.act === 'fg' || x.act === 'punt'); if (nx && nx.q === e.q && nx.pc0 != null) after.push(nx); } });
+  ok(after.length > 10 && after.every((x) => x.pc0 === 25 && x.pc <= 25), 'GR-10b after a flag is enforced the play clock runs from 25');
+  const drawn = all.filter((e) => e.act === 'snap' && e.pen && ['hold', 'dpi', 'mask', 'dhold'].includes(e.pen.kind));
+  ok(drawn.length > 5 && drawn.every((e) => e.pen.ref >= 0 && e.pen.ref <= 4 && e.pen.ft >= 0 && e.pen.ft <= (e.rt ?? 9)), 'GB-23 a flag the matchups drew says which official saw it and when');
+  const bc = GI.broadcast(games.find((m) => m.ev.some((e) => e.act === 'snap' && e.pen))), B = bc.beats, j = B.findIndex((b) => b.kind === 'snap' && b.e?.pen), seq = B.slice(j + 1, j + 4);
+  ok(j >= 0 && seq.map((b) => b.kind).join() === 'after,confer,signal' && seq.every((b) => b.flag && b.clock[0] === b.clock[1] && b.down === B[j].down && b.togo === B[j].togo && b.yl === B[j].yl), 'GB-23 after a flagged play: the flag on the grass, the officials together, the white cap\'s signal; both clocks stopped, the old down and distance till then');
+  ok(B[j].call?.key === 'tv.gi.call.flagdown' && seq[2].call?.key?.startsWith('tv.gi.pen.'), 'GB-23 the flag seen on the play, the call made by the white cap');
+  const ch = gridironChannel(bc, { teams: [0, 4], records: [[9, 8], [7, 10]], forms: [1, -1] }), s = screen(TV_W, TV_H); let threw = null; try { for (const b of seq) ch.draw(s, b.t + b.dur * 0.5); } catch (e) { threw = e.message; } ok(!threw, `GB-23 the conference and the signal draw (${threw})`); }
 
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Grid Iron: the field, the teams, the kickoff, downs, the calls, the conflicts, scoring, the clock, the bets and the broadcast');
