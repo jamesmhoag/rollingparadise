@@ -1,0 +1,77 @@
+// A move on the sport rig (docs/ANIMATION.md, "One sport at a time"): what the gaits are to running, this is to a roll,
+// a kick, a catch. The body goes through keyed poses (each angle on an eased curve through its keys that never
+// overshoots one, slow in and out where it turns); each foot is either held on its footprint or carried between two
+// footprints on a low arc; the hips are carried along a path; and the legs are reached to the feet every frame, so a
+// planted foot never slides and a stride lands where it is put.
+//   move({ body, keys, root, prints, lift }) → (t) => the rig pose at t (its root.x the way travelled, P.downs the feet down)
+//     keys:   [[t, P]] rig poses (body.js pose()), in time order; the legs' angles in them are where the legs go
+//             between prints (the knees' bend, the feet's pitch), the rest is the pose
+//     root:   [[t, x]] how far forward the hips have gone (body units), eased through its keys; or none (stays at 0)
+//     prints: { L: [[land, lift, x, z]], R: [...] } each foot's footprints in turn: put down at land, held until lift,
+//             its heel at (x, z) on the ground (z: across, + right)
+//     lift:   how high a foot is carried between prints (body units; 1.2)
+import { fk, mixPose } from './body.js';
+import { holdFoot, shortOf, pitchOf, offGround, flatten, unflatten, sited } from './bodyanim.js';
+
+// a curve through (ts, vs) that eases in and out of each key where it turns there and passes through where it does not,
+// never beyond a key's value between keys (Fritsch–Carlson); held flat before the first and after the last
+export function track(ts, vs) {
+  const n = ts.length; if (n === 1) return () => vs[0];
+  const d = []; for (let i = 0; i < n - 1; i++) d.push((vs[i + 1] - vs[i]) / (ts[i + 1] - ts[i] || 1e-9));
+  const m = ts.map((_, i) => (i === 0 || i === n - 1 ? 0 : d[i - 1] * d[i] <= 0 ? 0 : (3 * (ts[i + 1] - ts[i - 1])) / ((2 * ts[i + 1] - ts[i] - ts[i - 1]) / d[i - 1] + (ts[i + 1] + ts[i] - 2 * ts[i - 1]) / d[i])));
+  return (x) => {
+    if (x <= ts[0]) return vs[0]; if (x >= ts[n - 1]) return vs[n - 1];
+    let i = 0; while (i < n - 2 && x > ts[i + 1]) i++;
+    const h = ts[i + 1] - ts[i], u = (x - ts[i]) / h, u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * vs[i] + (u3 - 2 * u2 + u) * h * m[i] + (-2 * u3 + 3 * u2) * vs[i + 1] + (u3 - u2) * h * m[i + 1];
+  };
+}
+
+export function move(o) {
+  const body = o.body, keys = o.keys.map(([t, P]) => [t, sited(P, body)]), lift = o.lift ?? 1.2, padY = body.F.footR * 0.7;
+  const rows = keys.map(([, P]) => flatten(P)), names = Object.keys(rows[0]), ts = keys.map(([t]) => t);
+  const curves = Object.fromEntries(names.map((k) => [k, track(ts, rows.map((r) => r[k] ?? rows[0][k]))]));
+  const rootX = o.root ? track(o.root.map(([t]) => t), o.root.map(([, x]) => x)) : () => 0;
+  const prints = o.prints || {};
+  // (where a foot is at t: on a print, or between two)
+  const footAt = (s, t) => {
+    const ps = prints[s] || []; if (!ps.length) return null;
+    if (t <= ps[0][1]) return { held: true, at: ps[0] };
+    for (let i = 0; i < ps.length; i++) {
+      const [land, up] = ps[i]; if (t >= land && t <= up) return { held: true, at: ps[i] };
+      const nx = ps[i + 1]; if (nx && t > up && t < nx[0]) { const u = (t - up) / (nx[0] - up), e = u * u * (3 - 2 * u); return { held: false, u, x: ps[i][2] + (nx[2] - ps[i][2]) * e, z: ps[i][3] + (nx[3] - ps[i][3]) * e, rise: Math.sin(Math.PI * u) * lift }; }
+    }
+    return { held: true, at: ps[ps.length - 1] };
+  };
+  // (the body as keyed and carried, before the feet: its pose at t)
+  const posed = (t) => { const row = {}; for (const k of names) row[k] = curves[k](t); const P = unflatten(keys[0][1], row); P.root = { ...P.root, x: rootX(t) }; return P; };
+  // (how far the hips must come down at t for the planted legs to reach their prints)
+  // (a foot on its way counts too: a stride reaching out for its print brings the hips down as it reaches, not as it lands)
+  const need = (t) => { let P = posed(t), d = 0;
+    for (let pass = 0; pass < 4; pass++) { let worst = 0; for (const s of ['L', 'R']) { const f = footAt(s, t); if (!f) continue; const heelW = f.held ? [f.at[2], padY, f.at[3]] : [f.x, padY + f.rise, f.z]; P = holdFoot(P, body, s, heelW, 0, null, Math.max(-0.9, pitchOf(fk(P, body).joints, s))); worst = Math.max(worst, shortOf(P, body, s, heelW)); }
+      if (worst < 1e-3) break; P.root = { ...P.root, y: P.root.y - worst }; d += worst; } // (again until it reaches: a leg stretched far forward is short by more than one drop makes up)
+    return d; };
+  // (worked out ahead, a 120th of a second apart, and eased: the hips go down into a stride before it lands, never with
+  // a drop in one frame; widened by a twentieth either side first, so the eased drop is never short of what is needed)
+  const DT = 1 / 120, t0 = ts[0], t1 = ts[ts.length - 1], n = Math.ceil((t1 - t0) / DT) + 1, raw = [];
+  for (let i = 0; i < n; i++) raw.push(need(t0 + i * DT));
+  const R = 6, wide = raw.map((_, i) => { let m = 0; for (let j = Math.max(0, i - R); j <= Math.min(n - 1, i + R); j++) m = Math.max(m, raw[j]); return m; });
+  const eased = wide.map((_, i) => { let a = 0, wsum = 0; for (let j = -R; j <= R; j++) { const q = wide[Math.max(0, Math.min(n - 1, i + j))], wt = R + 1 - Math.abs(j); a += q * wt; wsum += wt; } return a / wsum; });
+  const dropAt = (t) => { const f = Math.max(0, Math.min(n - 1, (t - t0) / DT)), i = Math.floor(f), u = f - i; return eased[i] + ((eased[Math.min(n - 1, i + 1)] ?? eased[i]) - eased[i]) * u; };
+  return (t) => {
+    let P = posed(t); P.root = { ...P.root, y: P.root.y - dropAt(t) };
+    // (a planted foot's pitch no steeper than its toes can bend flat under it: past that the toes would go into the ground)
+    const want = { L: Math.max(-0.9, pitchOf(fk(P, body).joints, 'L')), R: Math.max(-0.9, pitchOf(fk(P, body).joints, 'R')) }, held = {}, downs = {};
+    // (the planted feet first: where a straight leg cannot reach its print, the hips come down to it)
+    for (let pass = 0; pass < 3; pass++) for (const s of ['L', 'R']) {
+      const f = footAt(s, t); if (!f || !f.held) continue;
+      const heelW = [f.at[2], padY, f.at[3]]; P = holdFoot(P, body, s, heelW, 0, null, want[s]); held[s] = heelW; downs[s] = heelW;
+      if (pass === 0) { const sh = shortOf(P, body, s, heelW); if (sh > 1e-4) P.root = { ...P.root, y: P.root.y - sh }; }
+    }
+    // (a foot on its way: carried along between its prints, up off the ground and down onto the next)
+    for (const s of ['L', 'R']) { const f = footAt(s, t); if (!f || f.held) continue; P = holdFoot(P, body, s, [f.x, padY + f.rise, f.z], 0, null, want[s]); }
+    P = offGround(P, body, held);
+    P.downs = downs; P.world = 0;
+    return P;
+  };
+}

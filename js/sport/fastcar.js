@@ -219,7 +219,7 @@ export function simulate(seed, opts = {}) {
   // a wreck's slide this beat: on down the road, slowing, across towards where it comes to rest
   function slide(i) {
     if (wst[i] === 1) {
-      dn[i] = d[i] + wv[i]; wv[i] *= T.slideDecel; if (wrest[i] > 1) wrest[i] = sectionAt(dn[i]).width + 0.95; lf[i] += (wrest[i] - lf[i]) * T.slideAcross; // (by the wall on its side: the road's width where it is now) ln[i] = clamp(Math.round(lf[i]), 1, LANES);
+      dn[i] = d[i] + wv[i]; wv[i] *= T.slideDecel; if (wrest[i] > 1) wrest[i] = sectionAt(dn[i]).width + 0.95; lf[i] += (wrest[i] - lf[i]) * T.slideAcross; /* (by the wall on its side: the road's width where it is now) */ ln[i] = clamp(Math.round(lf[i]), 1, LANES);
       if (wv[i] < 0.06 && Math.abs(wrest[i] - lf[i]) < 0.08) { wst[i] = 2; lf[i] = wrest[i]; const w = wrecks.find((x) => x.car === i); if (w) w.rest = b + 1; }
     }
   }

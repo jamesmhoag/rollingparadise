@@ -2,7 +2,7 @@
 // (bodyanim.js) made from its passed starting poses (gaitposes.js), at its pace, with its squash and stretch, its accents
 // and the exaggeration that makes each its own body. tools/rig-anim.mjs draws, measures and films them.
 import { bodyOf, H, pose, fk } from './body.js';
-import { cycle } from './bodyanim.js';
+import { cycle, flatten, unflatten } from './bodyanim.js';
 import { POSES, fit } from './gaitposes.js';
 import * as RC from './runcycle.js';
 
@@ -67,9 +67,19 @@ export function gait(name, take, body = BODY0) {
 // the gaits a sport's body runs in, ready for locomotion() (bodyanim.js): each one's cycle, pace, stride and stance, and
 // standing still; made once a build (they take a moment)
 const SETS = new Map();
+// a cycle laid out once in a table, BAKE poses a stride, and read back between them: a cycle's own pose at a moment
+// reaches its planted legs to their footprints (a millisecond and more each), and a run asks for two or three of them a
+// frame; read from the table it costs next to nothing (the poses a 120th of a stride apart: no difference to the eye)
+const BAKE = 120;
+function baked(at, T) {
+  const base = at(0), rows = new Array(BAKE), row = (i) => (rows[i] ??= flatten(at((i / BAKE) * T))), keys = Object.keys(row(0)); // (each row worked out the first time it is wanted)
+  return (sec) => { const f = ((((sec / T) % 1) + 1) % 1) * BAKE, i = Math.floor(f) % BAKE, u = f - Math.floor(f), a = row(i), b = row((i + 1) % BAKE), o = {};
+    for (const k of keys) o[k] = a[k] + ((b[k] ?? a[k]) - a[k]) * u;
+    const P = unflatten(base, o); P.root = { ...P.root, x: 0 }; return P; };
+}
 export function gaitSet(body = BODY0) {
   if (SETS.has(body)) return SETS.get(body);
-  const gs = {}; for (const n of Object.keys(GAITS)) { const G = gait(n, 'after', body); gs[n] = { pace: G.pace, at: G.at, T: G.T, d: G.d }; }
+  const gs = {}; for (const n of Object.keys(GAITS)) { const G = gait(n, 'after', body); gs[n] = { pace: G.pace, at: baked(G.at, G.T), T: G.T, d: G.d }; }
   const st = POSES.find((q) => q.name === 'stand'), S0 = pose(st.base); S0.root = { ...S0.root, y: fk(S0, body).ground }; gs.stand = { pace: 0, pose: S0 };
   SETS.set(body, gs); return gs;
 }

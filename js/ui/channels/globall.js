@@ -193,7 +193,7 @@ function actor(scr, pose, x, y, dir, z, look, animal, sec, o = {}) {
   const round = o.plane === 'front' || o.plane === 'back' || Math.abs(o.turn || 0) > 0.25, heads = round ? { head3: head3(animal, { turn: Math.sin(sec * 1.3 + x) * 0.5, size: roundSize(animal) }) } : { head: (J) => headFor(animal, J, dir, o.as || 'stand', sec, headScale(z, animal)) }; // (one size against the body at every zoom, either way it faces: AN-10, AN-11)
   // (the sport rig, sportbody.js: the same pose on the anatomical body, its animal's head in the round at every angle)
   const draw = RIG.on ? drawSport : athlete, hd = RIG.on ? { head3: head3(animal, { turn: round ? Math.sin(sec * 1.3 + x) * 0.5 : 0, size: roundSize(animal) }), head3size: roundSize(animal) } : heads;
-  const at = { x: Math.round(x), y: Math.round(y), z, dir, plane: o.plane, build, sk, pat: o.pat, accent: o.accent, ...hd };
+  const at = { x: Math.round(x), y: Math.round(y), z, dir, plane: o.plane, pitch: o.pitch, build, sk, pat: o.pat, accent: o.accent, ...hd }; // (pitch: the camera looking down on them, so what is further off stands higher)
   const j = draw(scr, pose, look, { ...at, dry: true });
   if (o.draw === false) return j; // (only where the pose puts its joints)
   if (o.shadow !== false) { const fx0 = Math.min(j[FB][0], j[FF][0], j[HIP][0]), fx1 = Math.max(j[FB][0], j[FF][0], j[HIP][0]); const lx = LIGHT.side * LIGHT.len * 9 * z * Math.abs(LIGHT.sx); scr.toneEllipse(Math.round((fx0 + fx1) / 2 + 2 + lx * 0.5), Math.min(SH - 2, (o.floor ?? Math.round(y)) + 1), Math.round((fx1 - fx0) / 2 + 2.2 * z + Math.abs(lx) * 0.5), Math.max(1, Math.round(z * 0.6)), 1); } // (their shadow on the grass: ST-3 drawn out the way the sun throws it)
@@ -1111,6 +1111,7 @@ function gaitChain(keys, i, s) {
   let a = i; while (a > 0 && isG(a - 1)) a--;
   const vAt = (t) => { let j = a; while (isG(j + 1) && keys[j + 1][0] <= t) j++; const k0 = keys[j], k1 = keys[j + 1]; if (!isG(j + 1)) return k0[1].gaitV; const u = clamp((t - k0[0]) / (k1[0] - k0[0]), 0, 1); return k0[1].gaitV + (k1[1].gaitV - k0[1].gaitV) * u * u * (3 - 2 * u); };
   const g = keys[a][1], t0 = keys[a][0], p0 = (g.gaitV * t0) / strideLen(g.gaitV) + g.gaitN * 0.37;
+  if (RIG.on) return gaitRun((t) => vAt(t0 + t), { pxm: PX_M, pxu: BODY, phi0: g.gaitN * 0.37 })(s - t0); // (the sport rig's gaits, from the first of them)
   return runner(vAt, { t0, p0 })(s);
 }
 export const BACKPEDAL = (s) => mix(F[`b${(Math.floor(s * 10) % 8) + 1}`], F[`b${((Math.floor(s * 10) + 1) % 8) + 1}`], (s * 10) % 1);
@@ -1220,7 +1221,14 @@ export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   // (VA-6 o.eyes: a point on the picture they look at, the ball or whoever; turned to it in the pose's own units)
   // (FT-3 o.hand: [x, y, 'B' | 'F' | 'both'], a point on the picture a hand is put on, the arm's lengths kept)
   const sc = o.scale ?? BODY, toP = (q) => [((q[0] - x) / sc) * dir, (q[1] - ((o.y ?? FEET) - (o.lift || 0))) / sc], p3 = o.hand ? reachTo(p2, o.hand[2] || 'F', toP(o.hand), { lean: 2 }) : p2, p = keep(p0, o.eyes ? eyesOn(p3, toP(o.eyes)) : p3);
-  if (p0 && p0.rig && !p.rig) { p.rig = p0.rig; p.hold = p0.hold; } // (a run's own sport-rig pose kept through the finishing touches)
+  // (a pose on the sport rig (a run's own, or a mix with one in it) kept through the finishing touches, which go onto the
+  // rig as such: the manner's carriage and reach, the head nodded as eyesOn turned it, a hand put on its point)
+  if (p0 && (p0.rig || p0.pair) && !p.rig && !p.pair) {
+    if (p0.rig) { p.rig = p0.rig; p.hold = p0.hold; } else p.pair = p0.pair;
+    const m = kit.manner && o.style !== false ? kit.manner : null, ang = (q) => Math.atan2(q[HEAD][1] - q[NECK][1], q[HEAD][0] - q[NECK][0]);
+    const nod = o.eyes ? ang(p) - ang(p3) : 0;
+    p.touch = { size: m ? 1 + 0.08 * (m.size ?? 0) : 1, carriage: m ? 0.8 * (m.carriage ?? 0) : 0, nod, hand: o.hand ? { side: o.hand[2] || 'F', at: toP(o.hand) } : null };
+  }
   // (for the checks, tools/anim-slide.mjs: every figure drawn, its pose and where, and the ground's pan under it)
   if (scr.poseLog && o.draw !== false) scr.poseLog.push({ pose: p, x, y: (o.y ?? FEET) - (o.lift || 0), row: o.y ?? FEET, lift: o.lift || 0, ...(globalThis.__poseStack ? { at: new Error().stack.split('\n')[2] } : {}), dir, scale: sc, build: kit.build || 'globall', id: kit.id, side: kit.side, as: o.as, view: o.view || 'side', pan: scr.groundPan ?? 0 });
   if (kit.side != null && o.draw !== false && scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops', animal: kit.animal })) return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, draw: false }); // (left out for the camera check: its joints, nothing drawn)
