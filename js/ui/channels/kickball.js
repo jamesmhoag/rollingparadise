@@ -7,7 +7,7 @@
 // the same picture.
 import { stinger, stingerAt, replayEdges } from '../station.js';
 import { stopPlan, shotIn } from '../cutaway.js';
-import { W, E, S, K, H, M, lighter, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
+import { W, E, S, K, H, M, lighter, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y, HB, HF, screen } from '../pix.js';
 import { frame } from '../../sport/packing.js';
 import { ANIMALS } from '../../content/packers.js';
 import * as KB from '../../sport/kickball.js';
@@ -15,6 +15,8 @@ import * as BALL from '../../sport/ball.js';
 import { TEAMS, ORDER } from '../../content/teams.js';
 import { TUNING } from '../../content/tuning.js';
 import { BUILDS } from '../athlete.js';
+import { RIG, drawSport } from '../sportbody.js';
+import { rollMove } from '../kbmoves.js';
 import { commercial, anchors, hash, centred, studioShow, bottomLine, bigScreen } from './packing.js';
 import { DIVE } from '../animstate.js';
 import { reach, byHeight } from '../fit.js';
@@ -200,7 +202,9 @@ function rollView(scr, b, sec, sd, cast, o) {
   if (o.ball && o.ball[4] !== 'near') smallBall(scr, ...o.ball);
   if (o.kicker) drawAt(scr, o.kicker, o.s ?? sec, o.kat ?? PLATE[0] + side * (o.kx ?? 17), o.kside || -side, kit(sd, kt, b.who), sec, { scale: 1.3, y: PLATE[1] + 4 + (o.ky || 0), big: 1, lift: o.klift || 0, ground: o.kground, vary: o.kvary, ...(o.kside ? { as: o.kas || 'run' } : { view: 'front', as: 'flexFront' }) });
   if (o.extra) o.extra();
-  if (o.roller !== null) drawAt(scr, o.roller || 'hold', o.s ?? sec, o.rat ?? HAND[0] - 12, 1, kit(sd, ft, o.rid ?? b.rl), sec, { scale: 2.4, y: 126, big: 2, lift: o.rlift || 0, view: 'back', as: 'flexBack', shadow: false });
+  if (o.roller !== null) { const rj = drawAt(scr, o.roller || 'hold', o.s ?? sec, o.rat ?? HAND[0] - 12, 1, kit(sd, ft, o.rid ?? b.rl), sec, { scale: 2.4, y: o.ry ?? 126, big: 2, lift: o.rlift || 0, view: 'back', as: 'flexBack', shadow: false, pitch: o.rpitch });
+    // (the ball in the roller's hands up to the release: both, then the rolling hand's)
+    if (o.inHand && rj) { const h = o.inHand === 'both' ? [(rj[HB][0] + rj[HF][0]) / 2, (rj[HB][1] + rj[HF][1]) / 2] : rj[o.inHand === 'L' ? HB : HF]; smallBall(scr, h[0], h[1] + 1, 3, 0); } }
   if (o.ball && o.ball[4] === 'near') smallBall(scr, ...o.ball);
 }
 // The delivery is a bowler's: steps up the strip with the ball swinging back, down low on the front knee to let it go
@@ -208,12 +212,27 @@ function rollView(scr, b, sec, sd, cast, o) {
 // line; the finish is the delivery (a roll: the arm on up, the back leg across behind; a spin: side-arm, the arm across
 // the body and the leg kicked out; a bounce: let go from up high, and a hop).
 const RELEASE = [P.bowl, P.flick, P.skip], FINISH = [P.bowlEnd, P.spinEnd, P.bowl], APPROACH = [1.1, 0.9, 0.72];
+// (the roll camera looks down the strip from behind the roller, a little above them: what is further up it stands higher)
+const ROLL_PITCH = 0.25;
+// where the roller's rolling hand is at the release against where they are drawn from: so they are drawn with it on the
+// spot the ball sets off from
+const ANCHORS = new Map();
+function rollAnchor(rig, w, hand) {
+  if (ANCHORS.has(rig)) return ANCHORS.get(rig);
+  const j = drawSport(screen(SW, SH), rig(w), {}, { x: 0, y: 0, z: 2.4, dir: 1, plane: 'back', pitch: ROLL_PITCH, build: BUILDS.kickball, dry: true }), h = j[hand === 'L' ? HB : HF], out = [h[0], h[1]];
+  ANCHORS.set(rig, out); if (ANCHORS.size > 200) ANCHORS.delete(ANCHORS.keys().next().value); return out;
+}
 const sway = (q) => (wave(q, 2.2, 0) > 0.6 ? 'step1' : 'hold');
 function rollBeat(scr, b, k, sec, sd, cast) {
   const e = b.e, s = k * b.dur, w = b.wind, tc = w + b.travel, side = kickSide(man(sd, b.kt, b.who)), u = (s - w) / b.travel, A = Math.min(APPROACH[e.speed], w - 0.2);
   const fresh = b.newBall && w - A > 1.05; // (a new ball from the umpire first: thrown out from behind the catcher)
-  const roller = [[0, fresh ? 'ready' : sway], ...(fresh ? [[0.65, 'ready'], [0.8, P.mitt], [1, 'hold']] : []), [w - A, 'hold'], [w - A * 0.72, 'step1'], [w - A * 0.45, P.wind], [w - 0.12, P.wind], [w, RELEASE[e.del]], [w + 0.2, FINISH[e.del]], [w + 0.6, FINISH[e.del]], [w + 0.9, 'ready']];
-  const adv = clamp((s - (w - A)) / A, 0, 1), rat = HAND[0] - 12 + letGo(e, side) * adv, hop = e.del === 2 && s > w && s < w + 0.4 ? Math.round(Math.sin(((s - w) / 0.4) * Math.PI) * 4) : 0;
+  // (on the sport rig, kbmoves.js: the approach up the strip, the stride, the release and the follow-through as one move,
+  // its rolling hand put on the spot the ball sets off from; else the old figure's keys)
+  const rh = man(sd, 1 - b.kt, b.rl).foot === 'L' ? 'L' : 'R', rig = RIG.on ? rollMove(w, A, e.speed / 2, e.del, rh) : null;
+  const roller = rig ? [[0, fresh ? 'ready' : sway], ...(fresh ? [[0.65, 'ready'], [0.8, P.mitt], [1, 'hold']] : []), [w - A - 0.15, 'hold'], [w - A, rig], [w + 0.75, rig], [w + 1.05, 'ready']]
+    : [[0, fresh ? 'ready' : sway], ...(fresh ? [[0.65, 'ready'], [0.8, P.mitt], [1, 'hold']] : []), [w - A, 'hold'], [w - A * 0.72, 'step1'], [w - A * 0.45, P.wind], [w - 0.12, P.wind], [w, RELEASE[e.del]], [w + 0.2, FINISH[e.del]], [w + 0.6, FINISH[e.del]], [w + 0.9, 'ready']];
+  const adv = clamp((s - (w - A)) / A, 0, 1), hop = e.del === 2 && s > w && s < w + 0.4 ? Math.round(Math.sin(((s - w) / 0.4) * Math.PI) * 4) : 0;
+  const at0 = rig ? rollAnchor(rig, w, rh) : null, rat = rig ? HAND[0] + letGo(e, side) - at0[0] : HAND[0] - 12 + letGo(e, side) * adv;
   // the kicker, looking out at it: on their toes; two steps in, the plant, the swing, on through it and (in play) away for first
   const met = s - tc, play = e.res === 'play';
   const kseed = (b.who ?? 0) * 7 + Math.round((b.t ?? 0) * 10), pace = 0.88 + 0.24 * hash(kseed + 3), kk = e.play?.kind; // (AN-7: this kick's variant and pace)
@@ -239,7 +258,7 @@ function rollBeat(scr, b, k, sec, sd, cast) {
   if (e.steal && s > tc) { const st = s - tc, f = clamp((st - 0.32) / 0.4, 0, 1), third = e.steal.from + 1 === 3;
     catcher = st < 0.12 ? P.scoop : st < 0.32 ? P.heave : 'stand'; held = st < 0.32; ball = null;
     if (f > 0 && f < 1) ball = third ? [lerp(cx, SW + 12, f), lerp(PLATE[1] - 10, PLATE[1] - 4, f), 2, Math.sin(Math.PI * f) * 8] : [lerp(cx, HAND[0] - 4, f), lerp(PLATE[1] - 10, 140, f), 2 + 4 * f, Math.sin(Math.PI * f) * 22, 'near']; }
-  rollView(scr, b, sec, sd, cast, { roller, rat, rlift: hop, kicker, kx, ky, kat, klift, kvary: (play && s > tGo) || e.take ? undefined : kseed, kside: play && s > tGo - 0.06 ? -1 : 0, kground: play ? katOf : undefined, ump, s, cx, held, ball: thrown || ball, catcher });
+  rollView(scr, b, sec, sd, cast, { roller, rat, ry: rig ? HAND[1] - at0[1] : undefined, rpitch: rig ? ROLL_PITCH : undefined, inHand: rig && s > w - A - 0.15 && s < w ? (s < w - A * 0.55 ? 'both' : rh) : null, rlift: hop, kicker, kx, ky, kat, klift, kvary: (play && s > tGo) || e.take ? undefined : kseed, kside: play && s > tGo - 0.06 ? -1 : 0, kground: play ? katOf : undefined, ump, s, cx, held, ball: thrown || ball, catcher });
 }
 const AIRY = new Set(['fly', 'liner', 'pop', 'slice']);
 // After a roll that was not put in play. A take or a miss: the catcher down on the ball (across to its line), up with it

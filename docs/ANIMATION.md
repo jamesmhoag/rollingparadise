@@ -921,3 +921,48 @@ Still to do: building and baking the gaits costs about 0.8 s, once per body per 
 ### Tools
 - `node tools/beat-review.mjs <sport> <scene/kind> <out.png> [n] [fps] [crop] [zoom] [from,to] [seed] [new|old]`: one beat as broadcast, frame by frame, old against new. `CAMS=1` uses the replays' 3D cameras; `COLS` sets frames per row.
 
+### Step 2: the roll
+The old roller stood still on the strip, knelt and let go; from the camera behind them nothing showed the approach, the swing or the stride. The roll is now one move on the rig (`js/ui/kbmoves.js`), built with a new tool for moves (`js/ui/moves.js`).
+
+**The move tool.** A move is:
+- **key poses**, each angle on an eased curve through its keys that never overshoots one;
+- **footprints**, each foot held on its print or carried between prints on a low arc;
+- **a path for the hips.**
+
+The legs reach to their feet every frame. The hip height is planned ahead: how far the hips must come down for the legs to reach (planted feet, and a stride reaching out for its print) is worked out a 120th of a second apart, widened and eased, so the body goes down into a stride before it lands. It never drops in a frame. A planted foot's pitch is held no steeper than its toes can bend flat (about 50°). The kick and the catches will be built with this tool too.
+
+**References.**
+- **Ten-pin bowling** (Sensors 2023, PMC10575452: elite bowlers, IMU motion capture): the top of the backswing about shoulder height (1.69 ± 0.22 m on 1.88 m bowlers), 640 ± 95 ms from the slide foot's touch to release, the body carried at 2.6 m/s.
+- **Lawn bowls** (Bowls WA coaching study, six elite bowlers): the front knee bent about 90° at release, the back knee about 80°, the trunk 22° forward, the upper arm 53° behind at the front foot's touch.
+- **The underhand roll** (Human Kinetics' critical elements): step with the foot opposite the arm, keep the arm straight, let go below the waist, follow through at the target palm up.
+- **Kickball pitching:** start 1–2 m behind the rubber, let go off the fingertips at hip height or lower, a low-to-high arc.
+- **The game's own ball speeds:** 12.8 m to the plate in 1.5, 1.15 and 0.86 s at the three paces.
+
+**The move.**
+- **The approach:** steps of about 0.3 s, as many as the scene's time allows (two for a fast roll, three for a slow one), each foot lifted a moment after the other lands. The last is the long stride onto the front foot (the one opposite the rolling hand), 0.72–0.92 m. It lands 0.24 s before the release on a soft roll and 0.14 s on a hard one.
+- **The arm:** the ball held in both hands at the set, pushed out on the first step, let fall past the hip, and taken back to the top of the swing as the last step lands (42–64° behind, by pace), the shoulders opening to it and the other arm out for balance.
+- **The release:** deep on the front knee (90–95° written; the hips set 6–10 cm into the lunge so the planted legs bend into it), the back knee down toward the ground on its toes, the trunk 40–44° forward with the head up at the plate. The rolling arm hangs just ahead of straight down; the hand is on the spot the ball sets off from.
+- **The deliveries:**
+  - **The roll:** let go a hand off the ground, on through with the arm up at the plate.
+  - **The spin:** side-arm with the wrist turned over it, the arm across the body after it and the back leg kicked out.
+  - **The bounce:** let go higher, under the hip, flicked up, with the old hop after it.
+- **After:** the back foot comes up behind and through to beside the front one.
+- **Left-handed** rollers (their foot) get the same move mirrored.
+
+**On the broadcast.** The roll camera now looks down the strip at 14°, so the roller walks up into place from the foot of the picture. The ball is drawn in the hands until it is let go.
+
+**Its checks** (`tests/moves.mjs`), for every delivery at every pace, by either hand:
+- the planted feet held on their prints (under 0.1 units; measured under 0.06);
+- nothing under the ground;
+- every joint in its range;
+- the trunk and head no faster than 6 m/s, a swinging foot no faster than 16, and the rolling hand no faster than 1.3× its ball's average speed;
+- the roll let go a hand off the ground (the knuckles under 0.3 m), the spin and the bounce under the hip;
+- the follow-through up past the shoulder at the target (the spin's across the body);
+- 0.9–3.5 m up the strip to the release.
+
+The checks failed the first versions:
+- The release was at the knee, because the arm's angle was set against the leaning trunk, not the world.
+- The swings ran at 20 m/s: four steps had been squeezed into 0.72 s.
+- The hips dropped a unit in a frame as the stride landed.
+- A slow roll swung its arm as fast as a hard one.
+

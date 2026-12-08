@@ -102,6 +102,8 @@ export function pitchTo(P, body, s, want, of = pitchOf) {
 }
 // the lowest point of a foot's sole (heel, ball and toe tip, less their pads), in rig units above the ground
 export const lowOf = (Q, body, s, J = fk(Q, body).joints) => { const F = body.F; return Math.min(J[`heel${s}`][1] - F.footR * 0.7, J[`ball${s}`][1] - F.footR * 0.7, J[`toe${s}`][1] - F.footR * 0.45); };
+// a pose stood on the ground: its hips' height given (where it would stand), so it can be mixed and carried
+export const sited = (P, body) => (P.root.y == null ? { ...P, root: { ...P.root, y: fk(P, body).ground } } : P);
 // how far a held foot's pivot is still above its footprint (a straight leg that cannot reach it)
 export const shortOf = (P, body, s, heelW) => pivotOf(body, fk(P, body).joints, s).at[1] - heelW[1];
 // a foot behind the hips whose leg, out straight, is still short of its footprint: rolled up onto its ball (the heel

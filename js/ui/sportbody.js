@@ -69,7 +69,6 @@ function convert(pose, body, B, plane, hand, sk = null) {
   const grounded = B.snap !== false && pose && !pose.free && Math.min(...pose.map((q) => -q[1])) < 1.2;
   return fromOld(sk || oldRig(pose, plane, B), body, { grounded, hand });
 }
-const sited = (P, body) => (P.root.y == null ? { ...P, root: { ...P.root, y: fk(P, body).ground } } : P); // (a pose stood on the ground: its hips' height, so it can be mixed)
 // a pose as the rig has it: its own (a run's), or a mix of two (pose.pair: [a, b, share], from pix.js mix), each in turn
 // its own, a mix, or converted. In a mix out of a run, a foot the run has down stays where the run has it, and once
 // the move is most of the way in, steps (lifted) to where the move puts it: no slide into a pose
@@ -133,7 +132,7 @@ export function drawSport(scr, pose, look, o = {}) {
 // The pose is the eleven points (for everything that mixes poses, follows a hand or checks a foot) with the sport
 // rig's own pose on it (pose.rig), which drawSport draws as it is. The run is worked out from the start once (a
 // foot's spot depends on every step before it) and kept, a 120th of a second at a time.
-import { locomotion, pitchOf as footPitch, pivotOf, pitchTo, lowOf, flatten, unflatten } from './bodyanim.js';
+import { locomotion, pitchOf as footPitch, pivotOf, pitchTo, lowOf, flatten, unflatten, sited } from './bodyanim.js';
 import { gaitSet, M_UNIT } from './gaits.js';
 import { stepRate, FOOT } from './runcycle.js';
 const RUNS = new Map(), RUN_FPS = 120; // (a run worked out 60 times a second, and mixed between: the TV shows 24)
