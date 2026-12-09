@@ -867,7 +867,7 @@ export const KICK_TAIL = 0.7;
 export const WIDE_FIRST = 2.5, REACT_SECS = 2.2, REPLAY_SPEED = 0.5;
 // A dinger's shots (docs/ANIMATION.md, "Kickball: the dinger"). Once the ball is gone the story is the trot, so it is
 // cut up as a director would, never one wide shot held on a fence the ball has already left:
-//   the flight, high behind home (the field before the first cut; 1.2 s at least, two for any other play);
+//   the flight, high behind home (the field before the first cut; 1.5 s at least, as ED-2 asks of every shot);
 //   the wall: the outfielder back to it, leaping for one just over, out of room for one further, watching one that is
 //   way out (the close camera 'fence', its kind from how far over it went);
 //   the field again, following the runners (follow: 'runners');
@@ -880,16 +880,22 @@ export const WIDE_FIRST = 2.5, REACT_SECS = 2.2, REPLAY_SPEED = 0.5;
 function dingerCuts(p, e, star, across) {
   const H = p.hang, me = p.runners.find((r) => r.id === e.who), legs = me?.legs || [], seed = Math.floor(p.end * 977 + H * 131) % 1000;
   const w = p.wall, leapt = w && p.track?.[w.pos]?.acts.some((a) => a.act === 'leap'), how = leapt ? 'leap' : w?.there ? 'wall' : 'gone'; // (what the simulation had the outfielder do: up at the wall, back to it watching, or short of it)
-  const fa = Math.max(KICK_TAIL + 1.2, H - 1.1), fence = { cam: 'fence', a: fa, b: Math.max(H + 1.4, fa + 2.5), at: H, how }, end = across ? across.t0 : p.end; // (a low one, out before a wide shot could hold two seconds: the wide shot a moment, then the wall)
+  const fa = Math.max(KICK_TAIL + 1.5, H - 1.1), fence = { cam: 'fence', a: fa, b: Math.max(H + 1.4, fa + 2.5), at: H, how }, end = across ? across.t0 : p.end; // (a low one, out before a wide shot could hold two seconds: the wide shot a moment, then the wall)
   const lo = fence.b + 2, hi = end - 2, REACT = 2.6; // (the first close after the wall can start at lo, the last must end by hi)
   // (the kicker rounding a base: one they touch between, picked by the seed; the reactions, the roller and the fans in
   // an order by the seed, one in the time before the trot and one after it if they fit, the field between each)
   const bases = [1, 2, 3].map((n) => ({ n, t: legs.find((l) => l.b === n)?.t1 })).filter((x) => x.t && x.t - 1.5 >= lo && x.t + 1.5 <= hi);
   const pick = bases.length ? bases[seed % bases.length] : null, trot = pick && { cam: 'trot', a: pick.t - 1.5, b: pick.t + 1.5, at: pick.t, id: e.who, base: pick.n };
-  const kinds = (seed >> 3) % 2 ? ['roller', 'fans'] : ['fans', 'roller'], cuts = [fence];
+  // (the reactions: the roller, the fans and both benches, in an order by the seed, as many as fit; the reference cuts
+  // through a trot to whoever is reacting, the wide shot only between)
+  const pool = ['roller', 'fans', 'bench', 'benchOther'], kinds = []; for (let k = 0, q = seed; pool.length; k++, q = Math.floor(q / 3) + 7) kinds.push(pool.splice(q % pool.length, 1)[0]);
+  const cuts = [fence];
   const react = (a, b, tight = false) => { if (b - a < REACT || !kinds.length) return; const at = tight ? a : a + (b - a - REACT) * ((seed >> 5) % 3 === 0 ? 0 : 0.5); cuts.push({ cam: kinds.shift(), a: at, b: at + REACT, at }); }; // (tight: straight on from the shot before)
-  if (trot) { react(lo, trot.a - 2); cuts.push(trot); (seed >> 7) % 2 ? react(trot.b, hi, true) : react(trot.b + 2, hi); }
-  else react(lo, hi);
+  // (back to back where there is room: a reaction straight after another, no wide shot between them)
+  const fill = (a, b, tight) => { let at = a; while (b - at >= REACT && kinds.length) { react(at, b, tight); at = cuts.at(-1).b; tight = true; } };
+  if (trot) { fill(lo, trot.a, true); cuts.push(trot); fill(trot.b, hi, true); }
+  else fill(lo, hi, true);
+  cuts.sort((x, y) => x.a - y.a); for (let i = 0; i + 1 < cuts.length; i++) { const gap = cuts[i + 1].a - cuts[i].b; if (gap > 0 && gap < 2) cuts[i].b = cuts[i + 1].a; } // (no sliver of a wide shot between two: the one before held on)
   if (across) cuts.push({ ...across, a: Math.max(across.t0, cuts.at(-1).b + 2), b: across.t1 });
   return cuts.map((c, i) => ({ ...c, follow: i ? 'runners' : undefined }));
 }

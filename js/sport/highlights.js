@@ -43,6 +43,7 @@ export const SLOW = 0.4, ZOOM = 2;
 // made it (from just before ta), through the key instant when that follows close on (within NEAR), else just the action
 export const AFTER = 0.4, BEFORE = 0.4, NEAR = 1.3, ACTION = 0.9;
 export function slowOf(m) {
+  if (m.rx && m.tk - (m.ta ?? m.tk) > NEAR) return [m.tk - 1.2, m.tk + 0.5]; // (KB-45 a kickball play slowed where it was decided, the turn, the catch or the slide, not at the kick)
   const ta = m.ta ?? m.tk - 0.5, a = ta - BEFORE;
   return m.tk - ta <= NEAR ? [a, m.tk + 0.35] : [a, ta + ACTION];
 }
@@ -54,8 +55,12 @@ export function replayOf(m) {
     const lead = k === 'flag' || k === 'wire' ? 5 : 3.2;
     return { live: [m.tk - lead, m.tk + (k === 'crash' ? 1.6 : AFTER + 0.1)], slow: [m.tk - (k === 'crash' ? 1.2 : 0.9), m.tk + 0.4], speed: k === 'flag' || k === 'wire' ? 0.3 : SLOW, zoom: ZOOM };
   }
+  // (KB-45: a kickball play as the reference highlight packages cut it: on through how it ended and the reaction (m.rx,
+  // the end of the bench's shot or the runner at the bag after it), at most REACT_MAX past the key moment)
+  if (m.rx) return { live: [m.t0, Math.min(m.rx, m.tk + REACT_MAX)], slow: slowOf(m), speed: SLOW, zoom: ZOOM };
   return { live, slow: slowOf(m), speed: SLOW, zoom: ZOOM };
 }
+export const REACT_MAX = 6;
 // how long a moment's replay runs on screen
 export const replaySecs = (m, r = replayOf(m)) => r.live[1] - r.live[0] + (r.slow ? (r.slow[1] - r.slow[0]) / r.speed : 0);
 
@@ -163,13 +168,16 @@ function kickball(bc) {
     // the play: from the roll, through its last shot of the play (field or close), key at the moment a close camera was there for
     let n = i + 1; while (n < B.length && B[n].e === e && ['play', 'settle'].includes(B[n].kind)) n++;
     const close = B.slice(i + 1, n).find((x) => x.scene === 'close' && x.at != null), wind = b.wind ?? 0;
+    // (the reaction after it: the runner at the bag and the bench, the shots before its replay)
+    let r = n; while (r < B.length && ((B[r].e === e && B[r].kind === 'settle') || B[r].scene === 'dugout')) r++;
+    const rx = r > n ? endOf(B[r - 1]) : null;
     const tk = close ? close.t + ((close.at - close.pt[0]) / (close.pt[1] - close.pt[0])) * close.dur : (B[i + 1]?.t ?? endOf(b)) + 0.6;
     const ta = b.t + wind * (b.dur / (b.wind + b.travel || 1)), t0 = ta - 0.4, t1 = endOf(B[n - 1]), side = e.kt, score = e.after.score.slice();
     const walkoff = final && e.half === 1 && e.after.score[1] > e.after.score[0], lead = p.runs > 0 && Math.sign(e.after.score[e.kt] - e.after.score[1 - e.kt]) !== Math.sign(e.score[e.kt] - e.score[1 - e.kt]);
     const tags = []; if (walkoff) tags.push('walkoff', 'decider'); if (lead && !walkoff) tags.push('lead');
-    if (p.res === 'dinger') { const x = mk('kickball', 'dinger', { side, pl: e.who, t0, ta, tk, t1, score, runs: p.runs, tags }); if (p.runs >= 4) { x.tags.push('grandslam'); x.w += 3; } out.push(x); }
-    else if (p.dp) out.push(mk('kickball', 'dp', { side: 1 - e.kt, pl: e.rl, t0, ta, tk, t1, score, tags }));
-    else if (p.runs > 0) out.push(mk('kickball', 'score', { side, pl: e.who, t0, ta, tk, t1, score, runs: p.runs, tags, w: KINDS.kickball.score + (lead ? 1 : 0) }));
+    if (p.res === 'dinger') { const x = mk('kickball', 'dinger', { side, pl: e.who, t0, ta, tk, t1, rx, score, runs: p.runs, tags }); if (p.runs >= 4) { x.tags.push('grandslam'); x.w += 3; } out.push(x); }
+    else if (p.dp) out.push(mk('kickball', 'dp', { side: 1 - e.kt, pl: e.rl, t0, ta, tk, t1, rx, score, tags }));
+    else if (p.runs > 0) out.push(mk('kickball', 'score', { side, pl: e.who, t0, ta, tk, t1, rx, score, runs: p.runs, tags, w: KINDS.kickball.score + (lead ? 1 : 0) }));
     if (final && !walkoff) out.push(mk('kickball', 'last', { side: 1 - e.kt, pl: e.rl, t0, ta, tk, t1, score }));
     else if (walkoff) { const x = out.at(-1); if (x?.tk !== tk) out.push(mk('kickball', 'last', { side, pl: e.who, t0, ta, tk, t1, score, tags })); else x.w = Math.max(x.w, 7); }
   }
@@ -361,6 +369,8 @@ export function recapOf(sport, show, budget = RECAP_SECS, moments = momentsOf(sp
 // game still has a reel), a mix of kinds (KIND_MAX), the decider always; shown in the order they happened, each at speed in the match's own
 // cameras; the MATCH_SLOW best scoring plays among them again, slowed. Plays that run into each other are one stretch.
 // The celebration closes it. Inside `budget` seconds: past it, the least merit goes first.
+// (KB-45 a sport whose every play in the reel is shown again slowed, as the reference packages do, budget allowing)
+export const EVERY_SLOW = new Set(['kickball']), slowCap = (sport) => (EVERY_SLOW.has(sport) ? MATCH_MAX : MATCH_SLOW);
 export const MATCH_SECS = 150, MATCH_GAP = 0.8, MATCH_SLOW = 4, MATCH_MAX = 10, MATCH_MIN = 3, KIND_MAX = 3, KIND_MAX_BIG = 6;
 export const SCORING = { packing: ['slam', 'pin', 'sub', 'reversal'], fastcar: ['lead', 'flag', 'crash'], beast: ['lead', 'wire'], globall: ['goal', 'header', 'shootout'], kickball: ['dinger'], dribblehoops: ['dunk', 'three', 'winner'] , gridiron: ['td', 'fg', 'winner', 'pick'] };
 export const isScoring = (m) => SCORING[m.sport]?.includes(m.kind) || m.tags.includes('decider') || m.tags.includes('walkoff') || m.tags.includes('grandslam') || (m.kind === 'score' && (m.runs >= 2 || m.tags.includes('lead')));
@@ -388,7 +398,7 @@ export function matchReelOf(sport, show, moments = momentsOf(sport, show), budge
       else clips.push({ live: live.slice(), ms: [m] });
     }
     for (const c of clips) { c.m = c.ms.slice().sort((a, b) => meritOfM(b) - meritOfM(a))[0]; c.slow = null; }
-    const slows = clips.filter((c) => c.m.kind !== 'celebrate' && (isScoring(c.m) || meritOfM(c.m) >= (BAR[sport] ?? 4) + 3) && replayOf(c.m).slow).sort((a, b) => meritOfM(b.m) - meritOfM(a.m)).slice(0, MATCH_SLOW);
+    const slows = clips.filter((c) => c.m.kind !== 'celebrate' && (EVERY_SLOW.has(sport) || isScoring(c.m) || meritOfM(c.m) >= (BAR[sport] ?? 4) + 3) && replayOf(c.m).slow).sort((a, b) => meritOfM(b.m) - meritOfM(a.m)).slice(0, slowCap(sport));
     for (const c of slows) { const r = replayOf(c.m); c.slow = { slow: r.slow, speed: r.speed, zoom: r.zoom }; }
     return clips;
   };

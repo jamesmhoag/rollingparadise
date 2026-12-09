@@ -1103,7 +1103,9 @@ function finalUp(scr, b, k, sec, sd) {
   for (const [id, x, ph] of [[3, 44, 0], [0, 90, 1.7]]) drawAt(scr, (q) => (Math.sin(q * 7 + ph) > 0 ? P.arms : P.clap), sec, x, 1, kit(sd, w, id), sec, { lift: Math.round(Math.max(0, Math.sin(sec * 7 + ph)) * 10), view: 'front', as: 'flexFront' });
 }
 const CLOSE3 = new Set(['base', 'home', 'trot', 'fence', 'catch']); // (the close cameras drawn on the simulation in 3D)
-const CLOSE = { catch: catchCam, fence: fenceCam, base: baseCam, home: homeCam, getball: getBall, nextup: nextUp, trot: trotCam, roller: rollerCam, fans: fansCam };
+// (a bench through a dinger's trot, as the reference cuts to both dugouts: the kicking side's up off it, the other's sat still)
+const benchUp = (scr, b, k, sec, sd) => dugout(scr, { ...b, team: b.e.kt, hype: 1, cheer: b.e.kt }, k, sec, sd), benchDown = (scr, b, k, sec, sd) => dugout(scr, { ...b, team: 1 - b.e.kt, hype: 0.1, cheer: b.e.kt }, k, sec, sd);
+const CLOSE = { catch: catchCam, fence: fenceCam, base: baseCam, home: homeCam, getball: getBall, nextup: nextUp, trot: trotCam, roller: rollerCam, fans: fansCam, bench: benchUp, benchOther: benchDown };
 function closeUp(scr, b, k, sec, sd, cast) { return CLOSE[b.cam](scr, b, k, sec, sd, cast); }
 
 // ---------- the bar, the cards, the desk ----------

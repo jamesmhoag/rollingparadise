@@ -171,6 +171,7 @@ export function trimLive(ch, ms, live, step = 0.1) {
   for (let ts = live[0]; ts < Math.min(live[1], first.tk) - 0.2; ts += step) { if (focusOf(ch, ts, first).any) { a = Math.max(live[0], ts - HOLD * 0.7); break; } a = ts + step; }
   for (let ts = live[1]; ts > Math.max(a, last.tk); ts -= step) { if (focusOf(ch, ts, last).any) { b = Math.min(live[1], ts + HOLD * 0.7); break; } b = ts - step; }
   const out = b - a >= Math.min(1.2, span) ? [a, Math.max(b, Math.min(live[1], last.tk + 0.2))] : live;
+  if (last.rx && live[1] >= Math.min(last.rx, last.tk + 1) - 1e-6) out[1] = live[1]; // (KB-45 the reaction kept: a shot of the bench is what it is about)
   memo.set(ck, out); return out;
 }
 // The close-up's framing: a camera that keeps the ball (the prop is what it centres on) with room round it, holding

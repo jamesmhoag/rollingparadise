@@ -42,7 +42,8 @@ for (const sp of HL.SPORTS) for (const s of SEEDS[sp]) {
   ok(ms.some((m) => HL.DECIDERS.has(m.kind) || m.tags.includes('decider')), `HL-2 ${sp} ${s}: a decider`);
   // HL-3: the replay: the play at speed from its lead-up, then the key instant slowed (a strikeout and a celebration not)
   for (const m of ms) { const r = HL.replayOf(m); ok(r.live[0] <= m.tk && r.live[1] > r.live[0], `HL-3 ${sp}: ${m.kind} played from before its moment`);
-    if (r.slow) { const ta = m.ta ?? m.tk - 0.5; ok(r.slow[0] < ta && ta < r.slow[1] && (m.tk - ta > HL.NEAR || m.tk < r.slow[1]) && r.speed < 1 && r.zoom > 1, `HL-3 / HL-13 ${sp}: ${m.kind} close and slow on the action that made it (and its moment, close after)`); ok(HL.RACES.has(sp) || r.live[1] <= m.tk + HL.AFTER + 1e-9 || r.live[1] <= m.t1 + 1e-9, `HL-13 ${sp}: ${m.kind} ends as it lands`); } else ok(m.kind === 'k' || m.kind === 'celebrate', `HL-3 ${sp}: only a strikeout or a celebration unslowed`); }
+    if (r.slow && m.rx) { ok(r.slow[0] < m.tk && m.tk < r.slow[1] && r.speed < 1 && r.live[1] <= Math.min(m.rx, m.tk + HL.REACT_MAX) + 1e-9, `KB-45 ${sp}: ${m.kind} played on through the reaction, slowed where it was decided`); }
+    else if (r.slow) { const ta = m.ta ?? m.tk - 0.5; ok(r.slow[0] < ta && ta < r.slow[1] && (m.tk - ta > HL.NEAR || m.tk < r.slow[1]) && r.speed < 1 && r.zoom > 1, `HL-3 / HL-13 ${sp}: ${m.kind} close and slow on the action that made it (and its moment, close after)`); ok(HL.RACES.has(sp) || r.live[1] <= m.tk + HL.AFTER + 1e-9 || r.live[1] <= m.t1 + 1e-9, `HL-13 ${sp}: ${m.kind} ends as it lands`); } else ok(m.kind === 'k' || m.kind === 'celebrate', `HL-3 ${sp}: only a strikeout or a celebration unslowed`); }
   // HL-4 / HL-5: the story, and the recap: the decider in it, in order (strikeouts together), inside its time
   const rc = HL.recapOf(sp, show, HL.RECAP_SECS, ms), st = rc.story; (stories[sp] ||= new Set()).add(st.kind);
   ok(['comeback', 'dominant', 'battle'].includes(st.kind), `HL-4 ${sp}: a story`);
@@ -63,7 +64,7 @@ for (const sp of HL.SPORTS) for (const s of SEEDS[sp]) {
   ok(best.every((m) => inReel.includes(m)) || mr.secs > HL.MATCH_SECS * 0.9, `HL-10 ${sp} ${s}: the game's three best plays all in`);
   const dec = ms.find((m) => m.tags.includes('decider') && m.kind !== 'celebrate'); ok(!dec || inReel.includes(dec), `HL-10 ${sp} ${s}: the decider in`);
   ok(mr.secs <= HL.MATCH_SECS + 1e-6 || inReel.length <= 1, `HL-10 ${sp} ${s}: inside its time (${mr.secs.toFixed(0)}s)`);
-  ok(mr.clips.filter((c) => c.slow).length <= HL.MATCH_SLOW && mr.clips.every((c) => !c.slow || mr.clips.filter((x) => !x.slow && x.m.kind !== 'celebrate' && x.ms.length && HL.replayOf(x.m).slow).every((x) => x.m.merit <= c.m.merit || !HL.isScoring(x.m))), `HL-10 ${sp} ${s}: the biggest plays slowed`);
+  ok(mr.clips.filter((c) => c.slow).length <= HL.slowCap(sp) && mr.clips.every((c) => !c.slow || mr.clips.filter((x) => !x.slow && x.m.kind !== 'celebrate' && x.ms.length && HL.replayOf(x.m).slow).every((x) => x.m.merit <= c.m.merit || !HL.isScoring(x.m))), `HL-10 ${sp} ${s}: the biggest plays slowed`);
   // the players: a team game's highlights name who made them
   if (['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(sp)) { const named = inReel.filter((m) => m.pl != null && m.pl >= 0).length; ok(named >= inReel.length - 1, `HL-17 ${sp} ${s}: ${named} of ${inReel.length} highlights carry their player`); }
 }
