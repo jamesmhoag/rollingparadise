@@ -15,6 +15,7 @@
 // (PAST in each of Kickball's nine skills, docs/MATCHUPS.md) }. pen: the two relief rollers, the same.
 import { ANIMALS } from './packers.js';
 import { kbPlayer } from './kbskills.js';
+import { nameable } from './clubnames.js';
 
 export const ORDER = ['CF', 'SS', '1B', 'LF', '3B', 'RF', '2B', 'C', 'R'];
 const NUMS = [1, 7, 24, 44, 5, 21, 4, 8, 17, 31, 39];
@@ -92,3 +93,4 @@ export const TEAMS = [
   team(22, 'Gaslight Crabs', 'GAS', 'dark', 'sash', 44, 56, 640, 740, -2, 'crab'),
   team(23, 'Cobble Mammoths', 'COB', 'dark', 'halves', 46, 54, 655, 719, -1, 'mammoth'),
 ];
+TEAMS.forEach(nameable); // (a team's place and name as Build mode has them: clubnames.js)

@@ -9,6 +9,7 @@ import { TEAMS as KB_TEAMS } from './teams.js';
 import { MASCOT_ART } from './logoart.js';
 import { LOGO_FACES } from './logofonts.js';
 import { MORE_HOUSES } from './markconcepts.js';
+import { symbolParts } from './marksym.js';
 import { parsePath, bounds, apply, mul, move, scale, turn, fill as fillMask, grow, ngon, star, reversed, pathOf } from './vector.js';
 
 // ---- the pieces ----
@@ -50,6 +51,12 @@ function artOf(id) {
 const GLYPHS = new Map();
 function glyphOf(face, ch) { const k = `${face}:${ch}`; if (GLYPHS.has(k)) return GLYPHS.get(k); const F = LOGO_FACES[face] || LOGO_FACES.graduate, g = F.g[ch] ?? F.g[ch.toUpperCase()] ?? F.g[' '] ?? [500, ''], r = { adv: g[0], polys: g[1] ? parsePath(g[1], 6) : [] }; GLYPHS.set(k, r); return r; }
 
+// GT-6j a club's letter with its animal built in (marksym.js), once each
+const SYMS = new Map();
+function symOf(L) {
+  const face = LOGO_FACES[L.font] ? L.font : 'graduate', ch = [...String(L.str ?? '?')][0] || '?', key = `${face}|${ch}|${JSON.stringify(L.treat || [])}`; if (SYMS.has(key)) return SYMS.get(key);
+  const parts = symbolParts(glyphOf(face, ch).polys, LOGO_FACES[face].cap, L.treat || []).map(([k, p]) => [p, k]), b = bounds(parts.filter(([, k]) => k !== 'x').flatMap(([p]) => p)), r = { parts, b }; // (as a mascot's: [polys, kind]) SYMS.set(key, r); return r;
+}
 // ---- a layer's outlines, in the mark's unit square ----
 // shape: { k: 'shape', id, x, y, w, h, r }; art: { k: 'art', id, x, y, size, r, flip }; text: { k: 'text', str, font,
 // x, y, size (the capitals' height), track (between letters, in the capitals' heights), arc (bent round a circle: + up, − down) }
@@ -57,7 +64,7 @@ function glyphOf(face, ch) { const k = `${face}:${ch}`; if (GLYPHS.has(k)) retur
 export function layerShape(L) {
   const at = (m) => mul(move(L.x ?? 0.5, L.y ?? 0.5), mul(turn(L.r || 0), m));
   if (L.k === 'shape') { const S = SHAPES[L.id] || SHAPES.circle; return { polys: apply(S, at(mul(scale(L.w ?? 1, L.h ?? L.w ?? 1), move(-0.5, -0.5)))), detail: [], cut: [], top: [] }; }
-  if (L.k === 'art') { const A = artOf(L.id); if (!A) return { polys: [], detail: [], cut: [], top: [] };
+  if (L.k === 'art' || L.k === 'sym') { const A = L.k === 'art' ? artOf(L.id) : symOf(L); if (!A) return { polys: [], detail: [], cut: [], top: [] };
     const [x0, y0, x1, y1] = A.b, k = (L.size ?? 0.7) / Math.max(x1 - x0, y1 - y0), m = at(mul(scale(L.flip ? -k : k, k), move(-(x0 + x1) / 2, -(y0 + y1) / 2)));
     const of = (kind) => A.parts.filter(([, x]) => x === kind).flatMap(([p]) => apply(p, m)); // (seq: the parts in their order, so a cut takes out only what is drawn before it, and 'o' (the animal's colour
     // again) sits over the light detail: a nose on a muzzle)
@@ -125,32 +132,32 @@ const CLUB = {
   PKS: ['#1b1d24', '#b7c9e2', '#f4f1e6', 'comic'], FRG: ['#2b2b30', '#cfe8e0', '#1f4d3a', 'varsity'], TER: ['#7a3a1a', '#f2c27a', '#3a1d0c', 'deco'],
   WEL: ['#2f7a3a', '#cdeeea', '#0f3a4a', 'script'], BLO: ['#f2d24a', '#1a1a1a', '#f4a6c8', 'pro'], BRB: ['#16161a', '#c0392b', '#f4f1e6', 'comic'],
   PDY: ['#f4f1e6', '#3d5a2a', '#e0a030', 'varsity'], CNL: ['#1f6a3a', '#f4f1e6', '#c8a040', 'heritage'], CRL: ['#16304a', '#f2a08a', '#f4f1e6', 'block'],
-  // Kickball's twenty-four (content/teams.js): each from one of the houses that work its letters in (markconcepts.js),
-  // with its own face and view
-  BRN: ['#e06a2c', '#1e2a3a', '#f4f1e6', 'perch', { font: 'cinzel' }],
-  HAV: ['#8a5a32', '#cfe3e8', '#1c2a30', 'letterman', { font: 'graduate' }],
-  ROY: ['#3a2a1a', '#d8b04a', '#6a1f2a', 'crest', { font: 'cinzel' }],
-  ALY: ['#2c2c34', '#b8483a', '#f4f1e6', 'lockup', { font: 'bungee' }],
-  LUN: ['#f2d25a', '#1b2140', '#d9483a', 'stamp', { font: 'limelight', detail: 'a' }],
-  MOL: ['#ff7aa8', '#2a1a24', '#ffb44a', 'signature', { font: 'lobster' }],
-  FLT: ['#2f6a3a', '#e8dcb8', '#1a2a1a', 'monogram', { font: 'didact', shape: 'octagon', detail: 'a' }],
-  SAT: ['#b86a3a', '#f2e6d0', '#3a2418', 'pennant', { font: 'rye' }],
-  POL: ['#16161a', '#bfe4f2', '#f4f1e6', 'breakout', { font: 'limelight', text: 'p' }],
-  URB: ['#1b1d24', '#f4f1e6', '#2fb3a0', 'wordmark', { font: 'didact' }],
-  BAS: ['#c47a3a', '#20242c', '#f4f1e6', 'sun', { view: 'front', detail: 'a' }],
-  JAK: ['#1a1a1a', '#e2b13c', '#a02a2a', 'monogram', { font: 'pirata', shape: 'shield' }],
-  ROO: ['#9a8a7a', '#2a3a4a', '#f0c060', 'behind', { font: 'bungee' }],
-  MID: ['#16161a', '#f29a2a', '#5ac8e8', 'pennant', { font: 'bangers' }],
-  ARC: ['#f0a0b0', '#26204a', '#7af0e0', 'breakout', { font: 'bungee', detail: 'a' }],
-  LAN: ['#f4f1e6', '#2a3a2a', '#f2c24a', 'stamp', { font: 'cinzel', detail: 'a' }],
-  RIV: ['#4a2c1a', '#e6d8b0', '#c8602a', 'perch', { font: 'rye', shape: 'shield' }],
-  BAK: ['#3a3a3a', '#d8d2c4', '#d04a3a', 'monogram', { font: 'bangers', shape: 'circle' }],
-  BAL: ['#2a1a2a', '#e8c8a8', '#c04a8a', 'signature', { font: 'lobster', view: 'body' }],
-  BLV: ['#6a4a2a', '#a8d8a0', '#1a2a1a', 'lockup', { font: 'didact' }],
-  ORC: ['#7a4a8a', '#e8e0a0', '#2a4a1a', 'sun', {}],
-  CHR: ['#4aa8d8', '#1a2230', '#d8dce4', 'wordmark', { font: 'limelight' }],
-  GAS: ['#c8382a', '#16161a', '#f2b84a', 'crest', { font: 'rye', shape: 'shield', detail: 'a' }],
-  COB: ['#7a5a3a', '#c8c0b0', '#2a1a12', 'letterman', { font: 'cinzel' }],
+  // Kickball's twenty-four (content/teams.js): each its own emblem (markconcepts.js), the club's letter with its animal
+  // built in (marksym.js), laid out its own way
+  BRN: ['#e06a2c', '#1e2a3a', '#f4f1e6', 'emblem', { font: 'graduate', sym: [{ t: 'snout' }, { t: 'ears', kind: 'round', r: 0.1, at: [0.3, 0.6] }], frame: 'badge', shape: 'rounded' }],
+  HAV: ['#8a5a32', '#cfe3e8', '#1c2a30', 'emblem', { font: 'bungee', sym: [{ t: 'ears', kind: 'round', r: 0.12, at: [0.12, 0.88] }, { t: 'teeth' }, { t: 'tail', kind: 'paddle' }], frame: 'alone' }],
+  ROY: ['#3a2a1a', '#d8b04a', '#6a1f2a', 'emblem', { font: 'cinzel', sym: [{ t: 'mane' }], frame: 'banner', wordFont: 'cinzel' }],
+  ALY: ['#2c2c34', '#b8483a', '#f4f1e6', 'emblem', { font: 'graduate', sym: [{ t: 'stripe', w: 0.16 }, { t: 'ears', kind: 'round', r: 0.1, at: [0.3, 0.7] }], frame: 'code', wordFont: 'bungee' }],
+  LUN: ['#f2d25a', '#1b2140', '#d9483a', 'emblem', { font: 'limelight', sym: [{ t: 'comb', from: 0, to: 0.35, n: 3 }, { t: 'eye', at: [0.2, 0.25] }], frame: 'ring', wordFont: 'limelight' }],
+  MOL: ['#ff7aa8', '#2a1a24', '#ffb44a', 'emblem', { font: 'lobster', sym: [{ t: 'neck', at: 0.85 }], frame: 'word', wordFont: 'lobster' }],
+  FLT: ['#2f6a3a', '#e8dcb8', '#1a2a1a', 'emblem', { font: 'didact', sym: [{ t: 'plates', n: 3 }], frame: 'badge', shape: 'octagon' }],
+  SAT: ['#b86a3a', '#f2e6d0', '#3a2418', 'emblem', { font: 'rye', sym: [{ t: 'tail', kind: 'bushy' }, { t: 'ears', kind: 'pointed', r: 0.12, at: [0.3, 0.6] }], frame: 'alone' }],
+  POL: ['#16161a', '#bfe4f2', '#f4f1e6', 'emblem', { font: 'didact', sym: [{ t: 'flippers' }], frame: 'ring', wordFont: 'didact', text: 'p' }],
+  URB: ['#1b1d24', '#f4f1e6', '#2fb3a0', 'emblem', { font: 'bungee', sym: [{ t: 'ears', kind: 'round', r: 0.17, at: [0.15, 0.85] }], frame: 'code', wordFont: 'didact' }],
+  BAS: ['#c47a3a', '#20242c', '#f4f1e6', 'emblem', { font: 'bangers', sym: [{ t: 'spines', n: 9 }], frame: 'badge', shape: 'circle' }],
+  JAK: ['#1a1a1a', '#e2b13c', '#a02a2a', 'emblem', { font: 'graduate', sym: [{ t: 'stripes', n: 4, side: 'both' }], frame: 'badge', shape: 'shield' }],
+  ROO: ['#9a8a7a', '#2a3a4a', '#f0c060', 'emblem', { font: 'bungee', sym: [{ t: 'bands', n: 4 }, { t: 'ears', kind: 'pointed', r: 0.1, at: [0.2] }], frame: 'badge', shape: 'diamond' }],
+  MID: ['#16161a', '#f29a2a', '#5ac8e8', 'emblem', { font: 'bangers', sym: [{ t: 'bill', len: 1, at: 0.28 }, { t: 'eye', at: [0.75, 0.2] }], frame: 'word', wordFont: 'bangers' }],
+  ARC: ['#f0a0b0', '#26204a', '#7af0e0', 'emblem', { font: 'bungee', sym: [{ t: 'arms', n: 4 }, { t: 'eye', at: [0.5, 0.45], r: 0.07 }], frame: 'badge', shape: 'rounded' }],
+  LAN: ['#f4f1e6', '#2a3a2a', '#f2c24a', 'emblem', { font: 'cinzel', sym: [{ t: 'spines', n: 6, len: 0.42, tips: true, lean: -0.5 }], frame: 'ring', wordFont: 'cinzel' }],
+  RIV: ['#4a2c1a', '#e6d8b0', '#c8602a', 'emblem', { font: 'graduate', sym: [{ t: 'ears', kind: 'round', r: 0.09, at: [0.2, 0.55] }, { t: 'whiskers', at: 0.25 }, { t: 'tail', kind: 'thin' }], frame: 'alone' }],
+  BAK: ['#3a3a3a', '#d8d2c4', '#d04a3a', 'emblem', { font: 'rye', sym: [{ t: 'claws', n: 3 }], frame: 'badge', shape: 'circle' }],
+  BAL: ['#2a1a2a', '#e8c8a8', '#c04a8a', 'emblem', { font: 'lobster', sym: [{ t: 'bill', kind: 'needle', len: 0.9, at: 0.2 }, { t: 'tail', kind: 'swash' }], frame: 'word', wordFont: 'lobster' }],
+  BLV: ['#6a4a2a', '#a8d8a0', '#1a2a1a', 'emblem', { font: 'didact', sym: [{ t: 'ears', kind: 'fluffy', r: 0.18, at: [0.1, 0.8] }], frame: 'code', wordFont: 'didact' }],
+  ORC: ['#7a4a8a', '#e8e0a0', '#2a4a1a', 'emblem', { font: 'graduate', sym: [{ t: 'shell' }], frame: 'alone' }],
+  CHR: ['#4aa8d8', '#1a2230', '#d8dce4', 'emblem', { font: 'limelight', sym: [{ t: 'fin' }], frame: 'code', wordFont: 'limelight' }],
+  GAS: ['#c8382a', '#16161a', '#f2b84a', 'emblem', { font: 'pirata', sym: [{ t: 'claws', kind: 'pincer' }], frame: 'banner', shape: 'shield', wordFont: 'rye' }],
+  COB: ['#7a5a3a', '#c8c0b0', '#2a1a12', 'emblem', { font: 'cinzel', sym: [{ t: 'horn', side: 'right' }], frame: 'alone' }],
 };
 export const houseOf = (code) => CLUB[code]?.[3] || 'varsity';
 // GT-4c the shirt's letters in the house's own face (a varsity block, a western slab, a script, a deco …)
@@ -166,10 +173,11 @@ export function wordShape(str, face) {
 // a team's default mark by its code (a side not in the list: its mascot on a roundel, or its letter)
 export function defaultLogo(code) {
   const tm = MARKED.find((x) => x.code === code); if (!tm) return null; const c = CLUB[code] || ['#e2b13c', '#1d2742', '#f4f1e6', 'varsity'];
-  return { colours: { p: c[0], s: c[1], a: c[2] }, layers: HOUSES[c[3]](tm, c[4] || {}) };
+  return { colours: { p: c[0], s: c[1], a: c[2] }, layers: HOUSES[c[3]](tm, c[4] || {}), auto: true }; // (auto: the house's own, drawn again if the club is renamed)
 }
 // every team with a mark, by league (Grid Iron's, Kickball's): codes are kept apart across the leagues
-export const MARKED = [...GRID.map((x) => ({ ...x, league: 'gridiron' })), ...KB_TEAMS.map((x) => ({ ...x, league: 'kickball' }))];
+// (each the team itself underneath, so its name is always the one it has now)
+export const MARKED = [...GRID.map((x) => Object.assign(Object.create(x), { league: 'gridiron' })), ...KB_TEAMS.map((x) => Object.assign(Object.create(x), { league: 'kickball' }))];
 export const LOGOS = Object.fromEntries(MARKED.map((tm) => [tm.code, defaultLogo(tm.code)]));
 // (a mark saved in the old settings (a letter, a graphic, a frame): read as layers)
 function fromOld(o) {
@@ -179,7 +187,9 @@ function fromOld(o) {
   if (o.letter) layers.push(R_('text', { str: o.letter, font: 'graduate', size: 0.45, x: 0.5 + (o.lx || 0) / 11, y: 0.5 + (o.ly || 0) / 11, fill: 'a' }));
   return { colours: { p: o.motifColour || '#e2b13c', s: o.frameColour || '#1d2742', a: o.letterColour || '#f4f1e6' }, layers };
 }
-export const logoSpec = (team) => { const s = LOGOS[team?.code] || defaultLogo(team?.code) || { colours: { p: '#e2b13c', s: '#1d2742', a: '#f4f1e6' }, layers: [R_('text', { str: team?.name?.[0] ?? '?', size: 0.5, fill: 'p' })] }; return s.layers ? s : fromOld(s); };
+const AUTO = new Map(); // (a club's own mark by its name now: drawn once a name)
+const fresh = (code) => { const tm = MARKED.find((x) => x.code === code), k = `${code}:${tm?.name}`; if (!AUTO.has(k)) AUTO.set(k, defaultLogo(code)); return AUTO.get(k); };
+export const logoSpec = (team) => { const s = (LOGOS[team?.code]?.auto ? fresh(team.code) : LOGOS[team?.code]) || defaultLogo(team?.code) || { colours: { p: '#e2b13c', s: '#1d2742', a: '#f4f1e6' }, layers: [R_('text', { str: team?.name?.[0] ?? '?', size: 0.5, fill: 'p' })] }; return s.layers ? s : fromOld(s); };
 export const partColour = (spec, code) => { const k = FILLS[code - 1]; return FIXED[k] || spec.colours?.[k] || '#888888'; };
 // how light a colour is (0 … 1): the TV turns a mark's colours into its greens by it
 export const lightOf = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return 0.5; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
@@ -193,7 +203,9 @@ export function logoMask(spec, n, { bare = false } = {}) {
   spec = spec.layers ? spec : fromOld(spec);
   const key = `${n}:${bare ? 1 : 0}:${JSON.stringify(spec)}`; if (CACHE.has(key)) return CACHE.get(key);
   const ss = n <= 8 ? 6 : n <= 24 ? 4 : 3, G = n * ss, buf = new Uint8Array(G * G);
-  let layers = spec.layers || []; if (bare) { const fg = layers.filter((L) => L.k !== 'shape'); if (fg.length) layers = fg; }
+  // GT-6i a layer drawn only from a size up (from: the fewest pixels across it is drawn at): a mark's small versions
+  // leave out what would only muddy them (the words round a ring, a swash, a star)
+  let layers = (spec.layers || []).filter((L) => !(L.from > n)); if (bare) { const fg = layers.filter((L) => L.k !== 'shape'); if (fg.length) layers = fg; }
   for (const L of layers) {
     const S = layerShape(L), f = fillMask(S.polys, G), was = S.cut.length ? buf.slice() : null;
     if (L.line > 0) { const d = S.detail.length ? fillMask(S.detail, G) : null, all = d ? f.map((v, i) => v | d[i]) : f, g2 = grow(all, G, L.line * G), c = CODE[L.lineFill] || 5; for (let i = 0; i < g2.length; i++) if (g2[i]) buf[i] = c; }

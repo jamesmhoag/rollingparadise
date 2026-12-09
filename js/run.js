@@ -1188,6 +1188,17 @@ function seasonState(sport, no) {
   }
   return st;
 }
+// a team renamed in Build mode (Logo maker): what this browser keeps under its old name goes under its new one (its
+// record since, this season's games and its players' numbers), so the season goes on as it was; the annals keep the
+// names the seasons were played under
+export function renameTeam(sport, was, now) {
+  if (!was || !now || was === now || !store()) return;
+  const mv = (o) => { if (o && was in o && !(now in o)) { o[now] = o[was]; delete o[was]; return true; } return false; };
+  const lk = { kickball: 'rollingparadise.teams.v1', gridiron: 'rollingparadise.grid.v1' }[sport];
+  if (lk) { const a = readJSON(lk, null); if (mv(a)) writeJSON(lk, a); }
+  const st = readJSON(SEASON_STORE(sport), null); if (st) { for (const g of Object.values(st.games || {})) g.p = g.p.map((n) => (n === was ? now : n)); writeJSON(SEASON_STORE(sport), st); }
+  const sea = season(); if (mv(sea[sport])) writeJSON(SEASON_KEY, sea);
+}
 // SL-5 a game of a kept league's day counted for its season (its day and place in the day: its key)
 function noteResult(sport, day, j, pair, score, winner) {
   if (!keeps(sport) || !store()) return; const ph = CAL.phaseOf(sport, day); if (!ph.on) return;
