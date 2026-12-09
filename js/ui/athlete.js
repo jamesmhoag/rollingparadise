@@ -163,7 +163,7 @@ export function printer(P, len0) {
   const has = (which, u, v, cy, h) => { const W = which === 'kin' ? P.kinShape : P.numShape, str = which === 'kin' ? P.kin : P.num;
     if (W) return inWord(W, u, v, cy, h, len0 * 0.7); return str != null && str !== '' && word(String(str), u, v, 0, cy - h * 0.5, h * (which === 'kin' ? 0.7 : 0.95)); };
   return (u, v, facing) => {
-    if (facing < -0.15) { if (has('kin', u, v, len0 * 0.17, len0 * 0.22)) return P.tone; if (has('num', u, v, len0 * 0.5, len0 * 0.34)) return P.tone; } // (the kind across the shoulders as a nameplate, the number big in the middle of the back)
+    if (facing < -0.15) { if (has('kin', u, v, len0 * 0.13, len0 * 0.18)) return P.tone; if (has('num', u, v, len0 * 0.5, len0 * 0.36)) return P.tone; } // (the kind up high across the shoulders as a nameplate; the number bold under it with room round it, clear of the hem)
     else if (facing > 0.15) { const uf = -u, mc = len0 * 0.2; /* (seen from the front the shirt's across runs the other way) */
       if (P.mark && Math.abs(uf + mc) < len0 * 0.08 && v > len0 * 0.62 && v < len0 * 0.78) { const t = P.mark((uf + mc) / (len0 * 0.16) + 0.5, (v - len0 * 0.62) / (len0 * 0.16)); if (t != null) return t; }
       if (has('num', uf, v, len0 * 0.38, len0 * 0.28)) return P.tone; }
