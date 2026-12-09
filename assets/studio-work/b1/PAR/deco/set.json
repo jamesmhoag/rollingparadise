@@ -1,0 +1,27 @@
+{
+  "studio": "deco",
+  "club": "PAR",
+  "batch": 1,
+  "subject": "bear",
+  "town": "Paradise",
+  "letters": {
+    "theme": "P",
+    "subject": "P",
+    "dual": "PB"
+  },
+  "palette": {
+    "p": "#c99a3c",
+    "s": "#7f5522",
+    "w": "#f7e8bf",
+    "k": "#0e1512",
+    "a": "#0b5c45",
+    "e": "#06382b"
+  },
+  "about": {
+    "action": "A gilded grizzly in full pounce, head turned to face you, leaping over the resort's emerald sunburst on a stepped plinth: the hotel's hood ornament.",
+    "head": "The same bear front on, mirrored halves split light and shadow down the keel of the muzzle, roaring under a fan halo.",
+    "theme": "A tall deco P built as the Rolling Paradise tower: setback crown and spire, stepped plinth, and the sun rising in its bowl.",
+    "subject": "The P's stem is the bear's foreleg: fur stepped down its back, a broad paw for a foot and four claws fanned like sunrays.",
+    "dual": "P and B interlocked: the P's bowl weaves over the B's stem, under its waist and back over, in gold with a champagne inline."
+  }
+}
