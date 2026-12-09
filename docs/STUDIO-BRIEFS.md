@@ -193,3 +193,32 @@ Each brief covers: **Palette**, **Line**, **Shape**, **Subject**, **Letters**, *
 - **Composition:** a night ground plate (a rounded rectangle or a circle) is always behind, as a sign's backboard.
 - **Scale:** tubes thick enough to read at 48 px. At most about five separate tubes.
 - **Never:** filled solid masses with no tube, hard angular facets.
+
+## The art director's checklist (from the Paradise Bears pilot)
+
+Every set gets one art-direction round before it goes to the owner. The pilot's corrections were the same few
+mistakes, again and again. Hold every mark to these:
+
+1. **The subject is that subject, not a cousin.** Check the silhouette against the real animal or thing. The pilot's
+   misses:
+   - a bear with a mane reads as a lion;
+   - a long flat snout reads as a boar or a dog;
+   - trailing swashes off a body read as tentacles;
+   - an octagon head with triangle brows reads as a robot or an owl.
+
+   Get the defining anatomy right (skull shape, muzzle length, ear placement, the hump, the beak, the horns).
+2. **The subject letter is built, not decorated.** A part of the subject *becomes* a stroke, or the letter *becomes*
+   the subject's form. Ears or a crown sat on top of a letter is a picture stuck on a letter. The letter must still
+   read first at 48 px, so keep a counter.
+3. **An ornament joins the letter's outline.** A crown, rays or ears that belong to a letter grow out of its strokes:
+   one silhouette, one keyline. They do not float as a separate object.
+4. **The two-letter mark is a designed monogram.** Shared stems, a true interlock, or a deliberate stack. Never one
+   letter laid over another.
+5. **Four distinct ideas.** The four marks of a set are four different ideas in one hand. Do not reuse the theme's
+   motif for the dual unless it is clearly the strongest option.
+6. **The action mark is big and clear.** The head fills the frame. Parts that compete (a paw over the face, a jaw
+   against a fist) are separated so each has its own silhouette. Use fewer, bigger details: a fringe of many small
+   tufts or teeth turns to noise at 48 px.
+7. **Nothing swallows the letter at 24 px.** A splash, a burst or a sunburst sits behind or below the letter, smaller
+   than it, and the letter's silhouette stays clean.
+8. **Tell parts apart.** A claw is thick at the root and hooked. A feather is thin and straight. A fang is not a beak.
