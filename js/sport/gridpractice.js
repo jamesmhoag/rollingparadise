@@ -22,6 +22,7 @@ import { teamBook, offFit, defFit, setGrades, gradesOf, setBook, setPlan, BOOK_M
 import { TUNING } from '../content/tuning.js';
 import { RNG } from '../util.js';
 import { seasonOn } from './gridyear.js';
+import { tapeOf } from './gridsave.js';
 
 export const SNAPS_A_GAME = 65;
 const T = () => TUNING.gridiron;
@@ -69,8 +70,11 @@ export function preseason(ti, games = T().preGames ?? 3, seed = 0) {
 }
 // (the targeted change: at most n of the plays the new grades want in, for the n the team grades worst that they want out)
 function limited(old, want, n, g = {}) { const ins = [...want].filter((id) => !old.has(id)).sort((a, b) => (g[b] ?? 0) - (g[a] ?? 0)).slice(0, n), outs = [...old].filter((id) => !want.has(id)).sort((a, b) => (g[a] ?? 0) - (g[b] ?? 0)).slice(0, ins.length), o = new Set(old); for (const id of outs) o.delete(id); for (const id of ins) o.add(id); return o; }
-const teamOff = (ti) => { const M = byId(); return [...teamBook(ti).off].map((id) => M.get(id)).filter((p) => p?.design).sort((a, b) => offFit(GRID[ti], b) - offFit(GRID[ti], a)).slice(0, 80); }; // (its tape: the plays it favours)
-const teamDef = (ti) => { const M = byId(); return [...teamBook(ti).def].map((id) => M.get(id)).filter(Boolean).sort((a, b) => defFit(GRID[ti], b) - defFit(GRID[ti], a)).slice(0, 60); };
+// GL-9 the tape: what the opponent called in its last games (the save's calls, gridsave.js), the more it called a play the
+// more it is run; with too little on tape, the plays its book favours
+const onTape = (W, M, n, ok = () => true) => { const L = Object.entries(W).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n).flatMap(([id, c]) => (M.get(id) && ok(M.get(id)) ? Array(Math.min(3, c)).fill(M.get(id)) : [])); return L.length >= 20 ? L : null; };
+const teamOff = (ti) => { const M = byId(); return onTape(tapeOf(ti).off, M, 80, (p) => p.design) || [...teamBook(ti).off].map((id) => M.get(id)).filter((p) => p?.design).sort((a, b) => offFit(GRID[ti], b) - offFit(GRID[ti], a)).slice(0, 80); }; // (its tape: the plays it favours)
+const teamDef = (ti) => { const M = byId(); return onTape(tapeOf(ti).def, M, 60) || [...teamBook(ti).def].map((id) => M.get(id)).filter(Boolean).sort((a, b) => defFit(GRID[ti], b) - defFit(GRID[ti], a)).slice(0, 60); };
 // GL-4 the week's practice against the next opponent: the practice squad runs its tape, both ways; → the week's plan
 export function weekPractice(ti, opp, days = 3, games = T().dayGames ?? 3, seed = 0) {
   const n = Math.round((days * games * SNAPS_A_GAME) / 2), M = byId(), b = teamBook(ti), mineO = [...b.off].map((id) => M.get(id)).filter((p) => p?.design), mineD = [...b.def].map((id) => M.get(id)).filter(Boolean);

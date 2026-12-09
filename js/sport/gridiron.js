@@ -19,8 +19,9 @@ import { KINDS as BEASTS } from '../content/beasts.js';
 import { playSnap, PLAYS_OF, PASSES, RUNS as RUN_PLAYS, FB_FORMS, shoot1, trialOf, thing } from './gridsim.js';
 import { PLAYBOOK, playbook, playOf, defDesigns, PERSONNEL, fits, DEF_BOOK, defFits, downSays } from '../content/gridplaybook.js';
 import { defenceBook, PACKAGES, packagesFor, sided, FORMATIONS, OFF_PERS } from '../content/gridbook.js';
-import { teamBook, planOf, resetStaff } from './gridstaff.js';
-import { applySeason } from './gridyear.js';
+import { teamBook, planOf, resetStaff, staffPin, withPin } from './gridstaff.js';
+import { applySeason, seasonOn } from './gridyear.js';
+import * as SAVE from './gridsave.js';
 import { specialCall } from '../content/gridspecial.js';
 import { playsFor } from '../content/gridplaybook.js';
 import { GRID_MATCH } from '../content/gridmatch.js';
@@ -73,6 +74,7 @@ const hashOf = (w) => clamp(w, HASH[0], WID - HASH[0]);
 export function setSeason(n) { if (applySeason(n)) resetStaff(); }
 export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const T = G(), rng = new RNG(seed >>> 0), ev = [], TM = teams.map((i) => GRID[i % GRID.length]);
+  const pin = staffPin(teams); // (GL-7 the books and plans this game is played with)
   const score = [0, 0], lines = [[], []], tos = [T.timeouts, T.timeouts];
   const wind = TM.map((tm) => tm.squad.map(() => 1)), mood = [0, 0]; // (legs; frustration, 0 … 1)
   const ST = [0, 1].map(() => ({ plays: 0, yds: 0, pass: 0, rush: 0, first: 0, third: 0, thirdAtt: 0, fourth: 0, fourthAtt: 0, to: 0, sacks: 0, pen: 0, penYds: 0, top: 0, punts: 0, fg: 0, fga: 0, td: 0 }));
@@ -747,13 +749,24 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   if (over || ev.at(-1).act !== 'end') fin(push('end', { off: -1, q }));
   const winner = score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : rng.int(2);
   if (lite) for (const e of ev) { delete e.path; delete e.thr; delete e.ret; delete e.moves; }
-  credit(); return { seed, s, teams, ev, score, lines, winner, periods: q, stats: ST, players: PL };
+  credit(); const out = { seed, s, teams, ev, score, lines, winner, periods: q, stats: ST, players: PL };
+  return Object.defineProperty(out, 'pin', { value: pin, enumerable: false }); // (GL-7 the staff it was played with, for the save; not carried where the game is copied)
 }
+// GL-7 a kept game played again exactly: its season's men, its two books and plans (gridsave.js), its seed and
+// strengths; today's season and staff put back after. → the game (null: not kept)
+export function replayGame(key, lite = false) {
+  const g = SAVE.gameOf(key), pin = SAVE.pinOf(key); if (!g || !pin) return null; const was = seasonOn();
+  setSeason(pin.season); try { return withPin(pin, () => simulate(g.seed, g.s, g.teams, lite)); } finally { setSeason(was); }
+}
+// a game's reel played again: [{ e (the play), i, kind }], each checked against what was kept (null: not kept)
+export function reelGame(key) { const m = replayGame(key); if (!m) return null; return SAVE.reelKept(key).map((r) => ({ ...r, e: m.ev[r.i], ok: (m.ev[r.i]?.pid ?? m.ev[r.i]?.st ?? null) === r.call })); }
 
 // ---------- the bets (GS-2) ----------
 export const GI_MARKETS = ['win', 'by7', 'by14'];
 // (the tuned margins; the game a bet watches, its sides played at the strengths calibrated to their price, BK-1)
-const BETS = teamBets(simulate, GI_MARKETS, () => [G().byLow ?? 7, G().byHigh ?? 14], CALIBRATION.gridiron, 0x6c8e9cf5, 'gridiron');
+// GL-7 a game the save keeps is played as it was (its season, its staff); any other, today's
+export function keptSim(seed, s, teams = [0, 1], lite = false) { const key = SAVE.findGame(seed, teams); const m = key ? replayGame(key, lite) : null; return m && m.s.join() === s.join() ? m : simulate(seed, s, teams, lite); }
+const BETS = teamBets(keptSim, GI_MARKETS, () => [G().byLow ?? 7, G().byHigh ?? 14], CALIBRATION.gridiron, 0x6c8e9cf5, 'gridiron');
 export const gridHit = BETS.hit, strengthsFor = BETS.strengthsFor, script = BETS.script, gridChances = BETS.chances;
 
 // ---------- the broadcast (Stage 22) ----------

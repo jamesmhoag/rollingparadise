@@ -346,6 +346,24 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   const chk = snaps.flatMap((e) => (e.pre || []).filter((x) => x.kind === 'check' && playOf(x.fromP)?.formation && playOf(x.toP)?.formation));
   ok(chk.length > 20 && chk.every((x) => playOf(x.fromP).formation === playOf(x.toP).formation), `GK-28 the audible stays in the formation (${chk.length} checks)`);
   ok(snaps.some((e) => e.concept === 'jetSweep' && e.pre?.some((x) => x.kind === 'motion')), 'GK-28 the play\'s own motion: the jet sweep goes in motion'); }
+// GL-6 … GL-9 the save: the rosters and tables kept, every game kept and played again exactly, its calls, the tape
+{ const Y = await import('../js/sport/gridyear.js'), SV = await import('../js/sport/gridsave.js'), GS = await import('../js/sport/gridstaff.js'), PR = await import('../js/sport/gridpractice.js');
+  const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((q) => [q, v[q]])) : v));
+  SV.resetSave(); Y.forgetRosters(); const y1 = Y.rostersFor(1), kept = SV.savedRosters(1);
+  ok(kept && canon(kept) === canon(y1), 'GL-6 a season\'s rosters kept in the save, exactly');
+  const men = y1.map((t) => [...t.squad, ...t.bench]), T = Object.fromEntries(men.map((_, k) => [k, { w: k === 7 ? 1 : 10, l: k === 7 ? 13 : 4, pf: 300, pa: 200 }]));
+  ok(Y.draftOrder(men, T)[0] === 7 && Y.draftOrder(men, null)[0] !== undefined, 'GL-6 the worst record drafts first');
+  const m = GI.script(11, [{ team: 2, p: 0.5 }, { team: 9, p: 0.5 }], false, true), key = SV.logGame(m, [2, 9], 4, true), T0 = SV.tableOf(0);
+  ok(T0[2].w + T0[2].l === 1 && T0[9].pf === m.score[1], 'GL-6 the season table from the games kept');
+  Y.forgetRosters(); const a = Y.rostersFor(1); ok(canon(a) === canon(y1), 'GL-6 the next season read back from the save, not made again');
+  const b2 = GS.teamBook(2); GS.setBook(2, { off: new Set([...b2.off].slice(0, 30)), def: b2.def }, false);
+  const rg = GI.reelGame(key), m2 = GI.replayGame(key);
+  ok(rg.length >= 3 && rg.every((x) => x.ok) && canon(m2.ev) === canon(m.ev), `GL-7 the game played again exactly from its pin (${rg.length} on the reel: ${rg.map((x) => x.kind)})`);
+  const C = SV.callsKept(key), snaps = C.filter((c) => c.act === 'snap' && c.call?.startsWith('bk/'));
+  ok(C.length > 100 && snaps.every((c) => c.formation && c.pers && c.dpkg && c.down >= 1 && c.togo >= 0) && C.some((c) => c.act === 'punt' && c.call) && C.some((c) => c.act === 'kick' && c.dcall), 'GL-8 the calls kept: situation, play, formation, personnel, package, special teams');
+  const tape = SV.tapeOf(9); ok(tape.games === 1 && Object.keys(tape.off).length > 20, 'GL-9 the tape from the calls kept');
+  const plan = PR.runWhole(PR.weekPractice(2, 9, 1, 1)); ok(Object.keys(plan.def).some((id) => tape.off[id] == null) || Object.keys(plan.def).length > 5, 'GL-9 practice against the tape');
+  SV.resetSave(); Y.forgetRosters(); GS.setBook(2, b2, false); }
 // GA-7 nobody pops up: every man down comes up through the get-up, often helped up by a team-mate
 { const LY = new Set(['down', 'pile', 'tumble', 'sprawl', 'dive', 'kneel']), m = GI.script(7, [{ team: 0, p: 0.55 }, { team: 4, p: 0.45 }]), bc = GI.broadcast(m); let pops = 0, ups = 0, helped = 0;
   for (const b of bc.beats) { if (!b.chor) continue; const plan = { p: m.ev[b.chor.p], e: b.e, after: b.chor.after, brk: b.chor.brk, line: b.chor.line }; let prev = null;

@@ -64,6 +64,7 @@ const store = () => { try { return globalThis.localStorage || null; } catch { re
 const kept = () => { try { return JSON.parse(store()?.getItem(STORE) || 'null') || {}; } catch { return {}; } };
 const ver = (ti) => `${seasonOn()}:${ti}:${GRADES.get(`${seasonOn()}:${ti}`)?.v ?? 0}`;
 export function teamBook(ti, grade = null) {
+  if (PIN && !grade && PIN.books[ti]) return PIN.books[ti]; // (GL-7 a game played again: its own staff)
   const t = GRID[ti % GRID.length], fixed = FIXED.get(`${seasonOn()}:${ti}`) || fromStore(ti) || fromCamp(ti); if (fixed && !grade) return fixed;
   const key = ver(ti); let b = BOOKS.get(key); if (b && !grade) return b; const G = grade || GRADES.get(`${seasonOn()}:${ti}`) || null;
   const I = sitIndex(), off = choose(SIT_KEYS.map((k) => I.get(k).filter((p) => p.gen)), (p) => offFit(t, p) + (G?.off?.[p.id] ?? 0), (p) => p.concept, CONCEPT_CAP);
@@ -86,7 +87,12 @@ const UNFIXED = new Set();
 export function unfix(ti) { FIXED.delete(`${seasonOn()}:${ti}`); UNFIXED.add(ti); }
 function fromStore(ti) { const all = kept(); if (all.season !== seasonOn() || !all.books?.[ti]) return null; const b = { off: new Set(all.books[ti].off), def: new Set(all.books[ti].def) }; FIXED.set(`${seasonOn()}:${ti}`, b); return b; }
 export const setPlan = (ti, opp, plan) => { PLANS.set(`${seasonOn()}:${ti}:${opp}`, plan); if (PLANS.size > 400) PLANS.delete(PLANS.keys().next().value); };
-export const planOf = (ti, opp) => PLANS.get(`${seasonOn()}:${ti}:${opp}`) || null;
+export const planOf = (ti, opp) => (PIN && PIN.teams.includes(ti) ? PIN.plans[`${ti}:${opp}`] || null : PLANS.get(`${seasonOn()}:${ti}:${opp}`) || null);
+// GL-7 the staff a game is played with (the season, the two books, each side's plan against the other), kept with it so
+// it can be played again as it was (gridsave.js); withPin(pin, f) plays f with that staff and puts today's back
+let PIN = null;
+export const staffPin = (teams) => ({ season: seasonOn(), teams: teams.slice(), books: Object.fromEntries(teams.map((ti) => [ti, teamBook(ti)])), plans: Object.fromEntries(teams.map((ti, k) => [`${ti}:${teams[1 - k]}`, planOf(ti, teams[1 - k])])) });
+export function withPin(pin, f) { const was = PIN; PIN = pin; try { return f(); } finally { PIN = was; } }
 export function resetStaff() { BOOKS.clear(); tagged = false; }
 let tagged = false;
 // (the books' tags on the plays, made when something asks for them: the search, GK-29)

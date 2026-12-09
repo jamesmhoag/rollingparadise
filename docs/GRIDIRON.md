@@ -451,7 +451,7 @@ the practice squad scouting the next opponent from tape.
 | GL-2 | **Age**: each season every man is a year older. Speed, strength and stamina grow to the middle twenties and fall away after about thirty (a big man's later, a back's sooner), and an older man tires sooner; technique and discipline keep growing, and his mood steadies. A man **retires** when he is old for his position, or slowed past use, or after too many seasons. | Auto |
 | GL-3 | **The draft**: every off-season each team takes young men (21 or 22) in rounds, the worst record first, each team for its biggest gaps; then the rosters are filled to 53 and the practice squads to 16 from free agency. | Auto |
 | GL-4 | **Training camp, the preseason and practice**: a team's staff picks its book (GK-34) by simulating its own players against each other in the game's own engine: **training camp** many games' worth of snaps, its offence against its own defence; **the preseason**, three games against other teams, worth only a small targeted change to the book; **through the season**, a few games' worth of snaps each day between games, with the **practice squad** running the next opponent's plays from its tape (the plays it has called this season) against the team's own, refining the week's game plan (which of its plays it likes against them). | Auto · Report |
-| GL-5 | **Deterministic**: the same seasons make the same rosters and books on every browser (each off-season from the league's seeds); the work is done in the TV's spare time and kept, never a pause. | Auto |
+| GL-5 | **Deterministic**: the same seasons and the same saved tables make the same rosters and books (each off-season from the league's seeds and the browser's own last season, GL-6); the work is done in the TV's spare time and kept, never a pause. | Auto |
 
 **As built (9 December, early)**:
 - **Rosters** (GT-8, GT-9): 53 a team and 16 on the practice squad, ages, seasons and contracts; the bench's first six are
@@ -474,12 +474,47 @@ the practice squad scouting the next opponent from tape.
   swapped, the week's practice 3 games' worth a day against the next opponent's tape making its plan; all in the TV's
   spare time, season 0's camp and preseason run once for every browser (tools/book-camp.mjs, content/gridcamp.js).
 
-**Interpretations to confirm (Stage 33)**: the draft goes weakest roster first (the browser's own standings are not
-the league's everywhere, so the roster's strength stands in for last season's record); a team's book is 300 offensive
+**Interpretations to confirm (Stage 33)**: the draft goes weakest roster first where the browser has no table for last
+season (GL-6 now takes the record from the save); a team's book is 300 offensive
 plays and 300 defensive calls, the special teams book on top of it for every team; practice scores a rep by whether it
-made what the down needed and its yards; the practice squad's tape is the plays its book favours most (the season's
-called plays are not kept between sessions).
+made what the down needed and its yards; the practice squad's tape is the plays the opponent called (GL-9).
 
+
+## Stage 34 — The save, every game kept, nobody pops up (9 December)
+
+The request: the browser takes last season's rosters, players and records from its save; every game's called plays
+are logged (the play, its formation and personnel, the defence's package, the special teams' calls, and the situation
+each was used in) for the tests and the practice squad's tape; any game can be replayed and each has a highlight reel
+(the dull plays need not be kept); interference more likely from fatigue, frustration or a lack of technique; and
+nobody pops up at the end of a play: he gets up, often helped up by a team-mate.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GL-6 | **Last season from the save**: each season's rosters (the men, numbers and ratings, exactly) and table (won, lost, points for and against) are kept in the browser; the next off-season starts from this browser's own last season, its draft in the order of the worst record first. | Auto |
+| GL-7 | **Every game can be played again, with its reel**: each game is kept with its seed, sides, season and the staff it was played with (both books and plans), so it replays exactly; each has a highlight reel of its best plays (at least three, at most eight), the rest are not kept. | Auto |
+| GL-8 | **The calls logged**: for each snap and kick, the quarter, clock, down, distance, spot and score; the offence's play (concept, formation, personnel), the defence's call and package, the special teams' calls, and the result. | Auto |
+| GL-9 | **The tape is the calls**: the practice squad runs what the next opponent actually called in its last three games, the plays called most the most; with too little on tape, the plays its book favours. | Auto |
+| GR-10c | **Interference from a worn or unskilled man**: a defender's hands come on when his discipline as he plays (worn by fatigue and frustration) is below a bar that is higher the poorer his technique at covering. | Auto |
+| GA-7 | **Nobody pops up**: a man on the grass gets up through the kneel; often a team-mate near him comes over and helps him up (docs/ANIMATION.md). | Auto |
+
+**As built (9 December)**:
+- **The save** (sport/gridsave.js, one localStorage entry; in memory for the tests and tools): rosters for the last two
+  seasons (about 120 KB a season, every play id once in a dictionary, numbers in base 36, lossless), every season's
+  table, every game's pin, reel and result (a few hundred bytes), and the calls of the latest 150 games (about 4 KB a
+  game). Full: the oldest calls go first, then the oldest games. A season's rosters are read back from it; an older
+  season is made again from season 0 and the tables kept, the same as it was.
+- **Which games**: every game the league plays (counted at once) and the Book's games (counted when settled).
+- **Replays** (gridiron.js replayGame, reelGame, keptSim): the kept game's season and staff pinned, its seed and
+  strengths; the highlights library, the stats and a bet's game all play a kept game through keptSim, so the reel
+  stays the game that was played after the books and plans change. A man's forty is worked out as he is seated (his
+  number is part of it), so a kept roster is the roster.
+- **Interference**: the bar is 0.64 + 0.16 × (1 − his technique at covering), about the old 0.72 for the average man.
+
+**Interpretations to confirm (Stage 34)**: the save holds the calls of the latest 150 games (a season is 168), the
+rosters of the last two seasons and the reels and pins of every game; a Book game played but never settled is kept but
+does not count in the table; the reel is picked by the same kinds of play as the highlights (touchdown, takeaway,
+block, fake, onside, sack, long field goal, stop on downs, a gain of 20 or more), best first; the TV's tunables are not
+part of a pin, so a game replays exactly only while they are left as they were.
 
 ## Interpretations to confirm
 

@@ -1,14 +1,15 @@
 // GL-1 … GL-3, GL-5 Grid Iron's year (docs/GRIDIRON.md Stage 33): every off-season each man is a year older (the body
 // grows to its prime and falls away after it, a big man's later, a back's sooner; technique and discipline keep growing,
 // the mood steadies), the old and the slowed retire, contracts run out (re-signed if his team keeps him, else a free
-// agent), the draft (the weakest roster first, each team for its biggest gap), free agency fills the rest to 53, and the
+// agent), the draft (the worst record first, each team for its biggest gap), free agency fills the rest to 53, and the
 // practice squad is made up again. Season 0 is the league as it is written (content/gridteams.js); each season after is
-// made from the one before from the league's own seed, so every browser has the same rosters in the same season and
-// nothing is kept but the season's number. applySeason puts a season's men on the teams everything else reads (GRID).
+// made from the one before from the league's own seed and the browser's own last season (GL-6: its table sets the draft;
+// its rosters are kept in the save, gridsave.js, and the next season starts from them). applySeason puts a season's men on the teams everything else reads (GRID).
 
 import { GRID, SQUAD, BENCH, PRACTICE_SQUAD, GROUP, shapeOf, KEYS, skillsOf, elusiveOf } from '../content/gridteams.js';
 import { ANIMALS } from '../content/packers.js';
 import { RNG } from '../util.js';
+import * as SAVE from './gridsave.js';
 
 const OL = ['LT', 'LG', 'C', 'RG', 'RT'];
 const posKey = (pos) => (OL.includes(pos) ? 'OL' : pos); // (a lineman is a lineman: the depth chart puts him at a spot)
@@ -50,13 +51,22 @@ const copy = (p, k, i) => ({ ...p, sk: p.sk, salt: p.salt ?? k * 37 + i, steady:
 const baseOf = () => (BASE ||= GRID.map((t, k) => ({ squad: t.squad.map((p, i) => copy(p, k, i)), bench: t.bench.map((p, i) => copy(p, k, 100 + i)), ps: (t.ps || []).map((p, i) => copy(p, k, 200 + i)) })));
 const SEASONS = new Map();
 // GL-5 the rosters of a season: [{ squad, bench, ps }] in the league's order
+// GL-6 from the browser's save where it has them (the men as they were made here); else made from last season's (as this
+// browser had them, or as they are made) and last season's table (the draft's order), and kept
 export function rostersFor(n) {
   if (n <= 0) return baseOf(); let R = SEASONS.get(n); if (R) return R;
-  R = offseason(rostersFor(n - 1), n); SEASONS.set(n, R); if (SEASONS.size > 6) SEASONS.delete(SEASONS.keys().next().value); return R;
+  R = SAVE.savedRosters(n); if (!R) { R = offseason(rostersFor(n - 1), n, SAVE.tableOf(n - 1)); SAVE.saveRosters(n, R); }
+  SEASONS.set(n, R); if (SEASONS.size > 6) SEASONS.delete(SEASONS.keys().next().value); return R;
 }
+export const forgetRosters = () => SEASONS.clear(); // (the save cleared: the tests)
 // one off-season, from last season's rosters to this one's (GL-1 … GL-3)
-function offseason(prev, n) {
-  const rng = new RNG((n * 0x9e3779b1) >>> 0), teams = prev.map((t) => [...t.squad, ...t.bench].map((p) => ({ ...p }))), pool = [], released = [];
+// GL-6 the draft's order: the worst record last season first (then the fewest points against the most), else (no table
+// kept) the weakest roster first. teams: [[men]]; table: tableOf(). → [team index]
+const strength = (men) => men.reduce((a, p) => a + valueOf(p), 0) / Math.max(1, men.length);
+export function draftOrder(teams, table = null) { const rec = (k) => { const x = table?.[k]; return x && x.w + x.l ? [x.w / (x.w + x.l), x.pf - x.pa] : [0.5, 0]; };
+  return teams.map((men, k) => [k, ...rec(k), strength(men)]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).map(([k]) => k); }
+function offseason(prev, n, table = null) {
+  SERIAL = 0; const rng = new RNG((n * 0x9e3779b1) >>> 0), teams = prev.map((t) => [...t.squad, ...t.bench].map((p) => ({ ...p }))), pool = [], released = [];
   // a year older; the old and the slowed retire
   teams.forEach((men, k) => { for (const p of men) older(p, rng); teams[k] = men.filter((p) => !retires(p)); });
   // contracts: a year off; run out, he is kept if he is still in his team's best at his position for the room it has
@@ -65,10 +75,10 @@ function offseason(prev, n) {
     for (const [pos, list] of Object.entries(byPos)) { list.sort((a, b) => valueOf(b) - valueOf(a));
       list.forEach((p, i) => { p.yrs -= 1; if (p.yrs > 0) return keep.push(p); if (i < (QUOTA[pos] || 1) && p.age < OLDEST[GROUP(p.pos)] - 1) { p.yrs = p.age < 27 ? 3 + rng.int(3) : p.age < 31 ? 2 + rng.int(2) : 1; keep.push(p); } else pool.push(p); }); }
     teams[k] = keep; });
-  // the draft: seven rounds, the weakest roster first, each team for its biggest gap (by how short it is at a position
+  // the draft: seven rounds, in draftOrder (the worst record first), each team for its biggest gap (by how short it is at a position
   // and how old the men there are), the best young man there; the rest go to the street
   const draft = []; for (const pos of Object.keys(QUOTA)) { const n2 = Math.ceil(QUOTA[pos] * 24 * 0.18) + 2; for (let i = 0; i < n2; i++) draft.push(youngMan(pos === 'OL' ? OL[i % 5] : pos, 0.78 + 0.2 * Math.pow(rng.next(), 2), rng, n)); }
-  const strength = (men) => men.reduce((a, p) => a + valueOf(p), 0) / Math.max(1, men.length), order = teams.map((men, k) => [k, strength(men)]).sort((a, b) => a[1] - b[1]).map(([k]) => k);
+  const order = draftOrder(teams, table);
   const need = (men, pos) => (QUOTA[pos] || 0) - men.filter((p) => posKey(p.pos) === pos).length + 0.25 * men.filter((p) => posKey(p.pos) === pos && p.age >= PEAK[GROUP(p.pos === 'OL' ? 'LT' : p.pos)] + 4).length;
   for (let round = 0; round < 7; round++) for (const k of order) {
     const men = teams[k], gaps = Object.keys(QUOTA).map((pos) => [pos, need(men, pos)]).sort((a, b) => b[1] - a[1]), want = gaps[0][1] > 0 ? gaps[0][0] : null;
@@ -99,6 +109,7 @@ function seat(men, k, street, rng, n) {
   for (const p of all) if (!p.num) { const [a, b] = NR[posKey(p.pos)] || [1, 99]; for (let x = a; x <= 99; x++) if (!used.has(x) && (x <= b || x > 89)) { p.num = x; used.add(x); break; } }
   const names = new Set(); for (const p of all) { let nm = p.name, t = 1; while (names.has(nm)) nm = `${p.name.slice(0, 8)}${++t}`; p.name = nm; names.add(nm); }
   for (const p of [...squad, ...bench]) delete p.ps;
+  for (const p of all) { p.sk = skillsOf(p, p.salt ?? 0); p.el = elusiveOf(p, p.salt ?? 0); } // (his forty from his numbers as he is seated: his number is part of his own spread)
   return { squad, bench, ps };
 }
 // GL-5 the season's men on the league's teams (everything reads GRID); → whether anything changed

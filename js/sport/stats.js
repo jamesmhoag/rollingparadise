@@ -172,7 +172,7 @@ export function hoopsStats(m) {
 // The box score from the game's own counts (its stats and each player's line, kept with the game: no plays needed), and
 // the player of the game: the best line, a winner's first.
 export function gridStats(m) {
-  const run = m.stats && m.players ? m : GI.simulate(m.seed, m.s, m.teams, true), S = run.stats, teams = m.teams || [0, 1];
+  const run = m.stats && m.players ? m : GI.keptSim(m.seed, m.s, m.teams || [0, 1], true), S = run.stats, teams = m.teams || [0, 1];
   const top = (x) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
   const rows = [['Points', ...run.score], ['Total yards', S[0].yds, S[1].yds], ['Passing', S[0].pass, S[1].pass], ['Rushing', S[0].rush, S[1].rush], ['First downs', S[0].first, S[1].first],
     ['Third downs', `${S[0].third}-${S[0].thirdAtt}`, `${S[1].third}-${S[1].thirdAtt}`], ['Turnovers', S[0].to, S[1].to], ['Sacks', S[0].sacks, S[1].sacks], ['Penalties', `${S[0].pen}-${S[0].penYds}`, `${S[1].pen}-${S[1].penYds}`], ['Possession', top(S[0].top), top(S[1].top)]];
