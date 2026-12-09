@@ -2174,5 +2174,5 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .lg-art-nav { align-items: center; gap: 8px; }
 .lg-art-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .lg-art-card { display: flex; flex-direction: column; gap: 3px; }
-.lg-art-mark { cursor: pointer; background: repeating-conic-gradient(#2a2a30 0 25%, #34343c 0 50%) 0 0 / 20px 20px; line-height: 0; border-radius: 4px; }
+.lg-art-mark { display: flex; justify-content: center; cursor: pointer; background: repeating-conic-gradient(#2a2a30 0 25%, #34343c 0 50%) 0 0 / 20px 20px; line-height: 0; border-radius: 4px; }
 .lg-art-mark:hover { outline: 2px solid var(--accent, #e2b13c); }

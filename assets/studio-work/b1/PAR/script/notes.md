@@ -145,3 +145,54 @@ The previews were rendered with `studio-art.mjs preview` (p1, p2) and with raw 5
   It is legible but not effortless.
 - **Dual:** the large sun behind the letters gives the PB a wider gold field than any other mark in the set.
   It reads as a badge-free shape, but it is the busiest of the four.
+
+## Art direction round
+
+The art director's notes were:
+- Theme: keep it.
+- Dual: tame the sun.
+- Action: below the bar, because the tails read as tentacles and the forearm is awkward.
+- Subject: at 48 px it reads as a bear first, not a P.
+
+Previews: p3 (`studio-art.mjs preview`), with raw 512 renders between passes. The v1 files are kept in the
+studio scratch for reference.
+
+**Theme P:** unchanged.
+
+**Dual PB:** the sun went from r 170 at the letters' centre to r 146, set lower (centre 276,262). It now sits
+entirely inside the pair's silhouette. Its left arc shows inside the P and its right arc inside the B's lower
+counter, and it no longer widens the outer shape. One trial went to r 122, but the sun then hid completely
+behind the letters and read as a gold box, not a sun. I rejected it. At 48 px and on the TV greens, the PB now
+leads and the sun is a warm field behind.
+
+**Action:** rebuilt from scratch as a tighter crop. The bear head is now a shared drawing (`bearhead`), so the
+action and subject heads are the same animal.
+- **r1:** one broad swash plus a raised paw. The swash came out as a straight-edged cape/manta wedge, the red
+  band collapsed to a hairline on its edge, and the claws fanned out radially like fingers held over the mouth.
+- **r2:** the swash was rebuilt as a hump plus a variable-width brush stroke. The paw moved forward and right,
+  beside the jaw, not over it, and the claws became short forward hooks. But the hump-to-stroke join stepped,
+  and the arm's round start cap stuck out under the chest.
+- **r3:** the swash became one hand-drawn silhouette. The back line runs from behind the ears down into a
+  long tail that flicks up at the tip, and the chest line sweeps back to meet it. A broad red ribbon band
+  with cream pinstripes runs down it and tapers to a point in the tail. The arm's layer order was fixed so
+  it carries a cream keyline across the swash and the chest, which reads as a raised forearm with the elbow
+  at the bottom of the crop. Two cream flow streaks in the upper swash say "fur swept back" rather than
+  "fin".
+- **Result:** at 128 px it is a roaring bear head and shoulders with a raised paw and one ribbon swash.
+  Nothing reads as tentacles. At 48 px it is the head, the gold muzzle and one red streak trailing back.
+
+**Subject P:** I took the art director's second route, a strong script loop that the head breaks out of. The P
+is now the theme P's skeleton: an entry ball, a bowl loop with a real open counter, the stem, the foot loop,
+and the tail swash as the foreleg and paw.
+- **r1:** the bear head at 0.6 scale sat on top of the bowl like a puppet perched on it.
+- **r2:** at 0.7 scale, set lower into the bowl's top-right, the jaw closes the counter's top-right corner.
+  But the back of the skull showed as a hard vertical cut.
+- **r3:** a swept-back ruff (a tapering stroke, 66 px down to 5 px) now runs from the back of the head along
+  the top of the bowl. It hides the cut and gives the head motion out of the loop. The head carries a cream
+  keyline over the letter, so the P's strokes stay continuous behind it.
+- **Result:** at 48 px and on the TV pixels the counter is open and the P reads first, with the head as a
+  bump on its shoulder. At 24 px it is still a P with a knob, not a bear.
+
+**Still open:** the action's forearm keeps a rounded elbow at the bottom edge of the crop. It reads as an
+elbow, but a harder crop through the arm would be cleaner. The subject is now the tallest mark, using
+almost the full 16…496 height.
