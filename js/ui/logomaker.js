@@ -11,7 +11,7 @@ import * as B from '../build/draft.js';
 import { draftForm, rangeIn, colourIn, textIn, pick, checkIn } from './form.js';
 import { t } from '../text.js';
 import { renameTeam } from '../run.js';
-import { STUDIOS, STUDIO_IDS } from '../content/studios.js';
+import { STUDIOS, STUDIO_IDS, duoOf } from '../content/studios.js';
 import { PICKS, MARK_NOTES, NOTE_CODES } from '../content/marklib.js';
 import { SYM_KINDS } from '../content/marksym.js';
 import { SIZES, studioMark, logoSpec, logoSvg, logoMask, partColour, lightOf, defaultLogo, HOUSES, HOUSE_IDS, SHAPE_IDS, ART_IDS, FACE_IDS, FILLS, MARKED } from '../content/gridlogos.js';
@@ -49,15 +49,16 @@ function smallTips(spec) {
 }
 const SEL = new Map(); // (the layer picked, by team)
 const BROWSE = new Map(); // (whose studio marks are shown, by team: its own unless another club's are being looked at)
-// GT-6l the studios' marks for a club: each studio's symbol and its picked letter; a click gives it to the team being
+// GT-6l/GT-6m the studios' marks for a club: each studio's own drawing, the name and the town in its type, its two
+// letters, and its picked letter; a click gives it to the team being
 // made (MARK_OF), the pencil copies it in to be edited as the team's own
 function studioPanel(code, tm, redraw, edit) {
   const src = BROWSE.get(code) || code, from = MARKED.find((x) => x.key === src) || tm, M = draftForm(D.subPath('MARK_OF', code), redraw), cur = D.MARK_OF?.[code];
   const noteText = (id) => { const n = MARK_NOTES[id]; return n ? `${t('logo.score', { n: n[0] })}: ${n.slice(1).map((c) => t(`logo.note.${NOTE_CODES[c]}`)).join(' · ')}` : ''; };
-  const thumb = (id, st) => { const sp = studioMark(id); if (!sp) return null; const el = svgBox(sp, 44, `lg-thumb lg-lib${cur === id ? ' on' : ''}`); el.title = `${STUDIOS[st].name}\n${STUDIOS[st].principles.join('\n')}\n\n${noteText(id)}`; el.onclick = () => M.set([], cur === id ? null : id);
+  const thumb = (id, st) => { const sp = studioMark(id, tm); if (!sp) return null; const el = svgBox(sp, 44, `lg-thumb lg-lib${cur === id ? ' on' : ''}`); el.title = `${STUDIOS[st].name}\n${STUDIOS[st].principles.join('\n')}\n\n${noteText(id)}`; el.onclick = () => M.set([], cur === id ? null : id);
     return h('span', { class: 'lg-libcell' }, el, btn('✎', () => { const c = JSON.parse(JSON.stringify(sp)); edit((s2) => { s2.colours = c.colours; s2.layers = c.layers; }); M.set([], null); }, () => t('logo.lib.copy'), 'small')); };
   const pickFrom = pick(MARKED.map((x) => [x.key, `${x.name} (${t(`logo.league.${x.league}`)})`]), src, (v) => { BROWSE.set(code, v); redraw(); }, { parse: (x) => x });
-  const cells = STUDIO_IDS.map((st) => h('div', { class: 'lg-studio' }, h('small', { text: STUDIOS[st].name, title: STUDIOS[st].principles.join('\n') }), h('div', { class: 'row' }, thumb(`${st}/${from.key}/symbol`, st), thumb(PICKS[from.key]?.[st], st))));
+  const cells = STUDIO_IDS.map((st) => h('div', { class: 'lg-studio' }, h('small', { text: STUDIOS[st].name, title: STUDIOS[st].principles.join('\n') }), h('div', { class: 'row wrap' }, thumb(`${st}/${from.key}/symbol`, st), thumb(`${st}/${from.key}/word/nick`, st), thumb(`${st}/${from.key}/word/city`, st), thumb(`${st}/${from.key}/letter/${duoOf(from)}`, st), PICKS[from.key]?.[st] !== `${st}/${from.key}/letter/${duoOf(from)}` ? thumb(PICKS[from.key]?.[st], st) : null)));
   const on = cur ? h('div', { class: 'lg-libnow' }, h('small', { text: t('logo.lib.now', { studio: STUDIOS[cur.split('/')[0]]?.name || '', club: MARKED.find((x) => x.key === cur.split('/')[1])?.name || '' }) }), h('small', { class: 'dim', text: noteText(cur) }), btn(t('logo.lib.off'), () => M.set([], null), null, 'small')) : null;
   return h('div', {}, h('h4', { text: t('logo.lib') }), h('div', { class: 'row wrap' }, h('small', { text: t('logo.lib.from') }), pickFrom), on, h('div', { class: 'lg-studios' }, ...cells));
 }

@@ -9,7 +9,9 @@
 // each up to its studio's principles and the trade's (it still reads as the letter, the animal reads, it holds up
 // small, it is not another's), writes its notes, and keeps everything (content/marklib.js): any mark can be any club's
 // in any league (MARK_OF).
-import { L, up, idOf } from './markconcepts.js';
+import { L, up } from './markconcepts.js';
+import { SYMBOLS } from './marklib.js';
+import { HANDS as DRAW_HANDS, tonesFor, variantOf, light } from './drawn.js';
 // ---- what each animal or thing gives a letter: its telling parts, the letters each suits best (by the stroke it
 // becomes: a curve, a hook, a straight), and ornaments for the whole letter ----
 // part: a letterforms.js PARTS id; letters: the ones it makes best (most fitting first); on: 'all' (any letter: a cut
@@ -149,41 +151,62 @@ export function partsFor(subject, str, variant = 0) {
   return { parts, orn };
 }
 
-// ---- each studio's two marks for a club ----
-// the symbol: the animal or thing, its way (gridlogos.js HOUSES draws Grid Iron's nine; the tubes are Tubeworks')
+// ---- each studio's marks for a club: its symbol, its words (the name and the town), its two letters, its letters ----
 // (Tubeworks bends its tubes in the club's lighter colours: the brightest of the three first)
+const lum = light;
+// (the words' and letters' ink: the club's first colour, unless it is too pale to read on a pale ground)
+const inkOf = (col) => (lum(col?.p) > 0.72 ? (lum(col?.s) < lum(col?.a) ? 's' : 'a') : 'p');
 const tubes = (col) => { const lt = (h) => { const n = parseInt(String(h || '#888888').slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); }; return ['p', 'a', 's'].sort((a, b) => lt(col?.[b]) - lt(col?.[a])); };
-export function studioSymbol(studio, tm, HOUSES, col) {
-  if (studio === 'tube') { const [t1, t2] = tubes(col); return [L('shape', { id: 'rounded', w: 0.98, fill: 'k' }), L('art', { id: idOf(tm.mascot, 'body'), size: 0.74, y: 0.47, fill: 'k', line: 0.022, lineFill: t1 }), L('text', { str: up(tm.place || ''), font: 'didact', size: 0.08, y: 0.89, track: 0.2, fit: 0.8, fill: t2 })]; }
-  return HOUSES[studio] ? HOUSES[studio](tm) : HOUSES.varsity(tm);
+// GT-6m the symbol: the studio's own drawing of the club's animal or thing (drawn.js), alone, in up to four of the
+// club's tones; the variant, colourway and line the studio's critique kept (marklib.js SYMBOLS), else its first
+export function studioSymbol(studio, tm, HOUSES, col, pick) {
+  const [v, tones, line] = pick || SYMBOLS[tm.key]?.[studio] || [0, null, 0], H = DRAW_HANDS[studio] || {}, t = tones || tonesFor(col || {}, studio, variantOf(studio, v).pal, tm.mascot), ln = line ?? H.line ?? 0;
+  return [L('draw', { studio, id: tm.mascot, v, tones: t, size: 0.94, ...(ln ? { line: ln, lineFill: t[3] } : {}) })];
 }
-// the letter: the club's (or one tried) in the studio's hand, the animal's part in it, on the studio's ground
+// a studio's way with type and with a letter, with nothing behind it: its face, how it sits, its lines and shadows
+const TYPE = {
+  varsity: { font: 'graduate', arc: 1.1, track: 0.05, lines: [['s', 0.06], ['a', 0.03]] },
+  pro: { font: 'didact', skew: -14, track: 0.02, lines: [['s', 0.035]] },
+  heritage: { font: 'cinzel', track: 0.16, lines: [] },
+  comic: { font: 'bangers', r: -6, track: 0.03, lines: [['k', 0.03]], shadow: ['k', 0.025, 0.03] },
+  script: { font: 'lobster', r: -7, track: 0.01, lines: [['s', 0.025]], tail: true },
+  deco: { font: 'limelight', track: 0.24, lines: [['s', 0.012]] },
+  frontier: { font: 'rye', arc: 0.8, track: 0.05, lines: [], shadow: ['s', 0.018, 0.022] },
+  guild: { font: 'pirata', track: 0.03, lines: [['k', 0.012]] },
+  block: { font: 'bungee', track: 0.02, lines: [], shadow: ['s', 0.03, 0.03], depth: 3 },
+  tube: { font: 'didact', track: 0.1, lines: [['t2', 0.014]] },
+};
+const dressed = (studio, base, col) => { const T = TYPE[studio] || TYPE.varsity, [t1, t2] = tubes(col), k = (c) => (c === 't1' ? t1 : c === 't2' ? t2 : c), out = [];
+  if (T.shadow) for (let i = T.depth || 1; i >= 1; i--) out.push({ ...base, x: base.x + T.shadow[1] * i / (T.depth || 1), y: base.y + T.shadow[2] * i / (T.depth || 1), fill: k(T.shadow[0]), detail: k(T.shadow[0]) });
+  T.lines.forEach(([c, w], i) => out.push({ ...base, line: w, lineFill: k(c), ...(i < T.lines.length - 1 ? { fill: k(c), detail: k(c) } : {}) }));
+  if (!T.lines.length) out.push(base); return out; };
+// a word (the club's name, or its town) in the studio's type
+export function studioWord(studio, tm, which, col) {
+  const T = TYPE[studio] || TYPE.varsity, str = which === 'city' ? (tm.place || tm.name) : (tm.nick || tm.name), up1 = studio === 'script' ? str : up(str), [t1] = tubes(col);
+  const base = L('text', { str: up1, font: T.font, size: 0.22, y: 0.5, track: T.track, fit: 0.94, ...(T.arc && up1.length > 3 ? { arc: T.arc } : {}), ...(T.skew ? { skew: T.skew } : {}), ...(T.r ? { r: T.r } : {}), fill: studio === 'tube' ? t1 : inkOf(col) });
+  const out = dressed(studio, base, col); if (T.tail) out.push(L('shape', { id: 'swoosh', w: 0.9, h: 0.22, y: 0.66, r: T.r, fill: 's' })); return out;
+}
+// the letter (or two): the club's (or one tried) in the studio's hand, the animal's part in it
 export function studioLetter(studio, tm, { str, variant = 0 } = {}, col) {
-  const S = STUDIOS[studio], subject = tm.mascot, { parts, orn } = partsFor(subject, str, variant), two = str.length > 1;
-  const letter = (o) => L('letter', { str, hand: S.hand, parts, orn, fill: 'p', detail: 'a', ...(two ? { second: 'd' } : {}), ...o });
-  switch (studio) {
-    case 'varsity': return [letter({ size: 0.9, line: 0.07, lineFill: 's' }), letter({ size: 0.9, line: 0.035, lineFill: 'a' })];
-    case 'pro': return [L('shape', { id: 'swoosh', w: 1, h: 0.5, y: 0.82, fill: 'a' }), letter({ size: 0.9, y: 0.46, line: 0.045, lineFill: 's' })];
-    case 'heritage': return [L('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.012, lineFill: 'p' }), L('shape', { id: 'ring', w: 0.9, fill: 'p' }), letter({ size: 0.56, fill: 'p', detail: 'p' })];
-    case 'comic': return [L('shape', { id: 'burst', w: 1, fill: 'a' }), letter({ size: 0.74, line: 0.035, lineFill: 'k', detail: 'w' })];
-    case 'script': return [letter({ size: 0.78, y: 0.42, line: 0.03, lineFill: 's' }), L('shape', { id: 'swoosh', w: 0.96, h: 0.34, y: 0.86, fill: 'a' })];
-    case 'deco': return [L('shape', { id: 'octagon', w: 1, fill: 's', line: 0.02, lineFill: 'a' }), L('shape', { id: 'stripe', w: 1, h: 0.3, fill: 'a' }), letter({ size: 0.7, line: 0.02, lineFill: 's' })];
-    case 'frontier': return [L('shape', { id: 'rounded', w: 0.98, h: 0.86, fill: 's', line: 0.025, lineFill: 'a' }), L('shape', { id: 'star', w: 0.2, x: 0.82, y: 0.2, fill: 'a' }), letter({ size: 0.7, x: 0.46, fill: 'p', detail: 'a' })];
-    case 'guild': return [L('shape', { id: 'crest', w: 0.86, h: 0.96, fill: 's', line: 0.03, lineFill: 'p' }), letter({ size: 0.68, y: 0.46, fill: 'p', detail: 'a' })];
-    case 'block': return [L('shape', { id: 'hexagon', w: 1, fill: 's' }), letter({ size: 0.7, fill: 'p', detail: 's' })];
-    case 'tube': { const [t1, t2] = tubes(col); return [L('shape', { id: 'rounded', w: 0.98, fill: 'k' }), letter({ size: 0.76, fill: t1, detail: t2, line: 0.02, lineFill: t2 })]; }
-    default: return [letter({ size: 0.9 })];
-  }
+  const S = STUDIOS[studio], { parts, orn } = partsFor(tm.mascot, str, variant), two = str.length > 1, [t1, t2] = tubes(col);
+  const base = L('letter', { str, hand: S.hand, parts, orn, fill: studio === 'tube' ? t1 : 'p', detail: studio === 'tube' ? t2 : studio === 'comic' ? 'w' : 'a', ...(two ? { second: studio === 'tube' ? t2 : 'd' } : {}), size: 0.9 });
+  return dressed(studio, base, col);
 }
-// every mark a studio makes for a club: [{ id, studio, kind: 'symbol' | 'letter', str, place, layers }]
+// every mark a studio makes for a club: [{ id, studio, kind: 'symbol' | 'word' | 'letter', str, place, layers }]
+// (its two letters: the town's and the name's, the animal in them; then the letters it tried)
+export const duoOf = (tm) => up(tm.place || tm.name)[0] + up(tm.nick || '')[0];
 export function studioMarks(studio, tm, HOUSES, col) {
   const out = [{ id: `${studio}/${tm.key}/symbol`, studio, kind: 'symbol', team: tm.key, layers: studioSymbol(studio, tm, HOUSES, col) }];
-  lettersFor(tm, tm.mascot).forEach(({ str, place }) => out.push({ id: `${studio}/${tm.key}/letter/${str}`, studio, kind: 'letter', team: tm.key, str, place, layers: studioLetter(studio, tm, { str }, col) }));
+  for (const w of ['nick', 'city']) out.push({ id: `${studio}/${tm.key}/word/${w}`, studio, kind: 'word', team: tm.key, str: w, layers: studioWord(studio, tm, w, col) });
+  const duo = duoOf(tm), tried = lettersFor(tm, tm.mascot); if (duo.length === 2 && !tried.some((x) => x.str === duo)) tried.splice(1, 0, { str: duo, place: null });
+  tried.forEach(({ str, place }) => out.push({ id: `${studio}/${tm.key}/letter/${str}`, studio, kind: 'letter', team: tm.key, str, place, layers: studioLetter(studio, tm, { str }, col) }));
   return out;
 }
-// a mark by its id ('studio/team key/symbol' or 'studio/team key/letter/S'), drawn from the club it was made for
-export function markById(id, MARKED, HOUSES, coloursOf) {
+// a mark by its id ('studio/team key/symbol', '…/word/nick' or '…/word/city', '…/letter/S'), drawn from the club it
+// was made for (a word spells the name of the club wearing it, if one is given)
+export function markById(id, MARKED, HOUSES, coloursOf, wearer) {
   const [studio, key, kind, n] = String(id).split('/'), tm = MARKED.find((x) => x.key === key); if (!tm || !STUDIOS[studio]) return null; const col = coloursOf(key);
   if (kind === 'symbol') return { colours: col, layers: studioSymbol(studio, tm, HOUSES, col) };
+  if (kind === 'word') return { colours: col, layers: studioWord(studio, wearer || tm, n === 'city' ? 'city' : 'nick', col) };
   return { colours: col, layers: studioLetter(studio, tm, { str: String(n || up(tm.place)[0]) }, col) }; // (the letters it was made with, whatever the club is called now)
 }
