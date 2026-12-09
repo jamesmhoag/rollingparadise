@@ -14,7 +14,10 @@ import { t } from '../text.js';
 import { lineUp, playSnap } from '../sport/gridsim.js';
 import * as GI from '../sport/gridiron.js';
 import { FORMS_OF, PLAYBOOK, playbook } from '../content/gridplaybook.js';
-import { defenceBook, FORMATIONS, sided } from '../content/gridbook.js';
+import { defenceBook, FORMATIONS, sided, PACKAGES } from '../content/gridbook.js';
+import { tagAll } from '../sport/gridstaff.js';
+import { SPECIAL } from '../content/gridspecial.js';
+import { sitIndex } from '../content/gridplaybook.js';
 import { offName, DEF_NAMES, GAPS, RUN_TYPES, ROUTES, AREAS, OL_JOBS, BACK_JOBS, engineOf } from '../content/griddesigns.js';
 import { TUNING } from '../content/tuning.js';
 import { RNG } from '../util.js';
@@ -27,19 +30,20 @@ export function playList(key, pickKey, filter = '') {
   const ks = playKeys().filter((k) => !filter || `${k} ${D.DESIGNS[k].name}`.toLowerCase().includes(filter));
   // GK-29 the book every team runs, read only: searched by name, concept, personnel, formation, front, cover or what it is
   // for (it is too long to list whole); a play of it copied into the plays above to be changed
-  const words = filter.split(/\s+/).filter(Boolean), hit = (x) => words.every((w) => `${x.name} ${x.concept || ''} ${x.pers} ${x.formation || ''} ${x.front || ''} ${x.cover || ''} ${x.call} ${x.for || ''} ${(x.beats || []).join(' ')}`.toLowerCase().includes(w));
+  const words = filter.split(/\s+/).filter(Boolean), hit = (x) => words.every((w) => `${x.name} ${x.concept || ''} ${x.pers || ''} ${x.formation || ''} ${x.front || ''} ${x.cover || ''} ${x.pkg ? PACKAGES[x.pkg]?.name : ''} ${x.call || ''} ${x.unit || ''} ${x.for || ''} ${(x.beats || []).join(' ')} ${(x.tags || []).join(' ')} ${(x.books || []).join(' ')}`.toLowerCase().includes(w)); // (GK-33 its situation tags, GK-34 the teams whose book it is in)
   const bk = bookAll(), found = words.length ? bk.filter(hit).slice(0, 60) : [];
   const bItem = (x) => h('button', { class: `b-item ${key === `bk:${x.id}` ? 'on' : ''}`, onclick: () => pickKey(`bk:${x.id}`) }, h('b', { text: x.name }), h('small', { text: x.for || '' }));
   return [h('span', { class: 'cap', text: t('pb.offence') }), ...ks.filter((k) => D.DESIGNS[k].side !== 'def').map(item), h('span', { class: 'cap', text: t('pb.defence') }), ...ks.filter((k) => D.DESIGNS[k].side === 'def').map(item),
     h('span', { class: 'cap', text: t('pb.book', { off: bk.filter((x) => x.side === 'off').length, def: bk.filter((x) => x.side === 'def').length }) }), ...(words.length ? found.map(bItem) : [h('p', { class: 'sub', text: t('pb.book.hint') })])];
 }
-const bookAll = () => [...playbook().filter((p) => p.gen).map((p) => ({ ...p, side: 'off' })), ...defenceBook()];
+let BOOK_ALL = null;
+const bookAll = () => { if (BOOK_ALL) return BOOK_ALL; sitIndex(); tagAll(); return (BOOK_ALL = [...playbook().filter((p) => p.gen).map((p) => Object.assign(p, { side: 'off' })), ...defenceBook(), ...Object.entries(SPECIAL).map(([id, c]) => ({ id, ...c, side: 'st', pers: '', tags: [c.unit], beats: c.beats || ['everyday'], beatenBy: c.beatenBy || ['-'] }))]); };
 // a play of the book, read: what it is for, what it beats and what beats it, its practice grade; copied to be changed
 export function bookPlay(id, redraw, pickKey) {
   const x = bookAll().find((p) => p.id === id); if (!x) return h('p', { class: 'sub', text: t('pb.empty') });
   const line = (k, v) => h('div', { class: 'b-field' }, h('label', { text: t(`pb.book.${k}`) }), h('span', { text: v }));
-  const dz = x.side === 'off' ? sided(x.design, 1) : x, copy = btn(t('pb.book.copy'), () => { let n = 1; while (D.DESIGNS[`play${n}`]) n++; const nid = `play${n}`; const z = clone(dz); for (const k of ['gen', 'spots', 'beats', 'beatenBy', 'for', 'concept', 'formation', 'strong', 'line', 'deepest', 'front', 'cover', 'pressure', 'shell', 'rushers', 'id']) delete z[k]; z.dir = 'call'; z.name = x.name.slice(0, 32); B.setValue(D.subPath('DESIGNS', nid), z); pickKey(nid); }, null, 'small go');
-  return h('div', {}, h('h2', { text: x.name }), line('for', x.for || ''), line('pers', x.side === 'off' ? `${x.pers} · ${FORMATIONS[x.formation]?.name || x.form}` : `${x.pers} · ${t(`pb.fam.${x.call}`)}`), line('beats', (x.beats || []).join(', ')), line('beatenBy', (x.beatenBy || []).join(', ')),
+  const dz = x.side === 'off' ? sided(x.design, 1) : x, copy = x.side === 'st' ? h('span') : btn(t('pb.book.copy'), () => { let n = 1; while (D.DESIGNS[`play${n}`]) n++; const nid = `play${n}`; const z = clone(dz); for (const k of ['gen', 'spots', 'beats', 'beatenBy', 'for', 'concept', 'formation', 'strong', 'line', 'deepest', 'front', 'cover', 'pressure', 'shell', 'rushers', 'id']) delete z[k]; z.dir = 'call'; z.name = x.name.slice(0, 32); B.setValue(D.subPath('DESIGNS', nid), z); pickKey(nid); }, null, 'small go');
+  return h('div', {}, h('h2', { text: x.name }), line('for', x.for || ''), line('pers', x.side === 'off' ? `${x.pers} · ${FORMATIONS[x.formation]?.name || x.form}` : x.side === 'st' ? x.unit : `${PACKAGES[x.pkg]?.name || x.pkg} · ${t(`pb.fam.${x.call}`)}`), line('beats', (x.beats || []).join(', ')), line('beatenBy', (x.beatenBy || []).join(', ')), line('tags', (x.tags || []).join(', ')), line('books', (x.books || []).join(' ')),
     ...(x.grade != null ? [line('grade', `${x.grade} yds`)] : []), h('div', { class: 'row' }, copy));
 }
 // a new play: an offence (the gun, everyone in protection or on a hitch) or a defence (a cover 3 to start from)

@@ -8,79 +8,113 @@
 
 import { ROUTES } from './griddesigns.js';
 
-// ---- GK-20 personnel ----
-// the offence's (backs then ends): each slot's role (1 the back, 2 … 5 the receivers' places), and who comes on (place:
-// the bench's group: 1 back, 2 receiver, 3 lineman, 4 defensive lineman)
-export const OFF_PERS = {
-  10: { roles: { 1: 'rb', 2: 'wr', 3: 'wr', 4: 'wr', 5: 'wr' }, sub: { 5: 2 } },
-  11: { roles: { 1: 'rb', 2: 'wr', 3: 'wr', 4: 'wr', 5: 'te' }, sub: {} },
-  12: { roles: { 1: 'rb', 2: 'wr', 3: 'wr', 4: 'te', 5: 'te' }, sub: { 4: 3 } },
-  13: { roles: { 1: 'rb', 2: 'wr', 3: 'te', 4: 'te', 5: 'te' }, sub: { 4: 3, 3: 4 } },
-  20: { roles: { 1: 'rb', 2: 'wr', 3: 'wr', 4: 'rb', 5: 'wr' }, sub: { 4: 1, 5: 2 } },
-  21: { roles: { 1: 'rb', 2: 'wr', 3: 'wr', 4: 'fb', 5: 'te' }, sub: { 4: 1 } },
-  22: { roles: { 1: 'rb', 2: 'wr', 3: 'te', 4: 'fb', 5: 'te' }, sub: { 4: 1, 3: 3 } },
+// ---- GK-30 personnel is the formation's ----
+// A formation says what each of the five skill places is (slots 1 … 5: r a tailback, f a fullback, w a receiver, t an
+// end, o a sixth lineman reporting as an end), so its personnel is what it lines up, as football names it: backs then
+// ends (00 … 31). Who plays each place is the depth chart's (GT-9: sport/gridiron.js fills them).
+const ROLE = { r: 'rb', f: 'fb', w: 'wr', t: 'te', o: 'ol' };
+export const persOf = (roles) => { const r = Object.values(roles); return `${r.filter((x) => x === 'rb' || x === 'fb').length}${r.filter((x) => x === 'te' || x === 'ol').length}`; };
+// GK-31 the defence's packages: each place's position (0 … 10, the places the coverages and pressures are written for:
+// 0 – 3 the front, 4 – 6 the second level, 7 – 8 the corners, 9 – 10 the safeties), as football counts them, linemen,
+// backers and backs. A nickel back plays the SAM's place, a dime back the WILL's; a 3-4 stands its outside backer up at
+// the end of the line in the end's place; the goal line puts a lineman where the strong safety was.
+export const PACKAGES = {
+  base43: { name: '4-3', places: ['DE', 'DT', 'DT', 'DE', 'OLB', 'MLB', 'OLB', 'CB', 'CB', 'FS', 'SS'] },
+  base34: { name: '3-4', places: ['OLB', 'DE', 'NT', 'DE', 'MLB', 'MLB', 'OLB', 'CB', 'CB', 'FS', 'SS'] },
+  fiveTwo: { name: '5-2', places: ['DE', 'DT', 'NT', 'DE', 'DT', 'MLB', 'MLB', 'CB', 'CB', 'FS', 'SS'] },
+  fourFour: { name: '4-4', places: ['DE', 'DT', 'DT', 'DE', 'OLB', 'MLB', 'OLB', 'CB', 'CB', 'FS', 'MLB'] },
+  nickel425: { name: 'Nickel 4-2-5', places: ['DE', 'DT', 'DT', 'DE', 'OLB', 'MLB', 'CB', 'CB', 'CB', 'FS', 'SS'] },
+  nickel335: { name: 'Nickel 3-3-5', places: ['OLB', 'DE', 'NT', 'DE', 'MLB', 'MLB', 'CB', 'CB', 'CB', 'FS', 'SS'] },
+  nickel245: { name: 'Nickel 2-4-5', places: ['OLB', 'DT', 'DT', 'OLB', 'MLB', 'MLB', 'CB', 'CB', 'CB', 'FS', 'SS'] },
+  dime416: { name: 'Dime 4-1-6', places: ['DE', 'DT', 'DT', 'DE', 'SS', 'MLB', 'CB', 'CB', 'CB', 'FS', 'SS'] },
+  dime326: { name: 'Dime 3-2-6', places: ['OLB', 'DE', 'DT', 'DE', 'SS', 'MLB', 'CB', 'CB', 'CB', 'FS', 'SS'] },
+  quarter317: { name: 'Quarter 3-1-7', places: ['DE', 'DT', 'DE', 'CB', 'SS', 'MLB', 'CB', 'CB', 'CB', 'FS', 'SS'] },
+  goal623: { name: 'Goal Line 6-2-3', places: ['DE', 'DT', 'DT', 'DE', 'OLB', 'MLB', 'DT', 'CB', 'CB', 'FS', 'DE'] },
+  goal533: { name: 'Goal Line 5-3-3', places: ['DE', 'DT', 'NT', 'DE', 'OLB', 'MLB', 'OLB', 'CB', 'CB', 'FS', 'DT'] },
 };
-// the defence's: base (4 down, 3 backers, 4 backs), nickel (the bench back for the SAM), heavy (the bench lineman for the
-// strong safety); places in the defence's eleven (0 … 10) and the bench group (4 DL, 5 DB)
-export const DEF_PERS = { base: { sub: {} }, nickel: { sub: { 6: 5 } }, heavy: { sub: { 10: 4 } } };
-// GK-27 the defence's personnel against the offence's (the goal line and a yard to go: heavy against the big groups)
-export const defPersFor = (pers, S = {}) => (['10', '11', '20'].includes(String(pers)) ? 'nickel' : ['13', '22'].includes(String(pers)) && (S.togo <= 1 || S.yl >= 95) ? 'heavy' : 'base');
+// GK-32 the package against the offence's personnel (what the defence sees come on), the situation's say last
+export function packagesFor(pers, S = {}) {
+  const p = String(pers), backs = +p[0], ends = +p[1], wides = 5 - backs - ends, short = S.togo <= 1 || S.yl >= 97;
+  if (S.last) return ['quarter317', 'dime416'];
+  if (short && backs + ends >= 3) return ['goal623', 'goal533', 'fiveTwo'];
+  if (wides >= 4) return ['dime416', 'dime326', 'nickel425'];
+  if (wides === 3) return S.togo >= 8 ? ['dime416', 'nickel425', 'nickel335'] : ['nickel425', 'nickel335', 'nickel245'];
+  if (backs + ends >= 4) return ['base43', 'fiveTwo', 'fourFour', 'base34'];
+  return ['base43', 'base34', ...(S.togo <= 2 ? ['fourFour'] : [])];
+}
 
 // ---- GK-21 formations ----
 // spots: slot → [yards off the ball (negative: behind the line), yards across (positive: the strong side)]. base: how
 // the passer lines up for the engine (under centre, the gun, the pistol; the I and the jumbo put a fullback in slot 4)
 // (the spots by name: the back under centre or in the pistol, in the gun beside the passer, the fullback; the split end
 // wide on the line, the flanker off it or on it, a slot off the line either side, an end in tight or on the wing)
-const F = (name, pers, base, [b, x, z, s4, s5]) => ({ name, pers, base, spots: { 1: b, 2: x, 3: z, 4: s4, 5: s5 } });
+const F = (name, roles, base, [b, x, z, s4, s5]) => { const ro = Object.fromEntries([...roles].map((c, i) => [i + 1, ROLE[c]])); return { name, pers: persOf(ro), roles: ro, base, spots: { 1: b, 2: x, 3: z, 4: s4, 5: s5 } }; };
 const BK = [-6.5, 0], GB = [-4.5, -1.6], IB = [-7, 0], FB = [-4.5, 0], X = [-1, -17], Xt = [-1, -15], Zo = [-1.6, 17], Zl = [-1, 17], SLw = [-1.6, -9], SLs = [-1.6, 9];
 const TEs = [-1, 4.6], TEw = [-1, -4.6], WGs = [-1.6, 6.4], WGw = [-1.6, -6.4], T2 = [-1.6, 12], T3 = [-1.6, 7], OUT = [-1.6, -9];
 export const FORMATIONS = {
+  // 00 and the empty sets (no back: five out)
+  empty5: F('Empty 3x2', 'wwwww', 'gun', [OUT, X, Zl, T2, T3]),
+  quads: F('Empty Quads', 'wwwww', 'gun', [[-1.6, 4.8], X, Zl, T2, [-1.6, 8.5]]),
+  empty01: F('Empty Y', 'wwwwt', 'gun', [OUT, X, Zl, T2, TEs]),
+  emptyTrey: F('Empty Trey', 'wwwwt', 'gun', [OUT, X, Zl, T2, T3]),
+  empty02: F('Empty Twin Ends', 'wwwtt', 'gun', [OUT, X, Zl, TEw, TEs]),
   // 11
-  ace: F('Ace', '11', 'under', [BK, X, Zo, SLw, TEs]),
-  aceTrips: F('Ace Trips', '11', 'under', [BK, X, Zo, [-1.6, 11], TEs]),
-  gunDoubles: F('Gun Doubles', '11', 'gun', [GB, X, Zo, SLw, TEs]),
-  gunTrips: F('Gun Trips', '11', 'gun', [GB, X, Zl, T2, T3]),
-  bunch: F('Gun Bunch', '11', 'gun', [GB, X, [-1, 9], [-2.2, 10.2], [-1.6, 11.4]]),
-  pistol: F('Pistol', '11', 'pistol', [BK, X, Zo, SLw, TEs]),
-  empty: F('Empty', '11', 'gun', [OUT, X, Zl, T2, T3]),
+  ace: F('Ace', 'rwwwt', 'under', [BK, X, Zo, SLw, TEs]),
+  aceTrips: F('Ace Trips', 'rwwwt', 'under', [BK, X, Zo, [-1.6, 11], TEs]),
+  gunDoubles: F('Gun Doubles', 'rwwwt', 'gun', [GB, X, Zo, SLw, TEs]),
+  gunTrips: F('Gun Trips', 'rwwwt', 'gun', [GB, X, Zl, T2, T3]),
+  bunch: F('Gun Bunch', 'rwwwt', 'gun', [GB, X, [-1, 9], [-2.2, 10.2], [-1.6, 11.4]]),
+  pistol: F('Pistol', 'rwwwt', 'pistol', [BK, X, Zo, SLw, TEs]),
+  empty: F('Empty', 'rwwwt', 'gun', [OUT, X, Zl, T2, T3]),
   // 10
-  spread: F('Spread', '10', 'gun', [GB, X, Zl, SLw, SLs]),
-  trips10: F('Trips', '10', 'gun', [GB, X, Zl, T2, T3]),
-  empty10: F('Empty Quads', '10', 'gun', [OUT, X, Zl, T2, T3]),
-  pistol10: F('Pistol Spread', '10', 'pistol', [BK, X, Zl, SLw, SLs]),
+  spread: F('Spread', 'rwwww', 'gun', [GB, X, Zl, SLw, SLs]),
+  trips10: F('Trips', 'rwwww', 'gun', [GB, X, Zl, T2, T3]),
+  empty10: F('Empty Quads', 'rwwww', 'gun', [OUT, X, Zl, T2, T3]),
+  pistol10: F('Pistol Spread', 'rwwww', 'pistol', [BK, X, Zl, SLw, SLs]),
   // 12
-  aceTwinTE: F('Ace Twin Ends', '12', 'under', [BK, X, Zo, TEw, TEs]),
-  aceWing: F('Ace Wing', '12', 'under', [BK, X, Zo, WGs, TEs]),
-  gun12: F('Gun Y-Flex', '12', 'gun', [GB, X, Zo, TEw, SLs]),
-  pistol12: F('Pistol Twin Ends', '12', 'pistol', [BK, X, Zo, TEw, TEs]),
-  twins12: F('Twins Twin Ends', '12', 'under', [BK, T2, Zl, TEw, TEs]),
+  aceTwinTE: F('Ace Twin Ends', 'rwwtt', 'under', [BK, X, Zo, TEw, TEs]),
+  aceWing: F('Ace Wing', 'rwwtt', 'under', [BK, X, Zo, WGs, TEs]),
+  gun12: F('Gun Y-Flex', 'rwwtt', 'gun', [GB, X, Zo, TEw, SLs]),
+  pistol12: F('Pistol Twin Ends', 'rwwtt', 'pistol', [BK, X, Zo, TEw, TEs]),
+  twins12: F('Twins Twin Ends', 'rwwtt', 'under', [BK, T2, Zl, TEw, TEs]),
   // 13
-  heavy: F('Heavy', '13', 'under', [BK, Xt, WGs, TEw, TEs]),
-  heavyWing: F('Heavy Wings', '13', 'under', [BK, Xt, WGs, WGw, TEs]),
-  pistol13: F('Pistol Heavy', '13', 'pistol', [BK, Xt, WGs, TEw, TEs]),
+  heavy: F('Heavy', 'rwttt', 'under', [BK, Xt, WGs, TEw, TEs]),
+  heavyWing: F('Heavy Wings', 'rwttt', 'under', [BK, Xt, WGs, WGw, TEs]),
+  pistol13: F('Pistol Heavy', 'rwttt', 'pistol', [BK, Xt, WGs, TEw, TEs]),
   // 20
-  gunSplit: F('Gun Split Backs', '20', 'gun', [[-4.5, -1.8], X, Zl, [-4.5, 1.8], SLs]),
-  pony: F('Pistol Pony', '20', 'pistol', [BK, X, Zl, [-4, 1.8], SLw]),
-  trips20: F('Gun Trips Backs', '20', 'gun', [[-4.5, -1.8], X, Zl, [-4.5, 1.8], T2]),
+  gunSplit: F('Gun Split Backs', 'rwwrw', 'gun', [[-4.5, -1.8], X, Zl, [-4.5, 1.8], SLs]),
+  pony: F('Pistol Pony', 'rwwrw', 'pistol', [BK, X, Zl, [-4, 1.8], SLw]),
+  trips20: F('Gun Trips Backs', 'rwwrw', 'gun', [[-4.5, -1.8], X, Zl, [-4.5, 1.8], T2]),
   // 21
-  iform: F('I', '21', 'iform', [IB, X, Zo, FB, TEs]),
-  offsetStrong: F('Offset I Strong', '21', 'iform', [IB, X, Zo, [-4.5, 1.6], TEs]),
-  offsetWeak: F('Offset I Weak', '21', 'iform', [IB, X, Zo, [-4.5, -1.6], TEs]),
-  split21: F('Split Backs', '21', 'iform', [[-5.5, -1.8], X, Zo, [-5.5, 1.8], TEs]),
-  pistolFB: F('Pistol Strong', '21', 'pistol', [BK, X, Zo, [-4, 1.8], TEs]),
-  twinsI: F('I Twins', '21', 'iform', [IB, T2, Zl, FB, TEw]),
+  iform: F('I', 'rwwft', 'iform', [IB, X, Zo, FB, TEs]),
+  offsetStrong: F('Offset I Strong', 'rwwft', 'iform', [IB, X, Zo, [-4.5, 1.6], TEs]),
+  offsetWeak: F('Offset I Weak', 'rwwft', 'iform', [IB, X, Zo, [-4.5, -1.6], TEs]),
+  split21: F('Split Backs', 'rwwft', 'iform', [[-5.5, -1.8], X, Zo, [-5.5, 1.8], TEs]),
+  pistolFB: F('Pistol Strong', 'rwwft', 'pistol', [BK, X, Zo, [-4, 1.8], TEs]),
+  twinsI: F('I Twins', 'rwwft', 'iform', [IB, T2, Zl, FB, TEw]),
   // 22
-  iTight: F('I Tight', '22', 'iform', [IB, Xt, TEw, FB, TEs]),
-  offset22: F('Offset I Tight', '22', 'iform', [IB, Xt, TEw, [-4.5, 1.6], TEs]),
-  wing22: F('I Wing', '22', 'iform', [IB, Xt, WGs, FB, TEs]),
-  jumbo: F('Jumbo', '22', 'jumbo', [BK, [-1, -7], TEw, [-4, 0], TEs]),
+  iTight: F('I Tight', 'rwtft', 'iform', [IB, Xt, TEw, FB, TEs]),
+  offset22: F('Offset I Tight', 'rwtft', 'iform', [IB, Xt, TEw, [-4.5, 1.6], TEs]),
+  wing22: F('I Wing', 'rwtft', 'iform', [IB, Xt, WGs, FB, TEs]),
+  jumbo: F('Jumbo', 'rwtft', 'jumbo', [BK, [-1, -7], TEw, [-4, 0], TEs]),
+  jumbo6: F('Jumbo Six Linemen', 'rwoft', 'jumbo', [BK, [-1, -7], TEw, [-4, 0], TEs]), // (a sixth lineman reporting as an end)
+  // 23 (no receiver)
+  goalLine: F('Goal Line', 'rttft', 'jumbo', [BK, TEw, WGs, [-4, 0], TEs]),
+  iHeavy: F('I Heavy', 'rttft', 'iform', [IB, TEw, WGs, FB, TEs]),
+  // 30 and 31 (three backs: the full house and the diamond)
+  fullHouse: F('Full House', 'rwwfr', 'iform', [[-6, -2.4], X, Zo, FB, [-6, 2.4]]),
+  diamond: F('Pistol Diamond', 'rwwfr', 'pistol', [[-7, 0], X, Zl, [-4, -1.8], [-4, 1.8]]),
+  diamond31: F('Diamond Y', 'rwtfr', 'pistol', [[-7, 0], Xt, TEs, [-4, -1.8], [-4, 1.8]]),
 };
-export const FORMS_BY_PERS = Object.keys(OFF_PERS).reduce((o, p) => ({ ...o, [p]: Object.keys(FORMATIONS).filter((f) => FORMATIONS[f].pers === p) }), {});
+export const PERS_LIST = [...new Set(Object.values(FORMATIONS).map((f) => f.pers))].sort();
+export const FORMS_BY_PERS = PERS_LIST.reduce((o, p) => ({ ...o, [p]: Object.keys(FORMATIONS).filter((f) => FORMATIONS[f].pers === p) }), {});
+// (the old personnel tables the call still reads: every group's roles by its first formation; no bench by number now)
+export const OFF_PERS = Object.fromEntries(PERS_LIST.map((p) => [p, { roles: FORMATIONS[FORMS_BY_PERS[p][0]].roles, sub: {} }]));
 
 // a formation's men by where they line up (strong side positive): the receivers on each side outside in (#1, #2, #3),
 // the backs, and which of the receivers are on the line inside (an end in tight: a blocker first)
 export function placesOf(fid) {
-  const f = FORMATIONS[fid], ro = OFF_PERS[f.pers].roles, out = { s: [], w: [], b: [], inline: new Set(), wing: new Set() };
+  const f = FORMATIONS[fid], ro = f.roles, out = { s: [], w: [], b: [], inline: new Set(), wing: new Set() };
   for (let slot = 1; slot <= 5; slot++) { const [d, w] = f.spots[slot]; if (d <= -3) { out.b.push(slot); continue; }
     (w > 0 ? out.s : out.w).push(slot); if (Math.abs(w) < 5.5 && d > -1.3) out.inline.add(slot); else if (Math.abs(w) < 7.5 && ro[slot] === 'te') out.wing.add(slot); }
   out.s.sort((a, b) => f.spots[b][1] - f.spots[a][1]); out.w.sort((a, b) => f.spots[a][1] - f.spots[b][1]);
@@ -154,7 +188,7 @@ export const CONCEPTS = {
 const ROUTE_DEPTH = (rt) => Math.max(...(ROUTES[rt] || [[0, 0]]).map((p) => p[0]));
 // can this concept be run from this formation? (its carrier, its lead or kick-out man, its receivers)
 function canRun(c, fid) {
-  const f = FORMATIONS[fid], P = placesOf(fid), ro = OFF_PERS[f.pers].roles, back = P.b.includes(1);
+  const f = FORMATIONS[fid], P = placesOf(fid), ro = f.roles, back = P.b.includes(1) && ro[1] === 'rb';
   if (c.kind === 'run') {
     if (!back) return false; // (empty: nobody to hand it to)
     if (c.needFb && !(ro[4] === 'fb' && P.b.includes(4))) return false;
@@ -169,12 +203,12 @@ function canRun(c, fid) {
   return c.reads.every((k) => slotAt(P, k) != null || (k[0] === 's' && P.b.length));
 }
 // the jet's man: a receiver off the line on the weak side, nearest in
-function jetMan(fid) { const f = FORMATIONS[fid], P = placesOf(fid); return [...P.w].reverse().find((s) => f.spots[s][0] <= -1.5 && OFF_PERS[f.pers].roles[s] === 'wr') ?? null; }
+function jetMan(fid) { const f = FORMATIONS[fid], P = placesOf(fid); return [...P.w].reverse().find((s) => f.spots[s][0] <= -1.5 && f.roles[s] === 'wr') ?? null; }
 
 // the design: { side, name, pers, form (the engine's base), formation, kind, call, dir: 'call', strong (±1), run | pass,
 // jobs, pre: { motion }, spots (unsided), beats, beatenBy, for }
 function build(cid, fid, strong, motion) {
-  const c = CONCEPTS[cid], f = FORMATIONS[fid], P = placesOf(fid), ro = OFF_PERS[f.pers].roles, jobs = {}, J = (job, o = {}) => ({ job, ...o });
+  const c = CONCEPTS[cid], f = FORMATIONS[fid], P = placesOf(fid), ro = f.roles, jobs = {}, J = (job, o = {}) => ({ job, ...o });
   const dz = { side: 'off', gen: true, name: `${c.name} · ${f.name}${strong < 0 ? ' weak' : ''}${motion ? ' (motion)' : ''}`, concept: cid, pers: f.pers, form: f.base, formation: fid, kind: c.kind, call: c.call, dir: 'call', strong, spots: f.spots, beats: c.beats, beatenBy: c.beatenBy, for: c.for, jobs };
   if (c.kind === 'run') {
     const carrier = c.jet ? jetMan(fid) : c.carrier ?? 1; dz.run = { carrier, gap: c.gap, type: c.type, ...(c.jet || c.carrier ? { fixed: true } : {}) };
@@ -215,14 +249,14 @@ export function sided(dz, dir) {
 // ---- GK-24 the variations: every concept from every formation that can run it, to the strength and (the inside runs,
 // where there is an end in tight to run away from) away from it; with its motion and without ----
 const tagsOfC = (c, dz) => c.kind === 'run'
-  ? { o: c.gap === 'A' || c.gap === 'B' ? 'in' : 'out', short: !c.edge && !c.passLook, edge: !!c.edge, passLook: !!c.passLook, ...(c.inches || (c.short && ['13', '22'].includes(dz.pers)) ? { inches: !!c.inches, goal: true } : {}) }
+  ? { o: c.gap === 'A' || c.gap === 'B' ? 'in' : 'out', short: !c.edge && !c.passLook, edge: !!c.edge, passLook: !!c.passLook, ...(c.inches || (c.short && ['13', '22', '23', '31'].includes(dz.pers)) ? { inches: !!c.inches, goal: true } : {}) }
   : { o: c.screen ? 'screen' : c.pa ? 'pa' : dz.deepest >= 18 ? 'deep' : 'quick', short: dz.deepest <= 7, ...(dz.deepest >= 18 ? { room: Math.round(dz.deepest * 0.8) } : {}), ...(c.sideline ? { sideline: true } : {}) };
 let GEN = null;
 export function offenceBook() {
   if (GEN) return GEN; const out = [];
   for (const [cid, c] of Object.entries(CONCEPTS)) for (const fid of Object.keys(FORMATIONS)) {
     if (!canRun(c, fid)) continue; const P = placesOf(fid);
-    if (c.kind === 'pass' && ['13', '22'].includes(FORMATIONS[fid].pers) && !(c.pa || ['stick', 'slantFlat', 'flood', 'screen', 'quickOut'].includes(cid))) continue; // (the big groups: play action and the short game)
+    if (c.kind === 'pass' && ['13', '22', '23', '30', '31'].includes(FORMATIONS[fid].pers) && !(c.pa || ['stick', 'slantFlat', 'flood', 'screen', 'quickOut'].includes(cid))) continue; // (the big groups: play action and the short game)
     const vars = [[1, false]];
     if (c.kind === 'run' && c.weak && (P.inline.size || P.wing.size || P.b.length > 1)) vars.push([-1, false]);
     if (c.jet) vars[0][1] = true; // (the jet is its motion)
@@ -232,20 +266,36 @@ export function offenceBook() {
   return (GEN = out);
 }
 
-// ---- GK-25 the defence's book ----
-// fronts: personnel, the family a box front is called as, and where each of the eleven lines up ([yards off, across],
-// null: where the book's own line-up has him, the corners over their receivers)
-const FR = (name, pers, spots, o = {}) => ({ name, pers, spots, ...o });
-const CB = null;
+// ---- GK-25 GK-31 the defence's book ----
+// fronts, each its package's: where each of the eleven lines up ([yards off, across], null: where the book's own line-up
+// has him, the corners over their receivers), who rushes and through what (place: [gap, side]); a lineman not rushing
+// two-gaps (reads and plays the run where he is: the box), and the family a front with eight up is called as
+const FR = (name, pkg, spots, rush, o = {}) => ({ name, pkg, pers: pkg, spots, rush, ...o });
+const CB = null, R4 = { 0: ['C', 'L'], 1: ['A', 'L'], 2: ['B', 'R'], 3: ['C', 'R'] }, R34 = { 0: ['D', 'L'], 1: ['B', 'L'], 2: ['A', 'R'], 3: ['B', 'R'] }, S2 = [[12, -6], [11, 6]], S2N = [[12, -6], [12, 6]];
 export const FRONTS = {
-  over43: FR('4-3 Over', 'base', [[1, -4.9], [1, -1], [1, 1.2], [1, 5.6], [4.5, -4], [4.5, 0.5], [4.5, 4.5], CB, CB, [12, -6], [11, 6]]),
-  under43: FR('4-3 Under', 'base', [[1, -5.6], [1, -2.3], [1, 0.6], [1, 4.9], [4.5, -4], [4.5, 0], [1.2, 6.8], CB, CB, [12, -6], [11, 6]]),
-  wide9: FR('Wide Nine', 'base', [[1, -7], [1, -1.6], [1, 1.6], [1, 7], [4.5, -4], [4.5, 0], [4.5, 4], CB, CB, [12, -6], [11, 6]]),
-  bear46: FR('Bear', 'base', [[1, -5.6], [1, -2.3], [1, 0], [1, 2.3], [4.5, -3], [4.5, 1], [1.2, 5.6], CB, CB, [12, 0], [5, 4]], { box: true }),
-  odd34: FR('3-4 Odd', 'base', [[1.2, -6.6], [1, -3.4], [1, 0], [1, 3.4], [4.5, -2], [4.5, 2], [1.2, 6.6], CB, CB, [12, -6], [11, 6]]),
-  nickel425: FR('Nickel 4-2-5', 'nickel', [[1, -5.6], [1, -1.2], [1, 1.2], [1, 5.6], [4.5, -2.5], [4.5, 2.5], [5, 9], CB, CB, [12, -6], [12, 6]]),
-  nickel335: FR('Nickel 3-3-5', 'nickel', [[4, -4], [1, -3.4], [1, 0], [1, 3.4], [4.5, 0.2], [4.2, 4], [5, 9], CB, CB, [12, -6], [12, 6]]),
-  goalLine: FR('Goal Line', 'heavy', [[1, -5.6], [1, -1.5], [1, 1.5], [1, 5.6], [3, -3.5], [3, 0], [3, 3.5], CB, CB, [6, 0], [1, 7.4]], { box: true, heavy: true }),
+  // base 4-3
+  over43: FR('4-3 Over', 'base43', [[1, -4.9], [1, -1], [1, 1.2], [1, 5.6], [4.5, -4], [4.5, 0.5], [4.5, 4.5], CB, CB, ...S2], R4),
+  under43: FR('4-3 Under', 'base43', [[1, -5.6], [1, -2.3], [1, 0.6], [1, 4.9], [4.5, -4], [4.5, 0], [1.2, 6.8], CB, CB, ...S2], R4),
+  wide9: FR('Wide Nine', 'base43', [[1, -7], [1, -1.6], [1, 1.6], [1, 7], [4.5, -4], [4.5, 0], [4.5, 4], CB, CB, ...S2], R4),
+  bear46: FR('Bear', 'base43', [[1, -5.6], [1, -2.3], [1, 0], [1, 2.3], [4.5, -3], [4.5, 1], [1.2, 5.6], CB, CB, [12, 0], [5, 4]], R4, { box: true }),
+  // base 3-4 (the outside backers stood up on the edge; one rushes, one drops)
+  okie34: FR('3-4 Okie', 'base34', [[1.2, -6.6], [1, -3.4], [1, 0], [1, 3.4], [4.5, -2], [4.5, 2], [1.2, 6.6], CB, CB, ...S2], R34),
+  tite34: FR('3-4 Tite', 'base34', [[1.2, -6], [1, -2.3], [1, 0], [1, 2.3], [4.5, -2.2], [4.5, 2.2], [1.2, 6], CB, CB, ...S2], R34),
+  // the big fronts
+  fiveTwo: FR('5-2', 'fiveTwo', [[1, -6], [1, -3], [1, 0], [1, 6], [1, 3], [4, -2], [4, 2], CB, CB, ...S2], R4, { box: true, read: { 4: 'R' } }),
+  fourFour: FR('4-4', 'fourFour', [[1, -5.6], [1, -1.5], [1, 1.5], [1, 5.6], [4, -4.5], [4, -1], [4, 2.5], CB, CB, [12, 0], [4, 5]], R4, { box: true }),
+  goal623: FR('Goal Line 6-2', 'goal623', [[1, -5.6], [1, -1.5], [1, 1.5], [1, 5.6], [3, -3], [3, 1], [1, 3.4], CB, CB, [6, 0], [1, 7.4]], R4, { box: true, heavy: true, read: { 6: 'R', 10: 'R' } }),
+  goal533: FR('Goal Line 5-3', 'goal533', [[1, -5.6], [1, -2.3], [1, 0], [1, 5.6], [3, -3.5], [3, 0], [3, 3.5], CB, CB, [6, 0], [1, 2.3]], R4, { box: true, heavy: true, read: { 10: 'R' } }),
+  // nickel
+  over425: FR('Nickel Over', 'nickel425', [[1, -5.6], [1, -1.2], [1, 1.2], [1, 5.6], [4.5, -2.5], [4.5, 2.5], [5, 9], CB, CB, ...S2N], R4),
+  wide425: FR('Nickel Wide Nine', 'nickel425', [[1, -7], [1, -1.6], [1, 1.6], [1, 7], [4.5, -2.5], [4.5, 2.5], [5, 9], CB, CB, ...S2N], R4),
+  stack335: FR('3-3-5 Stack', 'nickel335', [[4, -4], [1, -3.4], [1, 0], [1, 3.4], [4.5, 0.2], [4.2, 4], [5, 9], CB, CB, ...S2N], { 1: ['B', 'L'], 2: ['A', 'R'], 3: ['B', 'R'] }),
+  tite335: FR('3-3-5 Tite', 'nickel335', [[1.2, -6.2], [1, -2.3], [1, 0], [1, 2.3], [4.5, -1.5], [4.5, 2.5], [5, 9], CB, CB, ...S2N], R34),
+  okie245: FR('2-4-5 Okie', 'nickel245', [[1.2, -6.4], [1, -1.6], [1, 1.6], [1.2, 6.4], [4.5, -2.5], [4.5, 2.5], [5, 9], CB, CB, ...S2N], { 0: ['D', 'L'], 1: ['A', 'L'], 2: ['B', 'R'], 3: ['D', 'R'] }),
+  // dime and quarter
+  dime416: FR('Dime', 'dime416', [[1, -6.4], [1, -1.2], [1, 1.2], [1, 6.4], [6, -6], [5, 0], [5, 9], CB, CB, ...S2N], R4),
+  dime326: FR('Dime 3-2', 'dime326', [[1.2, -6.4], [1, -2.3], [1, 0.6], [1, 3.6], [6, -6], [5, 1], [5, 9], CB, CB, ...S2N], R34),
+  quarter: FR('Quarter', 'quarter317', [[1, -4], [1, 0], [1, 4], [7, 6], [8, -6], [7, 0], [6, 9], CB, CB, [16, -8], [16, 8]], { 0: ['C', 'L'], 1: ['A', 'L'], 2: ['C', 'R'] }, { drop: { 3: 'curl' } }),
 };
 // the coverages: each place's job (4 WILL, 5 MIKE, 6 SAM or the nickel, 7 and 8 the corners, 9 the free safety, 10 the
 // strong safety or the heavy front's end); man on the offence's slots (2 X, 3 Z, 4 the slot, 5 the end, 1 the back)
@@ -269,25 +319,30 @@ COVERS.t2.jobs = { ...COVERS.c2.jobs, 5: Z('deepmid', 'M') };
 export const PRESSURES = {
   none: { name: '', rush: {} },
   mikeA: { name: 'Mike A', rush: { 5: ['A', 'L'] } },
-  will: { name: 'Will Edge', rush: { 4: ['D', 'L'] } },
-  sam: { name: 'Sam Edge', rush: { 6: ['D', 'R'] } },
-  nickel: { name: 'Nickel Blitz', rush: { 6: ['E', 'R'] }, pers: 'nickel' },
+  will: { name: 'Will Edge', rush: { 4: ['D', 'L'] }, need: [[4, 'OLB']] },
+  sam: { name: 'Sam Edge', rush: { 6: ['D', 'R'] }, need: [[6, 'OLB']] },
+  nickel: { name: 'Nickel Blitz', rush: { 6: ['E', 'R'] }, need: [[6, 'CB']] },
+  dime: { name: 'Dime Blitz', rush: { 4: ['D', 'L'] }, need: [[4, 'SS']] },
   corner: { name: 'Corner Blitz', rush: { 7: ['E', 'L'] }, rotate: { 9: Z('deep3', 'L'), 10: Z('deepmid', 'M') } },
   safety: { name: 'Safety Blitz', rush: { 10: ['C', 'R'] } },
-  doubleA: { name: 'Double A', rush: { 4: ['A', 'L'], 5: ['A', 'R'] } },
-  fire: { name: 'Fire Zone', rush: { 4: ['B', 'L'], 5: ['A', 'L'] }, drop: { 0: Z('flat', 'L') } },
+  doubleA: { name: 'Double A', rush: { 4: ['A', 'L'], 5: ['A', 'R'] }, need: [[4, 'OLB']] },
+  fire: { name: 'Fire Zone', rush: { 4: ['B', 'L'], 5: ['A', 'L'] }, drop: { 0: Z('flat', 'L') }, need: [[4, 'OLB']] },
   sim: { name: 'Sim Pressure', rush: { 5: ['A', 'R'] }, drop: { 3: Z('hook', 'R') } }, // (four come, but not the four he counted: an end drops, a backer comes)
   spy: { name: 'Spy', rush: {}, spy: 5 }, // (the middle backer on the passer: he does not get out of it running)
 };
 // what goes with what (a coverage's own pressures; the fronts that run it)
-const OKP = { c0: ['none'], c1: ['none', 'mikeA', 'will', 'sam', 'nickel', 'safety', 'doubleA', 'corner', 'spy'], c1r: ['none', 'will', 'sam', 'nickel', 'spy'], c2: ['none', 'sam', 'will', 'sim'], c2m: ['none', 'mikeA', 'spy'], t2: ['none', 'sim'], c3: ['none', 'mikeA', 'will', 'sam', 'nickel', 'corner', 'fire', 'safety', 'sim', 'spy'], c3b: ['none', 'will', 'mikeA', 'sim'], c4: ['none', 'mikeA', 'sam', 'will', 'sim'], c6: ['none', 'will', 'sim'], prev: ['none', 'spy'] };
-const OKC = { over43: Object.keys(COVERS), under43: Object.keys(COVERS), wide9: ['c1', 'c2', 'c3', 'c4', 't2', 'c2m'], bear46: ['c0', 'c1', 'c1r', 'c3'], odd34: ['c0', 'c1', 'c2', 'c3', 'c3b', 'c4', 'c6'], nickel425: Object.keys(COVERS), nickel335: ['c0', 'c1', 'c2', 'c3', 'c4', 'c6'], goalLine: ['c0', 'c1', 'c1r'] };
+const OKP = { c0: ['none'], c1: ['none', 'mikeA', 'will', 'sam', 'nickel', 'dime', 'safety', 'doubleA', 'corner', 'spy'], c1r: ['none', 'will', 'sam', 'nickel', 'spy'], c2: ['none', 'sam', 'will', 'sim'], c2m: ['none', 'mikeA', 'spy'], t2: ['none', 'sim'], c3: ['none', 'mikeA', 'will', 'sam', 'nickel', 'dime', 'corner', 'fire', 'safety', 'sim', 'spy'], c3b: ['none', 'will', 'mikeA', 'sim'], c4: ['none', 'mikeA', 'sam', 'will', 'sim', 'dime'], c6: ['none', 'will', 'sim'], prev: ['none', 'spy'] };
+// (each package's coverages: the big fronts play man behind eight up; the dime and the quarter keep a lid on it)
+const ALL_C = Object.keys(COVERS).filter((c) => c !== 'prev');
+const OKC = { base43: ALL_C, base34: ['c0', 'c1', 'c1r', 'c2', 'c3', 'c3b', 'c4', 'c6'], fiveTwo: ['c0', 'c1', 'c1r', 'c3'], fourFour: ['c0', 'c1', 'c1r', 'c3'], goal623: ['c0', 'c1'], goal533: ['c0', 'c1', 'c1r'],
+  nickel425: ALL_C, nickel335: ['c0', 'c1', 'c2', 'c3', 'c4', 'c6', 'c2m'], nickel245: ['c1', 'c2', 'c3', 'c4', 'c2m'], dime416: ['c1', 'c2', 'c2m', 't2', 'c3', 'c4', 'c6', 'prev'], dime326: ['c1', 'c2', 'c3', 'c4', 'c6'], quarter317: ['prev', 'c4', 'c2'] };
 function defBuild(fr, cv, pr) {
-  const F2 = FRONTS[fr], C = COVERS[cv], P2 = PRESSURES[pr], jobs = {};
-  // the line: the four down men's rush lanes (an odd front's end stood up on the edge)
-  const lane = [RU('C', 'L'), RU('A', 'L'), RU('B', 'R'), RU('C', 'R')]; for (let n = 0; n < 4; n++) jobs[n] = lane[n];
-  if (fr === 'goalLine') jobs[10] = RU('D', 'R');
-  for (const [n, j] of Object.entries(C.jobs)) if (!(fr === 'goalLine' && +n === 10)) jobs[n] = j;
+  const F2 = FRONTS[fr], C = COVERS[cv], P2 = PRESSURES[pr], jobs = {}, line = new Set([...Object.keys(F2.rush), ...Object.keys(F2.read || {})].map(Number));
+  for (const [n, j] of Object.entries(C.jobs)) if (!line.has(+n)) jobs[n] = j;
+  for (const [n, [gap, at]] of Object.entries(F2.rush)) jobs[n] = RU(gap, at); // (the front's own rush)
+  for (const [n, at] of Object.entries(F2.read || {})) jobs[n] = Z('box', at); // (a two-gap lineman: he plays the run where he is)
+  for (const [n, area] of Object.entries(F2.drop || {})) jobs[n] = Z(area, 'R');
+  for (let n = 0; n < 11; n++) if (!jobs[n]) jobs[n] = n < 4 ? RU('B', n < 2 ? 'L' : 'R') : Z('hook', 'M');
   const freed = [];
   for (const [n, [gap, at]] of Object.entries(P2.rush)) { if (jobs[n]?.job === 'man') freed.push(jobs[n].on); jobs[n] = RU(gap, at); }
   for (const [n, j] of Object.entries(P2.rotate || {})) jobs[n] = j;
@@ -295,20 +350,21 @@ function defBuild(fr, cv, pr) {
   if (P2.spy != null) { if (jobs[P2.spy]?.job === 'man') freed.push(jobs[P2.spy].on); jobs[P2.spy] = { job: 'spy' }; }
   for (const on of freed) { const pick = [5, 10, 6, 4].find((n) => jobs[n]?.job === 'zone' && ['hook', 'robber', 'middle', 'curl'].includes(jobs[n].area)); if (pick != null) jobs[pick] = M(on); } // (his man to the hook or the robber, else the hot read)
   const rushers = Object.values(jobs).filter((j) => j.job === 'rush').length, man = Object.values(jobs).filter((j) => j.job === 'man').length >= 3;
-  const inBox = (F2.box || (cv === 'c1r' && F2.pers === 'base')) && !!C.man; // (eight in the box and man on everyone else: the bear, the goal line, the base front with its robber down) // (eight in the box: the bear, the goal line, a safety down in the base front)
+  const big = ['base43', 'base34', 'fourFour'].includes(F2.pkg), inBox = (F2.box || (cv === 'c1r' && big)) && !!C.man; // (eight in the box and man on everyone else: the bear, the big fronts, the goal line, the base front with its robber down)
   const call = C.prevent ? 'prevent' : inBox && rushers <= 4 ? 'box' : rushers >= 5 ? 'blitz' : man ? 'man' : 'zone';
-  const shell = C.shell, beats = [...(F2.box || F2.heavy ? ['in', 'short', 'inches'] : []), ...(rushers >= 5 ? ['deep', 'pa'] : []), ...(man ? ['quick', 'tec'] : []), ...(shell === 'twoHigh' ? ['deep', 'out'] : []), ...(shell === 'singleHigh' ? ['in', 'quick'] : []), ...(C.prevent ? ['deep', 'sideline'] : []), ...(F2.pers === 'nickel' ? ['spread'] : [])];
-  const beatenBy = [...(rushers >= 5 ? ['screen', 'quick', 'draw'] : []), ...(shell === 'twoHigh' ? ['in'] : []), ...(shell === 'singleHigh' ? ['deep'] : []), ...(man ? ['agi', 'mesh'] : []), ...(F2.box ? ['pa', 'out'] : []), ...(C.prevent ? ['in', 'short'] : [])];
+  const shell = C.shell, light = ['nickel425', 'nickel335', 'nickel245', 'dime416', 'dime326', 'quarter317'].includes(F2.pkg), beats = [...(F2.box || F2.heavy ? ['in', 'short', 'inches'] : []), ...(rushers >= 5 ? ['deep', 'pa'] : []), ...(rushers <= 3 ? ['deep', 'quick'] : []), ...(man ? ['quick', 'tec'] : []), ...(shell === 'twoHigh' ? ['deep', 'out'] : []), ...(shell === 'singleHigh' ? ['in', 'quick'] : []), ...(C.prevent ? ['deep', 'sideline'] : []), ...(light ? ['spread'] : [])];
+  const beatenBy = [...(rushers >= 5 ? ['screen', 'quick', 'draw'] : []), ...(rushers <= 3 ? ['in', 'scramble'] : []), ...(shell === 'twoHigh' ? ['in'] : []), ...(shell === 'singleHigh' ? ['deep'] : []), ...(man ? ['agi', 'mesh'] : []), ...(F2.box ? ['pa', 'out'] : []), ...(light ? ['power', 'heavy'] : []), ...(C.prevent ? ['in', 'short'] : [])];
   if (call === 'box' && !F2.heavy && jobs[10]?.job === 'zone') jobs[10] = Z('box', 'R'); // (the eighth man: the strong safety down in the box, on the run first)
   const spots = call === 'box' && !F2.box ? F2.spots.map((x, n) => (n === 10 ? [5, 4] : n >= 4 && n <= 6 && x ? [Math.min(x[0], 3.8), x[1]] : x)) : F2.spots; // (eight in the box: the strong safety down, the backers up)
-  return { side: 'def', gen: true, name: [F2.name, C.name, P2.name].filter(Boolean).join(' · '), front: fr, cover: cv, pressure: pr, pers: F2.pers, call, shell, rushers, jobs, spots, beats: [...new Set(beats)], beatenBy: [...new Set(beatenBy)],
-    for: C.prevent ? 'the end of a half: nothing over the top' : F2.heavy ? 'the goal line and a yard to go' : rushers >= 6 ? 'all out: get home before the ball is out' : rushers >= 5 ? `pressure from ${P2.name.toLowerCase()} behind ${C.name}` : F2.box ? 'eight in the box against the run' : man ? 'tight on every receiver' : `${C.name}: everyone his area, the ball in front` };
+  return { side: 'def', gen: true, name: [F2.name, C.name, P2.name].filter(Boolean).join(' · '), front: fr, cover: cv, pressure: pr, pkg: F2.pkg, pers: F2.pkg, call, shell, rushers, jobs, spots, beats: [...new Set(beats)], beatenBy: [...new Set(beatenBy)],
+    for: C.prevent ? 'the end of a half: nothing over the top' : F2.heavy ? 'the goal line and a yard to go' : rushers >= 6 ? 'all out: get home before the ball is out' : rushers >= 5 ? `pressure from ${P2.name.toLowerCase()} behind ${C.name}` : rushers <= 3 ? `three rush, eight drop into ${C.name}` : F2.box ? 'eight in the box against the run' : man ? 'tight on every receiver' : `${C.name}: everyone his area, the ball in front` };
 }
 let DGEN = null;
 export function defenceBook() {
   if (DGEN) return DGEN; const out = [];
-  for (const fr of Object.keys(FRONTS)) for (const cv of OKC[fr]) for (const pr of OKP[cv]) {
-    const P2 = PRESSURES[pr]; if (P2.pers && FRONTS[fr].pers !== P2.pers) continue; if (fr === 'goalLine' && ['corner', 'safety', 'fire'].includes(pr)) continue;
+  for (const fr of Object.keys(FRONTS)) for (const cv of OKC[FRONTS[fr].pkg]) for (const pr of OKP[cv]) {
+    const P2 = PRESSURES[pr], pl = PACKAGES[FRONTS[fr].pkg].places; if (P2.need && !P2.need.every(([n, pos]) => pl[n] === pos)) continue;
+    if (FRONTS[fr].heavy && ['corner', 'safety', 'fire', 'sim'].includes(pr)) continue; if (Object.keys(P2.rush).some((n) => FRONTS[fr].rush[n] || FRONTS[fr].read?.[n])) continue; // (a man already rushing cannot be the blitzer)
     const dd = defBuild(fr, cv, pr); out.push({ id: `bd/${fr}/${cv}/${pr}`, ...dd }); }
   return (DGEN = out);
 }

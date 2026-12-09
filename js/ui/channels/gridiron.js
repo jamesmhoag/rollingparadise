@@ -11,6 +11,8 @@ import { stinger, stingerAt, replayEdges, emblem } from '../station.js';
 import { W, E, S, K, H, M, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y, glyphOf, NECK, HEAD } from '../pix.js';
 import { frame } from '../../sport/packing.js';
 import * as GI from '../../sport/gridiron.js';
+import { queuePractice } from '../../sport/gridpractice.js';
+import { idleTask } from '../spare.js';
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
 import { logoMask, logoSpec, faceOf, wordShape } from '../../content/gridlogos.js';
 import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
@@ -1142,6 +1144,7 @@ export const _between = (plan, tb) => betweenAt(plan, tb), _playAt = (e, tt) => 
 export function gridironChannel(bc, who, { replay = false } = {}) {
   const sd = people(who), m = bc.match, cast = bc.cast || { ref: 'owl', desk: ['hog', 'fox'], fan: 'emu', racer: 'fox' }, calls = resultTimes(bc), B = bc.beats;
   const E = m.ev || [], house = houseOf(m?.seed ?? 1, bc.finale ? 1 : 0);
+  if (m?.teams?.length === 2) queuePractice(idleTask, [m.teams]); // (GL-4 the league's practice in the TV's spare time: camp and the preseason where not done, the week's against each other)
   // where the main camera looks: after the ball, eased (where it was over the last moment, averaged), so it slides
   // GB-1 (as DribbleHoops' DB-1): the main camera follows the ball loosely: where it looks trails the ball (where the
   // ball has been over the last second and a bit, averaged) and has GIVE yards either side before it is pulled along,

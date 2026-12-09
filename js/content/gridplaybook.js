@@ -80,7 +80,7 @@ export function fits(p, S) {
   if (p.hail) return !!S.last && toGoal > 25;
   // (GK-22 the big groups and the jumbo looks are for a yard to go, the goal line and running the clock out; the quick
   // outs for stopping the clock)
-  if (p.formation && (p.pers === '13' || p.formation === 'jumbo') && !(togo <= 2 || toGoal <= 5 || S.protect)) return false;
+  if (p.formation && (['13', '23', '30', '31'].includes(p.pers) || ['jumbo', 'jumbo6', 'goalLine'].includes(p.formation)) && !(togo <= 2 || toGoal <= 5 || S.protect)) return false;
   if (p.sideline && !(S.chase || (down >= 3 && togo >= 3 && togo <= 9))) return false;
   if (S.last && toGoal > 25) return false;
   if (p.inches && !(togo <= 1 && (down >= 3 || yl >= 97))) return false;
@@ -88,6 +88,7 @@ export function fits(p, S) {
   if (zone === 'goal' && (p.edge || p.room || p.o === 'screen')) return false; // (backed up: nothing that loses ground toward the end zone)
   if (S.protect) return run && !p.edge ? true : p.o === 'quick' && down >= 3;
   if (S.chase) return !run || (togo <= 2 && p.short) || (p.passLook && togo >= 8);
+  if (zone === 'goal' && run) return true; // (GK-3 backed up on its own goal line: runs for breathing room, any down)
   if (togo <= 2) return run ? p.short : (togo === 2 || down <= 2) && (p.o === 'quick' && p.short || (down <= 2 && p.o === 'pa')); // (a yard to go: run it; two: the quick game too)
   if (zone === 'mid' && p.o === 'deep' && togo < 10 && !S.chase) return false; // (around midfield: short and sure, into field-goal range)
   if (down === 1) return togo <= 12 ? !p.hail : !run || p.passLook;
@@ -97,6 +98,28 @@ export function fits(p, S) {
   if (togo <= 8) return !run || p.passLook;
   return (!run && p.o !== 'quick') || p.passLook || p.sim === 'stick';
 }
+// ---- GK-33 every play tagged for its situations, once: the downs, the distances, the field and the clock it fits (the
+// filter above, run at each situation's middle), kept as an index so a staff looks the situation up ----
+export const DISTS = { in: 1, sh: 2.5, md: 5, lg: 9, xl: 14 }, FIELDS = { bk: 5, own: 25, mid: 50, plus: 70, red: 87, gl: 97 }, CLOCKS = ['norm', 'two', 'four', 'last'];
+const distOf = (t) => (t <= 1 ? 'in' : t <= 3 ? 'sh' : t <= 6 ? 'md' : t <= 10 ? 'lg' : 'xl'), fieldOf = (yl) => (yl < 10 ? 'bk' : yl < 40 ? 'own' : yl <= 60 ? 'mid' : yl < 80 ? 'plus' : yl < 95 ? 'red' : 'gl');
+const clockOf = (S) => (S.last ? 'last' : S.chase ? 'two' : S.protect ? 'four' : 'norm');
+export const sitKey = (S) => `${Math.min(4, S.down)}:${distOf(S.togo)}:${fieldOf(S.yl)}:${clockOf(S)}`;
+const zoneOf = (yl) => (yl < 10 ? 'goal' : yl < 40 ? 'own' : yl <= 60 ? 'mid' : yl < 80 ? 'theirs' : 'red');
+export const SIT_KEYS = []; for (let down = 1; down <= 4; down++) for (const d of Object.keys(DISTS)) for (const f of Object.keys(FIELDS)) for (const c of CLOCKS) SIT_KEYS.push(`${down}:${d}:${f}:${c}`);
+export const sitOf = (key) => { const [down, d, f, c] = key.split(':'), yl = FIELDS[f], togo = Math.min(DISTS[d], 100 - yl); return { down: +down, togo, yl, zone: zoneOf(yl), chase: c === 'two', protect: c === 'four', last: c === 'last', late: c === 'norm' ? 0 : 0.85, m: c === 'two' ? -7 : c === 'four' ? 7 : 0 }; };
+let SIT = null, SIT_BOOK = null;
+// (things filed by the situations each fits: key → [things], each thing's own keys on it as .sit)
+export function indexBy(list, test) { const I = new Map(SIT_KEYS.map((k) => [k, []])), reps = SIT_KEYS.map((k) => [k, sitOf(k)]); for (const p of list) { p.sit = []; for (const [k, S] of reps) if (test(p, S)) { I.get(k).push(p); p.sit.push(k); } } return I; }
+// key → the plays of the whole book that fit it; and each play's own tags (p.sit: its keys; p.tags: its downs, distances,
+// fields and clocks as words a search can use)
+export function sitIndex() {
+  const B = playbook(); if (SIT && SIT_BOOK === B) return SIT; SIT_BOOK = B; SIT = indexBy(B, fits);
+  for (const p of B) { const keys = p.sit, parts = [0, 1, 2, 3].map((i) => [...new Set(keys.map((k) => k.split(':')[i]))]);
+    p.tags = [...parts[0].map((d) => ['', '1st', '2nd', '3rd', '4th'][d]), ...parts[1].map((d) => ({ in: 'inches', sh: 'short', md: 'medium', lg: 'long', xl: 'very-long' })[d]), ...parts[2].map((f) => ({ bk: 'backed-up', own: 'own-territory', mid: 'midfield', plus: 'plus-territory', red: 'red-zone', gl: 'goal-line' })[f]), ...parts[3].map((c) => ({ norm: 'normal', two: 'two-minute', four: 'four-minute', last: 'last-play' })[c])]; }
+  return SIT;
+}
+export const playsFor = (S) => sitIndex().get(sitKey(S)) || [];
+
 // the defence's book: its calls and each one's trait in the play call (box: load up against the downhill run;
 // zone: stay home, everyone his area, against the misdirection; prevent: a lid on it, against the perimeter and the
 // deep game; man and the blitz: press and pressure, against the timing game)

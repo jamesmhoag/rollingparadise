@@ -232,6 +232,7 @@ ok(kinds.includes('replay') && B.filter((b) => b.kind === 'replay').every((b) =>
     if (b.slow && Math.abs((b.rp.to - b.rp.from) / b.dur - GIs.SLOW_SPEED) > 1e-6) bad.push(`slow mo at ${((b.rp.to - b.rp.from) / b.dur).toFixed(2)}`);
     if (b.earlier) { earlier++; if (seenEarlier.has(b.rp.i)) bad.push(`play ${b.rp.i} shown earlier twice`); seenEarlier.add(b.rp.i); if (GIs.playValue(b.e) < GIs.EARLIER_BAR) bad.push(`earlier play ${b.rp.i} under the bar`); }
     if (b.kind === 'after' && (B[n + 1]?.kind === 'crowd' || (B[n + 1]?.kind === 'caller' && B[n + 2]?.kind === 'back'))) away++; });
+  for (let n = 12; away === 0 && n < 18; n++) { const B2 = GI.broadcast(GI.script(n, [{ team: n % 12, p: 0.5 }, { team: (n + 5) % 12, p: 0.5 }])).beats; B2.forEach((b, j) => { if (b.kind === 'after' && (B2[j + 1]?.kind === 'crowd' || (B2[j + 1]?.kind === 'caller' && B2[j + 2]?.kind === 'back'))) away++; }); } // (a cut away needs a quiet stretch: not every game has one)
   ok(!bad.length && slowed > 0 && earlier > 0 && away > 0, `GB-4b after each play: slowed ${slowed}, an earlier play ${earlier}, a cut away ${away} (${bad.slice(0, 3).join('; ') || 'all sound'})`); }
 { const h = first('locker'); ok(h > 0 && kinds.indexOf('desk', h) > h && kinds.indexOf('fankick', h) > h && kinds.indexOf('race', h) > kinds.indexOf('fankick', h), 'GB-10 half time: the locker rooms, the desk, the fan\'s kick, the mascot race'); }
 ok(B.filter((b) => b.e?.td && b.kind === b.e.act).every((b) => B[B.indexOf(b) + 1].kind === 'celebrate'), 'GB-6 a touchdown, then the celebration');
@@ -314,7 +315,7 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
 // Stage 32: the playbook as a staff uses one (GK-20 … GK-28)
 { const GB = await import('../js/content/gridbook.js'), { playbook, playOf } = await import('../js/content/gridplaybook.js');
   const O = GB.offenceBook(), Dd = GB.defenceBook(), uniq = (a) => new Set(a).size;
-  ok(O.length >= 300 && Dd.length >= 250 && uniq(O.map((p) => p.pers)) === 7 && uniq(O.map((p) => p.formation)) >= 30 && uniq(Dd.map((d) => d.front)) >= 8, `GK-20 GK-21 GK-24 GK-25 the book: ${O.length} offensive plays from ${uniq(O.map((p) => p.formation))} formations in 7 personnel groups, ${Dd.length} defensive calls from ${uniq(Dd.map((d) => d.front))} fronts`);
+  ok(O.length >= 300 && Dd.length >= 250 && uniq(O.map((p) => p.pers)) >= 12 && uniq(O.map((p) => p.formation)) >= 40 && uniq(Dd.map((d) => d.front)) >= 15 && uniq(Dd.map((d) => d.pkg)) >= 12, `GK-20 GK-21 GK-24 GK-25 GK-30 GK-31 the book: ${O.length} offensive plays from ${uniq(O.map((p) => p.formation))} formations in ${uniq(O.map((p) => p.pers))} personnel groups, ${Dd.length} defensive calls from ${uniq(Dd.map((d) => d.front))} fronts in ${uniq(Dd.map((d) => d.pkg))} packages`);
   ok([...O, ...Dd].every((p) => p.for && p.beats?.length && p.beatenBy?.length), 'GK-22 every play says what it is for, what it beats and what beats it');
   const corner = (id) => { const p = O.find((x) => x.id === id), dz = GB.sided(p.design, 1); return Object.entries(dz.jobs).filter(([, j]) => j.route === 'corner').map(([n]) => +n); };
   ok(corner('bk/smash/gunDoubles').join() === '4,5' && corner('bk/smash/gunTrips').join() === '4', 'GK-23 a concept\'s routes go by where each man lines up: smash\'s corner is the #2 on each side, the end and the slot from doubles, the slot alone from trips');
@@ -322,8 +323,26 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   ok(pullL === 'pull-lead' && pullR === 'pull-lead', 'GK-23 a run\'s line is sided: power\'s back side guard pulls whichever way it goes');
   const gen = snaps.filter((e) => e.concept), share = (f) => gen.filter(f).length / Math.max(1, gen.length);
   ok(uniq(gen.map((e) => e.concept)) >= 25 && uniq(gen.map((e) => e.formation)) >= 20 && uniq(gen.map((e) => e.pers)) >= 6, `GK-26 the sheets vary: ${uniq(gen.map((e) => e.concept))} concepts, ${uniq(gen.map((e) => e.formation))} formations, ${uniq(gen.map((e) => e.pers))} personnel groups called`);
-  const nick = snaps.filter((e) => ['10', '11', '20'].includes(e.pers) && e.dpers), base = snaps.filter((e) => ['12', '21'].includes(e.pers) && e.dpers);
-  ok(nick.filter((e) => e.dpers === 'nickel').length / Math.max(1, nick.length) > 0.6 && base.filter((e) => e.dpers === 'base').length / Math.max(1, base.length) > 0.6, 'GK-27 the defence matches the personnel: nickel against the spread groups, base against the big ones');
+  const light = (e) => /^(nickel|dime|quarter)/.test(e.dpers), nick = snaps.filter((e) => ['00', '01', '10', '11', '20'].includes(e.pers) && e.dpers), base = snaps.filter((e) => ['12', '21', '22'].includes(e.pers) && e.dpers);
+  ok(nick.filter(light).length / Math.max(1, nick.length) > 0.6 && base.filter((e) => !light(e)).length / Math.max(1, base.length) > 0.6, 'GK-27 GK-32 the defence matches the personnel: nickel and dime against the spread groups, base and the big fronts against the big ones');
+  const GS = await import('../js/sport/gridstaff.js'), P2 = await import('../js/content/gridplaybook.js'), bk = GS.teamBook(0), I2 = P2.sitIndex(), thin = [...I2].filter(([, l]) => l.some((p) => p.gen) && !l.some((p) => bk.off.has(p.id))).length;
+  ok(bk.off.size <= 300 && bk.def.size <= 300 && bk.off.size > 150 && thin === 0, `GK-33 GK-34 a team's own book: ${bk.off.size} plays and ${bk.def.size} defensive calls, every situation covered (${thin} not)`);
+  GS.tagAll(); ok(P2.playbook().find((p) => p.id === 'bk/power/iform')?.tags?.includes('short') && P2.playbook().some((p) => p.books?.includes(GRID[0].code)), 'GK-33 GK-34 every play carries its situation tags and the books it is in');
+  // GT-8 GT-9 the full roster, the depth chart, the practice squad
+  ok(GRID.every((t) => t.squad.length + t.bench.length === 53 && t.ps.length === 16 && new Set([...t.squad, ...t.bench, ...t.ps].map((p) => p.num)).size === 69), 'GT-8 every team has 53 on its roster, each his own number, and 16 on its practice squad');
+  ok(snaps.some((e) => e.pers === '13') && snaps.some((e) => ['00', '01', '02'].includes(e.pers)) && snaps.some((e) => ['dime416', 'dime326', 'quarter317'].includes(e.dpers)) && snaps.some((e) => ['base34', 'fiveTwo', 'goal623', 'goal533'].includes(e.dpers)), 'GK-30 GK-31 the big groups, the empty sets, the dime and the big fronts all come on from the depth chart');
+  // GK-35 the special teams book in play
+  const sts = new Set(all.flatMap((e) => [e.st, e.rst]).filter(Boolean)), SP = await import('../js/content/gridspecial.js');
+  ok(['koDeep', 'koSky', 'krReverse', 'ptRugby', 'ptDirectional', 'prWall', 'fgKick', 'fgbEdge', 'fgbSafe'].every((x) => sts.has(x)) && Object.keys(SP.SPECIAL).length >= 30, `GK-35 the special teams calls are made (${sts.size} of ${Object.keys(SP.SPECIAL).length} seen)`);
+  // GL-1 … GL-3, GL-5 the off-season: the same seasons on every run; older, retired, drafted; 53 and 16 again
+  const Y = await import('../js/sport/gridyear.js'), y1 = Y.rostersFor(1), y1b = Y.rostersFor(1), y2 = Y.rostersFor(2);
+  const ages0 = GRID[0].squad.map((p) => p.age), kept = y1[0].squad.filter((p) => GRID[0].squad.some((q) => q.name === p.name && q.age + 1 === p.age));
+  ok(y1 === y1b && y1.every((t) => t.squad.length + t.bench.length === 53 && t.ps.length === 16) && kept.length > 12 && y2.some((t) => [...t.squad, ...t.bench].some((p) => p.drafted?.season === 2)) && ages0.length === 24, 'GL-1 GL-2 GL-3 GL-5 a season later: a year older, some gone, rookies drafted, rosters full again, the same every time');
+  const vet = Y.rostersFor(4).flatMap((t) => [...t.squad, ...t.bench]); ok(vet.every((p) => p.age <= 41) && vet.some((p) => p.steady > 0.2), 'GL-2 nobody plays past his position\'s age; the veterans steadier');
+  // GL-4 practice: camp chooses the book from the reps, the preseason swaps only a few
+  const PR = await import('../js/sport/gridpractice.js'), b0 = new Set(GS.teamBook(3).off); PR.runWhole(PR.camp(3, 2)); const b1 = new Set(GS.teamBook(3).off); PR.runWhole(PR.preseason(3, 1)); const b2 = GS.teamBook(3);
+  ok([...b1].some((x) => !b0.has(x)) && [...b2.off].filter((x) => !b1.has(x)).length <= T.preSwaps && b2.off.size <= 300, 'GL-4 camp reshapes the book from its reps; the preseason changes only a few plays');
+  const plan = PR.runWhole(PR.weekPractice(3, 8, 1, 1)); ok(Object.keys(plan.off).length > 10 && Object.keys(plan.def).length > 10, 'GL-4 the week\'s practice against the next opponent\'s tape makes a plan for both sides of the ball');
   const chk = snaps.flatMap((e) => (e.pre || []).filter((x) => x.kind === 'check' && playOf(x.fromP)?.formation && playOf(x.toP)?.formation));
   ok(chk.length > 20 && chk.every((x) => playOf(x.fromP).formation === playOf(x.toP).formation), `GK-28 the audible stays in the formation (${chk.length} checks)`);
   ok(snaps.some((e) => e.concept === 'jetSweep' && e.pre?.some((x) => x.kind === 'motion')), 'GK-28 the play\'s own motion: the jet sweep goes in motion'); }

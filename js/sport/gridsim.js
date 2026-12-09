@@ -426,11 +426,13 @@ export function playSnap(ctx) {
     if (kick.kind === 'punt') {
       const near = Math.max(8, (kick.los - L) * 0.45);
       at(O[0], 0, wc); at(D[0], kick.los - L + 12, MID); at(D[1], kick.gap ?? 7 + rng.next() * 4, wc - 4); at(D[2], (kick.gap ?? 7) + rng.next() * 4, wc + 4); // (the gunners as far off him as they got in the hang time) at(O[1], D[1].d + 1.5, wc - 5); at(O[2], D[2].d + 1.5, wc + 5); // (the jammers a step behind the gunners)
-      for (let j = 3; j < 11; j++) { at(D[j], near + rng.next() * 6, MID + (j - 6.5) * 4); at(O[j], near - 2 + rng.next() * 4, MID + (j - 6.5) * 4 + 1.5); }
+      for (let j = 3; j < 11; j++) { at(D[j], near + rng.next() * 6, MID + (j - 6.5) * 4); at(O[j], near - 2 + rng.next() * 4, MID + (j - 6.5) * 4 + 1.5 + (kick.wall || 0) * 8); } // (GK-35 the wall return: the blockers set to a side)
     } else {
-      at(O[0], 0, wc); at(O[1], 3, wc + (wc > MID ? -8 : 8)); at(D[0], 45 - L, MID);
-      for (let j = 2; j < 6; j++) at(O[j], 30 - L, 10 + (j - 2) * 11); for (let j = 6; j < 11; j++) at(O[j], 35 - L, 6 + (j - 6) * 10.3);
-      for (let j = 1; j < 11; j++) at(D[j], 40 - L, 2.5 + (j - 1) * 5.4);
+      // (GK-35 the cover closer for a kick that hangs or bounces; the return's wall set to a side)
+      const cl = kick.close || 0, wl = (kick.wall || 0) * 7;
+      at(O[0], 0, wc); at(O[1], 3, wc + (wc > MID ? -8 : 8)); at(D[0], 45 - L - cl, MID);
+      for (let j = 2; j < 6; j++) at(O[j], 30 - L - cl * 0.5, 10 + (j - 2) * 11 + wl); for (let j = 6; j < 11; j++) at(O[j], 35 - L - cl * 0.5, 6 + (j - 6) * 10.3 + wl);
+      for (let j = 1; j < 11; j++) at(D[j], 40 - L - cl, 2.5 + (j - 1) * 5.4);
     }
     for (const a of A) { a.job = a.side ? 'cover' : 'climb'; a.mark = null; a.zone = null; }
   }
@@ -1050,7 +1052,7 @@ export function playSnap(ctx) {
         const f = mu.flight; release(mu);
         if ((s.res === 'win' || s.res === 'through') && holds(b, a)) { catchIt(b, false); for (const x of mu.as) if (!x.eng && car === b) { engage('tackle', x, [b]); break; } moves.push({ tt: t, kind: 'strong', by: a.i, of: b.i }); return; } // (GM-32 there first, but the receiver's hands are the stronger: he takes it off him, the cover on him)
         if (s.res === 'win' || s.res === 'through') { const pick = picks(a, b); // (GM-28 and then his catch: a second shoot)
-          if (s.m === 'pow' && a.disc < 0.6 && trial([a], [b], 'interfere', 'defending', 'catching').res === 'win' && seenBy(a, b)) pens.push({ ...seen, kind: 'dpi', who: a.i, side: 1, at: f.to[0] });
+          if (s.m === 'pow' && a.disc < 0.72 && trial([a], [b], 'interfere', 'defending', 'catching').res === 'win' && seenBy(a, b)) pens.push({ ...seen, kind: 'dpi', who: a.i, side: 1, at: f.to[0] });
           thr.by = a.i; if (pick) { thr.res = 'int'; poss = 1; becomeCarrier(a); moves.push({ tt: t, kind: 'int', by: a.i, of: b.i }); return; } thr.res = 'pbu'; moves.push({ tt: t, kind: 'pbu', by: a.i, of: b.i }); endPlay('inc'); return; }
         catchIt(b, s.res === 'rev');
         if (s.res === 'rev') { for (const x of mu.as) x.beatTo = t + rec(x) * 1.4; return; }

@@ -739,6 +739,10 @@ export const TUNING = {
   // Grid Iron on the Sports Book's TV (docs/GRIDIRON.md; the rules are in sport/gridiron.js). The field is in yards
   // (100 by 53⅓, an end zone of 10 each end); times in seconds of the game clock; chances 0 … 1.
   gridiron: {
+    campGames: 20, // GL-4 training camp: games' worth of reps, its offence against its own defence
+    preGames: 3, // GL-4 the preseason: games' worth of reps against other teams
+    preSwaps: 8, // GL-4 the most plays the preseason may swap in its book
+    dayGames: 3, // GL-4 games' worth of reps each practice day between games
     quarterMins: 15, // minutes in a quarter (four of them)
     otMins: 10, // minutes in an overtime period
     otMax: 3, // overtime periods at most before the game is settled on a coin

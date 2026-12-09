@@ -410,6 +410,76 @@ particular are seen many ways.
 
 **As built (8 December, night)**: 942 offensive plays (32 concepts, 33 formations, 7 personnel groups; 904 on the sheets after practice) and 268 defensive calls (8 fronts, 11 coverages, 11 pressures; base, nickel, heavy). In 80 games every personnel group and 30+ formations are called, about 30 concepts; nickel against the spread groups, base against the big ones; the passer's audible always from the formation he is in. Runs 3.4 yards a carry, passes about 6.5 a play (man coverage is now played as drawn, so it is no longer the easy read it was); run share 32% on first and ten or less, 73% passes on third and three or more. Build → Playbook searches the book (a concept, a personnel group, a formation, a front, a cover, what it is for) and copies any play into your own plays to change; the report's concept table is still to come.
 
+## Stage 33 — Rosters, packages, team books and the off-season (8 December, late)
+
+The owner's direction: defences as varied in personnel as offences; the personnel groups not seven but every way the
+skill places can be filled, vetted against real football; every play tagged for the situations it is for, so a staff
+looks a play up rather than searching for it; a full special teams book; each team using its own book of no more than
+300 plays, chosen by its staff from its own players by simulating against each other; and a league that goes on year
+to year: contracts, age, retirement, the draft, free agency, training camp, preseason and practice through the season,
+the practice squad scouting the next opponent from tape.
+
+### Rosters
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GT-8 | **A full roster**: 53 men a team, as football's are: 3 quarterbacks, 3 tailbacks and a fullback, 6 receivers, 3 ends, 9 linemen, 4 ends and 4 tackles on defence (one a nose tackle), 4 outside and 3 inside backers, 5 corners, 4 safeties, a kicker, a punter and a long snapper; and a **practice squad** of 16 (two at most of a position group) who do not play on Sundays. Each man has his position's build (the fullback, the nose and the snapper their own), his age and his contract. The 24 who start are the squad as before; the rest are the depth chart, best first by position. | Auto |
+| GT-9 | **The depth chart decides who is on**: the men a snap needs (the personnel, GK-30, GK-31) are the first healthy ones at each position not already on; a man hurt is replaced by the next at his position. | Auto |
+
+### Personnel
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GK-30 | **Offensive personnel is the formation's**: a formation says what each of the five skill places is (a tailback, a fullback, an end, a receiver), so the personnel is what it lines up: backs 0 to 3, ends 0 to 3, receivers 0 to 5, five in all, as football uses them: 00, 01, 02, 10, 11, 12, 13, 20, 21, 22, 23, 30 (the full house and the diamond), 31; and a sixth lineman as an end (jumbo) on the goal line. | Auto |
+| GK-31 | **Defensive packages**, by how many linemen, backers and backs: base 4-3 and 3-4, 5-2, 4-4, nickel (4-2-5, 3-3-5, 2-4-5), dime (4-1-6, 3-2-6), quarter (3-1-7), and the goal line (6-2-3, 5-3-3); each place filled from the depth chart by the package's positions (a nickel or dime back, a nose, an edge backer stood up). Each package has its fronts (over, under, wide nine, bear, okie, tite, the stack, the eagle) and the coverages and pressures written for its places: how many rush and how many cover, and how (a stunt, a sim pressure, a zone blitz, a spy, a bracket). | Auto |
+| GK-32 | **The packages answer the personnel** (GK-27): against 00, 01 and 10 dime or nickel; against 11, 02 and 20 nickel; against 12 and 21 base; against 13, 22, 23 and the three-back sets base or 5-2, the goal line in short yardage; the quarter on the last play. | Auto |
+
+### Tagged, and each team's own
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GK-33 | **Every play is tagged for its situations**: the downs, the distances (inches, short, medium, long, very long), the field (backed up, own, midfield, plus territory, the red zone, the goal line) and the clock (normal, the two-minute drill, the four-minute drill, the last play) it is for, worked out once from GK-14's filter; the staff's sheet looks the situation up in that index and never searches the book. | Auto |
+| GK-34 | **Each team's book**: no more than 300 plays a side, kept as a tag on the play (the team's code), covering every situation (at least a few plays in each that comes up), chosen by the team's staff for its own players (GK-38). The staff calls only from its own book. | Auto |
+| GK-35 | **The special teams book**, every kind football uses: the kickoff (deep middle, deep to a side, the sky kick, the squib, the onside expected and the surprise onside, the hands team against it); the kickoff return (middle, to the left or the right, the reverse); the punt (spread, the shield, the rugby punt, the directional and coffin-corner kick, the pooch from plus territory, the fake: a pass and a run); the punt return (a return middle or to a wall, the safe call with the fair catch, the all-out block); the field goal and the try (the kick, the fake run and pass, the swinging gate for two); the field goal block (up the middle, off the edge). Fewer formations and personnel than the offence's, but nothing football commonly does left out. | Auto |
+
+### The year
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GL-1 | **Contracts**: every man signed for 1 to 5 seasons; when it runs out he re-signs with his team (if it wants him and has the room on its roster) or goes to **free agency**, where the teams with a gap at his position sign the best they can. | Auto |
+| GL-2 | **Age**: each season every man is a year older. Speed, strength and stamina grow to the middle twenties and fall away after about thirty (a big man's later, a back's sooner), and an older man tires sooner; technique and discipline keep growing, and his mood steadies. A man **retires** when he is old for his position, or slowed past use, or after too many seasons. | Auto |
+| GL-3 | **The draft**: every off-season each team takes young men (21 or 22) in rounds, the worst record first, each team for its biggest gaps; then the rosters are filled to 53 and the practice squads to 16 from free agency. | Auto |
+| GL-4 | **Training camp, the preseason and practice**: a team's staff picks its book (GK-34) by simulating its own players against each other in the game's own engine: **training camp** many games' worth of snaps, its offence against its own defence; **the preseason**, three games against other teams, worth only a small targeted change to the book; **through the season**, a few games' worth of snaps each day between games, with the **practice squad** running the next opponent's plays from its tape (the plays it has called this season) against the team's own, refining the week's game plan (which of its plays it likes against them). | Auto · Report |
+| GL-5 | **Deterministic**: the same seasons make the same rosters and books on every browser (each off-season from the league's seeds); the work is done in the TV's spare time and kept, never a pause. | Auto |
+
+**As built (9 December, early)**:
+- **Rosters** (GT-8, GT-9): 53 a team and 16 on the practice squad, ages, seasons and contracts; the bench's first six are
+  the backups they always were, so nothing that counted them moved; a man hurt is replaced by the next at his position.
+- **Personnel** (GK-30): 13 groups from 43 formations (00, 01, 02, 10, 11, 12, 13, 20, 21, 22, 23, 30, 31, and the jumbo
+  with a sixth lineman), each slot filled from the depth chart for the snap. **Packages** (GK-31): 12 (4-3, 3-4, 5-2,
+  4-4, nickel 4-2-5, 3-3-5, 2-4-5, dime 4-1-6, 3-2-6, quarter 3-1-7, goal line 6-2-3 and 5-3-3) with 18 fronts, each
+  front's own rush and two-gap men; 11 coverages and 13 pressures (adding the dime blitz, the sim pressure and the spy).
+  The league's book: about 1,190 plays and 495 defensive calls.
+- **Tags and team books** (GK-33, GK-34): 480 situations (down, distance, field, clock); every play's own list of them
+  and its words (*3rd short red-zone*) worked out once; each team's book 300 and 300, every situation the book has a
+  play for covered by at least three of its own, no concept over 16 nor front over 40, every package with a few calls.
+- **Special teams** (GK-35): 32 calls in 6 units; an everyday call picked, the situation's own where it says (the
+  onside behind late and the hands team against it, the shield backed up), an answer to what the other staff is
+  expected to do, and a gamble (a fake, the surprise onside, the all-out block) only when the staff wins two reads of
+  the other's. A fake is a snap from the up-back's set.
+- **The year** (GL-1 … GL-3, GL-5, sport/gridyear.js): each off-season from the league's seed; the season's rosters
+  from the first day of the off-season before it (its signings, draft and camp are the next season's).
+- **Practice** (GL-4, sport/gridpractice.js): camp 20 games' worth of reps a team, the preseason 3 and at most 8 plays
+  swapped, the week's practice 3 games' worth a day against the next opponent's tape making its plan; all in the TV's
+  spare time, season 0's camp and preseason run once for every browser (tools/book-camp.mjs, content/gridcamp.js).
+
+**Interpretations to confirm (Stage 33)**: the draft goes weakest roster first (the browser's own standings are not
+the league's everywhere, so the roster's strength stands in for last season's record); a team's book is 300 offensive
+plays and 300 defensive calls, the special teams book on top of it for every team; practice scores a rep by whether it
+made what the down needed and its yards; the practice squad's tape is the plays its book favours most (the season's
+called plays are not kept between sessions).
+
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

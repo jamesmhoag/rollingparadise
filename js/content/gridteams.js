@@ -35,12 +35,15 @@ const SHAPE = {
   CB: { spd: 0.9, str: 0.4, agi: 0.85, hands: 0.55, blk: 0.1, rush: 0.2, cov: 0.82, tkl: 0.55, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.62, stam: 0.7, tec: 0.66 },
   FS: { spd: 0.82, str: 0.5, agi: 0.7, hands: 0.6, blk: 0.1, rush: 0.2, cov: 0.75, tkl: 0.65, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.68, stam: 0.7, tec: 0.66 },
   SS: { spd: 0.75, str: 0.62, agi: 0.6, hands: 0.5, blk: 0.1, rush: 0.35, cov: 0.65, tkl: 0.8, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.62, stam: 0.7, tec: 0.6 },
+  FB: { spd: 0.62, str: 0.8, agi: 0.55, hands: 0.55, blk: 0.75, rush: 0.2, cov: 0.2, tkl: 0.35, arm: 0.1, acc: 0.1, leg: 0.1, aim: 0.1, disc: 0.72, stam: 0.65, tec: 0.55 },
+  NT: { spd: 0.28, str: 0.97, agi: 0.3, hands: 0.2, blk: 0.2, rush: 0.62, cov: 0.05, tkl: 0.72, arm: 0.05, acc: 0.05, leg: 0.05, aim: 0.05, disc: 0.62, stam: 0.45, tec: 0.52 },
+  LS: { spd: 0.35, str: 0.7, agi: 0.35, hands: 0.55, blk: 0.62, rush: 0.1, cov: 0.1, tkl: 0.35, arm: 0.3, acc: 0.85, leg: 0.05, aim: 0.6, disc: 0.85, stam: 0.8, tec: 0.7 },
   K: { spd: 0.3, str: 0.3, agi: 0.3, hands: 0.3, blk: 0.05, rush: 0.05, cov: 0.05, tkl: 0.15, arm: 0.1, acc: 0.1, leg: 0.8, aim: 0.82, disc: 0.85, stam: 0.9, tec: 0.3 },
   P: { spd: 0.3, str: 0.3, agi: 0.3, hands: 0.6, blk: 0.05, rush: 0.05, cov: 0.05, tkl: 0.15, arm: 0.2, acc: 0.2, leg: 0.8, aim: 0.72, disc: 0.85, stam: 0.9, tec: 0.3 },
 };
 // (the line's tackles are quicker and more technical than its guards, the centre the most technical: GM-1)
 const LINE = { LT: { agi: 0.1, tec: 0.08, str: -0.04 }, RT: { agi: 0.08, tec: 0.06, str: -0.03 }, C: { tec: 0.1 } };
-const shapeOf = (pos) => { const S = SHAPE[pos] || SHAPE[['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 'OL' : 'WR'], d = LINE[pos]; if (!d) return S; const o = { ...S }; for (const k in d) o[k] = S[k] + d[k]; return o; };
+export const shapeOf = (pos) => { const S = SHAPE[pos] || SHAPE[['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 'OL' : 'WR'], d = LINE[pos]; if (!d) return S; const o = { ...S }; for (const k in d) o[k] = S[k] + d[k]; return o; };
 // each team's 24, in squad order (SQUAD)
 const NAMES = [
   'Hale Bruno Dash Spark Wick Tank Boulder Anvil Slab Girder Ox Crush Pillar Mauler Rampart Steel Hatch Rook Blink Vane Hawke Crest Boot Hang',
@@ -68,7 +71,7 @@ const NAMES = [
   'Grace Swanson Lagoon Canal Reedy Glide Feather Lark Pirouette Elegance Mute Cygnet Willowby Ripley Arch Bridge Lock Weir Barge Tow Lantern Ferry Oar Gondola',
   'Shell Coral Tide Reef Kelp Current Lagoonie Brine Anemone Shoal Snapper Drifter Barnacle Surf Wave Salt Spray Undertow Pearl Atoll Nautilus Sandbar Ebb Flipper',
 ];
-const KEYS = Object.keys(SHAPE.QB);
+export const KEYS = Object.keys(SHAPE.QB);
 // MX-2 (docs/MATCHUPS.md) every player's PAST (power, agility, speed, technique) in each of ten skills: carrying,
 // chasing, tackling, blocking, passing, catching, defending (the pass rush, coverage, getting off blocks), running (a
 // path or a route), reading and kicking. Each is made from his body (strength, agility, speed, technique) and his
@@ -76,7 +79,7 @@ const KEYS = Object.keys(SHAPE.QB);
 // discipline), worked up by how much his position trains the skill (1 its own trade, less the further from it) and his
 // own spread, so a man can be quick on his routes and slow to read, strong tackling and weak blocking.
 export const SKILLS = ['carrying', 'chasing', 'tackling', 'blocking', 'passing', 'catching', 'defending', 'running', 'reading', 'kicking'];
-const GROUP = (pos) => (pos === 'QB' ? 'qb' : ['RB', 'WR', 'TE'].includes(pos) ? pos.toLowerCase() : ['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 'ol' : ['DE', 'DT'].includes(pos) ? 'dl' : ['OLB', 'MLB'].includes(pos) ? 'lb' : ['CB', 'FS', 'SS'].includes(pos) ? 'db' : 'k');
+export const GROUP = (pos) => (pos === 'QB' ? 'qb' : pos === 'FB' ? 'rb' : ['RB', 'WR', 'TE'].includes(pos) ? pos.toLowerCase() : ['LT', 'LG', 'C', 'RG', 'RT', 'LS'].includes(pos) ? 'ol' : ['DE', 'DT', 'NT'].includes(pos) ? 'dl' : ['OLB', 'MLB'].includes(pos) ? 'lb' : ['CB', 'FS', 'SS'].includes(pos) ? 'db' : 'k');
 const TRAIN = {
   carrying: { qb: 0.85, rb: 1, wr: 1, te: 0.95, ol: 0.55, dl: 0.6, lb: 0.75, db: 0.85, k: 0.45 },
   chasing: { qb: 0.5, rb: 0.75, wr: 0.75, te: 0.7, ol: 0.6, dl: 0.85, lb: 1, db: 1, k: 0.45 },
@@ -120,17 +123,39 @@ const team = (k, name, code, stadium, shirt, pattern, mascot, w, l, gf, ga, form
     p.sk = skillsOf(p, k * 31 + i); p.el = elusiveOf(p, k * 31 + i); return p;
   });
   const coach = (n) => ANIMALS[(k * 7 + n * 5 + 1) % ANIMALS.length];
-  return { name, code, stadium, kit: { shirt, pattern }, mascot, w, l, gf, ga, form, squad, bench: benchOf(k), coach: coach(0), oc: coach(1), dc: coach(2), run, aggr, blitz };
+  const used = Object.assign(new Set(squad.map((p) => p.num)), { names: new Set(squad.map((p) => p.name)) }), bench = benchOf(k, used), ps = squadOf(k, used);
+  squad.forEach((p, i) => ageUp(p, k, i, 'squad')); bench.forEach((p, i) => ageUp(p, k, i, 'bench')); ps.forEach((p, i) => ageUp(p, k, i, 'ps'));
+  return { name, code, stadium, kit: { shirt, pattern }, mascot, w, l, gf, ga, form, squad, bench, ps, coach: coach(0), oc: coach(1), dc: coach(2), run, aggr, blitz };
 };
-// The bench (docs/GRIDIRON.md GT-5): six backups a team, one for each group (a quarterback, a back, a receiver, a
-// lineman each side of the ball, a defensive back), a step down from the starters. Whoever goes off hurt is replaced
-// by his group's backup; BENCH_FOR: the group each squad place draws from.
-export const BENCH = ['QB', 'RB', 'WR', 'OL', 'DL', 'DB'];
+// The bench (docs/GRIDIRON.md GT-5, GT-8): the rest of the 53, best first at each position. Its first six are the backups
+// a team always had, one for each group (a quarterback, a back, a receiver, a lineman each side of the ball, a defensive
+// back), so whatever counts them by place still does; behind them the depth chart football carries (a third passer, a
+// third back and the fullback, the fifth and sixth receivers, the second and third ends, the line's depth, the edge and
+// the nose, the backers', the corners' and the safeties' depth, the long snapper). BENCH_FOR: the group each squad place
+// draws its first backup from.
+export const BENCH = ['QB', 'RB', 'WR', 'OL', 'DL', 'DB', 'QB', 'RB', 'FB', 'WR', 'WR', 'TE', 'TE', 'OL', 'OL', 'OL', 'DE', 'DE', 'NT', 'DT', 'OLB', 'OLB', 'MLB', 'MLB', 'CB', 'CB', 'FS', 'SS', 'LS'];
 export const BENCH_FOR = SQUAD.map((pos) => (pos === 'QB' ? 0 : pos === 'RB' ? 1 : pos === 'WR' || pos === 'TE' ? 2 : ['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 3 : ['DE', 'DT', 'OLB', 'MLB'].includes(pos) ? 4 : ['CB', 'FS', 'SS'].includes(pos) ? 5 : -1));
-const PRE = ['Bram', 'Cole', 'Dax', 'Fen', 'Gus', 'Hux', 'Ike', 'Jax', 'Kip', 'Lux', 'Moe', 'Nix'], SUF = ['ley', 'ton', 'ard', 'ick', 'er', 'son'];
-const STAND_IN = { QB: 'QB', RB: 'RB', WR: 'WR', OL: 'LG', DL: 'DT', DB: 'CB' };
-const benchOf = (k) => BENCH.map((g, j) => { const pos = STAND_IN[g], S = shapeOf(pos), p = { name: PRE[(k * 5 + j * 7) % 12] + SUF[(k + j) % 6], num: [7, 35, 84, 68, 98, 26][j], animal: ANIMALS[(k * 3 + j * 5 + 7) % ANIMALS.length], pos, bench: g };
-  KEYS.forEach((key, n2) => { p[key] = r2((S[key] + (frac(k * 37 + j * 11 + n2 * 5) - 0.5) * 0.2) * 0.9); }); p.sk = skillsOf(p, k * 37 + j + 200); p.el = elusiveOf(p, k * 37 + j + 200); return p; });
+// GT-8 the practice squad: sixteen who practise and do not play on the day, two at most of a position group
+export const PRACTICE_SQUAD = ['QB', 'RB', 'WR', 'WR', 'TE', 'OL', 'OL', 'DE', 'DT', 'OLB', 'MLB', 'CB', 'CB', 'FS', 'WR', 'DT'];
+const PRE = ['Bram', 'Cole', 'Dax', 'Fen', 'Gus', 'Hux', 'Ike', 'Jax', 'Kip', 'Lux', 'Moe', 'Nix', 'Abe', 'Bo', 'Cy', 'Dov', 'Eli', 'Flo', 'Gil', 'Hal', 'Ivo', 'Jem', 'Kit', 'Lev'], SUF = ['ley', 'ton', 'ard', 'ick', 'er', 'son', 'by', 'well', 'mont', 'stead'];
+const STAND_IN = { QB: 'QB', RB: 'RB', WR: 'WR', OL: 'LG', DL: 'DT', DB: 'CB' }, OL_AT = ['C', 'RT', 'LG'];
+// (the numbers each position wears, as football's are, for the depth chart: the first not already taken)
+const NUM_RANGE = { QB: [1, 19], RB: [20, 49], FB: [30, 49], WR: [10, 19, 80, 89], TE: [80, 89, 40, 49], OL: [60, 79], DE: [90, 99, 50, 59], DT: [90, 99, 60, 79], NT: [90, 99, 60, 79], OLB: [40, 59], MLB: [40, 59], CB: [20, 39], FS: [20, 49], SS: [20, 49], LS: [40, 69] };
+const numFor = (pos, used, salt) => { const r = NUM_RANGE[['LT', 'LG', 'C', 'RG', 'RT'].includes(pos) ? 'OL' : pos] || [1, 99]; for (let t = 0; t < 200; t++) { const pair = (t + salt) % (r.length / 2), a = r[pair * 2], b = r[pair * 2 + 1], n = a + ((salt * 7 + t * 3) % (b - a + 1)); if (!used.has(n)) { used.add(n); return n; } } return 0; };
+// a man of the depth chart or the practice squad (j: his place there; f: how far below a starter, give or take)
+const depthMan = (k, j, pos0, f, used, ps = false) => {
+  const pos = pos0 === 'OL' ? (j < 6 ? 'LG' : OL_AT[j % 3]) : STAND_IN[pos0] && j < 6 ? STAND_IN[pos0] : pos0, S = shapeOf(pos), c = ps ? 100 + j : j;
+  let name = !ps && j < 6 ? PRE[(k * 5 + j * 7) % 12] + SUF[(k + j) % 6] : null; for (let t = 0; !name || (j >= 6 || ps) && used.names?.has(name); t++) name = PRE[(k * 7 + c * 5 + 3 + t * 11) % PRE.length] + SUF[(k * 3 + c * 7 + 1 + t) % SUF.length]; (used.names ||= new Set()).add(name); // (no two on a roster the same)
+  const p = { name: name.slice(0, 10), num: !ps && j < 6 ? [7, 35, 84, 68, 98, 26][j] : numFor(pos, used, k * 11 + c), animal: ANIMALS[(k * 3 + c * 5 + 7) % ANIMALS.length], pos, bench: ps ? 'PS' : pos0, ...(ps ? { ps: true } : {}) };
+  if (!ps && j < 6) used.add(p.num);
+  KEYS.forEach((key, n2) => { p[key] = r2((S[key] + (frac(k * 37 + c * 11 + n2 * 5) - 0.5) * 0.2) * (j < 6 && !ps ? 0.9 : f)); }); p.sk = skillsOf(p, k * 37 + c + 200); p.el = elusiveOf(p, k * 37 + c + 200);
+  return p; };
+const benchOf = (k, used) => BENCH.map((g, j) => depthMan(k, j, g, 0.84 + 0.1 * frac(k * 5 + j * 3), used));
+const squadOf = (k, used) => PRACTICE_SQUAD.map((g, j) => depthMan(k, j, g, 0.76 + 0.1 * frac(k * 3 + j * 5), used, true));
+// GL-1 GL-2 each man's age, seasons in the league and the seasons left on his contract (the starters in their prime,
+// the depth younger or older, the practice squad young)
+const ageUp = (p, k, i, kind) => { const f = frac(k * 41 + i * 17 + (kind === 'ps' ? 900 : kind === 'bench' ? 400 : 0)), base = kind === 'ps' ? 21 + f * 3 : kind === 'bench' ? 22 + f * 9 : 23 + f * (p.pos === 'QB' || p.pos === 'K' || p.pos === 'P' ? 13 : 9);
+  p.age = Math.floor(base); p.exp = Math.max(0, p.age - 22 + (f > 0.5 ? 1 : 0)); p.yrs = 1 + Math.floor(frac(k * 13 + i * 29 + 7) * 5); return p; };
 // (the season before the House: seventeen games a team)
 export const GRID = [
   team(0, 'Paradise Bears', 'PAR', 'Royal Paradise Field', 'dark', 'plain', 'bear', 11, 6, 402, 341, 1, 0.5, 0.55, 0.35),

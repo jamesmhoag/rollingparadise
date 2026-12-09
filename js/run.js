@@ -1136,7 +1136,11 @@ export const hoopStats = DHL.stats, hoopsPrice = DHL.price, hoopsChance = DHL.ch
 export const hoopRecord = (name) => { const st = hoopStats(name); return [st.w, st.l]; };
 const hoopsField = (rng) => DHL.field(rng, 'team');
 // Grid Iron's league (docs/GRIDIRON.md, GT-3): twelve teams of its own; a game nobody watches is played without the paths
-const GIL = league('rollingparadise.grid.v1', GRID, () => D.TUNING.gridiron, { id: 'gridiron', play: (seed, field) => GI.script(seed, field, true), as: 'team' }, GI.GI_MARKETS, [3613, 60317]);
+// GL-5 the league's men for the day: a season's rosters from the start of the off-season before it (the off-season is
+// the next season's: its signings, its draft, its camp)
+export const gridSeasonOf = (day) => { const ph = CAL.phaseOf('gridiron', day); return ph.phase === 'off' ? ph.season + 1 : ph.season; };
+const gridToday = () => GI.setSeason(gridSeasonOf(CAL.calendar().day ?? 0));
+const GIL = league('rollingparadise.grid.v1', GRID, () => D.TUNING.gridiron, { id: 'gridiron', play: (seed, field) => { gridToday(); return GI.script(seed, field, true); }, as: 'team' }, GI.GI_MARKETS, [3613, 60317]);
 export const gridStats = GIL.stats, gridPrice = GIL.price, gridChance = GIL.chance, gridDay = GIL.day;
 export const gridRecord = (name) => { const st = gridStats(name); return [st.w, st.l]; };
 const gridField = (rng) => GIL.field(rng, 'team');
@@ -1456,7 +1460,7 @@ const TV_GAMES = {
   globall: (seed, ev) => { const { ev: _plays, ...m } = GL.script(seed, ev.field, true); return { kind: 'globall', ...m, records: ev.field.map((x) => clubRecord(x.name)), forms: ev.field.map((x) => clubStats(x.name).form), seasons: ev.field.map((x) => clubSeason(x.name)) }; },
   kickball: (seed, ev) => { const { ev: _plays, ...m } = KB.script(seed, ev.field, true); return { kind: 'kickball', ...m, records: ev.field.map((x) => teamRecord(x.name)), forms: ev.field.map((x) => teamStats(x.name).form) }; },
   dribblehoops: (seed, ev) => { const { ev: _plays, ...m } = DH.script(seed, ev.field, false, true); return { kind: 'dribblehoops', ...m, records: ev.field.map((x) => hoopRecord(x.name)), forms: ev.field.map((x) => hoopStats(x.name).form) }; },
-  gridiron: (seed, ev) => { const { ev: _plays, ...m } = GI.script(seed, ev.field, false, true); return { kind: 'gridiron', ...m, records: ev.field.map((x) => gridRecord(x.name)), streaks: ev.field.map((x) => gridStats(x.name).streak) }; }, // (football speaks of records and streaks, never form)
+  gridiron: (seed, ev) => { gridToday(); const { ev: _plays, ...m } = GI.script(seed, ev.field, false, true); return { kind: 'gridiron', ...m, records: ev.field.map((x) => gridRecord(x.name)), streaks: ev.field.map((x) => gridStats(x.name).streak) }; }, // (football speaks of records and streaks, never form)
   // (every race on the card is run, each from its own seed; the TV shows the ones bet on, one after another, and the
   // last of them is the game's own for its highlights. The screen runs the same playing: BR.replay(), played.js)
   beast: (seed, ev) => { const races = ev.card.races.map((c, k) => BR.script((seed ^ Math.imul(k + 1, 0x632be5ab)) >>> 0, beastRunners(ev, k), { going: c.going, wind: c.wind, furlongs: c.furlongs, heat: c.heat }));
