@@ -1,3 +1,27 @@
-{"studio":"varsity","club":"PAR","batch":1,"subject":"bear","town":"Paradise","letters":{"theme":"P","subject":"P","dual":"PB"},
-"palette":{"p":"#4b2b85","s":"#2b1957","a":"#e0aa3e","e":"#a87420","w":"#f6eedb","k":"#15101f"},
-"about":{"action":"","head":"","theme":"","subject":"","dual":""}}
+{
+ "studio": "varsity",
+ "club": "PAR",
+ "batch": 1,
+ "subject": "bear",
+ "town": "Paradise",
+ "letters": {
+  "theme": "P",
+  "subject": "P",
+  "dual": "PB"
+ },
+ "palette": {
+  "p": "#4b2b85",
+  "s": "#2b1957",
+  "a": "#e0aa3e",
+  "e": "#a87420",
+  "w": "#f6eedb",
+  "k": "#15101f"
+ },
+ "about": {
+  "action": "The Paradise bear on a downhill charge: hump high, head low in a snarl, near forepaw reaching at the viewer with cream hooked claws.",
+  "head": "The same bear close up, three-quarter left, upper lip curled over the canines, scowling gold eyes under a heavy brow.",
+  "theme": "Royal Paradise: an athletic block P crowned in old gold, its counter cut as a diamond with a gold jewel set in it, the casino's crown jewel.",
+  "subject": "The P's stem becomes the bear's forearm and its foot serif the paw, four toes and hooked claws gripping the baseline.",
+  "dual": "A gold P threads its long stem down through the B: over the B's top bar, under its waist, its foot serif standing in the lower counter."
+ }
+}
