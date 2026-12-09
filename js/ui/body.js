@@ -94,21 +94,37 @@ export const REST = {
 // 55% low, twist 75% in the chest) unless they are given apart.
 export function pose(spec = {}) {
   const P = { root: { ...REST.root, ...(spec.root || {}) }, stretch: { ...(spec.stretch || {}) }, plant: spec.plant ? { ...spec.plant } : null, free: !!spec.free };
-  for (const j of ['lumbar', 'chest', 'neck', 'head']) P[j] = { ...REST[j], ...(spec[j] || {}) };
-  if (spec.spine) { const sp = spec.spine; for (const [k, lo] of [['flex', 0.55], ['side', 0.5], ['twist', 0.25]]) if (sp[k] != null) { if (!spec.lumbar || spec.lumbar[k] == null) P.lumbar[k] = REST.lumbar[k] + sp[k] * lo; if (!spec.chest || spec.chest[k] == null) P.chest[k] = REST.chest[k] + sp[k] * (1 - lo); } }
-  if (spec.look) { const lk = spec.look; for (const [k, lo] of [['flex', 0.5], ['side', 0.5], ['twist', 0.5]]) if (lk[k] != null) { P.neck[k] = REST.neck[k] + lk[k] * lo; P.head[k] = REST.head[k] + lk[k] * (1 - lo); } }
+  trunkInto(P, spec);
   for (const j of SIDED) {
     const v = spec[j], both = v && (v.L !== undefined || v.R !== undefined) ? null : v;
     for (const s of ['L', 'R']) { const one = both ?? (v ? v[s] : undefined); P[`${j}${s}`] = j === 'hand' ? (one ?? REST.hand) : { ...REST[j], ...(one || {}) }; }
   }
   return held(P);
 }
+// the spine and the head of a spec put on a pose (in place)
+function trunkInto(P, spec) {
+  for (const j of ['lumbar', 'chest', 'neck', 'head']) P[j] = { ...REST[j], ...(spec[j] || {}) };
+  if (spec.spine) { const sp = spec.spine; for (const [k, lo] of [['flex', 0.55], ['side', 0.5], ['twist', 0.25]]) if (sp[k] != null) { if (!spec.lumbar || spec.lumbar[k] == null) P.lumbar[k] = REST.lumbar[k] + sp[k] * lo; if (!spec.chest || spec.chest[k] == null) P.chest[k] = REST.chest[k] + sp[k] * (1 - lo); } }
+  if (spec.look) { const lk = spec.look; for (const [k, lo] of [['flex', 0.5], ['side', 0.5], ['twist', 0.5]]) if (lk[k] != null) { P.neck[k] = REST.neck[k] + lk[k] * lo; P.head[k] = REST.head[k] + lk[k] * (1 - lo); } }
+  return P;
+}
+// a pose from a spec whose spine or head alone has changed since pose(spec) made P: the same as pose(spec) again, for
+// the searches that turn the trunk until it lines up (sportbody.js fromOld), without building the limbs again
+export function retrunk(P, spec) {
+  const Q = trunkInto({ ...P }, spec);
+  for (const j of ['lumbar', 'chest', 'neck', 'head']) { const q = Q[j]; for (const k in LIMITS[j]) { const [lo, hi] = LIMITS[j][k]; if (q[k] < lo) q[k] = lo; else if (q[k] > hi) q[k] = hi; } }
+  return Q;
+}
 // each limited value in a pose: f(key, what, value, [lo, hi])
-const eachLimit = (P, f) => { for (const [j, lim] of Object.entries(LIMITS)) for (const key of SIDED.includes(j) ? [`${j}L`, `${j}R`] : [j]) if (P[key]) for (const [k, r] of Object.entries(lim)) if (P[key][k] != null) f(key, k, P[key][k], r); };
-// held to the limits (a copy)
+// (the limits laid out once, joint by joint: [key, [[what, [lo, hi]], …]])
+const LIMITED = Object.entries(LIMITS).flatMap(([j, lim]) => (SIDED.includes(j) ? [`${j}L`, `${j}R`] : [j]).map((key) => [key, Object.entries(lim)]));
+const eachLimit = (P, f) => { for (const [key, lim] of LIMITED) { const q = P[key]; if (q) for (const [k, r] of lim) if (q[k] != null) f(key, k, q[k], r); } };
+// held to the limits (a copy, each joint its own copy)
 export function held(P) {
-  const Q = { ...P }, done = new Set();
-  eachLimit(P, (key, k, v, [lo, hi]) => { if (!done.has(key)) { Q[key] = { ...Q[key] }; done.add(key); } Q[key][k] = clamp(v, lo, hi); });
+  const Q = { ...P };
+  for (const [key, lim] of LIMITED) { const q = P[key]; if (!q) continue; let c = null;
+    for (const [k, [lo, hi]] of lim) { const v = q[k]; if (v != null && (v < lo || v > hi)) { if (!c) c = { ...q }; c[k] = v < lo ? lo : hi; } }
+    Q[key] = c || { ...q }; }
   return Q;
 }
 // the joints outside their range: [{ joint, what, value, range }]
@@ -128,54 +144,70 @@ export function mixPose(A, B, t) {
 // ---------- the skeleton ----------
 // fk(pose, body) → { joints: named points, frames: named frames (each bone's: y along it from its root, x its front,
 // z its outside for the right side), bones: [[name, from, to, length]] } in body space
-export function fk(P, body = bodyOf()) {
-  const L = body.L, st = P.stretch || {}, S = (k) => st[k] ?? 1, J = {}, Fr = {};
-  const root = P.root, base = mm(mm(ry(root.yaw * R), rx(-root.roll * R)), rz(-root.tilt * R)); // (turned, dropped to one side, tilted forward)
+// (a frame turned about its own axes, as mm(f, rz(t)) and the rest are, without building the turn: each is two of the
+// frame's axes mixed. fk is asked for many times a picture (every figure sited, reached, weighted and drawn), so it
+// is kept lean)
+const turnZ = (f, t) => { const c = Math.cos(t), s = Math.sin(t), a = f[0], b = f[1]; return [[c * a[0] + s * b[0], c * a[1] + s * b[1], c * a[2] + s * b[2]], [c * b[0] - s * a[0], c * b[1] - s * a[1], c * b[2] - s * a[2]], f[2]]; };
+const turnX = (f, t) => { const c = Math.cos(t), s = Math.sin(t), a = f[1], b = f[2]; return [f[0], [c * a[0] + s * b[0], c * a[1] + s * b[1], c * a[2] + s * b[2]], [c * b[0] - s * a[0], c * b[1] - s * a[1], c * b[2] - s * a[2]]]; };
+const turnY = (f, t) => { const c = Math.cos(t), s = Math.sin(t), a = f[0], b = f[2]; return [[c * a[0] - s * b[0], c * a[1] - s * b[1], c * a[2] - s * b[2]], f[1], [s * a[0] + c * b[0], s * a[1] + c * b[1], s * a[2] + c * b[2]]]; };
+const atY = (f, o, y) => [o[0] + f[1][0] * y, o[1] + f[1][1] * y, o[2] + f[1][2] * y]; // (at(f, o, [0, y, 0]))
+// part: 'trunk' (the spine, the head and the shoulders only) or 'legs' (the spine and the legs, no arms), for the
+// searches that turn one part until it lines up (fromOld, pitchTo): those points and frames where the whole pose
+// would have them before it is set on the ground (only directions are wanted of them), no bones
+export function fk(P, body = bodyOf(), part = null) {
+  const L = body.L, st = P.stretch || {}, S = (k) => st[k] ?? 1, J = {}, Fr = {}, legs = part !== 'trunk', arms = part !== 'legs';
+  const root = P.root, base = turnZ(turnX(turnY(I3, root.yaw * R), -root.roll * R), -root.tilt * R); // (turned, dropped to one side, tilted forward)
   const pel = [root.x ?? 0, root.y ?? 0, root.z ?? 0];
   J.pelvis = pel; Fr.pelvis = base;
   // the spine: the lower back from the middle of the pelvis (a little above the hips), then the chest to the neck's root
-  const spineJ = (f, a) => mm(mm(mm(f, ry(a.twist * R)), rx(a.side * R)), rz(-a.flex * R));
+  const spineJ = (f, a) => turnZ(turnX(turnY(f, a.twist * R), a.side * R), -a.flex * R);
   const lum = spineJ(base, P.lumbar), l5 = at(base, pel, [-0.3, 0.5, 0]); Fr.lumbar = lum; J.l5 = l5;
-  const t12 = at(lum, l5, [0, L.lumbar * S('lumbar'), 0]), che = spineJ(lum, P.chest); J.t12 = t12; Fr.chest = che;
+  const t12 = atY(lum, l5, L.lumbar * S('lumbar')), che = spineJ(lum, P.chest); J.t12 = t12; Fr.chest = che;
   const notch = at(che, t12, [0.35, L.chest * S('chest'), 0]); J.notch = notch;
   const nek = spineJ(che, P.neck), skull = at(nek, notch, [-0.15, L.neck * S('neck'), 0]), hed = spineJ(nek, P.head); J.skull = skull; Fr.neck = nek; Fr.head = hed;
-  J.head = at(hed, skull, [0.25, L.head * 0.38, 0]); J.crown = at(hed, skull, [0, L.head * 0.82, 0]);
-  const bones = [['lumbar', 'l5', 't12'], ['chest', 't12', 'notch'], ['neck', 'notch', 'skull']];
+  J.head = at(hed, skull, [0.25, L.head * 0.38, 0]); J.crown = atY(hed, skull, L.head * 0.82);
+  const bones = part ? null : [['lumbar', 'l5', 't12'], ['chest', 't12', 'notch'], ['neck', 'notch', 'skull']];
   for (const [s, sg] of [['L', -1], ['R', 1]]) {
-    // the leg: the hip joint either side of the pelvis
-    const hip = at(base, pel, [0, 0, sg * L.hipHalf]), h = P[`hip${s}`];
-    const thighF = mm(mm(mm(base, rz(h.flex * R)), rx(-sg * h.abd * R)), ry(sg * h.rot * R)); Fr[`thigh${s}`] = thighF;
-    const knee = at(thighF, hip, [0, -L.thigh * S(`thigh${s}`), 0]), shinF = mm(thighF, rz(-P[`knee${s}`].flex * R)); Fr[`shin${s}`] = shinF;
-    const ankle = at(shinF, knee, [0, -L.shin * S(`shin${s}`), 0]), a = P[`ankle${s}`];
-    const footF = mm(mm(shinF, rz(a.flex * R)), rx(sg * a.inv * R)); Fr[`foot${s}`] = footF; // (the foot frame: x along the foot, y up off its sole)
-    const heel = at(footF, ankle, [-L.heel, -L.ankle, 0]), ball = at(footF, ankle, [L.ball, -L.ankle, sg * 0.15]);
-    const toeF = mm(footF, rz(P[`toe${s}`].up * R)); Fr[`toe${s}`] = toeF;
-    const tip = at(toeF, ball, [L.toes, 0.05, sg * 0.05]);
-    Object.assign(J, { [`hip${s}`]: hip, [`knee${s}`]: knee, [`ankle${s}`]: ankle, [`heel${s}`]: heel, [`ball${s}`]: ball, [`toe${s}`]: tip });
-    bones.push([`thigh${s}`, `hip${s}`, `knee${s}`], [`shin${s}`, `knee${s}`, `ankle${s}`], [`foot${s}`, `heel${s}`, `ball${s}`], [`toes${s}`, `ball${s}`, `toe${s}`]);
+    if (legs) {
+      // the leg: the hip joint either side of the pelvis
+      const hip = at(base, pel, [0, 0, sg * L.hipHalf]), h = P[`hip${s}`];
+      const thighF = turnY(turnX(turnZ(base, h.flex * R), -sg * h.abd * R), sg * h.rot * R); Fr[`thigh${s}`] = thighF;
+      const knee = atY(thighF, hip, -L.thigh * S(`thigh${s}`)), shinF = turnZ(thighF, -P[`knee${s}`].flex * R); Fr[`shin${s}`] = shinF;
+      const ankle = atY(shinF, knee, -L.shin * S(`shin${s}`)), a = P[`ankle${s}`];
+      const footF = turnX(turnZ(shinF, a.flex * R), sg * a.inv * R); Fr[`foot${s}`] = footF; // (the foot frame: x along the foot, y up off its sole)
+      const heel = at(footF, ankle, [-L.heel, -L.ankle, 0]), ball = at(footF, ankle, [L.ball, -L.ankle, sg * 0.15]);
+      const toeF = turnZ(footF, P[`toe${s}`].up * R); Fr[`toe${s}`] = toeF;
+      const tip = at(toeF, ball, [L.toes, 0.05, sg * 0.05]);
+      J[`hip${s}`] = hip; J[`knee${s}`] = knee; J[`ankle${s}`] = ankle; J[`heel${s}`] = heel; J[`ball${s}`] = ball; J[`toe${s}`] = tip;
+      if (bones) bones.push([`thigh${s}`, `hip${s}`, `knee${s}`], [`shin${s}`, `knee${s}`, `ankle${s}`], [`foot${s}`, `heel${s}`, `ball${s}`], [`toes${s}`, `ball${s}`, `toe${s}`]);
+    }
+    if (!arms) continue;
     // the arm: the collarbone out from the notch to the shoulder, then the upper arm, the forearm, the hand
     const c = P[`clav${s}`], cd = v3.norm([Math.sin(c.prot * R) * Math.cos(c.elev * R) - 0.18, Math.sin(c.elev * R), sg * Math.cos(c.elev * R) * Math.cos(c.prot * R)]);
-    const shoulder = v3.add(at(che, notch, v3.mul(cd, L.clav * S('clav'))), app(che, [0, -0.85, 0])), sh = P[`shoulder${s}`]; // (the joint under the point of the shoulder)
-    const upperF = mm(mm(mm(che, rz(sh.flex * R)), rx(-sg * sh.abd * R)), ry(sg * sh.rot * R)); Fr[`upper${s}`] = upperF;
-    const elbow = at(upperF, shoulder, [0, -L.upper * S(`upper${s}`), 0]), foreF = mm(mm(upperF, rz(P[`elbow${s}`].flex * R)), ry(sg * P[`fore${s}`].pron * R)); Fr[`fore${s}`] = foreF;
-    const wrist = at(foreF, elbow, [0, -L.fore * S(`fore${s}`), 0]), w = P[`wrist${s}`], handF = mm(mm(foreF, rz(w.flex * R)), rx(-sg * w.dev * R)); Fr[`hand${s}`] = handF;
-    const knuckles = at(handF, wrist, [0, -L.palm, 0]);
-    Object.assign(J, { [`clav${s}`]: v3.add(notch, [0, 0, 0]), [`shoulder${s}`]: shoulder, [`elbow${s}`]: elbow, [`wrist${s}`]: wrist, [`knuckles${s}`]: knuckles });
+    const shoulder = v3.add(at(che, notch, v3.mul(cd, L.clav * S('clav'))), app(che, [0, -0.85, 0])); // (the joint under the point of the shoulder)
+    if (!part) J[`clav${s}`] = [notch[0], notch[1], notch[2]];
+    J[`shoulder${s}`] = shoulder; if (part) continue;
+    const sh = P[`shoulder${s}`], upperF = turnY(turnX(turnZ(che, sh.flex * R), -sg * sh.abd * R), sg * sh.rot * R); Fr[`upper${s}`] = upperF;
+    const elbow = atY(upperF, shoulder, -L.upper * S(`upper${s}`)), foreF = turnY(turnZ(upperF, P[`elbow${s}`].flex * R), sg * P[`fore${s}`].pron * R); Fr[`fore${s}`] = foreF;
+    const wrist = atY(foreF, elbow, -L.fore * S(`fore${s}`)), w = P[`wrist${s}`], handF = turnX(turnZ(foreF, w.flex * R), -sg * w.dev * R); Fr[`hand${s}`] = handF;
+    const knuckles = atY(handF, wrist, -L.palm);
+    J[`elbow${s}`] = elbow; J[`wrist${s}`] = wrist; J[`knuckles${s}`] = knuckles;
     bones.push([`upper${s}`, `shoulder${s}`, `elbow${s}`], [`fore${s}`, `elbow${s}`, `wrist${s}`], [`palm${s}`, `wrist${s}`, `knuckles${s}`]);
   }
+  if (part) return { joints: J, frames: Fr, body, pose: P, part };
   const sk = { joints: J, frames: Fr, bones: bones.map(([n, a, b]) => [n, a, b, v3.len(v3.sub(J[b], J[a]))]), body, pose: P };
   // on the ground: unless the pose puts the body in the air (root.y given), set down by its lowest point under the feet
-  if (root.y == null) { const low = Math.min(...['L', 'R'].flatMap((s) => [J[`heel${s}`][1] - body.F.footR * 0.7, J[`ball${s}`][1] - body.F.footR * 0.7, J[`toe${s}`][1] - body.F.footR * 0.45, J[`knee${s}`][1] - body.F.kneeR])); for (const k of Object.keys(J)) J[k] = [J[k][0], J[k][1] - low, J[k][2]]; sk.ground = -low; }
+  if (root.y == null) { let low = Infinity; for (const s of ['L', 'R']) low = Math.min(low, J[`heel${s}`][1] - body.F.footR * 0.7, J[`ball${s}`][1] - body.F.footR * 0.7, J[`toe${s}`][1] - body.F.footR * 0.45, J[`knee${s}`][1] - body.F.kneeR); for (const k in J) J[k] = [J[k][0], J[k][1] - low, J[k][2]]; sk.ground = -low; }
   return sk;
 }
 
 // ---------- reaching: two bones to a point ----------
 // the angles at the hip and knee (or shoulder and elbow) that put the end of the limb at `want` (body space), the
 // middle joint toward `pole` (a direction); the rest of the pose as it is. → a new pose
-function twoBoneAngles(P0, body, side, want, pole, limb) {
+function twoBoneAngles(P0, body, side, want, pole, limb, sk0 = null) { // (sk0: P0's skeleton, if the caller has it)
   // (in the pose's own space: its root where fk sets it down, held there from now on)
   const P = P0.root.y == null ? { ...P0, root: { ...P0.root, y: fk(P0, body).ground ?? 0 } } : P0;
-  const sg = side === 'R' ? 1 : -1, sk = fk(P, body), L = body.L, st = P.stretch || {};
+  const sg = side === 'R' ? 1 : -1, sk = sk0 && P === P0 ? sk0 : fk(P, body), L = body.L, st = P.stretch || {};
   const leg = limb === 'leg', a = leg ? L.thigh * (st[`thigh${side}`] ?? 1) : L.upper * (st[`upper${side}`] ?? 1), b = leg ? L.shin * (st[`shin${side}`] ?? 1) : L.fore * (st[`fore${side}`] ?? 1);
   const rootJ = sk.joints[leg ? `hip${side}` : `shoulder${side}`], parent = leg ? sk.frames.pelvis : sk.frames.chest;
   const d0 = v3.sub(want, rootJ), d = clamp(v3.len(d0), Math.abs(a - b) + 0.05, (a + b) * 0.999), u = v3.norm(d0);
@@ -192,9 +224,9 @@ function twoBoneAngles(P0, body, side, want, pole, limb) {
   return Q;
 }
 // the leg to an ankle at `want` (body space, the root where it is), the knee ahead (or toward pole)
-export const legTo = (P, body, side, want, pole) => twoBoneAngles(P, body, side, want, pole ?? app(fk(P, body).frames.pelvis, [1, 0, 0]), 'leg');
+export const legTo = (P, body, side, want, pole, sk = null) => twoBoneAngles(P, body, side, want, pole ?? app((sk ?? fk(P, body)).frames.pelvis, [1, 0, 0]), 'leg', sk);
 // the arm to a wrist at `want`, the elbow back and out (or toward pole)
-export const armTo = (P, body, side, want, pole) => twoBoneAngles(P, body, side, want, pole ?? app(fk(P, body).frames.chest, [-1, -0.3, side === 'R' ? 0.5 : -0.5]), 'arm');
+export const armTo = (P, body, side, want, pole, sk = null) => twoBoneAngles(P, body, side, want, pole ?? app((sk ?? fk(P, body)).frames.chest, [-1, -0.3, side === 'R' ? 0.5 : -0.5]), 'arm', sk);
 
 // ---------- the body drawn ----------
 // Each part is runs of spheres laid along its bone in the bone's own frame (its front x, its outside z), muscle by

@@ -12,7 +12,7 @@
 // drawSport() is athlete()'s stand-in: the same options (x, y, z, dir, plane, yaw, pitch, build, pat, accent, near,
 // dry, head3), the same eleven points back.
 import { rig as oldRig, BUILDS } from './athlete.js';
-import { pose as rigPose, fk, legTo, armTo, draw as drawBody, bodyOf, LIMITS, mixPose } from './body.js';
+import { pose as rigPose, retrunk, fk, legTo, armTo, draw as drawBody, bodyOf, LIMITS, mixPose } from './body.js';
 import { HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF } from './pix.js';
 import { vsub, vdot, vcross, vlen, vnorm, clamp } from '../util.js';
 import { weighted, heftBody } from './weight.js';
@@ -37,29 +37,30 @@ export function fromOld(sk, body, o = {}) {
   // the spine: bent and twisted until the line from the hips to the neck's root, and the shoulders' line, are the old ones
   const wantS = leanOf(norm(sk.spine), fwd, up, latH), latC = norm(sk.latC), wantT = Math.atan2(dot(latC, fwd), dot(latC, latH)) * D;
   spec.spine = { flex: 0, side: 0, twist: wantT };
+  const P0 = rigPose(spec); // (the limbs as the spec has them; only the trunk is turned in the searches)
   for (let it = 0; it < 4; it++) {
-    const J = fk(rigPose(spec), body).joints, now = leanOf(norm(sub(J.notch, J.pelvis)), fwd, up, latH), sh = norm(sub(J.shoulderR, J.shoulderL)), tw = Math.atan2(dot(sh, fwd), dot(sh, latH)) * D;
+    const J = fk(retrunk(P0, spec), body, 'trunk').joints, now = leanOf(norm(sub(J.notch, J.pelvis)), fwd, up, latH), sh = norm(sub(J.shoulderR, J.shoulderL)), tw = Math.atan2(dot(sh, fwd), dot(sh, latH)) * D;
     spec.spine.flex += wantS[0] - now[0]; spec.spine.side += wantS[1] - now[1]; spec.spine.twist += wantT - tw;
   }
   // the head: on the neck the old head is on
   { const wantH = norm(sub(sk.head, sk.chest)); spec.look = { flex: 0, side: 0 };
-    for (let it = 0; it < 3; it++) { const sk2 = fk(rigPose(spec), body), J = sk2.joints, cf = sk2.frames.chest, cfw = [cf[0][0], cf[0][1], cf[0][2]], cup = [cf[1][0], cf[1][1], cf[1][2]], crt = [cf[2][0], cf[2][1], cf[2][2]];
+    for (let it = 0; it < 3; it++) { const sk2 = fk(retrunk(P0, spec), body, 'trunk'), J = sk2.joints, cf = sk2.frames.chest, cfw = [cf[0][0], cf[0][1], cf[0][2]], cup = [cf[1][0], cf[1][1], cf[1][2]], crt = [cf[2][0], cf[2][1], cf[2][2]];
       const w = leanOf(wantH, cfw, cup, crt), now = leanOf(norm(sub(J.crown, J.notch)), cfw, cup, crt); spec.look.flex += w[0] - now[0]; spec.look.side += w[1] - now[1]; } }
-  let P = rigPose(spec);
+  let P = retrunk(P0, spec);
   // the legs: each ankle the old one's way from its hip, as far as the old leg's share of its length (the sport rig's
   // legs are longer than the old figure's, by up to an eighth: pinned to the old ankles they would crouch); the knee the
   // old knee's way; the foot pitched as the old foot was
   const B = sk.B, oldLeg = B.thigh + B.shin, newLeg = body.L.thigh + body.L.shin;
-  for (const g of sk.legs) { const s = g.s < 0 ? 'L' : 'R', pole = add(sub(g.knee, mul(add(g.root, g.ankle), 0.5)), mul(fwd, 0.35)), hip = fk(P, body).joints[`hip${s}`]; // (the old knee's way; a straight leg's, forward: no flip as it straightens)
-    P = legTo(P, body, s, add(hip, mul(sub(g.ankle, g.root), newLeg / oldLeg)), pole);
+  for (const g of sk.legs) { const s = g.s < 0 ? 'L' : 'R', pole = add(sub(g.knee, mul(add(g.root, g.ankle), 0.5)), mul(fwd, 0.35)), skP = fk(P, body), hip = skP.joints[`hip${s}`]; // (the old knee's way; a straight leg's, forward: no flip as it straightens)
+    P = legTo(P, body, s, add(hip, mul(sub(g.ankle, g.root), newLeg / oldLeg)), pole, skP);
     const want = Math.atan2(g.toe[1], Math.hypot(g.toe[0], g.toe[2]));
     for (let it = 0; it < 3; it++) pitchTo(P, body, s, want, pitchOf);
     if (want < -0.2 && !g.air) P[`toe${s}`] = { up: Math.min(55, -want * D * 0.9) }; } // (up on the toes, the toes flat on the grass)
   // the arms: each hand along the same line from its shoulder as the old, as far along it as the old arm's share of
   // its reach; the elbow the old elbow's way
   const oldArm = B.upper + B.fore, newArm = body.L.upper + body.L.fore;
-  for (const g of sk.arms) { const s = g.s < 0 ? 'L' : 'R', J = fk(P, body).joints, sh = J[`shoulder${s}`], want = add(sh, mul(sub(g.wrist, g.root), newArm / oldArm)), pole = add(sub(g.elbow, mul(add(g.root, g.wrist), 0.5)), mul(add(mul(fwd, -1), [0, -0.5, 0]), 0.3)); // (the old elbow's way; a straight arm's, back and down)
-    P = armTo(P, body, s, want, pole); }
+  for (const g of sk.arms) { const s = g.s < 0 ? 'L' : 'R', skP = fk(P, body), J = skP.joints, sh = J[`shoulder${s}`], want = add(sh, mul(sub(g.wrist, g.root), newArm / oldArm)), pole = add(sub(g.elbow, mul(add(g.root, g.wrist), 0.5)), mul(add(mul(fwd, -1), [0, -0.5, 0]), 0.3)); // (the old elbow's way; a straight arm's, back and down)
+    P = armTo(P, body, s, want, pole, skP); }
   // on the ground as the old one was, or held where it was in the air
   if (o.grounded) P.root = { ...P.root, y: undefined };
   return P;
@@ -79,9 +80,10 @@ function rigOf(pose, body, B, plane, hand) {
   const [a, b, w] = pose.pair, A = sited(rigOf(a, body, B, plane, hand), body), Bp = sited(rigOf(b, body, B, plane, hand), body);
   const bare = (Q) => { const { downs, dirs, world, headSway, ...rest } = Q; return rest; }; // (a run's or a move's own marks, not joints)
   let P = mixPose(bare(A), bare(Bp), w); P.downs = w < 0.5 ? A.downs : Bp.downs; P.world = w < 0.5 ? A.world : Bp.world; P.headSway = A.headSway;
+  let JA = null, JB = null; const jA = () => (JA ??= fk(A, body).joints), jB = () => (JB ??= fk(Bp, body).joints); // (each worked out once, if at all)
   for (const s of ['L', 'R']) {
-    const down = (Q) => Q.downs ? !!Q.downs[s] : lowOf(Q, body, s) < 0.3, inA = down(A), inB = down(Bp); if (!inA || !inB) continue;
-    const JA = fk(A, body).joints, JB = fk(Bp, body).joints, a0 = JA[`ankle${s}`], b0 = JB[`ankle${s}`], r = clamp((w - 0.6) / 0.4, 0, 1), e = r * r * (3 - 2 * r), d = vlen(sub(b0, a0));
+    const down = (Q, J) => Q.downs ? !!Q.downs[s] : lowOf(Q, body, s, J()) < 0.3, inA = down(A, jA), inB = down(Bp, jB); if (!inA || !inB) continue;
+    const a0 = jA()[`ankle${s}`], b0 = jB()[`ankle${s}`], r = clamp((w - 0.6) / 0.4, 0, 1), e = r * r * (3 - 2 * r), d = vlen(sub(b0, a0));
     const lift = d > 0.4 ? Math.min(1.5, 0.4 + d * 0.4) * Math.sqrt(Math.sin(Math.PI * e)) : 0;
     P = legTo(P, body, s, [a0[0] + (b0[0] - a0[0]) * e, a0[1] + (b0[1] - a0[1]) * e + lift, a0[2] + (b0[2] - a0[2]) * e]);
     const want = footPitch(JA, s) + (footPitch(JB, s) - footPitch(JA, s)) * e; for (let it = 0; it < 2; it++) pitchTo(P, body, s, want);
@@ -119,11 +121,11 @@ export function drawSport(scr, pose, look, o = {}) {
   const at = { x: o.x, y: o.y, z: o.z, dir: o.dir, yaw, pitch: o.pitch, body, join: o.join, hold: o.hold, pb: o.pb, pat: o.pat, accent: o.accent, print: o.print, head3: o.head3, head3size: o.head3size, prop: o.prop };
   // (the sport's cut of kit, which the old figure took from its build: long shorts to the knee, socks from just under it)
   if ((B.shorts != null && look.shortsAt == null) || (B.sock != null && look.sockAt == null)) look = { ...look, shortsAt: look.shortsAt ?? B.shorts, sockAt: look.sockAt ?? B.sock, baggy: look.baggy ?? (B.shorts > 0.6) };
-  const J = drawBody(scr, P, look, { ...at, dry: true }), out = [];
+  const sk = fk(P, body), J = drawBody(scr, P, look, { ...at, sk, dry: true }), out = []; // (the skeleton worked out once, for both)
   const put = (i, k) => { out[i] = [Math.round(J[k][0]), Math.round(J[k][1])]; };
   put(HEAD, 'head'); put(NECK, 'notch'); put(HIP, 'pelvis'); put(EB, 'elbowL'); put(HB, 'knucklesL'); put(EF, 'elbowR'); put(HF, 'knucklesR'); put(KB, 'kneeL'); put(FB, 'ankleL'); put(KF, 'kneeR'); put(FF, 'ankleR');
   if (o.dry) return out;
-  drawBody(scr, P, look, at);
+  drawBody(scr, P, look, { ...at, sk });
   return out;
 }
 

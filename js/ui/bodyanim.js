@@ -101,7 +101,7 @@ export function holdFoot(P, body, s, heelW, X, knee = null, wantPitch = null, by
 // the ankle turned (in place, within its range) to bring the foot's pitch toward want; returns the pitch it had before
 // (past the ankle's range the heel comes up instead)
 export function pitchTo(P, body, s, want, of = pitchOf) {
-  const now = of(fk(P, body).joints, s), a = P[`ankle${s}`];
+  const now = of(fk(P, body, 'legs').joints, s), a = P[`ankle${s}`]; // (the foot's pitch: only the legs wanted)
   P[`ankle${s}`] = { ...a, flex: Math.max(LIMITS.ankle.flex[0], Math.min(LIMITS.ankle.flex[1], a.flex + (want - now) * (180 / Math.PI))) };
   return now;
 }

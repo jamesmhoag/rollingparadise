@@ -66,8 +66,13 @@ export function roundVolume(animal, above = 0.8) {
   }
   let x0 = Infinity, x1 = -Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const [x, y, z, r] of balls) { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); z0 = Math.min(z0, z - r); z1 = Math.max(z1, z + r); }
-  const d = 0.1; let n = 0;
-  for (let x = x0; x <= x1; x += d) for (let y = above; y <= y1; y += d) for (let z = z0; z <= z1; z += d) if (balls.some(([bx, by, bz, r]) => (x - bx) ** 2 + (y - by) ** 2 + (z - bz) ** 2 <= r * r)) n++;
+  // (the grid's points as the walk along each axis gives them; each ball marks the points inside it, a point counted
+  // once however many balls hold it: the same count as asking every ball of every point, without the wait)
+  const d = 0.1, axis = (a, b) => { const v = []; for (let q = a; q <= b; q += d) v.push(q); return v; }, X = axis(x0, x1), Y = axis(above, y1), Z = axis(z0, z1);
+  const inside = new Uint8Array(X.length * Y.length * Z.length), span = (v, c, r) => { let i = 0; while (i < v.length && v[i] < c - r - 1e-9) i++; let j = i; while (j < v.length && v[j] <= c + r + 1e-9) j++; return [i, j]; };
+  for (const [bx, by, bz, r] of balls) { const [xi, xj] = span(X, bx, r), [yi, yj] = span(Y, by, r), [zi, zj] = span(Z, bz, r);
+    for (let i = xi; i < xj; i++) for (let j = yi; j < yj; j++) for (let k = zi; k < zj; k++) { const x = X[i], y = Y[j], z = Z[k]; if ((x - bx) ** 2 + (y - by) ** 2 + (z - bz) ** 2 <= r * r) inside[(i * Y.length + j) * Z.length + k] = 1; } }
+  let n = 0; for (let i = 0; i < inside.length; i++) n += inside[i];
   VOL.set(k, n * d * d * d); return n * d * d * d;
 }
 // GT-4 the gear fitted to the head it goes on: one real size on every head (a helmet is a helmet, GEAR_K of the head
