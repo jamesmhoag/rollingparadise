@@ -1194,7 +1194,7 @@ function seasonState(sport, no) {
 export function renameTeam(sport, was, now) {
   if (!was || !now || was === now || !store()) return;
   const mv = (o) => { if (o && was in o && !(now in o)) { o[now] = o[was]; delete o[was]; return true; } return false; };
-  const lk = { kickball: 'rollingparadise.teams.v1', gridiron: 'rollingparadise.grid.v1' }[sport];
+  const lk = { kickball: 'rollingparadise.teams.v1', gridiron: 'rollingparadise.grid.v1', globall: 'rollingparadise.clubs.v1', dribblehoops: 'rollingparadise.hoops.v1' }[sport];
   if (lk) { const a = readJSON(lk, null); if (mv(a)) writeJSON(lk, a); }
   const st = readJSON(SEASON_STORE(sport), null); if (st) { for (const g of Object.values(st.games || {})) g.p = g.p.map((n) => (n === was ? now : n)); writeJSON(SEASON_STORE(sport), st); }
   const sea = season(); if (mv(sea[sport])) writeJSON(SEASON_KEY, sea);

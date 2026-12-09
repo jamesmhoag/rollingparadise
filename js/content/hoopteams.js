@@ -11,6 +11,8 @@
 // rebounds against getting back), pace (0 … 1: how early in the shot clock it will take a fair shot).
 // A player: { name (10 letters at most), num, animal, pos, ft (height in feet), and 0 … 1 each: hops, spd, handle,
 // pass, close, mid, three (shooting from each range), fts (the free throw), hands (steals and tips), reb, stam }.
+import { nameable } from './clubnames.js';
+const MULTI = ['Bank Shots', 'Double Downs', 'Lucky Sevens'];
 import { ANIMALS } from './packers.js';
 
 export const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
@@ -63,3 +65,6 @@ export const HOOPS = [
   team(10, 'Lagoon Lucky Sevens', 'LAG', 'light', 'plain', 7, 15, 2603, 2745, -1, 'zone', 'half', [2, 2, 2, 2, 2], 0.4, 1),
   team(11, 'Summit Stackers', 'SUM', 'dark', 'plain', 11, 11, 2640, 2652, 0, 'man', 'half', [2, 2, 2, 2, 3], 1, 0.4),
 ];
+const MASCOT = { BWK:'vault',NEO:'slot',MAR:'ace',CAN:'rake',HAR:'hilo',VEL:'joker',MES:'horseshoe',SUN:'cards',GLA:'double',COP:'crown',LAG:'clover',SUM:'stack' }; // (each club's symbol: the House's own things, logoart.js th.*)
+HOOPS.forEach((c) => { c.mascot = `th.${MASCOT[c.code]}`; });
+HOOPS.forEach((c) => nameable(c, { prefix: 'DH_', nick: MULTI.find((m) => c.name.endsWith(` ${m}`)) })); // (place, name and code as Build mode has them: clubnames.js)

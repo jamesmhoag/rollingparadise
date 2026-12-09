@@ -11,6 +11,8 @@
 // for tired players, GL-1): each { name (10 letters at most), num, animal, pos ('GK' | 'DF' | 'MF' | 'FW') }.
 // The record (w, l, gf, ga, home and road) is the season the league played before the House kept count, played out
 // match by match (content/season0.js, tools/season0.mjs), so it agrees with every player's numbers from it.
+import { nameable } from './clubnames.js';
+const MULTI = ['Snake Eyes', 'High Rollers', 'Pit Bosses'];
 import { ANIMALS } from './packers.js';
 import { SEASON0 } from './season0.js';
 
@@ -58,3 +60,6 @@ export const CLUBS = [
   club(10, 'Polar Markers', 'POL', '4-4-2', 'light', 'plain', 0),
   club(11, 'Urban Pit Bosses', 'URB', '3-5-2', 'dark', 'plain', 1),
 ];
+const MASCOT = { BUR:'ghost',PAR:'dice',BAS:'pool',HAV:'mask',ROY:'shark',ALL:'pips',LUN:'snakeeyes',MOL:'boxcars',FEL:'tophat',SAT:'chip',POL:'marker',URB:'eye' }; // (each club's symbol: the House's own things, logoart.js th.*)
+CLUBS.forEach((c) => { c.mascot = `th.${MASCOT[c.code]}`; });
+CLUBS.forEach((c) => nameable(c, { prefix: 'GL_', nick: MULTI.find((m) => c.name.endsWith(` ${m}`)) })); // (place, name and code as Build mode has them: clubnames.js)

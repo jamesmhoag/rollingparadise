@@ -6,10 +6,15 @@
 // that picture's. The TV turns its colours into its greens by how light each is.
 import { GRID } from './gridteams.js';
 import { TEAMS as KB_TEAMS } from './teams.js';
+import { CLUBS as GL_CLUBS } from './clubs.js';
+import { HOOPS } from './hoopteams.js';
 import { MASCOT_ART } from './logoart.js';
 import { LOGO_FACES } from './logofonts.js';
 import { MORE_HOUSES } from './markconcepts.js';
 import { symbolParts } from './marksym.js';
+import { letterParts } from './letterforms.js';
+import { markById } from './studios.js';
+import { MARK_OF } from './clubnames.js';
 import { parsePath, bounds, apply, mul, move, scale, turn, fill as fillMask, grow, ngon, star, reversed, pathOf } from './vector.js';
 
 // ---- the pieces ----
@@ -57,6 +62,12 @@ function symOf(L) {
   const face = LOGO_FACES[L.font] ? L.font : 'graduate', ch = [...String(L.str ?? '?')][0] || '?', key = `${face}|${ch}|${JSON.stringify(L.treat || [])}`; if (SYMS.has(key)) return SYMS.get(key);
   const parts = symbolParts(glyphOf(face, ch).polys, LOGO_FACES[face].cap, L.treat || []).map(([k, p]) => [p, k]), b = bounds(parts.filter(([, k]) => k !== 'x').flatMap(([p]) => p)), r = { parts, b }; /* (as a mascot's: [polys, kind]) */ SYMS.set(key, r); return r;
 }
+// GT-6k a letter drawn in a studio's hand, its animal's part as one of its strokes (letterforms.js), once each
+const LETTERS = new Map();
+function letterOf(L) {
+  const key = JSON.stringify([L.str, L.hand, L.parts, L.orn, L.gap, L.dx, L.dy, L.scale2, L.second]); if (LETTERS.has(key)) return LETTERS.get(key);
+  const parts = letterParts(L), b = bounds(parts.filter(([, k]) => k !== 'x').flatMap(([p]) => p)), r = { parts, b }; LETTERS.set(key, r); if (LETTERS.size > 600) LETTERS.delete(LETTERS.keys().next().value); return r;
+}
 // ---- a layer's outlines, in the mark's unit square ----
 // shape: { k: 'shape', id, x, y, w, h, r }; art: { k: 'art', id, x, y, size, r, flip }; text: { k: 'text', str, font,
 // x, y, size (the capitals' height), track (between letters, in the capitals' heights), arc (bent round a circle: + up, − down) }
@@ -64,7 +75,7 @@ function symOf(L) {
 export function layerShape(L) {
   const at = (m) => mul(move(L.x ?? 0.5, L.y ?? 0.5), mul(turn(L.r || 0), m));
   if (L.k === 'shape') { const S = SHAPES[L.id] || SHAPES.circle; return { polys: apply(S, at(mul(scale(L.w ?? 1, L.h ?? L.w ?? 1), move(-0.5, -0.5)))), detail: [], cut: [], top: [] }; }
-  if (L.k === 'art' || L.k === 'sym') { const A = L.k === 'art' ? artOf(L.id) : symOf(L); if (!A) return { polys: [], detail: [], cut: [], top: [] };
+  if (L.k === 'art' || L.k === 'sym' || L.k === 'letter') { const A = L.k === 'art' ? artOf(L.id) : L.k === 'sym' ? symOf(L) : letterOf(L); if (!A) return { polys: [], detail: [], cut: [], top: [] };
     const [x0, y0, x1, y1] = A.b, k = (L.size ?? 0.7) / Math.max(x1 - x0, y1 - y0), m = at(mul(scale(L.flip ? -k : k, k), move(-(x0 + x1) / 2, -(y0 + y1) / 2)));
     const of = (kind) => A.parts.filter(([, x]) => x === kind).flatMap(([p]) => apply(p, m)); // (seq: the parts in their order, so a cut takes out only what is drawn before it, and 'o' (the animal's colour
     // again) sits over the light detail: a nose on a muzzle)
@@ -92,7 +103,7 @@ const artId = (m, v) => (MASCOT_ART[`${m}.${v}`] ? `${m}.${v}` : MASCOT_ART[m] ?
 // GT-6g the design houses: each club's mark is drawn by one of nine studios, each with its own hand (its badge, its
 // cut of the animal, its type, how the words sit), so no two neighbours look made by one team. A house is
 // (team) → layers in the team's colours: p the animal, s the ground, a the trim. The Logo maker starts from any of them.
-const nick = (tm) => tm.name.split(' ').slice(-1)[0], city = (tm) => tm.name.split(' ').slice(0, -1).join(' ') || tm.name;
+const nick = (tm) => tm.nick || tm.name.split(' ').slice(-1)[0], city = (tm) => tm.place || tm.name.split(' ').slice(0, -1).join(' ') || tm.name;
 const animal = (tm, v, o) => { const id = artId(tm.mascot, v); return id ? [R_('art', { id, fill: 'p', ...o })] : [R_('text', { str: tm.code, font: 'graduate', size: 0.3, fill: 'p', ...o, y: o.y ?? 0.5 })]; };
 export const HOUSES = {
   // Varsity Works: the collegiate shield, the animal at full stretch outlined in the trim, the name in block capitals
@@ -132,6 +143,15 @@ const CLUB = {
   PKS: ['#1b1d24', '#b7c9e2', '#f4f1e6', 'comic'], FRG: ['#2b2b30', '#cfe8e0', '#1f4d3a', 'varsity'], TER: ['#7a3a1a', '#f2c27a', '#3a1d0c', 'deco'],
   WEL: ['#2f7a3a', '#cdeeea', '#0f3a4a', 'script'], BLO: ['#f2d24a', '#1a1a1a', '#f4a6c8', 'pro'], BRB: ['#16161a', '#c0392b', '#f4f1e6', 'comic'],
   PDY: ['#f4f1e6', '#3d5a2a', '#e0a030', 'varsity'], CNL: ['#1f6a3a', '#f4f1e6', '#c8a040', 'heritage'], CRL: ['#16304a', '#f2a08a', '#f4f1e6', 'block'],
+  // Globall's twelve and DribbleHoops' twelve (content/clubs.js, hoopteams.js): the House's own themes, a house each
+  GL_BUR: ['#e8f0f2', '#2a2448', '#9be7d8', 'comic'], GL_PAR: ['#f2d24a', '#7a1f2a', '#f4f1e6', 'varsity'], GL_BAS: ['#f4f1e6', '#1f4a3a', '#d8a040', 'script'],
+  GL_HAV: ['#16161a', '#e8a33a', '#f4f1e6', 'frontier'], GL_ROY: ['#9fb6c8', '#13243a', '#f4f1e6', 'pro'], GL_ALL: ['#f4f1e6', '#b8323a', '#16161a', 'block'],
+  GL_LUN: ['#c8e85a', '#16161a', '#f4f1e6', 'deco'], GL_MOL: ['#f4f1e6', '#c8502a', '#2a1a12', 'heritage'], GL_FEL: ['#16161a', '#2f7a4a', '#e2b13c', 'guild'],
+  GL_SAT: ['#e2b13c', '#5a1f4a', '#f4f1e6', 'stamp'], GL_POL: ['#1b3550', '#e8eef2', '#c0392b', 'signature'], GL_URB: ['#e2b13c', '#20242c', '#f4f1e6', 'crest'],
+  DH_BWK: ['#f4f1e6', '#1f3d5a', '#e2b13c', 'heritage'], DH_NEO: ['#ff4fd8', '#120a24', '#7ff3ff', 'pro'], DH_MAR: ['#16161a', '#f4f1e6', '#c0392b', 'guild'],
+  DH_CAN: ['#e2b13c', '#1f4a3a', '#f4f1e6', 'script'], DH_HAR: ['#f4f1e6', '#7a1f2a', '#9fb6c8', 'block'], DH_VEL: ['#c04a8a', '#1a1a2a', '#f2d24a', 'comic'],
+  DH_MES: ['#f08a24', '#2a1a12', '#f4f1e6', 'frontier'], DH_SUN: ['#f29a3a', '#3a1f4a', '#ffd76a', 'deco'], DH_GLA: ['#cfe6f5', '#15171f', '#4f7fa8', 'varsity'],
+  DH_COP: ['#e2b13c', '#3a1d0c', '#f4f1e6', 'crest'], DH_LAG: ['#4ac86a', '#0e2a1a', '#f4f1e6', 'stamp'], DH_SUM: ['#c9ccd6', '#1d2742', '#e2b13c', 'monogram'],
   // Kickball's twenty-four (content/teams.js): each its own emblem (markconcepts.js), the club's letter with its animal
   // built in (marksym.js), laid out its own way
   BRN: ['#e06a2c', '#1e2a3a', '#f4f1e6', 'emblem', { font: 'graduate', sym: [{ t: 'snout' }, { t: 'ears', kind: 'round', r: 0.1, at: [0.3, 0.6] }], frame: 'badge', shape: 'rounded' }],
@@ -160,6 +180,8 @@ const CLUB = {
   COB: ['#7a5a3a', '#c8c0b0', '#2a1a12', 'emblem', { font: 'cinzel', sym: [{ t: 'horn', side: 'right' }], frame: 'alone' }],
 };
 export const houseOf = (code) => CLUB[code]?.[3] || 'varsity';
+// a team's colours by its key: { p, s, a }
+export const coloursOf = (key) => { const c = CLUB[key] || ['#e2b13c', '#1d2742', '#f4f1e6']; return { p: c[0], s: c[1], a: c[2] }; };
 // GT-4c the shirt's letters in the house's own face (a varsity block, a western slab, a script, a deco …)
 const HOUSE_FACE = { varsity: 'graduate', pro: 'didact', heritage: 'cinzel', comic: 'bangers', script: 'lobster', deco: 'limelight', frontier: 'rye', guild: 'pirata', block: 'bungee' };
 export const faceOf = (code) => HOUSE_FACE[houseOf(code)] || 'graduate';
@@ -172,13 +194,14 @@ export function wordShape(str, face) {
 }
 // a team's default mark by its code (a side not in the list: its mascot on a roundel, or its letter)
 export function defaultLogo(code) {
-  const tm = MARKED.find((x) => x.code === code); if (!tm) return null; const c = CLUB[code] || ['#e2b13c', '#1d2742', '#f4f1e6', 'varsity'];
+  const tm = MARKED.find((x) => x.key === code); if (!tm) return null; const c = CLUB[code] || ['#e2b13c', '#1d2742', '#f4f1e6', 'varsity'];
   return { colours: { p: c[0], s: c[1], a: c[2] }, layers: HOUSES[c[3]](tm, c[4] || {}), auto: true }; // (auto: the house's own, drawn again if the club is renamed)
 }
-// every team with a mark, by league (Grid Iron's, Kickball's): codes are kept apart across the leagues
+// every team with a mark, by league (Grid Iron's, Kickball's, Globall's, DribbleHoops'), each by its fixed key
 // (each the team itself underneath, so its name is always the one it has now)
-export const MARKED = [...GRID.map((x) => Object.assign(Object.create(x), { league: 'gridiron' })), ...KB_TEAMS.map((x) => Object.assign(Object.create(x), { league: 'kickball' }))];
-export const LOGOS = Object.fromEntries(MARKED.map((tm) => [tm.code, defaultLogo(tm.code)]));
+export const MARKED = [...GRID.map((x) => Object.assign(Object.create(x), { league: 'gridiron' })), ...KB_TEAMS.map((x) => Object.assign(Object.create(x), { league: 'kickball' })),
+  ...GL_CLUBS.map((x) => Object.assign(Object.create(x), { league: 'globall' })), ...HOOPS.map((x) => Object.assign(Object.create(x), { league: 'dribblehoops' }))];
+export const LOGOS = Object.fromEntries(MARKED.map((tm) => [tm.key, defaultLogo(tm.key)])); // (by each team's fixed key)
 // (a mark saved in the old settings (a letter, a graphic, a frame): read as layers)
 function fromOld(o) {
   const layers = [], fr = { ring: ['ring', 1], box: ['square', 1], shield: ['shield', 1], bar: ['stripe', 1] }[o.frame];
@@ -188,8 +211,12 @@ function fromOld(o) {
   return { colours: { p: o.motifColour || '#e2b13c', s: o.frameColour || '#1d2742', a: o.letterColour || '#f4f1e6' }, layers };
 }
 const AUTO = new Map(); // (a club's own mark by its name now: drawn once a name)
-const fresh = (code) => { const tm = MARKED.find((x) => x.code === code), k = `${code}:${tm?.name}`; if (!AUTO.has(k)) AUTO.set(k, defaultLogo(code)); return AUTO.get(k); };
-export const logoSpec = (team) => { const s = (LOGOS[team?.code]?.auto ? fresh(team.code) : LOGOS[team?.code]) || defaultLogo(team?.code) || { colours: { p: '#e2b13c', s: '#1d2742', a: '#f4f1e6' }, layers: [R_('text', { str: team?.name?.[0] ?? '?', size: 0.5, fill: 'p' })] }; return s.layers ? s : fromOld(s); };
+const fresh = (code) => { const tm = MARKED.find((x) => x.key === code), k = `${code}:${tm?.name}:${tm?.code}`; if (!AUTO.has(k)) AUTO.set(k, defaultLogo(code)); return AUTO.get(k); };
+// GT-6l a studio's mark by its id, drawn in the colours of the club it was made for, once each
+const LIB = new Map();
+export const studioMark = (id) => { if (!LIB.has(id)) { LIB.set(id, markById(id, MARKED, HOUSES, coloursOf)); if (LIB.size > 300) LIB.delete(LIB.keys().next().value); } return LIB.get(id); };
+// a club's mark: its own (edited in the Logo maker), else the studio's mark it has been given (MARK_OF), else its house's
+export const logoSpec = (team) => { const key = team?.key ?? team?.code, own = LOGOS[key] && !LOGOS[key].auto ? LOGOS[key] : null, lib = !own && MARK_OF[key] ? studioMark(MARK_OF[key]) : null, s = own || lib || (LOGOS[key]?.auto ? fresh(key) : LOGOS[key]) || defaultLogo(key) || { colours: { p: '#e2b13c', s: '#1d2742', a: '#f4f1e6' }, layers: [R_('text', { str: team?.name?.[0] ?? '?', size: 0.5, fill: 'p' })] }; return s.layers ? s : fromOld(s); };
 export const partColour = (spec, code) => { const k = FILLS[code - 1]; return FIXED[k] || spec.colours?.[k] || '#888888'; };
 // how light a colour is (0 … 1): the TV turns a mark's colours into its greens by it
 export const lightOf = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return 0.5; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
@@ -198,14 +225,18 @@ export const lightOf = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || '')
 // GT-6b the mark on an n × n grid: each cell the colour code (1 … 5, FILLS) most of it is covered by, or 0. Drawn
 // four times finer and each cell taken by what covers most of it: a line thinner than a cell may go, as on any
 // screen. bare: only the mascots and words, no badge (the bug's six pixels)
+// the TV's four sizes a mark is drawn at (the bug's 6, the score bar's 11, a card's 24, the wall's 48): any size n
+// as the nearest of them at or above it
+export const SIZES = [6, 11, 24, 48];
+export const sizeClass = (n) => SIZES.find((x) => n <= x) ?? 48;
 const CACHE = new Map();
 export function logoMask(spec, n, { bare = false } = {}) {
   spec = spec.layers ? spec : fromOld(spec);
   const key = `${n}:${bare ? 1 : 0}:${JSON.stringify(spec)}`; if (CACHE.has(key)) return CACHE.get(key);
   const ss = n <= 8 ? 6 : n <= 24 ? 4 : 3, G = n * ss, buf = new Uint8Array(G * G);
-  // GT-6i a layer drawn only from a size up (from: the fewest pixels across it is drawn at): a mark's small versions
-  // leave out what would only muddy them (the words round a ring, a swash, a star)
-  let layers = (spec.layers || []).filter((L) => !(L.from > n)); if (bare) { const fg = layers.filter((L) => L.k !== 'shape'); if (fg.length) layers = fg; }
+  // GT-6i a layer the mark's owner has turned off at a size (hide: the sizes, by the TV's four: 6, 11, 24, 48) is
+  // left out there; nothing is left out unless asked
+  let layers = (spec.layers || []).filter((L) => !(L.hide || []).includes(sizeClass(n)) && !(L.from > n)); if (bare) { const fg = layers.filter((L) => L.k !== 'shape'); if (fg.length) layers = fg; }
   for (const L of layers) {
     const S = layerShape(L), f = fillMask(S.polys, G), was = S.cut.length ? buf.slice() : null;
     if (L.line > 0) { const d = S.detail.length ? fillMask(S.detail, G) : null, all = d ? f.map((v, i) => v | d[i]) : f, g2 = grow(all, G, L.line * G), c = CODE[L.lineFill] || 5; for (let i = 0; i < g2.length; i++) if (g2[i]) buf[i] = c; }
@@ -227,7 +258,7 @@ let MASKS = 0;
 // a mark as an SVG, w pixels wide, in its own colours, as vectors (the gear: a jacket's chest, a wallet's face)
 export function logoSvg(spec, w = 22) {
   spec = spec.layers ? spec : fromOld(spec); const col = (k) => FIXED[k] || spec.colours?.[k] || '#888', D = (polys) => pathOf(polys, w); let body = '';
-  for (const L of spec.layers || []) { const S = layerShape(L); if (!S.polys.length) continue; let g = '';
+  for (const L of spec.layers || []) { const S = layerShape(L); if (!S.polys.length && !S.seq?.length) continue; let g = '';
     if (L.line > 0) g += `<path d="${D([...S.polys, ...S.detail])}" fill="${col(L.lineFill || 'k')}" stroke="${col(L.lineFill || 'k')}" stroke-width="${(L.line * 2 * w).toFixed(2)}" stroke-linejoin="round"/>`;
     if (S.seq) { for (const [k, polys] of S.seq) { if (k !== 'x') { g += `<path d="${D(polys)}" fill="${col(k === 'd' ? L.detail || 'w' : L.fill || 'p')}"/>`; continue; } const m = `lgm${++MASKS}`; g = `<mask id="${m}"><rect width="${w}" height="${w}" fill="#fff"/><path d="${D(polys)}" fill="#000"/></mask><g mask="url(#${m})">${g}</g>`; } body += g; continue; }
     g += `<path d="${D(S.polys)}" fill="${col(L.fill || 'p')}"/>`; if (S.detail.length) g += `<path d="${D(S.detail)}" fill="${col(L.detail || 'w')}"/>`;
