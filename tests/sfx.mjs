@@ -34,6 +34,7 @@ const { SOUNDS, SAMPLES, sfx, toneOf, place, rungOf, samplesLoaded } = await imp
 const src = files(ROOT).filter((p) => !p.endsWith('sfx.js')).map((p) => readFileSync(p, 'utf8')).join('\n');
 const asked = new Set([...src.matchAll(/sfx\(([^)]*?)\)/g)].flatMap((m) => [...m[1].split(',')[0].replace(/^[^?]*\?/, '').matchAll(/'([a-z-]+)'/gi)].map((x) => x[1]))); // (a ? b : c: the names are b and c)
 asked.add('touch'); // played by sfx.js itself, on a press
+for (const m of readFileSync(join(ROOT, 'ui/music.js'), 'utf8').matchAll(/cue\('([a-z-]+)'\)/g)) asked.add(m[1]); // the band's changeover (music.js changeOver)
 for (const n of asked) ok(SOUNDS[n], `the game asks for a sound that does not exist: ${n}`);
 // (a House play is sounded by its trick's element, else its type: those names are not written out at a call)
 const elements = [...new Set(Object.values(D.TRICKS).map((x) => x.element).filter(Boolean))], byRule = new Set([...Object.keys(D.TYPES), ...elements]);
