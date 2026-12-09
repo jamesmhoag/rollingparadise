@@ -3,6 +3,7 @@
 // its game is over (commercials, the Paradise Sports open, the desk, the game's replays, then the day's highlights and
 // the legacy reel round and round, the anchors between), and the legacy montage a studio show comes back from its
 // commercials on. The moments, the story and the legacy are sport/highlights.js; this is the pictures.
+import { withChrome, specOf, plainChrome } from './chrome.js';
 import { drawFlag } from '../flag.js';
 import { ident, logoCentred } from '../station.js';
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, screen, SAFE_X, SAFE_Y } from '../pix.js';
@@ -245,46 +246,31 @@ export function statusTag(scr, sec, kind) {
   scr.rect(x - (classic ? 9 : 3), 0, SW - x + (classic ? 9 : 3), y + 7, classic ? W : K); scr.text(w, x, y, classic ? K : W);
   if (classic) { const c = Math.floor(sec * 3) % 2 ? S : K; scr.set(x - 5, y, c); scr.rect(x - 6, y + 1, 3, 1, c); scr.set(x - 5, y + 2, c); scr.set(x - 6, y + 3, c); scr.set(x - 4, y + 3, c); } // (a star)
 }
-// the marks over a replay: at speed, the broadcast's own (each sport's channel marks it Replay); close up, REPLAY in
-// the corner, Slow mo and the moment's name along the bottom. tag: whose show it came from (the sport), top left
 // a label fitted to n characters: whole; else without the side (Goal: Banjo); else cut at a word
 export function fitLabel(label, n) {
   if (!label || label.length <= n) return label || '';
   const a = label.split(', ')[0]; if (a.length <= n) return a;
   const w = a.slice(0, n + 1).split(' '); w.pop(); return w.join(' ') || a.slice(0, n);
 }
-function marks(scr, sec, slow, label, tag, clip = false) {
-  if (tag) { const tw = textWidth(tag) + 6; scr.rect(SAFE_X - 3, SAFE_Y - 2, tw, 9, W); scr.text(tag, SAFE_X, SAFE_Y, K); } // (inside the safe area, BC-23)
-  if (!slow) {
-    // (a highlight at speed: what the play is and who made it along the bottom, over the broadcast's own call of the
-    // moment, which belongs to the moment it was made in, not to the play the clip is about)
-    if (clip && label) { const y = SH - SAFE_Y - 7; scr.rect(0, y - 4, SW, SH - y + 4, K); scr.rect(0, y - 4, SW, 1, E); scr.text(fitLabel(label, Math.floor((SW - SAFE_X * 2) / 4)), SAFE_X, y, W); }
-    return;
-  }
-  statusTag(scr, sec, 'replay');
-  // (slowed: a strip along the bottom, Slow mo in it, blinking, then what the moment was)
-  const r = up(t('tv.hl.slowmo')), w = textWidth(r) + 6;
-  const y = SH - SAFE_Y - 7; scr.rect(0, y - 4, SW, SH - y + 4, K); scr.rect(0, y - 4, SW, 1, E); scr.rect(SAFE_X - 3, y - 2, w, 9, Math.floor(sec * 2) % 2 ? H : W); scr.text(r, SAFE_X, y, K);
-  if (label) scr.text(fitLabel(label, Math.floor((SW - SAFE_X * 2 - w - 4) / 4)), SAFE_X - 3 + w + 4, y, W);
+// HL-17 the highlights never paint over the footage or over the game's interface: they ask the game's own overlay to
+// show what this use of the play needs (chrome.js): played at speed through the game's channel (atSpeed), or over a
+// picture drawn by them (the close-up, slowed: overOnly, the interface alone at the game's moment `at`). A channel
+// with no interface of its own for this gets the plain one (the tag and a caption as wide as its words).
+function atSpeed(scr, ch, ts, sec, spec) {
+  if (ch.chrome) return withChrome(scr, spec, () => ch.draw(scr, ts));
+  ch.draw(scr, ts); plainChrome(scr, sec, { ...spec, tag: null, caption: null }); // (its own interface stays, its tag and its words: only whose show it is beside them)
 }
-// A classic's marks (HL-14): CLASSIC in the corner; along the bottom, the reel's name and the sport, then what the
-// moment was (Slow mo before it, blinking, while it is slowed)
-function classicMarks(scr, sec, slow, label, sport) {
-  statusTag(scr, sec, 'classic');
-  const y = SH - SAFE_Y - 13, head = up(`${t('tv.hl.legacy')} - ${t(`tuner.${sport}`)}`); // (the font has no middle dot)
-  scr.rect(0, y - 3, SW, SH - y + 3, K); scr.rect(0, y - 3, SW, 1, W); scr.text(head.slice(0, Math.floor((SW - SAFE_X * 2) / 4)), SAFE_X, y, H);
-  let x = SAFE_X; if (slow) { const r = up(t('tv.hl.slowmo')), w = textWidth(r) + 4; scr.rect(x - 2, y + 6, w, 8, Math.floor(sec * 2) % 2 ? H : W); scr.text(r, x, y + 7, K); x += w + 3; }
-  if (label) scr.text(fitLabel(label, Math.floor((SW - SAFE_X - x) / 4)), x, y + 7, W);
-}
+function overOnly(scr, ch, at, sec, spec) { if (ch.chrome) withChrome(scr, spec, () => ch.chrome(scr, at)); else plainChrome(scr, sec, spec); }
 // A moment as a segment of a show: { kind: 'clip', dur, draw(scr, into, sec) }. tag: a mark top left (the sport, today).
 export function clipSeg(ch, m, label, tag = null) {
   const r0 = replayOf(m), r = { ...r0, live: trimLive(ch, [m], r0.live) }, live = r.live[1] - r.live[0], slow = r.slow ? (r.slow[1] - r.slow[0]) / r.speed : 0; let frame = null;
   return {
     kind: 'clip', dur: live + slow, m, label,
     draw(scr, into, sec) {
-      if (into < live || !r.slow) { ch.draw(scr, r.live[0] + into); return marks(scr, sec, false, label, tag); }
+      const purpose = tag ? 'station' : 'postgame';
+      if (into < live || !r.slow) return atSpeed(scr, ch, r.live[0] + into, sec, specOf(purpose, { tag: 'replay', caption: label, source: tag }));
       frame ||= framer(ch, m, r);
-      const ts = r.slow[0] + (into - live) * r.speed; closeUp(scr, ch, ts, frame.at(ts), frame.zoom); marks(scr, sec, true, label, tag);
+      const ts = r.slow[0] + (into - live) * r.speed; closeUp(scr, ch, ts, frame.at(ts), frame.zoom); overOnly(scr, ch, ts, sec, specOf(purpose, { tag: 'slowmo', caption: label, source: tag }));
     },
   };
 }
@@ -300,8 +286,9 @@ export function classicSeg(ch, m, label, o = {}) {
   return {
     kind: 'classic', dur: A + S, m, label,
     draw(scr, into, sec) {
-      if (into < A) { const ts = a + into; f1 ||= framer(ch, m, { slow: [a, end], zoom: Math.max(1.5, (r.zoom ?? 2) * 0.8) }); closeUp(scr, ch, ts, f1.at(ts), f1.zoom); return classicMarks(scr, sec, false, label, m.sport); }
-      const ts = slow[0] + (into - A) * sp; f2 ||= framer(ch, m, { slow, zoom: r.zoom ?? 2 }); closeUp(scr, ch, ts, f2.at(ts), f2.zoom); classicMarks(scr, sec, true, label, m.sport);
+      const spec = specOf('classic', { caption: label, source: `${t('tv.hl.legacy')} - ${t(`tuner.${m.sport}`)}` }); // (the font has no middle dot)
+      if (into < A) { const ts = a + into; f1 ||= framer(ch, m, { slow: [a, end], zoom: Math.max(1.5, (r.zoom ?? 2) * 0.8) }); closeUp(scr, ch, ts, f1.at(ts), f1.zoom); return overOnly(scr, ch, ts, sec, spec); }
+      const ts = slow[0] + (into - A) * sp; f2 ||= framer(ch, m, { slow, zoom: r.zoom ?? 2 }); closeUp(scr, ch, ts, f2.at(ts), f2.zoom); overOnly(scr, ch, ts, sec, { ...spec, caption: `${t('tv.hl.slowmo')} - ${label}` }); // (slowed: said in the caption, the tag still the reel's)
     },
   };
 }
@@ -333,10 +320,10 @@ export function matchSegs(g, tag = null) {
     const L = trimLive(live, c.ms?.length ? c.ms : [c.m], c.live), lw = L[1] - L[0], sw = c.slow ? (c.slow.slow[1] - c.slow.slow[0]) / c.slow.speed : 0, label = labelOf(c.m, g.names, g.rec), r = c.slow && { ...c.slow, zoom: inCams ? 1 : Math.max(2, c.slow.zoom) };
     let frame = null;
     segs.push({ kind: 'clip', dur: lw + sw, m: c.m, ms: c.ms, slowed: !!c.slow, label, draw(scr, into, sec) {
-      if (into < lw || !r) { live.draw(scr, L[0] + into); return marks(scr, sec, false, label, hl, true); }
-      const ts = r.slow[0] + (into - lw) * r.speed;
-      if (r.zoom > 1) { frame ||= framer(live, c.m, r); closeUp(scr, live, ts, frame.at(ts), frame.zoom); } else slow.draw(scr, ts);
-      marks(scr, sec, true, label, hl);
+      const purpose = hl ? 'station' : 'postgame';
+      if (into < lw || !r) return atSpeed(scr, live, L[0] + into, sec, specOf(purpose, { tag: 'replay', caption: label, source: hl }));
+      const ts = r.slow[0] + (into - lw) * r.speed, spec = specOf(purpose, { tag: 'slowmo', caption: label, source: hl });
+      if (r.zoom > 1) { frame ||= framer(live, c.m, r); closeUp(scr, live, ts, frame.at(ts), frame.zoom); overOnly(scr, live, ts, sec, spec); } else atSpeed(scr, slow, ts, sec, spec);
     } });
   }
   segs.push(fixed('final', MATCH_FINAL, (scr, into, sec) => titleCard(scr, into / MATCH_FINAL, sec, t('tv.final'), result)));
@@ -952,6 +939,6 @@ export function withCutaways(ch, sport, names = null, rec = null) {
     // (the instant replay: the play's action slowed to fit the stop, framed on it)
     const r = replayOf(w.m), len = r.slow[1] - r.slow[0], sp = Math.min(0.55, len / (w.b - w.a)), ts = Math.min(r.slow[1], r.slow[0] + (sec - w.a) * sp);
     let f = frames.get(w); if (!f) frames.set(w, (f = framer(ch, w.m, r)));
-    closeUp(scr, ch, ts, f.at(ts), f.zoom); ch.overlay?.(scr, sec); marks(scr, sec, true, labelOf(w.m, names, rec), up(t("tv.replay")));
+    closeUp(scr, ch, ts, f.at(ts), f.zoom); overOnly(scr, ch, sec, sec, specOf('ingame', { tag: 'slowmo', caption: labelOf(w.m, names, rec) })); // (HL-17 the score now, the caption where the booth's words go)
   } };
 }

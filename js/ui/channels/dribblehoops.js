@@ -7,6 +7,7 @@
 // Every player is a hooper (ui/hooper.js): their own body, by their height and build, moving as basketball is played,
 // with one of the twelve animals' heads. Everything here is a function of
 // the moment, so the same second always draws the same picture.
+import { chromeOf } from './chrome.js';
 import { printFor } from '../kitprint.js';
 import { fitWords } from '../fitwords.js';
 import { stinger, stingerAt, replayEdges } from '../station.js';
@@ -583,6 +584,7 @@ function bar(scr, f, sd, sec, replay, callT) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
   const b = f.b, T = TUNING.dribblehoops, done = b.scene === 'final' || b.card === 'result', scored = b.e && b.kind === b.e.act && f.k > 0.86 ? b.e.score : b.score, y = BAR_Y;
   const order = [0, 1]; // (the visitors, then the home side: fixed, DB-21)
+  if (chromeOf(scr)?.bug === false) return underBar(scr, callLine(callText(b.call, sd), sec, callT, b), true, sec, { callY: SH - SAFE_Y - 9, tagX: 0, tagY: 0 }); // (HL-17 no score bar: the caption where the bar was)
   scr.rect(0, y, SW, SH - y, K); scr.rect(0, y, SW, 1, E);
   let x = scoreBoxes(scr, sd, scored, b.off, { y: y + 3, order }) + 1;
   if (done) { const s = t('tv.dh.final').toUpperCase(); scr.text(s, SW - SAFE_X - textWidth(s), y + 3, W); }
@@ -761,7 +763,8 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
   const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0);
   // (BR-2, ED-4 the station's stinger over every cut into and out of a replay)
   const edges = replay ? [] : replayEdges(B, (b) => b.replay);
-  return { total: bc.total, finale: bc.finale, courtAim, playX, draw: (scr, sec) => { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') commercial(scr, f.b, f.k, sec); else view(scr, f, sec); const u = stingerAt(edges, sec); if (u != null) stinger(scr, u); } };
+  return { total: bc.total, finale: bc.finale, courtAim, playX, draw: (scr, sec) => { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') commercial(scr, f.b, f.k, sec); else view(scr, f, sec); const u = stingerAt(edges, sec); if (u != null) stinger(scr, u); },
+    chrome: (scr, sec) => { if (scr.clean) return; const f = frame(bc, sec); if (f.b.scene !== 'ad') bar(scr, f, sd, sec, true, -Infinity); } }; // (HL-17 the interface alone)
 }
 
 // ---------- before a bet: the studio show ----------

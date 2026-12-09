@@ -1636,3 +1636,80 @@ Review: `node tools/grid-seq.mjs <out.png> [z] [yaw]` draws each move through it
 - **Kickball, to come back to:** its motions show ridge tops (a hitch at the top of a stride or a rise, where a pose
   holds then turns). Noted to fix; Grid Iron's motions are built as full-body, full-weight moves, and each move's
   transitions are captured in the rig and the capture process rather than switched.
+
+## An animator's review (9 December)
+
+Judged the way a 3D animator dailies a shot: does the weight read (where the mass is, what is carrying it, how it
+arrives and leaves), and do the interactions work (who touches whom, and whether the contact moves both bodies).
+Watched on the broadcast from a close camera on the play (a review camera added for this: `DEBUG.cam`, used by the
+scratch tool rev2.mjs; the run, a completed pass, a sack, a punt and its return, a try, a long touchdown), on the
+model sheets (`tools/grid-sheet.mjs`, every standing, stance, line, passer, tackle and fall pose from three sides),
+the move strips (`tools/grid-seq.mjs`) and, for comparison, Kickball's roll as broadcast.
+
+### Working
+
+- **The run with the ball.** Stride length, lean and arm drive read as an athlete at speed; the ball high and tight;
+  on the long touchdown the chasers and the carrier all carry their own pace, and the scorer eases from a sprint to a
+  walk into the end zone over about a second rather than stopping dead. This is the rig's gaits doing their job.
+- **The pass.** Load, cock, release and follow read in sequence: the weight goes onto the front foot at the release
+  and the back leg comes through in the follow. The ball leaves on the arm, not before it.
+- **Falls by momentum.** Tacklers and runners go down the way the hit sends them (driven back, pitched forward, rolled
+  on the side, the dive at the legs); the sack's diver lays out and the passer goes down under him.
+- **Getting up.** Nobody pops up: through the kneel, a team-mate often there with a hand (GA-7).
+- **The cut, the burst, the spin, the hurdle and the punter's leg** on the sheets have clear lines of action and
+  read at broadcast size.
+
+### Not working, and how I would fix each
+
+1. **Standing has no weight (the most seen thing on screen).** The rest stance and the weight shifts (onL, onR,
+   square) stand with locked knees, the pelvis level and the hips over the middle of the feet: a weight shift that
+   doesn't shift. *Fix:* contrapposto in the shifts: the hips 3–5 cm over the standing foot, the pelvis dropped
+   5–8° on the free side, that knee bent 10–15° with its heel light, the shoulders tilting against the pelvis; the
+   rest stance with soft knees (5–8°). Then the shifts move from one foot to the other through the middle over
+   0.4–0.6 s, the hips leading and the shoulders following a beat later (overlap), instead of a blend between two
+   level poses.
+2. **Bending over with straight legs.** Hands on the knees (players and officials), the huddle and the passer under
+   centre all fold at the waist with the legs near straight and the head below the hips: it reads as touching the
+   toes, and the weight sits in front of the feet. *Fix:* hinge at the hips with the knees bent 30–45°, the hips
+   pushed back over the heels, the back flat, the hands on the thighs just above the knees and the head up. Rewrite
+   `knees`, `huddle` and `under` with the legs placed by IK (as Kickball's catcher crouch was) and check the weight
+   over the feet (the sheet's balance check, as BR-7 does for the stands).
+3. **Contact arms reach at nothing.** The run block (drive), the rush, the anchor, the bull rush and the wrap all hold
+   their arms straight out at shoulder height, the same in the sheet as in the play; in a block the hands go past the
+   man and in a tackle they never close round him. Two bodies in contact read as two people near each other.
+   *Fix:* AN-30's contact points on Grid Iron's pairs: each pose names where its hands go on the other man (a block:
+   both palms on the numbers, elbows bent and in; the bull rush: locked out into the chest; the wrap: the arms round
+   his back at the far hip, the head across his chest) and the arms are solved by IK to those points on the partner
+   every frame, so a man driven back is driven back by the hands that are on him.
+4. **Bodies merge in piles and gang tackles.** Helmets and shoulders pass through each other where three or more go
+   down together, and everyone in a pile lies in the same pose. *Fix:* place each man in a pile from the one under
+   him (a body's radius apart, stacked on him, his head to one side of the man below), and give the pile three or four
+   lying variants (on the side over him, an arm across his back, a knee down beside him) picked by who he is.
+5. **The passer skates in the pocket.** When he slides, steps up or drifts he keeps one held stance and the whole body
+   translates: no steps. *Fix:* any movement of a set man over a few centimetres a frame goes through the gaits'
+   shuffle and step (the feet held on their prints, one lifting while the other carries), as the defensive backs'
+   backpedal already does; the set pose rides over it as a layer (the ball at the chest).
+6. **Units move in lockstep.** On the try the two lines are a row of the same pose at the same moment (a chorus
+   line), and at the snap the line comes out of its stance together to the frame. *Fix:* each man's get-off from his
+   own reaction (his technique and agility, as the sim already has it) as a delay of a few frames, and two or three
+   variants of the line's poses per man (AN-7).
+7. **The officials are statues.** In the play they stand upright and still with the arms hanging; between plays the
+   only act is the toe-touch of item 2. *Fix:* the officials' own idles (hands on the knees done right, arms behind
+   the back, a step either way) and in a play the stance officials hold: knees soft, hands on the thighs, the weight
+   forward, turning with the ball.
+8. **Holds at the top of a move.** Kickball's roll holds its follow-through still for most of a second and then
+   switches into the arms-out reaction in a frame or two (the "ridge tops" noted earlier); Grid Iron's follow-through
+   and the scorer's arm up hold the same way. *Fix:* no held pose without a moving hold: settle past the end pose and
+   back (AN-6), let the arm drift down under gravity, and blend into the next pose over its own time (AN-2), never
+   from a frozen frame.
+
+### Order I would take them in
+
+By screen time and how wrong they read: 1 and 7 (standing; most of every broadcast), 2 (the same poses used by players,
+officials and the huddle), 3 and 4 (contact is the heart of the game), 5, 6, 8. Each with a sheet first, a check that
+fails the old pose (weight over the feet; hands on the partner within a few centimetres; no two bodies' spheres
+crossing in a pile; no set man moving without a step; no two men of a unit in the same pose on the same frame), then
+the broadcast.
+
+Also found on the way: the booth called a sack as the passer sacked by himself ("Sling is sacked by Sling"): the
+sack's record names the passer as `by` and the rusher as `of`. Fixed in the play by play.

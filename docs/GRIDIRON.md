@@ -493,7 +493,7 @@ nobody pops up at the end of a play: he gets up, often helped up by a team-mate.
 | GL-6 | **Last season from the save**: each season's rosters (the men, numbers and ratings, exactly) and table (won, lost, points for and against) are kept in the browser; the next off-season starts from this browser's own last season, its draft in the order of the worst record first. | Auto |
 | GL-7 | **Every game can be played again, with its reel**: each game is kept with its seed, sides, season and the staff it was played with (both books and plans), so it replays exactly; each has a highlight reel of its best plays (at least three, at most eight), the rest are not kept. | Auto |
 | GL-8 | **The calls logged**: for each snap and kick, the quarter, clock, down, distance, spot and score; the offence's play (concept, formation, personnel), the defence's call and package, the special teams' calls, and the result. | Auto |
-| GL-9 | **The tape is the calls**: the practice squad runs what the next opponent actually called in its last three games, the plays called most the most; with too little on tape, the plays its book favours. | Auto |
+| GL-9 | **The tape is the calls, and only the calls**: no team ever sees another's book. The practice squad runs what the next opponent actually called on film (its last three games kept), the plays called most the most. Little or no film is little ability to scheme against them: the week is built off **self-scouting first** (the team's own calls on film, else its own book, run at it by the scout team), the opponent's film woven in by how much of it there is (about two games' worth, 150 snaps, for the film alone). A preseason game is played against the other team's own calls (its staff's choice); the team learns only how its own plays went. | Auto |
 | GR-10c | **Interference from a worn or unskilled man**: a defender's hands come on when his discipline as he plays (worn by fatigue and frustration) is below a bar that is higher the poorer his technique at covering. | Auto |
 | GA-7 | **Nobody pops up**: a man on the grass gets up through the kneel; often a team-mate near him comes over and helps him up (docs/ANIMATION.md). | Auto |
 
@@ -510,7 +510,7 @@ nobody pops up at the end of a play: he gets up, often helped up by a team-mate.
   number is part of it), so a kept roster is the roster.
 - **Interference**: the bar is 0.64 + 0.16 × (1 − his technique at covering), about the old 0.72 for the average man.
 
-**Interpretations to confirm (Stage 34)**: the save holds the calls of the latest 150 games (a season is 168), the
+**Interpretations to confirm (Stage 34)**: self-scouting means the scout team runs the team's own tendencies (its film, else its book) at it, so the week's plan is what holds up against what it does itself, until the opponent's film takes over at two games' worth; the save holds the calls of the latest 150 games (a season is 168), the
 rosters of the last two seasons and the reels and pins of every game; a Book game played but never settled is kept but
 does not count in the table; the reel is picked by the same kinds of play as the highlights (touchdown, takeaway,
 block, fake, onside, sack, long field goal, stop on downs, a gain of 20 or more), best first; the TV's tunables are not

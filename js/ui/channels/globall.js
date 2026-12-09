@@ -5,6 +5,7 @@
 // view for each kick-off; the shootout from behind the kicker; and, for a goal shown again in the studio show, a camera
 // somewhere else in the ground. Everyone is one of the twelve animals, and an athlete (ui/athlete.js).
 // Everything here is a function of the moment, so the same second always draws the same picture.
+import { chromeOf, captionOf, tagWord, tagBox, sourceMark } from './chrome.js';
 import { printFor } from '../kitprint.js';
 import { RIG, drawSport, gaitRun } from '../sportbody.js';
 import { stinger, stingerAt, replayEdges, logo, lockupSize } from '../station.js';
@@ -1899,7 +1900,7 @@ export function callStrip(scr, str, y, at = 'bottom') {
 }
 function bar(scr, f, sd, stop, sec, replay, callT) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
-  const b = f.b, sc = b.score, top = `${sd.c[0].code} ${sc[0]}-${sc[1]} ${sd.c[1].code}`;
+  const b = f.b, sc = b.score, top = `${sd.c[0].code} ${sc[0]}-${sc[1]} ${sd.c[1].code}`, C = chromeOf(scr); // (HL-17 a highlight's use of the overlay: chrome.js)
   const fin = b.scene === 'final' || (b.scene === 'card' && b.card === 'result');
   const ht = b.kind === 'whistle' && b.ph === 0 && f.k > 0.5 || (b.scene === 'desk' && b.kind === 'desk');
   let clk = fin ? t('tv.gl.ft') : ht ? t('tv.gl.ht') : clockOf(b, f);
@@ -1907,22 +1908,21 @@ function bar(scr, f, sd, stop, sec, replay, callT) {
   const pens = b.ph > 3, marks = pens ? Math.max(5, ...(b.pens || [[], []]).map((p) => p.length)) : 0;
   // (the box's words inside the safe area, BC-23)
   const w = Math.max(textWidth(top), textWidth(clk), pens ? 14 + marks * 5 : 0) + 6, x = SAFE_X - 3, y = SAFE_Y - 2, h = pens ? 30 : 17;
-  scr.tone(x + 1, y + 1, w, h, 1); scr.rect(x, y, w, h, K); scr.rect(x, y, w, 1, M); scr.rect(x, y + 8, w, 1, S);
+  if (C?.bug !== false) { scr.tone(x + 1, y + 1, w, h, 1); scr.rect(x, y, w, h, K); scr.rect(x, y, w, 1, M); scr.rect(x, y + 8, w, 1, S);
   scr.text(top, x + w - 3 - textWidth(top), y + 2, W);
-  scr.text(clk, x + w - 3 - textWidth(clk), y + 10, clk.includes('+') ? W : H);
-  if (pens) for (const team of [0, 1]) {
+  scr.text(clk, x + w - 3 - textWidth(clk), y + 10, clk.includes('+') ? W : H); }
+  if (pens && C?.bug !== false) for (const team of [0, 1]) {
     const row = y + 18 + team * 6; scr.text(sd.c[team].code.slice(0, 1), x + 3, row, H);
     (b.pens?.[team] || []).forEach((g, i) => { const mx = x + 10 + i * 5; scr.rect(mx, row, 4, 4, g ? W : M); if (!g) scr.line(mx, row, mx + 3, row + 3, K); });
   }
   // the call along the bottom, for a few seconds after it is made; in the shots framed low (the penalty from behind
   // the taker, the kick-off on the centre spot, the close cameras on the ball at the feet), where the ball is at the
   // foot of the picture, a band under the bug instead (A-13: never over the ball)
-  const str = callLine(callText(b.call, sd), sec, callT, b), low = b.scene === 'pens' || b.scene === 'kickoff' || (b.scene === 'close' && b.close !== 'sub'); // (G6 not the substitutions: the board is up there)
+  const str = captionOf(C) || callLine(callText(b.call, sd), sec, callT, b), low = b.scene === 'pens' || b.scene === 'kickoff' || (b.scene === 'close' && b.close !== 'sub'); // (G6 not the substitutions: the board is up there)
   const cy = SH - SAFE_Y - 6; if (str) { if (low) callStrip(scr, str, y + h + 3, 'under'); else callStrip(scr, str, cy); }
   // live (or a replay, in the highlights)
-  const tag = (replay ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = replay ? 3 : 9, tx = SW - SAFE_X - textWidth(tag) - pad;
-  scr.rect(tx, SAFE_Y - 2, SW - tx, 9, K); if (!replay && wave(sec, 4, 0) > -0.5) scr.disc(tx + 4, SAFE_Y + 2, 1, W);
-  scr.text(tag, tx + pad, SAFE_Y, W);
+  const rp = replay || !!C, tag = tagWord(C) || (rp ? t('tv.replay') : t('tv.live')).toUpperCase(), tx = SW - SAFE_X - textWidth(tag) - (rp ? 3 : 9) - (C?.tag === 'classic' ? 6 : 0);
+  tagBox(scr, sec, tag, tx, SAFE_Y - 2, !rp); sourceMark(scr, C, tx, SAFE_Y - 2);
 }
 // where a mark goes beside the REPLAY tag in the top corner (its box's left edge)
 const tagMark = (h) => SW - SAFE_X - textWidth(t('tv.replay').toUpperCase()) - 3 - 4 - (textWidth(h) + 6);
@@ -2120,7 +2120,8 @@ export function globallChannel(bc, who, { replay = false, cams = replay } = {}) 
   const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0); const light = lightOf(bc.match?.seed ?? 1, [0, -1]); // (ST-3 the sun behind the main stand: the shadows fall toward the far side)
   // (BR-2, ED-4 the station's stinger over every cut into and out of a replay: one over live play, or a goal again)
   const edges = replay || cams ? [] : [...overs.flatMap((o) => [o.t0, o.t1]), ...replayEdges(bc.beats, (b) => b.replay || b.scene === 'slowmo')].sort((a, b) => a - b);
-  return { total: bc.total, finale: bc.finale, aimAt, playAt, draw: (scr, sec) => { setHouse(house); setLight(light); const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); const u = scr.clean ? null : stingerAt(edges, sec); if (u != null) stinger(scr, u); }, focus, overAt };
+  return { total: bc.total, finale: bc.finale, aimAt, playAt, draw: (scr, sec) => { setHouse(house); setLight(light); const o = overAt(sec); if (o) over(scr, sec, o); else paint(scr, sec, false); const u = scr.clean ? null : stingerAt(edges, sec); if (u != null) stinger(scr, u); }, focus, overAt,
+    chrome: (scr, sec) => { if (scr.clean) return; const f = frame(bc, sec); if (f.b.scene === 'ad') return; bar(scr, f, sd, m.stop, sec, true, -Infinity); } }; // (HL-17 the interface alone, over a picture drawn by someone else)
 }
 
 // ---------- before a bet: the studio show ----------

@@ -62,7 +62,7 @@ export function camp(ti, games = T().campGames ?? 20, seed = 0) {
 // GL-4 the preseason: three games' worth against three other teams, its own book only; then at most a few plays swapped
 export function preseason(ti, games = T().preGames ?? 3, seed = 0) {
   const b = teamBook(ti), M = byId(), offPlays = [...b.off].map((id) => M.get(id)).filter((p) => p?.design), defCalls = [...b.def].map((id) => M.get(id)).filter(Boolean), opps = [1, 2, 3].map((j) => (ti + j * 5) % GRID.length);
-  const per = Math.round((games * SNAPS_A_GAME) / opps.length), ss = opps.flatMap((o, j) => [session(seed * 31 + ti * 17 + j, ti, offPlays, o, teamDef(o), per), session(seed * 37 + ti * 19 + j, o, teamOff(o), ti, defCalls, per)]);
+  const per = Math.round((games * SNAPS_A_GAME) / opps.length), ss = opps.flatMap((o, j) => [session(seed * 31 + ti * 17 + j, ti, offPlays, o, callsOwn(o), per), session(seed * 37 + ti * 19 + j, o, playsOwn(o), ti, defCalls, per)]);
   return { step: (ms = Infinity) => { const t0 = Date.now(); for (const s of ss) { if (s.done()) continue; if (!s.step(ms - (Date.now() - t0))) return false; } return true; }, done: () => ss.every((s) => s.done()),
     finish: () => { const g0 = gradesOf(ti) || {}, offT = {}, defT = {}; ss.forEach((s, j) => { Object.assign(j % 2 ? defT : offT, j % 2 ? s.tally.def : s.tally.off); });
       setGrades(ti, { ...g0, off: merge(g0.off, graded(offT, 0.4), 0.6), def: merge(g0.def, graded(defT, 0.4), 0.6) });
@@ -70,16 +70,33 @@ export function preseason(ti, games = T().preGames ?? 3, seed = 0) {
 }
 // (the targeted change: at most n of the plays the new grades want in, for the n the team grades worst that they want out)
 function limited(old, want, n, g = {}) { const ins = [...want].filter((id) => !old.has(id)).sort((a, b) => (g[b] ?? 0) - (g[a] ?? 0)).slice(0, n), outs = [...old].filter((id) => !want.has(id)).sort((a, b) => (g[a] ?? 0) - (g[b] ?? 0)).slice(0, ins.length), o = new Set(old); for (const id of outs) o.delete(id); for (const id of ins) o.add(id); return o; }
-// GL-9 the tape: what the opponent called in its last games (the save's calls, gridsave.js), the more it called a play the
-// more it is run; with too little on tape, the plays its book favours
-const onTape = (W, M, n, ok = () => true) => { const L = Object.entries(W).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n).flatMap(([id, c]) => (M.get(id) && ok(M.get(id)) ? Array(Math.min(3, c)).fill(M.get(id)) : [])); return L.length >= 20 ? L : null; };
-const teamOff = (ti) => { const M = byId(); return onTape(tapeOf(ti).off, M, 80, (p) => p.design) || [...teamBook(ti).off].map((id) => M.get(id)).filter((p) => p?.design).sort((a, b) => offFit(GRID[ti], b) - offFit(GRID[ti], a)).slice(0, 80); }; // (its tape: the plays it favours)
-const teamDef = (ti) => { const M = byId(); return onTape(tapeOf(ti).def, M, 60) || [...teamBook(ti).def].map((id) => M.get(id)).filter(Boolean).sort((a, b) => defFit(GRID[ti], b) - defFit(GRID[ti], a)).slice(0, 60); };
-// GL-4 the week's practice against the next opponent: the practice squad runs its tape, both ways; → the week's plan
+// (a preseason game: the other team calls from its own book, its staff's choice; this team sees only how its own plays
+// went against what came at it, never the book)
+const playsOwn = (ti) => { const M = byId(); return [...teamBook(ti).off].map((id) => M.get(id)).filter((p) => p?.design).sort((a, b) => offFit(GRID[ti], b) - offFit(GRID[ti], a)).slice(0, 80); };
+const callsOwn = (ti) => { const M = byId(); return [...teamBook(ti).def].map((id) => M.get(id)).filter(Boolean).sort((a, b) => defFit(GRID[ti], b) - defFit(GRID[ti], a)).slice(0, 60); };
+// GL-9 the scout team knows an opponent only from film: what it called in its last games (the save's calls,
+// gridsave.js), the plays called most run most. Nobody sees another team's book. With little film there is little to
+// scheme against: the week is built off scouting itself first (the team's own calls on film, else its own book: what
+// it does, run at it), the opponent's film mixed in by how much of it there is (FILM_FULL snaps for the film alone)
+export const FILM_FULL = 150;
+const filmOf = (W, M, n, ok) => Object.entries(W).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n).flatMap(([id, c]) => (M.get(id) && ok(M.get(id)) ? Array(Math.min(3, c)).fill(M.get(id)) : []));
+const snapsIn = (W) => Object.values(W).reduce((a, c) => a + c, 0);
+export function scoutTeam(ti, opp, side) {
+  const M = byId(), ok = side === 'off' ? (p) => !!p.design?.spots : () => true, n = side === 'off' ? 80 : 60;
+  const theirs = filmOf(tapeOf(opp)[side], M, n, ok), share = theirs.length ? Math.min(1, snapsIn(tapeOf(opp)[side]) / FILM_FULL) : 0;
+  const self0 = filmOf(tapeOf(ti)[side], M, n, ok), self = self0.length >= 20 ? self0 : side === 'off' ? playsOwn(ti) : callsOwn(ti);
+  if (share >= 1) return { list: theirs, share }; if (share <= 0) return { list: self, share };
+  const N = Math.max(theirs.length, self.length) * 2, list = []; let a = 0, b = 0; // (the two woven together in their shares)
+  for (let i = 0; i < N; i++) { if (Math.floor((i + 1) * share) > Math.floor(i * share)) list.push(theirs[a++ % theirs.length]); else list.push(self[b++ % self.length]); }
+  return { list, share };
+}
+// GL-4 the week's practice against the next opponent: the scout team runs what it knows of them (scoutTeam), both ways;
+// → the week's plan (scout: how much of it came from their film)
 export function weekPractice(ti, opp, days = 3, games = T().dayGames ?? 3, seed = 0) {
   const n = Math.round((days * games * SNAPS_A_GAME) / 2), M = byId(), b = teamBook(ti), mineO = [...b.off].map((id) => M.get(id)).filter((p) => p?.design), mineD = [...b.def].map((id) => M.get(id)).filter(Boolean);
-  const a = session(seed * 41 + ti * 23 + opp, ti, mineO, opp, teamDef(opp), n), d = session(seed * 43 + ti * 29 + opp, opp, teamOff(opp), ti, mineD, n);
-  return { step: (ms = Infinity) => { const t0 = Date.now(); return a.step(ms) && d.step(ms - (Date.now() - t0)); }, done: () => a.done() && d.done(), finish: () => { const plan = { off: graded(a.tally.off, 0.3), def: graded(d.tally.def, 0.3) }; setPlan(ti, opp, plan); return plan; } };
+  const sd = scoutTeam(ti, opp, 'def'), so = scoutTeam(ti, opp, 'off');
+  const a = session(seed * 41 + ti * 23 + opp, ti, mineO, opp, sd.list, n), d = session(seed * 43 + ti * 29 + opp, opp, so.list, ti, mineD, n);
+  return { step: (ms = Infinity) => { const t0 = Date.now(); return a.step(ms) && d.step(ms - (Date.now() - t0)); }, done: () => a.done() && d.done(), finish: () => { const plan = { off: graded(a.tally.off, 0.3), def: graded(d.tally.def, 0.3), scout: [sd.share, so.share] }; setPlan(ti, opp, plan); return plan; } };
 }
 // run a practice whole, at once (the tools and the tests)
 export const runWhole = (job) => { job.step(Infinity); return job.finish(); };

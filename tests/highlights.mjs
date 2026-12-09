@@ -54,7 +54,7 @@ for (const sp of HL.SPORTS) for (const s of SEEDS[sp]) {
   // best three), MATCH_MAX at most, the decider always, in the order they happened, none overlapping; every play is
   // merited; the slowed ones are the biggest
   const mr = HL.matchReelOf(sp, show, ms), inReel = mr.clips.flatMap((c) => c.ms).filter((m) => m.kind !== 'celebrate');
-  ok(ms.every((m) => typeof m.merit === 'number'), `HL-15 ${sp} ${s}: every play has its merit`);
+  ok(ms.every((m) => typeof m.merit === 'number'), `HL-17 ${sp} ${s}: every play has its merit`);
   ok(mr.clips.every((c, i) => i === 0 || mr.clips[i - 1].live[1] <= c.live[0] + 1e-9), `HL-10 ${sp} ${s}: in order, none overlapping`);
   ok(inReel.length <= HL.MATCH_MAX + 1, `HL-10 ${sp} ${s}: ${inReel.length} plays (no more than ${HL.MATCH_MAX})`);
   const quiet = ms.filter((m) => m.kind !== 'celebrate' && m.kind !== 'k' && HL.isHighlight(m)).length < HL.MATCH_MIN;
@@ -65,7 +65,7 @@ for (const sp of HL.SPORTS) for (const s of SEEDS[sp]) {
   ok(mr.secs <= HL.MATCH_SECS + 1e-6 || inReel.length <= 1, `HL-10 ${sp} ${s}: inside its time (${mr.secs.toFixed(0)}s)`);
   ok(mr.clips.filter((c) => c.slow).length <= HL.MATCH_SLOW && mr.clips.every((c) => !c.slow || mr.clips.filter((x) => !x.slow && x.m.kind !== 'celebrate' && x.ms.length && HL.replayOf(x.m).slow).every((x) => x.m.merit <= c.m.merit || !HL.isScoring(x.m))), `HL-10 ${sp} ${s}: the biggest plays slowed`);
   // the players: a team game's highlights name who made them
-  if (['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(sp)) { const named = inReel.filter((m) => m.pl != null && m.pl >= 0).length; ok(named >= inReel.length - 1, `HL-15 ${sp} ${s}: ${named} of ${inReel.length} highlights carry their player`); }
+  if (['globall', 'kickball', 'dribblehoops', 'gridiron'].includes(sp)) { const named = inReel.filter((m) => m.pl != null && m.pl >= 0).length; ok(named >= inReel.length - 1, `HL-17 ${sp} ${s}: ${named} of ${inReel.length} highlights carry their player`); }
 }
 const WANT = { packing: ['takedown', 'slamEscape'], globall: ['goal', 'corner', 'steal', 'celebrate'], kickball: ['dinger', 'score', 'dp', 'k'], dribblehoops: ['dunk', 'three', 'steal', 'break', 'last'], gridiron: ['td', 'winner'], fastcar: ['pass', 'lead', 'flag'], beast: ['pass', 'wire'] };
 for (const [sp, ks] of Object.entries(WANT)) for (const k of ks) ok(seen[sp]?.has(k), `HL-2 ${sp}: ${k} is marked in the games played`);
@@ -216,10 +216,24 @@ ok(HL.SPORTS.some((sp) => HL.legacyOf(sp).length), 'HL-6 the games shown went to
     ok(words.filter((w) => !/^\d{1,2}$/.test(w)).length === 0, `HL-14 ${sp}: its plays drawn clean, no interface (${[...new Set(words)].slice(0, 4).join(' | ')})`);
     const m = g.clips[0], seg = HC.classicSeg(g.ch, m, HC.labelOf(m, g.names)), seen = [], out = screen(TV_W, TV_H), t2 = out.text; out.text = (str, ...a) => { seen.push(String(str)); return t2(str, ...a); };
     seg.draw(out, 0.2, 0.2); const atSpeed = seen.slice(); seen.length = 0; seg.draw(out, seg.dur - 0.1, 1);
-    ok(atSpeed.includes(t('tv.status.classic').toUpperCase()) && !atSpeed.includes(t('tv.hl.slowmo').toUpperCase()) && seen.includes(t('tv.hl.slowmo').toUpperCase()) && seen.includes(t('tv.status.classic').toUpperCase()), `HL-14 ${sp}: a classic: close up at speed, then slowed, marked Classic`);
-    seen.length = 0; HC.clipSeg(g.ch, m, 'X').draw(out, 1e3, 1); ok(!HL.replayOf(m).slow || seen.includes(t('tv.status.replay').toUpperCase()), `HL-14 ${sp}: a replay's close-up is marked Replay`);
+    const has = (L, w) => L.some((x) => x.includes(w)), SM = t('tv.hl.slowmo').toUpperCase(), CL = t('tv.status.classic').toUpperCase();
+    ok(atSpeed.includes(CL) && !has(atSpeed, SM) && has(seen, SM) && seen.includes(CL), `HL-14 ${sp}: a classic: close up at speed, then slowed, marked Classic`);
+    seen.length = 0; HC.clipSeg(g.ch, m, 'X').draw(out, 1e3, 1); ok(!HL.replayOf(m).slow || seen.includes(t('tv.status.replay').toUpperCase()) || seen.includes(SM), `HL-14 ${sp}: a replay's close-up is marked Replay (slowed: Slow mo)`);
   }
   const all = HC.classicsOf(null, 8, 6); ok(all.length > 1 && new Set(all.map((x) => x.e.m.sport)).size > 1 && HC.classicsReel(null, 6).every((c) => c.kind === 'classic'), `HL-14 a reel of the classics of all Paradise Sports (${all.map((x) => x.e.m.sport)})`); }
+
+// HL-17 one overlay: a highlight never paints over the game or its interface; it asks the game's own interface for what
+// this use of the play needs (the caption where the booth's words go, the tag, whose show), at speed and slowed
+{ const HC = await import('../js/ui/channels/highlights.js'), { specOf, withChrome } = await import('../js/ui/channels/chrome.js');
+  for (const sp of ['globall', 'kickball', 'dribblehoops', 'gridiron']) {
+    const rec = HC.leagueRec(sp, 17), g = HC.readGame(rec, (ms) => ms.filter((m) => m.kind !== 'celebrate').slice(0, 3)), m = g.clips[0], label = HC.labelOf(m, g.names);
+    let inside = 0, outside = 0, words = []; const out = screen(TV_W, TV_H), r0 = out.rect, t0 = out.text;
+    out.rect = (...a) => { if (inside) inside++; else outside++; return r0.apply(out, a); }; out.text = (str, ...a) => { if (inside) words.push(String(str)); else outside++; return t0.call(out, str, ...a); };
+    const ch = { ...g.ch, draw: (...a) => { inside++; try { return g.ch.draw(...a); } finally { inside--; } }, chrome: (...a) => { inside++; try { return g.ch.chrome(...a); } finally { inside--; } } };
+    for (const seg of [HC.clipSeg(ch, m, label, sp.toUpperCase()), HC.classicSeg(ch, m, label)]) for (const u of [0.3, seg.dur - 0.2]) seg.draw(out, u, u);
+    const W2 = words.join(' '), cap = label.toUpperCase().split(' ')[0];
+    ok(outside === 0 && W2.includes(cap) && W2.includes(sp.toUpperCase()), `HL-17 ${sp}: the highlights draw nothing over the game; its own interface carries the caption and whose show (${outside} drawn over)`);
+  } }
 
 // PO-6 … PO-9 the box score, from the game as played: the score by period adds up to the final score; every score is
 // in the scoring summary, in order, its last the final score, its scorer named (but a bout's); DribbleHoops' quarters

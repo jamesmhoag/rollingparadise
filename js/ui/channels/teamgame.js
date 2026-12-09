@@ -1,6 +1,7 @@
 // What the team games' pictures share (Kickball, DribbleHoops): small maths, poses written as text, the pieces of a
 // score bar, the washed-out picture behind the announcers, and the studio show before a bet. Each piece takes what
 // differs from sport to sport as its arguments, so a new sport fits it to itself rather than copying it.
+import { chromeOf, captionOf, tagWord, sourceMark } from './chrome.js';
 import { W, E, S, K, H, M, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
 import { ANIMALS } from '../../content/packers.js';
 import { centred, studioShow, anchors, bottomLine, bigScreen, studioWall } from './packing.js';
@@ -27,13 +28,15 @@ export function scoreBoxes(scr, sd, score, lit, o = {}) {
 // blinking beside LIVE.
 export function underBar(scr, line, rp, sec, o = {}) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
-  const cy = o.callY ?? 13, tx = o.tagX ?? 0, ty = o.tagY ?? 111;
-  if (line) callStrip(scr, line, cy, 'over');
+  const cy = o.callY ?? 13, tx = o.tagX ?? 0, ty = o.tagY ?? 111, C = chromeOf(scr), said = captionOf(C) || line; // (HL-17 a highlight's use of the overlay)
+  if (said) callStrip(scr, said, cy, 'over');
+  if (C) rp = true;
   // (its words kept inside the safe area, BC-23: the box grows out to the edge round them)
-  const tag = (rp ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = rp ? 3 : 8, x = Math.min(SW - SAFE_X - textWidth(tag), Math.max(SAFE_X, tx + pad)), y = Math.min(SH - SAFE_Y - 5, Math.max(SAFE_Y, ty + 2));
+  const tag = tagWord(C) || (rp ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = rp ? 3 : 8, x = Math.min(SW - SAFE_X - textWidth(tag), Math.max(SAFE_X, tx + pad)), y = Math.min(SH - SAFE_Y - 5, Math.max(SAFE_Y, ty + 2));
   const x0 = x - pad <= SAFE_X ? 0 : x - pad, y0 = y - 2 <= SAFE_Y ? 0 : y - 2, x1 = x + textWidth(tag) + 3 >= SW - SAFE_X ? SW : x + textWidth(tag) + 3, y1 = y + 7 >= SH - SAFE_Y ? SH : y + 7;
   scr.rect(x0, y0, x1 - x0, y1 - y0, K); scr.text(tag, x, y, W);
   if (!rp && Math.sin(sec * 4) > -0.5) scr.disc(x - 4, y + 2, 1, W);
+  sourceMark(scr, C, x1 >= SW ? x0 : x1, Math.max(0, y0), x1 >= SW ? 'left' : 'right');
 }
 // a picture washed out, as behind the announcers: the lightest tones only
 export function washOut(scr) {

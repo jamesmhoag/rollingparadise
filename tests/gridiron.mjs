@@ -353,6 +353,8 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   ok(kept && canon(kept) === canon(y1), 'GL-6 a season\'s rosters kept in the save, exactly');
   const men = y1.map((t) => [...t.squad, ...t.bench]), T = Object.fromEntries(men.map((_, k) => [k, { w: k === 7 ? 1 : 10, l: k === 7 ? 13 : 4, pf: 300, pa: 200 }]));
   ok(Y.draftOrder(men, T)[0] === 7 && Y.draftOrder(men, null)[0] !== undefined, 'GL-6 the worst record drafts first');
+  const blind = PR.scoutTeam(2, 9, 'def'), own2 = GS.teamBook(2).def; // (GL-9 no film yet: the week built off scouting itself, nothing of theirs)
+  ok(blind.share === 0 && blind.list.length > 20 && blind.list.every((d) => own2.has(d.id)), 'GL-9 no film of the opponent: the scout team runs the team\'s own calls (self-scouting), never the opponent\'s book');
   const m = GI.script(11, [{ team: 2, p: 0.5 }, { team: 9, p: 0.5 }], false, true), key = SV.logGame(m, [2, 9], 4, true), T0 = SV.tableOf(0);
   ok(T0[2].w + T0[2].l === 1 && T0[9].pf === m.score[1], 'GL-6 the season table from the games kept');
   Y.forgetRosters(); const a = Y.rostersFor(1); ok(canon(a) === canon(y1), 'GL-6 the next season read back from the save, not made again');
@@ -362,7 +364,9 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   const C = SV.callsKept(key), snaps = C.filter((c) => c.act === 'snap' && c.call?.startsWith('bk/'));
   ok(C.length > 100 && snaps.every((c) => c.formation && c.pers && c.dpkg && c.down >= 1 && c.togo >= 0) && C.some((c) => c.act === 'punt' && c.call) && C.some((c) => c.act === 'kick' && c.dcall), 'GL-8 the calls kept: situation, play, formation, personnel, package, special teams');
   const tape = SV.tapeOf(9); ok(tape.games === 1 && Object.keys(tape.off).length > 20, 'GL-9 the tape from the calls kept');
-  const plan = PR.runWhole(PR.weekPractice(2, 9, 1, 1)); ok(Object.keys(plan.def).some((id) => tape.off[id] == null) || Object.keys(plan.def).length > 5, 'GL-9 practice against the tape');
+  const seen = PR.scoutTeam(2, 9, 'off'), filmIds = new Set(Object.keys(tape.off)), fromFilm = seen.list.filter((p) => filmIds.has(p.id)).length / seen.list.length;
+  ok(seen.share > 0.2 && seen.share < 1 && Math.abs(fromFilm - seen.share) < 0.25, `GL-9 one game of film: the scout team runs their film in its share (${seen.share.toFixed(2)}), the rest self-scouting`);
+  const plan = PR.runWhole(PR.weekPractice(2, 9, 1, 1)); ok(Object.keys(plan.def).length > 5 && plan.scout?.length === 2, 'GL-9 practice against what the scout team knows');
   SV.resetSave(); Y.forgetRosters(); GS.setBook(2, b2, false); }
 // GA-7 nobody pops up: every man down comes up through the get-up, often helped up by a team-mate
 { const LY = new Set(['down', 'pile', 'tumble', 'sprawl', 'dive', 'kneel']), m = GI.script(7, [{ team: 0, p: 0.55 }, { team: 4, p: 0.45 }]), bc = GI.broadcast(m); let pops = 0, ups = 0, helped = 0;

@@ -6,6 +6,7 @@
 // home team's name in both end zones; goal posts on the end lines; the two benches on opposite sidelines; the stands
 // full round all four sides. Every player is an athlete (ui/athlete.js) padded up, in a leather helmet over one of the
 // twelve animals' heads. Everything here is a function of the moment, so the same second always draws the same picture.
+import { chromeOf, captionOf, tagWord, tagBox, sourceMark } from './chrome.js';
 import { fitWords, wrapLine } from '../fitwords.js';
 import { stinger, stingerAt, replayEdges, emblem } from '../station.js';
 import { W, E, S, K, H, M, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y, glyphOf, NECK, HEAD } from '../pix.js';
@@ -1122,7 +1123,7 @@ function pbpLine(e, tt, sd) {
     else { items.push([th.t, (th.to?.[0] ?? 0) > 15 ? 'tv.gi.pbp.deep' : 'tv.gi.pbp.throw', nm(QB), nm(th.tgt)]);
       const at2 = th.t + (th.air || 0.6); items.push([at2, th.res === 'catch' ? 'tv.gi.pbp.catch' : th.res === 'int' ? 'tv.gi.pbp.int' : th.res === 'tip' ? 'tv.gi.pbp.tip' : 'tv.gi.pbp.pbu', th.res === 'int' ? nm(th.by) : nm(th.tgt)]); } }
   for (const m of e.moves || []) {
-    if (m.kind === 'sack') items.push([m.tt, 'tv.gi.pbp.sack', nm(QB), nm(m.by)]);
+    if (m.kind === 'sack') items.push([m.tt, 'tv.gi.pbp.sack', nm(QB), nm(m.by >= 11 ? m.by : m.of ?? e.tk)]); /* (the sack's record has the passer as `by` and the rusher as `of`) */
     else if (m.kind === 'readr' && m.by === car && car !== QB) items.push([m.tt, m.m === 'spd' ? 'tv.gi.pbp.bounce' : 'tv.gi.pbp.cut', nm(car)]);
     else if (m.miss && m.of === car && car != null) items.push([m.tt, 'tv.gi.pbp.miss', nm(car), nm(m.by)]);
     else if ((m.kind === 'strip' || m.kind === 'fumble') && !items.some((x) => x[1] === 'tv.gi.pbp.loose')) items.push([m.tt, 'tv.gi.pbp.loose']);
@@ -1137,12 +1138,12 @@ function pbpLine(e, tt, sd) {
 const feedLines = (text, n) => wrapLine(String(text).replace(/\n/g, ' '), n, 3);
 function bar(scr, f, sd, sec, replay, callT) {
   if (scr.clean) { scr.said = null; return; }
-  const b = f.b, bw = bug(scr, f, sd, sec);
-  const live = b.e && !b.rp && !b.line && !b.settle && b.kind === b.e.act && b.e.act === 'snap', pbp = live && sec < callT ? pbpLine(b.e, f.k * b.dur, sd) : '';
-  const said = pbp ? String(pbp).toUpperCase() : callLine(callText(b.call, sd), sec, callT, b, HOLD) || (scr.said ? String(scr.said).toUpperCase() : ''); scr.said = null; // (scr.said: a word from the picture itself, the fan cam's or the mascots' race's)
+  const b = f.b, C = chromeOf(scr), bw = C?.bug === false ? 0 : bug(scr, f, sd, sec); // (HL-17 a highlight's use of the overlay: chrome.js)
+  const live = b.e && !b.rp && !b.line && !b.settle && b.kind === b.e.act && b.e.act === 'snap', pbp = !C?.caption && live && sec < callT ? pbpLine(b.e, f.k * b.dur, sd) : '';
+  const said = captionOf(C) || (pbp ? String(pbp).toUpperCase() : callLine(callText(b.call, sd), sec, callT, b, HOLD) || (scr.said ? String(scr.said).toUpperCase() : '')); scr.said = null; // (scr.said: a word from the picture itself, the fan cam's or the mascots' race's)
   if (said) feed(scr, said, bw);
-  const rp = replay || b.replay, tag = (b.slow ? t('tv.hl.slowmo') : b.earlier ? t('tv.gi.earlier') : rp ? t('tv.replay') : t('tv.live')).toUpperCase(), pad = rp ? 3 : 9, tx = SW - SAFE_X - textWidth(tag) - pad;
-  scr.rect(tx, SAFE_Y - 2, SW - tx, 9, K); if (!rp && Math.sin(sec * 4) > -0.5) scr.disc(tx + 4, SAFE_Y + 2, 1, W); scr.text(tag, tx + pad, SAFE_Y, W);
+  const rp = replay || b.replay || !!C, tag = tagWord(C) || (b.slow ? t('tv.hl.slowmo') : b.earlier ? t('tv.gi.earlier') : rp ? t('tv.replay') : t('tv.live')).toUpperCase(), tx = SW - SAFE_X - textWidth(tag) - (rp ? 3 : 9) - (C?.tag === 'classic' ? 6 : 0);
+  tagBox(scr, sec, tag, tx, SAFE_Y - 2, !rp); sourceMark(scr, C, tx, SAFE_Y - 2);
 }
 export const FEED_X = 1;
 function feed(scr, said, bw) {
@@ -1261,7 +1262,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       else if (e.act === 'kick' && tt < 1.15 && !b.chor) s.ball.axis = [0.15, 1, 0]; // (on the tee)
       else if (cr) { const hd = cr.head ? [cr.head[0] - cr.at[0], cr.head[1] - cr.at[1]] : [1, 0], l = Math.hypot(...hd) || 1; s.ball.axis = [hd[0] / l, 0.35, hd[1] / l]; }
       else s.ball.axis = [Math.cos(s.ball[0] * 3.1 + s.ball[1]), 0.05, Math.sin(s.ball[0] * 3.1 + s.ball[1])]; } // (down on its side)
-    paint(scr, mid ? close([mid[0] + 1.5, 3.2, mid[1] + 9], [mid[0], 0.9, mid[1]], 0.62) : camFor(s), sd, b, sec, A, s.ball, FP && tt >= FP.ft ? (list, c) => flagThing(scr, list, c, FP, tt - FP.ft, sec) : null, cr?.carry ? cr : null, s.net);
+    paint(scr, mid ? close([mid[0] + 1.5, 3.2, mid[1] + 9], [mid[0], 0.9, mid[1]], 0.62) : DEBUG.cam ? DEBUG.cam(s, close) : camFor(s), /* (DEBUG.cam: a review tool's own camera on the play) */ sd, b, sec, A, s.ball, FP && tt >= FP.ft ? (list, c) => flagThing(scr, list, c, FP, tt - FP.ft, sec) : null, cr?.carry ? cr : null, s.net);
   };
   const view = (scr, f, sec) => {
     let { b, k } = f;
@@ -1453,7 +1454,8 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
   // (BR-2, ED-4 the station's stinger over every cut into and out of a replay)
   const edges = replay ? [] : replayEdges(bc.beats, (b) => b.replay);
   return { total: bc.total, finale: bc.finale, aimX, ballNow, draw(scr, sec) { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') return commercial(scr, f.b, f.k, sec); sd.lu = f.b.lu || null; view(scr, f, sec); bar(scr, f, sd, sec, replay, calls[f.i]); const u = stingerAt(edges, sec); if (u != null) stinger(scr, u); },
-    overlay(scr, sec) { const f = frame(bc, sec); if (f.b.scene === 'ad' || scr.clean) return; bug(scr, f, sd, sec); } }; // (GB-7b the bug over a cutaway drawn by someone else)
+    overlay(scr, sec) { const f = frame(bc, sec); if (f.b.scene === 'ad' || scr.clean) return; bug(scr, f, sd, sec); }, // (GB-7b the bug over a cutaway drawn by someone else)
+    chrome(scr, sec) { const f = frame(bc, sec); if (f.b.scene === 'ad' || scr.clean) return; bar(scr, f, sd, sec, true, -Infinity); } }; // (HL-17 the broadcast's interface alone, over a picture drawn by someone else, as scr.chrome asks)
 }
 
 // A-8 a play's call (its result: the gain and who made the tackle, the catch, the pick) comes up as the play ends, not

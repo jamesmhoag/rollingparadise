@@ -6,6 +6,7 @@
 // Everyone is one of the twelve animals. Everything here is a function of the moment, so the same second always draws
 // the same picture.
 import { printFor } from '../kitprint.js';
+import { chromeOf, captionOf, tagWord, tagBox, sourceMark } from './chrome.js';
 import { stinger, stingerAt, replayEdges } from '../station.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { W, E, S, K, H, M, lighter, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y, HB, HF, FB, FF, screen } from '../pix.js';
@@ -1109,16 +1110,15 @@ const centredIn = (scr, s, x, w, y, c) => scr.text(s, x + Math.round((w - textWi
 // word when it is long), Live or Replay under the box.
 function bar(scr, f, sd, sec, replay, callT) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
-  const b = f.b, boxed = b.scene !== 'card'; if (boxed) scoreBox(scr, b, sd);
-  const text = callLine(callText(b.call, sd), sec, callT, b).replace(/\n/g, ' ');
+  const b = f.b, C = chromeOf(scr), boxed = b.scene !== 'card' && C?.bug !== false; if (boxed) scoreBox(scr, b, sd); // (HL-17 a highlight's use of the overlay)
+  const text = (captionOf(C) || callLine(callText(b.call, sd), sec, callT, b)).replace(/\n/g, ' ');
   if (text) { // (the call: a band of its own along the top, right of the box)
     const x0 = boxed ? BOX_X + 52 : 0, x1 = SW, max = Math.floor((x1 - x0 - SAFE_X - 3) / 4), lines = wrapLine(text, max).split('\n');
     scr.rect(x0, 0, x1 - x0, SAFE_Y + 6 + (lines.length - 1) * 7, K); scr.rect(x0, SAFE_Y + 6 + (lines.length - 1) * 7, x1 - x0, 1, S);
     lines.forEach((l, i) => scr.text(l, Math.round((x0 + x1 - SAFE_X + 2 - textWidth(l)) / 2), SAFE_Y + i * 7, W));
   }
-  const tag = (replay || b.replay ? t('tv.replay') : t('tv.live')).toUpperCase(), rp = replay || b.replay;
-  const ty = boxed ? BOX_Y + BOX_H + 1 : SH - SAFE_Y - 7; scr.rect(BOX_X, ty, textWidth(tag) + (rp ? 6 : 11), 9, K); scr.text(tag, BOX_X + (rp ? 3 : 8), ty + 2, W);
-  if (!rp && wave(sec, 4, 0) > -0.5) scr.disc(BOX_X + 4, ty + 4, 1, W);
+  const rp = replay || b.replay || !!C, tag = tagWord(C) || (rp ? t('tv.replay') : t('tv.live')).toUpperCase();
+  const ty = boxed ? BOX_Y + BOX_H + 1 : SH - SAFE_Y - 7, tw = tagBox(scr, sec, tag, BOX_X, ty, !rp); sourceMark(scr, C, BOX_X + tw, ty, 'right');
 }
 // the announcers at their desk, the field behind them bright and washed out, the players still to be made out
 function desk(scr, b, k, sec, sd, cast, line, shot = null) {
@@ -1140,6 +1140,7 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
   const edges = replay ? [] : replayEdges(bc.beats, (b) => b.replay);
   return {
     total: bc.total, finale: bc.finale,
+    chrome(scr, sec) { if (scr.clean) return; const f = frame(bc, sec); if (f.b.scene !== 'ad') bar(scr, f, sd, sec, true, -Infinity); }, // (HL-17 the interface alone)
     draw(scr, sec) {
       setHouse(house); setLight(light);
       const f = frame(bc, sec), { b, k } = f;
