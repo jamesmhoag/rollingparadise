@@ -1,0 +1,23 @@
+{
+  "studio": "block",
+  "club": "BWK",
+  "batch": 1,
+  "subject": "stag",
+  "town": "Boardwalk",
+  "letters": {
+    "theme": "B",
+    "subject": "B",
+    "dual": "BS"
+  },
+  "palette": {
+    "p": "#1c3d9e",
+    "a": "#e8a21a",
+    "w": "#f3ede0"
+  },
+  "about": {
+    "action": "The stare-down before the charge: a stag head-on, antlers squared to the viewer, built from 45° beams and pointed tines over a low cobalt sun.",
+    "theme": "A geometric B laid in boardwalk planks: the gaps between the boards show the sea underneath, with a pair of nail pips on every plank.",
+    "subject": "A B whose stem is the stag's antler: the beam rises past the bowls and throws two 45° tines off its back.",
+    "dual": "B and S interlocked: the ochre S goes over the B's upper bowl and under its lower one, every crossing cut with the house gap."
+  }
+}

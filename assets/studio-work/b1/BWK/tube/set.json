@@ -1,0 +1,26 @@
+{
+  "studio": "tube",
+  "club": "BWK",
+  "batch": 1,
+  "subject": "stag",
+  "town": "Boardwalk",
+  "letters": {
+    "theme": "B",
+    "subject": "B",
+    "dual": "BS"
+  },
+  "palette": {
+    "k": "#0a0f2c",
+    "p": "#ffb02e",
+    "a": "#7c4a0c",
+    "s": "#2fe4ff",
+    "e": "#0b5f7e",
+    "w": "#ffffff"
+  },
+  "about": {
+    "action": "The rutting stag throws its head back and bellows: one cyan tube bends from nape to nose to open jaw to shaggy throat, under an amber rack.",
+    "theme": "A neon script B bent like a boardwalk coaster track, its waist loop a loop-the-loop, standing on the amber pier.",
+    "subject": "A B whose two bowls are a stag’s antlers, tines growing out of the beams.",
+    "dual": "B and S interlaced the way a sign-maker crosses glass: over, under, over."
+  }
+}

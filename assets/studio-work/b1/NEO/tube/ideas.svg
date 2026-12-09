@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="720" viewBox="0 0 1360 720" font-family="sans-serif" font-size="10">
+<rect width="1360" height="720" fill="#0b0e26"/>
+<text x="8" y="80" fill="#fff">action</text>
+<rect x="80" y="20" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(100,32)"><path d="M20 30 L35 8 L45 28 L55 28 L65 8 L80 30 L85 55 L50 92 L15 55Z M38 40 L46 45 M62 40 L54 45 M42 70 L46 80 L50 72 L54 80 L58 70" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 30 L35 8 L45 28 L55 28 L65 8 L80 30 L85 55 L50 92 L15 55Z M38 40 L46 45 M62 40 L54 45 M42 70 L46 80 L50 72 L54 80 L58 70" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="84" y="174" fill="#ccd">1. snarl head-on</text>
+<rect x="240" y="20" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(260,32)"><path d="M20 92 L30 50 L15 20 L35 30 L50 10 L58 40 L80 92 M28 36 L40 42" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 92 L30 50 L15 20 L35 30 L50 10 L58 40 L80 92 M28 36 L40 42" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="244" y="174" fill="#ccd">2. howl profile</text>
+<rect x="400" y="20" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(420,32)"><path d="M85 40 L60 20 L55 5 L45 25 L20 35 L10 50 L40 55 L30 65 L15 62 M60 70 L85 85" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M85 40 L60 20 L55 5 L45 25 L20 35 L10 50 L40 55 L30 65 L15 62 M60 70 L85 85" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="404" y="174" fill="#ccd">3. snarl profile</text>
+<rect x="560" y="20" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(580,32)"><path d="M70 10 A30 30 0 1 0 90 50 A22 22 0 1 1 70 10 M20 90 L30 50 L45 40 L35 25" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 10 A30 30 0 1 0 90 50 A22 22 0 1 1 70 10 M20 90 L30 50 L45 40 L35 25" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="564" y="174" fill="#ccd">4. moon + head</text>
+<rect x="720" y="20" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(740,32)"><path d="M20 50 L42 58 M80 50 L58 58 M30 30 L50 20 L70 30" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 50 L42 58 M80 50 L58 58 M30 30 L50 20 L70 30" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="724" y="174" fill="#ccd">5. eyes in dark</text>
+<rect x="880" y="20" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(900,32)"><path d="M20 20 L50 45 L80 20 M20 85 L50 60 L80 85 M35 30 L40 40 M65 30 L60 40" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20 L50 45 L80 20 M20 85 L50 60 L80 85 M35 30 L40 40 M65 30 L60 40" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="884" y="174" fill="#ccd">6. lunge head-on jaws</text>
+<rect x="1040" y="20" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(1060,32)"><path d="M30 90 L30 40 M45 90 L45 30 M60 90 L60 35 M75 90 L75 45 M25 30 L30 20 M45 20 L45 10" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 90 L30 40 M45 90 L45 30 M60 90 L60 35 M75 90 L75 45 M25 30 L30 20 M45 20 L45 10" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1044" y="174" fill="#ccd">7. paw strike</text>
+<rect x="1200" y="20" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(1220,32)"><path d="M10 60 L20 40 L30 60 M40 50 L50 25 L60 50 M70 60 L80 40 L90 60" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 60 L20 40 L30 60 M40 50 L50 25 L60 50 M70 60 L80 40 L90 60" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1204" y="174" fill="#ccd">8. pack of three heads</text>
+<text x="8" y="255" fill="#fff">theme</text>
+<rect x="80" y="195" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(100,207)"><path d="M15 90 L15 10 L35 10 L65 60 L65 10 L85 10 L85 90 L65 90 L35 40 L35 90Z M25 80 L25 20 L75 80 L75 20" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 90 L15 10 L35 10 L65 60 L65 10 L85 10 L85 90 L65 90 L35 40 L35 90Z M25 80 L25 20 L75 80 L75 20" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="84" y="349" fill="#ccd">1. contour + inline N</text>
+<rect x="240" y="195" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(260,207)"><path d="M10 85 C20 85 25 15 35 15 C45 15 55 85 65 85 C75 85 80 20 90 15" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 85 C20 85 25 15 35 15 C45 15 55 85 65 85 C75 85 80 20 90 15" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="244" y="349" fill="#ccd">2. one-tube script N</text>
+<rect x="400" y="195" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(420,207)"><path d="M10 40 A40 30 0 0 1 90 40 M25 90 L25 50 L75 90 L75 50" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 40 A40 30 0 0 1 90 40 M25 90 L25 50 L75 90 L75 50" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="404" y="349" fill="#ccd">3. dome arc over N</text>
+<rect x="560" y="195" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(580,207)"><path d="M10 90 L10 30 L25 30 L25 50 L40 50 L75 90 L75 20 L90 20" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 90 L10 30 L25 30 L25 50 L40 50 L75 90 L75 20 L90 20" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="564" y="349" fill="#ccd">4. skyline N</text>
+<rect x="720" y="195" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(740,207)"><path d="M20 90 L20 55 M20 40 L20 10 L50 55 M58 68 L80 90 L80 10" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 90 L20 55 M20 40 L20 10 L50 55 M58 68 L80 90 L80 10" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="724" y="349" fill="#ccd">5. flicker N, broken tube</text>
+<rect x="880" y="195" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(900,207)"><path d="M20 90 L20 10 L80 90 L80 10 M70 22 L80 8 L90 22" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 90 L20 10 L80 90 L80 10 M70 22 L80 8 L90 22" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="884" y="349" fill="#ccd">6. arrow sign N</text>
+<rect x="1040" y="195" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(1060,207)"><path d="M20 85 A3 3 0 1 0 20 84 M20 60 A3 3 0 1 0 20 59 M20 35 A3 3 0 1 0 20 34 M20 10 A3 3 0 1 0 20 9 M50 50 A3 3 0 1 0 50 49 M80 85 A3 3 0 1 0 80 84 M80 10 A3 3 0 1 0 80 9" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 85 A3 3 0 1 0 20 84 M20 60 A3 3 0 1 0 20 59 M20 35 A3 3 0 1 0 20 34 M20 10 A3 3 0 1 0 20 9 M50 50 A3 3 0 1 0 50 49 M80 85 A3 3 0 1 0 80 84 M80 10 A3 3 0 1 0 80 9" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1044" y="349" fill="#ccd">7. marquee bulbs N</text>
+<rect x="1200" y="195" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(1220,207)"><path d="M20 90 L20 10 L80 90 L80 10 M10 92 L90 92" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 90 L20 10 L80 90 L80 10 M10 92 L90 92" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1204" y="349" fill="#ccd">8. transformer box N</text>
+<text x="8" y="430" fill="#fff">subject</text>
+<rect x="80" y="370" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(100,382)"><path d="M30 92 L30 50 L15 35 L30 32 L15 18 L40 25 L55 8 L55 30 L80 92 L80 12" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 92 L30 50 L15 35 L30 32 L15 18 L40 25 L55 8 L55 30 L80 92 L80 12" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="84" y="524" fill="#ccd">1. N howls (throat stem)</text>
+<rect x="240" y="370" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(260,382)"><path d="M20 92 L20 20 L28 5 L36 20 L70 85 L70 20 L78 5 L86 20 L86 92" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 92 L20 20 L28 5 L36 20 L70 85 L70 20 L78 5 L86 20 L86 92" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="244" y="524" fill="#ccd">2. ear-peaked stems</text>
+<rect x="400" y="370" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(420,382)"><path d="M20 92 L20 10 L80 90 L80 10 M30 40 L35 55 L40 40 M60 60 L65 75 L70 60" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 92 L20 10 L80 90 L80 10 M30 40 L35 55 L40 40 M60 60 L65 75 L70 60" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="404" y="524" fill="#ccd">3. fanged counters</text>
+<rect x="560" y="370" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(580,382)"><path d="M20 92 L20 10 C40 30 60 50 70 70 C75 80 85 70 80 50 L80 10" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 92 L20 10 C40 30 60 50 70 70 C75 80 85 70 80 50 L80 10" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="564" y="524" fill="#ccd">4. tail-swept diagonal</text>
+<rect x="720" y="370" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(740,382)"><path d="M15 15 L50 50 L85 15 M15 85 L50 60 L85 85" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 15 L50 50 L85 15 M15 85 L50 60 L85 85" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="724" y="524" fill="#ccd">5. jaw N</text>
+<rect x="880" y="370" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(900,382)"><path d="M20 92 L20 10 L80 90 L80 10 M55 25 L68 30" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 92 L20 10 L80 90 L80 10 M55 25 L68 30" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="884" y="524" fill="#ccd">6. eye in counter</text>
+<rect x="1040" y="370" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(1060,382)"><path d="M20 80 L20 10 L80 90 L80 20 M15 90 A6 6 0 1 0 25 90 M75 15 A6 6 0 1 0 85 15" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 80 L20 10 L80 90 L80 20 M15 90 A6 6 0 1 0 25 90 M75 15 A6 6 0 1 0 85 15" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1044" y="524" fill="#ccd">7. paw-pad terminals</text>
+<rect x="1200" y="370" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(1220,382)"><path d="M15 90 L15 10 L50 45 L85 10 L85 90" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 90 L15 10 L50 45 L85 10 L85 90" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1204" y="524" fill="#ccd">8. wolf face in N contour</text>
+<text x="8" y="605" fill="#fff">dual</text>
+<rect x="80" y="545" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(100,557)"><path d="M10 90 L10 10 L40 90 L40 10 M48 10 L48 90 L65 40 L82 90 L82 10" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 90 L10 10 L40 90 L40 10 M48 10 L48 90 L65 40 L82 90 L82 10" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="84" y="699" fill="#ccd">1. twin-stem NW (shared stem)</text>
+<rect x="240" y="545" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(260,557)"><path d="M15 90 L15 10 L55 90 L55 10 M35 30 L48 92 L62 50 L76 92 L90 30" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 90 L15 10 L55 90 L55 10 M35 30 L48 92 L62 50 L76 92 L90 30" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="244" y="699" fill="#ccd">2. woven N over/under W</text>
+<rect x="400" y="545" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(420,557)"><path d="M8 90 L8 10 L30 90 L42 10 L56 90 L70 30 L84 90 L94 10" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 90 L8 10 L30 90 L42 10 L56 90 L70 30 L84 90 L94 10" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="404" y="699" fill="#ccd">3. one-line ligature</text>
+<rect x="560" y="545" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(580,557)"><path d="M30 45 L30 8 L70 45 L70 8 M15 55 L30 92 L50 65 L70 92 L85 55" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 45 L30 8 L70 45 L70 8 M15 55 L30 92 L50 65 L70 92 L85 55" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="564" y="699" fill="#ccd">4. N stacked on W</text>
+<rect x="720" y="545" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(740,557)"><path d="M10 92 L10 8 L90 92 L90 8 M45 30 L52 50 L58 40 L64 50 L71 30" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 92 L10 8 L90 92 L90 8 M45 30 L52 50 L58 40 L64 50 L71 30" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="724" y="699" fill="#ccd">5. W inside N counter</text>
+<rect x="880" y="545" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(900,557)"><path d="M50 50 L15 15 M15 15 L15 35 M15 15 L35 15 M50 10 A40 40 0 1 0 50 90" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 50 L15 15 M15 15 L15 35 M15 15 L35 15 M50 10 A40 40 0 1 0 50 90" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="884" y="699" fill="#ccd">6. compass NW arrow</text>
+<rect x="1040" y="545" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(1060,557)"><path d="M10 90 L10 10 L50 90 L90 10 L90 90" fill="none" stroke="#ff3d9e" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 90 L10 10 L50 90 L90 10 L90 90" fill="none" stroke="#ff3d9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1044" y="699" fill="#ccd">7. mirror NW</text>
+<rect x="1200" y="545" width="140" height="140" rx="14" fill="#141a3d"/>
+<g transform="translate(1220,557)"><path d="M10 20 L30 90 L50 50 L70 90 L90 20 M35 40 L35 15 L65 40 L65 15" fill="none" stroke="#2fe4ff" stroke-opacity=".35" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 20 L30 90 L50 50 L70 90 L90 20 M35 40 L35 15 L65 40 L65 15" fill="none" stroke="#2fe4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="1204" y="699" fill="#ccd">8. N in wolf-head W</text>
+</svg>
