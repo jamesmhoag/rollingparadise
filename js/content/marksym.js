@@ -7,15 +7,14 @@
 // treat: [{ t: kind, …its own }]; → parts [[kind ('f' the letter's colour, 'd' the light colour, 'x' cut), polys]] in
 // the letter's units: its capitals 1 high, the baseline at y 0, up negative.
 import { bounds } from './vector.js';
+import { ring, area } from './letterforms.js';
 
 const TAU = Math.PI * 2;
-const ring = (cx, cy, rx, ry = rx, n = 28, a0 = 0) => Array.from({ length: n }, (_, i) => { const a = a0 + (i / n) * TAU; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
 const curve = (...p) => Array.from({ length: 21 }, (_, i) => { const t = i / 20, u = 1 - t; return p.length === 3 ? [0, 1].map((k) => u * u * p[0][k] + 2 * u * t * p[1][k] + t * t * p[2][k]) : [0, 1].map((k) => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k]); });
 // a band along points, w0 wide at its start to w1 at its end (a taper), its ends round if asked
 function band(pts, w0, w1 = w0) { const L = [], R = []; for (let i = 0; i < pts.length; i++) { const [x0, y0] = pts[Math.max(0, i - 1)], [x1, y1] = pts[Math.min(pts.length - 1, i + 1)], dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, w = (w0 + ((w1 - w0) * i) / Math.max(1, pts.length - 1)) / 2;
   L.push([pts[i][0] - (dy / l) * w, pts[i][1] + (dx / l) * w]); R.push([pts[i][0] + (dy / l) * w, pts[i][1] - (dx / l) * w]); } return [...L, ...R.reverse()]; }
 const spiral = (cx, cy, r0, r1, turns, a0 = 0) => Array.from({ length: 64 }, (_, i) => { const t = i / 63, a = a0 + t * turns * TAU, r = r0 + (r1 - r0) * t; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
-const area = (p) => p.reduce((a, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return a + x * v - u * y; }, 0) / 2;
 const turnOne = (p, sgn) => (Math.sign(area(p)) === sgn ? p : p.slice().reverse());
 // (a polygon cut to a convex one: what of it is inside)
 function clipTo(poly, clip) {

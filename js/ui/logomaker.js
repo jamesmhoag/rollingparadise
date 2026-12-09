@@ -11,14 +11,16 @@ import * as B from '../build/draft.js';
 import { draftForm, rangeIn, colourIn, textIn, pick, checkIn } from './form.js';
 import { t } from '../text.js';
 import { renameTeam } from '../run.js';
+import { STUDIOS, STUDIO_IDS } from '../content/studios.js';
+import { PICKS, MARK_NOTES, NOTE_CODES } from '../content/marklib.js';
 import { SYM_KINDS } from '../content/marksym.js';
-import { logoSpec, logoSvg, logoMask, partColour, lightOf, defaultLogo, HOUSES, HOUSE_IDS, SHAPE_IDS, ART_IDS, FACE_IDS, FILLS, MARKED } from '../content/gridlogos.js';
+import { SIZES, studioMark, logoSpec, logoSvg, logoMask, partColour, lightOf, defaultLogo, HOUSES, HOUSE_IDS, SHAPE_IDS, ART_IDS, FACE_IDS, FILLS, MARKED } from '../content/gridlogos.js';
 import { LOGO_FACES } from '../content/logofonts.js';
 
 const GREENS = ['#0f1f14', '#2b4a2e', '#4f7a4a', '#7fa673', '#b6d29b', '#e6f2cf']; // (the TV's six, darkest first)
 const tvTone = (hex) => { const l = lightOf(hex); return l > 0.78 ? GREENS[5] : l > 0.55 ? GREENS[4] : l > 0.35 ? GREENS[3] : GREENS[2]; };
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const specOf = (code) => clone(logoSpec({ code, name: MARKED.find((x) => x.code === code)?.name }));
+const specOf = (code) => clone(logoSpec(MARKED.find((x) => x.key === code) || { key: code, code }));
 // the mark as the TV draws it, n pixels across, shown z times bigger
 function tvPicture(spec, n, z, bare = false) {
   const c = h('canvas', { width: n, height: n, class: 'lg-pic', title: t('logo.tvAt', { n }) }), x = c.getContext('2d'), m = logoMask(spec, n, { bare });
@@ -26,18 +28,38 @@ function tvPicture(spec, n, z, bare = false) {
   c.style.width = c.style.height = `${n * z}px`; return c;
 }
 const svgBox = (spec, w, cls = '') => { const d = h('div', { class: `lg-svg ${cls}` }); d.innerHTML = logoSvg(spec, w); return d; };
-export const logoKeys = () => MARKED.map((tm) => tm.code);
+export const logoKeys = () => MARKED.map((tm) => tm.key);
 // the teams by league, each league under its name (Grid Iron's twelve, Kickball's twenty-four)
 export function logoList(key, pick2) {
-  return MARKED.flatMap((tm, i) => [...(i === 0 || MARKED[i - 1].league !== tm.league ? [h('h4', { class: 'lg-league', text: t(`logo.league.${tm.league}`) })] : []), h('button', { class: `b-item ${key === tm.code ? 'on' : ''} ${B.changed(D.subPath('LOGOS', tm.code)) ? 'ch' : ''}`, onclick: () => pick2(tm.code) }, h('span', { class: 'row' }, svgBox(specOf(tm.code), 26, 'lg-thumb'), h('b', { text: ` ${tm.name}` })), h('small', { text: tm.code }))]);
+  return MARKED.flatMap((tm, i) => [...(i === 0 || MARKED[i - 1].league !== tm.league ? [h('h4', { class: 'lg-league', text: t(`logo.league.${tm.league}`) })] : []), h('button', { class: `b-item ${key === tm.key ? 'on' : ''} ${B.changed(D.subPath('LOGOS', tm.key)) ? 'ch' : ''}`, onclick: () => pick2(tm.key) }, h('span', { class: 'row' }, svgBox(specOf(tm.key), 26, 'lg-thumb'), h('b', { text: ` ${tm.name}` })), h('small', { text: tm.code }))]);
 }
 // starting points: the design houses (content/gridlogos.js HOUSES), from the team's own animal, name and colours
 const NEW = { sym: (_, code, tm) => ({ k: 'sym', str: (tm?.place || code || '?')[0], font: 'graduate', treat: [], x: 0.5, y: 0.5, size: 0.7, r: 0, fill: 'p', detail: 'a', line: 0.02, lineFill: 'a' }), shape: () => ({ k: 'shape', id: 'circle', x: 0.5, y: 0.5, w: 0.6, h: 0.6, r: 0, fill: 'a' }), art: (A) => ({ k: 'art', id: A, x: 0.5, y: 0.5, size: 0.6, r: 0, fill: 'p' }), text: (_, code) => ({ k: 'text', str: code, font: 'graduate', x: 0.5, y: 0.5, size: 0.22, track: 0.06, arc: 0, r: 0, fill: 'w', line: 0.015, lineFill: 'k' }) };
-const FROM = [0, 11, 24, 48]; // (GT-6i the sizes a layer can be left out under: the bug and score bar, the card, the wall)
+// GT-6i what might be turned off at a small size, for the owner to look at and decide (nothing is turned off unless
+// they say): words under three pixels tall there, or a badge filling the square at the bug's size
+function smallTips(spec) {
+  const out = [];
+  for (const n of [11, 24]) (spec.layers || []).forEach((L, i) => { if ((L.hide || []).includes(n) || spec.checked?.[n]) return; if (L.k === 'text' && (L.size ?? 0.2) * n < 3) out.push([n, i, 'words']); });
+  (spec.layers || []).forEach((L, i) => { if (L.k === 'shape' && !(L.hide || []).includes(11) && !spec.checked?.[11] && i === 0 && (L.w ?? 1) >= 0.9 && (spec.layers || []).length > 2) out.push([11, i, 'ground']); });
+  return out.slice(0, 4);
+}
 const SEL = new Map(); // (the layer picked, by team)
+const BROWSE = new Map(); // (whose studio marks are shown, by team: its own unless another club's are being looked at)
+// GT-6l the studios' marks for a club: each studio's symbol and its picked letter; a click gives it to the team being
+// made (MARK_OF), the pencil copies it in to be edited as the team's own
+function studioPanel(code, tm, redraw, edit) {
+  const src = BROWSE.get(code) || code, from = MARKED.find((x) => x.key === src) || tm, M = draftForm(D.subPath('MARK_OF', code), redraw), cur = D.MARK_OF?.[code];
+  const noteText = (id) => { const n = MARK_NOTES[id]; return n ? `${t('logo.score', { n: n[0] })}: ${n.slice(1).map((c) => t(`logo.note.${NOTE_CODES[c]}`)).join(' · ')}` : ''; };
+  const thumb = (id, st) => { const sp = studioMark(id); if (!sp) return null; const el = svgBox(sp, 44, `lg-thumb lg-lib${cur === id ? ' on' : ''}`); el.title = `${STUDIOS[st].name}\n${STUDIOS[st].principles.join('\n')}\n\n${noteText(id)}`; el.onclick = () => M.set([], cur === id ? null : id);
+    return h('span', { class: 'lg-libcell' }, el, btn('✎', () => { const c = JSON.parse(JSON.stringify(sp)); edit((s2) => { s2.colours = c.colours; s2.layers = c.layers; }); M.set([], null); }, () => t('logo.lib.copy'), 'small')); };
+  const pickFrom = pick(MARKED.map((x) => [x.key, `${x.name} (${t(`logo.league.${x.league}`)})`]), src, (v) => { BROWSE.set(code, v); redraw(); }, { parse: (x) => x });
+  const cells = STUDIO_IDS.map((st) => h('div', { class: 'lg-studio' }, h('small', { text: STUDIOS[st].name, title: STUDIOS[st].principles.join('\n') }), h('div', { class: 'row' }, thumb(`${st}/${from.key}/symbol`, st), thumb(PICKS[from.key]?.[st], st))));
+  const on = cur ? h('div', { class: 'lg-libnow' }, h('small', { text: t('logo.lib.now', { studio: STUDIOS[cur.split('/')[0]]?.name || '', club: MARKED.find((x) => x.key === cur.split('/')[1])?.name || '' }) }), h('small', { class: 'dim', text: noteText(cur) }), btn(t('logo.lib.off'), () => M.set([], null), null, 'small')) : null;
+  return h('div', {}, h('h4', { text: t('logo.lib') }), h('div', { class: 'row wrap' }, h('small', { text: t('logo.lib.from') }), pickFrom), on, h('div', { class: 'lg-studios' }, ...cells));
+}
 const VIEW = 320;
 export function logoMaker(code, redraw) {
-  const tm = MARKED.find((x) => x.code === code) || { name: code, code, mascot: 'bear' }, F = draftForm(D.subPath('LOGOS', code), redraw), spec = specOf(code), L = spec.layers;
+  const tm = MARKED.find((x) => x.key === code) || { name: code, code, key: code, mascot: 'bear' }, F = draftForm(D.subPath('LOGOS', code), redraw), spec = specOf(code), L = spec.layers;
   const animal = ART_IDS.includes(tm.mascot) ? tm.mascot : ART_IDS[0], city = tm.name.split(' ').slice(-1)[0];
   let sel = Math.min(SEL.get(code) ?? L.length - 1, L.length - 1); const pickL = (i) => { SEL.set(code, i); redraw(); };
   const commit = (s2) => F.set([], s2), edit = (fn) => { const s2 = clone(spec); delete s2.auto; fn(s2); commit(s2); }; // (edited: no longer redrawn by its house)
@@ -69,19 +91,21 @@ export function logoMaker(code, redraw) {
       row('treat', h('div', { class: 'row wrap' }, ...SYM_KINDS.map((k) => h('label', { class: 'lg-col' }, checkIn((cur.treat || []).some((x) => x.t === k), (on) => setL('treat', on ? [...(cur.treat || []), { t: k }] : (cur.treat || []).filter((x) => x.t !== k))), h('span', { text: t(`logo.sym.${k}`) })))))] : []),
     ...(cur.k === 'text' ? [row('str', textIn(cur.str ?? '', (v) => setL('str', v.slice(0, 24)))), row('face', pick(FACE_IDS.map((x) => [x, LOGO_FACES[x].name]), cur.font, (v) => setL('font', v), { parse: (x) => x })), row('size', slider('size', cur.size ?? 0.2, 0.03, 0.8, 0.005)), row('track', slider('track', cur.track ?? 0.06, -0.1, 0.6, 0.01)), row('arc', slider('arc', cur.arc ?? 0, -5, 5, 0.1))] : []),
     row('x', slider('x', cur.x ?? 0.5, -0.3, 1.3, 0.005)), row('y', slider('y', cur.y ?? 0.5, -0.3, 1.3, 0.005)), row('r', slider('r', cur.r ?? 0, -180, 180, 1)),
-    row('from', pick(FROM.map((n) => [n, n ? t('logo.from.n', { n }) : t('logo.from.all')]), cur.from || 0, (v) => setL('from', +v || undefined), { parse: (x) => +x })),
+    row('hide', h('div', { class: 'row wrap' }, ...SIZES.map((n) => h('label', { class: 'lg-col' }, checkIn((cur.hide || []).includes(n), (on) => setL('hide', on ? [...new Set([...(cur.hide || []), n])].sort((a, b) => a - b) : (cur.hide || []).filter((x) => x !== n))), h('span', { text: t('logo.hide.n', { n }) }))))),
     row('fill', fills('fill', cur.fill || 'p')), row('line', slider('line', cur.line ?? 0, 0, 0.1, 0.002)), row('lineFill', fills('lineFill', cur.lineFill || 'k'))];
   // ---- the colours, the templates, back to the team's own ----
   const colours = h('div', { class: 'row wrap lg-colours' }, ...['p', 's', 'a'].map((k) => h('label', { class: 'lg-col' }, h('span', { text: t(`logo.fill.${k}`) }), colourIn(spec.colours?.[k], (v) => edit((s2) => { s2.colours = { ...s2.colours, [k]: v }; })))));
   const templates = h('div', { class: 'row wrap' }, ...HOUSE_IDS.map((k) => btn(t(`logo.tpl.${k}`), () => edit((s2) => { s2.layers = HOUSES[k](tm); SEL.set(code, s2.layers.length - 1); }), () => t('logo.tpl.tip'), 'small')),
     btn(t('logo.reset'), () => { const d = defaultLogo(code); if (d) { SEL.delete(code); commit(d); } }, () => t('logo.reset.tip'), 'small'));
   // ---- the club's place and name (CLUB_NAMES): kept everywhere at once, its season carried over to the new name ----
-  const N = draftForm(D.subPath('CLUB_NAMES', code), redraw), named = (k) => (v) => { const was = tm.name, cur0 = D.CLUB_NAMES?.[code] || {}, nx = { place: cur0.place, nick: cur0.nick, [k]: String(v ?? '').trim().slice(0, 24) || undefined };
-    N.set([], nx.place || nx.nick ? nx : null); renameTeam(tm.league, was, tm.name); };
-  const names = h('div', { class: 'row wrap' }, h('label', { class: 'lg-col' }, h('span', { text: t('logo.place') }), textIn(tm.place ?? '', named('place'))), h('label', { class: 'lg-col' }, h('span', { text: t('logo.nick') }), textIn(tm.nick ?? '', named('nick'))));
-  return h('div', { class: 'b-maker lg-maker' }, h('div', { class: 'b-fields' }, h('h4', { text: t('logo.names') }), names, h('p', { class: 'sub', text: t('logo.about') }), templates, h('h4', { text: t('logo.colours') }), colours,
+  const N = draftForm(D.subPath('CLUB_NAMES', code), redraw), named = (k, n = 24) => (v) => { const was = tm.name, cur0 = D.CLUB_NAMES?.[code] || {}, nx = { place: cur0.place, nick: cur0.nick, abbr: cur0.abbr, [k]: (k === 'abbr' ? String(v ?? '').toUpperCase() : String(v ?? '')).trim().slice(0, n) || undefined };
+    N.set([], nx.place || nx.nick || nx.abbr ? nx : null); renameTeam(tm.league, was, tm.name); };
+  const names = h('div', { class: 'row wrap' }, h('label', { class: 'lg-col' }, h('span', { text: t('logo.place') }), textIn(tm.place ?? '', named('place'))), h('label', { class: 'lg-col' }, h('span', { text: t('logo.nick') }), textIn(tm.nick ?? '', named('nick'))), h('label', { class: 'lg-col' }, h('span', { text: t('logo.abbr') }), textIn(tm.code ?? '', named('abbr', 4))));
+  return h('div', { class: 'b-maker lg-maker' }, h('div', { class: 'b-fields' }, h('h4', { text: t('logo.names') }), names, studioPanel(code, tm, redraw, edit), h('p', { class: 'sub', text: t('logo.about') }), templates, h('h4', { text: t('logo.colours') }), colours,
     h('h4', { text: t('logo.layers') }), layers, adds, cur ? h('h4', { text: t('logo.this', { what: kindName(cur) }) }) : null, ...props),
     h('div', { class: 'lg-side' }, h('span', { class: 'cap', text: t('logo.asIs') }), frame, h('small', { class: 'dim', text: t('logo.drag') }),
-      h('span', { class: 'cap', text: t('logo.onTv') }), h('div', { class: 'row lg-tvs' }, tvPicture(spec, 6, 6, true), tvPicture(spec, 11, 5), tvPicture(spec, 24, 3), tvPicture(spec, 48, 2)),
+      h('span', { class: 'cap', text: t('logo.onTv') }), h('div', { class: 'row lg-tvs' }, ...[[6, 6, true], [11, 5], [24, 3], [48, 2]].map(([n, z, bare]) => h('div', { class: 'lg-tvsize' }, tvPicture(spec, n, z, bare),
+        h('label', { class: 'lg-col' }, checkIn(!!spec.checked?.[n], (on) => edit((s2) => { s2.checked = { ...(s2.checked || {}), [n]: on || undefined }; })), h('span', { text: t('logo.checked', { n }) }))))),
+      ...smallTips(spec).map(([n, i, why]) => h('div', { class: 'row lg-tip' }, h('small', { text: t(`logo.tip.${why}`, { n, what: kindName(L[i]) }) }), btn(t('logo.tip.hide'), () => edit((s2) => { s2.layers[i].hide = [...new Set([...(s2.layers[i].hide || []), n])]; }), null, 'small'))),
       h('span', { class: 'cap', text: t('logo.onGear') }), h('div', { class: 'row' }, h('div', { class: 'lg-gear lg-jacket' }, svgBox(spec, 44)), h('div', { class: 'lg-gear lg-wallet' }, svgBox(spec, 30)))));
 }

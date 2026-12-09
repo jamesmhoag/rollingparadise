@@ -2156,3 +2156,13 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .buy-form table { border-collapse: collapse; width: 100%; } .buy-form th, .buy-form td { padding: 3px 4px; text-align: left; } .buy-form .num { text-align: right; }
 .buy-form .buy-sum td { border-top: 1px solid var(--line); font-weight: 700; }
 .ac-stats th:first-child { white-space: nowrap; }
+
+/* GT-6l the studios' marks in the Logo maker */
+.lg-studios { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 4px; }
+.lg-studio { display: flex; flex-direction: column; gap: 2px; }
+.lg-libcell { display: inline-flex; flex-direction: column; align-items: center; }
+.lg-lib { cursor: pointer; border: 2px solid transparent; border-radius: 4px; }
+.lg-lib.on { border-color: var(--accent, #e2b13c); }
+.lg-libnow { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
+.lg-tvsize { display: flex; flex-direction: column; align-items: center; }
+.lg-tip { gap: 6px; align-items: center; }

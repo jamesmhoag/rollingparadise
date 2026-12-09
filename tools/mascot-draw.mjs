@@ -225,6 +225,11 @@ const ART = {
     ['o', C(316, 208, 16)],
     ['x', C(320, 204, 5), band([[380, 254], [470, 258]], 5)],
   ],
+  // the Hi-Los' mark: the high card's arrow up and the low card's down, side by side
+  'th.hilo': [
+    ['f', P([[60, 230], [170, 60], [280, 230], [215, 230], [215, 470], [125, 470], [125, 230]]), P([[232, 282], [342, 452], [452, 282], [387, 282], [387, 42], [297, 42], [297, 282]])],
+    ['x', band([[170, 330], [170, 430]], 16), band([[342, 70], [342, 170]], 16)],
+  ],
   // the otter's head face on: the broad flat head, the small round ears, the light muzzle and whiskered cheeks, the nose
   'otter.front': [
     ['f', E(256, 236, 170, 140), S(C(110, 150, 30)), E(256, 380, 120, 90)],
