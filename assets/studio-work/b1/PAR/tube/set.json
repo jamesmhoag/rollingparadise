@@ -1,0 +1,16 @@
+{
+  "studio": "tube",
+  "club": "PAR",
+  "batch": 1,
+  "subject": "bear",
+  "town": "Paradise",
+  "letters": { "theme": "P", "subject": "P", "dual": "PB" },
+  "palette": { "k": "#0c0a1f", "s": "#2b2163", "p": "#5440a8", "a": "#ff3d9e", "e": "#3ce4ff", "w": "#fff3dc" },
+  "about": {
+    "action": "The Paradise grizzly at full charge, three-quarter, hump up and claws out, lit by the strip's pink and cyan neon with speed streaks behind.",
+    "head": "The same grizzly close up: a three-quarter roar under a crushing brow, slit eyes glowing cyan, pink neon on the back of the skull.",
+    "theme": "A chrome italic P standing on the Paradise horizon in front of a sliced neon sunset: the casino resort after dark.",
+    "subject": "The P is the bear: its bowl is the grizzly's head in profile, its counter the bared teeth, its stem a foreleg ending in claws.",
+    "dual": "P and B in chrome italic sharing one stroke: the P's round bowl closes on the B's stem."
+  }
+}
