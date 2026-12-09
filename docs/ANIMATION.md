@@ -1534,6 +1534,21 @@ wrap to ground), down to up, the whistle (run to walk), the huddle break (bent t
   grass or down on to it 0.36 s, out of the stance into the drive 0.24 s, into or out of a run 0.2 s, the rest 0.14 s),
   and the snap now blends out of the stance the man held set rather than switching in the first frame.
 
+- **The huddle** (6): bent in the ring, hands on the knees, heads up to the man calling it.
+- **The line** (7): the pass set (feet outside the hips, knees over the ankles, hips down, chest square, the hands up
+  to punch), the run block (low, the back leg driving, the hands inside), the rush (low, one arm long, the other
+  ripping up), each written on the rig from its reference.
+- **The passer** (8): the set (the ball at the chest in both hands), cocked (side on, a short stride, the ball up
+  behind the head with the elbow at shoulder height, the front arm at the target), the release (square, the hand
+  ahead of and above the shoulder, the front knee braced, the back heel up) and the follow (the hand across and down,
+  the back leg coming through), from Fleisig's comparison of the pass with the pitch.
+- **The wrap** (12, first part): the shoulder on the thigh, the head across and up, the arms clamped, the feet driving.
+- **The kicking game** (14, first part): the holder on one knee with the hands to the spot, the punter's leg up
+  through the ball at full extension.
+- **The officials** (15, first part): first down, holding, interference, personal foul, face mask.
+- **Celebrations** (16, first part): the spike, a finger to the sky, both arms up, hands on the hips.
+- **The helmet** fits every head at one real size on the head's own crown (GT-4d).
+
 Next, in order: the walk and the run on the rig's gaits (5), the huddle (6), the line's blocks (7), the passer's drop,
 set and throw (8), the carrier's tuck and moves (9), coverage (10), the catch (11), the tackle and being tackled by
 direction (12), down and up (13), the kicking game (14), the officials' signals (15), celebrations (16), the pre-game and

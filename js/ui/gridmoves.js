@@ -57,6 +57,44 @@ const STAND = {
   stDB: { root: { tilt: 24 }, spine: { flex: 12 }, look: { flex: -30 }, hip: { L: { flex: 40, abd: 8 }, R: { flex: 10, abd: 8 } }, knee: { L: { flex: 44 }, R: { flex: 32 } }, ankle: { L: { flex: 22 }, R: { flex: 14 } }, toe: { up: 22 }, shoulder: { flex: 10, abd: 14 }, elbow: { flex: 60 }, hand: 'open' },
   under: { root: { tilt: 22 }, spine: { flex: 14 }, look: { flex: -30 }, hip: { flex: 32, abd: 14 }, knee: { flex: 42 }, ankle: { flex: 18 }, hand: 'open' },
   gun: { root: { tilt: 10 }, spine: { flex: 8 }, look: { flex: -12 }, hip: { flex: 16, abd: 12 }, knee: { flex: 24 }, ankle: { flex: 12 }, hand: 'spread' },
+  // 6. THE HUDDLE: bent forward in the ring, the hands on the knees, the head up to the man calling it.
+  huddle: { root: { tilt: 38 }, spine: { flex: 14 }, look: { flex: -34 }, hip: { flex: 48, abd: 12 }, knee: { flex: 32 }, ankle: { flex: 14 }, hand: 'open' },
+  // 7. THE LINE (Coaches Insider, the elements of pass protection; USA Football's OL fundamentals). The pass set: feet
+  // outside the hips, the knees over the ankles and bent, the hips down inside the knees, the chest up and square, the
+  // chin tucked, the hands up ready to punch (elbows in, thumbs up). The run block: off the ball low, the hips under,
+  // the back leg driving, the hands inside on the man's chest, the head up. The rush: low, one arm long into the
+  // blocker's chest, the other ripping up under.
+  olSet: { root: { tilt: 24 }, spine: { flex: 6 }, look: { flex: -20 }, hip: { L: { flex: 56, abd: 22 }, R: { flex: 46, abd: 20 } }, knee: { L: { flex: 66 }, R: { flex: 58 } }, ankle: { L: { flex: 26 }, R: { flex: 22 } }, hand: 'open' },
+  drive: { root: { tilt: 48 }, spine: { flex: 2 }, look: { flex: -44 }, hip: { L: { flex: 22, abd: 14 }, R: { flex: 74, abd: 12 } }, knee: { L: { flex: 26 }, R: { flex: 76 } }, ankle: { L: { flex: 10 }, R: { flex: 30 } }, toe: { L: { up: 40 } }, hand: 'spread' },
+  rush: { root: { tilt: 44 }, spine: { flex: 4, twist: -10 }, look: { flex: -40 }, hip: { L: { flex: 70, abd: 12 }, R: { flex: 18, abd: 12 } }, knee: { L: { flex: 72 }, R: { flex: 22 } }, ankle: { L: { flex: 28 }, R: { flex: 8 } }, toe: { R: { up: 42 } }, hand: { L: 'spread', R: 'fist' } },
+  // 8. THE PASSER (VIQTORY's drops; Fleisig et al. 1996, passing against pitching: a shorter stride and a more upright
+  // trunk than a pitch, the shoulder turning early, the elbow leading through cocking and release, less trunk and knee
+  // bend after). The set: up, knees soft, the ball at the chest in both hands. Cocked: side on, the front foot out a
+  // short stride, the weight back, the ball up behind the head with the elbow at shoulder height, the front arm out at
+  // the target. The release: square, the hand ahead of and above the throwing shoulder, the front knee braced, the back
+  // heel up, the front arm pulled in. The follow: the hand on down across the body, the back leg coming through.
+  qbSet: { root: { tilt: 10 }, spine: { flex: 6 }, look: { flex: -10 }, hip: { L: { flex: 22, abd: 12 }, R: { flex: 14, abd: 12 } }, knee: { L: { flex: 26 }, R: { flex: 22 } }, ankle: { flex: 12 }, hand: 'spread' },
+  cock: { root: { yaw: -30, tilt: 4 }, spine: { flex: -4, twist: -34 }, look: { flex: -6, twist: 50 }, hip: { L: { flex: 34, abd: 10 }, R: { flex: -14, abd: 10 } }, knee: { L: { flex: 18 }, R: { flex: 30 } }, ankle: { L: { flex: 6 }, R: { flex: 12 } }, hand: { L: 'open', R: 'spread' } },
+  release: { root: { yaw: 6, tilt: 12 }, spine: { flex: 14, twist: 14 }, look: { flex: -10, twist: -12 }, hip: { L: { flex: 34, abd: 10 }, R: { flex: -22, abd: 8 } }, knee: { L: { flex: 14 }, R: { flex: 26 } }, ankle: { L: { flex: 8 }, R: { flex: -18 } }, toe: { R: { up: 44 } }, hand: { L: 'fist', R: 'open' } },
+  follow: { root: { yaw: 22, tilt: 22 }, spine: { flex: 22, twist: 20 }, look: { flex: -4, twist: -24 }, hip: { L: { flex: 40, abd: 10 }, R: { flex: -8, abd: 10 } }, knee: { L: { flex: 24 }, R: { flex: 40 } }, ankle: { L: { flex: 12 }, R: { flex: -30 } }, toe: { R: { up: 50 } }, hand: { L: 'fist', R: 'relaxed' } },
+  // the holder on one knee, the hands out to the spot; the punter's leg up through the ball at full extension
+  holdK: { root: { tilt: 14 }, spine: { flex: 22 }, look: { flex: -26 }, hip: { L: { flex: 92, abd: 10 }, R: { flex: -4, abd: 8 } }, knee: { L: { flex: 96 }, R: { flex: 112 } }, ankle: { L: { flex: 6 }, R: { flex: -40 } }, hand: 'spread' },
+  punt: { root: { tilt: -14 }, spine: { flex: -6 }, look: { flex: -14 }, hip: { L: { flex: 4, abd: 8 }, R: { flex: 104, abd: 6 } }, knee: { L: { flex: 12 }, R: { flex: 8 } }, ankle: { L: { flex: -26 }, R: { flex: -44 } }, toe: { L: { up: 40 } }, shoulder: { L: { flex: 60, abd: 40 }, R: { flex: 20, abd: 50 } }, elbow: { flex: 20 }, hand: 'open' },
+  // 9 and 12. THE BALL CARRIED and THE TACKLE (USA Football: the five fights, track, prepare, connect, accelerate,
+  // finish; thigh and drive). The wrap: the shoulder on the runner's thigh, the head across and up, the hips through,
+  // the arms ripped up and clamped round him, the feet driving.
+  wrap: { root: { tilt: 56 }, spine: { flex: 4 }, look: { flex: -50 }, hip: { L: { flex: 18, abd: 10 }, R: { flex: 70, abd: 12 } }, knee: { L: { flex: 20 }, R: { flex: 70 } }, ankle: { L: { flex: 6 }, R: { flex: 30 } }, toe: { L: { up: 44 } }, hand: 'grip' },
+  // 15. THE OFFICIALS (the NFL's guide to the signals): a first down (an arm straight out toward the goal), holding
+  // (a hand gripping the other wrist at the chest), interference (both hands pushed out from the shoulders), a personal
+  // foul (one wrist striking the other over the head), a face mask (a hand pulling down in front of the face)
+  sigFirst: { spine: { flex: -2 }, look: { flex: -4 }, hip: { flex: 3, abd: 9 }, knee: { flex: 6 }, ankle: { flex: 3 }, shoulder: { L: { flex: 4, abd: 12 }, R: { flex: 92, abd: 4 } }, elbow: { L: { flex: 18 }, R: { flex: 2 } }, hand: { L: 'relaxed', R: 'point' } },
+  sigHold: { spine: { flex: -2 }, look: { flex: -4 }, hip: { flex: 3, abd: 9 }, knee: { flex: 6 }, ankle: { flex: 3 }, hand: { L: 'fist', R: 'grip' } },
+  sigPush: { spine: { flex: 2 }, look: { flex: -4 }, hip: { flex: 3, abd: 9 }, knee: { flex: 8 }, ankle: { flex: 4 }, hand: 'spread' },
+  sigChop: { spine: { flex: -6 }, look: { flex: -10 }, hip: { flex: 3, abd: 9 }, knee: { flex: 6 }, ankle: { flex: 3 }, hand: { L: 'open', R: 'open' } },
+  sigMask: { spine: { flex: -2 }, look: { flex: -4 }, hip: { flex: 3, abd: 9 }, knee: { flex: 6 }, ankle: { flex: 3 }, shoulder: { L: { flex: 4, abd: 12 } }, elbow: { L: { flex: 18 } }, hand: { L: 'relaxed', R: 'grip' } },
+  // 16. CELEBRATIONS: the spike (the ball thrown down hard, the body over it), a finger to the sky
+  spike: { root: { tilt: 26 }, spine: { flex: 26 }, look: { flex: 20 }, hip: { L: { flex: 44, abd: 8 }, R: { flex: 10, abd: 8 } }, knee: { L: { flex: 50 }, R: { flex: 18 } }, ankle: { L: { flex: 20 } }, shoulder: { L: { flex: -10, abd: 34 }, R: { flex: 34, abd: 8 } }, elbow: { L: { flex: 40 }, R: { flex: 2 } }, hand: { L: 'fist', R: 'open' } },
+  sky: { spine: { flex: -6 }, look: { flex: -36 }, hip: { flex: 4, abd: 8 }, knee: { flex: 8 }, ankle: { flex: 4 }, shoulder: { L: { flex: 10, abd: 14 }, R: { flex: 174, abd: 8 } }, elbow: { L: { flex: 30 }, R: { flex: 4 } }, hand: { L: 'fist', R: 'point' } },
   // sitting on the bench: the thighs level, the shins down to the grass, the feet flat; forward on the knees, or back
   sitFwd: { root: { tilt: 18 }, spine: { flex: 22 }, look: { flex: -14 }, hip: { flex: 92, abd: 12 }, knee: { flex: 92 }, ankle: { flex: 2 }, hand: 'relaxed' },
   sitBack: { root: { tilt: -6 }, spine: { flex: -4 }, look: { flex: 2 }, hip: { L: { flex: 84, abd: 14 }, R: { flex: 70, abd: 10 } }, knee: { L: { flex: 92 }, R: { flex: 64 } }, ankle: { L: { flex: 2 }, R: { flex: -10 } }, shoulder: { flex: -12, abd: 18 }, elbow: { flex: 30 }, hand: 'relaxed' },
@@ -85,6 +123,20 @@ const REACH = {
   under: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'pelvis', 0.42, -0.1, sg(s) * 0.03), [0, -0.5, sg(s)]), Q),
   gun: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.3, -0.16, sg(s) * 0.09), [0, -1, sg(s)]), Q),
   stDB: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'pelvis', 0.14, 0.12, sg(s) * 0.22), [0, -0.5, sg(s)]), Q),
+  huddle: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, `knee${s}`, 0.05, 0.08, sg(s) * 0.02), [0, 0, sg(s)]), Q),
+  olSet: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.26, -0.18, sg(s) * 0.11), [-0.2, -1, sg(s) * 0.4]), Q),
+  drive: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.5, -0.02, sg(s) * 0.12), [-0.2, -1, sg(s) * 0.4]), Q),
+  rush: (Q, J) => armTo(armTo(Q, BODY, 'L', at(J, 'notch', 0.6, 0.0, -0.04), [0, -1, -0.5]), BODY, 'R', at(J, 'notch', 0.32, 0.1, 0.14), [-0.3, -1, 1]),
+  qbSet: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.22, -0.12, sg(s) * 0.05), [0, -1, sg(s)]), Q),
+  cock: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'head', -0.18, 0.08, 0.24), [-0.2, -1, 1]), BODY, 'L', at(J, 'notch', 0.46, 0.04, -0.1), [0, -1, -1]),
+  release: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'shoulderR', 0.4, 0.3, -0.02), [0, -1, 1]), BODY, 'L', at(J, 'notch', 0.14, -0.2, -0.12), [0, -1, -1]),
+  follow: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'pelvis', 0.32, 0.02, -0.3), [0, -0.3, 1]), BODY, 'L', at(J, 'notch', 0.08, -0.24, -0.18), [0, -1, -1]),
+  holdK: (Q, J) => armTo(armTo(Q, BODY, 'R', ground(J, 'shoulderR', 0.34, 0.06), [0, 0.5, 1]), BODY, 'L', at(J, 'shoulderL', 0.42, -0.28, 0.12), [0, 0, -1]),
+  wrap: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.5, -0.3, -sg(s) * 0.05), [0, -1, sg(s)]), Q),
+  sigHold: (Q, J) => armTo(armTo(Q, BODY, 'L', at(J, 'notch', 0.26, -0.2, 0.0), [0, -1, -1]), BODY, 'R', at(J, 'notch', 0.26, -0.24, 0.04), [0, -1, 1]),
+  sigPush: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, `shoulder${s}`, 0.5, 0.0, 0.0), [0, -1, sg(s)]), Q),
+  sigChop: (Q, J) => armTo(armTo(Q, BODY, 'L', at(J, 'crown', 0.06, 0.2, 0.02), [0, 0.3, -1]), BODY, 'R', at(J, 'crown', 0.08, 0.3, 0.08), [0, 0.3, 1]),
+  sigMask: (Q, J) => armTo(Q, BODY, 'R', at(J, 'head', 0.24, -0.08, 0.02), [0, -1, 1]),
   sitFwd: (Q, J) => onKnees(Q, J, 0.06, 0.05, 0.04), sitDown: (Q, J) => onKnees(Q, J, 0.12, -0.02, 0.08),
 };
 // (the forearms on the knees, sat)
