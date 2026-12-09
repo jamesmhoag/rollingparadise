@@ -188,6 +188,14 @@ About one ball in ten past the fence comes over low enough to leap for: a leap a
 
 With the read an edge the league bats about .26 with an on-base of .32 (it had been about .35), close to the majors' .24–.25, and walks are drawn by the count and the situation.
 
+**9 December: the stat checks find what is broken, they are not targets.** A check that asks for an average (the top of the order reaching base more than the boopers) moved the sim toward it; the changes made for it are out, and the checks are now bounds that catch a sim pegged at either end (no spot in the order under .15 or over .55 on base; nobody kicking a dinger one time in five; no kind of ball in play a sure hit or a sure out; over a season no side winning or losing almost every game). The averages are the report's. Two physical fixes instead of tuning:
+- **The ball rolls as a rubber ball does** (`BALL.kickball.rolls` 0.3): the surfaces' rolling slowdown was a match football's on a pitch (14–20 ft/s²); a 10" playground ball slows about 4–6 ft/s² on short grass, as the FIFA roll test has a match ball. Grounders now die at 180 ft, not 70.
+- **Fielding is the resolver's:** fewer hits come from fielders getting to balls (their first step, speed, turn and reach from their chasing PAST), not from more pitches off the plate.
+
+Since then the league bats about .22, on base .29, 6.5 runs a match. Played at even (KS-3, docs/KICKBALL.md) the best team over a hundred games goes about 61-39, the worst 34-66.
+
+**Found by the season check, not yet changed:** a season's dinger leader kicks about 80 in a hundred games (the majors' best is about 50 in 162). The power is concentrated in the boopers: the fourth spot hits about a dinger a match. The likely cause is physical: the kick's top speed off the foot (`kickV`, 114 ft/s, about 78 mph) is a professional football striker's, where a 10" rubber ball kicked in sneakers goes perhaps 50–60 mph. Cutting it to 92 ft/s (tried) takes runs to 3 a match and dingers to 0.35, a different game with the fielders where they stand, so it is the owner's call.
+
 The read table now fools a kicker half the time, part-reads three in eight and reads one in eight in full (only off the heat and the quick roll). With a quarter read in full, square kicks were 50 a match and runs 13.
 
 **The read is an edge, not a verdict** (8 December, later). The owner's note: reading was overdone; a read pitch can still look like a strike, and reading it only gives the kicker details that improve their chance and the kick. The read table's result now moves the kicker's guess toward the roll, never to it:
@@ -195,11 +203,11 @@ The read table now fools a kicker half the time, part-reads three in eight and r
 - **part read** (ESCAPE): the one thing read (by the winning play: the line, the pace, or the delivery) steps one toward it;
 - **fooled** (LOSE): the guess is the kicker's own, sat on by what they mean to do.
 
-Whether it looks like a strike is separate: read or not, a roll on the black is the kicker's eye (`blackEye`), a late-moving one fools a lesser eye (`chaseEye`), and the count decides the take. 3-0 is taken; the first roll is taken by a patient eye (`patience`); a table-setter, a kicker with little power whose job is to get on (`workPow`), works the count and takes until there is a strike on them unless they have it read; with two strikes anything close is protected.
+Whether it looks like a strike is separate: read or not, a roll on the black is the kicker's eye (`blackEye`), a late-moving one fools a lesser eye (`chaseEye`), and the count decides the take. 3-0 is taken; the first roll is taken by a patient eye (`patience`); with two strikes anything close is protected. (A table-setter working the count until a strike was tried and taken out, 9 December: it was there to move a test's number.)
 
 **More situational balls.** The roller's lines by approach spread wider: attacking, the edges of the zone come in more often; working the edges, two in three off it. Walks went from 0.2 to about 6 a match and the zone rate to 53%, as the count and the situation (the pitch-around, the chase ahead in the count, nibbling at the big kickers) would have it.
 
-**The quick kickers' own kick.** The chopper (`wantChop`) is now the quickest kickers' first choice on the ground: a high hop to beat out. A grounder is for the quick with little power (`wantQuick`, scaled by speed over power).
+**The quick kickers' own kick** (`wantChop`, `wantQuick`) was raised to chase a test's number and is back where it was (9 December).
 
 **Fielding by where the ball is against the fielder** (`FIELD_STYLE`, FS-1, FS-2). How a ball is fielded decides how hard the take is (the field or catch matchup's hardness), what going wrong can mean, how long until a throw can go (the gather and the release), and how true that throw can be (added to the throw matchup's hardness):
 
@@ -224,5 +232,6 @@ A fielder who can reach a ground ball a little later (`setWait`) and be set in f
 ### Kickball: still open
 1. The base coach's decision is a matchup between the runner's reading and the fielder's arm; the coaches themselves carry no PAST.
 2. The roller's approach and pitch are weighted picks from the situation, as Grid Iron's calls are: a choice, not a meeting of two players. Once rollers and kickers carry a book on each other, it could become the call against the read.
-3. The leadoff kickers reach base about as often as the bottom of the order (.33 against .33) and less than the boopers, who are walked more (pitched around and nibbled at). On the balls they put in play they reach far more (.32 against .26): the speed is there; the walks are not, since their eye is only average.
+3. The leadoff kickers, with the tuning that chased KP-5 taken out, reach base least (.21–.26): they mean to put it on the ground, and almost every ground ball is fielded (a kickball off the foot is slow against fielders this quick). The kick they choose is still a weight on the situation, not their best chance; choosing from what works for them is open.
 4. Doubled-off is 1.4 a match: runners who strayed on a catch that looked hard, a rule kept as it was.
+5. The dinger leader's pace (above).

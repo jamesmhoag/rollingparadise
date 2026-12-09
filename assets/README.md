@@ -42,10 +42,12 @@ Every tune and every loop layer also comes as a chiptune version in `assets/musi
 
 ## The teams' marks
 
-The Grid Iron marks are vector art (`js/content/gridlogos.js`), drawn at whatever size the picture wants them. Their mascots are side-on silhouettes in `js/content/logoart.js`:
+The teams' marks (Grid Iron's and Kickball's) are vector art (`js/content/gridlogos.js`), drawn at whatever size the picture wants them. Their mascots are side-on silhouettes in `js/content/logoart.js`:
 
 - bear, elk, vulture, elephant, scorpion, heron, raven, camel, rabbit, bison, gorilla, boar, kangaroo, bull, goose, swan and turtle from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/);
 - hippo, otter, horse, frog and locust from [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
 - wolf and crocodile drawn for this game.
+
+Kickball's twenty-four mascots and the rest to choose from in the Logo maker (fox, beaver, bison, boar, rooster, flamingo, tortoise, squirrel, penguin, rabbit, kangaroo, gorilla, armadillo, toucan, pig, sheep, duck, goose, ostrich, kiwi, snail, dolphin, piranha, mammoth; owl, badger, bull, cow, frog, gecko, crab, octopus, turtle, seahorse, hummingbird, swan, lion, hedgehog, porcupine, sloth, bee, goat, donkey, koala, anteater, salamander, manta, finch, panda, tiger, ant, dragonfly) are from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), taken from the `@iconify-json/game-icons` package.
 
 Their lettering is the outlines of the display faces in `assets/fonts/` (SIL OFL), cut into `js/content/logofonts.js` by `tools/logo-fonts.py`.

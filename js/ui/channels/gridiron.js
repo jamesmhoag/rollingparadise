@@ -12,7 +12,8 @@ import { W, E, S, K, H, M, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_
 import { frame } from '../../sport/packing.js';
 import * as GI from '../../sport/gridiron.js';
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
-import { logoMask, logoSpec, lightOf, partColour } from '../../content/gridlogos.js';
+import { logoMask, logoSpec } from '../../content/gridlogos.js';
+import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen, seen as noteSeen } from '../intents.js';
@@ -886,12 +887,7 @@ function flagThing(scr, list, c, F, u, sec) {
     if (v < 1) { const fl = Math.floor(sec * 14) % 2; scr.rect(px - (fl ? n : 0), py - n, n * 2 - (fl ? 0 : 1), n + fl, W); scr.set(px + n, py - n + 1, H); } // (tumbling, the cloth flopping over its weight)
     else { const g = onScreen(c, [x, 0, z]); if (g) { scr.rect(Math.round(g[0]) - n, Math.round(g[1]) - 1, n * 2 + 1, Math.max(1, Math.round(n * 0.6)), W); scr.set(Math.round(g[0]) + n + 1, Math.round(g[1]) - 1, H); } } });
 }
-// GT-6 a team's mark at half size (six pixels square), for the bug: every other pixel of it
-// (a mark's part in the TV's greens, by how light its colour is)
-const toneOfPart = (team, g) => { const l = lightOf(partColour(logoSpec(team), g)); return l > 0.78 ? W : l > 0.55 ? H : l > 0.35 ? E : M; };
-function drawLogoSmall(scr, team, x, y) { const m = logoMask(logoSpec(team), 6, { bare: true }); for (let v = 0; v < 6; v++) for (let u = 0; u < 6; u++) { const g = m[v * 6 + u]; if (g) scr.rect(x + u, y + v - 1, 1, 1, toneOfPart(team, g)); } }
-// GT-6 a team's mark drawn on the picture at (x, y), px a pixel's size: the letter in white, the mascot's part in the hint
-function drawLogo(scr, team, x, y, px = 1) { const n = 11 * px, m = logoMask(logoSpec(team), n); for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) { const g = m[v * n + u]; if (g) scr.set(x + u, y + v, toneOfPart(team, g)); } } // (GT-6b drawn at its size: the picture's pixels, not the mark's)
+// GT-6 a team's mark at half size (six pixels square), for the bug, and on the picture (ui/marks.js)
 // ---------- the bar (GB-7, GB-8) ----------
 const clockText = (secs) => { const s = Math.max(0, Math.ceil(secs)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const QN = ['1ST', '2ND', '3RD', '4TH'], DN = ['1ST', '2ND', '3RD', '4TH'];

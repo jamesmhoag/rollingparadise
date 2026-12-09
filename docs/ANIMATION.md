@@ -1362,3 +1362,10 @@ Checked:
 - AN-12: over 400 plays no runner goes from the dirt straight to standing, and none moves while getting up.
 
 **Sheets:** the ways up from the side and from in front, the catches at every angle, the dives and the get-ups in replays (the field's 3D cameras).
+
+### Kickball: the crowd at its seats (9 December)
+The owner's note: in some camera angles the crowd was drawn at the wrong scale and stayed put. The stands were painted on the outfield wall's own surface (and on a flat face along each foul side), so a camera near the wall saw a wall of heads as big as the fielder's, all at the wall's distance.
+
+Now (`parkBeyond` in `js/ui/channels/kickball.js`) the stands rise back from the wall: an 8 ft walkway behind its top, then rows 1.8 ft up and 3 ft back each, behind the outfield fence and along both foul sides. Each ray past the wall is followed until it meets them, so every face is as far off as its seat: they shrink up the stand, and a camera at the wall looks up at them. Where one pixel covers more than a seat (across: a seat's width at that distance; up the stand: as many rows as a low camera sees edge on), the stand is a speckle of seats fixed to the seats, coarser by powers of two, never a moiré of rows sampled a pixel apart.
+
+The marks (`js/ui/marks.js`, from Grid Iron's channel): each Kickball side's mark by its code in the score box, and either side of its name on the card before a match.

@@ -10,14 +10,13 @@ import * as D from '../data.js';
 import * as B from '../build/draft.js';
 import { draftForm, rangeIn, colourIn, textIn, pick, checkIn } from './form.js';
 import { t } from '../text.js';
-import { GRID } from '../content/gridteams.js';
-import { logoSpec, logoSvg, logoMask, partColour, lightOf, defaultLogo, SHAPE_IDS, ART_IDS, FACE_IDS, FILLS } from '../content/gridlogos.js';
+import { logoSpec, logoSvg, logoMask, partColour, lightOf, defaultLogo, SHAPE_IDS, ART_IDS, FACE_IDS, FILLS, MARKED } from '../content/gridlogos.js';
 import { LOGO_FACES } from '../content/logofonts.js';
 
 const GREENS = ['#0f1f14', '#2b4a2e', '#4f7a4a', '#7fa673', '#b6d29b', '#e6f2cf']; // (the TV's six, darkest first)
 const tvTone = (hex) => { const l = lightOf(hex); return l > 0.78 ? GREENS[5] : l > 0.55 ? GREENS[4] : l > 0.35 ? GREENS[3] : GREENS[2]; };
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const specOf = (code) => clone(logoSpec({ code, name: GRID.find((x) => x.code === code)?.name }));
+const specOf = (code) => clone(logoSpec({ code, name: MARKED.find((x) => x.code === code)?.name }));
 // the mark as the TV draws it, n pixels across, shown z times bigger
 function tvPicture(spec, n, z, bare = false) {
   const c = h('canvas', { width: n, height: n, class: 'lg-pic', title: t('logo.tvAt', { n }) }), x = c.getContext('2d'), m = logoMask(spec, n, { bare });
@@ -25,9 +24,10 @@ function tvPicture(spec, n, z, bare = false) {
   c.style.width = c.style.height = `${n * z}px`; return c;
 }
 const svgBox = (spec, w, cls = '') => { const d = h('div', { class: `lg-svg ${cls}` }); d.innerHTML = logoSvg(spec, w); return d; };
-export const logoKeys = () => GRID.map((tm) => tm.code);
+export const logoKeys = () => MARKED.map((tm) => tm.code);
+// the teams by league, each league under its name (Grid Iron's twelve, Kickball's twenty-four)
 export function logoList(key, pick2) {
-  return GRID.map((tm) => h('button', { class: `b-item ${key === tm.code ? 'on' : ''} ${B.changed(D.subPath('LOGOS', tm.code)) ? 'ch' : ''}`, onclick: () => pick2(tm.code) }, h('span', { class: 'row' }, svgBox(specOf(tm.code), 26, 'lg-thumb'), h('b', { text: ` ${tm.name}` })), h('small', { text: tm.code })));
+  return MARKED.flatMap((tm, i) => [...(i === 0 || MARKED[i - 1].league !== tm.league ? [h('h4', { class: 'lg-league', text: t(`logo.league.${tm.league}`) })] : []), h('button', { class: `b-item ${key === tm.code ? 'on' : ''} ${B.changed(D.subPath('LOGOS', tm.code)) ? 'ch' : ''}`, onclick: () => pick2(tm.code) }, h('span', { class: 'row' }, svgBox(specOf(tm.code), 26, 'lg-thumb'), h('b', { text: ` ${tm.name}` })), h('small', { text: tm.code }))]);
 }
 // starting points, from the team's own animal and colours
 const TEMPLATES = {
@@ -41,7 +41,7 @@ const NEW = { shape: () => ({ k: 'shape', id: 'circle', x: 0.5, y: 0.5, w: 0.6, 
 const SEL = new Map(); // (the layer picked, by team)
 const VIEW = 320;
 export function logoMaker(code, redraw) {
-  const tm = GRID.find((x) => x.code === code) || { name: code, mascot: 'bear' }, F = draftForm(D.subPath('LOGOS', code), redraw), spec = specOf(code), L = spec.layers;
+  const tm = MARKED.find((x) => x.code === code) || { name: code, mascot: 'bear' }, F = draftForm(D.subPath('LOGOS', code), redraw), spec = specOf(code), L = spec.layers;
   const animal = ART_IDS.includes(tm.mascot) ? tm.mascot : ART_IDS[0], city = tm.name.split(' ').slice(-1)[0];
   let sel = Math.min(SEL.get(code) ?? L.length - 1, L.length - 1); const pickL = (i) => { SEL.set(code, i); redraw(); };
   const commit = (s2) => F.set([], s2), edit = (fn) => { const s2 = clone(spec); fn(s2); commit(s2); };

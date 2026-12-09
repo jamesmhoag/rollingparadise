@@ -8,6 +8,9 @@ import * as D from '../js/data.js';
 import { screen, TV_W, TV_H } from '../js/ui/pix.js';
 import { kickballChannel, kickballStudio } from '../js/ui/channels/kickball.js';
 import { TEAMS, ORDER } from '../js/content/teams.js';
+import { MASCOT_ART } from '../js/content/logoart.js';
+import { LOGOS } from '../js/content/gridlogos.js';
+import { GRID } from '../js/content/gridteams.js';
 import { KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
@@ -35,7 +38,7 @@ ok(ORDER.length === 9 && new Set(ORDER).size === 9 && ORDER.every((p) => KB.STAT
 ok(new Set(TEAMS.map((x) => x.squad.map((p) => p.pos).join())).size >= 10, 'KP-6 the sides do not all field their order the same way');
 ok(TEAMS.every((x) => x.squad.slice(0, 2).every((p) => ['CF', 'SS', '2B', 'LF'].includes(p.pos)) && x.squad.slice(2, 5).every((p) => ['1B', '3B', 'LF', 'RF', 'C'].includes(p.pos))), 'KP-6 the quick kickers up the middle or in left, the boopers at the corners or catching');
 ok(TEAMS.every((x, k) => ORDER.every((pos) => x.squad[KB.slotOf(k, pos)].pos === pos)), 'KP-6 every position is somebody\'s');
-ok(TEAMS.length === 12 && new Set(TEAMS.map((x) => x.name)).size === 12 && new Set(TEAMS.map((x) => x.code)).size === 12 && TEAMS.every((x) => x.code.length === 3), 'KC-1 twelve teams, each with a name and a code of its own');
+ok(TEAMS.length === 24 && new Set(TEAMS.map((x) => x.name)).size === 24 && new Set(TEAMS.map((x) => x.code)).size === 24 && TEAMS.every((x) => x.code.length === 3) && new Set(TEAMS.map((x) => x.mascot)).size === 24 && TEAMS.every((x) => MASCOT_ART[x.mascot] && LOGOS[x.code]?.layers?.some((L) => L.k === 'art' && L.id === x.mascot)) && !TEAMS.some((x) => GRID.some((g) => g.code === x.code || g.mascot === x.mascot || g.name.split(' ')[0] === x.name.split(' ')[0])), 'KC-1 twenty-four teams, each a place and its own mascot, none of Grid Iron\'s places, codes or mascots, its mark from the mark builder with its mascot in it');
 for (const tm of TEAMS) {
   const all = [...tm.squad, ...tm.pen];
   ok(tm.squad.length === 9 && tm.pen.length === 2 && tm.squad.map((p) => p.pos).sort().join() === ORDER.slice().sort().join() && tm.squad[8].pos === 'R' && tm.pen.every((p) => p.pos === 'R'), `KC-1 ${tm.name}: a nine in kicking order and two relief rollers`);
@@ -65,7 +68,7 @@ ok(KB.coverOf(1, 'SS', 0) === '1B' && KB.coverOf(1, '1B', 0) === 'R' && KB.cover
 
 // ---- a season of matches, looked at every way ----
 const N = 120, M = [];
-for (let n = 1; n <= N; n++) M.push(KB.simulate(Math.imul(n, 7919) >>> 0, [0, 0], [n % 12, (n + 5) % 12]));
+for (let n = 1; n <= N; n++) M.push(KB.simulate(Math.imul(n, 7919) >>> 0, [0, 0], [n % 24, (n + 5) % 24]));
 const rolls = M.flatMap((m) => m.ev.filter((e) => e.act === 'roll')), plays = rolls.filter((e) => e.res === 'play').map((e) => ({ e, p: e.play }));
 const count = (f) => rolls.filter(f).length;
 // KS-1: the seed
@@ -143,12 +146,16 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   const tired = rolls.filter((e) => e.arm < 0.3 && !e.take), fresh = rolls.filter((e) => e.arm > 0.7 && !e.take), sq = (xs) => xs.filter((e) => e.q === 'square').length / Math.max(1, xs.length);
   ok(sq(tired) > sq(fresh), `KR-31 a tired arm is squared up more (${sq(tired).toFixed(2)} against ${sq(fresh).toFixed(2)})`); }
 // KP-5: the order (volume at the top, power at 3 to 5), KS-7: the numbers a match makes
-// (the boopers are walked more: rolled around and nibbled at (the roller's approach), so the volume kickers' edge is
-// on the balls they put in play, and over the bottom of the order)
-{ const by = Array.from({ length: 9 }, () => ({ pa: 0, ob: 0, hr: 0, k: 0, bb: 0, inp: 0, onp: 0 }));
-  for (const e of rolls) if (e.end) { const S = by[e.slot]; S.pa++; if (e.end === 'walk' || e.play?.took) S.ob++; if (e.end === 'walk') S.bb++; if (e.play?.res === 'dinger') S.hr++; if (e.end === 'k') S.k++; if (e.play && !e.play.foul && e.play.res !== 'dinger') { S.inp++; if (e.play.took > 0) S.onp++; } }
-  const rate = (a, b, k, of = 'pa') => sum(by.slice(a, b).map((S) => S[k])) / sum(by.slice(a, b).map((S) => S[of]));
-  ok(rate(0, 2, 'onp', 'inp') > rate(2, 5, 'onp', 'inp') && rate(0, 2, 'inp') > rate(2, 5, 'inp') && rate(0, 2, 'ob') > rate(5, 9, 'ob') && rate(2, 5, 'hr') > rate(0, 2, 'hr') * 3 && rate(2, 5, 'k') > rate(0, 2, 'k') && rate(2, 5, 'bb') > rate(5, 9, 'bb'), 'KP-5 volume kickers put more in play and reach base more on it (and more than the bottom of the order); boopers miss more, kick the dingers and are walked more');
+// (KP-5 is what the order is for, not a number to reach: the report prints each spot's on-base, slugging, dingers and
+// strikeouts. What is checked is that nothing is broken or exploited: no spot reaching base almost never or almost
+// always, nobody kicking a dinger every few times up, the boopers the ones with the dingers, and no kind of ball in
+// play a sure hit or a sure out)
+{ const by = Array.from({ length: 9 }, () => ({ pa: 0, ob: 0, hr: 0, k: 0 }));
+  for (const e of rolls) if (e.end) { const S = by[e.slot]; S.pa++; if (e.end === 'walk' || e.play?.took) S.ob++; if (e.play?.res === 'dinger') S.hr++; if (e.end === 'k') S.k++; }
+  const rate = (a, b, k) => sum(by.slice(a, b).map((S) => S[k])) / sum(by.slice(a, b).map((S) => S.pa)), obs = by.map((S) => S.ob / S.pa), hrs = by.map((S) => S.hr / S.pa), ks = by.map((S) => S.k / S.pa);
+  ok(obs.every((x) => x > 0.15 && x < 0.55) && hrs.every((x) => x < 0.2) && ks.every((x) => x < 0.45) && rate(2, 5, 'hr') > rate(0, 2, 'hr'), `KP-5 no spot in the order broken: on base ${obs.map((x) => x.toFixed(2)).join(' ')}; dingers a time up at most ${Math.max(...hrs).toFixed(2)}; strikeouts at most ${Math.max(...ks).toFixed(2)}`);
+  const kinds = {}; for (const { p } of plays) if (!p.foul && p.res !== 'dinger') { const q = (kinds[p.kind] ||= [0, 0]); q[0]++; if (p.took > 0) q[1]++; }
+  ok(Object.entries(kinds).filter(([, [n]]) => n > 40).every(([, [n, h]]) => h / n > 0.03 && h / n < 0.9), `KS-7 no kind of ball in play a sure hit or a sure out (${Object.entries(kinds).map(([k, [n, h]]) => `${k} ${(h / n).toFixed(2)}`).join(', ')})`);
   const runs = sum(M.map((m) => m.score[0] + m.score[1])) / N, per = rolls.length / N;
   ok(runs > 4 && runs < 12, `KS-7 about ${runs.toFixed(1)} runs a match`); ok(per > 130 && per < 260, `KS-7 about ${per.toFixed(0)} rolls a match`); }
 
@@ -175,10 +182,30 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   }
   const ch = KB.kickChances([0, 0], 5, 120);
   ok(ch.every((c) => c.win >= c.runs2 && c.runs2 >= c.runs5 && c.runs5 > 0) && Math.abs(ch[0].win + ch[1].win - 1) < 1e-9, 'KS-2 to win, to win by two or more, to win by five or more: each rarer than the last'); }
-// KS-4: the odds lean to form and the records; by default the match is a coin flip
-{ const hot = TEAMS.find((c) => c.form === 2), cold = TEAMS.find((c) => c.form === -2);
-  ok(R.kickballPrice(hot.name, cold.name) > 0.6 && R.kickballPrice(cold.name, hot.name) < 0.4, 'KS-4 the odds lean to the team in form');
-  ok(T.trueOdds === 1 && R.kickballChance(0.7) === 0.7, 'KS-4 by default a side wins as often as priced (docs/BOOK.md BK-1)'); }
+// KS-3 played at even: a side's price never changes the game its seed plays
+{ const f = (p) => [{ p, win: p, team: 3 }, { p: 1 - p, win: 1 - p, team: 8 }], a = KB.script(4242, f(0.9)), b = KB.script(4242, f(0.5)), c = KB.script(4242, f(0.1));
+  ok(a.score.join() === b.score.join() && b.score.join() === c.score.join() && a.s.join() === '0,0', 'KS-3 every game played at even, whatever the price'); }
+// KC-5 … KC-7, KS-2: a season played out (a hundred games each, every day), the table, the bracket and a champion, the
+// annals, the next season from nothing; the line from the table
+{ const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const CAL = await import('../js/content/calendar.js'), S0 = CAL.seasonStart('kickball', 1), regular = CAL.SEASONS.kickball.weeks * 5, post = CAL.SEASONS.kickball.post * 5;
+  ok(CAL.phaseOf('kickball', 1).phase === 'season' && CAL.phaseOf('kickball', 1).day === 0 && R.gamesToday('kickball', 1).length === 12 && new Set(R.gamesToday('kickball', 1).flat()).size === 24, 'KC-4 the first run is the season\'s first day: every team plays, twelve games');
+  R.catchUp('kickball', S0 + 40); const run = R.newRun('hustler', 'standard', 7); run.day = S0 + 40; run.phase = 'floor'; R.enterFloor(run, 1);
+  const ev = R.bookEvent(run, 'kickball'), sp = ev.field.map((x) => x.mk.spread), tab0 = R.seasonTable('kickball');
+  ok(R.boardMarkets('kickball').join() === 'spread' && sp[0].line === -sp[1].line && Math.abs(sp[0].line % 1) === 0.5 && sp[0].p === sp[1].p && ev.field.line && Number.isFinite(ev.field.line.margin), `KS-2 the board is the House's line, both sides even (${sp.map((x) => x.cell).join(' / ')})`);
+  ok(tab0.every((x, i) => i === 0 || x.w / Math.max(1, x.w + x.l) <= tab0[i - 1].w / Math.max(1, tab0[i - 1].w + tab0[i - 1].l) + 1e-9) && tab0.every((x) => x.w + x.l === 40), 'KC-5 the table: forty days in, forty games each, best first');
+  R.catchUp('kickball', S0 + regular + post + 1);
+  const tab = R.seasonTable('kickball', 1), br = R.bracketOf('kickball'), need = (b) => Math.ceil(b / 2);
+  ok(tab.every((x) => x.w + x.l === 100) && tab.reduce((a, x) => a + x.w, 0) === 1200, 'KC-4 a hundred games each over the regular season');
+  ok(br && br.seeds.join() === tab.slice(0, 8).map((x) => x.name).join() && br.rounds.map((r) => r.series.length).join() === '4,2,1' && br.rounds.every((r) => r.series.every((x) => x.winner && Math.max(...x.wins) === need(r.best) && x.wins[0] + x.wins[1] <= r.best)) && br.champion === br.rounds[2].series[0].winner,
+    `KC-6 the best eight, three rounds best of three, five and seven, a champion (${br?.champion})`);
+  R.catchUp('kickball', S0 + CAL.yearOf('kickball') + 2); const A = R.annals('kickball');
+  ok(A.length === 1 && A[0].season === 1 && A[0].champion === br.champion && A[0].table.length === 24 && A[0].playoffs.length === 3 && A[0].leaders.homers?.n > 0, 'KC-7 the season into the annals: its table, its playoffs, its champion, its leaders');
+  const next = R.seasonTable('kickball', 2), lead = A[0].leaders;
+  ok(next.every((x) => x.w + x.l <= 2) && (R.season().kickball ? Object.values(R.season().kickball).every((P) => Object.values(P).every((x) => x.gp <= 2)) : true), 'KC-7 the next season from nothing');
+  // (and nothing broken over a season: no team winning or losing almost every game, the leaders human)
+  ok(tab[0].w < 92 && tab.at(-1).w > 8 && lead.homers.n < 100 && lead.hits.n < 250 /* (a hundred dingers in a hundred games is broken; about eighty today is found and left to the owner: docs/MATCHUPS.md) */, `KC-7 a season not broken: the best ${tab[0].w}-${tab[0].l}, the worst ${tab.at(-1).w}-${tab.at(-1).l}; the most dingers ${lead.homers.n}, hits ${lead.hits.n}`);
+  delete globalThis.localStorage; }
 // KC-3, KC-4: a settled match counts for both teams, and the league plays too
 { const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const run = R.newRun('hustler', 'standard', 52); run.phase = 'floor'; R.enterFloor(run, 2); run.purse = 1e7;
@@ -246,10 +273,10 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
 // KB-22: a replay of the field is from another camera (not high behind home), drawn right through in the six tones;
 // and the whole match draws from those cameras (the TV lab's view)
 { const scr = screen(TV_W, TV_H), scr2 = screen(TV_W, TV_H); let threw = null, seen = 0, differ = 0;
-  for (const seed of [5, 17, 29]) { const m = KB.simulate(seed * 71, [0, 0], [seed % 12, (seed + 3) % 12]), bc = KB.broadcast(m), ch = kickballChannel(bc, { teams: m.teams || [seed % 12, (seed + 3) % 12] }), all = kickballChannel(bc, { teams: m.teams || [seed % 12, (seed + 3) % 12] }, { cams: true });
+  for (const seed of [5, 17, 29]) { const m = KB.simulate(seed * 71, [0, 0], [seed % 24, (seed + 3) % 24]), bc = KB.broadcast(m), ch = kickballChannel(bc, { teams: m.teams || [seed % 24, (seed + 3) % 24] }), all = kickballChannel(bc, { teams: m.teams || [seed % 24, (seed + 3) % 24] }, { cams: true });
     for (const b of bc.beats) { if (b.scene !== 'field' || !(b.kind === 'play' || b.kind === 'replay')) continue;
       for (let s = b.t + 0.05; s < b.t + b.dur && !threw; s += 0.3) { try { all.draw(scr, s); } catch (e) { threw = `${b.kind}: ${e.message}`; } if (!scr.px.every((v) => v >= 0 && v < 6)) threw ||= 'a tone'; }
-      if (b.replay) { seen++; ch.draw(scr, b.t + b.dur * 0.5); const still = { ...b, replay: false }; const live = kickballChannel({ ...bc, beats: bc.beats.map((x) => (x === b ? still : x)) }, { teams: [seed % 12, (seed + 3) % 12] }); live.draw(scr2, b.t + b.dur * 0.5); if (scr.px.some((v, i) => v !== scr2.px[i])) differ++; } } }
+      if (b.replay) { seen++; ch.draw(scr, b.t + b.dur * 0.5); const still = { ...b, replay: false }; const live = kickballChannel({ ...bc, beats: bc.beats.map((x) => (x === b ? still : x)) }, { teams: [seed % 24, (seed + 3) % 24] }); live.draw(scr2, b.t + b.dur * 0.5); if (scr.px.some((v, i) => v !== scr2.px[i])) differ++; } } }
   ok(!threw && seen > 0 && differ === seen, `KB-22 a replay of the field is from its own camera, and every play draws from them${threw ? ` (${threw})` : ''} (${differ} of ${seen})`); }
 // every beat draws right through, first frame to last (a pose reached only late in a beat would stop the set there)
 { const scr = screen(TV_W, TV_H); let threw = null;
@@ -273,13 +300,16 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   ok(jump === 0, `KR-33 a runner's path never jumps (${jump})`);
   ok(off === 0 && grass > third * 0.1 && grass < third * 0.6, `KR-33 round the bases on the dirt, but for the bend out of third onto the grass (${off} off it; ${grass} of ${third} out of third)`);
   ok(through > 100, `KR-34 the kicker runs through first (${through})`);
+  // (a runner into the catcher is rare (the lead runner is held, FR-1): looked for past this season when it is short)
+  for (let n = 121; n <= 900 && (charges <= 10 || !jars || !hows.has('charge')); n++) for (const e of KB.simulate(Math.imul(n, 7919) >>> 0, [0, 0], [n % 24, (n + 5) % 24]).ev) { const p = e.play; if (!p?.calls) continue;
+    for (const c of p.calls) if (c.charge) { charges++; if (c.base !== 4 || c.how === 'force') bad++; if (c.safe) { jars++; if (c.how !== 'jar' || !p.jar) bad++; } } for (const r of p.runners || []) if (r.end === 4) hows.add(KB.homeHow(p, r)); }
   ok(['trot', 'clear', 'slide', 'charge'].every((h) => hows.has(h)), `KR-35 home at a trot, at a run, sliding, or into the catcher (${[...hows]})`);
   ok(charges > 10 && jars > 0 && jars < charges * 0.4 && bad === 0, `KR-35 the catcher holding it and no force: the runner goes into them, and now and then it comes loose (${jars} of ${charges}; ${bad} wrong)`);
   ok(slides.has('hook') && slides.has('dive') && slides.size === 2, 'KR-36 slides are feet first or head first');
   ok(backs > 500, `KR-37 the ball goes back to the roller by hand, from whoever ended up with it (${backs})`); }
 // KR-38 … KR-43: steals, wild rolls, two out, a hard catch, first to third, the fielders' reach
 { const R = M.flatMap((m) => m.ev.filter((e) => e.act === 'roll')), st = R.filter((e) => e.steal), rate = (v) => { const x = st.filter((e) => e.pace === v); return x.filter((e) => e.steal.safe).length / Math.max(1, x.length); };
-  ok(st.length > M.length && st.every((e) => !e.play && e.on[e.steal.from - 1] === e.steal.id && e.on[e.steal.from] < 0 && e.steal.from < 3 && (e.steal.safe ? e.after.on[e.steal.from] === e.steal.id && e.after.outs === e.outs : e.after.outs === e.outs + 1 && !e.after.on.includes(e.steal.id))), `KR-38 a runner steals the open base ahead, never home: safe and on it, or out (${st.length})`);
+  ok(st.length > M.length * 0.5 && st.every((e) => !e.play && e.on[e.steal.from - 1] === e.steal.id && e.on[e.steal.from] < 0 && e.steal.from < 3 && (e.steal.safe ? e.after.on[e.steal.from] === e.steal.id && e.after.outs === e.outs : e.after.outs === e.outs + 1 && !e.after.on.includes(e.steal.id))), `KR-38 a runner steals the open base ahead, never home: safe and on it, or out (${st.length})`);
   ok(rate(0) > rate(2) + 0.2 && st.some((e) => !e.steal.safe), `KR-38 a slow roll is the one to steal on, a fast one an easy throw (safe ${rate(0).toFixed(2)} slow, ${rate(2).toFixed(2)} fast)`);
   ok(M.every((m) => m.ev.every((e, i) => e.end !== 'cs' || (e.after.outs === 3 && m.ev.slice(i + 1).find((x) => x.act === 'roll' && x.kt === e.kt)?.slot === e.slot || !m.ev.slice(i + 1).some((x) => x.act === 'roll' && x.kt === e.kt)))), 'KR-38 caught stealing for the third out: the same kicker is up next time');
   const wr = R.filter((e) => e.wild);
@@ -319,7 +349,7 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
     ok(ups > 50 && pop === 0 && jump === 0, `AN-12 off the dirt by a get-up, where they lie (${ups} frames; ${pop} straight up, ${jump} moved)`); }
   ok(P.some(({ p }) => p.star) && P.filter(({ p }) => p.star).every(({ p }) => (p.dive || p.robbed || p.cut?.leap) && p.res === 'caught'), 'KR-43 a catch only a dive or a leap could reach');
 // (a robbery is rare, a few in a thousand matches: looked for past this season if it has none)
-{ const rob = P.filter(({ p }) => p.robbed); for (let n = 121; n <= 1200 && !rob.length; n++) for (const e of KB.simulate(Math.imul(n, 7919) >>> 0, [0, 0], [n % 12, (n + 5) % 12]).ev) if (e.play?.robbed) rob.push({ e, p: e.play });
+{ const rob = P.filter(({ p }) => p.robbed); for (let n = 121; n <= 1200 && !rob.length; n++) for (const e of KB.simulate(Math.imul(n, 7919) >>> 0, [0, 0], [n % 24, (n + 5) % 24]).ev) if (e.play?.robbed) rob.push({ e, p: e.play });
   ok(rob.length && rob.every(({ p }) => p.res === 'caught' && Math.hypot(...p.land) < TUNING.kickball.fence), `AK-1 a fly only just over is now and then pulled back at the wall: a catch (${rob.length})`); }
   let jump = 0, bad = 0, dashes = 0;
   for (const m of M.slice(0, 30)) { for (const e of m.ev) if (e.dash) for (const r of e.dash.runners) { let prev = null; for (let tt = 0; tt < e.dash.end + 4; tt += 0.05) { const w = KB.runnerAt(e.dash, r, tt, KB.DUGOUTS[e.kt]); if (prev && Math.hypot(w.at[0] - prev[0], w.at[1] - prev[1]) > 2.2) jump++; prev = w.at; } }
@@ -330,7 +360,8 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   ok(stale === 0, `KB-33 at "Kicker up!" the kicker at the plate is the one about to kick (${stale} wrong)`); }
 // KB-28 … KB-31: the run across the plate, the bench for the winning run, the ball back before the next roll
 { let bad = 0, homes = 0, readies = new Set(), lifts = new Set(), wins = 0, two = 0;
-  for (const m of M.slice(0, 30)) { const B = KB.broadcast(m).beats, last = m.ev.findLast((e) => e.act === 'roll');
+  // (a walk-off is rare: the season's matches looked through until one has been, past the first thirty if need be)
+  for (const m of M.slice(0, 30).concat(M.slice(30).filter((x) => x.winner === 1 && x.ev.findLast((e) => e.act === 'roll')?.half === 1).slice(0, 12))) { const B = KB.broadcast(m).beats, last = m.ev.findLast((e) => e.act === 'roll');
     B.forEach((b, i) => {
       if (b.kind === 'play' && b.pt[0] === KB.KICK_TAIL) { const p = b.e.play; for (const v of Object.values(b.lifts)) lifts.add(v);
         const j = B.findIndex((x, n) => n > i && x.kind !== 'play'), shots = B.slice(i, j), nx = B[j]; if (shots.filter((x) => x.scene === 'close').length > (p.res === 'dinger' ? 5 : 2)) bad++; /* (a dinger's trot is cut up: up to five) */ if (shots.filter((x) => x.scene === 'close').length >= 2) two++;

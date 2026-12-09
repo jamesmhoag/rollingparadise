@@ -55,7 +55,7 @@ ok(evs.length > 100, `BK-5 checked on ${evs.length} boards`);
 const N = Number(process.env.BOOK_N || 2000), play = {
   packing: (sd, f) => P.script(sd, f),
   globall: (sd, f, a, b) => G.script(sd, [{ ...f[0], club: a }, { ...f[1], club: b }]),
-  kickball: (sd, f, a, b) => KB.script(sd, [{ ...f[0], team: a }, { ...f[1], team: b }]),
+  // (Kickball is played at even since 9 December, KS-3: its prices are the House's guess, not a strength, so it is not here)
   dribblehoops: (sd, f, a, b) => DH.script(sd, [{ ...f[0], team: a }, { ...f[1], team: b }], true),
 };
 for (const [sport, go] of Object.entries(play)) {
@@ -165,7 +165,7 @@ ok(['vigLo', 'vigHi', 'vigFieldLo', 'vigFieldHi', 'fieldAt', 'knowAt', 'swingVig
   ok(kinds.size >= 3, `BK-14 Kickball's player props vary (${[...kinds]})`);
   // BK-15: a bet's hover: the table with the side picked; a side's counts against the league's; a player against their position
   const ev = evs4.find((e) => e.sport === 'kickball'), ht = R.betHistory(ev, 0, 'win'), p3 = ev.props.find((p) => p.tier === 3), hp = R.betHistory(ev, p3.side, `prop:${p3.id}`), p2 = ev.props.find((p) => p.tier === 2), h2 = R.betHistory(ev, 0, `prop:${p2.id}`);
-  ok(ht.kind === 'table' && ht.rows.length === 12 && ht.rows.some((r) => r.name === ht.pick) && ht.pick === ev.field[0].name, 'BK-15 a line\'s hover: the league table, the side picked in it');
+  ok(ht.kind === 'table' && ht.rows.length === (ev.sport === 'kickball' ? 24 : 12) && ht.rows.some((r) => r.name === ht.pick) && ht.pick === ev.field[0].name, 'BK-15 a line\'s hover: the league table, the side picked in it');
   ok(hp.kind === 'player' && hp.name === p3.player && hp.rows[0].on && hp.rows.every((r) => r.avg >= 0), 'BK-15 a player prop\'s hover: their line against their position\'s');
   ok(h2.kind === 'team' && h2.rows.length === 2 && h2.avg > 0, 'BK-15 a side\'s prop: each side\'s count a game and the league\'s'); }
 

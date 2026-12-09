@@ -24,10 +24,11 @@ import { tire } from '../variety.js';
 import { fanShot } from './highlights.js';
 import { shotNote } from '../intents.js';
 import { runPoseM, cycleM, PX_M } from '../runcycle.js';
-import { F as GF, sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, runAlong, fromRest, runTo, ball as bigBall, card, spray, burst, rundown, callTimes, preCard, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
+import { F as GF, sides, sprite, closeBack, drawAt, playerManner, RUN, gait, RUN_FRAMES, cycle, flow, swing, runAlong, fromRest, runTo, ball as bigBall, card, spray, burst, rundown, callTimes, recText, asClips, deskNames, blob, callLine, verbPose } from './globall.js';
 import { camera, onScreen } from '../pix3d.js';
 import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, setLight, lightOf, HOUSE } from '../fieldcam.js';
 import { fitWords, wrapLine } from '../fitwords.js';
+import { drawLogo, drawLogoSmall } from '../marks.js';
 import { RNG, clamp } from '../../util.js';
 import { t } from '../../text.js';
 import { lerp, mid, pose, washOut, scoreLine, teamStudio, studioMatch } from './teamgame.js';
@@ -689,6 +690,7 @@ function fieldTone(fence) {
   };
 }
 // what is round the field: the outfield fence and its boards, the stands over it and along the foul sides
+const STAND = { gap: 8, rake: 3 / 1.8, rise: 1.8 }; // (feet: the walkway behind the wall, a row's depth over its rise, and its rise)
 function parkBeyond(fence, sd, sec, hype, cheer) {
   return (ox, oy, oz, dx, dy, dz, px, py, k) => {
     let best = Infinity, along = 0, wall = 0;
@@ -699,9 +701,23 @@ function parkBeyond(fence, sd, sec, hype, cheer) {
     const h = oy + dy * best, end = along < 0 ? 0 : 1; if (h < 0) return S;
     if (wall === 1 && h < 8) { const n = Math.floor(along / 22), f = along / 22 - n; return h > 7 ? H : f < 0.03 ? S : ((n % 3) + 3) % 3 === 1 ? (h > 2.5 && h < 5.5 && f > 0.2 && f < 0.8 ? W : M) : K; } // (the fence, its boards)
     if (wall === 2 && h < 4) return h > 3.2 ? H : S;
-    if (h > 60) return K;
-    const c = crowd(along / 3.2, (h - 4) / 3.2, best * k > 0.75 && (best * k) / 3.2 / 0.85, px, py, sd.tone[end] === 'light', (r) => (cheer === end || hype > 0.85) && r < hype * 0.6, sec);
-    return h > 26 ? darker(c) : c;
+    // (the stands: not painted on the wall but raked back from it, a row (3 ft deep, 1.8 up) behind the last, starting a
+    // walkway behind the wall's top; the ray is followed on until it meets them, so the faces are as far off as their
+    // seats and shrink up the stand, and a camera close to the wall looks up at them, not into a wall of heads)
+    const top = wall === 1 ? 8 : 4, back = (y) => STAND.gap + Math.max(0, y - top) * STAND.rake, sg = Math.sign(ox + dx * best) || 1;
+    const over = (t) => (wall === 1 ? Math.hypot(ox + dx * t, oz + dz * t) - fence : (sg * (ox + dx * t) + (oz + dz * t) - 40) * Math.SQRT1_2) - back(oy + dy * t);
+    let lo = best, hi = best + 4; for (let n = 0; n < 40 && over(hi) < 0; n++) hi += 4 + n * 2;
+    if (over(hi) < 0) return K;
+    for (let n = 0; n < 14; n++) { const m = (lo + hi) / 2; if (over(m) < 0) lo = m; else hi = m; }
+    const ts = hi, hs = oy + dy * ts; if (hs < top || hs > 70) return hs < top ? S : K;
+    const xs = ox + dx * ts, ys = -(oz + dz * ts), al = wall === 1 ? Math.atan2(xs, ys) * fence : Math.sign(xs) * 400 + ys, row = (hs - top) / STAND.rise;
+    // (how many seats one pixel covers: across, its width at that distance; up the stand, that over how square on to the
+    // rake the ray meets it (a low camera sees the rows edge on, many to a pixel): whichever is more, so a far stand is a
+    // speckle fixed to its seats, never a moiré of rows sampled a pixel apart)
+    const ux = wall === 1 ? xs / (Math.hypot(xs, ys) || 1) : sg * Math.SQRT1_2, uz = wall === 1 ? -ys / (Math.hypot(xs, ys) || 1) : Math.SQRT1_2, nl = Math.hypot(1, 1 / STAND.rake);
+    const graze = Math.abs((-(dx * ux + dz * uz) / STAND.rake + dy) / nl) / (Math.hypot(dx, dy, dz) || 1), foot = (ts * k) / 3.2, seats = Math.max(foot / 0.85, foot / (0.95 * Math.max(0.12, graze)));
+    const c = crowd(al / 3.2, row * 0.95, seats > 0.7 && seats, px, py, sd.tone[end] === 'light', (r) => (cheer === end || hype > 0.85) && r < hype * 0.6, sec);
+    return row > 14 ? darker(c) : c;
   };
 }
 const ballT = (b) => b.__tt ?? 0;
@@ -1071,11 +1087,11 @@ function closeUp(scr, b, k, sec, sd, cast) { return CLOSE[b.cam](scr, b, k, sec,
 const BOX_H = 32, BOX_X = SAFE_X - 1, BOX_Y = SAFE_Y - 1; // (inside the safe area, BC-23)
 function scoreBox(scr, b, sd) {
   if (scr.clean) return; // (a classic's picture: the game without its broadcast's interface, HL-14)
-  const BOX_W = Math.max(...b.score) > 9 ? 51 : 45, half = (BOX_W + 1) / 2, x0 = BOX_X, y0 = BOX_Y, x1 = x0 + BOX_W, // (wider once a side is in double figures)
+  const BOX_W = Math.max(...b.score) > 9 ? 59 : 53, half = (BOX_W + 1) / 2, x0 = BOX_X, y0 = BOX_Y, x1 = x0 + BOX_W, // (wider once a side is in double figures)
      fin = b.scene === 'final' || b.card === 'result';
   scr.rect(x0, y0, BOX_W, BOX_H, K); scr.rect(x0, y0 + 9, BOX_W, 1, S); scr.rect(x0, y0 + 19, BOX_W, 1, S);
   // the score: each side its half
-  for (const i of [0, 1]) { const s = String(b.score[i]), w = textWidth(s) + 3, hx = x0 + i * half, code = sd.c[i].code; scr.text(code, hx + 1, y0 + 2, b.kt === i ? W : H); scr.rect(hx + half - 1 - w, y0 + 1, w, 7, i ? M : E); scr.text(s, hx + half + 1 - w, y0 + 2, W); }
+  for (const i of [0, 1]) { const s = String(b.score[i]), w = textWidth(s) + 3, hx = x0 + i * half, code = sd.c[i].code; drawLogoSmall(scr, sd.c[i], hx + 1, y0 + 3); scr.text(code, hx + 8, y0 + 2, b.kt === i ? W : H); scr.rect(hx + half - 1 - w, y0 + 1, w, 7, i ? M : E); scr.text(s, hx + half + 1 - w, y0 + 2, W); }
   if (fin) { centredIn(scr, t('tv.kb.final').toUpperCase(), x0, BOX_W, y0 + 12, W); }
   else { // the inning, the count
     for (let n = 0; n < 3; n++) scr.rect(x0 + 5 - n, b.half ? y0 + 16 - n : y0 + 12 + n, 1 + n * 2, 1, W);
@@ -1149,7 +1165,7 @@ export function kickballChannel(bc, who, { replay = false, cams = replay } = {})
       else if (b.scene === 'desk') desk(scr, b, k, sec, sd, cast, scoreLine(sd, b));
       else { // a card over the empty field: the two sides, a kicking order, the result
         fieldView(scr, { ...b, move: 'card', e: null }, k, sec, sd, cast, { still: true });
-        if (b.card === 'pre') preCard(scr, sd, t('tuner.kickball'));
+        if (b.card === 'pre') { const pad = (x) => `    ${x}    `, C = card(scr, [t('tuner.kickball').toUpperCase(), pad(short(sd.c[0].name)), recText(sd, 0), t('tv.vs').toUpperCase(), pad(short(sd.c[1].name)), recText(sd, 1)]); for (const i of [0, 1]) { const y = C.lineY(i ? 4 : 1) - 2; drawLogo(scr, sd.c[i], C.x + 5, y); drawLogo(scr, sd.c[i], C.x + C.w - 16, y); } } // (KC-1 each side's mark either side of its name)
         else if (b.card === 'lineup') card(scr, [short(sd.c[b.team].name), ...sd.c[b.team].squad.map((p, i) => `${i + 1} ${p.name.toUpperCase().padEnd(10)} ${p.pos.padStart(2)}`)]);
         else card(scr, [t('tv.kb.final').toUpperCase(), scoreLine(sd, b), ...(m.innings > TUNING.kickball.innings ? [t('tv.kb.extras', { n: m.innings }).toUpperCase()] : []), t('tv.kb.call.wins', { team: short(sd.c[b.team].name) }).toUpperCase()]);
       }

@@ -98,7 +98,7 @@ const AIR = new Set(['fly', 'liner', 'pop', 'slice']), INFIELD = ['R', '1B', '2B
 //   dive: laid out for it, up off the grass before a throw       (in the air) run: on the run, back: going back, the eyes up
 export const FIELD_STYLE = {
   set: { hard: 0, hop: 0.6, gather: 0.3, rel: 0.4, off: 0, miss: 0.5 }, step: { hard: 0.04, hop: 0.8, gather: 0.35, rel: 0.42, off: 0.03, miss: 0.7 },
-  charge: { hard: 0.1, hop: 0.5, gather: 0.05, rel: 0.36, off: 0.15, miss: 0.9 }, range: { hard: 0.14, hop: 1, gather: 0.4, rel: 0.5, off: 0.15, miss: 1.1 },
+  charge: { hard: 0.1, hop: 0.5, gather: 0.05, rel: 0.28, off: 0.15, miss: 0.9 }, range: { hard: 0.14, hop: 1, gather: 0.4, rel: 0.5, off: 0.15, miss: 1.1 },
   dive: { hard: 0.4, hop: 1, gather: 0.95, rel: 0.45, off: 0.25, miss: 0 }, run: { hard: 0.12, hop: 0, gather: 0.5, rel: 0.45, off: 0.1, miss: 0 }, back: { hard: 0.16, hop: 0, gather: 0.7, rel: 0.45, off: 0.12, miss: 0 },
 };
 export const BASE = 60;
@@ -140,7 +140,7 @@ export function intentOf(kicker, s) {
   const want = {
     fly: T.wantDeep * k.pow + T.wantCount * (b - st) + (sac ? T.wantSac : 0) + (late && s.lead < 0 ? T.wantLate : 0) - (two ? T.wantShort : 0),
     liner: T.wantLine + T.wantTec * k.tec + (two ? T.wantShort : 0) + (on[1] >= 0 || on[2] >= 0 ? T.wantLate : 0),
-    grounder: T.wantQuick * q * (1 + Math.max(0, q - k.pow - 0.3)) + (s.outs === 0 && on[1] >= 0 && on[2] < 0 ? T.wantSac : 0) - (dp ? T.wantShort : 0),
+    grounder: T.wantQuick * q + (s.outs === 0 && on[1] >= 0 && on[2] < 0 ? T.wantSac : 0) - (dp ? T.wantShort : 0),
     chop: two ? -9 : T.wantChop * (q - 0.5) * 2 - k.pow * T.wantChop + (s.outs === 0 && on[1] >= 0 && on[2] < 0 ? T.wantSac * 0.5 : 0),
     bunt: two ? -9 : T.wantBunt * (q - k.pow) + (s.outs === 0 && (on[0] >= 0 || on[1] >= 0) && on[2] < 0 && late && close ? T.wantSac : 0) - (s.outs === 2 ? T.wantShort : 0) - (q - k.pow > T.buntThreat ? T.wantIn : 0),
   };
@@ -652,11 +652,8 @@ export function simulate(seed, s = [0, 0], teams = [0, 1]) {
     const late = e.del === 1 || e.del === 5 || e.del === 6, black = e.line === 1 || e.line === 3, eye = past(kicker, 'reading').tec;
     const looksIn = rd.rel === LOSE ? (zone ? !(black && late) : (late || e.app === 'chase') && eye < T.chaseEye) : part && black ? zone && eye > T.blackEye : zone; // (part read, on the black: a good eye sees the corner, a lesser one calls it a ball)
     // the take, by the count and the kicker's eye: a ball that looks a ball is taken; one that looks a strike is kicked
-    // at, but 3-0 (taken), the first roll for a patient eye (taken), a table-setter (little power: their job is to get on)
-    // working the count until there is a strike on them unless they have it read, and with two strikes anything close is
-    // protected
-    const setter = past(kicker, 'kicking').pow < T.workPow && st === 0 && b < 3 && rd.rel !== COUNTER;
-    e.take = !looksIn ? !(st === 2 && (black || e.line === 0 || e.line === 4) && rd.rel === LOSE) : (b === 3 && st === 0) || (b + st === 0 && eye > T.patience) || setter;
+    // at, but 3-0 (taken), the first roll for a patient eye (taken), and with two strikes anything close is protected
+    e.take = !looksIn ? !(st === 2 && (black || e.line === 0 || e.line === 4) && rd.rel === LOSE) : (b === 3 && st === 0) || (b + st === 0 && eye > T.patience);
     e.q = null; e.dir = 0; e.play = null; e.end = null;
     // a runner off with the roll: the lead runner with the base ahead open (never home), a decision: their speed
     // against the catcher's arm, in a running count (not two strikes, the kicker not behind), more with two out and in a
@@ -745,7 +742,9 @@ export function kickHit(m, pick, market = 'win') {
 // the strengths a side priced at p is played at (BK-1): calibrated, so it wins about p of the time
 export const strengthsFor = calibrated(CALIBRATION.kickball);
 // (keep: played once a run and kept for the screen, played.js)
-export function script(seed, field, keep = false) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => (keep ? once(simKey('kickball', sd, st, teams), () => simulate(sd, st, teams)) : simulate(sd, st, teams)), strengthsFor); }
+// (KS-3, 9 December: every game is played at even, the sides as their players make them: the House's prices are a
+// guess from the table, not a strength the game is played at)
+export function script(seed, field, keep = false) { const teams = teamsOf(field); return scriptBet(seed, field, (sd, st) => (keep ? once(simKey('kickball', sd, st, teams), () => simulate(sd, st, teams)) : simulate(sd, st, teams)), () => [0, 0]); }
 // each side's chance of landing each bet at strengths s, by sampling matches → [{ win, runs2, runs5 }, …]
 export const kickChances = (s, seed = 1, N = 160, teams = [0, 1]) => sampleChances((sd, st) => simulate(sd, st, teams), kickHit, KB_MARKETS, s, seed, N, 0x9e3779b1);
 
@@ -948,13 +947,13 @@ export function broadcast(m) {
     const tail = e.res === 'play' ? KICK_TAIL : e.steal ? STEAL_TAIL : 0, rb = add('roll', wind + travel + tail, { e, wind, travel, tail, newBall, hype: tense }); rolls++; finale = t0; newBall = false;
     const after = () => { st.count = [e.after.b, e.after.st]; st.outs = e.after.outs; st.on = e.after.on.slice(); st.score = e.after.score.slice(); st.arms[ft] = e.arm; };
     if (e.dash) { // a runner off with the roll, or a roll by the catcher: out to the high camera for it, and the ball back
-      const d = e.dash, total = d.end + 0.6, retire = e.after.outs >= 3, back = d.back.at(-1).t1, secs = retire ? 1.5 : clamp(back + 0.35, ...SETTLE_SECS);
+      const d = e.dash, total = d.end + 0.6, retire = e.after.outs >= 3 || e === lastRoll, back = d.back.at(-1).t1, secs = retire ? 1.5 : clamp(back + 0.35, ...SETTLE_SECS);
       const said = e.wild ? { key: 'tv.kb.call.wildRoll' } : e.steal.safe ? { key: 'tv.kb.call.steal', team: e.kt, who: e.steal.id, n: ['', '', 'second', 'third'][e.steal.from + 1] } : { key: 'tv.kb.call.caughtStealing', team: e.kt, who: e.steal.id };
       const view = { scene: 'field', e, p: d, hype: 0.7, cheer: e.wild || e.steal.safe ? e.kt : ft, lifts: {}, win: null };
       add('dash', Math.max(2, total), { ...view, pt: [0, Math.max(2, total)], call: said });
       after();
       add('settle', secs, { ...view, pt: [Math.max(2, total), Math.max(2, total) + secs], back0: retire ? null : Math.max(2, total), retire, call: said, hype: 0.4 });
-      if (!retire && !(e === lastRoll)) add('ready', READY_SECS, { scene: 'close', cam: back > secs - 0.2 ? 'getball' : 'nextup', e, p: d, from: d.back.at(-1).from, next: { slot: e.slot, who: e.who }, hype: 0.3 });
+      if (!retire) add('ready', READY_SECS, { scene: 'close', cam: back > secs - 0.2 ? 'getball' : 'nextup', e, p: d, from: d.back.at(-1).from, next: { slot: e.slot, who: e.who }, hype: 0.3 });
       continue;
     }
     if (e.res !== 'play') {

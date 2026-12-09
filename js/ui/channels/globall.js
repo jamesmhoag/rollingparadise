@@ -1931,6 +1931,7 @@ export function card(scr, lines) {
   scr.tone(x + 2, y + 2, w, h, 1); scr.rect(x, y, w, h, K); scr.rect(x, y, w, 1, W); scr.rect(x, y + 1, w, 1, M); scr.rect(x, y + h - 1, w, 1, E);
   logo(scr, Math.round((SW - L.w) / 2), y + 2, 'small'); scr.rect(x + 4, y + top, w - 8, 1, S);
   lines.forEach((l, i) => centred(scr, l, y + top + 4 + i * 7, i === 0 ? W : H));
+  return { x, y, w, h, lineY: (i) => y + top + 4 + i * 7 }; // (where it is, for what goes on it: a team's mark by its name)
 }
 // (the cards, the calls' timing and the studio's clips are Kickball's too)
 export const recText = (sd, i) => { const r = sd.records[i], f = sd.forms[i] ?? 0; return `${r ? `W${r[0]} L${r[1]}` : ''} ${t('tv.gl.form', { n: f > 0 ? `+${f}` : f })}`.trim(); };

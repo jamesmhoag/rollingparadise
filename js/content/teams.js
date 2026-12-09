@@ -1,6 +1,7 @@
-// Kickball's teams (docs/KICKBALL.md, KC-1). Twelve teams, each with a name, a three-letter code for the score bar, a
-// uniform in the six tones, a nine in kicking order, two relief rollers, a manager and two base coaches, and a record
-// from before the House started keeping count (run.js adds every match since, the league's and the ones on your TVs).
+// Kickball's teams (docs/KICKBALL.md, KC-1). Twenty-four teams, each a place and its mascot (an animal, side on, drawn
+// in its mark: gridlogos.js, the same mark builder as Grid Iron's; no place one of Grid Iron's), a three-letter code for
+// the score bar, a uniform in the six tones, a nine in kicking order, two relief rollers, a manager and two base
+// coaches, and last season's record (run.js adds every match since, the league's and the ones on your TVs).
 // Everyone is one of the twelve animals everyone in the building is, and a team mixes them.
 //
 // kit: { shirt: 'light' | 'dark', pattern: one of clubs.js's KIT_PATTERNS }; w, l: matches won and lost; gf, ga: runs
@@ -32,6 +33,18 @@ const NINES = [
   'Dart Hume Bruiser Slate Corbin Wace Trent Pugh Mabb Noyes Elk',
   'Zoom Tate Thump Garrow Lisle Peck Dunmore Hyde Bock Stane Ogg',
   'Fleet Rudge Wallop Kell Marr Sand Toomey Arch Dibble Voss Quist',
+  'Spry Benn Hulk Corrie Abel Prowse Lark Nobb Tighe Wex Ulm',
+  'Hustle Dyer Basher Mott Penn Royle Crisp Hask Fogg Sallow Vint',
+  'Bolt Quill Maul Rennie Dace Hollis Brede Gilt Moss Pike Yarrow',
+  'Swift Lowe Clobber Esk Fane Tibbs Rook Carr Dunn Ollie Pruitt',
+  'Zing Croft Bash Weller Hart Ibbs Lund Mire Frew Gaunt Sully',
+  'Rush Pope Bulk Nairn Stoke Ware Elm Cragg Lodd Bisk Tamm',
+  'Snap Ferris Burly Dowd Kemp Larch Nye Orme Quaid Rigg Sorrel',
+  'Pep Hogg Smash Ivers Joll Kane Leek Mudd Nolan Platts Rex',
+  'Flash Brice Tank Coker Drum Ebb Fitt Gale Hurd Iles Jex',
+  'Quick Lyle Stomp Mabe Nock Odd Purl Quell Raff Slee Tew',
+  'Jet Ussher Boom Vail Wray Yeo Zell Abb Bodd Cull Dent',
+  'Skip Eade Thud Fyfe Goss Hobbes Inch Jagg Kitt Lumm Mace',
 ];
 const frac = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const QUICK = ['CF', 'SS', '2B', 'LF'], BIG = ['1B', '3B', 'LF', 'RF', 'C'];
@@ -42,7 +55,7 @@ function fieldOf(k) {
   for (let n = 0; n < 8; n++) take(n < 2 ? QUICK : n < 5 ? BIG : [...left], n);
   return [...out, 'R'];
 }
-const team = (k, name, code, shirt, pattern, w, l, gf, ga, form) => {
+const team = (k, name, code, shirt, pattern, w, l, gf, ga, form, mascot) => {
   const field = fieldOf(k);
   const all = NINES[k].split(' ').map((n, i) => ({
     name: n, num: NUMS[i], animal: ANIMALS[(k * 7 + i * 5 + 3) % ANIMALS.length], pos: i < 9 ? field[i] : 'R', foot: frac(k * 31 + i * 7) < 0.22 ? 'L' : 'R',
@@ -50,19 +63,32 @@ const team = (k, name, code, shirt, pattern, w, l, gf, ga, form) => {
   }));
   // (each on the matchup engine: a body and PAST in every skill, kbskills.js)
   all.forEach((p, i) => { all[i] = kbPlayer(p, k * 31 + i); });
-  return { name, code, kit: { shirt, pattern }, w, l, gf, ga, form, squad: all.slice(0, 9), pen: all.slice(9), manager: ANIMALS[(k * 5 + 1) % ANIMALS.length], coaches: [ANIMALS[(k * 3 + 4) % ANIMALS.length], ANIMALS[(k * 11 + 8) % ANIMALS.length]] };
+  return { name, code, mascot, kit: { shirt, pattern }, w, l, gf, ga, form, squad: all.slice(0, 9), pen: all.slice(9), manager: ANIMALS[(k * 5 + 1) % ANIMALS.length], coaches: [ANIMALS[(k * 3 + 4) % ANIMALS.length], ANIMALS[(k * 11 + 8) % ANIMALS.length]] };
 };
+// (last season: a hundred games each)
 export const TEAMS = [
-  team(0, 'Burien Pips', 'BUR', 'light', 'plain', 13, 9, 118, 97, 1),
-  team(1, 'Paradise Sharks', 'PAR', 'dark', 'stripes', 15, 7, 131, 92, 2),
-  team(2, 'Basement Boxcars', 'BAS', 'dark', 'plain', 8, 14, 88, 121, -1),
-  team(3, 'Haven High Rollers', 'HAV', 'light', 'hoops', 12, 10, 109, 104, 0),
-  team(4, 'Royal Antes', 'ROY', 'light', 'halves', 14, 8, 122, 99, 1),
-  team(5, 'Alley Rascals', 'ALL', 'dark', 'sash', 7, 15, 84, 127, -2),
-  team(6, 'Lunar Markers', 'LUN', 'dark', 'hoops', 11, 11, 103, 105, 0),
-  team(7, 'Molten Hustlers', 'MOL', 'light', 'stripes', 10, 12, 98, 110, -1),
-  team(8, 'Felt Boogeys', 'FEL', 'dark', 'halves', 16, 6, 127, 86, 1),
-  team(9, 'Satin Snake Eyes', 'SAT', 'light', 'sash', 9, 13, 91, 115, -1),
-  team(10, 'Polar Pit Bosses', 'POL', 'light', 'plain', 11, 11, 106, 108, 0),
-  team(11, 'Urban Rollers', 'URB', 'dark', 'plain', 12, 10, 111, 102, 1),
+  team(0, 'Burien Foxes', 'BRN', 'light', 'plain', 58, 42, 752, 608, 2, 'fox'),
+  team(1, 'Haven Beavers', 'HAV', 'dark', 'stripes', 61, 39, 816, 594, 2, 'beaver'),
+  team(2, 'Royal Lions', 'ROY', 'dark', 'plain', 44, 56, 660, 760, -2, 'lion'),
+  team(3, 'Alley Badgers', 'ALY', 'dark', 'sash', 49, 51, 702, 728, 0, 'badger'),
+  team(4, 'Lunar Roosters', 'LUN', 'light', 'hoops', 53, 47, 735, 665, 1, 'rooster'),
+  team(5, 'Molten Flamingos', 'MOL', 'light', 'stripes', 47, 53, 678, 732, -1, 'flamingo'),
+  team(6, 'Felt Tortoises', 'FLT', 'dark', 'halves', 55, 45, 747, 673, 1, 'tortoise'),
+  team(7, 'Satin Squirrels', 'SAT', 'light', 'sash', 42, 58, 627, 763, -2, 'squirrel'),
+  team(8, 'Polar Penguins', 'POL', 'light', 'plain', 51, 49, 705, 695, 0, 'penguin'),
+  team(9, 'Urban Owls', 'URB', 'dark', 'plain', 50, 50, 693, 717, 0, 'owl'),
+  team(10, 'Basement Hedgehogs', 'BAS', 'dark', 'hoops', 46, 54, 654, 726, -1, 'hedgehog'),
+  team(11, 'Jackpot Tigers', 'JAK', 'dark', 'stripes', 57, 43, 750, 640, 2, 'tiger'),
+  team(12, 'Rooftop Armadillos', 'ROO', 'light', 'halves', 52, 48, 702, 698, 0, 'armadillo'),
+  team(13, 'Midway Toucans', 'MID', 'light', 'stripes', 48, 52, 663, 707, 0, 'toucan'),
+  team(14, 'Arcade Hogs', 'ARC', 'dark', 'halves', 54, 46, 754, 666, 1, 'pig'),
+  team(15, 'Lantern Lambs', 'LAN', 'light', 'plain', 45, 55, 670, 760, -1, 'sheep'),
+  team(16, 'Riverboat Ducks', 'RIV', 'light', 'sash', 56, 44, 766, 634, 2, 'duck'),
+  team(17, 'Backlot Goats', 'BAK', 'dark', 'plain', 43, 57, 646, 764, -2, 'goat'),
+  team(18, 'Ballroom Ostriches', 'BAL', 'dark', 'hoops', 50, 50, 706, 714, 0, 'ostrich'),
+  team(19, 'Boulevard Kiwis', 'BLV', 'light', 'halves', 47, 53, 676, 714, -1, 'kiwi'),
+  team(20, 'Orchard Snails', 'ORC', 'dark', 'stripes', 49, 51, 691, 709, 0, 'snail'),
+  team(21, 'Chrome Dolphins', 'CHR', 'light', 'hoops', 53, 47, 724, 686, 1, 'dolphin'),
+  team(22, 'Gaslight Piranhas', 'GAS', 'dark', 'sash', 44, 56, 640, 740, -2, 'piranha'),
+  team(23, 'Cobble Mammoths', 'COB', 'dark', 'halves', 46, 54, 655, 719, -1, 'mammoth'),
 ];

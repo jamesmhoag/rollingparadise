@@ -498,7 +498,7 @@ export const TUNING = {
     // what a kicker means to do (intentOf): a deep fly for each of power, each ball ahead in the count, a sacrifice on,
     // behind late; a liner to start and for technique; two strikes shortening up; a grounder for each of speed; a bunt
     // for speed over power, less with the corners in
-    wantDeep: 2, wantCount: 0.3, wantSac: 0.8, wantLate: 0.3, wantShort: 0.6, wantLine: 1, wantTec: 0.5, wantQuick: 1.2, wantChop: 2.6, wantBunt: 2.6, wantIn: 1.2,
+    wantDeep: 2, wantCount: 0.3, wantSac: 0.8, wantLate: 0.3, wantShort: 0.6, wantLine: 1, wantTec: 0.5, wantQuick: 2.2, wantChop: 1.6, wantBunt: 3.2, wantIn: 1.2,
     // a steal (a decision): the runner's speed less stealArm × the catcher's arm, more (stealTwo) with two out and in a
     // close game (less in a loose one), less for third (stealThird), against stealGo
     stealArm: 0.5, stealTwo: 0.08, stealThird: 0.25, stealGo: 0.63,
@@ -510,8 +510,8 @@ export const TUNING = {
     // double play on; around a big kicker with first open (over aroundThreat of kicking power); to hold a quick runner
     appAttack: 1, appBehind: 0.7, appWeak: 0.8, appEdges: 0.8, appChase: 1.4, appGround: 1.1, appAround: 3, aroundThreat: 0.8, appHold: 1.2, tiredMiddle: 3,
     // the read (an edge): how much a roll read well lifts the kicker's numbers as they meet it; the reading technique over
-    // which a kicker takes the first roll; under this kicking power a kicker works the count (takes until a strike)
-    readBonus: 0.15, patience: 0.7, blackEye: 0.55, chaseEye: 0.6, workPow: 0.33,
+    // which a kicker takes the first roll
+    readBonus: 0.15, patience: 0.7, blackEye: 0.55, chaseEye: 0.6,
     // the corners in for a bunt (setFor): a kicker's running speed over their kicking power by more than buntThreat, and
     // how far in (feet)
     buntThreat: 0.3, creepIn: 16,

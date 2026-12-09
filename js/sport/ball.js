@@ -12,7 +12,7 @@ export const G = 32;
 
 // the balls: radius, the air's drag on it (per foot), how lively it is (×the surface's bounce), how much it holds its spin
 export const BALLS = {
-  kickball: { r: 0.42, drag: 0.0016, live: 1.12, spinKeep: 0.45 }, // (a rubber playground ball: bouncy, light)
+  kickball: { r: 0.42, drag: 0.0016, live: 1.12, spinKeep: 0.45, rolls: 0.3 }, // (a rubber playground ball: bouncy, light; it rolls on far further than the surfaces' roll (set for a football on a pitch): a 10" ball pumped hard on short grass or a dragged infield slows about 4–6 ft/s², as a match ball on the FIFA roll test does)
   globall: { r: 0.36, drag: 0.0009, live: 1, spinKeep: 0.55 },
   hoops: { r: 0.4, drag: 0.0006, live: 1.05, spinKeep: 0.5 },
 };
@@ -49,7 +49,7 @@ export function path(o) {
         spin *= B.spinKeep; h = B.r; out.hops.push({ t, r });
         if (vh < 2.2) { rolling = true; vh = 0; still = t; }
       }
-    } else { const S = SURFACES[surf(r)] || SURFACES.grass; vr = Math.max(0, vr - S.roll * dt); r += vr * dt; }
+    } else { const S = SURFACES[surf(r)] || SURFACES.grass; vr = Math.max(0, vr - S.roll * (B.rolls ?? 1) * dt); r += vr * dt; }
     t += dt;
     if (o.wall != null && r >= o.wall) { r = o.wall; wallH = h; out.t.push(t); out.r.push(r); out.h.push(h); out.stop = { t, r }; break; }
     out.t.push(t); out.r.push(r); out.h.push(h);
