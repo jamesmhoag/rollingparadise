@@ -862,6 +862,9 @@ export function runnerAt(p, r, tt, dug, stay = false) {
 // The kick is seen out on the roll camera: the swing, the follow-through and the first strides for first (KICK_TAIL
 // seconds past the ball being met); the cut to high home comes then, the ball already on its way.
 export const KICK_TAIL = 0.7;
+// (the wide shot holds at least this long before a close camera cuts in: the reference broadcasts hold the play wide
+// for three to ten seconds; the reaction shot before a replay; how fast a replay runs)
+export const WIDE_FIRST = 2.5, REACT_SECS = 2.2, REPLAY_SPEED = 0.5;
 // A dinger's shots (docs/ANIMATION.md, "Kickball: the dinger"). Once the ball is gone the story is the trot, so it is
 // cut up as a director would, never one wide shot held on a fence the ball has already left:
 //   the flight, high behind home (the field before the first cut; 1.2 s at least, two for any other play);
@@ -982,27 +985,33 @@ export function broadcast(m) {
     const win = walkoff && star ? { id: star.id, sure: open, t: star.home } : null;
     // the close cameras the play could have, best first: the fence for a dinger, a play at the plate, the run that
     // matters across the plate, a catch in the outfield, any other run across, the last close call at a base
-    const across = star && open ? { cam: 'home', t0: star.home - 1.4, t1: star.home + (win ? 4.4 : lift === 'add' ? 1.4 : 2.2), at: star.home, id: star.id } : null, cands = [];
+    const across = star && open ? { cam: 'home', t0: star.home - 1.4, t1: star.home + (win ? 4.4 : lift === 'add' ? 1.2 : 1.6), at: star.home, id: star.id } : null, cands = []; // (across and a step or two on: not the plate left empty)
     if (p.res === 'dinger') cands.push({ cam: 'fence', t0: p.hang - 1, t1: p.hang + 1.3, at: p.hang });
     else if (plate) cands.push({ cam: 'base', t0: plate.t - 1, t1: plate.t + (win ? 4 : 1.3), at: plate.t, c: plate });
     if (across && lift !== 'add') cands.push(across);
     if (p.robbed) cands.push({ cam: 'fence', how: 'rob', t0: p.hang - 1.1, t1: p.hang + 1.6, at: p.hang }); // (a dinger taken back at the wall: the leap, the glove over the top, the ball in it)
     else if (p.res === 'caught' && OUTFIELD.has(p.by)) cands.push({ cam: 'catch', t0: p.hang - 0.9, t1: p.hang + 1.1, at: p.hang });
     if (across && lift === 'add') cands.push(across);
-    if (last && last !== plate) cands.push({ cam: 'base', t0: last.t - 0.9, t1: last.t + 1.2, at: last.t, c: last });
+    // (not on a double play: the turn is the play, held wide from the ball fielded to the throw on to first, as a
+    // director holds it; the close at the bag comes in its replay)
+    if (last && last !== plate && !p.dp) cands.push({ cam: 'base', t0: last.t - 0.9, t1: last.t + 1.2, at: last.t, c: last });
     // each holds two seconds at least, and no cut comes within two seconds of another (or of the kick): one that cannot
     // be on air before its moment is left out
     const wins = p.res === 'dinger' ? dingerCuts(p, e, star, across) : [], near = (a, b, but) => wins.find((x) => x !== but && a < x.b + 2 && b > x.a - 2);
     if (p.res !== 'dinger') for (const w of cands) {
       if (wins.length === 2) break;
-      let a = Math.max(KICK_TAIL + 2, w.t0), hit = near(a, Math.max(a + 2, w.t1));
+      let a = Math.max(KICK_TAIL + WIDE_FIRST, w.t0), hit = near(a, Math.max(a + 2, w.t1));
       if (hit && hit.b + 2 <= w.at - 0.4) { a = hit.b + 2; hit = near(a, Math.max(a + 2, w.t1), hit); }
       if (!hit && w.at >= a + 0.4) wins.push({ ...w, a, b: Math.max(a + 2, w.t1) });
     }
     wins.sort((x, y) => x.a - y.a);
-    if (wins.length && total - wins.at(-1).b < 1.2) wins.at(-1).b = Math.max(total, wins.at(-1).b); // (too little left to go back out for)
+    // (after the last close, nothing more to see: no call to come and no run to cross. The director stays on it a moment
+    // and goes to the reactions, never back out to a wide shot of a play that is over)
+    const lastW = wins.at(-1), more = lastW && (p.calls.some((c) => c.t > lastW.at + 0.4) || scorers.some((r) => r.home > lastW.at + 0.4));
+    if (lastW && !more) lastW.b = Math.max(lastW.b, Math.min(total, lastW.at + 1.6));
+    else if (wins.length && total - wins.at(-1).b < 1.2) wins.at(-1).b = Math.max(total, wins.at(-1).b); // (too little left to go back out for)
     if (win && ['home', 'base'].includes(wins.at(-1)?.cam)) wins.at(-1).b = Math.max(wins.at(-1).b, win.t + 3.5); // (the game is won: stay on the plate, the bench on its way)
-    const over = Math.max(total, wins.at(-1)?.b ?? 0, win ? win.t + 3.5 : 0);
+    const over = lastW && !more && p.res !== 'dinger' && !win ? lastW.b : Math.max(total, wins.at(-1)?.b ?? 0, win ? win.t + 3.5 : 0);
     const side = p.th < -15 ? 'tv.kb.call.hit.left' : p.th > 15 ? 'tv.kb.call.hit.right' : 'tv.kb.call.hit.centre', big = p.res === 'dinger' || p.runs > 0;
     const first = { key: p.kind === 'bunt' ? 'tv.kb.call.bunt' : side, team: e.kt, who: e.who };
     const lead = p.runners.find((r) => r.end === 4), fielder = { team: ft, who: p.by === 'R' ? e.rl : slotOf(m.teams[ft], p.by) };
@@ -1028,12 +1037,19 @@ export function broadcast(m) {
     // was a call there. For a dinger, a double play, a play at the plate, an extra-base hit, a catch only a dive could
     // reach. (Not the run that wins it: that stays on the plate and the bench round it, until the result.)
     const again = !walkoff && (p.res === 'dinger' || p.dp || plate || p.took >= 2 || p.star);
+    // (the reaction first, as a director cuts it: the bench of the side the play went for, up off it, before the replay;
+    // a dinger has had its own, through the trot)
+    if (again && p.res !== 'dinger') { const went = p.took || p.runs ? e.kt : ft; add('dugout', REACT_SECS, { scene: 'dugout', team: went, hype: 0.9, cheer: went }); }
+    // (the replay: other cameras than the live one, slowed (REPLAY_SPEED: half speed, a dinger's flight a little
+    // quicker), the stinger over the cut in and out. Two angles, three where there was a call at a bag or the plate:
+    // the kick from the roll camera, the play from the field's replay camera, the bag close up)
     if (again) {
-      const c = plate || p.calls.findLast((x) => x.how !== 'caught' && x.how !== 'doubled'), view = { e, replay: true, hype: 0.6, lifts, win };
-      add('replay', 1.5, { scene: 'roll', src: rb, from: rb.dur - 1.5, ...view });
-      if (p.res === 'dinger') add('replay', Math.min(4.5, p.hang + 1.4), { scene: 'field', pt: [0.3, Math.min(5.2, p.hang + 1.7)], angle: Math.floor(p.end * 31 + p.hang * 7) % 3, ...view }); // (one of three angles, the field cam's own)
-      else add('replay', 2.2, { scene: 'field', pt: [Math.max(0.3, p.tf - 1.3), Math.max(0.3, p.tf - 1.3) + 2.2], ...view });
-      if (c) add('replay', 2.6, { scene: 'close', cam: 'base', c, pt: [c.t - 1.1, c.t + 1.5], at: c.t, ...view });
+      const c = plate || p.calls.findLast((x) => x.how !== 'caught' && x.how !== 'doubled'), view = { e, replay: true, hype: 0.6, lifts, win }, S = REPLAY_SPEED;
+      add('replay', 1.5 / S, { scene: 'roll', src: rb, from: rb.dur - 1.5, span: 1.5, ...view });
+      if (p.res === 'dinger') { const a = 0.3, z = Math.min(5.2, p.hang + 0.7); // (to the ball over the wall and the fielder's look up at it: not on over empty grass)
+        add('replay', (z - a) / 0.65, { scene: 'field', pt: [a, z], angle: Math.floor(p.end * 31 + p.hang * 7) % 3, ...view }); } // (one of three angles, the field cam's own)
+      else { const a = Math.max(0.3, p.tf - 1.3); add('replay', 2.2 / S, { scene: 'field', pt: [a, a + 2.2], ...view }); }
+      if (c) add('replay', 2.6 / S, { scene: 'close', cam: 'base', c, pt: [c.t - 1.1, c.t + 1.5], at: c.t, ...view });
     }
     // or a close-up while it gets there: the roller taking the ball back (always, when it is still in the air), or the
     // next kicker on their way up

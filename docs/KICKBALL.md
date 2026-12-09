@@ -275,6 +275,35 @@ moves by its speed. Who gets there first decides it; where it is close, a roll d
 | KB-39 | **Cheering is a ball game's**: both arms up, clapping, a fist pulled down by the hip, a hand up for a high five from the team-mate waiting at the plate. Not a footballer's star jump and roar. | Lab |
 | KB-40 | **The change of sides**: everyone jogs at their own pace (the quick ones are in first), the side coming off to its own dugout from wherever the last play left them, the other out of theirs to their places. | Lab |
 | KB-38 | **Every player is always their own animal**: a runner standing on base, the kicker on deck, the sides changing over and the winners celebrating are each drawn as who they are (their own kind and their place on the team), never as another of their side; the base coaches are the manager's kind. The same in the highlights. | Auto (`tests/highlights.mjs`) |
+| KB-41 | **Held wide, cut in once** (9 December, from the reference below): after the kick the play is held on the wide camera at least 2.5 s (`WIDE_FIRST`) before a close camera cuts in, and a close camera is for the play's end (the catch, the plate, the last call at a bag). A **double play** stays wide through the turn, the close at the bag kept for its replay. After the last close, with no call to come and no run to cross, the director stays on it a moment (1.6 s) and goes to the reactions: never back out to a wide shot of a play that is over. A run across the plate is held across and a step or two on, not on the empty plate. | Auto |
+| KB-42 | **The reaction before the replay**: a play shown again is first reacted to: the bench of the side it went for, up off it (2.2 s, `REACT_SECS`), after the runner and the baseman at the bag (KB-30); a dinger has had its own through the trot. | Auto |
+| KB-43 | **Replays slowed, from other cameras**: every replay at half speed (`REPLAY_SPEED`; a dinger's flight at 0.65), two angles (the kick from the roll camera, the play from the field's replay camera), three where there was a call at a bag or the plate (the bag close up); the stinger over the cut in and out. A ball deep in the outfield is shown again from the outfield looking in, not from beside a dugout where everyone is a dot. A dinger's replay runs to the ball over the wall and comes down on the outfielder nearest it, not on empty grass. | Auto · Lab |
+| KB-44 | **The ground in the picture** (CC-7): no camera on the field shows empty sky. Following a high ball a camera tilts up only until the ground under the ball (where the players are) is at the middle of the frame; past that the lens widens to keep the ball (up to 1.2 radians), and past that the ball goes out of the top before the players go out of the bottom (`reframe`). | Auto |
+
+### The reference (9 December)
+
+Watched in the owner's browser, a camera cut found wherever the picture changed (a detector run in the page over the
+video, every cut's time and a picture of it): Game 1 of the 2024 World Series as broadcast (FOX; an ordinary stretch
+of innings and the last inning, the walk-off grand slam), and MLB's own highlights of the game. What the director does:
+
+- **The pitch** from centre field, held 4–10 s; between pitches the pitcher, the batter and a dugout close up,
+  1.5–9 s each, never a wide shot held on nothing.
+- **A ball in play**: the wide camera at the crack of the bat, held 3–10 s following the ball and the runners; one
+  tighter shot for how it ends (the catch, the slide at the bag), about 2 s.
+- **The reactions**: two or three shots of 1.5–3 s (the batter on the bag, the pitcher, a dugout, the crowd).
+- **The replay**: the network's stinger, one to four angles none of them the live one (low down the line, high
+  behind the plate, tight on the runner), in slow motion, 3–16 s each, the stinger out.
+- **The walk-off grand slam**: the pitch, the flight (3.6 s), the batter rounding first wide (4 s), the crowd (2 s),
+  the stadium from above (2.7 s), the batter close (1 s), the pitcher's head down (2 s), the trot (5 s), the other
+  dugout (2 s), the run home into the team at the plate held 12.7 s, the celebration cut wide and close; the replays
+  only after it, four angles, slowed.
+- **The highlights**: per play the pitch, the play wide, the result close, a reaction, one slow replay: 15–25 s.
+
+What Kickball did differently, and is changed (KB-41 … KB-44): the wide shot cut to a close one after 2 s, mid-play on
+a double play (the throw on to first never seen); after a close camera it went back out to a wide shot of nothing;
+no reaction before a replay; replays of 1.5 s and 2.2 s at full speed; replay cameras tilted up after a high ball
+until the picture was night sky with the players a row of dots at the foot of it, or (the dinger's) eased onto a
+stretch of wall nobody was at.
 
 ## Decided
 

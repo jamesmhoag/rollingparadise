@@ -383,7 +383,7 @@ function upBeat(scr, b, k, sec, sd, cast) {
   rollView(scr, b, sec, sd, cast, b.kind === 'kickerup' ? { kicker: null } : { kicker: [[0, walk], [T, walk], [T + 0.2, BOUNCE]], s, kat: kx(s), kside: there ? 0 : Math.sign(to - from), kas: 'stand', kground: kx, roller: sway });
 }
 // (shown again: the kick, off the end of its roll)
-const kickAgain = (scr, b, k, sec, sd, cast) => rollBeat(scr, { ...b.src, score: b.score, count: b.count }, (b.from + k * b.dur) / b.src.dur, sec, sd, cast);
+const kickAgain = (scr, b, k, sec, sd, cast) => rollBeat(scr, { ...b.src, score: b.score, count: b.count }, (b.from + k * (b.span ?? b.dur)) / b.src.dur, sec, sd, cast); // (span: the stretch of the roll shown, over the beat's time: slowed)
 // a relief roller: the manager out to the strip and the roller away with their head down; then the new arm warming up
 function changeBeat(scr, b, k, sec, sd, cast) {
   const s = k * b.dur, team = b.team, boss = { look: sd.look[team], animal: TEAMS[sd.ix[team]].manager, build: 'kickball' };
@@ -770,6 +770,18 @@ function closeCam(kind, b, p, tt, A = null) {
     return camera(P3([B[0] + out[0] * 34 + tn[0] * 10, B[1] + out[1] * 34 + tn[1] * 10], 5.5), P3([B[0] - out[0] * 6, B[1] - out[1] * 6], 3), 0.62); }
   return camera([0, 4.5, 16], [0, 4, -40], 0.42); // (roller, getball: the strip from behind the plate)
 }
+// CC-7 the ground kept in the picture: a camera following a high ball tilts up only so far that the ground under the ball
+// (where the players are) stays at or under the middle of the frame; above that the lens widens to keep the ball (up to 1.2), and past
+// that the ball goes out of the top before the players go out of the bottom. Never a picture of empty sky.
+export function reframe(c, ball3) {
+  const d = Math.max(1, Math.hypot(c.f[0], c.f[2])), at = c.at, fov0 = 2 * Math.atan(c.w / 2 / c.F), dist = 40, flat = [c.f[0] / d, c.f[2] / d];
+  const under = ball3 ? Math.max(15, Math.hypot(ball3[0] - at[0], ball3[2] - at[2])) : 60; // (the ground under the ball: where the play is)
+  let pitch = Math.atan2(c.f[1], d), F = fov0; const g = Math.atan2(-at[1], under);
+  if (ball3) { const bd = Math.max(1, Math.hypot(ball3[0] - at[0], ball3[2] - at[2])), bt = Math.atan2(ball3[1] - at[1], bd); if (bt > pitch + F / 2 - 0.08 * F) { F = Math.min(1.2, Math.max(F, (bt - g) / 0.7)); pitch = Math.min(pitch, bt - F / 2 + 0.08 * F); } }
+  pitch = Math.min(pitch, g + F * 0.1);
+  if (pitch >= Math.atan2(c.f[1], d) - 1e-6 && F === fov0) return c;
+  return camera(at, [at[0] + flat[0] * dist, at[1] + Math.tan(pitch) * dist, at[2] + flat[1] * dist], F);
+}
 function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = null) {
   // (CC-4 aimed at where the ball has been over the last moment, not this frame: the camera follows, never jerks)
   const seen = ballBefore ? [0, 0.1, 0.2, 0.3, 0.4].map((d) => (d ? ballBefore(d) : ball)).filter(Boolean) : [ball], am = [seen.reduce((a2, q) => a2 + q[0], 0) / seen.length, seen.reduce((a2, q) => a2 + q[1], 0) / seen.length];
@@ -779,16 +791,20 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = nu
   // (a dinger, from one of three angles by the play (b.angle): low behind the plate, the ball going away; from the
   // stand behind the wall, the ball and the outfielder coming at us; down the line, the flight across the picture. Once
   // it is over, the camera eases down onto the outfielder at the wall, not on to the seats the ball has gone into)
-  const land = p.land || [0, fence], lw = [land[0] * (fence - 4) / Math.hypot(land[0], land[1]), 2, -land[1] * (fence - 4) / Math.hypot(land[0], land[1])];
+  const land = p.land || [0, fence], wallAt = [land[0] * (fence - 4) / Math.hypot(land[0], land[1]), 2, -land[1] * (fence - 4) / Math.hypot(land[0], land[1])];
+  // (settled on the outfielder nearest where it went out, if one is near it: the camera comes down onto someone)
+  const of = A.filter((q) => q.id >= 0 && q.look !== sd.small[b.kt] && Math.hypot(q.x - land[0], q.y - land[1]) < 90).sort((q1, q2) => Math.hypot(q1.x - land[0], q1.y - land[1]) - Math.hypot(q2.x - land[0], q2.y - land[1]))[0], lw = of ? [of.x, 3, -of.y] : wallAt;
   const gone = p.res === 'dinger' ? clamp((ballT(b) - (p.hang - 0.3)) / 0.8, 0, 1) : 0, settle = (q) => [lerp(q[0], lw[0], gone), lerp(q[1], lw[1], gone), lerp(q[2], lw[2], gone)];
   const ang = b.angle ?? 0, ls = land[0] < 0 ? -1 : 1;
   const CLEAR = close ? 40 : 12; // (the people round the edges kept out of a close camera's lens: the base umpires, the coaches, the kids)
-  A.kickLook = sd.small[b.kt]; const c = close ? closeCam(close, b, p, ballT(b), A) : p.res === 'dinger' ? (ang === 1 ? camera([land[0] * 1.03, 7, -land[1] * 1.03], settle(toward([0, 30], 0.5)), 0.62) // (from just over the wall, in the front row)
+  A.kickLook = sd.small[b.kt]; let c = close ? closeCam(close, b, p, ballT(b), A) : p.res === 'dinger' ? (ang === 1 ? camera([land[0] * 1.03, 7, -land[1] * 1.03], settle(toward([0, 30], 0.5)), 0.62) // (from just over the wall, in the front row)
       : ang === 2 ? camera([ls * 78, 12, -48], settle(toward([0, 80], 0.3)), 0.6) // (down the line)
       : camera([side * 14, 13, 30], settle(toward([0, 120], 0.35)), 0.66)) // (behind the plate, up over the catcher)
     : p.calls.some((x) => x.base === 4) ? camera([-40, 5, -14], toward([0, 0], 0.6), 0.6) // (down the third-base line, on the plate)
+    : !(p.dive || p.res === 'caught') && Math.hypot(...(p.at || p.land || [0, 0])) > 130 ? camera([side * 10, 9, 34], toward([0, 80], 0), 0.34) // (a deep ball not caught: high behind the plate on a long lens, tight on the ball and the chase; nothing passes close by it)
     : p.dive || p.res === 'caught' ? camera([clamp(ball[0] * 0.5, -60, 60), 12, -(fence - 6)], toward([0, 60], 0.25), 0.5) // (from the outfield fence, looking in)
     : camera([side * 62, 6, -10], toward([0, 62], 0.5), 0.62); // (beside a dugout)
+  c = reframe(c, [ball[0], ball[2], -ball[1]]);
   ground(scr, c, fieldTone(fence), parkBeyond(fence, sd, sec, b.hype, b.cheer));
   const list = castOn(scr, c), teamOf = (look) => (look === sd.small[0] ? 0 : look === sd.small[1] ? 1 : -1);
   // (the ball in someone's hands, not in the air or on the ground: between the play's paths (caught, picked up, gathered

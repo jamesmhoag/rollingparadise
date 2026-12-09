@@ -399,5 +399,21 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
 for (const k of Object.keys(T)) ok(named(`tuner.kickball.${k}`) && named(`help.tuner.kickball.${k}`), `KS-6 ${k} is in the tuner with a hover`);
 ok(named('tuner.kickball') && named('tuner.kickball.about'), 'KS-6 the tuner has a Kickball section');
 
+// CC-7 directed as the reference broadcasts are (docs/KICKBALL.md KB-41 … KB-44): the play held wide, a double play
+// wide through the turn; a reaction before a replay; replays slowed from other cameras; every field camera with the
+// ground under the ball in the picture, never a frame of sky
+{ let plays = 0, dpClose = 0, wideShort = 0, noReact = 0, fast = 0, replays = 0;
+  for (const m of M.slice(0, 12)) { const B = KB.broadcast(m).beats;
+    B.forEach((b, i) => { if (!(b.scene === 'roll' && b.kind === 'roll' && b.e?.play && !b.e.play.foul && b.e.res === 'play')) return; plays++; const p = b.e.play; let j = i + 1; const seq = []; while (j < B.length && !(B[j].scene === 'roll' && (B[j].kind === 'roll' || B[j].kind === 'up' || B[j].kind === 'kickerup'))) seq.push(B[j++]);
+      const firstClose = seq.findIndex((x) => x.kind === 'play' && x.scene === 'close'); if (firstClose > 0 && seq.slice(0, firstClose).reduce((a, x) => a + x.dur, 0) < KB.WIDE_FIRST - 0.9 && p.res !== 'dinger') wideShort++;
+      if (p.dp && seq.some((x) => x.kind === 'play' && x.scene === 'close' && x.cam === 'base')) dpClose++;
+      const r = seq.findIndex((x) => x.replay); if (r >= 0) { if (seq[r - 1]?.scene !== 'dugout') noReact++; for (const x of seq.filter((y) => y.replay)) { replays++; const span = x.span ?? (x.pt ? x.pt[1] - x.pt[0] : x.dur); if (x.dur < span * 1.5 - 1e-6) fast++; } } }); }
+  ok(plays > 100 && !wideShort && !dpClose, `KB-41 the play held wide (${KB.WIDE_FIRST} s at least before a close camera: ${wideShort} short of it); a double play wide through the turn (${dpClose} cut away)`);
+  ok(replays > 10 && !noReact && !fast, `KB-43 every replay after a reaction (${noReact} without) and slowed (${fast} of ${replays} at speed)`); }
+{ const { reframe } = await import('../js/ui/channels/kickball.js'), { camera } = await import('../js/ui/pix3d.js'); let bad = 0;
+  for (const [at, look, ball] of [[[62, 6, 10], [150, 70, -200], [150, 70, -200]], [[0, 13, 30], [20, 60, -150], [20, 60, -150]], [[-14, 4, -280], [0, 40, -60], [0, 40, -60]], [[40, 12, -300], [0, 3, -100], [0, 3, -100]]]) {
+    const c = reframe(camera(at, look, 0.62), ball), d = Math.hypot(c.f[0], c.f[2]), pitch = Math.atan2(c.f[1], d), fov = 2 * Math.atan(c.w / 2 / c.F), g = Math.atan2(-at[1], Math.max(15, Math.hypot(ball[0] - at[0], ball[2] - at[2])));
+    if (pitch > g + fov * 0.1 + 0.005 || g < pitch - fov / 2) bad++; }
+  ok(!bad, `KB-44 every field camera keeps the ground under the ball in the picture (${bad} looking at sky)`); }
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Kickball: the field, the teams, the roll and the kick, the ball in play, the innings, the bets and the broadcast');
