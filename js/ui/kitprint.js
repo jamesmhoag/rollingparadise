@@ -8,10 +8,14 @@ import { toneOfPart } from './marks.js';
 
 const PRINTS = new Map(), MARKS = new Map();
 // the club's mark as a function of where on it a point is (0 … 1 across and down) → its tone or null
-const markOf = (team) => { const k = team.key ?? team.code; if (!MARKS.has(k)) MARKS.set(k, (u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return null; const g = logoMask(logoSpec(team), 8, { bare: true })[Math.floor(v * 8) * 8 + Math.floor(u * 8)]; return g ? toneOfPart(team, g) : null; }); return MARKS.get(k); };
+const markOf = (team) => { const k = team.key ?? team.code; if (!MARKS.has(k)) { let m = null; MARKS.set(k, (u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return null; const g = (m ||= logoMask(logoSpec(team), 8, { bare: true }))[Math.floor(v * 8) * 8 + Math.floor(u * 8)]; return g ? toneOfPart(team, g) : null; }); } return MARKS.get(k); };
 // team: its club; p: the player ({ num, animal }); light: his shirt the light one
+const BY_MAN = new WeakMap(); // (the print a man and his club last gave: asked for every figure every picture)
 export function printFor(team, p, light) {
-  if (!team || !p) return null; const kit = team.kit || {}, L = kit.print || {}, kin = String(p.animal || '').toUpperCase().slice(0, 3), nick = String(team.nick || '').toUpperCase();
+  if (!team || !p) return null; { const m = BY_MAN.get(p), hit = m && m.team === team && m.light === light && m.kit === team.kit && m.num === p.num && m.animal === p.animal ? m.o : null; if (hit) return hit; }
+  const o2 = printKeyed(team, p, light); BY_MAN.set(p, { team, light, kit: team.kit, num: p.num, animal: p.animal, o: o2 }); return o2;
+}
+function printKeyed(team, p, light) { const kit = team.kit || {}, L = kit.print || {}, kin = String(p.animal || '').toUpperCase().slice(0, 3), nick = String(team.nick || '').toUpperCase();
   const key = `${team.key ?? team.code}:${team.code}:${nick}:${p.num}:${p.animal}:${light ? 1 : 0}:${JSON.stringify(kit)}`; let o = PRINTS.get(key); if (o) return o;
   const face = L.face === 'tv' ? null : L.face && L.face !== 'club' ? L.face : faceOf(team.key ?? team.code), shape = (str) => (face && str ? wordShape(str, face) : null);
   o = { num: p.num, kin, nick, tone: light ? S : W, edge: light ? M : H, mark: markOf(team), kinShape: shape(kin), nickShape: L.name === 'nick' ? shape(nick) : null, numShape: p.num != null ? shape(String(p.num)) : null, layout: L, scale: kit.scale ?? 1, width: kit.width ?? 1 };

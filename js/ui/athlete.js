@@ -15,6 +15,7 @@
 // black outline round the whole: the look of every figure on the TV (docs/SPORTS-TV.md, TV-11).
 import { K, shadeOf, sheenOf, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, glyphOf } from './pix.js';
 import { vsub as sub, vdot as dot, vcross as cross, vlen as len, vnorm as norm, clamp } from '../util.js';
+import { idleTask } from './spare.js';
 
 // ---------- the builds ----------
 // A build, in the pose's own units (a figure about 23 tall): the bones, the widths, and how full each muscle is.
@@ -164,7 +165,32 @@ function bandsOf(W) {
 // GT-4c the shirt's print as a function of where on the shirt a pixel is: (across, down, facing: + the front) → its
 // tone, or null for the shirt's own. P: { num, kin, tone, mark }; len0: the trunk's length (the measure of it all). The
 // old figure and the sport rig (body.js) both print with it.
+// A player's print baked onto his own shirt: the printer's answer laid out once on a grid over the shirt (across and down
+// it in the trunk's lengths, back and front), so drawing him reads his texture rather than working out, a pixel at a
+// time, what his shirt says and where. Every print scales with the trunk's length, so one texture serves him at every
+// size and in every pose. Baked in the TV's spare time (bakePrint, spare.js) a few rows a slice; until it is done the
+// print is worked out as it always was. 96 texels to the trunk's length: under a pixel even in the closest shot.
+const TEX_RES = 96, TEX_U = 0.8, TEX_V0 = -0.15, TEX_V1 = 1.1, TEX_NU = Math.ceil(2 * TEX_U * TEX_RES) + 1, TEX_NV = Math.ceil((TEX_V1 - TEX_V0) * TEX_RES) + 1, NONE = 255;
+const TEXTURES = new WeakMap(), JOBS = new WeakMap(), BAKING = new WeakSet();
+// bake P's texture: now (ms Infinity) or a slice at a time (ms: this slice's budget) → done
+export function bakePrint(P, ms = Infinity) {
+  if (TEXTURES.has(P)) return true;
+  let job = JOBS.get(P); if (!job) JOBS.set(P, (job = { row: 0, px: new Uint8Array(TEX_NU * TEX_NV * 2), ev: printerOf(P, 1) }));
+  const t0 = Date.now();
+  while (job.row < TEX_NV) { const v = TEX_V0 + job.row / TEX_RES, base = job.row * TEX_NU;
+    for (let i = 0; i < TEX_NU; i++) { const u = -TEX_U + i / TEX_RES, b = job.ev(u, v, -1), f = job.ev(u, v, 1); job.px[base + i] = b ?? NONE; job.px[TEX_NU * TEX_NV + base + i] = f ?? NONE; }
+    job.row++; if (Date.now() - t0 > ms) return false; }
+  TEXTURES.set(P, job.px); JOBS.delete(P); return true;
+}
+// a print to be drawn soon: its texture made in the spare time ahead
+export const bakeSoon = (P) => { if (P && !TEXTURES.has(P) && !BAKING.has(P)) { BAKING.add(P); idleTask(P, (ms) => bakePrint(P, ms), true); } };
 export function printer(P, len0) {
+  const tex = TEXTURES.get(P);
+  if (tex) { const k = TEX_RES / len0, back = 0, front = TEX_NU * TEX_NV;
+    return (u, v, facing) => { if (facing >= -0.15 && facing <= 0.15) return null; const i = Math.round(u * k + TEX_U * TEX_RES), j = Math.round(v * k - TEX_V0 * TEX_RES); if (i < 0 || j < 0 || i >= TEX_NU || j >= TEX_NV) return null; const c = tex[(facing < 0 ? back : front) + j * TEX_NU + i]; return c === NONE ? null : c; }; }
+  bakeSoon(P); return printerOf(P, len0);
+}
+function printerOf(P, len0) {
   const word = (str, u, v, x0, y0, h) => { const px = h / 5, w = (str.length * 4 - 1) * px, a = (u - x0 + w / 2) / px, b = (v - y0) / px; if (a < 0 || b < 0 || b >= 5 || a >= str.length * 4 - 1) return false; const c = Math.floor(a), ch = str[Math.floor(c / 4)], bit = c % 4; return bit !== 3 && ((+glyphOf(ch)[Math.floor(b)]) >> (2 - bit)) & 1; };
   // (in the team's own face where the shirt has it (P.kinShape, P.numShape: outlines with capitals 1 high, centred),
   // else the TV's 3 × 5 letters; a point is in a word if the outlines wind round it)

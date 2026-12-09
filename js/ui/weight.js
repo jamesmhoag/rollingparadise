@@ -49,6 +49,9 @@ export function heftBody(body, m) {
 export function weighted(P, w = {}, body = null) {
   if (!P || !w) return P;
   const Q = { ...P, root: { ...P.root }, stretch: { ...(P.stretch || {}) } }, m = clamp(w.m ?? 0.5, 0, 1), legs = !w.run && !P.downs;
+  // (X: exaggeration by how big he is on the picture, w.x from the drawer: a man a dozen pixels tall has his wind-ups,
+  // leans, settles and sways pushed further, so they read at that size as they do close up; 1 up close)
+  const X = clamp(w.x ?? 1, 1, 1.8);
   // 1. ATHLETIC: the whole body loaded, exaggerated (deeper for a big man: he plays lower and wider)
   const ath = clamp(w.ath ?? 0, 0, 1);
   if (ath > 0) {
@@ -60,7 +63,7 @@ export function weighted(P, w = {}, body = null) {
   // 2. LEANING ON WHAT MOVES HIM: into a start, back on a stop, into a turn; a big man leans further (more mass to move)
   const [af, as] = w.acc || [0, 0];
   if (af || as) {
-    const k = 1 + 0.5 * m, fwd = clamp(af * 2 * k, -18, 24), side = clamp(as * 2.8 * k, -26, 26);
+    const k = (1 + 0.5 * m) * X, fwd = clamp(af * 2 * k, -18 * X, 24 * X), side = clamp(as * 2.8 * k, -26 * X, 26 * X);
     add(Q, 'lumbar', 'flex', fwd * 0.45); add(Q, 'chest', 'flex', fwd * 0.55); add(Q, 'neck', 'flex', -fwd * 0.4); // (the head held level, eyes on where he goes)
     add(Q, 'lumbar', 'side', side * 0.5); add(Q, 'chest', 'side', side * 0.5); add(Q, 'neck', 'side', -side * 0.35);
     if (legs && af < 0) { both(Q, 'knee', 'flex', clamp(-af * 2.2 * k, 0, 22)); both(Q, 'hip', 'flex', clamp(-af * 1.6 * k, 0, 16)); } // (stopping: sat down into it)
@@ -70,7 +73,7 @@ export function weighted(P, w = {}, body = null) {
   // going foot to foot (one knee loaded, the other light, the hips rolling over), the hips rising and sinking; driving,
   // the chest down and through and the back leg long; losing ground, sat back, the knees deep, the chest up
   if (w.push) {
-    const { f = 0, ph = 0, n = 0 } = w.push, r1 = 1.7 + 0.6 * ((n * 0.37) % 1), r2 = 0.9 + 0.5 * ((n * 0.61) % 1), sway = Math.sin(ph * r1 * 2 * Math.PI + n), bob = Math.sin(ph * r2 * 2 * Math.PI + n * 1.9), k = 1 + 0.4 * m;
+    const { f = 0, ph = 0, n = 0 } = w.push, r1 = 1.7 + 0.6 * ((n * 0.37) % 1), r2 = 0.9 + 0.5 * ((n * 0.61) % 1), sway = Math.sin(ph * r1 * 2 * Math.PI + n), bob = Math.sin(ph * r2 * 2 * Math.PI + n * 1.9), k = (1 + 0.4 * m) * X;
     add(Q, 'chest', 'flex', (6 * f + 3 * bob) * k); add(Q, 'lumbar', 'flex', 4 * f * k); add(Q, 'lumbar', 'side', 7 * sway * k); add(Q, 'chest', 'twist', 8 * sway);
     if (legs) {
       add(Q, 'root', 'roll', 6 * sway * k); add(Q, 'kneeL', 'flex', (10 * sway + 8 * bob - 8 * f + 10) * k); add(Q, 'kneeR', 'flex', (-10 * sway + 8 * bob - 8 * f + 10) * k);
@@ -93,7 +96,7 @@ export function weighted(P, w = {}, body = null) {
   // and overlap, each a beat later than the trunk). A big man comes down harder and settles slower; a light man rebounds
   // more. Over about half a second, then the pose as it lies.
   if (w.land && w.land.t >= 0 && w.land.t < 0.9) {
-    const t = w.land.t, v = clamp(w.land.v ?? 4, 1, 10), A = (0.4 + 0.06 * v) * (0.8 + 0.4 * m), tau = 0.1 + 0.08 * m, f = 3.2 - 1.0 * m;
+    const t = w.land.t, v = clamp(w.land.v ?? 4, 1, 10), A = (0.4 + 0.06 * v) * (0.8 + 0.4 * m) * X, tau = 0.1 + 0.08 * m, f = 3.2 - 1.0 * m;
     const sq = A * Math.exp(-t / (tau * 0.6)) * (t < 0.05 ? t / 0.05 : 1); // (the squash, the moment he hits)
     stretch(Q, 'lumbar', 1 - 0.3 * sq); stretch(Q, 'chest', 1 - 0.18 * sq); add(Q, 'lumbar', 'flex', 16 * sq); add(Q, 'chest', 'flex', 10 * sq);
     const lag = (d) => A * spring(Math.max(0, t - d), tau * 1.6, f) * (t >= d ? 1 : 0); // (each part a beat later than the trunk)
@@ -109,7 +112,7 @@ export function weighted(P, w = {}, body = null) {
   // arms cocked. Each loads to its deepest just before the action and is released into it (the stretch of the drive
   // comes from the follow-through, below). A big man's wind-up is deeper and longer.
   if (w.ant && w.ant.u > 0) {
-    const u = clamp(w.ant.u, 0, 1), load = Math.sin(Math.PI * 0.5 * Math.min(1, u / 0.8)) * (u > 0.85 ? clamp((1 - u) / 0.15, 0, 1) : 1), d = load * (1 + 0.3 * m), k = w.ant.k;
+    const u = clamp(w.ant.u, 0, 1), load = Math.sin(Math.PI * 0.5 * Math.min(1, u / 0.8)) * (u > 0.85 ? clamp((1 - u) / 0.15, 0, 1) : 1), d = load * (1 + 0.3 * m) * X, k = w.ant.k;
     const L = { go: [34, 40, 14, -10, -40, 30, 16], leap: [48, 58, 20, 8, -62, 12, 24], hit: [26, 34, 12, 12, -34, 56, 14] }[k] || [14, 16, 8, 4, -14, 14, 6]; // [knee, hip, ankle, chest, shoulder, elbow, pelvis tilt]
     if (legs) { both(Q, 'knee', 'flex', L[0] * d); both(Q, 'hip', 'flex', L[1] * d); both(Q, 'ankle', 'flex', L[2] * d); add(Q, 'root', 'tilt', L[6] * d); } // (the hips back as the knees go: loaded, not sat)
     add(Q, 'chest', 'flex', L[3] * d); add(Q, 'neck', 'flex', -L[3] * 0.6 * d); both(Q, 'shoulder', 'flex', L[4] * d); both(Q, 'elbow', 'flex', L[5] * d);
@@ -120,7 +123,7 @@ export function weighted(P, w = {}, body = null) {
   // snapped after, then they settle. Any other change: a smaller settle past the new pose and back. Nothing arrives and
   // freezes.
   if (w.ft && w.ft.t >= 0 && w.ft.t < 0.7) {
-    const t = w.ft.t, k = w.ft.k, tau = 0.11 + 0.08 * m, f = 2.6 - 0.8 * m, sp = (d2 = 0) => (t >= d2 ? spring(t - d2, tau, f) : 0), A = { stop: 1, hit: 1.1, go: 0.8, arrive: 0.45 }[k] ?? 0.4;
+    const t = w.ft.t, k = w.ft.k, tau = 0.11 + 0.08 * m, f = 2.6 - 0.8 * m, sp = (d2 = 0) => (t >= d2 ? spring(t - d2, tau, f) : 0), A = ({ stop: 1, hit: 1.1, go: 0.8, arrive: 0.45 }[k] ?? 0.4) * X;
     if (k === 'go') { const e2 = Math.exp(-t / 0.12); stretch(Q, 'lumbar', 1 + 0.06 * e2); add(Q, 'chest', 'flex', 10 * e2); if (legs) { stretch(Q, 'thighL', 1 + 0.03 * e2); stretch(Q, 'shinL', 1 + 0.03 * e2); } both(Q, 'shoulder', 'flex', -18 * sp(0.04)); }
     else {
       const sq = A * Math.exp(-t / (tau * 0.7));
@@ -135,7 +138,7 @@ export function weighted(P, w = {}, body = null) {
   // drifts over his feet; each at his own rate, a big man slower and heavier, more of it after effort (w.breath: his
   // seconds, w.hard: 0 … 1, how hard he has been working)
   if (w.breath != null) {
-    const b = w.breath, hard = clamp(w.hard ?? 0, 0, 1), rate = (0.26 + 0.18 * hard) * (1 - 0.2 * m), br = Math.sin(2 * Math.PI * rate * b), dr = Math.sin(2 * Math.PI * 0.11 * b + 1.3), dr2 = Math.sin(2 * Math.PI * 0.07 * b + 0.4);
+    const b = w.breath, hard = clamp(w.hard ?? 0, 0, 1), rate = (0.26 + 0.18 * hard) * (1 - 0.2 * m), br = X * Math.sin(2 * Math.PI * rate * b), dr = X * Math.sin(2 * Math.PI * 0.11 * b + 1.3), dr2 = Math.sin(2 * Math.PI * 0.07 * b + 0.4);
     add(Q, 'chest', 'flex', -(1.2 + 2.2 * hard) * br); both(Q, 'clav', 'elev', (1.5 + 3 * hard) * br); both(Q, 'shoulder', 'abd', 1.2 * br); add(Q, 'neck', 'flex', 1.2 * dr2);
     if (legs && !w.land && w.lie == null) { add(Q, 'root', 'roll', 1.6 * dr); add(Q, 'kneeL', 'flex', 2.5 * dr); add(Q, 'kneeR', 'flex', -2.5 * dr); add(Q, 'lumbar', 'side', -1.2 * dr); }
   }

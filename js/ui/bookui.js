@@ -242,7 +242,7 @@ function lift(el) {
   putBack();
   const r = el.getBoundingClientRect(), place = h('div', { class: 'tv-place', style: { width: `${r.width}px`, height: `${r.height}px` } });
   el.parentNode.insertBefore(place, el);
-  const vh = window.innerHeight, vw = window.innerWidth, H = Math.min(vh * 0.75, (vw * 0.92 * 3) / 4), W = (H * 4) / 3;
+  const vh = window.innerHeight, vw = window.innerWidth, H = Math.min(vh * 0.88, (vw * 0.96 * 3) / 4), W = (H * 4) / 3; // (held up close: as big as the screen allows, so a figure on it reads)
   const veil = h('div', { class: 'tv-veil', onclick: () => putBack() }); document.body.append(veil);
   document.body.append(el);
   Object.assign(el.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, zIndex: 9000 });

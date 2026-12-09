@@ -11,7 +11,7 @@
 //
 // drawSport() is athlete()'s stand-in: the same options (x, y, z, dir, plane, yaw, pitch, build, pat, accent, near,
 // dry, head3), the same eleven points back.
-import { rig as oldRig, BUILDS } from './athlete.js';
+import { rig as oldRig, BUILDS, HEIGHT } from './athlete.js';
 import { pose as rigPose, retrunk, fk, legTo, armTo, draw as drawBody, bodyOf, LIMITS, mixPose } from './body.js';
 import { HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF } from './pix.js';
 import { vsub, vdot, vcross, vlen, vnorm, clamp } from '../util.js';
@@ -67,9 +67,20 @@ export function fromOld(sk, body, o = {}) {
 }
 
 // the eleven points on the rig (fromOld), stood on the ground or held where it is in the air, its hips' height given
+// (level of detail: a figure is converted from its points rounded to a third of a pixel at the size it is drawn, and a
+// conversion already made from the same rounded points is used again: a man ten pixels tall in a wide shot, stood or
+// walking back, comes up the same pose picture after picture, and the search that turns the rig to it is paid once. Up
+// close the rounding is finer than anything the eye can see. STEP: set by drawSport from the figure's size)
+let STEP = 0; const CONV = new Map(), CONV_MAX = 3000, ids = new WeakMap(); let idN = 0;
+const idOf = (x) => { let i = ids.get(x); if (i == null) ids.set(x, (i = ++idN)); return i; };
 function convert(pose, body, B, plane, hand, sk = null) {
   const grounded = B.snap !== false && pose && !pose.free && Math.min(...pose.map((q) => -q[1])) < 1.2;
-  return fromOld(sk || oldRig(pose, plane, B), body, { grounded, hand });
+  if (sk || !STEP) return fromOld(sk || oldRig(pose, plane, B), body, { grounded, hand });
+  const r = 1 / STEP, q = pose.map(([x, y]) => [Math.round(x * r) * STEP, Math.round(y * r) * STEP]); q.free = pose.free; q.pitch = pose.pitch;
+  let key = `${idOf(body)}.${idOf(B)}.${plane}.${hand || ''}.${grounded ? 1 : 0}.${pose.free ? 1 : 0}.${STEP}`; for (const [x, y] of q) key += `,${x},${y}`; if (pose.pitch) key += `p${pose.pitch.map((v) => (v == null ? '-' : Math.round(v * 20))).join('.')}`;
+  let P = CONV.get(key);
+  if (!P) { P = fromOld(oldRig(q, plane, B), body, { grounded, hand }); if (CONV.size >= CONV_MAX) CONV.delete(CONV.keys().next().value); CONV.set(key, P); }
+  return { ...P, root: { ...P.root } };
 }
 // a pose as the rig has it: its own (a run's), or a mix of two (pose.pair: [a, b, share], from pix.js mix), each in turn
 // its own, a mix, or converted. In a mix out of a run, a foot the run has down stays where the run has it, and once
@@ -81,6 +92,7 @@ function rigOf(pose, body, B, plane, hand) {
   const bare = (Q) => { const { downs, dirs, world, headSway, ...rest } = Q; return rest; }; // (a run's or a move's own marks, not joints)
   let P = mixPose(bare(A), bare(Bp), w); P.downs = w < 0.5 ? A.downs : Bp.downs; P.world = w < 0.5 ? A.world : Bp.world; P.headSway = A.headSway;
   let JA = null, JB = null; const jA = () => (JA ??= fk(A, body).joints), jB = () => (JB ??= fk(Bp, body).joints); // (each worked out once, if at all)
+  if (STEP >= 0.5) return P; // (level of detail: a figure under about sixteen pixels tall, whose feet's steps through a blend are under half a pixel, mixed without them)
   for (const s of ['L', 'R']) {
     const down = (Q, J) => Q.downs ? !!Q.downs[s] : lowOf(Q, body, s, J()) < 0.3, inA = down(A, jA), inB = down(Bp, jB); if (!inA || !inB) continue;
     const a0 = jA()[`ankle${s}`], b0 = jB()[`ankle${s}`], r = clamp((w - 0.6) / 0.4, 0, 1), e = r * r * (3 - 2 * r), d = vlen(sub(b0, a0));
@@ -114,9 +126,11 @@ export function drawSport(scr, pose, look, o = {}) {
   const B = o.build || BUILDS.globall, plane = o.plane || 'side', body = o.heft != null ? heftBody(bodyFor(B), o.heft) : bodyFor(B); // (o.heft: his flesh by his weight, weight.js)
   // (the pose on the rig: a run's own, drawn as it is; a mix with one in it, mixed on the rig; else the eleven points
   // converted, through the old skeleton the caller made of them if it did)
+  STEP = o.z > 0 ? 2 ** Math.floor(Math.log2(0.35 / o.z)) : 0; // (a third of a pixel at his size, to the power of two under it)
   let P = pose && (pose.rig || pose.pair) ? rigOf(pose, body, B, plane, o.hand) : convert(pose, body, B, plane, o.hand, o.sk);
+  STEP = 0;
   if (pose && pose.touch) P = touched(P, pose.touch, body, B);
-  if (o.wt) { P = weighted(P, o.wt, body); const lift = P.lift ?? 0; delete P.lift; P = sited(P, body); if (lift) P = { ...P, root: { ...P.root, y: P.root.y + lift } }; } // (the weight put into it: weight.js)
+  if (o.wt) { P = weighted(P, o.z > 0 && o.wt.x == null ? { ...o.wt, x: clamp(1 + (32 - HEIGHT * o.z) / 30, 1, 1.6) } : o.wt, body); /* (exaggerated by how small he is drawn: weight.js X) */ const lift = P.lift ?? 0; delete P.lift; P = sited(P, body); if (lift) P = { ...P, root: { ...P.root, y: P.root.y + lift } }; } // (the weight put into it: weight.js)
   const yaw = o.yaw ?? (plane === 'front' ? Math.PI / 2 : plane === 'back' ? -Math.PI / 2 : 0);
   const at = { x: o.x, y: o.y, z: o.z, dir: o.dir, yaw, pitch: o.pitch, body, join: o.join, hold: o.hold, pb: o.pb, pat: o.pat, accent: o.accent, print: o.print, head3: o.head3, head3size: o.head3size, prop: o.prop };
   // (the sport's cut of kit, which the old figure took from its build: long shorts to the knee, socks from just under it)
@@ -176,7 +190,7 @@ export function toOld(P, body, B = BUILDS.globall) {
 
 // a sport's runs made ready in the TV's spare time (spare.js): its body's gaits laid out a slice a frame from when its
 // channel is made, so the first runner on air does not stall for them (about 0.8 s at once)
-export const warmSport = (B) => { if (RIG.on) idleTask(`gaits:${kindOf(B)}`, (ms) => warmGaits(bodyFor(B), ms));
+export const warmSport = (B) => { if (RIG.on) idleTask(`gaits:${kindOf(B)}`, (ms) => warmGaits(bodyFor(B), ms), true);
   // (and every animal's head in the round, sized by how much of it there is: worked out at the first sight of each, a
   // wide shot of the field with a score of them at once stalled for half a second the first time)
-  idleTask('heads', (ms) => { const t0 = Date.now(); for (const a of Object.keys(HEADS3)) { if (Date.now() - t0 > ms) return false; roundVolume(a); } return true; }); };
+  idleTask('heads', (ms) => { const t0 = Date.now(); for (const a of Object.keys(HEADS3)) { if (Date.now() - t0 > ms) return false; roundVolume(a); } return true; }, true); };

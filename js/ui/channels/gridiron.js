@@ -21,8 +21,8 @@ import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
 import { printFor } from '../kitprint.js';
 import { DEBUG } from '../debugflags.js';
 import { standAt, bandAt, crewAt, cheerAt, gridOld, lieOld, catchAt, upFrom } from '../gridmoves.js';
-import { RIG } from '../sportbody.js';
-import { BUILDS, HEIGHT, draw3 } from '../athlete.js';
+import { RIG, warmSport } from '../sportbody.js';
+import { BUILDS, HEIGHT, draw3, bakeSoon } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen, seen as noteSeen } from '../intents.js';
 import { commercial, hash, bottomLine, centred } from './packing.js';
@@ -30,11 +30,11 @@ import { sides, card, callTimes, callLine, callStrip, deskNames, F, verbPose, wr
 import { runPoseM, cycleM } from '../runcycle.js';
 import { teamStudio, washOut, scoreBoxes, lerp, callText, studioMatch, deskOver, studioDesk, pose } from './teamgame.js';
 import { camera, onScreen, line3 } from '../pix3d.js';
-import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf } from '../fieldcam.js';
+import { ground, stood, lineHalf, crowd, cast as castOn, setHouse, houseOf, figureCull } from '../fieldcam.js';
 import { steed, draw as drawSteed } from '../steed.js';
 import { clamp } from '../../util.js';
 import { drawFlag, drawFlag3d } from '../flag.js';
-import { followTrack } from '../follow.js';
+import { followTrackAhead } from '../follow.js';
 import { reach, byHeight } from '../fit.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { t } from '../../text.js';
@@ -89,7 +89,8 @@ function fieldTone(sd) {
 }
 // a team's mark at (u, v) (0 … 1 across it), from its vector art drawn finer than any camera sees it
 const MARK_YDS = 13, MARK_N = 256;
-const markAt = (team, u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return 0; const m = logoMask(logoSpec(team), MARK_N); return m[Math.floor(v * MARK_N) * MARK_N + Math.floor(u * MARK_N)]; };
+const MARKS = new WeakMap(); // (each team's mark looked up once: the ground asks for it a pixel at a time)
+const markAt = (team, u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return 0; let m = MARKS.get(team); if (!m) MARKS.set(team, (m = logoMask(logoSpec(team), MARK_N))); return m[Math.floor(v * MARK_N) * MARK_N + Math.floor(u * MARK_N)]; };
 function paintless(sd) {
   const name = sd.c[0].name.split(' ').at(-1).toUpperCase(), nameW = name.length * 4 - 1;
   return (x, z, fp, vx, vz, se) => {
@@ -889,7 +890,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
   // behind them, and anyone stood behind the end line is behind the posts)
   for (const sg of [1, -1]) if (!near(sg)) { const p = onScreen(c, [sg * ENDL, 0, 0]); if (p) list.add(p[2], () => posts(scr, c, sg)); }
   if (net) { const p = onScreen(c, [net.sg * (ENDL + NET_BACK), NET_LO, 0]); if (p) list.add(p[2], () => kickNet(scr, c, net.sg, net.hit)); }
-  const groups = new Map(), put = (a, z, fn) => { if (!a.grp) { list.add(z, fn); return; } const g = groups.get(a.grp) || []; g.push([z, fn]); groups.set(a.grp, g); }; // (GM-30 a group in contact: one picture, drawn together, the far one first)
+  const groups = new Map(), put = (a, z, fn, cull = null) => { if (!a.grp) { list.add(z, fn, cull); return; } const g = groups.get(a.grp) || []; g.push([z, fn]); groups.set(a.grp, g); }; // (GM-30 a group in contact: one picture, drawn together, the far one first)
   for (const a of A) {
     const s = onScreen(c, [a.at[0], 0, a.at[1]]); if (!s || s[2] > 140 || s[2] < 1.2) continue; // (nobody right up against the lens: a man walking past a camera at the field's level is out of its way)
     const g = a.team >= 0 && a.i >= 0 ? gearOf(sd, a.team, a.i, a.raw) : { look: a.look || REF, animal: a.animal || 'owl', gear: a.gear };
@@ -902,7 +903,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
     if (a.key === 'sit') { const lz = hd[0] * 0.55, lx = -hd[1] * 0.55; put(a, s[2] + 0.02, () => bench3(scr, c, a.at, [lx, lz])); } // (the bench under a man sat on it)
     if (DEBUG.keys) { const k = `${a.team >= 0 ? 'player' : 'other'}:${a.key}${a.key === 'run' ? (a.v > 6 ? ':fast' : a.v > 3 ? ':run' : ':walk') : ''}${a.po?.ball ? ':ball' : ''}`; DEBUG.keys[k] = (DEBUG.keys[k] || 0) + tall; } // (the tools' tally: weighted by how big he is on the picture)
     const heft = a.heft ?? (a.team >= 0 && a.i >= 0 ? heftOf(man(sd, a.team, a.i, a.raw)) : 0.45); // (his flesh and his weight by his build: weight.js)
-    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { heft, wt: a.wt ? { ...a.wt, m: heft } : { m: heft, run: a.key === 'run', breath: sec + A.indexOf(a) * 1.37, hard: a.po?.tired ?? 0 }, animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, prop: a.carry && ball && ball[2] < 1.6 ? heldBall(a) : undefined, join: UNIT_DRAW.join, hold: UNIT_DRAW.hold, pb: UNIT_DRAW.pb, build: BUILD, rig: true, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
+    put(a, s[2], (hidden) => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { hidden, heft, wt: a.wt ? { ...a.wt, m: heft } : { m: heft, run: a.key === 'run', breath: sec + A.indexOf(a) * 1.37, hard: a.po?.tired ?? 0 }, animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, prop: a.carry && ball && ball[2] < 1.6 ? heldBall(a) : undefined, join: UNIT_DRAW.join, hold: UNIT_DRAW.hold, pb: UNIT_DRAW.pb, build: BUILD, rig: true, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes }), figureCull(c, a.at[0], a.at[1], UNIT * (a.size || 1), ps, a.up || 0, BUILD)); /* (bare: the helmet off, under his arm: the anthem) */ /* (figureCull: where he can reach on the picture and where he is solid, for the cast's flush) */
     // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
     // move and swinging on the stride)
     if (a.team >= 0 && tall > 16 && (a.i === 0 || (a.i >= 6 && a.i <= 10)) && !['down', 'pile', 'tumble', 'dive', 'sprawl'].includes(a.key)) {
@@ -1188,8 +1189,15 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
   // point), not where it is, so a catch on the sideline or deep is in the picture when it is made; across the field it
   // moves quicker toward a sideline catch)
   const leadNow = (sec) => { const f = frame(bc, sec), b = f.b, e = b.e; if (e?.act === 'snap' && e.thr && e.thr.res !== 'away' && !b.rp && !b.line && !b.settle && !b.chor) { const tt = f.k * b.dur, th = e.thr; if (tt >= th.t - 0.2 && tt <= th.t + th.air + 0.3) { const to = cached(e, th.t + th.air), now = ballNow(sec) || to; return [now[0] + (to[0] - now[0]) * 0.6, now[1] + (to[1] - now[1]) * 0.6]; } } return ballNow(sec); }; // (most of the way to the catch point, the ball and the man going to it still in the picture)
-  const aimX = (sec) => (tx || (tx = followTrack((t2) => leadNow(t2)?.[0] ?? null, 0, bc.total, { dead: 4, vmax: 38, acc: 55, jump: 6, lo: -48, hi: 48 })))(sec);
-  const aimZ = (sec) => (tz || (tz = followTrack((t2) => leadNow(t2)?.[1] ?? null, 0, bc.total, { dead: 5, vmax: 18, acc: 30, jump: 6 })))(sec);
+  tx = followTrackAhead((t2) => leadNow(t2)?.[0] ?? null, 0, bc.total, { dead: 4, vmax: 38, acc: 55, jump: 6, lo: -48, hi: 48 });
+  tz = followTrackAhead((t2) => leadNow(t2)?.[1] ?? null, 0, bc.total, { dead: 5, vmax: 18, acc: 30, jump: 6 });
+  const aimX = (sec) => tx(sec), aimZ = (sec) => tz(sec);
+  // (the production's timeline: what the broadcast will need is made ahead in the TV's spare time, before the shot that
+  // first wants it, not in that shot's first picture: the cameras' following over the whole game, the gaits and heads
+  // on the rig, and every man's shirt baked into his texture, the starters first)
+  idleTask(tx, (ms) => tx.work(ms), true); idleTask(tz, (ms) => tz.work(ms), true);
+  if (RIG.on) warmSport(BUILDS.gridiron);
+  for (const team of [0, 1]) for (const p of sd.c[team].squad) bakeSoon(printFor(sd.c[team], p, sd.kit[team].suit === W));
   const focus = (sec) => (ballNow(sec) ? [aimX(sec), aimZ(sec)] : null);
   // the play from a camera (the main one, or another for a replay or a celebration)
   const field = (scr, b, k, sec, e, tt, camFor, sceneAt = (x) => playAt(e, x, e.q), sceneKey = null) => {

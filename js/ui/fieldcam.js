@@ -3,7 +3,7 @@
 // field), and the athletes (ui/athlete.js) stood on it, each turned as that camera sees them, sized by how far off they
 // are, with their heads in the round (ui/heads3d.js). The camera is ui/pix3d.js's: x and z across the ground, y up.
 import { onScreen } from './pix3d.js';
-import { athlete, HEIGHT } from './athlete.js';
+import { athlete, HEIGHT, BUILDS } from './athlete.js';
 import { RIG, drawSport } from './sportbody.js';
 import { head3 } from './heads3d.js';
 import { K, S, M, E, H, W, darker } from './pix.js';
@@ -41,10 +41,27 @@ export function stood(scr, c, x, z, heading, unit, pose, look, o = {}) {
   let turn = o.headTurn || 0;
   if (o.lookAt) { const lx = o.lookAt[0] - x, lz = o.lookAt[1] - z, ll = Math.hypot(lx, lz); if (ll > 0.5) { const ly = Math.atan2(((lx / ll) * tx + (lz / ll) * tz) / tl, ((lx / ll) * c.r[0] + (lz / ll) * c.r[2]) / rl); let d = ly - yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; turn = Math.max(-1.1, Math.min(1.1, d)); } }
   if (o.shadow !== false && !o.up) shadowOf(scr, c, x, z, HEIGHT * unit * 0.85, Math.max(2, Math.round(3.6 * zoom)), Math.max(1, Math.round(4 * zoom * Math.sin(pitch)))); // (ST-3 cast from the sun)
+  if (o.hidden) return s[2]; // (out of the shot or behind the men in front: his shadow on the grass, no body made)
   // (o.rig: a sport on the sport rig, sportbody.js, its wide figures drawn on it as its close-ups are)
   const hs = o.headSize ?? roundSize(o.animal);
   (o.rig && RIG.on ? drawSport : athlete)(scr, pose, look, { ...o, x: Math.round(s[0]), y: Math.round(s[1]), z: zoom, yaw, pitch, plane: 'side', head3: head3(o.animal, { turn, nod: o.nod || 0, size: hs, gear: o.headGear || null }), head3size: hs });
   return s[2];
+}
+// A figure's reach on the picture and its solid part, for the cast's flush: from its eleven points (y down, feet at 0,
+// in the body's units) stood at (x, z), unit yards a unit, up off the grass: box, the whole of where it can draw
+// (its points, the flesh round them and the helmet, turned any way); core, an upright man's trunk from just under the
+// neck to just over the hips, a unit either side of his middle (narrower than any trunk from any side), or null
+export function figureCull(c, x, z, unit, pose, up = 0, B = BUILDS.globall) {
+  if (!Array.isArray(pose) || pose.length < 11) return null;
+  const s = onScreen(c, [x, up, z]), su = onScreen(c, [x, up + unit, z]); if (!s || !su) return null;
+  const k = B.legS ?? (B.thigh + B.shin + B.ankle) / 9.2, zoom = (c.F * unit) / s[2], vz = Math.max(0, s[1] - su[1]); let R = 0, top = 0, bot = 0; // (k: the points' units to the body's)
+  for (const [px, py] of pose) { R = Math.max(R, Math.abs(px)); top = Math.min(top, py); bot = Math.max(bot, py); }
+  R = R * k + 6; const box = [s[0] - R * zoom - 2, s[1] + (top * k - 7) * zoom - R * zoom * 0.7 - 2, s[0] + R * zoom + 2, s[1] + (bot * k + 4) * zoom + R * zoom * 0.7 + 2]; // (two pixels more for the outline)
+  // (the core: the lower half of the trunk, from the hips to halfway up, half a unit either side of the middle: what a
+  // lean, a turn or a sway leaves solid whatever the weight puts into him after)
+  const hip = pose[2], neck = pose[1], upright = neck[1] < hip[1] - 5 && Math.abs(hip[0]) < 1 && Math.abs(neck[0] - hip[0]) < 2;
+  const core = upright ? [s[0] - zoom * 0.5, s[1] + (hip[1] + (neck[1] - hip[1]) * 0.5) * k * vz, s[0] + zoom * 0.5, s[1] + hip[1] * k * vz] : null;
+  return { box, core: core && core[3] - core[1] >= 1 && core[2] - core[0] >= 1 ? core : null };
 }
 // One of a crowd in a stand, as a ray meets it: along: how far along the stand, h: how high up it (metres); far: too far
 // off to make anyone out (a speckle); light: the colours they wear; lively(r) → what this one is doing now: nothing
@@ -129,8 +146,21 @@ export function crowd(along, h, far, px, py, light, lively, sec, rough = 0) {
 // is); .flush() draws them all.
 export function cast(scr, c) {
   const list = [];
-  return { add(depth, draw) { list.push([depth, draw]); },
+  return { add(depth, draw, cull = null) { list.push([depth, draw, cull]); },
     // (ST-3 the ball's shadow where the sun puts it: further off the higher it is)
     ball(at, radius, put, flat = false) { const s = onScreen(c, at), shs = shadowsOf(at[0], at[2], at[1]).map(([dx, dz]) => onScreen(c, [at[0] + dx, 0, at[2] + dz])); const under = flat ? onScreen(c, [at[0], 0, at[2]]) : null; if (s) list.push([flat && under ? under[2] : s[2], () => { for (const sh of shs) if (sh) scr.tone(Math.round(sh[0]) - 1, Math.round(sh[1]), 3, 1, 1); put(Math.round(s[0]), Math.round(s[1]), Math.max(1, Math.round((c.F * radius) / s[2]))); }]); },
-    flush() { for (const [, draw] of list.sort((a, b) => b[0] - a[0])) draw(); } };
+    // (drawn far to near; a figure that says where it can reach on the picture (cull.box) and where it is solid
+    // (cull.core: an upright man's trunk) is looked at near to far first: one whose whole reach is behind the solid
+    // trunks of men nearer the lens, or off the picture, is not made at all (draw(true): only what he leaves on the
+    // ground, his shadow), so the cost of a body goes on the bodies that show)
+    flush() {
+      list.sort((a, b) => b[0] - a[0]);
+      const W = scr.w, H = scr.h; let cover = null; const hidden = new Set();
+      for (let k = list.length - 1; k >= 0; k--) { const cu = list[k][2]; if (!cu) continue;
+        const [x0, y0, x1, y1] = cu.box.map(Math.round);
+        if (x1 < 0 || y1 < 0 || x0 >= W || y0 >= H) hidden.add(k);
+        else if (cover) { let all = true; for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1) && all; y++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) if (!cover[y * W + x]) { all = false; break; } if (all) hidden.add(k); }
+        if (cu.core && !hidden.has(k)) { cover ||= new Uint8Array(W * H); const [c0, r0, c1, r1] = cu.core.map(Math.round); for (let y = Math.max(0, r0); y <= Math.min(H - 1, r1); y++) for (let x = Math.max(0, c0); x <= Math.min(W - 1, c1); x++) cover[y * W + x] = 1; } }
+      for (let k = 0; k < list.length; k++) list[k][1](hidden.has(k));
+    } };
 }

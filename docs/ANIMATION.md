@@ -1840,3 +1840,21 @@ tasks). The TV takes 24 pictures a second, so a picture has about 41 ms; a busy 
 
 In the browser after the first two: a frame every 17 ms half the time, the 95th in 100 at 33 ms (from 50 and 67).
 The rest of the hitches are a code path's first use (the first card, the first line-up): a single picture each.
+
+### The owner's notes on it, worked through (9 December, later still)
+
+The owner's direction: a player's shirt should be part of his model (a texture made once), not worked out each frame
+from who he is and where in the shot; anyone not in the shot, or hidden, should not be drawn; the first frames of a
+shot should be made ahead as part of the production's timeline; and if the principles can't be seen at the TV's size,
+that says there is not enough exaggeration, and the monitor held up close can be shown bigger.
+
+| Note | What was done | Where |
+| --- | --- | --- |
+| The shirt as the model's texture | Every man's print (name, number, mark, front and back) is baked once into his own texture, 96 texels to the trunk's length, in the trunk's own units so one texture serves every size and pose; drawing him reads it. Baked a few rows at a time in the TV's spare time before he is first seen (every man of both squads, queued when the game's channel is made); until it is done the print is worked out as before. A texel is under a pixel in the closest shot; against working it out, 0.8% of the shirt's samples differ, at the letters' edges. | `athlete.js` printer, bakePrint, bakeSoon |
+| Also found asking per pixel | The ground's team mark and the shirt's mark looked their mark up (a whole JSON key) for every pixel; each man's print looked up by a key built from his whole kit, every figure every picture. Each is now remembered per team and per man. | `gridiron.js` markAt; `kitprint.js` |
+| Not in the shot, or hidden | Each figure says where on the picture it can reach (from its eleven points, the flesh round them, the helmet and its outline) and where it is solid (an upright man's lower trunk, narrower than any trunk from any side). The cast looks near to far first: a man whose whole reach is off the picture, or behind the solid trunks of men nearer the lens, is not made at all (only his shadow is cast). Over 433 frames, pixel for pixel the same picture. Measured: of 58 bodies a busy frame made, 54 now (11 were wholly hidden, most behind the graphics or in the sideline crowd, which this does not yet know about). | `fieldcam.js` figureCull, the cast's flush |
+| Drawn as one when they come together | Already so (AN-31): a tackle, a block, a pile, the huddle go into one layer and are painted once. Each body in it is still posed on its own. | `gridiron.js` paint |
+| Level of detail | A small man is converted to the rig from his points rounded to a third of a pixel at his size, and a conversion already made from the same rounded points is used again; under about sixteen pixels tall, the feet's steps through a blend (under half a pixel) are left out. | `sportbody.js` convert, rigOf |
+| The production's timeline | What the broadcast will need is made ahead in the TV's spare time, ahead of the league's practice and anything else waiting: the cameras' following over the whole game (worked out a slice at a time; a moment asked for before it is reached is worked out only that far), the gaits and the heads on the rig, every shirt's texture. Measured shot by shot over a game in Node: the first frame of a shot now costs about what the rest of it does (the first pre-game card is the one left, once a session, the code's first run). | `spare.js` (soon), `follow.js` followTrackAhead, `gridiron.js` |
+| Exaggeration by size | The weight layer's wind-ups, leans, settles, contact sway, landings and moving holds are pushed further the smaller a man is drawn: 1× at 32 pixels tall and over, up to 1.6× at a dozen. At a dozen pixels the change is a pixel or two of silhouette (a deeper crouch, a further lean); most of what the principles do lives in the close shots and the replays. | `weight.js` X, `sportbody.js` |
+| The monitor held up close | Held, the set now fills up to 88% of the screen's height (it was 75%): every pixel of the picture larger. | `bookui.js` lift |

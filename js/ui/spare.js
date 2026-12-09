@@ -5,10 +5,12 @@
 // once (the gaits' cycles laid out for a sport's body, gaits.js) is paid in slices before it is wanted, not in one
 // stall at the first runner. Nothing here is needed for correctness: whatever is not yet done is done when it is asked
 // for.
-const tasks = new Map();
-export function idleTask(key, work) { if (!tasks.has(key)) tasks.set(key, work); }
+// soon: work the broadcast itself is about to want (the production's timeline: the next shots' making), done before the
+// rest (a league's practice, a sport's gaits)
+const soon = new Map(), tasks = new Map();
+export function idleTask(key, work, first = false) { if (!tasks.has(key) && !soon.has(key)) (first ? soon : tasks).set(key, work); }
 export function runIdle(ms) {
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()), t0 = now();
-  for (const [key, work] of tasks) { const left = ms - (now() - t0); if (left <= 0) break; if (work(left)) tasks.delete(key); }
+  for (const list of [soon, tasks]) for (const [key, work] of list) { const left = ms - (now() - t0); if (left <= 0) return; if (work(left)) list.delete(key); }
 }
-export const idlePending = () => tasks.size;
+export const idlePending = () => soon.size + tasks.size;
