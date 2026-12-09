@@ -11,8 +11,8 @@
 <path fill="#e8a41c" d="M144 192 L200 192 L200 216 L168 216 Z"/>
 <path fill="#e8a41c" d="M368 192 L312 192 L312 216 L344 216 Z"/>
 <path data-cut="1" fill="#1f3fa6" d="M168 328 L344 328 L344 384 L304 424 L208 424 L168 384 Z"/>
-<path fill="#e8a41c" d="M168 328 L208 328 L168 368 Z"/>
-<path fill="#e8a41c" d="M344 328 L304 328 L344 368 Z"/>
-<path fill="#e8a41c" d="M208 424 L240 424 L208 392 Z"/>
-<path fill="#e8a41c" d="M304 424 L272 424 L304 392 Z"/>
+<path fill="#e8a41c" d="M184 328 L224 328 L184 376 Z"/>
+<path fill="#e8a41c" d="M328 328 L288 328 L328 376 Z"/>
+<path fill="#e8a41c" d="M216 424 L248 424 L216 384 Z"/>
+<path fill="#e8a41c" d="M296 424 L264 424 L296 384 Z"/>
 </svg>
