@@ -4,13 +4,24 @@
   "batch": 1,
   "subject": "bear",
   "town": "Paradise",
-  "letters": { "theme": "P", "subject": "P", "dual": "PB" },
-  "palette": { "p": "#22325a", "s": "#6d2630", "a": "#b38b4d", "w": "#eee4cf", "k": "#131a2a", "e": "#50658c" },
+  "letters": {
+    "theme": "P",
+    "subject": "P",
+    "dual": "PB"
+  },
+  "palette": {
+    "p": "#22325a",
+    "s": "#6d2630",
+    "a": "#b38b4d",
+    "w": "#eee4cf",
+    "k": "#131a2a",
+    "e": "#50658c"
+  },
   "about": {
-    "action": "…",
-    "head": "…",
-    "theme": "…",
-    "subject": "…",
-    "dual": "…"
+    "action": "The Paradise grizzly reared to strike: near paw raised over a roaring head, far paw reaching, crescent claws in bone, fur-lock shadow down the back.",
+    "head": "The same bear as a coin bust: a composed profile on a bone field inside an old-gold rim, the muzzle breaking the edge.",
+    "theme": "A Roman P whose bowl is a Rolling Paradise casino chip, with bone edge inlays and a gold sunburst for Paradise in the counter.",
+    "subject": "A Roman P whose stem becomes the bear's furred foreleg and whose foot serif is its planted paw, claws curling onto the baseline.",
+    "dual": "P and B in the house Roman, interlocked over and under: navy P, old-gold B, the B's stem rising through the P's counter."
   }
 }
