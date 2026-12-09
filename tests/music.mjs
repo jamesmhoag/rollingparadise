@@ -1,5 +1,6 @@
 // The bout music: how tense a bout reads from the Rollers' Worth, how that sets the layers, which tune each time round, and which loop plays.
-import { tensionOf, stakesOf, layerMix, loopFor, srcOf, bandOf, setlist, TURNS, turnOf, themeOrder, themeKey } from '../js/ui/music.js';
+import { tensionOf, stakesOf, layerMix, loopFor, srcOf, bandOf, setlist, TURNS, turnOf, themeOrder, themeKey, switchesOf, loopSrcs } from '../js/ui/music.js';
+import { SOUNDS } from '../js/ui/sfx.js';
 import { THEME } from '../js/content/assets.js';
 import { tipBand } from '../js/run.js';
 import { TUNING } from '../js/content/tuning.js';
@@ -64,5 +65,15 @@ ok(P.skip === 2 && P.request === 2 && P.swap === 5 && P.stop === 10 && P.start =
 { const list = [{ title: 'A' }, { title: 'B' }, { title: 'C' }]; ok(setlist(list, new Set(['C'])).map((x) => x.title).join() === 'C,A,B', 'favorites top the setlist'); }
 for (const M of MUSIC) ok(srcOf(M, 'band') === M.src && srcOf(M, 'chip') === M.chip && M.chip !== M.src, `${M.title}: a band and a chiptune file`);
 ok(srcOf({ src: 'a.mp3' }, 'chip') === 'a.mp3', 'a tune with no chiptune version plays the band');
+// what the browser holds of the loops: one decoded, and in hand only its switches (⇄, ⏭, the floor's other loop)
+for (const L of LOOPS) for (const m of ['band', 'chip']) {
+  const sw = switchesOf(L, m), same = LOOPS.filter((x) => x.kind === L.kind), next = same[(same.indexOf(L) + 1) % same.length];
+  ok(sw[0][0] === L && sw[0][1] === m, `${L.title} (${m}): the loop itself first`);
+  ok(sw.some(([x, s]) => x === next && s === m), `${L.title} (${m}): the skip's loop in hand`);
+  ok(!L.chip || sw.some(([x, s]) => x === L && s !== m), `${L.title} (${m}): the swap's sound in hand`);
+  ok(sw.some(([x]) => x.floor === L.floor && x.kind !== L.kind), `${L.title} (${m}): the floor's other loop in hand`);
+  ok(sw.length <= 4 && loopSrcs(L, m).length === 6, `${L.title} (${m}): at most four loops in hand, six layers each`);
+}
+ok(typeof SOUNDS.changeover === 'function' && typeof SOUNDS.tuning === 'function', 'the band has a changeover and a tuning figure');
 if (fail) process.exit(1);
 console.log(`ok, music: tension from Worth, six layers, tunes in turn, ${LOOPS.length} loops`);
