@@ -133,7 +133,36 @@ inline is decoration only: at 48 px it drops out and nothing depends on it.
 - At 24 px the action, theme and dual hold their silhouettes. The subject P is the weakest at 24, where it reads as
   a P on a gold foot, and the claws are only legible from 48 up.
 
+## Art direction round
+
+The art director's review: keep the action and theme marks; make the subject's paw read at 24 px; rebuild the dual
+as a true monogram; treat the three golds as one metal.
+
+- **Action (polish).** The cheek ruff was three sharp sawtooth points that stuck out sideways, 20 px past the
+  cheek, and that is what pushed it toward a mane. They are now three short tufts angled down and back, standing
+  12 px off the cheek, and the bronze shadow plane follows them. In the preview it reads as a bear's jowl fur.
+  Nothing else changed.
+- **Theme.** Unchanged.
+- **Subject (redraw).** The paw is now a broad, flat plate 192 px wide (the bowl is 106 px; the whole letter is
+  162 px) and only about 50 px tall. It is reached by the same three stepped fur tiers. Its lower edge has four
+  rounded toes. The five thin claws became **four bold fanned claws** at ±11° and ±34°: 32 px at the base, 72–82 px
+  long, drawn as deco fan blades, slightly convex, in pale gold. They are now drawn *under* the paw, so each blade
+  comes out from beneath a toe instead of sitting on top of it (the first try at this round showed chopped claw
+  bases over the toes). Seen at 24 px and on the TV's 24 the mark is now "P standing on a claw fan", where before
+  it was a P on a blob.
+- **Dual (rebuilt).** The P and B now share one stem.
+  - The gold P (stem and upper bowl, with the cream inline and crescent) *is* the B's stem and upper bowl.
+  - The B's lower bowl hangs off the same stem in the second gold tone, with a bronze crescent inline. An 8-px
+    hairline of ground separates it from the stem and from the P's waist, so the waist becomes a doubled
+    hairline, which is deco.
+  - The lower bowl is wider than the upper one (a high-waisted B), and the monogram was enlarged to 216 × 328 so it
+    fills the octagon over the sunrise.
+  - At 128 and 48 it reads as a B, and the two tones separate the P out of it. On the TV greens the two tones stay
+    distinct at 48 and merge into a solid B at 24.
+  - The first version at this round was drawn too small (160 wide) and left the octagon empty at the sides. We
+    scaled it up.
+- `set.json` "about" was updated for the subject and the dual.
+
 ## Open doubts
-- The subject mark at 24 px: the paw becomes a gold blob under the stem.
-- Six inks: gold carries three tones (gold, pale, bronze). We read these as one metal's planes rather than extra
-  colours, but a strict reader of "a gold tone plus one hairline colour" could object.
+- On the TV at 24 px the dual is a B; the P is carried only by tone, and the tones merge there.
+- The subject's paw still loses its toes at 24 px; the claw fan carries it.

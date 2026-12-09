@@ -119,3 +119,32 @@ PB at 48, and at 24 it is a branded patch.
 **Open questions.** The action bust is walnut. On a dark ground its back edge (the shoulder outside the sun) goes
 soft, though the sun and the sand plank still hold the shape. If the game puts this on near-black, a larger sun is
 the next redraw. The theme's walnut rays go quiet on dark grounds too. The P itself stays clear.
+
+## Art direction round
+
+The art director's notes: keep the dual and the subject. The theme's rays are spiky and noisy at 48. The action
+head reads as a boar or a dog, and the bear disappears on dark grounds.
+
+- **Dual, subject:** left untouched, as directed.
+- **Theme:** cut the rays from 19 thin pointed spikes to 9 broad ones (about 13° and 16° wide, alternating long and
+  short). Each has a blunt hand-cut end, two shallow facets in place of a needle point. At 48 they now read as one
+  crown of rays, not a fringe, and the 24 px TV mask is calmer.
+- **Action:** the head is redrawn from the anatomy:
+  - **Domed forehead with a clear stop:** the skull rises to a dome at about 96. The brow ends at 116, and the
+    outline drops 16 px into a stop at (366,132) before the muzzle starts.
+  - **Short, blunt muzzle with a big nose pad:** the muzzle is about 80 long, down from about 100. The front is now
+    a near-vertical blunt face from 128 to 196. A big rounded walnut nose pad (about 36 × 38) sits on the tip, with a
+    sand glint.
+  - **Round ears set high:** the ear is a round lobe on top of the skull at (268,68), not behind it, with a walnut
+    hollow.
+  - **Shoulder hump:** the hump now rises behind the nape (top at 150,158) and dips at the neck (212,168), so it
+    reads as a grizzly's hump, not a continuous back.
+  - **Colour separation:** the bear is now rust on a sand sun. The mouth, nose, ear hollow and shadow cuts are
+    walnut, and the plank is walnut with sand grain. On the dark preview ground the rust bear stands out cleanly.
+    The sun is light, so the silhouette is framed on both light and dark grounds.
+  - **Woodcut light:** sand chisel cuts on the lit ridge of the hump and the face, and walnut cuts in the shade
+    (the lower hump rows and under the jaw). It is a two-tone woodcut now, not sand scratches only.
+- **What we saw after the redraw (p6.png).** The first redraw read as a rodent. The nose pad bulged off the end of
+  a muzzle that tapered to it. We squared the muzzle front so it stays deep all the way to the tip, and set the
+  nose pad inside the outline. After that, the ear, dome, stop, nose pad and hump all read at 128, and at 48 the
+  shape is plainly a bear. All four marks pass `check`.
