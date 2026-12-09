@@ -737,14 +737,25 @@ const MIN_DUR = { shot: 0.8, pass: 0.32, face: 0.7, adv: 0.3, reb: 0.45, loose: 
 export const isHighlight = (e) => e.act === 'shot' && ((e.res === 'make' && (e.kind === 'dunk' || e.pts === 3 || e.buzzer)) || e.res === 'and1' || e.res === 'block');
 // a great defensive play, shown again at the next break in play
 const stopOf = (e) => (e.act === 'shot' && (e.res === 'block' || e.res === 'charge')) || (e.act === 'face' && e.res === 'strip') || (e.act === 'pass' && e.res === 'cut');
+const DEAD = new Set(['lineup', 'timeout', 'huddle', 'break', 'fetch', 'carry', 'inb', 'whistle', 'buzzer']);
 export const periodSecs = (q) => (q <= 4 ? H().periodMins : H().otMins) * 60;
 export function broadcast(m) {
   const T = H(), rng = new RNG((m.seed ^ 0x51ed270b) >>> 0), beats = [], clips = [], pace = T.pace || 1, E = m.ev;
   const st = { q: 1, score: [0, 0], tf: [0, 0], tos: [T.timeouts, T.timeouts], off: -1, on: [[0, 1, 2, 3, 4], [0, 1, 2, 3, 4]], has: [-1, -1] }, pts = [Array(10).fill(0), Array(10).fill(0)];
   const tops = () => pts.map((side) => { const who = side.indexOf(Math.max(...side)); return { who, n: side[who] }; });
-  let t = 0, call = null, last = E.find((e) => e.pos)?.pos || null, lastRef = E.find((e) => e.ref)?.ref || null, clk = 0, scl = T.shotClock, finale = 0, cutAt = -9, cam = 'court', pending = null, over = null, run = { team: -1, n: 0 };
+  let subAt = null, fromBench = false, t = 0, call = null, last = E.find((e) => e.pos)?.pos || null, lastRef = E.find((e) => e.ref)?.ref || null, clk = 0, scl = T.shotClock, finale = 0, cutAt = -9, cam = 'court', pending = null, over = null, run = { team: -1, n: 0 };
+  // BC-31 the cuts are cameras on the game going on, never time taken from it: a cut to a coach, to the bench for a
+  // change, a stop shown again, rides on the beats of play after it (cut: { cam, team, call, until }; rpOn: a replay
+  // { i, t0, dur } shown over them), the game going on under it
+  let cut = null, rpOn = null;
   const add = (kind, dur, o = {}) => {
     const b = { kind, t, dur, scene: 'court', cam: 'court', call, hype: 0.25, cheer: -1, ref: null, clock: [clk, clk], sc: [scl, scl], q: st.q, score: st.score.slice(), tf: st.tf.slice(), tos: st.tos.slice(), off: st.off, on: st.on, has: st.has, p0: last, p1: last, r0: lastRef, r1: lastRef, ...o };
+    // (only over the ball dead: the walk to the line, the bench, the ball fetched and thrown in; never over a free
+    // throw or play, which ends it)
+    const dead = DEAD.has(kind) || (kind === 'adv' && !o.e?.brk);
+    if (rpOn && (!dead || t >= rpOn.t0 + rpOn.want - 0.05 || t + dur - rpOn.t0 > rpOn.want + 2 || b.scene !== 'court')) rpOn = null; else if (rpOn && !b.rp) { b.rp = rpOn; rpOn.dur = t + dur - rpOn.t0; } // (it runs to the end of the beat it is over: in and out on a cut)
+    if (cut && (!dead || t >= cut.until - 0.05 || b.scene !== 'court')) cut = null;
+    if (cut && b.cam === 'court') { b.cam = cut.cam; b.team = cut.team; if (cut.change) b.change = { e: cut.change, t0: subAt.t0, dur: subAt.dur }; if (cut.yell) b.yell = true; if (cut.call) { b.call = cut.call; cut.call = null; } } else if (cut && t >= cut.until - 0.05) cut = null;
     if (!o.e || kind !== o.e.act || kind === 'sub') { cam = 'court'; cutAt = t; } // (a break in play: back to centre court after it)
     beats.push(b); t += dur; call = b.call; return b;
   };
@@ -761,7 +772,7 @@ export function broadcast(m) {
     return b;
   };
   // a defensive play shown again, at a break in play
-  const again = () => { if (pending && clk - pending.at < 45 || pending?.q !== st.q && pending) add('replay', REPLAY_SECS, { rp: { i: pending.i, t0: t, dur: REPLAY_SECS }, replay: true, hype: 0.5 }); pending = null; };
+  const again = () => { if (pending && clk - pending.at < 45 || pending?.q !== st.q && pending) rpOn = { i: pending.i, t0: t, dur: 0, want: REPLAY_SECS }; pending = null; }; // (over the stoppage that follows: the walk to the line, the bench, the throw-in)
   const cutTo = (to, must = false) => { if (to === cam) return true; if (!must && t - cutAt < 2) return false; cam = to; cutAt = t; return true; };
   ads(3);
   add('pre', PRE_SECS, { scene: 'card', card: 'pre', call: { key: 'tv.dh.call.shortly' } });
@@ -777,6 +788,10 @@ export function broadcast(m) {
   for (let i = 0; i < E.length; i++) {
     const e = E[i], nx = E.slice(i + 1, i + 4).find((x) => x.act !== 'sub'), d = 1 - e.off;
     if (e.on) st.on = e.on;
+    if (e.act === 'line' && fromBench && e.pos) { // (BC-31 out of a huddle with no break between: back out from the benches to their places, seen)
+      const huddled = Array(20).fill(0).map((_, j) => { const tm = j < 10 ? 0 : 1, i = (j % 10) >> 1, a = (i - 2) * 0.5; return j % 2 ? WID + 0.5 - Math.cos(a) * 3.5 : [70, 24][tm] + Math.sin(a) * 7; });
+      add('lineup', 3.2, { p0: huddled, p1: e.pos, r1: e.ref || lastRef, e: null, hype: 0.5 }); fromBench = false; last = e.pos; if (e.ref) lastRef = e.ref; if (E[i + 1]?.act !== 'ft') continue;
+    }
     if (e.act === 'line') { // everyone takes their places: for free throws it is seen (the walk to the line); out of a huddle or a break it happened while the picture was elsewhere
       // (… and for free throws the referee jogs the ball to the baseline: the line waits for him)
       if (E[i + 1]?.act === 'ft' && last) { let far = 0; for (let n = 0; n < 20; n += 2) far = Math.max(far, Math.hypot(e.pos[n] - last[n], e.pos[n + 1] - last[n + 1])); add('lineup', Math.max(clamp(far / 11, 1.2, 9), (e.walk || 0) + 0.5), { p1: e.pos, r1: e.ref || lastRef, e: null, hype: 0.3, ft: E[i + 1] }); }
@@ -786,13 +801,13 @@ export function broadcast(m) {
     if (st.q >= 4 && !finale && e.t >= periodSecs(st.q) - 60) finale = t;
     if (e.act === 'tip') { live(e, i, { hype: 0.6, ref: 'toss', call: { key: 'tv.dh.call.tip', team: e.win } }); continue; }
     if (e.act === 'sub') { // one beat on the bench for a change (the first of a batch), named
-      if (e.why === 'fouls' || (e.why !== 'back' && E[i - 1]?.act !== 'sub' && rng.chance(0.4))) { add('sub', 2.6, { cam: 'bench', team: e.team, e, call: { key: e.why === 'fouls' ? 'tv.dh.call.sits' : 'tv.dh.call.sub', team: e.team, who: e.now, who2: e.was } }); cutAt = t; }
+      if (e.why === 'fouls' || (e.why !== 'back' && E[i - 1]?.act !== 'sub' && rng.chance(0.4))) { cut = { cam: 'bench', team: e.team, until: t + 2.6, change: e, call: { key: e.why === 'fouls' ? 'tv.dh.call.sits' : 'tv.dh.call.sub', team: e.team, who: e.now, who2: e.was } }; subAt = { e, t0: t, dur: 2.6 }; }
       continue;
     }
     if (e.act === 'to') {
       st.tos[e.team] = e.left; again();
       add('timeout', 7.5, { cam: 'bench', team: e.team, ref: 'timeout', hype: 0.6, call: { key: 'tv.dh.call.timeout', team: e.team } });
-      if (!(st.q >= 4 && periodSecs(st.q) - clk <= 60)) ads(1); else add('huddle', 5, { cam: 'bench', team: 1 - e.team, hype: 0.8 });
+      if (!(st.q >= 4 && periodSecs(st.q) - clk <= 60)) ads(1); else { add('huddle', 5, { cam: 'bench', team: 1 - e.team, hype: 0.8 }); fromBench = true; } // (no break to hide it: they walk back out from the huddles, BC-31)
       cutAt = t; continue;
     }
     if (e.act === 'end') {
@@ -849,7 +864,7 @@ export function broadcast(m) {
     cutTo('court', true);
     const b = live(e, i, o);
     // AD-10 a ball out of bounds: often a close camera on the coach of the side that lost it, pointing and yelling
-    if (e.act === 'loose' && e.oob && rng.chance(0.7)) add('coach', 2.8, { cam: 'coach', team: 1 - e.team, hype: 0.55, call: b.call });
+    if (e.act === 'loose' && e.oob && rng.chance(0.7)) cut = { cam: 'coach', team: 1 - e.team, until: t + 2.8, yell: true };
     if (isHighlight(e)) clips.push({ t0: beats.at(-2)?.e && beats.at(-2).scene === 'court' ? beats.at(-2).t : b.t, t1: t, team: e.off, i });
     if (stopOf(e) || (e.act === 'shot' && e.res === 'and1')) pending = { i, at: clk, q: st.q };
     // a basket, shown again while the ball is thrown in and walked up, if there is time: not against a press

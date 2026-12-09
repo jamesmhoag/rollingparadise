@@ -387,7 +387,9 @@ const MASCOT = { skin: H, sleeve: M, suit: M, thigh: M, legs: H, shoes: K };
 export function scene(b, k, sec, sd, cast, o = {}) {
   const A = [], live = !!b.p0 && !o.empty, kit = (tm, id) => kitOf(sd, tm, id);
   const put = (x, y, h, name, kt, up, mo) => A.push(actor(kt, name, { sec, n: A.length, ...mo }, [x, y], heading([x + h[0], y + h[1]], [x, y]), up));
-  const change = b.kind === 'sub' && b.e ? b.e : null, huddle = (tm) => !change && o.bench != null;
+  // (BC-31 a change seen from the bench camera as the game goes on: b.change, through its own seconds)
+  const change = b.kind === 'sub' && b.e ? b.e : b.change ? b.change.e : null, huddle = (tm) => !change && o.bench != null;
+  const ck = b.change && b.kind !== 'sub' ? clamp((b.t + k * b.dur - b.change.t0) / b.change.dur, 0, 1) : k;
   const T = live ? ten(b, k, sec, sd, (tm, id) => huddle(tm) || (change && change.team === tm && id === change.now), o.only) : { F: {}, vb: null, bp: [CX, CZ], net: -1 }, bx = T.bp[0], by = T.bp[1];
   // DB-10 the referee: where the match has him, moving at the speed it has him moving (a jog, never a glide), signalling
   // side on, and doing his jobs with the ball (verbs() says which)
@@ -420,7 +422,7 @@ export function scene(b, k, sec, sd, cast, o = {}) {
     const sat = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((id) => (!b.on || !b.on[tm].includes(id)) && !(change && change.team === tm && id === change.was)).slice(0, 5), up = b.cheer === tm && b.hype >= 0.75;
     if (change && change.team === tm) { // the one going in kneels at the table end of the bench, up and out to the line; a slap of hands; the one coming off to a towel and the bench
       const side = tm ? 1 : -1, wait = [BENCH[tm] + side * 10, DH.WID + 1.6], line = [BENCH[tm] + side * 5, DH.WID - 1.5], inn = [line[0], DH.WID - 12], seat = [BENCH[tm] + side * 8.5, DH.WID + 4.6];
-      const a = k < 0.3 ? wait : k < 0.6 ? mid(wait, line, (k - 0.3) / 0.3) : mid(line, inn, (k - 0.6) / 0.4), z = k < 0.55 ? mid(inn, line, k / 0.55) : mid(line, seat, (k - 0.55) / 0.45), meet = k > 0.45 && k < 0.66;
+      const k = ck, a = k < 0.3 ? wait : k < 0.6 ? mid(wait, line, (k - 0.3) / 0.3) : mid(line, inn, (k - 0.6) / 0.4), z = k < 0.55 ? mid(inn, line, k / 0.55) : mid(line, seat, (k - 0.55) / 0.45), meet = k > 0.45 && k < 0.66;
       put(a[0], a[1], k < 0.3 ? [0, -1] : sub(k < 0.6 ? line : inn, a), k < 0.3 ? 'kneel' : meet ? 'slap' : 'run', kit(tm, change.now), 0, { v: 9 });
       put(z[0], z[1], k > 0.9 ? [0, -1] : sub(k < 0.55 ? line : seat, z), meet ? 'slap' : k > 0.9 ? 'towel' : 'run', kit(tm, change.was), 0, { v: 5 });
     }
@@ -429,7 +431,7 @@ export function scene(b, k, sec, sd, cast, o = {}) {
       put(x, DH.WID + 4.6, [0, -1], how ?? (b.cheer === tm && b.hype >= 0.5 && own < 0.3 ? 'clap' : r < 0.2 ? 'towel' : r < 0.35 ? 'drink' : r < 0.55 ? 'leanin' : 'sit'), kit(tm, id), how === 'cheer' ? Math.max(0, Math.sin(sec * (6 + own * 5) + own * 9)) * (0.4 + own) : 0); });
     // the coach: pacing with the ball, pointing, arms out at a call against them, down in the middle of a huddle
     const c = coachOf(sd, tm), cx = BENCH[tm] + clamp((bx - BENCH[tm]) * 0.3, -11, 11), against = b.kind === 'whistle' && b.e?.team === tm, pacing = Math.abs(Math.sin(sec * 0.7 + tm * 2)) > 0.55;
-    const yell = b.kind === 'coach' && b.team === tm, cp = yell ? 'gestures' : huddle(tm) ? 'knees' : against ? 'wide' : b.cheer === tm && b.hype >= 0.7 ? 'fist' : b.cheer === 1 - tm && b.hype >= 0.85 ? 'head' : pacing ? 'run' : hash(Math.floor(sec / 2.2) + tm * 7) < 0.5 ? 'point' : 'stand';
+    const yell = (b.kind === 'coach' || b.yell) && b.team === tm, cp = yell ? 'gestures' : huddle(tm) ? 'knees' : against ? 'wide' : b.cheer === tm && b.hype >= 0.7 ? 'fist' : b.cheer === 1 - tm && b.hype >= 0.85 ? 'head' : pacing ? 'run' : hash(Math.floor(sec / 2.2) + tm * 7) < 0.5 ? 'point' : 'stand';
     put(yell ? BENCH[tm] : huddle(tm) ? BENCH[tm] : cx, DH.WID + (huddle(tm) ? 0.2 : 1.8), yell ? [0.6, -1] : huddle(tm) ? [0, 1] : pacing ? [Math.cos(sec * 0.7 + tm * 2) > 0 ? 1 : -1, 0] : [bx - cx, -6], cp, c, 0, { v: 4, u: k, seq: yell ? COACH_SEQS[Math.floor(hash(Math.round(b.t * 10)) * COACH_SEQS.length)] : null });
   }
   // (EX-4, VD-5 the floor's edges: photographers sat along each baseline either side of the basket's support, turned to
@@ -650,7 +652,7 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
     return null; };
   // a play shown again: the move before it, then the play, from a close camera
   const REPLAY_END = 0.85, again = (scr, rp, sec) => {
-    const n = byEv.get(rp.i); if (n == null) return false;
+    const n = byEv.get(rp.i); if (n == null || sec >= rp.t0 + (rp.dur || 1)) return false;
     const u = clamp((sec - rp.t0) / (rp.dur || 1), 0, 0.999), pre = B[n - 1]?.e && B[n - 1].scene === 'court' && B[n - 1].p0 && B[n - 1].kind === B[n - 1].e.act ? B[n - 1] : null, cam = closeOf(B[n].e);
     const k2 = pre ? (u - 0.3) / 0.7 : u; // (the cameras at the rim only come in once the ball is on its way)
     // (targets in frame: the replay ends as the ball drops through and the play is done, k 0.85 of the shot; the rest of
@@ -762,7 +764,7 @@ export function dribblehoopsChannel(bc, who, { replay = false, cams = replay } =
   };
   const house = houseOf(bc.match?.seed ?? 1, bc.finale ? 1 : 0);
   // (BR-2, ED-4 the station's stinger over every cut into and out of a replay)
-  const edges = replay ? [] : replayEdges(B, (b) => b.replay);
+  const edges = replay ? [] : replayEdges(B, (b) => b.replay || !!b.rp); // (a replay over the game going on, BC-31: in and out under the stinger too)
   return { total: bc.total, finale: bc.finale, courtAim, playX, draw: (scr, sec) => { setHouse(house); const f = frame(bc, sec); if (f.b.scene === 'ad') commercial(scr, f.b, f.k, sec); else view(scr, f, sec); const u = stingerAt(edges, sec); if (u != null) stinger(scr, u); },
     chrome: (scr, sec) => { if (scr.clean) return; const f = frame(bc, sec); if (f.b.scene !== 'ad') bar(scr, f, sd, sec, true, -Infinity); } }; // (HL-17 the interface alone)
 }
