@@ -86,3 +86,45 @@ with pip counters · D6 BP with ears · D7 in a circle ground · D8 stencil spli
   the mark closest to "picture added to a letter".
 - Theme and dual share the sunset-stripe motif on purpose, as a family. A reviewer may want the dual's theme to be different.
 - The action head's flat-topped octagon is close to a stop-sign profile. The ears and the gap ring around them carry the read.
+
+## Art direction round
+
+The art director's review: theme P keep; action below the bar (it read as a robot or owl); subject P not structural; dual repeats the
+theme, so try a subject variant.
+
+**Theme P**: unchanged.
+
+**Action**: rebuilt twice.
+- *AD-1 (profile, facing left)*: a circle skull, a long muzzle block, a jaw dropped 45° as a separate bar, and a quarter-circle hump.
+  It died in preview. The thin muzzle and stick jaw read as a crocodile or elephant, and the hump floated free of the head with
+  no neck.
+- *AD-2 (head-on, new anatomy)*: the octagon is gone. The skull is now a half circle (r176), so the dome is broad. The ears (r56) are set wide
+  at the skull's shoulders. The cheeks drop straight, then taper in at 45° to a heavy jaw. The muzzle is an ochre plane: a narrow
+  bridge between the eyes that widens at 45° into a full-width upper lip. Its narrowing gives the muzzle its projection
+  in a flat two-ink drawing. The cobalt nose pad is chamfered at 45°. The eyes are small, flat-topped and set wide, under a
+  heavy cobalt brow (they used to be big triangles). The mouth is a chamfered cut from y 328 to 424, the bottom third of the head, with fangs.
+  The shoulders are a block 464 px wide with 45° slopes, separated from the head by the 12 px gap.
+- *AD-3*: the upper fangs had merged into the mouth corners and read as jowls, so I moved them in and shortened them to 32 px.
+  The muzzle bridge ran up into the forehead like a lion's stripe, so I cut it down to start at y 152.
+- Against a grizzly head: the dome is broad, the ears small, round and wide, the cheek mass wide, and the snout paler and tapering.
+  It now reads as a bear at 48 and 24. I did not take the 3/4 view, because at the 45° grid the profile lost the bear (AD-1). The head-on view with
+  a tonal muzzle plane carries the depth instead.
+
+**Subject P**: rebuilt so the bear is the letter. The P is the bear's head in profile, facing right.
+- The stem is the neck and the D bowl is the skull.
+- The counter is now a circle (r52), and it is the eye, with an ochre pupil set forward (looking ahead).
+- A deep muzzle block (224 to 352) pushes out of the bowl's right side to x 472. It has a 45° nose with an ochre nose pad and a 12 px mouth line.
+- One round ear (r60) sits behind the crown, cut back 12 px.
+- AD-1 had a 45° mouth notch and a nose gap that made a beak, and its muzzle was too shallow. In AD-2/3 the muzzle is deeper and
+  blunt, the beak notch is gone, and the nose became an ochre pad.
+- At 24 px it still reads as a P (stem and bowl carry it), with a snout. At 48 the eye and ear read.
+- I tested claw notches cut square into the stem foot: they added noise and fought the head, so they were left out.
+
+**Dual**: I tried a subject variant: three 45° claw slashes, 12 px apart, raked through the ochre lower bowl.
+- First try (corner slashes): it read as a printer's corner mark.
+- Second try (long slashes across the bowl): the slashes broke into the lower counter, and at 24 px the B went ragged.
+  Claw rakes are also generic: any big cat has them.
+- **Kept the sunset dual.** It stays clean at every size, and the cobalt-P-plus-ochre-bowl construction is already the stronger idea.
+  It now deliberately answers the theme P as the set's family motif.
+
+Open: the subject P is wider than the other letters (x 80..472) because of the muzzle. Accepted, since the mark is sized by its own bounds.
