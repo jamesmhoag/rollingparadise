@@ -1569,8 +1569,15 @@ wrap to ground), down to up, the whistle (run to walk), the huddle break (bent t
   football pass: shoulder abduction about 112° and external rotation about 134° before acceleration; the elbow from
   about 100° to 31° through acceleration, about 121° at release; the stride knee 29° to 46°; hip-shoulder separation
   about 20°); the AP piece with NFL coaches on stretching for the goal line; VIQTORY's linebacker stance and start;
-  USA Football on catching. Video footage could not be watched from here (no browser); stills and written
-  breakdowns only.
+  USA Football on catching. **Footage, watched frame by frame** (Claude in Chrome, YouTube, stepped and paused):
+  *Drew Brees slow motion throwing mechanics* (Pastime Athletics; side on): the set, the ball up to the ear in both
+  hands with the front elbow high (now the `load` key between the set and the cock), the release high with the arm
+  near straight up and forward, the front arm tucked, the weight on the front foot (the release raised to match), the
+  follow down across to the far hip with the back foot off; *RB drills with Saquon Barkley, agility and ball security*:
+  the ball high against the chest, the elbow clamped, the nose up at the shoulder, the free arm out for balance, the hips
+  low and the base wide in a cut ("flow to the ground, low"); *Bobby Wagner slow motion tackle*: the tackler low, the
+  legs driving in a long stride, the head across the runner's chest, the arms wrapped round his back; the runner curled
+  over the ball going down. Each is checked against the rig's poses on the model sheet (tools/grid-sheet.mjs).
 - **The helmet** fits every head at one real size on the head's own crown (GT-4d).
 
 Next, in order: the walk and the run on the rig's gaits (5), the huddle (6), the line's blocks (7), the passer's drop,

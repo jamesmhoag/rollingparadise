@@ -75,6 +75,10 @@ const STAND = {
   // heel up, the front arm pulled in. The follow: the hand on down across the body, the back leg coming through.
   qbSet: { root: { tilt: 10 }, spine: { flex: 6 }, look: { flex: -10 }, hip: { L: { flex: 22, abd: 12 }, R: { flex: 14, abd: 12 } }, knee: { L: { flex: 26 }, R: { flex: 22 } }, ankle: { flex: 12 }, hand: 'spread' },
   cock: { root: { yaw: -30, tilt: 4 }, spine: { flex: -4, twist: -34 }, look: { flex: -6, twist: 50 }, hip: { L: { flex: 34, abd: 10 }, R: { flex: -14, abd: 10 } }, knee: { L: { flex: 18 }, R: { flex: 30 } }, ankle: { L: { flex: 6 }, R: { flex: 12 } }, hand: { L: 'open', R: 'spread' } },
+  // (from slow-motion footage of an NFL passer, side on: the ball taken up to the ear with both hands still on it and
+  // the front elbow high before the arm separates; the release high, the arm near straight up and forward, the front
+  // arm tucked to the chest, the weight on the front foot; the follow down across to the far hip, the back foot off)
+  load: { root: { yaw: -24, tilt: 6 }, spine: { flex: -2, twist: -26 }, look: { flex: -8, twist: 40 }, hip: { L: { flex: 26, abd: 10 }, R: { flex: -8, abd: 10 } }, knee: { L: { flex: 18 }, R: { flex: 26 } }, ankle: { L: { flex: 6 }, R: { flex: 10 } }, hand: 'spread' },
   release: { root: { yaw: 6, tilt: 12 }, spine: { flex: 14, twist: 14 }, look: { flex: -10, twist: -12 }, hip: { L: { flex: 34, abd: 10 }, R: { flex: -22, abd: 8 } }, knee: { L: { flex: 14 }, R: { flex: 26 } }, ankle: { L: { flex: 8 }, R: { flex: -18 } }, toe: { R: { up: 44 } }, hand: { L: 'fist', R: 'open' } },
   follow: { root: { yaw: 22, tilt: 22 }, spine: { flex: 22, twist: 20 }, look: { flex: -4, twist: -24 }, hip: { L: { flex: 40, abd: 10 }, R: { flex: -8, abd: 10 } }, knee: { L: { flex: 24 }, R: { flex: 40 } }, ankle: { L: { flex: 12 }, R: { flex: -30 } }, toe: { R: { up: 50 } }, hand: { L: 'fist', R: 'relaxed' } },
   // the holder on one knee, the hands out to the spot; the punter's leg up through the ball at full extension
@@ -136,7 +140,8 @@ const REACH = {
   rush: (Q, J) => armTo(armTo(Q, BODY, 'L', at(J, 'notch', 0.6, 0.0, -0.04), [0, -1, -0.5]), BODY, 'R', at(J, 'notch', 0.32, 0.1, 0.14), [-0.3, -1, 1]),
   qbSet: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.22, -0.12, sg(s) * 0.05), [0, -1, sg(s)]), Q),
   cock: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'head', -0.18, 0.08, 0.24), [-0.2, -1, 1]), BODY, 'L', at(J, 'notch', 0.46, 0.04, -0.1), [0, -1, -1]),
-  release: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'shoulderR', 0.4, 0.3, -0.02), [0, -1, 1]), BODY, 'L', at(J, 'notch', 0.14, -0.2, -0.12), [0, -1, -1]),
+  load: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'head', -0.06, 0.02, 0.2), [-0.2, -1, 1]), BODY, 'L', at(J, 'head', 0.0, -0.02, 0.12), [0.4, -0.3, -1]),
+  release: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'shoulderR', 0.34, 0.46, -0.04), [0, -1, 1]), BODY, 'L', at(J, 'notch', 0.14, -0.2, -0.12), [0, -1, -1]),
   follow: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'pelvis', 0.32, 0.02, -0.3), [0, -0.3, 1]), BODY, 'L', at(J, 'notch', 0.08, -0.24, -0.18), [0, -1, -1]),
   holdK: (Q, J) => armTo(armTo(Q, BODY, 'R', ground(J, 'shoulderR', 0.34, 0.06), [0, 0.5, 1]), BODY, 'L', at(J, 'shoulderL', 0.42, -0.28, 0.12), [0, 0, -1]),
   wrap: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.5, -0.3, -sg(s) * 0.05), [0, -1, sg(s)]), Q),

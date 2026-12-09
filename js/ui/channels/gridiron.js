@@ -669,7 +669,7 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   // as a backer's, the knees bent, the hips hinged, the chest over the knees, weight on the balls of the feet)
   if (key === 'set' && o.live && o.idx != null) return o.idx === 0 ? gridOld('qbSet') : o.role === 'line' && o.off && o.pass ? gridOld('olSet') : gridOld(o.idx >= 18 ? 'stDB' : 'st2LB');
   if (key === 'set') return o.pre && o.idx != null ? stanceOf(o, false) : o.pre && o.role !== 'qb' ? GP.stance2 : o.tired && hash(n * 31 + 7) < o.tired * 0.6 ? gridOld('hips') : verbPose('stand', sec, n);
-  if (key === 'throw') { const u = o.u ?? 0.5, cock = mix(gridOld('qbSet'), gridOld('cock'), 0.45 + 0.55 * (o.far ?? 0.6)); return u < 0.45 ? mix(gridOld('qbSet'), cock, Math.min(1, u / 0.2)) : u < 0.7 ? mix(cock, gridOld('release'), (u - 0.45) / 0.25) : mix(gridOld('release'), gridOld('follow'), Math.min(1, (u - 0.7) / 0.2)); }
+  if (key === 'throw') { const u = o.u ?? 0.5, cock = mix(gridOld('qbSet'), gridOld('cock'), 0.45 + 0.55 * (o.far ?? 0.6)); return u < 0.45 ? (u < 0.22 ? mix(gridOld('qbSet'), gridOld('load'), u / 0.22) : mix(gridOld('load'), cock, Math.min(1, (u - 0.22) / 0.2))) : u < 0.7 ? mix(cock, gridOld('release'), (u - 0.45) / 0.25) : mix(gridOld('release'), gridOld('follow'), Math.min(1, (u - 0.7) / 0.2)); }
   // a place kick by its time from contact (o.u): the last strides in, the plant and the leg drawn back, the knee
   // driving through, the foot into the ball at 0, the follow-through high, and down out of it
   if (key === 'kick') { if (o.punt) return gridOld('punt'); const k = o.u ?? 0;
