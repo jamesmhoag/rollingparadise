@@ -15,7 +15,7 @@ export const WEEK_DAYS = 5;
 export const SEASONS = {
   gridiron: { weeks: 14, off: 6, at: 12, perDay: [0, 1, 0, 9, 2], pairs: 'week' }, // (GT-7 twenty-four teams: twelve games a week)
   globall: { weeks: 22, off: 5, at: 40, perDay: [0, 3, 0, 3, 3], pairs: 'day' },
-  kickball: { weeks: 20, post: 3, off: 7, at: 149, perDay: [12, 12, 12, 12, 12], pairs: 'day', playoff: { teams: 8, bestOf: [3, 5, 7] } },
+  kickball: { weeks: 20, post: 3, off: 7, at: 149, perDay: [12, 12, 12, 12, 12], pairs: 'round', playoff: { teams: 8, bestOf: [3, 5, 7] } },
   dribblehoops: { weeks: 18, off: 7, at: 75, perDay: [3, 2, 3, 2, 4], pairs: 'day' },
 };
 export const TEAM_SPORTS = Object.keys(SEASONS);

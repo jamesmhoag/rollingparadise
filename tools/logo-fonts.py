@@ -32,6 +32,10 @@ for fid, file, name in FACES:
     gs, cmap, em = f.getGlyphSet(), f.getBestCmap(), f['head'].unitsPerEm
     k = 1000 / em
     cap = f['OS/2'].sCapHeight if getattr(f['OS/2'], 'sCapHeight', 0) else f['hhea'].ascent * 0.7
+    if cmap.get(ord('H')):  # (the H's own height where the face's table says too little: Rye's says 177)
+        from fontTools.pens.boundsPen import BoundsPen
+        bp = BoundsPen(gs); gs[cmap[ord('H')]].draw(bp)
+        if bp.bounds and cap < (bp.bounds[3] - bp.bounds[1]) * 0.8: cap = bp.bounds[3]
     glyphs = {}
     for ch in CAPS + ('abcdefghijklmnopqrstuvwxyz' if fid in SCRIPTS else ''):
         g = cmap.get(ord(ch))

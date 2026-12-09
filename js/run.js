@@ -1152,7 +1152,18 @@ export function gamesToday(sport, day) {
   const n = CAL.gamesOn(sport, day); if (!n) return [];
   const names = L.list.map((x) => x.name), wd = CAL.weekdayOf(day);
   if (S.pairs === 'week') { const wk = new RNG(seedOf(sport, 'week', CAL.weekOf(day))).shuffle(names), pairs = []; for (let i = 0; i + 1 < wk.length; i += 2) pairs.push([wk[i], wk[i + 1]]); const from = S.perDay.slice(0, wd).reduce((a, x) => a + x, 0); return pairs.slice(from, from + n); }
+  if (S.pairs === 'round') return roundOf(sport, day, names).slice(0, n);
   const sh = new RNG(seedOf(sport, 'day', day)).shuffle(names), pairs = []; for (let i = 0; i + 1 < sh.length && pairs.length < n; i += 2) pairs.push([sh[i], sh[i + 1]]); return pairs;
+}
+// SL-3 a kept league's regular season as a round robin (the circle: one team fixed, the rest turned a place a day), so
+// every team plays every other in each turn of it (twenty-three days for twenty-four teams), home and away swapped
+// from one turn to the next; the season's order of teams drawn from its own seed, and the days past the last whole
+// turn (a hundred is four turns and eight days) the first days of a fifth
+function roundOf(sport, day, names) {
+  const ph = CAL.phaseOf(sport, day), t = new RNG(seedOf(sport, 'round', ph.season)).shuffle(names), N = t.length - (t.length % 2), R = N - 1;
+  const turn = Math.floor(ph.day / R), r = ph.day % R, ring = t.slice(1, N), at = (i) => ring[(((i + r) % R) + R) % R], pairs = [];
+  for (let i = 0; i < N / 2; i++) { let a = i ? at(i - 1) : t[0], b = at(R - 1 - i); if (i === 0 && r % 2) [a, b] = [b, a]; if ((turn + i) % 2) [a, b] = [b, a]; pairs.push([a, b]); }
+  return pairs;
 }
 // ---------- SL-5 … SL-9 a league that keeps its season (Kickball, 9 December) ----------
 // A hundred games a team over the regular season (every team every day), its standings from its own games; then the

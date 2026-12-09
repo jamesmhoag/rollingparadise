@@ -1,6 +1,7 @@
 // Grid Iron on the Sports Book's TV (docs/GRIDIRON.md): the field and the teams, the kickoff, downs and distance, the
 // calls and the conflicts, scoring, the clock, the bets and the broadcast's order. Each check names the requirement it
 // covers.
+import { MORE_HOUSES } from '../js/content/markconcepts.js';
 import { TUNING } from '../js/content/tuning.js';
 import * as GI from '../js/sport/gridiron.js';
 import * as R from '../js/run.js';
@@ -283,7 +284,7 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
 { const LG = await import('../js/content/gridlogos.js'), V = await import('../js/content/vector.js'), { LOGO_FACES } = await import('../js/content/logofonts.js');
   const specs = GRID.map((tm) => LG.logoSpec(tm));
   ok(specs.every((sp) => sp.layers.some((L) => L.k === 'art')) && GRID.every((tm, n) => specs[n].layers.find((L) => L.k === 'art').id.split('.')[0] === tm.mascot), 'GT-6c every team\'s own mark is its mascot');
-  ok(LG.HOUSE_IDS.length >= 8 && LG.HOUSE_IDS.every((k) => GRID.filter((tm) => LG.houseOf(tm.code) === k).length >= 2) && LG.MARKED.every((tm) => LG.HOUSE_IDS.includes(LG.houseOf(tm.code))) && GRID.every((tm, n) => n === 0 || LG.houseOf(tm.code) !== LG.houseOf(GRID[n - 1].code)), 'GT-6g every mark drawn by one of the design houses (both leagues), each house with clubs of its own, no two clubs in a row from one house');
+  ok(LG.HOUSE_IDS.length >= 8 && LG.HOUSE_IDS.filter((k) => !(k in MORE_HOUSES)).every((k) => GRID.filter((tm) => LG.houseOf(tm.code) === k).length >= 2) /* (the nine; the houses that work letters in are Kickball's, GT-6h) */ && LG.MARKED.every((tm) => LG.HOUSE_IDS.includes(LG.houseOf(tm.code))) && GRID.every((tm, n) => n === 0 || LG.houseOf(tm.code) !== LG.houseOf(GRID[n - 1].code)), 'GT-6g every mark drawn by one of the design houses (both leagues), each house with clubs of its own, no two clubs in a row from one house');
   ok(specs.every((sp) => [6, 11, 24].every((n) => LG.logoMask(sp, n).some((c) => c > 0)) && LG.logoMask(sp, 6, { bare: true }).some((c) => c > 0)), 'GT-6b every mark draws at the bug\'s six pixels, at eleven and on a card');
   ok(specs.every((sp) => sp.layers.every((L) => { const S = LG.layerShape(L), b = V.bounds([...S.polys, ...S.detail]); return b[0] >= -1e-3 && b[1] >= -1e-3 && b[2] <= 1.001 && b[3] <= 1.001; })), 'GT-6e nothing in a team\'s own mark is cut off by its square');
   ok(Object.values(LOGO_FACES).every((F) => [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].every((ch) => F.g[ch])), 'GT-6b every display face has its capitals and figures');
