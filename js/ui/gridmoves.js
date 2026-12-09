@@ -129,6 +129,22 @@ const STAND = {
   fight: { root: { tilt: 34 }, spine: { flex: 8 }, look: { flex: -30 }, hip: { L: { flex: 54, abd: 20 }, R: { flex: 44, abd: 18 } }, knee: { L: { flex: 62 }, R: { flex: 52 } }, ankle: { flex: 24 }, hand: 'grip' },
   anchor: { root: { tilt: 18 }, spine: { flex: 2 }, look: { flex: -16 }, hip: { L: { flex: 74, abd: 24 }, R: { flex: 60, abd: 22 } }, knee: { L: { flex: 86 }, R: { flex: 74 } }, ankle: { L: { flex: 30 }, R: { flex: 26 } }, hand: 'spread' },
   // sitting on the bench: the thighs level, the shins down to the grass, the feet flat; forward on the knees, or back
+  // ---- the matchups' moves (GM-10 MX-7 the carry: pow the stiff arm, spd the burst, agi the spin, tec the cut; the
+  // sack's agi swipe at the ball; the hurried throw; the catch adjusted by the move that gets him there). Footage: the
+  // cut is a plant on the outside foot, the hips sunk under the shoulders and the shin angled in, the body leaning the
+  // way he goes; the burst is the shin angle and a long drive, the ball high and tight; the spin is low, the free arm
+  // round as he turns his back on the tackler; the swipe is the rusher's arm brought down over the passer's throwing
+  // arm, at the ball; a throw with a man on him is let go falling away, the weight on the back foot ----
+  plant: { root: { tilt: 26, roll: -16 }, spine: { flex: 12, side: -8 }, look: { flex: -26, side: 12 }, hip: { L: { flex: 44, abd: 32 }, R: { flex: 72, abd: 2 } }, knee: { L: { flex: 78 }, R: { flex: 98 } }, ankle: { L: { flex: 28 }, R: { flex: 8 } }, toe: { L: { up: 20 } }, shoulder: { L: { flex: 30, abd: 52 } }, elbow: { L: { flex: 46 } }, hand: { L: 'open', R: 'grip' } },
+  burst: { root: { tilt: 36 }, spine: { flex: 6 }, look: { flex: -34 }, hip: { L: { flex: 84, abd: 4 }, R: { flex: -22, abd: 4 } }, knee: { L: { flex: 96 }, R: { flex: 16 } }, ankle: { L: { flex: 20 }, R: { flex: -34 } }, toe: { R: { up: 30 } }, shoulder: { L: { flex: 64, abd: 8 } }, elbow: { L: { flex: 88 } }, hand: { L: 'open', R: 'grip' } },
+  spinA: { root: { tilt: 22 }, spine: { flex: 14, twist: 18 }, look: { flex: -16, twist: -30 }, hip: { L: { flex: 34, abd: 10 }, R: { flex: 56, abd: 30 } }, knee: { L: { flex: 56 }, R: { flex: 84 } }, ankle: { L: { flex: 24 }, R: { flex: -6 } }, toe: { L: { up: 24 } }, shoulder: { L: { flex: 20, abd: 82 } }, elbow: { L: { flex: 30 } }, hand: { L: 'open', R: 'grip' } },
+  hurdle: { root: { tilt: 24 }, spine: { flex: 10 }, look: { flex: -30 }, hip: { L: { flex: 96, abd: 6 }, R: { flex: -18, abd: 6 } }, knee: { L: { flex: 22 }, R: { flex: 108 } }, ankle: { L: { flex: -10 }, R: { flex: -30 } }, shoulder: { L: { flex: 90, abd: 18 } }, elbow: { L: { flex: 20 } }, hand: { L: 'open', R: 'grip' } },
+  swipeA: { root: { tilt: 28, yaw: 12 }, spine: { flex: 2, twist: 16, side: -6 }, look: { flex: -22 }, hip: { L: { flex: 60, abd: 10 }, R: { flex: -8, abd: 8 } }, knee: { L: { flex: 64 }, R: { flex: 20 } }, ankle: { L: { flex: 26 }, R: { flex: -20 } }, toe: { R: { up: 30 } }, hand: 'open' },
+  swipeB: { root: { tilt: 40, yaw: -8 }, spine: { flex: 14, twist: -14, side: 4 }, look: { flex: -32 }, hip: { L: { flex: 66, abd: 10 }, R: { flex: 8, abd: 8 } }, knee: { L: { flex: 70 }, R: { flex: 26 } }, ankle: { L: { flex: 28 }, R: { flex: -12 } }, hand: 'open' },
+  fade: { root: { yaw: 10, tilt: -14 }, spine: { flex: -10, twist: 10 }, look: { flex: -10, twist: -10 }, hip: { L: { flex: 30, abd: 12 }, R: { flex: 26, abd: 10 } }, knee: { L: { flex: 10 }, R: { flex: 40 } }, ankle: { L: { flex: -16 }, R: { flex: 22 } }, toe: { L: { up: 30 } }, hand: { L: 'open', R: 'grip' } },
+  layout: { root: { tilt: 82 }, spine: { flex: -10 }, look: { flex: -60 }, hip: { L: { flex: -8, abd: 6 }, R: { flex: 6, abd: 6 } }, knee: { L: { flex: 14 }, R: { flex: 36 } }, ankle: { flex: -30 }, hand: 'spread' },
+  twist: { root: { tilt: 6, yaw: 40 }, spine: { flex: -4, twist: 40 }, look: { flex: -24, twist: 60 }, hip: { L: { flex: 20, abd: 10 }, R: { flex: 4, abd: 10 } }, knee: { L: { flex: 34 }, R: { flex: 22 } }, ankle: { L: { flex: 12 }, R: { flex: 4 } }, hand: 'spread' },
+  toes: { root: { tilt: 14, roll: 10 }, spine: { flex: 10, side: 6 }, look: { flex: -10 }, hip: { L: { flex: 10, abd: 2 }, R: { flex: 4, abd: 2 } }, knee: { L: { flex: 12 }, R: { flex: 8 } }, ankle: { flex: -36 }, toe: { up: 0 }, hand: 'spread' },
   sitFwd: { root: { tilt: 18 }, spine: { flex: 22 }, look: { flex: -14 }, hip: { flex: 92, abd: 12 }, knee: { flex: 92 }, ankle: { flex: 2 }, hand: 'relaxed' },
   sitBack: { root: { tilt: -6 }, spine: { flex: -4 }, look: { flex: 2 }, hip: { L: { flex: 84, abd: 14 }, R: { flex: 70, abd: 10 } }, knee: { L: { flex: 92 }, R: { flex: 64 } }, ankle: { L: { flex: 2 }, R: { flex: -10 } }, shoulder: { flex: -12, abd: 18 }, elbow: { flex: 30 }, hand: 'relaxed' },
   sitDown: { root: { tilt: 22 }, spine: { flex: 30 }, look: { flex: 26 }, hip: { flex: 94, abd: 14 }, knee: { flex: 94 }, ankle: { flex: 2 }, hand: 'relaxed' },
@@ -179,8 +195,17 @@ const REACH = {
   swim: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'head', 0.36, 0.14, -0.06), [-0.6, 0.6, 1]), BODY, 'L', at(J, 'notch', 0.44, -0.04, -0.16), [0, -1, -1]),
   fight: (Q, J) => armTo(armTo(Q, BODY, 'L', at(J, 'notch', 0.46, -0.1, -0.02), [0, -1, -1]), BODY, 'R', at(J, 'notch', 0.4, -0.02, 0.16), [0, -1, 1]),
   anchor: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.56, -0.08, sg(s) * 0.13), [-0.2, -1, sg(s) * 0.4]), Q),
+  plant: (Q, J) => tuck(Q, J), burst: (Q, J) => tuck(Q, J), spinA: (Q, J) => tuck(Q, J), hurdle: (Q, J) => tuck(Q, J),
+  swipeA: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'head', 0.14, 0.5, 0.1), [0.3, 0.6, 1]), BODY, 'L', at(J, 'notch', 0.44, -0.12, -0.1), [0, -1, -1]),
+  swipeB: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'notch', 0.56, -0.3, -0.08), [0.4, -0.6, 1]), BODY, 'L', at(J, 'notch', 0.5, -0.06, -0.14), [0, -1, -1]),
+  fade: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'shoulderR', 0.3, 0.44, -0.02), [0, -1, 1]), BODY, 'L', at(J, 'notch', 0.2, -0.18, -0.16), [0, -1, -1]),
+  layout: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'head', 0.5, -0.02, sg(s) * 0.07), [0, -0.3, sg(s)]), Q),
+  twist: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'head', -0.12, 0.2, 0.34 + sg(s) * 0.07), [0, -1, sg(s) * 0.3]), Q),
+  toes: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.42, 0.04, 0.18 + sg(s) * 0.07), [0, -1, sg(s) * 0.3]), Q),
   sitFwd: (Q, J) => onKnees(Q, J, 0.06, 0.05, 0.04), sitDown: (Q, J) => onKnees(Q, J, 0.12, -0.02, 0.08),
 };
+// (the ball arm: high and tight, the hand over the point at the chest, the elbow in over the back of it, Barkley's drill)
+const tuck = (Q, J) => armTo(Q, BODY, 'R', at(J, 'notch', 0.12, -0.2, 0.12), [0, -1, 1]);
 // (the forearms on the knees, sat)
 const onKnees = (Q, J, dx, dy, dz) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, `knee${s}`, dx, dy, -sg(s) * dz), [0, -0.3, sg(s)]), Q);
 // (a camera on the right shoulder, the left hand forward on the lens)

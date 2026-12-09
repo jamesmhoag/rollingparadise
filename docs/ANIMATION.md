@@ -1600,3 +1600,27 @@ Next, in order: the walk and the run on the rig's gaits (5), the huddle (6), the
 set and throw (8), the carrier's tuck and moves (9), coverage (10), the catch (11), the tackle and being tackled by
 direction (12), down and up (13), the kicking game (14), the officials' signals (15), celebrations (16), the pre-game and
 practice (17), and the rest of the transitions (18).
+
+### Grid Iron: the matchups' moves (GA-6)
+
+The sim decides every move by a matchup of power, speed, agility and technique (MX-7); the picture plays the move that
+won, at the moment the sim has it, eased in and out over its own time rather than switched. Each is laid over what the
+man is already doing, so the legs keep their stride and the weight carries through.
+
+- **GA-6a The carrier's move** (MOVE_NAMES.carry, and the misses he makes), 0.25 s before to 0.4 s after:
+  - power, the stiff arm: the free arm locked out at the tackler, the ball tucked high and tight;
+  - speed, the burst: the trunk down over the drive, the shin angle, the stride kept;
+  - agility, the spin: low, the free arm round, his heading turned all the way round and back to where he was going;
+  - technique (and a cut the tackler cannot turn with), the cut: planted on the outside foot, the hips sunk under the
+    shoulders, leaning the way he goes;
+  - the hurdle over a low tackle: off the grass, lead leg out, trail leg tucked;
+  - the stumble out of a trip: pitched forward, the hands out, still going.
+- **GA-6b The man it beat**: stiff armed or hurdled, on the grass; outrun, diving at air; juked or spun, lunging at where
+  the carrier was.
+- **GA-6c At the passer**: the sack won by agility, and a hand at the arm as it comes through (armhit): the rusher's arm
+  up and brought down over the throwing arm at the ball. A passer with a man on him (hurried) lets it go falling away,
+  the weight on the back foot.
+- **GA-6d The catch adjusted** (GM-28), by the trait that got him there: speed laid out for it and off the grass;
+  agility turned back to it over the shoulder; power up over the man; technique stretched to it with the toes kept in.
+
+Review: `node tools/grid-seq.mjs <out.png> [z] [yaw]` draws each move through its time; `tools/grid-sheet.mjs` the poses.
