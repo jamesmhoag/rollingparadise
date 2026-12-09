@@ -49,8 +49,8 @@ export const covered = (m, tau) => (tau <= 0 ? 0 : tau < m.acc ? (m.vmax * tau *
 export const timeFor = (m, d) => { const dAcc = (m.vmax * m.acc) / 2; return d <= dAcc ? Math.sqrt((2 * d * m.acc) / m.vmax) : m.acc + (d - dAcc) / m.vmax; };
 // how long it takes someone at `at`, facing home, to get to `to`: their first step, the turn if it is behind them (back
 // over the head), the run (a little longer than straight by their line)
-export function reachTime(m, at, to, delay = 0) {
-  const dx = to[0] - at[0], dy = to[1] - at[1], d = Math.hypot(dx, dy), back = d > 1 && dy > 0 && dy / d > 0.5; // (going back: away from home, deep)
+export function reachTime(m, at, to, delay = 0, out = false) {
+  const dx = to[0] - at[0], dy = (to[1] - at[1]) * (out ? -1 : 1), d = Math.hypot(dx, dy), back = d > 1 && dy > 0 && dy / d > 0.5; // (going back: away from home, deep; for the catcher, who faces out, toward the backstop)
   return delay + (back ? m.turn : 0) + timeFor(m, d * m.line);
 }
 
@@ -60,13 +60,14 @@ export function reachTime(m, at, to, delay = 0) {
 // bag), 'tag', 'cover', 'back' (backing up), 'watch')
 export class Track {
   constructor(F) { this.F = {}; for (const [pos, f] of Object.entries(F)) this.F[pos] = { id: f.id, home: f.at.slice(), runs: [], acts: [], m: f.m }; }
-  run(pos, t0, a, b, why) { const f = this.F[pos]; if (!f) return; const d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < 0.5) return; f.runs.push({ t0, t1: t0 + timeFor(f.m, d * f.m.line), a: a.slice(), b: b.slice(), why }); }
+  // (secs: a run that takes its own time, not their stride's: a dive's flight, carried at once and slowing to the ground)
+  run(pos, t0, a, b, why, secs = 0) { const f = this.F[pos]; if (!f) return; const d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d < 0.5) return; f.runs.push({ t0, t1: t0 + (secs || timeFor(f.m, d * f.m.line)), a: a.slice(), b: b.slice(), why, ...(secs ? { secs } : {}) }); }
   act(pos, t, act, o = {}) { const f = this.F[pos]; if (f) f.acts.push({ t, act, ...o }); }
   out() { return this.F; }
 }
 // where a fielder is at t, by their record: the last run begun, along its line by their mover's ground covered
 export function fielderAt(rec, t) {
   let at = rec.home;
-  for (const r of rec.runs) { if (t < r.t0) break; const d = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), u = d ? Math.min(1, covered(rec.m, t - r.t0) / (d * rec.m.line)) : 1; at = [r.a[0] + (r.b[0] - r.a[0]) * u, r.a[1] + (r.b[1] - r.a[1]) * u]; }
+  for (const r of rec.runs) { if (t < r.t0) break; const d = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), u = r.secs ? 1 - (1 - Math.min(1, (t - r.t0) / r.secs)) ** 2 : d ? Math.min(1, covered(rec.m, t - r.t0) / (d * rec.m.line)) : 1; at = [r.a[0] + (r.b[0] - r.a[0]) * u, r.a[1] + (r.b[1] - r.a[1]) * u]; }
   return at;
 }

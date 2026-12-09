@@ -1322,3 +1322,43 @@ The owner's notes: the ball should fit in the players' hands, never be seen thro
 - **Who holds it** (the 3D cameras): between the play's paths (caught, picked up, gathered for a throw, at the bag), the ball is with the fielder nearest it; once a throw's arm cocks, it is in the throwing hand. In the roll camera, the roller's hands and the catcher's; in the close-ups, the catch taken back by the roller, the tag and the stretch at the bag, the catcher holding on at the plate.
 - **One size.** A 10-inch kickball everywhere: 5/12 ft in the field's cameras (the far cameras had drawn it nearly twice that), 1.53 body units in a hand, and in the 2D close-ups the same against their figures (5 px on a figure drawn 3.1 a unit; they had 3 and 4). The roll's ball is sized against the roller where it is let go and the kicker where it is met.
 - **The new deliveries on the roll camera:** a backspin quick off the hand and braking on the dirt, a topspin skidding on, a knuckler wobbling late, a change out of the fast one's motion.
+
+### Kickball: fielding by where it is, and down and up (8 December)
+The owner's notes: catches at every body angle; players in athletic position; how a ball is fielded shown by the body (arms and shoulders close, steps to the side, a leap, a dive, a backpedal or a turn and run with the eyes up, set in front of it early); no positional popping between animations; a slider or a diver gets their feet under them to get up (the pop-up, the belly scramble, up through the knees with the thighs splayed), with weight.
+
+**The catch at any angle** (`reachPose` in `js/ui/kbmoves.js`, FS-3). From infield and outfield coaching: the ball taken where it comes, out in front with the eyes on it.
+- Close to the body only the arms and shoulders go to it.
+- Further to a side, a step out to that side: the body down and over the stepping knee, the trunk leaning to it, the further the longer the step and the lower the hips. On the throwing hand's side it's a backhand: the hips and chest turned so the glove reaches across.
+- Low, down in the legs with the glove at the dirt and the back flat. At the chest, the hands out in front. Above the head, both arms up; higher still is the leap.
+- The glove hand leads, a hand's length short of the ball and never further than the arm reaches (straight out at it). The other joins it on a ball close enough to the middle to take with both.
+- Short of it, the hips are carried on toward it over the planted feet (a lean, a deeper knee), up to a third of a metre, and the arm reached again. The elbow goes whichever way gets the hand there inside the body's ranges: down and back in front, out to the side for one up, across for one over the other shoulder.
+- A foot that can't lie flat under a deep knee goes up on its toes.
+- Checked (MV-19): for a ball anywhere in reach standing (ahead 0.2–0.8 m, from the dirt to 1.6 m up, a metre either side) the glove is within 0.4 m of it, in range, feet on the dirt.
+
+On the field's cameras, a fielder taking a ball (a catch, a ground ball fielded, a throw taken at a bag) eases into the reach over the half second before it comes, toward where the ball is against them at each moment, and holds it as it is taken.
+
+**Going back on a ball in the air** (FS-4): a short drift back (under 22 ft) is a backpedal, square to the plate with the eyes on it (the stride run backward at a jog's pace); further, the drop step and the run, the head turned back to the ball.
+
+**The cut-off** waits square to the throw with both hands up as a target, takes it there, and with no throw on turns in to check the runners. A throw on from them comes out of the take, turned from the ball round to where it goes.
+
+**Laid out** (a fielder's dive, on the ground or for a ball in the air). The body is carried through the air to the ball (the track's dive run, 0.4 s, slowing to the ground), not slid there afterwards. The launch off the push foot, the flight, down on the chest and held there a moment (`DIVE_DOWN`, 0.45 s), then up: the belly push to hands and knees, a foot through to the kneel, up off it. The throw comes out of the get-up. A ball caught laid out is shown once up.
+
+**Down and up** (`UPS`, `upOld`, AN-12). From references (baseball coaching on the pop-up slide; a head-first slider or a diving fielder pushing up off both hands; a player on their back sitting up and rolling over a knee; off the belly with the thighs splayed wide, up on the knees and round on one). Each way up starts from the pose they were down in and ends standing. The hips stay over the same spot all the way, so there is no positional pop, and each step is set down where it lies (its own height), so one blends into the next with weight.
+
+| Way up | From | Through | Seconds |
+| --- | --- | --- | --- |
+| the pop-up | the feet-first slide | straight up over the tucked leg, the lead foot on the bag | 0.5 |
+| the belly scramble | a head-first slide | hands and knees, a foot through to the kneel, up | 0.95 |
+| up through the knees | a head-first slide (some runners) | the thighs splayed wide on the dirt, up on the knees, round a quarter on one as the other foot comes through, up | 1.0 |
+| off the back | flat off the catcher | sat up with the hands behind, over a knee to the kneel, up | 1.02 |
+| off the chest | a fielder's dive | hands and knees, the kneel, up | 0.8 |
+
+The hands and knees and the kneels are placed, not written: the hips at their height, the knee down on the dirt under them with the shin back along it, the front foot flat ahead, the hands under the shoulders.
+
+In the simulation (`runnerAt`) a runner down in a slide stays down a moment (`SLIDE_HOLD`: 0.25 s feet first, 0.45 head first) and then gets up their way where they lie, facing the way they came in. They can't go on to the next base until they're up. An out or a run walks off only once up.
+
+Checked:
+- MV-18: each way up in range, ends standing, the hips under 0.3 m off their spot; the hands and knees, the kneel and the pop-up placed.
+- AN-12: over 400 plays no runner goes from the dirt straight to standing, and none moves while getting up.
+
+**Sheets:** the ways up from the side and from in front, the catches at every angle, the dives and the get-ups in replays (the field's 3D cameras).
