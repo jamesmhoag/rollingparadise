@@ -547,7 +547,7 @@ shortest and lightest frame, technique taking back what the frame costs; nobody 
 
 **As built**:
 - **Calibration** (`node tools/grid-drills.mjs`): top speed 7.42 … 10.4 yd/s, acceleration 5.0 … 11.9 yd/s², the turn and
-  plant 9.15 … 15.45 yd/s². Averages by position: WR 4.36 s, CB 4.51, RB 4.47, TE 4.56, OLB 4.74, QB 4.97, DE 4.91,
+  plant 9.15 … 15.3 yd/s² (the first step from a standstill is acceleration's alone). Averages by position: WR 4.36 s, CB 4.51, RB 4.47, TE 4.56, OLB 4.74, QB 4.97, DE 4.91,
   OL 5.15–5.21, DT 5.12, K 5.41; three-cones 6.8 (WR, CB) to 7.7 (OL). The game's points went from 29.5 to 35.8 a game
   over 16 games; the heave from midfield is scored 17% of the time.
 - **Punts** (24 games): touchbacks from the 50 on fell from 36 of 58 to 1 of 50; downed inside the ten 18 → 50.
