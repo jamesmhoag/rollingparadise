@@ -218,3 +218,22 @@ export function lieOld(name) {
 }
 // a man getting up, τ seconds in, the way he lies (on his back or his chest)
 export const upFrom = (back, tau) => upOld(back ? 'back' : 'chest', tau);
+
+// ---- 11. THE CATCH (USA Football, coaching the receiver: at the chest or above, the hands shot out with the elbows
+// tucked, thumbs and forefingers in a diamond, the arms out so the ball stays in sight; below the chest, a basket with
+// the pinkies together, attacking it with the hands, the knees bent for a low one; over the head, up for it) ----
+const CATCH_BODY = {
+  lo: { root: { tilt: 44 }, spine: { flex: 22 }, look: { flex: 20 }, hip: { L: { flex: 84, abd: 12 }, R: { flex: 50, abd: 12 } }, knee: { L: { flex: 92 }, R: { flex: 64 } }, ankle: { L: { flex: 30 }, R: { flex: 20 } }, toe: { R: { up: 30 } }, hand: 'spread' },
+  mid: { root: { tilt: 10 }, spine: { flex: 6 }, look: { flex: -4 }, hip: { L: { flex: 24, abd: 8 }, R: { flex: 8, abd: 8 } }, knee: { L: { flex: 26 }, R: { flex: 16 } }, ankle: { L: { flex: 10 }, R: { flex: 6 } }, hand: 'spread' },
+  hi: { root: { tilt: -2 }, spine: { flex: -10 }, look: { flex: -40 }, hip: { flex: 6, abd: 8 }, knee: { flex: 8 }, ankle: { flex: -24 }, toe: { up: 40 }, hand: 'spread' },
+};
+const CATCHES = new Map();
+// a catch at fwd metres ahead of him and h metres up (the ball's real point): the body by the height, both hands to it
+export function catchAt(fwd, h) {
+  const qf = Math.round(Math.max(0.2, Math.min(0.75, fwd)) * 10) / 10, qh = Math.round(Math.max(0.15, Math.min(2.5, h)) * 10) / 10, key = `${qf}:${qh}`;
+  let o = CATCHES.get(key); if (o) return o;
+  let Q = sited(pose(CATCH_BODY[qh < 0.85 ? 'lo' : qh < 1.7 ? 'mid' : 'hi']), BODY); const J = fk(Q, BODY).joints;
+  const tgt = [J.pelvis[0] + qf * M, qh * M, J.pelvis[2]], hiBall = qh >= 1.1; // (above the chest: thumbs in, the elbows down and in; below: the pinkies together, the elbows out)
+  for (const s2 of ['L', 'R']) Q = armTo(Q, BODY, s2, [tgt[0] - 0.04 * M, tgt[1], tgt[2] + sg(s2) * 0.07 * M], hiBall ? [0, -1, sg(s2) * 0.3] : [0, -0.3, sg(s2)]);
+  o = toOld(held(Q), BODY, B); CATCHES.set(key, o); if (CATCHES.size > 300) CATCHES.delete(CATCHES.keys().next().value); return o;
+}

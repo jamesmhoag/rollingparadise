@@ -15,7 +15,7 @@ import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridt
 import { logoMask, logoSpec } from '../../content/gridlogos.js';
 import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
 import { DEBUG } from '../debugflags.js';
-import { standAt, bandAt, crewAt, cheerAt, gridOld, lieOld } from '../gridmoves.js';
+import { standAt, bandAt, crewAt, cheerAt, gridOld, lieOld, catchAt } from '../gridmoves.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen, seen as noteSeen } from '../intents.js';
@@ -664,7 +664,7 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
     if (k < 0) return mix(F.kneeDrive, F.contact, (k + 0.05) / 0.05);
     if (k < 0.12) return mix(F.contact, F.through, k / 0.12);
     return mix(F.through, F.stand, clamp((k - 0.12) / 0.23, 0, 1)); }
-  if (key === 'catch' && o.target) { const h = clamp(-o.target[1] / 22, 0, 1); return reach(byHeight(GP.stance2, F.stand, F.leap, h), 'both', o.target, { lean: 4 }); }
+  if (key === 'catch' && o.target) return catchAt(o.target[0] * UNIT * 0.9144, -o.target[1] * UNIT * 0.9144); // (11 of the catalog: the hands to the ball's real point, the body by its height)
   if (key === 'catch' || key === 'jump') return F.leap;
   // (GA-3 a tackle his own way: wrapped up and driven down, a shoulder through him upright, or a dive at the legs)
   if (key === 'dive') { const u = o.u ?? 1, w = o.tk ?? 0, hit = w === 1 ? gridOld('drive') : gridOld('wrap'); if (w === 2) return mix(gridOld('drive'), lieOld('fly'), Math.min(1, u / 0.5)); return u < 0.45 ? mix(gridOld('drive'), hit, u / 0.45) : mix(hit, w === 1 ? gridOld('wrap') : lieOld('fly'), Math.min(1, (u - 0.45) / 0.4)); }

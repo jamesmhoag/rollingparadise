@@ -1551,6 +1551,9 @@ wrap to ground), down to up, the whistle (run to walk), the huddle break (bent t
   taken down or in the pile, laid out going over and in the dive at the legs), up through the kneel.
 - **Coverage** (10, first part): a defensive back or backer dropping early in a pass play backpedals facing the line
   (the stride run backward, short and low, at most a little over half speed); faster or later he turns and runs.
+- **The catch** (11): the hands to the ball's real point, the body by its height: low, down in the legs with a
+  basket (the pinkies together, the elbows out); at the chest and above, the diamond (thumbs in, elbows down and in,
+  the arms out so the ball stays in sight); over the head, up on the toes with the arms up.
 - **The helmet** fits every head at one real size on the head's own crown (GT-4d).
 
 Next, in order: the walk and the run on the rig's gaits (5), the huddle (6), the line's blocks (7), the passer's drop,
