@@ -16,7 +16,7 @@ const MULTI = ['Snake Eyes', 'High Rollers', 'Pit Bosses'];
 import { ANIMALS } from './packers.js';
 import { SEASON0 } from './season0.js';
 
-export const KIT_PATTERNS = ['plain', 'stripes', 'hoops', 'halves', 'sash'];
+export { KIT_PATTERNS } from './kits.js'; // (the patterns a kit can have: kits.js)
 const NUMS = [1, 2, 4, 5, 3, 7, 6, 8, 11, 9, 10];
 const SQUADS = [
   'Felt Grip Ladd Cusp Dunk Vane Brisk Noll Orr Tash Zeal',

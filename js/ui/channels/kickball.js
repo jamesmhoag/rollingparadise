@@ -5,6 +5,7 @@
 // for a close throw, the fence for a dinger). The announcers' desk has the field behind it, bright and washed out.
 // Everyone is one of the twelve animals. Everything here is a function of the moment, so the same second always draws
 // the same picture.
+import { printFor } from '../kitprint.js';
 import { stinger, stingerAt, replayEdges } from '../station.js';
 import { stopPlan, shotIn } from '../cutaway.js';
 import { W, E, S, K, H, M, lighter, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y, HB, HF, FB, FF, screen } from '../pix.js';
@@ -144,7 +145,7 @@ const man = (sd, team, id) => KB.playerOf(sd.ix[team], id);
 const UNIFORM = { light: { skin: H, sleeve: W, suit: W, thigh: H, legs: S, shoes: K }, dark: { skin: H, sleeve: K, suit: K, thigh: E, legs: W, shoes: K } };
 const COACH_ID = -2; // (a base coach: the manager's own kind, not a player's)
 // (VA-3 each player in their own manner, from their speed, arm and power: ui/variety.js)
-const kit = (sd, team, id) => { const p = id === COACH_ID ? null : man(sd, team, id); return { side: team, id, look: UNIFORM[sd.tone[team]], pat: sd.pat[team], accent: sd.accent[team], animal: id === COACH_ID ? TEAMS[sd.ix[team]].manager : p.animal, build: 'kickball', manner: p ? tire(playerManner(p, { speed: p.spd, power: Math.min(1, p.pow / 1.1), bulk: Math.min(1, p.pow / 1.2) }), (sd.tired ?? 0) * (team === sd.ft && id === sd.rl ? 2.4 : 1)) : null }; }; // (VA-5 worn by the innings: the roller most)
+const kit = (sd, team, id) => { const p = id === COACH_ID ? null : man(sd, team, id); return { side: team, id, look: UNIFORM[sd.tone[team]], pat: sd.pat[team], accent: sd.accent[team], print: p ? printFor(sd.c[team], p, sd.tone[team] === 'light') : null, animal: id === COACH_ID ? TEAMS[sd.ix[team]].manager : p.animal, build: 'kickball', manner: p ? tire(playerManner(p, { speed: p.spd, power: Math.min(1, p.pow / 1.1), bulk: Math.min(1, p.pow / 1.2) }), (sd.tired ?? 0) * (team === sd.ft && id === sd.rl ? 2.4 : 1)) : null }; }; // (VA-5 worn by the innings: the roller most)
 const official = (animal) => ({ look: REF, animal, build: 'kickball' });
 // who plays a position for the side in the field, with this roller on the strip
 const idOf = (pos, rl, tm) => (pos === 'R' ? rl : tm.squad.findIndex((x) => x.pos === pos)); // (tm: the side's team: each fields its order its own way)
@@ -817,7 +818,7 @@ function field3(scr, b, sec, sd, cast, A, ball, p, ballBefore = null, close = nu
       const rel = [Math.max(0.15, (dx * ux + dz * uz) * 0.3048), bb[2] * 0.3048, (dx * -uz + dz * ux) * 0.3048], w = clamp((tt0 - (a.take.t - 0.5)) / 0.4, 0, 1);
       if (w > 0) pose = mix(pose, reachOld(rel, a.glove), w * w * (3 - 2 * w)); }
     const prop = a === holder && RIG.on ? { hand: a.mv && a.cock ? a.hand : 'both', r: BALL_U } : undefined;
-    list.add(s[2], () => stood(scr, c, x, z, face, FT, pose, who.look, { lookAt: eyes, animal: who.animal, pat: who.pat, accent: who.accent, build: BUILDS.kickball, rig: true, up: a.up || 0, prop }));
+    list.add(s[2], () => stood(scr, c, x, z, face, FT, pose, who.look, { lookAt: eyes, animal: who.animal, pat: who.pat, accent: who.accent, print: who.print, build: BUILDS.kickball, rig: true, up: a.up || 0, prop }));
   }
   // ST-6 the edges alive: a ball kid down in foul ground off each line, crouched, up on their feet as the ball comes their
   // way; photographers knelt either side behind the plate, lenses swinging after the ball each at their own speed

@@ -23,7 +23,7 @@
 //   draw(scr, pose, look, o): the athlete drawn (o: x, y on the picture; z pixels a unit; dir; yaw; pitch; body)
 //   check(pose): the joints outside their range (none, from pose())
 import { K, W, S } from './pix.js';
-import { draw3, strokes, printer } from './athlete.js';
+import { draw3, strokes, printer, patternAt } from './athlete.js';
 import { vsub, vdot, vcross, vlen, vnorm, clamp } from '../util.js';
 
 const R = Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t; /* (degrees to radians; a mix) */
@@ -287,7 +287,7 @@ export function draw(scr, P, look, o = {}) {
       // (a singlet: the top of the chest and the shoulders bare but for a strap over each; the kit's pattern by where on
       // the shirt each pixel is, across it and down it, so it turns and folds with the body)
       const strap = look.bare && u > 0.66 && !(Math.abs(w) > hw * 0.34 && Math.abs(w) < hw * 0.78) && (u > 0.76 || Math.abs(w) >= hw * 0.78);
-      const tone = strap ? skin : (pat || printAt) && cloth === shirt ? (nx, ny, nz) => { const nn = [nx, ny, nz], d3 = (a2, b2) => a2[0] * b2[0] + a2[1] * b2[1] + a2[2] * b2[2], uu = w + rr * d3(U, nn), vv = v0 + rr * d3(V, nn); if (printAt) { const pp = printAt(uu, vv, d3(Wd, nn)); if (pp != null) return pp; } if (!pat) return cloth; return (pat === 'stripes' ? Math.floor((uu + 20) / 1.05) % 2 === 0 : pat === 'hoops' ? Math.floor(vv / 1.2) % 2 === 0 : pat === 'halves' ? uu < 0 : Math.abs(uu - (vv - len0 * 0.45) * 0.75 * Math.sign(d3(Wd, nn) || 1)) < 0.95) ? o.accent : cloth; } : cloth;
+      const tone = strap ? skin : (pat || printAt) && cloth === shirt ? (nx, ny, nz) => { const nn = [nx, ny, nz], d3 = (a2, b2) => a2[0] * b2[0] + a2[1] * b2[1] + a2[2] * b2[2], uu = w + rr * d3(U, nn), vv = v0 + rr * d3(V, nn); if (printAt) { const pp = printAt(uu, vv, d3(Wd, nn)); if (pp != null) return pp; } if (!pat) return cloth; return patternAt(pat, uu, vv, len0, d3(Wd, nn), o.print?.scale, o.print?.width) ? o.accent : cloth; } : cloth;
       ball(p[0], p[1], p[2], rr * z, tone, PART.trunk); }
   }
   for (const sg of [-1, 1]) {

@@ -159,15 +159,40 @@ export function printer(P, len0) {
   // else the TV's 3 × 5 letters; a point is in a word if the outlines wind round it)
   const inWord = (W, u, v, cy, h, wMax) => { const k = Math.min(h, wMax / Math.max(0.01, W.b[2] - W.b[0])), x = u / k, y = (v - cy) / k; if (x < W.b[0] || x > W.b[2] || y < W.b[1] || y > W.b[3]) return false;
     let w = 0; for (const p of W.polys) for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi <= y) !== (yj <= y)) { const xc = xi + ((y - yi) * (xj - xi)) / (yj - yi); if (xc > x) w += yj > yi ? 1 : -1; } } return w !== 0; };
+  // GT-4d where it all goes is the club's kit's (P.layout: kits.js PRINT_DEFAULTS): the name across the back (his kind,
+  // or the club's name) at its height and size, arched if asked; the number under it; on the front the number and the
+  // mark where the kit puts them; each outlined in the side's accent if asked
+  const Lo = { nameAt: 0.13, nameSize: 0.18, nameArc: 0, name: 'kin', back: 'num', backAt: 0.5, backSize: 0.36, front: 'chest', frontAt: 0.38, frontSize: 0.28, mark: 'left', markAt: 0.7, markSize: 0.16, ...(P.layout || {}) };
+  const nameW = Lo.name === 'nick' ? P.nickShape : Lo.name === 'kin' ? P.kinShape : null, nameS = Lo.name === 'nick' ? P.nick : Lo.name === 'kin' ? P.kin : null;
   // (a word at its centre-line cy and height h: the face's outlines where the shirt has them, else the 3 × 5 letters)
-  const has = (which, u, v, cy, h) => { const W = which === 'kin' ? P.kinShape : P.numShape, str = which === 'kin' ? P.kin : P.num;
-    if (W) return inWord(W, u, v, cy, h, len0 * 0.7); return str != null && str !== '' && word(String(str), u, v, 0, cy - h * 0.5, h * (which === 'kin' ? 0.7 : 0.95)); };
+  const has = (which, u, v, cy, h) => { const W = which === 'name' ? nameW : P.numShape, str = which === 'name' ? nameS : P.num;
+    if (W) return inWord(W, u, v, cy, h, len0 * 0.7); return str != null && str !== '' && word(String(str), u, v, 0, cy - h * 0.5, h * (which === 'name' ? 0.7 : 0.95)); };
+  const ink = (which, u, v, cy, h) => (has(which, u, v, cy, h) ? P.tone : Lo.outline && P.edge != null && has(which, u, v, cy, h * 1.22) ? P.edge : null);
+  const arch = (u) => Lo.nameArc * len0 * 0.14 * (1 - Math.min(1, (u / (len0 * 0.42)) ** 2)); // (how much higher the name is in the middle)
+  const side = (at) => (at === 'left' ? -1 : at === 'right' ? 1 : 0) * len0 * 0.2;
   return (u, v, facing) => {
-    if (facing < -0.15) { if (has('kin', u, v, len0 * 0.13, len0 * 0.18)) return P.tone; if (has('num', u, v, len0 * 0.5, len0 * 0.36)) return P.tone; } // (the kind up high across the shoulders as a nameplate; the number bold under it with room round it, clear of the hem)
-    else if (facing > 0.15) { const uf = -u, mc = len0 * 0.2; /* (seen from the front the shirt's across runs the other way) */
-      if (P.mark && Math.abs(uf + mc) < len0 * 0.08 && v > len0 * 0.62 && v < len0 * 0.78) { const t = P.mark((uf + mc) / (len0 * 0.16) + 0.5, (v - len0 * 0.62) / (len0 * 0.16)); if (t != null) return t; }
-      if (has('num', uf, v, len0 * 0.38, len0 * 0.28)) return P.tone; }
+    if (facing < -0.15) { if (Lo.name !== 'none') { const t = ink('name', u, v, len0 * Lo.nameAt - arch(u), len0 * Lo.nameSize); if (t != null) return t; } if (Lo.back !== 'none') { const t = ink('num', u, v, len0 * Lo.backAt, len0 * Lo.backSize); if (t != null) return t; } } // (the name up high across the shoulders as a nameplate; the number bold under it, clear of the hem)
+    else if (facing > 0.15) { const uf = -u, mc = -side(Lo.mark), ms = len0 * Lo.markSize; /* (seen from the front the shirt's across runs the other way) */
+      if (P.mark && Lo.mark !== 'none' && Math.abs(uf + mc) < ms / 2 && v > len0 * Lo.markAt - ms / 2 && v < len0 * Lo.markAt + ms / 2) { const t = P.mark((uf + mc) / ms + 0.5, (v - len0 * Lo.markAt + ms / 2) / ms); if (t != null) return t; }
+      if (Lo.front !== 'none') { const t = ink('num', uf - side(Lo.front), v, len0 * Lo.frontAt, len0 * Lo.frontSize * (Lo.front === 'chest' ? 1 : 0.6)); if (t != null) return t; } }
     return null; };
+}
+// GT-4d a kit's pattern: is this place on the shirt (across u, down v from the collar, in the trunk's lengths len0;
+// facing: + the front) in the accent? scale: how big its repeat; width: how broad its bands
+export function patternAt(pat, u, v, len0, facing, scale = 1, width = 1) {
+  const m = (a, n) => ((a % n) + n) % n;
+  switch (pat) {
+    case 'stripes': return m(u + 20, 2.1 * scale) < 1.05 * scale * width;
+    case 'pinstripes': return m(u + 20, 1.3 * scale) < 0.24 * width;
+    case 'hoops': return m(v, 2.4 * scale) < 1.2 * scale * width;
+    case 'halves': return u < 0;
+    case 'sash': return Math.abs(u - (v - len0 * 0.45) * 0.75 * Math.sign(facing || 1)) < 0.95 * scale * width;
+    case 'chevron': { const d = v - Math.abs(u) * 0.75 - len0 * 0.18 * scale; return d > 0 && d < 0.9 * scale * width; }
+    case 'yoke': return v < len0 * 0.24 * scale * width;
+    case 'panels': return Math.abs(u) > len0 * (0.44 - 0.1 * (width - 1)) / scale;
+    case 'band': return v > len0 * 0.3 * scale && v < len0 * (0.3 * scale + 0.16 * width);
+    default: return false;
+  }
 }
 // look: { skin, sleeve, suit, thigh, legs, shoes, bare: a singlet } (pix.js figure's); o: { x, y: where the pose's own (0, 0) is on the
 // picture (the ground under it); z: pixels a unit; dir: 1, or −1 mirrored; plane: how the pose was drawn (rig);
@@ -237,7 +262,7 @@ export function athlete(scr, pose, look, o = {}) {
       const strap = look.bare && f > 0.64 && !(Math.abs(u0) > hw * 0.34 && Math.abs(u0) < hw * 0.78) && (f > 0.74 || Math.abs(u0) >= hw * 0.78); // (a singlet: the shoulders and the top of the chest bare, a strap over each)
       const tone = strap ? skin : (kit || pr0) && cloth === look.suit ? (nx, ny, nz) => { const nn = [nx, ny, nz], u = u0 + r * dot3(U, nn), v = v0 + r * dot3(V, nn);
         if (pr0) { const p = printAt(u, v, dot3(Wd, nn)); if (p != null) return p; }
-        return kit && (kit === 'stripes' ? Math.floor((u + 20) / 1.05) % 2 === 0 : kit === 'hoops' ? Math.floor(v / 1.2) % 2 === 0 : kit === 'halves' ? u < 0 : Math.abs(u - (v - len0 * 0.45) * 0.75 * Math.sign(dot3(Wd, nn) || 1)) < 0.95) ? o.accent : cloth; } : cloth;
+        return kit && patternAt(kit, u, v, len0, dot3(Wd, nn), o.print?.scale, o.print?.width) ? o.accent : cloth; } : cloth;
       ball(q[0], q[1], q[2], r * z, tone, TORSO);
     }
   }
