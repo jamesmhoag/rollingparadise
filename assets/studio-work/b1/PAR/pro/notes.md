@@ -88,3 +88,33 @@ The sheet has 8 action roughs, 9 theme roughs, 8 subject roughs and 8 dual rough
 - **Action.** The forehead and right shoulder are broad flat teal. One more facet could help, but every one I tried added noise at 48 px.
 - **Subject and theme counters.** Both use an orange-filled counter inside a black ring. That gives the set one language, but a reviewer may find it repetitive.
 - **Dual, black counters.** On a dark ground the filled black counters read as holes, which is fine. On a light ground they are heavier than open counters would be.
+
+## Art direction round
+The art director's notes came in, and I did one more pass, looked at the previews again, and re-ran the check.
+
+- **Theme P.** The art director called it pro-grade. I left it unchanged.
+- **Dual.**
+  - *The note:* the black counters felt heavy.
+  - *Counters:* I knocked them back out to show the background, with inner keylines, in both the P and the B. The black did not read better: the open counters are lighter and make the B more legible at 48 px.
+  - *Rakes, first try:* I kept the r5 rakes, but they then had to stop at the lower counter, and what was left were slivers along the B's right edge. They were too weak.
+  - *Rakes, redraw:* the rakes now fall at a shallow 20°, as three long tears across the whole lower bowl (stem, counter, right side), with fragments under 300 px² dropped. The counter interrupts each rake cleanly, which reads as claws dragged across a letter. The orange edges stay. At 48 px it still reads PB, and the rakes read as three bands.
+- **Action** (rebuilt).
+  - *The note:* the face was muddled, the paw crowded the jaw, and the facets did not describe a bear's head.
+  - *Head:* it is now big and centred, drawn at 1.0× instead of 0.92×, and leans 10°.
+  - *Clear planes:*
+    - The brow is a hard bar that falls to the bridge, with the orange eye slit under it.
+    - The teal bridge runs down between the brows.
+    - The white muzzle plane is narrow at the bridge and flares to the corners of the mouth.
+    - The nose is a distinct black pad sitting inside the white, with a small white glint and a philtrum notch.
+    - The open black jaw has upper and lower fangs, a tooth row and an orange tongue.
+    - A black chevron under the chin separates the jaw from the body.
+    - Two cheekbone creases split the front of the face from its side planes.
+  - *Paw:* it moved lower and further out to the left (it now sits at the lower left, tilted −36°), so the four hooked claws make their own silhouette against the ground and no longer cross the face.
+  - *Fixes:* the paw's keyline had been clipped at the old frame edge, so the outer claws had no keyline on their left. I fixed that. I also lowered the shoulders to fit under the larger head.
+  - *Check:* at 48 px and on the TV pixels, the paw and claws read on their own to the left, and the face (eyes, muzzle, open mouth) reads in the centre.
+- **Subject P** (rebuilt).
+  - *The note:* the claw stem read as a feather or quill.
+  - *Claw:* it is now a thick crescent: about 110 px wide at the root and curved along its whole length (convex back, concave belly), hooking to a point at the baseline. It is ivory-white with the keyline, and its root comes out from under fur tufts. The shadow facet is now a narrow sliver along the back, so the claw reads as one solid ivory hook instead of a split one.
+  - *Pads:* the knuckle notches are gone. Four orange toe pads sit along the top edge of the bowl, each under its own bump in the silhouette and ringed in black. The main pad (the counter) grew from 138×116 to 156×120.
+  - *Accent:* orange is 13.5% of the mark. I shrank the toe pads once to keep it under the 15% cap.
+- `set.json` "about" is updated for action, subject and dual.

@@ -81,6 +81,31 @@ All four marks are built by a script on the 512 grid. Shapes are drawn as cubic 
 **Round 5, theme (p3/p4).** At 48 and 24 px the spiky grape burst made the silhouette noisy, and it repeated the action mark's burst.
 - Replaced with a round, lobed water splat sitting behind the P, with two detached drops. Fewer, larger drops keep the outline cleaner.
 
+## Art direction round
+The art director's notes, and what we changed. Previewed as p5. The old generators are kept as *_v1.py in the scratch folder.
+
+- **Action: the burst read as a mane or spiky hair, and the paws read as surrender.**
+  - **Burst:** dropped completely. Without it, the cheek tufts read as fur again.
+  - **Swipe:** the right arm now rakes up and out from the shoulder. The paw is enlarged (1.3×), with big white claws angled toward the swipe.
+  - **Streaks:** three tapered cherry streaks, each with its own outline, follow arcs about the shoulder pivot, so the motion reads as one swing.
+  - **Other paw:** pulled back low and turned to show its back and claws, a wind-up rather than a raised palm.
+  - **Fixes on the way:**
+    - The first try put the paw over the right eye, so the paw was moved out to the side to clear the face.
+    - The first streaks hung off the paw like a cape. They were re-aimed along the swing arc.
+    - A stray highlight crumb on the rotated paw was filtered out.
+  - **Result:** the mark is wider and shorter than before. It still reads at 48 px, and at 24 px it reads as a bear head with a red swipe.
+- **Subject P:** kept unchanged.
+- **Theme P: the splash swallowed the letter at 24 px, and the stripes read as a pie chart.**
+  - **Splash:** the big splat behind the letter is gone. In its place is a low landing splash under the float: a flat pool ellipse with four crown lobes and three tear-shaped drops thrown sideways. It sits entirely below the bowl, so the P's silhouette is clean from the top to the stem.
+  - **Stripes:** the wedges are gone. The bowl now has one constant-width seam band, and the stem has one band wrapped round it. They read as the seams of an inflatable, not slices.
+  - **Fixes on the way:** the first band pass sat where the bowl meets the stem and made a spike, so it was lowered onto the stem. The first drops had their tails pointing outward, so they were flipped to trail back toward the splash.
+  - **Result:** at 24 px the theme mark now reads as a yellow P.
+- **Dual: it repeated the pool-float technique.** Redrawn with the subject in it. The bear peeks over the top of its own initials and hugs them, with its paws gripping the outside edges of the P and the B. Its pupils look down at the letters. This makes four distinct ideas: the roar and swipe, the float, the letter as the head, and the bear hugging its letters.
+  - **First pass:** the P covered the B, and the right paw hid the B's waist, so the B read as a D. The eyes were cut off by the letters.
+  - **Second pass:** the letters were set side by side with almost no overlap, the eyes were lifted fully above the letters, and the paws were moved to grip the outer edges below the P's bowl and beside the B's lower bowl.
+  - **Third pass:** the counters had closed up, and the B's upper counter was gone. The strokes were thinned from 88 to 66 and the corner fill reduced, which opened both of the B's counters and the P's counter. The black drop shadow was cut to 10/12 px so it stops filling the counters.
+  - **Letter colours:** the letters stay sunflower and cherry, outlined in black, against the grape bear.
+
 ## What we are unsure of
-- At the TV's 24 px the theme P with its splat is the weakest read: the splat lobes merge into the letter. Action, subject and dual hold.
-- The dual uses the same technique as the theme mark. That is a deliberate family, but the owner may prefer more variety.
+- The action mark is now landscape: the swipe streaks widen it, so the head is smaller at 24 px than before.
+- In the dual, the bear's head shows through the P's counter, along with a piece of the head's outline. It reads as "behind", but it is the busiest counter in the set.

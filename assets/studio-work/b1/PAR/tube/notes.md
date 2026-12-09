@@ -172,3 +172,43 @@ and core are offset outlines). Head geometry was planned on a grid: the ear cent
   correct for neon, but it means small sizes are carried by the glass alone.
 - The theme die is my own reading of "Rolling Paradise" (casino over beach). If the owner wants Paradise to mean
   palms and sun, T2 is documented above, but it did not survive as a letter.
+
+## Art direction round
+
+The art director's review: keep the theme die and the dual weave (the twinkle stays: it balances the empty corner
+and is the only casino wink in the pair). The action is too sparse: the jaw is a pink arrowhead, and the cheek and
+chest lines are stray strokes. The subject reads as a flag on a pole. Both were redrawn from scratch.
+
+**Action: redrawn**
+1. *New structure:* the whole head is now **one continuous amber tube** that closes most of the silhouette: the
+   back of the neck, a round ear lobe, the skull dome, the brow, the stop, a heavy snout bridge, the nose bulb, the
+   upper lip rolling under, the upper gum back to the gape, the lower gum out to the front, a round chin, under the
+   jaw, and down the throat. Only the neck is left open. A short amber curl inside the ear gives it depth. The eye is
+   a pink slit under the brow. The stray cheek and chest tubes are gone. The head is rotated 12° nose-up for the roar
+   and scaled to fill the circle: every centreline is within 210 of the centre, against a 213 limit.
+2. *Fangs as short tubes:* the first placement put them at mid-mouth, where the wedge is too narrow. They collided
+   with each other and sat on top of the gum lines. *Changed:* I opened the jaw to about 57° at the gape, moved the
+   fangs forward to the widest part of the mouth, and computed each one from its own gum line (it stands along the
+   inward normal). I also drew them *before* the head, so each fang's root tucks under the gum's glow and the tooth
+   seems to grow out of it. Lengths are 40 (upper) and 34 (lower).
+3. *Seen at 128 and 48:* a round-eared, hump-necked head with a heavy snout and a wide-open jaw, with two pink
+   teeth. It reads as a bear at a glance, and the TV pixels keep the ear, snout and gape. I accepted a slightly thin
+   lower jaw as the price of one continuous tube.
+
+**Subject: redrawn (the head face-on, so it has two ears)**
+1. *New structure:* one amber tube goes up the stem and rolls straight into the **left ear**, across the crown,
+   round the **right ear**, down the cheek, under the chin, and back toward the stem. The bowl *is* the bear's face
+   outline. Inside are two pink slanted eye slits, a big amber nose dot, and a pink roaring mouth (an open loop with
+   the upper lip pulled up under the nose). That is five tubes.
+2. *First render:* the eyes were curved arcs and the mouth was a flat-topped D. Together they read as a grinning
+   teddy, which was wrong for the club. *Changed:* I made the eyes straight slashes angled down to the nose (a
+   scowl) and gave the mouth a peaked upper lip.
+3. *Second render:* the mouth sat on the chin tube and the nose dot was too small. *Changed:* I lowered the chin by
+   16, enlarged the nose dot (36 px of glass), raised the eyes and mouth, and kept at least 20 px of dark between
+   the inner tubes and the outline.
+4. *Seen at 128, 48 and on the TV:* a P (the stem plus a round bowl) and a bear (two ears, a scowl, a nose and an
+   open mouth), both at once. The flag reading is gone, because the bowl is now as tall as it is wide and has ears.
+   The rejected alternative (the stem as an arm with a claw tube) would have spent tubes on the stem and left the
+   bowl blank.
+
+**Theme and dual:** unchanged.
