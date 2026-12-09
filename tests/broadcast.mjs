@@ -62,7 +62,7 @@ function cutsAway(label, bc, ch, bankOf) {
   const gi = runs(GI.broadcast(GI.simulate(11)).beats, (b) => `${b.scene}:${b.cam || 'main'}`).filter((r) => r.d < 1.5 && /huddle|coach/.test(r.c)).length;
   ok(dh === 0 && kb === 0 && gi === 0, `ED-2 no shot too short to read: DribbleHoops ${dh}, Kickball ${kb}, Grid Iron between plays ${gi}`); }
 // BR-2, ED-4 the station's stinger over every cut into and out of a replay: at the cut the picture is all but covered
-{ const bc = D.broadcast(D.simulate(5)), ch = dribblehoopsChannel(bc, { teams: [0, 1] }), B = bc.beats, cuts = B.filter((b, i) => i && !!b.replay !== !!B[i - 1].replay);
+{ const bc = D.broadcast(D.simulate(5)), ch = dribblehoopsChannel(bc, { teams: [0, 1] }), B = bc.beats, on = (b) => !!b.replay || !!b.rp, cuts = B.filter((b, i) => i && on(b) !== on(B[i - 1]));
   let open = 0; for (const b of cuts) { const s = screen(TV_W, TV_H); ch.draw(s, b.t); if (s.px.filter((v) => v === 3).length < s.px.length * 0.6) open++; }
   ok(cuts.length > 2 && open === 0, `BR-2 the stinger covers every cut to and from a replay (${cuts.length} cuts, ${open} seen bare)`); }
 // BR-3 the station's own spots: about one break in two, its middle spot promotes Paradise Sports, and they differ

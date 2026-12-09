@@ -103,12 +103,12 @@ function globall(bc) {
   B.forEach((b, i) => {
     const e = b.e;
     if (b.kind === 'setup' && b.set === 'wall') { // a free kick at a wall: the wall lined up, the kick, where it went
-      const nx = B[i + 1], then = nx?.kind === 'shot' ? nx : B[i + 2]?.kind === 'shot' ? B[i + 2] : nx; if (!nx) return;
-      out.push(mk('globall', 'freekick', { side: e.s0.team, pl: pl(e, e.s0.team, then.e?.who ?? e.s0.who), t0: b.t + Math.max(0, b.dur - 1.6), ta: nx.t, tk: nx.t + 0.2, t1: endOf(then) + 0.8, score: (then.e?.res === 'goal' ? then.e.score : b.score).slice(), w: then.e?.res === 'goal' ? 3 : then.e?.wall && then.e.res !== 'miss' ? 2.5 : 2, tags: then.e?.wallHit ? ['wall'] : [] }));
+      const j = B[i + 1]?.kind === 'restart' ? i + 2 : i + 1, nx = B[j], then = nx?.kind === 'shot' ? nx : B[j + 1]?.kind === 'shot' ? B[j + 1] : nx; if (!nx) return; // (past the taker's close-up: BC-31)
+      out.push(mk('globall', 'freekick', { side: e.s0.team, pl: pl(e, e.s0.team, then.e?.who ?? e.s0.who), t0: Math.max(b.t, nx.t - 1.6), ta: nx.t, tk: nx.t + 0.2, t1: endOf(then) + 0.8, score: (then.e?.res === 'goal' ? then.e.score : b.score).slice(), w: then.e?.res === 'goal' ? 3 : then.e?.wall && then.e.res !== 'miss' ? 2.5 : 2, tags: then.e?.wallHit ? ['wall'] : [] }));
       return;
     }
     if (b.kind === 'card' && e) { // a booking: the foul, the card
-      out.push(mk('globall', 'card', { side: e.team, pl: pl(e, e.team, e.by), t0: Math.max(playStart(B, i, onPitch, 2.5), b.t - 2.5), tk: b.t + 0.3, t1: endOf(b), score: b.score.slice(), w: e.card === 'yellow' ? 2.5 : 4, tags: [e.card] }));
+      out.push(mk('globall', 'card', { side: e.team, pl: pl(e, e.team, e.by), t0: Math.max(playStart(B, i, onPitch, 2.5), b.t - 2.5), tk: b.t + Math.min(0.3, b.dur * 0.5), t1: endOf(B[i + 1]?.kind === 'booking' ? B[i + 1] : b), score: b.score.slice(), w: e.card === 'yellow' ? 2.5 : 4, tags: [e.card] })); // (through the card shown: BC-31)
       return;
     }
     if (!e || b.kind !== e.act && !(b.kind === 'shot' && e.act === 'shot') && !(b.kind === 'pen') && !(b.kind === 'spot')) return;

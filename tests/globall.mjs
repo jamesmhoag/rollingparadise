@@ -350,7 +350,7 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
 { const m = G.simulate(4), bc = G.broadcast(m), B = bc.beats, L = G.lineups(m);
   const setups = B.filter((b) => b.kind === 'setup'), kinds = new Set(setups.map((b) => b.set));
   ok(['goalkick', 'throw', 'free', 'corner', 'hold'].every((k) => kinds.has(k)) && setups.every((b, i) => b.dur > 0.3 && (b.call || /Replay$/.test(B[B.indexOf(b) - 1]?.kind))), `GB-29 every restart is set up on the stadium camera first (${[...kinds].join(' ')})`);
-  ok(B.every((b, i) => b.kind !== 'setup' || /Replay$/.test(B[i + 1]?.kind) || b.set === 'hold' || b.e.act === 'fk' || b.set === 'pen' || b.set === 'corner' || B[i + 1].from === b.set), 'GR-29 the kick starts from the restart\'s shape');
+  ok(B.every((b, i) => b.kind !== 'setup' || /Replay$/.test(B[i + 1]?.kind) || b.set === 'hold' || b.e.act === 'fk' || b.set === 'pen' || b.set === 'corner' || (B[i + 1].kind === 'restart' ? B[i + 2] : B[i + 1]).from === b.set), 'GR-29 the kick starts from the restart\'s shape (after its close-up, BC-31)');
   // the shapes: who stands where for each kind of restart, by side, in the taker's frame
   const inBox = (team, ph, p, att) => { const R = G.attacksRight(team, ph), x = R ? p[0] : 100 - p[0], y = R ? p[1] : 1 - p[1], fx = att ? x : 100 - x; return fx > 83.5 && y > 0.205 && y < 0.795; };
   for (const ph of [0, 1]) for (const team of [0, 1]) {
@@ -505,7 +505,7 @@ for (const [what, fr] of [['run', RUN_FRAMES], ['sprint', SPRINT_FRAMES]]) {
     });
     O.forEach((o, n) => {
       all++; const under = B.filter((b) => b.t < o.t1 - 1e-9 && end(b) > o.t0 + 1e-9), src = B.filter((b) => b.e === o.e).at(-1);
-      const own = o.kind === 'foul' && under.length >= 1 && under.length <= 2 && under.at(-1).kind === 'setup' && under.every((b) => b.kind === 'setup' || b.kind === 'restart') && under.at(-1).e.cause === m.ev.indexOf(o.e); // (over its set-up, and the restart's close-up before it: G1)
+      const own = o.kind === 'foul' && under.length >= 1 && under.length <= 2 && under.every((b) => b.kind === 'setup' || b.kind === 'restart') && under.some((b) => b.e.cause === m.ev.indexOf(o.e)); // (over its set-up, and the restart's close-up after it: G1, BC-31)
       if (own || under.every(G.calmBeat)) placed++;
       if (o.t0 >= end(src) + 0.5 && (own || under[0].clock[0] >= o.e.c1 + T.replayGap - 1e-6)) gap++;
       if (n && O[n - 1].t1 > o.t0 + 1e-9) clash++;
@@ -516,6 +516,22 @@ for (const [what, fr] of [['run', RUN_FRAMES], ['sprint', SPRINT_FRAMES]]) {
   ok(saves > 0 && saveRp >= saves * 0.6, `GB-35 a save is shown again close up, the dive (${saveRp} of ${saves}; the rest found no calm moment in time)`);
   ok(cards > 0 && cardRp === cards && !threw, `GB-35 every booking's foul is shown again close up (${cardRp} of ${cards})${threw ? ` ${threw}` : ''}`);
   ok(all > 0 && placed === all && gap === all && !clash && inset === all, `GB-37 every replay plays over live play in a calm moment or its own restart's set-up, never straight after, one at a time (${placed} placed, ${gap} after a gap, ${clash} overlapping, of ${all})`); }
+// GB-46, GB-47, BC-31: the close-ups are cameras on the game going on: the match's clock runs through every beat of it,
+// no close-up is a beat of its own after a faceoff, the players carried on through every cut (nobody where the last
+// play did not leave them when the picture comes back), and a close-up is drawn from a camera in the ground
+{ let stopped = 0, duels = 0, jumps = 0, worst = 0, closes = 0, drawn = 0, threw = null;
+  for (const seed of [2, 5, 8]) { const m = G.simulate(seed), bc = G.broadcast(m), B = bc.beats, mo = movement(bc), ch = globallChannel(bc, { clubs: [0, 1] }), scr = screen(TV_W, TV_H);
+    B.forEach((b, i) => {
+      if (b.e && b.ph < 4 && b.scene !== 'pens' && !(b.clock[1] > b.clock[0])) stopped++;
+      if (b.kind === 'duel') duels++;
+      const nx = B[i + 1]; if (b.live || b.scene === 'pitch') if (nx && (nx.live || nx.scene === 'pitch') && nx.ph === b.ph && b.ball && nx.ball && b.e && nx.e && Math.abs(b.t + b.dur - nx.t) < 1e-6) {
+        const a = mo.at(i, 1, nx.t), z = mo.at(i + 1, 0, nx.t); for (const p of a.ps) { const q = z.ps.find((x) => x.team === p.team && x.i === p.i); if (!q) continue; const d = Math.hypot((p.x - q.x) * 1.05, (p.y - q.y) * 68); worst = Math.max(worst, d); if (d > 3) jumps++; } }
+      if (b.live && b.scene === 'close' && closes < 40 && b.close !== 'tunnel' && b.close !== 'anthem') { closes++; scr.notes = []; try { ch.draw(scr, b.t + b.dur * 0.5); } catch (e) { threw = e.message; } const shots = scr.notes.filter((n) => n.kind === 'shot').map((n) => n.name); if ((!shots[0].startsWith('close:') && shots[0] !== 'net') || shots.includes('field')) drawn++; scr.notes = null; }
+    }); }
+  ok(!stopped, `GB-47, BC-31 the match's clock runs through every beat of it: no camera stops it (${stopped} stopped)`);
+  ok(!duels, 'GB-46 a faceoff seen close is a camera on it as it happens, not a beat after it');
+  ok(!jumps, `GB-46, BC-31 everyone is carried on through every cut: nobody moved between one picture and the next (${worst.toFixed(2)} m at most)`);
+  ok(closes > 10 && drawn === closes && !threw, `GB-46 the close-ups draw as cameras on the game (${closes})${threw ? ` ${threw}` : ''}`); }
 // GB-9, HL-2: the highlights have more than goals: bookings, free kicks at a wall and corners, each opening on the pitch
 { const kinds = new Set(), mk = new Set(); let onPitch = true;
   for (const seed of [1, 4, 5, 7]) { const bc = G.broadcast(G.simulate(seed)), at = (sec) => bc.beats.findLast((b) => b.t <= sec + 1e-9);

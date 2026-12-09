@@ -148,16 +148,17 @@ ok(got['sub.wind'] > 0 && got['sub.back'] > 0 && got['sub.fouls'] > 0, 'DP-8 coa
   ok(B.some((b) => b.card === 'half' && b.tops.length === 2) && B.some((b) => b.scene === 'desk'), 'DB-18 at half time: the desk and the half\'s numbers');
   ok(B.every((b, i) => i === 0 || Math.abs(B[i - 1].t + B[i - 1].dur - b.t) < 1e-6) && Math.abs(bc.total - (B.at(-1).t + B.at(-1).dur)) < 1e-6, 'the beats run end to end');
   ok(bc.total > 15 * 60 && bc.total < 55 * 60, `DB-20 a match is about three quarters of an hour on screen (${(bc.total / 60).toFixed(1)} minutes)`);
-  const over = B.filter((b) => b.rp && b.kind !== 'replay');
-  ok(over.length > 10 && over.every((b) => ['fetch', 'carry', 'inb', 'adv'].includes(b.kind)), 'DB-4 a basket is shown again only over the referee bringing the ball out, the throw-in and the walk up: never over a faceoff');
-  ok(over.every((b) => first.ev[b.rp.i].act === 'shot' && first.ev[b.rp.i].res === 'make' && b.e.pick !== 'full'), 'DB-4 … and not against a full-court press');
-  ok(B.some((b) => b.kind === 'replay'), 'DB-4 a great defensive play is shown again at a break in play');
+  const over = B.filter((b) => b.rp), made = (b) => first.ev[b.rp.i].act === 'shot' && first.ev[b.rp.i].res === 'make', baskets = over.filter(made);
+  ok(baskets.length > 10 && baskets.every((b) => ['fetch', 'carry', 'inb', 'adv'].includes(b.kind)), 'DB-4 a basket is shown again only over the referee bringing the ball out, the throw-in and the walk up: never over a faceoff');
+  ok(baskets.every((b) => b.e.pick !== 'full'), 'DB-4 … and not against a full-court press');
+  ok(over.some((b) => !made(b)) && over.filter((b) => !made(b)).every((b) => ['lineup', 'timeout', 'huddle', 'break', 'fetch', 'carry', 'inb', 'whistle', 'buzzer', 'adv'].includes(b.kind)) && !B.some((b) => b.kind === 'replay'), 'DB-4, BC-31 a great defensive play is shown again at a break in play, over it: the game goes on under it, never stopped for it');
   const livePlay = B.filter((b) => b.scene === 'court' && b.e && b.kind === b.e.act && !['ft', 'sub'].includes(b.kind));
-  ok(livePlay.length > 500 && livePlay.every((b) => b.cam === 'court'), 'DB-3 live play never leaves the centre-court camera: the close ones are for breaks in play and replays');
+  ok(livePlay.length > 500 && livePlay.every((b) => b.cam === 'court' || (['fetch', 'carry', 'inb', 'adv'].includes(b.kind) && ['coach', 'bench'].includes(b.cam))), 'DB-3, BC-31 live play never leaves the centre-court camera: the close ones are for the ball dead (a coach, a change) and replays, cameras on the game going on');
+  ok(!B.some((b) => b.kind === 'coach' || b.kind === 'sub') && B.some((b) => b.cam === 'coach' && b.e) && B.some((b) => b.cam === 'bench' && b.change), 'BC-31 a coach or a change is a camera on the game going on, never a beat taken out of it');
   // DB-9: nobody covers the floor faster than a player can run, in any beat of play
   { let worst = 0; for (const b of livePlay) for (let n = 0; n < 20; n += 2) worst = Math.max(worst, (Math.hypot(b.p1[n] - b.p0[n], b.p1[n + 1] - b.p0[n + 1]) - 1.5) / b.dur); ok(worst <= (T.speed + T.speedSpan) * T.sprint + 2, `DB-9 everyone moves at a speed they can run (a fast break all out) (${worst.toFixed(1)} feet a second at most)`); }
   ok(livePlay.every((b) => Math.abs(b.dur - Math.max(b.dur - (b.e.still || 0), 0) - (b.e.still || 0)) < 1e-9 && b.dur + 1e-9 >= b.e.rt), 'DB-20 play is shown as long as it takes: only the clock is quick');
-  ok(B.filter((b) => b.kind === 'ft' || b.kind === 'lineup').every((b) => b.cam === 'court') && B.some((b) => b.kind === 'lineup') && B.filter((b) => b.kind === 'timeout' || b.kind === 'sub').every((b) => b.cam === 'bench'), 'DB-3 free throws are seen from centre court, the walk to the line with them; the benches have their own camera');
+  ok(B.filter((b) => b.kind === 'ft' || (b.kind === 'lineup' && !b.change)).every((b) => b.cam === 'court') && B.some((b) => b.kind === 'lineup') && B.filter((b) => b.kind === 'timeout' || b.kind === 'sub').every((b) => b.cam === 'bench'), 'DB-3 free throws are seen from centre court, the walk to the line with them; the benches have their own camera');
   for (const b of B) if (b.call) ok(named(b.call.key), `DB-22 the call ${b.call.key} is written`);
   ok(B.every((b) => !b.call || !/givego|triangle|tv\.dh\.call\.wing$|^tv\.dh\.call\.play/.test(b.call.key) || b.call.who >= 0) && B.filter((b) => b.kind === 'play').every((b) => b.call === B[B.indexOf(b) - 1]?.call), 'DB-22 the announcers call what players do, never a team\'s play');
   // DB-10: the referee is never moved faster than he can jog, and never jumps from one place to another while the

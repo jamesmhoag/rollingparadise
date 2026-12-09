@@ -456,10 +456,10 @@ export function simulate(seed, s = [0, 0], formations = null) {
       const red = m === 'tackle' && rng.chance(T.straightRed), n = (cards[def].get(mk) ?? 0) + 1, card = red ? 'red' : n >= 2 ? 'second' : 'yellow';
       cards[def].set(mk, red ? 2 : n); if (card !== 'yellow') L[def].off.add(mk);
       foulKick(team, x, y);
-      const ce = push('card', dt + span(14, 20), null, { ...o, res: 'foul', card, by: mk, team: def, on: who, off: [...L[def].off] }); restart.cause = ev.length - 1; restart.carded = true; return ce;
+      const stop = span(14, 20), ce = push('card', dt + stop, null, { ...o, stop, res: 'foul', card, by: mk, team: def, on: who, off: [...L[def].off] }); restart.cause = ev.length - 1; restart.carded = true; return ce;
     }
     // most fouls are just fouls: the whistle, and a free kick (a penalty in the box)
-    if (fouled && rng.chance((m === 'tackle' ? T.foulTackle : T.foulPoke) * (booked ? 0.5 : 1) * care)) { foulKick(team, x, y); const fe = push('foul', dt + span(5, 8), null, { ...o, res: 'foul', by: mk, team: def, on: who }); restart.cause = ev.length - 1; return fe; }
+    if (fouled && rng.chance((m === 'tackle' ? T.foulTackle : T.foulPoke) * (booked ? 0.5 : 1) * care)) { foulKick(team, x, y); const stop = span(5, 8), fe = push('foul', dt + stop, null, { ...o, stop, res: 'foul', by: mk, team: def, on: who }); restart.cause = ev.length - 1; return fe; }
     if (c === 'clear') { // cleared under a mark: a poke can charge it down
       if (m === 'poke' && rng.chance(T.chargeDown)) { o.res = 'charged'; push('face', dt, null, o); return loose(team, x - span(2, 6), clamp(y + (rng.next() - 0.5) * 0.15, 0.03, 0.97), 0.5, 'charge', span(2, 4), 4); }
       return clear({ c, m });
@@ -768,10 +768,10 @@ function replaysOver(B, owed, m, sideOf, pace) {
   const own = (o) => { const [src, si] = srcOf(o); if (si < 0) return true;
     const r = B.find((b, i) => i > si && b.kind === 'setup' && b.e.cause === o.n);
     if (!r || (src.act !== 'card' && r.set !== 'pen' && r.set !== 'wall')) return src.act !== 'card';
-    // (the restart's close-up before its set-up is dead ball too, G1: the replay may start over it)
-    const rc = B[B.indexOf(r) - 1]?.kind === 'restart' ? B[B.indexOf(r) - 1] : r, span0 = end(r) - rc.t;
+    // (the restart's close-up after its set-up is dead ball too, G1: the replay may run on over it)
+    const rc = B[B.indexOf(r) + 1]?.kind === 'restart' ? B[B.indexOf(r) + 1] : r, span0 = end(rc) - r.t;
     const lead = src.act === 'card' ? Math.min(OVER.lead * pace, Math.max(0.5, span0 - OVER.min * pace)) : OVER.lead * pace; // (a booking's on a short set-up: in with it, not after a beat)
-    return place(o, src, rc.t + lead, end(r), src.act === 'card' ? 0.9 * pace : min) || src.act !== 'card'; }; // (a booking's may be short, to be had at all)
+    return place(o, src, r.t + lead, end(rc), src.act === 'card' ? 0.6 * pace : min) || src.act !== 'card'; }; // (a booking's may be short, to be had at all)
   const later = (o) => { const [src, si] = srcOf(o); if (si < 0) return;
     for (let i = si + 1; i < B.length; i++) {
       const b = B[i]; if (b.ph !== src.ph || (b.e && b.clock[0] - src.c1 > T.replayStale)) break;
@@ -826,7 +826,9 @@ export function broadcast(m) {
       if (ph < 3) { adBreak(); backOn(ph); } // (half time, and before extra time; the teams just change ends between its periods)
       last = null;
     }
-    clock = e.c0;
+    // (BC-31 the clock never stops for a camera: a close-up that ran on past the play (an official's, after a foul) is
+    // match time, and the restart's set-up after it is that much shorter; what it cannot take is carried on)
+    const lag = Math.max(0, clock - e.c0); clock = Math.max(clock, e.c0);
     if (e.act === 'whistle') {
       add('whistle', ph % 2 ? 2.2 : 9, { ref: 'whistle', hype: 0.5, call: { key: ph % 2 ? 'tv.gl.call.full' : ph === 0 ? 'tv.gl.call.half' : 'tv.gl.call.etHalf' }, ball: last && [last[2], last[3], last[2], last[3], 0] });
       if (ph === 0) stats('ht', n);
@@ -850,9 +852,12 @@ export function broadcast(m) {
       // G1 the restart close up first, the ball dead and the clock with it: the goalkeeper putting the ball down on the
       // edge of the goal box, the thrower at the line with it, the taker over it (with the wall lined up, at a free kick
       // in range); then the wide as everyone goes to where the restart puts them, and the kick
-      if (RESTART_CLOSE[setK]) add('restart', RESTART_CLOSE[setK], { scene: 'close', close: 'restart', set: setK, team: s0.team, who: setK === 'goalkick' ? 0 : s0.who, e, hype: setK === 'wall' ? 0.55 : 0.3, cheer: -1, call: said, ref: 'point', wall: e.wall });
-      play(e, 'setup', e.set, { set: setK, ball: [from[0], from[1], at[0], at[1], 0], hype: setK === 'pen' || setK === 'wall' ? 0.6 : 0.3, ref: setK === 'hold' ? 'run' : 'point', call: said, wall: e.wall, cheer: setK === 'pen' || setK === 'wall' ? s0.team : -1 });
-      last = beats.at(-1).ball; prevAct = e.act;
+      // (BC-31 the close-up is a camera on the set-up as it happens, the clock running: the wide as the ball is brought
+      // and everyone goes to their places, then close on the taker stood over it, from the dead time the set-up has)
+      const avail = e.set - lag, want = (RESTART_CLOSE[setK] || 0) * T.rate, WIDE = 0.5 * T.rate, rc0 = want ? Math.min(want, avail - WIDE) : 0, rc = rc0 >= want * 0.6 ? rc0 : 0; // (the world's set-up runs on under it: keysOf)
+      play(e, 'setup', Math.max(WIDE, avail - rc), { set: setK, ball: [from[0], from[1], at[0], at[1], 0], hype: setK === 'pen' || setK === 'wall' ? 0.6 : 0.3, ref: setK === 'hold' ? 'run' : 'point', call: said, wall: e.wall, cheer: setK === 'pen' || setK === 'wall' ? s0.team : -1 });
+      if (rc) play(e, 'restart', rc, { scene: 'close', close: 'restart', set: setK, team: s0.team, who: setK === 'goalkick' ? 0 : s0.who, ball: [at[0], at[1], at[0], at[1], 0], hype: setK === 'wall' ? 0.55 : 0.3, cheer: -1, call: said, ref: 'point', wall: e.wall });
+      last = [at[0], at[1], at[0], at[1], 0]; prevAct = e.act;
       if (hold || e.act === 'fk') continue; // (the whole of it is the setup: the kick is the next play)
     }
     const live = dt - e.rest - (setK ? e.set : 0), from = setK || (prevAct === 'fk' ? 'wall' : prevAct === 'hold' ? 'hold' : null);
@@ -951,16 +956,20 @@ export function broadcast(m) {
     // a faceoff won or lost, now and then seen close as it happens (AG-4, AG-5, AG-6): the tackle and the getting up, the poke, the juke
     // (in the half nearer goal, about one in four: each adds a couple of seconds to the broadcast)
     const du = e.act === 'face' && ['tackled', 'poked', 'dodged'].includes(e.res) && near > 55 && rng.chance(0.25) ? (e.res === 'tackled' ? 2.6 : 1.7) : 0;
-    play(e, e.act, live, { ball: b, hype: steal ? Math.max(hype, 0.55) : hype, cheer: fans, ...(said ? { call: said } : {}), ...(from ? { from } : {}), ...(e.act === 'card' ? { ref: e.card === 'yellow' ? 'yellow' : 'red', hype: 0.6 } : e.act === 'foul' ? { ref: 'whistle', hype: 0.5 } : e.act === 'corner' || e.act === 'goalkick' || e.act === 'free' || e.act === 'throwin' ? { ref: 'point' } : e.act === 'out' ? { ref: 'whistle' } : e.res === 'offside' ? { ref: 'whistle' } : {}) });
+    // (BC-31 the official's close-up is a camera on the stoppage the foul brings, the clock running: the wide has the
+    // foul and the whistle, then close on the referee as he deals with it)
+    const oc = e.act === 'card' ? Math.min(OFFICIAL_CLOSE.card * T.rate, e.stop ?? 0) : e.act === 'foul' ? Math.min(OFFICIAL_CLOSE.foul * T.rate, e.stop ?? 0) : e.res === 'offside' ? OFFICIAL_CLOSE.offside * T.rate * 0.6 : 0;
+    play(e, e.act, live - (e.act === 'card' || e.act === 'foul' ? oc : 0), { ball: b, ...(du ? { closeAt: { a: 0.12, b: 0.96, m: e.res } } : {}), hype: steal ? Math.max(hype, 0.55) : hype, cheer: fans, ...(said ? { call: said } : {}), ...(from ? { from } : {}), ...(e.act === 'card' ? { ref: e.card === 'yellow' ? 'yellow' : 'red', hype: 0.6 } : e.act === 'foul' ? { ref: 'whistle', hype: 0.5 } : e.act === 'corner' || e.act === 'goalkick' || e.act === 'free' || e.act === 'throwin' ? { ref: 'point' } : e.act === 'out' ? { ref: 'whistle' } : e.res === 'offside' ? { ref: 'whistle' } : {}) });
     // the fourth official's board, a minute before the half's time is up: the stoppage called
     if (ph < 4 && !called[ph] && clock >= phaseLen(ph) - 60) { called[ph] = true; const bb = beats.at(-1); bb.call = { key: 'tv.gl.call.added', n: m.stop[ph] }; call = bb.call; }
-    if (du > 0) play(e, 'duel', du, { scene: 'close', close: 'duel', m: e.res, team: s0.team, who: s0.who, by: e.by ?? 4, hype: 0.65, cheer: steal ? 1 - s0.team : s0.team });
     // G5 the officials close up, the ball dead and the clock with it: the referee holding the card up at the man booked
     // (the card the colour it is), the assistant on the line with his flag up for an offside, the referee's whistle and
     // arm out for a foul, the man fouled down
-    if (e.act === 'card') add('booking', OFFICIAL_CLOSE.card, { scene: 'close', close: 'booking', card: e.card, team: e.team, who: e.by, onTeam: s0.team, on: s0.who, hype: 0.6, cheer: 1 - e.team });
-    else if (e.act === 'foul') add('whistled', OFFICIAL_CLOSE.foul, { scene: 'close', close: 'whistled', team: e.team, who: e.by, onTeam: s0.team, on: s0.who, hype: 0.45, cheer: 1 - e.team });
-    else if (e.res === 'offside') add('flagged', OFFICIAL_CLOSE.offside, { scene: 'close', close: 'flagged', team: s0.team, who: e.to ?? s0.who, side: (Math.round(e.c0) & 1), hype: 0.4, cheer: 1 - s0.team });
+    // (BC-31 cameras on the game: the clock runs through them, the time taken from the restart's set-up after)
+    const held = [b[2], b[3], b[2], b[3], 0];
+    if (e.act === 'card' && oc > 0) play(e, 'booking', oc, { scene: 'close', close: 'booking', card: e.card, team: e.team, who: e.by, onTeam: s0.team, on: s0.who, ball: held, hype: 0.6, cheer: 1 - e.team, ref: e.card === 'yellow' ? 'yellow' : 'red' });
+    else if (e.act === 'foul' && oc > 0) play(e, 'whistled', oc, { scene: 'close', close: 'whistled', team: e.team, who: e.by, onTeam: s0.team, on: s0.who, ball: held, hype: 0.45, cheer: 1 - e.team, ref: 'whistle' });
+    else if (e.res === 'offside') play(e, 'flagged', oc, { scene: 'close', close: 'flagged', team: s0.team, who: e.to ?? s0.who, side: (Math.round(e.c0) & 1), ball: held, hype: 0.4, cheer: 1 - s0.team, ref: 'whistle' });
     if (e.act === 'card' || e.act === 'foul') owed.push({ kind: 'foul', n });
     if (e.act === 'card' && e.card !== 'yellow') off = off.map((o, k) => (k === e.team ? [...o, e.by] : o)); // (shown the card, they are gone from the next play on)
     last = b;
@@ -981,6 +990,16 @@ export function broadcast(m) {
   const finale = t;
   add('final', 1.2 + (m.winner === 0 ? 8.5 : 5.5), { scene: 'final', team: m.winner, hype: 1, cheer: m.winner, home: m.winner === 0, wide: 1.2, call: { key: WON[m.end], team: m.winner } }); // (a home win: a bigger celebration, PO-3)
   add('stats', STATS_SECS + 1.5, { scene: 'stats', title: m.end === 'pens' ? 'pens' : m.end === 'et' ? 'aet' : 'ft', stats: statsOf(m.ev), team: m.winner, hype: 0.5, cheer: m.winner, call: null });
+  // BC-31 every beat in the match's time is a camera on the one game going on: a close-up, a cut to the scorers, a
+  // replay shown in the dead time, all carry the world on (the ball where the play left it; the players moving on from
+  // where they were), so the live picture after one finds everyone where the game has taken them, never reset
+  let lastBall = null;
+  for (const b of beats) {
+    if (b.scene === 'pitch' && b.ball) { lastBall = b.ball; continue; }
+    if (!b.e || b.ph > 3 || !lastBall) { lastBall = b.e ? lastBall : null; continue; }
+    b.live = true; if (!b.ball) b.ball = [lastBall[2], lastBall[3], lastBall[2], lastBall[3], 0]; lastBall = b.ball;
+    if (b.kind === 'celebrate' || b.kind === 'gutted') b.net = beats[beats.indexOf(b) - 1]?.net;
+  }
   const overlays = replaysOver(beats, owed, m, sideOf, pace);
   for (const b of beats) { b.t /= pace; b.dur /= pace; if (b.from != null && (b.scene === 'recap' || b.scene === 'slowmo')) b.from /= pace; }
   for (const o of overlays) { o.t0 /= pace; o.t1 /= pace; o.t = o.t0; o.dur = o.t1 - o.t0; }
