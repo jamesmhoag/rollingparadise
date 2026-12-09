@@ -80,6 +80,8 @@ export const INTENTS = {
     'close:getball': P('the fielder getting the ball back to the roller'),
     'close:home': P('the play at the plate'),
     'close:nextup': A('the next kicker up, walking to the plate'),
+    'close:kickerWait': A('the kicker close in the wait before the roll: in the stance, rocking, the eyes out at the roller'),
+    'close:rollerWait': A('the roller close in the wait before the roll: the ball in hand, rocking, looking in'),
     'close:trot': A('the kicker rounding a base on a dinger, celebrating their own way'),
     'close:roller': A('the roller on the strip after a dinger: watching it go, the head in the hands'),
     'close:fans': C('the kicking side\'s fans up, or the others jeering'),
