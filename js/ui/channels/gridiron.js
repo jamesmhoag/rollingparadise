@@ -17,7 +17,7 @@ import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridt
 import { logoMask, logoSpec, faceOf, wordShape } from '../../content/gridlogos.js';
 import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
 import { DEBUG } from '../debugflags.js';
-import { standAt, bandAt, crewAt, cheerAt, gridOld, lieOld, catchAt } from '../gridmoves.js';
+import { standAt, bandAt, crewAt, cheerAt, gridOld, lieOld, catchAt, upFrom } from '../gridmoves.js';
 import { RIG } from '../sportbody.js';
 import { BUILDS, HEIGHT, draw3 } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
@@ -536,13 +536,26 @@ function betweenPlan(plan) {
   // (a shove: two of the other sides who finished the play on top of each other, now and then)
   const pairs = []; for (const x of men) for (const y of men) if (x.off && !y.off && !x.up && !y.up && Math.hypot(x.p[0] - y.p[0], x.p[1] - y.p[1]) < 1.6 && pairs.length < 1 && r(x.n * 3 + y.n) < 0.35) { pairs.push([x, y]); x.shove = y; y.shove = x; }
   const cel = p.act === 'snap' && p.first && (p.yds ?? 0) >= 8 ? men.find((x) => x.off && x.a.i === p.car) : null;
-  const steps = Math.ceil(plan.line / 0.1) + 2, pos = [], keys = [], heads = [];
+  // GA-7 nobody pops up: a man down gets up, often helped up by a team-mate who was near (he jogs over, reaches down,
+  // takes his hand and pulls as the other comes up through the kneel, the two as one); else up through the kneel on
+  // his own. He lies until then (the whistle, the pile coming apart)
+  for (const x of men) if (x.up > 0) x.rise = 1.15;
+  for (const x of men.filter((y) => y.up > 0).sort((a, b) => a.up - b.up)) { if (r(x.n + 91) > 0.68) continue;
+    const h = men.filter((y) => y !== x && y.a.team === x.a.team && !y.up && !y.shove && !y.leaving && y !== cel && !y.helping && Math.hypot(y.p[0] - x.p[0], y.p[1] - x.p[1]) < 7).sort((a, b) => Math.hypot(a.p[0] - x.p[0], a.p[1] - x.p[1]) - Math.hypot(b.p[0] - x.p[0], b.p[1] - x.p[1]))[0]; if (!h) continue;
+    const dx = h.p[0] - x.p[0], dz = h.p[1] - x.p[1], l = Math.hypot(dx, dz) || 1; h.helpAt = [x.p[0] + (dx / l) * 0.85, x.p[1] + (dz / l) * 0.85]; h.helping = x; x.helper = h; x.rise = 0.9;
+    x.up = Math.max(x.up, Math.max(0, l - 0.85) / JOG + 0.35); } // (he lies until his team-mate is there)
+  const steps = Math.ceil(plan.line / 0.1) + 2, pos = [], keys = [], heads = [], gus = [], pairs2 = [];
   for (let k = 0; k < steps; k++) {
     const t = k * 0.1, brk = t >= plan.brk;
     for (const x of men) {
       let goal = brk ? x.set : x.off ? x.hud : x.hud, v = 0;
-      const d = Math.hypot(goal[0] - x.p[0], goal[1] - x.p[1]);
+      const d = Math.hypot(goal[0] - x.p[0], goal[1] - x.p[1]); x.gu = null; x.pr = -1;
+      if (x.helping && t < x.helping.up + x.helping.rise) { const hx2 = x.helpAt, d2 = Math.hypot(hx2[0] - x.p[0], hx2[1] - x.p[1]);
+        if (t < x.helping.up) { const st = Math.min(d2, JOG * 0.1); if (d2 > 0.05) { x.p[0] += ((hx2[0] - x.p[0]) / d2) * st; x.p[1] += ((hx2[1] - x.p[1]) / d2) * st; } x.v = d2 > 0.3 ? JOG : 0; x.key = d2 > 0.3 ? 'run' : 'help'; x.gu = 0; x.hd = d2 > 0.3 ? hx2 : x.helping.p; }
+        else { x.v = 0; x.key = 'help'; x.gu = (t - x.helping.up) / x.helping.rise; x.hd = x.helping.p; x.pr = men.indexOf(x.helping); }
+        continue; }
       if (t < x.up) { x.key = x.end; x.v = 0; continue; }
+      if (x.rise && t < x.up + x.rise) { x.key = 'getup'; x.gu = (t - x.up) / x.rise; x.v = 0; x.pr = x.helper ? men.indexOf(x.helper) : -1; if (x.helper) x.hd = x.helper.p; continue; }
       if (x.shove && t < 1.6) { x.key = 'push'; x.v = 0; x.hd = x.shove.p; continue; }
       if (x === cel && t < 1.4) { x.key = 'up'; x.v = 0; continue; }
       if (x.leaving) goal = x.hud;
@@ -556,13 +569,13 @@ function betweenPlan(plan) {
     for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const x = men[i], y = men[j]; if (x.shove === y) continue; const dx = y.p[0] - x.p[0], dz = y.p[1] - x.p[1], dd = Math.hypot(dx, dz);
       if (dd > 0.001 && dd < ROOM && !(brk && plan.line - t < 0.6)) { const push = (ROOM - dd) / 2, ux = dx / dd, uz = dz / dd, wx2 = x.v > 0 ? 1 : 0.4, wy = y.v > 0 ? 1 : 0.4; x.p[0] -= ux * push * wx2; x.p[1] -= uz * push * wx2; y.p[0] += ux * push * wy; y.p[1] += uz * push * wy; } }
     if (plan.line - t < 0.25) for (const x of men) if (!x.leaving) x.p = x.set.slice(); // (set, on their marks, for the snap)
-    pos.push(men.map((x) => x.p.slice())); keys.push(men.map((x) => x.key)); heads.push(men.map((x) => x.hd?.slice() ?? null));
+    pos.push(men.map((x) => x.p.slice())); keys.push(men.map((x) => x.key)); heads.push(men.map((x) => x.hd?.slice() ?? null)); gus.push(men.map((x) => x.gu)); pairs2.push(men.map((x) => x.pr));
   }
-  P = { men, pos, keys, heads, los, team: e.off }; BETWEEN.set(key, P); return P;
+  P = { men, pos, keys, heads, gus, pairs: pairs2, los, team: e.off }; BETWEEN.set(key, P); return P;
 }
 function betweenAt(plan, tb) {
   const P = betweenPlan(plan), f = clamp(tb / 0.1, 0, P.pos.length - 1), k0 = Math.floor(f), k1 = Math.min(P.pos.length - 1, k0 + 1), u = f - k0;
-  const list = P.men.map((x, n) => ({ team: x.a.team, i: x.raw ?? x.a.i, raw: x.raw != null, at: [lerp(P.pos[k0][n][0], P.pos[k1][n][0], u), lerp(P.pos[k0][n][1], P.pos[k1][n][1], u)], key: P.keys[k0][n], head: P.heads[k0][n] }));
+  const list = P.men.map((x, n) => ({ team: x.a.team, i: x.raw ?? x.a.i, raw: x.raw != null, at: [lerp(P.pos[k0][n][0], P.pos[k1][n][0], u), lerp(P.pos[k0][n][1], P.pos[k1][n][1], u)], key: P.keys[k0][n], head: P.heads[k0][n], ...(P.gus[k0][n] != null ? { gu: P.gus[k1][n] != null ? lerp(P.gus[k0][n], P.gus[k1][n], u) : P.gus[k0][n] } : {}), ...(P.pairs[k0][n] >= 0 ? { pair: P.pairs[k0][n] } : {}), ...(P.keys[k0][n] === 'getup' ? { ek: P.men[n].end } : {}) }));
   return { list, ball: [P.los[0], P.los[1], 0.15], team: P.team, car: null };
 }
 function ballAt(e, tt, q) { if (e.act !== 'snap') return playAt(e, tt, q).ball; const s = snapScene(e, tt, true); return [...at(e.off, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]]; }
@@ -698,6 +711,10 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
     return mix(base, o.mv.k === 'burst' ? onLegs(mvp, base) : mvp, env * (o.mv.k === 'burst' ? 0.75 : 1)); }
   if (key === 'run' && o.pedal) { const ms = Math.min(v * 0.9144, 4.5), ph = (dist * 0.9144) / cycleM(Math.max(0.05, ms)) + n * 0.37; return mix(runPoseM(ms, ((-ph % 1) + 1) % 1, { um: UM }), gridOld('stDB'), 0.3); }
   if (key === 'run') { const ms = v * 0.9144, g = runPoseM(ms, (dist * 0.9144) / cycleM(Math.max(0.05, ms)) + n * 0.37, { um: UM }); return o.stiff ? stiff(tucked(g)) : o.ball ? tucked(g) : g; }
+  // GA-7 up off the grass: through the kneel (the way up from the chest, kbmoves UPS), helped or not; the helper bent
+  // over him, his hand down to him, then sitting back and pulling as he comes up
+  if (key === 'getup') return upFrom(o.ek === 'down' && o.tk === 1, clamp(o.gu ?? 0, 0, 1) * (o.ek === 'down' && o.tk === 1 ? 1.0 : 0.8)); // (off his back as he lay, or off his chest)
+  if (key === 'help') { const u = clamp(o.gu ?? 0, 0, 1); return u < 0.15 ? gridOld('helpA') : mix(gridOld('helpA'), gridOld('helpB'), smooth01((u - 0.15) / 0.75)); }
   if (key === 'pile') return lieOld('chest'); // (13 of the catalog: on the man he brought down, on the chest)
   // GM-33 the passer in the pocket: the ball up in both hands at his chest, ready to throw, his feet shuffling under him
   // as he drops and slides (the legs of a walk at his pace, the body set)
@@ -1223,6 +1240,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       if (a.key === 'up' && e.td && a.i === runner && off) po.way = Math.floor(hash(Math.round(e.t * 10) + e.q * 97) * 4);
       if (A[n].pedal) po.pedal = true;
       if (a.tkl) po.tkl = a.tkl;
+      if (a.ek) po.ek = a.ek; if (a.gu != null) po.gu = a.gu; // (AN-12 how far through getting up, or helping him up)
       // (the spin: his heading turned all the way round through it, back to where he was going; the hurdle and the
       // diving catch: off the grass, up and down through it)
       if (po.mv?.k === 'spin' && A[n].head) { const r = Math.PI * 2 * smooth01(po.mv.u) * (hash(n * 7 + Math.round(e.t)) < 0.5 ? 1 : -1), dx = A[n].head[0] - a.at[0], dz = A[n].head[1] - a.at[1]; A[n].head = [a.at[0] + dx * Math.cos(r) - dz * Math.sin(r), a.at[1] + dx * Math.sin(r) + dz * Math.cos(r)]; }

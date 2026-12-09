@@ -1052,7 +1052,7 @@ export function playSnap(ctx) {
         const f = mu.flight; release(mu);
         if ((s.res === 'win' || s.res === 'through') && holds(b, a)) { catchIt(b, false); for (const x of mu.as) if (!x.eng && car === b) { engage('tackle', x, [b]); break; } moves.push({ tt: t, kind: 'strong', by: a.i, of: b.i }); return; } // (GM-32 there first, but the receiver's hands are the stronger: he takes it off him, the cover on him)
         if (s.res === 'win' || s.res === 'through') { const pick = picks(a, b); // (GM-28 and then his catch: a second shoot)
-          if (s.m === 'pow' && a.disc < 0.72 && trial([a], [b], 'interfere', 'defending', 'catching').res === 'win' && seenBy(a, b)) pens.push({ ...seen, kind: 'dpi', who: a.i, side: 1, at: f.to[0] });
+          if (s.m === 'pow' && a.disc < 0.64 + 0.16 * (1 - (a.p.sk?.defending?.tec ?? a.p.tec ?? 0.5)) && trial([a], [b], 'interfere', 'defending', 'catching').res === 'win' && seenBy(a, b)) pens.push({ ...seen, kind: 'dpi', who: a.i, side: 1, at: f.to[0] });
           thr.by = a.i; if (pick) { thr.res = 'int'; poss = 1; becomeCarrier(a); moves.push({ tt: t, kind: 'int', by: a.i, of: b.i }); return; } thr.res = 'pbu'; moves.push({ tt: t, kind: 'pbu', by: a.i, of: b.i }); endPlay('inc'); return; }
         catchIt(b, s.res === 'rev');
         if (s.res === 'rev') { for (const x of mu.as) x.beatTo = t + rec(x) * 1.4; return; }

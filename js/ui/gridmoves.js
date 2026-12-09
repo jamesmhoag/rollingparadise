@@ -145,6 +145,9 @@ const STAND = {
   layout: { root: { tilt: 82 }, spine: { flex: -10 }, look: { flex: -60 }, hip: { L: { flex: -8, abd: 6 }, R: { flex: 6, abd: 6 } }, knee: { L: { flex: 14 }, R: { flex: 36 } }, ankle: { flex: -30 }, hand: 'spread' },
   twist: { root: { tilt: 6, yaw: 40 }, spine: { flex: -4, twist: 40 }, look: { flex: -24, twist: 60 }, hip: { L: { flex: 20, abd: 10 }, R: { flex: 4, abd: 10 } }, knee: { L: { flex: 34 }, R: { flex: 22 } }, ankle: { L: { flex: 12 }, R: { flex: 4 } }, hand: 'spread' },
   toes: { root: { tilt: 14, roll: 10 }, spine: { flex: 10, side: 6 }, look: { flex: -10 }, hip: { L: { flex: 10, abd: 2 }, R: { flex: 4, abd: 2 } }, knee: { L: { flex: 12 }, R: { flex: 8 } }, ankle: { flex: -36 }, toe: { up: 0 }, hand: 'spread' },
+  // (AN-12 a hand up for a team-mate down: bent over him, the hand down to his; then sat back pulling him up)
+  helpA: { root: { tilt: 44 }, spine: { flex: 34 }, look: { flex: 36 }, hip: { L: { flex: 74, abd: 12 }, R: { flex: 52, abd: 12 } }, knee: { L: { flex: 66 }, R: { flex: 40 } }, ankle: { L: { flex: 24 }, R: { flex: 14 } }, hand: { L: 'relaxed', R: 'grip' } },
+  helpB: { root: { tilt: -8 }, spine: { flex: -6 }, look: { flex: 18 }, hip: { L: { flex: 30, abd: 10 }, R: { flex: 8, abd: 10 } }, knee: { L: { flex: 34 }, R: { flex: 18 } }, ankle: { L: { flex: 18 }, R: { flex: 6 } }, hand: { L: 'relaxed', R: 'grip' } },
   sitFwd: { root: { tilt: 18 }, spine: { flex: 22 }, look: { flex: -14 }, hip: { flex: 92, abd: 12 }, knee: { flex: 92 }, ankle: { flex: 2 }, hand: 'relaxed' },
   sitBack: { root: { tilt: -6 }, spine: { flex: -4 }, look: { flex: 2 }, hip: { L: { flex: 84, abd: 14 }, R: { flex: 70, abd: 10 } }, knee: { L: { flex: 92 }, R: { flex: 64 } }, ankle: { L: { flex: 2 }, R: { flex: -10 } }, shoulder: { flex: -12, abd: 18 }, elbow: { flex: 30 }, hand: 'relaxed' },
   sitDown: { root: { tilt: 22 }, spine: { flex: 30 }, look: { flex: 26 }, hip: { flex: 94, abd: 14 }, knee: { flex: 94 }, ankle: { flex: 2 }, hand: 'relaxed' },
@@ -202,6 +205,8 @@ const REACH = {
   layout: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'head', 0.5, -0.02, sg(s) * 0.07), [0, -0.3, sg(s)]), Q),
   twist: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'head', -0.12, 0.2, 0.34 + sg(s) * 0.07), [0, -1, sg(s) * 0.3]), Q),
   toes: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.42, 0.04, 0.18 + sg(s) * 0.07), [0, -1, sg(s) * 0.3]), Q),
+  helpA: (Q, J) => armTo(armTo(Q, BODY, 'R', at(J, 'notch', 0.5, -0.62, 0.12), [0.2, 0.4, 1]), BODY, 'L', at(J, 'kneeL', 0.08, 0.1, 0.02), [0, 0, -1]),
+  helpB: (Q, J) => armTo(Q, BODY, 'R', at(J, 'notch', 0.5, -0.5, 0.08), [0, -0.4, 1]),
   sitFwd: (Q, J) => onKnees(Q, J, 0.06, 0.05, 0.04), sitDown: (Q, J) => onKnees(Q, J, 0.12, -0.02, 0.08),
 };
 // (the ball arm: high and tight, the hand over the point at the chest, the elbow in over the back of it, Barkley's drill)

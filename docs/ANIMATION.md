@@ -1624,3 +1624,15 @@ man is already doing, so the legs keep their stride and the weight carries throu
   agility turned back to it over the shoulder; power up over the man; technique stretched to it with the toes kept in.
 
 Review: `node tools/grid-seq.mjs <out.png> [z] [yaw]` draws each move through its time; `tools/grid-sheet.mjs` the poses.
+
+### Grid Iron: nobody pops up (GA-7, 9 December)
+
+- **GA-7 Up off the grass, often with a hand.** A man on the grass at the whistle lies until the pile comes apart, then
+  gets up through the kneel (on his chest: hands and knees, a knee, up; on his back: sat up, a knee, up), never in a
+  frame. About two in three are helped up by the nearest team-mate within 7 yards: he jogs over, bends and reaches down
+  (helpA), takes the hand and pulls as the other comes up (helpB), the two moving as one; the man down waits for him.
+  The test walks every between-plays stretch of a game: no man goes from the grass to standing without the get-up, and
+  a fair share are helped (`tests/gridiron.mjs` GA-7). Review: `node tools/grid-seq.mjs` ("get up", "helping up" rows).
+- **Kickball, to come back to:** its motions show ridge tops (a hitch at the top of a stride or a rise, where a pose
+  holds then turns). Noted to fix; Grid Iron's motions are built as full-body, full-weight moves, and each move's
+  transitions are captured in the rig and the capture process rather than switched.

@@ -9,7 +9,7 @@ import * as D from '../js/data.js';
 import { screen, TV_W, TV_H, TONES } from '../js/ui/pix.js';
 import { gridStats } from '../js/sport/stats.js';
 import { momentsOf } from '../js/sport/highlights.js';
-import { gridironChannel, gridironStudio, formation } from '../js/ui/channels/gridiron.js';
+import { gridironChannel, gridironStudio, formation, _between } from '../js/ui/channels/gridiron.js';
 import { GRID, OFFENCE, DEFENCE, SQUAD, SKILLS } from '../js/content/gridteams.js';
 import { KINDS as BEASTS } from '../js/content/beasts.js';
 import { MASCOT_ART } from '../js/content/logoart.js';
@@ -346,5 +346,10 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   const chk = snaps.flatMap((e) => (e.pre || []).filter((x) => x.kind === 'check' && playOf(x.fromP)?.formation && playOf(x.toP)?.formation));
   ok(chk.length > 20 && chk.every((x) => playOf(x.fromP).formation === playOf(x.toP).formation), `GK-28 the audible stays in the formation (${chk.length} checks)`);
   ok(snaps.some((e) => e.concept === 'jetSweep' && e.pre?.some((x) => x.kind === 'motion')), 'GK-28 the play\'s own motion: the jet sweep goes in motion'); }
+// GA-7 nobody pops up: every man down comes up through the get-up, often helped up by a team-mate
+{ const LY = new Set(['down', 'pile', 'tumble', 'sprawl', 'dive', 'kneel']), m = GI.script(7, [{ team: 0, p: 0.55 }, { team: 4, p: 0.45 }]), bc = GI.broadcast(m); let pops = 0, ups = 0, helped = 0;
+  for (const b of bc.beats) { if (!b.chor) continue; const plan = { p: m.ev[b.chor.p], e: b.e, after: b.chor.after, brk: b.chor.brk, line: b.chor.line }; let prev = null;
+    for (let tb = 0; tb < b.chor.line; tb += 0.1) { const L = _between(plan, tb).list; if (prev) L.forEach((x, n) => { const w = prev[n]; if (!w) return; if (LY.has(w.key) && !LY.has(x.key) && x.key !== 'getup') pops++; if (x.key === 'getup' && w.key !== 'getup') { ups++; if (x.pair != null) helped++; } }); prev = L; } }
+  ok(pops === 0 && ups > 50 && helped > ups * 0.3 && helped < ups, `GA-7 nobody pops up: ${pops} popped, ${ups} got up, ${helped} helped up by a team-mate`); }
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Grid Iron: the field, the teams, the kickoff, downs, the calls, the conflicts, scoring, the clock, the bets and the broadcast');

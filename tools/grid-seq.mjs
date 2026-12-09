@@ -22,6 +22,9 @@ const ROWS = [
   ['catch spd', (u) => ['catch', { adj: { m: 'spd', u }, target: [4, -12] }, 0]],
   ['catch agi', (u) => ['catch', { adj: { m: 'agi', u }, target: [4, -12] }, 0]],
   ['catch tec', (u) => ['catch', { adj: { m: 'tec', u }, target: [4, -12] }, 0]],
+  ['get up (chest)', (u) => ['getup', { gu: u, ek: 'pile' }, 0]],
+  ['get up (back)', (u) => ['getup', { gu: u, ek: 'down', tk: 1 }, 0]],
+  ['helping up', (u) => ['help', { gu: u }, 0]],
 ];
 for (const [name, f] of ROWS) for (let i = 0; i < N; i++) { const u = i / (N - 1), [key, o, v] = f(u), s = screen(70, 80); s.fill(E); s.rect(0, 72, 70, 8, M); if (!i) s.text(name.toUpperCase(), 2, 2, K);
   drawSport(s, gridPoseOf(key, o, v, u * 3), LOOK, { x: 35, y: 72, z, yaw, build: BUILDS.gridiron, head3: head3('yak', { size: roundSize('yak'), gear: GEAR.helmet(S, W) }), prop: o.ball ? { shape: 'football', hand: 'R', how: 'tuck', m: 12.7 } : undefined });
