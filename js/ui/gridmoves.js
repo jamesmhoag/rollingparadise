@@ -23,10 +23,10 @@ const sg = (s) => (s === 'R' ? 1 : -1);
 
 // ---- the poses (degrees on the rig's joints; facing +x, z to his right) ----
 const STAND = {
-  onL: { root: { roll: 3 }, spine: { flex: 5, side: -3 }, look: { flex: -4, side: 2 }, hip: { L: { flex: 2, abd: 4 }, R: { flex: 14, abd: 9 } }, knee: { L: { flex: 5 }, R: { flex: 24 } }, ankle: { L: { flex: 2 }, R: { flex: 10 } }, shoulder: { flex: 4, abd: 12 }, elbow: { flex: 22 }, hand: 'relaxed' },
-  square: { spine: { flex: 4 }, look: { flex: -3 }, hip: { flex: 6, abd: 8 }, knee: { flex: 10 }, ankle: { flex: 5 }, shoulder: { flex: 6, abd: 14 }, elbow: { flex: 25 }, hand: 'relaxed' },
-  hips: { spine: { flex: -2 }, look: { flex: -6 }, hip: { flex: 3, abd: 8 }, knee: { flex: 6 }, ankle: { flex: 3 }, hand: 'fist' },
-  knees: { root: { tilt: 36 }, spine: { flex: 24 }, look: { flex: 14 }, hip: { flex: 52, abd: 10 }, knee: { flex: 36 }, ankle: { flex: 15 }, hand: 'open' },
+  onL: { root: { roll: 7 }, spine: { flex: 5, side: -7 }, look: { flex: -4, side: 3 }, hip: { L: { flex: 6, abd: -3 }, R: { flex: 22, abd: 12, rot: 12 } }, knee: { L: { flex: 6 }, R: { flex: 32 } }, ankle: { L: { flex: 3 }, R: { flex: 16 } }, toe: { R: { up: 16 } }, clav: { L: { elev: -4 }, R: { elev: 4 } }, shoulder: { flex: 4, abd: 12 }, elbow: { flex: 22 }, hand: 'relaxed' },
+  square: { root: { tilt: 12 }, spine: { flex: 5 }, look: { flex: -5 }, hip: { flex: 26, abd: 10 }, knee: { flex: 22 }, ankle: { flex: 10 }, shoulder: { flex: 8, abd: 14 }, elbow: { flex: 28 }, hand: 'relaxed' },
+  hips: { root: { roll: 5 }, spine: { flex: -2, side: -4 }, look: { flex: -6, side: 2 }, hip: { L: { flex: 6, abd: 0 }, R: { flex: 18, abd: 12, rot: 10 } }, knee: { L: { flex: 6 }, R: { flex: 26 } }, ankle: { L: { flex: 3 }, R: { flex: 12 } }, toe: { R: { up: 12 } }, hand: 'fist' },
+  knees: { root: { tilt: 30 }, spine: { flex: 16 }, look: { flex: -30 }, hip: { flex: 80, abd: 12 }, knee: { flex: 76 }, ankle: { flex: 26 }, hand: 'open' },
   strap: { spine: { flex: 3 }, look: { flex: 2 }, hip: { flex: 4, abd: 7 }, knee: { flex: 8 }, ankle: { flex: 4 }, shoulder: { L: { flex: 6, abd: 12 } }, elbow: { L: { flex: 20 } }, hand: { L: 'relaxed', R: 'grip' } },
   gloveA: { spine: { flex: 10 }, look: { flex: 22 }, hip: { flex: 6, abd: 8 }, knee: { flex: 10 }, ankle: { flex: 5 }, hand: { L: 'open', R: 'grip' } },
   clapA: { spine: { flex: 2 }, look: { flex: -6 }, hip: { flex: 5, abd: 8 }, knee: { flex: 12 }, ankle: { flex: 6 }, hand: 'open' },
@@ -53,18 +53,18 @@ const STAND = {
   st3D: { root: { tilt: 84 }, spine: { flex: 0 }, look: { flex: -80 }, hip: { L: { flex: 112, abd: 16 }, R: { flex: 92, abd: 12 } }, knee: { L: { flex: 98 }, R: { flex: 86 } }, ankle: { L: { flex: 30 }, R: { flex: 22 } }, toe: { L: { up: 30 }, R: { up: 44 } }, hand: { L: 'fist', R: 'spread' } },
   st4: { root: { tilt: 86 }, spine: { flex: 0 }, look: { flex: -82 }, hip: { flex: 108, abd: 16 }, knee: { flex: 96 }, ankle: { flex: 26 }, toe: { up: 40 }, hand: 'spread' },
   st2WR: { root: { tilt: 26 }, spine: { flex: 14 }, look: { flex: -32 }, hip: { L: { flex: 42, abd: 6 }, R: { flex: -6, abd: 6 } }, knee: { L: { flex: 48 }, R: { flex: 26 } }, ankle: { L: { flex: 20 }, R: { flex: 10 } }, toe: { R: { up: 28 } }, shoulder: { L: { flex: 28, abd: 10 }, R: { flex: -10, abd: 10 } }, elbow: { flex: 70 }, hand: 'open' },
-  st2LB: { root: { tilt: 30 }, spine: { flex: 16 }, look: { flex: -38 }, hip: { flex: 46, abd: 18 }, knee: { flex: 54 }, ankle: { flex: 24 }, toe: { up: 16 }, shoulder: { flex: 34, abd: 18 }, elbow: { flex: 84 }, hand: 'open' },
-  stDB: { root: { tilt: 24 }, spine: { flex: 12 }, look: { flex: -30 }, hip: { L: { flex: 40, abd: 8 }, R: { flex: 10, abd: 8 } }, knee: { L: { flex: 44 }, R: { flex: 32 } }, ankle: { L: { flex: 22 }, R: { flex: 14 } }, toe: { up: 22 }, shoulder: { flex: 10, abd: 14 }, elbow: { flex: 60 }, hand: 'open' },
-  under: { root: { tilt: 22 }, spine: { flex: 14 }, look: { flex: -30 }, hip: { flex: 32, abd: 14 }, knee: { flex: 42 }, ankle: { flex: 18 }, hand: 'open' },
+  st2LB: { root: { tilt: 30 }, spine: { flex: 14 }, look: { flex: -40 }, hip: { flex: 78, abd: 20 }, knee: { flex: 80 }, ankle: { flex: 30 }, toe: { up: 16 }, shoulder: { flex: 34, abd: 18 }, elbow: { flex: 84 }, hand: 'open' },
+  stDB: { root: { tilt: 26 }, spine: { flex: 12 }, look: { flex: -32 }, hip: { L: { flex: 66, abd: 10 }, R: { flex: 40, abd: 10 } }, knee: { L: { flex: 70 }, R: { flex: 56 } }, ankle: { L: { flex: 28 }, R: { flex: 22 } }, toe: { up: 22 }, shoulder: { flex: 10, abd: 14 }, elbow: { flex: 60 }, hand: 'open' },
+  under: { root: { tilt: 22 }, spine: { flex: 12 }, look: { flex: -32 }, hip: { flex: 70, abd: 16 }, knee: { flex: 68 }, ankle: { flex: 26 }, hand: 'open' },
   gun: { root: { tilt: 10 }, spine: { flex: 8 }, look: { flex: -12 }, hip: { flex: 16, abd: 12 }, knee: { flex: 24 }, ankle: { flex: 12 }, hand: 'spread' },
   // 6. THE HUDDLE: bent forward in the ring, the hands on the knees, the head up to the man calling it.
-  huddle: { root: { tilt: 38 }, spine: { flex: 14 }, look: { flex: -34 }, hip: { flex: 48, abd: 12 }, knee: { flex: 32 }, ankle: { flex: 14 }, hand: 'open' },
+  huddle: { root: { tilt: 32 }, spine: { flex: 16 }, look: { flex: -40 }, hip: { flex: 82, abd: 12 }, knee: { flex: 72 }, ankle: { flex: 25 }, hand: 'open' },
   // 7. THE LINE (Coaches Insider, the elements of pass protection; USA Football's OL fundamentals). The pass set: feet
   // outside the hips, the knees over the ankles and bent, the hips down inside the knees, the chest up and square, the
   // chin tucked, the hands up ready to punch (elbows in, thumbs up). The run block: off the ball low, the hips under,
   // the back leg driving, the hands inside on the man's chest, the head up. The rush: low, one arm long into the
   // blocker's chest, the other ripping up under.
-  olSet: { root: { tilt: 24 }, spine: { flex: 6 }, look: { flex: -20 }, hip: { L: { flex: 56, abd: 22 }, R: { flex: 46, abd: 20 } }, knee: { L: { flex: 66 }, R: { flex: 58 } }, ankle: { L: { flex: 26 }, R: { flex: 22 } }, hand: 'open' },
+  olSet: { root: { tilt: 26 }, spine: { flex: 6 }, look: { flex: -24 }, hip: { L: { flex: 70, abd: 24 }, R: { flex: 60, abd: 22 } }, knee: { L: { flex: 80 }, R: { flex: 70 } }, ankle: { L: { flex: 30 }, R: { flex: 26 } }, hand: 'open' },
   drive: { root: { tilt: 48 }, spine: { flex: 2 }, look: { flex: -44 }, hip: { L: { flex: 22, abd: 14 }, R: { flex: 74, abd: 12 } }, knee: { L: { flex: 26 }, R: { flex: 76 } }, ankle: { L: { flex: 10 }, R: { flex: 30 } }, toe: { L: { up: 40 } }, hand: 'spread' },
   rush: { root: { tilt: 44 }, spine: { flex: 4, twist: -10 }, look: { flex: -40 }, hip: { L: { flex: 70, abd: 12 }, R: { flex: 18, abd: 12 } }, knee: { L: { flex: 72 }, R: { flex: 22 } }, ankle: { L: { flex: 28 }, R: { flex: 8 } }, toe: { R: { up: 42 } }, hand: { L: 'spread', R: 'fist' } },
   // 8. THE PASSER (VIQTORY's drops; Fleisig et al. 1996, passing against pitching: a shorter stride and a more upright
@@ -73,7 +73,7 @@ const STAND = {
   // short stride, the weight back, the ball up behind the head with the elbow at shoulder height, the front arm out at
   // the target. The release: square, the hand ahead of and above the throwing shoulder, the front knee braced, the back
   // heel up, the front arm pulled in. The follow: the hand on down across the body, the back leg coming through.
-  qbSet: { root: { tilt: 10 }, spine: { flex: 6 }, look: { flex: -10 }, hip: { L: { flex: 22, abd: 12 }, R: { flex: 14, abd: 12 } }, knee: { L: { flex: 26 }, R: { flex: 22 } }, ankle: { flex: 12 }, hand: 'spread' },
+  qbSet: { root: { tilt: 14 }, spine: { flex: 8 }, look: { flex: -14 }, hip: { L: { flex: 46, abd: 14 }, R: { flex: 38, abd: 14 } }, knee: { L: { flex: 48 }, R: { flex: 40 } }, ankle: { flex: 18 }, hand: 'spread' },
   cock: { root: { yaw: -30, tilt: 4 }, spine: { flex: -4, twist: -34 }, look: { flex: -6, twist: 50 }, hip: { L: { flex: 34, abd: 10 }, R: { flex: -14, abd: 10 } }, knee: { L: { flex: 18 }, R: { flex: 30 } }, ankle: { L: { flex: 6 }, R: { flex: 12 } }, hand: { L: 'open', R: 'spread' } },
   // (from slow-motion footage of an NFL passer, side on: the ball taken up to the ear with both hands still on it and
   // the front elbow high before the arm separates; the release high, the arm near straight up and forward, the front

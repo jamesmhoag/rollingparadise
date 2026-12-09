@@ -455,9 +455,15 @@ export function playSnap(ctx) {
   // his technique, narrowing as he goes faster: eyes on what is in front of him). And his timing: how long a move takes
   // him (the move's motion, quicker the better he is in it), how quickly he reacts (his technique and agility), and
   // how long he is out of it when beaten (his reaction and his turn).
-  const MOVE_T = { pow: 0.45, spd: 0.35, agi: 0.3, tec: 0.4 }; // (the motions, as the picture plays them: a drive, a burst, a cut, a hand-fight)
+  const MOVE_T = { pow: 0.45, spd: 0.35, agi: 0.3, tec: 0.4 }, REACH_V = 0.08, DIVE_T = 0.24; // (REACH_V: his reach's lunge, yards for each yard a second coming at it; DIVE_T: the seconds of a dive's flight) // (the motions, as the picture plays them: a drive, a burst, a cut, a hand-fight)
   const body = (a) => 0.3 + 0.18 * a.ef.pow, spdOf = (a) => hyp(a.vd, a.vw); // (MX-1 power: his own ring the bigger)
-  const reachOf = (a, b = null) => { const v = b ? Math.max(0, (a.vd * (b.d - a.d) + a.vw * (b.w - a.w)) / (dist(a, b) || 1)) : spdOf(a); return body(a) + 0.2 + 0.2 * a.ef.spd + 0.06 * v; }; // (MX-1 speed: the ring he engages from the bigger) // (b: the man he is reaching for: only coming at him lengthens it)
+  const closing = (a, b = null) => (b ? Math.max(0, (a.vd * (b.d - a.d) + a.vw * (b.w - a.w)) / (dist(a, b) || 1)) : spdOf(a));
+  const reachOf = (a, b = null) => body(a) + 0.2 + 0.2 * a.ef.spd + REACH_V * closing(a, b);
+  // GM-31e his DIVE: past his arms, how far he can launch himself at a man (or a ball) by how fast he is coming at it,
+  // his body laid out (a dive is a commitment: a modified outcome, low at the legs, and on the grass if it misses).
+  // Grows with his pace (a tenth of a yard for each yard a second, more for the agile): nothing stood still, two yards
+  // and more flat out. → yards past his reach
+  const diveOf = (a, b = null) => DIVE_T * (0.75 + 0.5 * a.ef.agi) * closing(a, b); // (MX-1 speed: the ring he engages from the bigger) // (b: the man he is reaching for: only coming at him lengthens it)
   const lookOf = (a) => (5 + 15 * a.in('reading').tec) * (1 - 0.6 * clamp(spdOf(a) / (T.vBase + T.vSpd), 0, 1));
   const react = (a) => 0.12 + 0.3 * (1 - a.in('reading').spd), moveSecs = (a, m) => MOVE_T[m] * (1.5 - a.ef[m]);
   const rec = (a) => react(a) + moveSecs(a, 'agi');
@@ -744,8 +750,8 @@ export function playSnap(ctx) {
       else for (const x of A) if (x.side !== poss && !x.eng && t >= x.downTo && t >= x.beatTo && x.job !== 'block') {
         const l = swept(x, car);
         if (car.eng) { if (car.eng.kind === 'tackle' && l < reachOf(x, car) + body(car) && car.eng.as.length < 3) join(car.eng, x); continue; } // (a second and a third man in on him: a gang tackle, GM-10)
-        const met = meetAt(x, car); // (GM-31 his reach on the runner's body; the runner going at him too, the two reaches)
-        if (l < met) { if (!x.dodged?.has(car) && (x.dodged ??= new Set()).add(car) && dodges(car, x, true)) { x.beatTo = t + rec(x); car.w += (car.w > x.w ? 1 : -1) * 0.8 * car.ef.agi; moves.push({ tt: t, kind: 'cut', by: x.i, of: car.i, m: 'agi', miss: true }); continue; } tackleOn(x, l > body(x) + body(car) + 0.5 && !intends(car, x) ? { spd: 4 } : null); break; } // (from the edge of his reach: a dive at the legs) // (a cut he cannot turn with: missed in space, GM-1)
+        const chase = intends(x, car) && !intends(car, x), arms = meetAt(x, car), met = arms + (chase ? diveOf(x, car) : 0); // (GM-31 his reach on the runner's body; the runner going at him too, the two reaches; GM-31e chasing him, his dive past it)
+        if (l < met) { if (!x.dodged?.has(car) && (x.dodged ??= new Set()).add(car) && dodges(car, x, true)) { x.beatTo = t + rec(x); car.w += (car.w > x.w ? 1 : -1) * 0.8 * car.ef.agi; moves.push({ tt: t, kind: 'cut', by: x.i, of: car.i, m: 'agi', miss: true }); continue; } tackleOn(x, (chase && l > arms) || (l > body(x) + body(car) + 0.5 && !intends(car, x)) ? { spd: 4 } : null); if (chase && l > arms) moves.push({ tt: t, kind: 'lunge', by: x.i, of: car.i, l: Math.round((l - arms) * 10) / 10 }); break; } // (from the edge of his reach: a dive at the legs) // (a cut he cannot turn with: missed in space, GM-1)
       }
     }
     if (ballLoose && !over) { roll(ballLoose); loose(); }
@@ -762,7 +768,7 @@ export function playSnap(ctx) {
   const at = car ? [fp != null && (res === 'tackle' || res === 'oob') ? (poss === 0 ? Math.max(fp, car.d) : Math.min(fp, car.d)) : car.d, car.w] : ballLoose ? [ballLoose.d, ballLoose.w] : thr ? [0, w0] : [QB.d, QB.w];
   const kind = kick ? 'return' : isRun ? 'run' : res === 'sack' ? 'sack' : QB === car && !threw ? 'scramble' : 'pass';
   const fumbled = moves.some((x) => x.kind === 'fumble'), last = car || QB;
-  return { kind, res: fumbled && res !== 'td' ? 'fum' : res, lost: fumbled && poss === 1 && thr?.res !== 'int', d: at[0], w: clamp(at[1], 0, WID), tt: Math.round(t * 100) / 100, car: last.i, carSide: last.side, tk: tk ? tk.i : -1, thr, moves, pens, poss, td, caught: thr?.res === 'catch', picked: thr?.res === 'int' ? thr.by : -1, tracks, states, links, ball: ballT, play, aims, reads: reads && reads.map((x) => x.join('')), rings: tracks && A.map((a) => [body(a), body(a) + 0.2 + 0.2 * a.ef.spd, 5 + 15 * a.in('reading').tec, T.vBase + T.vSpd, T.accTurn * (0.4 + a.ef.agi)].map((v) => Math.round(v * 100) / 100)) };
+  return { kind, res: fumbled && res !== 'td' ? 'fum' : res, lost: fumbled && poss === 1 && thr?.res !== 'int', d: at[0], w: clamp(at[1], 0, WID), tt: Math.round(t * 100) / 100, car: last.i, carSide: last.side, tk: tk ? tk.i : -1, thr, moves, pens, poss, td, caught: thr?.res === 'catch', picked: thr?.res === 'int' ? thr.by : -1, tracks, states, links, ball: ballT, play, aims, reads: reads && reads.map((x) => x.join('')), rings: tracks && A.map((a) => [body(a), body(a) + 0.2 + 0.2 * a.ef.spd, 5 + 15 * a.in('reading').tec, T.vBase + T.vSpd, T.accTurn * (0.4 + a.ef.agi), REACH_V, DIVE_T * (0.75 + 0.5 * a.ef.agi)].map((v) => Math.round(v * 100) / 100)) };
 
   // ---------- what each player does this tenth (GM-7) ----------
   function job(a) {
@@ -1019,7 +1025,7 @@ export function playSnap(ctx) {
         // (MX-26 a low tackle from in front answered by his agility is a hurdle: over him, then the landing against gravity;
         // a quick man lands running, a slower one loses his momentum)
         if (mu.tk2 === 'tackle' && s.m === 'spd' && s.c === 'agi' && (s.res === 'rev' || s.res === 'hold')) { release(mu); for (const x of mu.as) { x.state = 'd'; x.downTo = t + 0.9; } moves.push({ tt: t, kind: 'hurdle', by: a.i, of: r.i, m: 'agi', miss: true }); if (tripOf(r, a)) { const keep = clamp(0.4 + 0.6 * r.ef.agi, 0.4, 1); r.vd *= keep / 0.55; r.vw *= keep / 0.55; } return; }
-        if (W === 'E' && (s.res === 'rev' || past(mu))) { release(mu); const m = s.res === 'rev' ? OPP[s.m] : s.m; for (const x of mu.as) { x.state = m === 'pow' ? 'd' : 'k'; x.downTo = m === 'pow' ? t + 0.9 : -1; x.beatTo = t + rec(x) * 2; } moves.push({ tt: t, kind: MOVE_NAMES.carry[m], by: a.i, of: r.i, m, miss: true }); return; } // (made to miss: a stiff arm leaves him on the grass, a cut or a spin turning round)
+        if (W === 'E' && (s.res === 'rev' || past(mu))) { release(mu); const m = s.res === 'rev' ? OPP[s.m] : s.m; for (const x of mu.as) { const flat = m === 'pow' || mu.dive; x.state = flat ? 'd' : 'k'; x.downTo = flat ? t + (mu.dive ? 1.1 : 0.9) : -1; x.beatTo = t + rec(x) * 2; } /* (GM-31e a dive that misses leaves him on the grass) */ moves.push({ tt: t, kind: MOVE_NAMES.carry[m], by: a.i, of: r.i, m, miss: true }); return; } // (made to miss: a stiff arm leaves him on the grass, a cut or a spin turning round)
         if (W !== 'H' || s.res === 'nil') { r.state = 'w'; return; } // (wrapped up and still going: the ground goes by power, a step at a time)
         if (!mu.dive && !mu.whole && (mu.phase ?? 0) === 0 && mu.as.length === 1) { mu.phase = 1; r.state = 'w'; moves.push({ tt: t, kind: 'wrapped', by: a.i, of: r.i, m: s.m }); return; } // (MX-8 two phases: the first won is a hold of him (wrapped, still going); the second puts him down)
         release(mu);

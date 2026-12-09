@@ -15,6 +15,7 @@ import { rig as oldRig, BUILDS } from './athlete.js';
 import { pose as rigPose, fk, legTo, armTo, draw as drawBody, bodyOf, LIMITS, mixPose } from './body.js';
 import { HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF } from './pix.js';
 import { vsub, vdot, vcross, vlen, vnorm, clamp } from '../util.js';
+import { weighted, heftBody } from './weight.js';
 
 // whether the sports draw with the sport rig (the lab can turn it off to compare)
 export const RIG = { on: !(typeof process !== 'undefined' && process.env && process.env.RP_OLDRIG) }; // (RP_OLDRIG=1: the old figure, to compare)
@@ -108,11 +109,12 @@ const add2 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
 // athlete()'s stand-in: pose (the eleven points) or o.sk (the old skeleton), look, o → the eleven points on the picture
 export function drawSport(scr, pose, look, o = {}) {
-  const B = o.build || BUILDS.globall, plane = o.plane || 'side', body = bodyFor(B);
+  const B = o.build || BUILDS.globall, plane = o.plane || 'side', body = o.heft != null ? heftBody(bodyFor(B), o.heft) : bodyFor(B); // (o.heft: his flesh by his weight, weight.js)
   // (the pose on the rig: a run's own, drawn as it is; a mix with one in it, mixed on the rig; else the eleven points
   // converted, through the old skeleton the caller made of them if it did)
   let P = pose && (pose.rig || pose.pair) ? rigOf(pose, body, B, plane, o.hand) : convert(pose, body, B, plane, o.hand, o.sk);
   if (pose && pose.touch) P = touched(P, pose.touch, body, B);
+  if (o.wt) { P = weighted(P, o.wt, body); const lift = P.lift ?? 0; delete P.lift; P = sited(P, body); if (lift) P = { ...P, root: { ...P.root, y: P.root.y + lift } }; } // (the weight put into it: weight.js)
   const yaw = o.yaw ?? (plane === 'front' ? Math.PI / 2 : plane === 'back' ? -Math.PI / 2 : 0);
   const at = { x: o.x, y: o.y, z: o.z, dir: o.dir, yaw, pitch: o.pitch, body, join: o.join, hold: o.hold, pb: o.pb, pat: o.pat, accent: o.accent, print: o.print, head3: o.head3, head3size: o.head3size, prop: o.prop };
   // (the sport's cut of kit, which the old figure took from its build: long shorts to the knee, socks from just under it)

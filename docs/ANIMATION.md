@@ -1744,3 +1744,23 @@ the broadcast.
 
 Also found on the way: the booth called a sack as the passer sacked by himself ("Sling is sacked by Sling"): the
 sack's record names the passer as `by` and the rusher as `of`. Fixed in the play by play.
+
+## Weight in every pose (9 December)
+
+The owner's direction: weight is the issue to settle before more frames, because weight is in every pose and frames
+cannot add it. It is exaggerated, and it is the whole body: an athletic position is knees, hips, chest, arms and head
+together. In a block or a tackle the weight shifts and is uneven, never one rigid height or one direction. Turning
+means the feet move, or you fall. The man with the ball does not get spun round by the tackle on him. The area a man
+can attack from grows noticeably with his pace (how far he can dive to make a play, a dive being its own state with
+its own outcomes), which helps a chaser. Players' weights vary widely, and the animation shows it. And a man landing
+on the grass squashes, stretches and follows through rather than freezing in a pose.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GA-8 | **Weight in every pose** (`js/ui/weight.js`, applied to every Grid Iron figure as it is drawn, `drawSport` o.wt): **athletic** is the whole body loaded and exaggerated (the hips back and down, the thighs toward level, the chest out over the knees, the head up, the arms up and ready; deeper for a big man), the stances and idles rewritten to it (hands on the knees with the knees bent and the back flat; the huddle; under centre; the passer's set; the pass set; the backer's and the corner's stances); **leaning on what moves him** (into a start, sat back on a stop, into a cut with the outside leg loaded, more for a big man); **in contact** each man's own rhythm, the weight going foot to foot and the hips rising and sinking, driving with the back leg long or sat back losing ground, the hands on the other man's chest (not held out at nothing); **down on the grass** squashed on the hit, a rebound off it, the arms, legs and head following through and settling over about half a second, a big man harder and slower, a light one springier; **his weight always** (a big man's carriage heavier). | Auto (`tests/gridiron.mjs` GA-8) · Lab (`node tools/grid-weight.mjs <out> heft\|ath\|push\|land\|lean`) |
+| GA-8a | **Heft**: every man's weight from his position's build and his strength (a nose tackle 1, a guard 0.95, a back 0.4, a corner 0.15, a kicker less); his flesh drawn by it (a big man's trunk, hips and thighs broader and his belly fuller, a light man leaner) and every weight effect scaled by it. | Auto · Lab |
+| GA-9 | **Turning moves the feet**: a man set in a live play whose facing swings round (faster than about 90° a second) steps round with it; he never pivots on the spot. **The man with the ball** in a tackle keeps his own heading: he is not spun round to face the man on him. | Lab |
+| GM-31e | **The dive grows with his pace**: past his arms, how far he can launch himself at the man he is chasing (his closing speed times a quarter of a second, more for the agile: nothing stood still, about two yards flat out). A chaser who reaches the carrier only with his dive lays out at the legs (a low tackle); missed, he is on the grass a second. His reach's lunge grows with his pace a third more than before (0.08 yards for each yard a second, was 0.06). The developer's rings show the dive dashed outside the reach. | Auto (GM-31e) · Lab |
+
+Still to come from the review: contact points for the wrap and the pile (the pile's bodies placed on each other),
+the passer's steps in the pocket, a unit's get-off by each man's reaction, the officials' own stance, and moving holds.

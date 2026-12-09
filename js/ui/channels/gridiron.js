@@ -6,6 +6,7 @@
 // home team's name in both end zones; goal posts on the end lines; the two benches on opposite sidelines; the stands
 // full round all four sides. Every player is an athlete (ui/athlete.js) padded up, in a leather helmet over one of the
 // twelve animals' heads. Everything here is a function of the moment, so the same second always draws the same picture.
+import { heftOf } from '../weight.js';
 import { chromeOf, captionOf, tagWord, tagBox, sourceMark } from './chrome.js';
 import { fitWords, wrapLine } from '../fitwords.js';
 import { stinger, stingerAt, replayEdges, emblem } from '../station.js';
@@ -233,6 +234,9 @@ function snapScene(e, tt, ballOnly = false) {
   // the end of it: the tackler on top of the man he brought down, the carrier going over; a score, the arms up
   const fin = (e.moves || []).find((m) => m.kind === 'tackle' || m.kind === 'sack');
   const us = {};
+  // GM-31e the lunge: a man chasing the carrier who launched himself from past his arms is laid out in the air at the
+  // legs through the dive's flight (further the faster he came), then down on the grass where it took him
+  for (const m of e.moves || []) if (m.kind === 'lunge' && m.by >= 0 && m.by !== fin?.by && tt >= m.tt - 0.05 && tt < m.tt + 0.25 + 0.06 * (m.l ?? 1)) { const fl = 0.25 + 0.06 * (m.l ?? 1), v = clamp((tt - m.tt + 0.05) / fl, 0, 1); key[m.by] = v < 1 ? 'dive' : 'down'; up[m.by] = v < 1 ? (0.3 + 0.1 * (m.l ?? 1)) * Math.sin(Math.PI * v) : 0; }
   if (fin && fin.by >= 0 && tt >= fin.tt - 0.25) { const v = clamp((tt - fin.tt + 0.25) / 0.45, 0, 1); us[fin.by] = v; key[fin.by] = v < 1 ? 'dive' : 'pile'; up[fin.by] = v < 1 ? 0.4 * Math.sin(Math.PI * v) : 0.22; key[runner] = tt < fin.tt + 0.35 ? 'tumble' : tt > end + 2 ? 'kneel' : 'down';
     // a gang tackle, a gang sack (GB-3): everyone who had him goes down on him together, one pile
     (fin.all || []).filter((j) => j !== fin.by).forEach((j, n) => { const u = clamp((tt - fin.tt + 0.1 * n) / 0.5, 0, 1), r = P[runner]; P[j] = [lerp(P[j][0], r[0] + (n % 2 ? 0.5 : -0.5), u * 0.7), lerp(P[j][1], r[1] + (n % 3 - 1) * 0.6, u * 0.7)]; us[j] = u; key[j] = u < 1 ? 'dive' : 'pile'; up[j] = u < 1 ? 0.3 * Math.sin(Math.PI * u) : 0.3 + n * 0.1; }); }
@@ -427,7 +431,8 @@ function fgScene(e, tt) {
 // GM-31d the developer's rings (the remote's ◎): a man as the engine sees him at tt — his BODY (by his power), his
 // REACH (arms and lunge, out with his speed), his LOOK (how far he reads, narrowing with his speed) as a span ahead of
 // him, the line to the point he is steering at with a dot along it for how far through reading the play he is, and
-// how fast he can turn there (the wedge his heading can swing through in half a second at his speed, by his agility).
+// how fast he can turn there (the wedge his heading can swing through in half a second at his speed, by his agility),
+// and his DIVE (dashed: past his arms, how far he can lay out at his pace, GM-31e).
 // All in the world, on the grass. → { at, body, reach, look, aim, read, head (unit), turn (radians in half a second) }
 function ringsAt(e, tt, i, k, q) {
   const n = e.ball.length / 3, j = clamp(Math.round(tt / 0.1), 0, n - 1), tr = e.tracks[i], R = e.rings[i], j0 = Math.max(0, j - 1), j1 = Math.min(n - 1, j + 1);
@@ -435,7 +440,7 @@ function ringsAt(e, tt, i, k, q) {
   const vx = (p1[0] - p0[0]) / ((j1 - j0 || 1) * 0.1), vz = (p1[1] - p0[1]) / ((j1 - j0 || 1) * 0.1), v = Math.hypot(vx, vz);
   const am = e.aims?.[i], aim = am ? at(k, q, e.yl + am[j * 2], am[j * 2 + 1]) : null, ah = aim ? [aim[0] - p[0], aim[1] - p[1]] : [0, 0], al = Math.hypot(ah[0], ah[1]);
   const head = v > 0.4 ? [vx / v, vz / v] : al > 0.3 ? [ah[0] / al, ah[1] / al] : [k === 0 ? 1 : -1, 0];
-  return { at: p, body: R[0], reach: R[1] + 0.06 * v, look: R[2] * (1 - 0.6 * clamp(v / R[3], 0, 1)), aim, read: e.reads ? +e.reads[i][j] / 9 : null, head, turn: Math.min(Math.PI, (v > 0.5 ? R[4] / v : R[4] / 0.5) * 0.5) };
+  return { at: p, body: R[0], reach: R[1] + (R[5] ?? 0.06) * v, dive: R[1] + (R[5] ?? 0.06) * v + (R[6] ?? 0) * v, look: R[2] * (1 - 0.6 * clamp(v / R[3], 0, 1)), aim, read: e.reads ? +e.reads[i][j] / 9 : null, head, turn: Math.min(Math.PI, (v > 0.5 ? R[4] / v : R[4] / 0.5) * 0.5) };
 }
 function drawRings(scr, c, A, ball) {
   const Y = 0.04, ring = (o, r, col, a0 = 0, a1 = 2 * Math.PI, n = 28) => { let pv = null; for (let s2 = 0; s2 <= n; s2++) { const a = a0 + ((a1 - a0) * s2) / n, pt = [o[0] + Math.cos(a) * r, Y, o[1] + Math.sin(a) * r]; if (pv) line3(scr, c, pv, pt, col); pv = pt; } };
@@ -443,7 +448,9 @@ function drawRings(scr, c, A, ball) {
   const men = A.filter((a) => a.dbg); if (!men.length) return; const near = (a) => (ball ? Math.hypot(a.dbg.at[0] - ball[0], a.dbg.at[1] - ball[1]) : 0), me = men.reduce((p, q) => (near(q) < near(p) ? q : p));
   for (const a of men) { const g = a.dbg, o = g.at, hd = Math.atan2(g.head[1], g.head[0]), whole = DEBUG.rings === 2 || a === me;
     if (!whole && Math.hypot(o[0] - me.dbg.at[0], o[1] - me.dbg.at[1]) > 7) continue;
-    ring(o, g.body, K); ring(o, g.reach, W); if (!whole) continue; // (his body; his reach)
+    ring(o, g.body, K); ring(o, g.reach, W); // (his body; his reach)
+    if (g.dive > g.reach + 0.15) for (let d2 = 0; d2 < 18; d2++) ring(o, g.dive, H, (d2 * 2 * Math.PI) / 18, ((d2 + 0.5) * 2 * Math.PI) / 18, 2); // (GM-31e his dive, dashed: how far past his arms he can lay out at his pace)
+    if (!whole) continue;
     ring(o, g.look, H, hd - 1.05, hd + 1.05, 20); line3(scr, c, [o[0], Y, o[1]], [o[0] + Math.cos(hd - 1.05) * g.look, Y, o[1] + Math.sin(hd - 1.05) * g.look], H); line3(scr, c, [o[0], Y, o[1]], [o[0] + Math.cos(hd + 1.05) * g.look, Y, o[1] + Math.sin(hd + 1.05) * g.look], H); // (his look, the span ahead of him)
     for (const sg of [-1, 1]) line3(scr, c, [o[0], Y, o[1]], [o[0] + Math.cos(hd + sg * g.turn) * g.reach * 1.6, Y, o[1] + Math.sin(hd + sg * g.turn) * g.reach * 1.6], S); // (how far round he can turn in half a second)
     if (g.aim) { line3(scr, c, [o[0], Y, o[1]], [g.aim[0], Y, g.aim[1]], S); if (g.read != null) { const u = g.read, s2 = onScreen(c, [o[0] + (g.aim[0] - o[0]) * u, Y, o[1] + (g.aim[1] - o[1]) * u]); if (s2) scr.rect(Math.round(s2[0]) - 1, Math.round(s2[1]) - 1, 3, 3, u >= 0.99 ? W : K); } } } // (where he steers; the dot: how far through his read)
@@ -890,7 +897,8 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
     const hd = Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], who = standerOf(a), ps = who ? standing(a, sec, who, A.indexOf(a)) : a.key === 'horn' ? bandAt(sec, A.indexOf(a)) : a.key === 'shoot' ? crewAt(sec, A.indexOf(a)) : a.key === 'clap' ? cheerAt(sec, (a.team + 1) * 23 + (a.i ?? 0) + A.indexOf(a)) : blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0));
     if (a.key === 'sit') { const lz = hd[0] * 0.55, lx = -hd[1] * 0.55; put(a, s[2] + 0.02, () => bench3(scr, c, a.at, [lx, lz])); } // (the bench under a man sat on it)
     if (DEBUG.keys) { const k = `${a.team >= 0 ? 'player' : 'other'}:${a.key}${a.key === 'run' ? (a.v > 6 ? ':fast' : a.v > 3 ? ':run' : ':walk') : ''}${a.po?.ball ? ':ball' : ''}`; DEBUG.keys[k] = (DEBUG.keys[k] || 0) + tall; } // (the tools' tally: weighted by how big he is on the picture)
-    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, prop: a.carry && ball && ball[2] < 1.6 ? heldBall(a) : undefined, join: UNIT_DRAW.join, hold: UNIT_DRAW.hold, pb: UNIT_DRAW.pb, build: BUILD, rig: true, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
+    const heft = a.heft ?? (a.team >= 0 && a.i >= 0 ? heftOf(man(sd, a.team, a.i, a.raw)) : 0.45); // (his flesh and his weight by his build: weight.js)
+    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { heft, wt: a.wt ? { ...a.wt, m: heft } : null, animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, prop: a.carry && ball && ball[2] < 1.6 ? heldBall(a) : undefined, join: UNIT_DRAW.join, hold: UNIT_DRAW.hold, pb: UNIT_DRAW.pb, build: BUILD, rig: true, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
     // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
     // move and swinging on the stride)
     if (a.team >= 0 && tall > 16 && (a.i === 0 || (a.i >= 6 && a.i <= 10)) && !['down', 'pile', 'tumble', 'dive', 'sprawl'].includes(a.key)) {
@@ -1216,7 +1224,8 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     if (e.act === 'snap' && s.team === e.off) s.list.forEach((a, n) => { if (n >= 1 && n <= 5 && n < A.length && a.team === e.off && A[n].key !== 'run' && A[n].key !== 'catch' && (tt <= 0 || (tt < 1 && (n > 1 || e.kind === 'pass')))) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; });
     // GM-30 in contact: facing the man he is in it with, drawn as one group with him (and whoever else is in it)
     { const grp = s.list.map((_, n) => n), root = (n) => (grp[n] === n ? n : (grp[n] = root(grp[n])));
-      s.list.forEach((a, n) => { if (a.pair >= 0 && a.pair < s.list.length && !LYING.has(a.key)) { A[n].head = s.list[a.pair].at; grp[root(n)] = root(a.pair); } });
+      const carIx = s.car != null ? s.list.findIndex((x) => x.i === s.car && x.team === (s.carTeam ?? s.team)) : -1; // (the man with the ball in a tackle keeps his own way: he is not spun round to face whoever has him)
+      s.list.forEach((a, n) => { if (a.pair >= 0 && a.pair < s.list.length && !LYING.has(a.key)) { if (n !== carIx) A[n].head = s.list[a.pair].at; grp[root(n)] = root(a.pair); } });
       s.list.forEach((a, n) => { if (a.pair >= 0 || s.list.some((x) => x.pair === n)) A[n].grp = root(n) + 1; }); }
     // GA-1 each one's own move: who he is on the play (a lineman, the quarterback, a back), before the snap or after,
     // a pass or a run, how far into a throw or a tackle, the carrier's tuck and his stiff arm
@@ -1244,6 +1253,24 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       if (po.mv?.k === 'hurdle') A[n].up = Math.max(A[n].up || 0, 0.55 * Math.sin(Math.PI * clamp(po.mv.u, 0, 1)));
       if (po.adj?.m === 'spd' || po.adj?.m === 'pow') A[n].up = Math.max(A[n].up || 0, (po.adj.m === 'spd' ? 0.35 : 0.5) * Math.sin(Math.PI * clamp(po.adj.u, 0, 1)));
       A[n].po = po; });
+    // WEIGHT in every pose (weight.js, docs/ANIMATION.md "Weight in every pose"): his heft; how athletic he stands; what
+    // moves him (his acceleration a moment either side, forward and to his side); in contact, which way the ground is
+    // going and his own rhythm in it; down on the grass, how long since he hit it and how hard. And turning means his
+    // feet move: a man in a live play whose facing swings round steps round with it, never pivots on the spot
+    { const DT = 0.15, s1 = sceneAt(tt - DT), s2b = sceneAt(tt + DT), memo = new Map(), at = (x) => { const k2 = Math.round(x * 20) / 20; let r = memo.get(k2); if (!r) memo.set(k2, (r = sceneAt(k2))); return r; };
+      s.list.forEach((a, n) => { if (n >= A.length) return; const A2 = A[n], p0 = s1.list[n]?.at || a.at, p2 = s2b.list[n]?.at || a.at, po = A2.po || {};
+        const v0 = [(a.at[0] - p0[0]) / DT, (a.at[1] - p0[1]) / DT], v1 = [(p2[0] - a.at[0]) / DT, (p2[1] - a.at[1]) / DT], ac = [(v1[0] - v0[0]) / DT, (v1[1] - v0[1]) / DT];
+        const hh = A2.head ? [A2.head[0] - a.at[0], A2.head[1] - a.at[1]] : s.ball ? [s.ball[0] - a.at[0], s.ball[1] - a.at[1]] : [1, 0], hl = Math.hypot(hh[0], hh[1]) || 1, f = [hh[0] / hl, hh[1] / hl], rt = [-f[1], f[0]];
+        const vs = Math.hypot(v1[0], v1[1]), wt = { m: A2.heft ?? 0.5, run: A2.key === 'run', acc: [clamp(ac[0] * f[0] + ac[1] * f[1], -12, 12), clamp(ac[0] * rt[0] + ac[1] * rt[1], -12, 12)] };
+        if (po.live && !LYING.has(A2.key)) wt.ath = A2.key === 'set' ? 0.35 : A2.key === 'low' ? 0 : A2.key === 'run' ? clamp(1 - vs / 3.5, 0, 1) * 0.8 : A2.key === 'pocket' || A2.key === 'catch' ? 0.45 : 0;
+        if (A2.key === 'push') { const pr = a.pair >= 0 ? s.list[a.pair]?.at : null; wt.push = { f: clamp((v1[0] * f[0] + v1[1] * f[1]) / 1.2, -1, 1), ph: tt, n: n * 7 + (A2.team ?? 0) * 3, d: pr ? Math.hypot(pr[0] - a.at[0], pr[1] - a.at[1]) : 1 }; }
+        if (LYING.has(A2.key)) { let t0 = null; for (let d = 0.1; d <= 0.9; d += 0.1) if (!LYING.has(at(tt - d).list[n]?.key)) { t0 = d - 0.05; break; }
+          if (t0 != null) { const q0 = at(tt - t0 - 0.1).list[n]?.at || a.at, q1 = at(tt - t0).list[n]?.at || a.at; wt.land = { t: t0, v: Math.hypot(q1[0] - q0[0], q1[1] - q0[1]) / 0.1 + (A2.key === 'tumble' || A2.key === 'dive' ? 3 : 1.5) }; } }
+        // (turning steps: his facing a moment ago against now; swung round while he is not running, his feet step it)
+        if (po.live && A2.key === 'set' && s1.list[n]) { const pb = s1.ball || s.ball, h0 = s1.list[n].pair >= 0 ? s1.list[s1.list[n].pair]?.at : pb ? [pb[0], pb[1]] : null;
+          if (h0) { const a0 = Math.atan2(h0[1] - p0[1], h0[0] - p0[0]), a1 = Math.atan2(f[1], f[0]); let dA = a1 - a0; while (dA > Math.PI) dA -= 2 * Math.PI; while (dA < -Math.PI) dA += 2 * Math.PI;
+            if (Math.abs(dA) / DT > 1.6) { A2.key = 'run'; A2.v = 1.4; A2.dist = tt * 1.5 + n * 0.37; wt.run = true; } } }
+        A2.wt = wt; }); }
     // GA-4 a catch to the ball's real point: the hands where the ball is, by how far ahead of him it is and how high
     s.list.forEach((a, n) => { if (a.key !== 'catch' || n >= A.length) return; const hd = A[n].head ? [A[n].head[0] - a.at[0], A[n].head[1] - a.at[1]] : [s.ball[0] - a.at[0], s.ball[1] - a.at[1]], l = Math.hypot(hd[0], hd[1]) || 1;
       const fwd = ((s.ball[0] - a.at[0]) * hd[0] + (s.ball[1] - a.at[1]) * hd[1]) / l; A[n].po.target = [clamp(fwd / UNIT, -2, 11), -clamp((s.ball[2] ?? 1) / UNIT, 2, 25)]; });

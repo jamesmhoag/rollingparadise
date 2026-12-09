@@ -368,6 +368,21 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   ok(seen.share > 0.2 && seen.share < 1 && Math.abs(fromFilm - seen.share) < 0.25, `GL-9 one game of film: the scout team runs their film in its share (${seen.share.toFixed(2)}), the rest self-scouting`);
   const plan = PR.runWhole(PR.weekPractice(2, 9, 1, 1)); ok(Object.keys(plan.def).length > 5 && plan.scout?.length === 2, 'GL-9 practice against what the scout team knows');
   SV.resetSave(); Y.forgetRosters(); GS.setBook(2, b2, false); }
+// GA-8 weight in every pose (js/ui/weight.js): athletic is the whole body loaded; in contact the weight is never one
+// height or one way; down on the grass he squashes, rebounds and settles rather than freezing; a big man's flesh and
+// weight are his own. GM-31e the dive grows with his pace, and a chaser lays out from it
+{ const { weighted, heftBody } = await import('../js/ui/weight.js'), { gridPose } = await import('../js/ui/gridmoves.js'), BD = await import('../js/ui/body.js'), { sited } = await import('../js/ui/bodyanim.js');
+  const body = BD.bodyOf('gridiron'), hipY = (P) => { const Q = sited(P, body); return BD.fk(Q, body).joints.pelvis[1] + Q.root.y; };
+  const sq = gridPose('square'), ath = weighted(sq, { m: 0.5, ath: 1 }, body);
+  ok(hipY(ath) < hipY(sq) * 0.88, `GA-8 athletic is the whole body loaded: the hips down ${(100 * (1 - hipY(ath) / hipY(sq))).toFixed(0)}%`);
+  const hs = [], rl = []; for (let t2 = 0; t2 < 2; t2 += 0.05) { const P = weighted(gridPose('drive'), { m: 0.9, push: { f: 0, ph: t2, n: 3, d: 1 } }, body); hs.push(hipY(P)); rl.push(P.root.roll); }
+  ok(Math.max(...hs) - Math.min(...hs) > 1 && Math.max(...rl) - Math.min(...rl) > 6, `GA-8 in a block the weight goes foot to foot and up and down (hips ${(Math.max(...hs) - Math.min(...hs)).toFixed(1)} units, roll ${(Math.max(...rl) - Math.min(...rl)).toFixed(0)}°)`);
+  const dd = (A, B) => Object.keys(A).reduce((a2, k) => a2 + (A[k] && typeof A[k] === 'object' && B[k] ? Object.keys(A[k]).reduce((u, q) => u + (typeof A[k][q] === 'number' && q !== 'y' ? Math.abs(A[k][q] - (B[k][q] ?? 0)) : 0), 0) : 0), 0), rest = weighted(sq, { m: 0.9 }, body);
+  const at1 = dd(weighted(sq, { m: 0.9, land: { t: 0.1, v: 7 } }, body), rest), at9 = dd(weighted(sq, { m: 0.9, land: { t: 0.95, v: 7 } }, body), rest);
+  ok(at1 > 60 && at9 < 1, `GA-8 down on the grass: squashed and following through (${at1.toFixed(0)}° off the pose a tenth after), settled by under a second`);
+  ok(heftBody(body, 1).F.chestW > 1.3 * heftBody(body, 0).F.chestW, 'GA-8 a big man is built big: his flesh by his heft');
+  let lunges = 0, far = 0; for (let sd2 = 1; sd2 <= 6; sd2++) { const m = GI.script(sd2, [{ team: sd2 % 12, p: 0.5 }, { team: (sd2 + 5) % 12, p: 0.5 }]); for (const e of m.ev) { for (const x of e.moves || []) if (x.kind === 'lunge') lunges++; if (e.rings) far = Math.max(far, ...e.rings.map((R) => (R[6] ?? 0) * 8)); } }
+  ok(lunges >= 5 && far >= 1.5, `GM-31e the dive: ${lunges} chasers laid out past their arms in six games; flat out, a dive of ${far.toFixed(1)} yards`); }
 // GA-7 nobody pops up: every man down comes up through the get-up, often helped up by a team-mate
 { const LY = new Set(['down', 'pile', 'tumble', 'sprawl', 'dive', 'kneel']), m = GI.script(7, [{ team: 0, p: 0.55 }, { team: 4, p: 0.45 }]), bc = GI.broadcast(m); let pops = 0, ups = 0, helped = 0;
   for (const b of bc.beats) { if (!b.chor) continue; const plan = { p: m.ev[b.chor.p], e: b.e, after: b.chor.after, brk: b.chor.brk, line: b.chor.line }; let prev = null;
