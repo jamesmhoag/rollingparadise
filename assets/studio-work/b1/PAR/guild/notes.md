@@ -114,3 +114,21 @@ Every charge is or on purpure, or purpure on or, or gules on or. Colour never si
 - The dual is the most conservative mark of the four. It is clean, but it has the least illustration in it.
 - The action's neck fur is still somewhat regular.
 - S1 (the bowl as a bear's head) is held in reserve if the owner wants the subject letter to be more of a face.
+
+## Art direction round
+The art director reviewed the set: keep the theme, the dual is fine, and redraw the action and the subject.
+
+**Action** (rebuilt from a new silhouette in `action2.py`)
+- *"Reads as a lion":* I removed the mane completely; the nape and shoulder are now one smooth line. The skull is shorter and rounder, the ear small and round, and the muzzle heavy and blunt with a big sable nose. Fur breaks only at the erased (torn) edge at the base. I shortened the neck so the head carries the mark.
+- *"Flat red wedge, beak-like tongue":* I drew a proper open mouth. The upper lip line and the lower jaw (with a chin and a jaw line) are separate outlines, and there is a lip-corner line at the back. Gold fangs sit top and bottom, with molars on both jaws. The red tongue lies on the floor of the mouth, passes under the lower fang and rolls out over the lower lip with an upturned tip (langued gules). The teeth are painted over the tongue so both fangs stay readable.
+- *Why the fangs are gold, not red:* the mouth interior is gules. Gules teeth would vanish against it, and a sable throat behind a gules tongue would put colour on colour. So the fangs are or, and "armed gules" is carried by the gamb's claws in the subject mark.
+- *Small sizes:* in the preview at 48 and 24 the head reads as a bear (round ear, blunt muzzle) and the gape still shows on the TV pixels.
+
+**Subject**
+- *Toe structure:* the paw front is now three bulbous toe lobes with deep notches and division lines. They run around the outside of the bowl, so the bowl itself is the paw.
+- *Claws:* the three sickles were redrawn at about 40 px (they were 22–28 px). Each emerges from behind its own toe and hooks back; the lowest closes the bowl onto the stem.
+- *Small sizes:* at 48 px the claws now read as separate red hooks. On the TV pixels the paw silhouette (lobes plus claws) is clear rather than a plain hook.
+
+**Dual:** I considered the optional paw in base and left it out. A paw on the pale would have to be counterchanged. Gules claws on the purpure half would be colour on colour, and a clawless paw print is the cute S6 direction we killed. The dual stays as approved.
+
+**Theme:** unchanged, as directed.
