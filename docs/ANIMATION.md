@@ -1547,6 +1547,10 @@ wrap to ground), down to up, the whistle (run to walk), the huddle break (bent t
   through the ball at full extension.
 - **The officials** (15, first part): first down, holding, interference, personal foul, face mask.
 - **Celebrations** (16, first part): the spike, a finger to the sky, both arms up, hands on the hips.
+- **Down and up** (13): lying written on the rig (on the back from a shoulder through him, on the chest wrapped and
+  taken down or in the pile, laid out going over and in the dive at the legs), up through the kneel.
+- **Coverage** (10, first part): a defensive back or backer dropping early in a pass play backpedals facing the line
+  (the stride run backward, short and low, at most a little over half speed); faster or later he turns and runs.
 - **The helmet** fits every head at one real size on the head's own crown (GT-4d).
 
 Next, in order: the walk and the run on the rig's gaits (5), the huddle (6), the line's blocks (7), the passer's drop,

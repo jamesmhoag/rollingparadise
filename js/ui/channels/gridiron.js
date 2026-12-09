@@ -642,6 +642,8 @@ function stanceOf(o, down) {
 function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   // (the run from reference, runcycle.js, by the speed in metres a second and the ground covered, at the scale of this
   // build's legs: a pose unit along them is legS of its units, each UNIT yards, so the foot down stays down)
+  // (the backpedal: the stride run backward, short and quick, low; AN-27)
+  if (key === 'run' && o.pedal) { const ms = Math.min(v * 0.9144, 4.5), ph = (dist * 0.9144) / cycleM(Math.max(0.05, ms)) + n * 0.37; return mix(runPoseM(ms, ((-ph % 1) + 1) % 1, { um: UM }), gridOld('stDB'), 0.3); }
   if (key === 'run') { const ms = v * 0.9144, g = runPoseM(ms, (dist * 0.9144) / cycleM(Math.max(0.05, ms)) + n * 0.37, { um: UM }); return o.stiff ? stiff(tucked(g)) : o.ball ? tucked(g) : g; }
   if (key === 'pile') return lieOld('chest'); // (13 of the catalog: on the man he brought down, on the chest)
   // GM-33 the passer in the pocket: the ball up in both hands at his chest, ready to throw, his feet shuffling under him
@@ -1094,7 +1096,11 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     // (the stride's phase: the ground he has covered over each moment's stride length, kept a 24th of a second at a
     // time from the start of the play, so it turns over smoothly however his pace changes: dist is that phase's ground)
     const s2 = sceneAt(tt + 0.15), PH = phasesAt(sceneKey ?? e, sceneAt, tt); s.list.forEach((a, n) => { const p2 = s2.list[n].at, dx = p2[0] - a.at[0], dz = p2[1] - a.at[1], v = Math.hypot(dx, dz) / 0.15;
-      if (v > 0.35) { A[n].head = [a.at[0] + dx * 10, a.at[1] + dz * 10]; A[n].v = clamp(v, 1, 10); A[n].dist = ((PH[n] ?? 0) * cycleM(A[n].v * 0.9144)) / 0.9144; if (A[n].key === 'set') A[n].key = 'run'; } else if (A[n].key === 'run') A[n].key = 'set'; });
+      if (v > 0.35) { A[n].head = [a.at[0] + dx * 10, a.at[1] + dz * 10]; A[n].v = clamp(v, 1, 10); A[n].dist = ((PH[n] ?? 0) * cycleM(A[n].v * 0.9144)) / 0.9144; if (A[n].key === 'set') A[n].key = 'run';
+        // (10 of the catalog: a defensive back or a backer dropping into coverage early in a pass play backpedals, facing
+        // the line, at no more than a little over half speed; going faster, or later, he turns and runs)
+        if (e.act === 'snap' && n >= 15 && n <= 21 && tt > 0 && tt < 2.2 && v < 5.5 && dx * sgn > 0.7 * Math.hypot(dx, dz)) { A[n].head = [a.at[0] - sgn * 10, a.at[1] - dz * 4]; A[n].pedal = true; }
+      } else if (A[n].key === 'run') A[n].key = 'set'; });
     s.list.forEach((a, n) => { if (a.lie && n < A.length) A[n].head = a.lie; }); // (down: lying the way the tackle put him)
     // GM-33 the passer in the pocket faces down the field whichever way his feet are going (the drop, a slide, a step up)
     s.list.forEach((a, n) => { if (a.key === 'pocket' && n < A.length) A[n].head = [a.at[0] + sgn * 10, a.at[1]]; });
@@ -1119,6 +1125,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
         const land = playAt(e, (r1 + 1) * 0.1 + 1.2, e.q).ball; po.far = clamp((Math.hypot(land[0] - a.at[0], land[1] - a.at[1]) - 6) / 30, 0, 1); }
       if (s.car != null && a.i === s.car && a.team === (s.carTeam ?? s.team)) { po.ball = true; po.stiff = (e.moves || []).some((m) => m.m === 'pow' && m.of === runner && Math.abs(tt - m.tt) < 0.35); }
       if (a.key === 'up' && e.td && a.i === runner && off) po.way = Math.floor(hash(Math.round(e.t * 10) + e.q * 97) * 4);
+      if (A[n].pedal) po.pedal = true;
       A[n].po = po; });
     // GA-4 a catch to the ball's real point: the hands where the ball is, by how far ahead of him it is and how high
     s.list.forEach((a, n) => { if (a.key !== 'catch' || n >= A.length) return; const hd = A[n].head ? [A[n].head[0] - a.at[0], A[n].head[1] - a.at[1]] : [s.ball[0] - a.at[0], s.ball[1] - a.at[1]], l = Math.hypot(hd[0], hd[1]) || 1;
