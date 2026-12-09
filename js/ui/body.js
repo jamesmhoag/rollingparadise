@@ -227,7 +227,10 @@ export function draw(scr, P, look, o = {}) {
   const out = {}; for (const k of Object.keys(J)) out[k] = pr(J[k]);
   if (o.dry) return out;
   if (!o.join) draw3.layer(scr.w, scr.h); draw3.scale(z);
-  const ball = draw3.ball, thin = (k) => 1 / Math.sqrt(st[k] ?? 1), { sph, run } = strokes(pr, z, 1.4);
+  // (AN-31 o.pb: this body's parts numbered apart from the others' drawn into the same layer (o.join), so where two
+  // bodies touch each keeps its own outline: neither swallows the other, nor loses its own volume)
+  const PB0 = o.pb || 0, ball = PB0 ? (x, y, zz, r, tone, part) => draw3.ball(x, y, zz, r, tone, part + PB0) : draw3.ball, thin = (k) => 1 / Math.sqrt(st[k] ?? 1), STR = strokes(pr, z, 1.4);
+  const sph = PB0 ? (c, r, tone, part) => STR.sph(c, r, tone, part + PB0) : STR.sph, run = PB0 ? (a, b, ra, rb, tone, part) => STR.run(a, b, ra, rb, tone, part + PB0) : STR.run;
   // a mass on a bone from a to b in frame f: from t0 to t1 along it, set off ahead (x) and to the outside (zs: by side)
   // at each end, its radius r0 to r1
   const mass = (a, b, f, sg, t0, t1, x0, z0, x1, z1, r0, r1, tone, part, k = 1) => run(v3.add(v3.mix(a, b, t0), app(f, [x0 * k, 0, sg * z0 * k])), v3.add(v3.mix(a, b, t1), app(f, [x1 * k, 0, sg * z1 * k])), r0 * k, r1 * k, tone, part);

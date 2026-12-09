@@ -17,7 +17,7 @@ import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
 import { DEBUG } from '../debugflags.js';
 import { standAt, bandAt, crewAt, cheerAt, gridOld, lieOld, catchAt } from '../gridmoves.js';
 import { RIG } from '../sportbody.js';
-import { BUILDS, HEIGHT } from '../athlete.js';
+import { BUILDS, HEIGHT, draw3 } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen, seen as noteSeen } from '../intents.js';
 import { commercial, hash, bottomLine, centred } from './packing.js';
@@ -255,7 +255,7 @@ function snapScene(e, tt, ballOnly = false) {
   // coming at him, forward with one from behind, sideways off one from the side). Low takes his legs: his body carries
   // on over the tackler, further the faster he was (a flip over a braced man at full speed). Even pads head on, both
   // fast and high: they bounce off each other. Stood still, he goes where the tackler drives him. lie: the way each lies
-  const lie = {};
+  const lie = {}, tkl = {};
   if (fin && fin.by >= 0 && fin.of >= 0 && tt >= fin.tt - 0.1) {
     const tk = fin.by, rn = fin.of, f0 = sampled(e, Math.max(0, fin.tt - 0.3)).P, f1 = sampled(e, fin.tt).P, vel = (j) => [(f1[j][0] - f0[j][0]) / 0.3, (f1[j][1] - f0[j][1]) / 0.3];
     const rv = vel(rn), tv = vel(tk), rs = Math.hypot(...rv), ts = Math.hypot(...tv), un = (v, l) => (l > 1e-3 ? [v[0] / l, v[1] / l] : [1, 0]);
@@ -271,6 +271,12 @@ function snapScene(e, tt, ballOnly = false) {
     if (u < 1) { up[rn] = Math.max(up[rn] || 0, rUp * arc); if (tUp) up[tk] = Math.max(up[tk] || 0, tUp); }
     lie[rn] = [P[rn][0] + rl[0] * 3, P[rn][1] + rl[1] * 3]; lie[tk] = [P[tk][0] + tl[0] * 3, P[tk][1] + tl[1] * 3];
     if (tt < fin.tt + 0.05) delete lie[rn];
+    // (12 of the catalog: the tackle as both men take it, for their poses: which way he came at him (front, side,
+    // behind), high or low, a hit through him, a spin down (agility), a trip, even pads bouncing off)
+    const bounce = !low && from === 'front' && rs > 3 && ts > 3 && Math.abs(rs - ts) < 1.5, trip = !!fin.trip, spin = fin.m === 'agi' && !low;
+    tkl[rn] = { role: 'r', kind: bounce ? 'bounce' : trip ? 'trip' : low && from !== 'back' ? 'over' : spin ? 'spin' : from === 'front' ? (fin.m === 'pow' ? 'back' : 'fwd') : from === 'side' ? 'side' : 'fwd', u, v: rs };
+    tkl[tk] = { role: 't', kind: bounce ? 'bounce' : trip ? 'trip' : from === 'back' ? 'behind' : low ? 'low' : 'high', u, v: ts };
+    (fin.all || []).forEach((j) => { if (j !== tk && j !== rn) tkl[j] = { role: 't', kind: 'pile', u, v: 0 }; });
   }
   // (after the whistle, not a score: nobody stops dead. Each man still on his feet eases off from the pace he had,
   // the hard running gone out of it within a second, and then he is walking: the ball with its man)
@@ -286,7 +292,7 @@ function snapScene(e, tt, ballOnly = false) {
   // (who has it now: the man the ball is with, when it is in someone's hands: the passer before the throw, the catcher,
   // the runner, whoever picked it up)
   let hold = -1, best = 1.3; if (tt >= 0.1 && ball[2] <= 1.4) P.forEach((p, j) => { const l = Math.hypot(p[0] - ball[0], p[1] - ball[1]); if (l < best) { best = l; hold = j; } });
-  return { P, key, ball, car: hold, carTeam: hold >= 11 ? 1 : 0, up, us, pair, lie };
+  return { P, key, ball, car: hold, carTeam: hold >= 11 ? 1 : 0, up, us, pair, lie, tkl };
 }
 // GM-30 bodies in contact are one picture: two (or three, a double team) who are in a matchup together are drawn as one
 // group, touching and facing each other, eased into it over a quarter of a second as they meet and out of it as they
@@ -445,7 +451,7 @@ function drawRings(scr, c, A, ball) {
 }
 // where the play stands at tt (any kind): the twenty-two in the world, their poses and headings, and the ball
 function playAt(e, tt, q) {
-  if (e.act === 'snap') { const s = snapScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i, at: at(k, q, e.yl + p[0], p[1]), dbg: DEBUG.rings && e.rings ? ringsAt(e, tt, i, k, q) : null, key: s.key[i], up: s.up?.[i] || 0, pair: s.pair?.[i] ?? -1, lie: s.lie?.[i] && LYING.has(s.key[i]) ? at(k, q, e.yl + s.lie[i][0], s.lie[i][1]) : null })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k, carTeam: s.carTeam ? 1 - k : k, us: s.us };
+  if (e.act === 'snap') { const s = snapScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i, at: at(k, q, e.yl + p[0], p[1]), dbg: DEBUG.rings && e.rings ? ringsAt(e, tt, i, k, q) : null, tkl: s.tkl?.[i], key: s.key[i], up: s.up?.[i] || 0, pair: s.pair?.[i] ?? -1, lie: s.lie?.[i] && LYING.has(s.key[i]) ? at(k, q, e.yl + s.lie[i][0], s.lie[i][1]) : null })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k, carTeam: s.carTeam ? 1 - k : k, us: s.us };
   }
   if (e.act === 'fg') { const s = fgScene(e, tt), k = e.off, net = { sg: Math.sign(at(k, q, 100, MID)[0]), hit: s.hit && { ...s.hit, z: at(k, q, e.yl, s.hit.z)[1] } }; return { net, list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i: i < 11 ? [K_AT, P_AT, 6, 7, 8, 9, 10, TE, 2, 3, 4][i] : 11 + (i - 11), at: at(k, q, e.yl + p[0], p[1]), key: s.key[i] })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], team: k, us: s.us }; }
   if (e.tracks) return returnAt(e, tt, q);
@@ -643,6 +649,24 @@ function onLegs(up, legs) {
   const dx = legs[2][0] - up[2][0], dy = legs[2][1] - up[2][1], o = legs.map((p, i) => (i === 2 || i >= 7 ? p.slice() : [up[i][0] + dx, up[i][1] + dy]));
   o.free = legs.free; o.pitch = legs.pitch; return o;
 }
+// the tackle's poses for one man (t: { role 'r' the runner | 't' a tackler, kind, u 0 … 1 through it, v his speed })
+// the runner: driven back over on his back (a hit head on); pitched forward (from behind, or wrapped and taken down);
+// over the top (his legs taken low); on his side (from the side; spun down); a trip (stumbling, the hands out to the
+// grass); even pads, knocked back. Down with the ball he keeps it the way GM-39 says (tucked or reached out).
+// The tackler: high (the wrap, driving through), low (the dive at the legs), from behind (round the waist, riding
+// him down), the trip (flat out, a hand at the ankle), a man piling on; even pads, knocked back himself.
+function tackleOf(key, t, o) {
+  const falling = key === 'tumble' || key === 'dive';
+  if (t.role === 'r') {
+    if (!falling && o.ball) return null; // (down with it: GM-39's)
+    const fall = { back: 'rBack', bounce: 'rBack', over: 'fly', fwd: 'rFwd', side: 'rSide', spin: 'rSide', trip: 'rStumble' }[t.kind] || 'rFwd';
+    const down = { back: 'back', bounce: 'back', side: 'side', spin: 'side' }[t.kind] || 'chest';
+    if (falling) return fall === 'fly' ? lieOld('fly') : gridOld(fall);
+    return down === 'side' ? gridOld('tuckDown') : lieOld(down);
+  }
+  if (falling) { const hit = { high: 'wrap', low: 'diveTackle', behind: 'tBehind', trip: 'tTrip', pile: 'diveTackle', bounce: 'rBack' }[t.kind] || 'wrap'; return mix(gridOld('drive'), gridOld(hit), clamp((t.u ?? 1) / 0.5, 0, 1)); }
+  return t.kind === 'trip' ? gridOld('tTrip') : t.kind === 'bounce' ? lieOld('back') : lieOld('chest'); // (on top of him, on his chest; the tripper where he fell; bounced off, on his back)
+}
 function stanceOf(o, down) {
   const n = o.idx ?? 0;
   if (n === 0) return gridOld(o.gun ? 'gun' : 'under');
@@ -651,6 +675,8 @@ function stanceOf(o, down) {
   return gridOld(n <= 17 ? 'st2LB' : 'stDB');
 }
 function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
+  // (12 of the catalog: the tackle by how it came, both men: tackleOf picks the runner's fall and the tackler's hit)
+  if (o.tkl && (key === 'tumble' || key === 'down' || key === 'dive' || key === 'pile' || key === 'sprawl')) { const p = tackleOf(key, o.tkl, o); if (p) return p; }
   // (the run from reference, runcycle.js, by the speed in metres a second and the ground covered, at the scale of this
   // build's legs: a pose unit along them is legS of its units, each UNIT yards, so the foot down stays down)
   // (the backpedal: the stride run backward, short and quick, low; AN-27)
@@ -776,6 +802,8 @@ function standing(a, sec, who, n) {
   const seed = a.team >= 0 ? (a.team + 1) * 23 + (a.i ?? 0) + (a.raw ? 300 : 0) : 600 + n * 7 + Math.round((a.at[0] + 99) * 3);
   return standAt(sec, seed, who, a.po?.tired ?? 0).pose;
 }
+// (the group being drawn as one unit, read by each body's draw as it is called: AN-31)
+const UNIT_DRAW = { join: false, hold: false, pb: 0 };
 // the ball in the hands of the man who has it, drawn as part of him on the rig (a football, 11 inches): the passer's in
 // both hands at his chest in the pocket and in his set, in the throwing hand through the throw; a man running with it
 // tucked high and tight along the forearm, the nose in the hand, the back end at the elbow (the five points of
@@ -820,7 +848,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
     const hd = Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], who = standerOf(a), ps = who ? standing(a, sec, who, A.indexOf(a)) : a.key === 'horn' ? bandAt(sec, A.indexOf(a)) : a.key === 'shoot' ? crewAt(sec, A.indexOf(a)) : a.key === 'clap' ? cheerAt(sec, (a.team + 1) * 23 + (a.i ?? 0) + A.indexOf(a)) : blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0));
     if (a.key === 'sit') { const lz = hd[0] * 0.55, lx = -hd[1] * 0.55; put(a, s[2] + 0.02, () => bench3(scr, c, a.at, [lx, lz])); } // (the bench under a man sat on it)
     if (DEBUG.keys) { const k = `${a.team >= 0 ? 'player' : 'other'}:${a.key}${a.key === 'run' ? (a.v > 6 ? ':fast' : a.v > 3 ? ':run' : ':walk') : ''}${a.po?.ball ? ':ball' : ''}`; DEBUG.keys[k] = (DEBUG.keys[k] || 0) + tall; } // (the tools' tally: weighted by how big he is on the picture)
-    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, prop: a.carry && ball && ball[2] < 1.6 ? heldBall(a) : undefined, build: BUILD, rig: true, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
+    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, prop: a.carry && ball && ball[2] < 1.6 ? heldBall(a) : undefined, join: UNIT_DRAW.join, hold: UNIT_DRAW.hold, pb: UNIT_DRAW.pb, build: BUILD, rig: true, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
     // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
     // move and swinging on the stride)
     if (a.team >= 0 && tall > 16 && (a.i === 0 || (a.i >= 6 && a.i <= 10)) && !['down', 'pile', 'tumble', 'dive', 'sprawl'].includes(a.key)) {
@@ -831,7 +859,10 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
     // GB-3 the ball in his arm: at his tucked hand, in front of his chest, drawn with him (hidden behind those in front)
     if (a.carry && ball && ball[2] < 1.6 && !(RIG.on && heldBall(a))) { const l = Math.hypot(hd[0], hd[1]), h = ps[6], fx = (h[0] * UNIT) / l, up = -h[1] * UNIT + (a.up || 0); list.add(s[2] - 0.05, () => drawBall(scr, c, Object.assign([a.at[0] + hd[0] * fx, a.at[1] + hd[1] * fx, up - 0.15], { axis: [hd[0] / l, 0.4, hd[1] / l] }))); } // (along his forearm, the point up)
   }
-  for (const g of groups.values()) { g.sort((p, q) => q[0] - p[0]); list.add(Math.min(...g.map((x) => x[0])), () => { for (const [, fn] of g) fn(); }); }
+  // (AN-30, AN-31 a group in contact, a tackle, a block, a pile, as one unit: drawn into one depth-tested layer, each body's
+  // parts numbered apart, so limbs interleave where they meet (an arm round a waist in front of one body and behind the
+  // other) and each keeps its own outline and volume; the picture painted once, after the last of them)
+  for (const g of groups.values()) { g.sort((p, q) => q[0] - p[0]); list.add(Math.min(...g.map((x) => x[0])), () => { draw3.layer(scr.w, scr.h); g.forEach(([, fn], k) => { UNIT_DRAW.join = true; UNIT_DRAW.hold = true; UNIT_DRAW.pb = (k % 4) * 32; fn(); }); UNIT_DRAW.join = false; UNIT_DRAW.hold = false; UNIT_DRAW.pb = 0; draw3.paint(scr); }); }
   if (ball && !(carrier && ball[2] < 1.6)) { const sb = onScreen(c, [ball[0], ball[2], ball[1]]); if (sb) list.add(sb[2], () => drawBall(scr, c, ball)); } // (in the air or on the grass: with everyone else, by how near it is)
   if (extra) extra(list, c);
   list.flush();
@@ -1156,6 +1187,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       if (s.car != null && a.i === s.car && a.team === (s.carTeam ?? s.team)) { po.ball = true; po.reach = (e.moves || []).some((m) => m.kind === 'reach' && m.of === runner); po.stiff = (e.moves || []).some((m) => m.m === 'pow' && m.of === runner && Math.abs(tt - m.tt) < 0.35); }
       if (a.key === 'up' && e.td && a.i === runner && off) po.way = Math.floor(hash(Math.round(e.t * 10) + e.q * 97) * 4);
       if (A[n].pedal) po.pedal = true;
+      if (a.tkl) po.tkl = a.tkl;
       A[n].po = po; });
     // GA-4 a catch to the ball's real point: the hands where the ball is, by how far ahead of him it is and how high
     s.list.forEach((a, n) => { if (a.key !== 'catch' || n >= A.length) return; const hd = A[n].head ? [A[n].head[0] - a.at[0], A[n].head[1] - a.at[1]] : [s.ball[0] - a.at[0], s.ball[1] - a.at[1]], l = Math.hypot(hd[0], hd[1]) || 1;

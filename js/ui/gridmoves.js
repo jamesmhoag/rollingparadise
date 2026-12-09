@@ -106,6 +106,18 @@ const STAND = {
   tuckDown: { root: { tilt: 88, roll: 30 }, spine: { flex: 30 }, look: { flex: 10 }, hip: { L: { flex: 70, abd: 8 }, R: { flex: 50, abd: 8 } }, knee: { L: { flex: 90 }, R: { flex: 70 } }, ankle: { flex: -20 }, hand: { L: 'grip', R: 'grip' } },
   reachOut: { root: { tilt: 88 }, spine: { flex: -16 }, look: { flex: -44 }, hip: { flex: -4, abd: 8 }, knee: { L: { flex: 30 }, R: { flex: 14 } }, ankle: { flex: -30 }, shoulder: { L: { flex: 60, abd: 30 }, R: { flex: 172, abd: 4 } }, elbow: { L: { flex: 60 }, R: { flex: 4 } }, hand: { L: 'open', R: 'grip' } },
   diveTackle: { root: { tilt: 70 }, spine: { flex: 10 }, look: { flex: -56 }, hip: { L: { flex: -6, abd: 6 }, R: { flex: 10, abd: 6 } }, knee: { L: { flex: 26 }, R: { flex: 40 } }, ankle: { flex: -24 }, hand: 'grip' },
+  // the tackle, the runner's side of it: driven back (hit head on, the upper body folded over the man in him, the feet
+  // going out from under him forward); pitched forward (taken from behind, the legs bound, the trunk going over ahead
+  // of them, the free arm out to the grass); on his side (from the side: rolled over toward the ground, the near arm
+  // going down to it); a trip (a foot caught behind, stumbling forward on the other, the hands reaching for the grass)
+  rBack: { root: { tilt: -34 }, spine: { flex: 30 }, look: { flex: 20 }, hip: { L: { flex: 64, abd: 10 }, R: { flex: 40, abd: 10 } }, knee: { L: { flex: 40 }, R: { flex: 24 } }, ankle: { flex: -16 }, shoulder: { L: { flex: 40, abd: 40 }, R: { flex: 20, abd: 20 } }, elbow: { L: { flex: 30 }, R: { flex: 60 } }, hand: 'open' },
+  rFwd: { root: { tilt: 58 }, spine: { flex: 8 }, look: { flex: -40 }, hip: { L: { flex: -6, abd: 2 }, R: { flex: 4, abd: 2 } }, knee: { L: { flex: 26 }, R: { flex: 40 } }, ankle: { flex: -24 }, shoulder: { L: { flex: 110, abd: 20 }, R: { flex: 40, abd: 14 } }, elbow: { L: { flex: 20 }, R: { flex: 90 } }, hand: { L: 'spread', R: 'grip' } },
+  rSide: { root: { tilt: 30, roll: 54 }, spine: { flex: 14, side: 16 }, look: { flex: -10, side: -20 }, hip: { L: { flex: 40, abd: 6 }, R: { flex: 10, abd: 20 } }, knee: { L: { flex: 60 }, R: { flex: 20 } }, ankle: { flex: -10 }, shoulder: { L: { flex: 70, abd: 60 }, R: { flex: 30, abd: 10 } }, elbow: { L: { flex: 20 }, R: { flex: 80 } }, hand: { L: 'spread', R: 'grip' } },
+  rStumble: { root: { tilt: 46 }, spine: { flex: 16 }, look: { flex: -30 }, hip: { L: { flex: 70, abd: 8 }, R: { flex: -30, abd: 6 } }, knee: { L: { flex: 70 }, R: { flex: 60 } }, ankle: { L: { flex: 20 }, R: { flex: -30 } }, shoulder: { flex: 100, abd: 20 }, elbow: { flex: 20 }, hand: 'spread' },
+  // the tackler's side: from behind (the chest to his back, the arms round his waist, riding him down), the trip (flat on
+  // the grass, an arm out at full stretch to the ankle)
+  tBehind: { root: { tilt: 40 }, spine: { flex: 10 }, look: { flex: -30 }, hip: { L: { flex: 30, abd: 10 }, R: { flex: -6, abd: 10 } }, knee: { L: { flex: 40 }, R: { flex: 24 } }, ankle: { L: { flex: 16 }, R: { flex: -10 } }, toe: { R: { up: 40 } }, hand: 'grip' },
+  tTrip: { root: { tilt: 88 }, spine: { flex: -12 }, look: { flex: -40 }, hip: { flex: -2, abd: 10 }, knee: { L: { flex: 20 }, R: { flex: 50 } }, ankle: { flex: -30 }, shoulder: { L: { flex: 170, abd: 6 }, R: { flex: 80, abd: 50 } }, elbow: { L: { flex: 4 }, R: { flex: 50 } }, hand: { L: 'grip', R: 'open' } },
   // sitting on the bench: the thighs level, the shins down to the grass, the feet flat; forward on the knees, or back
   sitFwd: { root: { tilt: 18 }, spine: { flex: 22 }, look: { flex: -14 }, hip: { flex: 92, abd: 12 }, knee: { flex: 92 }, ankle: { flex: 2 }, hand: 'relaxed' },
   sitBack: { root: { tilt: -6 }, spine: { flex: -4 }, look: { flex: 2 }, hip: { L: { flex: 84, abd: 14 }, R: { flex: 70, abd: 10 } }, knee: { L: { flex: 92 }, R: { flex: 64 } }, ankle: { L: { flex: 2 }, R: { flex: -10 } }, shoulder: { flex: -12, abd: 18 }, elbow: { flex: 30 }, hand: 'relaxed' },
@@ -151,6 +163,7 @@ const REACH = {
   sigMask: (Q, J) => armTo(Q, BODY, 'R', at(J, 'head', 0.24, -0.08, 0.02), [0, -1, 1]),
   tuckDown: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.12, -0.22, -sg(s) * 0.02), [0, -1, sg(s)]), Q),
   diveTackle: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.55, -0.26, sg(s) * 0.12), [0, 0.2, sg(s)]), Q),
+  tBehind: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.42, -0.36, -sg(s) * 0.06), [0, -0.6, sg(s)]), Q),
   sitFwd: (Q, J) => onKnees(Q, J, 0.06, 0.05, 0.04), sitDown: (Q, J) => onKnees(Q, J, 0.12, -0.02, 0.08),
 };
 // (the forearms on the knees, sat)
