@@ -1,0 +1,16 @@
+{
+  "studio": "comic",
+  "club": "PAR",
+  "batch": 1,
+  "subject": "bear",
+  "town": "Paradise",
+  "letters": { "theme": "P", "subject": "P", "dual": "PB" },
+  "palette": { "k": "#1a1838", "p": "#c9662a", "s": "#7c3418", "e": "#ffbe2e", "a": "#e8333f", "w": "#fff4dc" },
+  "about": {
+    "action": "The Paradise bear bulldozing upfield: ball tucked in a clawed paw, the other arm a stiff-arm, one gold tooth flashing in the grin.",
+    "head": "The same bear close up, three-quarter: cocky brow, honey muzzle, the gold-tooth grin of a bear who already knows the dice are loaded.",
+    "theme": "A fat bouncy P whose bowl is a lucky die mid-roll, showing a red one-pip as the counter, with casino sparkles.",
+    "subject": "The P is the bear: the bowl is his head in profile, the counter is his eye under a cocky brow, the foot serif is a clawed paw.",
+    "dual": "P and B interlocked: the gold P's bowl rides over the red B, and the B's stem comes back over the P's foot."
+  }
+}
