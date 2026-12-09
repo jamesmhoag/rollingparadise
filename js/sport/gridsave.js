@@ -67,13 +67,15 @@ function reg(box, enc) { const sv = read(), h = hashOf(enc); sv[box][h] = enc; r
 // the pin as kept: the season, each side's book and its plan against the other (gridstaff.js staffPin)
 function keepPin(pin) {
   return { n: pin.season, b: pin.teams.map((ti) => reg('books', encSet(pin.books[ti].off) + '|' + encSet(pin.books[ti].def))),
-    p: pin.teams.map((ti, k) => { const P = pin.plans[`${ti}:${pin.teams[1 - k]}`]; return P ? reg('plans', encW(P.off) + '|' + encW(P.def)) : null; }) };
+    p: pin.teams.map((ti, k) => { const P = pin.plans[`${ti}:${pin.teams[1 - k]}`]; return P ? reg('plans', encW(P.off) + '|' + encW(P.def)) : null; }),
+    l: pin.teams.map((ti) => { const L = pin.learn?.[ti]; return L ? reg('plans', `L${JSON.stringify({ b: L.bad, t: L.tweak })}`) : null; }) }; // (GK-37 what its staff had learnt of its own plays)
 }
 export function pinOf(key) {
   const sv = read(), g = sv.games[key]; if (!g?.pin) return null; const { n, b, p } = g.pin, books = {}, plans = {};
   for (const [k, ti] of g.t.entries()) { const B = sv.books[b[k]]; if (B == null) return null; const [o, d] = B.split('|'); books[ti] = { off: decSet(o), def: decSet(d) };
     const P = p[k] != null ? sv.plans[p[k]] : null; if (P != null) { const [o2, d2] = P.split('|'); plans[`${ti}:${g.t[1 - k]}`] = { off: decW(o2), def: decW(d2) }; } }
-  return { season: n, teams: g.t, books, plans };
+  const learn = {}; for (const [k, ti] of g.t.entries()) { const L = g.pin.l?.[k] != null ? sv.plans[g.pin.l[k]] : null; if (L?.[0] === 'L') { try { const o = JSON.parse(L.slice(1)); learn[ti] = { bad: o.b || {}, tweak: o.t || {}, v: 0 }; } catch { /* (an old save) */ } } }
+  return { season: n, teams: g.t, books, plans, learn };
 }
 // GL-7 the reel: the plays worth seeing again (as the highlights pick them: a touchdown, a takeaway, a sack, a long kick,
 // a stop on downs, a big gain, a fake, a block), the best few, each kept with its place in the game and what it was

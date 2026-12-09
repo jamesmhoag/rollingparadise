@@ -393,8 +393,17 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   ok(lunges >= 5 && far >= 1.5, `GM-31e the dive: ${lunges} chasers laid out past their arms in six games; flat out, a dive of ${far.toFixed(1)} yards`); }
 // GA-7 nobody pops up: every man down comes up through the get-up, often helped up by a team-mate
 { const LY = new Set(['down', 'pile', 'tumble', 'sprawl', 'dive', 'kneel']), m = GI.script(7, [{ team: 0, p: 0.55 }, { team: 4, p: 0.45 }]), bc = GI.broadcast(m); let pops = 0, ups = 0, helped = 0;
-  for (const b of bc.beats) { if (!b.chor) continue; const plan = { p: m.ev[b.chor.p], e: b.e, after: b.chor.after, brk: b.chor.brk, line: b.chor.line }; let prev = null;
+  for (const b of bc.beats) { if (!b.chor) continue; const plan = { p: m.ev[b.chor.p], e: b.next ?? b.e, after: b.chor.after, brk: b.chor.brk, line: b.chor.line }; let prev = null;
     for (let tb = 0; tb < b.chor.line; tb += 0.1) { const L = _between(plan, tb).list; if (prev) L.forEach((x, n) => { const w = prev[n]; if (!w) return; if (LY.has(w.key) && !LY.has(x.key) && x.key !== 'getup') pops++; if (x.key === 'getup' && w.key !== 'getup') { ups++; if (x.pair != null) helped++; } }); prev = L; } }
   ok(pops === 0 && ups > 50 && helped > ups * 0.3 && helped < ups, `GA-7 nobody pops up: ${pops} popped, ${ups} got up, ${helped} helped up by a team-mate`); }
+{ // GM-40 the measure of a man: calibrated to the combine (the 40 at 4.2 s best and 6.0 s slowest; the three-cone at 6.28 s best), nobody past the best however built
+  const GB = await import('../js/sport/gridbody.js'), best = { spd: 1, pow: 1, agi: 1, tec: 1 }, worst = { spd: 0, pow: 0, agi: 0, tec: 0 }, fr = [0, 0.5, 1];
+  let b40 = 99, bc = 99, w40 = 0; for (const h of fr) for (const w of fr) { const mb = GB.motionOf(best, h, w), mw = GB.motionOf(worst, h, w); b40 = Math.min(b40, GB.forty(mb)); bc = Math.min(bc, GB.threeCone(mb)); w40 = Math.max(w40, GB.forty(mw)); }
+  ok(b40 >= 4.2 && b40 < 4.3 && w40 > 5.9 && w40 < 6.1 && bc >= 6.28 && bc < 6.5, `GM-40 the drills: the best 40 ${b40.toFixed(2)} s (4.2), the slowest ${w40.toFixed(2)} s (6.0), the best three-cone ${bc.toFixed(2)} s (6.28)`);
+  const by = {}; for (const team of GRID) for (const p of team.squad) { const [h, w] = GB.frameShare(p), mo = GB.motionOf({ spd: p.sk?.running?.spd ?? p.spd, pow: p.sk?.running?.pow ?? p.str, agi: p.sk?.running?.agi ?? p.agi, tec: p.sk?.running?.tec ?? p.tec }, h, w); (by[p.pos] ||= []).push(GB.forty(mo)); }
+  const av = (k) => by[k].reduce((a, b) => a + b, 0) / by[k].length;
+  ok(av('WR') < av('TE') && av('TE') < av('DE') && av('DE') < av('LG') && av('CB') < av('MLB'), `GM-40 by position: WR ${av('WR').toFixed(2)}, CB ${av('CB').toFixed(2)}, TE ${av('TE').toFixed(2)}, MLB ${av('MLB').toFixed(2)}, DE ${av('DE').toFixed(2)}, LG ${av('LG').toFixed(2)}`);
+  const lt = GB.capOf({ spd: 0.6, pow: 0.6, agi: 0.6, tec: 0.2 }, 0, 0), hv = GB.capOf({ spd: 0.6, pow: 0.6, agi: 0.6, tec: 0.2 }, 1, 1), hvT = GB.capOf({ spd: 0.6, pow: 0.6, agi: 0.6, tec: 0.9 }, 1, 1);
+  ok(lt.agi > hv.agi && hv.pow > lt.pow * 0.95 && hv.spd > lt.spd && hvT.agi > hv.agi, 'GM-40 the frame: tall and heavy faster and stronger in a line, short and light the more agile; technique takes back what the frame costs'); }
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Grid Iron: the field, the teams, the kickoff, downs, the calls, the conflicts, scoring, the clock, the bets and the broadcast');

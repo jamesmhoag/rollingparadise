@@ -517,6 +517,49 @@ does not count in the table; the reel is picked by the same kinds of play as the
 block, fake, onside, sack, long field goal, stop on downs, a gain of 20 or more), best first; the TV's tunables are not
 part of a pin, so a game replays exactly only while they are left as they were.
 
+## Stage 35 — The measure of a man, plays that learn, punts aimed, the broadcast's accuracy (9 December, afternoon)
+
+The request: the down and distance lines visible in play; play calls in the booth that were not accurate; plays that
+keep losing ground recognised and kept to the situations they work in, and their timing or routes adjusted over time
+until every route works; punts aimed by the play (the sidelines, inside the ten) and boomed only when the play needs
+it, the punter's own numbers deciding how close he gets; gang tackles joined and drawn properly, and nobody sliding in
+a held pose around a pile; a facing bug on the field goal's protection; players heading back the moment a play ends,
+the personnel changing as the next play is picked; a team named in the booth by its city or its mascot, never both and
+never its letters; and the players' movement calibrated to the combine: the 40 between 4.2 and 6.0 seconds, the
+three-cone at best 6.28, speed as top speed, power as changing speed (accelerating, and anchoring against a change
+forced on him), agility as holding speed through a change of direction and the turn itself, technique making the most
+of them; height faster but getting less from power, weight more power but less agility, agility at its best in the
+shortest and lightest frame, technique taking back what the frame costs; nobody past what the best can do.
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GM-40 | **The measure of a man** (sport/gridbody.js): every man has a height and a weight (by position, from the league's measured rosters, the stronger the heavier) and moves by his four numbers and his frame. Top speed is speed's; acceleration (getting up to speed) is power's; the most his speed can be turned or stopped (the cut and the plant) is agility's; the anchor (how much of his speed a bump takes off him) is his power against the other man's. Height adds to speed and takes from power's effect; weight adds to power and takes from agility; technique takes back part of what the frame costs. Every effect is held inside the range of each capability, so nobody passes the best. Calibrated by running the combine's own drills in the engine's motion: the 40-yard dash 4.2 s at the very best and 6.0 s at the slowest; the three-cone (L) drill 6.28 s at the very best. Drawn at his own height. | Auto (`tests/gridiron.mjs` GM-40; `node tools/grid-drills.mjs [team]`) |
+| GK-36 | **The punt aimed by its call**: the coffin corner out of bounds at the 6; the pooch dropped at the 8 with back spin; the everyday punt (spread, directional, rugby) as far as his leg gets it only when that is short of the goal line, and from closer in dropped inside the ten (the 9) with back spin, never boomed through the end zone. The directional and the coffin corner go to a sideline (a few yards in from it, the closer the better he kicked it). His leg decides how far he can get it; his matchup with the kick how close he comes to the aim (won: on it; nothing in it: long by what his technique leaves; turned on him: short, hooked, out). | Auto (report) · Lab |
+| GK-37 | **Plays that lose ground are learnt from**: every practice rep (camp, the preseason, each week) is tallied by play and situation class (down, distance short/medium/long, own end/middle/red zone), whether it lost ground (a loss of yards, a sack, a pick). A play that loses ground in a situation class 40% of the time or more over 6 reps or more is kept out of that class (it still runs where it works; never when nothing else is left). A play losing ground somewhere is reworked in the next weeks' practice: its timing quicker (routes 72% as deep, a step less in the drop) and longer (routes 125% as deep), each repped against the same calls, and the best kept if it does better than the play as drawn; a play taken on reworked is judged afresh. What a staff has learnt is pinned with each game so it replays as played. | Auto · `tools/book-camp.mjs` |
+| GB-24 | **The down and distance on the grass**: the line of scrimmage (dark) and the line to gain (bright) across the field under the players, at their own width however far off, on the line-up, the snap, the whistle's shot and the walk back and up; not in a replay or on a kick; no line to gain at goal to go. | Lab |
+| GB-8d | **The booth names the right men**: the play by play, the calls and the bug's story read who was on the field for that snap (its personnel and its package, `e.lu`), not the base lineup (102 of 115 snaps in a game had a substitution the booth had been missing). | Auto · Lab |
+| GB-8e | **A team as the booth says it**: its city or its mascot, never both and never the letters on the score bug, one or the other by the line. | Lab |
+| GB-20c | **Back right away**: the whistle's own shot is the first of the walk back (the men already turning for their side, those down getting up); the personnel for the next snap changes on both sides as it is called (on from their own side of the ball, off to their sideline). A flag's shots hold the field as it lay. | Auto (GA-7) · Lab |
+| GB-3a | **Joining a gang tackle**: a man more than a stride from the pile runs in on his feet and only his last stride is the dive onto it, a body's width round the man under him and a layer higher. | Lab |
+| GB-3b | **Nobody slides in a held pose**: a man covering ground faster than a walk while stood, set or in his stance has his feet going (the run, by his pace). | Lab |
+| GB-25 | **The field goal's protection faces the rush** (downfield) and the rush faces the kick; nobody turned to the camera for the ball behind him. | Lab |
+| GK-9a | **The heave among many hands**: those under the ball as it comes down (in reach with their leap) go up for it together; nothing in it among so many hands, it comes off them to the grass unless the receiver wins it from all of them, and then the man on him still contests it. | Auto (GK-9: 2–20% scored) |
+
+**As built**:
+- **Calibration** (`node tools/grid-drills.mjs`): top speed 7.42 … 10.4 yd/s, acceleration 5.0 … 11.9 yd/s², the turn and
+  plant 9.15 … 15.45 yd/s². Averages by position: WR 4.36 s, CB 4.51, RB 4.47, TE 4.56, OLB 4.74, QB 4.97, DE 4.91,
+  OL 5.15–5.21, DT 5.12, K 5.41; three-cones 6.8 (WR, CB) to 7.7 (OL). The game's points went from 29.5 to 35.8 a game
+  over 16 games; the heave from midfield is scored 17% of the time.
+- **Punts** (24 games): touchbacks from the 50 on fell from 36 of 58 to 1 of 50; downed inside the ten 18 → 50.
+- **Learning**: a team in 10 weeks of practice keeps about 80–100 plays out of a situation class each and has reworked
+  8 of its pass plays (quicker or longer).
+
+**Interpretations to confirm (Stage 35)**: the slowest three-cone is taken as about 8.8 s (the slowest at the combine);
+the 40 range is a straight line from a three-point start, no pads (in a play a route's turns, a jam or a bump slow him
+further); height and weight are not on the roster screens yet; a play is kept out of a situation class, not out of the
+book; the rework is the play's timing (route depth and drop), not new routes; the down and distance lines use the
+picture's two extremes (dark and bright) in place of a broadcast's blue and yellow.
+
 ## Interpretations to confirm
 
 1. **Teams**: twelve teams of mixed animals, each with a Beast Racing beast for a mascot. Which team has which beast

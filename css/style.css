@@ -2083,6 +2083,9 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .bticket.receipt .tk-bar { height: 16px; margin-top: 4px; background: repeating-linear-gradient(90deg, #26221c 0 1px, transparent 1px 3px, #26221c 3px 5px, transparent 5px 6px, #26221c 6px 7px, transparent 7px 10px); opacity: .75; }
 .tk-rack { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
 .held-ticket .bticket.receipt, .bb-tickets .bticket.receipt { width: 176px; max-width: 176px; }
+/* TV-22 held up close: the ticket's state under its receipt, as the big board shows it; the remote in the other hand */
+.held-ticket .tk-held { display: flex; flex-direction: column; gap: 6px; align-items: stretch; max-width: 200px; } .held-ticket .tk-held .bticket.receipt { width: 100%; max-width: none; } .held-ticket .tk-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.remote.held-remote { position: fixed; z-index: 9001; width: 116px; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .6)); }
 .tk-held { display: inline-flex; gap: 4px; align-items: flex-start; }
 
 /* BK-30 the bet tracker beside the set */
