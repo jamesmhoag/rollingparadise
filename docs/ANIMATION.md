@@ -1824,3 +1824,19 @@ games and every actor in the scenes holds to them, holds included: nothing ever 
 one-sport-at-a-time process has it, giving each figure its own seed and time so its breath and drift are its own.
 Kickball's roll and kick are being worked in another session; its ridge tops (the frozen holds) are what §7 and §9
 answer.
+
+## Watched live: the jank (9 December, evening)
+
+The Grid Iron match was run in Chrome on the TV lab (`tv.html`) and timed in the page (each frame's time, the long
+tasks). The TV takes 24 pictures a second, so a picture has about 41 ms; a busy snap took about 45 ms in the browser
+(a frame every 50 ms, two out of three frames late), and some beats were far worse. What was found, and what was done:
+
+| Where | What it was | Fix | Before → after |
+| --- | --- | --- | --- |
+| Every figure | The rig's skeleton (`fk`) worked out about 600 times a picture: the eleven points converted to the rig by searches that turned the whole body to line up the trunk, the head and each foot; the skeleton built again for the drawing's own pass | The turns done on the frame's axes, not built and multiplied; the searches ask for the trunk alone or the legs alone; a figure's skeleton worked out once for both its passes; the limits held from a table laid out once | a busy snap 40 → 25 ms a picture in Node; the same pictures to the pixel |
+| The first picture of a game | Each head's volume (to size the heads alike) counted by asking every ball of every point of a grid: 2.6 s, once | Each ball marks the points inside it | 2.6 s → 0.07 s, the same volumes |
+| The slow-motion replay from the sideline | The hand-held camera stood among the men on the sideline, one of them 1.3 m from the lens: the picture a shirt (a blank screen) and up to a second a picture | A man stood four pictures tall and more is the camera's blind and is left out: whoever is past him shows (`fieldcam.js` stood) | 300–1000 ms → about 60 ms a picture, and a picture of the play |
+| Close shots (the run-out from the tunnel, the coach) | The shirts' print: every pixel of a big shirt asked every edge of every letter whether it winds round it | The letters cut into bands across; a pixel asks only the edges at its own height | the tunnel 90 → 20 ms a picture; the same print |
+
+In the browser after the first two: a frame every 17 ms half the time, the 95th in 100 at 33 ms (from 50 and 67).
+The rest of the hitches are a code path's first use (the first card, the first line-up): a single picture each.

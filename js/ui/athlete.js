@@ -150,6 +150,17 @@ function ball(cx, cy, cd, r, tone, part) {
   }
 }
 
+// (a word's outlines cut into bands across, each band the edges that reach into it, so a point asks only the edges at
+// its own height whether they wind round it, not every edge of every letter: the same answer, a pixel at a time)
+const BANDS = 48, BANDED = new WeakMap();
+function bandsOf(W) {
+  let E = BANDED.get(W); if (E) return E;
+  const step = Math.max(1e-6, (W.b[3] - W.b[1]) / BANDS), at = Array.from({ length: BANDS }, () => []);
+  for (const p of W.polys) for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j];
+    const lo = Math.max(0, Math.floor((Math.min(yi, yj) - W.b[1]) / step) - 1), hi = Math.min(BANDS - 1, Math.floor((Math.max(yi, yj) - W.b[1]) / step) + 1);
+    for (let q = lo; q <= hi; q++) at[q].push(xi, yi, xj, yj); }
+  E = { step, at }; BANDED.set(W, E); return E;
+}
 // GT-4c the shirt's print as a function of where on the shirt a pixel is: (across, down, facing: + the front) → its
 // tone, or null for the shirt's own. P: { num, kin, tone, mark }; len0: the trunk's length (the measure of it all). The
 // old figure and the sport rig (body.js) both print with it.
@@ -158,7 +169,8 @@ export function printer(P, len0) {
   // (in the team's own face where the shirt has it (P.kinShape, P.numShape: outlines with capitals 1 high, centred),
   // else the TV's 3 × 5 letters; a point is in a word if the outlines wind round it)
   const inWord = (W, u, v, cy, h, wMax) => { const k = Math.min(h, wMax / Math.max(0.01, W.b[2] - W.b[0])), x = u / k, y = (v - cy) / k; if (x < W.b[0] || x > W.b[2] || y < W.b[1] || y > W.b[3]) return false;
-    let w = 0; for (const p of W.polys) for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi <= y) !== (yj <= y)) { const xc = xi + ((y - yi) * (xj - xi)) / (yj - yi); if (xc > x) w += yj > yi ? 1 : -1; } } return w !== 0; };
+    const E = bandsOf(W), band = E.at[Math.min(BANDS - 1, Math.max(0, Math.floor((y - W.b[1]) / E.step)))];
+    let w = 0; for (let n = 0; n < band.length; n += 4) { const xi = band[n], yi = band[n + 1], xj = band[n + 2], yj = band[n + 3]; if ((yi <= y) !== (yj <= y)) { const xc = xi + ((y - yi) * (xj - xi)) / (yj - yi); if (xc > x) w += yj > yi ? 1 : -1; } } return w !== 0; };
   // GT-4d where it all goes is the club's kit's (P.layout: kits.js PRINT_DEFAULTS): the name across the back (his kind,
   // or the club's name) at its height and size, arched if asked; the number under it; on the front the number and the
   // mark where the kit puts them; each outlined in the side's accent if asked

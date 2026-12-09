@@ -31,7 +31,9 @@ export function ground(scr, c, toneAt, beyond) {
 // null when it is behind the camera or out of the picture
 export function stood(scr, c, x, z, heading, unit, pose, look, o = {}) {
   const s = onScreen(c, [x, (o.up || 0), z]); if (!s) return null;
-  const zoom = (c.F * unit) / s[2]; if (zoom < 0.2 || s[0] < -30 * zoom || s[0] > scr.w + 30 * zoom || s[1] < -4 || s[1] > scr.h + HEIGHT * zoom) return null;
+  // (a man right at the lens, stood four pictures tall and more, is the camera's own blind: a hand-held on the sideline
+  // has the men by it behind or beside it, not a shirt across the glass. He is left out; whoever is past him shows)
+  const zoom = (c.F * unit) / s[2]; if (zoom < 0.2 || HEIGHT * zoom > scr.h * 4 || s[0] < -30 * zoom || s[0] > scr.w + 30 * zoom || s[1] < -4 || s[1] > scr.h + HEIGHT * zoom) return null;
   const tx = c.at[0] - x, tz = c.at[2] - z, tl = Math.hypot(tx, tz) || 1, hl = Math.hypot(heading[0], heading[1]) || 1, hx = heading[0] / hl, hz = heading[1] / hl, rl = Math.hypot(c.r[0], c.r[2]) || 1;
   const yaw = Math.atan2((hx * tx + hz * tz) / tl, (hx * c.r[0] + hz * c.r[2]) / rl), pitch = Math.atan2(c.at[1] - HEIGHT * unit * 0.5, tl);
   // (VA-6 o.lookAt: [x, z] on the ground they keep their eyes on, the ball: the head turned to it on the neck, measured as
