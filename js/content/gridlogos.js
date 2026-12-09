@@ -55,7 +55,7 @@ function glyphOf(face, ch) { const k = `${face}:${ch}`; if (GLYPHS.has(k)) retur
 const SYMS = new Map();
 function symOf(L) {
   const face = LOGO_FACES[L.font] ? L.font : 'graduate', ch = [...String(L.str ?? '?')][0] || '?', key = `${face}|${ch}|${JSON.stringify(L.treat || [])}`; if (SYMS.has(key)) return SYMS.get(key);
-  const parts = symbolParts(glyphOf(face, ch).polys, LOGO_FACES[face].cap, L.treat || []).map(([k, p]) => [p, k]), b = bounds(parts.filter(([, k]) => k !== 'x').flatMap(([p]) => p)), r = { parts, b }; // (as a mascot's: [polys, kind]) SYMS.set(key, r); return r;
+  const parts = symbolParts(glyphOf(face, ch).polys, LOGO_FACES[face].cap, L.treat || []).map(([k, p]) => [p, k]), b = bounds(parts.filter(([, k]) => k !== 'x').flatMap(([p]) => p)), r = { parts, b }; /* (as a mascot's: [polys, kind]) */ SYMS.set(key, r); return r;
 }
 // ---- a layer's outlines, in the mark's unit square ----
 // shape: { k: 'shape', id, x, y, w, h, r }; art: { k: 'art', id, x, y, size, r, flip }; text: { k: 'text', str, font,
