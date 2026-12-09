@@ -1,0 +1,23 @@
+{
+  "studio": "frontier",
+  "club": "PAR",
+  "batch": 1,
+  "subject": "bear",
+  "town": "Paradise",
+  "letters": {
+    "theme": "P",
+    "subject": "P",
+    "dual": "PB"
+  },
+  "palette": {
+    "p": "#3a2216",
+    "s": "#a84a26",
+    "a": "#dcc59a"
+  },
+  "about": {
+    "action": "",
+    "theme": "",
+    "subject": "",
+    "dual": ""
+  }
+}
