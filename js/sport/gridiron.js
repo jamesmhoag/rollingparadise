@@ -18,6 +18,7 @@ import { tvBreaks, teamBets, signOff } from './teamgame.js';
 import { KINDS as BEASTS } from '../content/beasts.js';
 import { playSnap, PLAYS_OF, PASSES, RUNS as RUN_PLAYS, FB_FORMS, shoot1, trialOf, thing } from './gridsim.js';
 import { PLAYBOOK, playbook, playOf, defDesigns, PERSONNEL, fits, DEF_BOOK, defFits, downSays } from '../content/gridplaybook.js';
+import { defenceBook, DEF_PERS, defPersFor, sided } from '../content/gridbook.js';
 import { GRID_MATCH } from '../content/gridmatch.js';
 import { CALIBRATION } from '../content/calibration.js';
 import { previewOf, sideLine } from './preview.js';
@@ -27,7 +28,10 @@ export const LEN = 100, WID = 160 / 3, END = 10, HASH = [23.58, 29.75], MID = WI
 export const PLAYS = ['in', 'out', 'quick', 'deep', 'screen', 'pa'], DEFS = ['box', 'zone', 'man', 'blitz', 'prevent'];
 export const RUNS = new Set(['in', 'out']);
 // GK-13 does the defence's call counter the play (the play call's matchup table: content/gridmatch.js call)
-export const callCountered = (pid, d) => { const p = playbook().find((x) => x.id === pid); return !!p && (TUNING.gridMatch?.call?.rel?.[p.call] ?? GRID_MATCH.call.rel[p.call])[['pow', 'agi', 'spd', 'tec'].indexOf(DEF_BOOK[d])] === 'C'; };
+const relOf = (p, d) => p ? (TUNING.gridMatch?.call?.rel?.[p.call] ?? GRID_MATCH.call.rel[p.call])[['pow', 'agi', 'spd', 'tec'].indexOf(DEF_BOOK[d])] : null;
+export const callCountered = (pid, d) => relOf(playOf(pid), d) === 'C';
+// (GK-26 the play's call beats that family outright: the call matchup's L)
+export const callBeats = (pid, d) => relOf(playOf(pid), d) === 'L';
 // GR-5 the read: how each offensive call fares against each defence (+: the offence's way). The matchups decide the
 // play (GM-16); this is what the sideline sees coming, so a side calls a timeout to get out of a bad one (GR-18)
 export const READ = {
@@ -146,9 +150,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const callable = (S, k, pers = null) => playbook().filter((p) => fits(p, S) && persOk(k, p.pers) && (!pers || p.pers === pers));
   const ALL1 = (m) => ({ pow: 0.02, agi: 0.02, spd: 0.02, tec: 0.02, [m]: 1 });
   const countered = (p, d) => callCountered(p.id, d);
-  const pickPlay = (S, k, says, pers = null, from = null) => {
-    let pool = callable(S, k, pers); if (!pool.length) pool = callable(S, k); if (!pool.length) pool = playbook().filter((p) => p.sim === 'quick');
-    const list = from ? [from, ...rng.shuffle(pool.filter((p) => p !== from)).slice(0, 4)] : rng.shuffle(pool).slice(0, 5), tried = new Set(), sit = thing('calling', says);
+  const pickPlay = (S, k, says, pers = null, from = null, sheet = null) => {
+    let pool = sheet || callable(S, k, pers); if (!pool.length) pool = callable(S, k); if (!pool.length) pool = playbook().filter((p) => p.sim === 'quick');
+    const list = sheet ? sheet.slice() : from ? [from, ...rng.shuffle(pool.filter((p) => p !== from)).slice(0, 4)] : rng.shuffle(pool).slice(0, 5), tried = new Set(), sit = thing('calling', says);
     let p = list[0], last = p;
     for (let n = 0; p && n < 8; n++) {
       tried.add(p.id); last = p;
@@ -159,11 +163,53 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     }
     return last;
   };
-  const offCall = (S) => pickPlay(S, off, downSays(S), S.pers);
-  const defCall = (S) => {
-    const ok = DEF_BOOK_KEYS.filter((d) => defFits(d, S)), r = trialOf(rng, T, 'call', thing('calling', 0.5), thing('calling', downSays(S)), 'calling', 'calling'), want = ok.filter((d) => DEF_BOOK[d] === r.c);
-    return (want.length ? want : ok.length ? ok : ['zone'])[rng.int((want.length ? want : ok.length ? ok : ['zone']).length)];
+  // ---- GK-26 the staff's sheet: the book filtered by the situation, the personnel there is time to get on, what the
+  // staff expects the other side to call (the call matchup: the down the roller) and the players' abilities, down to
+  // about four plays (each its own concept); the call is rolled from them (the call matchup again), and the passer's
+  // audible is one of the others (GK-28) ----
+  const avg4 = (x) => (x ? (x.pow + x.agi + x.spd + x.tec) / 4 : 0.5);
+  const manAt = (k, pers, slot) => { const j = PERSONNEL[pers]?.[slot]; return j != null ? playerOf(teams[k], BENCH0 + j) : pl(k, slot); };
+  const ABIL = new Map();
+  const ability = (k, p) => { // (the men the play is for: the carrier carrying; the passer passing and his reads running and catching)
+    const key = `${k}:${p.id}:${lu[k].join(',')}`; let v = ABIL.get(key); if (v != null) return v; const dz = p.design;
+    if (!dz) v = 0.5; else if (dz.kind === 'run') v = avg4(manAt(k, p.pers, dz.run?.carrier ?? 1)?.sk?.carrying) * 0.7 + 0.3 * [6, 7, 8, 9, 10].reduce((a, i) => a + avg4(pl(k, i).sk?.blocking), 0) / 5;
+    else { const rd = (dz.pass?.reads || []).map((sl) => manAt(k, p.pers, sl)); v = 0.45 * avg4(pl(k, QB).sk?.passing) + 0.55 * (rd.length ? rd.reduce((a, x) => a + (avg4(x?.sk?.running) + avg4(x?.sk?.catching)) / 2, 0) / rd.length : 0.5); }
+    ABIL.set(key, v); if (ABIL.size > 6000) ABIL.clear(); return v; };
+  const SHELL = (S) => (S.togo >= 8 || S.chase ? 'twoHigh' : S.togo <= 4 || S.protect ? 'singleHigh' : null);
+  const expectOf = (S) => { const r = trialOf(rng, T, 'call', thing('calling', 0.5), thing('calling', downSays(S)), 'calling', 'calling'); return { fams: DEF_BOOK_KEYS.filter((d) => DEF_BOOK[d] === r.c && defFits(d, S)), shell: SHELL(S) }; };
+  const sheets = [null, null];
+  const offCall = (S) => {
+    const k = off, X = expectOf(S); let pool = callable(S, k, S.pers); if (!pool.length) pool = callable(S, k);
+    const bad = (p) => X.fams.some((d) => countered(p, d)); if (pool.some((p) => !bad(p))) pool = pool.filter((p) => !bad(p)); // (nothing the staff expects to be countered, if it can help it)
+    const fit = (p) => (p.o === 'screen' && X.fams.includes('blitz') ? 1 : 0) + (X.fams.some((d) => callBeats(p.id, d)) ? 1 : 0) + (p.beats?.some((b) => X.fams.includes(b)) ? 1 : 0) + (X.shell && p.beats?.includes(X.shell) ? 0.5 : 0) - (p.beatenBy?.some((b) => X.fams.includes(b) || b === X.shell) ? 0.75 : 0) + 1.5 * ability(k, p) + (p.grade != null ? clamp((p.grade - 3) * 0.15, -0.3, 0.3) : 0); // (and how it went in practice)
+    const ranked = pool.map((p) => [p, fit(p) + 1.1 * rng.next()]).sort((a, b) => b[1] - a[1]), seen = new Set(), top = []; // (the staff's own feel for it on the day: a little either way)
+    // (the sheet keeps the situation's own balance: two runs and two passes where the situation has both, GK-14 having
+    // already said which it allows; in the order the staff likes them, the first called unless the call matchup says no)
+    // (how many runs: the down and distance's own lean, GK-2; a yard or two, second and short, first down in its own half,
+    // the clock to run out: three; a long way, the clock to stop: one; else two)
+    const nRun = S.togo <= 3 || S.protect || (S.down === 2 && S.togo <= 6) || (S.down === 1 && S.togo <= 10 && S.yl < 50) ? 3 : S.togo >= 10 || S.chase || (S.down >= 2 && S.togo >= 7) ? 1 : 2;
+    const isRun = (p) => RUNS.has(p.o), both = pool.some(isRun) && pool.some((p) => !isRun(p)), want = (p) => !both || top.filter((x) => isRun(x) === isRun(p)).length < (isRun(p) ? nRun : 4 - nRun);
+    for (const [p] of ranked) { const c = p.concept || p.sim; if (seen.has(c) || !want(p)) continue; seen.add(c); top.push(p); if (top.length >= 4) break; }
+    sheets[k] = top; return pickPlay(S, k, downSays(S), S.pers, null, rng.shuffle(top.slice()));
   };
+  // the defence's: its personnel against the offence's (GK-27), its book's calls that fit the situation, what it expects
+  // from what it sees (the call matchup: the family it wants), down to about four, one rolled
+  const lastDPers = [null, null], BENCH_DL = 4, BENCH_DB = 5;
+  const dpersOk = (dk, dp) => Object.values(DEF_PERS[dp]?.sub || {}).every((j) => !lu[dk].includes(BENCH0 + j));
+  const defCall = (S, opers = '11', canSub = true) => {
+    const dk = 1 - off; let dp = canSub || !lastDPers[dk] ? defPersFor(opers, S) : lastDPers[dk]; if (!dpersOk(dk, dp)) dp = 'base';
+    const ok = DEF_BOOK_KEYS.filter((d) => defFits(d, S)), r = trialOf(rng, T, 'call', thing('calling', 0.5), thing('calling', downSays(S)), 'calling', 'calling'), want = ok.filter((d) => DEF_BOOK[d] === r.c);
+    const fam = (want.length ? want : ok.length ? ok : ['zone'])[rng.int((want.length ? want : ok.length ? ok : ['zone']).length)];
+    const spread = ['10', '11', '20'].includes(String(opers)), heavy = ['13', '22', '21'].includes(String(opers)), sees = [...(spread ? ['spread', 'quick', 'deep'] : []), ...(heavy ? ['in', 'short', 'pa'] : []), ...(S.togo <= 2 ? ['short', 'inches'] : S.togo >= 8 ? ['deep', 'quick'] : [])];
+    const mine = defenceBook().filter((x) => x.pers === dp), score = (x) => (x.call === fam ? 2 : want.includes(x.call) ? 1 : ok.includes(x.call) ? 0 : -5) + 0.4 * x.beats.filter((b) => sees.includes(b)).length + 0.8 * rng.next();
+    const ranked = mine.map((x) => [x, score(x)]).sort((a, b) => b[1] - a[1]), seen = new Set(), top = [];
+    for (const [x] of ranked) { const c = `${x.front}/${x.cover}`; if (seen.has(c)) continue; seen.add(c); top.push(x); if (top.length >= 4) break; }
+    // (the drawn-up defences of the family are on every staff's sheet too: GK-17)
+    const drawn = defDesigns(fam); if (drawn.length && rng.int(drawn.length + 2) < drawn.length) top.splice(rng.int(Math.min(top.length, 3) + 1), 0, { ...drawn[rng.int(drawn.length)], pers: 'base' });
+    sheets[dk] = top; lastDPers[dk] = dp; return fam;
+  };
+  // the call the defence plays once the line is done: the sheet's own of that family, else the book's in its personnel
+  const defDesignFor = (dk, fam) => { const sh = sheets[dk] || [], dp = lastDPers[dk] || 'base'; return sh.find((x) => x.call === fam) || rng.pick(defenceBook().filter((x) => x.call === fam && x.pers === dp).concat(defenceBook().filter((x) => x.call === fam)).slice(0, 40)) || null; };
   const DEF_BOOK_KEYS = Object.keys(DEF_BOOK);
   // GK-15 the side a play goes to: the field's choice (the wide side against the boundary, by how much wider it is)
   const sideOf = () => { const wideSide = w < MID ? 1 : w > MID ? -1 : 0; if (!wideSide) return trialOf(rng, T, 'side', thing('field', 0.5), thing('field', 0.5)).res === 'win' ? 1 : -1;
@@ -174,6 +220,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const FAM = { slant: 'q', hitch: 'q', stick: 'q', cross: 'm', dig: 'm', out: 'm', corner: 'd', post: 'd', go: 'd', seam: 'd', wheel: 'd' }, FAMS = { q: ['slant', 'hitch', 'stick'], m: ['cross', 'dig', 'out'], d: ['corner', 'post', 'go', 'seam', 'wheel'] };
   const callOf = (p) => {
     const cl = { name: p.sim, form: p.form, pers: p.pers, id: p.id, o: p.o, dir: p.design?.dir === 'left' ? -1 : p.design?.dir === 'right' ? 1 : sideOf() };
+    if (p.design?.gen) { cl.design = sided(p.design, cl.dir); cl.title = p.name; cl.name = p.concept; cl.formation = p.formation; return cl; } // (GK-23 the book's play, sided for the call)
     if (p.design) { cl.design = p.design; cl.title = p.name; return cl; } // (GK-17 a designed play: its routes as drawn, its drop as drawn)
     const pp = PASSES[p.sim];
     if (pp && !pp.hail && !pp.screen) {
@@ -198,6 +245,14 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   // seven are not set; nothing in it, one.
   // → { o, d, cl, pre: [{ s (seconds before the snap), dur, kind, who (a place: the offence's 0 … 10, the defence's 11 …
   // 21), res, … }], ctx (the engine's: GM-29) }
+  // GK-28 the audible: a play on the sheet drawn against what he reads, run from the formation he is in (the same
+  // concept from here, if the book has it); else any play of the book from this formation the defence he reads does
+  // not counter
+  const audible = (S, p0, thinks) => {
+    if (!p0.formation) return null; const book = playbook(), here = (c) => book.find((x) => x.concept === c && x.formation === p0.formation && x.design?.strong === p0.design?.strong) || book.find((x) => x.concept === c && x.formation === p0.formation);
+    for (const a of sheets[off] || []) { if (a.id === p0.id || !a.concept || countered(a, thinks)) continue; const x = here(a.concept); if (x && !countered(x, thinks) && fits(x, S)) return x; }
+    const alt = book.filter((x) => x.formation === p0.formation && x.id !== p0.id && fits(x, S) && !countered(x, thinks)), best = alt.filter((x) => callBeats(x.id, thinks));
+    return (best.length ? rng.pick(best) : alt.length ? rng.pick(alt) : null); };
   const COVER_OF = { [RB]: 15, [WR1]: 18, [WR2]: 19, [WR3]: 21, [TE]: 16 }, MLB = 16, FS = 20;
   const MAN = new Set(['box', 'man', 'blitz']);
   const presnap = (S, p0, d, hail) => {
@@ -210,7 +265,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // the look, the front, the tells
     const look = sh(FS, 'defending', QB, 'reading'); thinks = sees(look) ? d : look.res === 'win' ? rng.pick(DEFS.filter((x) => x !== d && x !== 'prevent')) : null;
     at('look', 1.2, { who: FS, res: look.res }); s = Math.max(0, s - 0.4 - rng.next() * 0.8);
-    if (d === 'blitz') { const c = sh(15, 'defending', 8, 'reading'); if (sees(c) || look.res === 'rev') { ctx.hot = true; const keep = [RB, TE].find((x) => !(PASSES[cl.name]?.reads || []).includes(x)); if (keep != null && !RUNS.has(o)) ctx.keep = keep; } at('slide', 1.2, { who: 8, res: c.res }); }
+    if (d === 'blitz') { const c = sh(15, 'defending', 8, 'reading'); if (sees(c) || look.res === 'rev') { ctx.hot = true; const keep = [RB, TE].find((x) => !(cl.design?.pass?.reads || PASSES[cl.name]?.reads || []).includes(x)); if (keep != null && !RUNS.has(o)) ctx.keep = keep; } at('slide', 1.2, { who: 8, res: c.res }); }
     const tell = sh(7, 'blocking', MLB, 'reading'); if (sees(tell)) knowsRun = RUNS.has(o);
     // (the defence meeting a call it has read: a call of its book that counters it, if it has one that fits)
     const counter = (pp) => { const ok = DEF_BOOK_KEYS.filter((x) => defFits(x, S) && countered(pp, x)); return ok.length ? ok[rng.int(ok.length)] : d; };
@@ -218,9 +273,10 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     if (knowsRun != null && s > 2) { const d0 = d; d = tell.res === 'rev' ? counter(play0) : ofKind(knowsRun); if (d !== d0) at('dcheck', 1.6, { who: MLB, res: tell.res, from: d0, to: d }); }
     // the shifts, one man at a time, while there is time; the checks; then a man sent in motion, going at the snap
     const where = { [RB]: null, [WR1]: null, [WR2]: null, [WR3]: null, [TE]: null }, home = { [RB]: MID, [WR1]: MID - 17, [WR2]: MID + 17, [WR3]: MID - 9, [TE]: MID + 4.6 };
-    const move = (mv, motion) => {
-      const cov = COVER_OF[mv], r = sh(mv, 'running', cov, 'reading'), from = where[mv] ?? w + (home[mv] - MID), side = from < w ? -1 : 1;
-      const to = mv === RB ? w + (from > w ? -14 : 14) : mv === TE ? w - (from - w) : motion ? w - side * 3 : w - side * (mv === WR3 ? 9 : 12);
+    const spotW = (mv) => (cl.design?.spots?.[mv] ? w + cl.design.spots[mv][1] : null); // (GK-21 where the formation has him)
+    const move = (mv, motion, toW = null) => {
+      const cov = COVER_OF[mv], r = sh(mv, 'running', cov, 'reading'), from = where[mv] ?? spotW(mv) ?? w + (home[mv] - MID), side = from < w ? -1 : 1;
+      const to = toW != null ? toW : mv === RB ? w + (from > w ? -14 : 14) : mv === TE ? w - (from - w) : motion ? w - side * 3 : w - side * (mv === WR3 ? 9 : 12);
       where[mv] = clamp(to, 2, WID - 2); ctx.align = { ...ctx.align, [mv]: where[mv] };
       const man = MAN.has(d), shows = r.res === 'hold' ? null : r.res === 'rev' ? !man : man; if (shows != null && !thinks) thinks = shows ? 'man' : 'zone'; // (shows: what the coverage showed with him, true: man)
       if (r.res === 'win') ctx.unset = [...(ctx.unset || []), cov - D];
@@ -228,18 +284,21 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       at(motion ? 'motion' : 'shift', motion ? 2.2 : 2.6, { who: mv, res: r.res, from, to: where[mv], cov, shows }); s = Math.max(0, s - (motion ? 0 : 0.5 + rng.next()));
     };
     const mover = (n) => rng.weighted([-1, RB, WR1, WR2, WR3, TE], (x) => (x < 0 ? 1 + n : FB_FORMS.has(cl.form) && (x === WR3 || x === RB) ? 0 : x === WR3 || x === TE ? 0.35 : 0.2)); // (in the I and the jumbo the backs stay put)
-    for (let n = 0; n < 2 && s > 6; n++) { const mv = mover(n); if (mv < 0) break; move(mv, false); }
+    const gen = () => !!cl.design?.gen; // (GK-28 the book's plays: their motion is their own, no shifts made up at the line)
+    if (!gen()) for (let n = 0; n < 2 && s > 6; n++) { const mv = mover(n); if (mv < 0) break; move(mv, false); }
     // the checks, back and forth (only out of a call he thinks will not work against what he thinks it is)
     // (GK-14 at the line: he checks out of a call he thinks the defence he sees counters, by the same tree as the call:
     // the down now saying what he sees, his personnel fixed, flipped to its counter or the next on his list)
     for (let n = 0; n < 3 && thinks && countered(play0, thinks) && s > 3; n++) {
-      const chk = play0.design?.pre?.checks?.[thinks], was = o, playWas = play0.id, p2 = (chk && playOf(`dz/${chk}`)) || pickPlay(S, k, ALL1(DEF_BOOK[thinks]), play0.pers, null); // (GK-17 a designed play's own check against the defence he sees, or the book's)
+      const chk = play0.design?.pre?.checks?.[thinks], was = o, playWas = play0.id, p2 = (chk && playOf(`dz/${chk}`)) || audible(S, play0, thinks) || (play0.formation ? play0 : pickPlay(S, k, ALL1(DEF_BOOK[thinks]), play0.pers, null)); // (GK-17 a designed play's own check against the defence he sees; GK-28 the sheet's play drawn against it, from this formation; or the book's)
       if (p2.id === play0.id) break;
       play0 = p2; o = p2.o; cl = callOf(p2); Object.assign(ctx, { dir: cl.dir, drop: cl.drop, routes: cl.routes, design: cl.design }); if (ctx.keep != null && RUNS.has(o)) delete ctx.keep;
       const r = sh(QB, 'passing', MLB, 'reading'); at('check', 2, { who: QB, res: r.res, from: was, to: o, thinks, fromP: playWas, toP: play0.id }); s = Math.max(0, s - 0.3 - rng.next() * 0.6);
       if (sees(r) && s > 1.6) { const d0 = d; d = counter(play0); if (d !== d0) { at('dcheck', 1.6, { who: MLB, res: r.res, from: d0, to: d }); const again = sh(FS, 'defending', QB, 'reading'); thinks = sees(again) ? d : null; } else break; } else break;
     }
-    if (s > 2.4) { const mv = mover(0); if (mv >= 0) move(mv, true); }
+    const mo = cl.design?.pre?.motion; // (GK-28 the play's own motion, if the clock leaves time for it; the jet's man to the ball for the handoff)
+    if (gen()) { if (mo && s > 2.4) move(mo.slot, true, mo.jet ? w + (mo.dir ?? cl.dir) * 0.6 : null); else if (mo) ctx.skipped = mo.slot; } // (no time for it: snapped without it)
+    else if (s > 2.4) { const mv = mover(0); if (mv >= 0) move(mv, true); }
     // the quick snap
     if (tempo === 'nohuddle' || tempo === 'hurry') { const r = sh(QB, 'passing', MLB, 'reading'), n = r.res === 'win' ? 2 : r.res === 'nil' ? 1 : 0; if (n) { const back = [15, 16, 17, 18, 19, 20, 21].filter((x) => !(ctx.unset || []).includes(x - D)); for (let j = 0; j < n; j++) ctx.unset = [...(ctx.unset || []), back.splice(rng.int(back.length), 1)[0] - D]; at('quick', 0.6, { who: QB, res: r.res, n }); } }
     if (ctx.unset) ctx.unset = [...new Set(ctx.unset)];
@@ -457,17 +516,22 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // (GK-16 no huddle: the eleven on the field stay on, so the call is from their personnel; with a huddle, the
     // personnel the play wants comes on)
     const S = situ(); S.hail = hail; S.last = hail; if ((tempo === 'nohuddle' || tempo === 'hurry') && lastPers[k]) S.pers = lastPers[k];
+    if (!S.pers && lastPers[k] && S.chase && running && left() < 150) S.pers = lastPers[k]; // (GK-27 the two-minute drill: no time to change the men on the field)
     const p0 = hail ? PLAYBOOK.find((x) => x.hail && persOk(k, x.pers)) || PLAYBOOK.find((x) => x.sim === 'verticals') : offCall(S);
-    const call = presnap(S, p0, hail ? 'prevent' : defCall(S), hail); let o = call.o, d = call.d, cl = call.cl;
+    // GK-27 new men on costs the huddle: the clock runs on a little and they are set later, with less time at the line
+    const newPers = !hail && !!lastPers[k] && p0.pers !== lastPers[k]; if (newPers) { if (ran && left() > 3) tick(3); pc = Math.max(1, pc - 3); setPc = Math.max(pc, setPc - 6); }
+    const call = presnap(S, p0, hail ? 'prevent' : defCall(S, p0.pers, !S.pers), hail); let o = call.o, d = call.d, cl = call.cl;
     // (GR-18 a timeout to get out of it: the defence he sees counters the call and there was no time to check out of it)
     if (!hail && countered(call.play, d) && call.pre.some((x) => x.kind === 'look' && x.res !== 'win') && tos[k] > 0 && !(h2 && mins < 2.5) && !call.pre.some((x) => x.kind === 'check')) { tos[k]--; running = false; fin(push('to', { team: k, why: 'call' })); const p2 = pickPlay(S, k, ALL1(DEF_BOOK[d])); call.play = p2; o = p2.o; cl = callOf(p2); call.ctx = { dir: cl.dir, drop: cl.drop, routes: cl.routes, design: cl.design }; call.pre = []; }
     // GR-31 the personnel: the bench men the play brings on, for this snap
     for (const [place, j] of Object.entries(PERSONNEL[cl.pers] || {})) { subs.push([k, +place, lu[k][place]]); lu[k][place] = BENCH0 + j; }
     lastPers[k] = cl.pers;
     const form = cl.form, checked = call.pre.find((x) => x.kind === 'check');
-    const e = push('snap', { o, def: d, form, play: cl.name, pers: cl.pers, pid: cl.id, ...(subs.length ? { subs: Object.fromEntries(subs.map(([, pl2, ]) => [pl2, lu[k][pl2]])) } : {}), hurry, pc, pc0, ran, tempo, setPc: Math.round(setPc * 10) / 10, pre: call.pre, ...(checked ? { aud: call.pre.filter((x) => x.kind === 'check')[0].from, dchk: call.pre.some((x) => x.kind === 'dcheck' && x.s < checked.s) } : {}), ...(hail ? { hail: true } : {}) });
+    const e = push('snap', { o, def: d, form, play: cl.name, pers: cl.pers, pid: cl.id, ...(subs.length ? { subs: Object.fromEntries(subs.map(([, pl2, ]) => [pl2, lu[k][pl2]])) } : {}), hurry, pc, pc0, ran, tempo, ...(newPers ? { newPers: true } : {}), setPc: Math.round(setPc * 10) / 10, pre: call.pre, ...(checked ? { aud: call.pre.filter((x) => x.kind === 'check')[0].from, dchk: call.pre.some((x) => x.kind === 'dcheck' && x.s < checked.s) } : {}), ...(hail ? { hail: true } : {}) });
     // (GK-17 the defence's call as drawn up: one of the designed defences of that family, or the book's own; the same for every team)
-    const dds = hail ? [] : defDesigns(d), dpick = dds.length ? rng.int(dds.length + 1) : 0, ddesign = dpick > 0 ? dds[dpick - 1] : null; if (ddesign) e.dplay = ddesign.id; if (cl.design) e.dz = cl.id;
+    // (GK-25 the defence's call as it plays it: the sheet's call of the family it ended up in, its personnel on for it)
+    const ddesign = hail ? null : defDesignFor(1 - k, d); if (ddesign) { e.dplay = ddesign.id; e.dpers = ddesign.pers || 'base'; } if (cl.design) e.dz = cl.id; if (cl.formation) { e.formation = cl.formation; e.concept = cl.name; }
+    if (ddesign) for (const [n, j] of Object.entries(DEF_PERS[ddesign.pers]?.sub || {})) { const place = D + +n; if (!lu[1 - k].includes(BENCH0 + j)) { subs.push([1 - k, place, lu[1 - k][place]]); lu[1 - k][place] = BENCH0 + j; } }
     const r = play(o, d, form, yl, { ...S, pre: call.pre }, cl, { ...call.ctx, ddesign }); Object.assign(e, outcome(r));
     e.rt = Math.round((r.tt + 0.6) * 100) / 100; // (how long the play takes, as it is seen: to the whistle and a moment after)
     ST[k].plays++;

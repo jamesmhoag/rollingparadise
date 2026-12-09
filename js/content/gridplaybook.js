@@ -10,13 +10,17 @@
 // not fit what the situation says the defence will do.
 
 import { DESIGNS, tagsOf } from './griddesigns.js';
+import { OFF_PERS, offenceBook } from './gridbook.js';
+import { PRACTICE } from './gridpractice.js';
 
 // personnel (as football names it: backs then tight ends): who is on the field. sub: the squad's place taken by a man
 // off the bench (BENCH: 0 QB, 1 RB, 2 WR, 3 OL, 4 DL, 5 DB, after the squad's 22): 21 brings the bench back in as a
 // fullback for the third receiver; 12 a lineman in as a second tight end for him; 10 the bench receiver for the tight end
-export const PERSONNEL = { 11: {}, 21: { 4: 1 }, 12: { 4: 3 }, 10: { 5: 2 } };
-// the formations each personnel group lines up in
-export const FORMS_OF = { 11: ['under', 'gun', 'pistol'], 21: ['iform', 'jumbo'], 12: ['under', 'pistol'], 10: ['gun'] };
+// (GK-20: 13 brings the bench lineman and the bench defensive lineman on as the second and third ends; 20 the bench back
+// and receiver; 22 the bench back as the fullback and the bench lineman as the second end)
+export const PERSONNEL = Object.fromEntries(Object.entries(OFF_PERS).map(([k, v]) => [k, v.sub]));
+// the formations each personnel group lines up in (the engine's bases; the book's own formations: content/gridbook.js)
+export const FORMS_OF = { 11: ['under', 'gun', 'pistol'], 21: ['iform', 'jumbo', 'pistol'], 12: ['under', 'gun', 'pistol'], 10: ['gun', 'pistol'], 13: ['under', 'pistol'], 20: ['gun', 'pistol'], 22: ['iform', 'jumbo'] };
 
 // the schemes, each with the personnel and formations it is run from (forms: [personnel, formation])
 const R = (o, call, flip, forms, tags = {}) => ({ o, call, flip, forms, ...tags });
@@ -51,13 +55,17 @@ export const SCHEMES = {
 export const PLAYBOOK = Object.entries(SCHEMES).flatMap(([sim, s]) => s.forms.map(([pers, form]) => ({ id: `${sim}/${pers}/${form}`, sim, pers: String(pers), form, ...s })));
 // GK-17 and the plays drawn up in Build → Playbook (content/griddesigns.js), every team's too: each as its own entry,
 // its sim the design's ('dz:' and its id), its flip another design or a scheme
-let BOOK = null, BOOK_KEY = '';
+let BOOK = null, BOOK_KEY = [];
+export const PRACTICE_CUT = 1.5; // (yards a carry in practice under which a run is cut)
 export function playbook() {
-  const key = JSON.stringify(DESIGNS); if (BOOK && key === BOOK_KEY) return BOOK; BOOK_KEY = key;
+  const ents = Object.entries(DESIGNS); if (BOOK && BOOK_KEY.length === ents.length && ents.every(([k, v], i) => BOOK_KEY[i][0] === k && BOOK_KEY[i][1] === v)) return BOOK; BOOK_KEY = ents; // (rebuilt when a drawn play is added, removed or replaced: the editor replaces a design whole)
   const dz = Object.entries(DESIGNS).filter(([, d]) => d && d.side === 'off').map(([id, d]) => ({ id: `dz/${id}`, sim: `dz:${id}`, pers: String(d.pers || '11'), form: d.form || 'gun', call: d.call || 'tec', flip: d.flip ? (DESIGNS[d.flip] ? `dz:${d.flip}` : d.flip) : null, design: d, name: d.name, ...tagsOf(d) }));
-  return (BOOK = [...PLAYBOOK, ...dz]);
+  // (GK-26 a run that loses ground in practice is not on any sheet: the engine cannot block that concept from there)
+  const gen = offenceBook().map((p) => (PRACTICE[p.id] != null ? { ...p, grade: PRACTICE[p.id] } : p)).filter((p) => p.grade == null || p.grade >= PRACTICE_CUT);
+  BOOK = [...gen, ...dz]; BY_ID = new Map(BOOK.map((p) => [p.id, p])); for (const p of PLAYBOOK) BY_ID.set(p.id, p); return BOOK; // (GK-24 the book: every concept from every personnel and formation; the old schemes stay for the last heave)
 }
-export const playOf = (id) => playbook().find((p) => p.id === id);
+let BY_ID = new Map();
+export const playOf = (id) => { playbook(); return BY_ID.get(id); };
 // the defences drawn up, by the family each is called as
 export const defDesigns = (fam) => Object.entries(DESIGNS).filter(([, d]) => d && d.side === 'def' && d.call === fam).map(([id, d]) => ({ id, ...d }));
 
@@ -70,6 +78,10 @@ export const defDesigns = (fam) => Object.entries(DESIGNS).filter(([, d]) => d &
 export function fits(p, S) {
   const { down, togo, yl, zone } = S, toGoal = 100 - yl, run = p.o === 'in' || p.o === 'out';
   if (p.hail) return !!S.last && toGoal > 25;
+  // (GK-22 the big groups and the jumbo looks are for a yard to go, the goal line and running the clock out; the quick
+  // outs for stopping the clock)
+  if (p.formation && (p.pers === '13' || p.formation === 'jumbo') && !(togo <= 2 || toGoal <= 5 || S.protect)) return false;
+  if (p.sideline && !(S.chase || (down >= 3 && togo >= 3 && togo <= 9))) return false;
   if (S.last && toGoal > 25) return false;
   if (p.inches && !(togo <= 1 && (down >= 3 || yl >= 97))) return false;
   if (p.room && p.room > toGoal + 8) return false; // (no room behind the defence for it)

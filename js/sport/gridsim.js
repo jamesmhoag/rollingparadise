@@ -148,13 +148,15 @@ export const PLAYS_OF = { in: ['dive', 'divecounter', 'iso', 'trap', 'power', 'd
 
 // GM-9d where the twenty-two line up: the offence by its formation and personnel (shifted men where they went: align),
 // the defence by its call (deep: how far back a prevent sits). → { OF, DF } ([d, w] each, squad order)
-export function lineUp(form = 'under', pers = '11', w0 = MID, defc = 'zone', deep = 0, kick = false, align = null) {
+export function lineUp(form = 'under', pers = '11', w0 = MID, defc = 'zone', deep = 0, kick = false, align = null, spots = null, dspots = null) {
   const side = (dw) => clamp(w0 + dw, 2, WID - 2), fbOn = FB_FORMS.has(form) && !kick, jumbo = form === 'jumbo', te2 = pers === '12', wr4 = pers === '10', box = defc === 'box';
   const qbAt = form === 'gun' ? [-4.5, w0] : form === 'pistol' ? [-4, w0] : [-1.2, w0], rbAt = form === 'gun' ? [-4.5, w0 + 1.6] : form === 'iform' ? [-7, w0] : [-6.5, w0];
   const OF = [qbAt, rbAt, [-1, side(jumbo ? -10 : -17)], [-1, side(jumbo ? 10 : 17)], fbOn ? [jumbo ? -4 : -4.5, w0] : te2 ? [-1, side(-4.6)] : [-1.6, side(-9)], wr4 ? [-1.6, side(9)] : [-1, side(4.6)], [-1, side(-3)], [-1, side(-1.5)], [-0.5, w0], [-1, side(1.5)], [-1, side(3)]]
+    .map((f, n) => (spots?.[n] && !kick ? [spots[n][0], side(spots[n][1])] : f)) // (GK-21 the formation's own spots: [yards off the ball, yards across from it])
     .map((f, n) => (align?.[n] != null ? [f[0], clamp(align[n], 1.5, WID - 1.5)] : f)); // (GK-10 a shift: where he lined up last)
   const DF = [[1, side(box ? -3.8 : -4.9)], [1, side(-1)], [1, side(1.2)], [1, side(box ? 3.8 : 5.6)], // (the ends wide, outside the tackle and the end: room to bend the corner; in a stacked box tight on the tackles, to stop the run)
     [4.5 + deep * 0.4, side(-5)], [4.5 + deep * 0.4, w0], [4.5 + deep * 0.4, side(5)], [6 + deep, OF[2][1]], [6 + deep, OF[3][1]], [13 + deep, side(-6)], [box ? 5 : 11 + deep, side(box ? 3 : 6)]];
+  if (dspots && !kick) dspots.forEach((f, n) => { if (f) DF[n] = [f[0] + (n >= 7 ? deep : n >= 4 ? deep * 0.4 : 0), f[1] == null ? DF[n][1] : side(f[1])]; }); // (GK-25 the front's own spots; a corner's across left over his receiver)
   return { OF, DF };
 }
 
@@ -190,7 +192,7 @@ export function playSnap(ctx) {
   // the tight end's place, in the slot off the line)
   const pers = ctx.pers || '11', te2 = pers === '12', wr4 = pers === '10';
   const deep = defc === 'prevent' ? (ctx.hail ? clamp(goal - 12, 7, 50) : 7) : 0, box = defc === 'box'; // (against the last heave the prevent sits back at the goal line)
-  const { OF, DF } = lineUp(form, pers, w0, defc, deep, !!kick, ctx.align);
+  const { OF, DF } = lineUp(form, pers, w0, defc, deep, !!kick, ctx.align, ctx.design?.spots, ctx.ddesign?.spots);
   A.forEach((a, n) => { const f = n < 11 ? OF[n] : DF[n - 11]; a.d = f[0]; a.w = f[1]; a.home = f.slice(); });
   for (const n of ctx.unset || []) D[n].setTo = 0.5; // (GK-10 caught by the quick snap: still getting set)
   const dist = (a, b) => hyp(a.d - b.d, a.w - b.w);
@@ -339,7 +341,7 @@ export function playSnap(ctx) {
   const plan = (a, job, extra = {}) => Object.assign(a, { job, ...extra });
   if (isRun) {
     const dir = ctx.dir ?? (w0 > MID ? -1 : 1), hole = w0 + dir * P.hole, fake = P.counter ? -dir : 0;
-    BC = P.carrier === 'fb' && fbOn ? FB : P.carrier === 'wr' ? (dir > 0 ? O[2] : O[3]) : RB;
+    BC = P.carrierSlot != null ? O[P.carrierSlot] : P.carrier === 'fb' && fbOn ? FB : P.carrier === 'wr' ? (dir > 0 ? O[2] : O[3]) : RB; // (GK-22 a play's own carrier: the jet sweep's man in motion, the fullback's dive)
     if (BC !== RB) { const mesh = [-2.6, w0 + dir * 0.5], far = hyp(mesh[0] - BC.d, mesh[1] - BC.w); plan(BC, 'carry', { hole, fake: 0, mesh, handAt: BC === FB ? P.hand : Math.max(P.hand, (far / (T.vBase + T.vSpd * 0.7)) * 1.15) }); plan(RB, 'fake', { fakeTo: [-1, w0 + (BC === FB ? -dir : dir) * 1.2] }); }
     else plan(RB, 'carry', { hole, fake, handAt: P.hand + (gun ? -0.1 : 0) });
     plan(QB, 'hand', { boot: -dir });

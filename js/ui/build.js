@@ -12,7 +12,7 @@ import { classicChips } from '../chipmodel.js';
 import { tuner, TUNER_SECTIONS } from './tuner.js';
 import { gearMaker, gearList, gearKeys, gearTable } from './gearmaker.js';
 import { logoMaker, logoList, logoKeys } from './logomaker.js';
-import { playKeys, playList, playMaker, newPlay } from './playmaker.js';
+import { playKeys, playList, playMaker, newPlay, bookPlay } from './playmaker.js';
 import { shopMaker, SHOP_PAGES } from './shopmaker.js';
 import { cardMaker, cardList, CORNER } from './cardmaker.js';
 import { testTable } from './testtable.js';
@@ -80,7 +80,7 @@ export function buildScene(root, opts = {}) {
       filter.style.display = ''; if (!ui.key || !(D.CARDS[ui.key] || ui.key === CORNER || (ui.key.startsWith('biz:') && D.BOSS_TRAITS[ui.key.slice(4)]))) ui.key = Object.keys(D.CARDS)[0];
       entries.replaceChildren(...cardList(ui.key, (k) => { ui.key = k; draw(); }, ui.filter)); return;
     }
-    if (ui.tool === 'plays') { filter.style.display = ''; if (!playKeys().includes(ui.key)) ui.key = playKeys()[0]; entries.replaceChildren(h('div', { class: 'row' }, btn(t('pb.newOff'), () => { ui.key = newPlay('off'); draw(); }, null, 'small go'), btn(t('pb.newDef'), () => { ui.key = newPlay('def'); draw(); }, null, 'small go')), ...playList(ui.key, (k) => { ui.key = k; draw(); }, ui.filter)); return; }
+    if (ui.tool === 'plays') { filter.style.display = ''; if (!playKeys().includes(ui.key) && !String(ui.key).startsWith('bk:')) ui.key = playKeys()[0]; entries.replaceChildren(h('div', { class: 'row' }, btn(t('pb.newOff'), () => { ui.key = newPlay('off'); draw(); }, null, 'small go'), btn(t('pb.newDef'), () => { ui.key = newPlay('def'); draw(); }, null, 'small go')), ...playList(ui.key, (k) => { ui.key = k; draw(); }, ui.filter)); return; }
     if (ui.tool === 'logos') { filter.style.display = 'none'; if (!logoKeys().includes(ui.key)) ui.key = logoKeys()[0]; entries.replaceChildren(...logoList(ui.key, (k) => { ui.key = k; draw(); })); return; }
     if (ui.tool === 'gear') { filter.style.display = ''; if (!gearKeys().includes(ui.key)) ui.key = gearKeys()[0]; entries.replaceChildren(...gearList(ui.key, (k) => { ui.key = k; draw(); }, ui.filter)); return; }
     if (ui.tool === 'shops') {
@@ -140,6 +140,7 @@ export function buildScene(root, opts = {}) {
     if (ui.tool === 'cards') { const nm = ui.key === CORNER ? t('cards.corner') : ui.key.startsWith('biz:') ? D.BOSS_TRAITS[ui.key.slice(4)].name : ui.key.startsWith('pass:') ? D.PASSES[ui.key.slice(5)]?.name || '' : D.CARDS[ui.key]?.name || '';
       editor.replaceChildren(h('h2', { text: nm }), h('p', { class: 'sub mono', text: ui.key === CORNER ? 'SHADY · CARDS.*.corner' : ui.key.startsWith('biz:') ? D.subPath('BOSS_TRAITS', ui.key.slice(4)) : D.subPath('CARDS', ui.key) }),
         cardMaker(ui.key, draw, openTable)); return; }
+    if (ui.tool === 'plays' && String(ui.key).startsWith('bk:')) { editor.replaceChildren(bookPlay(ui.key.slice(3), draw, (k) => { ui.key = k; draw(); })); return; }
     if (ui.tool === 'plays') { if (!D.DESIGNS[ui.key]) { editor.replaceChildren(h('p', { class: 'sub', text: t('pb.empty') })); return; } editor.replaceChildren(h('h2', { text: D.DESIGNS[ui.key].name }), h('p', { class: 'sub mono', text: D.subPath('DESIGNS', ui.key) }), playMaker(ui.key, draw)); return; }
     if (ui.tool === 'logos') { editor.replaceChildren(h('h2', { text: t('logo.title') }), h('p', { class: 'sub mono', text: D.subPath('LOGOS', ui.key) }), logoMaker(ui.key, draw)); return; }
     if (ui.tool === 'gear') { const tb = gearTable(ui.key), gid = ui.key.slice(2); editor.replaceChildren(h('h2', { text: D[tb][gid]?.name || '' }), h('p', { class: 'sub mono', text: D.subPath(tb, gid) }), gearMaker(ui.key, draw)); return; }

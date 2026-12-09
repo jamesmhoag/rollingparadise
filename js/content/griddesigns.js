@@ -17,7 +17,7 @@
 
 // the offence's places (squad order) and what each is called in a personnel group and formation
 export const OFF_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-export const offName = (slot, pers = '11', form = 'gun') => slot === 4 ? (form === 'iform' || form === 'jumbo' ? 'FB' : pers === '12' ? 'TE2' : 'SLOT') : slot === 5 ? (pers === '10' ? 'WR4' : 'TE') : ['QB', 'RB', 'X', 'Z', '', '', 'LT', 'LG', 'C', 'RG', 'RT'][slot];
+export const offName = (slot, pers = '11', form = 'gun') => slot === 4 ? (form === 'iform' || form === 'jumbo' || pers === '21' || pers === '22' ? 'FB' : pers === '20' ? 'RB2' : pers === '12' || pers === '13' ? 'TE2' : 'SLOT') : slot === 5 ? (pers === '10' || pers === '20' ? 'WR4' : 'TE') : slot === 3 && (pers === '13' || pers === '22') ? (pers === '13' ? 'TE3' : 'TE2') : ['QB', 'RB', 'X', 'Z', '', '', 'LT', 'LG', 'C', 'RG', 'RT'][slot]; // (GK-20 by the personnel: the big groups' extra ends in the receivers' places)
 export const DEF_NAMES = ['DE', 'DT', 'DT', 'DE', 'WILL', 'MIKE', 'SAM', 'CB', 'CB', 'FS', 'SS'];
 // GK-17a the gaps, in yards across from the ball: A between centre and guard, B guard and tackle, C outside the
 // tackle, D outside the tight end, E the edge (round the end, the perimeter)
@@ -26,6 +26,7 @@ export const GAPS = { A: 0.8, B: 2.3, C: 3.6, D: 5.2, E: 9.5 };
 export const RUN_TYPES = {
   dive: { hand: 0.55 }, iso: { hand: 0.65, fb: 'lead' }, zone: { hand: 0.6, reach: true }, stretch: { hand: 0.7, reach: true }, power: { hand: 0.7, down: true, fb: 'kick' },
   counter: { hand: 0.8, counter: true, down: true }, trap: { hand: 0.6, trap: true }, sweep: { hand: 0.75, toss: true, reach: true, fb: 'lead' }, toss: { hand: 0.45, toss: true, reach: true }, draw: { hand: 1.1, passLook: true },
+  duo: { hand: 0.6, down: false }, jet: { hand: 0.3, toss: false, reach: true },
 };
 // GK-17c the route tree (yards up the field, yards out toward his sideline; negative: in), as receivers run them
 export const ROUTES = {
@@ -34,7 +35,7 @@ export const ROUTES = {
   wheel: [[2, 5], [20, 7]], swing: [[0, 4], [1, 9]], angle: [[2, 4], [5, -2]], arrow: [[1, 2], [4, 8]], check: [[2, -2], [4, -3]], screen: [[1, 3], [2, 7]],
 };
 // GK-17d the zones a defender can take: [yards off the ball, yards across toward his side (L −, R +)]
-export const AREAS = { flat: [4, 17], curl: [9, 12], hook: [7, 6], middle: [8, 0], robber: [10, 0], deep3: [15, 16], deepmid: [16, 0], deep2: [15, 10], quarter: [14, 18], quarterIn: [14, 6] };
+export const AREAS = { box: [4, 3], flat: [4, 17], curl: [9, 12], hook: [7, 6], middle: [8, 0], robber: [10, 0], deep3: [15, 16], deepmid: [16, 0], deep2: [15, 10], quarter: [14, 18], quarterIn: [14, 6] };
 export const OL_JOBS = ['man', 'double', 'down', 'reach', 'pull-lead', 'pull-kick', 'pull-trap', 'climb', 'pro'];
 export const BACK_JOBS = ['route', 'carry', 'fake', 'lead', 'kick', 'stalk', 'pro', 'check'];
 // the drops: the read timing they give (seconds to the first read and the second)
@@ -43,7 +44,7 @@ const READS_AT = { 1: [1.1, 1.6], 3: [1.4, 1.9], 5: [2.2, 2.8], 7: [2.8, 3.4] };
 // a design → the engine's play: the run's hole, flags and handoff, or the pass's drop, routes, reads and their timing
 export function engineOf(dz) {
   if (dz.kind === 'run') { const R = dz.run || {}, ty = RUN_TYPES[R.type] || RUN_TYPES.dive, carrier = R.carrier === 4 ? 'fb' : R.carrier === 2 || R.carrier === 3 ? 'wr' : null;
-    return { run: true, P: { hole: GAPS[R.gap] ?? 0.8, counter: !!ty.counter, hand: ty.hand, toss: !!ty.toss, reach: !!ty.reach, down: !!ty.down, trap: !!ty.trap, pull: [], fb: ty.fb, carrier, needFb: carrier === 'fb' } }; }
+    return { run: true, P: { hole: GAPS[R.gap] ?? 0.8, counter: !!ty.counter, hand: ty.hand, toss: !!ty.toss, reach: !!ty.reach, down: !!ty.down, trap: !!ty.trap, pull: [], fb: ty.fb, carrier, needFb: carrier === 'fb', ...(R.fixed && R.carrier != null ? { carrierSlot: R.carrier } : {}) } }; } // (fixed: the carrier is that man wherever he lines up, GK-22)
   const S = dz.pass || {}, routes = {}; for (const [slot, j] of Object.entries(dz.jobs || {})) if (+slot >= 1 && +slot <= 5) routes[slot] = j.job === 'route' || j.job === 'check' ? j.route || 'hitch' : 'block';
   const reads = (S.reads || []).filter((n) => routes[n] && routes[n] !== 'block').slice(0, 2); const first = Object.keys(routes).filter((n) => routes[n] !== 'block').map(Number); while (reads.length < 2 && first.length) { const n = first.shift(); if (!reads.includes(n)) reads.push(n); }
   return { run: false, P: { drop: S.drop ?? 5, protect: 5 + Object.values(routes).filter((x) => x === 'block').length, routes, reads: reads.length ? reads : [2, 3], at: READS_AT[S.drop ?? 5] || READS_AT[5], fake: !!S.pa, screen: !!S.screen } };

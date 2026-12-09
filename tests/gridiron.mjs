@@ -102,8 +102,8 @@ ok(snaps.filter((e) => e.res === 'tackle' && !e.pen).every((e) => e.moves?.some(
   ok(pre.filter((x) => x.kind === 'quick').every((x) => x.e.tempo === 'hurry' || x.e.tempo === 'nohuddle'), 'GK-10 the quick snap, without a huddle');
   // GK-11 the huddle breaks with about 20 on the play clock; without one, they are set long before
   const hud = snaps.filter((e) => e.tempo === 'huddle'), nh = snaps.filter((e) => e.tempo === 'hurry' || e.tempo === 'nohuddle');
-  ok(hud.length && hud.every((e) => Math.abs(e.setPc + T.walkUp - T.huddleBreak) <= T.breakSpread + 1e-6 && e.pc < e.setPc), 'GK-11 a huddle breaks with about 20 on the play clock, the snap after they are set');
-  ok(nh.length && nh.every((e) => e.setPc >= Math.min((e.pc0 ?? 40) - 2, 40 - T.hurrySet - 3) - 1e-6 && e.pc > (e.pc0 ?? 40) / 2), 'GK-11 with no huddle they are set and snap it with most of the play clock left (25 after a flag, GR-10b)');
+  ok(hud.length && hud.filter((e) => !e.newPers).every((e) => Math.abs(e.setPc + T.walkUp - T.huddleBreak) <= T.breakSpread + 1e-6 && e.pc < e.setPc), 'GK-11 a huddle breaks with about 20 on the play clock, the snap after they are set');
+  ok(nh.length && nh.filter((e) => !e.newPers).every((e) => e.setPc >= Math.min((e.pc0 ?? 40) - 2, 40 - T.hurrySet - 3) - 1e-6 && e.pc > (e.pc0 ?? 40) / 2), 'GK-11 with no huddle they are set and snap it with most of the play clock left (25 after a flag, GR-10b)');
   ok(moves.some((m) => m.kind === 'hot') && snaps.filter((e) => e.moves?.some((m) => m.kind === 'hot')).every((e) => e.def === 'blitz'), 'GM-23 the hot read, against the blitz only');
   ok(moves.some((m) => m.kind === 'greendog'), 'GM-22 a man-coverage defender whose man stays in to block comes after the passer');
   const spikes = snaps.filter((e) => e.o === 'spike'), hails = snaps.filter((e) => e.hail);
@@ -251,7 +251,8 @@ ok(B.filter((b) => b.kind === 'line' && b.e?.act === 'snap' && b.e.ran).every((b
 ok(B.filter((b, n) => b.kind === 'line' && b.e?.act === 'snap' && !(B[n + 1]?.kind === 'line' && B[n + 1].e === b.e)).every((b) => !b.pcl || Math.abs(b.pcl[1] - b.e.pc) < 1e-6), 'GB-7 the play clock reaches its number at the snap');
 // GR-20 injuries: the man down, a break when it can, helped off and his backup on; back in after a few snaps
 { const inj = all.filter((e) => e.act === 'inj'); ok(inj.length > N * 0.5 && inj.length < N * 4, `GR-20 injuries happen, now and then (${(inj.length / N).toFixed(2)} a game)`);
-  ok(inj.every((e) => e.sub >= 24 && ['plays', 'game', 'weeks'].includes(e.sev)) && inj.some((e) => e.sev === 'plays') && inj.some((e) => e.sev !== 'plays'), 'GR-20 a backup comes on: for a few snaps, the game, or weeks');
+  const more = inj.some((e) => e.sev !== 'plays') ? [] : Array.from({ length: 80 }, (_, n) => GI.simulate(Math.imul(n + 81, 7919) >>> 0, [0, 0], [n % 12, (n + 5) % 12])).flatMap((m) => m.ev.filter((e) => e.act === 'inj')); // (a knee or an ankle is rare: a few a season, so looked for over more games when the first lot has none)
+  ok([...inj, ...more].every((e) => e.sub >= 24 && ['plays', 'game', 'weeks'].includes(e.sev)) && inj.some((e) => e.sev === 'plays') && [...inj, ...more].some((e) => e.sev !== 'plays'), 'GR-20 a backup comes on: for a few snaps, the game, or weeks');
   ok(all.filter((e) => e.act === 'back').every((e) => e.who < 24), 'GR-20 a man off for a few snaps comes back');
   const withInj = Array.from({ length: 40 }, (_, n) => GI.broadcast(GI.script(n + 1, [{ team: n % 12, p: 0.5 }, { team: (n + 3) % 12, p: 0.5 }]))).find((x) => x.beats.some((b) => b.kind === 'injury'));
   if (withInj) { const BB = withInj.beats, n = BB.findIndex((b) => b.kind === 'injury'); ok(BB.slice(n, n + 3).map((b) => b.kind).join() === 'injury,ad,helped' || BB.slice(n, n + 2).map((b) => b.kind).join() === 'injury,helped', 'GR-20 the man down, a break, then helped off');
@@ -310,5 +311,21 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   ok(cbDepth(DESIGNS.cover3) > cbDepth(DESIGNS.cover2) + 3, 'GK-17 a designed defence plays its zones: Cover 3\'s corners deep, Cover 2\'s in the flats');
   ok(engineOf(DESIGNS.smash).P.reads.join() === '4,2' && engineOf(DESIGNS.powerO).P.hole === 2.3, 'GK-17 a design becomes the engine\'s play: its reads, its gap'); }
 
+// Stage 32: the playbook as a staff uses one (GK-20 … GK-28)
+{ const GB = await import('../js/content/gridbook.js'), { playbook, playOf } = await import('../js/content/gridplaybook.js');
+  const O = GB.offenceBook(), Dd = GB.defenceBook(), uniq = (a) => new Set(a).size;
+  ok(O.length >= 300 && Dd.length >= 250 && uniq(O.map((p) => p.pers)) === 7 && uniq(O.map((p) => p.formation)) >= 30 && uniq(Dd.map((d) => d.front)) >= 8, `GK-20 GK-21 GK-24 GK-25 the book: ${O.length} offensive plays from ${uniq(O.map((p) => p.formation))} formations in 7 personnel groups, ${Dd.length} defensive calls from ${uniq(Dd.map((d) => d.front))} fronts`);
+  ok([...O, ...Dd].every((p) => p.for && p.beats?.length && p.beatenBy?.length), 'GK-22 every play says what it is for, what it beats and what beats it');
+  const corner = (id) => { const p = O.find((x) => x.id === id), dz = GB.sided(p.design, 1); return Object.entries(dz.jobs).filter(([, j]) => j.route === 'corner').map(([n]) => +n); };
+  ok(corner('bk/smash/gunDoubles').join() === '4,5' && corner('bk/smash/gunTrips').join() === '4', 'GK-23 a concept\'s routes go by where each man lines up: smash\'s corner is the #2 on each side, the end and the slot from doubles, the slot alone from trips');
+  const sd = (dir) => GB.sided(O.find((x) => x.id === 'bk/power/iform').design, dir).jobs, pullL = sd(1)[7]?.job, pullR = sd(-1)[9]?.job;
+  ok(pullL === 'pull-lead' && pullR === 'pull-lead', 'GK-23 a run\'s line is sided: power\'s back side guard pulls whichever way it goes');
+  const gen = snaps.filter((e) => e.concept), share = (f) => gen.filter(f).length / Math.max(1, gen.length);
+  ok(uniq(gen.map((e) => e.concept)) >= 25 && uniq(gen.map((e) => e.formation)) >= 20 && uniq(gen.map((e) => e.pers)) >= 6, `GK-26 the sheets vary: ${uniq(gen.map((e) => e.concept))} concepts, ${uniq(gen.map((e) => e.formation))} formations, ${uniq(gen.map((e) => e.pers))} personnel groups called`);
+  const nick = snaps.filter((e) => ['10', '11', '20'].includes(e.pers) && e.dpers), base = snaps.filter((e) => ['12', '21'].includes(e.pers) && e.dpers);
+  ok(nick.filter((e) => e.dpers === 'nickel').length / Math.max(1, nick.length) > 0.6 && base.filter((e) => e.dpers === 'base').length / Math.max(1, base.length) > 0.6, 'GK-27 the defence matches the personnel: nickel against the spread groups, base against the big ones');
+  const chk = snaps.flatMap((e) => (e.pre || []).filter((x) => x.kind === 'check' && playOf(x.fromP)?.formation && playOf(x.toP)?.formation));
+  ok(chk.length > 20 && chk.every((x) => playOf(x.fromP).formation === playOf(x.toP).formation), `GK-28 the audible stays in the formation (${chk.length} checks)`);
+  ok(snaps.some((e) => e.concept === 'jetSweep' && e.pre?.some((x) => x.kind === 'motion')), 'GK-28 the play\'s own motion: the jet sweep goes in motion'); }
 if (fails.length) { console.log('FAIL ' + [...new Set(fails)].join('\nFAIL ')); process.exit(1); }
 console.log('ok, Grid Iron: the field, the teams, the kickoff, downs, the calls, the conflicts, scoring, the clock, the bets and the broadcast');
