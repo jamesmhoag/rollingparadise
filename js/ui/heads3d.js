@@ -70,11 +70,27 @@ export function roundVolume(animal, above = 0.8) {
   for (let x = x0; x <= x1; x += d) for (let y = above; y <= y1; y += d) for (let z = z0; z <= z1; z += d) if (balls.some(([bx, by, bz, r]) => (x - bx) ** 2 + (y - by) ** 2 + (z - bz) ** 2 <= r * r)) n++;
   VOL.set(k, n * d * d * d); return n * d * d * d;
 }
+// GT-4 the gear fitted to the head it goes on: one real size on every head (a helmet is a helmet, GEAR_K of the head
+// space a size-1 head has), whatever the head's own size is scaled by (an emu's long neck makes its factor large), and
+// set on the head's own crown: its top just over the head's top, its middle over the middle of the head's top part
+// (an emu's head is up its neck, an asp's out ahead). The gear is drawn in the head's space, so it is scaled back here.
+const GEAR_K = 0.98, GEAR_TOP = 5.1, GEAR_MID = -0.4, CROWN = new Map();
+function crownOf(animal) {
+  if (CROWN.has(animal)) return CROWN.get(animal);
+  const parts = HEADS3[animal] || HEADS3.owl, pts = [];
+  for (const pt of parts) { if (pt[0][0] === 's') pts.push([pt[1], pt[2]]); else pts.push([pt[1], pt[3]], [pt[2], pt[4]]); }
+  const top = Math.max(...pts.map(([c, r]) => c[1] + r)), near = pts.filter(([c, r]) => c[1] + r > top - 1.6 && r > 0.5), mid = near.length ? near.reduce((a, [c]) => a + c[0], 0) / near.length : 0;
+  const out = { top, mid }; CROWN.set(animal, out); return out;
+}
+function fitted(animal, gear, size) {
+  const g = GEAR_K / size, { top, mid } = crownOf(animal), oy = top + 0.1 - GEAR_TOP * g, ox = mid - GEAR_MID * g, P = (q) => [q[0] * g + ox, q[1] * g + oy, q[2] * g];
+  return gear.map((pt) => (pt[0][0] === 's' ? [pt[0], P(pt[1]), pt[2] * g, ...pt.slice(3)] : [pt[0], P(pt[1]), P(pt[2]), pt[3] * g, pt[4] * g, ...pt.slice(5)]));
+}
 // A head for athlete(): head3(animal, { turn: the head turned on the neck (radians, to its right), nod: tipped down,
 // size }) → what athlete() calls to put it on the body, with what it draws by.
 // gear: more parts in the head's own space, worn over it (Grid Iron's leather helmet, a coach's cap and headset: GEAR)
 export function head3(animal, { turn = 0, nod = 0, size = 1, gear = null, sway = 0 } = {}) {
-  let parts = gear ? [...(HEADS3[animal] || HEADS3.owl), ...gear] : HEADS3[animal] || HEADS3.owl;
+  let parts = gear ? [...(HEADS3[animal] || HEADS3.owl), ...fitted(animal, gear, size)] : HEADS3[animal] || HEADS3.owl;
   // sway (radians): the soft parts swung on their roots in the head's own up-and-forward plane, the first part's root
   // the hinge of its group, so a chain (an antenna's two joints) swings as one
   if (sway && SOFT[animal]) { parts = parts.slice();

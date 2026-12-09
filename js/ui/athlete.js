@@ -156,10 +156,10 @@ function ball(cx, cy, cd, r, tone, part) {
 export function printer(P, len0) {
   const word = (str, u, v, x0, y0, h) => { const px = h / 5, w = (str.length * 4 - 1) * px, a = (u - x0 + w / 2) / px, b = (v - y0) / px; if (a < 0 || b < 0 || b >= 5 || a >= str.length * 4 - 1) return false; const c = Math.floor(a), ch = str[Math.floor(c / 4)], bit = c % 4; return bit !== 3 && ((+glyphOf(ch)[Math.floor(b)]) >> (2 - bit)) & 1; };
   return (u, v, facing) => {
-    if (facing < -0.15) { if (P.num != null && word(String(P.num), u, v, 0, len0 * 0.22, len0 * 0.32)) return P.tone; if (P.kin && word(P.kin, u, v, 0, len0 * 0.58, len0 * 0.14)) return P.tone; }
+    if (facing < -0.15) { if (P.kin && word(P.kin, u, v, 0, len0 * 0.12, len0 * 0.15)) return P.tone; if (P.num != null && word(String(P.num), u, v, 0, len0 * 0.32, len0 * 0.33)) return P.tone; } // (the kind across the shoulders as a nameplate, the number big in the middle of the back)
     else if (facing > 0.15) { const uf = -u, mc = len0 * 0.2; /* (seen from the front the shirt's across runs the other way) */
-      if (P.mark && Math.abs(uf + mc) < len0 * 0.08 && v > len0 * 0.52 && v < len0 * 0.68) { const t = P.mark((uf + mc) / (len0 * 0.16) + 0.5, (v - len0 * 0.52) / (len0 * 0.16)); if (t != null) return t; }
-      if (P.num != null && word(String(P.num), uf, v, 0, len0 * 0.24, len0 * 0.24)) return P.tone; }
+      if (P.mark && Math.abs(uf + mc) < len0 * 0.08 && v > len0 * 0.6 && v < len0 * 0.76) { const t = P.mark((uf + mc) / (len0 * 0.16) + 0.5, (v - len0 * 0.6) / (len0 * 0.16)); if (t != null) return t; }
+      if (P.num != null && word(String(P.num), uf, v, 0, len0 * 0.3, len0 * 0.26)) return P.tone; }
     return null; };
 }
 // look: { skin, sleeve, suit, thigh, legs, shoes, bare: a singlet } (pix.js figure's); o: { x, y: where the pose's own (0, 0) is on the
@@ -214,8 +214,8 @@ export function athlete(scr, pose, look, o = {}) {
   const rows = [[0, B.hipW * 0.95, B.thighR * 1.02, -0.1, 0], [0.16, B.hipW * 0.92, B.waistR * 1.04, -0.05, 0], [0.36, B.waistW, B.waistR, 0, 0.5], [0.62, B.chestW * 0.94, B.chestR * 0.97, 0.12, 1], [0.8, B.chestW, B.chestR, 0.2, 1], [0.95, B.shW * 0.82, B.chestR * 0.72, 0.02, 1]];
   const U = turn(sk.latC), V = turn(mul(sk.spine, -1)), Wd = turn(sk.front), len0 = len(sub(sk.chest, sk.pelvis));
   const kit = o.pat && o.pat !== 'plain' && o.accent != null ? o.pat : null;
-  // GT-4c the shirt's print (o.print: { num, kin, tone, mark }): on the back his number big and the three letters of his
-  // kind under it (the head hides the shoulders); on the front the number on the chest and the club's mark under it at his left (the head
+  // GT-4c the shirt's print (o.print: { num, kin, tone, mark }): on the back the three letters of his kind across the
+  // shoulders as a nameplate and his number big under them, in the middle of the back; on the front the number on the chest and the club's mark under it at his left (the head
   // hides the collar).
   // In the shirt's own (across, down) measure, so it turns and bends with him; the letters the TV's own 3 × 5 font.
   const pr0 = o.print && (o.print.num != null || o.print.kin), printAt = pr0 ? printer(o.print, len0) : null;
