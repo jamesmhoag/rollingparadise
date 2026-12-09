@@ -1,0 +1,16 @@
+{
+  "studio": "block",
+  "club": "PAR",
+  "batch": 1,
+  "subject": "bear",
+  "town": "Paradise",
+  "letters": { "theme": "P", "subject": "P", "dual": "PB" },
+  "palette": { "p": "#d42a20", "s": "#7a1712", "k": "#151515", "w": "#f2ede2", "a": "#e2a52c" },
+  "about": {
+    "action": "A grizzly at full charge, hump high and head low, both near legs at full stretch, roaring.",
+    "head": "The same grizzly close up in profile: domed crown, the dish, the long blunt muzzle, jaw dropped in a roar, hump behind.",
+    "theme": "A geometric grotesk P whose bowl is a whole casino chip rolling on the stem, spots on its edge and an ochre inlay.",
+    "subject": "A P that is the bear: the bowl is the roaring head, the counter is the open mouth, the stem is the neck.",
+    "dual": "P and B in one stroke system: the P's bowl closes on the B's stem, so the two letters share it."
+  }
+}

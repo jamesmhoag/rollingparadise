@@ -1,0 +1,27 @@
+{
+ "studio": "pro",
+ "club": "PAR",
+ "batch": 1,
+ "subject": "bear",
+ "town": "Paradise",
+ "letters": {
+  "theme": "P",
+  "subject": "P",
+  "dual": "PB"
+ },
+ "palette": {
+  "p": "#0e8a8e",
+  "s": "#07434b",
+  "e": "#bfe7e2",
+  "w": "#ffffff",
+  "k": "#0a0e12",
+  "a": "#ff5a14"
+ },
+ "about": {
+  "action": "A grizzly at full charge, hump high and head low, three-quarter, the near paw thrown forward with every claw out; speed cuts trail off the rump.",
+  "head": "The same grizzly close up: three-quarter roar over the shoulder hump, blaze eyes under a V of brow, the muzzle lit like the face of a card.",
+  "theme": "The rolling P: a sheared slab P extruded into a die, the counter its red one-pip, two pips on the lit top and three on the side; Rolling Paradise in one letter.",
+  "subject": "The bear is the bowl: the P's bowl is drawn as the grizzly's head in profile, ear for a serif, the counter cut as its brow-shadowed eye line, fangs in the notch.",
+  "dual": "P and B woven: the teal P and the ice B lock like two links, the B's stem over the P's bowl, the P's bowl over the B."
+ }
+}
