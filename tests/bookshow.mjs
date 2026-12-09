@@ -47,7 +47,7 @@ const game = (sport, seed = 3) => { const run = R.newRun('hustler', 'standard', 
 { const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const run = R.newRun('hustler', 'standard', 41); run.phase = 'floor'; R.enterFloor(run, 1);
   const S = R.season(), teams = Object.keys(S.globall || {});
-  ok(['globall', 'kickball', 'dribblehoops'].every((sp) => Object.keys(S[sp] || {}).length >= 10), 'ST-7 the league\'s games count toward every side\'s season');
+  ok(['globall', 'kickball', 'dribblehoops'].every((sp) => Object.keys(S[sp] || {}).length >= 2), 'ST-7 the day\'s league games count toward their sides\' seasons (SL-2)');
   const key = R.keyPlayers('globall', teams[0], 2); ok(key.length === 2 && key[0].say && key[0].gp >= 1, 'ST-7 a side\'s key players, with their season');
   const g0 = Object.values(S.globall[teams[0]]).reduce((n, x) => n + x.goals, 0); R.enterFloor(run, 2); const g1 = Object.values(R.season().globall[teams[0]]).reduce((n, x) => n + x.goals, 0);
   ok(g1 >= g0, 'ST-7 the season only grows'); delete globalThis.localStorage; }

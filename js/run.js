@@ -812,7 +812,7 @@ function settleProps(run, ev) {
   const pool = ev.props || []; if (!pool.length) return;
   const B = D.TUNING.book, tell = B.propTell !== false && TV_GAMES[ev.sport];
   let shown;
-  if (!tell) shown = LN.pickProps(pool);
+  if (!tell) shown = LN.pickProps(pool.filter((x) => !ev.field.some((f) => f.mk?.[`prop:${x.id}`]?.off))); // (a prop with a side not on the board is not one to show)
   else {
     const m = TV_GAMES[ev.sport](matchSeed(run, ev.key), ev, { main: true }), sheet = sheetOf(ev.sport, m, { clubs: ev.field.map((x) => x.club), names: ev.field.map((x) => x.name) });
     const count = new Map(pool.map((pr) => [pr, LN.propCount(ev.sport, pr, sheet, m)])); shown = [];
@@ -824,7 +824,7 @@ function settleProps(run, ev) {
       const want = (truth, k) => { // (at its own line first, then a line moved to fit)
         for (const x of grp) { if (k <= 0) return 0; if (!free(x) || ev.field.some((f) => f.mk?.[`prop:${x.id}`]?.off)) continue; /* (a side of it not on the board: not one to show) */ const c = count.get(x); if (truth ? c >= x.n : c < x.n) { take(x, x.n); k--; } }
         // (a line moved: the one whose new line is nearest an even bet, so both sides stay on the board)
-        const moves = grp.filter((x) => free(x) && (truth ? count.get(x) >= 1 : true)).map((x) => { const n = truth ? count.get(x) : count.get(x) + 1; const o = LN.overAt(x.stat, x.mean, n); return { x, n, o, d: Math.abs(o - 0.45) }; }).filter((m) => m.o > 0.18 && m.o < 0.78) /* (both sides still priced once the margin is on) */.sort((a, b) => a.d - b.d); // (a line so far off its price is not worth showing)
+        const moves = grp.filter((x) => free(x) && (truth ? count.get(x) >= 1 : true)).map((x) => { const n = truth ? count.get(x) : count.get(x) + 1; const o = LN.overAt(x.stat, x.mean, n); return { x, n, o, d: Math.abs(o - 0.45) }; }).filter((m) => m.o > 0.2 && m.o < 0.74) /* (both sides still priced once the margin is on) */.sort((a, b) => a.d - b.d); // (a line so far off its price is not worth showing)
         for (const mv of moves) { if (k <= 0) return 0; if (!free(mv.x)) continue; take(mv.x, mv.n); k--; }
         return k; };
       const short = want(true, size - lies); want(false, Math.min(lies, Math.ceil((size - lies - short) / 2))); // (a truth missing: fewer lies too, never a lie alone)
@@ -834,6 +834,7 @@ function settleProps(run, ev) {
   const keep = new Set(shown.map((x) => x.id));
   for (const pr of pool) if (!keep.has(pr.id)) for (const x of ev.field) delete x.mk[`prop:${pr.id}`];
   for (const pr of shown) if (pr.moved) priceProp(ev.field, pr, LN.overAt(pr.stat, pr.mean, pr.n), pr.vig);
+  shown = shown.filter((pr) => { const off = ev.field.some((f) => f.mk?.[`prop:${pr.id}`]?.off); if (off) for (const x of ev.field) delete x.mk[`prop:${pr.id}`]; return !off; }); // (a moved line priced off the board, once the margin is on: not shown)
   ev.props = shown.map(({ id, tier, stat, side, player, line, n }) => ({ id, tier, stat, side, player, line, n }));
 }
 // a line as the board writes it: −1.5, +1.5

@@ -9,7 +9,7 @@ export const WEEK_DAYS = 5;
 // finds it: days into its year), perDay[weekday] (how many games on that day of the week; a team plays at most once a
 // week where pairs: 'week', else at most once a day)
 export const SEASONS = {
-  gridiron: { weeks: 14, off: 6, at: 12, perDay: [0, 1, 0, 4, 1], pairs: 'week' },
+  gridiron: { weeks: 14, off: 6, at: 12, perDay: [0, 1, 0, 9, 2], pairs: 'week' }, // (GT-7 twenty-four teams: twelve games a week)
   globall: { weeks: 22, off: 5, at: 40, perDay: [0, 3, 0, 3, 3], pairs: 'day' },
   kickball: { weeks: 26, off: 8, at: 120, perDay: [3, 3, 3, 3, 3], pairs: 'day' },
   dribblehoops: { weeks: 18, off: 7, at: 75, perDay: [3, 2, 3, 2, 4], pairs: 'day' },

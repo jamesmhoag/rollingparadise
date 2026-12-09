@@ -15,6 +15,7 @@ import { TUNING } from '../content/tuning.js';
 import { ANIMALS } from '../content/packers.js';
 import { clamp, RNG } from '../util.js';
 import { tvBreaks, teamBets, signOff } from './teamgame.js';
+import { KINDS as BEASTS } from '../content/beasts.js';
 import { playSnap, PLAYS_OF, PASSES, RUNS as RUN_PLAYS, FB_FORMS, shoot1, trialOf, thing } from './gridsim.js';
 import { PLAYBOOK, playbook, playOf, defDesigns, PERSONNEL, fits, DEF_BOOK, defFits, downSays } from '../content/gridplaybook.js';
 import { GRID_MATCH } from '../content/gridmatch.js';
@@ -806,7 +807,8 @@ export function broadcast(m) {
         add('desk', 4.5, { scene: 'desk' }); add('half', CARD_SECS, { scene: 'card', card: 'half' });
         add('fankick', 7, { scene: 'halftime', show: 'kick', good: rng.chance(0.45), hype: 0.6, call: { key: 'tv.gi.call.fankick' } });
         tv.fixed('half');
-        add('race', 8, { scene: 'halftime', show: 'race', order: rng.weighted([[2, 0, 1], [2, 1, 0], [0, 2, 1], [1, 2, 0], [0, 1, 2]], (o) => [6, 2, 2, 1, 1][[[2, 0, 1], [2, 1, 0], [0, 2, 1], [1, 2, 0], [0, 1, 2]].findIndex((x) => x.join() === o.join())]), hype: 0.8, call: { key: 'tv.gi.call.race' } });
+        const homeM = GRID[(m.teams?.[0]?.team ?? m.teams?.[0] ?? 0) % GRID.length]?.mascot; /* (GT-7 a mascot that is no racing beast races the fan alone: no live animal of it to run) */
+        if (!BEASTS[homeM]) add('race', 8, { scene: 'halftime', show: 'race', order: rng.weighted([[0, 1], [1, 0]], (o) => (o[0] === 1 ? 2 : 1)), hype: 0.8, call: { key: 'tv.gi.call.race' } }); else add('race', 8, { scene: 'halftime', show: 'race', order: rng.weighted([[2, 0, 1], [2, 1, 0], [0, 2, 1], [1, 2, 0], [0, 1, 2]], (o) => [6, 2, 2, 1, 1][[[2, 0, 1], [2, 1, 0], [0, 2, 1], [1, 2, 0], [0, 1, 2]].findIndex((x) => x.join() === o.join())]), hype: 0.8, call: { key: 'tv.gi.call.race' } });
       } else if (e.q === 1 || e.q === 3) tv.window('quarter', true);
       continue;
     }

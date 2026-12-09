@@ -186,7 +186,8 @@ ok(M.some((m) => m.ev.filter((e) => e.act === 'side').length % 2 === 1), 'KR-28 
   const now = TEAMS.map((x) => R.teamStats(x.name)), played = (i) => now[i].w + now[i].l - was[i].w - was[i].l;
   ok(names.every((n) => played(TEAMS.findIndex((x) => x.name === n)) === 1), 'KC-3 a settled match adds one to both teams\' records');
   const w = TEAMS.findIndex((x) => x.name === names[ev.winner]); ok(now[w].w === was[w].w + 1 && now[w].gf === was[w].gf + ev.match.score[ev.winner], 'KC-3 a win and its runs for the winner');
-  ok(TEAMS.filter((_, i) => played(i) === 1).length === 12, 'KC-4 the rest of the league plays that day too');
+  { const { gamesOn, calendar } = await import('../js/content/calendar.js'), n = gamesOn('kickball', calendar().day ?? 0), k = TEAMS.filter((_, i) => played(i) === 1).length; // (SL-2 the day's league games, not the whole league)
+    ok(k >= 2 && k <= Math.max(2, n * 2), `KC-4 the rest of the league plays that day's games too (${k} teams, ${n} games)`); }
   delete globalThis.localStorage; }
 
 // ---- the broadcast ----

@@ -53,6 +53,18 @@ const NAMES = [
   'General Churn Rocketa Nimble Plume Oxen Citadel Flag Gear Spar Moat Gale Atlas Brunt Raze Gripper Hunt Jinx Glue Beacon Lantern Rowe Leg Glider',
   'Sniper Grinder Turbo Twist Swallow Bullock Keep Paver Crank Lintel Dyke Squall Colossus Hefty Blight Hold Chase Vapor Leech Owl Sentinel Thorne Pegg Loft',
   'Captain Trucker Bullet Slip Wisp Steer Rampart Tile Ratchet Rafter Levee Cyclone Monolith Bulky Plunder Vise Stalker Flit Shadower Signal Warden Gale Blast Sail',
+  'Barley Thicket Scurry Hop Bramble Clover Burrow Loam Furrow Sod Warren Thistle Hollow Root Dig Snip Thump Bounce Nibble Tuft Whisker Fern Dandy Puff',
+  'Stallion Gallop Canter Trot Mane Bridle Saddle Halter Stirrup Farrier Bronco Mustang Paddock Forelock Fetlock Withers Spur Lasso Buckle Rein Haycart Corral Shoe Pommel',
+  'Prairie Stampede Horn Hoof Range Grazer Sage Dusty Tumble Bluff Chuck Bramwell Drover Ridgely Gulch Coyle Drift Scrub Mesquite Pinto Cassidy Ranger Bolo Yonder',
+  'Granite Silverback Summit Crag Peak Boulder Scree Talus Gusty Cliff Ledger Cairn Alpen Morrow Tor Shale Basalt Frost Hightower Ascent Rook Pinnacle Gale Updraft',
+  'Tusker Bristle Pine Spruce Cedar Larch Sleet Hoar Rime Timber Snowcap Glacier Hemlock Frostbite Chill Icicle Quill Rooter Snout Bramble Grunt Wallow Tamarack Fir',
+  'Outback Boomer Jumper Dingo Mallee Spinifex Bluey Billabong Swag Dusty Ochre Mulga Coolabah Wombat Jackeroo Drongo Brumby Gully Sandy Dune Ridge Bandit Kicker Pouch',
+  'Lily Croak Ripple Spring Puddle Bog Marsh Leap Splash Pond Tadpole Reed Bullrush Cattail Mossy Glimmer Murmur Brook Rill Dew Sedge Peeper Fennel Willow',
+  'Swarm Chirp Blossom Petal Meadow Pollen Thrum Buzz Hopper Clove Sepal Nectar Bloom Stem Bramble Hum Whirr Skitter Leaf Sprig Lavender Posy Hayseed Breeze',
+  'Thorn Gore Brander Matador Toro Barb Hedger Briar Spike Ironhorn Charge Snort Rodeo Stomp Paw Brawler Butch Bully Brindle Steers Arena Bramble Cape Picador',
+  'Honk Gander Paddy Rice Monsoon Sodden Mire Wader Gosling Flock Plume Down Silt Puddler Squall Rainey Muddle Mudflat Drizzle Fen Quack Mallard Pintail Nimbus',
+  'Grace Swanson Lagoon Canal Reedy Glide Feather Lark Pirouette Elegance Mute Cygnet Willowby Ripley Arch Bridge Lock Weir Barge Tow Lantern Ferry Oar Gondola',
+  'Shell Coral Tide Reef Kelp Current Lagoonie Brine Anemone Shoal Snapper Drifter Barnacle Surf Wave Salt Spray Undertow Pearl Atoll Nautilus Sandbar Ebb Flipper',
 ];
 const KEYS = Object.keys(SHAPE.QB);
 // MX-2 (docs/MATCHUPS.md) every player's PAST (power, agility, speed, technique) in each of ten skills: carrying,
@@ -131,4 +143,18 @@ export const GRID = [
   team(9, 'Lagoon Otters', 'LAG', 'Lagoon Stadium', 'light', 'halves', 'otter', 5, 12, 301, 410, -1, 0.5, 0.55, 0.3),
   team(10, 'Glacier Ravens', 'GLA', 'Glacier Field', 'dark', 'plain', 'raven', 8, 9, 345, 355, 0, 0.45, 0.45, 0.55),
   team(11, 'Sunset Camels', 'SUN', 'Sunset Bowl', 'light', 'stripes', 'camel', 7, 10, 339, 371, -1, 0.55, 0.5, 0.25),
+  // GT-7 the league grown to twenty-four: twelve more, from the land round the House (its hills and plains, its peaks
+  // and pines, its terraces, springs and fields, its hedges, paddies, canals and reefs), each with a beast of its own
+  team(12, 'Burrow Hills Rabbits', 'BUR', 'Burrow Hills Bowl', 'light', 'plain', 'rabbit', 9, 8, 359, 350, 0, 0.5, 0.45, 0.3),
+  team(13, 'Veld Horses', 'VLD', 'Vast Veld Park', 'dark', 'stripes', 'horse', 10, 7, 372, 344, 1, 0.55, 0.5, 0.3),
+  team(14, 'Pasture Bison', 'PAS', 'Pasture Plains Field', 'dark', 'plain', 'bison', 11, 6, 389, 331, 1, 0.7, 0.35, 0.25),
+  team(15, 'Morning Peaks Gorillas', 'PKS', 'Morning Peaks Stadium', 'dark', 'hoops', 'gorilla', 8, 9, 351, 360, 0, 0.6, 0.55, 0.45),
+  team(16, 'Frigid Pines Boars', 'FRG', 'Pine Sanctuary Field', 'light', 'halves', 'boar', 6, 11, 312, 388, -1, 0.65, 0.6, 0.5),
+  team(17, 'Terrace Kangaroos', 'TER', 'Parched Terrace Bowl', 'light', 'sash', 'kangaroo', 9, 8, 366, 362, 0, 0.4, 0.5, 0.35),
+  team(18, 'Wellspring Frogs', 'WEL', 'Wellspring Park', 'light', 'stripes', 'frog', 7, 10, 334, 369, -1, 0.45, 0.4, 0.3),
+  team(19, 'Blossom Field Locusts', 'BLO', 'Fragrant Blossom Field', 'dark', 'sash', 'locust', 8, 9, 347, 352, 0, 0.35, 0.6, 0.55),
+  team(20, 'Bramble Bulls', 'BRB', 'Barbed Bramble Arena', 'dark', 'halves', 'bull', 12, 5, 405, 329, 2, 0.6, 0.65, 0.4),
+  team(21, 'Paddy Geese', 'PDY', 'Sodden Paddy Field', 'light', 'hoops', 'goose', 5, 12, 298, 401, -2, 0.5, 0.3, 0.25),
+  team(22, 'Reed Canal Swans', 'CNL', 'Sunken Reed Stadium', 'light', 'plain', 'swan', 10, 7, 368, 346, 1, 0.4, 0.4, 0.35),
+  team(23, 'Coral Bath Turtles', 'CRL', 'Coral Bath Coliseum', 'dark', 'stripes', 'turtle', 7, 10, 328, 372, -1, 0.6, 0.35, 0.3),
 ];

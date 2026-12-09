@@ -44,8 +44,8 @@ Every tune and every loop layer also comes as a chiptune version in `assets/musi
 
 The Grid Iron marks are vector art (`js/content/gridlogos.js`), drawn at whatever size the picture wants them. Their mascots are side-on silhouettes in `js/content/logoart.js`:
 
-- bear, elk, vulture, elephant, scorpion, heron, raven and camel from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/);
-- hippo and otter from [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+- bear, elk, vulture, elephant, scorpion, heron, raven, camel, rabbit, bison, gorilla, boar, kangaroo, bull, goose, swan and turtle from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/);
+- hippo, otter, horse, frog and locust from [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
 - wolf and crocodile drawn for this game.
 
 Their lettering is the outlines of the display faces in `assets/fonts/` (SIL OFL), cut into `js/content/logofonts.js` by `tools/logo-fonts.py`.

@@ -1244,15 +1244,15 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       return;
     }
     // the race: from the far 10 down the near sideline; the order they finish in is the beat's (0 the fan, 1 the mascot, 2 the beast)
-    const order = b.order || [2, 0, 1], speed = order.map((_, who) => 1 - order.indexOf(who) * 0.07), z = MID - 3, A = [], u = clamp(k * 1.15, 0, 1);
+    const order = b.order || [2, 0, 1], speed = [0, 1, 2].map((who) => 1 - Math.max(0, order.indexOf(who)) * 0.07), z = MID - 3, A = [], u = clamp(k * 1.15, 0, 1);
     const xOf = (who) => -40 + 80 * ease(Math.min(1, u * speed[who] * 1.08));
     A.push({ team: -1, at: [xOf(0), z - 3], key: u < 1 ? 'run' : 'up', head: [60, z - 3], v: 8, look: { ...sd.kit[0], thigh: K }, animal: cast.racer, subject: 0 });
     // the mascot: a costume in the beast's coat, the big round head
     A.push({ team: -1, at: [xOf(1), z], key: u < 1 ? 'run' : 'clap', head: [60, z], v: 7, look: { skin: M, sleeve: M, suit: M, thigh: M, legs: M, shoes: K }, animal: 'hog', size: 1.1, subject: 0 });
-    const fo = clamp((xOf(0) + xOf(1) + xOf(2)) / 3, -38, 38), c = close([fo - 3, 3.2, z + 11], [fo + 2, 1, z], 0.8);
+    const fo = clamp(order.reduce((a2, w2) => a2 + xOf(w2), 0) / order.length, -38, 38), c = close([fo - 3, 3.2, z + 11], [fo + 2, 1, z], 0.8);
     const beastAt = [xOf(2), z + 3.2];
     paint(scr, c, sd, { ...b, cheer: 0, hype: 0.8 }, sec, A, null, (list) => {
-      const s = onScreen(c, [beastAt[0], 0, beastAt[1]]); if (!s) return;
+      const s = onScreen(c, [beastAt[0], 0, beastAt[1]]); if (!s || !order.includes(2)) return; // (GT-7 no live animal for a mascot that is no racing beast)
       list.add(s[2], () => { const model = steed(mascot, { phase: (sec * 2.6) % 1, gait: u < 1 ? 'run' : 'stand', jockey: null }); drawSteed(scr, c, model, [beastAt[0], 0, beastAt[1]], [1, 0, 0], null, 1.9); });
     });
     if (u >= 1) scr.said = t(`tv.gi.race.${order[0]}`, { beast: mascot });

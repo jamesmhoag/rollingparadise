@@ -11,6 +11,7 @@ import { momentsOf } from '../js/sport/highlights.js';
 import { gridironChannel, gridironStudio, formation } from '../js/ui/channels/gridiron.js';
 import { GRID, OFFENCE, DEFENCE, SQUAD, SKILLS } from '../js/content/gridteams.js';
 import { KINDS as BEASTS } from '../js/content/beasts.js';
+import { MASCOT_ART } from '../js/content/logoart.js';
 import { KIT_PATTERNS } from '../js/content/clubs.js';
 import { ANIMALS } from '../js/content/packers.js';
 import { t } from '../js/text.js';
@@ -27,8 +28,8 @@ ok(R.marketsOf('gridiron').join() === 'win,by7,by14,spread', 'GS-2 the bets: to 
 // ---------- the field and the teams (Stage 20) ----------
 ok(GI.LEN === 100 && Math.abs(GI.WID - 160 / 3) < 1e-9 && GI.END === 10, 'GF-1 the field: 100 yards by 53 1/3, end zones 10 deep');
 ok(GI.dirOf(0, 1) === -GI.dirOf(0, 2) && GI.dirOf(0, 1) === -GI.dirOf(1, 1), 'GR-15 the sides attack opposite goals and change ends each quarter');
-ok(GRID.length === 12 && new Set(GRID.map((x) => x.code)).size === 12, 'GT-3 twelve teams, each its own code');
-ok(GRID.every((x) => BEASTS[x.mascot]), 'GT- every mascot is one of Beast Racing\'s beasts');
+ok(GRID.length === 24 && new Set(GRID.map((x) => x.code)).size === 24, 'GT-3 GT-7 twenty-four teams, each its own code');
+ok(GRID.slice(0, 12).every((x) => BEASTS[x.mascot]) && GRID.every((x) => MASCOT_ART[x.mascot]), 'GT- GT-7 the first twelve mascots are Beast Racing\'s beasts; every mascot has its mark');
 ok(GRID.every((x) => x.stadium && KIT_PATTERNS.includes(x.kit.pattern) && ['light', 'dark'].includes(x.kit.shirt)), 'GF-2 every team has a stadium and a kit');
 ok(GRID.every((x) => x.squad.length === 24 && x.squad.map((p) => p.pos).join() === SQUAD.join()), 'GT-1 a squad of 24: the offence, the defence, a kicker and a punter');
 ok(OFFENCE.length === 11 && DEFENCE.length === 11, 'GT-1 eleven a side');

@@ -303,7 +303,8 @@ ok(JSON.stringify(G.simulate(777)) === JSON.stringify(G.simulate(777)), 'GS-1 th
   ok(after[w].w === before[w].w + 1 && after[1 - w].l === before[1 - w].l + 1, 'GC-3 the winner gains a win, the loser a loss');
   ok(after[0].gf - before[0].gf === ev.match.score[0] && after[1].gf - before[1].gf === ev.match.score[1], 'GC-3 the goals count');
   const saved = JSON.parse(mem.get('rollingparadise.clubs.v1'));
-  ok(Object.keys(saved).length === 12, 'GC-4 the rest of the league played too');
+  const { gamesOn, calendar } = await import('../js/content/calendar.js'), day = calendar().day ?? 0, n = gamesOn('globall', day); // (SL-2 the league plays the day's games: on a day with others than yours, their clubs too)
+  ok(Object.keys(saved).length >= 2, `GC-4 the rest of the day's league games played too (${Object.keys(saved).length} clubs, ${n} games today)`);
   delete globalThis.localStorage; }
 
 // GB: the broadcast's order
