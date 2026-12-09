@@ -14,8 +14,9 @@ import * as GI from '../../sport/gridiron.js';
 import { queuePractice } from '../../sport/gridpractice.js';
 import { idleTask } from '../spare.js';
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
-import { logoMask, logoSpec, faceOf, wordShape } from '../../content/gridlogos.js';
+import { logoMask, logoSpec } from '../../content/gridlogos.js';
 import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
+import { printFor } from '../kitprint.js';
 import { DEBUG } from '../debugflags.js';
 import { standAt, bandAt, crewAt, cheerAt, gridOld, lieOld, catchAt } from '../gridmoves.js';
 import { RIG } from '../sportbody.js';
@@ -60,13 +61,8 @@ const man = (sd, team, i, raw = false) => sd.c[team].squad[raw ? i : sd.lu?.[tea
 const HELMET = { [W]: GEAR.helmet(S, W), [S]: GEAR.helmet(K, H) }, CAP = { [W]: GEAR.cap(W), [S]: GEAR.cap(S) }, HEADSET = GEAR.headset(), CALLER = { [W]: [...CAP[W], ...HEADSET], [S]: [...CAP[S], ...HEADSET] };
 // GT-4c the shirt's print: his number front and back, his kind's three letters across the back, the club's mark at the
 // collar (its mascot bare, in the TV's greens), all in the tone that stands off the shirt
-const markFn = (team) => (u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return null; const g = logoMask(logoSpec(team), 8, { bare: true })[Math.floor(v * 8) * 8 + Math.floor(u * 8)]; return g ? toneOfPart(team, g) : null; };
 const gearOf = (sd, team, i, raw = false) => { const p = man(sd, team, i, raw), lt = sd.kit[team].suit === W;
-  return { look: sd.kit[team], animal: p.animal, pat: sd.pat[team], accent: sd.accent[team], gear: HELMET[sd.cap[team]], print: printOf(sd, team, p, lt) }; };
-// (each man's print once: his kind and number cut in his club's face)
-const PRINTS = new Map();
-function printOf(sd, team, p, lt) { const code = sd.c[team].code, key = `${code}:${p.num}:${p.animal}:${lt ? 1 : 0}`; let o = PRINTS.get(key); if (o) return o; const kin = String(p.animal || '').toUpperCase().slice(0, 3), face = faceOf(code);
-  o = { num: p.num, kin, tone: lt ? S : W, mark: (sd.marks ||= [markFn(sd.c[0]), markFn(sd.c[1])])[team], kinShape: kin ? wordShape(kin, face) : null, numShape: p.num != null ? wordShape(String(p.num), face) : null }; PRINTS.set(key, o); if (PRINTS.size > 400) PRINTS.delete(PRINTS.keys().next().value); return o; }
+  return { look: sd.kit[team], animal: p.animal, pat: sd.pat[team], accent: sd.accent[team], gear: HELMET[sd.cap[team]], print: printFor(sd.c[team], p, lt) }; };
 
 // ---------- the field (GF-1, GF-2) ----------
 // The world: x along the field from midfield (the goal lines at ±50, the end lines at ±60), z across it (the near

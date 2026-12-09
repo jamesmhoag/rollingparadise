@@ -2166,3 +2166,5 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .lg-libnow { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
 .lg-tvsize { display: flex; flex-direction: column; align-items: center; }
 .lg-tip { gap: 6px; align-items: center; }
+.kt-side { display: flex; flex-direction: column; gap: 8px; }
+.kt-size canvas { image-rendering: pixelated; margin-right: 6px; }

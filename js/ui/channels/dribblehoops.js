@@ -7,6 +7,7 @@
 // Every player is a hooper (ui/hooper.js): their own body, by their height and build, moving as basketball is played,
 // with one of the twelve animals' heads. Everything here is a function of
 // the moment, so the same second always draws the same picture.
+import { printFor } from '../kitprint.js';
 import { fitWords } from '../fitwords.js';
 import { stinger, stingerAt, replayEdges } from '../station.js';
 import { W, E, S, K, H, M, darker, LADDER, screen, TV_W as SW, TV_H as SH, textWidth, SAFE_X, SAFE_Y } from '../pix.js';
@@ -43,7 +44,7 @@ const BOTH = { on: 'both' };
 export function people(who) { const sd = sides({ clubs: who.teams, records: who.records, forms: who.forms }, HOOPS); sd.ix = who.teams; sd.bare = sd.look.map((l) => ({ ...l, bare: true, sleeve: l.skin })); return sd; } // (a singlet: the arms and shoulders bare)
 const man = (sd, team, id) => DH.playerOf(sd.ix[team], id);
 // (a player as drawn: their side's colours on their own body)
-const kitOf = (sd, tm, id) => { const p = man(sd, tm, id); return { side: tm, id, look: sd.bare[tm], pat: sd.pat[tm], accent: sd.accent[tm], animal: p.animal, ft: p.ft, B: bodyOf(p) }; };
+const kitOf = (sd, tm, id) => { const p = man(sd, tm, id); return { side: tm, id, look: sd.bare[tm], pat: sd.pat[tm], accent: sd.accent[tm], print: printFor(sd.c[tm], p, sd.tone?.[tm] === 'light'), animal: p.animal, ft: p.ft, B: bodyOf(p) }; };
 const short = (s) => fitWords(String(s).toUpperCase(), 20); // (whole words: A-4)
 
 // ---------- the building ----------
@@ -545,7 +546,7 @@ function paintLit(scr, c, sc, b, sec, sd, clocks, end, near = null, kick = null)
     // (h: how tall they stand in the picture; a close-up's head noted too, what a graphic must keep off: A-13)
     const hh = (c.F * B.unit * HEIGHT) / on[2]; if (a.kt.side != null && hh > 40) seen(scr, 'part', on[0], on[1] - hh * 0.92, { side: a.kt.side });
     if (a.kt.side != null && scr.note('actor', on[0], on[1] - 8, { side: a.kt.side, id: a.kt.id, animal: a.kt.animal, h: hh })) continue;
-    list.add(on[2], () => { const sk = skOf(a); stood(scr, c, x, z, [a.h[0], -a.h[1]], B.unit, null, a.kt.look, { animal: a.kt.animal, pat: a.kt.pat, accent: a.kt.accent, build: B, up: a.up, sk, headSize: B.headSize, headTurn: sk.look * (B.left ? -1 : 1), nod: sk.nod, shadow: false }); });
+    list.add(on[2], () => { const sk = skOf(a); stood(scr, c, x, z, [a.h[0], -a.h[1]], B.unit, null, a.kt.look, { animal: a.kt.animal, pat: a.kt.pat, accent: a.kt.accent, print: a.kt.print, build: B, up: a.up, sk, headSize: B.headSize, headTurn: sk.look * (B.left ? -1 : 1), nod: sk.nod, shadow: false }); });
   }
   const sp = spinOf(c, sc.spin, sec);
   for (const bl of sc.ball ? [sc.ball, ...(sc.balls || [])] : sc.balls || []) list.ball([wx(bl[0]), Math.max(0.4, bl[2]), wz(bl[1])], 0.42, (x, y, r) => hoopBall(scr, x, y, r, bl === sc.ball ? sp : null), true); // (in the turn of the spot under it: a body in front of it hides it; a shootaround's many)

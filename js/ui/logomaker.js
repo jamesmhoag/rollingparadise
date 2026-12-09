@@ -30,8 +30,12 @@ function tvPicture(spec, n, z, bare = false) {
 const svgBox = (spec, w, cls = '') => { const d = h('div', { class: `lg-svg ${cls}` }); d.innerHTML = logoSvg(spec, w); return d; };
 export const logoKeys = () => MARKED.map((tm) => tm.key);
 // the teams by league, each league under its name (Grid Iron's twelve, Kickball's twenty-four)
+// (the clubs by league under their leagues' names, each its button: table, the build table its changes are in; body: the
+// button's own content)
+export const leagueList = (key, pick2, table, body) => MARKED.flatMap((tm, i) => [...(i === 0 || MARKED[i - 1].league !== tm.league ? [h('h4', { class: 'lg-league', text: t(`logo.league.${tm.league}`) })] : []),
+  h('button', { class: `b-item ${key === tm.key ? 'on' : ''} ${B.changed(D.subPath(table, tm.key)) ? 'ch' : ''}`, onclick: () => pick2(tm.key) }, ...body(tm))]);
 export function logoList(key, pick2) {
-  return MARKED.flatMap((tm, i) => [...(i === 0 || MARKED[i - 1].league !== tm.league ? [h('h4', { class: 'lg-league', text: t(`logo.league.${tm.league}`) })] : []), h('button', { class: `b-item ${key === tm.key ? 'on' : ''} ${B.changed(D.subPath('LOGOS', tm.key)) ? 'ch' : ''}`, onclick: () => pick2(tm.key) }, h('span', { class: 'row' }, svgBox(specOf(tm.key), 26, 'lg-thumb'), h('b', { text: ` ${tm.name}` })), h('small', { text: tm.code }))]);
+  return leagueList(key, pick2, 'LOGOS', (tm) => [h('span', { class: 'row' }, svgBox(specOf(tm.key), 26, 'lg-thumb'), h('b', { text: ` ${tm.name}` })), h('small', { text: tm.code })]);
 }
 // starting points: the design houses (content/gridlogos.js HOUSES), from the team's own animal, name and colours
 const NEW = { sym: (_, code, tm) => ({ k: 'sym', str: (tm?.place || code || '?')[0], font: 'graduate', treat: [], x: 0.5, y: 0.5, size: 0.7, r: 0, fill: 'p', detail: 'a', line: 0.02, lineFill: 'a' }), shape: () => ({ k: 'shape', id: 'circle', x: 0.5, y: 0.5, w: 0.6, h: 0.6, r: 0, fill: 'a' }), art: (A) => ({ k: 'art', id: A, x: 0.5, y: 0.5, size: 0.6, r: 0, fill: 'p' }), text: (_, code) => ({ k: 'text', str: code, font: 'graduate', x: 0.5, y: 0.5, size: 0.22, track: 0.06, arc: 0, r: 0, fill: 'w', line: 0.015, lineFill: 'k' }) };

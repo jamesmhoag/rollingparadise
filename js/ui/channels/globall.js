@@ -5,6 +5,7 @@
 // view for each kick-off; the shootout from behind the kicker; and, for a goal shown again in the studio show, a camera
 // somewhere else in the ground. Everyone is one of the twelve animals, and an athlete (ui/athlete.js).
 // Everything here is a function of the moment, so the same second always draws the same picture.
+import { printFor } from '../kitprint.js';
 import { RIG, drawSport, gaitRun } from '../sportbody.js';
 import { stinger, stingerAt, replayEdges, logo, lockupSize } from '../station.js';
 import { stopPlan, shotIn } from '../cutaway.js';
@@ -193,7 +194,7 @@ function actor(scr, pose, x, y, dir, z, look, animal, sec, o = {}) {
   const round = o.plane === 'front' || o.plane === 'back' || Math.abs(o.turn || 0) > 0.25, heads = round ? { head3: head3(animal, { turn: Math.sin(sec * 1.3 + x) * 0.5, size: roundSize(animal) }) } : { head: (J) => headFor(animal, J, dir, o.as || 'stand', sec, headScale(z, animal)) }; // (one size against the body at every zoom, either way it faces: AN-10, AN-11)
   // (the sport rig, sportbody.js: the same pose on the anatomical body, its animal's head in the round at every angle)
   const draw = RIG.on ? drawSport : athlete, hd = RIG.on ? { head3: head3(animal, { turn: round ? Math.sin(sec * 1.3 + x) * 0.5 : 0, size: roundSize(animal) }), head3size: roundSize(animal) } : heads;
-  const at = { x: Math.round(x), y: Math.round(y), z, dir, plane: o.plane, pitch: o.pitch, build, sk, pat: o.pat, accent: o.accent, prop: o.prop, ...hd }; // (prop: a ball held, drawn with the hands; pitch: the camera looking down on them, so what is further off stands higher)
+  const at = { x: Math.round(x), y: Math.round(y), z, dir, plane: o.plane, pitch: o.pitch, build, sk, pat: o.pat, accent: o.accent, print: o.print, prop: o.prop, ...hd }; // (prop: a ball held, drawn with the hands; pitch: the camera looking down on them, so what is further off stands higher)
   const j = draw(scr, pose, look, { ...at, dry: true });
   if (o.draw === false) return j; // (only where the pose puts its joints)
   if (o.shadow !== false) { const fx0 = Math.min(j[FB][0], j[FF][0], j[HIP][0]), fx1 = Math.max(j[FB][0], j[FF][0], j[HIP][0]); const lx = LIGHT.side * LIGHT.len * 9 * z * Math.abs(LIGHT.sx); scr.toneEllipse(Math.round((fx0 + fx1) / 2 + 2 + lx * 0.5), Math.min(SH - 2, (o.floor ?? Math.round(y)) + 1), Math.round((fx1 - fx0) / 2 + 2.2 * z + Math.abs(lx) * 0.5), Math.max(1, Math.round(z * 0.6)), 1); } // (their shadow on the grass: ST-3 drawn out the way the sun throws it)
@@ -216,7 +217,7 @@ export function sides(who, list = CLUBS) {
 // who is in place i now (sd.on: the beat's, GL-1: a substitute in his man's place), and a squad member by his own index
 const playerOf = (sd, team, i) => { const q = sd.c[team].squad; return q[sd.on?.[team]?.[i] ?? i] || q[0]; };
 const isKeeper = (sd, team, sq) => (sd.c[team].squad[sq]?.pos ?? (sq === 0 ? 'GK' : '')) === 'GK';
-function kitSq(sd, team, sq) { const gk = isKeeper(sd, team, sq); return { side: team, id: sq, look: gk ? keeperLook(sd.tone[team]) : sd.look[team], pat: gk ? 'hoops' : sd.pat[team], accent: gk ? K : sd.accent[team], animal: (sd.c[team].squad[sq] || sd.c[team].squad[0]).animal }; }
+function kitSq(sd, team, sq) { const gk = isKeeper(sd, team, sq); return { side: team, id: sq, look: gk ? keeperLook(sd.tone[team]) : sd.look[team], pat: gk ? 'hoops' : sd.pat[team], accent: gk ? K : sd.accent[team], print: gk ? null : printFor(sd.c[team], sd.c[team].squad[sq] || sd.c[team].squad[0], sd.tone[team] === 'light'), animal: (sd.c[team].squad[sq] || sd.c[team].squad[0]).animal }; }
 const lookOf = (sd, team, i) => (i === 0 ? keeperLook(sd.tone[team]) : sd.look[team]);
 const short = (s) => fitWords(String(s).toUpperCase(), 18); // (whole words: A-4)
 function callText(call, sd) {
@@ -1209,7 +1210,7 @@ export const runTo = (s, v, t1, stop) => (s < t1 ? v * s : v * t1 + v * Math.min
 // VA-3 each player's manner (ui/variety.js): from their name and number, a forward's showier and a defender's plainer
 const FLAIR = { FW: 0.85, MF: 0.55, DF: 0.3, GK: 0.35 };
 export const playerManner = (p, nums = {}) => mannerOf(`player:${p.name}:${p.num}`, { form: FLAIR[p.pos] ?? 0.5, ...nums });
-function kitOf(sd, team, i) { const p = playerOf(sd, team, i); return { side: team, id: i, look: lookOf(sd, team, i), pat: i ? sd.pat[team] : 'hoops', accent: i ? sd.accent[team] : K, animal: p.animal, manner: tire(playerManner(p), (sd.tired ?? 0) * (i ? 1 : 0.4)) }; } // (VA-5 worn by the match: a keeper less)
+function kitOf(sd, team, i) { const p = playerOf(sd, team, i); return { side: team, id: i, look: lookOf(sd, team, i), pat: i ? sd.pat[team] : 'hoops', accent: i ? sd.accent[team] : K, print: i ? printFor(sd.c[team], p, sd.tone[team] === 'light') : null, animal: p.animal, manner: tire(playerManner(p), (sd.tired ?? 0) * (i ? 1 : 0.4)) }; } // (VA-5 worn by the match: a keeper less)
 // (a pose unit along the legs, in the build's own units: athlete.js rig's legS)
 const legOf = (b) => { const B = BUILDS[b] || BUILDS.globall; return B.legS ?? (B.thigh + B.shin + B.ankle) / 9.2; };
 const isKeys = (a) => Array.isArray(a) && Array.isArray(a[0]) && typeof a[0][1] !== 'number';
@@ -1232,7 +1233,7 @@ export function drawAt(scr, anim, s, x, dir, kit, sec, o = {}) {
   // (for the checks, tools/anim-slide.mjs: every figure drawn, its pose and where, and the ground's pan under it)
   if (scr.poseLog && o.draw !== false) scr.poseLog.push({ pose: p, x, y: (o.y ?? FEET) - (o.lift || 0), row: o.y ?? FEET, lift: o.lift || 0, ...(globalThis.__poseStack ? { at: new Error().stack.split('\n')[2] } : {}), dir, scale: sc, build: kit.build || 'globall', id: kit.id, side: kit.side, as: o.as, view: o.view || 'side', pan: scr.groundPan ?? 0 });
   if (kit.side != null && o.draw !== false && scr.note('actor', x, (o.y ?? FEET) - (o.lift || 0) - (o.scale ?? BODY) * 9, { side: kit.side, id: kit.id, gk: kit.id === 0 && kit.pat === 'hoops', animal: kit.animal })) return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, draw: false }); // (left out for the camera check: its joints, nothing drawn)
-  return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, plane: o.view, pat: kit.pat, accent: kit.accent, build: kit.build, floor: o.floor ?? (o.lift ? o.y ?? FEET : undefined) });
+  return actor(scr, p, x, (o.y ?? FEET) - (o.lift || 0), dir, o.scale ?? BODY, kit.look, kit.animal, sec, { ...o, plane: o.view, pat: kit.pat, accent: kit.accent, print: kit.print, build: kit.build, floor: o.floor ?? (o.lift ? o.y ?? FEET : undefined) });
 }
 // spray off the grass behind a knee slide
 export function spray(scr, x, s, dir) { for (let i = 0; i < 9; i++) { const r = hash(i * 7 + Math.floor(s * 12)), px = x - dir * (4 + r * 16), py = FEET - 1 - Math.round(hash(i + 50 + Math.floor(s * 12)) * 7); scr.set(Math.round(px), py, r < 0.35 ? W : r < 0.7 ? H : M); } }
