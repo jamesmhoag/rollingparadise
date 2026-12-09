@@ -1425,7 +1425,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     if (b.kind === 'injury' || b.kind === 'helped') return injured(scr, b, k, sec);
     if (b.kind === 'signal') return whiteCap(scr, b, k, sec);
     // ---- the plays ----
-    if (b.chor) { const ne = b.next ?? b.e, plan = { p: E[b.chor.p], e: ne, after: b.chor.after, brk: b.chor.brk, line: b.chor.line }, tb = sec - b.chor.t0; // (ne: the play they go back for; the whistle's own shot carries the last play as its e)
+    if (b.chor && E[b.chor.p]) { const ne = b.next ?? b.e, plan = { p: E[b.chor.p], e: ne, after: b.chor.after, brk: b.chor.brk, line: b.chor.line }, tb = sec - b.chor.t0; // (ne: the play they go back for; the whistle's own shot carries the last play as its e)
       field(scr, b, k, sec, ne, tb, () => { const fo = focus(sec) || cached(ne, 0); return mainCam(fo[0], fo[1]); }, (x) => betweenAt(plan, x), plan); return; }
     const e = b.rp ? E[b.rp.i] : b.e;
     if (e && (e.act === 'snap' || e.act === 'kick' || e.act === 'punt' || e.act === 'fg')) {

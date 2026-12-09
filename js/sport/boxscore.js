@@ -116,7 +116,7 @@ function gridBox(bc, who) {
     if (e.act === 'fg') { idx = at(e.off, K_AT); what = e.kind === 'pat' ? 'pat' : 'fg'; n = e.dist; }
     else if (e.safety || pts === 2 && !e.td && !e.try) { idx = at(d, e.tk); what = 'safety'; }
     else if (e.try) { idx = at(e.off, e.car ?? e.runner); what = 'two'; }
-    else if (e.td) { const pick = e.pick6, side = pick ? d : e.act === 'kick' ? e.rec : e.act === 'punt' ? d : e.off; idx = pick ? at(d, e.picked) : at(side, e.car ?? e.runner); what = pick ? 'pick6' : e.act === 'kick' || e.act === 'punt' ? 'return' : e.kind === 'pass' ? 'tdpass' : 'tdrun'; n = e.yds ?? 0;
+    else if (e.td) { const pick = e.pick6, side = pick ? d : e.act === 'kick' ? e.rec : e.act === 'punt' ? d : e.off; idx = pick ? at(d, e.picked) : at(side, e.car ?? e.runner ?? e.who); /* (a kick's returner: who) */ what = pick ? 'pick6' : e.act === 'kick' || e.act === 'punt' ? 'return' : e.kind === 'pass' ? 'tdpass' : 'tdrun'; n = e.yds ?? 0;
       if (e.kind === 'pass' && !pick) { const qb = GI.playerOf(teams[side], at(side, 0)); extra = qb?.name || ''; } }
     if (what === 'pat') { const last = scoring.at(-1); if (last && last.side === t) { last.pat = true; last.score = s.slice(); prev = s.slice(); continue; } }
     scoring.push({ per: per(e.q), clock: mmss(Math.max(0, (GI.quarterSecs ? GI.quarterSecs(e.q) : 900) - (e.t ?? 0))), side: t, idx, name: idx >= 0 ? GI.playerOf(teams[t], idx)?.name || '' : '', what, n, from: extra, score: s.slice() });

@@ -794,6 +794,8 @@ export const TUNING = {
     betweenReal: 1, // GB-17 how much of the real time between plays the broadcast shows (1: all of it, as it passes)
     easeMin: 0.35, // GM-26 a man with no hurry in his job moves at least this share of his top speed …
     easeYds: 6, // … easing to it over this many yards from where he is going
+    zip: 20, // GM-40 a pass's pace, yards a second: this, …
+    zipArm: 10, // … and this more at arm 1 (the league's throws: 20 … 30 yards a second, as fast as the men are)
     gravity: 10.7, // GM-27 yards a second each second: how high a pass goes for its time in the air, how a loose ball falls and bounces
     rollDrag: 2.2, // GM-27 how quickly a loose ball on the grass skids and rolls to a stop (each second)
     carryYds: 12, // GM-24 an underneath zone man carries a vertical this far past his area's depth, up to the deep help

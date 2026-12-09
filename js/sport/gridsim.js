@@ -500,7 +500,7 @@ export function playSnap(ctx) {
         const k2 = (1.1 - Math.abs(pp)) / 1.1 * (1 - al / 2.5) * 1.6, sg2 = pp > 0 ? -1 : pp < 0 ? 1 : (a.i % 2 ? 1 : -1); sd2 += -uw0 * sg2 * k2; sw2 += ud0 * sg2 * k2; }
       if (sd2 || sw2) { const nd = ud0 + sd2, nw = uw0 + sw2, nl = hyp(nd, nw) || 1; ud0 = nd / nl; uw0 = nw / nl; } }
     // (GM-32, GM-40 along his way up to his power's acceleration; pulling up, going back and across by his agility's turn
-    // and plant; from a standstill the quicker of the two: gridbody.js steer, as the drills run it)
+    // and plant; from a standstill his acceleration: gridbody.js steer, as the drills run it)
     steer(a, ud0, uw0, Math.min(vmax(a) * slow * pace, l / DT), moOf(a), DT);
   };
   const stepMove = () => { for (const a of A) { a.pd = a.d; a.pw = a.w; if (t < a.downTo || t < (a.setTo ?? 0)) { a.vd = 0; a.vw = 0; continue; } a.d += a.vd * DT; a.w += a.vw * DT; } };
@@ -629,21 +629,37 @@ export function playSnap(ctx) {
   // a throw now gets there): open when nobody can get a hand to that spot by then (his reach, and the ground he covers
   // once he reacts to the throw), a man still tussling with him on his route counting as on him, a man in a block not
   const openOf = (r, drill = false) => { if (r.eng && r.eng.kind === 'route') return false; if (dist(QB, r) > lookOf(QB) * 2.5) return false; // (GM-31 a passer on the move sees only what is near: his look narrows with his speed)
-    const air0 = 0.3 + dist(QB, r) / (17 + 9 * QB.p.arm), sp = whereIn(r, air0);
-    let near = 9; for (const x of D) if (!x.eng || x.eng.kind === 'route') { const l = hyp(x.d - sp[0], x.w - sp[1]) - reachOf(x) - vmax(x) * Math.max(0, air0 - react(x)); if (l < near) near = l; } /* (GM-31 nobody who could get a hand on the spot before the ball does: his reach and the ground he makes once he reacts) */ const cover = D.find((x) => x.mark === r && x.job === 'man'); return (drill || !cover || cover.trail >= T.openTrail) && near >= body(r); };
-  const whereIn = (r, secs) => {
-    let p = [r.d, r.w], left = Math.max(hyp(r.vd, r.vw), vmax(r)) * secs; /* (led to where he will be in full stride: he takes it without breaking it) */ const pts = r.pts && r.job === 'route' ? r.pts.slice(Math.min(r.rt ?? 0, r.pts.length - 1)) : null;
-    if (!pts) return [Math.min(r.d + r.vd * secs, goal + 9.2), clamp(r.w + r.vw * secs, 0.5, WID - 0.5)];
-    let dir = [r.vd, r.vw];
-    for (const q of pts) { const l = hyp(q[0] - p[0], q[1] - p[1]); if (l > 1e-3) dir = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; if (l >= left) return [p[0] + dir[0] * left, p[1] + dir[1] * left]; left -= l; p = q.slice(); }
-    return ['go', 'seam', 'post', 'corner', 'slant', 'cross', 'drag'].includes(r.rname) ? [Math.min(p[0] + dir[0] * left, goal + 9.2), clamp(p[1] + dir[1] * left, 1, WID - 1)] : p; // (never past the back of the end zone: he runs out of room there)
+    const air0 = 0.3 + dist(QB, r) / (T.zip + T.zipArm * QB.p.arm), sp = whereIn(r, air0);
+    let near = 9; for (const x of D) if (!x.eng || x.eng.kind === 'route') { const l = hyp(x.d - sp[0], x.w - sp[1]) - reachOf(x) - groundTo(x, sp, Math.max(0, air0 - react(x))); if (l < near) near = l; } /* (GM-31 nobody who could get a hand on the spot before the ball does: his reach and the ground he makes once he reacts) */ const cover = D.find((x) => x.mark === r && x.job === 'man'); return (drill || !cover || cover.trail >= T.openTrail) && near >= body(r); };
+  // (GM-40 the ground a man really makes toward p in secs: from how fast he is already coming at it, up to his speed by
+  // his acceleration; going the other way, he has to stop and come back first)
+  const groundTo = (x, p, secs) => { const l = hyp(p[0] - x.d, p[1] - x.w) || 1, v0 = (x.vd * (p[0] - x.d) + x.vw * (p[1] - x.w)) / l, mo = moOf(x), vm = vmax(x), tv = Math.max(0, (vm - v0) / mo.acc);
+    return secs <= tv ? v0 * secs + 0.5 * mo.acc * secs * secs : v0 * tv + 0.5 * mo.acc * tv * tv + vm * (secs - tv); };
+  const RUN_ON = new Set(['go', 'seam', 'post', 'corner', 'slant', 'cross', 'drag']); // (the routes that run on past their last point)
+  // (GM-40 a route run on in his own motion, as he runs it: up to his speed, round each break as his turn and plant let
+  // him, on past the last point the way it goes on a route that runs on; from g (where he is, how he is moving) and his
+  // k-th point, for secs: → where he gets to, never past the back of the end zone)
+  const runOn = (r, g, k, pts, secs) => {
+    const mo = moOf(r), v = vmax(r), on = RUN_ON.has(r.rname) ? 4 : 0, last = pts[pts.length - 1], prev = pts[pts.length - 2] ?? r.home, ll = hyp(last[0] - prev[0], last[1] - prev[1]) || 1;
+    for (let s2 = 0; s2 < secs - 1e-6; s2 += DT) { const st = Math.min(DT, secs - s2);
+      if (k < pts.length - 1 && hyp(g.d - pts[k][0], g.w - pts[k][1]) < 0.8) k++;
+      const q = k >= pts.length - 1 && hyp(g.d - last[0], g.w - last[1]) < 1 ? [last[0] + on * (last[0] - prev[0]) / ll, last[1] + on * (last[1] - prev[1]) / ll] : pts[k], l = hyp(q[0] - g.d, q[1] - g.w);
+      if (l < 1e-3) { g.vd *= 0.5; g.vw *= 0.5; } else steer(g, (q[0] - g.d) / l, (q[1] - g.w) / l, Math.min(v, l / DT), mo, DT);
+      g.d += g.vd * st; g.w += g.vw * st; }
+    return [Math.min(g.d, goal + 9.2), clamp(g.w, 1, WID - 1)];
   };
-  // (GM-13b where a route should be at time tt: along it from where he lined up at his pace, as if nobody touched him)
-  const schedAt = (r, tt) => { if (!r.pts) return null; let left = vmax(r) * 0.92 * Math.max(0, tt - 0.25), p = r.home.slice(); for (const q of r.pts) { const l = hyp(q[0] - p[0], q[1] - p[1]); if (l >= left) return l > 1e-3 ? [p[0] + (q[0] - p[0]) * left / l, p[1] + (q[1] - p[1]) * left / l] : p; left -= l; p = q.slice(); } return p; };
+  const whereIn = (r, secs) => {
+    const pts = r.pts && r.job === 'route' ? r.pts : null;
+    if (!pts) return [Math.min(r.d + r.vd * secs, goal + 9.2), clamp(r.w + r.vw * secs, 0.5, WID - 0.5)];
+    return runOn(r, { d: r.d, w: r.w, vd: r.vd, vw: r.vw }, Math.min(r.rt ?? 0, pts.length - 1), pts, secs);
+  };
+  // (GM-13b where a route should be at time tt: run from where he lined up in his own motion, off at the release, as if
+  // nobody touched him)
+  const schedAt = (r, tt) => (r.pts ? runOn(r, { d: r.home[0], w: r.home[1], vd: 0, vw: 0 }, 0, r.pts, Math.max(0, tt - 0.25)) : null);
   const throwTo = (r, hurry = 0, spot = null) => { // (spot: thrown to a place, not led to the man: the heave, GK-9)
     // GM-27 thrown to where he will be: along the rest of his route at his pace, on past its end on a vertical; the ball
     // as long in the air as the distance to there takes it
-    const airTo = (q) => 0.3 + hyp(q[0] - QB.d, q[1] - QB.w) / (17 + 9 * QB.p.arm) * (spot ? 1.25 : 1);
+    const airTo = (q) => 0.3 + hyp(q[0] - QB.d, q[1] - QB.w) / (T.zip + T.zipArm * QB.p.arm) * (spot ? 1.25 : 1);
     let lead = spot ? spot.slice() : [r.d, r.w], air = airTo(lead); if (!spot) for (let k = 0; k < 2; k++) { lead = whereIn(r, air); air = airTo(lead); }
     // GM-13b on time: a route is thrown to where it should be when the ball gets there. A receiver behind his route (held
     // up at the line, knocked off it) is not where the ball is going: the passer reading him against it (his reading
@@ -662,7 +678,7 @@ export function playSnap(ctx) {
     // (MX-4 the throw's engaged is the cover who can get to where it is going in its air time, or nobody: a ball nobody
     // can play is the passer's. Won: put where only his man gets it, thrown him open; escaped: a catchable ball, played
     // as it comes; countered: the cover read where it was going, and it is off his man toward the cover)
-    const cov = spot ? null : D.filter((x) => !x.eng && t >= x.downTo && hyp(x.d - lead[0], x.w - lead[1]) < reachOf(x) + vmax(x) * air).sort((p, q) => hyp(p.d - lead[0], p.w - lead[1]) - hyp(q.d - lead[0], q.w - lead[1]))[0];
+    const cov = spot ? null : D.filter((x) => !x.eng && t >= x.downTo && hyp(x.d - lead[0], x.w - lead[1]) < reachOf(x) + groundTo(x, lead, air)).sort((p, q) => hyp(p.d - lead[0], p.w - lead[1]) - hyp(q.d - lead[0], q.w - lead[1]))[0];
     const s0 = step({ kind: 'place', as: [QB], rs: cov ? [cov] : [] }), forced = sh && (sh.res === 'win' || sh.res === 'through') && !holds(QB, rusher), /* (GM-32 a passer stronger in it than the man on him gets it away true) */ off = forced || s0.res === 'rev';
     thr = { t: Math.round(t * 100) / 100, from: [QB.d, QB.w], to: lead.map((x) => Math.round(x * 10) / 10), air: Math.round(air * 100) / 100, tgt: r.i, on: !off, open: !off && !!cov && s0.res === 'win', res: null, by: -1 };
     if (forced) moves.push({ tt: t, kind: 'hurried', by: rusher.i, of: QB.i, m: sh.m });
@@ -857,7 +873,8 @@ export function playSnap(ctx) {
     if (hyp(a.d - wp[0], a.w - wp[1]) < 0.8 && a.rt < pts.length - 1) { a.rt++; routeStep(a, 'break'); }
     if (a.rt === 0 && !a.released && t > 0.25) { a.released = true; routeStep(a, 'release');
       if (['go', 'seam', 'post'].includes(a.rname)) { const sf = sfs.filter((x) => x.job === 'zone' && x.zone[0] >= 12 && Math.abs(x.w - a.w) < 14)[0]; if (sf) check(a, sf, 'route', 'deep'); } } // (the stem at the deep man: he stays on top, or bites)
-    const last = pts[pts.length - 1], tgt = a.rt >= pts.length - 1 && hyp(a.d - last[0], a.w - last[1]) < 1 ? [last[0] + (a.rname === 'go' || a.rname === 'seam' ? 4 : 0), last[1]] : wp;
+    const last = pts[pts.length - 1], prev = pts[pts.length - 2] ?? a.home, ll = hyp(last[0] - prev[0], last[1] - prev[1]) || 1, on = RUN_ON.has(a.rname) ? 4 : 0; /* (GM-40 a route that runs on runs on the way its last leg goes: through the post, the corner, across) */
+    const tgt = a.rt >= pts.length - 1 && hyp(a.d - last[0], a.w - last[1]) < 1 ? [Math.min(last[0] + on * (last[0] - prev[0]) / ll, goal + 9.2), clamp(last[1] + on * (last[1] - prev[1]) / ll, 1, WID - 1)] : wp;
     go(a, tgt[0], tgt[1]);
   }
   // a route's shoot against the man on him (GM-14), at the release and at each break; the ground is separation: won with
@@ -1109,7 +1126,7 @@ export function playSnap(ctx) {
       // there, near where it comes down, turns from covering to catching. His catch against the receiver, who has to make
       // a play on it in defence: the defender wins it, a pick; the receiver reads it, he knocks it away; turned round,
       // the receiver makes the extra play and comes down with it; nothing in it, it falls between them
-      const ox = f.to[0] - r.d, ow = f.to[1] - r.w, db = D.filter((x) => !x.eng && t >= x.downTo && hyp(x.d - f.to[0], x.w - f.to[1]) < reachOf(x) + vmax(x) * (0.2 + react(x)) && ox * (x.d - r.d) + ow * (x.w - r.w) > 0).sort((p, q) => hyp(p.d - f.to[0], p.w - f.to[1]) - hyp(q.d - f.to[0], q.w - f.to[1]))[0];
+      const ox = f.to[0] - r.d, ow = f.to[1] - r.w, db = D.filter((x) => !x.eng && t >= x.downTo && hyp(x.d - f.to[0], x.w - f.to[1]) < reachOf(x) + groundTo(x, f.to, 0.2 + react(x)) && ox * (x.d - r.d) + ow * (x.w - r.w) > 0).sort((p, q) => hyp(p.d - f.to[0], p.w - f.to[1]) - hyp(q.d - f.to[0], q.w - f.to[1]))[0];
       // (GM-28 the receiver going back for it against the defender reading it: won, he is there first, and still has to
       // get to it, the adjustment below; nothing in it, it falls between them; read, the defender is there first and
       // knocks it away; turned round, he has gone from covering to catching: a pick)
@@ -1125,7 +1142,7 @@ export function playSnap(ctx) {
       if (!((s2.res === 'win' || s2.res === 'nil' || s2.res === 'hold') && gain * (0.6 + s2.by) * 2.5 >= far - 0.8)) { if (s2.res === 'rev') { const x = D.filter((y) => !y.eng && dist(y, r) < 3).sort((p, q) => dist(p, r) - dist(q, r))[0]; if (x && picks(x, r)) { intBy(x, r); return; } } thr.res = 'inc'; endPlay('inc'); return; }
       r.d = f.to[0]; r.w = f.to[1]; // (he got there)
     }
-    const near = D.filter((x) => !x.eng && t >= x.downTo).map((x) => [x, dist(x, r)]).filter(([x, l]) => l < reachOf(x) + vmax(x) * (0.2 + react(x))).sort((p, q) => p[1] - q[1])[0];
+    const near = D.filter((x) => !x.eng && t >= x.downTo).map((x) => [x, dist(x, r)]).filter(([x, l]) => l < reachOf(x) + groundTo(x, [r.d, r.w], 0.2 + react(x))).sort((p, q) => p[1] - q[1])[0];
     if (near) {
       const [x, l] = near;
       let there = l < reachOf(x) + body(r) + leap(x, f.to);

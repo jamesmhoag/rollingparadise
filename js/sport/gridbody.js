@@ -33,7 +33,7 @@ export const weightOf = (p) => { const [, , w, ws] = frameOf(p?.pos); return Mat
 export const frameShare = (p) => [clamp((heightOf(p) - 66) / 14, 0, 1), clamp((weightOf(p) - 165) / 180, 0, 1)];
 
 // the calibration (tuning.js GM-40: T.move): top speed, acceleration, the turn and plant, each from its least to its most
-export const MOVE = { vLo: 7.42, vHi: 10.4, aLo: 4.99, aHi: 11.9, tLo: 9.15, tHi: 15.45 }; // (solved against the drills: tools/grid-drills.mjs)
+export const MOVE = { vLo: 7.42, vHi: 10.4, aLo: 4.99, aHi: 11.9, tLo: 9.15, tHi: 15.3 }; // (solved against the drills: tools/grid-drills.mjs)
 // his frame on his numbers: each effect a share of the capability, a cost taken partly back by technique, all held in 0 … 1
 export function capOf(ef, h = 0.5, w = 0.5) {
   const tec = clamp(ef.tec ?? 0.5, 0, 1), cost = (x) => (x < 0 ? x * (1 - 0.6 * tec) : x);
@@ -50,11 +50,11 @@ export function motionOf(ef, h = 0.5, w = 0.5, M = MOVE) {
 }
 // one tenth of his motion toward (ud, uw) at speed v: along his way up to his acceleration, pulling up and across by
 // his turn (agility: a quick man changes direction at once, a slow one swings round wide); from a standstill the first
-// step is the quicker of the two. arrive: he means to stop there (l yards on), so he eases off as his plant allows
+// step is his acceleration's (power: the drills' starts, the line's get-off). arrive: he means to stop there (l yards on), so he eases off as his plant allows
 export function steer(a, ud, uw, v, mo, DT, l = Infinity, arrive = false) {
   if (arrive) v = Math.min(v, Math.sqrt(2 * mo.turn * 0.8 * Math.max(0, l - 0.3)));
   const xd = ud * v - a.vd, xw = uw * v - a.vw, sp = Math.hypot(a.vd, a.vw), lin = mo.acc * DT, turn = mo.turn * DT;
-  if (sp < 0.5) { const c = Math.min(1, Math.max(lin, turn) / (Math.hypot(xd, xw) || 1)); a.vd += xd * c; a.vw += xw * c; return; }
+  if (sp < 0.5) { const c = Math.min(1, lin / (Math.hypot(xd, xw) || 1)); a.vd += xd * c; a.vw += xw * c; return; }
   const ud2 = a.vd / sp, uw2 = a.vw / sp, par = clamp(xd * ud2 + xw * uw2, -turn, lin), per = clamp(-xd * uw2 + xw * ud2, -turn, turn);
   a.vd += ud2 * par - uw2 * per; a.vw += uw2 * par + ud2 * per;
 }
