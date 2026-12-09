@@ -22,7 +22,7 @@
 //   (two bones; the knee forward, the elbow back), so a planted foot or a grip can be held while the rest moves
 //   draw(scr, pose, look, o): the athlete drawn (o: x, y on the picture; z pixels a unit; dir; yaw; pitch; body)
 //   check(pose): the joints outside their range (none, from pose())
-import { K, W } from './pix.js';
+import { K, W, S } from './pix.js';
 import { draw3, strokes, printer } from './athlete.js';
 import { vsub, vdot, vcross, vlen, vnorm, clamp } from '../util.js';
 
@@ -332,13 +332,22 @@ export function draw(scr, P, look, o = {}) {
     const tb = at(hf, wr, [0.35, -L.palm * 0.3, -sg * 0.3]), tt = at(mm(hf, rx(sg * hand.thumb)), tb, [0.45 + 0.35 * Math.max(0, hand.thumb - 0.6), -L.fingers * (0.65 - 0.35 * Math.max(0, hand.thumb - 0.6)), -sg * 0.2]); // (folded over the curled fingers in a fist, not hanging below them)
     run(tb, tt, F.fingerR * 1.25, F.fingerR, glove, ph2); // (the thumb)
   }
-  // ----- a ball held (o.prop: { hand: 'L' | 'R' | 'both', r: its radius in units, tone }) -----
+  // ----- a ball held (o.prop: { hand: 'L' | 'R' | 'both', r: its radius in units, tone, shape: 'football', how: 'tuck', m: units a metre }) -----
   // drawn in the same pass as the body, so the fingers curl over it where they are in front and the body never shows
   // through it: in one hand, in front of the palm (a hand's fingers curl to its frame's +x) and down along the fingers;
   // in both, between the two, or in the nearer one if the hands are too far apart to hold it together
   if (o.prop) { const r = o.prop.r ?? 1.53, inHand = (s) => v3.add(J[`knuckles${s}`], app(Fr[`hand${s}`], [r * 0.9, -L.fingers * 0.35, 0]));
     let c; if (o.prop.hand === 'both') { const a = inHand('L'), b = inHand('R'); c = v3.len(v3.sub(a, b)) < r * 2.6 ? v3.mix(a, b, 0.5) : pr(a)[2] < pr(b)[2] ? a : b; } else c = inHand(o.prop.hand === 'L' ? 'L' : 'R');
-    sph(c, r, o.prop.tone ?? W, PART.prop); }
+    if (o.prop.shape !== 'football') sph(c, r, o.prop.tone ?? W, PART.prop);
+    else { // (a football: 11 inches long, a prolate leather egg with a lace along its top; o.prop.how: 'tuck' along the
+      // carrying forearm, its nose in the hand and its back end against the elbow, high and tight; else held out in the
+      // hand or hands, its nose forward from the chest)
+      const s = o.prop.hand === 'L' ? 'L' : 'R', half = 0.14 * (o.prop.m ?? 12.7), rad = 0.085 * (o.prop.m ?? 12.7);
+      let ax, ctr;
+      if (o.prop.how === 'tuck') { ax = v3.norm(v3.sub(J[`knuckles${s}`], J[`elbow${s}`])); ctr = v3.add(J[`knuckles${s}`], v3.mul(ax, -half * 0.75)); ctr = v3.add(ctr, app(Fr.chest, [0, 0, s === 'R' ? -rad * 0.4 : rad * 0.4])); }
+      else { ax = v3.norm(app(Fr.chest, [1, 0.15, 0])); ctr = c; }
+      const n = 7; for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, q = v3.add(ctr, v3.mul(ax, u * half)); sph(q, rad * Math.sqrt(Math.max(0.05, 1 - u * u)), o.prop.tone ?? S, PART.prop); }
+      const up = app(Fr.chest, [0, 1, 0]); for (const u of [-0.25, 0, 0.25]) sph(v3.add(v3.add(ctr, v3.mul(ax, u * half)), v3.mul(up, rad * 0.95)), rad * 0.2, W, PART.prop); } } // (the lace)
   draw3.soft((a, b) => (a === PART.trunk && (b === PART.thighL || b === PART.thighR)) || (b === PART.trunk && (a === PART.thighL || a === PART.thighR)));
   // (an arm across the trunk or a thigh always parted from it by its line of shadow, close as a hanging arm lies to the
   // body's side: else a sleeve the shirt's colour is lost in the shirt at the size the TV shows a player)

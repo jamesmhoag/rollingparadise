@@ -1554,6 +1554,23 @@ wrap to ground), down to up, the whistle (run to walk), the huddle break (bent t
 - **The catch** (11): the hands to the ball's real point, the body by its height: low, down in the legs with a
   basket (the pinkies together, the elbows out); at the chest and above, the diamond (thumbs in, elbows down and in,
   the arms out so the ball stays in sight); over the head, up on the toes with the arms up.
+- **The ball in hand** (the owner's direction, 8 December: running, passing and catching are most of the game, so the
+  ball is in them as Kickball's is): a football drawn as part of the body (body.js prop, shape 'football'), at the
+  passer's chest, in his throwing hand, tucked along a carrier's forearm, in a catcher's hands, under or reached out
+  by a man going down with it.
+- **Playing, not posing**: in a live play a man not moving is in his athletic position (the backer's stance from
+  VIQTORY's linebacker coaching: chest over the knees, weight on the balls of the feet), never stood flat footed; the
+  catch and the throw on the move are their upper bodies over the legs still running (only the sideline's practice
+  stands flat footed for them).
+- **Going down with the ball** (GM-39): tucked and curled on it, or reached out ahead in the hand for the ground at the
+  risk of the strip, by his aggression and what the ground decides. **The tackler's dive** is its own: the shoulder
+  leading, the head across, the arms reaching low round the legs, not a fielder's layout.
+- **References used in this pass**: the IJSPT study of eight quarterbacks' passes (Kinematic sequencing of the
+  football pass: shoulder abduction about 112° and external rotation about 134° before acceleration; the elbow from
+  about 100° to 31° through acceleration, about 121° at release; the stride knee 29° to 46°; hip-shoulder separation
+  about 20°); the AP piece with NFL coaches on stretching for the goal line; VIQTORY's linebacker stance and start;
+  USA Football on catching. Video footage could not be watched from here (no browser); stills and written
+  breakdowns only.
 - **The helmet** fits every head at one real size on the head's own crown (GT-4d).
 
 Next, in order: the walk and the run on the rig's gaits (5), the huddle (6), the line's blocks (7), the passer's drop,

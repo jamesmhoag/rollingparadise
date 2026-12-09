@@ -155,11 +155,18 @@ function ball(cx, cy, cd, r, tone, part) {
 // old figure and the sport rig (body.js) both print with it.
 export function printer(P, len0) {
   const word = (str, u, v, x0, y0, h) => { const px = h / 5, w = (str.length * 4 - 1) * px, a = (u - x0 + w / 2) / px, b = (v - y0) / px; if (a < 0 || b < 0 || b >= 5 || a >= str.length * 4 - 1) return false; const c = Math.floor(a), ch = str[Math.floor(c / 4)], bit = c % 4; return bit !== 3 && ((+glyphOf(ch)[Math.floor(b)]) >> (2 - bit)) & 1; };
+  // (in the team's own face where the shirt has it (P.kinShape, P.numShape: outlines with capitals 1 high, centred),
+  // else the TV's 3 × 5 letters; a point is in a word if the outlines wind round it)
+  const inWord = (W, u, v, cy, h, wMax) => { const k = Math.min(h, wMax / Math.max(0.01, W.b[2] - W.b[0])), x = u / k, y = (v - cy) / k; if (x < W.b[0] || x > W.b[2] || y < W.b[1] || y > W.b[3]) return false;
+    let w = 0; for (const p of W.polys) for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi <= y) !== (yj <= y)) { const xc = xi + ((y - yi) * (xj - xi)) / (yj - yi); if (xc > x) w += yj > yi ? 1 : -1; } } return w !== 0; };
+  // (a word at its centre-line cy and height h: the face's outlines where the shirt has them, else the 3 × 5 letters)
+  const has = (which, u, v, cy, h) => { const W = which === 'kin' ? P.kinShape : P.numShape, str = which === 'kin' ? P.kin : P.num;
+    if (W) return inWord(W, u, v, cy, h, len0 * 0.7); return str != null && str !== '' && word(String(str), u, v, 0, cy - h * 0.5, h * (which === 'kin' ? 0.7 : 0.95)); };
   return (u, v, facing) => {
-    if (facing < -0.15) { if (P.kin && word(P.kin, u, v, 0, len0 * 0.12, len0 * 0.15)) return P.tone; if (P.num != null && word(String(P.num), u, v, 0, len0 * 0.32, len0 * 0.33)) return P.tone; } // (the kind across the shoulders as a nameplate, the number big in the middle of the back)
+    if (facing < -0.15) { if (has('kin', u, v, len0 * 0.17, len0 * 0.22)) return P.tone; if (has('num', u, v, len0 * 0.5, len0 * 0.34)) return P.tone; } // (the kind across the shoulders as a nameplate, the number big in the middle of the back)
     else if (facing > 0.15) { const uf = -u, mc = len0 * 0.2; /* (seen from the front the shirt's across runs the other way) */
-      if (P.mark && Math.abs(uf + mc) < len0 * 0.08 && v > len0 * 0.6 && v < len0 * 0.76) { const t = P.mark((uf + mc) / (len0 * 0.16) + 0.5, (v - len0 * 0.6) / (len0 * 0.16)); if (t != null) return t; }
-      if (P.num != null && word(String(P.num), uf, v, 0, len0 * 0.3, len0 * 0.26)) return P.tone; }
+      if (P.mark && Math.abs(uf + mc) < len0 * 0.08 && v > len0 * 0.62 && v < len0 * 0.78) { const t = P.mark((uf + mc) / (len0 * 0.16) + 0.5, (v - len0 * 0.62) / (len0 * 0.16)); if (t != null) return t; }
+      if (has('num', uf, v, len0 * 0.38, len0 * 0.28)) return P.tone; }
     return null; };
 }
 // look: { skin, sleeve, suit, thigh, legs, shoes, bare: a singlet } (pix.js figure's); o: { x, y: where the pose's own (0, 0) is on the

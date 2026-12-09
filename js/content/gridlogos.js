@@ -130,6 +130,16 @@ const CLUB = {
   CHR: ['#4aa8d8', '#1a2230', '#d8dce4', 'pro'], GAS: ['#c8382a', '#16161a', '#f2b84a', 'frontier'], COB: ['#7a5a3a', '#c8c0b0', '#2a1a12', 'heritage'],
 };
 export const houseOf = (code) => CLUB[code]?.[3] || 'varsity';
+// GT-4c the shirt's letters in the house's own face (a varsity block, a western slab, a script, a deco …)
+const HOUSE_FACE = { varsity: 'graduate', pro: 'didact', heritage: 'cinzel', comic: 'bangers', script: 'lobster', deco: 'limelight', frontier: 'rye', guild: 'pirata', block: 'bungee' };
+export const faceOf = (code) => HOUSE_FACE[houseOf(code)] || 'graduate';
+// a word's outlines in a face, its capitals 1 high, centred on (0, 0) (y down): what the shirt's print is cut from
+const WORDS = new Map();
+export function wordShape(str, face) {
+  const k = `${face}:${str}`; let o = WORDS.get(k); if (o) return o;
+  const polys = layerShape({ k: 'text', str: String(str), font: face, size: 1, x: 0, y: 0, r: 0, track: 0.04 }).polys, b = bounds(polys) || [0, 0, 0, 0];
+  o = { polys, b }; WORDS.set(k, o); if (WORDS.size > 300) WORDS.delete(WORDS.keys().next().value); return o;
+}
 // a team's default mark by its code (a side not in the list: its mascot on a roundel, or its letter)
 export function defaultLogo(code) {
   const tm = MARKED.find((x) => x.code === code); if (!tm) return null; const c = CLUB[code] || ['#e2b13c', '#1d2742', '#f4f1e6', 'varsity'];

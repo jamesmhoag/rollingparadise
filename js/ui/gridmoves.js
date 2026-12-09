@@ -95,6 +95,13 @@ const STAND = {
   // 16. CELEBRATIONS: the spike (the ball thrown down hard, the body over it), a finger to the sky
   spike: { root: { tilt: 26 }, spine: { flex: 26 }, look: { flex: 20 }, hip: { L: { flex: 44, abd: 8 }, R: { flex: 10, abd: 8 } }, knee: { L: { flex: 50 }, R: { flex: 18 } }, ankle: { L: { flex: 20 } }, shoulder: { L: { flex: -10, abd: 34 }, R: { flex: 34, abd: 8 } }, elbow: { L: { flex: 40 }, R: { flex: 2 } }, hand: { L: 'fist', R: 'open' } },
   sky: { spine: { flex: -6 }, look: { flex: -36 }, hip: { flex: 4, abd: 8 }, knee: { flex: 8 }, ankle: { flex: 4 }, shoulder: { L: { flex: 10, abd: 14 }, R: { flex: 174, abd: 8 } }, elbow: { L: { flex: 30 }, R: { flex: 4 } }, hand: { L: 'fist', R: 'point' } },
+  // 12 and 13, with the ball: going down on it (tucked, both arms over it, curled to the chest on his side, the coaches'
+  // "lower your head and finish with the ball"); reaching it out (laid out on the chest, the ball arm straight out ahead
+  // past the head for the ground, the other arm down to break the fall); the tackler's dive (not a fielder's layout: the
+  // shoulder leading, the head across and up, the arms reaching low round the legs, the body behind it)
+  tuckDown: { root: { tilt: 88, roll: 30 }, spine: { flex: 30 }, look: { flex: 10 }, hip: { L: { flex: 70, abd: 8 }, R: { flex: 50, abd: 8 } }, knee: { L: { flex: 90 }, R: { flex: 70 } }, ankle: { flex: -20 }, hand: { L: 'grip', R: 'grip' } },
+  reachOut: { root: { tilt: 88 }, spine: { flex: -16 }, look: { flex: -44 }, hip: { flex: -4, abd: 8 }, knee: { L: { flex: 30 }, R: { flex: 14 } }, ankle: { flex: -30 }, shoulder: { L: { flex: 60, abd: 30 }, R: { flex: 172, abd: 4 } }, elbow: { L: { flex: 60 }, R: { flex: 4 } }, hand: { L: 'open', R: 'grip' } },
+  diveTackle: { root: { tilt: 70 }, spine: { flex: 10 }, look: { flex: -56 }, hip: { L: { flex: -6, abd: 6 }, R: { flex: 10, abd: 6 } }, knee: { L: { flex: 26 }, R: { flex: 40 } }, ankle: { flex: -24 }, hand: 'grip' },
   // sitting on the bench: the thighs level, the shins down to the grass, the feet flat; forward on the knees, or back
   sitFwd: { root: { tilt: 18 }, spine: { flex: 22 }, look: { flex: -14 }, hip: { flex: 92, abd: 12 }, knee: { flex: 92 }, ankle: { flex: 2 }, hand: 'relaxed' },
   sitBack: { root: { tilt: -6 }, spine: { flex: -4 }, look: { flex: 2 }, hip: { L: { flex: 84, abd: 14 }, R: { flex: 70, abd: 10 } }, knee: { L: { flex: 92 }, R: { flex: 64 } }, ankle: { L: { flex: 2 }, R: { flex: -10 } }, shoulder: { flex: -12, abd: 18 }, elbow: { flex: 30 }, hand: 'relaxed' },
@@ -137,6 +144,8 @@ const REACH = {
   sigPush: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, `shoulder${s}`, 0.5, 0.0, 0.0), [0, -1, sg(s)]), Q),
   sigChop: (Q, J) => armTo(armTo(Q, BODY, 'L', at(J, 'crown', 0.06, 0.2, 0.02), [0, 0.3, -1]), BODY, 'R', at(J, 'crown', 0.08, 0.3, 0.08), [0, 0.3, 1]),
   sigMask: (Q, J) => armTo(Q, BODY, 'R', at(J, 'head', 0.24, -0.08, 0.02), [0, -1, 1]),
+  tuckDown: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.12, -0.22, -sg(s) * 0.02), [0, -1, sg(s)]), Q),
+  diveTackle: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'notch', 0.55, -0.26, sg(s) * 0.12), [0, 0.2, sg(s)]), Q),
   sitFwd: (Q, J) => onKnees(Q, J, 0.06, 0.05, 0.04), sitDown: (Q, J) => onKnees(Q, J, 0.12, -0.02, 0.08),
 };
 // (the forearms on the knees, sat)

@@ -1027,6 +1027,15 @@ export function playSnap(ctx) {
         // down: a big hit stops him where he stands or drives him back; a wrap-up or a dive, he falls forward by his power
         const hp = holdOf(mu.as, 'pow'), low = s.m === 'spd' || mu.dive, rs = hyp(r.vd, r.vw), fall = mu.tk2 === 'tackleBehind' || mu.tk2 === 'tackleSide' ? T.gPow * (0.4 + 0.6 * r.ef.pow) * (0.6 + rng.next()) * (1 + rs * 0.06) /* (from behind or the side nothing stops him where he is: he goes down forward with his momentum) */ : s.m === 'pow' ? -T.gPow * hp * (1 - T.powHold * r.ef.pow) * (0.6 + s.by) : T.gPow * r.ef.pow * (1 - T.powHold * hp) * (0.6 + rng.next()) * (low ? 1 + rs * 0.08 : 0.7); // (high, he is stopped where he is hit; low, his legs taken, he goes on over, the further the faster he was)
         r.d += sign() * fall;
+        // GM-39 going down with it, the ball reached or kept: a man with the line to gain or the goal line within his
+        // arm's length on the way down reaches for it by his aggression (the less elusive the readier) against how much it
+        // decides (the goal line and fourth down most, third down some, else never) reaches it out past his body
+        // for the ground; the men on him go for it (their tackling against his carrying: the ball kept, as at the passer's arm): won, it
+        // comes loose where he reached it; else the ground is his. Anyone else, or with nothing in reach, tucks it and
+        // goes down on it (the coaches' rule: reach only when it decides something)
+        if (poss === 0 && r.side === 0) { const arm = 0.6 + 0.3 * r.ef.agi, line = Math.min(ctx.togo ?? 99, goal), short = line - r.d, need = line === goal || (ctx.down ?? 1) >= 4 ? 0.35 : (ctx.down ?? 1) === 3 ? 0.2 : 0, will = 1 - (r.p.el ?? 0.5) + need; /* (his aggression, the less elusive the more, and how much the ground decides: the goal line and fourth down most) */
+          if (short > 0 && short <= arm && need > 0 && will > 0.45) { const st = trial(mu.as, [r], 'secure', 'tackling', 'carrying'); r.d += arm; moves.push({ tt: t, kind: 'reach', by: a.i, of: r.i, lost: st.res === 'win' }); // (the ball kept out there: a matchup of its own, as the strip at the passer's arm is)
+            if (st.res === 'win') { fumble(r, a); moves.push({ tt: t, kind: 'strip', by: a.i, of: r.i }); return; } } }
         r.state = 'd'; r.downTo = t + 3; for (const x of mu.as) { x.state = 'd'; x.downTo = t + 2; } tk = a; moves.push({ tt: t, kind: 'tackle', by: a.i, of: r.i, m: s.m, hit: s.m === 'pow', low, v: Math.round(Math.max(rs, mu.v0 ?? 0) * 10) / 10, from: mu.tk2, n: mu.as.length, all: mu.as.map((x) => x.i) });
         // (GR-20a the pile going down rolls up a man in a block where it lands: a leg under the falling bodies)
         for (const x of A) if (x !== r && !mu.as.includes(x) && x.eng && x.state !== 'd' && hyp(x.d - r.d, x.w - r.w) < 1.3) moves.push({ tt: t, kind: 'rollup', by: a.i, of: x.i, v: Math.round(Math.max(rs, mu.v0 ?? 0) * 10) / 10 });

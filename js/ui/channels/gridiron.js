@@ -12,10 +12,11 @@ import { W, E, S, K, H, M, darker, mix, TV_W as SW, TV_H as SH, textWidth, SAFE_
 import { frame } from '../../sport/packing.js';
 import * as GI from '../../sport/gridiron.js';
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
-import { logoMask, logoSpec } from '../../content/gridlogos.js';
+import { logoMask, logoSpec, faceOf, wordShape } from '../../content/gridlogos.js';
 import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
 import { DEBUG } from '../debugflags.js';
 import { standAt, bandAt, crewAt, cheerAt, gridOld, lieOld, catchAt } from '../gridmoves.js';
+import { RIG } from '../sportbody.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen, seen as noteSeen } from '../intents.js';
@@ -59,7 +60,11 @@ const HELMET = { [W]: GEAR.helmet(S, W), [S]: GEAR.helmet(K, H) }, CAP = { [W]: 
 // collar (its mascot bare, in the TV's greens), all in the tone that stands off the shirt
 const markFn = (team) => (u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return null; const g = logoMask(logoSpec(team), 8, { bare: true })[Math.floor(v * 8) * 8 + Math.floor(u * 8)]; return g ? toneOfPart(team, g) : null; };
 const gearOf = (sd, team, i, raw = false) => { const p = man(sd, team, i, raw), lt = sd.kit[team].suit === W;
-  return { look: sd.kit[team], animal: p.animal, pat: sd.pat[team], accent: sd.accent[team], gear: HELMET[sd.cap[team]], print: { num: p.num, kin: String(p.animal || '').toUpperCase().slice(0, 3), tone: lt ? S : W, mark: (sd.marks ||= [markFn(sd.c[0]), markFn(sd.c[1])])[team] } }; };
+  return { look: sd.kit[team], animal: p.animal, pat: sd.pat[team], accent: sd.accent[team], gear: HELMET[sd.cap[team]], print: printOf(sd, team, p, lt) }; };
+// (each man's print once: his kind and number cut in his club's face)
+const PRINTS = new Map();
+function printOf(sd, team, p, lt) { const code = sd.c[team].code, key = `${code}:${p.num}:${p.animal}:${lt ? 1 : 0}`; let o = PRINTS.get(key); if (o) return o; const kin = String(p.animal || '').toUpperCase().slice(0, 3), face = faceOf(code);
+  o = { num: p.num, kin, tone: lt ? S : W, mark: (sd.marks ||= [markFn(sd.c[0]), markFn(sd.c[1])])[team], kinShape: kin ? wordShape(kin, face) : null, numShape: p.num != null ? wordShape(String(p.num), face) : null }; PRINTS.set(key, o); if (PRINTS.size > 400) PRINTS.delete(PRINTS.keys().next().value); return o; }
 
 // ---------- the field (GF-1, GF-2) ----------
 // The world: x along the field from midfield (the goal lines at ±50, the end lines at ±60), z across it (the near
@@ -632,6 +637,12 @@ export const GRID_UM = () => UM;
 // the stance his place in the play gives him (the snap's list: the offence 0 QB, 1 RB, 2–4 WR, 5 TE, 6–10 the line; the
 // defence 11–14 the line, 15–17 the backers, 18–21 the backs); down: in the line's (the 'low' key) or stood in his
 // two-point (the 'set' key before the snap)
+// an upper body (the head, the arms, the trunk's lean) laid over another pose's legs: the hips where the legs put
+// them, the rest moved with them (the eleven points: 0 head, 1 neck, 2 hips, 3–6 the arms, 7–10 the legs)
+function onLegs(up, legs) {
+  const dx = legs[2][0] - up[2][0], dy = legs[2][1] - up[2][1], o = legs.map((p, i) => (i === 2 || i >= 7 ? p.slice() : [up[i][0] + dx, up[i][1] + dy]));
+  o.free = legs.free; o.pitch = legs.pitch; return o;
+}
 function stanceOf(o, down) {
   const n = o.idx ?? 0;
   if (n === 0) return gridOld(o.gun ? 'gun' : 'under');
@@ -649,11 +660,14 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   // GM-33 the passer in the pocket: the ball up in both hands at his chest, ready to throw, his feet shuffling under him
   // as he drops and slides (the legs of a walk at his pace, the body set)
   if (key === 'pocket') { if (v < 0.5) return gridOld('qbSet'); const g = runPoseM(Math.min(2.2, v * 0.9144), (dist * 0.9144) / cycleM(Math.max(0.05, Math.min(2.2, v * 0.9144))) + n * 0.37, { um: UM }); return gridOld('qbSet').map((p, i) => (i >= 7 ? [g[i][0] - g[2][0] + GP.passSet[2][0], g[i][1] - g[2][1] + GP.passSet[2][1]] : p)); }
-  if (key === 'tumble') return lieOld('fly'); // (going over, laid out on his way to the grass)
+  if (key === 'tumble') return o.ball ? (o.reach ? lieOld('fly') : gridOld('tuckDown')) : lieOld('fly'); // (going over: with the ball tucked, curled on it; reaching, laid out with it) // (going over, laid out on his way to the grass)
   if (key === 'push') return o.role === 'line' && o.pass && o.off ? gridOld('olSet') : o.off === false && o.role === 'line' ? gridOld('rush') : gridOld('drive');
   // (4 of the catalog: each in his own stance, on the rig, gridmoves.js)
   if (key === 'low') return stanceOf(o, true);
   // (GA-5 worn down late in the game: between the snaps more and more of them stood with their hands on their hips)
+  // (in a live play a man not moving is set in his athletic position, ready, never stood flat footed: the athletic stance
+  // as a backer's, the knees bent, the hips hinged, the chest over the knees, weight on the balls of the feet)
+  if (key === 'set' && o.live && o.idx != null) return o.idx === 0 ? gridOld('qbSet') : o.role === 'line' && o.off && o.pass ? gridOld('olSet') : gridOld(o.idx >= 18 ? 'stDB' : 'st2LB');
   if (key === 'set') return o.pre && o.idx != null ? stanceOf(o, false) : o.pre && o.role !== 'qb' ? GP.stance2 : o.tired && hash(n * 31 + 7) < o.tired * 0.6 ? gridOld('hips') : verbPose('stand', sec, n);
   if (key === 'throw') { const u = o.u ?? 0.5, cock = mix(gridOld('qbSet'), gridOld('cock'), 0.45 + 0.55 * (o.far ?? 0.6)); return u < 0.45 ? mix(gridOld('qbSet'), cock, Math.min(1, u / 0.2)) : u < 0.7 ? mix(cock, gridOld('release'), (u - 0.45) / 0.25) : mix(gridOld('release'), gridOld('follow'), Math.min(1, (u - 0.7) / 0.2)); }
   // a place kick by its time from contact (o.u): the last strides in, the plant and the leg drawn back, the knee
@@ -664,10 +678,14 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
     if (k < 0) return mix(F.kneeDrive, F.contact, (k + 0.05) / 0.05);
     if (k < 0.12) return mix(F.contact, F.through, k / 0.12);
     return mix(F.through, F.stand, clamp((k - 0.12) / 0.23, 0, 1)); }
+  // (the catch and the throw on the move: their upper body over the legs still running, as they are in a game; only
+  // stood still are they flat footed, the sideline's practice and warm ups)
+  if ((key === 'catch' || key === 'throw') && v > 1.2) { const up = poseOf(key, sec, n, 0, dist, o), run = poseOf('run', sec, n, v, dist, { ...o, ball: false, stiff: false }); return onLegs(up, run); }
   if (key === 'catch' && o.target) return catchAt(o.target[0] * UNIT * 0.9144, -o.target[1] * UNIT * 0.9144); // (11 of the catalog: the hands to the ball's real point, the body by its height)
   if (key === 'catch' || key === 'jump') return F.leap;
   // (GA-3 a tackle his own way: wrapped up and driven down, a shoulder through him upright, or a dive at the legs)
-  if (key === 'dive') { const u = o.u ?? 1, w = o.tk ?? 0, hit = w === 1 ? gridOld('drive') : gridOld('wrap'); if (w === 2) return mix(gridOld('drive'), lieOld('fly'), Math.min(1, u / 0.5)); return u < 0.45 ? mix(gridOld('drive'), hit, u / 0.45) : mix(hit, w === 1 ? gridOld('wrap') : lieOld('fly'), Math.min(1, (u - 0.45) / 0.4)); }
+  if (key === 'dive') { const u = o.u ?? 1, w = o.tk ?? 0, hit = w === 1 ? gridOld('drive') : gridOld('wrap'); if (w === 2) return mix(gridOld('drive'), gridOld('diveTackle'), Math.min(1, u / 0.5)); return u < 0.45 ? mix(gridOld('drive'), hit, u / 0.45) : mix(hit, w === 1 ? gridOld('wrap') : gridOld('diveTackle'), Math.min(1, (u - 0.45) / 0.4)); }
+  if (key === 'down' && o.ball) return gridOld(o.reach ? 'reachOut' : 'tuckDown'); // (GM-39 down with the ball: reached out for the ground, or tucked under him)
   if (key === 'down') return lieOld(o.tk === 1 ? 'back' : 'chest'); // (driven over on his back by a shoulder through him; else taken down on his chest)
   if (key === 'sprawl') return lieOld('chest');
   if (key === 'lunge') return gridOld('wrap');
@@ -758,6 +776,18 @@ function standing(a, sec, who, n) {
   const seed = a.team >= 0 ? (a.team + 1) * 23 + (a.i ?? 0) + (a.raw ? 300 : 0) : 600 + n * 7 + Math.round((a.at[0] + 99) * 3);
   return standAt(sec, seed, who, a.po?.tired ?? 0).pose;
 }
+// the ball in the hands of the man who has it, drawn as part of him on the rig (a football, 11 inches): the passer's in
+// both hands at his chest in the pocket and in his set, in the throwing hand through the throw; a man running with it
+// tucked high and tight along the forearm, the nose in the hand, the back end at the elbow (the five points of
+// pressure); down with it, under him, tucked. null where the old figure carries it (drawn on its own)
+function heldBall(a) {
+  if (!a.carry) return null; const k = a.key, M2 = 23.5 / 1.85;
+  if (k === 'pocket' || k === 'set' || k === 'low') return { shape: 'football', hand: 'both', m: M2 };
+  if (k === 'throw') return { shape: 'football', hand: 'R', m: M2 };
+  if ((k === 'down' || k === 'tumble') && a.po?.reach) return { shape: 'football', hand: 'R', m: M2 }; // (reached out, in the hand out ahead)
+  if (k === 'catch' || k === 'jump') return { shape: 'football', hand: 'both', m: M2 };
+  return { shape: 'football', hand: 'R', how: 'tuck', m: M2 };
+}
 // a bench: a plank on four legs, its length along the sideline, drawn under whoever sits on it
 function bench3(scr, c, at, ax) {
   const SEAT = 0.5, x = at[0], z = at[1], ex = [ax[0] * 1.6, ax[1] * 1.6], out = [ax[1] * -0.22, ax[0] * 0.22];
@@ -790,7 +820,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
     const hd = Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], who = standerOf(a), ps = who ? standing(a, sec, who, A.indexOf(a)) : a.key === 'horn' ? bandAt(sec, A.indexOf(a)) : a.key === 'shoot' ? crewAt(sec, A.indexOf(a)) : a.key === 'clap' ? cheerAt(sec, (a.team + 1) * 23 + (a.i ?? 0) + A.indexOf(a)) : blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0));
     if (a.key === 'sit') { const lz = hd[0] * 0.55, lx = -hd[1] * 0.55; put(a, s[2] + 0.02, () => bench3(scr, c, a.at, [lx, lz])); } // (the bench under a man sat on it)
     if (DEBUG.keys) { const k = `${a.team >= 0 ? 'player' : 'other'}:${a.key}${a.key === 'run' ? (a.v > 6 ? ':fast' : a.v > 3 ? ':run' : ':walk') : ''}${a.po?.ball ? ':ball' : ''}`; DEBUG.keys[k] = (DEBUG.keys[k] || 0) + tall; } // (the tools' tally: weighted by how big he is on the picture)
-    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, build: BUILD, rig: true, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
+    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, prop: a.carry && ball && ball[2] < 1.6 ? heldBall(a) : undefined, build: BUILD, rig: true, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
     // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
     // move and swinging on the stride)
     if (a.team >= 0 && tall > 16 && (a.i === 0 || (a.i >= 6 && a.i <= 10)) && !['down', 'pile', 'tumble', 'dive', 'sprawl'].includes(a.key)) {
@@ -799,7 +829,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
       list.add(s[2] - 0.004, () => { scr.rect(tx, ty, Math.max(1, Math.round(tall / 18)), len, W); scr.set(tx, ty + len, H); }); }
     if (a.pole) { const p0 = [a.at[0] + 0.5, 0, a.at[1] - 0.3], s2 = onScreen(c, p0); if (s2) list.add(s2[2] - 0.01, () => { line3(scr, c, p0, [p0[0], 2.4, p0[2]], H); line3(scr, c, [p0[0] - 0.25, 2.4, p0[2]], [p0[0] + 0.25, 2.4, p0[2]], W); }); }
     // GB-3 the ball in his arm: at his tucked hand, in front of his chest, drawn with him (hidden behind those in front)
-    if (a.carry && ball && ball[2] < 1.6) { const l = Math.hypot(hd[0], hd[1]), h = ps[6], fx = (h[0] * UNIT) / l, up = -h[1] * UNIT + (a.up || 0); list.add(s[2] - 0.05, () => drawBall(scr, c, Object.assign([a.at[0] + hd[0] * fx, a.at[1] + hd[1] * fx, up - 0.15], { axis: [hd[0] / l, 0.4, hd[1] / l] }))); } // (along his forearm, the point up)
+    if (a.carry && ball && ball[2] < 1.6 && !(RIG.on && heldBall(a))) { const l = Math.hypot(hd[0], hd[1]), h = ps[6], fx = (h[0] * UNIT) / l, up = -h[1] * UNIT + (a.up || 0); list.add(s[2] - 0.05, () => drawBall(scr, c, Object.assign([a.at[0] + hd[0] * fx, a.at[1] + hd[1] * fx, up - 0.15], { axis: [hd[0] / l, 0.4, hd[1] / l] }))); } // (along his forearm, the point up)
   }
   for (const g of groups.values()) { g.sort((p, q) => q[0] - p[0]); list.add(Math.min(...g.map((x) => x[0])), () => { for (const [, fn] of g) fn(); }); }
   if (ball && !(carrier && ball[2] < 1.6)) { const sb = onScreen(c, [ball[0], ball[2], ball[1]]); if (sb) list.add(sb[2], () => drawBall(scr, c, ball)); } // (in the air or on the grass: with everyone else, by how near it is)
@@ -1123,7 +1153,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
       if (a.key === 'throw' && e.states?.[n]) { const st = e.states[n], at = clamp(Math.floor(tt / 0.1), 0, st.length - 1); let r0 = at, r1 = at; while (r0 > 0 && st[r0 - 1] === 't') r0--; while (r1 < st.length - 1 && st[r1 + 1] === 't') r1++; po.u = clamp((tt / 0.1 - r0) / (r1 - r0 + 1), 0, 1);
         // (GA-4 a throw by how far it goes: a flick for a short one, the whole arm back for a long one)
         const land = playAt(e, (r1 + 1) * 0.1 + 1.2, e.q).ball; po.far = clamp((Math.hypot(land[0] - a.at[0], land[1] - a.at[1]) - 6) / 30, 0, 1); }
-      if (s.car != null && a.i === s.car && a.team === (s.carTeam ?? s.team)) { po.ball = true; po.stiff = (e.moves || []).some((m) => m.m === 'pow' && m.of === runner && Math.abs(tt - m.tt) < 0.35); }
+      if (s.car != null && a.i === s.car && a.team === (s.carTeam ?? s.team)) { po.ball = true; po.reach = (e.moves || []).some((m) => m.kind === 'reach' && m.of === runner); po.stiff = (e.moves || []).some((m) => m.m === 'pow' && m.of === runner && Math.abs(tt - m.tt) < 0.35); }
       if (a.key === 'up' && e.td && a.i === runner && off) po.way = Math.floor(hash(Math.round(e.t * 10) + e.q * 97) * 4);
       if (A[n].pedal) po.pedal = true;
       A[n].po = po; });
