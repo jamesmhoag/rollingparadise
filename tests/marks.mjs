@@ -5,7 +5,9 @@ import * as D from '../js/data.js';
 import { MARKED, LOGOS, logoSpec, logoMask, studioMark, HOUSES } from '../js/content/gridlogos.js';
 import { letterParts, LETTERS, HANDS, PART_IDS, ORN_IDS } from '../js/content/letterforms.js';
 import { STUDIOS, STUDIO_IDS, SUBJECTS, studioMarks } from '../js/content/studios.js';
-import { PICKS, MARK_NOTES, NOTE_CODES } from '../js/content/marklib.js';
+import { PICKS, MARK_NOTES, NOTE_CODES, SYMBOLS } from '../js/content/marklib.js';
+import { DRAWN_SUBJECTS, HANDS as DRAW_HANDS } from '../js/content/drawn.js';
+import { duoOf } from '../js/content/studios.js';
 import { MASCOT_ART } from '../js/content/logoart.js';
 import { CLUBS } from '../js/content/clubs.js';
 import { HOOPS } from '../js/content/hoopteams.js';
@@ -37,6 +39,13 @@ ok(MARKED.every((tm) => SUBJECTS[tm.mascot]), 'GT-6l every club\'s animal or thi
 ok(MARKED.every((tm) => STUDIO_IDS.every((st) => PICKS[tm.key]?.[st] && MARK_NOTES[PICKS[tm.key][st]] && studioMark(PICKS[tm.key][st])?.layers?.length)), 'GT-6l each club has a letter picked from each studio, with its score and notes (run tools/studios.mjs)');
 ok(MARKED.every((tm) => new Set(STUDIO_IDS.map((st) => { const L = studioMark(PICKS[tm.key][st]).layers.find((x) => x.k === 'letter'); return `${L.str}:${JSON.stringify(L.parts)}`; })).size >= 6), 'GT-6l a club\'s picks are mostly different letters or different parts, studio to studio');
 ok(NOTE_CODES.every((c) => named(`logo.note.${c}`)) && STUDIO_IDS.every((s) => named(`logo.tpl.${s}`) || s === 'tube'), 'GT-6l the notes have their words');
+// GT-6m each studio draws its own symbol: nothing behind it, its own drawing in up to four tones, kept by its critique;
+// the name, the town and the two letters in its type, with no badge
+ok(STUDIO_IDS.every((st) => DRAW_HANDS[st]) && ['lion', 'mammoth', 'flamingo', 'crab', 'panda', 'th.ghost'].every((s) => DRAWN_SUBJECTS.includes(s)), 'GT-6m every studio has a hand, and the first subjects are drawn');
+ok(MARKED.every((tm) => STUDIO_IDS.every((st) => { const k = SYMBOLS[tm.key]?.[st], sp = studioMark(`${st}/${tm.key}/symbol`); return k && /^[psawk]{4}$/.test(k[1]) && sp.layers.length === 1 && sp.layers[0].k === 'draw' && MARK_NOTES[`${st}/${tm.key}/symbol`]; })), 'GT-6m every club has a symbol from every studio, drawn alone and judged (run tools/studios.mjs)');
+{ const tm = MARKED.find((x) => x.key === 'ROY'), m = logoMask(studioMark('varsity/ROY/symbol'), 24), shapes = (id) => studioMark(id, tm).layers.filter((L) => L.k === 'shape' && L.id !== 'swoosh').length;
+  ok(m.some((c) => c) && STUDIO_IDS.every((st) => !shapes(`${st}/ROY/symbol`) && !shapes(`${st}/ROY/word/nick`) && !shapes(`${st}/ROY/word/city`) && !shapes(`${st}/ROY/letter/${duoOf(tm)}`)), 'GT-6m the symbol, the name, the town and the two letters have nothing behind them');
+  ok(new Set(STUDIO_IDS.map((st) => JSON.stringify(logoMask(studioMark(`${st}/ROY/symbol`), 24)))).size === STUDIO_IDS.length, 'GT-6m no two studios\' symbols for a club are the same'); }
 // any mark to any club: a line in MARK_OF, nothing else
 { const tm = HOOPS.find((c) => c.key === 'DH_NEO'), id = PICKS.BRN.pro; D.setPath('MARK_OF.DH_NEO', id); const mk = logoSpec(tm); D.setPath('MARK_OF.DH_NEO', null);
   ok(mk === studioMark(id) && logoSpec(tm) !== mk && logoMask(mk, 24).some(Boolean), 'GT-6l a Kickball club\'s mark given to a DribbleHoops club, and taken back'); }

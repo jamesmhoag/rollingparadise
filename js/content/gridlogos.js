@@ -14,6 +14,7 @@ import { MORE_HOUSES } from './markconcepts.js';
 import { symbolParts } from './marksym.js';
 import { letterParts } from './letterforms.js';
 import { markById } from './studios.js';
+import { drawing, light } from './drawn.js';
 import { MARK_OF } from './clubnames.js';
 import { parsePath, bounds, apply, mul, move, scale, turn, fill as fillMask, grow, ngon, star, reversed, pathOf } from './vector.js';
 
@@ -44,6 +45,8 @@ export const SHAPES = {
 export const ART_IDS = Object.keys(MASCOT_ART), FACE_IDS = Object.keys(LOGO_FACES), SHAPE_IDS = Object.keys(SHAPES);
 export const FILLS = ['p', 's', 'a', 'w', 'k']; // (the mark's primary, second and accent colours; white; black)
 const CODE = { p: 1, s: 2, a: 3, w: 4, k: 5 }, FIXED = { w: '#f4f1e6', k: '#16161a' };
+// (a part's colour key: d the light detail, a tone 1 … 4 by the layer's tones (B D L K, default the club's p s a and black), else the fill)
+const keyOf = (L, k) => (k === 'd' ? L.detail || 'w' : k >= '1' && k <= '4' ? (L.tones || 'psak')[+k - 1] : L.fill || 'p');
 // each animal's outlines once: the parts in its own box, its tight bounds (so a mascot is sized by itself, never by the
 // empty edges of its box, and never cut off)
 const ARTS = new Map();
@@ -68,6 +71,10 @@ function letterOf(L) {
   const key = JSON.stringify([L.str, L.hand, L.parts, L.orn, L.gap, L.dx, L.dy, L.scale2, L.second]); if (LETTERS.has(key)) return LETTERS.get(key);
   const parts = letterParts(L), b = bounds(parts.filter(([, k]) => k !== 'x').flatMap(([p]) => p)), r = { parts, b }; LETTERS.set(key, r); if (LETTERS.size > 600) LETTERS.delete(LETTERS.keys().next().value); return r;
 }
+// GT-6m a studio's own drawing of a club's animal or thing (drawn.js), once each: its parts by tone (1 … 4, or x cut)
+const DRAWS = new Map();
+function drawOf(L) { const key = `${L.studio}|${L.id}|${L.v || 0}`; if (DRAWS.has(key)) return DRAWS.get(key); const parts = drawing(L.studio, L.id, L.v || 0); if (!parts) return null;
+  const r = { parts, b: bounds(parts.filter(([, k]) => k !== 'x').flatMap(([p]) => p)), draw: true }; DRAWS.set(key, r); if (DRAWS.size > 600) DRAWS.delete(DRAWS.keys().next().value); return r; }
 // ---- a layer's outlines, in the mark's unit square ----
 // shape: { k: 'shape', id, x, y, w, h, r }; art: { k: 'art', id, x, y, size, r, flip }; text: { k: 'text', str, font,
 // x, y, size (the capitals' height), track (between letters, in the capitals' heights), arc (bent round a circle: + up, − down) }
@@ -75,11 +82,12 @@ function letterOf(L) {
 export function layerShape(L) {
   const at = (m) => mul(move(L.x ?? 0.5, L.y ?? 0.5), mul(turn(L.r || 0), m));
   if (L.k === 'shape') { const S = SHAPES[L.id] || SHAPES.circle; return { polys: apply(S, at(mul(scale(L.w ?? 1, L.h ?? L.w ?? 1), move(-0.5, -0.5)))), detail: [], cut: [], top: [] }; }
-  if (L.k === 'art' || L.k === 'sym' || L.k === 'letter') { const A = L.k === 'art' ? artOf(L.id) : L.k === 'sym' ? symOf(L) : letterOf(L); if (!A) return { polys: [], detail: [], cut: [], top: [] };
+  if (L.k === 'art' || L.k === 'sym' || L.k === 'letter' || L.k === 'draw') { const A = L.k === 'art' ? artOf(L.id) : L.k === 'sym' ? symOf(L) : L.k === 'draw' ? drawOf(L) : letterOf(L); if (!A) return { polys: [], detail: [], cut: [], top: [] };
     const [x0, y0, x1, y1] = A.b, k = (L.size ?? 0.7) / Math.max(x1 - x0, y1 - y0), m = at(mul(scale(L.flip ? -k : k, k), move(-(x0 + x1) / 2, -(y0 + y1) / 2)));
     const of = (kind) => A.parts.filter(([, x]) => x === kind).flatMap(([p]) => apply(p, m)); // (seq: the parts in their order, so a cut takes out only what is drawn before it, and 'o' (the animal's colour
     // again) sits over the light detail: a nose on a muzzle)
     const seq = []; for (const [p, x] of A.parts) { const q = apply(p, m); if (seq.length && seq[seq.length - 1][0] === x) seq[seq.length - 1][1].push(...q); else seq.push([x, q]); }
+    if (A.draw) return { polys: A.parts.filter(([, x]) => x !== 'x').flatMap(([p]) => apply(p, m)), detail: [], cut: [], top: [], seq }; // (a drawing: its whole ink takes the keyline)
     return { polys: of('f'), detail: of('d'), cut: of('x'), top: of('o'), seq }; }
   if (L.k === 'text') {
     const face = LOGO_FACES[L.font] ? L.font : 'graduate', F = LOGO_FACES[face], str = [...String(L.str ?? '')], track = (L.track ?? 0.06) * (F.cap || 700);
@@ -87,7 +95,7 @@ export function layerShape(L) {
     const k = Math.min((L.size ?? 0.2) / (F.cap || 700), L.fit ? L.fit / Math.max(1, total) : Infinity); // (fit: no wider than that)
     const polys = []; let pen = -total / 2; const R = L.arc ? 1 / Math.abs(L.arc) : 0, up = (L.arc || 0) > 0 ? 1 : -1;
     for (const g of gl) { const mid = (pen + g.adv / 2) * k; let m;
-      if (!R) m = at(mul(move(pen * k, (F.cap * k) / 2), scale(k)));
+      if (!R) m = at(mul(L.skew ? [1, 0, Math.tan((L.skew * Math.PI) / 180), 1, 0, 0] : [1, 0, 0, 1, 0, 0], mul(move(pen * k, (F.cap * k) / 2), scale(k))));
       else { const a = mid / R; /* (round a circle of radius R: each letter turned to it, its foot on the circle) */ m = mul(move(L.x ?? 0.5, L.y ?? 0.5), mul(turn(L.r || 0), mul(move(0, up * R), mul(turn((up * a * 180) / Math.PI), mul(move(0, -up * R), mul(move(-mid + pen * k, (F.cap * k) / 2), scale(k))))))); }
       polys.push(...apply(g.polys, m)); pen += g.adv + track; }
     return { polys, detail: [], cut: [], top: [] }; }
@@ -214,12 +222,12 @@ const AUTO = new Map(); // (a club's own mark by its name now: drawn once a name
 const fresh = (code) => { const tm = MARKED.find((x) => x.key === code), k = `${code}:${tm?.name}:${tm?.code}`; if (!AUTO.has(k)) AUTO.set(k, defaultLogo(code)); return AUTO.get(k); };
 // GT-6l a studio's mark by its id, drawn in the colours of the club it was made for, once each
 const LIB = new Map();
-export const studioMark = (id) => { if (!LIB.has(id)) { LIB.set(id, markById(id, MARKED, HOUSES, coloursOf)); if (LIB.size > 300) LIB.delete(LIB.keys().next().value); } return LIB.get(id); };
+export const studioMark = (id, wearer) => { const w = String(id).includes('/word/') ? wearer : null, k = w ? `${id}|${w.key}|${w.name}` : id; if (!LIB.has(k)) { LIB.set(k, markById(id, MARKED, HOUSES, coloursOf, w)); if (LIB.size > 300) LIB.delete(LIB.keys().next().value); } return LIB.get(k); };
 // a club's mark: its own (edited in the Logo maker), else the studio's mark it has been given (MARK_OF), else its house's
-export const logoSpec = (team) => { const key = team?.key ?? team?.code, own = LOGOS[key] && !LOGOS[key].auto ? LOGOS[key] : null, lib = !own && MARK_OF[key] ? studioMark(MARK_OF[key]) : null, s = own || lib || (LOGOS[key]?.auto ? fresh(key) : LOGOS[key]) || defaultLogo(key) || { colours: { p: '#e2b13c', s: '#1d2742', a: '#f4f1e6' }, layers: [R_('text', { str: team?.name?.[0] ?? '?', size: 0.5, fill: 'p' })] }; return s.layers ? s : fromOld(s); };
+export const logoSpec = (team) => { const key = team?.key ?? team?.code, own = LOGOS[key] && !LOGOS[key].auto ? LOGOS[key] : null, lib = !own && MARK_OF[key] ? studioMark(MARK_OF[key], MARKED.find((x) => x.key === key)) : null, s = own || lib || (LOGOS[key]?.auto ? fresh(key) : LOGOS[key]) || defaultLogo(key) || { colours: { p: '#e2b13c', s: '#1d2742', a: '#f4f1e6' }, layers: [R_('text', { str: team?.name?.[0] ?? '?', size: 0.5, fill: 'p' })] }; return s.layers ? s : fromOld(s); };
 export const partColour = (spec, code) => { const k = FILLS[code - 1]; return FIXED[k] || spec.colours?.[k] || '#888888'; };
 // how light a colour is (0 … 1): the TV turns a mark's colours into its greens by it
-export const lightOf = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return 0.5; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+export const lightOf = light;
 
 // ---- drawn at a size ----
 // GT-6b the mark on an n × n grid: each cell the colour code (1 … 5, FILLS) most of it is covered by, or 0. Drawn
@@ -238,10 +246,10 @@ export function logoMask(spec, n, { bare = false } = {}) {
   // left out there; nothing is left out unless asked
   let layers = (spec.layers || []).filter((L) => !(L.hide || []).includes(sizeClass(n)) && !(L.from > n)); if (bare) { const fg = layers.filter((L) => L.k !== 'shape'); if (fg.length) layers = fg; }
   for (const L of layers) {
-    const S = layerShape(L), f = fillMask(S.polys, G), was = S.cut.length ? buf.slice() : null;
+    const S = layerShape(L), f = fillMask(S.polys, G), was = S.cut.length || S.seq?.some(([k]) => k === 'x') ? buf.slice() : null;
     if (L.line > 0) { const d = S.detail.length ? fillMask(S.detail, G) : null, all = d ? f.map((v, i) => v | d[i]) : f, g2 = grow(all, G, L.line * G), c = CODE[L.lineFill] || 5; for (let i = 0; i < g2.length; i++) if (g2[i]) buf[i] = c; }
     const c = CODE[L.fill] || 1, c2 = CODE[L.detail] || 4;
-    if (S.seq) { for (const [k, polys] of S.seq) { const m = fillMask(polys, G); if (k === 'x') { for (let i = 0; i < m.length; i++) if (m[i]) buf[i] = was[i]; } else { const v = k === 'd' ? c2 : c; for (let i = 0; i < m.length; i++) if (m[i]) buf[i] = v; } } continue; } // (a mascot's parts in their order)
+    if (S.seq) { for (const [k, polys] of S.seq) { const m = fillMask(polys, G); if (k === 'x') { for (let i = 0; i < m.length; i++) if (m[i]) buf[i] = was[i]; } else { const v = k === 'd' ? c2 : k >= '1' && k <= '4' ? CODE[keyOf(L, k)] || 1 : c; for (let i = 0; i < m.length; i++) if (m[i]) buf[i] = v; } } continue; } // (a mascot's parts in their order)
     for (let i = 0; i < f.length; i++) if (f[i]) buf[i] = c;
     if (S.detail.length) { const d = fillMask(S.detail, G); for (let i = 0; i < d.length; i++) if (d[i]) buf[i] = c2; }
     if (was) { const x = fillMask(S.cut, G); for (let i = 0; i < x.length; i++) if (x[i]) buf[i] = was[i]; }
@@ -260,7 +268,7 @@ export function logoSvg(spec, w = 22) {
   spec = spec.layers ? spec : fromOld(spec); const col = (k) => FIXED[k] || spec.colours?.[k] || '#888', D = (polys) => pathOf(polys, w); let body = '';
   for (const L of spec.layers || []) { const S = layerShape(L); if (!S.polys.length && !S.seq?.length) continue; let g = '';
     if (L.line > 0) g += `<path d="${D([...S.polys, ...S.detail])}" fill="${col(L.lineFill || 'k')}" stroke="${col(L.lineFill || 'k')}" stroke-width="${(L.line * 2 * w).toFixed(2)}" stroke-linejoin="round"/>`;
-    if (S.seq) { for (const [k, polys] of S.seq) { if (k !== 'x') { g += `<path d="${D(polys)}" fill="${col(k === 'd' ? L.detail || 'w' : L.fill || 'p')}"/>`; continue; } const m = `lgm${++MASKS}`; g = `<mask id="${m}"><rect width="${w}" height="${w}" fill="#fff"/><path d="${D(polys)}" fill="#000"/></mask><g mask="url(#${m})">${g}</g>`; } body += g; continue; }
+    if (S.seq) { for (const [k, polys] of S.seq) { if (k !== 'x') { g += `<path d="${D(polys)}" fill="${col(keyOf(L, k))}"/>`; continue; } const m = `lgm${++MASKS}`; g = `<mask id="${m}"><rect width="${w}" height="${w}" fill="#fff"/><path d="${D(polys)}" fill="#000"/></mask><g mask="url(#${m})">${g}</g>`; } body += g; continue; }
     g += `<path d="${D(S.polys)}" fill="${col(L.fill || 'p')}"/>`; if (S.detail.length) g += `<path d="${D(S.detail)}" fill="${col(L.detail || 'w')}"/>`;
     if (S.cut.length) { const m = `lgm${++MASKS}`; /* (an id of its own on the page: every mark's mask is its own) */ body += `<mask id="${m}"><rect width="${w}" height="${w}" fill="#fff"/><path d="${D(S.cut)}" fill="#000"/></mask><g mask="url(#${m})">${g}</g>`; } else body += g; }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w}" viewBox="0 0 ${w} ${w}">${body}</svg>`;
