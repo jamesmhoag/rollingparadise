@@ -18,7 +18,7 @@ import { playSnap, MID } from './gridsim.js';
 import { GRID } from '../content/gridteams.js';
 import { FORMATIONS, PACKAGES, sided, defenceBook } from '../content/gridbook.js';
 import { playbook, sitOf } from '../content/gridplaybook.js';
-import { teamBook, offFit, defFit, setGrades, gradesOf, setBook, setPlan, BOOK_MAX, unfix } from './gridstaff.js';
+import { teamBook, offFit, defFit, setGrades, gradesOf, setBook, setPlan, BOOK_MAX, unfix, sitClass, learnOf, setLearn } from './gridstaff.js';
 import { TUNING } from '../content/tuning.js';
 import { RNG } from '../util.js';
 import { seasonOn } from './gridyear.js';
@@ -34,18 +34,21 @@ const offMen = (t, p) => { const roles = FORMATIONS[p.formation]?.roles || { 1: 
 const defMen = (t, d) => menFor(t, (PACKAGES[d.pkg]?.places || PACKAGES.base43.places).map((pos) => DPOS[pos] || [pos]));
 // one rep: the offence's play against the defence's call at one of the play's situations → what it was worth to the
 // offence (a success by the down's need, and the yards)
-function rep(rng, to, p, td, d, n) {
-  const key = p.sit?.length ? p.sit[n % p.sit.length] : '1:lg:own:norm', S = sitOf(key), dir = n % 2 ? 1 : -1, dz = sided(p.design, dir);
-  const r = playSnap({ rng, T: T(), play: 'dive', design: dz, ddesign: d, def: d.call, yl: S.yl, w0: MID + dir * 4, dir, form: dz.form, pers: dz.pers, down: S.down, togo: S.togo, lite: true, off: offMen(to, p), dfn: defMen(td, d), num: () => 1 });
+function rep(rng, to, p, td, d, n, info = null) {
+  const key = p.sit?.length ? p.sit[n % p.sit.length] : '1:lg:own:norm', S = sitOf(key), dir = n % 2 ? 1 : -1, dz = sided(p.design, dir), tw = p.tweak || learnOf(GRID.indexOf(to))?.tweak?.[p.id] || null;
+  const r = playSnap({ rng, T: T(), play: 'dive', design: dz, ddesign: d, def: d.call, yl: S.yl, w0: MID + dir * 4, dir, form: dz.form, pers: dz.pers, down: S.down, togo: S.togo, lite: true, off: offMen(to, p), dfn: defMen(td, d), num: () => 1, ...(tw ? { tweak: tw, drop: tw.dd } : {}) });
   const yds = r.poss === 1 ? -10 : r.td === 0 ? 25 : Math.max(-8, Math.min(25, r.d)), need = S.down === 1 ? 0.4 * S.togo : S.down === 2 ? 0.6 * S.togo : S.togo;
+  if (info) { info.cls = sitClass(S); info.lost = yds < 0; } // (GK-37 where it was run, and whether it lost ground)
   return (yds >= need ? 1 : 0) + yds / 20;
 }
 // a session of reps: offence plays × defence calls, n reps, the offence's team and the defence's; → a step(ms) that does
 // as many as the time allows and says when it is done, and the tallies
 function session(seed, offTi, offPlays, defTi, defCalls, n) {
   const rng = new RNG(seed >>> 0), to = GRID[offTi], td = GRID[defTi], tally = { off: {}, def: {} }; let i = 0;
-  const step = (ms = Infinity) => { const t0 = Date.now(); while (i < n && Date.now() - t0 < ms) { const p = offPlays[i % offPlays.length], d = defCalls[(i * 7 + Math.floor(i / offPlays.length)) % defCalls.length], v = rep(rng, to, p, td, d, i);
-      (tally.off[p.id] ||= [0, 0]); tally.off[p.id][0] += v; tally.off[p.id][1]++; (tally.def[d.id] ||= [0, 0]); tally.def[d.id][0] -= v; tally.def[d.id][1]++; i++; } return i >= n; };
+  tally.sit = {}; // (GK-37 each play's reps by situation class: [reps, losses])
+  const step = (ms = Infinity) => { const t0 = Date.now(); while (i < n && Date.now() - t0 < ms) { const p = offPlays[i % offPlays.length], d = defCalls[(i * 7 + Math.floor(i / offPlays.length)) % defCalls.length], info = {}, v = rep(rng, to, p, td, d, i, info), pid = p.tried ?? p.id;
+      (tally.off[pid] ||= [0, 0]); tally.off[pid][0] += v; tally.off[pid][1]++; (tally.def[d.id] ||= [0, 0]); tally.def[d.id][0] -= v; tally.def[d.id][1]++;
+      const sk = `${pid}|${info.cls}`; (tally.sit[sk] ||= [0, 0]); tally.sit[sk][0]++; if (info.lost) tally.sit[sk][1]++; i++; } return i >= n; };
   return { step, tally, done: () => i >= n };
 }
 // tallies → grades (each its worth over the rest's, scaled to sit beside the men's fit; a play with few reps counts for less)
@@ -57,14 +60,14 @@ export function camp(ti, games = T().campGames ?? 20, seed = 0) {
   const t = GRID[ti], offPlays = playbook().filter((p) => p.gen && p.sit?.length).sort((a, b) => offFit(t, b) - offFit(t, a)).slice(0, Math.round(BOOK_MAX * 1.6));
   const defCalls = defenceBook().slice().sort((a, b) => defFit(t, b) - defFit(t, a)).slice(0, Math.round(BOOK_MAX * 1.2));
   const s = session((seed * 7919 + ti * 131) >>> 0, ti, offPlays, ti, defCalls, Math.round(games * SNAPS_A_GAME));
-  return { ...s, finish: () => { unfix(ti); setGrades(ti, { off: graded(s.tally.off), def: graded(s.tally.def), camp: true }); return teamBook(ti); } };
+  return { ...s, finish: () => { unfix(ti); setGrades(ti, { off: graded(s.tally.off), def: graded(s.tally.def), camp: true }); learned(ti, s.tally); return teamBook(ti); } };
 }
 // GL-4 the preseason: three games' worth against three other teams, its own book only; then at most a few plays swapped
 export function preseason(ti, games = T().preGames ?? 3, seed = 0) {
   const b = teamBook(ti), M = byId(), offPlays = [...b.off].map((id) => M.get(id)).filter((p) => p?.design), defCalls = [...b.def].map((id) => M.get(id)).filter(Boolean), opps = [1, 2, 3].map((j) => (ti + j * 5) % GRID.length);
   const per = Math.round((games * SNAPS_A_GAME) / opps.length), ss = opps.flatMap((o, j) => [session(seed * 31 + ti * 17 + j, ti, offPlays, o, callsOwn(o), per), session(seed * 37 + ti * 19 + j, o, playsOwn(o), ti, defCalls, per)]);
   return { step: (ms = Infinity) => { const t0 = Date.now(); for (const s of ss) { if (s.done()) continue; if (!s.step(ms - (Date.now() - t0))) return false; } return true; }, done: () => ss.every((s) => s.done()),
-    finish: () => { const g0 = gradesOf(ti) || {}, offT = {}, defT = {}; ss.forEach((s, j) => { Object.assign(j % 2 ? defT : offT, j % 2 ? s.tally.def : s.tally.off); });
+    finish: () => { const g0 = gradesOf(ti) || {}, offT = {}, defT = {}, sitT = {}; ss.forEach((s, j) => { Object.assign(j % 2 ? defT : offT, j % 2 ? s.tally.def : s.tally.off); if (j % 2 === 0) for (const [k2, [n2, l2]] of Object.entries(s.tally.sit)) { (sitT[k2] ||= [0, 0]); sitT[k2][0] += n2; sitT[k2][1] += l2; } }); learned(ti, { off: offT, sit: sitT });
       setGrades(ti, { ...g0, off: merge(g0.off, graded(offT, 0.4), 0.6), def: merge(g0.def, graded(defT, 0.4), 0.6) });
       const want = teamBook(ti, gradesOf(ti)), swap = T().preSwaps ?? 8; setBook(ti, { off: limited(b.off, want.off, swap, gradesOf(ti).off), def: limited(b.def, want.def, swap, gradesOf(ti).def) }); return teamBook(ti); } };
 }
@@ -95,9 +98,36 @@ export function scoutTeam(ti, opp, side) {
 export function weekPractice(ti, opp, days = 3, games = T().dayGames ?? 3, seed = 0) {
   const n = Math.round((days * games * SNAPS_A_GAME) / 2), M = byId(), b = teamBook(ti), mineO = [...b.off].map((id) => M.get(id)).filter((p) => p?.design), mineD = [...b.def].map((id) => M.get(id)).filter(Boolean);
   const sd = scoutTeam(ti, opp, 'def'), so = scoutTeam(ti, opp, 'off');
-  const a = session(seed * 41 + ti * 23 + opp, ti, mineO, opp, sd.list, n), d = session(seed * 43 + ti * 29 + opp, opp, so.list, ti, mineD, n);
-  return { step: (ms = Infinity) => { const t0 = Date.now(); return a.step(ms) && d.step(ms - (Date.now() - t0)); }, done: () => a.done() && d.done(), finish: () => { const plan = { off: graded(a.tally.off, 0.3), def: graded(d.tally.def, 0.3), scout: [sd.share, so.share] }; setPlan(ti, opp, plan); return plan; } };
+  const worst = learnOf(ti)?.worst || {}, tries = reworksOf(worst, M); // (GK-37 the plays losing ground, reworked and repped too)
+  const a = session(seed * 41 + ti * 23 + opp, ti, [...tries, ...mineO], opp, sd.list, n + tries.length), d = session(seed * 43 + ti * 29 + opp, opp, so.list, ti, mineD, n);
+  return { step: (ms = Infinity) => { const t0 = Date.now(); return a.step(ms) && d.step(ms - (Date.now() - t0)); }, done: () => a.done() && d.done(), finish: () => { const plan = { off: graded(a.tally.off, 0.3), def: graded(d.tally.def, 0.3), scout: [sd.share, so.share] }; setPlan(ti, opp, plan); learned(ti, a.tally, worst); return plan; } };
 }
+// GK-37 what the reps teach about the team's own plays (tally.sit: [reps, losses] by play and situation class):
+// a play that loses ground in a situation class at LOSS_BAR or more, over LOSS_REPS reps or more, is kept out of that
+// class (it still runs where it works); a play losing ground at that rate over all it was run against is reworked: its
+// timing tried quicker (routes shorter, a step less in the drop) and longer (routes deeper), each a few reps against the
+// same calls, and the best of them kept if it does better than the play as drawn. Tried reps carry p.tried (the play's
+// id with the rework: 'id~q', 'id~l'), so they are tallied apart
+export const LOSS_BAR = 0.4, LOSS_REPS = 6;
+export const REWORKS = { q: { k: 0.72, dd: -1 }, l: { k: 1.25, dd: 0 } };
+export function lessons(tally, have = null) {
+  const bad = {}, worst = {}, plays = {}; for (const [key, [n, l]] of Object.entries(tally.sit || {})) { const [id, cls] = key.split('|'); if (id.includes('~')) continue; (plays[id] ||= [0, 0]); plays[id][0] += n; plays[id][1] += l; if (n >= LOSS_REPS && l / n >= LOSS_BAR) (bad[id] ||= []).push(cls); }
+  for (const id of Object.keys(bad)) worst[id] = plays[id][1] / plays[id][0]; // (losing ground somewhere: reworked, to make it work there too)
+  // (a rework tried and better than the play as drawn: kept)
+  const tweak = {}; for (const id of Object.keys(have || {})) { const base = tally.off[id], best = Object.keys(REWORKS).map((k) => [k, tally.off[`${id}~${k}`]]).filter(([, t]) => t && t[1] >= 4).sort((a, b) => b[1][0] / b[1][1] - a[1][0] / a[1][1])[0]; if (best && base && best[1][0] / best[1][1] > base[0] / base[1] + 0.05) tweak[id] = REWORKS[best[0]]; }
+  return { bad, worst, tweak };
+}
+// (what a session taught, into the staff's lessons: the situations kept clear of, the plays losing ground (to rework
+// next), the reworks that did better)
+function learned(ti, tally, worst0 = null) {
+  // (the reps add up over the season: camp, the preseason, every week's practice; the lessons come from all of them)
+  const was = learnOf(ti)?.reps || { off: {}, sit: {} }, add = (A, B) => { const o = { ...A }; for (const [k, [a, b]] of Object.entries(B || {})) { const c = o[k] || [0, 0]; o[k] = [c[0] + a, c[1] + b]; } return o; };
+  const reps = { off: add(was.off, tally.off), sit: add(was.sit, tally.sit) }, L = lessons(reps, worst0 ?? learnOf(ti)?.worst);
+  // (a rework taken on: the play's reps start again, so it is judged as it now runs)
+  for (const id of Object.keys(L.tweak)) if (!learnOf(ti)?.tweak?.[id]) for (const k of Object.keys(reps.sit)) if (k.startsWith(`${id}|`) || k.startsWith(`${id}~`)) delete reps.sit[k];
+  setLearn(ti, { bad: L.bad, tweak: L.tweak, worst: L.worst, reps }); }
+// (the reworks of the plays losing ground, as plays to rep: each its own tried id)
+const reworksOf = (worst, M) => Object.keys(worst).flatMap((id) => { const p = M.get(id); return p?.design?.kind === 'pass' ? Object.entries(REWORKS).map(([k, tw]) => ({ ...p, tried: `${id}~${k}`, tweak: tw })) : []; });
 // run a practice whole, at once (the tools and the tests)
 export const runWhole = (job) => { job.step(Infinity); return job.finish(); };
 // GL-4 GL-5 queue a season's practice in the TV's spare time (idle: ui/spare.js idleTask): camp then the preseason for

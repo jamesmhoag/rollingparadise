@@ -64,10 +64,13 @@ export function teamStudio(seed, n, match, desk, o = {}) {
 // of call.other's, else the same side's), the side, its code and n
 // a place in a table as said: 1st, 2nd, 3rd, 4th … 11th, 12th
 export const ord = (n) => t(n % 100 >= 11 && n % 100 <= 13 ? 'tv.pv.ord.n' : n % 10 === 1 ? 'tv.pv.ord.1' : n % 10 === 2 ? 'tv.pv.ord.2' : n % 10 === 3 ? 'tv.pv.ord.3' : 'tv.pv.ord.n', { n });
+// how the booth says a team: its city or its mascot, never both, never the letters on the score bug (which it is, by the
+// line: a call says it one way, the next maybe the other)
+export const spoken = (team, salt = 0) => { const w = String(team?.name ?? '').trim().split(/\s+/); if (w.length < 2) return w[0] || team?.code || ''; let h = 0; for (const ch of `${salt}`) h = (h * 31 + ch.charCodeAt(0)) % 997; return h % 2 ? w.slice(0, -1).join(' ') : w.at(-1); };
 export function callText(call, sd) {
   if (!call) return '';
-  const tm = sd.c[call.team ?? 0], t2 = sd.c[call.other ?? call.team ?? 0], nm = (id, x = tm) => (id != null && id >= 0 ? x.squad[id]?.name ?? '' : '');
-  return t(call.key, { name: nm(call.who), name2: nm(call.who2, t2), team: tm.name, code: tm.code, code2: t2.code, n: call.n ?? 0, r1: call.r1 != null ? ord(call.r1) : '', r2: call.r2 != null ? ord(call.r2) : '', stat: call.stat ? t(call.stat) : '', ...(call.vars || {}) });
+  const tm = sd.c[call.team ?? 0], t2 = sd.c[call.other ?? call.team ?? 0], nm = (id, x = tm) => (id != null && id >= 0 ? x.squad[id]?.name ?? '' : ''), salt = `${call.key}${call.n ?? ''}${call.who ?? ''}${call.at ?? ''}`, said = spoken(tm, salt);
+  return t(call.key, { name: nm(call.who), name2: nm(call.who2, t2), team: said, code: said, code2: spoken(t2, `${salt}2`), n: call.n ?? 0, r1: call.r1 != null ? ord(call.r1) : '', r2: call.r2 != null ? ord(call.r2) : '', stat: call.stat ? t(call.stat) : '', ...(call.vars || {}) });
 }
 // a studio show's match from around the league: a game between two (SP: the sport's rules, broadcast and highlights),
 // its clips and the channel to play them, marked Replay

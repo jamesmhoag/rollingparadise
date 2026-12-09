@@ -89,10 +89,18 @@ export function unfix(ti) { FIXED.delete(`${seasonOn()}:${ti}`); UNFIXED.add(ti)
 function fromStore(ti) { const all = kept(); if (all.season !== seasonOn() || !all.books?.[ti]) return null; const b = { off: new Set(all.books[ti].off), def: new Set(all.books[ti].def) }; FIXED.set(`${seasonOn()}:${ti}`, b); return b; }
 export const setPlan = (ti, opp, plan) => { PLANS.set(`${seasonOn()}:${ti}:${opp}`, plan); if (PLANS.size > 400) PLANS.delete(PLANS.keys().next().value); };
 export const planOf = (ti, opp) => (PIN && PIN.teams.includes(ti) ? PIN.plans[`${ti}:${opp}`] || null : PLANS.get(`${seasonOn()}:${ti}:${opp}`) || null);
+// GK-37 what practice and the film teach a staff about its own plays: where a play loses ground (a loss of yards, a sack,
+// a pick) at a high rate it is kept for the situations it does work in (bad: { play id: [situation classes] }); and a
+// play that keeps losing ground against any defence is reworked (tweak: { play id: { k: its routes' depth, times,
+// dd: the passer's drop, steps more or fewer } }), the timing changed until its routes work. → { bad, tweak, v }
+const LEARN = new Map();
+export const sitClass = (S) => `${Math.min(3, S.down ?? 1)}:${(S.togo ?? 10) <= 3 ? 's' : (S.togo ?? 10) <= 7 ? 'm' : 'l'}:${(S.yl ?? 25) >= 80 ? 'r' : (S.yl ?? 25) <= 20 ? 'o' : 'f'}`;
+export const learnOf = (ti) => (PIN && PIN.teams.includes(ti) ? PIN.learn?.[ti] || null : LEARN.get(`${seasonOn()}:${ti}`) || null);
+export function setLearn(ti, L) { const k = `${seasonOn()}:${ti}`, was = LEARN.get(k) || { bad: {}, tweak: {}, worst: {}, v: 0 }; LEARN.set(k, { bad: L.bad ?? was.bad, tweak: { ...was.tweak, ...(L.tweak || {}) }, worst: L.worst ?? was.worst, reps: L.reps ?? was.reps, v: was.v + 1 }); } // (worst: the plays losing ground over all, to be reworked)
 // GL-7 the staff a game is played with (the season, the two books, each side's plan against the other), kept with it so
 // it can be played again as it was (gridsave.js); withPin(pin, f) plays f with that staff and puts today's back
 let PIN = null;
-export const staffPin = (teams) => ({ season: seasonOn(), teams: teams.slice(), books: Object.fromEntries(teams.map((ti) => [ti, teamBook(ti)])), plans: Object.fromEntries(teams.map((ti, k) => [`${ti}:${teams[1 - k]}`, planOf(ti, teams[1 - k])])) });
+export const staffPin = (teams) => ({ season: seasonOn(), teams: teams.slice(), books: Object.fromEntries(teams.map((ti) => [ti, teamBook(ti)])), plans: Object.fromEntries(teams.map((ti, k) => [`${ti}:${teams[1 - k]}`, planOf(ti, teams[1 - k])])), learn: Object.fromEntries(teams.map((ti) => [ti, learnOf(ti)])) });
 export function withPin(pin, f) { const was = PIN; PIN = pin; try { return f(); } finally { PIN = was; } }
 export function resetStaff() { BOOKS.clear(); tagged = false; }
 let tagged = false;

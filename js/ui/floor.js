@@ -443,7 +443,7 @@ function bookPanel() {
   // one set a game, made once; it moves between its place on the wall and the big board's frame (the same picture)
   const rows = [], rowOf = new Map();
   const mkRow = (ev, away = false) => { const sp = D.SPORTS.find((s) => s.id === ev.sport), status = h('small', { class: 'dim fade-t' });
-    const set = liftable(tv({ label: R.eventName(ev, sp) }), () => ticketsOn(run, ev.key, { check, nowOf })); sets.set(ev.key, set);
+    const set = liftable(tv({ label: R.eventName(ev, sp) }), () => ticketsOn(run, ev.key, { check, nowOf }), () => ev); sets.set(ev.key, set);
     const frame = h('div', { class: 'book-frame' }, set.el);
     const r = { ev, sp, set, status, frame, away, board: null, el: h('div', { class: 'book-slot' }, frame, h('div', { class: 'row between' }, h('div', {}, h('h3', { text: R.eventName(ev, sp) }), h('small', { class: 'dim', text: `“${R.eventLine(ev, sp)}”` })), status)) };
     rows.push(r); rowOf.set(ev.key, r); follow(run, ev, r, () => done(), true); return r; };

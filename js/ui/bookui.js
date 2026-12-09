@@ -224,8 +224,8 @@ export function parlayChain(run, legs) {
 // game you hold a ticket on comes up with the ticket out beside it, in your other hand (BK-17): ticketOf() → an element
 // for it (or null), drawn again while it is held, so Check comes up on it once the game is over.
 let held = null;
-export function liftable(set, ticketOf = null) {
-  const el = set.el; el.classList.add('liftable'); el._ticketOf = ticketOf;
+export function liftable(set, ticketOf = null, evOf = null) {
+  const el = set.el; el.classList.add('liftable'); el._ticketOf = ticketOf; el._set = set; el._evOf = evOf; // (evOf: its game, for the remote's Stat Network)
   el.addEventListener('click', (e) => { if (e.target.closest('button, a')) return; e.stopPropagation(); if (held?.el !== el) lift(el); });
   return set;
 }
@@ -238,22 +238,30 @@ function heldTicket(el, W, H) {
   let sig = null; const draw = () => { const t = make(); const k = t?._sig ?? (t ? t.textContent : ''); if (k === sig) return; sig = k; hand.replaceChildren(...(t ? [t] : [])); hand.style.display = t ? '' : 'none'; };
   draw(); document.body.append(hand); return { hand, draw };
 }
+// TV-22 the remote in your other hand: left of the set where there is room, else over its lower left corner (the set's
+// own transport: back ten, pause and play, back to live, the Stat Network once a Grid Iron game is over)
+function heldRemote(el, W, H) {
+  if (!el._set?.remote) return null; const vw = window.innerWidth, vh = window.innerHeight, left = (vw - W) / 2;
+  const rm = remoteEl(() => ({ set: el._set, ev: el._evOf?.() ?? null }), () => {}, false, {}); rm.el.classList.add('held-remote');
+  if (left >= 140) Object.assign(rm.el.style, { left: `${Math.max(8, left - 128)}px`, top: `${(vh - H) / 2 + 24}px` }); else Object.assign(rm.el.style, { left: '12px', bottom: '12px' });
+  document.body.append(rm.el); rm.update(); return rm;
+}
 function lift(el) {
   putBack();
   const r = el.getBoundingClientRect(), place = h('div', { class: 'tv-place', style: { width: `${r.width}px`, height: `${r.height}px` } });
   el.parentNode.insertBefore(place, el);
-  const vh = window.innerHeight, vw = window.innerWidth, H = Math.min(vh * 0.88, (vw * 0.96 * 3) / 4), W = (H * 4) / 3; // (held up close: as big as the screen allows, so a figure on it reads)
+  const vh = window.innerHeight, vw = window.innerWidth, H = Math.min(vh * 0.95, (vw * 0.95 * 3) / 4), W = (H * 4) / 3; // (TV-22 held up close: 95% of the screen, so a figure on it reads; the remote and the ticket over its edges where there is no room beside it)
   const veil = h('div', { class: 'tv-veil', onclick: () => putBack() }); document.body.append(veil);
   document.body.append(el);
   Object.assign(el.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, zIndex: 9000 });
   el.classList.add('held');
   void el.getBoundingClientRect(); // (laid out where it was, then off to the middle)
   setTimeout(() => Object.assign(el.style, { left: `${(vw - W) / 2}px`, top: `${(vh - H) / 2}px`, width: `${W}px` }), 16);
-  const tk = heldTicket(el, W, H);
-  held = { el, place, veil, tk, watch: setInterval(() => { if (held?.place === place && !place.isConnected) return putBack(); tk?.draw(); }, 300) };
+  const tk = heldTicket(el, W, H), rm = heldRemote(el, W, H);
+  held = { el, place, veil, tk, rm, watch: setInterval(() => { if (held?.place === place && !place.isConnected) return putBack(); tk?.draw(); rm?.update(); }, 300) };
 }
 export function putBack(now = false) {
-  if (!held) return false; const { el, place, veil, watch, tk } = held; held = null; clearInterval(watch); tk?.hand.remove();
+  if (!held) return false; const { el, place, veil, watch, tk, rm } = held; held = null; clearInterval(watch); tk?.hand.remove(); rm?.el.remove();
   const r = place.isConnected ? place.getBoundingClientRect() : null;
   if (r) Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px` });
   veil.remove();
@@ -278,7 +286,7 @@ export function loungeScreens(run, n = 3) {
   const games = gamesToShow(run), picks = games.slice(0, n).map((ev) => ev.key), slots = [];
   const root = h('div', { class: 'lounge-screens' });
   const mk = (k) => {
-    const r = { set: tv({ label: '' }), key: picks[k] }; liftable(r.set, () => ticketsOn(run, r.key)); const sel = h('select', { onchange: (e) => { r.key = Number(e.target.value); r.pre = false; r.set.tune(null); draw(); } });
+    const r = { set: tv({ label: '' }), key: picks[k] }; liftable(r.set, () => ticketsOn(run, r.key, { nowOf: (k) => { const e2 = R.eventOf(run, k); return r.set.channel && e2?.bet ? gameNow(r.set.channel, e2) : null; } }), () => R.eventOf(run, r.key)); const sel = h('select', { onchange: (e) => { r.key = Number(e.target.value); r.pre = false; r.set.tune(null); draw(); } });
     r.el = h('div', { class: 'ls-slot' }, r.set.el, sel); r.sel = sel; return r;
   };
   for (let k = 0; k < Math.min(n, games.length); k++) slots.push(mk(k));
@@ -302,7 +310,7 @@ export function loungeScreens(run, n = 3) {
 // ticket, else the first game on the wall
 export function boutScreen(run) {
   const ev = gamesToShow(run)[0]; if (!ev) return null;
-  const r = { set: liftable(tv({ label: R.eventName(ev, sportOf(ev.sport)) }), () => ticketsOn(run, ev.key)) }, el = h('div', { class: 'bout-screen' }, r.set.el);
+  const r = { set: liftable(tv({ label: R.eventName(ev, sportOf(ev.sport)) }), () => ticketsOn(run, ev.key, { nowOf: (k) => { const e2 = R.eventOf(run, k); return r.set.channel && e2?.bet ? gameNow(r.set.channel, e2) : null; } }), () => ev) }, el = h('div', { class: 'bout-screen' }, r.set.el);
   follow(run, ev, r, null, true);
   const tick = setInterval(() => { if (!el.isConnected) return clearInterval(tick); finishIfOver(run, ev, r.ch); follow(run, ev, r, null); }, 2000);
   return el;

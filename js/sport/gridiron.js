@@ -11,6 +11,7 @@
 // side attacks in a quarter is dirOf(): the picture turns a side's yards into the field's.
 // simulate() plays a game from a seed; script() is the game a bet watches; broadcast() lays a game out as timed beats.
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT, BENCH_FOR, GROUP } from '../content/gridteams.js';
+import { motionOf, frameShare } from './gridbody.js';
 import { TUNING } from '../content/tuning.js';
 import { ANIMALS } from '../content/packers.js';
 import { clamp, RNG } from '../util.js';
@@ -19,7 +20,7 @@ import { KINDS as BEASTS } from '../content/beasts.js';
 import { playSnap, PLAYS_OF, PASSES, RUNS as RUN_PLAYS, FB_FORMS, shoot1, trialOf, thing } from './gridsim.js';
 import { PLAYBOOK, playbook, playOf, defDesigns, PERSONNEL, fits, DEF_BOOK, defFits, downSays } from '../content/gridplaybook.js';
 import { defenceBook, PACKAGES, packagesFor, sided, FORMATIONS, OFF_PERS } from '../content/gridbook.js';
-import { teamBook, planOf, resetStaff, staffPin, withPin } from './gridstaff.js';
+import { teamBook, planOf, resetStaff, staffPin, withPin, learnOf, sitClass } from './gridstaff.js';
 import { applySeason, seasonOn } from './gridyear.js';
 import * as SAVE from './gridsave.js';
 import { specialCall } from '../content/gridspecial.js';
@@ -207,6 +208,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // (GK-33 GK-34 the situation looked up in the index, kept to the team's own book)
     const k = off, X = expectOf(S), own = teamBook(teams[k]).off, mine = (pers) => playsFor(S).filter((p) => (own.has(p.id) || !p.gen) && fits(p, S) && persOk(k, p.pers, p) && (!pers || p.pers === pers));
     let pool = mine(S.pers); if (!pool.length) pool = mine(null); if (!pool.length) pool = callable(S, k, S.pers); if (!pool.length) pool = callable(S, k);
+    { const L = learnOf(teams[k]), cls = sitClass(S), ok = (p) => !L?.bad?.[p.id]?.includes(cls); if (L && pool.some(ok)) pool = pool.filter(ok); } // (GK-37 not a play the staff has seen lose ground here, if it has others)
     const bad = (p) => X.fams.some((d) => countered(p, d)); if (pool.some((p) => !bad(p))) pool = pool.filter((p) => !bad(p)); // (nothing the staff expects to be countered, if it can help it)
     const fit = (p) => (p.o === 'screen' && X.fams.includes('blitz') ? 1 : 0) + (X.fams.some((d) => callBeats(p.id, d)) ? 1 : 0) + (p.beats?.some((b) => X.fams.includes(b)) ? 1 : 0) + (X.shell && p.beats?.includes(X.shell) ? 0.5 : 0) - (p.beatenBy?.some((b) => X.fams.includes(b) || b === X.shell) ? 0.75 : 0) + 1.5 * ability(k, p) + (planOf(teams[k], teams[1 - k])?.off?.[p.id] ?? 0) * 1.5 + /* (GL-4 the week's plan against them) */ (p.grade != null ? clamp((p.grade - 3) * 0.15, -0.3, 0.3) : 0); // (and how it went in practice)
     const ranked = pool.map((p) => [p, fit(p) + 1.1 * rng.next()]).sort((a, b) => b[1] - a[1]), seen = new Set(), top = []; // (the staff's own feel for it on the day: a little either way)
@@ -489,6 +491,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       yl = 98; const S2 = { m: lead(k), late: 0, zone: 'red', protect: false, chase: false, down: 3, togo: 2, yl: 98 }, p2 = offCall(S2), cl2 = callOf(p2), d = defCall(S2), e = push('snap', { o: p2.o, def: d, try: true, form: p2.form, play: p2.sim, pers: p2.pers, pid: p2.id, yl: 98, down: 1, togo: 2 });
       for (const [place, idx] of fillOff(k, p2) || []) { subs.push([k, +place, lu[k][place]]); lu[k][place] = idx; }
       const dd2 = defDesignFor(1 - k, d); if (dd2) { e.dplay = dd2.id; e.dpers = dd2.pkg || 'base43'; for (const [place, idx] of fillDef(1 - k, dd2.pkg || 'base43') || []) { subs.push([1 - k, place, lu[1 - k][place]]); lu[1 - k][place] = idx; } } // (GL-8 the defence's call on the try, its package's men on, as on any snap)
+      e.lu = lu.map((x) => x.slice());
       let r; try { r = play(p2.o, d, p2.form, 98, null, cl2, { dir: cl2.dir, drop: cl2.drop, routes: cl2.routes, design: cl2.design, ddesign: dd2 }); } finally { while (subs.length) { const [k2, place, was] = subs.pop(); lu[k2][place] = was; } }
       Object.assign(e, outcome(r)); e.rt = r.tt + 0.6;
       e.good = r.poss === 0 && (r.res === 'td' || (r.res !== 'inc' && r.res !== 'sack' && r.d >= 2));
@@ -578,7 +581,9 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     // (GK-25 the defence's call as it plays it: the sheet's call of the family it ended up in, its personnel on for it)
     const ddesign = hail ? null : defDesignFor(1 - k, d); if (ddesign) { e.dplay = ddesign.id; e.dpers = ddesign.pkg || 'base43'; } if (cl.design) e.dz = cl.id; if (cl.formation) { e.formation = cl.formation; e.concept = cl.name; }
     if (ddesign) for (const [place, idx] of fillDef(1 - k, ddesign.pkg || 'base43') || []) { subs.push([1 - k, place, lu[1 - k][place]]); lu[1 - k][place] = idx; } // (GK-31 the package's men from the depth chart)
-    const r = play(o, d, form, yl, { ...S, pre: call.pre }, cl, { ...call.ctx, ddesign }); Object.assign(e, outcome(r));
+    e.lu = lu.map((x) => x.slice()); // (who is on for this snap, both sides, place by place: the broadcast names and draws these men, not the base lineup)
+    const tw = cl.id ? learnOf(teams[k])?.tweak?.[cl.id] : null; if (tw) e.tweak = tw; // (GK-37 the staff's rework of it, if it has one)
+    const r = play(o, d, form, yl, { ...S, pre: call.pre }, cl, { ...call.ctx, ddesign, ...(tw ? { tweak: tw, drop: (call.ctx?.drop ?? 0) + tw.dd } : {}) }); Object.assign(e, outcome(r));
     e.rt = Math.round((r.tt + 0.6) * 100) / 100; // (how long the play takes, as it is seen: to the whistle and a moment after)
     ST[k].plays++;
     let yds = Math.round(r.d), stop = false;
@@ -672,12 +677,21 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     const pc2 = stCalls.pt || { id: 'ptSpread' }, rc2 = stCalls.pr || { id: 'prReturn' }; stCalls = {}; e.st = pc2.id; e.rst = rc2.id;
     const depth = Math.min(15, yl + 10 - 1.5), speedP = depth < 13 || !!pc2.max, opT = speedP ? 1.85 : 2.05; e.depth = Math.round(depth * 10) / 10; e.call = speedP ? 'speedpunt' : 'punt';
     const blockAt = depth - 3.2, side2 = pc2.rugby ? 8 : 4, blocker = rc2.safe ? null : (rc2.block ? [11, 14, 17] : [11, 14]).map((i) => pl(rk, i)).find((r, j) => { const pr = tr('passrush', r, [pl(k, [6, 10, 9][j])], 'defending', 'blocking', 1, speedP ? 2 : 1); if (pr.res !== 'win') return false; /* (the all-out block: a third man off the edge; the rugby punter rolled out of their path) */
-      const sp = T.vBase + T.vSpd * (r.spd ?? 0.5), tm = 0.15 + 0.25 * (1 - (r.tec ?? 0.5)) + Math.hypot(blockAt, side2) / sp; return tm < opT; /* (off at the snap: his get-off, then flat out to the spot) */ });
-    const blocked = !!blocker && wins(tr('blockKick', blocker, Pp)), pk = tr('kick', Pp, thing('kicking', 0.4)), pmiss = pk.res === 'rev' ? pk.c : null, aimAt = pc2.coffin ? 6 : pc2.pooch ? 8 : null, dist = aimAt != null ? Math.max(15, 100 - yl - aimAt) - (pmiss === 'pow' ? 8 : 0) : 36 + Pp.leg * 16 + (pc2.dist || 0) + ({ pow: 5, agi: -2, spd: 2, tec: 0 }[pk.m] ?? 0) - (pmiss === 'pow' ? 10 : pmiss === 'tec' ? 4 : 0), land = /* (GK-35 the coffin corner and the pooch aimed inside the ten) */ /* (MX-21 his play against the kick going wrong: a boom, a hook, a line drive, placement; short, wide, out, hanging) */ 100 - yl - dist; // (the receiving side's yard line)
+      const sp = motionOf({ spd: r.spd ?? 0.5, pow: r.str ?? 0.5, agi: r.agi ?? 0.5, tec: r.tec ?? 0.5 }, ...frameShare(r)).vmax, tm = 0.15 + 0.25 * (1 - (r.tec ?? 0.5)) + Math.hypot(blockAt, side2) / sp; return tm < opT; /* (off at the snap: his get-off, then flat out to the spot) */ });
+    const blocked = !!blocker && wins(tr('blockKick', blocker, Pp)), pk = tr('kick', Pp, thing('kicking', 0.4)), pmiss = pk.res === 'rev' ? pk.c : null, /* GK-36 every punt is aimed where its call wants it: the coffin corner out of bounds at the 6, the pooch dropped at the 8,
+       and the everyday punt (spread, directional, rugby) as far as he can get it only when that is short of the goal line;
+       from closer in, dropped inside the ten (the 9) so it is downed or fair caught there, never boomed through the end
+       zone. His leg is how far he can get it; his matchup with the kick how close he comes: won, where he aimed; nothing
+       in it, long by what his technique leaves; the kick turning on him, its own way (short, hooked, got away) */
+    maxD = 36 + Pp.leg * 16 + (pc2.dist || 0) + ({ pow: 5, agi: -2, spd: 2, tec: 0 }[pk.m] ?? 0), aimAt = pc2.coffin ? 6 : pc2.pooch ? 8 : 100 - yl - maxD < 9 ? 9 : null,
+    dist = (aimAt != null ? Math.min(maxD, Math.max(15, 100 - yl - aimAt)) : maxD) + (pk.res === 'nil' ? 6 * (1 - (Pp.tec ?? 0.5)) : 0) - (pmiss === 'pow' ? (aimAt != null ? 8 : 10) : pmiss === 'tec' ? 4 : 0), land = /* (GK-35 the coffin corner and the pooch aimed inside the ten) */ /* (MX-21 his play against the kick going wrong: a boom, a hook, a line drive, placement; short, wide, out, hanging) */ 100 - yl - dist; // (the receiving side's yard line)
     let res, start, ret = null, who = retOf(rk), by = -1, td = false, nw = MID, gap = 99;
     if (blocked) { res = 'block'; const bAt = yl - blockAt; start = 100 - bAt; if (bAt <= 0) { td = wins(tr('scramble', blocker, Pp)); start = 99; e.safety = !td; } else start = Math.min(99, Math.round(start)); e.land = Math.round((100 - bAt) * 10) / 10; e.dt = 4; e.rt = 3; }
     else {
       e.land = Math.round(land * 10) / 10;
+      // (GK-36 to the sideline: the directional and the coffin corner aimed a few yards in from it, the closer the better
+      // he kicked it; the everyday punt down the middle at the returner)
+      if (pc2.dir || pc2.coffin) { nw = e.t % 2 < 1 ? (pk.res === 'win' ? 6 : 11) : WID - (pk.res === 'win' ? 6 : 11); e.lw = Math.round(nw * 10) / 10; }
       // GR-14 the gunners: how far off the spot they are as it comes down (how far they got in the ball's hang time, by
       // their speed, against the jammers holding them up)
       gap = Math.max(1, dist - (4.9 + Pp.leg * 0.9 + (rng.next() - 0.5) * 0.8) * (6.4 + pl(k, 19).spd * 2.6) * (0.62 + rng.next() * 0.38)) + (speedP ? 5 : 0); // (max protect: one gunner, released late)
@@ -688,7 +702,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
       // and the gunners down it before it gets into the end zone if they get to it first: else a touchback
       if (rc2.block) gap = Math.max(1, gap - 3); if (pc2.dir) gap = Math.max(1, gap - 2); // (the all-out block leaves the gunners free; to the sideline, the returner has less room)
       const rr = pl(rk, who), seen = land + (rng.next() - 0.5) * 6 * (1 - (rr.sk?.reading?.tec ?? 0.5));
-      const spin = pc2.pooch ? 'back' : rng.weighted(['back', 'dead', 'roll', 'side'], (x) => (x === 'back' ? 0.4 + (Pp.tec ?? 0.5) : x === 'dead' ? 0.6 : x === 'roll' ? (1.3 - (Pp.tec ?? 0.5)) * (pc2.roll || 1) : 0.5)); // (the pooch's back spin; the rugby punt's roll)
+      const spin = pc2.pooch || (aimAt === 9 && pk.res === 'win') ? 'back' : rng.weighted(['back', 'dead', 'roll', 'side'], (x) => (x === 'back' ? 0.4 + (Pp.tec ?? 0.5) : x === 'dead' ? 0.6 : x === 'roll' ? (1.3 - (Pp.tec ?? 0.5)) * (pc2.roll || 1) : 0.5)); // (the pooch's back spin; the rugby punt's roll)
       if (land <= 0) { res = 'tb'; start = 20; }
       else if ((pc2.coffin || pc2.dir) && pk.res === 'win' && land > 1) { res = 'oob'; start = Math.round(land); nw = e.t % 2 < 1 ? 1 : WID - 1; } // (GK-35 put out of bounds where he aimed it: the coffin corner, the directional kick)
       else if (seen < 10 && !(seen >= 5 && gap < T.fcGap + 2)) {
@@ -919,7 +933,8 @@ export function broadcast(m) {
   for (let i = 0; i < E.length; i++) {
     const e = E[i], h = e.q >= 4 && !finale && e.t >= quarterSecs(e.q) - 120;
     if (fbKeep) { st.lu = fbKeep; fbKeep = null; }
-    if (e.act === 'snap' && e.fb != null) { fbKeep = st.lu; st.lu = st.lu.map((x, k) => (k === e.off ? x.map((v, j) => (j === 4 ? e.fb : v)) : x)); }
+    if (e.act === 'snap' && e.lu) { fbKeep = st.lu; st.lu = e.lu; } // (the men on for this snap: its personnel and its package, as the engine played them)
+    else if (e.act === 'snap' && e.fb != null) { fbKeep = st.lu; st.lu = st.lu.map((x, k) => (k === e.off ? x.map((v, j) => (j === 4 ? e.fb : v)) : x)); }
     if (h) finale = t;
     if (e.act === 'toss') { st.q = e.q; add('toss', TOSS_SECS, { scene: 'field', cam: 'toss', e, i, hype: 0.5, call: { key: 'tv.gi.call.toss', team: e.won, n: e.defer ? 0 : 1 } }); continue; }
     if (e.act === 'period') { st.q = e.q; clk = 0; if (e.q === 5) tv.fixed('overtime'); continue; }
@@ -998,8 +1013,11 @@ export function broadcast(m) {
             since.push(...beats.slice(beats.indexOf(since.at(-1) ?? lastPlay.b) + 1).filter((x) => !since.includes(x)));
           } }
         const spent = since.reduce((a, x) => a + x.dur, 0);
-        const back = Math.max(1.5, real - spent - hd - walk - ln), t0 = since[0].t + since[0].dur, after = since[0].dur, brk = t + back + hd - t0, line = brk + walk;
-        const chor = { p: pi, t0, after, brk, line };
+        // (GB-20c back right away: the whistle's shot is the walk back's first, the men already turning for their side and
+        // the subs on their way as the next call is made; a flag's shots (the officials conferring) hold the field as it lay)
+        const a0 = since[0], walkNow = a0.kind === 'after' && a0.settle && a0.e === lastPlay.b.e;
+        const back = Math.max(1.5, real - spent - hd - walk - ln), t0 = walkNow ? a0.t : a0.t + a0.dur, after = walkNow ? 0 : a0.dur, brk = t + back + hd - t0, line = brk + walk;
+        const chor = { p: pi, t0, after, brk, line }; if (walkNow) { a0.chor = chor; a0.next = e; } // (next: the play they are walking back for)
         // (the walk back on the main camera; a long wait cut with the callers on the sidelines and the side waiting)
         const wide = Math.min(back, 9), rest = back - wide; add('back', wide, { e, i, chor, ...before(e), hype: 0.25 });
         if (rest > 3) { const sh = rest > 6 ? [0.4, 0.3, 0.3] : [1]; sh.forEach((f, n) => (n === 1 ? add('back', rest * f, { e, i, chor, ...before(e), hype: 0.25 }) : add('caller', rest * f, { cam: 'coach', team: n === 0 ? 1 - k : k, ...before(e), hype: 0.3 }))); }
