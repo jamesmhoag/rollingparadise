@@ -13,7 +13,7 @@
 // wherever it is seen. It is lit from above and the left in the six tones (a tone of shade under every form, a sheen on
 // black), the limbs on the far side a tone down, a line of shadow where one part passes in front of another, and a
 // black outline round the whole: the look of every figure on the TV (docs/SPORTS-TV.md, TV-11).
-import { K, shadeOf, sheenOf, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF } from './pix.js';
+import { K, shadeOf, sheenOf, HEAD, NECK, HIP, EB, HB, EF, HF, KB, FB, KF, FF, glyphOf } from './pix.js';
 import { vsub as sub, vdot as dot, vcross as cross, vlen as len, vnorm as norm, clamp } from '../util.js';
 
 // ---------- the builds ----------
@@ -202,6 +202,18 @@ export function athlete(scr, pose, look, o = {}) {
   const rows = [[0, B.hipW * 0.95, B.thighR * 1.02, -0.1, 0], [0.16, B.hipW * 0.92, B.waistR * 1.04, -0.05, 0], [0.36, B.waistW, B.waistR, 0, 0.5], [0.62, B.chestW * 0.94, B.chestR * 0.97, 0.12, 1], [0.8, B.chestW, B.chestR, 0.2, 1], [0.95, B.shW * 0.82, B.chestR * 0.72, 0.02, 1]];
   const U = turn(sk.latC), V = turn(mul(sk.spine, -1)), Wd = turn(sk.front), len0 = len(sub(sk.chest, sk.pelvis));
   const kit = o.pat && o.pat !== 'plain' && o.accent != null ? o.pat : null;
+  // GT-4c the shirt's print (o.print: { num, kin, tone, mark }): on the back his number big and the three letters of his
+  // kind under it (the head hides the shoulders); on the front the number on the chest and the club's mark under it at his left (the head
+  // hides the collar).
+  // In the shirt's own (across, down) measure, so it turns and bends with him; the letters the TV's own 3 × 5 font.
+  const pr0 = o.print && (o.print.num != null || o.print.kin), P = o.print;
+  const word = (str, u, v, x0, y0, h) => { const px = h / 5, w = (str.length * 4 - 1) * px, a = (u - x0 + w / 2) / px, b = (v - y0) / px; if (a < 0 || b < 0 || b >= 5 || a >= str.length * 4 - 1) return false; const c = Math.floor(a), ch = str[Math.floor(c / 4)], bit = c % 4; return bit !== 3 && ((+glyphOf(ch)[Math.floor(b)]) >> (2 - bit)) & 1; };
+  const printAt = (u, v, facing, hw) => {
+    if (facing < -0.15) { if (P.num != null && word(String(P.num), u, v, 0, len0 * 0.22, len0 * 0.32)) return P.tone; if (P.kin && word(P.kin, u, v, 0, len0 * 0.58, len0 * 0.14)) return P.tone; }
+    else if (facing > 0.15) { const uf = -u, mc = len0 * 0.2; /* (seen from the front the shirt's across runs the other way) */
+      if (P.mark && Math.abs(uf + mc) < len0 * 0.08 && v > len0 * 0.52 && v < len0 * 0.68) { const t = P.mark((uf + mc) / (len0 * 0.16) + 0.5, (v - len0 * 0.52) / (len0 * 0.16)); if (t != null) return t; }
+      if (P.num != null && word(String(P.num), uf, v, 0, len0 * 0.24, len0 * 0.24)) return P.tone; }
+    return null; };
   const rowAt = (f) => { let i = 0; while (i < rows.length - 2 && rows[i + 1][0] <= f) i++; const a = rows[i], b = rows[i + 1], t = clamp((f - a[0]) / (b[0] - a[0]), 0, 1); return a.map((v, k) => v + (b[k] - v) * t); };
   const steps = Math.max(4, Math.ceil(len0 * z * 0.9));
   for (let i = 0; i <= steps; i++) {
@@ -211,7 +223,9 @@ export function athlete(scr, pose, look, o = {}) {
       const u0 = (k / n * 2 - 1) * hw, q = pr(add(c, mul(lat, u0)));
       // (the kit's pattern, by where on the shirt this pixel is: across it, down it)
       const strap = look.bare && f > 0.64 && !(Math.abs(u0) > hw * 0.34 && Math.abs(u0) < hw * 0.78) && (f > 0.74 || Math.abs(u0) >= hw * 0.78); // (a singlet: the shoulders and the top of the chest bare, a strap over each)
-      const tone = strap ? skin : kit && cloth === look.suit ? (nx, ny, nz) => { const nn = [nx, ny, nz], u = u0 + r * dot3(U, nn), v = v0 + r * dot3(V, nn); return (kit === 'stripes' ? Math.floor((u + 20) / 1.05) % 2 === 0 : kit === 'hoops' ? Math.floor(v / 1.2) % 2 === 0 : kit === 'halves' ? u < 0 : Math.abs(u - (v - len0 * 0.45) * 0.75 * Math.sign(dot3(Wd, nn) || 1)) < 0.95) ? o.accent : cloth; } : cloth;
+      const tone = strap ? skin : (kit || pr0) && cloth === look.suit ? (nx, ny, nz) => { const nn = [nx, ny, nz], u = u0 + r * dot3(U, nn), v = v0 + r * dot3(V, nn);
+        if (pr0) { const p = printAt(u, v, dot3(Wd, nn), hw); if (p != null) return p; }
+        return kit && (kit === 'stripes' ? Math.floor((u + 20) / 1.05) % 2 === 0 : kit === 'hoops' ? Math.floor(v / 1.2) % 2 === 0 : kit === 'halves' ? u < 0 : Math.abs(u - (v - len0 * 0.45) * 0.75 * Math.sign(dot3(Wd, nn) || 1)) < 0.95) ? o.accent : cloth; } : cloth;
       ball(q[0], q[1], q[2], r * z, tone, TORSO);
     }
   }

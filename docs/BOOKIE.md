@@ -198,6 +198,7 @@ space.*
 | TK-14 | **Buying a bet** [8 December, late]: the bets picked are shown in a plain form (each bet and its price, the stake, what it pays) with *Buy ticket*; the receipt is printed and handed over only once it is bought. A finished ticket is checked on the ticket (*Check ticket*, or *Check all*). | Game |
 | AC-12a | **A card is of a season played** [8 December, late]: its back has the season's line and the career under it; the bio is the same size on every card; under the name on the front, the player's kin (the animal his head is). | Game |
 | AC-12c | **The shot at a real basket** [8 December, late]: a hoops card's shooter at the scale he is drawn, the goal ten feet up at the same scale (rim, net, the board side on, the stanchion to the floor), the ball on its way. | Game |
+| AC-12d | **The number on the front** [8 December, evening]: under the name, beside the kin, the player's shirt number where his sport has one (#84). | Game |
 
 ## Decided
 

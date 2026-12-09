@@ -1,6 +1,7 @@
 // The Sports Book's pieces (docs/BOOKIE.md): a TV following a game on the wall (its show before the bet, the cut to the
 // match at the end of the segment on screen, the match live, its finish), a ticket as it lies in the wallet's fold, and
 // one being drawn up.
+import { DEBUG } from './debugflags.js';
 import { h, btn, tip } from './core.js';
 import { tv } from './tv.js';
 import { beforeBet, liveGame, cutAt, snow, forgetStudios } from './channels/index.js';
@@ -125,7 +126,7 @@ export function betTracker(run, keys, nowOf) {
 // TV-20 the remote: a handset beside the set, as a remote is: the power-red LIVE at the top, a channel button for
 // every sport on the wall (its number and its name: press it and the set is on that game), the channel rocker, the
 // transport (back ten, pause/play), the Stat Network and its pad (pages left and right, scroll up and down), and the
-// developer's skip. o: { channels: () => [{ key, num, name, on }], tune: (key) => … }
+// developer's skip and rings. o: { channels: () => [{ key, num, name, on }], tune: (key) => … }
 export function remoteEl(getRow, step, dev = false, o = {}) {
   const set = () => getRow()?.set, b = (txt, fn, tipKey, cls = '') => btn(txt, () => { const s0 = set(); if (s0) fn(s0, getRow()); upd(); }, () => tx(tipKey), `rm-b ${cls}`);
   const pp = b('❚❚', (s0) => (s0.remote.paused ? s0.remote.play() : s0.remote.pause()), 'book.rm.pause.tip', 'rm-round'), liveB = b(tx('book.rm.live'), (s0) => s0.remote.live(), 'book.rm.live.tip', 'rm-live');
@@ -133,10 +134,13 @@ export function remoteEl(getRow, step, dev = false, o = {}) {
   const pg = (dp, ds, txt, tipKey, cls) => b(txt, (s0) => s0.channel?.statNet && s0.channel.nav(dp, ds), tipKey, `rm-pad ${cls}`);
   const pad = h('div', { class: 'rm-dpad' }, pg(0, -1, '▲', 'book.rm.scroll.tip', 'up'), pg(-1, 0, '◀', 'book.rm.page.tip', 'lt'), h('span', { class: 'rm-ok', text: 'PG' }), pg(1, 0, '▶', 'book.rm.page.tip', 'rt'), pg(0, 1, '▼', 'book.rm.scroll.tip', 'dn'));
   const chans = h('div', { class: 'rm-chans' });
+  // GM-31d the developer's rings: every man on the field drawn with his body, reach, look, aim, read and turn
+  const ringsB = btn(DEBUG.rings === 2 ? '◉' : '◎', () => { DEBUG.rings = (DEBUG.rings + 1) % 3; ringsB.classList.toggle('on', !!DEBUG.rings); ringsB.textContent = DEBUG.rings === 2 ? '◉' : '◎'; }, () => tx('book.rm.rings.tip'), `rm-b rm-round rm-dev${DEBUG.rings ? ' on' : ''}`);
   const rocker = h('div', { class: 'rm-rocker' }, btn('CH ▲', () => { step(-1); upd(); }, () => tx('book.rm.ch.tip'), 'rm-b'), btn('CH ▼', () => { step(1); upd(); }, () => tx('book.rm.ch.tip'), 'rm-b'));
   const el = h('div', { class: 'remote' }, h('div', { class: 'rm-eye' }), liveB, chans, rocker,
     h('div', { class: 'rm-row' }, b('⟲10', (s0) => s0.remote.back(10), 'book.rm.back.tip', 'rm-round'), pp,
-      dev ? b('⏭', (s0) => { let to = s0.remote.shown(); try { to = cutAt(s0.channel, to + 0.05); } catch { /* none */ } s0.remote.skip(to + 0.01); }, 'book.rm.skip.tip', 'rm-round rm-dev') : null),
+      dev ? b('⏭', (s0) => { let to = s0.remote.shown(); try { to = cutAt(s0.channel, to + 0.05); } catch { /* none */ } s0.remote.skip(to + 0.01); }, 'book.rm.skip.tip', 'rm-round rm-dev') : null,
+      dev ? ringsB : null),
     statB, pad, h('div', { class: 'rm-brand', text: 'PARADISE' }));
   let chSig = '';
   const upd = () => { const r = getRow(), s0 = r?.set, onStats = !!s0?.channel?.statNet; pp.textContent = s0?.remote.paused ? '▶' : '❚❚'; liveB.classList.toggle('on', !!s0 && !s0.remote.behind);

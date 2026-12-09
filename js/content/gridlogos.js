@@ -72,67 +72,68 @@ export function layerShape(L) {
 }
 
 // ---- the marks ----
-// GT-6c the default marks: each club's own concept, the animal driving it (its silhouette side on, in the club's
-// colours, on its badge); the city's letters only where a mark wants words
 const R_ = (k, o) => ({ k, x: 0.5, y: 0.5, r: 0, ...o });
-const DEFAULTS = {
-  PAR: { colours: { p: '#e2b13c', s: '#1d2742', a: '#f4f1e6' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.025, lineFill: 'p' }), R_('art', { id: 'bear', size: 0.74, y: 0.52, fill: 'p', line: 0.018, lineFill: 'a' })] },
-  BWK: { colours: { p: '#d8c29a', s: '#1f3d2c', a: '#f4f1e6' }, layers: [R_('shape', { id: 'shield', w: 0.86, h: 0.96, fill: 's', line: 0.025, lineFill: 'p' }), R_('art', { id: 'elk', size: 0.7, y: 0.46, fill: 'p' })] },
-  NEO: { colours: { p: '#7ff3ff', s: '#120a24', a: '#ff4fd8' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'wolf', size: 0.78, y: 0.53, fill: 'p' })] },
-  MAR: { colours: { p: '#86c25a', s: '#0e4a5a', a: '#f4f1e6' }, layers: [R_('shape', { id: 'rounded', w: 0.98, h: 0.7, fill: 's', line: 0.025, lineFill: 'a' }), R_('art', { id: 'crocodile', size: 0.9, y: 0.48, fill: 'p', detail: 'a' })] },
-  CAN: { colours: { p: '#5a2f1e', s: '#e8b36a', a: '#2a1510' }, layers: [R_('shape', { id: 'diamond', w: 1, fill: 's', line: 0.025, lineFill: 'a' }), R_('art', { id: 'vulture', size: 0.62, y: 0.5, fill: 'p' })] },
-  VEL: { colours: { p: '#c9ccd6', s: '#3d1f4f', a: '#e2b13c' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'elephant', size: 0.72, y: 0.53, fill: 'p' })] },
-  MES: { colours: { p: '#f08a24', s: '#2b1a10', a: '#f4f1e6' }, layers: [R_('shape', { id: 'hexagon', w: 1, fill: 's', line: 0.03, lineFill: 'p' }), R_('art', { id: 'scorpion', size: 0.72, fill: 'p', r: -12 })] },
-  HAR: { colours: { p: '#f4f1e6', s: '#1b3550', a: '#e2b13c' }, layers: [R_('shape', { id: 'crest', w: 0.86, h: 0.98, fill: 's', line: 0.025, lineFill: 'a' }), R_('art', { id: 'heron', size: 0.72, y: 0.48, fill: 'p' })] },
-  COP: { colours: { p: '#d4824a', s: '#123a3a', a: '#f4f1e6' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.025, lineFill: 'p' }), R_('art', { id: 'hippo', size: 0.78, y: 0.53, fill: 'p', line: 0.015, lineFill: 'a' })] },
-  LAG: { colours: { p: '#5a3a26', s: '#9fe3e0', a: '#f4f1e6' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'p' }), R_('art', { id: 'otter', size: 0.8, y: 0.52, fill: 'p' })] },
-  GLA: { colours: { p: '#15171f', s: '#cfe6f5', a: '#4f7fa8' }, layers: [R_('shape', { id: 'shield', w: 0.86, h: 0.96, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'raven', size: 0.7, y: 0.46, fill: 'p', flip: true })] },
-  SUN: { colours: { p: '#3a2414', s: '#f29a3a', a: '#ffd76a' }, layers: [R_('shape', { id: 'burst', w: 1, fill: 'a' }), R_('shape', { id: 'circle', w: 0.8, fill: 's' }), R_('art', { id: 'camel', size: 0.62, y: 0.52, fill: 'p' })] },
-  BUR: { colours: { p: '#f4f1e6', s: '#5a7a3a', a: '#c9a06a' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'rabbit', size: 0.66, y: 0.52, fill: 'p' })] },
-  VLD: { colours: { p: '#e8d6a8', s: '#2a1c12', a: '#c0392b' }, layers: [R_('shape', { id: 'shield', w: 0.86, h: 0.96, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'horse', size: 0.66, y: 0.46, fill: 'p' })] },
-  PAS: { colours: { p: '#3b2414', s: '#d8b46a', a: '#f4f1e6' }, layers: [R_('shape', { id: 'rounded', w: 0.98, h: 0.76, fill: 's', line: 0.025, lineFill: 'p' }), R_('art', { id: 'bison', size: 0.86, fill: 'p' })] },
-  PKS: { colours: { p: '#1b1d24', s: '#b7c9e2', a: '#f4f1e6' }, layers: [R_('shape', { id: 'triangle', w: 1, h: 0.98, fill: 's', line: 0.02, lineFill: 'a' }), R_('art', { id: 'gorilla', size: 0.56, y: 0.62, fill: 'p' })] },
-  FRG: { colours: { p: '#2b2b30', s: '#cfe8e0', a: '#1f4d3a' }, layers: [R_('shape', { id: 'octagon', w: 1, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'boar', size: 0.74, fill: 'p' })] },
-  TER: { colours: { p: '#7a3a1a', s: '#f2c27a', a: '#3a1d0c' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'kangaroo', size: 0.74, y: 0.5, fill: 'p' })] },
-  WEL: { colours: { p: '#2f7a3a', s: '#cdeeea', a: '#0f3a4a' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'frog', size: 0.72, y: 0.53, fill: 'p' })] },
-  BLO: { colours: { p: '#f2d24a', s: '#4a1f3a', a: '#f4a6c8' }, layers: [R_('shape', { id: 'burst', w: 1, fill: 'a' }), R_('shape', { id: 'circle', w: 0.78, fill: 's' }), R_('art', { id: 'locust', size: 0.6, fill: 'p' })] },
-  BRB: { colours: { p: '#16161a', s: '#c0392b', a: '#f4f1e6' }, layers: [R_('shape', { id: 'shield', w: 0.86, h: 0.96, fill: 's', line: 0.03, lineFill: 'p' }), R_('art', { id: 'bull', size: 0.7, y: 0.46, fill: 'p', line: 0.012, lineFill: 'a' })] },
-  PDY: { colours: { p: '#f4f1e6', s: '#3d5a2a', a: '#e0a030' }, layers: [R_('shape', { id: 'diamond', w: 1, fill: 's', line: 0.025, lineFill: 'a' }), R_('art', { id: 'goose', size: 0.6, fill: 'p' })] },
-  CNL: { colours: { p: '#f4f1e6', s: '#1b2f4a', a: '#7fa8c8' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('shape', { id: 'swoosh', w: 0.84, h: 0.5, y: 0.72, fill: 'a' }), R_('art', { id: 'swan', size: 0.66, y: 0.48, fill: 'p' })] },
-  CRL: { colours: { p: '#16403a', s: '#f2a08a', a: '#16304a' }, layers: [R_('shape', { id: 'hexagon', w: 1, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'turtle', size: 0.72, fill: 'p' })] },
+// a word layer shrunk (never grown) until it is at most w wide
+function fit(L, w) { const b = bounds(layerShape(L).polys); if (!b) return L; const wide = b[2] - b[0]; return wide > w ? { ...L, size: (L.size * w) / wide } : L; }
+// the animal three ways where it has them (in action, its head side on, its head face on), else its one drawing
+const artId = (m, v) => (MASCOT_ART[`${m}.${v}`] ? `${m}.${v}` : MASCOT_ART[m] ? m : null);
+// GT-6g the design houses: each club's mark is drawn by one of nine studios, each with its own hand (its badge, its
+// cut of the animal, its type, how the words sit), so no two neighbours look made by one team. A house is
+// (team) → layers in the team's colours: p the animal, s the ground, a the trim. The Logo maker starts from any of them.
+const nick = (tm) => tm.name.split(' ').slice(-1)[0], city = (tm) => tm.name.split(' ').slice(0, -1).join(' ') || tm.name;
+const animal = (tm, v, o) => { const id = artId(tm.mascot, v); return id ? [R_('art', { id, fill: 'p', ...o })] : [R_('text', { str: tm.code, font: 'graduate', size: 0.3, fill: 'p', ...o, y: o.y ?? 0.5 })]; };
+export const HOUSES = {
+  // Varsity Works: the collegiate shield, the animal at full stretch outlined in the trim, the name in block capitals
+  varsity: (tm) => [R_('shape', { id: 'shield', w: 0.88, h: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), ...animal(tm, 'action', { size: 0.66, y: 0.4, line: 0.022, lineFill: 'a' }),
+    fit(R_('text', { str: nick(tm).toUpperCase(), font: 'graduate', size: 0.11, y: 0.79, track: 0.04, fill: 'a' }), 0.6)],
+  // Proline: no badge at all, the animal big and leaning in, a heavy keyline in the ground colour, a speed swoosh under
+  pro: (tm) => [R_('shape', { id: 'swoosh', w: 1, h: 0.62, y: 0.74, fill: 'a' }), ...animal(tm, 'action', { size: 0.96, y: 0.48, r: -6, line: 0.04, lineFill: 's' })],
+  // Heritage & Co.: the roundel with a ring, the head side on, the town over the top and the name under, in Roman capitals
+  heritage: (tm) => [R_('shape', { id: 'circle', w: 0.98, fill: 'p' }), R_('shape', { id: 'circle', w: 0.7, fill: 's', line: 0.015, lineFill: 'a' }), ...animal(tm, 'side', { size: 0.5, y: 0.5, fill: 'a' }),
+    fit(R_('text', { str: city(tm).toUpperCase(), font: 'cinzel', size: 0.085, y: 0.08, arc: 2.4, track: 0.14, fill: 's' }), 0.8), fit(R_('text', { str: nick(tm).toUpperCase(), font: 'cinzel', size: 0.085, y: 0.92, arc: -2.4, track: 0.14, fill: 's' }), 0.6)],
+  // Splash Studio: the comic burst, the face on and snarling, the code slapped across in comic letters
+  comic: (tm) => [R_('shape', { id: 'burst', w: 1, fill: 'a' }), R_('shape', { id: 'circle', w: 0.76, fill: 's' }), ...animal(tm, 'front', { size: 0.6, y: 0.44, line: 0.02, lineFill: 'k' }),
+    R_('text', { str: tm.code, font: 'bangers', size: 0.19, y: 0.8, r: -8, track: 0.04, fill: 'w', line: 0.02, lineFill: 'k' })],
+  // Banner & Script: the animal in action over a ribbon, the name in script on it
+  script: (tm) => [...animal(tm, 'action', { size: 0.66, y: 0.36, line: 0.02, lineFill: 's' }), R_('shape', { id: 'banner', w: 1, h: 0.46, y: 0.8, fill: 's', line: 0.015, lineFill: 'a' }),
+    fit(R_('text', { str: nick(tm), font: 'lobster', size: 0.12, y: 0.79, track: 0.02, fill: 'a' }), 0.7)],
+  // Deco House: the octagon, a band across, the face on and symmetrical, the code in deco letters over it
+  deco: (tm) => [R_('shape', { id: 'octagon', w: 1, fill: 's', line: 0.025, lineFill: 'a' }), R_('shape', { id: 'stripe', w: 1, h: 0.5, y: 0.5, fill: 'a' }), ...animal(tm, 'front', { size: 0.6, y: 0.47, line: 0.018, lineFill: 's' }),
+    fit(R_('text', { str: tm.code, font: 'limelight', size: 0.13, y: 0.86, track: 0.18, fill: 'a' }), 0.5)],
+  // Frontier Signs: the rounded plank, a star, the head side on, the name in western type
+  frontier: (tm) => [R_('shape', { id: 'rounded', w: 0.98, h: 0.9, fill: 's', line: 0.025, lineFill: 'a' }), R_('shape', { id: 'star', w: 0.24, x: 0.84, y: 0.17, fill: 'a' }), ...animal(tm, 'side', { size: 0.56, x: 0.46, y: 0.43 }),
+    fit(R_('text', { str: nick(tm).toUpperCase(), font: 'rye', size: 0.11, y: 0.8, track: 0.04, fill: 'a' }), 0.82)],
+  // Old Guild: the crest, the town's initial huge in blackletter behind, the head side on across it
+  guild: (tm) => [R_('shape', { id: 'crest', w: 0.88, h: 0.98, fill: 's', line: 0.03, lineFill: 'p' }), R_('text', { str: tm.name[0], font: 'pirata', size: 0.6, y: 0.5, fill: 'a' }), ...animal(tm, 'side', { size: 0.5, x: 0.56, y: 0.56, line: 0.018, lineFill: 's' })],
+  // Blockhaus: the hexagon, the animal in action small up top, the code big in inline block letters
+  block: (tm) => [R_('shape', { id: 'hexagon', w: 1, fill: 's', line: 0.03, lineFill: 'p' }), ...animal(tm, 'action', { size: 0.5, y: 0.32 }), fit(R_('text', { str: tm.code, font: 'bungee', size: 0.24, y: 0.68, track: 0.02, fill: 'a' }), 0.72)],
 };
-// Kickball's twenty-four (content/teams.js): the same builder, each its mascot on its own badge in its own colours
-Object.assign(DEFAULTS, {
-  BRN: { colours: { p: '#e06a2c', s: '#1e2a3a', a: '#f4f1e6' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'fox', size: 0.7, y: 0.5, fill: 'p' })] },
-  HAV: { colours: { p: '#8a5a32', s: '#cfe3e8', a: '#1c2a30' }, layers: [R_('shape', { id: 'shield', w: 0.86, h: 0.96, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'beaver', size: 0.7, y: 0.5, fill: 'p' })] },
-  ROY: { colours: { p: '#3a2a1a', s: '#d8b04a', a: '#6a1f2a' }, layers: [R_('shape', { id: 'crest', w: 0.88, h: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'lion', size: 0.7, y: 0.5, fill: 'p' })] },
-  ALY: { colours: { p: '#2c2c34', s: '#b8483a', a: '#f4f1e6' }, layers: [R_('shape', { id: 'hexagon', w: 1, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'badger', size: 0.6, y: 0.5, fill: 'p' })] },
-  LUN: { colours: { p: '#f2d25a', s: '#1b2140', a: '#d9483a' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'rooster', size: 0.7, y: 0.5, fill: 'p' })] },
-  MOL: { colours: { p: '#ff7aa8', s: '#2a1a24', a: '#ffb44a' }, layers: [R_('shape', { id: 'burst', w: 1, fill: 'a' }), R_('shape', { id: 'circle', w: 0.78, fill: 's' }), R_('art', { id: 'flamingo', size: 0.6, y: 0.5, fill: 'p' })] },
-  FLT: { colours: { p: '#2f6a3a', s: '#e8dcb8', a: '#1a2a1a' }, layers: [R_('shape', { id: 'octagon', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'tortoise', size: 0.7, y: 0.5, fill: 'p' })] },
-  SAT: { colours: { p: '#b86a3a', s: '#f2e6d0', a: '#3a2418' }, layers: [R_('shape', { id: 'rounded', w: 0.96, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'squirrel', size: 0.7, y: 0.5, fill: 'p' })] },
-  POL: { colours: { p: '#16161a', s: '#bfe4f2', a: '#f4f1e6' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'penguin', size: 0.7, y: 0.5, fill: 'p' })] },
-  URB: { colours: { p: '#e6e6e6', s: '#3a3f4a', a: '#e8b84a' }, layers: [R_('shape', { id: 'shield', w: 0.86, h: 0.96, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'owl', size: 0.7, y: 0.5, fill: 'p' })] },
-  BAS: { colours: { p: '#c47a3a', s: '#20242c', a: '#f4f1e6' }, layers: [R_('shape', { id: 'diamond', w: 1, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'hedgehog', size: 0.6, y: 0.5, fill: 'p' })] },
-  JAK: { colours: { p: '#1a1a1a', s: '#e2b13c', a: '#a02a2a' }, layers: [R_('shape', { id: 'crest', w: 0.88, h: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'tiger', size: 0.7, y: 0.5, fill: 'p' })] },
-  ROO: { colours: { p: '#9a8a7a', s: '#2a3a4a', a: '#f0c060' }, layers: [R_('shape', { id: 'hexagon', w: 1, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'armadillo', size: 0.6, y: 0.5, fill: 'p' })] },
-  MID: { colours: { p: '#16161a', s: '#f29a2a', a: '#5ac8e8' }, layers: [R_('shape', { id: 'burst', w: 1, fill: 'a' }), R_('shape', { id: 'circle', w: 0.78, fill: 's' }), R_('art', { id: 'toucan', size: 0.6, y: 0.5, fill: 'p' })] },
-  ARC: { colours: { p: '#f0a0b0', s: '#26204a', a: '#7af0e0' }, layers: [R_('shape', { id: 'rounded', w: 0.96, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'pig', size: 0.7, y: 0.5, fill: 'p' })] },
-  LAN: { colours: { p: '#f4f1e6', s: '#2a3a2a', a: '#f2c24a' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'sheep', size: 0.7, y: 0.5, fill: 'p' })] },
-  RIV: { colours: { p: '#2a6a4a', s: '#e6d8b0', a: '#c8602a' }, layers: [R_('shape', { id: 'shield', w: 0.86, h: 0.96, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'duck', size: 0.7, y: 0.5, fill: 'p' })] },
-  BAK: { colours: { p: '#3a3a3a', s: '#d8d2c4', a: '#d04a3a' }, layers: [R_('shape', { id: 'octagon', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'goat', size: 0.7, y: 0.5, fill: 'p' })] },
-  BAL: { colours: { p: '#2a1a2a', s: '#e8c8a8', a: '#c04a8a' }, layers: [R_('shape', { id: 'crest', w: 0.88, h: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'ostrich', size: 0.7, y: 0.5, fill: 'p' })] },
-  BLV: { colours: { p: '#6a4a2a', s: '#a8d8a0', a: '#1a2a1a' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'kiwi', size: 0.7, y: 0.5, fill: 'p' })] },
-  ORC: { colours: { p: '#7a4a8a', s: '#e8e0a0', a: '#2a4a1a' }, layers: [R_('shape', { id: 'rounded', w: 0.96, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'snail', size: 0.7, y: 0.5, fill: 'p' })] },
-  CHR: { colours: { p: '#4aa8d8', s: '#1a2230', a: '#d8dce4' }, layers: [R_('shape', { id: 'diamond', w: 1, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'dolphin', size: 0.6, y: 0.5, fill: 'p' })] },
-  GAS: { colours: { p: '#c8382a', s: '#16161a', a: '#f2b84a' }, layers: [R_('shape', { id: 'hexagon', w: 1, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'piranha', size: 0.6, y: 0.5, fill: 'p' })] },
-  COB: { colours: { p: '#7a5a3a', s: '#c8c0b0', a: '#2a1a12' }, layers: [R_('shape', { id: 'shield', w: 0.86, h: 0.96, fill: 's', line: 0.03, lineFill: 'a' }), R_('art', { id: 'mammoth', size: 0.7, y: 0.5, fill: 'p' })] },
-});
+export const HOUSE_IDS = Object.keys(HOUSES);
+// each club's colours (p the animal, s the ground, a the trim) and its house
+const CLUB = {
+  PAR: ['#e2b13c', '#1d2742', '#f4f1e6', 'varsity'], BWK: ['#d8c29a', '#1f3d2c', '#f4f1e6', 'heritage'], NEO: ['#7ff3ff', '#120a24', '#ff4fd8', 'pro'],
+  MAR: ['#86c25a', '#0e4a5a', '#f4f1e6', 'script'], CAN: ['#5a2f1e', '#e8b36a', '#2a1510', 'frontier'], VEL: ['#c9ccd6', '#3d1f4f', '#e2b13c', 'deco'],
+  MES: ['#f08a24', '#2b1a10', '#f4f1e6', 'block'], HAR: ['#f4f1e6', '#1b3550', '#e2b13c', 'guild'], COP: ['#d4824a', '#123a3a', '#f4f1e6', 'comic'],
+  LAG: ['#1a2a3a', '#9fe3e0', '#f4f1e6', 'pro'], GLA: ['#15171f', '#cfe6f5', '#4f7fa8', 'guild'], SUN: ['#3a2414', '#f29a3a', '#ffd76a', 'frontier'],
+  BUR: ['#f4f1e6', '#5a7a3a', '#c9a06a', 'script'], VLD: ['#e8d6a8', '#2a1c12', '#c0392b', 'block'], PAS: ['#3b2414', '#d8b46a', '#f4f1e6', 'heritage'],
+  PKS: ['#1b1d24', '#b7c9e2', '#f4f1e6', 'comic'], FRG: ['#2b2b30', '#cfe8e0', '#1f4d3a', 'varsity'], TER: ['#7a3a1a', '#f2c27a', '#3a1d0c', 'deco'],
+  WEL: ['#2f7a3a', '#cdeeea', '#0f3a4a', 'script'], BLO: ['#f2d24a', '#1a1a1a', '#f4a6c8', 'pro'], BRB: ['#16161a', '#c0392b', '#f4f1e6', 'comic'],
+  PDY: ['#f4f1e6', '#3d5a2a', '#e0a030', 'varsity'], CNL: ['#1f6a3a', '#f4f1e6', '#c8a040', 'heritage'], CRL: ['#16304a', '#f2a08a', '#f4f1e6', 'block'],
+  // Kickball's twenty-four (content/teams.js)
+  BRN: ['#e06a2c', '#1e2a3a', '#f4f1e6', 'pro'], HAV: ['#8a5a32', '#cfe3e8', '#1c2a30', 'frontier'], ROY: ['#3a2a1a', '#d8b04a', '#6a1f2a', 'guild'],
+  ALY: ['#2c2c34', '#b8483a', '#f4f1e6', 'comic'], LUN: ['#f2d25a', '#1b2140', '#d9483a', 'deco'], MOL: ['#ff7aa8', '#2a1a24', '#ffb44a', 'script'],
+  FLT: ['#2f6a3a', '#e8dcb8', '#1a2a1a', 'heritage'], SAT: ['#b86a3a', '#f2e6d0', '#3a2418', 'varsity'], POL: ['#16161a', '#bfe4f2', '#f4f1e6', 'block'],
+  URB: ['#e6e6e6', '#3a3f4a', '#e8b84a', 'guild'], BAS: ['#c47a3a', '#20242c', '#f4f1e6', 'comic'], JAK: ['#1a1a1a', '#e2b13c', '#a02a2a', 'varsity'],
+  ROO: ['#9a8a7a', '#2a3a4a', '#f0c060', 'frontier'], MID: ['#16161a', '#f29a2a', '#5ac8e8', 'pro'], ARC: ['#f0a0b0', '#26204a', '#7af0e0', 'deco'],
+  LAN: ['#f4f1e6', '#2a3a2a', '#f2c24a', 'heritage'], RIV: ['#2a6a4a', '#e6d8b0', '#c8602a', 'script'], BAK: ['#3a3a3a', '#d8d2c4', '#d04a3a', 'block'],
+  BAL: ['#2a1a2a', '#e8c8a8', '#c04a8a', 'deco'], BLV: ['#6a4a2a', '#a8d8a0', '#1a2a1a', 'comic'], ORC: ['#7a4a8a', '#e8e0a0', '#2a4a1a', 'guild'],
+  CHR: ['#4aa8d8', '#1a2230', '#d8dce4', 'pro'], GAS: ['#c8382a', '#16161a', '#f2b84a', 'frontier'], COB: ['#7a5a3a', '#c8c0b0', '#2a1a12', 'heritage'],
+};
+export const houseOf = (code) => CLUB[code]?.[3] || 'varsity';
 // a team's default mark by its code (a side not in the list: its mascot on a roundel, or its letter)
 export function defaultLogo(code) {
-  const d = DEFAULTS[code]; if (d) return JSON.parse(JSON.stringify(d));
-  const tm = MARKED.find((x) => x.code === code); if (!tm) return null;
-  return { colours: { p: '#e2b13c', s: '#1d2742', a: '#f4f1e6' }, layers: [R_('shape', { id: 'circle', w: 0.98, fill: 's', line: 0.025, lineFill: 'p' }), MASCOT_ART[tm.mascot] ? R_('art', { id: tm.mascot, size: 0.72, fill: 'p' }) : R_('text', { str: tm.name[0], font: 'graduate', size: 0.5, fill: 'p' })] };
+  const tm = MARKED.find((x) => x.code === code); if (!tm) return null; const c = CLUB[code] || ['#e2b13c', '#1d2742', '#f4f1e6', 'varsity'];
+  return { colours: { p: c[0], s: c[1], a: c[2] }, layers: HOUSES[c[3]](tm) };
 }
 // every team with a mark, by league (Grid Iron's, Kickball's): codes are kept apart across the leagues
 export const MARKED = [...GRID.map((x) => ({ ...x, league: 'gridiron' })), ...KB_TEAMS.map((x) => ({ ...x, league: 'kickball' }))];

@@ -434,9 +434,12 @@ export function playSnap(ctx) {
   }
   // ---- the tracks (GM-18) ----
   const tracks = ctx.lite ? null : A.map(() => []), states = ctx.lite ? null : A.map(() => []), ballT = ctx.lite ? null : [], links = ctx.lite ? null : A.map(() => []);
+  // (GM-31d for the developer's rings: where each is going (the point he steers at) and how far through reading the
+  // play he is (0 … 9: his reaction, longer the further the ball is from him past what he reads), every tenth)
+  const aims = ctx.lite ? null : A.map(() => []), reads = ctx.lite ? null : A.map(() => []);
   // (links: who each is in contact with, the other side's lead man of his matchup, +1; 0 for nobody: GM-30's one picture of them)
   const linkOf = (a) => { const mu = a.eng; if (!mu || !CONTACT.has(mu.kind)) return 0; const other = mu.as.includes(a) ? mu.rs : mu.as; const x = other.find((y) => y.side !== a.side); return x ? x.i + 1 : 0; };
-  const record = () => { if (!tracks) return; A.forEach((a, n) => { tracks[n].push(Math.round(a.d * 10) / 10, Math.round(a.w * 10) / 10); states[n].push(a.state); links[n].push(linkOf(a)); }); ballT.push(Math.round(ball.d * 10) / 10, Math.round(ball.w * 10) / 10, Math.round(ball.h * 10) / 10); };
+  const record = () => { if (!tracks) return; A.forEach((a, n) => { tracks[n].push(Math.round(a.d * 10) / 10, Math.round(a.w * 10) / 10); states[n].push(a.state); links[n].push(linkOf(a)); aims[n].push(Math.round((a.aimD ?? a.d) * 2) / 2, Math.round((a.aimW ?? a.w) * 2) / 2); reads[n].push(Math.min(9, Math.floor(10 * clamp(t / (react(a) * (1 + (2 * hyp(a.d - ball.d, a.w - ball.w)) / lookOf(a))), 0, 0.999)))); }); ballT.push(Math.round(ball.d * 10) / 10, Math.round(ball.w * 10) / 10, Math.round(ball.h * 10) / 10); };
   // ---- moving ----
   // GM-1 moving by his numbers: his top speed in a line is his speed's; getting up to it (and pulling up) his speed's
   // too; turning, cutting and shuffling across his agility's: a quick man changes direction at once, a slow one swings
@@ -467,7 +470,7 @@ export function playSnap(ctx) {
   // touches the other's body; neither, as their bodies do)
   const meetAt = (a, b) => (intends(a, b) && intends(b, a) ? reachOf(a, b) + reachOf(b, a) : intends(a, b) ? reachOf(a, b) + body(b) : intends(b, a) ? reachOf(b, a) + body(a) : body(a) + body(b));
   const go = (a, td2, tw, slow = 1) => {
-    const dd = td2 - a.d, dw = tw - a.w, l = hyp(dd, dw); if (l < 1e-3) { a.vd *= 0.5; a.vw *= 0.5; return; }
+    a.aimD = td2; a.aimW = tw; const dd = td2 - a.d, dw = tw - a.w, l = hyp(dd, dw); if (l < 1e-3) { a.vd *= 0.5; a.vw *= 0.5; return; }
     // GM-26 each at the pace his job wants: on the ball, the ball carrier, a rush, a route, a pursuit, flat out; anyone
     // else by how far he has to go, easing as he gets where he is going, a man of his own pace (some always a step
     // quicker about it than others)
@@ -755,7 +758,7 @@ export function playSnap(ctx) {
   const at = car ? [fp != null && (res === 'tackle' || res === 'oob') ? (poss === 0 ? Math.max(fp, car.d) : Math.min(fp, car.d)) : car.d, car.w] : ballLoose ? [ballLoose.d, ballLoose.w] : thr ? [0, w0] : [QB.d, QB.w];
   const kind = kick ? 'return' : isRun ? 'run' : res === 'sack' ? 'sack' : QB === car && !threw ? 'scramble' : 'pass';
   const fumbled = moves.some((x) => x.kind === 'fumble'), last = car || QB;
-  return { kind, res: fumbled && res !== 'td' ? 'fum' : res, lost: fumbled && poss === 1 && thr?.res !== 'int', d: at[0], w: clamp(at[1], 0, WID), tt: Math.round(t * 100) / 100, car: last.i, carSide: last.side, tk: tk ? tk.i : -1, thr, moves, pens, poss, td, caught: thr?.res === 'catch', picked: thr?.res === 'int' ? thr.by : -1, tracks, states, links, ball: ballT, play };
+  return { kind, res: fumbled && res !== 'td' ? 'fum' : res, lost: fumbled && poss === 1 && thr?.res !== 'int', d: at[0], w: clamp(at[1], 0, WID), tt: Math.round(t * 100) / 100, car: last.i, carSide: last.side, tk: tk ? tk.i : -1, thr, moves, pens, poss, td, caught: thr?.res === 'catch', picked: thr?.res === 'int' ? thr.by : -1, tracks, states, links, ball: ballT, play, aims, reads: reads && reads.map((x) => x.join('')), rings: tracks && A.map((a) => [body(a), body(a) + 0.2 + 0.2 * a.ef.spd, 5 + 15 * a.in('reading').tec, T.vBase + T.vSpd, T.accTurn * (0.4 + a.ef.agi)].map((v) => Math.round(v * 100) / 100)) };
 
   // ---------- what each player does this tenth (GM-7) ----------
   function job(a) {

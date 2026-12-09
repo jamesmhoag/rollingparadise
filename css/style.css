@@ -2043,6 +2043,7 @@ body.spinning .thing > .th-body, body.carrying-now .thing > .th-body { transitio
 .remote .rm-dpad .btn { padding: 0; font-size: 9px; border-radius: 6px; }
 .remote .rm-ok { grid-area: 2 / 2; display: grid; place-items: center; font-size: 8px; color: #8f979e; border-radius: 50%; background: #2a2d31; }
 .remote .rm-dev { opacity: .7; }
+.remote .rm-dev.on { opacity: 1; box-shadow: 0 0 0 2px #7ff3a0 inset; }
 .remote .rm-brand { align-self: center; font-size: 7px; letter-spacing: .25em; color: #6d747a; margin-top: 4px; }
 @media (max-width: 720px) { .bb-set, .book-wallbox { flex-direction: column; } .remote { flex-basis: auto; width: 100%; max-width: 320px; } }
 

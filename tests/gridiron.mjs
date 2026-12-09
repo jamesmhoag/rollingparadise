@@ -29,7 +29,7 @@ ok(R.marketsOf('gridiron').join() === 'win,by7,by14,spread', 'GS-2 the bets: to 
 ok(GI.LEN === 100 && Math.abs(GI.WID - 160 / 3) < 1e-9 && GI.END === 10, 'GF-1 the field: 100 yards by 53 1/3, end zones 10 deep');
 ok(GI.dirOf(0, 1) === -GI.dirOf(0, 2) && GI.dirOf(0, 1) === -GI.dirOf(1, 1), 'GR-15 the sides attack opposite goals and change ends each quarter');
 ok(GRID.length === 24 && new Set(GRID.map((x) => x.code)).size === 24, 'GT-3 GT-7 twenty-four teams, each its own code');
-ok(GRID.slice(0, 12).every((x) => BEASTS[x.mascot]) && GRID.every((x) => MASCOT_ART[x.mascot]), 'GT- GT-7 the first twelve mascots are Beast Racing\'s beasts; every mascot has its mark');
+ok(GRID.every((x) => ['', '.side', '.front'].every((v) => MASCOT_ART[x.mascot + v]?.parts?.length)) && new Set(GRID.map((x) => x.mascot)).size === GRID.length && GRID.filter((x) => BEASTS[x.mascot]).length >= 4, 'GT-6f GT-7 every mascot its own, drawn in action, its head side on and face on; the ones that are Beast Racing\'s beasts run the half-time race');
 ok(GRID.every((x) => x.stadium && KIT_PATTERNS.includes(x.kit.pattern) && ['light', 'dark'].includes(x.kit.shirt)), 'GF-2 every team has a stadium and a kit');
 ok(GRID.every((x) => x.squad.length === 24 && x.squad.map((p) => p.pos).join() === SQUAD.join()), 'GT-1 a squad of 24: the offence, the defence, a kicker and a punter');
 ok(OFFENCE.length === 11 && DEFENCE.length === 11, 'GT-1 eleven a side');
@@ -282,7 +282,8 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
 // Stage 31: the marks as vector art (GT-6b … GT-6e)
 { const LG = await import('../js/content/gridlogos.js'), V = await import('../js/content/vector.js'), { LOGO_FACES } = await import('../js/content/logofonts.js');
   const specs = GRID.map((tm) => LG.logoSpec(tm));
-  ok(specs.every((sp) => sp.layers.some((L) => L.k === 'art')) && GRID.every((tm, n) => specs[n].layers.find((L) => L.k === 'art').id === tm.mascot), 'GT-6c every team\'s own mark is its mascot, side on');
+  ok(specs.every((sp) => sp.layers.some((L) => L.k === 'art')) && GRID.every((tm, n) => specs[n].layers.find((L) => L.k === 'art').id.split('.')[0] === tm.mascot), 'GT-6c every team\'s own mark is its mascot');
+  ok(LG.HOUSE_IDS.length >= 8 && LG.HOUSE_IDS.every((k) => GRID.filter((tm) => LG.houseOf(tm.code) === k).length >= 2) && LG.MARKED.every((tm) => LG.HOUSE_IDS.includes(LG.houseOf(tm.code))) && GRID.every((tm, n) => n === 0 || LG.houseOf(tm.code) !== LG.houseOf(GRID[n - 1].code)), 'GT-6g every mark drawn by one of the design houses (both leagues), each house with clubs of its own, no two clubs in a row from one house');
   ok(specs.every((sp) => [6, 11, 24].every((n) => LG.logoMask(sp, n).some((c) => c > 0)) && LG.logoMask(sp, 6, { bare: true }).some((c) => c > 0)), 'GT-6b every mark draws at the bug\'s six pixels, at eleven and on a card');
   ok(specs.every((sp) => sp.layers.every((L) => { const S = LG.layerShape(L), b = V.bounds([...S.polys, ...S.detail]); return b[0] >= -1e-3 && b[1] >= -1e-3 && b[2] <= 1.001 && b[3] <= 1.001; })), 'GT-6e nothing in a team\'s own mark is cut off by its square');
   ok(Object.values(LOGO_FACES).every((F) => [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].every((ch) => F.g[ch])), 'GT-6b every display face has its capitals and figures');

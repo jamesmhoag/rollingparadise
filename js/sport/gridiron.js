@@ -334,7 +334,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
     for (const m of r.moves) if (m.by >= 0 && m.of >= 0 && HITS.has(m.kind)) hitBy(m, sideOf, place);
     const lost = r.poss === 1, d = r.td === 0 ? 100 - land : r.d;
     e.who = who; e.rix = [offIx, dfnIx]; e.moves = r.moves.filter((m) => CALLED.has(m.kind) || m.miss).map((m) => ({ ...m, tt: Math.round((m.tt + at0) * 100) / 100 }));
-    if (r.tracks) { e.tracks = r.tracks; e.states = r.states.map((x) => x.join('')); e.links = r.links; e.ball = r.ball; }
+    if (r.tracks) { e.tracks = r.tracks; e.states = r.states.map((x) => x.join('')); e.links = r.links; e.ball = r.ball; e.aims = r.aims; e.reads = r.reads; e.rings = r.rings; }
     const ret = []; if (r.ball) for (let j = 0; j < r.ball.length; j += 6) ret.push([Math.round(((j / 3) * 0.1 + at0) * 100) / 100, Math.round((land + r.ball[j]) * 10) / 10, r.ball[j + 1]]); else ret.push([at0, land, rw], [at0 + r.tt, land + d, r.w]);
     return { start: clamp(land + d, 1, 99), ret, by: r.tk >= D ? place(r.tk) : -1, td: r.td === 0 ? true : r.td === 1 ? 1 : false, fum: lost, nw: r.w, tt: r.tt };
   };
@@ -538,7 +538,7 @@ export function simulate(seed, s = [0, 0], teams = [0, 1], lite = false) {
   const outcome = (r) => {
     const fum = r.moves.find((m) => m.kind === 'fumble'), lostBy = r.poss === 1 ? (r.thr?.res === 'int' ? QB : fum ? fum.of : QB) : r.car;
     return { play: r.play, kind: r.kind, res: r.res, d: r.d, w: r.w, tt: r.tt, car: lostBy, carSide: r.carSide, runner: r.car, poss: r.poss, tk: fum && r.res === 'fum' ? fum.by : r.tk, thr: r.thr, moves: r.moves.filter((m) => CALLED.has(m.kind) || m.miss), picked: r.picked, caught: r.caught,
-      tracks: r.tracks, states: r.states, links: r.links, ball: r.ball };
+      tracks: r.tracks, states: r.states, links: r.links, ball: r.ball, aims: r.aims, reads: r.reads, rings: r.rings };
   };
   const fieldGoal = (dist) => {
     const k = off, dk = 1 - k, iced = q === 4 && left() < 60 && Math.abs(lead(k)) <= 3 && tos[dk] > 0; // (a kick to win or tie late: the other side ices him, always)

@@ -1,6 +1,7 @@
 // Grid Iron's teams (docs/GRIDIRON.md, Stage 20). Twelve teams of their own, each with a name, a three-letter code for
-// the score bar, a stadium, a uniform in the six tones, a mascot that is one of Beast Racing's beasts (content/beasts.js
-// KINDS), a head coach and two coordinators, its own way of playing, a squad of 24 (the eleven on offence, the eleven
+// the score bar, a stadium, a uniform in the six tones, a mascot (an animal known for the game: power, speed, the hunt;
+// GT-6f, drawn in action, side on and face on in content/logoart.js; where it is one of Beast Racing's beasts it runs
+// the half-time race), a head coach and two coordinators, its own way of playing, a squad of 24 (the eleven on offence, the eleven
 // on defence, a kicker and a punter) and a record from before the House started keeping count (run.js adds every game
 // since, the league's and the ones on your TVs). Everyone is one of the twelve animals everyone in the building is, and
 // a squad mixes them.
@@ -132,29 +133,29 @@ const benchOf = (k) => BENCH.map((g, j) => { const pos = STAND_IN[g], S = shapeO
 // (the season before the House: seventeen games a team)
 export const GRID = [
   team(0, 'Paradise Bears', 'PAR', 'Royal Paradise Field', 'dark', 'plain', 'bear', 11, 6, 402, 341, 1, 0.5, 0.55, 0.35),
-  team(1, 'Boardwalk Elks', 'BWK', 'Boardwalk Bowl', 'light', 'stripes', 'elk', 9, 8, 371, 366, 0, 0.55, 0.4, 0.3),
+  team(1, 'Boardwalk Stags', 'BWK', 'Boardwalk Bowl', 'light', 'stripes', 'stag', 9, 8, 371, 366, 0, 0.55, 0.4, 0.3),
   team(2, 'Neon Wolves', 'NEO', 'Neon Dome', 'dark', 'sash', 'wolf', 12, 5, 418, 322, 2, 0.4, 0.6, 0.45),
   team(3, 'Marina Crocodiles', 'MAR', 'Marina Park', 'light', 'hoops', 'crocodile', 7, 10, 330, 377, -1, 0.6, 0.35, 0.25),
-  team(4, 'Canyon Vultures', 'CAN', 'Canyon Stadium', 'dark', 'halves', 'vulture', 8, 9, 352, 361, 0, 0.45, 0.5, 0.4),
-  team(5, 'Velvet Elephants', 'VEL', 'Velvet Field', 'light', 'plain', 'elephant', 10, 7, 380, 349, 1, 0.65, 0.3, 0.2),
+  team(4, 'Canyon Condors', 'CAN', 'Canyon Stadium', 'dark', 'halves', 'condor', 8, 9, 352, 361, 0, 0.45, 0.5, 0.4),
+  team(5, 'Velvet Panthers', 'VEL', 'Velvet Field', 'light', 'plain', 'panther', 10, 7, 380, 349, 1, 0.65, 0.3, 0.2),
   team(6, 'Mesa Scorpions', 'MES', 'Mesa Memorial', 'dark', 'stripes', 'scorpion', 6, 11, 318, 392, -2, 0.4, 0.65, 0.5),
-  team(7, 'Harbor Herons', 'HAR', 'Harbor Field', 'light', 'sash', 'heron', 9, 8, 364, 358, 0, 0.35, 0.45, 0.35),
-  team(8, 'Copper Hippos', 'COP', 'Copper Coliseum', 'dark', 'hoops', 'hippo', 10, 7, 376, 340, 1, 0.7, 0.4, 0.3),
-  team(9, 'Lagoon Otters', 'LAG', 'Lagoon Stadium', 'light', 'halves', 'otter', 5, 12, 301, 410, -1, 0.5, 0.55, 0.3),
+  team(7, 'Harbor Hawks', 'HAR', 'Harbor Field', 'light', 'sash', 'hawk', 9, 8, 364, 358, 0, 0.35, 0.45, 0.35),
+  team(8, 'Copper Rams', 'COP', 'Copper Coliseum', 'dark', 'hoops', 'ram', 10, 7, 376, 340, 1, 0.7, 0.4, 0.3),
+  team(9, 'Lagoon Sharks', 'LAG', 'Lagoon Stadium', 'light', 'halves', 'shark', 5, 12, 301, 410, -1, 0.5, 0.55, 0.3),
   team(10, 'Glacier Ravens', 'GLA', 'Glacier Field', 'dark', 'plain', 'raven', 8, 9, 345, 355, 0, 0.45, 0.45, 0.55),
-  team(11, 'Sunset Camels', 'SUN', 'Sunset Bowl', 'light', 'stripes', 'camel', 7, 10, 339, 371, -1, 0.55, 0.5, 0.25),
+  team(11, 'Sunset Stallions', 'SUN', 'Sunset Bowl', 'light', 'stripes', 'stallion', 7, 10, 339, 371, -1, 0.55, 0.5, 0.25),
   // GT-7 the league grown to twenty-four: twelve more, from the land round the House (its hills and plains, its peaks
-  // and pines, its terraces, springs and fields, its hedges, paddies, canals and reefs), each with a beast of its own
-  team(12, 'Burrow Hills Rabbits', 'BUR', 'Burrow Hills Bowl', 'light', 'plain', 'rabbit', 9, 8, 359, 350, 0, 0.5, 0.45, 0.3),
-  team(13, 'Veld Horses', 'VLD', 'Vast Veld Park', 'dark', 'stripes', 'horse', 10, 7, 372, 344, 1, 0.55, 0.5, 0.3),
+  // and pines, its terraces, springs and fields, its hedges, paddies, canals and reefs), each with an animal of its own
+  team(12, 'Burrow Hills Jackrabbits', 'BUR', 'Burrow Hills Bowl', 'light', 'plain', 'jackrabbit', 9, 8, 359, 350, 0, 0.5, 0.45, 0.3),
+  team(13, 'Veld Rhinos', 'VLD', 'Vast Veld Park', 'dark', 'stripes', 'rhino', 10, 7, 372, 344, 1, 0.55, 0.5, 0.3),
   team(14, 'Pasture Bison', 'PAS', 'Pasture Plains Field', 'dark', 'plain', 'bison', 11, 6, 389, 331, 1, 0.7, 0.35, 0.25),
   team(15, 'Morning Peaks Gorillas', 'PKS', 'Morning Peaks Stadium', 'dark', 'hoops', 'gorilla', 8, 9, 351, 360, 0, 0.6, 0.55, 0.45),
   team(16, 'Frigid Pines Boars', 'FRG', 'Pine Sanctuary Field', 'light', 'halves', 'boar', 6, 11, 312, 388, -1, 0.65, 0.6, 0.5),
-  team(17, 'Terrace Kangaroos', 'TER', 'Parched Terrace Bowl', 'light', 'sash', 'kangaroo', 9, 8, 366, 362, 0, 0.4, 0.5, 0.35),
-  team(18, 'Wellspring Frogs', 'WEL', 'Wellspring Park', 'light', 'stripes', 'frog', 7, 10, 334, 369, -1, 0.45, 0.4, 0.3),
-  team(19, 'Blossom Field Locusts', 'BLO', 'Fragrant Blossom Field', 'dark', 'sash', 'locust', 8, 9, 347, 352, 0, 0.35, 0.6, 0.55),
+  team(17, 'Terrace Cougars', 'TER', 'Parched Terrace Bowl', 'light', 'sash', 'cougar', 9, 8, 366, 362, 0, 0.4, 0.5, 0.35),
+  team(18, 'Wellspring Cobras', 'WEL', 'Wellspring Park', 'light', 'stripes', 'cobra', 7, 10, 334, 369, -1, 0.45, 0.4, 0.3),
+  team(19, 'Blossom Field Hornets', 'BLO', 'Fragrant Blossom Field', 'dark', 'sash', 'hornet', 8, 9, 347, 352, 0, 0.35, 0.6, 0.55),
   team(20, 'Bramble Bulls', 'BRB', 'Barbed Bramble Arena', 'dark', 'halves', 'bull', 12, 5, 405, 329, 2, 0.6, 0.65, 0.4),
-  team(21, 'Paddy Geese', 'PDY', 'Sodden Paddy Field', 'light', 'hoops', 'goose', 5, 12, 298, 401, -2, 0.5, 0.3, 0.25),
-  team(22, 'Reed Canal Swans', 'CNL', 'Sunken Reed Stadium', 'light', 'plain', 'swan', 10, 7, 368, 346, 1, 0.4, 0.4, 0.35),
-  team(23, 'Coral Bath Turtles', 'CRL', 'Coral Bath Coliseum', 'dark', 'stripes', 'turtle', 7, 10, 328, 372, -1, 0.6, 0.35, 0.3),
+  team(21, 'Paddy Falcons', 'PDY', 'Sodden Paddy Field', 'light', 'hoops', 'falcon', 5, 12, 298, 401, -2, 0.5, 0.3, 0.25),
+  team(22, 'Reed Canal Mallards', 'CNL', 'Sunken Reed Stadium', 'light', 'plain', 'mallard', 10, 7, 368, 346, 1, 0.4, 0.4, 0.35),
+  team(23, 'Coral Bath Marlins', 'CRL', 'Coral Bath Coliseum', 'dark', 'stripes', 'marlin', 7, 10, 328, 372, -1, 0.6, 0.35, 0.3),
 ];

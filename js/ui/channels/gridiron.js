@@ -14,6 +14,7 @@ import * as GI from '../../sport/gridiron.js';
 import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridteams.js';
 import { logoMask, logoSpec } from '../../content/gridlogos.js';
 import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
+import { DEBUG } from '../debugflags.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen, seen as noteSeen } from '../intents.js';
@@ -53,7 +54,11 @@ const man = (sd, team, i, raw = false) => sd.c[team].squad[raw ? i : sd.lu?.[tea
 // strip, the dark side's darkest with a hint strip)
 // (the gear made once a tone: the same arrays every frame)
 const HELMET = { [W]: GEAR.helmet(S, W), [S]: GEAR.helmet(K, H) }, CAP = { [W]: GEAR.cap(W), [S]: GEAR.cap(S) }, HEADSET = GEAR.headset(), CALLER = { [W]: [...CAP[W], ...HEADSET], [S]: [...CAP[S], ...HEADSET] };
-const gearOf = (sd, team, i, raw = false) => ({ look: sd.kit[team], animal: man(sd, team, i, raw).animal, pat: sd.pat[team], accent: sd.accent[team], gear: HELMET[sd.cap[team]] });
+// GT-4c the shirt's print: his number front and back, his kind's three letters across the back, the club's mark at the
+// collar (its mascot bare, in the TV's greens), all in the tone that stands off the shirt
+const markFn = (team) => (u, v) => { if (u < 0 || v < 0 || u >= 1 || v >= 1) return null; const g = logoMask(logoSpec(team), 8, { bare: true })[Math.floor(v * 8) * 8 + Math.floor(u * 8)]; return g ? toneOfPart(team, g) : null; };
+const gearOf = (sd, team, i, raw = false) => { const p = man(sd, team, i, raw), lt = sd.kit[team].suit === W;
+  return { look: sd.kit[team], animal: p.animal, pat: sd.pat[team], accent: sd.accent[team], gear: HELMET[sd.cap[team]], print: { num: p.num, kin: String(p.animal || '').toUpperCase().slice(0, 3), tone: lt ? S : W, mark: (sd.marks ||= [markFn(sd.c[0]), markFn(sd.c[1])])[team] } }; };
 
 // ---------- the field (GF-1, GF-2) ----------
 // The world: x along the field from midfield (the goal lines at ±50, the end lines at ±60), z across it (the near
@@ -408,9 +413,33 @@ function fgScene(e, tt) {
   else ({ ball, hit } = kickArc(Math.max(0, (tt - kickT) / flight), -7, toD, MID, side, BAR + 3.5, flight)); // (through or wide, on into the net: GF-3)
   void d; return { P, key, ball, hit, us };
 }
+// GM-31d the developer's rings (the remote's ◎): a man as the engine sees him at tt — his BODY (by his power), his
+// REACH (arms and lunge, out with his speed), his LOOK (how far he reads, narrowing with his speed) as a span ahead of
+// him, the line to the point he is steering at with a dot along it for how far through reading the play he is, and
+// how fast he can turn there (the wedge his heading can swing through in half a second at his speed, by his agility).
+// All in the world, on the grass. → { at, body, reach, look, aim, read, head (unit), turn (radians in half a second) }
+function ringsAt(e, tt, i, k, q) {
+  const n = e.ball.length / 3, j = clamp(Math.round(tt / 0.1), 0, n - 1), tr = e.tracks[i], R = e.rings[i], j0 = Math.max(0, j - 1), j1 = Math.min(n - 1, j + 1);
+  const p = at(k, q, e.yl + tr[j * 2], tr[j * 2 + 1]), p0 = at(k, q, e.yl + tr[j0 * 2], tr[j0 * 2 + 1]), p1 = at(k, q, e.yl + tr[j1 * 2], tr[j1 * 2 + 1]);
+  const vx = (p1[0] - p0[0]) / ((j1 - j0 || 1) * 0.1), vz = (p1[1] - p0[1]) / ((j1 - j0 || 1) * 0.1), v = Math.hypot(vx, vz);
+  const am = e.aims?.[i], aim = am ? at(k, q, e.yl + am[j * 2], am[j * 2 + 1]) : null, ah = aim ? [aim[0] - p[0], aim[1] - p[1]] : [0, 0], al = Math.hypot(ah[0], ah[1]);
+  const head = v > 0.4 ? [vx / v, vz / v] : al > 0.3 ? [ah[0] / al, ah[1] / al] : [k === 0 ? 1 : -1, 0];
+  return { at: p, body: R[0], reach: R[1] + 0.06 * v, look: R[2] * (1 - 0.6 * clamp(v / R[3], 0, 1)), aim, read: e.reads ? +e.reads[i][j] / 9 : null, head, turn: Math.min(Math.PI, (v > 0.5 ? R[4] / v : R[4] / 0.5) * 0.5) };
+}
+function drawRings(scr, c, A, ball) {
+  const Y = 0.04, ring = (o, r, col, a0 = 0, a1 = 2 * Math.PI, n = 28) => { let pv = null; for (let s2 = 0; s2 <= n; s2++) { const a = a0 + ((a1 - a0) * s2) / n, pt = [o[0] + Math.cos(a) * r, Y, o[1] + Math.sin(a) * r]; if (pv) line3(scr, c, pv, pt, col); pv = pt; } };
+  // (1: the man with the ball (nearest it) whole, and the bodies and reaches round him; 2: everyone whole)
+  const men = A.filter((a) => a.dbg); if (!men.length) return; const near = (a) => (ball ? Math.hypot(a.dbg.at[0] - ball[0], a.dbg.at[1] - ball[1]) : 0), me = men.reduce((p, q) => (near(q) < near(p) ? q : p));
+  for (const a of men) { const g = a.dbg, o = g.at, hd = Math.atan2(g.head[1], g.head[0]), whole = DEBUG.rings === 2 || a === me;
+    if (!whole && Math.hypot(o[0] - me.dbg.at[0], o[1] - me.dbg.at[1]) > 7) continue;
+    ring(o, g.body, K); ring(o, g.reach, W); if (!whole) continue; // (his body; his reach)
+    ring(o, g.look, H, hd - 1.05, hd + 1.05, 20); line3(scr, c, [o[0], Y, o[1]], [o[0] + Math.cos(hd - 1.05) * g.look, Y, o[1] + Math.sin(hd - 1.05) * g.look], H); line3(scr, c, [o[0], Y, o[1]], [o[0] + Math.cos(hd + 1.05) * g.look, Y, o[1] + Math.sin(hd + 1.05) * g.look], H); // (his look, the span ahead of him)
+    for (const sg of [-1, 1]) line3(scr, c, [o[0], Y, o[1]], [o[0] + Math.cos(hd + sg * g.turn) * g.reach * 1.6, Y, o[1] + Math.sin(hd + sg * g.turn) * g.reach * 1.6], S); // (how far round he can turn in half a second)
+    if (g.aim) { line3(scr, c, [o[0], Y, o[1]], [g.aim[0], Y, g.aim[1]], S); if (g.read != null) { const u = g.read, s2 = onScreen(c, [o[0] + (g.aim[0] - o[0]) * u, Y, o[1] + (g.aim[1] - o[1]) * u]); if (s2) scr.rect(Math.round(s2[0]) - 1, Math.round(s2[1]) - 1, 3, 3, u >= 0.99 ? W : K); } } } // (where he steers; the dot: how far through his read)
+}
 // where the play stands at tt (any kind): the twenty-two in the world, their poses and headings, and the ball
 function playAt(e, tt, q) {
-  if (e.act === 'snap') { const s = snapScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i, at: at(k, q, e.yl + p[0], p[1]), key: s.key[i], up: s.up?.[i] || 0, pair: s.pair?.[i] ?? -1, lie: s.lie?.[i] && LYING.has(s.key[i]) ? at(k, q, e.yl + s.lie[i][0], s.lie[i][1]) : null })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k, carTeam: s.carTeam ? 1 - k : k, us: s.us };
+  if (e.act === 'snap') { const s = snapScene(e, tt), k = e.off; return { list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i, at: at(k, q, e.yl + p[0], p[1]), dbg: DEBUG.rings && e.rings ? ringsAt(e, tt, i, k, q) : null, key: s.key[i], up: s.up?.[i] || 0, pair: s.pair?.[i] ?? -1, lie: s.lie?.[i] && LYING.has(s.key[i]) ? at(k, q, e.yl + s.lie[i][0], s.lie[i][1]) : null })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], car: s.car >= 0 ? s.car : null, team: k, carTeam: s.carTeam ? 1 - k : k, us: s.us };
   }
   if (e.act === 'fg') { const s = fgScene(e, tt), k = e.off, net = { sg: Math.sign(at(k, q, 100, MID)[0]), hit: s.hit && { ...s.hit, z: at(k, q, e.yl, s.hit.z)[1] } }; return { net, list: s.P.map((p, i) => ({ team: i < 11 ? k : 1 - k, i: i < 11 ? [K_AT, P_AT, 6, 7, 8, 9, 10, TE, 2, 3, 4][i] : 11 + (i - 11), at: at(k, q, e.yl + p[0], p[1]), key: s.key[i] })), ball: [...at(k, q, e.yl + s.ball[0], s.ball[1]), s.ball[2]], team: k, us: s.us }; }
   if (e.tracks) return returnAt(e, tt, q);
@@ -716,7 +745,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
     { const hh = (c.F * 2.05 * (a.size || 1)) / s[2]; if ((a.team >= 0 || a.subject != null) && hh > 40) seen(scr, 'part', s[0], s[1] - hh * 0.9, { side: a.team >= 0 ? a.team : a.subject }); } // (a close-up's head: what a graphic must keep off, A-13)
     if ((a.team >= 0 || a.subject != null) && scr.note('actor', s[0], s[1] - Math.max(6, (c.F * 2.05 * (a.size || 1)) / s[2] * 0.6), { side: a.team >= 0 ? a.team : a.subject, id: a.i, animal: g.animal, bench: (!!c.re || a.raw) && Math.abs(a.at[1]) > MID + 2, h: (c.F * 2.05 * (a.size || 1)) / s[2] })) continue; // (left out for the camera check, tools/cams.mjs; bench: on the sideline, not in play: A-13)
     const hd = Math.hypot(heading[0], heading[1]) > 0.05 ? heading : [1, 0], ps = blended(a, sec, (a.team + 1) * 23 + (a.i ?? 0));
-    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, build: BUILD, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
+    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, build: BUILD, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
     // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
     // move and swinging on the stride)
     if (a.team >= 0 && tall > 16 && (a.i === 0 || (a.i >= 6 && a.i <= 10)) && !['down', 'pile', 'tumble', 'dive', 'sprawl'].includes(a.key)) {
@@ -732,6 +761,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
   if (extra) extra(list, c);
   list.flush();
   for (const sg of [1, -1]) if (near(sg)) posts(scr, c, sg);
+  if (DEBUG.rings) drawRings(scr, c, A, ball);
 }
 // a body too small to be one (under FAR_PX tall): its helmet, jersey, pants and legs as a few pixels, lying down if down
 const FAR_PX = 7;

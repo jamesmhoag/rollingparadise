@@ -10,7 +10,7 @@ import * as D from '../data.js';
 import * as B from '../build/draft.js';
 import { draftForm, rangeIn, colourIn, textIn, pick, checkIn } from './form.js';
 import { t } from '../text.js';
-import { logoSpec, logoSvg, logoMask, partColour, lightOf, defaultLogo, SHAPE_IDS, ART_IDS, FACE_IDS, FILLS, MARKED } from '../content/gridlogos.js';
+import { logoSpec, logoSvg, logoMask, partColour, lightOf, defaultLogo, HOUSES, HOUSE_IDS, SHAPE_IDS, ART_IDS, FACE_IDS, FILLS, MARKED } from '../content/gridlogos.js';
 import { LOGO_FACES } from '../content/logofonts.js';
 
 const GREENS = ['#0f1f14', '#2b4a2e', '#4f7a4a', '#7fa673', '#b6d29b', '#e6f2cf']; // (the TV's six, darkest first)
@@ -29,19 +29,12 @@ export const logoKeys = () => MARKED.map((tm) => tm.code);
 export function logoList(key, pick2) {
   return MARKED.flatMap((tm, i) => [...(i === 0 || MARKED[i - 1].league !== tm.league ? [h('h4', { class: 'lg-league', text: t(`logo.league.${tm.league}`) })] : []), h('button', { class: `b-item ${key === tm.code ? 'on' : ''} ${B.changed(D.subPath('LOGOS', tm.code)) ? 'ch' : ''}`, onclick: () => pick2(tm.code) }, h('span', { class: 'row' }, svgBox(specOf(tm.code), 26, 'lg-thumb'), h('b', { text: ` ${tm.name}` })), h('small', { text: tm.code }))]);
 }
-// starting points, from the team's own animal and colours
-const TEMPLATES = {
-  roundel: (A) => [{ k: 'shape', id: 'circle', x: 0.5, y: 0.5, w: 0.98, r: 0, fill: 's', line: 0.03, lineFill: 'p' }, { k: 'art', id: A, x: 0.5, y: 0.52, size: 0.74, r: 0, fill: 'p' }],
-  shield: (A) => [{ k: 'shape', id: 'shield', x: 0.5, y: 0.5, w: 0.86, h: 0.96, r: 0, fill: 's', line: 0.03, lineFill: 'a' }, { k: 'art', id: A, x: 0.5, y: 0.46, size: 0.68, r: 0, fill: 'p' }],
-  badge: (A, name) => [{ k: 'shape', id: 'circle', x: 0.5, y: 0.5, w: 0.98, r: 0, fill: 's', line: 0.03, lineFill: 'a' }, { k: 'shape', id: 'ring', x: 0.5, y: 0.5, w: 0.98, r: 0, fill: 'p' }, { k: 'art', id: A, x: 0.5, y: 0.5, size: 0.56, r: 0, fill: 'p' }, { k: 'text', str: name.toUpperCase(), font: 'graduate', x: 0.5, y: 0.06, size: 0.075, track: 0.12, arc: 2.27, r: 0, fill: 's' }],
-  wordmark: (A, name) => [{ k: 'art', id: A, x: 0.5, y: 0.36, size: 0.62, r: 0, fill: 'p', line: 0.02, lineFill: 'a' }, { k: 'shape', id: 'banner', x: 0.5, y: 0.78, w: 1, h: 0.5, r: 0, fill: 's', line: 0.015, lineFill: 'a' }, { k: 'text', str: name, font: 'lobster', x: 0.5, y: 0.78, size: 0.1, track: 0.02, r: 0, fill: 'a' }],
-  sun: (A) => [{ k: 'shape', id: 'burst', x: 0.5, y: 0.5, w: 1, r: 0, fill: 'a' }, { k: 'shape', id: 'circle', x: 0.5, y: 0.5, w: 0.8, r: 0, fill: 's' }, { k: 'art', id: A, x: 0.5, y: 0.52, size: 0.62, r: 0, fill: 'p' }],
-};
+// starting points: the design houses (content/gridlogos.js HOUSES), from the team's own animal, name and colours
 const NEW = { shape: () => ({ k: 'shape', id: 'circle', x: 0.5, y: 0.5, w: 0.6, h: 0.6, r: 0, fill: 'a' }), art: (A) => ({ k: 'art', id: A, x: 0.5, y: 0.5, size: 0.6, r: 0, fill: 'p' }), text: (_, code) => ({ k: 'text', str: code, font: 'graduate', x: 0.5, y: 0.5, size: 0.22, track: 0.06, arc: 0, r: 0, fill: 'w', line: 0.015, lineFill: 'k' }) };
 const SEL = new Map(); // (the layer picked, by team)
 const VIEW = 320;
 export function logoMaker(code, redraw) {
-  const tm = MARKED.find((x) => x.code === code) || { name: code, mascot: 'bear' }, F = draftForm(D.subPath('LOGOS', code), redraw), spec = specOf(code), L = spec.layers;
+  const tm = MARKED.find((x) => x.code === code) || { name: code, code, mascot: 'bear' }, F = draftForm(D.subPath('LOGOS', code), redraw), spec = specOf(code), L = spec.layers;
   const animal = ART_IDS.includes(tm.mascot) ? tm.mascot : ART_IDS[0], city = tm.name.split(' ').slice(-1)[0];
   let sel = Math.min(SEL.get(code) ?? L.length - 1, L.length - 1); const pickL = (i) => { SEL.set(code, i); redraw(); };
   const commit = (s2) => F.set([], s2), edit = (fn) => { const s2 = clone(spec); fn(s2); commit(s2); };
@@ -73,7 +66,7 @@ export function logoMaker(code, redraw) {
     row('fill', fills('fill', cur.fill || 'p')), row('line', slider('line', cur.line ?? 0, 0, 0.1, 0.002)), row('lineFill', fills('lineFill', cur.lineFill || 'k'))];
   // ---- the colours, the templates, back to the team's own ----
   const colours = h('div', { class: 'row wrap lg-colours' }, ...['p', 's', 'a'].map((k) => h('label', { class: 'lg-col' }, h('span', { text: t(`logo.fill.${k}`) }), colourIn(spec.colours?.[k], (v) => edit((s2) => { s2.colours = { ...s2.colours, [k]: v }; })))));
-  const templates = h('div', { class: 'row wrap' }, ...Object.keys(TEMPLATES).map((k) => btn(t(`logo.tpl.${k}`), () => edit((s2) => { s2.layers = TEMPLATES[k](animal, city); SEL.set(code, s2.layers.length - 1); }), () => t('logo.tpl.tip'), 'small')),
+  const templates = h('div', { class: 'row wrap' }, ...HOUSE_IDS.map((k) => btn(t(`logo.tpl.${k}`), () => edit((s2) => { s2.layers = HOUSES[k](tm); SEL.set(code, s2.layers.length - 1); }), () => t('logo.tpl.tip'), 'small')),
     btn(t('logo.reset'), () => { const d = defaultLogo(code); if (d) { SEL.delete(code); commit(d); } }, () => t('logo.reset.tip'), 'small'));
   return h('div', { class: 'b-maker lg-maker' }, h('div', { class: 'b-fields' }, h('p', { class: 'sub', text: t('logo.about') }), templates, h('h4', { text: t('logo.colours') }), colours,
     h('h4', { text: t('logo.layers') }), layers, adds, cur ? h('h4', { text: t('logo.this', { what: kindName(cur) }) }) : null, ...props),

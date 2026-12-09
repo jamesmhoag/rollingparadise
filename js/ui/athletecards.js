@@ -91,7 +91,7 @@ export function cardPicture(card) {
   const sport = t(`ac.short.${card.sport}`).toUpperCase(); scr.rect(2, 2, sport.length * 4 + 3, 8, K); scr.text(sport, 4, 3, W);
   const rk = `${card.rank}`; scr.rect(CW - 4 - rk.length * 4, 2, rk.length * 4 + 2, 8, dark ? W : K); scr.text(rk, CW - 3 - rk.length * 4, 3, dark ? K : W);
   scr.rect(2, CH - 17, CW - 4, 15, K); scr.rect(2, CH - 17, CW - 4, 1, H);
-  const nm = String(card.name).toUpperCase().slice(0, 15), sd = String(card.animal || card.kind || '').toUpperCase().slice(0, 15); // (AC-12b under the name: his kin, the animal his head is)
+  const nm = String(card.name).toUpperCase().slice(0, 15), sd = [String(card.animal || card.kind || '').toUpperCase(), card.num != null ? `#${card.num}` : ''].filter(Boolean).join(' ').slice(0, 15); // (AC-12b under the name: his kin, the animal his head is, and his number on the shirt: AC-12d)
   scr.text(nm, Math.max(4, Math.round(CW / 2 - nm.length * 2)), CH - 15, W); scr.text(sd, Math.max(4, Math.round(CW / 2 - sd.length * 2)), CH - 8, H);
   return scr;
 }
