@@ -1,0 +1,25 @@
+{
+ "studio": "comic",
+ "club": "PAR",
+ "batch": 1,
+ "subject": "bear",
+ "town": "Paradise",
+ "letters": {
+  "theme": "P",
+  "subject": "P",
+  "dual": "PB"
+ },
+ "palette": {
+  "p": "#7b3bf2",
+  "s": "#ffc81f",
+  "a": "#ff3d6a",
+  "w": "#ffffff",
+  "k": "#15101d"
+ },
+ "about": {
+  "action": "A grape bear bursts out of a cherry starburst face on, jaw dropped in a huge happy roar, both paws thrown up palms-out.",
+  "theme": "The P as an inflated, candy-striped resort pool float, landing in a grape splash.",
+  "subject": "The P is the bear: ears on the corners, the bowl is its face, the counter is its roaring mouth, and the stem ends in a padded paw.",
+  "dual": "P and B as a pair of striped pool-float letters bobbing together, the sunflower P in front of the cherry B."
+ }
+}
