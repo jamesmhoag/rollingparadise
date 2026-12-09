@@ -119,3 +119,26 @@ All shapes are cubic Béziers from a generator. The medal, crown and wreath are 
 - The action mark is a bellow. It is the least "calm" thing we would ever strike, and we kept it noble: raised head, quiet eye, no snarl. If the owner reads it as aggression, A5 (scenting the air, mouth closed) is the fallback.
 - In the dual, the P is smaller than the B. We think a cypher earns the scale difference, but the town's letter is the junior partner.
 - The fine fillet ring and wreath leaflets vanish at 24 px by design. The rim and the main figure carry.
+
+## 5. Art direction round
+
+The art director asked for three changes and said to keep theme as it is; all three are made.
+
+- **Action: fur flow.** The neck locks were one uniform lattice and read as fish scales or feathers.
+  - The coat is now driven by position, not a grid. Locks start short (about 9 px) against the face, lengthen to about 24 px on the neck and chest, and sweep back to 30–38 px along the hump. Their angle turns from straight down on the chest to back and down over the hump.
+  - Spacing, length and angle get a seeded jitter (±15% in length and spacing, ±7° in angle), so no lattice shows.
+  - Two rows of long, thin locks hang along the hump crest. They stay thin there because the crest is the lit plane.
+  - A band of dense straight hatching (3.6 px pitch) now shades the jowl and throat under the jaw. The locks are kept clear of it.
+  - "A call, not a snarl" is kept. Seen in the preview: the coat now reads as fur flowing back off the head. At 48 px it settles into a tone that is darker toward the chest, and the silhouette is unchanged.
+- **Subject: the head fills the counter.**
+  - The bowl is widened (outer edge from 0.60 to 0.66 of the cap height) and the head scaled from 0.44 to 0.54.
+  - The neck is broadened (84 px truncation, was 58) and cut exactly on the bowl's lower stroke, so the cameo stands on the letter instead of floating in it.
+  - The margins are now 6 px to the stem, 10 px to the bowl and 17 px to the top: full, but no tangents.
+  - Seen in the preview: the bone head is clearly a bear at 128 px and a solid light mass in the counter at 48 px.
+- **Dual: the P holds at 48 px.**
+  - The bone P now has a 4.2 px gold edge band inside its own outline. It is part of the letter, not a keyline drawn behind it.
+  - The V-cut hatching sits on the bone face inside the band. At the over-crossing the gold edge and bone face are restored together, so the weave stays clean.
+  - Seen in the preview: at 48 px and on the TV the P's stem now reads at full width against the green, and the bone face still separates it from the gold B.
+- **Theme:** unchanged.
+
+`node tools/studio-art.mjs check` passes.
