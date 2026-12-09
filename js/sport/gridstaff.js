@@ -15,6 +15,7 @@ import { playbook, sitIndex, SIT_KEYS, defFits, indexBy } from '../content/gridp
 import { defenceBook, FORMATIONS, PACKAGES } from '../content/gridbook.js';
 import { seasonOn } from './gridyear.js';
 import { CAMP0 } from '../content/gridcamp.js';
+import { archive } from '../archive.js';
 
 export const BOOK_MAX = 300, PER_SIT = 3, CONCEPT_CAP = 16, FRONT_CAP = 40;
 const avg4 = (x) => (x ? (x.pow + x.agi + x.spd + x.tec) / 4 : 0.5);
@@ -60,7 +61,7 @@ export function defSit() {
 // fixed by the preseason's small targeted change, or kept from an earlier session (the browser keeps them: GL-5), is
 // the book as it was left.
 const BOOKS = new Map(), GRADES = new Map(), FIXED = new Map(), PLANS = new Map(), STORE = 'rollingparadise.grid.books.v1';
-const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+const store = archive; // (history: IndexedDB in a page, js/archive.js)
 const kept = () => { try { return JSON.parse(store()?.getItem(STORE) || 'null') || {}; } catch { return {}; } };
 const ver = (ti) => `${seasonOn()}:${ti}:${GRADES.get(`${seasonOn()}:${ti}`)?.v ?? 0}`;
 export function teamBook(ti, grade = null) {

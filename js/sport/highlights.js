@@ -15,6 +15,7 @@ import { orderAt as brOrderAt } from './beastrace-broadcast.js';
 import { inBox, phaseLen } from './globall.js';
 import { periodSecs } from './dribblehoops.js';
 import { K_AT } from '../content/gridteams.js';
+import { archive } from '../archive.js';
 
 export const SPORTS = ['packing', 'fastcar', 'globall', 'kickball', 'beast', 'dribblehoops', 'gridiron'];
 export const RACES = new Set(['fastcar', 'beast']);
@@ -415,7 +416,7 @@ export const LEGACY_BEST = 6, LEGACY_NEW = 3, LEGACY_MAX = LEGACY_BEST + LEGACY_
 export const LEGACY_MIN = 4, LEGACY_KEY = 'rp.library.v2', OLD_KEY = 'rp.legacy.v1';
 export const legacyScore = (m) => m.merit ?? meritOf(m);
 const memory = new Map();
-const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+const store = archive; // (history: IndexedDB in a page, js/archive.js)
 const empty = () => ({ plays: {}, classics: {}, teams: {}, players: {} });
 function readLib() {
   const s = store(); let lib = null;
@@ -423,7 +424,9 @@ function readLib() {
   if (!lib || !lib.plays) { lib = empty(); migrate(lib, s); }
   return lib;
 }
-function writeLib(lib) { const s = store(); if (!s) { memory.set(LEGACY_KEY, lib); return; } try { s.setItem(LEGACY_KEY, JSON.stringify(lib)); } catch { memory.set(LEGACY_KEY, lib); } }
+// (a write that fails is not kept in memory instead: nothing reads it there while there is a store, so it was a copy of
+// the library held for nothing. The library stands as last written, and the console says so.)
+function writeLib(lib) { const s = store(); if (!s) { memory.set(LEGACY_KEY, lib); return; } try { s.setItem(LEGACY_KEY, JSON.stringify(lib)); } catch (e) { console.warn('highlights: the library could not be saved (storage full?)', e); } }
 // the first library's reel: re-scored from the moment kept with each, the ones that still reach the bar taken in
 function migrate(lib, s) {
   let old = null; try { old = s ? JSON.parse(s.getItem(OLD_KEY) || 'null') : memory.get(OLD_KEY) || null; } catch { old = null; }

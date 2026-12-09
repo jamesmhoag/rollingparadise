@@ -30,16 +30,19 @@ import * as BR from './sport/beastrace.js';
 import { playedOn } from './played.js';
 import { BEASTS, styleOf } from './content/beasts.js';
 import { JOCKEYS, SILKS } from './content/jockeys.js';
+import { archive } from './archive.js';
 
 const META_KEY = 'rollingparadise.meta.v1', RUN_KEY = 'rollingparadise.run.v1';
-const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+// the run in play and the profile stay in localStorage; everything else this file keeps is history, in the archive
+const local = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+const store = archive;
 export function loadMeta() {
   const base = { jackets: ['standard'], wallets: ['worn_cloth', 'duct_tape'], kept: [], atm: 0, debit: false, ladder: [], runs: 0, best: 0, crowns: 0 };
-  try { return { ...base, ...JSON.parse(store()?.getItem(META_KEY) || '{}') }; } catch { return base; }
+  try { return { ...base, ...JSON.parse(local()?.getItem(META_KEY) || '{}') }; } catch { return base; }
 }
-export const saveMeta = (m) => { try { store()?.setItem(META_KEY, JSON.stringify(m)); } catch { /* storage unavailable */ } };
-export const saveRun = (run) => { try { store()?.setItem(RUN_KEY, JSON.stringify({ ...run, rng: run.rng.s })); } catch { /* storage unavailable */ } };
-export const clearRun = () => { try { store()?.removeItem(RUN_KEY); } catch { /* storage unavailable */ } };
+export const saveMeta = (m) => { try { local()?.setItem(META_KEY, JSON.stringify(m)); } catch { /* storage unavailable */ } };
+export const saveRun = (run) => { try { local()?.setItem(RUN_KEY, JSON.stringify({ ...run, rng: run.rng.s })); } catch { /* storage unavailable */ } };
+export const clearRun = () => { try { local()?.removeItem(RUN_KEY); } catch { /* storage unavailable */ } };
 // shop chips renamed after the workbook's chip list: carry owned counts over to the new ids
 function migrate(run) {
   if (!run.tickets) { // bets placed before tickets were kept in the wallet: each game's become a plain ticket, settled or not
@@ -74,7 +77,7 @@ function migrate(run) {
     for (const [old, now] of Object.entries(D.SHOP_RENAMES)) if (old in box) { if (now) box[now] = (box[now] || 0) + box[old]; delete box[old]; } }
 }
 export function loadRun() {
-  try { const raw = store()?.getItem(RUN_KEY); if (!raw) return null; const run = JSON.parse(raw); const s = run.rng; run.rng = new RNG(0); run.rng.s = s; migrate(run); return run; } catch { return null; }
+  try { const raw = local()?.getItem(RUN_KEY); if (!raw) return null; const run = JSON.parse(raw); const s = run.rng; run.rng = new RNG(0); run.rng.s = s; migrate(run); return run; } catch { return null; }
 }
 
 // A trick: its wear (its condition) and its print: rarity, Foil, a Misprint's changes, Gem Mint. It carries no quality:
