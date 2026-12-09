@@ -9,7 +9,7 @@ import { screen, TV_W, TV_H } from '../js/ui/pix.js';
 import { kickballChannel, kickballStudio } from '../js/ui/channels/kickball.js';
 import { TEAMS, ORDER } from '../js/content/teams.js';
 import { MASCOT_ART } from '../js/content/logoart.js';
-import { LOGOS, logoMask, HOUSES, houseOf } from '../js/content/gridlogos.js';
+import { LOGOS, logoMask, logoSpec, HOUSES, houseOf } from '../js/content/gridlogos.js';
 import { MORE_HOUSES } from '../js/content/markconcepts.js';
 import { GRID } from '../js/content/gridteams.js';
 import { KIT_PATTERNS } from '../js/content/clubs.js';
@@ -39,7 +39,7 @@ ok(ORDER.length === 9 && new Set(ORDER).size === 9 && ORDER.every((p) => KB.STAT
 ok(new Set(TEAMS.map((x) => x.squad.map((p) => p.pos).join())).size >= 10, 'KP-6 the sides do not all field their order the same way');
 ok(TEAMS.every((x) => x.squad.slice(0, 2).every((p) => ['CF', 'SS', '2B', 'LF'].includes(p.pos)) && x.squad.slice(2, 5).every((p) => ['1B', '3B', 'LF', 'RF', 'C'].includes(p.pos))), 'KP-6 the quick kickers up the middle or in left, the boopers at the corners or catching');
 ok(TEAMS.every((x, k) => ORDER.every((pos) => x.squad[KB.slotOf(k, pos)].pos === pos)), 'KP-6 every position is somebody\'s');
-ok(TEAMS.length === 24 && new Set(TEAMS.map((x) => x.name)).size === 24 && new Set(TEAMS.map((x) => x.code)).size === 24 && TEAMS.every((x) => x.code.length === 3) && new Set(TEAMS.map((x) => x.mascot)).size === 24 && TEAMS.every((x) => MASCOT_ART[x.mascot] && LOGOS[x.code]?.layers?.some((L) => L.k === 'art' && L.id.split('.')[0] === x.mascot)) && !TEAMS.some((x) => GRID.some((g) => g.code === x.code || g.mascot === x.mascot || g.name.split(' ')[0] === x.name.split(' ')[0])), 'KC-1 twenty-four teams, each a place and its own mascot, none of Grid Iron\'s places, codes or mascots, its mark from the mark builder with its mascot in it');
+ok(TEAMS.length === 24 && new Set(TEAMS.map((x) => x.name)).size === 24 && new Set(TEAMS.map((x) => x.code)).size === 24 && TEAMS.every((x) => x.code.length === 3) && new Set(TEAMS.map((x) => x.mascot)).size === 24 && TEAMS.every((x) => MASCOT_ART[x.mascot] && LOGOS[x.code]?.layers?.some((L) => (L.k === 'art' && L.id.split('.')[0] === x.mascot) || (L.k === 'sym' && L.str === x.name[0] && L.treat?.length))) && !TEAMS.some((x) => GRID.some((g) => g.code === x.code || g.mascot === x.mascot || g.name.split(' ')[0] === x.name.split(' ')[0])), 'KC-1 twenty-four teams, each a place and its own mascot, none of Grid Iron\'s places, codes or mascots, its mark from the mark builder with its mascot in it');
 for (const tm of TEAMS) {
   const all = [...tm.squad, ...tm.pen];
   ok(tm.squad.length === 9 && tm.pen.length === 2 && tm.squad.map((p) => p.pos).sort().join() === ORDER.slice().sort().join() && tm.squad[8].pos === 'R' && tm.pen.every((p) => p.pos === 'R'), `KC-1 ${tm.name}: a nine in kicking order and two relief rollers`);
@@ -61,9 +61,16 @@ ok(ANIMALS.every((a) => KIN.includes(a)) && !TEAMS.some((x) => KIN.includes(x.ma
 // KC-1 each mascot three ways (its body side on, its head side on, its head face on), each drawn at the bug's size
 ok(TEAMS.every((x) => ['', '.side', '.front'].every((v) => MASCOT_ART[x.mascot + v] && logoMask({ colours: {}, layers: [{ k: 'art', id: x.mascot + v, x: 0.5, y: 0.5, size: 0.9, fill: 'p' }] }, 24).some(Boolean))), 'KC-1 every mascot whole, its head side on and its head face on');
 // KC-1 the marks each their own studio's: many concepts, many faces, the letters in most
-{ const fonts = new Set(TEAMS.flatMap((x) => LOGOS[x.code].layers.filter((L) => L.k === 'text').map((L) => L.font))), views = new Set(TEAMS.flatMap((x) => LOGOS[x.code].layers.filter((L) => L.k === 'art').map((L) => L.id.split('.')[1] || 'body')));
-  ok(fonts.size >= 7 && views.size === 3 && TEAMS.filter((x) => LOGOS[x.code].layers.some((L) => L.k === 'text')).length >= 18, `KC-1 the marks in ${fonts.size} faces and all three views, words or letters in most`);
-  ok(Object.keys(MORE_HOUSES).length >= 12 && Object.keys(MORE_HOUSES).every((k) => HOUSES[k]?.(TEAMS[0]).some((L) => L.k === 'art' && L.id.startsWith(TEAMS[0].mascot))) && new Set(TEAMS.map((x) => houseOf(x.code))).size >= 10, 'KC-1 the houses that work letters in each make a mark with the animal in it, and the league\'s are drawn by many'); }
+{ const fonts = new Set(TEAMS.flatMap((x) => LOGOS[x.code].layers.filter((L) => L.k === 'text' || L.k === 'sym').map((L) => L.font))), kinds = new Set(TEAMS.flatMap((x) => LOGOS[x.code].layers.filter((L) => L.k === 'sym').flatMap((L) => L.treat.map((q) => q.t))));
+  ok(fonts.size >= 7 && kinds.size >= 15 && TEAMS.every((x) => LOGOS[x.code].layers.some((L) => L.k === 'sym')), `KC-1 each club's own emblem: its letter with its animal built in (${kinds.size} ways), in ${fonts.size} faces`);
+  ok(Object.keys(MORE_HOUSES).length >= 12 && Object.keys(MORE_HOUSES).every((k) => HOUSES[k]?.(TEAMS[0]).some((L) => (L.k === 'art' && L.id.startsWith(TEAMS[0].mascot)) || (L.k === 'sym' && L.treat.length))), 'KC-1 the houses that work letters in each make a mark with the animal in it'); }
+// GT-6i the small versions leave out what is marked to be left out
+{ const sp = { colours: {}, layers: [{ k: 'shape', id: 'circle', x: 0.5, y: 0.5, w: 1, r: 0, fill: 's' }, { k: 'shape', id: 'circle', x: 0.5, y: 0.5, w: 0.5, r: 0, fill: 'a', from: 24 }] };
+  ok(logoMask(sp, 11).every((c) => c !== 3) && logoMask(sp, 24).some((c) => c === 3), 'GT-6i a layer left out of the small versions is drawn from its size up'); }
+// KC-1 a club renamed in Build mode is renamed everywhere, its own emblem follows its letter, and back again
+{ const tm = TEAMS[0], was = tm.name; D.setPath('CLUB_NAMES.BRN', { place: 'Tacoma', nick: 'Aardvarks' });
+  const now = tm.name, sp = logoSpec(tm), sym = sp.layers.find((L) => L.k === 'sym'); D.setPath('CLUB_NAMES.BRN', null);
+  ok(now === 'Tacoma Aardvarks' && sym?.str === 'T' && tm.name === was && tm.place === 'Burien' && tm.nick === 'Anteaters', 'KC-1 a club renamed: its name everywhere and its emblem\'s letter'); }
 // KR-4: what the kicker means to do is a decision from the situation and who they are, never a draw
 { const big = TEAMS.flatMap((tm) => tm.squad).sort((a, b) => b.sk.kicking.pow - a.sk.kicking.pow)[0], quick = TEAMS.flatMap((tm) => tm.squad).sort((a, b) => b.sk.running.spd - b.sk.kicking.pow - (a.sk.running.spd - a.sk.kicking.pow))[0];
   const at = (count, o = {}) => ({ count, outs: 0, on: [-1, -1, -1], lead: 0, late: false, ...o });

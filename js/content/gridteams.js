@@ -12,6 +12,7 @@
 // blitz (0 … 1: how often its defence sends an extra man).
 // A player: { name (10 letters at most), num, animal, pos, and 0 … 1 each: spd, str, agi, hands, blk, rush, cov, tkl,
 // arm, acc, leg, aim, disc, stam, tec (technique: GM-1), sk: his PAST in each of the ten skills (SKILLS, MX-2), and el: how elusive he is (GM-21) }. The squad is in this order: OFFENCE, then DEFENCE, then K and P.
+import { nameable } from './clubnames.js';
 import { ANIMALS } from './packers.js';
 import { frac, r2 } from './hoopteams.js';
 
@@ -159,3 +160,4 @@ export const GRID = [
   team(22, 'Reed Canal Mallards', 'CNL', 'Sunken Reed Stadium', 'light', 'plain', 'mallard', 10, 7, 368, 346, 1, 0.4, 0.4, 0.35),
   team(23, 'Coral Bath Marlins', 'CRL', 'Coral Bath Coliseum', 'dark', 'stripes', 'marlin', 7, 10, 328, 372, -1, 0.6, 0.35, 0.3),
 ];
+GRID.forEach(nameable); // (a team's place and name as Build mode has them: clubnames.js)
