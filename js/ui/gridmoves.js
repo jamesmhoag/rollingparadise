@@ -16,7 +16,7 @@ import { sited } from './bodyanim.js';
 import { toOld } from './sportbody.js';
 import { BUILDS } from './athlete.js';
 import { hsh, smooth, mixOld, planOf, playPlan } from './idleplan.js';
-import { mirrored, IDLE_SPECS } from './kbmoves.js';
+import { mirrored, IDLE_SPECS, upOld, divePose } from './kbmoves.js';
 
 const BODY = bodyOf('gridiron'), B = BUILDS.gridiron, M = BODY.L ? 23.5 / 1.85 : 12.7; // (body units a metre)
 const sg = (s) => (s === 'R' ? 1 : -1);
@@ -202,3 +202,19 @@ export function cheerAt(sec, seed) {
   const now = act === 'clap' ? mixOld(G('clapA'), G('clapB'), 0.5 - 0.5 * Math.cos(tau * Math.PI * 2 * 2.2)) : act === 'pump' ? mixOld(G('pumpDown'), G('pump'), smooth(0.5 - 0.5 * Math.cos(tau * Math.PI * 2 * 1.4))) : mixOld(G('armsUp'), G('square'), 0.1 + 0.1 * Math.sin(tau * 5));
   return tau < 0.35 ? mixOld(G('square'), now, smooth(tau / 0.35)) : now;
 }
+
+// ---- 13. DOWN AND UP (the catalog, item 13) ----
+// Lying is written on the rig, never converted from sticks (a body lying down converted from eleven points cannot say
+// which way up it is: Kickball's lesson). On the back (driven over head on, the shoulder tackle), on the chest (wrapped
+// and taken down, from behind, the dive at the legs, the pile), laid out in the air (the dive at the legs, the runner
+// tumbling over); and up through the kneel, the ways up Kickball's runners and fielders use (kbmoves.js UPS: off the
+// back sat up and over a knee, off the chest pushed up to hands and knees, a foot through to the kneel).
+const LIE = new Map();
+const lieRig = (name) => name === 'fly' ? divePose('flight') : name === 'launch' ? divePose('launch') : null;
+export function lieOld(name) {
+  let o = LIE.get(name); if (o) return o;
+  o = name === 'back' ? upOld('back', 0) : name === 'chest' ? upOld('chest', 0) : name === 'kneelUp' ? upOld('chest', 0.5) : name === 'sitUp' ? upOld('back', 0.3) : toOld(lieRig(name), bodyOf('kickball'), BUILDS.kickball);
+  LIE.set(name, o); return o;
+}
+// a man getting up, τ seconds in, the way he lies (on his back or his chest)
+export const upFrom = (back, tau) => upOld(back ? 'back' : 'chest', tau);

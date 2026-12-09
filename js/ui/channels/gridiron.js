@@ -15,7 +15,7 @@ import { GRID, QB, RB, WR1, WR2, WR3, TE, K_AT, P_AT } from '../../content/gridt
 import { logoMask, logoSpec } from '../../content/gridlogos.js';
 import { toneOfPart, drawLogoSmall, drawLogo } from '../marks.js';
 import { DEBUG } from '../debugflags.js';
-import { standAt, bandAt, crewAt, cheerAt, gridOld } from '../gridmoves.js';
+import { standAt, bandAt, crewAt, cheerAt, gridOld, lieOld } from '../gridmoves.js';
 import { BUILDS, HEIGHT } from '../athlete.js';
 import { GEAR } from '../heads3d.js';
 import { shotNote, seen, seen as noteSeen } from '../intents.js';
@@ -643,11 +643,11 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   // (the run from reference, runcycle.js, by the speed in metres a second and the ground covered, at the scale of this
   // build's legs: a pose unit along them is legS of its units, each UNIT yards, so the foot down stays down)
   if (key === 'run') { const ms = v * 0.9144, g = runPoseM(ms, (dist * 0.9144) / cycleM(Math.max(0.05, ms)) + n * 0.37, { um: UM }); return o.stiff ? stiff(tucked(g)) : o.ball ? tucked(g) : g; }
-  if (key === 'pile') return F.sprawl;
+  if (key === 'pile') return lieOld('chest'); // (13 of the catalog: on the man he brought down, on the chest)
   // GM-33 the passer in the pocket: the ball up in both hands at his chest, ready to throw, his feet shuffling under him
   // as he drops and slides (the legs of a walk at his pace, the body set)
   if (key === 'pocket') { if (v < 0.5) return gridOld('qbSet'); const g = runPoseM(Math.min(2.2, v * 0.9144), (dist * 0.9144) / cycleM(Math.max(0.05, Math.min(2.2, v * 0.9144))) + n * 0.37, { um: UM }); return gridOld('qbSet').map((p, i) => (i >= 7 ? [g[i][0] - g[2][0] + GP.passSet[2][0], g[i][1] - g[2][1] + GP.passSet[2][1]] : p)); }
-  if (key === 'tumble') return F.tumble;
+  if (key === 'tumble') return lieOld('fly'); // (going over, laid out on his way to the grass)
   if (key === 'push') return o.role === 'line' && o.pass && o.off ? gridOld('olSet') : o.off === false && o.role === 'line' ? gridOld('rush') : gridOld('drive');
   // (4 of the catalog: each in his own stance, on the rig, gridmoves.js)
   if (key === 'low') return stanceOf(o, true);
@@ -665,11 +665,11 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   if (key === 'catch' && o.target) { const h = clamp(-o.target[1] / 22, 0, 1); return reach(byHeight(GP.stance2, F.stand, F.leap, h), 'both', o.target, { lean: 4 }); }
   if (key === 'catch' || key === 'jump') return F.leap;
   // (GA-3 a tackle his own way: wrapped up and driven down, a shoulder through him upright, or a dive at the legs)
-  if (key === 'dive') { const u = o.u ?? 1, w = o.tk ?? 0, hit = w === 1 ? gridOld('drive') : gridOld('wrap'); if (w === 2) return mix(gridOld('drive'), F.dive, Math.min(1, u / 0.5)); return u < 0.45 ? mix(gridOld('drive'), hit, u / 0.45) : mix(hit, w === 1 ? gridOld('wrap') : F.dive, Math.min(1, (u - 0.45) / 0.4)); }
-  if (key === 'down') return F.sprawl;
-  if (key === 'sprawl') return F.sprawl;
+  if (key === 'dive') { const u = o.u ?? 1, w = o.tk ?? 0, hit = w === 1 ? gridOld('drive') : gridOld('wrap'); if (w === 2) return mix(gridOld('drive'), lieOld('fly'), Math.min(1, u / 0.5)); return u < 0.45 ? mix(gridOld('drive'), hit, u / 0.45) : mix(hit, w === 1 ? gridOld('wrap') : lieOld('fly'), Math.min(1, (u - 0.45) / 0.4)); }
+  if (key === 'down') return lieOld(o.tk === 1 ? 'back' : 'chest'); // (driven over on his back by a shoulder through him; else taken down on his chest)
+  if (key === 'sprawl') return lieOld('chest');
   if (key === 'lunge') return gridOld('wrap');
-  if (key === 'kneel') return o.hold ? gridOld('holdK') : F.kneel;
+  if (key === 'kneel') return o.hold ? gridOld('holdK') : lieOld('kneelUp'); // (up off the grass through the kneel)
   // GA-3 a scorer's own way: arms straight up and a jump, the ball spiked, a finger to the sky, or a flex
   if (key === 'up' && o.way != null) { const w = o.way % 4, beat = Math.floor(sec * 3 + n) % 2; return w === 0 ? (beat ? gridOld('armsUp') : F.leap) : w === 1 ? (beat ? gridOld('spike') : F.stand) : w === 2 ? gridOld('sky') : beat ? F.fists : gridOld('armsUp'); }
   if (key === 'up') return Math.floor(sec * 3 + n) % 2 ? gridOld('armsUp') : F.leap;
