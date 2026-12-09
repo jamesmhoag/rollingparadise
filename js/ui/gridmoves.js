@@ -26,6 +26,7 @@ const STAND = {
   onL: { root: { roll: 7 }, spine: { flex: 5, side: -7 }, look: { flex: -4, side: 3 }, hip: { L: { flex: 6, abd: -3 }, R: { flex: 22, abd: 12, rot: 12 } }, knee: { L: { flex: 6 }, R: { flex: 32 } }, ankle: { L: { flex: 3 }, R: { flex: 16 } }, toe: { R: { up: 16 } }, clav: { L: { elev: -4 }, R: { elev: 4 } }, shoulder: { flex: 4, abd: 12 }, elbow: { flex: 22 }, hand: 'relaxed' },
   square: { root: { tilt: 12 }, spine: { flex: 5 }, look: { flex: -5 }, hip: { flex: 26, abd: 10 }, knee: { flex: 22 }, ankle: { flex: 10 }, shoulder: { flex: 8, abd: 14 }, elbow: { flex: 28 }, hand: 'relaxed' },
   hips: { root: { roll: 5 }, spine: { flex: -2, side: -4 }, look: { flex: -6, side: 2 }, hip: { L: { flex: 6, abd: 0 }, R: { flex: 18, abd: 12, rot: 10 } }, knee: { L: { flex: 6 }, R: { flex: 26 } }, ankle: { L: { flex: 3 }, R: { flex: 12 } }, toe: { R: { up: 12 } }, hand: 'fist' },
+  refReady: { root: { tilt: 16 }, spine: { flex: 10 }, look: { flex: -24 }, hip: { flex: 52, abd: 10 }, knee: { flex: 40 }, ankle: { flex: 16 }, hand: 'open' }, // (an official in the play: knees soft, the hands on the thighs, the weight forward, watching)
   knees: { root: { tilt: 30 }, spine: { flex: 16 }, look: { flex: -30 }, hip: { flex: 80, abd: 12 }, knee: { flex: 76 }, ankle: { flex: 26 }, hand: 'open' },
   strap: { spine: { flex: 3 }, look: { flex: 2 }, hip: { flex: 4, abd: 7 }, knee: { flex: 8 }, ankle: { flex: 4 }, shoulder: { L: { flex: 6, abd: 12 } }, elbow: { L: { flex: 20 } }, hand: { L: 'relaxed', R: 'grip' } },
   gloveA: { spine: { flex: 10 }, look: { flex: 22 }, hip: { flex: 6, abd: 8 }, knee: { flex: 10 }, ankle: { flex: 5 }, hand: { L: 'open', R: 'grip' } },
@@ -159,6 +160,7 @@ STAND.onR = mirrored(STAND.onL); STAND.talkA = IDLE_SPECS.talkA; STAND.talkB = I
 const REACH = {
   hips: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, 'pelvis', -0.02, 0.08, sg(s) * 0.21), [-0.3, 0, sg(s)]), Q),
   knees: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, `knee${s}`, 0.03, 0.07, sg(s) * 0.02), [0, 0, sg(s)]), Q),
+  refReady: (Q, J) => ['L', 'R'].reduce((P, s) => armTo(P, BODY, s, at(J, `knee${s}`, -0.02, 0.16, sg(s) * 0.03), [0, 0, sg(s)]), Q),
   strap: (Q, J) => armTo(Q, BODY, 'R', at(J, 'head', 0.06, -0.12, 0.05), [0.2, -1, 0.8]),
   gloveA: (Q, J) => armTo(armTo(Q, BODY, 'L', at(J, 'pelvis', 0.28, 0.2, 0.02), [0, -0.6, -1]), BODY, 'R', at(J, 'pelvis', 0.28, 0.22, 0.06), [0, -0.6, 1]),
   gloveB: (Q, J) => armTo(armTo(Q, BODY, 'L', at(J, 'pelvis', 0.28, 0.2, 0.02), [0, -0.6, -1]), BODY, 'R', at(J, 'pelvis', 0.3, 0.24, 0.16), [0, -0.6, 1]),

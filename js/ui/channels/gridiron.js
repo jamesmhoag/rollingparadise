@@ -233,13 +233,16 @@ function snapScene(e, tt, ballOnly = false) {
   const runner = e.runner ?? e.car, end = (n - 1) * 0.1;
   // the end of it: the tackler on top of the man he brought down, the carrier going over; a score, the arms up
   const fin = (e.moves || []).find((m) => m.kind === 'tackle' || m.kind === 'sack');
-  const us = {};
+  const us = {}, PILE = new Map();
   // GM-31e the lunge: a man chasing the carrier who launched himself from past his arms is laid out in the air at the
   // legs through the dive's flight (further the faster he came), then down on the grass where it took him
   for (const m of e.moves || []) if (m.kind === 'lunge' && m.by >= 0 && m.by !== fin?.by && tt >= m.tt - 0.05 && tt < m.tt + 0.25 + 0.06 * (m.l ?? 1)) { const fl = 0.25 + 0.06 * (m.l ?? 1), v = clamp((tt - m.tt + 0.05) / fl, 0, 1); key[m.by] = v < 1 ? 'dive' : 'down'; up[m.by] = v < 1 ? (0.3 + 0.1 * (m.l ?? 1)) * Math.sin(Math.PI * v) : 0; }
   if (fin && fin.by >= 0 && tt >= fin.tt - 0.25) { const v = clamp((tt - fin.tt + 0.25) / 0.45, 0, 1); us[fin.by] = v; key[fin.by] = v < 1 ? 'dive' : 'pile'; up[fin.by] = v < 1 ? 0.4 * Math.sin(Math.PI * v) : 0.22; key[runner] = tt < fin.tt + 0.35 ? 'tumble' : tt > end + 2 ? 'kneel' : 'down';
     // a gang tackle, a gang sack (GB-3): everyone who had him goes down on him together, one pile
-    (fin.all || []).filter((j) => j !== fin.by).forEach((j, n) => { const u = clamp((tt - fin.tt + 0.1 * n) / 0.5, 0, 1), r = P[runner]; P[j] = [lerp(P[j][0], r[0] + (n % 2 ? 0.5 : -0.5), u * 0.7), lerp(P[j][1], r[1] + (n % 3 - 1) * 0.6, u * 0.7)]; us[j] = u; key[j] = u < 1 ? 'dive' : 'pile'; up[j] = u < 1 ? 0.3 * Math.sin(Math.PI * u) : 0.3 + n * 0.1; }); }
+    // (each comes down on him from where he came, a body's width round the man under him, not through the others: the
+    // first over the runner's legs, the next across his back, each a layer higher than the man he lands on)
+    (fin.all || []).filter((j) => j !== fin.by && j !== runner).forEach((j, n) => { const u = clamp((tt - fin.tt + 0.1 * n) / 0.5, 0, 1), r = P[runner], f0 = P[j], dx = f0[0] - r[0], dz = f0[1] - r[1], dl = Math.hypot(dx, dz) || 1, rad = 0.62 + 0.12 * n, ang = Math.atan2(dz, dx) + (n % 2 ? 0.5 : -0.5) * (n + 1) * 0.6;
+      P[j] = [lerp(f0[0], r[0] + Math.cos(ang) * rad, u * 0.8), lerp(f0[1], r[1] + Math.sin(ang) * rad, u * 0.8)]; us[j] = u; key[j] = u < 1 ? 'dive' : 'pile'; up[j] = u < 1 ? 0.3 * Math.sin(Math.PI * u) : 0.12 + 0.14 * (n + 1); PILE.set(j, r); }); }
   // GB-3 a run-in: the scorer does not stop on the line. He carries on into the end zone at the pace he crossed it,
   // slowing, the chasers with him; one with a man on him (a tackler within a couple of yards as he gets there) dives
   // for it, stretched out over the line, down in the end zone, then up. The arms go up once he has stopped.
@@ -258,7 +261,7 @@ function snapScene(e, tt, ballOnly = false) {
   // coming at him, forward with one from behind, sideways off one from the side). Low takes his legs: his body carries
   // on over the tackler, further the faster he was (a flip over a braced man at full speed). Even pads head on, both
   // fast and high: they bounce off each other. Stood still, he goes where the tackler drives him. lie: the way each lies
-  const lie = {}, tkl = {};
+  const lie = {}, tkl = {}; for (const [j, r] of PILE) lie[j] = r; // (each in the pile lies with his head toward the man under it)
   if (fin && fin.by >= 0 && fin.of >= 0 && tt >= fin.tt - 0.1) {
     const tk = fin.by, rn = fin.of, f0 = sampled(e, Math.max(0, fin.tt - 0.3)).P, f1 = sampled(e, fin.tt).P, vel = (j) => [(f1[j][0] - f0[j][0]) / 0.3, (f1[j][1] - f0[j][1]) / 0.3];
     const rv = vel(rn), tv = vel(tk), rs = Math.hypot(...rv), ts = Math.hypot(...tv), un = (v, l) => (l > 1e-3 ? [v[0] / l, v[1] / l] : [1, 0]);
@@ -719,10 +722,11 @@ function poseOf(key, sec, n, v = 6, dist = 0, o = {}) {
   // over him, his hand down to him, then sitting back and pulling as he comes up
   if (key === 'getup') return upFrom(o.ek === 'down' && o.tk === 1, clamp(o.gu ?? 0, 0, 1) * (o.ek === 'down' && o.tk === 1 ? 1.0 : 0.8)); // (off his back as he lay, or off his chest)
   if (key === 'help') { const u = clamp(o.gu ?? 0, 0, 1); return u < 0.15 ? gridOld('helpA') : mix(gridOld('helpA'), gridOld('helpB'), smooth01((u - 0.15) / 0.75)); }
+  if (key === 'refReady') return gridOld('refReady');
   if (key === 'pile') return lieOld('chest'); // (13 of the catalog: on the man he brought down, on the chest)
   // GM-33 the passer in the pocket: the ball up in both hands at his chest, ready to throw, his feet shuffling under him
   // as he drops and slides (the legs of a walk at his pace, the body set)
-  if (key === 'pocket') { if (v < 0.5) return gridOld('qbSet'); const g = runPoseM(Math.min(2.2, v * 0.9144), (dist * 0.9144) / cycleM(Math.max(0.05, Math.min(2.2, v * 0.9144))) + n * 0.37, { um: UM }); return gridOld('qbSet').map((p, i) => (i >= 7 ? [g[i][0] - g[2][0] + GP.passSet[2][0], g[i][1] - g[2][1] + GP.passSet[2][1]] : p)); }
+  if (key === 'pocket') { if (v < 0.15) return gridOld('qbSet'); /* (any step in the pocket is a step: never the set slid along) */ const g = runPoseM(Math.min(2.2, v * 0.9144), (dist * 0.9144) / cycleM(Math.max(0.05, Math.min(2.2, v * 0.9144))) + n * 0.37, { um: UM }); return gridOld('qbSet').map((p, i) => (i >= 7 ? [g[i][0] - g[2][0] + GP.passSet[2][0], g[i][1] - g[2][1] + GP.passSet[2][1]] : p)); }
   if (key === 'tumble') return o.ball ? (o.reach ? lieOld('fly') : gridOld('tuckDown')) : lieOld('fly'); // (going over: with the ball tucked, curled on it; reaching, laid out with it) // (going over, laid out on his way to the grass)
   // (7 of the catalog: the line's fight, each man shoving through it with his whole body in his own rhythm, never held:
   // a pass rusher by his own move (the bull rush, the dip and rip, the swim, the hand fight), the blocker set in his
@@ -898,7 +902,7 @@ function paint(scr, c, sd, b, sec, A, ball, extra = null, carrier = null, net = 
     if (a.key === 'sit') { const lz = hd[0] * 0.55, lx = -hd[1] * 0.55; put(a, s[2] + 0.02, () => bench3(scr, c, a.at, [lx, lz])); } // (the bench under a man sat on it)
     if (DEBUG.keys) { const k = `${a.team >= 0 ? 'player' : 'other'}:${a.key}${a.key === 'run' ? (a.v > 6 ? ':fast' : a.v > 3 ? ':run' : ':walk') : ''}${a.po?.ball ? ':ball' : ''}`; DEBUG.keys[k] = (DEBUG.keys[k] || 0) + tall; } // (the tools' tally: weighted by how big he is on the picture)
     const heft = a.heft ?? (a.team >= 0 && a.i >= 0 ? heftOf(man(sd, a.team, a.i, a.raw)) : 0.45); // (his flesh and his weight by his build: weight.js)
-    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { heft, wt: a.wt ? { ...a.wt, m: heft } : null, animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, prop: a.carry && ball && ball[2] < 1.6 ? heldBall(a) : undefined, join: UNIT_DRAW.join, hold: UNIT_DRAW.hold, pb: UNIT_DRAW.pb, build: BUILD, rig: true, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
+    put(a, s[2], () => stood(scr, c, a.at[0], a.at[1], hd, UNIT * (a.size || 1), ps, a.look || g.look, { heft, wt: a.wt ? { ...a.wt, m: heft } : { m: heft, run: a.key === 'run', breath: sec + A.indexOf(a) * 1.37, hard: a.po?.tired ?? 0 }, animal: g.animal, pat: a.look ? null : g.pat, accent: g.accent, print: a.look ? null : g.print, prop: a.carry && ball && ball[2] < 1.6 ? heldBall(a) : undefined, join: UNIT_DRAW.join, hold: UNIT_DRAW.hold, pb: UNIT_DRAW.pb, build: BUILD, rig: true, up: a.up || 0, headGear: a.bare ? null : g.gear, lookAt: eyes })); /* (bare: the helmet off, under his arm: the anthem) */
     // (GA-5 loose kit, close up: the quarterback's and the linemen's towels tucked in at the waist, trailing as they
     // move and swinging on the stride)
     if (a.team >= 0 && tall > 16 && (a.i === 0 || (a.i >= 6 && a.i <= 10)) && !['down', 'pile', 'tumble', 'dive', 'sprawl'].includes(a.key)) {
@@ -1037,6 +1041,7 @@ function officials(cast, o) {
   const lx = o.lag ? o.lag[0] : los[0], A = [ref, ump];
   for (const sd of [1, -1]) A.push({ team: -1, at: [lx, sd * (MID + 1.4)], key: 'set', head: ball, ...look });
   A.push({ team: -1, at: [los[0] + sgn * 22, los[1] * 0.4], key: 'set', head: ball, ...look });
+  if (o.tt != null && o.tt > 0 && (o.end == null || o.tt <= o.end)) for (const x of A) if (x.key === 'set') x.key = 'refReady'; // (the crew in the play: in their stance, watching it, never stood flat)
   if (o.tt != null && o.end != null && o.tt > o.end && o.spot) { // (the ball down: the nearer judge in to the spot to mark it)
     const sd = o.spot[1] >= 0 ? 1 : -1, j = A[sd > 0 ? 2 : 3], from = [j.at[0], j.at[1]], to = [o.spot[0], o.spot[1] + sd * 1.1], d = Math.hypot(to[0] - from[0], to[1] - from[1]), u = clamp(((o.tt - o.end) * 6.5) / Math.max(1, d), 0, 1);
     j.at = [lerp(from[0], to[0], u), lerp(from[1], to[1], u)]; j.key = u < 1 ? 'run' : 'coach'; j.head = u < 1 ? to : [o.spot[0], o.spot[1]]; j.v = 6.5; j.dist = u * d;
@@ -1257,7 +1262,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     // moves him (his acceleration a moment either side, forward and to his side); in contact, which way the ground is
     // going and his own rhythm in it; down on the grass, how long since he hit it and how hard. And turning means his
     // feet move: a man in a live play whose facing swings round steps round with it, never pivots on the spot
-    { const DT = 0.15, s1 = sceneAt(tt - DT), s2b = sceneAt(tt + DT), memo = new Map(), at = (x) => { const k2 = Math.round(x * 20) / 20; let r = memo.get(k2); if (!r) memo.set(k2, (r = sceneAt(k2))); return r; };
+    { const carIx2 = s.car != null ? s.list.findIndex((x) => x.i === s.car && x.team === (s.carTeam ?? s.team)) : -1, DT = 0.15, s1 = sceneAt(tt - DT), s2b = sceneAt(tt + DT), memo = new Map(), at = (x) => { const k2 = Math.round(x * 20) / 20; let r = memo.get(k2); if (!r) memo.set(k2, (r = sceneAt(k2))); return r; };
       s.list.forEach((a, n) => { if (n >= A.length) return; const A2 = A[n], p0 = s1.list[n]?.at || a.at, p2 = s2b.list[n]?.at || a.at, po = A2.po || {};
         const v0 = [(a.at[0] - p0[0]) / DT, (a.at[1] - p0[1]) / DT], v1 = [(p2[0] - a.at[0]) / DT, (p2[1] - a.at[1]) / DT], ac = [(v1[0] - v0[0]) / DT, (v1[1] - v0[1]) / DT];
         const hh = A2.head ? [A2.head[0] - a.at[0], A2.head[1] - a.at[1]] : s.ball ? [s.ball[0] - a.at[0], s.ball[1] - a.at[1]] : [1, 0], hl = Math.hypot(hh[0], hh[1]) || 1, f = [hh[0] / hl, hh[1] / hl], rt = [-f[1], f[0]];
@@ -1270,6 +1275,21 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
         if (po.live && A2.key === 'set' && s1.list[n]) { const pb = s1.ball || s.ball, h0 = s1.list[n].pair >= 0 ? s1.list[s1.list[n].pair]?.at : pb ? [pb[0], pb[1]] : null;
           if (h0) { const a0 = Math.atan2(h0[1] - p0[1], h0[0] - p0[0]), a1 = Math.atan2(f[1], f[0]); let dA = a1 - a0; while (dA > Math.PI) dA -= 2 * Math.PI; while (dA < -Math.PI) dA += 2 * Math.PI;
             if (Math.abs(dA) / DT > 1.6) { A2.key = 'run'; A2.v = 1.4; A2.dist = tt * 1.5 + n * 0.37; wt.run = true; } } }
+        // ANTICIPATION and FOLLOW-THROUGH from the play itself (it is already known): what he is about to do, and what he
+        // has just done. Going: still now and running a moment on; stopping: running a moment ago and still now; a hit, a
+        // leap or a dive about to come or just come; any other change of what he is doing, a settle
+        const spd = (x) => { const q0 = at(x).list[n]?.at, q1 = at(x + 0.05).list[n]?.at; return q0 && q1 ? Math.hypot(q1[0] - q0[0], q1[1] - q0[1]) / 0.05 : 0; }, kAt = (x) => at(x).list[n]?.key;
+        const vNow = spd(tt), still = vNow < 0.9, HIT = new Set(['push', 'dive', 'tumble']), LEAP = new Set(['dive', 'jump']);
+        if (!LYING.has(a.key) && a.key !== 'throw') for (let d2 = 0.05; d2 <= 0.42; d2 += 0.05) { const k2 = kAt(tt + d2), v2 = spd(tt + d2), u = 1 - d2 / 0.45;
+          if (k2 && k2 !== a.key && (LEAP.has(k2) || HIT.has(k2))) { wt.ant = { k: LEAP.has(k2) && !(k2 === 'dive' && a.key === 'push') ? 'leap' : 'hit', u }; break; }
+          if (still && v2 > 2.2 && (a.key === 'set' || a.key === 'low' || a.key === 'pocket')) { wt.ant = { k: 'go', u }; break; } }
+        for (let d2 = 0.05; d2 <= 0.65; d2 += 0.05) { const k0 = kAt(tt - d2), v0 = spd(tt - d2);
+          if (k0 && k0 !== a.key && !(LYING.has(k0) && LYING.has(a.key))) { wt.ft = { k: HIT.has(a.key) || (a.key === 'pile') ? 'hit' : v0 > 2.5 && still ? 'stop' : 'arrive', t: d2 - 0.025 }; break; }
+          if (still && v0 > 2.5) { wt.ft = { k: 'stop', t: d2 - 0.025 }; break; }
+          if (!still && v0 < 0.9 && vNow > 2) { wt.ft = { k: 'go', t: d2 - 0.025 }; break; } }
+        if (A2.key === 'push' && wt.push && a.pair >= 0 && a.pair === carIx2) wt.push.wrap = true; // (the man on the carrier wraps him up)
+        if (A2.key === 'pile') wt.lie = n * 3 + (A2.team ?? 0);
+        wt.breath = sec + n * 1.37; wt.hard = clamp((po.tired ?? 0) * 0.5 + (b.settle || tt > (e.rt ?? 3) ? 0.6 : 0), 0, 1);
         A2.wt = wt; }); }
     // GA-4 a catch to the ball's real point: the hands where the ball is, by how far ahead of him it is and how high
     s.list.forEach((a, n) => { if (a.key !== 'catch' || n >= A.length) return; const hd = A[n].head ? [A[n].head[0] - a.at[0], A[n].head[1] - a.at[1]] : [s.ball[0] - a.at[0], s.ball[1] - a.at[1]], l = Math.hypot(hd[0], hd[1]) || 1;
@@ -1280,7 +1300,7 @@ export function gridironChannel(bc, who, { replay = false } = {}) {
     const back = Math.min(BLEND_MAX, Math.max(0, tt)), s0 = back > 0.01 ? sceneAt(tt - back) : null;
     if (s0) s.list.forEach((a, n) => { const was = s0.list[n]?.key, t0 = tt - back; if (!was || was === a.key || n >= A.length) return;
       let lo = t0, hi = tt; for (let r = 0; r < 5; r++) { const m = (lo + hi) / 2; if (sceneAt(m).list[n].key === a.key) hi = m; else lo = m; }
-      const bl = blendOf(was, a.key), w = clamp((tt - hi) / bl, 0, 1); if (w < 1) A[n].po.from = { key: was, w, pre: hi <= 0.02 }; });
+      const pre0 = hi <= 0.02, dl = pre0 ? 0.03 + 0.11 * hash(n * 13.7 + (e.t | 0) * 0.31) : 0, bl = blendOf(was, a.key), w = clamp((tt - hi - dl) / bl, 0, 1); if (w < 1) A[n].po.from = { key: was, w, pre: pre0 }; }); // (off the snap each man by his own reaction: never a unit out of its stance on the same frame)
     const cr = s.car != null ? A.slice(0, s.list.length).find((a) => a.i === s.car && a.team === (s.carTeam ?? s.team)) : null; if (cr && !LYING.has(cr.key)) cr.carry = true; // (down with it: the ball is under him, on the grass)
     if (s.ball) { const nb = sceneAt(tt + 0.05).ball, v = [(nb[0] - s.ball[0]) / 0.05, (nb[2] - s.ball[2]) / 0.05, (nb[1] - s.ball[1]) / 0.05], sp = Math.hypot(...v), air = s.ball[2] > 0.6 && !cr && sp > 3;
       const kicked = e.act === 'kick' || e.act === 'punt' || e.act === 'fg', hv = Math.hypot(v[0], v[2]) || 1, fw = [v[0] / hv, 0, v[2] / hv];

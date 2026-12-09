@@ -1764,3 +1764,63 @@ on the grass squashes, stretches and follows through rather than freezing in a p
 
 Still to come from the review: contact points for the wrap and the pile (the pile's bodies placed on each other),
 the passer's steps in the pocket, a unit's get-off by each man's reaction, the officials' own stance, and moving holds.
+
+## The principles in every pose (9 December, later)
+
+The owner's direction: address the not-working list through weight and the change of weight, by the animation bible:
+squash and stretch, follow-through, exaggeration and, above all, anticipation (the animation before the animation:
+the play is already known, so every action can be wound up before it happens). Review the twelve principles, make
+the rig carry them as far as it can, and drive the passes by them with an iterative critique. Every player in the
+games and every actor in the scenes holds to them, holds included: nothing ever freezes.
+
+### The twelve principles, and where each lives on Grid Iron's rig
+
+| Principle | How it is carried | Where |
+| --- | --- | --- |
+| Squash and stretch | the trunk and limbs shortened on a landing, a hit or a stop (their flesh thickened to keep the volume), stretched on the drive out of a start; the gaits' own squash at mid-stance | weight.js §4, §7; bodyanim.js |
+| Anticipation | from the play's own future: a man about to go dips and rocks back, the arms back; about to leap or dive, the deep crouch with the arms thrown back; about to hit, coiled low with the arms cocked. Loaded to its deepest just before the action, released into it | weight.js §6; the channel looks up to 0.45 s ahead |
+| Staging | the cameras and the director (GB-1, GB-2, the replays) | the broadcast |
+| Straight ahead and pose to pose | key poses written on the rig and posed to references; the engine's tracks drive the in-betweens straight ahead | gridmoves.js; gridsim.js |
+| Follow-through and overlapping action | after any change the body carries on past the new pose and springs back, the head, the arms and the legs each a beat later than the trunk; a stop throws the chest over the feet; a landing flings the limbs on | weight.js §4, §7 |
+| Slow in and slow out | every blend eased (AN-2), the springs damped | channel blends; weight.js |
+| Arcs | the gaits' paths (BR-8), the ball's flights, the dives' arcs through the air | gaits, the scenes |
+| Secondary action | the breath, the weight drifting over the feet, the heads' soft parts (AN-5 notes), the hands working on their own beat in a block | weight.js §3, §9 |
+| Timing | a big man's wind-up deeper and longer, his settle slower; each man off the snap by his own reaction (never a unit on the same frame); 24 frames a second | weight.js; the channel's get-off |
+| Exaggeration | athletic stances deeper than life, leans into starts and cuts at twice a measured lean, wind-ups and squashes sized to read at 160 × 120 | throughout |
+| Solid drawing | the anatomical rig, the round heads at one volume, each man's flesh by his weight | body.js; weight.js heftBody |
+| Appeal | each team's look and mark, each man's animal, no two the same in a pile or a hold | the kit, weight.js §8 |
+
+### The not-working list, by weight
+
+| # | Was | Now |
+| --- | --- | --- |
+| 1 | standing with no weight | contrapposto shifts; a moving hold on every man on screen (the breath, the weight drifting foot to foot), more of it after effort (GA-8, GA-10) |
+| 2 | bent over with straight legs | the hip hinge with the knees bent (GA-8) |
+| 3 | contact arms at nothing | a block's palms in his chest; a wrap's arms round the carrier's back and far hip, the head across (GA-8, GA-10) |
+| 4 | bodies merged in piles | each man comes down a body's width round the man under him, a layer higher, his head toward the runner, and no two lie alike (GA-10) |
+| 5 | the passer skating in the pocket | any step is a step: the set is laid over the feet stepping (GA-9) |
+| 6 | units in lockstep | each man off the snap by his own delay (0.03–0.14 s); the breath and drift on their own rates (GA-10) |
+| 7 | the officials as statues | the crew in the play in their stance (knees soft, hands on the thighs, the weight forward) and breathing; their idles between plays (GA-10) |
+| 8 | holds frozen at the top of a move | no hold is still (the breath and drift), and every arrival settles past its pose and back (GA-10) |
+
+| ID | Requirement | Check |
+| --- | --- | --- |
+| GA-10 | **The principles in every pose**: anticipation before every go, leap, dive and hit, taken from the play's own future; follow-through and a settle after every change (a stop, a hit, a start's stretch, any arrival); a moving hold on everyone, all the time; no two in a pile alike; each man off the snap on his own time; the crew in their stance in the play. | Auto (`tests/gridiron.mjs` GA-10) · Lab (`node tools/grid-weight.mjs <out> ant\|ft\|breath\|pile\|wrap`) |
+
+### The critique, pass by pass
+
+- **Pass 1 (sheets)**: the anticipation read too little: the knees went but the hips did not go back, so a dip read
+  as sitting. The pelvis now tips with the wind-up (the hips back as the knees go) and every value was doubled: the
+  go's dip, the leap's crouch with the arms thrown back and the hit's coil now read at sheet size.
+- **Pass 2 (sheets)**: the stop's follow-through was a twitch. The chest now goes well over the feet, the arms swing on
+  40°, the knees squash under it and the pelvis tips; it settles inside 0.7 s.
+- **Pass 3 (broadcast, close camera)**: the athletic stance under the anticipation sat too deep on the stances already
+  deep (a crouch to a squat); the layer's athletic share on a set stance came down to a third. The pile spread round
+  the runner instead of through him. The cost: about 38 ms a frame in Node for a busy snap, no worse than before.
+- **Still to judge on the broadcast by eye**: the wrap's arms from the front (the sheet has no partner to wrap), and
+  whether the get-off delays read as a line coming off the ball rather than a stutter.
+
+**The other sports**: weight.js is shared (`drawSport` o.wt, o.heft). Each sport adopts it on its own pass, as the
+one-sport-at-a-time process has it, giving each figure its own seed and time so its breath and drift are its own.
+Kickball's roll and kick are being worked in another session; its ridge tops (the frozen holds) are what §7 and §9
+answer.

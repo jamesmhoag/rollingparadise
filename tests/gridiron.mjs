@@ -381,6 +381,14 @@ ok(formation({ w: GI.MID, form: 'gun', d: 'zone' }).length === 22, 'GB-2 twenty-
   const at1 = dd(weighted(sq, { m: 0.9, land: { t: 0.1, v: 7 } }, body), rest), at9 = dd(weighted(sq, { m: 0.9, land: { t: 0.95, v: 7 } }, body), rest);
   ok(at1 > 60 && at9 < 1, `GA-8 down on the grass: squashed and following through (${at1.toFixed(0)}° off the pose a tenth after), settled by under a second`);
   ok(heftBody(body, 1).F.chestW > 1.3 * heftBody(body, 0).F.chestW, 'GA-8 a big man is built big: his flesh by his heft');
+  // GA-10 the principles in every pose: anticipation loads before the action and releases into it; follow-through
+  // settles back to the pose; a hold is never still; no two men in a pile lie alike
+  const deep = (u, k) => hipY(weighted(sq, { m: 0.5, ant: { k, u } }, body));
+  ok(['go', 'leap', 'hit'].every((k) => deep(0.7, k) < hipY(sq) * 0.95 && Math.abs(deep(1, k) - hipY(sq)) < 0.2), 'GA-10 anticipation: each wind-up loads before the action (the hips down) and releases into it');
+  const ftAt = (t2) => dd(weighted(sq, { m: 0.5, ft: { k: 'stop', t: t2 } }, body), weighted(sq, { m: 0.5 }, body));
+  ok(ftAt(0.06) > 30 && ftAt(0.68) < 3, `GA-10 follow-through: past the pose and back (${ftAt(0.06).toFixed(0)}° off it just after the stop, settled by 0.7 s)`);
+  const holds = [0, 0.7, 1.4, 2.1].map((t2) => weighted(sq, { m: 0.5, breath: t2 }, body)); ok(holds.every((P, i) => i === 0 || dd(P, holds[i - 1]) > 1), 'GA-10 a moving hold: nobody is ever still');
+  const piles = [0, 1, 2, 3].map((n2) => weighted(gridPose('square'), { m: 0.8, lie: n2 }, body)); ok(piles.every((P, i) => piles.every((Q, j) => i === j || dd(P, Q) > 10)), 'GA-10 no two in a pile lie alike');
   let lunges = 0, far = 0; for (let sd2 = 1; sd2 <= 6; sd2++) { const m = GI.script(sd2, [{ team: sd2 % 12, p: 0.5 }, { team: (sd2 + 5) % 12, p: 0.5 }]); for (const e of m.ev) { for (const x of e.moves || []) if (x.kind === 'lunge') lunges++; if (e.rings) far = Math.max(far, ...e.rings.map((R) => (R[6] ?? 0) * 8)); } }
   ok(lunges >= 5 && far >= 1.5, `GM-31e the dive: ${lunges} chasers laid out past their arms in six games; flat out, a dive of ${far.toFixed(1)} yards`); }
 // GA-7 nobody pops up: every man down comes up through the get-up, often helped up by a team-mate

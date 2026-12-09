@@ -23,5 +23,10 @@ if (what === 'ath') for (const [l, a] of [['stand', 0], ['half', 0.5], ['whole',
 if (what === 'push') for (const f of [1, 0, -1]) for (let i = 0; i < 8; i++) { const t = i / 4; cell(`${f > 0 ? 'drive' : f < 0 ? 'lose' : 'even'} ${t.toFixed(2)}`, gridOld('drive'), { heft: 0.9, wt: { m: 0.9, push: { f, ph: t, n: 3, d: 1.0 } } }, [0, Math.PI / 2]); }
 if (what === 'land') for (const m of [0.15, 0.95]) for (let i = 0; i < 12; i++) { const t = i / 24; cell(`m${m} ${t.toFixed(2)}`, lieOld('chest'), { heft: m, wt: { m, land: { t, v: 7 } } }, [0, 0.75]); }
 if (what === 'lean') for (const [l, acc] of [['start', [6, 0]], ['stop', [-7, 0]], ['cut R', [0, 7]], ['cut L', [0, -7]]]) cell(l, gridOld('square'), { heft: 0.5, wt: { m: 0.5, acc } }, [0, Math.PI / 2]);
-sheet(frames, out, what === 'land' ? 6 : what === 'push' ? 8 : 4, 2);
+if (what === 'ant') for (const k of ['go', 'leap', 'hit']) for (let i = 0; i < 8; i++) { const u = i / 7; cell(`${k} ${u.toFixed(2)}`, gridOld(k === 'hit' ? 'st2LB' : 'square'), { heft: 0.5, wt: { m: 0.5, ant: { k, u } } }, [0, Math.PI / 2]); }
+if (what === 'ft') for (const k of ['stop', 'hit', 'go', 'arrive']) for (let i = 0; i < 8; i++) { const t = i / 16; cell(`${k} ${t.toFixed(2)}`, gridOld('st2LB'), { heft: 0.5, wt: { m: 0.5, ft: { k, t } } }, [0, Math.PI / 2]); }
+if (what === 'breath') for (let i = 0; i < 8; i++) { const t = i * 0.5; cell(`hold ${t.toFixed(1)}`, gridOld('square'), { heft: 0.9, wt: { m: 0.9, breath: t, hard: 1 } }, [0, Math.PI / 2]); }
+if (what === 'pile') for (let i = 0; i < 4; i++) cell(`pile ${i}`, lieOld('chest'), { heft: 0.8, wt: { m: 0.8, lie: i } }, [0, 0.75]);
+if (what === 'wrap') for (let i = 0; i < 4; i++) cell(`wrap ${i}`, gridOld('wrap'), { heft: 0.6, wt: { m: 0.6, push: { f: 0.5, ph: i * 0.3, n: 2, d: 0.6, wrap: true } } }, [0, Math.PI / 2]);
+sheet(frames, out, what === 'land' ? 6 : ['push', 'ant', 'ft', 'breath'].includes(what) ? 8 : 4, 2);
 console.log(frames.length, 'frames');

@@ -82,7 +82,11 @@ export function weighted(P, w = {}, body = null) {
     // reach the gap between them, d yards), each hand working on its own beat; never two arms held out at nothing
     if (w.push.d != null && body) { const U = body.L ? 23.5 / 1.85 : 12.7, J = fk(Q, body).joints, n2 = J.notch, gap = clamp(w.push.d * 0.9144 - 0.3, 0.12, 0.62) * U;
       for (const sd2 of ['L', 'R']) { const sg = sd2 === 'R' ? 1 : -1, beat = Math.sin(ph * 3.1 + n * 0.7 + (sg > 0 ? 0 : 1.9));
-        Object.assign(Q, armTo(Q, body, sd2, [n2[0] + gap + 0.05 * U * beat, n2[1] - (0.14 + 0.04 * beat) * U, n2[2] + sg * 0.17 * U], [-0.4, -1, sg * 0.7])); } }
+        // (a wrap: the arms round him, the hands at his far hip and the small of his back, the elbows out round his
+        // sides, the head across his chest; a block: both palms into his chest)
+        const want = w.push.wrap ? [n2[0] + gap + 0.3 * U, n2[1] - (0.48 + 0.05 * beat) * U, n2[2] + sg * (0.1 + 0.04 * beat) * U] : [n2[0] + gap + 0.05 * U * beat, n2[1] - (0.14 + 0.04 * beat) * U, n2[2] + sg * 0.17 * U];
+        Object.assign(Q, armTo(Q, body, sd2, want, w.push.wrap ? [0, 0.2, sg] : [-0.4, -1, sg * 0.7])); }
+      if (w.push.wrap) { add(Q, 'neck', 'side', 14); add(Q, 'neck', 'flex', -8); add(Q, 'chest', 'flex', 8); } }
   }
   // 4. DOWN ON THE GRASS: the hit squashes him (the trunk and the hips compressed, the chest folded), he rebounds a
   // touch, and settles; the arms, the legs and the head carry on past where they land and swing back (follow-through
@@ -97,6 +101,43 @@ export function weighted(P, w = {}, body = null) {
     both(Q, 'shoulder', 'flex', 48 * lag(0.05)); both(Q, 'elbow', 'flex', -36 * lag(0.08)); both(Q, 'shoulder', 'abd', 28 * lag(0.06)); // (the arms flung on and falling back)
     add(Q, 'hipL', 'flex', 26 * lag(0.07)); add(Q, 'hipR', 'flex', 20 * lag(0.1)); add(Q, 'kneeL', 'flex', 52 * lag(0.09)); add(Q, 'kneeR', 'flex', 44 * lag(0.13)); // (the legs whipped on over, the heels up, one after the other, and down)
     Q.lift = 2.2 * A * Math.max(0, Math.sin(Math.PI * clamp((t - 0.04) / (0.22 - 0.06 * m), 0, 1))) * (1 - m * 0.5); // (the rebound off the grass: set down on its lowest point first, then lifted by this)
+  }
+  // 6. ANTICIPATION (the animation before the animation; the play is already known, so each man winds up before his
+  // action): w.ant = { k, u } where u runs 0 … 1 up to the moment of the action. Going (out of a set or a stance into a
+  // run): the counter-movement, the hips dropping and the weight rocking back over the heels before the drive, the arms
+  // back. Leaping or diving: the deep crouch, the arms thrown back. Hitting (about to meet a man): coiled, lower, the
+  // arms cocked. Each loads to its deepest just before the action and is released into it (the stretch of the drive
+  // comes from the follow-through, below). A big man's wind-up is deeper and longer.
+  if (w.ant && w.ant.u > 0) {
+    const u = clamp(w.ant.u, 0, 1), load = Math.sin(Math.PI * 0.5 * Math.min(1, u / 0.8)) * (u > 0.85 ? clamp((1 - u) / 0.15, 0, 1) : 1), d = load * (1 + 0.3 * m), k = w.ant.k;
+    const L = { go: [34, 40, 14, -10, -40, 30, 16], leap: [48, 58, 20, 8, -62, 12, 24], hit: [26, 34, 12, 12, -34, 56, 14] }[k] || [14, 16, 8, 4, -14, 14, 6]; // [knee, hip, ankle, chest, shoulder, elbow, pelvis tilt]
+    if (legs) { both(Q, 'knee', 'flex', L[0] * d); both(Q, 'hip', 'flex', L[1] * d); both(Q, 'ankle', 'flex', L[2] * d); add(Q, 'root', 'tilt', L[6] * d); } // (the hips back as the knees go: loaded, not sat)
+    add(Q, 'chest', 'flex', L[3] * d); add(Q, 'neck', 'flex', -L[3] * 0.6 * d); both(Q, 'shoulder', 'flex', L[4] * d); both(Q, 'elbow', 'flex', L[5] * d);
+  }
+  // 7. FOLLOW-THROUGH AND SETTLE (after the action): w.ft = { k, t } seconds since. Stopping out of a run: the body
+  // carries on past the feet (the chest over, the knees squashed under it, the arms swinging on) and springs back.
+  // Going: the drive stretches him (the push leg long, the trunk out over it). A hit: both squashed by it, the head
+  // snapped after, then they settle. Any other change: a smaller settle past the new pose and back. Nothing arrives and
+  // freezes.
+  if (w.ft && w.ft.t >= 0 && w.ft.t < 0.7) {
+    const t = w.ft.t, k = w.ft.k, tau = 0.11 + 0.08 * m, f = 2.6 - 0.8 * m, sp = (d2 = 0) => (t >= d2 ? spring(t - d2, tau, f) : 0), A = { stop: 1, hit: 1.1, go: 0.8, arrive: 0.45 }[k] ?? 0.4;
+    if (k === 'go') { const e2 = Math.exp(-t / 0.12); stretch(Q, 'lumbar', 1 + 0.06 * e2); add(Q, 'chest', 'flex', 10 * e2); if (legs) { stretch(Q, 'thighL', 1 + 0.03 * e2); stretch(Q, 'shinL', 1 + 0.03 * e2); } both(Q, 'shoulder', 'flex', -18 * sp(0.04)); }
+    else {
+      const sq = A * Math.exp(-t / (tau * 0.7));
+      stretch(Q, 'lumbar', 1 - 0.16 * sq); add(Q, 'chest', 'flex', 22 * A * sp(0)); add(Q, 'neck', 'flex', 16 * A * sp(0.04)); add(Q, 'head', 'flex', 10 * A * sp(0.07));
+      both(Q, 'shoulder', 'flex', 40 * A * sp(0.05)); both(Q, 'elbow', 'flex', 24 * A * sp(0.09));
+      if (legs) { both(Q, 'knee', 'flex', 24 * sq); both(Q, 'hip', 'flex', 22 * sq); both(Q, 'ankle', 'flex', 10 * sq); add(Q, 'root', 'tilt', 8 * sq); }
+    }
+  }
+  // 8. LYING IN A PILE: no two the same (rolled onto a side over the man under him, a knee drawn up, an arm across)
+  if (w.lie != null) { const v = ((w.lie * 0.6180339) % 1 + 1) % 1, sg = v < 0.5 ? 1 : -1; add(Q, 'root', 'roll', sg * (10 + 22 * v)); add(Q, `hip${sg > 0 ? 'L' : 'R'}`, 'flex', 30 + 30 * v); add(Q, `knee${sg > 0 ? 'L' : 'R'}`, 'flex', 40 + 30 * v); add(Q, `shoulder${sg > 0 ? 'R' : 'L'}`, 'abd', 30 + 40 * v); add(Q, 'neck', 'side', sg * 20); }
+  // 9. A MOVING HOLD: nobody is ever still. He breathes (the chest and the shoulders rising and falling), and his weight
+  // drifts over his feet; each at his own rate, a big man slower and heavier, more of it after effort (w.breath: his
+  // seconds, w.hard: 0 … 1, how hard he has been working)
+  if (w.breath != null) {
+    const b = w.breath, hard = clamp(w.hard ?? 0, 0, 1), rate = (0.26 + 0.18 * hard) * (1 - 0.2 * m), br = Math.sin(2 * Math.PI * rate * b), dr = Math.sin(2 * Math.PI * 0.11 * b + 1.3), dr2 = Math.sin(2 * Math.PI * 0.07 * b + 0.4);
+    add(Q, 'chest', 'flex', -(1.2 + 2.2 * hard) * br); both(Q, 'clav', 'elev', (1.5 + 3 * hard) * br); both(Q, 'shoulder', 'abd', 1.2 * br); add(Q, 'neck', 'flex', 1.2 * dr2);
+    if (legs && !w.land && w.lie == null) { add(Q, 'root', 'roll', 1.6 * dr); add(Q, 'kneeL', 'flex', 2.5 * dr); add(Q, 'kneeR', 'flex', -2.5 * dr); add(Q, 'lumbar', 'side', -1.2 * dr); }
   }
   // 5. HIS WEIGHT, ALWAYS: a big man's carriage heavier (the head forward of the chest, the arms held out off the belly)
   if (m > 0.6) { const h = (m - 0.6) / 0.4; both(Q, 'shoulder', 'abd', 8 * h); add(Q, 'neck', 'flex', 5 * h); }
